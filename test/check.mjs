@@ -41,7 +41,7 @@ import { TELEMETRY_DIR_NAME } from "../.claude/telemetry-dir.mjs";
 //   ⚠ **落としたのは、⚠ β 版の画面・データにしか当たらないもの**:
 //     style / color / motion / land / place / era / words / roles / vocab / data / answer / privacy
 //   ⚠ **どの保護が代わりを持たないかは ADR 0080 に書いた。**⚠ **黙って消さない。**
-const PARTS = ["links.mjs", "credit.mjs", "claim.mjs", "syntax.mjs", "guard.mjs", "eval.mjs", "safety.mjs", "deliver.mjs", "docs.mjs", "imports.mjs", "next.mjs", "saved.mjs", "handoff-server.mjs"];
+const PARTS = ["links.mjs", "credit.mjs", "claim.mjs", "syntax.mjs", "guard.mjs", "eval.mjs", "safety.mjs", "deliver.mjs", "docs.mjs", "imports.mjs", "next.mjs", "saved.mjs", "handoff-server.mjs", "roles.mjs"];
 
 
 
