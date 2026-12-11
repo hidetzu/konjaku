@@ -1,0 +1,58 @@
+---
+name: dispatch
+description: How a dispatcher hands an issue to a worker (an isolated-worktree agent) - check overlap, claim, draft the brief, add the substance, start the Agent. Use before starting any worker, on "hand #N to a worker", "run these in parallel". Belongs to the roles layer (rules/roles.md).
+---
+
+# Hand an issue to a worker
+
+⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)): optional, and run in one project only.
+It carries out "Execution queue" and "Worker contract" there. ⚠ **It does not restate the worker's rules: the brief names
+`rules/roles.md` and the worker reads it.** To add a rule, edit `roles.md`.
+
+Run the scripts from the dispatcher's worktree. They need `gh` (logged in).
+
+## 1. Check overlap
+
+⚠ **Grounds: two workers on one file means the later merge is a rebase and a `-v2` branch.** So before starting one, list
+the files the new job will probably touch and see whether any live worker or open PR already changes them.
+
+```bash
+.claude/skills/dispatch/scripts/brief.sh --overlap [FILE...]
+```
+
+With no files it reads `OVERLAP_FILES` in `.claude/roles.conf`: the files that even a one-line change tends to collide
+on (an index, a table, a list of tests). ⚠ **That list is the project's to write.** For each live worker it compares
+against the merge-base with the default branch, including uncommitted changes and new files. It **skips** a worker whose
+PR is merged or closed, and one idle past `--hours` (default 12), and **says how many it skipped**. Open PRs: use
+`gh pr list --state open` and `gh pr diff M --name-only`.
+
+If something overlaps, decide the merge order. The later one starts after the earlier is on the default branch (then the
+brief's SHA is the new one). If it is urgent, ask the earlier worker to take it.
+
+## 2. Claim
+
+```bash
+.claude/skills/issue-claim/scripts/claim.sh check N
+.claude/skills/issue-claim/scripts/claim.sh claim N
+```
+
+⚠ **A `check` that says STOP means do not hand it over.** After claiming, comment the worker's branch name on the issue
+(it is decided in 3).
+
+## 3. Draft the brief
+
+```bash
+.claude/skills/dispatch/scripts/brief.sh N --role design|code|test|docs [--queue NAME] [--type fix] [--name short] [--refs] > tmp/brief-N.md
+```
+
+It fetches, then prints what to read, the default branch's SHA, the branch `<type>/<N>-<short>`, the role, and the issue's
+title and body. Role: **design** when the job is "look into it and propose" (read-only, the result is an issue);
+**code** for a feature or a fix; **test** for test infrastructure or a test-only issue; **docs** for docs or skills.
+`--refs` on a non-final stage of a staged issue.
+
+## 4. Add the substance and start it
+
+Under "From the dispatcher" add: what to do, the checks (which tier, `verify`), and when to report. ⚠ **Do not copy the
+worker's rules in.** Start it with `isolation: worktree`; a **design** worker only reads, so it needs no worktree.
+
+When the worker reports, take its PR with [`pr-handoff`](../pr-handoff/SKILL.md).

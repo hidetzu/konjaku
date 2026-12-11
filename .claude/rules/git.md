@@ -17,6 +17,10 @@
     ⚠ **自動 merge（`--auto`）と、保護を飛び越える merge（`--admin`）は含まない。**
     ⚠ **CI が赤・途中のまま merge しない。**
     ⚠ **Skill を単体で使うときは、いままでどおり毎回取る**
+  - ⚠ **役の層（[`roles.md`](roles.md)）は、この例外を増やさない。**
+    ⚠ **`.claude/roles.conf` の `MERGE_AUTHORITY` は `owner` のまま**（⚠ 既定）。
+    ⚠ **`pr-merge.sh` は `--owner-approved <sha>` が head と一致しないと止まる。**
+    ⚠ **`dispatcher` に変えるのは Owner 判断**で、⚠ 別の変更に混ぜない（`docs/adr/` に残す）
 - `git add -A` で他の作業を巻き込まない。**変更を出した理由ごとにコミットを分ける**
   （過去に、別セッションの文書をバグ修正のコミットに巻き込んでいる）
 - `main` に直接コミットしない。ブランチを切る
