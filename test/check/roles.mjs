@@ -21,7 +21,8 @@ import { ROOT, ok, bad, head } from "./lib.mjs";
 head("役の層の配線");
 
 {
-  const md = execFileSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").filter(Boolean);
+  // ⚠ `-z`: 既定だと日本語のファイル名が "…\345\217…" と引用されて返り、読みに行って落ちる（CI で実際に落ちた。手元は `core.quotepath` が違うので通っていた）。
+  const md = execFileSync("git", ["ls-files", "-z", "*.md"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
   const refs = new Set();
   for (const f of md) {
     for (const m of readFileSync(join(ROOT, f), "utf8").matchAll(/\.claude\/(?:skills|hooks|tools)\/[\w./-]*[\w-]\.(?:sh|mjs)\b/g)) refs.add(m[0]);
