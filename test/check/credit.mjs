@@ -100,6 +100,26 @@ head("出典");
 }
 
 {
+  // ⚠ **画面のコードが問い合わせる J-SHIS が、⚠ SPEC の依存の表と LICENSES.md に載っているか**
+  //   （2026-12-19）。⚠ **SPEC は「実行時の相手は国土地理院だけ」と書いたままだった。**
+  //   ⚠ **相手の名は `ground.js` から取る**（⚠ ここに写さない）。
+  const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "ground.js"), "utf8"))?.[1];
+  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8");
+  const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
+  const 欠け = [];
+  if (!host) 欠け.push("ground.js から相手の名を読めない（⚠ この検査が何も見ていない）");
+  else {
+    if (!spec.split("\n").some((l) => l.startsWith("|") && l.includes(host)))
+      欠け.push(`docs/SPEC.md の依存の表に ${host} の行が無い`);
+    if (!lic.includes(host)) 欠け.push(`LICENSES.md に ${host} が無い`);
+  }
+  if (/実行時に[^。\n]*国土地理院だけ/.test(spec)) 欠け.push("docs/SPEC.md が「国土地理院だけ」と言っている");
+  欠け.length
+    ? bad(`地盤と揺れの出どころの記載が、動きと合っていない: ${欠け.join(" ／ ")}`)
+    : ok(`地盤と揺れの出どころ（${host}）は、SPEC の依存の表と LICENSES.md に載っている`);
+}
+
+{
   // ⚠ **地図の上の帰属表示**（2026-09-01 に書き直した。`docs/adr/0080`）。
   //   ⚠ **前は β 版の MapLibre が組む `ATTR_*` を見ていた。**
   //   ⚠ **v0.1.0 は地図を手で組んでおり、⚠ MapLibre の帰属表示が付いてこない。**
