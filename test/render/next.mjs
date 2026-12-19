@@ -4076,6 +4076,56 @@ CASES.push({
   },
 });
 
+// ⚠ **計測の要求の Referer に、⚠ 場所つきの URL が載らないこと**（2026-12-19。Owner 判断）。
+//
+// ⚠ **上の検査は「本文」だけを見ていた。**⚠ **座標は、⚠ 本文ではなくヘッダーに載っていた。**
+//   ⚠ **実測（2026-12-19・手元）**: ⚠ `/deep?ll=…` と `/?ll=…` のどちらでも、
+//     ⚠ `POST /api/events` の Referer が、⚠ 座標ごとの URL だった。
+//
+// ⚠ **横取りしない。**⚠ **実際に送られたヘッダーを読む**（`allHeaders()`）。
+//   ⚠ 行き先は検査が立てた静的サーバで、⚠ 404 が返るだけ。⚠ **本番の数には足さない。**
+// ⚠ **対で見るもの**: ⚠ **同じ画面の、⚠ ほかの要求には Referer が載っていること。**
+//   ⚠ **載っていなければ、⚠ 読めていないか、⚠ 画面ごと止めたか**（⚠ 「← ひとつ前へ」が壊れる）。
+for (const [名, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TOYOSU}`]]) {
+  const 要求 = [];
+  CASES.push({
+    name: `場所つきの${名}から送る計測の Referer に、⚠ 座標も URL も載らない`,
+    path, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => { 要求.length = 0; page.on("request", (r) => 要求.push(r)); },
+    async check(page) {
+      await page.waitForTimeout(4000);
+      const 計測 = 要求.filter((r) => new URL(r.url()).pathname === "/api/events");
+      must(計測.length > 0, "計測が 1 本も飛んでいない（⚠ この検査が何も見ていない）");
+
+      const 行 = [];
+      const env = { DB: { prepare: () => ({ bind: (...a) => ({ run: async () => { 行.push(a); } }) }) } };
+      for (const r of 計測) {
+        const h = await r.allHeaders();
+        must(!("referer" in h), `計測の Referer に URL が載っている: ${h.referer}`);
+        // ⚠ **Referer 以外のどのヘッダーにも、⚠ 座標が無いこと**
+        must(!/35\.65|139\.79/.test(decodeURIComponent(JSON.stringify(h))),
+          `計測のヘッダーに座標が載っている: ${JSON.stringify(h)}`);
+        // ⚠ **Origin は残ること**（⚠ 消えると、⚠ 受け側が 1 件も数えない）
+        must(h.origin === NEXT_BASE, `計測の Origin が違う: ${h.origin}`);
+        // ⚠ **送ったヘッダーのまま、⚠ 本物の受け口へ渡す**
+        const body = r.postData();
+        const res = await WORKER_NEXT.fetch(new Request(r.url(), { method: "POST", body,
+          headers: { Origin: h.origin,
+            "Content-Length": String(new TextEncoder().encode(body).length) } }), env);
+        must(res.status === 204, `受け口が ${res.status} を返した`);
+      }
+      must(行.length === 計測.length, `受け口が数えたのは ${行.length} / ${計測.length} 本`);
+
+      const ほか = 要求.find((r) => new URL(r.url()).pathname === "/measure-send.js");
+      must(ほか, "measure-send.js の要求が見つからない（⚠ 対で見るものが無い）");
+      const 対 = (await ほか.allHeaders()).referer ?? "";
+      must(/ll=35\.65/.test(対),
+        `ほかの要求の Referer まで消えている: 「${対}」（⚠ 同じサイトの中では残す方針）`);
+      return `${計測.length} 本とも Referer なし・Origin あり・受け口が ${行.length} 本数えた`;
+    },
+  });
+}
+
 CASES.push({
   // ⚠ **計測が落ちても、⚠ 画面は止まらない**（`.claude/rules/javascript.md`）。
   //   ⚠ **計測のために利用者を待たせない。**⚠ **数えられなかっただけ。**

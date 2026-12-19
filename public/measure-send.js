@@ -35,6 +35,13 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(b),
         keepalive: true,
+        // ⚠ **Referer を付けない。**⚠ **場所つきの URL（`?ll=`）を開いていると、⚠ 座標がそのまま載る**
+        //   （実測 2026-12-19・手元）。⚠ **画面全体の方針は `same-origin` なので、⚠ 自分宛てには付く**
+        //   （⚠ 変えると「← ひとつ前へ」が働かない。`public/_headers`）。⚠ **だからここだけ止める。**
+        // ⚠ **`mode` は足さない**（既定の `cors` のまま）。⚠ **受け側（`events.js`）は `Origin` で見分ける。**
+        //   ⚠ Fetch の仕様では、⚠ `cors` 以外で `no-referrer` にすると `Origin` が `null` になる
+        //   （⚠ 手元の Chromium では `same-origin` でも残った。⚠ ほかのブラウザでは見ていない）。
+        referrerPolicy: "no-referrer",
       }).catch(() => {});   // ⚠ 落ちても何もしない
     } catch { /* ⚠ 画面を止めない */ }
     return true;

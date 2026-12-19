@@ -23,7 +23,7 @@ import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
-import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT } from "./lib.mjs";
 
 
 // ⚠ URL に地名と座標を載せているので、Referer で外へ出さないこと。
@@ -52,6 +52,24 @@ head("1.5 Referer の抑止");
           ? bad(`${f}: meta referrer「${m}」が _headers「${方針}」と違う（⚠ 2 か所で割れている）`)
           : ok(`${f} に meta referrer（${m}）`);
   }
+
+  // ⚠ **計測の要求だけは、⚠ 自分宛てでも Referer を付けないこと**（2026-12-19）。
+  //   ⚠ **上の `same-origin` は、⚠ 自分宛てには付く。**⚠ `/api/events` は Worker を通るので、
+  //     ⚠ **場所つきの URL（`?ll=`）が、⚠ 要求のヘッダーとして届いていた**（手元で実測）。
+  //   ⚠ **実際の通信は実描画が見る**（`test/render/next.mjs`）。⚠ **ここが見るのは「送る口の全部」**
+  //     （⚠ 実描画は、⚠ 開いた画面の口しか見られない）。
+  const 口 = [];
+  for (const f of jsFiles) {
+    const 字 = src[f].replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+    for (const m of 字.matchAll(/["'`]\/api\/events["'`]/g))
+      // ⚠ 口から次の `;` まで（⚠ ほかの fetch の指定を拾わない）
+      口.push({ f, 付けない: /^[^;]*?referrerPolicy:\s*"no-referrer"/.test(字.slice(m.index)) });
+  }
+  const 漏れ = 口.filter((x) => !x.付けない).map((x) => x.f);
+  !口.length ? bad("/api/events へ送る口が 1 つも見つからない（⚠ この検査が何も見ていない）")
+    : 漏れ.length ? bad(`計測の要求に referrerPolicy: "no-referrer" が無い: ${漏れ.join("、")}`
+        + "（⚠ 場所つきの URL が Referer に載る）")
+    : ok(`計測の要求は Referer を付けない（/api/events へ送る口 ${口.length} 箇所）`);
 }
 
 // ⚠ D1 の database_id を埋め忘れるとデプロイが通らない。
@@ -68,6 +86,32 @@ head("1.6 計測の貯め先");
   existsSync(join(ROOT, "migrations", "0003_events.sql"))
     ? ok("計測の表（migrations/0003_events.sql）がある")
     : bad("migrations/0003_events.sql が無い（⚠ 計測が貯まらない）");
+}
+
+// ⚠ **実行ごとのログ（invocation logs）が止まっていること**（2026-12-19。Owner 判断）。
+//   ⚠ **既定は有効で、⚠ 要求の URL とヘッダーが Cloudflare に残る。**⚠ **消すだけで元に戻る**ので、
+//     ⚠ **`false` と書いてあることを見る**（⚠ 「`true` でない」では足りない）。
+//   ⚠ **見ているのは設定の字だけ。**⚠ **本番に何が残っているかは、⚠ ここでは分からない。**
+head("1.6-2 実行ごとのログ");
+{
+  const w = await readFile(join(ROOT, "wrangler.jsonc"), "utf8").catch(() => "");
+  let o = null;
+  try { o = JSON.parse(w.replace(HEAD_COMMENT, "").replace(/,(\s*[}\]])/g, "$1")).observability ?? {}; }
+  catch (e) { bad(`wrangler.jsonc を読めない（⚠ この検査が何も見ていない）: ${e.message}`); }
+  if (o) {
+    o.logs?.invocation_logs === false
+      ? ok("実行ごとのログは止めてある（⚠ 要求の URL とヘッダーを残さない）")
+      : bad(`observability.logs.invocation_logs が ${JSON.stringify(o.logs?.invocation_logs)}`
+          + "（⚠ 既定は有効。⚠ 合言葉・接続元 IP・場所つき URL が Cloudflare のログに残りうる）");
+    // ⚠ **対で見る。**⚠ **ログを丸ごと止めても、⚠ 上だけなら緑になる。**
+    o.enabled === true && o.logs?.enabled === true
+      ? ok("Workers Logs そのものは残している（⚠ 計測の失敗 eventError を読むため）")
+      : bad("Workers Logs が丸ごと止まっている（⚠ 計測の失敗を、どこからも読めない）");
+    // ⚠ **traces は、⚠ 実行ごとの記録をもう 1 つ作る**（⚠ 文書では属性に `url.full` がある）。
+    o.traces?.enabled !== true
+      ? ok("traces は有効にしていない")
+      : bad("observability.traces が有効（⚠ 要求の URL が、⚠ 別の口から残る）");
+  }
 }
 
 // ⚠ ここまで worker.js は **構文しか見ていなかった**。
