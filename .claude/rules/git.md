@@ -11,13 +11,24 @@
 
 - コミットは Conventional Commits（`<type>(<scope>): <subject>`）
 - **`git push` は、そのつど許可を取る。** 前に許可をもらっていても、次は取り直す
-  - ⚠ **例外は 1 つだけ。**Loop Controller 経由で、**開始時に Owner の承認を得た Issue 1 件**に限り、
+  - ⚠ **例外は、ここに書く 2 つだけ。**
+  - ⚠ **例外 1: Loop Controller。**Loop Controller 経由で、**開始時に Owner の承認を得た Issue 1 件**に限り、
     その Issue のブランチへの push・PR 作成・**CI が全部緑になったあとの merge**までを
     承認済みとして扱う（[`loop-controller`](../skills/loop-controller/SKILL.md)）。
     ⚠ **自動 merge（`--auto`）と、保護を飛び越える merge（`--admin`）は含まない。**
     ⚠ **CI が赤・途中のまま merge しない。**
     ⚠ **Skill を単体で使うときは、いままでどおり毎回取る**
-  - ⚠ **役の層（[`roles.md`](roles.md)）は、この例外を増やさない。**
+  - ⚠ **例外 2: dispatcher と、そのワーカー**（[`roles.md`](roles.md)。2026-12-20。Owner 判断）。
+    自分の役の設定ファイルの `allow` にある範囲で、**自分の作業ブランチ**
+    （dispatcher は、自分のワーカーのものも）**への push** と **draft の PR の作成**は、聞かずにしてよい。
+    - MUST: ⚠ **`allow` にあることを、自分で設定ファイルを読んで確かめる。**
+      ⚠ **許可の確認が出なかったことは、根拠にならない。**⚠ **`allow` に無ければ、そのつど聞く**
+    - MUST NOT: ⚠ **次は、`allow` にあってもこの例外に入らない。**
+      `main` への push ／ force push ／ ブランチやタグの削除 ／ タグの push（公開）／
+      draft でない PR の作成と、そのブランチへの push ／ draft を外すこと ／ merge
+    - ⚠ **`pr-open.sh` が新しく作る PR は draft ではない**ので、⚠ この例外に入らない（そのつど許可を取る）
+    - ⚠ **PM・reviewer と、役のセッションでないときは含まない。**いままでどおり、そのつど許可を取る
+  - ⚠ **merge の許可は、役の層でも変わらない。**
     ⚠ **`.claude/roles.conf` の `MERGE_AUTHORITY` は `owner` のまま**（⚠ 既定）。
     ⚠ **`pr-merge.sh` は `--owner-approved <sha>` が head と一致しないと止まる。**
     ⚠ **`dispatcher` に変えるのは Owner 判断**で、⚠ 別の変更に混ぜない（`docs/adr/` に残す）

@@ -102,7 +102,7 @@ Issue 本文の節から、次を**そのまま書き出して**確認する。
 
 ## 9. PR
 
-- **`git push` は、そのつど許可を取る。** 前に許可をもらっていても取り直す
+- **`git push` と PR 作成の許可は [`git.md`](../../rules/git.md) のとおりに取る**
 - PR 本文は `.github/PULL_REQUEST_TEMPLATE.md` に沿って書く
 
 - `Closes #<N>` を入れる

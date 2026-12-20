@@ -63,8 +63,9 @@
 ```text
 .claude/hooks/ask-slack.mjs        chat.postMessage   ⚠ すげ替える口が無い。⚠ 走らせたら本当に投稿される
 .claude/hooks/slack-doctor.mjs     --post のときだけ  ⚠ 同上
-gh pr create / gh pr merge         GitHub            ⚠ 人の許可が要る（`git.md`）
-git push / wrangler deploy         GitHub / 配信      ⚠ 同上
+gh pr create / gh pr merge         GitHub            ⚠ 許可の取り方は `git.md`
+git push                           GitHub            ⚠ 同上
+wrangler deploy                    配信              ⚠ 人の許可が要る
 ```
 
 ⚠ **いま検査が実際に走らせているのは `telemetry.mjs` だけ。**
