@@ -234,7 +234,8 @@
 
 ## 5. D1
 
-⚠ **表は 1 つだけ。**⚠ **1 つの荷物が 1 行。**⚠ **場所ごとの行を作らない。**
+⚠ **表は 2 つ。**⚠ **荷物（`handoff`）と、⚠ 試した回数（`handoff_attempt`）。**
+⚠ **荷物は、⚠ 1 つが 1 行。**⚠ **場所ごとの行を作らない。**
 
 ```sql
 CREATE TABLE handoff (
@@ -244,7 +245,18 @@ CREATE TABLE handoff (
   expires_at INTEGER NOT NULL       -- ⚠ ミリ秒
 );
 CREATE INDEX handoff_expires ON handoff(expires_at);
+
+CREATE TABLE handoff_attempt (
+  bucket     TEXT    PRIMARY KEY,   -- ⚠ SHA-256(接続元 IP ＋ 窓の開始時刻) の 16 進。⚠ IP そのものは置かない
+  tries      INTEGER NOT NULL,      -- ⚠ その窓で受け取り（GET）を試した回数。⚠ 合っていても数える
+  expires_at INTEGER NOT NULL       -- ⚠ ミリ秒。⚠ 窓が終わる時刻
+);
+CREATE INDEX handoff_attempt_expires ON handoff_attempt(expires_at);
 ```
+
+⚠ **`bucket` から元の IP を割り出せないとは言えない**（⚠ 窓の開始時刻は `expires_at` から分かり、
+⚠ 秘密の値を混ぜていない。⚠ IPv4 は取りうる数が限られる）。
+⚠ **消えるのも §4 の掃除だけ**なので、⚠ **いつまでに消えるかは言えない。**
 
 ⚠ **場所ごとの表を作らない理由は 3 つ。**
 
