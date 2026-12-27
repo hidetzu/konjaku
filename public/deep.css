@@ -107,6 +107,10 @@ body{
 .frame__y{margin:var(--gap-sub) 0 0; font-size:var(--text-sm2); font-weight:700; color:var(--ink)}
 .frame__t{margin:0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5}
 .frame--none .frame__win{border-style:dashed}
+/* 絵を読めなかった枠。字を窓の中に置き、地点の印は出さない（印の下に絵が無い）。 */
+.frame--unread .frame__win{display:grid; place-items:center}
+.frame--unread .frame__win::after{content:none}
+.frame__miss{margin:0; padding:0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5; text-align:center}
 .time__note{margin:var(--gap-block) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.7}
 
 /* 成因と、起こりうること。国土地理院の記述をそのまま出す。要約しない。 */
