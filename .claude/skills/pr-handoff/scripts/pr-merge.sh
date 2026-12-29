@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Squash-merge a PR that is allowed to merge, then tidy up (from the merging session's own clone or worktree).
 #
-#   pr-merge.sh <PR> <head sha> [--owner-approved <sha>] [--issue N] [--dry-run]
+#   pr-merge.sh <PR> <head sha> [--base B] [--owner-approved <sha>] [--issue N] [--dry-run]
 #
 #   <head sha>          the PR's head. ⚠ A different head makes gh refuse (--match-head-commit)
+#   --base B            the branch the PR targets. Without it, only the default branch. ⚠ Stops unless it is what the PR
+#                       really targets. Nothing else gets easier: verdict, approval and CI are asked for all the same
 #   --owner-approved    ⚠ required when MERGE_AUTHORITY=owner: the SHA the owner approved in this run.
 #                       It is a STATEMENT by the caller, not proof; the wall is that it must equal the head
 #   --issue N           after the merge, `claim.sh release N`. Not for an earlier PR of a staged issue.
@@ -15,6 +17,10 @@
 #   not zero checks). MERGE_AUTHORITY in .claude/roles.conf (rules/roles.md) says whether the owner is asked too:
 #   owner       also needs --owner-approved <sha> equal to the head
 #   dispatcher  the verdict is the gate; the owner is not asked
+#
+# ⚠ Into another branch than the default one, the workflow runs must have finished too. The default branch's ruleset holds
+#   a merge until its required checks have reported; another branch has no such wall, and a job that waits for another
+#   is not listed before it starts, so "all listed checks are green" can be true halfway through.
 #
 # Reviewer verdict: the FIRST line of a PR comment, exactly
 #   review: merge-ok <40 hex>
@@ -30,7 +36,7 @@
 set -euo pipefail
 
 die() { echo "pr-merge: $*" >&2; exit 1; }
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 top=$(git rev-parse --show-toplevel)
 conf=$top/.claude/roles.conf
@@ -39,11 +45,12 @@ MAIN=${DEFAULT_BRANCH:-main}
 AUTH=${MERGE_AUTHORITY:-owner}
 [[ $AUTH == owner || $AUTH == dispatcher ]] || die "MERGE_AUTHORITY must be owner or dispatcher: $AUTH"
 
-dry=0 issue='' approved=''
+dry=0 issue='' approved='' want=$MAIN
 pos=()
 while (($#)); do
   case $1 in
     --dry-run) dry=1; shift ;;
+    --base) [[ $# -ge 2 ]] || usage; want=$2; shift 2 ;;
     --issue) [[ $# -ge 2 ]] || usage; issue=$2; shift 2 ;;
     --owner-approved) [[ $# -ge 2 ]] || usage; approved=$2; shift 2 ;;
     -h|--help) usage ;;
@@ -73,9 +80,10 @@ case $state in
   MERGED) merged_before=1; echo "pr-merge: #$pr is already MERGED. Skipping the merge and only tidying" >&2 ;;
   *) die "#$pr is $state" ;;
 esac
-[[ $base == "$MAIN" ]] || die "#$pr targets $base, not $MAIN"
+[[ $base == "$want" ]] || die "#$pr targets $base, not $want (--base says which)"
 [[ $oid == "$head"* ]] || die "#$pr's head is $oid, not $head (it moved after the approval)"
 [[ $branch != "$MAIN" ]] || die "the head branch is $MAIN"
+[[ $branch != "$base" ]] || die "the head branch is the base, $base"
 
 if ((!merged_before)); then
   # ── the reviewer's verdict, whoever may merge. ⚠ Runs under --dry-run too, so one can see whether it would stop ──
@@ -109,10 +117,16 @@ if ((!merged_before)); then
   notok=$(awk -F'\t' '!(($2=="COMPLETED" || $2=="") && ($3=="SUCCESS" || $3=="SKIPPED" || $3=="NEUTRAL")) {print "  " $1 ": " $2 " " $3}' <<< "$checks")
   [[ -z $notok ]] || { printf '%s\n' "$notok" >&2; die "CI is not entirely green. Never merge on red or pending"; }
   awk -F'\t' '$3=="SUCCESS"{found=1} END{exit !found}' <<< "$checks" || die "every check on #$pr was skipped, so CI verified nothing"
+  if [[ $base != "$MAIN" ]]; then
+    runs=$(gh run list --commit "$oid" --json workflowName,status --jq '.[] | [.workflowName, .status] | @tsv') || die "gh run list --commit $oid failed"
+    [[ -n $runs ]] || die "no workflow run for $oid, so whether CI finished is unknown"
+    unfinished=$(awk -F'\t' '$2!="completed" {print "  " $1 ": " $2}' <<< "$runs")
+    [[ -z $unfinished ]] || { printf '%s\n' "$unfinished" >&2; die "CI has not finished. Never merge on red or pending"; }
+  fi
 
   # ⚠ Deleting the branch closes any open PR that targets it.
   stacked=$(gh pr list --base "$branch" --state open --json number --jq '.[].number') || die "gh pr list --base $branch failed"
-  [[ -z $stacked ]] || die "open PR(s) target $branch and would be closed with it: #${stacked//$'\n'/, #}. Retarget them to $MAIN first (the diff changes, so they need a new review)"
+  [[ -z $stacked ]] || die "open PR(s) target $branch and would be closed with it: #${stacked//$'\n'/, #}. Retarget them to $base first (the diff changes, so they need a new review)"
 fi
 
 # Before merging, look for reasons a later step would stop: a stop after the merge leaves the worktree,
@@ -181,7 +195,9 @@ if ((!dry)); then
     2) ;;
     *) left+=("could not see whether $branch is still on the remote (git ls-remote exit $rc)") ;;
   esac
+  git ls-remote --exit-code --heads origin "refs/heads/$base" > /dev/null || left+=("⚠ the base $base was not seen on the remote. Nothing here deletes it: look")
 fi
+# ⚠ Always the default branch, whatever the PR targeted: this checkout must not pick up a branch that is not there yet.
 if [[ -n $cur ]]; then run git merge --ff-only "origin/$MAIN"; else run git switch --quiet --detach "origin/$MAIN"; fi \
   || left+=("moving this worktree (${cur:-detached}) to origin/$MAIN")
 
@@ -199,8 +215,8 @@ if [[ -n $issue ]]; then
 fi
 
 if ((${#left[@]})); then
-  echo "pr-merge: #$pr is merged (origin/$MAIN $(git rev-parse --short "origin/$MAIN")). Left over:" >&2
+  echo "pr-merge: #$pr is merged (into $base). Left over:" >&2
   printf '  - %s\n' "${left[@]}" >&2
   exit 1
 fi
-echo "pr-merge: tidied #$pr (origin/$MAIN $(git rev-parse --short "origin/$MAIN"))"
+echo "pr-merge: tidied #$pr (origin/$base $(git rev-parse --short "origin/$base"))"
