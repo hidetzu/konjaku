@@ -427,9 +427,12 @@
     if (f?.eras?.length) {
       const 残る = f.eras.filter((x) => x.state === Konjaku.STATE.OK && !x.blank);
       const 読めず = f.eras.filter((x) => x.state === Konjaku.STATE.UNREACHABLE);
-      足す("空中写真",
-        `${残る.length} 年代が残っていました（${esc(f.eras.length + "")} 年代を確かめました）`
-        + (読めず.length ? `<br>うち ${esc(読めず.length + "")} 年代は読み込めませんでした` : ""));
+      // 確かめた数に、読めなかった年代を入れない。1 年代も読めなければ「0 年代」と言わない（掟 §1）
+      const 確かめた = f.eras.length - 読めず.length;
+      足す("空中写真", 確かめた
+        ? `${残る.length} 年代が残っていました（${確かめた} 年代を確かめました）`
+          + (読めず.length ? `<br>ほかの ${読めず.length} 年代は、いま読み込めませんでした` : "")
+        : "いま読み込めませんでした。残っているかどうかは分かっていません");
     }
     if (!行.length) return;
     readSec.hidden = false;
