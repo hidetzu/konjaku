@@ -66,14 +66,51 @@
   // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（`place-arg.js` が読む）。
   //   ⚠ **無ければ豊洲。**⚠ **位置情報は、⚠ 押されるまで求めない。**
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
-  let cx = lon2px(arg.state === "ok" ? arg.lon : 139.7967);
-  let cy = lat2px(arg.state === "ok" ? arg.lat : 35.6553);
+
+  // 選んだ場所を、このタブの中だけで覚える。一覧や読み物から戻ったとき、読み直したときに使う。
+  //   置くのは sessionStorage。どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
+  //   場所つきの URL を新しく開いたときは、URL の場所が勝つ。読み直しと「戻る」のときだけ、
+  //   その URL を開いたあとに選んだ場所を出す。
+  //   読めない・壊れている・置けないときは、覚えていないのと同じ。
+  const 覚えの鍵 = "konjaku-place-v1";
+  const 開いたll = new URLSearchParams(location.search).get("ll") ?? "";
+  const 思い出す = () => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(覚えの鍵));
+      const p = KonjakuPlaceArg.readPlace({ ll: `${v.lat},${v.lon}` });
+      if (p.state !== "ok" || !Object.hasOwn(KonjakuAnswer.WHERE, v.from)) return null;
+      const 開き方 = performance.getEntriesByType("navigation")[0]?.type;
+      const 続き = v.ll === 開いたll && (開き方 === "reload" || 開き方 === "back_forward");
+      return arg.state === "none" || 続き ? { lat: p.lat, lon: p.lon, from: v.from } : null;
+    } catch { return null; }
+  };
+  const 覚えていた = 思い出す();
+  const 始まり = 覚えていた ?? (arg.state === "ok"
+    ? { lat: arg.lat, lon: arg.lon, from: "link" }
+    : { lat: 35.6553, lon: 139.7967, from: "default" });
+  let cx = lon2px(始まり.lon);
+  let cy = lat2px(始まり.lat);
 
   // ⚠ **いま出している場所が、どこから来たか。**⚠ **正本はここ 1 つ。**
   //   前は ask() が、どの場合でも「いまいる場所」と書いていた。
   //   ⚠ 動かす場所は 3 つだけ（地図を引く・現在地・検索）。増やすときはここも直す。
   //   ⚠ 字は持たない。字は answer.js（KonjakuAnswer.WHERE）が持つ。
-  let 出どころ = arg.state === "ok" ? "link" : "default";
+  //   思い出した場所は、選んだときの出どころのまま。計測の入口も同じものを名乗る。
+  let 出どころ = 始まり.from;
+
+  function 覚える() {
+    if (出どころ === "default") return;   // まだ何も選んでいない
+    try {
+      // 先に消す。置けなかったときに、前の場所を残さない
+      sessionStorage.removeItem(覚えの鍵);
+      sessionStorage.setItem(覚えの鍵, JSON.stringify(
+        { lat: px2lat(cy), lon: px2lon(cx), from: 出どころ, ll: 開いたll }));
+    } catch { /* 置けなくても、この画面は動く */ }
+  }
+  if (!覚えていた) 覚える();
+  // 「戻る」で画面がそのまま返ってきたら、いま出ている場所を覚え直す。
+  //   その間に別の場所を覚えていると、読み直したときに違う場所へ飛ぶ。
+  addEventListener("pageshow", (e) => { if (e.persisted) 覚える(); });
 
   // ---- 描く ----
   // ⚠ **下から: 地理院の淡色地図 → 地形分類（自然）→ 地形分類（人工）。**
@@ -506,6 +543,10 @@
   });
 
   // ---- 足元を調べる ----
+  // 保存・送る・深掘りへ渡す場所。いま出ている答えが、どこのものか。
+  //   地図の真ん中（cx, cy）を直に渡さない。動かしてから次の答えが出るまでは、
+  //   カードの答えと地図の真ん中が別の場所になる。その間に押すと、前の答えに新しい座標が付く。
+  let 答えの点 = { lon: px2lon(cx), lat: px2lat(cy) };
   let askSeq = 0;
   async function ask() {
     const seq = ++askSeq;
@@ -523,6 +564,7 @@
     const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat);
     const v = await 地形の約束;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
+    答えの点 = { lon, lat };
     hereName = null;
     答え.terrain = null; 答え.meiji = undefined; 答え.広い区分 = false;
     drawSave();            // 判定が出るまで保存させない
@@ -867,7 +909,7 @@
   // 送り方は 2 段。端末が持っている口をまず使い、無ければ写す。
   //   どちらも使えないことがある（古いブラウザ・安全でない接続）。そのときは黙らない。
   function shareUrl() {
-    const q = KonjakuPlaceArg.placeQuery({ lat: px2lat(cy), lon: px2lon(cx) });
+    const q = KonjakuPlaceArg.placeQuery(答えの点);
     if (!q) return null;
     // placeQuery は必ず q=（地名）を足す。v0.1.0 は地図の真ん中の地名を持っていないので
     //   空になる。空の q を配ると、受け取った人には壊れた URL に見える。
@@ -886,7 +928,7 @@
     // 判定が出ていない場所は送らせない（開いた人が何も読めない）
     shareBtn.hidden = !hereName;
     // 深掘りの行き先にも、いまの場所を入れる。URL の組み立ては place-arg.js の 1 か所
-    const q = KonjakuPlaceArg.placeQuery({ lat: px2lat(cy), lon: px2lon(cx) });
+    const q = KonjakuPlaceArg.placeQuery(答えの点);
     deepLink.href = "./deep" + (q ? q.replace(/^\?q=&/, "?") : "");
   }
 
@@ -995,7 +1037,7 @@
     const 出ている = !!hereName;
     saveBtn.hidden = !出ている;
     if (!出ている) return;
-    const hit = KonjakuSaved.findAt(saved, px2lon(cx), px2lat(cy));
+    const hit = KonjakuSaved.findAt(saved, 答えの点.lon, 答えの点.lat);
     saveBtn.setAttribute("aria-pressed", String(!!hit));
     saveMark.textContent = hit ? "★" : "☆";
     // 「保存した」ではなく「保存ずみ」。過去形だと、もう一度押せることが伝わらない
@@ -1004,7 +1046,7 @@
   }
 
   saveBtn.addEventListener("click", async () => {
-    const lon = px2lon(cx), lat = px2lat(cy);
+    const { lon, lat } = 答えの点;
     const hit = KonjakuSaved.findAt(saved, lon, lat);
     // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
     if (!hit) Konjaku計測.起こす("save_place");
@@ -1036,24 +1078,68 @@
   // ---- 動かす ----
   let idle = null;
   function moved() {
+    覚える();
     draw();
     clearTimeout(idle);
     idle = setTimeout(ask, 350);   // ⚠ 動かしている間は調べない
   }
-  let drag = null;
-  map.addEventListener("pointerdown", (e) => {
-    drag = { x: e.clientX, y: e.clientY }; map.setPointerCapture(e.pointerId);
-  });
-  map.addEventListener("pointermove", (e) => {
-    if (!drag) return;
+  // 引いたと見なす動き（px）。これより小さい動きは「叩いた」。
+  //   指は置いて離すだけで数 px ぶれるので、広く取る。マウスはぶれないので狭く取り、
+  //   少しだけ引く操作を残す。
+  const 引く幅 = (e) => (e.pointerType === "mouse" ? 4 : 10);
+  let drag = null;   // 地図を触っている指（またはマウス）。1 本だけ
+  function 引く(e) {
+    // 幅を超えるまでは動かさない。超えたら、触ったところからの分をまとめて動かす。
+    if (!drag.引いた && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 引く幅(e)) return;
+    drag.引いた = true;
     cx -= e.clientX - drag.x; cy -= e.clientY - drag.y;
-    drag = { x: e.clientX, y: e.clientY };
+    drag.x = e.clientX; drag.y = e.clientY;
     draw();
-  });
-  map.addEventListener("pointerup", (e) => {
-    if (!drag) return; drag = null; map.releasePointerCapture(e.pointerId);
+  }
+  // 引き終わり。離したときも、途中で取り上げられたとき（pointercancel）も、同じ道を通る。
+  //   取り上げられたときに何もしないと、地図だけ動いて、答えが前の場所のまま残る。
+  //   元の位置へは戻さない。いま見えている所を調べる。
+  function 終える() {
+    const { 引いた } = drag;
+    drag = null;
+    if (引いた) { 出どころ = "map"; moved(); }
+    return 引いた;
+  }
+  // 叩いた所を選ぶ。その所が「ここ」の印の下へ来る。
+  function 叩く(e) {
+    // 印の上は、行き先ではない（docs/adr/0026・0092）。叩いても動かさない。
+    const 印の上 = [me, meLabel, edgeMark].some((el) => {
+      const r = el.getBoundingClientRect();
+      return !el.hidden && e.clientX >= r.left && e.clientX <= r.right
+        && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (印の上) return;
+    const m = map.getBoundingClientRect();
+    cx += e.clientX - (m.left + m.width / 2);
+    cy += e.clientY - (m.top + aimY);
     出どころ = "map"; moved();
+  }
+  map.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    // 2 本目が触れたら、つまむ操作。地図はそこで止める。止めないと、つまむたびに場所が動く。
+    if (drag) 終える();
+    if (!e.isPrimary) return;
+    // メニューや文字盤を閉じるために地図を叩くことがある。そのときは場所を変えない。
+    //   引くのは、いままでどおり効く。マウスには文字盤が無いので、検索欄は見ない。
+    const 閉じるため = !!document.querySelector(".menu[open], .theme[open]")
+      || (e.pointerType !== "mouse" && document.activeElement === q);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, 引いた: false, 閉じるため };
+    map.setPointerCapture(e.pointerId);
   });
+  map.addEventListener("pointermove", (e) => { if (e.pointerId === drag?.id) 引く(e); });
+  map.addEventListener("pointerup", (e) => {
+    if (e.pointerId !== drag?.id) return;
+    引く(e);
+    const { 閉じるため } = drag;
+    if (終える()) return;
+    if (閉じるため) q.blur(); else 叩く(e);
+  });
+  map.addEventListener("pointercancel", (e) => { if (e.pointerId === drag?.id) 終える(); });
   addEventListener("resize", draw);
 
   // ---- 現在地 ----

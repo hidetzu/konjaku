@@ -16,7 +16,15 @@ body{
 #app{position:fixed;inset:0}
 
 /* ---- 地図（主役） ---- */
-#map{position:absolute;inset:0;background:var(--bg)}
+/* 指 1 本の動きは、画面が受け取る（top.js の「動かす」）。
+   何も書かないと、引いた途中でブラウザが送りと見なして取り上げ、地図が止まる。
+   指 2 本のつまみは、いままでどおりブラウザが受け取る（画面を大きくできる）。
+   ⚠ 付けるのは地図だけ。カードの中の縦の送りを止めない。
+   字の選択も止める。マウスで引くと、地図の上の物が選ばれて青くなる。 */
+#map{
+  position:absolute;inset:0;background:var(--bg);
+  touch-action:pinch-zoom; -webkit-user-select:none; user-select:none;
+}
 #map canvas{display:block}
 
 /* ---- 上の帯 ---- */
