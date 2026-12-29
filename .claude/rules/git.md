@@ -29,7 +29,7 @@
     - `pr-open.sh` は draft で作り、draft でない PR の枝には push しないで止まる。
       ⚠ **道具を通しても、`allow` に無ければそのつど聞くのは同じ**
     - ⚠ **PM・reviewer と、役のセッションでないときは含まない。**いままでどおり、そのつど許可を取る
-  - ⚠ **merge の許可は、役の層でも変わらない。**
+  - ⚠ **merge は、毎回、その head で Owner に聞く。**⚠ **聞かずに入れてよいのは例外 1 だけで、役の層にも無い。**
     ⚠ **`.claude/roles.conf` の `MERGE_AUTHORITY` は `owner` のまま**（⚠ 既定）。
     ⚠ **`pr-merge.sh` は、いまの head への reviewer の `merge-ok` と、head と一致する `--owner-approved <sha>` の
     両方が無いと止まる。**⚠ **CI が 1 つも走っていないときも止まる**

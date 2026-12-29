@@ -5,9 +5,9 @@ description: How a dispatcher hands an issue to a worker (an agent in its own cl
 
 # Hand an issue to a worker
 
-⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)): optional, and run in one project only.
-It carries out "Execution queue" and "Worker contract" there. ⚠ **It does not restate the worker's rules: the brief names
-`rules/roles.md` and the worker reads it.** To add a rule, edit `roles.md`.
+⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)): ⚠ **not used when the shared rules it points to cannot be read.**
+⚠ **It does not restate the worker's rules: the brief names `rules/roles.md` ("Worker contract") and the worker reads it.**
+To add a rule, edit `roles.md`.
 
 Run the scripts from the dispatcher's own clone. They need `gh` (logged in).
 
@@ -34,6 +34,12 @@ for the first worker that is expected; with a worker running it means the clones
 If something overlaps, decide the merge order. The later one starts after the earlier is on the default branch (then the
 brief's SHA is the new one). If it is urgent, ask the earlier worker to take it.
 
+Give each job a queue name (`brief.sh --queue`). ⚠ **Jobs with the same name run one at a time.**
+
+- `file:<path>`: jobs that touch the same file share it
+- `exclusive`: the job needs the whole machine; nothing else runs beside it
+- `parallel`: no conflicts (the default)
+
 ## 2. Claim
 
 ```bash
@@ -59,6 +65,7 @@ title and body. Role: **design** when the job is "look into it and propose" (rea
 
 Under "From the dispatcher" add: what to do, the checks (which tier, `verify`), and when to report. ⚠ **Do not copy the
 worker's rules in.** Give the worker its own clone, beside the others (see above), at the brief's SHA, and tell it
-the path: ⚠ **it works only there.** A **design** worker only reads, so it needs no clone of its own.
+the path: ⚠ **it works only there.** Tell it where the shared rules are
+too: they are not in this repository. A **design** worker only reads, so it needs no clone of its own.
 
 When the worker reports, take its PR with [`pr-handoff`](../pr-handoff/SKILL.md).
