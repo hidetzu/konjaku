@@ -2690,6 +2690,178 @@ CASES.push({
   },
 });
 
+// ---- 地図を開いたまま、ほかのタブで保存した場所が変わったとき（docs/adr/0065 の追記） ----
+//   前は、開いたときの一覧を丸ごと書いていたので、ほかのタブで足したものが消え、外したものが戻った。
+//   1 つの器に 2 つのタブを開いて見る。最初から浦安が 1 件入っている。
+//   待つのは、いつも画面か控えの変化。決まった時間では待たない。
+//   別の器で開くので、走り終わりの「外へ出た本数」には入らない（判定の材料は地理院から取っている）。
+const 控えの鍵 = "konjaku-next-saved-v1";
+const 点の名 = { 豊洲: [35.6553, 139.7967], 浦安: [35.6536, 139.9021], 春日部: [35.9756, 139.7523], 東雲: [35.64, 139.79] };
+const 点にする = (名, 足す = {}) => ({ lat: 点の名[名][0], lon: 点の名[名][1], name: 名, value: "低地", meiji: null, at: 1, ...足す });
+const タブで見る = async (page, 見る, { 控え = JSON.stringify([点にする("浦安")]) } = {}) => {
+  const 器 = await page.context().browser().newContext({ viewport: SP, serviceWorkers: "block",
+    storageState: { cookies: [], origins: [{ origin: NEXT_BASE, localStorage: [{ name: 控えの鍵, value: 控え }] }] } });
+  const 例外 = [];
+  try {
+    await 合言葉の口(器);
+    await 器.route("**/api/events", (r) => r.fulfill({ status: 204, body: "" }));
+    await 器.route((u) => /\.(png|jpg)$/.test(u.pathname), (r) => r.abort());   // 絵は見ない
+    // 町名は手元で返す。止めておくこともできる（止めた.聞かれた を待ってから、止めた.放す() で返す）
+    const 止めた = { 待ち: null, 放す: () => {}, 届いた: () => {} };
+    止めた.止める = () => {
+      止めた.待ち = new Promise((f) => { 止めた.放す = f; });
+      止めた.聞かれた = new Promise((f) => { 止めた.届いた = f; });
+    };
+    await 器.route("**://mreversegeocoder.gsi.go.jp/**", async (r) => {
+      const 待ち = 止めた.待ち;
+      止めた.届いた();
+      await 待ち;
+      await r.fulfill({ status: 200, contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ results: { lv01Nm: "届いた町名" } }) });
+    });
+    // 町名を読み終えて、その続きまで走ったことの印
+    await 器.addInitScript(() => {
+      const 元 = Response.prototype.json;
+      Response.prototype.json = async function () {
+        const v = await 元.call(this);
+        if (/LonLatToAddress/.test(this.url)) setTimeout(() => { window.町名を読んだ = true; });
+        return v;
+      };
+    });
+    const 開く = async (path, { 知らせを止める = false } = {}) => {
+      const t = await 器.newPage();
+      t.on("pageerror", (e) => 例外.push(String(e).slice(0, 160)));
+      if (知らせを止める)
+        await t.addInitScript(() => addEventListener("storage", (e) => e.stopImmediatePropagation(), true));
+      await t.goto(NEXT_BASE + path, { waitUntil: "domcontentloaded" });
+      return t;
+    };
+    const 地図 = async (名, opts) => {
+      const t = await 開く(`/?ll=${点の名[名]}`, opts);
+      await waitAnswer(t);
+      await 待つ(t, () => !document.getElementById("save").hidden, "保存");
+      return t;
+    };
+    const 印 = (t) => t.evaluate(() => document.getElementById("save").getAttribute("aria-pressed") === "true");
+    const 印を待つ = (t, 要る, 何) => t.waitForFunction(
+      (v) => document.getElementById("save").getAttribute("aria-pressed") === v, String(要る), { timeout: 8000 })
+      .catch(() => { throw new Error(`${何}: 印が「${要る ? "保存ずみ" : "保存"}」にならない`); });
+    const 押す = async (t) => { const 前 = await 印(t); await t.locator("#save").click(); await 印を待つ(t, !前, "押した"); };
+    const 生 = (t) => t.evaluate((k) => localStorage.getItem(k), 控えの鍵);
+    const 読む = async (t) => JSON.parse(await 生(t));
+    const 名を引く = (r) => Object.keys(点の名).find((n) => Math.hypot(r.lat - 点の名[n][0], r.lon - 点の名[n][1]) < 0.0004) ?? "?";
+    const 同じ = async (t, 要る, 何) => {
+      const 在る = (await 読む(t)).map(名を引く).sort();
+      must(在る.join() === [...要る].sort().join(), `${何}: 控えが ${在る.length} 件（${在る.join("・")}）。${要る.length} 件（${要る.join("・")}）のはず`);
+    };
+    const 預ける = (t, list) => t.evaluate(async (list) => {
+      const res = await fetch("/api/handoff", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ payload: await KonjakuSaved.toText(list, null) }) });
+      return (await res.json()).code;
+    }, list);
+    const r = await 見る({ 開く, 地図, 印, 印を待つ, 押す, 生, 読む, 同じ, 預ける, 止めた });
+    must(!例外.length, `JSエラー: ${例外[0]}`);
+    return r;
+  } finally { await 器.close(); }
+};
+
+for (const [名, 見る, opts] of [
+  ["ほかのタブで受け取った場所が、地図で保存しても消えない", async ({ 開く, 地図, 押す, 同じ, 預ける }) => {
+    const A = await 地図("豊洲"), B = await 開く("/take");
+    await B.locator("#recvIn").fill(await 預ける(B, [点にする("春日部"), 点にする("東雲")]));
+    await B.locator("#recvGo").click();
+    await B.waitForURL(/\/saved/);
+    await 同じ(B, ["浦安", "春日部", "東雲"], "受け取った");
+    await 押す(A);
+    await 同じ(A, ["浦安", "春日部", "東雲", "豊洲"], "地図で保存した");
+    return "3 件に 1 件足して 4 件";
+  }],
+  ["ほかのタブの地図で保存した場所が、地図で保存しても消えない", async ({ 地図, 押す, 同じ }) => {
+    const A = await 地図("豊洲"), B = await 地図("春日部");
+    await 押す(B);
+    await 押す(A);
+    await 同じ(A, ["浦安", "春日部", "豊洲"], "両方で保存した");
+    await 押す(B);   // 外す
+    await 同じ(B, ["浦安", "豊洲"], "片方で外した");
+    return "1 件に両方で足して 3 件・片方を外して 2 件";
+  }],
+  ["ほかのタブで外した場所が、地図で保存しても戻らない", async ({ 地図, 押す, 同じ }) => {
+    const A = await 地図("豊洲"), B = await 地図("浦安");
+    await 押す(B);
+    await 押す(A);
+    await 同じ(A, ["豊洲"], "ほかのタブで外してから保存した");
+    return "外したまま・足した 1 件だけ";
+  }],
+  ["同じ場所を両方のタブで保存しても 2 件にならず、先に保存したほうが残る", async ({ 地図, 押す, 同じ, 読む, 印 }) => {
+    const A = await 地図("豊洲", { 知らせを止める: true }), B = await 地図("豊洲");
+    await 押す(B);
+    await B.waitForFunction((k) => /届いた町名/.test(localStorage.getItem(k)), 控えの鍵);
+    const 前 = (await 読む(B)).find((r) => r.name === "届いた町名");
+    must(!await 印(A), "知らせを止めたのに、印が変わった（この検査が何も見ていない）");
+    await 押す(A);
+    await 同じ(A, ["浦安", "豊洲"], "両方で同じ場所を保存した");
+    must((await 読む(A)).some((r) => r.at === 前.at && r.name === 前.name), "先に保存したほうが、書き換わった");
+    return "2 件のまま・時刻も町名も先のもの";
+  }],
+  ["ほかのタブで保存した・外したら、地図の印も合う", async ({ 地図, 押す, 印を待つ, 印, 同じ }) => {
+    const A = await 地図("豊洲"), B = await 地図("豊洲");
+    await 押す(B); await 印を待つ(A, true, "ほかのタブで保存した");
+    await 押す(A); await 印を待つ(B, false, "ほかのタブで外した");
+    await 同じ(A, ["浦安"], "片方で足して、もう片方で外した");
+    // 「戻る」で画面がそのまま返るとき、しまわれていた間の知らせは届かない
+    const C = await 地図("豊洲", { 知らせを止める: true });
+    await 押す(A); await 印を待つ(B, true, "もう一度保存した");
+    must(!await 印(C), "知らせを止めたのに、印が変わった（この検査が何も見ていない）");
+    await C.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await 印を待つ(C, true, "「戻る」で返ってきた");
+    return "保存・外す・「戻る」の 3 通りとも合う";
+  }],
+  ["町名が届くのを待つあいだに、ほかのタブで変わっても巻き戻さない", async ({ 地図, 押す, 同じ, 読む, 止めた }) => {
+    // 知らせが届く前でも守れること（届けば手持ちも新しくなるので、書き方の誤りが隠れる）
+    const A = await 地図("豊洲", { 知らせを止める: true }), B = await 地図("春日部");
+    止めた.止める(); await 押す(A); await 止めた.聞かれた;
+    止めた.待ち = null; await 押す(B); await B.waitForFunction(() => window.町名を読んだ);
+    止めた.放す(); await A.waitForFunction(() => window.町名を読んだ);
+    await 同じ(A, ["浦安", "春日部", "豊洲"], "待つあいだに、ほかのタブで足した");
+    must((await 読む(A)).filter((r) => r.name === "届いた町名").length === 2, "町名が書き足されていない");
+    // 待つあいだに、ほかのタブで外された
+    await A.evaluate(() => { window.町名を読んだ = false; });
+    await 押す(A);   // 外す
+    止めた.止める(); await 押す(A); await 止めた.聞かれた;
+    const C = await 地図("豊洲"); await 押す(C);
+    await 同じ(C, ["浦安", "春日部"], "ほかのタブで外した");
+    止めた.放す(); await A.waitForFunction(() => window.町名を読んだ);
+    await 同じ(A, ["浦安", "春日部"], "外したあとに町名が届いた");
+    return "足されたものは残り、町名は入り、外されたものは戻らない";
+  }],
+  ["受け取りの返事を待つあいだに、ほかのタブで保存しても消えない", async ({ 開く, 地図, 押す, 同じ, 預ける }) => {
+    const B = await 開く("/take"), A = await 地図("豊洲");
+    const 合言葉 = await 預ける(B, [点にする("春日部")]);
+    let 放す; const 待ち = new Promise((f) => { 放す = f; });
+    await B.route("**/api/handoff/*", async (r) => { await 待ち; await r.fallback(); });
+    await B.locator("#recvIn").fill(合言葉); await B.locator("#recvGo").click();
+    await 押す(A); 放す();
+    await B.waitForURL(/\/saved/);
+    await 同じ(B, ["浦安", "春日部", "豊洲"], "待つあいだに保存した");
+    return "1 件に両方から足して 3 件";
+  }],
+  ["控えが読めないときは、保存でも受け取りでも上書きしない", async ({ 開く, 地図, 印, 生 }) => {
+    const 元 = "読めない控え";
+    const A = await 地図("豊洲");
+    await A.locator("#save").click();
+    must(await 生(A) === 元, `読めない控えを、地図の保存が上書きした: ${(await 生(A)).slice(0, 80)}`);
+    must(!await 印(A), "書いていないのに「保存ずみ」と出ている");
+    const B = await 開く("/take#" + "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url"));
+    await Promise.race([B.waitForURL(/\/saved/), B.locator("#recvGot").waitFor({ state: "visible" })]);
+    must(await 生(B) === 元, `読めない控えを、受け取りが上書きした: ${(await 生(B)).slice(0, 80)}`);
+    must(/残せませんでした/.test(await B.locator("#gotTitle").textContent()), "残せなかったことを言っていない");
+    return "どちらも元の字のまま";
+  }, { 控え: "読めない控え" }],
+]) CASES.push({
+  name: `${名}（2 つのタブ）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, 見る, opts),
+});
+
 // ⚠ **受け取れない 4 とおり。**⚠ **どれも本物の口に、⚠ 本当にその状態を作らせる**
 //   （⚠ 状態番号を手で返さない。⚠ **返し方を変えたときに、⚠ ここだけ古いまま通るのを避ける**）。
 const 受け取れない = {

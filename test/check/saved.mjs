@@ -33,6 +33,26 @@ runInContext(src, 器);
 const S = 器.KonjakuSaved;
 
 {
+  // ---- 書く直前に読み直し、自分の変更だけを当てる（docs/adr/0065 の追記） ----
+  //   画面どうしの食い違いは実描画（2 つのタブ）が見る。ここは、読めないときに書かないこと。
+  const a = { lon: 139.7967, lat: 35.6553, at: 1 }, b = { lon: 139.9020, lat: 35.6540, at: 2 };
+  const 置き場 = (字, 壊す = {}) => ({ 字, 書いた: 0,
+    getItem() { if (壊す.読む) throw new Error("読めない"); return this.字; },
+    setItem(k, v) { if (壊す.書く) throw new Error("容量切れ"); this.字 = v; this.書いた++; } });
+  const 足す = (l) => S.add(l, b);
+  const 普通 = 置き場(JSON.stringify([a])), r1 = S.update(普通, 足す);
+  const 二度目 = S.update(普通, 足す);
+  const 読めない = [置き場("{"), 置き場('{"a":1}'), 置き場(JSON.stringify([a]), { 読む: true })];
+  const 前 = 読めない.map((s) => s.字), r2 = 読めない.map((s) => S.update(s, 足す));
+  const 満杯 = 置き場(JSON.stringify([a]), { 書く: true }), r3 = S.update(満杯, 足す);
+  r1.ok && JSON.parse(普通.字).length === 2 && 二度目.ok && 普通.書いた === 1
+    && r2.every((r) => !r.ok && r.list === null) && 読めない.every((s, i) => s.字 === 前[i] && !s.書いた)
+    && !r3.ok && JSON.parse(満杯.字).length === 1
+    ? ok("控えは、書く直前に読み直して変える（読めない 3 通りでは書かない・変わらなければ書かない・書けなければ失敗を返す）")
+    : bad(`控えの変え方が違う（${JSON.stringify([r1, 二度目, r2, r3, 普通.書いた, 読めない.map((s) => s.字)])}）`);
+}
+
+{
   // ---- ⚠ ① 同じ場所を二重に持たない ----
   // ⚠ **地図の中心は指で少し動く。**⚠ **厳密一致では、⚠ 同じ交差点が何件も溜まる。**
   const 豊洲 = { lon: 139.7967, lat: 35.6553, at: 1 };

@@ -975,16 +975,32 @@
     catch { return null; }   // プライベートモードなどで触れないことがある
   })();
 
-  let saved = [];        // 控え。正本はここ 1 つ
+  let saved = [];        // 控えの写し。正本は置き場にある（ほかのタブも書く）
   let storeOk = true;    // 置き場が読めたか。読めないことと、1 件も無いことは違う
 
   function loadSaved() {
     if (!store) { storeOk = false; saved = []; return; }
     const r = KonjakuSaved.load(store);
     storeOk = r.ok;
-    saved = r.list;
+    if (r.ok) saved = r.list;   // 読めなかったときは、手持ちを捨てない
   }
   loadSaved();
+
+  // 控えを変える。置き場を読み直して、変える分だけを当てる（saved.js の update）。
+  //   置き場が使えないときは、手持ちだけを変える。返すのは、置き場に書けたか。
+  function changeSaved(変える) {
+    if (!store) { saved = 変える(saved); return false; }
+    const r = KonjakuSaved.update(store, 変える);
+    if (!r.ok) storeOk = false;
+    if (r.list) saved = r.list;
+    return r.ok;
+  }
+
+  // ほかのタブが控えを変えたら、印を合わせる。
+  //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
+  const syncSaved = () => { loadSaved(); drawSave(); };
+  addEventListener("storage", (e) => { if (e.key === KonjakuSaved.KEY || e.key === null) syncSaved(); });
+  addEventListener("pageshow", (e) => { if (e.persisted) syncSaved(); });
 
   // 何日前か。言葉は when.js の 1 か所（保存の一覧が 2 画面あるので、ここに置かない）。
   const whenText = (at) => KonjakuWhen.text(at);
@@ -1048,28 +1064,30 @@
   saveBtn.addEventListener("click", async () => {
     const { lon, lat } = 答えの点;
     const hit = KonjakuSaved.findAt(saved, lon, lat);
-    // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
-    if (!hit) Konjaku計測.起こす("save_place");
     // ⚠ **明治期は、⚠ 見出しが「○○ でした」と言い切れたときだけ控える**（面の分類。`docs/adr/0109`）。
     //   ⚠ **保存したくなったのは見出しを読んだから。**⚠ 一覧で同じものを思い出せるようにする
     //   （`docs/adr/0122`）。⚠ **線型・読めなかった・まだ来ていないは null**（⚠ 「無い」とは言わない）。
     const 明治 = 答え.meiji?.kind === "area" && 答え.meiji.value ? 答え.meiji.value : null;
     const rec = hit ? null : { lon, lat, name: null, value: hereName, meiji: 明治,
       gloss: KonjakuWords.groundGloss(hereName), at: Date.now() };
-    saved = hit ? KonjakuSaved.remove(saved, lon, lat) : KonjakuSaved.add(saved, rec);
+    // 足すか外すかは、押した人が見ていた印で決める。当てる先は、いまの控え。
+    const 書けた = changeSaved((list) => (hit ? KonjakuSaved.remove(list, lon, lat) : KonjakuSaved.add(list, rec)));
     // ⚠ **先に書いて、先に描く。**⚠ **名前を待たない。**
     //   ⚠ **散歩中は、押してすぐ画面を閉じる。**⚠ 待ってから書くと、⚠ 閉じた時点で消える。
     //   ⚠ **前は地名の応答を待ってから書いていた**（⚠ 待つあいだの書き込み 0 回・描き直し 0 回。
     //   ⚠ コメントだけが「先に足して、先に描く」と言っていた）。
-    if (store && !KonjakuSaved.save(store, saved)) storeOk = false;
     drawSave();
-    if (!rec) return;
+    if (!rec || !saved.includes(rec)) return;   // 外した・足せなかった・ほかのタブで先に保存されていた
+    // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
+    Konjaku計測.起こす("save_place");
+    if (!書けた) return;   // 手持ちにしか無い。町名を足す先が無い
     // 名前は届いてから埋める（届かなくても保存は残る）。
     const nm = await askName(lon, lat);
-    // 待っているあいだに外されていることがある。いま在るものだけ書き換える
-    if (!nm || !saved.includes(rec)) return;
-    rec.name = nm;
-    if (store && !KonjakuSaved.save(store, saved)) storeOk = false;
+    if (!nm) return;
+    // 待っているあいだに、外されたり、ほかのタブで名前が入ったりする。いま在って、名前の無いものだけ書き足す
+    changeSaved((list) => (list.some((r) => r.lon === lon && r.lat === lat && !r.name)
+      ? list.map((r) => (r.lon === lon && r.lat === lat && !r.name ? { ...r, name: nm } : r))
+      : list));
   });
 
 
