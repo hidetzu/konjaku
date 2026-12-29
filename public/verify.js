@@ -244,7 +244,7 @@
   //
   // ⚠ **「点」とは別の問い**（ADR 0030 ／ hidetzu/konjaku#121 の Owner Decision）。
   //   meiji(lon,lat) … この地点は何だったか        ⚠ トップが使う
-  //   swaleArea(bbox) … この範囲で何がどれだけか   ⚠ /peel が使う
+  //   swaleArea(bbox) … この範囲で何がどれだけか   ⚠ /deep の「この一帯は」が使う
   //   ⚠ **点の結果から面を推測しない。**⚠ **面を点の代用にしない。**
   //
   // ⚠ **2026-08-20 に peel3d.js から移した**（hidetzu/konjaku#126）。
@@ -299,6 +299,10 @@
   }
 
   // bbox {w,e,n,s} の範囲を、z のタイル群から読んで数える。
+  //   数えるのは範囲の中の画素だけ。タイルの端まで数えない（2026-12-30。docs/adr/0030 の追記）。
+  //     端まで数えると、広さが地点ごとに変わり（東京で 1.5〜2.0km × 1.0〜1.5km）、
+  //     範囲の外だけを見て割合を出す地点があった（三鷹）。
+  //   範囲に 1 画素も掛からないタイルは読まない。割合に効かないので、読めたかどうかも数えない。
   // 返すもの:
   //   mask              水の画素を 1 にした Uint8Array（TW×TH）。⚠ **控えない**（1.25MB になる）
   //   tw / th / x0 / y0 mask の大きさと左上のタイル座標（⚠ 画面が経緯度へ戻すのに要る）
@@ -306,10 +310,13 @@
   //   classCounts       14 区分ごとの画素数
   //   classifiedPixels / transparentPixels / unknownPixels
   //   tiles             {ok, absent, unreachable}
-  //   ratio             水の割合（mask 全体に対する）
+  //   ratio             水の割合（範囲の画素すべてに対する）
   async function swaleArea(bbox, z = 16) {
-    const x0 = Math.floor(lon2xf(bbox.w, z)), x1 = Math.floor(lon2xf(bbox.e, z));
-    const y0 = Math.floor(lat2yf(bbox.n, z)), y1 = Math.floor(lat2yf(bbox.s, z));
+    // 範囲を画素で持つ。左と上は含み、右と下（px1・py1）は含まない
+    const px0 = Math.floor(lon2xf(bbox.w, z) * 256), px1 = Math.floor(lon2xf(bbox.e, z) * 256);
+    const py0 = Math.floor(lat2yf(bbox.n, z) * 256), py1 = Math.floor(lat2yf(bbox.s, z) * 256);
+    const x0 = Math.floor(px0 / 256), x1 = Math.floor((px1 - 1) / 256);
+    const y0 = Math.floor(py0 / 256), y1 = Math.floor((py1 - 1) / 256);
     const tw = (x1 - x0 + 1) * 256, th = (y1 - y0 + 1) * 256;
     const mask = new Uint8Array(tw * th);
     let waterPx = 0, classifiedPixels = 0, transparentPixels = 0, unknownPixels = 0;
@@ -324,7 +331,9 @@
       if (state !== OK) { tiles[state]++; continue; }
       tiles.ok++;
       const ox = (tx - x0) * 256, oy = (ty - y0) * 256;
-      for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const 左 = Math.max(0, px0 - tx * 256), 右 = Math.min(256, px1 - tx * 256);
+      const 上 = Math.max(0, py0 - ty * 256), 下 = Math.min(256, py1 - ty * 256);
+      for (let y = 上; y < 下; y++) for (let x = 左; x < 右; x++) {
         const i = (y * 256 + x) * 4;
         if (d[i + 3] === 0) { transparentPixels++; continue; }
         const c = classify(d[i], d[i + 1], d[i + 2]);
@@ -335,7 +344,7 @@
     }
     return { mask, tw, th, x0, y0, z, waterPx, classCounts,
       classifiedPixels, transparentPixels, unknownPixels, tiles,
-      ratio: tw * th ? waterPx / (tw * th) : 0 };
+      ratio: waterPx / ((px1 - px0) * (py1 - py0) || 1) };
   }
 
   // ---- 地形分類 ----

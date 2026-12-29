@@ -78,7 +78,7 @@
     try {
       const v = JSON.parse(sessionStorage.getItem(覚えの鍵));
       const p = KonjakuPlaceArg.readPlace({ ll: `${v.lat},${v.lon}` });
-      if (p.state !== "ok" || !Object.hasOwn(KonjakuAnswer.WHERE, v.from)) return null;
+      if (p.state !== "ok" || !KonjakuMeasure.ENTRIES.has(v.from)) return null;
       const 開き方 = performance.getEntriesByType("navigation")[0]?.type;
       const 続き = v.ll === 開いたll && (開き方 === "reload" || 開き方 === "back_forward");
       return arg.state === "none" || 続き ? { lat: p.lat, lon: p.lon, from: v.from } : null;
@@ -97,6 +97,11 @@
   //   ⚠ 字は持たない。字は answer.js（KonjakuAnswer.WHERE）が持つ。
   //   思い出した場所は、選んだときの出どころのまま。計測の入口も同じものを名乗る。
   let 出どころ = 始まり.from;
+  // 覚えていた場所を出しているか。現在地で選んだ場所は、あとから開いたときに
+  //   「いまいる場所」と言えない。字だけを替える。計測の入口（出どころ）は替えない。
+  let 覚えから = !!覚えていた;
+  const 字の鍵 = () => (出どころ === "here" && 覚えから ? "kept" : 出どころ);
+  const 名乗る = () => { kickText.textContent = KonjakuAnswer.WHERE[字の鍵()]; };
 
   function 覚える() {
     if (出どころ === "default") return;   // まだ何も選んでいない
@@ -110,7 +115,15 @@
   if (!覚えていた) 覚える();
   // 「戻る」で画面がそのまま返ってきたら、いま出ている場所を覚え直す。
   //   その間に別の場所を覚えていると、読み直したときに違う場所へ飛ぶ。
-  addEventListener("pageshow", (e) => { if (e.persisted) 覚える(); });
+  //   字も、覚えていた場所を出すときと同じにする。
+  addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    覚える();
+    const 前の断り = KonjakuAnswer.whereFailed(字の鍵());
+    覚えから = true;
+    名乗る();
+    if (kickNote.textContent === 前の断り) kickNote.textContent = KonjakuAnswer.whereFailed(字の鍵());
+  });
 
   // ---- 描く ----
   // ⚠ **下から: 地理院の淡色地図 → 地形分類（自然）→ 地形分類（人工）。**
@@ -551,7 +564,7 @@
   async function ask() {
     const seq = ++askSeq;
     const lon = px2lon(cx), lat = px2lat(cy);
-    kickText.textContent = KonjakuAnswer.WHERE[出どころ];
+    名乗る();
     // ⚠ 場所が変わったら閉じる（狭い幅のみ）。前の場所の続きを開いたままにしない。
     畳み直す();
     // 場所が変わったら、前の断りは残さない
@@ -975,16 +988,32 @@
     catch { return null; }   // プライベートモードなどで触れないことがある
   })();
 
-  let saved = [];        // 控え。正本はここ 1 つ
+  let saved = [];        // 控えの写し。正本は置き場にある（ほかのタブも書く）
   let storeOk = true;    // 置き場が読めたか。読めないことと、1 件も無いことは違う
 
   function loadSaved() {
     if (!store) { storeOk = false; saved = []; return; }
     const r = KonjakuSaved.load(store);
     storeOk = r.ok;
-    saved = r.list;
+    if (r.ok) saved = r.list;   // 読めなかったときは、手持ちを捨てない
   }
   loadSaved();
+
+  // 控えを変える。置き場を読み直して、変える分だけを当てる（saved.js の update）。
+  //   置き場が使えないときは、手持ちだけを変える。返すのは、置き場に書けたか。
+  function changeSaved(変える) {
+    if (!store) { saved = 変える(saved); return false; }
+    const r = KonjakuSaved.update(store, 変える);
+    if (!r.ok) storeOk = false;
+    if (r.list) saved = r.list;
+    return r.ok;
+  }
+
+  // ほかのタブが控えを変えたら、印を合わせる。
+  //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
+  const syncSaved = () => { loadSaved(); drawSave(); };
+  addEventListener("storage", (e) => { if (e.key === KonjakuSaved.KEY || e.key === null) syncSaved(); });
+  addEventListener("pageshow", (e) => { if (e.persisted) syncSaved(); });
 
   // 何日前か。言葉は when.js の 1 か所（保存の一覧が 2 画面あるので、ここに置かない）。
   const whenText = (at) => KonjakuWhen.text(at);
@@ -1048,28 +1077,30 @@
   saveBtn.addEventListener("click", async () => {
     const { lon, lat } = 答えの点;
     const hit = KonjakuSaved.findAt(saved, lon, lat);
-    // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
-    if (!hit) Konjaku計測.起こす("save_place");
     // ⚠ **明治期は、⚠ 見出しが「○○ でした」と言い切れたときだけ控える**（面の分類。`docs/adr/0109`）。
     //   ⚠ **保存したくなったのは見出しを読んだから。**⚠ 一覧で同じものを思い出せるようにする
     //   （`docs/adr/0122`）。⚠ **線型・読めなかった・まだ来ていないは null**（⚠ 「無い」とは言わない）。
     const 明治 = 答え.meiji?.kind === "area" && 答え.meiji.value ? 答え.meiji.value : null;
     const rec = hit ? null : { lon, lat, name: null, value: hereName, meiji: 明治,
       gloss: KonjakuWords.groundGloss(hereName), at: Date.now() };
-    saved = hit ? KonjakuSaved.remove(saved, lon, lat) : KonjakuSaved.add(saved, rec);
+    // 足すか外すかは、押した人が見ていた印で決める。当てる先は、いまの控え。
+    const 書けた = changeSaved((list) => (hit ? KonjakuSaved.remove(list, lon, lat) : KonjakuSaved.add(list, rec)));
     // ⚠ **先に書いて、先に描く。**⚠ **名前を待たない。**
     //   ⚠ **散歩中は、押してすぐ画面を閉じる。**⚠ 待ってから書くと、⚠ 閉じた時点で消える。
     //   ⚠ **前は地名の応答を待ってから書いていた**（⚠ 待つあいだの書き込み 0 回・描き直し 0 回。
     //   ⚠ コメントだけが「先に足して、先に描く」と言っていた）。
-    if (store && !KonjakuSaved.save(store, saved)) storeOk = false;
     drawSave();
-    if (!rec) return;
+    if (!rec || !saved.includes(rec)) return;   // 外した・足せなかった・ほかのタブで先に保存されていた
+    // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
+    Konjaku計測.起こす("save_place");
+    if (!書けた) return;   // 手持ちにしか無い。町名を足す先が無い
     // 名前は届いてから埋める（届かなくても保存は残る）。
     const nm = await askName(lon, lat);
-    // 待っているあいだに外されていることがある。いま在るものだけ書き換える
-    if (!nm || !saved.includes(rec)) return;
-    rec.name = nm;
-    if (store && !KonjakuSaved.save(store, saved)) storeOk = false;
+    if (!nm) return;
+    // 待っているあいだに、外されたり、ほかのタブで名前が入ったりする。いま在って、名前の無いものだけ書き足す
+    changeSaved((list) => (list.some((r) => r.lon === lon && r.lat === lat && !r.name)
+      ? list.map((r) => (r.lon === lon && r.lat === lat && !r.name ? { ...r, name: nm } : r))
+      : list));
   });
 
 
@@ -1155,14 +1186,14 @@
     navigator.geolocation.getCurrentPosition(
       (p) => {
         cx = lon2px(p.coords.longitude); cy = lat2px(p.coords.latitude);
-        出どころ = "here"; moved();
+        出どころ = "here"; 覚えから = false; moved();
       },
       // ⚠ 出ている答えは消さない（Owner 判断）。消すと画面が空になる。
       //   かわりに、いま出ているのがどこかを、その場で言い直す。
       //   前は「現在地を使えませんでした」とだけ出て、豊洲の答えが残っていた。
       //   断りだけ読むと、残っている答えが現在地のものに読める。
       () => {
-        kickNote.textContent = KonjakuAnswer.whereFailed(出どころ);
+        kickNote.textContent = KonjakuAnswer.whereFailed(字の鍵());
         kickNote.hidden = false;
       },
       { enableHighAccuracy: true, timeout: 10000 });
