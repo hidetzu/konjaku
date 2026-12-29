@@ -1813,9 +1813,11 @@ CASES.push({
       枠: [...document.querySelectorAll(".frame")].map((f) => ({
         年: f.querySelector(".frame__y").textContent.trim(),
         説: f.querySelector(".frame__t").textContent.trim(),
-        // ⚠ **その地点（窓 160px の真ん中）が乗っている 1 枚を、⚠ 置き場所から選ぶ**
+        // ⚠ **その地点（窓の真ん中）が乗っている 1 枚を、⚠ 置き場所から選ぶ**
         絵: [...f.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth > 0
-          && [i.style.left, i.style.top].map(parseFloat).every((v) => v <= 80 && 80 < v + 256)),
+          && ((w, r) => r.left <= w.left + w.width / 2 && w.left + w.width / 2 < r.right
+            && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
+            f.querySelector(".frame__win").getBoundingClientRect(), i.getBoundingClientRect())),
         破線: getComputedStyle(f.querySelector(".frame__win")).borderTopStyle === "dashed",
         窓の字: f.querySelector(".frame__win").innerText.trim(),
       })),
@@ -1890,6 +1892,67 @@ CASES.push({
       await 待つ(page, () => !document.querySelector(".frame--none"), "遅れて届く絵の枠");
       枠を確かめる(await 見る(page));
       return `${前[0].年}: 待つあいだは破線、届いたら写真の枠`;
+    },
+  });
+
+  // ⚠ **真ん中の印が、⚠ その地点の画素に重なること**（2026-12-29）。
+  //   ⚠ **絵を px で置いていたので、⚠ 窓が 160px でない幅では印がずれていた**
+  //     （⚠ 実測: 幅 320 で縦横とも 37.5px）。⚠ **文は「真ん中の点がこの地点です」と言っていた。**
+  // ⚠ **地点の画素は、⚠ 住所の緯度・経度と絵の URL から、⚠ ここで計算する**（⚠ 画面の印付けを借りない）。
+  // ⚠ **1 度ひらいて、⚠ 幅だけを変えていく**（⚠ 回転や窓の大きさを変えたときも合うこと）。
+  // ⚠ **写真を読めないと枠が 2 つに減り、⚠ 窓は 160px より大きくなる。**⚠ そちらも見る。
+  const 印のずれ = (ll) => {
+    const [lat, lon] = ll.match(/ll=([\d.]+),([\d.]+)/).slice(1).map(Number);
+    return [...document.querySelectorAll(".frame")].filter((f) => f.querySelector("img")).map((f) => {
+      const win = f.querySelector(".frame__win"), w = win.getBoundingClientRect();
+      const 印 = getComputedStyle(win, "::after"), 動き = new DOMMatrix(印.transform);
+      const 縁 = 印.boxSizing === "border-box" ? 0 : 2 * parseFloat(印.borderLeftWidth);
+      const 印x = w.left + win.clientLeft + parseFloat(印.left) + 動き.e + (parseFloat(印.width) + 縁) / 2;
+      const 印y = w.top + win.clientTop + parseFloat(印.top) + 動き.f + (parseFloat(印.height) + 縁) / 2;
+      const 絵 = [...f.querySelectorAll("img")].map((i) => {
+        const [z, x, y] = i.src.match(/\/(\d+)\/(\d+)\/(\d+)\.\w+$/).slice(1).map(Number);
+        const n = 2 ** z, r = (lat * Math.PI) / 180;
+        return { i, z, r: i.getBoundingClientRect(),
+          u: ((lon + 180) / 360) * n - x,
+          v: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n - y };
+      });
+      const 点 = 絵.find((e) => e.u >= 0 && e.u < 1 && e.v >= 0 && e.v < 1);
+      return { 年: f.querySelector(".frame__y").textContent.trim(),
+        横: 印x - (点.r.left + 点.u * 点.r.width), 縦: 印y - (点.r.top + 点.v * 点.r.height),
+        // ⚠ 窓に写っている広さ（⚠ 縮尺が違っても比べられるよう、⚠ 地球 1 周に対する割合）
+        広さ: win.clientWidth / 点.r.width / 2 ** 点.z,
+        印付け: f.querySelectorAll("img[data-point]").length === 1 && 点.i.hasAttribute("data-point"),
+        埋まる: Math.min(...絵.map((e) => e.r.left)) <= w.left + 1 && Math.max(...絵.map((e) => e.r.right)) >= w.right - 1
+          && Math.min(...絵.map((e) => e.r.top)) <= w.top + 1 && Math.max(...絵.map((e) => e.r.bottom)) >= w.bottom - 1 };
+    });
+  };
+  for (const [名, 枠の数, 決める] of [
+    ["9 つの枠", 9, () => null],
+    ["写真を読めず 2 つに減った枠", 2, (id) => id !== "seamlessphoto" && 落とす],
+  ]) CASES.push({
+    name: `深掘りの空中写真: 真ん中の印が、どの幅でもその地点に重なる（${名}）`,
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 667 },
+    setup: 止める(決める),
+    async check(page) {
+      await 見る(page);
+      const 最大 = [];
+      let 前の広さ = null;
+      for (const width of [320, 360, 390, 430, 667, 1280]) {
+        await page.setViewportSize({ width, height: 667 });
+        await page.waitForTimeout(150);
+        const r = await page.evaluate(印のずれ, TOYOSU);
+        must(r.length === 枠の数, `幅 ${width}: 絵の枠が ${枠の数} でない: ${r.length}`);
+        for (const w of r) {
+          must(Math.abs(w.横) <= 2 && Math.abs(w.縦) <= 2,
+            `幅 ${width}: ${w.年}の印が、その地点から横 ${w.横.toFixed(1)}px・縦 ${w.縦.toFixed(1)}px ずれている`);
+          must(w.印付け, `幅 ${width}: ${w.年}で、その地点の 1 枚に data-point が付いていない`);
+          must(w.埋まる, `幅 ${width}: ${w.年}の窓に、絵の無い端がある`);
+          前の広さ ??= w.広さ;
+          must(Math.abs(w.広さ / 前の広さ - 1) < 0.02, `幅 ${width}: ${w.年}だけ、写っている広さが違う`);
+        }
+        最大.push(`${width}: ${Math.max(...r.flatMap((w) => [Math.abs(w.横), Math.abs(w.縦)])).toFixed(1)}px`);
+      }
+      return `いちばん大きいずれ ${最大.join(" ／ ")}`;
     },
   });
 }
