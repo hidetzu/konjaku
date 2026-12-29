@@ -21,9 +21,12 @@
 //
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
 import { ROOT, ok, bad, head, src, TOP, pageSrc, htmlFiles, jsFiles } from "./lib.mjs";
 
 // ---------- 1. スクリプトの構文 ----------
@@ -160,3 +163,76 @@ for (const f of htmlFiles) {
 // ⚠ **「点をどれだけ配っているか」の走者は落とした**（2026-09-01。`docs/adr/0080`）。
 //   ⚠ **数えていたのは β 版の事物（Wikidata の `ev/`）。**⚠ **本番から消えた。**
 //   ⚠ **ADR 0049 の前提（情報がある場所にピンを出す）も、⚠ β 版の画面の話。**
+
+// ---------- ⚠ 手元で配るサーバ ----------
+// ⚠ **`/%` を 1 回受けただけで、⚠ `scripts/serve.mjs` がプロセスごと落ちていた**（2026-12-29）。
+//   ⚠ **住所を読む行が、⚠ 失敗を受ける所の外にあった。**
+// ⚠ **本物を起こして送る。**⚠ **1 通りごとに、⚠ 次のふつうの要求にも答えることを見る。**
+//   ⚠ **配る先は、⚠ その場で作った仮の場所**（⚠ `public/` の中身に左右されない）。
+//   ⚠ **外へは出ない。**⚠ **ポートは空きを取る。**⚠ **起こしたものは必ず止める。**
+{
+  const 仮 = mkdtempSync(join(tmpdir(), "konjaku-serve-"));
+  mkdirSync(join(仮, "public"));
+  writeFileSync(join(仮, "public", "index.html"), "入口");
+  writeFileSync(join(仮, "public", "場所.html"), "場所の頁");
+  writeFileSync(join(仮, "outside.html"), "外の頁");
+  const port = await new Promise((done) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const n = s.address().port;
+      s.close(() => done(n));
+    });
+  });
+  // ⚠ **`fetch` を使わない**（⚠ 送る前に住所を直すので、⚠ `//` や `/../` がそのまま届かない）
+  const 送る = (path) => new Promise((done) => {
+    const q = request({ host: "127.0.0.1", port, path, agent: false, timeout: 5000 }, (res) => {
+      let body = "";
+      res.setEncoding("utf8").on("data", (d) => { body += d; })
+        .on("end", () => done(`${res.statusCode} ${body}`));
+    });
+    q.on("timeout", () => q.destroy(new Error("待っても返らない")));
+    q.on("error", (e) => done(`答えない（${e.code ?? e.message}）`));
+    q.end();
+  });
+  const server = spawn(process.execPath, [join(ROOT, "scripts/serve.mjs")], {
+    env: { ...process.env, PORT: String(port), SERVE_ROOT: relative(ROOT, join(仮, "public")) },
+    stdio: "ignore",
+  });
+  const 終わり = new Promise((done) => server.once("close", done));
+  try {
+    let 起きた = "";
+    for (let i = 0; i < 100 && 起きた !== "200 入口" && server.exitCode === null; i++) {
+      起きた = await 送る("/");
+      if (起きた !== "200 入口") await new Promise((r) => setTimeout(r, 50));
+    }
+    if (起きた !== "200 入口") bad(`手元のサーバが起きない: ${起きた}`);
+    else {
+      // ⚠ **先に、⚠ 働いているものを見る**（⚠ 落ちたあとだと、⚠ 何が壊れたか分からない）
+      const 頁 = await 送る(`/${encodeURIComponent("場所")}`);
+      頁 === "200 場所の頁"
+        ? ok("手元のサーバは、⚠ 正しい % 表記（日本語の名前）を配る")
+        : bad(`手元のサーバが、⚠ 正しい % 表記の頁を配らない: ${頁}`);
+
+      const 外 = [];
+      for (const p of ["/../outside.html", "/..%2foutside.html", "/%2e%2e%2foutside.html"]) {
+        const r = await 送る(p);
+        if (r !== "404 not found") 外.push(`${p} → ${r}`);
+      }
+      外.length
+        ? bad(`手元のサーバが、⚠ 配る先の外へ答えている: ${外.join(" ／ ")}`)
+        : ok("手元のサーバは、⚠ 配る先の外へ出ない（3 通り）");
+
+      const 違う = [], 読めない = ["/%", "/%zz", "/%E3%81", "//"];
+      for (const p of 読めない) {
+        const r = await 送る(p), 次 = await 送る("/");
+        if (r !== "404 not found" || 次 !== "200 入口") 違う.push(`${p} → ${r}・次の / → ${次}`);
+      }
+      違う.length
+        ? bad(`手元のサーバが、⚠ 読めない住所で止まる: ${違う.join(" ／ ")}`)
+        : ok(`手元のサーバは、⚠ 読めない住所に 404 を返し、⚠ 次の要求にも答える（${読めない.length} 通り）`);
+    }
+  } finally {
+    server.kill();
+    await 終わり;
+    rmSync(仮, { recursive: true, force: true });
+  }
+}

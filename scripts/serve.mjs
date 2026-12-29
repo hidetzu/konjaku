@@ -40,7 +40,10 @@ const CACHE_REVALIDATE = "public, max-age=0, must-revalidate";
 const CACHE_NONE = "no-cache";
 
 createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  // ⚠ **読めない住所（`/%` や `//`）は、⚠ ここで投げる。**⚠ **受けないと、⚠ サーバごと落ちる。**
+  let path;
+  try { path = decodeURIComponent(new URL(req.url, "http://x").pathname); }
+  catch { res.writeHead(404).end("not found"); return; }
   const rel = normalize(path === "/" ? "/index.html" : path).replace(/^(\.\.[/\\])+/, "");
   // ⚠ 先頭の `/` を落としたもので判定する。**`rel` は `/vendor/…` の形**なので、
   //   `rel.startsWith("vendor")` は**常に false** だった（実測 2026-08-15）。
