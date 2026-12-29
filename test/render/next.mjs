@@ -1882,18 +1882,20 @@ CASES.push({
   // ⚠ **見出しの「明治期から今まで、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
   //   付けない: 作られていない地域（404）・読めない ／ 付ける: 地図は在る（この点に区分が無くても）
   // 1 色で塗ったタイル（256×256）。この点の色だけを変えて、読み取りの結果を選ぶ。
-  const 一色 = (...rgba) => (route) => {
+  const 一色 = (...rgba) => 塗る(() => rgba);
+  // 画素ごとに色を選んで塗ったタイル。色 は (タイルの中の x, y) → [r, g, b, a]。
+  const 塗る = (色) => (route) => {
     const 塊 = (種, 中) => {
       const 本 = Buffer.concat([Buffer.from(種), 中]), 長 = Buffer.alloc(4), 和 = Buffer.alloc(4);
       長.writeUInt32BE(中.length); 和.writeUInt32BE(crc32(本));
       return Buffer.concat([長, 本, 和]);
     };
     const 頭 = Buffer.from([0, 0, 1, 0, 0, 0, 1, 0, 8, 6, 0, 0, 0]);   // 256×256・RGBA
-    const 行 = Buffer.concat([Buffer.from([0]), ...Array(256).fill(Buffer.from(rgba))]);
+    const 行 = (y) => Buffer.from([0, ...Array.from({ length: 256 }, (_, x) => 色(x, y)).flat()]);
     return route.fulfill({ status: 200, contentType: "image/png",
       headers: { "access-control-allow-origin": "*" },
       body: Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), 塊("IHDR", 頭),
-        塊("IDAT", deflateSync(Buffer.concat(Array(256).fill(行)))), 塊("IEND", Buffer.alloc(0))]) });
+        塊("IDAT", deflateSync(Buffer.concat(Array.from({ length: 256 }, (_, y) => 行(y))))), 塊("IEND", Buffer.alloc(0))]) });
   };
   for (const [名, する, 説, 窓の字, 始まり, 絵 = false] of [
     ["読み取れない", 落とす, "この地図を、いま読み取れませんでした", "読み込めませんでした", "7 年代の"],
@@ -1908,7 +1910,7 @@ CASES.push({
     ["地図は在るが、凡例に無い色", 一色(255, 0, 255, 255),
       "この地図からは、この場所の区分を読み取れませんでした", "", "明治期から今まで、7 年代の", true],
     ["地図は在るが、この点は線（堤防）", 一色(144, 73, 11, 255),
-      "この地図に、この場所の区分はありません", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に堤防が描かれています", "", "明治期から今まで、7 年代の", true],
   ]) CASES.push({
     name: `深掘りの明治期の枠: ${名}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -1921,6 +1923,25 @@ CASES.push({
       must(r.見出し === `${始まり}空中写真が残っています`, `見出しが違う: ${r.見出し}`);
       must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
       return `「${w.説}」・窓「${w.窓の字 || "（字なし）"}」・見出し「${r.見出し}」`;
+    },
+  });
+
+  // 堤防（線）の上では、描かれているとだけ言う（Owner 判断 2026-12-30。`docs/adr/0109` の追記）。
+  //   土地の区分だと言い切らない。「区分が無い」「地図が無い」「読めなかった」とも混ぜない。
+  CASES.push({
+    name: "深掘りの明治期の枠: 堤防の上でも、土地が堤防だったとは言わず、無い・読めないとも言わない",
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => page.route(明治期, 一色(144, 73, 11, 255)),
+    async check(page) {
+      const w = (await 見る(page)).枠[0];
+      must(/堤防が描かれています$/.test(w.説), `堤防が描かれていると言っていない: ${w.説}`);
+      const r = await page.evaluate(() => ({ 全文: document.body.innerText,
+        答え: document.getElementById("gloss").textContent.trim(),
+        無い: Object.entries(window.KonjakuAnswer.MEIJI_NONE).filter(([, 字]) => document.body.innerText.includes(字)) }));
+      must(!/堤防\s*でした/.test(r.全文), "土地が堤防だったと言い切っている");
+      must(r.答え === "ここは、かつて水面で、その後陸地にされた土地", `答えに堤防を使っている: ${r.答え}`);
+      must(!r.無い.length, `読めているのに、無い・読めないと言っている: ${JSON.stringify(r.無い)}`);
+      return `「${w.説}」・答え「${r.答え}」`;
     },
   });
 
@@ -1976,6 +1997,148 @@ CASES.push({
       return `${行}: ${出た?.replace(/\s+/g, " ") ?? "（行なし）"}`;
     },
   });
+
+  // ⚠ **「この一帯は」で、⚠ 読めなかったことを「含んでいません」と言わない**（2026-12-30。⚠ 実際に言っていた）。
+  //   ⚠ **1 枚でも読めなければ、⚠ 割合を出さない**（Owner 判断。`docs/adr/0001` の追記）。
+  //   ⚠ **欠けたまま数えると、⚠ 1 位が入れ替わる**（⚠ まん中と、⚠ ほかの 8 枚で、⚠ 色を変えてある）。
+  {
+    const 一部 = "明治期の地図の一部を、いま読み取れませんでした。割合は出していません";
+    const 読めず = "明治期の地図を、いま読み取れませんでした";
+    const 範囲外 = "この地図は、この地域を含んでいません";
+    const 断る = (status) => (route) => route.fulfill({ status, body: "",
+      headers: { "access-control-allow-origin": "*" } });
+    const 透明 = 一色(0, 0, 0, 0), 田 = 一色(251, 247, 176, 255), 水 = 一色(147, 200, 254, 255);
+    const 読める = (dx, dy) => (dx || dy ? 田 : 水);
+    const [緯, 経] = TOYOSU.slice(3).split(",").map(Number), 枚 = 2 ** 16, 角 = 緯 * Math.PI / 180;
+    const 中x = Math.floor((経 + 180) / 360 * 枚);
+    const 中y = Math.floor((1 - Math.asinh(Math.tan(角)) / Math.PI) / 2 * 枚);
+    // [場合, 地点からの枚数で応答を選ぶ, 出る字（null は割合が出る）, 使った枚数 [読めた, 404, 読めない]]
+    for (const [名, 選ぶ, 字, 枚数] of [
+      ["全部読めた", 読める, null, [9, 0, 0]],
+      ["全部が通信断", () => 落とす, 読めず, [0, 0, 9]],
+      ["全部が 503", () => 断る(503), 読めず, [0, 0, 9]],
+      ["全部が 403", () => 断る(403), 読めず, [0, 0, 9]],
+      ["3 枚が 404、6 枚が 503", (dx) => 断る(dx ? 503 : 404), 読めず, [0, 3, 6]],
+      ["端の 1 枚だけ 503", (dx, dy) => dx === 1 && dy === 1 ? 断る(503) : 読める(dx, dy), 一部, [8, 0, 1]],
+      ["横 1 列が 503", (dx, dy) => dy === 1 ? 断る(503) : 読める(dx, dy), 一部, [6, 0, 3]],
+      ["まん中の 1 枚だけ 503", (dx, dy) => dx || dy ? 田 : 断る(503), 一部, [8, 0, 1]],
+      ["まん中の 1 枚だけ読めた", (dx, dy) => dx || dy ? 断る(503) : 水, 一部, [1, 0, 8]],
+      ["読めた 1 枚が透明で、ほかは 503", (dx, dy) => dx || dy ? 断る(503) : 透明, 一部, [1, 0, 8]],
+      ["全部 404", () => 断る(404), 範囲外, [0, 9, 0]],
+      ["全部読めたが、色が無い", () => 透明, "この地図に、この場所の区分はありません", [9, 0, 0]],
+      ["全部読めたが、凡例に無い色", () => 一色(255, 0, 255, 255),
+        "この地図からは、この場所の区分を読み取れませんでした", [9, 0, 0]],
+      // ⚠ **この混ざり方の字は、⚠ まだ決めていない。**⚠ 決まるまで、⚠ 前の字から変えない
+      ["3 枚が 404 で、ほかは色が無い", (dx) => dx ? 透明 : 断る(404), 範囲外, [6, 3, 0]],
+    ]) CASES.push({
+      name: `深掘りの一帯の明治期: ${名}`,
+      path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+      setup: (page) => page.route(明治期, (route) => {
+        const [, x, y] = /\/swale\/16\/(\d+)\/(\d+)/.exec(route.request().url()).map(Number);
+        return 選ぶ(x - 中x, y - 中y)(route);
+      }),
+      async check(page) {
+        await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+        const r = await page.evaluate(async ([lon, lat]) => {
+          const 控え = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
+          // 画面と同じ範囲（地点を真ん中に、東西 600m・南北 400m ずつ）
+          const 度 = 180 / Math.PI / 6378137, 縦 = 400 * 度, 横 = 600 * 度 / Math.cos(lat * Math.PI / 180);
+          const { tiles } = await KonjakuLand.meijiArea(
+            { w: lon - 横, s: lat - 縦, e: lon + 横, n: lat + 縦 });
+          return { 控え, 枚数: [tiles.ok, tiles.absent, tiles.unreachable],
+            字: document.getElementById("aroundLead").textContent.trim(),
+            割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
+            注: document.getElementById("aroundNote").textContent.trim(),
+            横あふれ: document.documentElement.scrollWidth - innerWidth };
+        }, [経, 緯]);
+        must(r.枚数.join() === 枚数.join(), `狙った応答になっていない（⚠ この検査が何も見ていない）: ${r.枚数}`);
+        if (字 === null) {
+          must(r.割合.join() === "74%田,26%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.割合}`);
+          must(/画素を数えた/.test(r.注), `割合に分母が無い: ${r.注}`);
+        } else {
+          must(r.字 === 字, `一帯の字が違う: ${r.字}`);
+          must(!r.割合.length && !r.注, `割合が出ている: ${r.割合} ／ ${r.注}`);
+        }
+        must(r.控え === (枚数[0] && !枚数[2] ? 1 : 0), `控えの数が違う（読めないタイルがある回は控えない）: ${r.控え}`);
+        must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
+        return 字 === null ? r.割合.join(" / ") : `「${r.字}」・割合 0 行・控え ${r.控え}`;
+      },
+    });
+
+    // ⚠ **数えるのは、⚠ 画面の字（約 1.2km × 0.8km）の範囲の画素だけ**（2026-12-30。`docs/adr/0030` の追記）。
+    //   ⚠ **前はタイルの端まで数えていて、⚠ 範囲の外だけを見て割合を出す地点があった。**
+    //   範囲の中と外で色を変えて塗り、⚠ **画面に出た画素数と割合だけ**で見る。1 画素ずれても落ちる。
+    const 測る = (lat, lon) => {
+      const 画素 = 2 ** 24, 角 = lat * Math.PI / 180, 度 = 180 / Math.PI / 6378137;
+      const X = (l) => Math.floor((l + 180) / 360 * 画素);
+      const Y = (l) => Math.floor((1 - Math.asinh(Math.tan(l * Math.PI / 180)) / Math.PI) / 2 * 画素);
+      const 縦 = 400 * 度, 横 = 600 * 度 / Math.cos(角);
+      const 枠 = { 左: X(lon - 横), 右: X(lon + 横), 上: Y(lat + 縦), 下: Y(lat - 縦) };
+      const 数 = (枠.右 - 枠.左) * (枠.下 - 枠.上);
+      return { ...枠, 数, 広さ: 数 * (2 * Math.PI * 6378137 * Math.cos(角) / 画素) ** 2,
+        端: Math.floor(枠.右 / 256), はみ出し: 枠.右 % 256 };
+    };
+    const 色田 = [251, 247, 176, 255], 色水 = [147, 200, 254, 255], 色なし = [0, 0, 0, 0];
+    const 足元 = (route) => route.fulfill({ status: 200, contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature",
+        properties: { code: "10701" }, geometry: { type: "Polygon",
+          coordinates: [[[120, 20], [150, 20], [150, 50], [120, 50], [120, 20]]] } }] }) });
+    // [場合, 緯度, 経度, 中の色, 外の色, 範囲の右端が掛かるタイルを読めなくするか, その端に入る画素, 出る字（null は割合）]
+    for (const [名, lat, lon, 中色, 外色, 端を落とす, 入る, 字] of [
+      ["地点がタイルの中ほど", 35.6553, 139.7967, 色田, 色水, false, null, null],
+      ["地点がタイルの角のすぐそば", 35.65730, 139.79553, 色田, 色水, false, null, null],
+      ["北の土地（1 度の幅が違う）", 43.0621, 141.3544, 色田, 色水, false, null, null],
+      ["範囲の中には色が無く、外にだけある", 35.6553, 139.7967, 色なし, 色田, false, null,
+        "この地図に、この場所の区分はありません"],
+      ["読めないタイルに、範囲が 1 画素も掛からない", 35.6553, 139.7944, 色田, 色水, true, 0, null],
+      ["読めないタイルに、範囲が 1 画素だけ掛かる", 35.6553, 139.79442, 色田, 色水, true, 1, 一部],
+    ]) {
+      const 枠 = 測る(lat, lon);
+      let 頼んだ端 = 0;
+      CASES.push({
+        name: `深掘りの一帯の範囲: ${名}`,
+        path: `/deep?ll=${lat},${lon}`, origin: NEXT_BASE, viewport: SP,
+        async setup(page) {
+          頼んだ端 = 0;
+          await page.route((u) => u.hostname.endsWith("gsi.go.jp"), 無い);
+          await page.route(/experimental_landformclassification1/, 足元);
+          await page.route(明治期, (route) => {
+            const [, x, y] = /\/swale\/16\/(\d+)\/(\d+)/.exec(route.request().url()).map(Number);
+            if (端を落とす && x === 枠.端) { 頼んだ端++; return 断る(503)(route); }
+            return 塗る((dx, dy) => {
+              const px = x * 256 + dx, py = y * 256 + dy;
+              return px >= 枠.左 && px < 枠.右 && py >= 枠.上 && py < 枠.下 ? 中色 : 外色;
+            })(route);
+          });
+          // 前の数え方（度で決めた範囲）で控えた値が、タブに残っている形
+          await page.addInitScript(([k, v]) => sessionStorage.setItem(k, v), [
+            `konjaku:land:v2:area:16:${[lon - .006, lat - .004, lon + .006, lat + .004].map((v) => v.toFixed(5)).join()}`,
+            JSON.stringify({ summary: { classCounts: { 荒地: 99 }, classifiedPixels: 99, transparentPixels: 0,
+              unknownPixels: 0, tiles: { ok: 9, absent: 0, unreachable: 0 } } })]);
+        },
+        async check(page) {
+          must(Math.abs(枠.広さ / 960000 - 1) < 0.01, `見る範囲が 1.2km × 0.8km でない: ${枠.広さ}`);
+          must(入る === null || 枠.はみ出し === 入る, `端に掛かる画素が狙いと違う（⚠ この検査が何も見ていない）: ${枠.はみ出し}`);
+          await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+          const r = await page.evaluate(() => ({
+            字: document.getElementById("aroundLead").textContent.trim(),
+            割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")).join(),
+            注: document.getElementById("aroundNote").textContent.trim(),
+            鍵: Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length }));
+          if (字) must(r.字 === 字 && !r.割合, `字か割合が違う: ${JSON.stringify(r)}`);
+          else {
+            must(r.割合 === "100%田", `範囲の外を数えたか、前の控えを出している: ${JSON.stringify(r)}`);
+            must(r.注 === `約 1.2km × 0.8km の範囲で、${枠.数.toLocaleString()} 画素を数えたうちの割合です。`,
+              `数えた画素が ${枠.数} でない: ${r.注}`);
+          }
+          must(r.鍵 === (字 === 一部 ? 1 : 2), `前の控えと同じ鍵を使っている: ${r.鍵}`);
+          if (端を落とす) must(!!頼んだ端 === !!入る, `端のタイルを ${頼んだ端} 回頼んだ（掛からないなら読まない）`);
+          return 字 ? `「${r.字}」` : `${r.割合}・${枠.数.toLocaleString()} 画素`;
+        },
+      });
+    }
+  }
 
   let 通す = () => {};
   CASES.push({
@@ -2688,6 +2851,327 @@ CASES.push({
     must(!r.残る, "言ったあとも URL に数が残っている（⚠ 読み込み直しで、また同じことを言う）");
     return `${code} を小文字と区切りつきで打って ${r.道} へ ／「${r.言った}」`;
   },
+});
+
+// ---- 地図を開いたまま、ほかのタブで保存した場所が変わったとき（docs/adr/0065 の追記） ----
+//   前は、開いたときの一覧を丸ごと書いていたので、ほかのタブで足したものが消え、外したものが戻った。
+//   1 つの器に 2 つのタブを開いて見る。最初から浦安が 1 件入っている。
+//   待つのは、いつも画面か控えの変化。決まった時間では待たない。
+//   別の器で開くので、走り終わりの「外へ出た本数」には入らない（判定の材料は地理院から取っている）。
+const 控えの鍵 = "konjaku-next-saved-v1";
+const 点の名 = { 豊洲: [35.6553, 139.7967], 浦安: [35.6536, 139.9021], 春日部: [35.9756, 139.7523], 東雲: [35.64, 139.79] };
+const 点にする = (名, 足す = {}) => ({ lat: 点の名[名][0], lon: 点の名[名][1], name: 名, value: "低地", meiji: null, at: 1, ...足す });
+const タブで見る = async (page, 見る, { 控え = JSON.stringify([点にする("浦安")]) } = {}) => {
+  const 器 = await page.context().browser().newContext({ viewport: SP, serviceWorkers: "block",
+    storageState: { cookies: [], origins: [{ origin: NEXT_BASE, localStorage: [{ name: 控えの鍵, value: 控え }] }] } });
+  const 例外 = [];
+  try {
+    await 合言葉の口(器);
+    await 器.route("**/api/events", (r) => r.fulfill({ status: 204, body: "" }));
+    await 器.route((u) => /\.(png|jpg)$/.test(u.pathname), (r) => r.abort());   // 絵は見ない
+    // 町名は手元で返す。止めておくこともできる（止めた.聞かれた を待ってから、止めた.放す() で返す）
+    const 止めた = { 待ち: null, 放す: () => {}, 届いた: () => {} };
+    止めた.止める = () => {
+      止めた.待ち = new Promise((f) => { 止めた.放す = f; });
+      止めた.聞かれた = new Promise((f) => { 止めた.届いた = f; });
+    };
+    await 器.route("**://mreversegeocoder.gsi.go.jp/**", async (r) => {
+      const 待ち = 止めた.待ち;
+      止めた.届いた();
+      await 待ち;
+      await r.fulfill({ status: 200, contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ results: { lv01Nm: "届いた町名" } }) });
+    });
+    // 町名を読み終えて、その続きまで走ったことの印
+    await 器.addInitScript(() => {
+      const 元 = Response.prototype.json;
+      Response.prototype.json = async function () {
+        const v = await 元.call(this);
+        if (/LonLatToAddress/.test(this.url)) setTimeout(() => { window.町名を読んだ = true; });
+        return v;
+      };
+    });
+    const 開く = async (path, { 知らせを止める = false } = {}) => {
+      const t = await 器.newPage();
+      t.on("pageerror", (e) => 例外.push(String(e).slice(0, 160)));
+      t.数えた = [];   // このタブが送った計測
+      t.on("request", (q) => { if (/\/api\/events$/.test(q.url())) t.数えた.push(JSON.parse(q.postData())); });
+      if (知らせを止める)
+        await t.addInitScript(() => addEventListener("storage", (e) => e.stopImmediatePropagation(), true));
+      await t.goto(NEXT_BASE + path, { waitUntil: "domcontentloaded" });
+      return t;
+    };
+    const 地図 = async (名, opts) => {
+      const t = await 開く(`/?ll=${点の名[名]}`, opts);
+      await waitAnswer(t);
+      await 待つ(t, () => !document.getElementById("save").hidden, "保存");
+      return t;
+    };
+    const 印 = (t) => t.evaluate(() => document.getElementById("save").getAttribute("aria-pressed") === "true");
+    const 印を待つ = (t, 要る, 何) => t.waitForFunction(
+      (v) => document.getElementById("save").getAttribute("aria-pressed") === v, String(要る), { timeout: 8000 })
+      .catch(() => { throw new Error(`${何}: 印が「${要る ? "保存ずみ" : "保存"}」にならない`); });
+    const 押す = async (t) => { const 前 = await 印(t); await t.locator("#save").click(); await 印を待つ(t, !前, "押した"); };
+    const 生 = (t) => t.evaluate((k) => localStorage.getItem(k), 控えの鍵);
+    const 読む = async (t) => JSON.parse(await 生(t));
+    const 名を引く = (r) => Object.keys(点の名).find((n) => Math.hypot(r.lat - 点の名[n][0], r.lon - 点の名[n][1]) < 0.0004) ?? "?";
+    const 同じ = async (t, 要る, 何) => {
+      const 在る = (await 読む(t)).map(名を引く).sort();
+      must(在る.join() === [...要る].sort().join(), `${何}: 控えが ${在る.length} 件（${在る.join("・")}）。${要る.length} 件（${要る.join("・")}）のはず`);
+    };
+    const 預ける = (t, list) => t.evaluate(async (list) => {
+      const res = await fetch("/api/handoff", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ payload: await KonjakuSaved.toText(list, null) }) });
+      return (await res.json()).code;
+    }, list);
+    const r = await 見る({ 開く, 地図, 印, 印を待つ, 押す, 生, 読む, 同じ, 預ける, 止めた });
+    must(!例外.length, `JSエラー: ${例外[0]}`);
+    return r;
+  } finally { await 器.close(); }
+};
+
+for (const [名, 見る, opts] of [
+  ["ほかのタブで受け取った場所が、地図で保存しても消えない", async ({ 開く, 地図, 押す, 同じ, 預ける }) => {
+    const A = await 地図("豊洲"), B = await 開く("/take");
+    await B.locator("#recvIn").fill(await 預ける(B, [点にする("春日部"), 点にする("東雲")]));
+    await B.locator("#recvGo").click();
+    await B.waitForURL(/\/saved/);
+    await 同じ(B, ["浦安", "春日部", "東雲"], "受け取った");
+    await 押す(A);
+    await 同じ(A, ["浦安", "春日部", "東雲", "豊洲"], "地図で保存した");
+    return "3 件に 1 件足して 4 件";
+  }],
+  ["ほかのタブの地図で保存した場所が、地図で保存しても消えない", async ({ 地図, 押す, 同じ }) => {
+    const A = await 地図("豊洲"), B = await 地図("春日部");
+    await 押す(B);
+    await 押す(A);
+    await 同じ(A, ["浦安", "春日部", "豊洲"], "両方で保存した");
+    await 押す(B);   // 外す
+    await 同じ(B, ["浦安", "豊洲"], "片方で外した");
+    return "1 件に両方で足して 3 件・片方を外して 2 件";
+  }],
+  ["ほかのタブで外した場所が、地図で保存しても戻らない", async ({ 地図, 押す, 同じ }) => {
+    const A = await 地図("豊洲"), B = await 地図("浦安");
+    await 押す(B);
+    await 押す(A);
+    await 同じ(A, ["豊洲"], "ほかのタブで外してから保存した");
+    return "外したまま・足した 1 件だけ";
+  }],
+  ["同じ場所を両方のタブで保存しても 2 件にならず、先に保存したほうが残る", async ({ 地図, 押す, 同じ, 読む, 印 }) => {
+    const A = await 地図("豊洲", { 知らせを止める: true }), B = await 地図("豊洲");
+    await 押す(B);
+    await B.waitForFunction((k) => /届いた町名/.test(localStorage.getItem(k)), 控えの鍵);
+    const 前 = (await 読む(B)).find((r) => r.name === "届いた町名");
+    must(!await 印(A), "知らせを止めたのに、印が変わった（この検査が何も見ていない）");
+    await 押す(A);
+    await 同じ(A, ["浦安", "豊洲"], "両方で同じ場所を保存した");
+    must((await 読む(A)).some((r) => r.at === 前.at && r.name === 前.name), "先に保存したほうが、書き換わった");
+    return "2 件のまま・時刻も町名も先のもの";
+  }],
+  ["ほかのタブで保存した・外したら、地図の印も合う", async ({ 地図, 押す, 印を待つ, 印, 同じ }) => {
+    const A = await 地図("豊洲"), B = await 地図("豊洲");
+    await 押す(B); await 印を待つ(A, true, "ほかのタブで保存した");
+    await 押す(A); await 印を待つ(B, false, "ほかのタブで外した");
+    await 同じ(A, ["浦安"], "片方で足して、もう片方で外した");
+    // 「戻る」で画面がそのまま返るとき、しまわれていた間の知らせは届かない
+    const C = await 地図("豊洲", { 知らせを止める: true });
+    await 押す(A); await 印を待つ(B, true, "もう一度保存した");
+    must(!await 印(C), "知らせを止めたのに、印が変わった（この検査が何も見ていない）");
+    await C.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await 印を待つ(C, true, "「戻る」で返ってきた");
+    return "保存・外す・「戻る」の 3 通りとも合う";
+  }],
+  ["町名が届くのを待つあいだに、ほかのタブで変わっても巻き戻さない", async ({ 地図, 押す, 同じ, 読む, 止めた }) => {
+    // 知らせが届く前でも守れること（届けば手持ちも新しくなるので、書き方の誤りが隠れる）
+    const A = await 地図("豊洲", { 知らせを止める: true }), B = await 地図("春日部");
+    止めた.止める(); await 押す(A); await 止めた.聞かれた;
+    止めた.待ち = null; await 押す(B); await B.waitForFunction(() => window.町名を読んだ);
+    止めた.放す(); await A.waitForFunction(() => window.町名を読んだ);
+    await 同じ(A, ["浦安", "春日部", "豊洲"], "待つあいだに、ほかのタブで足した");
+    must((await 読む(A)).filter((r) => r.name === "届いた町名").length === 2, "町名が書き足されていない");
+    // 待つあいだに、ほかのタブで外された
+    await A.evaluate(() => { window.町名を読んだ = false; });
+    await 押す(A);   // 外す
+    止めた.止める(); await 押す(A); await 止めた.聞かれた;
+    const C = await 地図("豊洲"); await 押す(C);
+    await 同じ(C, ["浦安", "春日部"], "ほかのタブで外した");
+    止めた.放す(); await A.waitForFunction(() => window.町名を読んだ);
+    await 同じ(A, ["浦安", "春日部"], "外したあとに町名が届いた");
+    return "足されたものは残り、町名は入り、外されたものは戻らない";
+  }],
+  ["受け取りの返事を待つあいだに、ほかのタブで保存しても消えない", async ({ 開く, 地図, 押す, 同じ, 預ける }) => {
+    const B = await 開く("/take"), A = await 地図("豊洲");
+    const 合言葉 = await 預ける(B, [点にする("春日部")]);
+    let 放す; const 待ち = new Promise((f) => { 放す = f; });
+    await B.route("**/api/handoff/*", async (r) => { await 待ち; await r.fallback(); });
+    await B.locator("#recvIn").fill(合言葉); await B.locator("#recvGo").click();
+    await 押す(A); 放す();
+    await B.waitForURL(/\/saved/);
+    await 同じ(B, ["浦安", "春日部", "豊洲"], "待つあいだに保存した");
+    return "1 件に両方から足して 3 件";
+  }],
+  ["控えが読めないときは、保存でも受け取りでも上書きしない", async ({ 開く, 地図, 印, 生 }) => {
+    const 元 = "読めない控え";
+    const A = await 地図("豊洲");
+    await A.locator("#save").click();
+    must(await 生(A) === 元, `読めない控えを、地図の保存が上書きした: ${(await 生(A)).slice(0, 80)}`);
+    must(!await 印(A), "書いていないのに「保存ずみ」と出ている");
+    const B = await 開く("/take#" + "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url"));
+    await Promise.race([B.waitForURL(/\/saved/), B.locator("#recvGot").waitFor({ state: "visible" })]);
+    must(await 生(B) === 元, `読めない控えを、受け取りが上書きした: ${(await 生(B)).slice(0, 80)}`);
+    must(/残せませんでした/.test(await B.locator("#gotTitle").textContent()), "残せなかったことを言っていない");
+    return "どちらも元の字のまま";
+  }, { 控え: "読めない控え" }],
+]) CASES.push({
+  name: `${名}（2 つのタブ）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, 見る, opts),
+});
+
+// ---- 一覧（/saved）を開いたまま、ほかのタブで保存した場所が変わったとき ----
+//   前は、開いたときの一覧を出し続け、別の端末へ渡す荷物にも古い一覧を入れていた。
+const 一覧 = (t) => t.evaluate(() => {
+  const 見える = (id) => document.getElementById(id).checkVisibility();
+  return { 行: [...document.querySelectorAll("#listItems a")].map((e) => e.getAttribute("href")), 件: document.getElementById("listN").textContent,
+    名: [...document.querySelectorAll("#listItems .list__name")].map((e) => e.textContent),
+    空: 見える("listEmpty"), 空の字: document.querySelector(".list__emptyH").textContent, 断り: 見える("listNote"),
+    入口: 見える("crossDev"), 板: 見える("code"), 合言葉: document.getElementById("codeWord").textContent.trim() };
+});
+const 行が = (t, n, 何) => t.waitForFunction((n) => document.querySelectorAll("#listItems li").length === n, n, { timeout: 8000 })
+  .catch(async () => { throw new Error(`${何}: 一覧が ${(await 一覧(t)).行.length} 行のまま（${n} 行のはず）`); });
+const 置く = (t, list) => t.evaluate(([k, v]) => localStorage.setItem(k, v),
+  [控えの鍵, typeof list === "string" ? list : JSON.stringify(list)]);
+// 合言葉の荷物を、受け取る側と同じ道で開く
+const 荷物の件数 = (t, 合言葉) => t.evaluate(async (c) => {
+  const { payload } = await (await fetch(`/api/handoff/${c}`)).json();
+  const 解凍 = (x) => new Response(new Blob([KonjakuSaved.b642bytes(x)]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  return (await KonjakuSaved.fromText(payload, 解凍)).length;
+}, 合言葉);
+const 合言葉を出す = async (t) => {
+  await t.locator("#crossDev").click();
+  await 待つ(t, () => document.getElementById("codeWord").textContent.trim().length === 8, "合言葉");
+  return (await 一覧(t)).合言葉;
+};
+const 共有を控える = (t) => t.evaluate(() => { window.渡した = []; navigator.share = async (d) => { window.渡した.push(d.url); }; });
+const たくさん = (n, から = 0) => Array.from({ length: n }, (_, i) => ({ lat: 34 + (i + から) * 0.01, lon: 135, name: `場所 ${i + から}`, value: "低地", meiji: null, at: 1 }));
+
+for (const [名, 見る, opts] of [
+  ["開いたままの一覧に、ほかのタブで保存した・外した場所が合う", async ({ 開く, 地図, 押す }) => {
+    const L = await 開く("/saved"), B = await 地図("豊洲");
+    await 行が(L, 1, "開いた");
+    await L.locator("#listItems a").focus();
+    await L.evaluate(() => { window.元の行 = document.activeElement; });
+    await 押す(B); await 行が(L, 2, "ほかのタブで保存した");
+    await L.waitForFunction(() => document.querySelector("#listItems .list__name").textContent === "届いた町名");
+    const 増えた = await 一覧(L);
+    must(増えた.件 === "2 件", `件数の字が合わない: ${増えた.件}`);
+    must(await L.evaluate(() => window.元の行.isConnected && document.activeElement === window.元の行), "変わっていない行を作り直した（フォーカスが飛ぶ）");
+    // 合言葉を出したあとに増えても、出ている合言葉は変わらない
+    const 語 = await 合言葉を出す(L);
+    const C = await 地図("春日部"); await 押す(C); await 行が(L, 3, "合言葉を出したあとに保存した");
+    const 後 = await 一覧(L);
+    must(後.板 && 後.合言葉 === 語, `合言葉を出したあとに増えたら、板が変わった: ${JSON.stringify(後)}`);
+    await 押す(B); await 押す(C); await 行が(L, 1, "ほかのタブで外した");
+    must(L.数えた.length === 1 && L.数えた[0].event_type === "page_load", `計測が ${L.数えた.length} 本（1 本のはず）`);
+    return "1 → 2 → 3 → 1 行・フォーカスはそのまま・計測は 1 本";
+  }],
+  ["知らせが届いていなくても、渡す荷物はいまの控え", async ({ 開く, 生 }) => {
+    const L = await 開く("/saved", { 知らせを止める: true }), B = await 開く("/about");
+    await 行が(L, 1, "開いた");
+    await 置く(B, たくさん(3));
+    must((await 一覧(L)).行.length === 1, "知らせを止めたのに、一覧が変わった（この検査が何も見ていない）");
+    const n = await 荷物の件数(L, await 合言葉を出す(L));
+    must(n === 3 && (await 一覧(L)).行.length === 3, `合言葉の荷物が ${n} 件・一覧が ${(await 一覧(L)).行.length} 行（どちらも 3 のはず）`);
+    await 共有を控える(L);
+    await L.locator("#codeAlt summary").click();
+    await 置く(B, たくさん(4));
+    await L.locator("#handOut").click();
+    await L.waitForFunction(() => window.渡した.length === 1);
+    const m = await L.evaluate(async () => {
+      const 解凍 = (x) => new Response(new Blob([KonjakuSaved.b642bytes(x)]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+      return (await KonjakuSaved.fromText(new URL(window.渡した[0]).hash.slice(1), 解凍)).length;
+    });
+    must(m === 4 && JSON.parse(await 生(L)).length === 4, `リンクの荷物が ${m} 件（4 件のはず）`);
+    return "合言葉 3 件・リンク 4 件";
+  }],
+  ["控えが読めなくなったら、空も古い一覧も渡さない", async ({ 開く, 生 }) => {
+    const L = await 開く("/saved", { 知らせを止める: true }), B = await 開く("/about");
+    let 預けた = 0; L.on("request", (q) => { if (/\/api\/handoff$/.test(q.url())) 預けた++; });
+    await 合言葉を出す(L); await L.locator("#codeAlt summary").click(); await 共有を控える(L);
+    await 置く(B, "読めない控え");
+    await L.locator("#handOut").click();
+    await L.waitForFunction(() => window.渡した.length || !document.querySelector("#listItems li"));
+    const r = await 一覧(L);
+    must(!(await L.evaluate(() => window.渡した.length)), "読めないのに、リンクを渡した");
+    must(/読み出せません/.test(r.空の字) && r.空 && !r.入口 && !r.板, `読めないことを言っていない: ${JSON.stringify(r)}`);
+    must(await 生(L) === "読めない控え", "一覧の画面が控えを書き換えた");
+    // 読めるようになったら戻り、0 件の字も元どおり
+    await 置く(B, [点にする("浦安")]);
+    await L.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await 行が(L, 1, "読めるようになった");
+    // 合言葉の口も同じ
+    await 置く(B, "読めない控え"); const 前 = 預けた;
+    await L.locator("#crossDev").click();
+    await L.waitForFunction(() => !document.getElementById("code").hidden || !document.querySelector("#listItems li"));
+    must(預けた === 前 && !(await 一覧(L)).板, "読めないのに、合言葉を預けた");
+    await 置く(B, []);
+    await L.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    must((await 一覧(L)).空の字 === "まだ 1 件も保存していません", `0 件の字に戻らない: ${(await 一覧(L)).空の字}`);
+    return "リンクも合言葉も渡さず、読めないと言う";
+  }],
+  ["一覧が 0 件から増えた・0 件になったとき、渡す口も合う", async ({ 開く, 地図, 押す }) => {
+    const L = await 開く("/saved"), B = await 地図("豊洲");
+    const 零 = await 一覧(L);
+    must(零.空 && !零.入口 && !零.断り && 零.件 === "", `0 件の画面が違う: ${JSON.stringify(零)}`);
+    await 押す(B); await 行が(L, 1, "0 件から増えた");
+    const 一 = await 一覧(L);
+    must(!一.空 && 一.入口 && 一.断り && 一.件 === "1 件", `1 件の画面が違う: ${JSON.stringify(一)}`);
+    must(await 荷物の件数(L, await 合言葉を出す(L)) === 1, "増えたあとに渡せない");
+    await L.locator("#codeClose").focus();
+    await 押す(B); await 行が(L, 0, "0 件になった");
+    const 戻 = await 一覧(L);
+    must(戻.空 && !戻.入口 && !戻.断り && !戻.板 && 戻.件 === "", `0 件に戻した画面が違う: ${JSON.stringify(戻)}`);
+    must(await L.evaluate(() => document.activeElement.id) === "back", `フォーカスが行き先を失った: ${await L.evaluate(() => document.activeElement.tagName)}`);
+    // 合言葉を待つあいだに 0 件になったら、板を出さない
+    await 押す(B); await 行が(L, 1, "もう一度増えた");
+    let 放す; const 待ち = new Promise((f) => { 放す = f; });
+    let 来た; const 預けに来た = new Promise((f) => { 来た = f; });
+    await L.route("**/api/handoff", async (q) => { 来た(); await 待ち; await q.fallback(); });
+    await L.locator("#crossDev").click(); await 預けに来た;
+    await 押す(B); await 行が(L, 0, "待つあいだに 0 件になった");
+    放す(); await L.waitForFunction(() => document.getElementById("crossDevText").textContent === "PC やタブレットでも見る");
+    must(!(await 一覧(L)).板, "渡すものが無いのに、合言葉の板が出た");
+    return "0 → 1 → 0 件・板も口もフォーカスも合う";
+  }, { 控え: "[]" }],
+  ["一覧が変わっても、見ている位置とフォーカスが飛ばない", async ({ 開く }) => {
+    const L = await 開く("/saved"), B = await 開く("/about");
+    await 行が(L, 30, "開いた");
+    await L.locator("#listItems a").nth(15).focus();
+    await L.evaluate(() => window.scrollTo(0, 700));
+    const 見る = () => L.evaluate(() => ({ y: Math.round(document.activeElement.getBoundingClientRect().top), 名: document.activeElement.querySelector(".list__name")?.textContent }));
+    const 前 = await 見る();
+    const 今 = [...たくさん(4, 100), ...たくさん(30)].filter((x) => x.name !== "場所 2" && x.name !== "場所 20");
+    await 置く(B, 今); await 行が(L, 32, "上に 4 件足し、2 件外した");
+    // 1 コマ描いてから見る（ブラウザの自動の調整も済んだあと）
+    await L.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+    const 後 = await 見る();
+    must(後.名 === 前.名 && Math.abs(後.y - 前.y) <= 1, `見ていた行が動いた: ${JSON.stringify(前)} → ${JSON.stringify(後)}`);
+    must((await 一覧(L)).名.join() === 今.map((x) => x.name).join(), "並びが控えと違う");
+    await 置く(B, 今.filter((x) => x.name !== 前.名)); await 行が(L, 31, "見ていた行を外した");
+    must((await 見る()).名 === "場所 16", `外した行の次へ移っていない: ${(await 見る()).名}`);
+    return `${前.名} が ${前.y}px のまま・外すと次の行へ`;
+  }, { 控え: JSON.stringify(たくさん(30)) }],
+  ["一覧が「戻る」でそのまま返ってきたら、いまの控えに合う", async ({ 開く }) => {
+    const L = await 開く("/saved", { 知らせを止める: true }), B = await 開く("/about");
+    await 置く(B, たくさん(2));
+    must((await 一覧(L)).行.length === 1, "知らせを止めたのに、一覧が変わった（この検査が何も見ていない）");
+    await L.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await 行が(L, 2, "「戻る」で返ってきた");
+    must(L.数えた.length === 1, `計測が ${L.数えた.length} 本（1 本のはず）`);
+    return "1 → 2 行・計測は 1 本";
+  }],
+]) CASES.push({
+  name: `${名}（2 つのタブ・一覧）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, 見る, opts),
 });
 
 // ⚠ **受け取れない 4 とおり。**⚠ **どれも本物の口に、⚠ 本当にその状態を作らせる**
@@ -3968,11 +4452,11 @@ CASES.push({
     const 答え = () => page.evaluate(() =>
       (document.getElementById("gloss").textContent ?? "").trim());
     const 表 = await page.evaluate(() => window.KonjakuAnswer?.WHERE ?? null);
-    must(表 && Object.keys(表).length === 5,
+    must(表 && Object.keys(表).length === 6,
       "KonjakuAnswer.WHERE を読めていない（⚠ この検査が何も見ていない）");
-    // ⚠ **5 通りが別の字であること**（⚠ 揃えて 1 つに潰さない）。
-    must(new Set(Object.values(表)).size === 5,
-      `名乗りの 5 通りに同じ字がある: ${Object.values(表).join(" / ")}`);
+    // ⚠ **6 通りが別の字であること**（⚠ 揃えて 1 つに潰さない）。
+    must(new Set(Object.values(表)).size === 6,
+      `名乗りの 6 通りに同じ字がある: ${Object.values(表).join(" / ")}`);
 
     // ⚠ 1. ⚠ **初めて開いたとき。**⚠ **位置情報は 1 度も求めていない。**
     await waitAnswer(page);
@@ -4747,7 +5231,7 @@ CASES.push({
     await waitAnswer(page);
     must(await page.evaluate((k) => sessionStorage.getItem(k), 覚え) === null, "何も選んでいないのに覚えている");
     for (const 字 of ["{", "null", "[]", '{"lat":35.7,"lon":999,"from":"map","ll":""}',
-      '{"lat":35.7,"lon":139.7,"from":"toString","ll":""}', '{"lat":null,"lon":null,"from":"map","ll":""}']) {
+      '{"lat":35.7,"lon":139.7,"from":"toString","ll":""}', '{"lat":35.7,"lon":139.7,"from":"kept","ll":""}', '{"lat":null,"lon":null,"from":"map","ll":""}']) {
       await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [覚え, 字]);
       await 開き直す(page, () => page.reload());
       must(await 名乗り(page) === "default", `壊れた控え ${字} で、既定の場所が出ない: ${await 名乗り(page)}`);
@@ -4757,7 +5241,7 @@ CASES.push({
     await 開き直す(page, () => page.reload());
     await 地図で選ぶ(page);
     must(await 名乗り(page) === "map", "置けないと、地図を動かせない");
-    return "壊れた 6 通りは既定の場所・置けなくても地図は動く";
+    return "壊れた 7 通りは既定の場所・置けなくても地図は動く";
   },
 });
 
@@ -4790,6 +5274,100 @@ CASES.push({
         .map((r) => JSON.parse(r.postData())).filter((b) => b.event_type === "map_opened").map((b) => b.entry_point);
       must(入口.join() === "default,map,map,map", `計測の入口が違う: ${入口.join()}`);
       return `自分宛て ${自分宛て.length} 本に座標なし・入口は ${入口.join(" → ")}`;
+    },
+  });
+}
+
+{
+  const 入口 = [];
+  for (const [幅, colorScheme] of [[320, "dark"], [390, "light"], [1280, "dark"]]) CASES.push({
+    // ⚠ **あとから開いたときに「いまいる場所」と言わない**（2026-12-30。Owner が字を決めた。`docs/adr/0125`）。
+    //   ⚠ **選んだのは前なので、⚠ いまもそこに居るとは言えない。**
+    // ⚠ **ブラウザが画面をそのまま返す「戻る」は、⚠ この検査のブラウザでは起きない**（⚠ 切ってある）。
+    //   ⚠ **だから、⚠ その知らせ（`pageshow` の `persisted`）だけをこちらで送る。**
+    name: `現在地で選んだ場所を、⚠ あとから開いたときは「いまいる場所」と言わない（幅 ${幅}）`,
+    path: "/", origin: NEXT_BASE, viewport: { width: 幅, height: 740 }, colorScheme,
+    setup: async (page) => {
+      入口.length = 0;
+      page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/events") {
+        const b = JSON.parse(r.postData()); if (b.event_type === "map_opened") 入口.push(b.entry_point); } });
+      await page.addInitScript(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
+        value: { getCurrentPosition: (ok, ng) => (window.取れない ? ng({ code: 1 })
+          : ok({ coords: { latitude: 35.6536, longitude: 139.9021 } })) } }));
+    },
+    async check(page) {
+      await waitAnswer(page);
+      const 表 = await page.evaluate(() => ({ W: KonjakuAnswer.WHERE, S: KonjakuAnswer.WHERE_STILL }));
+      // ⚠ **その場面の判定が届いて、⚠ 計測が飛ぶまで待つ。**⚠ **字だけを待たない。**
+      //   ⚠ **字は判定より先に替わる。**⚠ 待たずに次へ進むと、⚠ 判定の前に画面を離れて 1 本減る
+      //     （⚠ 並行で流したときに、⚠ たまに落ちた）。
+      //   ⚠ **時間では待たない。**⚠ 本数がそろうのを待ち、⚠ 並びをそのつど突き合わせる
+      //     （⚠ 多く飛んでも落ちる）。
+      const 飛ぶはず = [];
+      const 入口が合う = (何) => must(入口.join() === 飛ぶはず.join(),
+        `${何}: 計測の入口が違う: ${入口.join()}（${飛ぶはず.join()} のはず）`);
+      const 飛んだ = async (何, 名) => {
+        飛ぶはず.push(名);
+        for (const 終 = Date.now() + 15000; 入口.length < 飛ぶはず.length && Date.now() < 終;)
+          await page.waitForTimeout(50);
+        入口が合う(何);
+      };
+      await 飛んだ("初めて開いた", "default");
+      // ⚠ `名` は、⚠ その場面で飛ぶはずの計測の入口。⚠ 判定し直さない場面では渡さない
+      const 確かめる = async (何, 鍵, 名 = null) => {
+        await page.waitForFunction((字) => document.getElementById("kickText").textContent === 字
+          && !document.getElementById("save").hidden, 表.W[鍵], { timeout: 15000 }).catch(() => {});
+        const r = await page.evaluate(() => ({
+          字: document.getElementById("kickText").textContent,
+          切れ: [...document.querySelectorAll(".kick span:not([aria-hidden])")].filter((e) => e.checkVisibility()
+            && e.scrollWidth > e.clientWidth && getComputedStyle(e).display !== "inline").map((e) => e.textContent.trim()),
+          的: ["share", "save"].map((i) => { const b = document.getElementById(i).getBoundingClientRect();
+            return b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= innerWidth; }),
+          あふれ: document.documentElement.scrollWidth - innerWidth,
+        }));
+        must(r.字 === 表.W[鍵], `${何}: 「${表.W[鍵]}」のはずが「${r.字}」`);
+        must(r.切れ.length === 0, `${何}: 字が切れている: ${r.切れ.join("・")}`);
+        must(r.的.every(Boolean) && r.あふれ <= 0, `${何}: 送る・保存が潰れているか、はみ出している`);
+        if (名) await 飛んだ(何, 名);
+      };
+      const 失敗の断り = async (鍵) => {
+        await page.evaluate(() => { window.取れない = true; });
+        await page.click("#here"); await page.waitForTimeout(200);
+        const 断り = await page.locator("#kickNote").textContent();
+        must(断り === `現在地を取得できませんでした。${表.S[鍵]}`, `断りが違う: 「${断り}」（「${表.S[鍵]}」のはず）`);
+        await page.evaluate(() => { window.取れない = false; });
+      };
+      const 地図へ = () => page.waitForURL((u) => u.pathname === "/");
+      const 一覧へ = async () => {
+        await page.goto(`${NEXT_BASE}/saved`); await page.waitForTimeout(300);
+      };
+
+      await page.click("#here");
+      await 確かめる("その場で取った", "here", "here"); await 失敗の断り("here");
+      // ⚠ 画面がそのまま返ってきた「戻る」。⚠ 出ている断りも一緒に替わること
+      //   ⚠ **2 回送る。**⚠ 2 回目に、⚠ 字の鍵のほうを覚えてしまうと、⚠ 次に読み直したとき既定へ戻る
+      await page.evaluate(() => { for (let i = 0; i < 2; i++)
+        dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+      await 確かめる("そのまま返ってきた", "kept");
+      must((await page.locator("#kickNote").textContent()).endsWith(表.S.kept), "そのまま返ってきたのに、断りの字が前のまま");
+
+      await page.reload(); await 確かめる("読み直した", "kept", "here"); await 失敗の断り("kept");
+      await 一覧へ(); await page.goBack(); await 地図へ(); await 確かめる("「戻る」", "kept", "here");
+      await 一覧へ(); await page.locator(".brand__name").click(); await 地図へ(); await 確かめる("一覧から進んだ", "kept", "here");
+      await page.evaluate(() => document.getElementById("deepLink").click());
+      await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
+      await page.locator("#back").click(); await 地図へ(); await 確かめる("読み物から戻った", "kept", "here");
+
+      await page.click("#here"); await 確かめる("取り直した", "here", "here"); await 失敗の断り("here");
+      await page.reload(); await 確かめる("もう一度読み直した", "kept", "here");
+      await page.mouse.click(幅 / 2 - 60, 200); await 確かめる("地図で選んだ", "map", "map");
+      await page.reload(); await 確かめる("地図で選んで読み直した", "map", "map");
+      // ⚠ **字を替えても、⚠ 計測の入口は `here` のまま**
+      //   ⚠ **そろったあとに、⚠ 余計な 1 本が来ないことを見る**（⚠ 届くのを待つ時間ではない）
+      await page.waitForTimeout(1000);
+      入口が合う("終わり");
+      must(入口.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${入口.join()}`);
+      return `「${表.W.here}」と「${表.W.kept}」が場面ごとに替わり、入口は here のまま`;
     },
   });
 }
@@ -4938,7 +5516,7 @@ CASES.push({
 // ⚠ **実際に踏んだ（2026-09-02）**: ⚠ **既定の名乗りを 16 字にしたら、
 //   ⚠ 375 / 344 / 320 の 3 幅とも切れた**（⚠ 「まずは東京・豊洲を表示して…」）。
 //   ⚠ **名乗りは送る・保存と同じ行に置くので、⚠ 器は 375px で 177px・320px で 131px しかない。**
-// ⚠ **5 通りを 1 つずつ入れて測る。**⚠ **画面の操作では 5 通りを 1 枚で出せない。**
+// ⚠ **6 通りを 1 つずつ入れて測る。**⚠ **画面の操作では 6 通りを 1 枚で出せない。**
 //   ⚠ **見ているのは「その字が器に入るか」なので、⚠ 入れて測ってよい。**
 // ⚠ **3 手の帯が板と重ならないことも、⚠ ここで見る**（⚠ いちばん狭いと板が高くなる）。
 CASES.push({
@@ -4981,7 +5559,7 @@ CASES.push({
       };
     });
     must(!r.読めない, "KonjakuAnswer を読めていない（⚠ この検査が何も見ていない）");
-    must(r.名.length === 5, `名乗りが 5 通りない（${r.名.length}）`);
+    must(r.名.length === 6, `名乗りが 6 通りない（${r.名.length}）`);
     for (const n of r.名) {
       // ⚠ **許容を置かない。**⚠ **器は中身に合わせて縮むので、⚠ 余りは測れない。**
       //   ⚠ **見るのは「切れているか」そのもの。**

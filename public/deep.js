@@ -451,22 +451,26 @@
   //   ⚠ 割合には、必ず分母を添える（CLAUDE.md §6）。
   //     数えられなかった画素（透明）がある。実測（2026-08-29）: 春日部で 313,326 数えて
   //     276,498 が透明だった。分母を書かないと、透明を「無い」と読ませてしまう。
-  const AROUND = { dLon: 0.006, dLat: 0.004 };   // 約 1.2km × 0.8km
+  //   範囲はメートルで持ち、地点を真ん中に置く。度で持つと、広さが緯度で変わる
+  //   （前の ±0.006 度は、東京で 1.08km、札幌で 0.98km だった）。
+  const AROUND = { 東西m: 600, 南北m: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
 
   async function drawAround(lon, lat) {
     aroundEl.hidden = true;
+    const 度 = 180 / Math.PI / 6378137;              // 1m ぶんの緯度
+    const dLat = AROUND.南北m * 度, dLon = AROUND.東西m * 度 / Math.cos(lat * Math.PI / 180);
     const a = await KonjakuLand.meijiArea({
-      w: lon - AROUND.dLon, s: lat - AROUND.dLat,
-      e: lon + AROUND.dLon, n: lat + AROUND.dLat,
+      w: lon - dLon, s: lat - dLat, e: lon + dLon, n: lat + dLat,
     }).catch(() => null);
     if (!a) return;                                  // 取れなかった。黙る（年表のほうは出る）
-    // 1 枚も読めていない／この地域では作られていない
-    if (!a.classifiedPixels) {
+    // 読めないタイルがある／この地域では作られていない／区分のある画素が無い
+    const 断り = KonjakuAnswer.一帯の断り(a);
+    if (断り) {
       aroundEl.hidden = false;
       nearSec.hidden = false;
       // 字は answer.js の 1 か所から借りる。ここで書かない。
       //   2026-08-31 に踏んだ: トップだけ言い直したら、ここが古い字のまま残った。
-      aroundLead.innerHTML = `<span class="why__none">${esc(KonjakuAnswer.MEIJI_NONE.absent)}</span>`;
+      aroundLead.innerHTML = `<span class="why__none">${esc(断り)}</span>`;
       sharesEl.innerHTML = ""; aroundNote.textContent = "";
       return;
     }
@@ -649,10 +653,12 @@
       // ⚠ **ここも断定していた**（2026-10-03。`docs/adr/0109`）。
       //   ⚠ **読み取れなかったときと、⚠ 線型（堤防）のときに、⚠ 「○○ でした」と書いていた。**
       //   ⚠ **面の分類のときだけ言い切る。**⚠ **ほかは、なぜ言えないかを字にする。**
+      //   線（堤防）は、描かれているとだけ言う（字は answer.js。字を決めていない線は、前のまま）。
       枠.push({ 絵: 窓(base, z, px[0], px[1], px[2], px[3], "png"),
                 年: "明治期",
                 説: a.kind === "area" ? `${a.value} でした`
-                  : KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass });
+                  : (a.kind === "structure" && KonjakuAnswer.MEIJI_DRAWN[a.value])
+                    || (KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass) });
     } else {
       // 絵を出せないときも、枠は消さない。「含んでいない（404）」と「読めなかった」は別の字で言う。
       //   前は読めなかったときに枠ごと消えていて、明治期の資料が無い画面に見えた。

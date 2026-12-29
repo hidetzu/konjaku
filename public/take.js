@@ -63,9 +63,8 @@
   function 足して進む(list) {
     again.hidden = true;
     言う(null);
-    const いま = store ? S.load(store) : { ok: false, list: [] };
-    const r = S.merge(いま.list ?? [], list);
-    const 置けた = store ? S.save(store, r.list) : false;
+    let r = null;
+    const 置けた = !!store && S.update(store, (いま) => (r = S.merge(いま, list)).list).ok;
     URLを掃除();
 
     if (!置けた) {

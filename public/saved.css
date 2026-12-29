@@ -1,5 +1,8 @@
 /* 保存した場所の一覧。読み物ではなく「次に読む 1 件を選ぶ」画面。
    色と 44px は theme.css / brand.css から借りる。ここで持ち直さない。 */
+/* 行が増えたり減ったりしたときの位置は、saved-page.js の 1 か所が保つ。
+   ブラウザの自動の調整は、在るものと無いものがあるので、頼らない。 */
+html{overflow-anchor:none}
 .list{max-width:38rem; margin:0 auto;
   padding:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) var(--pad-md)
           calc(var(--tabs-h) + 2rem + env(safe-area-inset-bottom))}

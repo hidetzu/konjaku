@@ -7,9 +7,9 @@
 #   claim.sh list                the local locks
 #   claim.sh prune               drop locks whose worktree no longer exists
 #
-# The local lock is `issue-claims/N` in git's common directory (one for ALL worktrees).
-# `mkdir` is atomic, so on one machine exactly one worktree can take it.
-# Other machines and cloud sessions cannot see it, so the label and the comment are the visible half.
+# The local lock is `issue-claims/N` in git's common directory (one for ALL worktrees of a clone).
+# `mkdir` is atomic, so exactly one of those worktrees can take it.
+# ⚠ Other clones (on this machine too), other machines and cloud sessions cannot see it: the label is what stops them.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -76,7 +76,7 @@ cmd_check() {
   echo "issue:  #$n $title ($state, labels: ${labels:-none})"
   [[ $state == OPEN ]] || { echo "        closed"; rc=1; }
   if has_label "$labels" && [[ $o_path != "$top" ]]; then
-    echo "        \"$LABEL\" is set (with no local lock, somebody on another machine or in the cloud has it)"; rc=1
+    echo "        \"$LABEL\" is set (with no local lock, somebody in another clone, on another machine or in the cloud has it)"; rc=1
   fi
   gh issue view "$n" --json comments \
     --jq "[.comments[] | select(.body | startswith(\"$MARK\"))] | last | select(. != null) | \"        last record: \(.createdAt) \(.body)\"" \
@@ -115,7 +115,7 @@ cmd_claim() {
   IFS=$'\t' read -r state title labels <<< "$info"
   [[ $state == OPEN ]] || die "#$n is closed"
   if has_label "$labels" && [[ ! -d $dir/$n ]]; then
-    die "#$n has \"$LABEL\" but there is no local lock (somebody on another machine or in the cloud may have it)"
+    die "#$n has \"$LABEL\" but there is no local lock (somebody in another clone, on another machine or in the cloud may have it)"
   fi
 
   mkdir -p "$dir"
@@ -151,7 +151,7 @@ cmd_claim() {
   if [[ $ok == 1 ]]; then
     echo "GitHub: \"$LABEL\" is set and the record is posted"
   else
-    echo "GitHub: part failed. The lock is local only, so other machines cannot see it. Fix it, then run: $0 claim $n"
+    echo "GitHub: part failed. The lock is local only, so other clones and machines cannot see it. Fix it, then run: $0 claim $n"
     return 1
   fi
 }

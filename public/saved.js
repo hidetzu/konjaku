@@ -47,6 +47,17 @@
     catch { return false; }   // ⚠ 容量切れ。⚠ 握りつぶさず、⚠ 失敗を返す
   }
 
+  // 控えを変える。書く直前に読み直し、自分の変更だけを当てる（docs/adr/0065 の追記）。
+  //   開いたときの一覧を丸ごと書くと、そのあいだにほかのタブで足したものが消え、外したものが戻る。
+  //   読めないときは書かない（list は null）。空とみなして書くと、読めなかった控えが全部消える。
+  //   変える(list) が同じ list を返したら、変わっていないので書かない。
+  function update(store, 変える) {
+    const r = load(store);
+    if (!r.ok) return { ok: false, list: null };
+    const list = 変える(r.list);
+    return { ok: list === r.list || save(store, list), list };
+  }
+
   // いまの地点に一致する記録。⚠ **無ければ null。**
   function findAt(list, lon, lat) {
     for (const r of list) if (distanceM(lon, lat, r.lon, r.lat) <= SAME_M) return r;
@@ -168,6 +179,6 @@
     return { list: out, 足した, 重なった };
   }
 
-  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, findAt, add, remove,
+  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, findAt, add, remove,
                      toText, fromText, merge, bytes2b64, b642bytes };
 })(typeof globalThis !== "undefined" ? globalThis : this);

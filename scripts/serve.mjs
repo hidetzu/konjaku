@@ -39,7 +39,7 @@ const TYPES = {
 const CACHE_REVALIDATE = "public, max-age=0, must-revalidate";
 const CACHE_NONE = "no-cache";
 
-createServer(async (req, res) => {
+const 答える = async (req, res) => {
   // ⚠ **読めない住所（`/%` や `//`）は、⚠ ここで投げる。**⚠ **受けないと、⚠ サーバごと落ちる。**
   let path;
   try { path = decodeURIComponent(new URL(req.url, "http://x").pathname); }
@@ -69,4 +69,16 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end("not found");
   }
-}).listen(PORT, () => console.log(`serving ${ROOT} on http://localhost:${PORT}`));
+};
+
+// この PC からだけ開ける。相手を書かずに listen すると、同じネットワークの機械からも開ける。
+//   localhost は IPv4（127.0.0.1）にも IPv6（::1）にも引かれるので、両方で待つ。
+const 待つ = (host) => new Promise((done, fail) => {
+  createServer(答える).once("error", fail).listen(PORT, host, done);
+});
+await 待つ("127.0.0.1");
+await 待つ("::1").catch((e) => {
+  // IPv6 が無い機械では、IPv4 だけで配る。ほか（ポートが取られている など）は、これまでどおり落とす。
+  if (!["EADDRNOTAVAIL", "EAFNOSUPPORT"].includes(e.code)) throw e;
+});
+console.log(`serving ${ROOT} on http://localhost:${PORT}`);
