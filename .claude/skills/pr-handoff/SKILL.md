@@ -5,7 +5,7 @@ description: From a worker's commit to a merged PR - open it (pr-open.sh), take 
 
 # From a worker's commit to a merge
 
-⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)): optional, run in one project only.
+⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)), which this project runs.
 Typed by hand a merge is 5 to 8 commands in an order that is easy to get wrong, so two scripts hold it. ⚠ **The order is
 here, and `roles.md` points to it.**
 
@@ -23,6 +23,8 @@ time, and whenever unsure.**
 - ⚠ **Never merge on CI that is red or pending.** ⚠ **No checks at all, or only skipped ones, stops too.**
 - ⚠ **A PR is opened as a draft.** ⚠ **Only `pr-merge.sh` takes it out of draft, right before the merge.** Do not type `gh pr ready` by hand.
 - ⚠ **A branch is deleted only by `gh pr merge --delete-branch`.** ⚠ **If it is still there afterwards, it is reported, not removed another way.**
+- ⚠ **Both scripts take the default branch as the target, and nothing else, unless `--base <branch>` names another.** ⚠ **It must
+  be what the PR really targets, or they stop.** The verdict, the owner's approval and CI are asked for the same way.
 
 ## 1. Receive: the worker's PR
 
@@ -44,17 +46,17 @@ a process that is not yours.** ⚠ **No script removes a worker's clone.** Befor
 again, and `git -C <clone> log --branches --not --remotes --oneline` and `git -C <clone> stash list` print nothing that is
 still wanted (after a squash merge the PR's own commits are listed).
 
-The dispatcher runs `pr-open.sh` only when the worker's push or PR creation was **refused** (the report has the SHA and the
-refusal).
+⚠ **If the push or the PR creation is refused, stop and report the SHA and the refusal.** ⚠ **No other role runs it instead, and
+nobody goes on another way**: a refusal is for the owner to lift.
 
 ```bash
-./.claude/skills/pr-handoff/scripts/pr-open.sh <sha> <branch> <issue> --body tmp/pr-<issue>.md [--title "..."] [--label L] [--dry-run]
+./.claude/skills/pr-handoff/scripts/pr-open.sh <sha> <branch> <issue> --body tmp/pr-<issue>.md [--base B] [--title "..."] [--label L] [--dry-run]
 ```
 
 - `pr-open.sh --template` prints the body skeleton. ⚠ **Without the required headings (`PR_REQUIRED_HEADINGS`, `loop-controller`
   § 6's four) and a last line `Closes #N` or `Refs #N`, it opens nothing.**
 - It fetches, then stops if the remote already has `<branch>` (and says `--update` or `-v2`), and runs `git merge-tree` against
-  `origin/<default>` and stops on a conflict.
+  `origin/<base>` and stops on a conflict. A `--base` that is not on the remote stops it too.
 - Labels come from the issue minus `status:*`. The title is Conventional Commits; the default is the commit's subject.
 - The PR is a draft.
 - It ends with `PR #M  head <40-hex sha>`. ⚠ **That sha is what the merge uses.**
@@ -64,7 +66,7 @@ refusal).
 The worker adds commits on top of the head (no rebase) and runs:
 
 ```bash
-./.claude/skills/pr-handoff/scripts/pr-open.sh <new sha> <branch> <issue> --update [--dry-run]
+./.claude/skills/pr-handoff/scripts/pr-open.sh <new sha> <branch> <issue> --update [--base B] [--dry-run]
 ```
 
 If the remote tip is an ancestor of the new sha, it fast-forwards and opens no PR; ⚠ it looks for an open PR first and does
@@ -74,7 +76,7 @@ again with the new head's SHA.
 ## 2. Merge
 
 ```bash
-./.claude/skills/pr-handoff/scripts/pr-merge.sh <PR> <head sha> [--owner-approved <sha>] [--issue N] [--dry-run]
+./.claude/skills/pr-handoff/scripts/pr-merge.sh <PR> <head sha> [--base B] [--owner-approved <sha>] [--issue N] [--dry-run]
 ```
 
 ⚠ **Who may merge is `MERGE_AUTHORITY` in `.claude/roles.conf`** (`rules/roles.md`, "Who may merge"). It stops, changing
@@ -85,9 +87,15 @@ nothing, unless:
   the reviewer directly.**
 - `owner`: also, `--owner-approved` names the head SHA the owner approved in this run. ⚠ **A statement, not proof; the wall is the match with the head.**
 - `dispatcher`: the verdict is the gate, and the owner is not asked.
-- always: the PR is OPEN and targets the default branch; the head equals what was passed; CI ran and is entirely green; no other
+- always: the PR is OPEN and targets the default branch (or the `--base` given); the head equals what was passed; CI ran and is entirely green; no other
   open PR targets its branch (it would be closed); this clone or worktree is clean and has no commit that is not on
-  `origin/<default>` (detached is fine; ⚠ **not on the PR's own commit**).
+  `origin/<default>` (detached is fine; ⚠ **not on the PR's own commit**);
+- with a `--base` other than the default branch: also, every workflow run for the head has finished (that branch has no ruleset
+  to wait for the required checks).
+
+⚠ **Into any branch it is a squash.** ⚠ **So do not use it for a PR that brings the default branch into another branch**: the
+squash drops the ancestry, and the same changes conflict again next time. The base is never deleted, and this checkout
+still moves to `origin/<default>`, not to the base.
 
 Then, in order: `gh pr ready` if it is a draft; `gh pr merge --squash --match-head-commit --delete-branch`; confirm MERGED (else put
 the draft back and stop); `git fetch --prune`; look whether the remote branch is gone; move this checkout to `origin/<default>`

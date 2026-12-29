@@ -29,6 +29,15 @@ CASES=(
   pr-update-moves-a-draft
   pr-update-refuses-a-pr-that-is-not-a-draft
   pr-open-creates-a-draft
+  pr-open-without-a-base-targets-main
+  pr-open-with-a-base-targets-it
+  pr-open-refuses-a-base-that-is-not-on-the-remote
+  pr-open-refuses-the-base-as-its-own-branch
+  pr-open-looks-for-conflicts-with-the-base
+  pr-update-refuses-a-pr-with-another-base
+  pr-update-refuses-a-base-the-pr-does-not-have
+  pr-update-refuses-when-a-second-pr-has-another-base
+  pr-update-with-the-prs-own-base
   merge-allows-verdict-and-approval-on-the-head
   merge-dry-run-changes-nothing
   merge-refuses-without-a-verdict
@@ -60,6 +69,18 @@ CASES=(
   merge-puts-the-draft-back-when-interrupted
   merge-tidies-when-gh-fails-after-merging
   merge-says-unknown-when-the-state-is-unreadable
+  merge-without-a-base-refuses-a-pr-into-another-branch
+  merge-refuses-a-base-the-pr-does-not-have
+  merge-into-another-base-is-allowed
+  merge-into-another-base-needs-a-verdict
+  merge-into-another-base-needs-the-owners-approval
+  merge-into-another-base-refuses-no-ci
+  merge-into-another-base-refuses-red-ci
+  merge-into-another-base-refuses-an-unfinished-run
+  merge-into-another-base-refuses-no-workflow-run
+  merge-into-another-base-moves-only-that-base
+  merge-into-another-base-squashes-and-deletes-only-the-head
+  merge-reports-a-base-that-is-gone
   merge-has-no-option-that-removes-a-workers-checkout
   overlap-names-a-worker-touching-the-file
   overlap-says-none-for-an-untouched-file
@@ -107,15 +128,18 @@ case "$1 $2" in
   "label create") ;;
   "pr list") f=$FX/pr_list.json; [[ " $* " == *" --base "* ]] && f=$FX/pr_stacked.json
     if [[ -f $f ]]; then show "$f"; else echo '[]' | { [[ -n $jqarg ]] && jq -r "$jqarg" || cat; }; fi ;;
+  "run list") if [[ -f $FX/runs.json ]]; then show "$FX/runs.json"; else echo "stand-in gh: no runs.json" >&2; exit 1; fi ;;
   "pr view") [[ ! -f $FX/unreadable ]] || exit 1; show "$FX/pr.json" ;;
-  "pr merge") # $FX/mode: "" merges; fail = refused, still OPEN; late = merged, then gh fails; keep = the branch stays; lost = no answer; term = the caller is stopped
+  "pr merge") # $FX/mode: "" merges; fail = refused, still OPEN; late = merged, then gh fails; keep = the branch stays; lost = no answer; basegone = the base goes too; term = the caller is stopped
     mode=$(cat "$FX/mode" 2> /dev/null)
     [[ " $* " == *" --match-head-commit $(jq -r .headRefOid "$FX/pr.json") "* ]] || { echo "head mismatch" >&2; exit 1; }
     [[ $mode != fail ]] || exit 1
     [[ $mode != term ]] || { kill -TERM "$PPID"; exit 1; }
     [[ $mode != lost ]] || { touch "$FX/unreadable"; exit 1; }
     export GIT_DIR=$FX/../origin.git
-    git update-ref refs/heads/main "$(git commit-tree 'main^{tree}' -p main -m merged)"
+    b=$(jq -r .baseRefName "$FX/pr.json")
+    git update-ref "refs/heads/$b" "$(git commit-tree "$b^{tree}" -p "$b" -m merged)"
+    [[ $mode != basegone ]] || git update-ref -d "refs/heads/$b"
     [[ " $* " != *" --delete-branch "* || $mode == keep ]] || git update-ref -d "refs/heads/$(jq -r .headRefName "$FX/pr.json")"
     jq '.state="MERGED"' "$FX/pr.json" > "$FX/p.tmp" && mv "$FX/p.tmp" "$FX/pr.json"
     [[ $mode != late ]] || exit 1 ;;
@@ -158,9 +182,9 @@ BRIEF=.claude/skills/dispatch/scripts/brief.sh
 issue_free() { echo '{"state":"OPEN","title":"x: do a thing","body":"b","labels":[],"comments":[]}' > "$FX/issue.json"; }
 SHA=1111111111111111111111111111111111111111
 OTHER=2222222222222222222222222222222222222222
-pr_json() { # state, comments-json, checks-json, oid
-  jq -n --arg s "${1:-OPEN}" --argjson c "${2:-[]}" --argjson k "${3:-[]}" --arg o "${4:-$SHA}" \
-    '{state:$s,headRefName:"feat/5-x",headRefOid:$o,baseRefName:"main",isDraft:true,url:"https://example.invalid/o/r/pull/5",comments:$c,statusCheckRollup:$k}' > "$FX/pr.json"; }
+pr_json() { # state, comments-json, checks-json, oid, base
+  jq -n --arg s "${1:-OPEN}" --argjson c "${2:-[]}" --argjson k "${3:-[]}" --arg o "${4:-$SHA}" --arg b "${5:-main}" \
+    '{state:$s,headRefName:"feat/5-x",headRefOid:$o,baseRefName:$b,isDraft:true,url:"https://example.invalid/o/r/pull/5",comments:$c,statusCheckRollup:$k}' > "$FX/pr.json"; }
 GREEN='[{"name":"ci","status":"COMPLETED","conclusion":"SUCCESS"}]'
 RED='[{"name":"ci","status":"COMPLETED","conclusion":"FAILURE"}]'
 PEND='[{"name":"ci","status":"IN_PROGRESS","conclusion":""}]'
@@ -217,12 +241,42 @@ git reset -q --hard HEAD~1; echo rebased >> g.txt; git commit -q -am "feat: reba
 expect pr-update-refuses-a-rebased-head "refuse:was rebased" "$OPEN" "$C2" feat/9-y 9 --update --dry-run
 git reset -q --hard "$C1"
 echo more >> f.txt; git commit -q -am "feat: more"; C3=$(git rev-parse HEAD)
-echo '[{"number":9,"isDraft":false}]' > "$FX/pr_list.json"
+echo '[{"number":9,"isDraft":false,"baseRefName":"main"}]' > "$FX/pr_list.json"
 expect pr-update-refuses-a-pr-that-is-not-a-draft "refuse:is not a draft" "$OPEN" "$C3" feat/9-y 9 --update
-echo '[{"number":9,"isDraft":true}]' > "$FX/pr_list.json"
+echo '[{"number":9,"isDraft":true,"baseRefName":"main"}]' > "$FX/pr_list.json"
 expect pr-update-moves-a-draft 0 "$OPEN" "$C3" feat/9-y 9 --update
 "$OPEN" "$C3" feat/8-z 8 --body "$T/good.md" > /dev/null 2>&1
 seen pr-open-creates-a-draft grep -q -- '^CREATE pr create .*--draft' "$FX/create.log"
+
+seen pr-open-without-a-base-targets-main grep -q -- '^CREATE pr create .*--base main ' "$FX/create.log"
+
+# ── pr-open into another branch: ⚠ stage/x is one commit beside main, and that commit conflicts with C3 only there ──
+S0=$(git rev-parse origin/main)
+stage_tree=$(git rev-parse "$S0^{tree}")
+S1=$(git commit-tree "$stage_tree" -p "$S0" -m stage)
+git push -q origin "$S1:refs/heads/stage/x"
+: > "$FX/create.log"
+"$OPEN" "$C3" feat/8-s 8 --base stage/x --body "$T/good.md" > /dev/null 2>&1
+seen pr-open-with-a-base-targets-it bash -c "[[ \$(grep -c -- '--base stage/x ' '$FX/create.log') == 1 && \$(wc -l < '$FX/create.log') == 1 ]]"
+expect pr-open-refuses-a-base-that-is-not-on-the-remote "refuse:no stage/none on the remote" "$OPEN" "$C3" feat/8-n 8 --base stage/none --body "$T/good.md" --dry-run
+expect pr-open-refuses-the-base-as-its-own-branch "refuse:is the base itself" "$OPEN" "$C3" stage/x 8 --base stage/x --body "$T/good.md" --dry-run
+blob=$(echo staged | git hash-object -w --stdin)
+SC=$(git commit-tree "$(git ls-tree "$S0" | sed "s/ blob [0-9a-f]*\tf.txt$/ blob $blob\tf.txt/" | git mktree)" -p "$S0" -m "stage: f")
+git push -q origin "$SC:refs/heads/stage/conflict"
+# the same commit has no conflict with main (feat/8-z above), so only the base can be what stops it
+expect pr-open-looks-for-conflicts-with-the-base "refuse:conflicts with origin/stage/conflict" "$OPEN" "$C3" feat/8-c 8 --base stage/conflict --body "$T/good.md" --dry-run
+C4=$(git commit-tree "$C3^{tree}" -p "$C3" -m "feat: again")
+one() { jq -n --arg b "$1" '[{number:9,isDraft:true,baseRefName:$b}]' > "$FX/pr_list.json"; }
+one stage/x
+expect pr-update-refuses-a-pr-with-another-base "refuse:targets stage/x, not main" "$OPEN" "$C4" feat/9-y 9 --update
+one main
+expect pr-update-refuses-a-base-the-pr-does-not-have "refuse:targets main, not stage/x" "$OPEN" "$C4" feat/9-y 9 --update --base stage/x
+echo '[{"number":9,"isDraft":true,"baseRefName":"stage/x"},{"number":8,"isDraft":true,"baseRefName":"main"}]' > "$FX/pr_list.json"
+expect pr-update-refuses-when-a-second-pr-has-another-base "refuse:8 targets main, not stage" "$OPEN" "$C4" feat/9-y 9 --update --base stage/x
+one stage/x
+updated() { "$OPEN" "$C4" feat/9-y 9 --update --base stage/x && [[ $(git ls-remote origin refs/heads/feat/9-y) == "$C4"* ]]; }
+expect pr-update-with-the-prs-own-base 0 updated
+one main
 
 # ── pr-merge ──
 # ⚠ The merging worktree must be clean and fast-forwardable (the script checks, and refuses otherwise).
@@ -315,6 +369,38 @@ fresh late
 expect merge-tidies-when-gh-fails-after-merging 0 on_branch
 fresh lost
 expect merge-says-unknown-when-the-state-is-unreadable "refuse:may or may not have merged" try
+
+# ── pr-merge into another branch. ⚠ Each refusal is the allowed case with one thing changed ──
+rm -f "$FX/unreadable"; echo > "$FX/mode"
+runs() { jq -n --arg s "$1" '[{workflowName:"check",status:"completed"},{workflowName:"other",status:$s}]' > "$FX/runs.json"; }
+runs completed
+stage() { try --base stage/x "$@"; }
+pr_json OPEN "$OK" "$GREEN" "" stage/x
+expect merge-into-another-base-is-allowed 0 stage --dry-run
+expect merge-without-a-base-refuses-a-pr-into-another-branch "refuse:targets stage/x, not main" try --dry-run
+expect merge-into-another-base-needs-the-owners-approval "refuse:pass --owner-approved" "$MERGE" 5 "$SHA" --base stage/x --dry-run
+runs in_progress
+expect merge-into-another-base-refuses-an-unfinished-run "refuse:CI has not finished" stage --dry-run
+echo '[]' > "$FX/runs.json"
+expect merge-into-another-base-refuses-no-workflow-run "refuse:no workflow run" stage --dry-run
+runs completed
+pr_json OPEN '[]' "$GREEN" "" stage/x
+expect merge-into-another-base-needs-a-verdict "refuse:no reviewer verdict" stage --dry-run
+pr_json OPEN "$OK" '[]' "" stage/x
+expect merge-into-another-base-refuses-no-ci "refuse:no checks at all" stage --dry-run
+pr_json OPEN "$OK" "$RED" "" stage/x
+expect merge-into-another-base-refuses-red-ci "refuse:not entirely green" stage --dry-run
+pr_json OPEN "$OK" "$GREEN"
+expect merge-refuses-a-base-the-pr-does-not-have "refuse:targets main, not stage/x" stage --dry-run
+
+tip() { git --git-dir="$T/origin.git" rev-parse --verify --quiet "refs/heads/$1"; }
+into_stage() { local m s; m=$(tip main) s=$(tip stage/x); stage || return; [[ $(tip main) == "$m" && $(tip stage/x^) == "$s" ]] && at_main dispatcher; }
+fresh; pr_json OPEN "$OK" "$GREEN" "" stage/x
+expect merge-into-another-base-moves-only-that-base 0 into_stage
+squashed() { gone && tip stage/x && grep -q '^gh pr merge 5 --squash .*--delete-branch' "$FX/gh.log"; }
+seen merge-into-another-base-squashes-and-deletes-only-the-head squashed
+fresh basegone; pr_json OPEN "$OK" "$GREEN" "" stage/x
+expect merge-reports-a-base-that-is-gone "refuse:base stage/x was not seen" stage
 
 # ── overlap ──
 git worktree add -q -b agent-branch .claude/worktrees/agent-x dispatcher 2> /dev/null
