@@ -18,9 +18,10 @@
 //
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT } from "./lib.mjs";
@@ -904,6 +905,31 @@ head("1.9 成長と健康を判定する口（npm run gate）");
         const 短い = G.成長を判定する({ 外からの訪問: 33, 経過日数: 34, 直近の件数: 0, 直近の日数: 10 });
         if (短い.線の件数 !== Math.ceil(G.止まっている線 * 10))
           欠け.push(`10 日の窓の線が ${短い.線の件数} 件（⚠ ${Math.ceil(G.止まっている線 * 10)} 件のはず）`);
+      }
+      // 入口の値から数える行のそばで、思い出しただけの訪問も入りうると断っていること（`docs/adr/0102` の追記）。
+      //   本物を走らせて、出た字で見る。npx は偽物で、PATH にはそれしか無い（本番の DB へは届かない）。
+      //   node は実体（execPath）で起こす。版を切り替える道具の中継だと、PATH に本物の npx の場所を足す。
+      //   それでも本物に当たったときのために、鍵の無い HOME と、外へ出ない設定を渡す。
+      {
+        const 仮 = await mkdtemp(join(tmpdir(), "konjaku-gate-"));
+        try {
+          const 行 = { 訪問: 79, 調べた訪問: 59, 自分で選んだ訪問: 32, 判定: 455, 深掘り訪問: 14, 共有: 10, 保存: 3,
+            場所つき訪問: 2, 場所つき_サイト内: 1, 場所つき_direct: 1, 場所つき_外から: 0, 入口の記録なし: 18,
+            外からの訪問: 33, 最初の日: "2026-09-06", 経過日数: 34, 記録のある日: 26, 窓の外から: 1 };
+          await writeFile(join(仮, "npx"), `#!${process.execPath}\nconsole.log(${JSON.stringify(JSON.stringify([{ results: [行] }]))});\n`, { mode: 0o755 });
+          const r = spawnSync(process.execPath, [P], { env: { PATH: 仮, HOME: 仮, npm_config_offline: "true" }, encoding: "utf8", timeout: 20000 });
+          const 出た = (r.stdout ?? "").split("\n");
+          const 断り = 出た.filter((x) => /^\s*※/.test(x));
+          if (r.status !== 0) 欠け.push(`用意した入力で gate が終わらない: ${r.stdout}${r.stderr}`);
+          else {
+            if (断り.length !== 1 || !/思い出しただけの訪問も入る/.test(断り[0]) || !/docs\/adr\/0102/.test(断り[0]))
+              欠け.push(`入口の値の断りが、1 回だけ出ていない（${断り.length} 回）: ${断り.join(" ／ ")}`);
+            // 印が付くのは、入口の値から数える 2 行だけ。数も用意した入力のまま出ること
+            const 印 = 出た.filter((x) => /※/.test(x) && !/^\s*※/.test(x));
+            if (印.length !== 2 || !/自分で選んだ率\s+32\/79\s+40\.5%/.test(印[0]) || !/場所つき URL で始まった訪問\s+2 件 \/ 訪問 79 件/.test(印[1]))
+              欠け.push(`※ の付く行か、その数が違う: ${印.map((x) => x.trim()).join(" ／ ")}`);
+          }
+        } finally { await rm(仮, { recursive: true, force: true }); }
       }
     }
   }
