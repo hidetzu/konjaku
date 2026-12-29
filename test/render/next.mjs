@@ -14,6 +14,7 @@
 //
 // ⚠ **道具は `test/render/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
+import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1878,12 +1879,36 @@ CASES.push({
   // ⚠ **明治期の地図を読めないとき、⚠ 枠を黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
   //   ⚠ **「読めなかった」と「この地域を含んでいない（404）」を、⚠ 混ぜない**（掟 §1）。
   const 明治期 = /\/xyz\/swale\//;
-  for (const [名, する, 説, 窓の字, 始まり] of [
+  // ⚠ **見出しの「明治期から今まで、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
+  //   付けない: 作られていない地域（404）・読めない ／ 付ける: 地図は在る（この点に区分が無くても）
+  // 1 色で塗ったタイル（256×256）。この点の色だけを変えて、読み取りの結果を選ぶ。
+  const 一色 = (...rgba) => (route) => {
+    const 塊 = (種, 中) => {
+      const 本 = Buffer.concat([Buffer.from(種), 中]), 長 = Buffer.alloc(4), 和 = Buffer.alloc(4);
+      長.writeUInt32BE(中.length); 和.writeUInt32BE(crc32(本));
+      return Buffer.concat([長, 本, 和]);
+    };
+    const 頭 = Buffer.from([0, 0, 1, 0, 0, 0, 1, 0, 8, 6, 0, 0, 0]);   // 256×256・RGBA
+    const 行 = Buffer.concat([Buffer.from([0]), ...Array(256).fill(Buffer.from(rgba))]);
+    return route.fulfill({ status: 200, contentType: "image/png",
+      headers: { "access-control-allow-origin": "*" },
+      body: Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), 塊("IHDR", 頭),
+        塊("IDAT", deflateSync(Buffer.concat(Array(256).fill(行)))), 塊("IEND", Buffer.alloc(0))]) });
+  };
+  for (const [名, する, 説, 窓の字, 始まり, 絵 = false] of [
     ["読み取れない", 落とす, "この地図を、いま読み取れませんでした", "読み込めませんでした", "7 年代の"],
-    ["この地域を含んでいない", 無い, "この地図は、この地域を含んでいません", "", "明治期から今まで、7 年代の"],
+    ["この地域を含んでいない", 無い, "この地図は、この地域を含んでいません", "", "7 年代の"],
     ["読み取れたが、絵だけ届かない", (route) =>
       route.request().resourceType() === "fetch" ? route.fallback() : route.abort(),
     "河川・湖沼・海面 でした", "読み込めませんでした", "明治期から今まで、7 年代の"],
+    ["読めて、区分がある", (route) => route.fallback(),
+      "河川・湖沼・海面 でした", "", "明治期から今まで、7 年代の", true],
+    ["地図は在るが、この点に区分が無い", 一色(0, 0, 0, 0),
+      "この地図に、この場所の区分はありません", "", "明治期から今まで、7 年代の", true],
+    ["地図は在るが、凡例に無い色", 一色(255, 0, 255, 255),
+      "この地図からは、この場所の区分を読み取れませんでした", "", "明治期から今まで、7 年代の", true],
+    ["地図は在るが、この点は線（堤防）", 一色(144, 73, 11, 255),
+      "この地図に、この場所の区分はありません", "", "明治期から今まで、7 年代の", true],
   ]) CASES.push({
     name: `深掘りの明治期の枠: ${名}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -1892,7 +1917,7 @@ CASES.push({
       const r = await 見る(page), w = r.枠[0];
       must(r.枠.length === 9 && w.年 === "明治期", `明治期の枠が消えている: ${r.枠.map((x) => x.年)}`);
       must(w.説 === 説, `明治期の枠の字が違う: ${w.説}`);
-      must(w.窓の字 === 窓の字 && w.破線, `明治期の窓の見え方が違う: ${JSON.stringify(w)}`);
+      must(w.窓の字 === 窓の字 && w.破線 === !絵 && w.絵 === 絵, `明治期の窓の見え方が違う: ${JSON.stringify(w)}`);
       must(r.見出し === `${始まり}空中写真が残っています`, `見出しが違う: ${r.見出し}`);
       must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
       return `「${w.説}」・窓「${w.窓の字 || "（字なし）"}」・見出し「${r.見出し}」`;
