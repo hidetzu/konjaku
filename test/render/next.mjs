@@ -1882,18 +1882,20 @@ CASES.push({
   // ⚠ **見出しの「明治期から今まで、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
   //   付けない: 作られていない地域（404）・読めない ／ 付ける: 地図は在る（この点に区分が無くても）
   // 1 色で塗ったタイル（256×256）。この点の色だけを変えて、読み取りの結果を選ぶ。
-  const 一色 = (...rgba) => (route) => {
+  const 一色 = (...rgba) => 塗る(() => rgba);
+  // 画素ごとに色を選んで塗ったタイル。色 は (タイルの中の x, y) → [r, g, b, a]。
+  const 塗る = (色) => (route) => {
     const 塊 = (種, 中) => {
       const 本 = Buffer.concat([Buffer.from(種), 中]), 長 = Buffer.alloc(4), 和 = Buffer.alloc(4);
       長.writeUInt32BE(中.length); 和.writeUInt32BE(crc32(本));
       return Buffer.concat([長, 本, 和]);
     };
     const 頭 = Buffer.from([0, 0, 1, 0, 0, 0, 1, 0, 8, 6, 0, 0, 0]);   // 256×256・RGBA
-    const 行 = Buffer.concat([Buffer.from([0]), ...Array(256).fill(Buffer.from(rgba))]);
+    const 行 = (y) => Buffer.from([0, ...Array.from({ length: 256 }, (_, x) => 色(x, y)).flat()]);
     return route.fulfill({ status: 200, contentType: "image/png",
       headers: { "access-control-allow-origin": "*" },
       body: Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), 塊("IHDR", 頭),
-        塊("IDAT", deflateSync(Buffer.concat(Array(256).fill(行)))), 塊("IEND", Buffer.alloc(0))]) });
+        塊("IDAT", deflateSync(Buffer.concat(Array.from({ length: 256 }, (_, y) => 行(y))))), 塊("IEND", Buffer.alloc(0))]) });
   };
   for (const [名, する, 説, 窓の字, 始まり, 絵 = false] of [
     ["読み取れない", 落とす, "この地図を、いま読み取れませんでした", "読み込めませんでした", "7 年代の"],
@@ -2039,8 +2041,10 @@ CASES.push({
         await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
         const r = await page.evaluate(async ([lon, lat]) => {
           const 控え = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
+          // 画面と同じ範囲（地点を真ん中に、東西 600m・南北 400m ずつ）
+          const 度 = 180 / Math.PI / 6378137, 縦 = 400 * 度, 横 = 600 * 度 / Math.cos(lat * Math.PI / 180);
           const { tiles } = await KonjakuLand.meijiArea(
-            { w: lon - 0.006, s: lat - 0.004, e: lon + 0.006, n: lat + 0.004 });
+            { w: lon - 横, s: lat - 縦, e: lon + 横, n: lat + 縦 });
           return { 控え, 枚数: [tiles.ok, tiles.absent, tiles.unreachable],
             字: document.getElementById("aroundLead").textContent.trim(),
             割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
@@ -2049,7 +2053,7 @@ CASES.push({
         }, [経, 緯]);
         must(r.枚数.join() === 枚数.join(), `狙った応答になっていない（⚠ この検査が何も見ていない）: ${r.枚数}`);
         if (字 === null) {
-          must(r.割合.join() === "89%田,11%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.割合}`);
+          must(r.割合.join() === "74%田,26%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.割合}`);
           must(/画素を数えた/.test(r.注), `割合に分母が無い: ${r.注}`);
         } else {
           must(r.字 === 字, `一帯の字が違う: ${r.字}`);
@@ -2060,6 +2064,80 @@ CASES.push({
         return 字 === null ? r.割合.join(" / ") : `「${r.字}」・割合 0 行・控え ${r.控え}`;
       },
     });
+
+    // ⚠ **数えるのは、⚠ 画面の字（約 1.2km × 0.8km）の範囲の画素だけ**（2026-12-30。`docs/adr/0030` の追記）。
+    //   ⚠ **前はタイルの端まで数えていて、⚠ 範囲の外だけを見て割合を出す地点があった。**
+    //   範囲の中と外で色を変えて塗り、⚠ **画面に出た画素数と割合だけ**で見る。1 画素ずれても落ちる。
+    const 測る = (lat, lon) => {
+      const 画素 = 2 ** 24, 角 = lat * Math.PI / 180, 度 = 180 / Math.PI / 6378137;
+      const X = (l) => Math.floor((l + 180) / 360 * 画素);
+      const Y = (l) => Math.floor((1 - Math.asinh(Math.tan(l * Math.PI / 180)) / Math.PI) / 2 * 画素);
+      const 縦 = 400 * 度, 横 = 600 * 度 / Math.cos(角);
+      const 枠 = { 左: X(lon - 横), 右: X(lon + 横), 上: Y(lat + 縦), 下: Y(lat - 縦) };
+      const 数 = (枠.右 - 枠.左) * (枠.下 - 枠.上);
+      return { ...枠, 数, 広さ: 数 * (2 * Math.PI * 6378137 * Math.cos(角) / 画素) ** 2,
+        端: Math.floor(枠.右 / 256), はみ出し: 枠.右 % 256 };
+    };
+    const 色田 = [251, 247, 176, 255], 色水 = [147, 200, 254, 255], 色なし = [0, 0, 0, 0];
+    const 足元 = (route) => route.fulfill({ status: 200, contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature",
+        properties: { code: "10701" }, geometry: { type: "Polygon",
+          coordinates: [[[120, 20], [150, 20], [150, 50], [120, 50], [120, 20]]] } }] }) });
+    // [場合, 緯度, 経度, 中の色, 外の色, 範囲の右端が掛かるタイルを読めなくするか, その端に入る画素, 出る字（null は割合）]
+    for (const [名, lat, lon, 中色, 外色, 端を落とす, 入る, 字] of [
+      ["地点がタイルの中ほど", 35.6553, 139.7967, 色田, 色水, false, null, null],
+      ["地点がタイルの角のすぐそば", 35.65730, 139.79553, 色田, 色水, false, null, null],
+      ["北の土地（1 度の幅が違う）", 43.0621, 141.3544, 色田, 色水, false, null, null],
+      ["範囲の中には色が無く、外にだけある", 35.6553, 139.7967, 色なし, 色田, false, null,
+        "この地図に、この場所の区分はありません"],
+      ["読めないタイルに、範囲が 1 画素も掛からない", 35.6553, 139.7944, 色田, 色水, true, 0, null],
+      ["読めないタイルに、範囲が 1 画素だけ掛かる", 35.6553, 139.79442, 色田, 色水, true, 1, 一部],
+    ]) {
+      const 枠 = 測る(lat, lon);
+      let 頼んだ端 = 0;
+      CASES.push({
+        name: `深掘りの一帯の範囲: ${名}`,
+        path: `/deep?ll=${lat},${lon}`, origin: NEXT_BASE, viewport: SP,
+        async setup(page) {
+          頼んだ端 = 0;
+          await page.route((u) => u.hostname.endsWith("gsi.go.jp"), 無い);
+          await page.route(/experimental_landformclassification1/, 足元);
+          await page.route(明治期, (route) => {
+            const [, x, y] = /\/swale\/16\/(\d+)\/(\d+)/.exec(route.request().url()).map(Number);
+            if (端を落とす && x === 枠.端) { 頼んだ端++; return 断る(503)(route); }
+            return 塗る((dx, dy) => {
+              const px = x * 256 + dx, py = y * 256 + dy;
+              return px >= 枠.左 && px < 枠.右 && py >= 枠.上 && py < 枠.下 ? 中色 : 外色;
+            })(route);
+          });
+          // 前の数え方（度で決めた範囲）で控えた値が、タブに残っている形
+          await page.addInitScript(([k, v]) => sessionStorage.setItem(k, v), [
+            `konjaku:land:v2:area:16:${[lon - .006, lat - .004, lon + .006, lat + .004].map((v) => v.toFixed(5)).join()}`,
+            JSON.stringify({ summary: { classCounts: { 荒地: 99 }, classifiedPixels: 99, transparentPixels: 0,
+              unknownPixels: 0, tiles: { ok: 9, absent: 0, unreachable: 0 } } })]);
+        },
+        async check(page) {
+          must(Math.abs(枠.広さ / 960000 - 1) < 0.01, `見る範囲が 1.2km × 0.8km でない: ${枠.広さ}`);
+          must(入る === null || 枠.はみ出し === 入る, `端に掛かる画素が狙いと違う（⚠ この検査が何も見ていない）: ${枠.はみ出し}`);
+          await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+          const r = await page.evaluate(() => ({
+            字: document.getElementById("aroundLead").textContent.trim(),
+            割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")).join(),
+            注: document.getElementById("aroundNote").textContent.trim(),
+            鍵: Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length }));
+          if (字) must(r.字 === 字 && !r.割合, `字か割合が違う: ${JSON.stringify(r)}`);
+          else {
+            must(r.割合 === "100%田", `範囲の外を数えたか、前の控えを出している: ${JSON.stringify(r)}`);
+            must(r.注 === `約 1.2km × 0.8km の範囲で、${枠.数.toLocaleString()} 画素を数えたうちの割合です。`,
+              `数えた画素が ${枠.数} でない: ${r.注}`);
+          }
+          must(r.鍵 === (字 === 一部 ? 1 : 2), `前の控えと同じ鍵を使っている: ${r.鍵}`);
+          if (端を落とす) must(!!頼んだ端 === !!入る, `端のタイルを ${頼んだ端} 回頼んだ（掛からないなら読まない）`);
+          return 字 ? `「${r.字}」` : `${r.割合}・${枠.数.toLocaleString()} 画素`;
+        },
+      });
+    }
   }
 
   let 通す = () => {};
