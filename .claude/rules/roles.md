@@ -129,7 +129,7 @@ next:       what to do first
 ### Finishing
 
 1. Write the PR body (`pr-open.sh --template` prints the skeleton; the headings are `loop-controller` § 6's).
-2. Open it: `pr-open.sh <sha> <branch> <issue> --body <file>`. ⚠ **Try `--dry-run` first.**
+2. Open it, as a draft: `pr-open.sh <sha> <branch> <issue> --body <file>`. ⚠ **Try `--dry-run` first.**
 3. After a `fix` verdict, add commits on top of the head (never rebase) and run `pr-open.sh <sha> <branch> <issue> --update`.
 4. ⚠ **A rebase onto the default branch needs a new branch `<branch>-v2` and a new PR; the old one is closed
    by the dispatcher.** ⚠ **No force push, ever.**

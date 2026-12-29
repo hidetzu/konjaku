@@ -24,6 +24,9 @@ CASES=(
   pr-open-refuses-an-existing-remote-branch
   pr-open-dry-run-pushes-nothing
   pr-update-refuses-a-rebased-head
+  pr-update-moves-a-draft
+  pr-update-refuses-a-pr-that-is-not-a-draft
+  pr-open-creates-a-draft
   merge-allows-verdict-and-approval-on-the-head
   merge-dry-run-changes-nothing
   merge-refuses-without-a-verdict
@@ -200,6 +203,13 @@ git push -q origin "$C1:refs/heads/feat/9-y"
 git reset -q --hard HEAD~1; echo rebased >> g.txt; git commit -q -am "feat: rebased"; C2=$(git rev-parse HEAD)
 expect pr-update-refuses-a-rebased-head "refuse:was rebased" "$OPEN" "$C2" feat/9-y 9 --update --dry-run
 git reset -q --hard "$C1"
+echo more >> f.txt; git commit -q -am "feat: more"; C3=$(git rev-parse HEAD)
+echo '[{"number":9,"isDraft":false}]' > "$FX/pr_list.json"
+expect pr-update-refuses-a-pr-that-is-not-a-draft "refuse:is not a draft" "$OPEN" "$C3" feat/9-y 9 --update
+echo '[{"number":9,"isDraft":true}]' > "$FX/pr_list.json"
+expect pr-update-moves-a-draft 0 "$OPEN" "$C3" feat/9-y 9 --update
+"$OPEN" "$C3" feat/8-z 8 --body "$T/good.md" > /dev/null 2>&1
+seen pr-open-creates-a-draft grep -q -- '^CREATE pr create .*--draft' "$FX/create.log"
 
 # ── pr-merge ──
 # ⚠ The merging worktree must be clean and fast-forwardable (the script checks, and refuses otherwise).

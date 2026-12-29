@@ -21,6 +21,7 @@ time, and whenever unsure.**
 - ⚠ **Merge permission covers the one head SHA it was given** ([`rules/git.md`](../../rules/git.md)). ⚠ **Any new
   commit voids it.**
 - ⚠ **Never merge on CI that is red or pending.** ⚠ **No checks at all, or only skipped ones, stops too.**
+- ⚠ **A PR is opened as a draft.** ⚠ **Only `pr-merge.sh` takes it out of draft, right before the merge.** Do not type `gh pr ready` by hand.
 - ⚠ **A branch is deleted only by `gh pr merge --delete-branch`.** ⚠ **If it is still there afterwards, it is reported, not removed another way.**
 
 ## 1. Receive: the worker's PR
@@ -41,6 +42,7 @@ refusal).
 - It fetches, then stops if the remote already has `<branch>` (and says `--update` or `-v2`), and runs `git merge-tree` against
   `origin/<default>` and stops on a conflict.
 - Labels come from the issue minus `status:*`. The title is Conventional Commits; the default is the commit's subject.
+- The PR is a draft.
 - It ends with `PR #M  head <40-hex sha>`. ⚠ **That sha is what the merge uses.**
 
 ## 1b. After "fix"
@@ -52,7 +54,7 @@ The worker adds commits on top of the head (no rebase) and runs:
 ```
 
 If the remote tip is an ancestor of the new sha, it fast-forwards and opens no PR; ⚠ it looks for an open PR first and does
-not push if there is none. If it is not an ancestor (a rebase), it stops: use `<branch>-v2`, close the old PR. Ask the reviewer
+not push if there is none, or if that PR is not a draft (pushing there needs its own permission, `rules/git.md`). If it is not an ancestor (a rebase), it stops: use `<branch>-v2`, close the old PR. Ask the reviewer
 again with the new head's SHA.
 
 ## 2. Merge

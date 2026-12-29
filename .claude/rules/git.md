@@ -26,7 +26,8 @@
     - MUST NOT: ⚠ **次は、`allow` にあってもこの例外に入らない。**
       `main` への push ／ force push ／ ブランチやタグの削除 ／ タグの push（公開）／
       draft でない PR の作成と、そのブランチへの push ／ draft を外すこと ／ merge
-    - ⚠ **`pr-open.sh` が新しく作る PR は draft ではない**ので、⚠ この例外に入らない（そのつど許可を取る）
+    - `pr-open.sh` は draft で作り、draft でない PR の枝には push しないで止まる。
+      ⚠ **道具を通しても、`allow` に無ければそのつど聞くのは同じ**
     - ⚠ **PM・reviewer と、役のセッションでないときは含まない。**いままでどおり、そのつど許可を取る
   - ⚠ **merge の許可は、役の層でも変わらない。**
     ⚠ **`.claude/roles.conf` の `MERGE_AUTHORITY` は `owner` のまま**（⚠ 既定）。
