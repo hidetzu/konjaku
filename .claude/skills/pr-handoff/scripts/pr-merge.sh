@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Squash-merge a PR that is allowed to merge, then tidy up (from the merging session's worktree).
+# Squash-merge a PR that is allowed to merge, then tidy up (from the merging session's own clone or worktree).
 #
 #   pr-merge.sh <PR> <head sha> [--owner-approved <sha>] [--issue N] [--worker-worktree <path>] [--dry-run]
 #
@@ -11,16 +11,21 @@
 #   --dry-run           runs the read-only parts and only prints the rest
 #   An already MERGED PR skips the merge and only tidies (the second run, if a worker's worktree was left)
 #
-# ⚠ Who may merge is MERGE_AUTHORITY in .claude/roles.conf (rules/roles.md):
-#   owner       needs --owner-approved <sha> equal to the head
-#   dispatcher  needs a reviewer verdict line on the PR for this head (below)
-# ⚠ Either way: CI must be entirely green (not one pending), and the head must equal what was approved.
+# ⚠ Every merge needs a reviewer verdict for this exact head AND CI that ran and is entirely green (not one pending,
+#   not zero checks). MERGE_AUTHORITY in .claude/roles.conf (rules/roles.md) says whether the owner is asked too:
+#   owner       also needs --owner-approved <sha> equal to the head
+#   dispatcher  the verdict is the gate; the owner is not asked
 #
-# Reviewer verdict: the FIRST line of a PR comment, matching
-#   ^review: (merge-ok|fix|merge-ok-after-fix) <40 hex>$
-# Everyone is the same GitHub account, so the author cannot tell comments apart; the shape does.
-# The LAST such line wins. merge-ok must name this head. merge-ok-after-fix may name an ancestor of the head, and
-# the diff since then is printed so the merging session can see it stayed inside what was asked.
+# Reviewer verdict: the FIRST line of a PR comment, exactly
+#   review: merge-ok <40 hex>
+# ⚠ Only merge-ok merges. `fix`, `merge-ok-after-fix` and a line that starts with "review:" but has another shape all stop:
+#   an approval covers one commit, so a fix added afterwards needs a new verdict for the new head.
+# The LAST line that starts with "review:" is the one that counts.
+# ⚠ A comment is a record, not an identity: everyone is the same GitHub account, so the shape says "this is a verdict",
+#   not who wrote it. The merging session confirms it with the reviewer directly; this script cannot.
+#
+# A draft PR is taken out of draft right before the merge, after every check. If it then does not merge, it goes back to draft.
+# The PR's branch is deleted by `gh pr merge --delete-branch` and by nothing else. If it is still there, it is listed, not removed.
 set -euo pipefail
 
 die() { echo "pr-merge: $*" >&2; exit 1; }
@@ -141,9 +146,9 @@ cd "$top"
 claim=$top/.claude/skills/issue-claim/scripts/claim.sh
 self=./.claude/skills/pr-handoff/scripts/pr-merge.sh
 
-info=$(gh pr view "$pr" --json state,headRefName,headRefOid,baseRefName \
-  --jq '[.state, .headRefName, .headRefOid, .baseRefName] | @tsv') || die "gh pr view $pr failed"
-IFS=$'\t' read -r state branch oid base <<< "$info"
+info=$(gh pr view "$pr" --json state,headRefName,headRefOid,baseRefName,isDraft,url \
+  --jq '[.state, .headRefName, .headRefOid, .baseRefName, .isDraft, .url] | @tsv') || die "gh pr view $pr failed"
+IFS=$'\t' read -r state branch oid base draft url <<< "$info"
 case $state in
   OPEN) merged_before=0 ;;
   MERGED) merged_before=1; echo "pr-merge: #$pr is already MERGED. Skipping the merge and only tidying" >&2 ;;
@@ -154,53 +159,51 @@ esac
 [[ $branch != "$MAIN" ]] || die "the head branch is $MAIN"
 
 if ((!merged_before)); then
-  # ── who may merge ──
+  # ── the reviewer's verdict, whoever may merge. ⚠ Runs under --dry-run too, so one can see whether it would stop ──
+  verdicts=$(gh pr view "$pr" --json comments --jq '.comments[].body | split("\n")[0]') || die "gh pr view $pr --json comments failed"
+  vline=$(grep -E '^review:' <<< "$verdicts" | tail -1 || true)
+  [[ -n $vline ]] || die "#$pr has no reviewer verdict (a comment whose first line is review: merge-ok <sha>)"
+  vline=${vline%"${vline##*[![:space:]]}"}
+  # ⚠ A last verdict we cannot read must not fall back to an older merge-ok.
+  [[ $vline =~ ^review:\ (merge-ok|fix|merge-ok-after-fix)\ ([0-9a-f]{40})$ ]] \
+    || die "#$pr's last review line is not in the verdict's shape ($vline). Ask the reviewer to post it again"
+  vkind=${BASH_REMATCH[1]} vsha=${BASH_REMATCH[2]}
+  case $vkind in
+    merge-ok) [[ $vsha == "$oid" ]] || die "the merge-ok was for $vsha, but the head is $oid. Ask for review again" ;;
+    fix) die "#$pr's last verdict is fix ($vsha). Add the fixes and ask for review again" ;;
+    *) die "#$pr's last verdict is $vkind ($vsha), and only merge-ok merges. Add the fix, then ask for a merge-ok on the new head" ;;
+  esac
+  echo "pr-merge: reviewer verdict $vkind $vsha" >&2
+
+  # ── the owner's approval ──
   if [[ $AUTH == owner ]]; then
     [[ -n $approved ]] || die "MERGE_AUTHORITY=owner: pass --owner-approved <sha> (the SHA the owner approved in this run)"
     [[ $oid == "$approved"* ]] || die "the owner approved $approved but the head is $oid. ⚠ A new commit voids the approval: ask again"
     echo "pr-merge: owner approval named $approved (the caller's statement, held to the head by --match-head-commit)" >&2
-  else
-    # ⚠ Runs under --dry-run too, so one can see whether it would stop.
-    verdicts=$(gh pr view "$pr" --json comments --jq '.comments[].body | split("\n")[0]') || die "gh pr view $pr --json comments failed"
-    vline=$(grep -E '^review: (merge-ok|fix|merge-ok-after-fix) [0-9a-f]{40}[[:space:]]*$' <<< "$verdicts" | tail -1 || true)
-    [[ -n $vline ]] || die "#$pr has no reviewer verdict (a comment whose first line is review: merge-ok <sha>)"
-    read -r _ vkind vsha <<< "$vline"
-    case $vkind in
-      fix) die "#$pr's last verdict is fix ($vsha). Add the fixes and ask for review again" ;;
-      merge-ok)
-        [[ $vsha == "$oid" ]] || die "the merge-ok was for $vsha, but the head is $oid. Ask for review again" ;;
-      merge-ok-after-fix)
-        if [[ $vsha != "$oid" ]]; then
-          git fetch --quiet origin "$branch" || die "git fetch origin $branch failed"
-          git cat-file -e "$vsha^{commit}" 2> /dev/null || die "the verdict's $vsha is not here"
-          git merge-base --is-ancestor "$vsha" "$oid" || die "the head $oid is not a descendant of the verdict's $vsha (it was rebased). Ask for review again"
-          echo "pr-merge: commits added after the conditional verdict ($vsha). Check they stay inside what was asked:" >&2
-          git diff --stat "$vsha" "$oid" >&2
-        fi ;;
-    esac
-    echo "pr-merge: reviewer verdict $vkind $vsha" >&2
   fi
 
-  # ── CI: ⚠ never merge on red or pending ──
+  # ── CI: ⚠ never merge on red or pending, or when nothing ran ──
   checks=$(gh pr view "$pr" --json statusCheckRollup \
     --jq '.statusCheckRollup[]? | [(.name // .context), (.status // "COMPLETED"), (.conclusion // .state // "")] | @tsv') \
     || die "gh pr view $pr --json statusCheckRollup failed"
-  if [[ -z $checks ]]; then
-    echo "pr-merge: note: the PR reports no checks at all. That is not green; it is absence" >&2
-  else
-    notok=$(awk -F'\t' '!(($2=="COMPLETED" || $2=="") && ($3=="SUCCESS" || $3=="SKIPPED" || $3=="NEUTRAL")) {print "  " $1 ": " $2 " " $3}' <<< "$checks")
-    [[ -z $notok ]] || { printf '%s\n' "$notok" >&2; die "CI is not entirely green. Never merge on red or pending"; }
-  fi
+  [[ -n $checks ]] || die "#$pr reports no checks at all. That is not green; it is absence. Wait for CI, or find out why it did not run"
+  notok=$(awk -F'\t' '!(($2=="COMPLETED" || $2=="") && ($3=="SUCCESS" || $3=="SKIPPED" || $3=="NEUTRAL")) {print "  " $1 ": " $2 " " $3}' <<< "$checks")
+  [[ -z $notok ]] || { printf '%s\n' "$notok" >&2; die "CI is not entirely green. Never merge on red or pending"; }
+  awk -F'\t' '$3=="SUCCESS"{found=1} END{exit !found}' <<< "$checks" || die "every check on #$pr was skipped, so CI verified nothing"
+
+  # ⚠ Deleting the branch closes any open PR that targets it.
+  stacked=$(gh pr list --base "$branch" --state open --json number --jq '.[].number') || die "gh pr list --base $branch failed"
+  [[ -z $stacked ]] || die "open PR(s) target $branch and would be closed with it: #${stacked//$'\n'/, #}. Retarget them to $MAIN first (the diff changes, so they need a new review)"
 fi
 
 # Before merging, look for reasons a later step would stop: a stop after the merge leaves the worktree,
 # the local branch and the claim behind.
 cur=$(git branch --show-current || true)
 [[ -z $(git status --porcelain --untracked-files=no) ]] || die "changes remain in this worktree (${cur:-detached}). Clear them first"
-[[ -n $cur ]] || die "this worktree is detached. Be on a branch so it can fast-forward afterwards"
-[[ $cur != "$branch" ]] || die "this worktree is on the PR's own branch $branch. Merge from another worktree"
+# A clone per session sits detached at origin/<default>; that is fine, and it is moved along afterwards.
 # ⚠ An ancestor of origin/<default> before the merge is one after it.
-git merge-base --is-ancestor HEAD "origin/$MAIN" || die "$cur has local commits that are not on origin/$MAIN, so it cannot fast-forward"
+git merge-base --is-ancestor HEAD "origin/$MAIN" \
+  || die "${cur:-the detached HEAD} has commits that are not on origin/$MAIN, so it cannot move forward. Go to origin/$MAIN first; never merge from the PR's own commit"
 if [[ -n $worker ]]; then
   if [[ -d $worker ]]; then
     worker=$(realpath "$worker")
@@ -220,27 +223,67 @@ if [[ -n $worker ]]; then
   fi
 fi
 
+# Is the PR merged now? 0 yes, 1 no, 2 unknown. ⚠ If this script took it out of draft and it did not merge, put it back:
+# a PR out of draft is one step closer to a merge than anybody asked for.
+undrafted=0
+settle() {
+  local st='' d=''
+  IFS=$'\t' read -r st d < <(gh pr view "$pr" --json state,isDraft --jq '[.state, .isDraft] | @tsv' 2> /dev/null) || true
+  case $st in
+    MERGED) return 0 ;;
+    OPEN)
+      if ((undrafted)) && [[ $d != true ]]; then
+        if gh pr ready "$pr" --undo > /dev/null; then echo "pr-merge: #$pr is back to draft" >&2
+        else echo "pr-merge: ⚠ #$pr is OPEN and NOT a draft, and could not be put back. By hand: gh pr ready $pr --undo" >&2; fi
+      fi
+      return 1 ;;
+    *) echo "pr-merge: ⚠ could not read #$pr's state (${st:-no answer}). It may or may not have merged, and may be out of draft. Look at it" >&2
+      return 2 ;;
+  esac
+}
+interrupted() {
+  trap '' INT TERM HUP
+  if settle; then echo "pr-merge: interrupted, but #$pr is MERGED. Run this again with the same arguments to tidy" >&2
+  else echo "pr-merge: interrupted before #$pr merged" >&2; fi
+  exit 1
+}
+
 if ((!merged_before)); then
-  # gh refuses a short sha, so pass the 40 characters read from the PR.
-  run gh pr merge "$pr" --squash --match-head-commit "$oid"
-
-  if ((dry)); then
-    echo "+ gh pr view $pr --json state   # stops unless MERGED"
-  else
-    merged=$(gh pr view "$pr" --json state --jq .state)
-    [[ $merged == MERGED ]] || die "#$pr did not become MERGED ($merged). Leaving the branch and stopping"
+  if ((!dry)); then trap interrupted INT TERM HUP; fi
+  if [[ $draft == true ]]; then
+    undrafted=1
+    run gh pr ready "$pr" || { settle || true; die "could not take #$pr out of draft. Not merging"; }
   fi
+  # gh refuses a short sha, so pass the 40 characters read from the PR.
+  # ⚠ --repo keeps gh away from local branches. Without it, gh deletes the local branch FIRST, and when that fails
+  #   (detached, or a worktree has it checked out) it leaves the remote one. The local branch is tidied below.
+  mrc=0
+  run gh pr merge "$pr" --squash --match-head-commit "$oid" --delete-branch --repo "${url%/pull/*}" || mrc=$?
+  if ((dry)); then
+    echo "+ gh pr view $pr --json state,isDraft   # stops unless MERGED, and puts a draft back"
+  else
+    # ⚠ gh can fail after the merge went through (deleting the branch, a lost answer), so ask the PR, not the exit code.
+    settle || die "#$pr did not become MERGED (gh exit $mrc). Nothing was tidied"
+    ((mrc == 0)) || echo "pr-merge: gh ended with $mrc, but #$pr is MERGED. Carrying on with the tidying" >&2
+  fi
+  trap - INT TERM HUP
 fi
-
-# If GitHub deleted it at merge time, do not.
-if git ls-remote --exit-code --heads origin "refs/heads/$branch" > /dev/null; then
-  run git push origin --delete "$branch"
-fi
-run git fetch --prune origin
-run git merge --ff-only "origin/$MAIN"
 
 # From here on, one failing does not stop the rest; what is left is listed at the end.
 left=() worker_left=0
+run git fetch --prune origin || left+=("git fetch --prune origin")
+if ((!dry)); then
+  # ⚠ Only look. A branch that is still there stays until somebody allowed to delete it does so.
+  rc=0; git ls-remote --exit-code --heads origin "refs/heads/$branch" > /dev/null || rc=$?
+  case $rc in
+    0) left+=("the branch $branch is still on the remote (not deleted here by any other means; ask the owner)") ;;
+    2) ;;
+    *) left+=("could not see whether $branch is still on the remote (git ls-remote exit $rc)") ;;
+  esac
+fi
+if [[ -n $cur ]]; then run git merge --ff-only "origin/$MAIN"; else run git switch --quiet --detach "origin/$MAIN"; fi \
+  || left+=("moving this worktree (${cur:-detached}) to origin/$MAIN")
+
 if [[ -n $worker ]]; then
   rc=0; worker_check || rc=$?
   if ((rc == 0)); then
