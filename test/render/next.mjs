@@ -4734,6 +4734,49 @@ CASES.push({
 }
 
 CASES.push({
+  // ⚠ **`public/privacy.html` の 1 節が言っていること**（`docs/adr/0125`）:
+  //   ⚠ **選んだ場所**（検索・現在地・リンクも）と、⚠ **そこで調べた結果**を、⚠ タブの中に置く。
+  //   ⚠ **3 種類目を置いたら落ちる。**⚠ **落ちたら、⚠ ポリシーに書いてあるかを先に見る。**
+  name: "タブの中に置くのは、⚠ 選んだ場所と調べた結果だけ（⚠ 検索・現在地・リンクでも同じ）",
+  path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    const 見る = async (何, 出どころ, 点) => {
+      await 待つ(page, () => !document.getElementById("save").hidden, "判定");
+      await 答えが追いつく(page);
+      const 置 = await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)));
+      const 場所 = JSON.parse(置[覚え] ?? "null");
+      must(場所?.from === 出どころ && 同じ所(場所, 点), `${何}の場所を覚えていない: ${置[覚え]}`);
+      const 鍵 = `${点.lat.toFixed(5)},${点.lon.toFixed(5)}`;
+      must(Object.keys(置).some((k) => /^konjaku:land:/.test(k) && k.endsWith(鍵)),
+        `${何}で調べた結果を置いていない（⚠ ポリシーは置くと言っている）: ${Object.keys(置).join(" ")}`);
+      const ほか = Object.keys(置).filter((k) => k !== 覚え && !/^konjaku:land:/.test(k));
+      must(ほか.length === 0, `ポリシーに無いものを置いている: ${ほか.join(" ")}`);
+    };
+    await 見る("リンク", "link", { lat: 35.9756, lon: 139.7523 });
+
+    await page.evaluate(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
+      value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 35.6536, longitude: 139.9021 } }) } }));
+    await page.click("#here"); await page.waitForTimeout(500);
+    await 見る("現在地", "here", { lat: 35.6536, lon: 139.9021 });
+
+    await page.route("**/address-search/AddressSearch**", (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([{ geometry: { type: "Point", coordinates: [139.7016, 35.6580] },
+        properties: { title: "東京都渋谷区渋谷", dataSource: "1", addressCode: "13113" } }]) }));
+    await page.fill("#q", "渋谷"); await page.press("#q", "Enter");
+    await page.click("#hits button"); await page.waitForTimeout(500);
+    await 見る("検索", "search", { lat: 35.6580, lon: 139.7016 });
+
+    await page.evaluate(() => document.getElementById("deepLink").click());
+    await page.waitForURL(/\/deep/); await page.waitForTimeout(6000);
+    const 深 = await page.evaluate(() => Object.keys(sessionStorage));
+    must(深.every((k) => k === "konjaku-place-v1" || /^konjaku:land:/.test(k)),
+      `深掘りが、ポリシーに無いものを置いている: ${深.join(" ")}`);
+    return `リンク・現在地・検索とも覚えた／深掘りのあと ${深.length} 件とも 2 種類のどちらか`;
+  },
+});
+
+CASES.push({
   // ⚠ **計測が落ちても、⚠ 画面は止まらない**（`.claude/rules/javascript.md`）。
   //   ⚠ **計測のために利用者を待たせない。**⚠ **数えられなかっただけ。**
   name: "計測が落ちても、⚠ 画面は動く",
