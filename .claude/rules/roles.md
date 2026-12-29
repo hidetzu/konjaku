@@ -140,14 +140,13 @@ next:       what to do first
 keeps running and nobody owns.** ⚠ **Stop what you started** before the report: waiting loops, long
 runs, anything holding a shared resource.
 
-⚠ **The `SubagentStop` hook (`hooks/subagent-leftovers.sh`) refuses to let a worker end while anything
-is left, and lists it.** ⚠ **It stops nothing.** ⚠ **The report still ends with these three outputs**, which the
-dispatcher reads before removing the worktree:
+⚠ **Nothing checks this automatically: a worker can end with something still running.** ⚠ **So the report ends with
+these three outputs**, and the dispatcher runs them again when it takes the work (`pr-handoff` § 1):
 
 ```bash
 git status --short --ignore-submodules=none
 git submodule status
-.claude/tools/worker-leftovers.sh <the worker's worktree>   # nothing printed = nothing left
+.claude/tools/worker-leftovers.sh <the worker's clone or worktree>   # nothing printed = nothing left
 ```
 
 ## Reviewer contract
