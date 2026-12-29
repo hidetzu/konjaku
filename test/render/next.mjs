@@ -5989,4 +5989,89 @@ CASES.push({
     must(r.隠れ, `地図を動かしたのに、前の年代の字が出た: ${r.字}`);
     return "届く・失敗・地図に戻す・動かす の 4 通りとも、いまの表示のまま";
   });
+
+  // ⚠ **一部の年代だけ読めないことを、⚠ 年代の見出しのすぐ下で言う**（2026-12-29）。
+  //   ⚠ **前は、⚠ 読めた年代だけを黙って並べていた**（⚠ 残っていないのと見分けられない。掟 §1）。
+  const 読めない年代 = ["ort_USA10", "gazo1"];
+  const 確認か = (route) => route.request().resourceType() === "fetch";
+  const 断りを読む = (page) => page.evaluate(() => {
+    const 箱 = (id) => document.getElementById(id).getBoundingClientRect();
+    const m = document.getElementById("erasMiss"), 見出し = 箱("erasLabel"), 断り = 箱("erasMiss");
+    return { 出る: m.checkVisibility(), 字: m.textContent, 高: 断り.height,
+      一行: 断り.height < 見出し.height * 1.5,
+      見出し: document.getElementById("erasLabelText").textContent, チップ: document.querySelectorAll("#eras .era").length,
+      並び: 見出し.bottom <= 断り.top && 断り.bottom <= 箱("eras").top,
+      根拠の中: !!m.closest("#why"),
+      横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  for (const [名, 塞ぐ, 確かめる] of [
+    ["一部の年代だけ読めないとき、見出しのすぐ下で数を言う", 読めない年代, async (page) => {
+      for (const width of [320, 360, 390, 430, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.waitForTimeout(150);
+        await ひらく(page);                 // ⚠ 幅を変えると、⚠ 畳み直される
+        const r = await 断りを読む(page);
+        must(r.出る && r.字 === "ほかの 2 年代は、いま読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
+        must(r.見出し === "空中写真がある年代（5）" && r.チップ === 5, `幅 ${width}: 読めた年代の数が合わない: ${r.見出し}・${r.チップ}`);
+        must(r.並び && !r.根拠の中, `幅 ${width}: 断りが、見出しと年代のあいだに無い`);
+        must(r.一行 && r.横あふれ <= 0, `幅 ${width}: 断りが 1 行に収まっていない（高さ ${r.高}px・横あふれ ${r.横あふれ}px）`);
+      }
+    }],
+    ["年代を全部読めたとき、断りの場所を取らない", [], async (page) => {
+      const r = await 断りを読む(page);
+      must(!r.出る && r.高 === 0 && r.チップ === 7, `全部読めたのに、断りが場所を取っている: ${JSON.stringify(r)}`);
+    }],
+  ]) CASES.push({ name: `地図の空中写真: ${名}`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => page.route(写真か, (route) =>
+      確認か(route) && 塞ぐ.includes(番地(route.request().url())[0]) ? route.abort() : route.fallback()),
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await ひらく(page);
+      await 確かめる(page);
+      const r = await 断りを読む(page);
+      return `${r.見出し}・断り「${r.字 || "（なし）"}」`;
+    } });
+
+  足す("地図の空中写真: 場所を変えたら、前の場所の断りが残らず、遅れても戻らない", async (page) => {
+    // ⚠ **隣のタイルまで動かす**（⚠ 同じタイルだと、⚠ 前の場所の取得と 1 本にまとまる）。
+    const 元 = await page.evaluate(([lat, lon]) => String(Konjaku.tileOf(lon, lat, 16).x),
+      TOYOSU.slice(3).split(",").map(Number));
+    const 待ち = [];
+    let 止める = false;
+    await page.route(写真か, (route) => {
+      const [id, x] = 番地(route.request().url());
+      if (!確認か(route)) return route.fallback();
+      if (x !== 元) return 届く(route);
+      if (!読めない年代.includes(id)) return route.fallback();
+      return 止める ? void 待ち.push(route) : route.abort();
+    });
+    const 動かす = async () => {
+      const y = await page.evaluate(() => Math.round((document.getElementById("bar").getBoundingClientRect().bottom
+        + document.getElementById("card").getBoundingClientRect().top) / 2));
+      await page.mouse.move(100, y); await page.mouse.down();
+      await page.mouse.move(260, y, { steps: 6 }); await page.mouse.up();
+      await 待つ(page, () => document.querySelectorAll("#eras .era").length === 7, "動かした先の 7 年代");
+      await ひらく(page);
+    };
+    const 断りなし = async (いつ) => {
+      const r = await 断りを読む(page);
+      must(!r.出る && r.チップ === 7, `${いつ}、前の場所の断りが出ている: ${JSON.stringify(r)}`);
+    };
+    // ① 断りが出たあとに動かす
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitAnswer(page); await waitEras(page); await ひらく(page);
+    must((await 断りを読む(page)).出る, "前の場所で断りが出ていない（⚠ この検査が何も見ていない）");
+    await 動かす();
+    await 断りなし("動かしたあとに");
+    // ② 前の場所の確認が、⚠ 動かしたあとに失敗する
+    止める = true;
+    await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+    await waitAnswer(page);
+    for (let i = 0; i < 50 && 待ち.length < 2; i++) await page.waitForTimeout(100);
+    must(待ち.length === 2, `前の場所の確認を 2 本止められていない: ${待ち.length}`);
+    await 動かす();
+    for (const r of 待ち) await r.abort().catch(() => {});
+    await page.waitForTimeout(600);
+    await 断りなし("遅れて失敗したあとに");
+    return "動かしたあと・遅れて失敗したあとの、どちらも残らない";
+  });
 }
