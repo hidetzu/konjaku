@@ -845,7 +845,7 @@
       // 黙ると「盛土地･埋立地です」が消えるだけになり、取れなかったのか
       // そもそも無かったのかを画面から区別できなくなる（掟: 主題は「成り立ち」。明治期は手法のひとつ）
       if (l.artificialUnread)
-        out.push("盛土・埋立・切土のデータは、いま読み込めませんでした。この土地に手が入っているかどうかは、まだ分かっていません。");
+        out.push(KonjakuWords.ARTIFICIAL_UNREAD);
     } else if (l.state === UNREACHABLE) {
       out.push(l.note);
     }
