@@ -576,10 +576,43 @@
     for (let i = 0; i <= 1; i++) for (let j = 0; j <= 1; j++) {
       const tx = x + dx + i, ty = y + dy + j;
       const ox = (dx + i) * 256 - 左, oy = (dy + j) * 256 - 上;
-      out.push(`<img src="${esc(`${base}/${z}/${tx}/${ty}.${ext}`)}" alt="" loading="lazy"`
+      // その地点が乗っている 1 枚に印を付ける。絵が届いたかは、この 1 枚で見る（届きを見る）
+      const 地点 = tx === x && ty === y ? " data-point" : "";
+      out.push(`<img src="${esc(`${base}/${z}/${tx}/${ty}.${ext}`)}" alt="" loading="lazy"${地点}`
         + ` style="left:${ox}px;top:${oy}px">`);
     }
     return out.join("");
+  }
+
+  // 空中写真の見出し。言うのは、確かめられた数だけ。
+  //   ⚠ 読めなかった年代を「残っていません」に入れない（掟 §1）。
+  //   ⚠ 読めた分がどれも無くても、読めない年代があるうちは「残っていません」と言わない。
+  function 写真の見出し(f) {
+    const eras = f?.eras ?? [];
+    const 残る = eras.filter((e) => e.state === Konjaku.STATE.OK && !e.blank).length;
+    const 読めず = eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
+    if (残る) return `明治期から今まで、${残る} 年代の空中写真が残っています`
+      + (読めず ? `。ほかの ${読めず} 年代は、いま読み込めませんでした。残っているかどうかは分かっていません` : "");
+    return !eras.length || 読めず
+      ? "空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません"
+      : "この場所の空中写真は、残っていません";
+  }
+
+  // 並べた絵が届いたかを、枠ごとに見る。
+  //   残っていると確かめたあとでも、絵は届かないことがある。空の枠のままだと、写真があるように見える。
+  //   見るのはその地点の 1 枚だけ。まわりの 3 枚は窓の外に出ることがあり、届いても絵は見えない。
+  //   届くまでは「絵の無い枠」（破線）。届いたら外す。読めなかったら、枠は残して字で言う
+  //     （枠ごと隠すと、残っている年代まで消える）。
+  //   ⚠ <img> の失敗からは、404 か通信かが分からない。「無い」とは言わない。
+  function 届きを見る() {
+    for (const img of framesEl.querySelectorAll("img[data-point]")) {
+      const win = img.closest(".frame__win"), frame = img.closest(".frame");
+      img.addEventListener("load", () => frame.classList.remove("frame--none"));
+      img.addEventListener("error", () => {
+        frame.classList.add("frame--unread");
+        win.innerHTML = `<p class="frame__miss">${esc(KonjakuWords.UNREAD)}</p>`;
+      });
+    }
   }
 
   async function drawTime(lon, lat) {
@@ -627,15 +660,13 @@
 
     if (!枠.length) return;
     timeSec.hidden = false;
-    const 年代数 = 残る.length;
-    timeLead.textContent = 年代数
-      ? `明治期から今まで、${年代数} 年代の空中写真が残っています`
-      : "この場所の空中写真は、残っていません";
+    timeLead.textContent = 写真の見出し(f);
     framesEl.innerHTML = 枠.map((k) =>
-      `<figure class="frame ${k.絵 ? "" : "frame--none"}">`
+      `<figure class="frame frame--none">`
       + `<div class="frame__win">${k.絵 ?? ""}</div>`
       + `<figcaption><p class="frame__y">${esc(k.年)}</p>`
       + `<p class="frame__t">${esc(k.説)}</p></figcaption></figure>`).join("");
+    届きを見る();
     // 絵の読み方は、こちらでは言わない。何が写っているかは利用者が読む
     timeNote.textContent =
       "どれも同じ場所を、同じ広さで切り取っています。真ん中の点がこの地点です。"

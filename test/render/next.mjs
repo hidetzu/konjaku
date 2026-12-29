@@ -1790,6 +1790,110 @@ CASES.push({
   },
 });
 
+// ⚠ **深掘りの空中写真を読めないとき、⚠ 「残っていません」と言わない**（掟 §1）。
+//   ⚠ **実際に踏んだ**（2026-12-27）: ⚠ 写真を全部塞いでも「この場所の空中写真は、残っていません」と出ていた。
+//   ⚠ **年代の確認（fetch）は通り、⚠ 並べる絵（<img>）だけ届かないときは、⚠ 空の枠が並んでいた。**
+// ⚠ **豊洲は 7 年代とも在る**ので、⚠ 塞いだ数がそのまま読めない数になる。
+{
+  const 写真 = /\/xyz\/(ort[^/]*|gazo\d*|seamlessphoto)\//;
+  const 年代 = (route) => route.request().url().match(写真)[1];
+  const 無い = (route) => route.fulfill({ status: 404, body: "" });
+  const 止める = (決める) => (page) => page.route(写真, (route) => {
+    const する = 決める(年代(route), route.request().resourceType() === "fetch");
+    return する ? する(route) : route.fallback();
+  });
+  const 落とす = (route) => route.abort();
+  const 見る = async (page) => {
+    await 待つ(page, () => document.querySelectorAll(".frame").length > 0, "並べた絵の枠");
+    // ⚠ **絵は、⚠ 画面に入るまで取りに行かない**（loading="lazy"）。⚠ 端から端まで見せる
+    for (const f of await page.locator(".frame").all()) await f.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1500);
+    return page.evaluate(() => ({
+      見出し: document.getElementById("timeLead").textContent.trim(),
+      枠: [...document.querySelectorAll(".frame")].map((f) => ({
+        年: f.querySelector(".frame__y").textContent.trim(),
+        説: f.querySelector(".frame__t").textContent.trim(),
+        // ⚠ **その地点（窓 160px の真ん中）が乗っている 1 枚を、⚠ 置き場所から選ぶ**
+        絵: [...f.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth > 0
+          && [i.style.left, i.style.top].map(parseFloat).every((v) => v <= 80 && 80 < v + 256)),
+        破線: getComputedStyle(f.querySelector(".frame__win")).borderTopStyle === "dashed",
+        窓の字: f.querySelector(".frame__win").innerText.trim(),
+      })),
+      横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+  };
+  const 読めない = "いま読み込めませんでした。残っているかどうかは分かっていません";
+  const 言い切り = /残っていません/;
+  const 枠を確かめる = (r) => {
+    for (const w of r.枠) {
+      must(w.絵 === !w.破線, `${w.年}の枠の見え方が、絵の有無と合っていない: ${JSON.stringify(w)}`);
+      must(w.絵 || w.窓の字 === "読み込めませんでした", `${w.年}の枠が空のまま: ${JSON.stringify(w)}`);
+      must(!w.絵 || !w.窓の字, `${w.年}は絵が届いたのに、読めなかったと言っている`);
+    }
+    must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
+  };
+
+  for (const [名, 決める, 確かめる] of [
+    ["1 年代も読めない", () => 落とす, (r) => {
+      must(r.見出し.includes(読めない), `読めなかったことを言っていない: ${r.見出し}`);
+      must(!言い切り.test(r.見出し), `読めなかったのに「無い」と言っている: ${r.見出し}`);
+      must(r.枠.map((w) => w.年).join() === "明治期,現在", `確かめていない年代の枠がある: ${r.枠.map((w) => w.年)}`);
+    }],
+    ["2 年代だけ読めない", (id) => ["ort_USA10", "gazo1"].includes(id) && 落とす, (r) => {
+      must(/、5 年代の空中写真が残っています/.test(r.見出し), `確かめられた数を言っていない: ${r.見出し}`);
+      must(/ 2 年代は、/.test(r.見出し) && r.見出し.includes(読めない), `読めない年代があると言っていない: ${r.見出し}`);
+      must(r.枠.length === 7, `枠が 7（明治期・5 年代・現在）でない: ${r.枠.length}`);
+    }],
+    ["読めた年代はどれも無く、1 年代が読めない",
+      (id) => id === "seamlessphoto" ? null : id === "gazo1" ? 落とす : 無い, (r) => {
+        must(r.見出し.includes(読めない), `読めなかったことを言っていない: ${r.見出し}`);
+        must(!言い切り.test(r.見出し), `読めない年代があるのに「無い」と言い切っている: ${r.見出し}`);
+      }],
+    // ⚠ **逆側も見る。**⚠ **全部 404 なら、⚠ これまでどおり「残っていません」**
+    ["どの年代も本当に無い", (id) => id === "seamlessphoto" ? null : 無い, (r) => {
+      must(r.見出し === "この場所の空中写真は、残っていません", `無いと確かめたのに、そう言っていない: ${r.見出し}`);
+    }],
+    ["確認は通り、並べる絵が 1 枚も届かない", (id, 確認) => !確認 && 落とす, (r) => {
+      must(/、7 年代の空中写真が残っています$/.test(r.見出し), `確かめた数が変わった: ${r.見出し}`);
+      must(r.枠.length === 9 && r.枠.filter((w) => w.窓の字).length === 8,
+        `読めなかった枠が 8（7 年代と現在）でない: ${JSON.stringify(r.枠)}`);
+    }],
+    ["確認は通り、1 年代の絵だけ届かない", (id, 確認) => !確認 && id === "gazo1" && 落とす, (r) => {
+      must(r.枠.filter((w) => w.窓の字).length === 1, `読めなかった枠が 1 つでない: ${JSON.stringify(r.枠)}`);
+    }],
+  ]) CASES.push({
+    name: `深掘りの空中写真: ${名}`,
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: 止める(決める),
+    async check(page) {
+      const r = await 見る(page);
+      確かめる(r);
+      枠を確かめる(r);
+      return `「${r.見出し}」・絵のある枠 ${r.枠.filter((w) => w.絵).length} / ${r.枠.length}`;
+    },
+  });
+
+  let 通す = () => {};
+  CASES.push({
+    name: "深掘りの空中写真: 遅れて届いた絵は、届いてから写真の枠になる",
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => {
+      const 合図 = new Promise((ok) => { 通す = ok; });
+      return 止める((id, 確認) => !確認 && id === "gazo1"
+        && (async (route) => { await 合図; await route.fallback(); }))(page);
+    },
+    async check(page) {
+      const 前 = (await 見る(page)).枠.filter((w) => !w.絵);
+      must(前.length === 1 && 前[0].破線 && !前[0].窓の字,
+        `待つあいだの枠が「絵の無い枠」1 つでない: ${JSON.stringify(前)}`);
+      通す();
+      await 待つ(page, () => !document.querySelector(".frame--none"), "遅れて届く絵の枠");
+      枠を確かめる(await 見る(page));
+      return `${前[0].年}: 待つあいだは破線、届いたら写真の枠`;
+    },
+  });
+}
+
 CASES.push({
   // ⚠ **端末をまたぐ流れ**（`docs/adr/0048` の 3）。⚠ **サーバに置かない。**
   //   ⚠ **スマホで保存 → リンクを作る → 別の端末で開く → 足す**、を通しで見る。
