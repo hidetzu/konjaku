@@ -20,6 +20,7 @@
 import { readFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, PUB, ok, bad, head, seen, BLOCK_COMMENT, HEAD_COMMENT } from "./lib.mjs";
@@ -448,7 +449,8 @@ head("8. CI の固定");
 // ⚠ **走者の `judge()` を直に呼ぶ**（⚠ 字面を写さない。`CLAUDE.md` §3）。
 //   ⚠ **読み込んでも外へは出ない**（⚠ 走者は「自分が起動されたときだけ」動く形にしてある）。
 {
-  const { judge, NOT_SERVED, PREPENDED } = await import("../../scripts/check-deploy.mjs");
+  const { judge, NOT_SERVED, PREPENDED, 次の手, 照合する, 取る, 間ms, 締め切りms }
+    = await import("../../scripts/check-deploy.mjs");
 
   // ⚠ **配られないものを、⚠ 「届いていない」と読まない**（⚠ `_headers` は 404 になる）
   NOT_SERVED.has("_headers")
@@ -478,6 +480,85 @@ head("8. CI の固定");
   noWhy.length
     ? bad(`前に足されることを許しているのに、理由が書かれていない: ${noWhy.join(" ／ ")}`)
     : ok(`前に足されることを許しているものは、⚠ 全部に理由がある（${PREPENDED.size} 件）`);
+
+  // ── 待ち方（2026-12-29。`docs/adr/0070` の追記）──
+  // 出した直後は新旧が混ざって返る。一致したファイルが、次に古いほうへ戻ることもある。
+  //   ゆるめると「たまたま 1 回そろった」で通り、きつくすると反映の遅れだけで赤くなる。
+  // 各回の結果を順に渡し、「続ける」以外が出た回と、その答えを見る。1 回の取り直しは 9 秒とみなす。
+  const 回す = (一致か, 件数 = 173) => {
+    const 回 = [];
+    for (let 経過ms = 9000; 経過ms < 締め切りms * 2; 経過ms += 間ms + 9000) {
+      回.push(一致か(回.length));
+      const 手 = 次の手({ 件数, 回, 経過ms });
+      if (手 !== "続ける") return `${手}@${回.length}`;
+    }
+    return "終わらない";
+  };
+  const 列 = (...x) => (i) => x[i] ?? false;
+  // 締め切りまで回せるのは 13 回（24 秒ごと。13 回目が 297 秒に終わり、次は間に合わない）
+  const 待ち方 = [
+    ["続けて 2 回そろえば通る", 回す(列(true, true)), "通す@2"],
+    ["1 回そろって戻ったら、数え直す", 回す(列(true, false, true, true)), "通す@4"],
+    ["そろう・違うが交互なら、締め切りで赤", 回す((i) => i % 2 === 0), "赤@13"],
+    ["ずっとそろわなければ（違う・取れない）、締め切りで赤", 回す(() => false), "赤@13"],
+    ["締め切りの直前に 1 回だけそろっても、通さない", 回す((i) => i === 12), "赤@13"],
+    ["締め切りの直前に続けて 2 回そろえば、通る", 回す((i) => i >= 11), "通す@13"],
+    ["締め切りを過ぎてからそろっても、通さない",
+      次の手({ 件数: 173, 回: [true, true], 経過ms: 締め切りms }), "赤"],
+    ["照合するファイルが 0 件なら赤", 次の手({ 件数: 0, 回: [true, true], 経過ms: 0 }), "赤"],
+  ];
+  const ずれ = 待ち方.filter(([, got, want]) => got !== want).map(([名, got, want]) => `${名}: ${got}（${want} のはず）`);
+  ずれ.length
+    ? bad(`照合の待ち方が仕様どおりでない: ${ずれ.join(" ／ ")}`)
+    : ok(`照合は、全部そろった回が続けて 2 回で通り、締め切りで赤になる（${待ち方.length} 通り）`);
+
+  // 実際に回す側。外へは出ない（取り方と時計を差し替える）。
+  //   a.js は 1 回目に一致し、2 回目に古いほうへ戻る。b.js は 1 回目だけ取れない。
+  {
+    const 版 = { "a.js": ["新", "古", "新", "新"], "b.js": [null, "新", "新", "新"] }, 数 = { "a.js": 0, "b.js": 0 };
+    const 記録 = [];
+    let t = 0;
+    const 通った = await 照合する([["a.js", "新"], ["b.js", "新"]], (rel) => rel, {
+      取り方: async (rel) => { t += 4000; const body = 版[rel][数[rel]++];
+        return { body, 場所: "NRT", why: "HTTP 500" }; },
+      今: () => t, 待つ: async (ms) => { t += ms; }, 記す: (l) => 記録.push(l) });
+    const 字 = 記録.join("\n");
+    通った && 数["a.js"] === 4 && 数["b.js"] === 4
+      ? ok("照合は、一致したファイルも毎回取り直す（戻ったことを見逃さない）")
+      : bad(`一致したファイルを取り直していない: 通った=${通った} 取った回数 ${JSON.stringify(数)}（4 ずつのはず）`);
+    /a\.js: .*返ってきた [0-9a-f]{12} ／ 手元 [0-9a-f]{12} ／ 場所 NRT/.test(字) && /b\.js: .*HTTP 500/.test(字)
+      ? ok("通らなかったものは、返ってきた中身のハッシュ・状態の番号・返した場所を残す")
+      : bad(`通らなかった理由を見分けられない: ${字}`);
+
+    // 1 回の取り直しが長引いても、締め切りで切る（10 秒かかる取得が 100 件 ＝ 1 回で 1000 秒）
+    t = 0;
+    const 遅い = await 照合する(Array.from({ length: 100 }, (_, i) => [`${i}.js`, "新"]), (rel) => rel, {
+      取り方: async () => { t += 10_000; return { body: "新", 場所: "NRT" }; },
+      今: () => t, 待つ: async (ms) => { t += ms; }, 記す: () => {} });
+    !遅い && t <= 締め切りms + 10_000
+      ? ok("1 回の取り直しが長引いても、締め切りで切って赤にする")
+      : bad(`締め切りを越えて取り続けている: ${t / 1000} 秒・通った=${遅い}`);
+  }
+  // 返らない取得を、待ち続けない（手元に、返事をしないサーバを立てる）
+  {
+    const srv = createServer(() => {}).listen(0, "127.0.0.1");
+    await new Promise((r) => srv.once("listening", r));
+    const 答え = await Promise.race([取る(`http://127.0.0.1:${srv.address().port}/`, { 一件: 200 }),
+      new Promise((r) => { setTimeout(r, 3000, null).unref(); })]);
+    srv.closeAllConnections(); srv.close();
+    答え && 答え.body === null && /返らない/.test(答え.why)
+      ? ok("返らない取得は、時間で切って「取れなかった」にする")
+      : bad(`返らない取得を待ち続けている: ${JSON.stringify(答え)}`);
+  }
+  // 出す段の上限に、待つ時間が収まること（出す時間のぶんを 3 分残す）
+  {
+    const y = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8");
+    const 分 = Number(/^  deploy:[\s\S]*?^    timeout-minutes:\s*(\d+)/m.exec(y)?.[1]);
+    分 * 60_000 - 締め切りms >= 3 * 60_000
+      ? ok(`照合の締め切り（${締め切りms / 60_000} 分）は、出す段の上限（${分} 分）に収まる`)
+      : bad(`照合の締め切り（${締め切りms / 60_000} 分）が、出す段の上限（${分} 分）に近すぎる`
+          + "（⚠ 上限で切られると、⚠ 何が違ったかが残らない）");
+  }
 }
 
 
