@@ -191,6 +191,18 @@
     return p;
   }
 
+  // 面の集計から、土地の区分だけを割合にする形へ直す（2026-12-30。Owner 判断。docs/adr/0109 の追記）。
+  //   線で描かれたもの（堤防）は、画素の数が線の太さで決まる。土地の広さではないので、分母にも入れない。
+  //   集計（控えるもの）は変えず、出すときに分ける。前に控えた値からも、同じ答えになる。
+  //   返り: { 並び: [[区分, 画素数], …] 多い順, 分母: 並びの画素数の和, 線: 描かれている線の名前 }
+  const 一帯の割合 = (a) => {
+    const 在る = Object.entries(a.classCounts).filter(([, n]) => n > 0);
+    const 線か = ([名]) => g.KonjakuSwale.isLine(名);
+    const 並び = 在る.filter((x) => !線か(x)).sort((x, y) => y[1] - x[1]);
+    return { 並び, 分母: 並び.reduce((s, [, n]) => s + n, 0),
+      線: 在る.filter(線か).map(([名]) => 名) };
+  };
+
   // 検査用。⚠ **画面からは呼ばない**
   const forget = (lon, lat) => {
     const s = store();
@@ -205,5 +217,5 @@
   };
 
   g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, terrain, meijiPoint, meijiAnswer,
-                    明治期の答え, elevation, photos, meijiArea, facts, forget };
+                    明治期の答え, elevation, photos, meijiArea, 一帯の割合, facts, forget };
 })(typeof window === "undefined" ? globalThis : window);
