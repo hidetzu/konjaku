@@ -407,21 +407,26 @@
     //   名乗りをそのまま書く（LFC_NAT / LFC_ART / swale / dem）。
     const リンク = (u, 名) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(名)}</a>`;
 
+    // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
+    const 読めなかった = `いま${esc(KonjakuWords.UNREAD)}`;
+
     const ev = t.evidence ?? {};
     if (ev.tile) 足す("いまの地形分類", `${リンク(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
       + (ev.detail ? `・${esc(ev.detail)}` : ""));
     if (ev.artificialTile) 足す("人の手が入った地形",
       `${リンク(ev.artificialTile, "国土地理院「地形分類（人工地形）」")}<br>区分コード ${esc(String(ev.artificialCode ?? "—"))}`);
+    else if (t.artificialUnread) 足す("人の手が入った地形", 読めなかった);
 
     const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
     if (m?.evidence?.tile) {
       const px = m.evidence.pixel;
       足す("明治期の低湿地", `${リンク(m.evidence.tile, "国土地理院「明治期の低湿地」")}`
         + (px ? `<br>タイル ${esc(String(px[0]))}/${esc(String(px[1]))} の画素 (${esc(String(px[2]))}, ${esc(String(px[3]))})` : ""));
-    }
+    } else if (KonjakuLand.明治期の答え(m).reason === "unreachable") 足す("明治期の低湿地", 読めなかった);
     const e = await KonjakuLand.elevation(lon, lat).catch(() => null);
     if (e?.evidence?.tile) 足す("標高", `${リンク(e.evidence.tile, "国土地理院「標高タイル」")}`
       + (e.evidence.source ? `<br>${esc(e.evidence.source)}` : ""));
+    else if (!e || e.state === Konjaku.STATE.UNREACHABLE) 足す("標高", 読めなかった);
 
     const f = await KonjakuLand.photos(lon, lat).catch(() => null);
     if (f?.eras?.length) {

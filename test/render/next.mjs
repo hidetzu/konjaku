@@ -1922,6 +1922,34 @@ CASES.push({
     },
   });
 
+  // ⚠ **読めなかった資料の行を、⚠ 記録から黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
+  //   ⚠ **資料が無い（404）ときは、⚠ 「読み込めませんでした」と言わない**（掟 §1）。
+  for (const [行, 口] of [
+    ["人の手が入った地形", /\/xyz\/experimental_landformclassification2\//],
+    ["明治期の低湿地", 明治期],
+    ["標高", /\/xyz\/dem/],
+  ]) for (const [名, する, 期待] of [
+    ["読めないとき、そう言う", 落とす, "いま読み込めませんでした"],
+    ["無い（404）とき、読めなかったと言わない", 無い, null],
+  ]) CASES.push({
+    name: `深掘りの読み取りの記録: ${行}が${名}`,
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => page.route(口, する),
+    async check(page) {
+      await 待つ(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
+      const 行々 = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#read div")]
+        .map((e) => [e.querySelector("dt").textContent.trim(), e.querySelector("dd").innerText.trim()])));
+      const 出た = 行々[行] ?? null;
+      if (期待) must(出た === 期待, `${行}を読めないのに、そう言っていない: ${出た ?? "（行が無い）"}`);
+      else must(!/読み込めませんでした|読み取れませんでした/.test(出た ?? ""), `${行}の資料が無いのに、読めなかったと言っている: ${出た}`);
+      // ⚠ **ほかの行を巻き込まない**
+      const 巻き添え = Object.entries(行々).filter(([k, v]) => k !== 行 && /読み込めませんでした/.test(v));
+      must(Object.keys(行々).filter((k) => k !== 行).length === 4 && !巻き添え.length,
+        `ほかの行が変わった: ${JSON.stringify(行々)}`);
+      return `${行}: ${出た?.replace(/\s+/g, " ") ?? "（行なし）"}`;
+    },
+  });
+
   let 通す = () => {};
   CASES.push({
     name: "深掘りの空中写真: 遅れて届いた絵は、届いてから写真の枠になる",
