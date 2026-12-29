@@ -1,6 +1,6 @@
 ---
 name: issue-claim
-description: Before starting an issue, check that no other worktree session, no other machine or cloud session, and no person has it, then take it; give it up when done. Use on "do #N", "start issue N", "pick up the next issue", before creating a branch or reading code, and again when a PR merges or an issue is dropped. Needs `gh` (logged in) and `jq`.
+description: Before starting an issue, check that no other worktree or clone, no other machine or cloud session, and no person has it, then take it; give it up when done. Use on "do #N", "start issue N", "pick up the next issue", before creating a branch or reading code, and again when a PR merges or an issue is dropped. Needs `gh` (logged in) and `jq`.
 ---
 
 # Claim an issue
@@ -11,15 +11,16 @@ in one project only. ⚠ **A project running one issue per session does not need
 ⚠ **Two sessions on one issue means one of them is wasted and the PRs collide.** ⚠ **So check, and take it, before
 starting.** The taking is one script, `scripts/claim.sh`. Grounds:
 
-- ⚠ **The decision is an atomic lock.** `mkdir issue-claims/N` in git's common directory (one for all worktrees),
-  so on one machine exactly one worktree gets it.
-- ⚠ **The label and the comment on GitHub are for showing.** The local lock cannot be seen from another
-  machine, a cloud session or a person. Every session is the same GitHub user, so an assignee says nothing;
-  the comment names the worktree.
+- ⚠ **The decision is an atomic lock.** `mkdir issue-claims/N` in git's common directory (one for all worktrees of
+  a clone), so among them exactly one gets it. ⚠ **Another clone has its own `.git` and its own locks, even on the same
+  machine: it is stopped by the label on GitHub, not by the lock.**
+- ⚠ **The label on GitHub is what stops everybody else.** The local lock cannot be seen from another
+  clone, another machine, a cloud session or a person. Every session is the same GitHub user, so an assignee says nothing;
+  the comment names the directory and the branch (⚠ clones often share a directory name, so go by the branch).
 - ⚠ **Never decide by broadcasting a message.** An idle session does not answer, and silence is not "nobody is on
   it". Two sessions that ask at once both start.
 
-Run from inside the worktree you will work in: `S=.claude/skills/issue-claim/scripts/claim.sh`.
+Run from inside the clone or worktree that will hold the claim: `S=.claude/skills/issue-claim/scripts/claim.sh`.
 
 ## 1. Check (read-only)
 
@@ -47,7 +48,7 @@ Local lock first, then the label, then a comment `issue-claim: <worktree> starte
   (the lock is already yours, so only the GitHub half repeats).
 - Be on a branch before claiming; a detached HEAD puts `(detached)` in the comment.
 
-**When a dispatcher hands the issue to a worker** (`rules/roles.md`): the dispatcher claims from its own worktree and
+**When a dispatcher hands the issue to a worker** (`rules/roles.md`): the dispatcher claims from its own clone and
 releases at merge or when it drops the issue, so that claim and release stay in one session. The worker never claims.
 
 ## 3. Release
@@ -56,7 +57,7 @@ releases at merge or when it drops the issue, so that claim and release stay in 
 - **Staged issue, several PRs:** an earlier PR carries `Refs`, not `Closes`, and does not release. The last one releases.
 - **Dropped, or handed elsewhere:** `$S release N "reason"`. The reason is commented so the next session can read why.
 
-Only the worktree that took it can release it. ⚠ **If the label could not be removed, the script prints the command to
+Only the worktree or clone that took it can release it. ⚠ **If the label could not be removed, the script prints the command to
 run by hand.** ⚠ **A label left behind stops every other session for good**, so remove it.
 
 ## Now and then
@@ -67,7 +68,7 @@ run by hand.** ⚠ **A label left behind stops every other session for good**, s
 
 ## What this does not cover
 
-- ⚠ **Two machines claiming at nearly the same moment can both succeed**, because a label and a comment are not atomic. The
+- ⚠ **Two clones or two machines claiming at nearly the same moment can both succeed**, because a label and a comment are not atomic. The
   earlier comment wins; the later one releases.
 - ⚠ **A person who starts by hand is invisible** unless they set the label. `check` also looks at open PRs and branches
   to make up for it.

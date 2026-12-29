@@ -1908,7 +1908,7 @@ CASES.push({
     ["地図は在るが、凡例に無い色", 一色(255, 0, 255, 255),
       "この地図からは、この場所の区分を読み取れませんでした", "", "明治期から今まで、7 年代の", true],
     ["地図は在るが、この点は線（堤防）", 一色(144, 73, 11, 255),
-      "この地図に、この場所の区分はありません", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に堤防が描かれています", "", "明治期から今まで、7 年代の", true],
   ]) CASES.push({
     name: `深掘りの明治期の枠: ${名}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -1921,6 +1921,25 @@ CASES.push({
       must(r.見出し === `${始まり}空中写真が残っています`, `見出しが違う: ${r.見出し}`);
       must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
       return `「${w.説}」・窓「${w.窓の字 || "（字なし）"}」・見出し「${r.見出し}」`;
+    },
+  });
+
+  // 堤防（線）の上では、描かれているとだけ言う（Owner 判断 2026-12-30。`docs/adr/0109` の追記）。
+  //   土地の区分だと言い切らない。「区分が無い」「地図が無い」「読めなかった」とも混ぜない。
+  CASES.push({
+    name: "深掘りの明治期の枠: 堤防の上でも、土地が堤防だったとは言わず、無い・読めないとも言わない",
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => page.route(明治期, 一色(144, 73, 11, 255)),
+    async check(page) {
+      const w = (await 見る(page)).枠[0];
+      must(/堤防が描かれています$/.test(w.説), `堤防が描かれていると言っていない: ${w.説}`);
+      const r = await page.evaluate(() => ({ 全文: document.body.innerText,
+        答え: document.getElementById("gloss").textContent.trim(),
+        無い: Object.entries(window.KonjakuAnswer.MEIJI_NONE).filter(([, 字]) => document.body.innerText.includes(字)) }));
+      must(!/堤防\s*でした/.test(r.全文), "土地が堤防だったと言い切っている");
+      must(r.答え === "ここは、かつて水面で、その後陸地にされた土地", `答えに堤防を使っている: ${r.答え}`);
+      must(!r.無い.length, `読めているのに、無い・読めないと言っている: ${JSON.stringify(r.無い)}`);
+      return `「${w.説}」・答え「${r.答え}」`;
     },
   });
 
@@ -1976,6 +1995,72 @@ CASES.push({
       return `${行}: ${出た?.replace(/\s+/g, " ") ?? "（行なし）"}`;
     },
   });
+
+  // ⚠ **「この一帯は」で、⚠ 読めなかったことを「含んでいません」と言わない**（2026-12-30。⚠ 実際に言っていた）。
+  //   ⚠ **1 枚でも読めなければ、⚠ 割合を出さない**（Owner 判断。`docs/adr/0001` の追記）。
+  //   ⚠ **欠けたまま数えると、⚠ 1 位が入れ替わる**（⚠ まん中と、⚠ ほかの 8 枚で、⚠ 色を変えてある）。
+  {
+    const 一部 = "明治期の地図の一部を、いま読み取れませんでした。割合は出していません";
+    const 読めず = "明治期の地図を、いま読み取れませんでした";
+    const 範囲外 = "この地図は、この地域を含んでいません";
+    const 断る = (status) => (route) => route.fulfill({ status, body: "",
+      headers: { "access-control-allow-origin": "*" } });
+    const 透明 = 一色(0, 0, 0, 0), 田 = 一色(251, 247, 176, 255), 水 = 一色(147, 200, 254, 255);
+    const 読める = (dx, dy) => (dx || dy ? 田 : 水);
+    const [緯, 経] = TOYOSU.slice(3).split(",").map(Number), 枚 = 2 ** 16, 角 = 緯 * Math.PI / 180;
+    const 中x = Math.floor((経 + 180) / 360 * 枚);
+    const 中y = Math.floor((1 - Math.asinh(Math.tan(角)) / Math.PI) / 2 * 枚);
+    // [場合, 地点からの枚数で応答を選ぶ, 出る字（null は割合が出る）, 使った枚数 [読めた, 404, 読めない]]
+    for (const [名, 選ぶ, 字, 枚数] of [
+      ["全部読めた", 読める, null, [9, 0, 0]],
+      ["全部が通信断", () => 落とす, 読めず, [0, 0, 9]],
+      ["全部が 503", () => 断る(503), 読めず, [0, 0, 9]],
+      ["全部が 403", () => 断る(403), 読めず, [0, 0, 9]],
+      ["3 枚が 404、6 枚が 503", (dx) => 断る(dx ? 503 : 404), 読めず, [0, 3, 6]],
+      ["端の 1 枚だけ 503", (dx, dy) => dx === 1 && dy === 1 ? 断る(503) : 読める(dx, dy), 一部, [8, 0, 1]],
+      ["横 1 列が 503", (dx, dy) => dy === 1 ? 断る(503) : 読める(dx, dy), 一部, [6, 0, 3]],
+      ["まん中の 1 枚だけ 503", (dx, dy) => dx || dy ? 田 : 断る(503), 一部, [8, 0, 1]],
+      ["まん中の 1 枚だけ読めた", (dx, dy) => dx || dy ? 断る(503) : 水, 一部, [1, 0, 8]],
+      ["読めた 1 枚が透明で、ほかは 503", (dx, dy) => dx || dy ? 断る(503) : 透明, 一部, [1, 0, 8]],
+      ["全部 404", () => 断る(404), 範囲外, [0, 9, 0]],
+      ["全部読めたが、色が無い", () => 透明, "この地図に、この場所の区分はありません", [9, 0, 0]],
+      ["全部読めたが、凡例に無い色", () => 一色(255, 0, 255, 255),
+        "この地図からは、この場所の区分を読み取れませんでした", [9, 0, 0]],
+      // ⚠ **この混ざり方の字は、⚠ まだ決めていない。**⚠ 決まるまで、⚠ 前の字から変えない
+      ["3 枚が 404 で、ほかは色が無い", (dx) => dx ? 透明 : 断る(404), 範囲外, [6, 3, 0]],
+    ]) CASES.push({
+      name: `深掘りの一帯の明治期: ${名}`,
+      path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+      setup: (page) => page.route(明治期, (route) => {
+        const [, x, y] = /\/swale\/16\/(\d+)\/(\d+)/.exec(route.request().url()).map(Number);
+        return 選ぶ(x - 中x, y - 中y)(route);
+      }),
+      async check(page) {
+        await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+        const r = await page.evaluate(async ([lon, lat]) => {
+          const 控え = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
+          const { tiles } = await KonjakuLand.meijiArea(
+            { w: lon - 0.006, s: lat - 0.004, e: lon + 0.006, n: lat + 0.004 });
+          return { 控え, 枚数: [tiles.ok, tiles.absent, tiles.unreachable],
+            字: document.getElementById("aroundLead").textContent.trim(),
+            割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
+            注: document.getElementById("aroundNote").textContent.trim(),
+            横あふれ: document.documentElement.scrollWidth - innerWidth };
+        }, [経, 緯]);
+        must(r.枚数.join() === 枚数.join(), `狙った応答になっていない（⚠ この検査が何も見ていない）: ${r.枚数}`);
+        if (字 === null) {
+          must(r.割合.join() === "89%田,11%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.割合}`);
+          must(/画素を数えた/.test(r.注), `割合に分母が無い: ${r.注}`);
+        } else {
+          must(r.字 === 字, `一帯の字が違う: ${r.字}`);
+          must(!r.割合.length && !r.注, `割合が出ている: ${r.割合} ／ ${r.注}`);
+        }
+        must(r.控え === (枚数[0] && !枚数[2] ? 1 : 0), `控えの数が違う（読めないタイルがある回は控えない）: ${r.控え}`);
+        must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
+        return 字 === null ? r.割合.join(" / ") : `「${r.字}」・割合 0 行・控え ${r.控え}`;
+      },
+    });
+  }
 
   let 通す = () => {};
   CASES.push({
@@ -4289,11 +4374,11 @@ CASES.push({
     const 答え = () => page.evaluate(() =>
       (document.getElementById("gloss").textContent ?? "").trim());
     const 表 = await page.evaluate(() => window.KonjakuAnswer?.WHERE ?? null);
-    must(表 && Object.keys(表).length === 5,
+    must(表 && Object.keys(表).length === 6,
       "KonjakuAnswer.WHERE を読めていない（⚠ この検査が何も見ていない）");
-    // ⚠ **5 通りが別の字であること**（⚠ 揃えて 1 つに潰さない）。
-    must(new Set(Object.values(表)).size === 5,
-      `名乗りの 5 通りに同じ字がある: ${Object.values(表).join(" / ")}`);
+    // ⚠ **6 通りが別の字であること**（⚠ 揃えて 1 つに潰さない）。
+    must(new Set(Object.values(表)).size === 6,
+      `名乗りの 6 通りに同じ字がある: ${Object.values(表).join(" / ")}`);
 
     // ⚠ 1. ⚠ **初めて開いたとき。**⚠ **位置情報は 1 度も求めていない。**
     await waitAnswer(page);
@@ -5068,7 +5153,7 @@ CASES.push({
     await waitAnswer(page);
     must(await page.evaluate((k) => sessionStorage.getItem(k), 覚え) === null, "何も選んでいないのに覚えている");
     for (const 字 of ["{", "null", "[]", '{"lat":35.7,"lon":999,"from":"map","ll":""}',
-      '{"lat":35.7,"lon":139.7,"from":"toString","ll":""}', '{"lat":null,"lon":null,"from":"map","ll":""}']) {
+      '{"lat":35.7,"lon":139.7,"from":"toString","ll":""}', '{"lat":35.7,"lon":139.7,"from":"kept","ll":""}', '{"lat":null,"lon":null,"from":"map","ll":""}']) {
       await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [覚え, 字]);
       await 開き直す(page, () => page.reload());
       must(await 名乗り(page) === "default", `壊れた控え ${字} で、既定の場所が出ない: ${await 名乗り(page)}`);
@@ -5078,7 +5163,7 @@ CASES.push({
     await 開き直す(page, () => page.reload());
     await 地図で選ぶ(page);
     must(await 名乗り(page) === "map", "置けないと、地図を動かせない");
-    return "壊れた 6 通りは既定の場所・置けなくても地図は動く";
+    return "壊れた 7 通りは既定の場所・置けなくても地図は動く";
   },
 });
 
@@ -5111,6 +5196,100 @@ CASES.push({
         .map((r) => JSON.parse(r.postData())).filter((b) => b.event_type === "map_opened").map((b) => b.entry_point);
       must(入口.join() === "default,map,map,map", `計測の入口が違う: ${入口.join()}`);
       return `自分宛て ${自分宛て.length} 本に座標なし・入口は ${入口.join(" → ")}`;
+    },
+  });
+}
+
+{
+  const 入口 = [];
+  for (const [幅, colorScheme] of [[320, "dark"], [390, "light"], [1280, "dark"]]) CASES.push({
+    // ⚠ **あとから開いたときに「いまいる場所」と言わない**（2026-12-30。Owner が字を決めた。`docs/adr/0125`）。
+    //   ⚠ **選んだのは前なので、⚠ いまもそこに居るとは言えない。**
+    // ⚠ **ブラウザが画面をそのまま返す「戻る」は、⚠ この検査のブラウザでは起きない**（⚠ 切ってある）。
+    //   ⚠ **だから、⚠ その知らせ（`pageshow` の `persisted`）だけをこちらで送る。**
+    name: `現在地で選んだ場所を、⚠ あとから開いたときは「いまいる場所」と言わない（幅 ${幅}）`,
+    path: "/", origin: NEXT_BASE, viewport: { width: 幅, height: 740 }, colorScheme,
+    setup: async (page) => {
+      入口.length = 0;
+      page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/events") {
+        const b = JSON.parse(r.postData()); if (b.event_type === "map_opened") 入口.push(b.entry_point); } });
+      await page.addInitScript(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
+        value: { getCurrentPosition: (ok, ng) => (window.取れない ? ng({ code: 1 })
+          : ok({ coords: { latitude: 35.6536, longitude: 139.9021 } })) } }));
+    },
+    async check(page) {
+      await waitAnswer(page);
+      const 表 = await page.evaluate(() => ({ W: KonjakuAnswer.WHERE, S: KonjakuAnswer.WHERE_STILL }));
+      // ⚠ **その場面の判定が届いて、⚠ 計測が飛ぶまで待つ。**⚠ **字だけを待たない。**
+      //   ⚠ **字は判定より先に替わる。**⚠ 待たずに次へ進むと、⚠ 判定の前に画面を離れて 1 本減る
+      //     （⚠ 並行で流したときに、⚠ たまに落ちた）。
+      //   ⚠ **時間では待たない。**⚠ 本数がそろうのを待ち、⚠ 並びをそのつど突き合わせる
+      //     （⚠ 多く飛んでも落ちる）。
+      const 飛ぶはず = [];
+      const 入口が合う = (何) => must(入口.join() === 飛ぶはず.join(),
+        `${何}: 計測の入口が違う: ${入口.join()}（${飛ぶはず.join()} のはず）`);
+      const 飛んだ = async (何, 名) => {
+        飛ぶはず.push(名);
+        for (const 終 = Date.now() + 15000; 入口.length < 飛ぶはず.length && Date.now() < 終;)
+          await page.waitForTimeout(50);
+        入口が合う(何);
+      };
+      await 飛んだ("初めて開いた", "default");
+      // ⚠ `名` は、⚠ その場面で飛ぶはずの計測の入口。⚠ 判定し直さない場面では渡さない
+      const 確かめる = async (何, 鍵, 名 = null) => {
+        await page.waitForFunction((字) => document.getElementById("kickText").textContent === 字
+          && !document.getElementById("save").hidden, 表.W[鍵], { timeout: 15000 }).catch(() => {});
+        const r = await page.evaluate(() => ({
+          字: document.getElementById("kickText").textContent,
+          切れ: [...document.querySelectorAll(".kick span:not([aria-hidden])")].filter((e) => e.checkVisibility()
+            && e.scrollWidth > e.clientWidth && getComputedStyle(e).display !== "inline").map((e) => e.textContent.trim()),
+          的: ["share", "save"].map((i) => { const b = document.getElementById(i).getBoundingClientRect();
+            return b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= innerWidth; }),
+          あふれ: document.documentElement.scrollWidth - innerWidth,
+        }));
+        must(r.字 === 表.W[鍵], `${何}: 「${表.W[鍵]}」のはずが「${r.字}」`);
+        must(r.切れ.length === 0, `${何}: 字が切れている: ${r.切れ.join("・")}`);
+        must(r.的.every(Boolean) && r.あふれ <= 0, `${何}: 送る・保存が潰れているか、はみ出している`);
+        if (名) await 飛んだ(何, 名);
+      };
+      const 失敗の断り = async (鍵) => {
+        await page.evaluate(() => { window.取れない = true; });
+        await page.click("#here"); await page.waitForTimeout(200);
+        const 断り = await page.locator("#kickNote").textContent();
+        must(断り === `現在地を取得できませんでした。${表.S[鍵]}`, `断りが違う: 「${断り}」（「${表.S[鍵]}」のはず）`);
+        await page.evaluate(() => { window.取れない = false; });
+      };
+      const 地図へ = () => page.waitForURL((u) => u.pathname === "/");
+      const 一覧へ = async () => {
+        await page.goto(`${NEXT_BASE}/saved`); await page.waitForTimeout(300);
+      };
+
+      await page.click("#here");
+      await 確かめる("その場で取った", "here", "here"); await 失敗の断り("here");
+      // ⚠ 画面がそのまま返ってきた「戻る」。⚠ 出ている断りも一緒に替わること
+      //   ⚠ **2 回送る。**⚠ 2 回目に、⚠ 字の鍵のほうを覚えてしまうと、⚠ 次に読み直したとき既定へ戻る
+      await page.evaluate(() => { for (let i = 0; i < 2; i++)
+        dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+      await 確かめる("そのまま返ってきた", "kept");
+      must((await page.locator("#kickNote").textContent()).endsWith(表.S.kept), "そのまま返ってきたのに、断りの字が前のまま");
+
+      await page.reload(); await 確かめる("読み直した", "kept", "here"); await 失敗の断り("kept");
+      await 一覧へ(); await page.goBack(); await 地図へ(); await 確かめる("「戻る」", "kept", "here");
+      await 一覧へ(); await page.locator(".brand__name").click(); await 地図へ(); await 確かめる("一覧から進んだ", "kept", "here");
+      await page.evaluate(() => document.getElementById("deepLink").click());
+      await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
+      await page.locator("#back").click(); await 地図へ(); await 確かめる("読み物から戻った", "kept", "here");
+
+      await page.click("#here"); await 確かめる("取り直した", "here", "here"); await 失敗の断り("here");
+      await page.reload(); await 確かめる("もう一度読み直した", "kept", "here");
+      await page.mouse.click(幅 / 2 - 60, 200); await 確かめる("地図で選んだ", "map", "map");
+      await page.reload(); await 確かめる("地図で選んで読み直した", "map", "map");
+      // ⚠ **字を替えても、⚠ 計測の入口は `here` のまま**
+      //   ⚠ **そろったあとに、⚠ 余計な 1 本が来ないことを見る**（⚠ 届くのを待つ時間ではない）
+      await page.waitForTimeout(1000);
+      入口が合う("終わり");
+      must(入口.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${入口.join()}`);
+      return `「${表.W.here}」と「${表.W.kept}」が場面ごとに替わり、入口は here のまま`;
     },
   });
 }
@@ -5259,7 +5438,7 @@ CASES.push({
 // ⚠ **実際に踏んだ（2026-09-02）**: ⚠ **既定の名乗りを 16 字にしたら、
 //   ⚠ 375 / 344 / 320 の 3 幅とも切れた**（⚠ 「まずは東京・豊洲を表示して…」）。
 //   ⚠ **名乗りは送る・保存と同じ行に置くので、⚠ 器は 375px で 177px・320px で 131px しかない。**
-// ⚠ **5 通りを 1 つずつ入れて測る。**⚠ **画面の操作では 5 通りを 1 枚で出せない。**
+// ⚠ **6 通りを 1 つずつ入れて測る。**⚠ **画面の操作では 6 通りを 1 枚で出せない。**
 //   ⚠ **見ているのは「その字が器に入るか」なので、⚠ 入れて測ってよい。**
 // ⚠ **3 手の帯が板と重ならないことも、⚠ ここで見る**（⚠ いちばん狭いと板が高くなる）。
 CASES.push({
@@ -5302,7 +5481,7 @@ CASES.push({
       };
     });
     must(!r.読めない, "KonjakuAnswer を読めていない（⚠ この検査が何も見ていない）");
-    must(r.名.length === 5, `名乗りが 5 通りない（${r.名.length}）`);
+    must(r.名.length === 6, `名乗りが 6 通りない（${r.名.length}）`);
     for (const n of r.名) {
       // ⚠ **許容を置かない。**⚠ **器は中身に合わせて縮むので、⚠ 余りは測れない。**
       //   ⚠ **見るのは「切れているか」そのもの。**

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Squash-merge a PR that is allowed to merge, then tidy up (from the merging session's own clone or worktree).
 #
-#   pr-merge.sh <PR> <head sha> [--owner-approved <sha>] [--issue N] [--worker-worktree <path>] [--dry-run]
+#   pr-merge.sh <PR> <head sha> [--owner-approved <sha>] [--issue N] [--dry-run]
 #
 #   <head sha>          the PR's head. ⚠ A different head makes gh refuse (--match-head-commit)
 #   --owner-approved    ⚠ required when MERGE_AUTHORITY=owner: the SHA the owner approved in this run.
 #                       It is a STATEMENT by the caller, not proof; the wall is that it must equal the head
-#   --issue N           after the merge, `claim.sh release N`. Not for an earlier PR of a staged issue
-#   --worker-worktree   remove that worker's worktree, after checking it
+#   --issue N           after the merge, `claim.sh release N`. Not for an earlier PR of a staged issue.
+#                       ⚠ Only from the clone that took the claim; from another it is listed as left over
 #   --dry-run           runs the read-only parts and only prints the rest
-#   An already MERGED PR skips the merge and only tidies (the second run, if a worker's worktree was left)
+#   An already MERGED PR skips the merge and only tidies (the second run, if something was left over)
 #
 # ⚠ Every merge needs a reviewer verdict for this exact head AND CI that ran and is entirely green (not one pending,
 #   not zero checks). MERGE_AUTHORITY in .claude/roles.conf (rules/roles.md) says whether the owner is asked too:
@@ -26,10 +26,11 @@
 #
 # A draft PR is taken out of draft right before the merge, after every check. If it then does not merge, it goes back to draft.
 # The PR's branch is deleted by `gh pr merge --delete-branch` and by nothing else. If it is still there, it is listed, not removed.
+# The worker's own clone or worktree is not looked at and not removed (pr-handoff § 1 says what to check in it).
 set -euo pipefail
 
 die() { echo "pr-merge: $*" >&2; exit 1; }
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 top=$(git rev-parse --show-toplevel)
 conf=$top/.claude/roles.conf
@@ -38,14 +39,13 @@ MAIN=${DEFAULT_BRANCH:-main}
 AUTH=${MERGE_AUTHORITY:-owner}
 [[ $AUTH == owner || $AUTH == dispatcher ]] || die "MERGE_AUTHORITY must be owner or dispatcher: $AUTH"
 
-dry=0 issue='' worker='' approved=''
+dry=0 issue='' approved=''
 pos=()
 while (($#)); do
   case $1 in
     --dry-run) dry=1; shift ;;
     --issue) [[ $# -ge 2 ]] || usage; issue=$2; shift 2 ;;
     --owner-approved) [[ $# -ge 2 ]] || usage; approved=$2; shift 2 ;;
-    --worker-worktree) [[ $# -ge 2 ]] || usage; worker=$2; shift 2 ;;
     -h|--help) usage ;;
     -*) die "unknown option: $1" ;;
     *) pos+=("$1"); shift ;;
@@ -62,89 +62,8 @@ run() {
   if ((dry)); then printf '+ %q' "$1"; shift; printf ' %q' "$@"; echo; else "$@"; fi
 }
 
-# The value of $2 (HEAD, locked) in the block of worktree $1 of `git worktree list --porcelain`. 1 if there is no such line.
-wt_field() {
-  git worktree list --porcelain | awk -v w="worktree $1" -v k="$2" '
-    $0==w{f=1;next} /^worktree /{f=0}
-    f && ($0==k || index($0, k" ")==1){sub("^"k" ?",""); print; found=1}
-    END{exit !found}'
-}
-
-# Fields after `state` in /proc/<pid>/stat, into f. Read after ") " so a space in comm does no harm.
-read_stat() {
-  local st
-  { st=$(< "/proc/$1/stat"); } 2> /dev/null || return 1
-  read -ra f <<< "${st##*) }"
-}
-
-# Is the pid in a lock reason ("... (pid N start S)") still the same process? start is field 22 (starttime),
-# which tells a reused pid from the original.
-lock_pid=''
-lock_holder_alive() {
-  local start=''
-  lock_pid=''
-  if [[ $1 =~ pid\ ([0-9]+)\ start\ ([0-9]+) ]]; then
-    lock_pid=${BASH_REMATCH[1]} start=${BASH_REMATCH[2]}
-  elif [[ $1 =~ pid\ ([0-9]+) ]]; then
-    lock_pid=${BASH_REMATCH[1]}
-  else
-    return 1
-  fi
-  read_stat "$lock_pid" || return 1
-  [[ -z $start || ${f[19]} == "$start" ]]
-}
-
-# Is $1 an ancestor of this script? ⚠ The merging session's own process locks every worker it started,
-# so a live lock pid that is OUR ancestor says nothing about whether the worker is still running.
-is_ancestor() {
-  local p=$$
-  while ((p > 1)); do
-    [[ $p == "$1" ]] && return 0
-    read_stat "$p" || return 1
-    p=${f[1]}
-  done
-  return 1
-}
-
-# Processes whose cwd is inside the worker's worktree.
-worker_procs() {
-  local d c
-  for d in /proc/[0-9]*; do
-    c=$(readlink "$d/cwd" 2> /dev/null) || continue
-    [[ $c == "$worker" || $c == "$worker"/* ]] || continue
-    echo "  ${d#/proc/} $(tr '\0' ' ' < "$d/cmdline" 2> /dev/null | cut -c1-100)"
-  done
-}
-
-# May the worker's worktree be removed? 0 yes, 1 changes remain, 2 the worker is still running.
-# Ignored files (logs, build output) are not looked at; --force removes them.
-worker_check() {
-  local st sub bad reason procs
-  st=$(cd "$worker" && git status --porcelain --ignore-submodules=none) || return 1
-  sub=$(cd "$worker" && git submodule status) || return 1
-  # Leading + (submodule HEAD differs from the record) or U (conflict). - (not initialised) loses nothing.
-  bad=$(grep -E '^[+U]' <<< "$sub" || true)
-  if [[ -n $st || -n $bad ]]; then
-    echo "pr-merge: changes remain in $worker. Not removing it; look first" >&2
-    [[ -z $st ]] || { echo "  git status --porcelain --ignore-submodules=none:"; sed 's/^/    /' <<< "$st"; } >&2
-    [[ -z $bad ]] || { echo "  git submodule status:"; sed 's/^/    /' <<< "$bad"; } >&2
-    return 1
-  fi
-  if reason=$(wt_field "$worker" locked) && lock_holder_alive "$reason" && ! is_ancestor "$lock_pid"; then
-    echo "pr-merge: $worker is locked by a live process $lock_pid (not this session): $reason" >&2
-    return 2
-  fi
-  procs=$(worker_procs)
-  if [[ -n $procs ]]; then
-    printf 'pr-merge: processes are running inside %s:\n%s\n' "$worker" "$procs" >&2
-    return 2
-  fi
-  return 0
-}
-
 cd "$top"
 claim=$top/.claude/skills/issue-claim/scripts/claim.sh
-self=./.claude/skills/pr-handoff/scripts/pr-merge.sh
 
 info=$(gh pr view "$pr" --json state,headRefName,headRefOid,baseRefName,isDraft,url \
   --jq '[.state, .headRefName, .headRefOid, .baseRefName, .isDraft, .url] | @tsv') || die "gh pr view $pr failed"
@@ -204,24 +123,6 @@ cur=$(git branch --show-current || true)
 # ⚠ An ancestor of origin/<default> before the merge is one after it.
 git merge-base --is-ancestor HEAD "origin/$MAIN" \
   || die "${cur:-the detached HEAD} has commits that are not on origin/$MAIN, so it cannot move forward. Go to origin/$MAIN first; never merge from the PR's own commit"
-if [[ -n $worker ]]; then
-  if [[ -d $worker ]]; then
-    worker=$(realpath "$worker")
-    # ⚠ Take the list into a variable: `grep -q` closing the pipe early kills git with SIGPIPE under pipefail.
-    wts=$(git worktree list --porcelain) || die "git worktree list failed"
-    grep -qxF "worktree $worker" <<< "$wts" || die "$worker is not a worktree"
-    [[ $worker != "$top" ]] || die "$worker is this session's own worktree"
-    # ⚠ It must be THIS PR's worker (a reviewer's worktree must never be removed by mistake).
-    worker_head=$(wt_field "$worker" HEAD || true)
-    [[ $worker_head == "$oid" ]] || die "$worker's HEAD is ${worker_head:-?}, not the PR's head $oid. It is not this PR's worker"
-    rc=0; worker_check || rc=$?
-    ((rc != 1)) || die "stopped before the merge (nothing changed)"
-    ((rc != 2)) || echo "pr-merge: merging, but leaving the worker's worktree" >&2
-  else
-    echo "pr-merge: the worker's worktree $worker is already gone" >&2
-    worker=''
-  fi
-fi
 
 # Is the PR merged now? 0 yes, 1 no, 2 unknown. ⚠ If this script took it out of draft and it did not merge, put it back:
 # a PR out of draft is one step closer to a merge than anybody asked for.
@@ -270,7 +171,7 @@ if ((!merged_before)); then
 fi
 
 # From here on, one failing does not stop the rest; what is left is listed at the end.
-left=() worker_left=0
+left=()
 run git fetch --prune origin || left+=("git fetch --prune origin")
 if ((!dry)); then
   # ⚠ Only look. A branch that is still there stays until somebody allowed to delete it does so.
@@ -284,33 +185,10 @@ fi
 if [[ -n $cur ]]; then run git merge --ff-only "origin/$MAIN"; else run git switch --quiet --detach "origin/$MAIN"; fi \
   || left+=("moving this worktree (${cur:-detached}) to origin/$MAIN")
 
-if [[ -n $worker ]]; then
-  rc=0; worker_check || rc=$?
-  if ((rc == 0)); then
-    if wt_field "$worker" locked > /dev/null; then
-      run git worktree unlock "$worker" || rc=3
-    fi
-    # A worktree with an initialised submodule needs --force. worker_check showed nothing is lost.
-    ((rc != 0)) || run git worktree remove --force "$worker" || rc=3
-  fi
-  if ((rc != 0)); then
-    worker_left=1
-    if ((rc == 2)); then
-      left+=("the worker's worktree $worker (when the worker is done, run only: $self $pr $oid --worker-worktree $worker)")
-    elif ((rc == 3)); then
-      left+=("the worker's worktree $worker (see the git error above; then git worktree unlock / git worktree remove --force by hand)")
-    else
-      left+=("the worker's worktree $worker (look at the above; if not needed, git worktree unlock / git worktree remove --force)")
-    fi
-  fi
-fi
-
 # The local branch goes only if its tip is the PR's head (a squash merge needs -D).
 if local_tip=$(git rev-parse --verify --quiet "refs/heads/$branch"); then
   if [[ $local_tip != "$oid" ]]; then
     echo "pr-merge: the local $branch is $local_tip, not the PR's head, so it stays" >&2
-  elif ((worker_left)); then
-    left+=("the local branch $branch (after removing the worker's worktree: git branch -D $branch)")
   elif ! run git branch -D "$branch"; then
     left+=("the local branch $branch (git branch -D $branch)")
   fi

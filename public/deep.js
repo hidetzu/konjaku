@@ -460,13 +460,14 @@
       e: lon + AROUND.dLon, n: lat + AROUND.dLat,
     }).catch(() => null);
     if (!a) return;                                  // 取れなかった。黙る（年表のほうは出る）
-    // 1 枚も読めていない／この地域では作られていない
-    if (!a.classifiedPixels) {
+    // 読めないタイルがある／この地域では作られていない／区分のある画素が無い
+    const 断り = KonjakuAnswer.一帯の断り(a);
+    if (断り) {
       aroundEl.hidden = false;
       nearSec.hidden = false;
       // 字は answer.js の 1 か所から借りる。ここで書かない。
       //   2026-08-31 に踏んだ: トップだけ言い直したら、ここが古い字のまま残った。
-      aroundLead.innerHTML = `<span class="why__none">${esc(KonjakuAnswer.MEIJI_NONE.absent)}</span>`;
+      aroundLead.innerHTML = `<span class="why__none">${esc(断り)}</span>`;
       sharesEl.innerHTML = ""; aroundNote.textContent = "";
       return;
     }
@@ -649,10 +650,12 @@
       // ⚠ **ここも断定していた**（2026-10-03。`docs/adr/0109`）。
       //   ⚠ **読み取れなかったときと、⚠ 線型（堤防）のときに、⚠ 「○○ でした」と書いていた。**
       //   ⚠ **面の分類のときだけ言い切る。**⚠ **ほかは、なぜ言えないかを字にする。**
+      //   線（堤防）は、描かれているとだけ言う（字は answer.js。字を決めていない線は、前のまま）。
       枠.push({ 絵: 窓(base, z, px[0], px[1], px[2], px[3], "png"),
                 年: "明治期",
                 説: a.kind === "area" ? `${a.value} でした`
-                  : KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass });
+                  : (a.kind === "structure" && KonjakuAnswer.MEIJI_DRAWN[a.value])
+                    || (KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass) });
     } else {
       // 絵を出せないときも、枠は消さない。「含んでいない（404）」と「読めなかった」は別の字で言う。
       //   前は読めなかったときに枠ごと消えていて、明治期の資料が無い画面に見えた。
