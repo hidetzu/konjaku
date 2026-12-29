@@ -271,8 +271,8 @@ one stage/x
 expect pr-update-refuses-a-pr-with-another-base "refuse:targets stage/x, not main" "$OPEN" "$C4" feat/9-y 9 --update
 one main
 expect pr-update-refuses-a-base-the-pr-does-not-have "refuse:targets main, not stage/x" "$OPEN" "$C4" feat/9-y 9 --update --base stage/x
-echo '[{"number":9,"isDraft":true,"baseRefName":"stage/x"},{"number":10,"isDraft":true,"baseRefName":"main"}]' > "$FX/pr_list.json"
-expect pr-update-refuses-when-a-second-pr-has-another-base "refuse:#10 targets main" "$OPEN" "$C4" feat/9-y 9 --update --base stage/x
+echo '[{"number":9,"isDraft":true,"baseRefName":"stage/x"},{"number":8,"isDraft":true,"baseRefName":"main"}]' > "$FX/pr_list.json"
+expect pr-update-refuses-when-a-second-pr-has-another-base "refuse:#8 targets main" "$OPEN" "$C4" feat/9-y 9 --update --base stage/x
 one stage/x
 updated() { "$OPEN" "$C4" feat/9-y 9 --update --base stage/x && [[ $(git ls-remote origin refs/heads/feat/9-y) == "$C4"* ]]; }
 expect pr-update-with-the-prs-own-base 0 updated
