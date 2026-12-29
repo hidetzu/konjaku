@@ -1908,7 +1908,7 @@ CASES.push({
     ["地図は在るが、凡例に無い色", 一色(255, 0, 255, 255),
       "この地図からは、この場所の区分を読み取れませんでした", "", "明治期から今まで、7 年代の", true],
     ["地図は在るが、この点は線（堤防）", 一色(144, 73, 11, 255),
-      "この地図に、この場所の区分はありません", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に堤防が描かれています", "", "明治期から今まで、7 年代の", true],
   ]) CASES.push({
     name: `深掘りの明治期の枠: ${名}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -1921,6 +1921,25 @@ CASES.push({
       must(r.見出し === `${始まり}空中写真が残っています`, `見出しが違う: ${r.見出し}`);
       must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
       return `「${w.説}」・窓「${w.窓の字 || "（字なし）"}」・見出し「${r.見出し}」`;
+    },
+  });
+
+  // 堤防（線）の上では、描かれているとだけ言う（Owner 判断 2026-12-30。`docs/adr/0109` の追記）。
+  //   土地の区分だと言い切らない。「区分が無い」「地図が無い」「読めなかった」とも混ぜない。
+  CASES.push({
+    name: "深掘りの明治期の枠: 堤防の上でも、土地が堤防だったとは言わず、無い・読めないとも言わない",
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => page.route(明治期, 一色(144, 73, 11, 255)),
+    async check(page) {
+      const w = (await 見る(page)).枠[0];
+      must(/堤防が描かれています$/.test(w.説), `堤防が描かれていると言っていない: ${w.説}`);
+      const r = await page.evaluate(() => ({ 全文: document.body.innerText,
+        答え: document.getElementById("gloss").textContent.trim(),
+        無い: Object.entries(window.KonjakuAnswer.MEIJI_NONE).filter(([, 字]) => document.body.innerText.includes(字)) }));
+      must(!/堤防\s*でした/.test(r.全文), "土地が堤防だったと言い切っている");
+      must(r.答え === "ここは、かつて水面で、その後陸地にされた土地", `答えに堤防を使っている: ${r.答え}`);
+      must(!r.無い.length, `読めているのに、無い・読めないと言っている: ${JSON.stringify(r.無い)}`);
+      return `「${w.説}」・答え「${r.答え}」`;
     },
   });
 

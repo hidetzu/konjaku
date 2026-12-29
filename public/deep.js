@@ -649,10 +649,12 @@
       // ⚠ **ここも断定していた**（2026-10-03。`docs/adr/0109`）。
       //   ⚠ **読み取れなかったときと、⚠ 線型（堤防）のときに、⚠ 「○○ でした」と書いていた。**
       //   ⚠ **面の分類のときだけ言い切る。**⚠ **ほかは、なぜ言えないかを字にする。**
+      //   線（堤防）は、描かれているとだけ言う（字は answer.js。字を決めていない線は、前のまま）。
       枠.push({ 絵: 窓(base, z, px[0], px[1], px[2], px[3], "png"),
                 年: "明治期",
                 説: a.kind === "area" ? `${a.value} でした`
-                  : KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass });
+                  : (a.kind === "structure" && KonjakuAnswer.MEIJI_DRAWN[a.value])
+                    || (KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass) });
     } else {
       // 絵を出せないときも、枠は消さない。「含んでいない（404）」と「読めなかった」は別の字で言う。
       //   前は読めなかったときに枠ごと消えていて、明治期の資料が無い画面に見えた。
