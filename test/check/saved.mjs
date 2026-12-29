@@ -9,7 +9,7 @@
 //     ⚠ 置き場が読めないことと、⚠ 1 件も無いことを分ける（`CLAUDE.md` §1）
 //     ⚠ 控えに、⚠ こちらへ送る仕掛けが無い
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
@@ -50,6 +50,31 @@ const S = 器.KonjakuSaved;
     && !r3.ok && JSON.parse(満杯.字).length === 1
     ? ok("控えは、書く直前に読み直して変える（読めない 3 通りでは書かない・変わらなければ書かない・書けなければ失敗を返す）")
     : bad(`控えの変え方が違う（${JSON.stringify([r1, 二度目, r2, r3, 普通.書いた, 読めない.map((s) => s.字)])}）`);
+}
+
+{
+  // ---- 外したものを、元の並びへ戻す ----
+  const [a, b, c, d] = [4, 3, 2, 1].map((at) => ({ lon: 139 + at / 10, lat: 35, at }));
+  const 並び = (l) => l.map((r) => r.at).join("");
+  const 出 = [S.putBack([a, c], b, c), S.putBack([a, b], c, null), S.putBack([d, a, c], b, c),
+    S.putBack([a, d], b, c), S.putBack([a, b, c], { ...b }, c)].map(並び).join(" ");
+  出 === "432 432 1432 431 432"
+    ? ok("外したものは、元の並びへ戻る（途中・最後・上に足されたあと・次も外されたあと・もう在るとき）")
+    : bad(`外したものの戻り方が違う: ${出}`);
+}
+
+{
+  // ---- 保存のボタンの字は、どの画面でも同じ ----
+  const 文 = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+  const 字の器 = createContext({});
+  runInContext(文("answer.js"), 字の器);
+  const 名 = 字の器.KonjakuAnswer.SAVE.まえ;
+  const 違う = [["index.html", `id="saveText">${名}<`], ["saved.html", `「☆ ${名}」を押すと`], ["privacy.html", `「☆ ${名}」で残したものは`]]
+    .filter(([f, 字]) => !文(f).includes(字)).map(([f]) => f);
+  const 古い = readdirSync(join(ROOT, "public")).filter((f) => f.endsWith(".html") && 文(f).includes("「☆ 保存」"));
+  !違う.length && !古い.length
+    ? ok(`保存のボタンの字は、地図・一覧・ポリシーで同じ（☆ ${名}）`)
+    : bad(`保存のボタンの字がそろっていない: ${[...違う, ...古い].join("・")}`);
 }
 
 {

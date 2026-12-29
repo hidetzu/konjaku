@@ -37,7 +37,7 @@
   const photoEl = $("photo"), photoRow = $("photoRow");
   const areaEl = $("area"), areaRow = $("areaRow"), areaNote = $("areaNote"), areaCite = $("areaCite");
   const erasEl = $("eras"), eraNote = $("eraNote"), eraBack = $("eraBack");
-  const saveBtn = $("save"), saveMark = $("saveMark"), saveText = $("saveText");
+  const saveBtn = $("save"), saveMark = $("saveMark"), saveText = $("saveText"), did = $("did");
   const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
 
   // ⚠ **地図はタイルを並べて作る**（⚠ β 版の `/peel` は MapLibre だが、⚠ 運んでいない）。
@@ -578,6 +578,7 @@
     const v = await 地形の約束;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
     答えの点 = { lon, lat };
+    言う(null);   // 前の場所で保存した・外した、を残さない
     hereName = null;
     答え.terrain = null; 答え.meiji = undefined; 答え.広い区分 = false;
     drawSave();            // 判定が出るまで保存させない
@@ -1000,13 +1001,15 @@
   loadSaved();
 
   // 控えを変える。置き場を読み直して、変える分だけを当てる（saved.js の update）。
-  //   置き場が使えないときは、手持ちだけを変える。返すのは、置き場に書けたか。
+  //   書けなかったら、手持ちも変えない。変えると、残っていないのに「保存ずみ」と出る。
+  //   返すのは "ok" ／ "書けない"（置き場が使えない・いっぱい）／ "読めない"（在る控えが壊れている）。
   function changeSaved(変える) {
-    if (!store) { saved = 変える(saved); return false; }
+    if (!store) return "書けない";
     const r = KonjakuSaved.update(store, 変える);
-    if (!r.ok) storeOk = false;
-    if (r.list) saved = r.list;
-    return r.ok;
+    if (!r.list) { storeOk = false; return "読めない"; }
+    if (!r.ok) return "書けない";
+    saved = r.list;
+    return "ok";
   }
 
   // ほかのタブが控えを変えたら、印を合わせる。
@@ -1071,7 +1074,42 @@
     saveMark.textContent = hit ? "★" : "☆";
     // 「保存した」ではなく「保存ずみ」。過去形だと、もう一度押せることが伝わらない
     //   （利用者役 1 名が「もう一度押すと消えるのか迷う」と言った）。
-    saveText.textContent = hit ? "保存ずみ" : "保存";
+    saveText.textContent = hit ? KonjakuAnswer.SAVE.あと : KonjakuAnswer.SAVE.まえ;
+    // 1 行が、いまの印と食い違ったら消す（ほかのタブで外された・保存された）
+    if ((言った === "した" && !hit) || (言った && 言った !== "した" && hit)) 言う(null);
+  }
+
+  // 押した直後の 1 行。何が起きたかと、次にできることを 1 つだけ言う。
+  //   場所を変えるか、次に押すまで出しておく（時間では消さない。読み終わる前に消える人がいる）。
+  let 言った = null;     // null ／ "した" ／ "外した" ／ "書けない"
+  let 外した = null;     // 戻すための控え { rec, 次 }。この画面が開いている間だけ持つ
+  //   控え は、「元に戻す」で戻すもの。渡したときだけ、その口が出る。
+  function 言う(何, 控え = null) {
+    const S = KonjakuAnswer.SAVE;
+    // 押したところごと消えるので、行き先を失わせない
+    if (did.contains(document.activeElement)) saveBtn.focus({ preventScroll: true });
+    言った = 何; 外した = 控え;
+    if (!何) { did.replaceChildren(); return; }
+    const 字 = document.createElement("span");
+    字.textContent = S[何];
+    did.replaceChildren(字);
+    if (何 === "した" || 控え) {
+      const 口 = document.createElement(控え ? "button" : "a");
+      口.className = "did__go";
+      if (控え) { 口.type = "button"; 口.textContent = S.戻す; 口.addEventListener("click", 元に戻す); }
+      else { 口.href = "./saved"; 口.classList.add("did__go--list"); 口.textContent = S.見る; }
+      did.append(口);
+    }
+    did.scrollIntoView({ block: "nearest" });   // 板の中で送っていると、上に隠れることがある
+  }
+
+  // 外したときの控えを、時刻も町名もそのまま戻す。新しい保存ではないので、数えない。
+  //   戻せなかったら、控えは持ったまま。もう一度押せる。
+  function 元に戻す() {
+    const 控え = 外した;
+    const r = changeSaved((list) => KonjakuSaved.putBack(list, 控え.rec, 控え.次));
+    if (r === "ok") 言う(null); else 言う(r === "書けない" ? "書けない" : "外した", 控え);
+    drawSave();
   }
 
   saveBtn.addEventListener("click", async () => {
@@ -1084,16 +1122,27 @@
     const rec = hit ? null : { lon, lat, name: null, value: hereName, meiji: 明治,
       gloss: KonjakuWords.groundGloss(hereName), at: Date.now() };
     // 足すか外すかは、押した人が見ていた印で決める。当てる先は、いまの控え。
-    const 書けた = changeSaved((list) => (hit ? KonjakuSaved.remove(list, lon, lat) : KonjakuSaved.add(list, rec)));
+    let 消えた = null;   // 外したもの。手持ちではなく、いまの控えから取る（町名がほかのタブで入ることがある）
+    const 結果 = changeSaved((list) => {
+      if (!hit) return KonjakuSaved.add(list, rec);
+      const 在る = KonjakuSaved.findAt(list, lon, lat);
+      if (在る) 消えた = { rec: 在る, 次: list[list.indexOf(在る) + 1] ?? null };
+      return KonjakuSaved.remove(list, lon, lat);
+    });
     // ⚠ **先に書いて、先に描く。**⚠ **名前を待たない。**
     //   ⚠ **散歩中は、押してすぐ画面を閉じる。**⚠ 待ってから書くと、⚠ 閉じた時点で消える。
     //   ⚠ **前は地名の応答を待ってから書いていた**（⚠ 待つあいだの書き込み 0 回・描き直し 0 回。
     //   ⚠ コメントだけが「先に足して、先に描く」と言っていた）。
+    if (結果 === "読めない") {
+      // 控えが壊れていて読めない。書かずに、印もそのまま。何と言うかは、まだ決まっていない。
+      言う(null);
+    } else if (hit) {
+      if (消えた && 結果 === "ok") 言う("外した", 消えた); else 言う(null);
+    } else 言う(結果 === "ok" ? "した" : "書けない");
     drawSave();
     if (!rec || !saved.includes(rec)) return;   // 外した・足せなかった・ほかのタブで先に保存されていた
     // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
     Konjaku計測.起こす("save_place");
-    if (!書けた) return;   // 手持ちにしか無い。町名を足す先が無い
     // 名前は届いてから埋める（届かなくても保存は残る）。
     const nm = await askName(lon, lat);
     if (!nm) return;
@@ -1101,6 +1150,9 @@
     changeSaved((list) => (list.some((r) => r.lon === lon && r.lat === lat && !r.name)
       ? list.map((r) => (r.lon === lon && r.lat === lat && !r.name ? { ...r, name: nm } : r))
       : list));
+    // 外しているあいだに届いたら、戻すほうに書き足す（捨てると、戻したときに名前が無い）
+    const 待 = 外した?.rec;
+    if (待 && 待.lon === lon && 待.lat === lat && !待.name) 外した.rec = { ...待, name: nm };
   });
 
 

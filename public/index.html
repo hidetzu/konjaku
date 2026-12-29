@@ -128,12 +128,9 @@
       <button class="share" id="share" type="button" aria-label="この場所のリンクを送る" hidden>
         <span aria-hidden="true">⇱</span><span id="shareText">送る</span>
       </button>
-      <button class="save" id="save" type="button" aria-pressed="false" hidden>
-        <span aria-hidden="true" id="saveMark">☆</span><span id="saveText">保存</span>
-      </button>
     </p>
     <!-- 現在地が取れなかったときの断り。名乗りの行には入らない。
-         名乗りは送る・保存と同じ行なので、器が 375px で 177px・320px で 131px しかなく、
+         名乗りは送ると同じ行なので、器が 375px で 177px・320px で 131px しかなく、
          そこへ断りを入れると切れる。実測（2026-09-02）: 断りは 33 字で 396px 要る。
          元の字（28 字）も、同じ理由で切れていた。
          こちらは自分の行を持つので、折り返して 2 行まで伸ばせる。 -->
@@ -155,6 +152,13 @@
          初期画面に出すと、いちばん狭い幅で板が 38% から 44%、見える地図が 235 から 201px になる。 -->
     <ul id="legend" aria-label="この画面に映っている土地"></ul>
 
+    <!-- 押した直後の 1 行。中身は top.js が入れる。押すまでは空で、場所を取らない。
+         読み上げに伝えるため、入れ物は初めから在る（hidden にすると、入れても言わないことがある）。 -->
+    <p class="did" id="did" role="status"></p>
+    <div class="act">
+    <button class="save" id="save" type="button" aria-pressed="false" hidden>
+      <span aria-hidden="true" id="saveMark">☆</span><span id="saveText">あとで読む</span>
+    </button>
     <!-- 散歩中は、答えと保存だけあれば足りる。写真・根拠は、押してから出す。
          実測（2026-09-03・375x667）: 板が画面の 57%、見える地図は 130px しかなかった
          （春日部。凡例が 2 段になる土地）。畳むと 32% / 292px に戻る。
@@ -202,6 +206,7 @@
     </details>
     <button id="more" type="button" hidden></button>
     </details>
+    </div>
   </section>
 
   </div>

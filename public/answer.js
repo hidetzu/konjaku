@@ -200,6 +200,19 @@
   const savedPast = (meiji) => typeof meiji === "string" && meiji
     ? { 名乗り: `${SOURCE.meiji}では `, 区分: meiji } : null;
 
+  // 保存のボタンと、押した直後の 1 行（2026-12-30。Owner 判断。`docs/adr/0065` の追記）。
+  //   同じ字を index.html（はじめの字）・saved.html・privacy.html も持つ。そろっているかは静的検査が見る。
+  //   控えが壊れて読めないときの字は、まだ決まっていない（画面は何も言わない）。
+  const SAVE = {
+    まえ:   "あとで読む",
+    あと:   "保存ずみ",       // 過去形にしない。もう一度押せることが伝わらない
+    した:   "この端末に保存しました",
+    見る:   "保存した場所を見る →",
+    外した: "保存を外しました",
+    戻す:   "元に戻す",
+    書けない: "この端末に保存できませんでした",
+  };
+
   // いま出している場所が、どこから来たか。画面が板の 1 行目に出す字。
   //   前は、どの場合でも「いまいる場所」と書いていた。
   //   実測（2026-09-02・本番）: 初回・共有リンク・地図を動かしたあとの 3 通りとも
@@ -208,7 +221,7 @@
   //
   //   既定だけ「まずは」を付ける。まだ何も選んでいない、と言うため。
   //
-  //   名乗りは、送る・保存と同じ行に置く。だから字数に上限がある。
+  //   名乗りは、送ると同じ行に置く。だから字数に上限がある（測ったときは、保存も同じ行だった）。
   //   実測（2026-09-02・豊洲・暗い色み）: 器は 375px で 177px・320px で 131px。
   //   一度「まずは東京・豊洲を表示しています」（16 字 192px）にしたが、
   //   375 / 344 / 320 の 3 幅とも切れた（「…表示して…」）。
@@ -373,6 +386,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, 一帯の断り, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, 一帯の断り, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

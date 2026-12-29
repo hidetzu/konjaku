@@ -100,7 +100,7 @@ body{
 .fold__sum{
   display:flex; align-items:center; gap:var(--gap-sub);
   min-height:var(--tap); margin:var(--gap-sub) 0 0;
-  list-style:none; cursor:pointer;
+  list-style:none; cursor:pointer; white-space:nowrap; min-width:max-content;
   font-size:var(--text-xs); font-weight:700; color:var(--action);
 }
 .fold__sum::-webkit-details-marker{display:none}
@@ -196,7 +196,7 @@ body{
 .kick{
   display:flex; align-items:center; justify-content:space-between; gap:var(--gap-sub);
   margin:0 0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3);
-  min-height:var(--tap);           /* 保存の的が入る */
+  min-height:var(--tap);           /* 送るの的が入る */
 }
 /* 点と字は 1 つにまとめる。まとめないと space-between が 3 つに割れる。
    狭い幅では、押せるものを先に通す。「いまいる場所」は説明で、押せない。
@@ -217,8 +217,8 @@ body{
    書く口を呼んでいなかったので、アドレス欄を手で写すしかなかった（実測 2026-08-29:
    地図を動かしても年代を押しても URL は開いたときのまま）。
 
-   保存の隣に置く。どちらも「この地点に対してやること」で、「いまいる場所」の隣なら
-   何を送るのかが結びついて読める（利用者役 3 名中 2 名が、保存のときに同じ理由を挙げた）。
+   名乗りの隣に置く。何を送るのかが結びついて読める
+   （利用者役 3 名中 2 名が、保存のときに同じ理由を挙げた）。
 
    年代は送らない（2026-08-29 に決めた）。送るのは場所だけ。 */
 .share{
@@ -236,10 +236,14 @@ body{
 /* 保存。
    β 版では 34×30px・画面幅の 8% にしか無く、「この場所の評価とメモ」と名乗っていて
    18 日間 0 件だった。押されなかったのではなく、押せる形になっていなかった。
-   見出しの隣に置くのは、何を保存するのかが「いまいる場所」と結びついて読めるから
-   （利用者役 3 名中 2 名が、そこを選ぶ理由に挙げた）。 */
+   前は名乗りの隣に置いていた。字が「あとで読む」になって長くなり、いちばん狭い幅で
+   名乗りの字が切れるので、「くわしく見る」と同じ段へ移した（2026-12-30）。板の高さは変わらない。
+   float で置くのは、字を大きくして 2 つが並ばないとき、「くわしく見る」が下の段へ落ちるようにするため。 */
+.act{display:flow-root}
+.fold > :not(summary){clear:left}
 .save{
-  flex:none; min-height:var(--tap); padding:0 .75rem;
+  float:left; margin:var(--gap-sub) var(--gap-row) 0 0;
+  min-height:var(--tap); padding:0 .75rem;
   display:flex; align-items:center; gap:.375rem;
   border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
   font:inherit; font-size:var(--text-xs); font-weight:700; color:var(--action); cursor:pointer;
@@ -247,6 +251,25 @@ body{
 .save[hidden]{display:none}
 .save[aria-pressed="true"]{border-color:var(--action); background:var(--action); color:var(--action-ink)}
 .save:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+
+/* 押した直後の 1 行。押すまでは空で、場所を取らない。 */
+/* 字の大きさは注記と同じ。1 段上げると、320px で 6px 足りずに 2 段になり、そのぶん地図が減る。 */
+.did{margin:0; font-size:var(--text-xs2); line-height:1.5; color:var(--ink)}
+.did:not(:empty){
+  display:flex; flex-wrap:wrap; align-items:center; column-gap:var(--gap-row);
+  min-height:var(--tap); margin-top:var(--gap-sub);
+}
+.did__go{
+  display:inline-flex; align-items:center; min-width:var(--tap); min-height:var(--tap); padding:0;
+  border:0; background:transparent;
+  font:inherit; font-weight:700; color:var(--action); text-align:left; text-decoration:none; cursor:pointer;
+}
+.did__go:hover{text-decoration:underline}
+.did__go:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+
+/* 広い幅は、保存した場所の一覧への道を持たない（ADR 0077）。
+   幅の境は、下の帯（tabs.css）と同じ。 */
+@media (min-width:700px){ .did__go--list{display:none} }
 
 
 /* 一覧。板の上に重ねる（既存の「この画面に映っている土地」と同じ作り）。
