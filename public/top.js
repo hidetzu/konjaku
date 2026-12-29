@@ -65,14 +65,51 @@
   // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（`place-arg.js` が読む）。
   //   ⚠ **無ければ豊洲。**⚠ **位置情報は、⚠ 押されるまで求めない。**
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
-  let cx = lon2px(arg.state === "ok" ? arg.lon : 139.7967);
-  let cy = lat2px(arg.state === "ok" ? arg.lat : 35.6553);
+
+  // 選んだ場所を、このタブの中だけで覚える。一覧や読み物から戻ったとき、読み直したときに使う。
+  //   置くのは sessionStorage。どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
+  //   場所つきの URL を新しく開いたときは、URL の場所が勝つ。読み直しと「戻る」のときだけ、
+  //   その URL を開いたあとに選んだ場所を出す。
+  //   読めない・壊れている・置けないときは、覚えていないのと同じ。
+  const 覚えの鍵 = "konjaku-place-v1";
+  const 開いたll = new URLSearchParams(location.search).get("ll") ?? "";
+  const 思い出す = () => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(覚えの鍵));
+      const p = KonjakuPlaceArg.readPlace({ ll: `${v.lat},${v.lon}` });
+      if (p.state !== "ok" || !Object.hasOwn(KonjakuAnswer.WHERE, v.from)) return null;
+      const 開き方 = performance.getEntriesByType("navigation")[0]?.type;
+      const 続き = v.ll === 開いたll && (開き方 === "reload" || 開き方 === "back_forward");
+      return arg.state === "none" || 続き ? { lat: p.lat, lon: p.lon, from: v.from } : null;
+    } catch { return null; }
+  };
+  const 覚えていた = 思い出す();
+  const 始まり = 覚えていた ?? (arg.state === "ok"
+    ? { lat: arg.lat, lon: arg.lon, from: "link" }
+    : { lat: 35.6553, lon: 139.7967, from: "default" });
+  let cx = lon2px(始まり.lon);
+  let cy = lat2px(始まり.lat);
 
   // ⚠ **いま出している場所が、どこから来たか。**⚠ **正本はここ 1 つ。**
   //   前は ask() が、どの場合でも「いまいる場所」と書いていた。
   //   ⚠ 動かす場所は 3 つだけ（地図を引く・現在地・検索）。増やすときはここも直す。
   //   ⚠ 字は持たない。字は answer.js（KonjakuAnswer.WHERE）が持つ。
-  let 出どころ = arg.state === "ok" ? "link" : "default";
+  //   思い出した場所は、選んだときの出どころのまま。計測の入口も同じものを名乗る。
+  let 出どころ = 始まり.from;
+
+  function 覚える() {
+    if (出どころ === "default") return;   // まだ何も選んでいない
+    try {
+      // 先に消す。置けなかったときに、前の場所を残さない
+      sessionStorage.removeItem(覚えの鍵);
+      sessionStorage.setItem(覚えの鍵, JSON.stringify(
+        { lat: px2lat(cy), lon: px2lon(cx), from: 出どころ, ll: 開いたll }));
+    } catch { /* 置けなくても、この画面は動く */ }
+  }
+  if (!覚えていた) 覚える();
+  // 「戻る」で画面がそのまま返ってきたら、いま出ている場所を覚え直す。
+  //   その間に別の場所を覚えていると、読み直したときに違う場所へ飛ぶ。
+  addEventListener("pageshow", (e) => { if (e.persisted) 覚える(); });
 
   // ---- 描く ----
   // ⚠ **下から: 地理院の淡色地図 → 地形分類（自然）→ 地形分類（人工）。**
@@ -1035,6 +1072,7 @@
   // ---- 動かす ----
   let idle = null;
   function moved() {
+    覚える();
     draw();
     clearTimeout(idle);
     idle = setTimeout(ask, 350);   // ⚠ 動かしている間は調べない

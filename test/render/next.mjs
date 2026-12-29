@@ -4468,6 +4468,109 @@ CASES.push({
   });
 }
 
+// ⚠ **選んだ場所が、⚠ タブの中で残る**（2026-12-29）。
+//   ⚠ **前は、⚠ 一覧から戻る・読み直す・読み物から戻る、⚠ のどれでも豊洲（⚠ かリンクの場所）へ戻っていた。**
+const 覚え = "konjaku-place-v1";
+const 地図で選ぶ = async (page) => {
+  await waitAnswer(page);
+  await page.mouse.move(280, 220); await page.mouse.down();
+  await page.mouse.move(130, 170, { steps: 6 }); await page.mouse.up();
+  return 答えが追いつく(page);
+};
+const 開き直す = async (page, 操作) => {
+  await 操作();
+  await 待つ(page, () => !!document.getElementById("deepLink") && !document.getElementById("save").hidden, "判定");
+  return 答えが追いつく(page);
+};
+const 名乗り = (page) => page.evaluate(() =>
+  Object.keys(KonjakuAnswer.WHERE).find((k) => KonjakuAnswer.WHERE[k] === document.getElementById("kickText").textContent));
+
+for (const [名, path] of [["場所なし", "/"], ["場所つきのリンク", `/?${KASUKABE}`]]) CASES.push({
+  name: `選んだ場所が、⚠ 一覧・読み直し・読み物から戻っても残る（${名}で開いたとき）`,
+  path, origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    const 選んだ = await 地図で選ぶ(page);
+    const 残る = async (何, 操作) => {
+      const 今 = await 開き直す(page, 操作);
+      must(同じ所(今, 選んだ), `${何}、選んだ場所（${選んだ.lat.toFixed(5)},${選んだ.lon.toFixed(5)}）が`
+        + ` ${今.lat.toFixed(5)},${今.lon.toFixed(5)} に変わった`);
+      must(await 名乗り(page) === "map", `${何}、出どころが ${await 名乗り(page)} になった`);
+    };
+    await 残る("読み直したら", () => page.reload());
+    await 残る("読み物から戻ったら", async () => {
+      await page.evaluate(() => document.getElementById("deepLink").click());
+      await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
+      await page.locator("#back").click();
+      await page.waitForURL((u) => u.pathname === "/");
+    });
+    await 残る("一覧から地図へ進んだら", async () => {
+      await page.locator('.tabs__item[href*="saved"]').click();
+      await page.waitForURL(/\/saved/);
+      await page.locator('.tabs__item[href="./"]').click();
+      await page.waitForURL((u) => u.pathname === "/");
+    });
+    // ⚠ **場所つきのリンクを新しく開いたら、⚠ リンクの場所が勝つ**
+    const リンク = await 開き直す(page, () => page.goto(`${NEXT_BASE}/?${URAYASU}`));
+    must(同じ所(リンク, { lat: 35.6536, lon: 139.9021 }) && await 名乗り(page) === "link",
+      `場所つきのリンクを開いたのに、覚えていた場所が出た（${リンク.lat.toFixed(5)},${リンク.lon.toFixed(5)}）`);
+    return "3 通りとも同じ場所・リンクを開くとリンクの場所";
+  },
+});
+
+CASES.push({
+  name: "覚えた場所が壊れている・置けないときは、⚠ 覚えていないのと同じに動く",
+  path: "/", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    await waitAnswer(page);
+    must(await page.evaluate((k) => sessionStorage.getItem(k), 覚え) === null, "何も選んでいないのに覚えている");
+    for (const 字 of ["{", "null", "[]", '{"lat":35.7,"lon":999,"from":"map","ll":""}',
+      '{"lat":35.7,"lon":139.7,"from":"toString","ll":""}', '{"lat":null,"lon":null,"from":"map","ll":""}']) {
+      await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [覚え, 字]);
+      await 開き直す(page, () => page.reload());
+      must(await 名乗り(page) === "default", `壊れた控え ${字} で、既定の場所が出ない: ${await 名乗り(page)}`);
+    }
+    await page.addInitScript(() => Object.defineProperty(window, "sessionStorage",
+      { get() { throw new DOMException("使えない", "SecurityError"); } }));
+    await 開き直す(page, () => page.reload());
+    await 地図で選ぶ(page);
+    must(await 名乗り(page) === "map", "置けないと、地図を動かせない");
+    return "壊れた 6 通りは既定の場所・置けなくても地図は動く";
+  },
+});
+
+{
+  const 要求 = [];
+  CASES.push({
+    // ⚠ **`public/privacy.html` が言っていること**:「地図を動かしただけでは、
+    //   動かした先の場所は Cloudflare に届きません」。⚠ **覚えるようにしても、⚠ 変わらないこと。**
+    name: "選んだ場所を覚えても、⚠ 配信元への要求に座標が載らず、⚠ 計測の入口も変わらない",
+    path: "/", origin: NEXT_BASE, viewport: SP,
+    setup: (page) => { 要求.length = 0; page.on("request", (r) => 要求.push(r)); },
+    async check(page) {
+      const 選んだ = await 地図で選ぶ(page);
+      await 開き直す(page, () => page.reload());
+      await 開き直す(page, async () => {
+        await page.locator('.tabs__item[href*="saved"]').click(); await page.waitForURL(/\/saved/);
+        await page.locator('.tabs__item[href="./"]').click(); await page.waitForURL((u) => u.pathname === "/");
+      });
+      must(await page.evaluate((k) => !!sessionStorage.getItem(k), 覚え), "覚えていない（⚠ この検査が何も見ていない）");
+      await page.waitForTimeout(500);
+      const 自分宛て = 要求.filter((r) => new URL(r.url()).origin === NEXT_BASE);
+      must(自分宛て.length > 20, `自分宛ての要求が ${自分宛て.length} 本しか無い`);
+      const 緯 = 選んだ.lat.toFixed(3), 経 = 選んだ.lon.toFixed(3);
+      for (const r of 自分宛て) {
+        const 全部 = decodeURIComponent(r.url()) + JSON.stringify(await r.allHeaders()) + (r.postData() ?? "");
+        must(!全部.includes(緯) && !全部.includes(経) && !/[?&]ll=/.test(全部),
+          `配信元への要求に座標が載っている: ${全部.slice(0, 300)}`);
+      }
+      const 入口 = 自分宛て.filter((r) => new URL(r.url()).pathname === "/api/events")
+        .map((r) => JSON.parse(r.postData())).filter((b) => b.event_type === "map_opened").map((b) => b.entry_point);
+      must(入口.join() === "default,map,map,map", `計測の入口が違う: ${入口.join()}`);
+      return `自分宛て ${自分宛て.length} 本に座標なし・入口は ${入口.join(" → ")}`;
+    },
+  });
+}
+
 CASES.push({
   // ⚠ **計測が落ちても、⚠ 画面は止まらない**（`.claude/rules/javascript.md`）。
   //   ⚠ **計測のために利用者を待たせない。**⚠ **数えられなかっただけ。**
