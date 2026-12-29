@@ -2731,6 +2731,8 @@ const タブで見る = async (page, 見る, { 控え = JSON.stringify([点に�
     const 開く = async (path, { 知らせを止める = false } = {}) => {
       const t = await 器.newPage();
       t.on("pageerror", (e) => 例外.push(String(e).slice(0, 160)));
+      t.数えた = [];   // このタブが送った計測
+      t.on("request", (q) => { if (/\/api\/events$/.test(q.url())) t.数えた.push(JSON.parse(q.postData())); });
       if (知らせを止める)
         await t.addInitScript(() => addEventListener("storage", (e) => e.stopImmediatePropagation(), true));
       await t.goto(NEXT_BASE + path, { waitUntil: "domcontentloaded" });
@@ -2859,6 +2861,153 @@ for (const [名, 見る, opts] of [
   }, { 控え: "読めない控え" }],
 ]) CASES.push({
   name: `${名}（2 つのタブ）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, 見る, opts),
+});
+
+// ---- 一覧（/saved）を開いたまま、ほかのタブで保存した場所が変わったとき ----
+//   前は、開いたときの一覧を出し続け、別の端末へ渡す荷物にも古い一覧を入れていた。
+const 一覧 = (t) => t.evaluate(() => {
+  const 見える = (id) => document.getElementById(id).checkVisibility();
+  return { 行: [...document.querySelectorAll("#listItems a")].map((e) => e.getAttribute("href")), 件: document.getElementById("listN").textContent,
+    名: [...document.querySelectorAll("#listItems .list__name")].map((e) => e.textContent),
+    空: 見える("listEmpty"), 空の字: document.querySelector(".list__emptyH").textContent, 断り: 見える("listNote"),
+    入口: 見える("crossDev"), 板: 見える("code"), 合言葉: document.getElementById("codeWord").textContent.trim() };
+});
+const 行が = (t, n, 何) => t.waitForFunction((n) => document.querySelectorAll("#listItems li").length === n, n, { timeout: 8000 })
+  .catch(async () => { throw new Error(`${何}: 一覧が ${(await 一覧(t)).行.length} 行のまま（${n} 行のはず）`); });
+const 置く = (t, list) => t.evaluate(([k, v]) => localStorage.setItem(k, v),
+  [控えの鍵, typeof list === "string" ? list : JSON.stringify(list)]);
+// 合言葉の荷物を、受け取る側と同じ道で開く
+const 荷物の件数 = (t, 合言葉) => t.evaluate(async (c) => {
+  const { payload } = await (await fetch(`/api/handoff/${c}`)).json();
+  const 解凍 = (x) => new Response(new Blob([KonjakuSaved.b642bytes(x)]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  return (await KonjakuSaved.fromText(payload, 解凍)).length;
+}, 合言葉);
+const 合言葉を出す = async (t) => {
+  await t.locator("#crossDev").click();
+  await 待つ(t, () => document.getElementById("codeWord").textContent.trim().length === 8, "合言葉");
+  return (await 一覧(t)).合言葉;
+};
+const 共有を控える = (t) => t.evaluate(() => { window.渡した = []; navigator.share = async (d) => { window.渡した.push(d.url); }; });
+const たくさん = (n, から = 0) => Array.from({ length: n }, (_, i) => ({ lat: 34 + (i + から) * 0.01, lon: 135, name: `場所 ${i + から}`, value: "低地", meiji: null, at: 1 }));
+
+for (const [名, 見る, opts] of [
+  ["開いたままの一覧に、ほかのタブで保存した・外した場所が合う", async ({ 開く, 地図, 押す }) => {
+    const L = await 開く("/saved"), B = await 地図("豊洲");
+    await 行が(L, 1, "開いた");
+    await L.locator("#listItems a").focus();
+    await L.evaluate(() => { window.元の行 = document.activeElement; });
+    await 押す(B); await 行が(L, 2, "ほかのタブで保存した");
+    await L.waitForFunction(() => document.querySelector("#listItems .list__name").textContent === "届いた町名");
+    const 増えた = await 一覧(L);
+    must(増えた.件 === "2 件", `件数の字が合わない: ${増えた.件}`);
+    must(await L.evaluate(() => window.元の行.isConnected && document.activeElement === window.元の行), "変わっていない行を作り直した（フォーカスが飛ぶ）");
+    // 合言葉を出したあとに増えても、出ている合言葉は変わらない
+    const 語 = await 合言葉を出す(L);
+    const C = await 地図("春日部"); await 押す(C); await 行が(L, 3, "合言葉を出したあとに保存した");
+    const 後 = await 一覧(L);
+    must(後.板 && 後.合言葉 === 語, `合言葉を出したあとに増えたら、板が変わった: ${JSON.stringify(後)}`);
+    await 押す(B); await 押す(C); await 行が(L, 1, "ほかのタブで外した");
+    must(L.数えた.length === 1 && L.数えた[0].event_type === "page_load", `計測が ${L.数えた.length} 本（1 本のはず）`);
+    return "1 → 2 → 3 → 1 行・フォーカスはそのまま・計測は 1 本";
+  }],
+  ["知らせが届いていなくても、渡す荷物はいまの控え", async ({ 開く, 生 }) => {
+    const L = await 開く("/saved", { 知らせを止める: true }), B = await 開く("/about");
+    await 行が(L, 1, "開いた");
+    await 置く(B, たくさん(3));
+    must((await 一覧(L)).行.length === 1, "知らせを止めたのに、一覧が変わった（この検査が何も見ていない）");
+    const n = await 荷物の件数(L, await 合言葉を出す(L));
+    must(n === 3 && (await 一覧(L)).行.length === 3, `合言葉の荷物が ${n} 件・一覧が ${(await 一覧(L)).行.length} 行（どちらも 3 のはず）`);
+    await 共有を控える(L);
+    await L.locator("#codeAlt summary").click();
+    await 置く(B, たくさん(4));
+    await L.locator("#handOut").click();
+    await L.waitForFunction(() => window.渡した.length === 1);
+    const m = await L.evaluate(async () => {
+      const 解凍 = (x) => new Response(new Blob([KonjakuSaved.b642bytes(x)]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+      return (await KonjakuSaved.fromText(new URL(window.渡した[0]).hash.slice(1), 解凍)).length;
+    });
+    must(m === 4 && JSON.parse(await 生(L)).length === 4, `リンクの荷物が ${m} 件（4 件のはず）`);
+    return "合言葉 3 件・リンク 4 件";
+  }],
+  ["控えが読めなくなったら、空も古い一覧も渡さない", async ({ 開く, 生 }) => {
+    const L = await 開く("/saved", { 知らせを止める: true }), B = await 開く("/about");
+    let 預けた = 0; L.on("request", (q) => { if (/\/api\/handoff$/.test(q.url())) 預けた++; });
+    await 合言葉を出す(L); await L.locator("#codeAlt summary").click(); await 共有を控える(L);
+    await 置く(B, "読めない控え");
+    await L.locator("#handOut").click();
+    await L.waitForFunction(() => window.渡した.length || !document.querySelector("#listItems li"));
+    const r = await 一覧(L);
+    must(!(await L.evaluate(() => window.渡した.length)), "読めないのに、リンクを渡した");
+    must(/読み出せません/.test(r.空の字) && r.空 && !r.入口 && !r.板, `読めないことを言っていない: ${JSON.stringify(r)}`);
+    must(await 生(L) === "読めない控え", "一覧の画面が控えを書き換えた");
+    // 読めるようになったら戻り、0 件の字も元どおり
+    await 置く(B, [点にする("浦安")]);
+    await L.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await 行が(L, 1, "読めるようになった");
+    // 合言葉の口も同じ
+    await 置く(B, "読めない控え"); const 前 = 預けた;
+    await L.locator("#crossDev").click();
+    await L.waitForFunction(() => !document.getElementById("code").hidden || !document.querySelector("#listItems li"));
+    must(預けた === 前 && !(await 一覧(L)).板, "読めないのに、合言葉を預けた");
+    await 置く(B, []);
+    await L.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    must((await 一覧(L)).空の字 === "まだ 1 件も保存していません", `0 件の字に戻らない: ${(await 一覧(L)).空の字}`);
+    return "リンクも合言葉も渡さず、読めないと言う";
+  }],
+  ["一覧が 0 件から増えた・0 件になったとき、渡す口も合う", async ({ 開く, 地図, 押す }) => {
+    const L = await 開く("/saved"), B = await 地図("豊洲");
+    const 零 = await 一覧(L);
+    must(零.空 && !零.入口 && !零.断り && 零.件 === "", `0 件の画面が違う: ${JSON.stringify(零)}`);
+    await 押す(B); await 行が(L, 1, "0 件から増えた");
+    const 一 = await 一覧(L);
+    must(!一.空 && 一.入口 && 一.断り && 一.件 === "1 件", `1 件の画面が違う: ${JSON.stringify(一)}`);
+    must(await 荷物の件数(L, await 合言葉を出す(L)) === 1, "増えたあとに渡せない");
+    await L.locator("#codeClose").focus();
+    await 押す(B); await 行が(L, 0, "0 件になった");
+    const 戻 = await 一覧(L);
+    must(戻.空 && !戻.入口 && !戻.断り && !戻.板 && 戻.件 === "", `0 件に戻した画面が違う: ${JSON.stringify(戻)}`);
+    must(await L.evaluate(() => document.activeElement.id) === "back", `フォーカスが行き先を失った: ${await L.evaluate(() => document.activeElement.tagName)}`);
+    // 合言葉を待つあいだに 0 件になったら、板を出さない
+    await 押す(B); await 行が(L, 1, "もう一度増えた");
+    let 放す; const 待ち = new Promise((f) => { 放す = f; });
+    let 来た; const 預けに来た = new Promise((f) => { 来た = f; });
+    await L.route("**/api/handoff", async (q) => { 来た(); await 待ち; await q.fallback(); });
+    await L.locator("#crossDev").click(); await 預けに来た;
+    await 押す(B); await 行が(L, 0, "待つあいだに 0 件になった");
+    放す(); await L.waitForFunction(() => document.getElementById("crossDevText").textContent === "PC やタブレットでも見る");
+    must(!(await 一覧(L)).板, "渡すものが無いのに、合言葉の板が出た");
+    return "0 → 1 → 0 件・板も口もフォーカスも合う";
+  }, { 控え: "[]" }],
+  ["一覧が変わっても、見ている位置とフォーカスが飛ばない", async ({ 開く }) => {
+    const L = await 開く("/saved"), B = await 開く("/about");
+    await 行が(L, 30, "開いた");
+    await L.locator("#listItems a").nth(15).focus();
+    await L.evaluate(() => window.scrollTo(0, 700));
+    const 見る = () => L.evaluate(() => ({ y: Math.round(document.activeElement.getBoundingClientRect().top), 名: document.activeElement.querySelector(".list__name")?.textContent }));
+    const 前 = await 見る();
+    const 今 = [...たくさん(4, 100), ...たくさん(30)].filter((x) => x.name !== "場所 2" && x.name !== "場所 20");
+    await 置く(B, 今); await 行が(L, 32, "上に 4 件足し、2 件外した");
+    // 1 コマ描いてから見る（ブラウザの自動の調整も済んだあと）
+    await L.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+    const 後 = await 見る();
+    must(後.名 === 前.名 && Math.abs(後.y - 前.y) <= 1, `見ていた行が動いた: ${JSON.stringify(前)} → ${JSON.stringify(後)}`);
+    must((await 一覧(L)).名.join() === 今.map((x) => x.name).join(), "並びが控えと違う");
+    await 置く(B, 今.filter((x) => x.name !== 前.名)); await 行が(L, 31, "見ていた行を外した");
+    must((await 見る()).名 === "場所 16", `外した行の次へ移っていない: ${(await 見る()).名}`);
+    return `${前.名} が ${前.y}px のまま・外すと次の行へ`;
+  }, { 控え: JSON.stringify(たくさん(30)) }],
+  ["一覧が「戻る」でそのまま返ってきたら、いまの控えに合う", async ({ 開く }) => {
+    const L = await 開く("/saved", { 知らせを止める: true }), B = await 開く("/about");
+    await 置く(B, たくさん(2));
+    must((await 一覧(L)).行.length === 1, "知らせを止めたのに、一覧が変わった（この検査が何も見ていない）");
+    await L.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await 行が(L, 2, "「戻る」で返ってきた");
+    must(L.数えた.length === 1, `計測が ${L.数えた.length} 本（1 本のはず）`);
+    return "1 → 2 行・計測は 1 本";
+  }],
+]) CASES.push({
+  name: `${名}（2 つのタブ・一覧）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => タブで見る(page, 見る, opts),
 });
 
