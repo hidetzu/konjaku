@@ -4814,7 +4814,23 @@ CASES.push({
     async check(page) {
       await waitAnswer(page);
       const 表 = await page.evaluate(() => ({ W: KonjakuAnswer.WHERE, S: KonjakuAnswer.WHERE_STILL }));
-      const 確かめる = async (何, 鍵) => {
+      // ⚠ **その場面の判定が届いて、⚠ 計測が飛ぶまで待つ。**⚠ **字だけを待たない。**
+      //   ⚠ **字は判定より先に替わる。**⚠ 待たずに次へ進むと、⚠ 判定の前に画面を離れて 1 本減る
+      //     （⚠ 並行で流したときに、⚠ たまに落ちた）。
+      //   ⚠ **時間では待たない。**⚠ 本数がそろうのを待ち、⚠ 並びをそのつど突き合わせる
+      //     （⚠ 多く飛んでも落ちる）。
+      const 飛ぶはず = [];
+      const 入口が合う = (何) => must(入口.join() === 飛ぶはず.join(),
+        `${何}: 計測の入口が違う: ${入口.join()}（${飛ぶはず.join()} のはず）`);
+      const 飛んだ = async (何, 名) => {
+        飛ぶはず.push(名);
+        for (const 終 = Date.now() + 15000; 入口.length < 飛ぶはず.length && Date.now() < 終;)
+          await page.waitForTimeout(50);
+        入口が合う(何);
+      };
+      await 飛んだ("初めて開いた", "default");
+      // ⚠ `名` は、⚠ その場面で飛ぶはずの計測の入口。⚠ 判定し直さない場面では渡さない
+      const 確かめる = async (何, 鍵, 名 = null) => {
         await page.waitForFunction((字) => document.getElementById("kickText").textContent === 字
           && !document.getElementById("save").hidden, 表.W[鍵], { timeout: 15000 }).catch(() => {});
         const r = await page.evaluate(() => ({
@@ -4828,6 +4844,7 @@ CASES.push({
         must(r.字 === 表.W[鍵], `${何}: 「${表.W[鍵]}」のはずが「${r.字}」`);
         must(r.切れ.length === 0, `${何}: 字が切れている: ${r.切れ.join("・")}`);
         must(r.的.every(Boolean) && r.あふれ <= 0, `${何}: 送る・保存が潰れているか、はみ出している`);
+        if (名) await 飛んだ(何, 名);
       };
       const 失敗の断り = async (鍵) => {
         await page.evaluate(() => { window.取れない = true; });
@@ -4842,7 +4859,7 @@ CASES.push({
       };
 
       await page.click("#here");
-      await 確かめる("その場で取った", "here"); await 失敗の断り("here");
+      await 確かめる("その場で取った", "here", "here"); await 失敗の断り("here");
       // ⚠ 画面がそのまま返ってきた「戻る」。⚠ 出ている断りも一緒に替わること
       //   ⚠ **2 回送る。**⚠ 2 回目に、⚠ 字の鍵のほうを覚えてしまうと、⚠ 次に読み直したとき既定へ戻る
       await page.evaluate(() => { for (let i = 0; i < 2; i++)
@@ -4850,19 +4867,21 @@ CASES.push({
       await 確かめる("そのまま返ってきた", "kept");
       must((await page.locator("#kickNote").textContent()).endsWith(表.S.kept), "そのまま返ってきたのに、断りの字が前のまま");
 
-      await page.reload(); await 確かめる("読み直した", "kept"); await 失敗の断り("kept");
-      await 一覧へ(); await page.goBack(); await 地図へ(); await 確かめる("「戻る」", "kept");
-      await 一覧へ(); await page.locator(".brand__name").click(); await 地図へ(); await 確かめる("一覧から進んだ", "kept");
+      await page.reload(); await 確かめる("読み直した", "kept", "here"); await 失敗の断り("kept");
+      await 一覧へ(); await page.goBack(); await 地図へ(); await 確かめる("「戻る」", "kept", "here");
+      await 一覧へ(); await page.locator(".brand__name").click(); await 地図へ(); await 確かめる("一覧から進んだ", "kept", "here");
       await page.evaluate(() => document.getElementById("deepLink").click());
       await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
-      await page.locator("#back").click(); await 地図へ(); await 確かめる("読み物から戻った", "kept");
+      await page.locator("#back").click(); await 地図へ(); await 確かめる("読み物から戻った", "kept", "here");
 
-      await page.click("#here"); await 確かめる("取り直した", "here"); await 失敗の断り("here");
-      await page.reload(); await 確かめる("もう一度読み直した", "kept");
-      await page.mouse.click(幅 / 2 - 60, 200); await 確かめる("地図で選んだ", "map");
-      await page.reload(); await 確かめる("地図で選んで読み直した", "map");
+      await page.click("#here"); await 確かめる("取り直した", "here", "here"); await 失敗の断り("here");
+      await page.reload(); await 確かめる("もう一度読み直した", "kept", "here");
+      await page.mouse.click(幅 / 2 - 60, 200); await 確かめる("地図で選んだ", "map", "map");
+      await page.reload(); await 確かめる("地図で選んで読み直した", "map", "map");
       // ⚠ **字を替えても、⚠ 計測の入口は `here` のまま**
-      await page.waitForTimeout(300);
+      //   ⚠ **そろったあとに、⚠ 余計な 1 本が来ないことを見る**（⚠ 届くのを待つ時間ではない）
+      await page.waitForTimeout(1000);
+      入口が合う("終わり");
       must(入口.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${入口.join()}`);
       return `「${表.W.here}」と「${表.W.kept}」が場面ごとに替わり、入口は here のまま`;
     },
