@@ -3968,11 +3968,11 @@ CASES.push({
     const 答え = () => page.evaluate(() =>
       (document.getElementById("gloss").textContent ?? "").trim());
     const 表 = await page.evaluate(() => window.KonjakuAnswer?.WHERE ?? null);
-    must(表 && Object.keys(表).length === 5,
+    must(表 && Object.keys(表).length === 6,
       "KonjakuAnswer.WHERE を読めていない（⚠ この検査が何も見ていない）");
-    // ⚠ **5 通りが別の字であること**（⚠ 揃えて 1 つに潰さない）。
-    must(new Set(Object.values(表)).size === 5,
-      `名乗りの 5 通りに同じ字がある: ${Object.values(表).join(" / ")}`);
+    // ⚠ **6 通りが別の字であること**（⚠ 揃えて 1 つに潰さない）。
+    must(new Set(Object.values(表)).size === 6,
+      `名乗りの 6 通りに同じ字がある: ${Object.values(表).join(" / ")}`);
 
     // ⚠ 1. ⚠ **初めて開いたとき。**⚠ **位置情報は 1 度も求めていない。**
     await waitAnswer(page);
@@ -4844,7 +4844,9 @@ CASES.push({
       await page.click("#here");
       await 確かめる("その場で取った", "here"); await 失敗の断り("here");
       // ⚠ 画面がそのまま返ってきた「戻る」。⚠ 出ている断りも一緒に替わること
-      await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+      //   ⚠ **2 回送る。**⚠ 2 回目に、⚠ 字の鍵のほうを覚えてしまうと、⚠ 次に読み直したとき既定へ戻る
+      await page.evaluate(() => { for (let i = 0; i < 2; i++)
+        dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
       await 確かめる("そのまま返ってきた", "kept");
       must((await page.locator("#kickNote").textContent()).endsWith(表.S.kept), "そのまま返ってきたのに、断りの字が前のまま");
 
