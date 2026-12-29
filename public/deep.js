@@ -598,12 +598,15 @@
   // 空中写真の見出し。言うのは、確かめられた数だけ。
   //   ⚠ 読めなかった年代を「残っていません」に入れない（掟 §1）。
   //   ⚠ 読めた分がどれも無くても、読めない年代があるうちは「残っていません」と言わない。
-  //   ⚠ 明治期の地図を読めなかったときは、「明治期から今まで」と言わない（明治期を見せていない）。
-  function 写真の見出し(f, 明治期を読めず) {
+  //   ⚠ 明治期の地図が作られていない地域（absent）と、読めなかったとき（unreachable）は、
+  //     「明治期から今まで」と言わない（明治期を見せていない。docs/adr/0109 の追記）。
+  //     地図は在るが、この点に区分が無い・読み取れない・線（堤防）のときは、地図を見せているので言う。
+  function 写真の見出し(f, 明治期の理由) {
     const eras = f?.eras ?? [];
     const 残る = eras.filter((e) => e.state === Konjaku.STATE.OK && !e.blank).length;
     const 読めず = eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
-    if (残る) return `${明治期を読めず ? "" : "明治期から今まで、"}${残る} 年代の空中写真が残っています`
+    const 明治期が無い = 明治期の理由 === "absent" || 明治期の理由 === "unreachable";
+    if (残る) return `${明治期が無い ? "" : "明治期から今まで、"}${残る} 年代の空中写真が残っています`
       + (読めず ? `。ほかの ${読めず} 年代は、いま読み込めませんでした。残っているかどうかは分かっていません` : "");
     return !eras.length || 読めず
       ? "空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません"
@@ -637,7 +640,6 @@
     // ① 明治期の地図。タイルの URL は verify.js が控えている
     const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
     const a = KonjakuLand.明治期の答え(m);
-    const 明治期を読めず = a.reason === "unreachable";
     // 画素の位置まで控えているときだけ絵を出す。
     //   資料が作られていない地域では、タイルは控えていても画素が無い（実際に踏んだ）。
     if (m?.evidence?.tile && Array.isArray(m.evidence.pixel) && m.evidence.pixel.length === 4) {
@@ -654,7 +656,7 @@
     } else {
       // 絵を出せないときも、枠は消さない。「含んでいない（404）」と「読めなかった」は別の字で言う。
       //   前は読めなかったときに枠ごと消えていて、明治期の資料が無い画面に見えた。
-      枠.push({ 絵: null, 読めず: 明治期を読めず, 年: "明治期",
+      枠.push({ 絵: null, 読めず: a.reason === "unreachable", 年: "明治期",
                 説: KonjakuAnswer.MEIJI_NONE[a.reason] ?? "" });
     }
 
@@ -679,7 +681,7 @@
 
     if (!枠.length) return;
     timeSec.hidden = false;
-    timeLead.textContent = 写真の見出し(f, 明治期を読めず);
+    timeLead.textContent = 写真の見出し(f, a.reason);
     framesEl.innerHTML = 枠.map((k) =>
       `<figure class="frame frame--none${k.読めず ? " frame--unread" : ""}">`
       + `<div class="frame__win">${k.絵 ?? (k.読めず ? 読めない窓() : "")}</div>`
