@@ -241,6 +241,7 @@
         img.decoding = "async"; img.loading = "eager"; img.alt = "";
         img.src = `${base}/${Z}/${x}/${y}.${era.ext}`;
         img.style.cssText = "position:absolute;width:256px;height:256px";
+        img.onload = img.onerror = drawEraNote;
         photoLayer.el.appendChild(img);
         photoLayer.tiles.set(k, img);
       }
@@ -248,6 +249,7 @@
       img.style.top = `${y * TILE - top}px`;
     }
     for (const [k, img] of photoLayer.tiles) if (!want.has(k)) { img.remove(); photoLayer.tiles.delete(k); }
+    drawEraNote();
   }
 
   // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。
@@ -722,19 +724,54 @@
   //   何年代の写真を見ているかは、必ず字で言う。黙って絵だけ変えない。
   function setEra(e) {
     era = e ?? null;
+    eraSince = Date.now();
+    clearTimeout(eraLateTimer);
+    if (era) eraLateTimer = setTimeout(drawEraNote, ERA_GRACE_MS);
+    // 読めなかったタイルは捨てる。draw() が作り直すので、同じ年代を押し直せば取り直せる。
+    for (const [k, img] of photoLayer.tiles)
+      if (img.complete && !img.naturalWidth) { img.remove(); photoLayer.tiles.delete(k); }
     for (const b of erasEl.querySelectorAll(".era"))
       b.setAttribute("aria-pressed", String(b.dataset.era === era?.id));
     eraNote.hidden = !era;
     eraBack.hidden = !era;
-    if (era) eraNote.textContent =
-      `${era.label}${era.sub ? `（${era.sub}）` : ""}の空中写真を出しています。`
-      + `地形分類の色は、いまの土地の話なので消しています`;
     legendEl.hidden = !!era;
     moreBtn.hidden = !!era || !moreBtn.textContent;
     if (!era) drawLegend();
     draw();
   }
   eraBack.addEventListener("click", () => setEra(null));
+
+  // 写真が届いたかどうかで、言うことを変える。1 枚も届いていないのに「出しています」と言わない。
+  //   実際に踏んだ（2026-12-27）: 年代が並んだあとに写真を塞いで押すと、
+  //   画像が全部空でも「出しています」と出た（押した時点で書き、成否を見ていなかった）。
+  //
+  //   ok      1 枚でも届いた。欠けたタイルがあっても、写真は出ている
+  //           （撮影範囲の端では、隣のタイルが無いのがふつう）
+  //   fail    全部の失敗を観測した。理由（404 か通信か）は img からは分からないので言わない
+  //   pending まだ分からない。猶予のあいだは写真について何も言わない（押すたびに光る）
+  //   late    猶予を過ぎても、まだ分からない
+  //
+  //   成否は控えず、いま敷いているタイルから毎回読む。前の年代のタイルは
+  //   drawPhoto が外しているので、遅れて返っても、いまの表示は変わらない。
+  //   色は年代を選んでいるあいだ消したまま（遅れて届いた写真に、いまの区分の色を重ねない）。
+  const ERA_GRACE_MS = 1200;   // β 版で測って決めた猶予と同じ（2026-08-18）
+  let eraSince = 0, eraLateTimer = null;
+  function photoKind() {
+    const 枚 = [...photoLayer.tiles.values()];
+    if (枚.some((img) => img.complete && img.naturalWidth > 0)) return "ok";
+    if (枚.length && 枚.every((img) => img.complete)) return "fail";
+    return Date.now() - eraSince >= ERA_GRACE_MS ? "late" : "pending";
+  }
+  function drawEraNote() {
+    if (!era) return;
+    const kind = photoKind();
+    const 写真 = kind === "ok"
+      ? `${era.label}${era.sub ? `（${era.sub}）` : ""}の空中写真を出しています`
+      : KonjakuWords.photoSay({ kind, era })?.body;
+    const 字 = (写真 ? `${写真}。` : "") + `地形分類の色は、いまの土地の話なので消しています`;
+    // 同じ字は書き直さない（地図を引くたびに呼ばれる。板は読み上げの対象）
+    if (eraNote.textContent !== 字) eraNote.textContent = 字;
+  }
 
   // この周辺について、公式資料に書かれている記録。
   //   上の 3 つと違い、これは地点の答えではない。地域の記録。

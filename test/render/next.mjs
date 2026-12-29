@@ -5724,3 +5724,165 @@ CASES.push({
     return `${読めた.length} 画面すべてで lang="ja"`;
   },
 });
+
+// ⚠ **年代を押したあと、⚠ 写真が届いたかどうかで言うことを変える**（2026-12-27）。
+//
+// ⚠ **実際に踏んだ**: ⚠ **年代が並んだあとに写真を塞いで押すと、⚠ 画像が全部空でも
+//   ⚠ 「空中写真を出しています」と出た。**⚠ **押した時点で書いていて、⚠ 成否を見ていなかった。**
+//
+// ⚠ **年代は、⚠ その地点の写真を読めたときだけ並ぶ。**⚠ **だから、⚠ 並ぶまでは本物を通し、
+//   ⚠ 押す直前に手を切り替える**（⚠ 最初から塞ぐと、⚠ 押すものが出ない）。
+// ⚠ **字を書き写さない。**⚠ **製品（`KonjakuWords.photoSay`）から借りる。**
+{
+  const 写真か = (u) => /\/xyz\/(ort_|gazo)/.test(u.href);
+  const 番地 = (u) => u.match(/xyz\/([^/]+)\/\d+\/(\d+)\/(\d+)\./).slice(1);
+  // ⚠ 1×1 の絵。⚠ **届いたことだけを作る**（⚠ 何が写っているかは見ない）
+  const 絵 = { status: 200, contentType: "image/png", body: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
+  const 届く = (route) => route.fulfill(絵);
+  const 届かない = (route) => route.abort();
+  const 開く = async (page) => {
+    const 手 = { いま: (route) => route.fallback() };
+    await page.route(写真か, (route) => 手.いま(route, 番地(route.request().url())));
+    // ⚠ **手を入れてから開き直す**（⚠ `setup` に置くと、⚠ ここから切り替えられない）
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitAnswer(page); await waitEras(page);
+    await ひらく(page);
+    // ⚠ **出た字を全部控える。**⚠ **最後の字だけ見ると、⚠ 一瞬の嘘を見逃す。**
+    await page.evaluate(() => {
+      const n = document.getElementById("eraNote");
+      globalThis.__字 = [];
+      new MutationObserver(() => { if (!n.hidden) globalThis.__字.push(n.textContent); })
+        .observe(n, { childList: true, characterData: true, subtree: true, attributes: true });
+    });
+    return 手;
+  };
+  const 押す = async (page, i) => {
+    await page.evaluate(() => { globalThis.__字 = []; });
+    await page.locator("#eras .era").nth(i).click();
+  };
+  const 読む = (page) => page.evaluate(() => {
+    const n = document.getElementById("eraNote"), c = document.querySelector("#map canvas");
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let 塗り = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) 塗り++;
+    return { 隠れ: n.hidden, 字: n.textContent, 全部: globalThis.__字, 塗り,
+      凡例: !document.getElementById("legend").hidden,
+      失敗: KonjakuWords.photoSay({ kind: "fail" }).body, まだ: KonjakuWords.photoSay({ kind: "late" }).body };
+  });
+  const 字を待つ = (page, 語, label) => page.waitForFunction(
+    (w) => { const n = document.getElementById("eraNote"); return !n.hidden && n.textContent.includes(w); },
+    語, { timeout: 15000 }).catch(async () => {
+    throw new Error(`${label}（⚠ いまの字「${(await 読む(page)).字}」）`); });
+  const 出す = "空中写真を出しています";
+  const 色の字 = "地形分類の色は、いまの土地の話なので消しています";
+  const 足す = (name, check) => CASES.push({ name, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP, check });
+
+  足す("写真が 1 枚も届かないとき、出していると言わず、押し直せば取り直す", async (page) => {
+    const 手 = await 開く(page);
+    手.いま = 届かない;
+    await 押す(page, 0);
+    const 失敗 = (await 読む(page)).失敗;
+    await 字を待つ(page, 失敗, "1 枚も届かないのに、読み込めなかったと言わない");
+    // ⚠ **猶予（1.2 秒）を過ぎても、⚠ 「まだ」に戻らない**
+    await page.waitForTimeout(1600);
+    const r = await 読む(page);
+    must(!r.全部.some((t) => t.includes(出す)), `1 枚も届いていないのに「出しています」と言った: ${r.全部.join(" → ")}`);
+    must(r.字.includes(失敗), `失敗を観測したあとに、別の字になった: ${r.字}`);
+    must(!/（undefined）|（）/.test(r.字), `知らない理由の欄が字に出ている: ${r.字}`);
+    // ⚠ **色の文と、⚠ 実際の色が合っていること**
+    must(r.字.includes(色の字) && r.塗り === 0 && !r.凡例,
+      `色の文と動きが食い違っている（塗り ${r.塗り} 画素・凡例 ${r.凡例}）: ${r.字}`);
+    手.いま = 届く;
+    await 押す(page, 0);
+    await 字を待つ(page, 出す, "同じ年代を押し直しても、取り直していない");
+    return `「${r.字}」→ 押し直すと「${(await 読む(page)).字.slice(0, 24)}…」`;
+  });
+
+  足す("写真が一部だけ届いたときは、出していると言う（真ん中が欠けても）", async (page) => {
+    const 手 = await 開く(page);
+    const [lat, lon] = TOYOSU.slice(3).split(",").map(Number);
+    const 真ん中 = await page.evaluate(([a, b]) => {
+      const t = Konjaku.tileOf(b, a, Konjaku.landformTiles.FINE); return `${t.x}/${t.y}`; }, [lat, lon]);
+    const 出た = [];
+    for (const [i, 名, 届くか] of [[0, "真ん中だけ", (k) => k === 真ん中], [1, "真ん中以外", (k) => k !== 真ん中]]) {
+      const 数 = { 届: 0, 欠: 0 };
+      手.いま = (route, [, x, y]) => {
+        const ok = 届くか(`${x}/${y}`); 数[ok ? "届" : "欠"]++;
+        return ok ? 届く(route) : route.fulfill({ status: 404, body: "" });
+      };
+      await 押す(page, i);
+      await 字を待つ(page, 出す, `${名}届いたのに、出していると言わない`);
+      await page.waitForTimeout(1600);
+      const r = await 読む(page);
+      must(数.届 > 0 && 数.欠 > 0, `一部だけ届く形を作れていない（${JSON.stringify(数)}）`);
+      must(r.字.includes(出す), `${名}届いたのに、あとから字が変わった: ${r.字}`);
+      出た.push(`${名}（届いた ${数.届}・欠けた ${数.欠}）`);
+    }
+    return 出た.join(" ／ ");
+  });
+
+  足す("写真が遅れて届くとき、届くまでは出していると言わない", async (page) => {
+    const 手 = await 開く(page);
+    const 待ち = [];
+    手.いま = (route) => { 待ち.push(route); };
+    await 押す(page, 0);
+    const 直後 = await 読む(page);
+    must(直後.字 === 色の字, `押した直後に、まだ分からない写真のことを言っている: ${直後.字}`);
+    await 字を待つ(page, 直後.まだ, "猶予を過ぎても、まだ出ていないと言わない");
+    const 前 = await 読む(page);
+    must(!前.全部.some((t) => t.includes(出す) || t.includes(前.失敗)),
+      `成否が分からないうちに言い切った: ${前.全部.join(" → ")}`);
+    must(待ち.length > 0, "写真を 1 枚も止めていない（⚠ この検査が何も見ていない）");
+    for (const r of 待ち) await 届く(r);
+    await 字を待つ(page, 出す, "遅れて届いたのに、出していると言わない");
+    return `「${前.字.slice(0, 20)}…」→ 届いたら「${出す}」（止めた ${待ち.length} 枚）`;
+  });
+
+  足す("前の年代の遅れた成否が、いまの表示を変えない", async (page) => {
+    const 手 = await 開く(page);
+    const ids = await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era));
+    let 待ち = [];
+    // ⚠ **止める年代は、⚠ 毎回変える**（⚠ 一度届いた絵はブラウザが持っていて、⚠ 取りに行かない）
+    const 前を止める = (i, 次) => { 待ち = []; 手.いま = (route, [id]) => id === ids[i] ? void 待ち.push(route) : 次(route); };
+    const 放す = async (どう) => {
+      must(待ち.length > 0, "前の年代を 1 枚も止めていない（⚠ この検査が何も見ていない）");
+      for (const r of 待ち) await どう(r).catch(() => {});
+      await page.waitForTimeout(500);
+    };
+    // ① 前が遅れて届く ／ いまは失敗
+    前を止める(0, 届かない);
+    await 押す(page, 0); await 押す(page, 1);
+    const 失敗 = (await 読む(page)).失敗;
+    await 字を待つ(page, 失敗, "いまの年代の失敗を言わない");
+    await 放す(届く);
+    let r = await 読む(page);
+    must(r.字.includes(失敗) && !r.全部.some((t) => t.includes(出す)), `前の年代が届いて、いまの字が変わった: ${r.字}`);
+    // ② 前が遅れて失敗する ／ いまは届いている
+    前を止める(2, 届く);
+    await 押す(page, 2); await 押す(page, 3);
+    await 字を待つ(page, 出す, "いまの年代が届いたのに言わない");
+    await 放す(届かない);
+    r = await 読む(page);
+    must(r.字.includes(出す), `前の年代の失敗で、いまの字が変わった: ${r.字}`);
+    // ③ 地図に戻したあとに届く（⚠ 猶予の時計も一緒に止まること）
+    前を止める(4, 届く);
+    await 押す(page, 4);
+    await page.locator("#eraBack").click();
+    await 放す(届く);
+    await page.waitForTimeout(1300);
+    r = await 読む(page);
+    must(r.隠れ && r.塗り > 0 && r.凡例, `地図に戻したのに、前の年代が表示を変えた（${JSON.stringify({ ...r, 全部: 0 })}）`);
+    // ④ 地図を動かして閉じたあとに届く
+    前を止める(5, 届く);
+    await 押す(page, 5);
+    const y = await page.evaluate(() => Math.round((document.getElementById("bar").getBoundingClientRect().bottom
+      + document.getElementById("card").getBoundingClientRect().top) / 2));
+    await page.mouse.move(100, y); await page.mouse.down();
+    await page.mouse.move(60, y, { steps: 4 }); await page.mouse.up();
+    await 待つ(page, () => document.getElementById("eraNote").hidden, "動かしたあとに写真が閉じること");
+    await 放す(届く);
+    r = await 読む(page);
+    must(r.隠れ, `地図を動かしたのに、前の年代の字が出た: ${r.字}`);
+    return "届く・失敗・地図に戻す・動かす の 4 通りとも、いまの表示のまま";
+  });
+}
