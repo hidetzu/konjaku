@@ -651,7 +651,7 @@ else {
         fails.push("deep.js が出典ラベルを描いていない");
       // ⚠ **「言えないとき」の字を、⚠ 自前で持たない。**
       //   ⚠ **2026-08-31 に踏んだ**: ⚠ **トップだけ言い直したら、⚠ deep.js が古い字のまま残った。**
-      for (const 字 of [...Object.values(A.MEIJI_NONE), A.COARSE_NOTE])
+      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.MEIJI_DRAWN), A.COARSE_NOTE])
         if (DEEP.includes(字)) fails.push(`deep.js が answer.js の字を書き写している: ${字}`);
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(DEEP))
         fails.push("deep.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");

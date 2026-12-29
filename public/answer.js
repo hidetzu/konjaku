@@ -73,6 +73,12 @@
   const MEIJI_NONE = Object.fromEntries(
     Object.keys(MEIJI_NONE_PARTS).map((k) => [k, meijiNone(k)]));
 
+  // 線で描かれたもの（land.js の kind: "structure"）を、描かれていると言う字
+  //   （2026-12-30。Owner が決めた字。docs/adr/0109 の追記）。
+  //   地図は読めていて、そこに描かれている。「区分はありません」とも「○○ でした」とも言わない。
+  //   ⚠ 土地の区分は推定しない。線の種類ごとに持つ（凡例で線型なのは、いまは堤防だけ）。
+  const MEIJI_DRAWN = { 堤防: "この地図では、この場所に堤防が描かれています" };
+
   // 詳細版が整備されていない土地では、広い区分で答えている（hidetzu/konjaku#495）。
   //   「整備されていないため」から書き始めない（CLAUDE.md §4-1）。
   //   実測（2026-09-06・利用者役 3 名。実在の利用者ではない）:
@@ -347,6 +353,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, meijiNone, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
