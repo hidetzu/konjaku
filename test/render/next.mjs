@@ -3997,12 +3997,24 @@ const 計測を捕まえる = async (page, 送った = []) => {
   return 送った;
 };
 
-for (const [名, path, 待つの, 要る] of [
+// 保存した場所を n 件置いてから開く（形は `saved.js` が読むものと同じ）。
+const 控えを置く = (page, n) => page.addInitScript((n) => {
+  localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(Array.from({ length: n }, (_, i) => ({
+    lat: 35.65531 + i * 0.01234, lon: 139.79672 + i * 0.01234,
+    name: "東京都江東区豊洲", value: "埋立地", at: 1756400000000 + i * 86400000,
+  }))));
+}, n);
+
+for (const [名, path, 待つの, 要る, 控え = null] of [
   ["このサイトについて", "/about", null, { event_type: "page_load", page: "about", entry_point: null }],
   // ⚠ **深掘りも `page_load`**（2026-09-08。`docs/adr/0104`）。
   //   ⚠ **名前は消したが、⚠ 情報は消していない。**
   //   ⚠ **共有リンクで開かれたことは `entry_point`（link）が持つ。**⚠ **ここで固定する。**
   ["深掘り", `/deep?${TOYOSU}`, null, { event_type: "page_load", page: "deep", entry_point: "link" }],
+  // **一覧は、0 件と 1 件以上の両方で見る。**通る道が違う。
+  //   1 件以上のとき、計測の手前で抜けていて 1 本も飛んでいなかった（`docs/adr/0102` の追記）。
+  ["保存 0 件の一覧", "/saved", null, { event_type: "page_load", page: "saved", entry_point: null }, 0],
+  ["保存 2 件の一覧", "/saved", null, { event_type: "page_load", page: "saved", entry_point: null }, 2],
 ]) {
   // ⚠ **開く前に控え始め、⚠ 1 回しか開かない**（2026-09-07）。
   //   ⚠ **前は「走者が開く → 控え始める → もう一度開く」だった。**
@@ -4017,14 +4029,24 @@ for (const [名, path, 待つの, 要る] of [
   CASES.push({
     name: `${名}を開くと、⚠ 計測が 1 本だけ飛ぶ`,
     path, origin: NEXT_BASE, viewport: SP,
-    setup: async (page) => { 送った.length = 0; await 計測を捕まえる(page, 送った); },
+    setup: async (page) => {
+      送った.length = 0; await 計測を捕まえる(page, 送った);
+      if (控え !== null) await 控えを置く(page, 控え);
+    },
     async check(page) {
       await page.waitForTimeout(待つの ?? 4000);
+      // 置いた件数が並んでいること（並んでいないと、0 件の道を 2 回見ただけになる）
+      if (控え !== null) {
+        const 行 = await page.locator("#listItems .list__a").count();
+        must(行 === 控え, `一覧に ${行} 件（${控え} 件のはず）`);
+      }
       const 該当 = 送った.filter((b) => b && b.event_type === 要る.event_type);
       must(該当.length === 1,
         `${要る.event_type} が ${該当.length} 本（⚠ 1 本のはず）: ${JSON.stringify(送った)}`);
       const b = 該当[0];
       must(b.metadata?.page === 要る.page, `画面の名前が違う: ${JSON.stringify(b.metadata)}`);
+      // 画面の名前のほかに、何も添えていないこと（保存の件数や場所を載せない）
+      must(Object.keys(b.metadata).join() === "page", `画面の名前以外も送っている: ${JSON.stringify(b.metadata)}`);
       // ⚠ **入口は、⚠ 「共有リンクで開かれたか」を持つ唯一の記録**（`docs/adr/0104`）。
       //   ⚠ **`deep_accessed` を落とすとき、⚠ ここが消えていないことが条件だった。**
       must(b.entry_point === 要る.entry_point,
