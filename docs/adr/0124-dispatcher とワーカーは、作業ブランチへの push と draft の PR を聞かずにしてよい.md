@@ -48,3 +48,12 @@ draft を外すこと
 - Loop Controller の例外（`git.md` の例外 1）はそのまま
 - `.claude/rules/roles.md` は変えていない（Dispatcher は決まりを変えない。共有の決まりを変えるのは PM だけ）。
   ⚠ **決まりの PR は、その例外として、Owner が今回に限り dispatcher のワーカーに書かせた**
+
+## 追記（2026-12-30）: `pr-open.sh` は、draft で PR を作るようになった
+
+上の「入らないもの」に「`pr-open.sh` が作る PR は draft ではない」とあるのは、決めた日の記録。
+2026-12-30 の変更（hidetzu/konjaku#576）で、新しい PR は draft で作るようになった。
+`--update` は、相手の PR が draft でなければ、push せずに止まる。
+
+**決めたことは変わっていない。**`allow` に無ければ、道具を通してもそのつど聞く。
+draft でない PR の作成とそのブランチへの push、draft を外すこと、マージは、いまもこの例外に入らない。
