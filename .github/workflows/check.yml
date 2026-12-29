@@ -9,7 +9,12 @@ on:
     #
     # ⚠ **PR で `render-scope.mjs` が絞ったぶんは、⚠ この push で取り戻す**（下の render-plan）。
     #   ⚠ **外部リンク（全部）も、⚠ PR では走らない。**⚠ ここしか見る機会が無い。
-    branches: [main]
+    #
+    # いまは `feat/map-redesign`（スマホの地図の組み直しをまとめる枝）を足してある（2026-12-30）。
+    #   取り込んだあとの検査を走らせるためで、本番には出ない（下の deploy は main への push だけ）。
+    #   枝は 1 回で終え、使い回さない。**枝を片づけるときに、`branches: [main]` へ戻し、この段も消す。**
+    #   戻し忘れても検査は落ちない（`docs/adr/0082`「人が確かめること」）。
+    branches: [main, feat/map-redesign]
   # 外部サイトのURLは自分たちの都合と関係なく消えるので、定期的にも見る
   schedule:
     - cron: "0 0 * * 1"
