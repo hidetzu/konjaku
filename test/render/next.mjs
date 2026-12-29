@@ -2034,6 +2034,42 @@ CASES.push({
   });
 }
 
+// 「なぜこうなった」で、人の手が入った地形を読めないとき、自然の地形だけを黙って出さない（掟 §1）。
+//   実際に黙っていた（2026-12-29）。盛土の説明が消えるだけで、手が入っていない土地と見分けられなかった。
+//   ⚠ 「無い」（404・その点に面が無い）ときは、読めなかったと言わない。
+{
+  const 人工 = /\/xyz\/experimental_landformclassification2\//;
+  const 読めなかった = /盛土・埋立・切土のデータは、いま読み込めませんでした。.*まだ分かっていません/;
+  for (const [名, する, 盛土, 言う] of [
+    ["を読めて、区分がある", null, true, false],
+    ["を、通信が落ちて読めない", (r) => r.abort(), false, true],
+    ["を、500 で読めない", (r) => r.fulfill({ status: 500, body: "" }), false, true],
+    ["の資料が無い（404）", (r) => r.fulfill({ status: 404, body: "" }), false, false],
+    ["を読めて、この点に区分が無い", (r) => r.fulfill({ status: 200, contentType: "application/json",
+      body: '{"type":"FeatureCollection","features":[]}' }), false, false],
+  ]) CASES.push({
+    name: `深掘りの「なぜこうなった」: 人の手が入った地形${名}`,
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: async (page) => { if (する) await page.route(人工, する); },
+    async check(page) {
+      await 待つ(page, () => document.querySelector("#why .elev"), "なぜこうなった");
+      const r = await page.evaluate(() => ({
+        頭: document.getElementById("gloss").textContent.trim(),
+        区分: document.getElementById("term").textContent.trim(),
+        見出し: [...document.querySelectorAll("#why .why__k")].map((e) => e.textContent.trim()),
+        字: document.getElementById("why").innerText,
+      }));
+      must(r.区分 === "国土地理院の区分：旧水部" && r.見出し.includes("この土地の成り立ち"),
+        `読めている自然の地形まで変わった: ${JSON.stringify(r)}`);
+      must(r.見出し.some((k) => k.startsWith("人の手が入っている")) === 盛土,
+        `人の手が入った地形の説明が、${盛土 ? "出ていない" : "出ている"}: ${JSON.stringify(r.見出し)}`);
+      must(読めなかった.test(r.字) === 言う,
+        言う ? `読めなかったことを黙っている: ${JSON.stringify(r.見出し)}` : `読めたか無いのに、読めなかったと言っている: ${r.字}`);
+      return `${r.見出し.join(" ／ ")}${言う ? " ／ 読めなかったと言う" : ""}`;
+    },
+  });
+}
+
 CASES.push({
   // ⚠ **端末をまたぐ流れ**（`docs/adr/0048` の 3）。⚠ **サーバに置かない。**
   //   ⚠ **スマホで保存 → リンクを作る → 別の端末で開く → 足す**、を通しで見る。

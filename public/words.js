@@ -99,6 +99,12 @@
   // ⚠ **読めていないものを「読んだ値」と言わない**（掟の一行目）
   const UNREAD = "読み込めませんでした";
 
+  // 人の手が入った地形（盛土・埋立・切土）だけを読めなかったとき。
+  //   黙ると、読めなかったのか、手が入っていないのかを見分けられない（掟 §1）。
+  //   ⚠ 自然の地形は読めている。「地形分類を読めなかった」とは言わない。
+  const ARTIFICIAL_UNREAD = "盛土・埋立・切土のデータは、いま読み込めませんでした。"
+    + "この土地に手が入っているかどうかは、まだ分かっていません。";
+
   // ⚠ **状態を渡す。呼ぶ側で字を組み立てない。**
   //   ⚠ 知らない鍵のときは**何も出さない**。⚠ **内部の鍵を画面に漏らさない**し、
   //     ⚠ **読んだとも推定したとも言わない**（どちらも嘘になりうる）。
@@ -424,7 +430,7 @@
     return m ? `’${m[1]}` : s;
   };
 
-  g.KonjakuWords = { S, meiji, meijiBadge, GROUP, groupTitle, METHOD, EDGE, UNREAD, method, shareMiss, noPlace,
+  g.KonjakuWords = { S, meiji, meijiBadge, GROUP, groupTitle, METHOD, EDGE, UNREAD, ARTIFICIAL_UNREAD, method, shareMiss, noPlace,
                      PRIVACY_SHORT, PRIVACY_LEAD, photoSay,
                      whyLabel, canWithoutBuildings, BLD_SOON, LAYER_TITLE, layerTitle, MEIJI_NOT_PHOTO, ground1Lines, ground1Names, ground1Text,
                      GROUND_GLOSS, groundGloss, ground1Speech, eraTick };
