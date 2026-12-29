@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Push a commit and open a DRAFT PR (a worker from its own worktree, or the dispatcher from its own).
+# Push a commit and open a DRAFT PR (from your own working clone).
 #
 #   pr-open.sh <sha> <branch> <issue> [--base B] [--title T] [--label L]... --body <file> [--dry-run]
 #   pr-open.sh <sha> <branch> <issue> --update [--base B] [--dry-run]
