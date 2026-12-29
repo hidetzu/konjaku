@@ -182,9 +182,9 @@
     if (inflight.has(id)) return inflight.get(id);
     const p = (async () => {
       const a = await g.Konjaku.swaleArea(bounds, z);
-      // ⚠ **1 枚も読めていない回は控えない**（掟: 取得できなかった ≠ 存在しなかった）。
-      //   ⚠ 控えると、一度つながらなかった範囲がその先ずっと「読めない範囲」になる。
-      if (a && a.tiles && a.tiles.ok > 0) write(id, "summary", areaSummary(a));
+      // ⚠ **読めないタイルが 1 枚でもある回は控えない**（掟: 取得できなかった ≠ 存在しなかった）。
+      //   ⚠ 控えると、一度つながらなかった範囲がその先ずっと「読めない範囲」や、欠けたままの数になる。
+      if (a && a.tiles && a.tiles.ok > 0 && !a.tiles.unreachable) write(id, "summary", areaSummary(a));
       return a;
     })().finally(() => inflight.delete(id));
     inflight.set(id, p);
