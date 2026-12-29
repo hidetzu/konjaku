@@ -20,7 +20,9 @@ time, and whenever unsure.**
 - ⚠ **Never push to the default branch directly.**
 - ⚠ **Merge permission covers the one head SHA it was given** ([`rules/git.md`](../../rules/git.md)). ⚠ **Any new
   commit voids it.**
-- ⚠ **Never merge on CI that is red or pending.** No checks at all is reported, not counted as green.
+- ⚠ **Never merge on CI that is red or pending.** ⚠ **No checks at all, or only skipped ones, stops too.**
+- ⚠ **A PR is opened as a draft.** ⚠ **Only `pr-merge.sh` takes it out of draft, right before the merge.** Do not type `gh pr ready` by hand.
+- ⚠ **A branch is deleted only by `gh pr merge --delete-branch`.** ⚠ **If it is still there afterwards, it is reported, not removed another way.**
 
 ## 1. Receive: the worker's PR
 
@@ -40,6 +42,7 @@ refusal).
 - It fetches, then stops if the remote already has `<branch>` (and says `--update` or `-v2`), and runs `git merge-tree` against
   `origin/<default>` and stops on a conflict.
 - Labels come from the issue minus `status:*`. The title is Conventional Commits; the default is the commit's subject.
+- The PR is a draft.
 - It ends with `PR #M  head <40-hex sha>`. ⚠ **That sha is what the merge uses.**
 
 ## 1b. After "fix"
@@ -51,7 +54,7 @@ The worker adds commits on top of the head (no rebase) and runs:
 ```
 
 If the remote tip is an ancestor of the new sha, it fast-forwards and opens no PR; ⚠ it looks for an open PR first and does
-not push if there is none. If it is not an ancestor (a rebase), it stops: use `<branch>-v2`, close the old PR. Ask the reviewer
+not push if there is none, or if that PR is not a draft (pushing there needs its own permission, `rules/git.md`). If it is not an ancestor (a rebase), it stops: use `<branch>-v2`, close the old PR. Ask the reviewer
 again with the new head's SHA.
 
 ## 2. Merge
@@ -63,18 +66,24 @@ again with the new head's SHA.
 ⚠ **Who may merge is `MERGE_AUTHORITY` in `.claude/roles.conf`** (`rules/roles.md`, "Who may merge"). It stops, changing
 nothing, unless:
 
-- `owner`: `--owner-approved` names the head SHA the owner approved in this run. ⚠ **A statement, not proof; the wall is the match with the head.**
-- `dispatcher`: the last `review:` line on the PR is `merge-ok` for exactly this head, or `merge-ok-after-fix` for an ancestor of it
-  (then the diff since is printed; ⚠ **look that it stayed inside the fix**). `fix` or no verdict stops it.
-- either: the PR is OPEN and targets the default branch; the head equals what was passed; CI is entirely green; this worktree is on its own branch,
-  clean, and can fast-forward; `--worker-worktree` is a worktree whose HEAD is this PR's head.
+- always: the last `review:` line on the PR is `merge-ok` for exactly this head. `fix`, `merge-ok-after-fix`, a line in another
+  shape, or none stops it. ⚠ **The script reads a comment, which shows the shape and not who wrote it: confirm the verdict with
+  the reviewer directly.**
+- `owner`: also, `--owner-approved` names the head SHA the owner approved in this run. ⚠ **A statement, not proof; the wall is the match with the head.**
+- `dispatcher`: the verdict is the gate, and the owner is not asked.
+- always: the PR is OPEN and targets the default branch; the head equals what was passed; CI ran and is entirely green; no other
+  open PR targets its branch (it would be closed); this clone or worktree is clean and has no commit that is not on
+  `origin/<default>` (detached is fine; ⚠ **not on the PR's own commit**); `--worker-worktree` is a worktree whose HEAD is this
+  PR's head (⚠ a worktree of this repository, not a separate clone).
 
-Then, in order: `gh pr merge --squash --match-head-commit`; confirm MERGED (else stop, keeping the branch); delete the remote branch
-(if GitHub did not); `git fetch --prune`; fast-forward this worktree; remove the worker's worktree after checking it (changes
+Then, in order: `gh pr ready` if it is a draft; `gh pr merge --squash --match-head-commit --delete-branch`; confirm MERGED (else put
+the draft back and stop); `git fetch --prune`; look whether the remote branch is gone; move this checkout to `origin/<default>`
+(fast-forward on a branch, detached otherwise); remove the worker's worktree after checking it (changes
 remaining, a live lock held by a process other than this session, or a process running inside it all keep it); delete the
 local branch only if its tip is the PR's head; `claim.sh release N`.
 
 Whatever fails after the merge does not stop the rest. What is left is listed at the end, exit 1. If the worker was still
 running, rerun later with the same PR and sha and only `--worker-worktree`.
 
-⚠ **Stopped before the merge: carry on by hand from the message** (nothing before it changed).
+⚠ **Stopped before the merge: nothing changed. Deal with what the message says and run it again.** ⚠ **Do not merge by hand around a
+refusal.** If it says the state could not be read, look at the PR first: it may be merged, or out of draft.

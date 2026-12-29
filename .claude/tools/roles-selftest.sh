@@ -24,16 +24,40 @@ CASES=(
   pr-open-refuses-an-existing-remote-branch
   pr-open-dry-run-pushes-nothing
   pr-update-refuses-a-rebased-head
-  merge-owner-needs-approval
-  merge-owner-refuses-a-different-sha
-  merge-owner-allows-the-same-sha
+  pr-update-moves-a-draft
+  pr-update-refuses-a-pr-that-is-not-a-draft
+  pr-open-creates-a-draft
+  merge-allows-verdict-and-approval-on-the-head
+  merge-dry-run-changes-nothing
+  merge-refuses-without-a-verdict
+  merge-refuses-a-verdict-for-another-sha
+  merge-refuses-fix
+  merge-refuses-merge-ok-after-fix
+  merge-refuses-merge-ok-after-fix-from-before-the-head
+  merge-refuses-an-unreadable-last-verdict
+  merge-needs-the-owners-approval
+  merge-refuses-an-approval-of-another-sha
+  merge-refuses-a-moved-head
+  merge-refuses-no-ci
+  merge-refuses-only-skipped-ci
+  merge-allows-a-skipped-check-beside-a-green-one
   merge-refuses-red-ci
   merge-refuses-pending-ci
-  merge-dispatcher-needs-a-verdict
-  merge-dispatcher-refuses-fix
-  merge-dispatcher-refuses-a-verdict-for-another-sha
+  merge-refuses-cancelled-ci
+  merge-refuses-when-another-pr-targets-the-branch
+  merge-dispatcher-still-needs-merge-ok
+  merge-dispatcher-refuses-merge-ok-after-fix
   merge-dispatcher-allows-merge-ok-for-the-head
-  merge-refuses-a-moved-head
+  merge-refuses-from-the-prs-own-commit
+  merge-from-a-detached-clone
+  merge-from-a-branch
+  merge-takes-out-of-draft-only-after-the-checks
+  merge-deletes-the-branch-through-gh-only
+  merge-reports-a-branch-that-is-left
+  merge-puts-the-draft-back-when-the-merge-fails
+  merge-puts-the-draft-back-when-interrupted
+  merge-tidies-when-gh-fails-after-merging
+  merge-says-unknown-when-the-state-is-unreadable
   overlap-names-a-worker-touching-the-file
   overlap-says-none-for-an-untouched-file
   leftovers-lists-a-process-in-the-worktree
@@ -68,20 +92,42 @@ case "$1 $2" in
     jq --arg b "$body" '.comments += [{"body":$b,"createdAt":"now"}]' "$FX/issue.json" > "$FX/i.tmp" && mv "$FX/i.tmp" "$FX/issue.json" ;;
   "label list") echo "status:in-progress" ;;
   "label create") ;;
-  "pr list") if [[ -f $FX/pr_list.json ]]; then show "$FX/pr_list.json"; else echo '[]' | { [[ -n $jqarg ]] && jq -r "$jqarg" || cat; }; fi ;;
-  "pr view") show "$FX/pr.json" ;;
-  "pr merge") echo "MERGE $*" >> "$FX/merge.log"; jq '.state="MERGED"' "$FX/pr.json" > "$FX/p.tmp" && mv "$FX/p.tmp" "$FX/pr.json" ;;
+  "pr list") f=$FX/pr_list.json; [[ " $* " == *" --base "* ]] && f=$FX/pr_stacked.json
+    if [[ -f $f ]]; then show "$f"; else echo '[]' | { [[ -n $jqarg ]] && jq -r "$jqarg" || cat; }; fi ;;
+  "pr view") [[ ! -f $FX/unreadable ]] || exit 1; show "$FX/pr.json" ;;
+  "pr merge") # $FX/mode: "" merges; fail = refused, still OPEN; late = merged, then gh fails; keep = the branch stays; lost = no answer; term = the caller is stopped
+    mode=$(cat "$FX/mode" 2> /dev/null)
+    [[ " $* " == *" --match-head-commit $(jq -r .headRefOid "$FX/pr.json") "* ]] || { echo "head mismatch" >&2; exit 1; }
+    [[ $mode != fail ]] || exit 1
+    [[ $mode != term ]] || { kill -TERM "$PPID"; exit 1; }
+    [[ $mode != lost ]] || { touch "$FX/unreadable"; exit 1; }
+    export GIT_DIR=$FX/../origin.git
+    git update-ref refs/heads/main "$(git commit-tree 'main^{tree}' -p main -m merged)"
+    [[ " $* " != *" --delete-branch "* || $mode == keep ]] || git update-ref -d "refs/heads/$(jq -r .headRefName "$FX/pr.json")"
+    jq '.state="MERGED"' "$FX/pr.json" > "$FX/p.tmp" && mv "$FX/p.tmp" "$FX/pr.json"
+    [[ $mode != late ]] || exit 1 ;;
   "pr create") echo "CREATE $*" >> "$FX/create.log"; echo "https://example.invalid/o/r/pull/9" ;;
+  "pr ready") if [[ " $* " == *" --undo "* ]]; then d=true; else d=false; fi
+    jq --argjson d $d '.isDraft=$d' "$FX/pr.json" > "$FX/p.tmp" && mv "$FX/p.tmp" "$FX/pr.json" ;;
   *) echo "stand-in gh: unhandled: $*" >&2; exit 99 ;;
 esac
 GH
 chmod +x "$T/bin/gh"
 export FAKE_GH_FX=$FX PATH="$T/bin:$PATH"
+# ⚠ Stop unless the stand-in is what runs and origin is the throwaway one. Looked at before every case, not once.
+# ⚠ Should a real gh or a real remote be reached all the same, it has no host, no login and no network protocol to use.
+export GH_HOST=example.invalid GH_CONFIG_DIR=$T/no-gh GH_TOKEN=none GIT_ALLOW_PROTOCOL=file
+sealed() {
+  [[ $(bash -c 'command -v gh') == "$T/bin/gh" ]] || { echo "roles-selftest: gh is not the stand-in. Stopping" >&2; exit 2; }
+  [[ -z ${1-} || $(git remote get-url --push origin) == "$T/origin.git" ]] || { echo "roles-selftest: origin is not the throwaway one. Stopping" >&2; exit 2; }
+}
+sealed
 
 # ── a throwaway repository: bare origin + a clone that carries this repository's scripts ──
 git init -q --bare -b main "$T/origin.git"
 git clone -q "$T/origin.git" "$T/w" 2> /dev/null
 cd "$T/w" || exit 2
+sealed origin
 git checkout -q -b main
 mkdir -p .claude/skills .claude
 cp -r "$root/.claude/skills/issue-claim" "$root/.claude/skills/dispatch" "$root/.claude/skills/pr-handoff" .claude/skills/
@@ -101,7 +147,7 @@ SHA=1111111111111111111111111111111111111111
 OTHER=2222222222222222222222222222222222222222
 pr_json() { # state, comments-json, checks-json, oid
   jq -n --arg s "${1:-OPEN}" --argjson c "${2:-[]}" --argjson k "${3:-[]}" --arg o "${4:-$SHA}" \
-    '{state:$s,headRefName:"feat/5-x",headRefOid:$o,baseRefName:"main",comments:$c,statusCheckRollup:$k}' > "$FX/pr.json"; }
+    '{state:$s,headRefName:"feat/5-x",headRefOid:$o,baseRefName:"main",isDraft:true,url:"https://example.invalid/o/r/pull/5",comments:$c,statusCheckRollup:$k}' > "$FX/pr.json"; }
 GREEN='[{"name":"ci","status":"COMPLETED","conclusion":"SUCCESS"}]'
 RED='[{"name":"ci","status":"COMPLETED","conclusion":"FAILURE"}]'
 PEND='[{"name":"ci","status":"IN_PROGRESS","conclusion":""}]'
@@ -117,12 +163,16 @@ pass=0 fail=0 n=0
 #                   a refusal case that passes for the wrong reason is worth nothing (it did, once, while writing this).
 expect() {
   local name=$1 want=$2; shift 2; n=$((n+1))
+  sealed origin
   local out rc ok=0; out=$("$@" 2>&1); rc=$?
   if [[ $want == 0 ]]; then ((rc==0)) && ok=1
   else ((rc==1)) && grep -qiE -- "${want#refuse:}" <<< "$out" && ok=1; fi
   if ((ok)); then pass=$((pass+1)); printf '  \033[32mok\033[0m   %s\n' "$name"
   else fail=$((fail+1)); printf '  \033[31mFAIL\033[0m %s (exit %s, wanted %s)\n' "$name" "$rc" "$want"; sed 's/^/        /' <<< "$out" | head -8; fi
 }
+
+# seen <case> <command...>   the command, run on what the case before left behind, must succeed
+seen() { expect "$1" 0 "${@:2}"; }
 
 # ── claim ──
 issue_free
@@ -153,31 +203,105 @@ git push -q origin "$C1:refs/heads/feat/9-y"
 git reset -q --hard HEAD~1; echo rebased >> g.txt; git commit -q -am "feat: rebased"; C2=$(git rev-parse HEAD)
 expect pr-update-refuses-a-rebased-head "refuse:was rebased" "$OPEN" "$C2" feat/9-y 9 --update --dry-run
 git reset -q --hard "$C1"
+echo more >> f.txt; git commit -q -am "feat: more"; C3=$(git rev-parse HEAD)
+echo '[{"number":9,"isDraft":false}]' > "$FX/pr_list.json"
+expect pr-update-refuses-a-pr-that-is-not-a-draft "refuse:is not a draft" "$OPEN" "$C3" feat/9-y 9 --update
+echo '[{"number":9,"isDraft":true}]' > "$FX/pr_list.json"
+expect pr-update-moves-a-draft 0 "$OPEN" "$C3" feat/9-y 9 --update
+"$OPEN" "$C3" feat/8-z 8 --body "$T/good.md" > /dev/null 2>&1
+seen pr-open-creates-a-draft grep -q -- '^CREATE pr create .*--draft' "$FX/create.log"
 
 # ── pr-merge ──
 # ⚠ The merging worktree must be clean and fast-forwardable (the script checks, and refuses otherwise).
 git reset -q --hard origin/main
 conf owner; issue_free
+OK=$(verdict merge-ok "$SHA")
+CANCEL='[{"name":"ci","status":"COMPLETED","conclusion":"SUCCESS"},{"name":"e2e","status":"COMPLETED","conclusion":"CANCELLED"}]'
+SKIP='[{"name":"ci","status":"COMPLETED","conclusion":"SKIPPED"}]'
+MIXED='[{"name":"ci","status":"COMPLETED","conclusion":"SUCCESS"},{"name":"e2e","status":"COMPLETED","conclusion":"SKIPPED"}]'
+try() { "$MERGE" 5 "$SHA" --owner-approved "$SHA" "$@"; }
+: > "$FX/gh.log"
+
+# ⚠ Each refusal below is this allowed case with one thing changed.
+pr_json OPEN "$OK" "$GREEN"
+expect merge-allows-verdict-and-approval-on-the-head 0 try --dry-run
+seen merge-dry-run-changes-nothing bash -c "! grep -qE '^gh pr (ready|merge)' '$FX/gh.log'"
 pr_json OPEN '[]' "$GREEN"
-expect merge-owner-needs-approval "refuse:pass --owner-approved" "$MERGE" 5 "$SHA" --dry-run
-expect merge-owner-refuses-a-different-sha "refuse:owner approved" "$MERGE" 5 "$SHA" --owner-approved "$OTHER" --dry-run
-expect merge-owner-allows-the-same-sha 0 "$MERGE" 5 "$SHA" --owner-approved "$SHA" --dry-run
-pr_json OPEN '[]' "$RED"
-expect merge-refuses-red-ci "refuse:not entirely green" "$MERGE" 5 "$SHA" --owner-approved "$SHA" --dry-run
-pr_json OPEN '[]' "$PEND"
-expect merge-refuses-pending-ci "refuse:not entirely green" "$MERGE" 5 "$SHA" --owner-approved "$SHA" --dry-run
-pr_json OPEN '[]' "$GREEN"
-expect merge-refuses-a-moved-head "refuse:head is" "$MERGE" 5 "$OTHER" --owner-approved "$OTHER" --dry-run
+expect merge-refuses-without-a-verdict "refuse:no reviewer verdict" try --dry-run
+pr_json OPEN "$(verdict merge-ok "$OTHER")" "$GREEN"
+expect merge-refuses-a-verdict-for-another-sha "refuse:merge-ok was for" try --dry-run
+pr_json OPEN "$(verdict fix "$SHA")" "$GREEN"
+expect merge-refuses-fix "refuse:last verdict is fix" try --dry-run
+pr_json OPEN "$(verdict merge-ok-after-fix "$SHA")" "$GREEN"
+expect merge-refuses-merge-ok-after-fix "refuse:only merge-ok merges" try --dry-run
+# The fix was added on top of the commit that got the conditional verdict: real commits, so ancestry can be looked up.
+B0=$(git rev-parse origin/main); B1=$(git commit-tree "$B0^{tree}" -p "$B0" -m fix)
+git push -q origin "$B1:refs/heads/feat/5-x"
+pr_json OPEN "$(verdict merge-ok-after-fix "$B0")" "$GREEN" "$B1"
+expect merge-refuses-merge-ok-after-fix-from-before-the-head "refuse:only merge-ok merges" "$MERGE" 5 "$B1" --owner-approved "$B1" --dry-run
+pr_json OPEN "$(jq -n --argjson a "$OK" '$a + [{body:"review: fix, see below"}]')" "$GREEN"
+expect merge-refuses-an-unreadable-last-verdict "refuse:not in the verdict's shape" try --dry-run
+pr_json OPEN "$OK" "$GREEN"
+expect merge-needs-the-owners-approval "refuse:pass --owner-approved" "$MERGE" 5 "$SHA" --dry-run
+expect merge-refuses-an-approval-of-another-sha "refuse:owner approved" "$MERGE" 5 "$SHA" --owner-approved "$OTHER" --dry-run
+expect merge-refuses-a-moved-head "refuse:head is" "$MERGE" 5 "$OTHER" --owner-approved "$SHA" --dry-run
+pr_json OPEN "$OK" '[]'
+expect merge-refuses-no-ci "refuse:no checks at all" try --dry-run
+pr_json OPEN "$OK" "$SKIP"
+expect merge-refuses-only-skipped-ci "refuse:was skipped" try --dry-run
+pr_json OPEN "$OK" "$MIXED"
+expect merge-allows-a-skipped-check-beside-a-green-one 0 try --dry-run
+pr_json OPEN "$OK" "$RED"
+expect merge-refuses-red-ci "refuse:not entirely green" try --dry-run
+pr_json OPEN "$OK" "$PEND"
+expect merge-refuses-pending-ci "refuse:not entirely green" try --dry-run
+pr_json OPEN "$OK" "$CANCEL"
+expect merge-refuses-cancelled-ci "refuse:not entirely green" try --dry-run
+pr_json OPEN "$OK" "$GREEN"
+echo '[{"number":6}]' > "$FX/pr_stacked.json"
+expect merge-refuses-when-another-pr-targets-the-branch "refuse:open PR.s. target" try --dry-run
+mv "$FX/pr_stacked.json" "$FX/unused.json"
+
 conf dispatcher
 pr_json OPEN '[]' "$GREEN"
-expect merge-dispatcher-needs-a-verdict "refuse:no reviewer verdict" "$MERGE" 5 "$SHA" --dry-run
-pr_json OPEN "$(verdict fix "$SHA")" "$GREEN"
-expect merge-dispatcher-refuses-fix "refuse:last verdict is fix" "$MERGE" 5 "$SHA" --dry-run
-pr_json OPEN "$(verdict merge-ok "$OTHER")" "$GREEN"
-expect merge-dispatcher-refuses-a-verdict-for-another-sha "refuse:merge-ok was for" "$MERGE" 5 "$SHA" --dry-run
-pr_json OPEN "$(verdict merge-ok "$SHA")" "$GREEN"
+expect merge-dispatcher-still-needs-merge-ok "refuse:no reviewer verdict" "$MERGE" 5 "$SHA" --dry-run
+pr_json OPEN "$(verdict merge-ok-after-fix "$SHA")" "$GREEN"
+expect merge-dispatcher-refuses-merge-ok-after-fix "refuse:only merge-ok merges" "$MERGE" 5 "$SHA" --dry-run
+pr_json OPEN "$OK" "$GREEN"
 expect merge-dispatcher-allows-merge-ok-for-the-head 0 "$MERGE" 5 "$SHA" --dry-run
 conf owner
+
+# ── pr-merge for real, against the stand-in: it moves the throwaway main and deletes the throwaway branch ──
+fresh() { # [mode]   an allowed draft PR whose branch is on origin, and an empty log
+  git push -q origin "$B1:refs/heads/feat/5-x"; pr_json OPEN "$OK" "$GREEN"; : > "$FX/gh.log"; echo "${1-}" > "$FX/mode"; }
+at_main() { [[ $(git rev-parse HEAD) == "$(git --git-dir="$T/origin.git" rev-parse main)" && $(git branch --show-current) == "$1" ]]; }
+gone() { [[ -z $(git ls-remote --heads origin feat/5-x) ]]; }
+is_draft() { jq -e '.state=="OPEN" and .isDraft' "$FX/pr.json" > /dev/null; }
+order() { [[ $(grep -oE '^gh pr (ready|merge)' "$FX/gh.log" | tr '\n' ' ') == "$1" ]]; }
+
+git switch -q --detach "$B1"; fresh
+expect merge-refuses-from-the-prs-own-commit "refuse:not on origin/main" try
+git switch -q --detach origin/main
+both() { "$@" && at_main ""; }
+expect merge-from-a-detached-clone 0 both try
+seen merge-takes-out-of-draft-only-after-the-checks order "gh pr ready gh pr merge "
+through_gh() { gone && grep -q '^gh pr merge .*--delete-branch' "$FX/gh.log" && ! grep -qE 'push[^#]*(--delete|-d )' "$MERGE"; }
+seen merge-deletes-the-branch-through-gh-only through_gh
+git switch -q dispatcher; fresh
+on_branch() { try && at_main dispatcher; }
+expect merge-from-a-branch 0 on_branch
+fresh keep
+left_alone() { local rc=0; try || rc=$?; ! gone || { echo "the branch was removed"; return 9; }; return $rc; }
+expect merge-reports-a-branch-that-is-left "refuse:still on the remote" left_alone
+fresh fail
+back() { local rc=0; try || rc=$?; is_draft || { echo "not a draft any more"; return 9; }; return $rc; }
+expect merge-puts-the-draft-back-when-the-merge-fails "refuse:did not become MERGED" back
+fresh term
+expect merge-puts-the-draft-back-when-interrupted "refuse:interrupted before" back
+fresh late
+expect merge-tidies-when-gh-fails-after-merging 0 on_branch
+fresh lost
+expect merge-says-unknown-when-the-state-is-unreadable "refuse:may or may not have merged" try
 
 # ── overlap ──
 git worktree add -q -b agent-branch .claude/worktrees/agent-x dispatcher 2> /dev/null

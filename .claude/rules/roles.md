@@ -49,11 +49,11 @@ the only value the rest of this template assumes.**
 | `owner` (default) | `dispatcher` |
 |---|---|
 | The merge is the one human gate (`loop-controller` § 7). The owner approves **one head SHA**. | The reviewer's verdict on **one head SHA** is the gate. The owner is not asked at the merge. |
-| `pr-merge.sh` needs `--owner-approved <sha>` equal to the head. | `pr-merge.sh` needs a `review:` line for the head. |
+| `pr-merge.sh` needs `review: merge-ok` for the head **and** `--owner-approved <sha>` equal to it. | `pr-merge.sh` needs `review: merge-ok` for the head. |
 
 ⚠ **Both bind the permission to one SHA, and both end in `gh pr merge --match-head-commit`.**
 ⚠ **Grounds** (`git.md`): what was read is what was approved; a commit pushed after is not read.
-⚠ **Both refuse a PR whose CI is not entirely green.**
+⚠ **Both refuse a PR whose CI is not entirely green, or did not run.**
 
 ⚠ **What `dispatcher` costs, stated so nobody picks it by accident.**
 
@@ -63,7 +63,8 @@ the only value the rest of this template assumes.**
 - ⚠ **`--owner-approved` is a statement by the caller.** ⚠ **Nothing proves the owner said it.** ⚠ **The
   wall is that it must equal the head, and that `gh` refuses the merge if the head moved.**
 - ⚠ **The reviewer's verdict comes from the same GitHub account as everything else.** ⚠ **It is told
-  apart by shape only** (`pr-merge.sh`'s comment). ⚠ **That is a convention, not an identity.**
+  apart by shape only** (`pr-merge.sh`'s comment). ⚠ **That is a convention, not an identity.** ⚠ **Whoever
+  merges confirms the verdict with the reviewer directly.**
 
 ⚠ **Choosing `dispatcher` is a decision recorded in `docs/adr/`, with who decided and when.**
 ⚠ **Never flip it in a PR that does something else.**
@@ -128,7 +129,7 @@ next:       what to do first
 ### Finishing
 
 1. Write the PR body (`pr-open.sh --template` prints the skeleton; the headings are `loop-controller` § 6's).
-2. Open it: `pr-open.sh <sha> <branch> <issue> --body <file>`. ⚠ **Try `--dry-run` first.**
+2. Open it, as a draft: `pr-open.sh <sha> <branch> <issue> --body <file>`. ⚠ **Try `--dry-run` first.**
 3. After a `fix` verdict, add commits on top of the head (never rebase) and run `pr-open.sh <sha> <branch> <issue> --update`.
 4. ⚠ **A rebase onto the default branch needs a new branch `<branch>-v2` and a new PR; the old one is closed
    by the dispatcher.** ⚠ **No force push, ever.**
@@ -161,8 +162,9 @@ git submodule status
   review: merge-ok-after-fix <sha>
   ```
 
-  `merge-ok-after-fix` is for fixes too small to need another look (wording, a comment): ⚠ **never
-  anything that changes behaviour or a check.** ⚠ **The sha is the head that was read.**
+  ⚠ **Only `merge-ok` merges, and only the sha it names.** `merge-ok-after-fix` says the fix left is small (wording,
+  a comment), ⚠ **never anything that changes behaviour or a check**; ⚠ **the head with the fix still needs its own
+  `merge-ok`.** ⚠ **The sha is the head that was read.**
 - From line 2: what to fix (`file:function`, what happens; no line numbers), and any overlap with another
   open PR ("which should go first" is the dispatcher's call).
 - ⚠ **Never edits, commits, pushes, merges or relabels.** ⚠ **The only thing it writes is that comment.**

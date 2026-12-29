@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Push a commit and open a PR (a worker from its own worktree, or the dispatcher from its own).
+# Push a commit and open a DRAFT PR (a worker from its own worktree, or the dispatcher from its own).
 #
 #   pr-open.sh <sha> <branch> <issue> [--title T] [--label L]... --body <file> [--dry-run]
 #   pr-open.sh <sha> <branch> <issue> --update [--dry-run]
@@ -11,17 +11,19 @@
 #   <issue>   the issue whose labels carry over (`status:*` does not)
 #   --body    the PR body file. ⚠ Nothing happens unless the headings and the last line are right
 #   --update  after a "fix" verdict, a worker adds commits on top of the PR's head. If the remote tip is an
-#             ancestor of <sha>, this fast-forwards the branch and opens no new PR. ⚠ If not (rebased), it stops:
+#             ancestor of <sha>, this fast-forwards the branch and opens no new PR. ⚠ If not (rebased), or if the PR
+#             is not a draft, it stops. After a rebase:
 #             open `<branch>-v2` as a new PR and close the old one
 #   --dry-run runs the read-only parts (fetch, merge-tree, gh issue view) and only prints push and PR creation
 #
 # Order: fetch -> look at the remote <branch> -> merge-tree against origin/<default> (stop on a conflict)
 # -> push -> gh pr create (not with --update) -> print the PR number.
+# ⚠ The PR is a draft. Only pr-merge.sh takes it out of draft, right before the merge.
 # git is called one command at a time, never `git -C` or compound.
 set -euo pipefail
 
 die() { echo "pr-open: $*" >&2; exit 1; }
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 top=$(git rev-parse --show-toplevel)
 conf=$top/.claude/roles.conf
@@ -141,8 +143,10 @@ behind=$(git rev-list --count "$full..origin/$MAIN")
 
 if ((update)); then
   # ⚠ Look before pushing, so a closed PR's branch never gets a push.
-  pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
-  [[ -n $pr ]] || die "no open PR for $branch. Not pushing"
+  info=$(gh pr list --head "$branch" --state open --json number,isDraft --jq '.[0] | select(. != null) | [.number, .isDraft] | @tsv')
+  [[ -n $info ]] || die "no open PR for $branch. Not pushing"
+  IFS=$'\t' read -r pr draft <<< "$info"
+  [[ $draft == true ]] || die "#$pr is not a draft, and pushing to it needs its own permission (rules/git.md). Ask first. Not pushing"
   run git push origin "$full:refs/heads/$branch"
   echo "PR #$pr  head $full (--update; no PR was opened)"
   exit 0
@@ -159,12 +163,12 @@ for l in "${labels[@]}"; do label_args+=(--label "$l"); done
 run git push origin "$full:refs/heads/$branch"
 
 if ((dry)); then
-  run gh pr create --base "$MAIN" --head "$branch" --title "$title" --body-file "$body" "${label_args[@]}"
+  run gh pr create --draft --base "$MAIN" --head "$branch" --title "$title" --body-file "$body" "${label_args[@]}"
   echo "pr-open: --dry-run, so no PR was opened (labels: ${labels[*]:-none})"
   exit 0
 fi
 
-url=$(gh pr create --base "$MAIN" --head "$branch" --title "$title" --body-file "$body" "${label_args[@]}")
+url=$(gh pr create --draft --base "$MAIN" --head "$branch" --title "$title" --body-file "$body" "${label_args[@]}")
 echo "$url"
 num=${url##*/}
 [[ $num =~ ^[0-9]+$ ]] || die "could not read the PR number from: $url"
