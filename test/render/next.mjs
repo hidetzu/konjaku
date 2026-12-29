@@ -1996,6 +1996,72 @@ CASES.push({
     },
   });
 
+  // ⚠ **「この一帯は」で、⚠ 読めなかったことを「含んでいません」と言わない**（2026-12-30。⚠ 実際に言っていた）。
+  //   ⚠ **1 枚でも読めなければ、⚠ 割合を出さない**（Owner 判断。`docs/adr/0001` の追記）。
+  //   ⚠ **欠けたまま数えると、⚠ 1 位が入れ替わる**（⚠ まん中と、⚠ ほかの 8 枚で、⚠ 色を変えてある）。
+  {
+    const 一部 = "明治期の地図の一部を、いま読み取れませんでした。割合は出していません";
+    const 読めず = "明治期の地図を、いま読み取れませんでした";
+    const 範囲外 = "この地図は、この地域を含んでいません";
+    const 断る = (status) => (route) => route.fulfill({ status, body: "",
+      headers: { "access-control-allow-origin": "*" } });
+    const 透明 = 一色(0, 0, 0, 0), 田 = 一色(251, 247, 176, 255), 水 = 一色(147, 200, 254, 255);
+    const 読める = (dx, dy) => (dx || dy ? 田 : 水);
+    const [緯, 経] = TOYOSU.slice(3).split(",").map(Number), 枚 = 2 ** 16, 角 = 緯 * Math.PI / 180;
+    const 中x = Math.floor((経 + 180) / 360 * 枚);
+    const 中y = Math.floor((1 - Math.asinh(Math.tan(角)) / Math.PI) / 2 * 枚);
+    // [場合, 地点からの枚数で応答を選ぶ, 出る字（null は割合が出る）, 使った枚数 [読めた, 404, 読めない]]
+    for (const [名, 選ぶ, 字, 枚数] of [
+      ["全部読めた", 読める, null, [9, 0, 0]],
+      ["全部が通信断", () => 落とす, 読めず, [0, 0, 9]],
+      ["全部が 503", () => 断る(503), 読めず, [0, 0, 9]],
+      ["全部が 403", () => 断る(403), 読めず, [0, 0, 9]],
+      ["3 枚が 404、6 枚が 503", (dx) => 断る(dx ? 503 : 404), 読めず, [0, 3, 6]],
+      ["端の 1 枚だけ 503", (dx, dy) => dx === 1 && dy === 1 ? 断る(503) : 読める(dx, dy), 一部, [8, 0, 1]],
+      ["横 1 列が 503", (dx, dy) => dy === 1 ? 断る(503) : 読める(dx, dy), 一部, [6, 0, 3]],
+      ["まん中の 1 枚だけ 503", (dx, dy) => dx || dy ? 田 : 断る(503), 一部, [8, 0, 1]],
+      ["まん中の 1 枚だけ読めた", (dx, dy) => dx || dy ? 断る(503) : 水, 一部, [1, 0, 8]],
+      ["読めた 1 枚が透明で、ほかは 503", (dx, dy) => dx || dy ? 断る(503) : 透明, 一部, [1, 0, 8]],
+      ["全部 404", () => 断る(404), 範囲外, [0, 9, 0]],
+      ["全部読めたが、色が無い", () => 透明, "この地図に、この場所の区分はありません", [9, 0, 0]],
+      ["全部読めたが、凡例に無い色", () => 一色(255, 0, 255, 255),
+        "この地図からは、この場所の区分を読み取れませんでした", [9, 0, 0]],
+      // ⚠ **この混ざり方の字は、⚠ まだ決めていない。**⚠ 決まるまで、⚠ 前の字から変えない
+      ["3 枚が 404 で、ほかは色が無い", (dx) => dx ? 透明 : 断る(404), 範囲外, [6, 3, 0]],
+    ]) CASES.push({
+      name: `深掘りの一帯の明治期: ${名}`,
+      path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+      setup: (page) => page.route(明治期, (route) => {
+        const [, x, y] = /\/swale\/16\/(\d+)\/(\d+)/.exec(route.request().url()).map(Number);
+        return 選ぶ(x - 中x, y - 中y)(route);
+      }),
+      async check(page) {
+        await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+        const r = await page.evaluate(async ([lon, lat]) => {
+          const 控え = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
+          const { tiles } = await KonjakuLand.meijiArea(
+            { w: lon - 0.006, s: lat - 0.004, e: lon + 0.006, n: lat + 0.004 });
+          return { 控え, 枚数: [tiles.ok, tiles.absent, tiles.unreachable],
+            字: document.getElementById("aroundLead").textContent.trim(),
+            割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
+            注: document.getElementById("aroundNote").textContent.trim(),
+            横あふれ: document.documentElement.scrollWidth - innerWidth };
+        }, [経, 緯]);
+        must(r.枚数.join() === 枚数.join(), `狙った応答になっていない（⚠ この検査が何も見ていない）: ${r.枚数}`);
+        if (字 === null) {
+          must(r.割合.join() === "89%田,11%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.割合}`);
+          must(/画素を数えた/.test(r.注), `割合に分母が無い: ${r.注}`);
+        } else {
+          must(r.字 === 字, `一帯の字が違う: ${r.字}`);
+          must(!r.割合.length && !r.注, `割合が出ている: ${r.割合} ／ ${r.注}`);
+        }
+        must(r.控え === (枚数[0] && !枚数[2] ? 1 : 0), `控えの数が違う（読めないタイルがある回は控えない）: ${r.控え}`);
+        must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
+        return 字 === null ? r.割合.join(" / ") : `「${r.字}」・割合 0 行・控え ${r.控え}`;
+      },
+    });
+  }
+
   let 通す = () => {};
   CASES.push({
     name: "深掘りの空中写真: 遅れて届いた絵は、届いてから写真の枠になる",

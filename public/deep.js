@@ -460,13 +460,14 @@
       e: lon + AROUND.dLon, n: lat + AROUND.dLat,
     }).catch(() => null);
     if (!a) return;                                  // 取れなかった。黙る（年表のほうは出る）
-    // 1 枚も読めていない／この地域では作られていない
-    if (!a.classifiedPixels) {
+    // 読めないタイルがある／この地域では作られていない／区分のある画素が無い
+    const 断り = KonjakuAnswer.一帯の断り(a);
+    if (断り) {
       aroundEl.hidden = false;
       nearSec.hidden = false;
       // 字は answer.js の 1 か所から借りる。ここで書かない。
       //   2026-08-31 に踏んだ: トップだけ言い直したら、ここが古い字のまま残った。
-      aroundLead.innerHTML = `<span class="why__none">${esc(KonjakuAnswer.MEIJI_NONE.absent)}</span>`;
+      aroundLead.innerHTML = `<span class="why__none">${esc(断り)}</span>`;
       sharesEl.innerHTML = ""; aroundNote.textContent = "";
       return;
     }
