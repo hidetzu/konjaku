@@ -9,7 +9,7 @@ description: From a worker's commit to a merged PR - open it (pr-open.sh), take 
 Typed by hand a merge is 5 to 8 commands in an order that is easy to get wrong, so two scripts hold it. ⚠ **The order is
 here, and `roles.md` points to it.**
 
-Run from a worktree's root, one command each, path written out (`S=…; $S/…` makes a compound command). Needs `gh`
+Run from your own clone's root, one command each, path written out (`S=…; $S/…` makes a compound command). Needs `gh`
 (logged in) and `jq`. Both scripts take `--dry-run`: run the read-only parts and print the rest. ⚠ **Use it the first
 time, and whenever unsure.**
 
@@ -29,6 +29,20 @@ time, and whenever unsure.**
 A worker finishes by running `pr-open.sh` itself (`rules/roles.md`, "Finishing"). Its report carries the PR number and the
 head SHA. Look at the PR (`gh pr view M`, `gh pr diff M --name-only`): the headings, the last line, the checks table,
 conflicts. If it is complete, ask the reviewer; if not, send it back to the same worker (1b).
+
+⚠ **Look in the worker's clone too, before asking the reviewer.** Nothing else does: the merge script does not look there.
+
+```bash
+git -C <clone> status --short --ignore-submodules=none      # nothing printed = nothing uncommitted
+git -C <clone> submodule status                             # no line starts with + or U
+git -C <clone> rev-parse HEAD                               # the PR's head
+.claude/tools/worker-leftovers.sh <clone>                   # nothing printed = nothing left running
+```
+
+If something is left, send it back to the worker: it stops what it started and commits what belongs in the PR. ⚠ **Do not stop
+a process that is not yours.** ⚠ **No script removes a worker's clone.** Before anyone removes one, these four are run
+again, and `git -C <clone> log --branches --not --remotes --oneline` and `git -C <clone> stash list` print nothing that is
+still wanted (after a squash merge the PR's own commits are listed).
 
 The dispatcher runs `pr-open.sh` only when the worker's push or PR creation was **refused** (the report has the SHA and the
 refusal).
@@ -60,7 +74,7 @@ again with the new head's SHA.
 ## 2. Merge
 
 ```bash
-./.claude/skills/pr-handoff/scripts/pr-merge.sh <PR> <head sha> [--owner-approved <sha>] [--issue N] [--worker-worktree <path>] [--dry-run]
+./.claude/skills/pr-handoff/scripts/pr-merge.sh <PR> <head sha> [--owner-approved <sha>] [--issue N] [--dry-run]
 ```
 
 ⚠ **Who may merge is `MERGE_AUTHORITY` in `.claude/roles.conf`** (`rules/roles.md`, "Who may merge"). It stops, changing
@@ -73,17 +87,15 @@ nothing, unless:
 - `dispatcher`: the verdict is the gate, and the owner is not asked.
 - always: the PR is OPEN and targets the default branch; the head equals what was passed; CI ran and is entirely green; no other
   open PR targets its branch (it would be closed); this clone or worktree is clean and has no commit that is not on
-  `origin/<default>` (detached is fine; ⚠ **not on the PR's own commit**); `--worker-worktree` is a worktree whose HEAD is this
-  PR's head (⚠ a worktree of this repository, not a separate clone).
+  `origin/<default>` (detached is fine; ⚠ **not on the PR's own commit**).
 
 Then, in order: `gh pr ready` if it is a draft; `gh pr merge --squash --match-head-commit --delete-branch`; confirm MERGED (else put
 the draft back and stop); `git fetch --prune`; look whether the remote branch is gone; move this checkout to `origin/<default>`
-(fast-forward on a branch, detached otherwise); remove the worker's worktree after checking it (changes
-remaining, a live lock held by a process other than this session, or a process running inside it all keep it); delete the
-local branch only if its tip is the PR's head; `claim.sh release N`.
+(fast-forward on a branch, detached otherwise); delete the local branch only if its tip is the PR's head;
+`claim.sh release N` with `--issue N` (⚠ **only from the clone that claimed it**; from another it is listed as left over).
 
-Whatever fails after the merge does not stop the rest. What is left is listed at the end, exit 1. If the worker was still
-running, rerun later with the same PR and sha and only `--worker-worktree`.
+Whatever fails after the merge does not stop the rest. What is left is listed at the end, exit 1. Running it
+again with the same arguments only tidies.
 
 ⚠ **Stopped before the merge: nothing changed. Deal with what the message says and run it again.** ⚠ **Do not merge by hand around a
 refusal.** If it says the state could not be read, look at the PR first: it may be merged, or out of draft.
