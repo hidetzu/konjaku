@@ -61,6 +61,18 @@ export function normalizeCode(raw) {
     .replace(/[IL]/g, "1");
 }
 
+// ⚠ **住所に載ってきた合言葉を、⚠ 字に戻す。**
+//   ⚠ **`%` の表記が壊れていると、⚠ `decodeURIComponent` は投げる**（⚠ 受けないと 500 になる）。
+//   ⚠ **壊れたものは空の字にして、⚠ 「形が違う合言葉」と同じ道へ通す。**⚠ **ここで返さない。**
+//     ⚠ **先に返すと、⚠ 試した回数に入らない要求ができる。**
+export function codeFromPath(raw) {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return "";
+  }
+}
+
 export const isCodeShaped = (code) =>
   code.length === CODE_LENGTH && [...code].every((c) => ALPHABET.includes(c));
 
@@ -238,7 +250,7 @@ export async function route(request, env, now = Date.now()) {
   const m = /^\/api\/handoff\/(.+)$/.exec(path);
   if (m) {
     if (request.method !== "GET") return fail(405, "method_not_allowed", {}, { allow: "GET" });
-    return getHandoff(request, env, decodeURIComponent(m[1]), now);
+    return getHandoff(request, env, codeFromPath(m[1]), now);
   }
 
   // ⚠ **知らない `/api/` は 404。**⚠ **`/api/` の外も 404**（⚠ 静的で見つからなかったもの）。

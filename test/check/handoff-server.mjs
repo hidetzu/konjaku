@@ -204,6 +204,43 @@ const NOW = 1_756_400_000_000;
         + "（⚠ **形だけ整えずに総当たりできてしまう**）");
 }
 
+// ---- ⚠ ⑥の2 `%` の表記が壊れた合言葉 ----
+// ⚠ **`decodeURIComponent` が投げて、⚠ 500 になっていた**（2026-12-29）。
+//   ⚠ **住所を戻すのは `route` なので、⚠ `getHandoff` ではなく `route` から見る。**
+{
+  const 口 = (字, env, init) => W.route(req(`/api/handoff/${字}`, init), env, NOW)
+    .catch((e) => ({ status: `例外（${e.name}）`, headers: new Headers(), json: async () => ({}) }));
+
+  const env = { DB: fakeDb(), HANDOFF_ATTEMPT_LIMIT: "100" };
+  const { code } = await (await W.postHandoff(post("x"), env, NOW)).json();
+  const 壊れ = ["%", "%zz", "K7QM%4", "%E3%81", "%FF", `${code}%`, "%".repeat(8000)];
+  const 違う = [];
+  for (const 字 of 壊れ) {
+    const res = await 口(字, env);
+    const b = await res.json();
+    if (res.status !== 404 || b.error !== "not_found") 違う.push(`${字.slice(0, 12)} → ${res.status}`);
+  }
+  違う.length
+    ? bad(`% の表記が壊れた合言葉が 404 not_found にならない: ${違う.join(" ／ ")}`)
+    : ok(`% の表記が壊れた合言葉は 404 not_found（⚠ 500 にしない。${壊れ.length} 通り）`);
+
+  // ⚠ **正しい表記は、⚠ これまでどおり通ること**
+  const 表記 = [...code].map((c) => `%${c.charCodeAt(0).toString(16)}`).join("");
+  const 正しい = await 口(表記, env);
+  正しい.status === 200
+    ? ok("正しい % 表記の合言葉は、⚠ そのまま取り出せる")
+    : bad(`正しい % 表記の合言葉で取り出せない: ${正しい.status}`);
+
+  // ⚠ **壊れたものも、⚠ 試した回数に入ること**（⚠ 先に返す形にすると、⚠ ここが落ちる）
+  const env2 = { DB: fakeDb(), HANDOFF_ATTEMPT_LIMIT: "2" };
+  await 口("%", env2);
+  await 口("%zz", env2);
+  const 三回目 = await 口("23456789", env2);
+  三回目.status === 429
+    ? ok("% の表記が壊れた合言葉も、⚠ 試行として数えている")
+    : bad(`% の表記が壊れた合言葉が、⚠ 試行に数えられていない: ${三回目.status}`);
+}
+
 // ---- ⚠ ⑦ 振り分け ----
 {
   const env = { DB: fakeDb() };
