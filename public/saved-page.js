@@ -3,7 +3,7 @@
 // ここでやること: 控えを読む → 並べる → 1 件を選んだら深掘りへ渡す
 //   別の端末へ手渡す（2026-09-01 にここへ移した。前は地図の画面の板にあった）
 // ここでやらないこと:
-//   保存する・消す（地図の画面が持つ）
+//   保存する・消す（地図の画面が持つ）。控えには書かない
 //   同じ場所かの判定・混ぜ方（saved.js が持つ）
 //   何日前かの言葉（when.js が持つ）
 //
@@ -42,8 +42,8 @@
   //   同じサイトから来ていれば「← ひとつ前へ」になり、いた場所の地図へ帰れる。
   KonjakuBack.wire($("back"), "./", "地図で調べる");
 
-  const { ok, list } = 読む();
   const items = $("listItems");
+  let list = [];   // いま並べている控え。正本は置き場にある（ほかのタブも書く）
 
   // 受け取り口から来たとき、何が起きたかを言う（docs/adr/0026）。
   //   数は URL で渡ってくる。0 件のときも黙らない（「押したのに何も起きない」に見える）。
@@ -69,28 +69,90 @@
     }
   }
 
-  if (list.length) {
-    $("listN").textContent = `${list.length} 件`;
-    $("listNote").hidden = false;
-    // 行そのものが 1 つの押し先。行の中に別の押し先を置かない。
-    items.innerHTML = list.map((r) => {
-      // 外から来た字は、組み立てる前に 1 か所で通す。
-      //   条件の中で生の値に触ると、出しているのか確かめているのかが読めない。
-      //   区分が無い行もあるので、空を落としてから 1 本の字にする。
-      const 名 = esc(r.name ?? "地図から選んだ場所");
-      const 添え = esc([KonjakuWhen.text(r.at), r.value].filter(Boolean).join("　"));
-      // 保存したときの明治期の区分。控えていない行は出さない（字は answer.js が持つ）。
-      //   区分名は 1 かたまりで折る（狭い幅で「河川・湖沼・／海面」と割らない）。
-      const 昔 = KonjakuAnswer.savedPast(r.meiji);
-      return `<li><a class="list__a" href="${esc(深掘りへ(r))}">`
-        + `<span class="list__body">`
-        + `<span class="list__name">${名}</span>`
-        + (昔 ? `<span class="list__past">${esc(昔.名乗り)}`
-            + `<span class="list__past-v">${esc(昔.区分)}</span></span>` : "")
-        + `<span class="list__meta">${添え}</span>`
-        + `</span><span class="list__go" aria-hidden="true">深く読む →</span>`
-        + `</a></li>`;
-    }).join("");
+  // ---- 並べる ----
+  //
+  // ほかのタブが控えを変えたら、並べ直す（docs/adr/0065 の追記）。
+  //   変わっていない行には触らない。作り直すと、読んでいる所とフォーカスが飛ぶ。
+  const 空の字 = { h: document.querySelector(".list__emptyH"), p: document.querySelector(".list__emptyP") };
+  空の字.無い = [空の字.h.textContent, 空の字.p.textContent];
+  空の字.読めない = ["保存した場所を読み出せません",
+    "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。"
+    + "地図で保存しても、ここには並びません。"];
+
+  const 行の中身 = (r) => {
+    // 外から来た字は、組み立てる前に 1 か所で通す。
+    //   条件の中で生の値に触ると、出しているのか確かめているのかが読めない。
+    //   区分が無い行もあるので、空を落としてから 1 本の字にする。
+    const 名 = esc(r.name ?? "地図から選んだ場所");
+    const 添え = esc([KonjakuWhen.text(r.at), r.value].filter(Boolean).join("　"));
+    // 保存したときの明治期の区分。控えていない行は出さない（字は answer.js が持つ）。
+    //   区分名は 1 かたまりで折る（狭い幅で「河川・湖沼・／海面」と割らない）。
+    const 昔 = KonjakuAnswer.savedPast(r.meiji);
+    return `<span class="list__body">`
+      + `<span class="list__name">${名}</span>`
+      + (昔 ? `<span class="list__past">${esc(昔.名乗り)}`
+          + `<span class="list__past-v">${esc(昔.区分)}</span></span>` : "")
+      + `<span class="list__meta">${添え}</span>`
+      + `</span><span class="list__go" aria-hidden="true">深く読む →</span>`;
+  };
+
+  // 行そのものが 1 つの押し先。行の中に別の押し先を置かない。
+  //   同じ場所の行（行き先が同じ）は使い回し、字が変わったときだけ中を書き換える。
+  let 行たち = [];   // { href, li, a, 字 }。並びは list と同じ
+  function 行をそろえる() {
+    const 残り = [...行たち];
+    const 次 = list.map((r) => {
+      const href = 深掘りへ(r), 字 = 行の中身(r);
+      const i = 残り.findIndex((x) => x.href === href);
+      let 行 = i < 0 ? null : 残り.splice(i, 1)[0];
+      if (!行) {
+        行 = { href, li: document.createElement("li"), a: document.createElement("a"), 字: null };
+        行.a.className = "list__a";
+        行.a.setAttribute("href", href);
+        行.li.append(行.a);
+      }
+      if (行.字 !== 字) { 行.a.innerHTML = 字; 行.字 = 字; }
+      return 行;
+    });
+    for (const x of 残り) x.li.remove();
+    次.forEach((x, i) => { if (items.children[i] !== x.li) items.insertBefore(x.li, items.children[i] ?? null); });
+    行たち = 次;
+  }
+
+  // 控えを読み直して、画面を合わせる。読めたかを返す。
+  function 合わせる() {
+    const r = 読む();
+    const 前 = 行たち;
+    const 焦点 = document.activeElement;
+    const 焦点の行 = 前.findIndex((x) => x.a === 焦点);
+    // 画面のいちばん上に見えているもの。並べ直しても残るものから選ぶ
+    const 残る = new Set(r.list.map(深掘りへ));
+    const 目印 = scrollY > 0 && codeEl.hidden
+      ? [...前.filter((x) => 残る.has(x.href)).map((x) => x.li), crossDev]
+        .find((el) => el.getBoundingClientRect().bottom > 0) : null;
+    const 前の位置 = 目印?.getBoundingClientRect().top;
+
+    list = r.list;
+    行をそろえる();
+    const 在る = list.length > 0;
+    $("listN").textContent = 在る ? `${list.length} 件` : "";
+    $("listNote").hidden = !在る;
+    // 1 件も無いうちは出さない（渡すものが無い）。出ている板も閉じる。
+    crossDev.hidden = !在る;
+    if (!在る) codeEl.hidden = true;
+    // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
+    //   読めなかったときは、別のことを言う（「無い」と言わない）。
+    $("listEmpty").hidden = 在る;
+    [空の字.h.textContent, 空の字.p.textContent] = r.ok ? 空の字.無い : 空の字.読めない;
+
+    // 見ている位置を保つ。上に行が増えたり減ったりしたぶんだけ、巻き直す。
+    if (目印 && !目印.hidden) scrollBy(0, 目印.getBoundingClientRect().top - 前の位置);
+    // 選んでいたものが消えたら、近くの行へ移す。1 件も無ければ、地図へ戻る道へ。
+    if (焦点 && 焦点 !== document.body && (!焦点.isConnected || 焦点.closest("[hidden]")))
+      (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? $("back")).focus({ preventScroll: true });
+    return r.ok;
+  }
+  合わせる();
 
   // ---- 別の端末へ手渡す ----
   //
@@ -122,6 +184,10 @@
   //   フラグメントはリクエストに含まれない。ブラウザの中だけに残る。
   //   これで、画面の字が字義どおりになる（ADR 0069 の意図）。
   async function handUrl() {
+    // 渡すのは、いまの控え。知らせが届いていないこともあるので、作る直前に読み直す。
+    //   読めない・1 件も無いときは渡さない（null）。何が起きたかは、合わせた画面が言う。
+    合わせる();
+    if (!list.length) return null;
     const t = await S.toText(list, globalThis.CompressionStream ? 圧縮 : null);
     return `${location.origin}/take#${t}`;
   }
@@ -157,6 +223,7 @@
   }
 
   crossDev.addEventListener("click", async () => {
+    合わせる();   // 預けるのは、いまの控え（handUrl と同じ）
     if (!list.length) return;
     crossDevText.textContent = "用意しています";
     let 結果 = null;
@@ -171,6 +238,7 @@
       else 結果 = { だめ: res.status };
     } catch { 結果 = { だめ: "通信" }; }
     crossDevText.textContent = "PC やタブレットでも見る";
+    if (!list.length) return;   // 待つあいだに 1 件も無くなった
 
     if (結果?.code) {
       // 受け取り口の住所。打ち写すものなので、scheme は出さない
@@ -204,6 +272,7 @@
   let handTimer = null;
   handOut.addEventListener("click", async () => {
     const url = await handUrl();
+    if (!url) return;
     if (url.length > 渡せる長さ) {
       // 何件なら渡せるかは言えない（1 件あたりの長さは名前の長さで変わる）。
       //   だから「減らす」とだけ言う。数を出すと、その数で必ず渡せるように読める。
@@ -237,6 +306,7 @@
   let copyTimer = null;
   handCopy.addEventListener("click", async () => {
     const url = await handUrl();
+    if (!url) return;
     const 言う = (t) => {
       handCopyText.textContent = t;
       clearTimeout(copyTimer);
@@ -253,23 +323,14 @@
   //   （URL の掃除が「いまはしない」にしか無かった）。
   //   だから手渡しのリンクも /take へ向ける（下の handUrl）。
 
-  // 1 件も無いうちは出さない（渡すものが無い）。地図の画面の板にあったときと同じ考え方。
-  crossDev.hidden = list.length === 0;
-  } else {
-    // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
-    //   読めなかったときは、別のことを言う（「無い」と言わない）。
-    $("listEmpty").hidden = false;
-    if (!ok) {
-      document.querySelector(".list__emptyH").textContent = "保存した場所を読み出せません";
-      document.querySelector(".list__emptyP").textContent =
-        "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。"
-        + "地図で保存しても、ここには並びません。";
-    }
-  }
+  // ほかのタブが控えを変えたとき。
+  //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
+  addEventListener("storage", (e) => { if (e.key === S.KEY || e.key === null) 合わせる(); });
+  addEventListener("pageshow", (e) => { if (e.persisted) 合わせる(); });
 
   // ---- 計測 ----
   //   開いたことだけを数える。何件あるか・どこを保存したかは送らない。
-  //   ⚠ 1 件以上でも、0 件でも、読めなくても、必ずここを通す（上で return しない）。
+  //   ⚠ 1 件以上でも、0 件でも、読めなくても、必ずここを 1 回だけ通す（合わせる の中に置かない）。
   //     前は 1 件以上のとき手前で抜けていて、その人の分が届いていなかった（docs/adr/0102 の追記）。
   Konjaku計測.起こす("page_load", { page: "saved" });
 })();
