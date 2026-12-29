@@ -4747,7 +4747,7 @@ CASES.push({
     await waitAnswer(page);
     must(await page.evaluate((k) => sessionStorage.getItem(k), 覚え) === null, "何も選んでいないのに覚えている");
     for (const 字 of ["{", "null", "[]", '{"lat":35.7,"lon":999,"from":"map","ll":""}',
-      '{"lat":35.7,"lon":139.7,"from":"toString","ll":""}', '{"lat":null,"lon":null,"from":"map","ll":""}']) {
+      '{"lat":35.7,"lon":139.7,"from":"toString","ll":""}', '{"lat":35.7,"lon":139.7,"from":"kept","ll":""}', '{"lat":null,"lon":null,"from":"map","ll":""}']) {
       await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [覚え, 字]);
       await 開き直す(page, () => page.reload());
       must(await 名乗り(page) === "default", `壊れた控え ${字} で、既定の場所が出ない: ${await 名乗り(page)}`);
@@ -4757,7 +4757,7 @@ CASES.push({
     await 開き直す(page, () => page.reload());
     await 地図で選ぶ(page);
     must(await 名乗り(page) === "map", "置けないと、地図を動かせない");
-    return "壊れた 6 通りは既定の場所・置けなくても地図は動く";
+    return "壊れた 7 通りは既定の場所・置けなくても地図は動く";
   },
 });
 
@@ -4790,6 +4790,79 @@ CASES.push({
         .map((r) => JSON.parse(r.postData())).filter((b) => b.event_type === "map_opened").map((b) => b.entry_point);
       must(入口.join() === "default,map,map,map", `計測の入口が違う: ${入口.join()}`);
       return `自分宛て ${自分宛て.length} 本に座標なし・入口は ${入口.join(" → ")}`;
+    },
+  });
+}
+
+{
+  const 入口 = [];
+  for (const [幅, colorScheme] of [[320, "dark"], [390, "light"], [1280, "dark"]]) CASES.push({
+    // ⚠ **あとから開いたときに「いまいる場所」と言わない**（2026-12-30。Owner が字を決めた。`docs/adr/0125`）。
+    //   ⚠ **選んだのは前なので、⚠ いまもそこに居るとは言えない。**
+    // ⚠ **ブラウザが画面をそのまま返す「戻る」は、⚠ この検査のブラウザでは起きない**（⚠ 切ってある）。
+    //   ⚠ **だから、⚠ その知らせ（`pageshow` の `persisted`）だけをこちらで送る。**
+    name: `現在地で選んだ場所を、⚠ あとから開いたときは「いまいる場所」と言わない（幅 ${幅}）`,
+    path: "/", origin: NEXT_BASE, viewport: { width: 幅, height: 740 }, colorScheme,
+    setup: async (page) => {
+      入口.length = 0;
+      page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/events") {
+        const b = JSON.parse(r.postData()); if (b.event_type === "map_opened") 入口.push(b.entry_point); } });
+      await page.addInitScript(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
+        value: { getCurrentPosition: (ok, ng) => (window.取れない ? ng({ code: 1 })
+          : ok({ coords: { latitude: 35.6536, longitude: 139.9021 } })) } }));
+    },
+    async check(page) {
+      await waitAnswer(page);
+      const 表 = await page.evaluate(() => ({ W: KonjakuAnswer.WHERE, S: KonjakuAnswer.WHERE_STILL }));
+      const 確かめる = async (何, 鍵) => {
+        await page.waitForFunction((字) => document.getElementById("kickText").textContent === 字
+          && !document.getElementById("save").hidden, 表.W[鍵], { timeout: 15000 }).catch(() => {});
+        const r = await page.evaluate(() => ({
+          字: document.getElementById("kickText").textContent,
+          切れ: [...document.querySelectorAll(".kick span:not([aria-hidden])")].filter((e) => e.checkVisibility()
+            && e.scrollWidth > e.clientWidth && getComputedStyle(e).display !== "inline").map((e) => e.textContent.trim()),
+          的: ["share", "save"].map((i) => { const b = document.getElementById(i).getBoundingClientRect();
+            return b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= innerWidth; }),
+          あふれ: document.documentElement.scrollWidth - innerWidth,
+        }));
+        must(r.字 === 表.W[鍵], `${何}: 「${表.W[鍵]}」のはずが「${r.字}」`);
+        must(r.切れ.length === 0, `${何}: 字が切れている: ${r.切れ.join("・")}`);
+        must(r.的.every(Boolean) && r.あふれ <= 0, `${何}: 送る・保存が潰れているか、はみ出している`);
+      };
+      const 失敗の断り = async (鍵) => {
+        await page.evaluate(() => { window.取れない = true; });
+        await page.click("#here"); await page.waitForTimeout(200);
+        const 断り = await page.locator("#kickNote").textContent();
+        must(断り === `現在地を取得できませんでした。${表.S[鍵]}`, `断りが違う: 「${断り}」（「${表.S[鍵]}」のはず）`);
+        await page.evaluate(() => { window.取れない = false; });
+      };
+      const 地図へ = () => page.waitForURL((u) => u.pathname === "/");
+      const 一覧へ = async () => {
+        await page.goto(`${NEXT_BASE}/saved`); await page.waitForTimeout(300);
+      };
+
+      await page.click("#here");
+      await 確かめる("その場で取った", "here"); await 失敗の断り("here");
+      // ⚠ 画面がそのまま返ってきた「戻る」。⚠ 出ている断りも一緒に替わること
+      await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+      await 確かめる("そのまま返ってきた", "kept");
+      must((await page.locator("#kickNote").textContent()).endsWith(表.S.kept), "そのまま返ってきたのに、断りの字が前のまま");
+
+      await page.reload(); await 確かめる("読み直した", "kept"); await 失敗の断り("kept");
+      await 一覧へ(); await page.goBack(); await 地図へ(); await 確かめる("「戻る」", "kept");
+      await 一覧へ(); await page.locator(".brand__name").click(); await 地図へ(); await 確かめる("一覧から進んだ", "kept");
+      await page.evaluate(() => document.getElementById("deepLink").click());
+      await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
+      await page.locator("#back").click(); await 地図へ(); await 確かめる("読み物から戻った", "kept");
+
+      await page.click("#here"); await 確かめる("取り直した", "here"); await 失敗の断り("here");
+      await page.reload(); await 確かめる("もう一度読み直した", "kept");
+      await page.mouse.click(幅 / 2 - 60, 200); await 確かめる("地図で選んだ", "map");
+      await page.reload(); await 確かめる("地図で選んで読み直した", "map");
+      // ⚠ **字を替えても、⚠ 計測の入口は `here` のまま**
+      await page.waitForTimeout(300);
+      must(入口.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${入口.join()}`);
+      return `「${表.W.here}」と「${表.W.kept}」が場面ごとに替わり、入口は here のまま`;
     },
   });
 }
@@ -4938,7 +5011,7 @@ CASES.push({
 // ⚠ **実際に踏んだ（2026-09-02）**: ⚠ **既定の名乗りを 16 字にしたら、
 //   ⚠ 375 / 344 / 320 の 3 幅とも切れた**（⚠ 「まずは東京・豊洲を表示して…」）。
 //   ⚠ **名乗りは送る・保存と同じ行に置くので、⚠ 器は 375px で 177px・320px で 131px しかない。**
-// ⚠ **5 通りを 1 つずつ入れて測る。**⚠ **画面の操作では 5 通りを 1 枚で出せない。**
+// ⚠ **6 通りを 1 つずつ入れて測る。**⚠ **画面の操作では 6 通りを 1 枚で出せない。**
 //   ⚠ **見ているのは「その字が器に入るか」なので、⚠ 入れて測ってよい。**
 // ⚠ **3 手の帯が板と重ならないことも、⚠ ここで見る**（⚠ いちばん狭いと板が高くなる）。
 CASES.push({
@@ -4981,7 +5054,7 @@ CASES.push({
       };
     });
     must(!r.読めない, "KonjakuAnswer を読めていない（⚠ この検査が何も見ていない）");
-    must(r.名.length === 5, `名乗りが 5 通りない（${r.名.length}）`);
+    must(r.名.length === 6, `名乗りが 6 通りない（${r.名.length}）`);
     for (const n of r.名) {
       // ⚠ **許容を置かない。**⚠ **器は中身に合わせて縮むので、⚠ 余りは測れない。**
       //   ⚠ **見るのは「切れているか」そのもの。**

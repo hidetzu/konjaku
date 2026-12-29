@@ -78,7 +78,7 @@
     try {
       const v = JSON.parse(sessionStorage.getItem(覚えの鍵));
       const p = KonjakuPlaceArg.readPlace({ ll: `${v.lat},${v.lon}` });
-      if (p.state !== "ok" || !Object.hasOwn(KonjakuAnswer.WHERE, v.from)) return null;
+      if (p.state !== "ok" || !KonjakuMeasure.ENTRIES.has(v.from)) return null;
       const 開き方 = performance.getEntriesByType("navigation")[0]?.type;
       const 続き = v.ll === 開いたll && (開き方 === "reload" || 開き方 === "back_forward");
       return arg.state === "none" || 続き ? { lat: p.lat, lon: p.lon, from: v.from } : null;
@@ -97,6 +97,11 @@
   //   ⚠ 字は持たない。字は answer.js（KonjakuAnswer.WHERE）が持つ。
   //   思い出した場所は、選んだときの出どころのまま。計測の入口も同じものを名乗る。
   let 出どころ = 始まり.from;
+  // 覚えていた場所を出しているか。現在地で選んだ場所は、あとから開いたときに
+  //   「いまいる場所」と言えない。字だけを替える。計測の入口（出どころ）は替えない。
+  let 覚えから = !!覚えていた;
+  const 字の鍵 = () => (出どころ === "here" && 覚えから ? "kept" : 出どころ);
+  const 名乗る = () => { kickText.textContent = KonjakuAnswer.WHERE[字の鍵()]; };
 
   function 覚える() {
     if (出どころ === "default") return;   // まだ何も選んでいない
@@ -110,7 +115,15 @@
   if (!覚えていた) 覚える();
   // 「戻る」で画面がそのまま返ってきたら、いま出ている場所を覚え直す。
   //   その間に別の場所を覚えていると、読み直したときに違う場所へ飛ぶ。
-  addEventListener("pageshow", (e) => { if (e.persisted) 覚える(); });
+  //   字も、覚えていた場所を出すときと同じにする。
+  addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    覚える();
+    const 前の断り = KonjakuAnswer.whereFailed(字の鍵());
+    覚えから = true;
+    名乗る();
+    if (kickNote.textContent === 前の断り) kickNote.textContent = KonjakuAnswer.whereFailed(字の鍵());
+  });
 
   // ---- 描く ----
   // ⚠ **下から: 地理院の淡色地図 → 地形分類（自然）→ 地形分類（人工）。**
@@ -551,7 +564,7 @@
   async function ask() {
     const seq = ++askSeq;
     const lon = px2lon(cx), lat = px2lat(cy);
-    kickText.textContent = KonjakuAnswer.WHERE[出どころ];
+    名乗る();
     // ⚠ 場所が変わったら閉じる（狭い幅のみ）。前の場所の続きを開いたままにしない。
     畳み直す();
     // 場所が変わったら、前の断りは残さない
@@ -1155,14 +1168,14 @@
     navigator.geolocation.getCurrentPosition(
       (p) => {
         cx = lon2px(p.coords.longitude); cy = lat2px(p.coords.latitude);
-        出どころ = "here"; moved();
+        出どころ = "here"; 覚えから = false; moved();
       },
       // ⚠ 出ている答えは消さない（Owner 判断）。消すと画面が空になる。
       //   かわりに、いま出ているのがどこかを、その場で言い直す。
       //   前は「現在地を使えませんでした」とだけ出て、豊洲の答えが残っていた。
       //   断りだけ読むと、残っている答えが現在地のものに読める。
       () => {
-        kickNote.textContent = KonjakuAnswer.whereFailed(出どころ);
+        kickNote.textContent = KonjakuAnswer.whereFailed(字の鍵());
         kickNote.hidden = false;
       },
       { enableHighAccuracy: true, timeout: 10000 });
