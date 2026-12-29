@@ -407,29 +407,37 @@
     //   名乗りをそのまま書く（LFC_NAT / LFC_ART / swale / dem）。
     const リンク = (u, 名) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(名)}</a>`;
 
+    // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
+    const 読めなかった = `いま${esc(KonjakuWords.UNREAD)}`;
+
     const ev = t.evidence ?? {};
     if (ev.tile) 足す("いまの地形分類", `${リンク(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
       + (ev.detail ? `・${esc(ev.detail)}` : ""));
     if (ev.artificialTile) 足す("人の手が入った地形",
       `${リンク(ev.artificialTile, "国土地理院「地形分類（人工地形）」")}<br>区分コード ${esc(String(ev.artificialCode ?? "—"))}`);
+    else if (t.artificialUnread) 足す("人の手が入った地形", 読めなかった);
 
     const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
     if (m?.evidence?.tile) {
       const px = m.evidence.pixel;
       足す("明治期の低湿地", `${リンク(m.evidence.tile, "国土地理院「明治期の低湿地」")}`
         + (px ? `<br>タイル ${esc(String(px[0]))}/${esc(String(px[1]))} の画素 (${esc(String(px[2]))}, ${esc(String(px[3]))})` : ""));
-    }
+    } else if (KonjakuLand.明治期の答え(m).reason === "unreachable") 足す("明治期の低湿地", 読めなかった);
     const e = await KonjakuLand.elevation(lon, lat).catch(() => null);
     if (e?.evidence?.tile) 足す("標高", `${リンク(e.evidence.tile, "国土地理院「標高タイル」")}`
       + (e.evidence.source ? `<br>${esc(e.evidence.source)}` : ""));
+    else if (!e || e.state === Konjaku.STATE.UNREACHABLE) 足す("標高", 読めなかった);
 
     const f = await KonjakuLand.photos(lon, lat).catch(() => null);
     if (f?.eras?.length) {
       const 残る = f.eras.filter((x) => x.state === Konjaku.STATE.OK && !x.blank);
       const 読めず = f.eras.filter((x) => x.state === Konjaku.STATE.UNREACHABLE);
-      足す("空中写真",
-        `${残る.length} 年代が残っていました（${esc(f.eras.length + "")} 年代を確かめました）`
-        + (読めず.length ? `<br>うち ${esc(読めず.length + "")} 年代は読み込めませんでした` : ""));
+      // 確かめた数に、読めなかった年代を入れない。1 年代も読めなければ「0 年代」と言わない（掟 §1）
+      const 確かめた = f.eras.length - 読めず.length;
+      足す("空中写真", 確かめた
+        ? `${残る.length} 年代が残っていました（${確かめた} 年代を確かめました）`
+          + (読めず.length ? `<br>ほかの ${読めず.length} 年代は、いま読み込めませんでした` : "")
+        : "いま読み込めませんでした。残っているかどうかは分かっていません");
     }
     if (!行.length) return;
     readSec.hidden = false;
@@ -564,14 +572,17 @@
   //   ⚠ 絵の中身は読まない。「この年代に何が写っているか」はこちらでは言わない。
   //     判定にすると、推定を実測のように見せることになる（掟 §1）。
   //     言うのは「いつの絵か」までで、読むのは利用者。
-  const WIN = 160;   // 絵の窓（px）。この地点を真ん中に置いて切り取る
+  const WIN = 160;   // 切り取る広さ（タイルの px）。この地点を真ん中に置く
 
   // タイルを 2×2 並べて、その地点が真ん中に来るように寄せる。
   //   1 枚だと、地点がタイルの端にあるとき窓が欠ける。
-  //   窓は 160px なので、どこに落ちても 2×2 で足りる。
+  //   切り取る広さは 160px なので、どこに落ちても 2×2 で足りる。
+  //   ⚠ 置く位置と大きさは、窓に対する割合（%）で書く。窓の幅は画面で変わる（88〜300px ほど）。
+  //     px で書くと、窓が 160px でないとき、真ん中の印がこの地点からずれる（実際にずれていた）。
   function 窓(base, z, x, y, px, py, ext) {
     const 左 = px - WIN / 2, 上 = py - WIN / 2;
     const dx = 左 < 0 ? -1 : 0, dy = 上 < 0 ? -1 : 0;
+    const 割合 = (v) => `${(v / WIN) * 100}%`;
     const out = [];
     for (let i = 0; i <= 1; i++) for (let j = 0; j <= 1; j++) {
       const tx = x + dx + i, ty = y + dy + j;
@@ -579,7 +590,7 @@
       // その地点が乗っている 1 枚に印を付ける。絵が届いたかは、この 1 枚で見る（届きを見る）
       const 地点 = tx === x && ty === y ? " data-point" : "";
       out.push(`<img src="${esc(`${base}/${z}/${tx}/${ty}.${ext}`)}" alt="" loading="lazy"${地点}`
-        + ` style="left:${ox}px;top:${oy}px">`);
+        + ` style="left:${割合(ox)};top:${割合(oy)};width:${割合(256)};height:${割合(256)}">`);
     }
     return out.join("");
   }
@@ -587,16 +598,20 @@
   // 空中写真の見出し。言うのは、確かめられた数だけ。
   //   ⚠ 読めなかった年代を「残っていません」に入れない（掟 §1）。
   //   ⚠ 読めた分がどれも無くても、読めない年代があるうちは「残っていません」と言わない。
-  function 写真の見出し(f) {
+  //   ⚠ 明治期の地図を読めなかったときは、「明治期から今まで」と言わない（明治期を見せていない）。
+  function 写真の見出し(f, 明治期を読めず) {
     const eras = f?.eras ?? [];
     const 残る = eras.filter((e) => e.state === Konjaku.STATE.OK && !e.blank).length;
     const 読めず = eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
-    if (残る) return `明治期から今まで、${残る} 年代の空中写真が残っています`
+    if (残る) return `${明治期を読めず ? "" : "明治期から今まで、"}${残る} 年代の空中写真が残っています`
       + (読めず ? `。ほかの ${読めず} 年代は、いま読み込めませんでした。残っているかどうかは分かっていません` : "");
     return !eras.length || 読めず
       ? "空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません"
       : "この場所の空中写真は、残っていません";
   }
+
+  // 絵を読めなかった枠の、窓の中身。
+  const 読めない窓 = () => `<p class="frame__miss">${esc(KonjakuWords.UNREAD)}</p>`;
 
   // 並べた絵が届いたかを、枠ごとに見る。
   //   残っていると確かめたあとでも、絵は届かないことがある。空の枠のままだと、写真があるように見える。
@@ -610,7 +625,7 @@
       img.addEventListener("load", () => frame.classList.remove("frame--none"));
       img.addEventListener("error", () => {
         frame.classList.add("frame--unread");
-        win.innerHTML = `<p class="frame__miss">${esc(KonjakuWords.UNREAD)}</p>`;
+        win.innerHTML = 読めない窓();
       });
     }
   }
@@ -621,6 +636,8 @@
 
     // ① 明治期の地図。タイルの URL は verify.js が控えている
     const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
+    const a = KonjakuLand.明治期の答え(m);
+    const 明治期を読めず = a.reason === "unreachable";
     // 画素の位置まで控えているときだけ絵を出す。
     //   資料が作られていない地域では、タイルは控えていても画素が無い（実際に踏んだ）。
     if (m?.evidence?.tile && Array.isArray(m.evidence.pixel) && m.evidence.pixel.length === 4) {
@@ -630,13 +647,15 @@
       // ⚠ **ここも断定していた**（2026-10-03。`docs/adr/0109`）。
       //   ⚠ **読み取れなかったときと、⚠ 線型（堤防）のときに、⚠ 「○○ でした」と書いていた。**
       //   ⚠ **面の分類のときだけ言い切る。**⚠ **ほかは、なぜ言えないかを字にする。**
-      const a = KonjakuLand.明治期の答え(m);
       枠.push({ 絵: 窓(base, z, px[0], px[1], px[2], px[3], "png"),
                 年: "明治期",
                 説: a.kind === "area" ? `${a.value} でした`
                   : KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass });
-    } else if (m?.state === Konjaku.STATE.ABSENT) {
-      枠.push({ 絵: null, 年: "明治期", 説: KonjakuAnswer.MEIJI_NONE.absent });
+    } else {
+      // 絵を出せないときも、枠は消さない。「含んでいない（404）」と「読めなかった」は別の字で言う。
+      //   前は読めなかったときに枠ごと消えていて、明治期の資料が無い画面に見えた。
+      枠.push({ 絵: null, 読めず: 明治期を読めず, 年: "明治期",
+                説: KonjakuAnswer.MEIJI_NONE[a.reason] ?? "" });
     }
 
     // ② 空中写真。残っている年代だけ。古い順は verify.js が並べ替えている
@@ -660,10 +679,10 @@
 
     if (!枠.length) return;
     timeSec.hidden = false;
-    timeLead.textContent = 写真の見出し(f);
+    timeLead.textContent = 写真の見出し(f, 明治期を読めず);
     framesEl.innerHTML = 枠.map((k) =>
-      `<figure class="frame frame--none">`
-      + `<div class="frame__win">${k.絵 ?? ""}</div>`
+      `<figure class="frame frame--none${k.読めず ? " frame--unread" : ""}">`
+      + `<div class="frame__win">${k.絵 ?? (k.読めず ? 読めない窓() : "")}</div>`
       + `<figcaption><p class="frame__y">${esc(k.年)}</p>`
       + `<p class="frame__t">${esc(k.説)}</p></figcaption></figure>`).join("");
     届きを見る();

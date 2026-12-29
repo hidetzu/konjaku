@@ -305,6 +305,8 @@ body{
   display:flex; align-items:center; gap:.375rem;
 }
 .eras__label[hidden]{display:none}
+.eras__miss{margin:0 0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3)}
+.eras__miss[hidden]{display:none}
 .eras__mark{
   width:.875rem; height:.75rem; border:1px solid currentColor; border-radius:.125rem;
   position:relative; flex:none;

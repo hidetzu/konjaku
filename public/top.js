@@ -32,6 +32,7 @@
   const subEl = $("sub"), whyEl = $("why"), glossSrcEl = $("glossSrc");
   const glossNoteEl = $("glossNote");
   const erasLabel = $("erasLabel"), erasLabelText = $("erasLabelText");
+  const erasMiss = $("erasMiss");
   const meijiEl = $("meiji"), meijiRow = $("meijiRow");
   const photoEl = $("photo"), photoRow = $("photoRow");
   const areaEl = $("area"), areaRow = $("areaRow"), areaNote = $("areaNote"), areaCite = $("areaCite");
@@ -572,7 +573,7 @@
     subEl.textContent = ""; subEl.hidden = true;
     glossNoteEl.textContent = ""; glossNoteEl.hidden = true;
     glossSrcEl.textContent = ""; glossSrcEl.hidden = true;
-    erasLabel.hidden = true;
+    erasLabel.hidden = true; erasMiss.hidden = true;
     erasEl.hidden = true; erasEl.innerHTML = "";
     if (!v || v.state === Konjaku.STATE.UNREACHABLE) {
       glossEl.textContent = "いま、この場所を調べられません";
@@ -722,7 +723,7 @@
   async function askPhoto(lon, lat, seq) {
     photoRow.hidden = true;
     erasEl.hidden = true; erasEl.innerHTML = "";
-    erasLabel.hidden = true;
+    erasLabel.hidden = true; erasMiss.hidden = true;
     const f = await KonjakuLand.photos(lon, lat).catch(() => null);
     if (seq !== askSeq) return;
     if (!f) return;                                     // 取れなかった。黙る
@@ -745,6 +746,11 @@
     //   「（7）」と書いてチップが 5 つ、も起きない。
     erasLabelText.textContent = `空中写真がある年代（${残る.length}）`;
     erasLabel.hidden = false;
+    // 読めなかった年代は、チップに出ない。黙ると「残っていない」と読まれるので、数を言う（掟 §1）。
+    //   全部読めたときは、行ごと出さない。
+    const 読めず = f.eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
+    erasMiss.textContent = 読めず ? `ほかの ${読めず} 年代は、いま読み込めませんでした` : "";
+    erasMiss.hidden = !読めず;
     // 既定は地図。押されるまで写真は出さない。
     //   古い順。verify.js が時系列に並べ替えて返している。
     //   年は 2 行に割る（「1936」「–42」）。1 行だと 7 つが画面に収まらない。

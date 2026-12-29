@@ -96,7 +96,8 @@ body{
   position:relative; width:100%; aspect-ratio:1; overflow:hidden;
   border-radius:.5rem; border:1px solid var(--line-strong); background:var(--surface-2);
 }
-.frame__win img{position:absolute; width:256px; height:256px; image-rendering:auto}
+/* 置く位置と大きさは deep.js が割合で書く（切り取る広さを 1 か所で持つ） */
+.frame__win img{position:absolute; image-rendering:auto}
 /* その地点の印。真ん中に置く */
 .frame__win::after{
   content:""; position:absolute; left:50%; top:50%; width:.75rem; height:.75rem;

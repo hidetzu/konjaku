@@ -157,7 +157,10 @@ const 問い = [
     //     （⚠ 説明だけで補わない。`CLAUDE.md` §1）。
     //   ⚠ **いまは `/deep` も `page_load` が名乗る**（`docs/adr/0104`）。
     //     ⚠ **2026-09-08 より前の deep は `deep_accessed` が名乗っている**（⚠ 表の 出来事 に出る）。
-    説明: "画面の名を持つ記録から。⚠ 2026-09-08 より前の deep は deep_accessed が名乗っている",
+    // ⚠ **`saved` は、途中まで少なく出ている**（`docs/adr/0102` の追記）。
+    //   保存が 1 件以上ある人の分が、計測を始めたときから届いていなかった。直した日の引き方も、あちらに在る。
+    説明: "画面の名を持つ記録から。⚠ 2026-09-08 より前の deep は deep_accessed が名乗っている。"
+      + "⚠ saved は、直す前の分が少ない（保存が 1 件以上ある人の分が届いていなかった。直した日は docs/adr/0102 の追記）",
     sql: `SELECT created_at AS 日, json_extract(metadata, '$.page') AS 画面,
                  event_type AS 出来事, COUNT(*) AS n
           FROM events_simple

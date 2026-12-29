@@ -1734,7 +1734,7 @@ else {
       //     ⚠ 色がないほうがまし」と言った。**
       //   ⚠ **払う分は測ってある**（⚠ 320×640・軽井沢: 板 38% → 44%、見える地図 235 → 201px）。
       //   ⚠ **`more`（ほか n 種を見る）は畳んだまま。**⚠ **押して読むものなので、⚠ 側が違う。**
-      for (const id of ["erasLabel", "eras", "eraNote", "eraBack", "why", "more"])
+      for (const id of ["erasLabel", "erasMiss", "eras", "eraNote", "eraBack", "why", "more"])
         if (!new RegExp(`id="${id}"`).test(中))
           欠け.push(`${id} が畳む器の外にある（⚠ 初期表示で地図を圧迫する）`);
       // ⚠ **畳まない側**（⚠ 散歩中に、⚠ 数秒で要るもの）

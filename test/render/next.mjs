@@ -1813,9 +1813,11 @@ CASES.push({
       枠: [...document.querySelectorAll(".frame")].map((f) => ({
         年: f.querySelector(".frame__y").textContent.trim(),
         説: f.querySelector(".frame__t").textContent.trim(),
-        // ⚠ **その地点（窓 160px の真ん中）が乗っている 1 枚を、⚠ 置き場所から選ぶ**
+        // ⚠ **その地点（窓の真ん中）が乗っている 1 枚を、⚠ 置き場所から選ぶ**
         絵: [...f.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth > 0
-          && [i.style.left, i.style.top].map(parseFloat).every((v) => v <= 80 && 80 < v + 256)),
+          && ((w, r) => r.left <= w.left + w.width / 2 && w.left + w.width / 2 < r.right
+            && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
+            f.querySelector(".frame__win").getBoundingClientRect(), i.getBoundingClientRect())),
         破線: getComputedStyle(f.querySelector(".frame__win")).borderTopStyle === "dashed",
         窓の字: f.querySelector(".frame__win").innerText.trim(),
       })),
@@ -1873,6 +1875,83 @@ CASES.push({
     },
   });
 
+  // ⚠ **明治期の地図を読めないとき、⚠ 枠を黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
+  //   ⚠ **「読めなかった」と「この地域を含んでいない（404）」を、⚠ 混ぜない**（掟 §1）。
+  const 明治期 = /\/xyz\/swale\//;
+  for (const [名, する, 説, 窓の字, 始まり] of [
+    ["読み取れない", 落とす, "この地図を、いま読み取れませんでした", "読み込めませんでした", "7 年代の"],
+    ["この地域を含んでいない", 無い, "この地図は、この地域を含んでいません", "", "明治期から今まで、7 年代の"],
+    ["読み取れたが、絵だけ届かない", (route) =>
+      route.request().resourceType() === "fetch" ? route.fallback() : route.abort(),
+    "河川・湖沼・海面 でした", "読み込めませんでした", "明治期から今まで、7 年代の"],
+  ]) CASES.push({
+    name: `深掘りの明治期の枠: ${名}`,
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => page.route(明治期, する),
+    async check(page) {
+      const r = await 見る(page), w = r.枠[0];
+      must(r.枠.length === 9 && w.年 === "明治期", `明治期の枠が消えている: ${r.枠.map((x) => x.年)}`);
+      must(w.説 === 説, `明治期の枠の字が違う: ${w.説}`);
+      must(w.窓の字 === 窓の字 && w.破線, `明治期の窓の見え方が違う: ${JSON.stringify(w)}`);
+      must(r.見出し === `${始まり}空中写真が残っています`, `見出しが違う: ${r.見出し}`);
+      must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
+      return `「${w.説}」・窓「${w.窓の字 || "（字なし）"}」・見出し「${r.見出し}」`;
+    },
+  });
+
+  // ⚠ **読み取りの記録で、⚠ 読めなかった年代を「確かめました」に数えない**（2026-12-29）。
+  //   ⚠ **実際に、⚠ 1 年代も読めなくても「7 年代を確かめました」と出ていた。**
+  for (const [名, 決める, 字] of [
+    ["全部読めた", () => null, "7 年代が残っていました（7 年代を確かめました）"],
+    ["2 年代だけ読めない", (id) => ["ort_USA10", "gazo1"].includes(id) && 落とす,
+      "5 年代が残っていました（5 年代を確かめました） ほかの 2 年代は、いま読み込めませんでした"],
+    ["読めた年代はどれも無く、1 年代が読めない", (id) => id === "gazo1" ? 落とす : 無い,
+      "0 年代が残っていました（6 年代を確かめました） ほかの 1 年代は、いま読み込めませんでした"],
+    ["1 年代も読めない", () => 落とす, 読めない],
+    ["どの年代も本当に無い", () => 無い, "0 年代が残っていました（7 年代を確かめました）"],
+  ]) CASES.push({
+    name: `深掘りの読み取りの記録: 空中写真が「${名}」のとき`,
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: 止める(決める),
+    async check(page) {
+      const 読む = () => [...document.querySelectorAll("#read div")]
+        .find((e) => e.querySelector("dt").textContent.trim() === "空中写真")
+        ?.querySelector("dd").innerText.trim().replace(/\s+/g, " ") ?? null;
+      await 待つ(page, 読む, "記録の空中写真の行");
+      const 出た = await page.evaluate(読む);
+      must(出た === 字, `記録の字が違う: ${出た}`);
+      return `「${出た}」`;
+    },
+  });
+
+  // ⚠ **読めなかった資料の行を、⚠ 記録から黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
+  //   ⚠ **資料が無い（404）ときは、⚠ 「読み込めませんでした」と言わない**（掟 §1）。
+  for (const [行, 口] of [
+    ["人の手が入った地形", /\/xyz\/experimental_landformclassification2\//],
+    ["明治期の低湿地", 明治期],
+    ["標高", /\/xyz\/dem/],
+  ]) for (const [名, する, 期待] of [
+    ["読めないとき、そう言う", 落とす, "いま読み込めませんでした"],
+    ["無い（404）とき、読めなかったと言わない", 無い, null],
+  ]) CASES.push({
+    name: `深掘りの読み取りの記録: ${行}が${名}`,
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => page.route(口, する),
+    async check(page) {
+      await 待つ(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
+      const 行々 = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#read div")]
+        .map((e) => [e.querySelector("dt").textContent.trim(), e.querySelector("dd").innerText.trim()])));
+      const 出た = 行々[行] ?? null;
+      if (期待) must(出た === 期待, `${行}を読めないのに、そう言っていない: ${出た ?? "（行が無い）"}`);
+      else must(!/読み込めませんでした|読み取れませんでした/.test(出た ?? ""), `${行}の資料が無いのに、読めなかったと言っている: ${出た}`);
+      // ⚠ **ほかの行を巻き込まない**
+      const 巻き添え = Object.entries(行々).filter(([k, v]) => k !== 行 && /読み込めませんでした/.test(v));
+      must(Object.keys(行々).filter((k) => k !== 行).length === 4 && !巻き添え.length,
+        `ほかの行が変わった: ${JSON.stringify(行々)}`);
+      return `${行}: ${出た?.replace(/\s+/g, " ") ?? "（行なし）"}`;
+    },
+  });
+
   let 通す = () => {};
   CASES.push({
     name: "深掘りの空中写真: 遅れて届いた絵は、届いてから写真の枠になる",
@@ -1890,6 +1969,67 @@ CASES.push({
       await 待つ(page, () => !document.querySelector(".frame--none"), "遅れて届く絵の枠");
       枠を確かめる(await 見る(page));
       return `${前[0].年}: 待つあいだは破線、届いたら写真の枠`;
+    },
+  });
+
+  // ⚠ **真ん中の印が、⚠ その地点の画素に重なること**（2026-12-29）。
+  //   ⚠ **絵を px で置いていたので、⚠ 窓が 160px でない幅では印がずれていた**
+  //     （⚠ 実測: 幅 320 で縦横とも 37.5px）。⚠ **文は「真ん中の点がこの地点です」と言っていた。**
+  // ⚠ **地点の画素は、⚠ 住所の緯度・経度と絵の URL から、⚠ ここで計算する**（⚠ 画面の印付けを借りない）。
+  // ⚠ **1 度ひらいて、⚠ 幅だけを変えていく**（⚠ 回転や窓の大きさを変えたときも合うこと）。
+  // ⚠ **写真を読めないと枠が 2 つに減り、⚠ 窓は 160px より大きくなる。**⚠ そちらも見る。
+  const 印のずれ = (ll) => {
+    const [lat, lon] = ll.match(/ll=([\d.]+),([\d.]+)/).slice(1).map(Number);
+    return [...document.querySelectorAll(".frame")].filter((f) => f.querySelector("img")).map((f) => {
+      const win = f.querySelector(".frame__win"), w = win.getBoundingClientRect();
+      const 印 = getComputedStyle(win, "::after"), 動き = new DOMMatrix(印.transform);
+      const 縁 = 印.boxSizing === "border-box" ? 0 : 2 * parseFloat(印.borderLeftWidth);
+      const 印x = w.left + win.clientLeft + parseFloat(印.left) + 動き.e + (parseFloat(印.width) + 縁) / 2;
+      const 印y = w.top + win.clientTop + parseFloat(印.top) + 動き.f + (parseFloat(印.height) + 縁) / 2;
+      const 絵 = [...f.querySelectorAll("img")].map((i) => {
+        const [z, x, y] = i.src.match(/\/(\d+)\/(\d+)\/(\d+)\.\w+$/).slice(1).map(Number);
+        const n = 2 ** z, r = (lat * Math.PI) / 180;
+        return { i, z, r: i.getBoundingClientRect(),
+          u: ((lon + 180) / 360) * n - x,
+          v: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n - y };
+      });
+      const 点 = 絵.find((e) => e.u >= 0 && e.u < 1 && e.v >= 0 && e.v < 1);
+      return { 年: f.querySelector(".frame__y").textContent.trim(),
+        横: 印x - (点.r.left + 点.u * 点.r.width), 縦: 印y - (点.r.top + 点.v * 点.r.height),
+        // ⚠ 窓に写っている広さ（⚠ 縮尺が違っても比べられるよう、⚠ 地球 1 周に対する割合）
+        広さ: win.clientWidth / 点.r.width / 2 ** 点.z,
+        印付け: f.querySelectorAll("img[data-point]").length === 1 && 点.i.hasAttribute("data-point"),
+        埋まる: Math.min(...絵.map((e) => e.r.left)) <= w.left + 1 && Math.max(...絵.map((e) => e.r.right)) >= w.right - 1
+          && Math.min(...絵.map((e) => e.r.top)) <= w.top + 1 && Math.max(...絵.map((e) => e.r.bottom)) >= w.bottom - 1 };
+    });
+  };
+  for (const [名, 枠の数, 決める] of [
+    ["9 つの枠", 9, () => null],
+    ["写真を読めず 2 つに減った枠", 2, (id) => id !== "seamlessphoto" && 落とす],
+  ]) CASES.push({
+    name: `深掘りの空中写真: 真ん中の印が、どの幅でもその地点に重なる（${名}）`,
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 667 },
+    setup: 止める(決める),
+    async check(page) {
+      await 見る(page);
+      const 最大 = [];
+      let 前の広さ = null;
+      for (const width of [320, 360, 390, 430, 667, 1280]) {
+        await page.setViewportSize({ width, height: 667 });
+        await page.waitForTimeout(150);
+        const r = await page.evaluate(印のずれ, TOYOSU);
+        must(r.length === 枠の数, `幅 ${width}: 絵の枠が ${枠の数} でない: ${r.length}`);
+        for (const w of r) {
+          must(Math.abs(w.横) <= 2 && Math.abs(w.縦) <= 2,
+            `幅 ${width}: ${w.年}の印が、その地点から横 ${w.横.toFixed(1)}px・縦 ${w.縦.toFixed(1)}px ずれている`);
+          must(w.印付け, `幅 ${width}: ${w.年}で、その地点の 1 枚に data-point が付いていない`);
+          must(w.埋まる, `幅 ${width}: ${w.年}の窓に、絵の無い端がある`);
+          前の広さ ??= w.広さ;
+          must(Math.abs(w.広さ / 前の広さ - 1) < 0.02, `幅 ${width}: ${w.年}だけ、写っている広さが違う`);
+        }
+        最大.push(`${width}: ${Math.max(...r.flatMap((w) => [Math.abs(w.横), Math.abs(w.縦)])).toFixed(1)}px`);
+      }
+      return `いちばん大きいずれ ${最大.join(" ／ ")}`;
     },
   });
 }
@@ -3997,12 +4137,24 @@ const 計測を捕まえる = async (page, 送った = []) => {
   return 送った;
 };
 
-for (const [名, path, 待つの, 要る] of [
+// 保存した場所を n 件置いてから開く（形は `saved.js` が読むものと同じ）。
+const 控えを置く = (page, n) => page.addInitScript((n) => {
+  localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(Array.from({ length: n }, (_, i) => ({
+    lat: 35.65531 + i * 0.01234, lon: 139.79672 + i * 0.01234,
+    name: "東京都江東区豊洲", value: "埋立地", at: 1756400000000 + i * 86400000,
+  }))));
+}, n);
+
+for (const [名, path, 待つの, 要る, 控え = null] of [
   ["このサイトについて", "/about", null, { event_type: "page_load", page: "about", entry_point: null }],
   // ⚠ **深掘りも `page_load`**（2026-09-08。`docs/adr/0104`）。
   //   ⚠ **名前は消したが、⚠ 情報は消していない。**
   //   ⚠ **共有リンクで開かれたことは `entry_point`（link）が持つ。**⚠ **ここで固定する。**
   ["深掘り", `/deep?${TOYOSU}`, null, { event_type: "page_load", page: "deep", entry_point: "link" }],
+  // **一覧は、0 件と 1 件以上の両方で見る。**通る道が違う。
+  //   1 件以上のとき、計測の手前で抜けていて 1 本も飛んでいなかった（`docs/adr/0102` の追記）。
+  ["保存 0 件の一覧", "/saved", null, { event_type: "page_load", page: "saved", entry_point: null }, 0],
+  ["保存 2 件の一覧", "/saved", null, { event_type: "page_load", page: "saved", entry_point: null }, 2],
 ]) {
   // ⚠ **開く前に控え始め、⚠ 1 回しか開かない**（2026-09-07）。
   //   ⚠ **前は「走者が開く → 控え始める → もう一度開く」だった。**
@@ -4017,14 +4169,24 @@ for (const [名, path, 待つの, 要る] of [
   CASES.push({
     name: `${名}を開くと、⚠ 計測が 1 本だけ飛ぶ`,
     path, origin: NEXT_BASE, viewport: SP,
-    setup: async (page) => { 送った.length = 0; await 計測を捕まえる(page, 送った); },
+    setup: async (page) => {
+      送った.length = 0; await 計測を捕まえる(page, 送った);
+      if (控え !== null) await 控えを置く(page, 控え);
+    },
     async check(page) {
       await page.waitForTimeout(待つの ?? 4000);
+      // 置いた件数が並んでいること（並んでいないと、0 件の道を 2 回見ただけになる）
+      if (控え !== null) {
+        const 行 = await page.locator("#listItems .list__a").count();
+        must(行 === 控え, `一覧に ${行} 件（${控え} 件のはず）`);
+      }
       const 該当 = 送った.filter((b) => b && b.event_type === 要る.event_type);
       must(該当.length === 1,
         `${要る.event_type} が ${該当.length} 本（⚠ 1 本のはず）: ${JSON.stringify(送った)}`);
       const b = 該当[0];
       must(b.metadata?.page === 要る.page, `画面の名前が違う: ${JSON.stringify(b.metadata)}`);
+      // 画面の名前のほかに、何も添えていないこと（保存の件数や場所を載せない）
+      must(Object.keys(b.metadata).join() === "page", `画面の名前以外も送っている: ${JSON.stringify(b.metadata)}`);
       // ⚠ **入口は、⚠ 「共有リンクで開かれたか」を持つ唯一の記録**（`docs/adr/0104`）。
       //   ⚠ **`deep_accessed` を落とすとき、⚠ ここが消えていないことが条件だった。**
       must(b.entry_point === 要る.entry_point,
@@ -6329,5 +6491,90 @@ CASES.push({
     r = await 読む(page);
     must(r.隠れ, `地図を動かしたのに、前の年代の字が出た: ${r.字}`);
     return "届く・失敗・地図に戻す・動かす の 4 通りとも、いまの表示のまま";
+  });
+
+  // ⚠ **一部の年代だけ読めないことを、⚠ 年代の見出しのすぐ下で言う**（2026-12-29）。
+  //   ⚠ **前は、⚠ 読めた年代だけを黙って並べていた**（⚠ 残っていないのと見分けられない。掟 §1）。
+  const 読めない年代 = ["ort_USA10", "gazo1"];
+  const 確認か = (route) => route.request().resourceType() === "fetch";
+  const 断りを読む = (page) => page.evaluate(() => {
+    const 箱 = (id) => document.getElementById(id).getBoundingClientRect();
+    const m = document.getElementById("erasMiss"), 見出し = 箱("erasLabel"), 断り = 箱("erasMiss");
+    return { 出る: m.checkVisibility(), 字: m.textContent, 高: 断り.height,
+      一行: 断り.height < 見出し.height * 1.5,
+      見出し: document.getElementById("erasLabelText").textContent, チップ: document.querySelectorAll("#eras .era").length,
+      並び: 見出し.bottom <= 断り.top && 断り.bottom <= 箱("eras").top,
+      根拠の中: !!m.closest("#why"),
+      横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  for (const [名, 塞ぐ, 確かめる] of [
+    ["一部の年代だけ読めないとき、見出しのすぐ下で数を言う", 読めない年代, async (page) => {
+      for (const width of [320, 360, 390, 430, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.waitForTimeout(150);
+        await ひらく(page);                 // ⚠ 幅を変えると、⚠ 畳み直される
+        const r = await 断りを読む(page);
+        must(r.出る && r.字 === "ほかの 2 年代は、いま読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
+        must(r.見出し === "空中写真がある年代（5）" && r.チップ === 5, `幅 ${width}: 読めた年代の数が合わない: ${r.見出し}・${r.チップ}`);
+        must(r.並び && !r.根拠の中, `幅 ${width}: 断りが、見出しと年代のあいだに無い`);
+        must(r.一行 && r.横あふれ <= 0, `幅 ${width}: 断りが 1 行に収まっていない（高さ ${r.高}px・横あふれ ${r.横あふれ}px）`);
+      }
+    }],
+    ["年代を全部読めたとき、断りの場所を取らない", [], async (page) => {
+      const r = await 断りを読む(page);
+      must(!r.出る && r.高 === 0 && r.チップ === 7, `全部読めたのに、断りが場所を取っている: ${JSON.stringify(r)}`);
+    }],
+  ]) CASES.push({ name: `地図の空中写真: ${名}`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: (page) => page.route(写真か, (route) =>
+      確認か(route) && 塞ぐ.includes(番地(route.request().url())[0]) ? route.abort() : route.fallback()),
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await ひらく(page);
+      await 確かめる(page);
+      const r = await 断りを読む(page);
+      return `${r.見出し}・断り「${r.字 || "（なし）"}」`;
+    } });
+
+  足す("地図の空中写真: 場所を変えたら、前の場所の断りが残らず、遅れても戻らない", async (page) => {
+    // ⚠ **隣のタイルまで動かす**（⚠ 同じタイルだと、⚠ 前の場所の取得と 1 本にまとまる）。
+    const 元 = await page.evaluate(([lat, lon]) => String(Konjaku.tileOf(lon, lat, 16).x),
+      TOYOSU.slice(3).split(",").map(Number));
+    const 待ち = [];
+    let 止める = false;
+    await page.route(写真か, (route) => {
+      const [id, x] = 番地(route.request().url());
+      if (!確認か(route)) return route.fallback();
+      if (x !== 元) return 届く(route);
+      if (!読めない年代.includes(id)) return route.fallback();
+      return 止める ? void 待ち.push(route) : route.abort();
+    });
+    const 動かす = async () => {
+      const y = await page.evaluate(() => Math.round((document.getElementById("bar").getBoundingClientRect().bottom
+        + document.getElementById("card").getBoundingClientRect().top) / 2));
+      await page.mouse.move(100, y); await page.mouse.down();
+      await page.mouse.move(260, y, { steps: 6 }); await page.mouse.up();
+      await 待つ(page, () => document.querySelectorAll("#eras .era").length === 7, "動かした先の 7 年代");
+      await ひらく(page);
+    };
+    const 断りなし = async (いつ) => {
+      const r = await 断りを読む(page);
+      must(!r.出る && r.チップ === 7, `${いつ}、前の場所の断りが出ている: ${JSON.stringify(r)}`);
+    };
+    // ① 断りが出たあとに動かす
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitAnswer(page); await waitEras(page); await ひらく(page);
+    must((await 断りを読む(page)).出る, "前の場所で断りが出ていない（⚠ この検査が何も見ていない）");
+    await 動かす();
+    await 断りなし("動かしたあとに");
+    // ② 前の場所の確認が、⚠ 動かしたあとに失敗する
+    止める = true;
+    await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+    await waitAnswer(page);
+    for (let i = 0; i < 50 && 待ち.length < 2; i++) await page.waitForTimeout(100);
+    must(待ち.length === 2, `前の場所の確認を 2 本止められていない: ${待ち.length}`);
+    await 動かす();
+    for (const r of 待ち) await r.abort().catch(() => {});
+    await page.waitForTimeout(600);
+    await 断りなし("遅れて失敗したあとに");
+    return "動かしたあと・遅れて失敗したあとの、どちらも残らない";
   });
 }

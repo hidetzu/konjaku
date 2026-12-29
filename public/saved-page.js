@@ -255,19 +255,21 @@
 
   // 1 件も無いうちは出さない（渡すものが無い）。地図の画面の板にあったときと同じ考え方。
   crossDev.hidden = list.length === 0;
-
-    return;
+  } else {
+    // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
+    //   読めなかったときは、別のことを言う（「無い」と言わない）。
+    $("listEmpty").hidden = false;
+    if (!ok) {
+      document.querySelector(".list__emptyH").textContent = "保存した場所を読み出せません";
+      document.querySelector(".list__emptyP").textContent =
+        "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。"
+        + "地図で保存しても、ここには並びません。";
+    }
   }
 
-  // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
-  //   読めなかったときは、別のことを言う（「無い」と言わない）。
-  $("listEmpty").hidden = false;
-  if (!ok) {
-    document.querySelector(".list__emptyH").textContent = "保存した場所を読み出せません";
-    document.querySelector(".list__emptyP").textContent =
-      "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。"
-      + "地図で保存しても、ここには並びません。";
-  }
-
+  // ---- 計測 ----
+  //   開いたことだけを数える。何件あるか・どこを保存したかは送らない。
+  //   ⚠ 1 件以上でも、0 件でも、読めなくても、必ずここを通す（上で return しない）。
+  //     前は 1 件以上のとき手前で抜けていて、その人の分が届いていなかった（docs/adr/0102 の追記）。
   Konjaku計測.起こす("page_load", { page: "saved" });
 })();
