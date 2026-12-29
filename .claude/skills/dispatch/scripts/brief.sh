@@ -4,8 +4,8 @@
 #   brief.sh <issue> [--role design|code|test|docs] [--queue NAME] [--type T] [--name SHORT] [--closes | --refs]
 #   brief.sh --overlap [--hours H] [FILE...]
 #
-#   --role    the worker's role (rules/roles.md). Default: code
-#   --queue   the execution queue's name (rules/roles.md). Default: parallel. Same-named work runs one at a time
+#   --role    the worker's role (the dispatch skill, 3). Default: code
+#   --queue   the execution queue's name (the dispatch skill, 1). Default: parallel. Same-named work runs one at a time
 #   --type    Conventional Commits type for the branch. Default: fix for a `type:bug` issue, else feat
 #   --name    the branch's short name. Default: the first 4 words of the title
 #   --closes | --refs   the PR's last line (`Closes #N` or `Refs #N`). Default: Closes. Use --refs mid-way through a staged issue
@@ -157,11 +157,11 @@ else
 fi
 
 cat <<BRIEF
-You are a worker. Read \`.claude/rules/roles.md\` first.
+You are a worker. Read \`.claude/rules/roles.md\` first ("Worker contract"), and the shared rules it points to.
 
 ## Job: #$n $title (from $MAIN $main, branch \`$branch\`)
 
-- Role: $role_line. What differs by role is in \`rules/roles.md\`.
+- Role: $role_line.
 - Execution queue: $queue (same-named work runs one at a time).
 - Read \`gh issue view $n --comments\` before starting. Decisions made after the body are in the comments.
 - The dispatcher already holds the claim (issue-claim). ⚠ A worker neither claims nor releases.

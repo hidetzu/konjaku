@@ -5,8 +5,8 @@ description: Before starting an issue, check that no other worktree or clone, no
 
 # Claim an issue
 
-⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)), which is optional and has run
-in one project only. ⚠ **A project running one issue per session does not need it.**
+⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)), which is for work
+split across sessions. ⚠ **One session doing one issue on its own does not need it.**
 
 ⚠ **Two sessions on one issue means one of them is wasted and the PRs collide.** ⚠ **So check, and take it, before
 starting.** The taking is one script, `scripts/claim.sh`. Grounds:
