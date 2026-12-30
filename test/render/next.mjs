@@ -8767,6 +8767,46 @@ for (const [名, ll, 手] of [
       return `「${r.見出し}」と「${r.欠け}」`;
     },
   });
+  // 待つ間に見かたが替わったら、遅れて届いた明治期の絵は捨てる。塗りと凡例の、どちらにも混ぜない。
+  CASES.push({
+    name: "狭い幅の「明治期」: 届く前に「成り立ち」へ替えたら、遅れて届いた明治期の色も凡例も出さない", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+    async setup(page) {
+      page.止める = false; page.待ち = [];
+      const 絵 = await page.evaluate(() => { const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 256;
+        g.fillStyle = "rgb(254, 227, 200)"; g.fillRect(0, 0, 256, 256); return c.toDataURL("image/png").split(",")[1]; });   // 一面の「砂礫地」
+      page.返す = (r) => r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: Buffer.from(絵, "base64") });
+      await page.route(swaleか, (r) => page.止める ? void page.待ち.push(r) : r.fallback());
+    },
+    async check(page) {
+      await waitAnswer(page); page.止める = true;   // 足元の 1 枚は、もう読めている。まわりを止める
+      await 席を押す(page, "meiji", "明治期");
+      for (let i = 0; i < 100 && !page.待ち.length; i++) await page.waitForTimeout(50);
+      await 席を押す(page, "land", "成り立ち");
+      await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "成り立ちの凡例");
+      // 塗り直しが落ち着くまで待つ。途中だと、遅れて届いた色が塗り直しで消えて、見えない
+      await page.waitForFunction(() => { const c = document.querySelector('[data-layer="paint"]'), 今 = c.toDataURL();
+        const w = globalThis.__塗り ??= { 前: "", 同: 0 }; w.同 = 今 === w.前 ? w.同 + 1 : 0; w.前 = 今; return w.同 >= 10; });
+      const 見る = () => page.evaluate(() => { const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let 砂 = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] === 254 && d[i + 1] === 227 && d[i + 2] === 200 && d[i + 3] === 255) 砂++;
+        return { 砂, 凡例: document.getElementById("legend").innerText.trim() }; });
+      const 前 = await 見る();
+      // 凡例は、一度でも書き換わったら控える。書き換わると段の高さが変わり、塗り直しがすぐ元へ戻してしまう
+      await page.evaluate(() => { const e = document.getElementById("legend"), 控 = globalThis.__凡例 = [];
+        new MutationObserver(() => 控.push(e.innerText.trim())).observe(e, { childList: true, subtree: true, characterData: true }); });
+      page.止める = false;
+      const 束 = page.待ち.splice(0), 枚 = 束.map((r) => r.request().url().match(/swale\/16\/(\d+)\/(\d+)/).slice(1).map(Number));
+      must(束.length > 0 && !前.砂 && 前.凡例, `明治期の絵を止められていない（この検査が何も見ていない）: ${束.length} 枚 ${JSON.stringify(前)}`);
+      for (const r of 束) await page.返す(r);
+      // 画面と同じ 1 枚を、同じ口で待つ。画面の続きが先に走るので、ここまで来れば、捨てたか塗ったかが決まっている
+      const 届 = await page.evaluate(async (枚) => { const t = await Promise.all(枚.map(([x, y]) => Konjaku.swaleImage(x, y, 16)));
+        await new Promise((f) => setTimeout(f)); return t.filter((x) => x.state === Konjaku.STATE.OK).length; }, 枚);
+      must(届 === 束.length, `止めた絵が届いていない（この検査が何も見ていない）: ${届} / ${束.length} 枚`);
+      const 後 = await 見る(), 違う = [...await page.evaluate(() => globalThis.__凡例), 後.凡例].filter((t) => t !== 前.凡例);
+      must(!後.砂, `「成り立ち」の地図に、遅れて届いた明治期の色が ${後.砂} 画素混ざった`);
+      must(!違う.length, `「成り立ち」の凡例が、遅れて届いた明治期で書き換わった: 「${前.凡例}」→「${違う[0]}」`);
+      return `遅れて届いた ${束.length} 枚を捨てた`;
+    },
+  });
 }
 for (const [幅, 高, 倍] of [[320, 640, 1], [390, 664, 1], [390, 844, 1.25]])
 for (const [所, ll] of [["豊洲", TOYOSU], ["軽井沢", "ll=36.3418,138.6353"]]) CASES.push({
