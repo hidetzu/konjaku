@@ -729,6 +729,7 @@
     },
     避ける: () => { const m = map.getBoundingClientRect(); return [me, meLabel].map((e) => e.getBoundingClientRect())
       .map((r) => ({ 左: r.left - m.left, 右: r.right - m.left, 上: r.top - m.top, 下: r.bottom - m.top })); },
+    名が出た: (目印) => 下地.印の名を除く(目印.map((s) => ({ 文: s.名前, x: lon2px(s.lon), y: lat2px(s.lat) }))),
     境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
     変わった: () => { 帯へ伝える(); if (見る === "near") { drawAnswer(); 近く.描き直す(); } },
   });

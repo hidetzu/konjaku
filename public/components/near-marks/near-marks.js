@@ -1,7 +1,7 @@
 // 「近く」の印を、地図の上に描く。渡された器の中だけを触る。
 //
 //   const 印 = createNearMarks(root, { label, onSelect });   root は地図と同じ大きさの器
-//   印.update(KonjakuWalk.印(…));                             // null なら、しまう
+//   印.update(KonjakuWalk.印(…));                             // null なら、しまう。返りは、名を出している目印
 //
 // 散歩道の番号と点線、災害の碑（ひし形）、土地の境目（輪）。押せるのは番号だけ。
 //   onSelect には、押した目印（番号・名前・場所）をそのまま渡す。選んだ番号は覚えない。
@@ -117,16 +117,17 @@
         return e;
       }));
       見.filter((o) => !o.選).forEach(名を置く);
+      return 見.filter((o) => !o.b.classList.contains("near-mark--quiet")).map((o) => o.m);
     };
 
     const update = (s) => {
       層.hidden = !s;
-      if (!s) return;
+      if (!s) return [];
       目印 = s.目印;
       const w = root.clientWidth, h = root.clientHeight;
       for (const p of 線) p.setAttribute("points", 目印.map((m) => `${m.x},${m.y}`).join(" "));
       番号を置く(s.選択, w, h);
-      重なりを除く(s.選択, s.近く, s.避ける, s.ここ, w, h);
+      return 重なりを除く(s.選択, s.近く, s.避ける, s.ここ, w, h);
     };
     return { update };
   };
