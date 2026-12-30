@@ -13,7 +13,7 @@
 //   npx wrangler d1 migrations apply konjaku --local
 //   npx wrangler dev --local
 import { route as handoff, cleanUpExpired } from "./handoff.js";
-import { route as events } from "./events.js";
+import { route as events, deleteOldEvents } from "./events.js";
 
 export default {
   async fetch(req, env) {
@@ -24,8 +24,10 @@ export default {
     if (url.pathname === "/api/events") return events(req, env);
     return new Response(null, { status: 404 });
   },
-  // 期限の切れた共有データを消す。何を消すかは `handoff.js` が持つ
+  // 期限の切れた共有データと、13 か月より古い計測の記録を消す。何を消すかは `handoff.js` と `events.js` が持つ。
+  //   どちらも失敗を中で受け止めるので、片方が落ちても、もう片方は動く
   async scheduled(controller, env) {
     await cleanUpExpired(env);
+    await deleteOldEvents(env);
   },
 };
