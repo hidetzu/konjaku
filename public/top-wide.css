@@ -1,0 +1,41 @@
+/* 地図の画面の、広い幅の置き場。左に板、残りは全部地図。
+   index.html が media="(min-width:700px)" で読む。だから狭い幅の最初の絵は、これを待たない。
+   置き場だけを持つ。部品の見た目は、狭い幅と同じ物を使う。
+   top-later.css があとに来て、同じ強さなら勝つので、#app を付けて書く。
+
+   答えを地図に重ねない。前は真ん中の柱に重ねていて、選んだ場所のすぐ南が隠れた（2026-12-30。オーナーが形を決めた）。
+   地図の箱を板の右から始める。印も地図も箱の真ん中に置くので、板の分をずらす計算は要らない。 */
+:root{
+  --side:calc(320px + env(safe-area-inset-left));
+  --head:calc(2.75rem + env(safe-area-inset-top));   /* 上の帯 */
+  /* 帯は、板と地図の全部にかかる。左の端は、板の中の字とそろう */
+  --page:100%; --page-pad:calc(var(--pad-md) + env(safe-area-inset-left));
+}
+@media (min-width:1024px){ :root{--side:calc(400px + env(safe-area-inset-left))} }
+
+#app #map{left:var(--side); top:var(--head)}
+#app::before{
+  content:""; position:absolute; left:0; top:var(--head); bottom:0; width:var(--side);
+  background:var(--surface); border-right:1px solid var(--line-strong);
+}
+#app .column{left:var(--page-pad); right:auto; width:calc(var(--side) - var(--page-pad) - var(--pad-md))}
+
+/* 検索のすぐ下から、下の端まで。入りきらない分は、板の中で送る */
+#app .stack{
+  top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2); bottom:env(safe-area-inset-bottom);
+  max-height:none; gap:0;
+}
+#app .steps{align-self:stretch; padding:0; background:none; box-shadow:none}
+#app .panel{
+  /* 送りの棒と、押すものの輪が、字に掛からないように、余白ごと外へ広げる */
+  margin-inline:calc(var(--pad-md) * -1); padding:var(--gap-sub) var(--pad-md) var(--pad-md);
+  border:0; border-radius:0; box-shadow:none;
+}
+#app #hits{top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2)}
+#app #sheet{bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom)); max-height:calc(100% - var(--head) - var(--pad-sm) * 2)}
+
+/* 出典は、いつも地図の右下。板の中を送っても動かない */
+#app .attrib{
+  position:fixed; right:calc(var(--pad-sm) + env(safe-area-inset-right)); bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom));
+  max-width:calc(100% - var(--side) - var(--pad-sm) * 2);
+}

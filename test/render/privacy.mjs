@@ -123,9 +123,9 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
     async check(page) {
       const 文 = await 文を読む(page);
       await 答えが出た(page);
-      await page.mouse.click(300, 300); await page.waitForTimeout(1200); await 答えが出た(page);
+      await page.mouse.click(700, 300); await page.waitForTimeout(1200); await 答えが出た(page);
       const ここ = await page.evaluate(() => JSON.parse(sessionStorage.getItem("konjaku-place-v1")));
-      const 載る = (r) => [ここ.lat, ここ.lon].every((n) => r.字.includes(n.toFixed(4)));
+      const 載る = (r) => [ここ.lat, ここ.lon].every((n) => r.字.includes(n.toFixed(6).slice(0, -2)));   // 小数 4 桁まで。丸めると、送った数の頭と合わないことがある
       must(!先.some(載る), "保存する前に、選んだ場所の緯度・経度を送っている");
       await page.click("#save"); await page.waitForTimeout(1200);
       const 送った = [...new Set(先.filter(載る).map((r) => r.宛))];
