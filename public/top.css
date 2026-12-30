@@ -718,8 +718,9 @@ body{
   .fold > #more{display:none}
   [data-mode="land"] .story:not([hidden]){display:block}
   [data-mode="land"] .fold > :not(.story){display:none}
-  /* 「近く」。印は、地図の上・検索欄や板の下。器は押しを通し、番号だけが受ける。 */
-  [data-mode="near"] .nearby{display:block; position:absolute; inset:0; pointer-events:none}
+  /* 「近く」。印は「ここ」の点より上、「ここ」の札より下。器は押しを通し、番号だけが受ける。 */
+  [data-mode="near"] .nearby{display:block; position:absolute; inset:0; z-index:1; isolation:isolate; pointer-events:none}
+  [data-mode="near"] .me-label{z-index:2}
   [data-mode="near"] .near{display:block}
   /* 選んでいる番号は「ここ」の印より大きいので、札を上へ逃がす。 */
   [data-mode="near"]:has(.near-mark[aria-current]:not([hidden])) .me-label{translate:0 -.75rem}
@@ -748,6 +749,7 @@ body{
   [data-tall="more"] .head,[data-tall="more"] .save{position:relative}
   .save{align-self:start; padding-top:var(--gap-row)}   /* 答えが長くても、保存を見える所に置く */
   [data-tall="more"] .panel{max-height:none}
+  .sub,#glossNote{order:1}   /* 答えの段が入りきらないときも、点線の断りは答えのすぐ下で読める */
   [data-tall="more"] .near-marks__line{display:none}   /* 断りも一緒に送られて見えなくなるので、点線だけを残さない */
   [data-tall="more"] #bar:not(:focus-within){visibility:hidden}   /* 印と地図の見える所を残す */
   /* 印と「ここ」の札が入る高さ（--room）を、いつも残す。保存したあとの 1 行が出ているときは、答えの段を優先する。 */

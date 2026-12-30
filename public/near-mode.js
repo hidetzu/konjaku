@@ -22,6 +22,8 @@
   function 作る({ 地図, 一覧, 札, 写す, 見える, 境目, 選ぶ, 変わった }) {
     const N = g.KonjakuNear, D = g.KonjakuWalk, 字 = g.KonjakuNearbyWords;
     const 印 = g.createNearMarks(地図, { label: 字.散歩道の字.目印たち, onSelect: 選ぶ });
+    // 番号の押しを、下の地図への押しにしない（地図が指を取ると、番号に届かない）
+    地図.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.stopPropagation(); });
     const 列 = g.createNearList(一覧, { onRetry: () => { 調べる(true); 描き直す(); } });
     let 所 = null;            // いまの場所と、読めたもの。場所が替わったら、丸ごと替える
     let 道 = undefined;       // walk.js の 読む の返り。場所によらないので、1 回読めたら使い回す
