@@ -2,7 +2,6 @@
 //
 // 回し方: `node scripts/ingest-monuments.mjs`
 // 取り込み直したら、`docs/SPEC.md` 3 節の件数と、`test/check/next.mjs` の束の SHA-256 も直す（検査が突き合わせる）。
-//  何が言えるかを数え直すのは `survey-monuments.mjs`。
 //
 // 404 は「そこに碑が無い」、それ以外の失敗は「聞けなかった」。混ぜない（掟 §1）。
 //   伝承碑は maxNativeZoom: 7 なので、z7 で聞く。
