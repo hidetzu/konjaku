@@ -70,17 +70,14 @@
 
 /* 「なぜそう言える？」と同じ並び方にする。左に問い、右に答え。 */
 .about__rows{margin:0; padding:0}
-.about__row{display:flex; gap:var(--gap-row);
+.about__row{display:flex; flex-wrap:wrap; gap:0 var(--gap-row);
   padding:var(--pad-sm) 0; border-bottom:1px solid var(--line)}
 .about__row:last-child{border-bottom:0}
 /* 見出し列。6.5rem では「③ 写真で見くらべる」「どこまで細かい話か」が
-   375px で 2 行に折り返した（2026-09-02）。字が長い見出しを足したので広げる。 */
+   375px で 2 行に折り返した（2026-09-02）。字が長い見出しを足したので広げる。
+   答えの列に 13rem 取れないとき（狭い幅、大きい字）は、答えを見出しの下に落とす。 */
 .about__k{flex:0 0 7.5rem; margin:0; font-size:var(--text-xs); color:var(--ink-3); line-height:1.8}
-.about__v{flex:1 1 auto; min-width:0; margin:0; font-size:var(--text-sm); color:var(--ink-2); line-height:1.8}
-@media (max-width:23rem){
-  .about__row{flex-direction:column; gap:0}
-  .about__k{flex:none}
-}
+.about__v{flex:1 1 13rem; min-width:0; margin:0; font-size:var(--text-sm); color:var(--ink-2); line-height:1.8}
 
 /* できること ── 3 つ。番号は丸の中に置く。 */
 .steps{margin:0; padding:0; list-style:none; counter-reset:steps; display:grid; gap:var(--pad-md)}
@@ -98,7 +95,7 @@
 .fold,.fold__s--go,.about__mail{border-top:1px solid var(--line)}
 .fold__s{
   display:flex; align-items:center; justify-content:space-between; gap:var(--gap-row);
-  min-height:var(--tap); cursor:pointer; list-style:none;
+  box-sizing:border-box; min-height:var(--tap); padding:var(--gap-row) 0; cursor:pointer; list-style:none;
   font-size:var(--text-sm); font-weight:700; color:var(--ink); text-decoration:none;
 }
 .fold__s::-webkit-details-marker{display:none}
@@ -135,7 +132,7 @@ summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
   .toc{position:fixed; top:calc(2.75rem + 2.5rem); left:calc(50% - 19rem - 15rem); width:13rem; margin:0;
     max-height:calc(100vh - 6rem); overflow:auto}
   .toc .fold,.about--toc .fold{border:0}
-  .about--toc summary.fold__s{pointer-events:none; min-height:0}
+  .about--toc summary.fold__s{pointer-events:none; min-height:0; padding:0}
   .about--toc .fold[open] > summary.fold__s::after{content:none}
   .toc + .about__p,.toc + .about__lead{margin-top:var(--gap-block)}
   .toc .fold__s{font-size:var(--text-xs); color:var(--ink-2); padding-bottom:var(--gap-row)}

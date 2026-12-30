@@ -7669,10 +7669,10 @@ const 畳みを見る = (page) => page.evaluate(() => {
   return { 節: [...document.querySelectorAll(".about__sec > .fold")].map((d) => d.open ? "開" : "閉").join(""),
     目次: !!目次?.checkVisibility(), 目次が開く: !!目次?.querySelector("details").open,
     重なる: !!目次?.checkVisibility() && getComputedStyle(目次).position === "fixed" && (q.right > 柱.left + 12 || q.left < 0),
-    低い: [...document.querySelectorAll(".fold__s,.toc__a,.entry__cta")].filter((e) => e.checkVisibility() && getComputedStyle(e).pointerEvents !== "none" && e.getBoundingClientRect().height < 44).map((e) => e.textContent.trim()),
+    低い: [...document.querySelectorAll(".fold__s,.toc__a,.entry__cta")].filter((e) => e.checkVisibility() && getComputedStyle(e).pointerEvents !== "none" && (e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().height < parseFloat(getComputedStyle(e).fontSize) * 1.6)).map((e) => e.textContent.trim()),
     横: document.documentElement.scrollWidth - innerWidth };
 });
-for (const [名, viewport, 倍] of [["スマホ", SP, 1], ["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2], ["PC", PCな幅, 1], ["あいだの幅", { width: 900, height: 800 }, 1]]) CASES.push({
+for (const [名, viewport, 倍] of [["スマホ", SP, 1], ["スマホ・字 200%", SP, 2], ["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2], ["PC", PCな幅, 1], ["あいだの幅", { width: 900, height: 800 }, 1]]) CASES.push({
   name: `読み物の、押すと開く所と目次が、幅に合う形になる: ${名}`,
   path: "/privacy", origin: NEXT_BASE, viewport,
   setup: (page) => page.addInitScript((倍) => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${倍 * 100}%`; }), 倍),
