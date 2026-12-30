@@ -1,4 +1,4 @@
-// 期限の切れた預かりものを、1 時間ごとに消す（worker.js の scheduled → handoff.js の cleanUpExpired）。
+// 期限の切れた共有データを、1 時間ごとに消す（worker.js の scheduled → handoff.js の cleanUpExpired）。
 //
 // 相手は、手元のメモリに作った本物の SQLite。表は migrations/ の SQL で作る。外へは出ない。
 //   D1 そのものではないので、本番で動くことまでは言えない。
@@ -128,12 +128,12 @@ test("cron は 1 時間に 1 回", () => {
   assert.deepEqual(config.triggers?.crons, ["0 * * * *"]);
 });
 
-test("預けるついでにも、50 行まで消す", async () => {
+test("共有したついでにも、50 行まで消す", async () => {
   const box = openDatabase();
   for (const table of TABLES) box.add(table, 60, NOW - 1);
   const ask = () => postHandoff(new Request("https://example.invalid/", { method: "POST", body: '{"payload":"x"}' }), { DB: box.db }, NOW);
   assert.equal((await ask()).status, 200);
-  assert.deepEqual(box.counts(), [11, 10], "10 行ずつ残り、いま預けた 1 行が増える");
+  assert.deepEqual(box.counts(), [11, 10], "10 行ずつ残り、いま共有した 1 行が増える");
   box.db.breakOn = /DELETE/;
-  assert.equal((await ask()).status, 200, "掃除が落ちても、預かれる");
+  assert.equal((await ask()).status, 200, "掃除が落ちても、合言葉は出せる");
 });

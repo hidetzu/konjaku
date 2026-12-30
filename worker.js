@@ -34,7 +34,7 @@ export default {
     if (url.pathname === "/api/events") return events(req, env);
     return new Response(null, { status: 404 });
   },
-  // 期限の切れた預かりものを消す。何を消すかは `handoff.js` が持つ
+  // 期限の切れた共有データを消す。何を消すかは `handoff.js` が持つ
   async scheduled(controller, env) {
     await cleanUpExpired(env);
   },
