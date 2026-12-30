@@ -7,7 +7,7 @@ description: 今昔で「次に何を改善する価値がありそうか」を�
 
 ⚠ **これは「機能を考える」Skill ではない。**⚠ **「今回はこれ以外をやらない」まで言う Skill。**
 
-⚠ **捨てる判断をしたことが読めない Discovery は、⚠ Discovery ではない**（[ADR 0037](../../../docs/adr/0037-Discoveryは案を出すより先に案を捨てる.md)）。
+⚠ **捨てる判断をしたことが読めない Discovery は、⚠ Discovery ではない**。
 
 ```
 現物・記録・利用者の声
@@ -25,7 +25,7 @@ description: 今昔で「次に何を改善する価値がありそうか」を�
 
 - ⚠ **Product Code を書かない。**⚠ Prototype も、⚠ **作ること自体を次の候補として出すだけ**
 - ⚠ **GitHub Issue を Close しない・Rewrite しない。**⚠ **`ready-for-ai` を付けない**
-  （⚠ **起こすのは 2026-10-10 に許された**。`docs/adr/0117`。⚠ **閉じる・書き換える・ラベルは人**）
+  （⚠ **起こすのは 2026-10-10 に許された**。⚠ **閉じる・書き換える・ラベルは人**）
 - ⚠ **優先順位を確定しない。**⚠ **「今やる / 後で / やらない」の最終判断は Owner**
 - ⚠ **Product Vision・β / v1 の Scope を変えない**
 - ⚠ **画面に出す言葉を決めない**（`CLAUDE.md` §7-1）
@@ -54,7 +54,6 @@ description: 今昔で「次に何を改善する価値がありそうか」を�
 ```
 docs/SPEC.md            §1 何をするサービスか ／ §5 掟 ／ §8 いまの段
 .claude/rules/domain.md 今昔が答える 3 つの問い ／ 足す前に答えること
-docs/adr/               その判断になった経緯
 CLAUDE.md               §1 いちばん上の原則 ／ §4 言葉 ／ §6 数字
 ```
 
@@ -235,8 +234,8 @@ Product Vision を変える            β / v1 の Scope を変える
 `main` には AI Task の計測と集計がある。
 
 ```
-.claude/hooks/telemetry.mjs        観測して残す（ADR 0035）
-.claude/tools/telemetry-eval.mjs   種別ごとに並べて比べる（ADR 0036）
+.claude/hooks/telemetry.mjs        観測して残す
+.claude/tools/telemetry-eval.mjs   種別ごとに並べて比べる
 ```
 
 ⚠ **これは「利用者がプロダクトに何を求めているか」のデータではない。**
@@ -257,8 +256,8 @@ Task の所要時間 ／ Turn 数 ／ Session 数 ／ task_type
 ⚠ 人の判断がここに集まっていそう          → Inferred
 ```
 
-⚠ **`grouping` / `task_type` / `task_type_source` は推定値**（ADR 0035）。
-⚠ **`result` は常に `unknown`。**⚠ **良し悪しは測っていない**（ADR 0036）。
+⚠ **`grouping` / `task_type` / `task_type_source` は推定値**。
+⚠ **`result` は常に `unknown`。**⚠ **良し悪しは測っていない**。
 ⚠ **Discovery 側で、⚠ 勝手に成功・失敗へ読み替えない。**
 
 ### ⚠ Discovery の中心になる証拠
@@ -269,7 +268,7 @@ Task の所要時間 ／ Turn 数 ／ Session 数 ／ task_type
 Issue として報告された困りごと
 ```
 
-⚠ **`/t` の計測（`tick` / `health`）は利用者側の匿名イベント**（ADR 0028）。
+⚠ **`/t` の計測（`tick` / `health`）は利用者側の匿名イベント**。
 ⚠ **AI Task の計測とは別もの。**⚠ **どちらの話をしているかを、⚠ 毎回名乗る。**
 
 ---
@@ -337,7 +336,7 @@ Discovery → Owner が方向を選ぶ → 必要なら Experiment → 方向が
 
 ⚠ **Owner から「Issue 案にして」と言われたときだけ**、
 [`issue-ready`](../issue-ready/SKILL.md) の様式に沿った **Draft を書く**。
-⚠ **登録してよい**（2026-10-10。`docs/adr/0117`）。⚠ **ラベルは付けない。**
+⚠ **登録してよい**（2026-10-10。Owner 判断）。⚠ **ラベルは付けない。**
 ⚠ **登録しても、⚠ 渡してよいと決めたことにはならない**（⚠ そこが人の判断。`CLAUDE.md` §7-2）。
 
 ---
