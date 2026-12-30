@@ -7417,22 +7417,34 @@ CASES.push({
       const g = document.getElementById("gloss");
       return g && g.textContent.trim() && g.textContent.trim() !== "　";
     }, "答え");
-    await page.waitForTimeout(3000);
-    const r = await page.evaluate(() => ({
-      段: [...document.querySelectorAll("#why .why__item")].map((d) =>
-        [...d.children].map((c) => c.textContent.trim())),
-      見出し: (document.getElementById("gloss")?.textContent ?? "").trim(),
-    }));
+    // 名は、畳んだ見出しが言う。解説は、押すと出る
+    const 口 = page.locator("#why details > summary", { hasText: "明治期の区分" });
+    await 口.waitFor({ timeout: 20000 })
+      .catch(() => { throw new Error("明治期の区分の説明が、畳んだ見出しに無い"); });
+    const 見る = () => page.evaluate(async () => {
+      const 畳 = [...document.querySelectorAll("#why details")].filter((d) => /明治期の区分/.test(d.querySelector("summary").textContent));
+      const 項 = 畳[0].querySelector(".why__item"), 字 = (s) => 項?.querySelector(s)?.textContent.trim() ?? "";
+      const 凡例 = Object.values((await (await fetch("./data/swale-legend.json")).json()).classes);
+      return { 数: 畳.length, 開く: 畳[0].open, 見える: !!項?.checkVisibility(), 口: 畳[0].querySelector("summary").textContent.trim(),
+        解説: 字(".why__v"), 出典: 字(".why__from"), 凡例: 凡例.map((c) => [c.name, c.gloss]),
+        見出し: (document.getElementById("gloss")?.textContent ?? "").trim() };
+    });
+    const 前 = await 見る();
     // ⚠ **明治期が代表回答のとき**だけを見る（⚠ ほかの土地では出なくてよい）
-    const 区分 = r.見出し.match(/^ここは (.+) でした$/)?.[1];
-    must(区分, `明治期が代表回答でない（⚠ この検査が何も見ていない）: ${r.見出し}`);
-    const 解説 = r.段.find((x) => x[0] && 区分 && (x[0] === 区分 || 区分.includes(x[0].slice(0, 2))));
-    must(解説, `明治期の区分（${区分}）の解説が出ていない: ${r.段.map((x) => x[0]).join("、")}`);
-    // ⚠ **要約していない**（⚠ 出典の解説は長い。⚠ 短く切っていたら要約）
-    must(解説[1].length >= 20, `解説が短すぎる＝⚠ 要約している疑い: 「${解説[1]}」`);
+    const 区分 = 前.見出し.match(/^ここは (.+) でした$/)?.[1];
+    must(区分, `明治期が代表回答でない（⚠ この検査が何も見ていない）: ${前.見出し}`);
+    must(前.数 === 1 && 前.口.match(/明治期の区分「(.+?)」の説明/)?.[1] === 区分, `畳んだ見出しの区分が、答え（${区分}）と違う: ${前.数} つ・「${前.口}」`);
+    must(!前.開く && !前.見える, "押す前から、解説が開いている");
+    await 口.click();
+    const r = await 見る();
+    must(r.開く && r.見える, "押しても、解説が開かない");
+    // ⚠ **要約していない**（⚠ 出典の字と、全文が同じ）
+    const 元 = r.凡例.find(([名]) => 名 === 区分)?.[1]?.trim();
+    must(元 && 元.length >= 20, `出典の解説を引けない（この検査が何も見ていない）: ${元}`);
+    must(r.解説 === 元, `解説が、出典の全文と違う: 「${r.解説}」`);
     // ⚠ **出典を名乗る**
-    must(/国土地理院/.test(解説[2]), `解説が出典を名乗っていない: 「${解説[2]}」`);
-    return `${解説[0]}「${解説[1].slice(0, 24)}…」${解説[2]}`;
+    must(/国土地理院/.test(r.出典), `解説が出典を名乗っていない: 「${r.出典}」`);
+    return `${r.口}「${r.解説.slice(0, 24)}…」${r.出典}`;
   },
 });
 
