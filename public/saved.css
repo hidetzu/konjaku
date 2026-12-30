@@ -11,6 +11,9 @@ html{overflow-anchor:none}
           calc(var(--tabs-h) + 4rem + env(safe-area-inset-bottom))}
 }
 
+/* 狭い幅だけが持つもの（saved-phone.css）。 */
+.phoneBack{display:none}
+
 /* 地図へ戻る道。深掘りと同じ見た目。字と挙動は back.js が持つ。 */
 .back{
   display:inline-flex; align-items:center; min-height:var(--tap);
