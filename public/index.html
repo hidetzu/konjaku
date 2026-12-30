@@ -147,14 +147,10 @@
   <section class="panel" id="card" aria-live="polite">
     <p class="kick">
       <span class="kick__l"><i class="dot" aria-hidden="true"></i><span id="kickText">地図を動かすと、その場所を調べます</span></span>
-      <button class="share" id="share" type="button" aria-label="この場所のリンクを送る" hidden>
-        <span aria-hidden="true">⇱</span><span id="shareText">送る</span>
-      </button>
       <button class="panel__close" id="close" type="button" aria-label="説明を閉じる">×</button>
     </p>
     <!-- 現在地が取れなかったときの断り。名乗りの行には入らない。
-         名乗りは送ると同じ行なので、器が 375px で 177px・320px で 131px しかなく、
-         そこへ断りを入れると切れる。実測（2026-09-02）: 断りは 33 字で 396px 要る。
+         名乗りの行に断りを入れると切れる。実測（2026-09-02）: 断りは 33 字で 396px 要る。
          元の字（28 字）も、同じ理由で切れていた。
          こちらは自分の行を持つので、折り返して 2 行まで伸ばせる。 -->
     <p class="kick__note" id="kickNote" hidden></p>
@@ -193,7 +189,13 @@
     </button>
     <!-- 同じ場所の読み物へ。1 回で行けるように、畳む器の外に置く。口はこの 1 つだけ。
          行き先の場所は top.js が入れる。場所が決まるまでは出さない（場所の無い読み物が開いてしまう）。 -->
+    <div class="acts">
     <a class="act__deep" id="deepLink" href="./deep" hidden>くわしく →</a>
+    <!-- 押した結果も、この字に出る。元の字は top.js がここから読む。 -->
+    <button class="share" id="share" type="button" hidden>
+      <svg class="share__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg><span id="shareText">この場所を共有</span>
+    </button>
+    </div>
     </div>
     <!-- 続き。狭い幅では「もう少し読む」を押すまで出さない（地図を広く見せる）。
          答え・出典・2 行目・名乗り・保存は、ここに入れない。それが「数秒で知る」ぶん。

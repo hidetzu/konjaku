@@ -1318,7 +1318,7 @@ CASES.push({
     { origin: NEXT_BASE }),
   async check(page) {
     await waitAnswer(page);
-    await 待つ(page, () => !document.getElementById("share").hidden, "送る"); await ひらく(page);
+    await 待つ(page, () => !document.getElementById("share").hidden, "この場所を共有"); await ひらく(page);
     const 的 = await page.evaluate(() => {
       const b = document.getElementById("share").getBoundingClientRect();
       return { w: Math.round(b.width), h: Math.round(b.height) };
@@ -1357,7 +1357,7 @@ CASES.push({
     // ⚠ **空の指定を配らない**（⚠ 受け取った人に壊れた URL に見える）
     must(!/[?&]q=(&|$)/.test(後.写した), `リンクに空の指定が入っている: ${後.写した}`);
     // ⚠ **押したあとに何が起きたかを字で言う**
-    must(後.字 !== "送る", `押したのに、字が変わらない（⚠ 何が起きたか分からない）: ${後.字}`);
+    must(後.字 !== "この場所を共有", `押したのに、字が変わらない（⚠ 何が起きたか分からない）: ${後.字}`);
 
     // ⚠ **開くと、⚠ 同じ場所に戻ること**（⚠ ここまで見ないと「送れた」と言えない）
     const 送った = 後.写した.replace(/^https?:\/\/[^/]+/, "");
@@ -1387,9 +1387,33 @@ for (const [足, 同, 字] of [[2, 3, "2 件を足しました。3 件は、も�
     },
   });
 
-// 「送る」で写せなかったときの字は長い。狭い幅と、大きい字でも切らない（切れると、写せたのかが分からない）。
+CASES.push({
+  name: "「くわしく」と「この場所を共有」は、板を上げたときだけ、どの見かたでも同じ並びで出る",
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    await waitAnswer(page);
+    const 見た = [];
+    for (const m of ["map", "land", "meiji", "near"]) {
+      await page.locator(`#modes [data-mode="${m}"]`).click();
+      await page.waitForFunction((m) => document.getElementById("app").dataset.mode === m, m, { timeout: 5000 });
+      if (await page.evaluate(() => document.getElementById("app").dataset.tall === "more")) await page.locator("#close").click();
+      must(!await page.locator("#share").isVisible(), `${m}: 低い板に「この場所を共有」が出ている`);
+      await ひらく(page);
+      const r = await page.evaluate(() => {
+        const 箱 = (i) => document.getElementById(i).getBoundingClientRect();
+        const 深 = 箱("deepLink"), 送 = 箱("share"), 閉 = 箱("close"), 答 = 箱("gloss");
+        return { 段: Math.abs(深.top - 送.top), 幅: Math.abs(深.width - 送.width), 順: 送.left - 深.right, 下: 深.top - 答.bottom, 閉: 答.top - 閉.bottom, 右: innerWidth - 閉.right };
+      });
+      must(r.段 <= 1 && r.幅 <= 1 && r.順 > 0 && r.下 >= 0 && r.閉 >= -1 && r.右 <= 16, `${m}: 並びが違う: ${JSON.stringify(r)}`);
+      見た.push(m);
+    }
+    return 見た.join("・");
+  },
+});
+
+// 「この場所を共有」で写せなかったときの字は長い。狭い幅と、大きい字でも切らない（切れると、写せたのかが分からない）。
 for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
-  name: `「送る」で写せなかったと言う字が、切れず、はみ出さない（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+  name: `「この場所を共有」で写せなかったと言う字が、切れず、はみ出さない（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 幅, height: 740 },
   setup: (page) => page.addInitScript(() => {
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
@@ -1404,14 +1428,14 @@ for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
     await waitAnswer(page);
     await ひらく(page);
     const 段 = () => page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("shareText")); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
-    must(await 段() === 1, "押す前の「送る」が、1 行に収まっていない");
+    must(await 段() === 1, "押す前の「この場所を共有」が、1 行に収まっていない");
     await page.locator("#share").click();
     await 待つ(page, () => document.getElementById("shareText").textContent === KonjakuAnswer.COPY.だめ, "写せなかったと言う");
     const r = await page.evaluate(() => {
       const t = document.getElementById("shareText"), b = document.getElementById("share"), 箱 = b.getBoundingClientRect();
-      const 閉 = document.getElementById("close").getBoundingClientRect();
+      const 隣 = document.getElementById("deepLink").getBoundingClientRect();
       return { 欠け: Math.max(t.scrollWidth - t.clientWidth, t.scrollHeight - t.clientHeight, b.scrollWidth - b.clientWidth), 左: 箱.left, 右: 箱.right, 高: 箱.height,
-        重なり: Math.max(閉.width ? 箱.right - 閉.left : 0, document.querySelector(".kick .dot").getBoundingClientRect().right - 箱.left), 横: document.documentElement.scrollWidth - innerWidth };
+        重なり: 隣.top < 箱.bottom - 1 && 箱.top < 隣.bottom - 1 ? 隣.right - 箱.left : 0, 横: document.documentElement.scrollWidth - innerWidth };
     });
     must(r.欠け <= 1 && r.左 >= 0 && r.右 <= 幅 && r.高 >= 44 && r.重なり <= 1 && r.横 <= 0, `字が切れたか、はみ出した: ${JSON.stringify(r)}`);
     return `幅 ${Math.round(r.右 - r.左)}・高さ ${Math.round(r.高)}・${await 段()} 行`;
@@ -1422,7 +1446,7 @@ CASES.push({
   // ⚠ **場所のリンクも、⚠ 共有シートへ URL だけを渡す**（2026-10-10 に足した）。
   //   ⚠ **手渡し（`/saved` → `/take#…`）には、⚠ 同じ主張の検査が既にある**
   //     （「手渡しのリンクは、共有シートへ URL だけを渡す」）。
-  //   ⚠ **こちら（トップの「送る」）には無かった。**⚠ **だから、⚠ 字を添えても何も落ちない。**
+  //   ⚠ **こちら（トップの「この場所を共有」）には無かった。**⚠ **だから、⚠ 字を添えても何も落ちない。**
   // ⚠ **なぜ添えてはいけないか**（⚠ Owner が実機で 2 度踏んだ。2026-08-31 に主張を入れ替えた）:
   //   ⚠ **受け取ったアプリが、⚠ 題・説明・URL をつなげて 1 本の字にする。**
   //   ⚠ **つなぎ方は向こうが決めるので、⚠ こちらでは前にも後ろにも置けない。**
@@ -1441,7 +1465,7 @@ CASES.push({
   async check(page) {
     await waitAnswer(page);
     // ⚠ **答えが出てから押す**（⚠ 判定が出ていない場所では、⚠ そもそも押せる形にしていない）。
-    await 待つ(page, () => !document.getElementById("share").hidden, "送る");
+    await 待つ(page, () => !document.getElementById("share").hidden, "この場所を共有");
     // ⚠ **板が落ち着くまで待つ**（⚠ 明治期の往復が残っているうちは、⚠ 見出しが差し替わる）。
     await waitEras(page); await ひらく(page);
     await page.locator("#share").click();
@@ -3609,7 +3633,7 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
     const 測る = (何, 道) => page.evaluate(({ 何, 道, 倍 }) => {
       const 悪い = [], 板 = document.getElementById("card").getBoundingClientRect();
       const 見える = (e) => e?.checkVisibility();
-      const 的 = [["保存", "#save"], ["送る", "#share"], ["くわしく", ".act__deep"], ["1 行の口", ".did__go"]]
+      const 的 = [["保存", "#save"], ["この場所を共有", "#share"], ["くわしく", ".act__deep"], ["1 行の口", ".did__go"]]
         .map(([n, s]) => [n, document.querySelector(s)]).filter(([, e]) => 見える(e)).map(([n, e]) => [n, e, e.getBoundingClientRect()]);
       for (const [n, e, r] of 的) {
         if (r.height < 44 || r.width < 44) 悪い.push(`${n}が ${r.width}x${r.height}`);
@@ -6060,7 +6084,7 @@ const 印の下 = (page) => page.evaluate(() => {
   return { px, py, lon: px / 全 * 360 - 180,
     lat: 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * py / 全)) };
 });
-// ⚠ **答えの場所。**⚠ **深掘りの行き先に入っている座標**（⚠ 保存と「送る」も同じものを使う）。
+// ⚠ **答えの場所。**⚠ **深掘りの行き先に入っている座標**（⚠ 保存と「この場所を共有」も同じものを使う）。
 const 答えの場所 = (page) => page.evaluate(() => {
   const [lat, lon] = new URL(document.getElementById("deepLink").href).searchParams.get("ll").split(",").map(Number);
   return { lat, lon };
@@ -6515,7 +6539,7 @@ CASES.push({
         }));
         must(r.字 === 表.W[鍵], `${何}: 「${表.W[鍵]}」のはずが「${r.字}」`);
         must(r.切れ.length === 0, `${何}: 字が切れている: ${r.切れ.join("・")}`);
-        must(r.的.every(Boolean) && r.あふれ <= 0, `${何}: 送る・保存が潰れているか、はみ出している`);
+        must(r.的.every(Boolean) && r.あふれ <= 0, `${何}: 共有・保存が潰れているか、はみ出している`);
         if (名) await 飛んだ(何, 名);
       };
       const 失敗の断り = async (鍵) => {

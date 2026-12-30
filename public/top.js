@@ -773,7 +773,7 @@
   for (const 何 of ["focusin", "focusout"]) $("bar").addEventListener(何, () => requestAnimationFrame(() => { layoutAim(); draw(); }));
 
   // ---- 足元を調べる ----
-  // 保存・送る・深掘りへ渡す場所。いま出ている答えが、どこのものか。
+  // 保存・共有・深掘りへ渡す場所。いま出ている答えが、どこのものか。
   //   地図の真ん中（cx, cy）を直に渡さない。動かしてから次の答えが出るまでは、
   //   カードの答えと地図の真ん中が別の場所になる。その間に押すと、前の答えに新しい座標が付く。
   let 答えの点 = { lon: px2lon(cx), lat: px2lat(cy) };
@@ -816,7 +816,7 @@
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
     近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
       ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
-    tallBtn.hidden = false;   // 読めなかったときも、送る・くわしくは説明の中に在る
+    tallBtn.hidden = false;   // 読めなかったときも、共有・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
     未着 = lon !== px2lon(cx) || lat !== px2lat(cy);   // 待つ間に、また動かしていることがある
     // 地形が出ない所でも、明治期と写真は出せる（狭い幅の帯）。広い幅の板は、いままでどおり出さない。
@@ -857,7 +857,7 @@
     drawEdge(lon, lat);
   }
 
-  // 前の場所の答えを、画面から消す。保存・送るも、次の判定が出るまで隠す。
+  // 前の場所の答えを、画面から消す。保存・共有も、次の判定が出るまで隠す。
   function 空にする() {
     言う(null);   // 前の場所で保存した・外した、を残さない
     hereName = null;
@@ -1188,7 +1188,7 @@
       + `${esc(a.source.name)}</a>${esc(KonjakuAnswer.RECORD_NOTE.出典.後(a.source.retrieved_at))}`;
   }
 
-  // ---- この場所を送る ----
+  // ---- この場所を共有 ----
   //
   // URL には元から座標が入る（?ll=）。読む口も書く口も place-arg.js の 1 か所にある。
   //   ここは呼ぶだけ。同じ問いに答える実装を 2 つ持たない（CLAUDE.md §3）。
@@ -1221,11 +1221,12 @@
 
   // 押したあとに何が起きたかを、必ず字で言う（docs/adr/0026）。
   //   共有シートを閉じただけなら、失敗ではない。「やめた」と「壊れた」を混ぜない。
+  const 共有の字 = shareText.textContent;
   let shareTimer = null;
   function sayShare(text) {
-    shareText.textContent = text;
+    shareText.textContent = text; 読み上げる(text);
     clearTimeout(shareTimer);
-    shareTimer = setTimeout(() => { shareText.textContent = "送る"; }, 2600);
+    shareTimer = setTimeout(() => { shareText.textContent = 共有の字; }, 2600);
   }
 
   shareBtn.addEventListener("click", async () => {

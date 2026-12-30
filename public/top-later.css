@@ -32,25 +32,23 @@
 }
 .kick__note[hidden]{display:none}
 
-/* この場所を送る。
+/* この場所を共有。
    URL には元から座標が入る（?ll=）。読む口は在ったが、
    書く口を呼んでいなかったので、アドレス欄を手で写すしかなかった（実測 2026-08-29:
    地図を動かしても年代を押しても URL は開いたときのまま）。
 
-   名乗りの隣に置く。何を送るのかが結びついて読める
-   （利用者役 3 名中 2 名が、保存のときに同じ理由を挙げた）。
+   何を共有するのかを、字で言う。
 
    年代は送らない（2026-08-29 に決めた）。送るのは場所だけ。 */
 .share{
-  /* 押したあとに字が変わる（「写しました」）。的の幅が動くと、
-     狭い幅で見出しの行が崩れる。縮められるようにして、入らない字は折り返す（切らない）。 */
-  flex:0 1 auto; min-height:var(--tap); padding:0 .75rem;
+  /* 押したあとに字が変わる（「写しました」）。入らない字は折り返す（切らない）。 */
+  float:left; margin:var(--gap-sub) 0 0; min-height:var(--tap); padding:0 .75rem;
   display:flex; align-items:center; gap:.375rem;
   border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
   font:inherit; font-size:var(--text-xs); font-weight:700; color:var(--action); cursor:pointer;
 }
 .share[hidden]{display:none}
-.share > span:last-child{min-width:2em; line-height:1.4; text-align:left}   /* 「送る」の 2 字は、折り返さない */
+.share > span{line-height:1.4; text-align:left; word-break:auto-phrase}
 .share:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 .save{
   float:left; margin:var(--gap-sub) var(--gap-row) 0 0;
@@ -367,17 +365,27 @@
   #saveMark{font-size:1.375rem; line-height:1.1}
 
   /* 説明の中身。 */
-  .panel > :not(.head):not(.act),.act__deep,.fold{grid-column:1/-1; margin-left:var(--pad-md); margin-right:var(--pad-md)}
-  [data-tall="hint"] .panel > :not(.head):not(.act),[data-tall="hint"] .act__deep,
+  .panel > :not(.head):not(.act),.acts,.fold{grid-column:1/-1; margin-left:var(--pad-md); margin-right:var(--pad-md)}
+  [data-tall="hint"] .panel > :not(.head):not(.act),[data-tall="hint"] .acts,
   [data-tall="hint"]:not([data-mode="photo"]) .fold{display:none}
-  .kick{margin-top:0; margin-bottom:0; padding-top:var(--gap-sub); border-top:1px solid var(--line)}
+  /* 板のいちばん上の行。どこの場所かと、閉じる印。下げる印（.head__open）も、この行に出す。 */
+  .panel > .kick.kick{position:sticky; top:0; z-index:1; grid-row:1; margin:0; padding:0 var(--pad-md); background:var(--surface)}
+  [data-tall="more"] .head,[data-tall="more"] .save{grid-row:2; top:var(--tap)}
+  [data-tall="more"] .head{padding-top:0}
+  [data-tall="more"] .head__open::before{top:calc(.1875rem - var(--tap))}
   .kick__l{flex:1}
   .panel__close{
     display:block; flex:none; min-width:var(--tap); min-height:var(--tap); margin-right:calc(var(--pad-md) * -1);
     padding:0; border:0; background:none; font:inherit; font-size:1.375rem; line-height:1; color:var(--ink-2); cursor:pointer;
   }
   .panel__close:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
-  .act__deep{justify-self:start; margin-top:0; margin-bottom:0}
+  /* 「くわしく」と「この場所を共有」。同じ幅で並べ、入らなければ 2 段にする。 */
+  .acts{display:flex; flex-wrap:wrap; gap:var(--gap-row); margin-top:var(--gap-sub); margin-bottom:var(--gap-row)}
+  .acts > :not([hidden]){
+    flex:1 1 8.5rem; min-width:0; margin:0; padding:var(--gap-sub); justify-content:center;
+    border:1px solid var(--action); border-radius:.5rem; font-size:var(--text-sm2);
+  }
+  .act__deep{background:var(--action); color:var(--action-ink)}
   .fold > #more{display:none}
   [data-mode="land"] .story:not([hidden]){display:block}
   [data-mode="land"] .fold > :not(.story){display:none}
@@ -403,7 +411,7 @@
 
   /* 写真。段には、年代の帯と、出せないときの断りだけ。保存は右端に残る。土地の答えは「地図」に在る。 */
   [data-mode="photo"] .panel{display:grid; grid-template-columns:minmax(0,1fr) minmax(calc(var(--tap) + var(--pad-md)),auto)}
-  [data-mode="photo"] :is(.kick,.edge,.act__deep,.why,.story,.eras__label,.era-back,.head__open){display:none}
+  [data-mode="photo"] :is(.kick,.edge,.acts,.why,.story,.eras__label,.era-back,.head__open){display:none}
   [data-mode="photo"] .panel:has(.eras:not([hidden])) .head{display:none}
   [data-mode="photo"] .fold{grid-area:1/1; margin:0; padding:var(--gap-row) var(--gap-row) var(--gap-row) var(--pad-md); min-width:0; border:0}
   [data-mode="photo"] .panel:not(:has(.eras:not([hidden]))) .fold{display:none}
@@ -438,7 +446,7 @@
 
 /* 背の低い画面は、答えも一緒に送る。残すと、説明の見える所が無くなる。 */
 @media (max-width:699.98px) and (max-height:34.99rem){
-  [data-tall="more"] .head,[data-tall="more"] .save{position:relative}
+  [data-tall="more"] :is(.head,.save,.panel > .kick.kick){position:relative; top:0}
   .save{align-self:start; padding-top:var(--gap-row)}   /* 答えが長くても、保存を見える所に置く */
   [data-tall="more"] .panel{max-height:none}
   .sub,#glossNote{order:1}   /* 答えの段が入りきらないときも、点線の断りは答えのすぐ下で読める */
