@@ -29,9 +29,6 @@
   .is-reading .list__go{display:none}
   .is-reading .list__name{white-space:normal; overflow-wrap:anywhere}
 
-  /* 合言葉の板。押したボタンの在る、左に寄せて出す。 */
-  .is-reading .code{width:min(26rem, 100% - var(--pad-md) * 2); margin-inline:var(--pad-md) auto}
-
   .reader:not([hidden]){display:block; min-width:0}
   .reader__doc{
     max-width:var(--read); margin:0 auto;

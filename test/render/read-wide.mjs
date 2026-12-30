@@ -235,21 +235,48 @@ for (const [名, width, height, 字] of [["1280", 1280, 800, 1], ["700", 700, 90
   return 言った;
 }, { 並び: null, path: "/take", setup: (page) => 合言葉の口(page) });
 
-足す("選んだ場所が、このサイトへの要求に載らない。計測は 1 本だけ", async (page) => {
-  const 自分へ = [];
-  page.on("request", async (r) => { if (r.url().startsWith(NEXT_BASE)) 自分へ.push(r); });
-  await page.reload(); await 読めた(page, 甲);
-  await 行(page, 1).click(); await 読めた(page, 乙);
-  await 行(page, 2).click(); await 読めた(page, 丙);
-  must(new URL(page.url()).search + new URL(page.url()).hash === "", `URL に何か載っている: ${page.url()}`);
-  const 数 = [甲, 乙, 丙].flatMap((p) => [p.lat, p.lon]).map((n) => n.toFixed(2));
-  const 全部 = await Promise.all(自分へ.map(async (r) =>
-    decodeURIComponent([r.url(), (await r.allHeaders()).referer ?? "", r.postData() ?? ""].join(" "))));
-  must(全部.length > 20, `要求を ${全部.length} 本しか見ていない`);
-  const 漏れ = 全部.filter((t) => 数.some((n) => t.includes(n)));
-  must(!漏れ.length, `座標が載っている: ${漏れ[0]}`);
-  const 計測 = 自分へ.filter((r) => r.url().endsWith("/api/events")).map((r) => JSON.parse(r.postData()));
-  must(計測.length === 1 && 計測[0].event_type === "page_load" && 計測[0].metadata.page === "saved",
-    `計測が 1 本でない: ${JSON.stringify(計測)}`);
-  return `要求 ${全部.length} 本・計測 1 本`;
-}, { setup: (page) => page.route("**/api/events", (r) => r.fulfill({ status: 204, body: "" })) });
+// 場所が、どこへ届くか。/privacy の 4 の文と合わせて直すこと（ここが落ちたら、文も見る）。
+{
+  const J = "www.j-shis.bosai.go.jp", 地理院 = ["cyberjapandata.gsi.go.jp", "maps.gsi.go.jp"];
+  const 先 = [];   // { 段, 宛先, 字, 本文 }
+  let 段 = "";
+  const 座標が載る = (字, p) => [p.lat, p.lon].some((n) => 字.includes(n.toFixed(2)));
+  const 宛 = (名) => [...new Set(先.filter((r) => r.段 === 名 && r.宛先 !== "自分").map((r) => r.宛先))].sort().join(" ");
+  足す("開いただけで 1 件目が、押すとその場所が、国土地理院と J-SHIS にだけ届く", async (page) => {
+    await 読めた(page, 甲); await page.waitForTimeout(800);
+    段 = "押す"; await 行(page, 1).click(); await 読めた(page, 乙);
+    const 案内 = page.locator('#reader a[href*="disaportal"]');
+    await 案内.waitFor();
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await page.waitForTimeout(800);
+    for (const [名, p] of [["開く", 甲], ["押す", 乙]]) {
+      must(宛(名) === [...地理院, J].sort().join(" "), `${名}: 宛先が違う: ${宛(名)}`);
+      const 載る = new Set(先.filter((r) => r.段 === 名 && 座標が載る(r.字, p)).map((r) => r.宛先));
+      must([...載る].join() === J, `${名}: 緯度・経度が届いた先が違う: ${[...載る]}`);
+    }
+    must(new URL(page.url()).search + new URL(page.url()).hash === "", `URL に何か載っている: ${page.url()}`);
+    const 自分 = 先.filter((r) => r.宛先 === "自分");
+    must(自分.length > 20, `自分のサイトへの要求を ${自分.length} 本しか見ていない`);
+    const 計測 = 自分.filter((r) => /\/api\/events/.test(r.字)).map((r) => JSON.parse(r.本文));
+    must(計測.length === 1 && 計測[0].event_type === "page_load" && 計測[0].metadata.page === "saved",
+      `計測が 1 本でない: ${JSON.stringify(計測)}`);
+    // 公式のハザードマップへは、押したときに初めて届く
+    段 = "案内";
+    const [開いた] = await Promise.all([page.waitForEvent("popup"), 案内.click()]);
+    must(座標が載る(開いた.url(), 乙), `案内の行き先に場所が無い: ${開いた.url()}`);
+    await 開いた.close();
+    return `${宛("開く")} ／ 自分のサイトへ ${自分.length} 本・座標 0・計測 1 本`;
+  }, {
+    async setup(page) {
+      先.length = 0; 段 = "開く";
+      await page.context().route(/disaportal\.gsi\.go\.jp/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "" }));
+      await page.route((u) => u.hostname === J, (r) => r.fulfill({ status: 503, headers: 開ける, body: "" }));   // 節は出る
+      await page.route("**/*", async (r) => {
+        const q = r.request(), u = new URL(q.url());
+        先.push({ 段, 宛先: u.origin === NEXT_BASE ? "自分" : u.hostname, 本文: q.postData(),
+          字: decodeURIComponent([q.url(), q.headers().referer ?? "", q.postData() ?? ""].join(" ")) });
+        return u.pathname === "/api/events" ? r.fulfill({ status: 204, body: "" }) : r.fallback();
+      });
+    },
+  });
+}

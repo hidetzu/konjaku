@@ -1817,7 +1817,9 @@ CASES.push({
             && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
             f.querySelector(".frame__win").getBoundingClientRect(), i.getBoundingClientRect())),
         破線: getComputedStyle(f.querySelector(".frame__win")).borderTopStyle === "dashed",
-        窓の字: f.querySelector(".frame__win").innerText.trim(),
+        // 絵の出典（.frame__cite）は、どの絵にも付く。読めなかったと言う字とは分けて見る
+        窓の字: [...f.querySelector(".frame__win").children].filter((e) => !e.matches(".frame__cite"))
+          .map((e) => e.innerText ?? "").join("").trim(),
       })),
       横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }));
@@ -3677,7 +3679,9 @@ for (const [何, 件, 幅, 高, 倍] of [
       const r = document.getElementById("code").getBoundingClientRect();
       const 帯 = document.querySelector(".tabs"), 下 = 帯.checkVisibility() ? 帯.getBoundingClientRect().top : innerHeight;
       return { 上: Math.round(r.top), 下の空き: Math.round(下 - r.bottom), 左: Math.round(r.left),
-        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY) };
+        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY),
+        // 広い幅では、一覧だけが中で動く（read-wide.css）
+        一覧: Math.round(document.getElementById("list").scrollTop) };
     });
     const 見える = (r, いつ) => {
       must(r.上 >= 0 && r.下の空き >= 0, `${いつ}: 板が見える範囲から出ている: ${JSON.stringify(r)}`);
@@ -3687,7 +3691,7 @@ for (const [何, 件, 幅, 高, 倍] of [
     await page.locator("#crossDev").click();
     await 待つ(page, () => document.getElementById("code").checkVisibility(), "板");
     const 押した = await 測る();
-    must(押した.y > 0, "ページを動かさずに押せた（この検査が何も見ていない）");
+    must(押した.y > 0 || 押した.一覧 > 0, "ページも一覧も動かさずに押せた（この検査が何も見ていない）");
     見える(押した, "押したとき");
     must(await page.evaluate(() => document.activeElement.id) === "code", "板へフォーカスが移っていない（読み上げで気づけない）");
     // ページを動かしても、板は残る
