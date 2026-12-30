@@ -238,6 +238,16 @@
     ].filter((r) => r.文);
   };
 
+  // 狭い幅の「明治期」の答え。m は land.js の meijiAnswer。
+  //   言い切れないときは、文が資料の名前を持つので、上の出典の行は出さない（同じ字が 2 回並ぶ）。
+  const meijiLines = (m) => m?.kind === "area" && m.value
+    ? { label: SOURCE.meiji, head: `ここは ${m.value} でした`, 切ってよい: true, sub: "", 断り: "" }
+    : { label: "", sub: "", 断り: "",
+        head: m?.kind === "structure" ? meijiDrawn(m.value, SOURCE.meiji) : meijiNone(m?.reason ?? "unreachable", SOURCE.meiji) };
+
+  // いま出している空中写真の名乗り。狭い幅では、画面は年代の帯が示し、これは読み上げだけが言う。
+  const photoNow = (era) => `空中写真 ${era.label}${era.sub ? `（${era.sub}）` : ""}`;
+
   // 明治期の地図の、画面に映る範囲に読めない所があるときの字。読 は、読めた枚数。
   //   黙ると、色の無い所が「区分が無い」に見える。
   const 明治期の欠け = (読) => 読 ? `${SOURCE.meiji}の一部を、うまく読み込めませんでした` : meijiNone("unreachable", SOURCE.meiji);
@@ -248,6 +258,8 @@
     途中:   "この場所を調べています",
     読めない: "いま、この場所を調べられません",
     地形が無い: "この場所の地形は、まだ分類できていません",
+    写真が無い: "この場所の空中写真は、残っていません",
+    写真を読めない: "うまく読み込めませんでした。残っているかどうかは分かっていません",
     保存した場所: (件) => `保存した場所${件 === null ? "" : ` ${件} 件`}`,
   };
 
@@ -459,6 +471,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, 明治期の欠け, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
