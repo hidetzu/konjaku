@@ -1176,7 +1176,7 @@ else {
         欠け.push(`3 手の矢印が、⚠ 読み上げから外れていない（${矢.length} 個）`);
     }
     // ⚠ **触れない**（⚠ 帯の下の地図を、⚠ そのまま引けること）。
-    if (!/\.steps\{[^}]*pointer-events:none/.test(readFileSync(join(NEXT, "top.css"), "utf8")))
+    if (!/\.steps\{[^}]*pointer-events:none/.test(readFileSync(join(NEXT, "top-card.css"), "utf8")))
       欠け.push("3 手の帯が、⚠ 地図の操作を止めている（⚠ pointer-events:none が無い）");
 
     // 2. /about の「できること」は、見る・残す・読む の 3 つ（2026-12-30。Owner が形と字を決めた）。
@@ -1221,7 +1221,7 @@ else {
       // ⚠ **断りの行が在ること**（⚠ 器が別なら、⚠ 折り返せる）。
       if (!/id="kickNote"/.test(TOP_HTML))
         欠け.push("断りの行（#kickNote）が無い（⚠ 断りは名乗りの行に入らない）");
-      if (!/\.kick__note\[hidden\]\{display:none\}/.test(readFileSync(join(NEXT, "top.css"), "utf8")))
+      if (!/\.kick__note\[hidden\]\{display:none\}/.test(readFileSync(join(NEXT, "top-later.css"), "utf8")))
         欠け.push("断りの行に、⚠ hidden の打ち消しが無い（⚠ display を持つ規則には要る）");
     }
 
@@ -1352,7 +1352,7 @@ else {
   {
     const 欠け = [];
     const html = readFileSync(join(NEXT, "index.html"), "utf8");
-    const css = readFileSync(join(NEXT, "top.css"), "utf8");
+    const css = ["top.css", "top-card.css", "top-later.css"].map((f) => readFileSync(join(NEXT, f), "utf8")).join("\n");
     const js = readFileSync(join(NEXT, "top.js"), "utf8");
 
     // 器そのもの。上げ下げするので `<div>`。開くのは外の button（aria-controls で結ぶ）。
@@ -1771,7 +1771,7 @@ else {
           欠け.push("/ の境目の印に aria-hidden が無い（⚠ 字は #edge が言っている）");
         if (/edgeMark\.textContent/.test(素top))
           欠け.push("/ の境目の印に字を入れている（⚠ #edge と 2 か所で言うことになる）");
-        if (!/\.edge-mark\{[^}]*pointer-events:\s*none/.test(素("top.css").replace(/\s+/g, (m) => m.includes("\n") ? "\n" : " ")))
+        if (!/\.edge-mark\{[^}]*pointer-events:\s*none/.test(素("top-later.css").replace(/\s+/g, (m) => m.includes("\n") ? "\n" : " ")))
           欠け.push("/ の境目の印が pointer-events:none になっていない（⚠ ここは行き先ではない）");
         // ⚠ **描くのは 1 か所**（⚠ `drawEdge` は点を控えるだけ。⚠ `draw()` が置く）
         const 置く = [...素top.matchAll(/function 境目を置く\(/g)].length;

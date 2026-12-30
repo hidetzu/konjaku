@@ -30,7 +30,7 @@ ${["words", "swale", "border", "static-json", "verify", "land", "answer", "monum
     T.px = (la, lo) => { const [x, y] = 素(la, lo); return [M.clientWidth / 2 + x - cx, 210 + y - cy]; };
     const 近 = KonjakuNear.見分ける({ monument: KonjakuNear.碑を引く(await 束, lon, lat), border: T.境 });
     T.r = KonjakuWalk.見分ける(T.data, lat, lon);
-    // 「ここ」の点と札（top.css の .me と .me-label）。番号を選んでいるあいだ、札は上へ逃げる
+    // 「ここ」の点と札（top-later.css の .me と .me-label）。番号を選んでいるあいだ、札は上へ逃げる
     const x = M.clientWidth / 2, 上 = T.r.n == null ? 34 : 46;
     T.ここ = [x, 210]; T.札 = [{ 左: x - 9, 右: x + 9, 上: 201, 下: 219 }, { 左: x - 16, 右: x + 16, 上: 210 - 上, 下: 230 - 上 }];
     T.状 = KonjakuWalk.印(T.r, KonjakuNear.並べる(近), T.px, T.ここ, T.札);

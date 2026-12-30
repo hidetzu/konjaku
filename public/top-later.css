@@ -1,0 +1,454 @@
+/* あとから出る物。top.css から、字を変えずに移した。分け方は top.css の頭。
+   ここより前に読む物に勝つ。同じ強さの規則は、ここが後。 */
+
+/* ---- 検索の候補 ---- */
+#hits{
+  position:absolute;
+  top:calc(var(--tap) + var(--pad-sm) * 2 + env(safe-area-inset-top));
+  margin:0; padding:0; list-style:none; max-height:52vh; overflow:auto;
+  background:var(--surface); border:1px solid var(--line-strong); border-radius:.75rem;
+  box-shadow:0 4px 18px color-mix(in srgb, var(--shadow) 16%, transparent);
+  /* 検索の候補は、どの柱よりも前に出す。
+     実際に踏んだ（2026-08-29）: 広い幅で保存した場所の柱（z-index 20）を立てたとき、
+     候補が柱の裏に入り、1 つ目を触ると柱の見出しが返ってきた。押せなかった。
+     ⚠ 検索は「どこを見るか」を決める操作なので、覆われると先へ進めない。 */
+  z-index:30;
+}
+#hits[hidden]{display:none}
+#hits li{border-bottom:1px solid var(--line)}
+#hits li:last-child{border-bottom:0}
+#hits button{
+  display:block; width:100%; min-height:var(--tap);
+  padding:var(--pad-sm) var(--pad-md); text-align:left;
+  font:inherit; font-size:var(--text-sm2); color:var(--ink);
+  background:none; border:0; cursor:pointer;
+}
+#hits button:hover,#hits button:focus-visible{background:var(--bg);outline:none}
+
+/* 断りの行。名乗りの下に置き、折り返す（切らない）。
+   ⚠ 危険の印（⚠）は使わない。あれは災害リスクに使っている。 */
+.kick__note{
+  margin:0 0 var(--gap-sub); font-size:var(--text-xs2); line-height:1.6; color:var(--ink-2);
+}
+.kick__note[hidden]{display:none}
+
+/* この場所を送る。
+   URL には元から座標が入る（?ll=）。読む口は在ったが、
+   書く口を呼んでいなかったので、アドレス欄を手で写すしかなかった（実測 2026-08-29:
+   地図を動かしても年代を押しても URL は開いたときのまま）。
+
+   名乗りの隣に置く。何を送るのかが結びついて読める
+   （利用者役 3 名中 2 名が、保存のときに同じ理由を挙げた）。
+
+   年代は送らない（2026-08-29 に決めた）。送るのは場所だけ。 */
+.share{
+  /* 押したあとに字が変わる（「写しました」）。的の幅が動くと、
+     狭い幅で見出しの行が崩れる。縮められるようにして、入らない字は折り返す（切らない）。 */
+  flex:0 1 auto; min-height:var(--tap); padding:0 .75rem;
+  display:flex; align-items:center; gap:.375rem;
+  border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
+  font:inherit; font-size:var(--text-xs); font-weight:700; color:var(--action); cursor:pointer;
+}
+.share[hidden]{display:none}
+.share > span:last-child{min-width:2em; line-height:1.4; text-align:left}   /* 「送る」の 2 字は、折り返さない */
+.share:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.save{
+  float:left; margin:var(--gap-sub) var(--gap-row) 0 0;
+  min-height:var(--tap); padding:0 .75rem;
+  display:flex; align-items:center; gap:.375rem;
+  border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
+  font:inherit; font-size:var(--text-xs); font-weight:700; color:var(--action); cursor:pointer;
+}
+.save[hidden]{display:none}
+/* 同じ場所の読み物へ。保存の隣に置き、どの幅でも 1 回で行けるようにする。 */
+.act__deep{
+  float:left; margin:var(--gap-sub) var(--gap-row) 0 0;
+  min-width:var(--tap); min-height:var(--tap); display:flex; align-items:center; white-space:nowrap;
+  font-size:var(--text-xs); font-weight:700; color:var(--action); text-decoration:none;
+}
+.act__deep[hidden]{display:none}
+.act__deep:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.save[aria-pressed="true"]{border-color:var(--action); background:var(--action); color:var(--action-ink)}
+.save:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.did:not(:empty){
+  display:flex; flex-wrap:wrap; align-items:center; column-gap:var(--gap-row);
+  min-height:var(--tap); margin-top:var(--gap-sub);
+}
+.did__go{
+  display:inline-flex; align-items:center; min-width:var(--tap); min-height:var(--tap); padding:0;
+  border:0; background:transparent;
+  font:inherit; font-weight:700; color:var(--action); text-align:left; text-decoration:none; cursor:pointer;
+}
+.did__go:hover{text-decoration:underline}
+.did__go:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+
+/* 広い幅は、保存した場所の一覧への道を持たない（ADR 0077）。
+   幅の境は、下の帯（tabs.css）と同じ。 */
+@media (min-width:700px){ .did__go--list{display:none} }
+/* 主は、分かる言葉のほう。
+   利用者役 3 名のうち 2 名が「分かる言葉を小さいほうに置いているのが逆」
+   「かみ砕いたほうが読みにくいのは逆」と言った。
+   区分名は資料の言葉で、そのままでは読めない人がいる。
+
+   実測（375x667・豊洲・2026-08-29）: 答えの 1 文が 93px、根拠が 187px だった。
+   根拠のほうが 2 倍あり、前提（長い文章はその場では読まれない）と逆になっていた。
+   根拠を「なぜそう言える？」1 つへ送り、板 388px → 211px・地図 279px → 456px。 */
+/* 答えの出典。「なぜそう言える？」の行の見出しと同じ語を使う（言葉は 1 か所から借りる）。
+   小さく、弱く。主役は下の答えのほう。 */
+.ans__src{margin:0 0 var(--gap-sub); font-size:.6875rem; letter-spacing:.06em;
+          line-height:1.5; color:var(--ink-3)}
+.ans__src[hidden]{display:none}
+/* 答えの限界。答えのすぐ下に、注記の濃さで置く。
+   答えと同じ強さにしない。だが読めなくもしない（消すのと同じになる）。 */
+.note{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5}
+.note[hidden]{display:none}
+
+/* 空中写真の年代。
+   利用者役 3 名とも「見たい」と答え、3 名とも「どこで見るのか分からない」と続けた。
+   1 名は実際に押した（何も起きなかった）。四角に並べると「押せる」と読まれた。
+   古い順。左端が最初に選ばれる年代ではなく、既定は「いま」（写真を出さない状態）。 */
+/* 横に流すのをやめ、全部を 1 段に収める。
+   横に流していたときは 309px が画面の外にあり、3 名中 1 名が
+   「7 個目があるのは、指で払って初めて分かった」と言った（2026-08-29）。
+   幅を等分すると、年代が 7 つ（verify.js の ERAS）でちょうど 44px になる。
+   増えたときのために折り返しは許す。
+   狭い幅の「写真」だけは、1 本の帯を横に送る（下の「狭い幅の形」）。帯は下の段ぜんぶを使えず、
+   7 つが 44px で入らない端末があるため。7 つ目に気づかれなかった前の失敗を繰り返さないように、
+   端の札を必ず半分ほど見せ、選んだ年代を真ん中へ送る。 */
+.eras{
+  /* grid にする。折り返しても列幅が揃う。
+     flex-wrap だと、2 段目に 2 つしか無いとき、その 2 つが伸びて不格好だった
+     （実測 2026-08-29・320px 幅で 140px ずつになった）。 */
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(var(--tap), 1fr));
+  gap:var(--gap-sub); margin-top:var(--gap-row);
+}
+.eras[hidden]{display:none}
+/* チップの見出し。押す前に「これは何か」を言う。
+   印は飾りで、字が読めれば意味は通る。 */
+.eras__label{
+  margin:0 0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3);
+  display:flex; align-items:center; gap:.375rem;
+}
+.eras__label[hidden]{display:none}
+.eras__miss{margin:0 0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3)}
+.eras__miss[hidden]{display:none}
+.eras__mark{
+  width:.875rem; height:.75rem; border:1px solid currentColor; border-radius:.125rem;
+  position:relative; flex:none;
+}
+.eras__mark::after{
+  content:""; position:absolute; inset:.1875rem .1875rem auto; height:.0625rem;
+  background:currentColor;
+}
+.era{
+  min-width:var(--tap); min-height:var(--tap); padding:0 .125rem;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
+  color:var(--ink-2); font:inherit; line-height:1.15; white-space:nowrap; cursor:pointer;
+}
+/* 年は 2 行に割る。1 行だと「1936–42」が 76px 要り、7 つで画面に収まらない。
+   割っても、撮影年の幅はそのまま読める（短くして「’36」にはしない）。 */
+.era__y{font-size:var(--text-xs)}
+.era__t{font-size:.625rem; color:var(--ink-3)}
+.era[aria-pressed="true"]{border-color:var(--action); color:var(--action); font-weight:700}
+.era[aria-pressed="true"] .era__t{color:var(--action)}
+.era:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+
+/* 「いま」を年代の列から出した。8 つだと 44px を割る。
+   既定は地図なので、戻る道が要るのは写真を出しているあいだだけ。 */
+.era-back{
+  margin-top:var(--gap-row); width:100%; min-height:var(--tap);
+  border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
+  color:var(--action); font:inherit; font-size:var(--text-xs); font-weight:700; cursor:pointer;
+}
+.era-back[hidden]{display:none}
+.era-back:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+
+/* 写真を出しているあいだ、地図の意味が変わる。黙って変えない。
+   地形分類の色は消えるので、凡例も一緒に隠す（top.js）。 */
+.era-note{margin:var(--gap-sub) 0 0; font-size:.6875rem; color:var(--ink-3); line-height:1.5}
+.era-note[hidden]{display:none}
+
+/* 別の端末へ渡す。一覧の中に置く。トップの見出しには出さない。
+   散歩中に押すものではない（帰宅後、続きを見たくなったときの操作）。 */
+
+/* 受け取った場所。開いた瞬間に混ぜない。何が来たかを見せて、押してもらう。
+   ⚠ 断っても、それまでの控えは 1 件も変わらない。 */
+.take{
+  position:absolute; left:50%; transform:translateX(-50%);
+  top:calc(var(--tap) + var(--pad-sm) * 2 + env(safe-area-inset-top));
+  width:calc(100% - var(--pad-sm) * 2); max-width:38rem; z-index:40;
+  background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
+  padding:var(--pad-md); box-shadow:0 4px 20px color-mix(in srgb, var(--shadow) 20%, transparent);
+}
+.take[hidden]{display:none}
+.take h2{margin:0; font-size:var(--text-body)}
+.take__body{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); color:var(--ink-2); line-height:1.6}
+.take__list{margin:var(--gap-row) 0 0; padding:0; list-style:none; max-height:30vh; overflow-y:auto}
+.take__list li{
+  display:flex; justify-content:space-between; gap:var(--gap-row);
+  padding:var(--gap-sub) 0; border-bottom:1px solid var(--line); font-size:var(--text-xs);
+}
+.take__list li:last-child{border-bottom:0}
+.take__list .n{color:var(--ink); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.take__list .g{flex:none; color:var(--ink-3); font-size:var(--text-xs2)}
+.take__act{display:flex; gap:var(--gap-row); margin-top:var(--gap-row)}
+/* display を持つ規則には、[hidden] の打ち消しが要る。
+   このファイルは規則ごとに書く作りで、書き忘れると hidden が効かない。
+   実際に踏んだ（2026-08-30）: 受け取り口で「足しました」と出したあとも
+   「この端末に足す」が残っていて、もう一度押せた。 */
+.take__act[hidden]{display:none}
+.take__yes,.take__no{
+  flex:1; min-height:var(--tap); border-radius:.5rem; font:inherit; font-size:var(--text-xs);
+  font-weight:700; cursor:pointer;
+}
+.take__yes{border:1px solid var(--action); background:var(--action); color:var(--action-ink)}
+.take__no{border:1px solid var(--line-strong); background:transparent; color:var(--ink-2)}
+.take__yes:focus-visible,.take__no:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.take__note{margin:var(--gap-row) 0 0; font-size:.6875rem; color:var(--ink-3); line-height:1.6}
+
+/* ---- 現在地の印 ----
+   利用者役 3 名のうち 2 名が「自分がどこにいるか 5 秒で分からなかった」と答えた。
+   地図の記号に紛れないよう、白い縁を回して、周りを暗く落とす。 */
+/* 印は、地図に塗る色や地名の字より上に出す。 */
+.me,.me-label,.edge-mark{z-index:1}
+.me{
+  width:1.125rem;height:1.125rem;border-radius:50%;
+  background:var(--action);
+  border:3px solid var(--pin-ring);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--shadow) 35%, transparent),
+    0 0 0 .625rem color-mix(in srgb, var(--action) 22%, transparent),
+    0 2px 6px color-mix(in srgb, var(--shadow) 40%, transparent);
+}
+/* ---- 境目の印（2026-10-10） ----
+   「土地の境目」の 1 行が指している場所を、地図の上でも示す。
+
+   ⚠ 細い輪にする。塗った丸にしない。
+     ⚠ 実測で境目は 9〜283m（中央値 100m）。z16 では 4.6〜146px。
+     ⚠ 9m（4.6px）は「ここ」の印（半径およそ 22px）の内側に完全に入る。
+     ⚠ 輪なら、重なっても両方の形が読める。
+
+   ⚠ 大きさは px で決める。m で決めない。
+     ⚠ 面の縁の位置精度は公表されていない。m で決めると、知らない精度を主張することになる。
+
+   ⚠ 線を引かない。向きも作らない。
+     ⚠ border.js が返す deg は足元から境目への向きで、境界線の接線ではない。
+     ⚠ 「この向きに、この形で境が走っている」と形まで主張しない（docs/SPEC.md）。 */
+.edge-mark{
+  position:absolute; transform:translate(-50%, -50%);
+  width:1.25rem; height:1.25rem; border-radius:50%;
+  border:2px solid var(--pin-ring);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--shadow) 45%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--shadow) 45%, transparent);
+  pointer-events:none;
+}
+
+/* 現在地がどれか、字でも言う。色と位置だけで区別しない。 */
+.me-label{
+  /* 印と同じ高さに置く。判定している点は縦中央ではなく、答えの板の 24px 上（top.js の layoutAim）。
+     ここを 50% のままにすると、印だけ動いて字が取り残される（2026-09-01 に踏んだ）。 */
+  position:absolute; left:50%; top:var(--aim-y, 50%);
+  transform:translate(-50%, calc(-50% - 1.5rem));
+  padding:.125rem .375rem; border-radius:.25rem;
+  background:var(--action); color:var(--action-ink);
+  font-size:.625rem; font-weight:700; white-space:nowrap;
+  box-shadow:0 1px 4px color-mix(in srgb, var(--shadow) 35%, transparent); pointer-events:none;
+}
+
+/* 「ほか n 種」は押せる。押せるものは、押せる見た目にする。
+   利用者役 3 名とも「押せるように見えない」と言った。
+   出す以上は押せる先が要る、と決めてある。逆に、押せるのに押せなく見えるのも同じ問題。 */
+#more{
+  display:block; width:100%; min-height:var(--tap);
+  margin:var(--gap-row) 0 0; padding:0 var(--pad-md);
+  font:inherit; font-size:var(--text-xs); font-weight:700;
+  color:var(--action); background:none;
+  border:2px solid var(--action); border-radius:.625rem;
+  cursor:pointer;
+}
+#more[hidden]{display:none}
+#more:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+
+/* 全区分を出す板。地図を覆いすぎない。 */
+#sheet{
+  position:absolute;
+  bottom:calc(var(--pad-sm) + var(--tabs-h) + env(safe-area-inset-bottom));
+  max-height:62%; overflow:auto; padding:var(--pad-md);
+  background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
+  box-shadow:0 -4px 22px color-mix(in srgb, var(--shadow) 18%, transparent);
+}
+#sheet[hidden]{display:none}
+#sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--gap-row)}
+#sheet h2{margin:0;font-size:var(--text-sm)}
+#sheet .close{
+  min-width:var(--tap); min-height:var(--tap); font-size:var(--text-body);
+  background:none; border:0; color:var(--ink-2); cursor:pointer;
+}
+#sheet ul{margin:0;padding:0;list-style:none}
+#sheet li{display:flex;align-items:flex-start;gap:.5rem;padding:.4375rem 0;
+  border-bottom:1px solid var(--line);font-size:var(--text-xs)}
+#sheet li:last-child{border-bottom:0}
+#sheet b{color:var(--action);font-weight:700}
+#sheet i{margin-top:.2em;width:.875rem;height:.875rem;border-radius:.1875rem;border:1px solid color-mix(in srgb, var(--shadow) 16%, transparent);flex:none}
+#sheet li.here i{border:2px solid var(--action)}
+/* 未整備は、土地の区分ではない。データの状態。区分一覧に混ぜない。 */
+#sheet .state{
+  margin:var(--gap-row) 0 0; padding-top:var(--gap-row);
+  border-top:1px dashed var(--line); font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5;
+}
+
+/* 土地の境目（1 行）。
+   押せる見た目にしない。ここは「行き先」ではなく「そこに在るという事実」。
+   [hidden] を打ち消さないこと。class と属性は詳細度が同じで、あとに書いたほうが勝つ。 */
+.edge:not([hidden]){
+  display:flex; align-items:center; gap:var(--gap-sub);
+  margin:var(--gap-sub) 0 0;
+  font-size:var(--text-xs); color:var(--ink-3);
+}
+/* 折り返す。⚠ 切って「…」にしない（⚠ 区分名が消えると、何に変わるか分からなくなる）。
+   ⚠ 実測（2026-09-05・320px）: いちばん長い区分名でも 2 行に収まる。 */
+.edge__t{min-width:0}
+
+/* 狭い幅の形。data-tall と data-mode の意味は top.css。 */
+@media (max-width:699.98px){
+  #legend{
+    pointer-events:auto; min-width:0; margin:0 auto 0 0; padding:var(--gap-sub) var(--gap-row);
+    max-width:calc(50% - 1.5rem);   /* 真ん中の印に掛けない */
+    flex-flow:column nowrap; align-items:flex-start; gap:.125rem;
+    border:1px solid var(--line); border-radius:.5rem; background:var(--surface);
+  }
+  /* 説明を上げているあいだは隠す。残った地図をふさぐ。下ろせば、また出る。 */
+  [data-mode="map"] #legend,[data-mode="near"] #legend,[data-tall="more"] #legend{display:none}
+  .legend__more button{
+    min-height:var(--tap); margin:calc((1.5em - var(--tap)) / 2) 0; padding:0; border:0; background:none;   /* 的は 44px のまま、箱は太らせない */
+    font:inherit; font-weight:700; color:var(--action); cursor:pointer;
+  }
+  .legend__more button:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
+
+  /* 答えの段と、その下の説明。送るのは説明で、答えと保存は上に残る。 */
+  .panel{
+    flex:0 1 auto; display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start;
+    grid-template-rows:max-content; grid-auto-rows:max-content;   /* 板が低いとき、行を潰さずに中で送る */
+    padding:0; border:0; border-top:1px solid var(--line-strong); border-radius:0; box-shadow:none;
+    isolation:isolate;   /* 上に残す答えの重なりを、板の中だけで決める。「ほか n 種」の一覧の上に出さない */
+  }
+  [data-tall="more"] .panel{max-height:60vh; padding-bottom:var(--pad-md)}
+  .act,.act__row{display:contents}
+  .head,.save{position:sticky; top:0; z-index:1; background:var(--surface)}
+  .head{
+    grid-area:1/1; min-height:3rem; padding:var(--gap-row) var(--gap-row) var(--gap-row) var(--pad-md);
+    display:flex; flex-direction:column; justify-content:center;
+  }
+  .ans{font-size:var(--text-sm2); letter-spacing:0}
+  /* 答えは 2 行まで。切ると意味が変わる字には、この組が付かない（決めるのは words.js と answer.js）。 */
+  [data-tall="hint"] .ans--cut{
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+  }
+  .note{margin-top:.125rem; line-height:1.35}
+  [data-tall="hint"] .sub,[data-tall="hint"] .ans__src{display:none}
+  .ans__src{margin:0}
+  .head__open{
+    display:block; position:absolute; inset:0; padding:0; border:0; background:none; cursor:pointer;
+  }
+  /* 上げ下げできる印。 */
+  .head__open::before{
+    content:""; position:absolute; left:50vw; top:.1875rem; width:2rem; height:3px; margin-left:-1rem;
+    border-radius:2px; background:var(--line-strong);
+  }
+  .head__open:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
+  .save{
+    grid-area:1/2; margin:0; min-width:var(--tap); padding:0 var(--pad-md) 0 0; border:0; border-radius:0;
+    flex-direction:column; justify-content:center; gap:0; font-size:var(--text-xs2); line-height:1.35;
+  }
+  .save[aria-pressed="true"]{background:var(--surface); color:var(--action)}
+  .save:focus-visible{outline-offset:-2px}
+  #saveMark{font-size:1.375rem; line-height:1.1}
+
+  /* 説明の中身。 */
+  .panel > :not(.head):not(.act),.act__deep,.fold{grid-column:1/-1; margin-left:var(--pad-md); margin-right:var(--pad-md)}
+  [data-tall="hint"] .panel > :not(.head):not(.act),[data-tall="hint"] .act__deep,
+  [data-tall="hint"]:not([data-mode="photo"]) .fold{display:none}
+  .kick{margin-top:0; margin-bottom:0; padding-top:var(--gap-sub); border-top:1px solid var(--line)}
+  .kick__l{flex:1}
+  .panel__close{
+    display:block; flex:none; min-width:var(--tap); min-height:var(--tap); margin-right:calc(var(--pad-md) * -1);
+    padding:0; border:0; background:none; font:inherit; font-size:1.375rem; line-height:1; color:var(--ink-2); cursor:pointer;
+  }
+  .panel__close:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
+  .act__deep{justify-self:start; margin-top:0; margin-bottom:0}
+  .fold > #more{display:none}
+  [data-mode="land"] .story:not([hidden]){display:block}
+  [data-mode="land"] .fold > :not(.story){display:none}
+  /* 「近く」。印は「ここ」の点より上、「ここ」の札より下。器は押しを通し、番号だけが受ける。 */
+  [data-mode="near"] .nearby:not([hidden]){display:block; position:absolute; inset:0; z-index:2; isolation:isolate; pointer-events:none}
+  [data-mode="near"] .me-label{z-index:3}
+  [data-mode="near"] .near:not([hidden]){display:block}
+  /* 「近く」の部品が届くまでと、届かなかったとき（near-late.js）。届いたら near-list.css の形に替わる。 */
+  .near__said{margin:0 0 var(--gap-row); font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
+  .near__again{
+    min-width:var(--tap); min-height:var(--tap); margin:0 0 var(--gap-row); padding:var(--pad-sm) var(--pad-md);
+    border:1px solid var(--line-strong); border-radius:.5rem;
+    background:var(--surface); color:var(--action); font:inherit; font-size:var(--text-sm); cursor:pointer;
+  }
+  /* 選んでいる番号は「ここ」の印より大きいので、札を上へ逃がす。 */
+  [data-mode="near"]:has(.near-mark[aria-current]:not([hidden])) .me-label{translate:0 -.75rem}
+  [data-mode="near"] .fold > :not(.near),[data-mode="near"] .edge{display:none}
+  .why{margin-top:0}
+  .story h2{margin:0; font-size:var(--text-xs); line-height:1.5}
+  .story p{margin:0 0 var(--gap-row); font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
+  .story p span{display:block; font-size:var(--text-xs2); color:var(--ink-3)}
+  [data-mode="map"] .fold > :not(.why),[data-mode="meiji"] .fold,[data-mode="meiji"] .edge{display:none}
+
+  /* 写真。段には、年代の帯と、出せないときの断りだけ。保存は右端に残る。土地の答えは「地図」に在る。 */
+  [data-mode="photo"] .panel{display:grid; grid-template-columns:minmax(0,1fr) minmax(calc(var(--tap) + var(--pad-md)),auto)}
+  [data-mode="photo"] :is(.kick,.edge,.act__deep,.why,.story,.eras__label,.era-back,.head__open){display:none}
+  [data-mode="photo"] .panel:has(.eras:not([hidden])) .head{display:none}
+  [data-mode="photo"] .fold{grid-area:1/1; margin:0; padding:var(--gap-row) var(--gap-row) var(--gap-row) var(--pad-md); min-width:0; border:0}
+  [data-mode="photo"] .panel:not(:has(.eras:not([hidden]))) .fold{display:none}
+  .eras{
+    display:flex; gap:0; margin:0; overflow-x:auto; scrollbar-width:none; position:relative;
+    width:max-content; max-width:100%; border:1px solid var(--line-strong); border-radius:.5rem;
+  }
+  .era{
+    flex:0 0 var(--era-w,var(--tap)); min-width:0; padding:0; border:0; border-radius:0;
+    background:var(--surface); color:var(--ink);
+  }
+  .era + .era{box-shadow:inset 1px 0 0 var(--line-strong)}
+  .era[aria-pressed="true"]{background:var(--action); color:var(--action-ink); text-decoration:underline; text-underline-offset:.2em}
+  .era[aria-pressed="true"] .era__t{color:inherit}
+  .era:focus-visible{outline-offset:-4px; outline-color:currentColor}
+  .eras__miss,.era-note{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2)}
+  [data-mode="photo"] .fold:not(:has(> .eras[hidden])){display:flex; flex-direction:column}
+  .eras__miss{order:1} .era-note{order:2}   /* 帯の場所を、断りの有無で動かさない */
+
+  /* 地図の上に浮く 1 行（断り・案内と、保存したあと）。説明が伸びても動かない。 */
+  .say,.did:not(:empty){
+    align-self:center; max-width:calc(100% - var(--pad-sm) * 2); min-height:0; margin:0 var(--pad-sm) var(--gap-row);
+    padding:var(--gap-row) var(--pad-md); border-radius:1.375rem; background:var(--ink); color:var(--bg);
+    font-size:var(--text-xs); line-height:1.5;
+  }
+  .say{display:block; text-align:center; text-wrap:balance}   /* 押すものではないので、地図への押しは通す */
+  .say[hidden]{display:none}
+  .did:not(:empty){pointer-events:auto; justify-content:center; padding-left:var(--gap-row); padding-right:var(--gap-row); text-align:center; padding-top:var(--gap-sub); padding-bottom:var(--gap-sub); min-height:var(--tap)}
+  .did__go{margin:calc(var(--gap-sub) * -1) 0; color:inherit; text-decoration:underline; text-underline-offset:.2em}
+  .did__go:focus-visible{outline-color:currentColor}
+}
+
+/* 背の低い画面は、答えも一緒に送る。残すと、説明の見える所が無くなる。 */
+@media (max-width:699.98px) and (max-height:34.99rem){
+  [data-tall="more"] .head,[data-tall="more"] .save{position:relative}
+  .save{align-self:start; padding-top:var(--gap-row)}   /* 答えが長くても、保存を見える所に置く */
+  [data-tall="more"] .panel{max-height:none}
+  .sub,#glossNote{order:1}   /* 答えの段が入りきらないときも、点線の断りは答えのすぐ下で読める */
+  [data-tall="more"] .near-marks__line{display:none}   /* 断りも一緒に送られて見えなくなるので、点線だけを残さない */
+  #legend{max-width:100%; flex-direction:row; column-gap:var(--gap-row)}
+  #legend:has(.legend__miss){flex-wrap:wrap}
+  #legend .legend__miss{order:1; flex:1 0 100%; line-height:1.3}   /* 読めない所の断りは、色の下の行へ */
+  #legend::before{content:"1"}   /* 色の意味は「ここ」だけにして、残りは「ほか n 種」へ回す */
+}
+
+@media (max-width:699.98px) and (max-height:19.99rem){
+  #legend:has(.legend__miss) .legend__more{display:none}   /* 読めない所の断りを残し、残りの色の一覧は出さない */
+}
