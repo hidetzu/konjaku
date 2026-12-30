@@ -8829,6 +8829,23 @@ for (const [名, ll, 手] of [
       return `「${r.見出し}」と「${r.欠け}」`;
     },
   });
+  CASES.push({
+    name: "狭い幅の「明治期」: 一部を読めなくても、字 200% の小さい画面で、答えと断りの両方が見える", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+    async setup(page) { page.塞ぐ = false; await page.route(swaleか, (r) => page.塞ぐ ? r.abort() : r.fallback()); },
+    async check(page) {
+      await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+      await page.reload(); await waitAnswer(page); page.塞ぐ = true;
+      await 席を押す(page, "meiji", "明治期");
+      await 待つ(page, () => document.querySelector("#legend .legend__miss")?.checkVisibility(), "読めない所の断り");
+      await page.waitForTimeout(300);
+      const r = await page.evaluate(() => {
+        const 箱 = (s) => document.querySelector(s).getBoundingClientRect(), 答 = 箱("#gloss"), 断 = 箱("#legend .legend__miss"), 板 = 箱("#card"), 帯 = 箱(".tabs"), 欄 = 箱("#bar");
+        return { 答の下: 答.bottom - Math.min(帯.top, 板.bottom), 答の上: 板.top - 答.top, 断の上: 欄.bottom - 断.top, 断の下: 断.bottom - 板.top };
+      });
+      must(Object.values(r).every((v) => v <= 1), `答えか断りが、隠れているか切れている: ${JSON.stringify(r)}`);
+      return "答えと断りの両方";
+    },
+  });
 }
 for (const [幅, 高, 倍] of [[320, 640, 1], [390, 664, 1], [390, 844, 1.25]])
 for (const [所, ll] of [["豊洲", TOYOSU], ["軽井沢", "ll=36.3418,138.6353"]]) CASES.push({

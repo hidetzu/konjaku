@@ -449,6 +449,7 @@
   #legend::before{content:"1"}   /* 色の意味は「ここ」だけにして、残りは「ほか n 種」へ回す */
 }
 
-@media (max-width:699.98px) and (max-height:19.99rem){
-  #legend:has(.legend__miss) .legend__more{display:none}   /* 読めない所の断りを残し、残りの色の一覧は出さない */
+@media (max-width:699.98px) and (max-height:19.99rem), (max-width:15rem) and (max-height:23.99rem){
+  /* 読めない所の断りと「ここ」の色を残し、ほかの色は出さない */
+  #legend:has(.legend__miss) li:not(.here,.legend__miss){display:none}
 }
