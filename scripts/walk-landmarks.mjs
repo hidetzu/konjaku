@@ -1,0 +1,243 @@
+// 散歩道の目印を、国土地理院最適化ベクトルタイルの注記から集め、いまのデータとくらべる。
+//
+//   node scripts/walk-landmarks.mjs                  集めて、くらべる
+//   node scripts/walk-landmarks.mjs --near=200       目印のまわり 200m にある注記も並べる（選ぶとき用）
+//   node scripts/walk-landmarks.mjs --out=a.json     集めた注記を書き出す（次の回に --prev で渡す）
+//   node scripts/walk-landmarks.mjs --prev=a.json    前の回から増えた・消えた注記も出す
+//   node scripts/walk-landmarks.mjs --cache=<dir> --offline   手元の控えだけで動かす
+//
+// public/data/walk.json は書き換えない。どれをどの順でつなぐかは、人が選んでから手で書く。
+//
+// 位置の決まり:
+//   位置（lat, lon）は注記の点そのもの。目印から外れるときだけ、国土地理院の空中写真を見て直す。
+//   直したら、anno に注記のほうの値を、fix に何を見たかを書く。淡色地図・標準地図から座標を読まない（基本測量成果なので、配ると別の判断になる）。
+//
+// 出してよい根拠は「基本測量成果と位置付けているものではありません」の一文。
+//   国土地理院は、基本測量成果にすることを検討中と書いている。文が変わっていたら、集めずに止まる。
+//
+// 外への要求は 1 度に 1 つ、0.8 秒以上あける。同じものは 1 回だけで、控えに残す。
+// 断られたり遅かったりしたら、そこで止まる。読めなかったことを「消えた」と言わない。
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { gunzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+import "../public/monument.js";
+
+const DATA = new URL("../public/data/walk.json", import.meta.url);
+export const ARCHIVE = "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles";
+export const README = "https://raw.githubusercontent.com/gsi-cyberjapan/optimal_bvmap/main/readme.md";
+export const 一文 = "基本測量成果と位置付けているものではありません";
+const Z = 15;                 // 注記（Anno）に、施設の名前と種類がそろう縮尺
+const 間隔MS = 800;
+const 待つMS = 15000;
+const 余白M = 300;            // 目印の外側も読む。動いた先が隣のタイルでも見つかるように
+const 探すM = 500;            // 同じ名前でも、これより遠いものは別の物とみなす
+const 同じM = 1;              // タイルの刻みは約 0.24m。これ未満は動いていない
+
+const 距離 = globalThis.KonjakuMonument.距離;
+
+// ---- 取りに行く（控えが先） ----
+export function makeGet({ cache, offline = false, fetch: f = globalThis.fetch, wait = 間隔MS }) {
+  let 前 = 0, etag = null;
+  const 数 = { 外へ: 0, 控え: 0 };
+  async function get(url, range) {
+    const file = join(cache, createHash("sha1").update(`${url} ${range ?? ""}`).digest("hex"));
+    const 控え = await readFile(file).catch(() => null);
+    if (控え) { 数.控え++; return 控え; }
+    if (offline) throw new Error(`控えに無い: ${url} ${range ?? ""}`);
+    await sleep(Math.max(0, 前 + wait - Date.now()));
+    let r;
+    try {
+      r = await f(url, { headers: range ? { range: `bytes=${range}` } : {}, signal: AbortSignal.timeout(待つMS) });
+      if (r.status !== (range ? 206 : 200)) throw new Error(`${r.status} が返った`);
+      // 途中で中身が入れ替わると、前に読んだ目次と合わない
+      const e = range ? r.headers.get("etag") : null;
+      if (etag && e && e !== etag) throw new Error("読んでいる途中で、中身が入れ替わった");
+      etag ??= e;
+      const b = Buffer.from(await r.arrayBuffer());
+      await mkdir(cache, { recursive: true });
+      await writeFile(file, b);
+      数.外へ++;
+      return b;
+    } catch (e) {
+      throw new Error(`読めなかった: ${url} ${range ?? ""}（${e.message}）`);
+    } finally { 前 = Date.now(); }
+  }
+  return { get, 数 };
+}
+
+// ---- PMTiles v3 と、ベクトルタイルを読む ----
+// 部品を足さない。要るのは「1 枚を取り出す」と「注記の層を読む」だけ。
+const varint = (b, p) => {
+  let v = 0, m = 1;
+  for (;;) { const c = b[p.i++]; v += (c & 127) * m; if (c < 128) return v; m *= 128; }
+};
+export function tileId(z, x, y) {
+  let id = (4 ** z - 1) / 3;
+  for (let s = 2 ** (z - 1); s >= 1; s /= 2) {
+    const rx = (x & s) > 0 ? 1 : 0, ry = (y & s) > 0 ? 1 : 0;
+    id += s * s * ((3 * rx) ^ ry);
+    if (!ry) { if (rx) { x = s - 1 - (x & (s - 1)); y = s - 1 - (y & (s - 1)); } [x, y] = [y, x]; }
+  }
+  return id;
+}
+function 目次(b) {
+  const p = { i: 0 }, n = varint(b, p), a = Array.from({ length: n }, () => ({}));
+  let id = 0;
+  for (const e of a) e.id = id += varint(b, p);
+  for (const e of a) e.run = varint(b, p);
+  for (const e of a) e.len = varint(b, p);
+  a.forEach((e, i) => { const v = varint(b, p); e.off = v ? v - 1 : a[i - 1].off + a[i - 1].len; });
+  return a;
+}
+const 引く = (a, id) => {
+  let e = null;
+  for (const x of a) { if (x.id > id) break; e = x; }
+  return e && (e.run === 0 || id < e.id + e.run) ? e : null;
+};
+export async function openArchive(get, url = ARCHIVE) {
+  const 頭 = await get(url, "0-16383");
+  if (頭.toString("latin1", 0, 7) !== "PMTiles" || 頭[7] !== 3) throw new Error("PMTiles v3 ではない");
+  const u = (o) => Number(頭.readBigUInt64LE(o));
+  const ほどく = (種, b) => 種 === 2 ? gunzipSync(b) : 種 === 1 ? b : (() => { throw new Error(`知らない圧縮 ${種}`); })();
+  const [根, 根長, 葉] = [u(8), u(16), u(40)], 中身 = u(56);
+  const 読む = (o, l) => o + l <= 頭.length ? 頭.subarray(o, o + l) : get(url, `${o}-${o + l - 1}`);
+  // 無いタイル（その範囲に何も無い）は null。読めなかったときは投げる
+  return async (z, x, y) => {
+    const id = tileId(z, x, y);
+    let d = 目次(ほどく(頭[97], await 読む(根, 根長)));
+    for (let 段 = 0; 段 < 4; 段++) {
+      const e = 引く(d, id);
+      if (!e) return null;
+      if (e.run) return ほどく(頭[98], await 読む(中身 + e.off, e.len));
+      d = 目次(ほどく(頭[97], await 読む(葉 + e.off, e.len)));
+    }
+    throw new Error("目次が深すぎる");
+  };
+}
+
+function 欄(b) {
+  const p = { i: 0 }, out = [];
+  while (p.i < b.length) {
+    const k = varint(b, p), t = k & 7;
+    let v;
+    if (t === 0) v = varint(b, p);
+    else if (t === 2) { const l = varint(b, p); v = b.subarray(p.i, p.i += l); }
+    else if (t === 1 || t === 5) v = b.subarray(p.i, p.i += t === 1 ? 8 : 4);
+    else throw new Error("ベクトルタイルとして読めない");
+    out.push([k >> 3, v]);
+  }
+  return out;
+}
+const 並び = (b) => { const p = { i: 0 }, a = []; while (p.i < b.length) a.push(varint(b, p)); return a; };
+const 値 = (b) => {
+  const [n, v] = 欄(b)[0] ?? [];
+  return n === 1 ? v.toString("utf8") : n === 2 ? v.readFloatLE() : n === 3 ? v.readDoubleLE()
+    : n === 6 ? (v % 2 ? -(v + 1) / 2 : v / 2) : n === 7 ? !!v : v;
+};
+// 注記の層から、名前のある点だけを取り出す
+export function readAnno(buf, z, x, y) {
+  const out = [];
+  for (const [n, 層] of 欄(buf)) {
+    if (n !== 3) continue;
+    const f = 欄(層), 取る = (k) => f.filter(([m]) => m === k).map(([, v]) => v);
+    if (取る(1)[0].toString("utf8") !== "Anno") continue;
+    const 鍵 = 取る(3).map((v) => v.toString("utf8")), 値たち = 取る(4).map(値), 幅 = 取る(5)[0] ?? 4096;
+    for (const 物 of 取る(2)) {
+      const g = Object.fromEntries(欄(物)), t = 並び(g[2] ?? Buffer.alloc(0)), 属 = {};
+      for (let i = 0; i < t.length; i += 2) 属[鍵[t[i]]] = 値たち[t[i + 1]];
+      if (g[3] !== 1 || !属.vt_text) continue;
+      const [, dx, dy] = 並び(g[4]), z1 = (v) => v % 2 ? -(v + 1) / 2 : v / 2;
+      const X = x + z1(dx) / 幅, Y = y + z1(dy) / 幅, s = 2 ** z;
+      out.push({ text: String(属.vt_text), code: 属.vt_code,
+        lat: Number((Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / s))) * 180 / Math.PI).toFixed(6)),
+        lon: Number((X / s * 360 - 180).toFixed(6)) });
+    }
+  }
+  return out;
+}
+
+// ---- 集める ----
+export function tilesOf(stops, m = 余白M) {
+  const xs = new Map(), n = 2 ** Z;
+  const X = (lon) => Math.floor((lon + 180) / 360 * n);
+  const Y = (lat) => { const r = lat * Math.PI / 180;
+    return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+  for (const s of stops) {
+    const a = m / 111320, o = a / Math.cos(s.lat * Math.PI / 180);
+    for (let x = X(s.lon - o); x <= X(s.lon + o); x++)
+      for (let y = Y(s.lat + a); y <= Y(s.lat - a); y++) xs.set(`${x}/${y}`, [x, y]);
+  }
+  return [...xs.values()];
+}
+export async function gather(walks, get) {
+  const 文 = (await get(README)).toString("utf8");
+  if (!文.includes(一文)) throw new Error(`readme に「${一文}」が無い。配ってよいかを、もう一度確かめる`);
+  const tile = await openArchive(get), out = [];
+  for (const [x, y] of tilesOf(walks.flatMap((w) => w.stops))) {
+    const b = await tile(Z, x, y);
+    if (b) out.push(...readAnno(b, Z, x, y));
+  }
+  // 隣のタイルにも同じ注記が入っている
+  return [...new Map(out.map((a) => [`${a.text} ${a.code} ${a.lat.toFixed(5)} ${a.lon.toFixed(5)}`, a])).values()];
+}
+
+// ---- くらべる ----
+export function compare(walks, annos) {
+  return walks.flatMap((w) => w.stops.map((s) => {
+    // anno は、名前か位置を注記から直したときだけ持つ。くらべる相手は、直す前の注記
+    const a = { text: s.name, code: s.code, lat: s.lat, lon: s.lon, ...s.anno };
+    const 近い = annos.filter((x) => x.text === a.text)
+      .map((x) => ({ ...x, m: 距離(a.lat, a.lon, x.lat, x.lon) }))
+      .filter((x) => x.m <= 探すM).sort((p, q) => p.m - q.m);
+    const 同 = 近い.find((x) => x.code === a.code);
+    const 先 = { walk: w.id, n: s.n, name: s.name };
+    if (同) return 同.m < 同じM ? { ...先, state: "同じ" } : { ...先, state: "動いた", m: Math.round(同.m), to: 同 };
+    return 近い[0] ? { ...先, state: "種類が変わった", to: 近い[0] } : { ...先, state: "見つからない" };
+  }));
+}
+export function diff(prev, now) {
+  const k = (a) => `${a.text} ${a.code}`;
+  const 無い = (a, 相手) => !相手.some((b) => k(b) === k(a) && 距離(a.lat, a.lon, b.lat, b.lon) <= 探すM);
+  return { 増えた: now.filter((a) => 無い(a, prev)), 消えた: prev.filter((a) => 無い(a, now)) };
+}
+
+// ---- 手で動かすとき ----
+async function main() {
+  const opt = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
+  const 今日 = new Date().toISOString().slice(0, 10);
+  const { walks } = JSON.parse(await readFile(DATA, "utf8"));
+  // 控えは日ごと。別の日に動かしたら、取り直す
+  const { get, 数 } = makeGet({ cache: opt("cache") ?? join(tmpdir(), "konjaku-walk", 今日),
+    offline: process.argv.includes("--offline") });
+  const annos = await gather(walks, get);
+  console.log(`注記 ${annos.length} 件を集めた（外へ ${数.外へ} 回 ／ 控え ${数.控え} 回）`);
+  console.log(`readme の一文: 「${一文}」（いまも在る）\n`);
+  let 違い = 0;
+  for (const r of compare(walks, annos)) {
+    if (r.state !== "同じ") 違い++;
+    const 先 = r.to ? ` → ${r.to.text}（${r.to.code}）${r.to.lat}, ${r.to.lon}` : "";
+    console.log(`${r.walk} ${r.n} ${r.name}: ${r.state}${r.m ? ` ${r.m}m` : ""}${先}`);
+  }
+  const m = Number(opt("near") ?? 0);
+  if (m) for (const s of walks.flatMap((w) => w.stops)) {
+    console.log(`\n${s.name} のまわり ${m}m`);
+    for (const a of annos.map((x) => ({ ...x, m: 距離(s.lat, s.lon, x.lat, x.lon) }))
+      .filter((x) => x.m <= m).sort((p, q) => p.m - q.m))
+      console.log(`  ${Math.round(a.m)}m ${a.text}（${a.code}）${a.lat}, ${a.lon}`);
+  }
+  if (opt("prev")) {
+    const d = diff(JSON.parse(await readFile(opt("prev"), "utf8")), annos);
+    for (const [名, 列] of Object.entries(d)) {
+      console.log(`\n前の回から${名}注記 ${列.length} 件`);
+      for (const a of 列) console.log(`  ${a.text}（${a.code}）${a.lat}, ${a.lon}`);
+    }
+  }
+  if (opt("out")) await writeFile(opt("out"), JSON.stringify(annos));
+  console.log(`\nいまのデータと違うもの ${違い} 件。データは書き換えていない。`);
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main().catch((e) => { console.error(`止めた: ${e.message}\n読めなかったので、増えた・消えたは言えない。データは書き換えていない。`); process.exit(1); });
