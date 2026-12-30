@@ -5018,7 +5018,7 @@ for (const [名, viewport, 倍] of [["広い幅", PCな幅, 1], ["狭い幅", SP
 // 上の帯の左右の端は、その画面の中身の端とそろう（2026-12-30。Owner の指摘）。
 //   見える所で測る: 左は印（狭い幅は「← 地図」）、右は三本線。中身は、器の余白の内側。
 //   幅の正本は brand.css の .page と --page。広くした画面でも一緒に動くことを、--page を替えて見る。
-//   狭い幅は、≡ の押せる枠を画面の外へ出さないので、3px まで。地図は浮かべた箱なので、その余白の差 4px も足す。
+//   狭い幅の地図だけは、浮かべた箱どうしなので、箱の余白の差（4px）までよしとする。
 for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOYOSU}`], ["保存した場所", "/saved"], ["受け取り", "/take"], ["このサイトについて", "/about"], ["プライバシー", "/privacy"], ["規約", "/terms"]]) CASES.push({
   name: `上の帯と中身の、左右の端がそろっている: ${面}`, path, origin: NEXT_BASE, viewport: PCな幅,
   setup: (page) => page.addInitScript(() => localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6735, lon: 139.8255, name: "江東区北砂三丁目", value: "旧水部", at: 1 }]))),
@@ -5035,7 +5035,7 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
       await page.setViewportSize({ width: 幅, height: 850 });
       await page.evaluate((v) => document.body.style.setProperty("--page", v ?? ""), 広げる ?? null);
       await page.waitForTimeout(100);
-      const r = await 測る(), 差 = r.帯.map((x, i) => Math.abs(x - r.中身[i])), 許す = 幅 >= 700 ? 1 : 面 === "地図" ? 7 : 3;
+      const r = await 測る(), 差 = r.帯.map((x, i) => Math.abs(x - r.中身[i])), 許す = 面 === "地図" && 幅 < 700 ? 4.5 : 1;
       must(r.地, `帯の地が、画面の幅いっぱいでない（幅 ${幅}）`);
       must(差.every((d) => d <= 許す), `端がそろっていない（幅 ${幅}${広げる ? `・中身 ${広げる}` : ""}）: 帯 ${r.帯.map(Math.round)} ／ 中身 ${r.中身.map(Math.round)}`);
       const 広さ = r.中身[1] - r.中身[0];

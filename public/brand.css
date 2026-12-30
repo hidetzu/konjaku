@@ -73,10 +73,10 @@ a.brand__name:hover{color:var(--action)}
    details でやる。開け閉めに JavaScript を要らなくするため（落ちても開ける）。
    menu.js が足すのは「外を押す・Esc で閉じる」だけで、無くても使える。 */
 .menu{position:relative; margin-left:auto; margin-right:calc(var(--menu-out) * -1); flex:none;
-  /* 押せる所は 44px のまま、三本線の右を中身の右にそろえる。画面の外へは出さない（狭い幅では 2.5px 内側に残る）。 */
+  /* 押せる所は 44px のまま、三本線の右を中身の右にそろえる。枠は画面の外へ出さず、線のほうを枠の中で右へ寄せる。 */
   --menu-out:min((var(--tap) - .9375rem) / 2, var(--page-pad))}
 .menu__btn{
-  display:flex; align-items:center; justify-content:center;
+  display:flex; align-items:center; justify-content:flex-end; box-sizing:border-box; padding-right:var(--menu-out);
   width:var(--tap); height:var(--tap);
   cursor:pointer; list-style:none; border-radius:.5rem;
 }
