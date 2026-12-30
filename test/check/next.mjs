@@ -550,8 +550,12 @@ else {
           const 聞く = (meiji) => A.lines({ terrain: 地形, meiji, 広い区分 });
           const { 断り, ...答え } = 聞く({ kind: "structure", value: "堤防" });
           const { 断り: _, ...区分なし } = 聞く({ kind: "none", reason: "noClass" });
-          if (断り !== (広い区分 ? `${描}。${A.COARSE_NOTE}` : 描)) fails.push(`${地形}: 堤防の断りが違う:「${断り}」`);
+          if (断り !== (広い区分 ? `${描}。${A.COARSE_NOTE_NEXT}` : 描)) fails.push(`${地形}: 堤防の断りが違う:「${断り}」`);
           if (JSON.stringify(答え) !== JSON.stringify(区分なし)) fails.push(`${地形}: 堤防で、答えまで変わった: ${JSON.stringify(答え)}`);
+          for (const reason of ["absent", "noClass", "unreachable", "unmatched"]) {
+            const 前 = A.meijiNone(reason, A.SOURCE.meiji), 出た = 聞く({ kind: "none", reason }).断り;
+            if (出た !== (広い区分 ? `${前}。${A.COARSE_NOTE_NEXT}` : 前)) fails.push(`${地形}・${reason}: 断りの並びが違う:「${出た}」`);
+          }
           if (聞く({ kind: "area", value: "田" }).断り !== (広い区分 ? A.COARSE_NOTE : "")) fails.push(`${地形}: 区分のある所に、余計な断りが出ている`);
         }
       }
@@ -617,6 +621,23 @@ else {
         if (!r.断り.includes(A.SOURCE.meiji))
           fails.push(`${none}: 断りが、⚠ 何の資料の話か名乗っていない: ${r.断り}`);
       }
+      // 見出しを「…」で切ってよいか。字を大きくしたときに切れる。
+      //   切った形で読むと逆の意味になる区分と、読めない・分からないを言う字は、切ってよいと言わないこと。
+      //   言わなければ切られないので、断る字が増えても安全な側に入る。
+      {
+        const 切らない = ["干拓地", "改変工事中", "地すべり地形", "天井川等", "凹地・浅い谷"];
+        const 全部 = Object.keys(W.GROUND_GLOSS), 無い = { kind: "none", reason: "absent" };
+        for (const 名 of 切らない) if (!全部.includes(名)) fails.push(`切らない区分に、無い名前がある: ${名}`);
+        for (const 名 of [...全部, "知らない区分"]) {
+          const 要る = 全部.includes(名) && !切らない.includes(名);
+          for (const r of [A.lines({ terrain: 名, meiji: 無い }, { 区分名を添える: true }), A.lines({ terrain: 名, meiji: 無い }), A.landLines({ terrain: 名 })])
+            if (!!r.切ってよい !== 要る) fails.push(`${r.head}: 切ってよいかが違う（${r.切ってよい}）`);
+        }
+        for (const reason of 状態) if (A.lines({ terrain: null, meiji: { kind: "none", reason } }).切ってよい)
+          fails.push(`${reason}: 無いことを言う見出しを、切ってよいと言っている`);
+        if (!A.lines({ terrain: "干拓地", meiji: { kind: "area", value: "田" } }).切ってよい)
+          fails.push("「ここは 田 でした」を、切ってよいと言っていない（⚠ 2 行までに収まらない）");
+      }
       // ⚠ **3 つの状態を、⚠ 断りでも言い分ける**（`docs/adr/0056`。⚠ 1 文にまとめない）
       const 断りたち = 状態.map((none) => A.lines({ terrain: "低地", meiji: { kind: "none", reason: none } }).断り);
       if (new Set(断りたち).size !== 状態.length)
@@ -666,7 +687,7 @@ else {
 
       // ⚠ **⑤ `top.js` が字を書いていないこと。**⚠ **3 状態すべてを `answer.js` から引く。**
       const TOP = readFileSync(join(NEXT, "top.js"), "utf8");
-      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE])
+      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE, A.COARSE_NOTE_NEXT])
         if (TOP.includes(字)) fails.push(`top.js が answer.js の字を書き写している: ${字}`);
       // ⚠ **断りを画面へ出しているか**（⚠ 返しても描かなければ、⚠ 限界が消える）
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(TOP))
@@ -693,7 +714,7 @@ else {
       // ⚠ **「言えないとき」の字を、⚠ 自前で持たない。**
       //   ⚠ **2026-08-31 に踏んだ**: ⚠ **トップだけ言い直したら、⚠ deep.js が古い字のまま残った。**
       for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.MEIJI_DRAWN),
-                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE, A.PHOTO_NOTE])
+                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE, A.COARSE_NOTE_NEXT, A.PHOTO_NOTE])
         if (DEEP.includes(字)) fails.push(`deep.js が answer.js の字を書き写している: ${字}`);
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(DEEP))
         fails.push("deep.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
@@ -929,12 +950,17 @@ else {
         欠け.push(`${f} の名乗りが、⚠ 保存一覧へのリンクを持っている（⚠ PC には出さないと決めてある）`);
     }
 
-    // ⚠ **狭い幅の帯（.tabs）からは、⚠ 消さない。**⚠ **スマホの入口は 1 本だけ。**
-    //   ⚠ **両方消すと、⚠ 保存した場所へ行く道が 1 本も無くなる。**
-    for (const f of ["index.html", "saved.html"]) {
-      const tabs = HTML(f).match(/<nav[^>]*class="[^"]*tabs[^"]*"[\s\S]*?<\/nav>/);
-      if (!tabs || !/href="\.\/saved(\.html)?"/.test(tabs[0]))
-        欠け.push(`${f} の帯（スマホ）から、⚠ 保存一覧への入口が消えている`);
+    // スマホの入口は、画面ごとに 1 本だけ。地図は右上の ★、一覧は下の帯。
+    //   両方消すと、保存した場所へ行く道が無くなる。両方に置くと、同じ口が 2 つ並ぶ。
+    {
+      const 帯 = (f) => HTML(f).match(/<(nav|div)[^>]*class="tabs"[\s\S]*?<\/\1>/)?.[0] ?? "";
+      const 一覧へ = /href="\.\/saved(\.html)?"/;
+      const 星 = HTML("index.html").match(/<a[^>]*id="star"[^>]*>/)?.[0] ?? "";
+      if (!一覧へ.test(星)) 欠け.push("地図の右上（スマホ）から、保存一覧への入口が消えている");
+      if (!帯("index.html") || 一覧へ.test(帯("index.html"))) 欠け.push("地図の下の帯が無いか、保存一覧への口を持っている（右上の ★ と 2 本になる）");
+      if (!一覧へ.test(帯("saved.html"))) 欠け.push("saved.html の帯（スマホ）から、保存一覧への入口が消えている");
+      if (!/@media \(min-width:700px\)\{ \.star\{display:none\} \}/.test(readFileSync(join(NEXT, "brand.css"), "utf8")))
+        欠け.push("右上の ★ を、広い幅で隠していない（PC には出さないと決めてある）");
     }
 
     // ⚠ **受け取りの道は残っていること。**⚠ **合言葉が案内する住所は /take。**
@@ -958,7 +984,7 @@ else {
 
     欠け.length
       ? bad(`PC の入口の整理が壊れている: ${欠け.join(" ／ ")}`)
-      : ok("PC の名乗りは保存一覧への道を持たず、⚠ スマホの帯は持ち、"
+      : ok("PC の名乗りは保存一覧への道を持たず、スマホは地図の右上と一覧の帯に持ち、"
           + "⚠ 受け取りの道（/take → ./saved）は残っている");
   }
 
@@ -1763,17 +1789,17 @@ else {
     const css = readFileSync(join(NEXT, "top.css"), "utf8");
     const js = readFileSync(join(NEXT, "top.js"), "utf8");
 
-    // ⚠ **器そのもの。**⚠ **`<details>` で作る**（⚠ 開閉を自前で持たない）。
-    // ⚠ **入れ子を数えて切り出す**（⚠ 中に `#why` の `<details>` が入っている。
+    // 器そのもの。上げ下げするので `<div>`。開くのは外の button（aria-controls で結ぶ）。
+    // ⚠ **入れ子を数えて切り出す**（⚠ 中にも `<div>` が入っている。
     //   ⚠ **非貪欲な正規表現だと、⚠ そこで閉じたことにして、⚠ 凡例が「外にある」と誤報した**）。
     const 切る = () => {
-      const i = html.search(/<details[^>]*id="fold"[^>]*>/);
+      const i = html.search(/<div[^>]*id="fold"[^>]*>/);
       if (i < 0) return null;
       const 始 = html.indexOf(">", i) + 1;
       let 深さ = 1, j = 始;
-      const 印 = /<details\b|<\/details>/g; 印.lastIndex = 始;
+      const 印 = /<div\b|<\/div>/g; 印.lastIndex = 始;
       for (let m; (m = 印.exec(html)); ) {
-        深さ += m[0] === "</details>" ? -1 : 1;
+        深さ += m[0] === "</div>" ? -1 : 1;
         if (深さ === 0) { j = m.index; break; }
       }
       return 深さ === 0 ? html.slice(始, j) : null;
@@ -1781,13 +1807,15 @@ else {
     const 中 = 切る();
     if (中 === null) 欠け.push("狭い幅で畳む器（#fold）が無い（⚠ 閉じていない）");
     else {
-      // ⚠ **押す口が、⚠ 器の中にあること**（⚠ 外に置くと `<details>` が開かない）。
-      if (!/<summary[^>]*class="fold__sum"[^>]*>[^<]*もう少し読む/.test(中))
-        欠け.push("開く口（もう少し読む）が、器の中に無い");
-      // ⚠ **開いた状態を覚えない**（Owner 判断）。⚠ **`open` を書き置かない。**
-      if (/<details[^>]*id="fold"[^>]*\sopen/.test(html))
-        欠け.push("器に open が書いてある（⚠ 開いた状態は覚えないと決めてある）");
-      if (/localStorage[^\n]*fold/.test(js))
+      // 押す口は、器の外にあること（中に置くと、畳んだときに口ごと消える）。
+      const 口 = html.match(/<button[^>]*id="tall"[^>]*>/)?.[0] ?? "";
+      if (!口 || 中.includes(口)) 欠け.push("開く口（答えの段に重ねた #tall）が、器の外に無い");
+      if (!/aria-controls="card"/.test(口) || !/aria-expanded="false"/.test(口) || !/aria-labelledby="gloss"/.test(口))
+        欠け.push("開く口が、何を開くか・開いているかを名乗っていない");
+      // ⚠ **開いた状態を覚えない**（Owner 判断）。初めは「地図だけ」。
+      if (!/data-tall="map"/.test(html))
+        欠け.push("初めの高さが「地図だけ」でない（⚠ 開いた状態は覚えないと決めてある）");
+      if (/localStorage[^\n]*(fold|高さ|tall)/.test(js))
         欠け.push("開いた状態を localStorage に覚えている（⚠ 覚えないと決めてある）");
 
       // ⚠ **畳む側**（⚠ 立ち止まって読むもの）
@@ -1847,7 +1875,7 @@ else {
       欠け.push("JavaScript が、CSS の決めた畳み方を読んでいない");
 
     // ⚠ **広い幅では、⚠ 押す口を出さない**（⚠ 押しても何も起きない導線を置かない。ADR 0026）。
-    if (!/@media\s*\(min-width:\s*700px\)[\s\S]{0,200}\.fold__sum\s*\{[^}]*display\s*:\s*none/.test(css))
+    if (!/^[^@{}]*\.head__open[^{}]*\{display:none\}/m.test(css))
       欠け.push("広い幅で、開く口を隠していない（⚠ 畳まないのに押す口だけ出る）");
 
     欠け.length
