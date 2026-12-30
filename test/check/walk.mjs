@@ -89,15 +89,34 @@ const 碑 = new Map();
   const [p, q] = 深.stops.slice(1, 3), 間 = 近((p.lat + q.lat) / 2, (p.lon + q.lon) / 2);
   見る(間 && 間.m < 10, `点線の上なのに ${間?.m}m`);
 
+  // 先に持っている道の範囲。データから出し直したものと同じで、近くの道 が在る所を取りこぼさない
+  for (const w of D.walks) {
+    const la = w.stops.map((s) => s.lat), lo = w.stops.map((s) => s.lon), 下 = (v) => Math.floor(v * 1e4) / 1e4, 上 = (v) => Math.ceil(v * 1e4) / 1e4;
+    const 正 = [下(Math.min(...la)), 下(Math.min(...lo)), 上(Math.max(...la)), 上(Math.max(...lo))];
+    見る(W.範囲[w.id]?.join() === 正.join(), `walk.js の範囲が walk.json とずれた: ${w.id} は [${正.join(", ")}]`);
+    for (let a = 正[0] - .012; a < 正[2] + .012; a += .001) for (let b = 正[1] - .014; b < 正[3] + .014; b += .001)
+      if (近(a, b) && !W.範囲の近く(a, b)) { 見る(false, `道の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
+  }
+  見る(Object.keys(W.範囲).length === D.walks.length, "walk.js の範囲に、データに無い道がある");
+  見る(!W.範囲の近く(35.6337, 139.7898), "お台場を、範囲の近くと言う");
+  const 読 = { state: "ok", walks: D.walks }, 落 = { state: "unreachable" }, 口 = (...a) => W.入口(...a)?.字 ?? null;
+  見る(口(読, 35.6718, 139.7996) === "深川の散歩道" && 口(読, 35.6337, 139.7898) === null && 口(null, 35.6718, 139.7996) === null
+    && 口(落, 35.6718, 139.7996) === W.字.読めない && 口(落, 35.6337, 139.7898) === null
+    && 口(読, 0, 0, { 開いた道: 深 }) === W.字.閉じる && 口(読, 35.6718, 139.7996, { 開いた道: 深, 選択: 3 }) === null, "帯の上の 1 行の出し分けが違う");
+
   const c = W.中身(深, 1), 終 = W.中身(深, 8);
   見る(c.次.字 === "次は 回向院　約 600m →" && c.順番 === "点線は順番です", `決めた字と違う: ${c.次.字}`);
+  // はじめから見せるのは、答えと、ならではと、碑の断りだけ。ほかの断りと出典は「もう少し」
+  const 分 = W.中身(深, 2, { 答え: { label: "い", head: "ろ", sub: "は", 断り: "に" }, ならでは: { 文: "ほ", 断り: "へ", 続き: ["と"] } });
+  見る(Object.values(分.はじめ).join("") === "いろほへ" && 分.もう少し.行.join("") === "はにと", `分け方が違う: ${JSON.stringify([分.はじめ, 分.もう少し])}`);
+  見る(W.中身(深, null) === null && W.印(深, null, () => [0, 0]).目印.length === 8, "番号を選んでいないとき、道まで消える");
   見る(c.前 === null && 終.次.n === 1 && W.中身(深, 9) === null, "端の扱いが違う");
 
   const 手元 = async (p) => ({ state: "ok", data: JSON.parse(読む("public", p.replace("./", ""))) });
   for (const s of 全部.filter((s) => s.one?.from === "monument")) {
     const r = await W.ならでは(s, { 取る: 手元 }), m = 碑.get(s.one.id);
     見る(r?.文.includes(m.name) && r.文.includes(m.disasterName.split("<br>")[0]) && !/<br>/.test(r.文)
-      && /^碑があるからといって、ここが被災したとは限りません。$/.test(r.断り) && /自然災害伝承碑/.test(r.出典), `${s.name} の碑の行が違う: ${r?.文}`);
+      && /^碑があるからといって、ここが被災したとは限りません。$/.test(r.断り) && /自然災害伝承碑/.test(r.続き), `${s.name} の碑の行が違う: ${r?.文}`);
   }
   const 落ちる = async () => ({ state: "unreachable" });
   見る((await W.ならでは(深.stops[1], { 取る: 落ちる }))?.文 === W.字.碑が読めない, "碑が読めないとき、そう言わない");

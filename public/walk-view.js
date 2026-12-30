@@ -2,9 +2,10 @@
 //
 //   createWalkMarks(root, { onSelect })            番号の印と点線。root は地図と同じ大きさの器
 //   createWalkCard(root, { onSelect, onClose })    押した目印の中身。root は板の中の器
+//   createWalkEntry(root, { onOpen, onClose })     帯のすぐ上の 1 行。root は、その置き場
 //
-// どちらも update(state) を受けて描くだけ。地図・URL・通信には触らない。どれを選んでいるかも持たない。
-//   state は KonjakuWalk.印(…) と KonjakuWalk.中身(…) の返り。null を渡すと、しまう。
+// どれも update(state) を受けて描くだけ。地図・URL・通信には触らない。どれを選んでいるかも持たない。
+//   state は KonjakuWalk.印(…)・中身(…)・入口(…) の返り。null を渡すと、しまう。
 (function (g) {
   "use strict";
 
@@ -72,43 +73,66 @@
     const 板 = 作る("section", "walk-card", root);
     板.hidden = true;
     const 頭 = 作る("div", "walk-card__top", 板);
-    const 道 = 作る("p", "walk-card__walk", 頭);
+    const 題 = 作る("div", "walk-card__title", 頭);
+    const 道 = 作る("p", "walk-card__walk", 題), 名 = 作る("h2", "walk-card__name", 題);
     const 閉じる = 作る("button", "walk-card__close", 頭);
     閉じる.type = "button";
     閉じる.textContent = "×";
     閉じる.addEventListener("click", () => onClose());
     // 読み上げるのは、番号と名前だけ。板ごと読むと、答えが届くたびに全部読み直される
-    const 名 = 作る("h2", "walk-card__name", 板);
     名.setAttribute("aria-live", "polite");
-    const 行 = Object.fromEntries(["label", "head", "sub", "断り", "一言", "一言の断り", "一言の出典"].map((k) =>
-      [k, 作る("p", `walk-card__${{ label: "label", head: "head", sub: "sub", 断り: "note",
-        一言: "one", 一言の断り: "note", 一言の出典: "note" }[k]}`, 板)]));
+    const 行 = Object.entries({ label: "label", head: "head", 一言: "one", 断り: "note" })
+      .map(([k, 組]) => [k, 作る("p", `walk-card__${組}`, 板)]);
     const 口 = 作る("div", "walk-card__nav", 板);
     const 前 = 作る("button", "walk-card__prev", 口), 次 = 作る("button", "walk-card__next", 口);
     前.type = 次.type = "button";
     const 出典 = 作る("p", "walk-card__cite", 板);
+    const 続き = 作る("details", "walk-card__more", 板);
+    const 続きの口 = 作る("summary", "", 続き), 続きの中 = 作る("div", "", 続き);
     let いま = null;
     前.addEventListener("click", () => onSelect(いま.前.n));
     次.addEventListener("click", () => onSelect(いま.次.n));
 
     const 書く = (e, t) => { if (e.textContent !== (t ?? "")) e.textContent = t ?? ""; e.hidden = !t; };
     const update = (s) => {
+      // 目印が替わったら畳む。前の目印の続きを開いたままにしない
+      if (!s || !いま || s.n !== いま.n || s.道 !== いま.道) 続き.open = false;
       いま = s;
       板.hidden = !s;
       if (!s) return;
       書く(道, `${s.道}　${s.何番目}　${s.順番}`);
       閉じる.setAttribute("aria-label", s.閉じる);
       書く(名, `${s.n}　${s.名前}`);
-      for (const k of ["label", "head", "sub", "断り"]) 書く(行[k], s.答え?.[k]);
-      書く(行.一言, s.ならでは?.文);
-      書く(行.一言の断り, s.ならでは?.断り);
-      書く(行.一言の出典, s.ならでは?.出典);
+      for (const [k, e] of 行) 書く(e, s.はじめ[k]);
+      続き.hidden = !s.もう少し.行.length;
+      続きの口.textContent = s.もう少し.口;
+      続きの中.replaceChildren(...s.もう少し.行.map((t) => {
+        const p = 作る("p", "walk-card__note");
+        p.textContent = t;
+        return p;
+      }));
       // 「前」が消えるとき、そこに居た人を「次は」へ移す
       if (!s.前 && document.activeElement === 前) 次.focus();
       書く(前, s.前?.字);
       if (s.前) 前.setAttribute("aria-label", s.前.読み);
       書く(次, s.次.字);
       書く(出典, s.出典);
+    };
+    return { update };
+  };
+
+  g.createWalkEntry = (root, { onOpen, onClose }) => {
+    const 口 = 作る("button", "walk-entry", root), 文 = 作る("p", "walk-entry walk-entry--text", root);
+    口.type = "button";
+    口.hidden = 文.hidden = true;
+    let いま = null;
+    口.addEventListener("click", () => (いま.する === "open" ? onOpen(いま.道, いま.n) : onClose()));
+    const update = (s) => {
+      いま = s;
+      口.hidden = !s?.する;
+      文.hidden = !s || !!s.する;
+      口.textContent = 口.hidden ? "" : s.字;
+      文.textContent = 文.hidden ? "" : s.字;
     };
     return { update };
   };
