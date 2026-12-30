@@ -91,6 +91,28 @@ for (const width of [390, 1280]) for (const 返事 of ["失敗", "成功"]) {
   } });
 }
 
+足す("土地の境目を読めないとき、黙らず、畳まずに言う", async (page) => {
+  await 出た(page);
+  const r = await page.evaluate(() => { const e = document.getElementById("borderNote");
+    return { 字: e.textContent, 見える: e.checkVisibility(), 決まり: KonjakuAnswer.BORDER.読めない, 並び: document.getElementById("nearItems").innerText }; });
+  must(r.見える && r.字 === r.決まり && /うまく読み込めませんでした$/.test(r.字), `読めなかったことを言っていない: ${JSON.stringify(r)}`);
+  must(!/との境目/.test(r.並び), `読めないのに、境目を並べている: ${r.並び}`);
+  return r.字;
+}, { setup: (page) => page.addInitScript(() => { addEventListener("DOMContentLoaded", () => { Konjaku.border = async () => ({ ok: false, state: Konjaku.STATE.UNREACHABLE, value: null }); }); }) });
+
+for (const [名, 返す, 字] of [["を読めない", (r) => r.abort(), "標高は、うまく読み込めませんでした"],
+  ["の記録が無い", (r) => r.fulfill({ status: 404, headers: 開ける, body: "" }), "この場所の標高は、記録されていません"]])
+  足す(`標高${名}とき、黙らず、畳まずに言う`, async (page) => {
+    await 出た(page);
+    await page.waitForFunction(() => document.querySelector("#why .elev"), null, { timeout: 10000 })
+      .catch(() => { throw new Error("標高のことを、何も言っていない"); });
+    const r = await page.evaluate(() => { const e = document.querySelector("#why .elev");
+      return { 字: e.textContent.trim(), 見える: e.checkVisibility(), 畳んだ中: !!e.closest("details"), 口: [...document.querySelectorAll("#why summary")].map((s) => s.textContent).join() }; });
+    must(r.字 === 字 && r.見える && !r.畳んだ中, `標高の言い方か、置き場所が違う: ${JSON.stringify(r)}`);
+    must(!/標高/.test(r.口), `値が無いのに、標高を畳んだ見出しが在る: ${r.口}`);
+    return r.字;
+  }, { setup: (page) => page.route(/\/xyz\/dem[^/]*\//, 返す) });
+
 足す("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await 出た(page);
   const r = await page.evaluate(async ({ lat, lon }) => {
