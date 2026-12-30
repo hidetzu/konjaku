@@ -24,7 +24,9 @@
 
   // ⚠ 画面に出す理由は、こちらが用意した文字列だけにする（⚠ 応答の中身は入れない）
   const whyOf = (e) => e?.name === "TimeoutError" ? "時間切れ"
-    : /^サーバが|^応答が/.test(e?.message ?? "") ? e.message : "通信できません";
+    : e?.name === "ReplyError" ? e.message : "通信できません";
+  // 返事は来たが、使えない。字はこちらが用意したものなので、画面に出してよい
+  const 使えない返事 = (字) => Object.assign(new Error(字), { name: "ReplyError" });
 
   // opt.fetch    … 差し替え用（⚠ 既定は global.fetch）
   // opt.timeoutMs… 時間切れ（⚠ 既定は 8 秒）
@@ -39,10 +41,10 @@
     async function once(q) {
       const r = await doFetch(API + encodeURIComponent(q),
         { signal: AbortSignal.timeout(timeoutMs) });
-      if (!r.ok) throw new Error(`サーバが ${Number(r.status)} を返しました`);
+      if (!r.ok) throw 使えない返事(`サーバが ${Number(r.status)} を返しました`);
       const j = await r.json();
       // ⚠ 200 でも本文が配列とは限らない。⚠ **形を確かめる前に「無い」と言わない**
-      if (!Array.isArray(j)) throw new Error("応答が一覧の形をしていません");
+      if (!Array.isArray(j)) throw 使えない返事("応答が一覧の形をしていません");
       return j;
     }
 

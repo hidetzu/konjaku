@@ -26,6 +26,9 @@
   //   実測（375×667）: 豊洲の見出しが 2 行 → 1 行、カード 315 → 303px。
   const SOURCE = { meiji: "明治期の地図", terrain: "いまの地形" };
 
+  // 文の終わりの、途中で折り返さない所。答えの 結び に入れて返し、画面は字を見て探さない。
+  const 結び = "でした";
+
   // 明治期が答えを出せない 3 つの状態。混ぜない（docs/adr/0056）。
   //   1 文にまとめない。「取れなかった」と「無い」は別のこと。
   //   主語は上のラベル（明治期の地図）が補う。だから字の中で繰り返さない。
@@ -59,14 +62,15 @@
   const MEIJI_NONE_PARTS = {
     absent:      (主) => `このあたりは、${主}の範囲の外です`,
     noClass:     (主) => `${主}では、この場所に色が付いていません`,
-    unreachable: (主) => `${主}を、うまく読み込めませんでした`,
+    unreachable: (主) => `${主}を、うまく読み込めません${結び}`,
     // ⚠ **読み取れなかった**（2026-10-03。Owner が決めた字。`docs/adr/0109`）。
     //   ⚠ **`noClass`（色が付いていません）と混ぜない。**⚠ **あちらは「無い」と言っている。**
     //   ⚠ **こちらは「読み取れなかった」**（掟 §1。⚠ 取れなかった ≠ 無い）。
     //   ⚠ **内部語（区分を特定できず）は出さない。**
-    unmatched:   (主) => `${主}からは、この場所の区分を読み取れませんでした`,
+    unmatched:   (主) => `${主}からは、この場所の区分を読み取れません${結び}`,
   };
   const meijiNone = (none, 主 = "この地図") => MEIJI_NONE_PARTS[none]?.(主) ?? "";
+  const なしの結び = (none) => none === "unreachable" || none === "unmatched" ? 結び : "";
   const MEIJI_NONE = Object.fromEntries(
     Object.keys(MEIJI_NONE_PARTS).map((k) => [k, meijiNone(k)]));
 
@@ -170,7 +174,7 @@
     //   ⚠ **読み取れなかったとき（unmatched）も、⚠ ここには来ない。**
     //   ⚠ **`kind` は land.js が決める。**⚠ **ここで生の返りを解釈しない。**
     if (meiji && meiji.kind === "area" && meiji.value)
-      return { label: SOURCE.meiji, head: `ここは ${meiji.value} でした`, 切ってよい: true, sub: 成り立ち, 断り: 断りを並べる("", 広い区分),
+      return { label: SOURCE.meiji, head: `ここは ${meiji.value} ${結び}`, 結び, 切ってよい: true, sub: 成り立ち, 断り: 断りを並べる("", 広い区分),
                出した: 区分名を添える && 成り立ち ? [meiji.value, terrain] : [meiji.value] };
     // 地形分類そのものが昔を名指す。出典は 2 行目と同じなので、ラベルはそちらに任せない。
     //   見出しが地形分類の字そのものなので、ラベルもそう名乗る。
@@ -203,7 +207,7 @@
                sub: "", 断り: 断りを並べる(明治期のこと, 広い区分),
                出した: 区分名を添える ? [terrain] : [] };
     // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
-    return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", sub: "", 断り: 断りを並べる("", 広い区分),
+    return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", 結び: なしの結び(meiji && meiji.reason), sub: "", 断り: 断りを並べる("", 広い区分),
              出した: [] };
   };
 
@@ -242,10 +246,12 @@
 
   // 狭い幅の「明治期」の答え。m は land.js の meijiAnswer。
   //   言い切れないときは、文が資料の名前を持つので、上の出典の行は出さない（同じ字が 2 回並ぶ）。
+  //   資料を読めなかったときは、読めない を true にする。凡例が、同じ断りを重ねないために使う。
   const meijiLines = (m) => m?.kind === "area" && m.value
-    ? { label: SOURCE.meiji, head: `ここは ${m.value} でした`, 切ってよい: true, sub: "", 断り: "" }
-    : { label: "", sub: "", 断り: "",
-        head: m?.kind === "structure" ? meijiDrawn(m.value, SOURCE.meiji) : meijiNone(m?.reason ?? "unreachable", SOURCE.meiji) };
+    ? { label: SOURCE.meiji, head: `ここは ${m.value} ${結び}`, 結び, 切ってよい: true, sub: "", 断り: "" }
+    : m?.kind === "structure" ? { label: "", head: meijiDrawn(m.value, SOURCE.meiji), sub: "", 断り: "" }
+    : なしの答え(m?.reason ?? "unreachable");
+  const なしの答え = (none) => ({ label: "", head: meijiNone(none, SOURCE.meiji), 結び: なしの結び(none), 読めない: none === "unreachable", sub: "", 断り: "" });
 
   // いま出している空中写真の名乗り。広い幅は画面に出す。狭い幅では、画面は年代の帯が示し、これは読み上げだけが言う。
   const photoNow = (era) => `空中写真 ${era.label}${era.sub ? `（${era.sub}）` : ""}`;
