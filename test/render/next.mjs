@@ -1923,6 +1923,37 @@ CASES.push({
     },
   });
 
+  // 地図でも、堤防（線）の上では、答えの下で、描かれていると言う（Owner が決めた字 2026-12-30）。
+  //   見出しは変えない。区分のある所（豊洲の実物）では、断りも「なぜそう言える？」も前のまま。
+  for (const [名, ll, 器, する, 期待] of [
+    ["豊洲・狭い幅", TOYOSU, SP, 一色(144, 73, 11, 255), { 断り: "明治期の地図では、この場所に堤防が描かれています", 行: "この地図では、この場所に堤防が描かれています" }],
+    ["豊洲・広い幅", TOYOSU, PC, 一色(144, 73, 11, 255), { 断り: "明治期の地図では、この場所に堤防が描かれています", 行: "この地図では、この場所に堤防が描かれています" }],
+    ["広い区分の軽井沢", "ll=36.3418,138.6353", SP, 一色(144, 73, 11, 255),
+      { 断り: "明治期の地図では、この場所に堤防が描かれています。広い区分での答えです（より細かい分類は、まだありません）", 行: "この地図では、この場所に堤防が描かれています" }],
+    ["堤防の無い豊洲", TOYOSU, SP, (r) => r.fallback(), { 断り: "", 行: "この答えの出どころ" }],
+  ]) CASES.push({
+    name: `地図の答えの下で、堤防が描かれていることを言う（${名}）`,
+    path: `/?${ll}`, origin: NEXT_BASE, viewport: 器,
+    setup: (page) => page.route(明治期, する),
+    async check(page) {
+      await waitAnswer(page); await ひらく(page);
+      await page.evaluate(() => { document.getElementById("why").open = true; });
+      const r = await page.evaluate(() => {
+        const 字 = (id) => { const e = document.getElementById(id); return e.checkVisibility() ? e.textContent.trim() : ""; };
+        return { 見出し: 字("gloss"), 出どころ: 字("glossSrc"), 断り: 字("glossNote"), 行: 字("meiji"),
+          全文: document.body.innerText, 横: document.documentElement.scrollWidth - innerWidth,
+          無い: Object.values(window.KonjakuAnswer.MEIJI_NONE).filter((t) => document.body.innerText.includes(t)) };
+      });
+      must(r.断り === 期待.断り, `答えの下の字が違う: ${r.断り}`);
+      must(r.行 === 期待.行, `「なぜそう言える？」の明治期の行が違う: ${r.行}`);
+      must(r.出どころ === (期待.断り ? "いまの地形" : "明治期の地図"), `見出しの出どころが違う: ${r.出どころ}`);
+      must(!/堤防\s*でした/.test(r.全文) && !r.見出し.includes("堤防"), `土地が堤防だったと言っている: ${r.見出し}`);
+      must(!r.無い.length, `読めているのに、無い・読めないと言っている: ${r.無い}`);
+      must(r.横 <= 0, `横に ${r.横}px あふれている`);
+      return `「${r.見出し}」／「${r.断り}」／「${r.行}」`;
+    },
+  });
+
   // 堤防（線）の上では、描かれているとだけ言う（Owner 判断 2026-12-30。`docs/adr/0109` の追記）。
   //   土地の区分だと言い切らない。「区分が無い」「地図が無い」「読めなかった」とも混ぜない。
   CASES.push({
@@ -1933,11 +1964,12 @@ CASES.push({
       const w = (await 見る(page)).枠[0];
       must(/堤防が描かれています$/.test(w.説), `堤防が描かれていると言っていない: ${w.説}`);
       const r = await page.evaluate(() => ({ 全文: document.body.innerText,
-        答え: document.getElementById("gloss").textContent.trim(),
+        答え: document.getElementById("gloss").textContent.trim(), 断り: document.getElementById("glossNote").textContent,
         無い: Object.entries(window.KonjakuAnswer.MEIJI_NONE).filter(([, 字]) => document.body.innerText.includes(字)) }));
       must(!/堤防\s*でした/.test(r.全文), "土地が堤防だったと言い切っている");
       must(r.答え === "ここは、かつて水面で、その後陸地にされた土地", `答えに堤防を使っている: ${r.答え}`);
       must(!r.無い.length, `読めているのに、無い・読めないと言っている: ${JSON.stringify(r.無い)}`);
+      must(r.断り === "明治期の地図では、この場所に堤防が描かれています", `答えの下の字が、地図と違う: ${r.断り}`);
       return `「${w.説}」・答え「${r.答え}」`;
     },
   });

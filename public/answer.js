@@ -96,7 +96,11 @@
   //   （2026-12-30。Owner が決めた字。docs/adr/0109 の追記）。
   //   地図は読めていて、そこに描かれている。「区分はありません」とも「○○ でした」とも言わない。
   //   ⚠ 土地の区分は推定しない。線の種類ごとに持つ（凡例で線型なのは、いまは堤防だけ）。
-  const MEIJI_DRAWN = { 堤防: "この地図では、この場所に堤防が描かれています" };
+  //   主語を差し替えられる形で持つのは、MEIJI_NONE と同じ理由。
+  const MEIJI_DRAWN_PARTS = { 堤防: "では、この場所に堤防が描かれています" };
+  const meijiDrawn = (名, 主 = "この地図") => MEIJI_DRAWN_PARTS[名] ? `${主}${MEIJI_DRAWN_PARTS[名]}` : "";
+  const MEIJI_DRAWN = Object.fromEntries(
+    Object.keys(MEIJI_DRAWN_PARTS).map((k) => [k, meijiDrawn(k)]));
 
   // 「この一帯は」の範囲に、線で描かれたものがあるときの字（2026-12-30。Owner が決めた字）。
   //   割合に入れていないことを、割合の下で言う。無ければ ""。
@@ -168,10 +172,13 @@
     //   ⚠ **読み取れなかったことが、⚠ 画面のどこにも出なかった**（掟 §1）。
     //   ⚠ **理由はどこにも書かれていなかった**（⚠ `docs/adr/0101` は「変えていない」とだけ）。
     //   ⚠ **下の枝と同じ字・同じ場所にする。**⚠ **同じ事実を答える判断を 2 通りに分けない。**
-    const 限界 = meijiNone(meiji && meiji.reason, SOURCE.meiji);
+    // 線（堤防）が描かれている所でも、同じ所で言う（2026-12-30。Owner が決めた字）。
+    //   黙ると、明治期の地図を読めているのに、何も分からなかったように見える。
+    const 明治期のこと = meiji && meiji.kind === "structure"
+      ? meijiDrawn(meiji.value, SOURCE.meiji) : meijiNone(meiji && meiji.reason, SOURCE.meiji);
     if (PAST_IN_TERRAIN.includes(terrain))
       return { label: SOURCE.terrain, head: `ここは、${gloss}`, sub: "",
-               断り: [限界, 粗さ].filter(Boolean).join("。"), 出した: [] };
+               断り: [明治期のこと, 粗さ].filter(Boolean).join("。"), 出した: [] };
 
     // 3 どちらも無い。
     //   2026-09-06 に、ここだけ順番を入れ替えた（Owner 判断。hidetzu/konjaku#495）。
@@ -184,7 +191,7 @@
     if (gloss)
       return { label: SOURCE.terrain,
                head: 区分名を添える ? `ここは ${terrain}（${gloss}）` : `ここは、${gloss}`,
-               sub: "", 断り: [限界, 粗さ].filter(Boolean).join("。"),
+               sub: "", 断り: [明治期のこと, 粗さ].filter(Boolean).join("。"),
                出した: 区分名を添える ? [terrain] : [] };
     // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
     return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", sub: "", 断り: 粗さ,

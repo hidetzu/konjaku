@@ -689,7 +689,13 @@
     // ⚠ **言い切れるのは「面の分類」だけ**（2026-10-03。`docs/adr/0109`）。
     //   ⚠ **線型（堤防）と、⚠ 読み取れなかったときは、⚠ 「○○ でした」と書かない。**
     if (m.kind !== "area") {
-      // ⚠ **線型には理由が無い**（⚠ 読めてはいる）。⚠ **その回は、明治期の行を出さない。**
+      // 線（堤防）は読めているので、理由の代わりに、描かれているとだけ言う。
+      //   字を決めていない線なら、行を出さない。
+      if (m.kind === "structure") {
+        meijiEl.textContent = KonjakuAnswer.MEIJI_DRAWN[m.value] ?? "";
+        meijiRow.hidden = !meijiEl.textContent;
+        return;
+      }
       const 字 = m.reason ? KonjakuAnswer.MEIJI_NONE[m.reason] : "";
       if (!字) { meijiRow.hidden = true; return; }
       meijiEl.innerHTML = `<span class="none">${esc(字)}</span>`;
