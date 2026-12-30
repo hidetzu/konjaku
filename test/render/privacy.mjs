@@ -23,7 +23,7 @@ const 文を読む = (page) => page.evaluate(async ([名, BASE]) => {
   return {
     いつも: いる(段[0]), 言葉も: /検索すると、入れた言葉も伝わります/.test(段[0]),
     場面: [...節.querySelectorAll("li")].map((li) => ({ いつ: li.querySelector("b").textContent, だれ: いる(li.textContent) })),
-    広い一覧: いる(段.find((t) => /広い画面で「保存した場所」を開くと/.test(t))?.split("。")[0] ?? ""),
+    最後の場所: [...d.querySelectorAll("main p")].some((p) => /最後に見ていた場所も、お使いの端末に残します/.test(p.textContent)),
     一緒に: 段.some((t) => /どの相手にも、IP アドレスと端末の種類が一緒に伝わります/.test(t)),
   };
 }, [相手の名, NEXT_BASE]);
@@ -51,7 +51,7 @@ const だれ = (先) => new Set(先.filter((r) => r.宛 !== "自分" || 場所�
   r.宛 === "自分" ? "Cloudflare" : r.宛 === "disaportal.gsi.go.jp" ? "国土交通省"
     : /(^|\.)gsi\.go\.jp$/.test(r.宛) ? "国土地理院" : /(^|\.)j-shis\.bosai\.go\.jp$/.test(r.宛) ? "防災科学技術研究所" : r.宛));
 
-const 読む画面 = /読む画面/, リンク = /場所の入ったリンク/, 一件 = /スマホで保存した 1 件/, 案内 = /「重ねるハザードマップ」/;
+const 読む画面 = /「くわしく」の内容を表示/, リンク = /場所の入ったリンク/, 一件 = /スマホで保存した 1 件/, 案内 = /「重ねるハザードマップ」/;
 const 読み物が出た = (page) => page.waitForFunction(() => document.querySelector("#timeSec")?.hidden === false && document.querySelector("#term")?.textContent, null, { timeout: 20000 });
 const 送る = async (page) => { await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" })); await page.waitForTimeout(1200); };
 
@@ -63,6 +63,7 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
     await page.fill("#q", 言葉); await page.press("#q", "Enter");
     await page.click("#hits button"); await page.waitForTimeout(1200);
     must(文.言葉も === 先.some((r) => r.宛 === "msearch.gsi.go.jp" && r.字.includes(言葉)), "検索の言葉が国土地理院に伝わることが、文と合わない");
+    must(文.最後の場所 === await page.evaluate(() => !!sessionStorage.getItem("konjaku-place-v1")), "最後に見ていた場所を端末に残すことが、文と合わない");
   } },
   { 名: "場所の入ったリンクを開く", path: `/?ll=${甲.lat},${甲.lon}`, viewport: 狭い, 当たる: [リンク], 動かす: 答えが出た },
   { 名: "読む画面を開く", path: `/deep?ll=${甲.lat},${甲.lon}`, 当たる: [読む画面], async 動かす(page) { await 読み物が出た(page); await 送る(page); } },
@@ -71,7 +72,7 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
     must(!だれ(先).size, `一覧を開いただけで、場所が伝わっている: ${並べる(だれ(先))}`);
     await page.locator("#listItems a").first().click(); await page.waitForURL(/[?&]ll=/); await 答えが出た(page);
   } },
-  { 名: "広い画面で、保存した場所を開く", path: "/saved", 広い一覧: true, async 動かす(page) { await 読み物が出た(page); await 送る(page); } },
+  { 名: "広い画面で、保存した場所を開く", path: "/saved", 当たる: [読む画面], 広い一覧: true, async 動かす(page) { await 読み物が出た(page); await 送る(page); } },
   { 名: "重ねるハザードマップを押す", path: `/deep?ll=${甲.lat},${甲.lon}`, 当たる: [案内], async 動かす(page, 先) {
     await 読み物が出た(page);
     must(!だれ(先).has("国土交通省"), "押す前に、国土交通省へ伝わっている");
@@ -90,7 +91,7 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
       const 文 = await 文を読む(page);
       must(文.一緒に, "IP アドレスと端末の種類が一緒に伝わることを、言っていない");
       for (const x of 文.場面) must([読む画面, リンク, 一件, 案内].some((r) => r.test(x.いつ)), `動きで確かめていない場面が、文に在る: ${x.いつ}`);
-      const 言う = new Set(広い一覧 ? 文.広い一覧 : 名 === "重ねるハザードマップを押す" ? [] : 文.いつも);
+      const 言う = new Set(名 === "重ねるハザードマップを押す" ? [] : 文.いつも);
       for (const r of 当たる ?? []) {
         const x = 文.場面.find((x) => r.test(x.いつ));
         must(x, `この場面を、文が言っていない: ${r}`);
@@ -98,6 +99,8 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
       }
       await 動かす(page, 先, 文);
       const 実際 = だれ(先);
+      // 広い画面の一覧では、場所を URL に入れないので、Cloudflare には伝わらない。文は「くわしく」の 1 行にまとめ、多めに言っている
+      if (広い一覧) { must(!実際.has("Cloudflare"), "広い画面の一覧から、場所が Cloudflare に伝わっている"); 言う.delete("Cloudflare"); }
       must(並べる(言う) === 並べる(実際), `文は「${並べる(言う)}」、実際は「${並べる(実際)}」`);
       // どの場面でも: 押していないのに一覧を送らない。記録に、場所も言葉も入れない
       must(!先.some((r) => r.道.startsWith("/api/handoff")), "「別の端末に共有」を押していないのに、サーバへ送っている");
