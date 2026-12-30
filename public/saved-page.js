@@ -1,11 +1,12 @@
 // 保存した場所の一覧（/saved）。
 //
-// ここでやること: 控えを読む → 並べる → 1 件を選んだら深掘りへ渡す
+// ここでやること: 控えを読む → 並べる → 1 件を選んだら渡す（広い幅は深掘り、狭い幅は地図のその場所）
 //   別の端末へ手渡す（2026-09-01 にここへ移した。前は地図の画面の板にあった）
 // ここでやらないこと:
 //   保存する・消す（地図の画面が持つ）。控えには書かない
 //   同じ場所かの判定・混ぜ方（saved.js が持つ）
 //   何日前かの言葉（when.js が持つ）
+//   狭い幅で板を重ねる動き（saved-phone.js が持つ）
 //
 // ファイル名が saved-page.js なのは、saved.js が控えの置き場として先にあるから。
 //   同じ名前にすると、どちらを読んでいるか分からなくなる。
@@ -29,18 +30,22 @@
     return S.load(store);
   };
 
-  // 深掘りの行き先。座標の桁は place-arg.js の 1 か所が持つ。
+  const 狭い幅 = globalThis.KonjakuSavedPhone;
+
+  // 1 件の行き先。狭い幅は地図のその場所、広い幅は深掘り。座標の桁は place-arg.js の 1 か所が持つ。
   //   placeQuery は ?q=&ll=… を返す。町名は q に入れず、空の q は落とす
   //   （トップの deepLink と同じ形。/deep は q を使わない）。
-  const 深掘りへ = (r) => {
+  //   見方や年代は足さない（URL は配信元へ届く。増やさない）。
+  const 行き先 = (r) => {
     const q = KonjakuPlaceArg.placeQuery({ lat: r.lat, lon: r.lon });
-    return "./deep" + (q ? q.replace(/^\?q=&/, "?") : "");
+    return (狭い幅.狭い() ? "./" : "./deep") + (q ? q.replace(/^\?q=&/, "?") : "");
   };
 
   // 地図へ戻る道。深掘りと同じ形（back.js の 1 か所）。
   //   一覧はどの場所の一覧でもないので、行き先は地図そのもの。
   //   同じサイトから来ていれば「← ひとつ前へ」になり、いた場所の地図へ帰れる。
   KonjakuBack.wire($("back"), "./", "地図で調べる");
+  const 戻る道 = () => $(狭い幅.狭い() ? "phoneBack" : "back");
 
   const items = $("listItems");
   let list = [];   // いま並べている控え。正本は置き場にある（ほかのタブも書く）
@@ -94,7 +99,7 @@
       + (昔 ? `<span class="list__past">${esc(昔.名乗り)}`
           + `<span class="list__past-v">${esc(昔.区分)}</span></span>` : "")
       + `<span class="list__meta">${添え}</span>`
-      + `</span><span class="list__go" aria-hidden="true">深く読む →</span>`;
+      + `</span><span class="list__go" aria-hidden="true">${狭い幅.狭い() ? "地図で見る" : "深く読む"} →</span>`;
   };
 
   // 行そのものが 1 つの押し先。行の中に別の押し先を置かない。
@@ -103,7 +108,7 @@
   function 行をそろえる() {
     const 残り = [...行たち];
     const 次 = list.map((r) => {
-      const href = 深掘りへ(r), 字 = 行の中身(r);
+      const href = 行き先(r), 字 = 行の中身(r);
       const i = 残り.findIndex((x) => x.href === href);
       let 行 = i < 0 ? null : 残り.splice(i, 1)[0];
       if (!行) {
@@ -127,7 +132,7 @@
     const 焦点 = document.activeElement;
     const 焦点の行 = 前.findIndex((x) => x.a === 焦点);
     // 画面のいちばん上に見えているもの。並べ直しても残るものから選ぶ
-    const 残る = new Set(r.list.map(深掘りへ));
+    const 残る = new Set(r.list.map(行き先));
     const 目印 = scrollY > 0 && codeEl.hidden
       ? [...前.filter((x) => 残る.has(x.href)).map((x) => x.li), crossDev]
         .find((el) => el.getBoundingClientRect().bottom > 0) : null;
@@ -141,7 +146,7 @@
     // 1 件も無いうちは出さない（渡すものが無い）。出ている板も閉じる。
     crossDev.hidden = !在る;
     $("crossDevNote").hidden = !在る;
-    if (!在る) codeEl.hidden = true;
+    if (!在る) { codeEl.hidden = true; 狭い幅.板を合わせる(); }
     // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
     //   読めなかったときは、別のことを言う（「無い」と言わない）。
     $("listEmpty").hidden = 在る;
@@ -152,10 +157,11 @@
     if (目印 && !目印.hidden) scrollBy(0, 目印.getBoundingClientRect().top - 前の位置);
     // 選んでいたものが消えたら、近くの行へ移す。1 件も無ければ、地図へ戻る道へ。
     if (焦点 && 焦点 !== document.body && (!焦点.isConnected || 焦点.closest("[hidden]")))
-      (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? $("back")).focus({ preventScroll: true });
+      (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? 戻る道()).focus({ preventScroll: true });
     return r.ok;
   }
   合わせる();
+  狭い幅.幅が変わったら(合わせる);   // 行き先と字が幅で違う
 
   // ---- 別の端末へ手渡す ----
   //
@@ -223,6 +229,7 @@
     codeNote.textContent = note ?? "";
     codeAlt.open = !!リンクを開く;
     codeEl.hidden = false;
+    狭い幅.板を合わせる();
     // 板へ移す。ボタンに残すと、読み上げでは板が出たことが分からない。閉じるとボタンへ戻る
     codeEl.focus({ preventScroll: true });
   }
@@ -271,6 +278,7 @@
 
   $("codeClose").addEventListener("click", () => {
     codeEl.hidden = true;
+    狭い幅.板を合わせる();
     crossDev.focus();
   });
 
