@@ -1,7 +1,8 @@
 // 土地の高さを、地図に薄い色で重ねる。渡された 2 つの器の中だけを触る。
 //
-//   const 高さ = createNearHeight(層の器, 説明の器, 読む);
+//   const 高さ = createNearHeight(層の器, 説明の器, 読む, 変わった);
 //     読む(z, x, y) は標高タイル 1 枚。verify.js の loadImage の返り（{ state, image }）をそのまま渡す
+//     変わった() は、色が出たか消えたときに呼ぶ（出典の字を合わせるため）
 //   高さ.出す("kanazawa", { left, top, w, h, z });   地図を動かすたびに、同じ形で呼ぶ
 //     段の無い道と null では、消す
 //
@@ -34,7 +35,7 @@
     return x === 無し ? null : (x < 無し ? x : x - 2 ** 24) * .01;
   };
 
-  g.createNearHeight = (層の器, 説明の器, 読む) => {
+  g.createNearHeight = (層の器, 説明の器, 読む, 変わった = () => {}) => {
     const 層 = 作る("div", "near-height"), 控え = new Map();
     let 道 = null, 範囲 = null, 色 = [];
 
@@ -121,17 +122,20 @@
       const state = ある("unreachable") ? "unreachable" : ある("pending") ? "pending" : ある("ok") ? "ok" : "absent";
       // 動かして新しい所を読んでいる間は、前から出ている色を消さない。はじめの 1 回だけ、そろうまで待つ
       const 見せる = state === "ok" || (state === "pending" && !層.hidden);
+      const 替わる = 層.hidden === 見せる;
       層.dataset.state = state;
       層.hidden = !見せる;
       層.style.opacity = 濃さ;
       if (!見せる) 説明の器.replaceChildren();
       else if (!説明の器.firstChild) 説明の器.append(説明());
+      if (替わる) 変わった();
     }
 
     const 消す = () => {
       if (!道) return;
       道 = 範囲 = null;
       控え.clear(); 層.replaceChildren(); 層.remove(); 説明の器.replaceChildren();
+      変わった();
     };
 
     // 色は画素に焼いてあるので、明暗が替わったら塗り直す。読み直しはしない

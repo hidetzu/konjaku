@@ -194,7 +194,7 @@ export const CASES = [
     async check(page) {
       await waitAnswer(page); await waitEras(page);
       const 見る = () => page.evaluate(() => {
-        const a = document.querySelector(".attrib"), link = a?.querySelector("a");
+        const a = document.querySelector(".attrib__btn"), link = document.querySelector(".attrib__link");
         if (!a || !link) return null;
         const r = a.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -372,7 +372,7 @@ CASES.push(
         };
         const 測る = (el) => 比(色(getComputedStyle(el).color), 地の色(el));
         const 答え = document.getElementById("gloss");
-        const 出典 = document.querySelector(".attrib a");
+        const 出典 = document.querySelector(".attrib__btn");
         const 板 = getComputedStyle(document.getElementById("card")).backgroundColor;
         return { 答え: 測る(答え), 出典: 測る(出典), 板の地: 板,
                  暗い: 輝度(色(板)) < 0.2 };
@@ -2554,7 +2554,7 @@ CASES.push({
     //   ⚠ 印が板の外に居る。**⚠ **そのままだと、⚠ 壊しても素通りする**（⚠ 実際にそうなった）。
     await 待つ(page, () => document.querySelectorAll("#eras .era").length > 0, "年代のボタン");
     await 待つ(page, () => {
-      const a = document.querySelector(".attrib a");
+      const a = document.querySelector(".attrib__btn");
       return !!a && a.checkVisibility();
     }, "出典");
     await ひらく(page);   // 説明を上げると、積み上げの上の端が、印の高さまで来る
@@ -2608,7 +2608,7 @@ CASES.push({
     must(!s.動いた, `答えの字を引いたら、⚠ 背面の地図が動いた（${s.前} → ${s.後}）`);
     // ⚠ **出典は押せたままであること**
     const 出典 = await page.evaluate(() => {
-      const a = document.querySelector(".attrib a");
+      const a = document.querySelector(".attrib__btn");
       const q = a.getBoundingClientRect();
       const t = document.elementFromPoint(Math.round(q.x + q.width / 2), Math.round(q.y + q.height / 2));
       return { 押せる: !!(t && a.contains(t)), 触ると: t ? (t.id || t.className || t.tagName) : "無し" };
@@ -5471,7 +5471,7 @@ for (const [幅, 高, 所, ll] of [[320, 640, "軽井沢", "ll=36.3428,138.6350"
     await waitAnswer(page); await 成り立ちへ(page);
     await 待つ(page, () => document.querySelectorAll("#legend li i").length > 0, "色の意味");
     const r = await page.evaluate(() => {
-      const 悪い = [], 箱 = (s) => document.querySelector(s).getBoundingClientRect(), L = 箱("#legend"), 板 = 箱("#card"), 印 = 箱(".me"), 出典 = 箱(".attrib a");
+      const 悪い = [], 箱 = (s) => document.querySelector(s).getBoundingClientRect(), L = 箱("#legend"), 板 = 箱("#card"), 印 = 箱(".me"), 出典 = 箱(".attrib__btn");
       const 重 = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
       const li = [...document.querySelectorAll("#legend li")].filter((e) => e.querySelector("i"));
       const 色 = li.map((e) => getComputedStyle(e.querySelector("i")).backgroundColor);
@@ -6392,7 +6392,7 @@ CASES.push({
       const 名 = Object.values(A.WHERE).map(測る);
       k.textContent = 元;
       const R = (s) => document.querySelector(s).getBoundingClientRect();
-      const 板 = R("#card"), 出典 = R(".attrib a"), 欄 = R("#bar");
+      const 板 = R("#card"), 出典 = R(".attrib__btn"), 欄 = R("#bar");
       const かぶる = (a, b) =>
         a.bottom > b.top && b.bottom > a.top && a.right > b.left && b.right > a.left;
       return {
@@ -8337,7 +8337,7 @@ CASES.push({
       must(/保存しました/.test(言), `保存した直後の 1 行が出ていない（この検査が何も見ていない）: ${言}`);
       await 席を押す(page, m, 名);
       await page.waitForTimeout(400);
-      const r = await page.evaluate(() => ({ 行: document.getElementById("did").innerText, 悪い: [".attrib a", "#save"].filter((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect();
+      const r = await page.evaluate(() => ({ 行: document.getElementById("did").innerText, 悪い: [".attrib__btn", "#save"].filter((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect();
         return !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }) }));
       must(!r.行 && !r.悪い.length, `「${名}」へ替えたあと: 1 行「${r.行}」・押せない ${r.悪い}`);
       出た.push(名);
@@ -8674,13 +8674,13 @@ for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1.5], [390, 664, 2], [3
         const 入る = (名, s) => { const b = 箱(s); if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > 帯 + 1 || b.width < 20) 悪い.push(`${名}が画面から出る`); };
         const 押せる = (名, s) => { const e = document.querySelector(s), b = e.getBoundingClientRect();
           if (!e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))) 悪い.push(`${名}が押せない`); };
-        入る("出典", ".attrib a"); 押せる("出典", ".attrib a"); 押せる("保存", "#save");
+        入る("出典", ".attrib__btn"); 押せる("出典", ".attrib__btn"); 押せる("保存", "#save");
         const 欄 = getComputedStyle(document.getElementById("bar")).visibility !== "hidden";
         if (欄) { 入る("検索欄", "#q"); 入る("現在地", "#here"); 押せる("現在地", "#here"); }
         // 印が、上に載るものの裏に入らない。いちばん小さい画面で字 200% の答えの段だけは、答えを優先して見ない
         const 印 = 箱(".me"), 重 = (b, 印の = 印) => 印の.left < b.right && b.left < 印の.right && 印の.top < b.bottom - 1 && b.top < 印の.bottom - 1;
         if (!(除く && document.getElementById("app").dataset.tall !== "more"))
-          for (const [名, s] of [["検索欄", "#q"], ["答え", "#card"], ["色の意味", "#legend"], ["出典", ".attrib a"]])
+          for (const [名, s] of [["検索欄", "#q"], ["答え", "#card"], ["色の意味", "#legend"], ["出典", ".attrib__btn"]])
             if ((s !== "#q" || 欄) && document.querySelector(s).checkVisibility() && 重(箱(s))) 悪い.push(`「ここ」の印が、${名}の裏に入る`);
         const 札 = document.querySelector(".me-label");
         if (!除く && 欄 && !document.getElementById("did").checkVisibility() && 札.checkVisibility() && 重(箱("#q"), 札.getBoundingClientRect())) 悪い.push("「ここ」の札が、検索欄の裏に入る");

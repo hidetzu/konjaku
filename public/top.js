@@ -241,7 +241,7 @@
     //     ⚠ 実際に踏んだ（2026-08-29）: ⚠ 1936–42 の写真の全面に、⚠ 旧水部の青が乗っていた。
     境目を置く(left, top, w, h);
     近く.描く();
-    土地の高さ.出す(近く.散歩道(px2lat(cy), px2lon(cx)), { left, top, w, h, z: Z });
+    出典を言う();
     //   狭い幅では「成り立ち」と「明治期」のときだけ塗る。
     const 塗る = era ? "" : 塗るもの();
     if (!塗る) {
@@ -278,10 +278,30 @@
     edgeMark.hidden = false;
   }
 
+  // 右下の出典。いま見えている物に合わせる。
+  //   写真が画面の全部を覆うまでは、下地も見えているので、下地の出典も言う。
+  //   土地の高さは、色が見えているあいだだけ言う。
+  const attrib = document.getElementById("attrib"), 高さの出典 = document.getElementById("attribHeight");
+  function 出典を言う() {
+    const 枚 = era ? [...photoLayer.絵.values()] : [];
+    const 写真だけ = 枚.length > 0 && 枚.every((img) => img.complete && img.naturalWidth > 0);
+    const 高さが = !!高さの層.firstChild?.checkVisibility();
+    const 言う = [[document.getElementById("attribText"), `出典 国土地理院${高さが ? "（加工）" : ""}`],
+      [document.getElementById("attribWhat"), [写真だけ ? "" : "国土地理院の淡色地図", 枚.length ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
+    for (const [el, 字] of 言う) if (el.textContent !== 字) el.textContent = 字;   // 地図を引くたびに呼ばれる
+    if (高さの出典.hidden === 高さが) 高さの出典.hidden = !高さが;
+  }
+  document.addEventListener("pointerdown", (e) => { if (!attrib.contains(e.target)) attrib.open = false; });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !attrib.open) return;
+    attrib.open = false;
+    attrib.querySelector("summary").focus();
+  });
+
   // 届かなかった絵は隠す。残すと、壊れた絵の印と灰色の枠が地図に重なる。読めなかったことは字で言う。
   const 届いた = () => {
     for (const img of photoLayer.絵.values()) img.hidden = img.complete && !img.naturalWidth;
-    drawEraNote();
+    drawEraNote(); 出典を言う();
   };
   // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
   function drawPhoto(left, top, w, h) {
@@ -692,6 +712,8 @@
   // 下の帯の「近く」。読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const 近く = KonjakuNearMode.作る({
     地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"),
+    高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => 出典を言う(),
+    映す所: () => ({ lat: px2lat(cy), lon: px2lon(cx), 範囲: { ...画面, z: Z } }),
     写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
     見える: () => { const m = map.getBoundingClientRect(); return { 上: 上の端() - m.top, 下: card.getBoundingClientRect().top - m.top }; },
     選ぶ: (s) => {
@@ -703,9 +725,6 @@
     境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
     変わった: () => { 帯へ伝える(); if (見る === "near") { drawAnswer(); 近く.描き直す(); } },
   });
-
-  // 「近く」で、散歩道の町の高い所と低い所を薄く塗る。段を決めてある町（金沢）だけ。
-  const 土地の高さ = createNearHeight(高さの層, $("heightKey"), (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`));
 
   // 帯のすぐ上の 1 行。出すのは 1 つだけで、断り → 無いこと → 案内 の順。
   //   広い幅では、断りだけを板の中（kickNote）に出す。
