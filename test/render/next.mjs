@@ -475,6 +475,31 @@ CASES.push(
   },
 
   {
+    // 出典には、いつ読んだものかを添える。読み物の年表と同じ字（RECORD_NOTE の出典）。
+    name: "地図の周辺の記録の出典に、読んだ日があり、狭い幅でもはみ出さない",
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+    async check(page) {
+      await waitAnswer(page);
+      await 出たら(page, () => !document.getElementById("area").closest(".why__row").hidden);
+      await ひらく(page);
+      await なぜを開く(page);
+      await 出たら(page, () => document.getElementById("areaCite").checkVisibility());
+      const r = await page.evaluate(async () => {
+        const e = document.getElementById("areaCite"), 日 = (await (await fetch("./data/area-record.json")).json()).areas.map((a) => a.source.retrieved_at);
+        e.scrollIntoView({ block: "center" });
+        const 口 = e.querySelector("a").getBoundingClientRect(), 後 = document.createRange(); 後.selectNodeContents(e.lastChild);
+        return { 離れ: 後.getBoundingClientRect().top - 口.top, 行: parseFloat(getComputedStyle(e.querySelector("a")).lineHeight), 高: 口.height, 余り: e.getBoundingClientRect().bottom - 口.bottom,
+          字: e.textContent, 決まり: 日.map(KonjakuAnswer.RECORD_NOTE.出典.後), 横: document.documentElement.scrollWidth - innerWidth, はみ出し: e.scrollWidth - e.parentElement.clientWidth };
+      });
+      must(/^出典：./.test(r.字) && r.決まり.some((t) => r.字.endsWith(t)), `読んだ日が無い: ${r.字}`);
+      must(r.横 <= 0 && r.はみ出し <= 0, `はみ出している: ${JSON.stringify(r)}`);
+      must(r.高 >= 44 && r.余り >= -1, `押せる所が 44px を割るか、下の行にかかる: ${JSON.stringify(r)}`);
+      must(r.離れ <= r.行 * 1.5, `折り返した日付が、出典から離れている: ${JSON.stringify(r)}`);
+      return r.字;
+    },
+  },
+
+  {
     // ⚠ **補助データが 1 つ取れないだけで、⚠ 画面全体を止めない**（`.claude/rules/javascript.md`）。
     //   ⚠ **町名は保存の瞬間に地理院へ聞く。**⚠ **届かないことがある。**
     //   ⚠ **そのとき保存が失敗したら、⚠ 散歩中に残せない。**

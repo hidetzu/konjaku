@@ -562,8 +562,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
           .map((t) => `<span class="note__row">${esc(t)}</span>`).join("")
       + `</span>`;
     yearsFrom.innerHTML =
-      `出典：<a href="${esc(a.source.url)}" target="_blank" rel="noopener">`
-      + `${esc(a.source.name)}</a>（${esc(a.source.retrieved_at)} に読んだもの）`;
+      `${KonjakuAnswer.RECORD_NOTE.出典.前}<a href="${esc(a.source.url)}" target="_blank" rel="noopener">`
+      + `${esc(a.source.name)}</a>${esc(KonjakuAnswer.RECORD_NOTE.出典.後(a.source.retrieved_at))}`;
   }
 
   // どう変わったか。この画面の主役。
