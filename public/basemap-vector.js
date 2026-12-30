@@ -102,9 +102,8 @@
   const そろえる = (px) => Math.round(px * devicePixelRatio) / devicePixelRatio;
 
   // 目次の頭は、場所が決まる前から読める。ほかの部品がそろうのを待たずに始める
-  let archive = null;
-  const openArchive = () => (archive ??= new g.VTRead.PMTiles(読む口));
-  const 先に読む = () => { openArchive().getHeader().catch(() => {}); };   // 読めなければ、タイルを読むときに分かる
+  const archive = g.VTRead && new g.VTRead.PMTiles(読む口);
+  const 先に読む = () => { archive.getHeader().catch(() => {}); };   // 読めなければ、タイルを読むときに分かる
 
   // 続けて何枚も描くと、そのあいだ、答えの字を出す番が来ない。1 枚ごとに譲る
   const 譲る = () => new Promise((ok) => (g.scheduler?.postTask ? g.scheduler.postTask(ok, { priority: "background" }) : setTimeout(ok)));
@@ -258,7 +257,7 @@
     async function 読む(t) {
       const 要る = () => !片づけた && タイル.get(t.鍵) === t;
       try {
-        const r = await openArchive().getZxy(t.z, t.x, t.y);
+        const r = await archive.getZxy(t.z, t.x, t.y);
         if (r) await (列 = 列.then(譲る));
         if (!要る()) return;
         // 目次に無いタイル（遠い海など）は「無い」。読めたうえでの答えなので、地の色のまま
@@ -317,5 +316,6 @@
     };
   }
 
-  g.KonjakuBasemapVector = { ARCHIVE_URL, 作る, 先に読む, 注記を選ぶ, isPhotoLabel, 置く所を決める, 上に掛かる };
+  // vendor/vtread.js が届かなければ、描く口を出さない。basemap.js が、はじめから画像の地図を選ぶ
+  g.KonjakuBasemapVector = { ARCHIVE_URL, ...(archive && { 作る, 先に読む }), 注記を選ぶ, isPhotoLabel, 置く所を決める, 上に掛かる };
 })(typeof window === "undefined" ? globalThis : window);

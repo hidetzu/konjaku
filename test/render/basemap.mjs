@@ -180,6 +180,23 @@ export const CASES = [
     return "画像の地図が出て、ベクトルの面と字は残らない。出典も「加工」と言わない";
   })),
 
+  // 読む部品（vendor/vtread.js）だけが届かない。ページの誤りが 1 つでも出れば、流す側が落とす
+  ...[SP, 広い].map((viewport) => {
+    let stopped = 0;
+    return 件(`下地: 地図データを読む部品が届かなくても、画像の地図と答えが出る（${viewport.width}px）`, (page) => {
+      stopped = 0;
+      return page.route("**/vendor/vtread.js", (r) => { stopped++; return r.abort(); });
+    }, async (page, reqs) => {
+      must(stopped > 0 && await page.evaluate(() => !globalThis.VTRead), "読む部品が届いている（この検査は何も見ていない）");
+      await 画像に戻った(page);
+      await page.waitForFunction(() => !document.getElementById("save").hidden, null, { timeout: 20000 });
+      must((await page.locator("#gloss").textContent()).trim().length > 2, "答えの字が出ていない");
+      must(!reqs.some((u) => u.includes("optimal_bvmap")), "読む部品が無いのに、ベクトルのデータを読みに行っている");
+      await 出典は(page, ...画像の);
+      return "画像の地図と答えが出る";
+    }, "自前", viewport);
+  }),
+
   // はじめは描けていて、動かした先で読めなくなる
   ...[["断られる", (r) => r.fulfill({ status: 503, body: "" })], ["返事が来ない", () => {}]].map(([名, する]) => {
     let 止めた = false, 止めた後 = 0;
