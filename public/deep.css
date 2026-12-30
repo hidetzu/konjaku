@@ -28,6 +28,7 @@ body{
 
 .place{margin:0; font-size:var(--text-xs); color:var(--ink-3)}
 /* 答えは主。区分名は出典の言葉として添える（散歩中の画面と同じ決め方）。 */
+.ans,.ans__sub{text-wrap:balance; word-break:auto-phrase}   /* 地図の答えと同じ折り方 */
 .ans{margin:var(--gap-sub) 0 0; font-size:1.75rem; line-height:1.4; color:var(--ink); font-weight:700}
 /* 答えの出典と、いまの地形。散歩中の画面と同じ並びにする。 */
 .ans__src{margin:var(--gap-sub) 0 0; font-size:.6875rem; letter-spacing:.06em;

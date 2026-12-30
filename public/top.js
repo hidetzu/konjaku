@@ -548,7 +548,7 @@
     const 組 = new Map(), ここ = ここの区分();
     for (const nm of 名たち) 組.set(色(nm), [...(組.get(色(nm)) ?? []), nm]);
     return [...組].map(([c, 名]) => `<li class="${名.includes(ここ) ? "here" : ""}"><i style="background:${c}"></i><span>`
-      + 名.map((nm) => (nm === ここ ? `<b>${esc(nm)}（ここ）</b>` : esc(nm))).join("、") + "</span></li>").join("");
+      + 名.map((nm) => (nm === ここ ? `<b>${esc(nm)}<span class="here__mark">（ここ）</span></b>` : esc(nm))).join("、") + "</span></li>").join("");
   };
   function drawLegend() {
     // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
