@@ -4312,7 +4312,7 @@ for (const [名, ll, 数, subが残る] of [
   });
 }
 
-// ⚠ **近くに残る災害の記録**（2026-08-31。Owner 判断）。
+// ⚠ **災害の碑**（2026-08-31。Owner 判断）。
 //   ⚠ **自然災害伝承碑は全国に存在するが、⚠ 散歩中の現在地点に対して提示できるほど
 //     ⚠ 高密度ではなかった。**⚠ **だからスマホの 1 画面目には載せず、⚠ 深掘りで扱う。**
 //   ⚠ **実測（分母 15 地点。⚠ 全国の話ではない）**: ⚠ 半径 1000m で **0 / 15**。
@@ -6731,7 +6731,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
   });
 }
 
-// ⚠ **この先で、土地が変わる**（2026-09-05。`docs/adr/0092`）。
+// ⚠ **土地の境目**（2026-09-05。`docs/adr/0092`）。
 //
 // ⚠ **相手（地理院）がいま何を返すかは主張しない**（`CLAUDE.md` §9）。
 //   ⚠ **面はこちらで作る。**⚠ **見るのは「その面から、⚠ 何をどう書くか」。**
@@ -6953,7 +6953,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
     ["読み込めなかった", { status: 500, body: "" }],
   ]) {
     CASES.push({
-      name: `この先で土地が変わるが${名}とき、⚠ 節ごと出さない`,
+      name: `土地の境目が${名}とき、⚠ 境目を出さない`,
       path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
       async setup(page) {
         await page.route(
@@ -7310,12 +7310,12 @@ for (const [名, viewport] of [
 
   for (const [名, viewport] of [["スマホ", SP], ["いちばん狭い幅", { width: 320, height: 640 }]]) {
     CASES.push({
-      name: `${名}の散歩中の画面は、⚠ この先で土地が変わることを 1 行で言う`,
+      name: `${名}の散歩中の画面は、⚠ 土地の境目を 1 行で言う`,
       path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
       async setup(page) { await 面を返す3(page, 139.7523 + 0.001); },
       async check(page) {
         await waitAnswer(page);
-        await 待つ(page, () => !document.getElementById("edge")?.hidden, "この先で土地が変わる 1 行");
+        await 待つ(page, () => !document.getElementById("edge")?.hidden, "土地の境目の 1 行");
         await page.waitForTimeout(300);   // 印は、言葉のすぐあとに置かれる
         must(await page.evaluate(() => !document.querySelector(".edge-mark")?.checkVisibility()), "境目の言葉が見えていないのに、地図に印だけ出ている");
         await ひらく(page);
@@ -7447,7 +7447,7 @@ for (const [名, viewport] of [
     async setup(page) { await 面を返す3(page, 139.7523 + 0.001); },
     async check(page) {
       await waitAnswer(page); await ひらく(page);
-      await 待つ(page, () => !document.getElementById("edge")?.hidden, "この先で土地が変わる 1 行");
+      await 待つ(page, () => !document.getElementById("edge")?.hidden, "土地の境目の 1 行");
       // ⚠ **位置は「ここ」の印からの差で測る**（⚠ 画面の絶対座標で測らない）。
       //   ⚠ **実際に踏んだ**: ⚠ 畳みを開け閉めすると板の高さが変わり、⚠ 狙点（`--aim-y`）が動く。
       //   ⚠ **「ここ」も印も同じだけ動くので、⚠ 差を見れば打ち消える**（⚠ 絶対座標だと 15px ずれた）。
@@ -7531,7 +7531,7 @@ for (const [名, viewport] of [
     async setup(page) { await 面を返す3(page, 139.7523 + 0.0055); },
     async check(page) {
       await waitAnswer(page);
-      await 待つ(page, () => !document.getElementById("edge")?.hidden, "この先で土地が変わる 1 行");
+      await 待つ(page, () => !document.getElementById("edge")?.hidden, "土地の境目の 1 行");
       await page.waitForTimeout(600);
       const r = await page.evaluate(() => {
         const m = document.querySelector(".edge-mark");

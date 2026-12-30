@@ -460,7 +460,7 @@ body{
     0 2px 6px color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 /* ---- 境目の印（2026-10-10） ----
-   「この先で、土地が変わる」の 1 行が指している場所を、地図の上でも示す。
+   「土地の境目」の 1 行が指している場所を、地図の上でも示す。
 
    ⚠ 細い輪にする。塗った丸にしない。
      ⚠ 実測で境目は 9〜283m（中央値 100m）。z16 では 4.6〜146px。
@@ -607,7 +607,7 @@ body{
 .why__note[hidden],.why__body[hidden],.why__cite[hidden]{display:none}
 .code__link[hidden],.code__close[hidden]{display:none}
 
-/* この先で、土地が変わる（1 行）。
+/* 土地の境目（1 行）。
    押せる見た目にしない。ここは「行き先」ではなく「そこに在るという事実」。
    [hidden] を打ち消さないこと。class と属性は詳細度が同じで、あとに書いたほうが勝つ。 */
 .edge:not([hidden]){
