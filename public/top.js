@@ -686,8 +686,8 @@
 
   // 場所を動かしてから次の答えが出るまで、「近く」の持っている状態は前の場所のもの。帯には渡さない。
   const 帯へ伝える = () => bar.伝える({ ...見かた, near: 未着 ? { state: KonjakuModes.PENDING } : 近く.状態() });
-  // 下の帯の「近く」。読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
-  const 近く = KonjakuNearMode.作る({
+  // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
+  const 近く = KonjakuNearLate.作る({
     地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"),
     写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
     見える: () => { const m = map.getBoundingClientRect(); return { 上: 上の端() - m.top, 下: card.getBoundingClientRect().top - m.top }; },
