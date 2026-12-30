@@ -25,7 +25,20 @@
   top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2); bottom:env(safe-area-inset-bottom);
   max-height:none; gap:0;
 }
-#app .steps{align-self:stretch; padding:0; background:none; box-shadow:none}
+
+/* 5 つの見かた。狭い幅の下の帯と同じ物を、板の頭に置く。並びの順は、top.js が Tab の順もそろえる。
+   字を大きくして並ばないときは、2 段に折る。 */
+#app .tabs{
+  order:-1; position:static; flex:none; height:auto; padding:0; margin-inline:calc(var(--pad-md) * -1); z-index:auto;
+  border-top:0; border-bottom:1px solid var(--line);
+}
+#app .tabs__inner{max-width:none; flex-wrap:wrap}
+#app .tabs__item{flex:1 0 20%; min-width:max-content; padding-inline:var(--gap-sub); font-size:var(--text-xs)}
+#app .tabs__icon{display:none}
+#app .tabs__item[aria-pressed="true"]::before{top:auto; bottom:0}
+
+#app .say{display:block; margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
+#app .say[hidden]{display:none}
 #app .panel{
   /* 送りの棒と、押すものの輪が、字に掛からないように、余白ごと外へ広げる */
   margin-inline:calc(var(--pad-md) * -1); padding:var(--gap-sub) var(--pad-md) var(--pad-md);
@@ -34,8 +47,22 @@
 #app #hits{top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2)}
 #app #sheet{bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom)); max-height:calc(100% - var(--head) - var(--pad-sm) * 2)}
 
+/* 色の意味は、1 行に 1 つ。板には広さが在るので、狭い幅より多く出す */
+#app #legend{flex-flow:column nowrap; align-items:flex-start}
+#app #legend::before{content:"6"}
+#app #legend li{font-size:var(--text-xs)}
+#app .legend__more button{margin:0}
+
+/* 年代は 2 列。字は 1 行に並べる */
+#app .eras{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}
+#app .era{flex-direction:row; justify-content:center}
+#app .era__t{font-size:inherit}
+
 /* 出典は、いつも地図の右下。板の中を送っても動かない */
 #app .attrib{
   position:fixed; right:calc(var(--pad-sm) + env(safe-area-inset-right)); bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom));
   max-width:calc(100% - var(--side) - var(--pad-sm) * 2);
 }
+/* 土地の高さの説明は、地図の左下。出典と並ばない幅では、その上 */
+#app .height-key{position:fixed; left:calc(var(--side) + var(--pad-sm)); bottom:calc(var(--pad-sm) * 2 + var(--tap) + env(safe-area-inset-bottom)); max-width:calc(100% - var(--side) - var(--pad-sm) * 2)}
+@media (min-width:1024px){ #app .height-key{bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom))} }

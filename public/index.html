@@ -111,22 +111,6 @@
        ⚠ **板と同じ積み上げに入れる。**⚠ 固定値で位置を決めると、
        ⚠ **板の高さが場所ごとに変わる（271〜325px）ので重なる。** -->
   <div class="column stack" id="bottom">
-    <!-- 3 手。初めて開いた人が、説明を読まずに何をすればよいか分かるように置く。
-         実測（2026-09-02・375x667・本番）: 最初の画面に押せるものが 14 個あり、
-         色で塗られているのは 2 個（現在地と出典）だけだった。答えは出ているのに、
-         次に何をすればよいかを言う字がどこにも無かった。
-         常時出す。閉じる操作も、2 回目から隠す仕掛けも持たない。
-           邪魔だという観測が出てから隠す。先に隠す仕掛けを作らない。
-         ⚠ 出典・答えの板と同じ積み上げに入れる。上から置くと重なる。
-           実際に踏んだ（2026-09-02）: 検索欄の下に固定で置いたら、320x640 で
-           出典と 35px 重なった。板の高さは土地と幅で変わるので、避けようがない。
-         ⚠ 押せない。触ると地図が動く（pointer-events を通す）。
-           押せる見た目にしないこと。押しても何も起きない導線を置かない。
-         ⚠ 矢印は読み上げから外す。順を表す記号で、読む字ではない。 -->
-    <p class="steps" id="steps"><span class="steps__i">① 場所を選ぶ</span><span
-       class="steps__sep" aria-hidden="true"> → </span><span class="steps__i">② 昔を知る</span><span
-       class="steps__sep" aria-hidden="true"> → </span><span class="steps__i">③ 写真で見くらべる</span></p>
-
     <!-- 狭い幅で、地図の上に出す 1 行。出すのは 1 つだけ（順は top.js が決める）。 -->
     <p class="say" id="say" hidden></p>
     <!-- 狭い幅では、右に出典、左に「成り立ち」の色の意味が並ぶ（色の意味は top.js が板から移す）。 -->
@@ -144,7 +128,7 @@
     <div class="height-key" id="heightKey"></div>
     </div>
 
-  <section class="panel" id="card" aria-live="polite">
+  <section class="panel" id="card">
     <p class="kick">
       <span class="kick__l"><i class="dot" aria-hidden="true"></i><span id="kickText">地図を動かすと、その場所を調べます</span></span>
       <button class="panel__close" id="close" type="button" aria-label="説明を閉じる">×</button>
@@ -201,21 +185,15 @@
          答え・出典・2 行目・名乗り・保存は、ここに入れない。それが「数秒で知る」ぶん。
          広い幅は、いつも出す。出し分けは CSS が決める。 -->
     <div class="fold" id="fold">
-    <!-- 「成り立ち」の続き（狭い幅だけ）。国土地理院の文を、そのまま出す。 -->
+    <!-- 「成り立ち」の続き。国土地理院の文を、そのまま出す。 -->
     <div class="story" id="story"></div>
-    <!-- 「近く」の一覧（狭い幅だけ）。 -->
+    <!-- 「近く」の一覧。 -->
     <div class="near" id="nearList"></div>
-    <!-- 空中写真の年代。押すと、その年代の写真が地図になる。
-         チップの直上に「これは何か」を置く。置かないと、押す前に
-         「いつ変わったか」と読まれる（利用者役 5 名中 3 名）。 -->
-    <p class="eras__label" id="erasLabel" hidden>
-      <i class="eras__mark" aria-hidden="true"></i><span id="erasLabelText"></span>
-    </p>
+    <!-- 空中写真の年代。押すと、その年代の写真が地図になる。いま出している年代は、答えの見出し（狭い幅は、この帯）が言う。 -->
     <!-- 一部の年代だけ読めなかったときの断り。無いときは出さない。 -->
     <p class="eras__miss" id="erasMiss" hidden></p>
     <div class="eras" id="eras" role="group" aria-label="空中写真の年代" hidden></div>
     <p class="era-note" id="eraNote" hidden></p>
-    <button class="era-back" id="eraBack" type="button" hidden>地図に戻す</button>
 
     <!-- 根拠は 1 か所にまとめる。その場では読まれない側。広い幅だけに出す。 -->
     <details class="why" id="why">
@@ -240,30 +218,13 @@
         </div>
       </dl>
     </details>
-    <button id="more" type="button" hidden></button>
     </div>
     </div>
   </section>
 
-  </div>
-  <!-- 狭い幅の読み上げ。板ごと読むと、高さや見かたを替えるたびに全部読まれる。 -->
-  <p class="sr-only" id="voice" role="status"></p>
-
-
-
-  <section class="column" id="sheet" hidden aria-label="この画面に映っている土地">
-    <header>
-      <h2>この画面に映っている土地</h2>
-      <button class="close" type="button" id="sheetClose" aria-label="閉じる">✕</button>
-    </header>
-    <ul id="sheetList"></ul>
-    <p class="state" id="sheetState" hidden></p>
-  </section>
-</div>
-
-<!-- 下の帯（狭い幅だけ）。同じ場所の、見かたを替える。保存した場所への口は、右上の ★ が持つ。
-     その場所に無いと分かった見かたは外す（mode-bar.js）。 -->
-<div class="tabs" id="modes" role="group" aria-label="地図の見かた">
+  <!-- 同じ場所の、見かたを替える。狭い幅は下の帯、広い幅は板の頭（tabs.css と top-wide.css）。
+       保存した場所への口は、右上の ☆ が持つ。その場所に無いと分かった見かたは外す（mode-bar.js）。 -->
+  <div class="tabs" id="modes" role="group" aria-label="地図の見かた">
   <div class="tabs__inner">
   <button class="tabs__item" type="button" data-mode="map" aria-pressed="true">
     <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
@@ -296,6 +257,22 @@
     <span>近く</span>
   </button>
   </div>
+</div>
+
+  </div>
+  <!-- 読み上げ。板ごと読むと、高さや見かたを替えるたびに全部読まれる。 -->
+  <p class="sr-only" id="voice" role="status"></p>
+
+
+
+  <section class="column" id="sheet" hidden aria-label="この画面に映っている土地">
+    <header>
+      <h2>この画面に映っている土地</h2>
+      <button class="close" type="button" id="sheetClose" aria-label="閉じる">✕</button>
+    </header>
+    <ul id="sheetList"></ul>
+    <p class="state" id="sheetState" hidden></p>
+  </section>
 </div>
 
 <!-- あとから出る物の CSS。ここに置くと、最初の絵を待たせず、下のスクリプトより先に効く（top.css の頭） -->

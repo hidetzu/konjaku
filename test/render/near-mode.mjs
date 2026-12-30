@@ -263,7 +263,7 @@ const attribOpen = (page) => page.evaluate(() => document.getElementById("attrib
   const 形 = () => page.evaluate(() => { const c = document.querySelector('[data-layer="paint"]'), d = c.width && c.height ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
     let 塗 = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) 塗++;
     const 見える = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
-    return { 塗, 凡例: document.getElementById("legend").innerText.trim(), 写真: 見える('[data-layer="photo"] img'), 年代: 見える("#eras, #eraNote:not(:empty), .eras__label"), 番: 見える(".near-mark"), 一覧: 見える(".near-list"), 札: 見える("#nearNote") }; });
+    return { 塗, 凡例: document.getElementById("legend").innerText.trim(), 写真: 見える('[data-layer="photo"] img'), 年代: 見える("#eras, #eraNote:not(:empty)"), 番: 見える(".near-mark"), 一覧: 見える(".near-list"), 札: 見える("#nearNote") }; });
   const 選ぶ = (m) => page.locator(`#modes [data-mode="${m}"]`).click();
   for (const [m, 前] of [["land", (r) => r.塗 > 0 && r.凡例], ["meiji", (r) => r.塗 > 0 && r.凡例], ["photo", (r) => r.写真 > 0 && r.年代 > 0]]) {
     await 選ぶ(m);
