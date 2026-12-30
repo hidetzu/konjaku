@@ -15,7 +15,7 @@ const { createNearMarks } = 読み込む("components/near-marks/near-marks.js", 
 const 度 = (x, y) => Math.atan2(x, -y) * 180 / Math.PI, 開き = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 const 重なる = (a, b) => a.左 < b.右 && b.左 < a.右 && a.上 < b.下 && b.上 < a.下;
 
-// 地図の真ん中に「ここ」、その上に札（大きさは top.css の .me と .me-label）。s だけ離れた境目を 1 つ置いて、印の場所を返す
+// 地図の真ん中に「ここ」、その上に札（大きさは top-later.css の .me と .me-label）。s だけ離れた境目を 1 つ置いて、印の場所を返す
 const 置く = (幅, 高, 倍, 向き, s) => {
   字の倍 = 倍;
   const ここ = [幅 / 2, 高 / 2], t = 向き * Math.PI / 180, 点 = 9 * 倍, 横 = 16 * 倍, 縦 = 10 * 倍, 上 = ここ[1] - 24 * 倍;

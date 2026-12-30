@@ -46,6 +46,7 @@
 <link rel="stylesheet" href="./theme.css">
 <link rel="stylesheet" href="./brand.css">
 <link rel="stylesheet" href="./top.css">
+<link rel="stylesheet" href="./top-card.css">
 <link rel="stylesheet" href="./tabs.css">
 
 <div id="app" data-tall="map" data-mode="map">
@@ -294,6 +295,8 @@
   </div>
 </div>
 
+<!-- あとから出る物の CSS。ここに置くと、最初の絵を待たせず、下のスクリプトより先に効く（top.css の頭） -->
+<link rel="stylesheet" href="./top-later.css">
 <!-- 地図の目次を早く読み始めるため、先に置く -->
 <script src="./vendor/vtread.js"></script>
 <script src="./basemap-vector.js"></script>

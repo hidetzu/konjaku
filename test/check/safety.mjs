@@ -698,12 +698,12 @@ head("1.9 計測の集計（訪問の入口）");
     //   ⚠ **見るのは実際に返った列**（⚠ 字面ではない。⚠ コメントに書いた語を拾わないため）。
     //   ⚠ **CSS が幅で既定を変えなくなったら、⚠ 根拠のほうが消える。**⚠ **そのときは落ちる。**
     {
-      const css = (await readFile(join(PUB, "top.css"), "utf8")).replace(BLOCK_COMMENT, " ");
+      const css = (await readFile(join(PUB, "top-card.css"), "utf8")).replace(BLOCK_COMMENT, " ");
       const 幅で既定が変わる = css.split("\n").map((x) => x.trim()).some((l) =>
         /^@media/.test(l) && /min-width/.test(l) && /\.fold::before/.test(l) && /content\s*:/.test(l));
       const 段 = Object.keys(引く(3)?.[0] ?? {});
       if (!幅で既定が変わる)
-        bad("top.css が、⚠ 幅で .fold の既定を変えていない"
+        bad("top-card.css が、⚠ 幅で .fold の既定を変えていない"
           + "（⚠ そうなっていることを根拠に くわしく を段から降ろしてある。⚠ 根拠ごと見直す）");
       else if (!段.length) bad("問い 3 が 1 行も返していない（⚠ 段を確かめられない）");
       else if (段.includes("くわしく"))
