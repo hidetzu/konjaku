@@ -31,6 +31,7 @@
   font-size:var(--text-xs2); font-weight:700;
 }
 .walk-mark--left .walk-mark__name{left:auto; right:calc(50% + 1.25rem)}
+.walk-mark--quiet .walk-mark__name{opacity:0}
 
 /* 選んでいる印は、大きさ・形・下線でも分かる */
 .walk-mark[aria-current]{z-index:1}

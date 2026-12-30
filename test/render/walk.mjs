@@ -105,6 +105,29 @@ for (const [名, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390,
   return `${間.toFixed(0)}px の間でも 6 と 7 を押し分ける`;
 });
 
+足す("引いた縮尺でも、名前の字が、ほかの字や番号に重ならない", async (page) => {
+  let 見えた = 0;
+  for (const 道 of [0, 1]) for (const 選 of [1, 2, 3, 4, 5, 6, 7, 8, null]) {
+    const r = await page.evaluate(([道, 選]) => { T.道 = 道; T.選 = 選; T.真中 = 選 ?? 4; T.縮 = .25; T.描く();
+      const 箱 = (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; };
+      const 印 = [...document.querySelectorAll(".walk-mark")].filter((b) => b.checkVisibility());
+      const 名 = 印.filter((b) => getComputedStyle(b.children[1]).opacity !== "0");
+      const 当 = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
+      const 重 = [];
+      for (const a of 名) for (const b of 印) if (a !== b) {
+        if (当(箱(a.children[1]), 箱(b.children[0]))) 重.push(`${a.innerText} の字と番号 ${b.innerText}`);
+        if (名.includes(b) && 当(箱(a.children[1]), 箱(b.children[1]))) 重.push(`${a.innerText} と ${b.innerText} の字`);
+      }
+      return { 重, 名: 名.length,
+        外: 名.some((b) => 箱(b.children[1])[0] < 0 || 箱(b.children[1])[2] > innerWidth) };
+    }, [道, 選]);
+    must(!r.重.length && !r.外, `道 ${道}・番号 ${選}: ${JSON.stringify(r)}`);
+    見えた += r.名;
+  }
+  must(見えた >= 18 * 3, `名前がほとんど出ていない: のべ ${見えた}`);
+  return `18 通りで、名前は のべ ${見えた}`;
+}, { viewport: { width: 320, height: 844 } });
+
 足す("キーボードだけで番号順にたどれて、読み上げの名前と「いまここ」がある", async (page) => {
   await page.evaluate(() => { T.縮 = .1; T.描く(); });
   const 名 = await page.getByRole("list", { name: "深川の散歩道の目印" }).getByRole("button").allInnerTexts();

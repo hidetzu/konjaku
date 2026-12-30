@@ -34,6 +34,23 @@
       return 目印.reduce((a, b) => (d(b) < d(a) ? b : a)).n;
     };
 
+    // 名前の字は、右、左の順に、ほかの番号と字に重ならない側へ置く。選んでいる目印から先に決める。
+    //   どちらも重なるなら、字だけ見せない（番号と読み上げの名前は残り、選んだ目印の名前は板にも在る）
+    const 名を置く = (選択, w) => {
+      const 見 = 目印.map((m, i) => ({ m, b: 口[i], 選: m.n === 選択 })).filter((o) => !o.b.hidden);
+      for (const o of 見) { const e = o.b.children[1]; o.幅 = e.offsetWidth; o.半 = e.offsetHeight / 2; o.離 = o.選 ? 28 : 20; }
+      const 塞 = 見.map(({ m, 選 }) => { const r = 選 ? 22 : 15; return { 番: m.n, 左: m.x - r, 右: m.x + r, 上: m.y - r, 下: m.y + r }; });
+      for (const o of 見.sort((a, b) => b.選 - a.選 || a.m.n - b.m.n)) {
+        const { m, 幅, 半, 離 } = o;
+        const 側 = [m.x + 離, m.x - 離 - 幅].map((左) => ({ 左, 右: 左 + 幅, 上: m.y - 半, 下: m.y + 半 }));
+        const i = 側.findIndex((q) => q.左 >= 0 && q.右 <= w
+          && !塞.some((k) => k.番 !== m.n && k.左 < q.右 && q.左 < k.右 && k.上 < q.下 && q.上 < k.下));
+        o.b.classList.toggle("walk-mark--left", i === 1);
+        o.b.classList.toggle("walk-mark--quiet", i < 0);
+        if (i >= 0) 塞.push(側[i]);
+      }
+    };
+
     const update = (s) => {
       層.hidden = !s;
       if (!s) return;
@@ -58,13 +75,12 @@
         b.children[1].textContent = m.名前;
         b.style.left = `${m.x}px`;
         b.style.top = `${m.y}px`;
-        // 右に字を置く幅が無ければ、左に置く
-        b.classList.toggle("walk-mark--left", m.x > w * .6);
         if (m.n === s.選択) b.setAttribute("aria-current", "step");
         else b.removeAttribute("aria-current");
         // 地図の外の印は出さない。フォーカスが移ると、器ごと流れてしまう。順にたどるのは板の「次は」
         b.hidden = m.x < 0 || m.x > w || m.y < 0 || m.y > h;
       });
+      名を置く(s.選択, w);
     };
     return { update };
   };
