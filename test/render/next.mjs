@@ -4147,7 +4147,7 @@ const 消えるか = (page) => page.evaluate(() => {
 
 for (const [名, path, viewport, 形 = [null]] of [
   // 狭い幅の地図は、高さと見かたで出るものが違う。全部の形を通して、どれかで判定できること
-  ["散歩中の画面", `/?${TOYOSU}`, SP, [["map", "more"], ["land", "more"], PC]],
+  ["散歩中の画面", `/?${TOYOSU}`, SP, [["map", "more"], ["land", "more"], ["near", "more"], PC]],
   ["受け取り口", "/take", PC],
   ["深掘り画面", `/deep?${TOYOSU}`, PC],
 ]) {
