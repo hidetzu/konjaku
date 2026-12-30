@@ -143,10 +143,12 @@
   });
 
   // ---- 描く ----
-  // 下から: 下地 → 空中写真 → 印 → 地形分類の塗り（canvas）→ 下地の字（在れば）。重ね順を決めるのは、ここだけ。
+  // 下から: 下地 → 土地の高さ（「近く」だけ）→ 空中写真 → 印 → 地形分類の塗り（canvas）→ 下地の字（在れば）。重ね順を決めるのは、ここだけ。
   //   下地とタイルの敷き方は basemap.js が持つ。
   const 下地 = KonjakuBasemap.下地();
   map.appendChild(下地.面);
+  const 高さの層 = document.createElement("div");
+  map.appendChild(高さの層);
   // 空中写真の層。押された年代のタイルを敷く。
   //   配信元は verify.js が返した tile の URL から作る。ここに配信元をもう 1 つ書かない。
   const photoLayer = KonjakuBasemap.層を作る("photo");
@@ -201,7 +203,7 @@
     const m = map.getBoundingClientRect();
     // 地図の上に浮くもの（1 行・色の意味・出典）にも、印を隠させない。真ん中に掛かるものだけを避ける。
     const 中 = m.left + m.width / 2;
-    const 上端 = [card, sayEl, did, legendEl, corner.querySelector(".attrib")].filter((el) => 狭い || el === card)
+    const 上端 = [card, sayEl, did, legendEl, $("heightKey"), corner.querySelector(".attrib")].filter((el) => 狭い || el === card)
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.height > 0 && r.right > 中 - AIM_H && r.left < 中 + AIM_H).map((r) => r.top);
     const c = { height: 上端.length, top: Math.min(...上端) };
@@ -239,6 +241,7 @@
     //     ⚠ 実際に踏んだ（2026-08-29）: ⚠ 1936–42 の写真の全面に、⚠ 旧水部の青が乗っていた。
     境目を置く(left, top, w, h);
     近く.描く();
+    土地の高さ.出す(近く.散歩道(px2lat(cy), px2lon(cx)), { left, top, w, h, z: Z });
     //   狭い幅では「成り立ち」と「明治期」のときだけ塗る。
     const 塗る = era ? "" : 塗るもの();
     if (!塗る) {
@@ -700,6 +703,9 @@
     境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
     変わった: () => { 帯へ伝える(); if (見る === "near") { drawAnswer(); 近く.描き直す(); } },
   });
+
+  // 「近く」で、散歩道の町の高い所と低い所を薄く塗る。段を決めてある町（金沢）だけ。
+  const 土地の高さ = createNearHeight(高さの層, $("heightKey"), (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`));
 
   // 帯のすぐ上の 1 行。出すのは 1 つだけで、断り → 無いこと → 案内 の順。
   //   広い幅では、断りだけを板の中（kickNote）に出す。

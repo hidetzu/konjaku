@@ -111,8 +111,15 @@
       描く();
     }
 
+    // いま番号と点線を出す散歩道の id。無ければ null。
+    //   動かしている途中も、地図の真ん中で答える（前の場所の答えを待つと、色が消えて、また出る）。
+    const 散歩道 = (lat, lon) => {
+      const r = 出ている ? D.見分ける(道, lat, lon) : null;
+      return r?.state === D.OK ? r.walk.id : null;
+    };
+
     return {
-      状態, 境目を引く, 答え, 描く, 描き直す, 読む,
+      状態, 境目を引く, 散歩道, 答え, 描く, 描き直す, 読む,
       途中か: () => [近い().monument.state, 近い().border.state].includes(N.PENDING),
       // border は、頼まなくても分かっている境目の答え。無ければ undefined（あとで 境目を引く が入れる）
       場所: (lon, lat, border) => { 所 = { lon, lat, border }; 描き直す(); },
