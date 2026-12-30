@@ -103,5 +103,21 @@
     return out;
   };
 
-  g.KonjakuPlaceArg = { readPlace, topUrlFor, wasAsked, placeQuery };
+  // 地図が、選んだ場所をこのタブに覚えておく鍵（sessionStorage）。書いて読むのは top.js。
+  const MEMORY = "konjaku-place-v1";
+
+  // 読み物から地図へ戻る URL。覚えは、MEMORY の中身の字（無ければ null）。
+  //   地図が同じ場所を覚えているなら、場所を付けない。付けると、選んだ場所が「共有リンクの場所」に変わる。
+  //   共有リンクで読み物を直に開いた人は覚えが無いので、場所を付ける。
+  const mapUrl = (place, 覚え) => {
+    const q = place?.state === "ok" ? placeQuery(place)?.replace(/^\?q=[^&]*&/, "?") : null;
+    if (!q) return "./";
+    try {
+      const v = JSON.parse(覚え);
+      if (placeQuery({ lat: v.lat, lon: v.lon })?.replace(/^\?q=&/, "?") === q) return "./";
+    } catch { /* 読めない覚えは、無いのと同じ */ }
+    return "./" + q;
+  };
+
+  g.KonjakuPlaceArg = { readPlace, topUrlFor, wasAsked, placeQuery, MEMORY, mapUrl };
 })(typeof window === "undefined" ? globalThis : window);

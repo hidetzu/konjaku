@@ -71,7 +71,7 @@
   //   場所つきの URL を新しく開いたときは、URL の場所が勝つ。読み直しと「戻る」のときだけ、
   //   その URL を開いたあとに選んだ場所を出す。
   //   読めない・壊れている・置けないときは、覚えていないのと同じ。
-  const 覚えの鍵 = "konjaku-place-v1";
+  const 覚えの鍵 = KonjakuPlaceArg.MEMORY;
   const 開いたll = new URLSearchParams(location.search).get("ll") ?? "";
   const 思い出す = () => {
     try {

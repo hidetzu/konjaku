@@ -3242,7 +3242,7 @@ for (const [名, 見る, opts] of [
     await 押す(B); await 行が(L, 0, "0 件になった");
     const 戻 = await 一覧(L);
     must(戻.空 && !戻.入口 && !戻.断り && !戻.板 && 戻.件 === "", `0 件に戻した画面が違う: ${JSON.stringify(戻)}`);
-    must(await L.evaluate(() => document.activeElement.id) === "back", `フォーカスが行き先を失った: ${await L.evaluate(() => document.activeElement.tagName)}`);
+    must(await L.evaluate(() => document.activeElement.id) === "phoneBack", `フォーカスが行き先を失った: ${await L.evaluate(() => document.activeElement.tagName)}`);
     // 合言葉を待つあいだに 0 件になったら、板を出さない
     await 押す(B); await 行が(L, 1, "もう一度増えた");
     let 放す; const 待ち = new Promise((f) => { 放す = f; });
@@ -3866,6 +3866,8 @@ for (const [名, path, viewport] of [
         `hidden にしても消えないものがある: ${r.消えない.join(" / ")}`
         + "。⚠ **その規則に `[hidden]{display:none}` を足す**");
       // ⚠ **判定できなかったものを黙って通さない。**⚠ **数が増えたら、⚠ 見えていない範囲が広がっている**
+      // 「← 地図」は、狭い幅だけに出る（広い幅では「地図」が在る）
+      if (viewport === PC) r.判定できない = r.判定できない.filter((id) => id !== "phoneBack");
       must(!r.判定できない.length,
         `hidden かどうかを判定できなかった: ${r.判定できない.join(" ")}`
         + "。⚠ **親が隠れているか、⚠ 描かれていない**");

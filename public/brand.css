@@ -135,6 +135,7 @@ a.brand__name:hover{color:var(--action)}
   font-size:var(--text-sm2); font-weight:700; color:var(--action); text-decoration:none; white-space:nowrap;
 }
 .star{justify-content:center; gap:.125rem; margin-left:auto}
+.star[hidden],.brand__map[hidden],.phoneBack[hidden]{display:none}
 .star:focus-visible,.brand__map:focus-visible,.phoneBack:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 .star ~ .menu{margin-left:0}
 @media (min-width:700px){
