@@ -346,6 +346,11 @@
     "山地・丘陵":       "尾根と谷が続く地形",
     "火山地形":         "火山の噴出物や土砂でできた地形",
   };
+  // 説明を途中で切ると、逆の意味や、いまのことの言い切りに読める区分名（字を大きくしたときに切れる）。
+  //   名前を増やすとき、切った形を読んで、変わるならここへ足す。
+  const GLOSS_WHOLE = new Set(["干拓地", "改変工事中", "地すべり地形", "天井川等", "凹地・浅い谷"]);
+  const glossCuttable = (name) => !!GROUND_GLOSS[name] && !GLOSS_WHOLE.has(name);
+
   // ⚠ **知らない区分名には、何も返さない。**⚠ **こちらで作らない**（掟の一行目）。
   //   ⚠ 空なら、画面は補助説明の行そのものを置かない。
   const groundGloss = (name) => GROUND_GLOSS[name] ?? "";
@@ -433,5 +438,5 @@
   g.KonjakuWords = { S, meiji, meijiBadge, GROUP, groupTitle, METHOD, EDGE, UNREAD, ARTIFICIAL_UNREAD, method, shareMiss, noPlace,
                      PRIVACY_SHORT, PRIVACY_LEAD, photoSay,
                      whyLabel, canWithoutBuildings, BLD_SOON, LAYER_TITLE, layerTitle, MEIJI_NOT_PHOTO, ground1Lines, ground1Names, ground1Text,
-                     GROUND_GLOSS, groundGloss, ground1Speech, eraTick };
+                     GROUND_GLOSS, groundGloss, glossCuttable, ground1Speech, eraTick };
 })(typeof window === "undefined" ? globalThis : window);

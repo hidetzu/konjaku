@@ -160,6 +160,8 @@
   //   実測（2026-09-02・豊洲・375×667）: 添えた版の /deep は 旧水部 が 2 枠に出た。
   const lines = ({ terrain, meiji, 広い区分 = false }, { 区分名を添える = false } = {}) => {
     const gloss = g.KonjakuWords.groundGloss(terrain);
+    // 見出しを「…」で切ってよいのは、切ると言ったときだけ。読めない・分からないを言う字は、何も言わないので切られない。
+    const 切れる = g.KonjakuWords.glossCuttable(terrain);
     const 成り立ち = !gloss ? ""
       : 区分名を添える ? `${SOURCE.terrain}は ${terrain}（${gloss}）`
       : `${SOURCE.terrain}は、${gloss}`;
@@ -168,7 +170,7 @@
     //   ⚠ **読み取れなかったとき（unmatched）も、⚠ ここには来ない。**
     //   ⚠ **`kind` は land.js が決める。**⚠ **ここで生の返りを解釈しない。**
     if (meiji && meiji.kind === "area" && meiji.value)
-      return { label: SOURCE.meiji, head: `ここは ${meiji.value} でした`, sub: 成り立ち, 断り: 断りを並べる("", 広い区分),
+      return { label: SOURCE.meiji, head: `ここは ${meiji.value} でした`, 切ってよい: true, sub: 成り立ち, 断り: 断りを並べる("", 広い区分),
                出した: 区分名を添える && 成り立ち ? [meiji.value, terrain] : [meiji.value] };
     // 地形分類そのものが昔を名指す。出典は 2 行目と同じなので、ラベルはそちらに任せない。
     //   見出しが地形分類の字そのものなので、ラベルもそう名乗る。
@@ -184,7 +186,7 @@
     const 明治期のこと = meiji && meiji.kind === "structure"
       ? meijiDrawn(meiji.value, SOURCE.meiji) : meijiNone(meiji && meiji.reason, SOURCE.meiji);
     if (PAST_IN_TERRAIN.includes(terrain))
-      return { label: SOURCE.terrain, head: `ここは、${gloss}`, sub: "",
+      return { label: SOURCE.terrain, head: `ここは、${gloss}`, 切ってよい: 切れる, sub: "",
                断り: 断りを並べる(明治期のこと, 広い区分), 出した: [] };
 
     // 3 どちらも無い。
@@ -197,7 +199,7 @@
     //   ⚠ 無いことは消さない（CLAUDE.md §1）。主語を付けて、答えの下へ移すだけ。
     if (gloss)
       return { label: SOURCE.terrain,
-               head: 区分名を添える ? `ここは ${terrain}（${gloss}）` : `ここは、${gloss}`,
+               head: 区分名を添える ? `ここは ${terrain}（${gloss}）` : `ここは、${gloss}`, 切ってよい: 切れる,
                sub: "", 断り: 断りを並べる(明治期のこと, 広い区分),
                出した: 区分名を添える ? [terrain] : [] };
     // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
@@ -212,6 +214,7 @@
   const landLines = ({ terrain, 広い区分 = false }) => {
     const gloss = g.KonjakuWords.groundGloss(terrain);
     return { label: SOURCE.terrain, head: gloss ? `ここは、${gloss}` : `ここは ${terrain}`,
+             切ってよい: g.KonjakuWords.glossCuttable(terrain),
              sub: gloss ? landTerm(terrain) : "", 断り: 断りを並べる("", 広い区分) };
   };
 
@@ -241,8 +244,6 @@
     途中:   "この場所を調べています",
     読めない: "いま、この場所を調べられません",
     地形が無い: "この場所の地形は、まだ分類できていません",
-    上げる: "▲ もう少し読む",
-    下げる: "▼ たたむ",
     保存した場所: (件) => `保存した場所${件 === null ? "" : ` ${件} 件`}`,
   };
 
@@ -269,6 +270,7 @@
   //   読めない は、地図・一覧・受け取り口の 3 つが使う。控えが壊れているときに「無い」「0 件」と言わない。
   const SAVE = {
     まえ:   "あとで読む",
+    短い:   "保存",           // 狭い幅。押したあとも同じ字で、星の形だけが変わる
     あと:   "保存ずみ",       // 過去形にしない。もう一度押せることが伝わらない
     した:   "この端末に保存しました",
     見る:   "保存した場所を見る →",

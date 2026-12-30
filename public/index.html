@@ -126,8 +126,13 @@
        class="steps__sep" aria-hidden="true"> → </span><span class="steps__i">② 昔を知る</span><span
        class="steps__sep" aria-hidden="true"> → </span><span class="steps__i">③ 写真で見くらべる</span></p>
 
+    <!-- 狭い幅で、地図の上に出す 1 行。出すのは 1 つだけ（順は top.js が決める）。 -->
+    <p class="say" id="say" hidden></p>
+    <!-- 狭い幅では、右に出典、左に「成り立ち」の色の意味が並ぶ（色の意味は top.js が板から移す）。 -->
+    <div class="corner" id="corner">
     <p class="attrib"><a href="https://maps.gsi.go.jp/development/ichiran.html"
        target="_blank" rel="noopener">出典 国土地理院</a></p>
+    </div>
 
   <section class="panel" id="card" aria-live="polite">
     <p class="kick">
@@ -135,7 +140,7 @@
       <button class="share" id="share" type="button" aria-label="この場所のリンクを送る" hidden>
         <span aria-hidden="true">⇱</span><span id="shareText">送る</span>
       </button>
-      <button class="panel__close" id="close" type="button" aria-label="情報を閉じる">×</button>
+      <button class="panel__close" id="close" type="button" aria-label="説明を閉じる">×</button>
     </p>
     <!-- 現在地が取れなかったときの断り。名乗りの行には入らない。
          名乗りは送ると同じ行なので、器が 375px で 177px・320px で 131px しかなく、
@@ -146,16 +151,18 @@
 
     <!-- 答えの出典。見出しの上に小さく置く。2 つの資料が独立に同じことを言っているのが
          価値なのに、出典を名乗らないと繰り返しに読まれた（利用者役 5 名中 3 名）。 -->
-    <div class="panel__src">
-      <p class="ans__src" id="glossSrc" hidden></p>
-      <!-- 狭い幅で、続きを出し入れする口。字は top.js が入れ替える。広い幅は、続きがいつも出ている。 -->
-      <button class="fold__sum" id="tall" type="button" aria-expanded="false" aria-controls="fold">▲ もう少し読む</button>
-    </div>
+    <!-- 答え。狭い幅では、下の帯のすぐ上に、この段だけを出す。 -->
+    <div class="head">
+    <p class="ans__src" id="glossSrc" hidden></p>
     <p class="ans" id="gloss">　</p>
     <p class="sub" id="sub"></p>
     <!-- 答えの限界。答えを読んだあとに置く。消さない。
          印は付けない。あの印は災害リスクに使っている。 -->
     <p class="note" id="glossNote" hidden></p>
+    <!-- 狭い幅で、くわしい説明を上げ下げする口。答えの段ぜんたいに重ねるので、名前は答えの字を借りる。
+         広い幅は、説明がいつも出ている。 -->
+    <button class="head__open" id="tall" type="button" aria-labelledby="gloss" aria-expanded="false" aria-controls="card" hidden></button>
+    </div>
     <!-- この先で、土地が変わる。1 行だけ。深掘り画面と同じ判定を使う。
          出せない土地では出さない（行ごと消す）。押せる導線は持たない。 -->
     <p class="edge" id="edge" hidden><span class="edge__t" id="edgeText"></span></p>
@@ -221,8 +228,6 @@
     </div>
     </div>
   </section>
-  <!-- 狭い幅で、帯のすぐ上に出す 1 行。置き場はここだけ、出すのは 1 つだけ（順は top.js が決める）。 -->
-  <p class="say" id="say" hidden></p>
 
   </div>
   <!-- 狭い幅の読み上げ。板ごと読むと、高さや見かたを替えるたびに全部読まれる。 -->

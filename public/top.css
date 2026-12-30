@@ -41,7 +41,7 @@ body{
   top:calc(2.75rem + env(safe-area-inset-top) + var(--pad-sm));
   display:flex; gap:var(--gap-row);
 }
-#find{flex:1;display:flex}
+#find{flex:1;min-width:0;display:flex}   /* min-width が無いと、字を大きくしたとき、現在地のボタンを外へ押し出す */
 #q{
   flex:1; min-width:0; min-height:var(--tap);
   padding:0 var(--pad-md); font:inherit; font-size:var(--text-sm);
@@ -97,17 +97,6 @@ body{
    （実測 2026-09-06・320×640・軽井沢）。3 つ目は「ほか n 種を見る」に回る。 */
 #legend::before{content:"2"; display:none}
 @media (min-width:344px){ #legend::before{content:"3"} }
-/* 続きを出し入れする口。広い幅では出さない（押しても何も起きない導線を置かない）。 */
-.fold__sum{
-  min-height:var(--tap); padding:0; border:0; background:none; cursor:pointer; white-space:nowrap;
-  font:inherit; font-size:var(--text-xs); font-weight:700; color:var(--action);
-}
-.fold__sum[hidden]{display:none}
-.fold__sum:focus-visible{outline:2px solid var(--action); outline-offset:2px}
-@media (min-width:700px){
-  .fold__sum{display:none}
-}
-
 /* ---- 3 手 ---- */
 /* 出典・答えの板と同じ積み上げ（#bottom）の中に置く。上端から固定値で置かない。
    実際に踏んだ（2026-09-02）: 検索欄の下に固定で置いたら、320x640 で出典と 35px 重なった。
@@ -631,12 +620,13 @@ body{
 .edge__t{min-width:0}
 
 /* ---- 狭い幅の形 ----
-   主役は地図。板は下の帯にくっつけて、3 つの高さで出し入れする。
-     data-tall  map 地図だけ ／ hint ひとこと ／ more もう少し読む
+   下の帯で見かたを替え、地図の見える広さを確保する。帯のすぐ上に、答えを 1 段だけ出す。
+     data-tall  map 地図だけ（開いた直後） ／ hint 答えの段 ／ more くわしい説明まで
      data-mode  map 地図 ／ land 成り立ち
      data-era   空中写真を出しているあいだ
    どれも top.js が付ける。広い幅は、この節のどれも使わない。 */
-.pin,.panel__close,.say,.story{display:none}
+.pin,.panel__close,.say,.story,.head__open{display:none}
+.corner,.head{display:contents}
 @media (max-width:699.98px){
   /* 選んだ場所の色や写真が目に入るように、下地は薄くする。 */
   [data-layer="base"]{opacity:.6}
@@ -648,80 +638,106 @@ body{
     width:var(--tap); height:var(--tap); padding:0; border:0; border-radius:50%; background:none; pointer-events:none;
   }
   .pin:focus-visible{outline:3px solid var(--action); outline-offset:2px}
+  .pin[hidden],.head__open[hidden]{display:none}
 
-  .panel[hidden],.pin[hidden],.panel__close[hidden]{display:none}
   .stack{left:0; right:0; bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom)); gap:0}
-  .attrib{margin:0 var(--pad-sm) var(--gap-sub)}
+  .stack > *{flex:none}
 
-  .panel{
-    display:flex; flex-direction:column; padding:var(--gap-sub) var(--pad-md) var(--gap-row);
-    border:0; border-radius:1rem 1rem 0 0;
+  /* 段のすぐ上。右に出典（どの見かたでも、説明が上がっても出す）、左に「成り立ち」の色の意味。 */
+  .corner{
+    display:flex; flex-flow:row-reverse wrap-reverse; align-items:flex-start; gap:var(--gap-sub) var(--gap-row);   /* 並ばないときは、出典を下に残す */
+    margin:0 var(--pad-sm) var(--gap-sub);
   }
-  /* 縮むのは続きだけ。続きの中だけを送り、答えと 2 つの口は動かさない。
-     答えだけで入りきらないとき（字を大きくした、背の低い画面）は、板ごと送る。 */
-  .panel > *,.act__row{flex:none}
-  .act{display:contents}
-  .kick{margin:0}
+  .attrib{flex:none}
+  #legend{
+    pointer-events:auto; min-width:0; margin:0 auto 0 0; padding:var(--gap-sub) var(--gap-row);
+    flex-direction:column; flex-wrap:nowrap; align-items:flex-start; gap:.125rem;
+    border:1px solid var(--line); border-radius:.5rem; background:var(--surface);
+  }
+  [data-mode="map"] #legend{display:none}
+  .legend__more button{
+    min-height:var(--tap); margin:calc((1.5em - var(--tap)) / 2) 0; padding:0; border:0; background:none;   /* 的は 44px のまま、箱は太らせない */
+    font:inherit; font-weight:700; color:var(--action); cursor:pointer;
+  }
+  .legend__more button:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
+
+  /* 答えの段と、その下の説明。送るのは説明で、答えと保存は上に残る。 */
+  .panel{
+    flex:0 1 auto; display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start;
+    grid-template-rows:max-content; grid-auto-rows:max-content;   /* 板が低いとき、行を潰さずに中で送る */
+    padding:0; border:0; border-top:1px solid var(--line-strong); border-radius:0; box-shadow:none;
+  }
+  [data-tall="map"] .panel{display:none}
+  [data-tall="more"] .panel{max-height:60vh; padding-bottom:var(--pad-md)}
+  .act,.act__row{display:contents}
+  .head,.save{position:sticky; top:0; z-index:1; background:var(--surface)}
+  .head{
+    grid-area:1/1; min-height:3rem; padding:var(--gap-row) var(--gap-row) var(--gap-row) var(--pad-md);
+    display:flex; flex-direction:column; justify-content:center;
+  }
+  .ans{font-size:var(--text-sm2); letter-spacing:0}
+  /* 答えは 2 行まで。切ると意味が変わる字には、この組が付かない（決めるのは words.js と answer.js）。 */
+  [data-tall="hint"] .ans--cut{
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+  }
+  .note{margin-top:.125rem; line-height:1.35}
+  [data-tall="hint"] .sub,[data-tall="hint"] .ans__src{display:none}
+  .ans__src{margin:0}
+  .head__open{
+    display:block; position:absolute; inset:0; padding:0; border:0; background:none; cursor:pointer;
+  }
+  /* 上げ下げできる印。 */
+  .head__open::before{
+    content:""; position:absolute; left:50vw; top:.1875rem; width:2rem; height:3px; margin-left:-1rem;
+    border-radius:2px; background:var(--line-strong);
+  }
+  .head__open:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
+  .save{
+    grid-area:1/2; margin:0; min-width:var(--tap); padding:0 var(--pad-md) 0 0; border:0; border-radius:0;
+    flex-direction:column; justify-content:center; gap:0; font-size:var(--text-xs2); line-height:1.35;
+  }
+  .save[aria-pressed="true"]{background:var(--surface); color:var(--action)}
+  .save:focus-visible{outline-offset:-2px}
+  #saveMark{font-size:1.375rem; line-height:1.1}
+
+  /* 説明の中身。 */
+  .panel > :not(.head):not(.act),.act__deep,.fold{grid-column:1/-1; margin-left:var(--pad-md); margin-right:var(--pad-md)}
+  [data-tall="hint"] .panel > :not(.head):not(.act),[data-tall="hint"] .act__deep,
+  [data-tall="hint"]:not([data-era]) .fold{display:none}
+  .kick{margin-top:0; margin-bottom:0; padding-top:var(--gap-sub); border-top:1px solid var(--line)}
+  .kick__l{flex:1}
   .panel__close{
     display:block; flex:none; min-width:var(--tap); min-height:var(--tap); margin-right:calc(var(--pad-md) * -1);
     padding:0; border:0; background:none; font:inherit; font-size:1.375rem; line-height:1; color:var(--ink-2); cursor:pointer;
   }
   .panel__close:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
-  .kick__l{flex:1}
-  .panel__src{display:flex; align-items:center; gap:var(--gap-row)}
-  .panel__src .ans__src{margin:0}
-  .panel > .did{order:2}
-  .act__row{order:3; display:flex; flex-wrap:wrap; gap:var(--gap-row); margin-top:var(--gap-row)}
-  .act__row > *{flex:1 1 7.5rem; margin:0; justify-content:center; border:1px solid var(--action); border-radius:.5rem; font-size:var(--text-sm2)}
-  .save{background:var(--action); color:var(--action-ink)}
-  .save[aria-pressed="true"]{background:transparent; color:var(--action)}
-
-  .fold:not([hidden]){
-    order:1; flex:0 1 auto; min-height:3.5rem; overflow-y:auto; overscroll-behavior:contain;
-    margin-top:var(--gap-row); padding-top:var(--gap-row); border-top:1px solid var(--line);
-  }
-  [data-tall="more"] .panel{max-height:60vh}
-  [data-tall]:not([data-tall="more"]):not([data-era]) .fold{display:none}
+  .act__deep{justify-self:start; margin-top:0; margin-bottom:0}
   .fold > #more{display:none}
-  [data-mode="map"] #legend{display:none}
   [data-mode="land"] .story:not([hidden]){display:block}
   [data-mode="land"] .fold > :not(.story){display:none}
   .why{margin-top:0}
-
   .story h2{margin:0; font-size:var(--text-xs); line-height:1.5}
   .story p{margin:0 0 var(--gap-row); font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
   .story p span{display:block; font-size:var(--text-xs2); color:var(--ink-3)}
-  .legend__more button{
-    min-height:var(--tap); margin:-.5rem 0; padding:0 var(--gap-sub); border:0; background:none;   /* 的は 44px のまま、行は太らせない */
-    font:inherit; font-size:var(--text-xs2); font-weight:700; color:var(--action); cursor:pointer;
-  }
-  .legend__more button:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+  /* 写真を出しているあいだは、段だけのときも、何を出しているかと戻る口を残す。 */
+  [data-era][data-tall="hint"] .fold > :not(.era-note):not(.era-back){display:none}
 
-  /* 地図だけ。板の代わりに、地図の色の意味（写真なら、何を出しているか）だけを細い箱で出す。 */
-  [data-tall="map"] .panel{
-    margin:0 var(--pad-sm) var(--gap-row); padding:var(--gap-sub) var(--pad-md); border-radius:.75rem;
-    box-shadow:0 1px 6px color-mix(in srgb, var(--shadow) 14%, transparent);
+  /* 地図の上に浮く 1 行（断り・案内と、保存したあと）。説明が伸びても動かない。 */
+  .say,.did:not(:empty){
+    align-self:center; max-width:calc(100% - var(--pad-sm) * 2); min-height:0; margin:0 var(--pad-sm) var(--gap-row);
+    padding:var(--gap-row) var(--pad-md); border-radius:1.375rem; background:var(--ink); color:var(--bg);
+    font-size:var(--text-xs); line-height:1.5;
   }
-  [data-tall="map"][data-mode="map"]:not([data-era]) .panel{display:none}
-  [data-tall="map"] .panel > :not(#legend):not(.act),[data-tall="map"] .act__row{display:none}
-  [data-tall="map"] #legend{margin:0; padding:0; border:0}
-  [data-tall="map"] .panel:has(#legend:empty):not(:has(.era-note:not([hidden]))){display:none}
-  /* 写真を出しているあいだは、どの高さでも、何を出しているかと戻る口を残す。 */
-  [data-era]:not([data-tall="more"]) .fold{min-height:0; margin:0; padding:0; border:0}
-  [data-era]:not([data-tall="more"]) .fold > :not(.era-note):not(.era-back){display:none}
-
-  /* 帯のすぐ上の 1 行。押すものではないので、地図への押しは通す。 */
-  .say{
-    display:block; margin:0; padding:var(--gap-row) var(--pad-md); background:var(--surface);
-    font-size:var(--text-xs); line-height:1.5; color:var(--ink); text-align:center; text-wrap:balance;
-  }
+  .say{display:block; text-align:center; text-wrap:balance}   /* 押すものではないので、地図への押しは通す */
   .say[hidden]{display:none}
-  [data-tall="map"] .say{
-    align-self:center; max-width:calc(100% - var(--pad-sm) * 2); margin:0 var(--pad-sm) var(--gap-row);
-    border-radius:1.375rem; background:var(--ink); color:var(--bg);
-  }
+  .did:not(:empty){pointer-events:auto; justify-content:center; padding-top:var(--gap-sub); padding-bottom:var(--gap-sub); min-height:var(--tap)}
+  .did__go{margin:calc(var(--gap-sub) * -1) 0; color:inherit; text-decoration:underline; text-underline-offset:.2em}
+  .did__go:focus-visible{outline-color:currentColor}
 }
-/* 背の低い画面（横向き・字を大きくした端末）は、中で 2 重に送らせず、板ごと送る。 */
+/* 背の低い画面（横向き・字を大きくした端末）は、答えも一緒に送る。残すと、説明の見える所が無くなる。 */
 @media (max-width:699.98px) and (max-height:34.99rem){
-  .fold:not([hidden]){flex:none; overflow:visible}
+  [data-tall="more"] .head,[data-tall="more"] .save{position:relative}
+  [data-tall="more"] .panel{max-height:none}
+  [data-tall="more"] #legend{display:none}   /* 説明の見える所を残す。下ろせば、また出る */
+  #legend::before{content:"1"}   /* 色の意味は「ここ」だけにして、残りは「ほか n 種」へ回す */
 }
