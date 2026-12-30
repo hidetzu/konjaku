@@ -1,7 +1,7 @@
 // 今昔 — ⚠ **自然災害伝承碑を取り込み、⚠ 今昔の形へ正規化する**（`docs/adr/0052`）。
 //
 // ⚠ **回し方**: `node scripts/ingest-monuments.mjs`（⚠ 取り込んだあとはログを見る。`CLAUDE.md` §9）
-// ⚠ **書き出す先（下の `OUT`）が、昔の置き場 `public-next/` のまま。**配っているのは `public/data/monument/`。回す前に直す。
+// 書き出す先は、配っている `public/data/monument/`。
 // 取り込み直したら、`docs/SPEC.md` 3 節の件数も直す（検査が突き合わせる）。何が言えるかを数え直すのは `survey-monuments.mjs`。
 //
 // ⚠ **決めていること**（2026-08-31。Owner 判断。⚠ 実測を優先し、設計書のほうを直した）:
@@ -14,7 +14,7 @@
 //   ⚠ **取り出した年は `derived` に分ける。**⚠ **検索・並び替えに使う。**⚠ **原則、画面に出さない。**
 //   ⚠ **「不明」「ほか」「以降」も落とさない。**⚠ **落とすと、⚠ 言えないことを言えることにしてしまう。**
 //
-// ⚠ **404 を「0 件」と数えない**（⚠ `survey-pins.mjs` が 2026-08-29 に踏んだ）。
+// ⚠ **404 を「0 件」と数えない**（2026-08-29 に実際に踏んだ）。
 //   ⚠ **伝承碑は `maxNativeZoom: 7`。**⚠ **取れなかったことと、⚠ 無いことを分ける**（掟 §1）。
 import { setTimeout as sleep } from "node:timers/promises";
 import { writeFile, mkdir } from "node:fs/promises";
@@ -22,7 +22,7 @@ import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const OUT = join(ROOT, "public-next", "data");
+const OUT = join(ROOT, "public", "data");
 const Z = 7, X = [107, 119], Y = [46, 58];
 
 const 生 = new Map();

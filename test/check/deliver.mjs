@@ -18,7 +18,7 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { readFile } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -576,6 +576,15 @@ head("8. CI の固定");
 }
 
 
+// 実描画のケースが、書いてあるだけで何件か。走者を通さずに数える。
+//   ケースを持つファイルは、実際に歩いて集める（一覧を書き写すと、足したときに数え漏らす）。
+async function 書いてある件数() {
+  let 件 = 0;
+  for (const f of readdirSync(join(ROOT, "test/render")).filter((x) => x.endsWith(".mjs")))
+    件 += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
+  return 件;
+}
+
 // ── 分けて回しても、⚠ 1 件も落ちないか ──────────────────────────
 // ⚠ **2026-08-22 に足した**（hidetzu/konjaku#190）。
 // ⚠ **`--shard=1/2` で分けたとき、⚠ 足して元に戻ることを見る。**
@@ -603,11 +612,7 @@ head("8. CI の固定");
   //   ⚠ わざと 1 件落としてみたら、⚠ **この検査は緑のままだった。**
   // ⚠ **だから、⚠ ケースの一覧そのものと突き合わせる**（⚠ 走者を通さない道）。
   //   ⚠ **掟 §3 は「2 つ持つなら機械で突き合わせろ」。**⚠ これがその突き合わせ。
-  //   ケースを持つファイルは、実際に歩いて集める（一覧を書き写すと、足したときに数え漏らす）。
-  const { readdirSync: rdC } = await import("node:fs");
-  let declared = 0;
-  for (const f of rdC(join(ROOT, "test/render")).filter((x) => x.endsWith(".mjs")))
-    declared += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
+  const declared = await 書いてある件数();
   if (seen !== declared) {
     bad3.push(`走者が回すのは ${seen} 件だが、⚠ 書いてあるのは ${declared} 件`);
   }
@@ -702,6 +707,43 @@ head("8. CI の固定");
         + wrong5.join(" ／ ")
         + "（⚠ **落ちるのではなく、⚠ 全部に倒れて黙って全部走る**）")
     : ok("実描画を回す先を決める口は、CI と同じ書き方でも、引数の順を変えても同じ答えを返す");
+}
+
+// ── CI の計画を全部足すと、書いてあるケースの全部になるか ──────────────
+// 門番（check.yml の「実描画」）は、計画に載ったものしか知らない。計画から 1 本抜けても緑になる。
+//   だから、CI が使う口から計画を取り、走者に数えさせて、足す。
+{
+  const scope = join(ROOT, "test/render-scope.mjs"), runner = join(ROOT, "test/render.mjs");
+  const run = (file, args) => execFileSync(process.execPath, [file, ...args], { encoding: "utf8" }).trim();
+  const 書いてある = await 書いてある件数();
+  const 違い = [];
+  let 本数 = 0;
+  for (const [どこ, args] of [["main 向け", ["--all"]], ["PR 向け", ["--files=public/top.js"]]]) {
+    const 計画 = JSON.parse(run(scope, ["--json", ...args]));
+    本数 = 計画.length;
+    let 合計 = 0;
+    const 口 = new Map();
+    for (const p of 計画) {
+      const n = Number(run(runner, ["--count", `--suite=${p.suite}`, `--group=${p.group}`,
+        ...(p.shard ? [`--shard=${p.shard}`] : [])]).split(/\s+/).pop());
+      if (!n) 違い.push(`${どこ}: ${p.name} が 0 件`);
+      合計 += n;
+      const k = `${p.suite}/${p.group}`;
+      口.set(k, [...(口.get(k) ?? []), p.shard || "1/1"]);
+    }
+    // 件数が合っていても、同じ番号が 2 本あれば、ほかの番号が抜けている
+    for (const [k, v] of 口) {
+      const 全部で = Number(v[0].split("/")[1]);
+      const 要る = Array.from({ length: 全部で }, (_, i) => `${i + 1}/${全部で}`);
+      if ([...v].sort().join() !== 要る.sort().join()) 違い.push(`${どこ}: ${k} の分け方が ${v.join("、")}`);
+    }
+    if (合計 !== 書いてある) 違い.push(`${どこ}: 計画を足すと ${合計} 件、書いてあるのは ${書いてある} 件`);
+    for (const k of ["name", "id"])
+      if (new Set(計画.map((p) => p[k])).size !== 計画.length) 違い.push(`${どこ}: ${k} が重なっている`);
+  }
+  違い.length
+    ? bad(`CI の実描画の計画に、抜けか重なりがある: ${違い.join(" ／ ")}`)
+    : ok(`CI の実描画の計画（${本数} 本）を足すと、書いてあるケースの全部になる`);
 }
 
 // ── ⚠ 「実描画が読まない」という主張を、⚠ 実物の import と突き合わせる ──
@@ -865,53 +907,3 @@ head("8. CI の固定");
 //   ⚠ **控える一覧（`SHELL`）も、⚠ 控えるタイルの相手（`TILE_HOSTS`）も持たない。**
 //   ⚠ **移行用の SW が本当に自分を消すことは、⚠ `next.mjs` が別に見ている。**
 //   ⚠ **オフラインを持つと決めたら、⚠ そのとき改めてここを戻す。**
-
-
-// ⚠ **問いごとに割った実描画のケースが、⚠ 1 つ残らず走者に届いているか**
-//   （2026-08-26。hidetzu/konjaku#277 の 1 本目）。
-//
-// ⚠ **`check.mjs` には同じ見張りがある**（⚠ 「出した節を 1 つ残らず読み込んでいる」）。
-//   ⚠ **`render` 側には無かった。**⚠ **hidetzu/konjaku#232 で踏んだのと同じ形。**
-//
-// ⚠ **上の「分けて回しても 1 件も落ちない」とは、⚠ 別の問い**（`CLAUDE.md` §3）。
-//   ⚠ あちらは ⚠ **走者が数えた数**と ⚠ **`TOP.length + PEEL.length`** を比べる。
-//   ⚠ **どちらも親から来るので、⚠ 親が子を取り込み忘れたら、⚠ 両方が同じだけ減る**
-//     （⚠ 実証: ⚠ spread を消しても ⚠ **あちらは緑のまま**だった）。
-//   ⚠ **こちらは、⚠ 子のファイルを直に読んで、⚠ 親に入っているかを見る**（⚠ 別の道）。
-//
-// ⚠ **実証（2026-08-26）**: ⚠ `top.mjs` から `...ESCAPE_CASES,` の 1 行を消すと、
-//   ⚠ **`--count` は 105 → 102 になるのに、⚠ `npm run render` は落ちない。**
-//   ⚠ **180 → 177 件に静かに減るだけ**なので、⚠ **人が数を覚えていないと気づけない。**
-//
-// ⚠ **`git ls-files` ではなく実物を歩く**（⚠ 追跡前のファイルも見る。`CLAUDE.md` §9）。
-// ⚠ **数は数えさせる。**⚠ **一覧を書き写さない**（⚠ 割るたびに古くなる）。
-{
-  const { readdirSync: rdP } = await import("node:fs");
-  const dir = join(ROOT, "test/render");
-  // ⚠ **親（走者が suite として読むもの）と、⚠ 子（問いごとに割ったもの）**
-  const PARENT = { top: "top.mjs", peel: "peel.mjs" };
-  const parts = rdP(dir).filter((f) => /^(top|peel)-[\w-]+\.mjs$/.test(f)).sort();
-  const missing = [], empty = [];
-  for (const f of parts) {
-    const suite = f.split("-")[0];
-    // ⚠ **字ではなく、⚠ 実際に読み込んで数える**（⚠ 取り込み名を書き写すと、⚠ 改名で外れる）
-    const child = await import(pathToFileURL(join(dir, f)).href).catch(() => null);
-    const parent = await import(pathToFileURL(join(dir, PARENT[suite])).href).catch(() => null);
-    if (!child?.CASES?.length) { empty.push(f); continue; }
-    if (!parent?.CASES) { missing.push(`${f}（親 ${PARENT[suite]} を読めない）`); continue; }
-    const names = new Set(parent.CASES.map((c) => c.name));
-    const lost = child.CASES.map((c) => c.name).filter((n) => !names.has(n));
-    if (lost.length) missing.push(`${f}: ${lost.join("、")}`);
-  }
-  if (!parts.length)
-    ok("実描画のケースは、まだ問いごとに割っていない（top.mjs / peel.mjs の 2 本）");
-  else if (empty.length)
-    bad(`割ったのにケースが 1 件も無いファイルがある: ${empty.join("、")}`
-      + `（⚠ 走者に届かない。⚠ 件数が静かに減る）`);
-  else if (missing.length)
-    bad(`割ったケースが走者に届いていない: ${missing.join(" ／ ")}`
-      + `（⚠ 落ちない。⚠ **件数が減るだけ**なので、⚠ 人が数を覚えていないと気づけない）`);
-  else
-    ok(`問いごとに割った ${parts.length} ファイルのケースは、全部が親に入っている`
-      + `（${parts.join("、")}）`);
-}

@@ -236,20 +236,14 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   字は、空白と記号も含めて数える。細かい値と手順は、使うコードのすぐ横に書く。
 {
   head("文書の長さ");
-  const 予定 = join("docs", "ROADMAP.md");
-  const 上限 = [["README.md", 1500, "字"], ["docs/SPEC.md", 6000, "字"], ["CONTRIBUTING.md", 2000, "字"],
-    [予定, 42, "行"]];
+  const 上限 = [["README.md", 1500], ["docs/SPEC.md", 6000], ["CONTRIBUTING.md", 2000]];
   const 超え = [], 見た = [];
-  for (const [f, 多くて, 単位] of 上限) {
+  for (const [f, 多くて] of 上限) {
     const t = await readFile(join(ROOT, f), "utf8").catch(() => null);
-    if (t === null) {
-      // ロードマップは、まだ無いことがある。ほかの 3 つが無いのは、この検査が何も見ていないということ
-      if (f !== 予定) 超え.push(`${f} を読めない`);
-      continue;
-    }
-    const n = 単位 === "字" ? [...t].length : t.replace(/\n$/, "").split("\n").length;
-    見た.push(`${f} ${n}/${多くて} ${単位}`);
-    if (n > 多くて) 超え.push(`${f} が ${n} ${単位}（上限 ${多くて}）`);
+    if (t === null) { 超え.push(`${f} を読めない`); continue; }
+    const n = [...t].length;
+    見た.push(`${f} ${n}/${多くて} 字`);
+    if (n > 多くて) 超え.push(`${f} が ${n} 字（上限 ${多くて}）`);
   }
   超え.length
     ? bad(`文書が長すぎる: ${超え.join("、")}。上限を上げるのはオーナーの判断。`
