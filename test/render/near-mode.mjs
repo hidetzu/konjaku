@@ -39,9 +39,9 @@ const moveTo = async (page, 名) => {
 };
 // 席の並びが変わってから 300 ミリ秒は、帯が押しを受けない（mode-bar.js）。それが過ぎるまで待つ
 const 動かす = async (page, 名) => { await moveTo(page, 名); await 答え待ち(page); await page.waitForTimeout(320); };   // 短い待ちは、時計を進めるより待つほうが速い
-// 無い、のとき evidence の unread が 0。読めなければ null
+// 無い、のときは、本物と同じく 9 枚とも読めて、500m より先まで見た形。読めなければ null
 const 境目を渡す = (page, v) => page.evaluate(([v, perDegree]) => {
-  Konjaku.border = async (lon, lat) => (v === "無い" ? { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } }
+  Konjaku.border = async (lon, lat) => (v === "無い" ? { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0, readableMeters: 600 } }
     : v === null ? null : { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(...v), 方角: KonjakuBorder.方角(Math.atan2(v[0], v[1]) * 180 / Math.PI),
       点: [lon + v[0] / (perDegree * Math.cos(lat * Math.PI / 180)), lat + v[1] / perDegree], evidence: { tiles: 9, absent: 0, unread: 0 } });
 }, [v, METERS_PER_DEGREE]);
@@ -119,7 +119,7 @@ for (const before of [true, false])
     const had = await left();
     must(had.印 && had.行 && had.markLegend && had.高さ.色 && had.高さ.説明, `金沢で、印・一覧・印の説明・高さの色が出ていない（この検査が何も見ていない）: ${JSON.stringify(had)}`);
     if (!before) await page.locator('#modes [data-mode="map"]').click();
-    await page.evaluate(() => { Konjaku.border = () => new Promise((ok) => { window.sendNone = () => ok({ ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } }); }); });
+    await page.evaluate(() => { Konjaku.border = () => new Promise((ok) => { window.sendNone = () => ok({ ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0, readableMeters: 600 } }); }); });
     await watchNear(page);
     await moveTo(page, "豊洲"); await passTime(page, before ? 2400 : 320);
     if (!before) await 近くへ(page);
@@ -490,16 +490,16 @@ for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y
   return "成り立ち・明治期・写真のどれからでも";
 });
 
-for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfill({ status: 404, body: "" }), null], ["地形を読めない", (r) => r.abort(), "土地の境目を、うまく読み込めませんでした"]])
+for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfill({ status: 404, body: "" }), noMonument], ["地形を読めない", (r) => r.abort(), "土地の境目を、うまく読み込めませんでした"]])
   足す(`${何}場所では、境目のために、国土地理院へ余分に頼まない`, "豊洲", async (page, reqs) => {
     await 答え待ち(page); await passTime(page, 2600);
     const 地形 = () => reqs.filter((u) => u.endsWith(".geojson"));
     // 地形の区分は、詳しい版と広い版の 2 枚で分かる（読めなければ 1 枚で止まる）。境目の 9 枚は頼まない
     const 初め = 地形().length;
     must(初め >= 1 && 初め <= 2, `地形に ${初め} 回頼んだ: ${地形()}`);
-    // 豊洲は近くに碑も目印も無い。境目も無いと分かれば席を外し、読めなければ残して、そう言う
-    must((await 席(page)).includes("near") === !!期待, `「近く」の席が違う: ${await 席(page)}`);
-    if (期待) { await 近くへ(page); must((await 見る(page)).頭 === 期待, `言うことが違う: ${JSON.stringify(await 見る(page))}`); }
+    // 豊洲は近くに碑も目印も無い。どちらも席は残る。地図が無ければ碑のことだけを、読めなければ、読めなかったと言う
+    must((await 席(page)).includes("near"), `「近く」の席が違う: ${await 席(page)}`);
+    await 近くへ(page); must((await 見る(page)).頭 === 期待, `言うことが違う: ${JSON.stringify(await 見る(page))}`);
     for (const 名 of ["金沢", "豊洲"]) { await 動かす(page, 名); await passTime(page, 400); }
     const 後 = 地形().length - 初め;
     must(後 <= 4, `2 か所へ動かして、地形に ${後} 回頼んだ`);
