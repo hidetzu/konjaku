@@ -350,7 +350,7 @@
   async function drawMeiji(left, top, w, h) {
     const seq = ++drawSeq, g = 塗る面(w, h);
     g.imageSmoothingEnabled = false;   // 隣の区分と混ざった色を作らない
-    const 数 = new Map(), tiles = new Map(); let 読 = 0, 落 = 0;
+    const counts = new Uint32Array(256), tiles = new Map(); let 読 = 0, 落 = 0;
     const 一枚 = async (x, y) => {
       const t = await Konjaku.swaleImage(x, y, Z);
       if (seq !== drawSeq) return;      // 待つ間に、引いたか、見かたが替わった
@@ -359,18 +359,14 @@
       読++; tiles.set(`${x},${y}`, t.区分);
       const x0 = x * TILE - left, y0 = y * TILE - top;
       g.drawImage(t.絵, x0, y0);
-      for (let py = Math.max(0, Math.ceil(-y0)); py < Math.min(TILE, h - y0); py++)
-        for (let px = Math.max(0, Math.ceil(-x0)); px < Math.min(TILE, w - x0); px++) {
-          const c = Konjaku.SWALE[t.区分[py * TILE + px] - 1];
-          if (c) 数.set(c.name, (数.get(c.name) ?? 0) + 1);
-        }
+      KonjakuSwale.countVisible(t.区分, { x0, y0, w, h }, counts);
     };
     const 待つ = [], [x0, y0, x1, y1] = [left, top, left + w, top + h].map((v) => Math.floor(v / TILE));
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) 待つ.push(一枚(x, y));
     await Promise.all(待つ);
     if (seq !== drawSeq) return;
     数えを消す();
-    seen = 数;
+    seen = KonjakuSwale.toNamedCounts(counts);
     欠け = !落 ? "" : 読 ? "一部" : "全部";
     塗り終えた = true;
     drawLegend();
