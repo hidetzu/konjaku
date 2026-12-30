@@ -358,6 +358,20 @@ const 明るさ = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
   return `${明.length} 枚`;
 }, { setup: async (page) => { await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
 
+// 水の層は、地図の絵を水の形に切り抜いた写し。切り抜かないと、陸の上の道まで高さの色の上に出る
+足す("陸の上の道は、土地の高さの色の下に在り、水と同じ層に出てこない", "金沢", async (page) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await 答え待ち(page); await 近くへ(page); await 色が(page, "ok");
+  const r = await page.evaluate(() => [...document.querySelectorAll("[data-water]")].map((c) => {
+    const 元 = document.querySelector(`[data-tile="${c.dataset.water}"]`), 画素 = (e, x, y) => String(e.getContext("2d").getImageData(x * e.width / 512, y * e.height / 512, 1, 1).data);
+    // 左半分が水。道は真ん中を横切り、(100, 256) では橋、(400, 256) では陸の上
+    return { 橋: 画素(c, 100, 256), 地図の道: 画素(元, 400, 256), 水の層の道: 画素(c, 400, 256),
+      高さの下: !!(元.compareDocumentPosition(document.querySelector(".near-height")) & Node.DOCUMENT_POSITION_FOLLOWING) }; }));
+  must(r.length && r.every((x) => x.地図の道.endsWith(",255") && x.橋 === x.地図の道), `陸の上の道か、橋を読めていない（この検査が何も見ていない）: ${JSON.stringify(r)}`);
+  must(r.every((x) => x.高さの下 && x.水の層の道 === "0,0,0,0"), `陸の上の道が、高さの色の上に出ている: ${JSON.stringify(r)}`);
+  return `${r.length} 枚`;
+}, { setup: async (page) => { await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
+
 for (const 色 of ["light", "dark"]) 足す(`土地の高さの上でも、番号・境目・「ここ」の印の色が変わらない（${色}）`, "金沢", async (page) => {
   await page.emulateMedia({ colorScheme: 色 });
   await 答え待ち(page); await 境目を渡す(page, [-60, -20]); await 動かす(page, "帯広"); await 動かす(page, "金沢");
