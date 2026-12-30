@@ -163,10 +163,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const 碑 = m.items.map((it) => ({
       点: [it.lon, it.lat], m: it.distM, 名: it.name,
       行: [KonjakuAnswer.MONUMENT.ここから(it.distM),
-        // <br> は改行の印。消すと 2 つの文がつながる
-        `${it.disasterName.replace(/<br>/g, " ").trim()}　［${it.disasterKind}］`,
-        // 碑の建立年。災害の年ではない（混同させない）
-        ...(it.builtYear ? [KonjakuAnswer.MONUMENT.建てた年(it.builtYear)] : [])],
+        ...KonjakuAnswer.MONUMENT.説明(it, `　［${it.disasterKind}］`)],
     }));
 
     const { 入る, 入らない, 枠 } = 地図に入れる(lon, lat, [...(境目 ? [境目] : []), ...碑].sort((x, y) => x.m - y.m));
