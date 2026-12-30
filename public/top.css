@@ -417,10 +417,6 @@ body{
 /* 別の端末へ渡す。一覧の中に置く。トップの見出しには出さない。
    散歩中に押すものではない（帰宅後、続きを見たくなったときの操作）。 */
 
-/* 合言葉の板。答えの板と同じ作りに寄せる（.take と同じ位置・同じ枠）。 */
-.code__link{color:var(--action)}
-.code__close{margin-top:var(--gap-row); color:var(--ink-2)}
-.code__link:focus-visible,.code__close:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 /* 受け取った場所。開いた瞬間に混ぜない。何が来たかを見せて、押してもらう。
    ⚠ 断っても、それまでの控えは 1 件も変わらない。 */
@@ -619,7 +615,6 @@ body{
    実際に踏んだ（2026-08-30・受け取り口）。実描画が全部の要素で見ている。 */
 #bar[hidden],#find[hidden],.stack[hidden]{display:none}
 .why__note[hidden],.why__body[hidden],.why__cite[hidden]{display:none}
-.code__link[hidden],.code__close[hidden]{display:none}
 
 /* 土地の境目（1 行）。
    押せる見た目にしない。ここは「行き先」ではなく「そこに在るという事実」。

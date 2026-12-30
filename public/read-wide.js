@@ -153,5 +153,10 @@
   }
   new MutationObserver(合わせる).observe(items, { childList: true });
   広い.addEventListener("change", 合わせる);
+  // 共有の板を閉じると、履歴が 1 つ戻る（saved-page.js）。板を出しているあいだに選んだ場所を、戻った所にも書く。
+  addEventListener("popstate", () => {
+    const p = いま && 行().map(場所).find((x) => x && 鍵(x) === いま);
+    if (p) history.replaceState({ ...history.state, 読む: { lat: p.lat, lon: p.lon } }, "");
+  });
   合わせる();
 })();

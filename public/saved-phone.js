@@ -18,7 +18,7 @@
     else { 板.removeAttribute("role"); 板.removeAttribute("aria-modal"); }
   }
 
-  // Esc は「閉じる」と同じ。幕を押しても閉じない（合言葉は、閉じると二度と出せない）。
+  // Esc は「閉じる」と同じ。幕を押しても閉じない（docs/SPEC.md）。
   addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !e.isComposing && !幕.hidden) document.getElementById("codeClose").click();
   });

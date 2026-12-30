@@ -57,6 +57,32 @@
     input.focus();
   }
 
+  // 1 つ前の画面が一覧か。分からないときは、違うとみなす。
+  const 前は一覧 = () => {
+    try {
+      const n = globalThis.navigation;
+      const 前 = n?.currentEntry ? n.entries()[n.currentEntry.index - 1]?.url
+        : history.length > 1 ? document.referrer : "";
+      return !!前 && new URL(前).origin === location.origin && /^\/saved(\.html)?$/.test(new URL(前).pathname);
+    } catch { return false; }
+  };
+
+  // 一覧から来た人は、その一覧へ戻す。置き換えて進むと、一覧が 2 つ並び、次の「戻る」が空振りする。
+  //   数は、このタブの置き場で渡す（一覧が 1 回読んで消す）。使えないときと、戻れなかったときは、URL に載せて進む。
+  function 進む(数) {
+    const 置き換える = () => location.replace(`./saved?${数}`);
+    if (!前は一覧()) return 置き換える();
+    try { sessionStorage.setItem("konjaku.received", 数); } catch { return 置き換える(); }
+    const 待つ = setTimeout(() => { sessionStorage.removeItem("konjaku.received"); 置き換える(); }, 1000);
+    addEventListener("pagehide", () => clearTimeout(待つ), { once: true });
+    history.back();
+  }
+  $("phoneBack").addEventListener("click", (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !前は一覧()) return;
+    e.preventDefault();
+    history.back();
+  });
+
   // 受け取ったものを足して、一覧へ進む。
   //   置けなかったときだけ、この画面に留まる。/saved は localStorage から作るので、
   //   置けていなければ何も並ばない。黙って空の一覧へ送ると「消えた」と読める。
@@ -81,9 +107,9 @@
       return;
     }
 
-    // 何が起きたかは、進んだ先で言う（docs/adr/0026）。数を URL に載せて渡す。
-    //   戻ったときにこの画面へ戻らないよう replace にする。戻れると二重に足しうる。
-    location.replace(`./saved?added=${r.足した}&same=${r.重なった}`);
+    // 何が起きたかは、進んだ先で言う（docs/adr/0026）。
+    //   戻ったときにこの画面へ戻らないようにする。戻れると二重に足しうる。
+    進む(`added=${r.足した}&same=${r.重なった}`);
   }
 
   // リンク（#）で来た人。合言葉は要らない。荷物が URL に載っている。

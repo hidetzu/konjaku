@@ -1424,15 +1424,11 @@ CASES.push({
 //     ⚠ 答えの 1 文が 1238px 幅の 1 行 ／ ⚠ 年代が 1 つ 173px ／ ⚠ 右側の空きが 8px。
 const PC = { width: 1440, height: 950 };
 
-// ⚠ **リンク（手渡し）の道は、⚠ 合言葉の板の中に畳んである**（`docs/adr/0072`）。
-//   ⚠ **入口を押す → 板が出る → 畳みを開く**、まで運ぶ。
-//   ⚠ **合言葉が取れなくても板は出る**（⚠ そのときは畳みが開いた状態で出る）。
+// リンクで渡す道は、「別の端末に共有」を押すと出る板に、合言葉と並んでいる。
+//   板を出したまま同じ画面を開き直すと、板は出たまま（saved-page.js）。そのときは、押さずに使う。
 async function リンクの道を開く(page) {
-  await page.locator("#crossDev").click();
-  await 待つ(page, () => !document.getElementById("code").hidden, "合言葉の板");
-  const 開いている = await page.evaluate(() => document.getElementById("codeAlt").open);
-  if (!開いている) await page.locator("#codeAlt summary").click();
-  await 待つ(page, () => document.getElementById("codeAlt").open, "畳みが開くこと");
+  if (!await page.locator("#code").isVisible()) await page.locator("#crossDev").click();
+  await 待つ(page, () => document.getElementById("handOut").checkVisibility(), "リンクを送るボタン");
 }
 
 CASES.push({
@@ -2933,14 +2929,15 @@ CASES.push({
     await page.waitForTimeout(400);
     await page.locator("#crossDev").click();
     await 待つ(page, () => !document.getElementById("code").hidden, "合言葉の板");
+    await page.locator("#byCode").click();
     await 待つ(page,
       () => document.getElementById("codeWord").textContent.trim().length > 0, "合言葉");
     const r = await page.evaluate(() => {
       const t = (id) => document.getElementById(id).textContent.trim();
       const 語 = document.getElementById("codeWord");
       const q = 語.getBoundingClientRect();
-      return { 住所: t("codeUrl"), 合言葉: t("codeWord"), 断り: t("codeNote"),
-               畳み: document.getElementById("codeAlt").open,
+      return { 住所: t("codeUrl"), 合言葉: t("codeWord"), 断り: t("codeLeft"),
+               渡し方: document.getElementById("codeWays").checkVisibility(),
                字の大きさ: Math.round(parseFloat(getComputedStyle(語).fontSize)),
                板の中: q.bottom <= innerHeight && q.top >= 0 };
     });
@@ -2956,20 +2953,20 @@ CASES.push({
       //   （⚠ 「Failed to fetch」だけだと、⚠ 住所が悪いのか配信が落ちたのか分からない）。
       try {
         const res = await fetch(`${location.protocol}//${u}`, { redirect: "follow" });
-        return { status: res.status, 字: (await res.text()).slice(0, 4000) };
+        return { status: res.status, 字: (await res.text()) };
       } catch (e) { return { status: 0, 字: "", 失敗: String(e).slice(0, 80) }; }
     }, r.住所);
     must(開いた.status === 200,
       `画面が出した住所が開かない（${r.住所} → ${開いた.失敗 ?? 開いた.status}）`);
-    must(/保存した場所を受け取る/.test(開いた.字),
+    must(/<h1[^>]*>合言葉で受け取る</.test(開いた.字),
       `画面が出した住所が、受け取り口ではない（${r.住所}）`);
     // ⚠ **ttl_sec から作っていること**（⚠ 600 秒 → 10 分。⚠ 直書きなら 5 分のまま）
-    must(/10 分/.test(r.断り), `残り時間が ttl_sec から作られていない: ${r.断り}`);
+    must(/^あと (10 分 0|9 分 5\d) 秒使えます$/.test(r.断り), `残り時間が ttl_sec から作られていない: ${r.断り}`);
     must(!/消えます/.test(r.断り), `「消えます」と言っている: ${r.断り}`);
     // ⚠ **合言葉が主役。**⚠ **答えの字より大きい**（⚠ 打ち写すもの）
     must(r.字の大きさ > 答えの字,
       `合言葉が主役になっていない（合言葉 ${r.字の大きさ}px ／ 答え ${答えの字}px）`);
-    must(!r.畳み, "リンクの道が最初から開いている（合言葉が出たときは畳んでおく）");
+    must(!r.渡し方, "合言葉が出たのに、渡し方のボタンも残っている");
     must(r.板の中, "合言葉が画面に収まっていない");
     return `${r.合言葉}（${r.字の大きさ}px）／ ${r.住所} ／ ${r.断り.slice(0, 22)}…`;
   },
@@ -2979,7 +2976,7 @@ CASES.push({
   // ⚠ **預けられなかったとき**（`CLAUDE.md` §4-1）。⚠ **できないことから書き始めない。**
   //   ⚠ **代わりにできること（リンク）を、⚠ 開いて見せる。**
   // ⚠ **こちらの都合を、⚠ 相手や回線の都合のように言わない**（⚠ 「取得できませんでした」と書かない）。
-  name: "合言葉を出せなかったとき、リンクの道を開いて見せる",
+  name: "合言葉を出せなかったとき、リンクの道は使えると言う",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => 合言葉の口(page, { 落とす: 503 }),
   async check(page) {
@@ -2994,24 +2991,24 @@ CASES.push({
     await page.waitForTimeout(400);
     await page.locator("#crossDev").click();
     await 待つ(page, () => !document.getElementById("code").hidden, "合言葉の板");
+    await page.locator("#byCode").click();
+    await 待つ(page, () => document.getElementById("codeNote").textContent.trim().length > 0, "断り");
     const r = await page.evaluate(() => {
-      const alt = document.getElementById("codeAlt");
       const link = document.getElementById("handOut");
       return { 断り: document.getElementById("codeNote").textContent.trim(),
                合言葉: document.getElementById("codeWord").textContent.trim(),
                本体が出ている: !document.getElementById("codeBody").hidden,
-               畳み: alt.open, リンクが見える: link.checkVisibility(),
-               入口: document.getElementById("crossDevText").textContent.trim() };
+               リンクが見える: link.checkVisibility(),
+               入口: document.getElementById("byCodeText").textContent.trim() };
     });
-    must(r.畳み && r.リンクが見える, "代わりの道（リンク）が開いていない");
+    must(r.リンクが見える, "代わりの道（リンク）が開いていない");
     must(!r.本体が出ている && !r.合言葉,
       `合言葉が出せていないのに、器だけ出している（${JSON.stringify(r.合言葉)}）`);
     // ⚠ **「取得できませんでした」と書かない**（⚠ 利用者の回線の話に読める）
     must(!/取得できません|通信できません|届いていません/.test(r.断り),
       `こちらの都合を、相手や回線の都合のように言っている: ${r.断り}`);
-    must(/リンク/.test(r.断り), `代わりにできることを言っていない: ${r.断り}`);
-    must(/そのまま/.test(r.断り), `保存が無事だと言っていない: ${r.断り}`);
-    must(r.入口 === "別の端末に共有", `入口の字が戻っていない: ${r.入口}`);
+    must(r.断り === "合言葉を出せませんでした。「リンクを送る」は使えます。", `代わりにできることを言っていない: ${r.断り}`);
+    must(r.入口 === "合言葉で共有", `入口の字が戻っていない: ${r.入口}`);
     return `「${r.断り.slice(0, 30)}…」／ リンクの道が開いている`;
   },
 });
@@ -3292,7 +3289,8 @@ const 荷物の件数 = (t, 合言葉) => t.evaluate(async (c) => {
   return (await KonjakuSaved.fromText(payload, 解凍)).length;
 }, 合言葉);
 const 合言葉を出す = async (t) => {
-  await t.locator("#crossDev").click();
+  if (!(await 一覧(t)).板) await t.locator("#crossDev").click();
+  await t.locator("#byCode").click();
   await 待つ(t, () => document.getElementById("codeWord").textContent.trim().length === 8, "合言葉");
   return (await 一覧(t)).合言葉;
 };
@@ -3310,11 +3308,15 @@ for (const [名, 見る, opts] of [
     const 増えた = await 一覧(L);
     must(増えた.件 === "2 件", `件数の字が合わない: ${増えた.件}`);
     must(await L.evaluate(() => window.元の行.isConnected && document.activeElement === window.元の行), "変わっていない行を作り直した（フォーカスが飛ぶ）");
-    // 合言葉を出したあとに増えても、出ている合言葉は変わらない
+    // 合言葉を出したあとに増えたら、古い合言葉は消し、わけを言う。勝手には送らない
+    let 預けた = 0; L.on("request", (q) => { if (/\/api\/handoff$/.test(q.url())) 預けた++; });
     const 語 = await 合言葉を出す(L);
     const C = await 地図("春日部"); await 押す(C); await 行が(L, 3, "合言葉を出したあとに保存した");
     const 後 = await 一覧(L);
-    must(後.板 && 後.合言葉 === 語, `合言葉を出したあとに増えたら、板が変わった: ${JSON.stringify(後)}`);
+    const 断り = () => L.locator("#codeNote").textContent();
+    must(後.板 && !後.合言葉 && 預けた === 1 && await 断り() === "保存した場所が変わりました。もう一度「合言葉で共有」を押してください。", `出したあとに増えたら: ${JSON.stringify(後)} ${預けた} 回・${await 断り()}`);
+    const 次 = await 合言葉を出す(L);
+    must(次 !== 語 && 預けた === 2 && await 断り() === "保存した場所が変わったので、新しい合言葉を出しました。" && await 荷物の件数(L, 次) === 3, `押し直したら: ${次} ${預けた} 回・${await 断り()}`);
     await 押す(B); await 押す(C); await 行が(L, 1, "ほかのタブで外した");
     must(L.数えた.length === 1 && L.数えた[0].event_type === "page_load", `計測が ${L.数えた.length} 本（1 本のはず）`);
     return "1 → 2 → 3 → 1 行・フォーカスはそのまま・計測は 1 本";
@@ -3327,7 +3329,7 @@ for (const [名, 見る, opts] of [
     const n = await 荷物の件数(L, await 合言葉を出す(L));
     must(n === 3 && (await 一覧(L)).行.length === 3, `合言葉の荷物が ${n} 件・一覧が ${(await 一覧(L)).行.length} 行（どちらも 3 のはず）`);
     await 共有を控える(L);
-    await L.locator("#codeAlt summary").click();
+    await L.locator("#codeBack").click();
     await 置く(B, たくさん(4));
     await L.locator("#handOut").click();
     await L.waitForFunction(() => window.渡した.length === 1);
@@ -3341,7 +3343,7 @@ for (const [名, 見る, opts] of [
   ["控えが読めなくなったら、空も古い一覧も渡さない", async ({ 開く, 生 }) => {
     const L = await 開く("/saved", { 知らせを止める: true }), B = await 開く("/about");
     let 預けた = 0; L.on("request", (q) => { if (/\/api\/handoff$/.test(q.url())) 預けた++; });
-    await 合言葉を出す(L); await L.locator("#codeAlt summary").click(); await 共有を控える(L);
+    await 合言葉を出す(L); await L.locator("#codeBack").click(); await 共有を控える(L);
     await 置く(B, "読めない控え");
     await L.locator("#handOut").click();
     await L.waitForFunction(() => window.渡した.length || !document.querySelector("#listItems li"));
@@ -3357,6 +3359,7 @@ for (const [名, 見る, opts] of [
     await 置く(B, "読めない控え"); const 前 = 預けた;
     await L.locator("#crossDev").click();
     await L.waitForFunction(() => !document.getElementById("code").hidden || !document.querySelector("#listItems li"));
+    await L.evaluate(() => document.getElementById("byCode").click()); await L.waitForTimeout(300);
     must(預けた === 前 && !(await 一覧(L)).板, "読めないのに、合言葉を預けた");
     await 置く(B, []);
     await L.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
@@ -3381,9 +3384,9 @@ for (const [名, 見る, opts] of [
     let 放す; const 待ち = new Promise((f) => { 放す = f; });
     let 来た; const 預けに来た = new Promise((f) => { 来た = f; });
     await L.route("**/api/handoff", async (q) => { 来た(); await 待ち; await q.fallback(); });
-    await L.locator("#crossDev").click(); await 預けに来た;
+    await L.locator("#crossDev").click(); await L.locator("#byCode").click(); await 預けに来た;
     await 押す(B); await 行が(L, 0, "待つあいだに 0 件になった");
-    放す(); await L.waitForFunction(() => document.getElementById("crossDevText").textContent === "別の端末に共有");
+    放す(); await L.waitForFunction(() => document.getElementById("byCodeText").textContent === "合言葉で共有");
     must(!(await 一覧(L)).板, "渡すものが無いのに、合言葉の板が出た");
     return "0 → 1 → 0 件・板も口もフォーカスも合う";
   }, { 控え: "[]" }],
@@ -3601,7 +3604,7 @@ for (const [名, 壊れ] of [["途中で切れた字", '[{"lat":35.65'], ["一�
     const l = await 見る();
     must(l.字 === 字 && !l.添え && l.件 === "" && !l.渡す口, `一覧の言い方が違う: ${JSON.stringify(l)}`);
     // 隠れている口も、直に押して、預けも書きもしないこと
-    await L.evaluate(() => { for (const id of ["crossDev", "handOut", "handCopy"]) document.getElementById(id).click(); });
+    await L.evaluate(() => { for (const id of ["crossDev", "byCode", "handOut", "handCopy"]) document.getElementById(id).click(); });
     await L.waitForTimeout(300);
     must(!預けた && !(await 見る()).渡す口, "読めないのに、渡す口が動いた"); await そのまま(L, "一覧");
     const 荷 = "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url");
@@ -3908,17 +3911,18 @@ CASES.push({
     await 開く(); await 重なる("開いた", y);
     // 後ろの上でも、板の上でも、回して一覧が動かない
     await 回す(page, 60); await 回す(page, SP.height - 60); await 重なる("回した", y);
-    // 幕を押しても閉じない（合言葉は、閉じると二度と出せない）
+    // 幕を押しても閉じない（打ち写している途中で、触れて消えないように）
     await page.mouse.click(SP.width / 2, 60); await 重なる("幕を押した", y);
     // 読み上げに届くのは、板の中だけ
     const c = await page.context().newCDPSession(page);
     const { nodes } = await c.send("Accessibility.getFullAXTree");
     const 届く = nodes.filter((n) => !n.ignored && ["link", "button", "heading"].includes(n.role?.value)).map((n) => n.name.value);
-    must(届く.join() === "別の端末に共有,閉じる", `板のほかも読み上げに届く: ${届く.join("・")}`);
+    must(届く.map((x) => x.replace(/ .*/, "")).sort().join() === ["別の端末に共有", "合言葉で共有", "リンクを送る", "リンクをコピー", "閉じる"].sort().join(), `板のほかも読み上げに届く: ${届く.join("・")}`);
     await page.keyboard.press("Escape"); await 戻った("Esc", y);
     await 開く(); await page.locator("#codeClose").click(); await 戻った("閉じるを押した", y);
     // 出したまま横に回しても、板と合言葉は残る。広い幅では重ねない
-    await 開く(); await page.setViewportSize(PC);
+    await 開く(); await page.locator("#byCode").click(); await 待つ(page, () => document.getElementById("codeWord").textContent === "WWWWWWWW", "合言葉");
+    await page.setViewportSize(PC);
     await 待つ(page, () => document.getElementById("phoneVeil").hidden && document.querySelector("#listItems a").getAttribute("href").startsWith("./deep?"), "広い幅の形");
     const 広い = await 板の様子(page);
     must(広い.出ている && 広い.役 === null && 広い.押せる後ろ > 20 && await page.locator("#codeWord").textContent() === "WWWWWWWW", `広い幅にしたら: ${JSON.stringify(広い)}`);
@@ -3930,6 +3934,87 @@ CASES.push({
     must(!無い.出ている && !無い.幕 && 無い.押せる後ろ > 0 && 無い.焦点 === "phoneBack", `全部外したら: ${JSON.stringify(無い)}`);
     return "重なる・動かない・Esc と閉じるで戻る・回しても残る";
   },
+});
+// ---- 共有の板と「戻る」、2 度目の合言葉 ----
+for (const [名, 大きさ] of [["狭い幅", SP], ["広い幅", PC]]) CASES.push({
+  name: `共有の板は「戻る」で板だけが閉じ、使える間は同じ合言葉を出す（${名}）`, path: "/about", origin: NEXT_BASE, viewport: 大きさ,
+  async setup(page) {
+    page.預けた = 0; let n = 0;
+    await 一覧に置く(20)(page);
+    await page.route("**/api/handoff", (r) => { page.預けた++; return r.fulfill({ json: { code: `WWWWWWW${++n}`, ttl_sec: 300 } }); });
+    // 時計だけを進められるようにする（5 分は待てない）
+    await page.addInitScript(() => { const 元 = Date.now; window.進めた = 0; Date.now = () => 元() + window.進めた; });
+  },
+  async check(page) {
+    await page.goto(`${NEXT_BASE}/saved`); await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
+    const 見る = () => page.evaluate(() => ({ 道: location.pathname, 板: document.getElementById("code").checkVisibility(), 焦点: document.activeElement.id,
+      語: document.getElementById("codeWord").textContent, 残り: document.getElementById("codeLeft").textContent, 断り: document.getElementById("codeNote").textContent, 履歴: history.length }));
+    const 開く = async () => { await page.locator("#crossDev").click(); await 待つ(page, () => document.getElementById("byCode").checkVisibility(), "渡し方"); };
+    const 出す = async () => { await 開く(); await page.locator("#byCode").click(); await 待つ(page, () => document.getElementById("codeWord").checkVisibility(), "合言葉"); return 見る(); };
+    const 閉じた = async (いつ) => { await 待つ(page, () => !document.getElementById("code").checkVisibility() && !history.state?.共有, `${いつ}: 閉じること`);
+      const r = await 見る(); must(r.道 === "/saved" && r.焦点 === "crossDev", `${いつ}: ${JSON.stringify(r)}`); };
+    // 知らせの場所は、空でも消さない。先に在るので、出たときに読み上げられる
+    await 開く(); must(await page.evaluate(() => { const e = document.getElementById("codeNote"); return !e.textContent && getComputedStyle(e).display !== "none"; }), "知らせの場所が、空のときに消えている");
+    await page.locator("#codeClose").click(); await 閉じた("開いただけで閉じる");
+    const 一 = await 出す();
+    must(一.語 === "WWWWWWW1" && /^あと (5 分 0|4 分 5\d) 秒使えます$/.test(一.残り), `1 度目: ${JSON.stringify(一)}`);
+    await page.evaluate(() => history.back()); await 閉じた("戻る");
+    await page.evaluate(() => { window.進めた += 30000; });
+    const 二 = await 出す();
+    must(二.語 === 一.語 && page.預けた === 1 && /^あと 4 分 (30|2\d) 秒使えます$/.test(二.残り), `2 度目: ${page.預けた} 回送った ${JSON.stringify(二)}`);
+    await page.locator("#codeClose").click(); await 閉じた("閉じる");
+    // 開いて閉じるたびに履歴が積もらない
+    const 前 = (await 見る()).履歴; await 開く(); await page.locator("#codeClose").click(); await 閉じた("もう一度閉じる");
+    must((await 見る()).履歴 === 前, "開いて閉じるたびに、履歴が増える");
+    // 広い幅では、板を出したまま別の場所を選べる。閉じて履歴が戻っても、選んだ場所を覚えている
+    if (名 === "広い幅") {
+      await 開く(); await page.locator("#listItems a").nth(2).click();
+      await 待つ(page, () => history.state?.読む?.lat === 35.02, "選んだ場所");
+      await page.locator("#codeClose").click(); await 閉じた("選んで閉じる");
+      must(await page.evaluate(() => history.state?.読む?.lat) === 35.02, "板を閉じたら、選んだ場所が前のものに戻った");
+    }
+    // 期限が来たら、開いたままでも消える。押すと新しく出す
+    await 出す(); await page.evaluate(() => { window.進めた += 300000; });
+    await 待つ(page, () => document.getElementById("codeNote").textContent !== "", "期限の断り");
+    const 切れた = await 見る();
+    const 知らせ = () => page.evaluate(() => {
+      const 四角 = (id) => document.getElementById(id).getBoundingClientRect(), 見出し = 四角(document.getElementById("codeTitle").checkVisibility() ? "codeTitle" : "codeBack");
+      const e = document.getElementById("codeNote"), 次 = 四角(document.getElementById("byCode").checkVisibility() ? "byCode" : "codeBody"), q = e.getBoundingClientRect();
+      return { 役: e.getAttribute("role"), 見える: e.checkVisibility(), 上から: Math.round(q.top - 見出し.bottom), 下まで: Math.round(次.top - q.bottom) };
+    });
+    const 出た = await 知らせ();
+    must(出た.見える && 出た.役 === "status" && 出た.上から >= 0 && 出た.上から <= 16 && 出た.下まで >= 0, `知らせが、見出しのすぐ下に無い: ${JSON.stringify(出た)}`);
+    must(切れた.板 && !切れた.語 && 切れた.断り === "この合言葉は、時間を過ぎたので使えません。" && page.預けた === 1, `期限: ${page.預けた} 回 ${JSON.stringify(切れた)}`);
+    await page.locator("#byCode").click(); await 待つ(page, () => document.getElementById("codeWord").checkVisibility(), "新しい合言葉");
+    const 三 = await 見る(); must(三.語 === "WWWWWWW2" && 三.断り === "" && page.預けた === 2, `出し直し: ${JSON.stringify(三)}`);
+    // 板を出したまま読み込み直しても、「戻る」は空振りしない。合言葉は忘れる
+    await page.reload(); await 待つ(page, () => document.getElementById("byCode").checkVisibility(), "読み込み直したあとの板");
+    await page.evaluate(() => history.back()); await 閉じた("読み込み直して戻る");
+    await page.evaluate(() => history.back()); await page.waitForURL(/\/about$/);
+    return "戻るで板だけ・2 度目も同じ・期限で消える・もう一度戻ると前の画面";
+  },
+});
+CASES.push({
+  name: "一覧から受け取り口へ行って受け取ると、次の「戻る」1 回で前の画面へ", path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く, 預ける }) => {
+    const L = await 開く("/about");
+    await L.evaluate(() => { location.href = "/saved"; }); await L.waitForURL(/\/saved$/);
+    const 受け取る = async (字) => {
+      await L.locator("#takeLink").click(); await L.waitForURL(/\/take$/);
+      await L.locator("#recvIn").fill(await 預ける(L, [点にする("春日部"), 点にする("東雲")])); await L.locator("#recvGo").click();
+      await L.waitForURL(/\/saved$/); await 待つ(L, () => document.getElementById("listSaid")?.checkVisibility(), "何件足したか");
+      must(await L.locator("#listSaid").textContent() === 字, `言い方が違う: ${await L.locator("#listSaid").textContent()}`);
+      must(await L.evaluate(() => sessionStorage.getItem("konjaku.received")) === null, "受け取った件数を、置いたままにしている");
+    };
+    await 受け取る("2 件を足しました。"); await 行が(L, 2, "受け取った");
+    await L.evaluate(() => { document.getElementById("listSaid").hidden = true; });
+    await 受け取る("2 件とも、もう保存してありました。");
+    // 上の「← 保存した場所」でも、一覧が 2 つ並ばない
+    await L.locator("#takeLink").click(); await L.waitForURL(/\/take$/);
+    await L.locator("#phoneBack").click(); await L.waitForURL(/\/saved$/);
+    await L.evaluate(() => history.back()); await L.waitForURL(/\/about$/, { timeout: 5000 });
+    return "受け取る 2 回 → 戻る 1 回で前の画面";
+  }, { 控え: "[]" }),
 });
 for (const [幅, 高, 倍, 留まる] of [[390, 664, 1, true], [320, 568, 1, true], [390, 664, 2, false], [320, 568, 2, false], [667, 375, 1, false]]) CASES.push({
   name: `狭い幅の一覧と合言葉の板が、切れず、44px を割らない（${幅}x${高}${倍 > 1 ? "・字 200%" : ""}）`,
@@ -3960,14 +4045,13 @@ for (const [幅, 高, 倍, 留まる] of [[390, 664, 1, true], [320, 568, 1, tru
     must(終わり.字 === "保存した場所は、この端末に残っています。" && 終わり.行から >= 0 && 終わり.並びまで >= 0, `一覧の終わり: ${JSON.stringify(終わり)}`);
     await page.locator("#crossDev").click();
     await 待つ(page, () => document.getElementById("code").checkVisibility(), "板");
-    await page.locator("#codeAlt summary").click();   // リンクで渡す道も、この中に在る
-    await 待つ(page, () => document.getElementById("handOut").checkVisibility(), "リンクで渡す道");
-    const 板 = await page.evaluate(() => {
+    const 板を測る = () => page.evaluate(() => {
       const c = document.getElementById("code"), q = c.getBoundingClientRect(), 悪い = [];
       const g = document.createRange(); g.selectNodeContents(document.getElementById("codeWord"));
-      if (g.getClientRects().length !== 1) 悪い.push("合言葉が折れる");
-      if (g.getBoundingClientRect().right > q.right) 悪い.push("合言葉が切れる");
-      for (const e of c.querySelectorAll("button,summary")) {
+      const 語が在る = document.getElementById("codeWord").checkVisibility();
+      if (語が在る && g.getClientRects().length !== 1) 悪い.push("合言葉が折れる");
+      if (語が在る && g.getBoundingClientRect().right > q.right) 悪い.push("合言葉が切れる");
+      for (const e of [...c.querySelectorAll("button,summary")].filter((e) => e.checkVisibility())) {
         e.scrollIntoView({ block: "nearest" });
         const b = e.getBoundingClientRect();
         if (b.width < 44 || b.height < 44) 悪い.push(`${e.textContent.trim()} が ${b.width}x${b.height}`);
@@ -3975,7 +4059,11 @@ for (const [幅, 高, 倍, 留まる] of [[390, 664, 1, true], [320, 568, 1, tru
       }
       return { 上: q.top, 下: innerHeight - q.bottom, 横: c.scrollWidth - c.clientWidth, 悪い };
     });
-    must(板.上 >= 0 && Math.abs(板.下) <= 1 && 板.横 <= 0 && !板.悪い.length, `板: ${JSON.stringify(板)}`);
+    const よい = (板, 何) => must(板.上 >= 0 && Math.abs(板.下) <= 1 && 板.横 <= 0 && !板.悪い.length, `${何}: ${JSON.stringify(板)}`);
+    const 板 = await 板を測る(); よい(板, "渡し方");
+    await page.locator("#byCode").click();
+    await 待つ(page, () => document.getElementById("codeWord").checkVisibility(), "合言葉");
+    よい(await 板を測る(), "合言葉");
     return `渡すボタンは${留まる ? `下に留まる（${Math.round(一覧.占める * 100)}%）` : "一覧の終わり"}・板は上 ${Math.round(板.上)}px から`;
   },
 });
@@ -4138,7 +4226,7 @@ for (const [status, 名, 要る] of [
           受け取った器: !document.getElementById("recvGot").hidden,
         };
       });
-      must(r.頭 === "recv__steps" && /「別の端末に共有」を押す/.test(r.手順[0]), `先頭が、次にすることでない: ${r.頭} ／ ${r.手順[0]}`);
+      must(r.頭 === "recv__steps" && /「別の端末に共有」の「合言葉で共有」を押す/.test(r.手順[0]), `先頭が、次にすることでない: ${r.頭} ／ ${r.手順[0]}`);
       must(r.手順.length === 2, `手順が 2 つでない（${r.手順.length}）`);
       // 共有はどの端末からもできる。渡す側をスマホと決めつけない
       must(![r.案内, ...r.手順].some((t) => /スマホ|PC/.test(t)) && /^共有する側の端末/.test(r.手順[0].replace(/^1\s*/, "")),
@@ -4848,24 +4936,18 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
 }
 
 // ---- 端末の外へ出すボタンは、押す前に、サーバに送ると言う ----
-//   ボタンと一緒に出て、一緒に消える。読み上げでも、ボタンの説明として届く。
-const 送る字 = "押すと、保存した場所がサーバに送られ、ほかの端末でも開けるようになります。";
-const 送る行 = (page) => page.evaluate(() => {
-  const 行 = document.getElementById("crossDevNote"), 口 = document.getElementById("crossDev");
-  const a = 行?.getBoundingClientRect(), b = 口.getBoundingClientRect();
-  return { 口: 口.checkVisibility(), 行: !!行?.checkVisibility(), 字: 行?.textContent.trim(),
-    間: a ? Math.round(a.top - b.bottom) : null,
-    横: document.documentElement.scrollWidth - innerWidth };
-});
-const 読み上げ = async (page) => {
+//   送るのは「合言葉で共有」だけ。言葉はボタンの中に在り、読み上げでも、ボタンの名前と一緒に届く。
+//   板を開いて閉じただけでは、1 本も送らない。
+const 送る字 = "合言葉で共有 サーバに送り、5 分だけ使える合言葉を出します", 送らない字 = "リンクを送る サーバには送りません。長いリンクを、自分あてに送ります";
+const 読み上げ = async (page, selector) => {
   const c = await page.context().newCDPSession(page);
   const { root } = await c.send("DOM.getDocument");
-  const { nodeId } = await c.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#crossDev" });
+  const { nodeId } = await c.send("DOM.querySelector", { nodeId: root.nodeId, selector });
   const { nodes: [n] } = await c.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
-  return { 名: n.name?.value ?? "", 説明: n.description?.value ?? "" };
+  return n.name?.value ?? "";
 };
 for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [320, 640, 2]]) CASES.push({
-  name: `別の端末で見るボタンは、押す前に、サーバに送ると言う（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+  name: `別の端末に共有する板は、押す前に、サーバに送ると言い、選ぶまで何も送らない（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
   path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
   setup: async (page) => {
     page.送った = [];
@@ -4877,30 +4959,32 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
     }, [倍]);
   },
   async check(page) {
-    const 見る = async (いつ) => {
-      const r = await 送る行(page);
-      must(r.口 && r.行 && r.字 === 送る字, `${いつ}: サーバに送ると言っていない: ${JSON.stringify(r)}`);
-      // すぐ下に在る（重ならない・離れない）
-      must(r.間 >= 0 && r.間 <= 16 * 倍, `${いつ}: ボタンのすぐ下に無い（間 ${r.間}px）`);
-      must(r.横 <= 0, `${いつ}: 横に ${r.横}px あふれている`);
-      const 声 = await 読み上げ(page);
-      must(/別の端末に共有/.test(声.名) && 声.説明 === 送る字, `${いつ}: 読み上げでボタンと結び付いていない: ${JSON.stringify(声)}`);
-    };
+    let 要求 = [];
     await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
-    await 見る("押す前");
-    // もう一度押すと、また送る。閉じたあとも同じことを言う
-    await page.locator("#crossDev").click();
-    await 待つ(page, () => document.getElementById("code").checkVisibility(), "合言葉の板");
-    const 見出し = await page.locator("#code h2").textContent();
-    must(見出し === "別の端末に共有", `板の見出しが、ボタンの名前と違う: ${見出し}`);
+    await 待つ(page, () => performance.getEntriesByType("resource").some((e) => /\/api\/events$/.test(e.name)), "開いたことの計測");
+    await page.waitForLoadState("networkidle");   // 広い幅では、右の読み物が読み終わってから数える
+    page.on("request", (q) => 要求.push(q.url()));
+    const 見る = async (いつ) => {
+      await page.locator("#crossDev").click();
+      await 待つ(page, () => document.getElementById("byCode").checkVisibility(), "渡し方");
+      const r = await page.evaluate(() => ({ 見出し: document.querySelector("#code h2").textContent, 横: document.documentElement.scrollWidth - innerWidth,
+        見える: ["byCode", "handOut"].every((id) => document.getElementById(id).querySelector("small").checkVisibility()) }));
+      must(r.見出し === "別の端末に共有" && r.見える && r.横 <= 0, `${いつ}: ${JSON.stringify(r)}`);
+      const 声 = [await 読み上げ(page, "#byCode"), await 読み上げ(page, "#handOut")];
+      must(声[0] === 送る字 && 声[1] === 送らない字, `${いつ}: サーバに送るかどうかを、ボタンが言っていない: ${声.join(" ／ ")}`);
+    };
+    const 閉じる = async () => { await page.locator("#codeClose").click(); await page.waitForTimeout(400); };
+    await 見る("1 度目"); await 閉じる(); await 見る("閉じたあと"); await 閉じる();
+    must(!要求.length, `開いて閉じただけで、送っている: ${要求.join(" ")}`);
+    await 見る("3 度目"); await page.locator("#byCode").click();
+    await 待つ(page, () => document.getElementById("codeNote").textContent !== "", "返事");
+    must(要求.length === 1 && /\/api\/handoff$/.test(要求[0]), `押したのに送っていないか、ほかへも送っている: ${要求.join(" ")}`);
     must(page.送った.length > 0, "計測が 1 本も飛んでいない（この検査が何も見ていない）");
     must(!page.送った.some((e) => /^share/.test(e.event_type)), "端末への受け渡しを、リンクの共有として数えている");
-    await page.locator("#codeClose").click(); await 見る("閉じたあと");
-    // ほかのタブで全部外したら、ボタンと一緒に消える
+    // ほかのタブで全部外したら、口も板も消える
     await page.evaluate(() => { const k = "konjaku-next-saved-v1"; localStorage.setItem(k, "[]"); dispatchEvent(new StorageEvent("storage", { key: k })); });
-    const 後 = await 送る行(page);
-    must(!後.口 && !後.行, `渡すものが無いのに残っている: ${JSON.stringify(後)}`);
-    return "押す前・閉じたあとに言い、全部外すと消える";
+    must(await page.evaluate(() => !["crossDev", "code"].some((id) => document.getElementById(id).checkVisibility())), "渡すものが無いのに残っている");
+    return "選ぶ前は 0 本・押すと 1 本・全部外すと消える";
   },
 });
 for (const [名, 仕込む] of [
@@ -4913,9 +4997,10 @@ for (const [名, 仕込む] of [
   setup: (page) => page.addInitScript(仕込む),
   async check(page) {
     await 待つ(page, () => document.getElementById("listEmpty").checkVisibility(), "空の案内");
-    const r = await 送る行(page);
-    must(!r.口 && !r.行 && r.字 === 送る字, `ボタンが無いのに、行が出ている: ${JSON.stringify(r)}`);
-    return "ボタンも行も出ない";
+    const r = await page.evaluate(() => ({ 口: document.getElementById("crossDev").checkVisibility(), 板: document.getElementById("code").checkVisibility(),
+      字: document.getElementById("byCode").textContent.replace(/\s+/g, " ").trim(), 見える字: document.querySelector("main").innerText }));
+    must(!r.口 && !r.板 && r.字.includes("サーバに送り") && !r.見える字.includes("サーバ"), `ボタンが無いのに、送ると言っている: ${JSON.stringify(r)}`);
+    return "ボタンも、送るという字も出ない";
   },
 });
 
@@ -5137,7 +5222,7 @@ for (const [名, viewport, 倍] of [["広い幅", PCな幅, 1], ["狭い幅", SP
         const b = e.getBoundingClientRect(), 上 = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
         return { 名: e.className, 先: e.getAttribute("href"), w: b.width, h: b.height, 左: b.left, 右: b.right, 押せる: e.contains(上) };
       }), 読み: document.getElementById("star").getAttribute("aria-label"), 幅: innerWidth, y: scrollY }));
-    const 戻る = 面 === "保存した場所" || 面 === "深掘り";
+    const 戻る = ["保存した場所", "深掘り", "受け取り"].includes(面);
     must(r.口.map((x) => x.名).join(" ") === (名 === "広い幅" ? "brand__name brand__map star menu__btn" : `${戻る ? "phoneBack" : "brand__name"} star menu__btn`),
       `帯に出ているものが違う: ${r.口.map((x) => x.名).join(" ")}`);
     for (const x of r.口) {
