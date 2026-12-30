@@ -1,0 +1,12 @@
+{
+ "note": "散歩道で位置を直した 2 か所の、土地の答えの元。国土地理院「地形分類（ベクトルタイル提供実験）」と「明治期の低湿地」のタイルを、取ったまま置いた。検査だけが読む。取り直すと、直した点の答えが変わりうるので、人が見てから替える。",
+ "fetched": "2026-12-30",
+ "files": {
+  "https://maps.gsi.go.jp/xyz/experimental_landformclassification1/16/58216/25802.geojson": "experimental_landformclassification1-16-58216-25802.geojson",
+  "https://maps.gsi.go.jp/xyz/experimental_landformclassification2/16/58216/25802.geojson": "experimental_landformclassification2-16-58216-25802.geojson",
+  "https://cyberjapandata.gsi.go.jp/xyz/swale/16/58216/25802.png": "swale-16-58216-25802.png",
+  "https://maps.gsi.go.jp/xyz/experimental_landformclassification1/16/57646/25607.geojson": "experimental_landformclassification1-16-57646-25607.geojson",
+  "https://maps.gsi.go.jp/xyz/experimental_landformclassification2/16/57646/25607.geojson": "experimental_landformclassification2-16-57646-25607.geojson",
+  "https://cyberjapandata.gsi.go.jp/xyz/swale/16/57646/25607.png": "swale-16-57646-25607.png"
+ }
+}
