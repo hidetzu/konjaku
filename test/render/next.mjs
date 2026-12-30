@@ -3970,6 +3970,29 @@ CASES.push({
   }),
 });
 
+// 「戻る」で画面がそのまま返るとき、しまわれていた間の知らせは届かない。戻ったときに、控えを読み直す。
+CASES.push({
+  name: "「戻る」でそのまま返ってきた画面でも、上の帯の ★ の件数が、いまの控えに合う", path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く }) => {
+    const B = await 開く("/terms"), 見た = [];
+    const 帯 = (t) => t.evaluate(() => ["starMark", "starCount"].map((id) => document.getElementById(id).textContent).join("") + " " + document.getElementById("star").getAttribute("aria-label"));
+    for (const 画面 of ["/about", "/privacy", "/take"]) {
+      await 置く(B, たくさん(1));
+      const A = await 開く(画面, { 知らせを止める: true });
+      await 待つ(A, () => document.getElementById("starCount").textContent === "1", `${画面} の ★ 1`);
+      await 置く(B, たくさん(3));
+      must(await 帯(A) === "★1 保存した場所 1 件", `${画面}: 知らせを止めたのに、件数が変わった（この検査が何も見ていない）: ${await 帯(A)}`);
+      await A.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+      must(await 帯(A) === "★3 保存した場所 3 件", `${画面}: 「戻る」で返ってきたのに、件数が前のまま: ${await 帯(A)}`);
+      await 置く(B, []);
+      await A.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+      must(await 帯(A) === "☆0 保存した場所 0 件", `${画面}: 0 件になったのに、合わない: ${await 帯(A)}`);
+      見た.push(画面);
+    }
+    return `${見た.join("・")} で 1 → 3 → 0 件`;
+  }),
+});
+
 // ---- 1 件も無いときと、合言葉で受け取る口 ----
 CASES.push({
   name: "1 件も無い一覧から、地図と受け取り口へ 1 押しで行け、受け取ると一覧に並ぶ", path: "/about", origin: NEXT_BASE, viewport: SP,
@@ -5099,9 +5122,9 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
     const 測る = () => page.evaluate(() => {
       const 見える = (s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility()), 箱 = (e) => e.getBoundingClientRect();
       const 内 = (e) => { const c = getComputedStyle(e), q = 箱(e); return [q.left + parseFloat(c.paddingLeft), q.right - parseFloat(c.paddingRight)]; };
-      // 一覧と読み物が並ぶときは、左は一覧の左、右は読み物の右
+      // 一覧と読み物が並ぶときは、左は一覧の左、右は読み物の右。左に目次があるときは、左は目次の左
       const 左器 = 見える("main,#doc,#bar"), 右器 = 見える(".reader__doc") ?? 左器, 地 = 箱(document.querySelector(".brand"));
-      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [内(左器)[0], 内(右器)[1]],
+      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [内(見える(".about--toc .toc") ?? 左器)[0], 内(右器)[1]],
         地: 地.left === 0 && 地.width === document.documentElement.clientWidth };
     });
     const 出 = [];
@@ -5114,7 +5137,7 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
       must(r.地, `帯の地が、画面の幅いっぱいでない（幅 ${幅}）`);
       must(差.every((d) => d <= 許す), `端がそろっていない（幅 ${幅}${広げる ? `・中身 ${広げる}` : ""}）: 帯 ${r.帯.map(Math.round)} ／ 中身 ${r.中身.map(Math.round)}`);
       const 広さ = r.中身[1] - r.中身[0];
-      const 決め = Math.min(幅 - 48, 広げる ? 912 : { 深掘り: 912, 保存した場所: 1256 }[面] ?? 608);
+      const 決め = Math.min(幅 - 48, 広げる ? 912 : { 深掘り: 912, 保存した場所: 1256, 規約: 848 }[面] ?? 608);
       must(幅 < 1280 || Math.abs(広さ - 決め) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
       出.push(`${幅}: ${r.中身.map(Math.round).join("-")}`);
     }
@@ -6495,6 +6518,8 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
           横並び: 絵.length === 2
             && Math.abs(絵[0].getBoundingClientRect().top - 絵[1].getBoundingClientRect().top) < 2,
           断りが見える: !!断り && 断り.checkVisibility(),
+          断り: (() => { const q = 断り.getBoundingClientRect(), 道 = document.querySelector(".entry__cta").getBoundingClientRect();
+            return { 先: q.top < 道.top, 字: parseFloat(getComputedStyle(断り).fontSize), 本文: parseFloat(getComputedStyle(document.querySelector(".entry > .about__p")).fontSize) }; })(),
           画面: innerHeight,
           道の上: (() => { const a = document.querySelector(".entry__cta");
             return a ? Math.round(a.getBoundingClientRect().top + scrollY) : null; })(),
@@ -6518,6 +6543,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
       must(r.道の上 < r.画面,
         `地図へ行く道が最初の画面から出ている（上端 y${r.道の上} ／ 画面 ${r.画面}px）`);
       must(r.断りが見える, "出典と加工の断りが見えていない");
+      must(r.断り.先 === 広い && r.断り.字 < r.断り.本文, `断りの場所か字の大きさが違う（広い幅は絵のすぐ下、狭い幅は道の下。字は本文より小さい）: ${JSON.stringify(r.断り)}`);
       must(r.言えないことがある, "「言えないこと」の節が消えている");
       must(!r.横あふれ, "/about が横にあふれている");
       // ⚠ **読み物のまま。**⚠ **外へ 1 本も出さない**（⚠ これが作り置きにした理由）。
@@ -7491,11 +7517,11 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
     async check(page) {
       const r = await page.evaluate(() => {
         const 節 = [...document.querySelectorAll(".about__sec")]
-          .find((s) => s.querySelector(".about__h2")?.textContent.trim() === "連絡先");
+          .find((s) => s.querySelector(".about__h2")?.textContent.trim() === "資料とお問い合わせ");
         if (!節) return { 無い: true };
         const a = 節.querySelector('a[href^="mailto:"]'), q = a?.getBoundingClientRect();
         return {
-          札: 節.querySelectorAll(".cards__i").length, 字: 節.textContent.replace(/\s+/g, " "),
+          札: 節.querySelectorAll('a[href^="mailto:"]').length, 字: 節.textContent.replace(/\s+/g, " "),
           行き先: [...節.querySelectorAll("a")].map((x) => x.getAttribute("href")),
           アドレス: a?.checkVisibility() ? a.textContent.trim() : "", 右: q?.right ?? Infinity, 幅: innerWidth,
           帯: document.querySelectorAll(".menu__item").length,
@@ -7587,65 +7613,52 @@ CASES.push({
   },
 });
 
-// ⚠ **読み物の出口。**
-
-// ⚠ **読み物の出口。**⚠ **押して、⚠ 本当にトップへ着くところまで見る**
-//   （⚠ 字と href だけなら静的検査が見ている。⚠ ここは着くかを見る）。
-for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP]]) {
-  CASES.push({
-    name: `${名}の /about は、読み終えた人をトップへ返す`,
-    path: "/about", origin: NEXT_BASE, viewport,
-    async check(page) {
-      const r = await page.evaluate(() => {
-        const a = document.querySelector(".about__goLink");
-        if (!a) return { 無い: true };
-        const q = a.getBoundingClientRect();
-        const 節 = [...document.querySelectorAll(".about__h2")].map((e) => e.textContent.trim());
-        // ⚠ **入口（冒頭）と出口（末尾）は、⚠ 同じ「地図へ行く」ボタン**（2026-09-03。Owner 指示）。
-        //   ⚠ **同じことをする 2 つが違う大きさだと、⚠ 下のほうが弱い選択肢に見える。**
-        const 入 = document.querySelector(".entry__cta");
-        const 入枠 = 入?.getBoundingClientRect();
-        return {
-          入口: 入 ? { 高: Math.round(入枠.height), 幅: Math.round(入枠.width),
-                      字大: getComputedStyle(入).fontSize } : null,
-          字大: getComputedStyle(a).fontSize,
-          字: a.textContent.trim(), 高: Math.round(q.height), 幅: Math.round(q.width),
-          見えている: a.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
-          // ⚠ **この画面で色が塗られているものは、⚠ 出口だけ**（⚠ 主な操作は 1 つ）。
-          地: getComputedStyle(a).backgroundColor,
-          節,
-          // ⚠ **出口は、⚠ 版の名乗りより前**（⚠ 読み終えた位置にある）。
-          版より上: q.top < document.querySelector(".about__ver").getBoundingClientRect().top,
-          横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        };
-      });
-      must(!r.無い, "/about に出口（.about__goLink）が無い");
-      must(r.見えている, "/about の出口が見えていない");
-      // ⚠ **押せるものは 44×44 を割らない**（`ui-ux-review` §3）。
-      must(r.高 >= 44, `/about の出口が低い（${r.高}px）`);
-      must(!/rgba\(0, 0, 0, 0\)|transparent/.test(r.地),
-        `/about の出口が塗られていない（${r.地}）`);
-      must(r.節.includes("使い方"), `/about に使い方の節が無い: ${r.節.join(" / ")}`);
-      must(r.節.includes("言えないこと"), `/about に「言えないこと」の節が無い: ${r.節.join(" / ")}`);
-      must(r.版より上, "/about の出口が、版の名乗りより下にある");
-      // ⚠ **入口と出口が同じ大きさ**（⚠ px はここに書かない。⚠ 2 つを突き合わせる）
-      must(r.入口, "/about に入口（.entry__cta）が無い");
-      must(r.高 === r.入口.高 && r.幅 === r.入口.幅 && r.字大 === r.入口.字大,
-        `/about の入口と出口で大きさが違う: 入口 ${r.入口.幅}×${r.入口.高}px ${r.入口.字大}`
-        + ` ／ 出口 ${r.幅}×${r.高}px ${r.字大}`);
-      must(!r.横あふれ, "/about が横にあふれている");
-      // ⚠ **押して、⚠ 着くところまで見る。**
-      await Promise.all([
-        page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 30000 }),
-        page.click(".about__goLink"),
-      ]);
-      const 着いた = new URL(page.url()).pathname;
-      must(着いた === "/", `出口を押したのにトップへ着かない: ${着いた}`);
-      await waitAnswer(page);
-      return `「${r.字}」${r.幅}×${r.高}px（⚠ 入口と同じ）／ 節 ${r.節.length} 個 ／ 着いた ${着いた}`;
-    },
-  });
-}
+// 読み物の、押すと開く所と目次（2026-12-30。Owner が形を決めた）。
+//   /about は見出しだけを並べ、押すと開く。/terms の目次は、狭い幅は押すと開き、広い幅は左に出したままにする。
+const 畳みを見る = (page) => page.evaluate(() => {
+  const 目次 = document.querySelector(".toc"), q = 目次?.getBoundingClientRect(), 本文 = document.querySelector(".about__sec").getBoundingClientRect();
+  return { 節: [...document.querySelectorAll(".about__sec > .fold")].map((d) => d.open ? "開" : "閉").join(""),
+    目次: !!目次?.checkVisibility(), 目次が開く: !!目次?.querySelector("details").open,
+    重なる: !!目次?.checkVisibility() && getComputedStyle(目次).position === "fixed" && (q.right > 本文.left || q.left < 0),
+    低い: [...document.querySelectorAll(".fold__s,.toc__a,.entry__cta")].filter((e) => e.checkVisibility() && getComputedStyle(e).pointerEvents !== "none" && (e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().height < parseFloat(getComputedStyle(e).fontSize) * 1.6)).map((e) => e.textContent.trim()),
+    横: document.documentElement.scrollWidth - innerWidth };
+});
+for (const [名, viewport, 倍] of [["スマホ", SP, 1], ["スマホ・字 200%", SP, 2], ["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2], ["PC", PCな幅, 1], ["あいだの幅", { width: 900, height: 800 }, 1]]) CASES.push({
+  name: `読み物の、押すと開く所と目次が、幅に合う形になる: ${名}`,
+  path: "/terms", origin: NEXT_BASE, viewport,
+  setup: (page) => page.addInitScript((倍) => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${倍 * 100}%`; }), 倍),
+  async check(page) {
+    const 広い = viewport.width >= 1088;
+    const 良い = (r, 何, 節) => must(r.節 === 節 && !r.重なる && !r.低い.length && r.横 <= 0, `${何}: ${JSON.stringify(r)}`);
+    // 利用規約の条文は畳まない。目次だけ
+    const r = await 畳みを見る(page); 良い(r, "/terms", "");
+    must(r.目次 && r.目次が開く === 広い, `/terms の目次の形が違う: ${JSON.stringify(r)}`);
+    if (!広い) await page.locator(".toc summary").click();
+    良い(await 畳みを見る(page), "/terms の目次を開いた", "");
+    await page.locator('.toc__a[href="#a8"]').click(); await page.waitForTimeout(200);
+    const 条 = await page.evaluate(() => Math.round(document.querySelector("#a8 h2").getBoundingClientRect().top));
+    must(条 >= 44 && 条 < viewport.height, `第8条へ飛んでも、見出しが見えない（y ${条}）`);
+    // /about は、どの幅でも、はじめは見出しだけ
+    await page.goto(`${NEXT_BASE}/about`); 良い(await 畳みを見る(page), "/about", "閉閉閉閉閉");
+    await page.locator(".about__sec > .fold > summary").first().click(); 良い(await 畳みを見る(page), "/about を開いた", "開閉閉閉閉");
+    return 広い ? "左の目次" : "押すと開く目次";
+  },
+});
+CASES.push({
+  name: "利用規約の目次は、幅を変えると開け閉めが替わり、JS が無くても読める",
+  path: "/terms", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    await page.setViewportSize(PCな幅); await 待つ(page, () => document.querySelector(".toc details").open, "広い幅で開く");
+    await page.setViewportSize(SP); await 待つ(page, () => !document.querySelector(".toc details").open, "狭い幅で畳む");
+    const c = await page.context().browser().newContext({ javaScriptEnabled: false, viewport: SP });
+    try {
+      const p = await c.newPage(); await p.goto(`${NEXT_BASE}/terms`);
+      const 見える = await p.locator(".about__p, .toc__a").evaluateAll((a) => a.map((e) => e.checkVisibility()));
+      must(見える.length > 30 && 見える.every(Boolean), `JS が無いと読めない所がある: ${見える.filter((x) => !x).length} / ${見える.length}`);
+      return `JS なしで ${見える.length} 段が見える`;
+    } finally { await c.close(); }
+  },
+});
 
 CASES.push({
   // ⚠ **どの言語の文書かを、⚠ ブラウザが読めること**（2026-10-10 に足した）。
