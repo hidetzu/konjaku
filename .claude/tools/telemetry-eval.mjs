@@ -264,10 +264,10 @@ export const format = (s) => {
     L.push(`  道具の呼び出し:       ${o.tool_calls}`);
     L.push(`  うち止まった:         ${o.tool_stopped}`
       + "   ⚠ PostToolUse が来なかった回。⚠ 拒否とは限らない（中断・失敗も同じ形）");
-    L.push(`  Slack で聞いた:       ${o.asked}`
+    L.push(`  道具で聞いた Turn:    ${o.asked_turns}`
       // ⚠ **Owner の作業時間ではない**（2026-09-05。Owner 指摘）。
       //   ⚠ **AI が、⚠ Owner の返答を待って止まっていた時間の合計。**
-      + (o.asked ? `   ⚠ AI が返答を待って止まっていた合計 ${fmtDur(o.waited_ms / 1000)}` : ""));
+      + (o.asked ? `   ⚠ 待ち時間の合計 ${fmtDur(o.waited_ms / 1000)}（⚠ Slack で聞いていたころの ${o.asked} 件だけ）` : ""));
     // ⚠ **分母を、⚠ 判定できた Turn にする**（⚠ 欄が無い古い行を混ぜない）
     L.push(`  本文で聞いた:         ${o.ask_inline} / ${o.ask_inline_judged} Turn`
       + (o.ask_inline_rule ? `   ⚠ 規則「${o.ask_inline_rule}」` : ""));
@@ -372,6 +372,8 @@ export const ownerOf = (events) => {
     // ⚠ **観測できたもの**
     tool_stopped: stopped,
     tool_calls: pre.size,
+    asked_turns: 道具で聞いた.size,
+    // Slack で聞いていたころ（2026-12-30 まで）の記録だけにある
     asked, waited_ms: waited,
     ask_inline: inline,
     // ⚠ **分母は「その欄を持っていた Turn」だけ**（⚠ 欄は 2026-09-05 に足した）
@@ -435,6 +437,8 @@ export const perTaskOf = (events) => {
     switch (e.event) {
       case "PreToolUse":
         if (e.tool_use_id) pre.set(e.tool_use_id, 鍵 ?? null);
+        // 端末で答えたときは OwnerAsk が残らない。聞いた時点で、手が入ったと数える。
+        if (鍵 && e.tool_name === "AskUserQuestion") 台(鍵).ask++;
         break;
       case "PostToolUse":
         if (e.tool_use_id) post.add(e.tool_use_id);
@@ -474,7 +478,7 @@ export const perTaskOf = (events) => {
     PRまで観測できた: PRまで.length,
     結べなかった_OwnerAsk: 結べない_ask,
     // ⚠ **これは「うまくいった数」ではない**（⚠ 採点しない。`docs/adr/0036`）
-    注: "手が入らなかった＝OwnerAsk・道具が止まった・本文で聞いた が 0 だった Task",
+    注: "手が入らなかった＝道具で聞いた・道具が止まった・本文で聞いた が 0 だった Task",
   };
 };
 

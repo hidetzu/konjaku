@@ -41,7 +41,7 @@ description: 今昔で「次に何を改善する価値がありそうか」を�
 | [`ui-ux-review`](../ui-ux-review/SKILL.md) | 決まった方針で、画面が成立しているか |
 | [`issue-ready`](../issue-ready/SKILL.md) | 決まった仕事が、AI に渡せる形か |
 | [`change-review`](../change-review/SKILL.md) | 出した変更が、Scope と掟に収まっているか |
-| [`context-maintainer`](../context-maintainer/SKILL.md) | 記録が実装とずれていないか |
+| [`tidy-docs`](../tidy-docs/SKILL.md) | 文書が、いまの画面とコードに合っていて、短いか |
 
 ⚠ **判断基準を写さない。**⚠ **5 秒ルール・4 幅・44×44・重なり・横あふれ・責務の重複は
 `ui-ux-review` が正本。**⚠ **ここには 1 行も書かない**（掟: 同じ問いに答える実装を 2 つ持たない）。

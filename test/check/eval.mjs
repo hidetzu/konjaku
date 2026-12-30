@@ -312,6 +312,7 @@ const E = await import(pathToFileURL(join(ROOT, TOOL)).href);
     if (o.tool_stopped !== 1) 欠け.push(`止まった道具が ${o.tool_stopped}（1 のはず）`);
     if (o.tool_calls !== 3) 欠け.push(`道具の呼び出しが ${o.tool_calls}（3 のはず）`);
 
+    if (o.asked_turns !== 1) 欠け.push(`道具で聞いた Turn が ${o.asked_turns}（1 のはず）`);
     // ⚠ 2. ⚠ **`AskUserQuestion` を使った Turn を、⚠ 本文で聞いたに数えない**
     if (o.ask_inline !== 1)
       欠け.push(`本文で聞いたが ${o.ask_inline}（1 のはず。⚠ AskUserQuestion の Turn を数えている）`);
@@ -389,13 +390,18 @@ const E = await import(pathToFileURL(join(ROOT, TOOL)).href);
         { event: "OwnerAsk", ts: "2026-09-05T14:01:00", session_id: "s", outcome: "answered", waited_ms: 20000 },
         { event: "PostToolUse", ts: "2026-09-05T14:02:00", session_id: "s", prompt_id: "p7", tool_name: "Bash", tool_use_id: "a4", pr_command: "merge" },
         { event: "Stop", ts: "2026-09-05T14:03:00", session_id: "s", prompt_id: "p7", task_id: "T7", ask_inline: false },
+        // T8: 端末で答えた（Slack の口を外したあと）。OwnerAsk は無く、道具は通っている。手は入っている。
+        { event: "UserPromptSubmit", ts: "2026-09-05T15:00:00", session_id: "s", prompt_id: "p8", task_id: "T8" },
+        { event: "PreToolUse", ts: "2026-09-05T15:01:00", session_id: "s", prompt_id: "p8", tool_name: "AskUserQuestion", tool_use_id: "a5" },
+        { event: "PostToolUse", ts: "2026-09-05T15:02:00", session_id: "s", prompt_id: "p8", tool_name: "AskUserQuestion", tool_use_id: "a5" },
+        { event: "Stop", ts: "2026-09-05T15:03:00", session_id: "s", prompt_id: "p8", task_id: "T8", ask_inline: false },
         // ⚠ session_id を持たない古い OwnerAsk。⚠ 結べない
         { event: "OwnerAsk", ts: "2026-09-01T09:00:00", outcome: "timeout", waited_ms: 180000 },
       ];
       const r = P(行);
       // ⚠ 1. ⚠ **分母は「3 つとも観測できた Task」だけ**（⚠ T5 を入れない）
-      if (r.観測できた !== 5)
-        欠け.push(`観測できた Task が ${r.観測できた}（5 のはず。⚠ 欄の無い Task を混ぜている）`);
+      if (r.観測できた !== 6)
+        欠け.push(`観測できた Task が ${r.観測できた}（6 のはず。⚠ 欄の無い Task を混ぜている）`);
       // ⚠ 2. ⚠ **手が入らなかったのは T1 だけ**
       if (r.手が入らなかった !== 1)
         欠け.push(`手が入らなかった Task が ${r.手が入らなかった}（1 のはず）`);
@@ -410,10 +416,6 @@ const E = await import(pathToFileURL(join(ROOT, TOOL)).href);
       if (採点2) 欠け.push(`Task 単位の欄が良し悪しを出している: ${[...new Set(採点2)].join("、")}`);
     }
     // ⚠ **書く側が、⚠ 結ぶのに要るものを残しているか**
-    const 素a = readFileSync(join(ROOT, ".claude/hooks/ask-slack.mjs"), "utf8")
-      .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-    if (!/session_id:\s*sid/.test(素a))
-      欠け.push("ask-slack.mjs が OwnerAsk に session_id を残していない（⚠ Task へ結べない）");
     if (!/pr_command/.test(素))
       欠け.push("telemetry.mjs が pr_command を残していない（⚠ PR まで観測できない）");
     // ⚠ **命令の字を持たない**（⚠ 判定はフックの中で終える）
@@ -423,7 +425,7 @@ const E = await import(pathToFileURL(join(ROOT, TOOL)).href);
 
   欠け.length
     ? bad(`Owner の手の出し方が壊れている: ${欠け.join(" ／ ")}`)
-    : ok("Owner の手は、⚠ 止まった道具・⚠ Slack で聞いた・⚠ 本文で聞いた だけを出し、"
+    : ok("Owner の手は、⚠ 止まった道具・⚠ 道具で聞いた・⚠ 本文で聞いた だけを出し、"
         + "⚠ 拒否とは言わず、⚠ 欄の無い行を分母に入れず、⚠ 取れないものを名乗る");
 }
 

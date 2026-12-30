@@ -258,13 +258,28 @@ const 読めなかった理由 = (e, 上限 = 300) => {
     : "理由が返っていない（⚠ stderr も stdout も終了コードも空。⚠ 走らせ方のほうを疑う）";
 };
 
+// ログインが要る、と wrangler が言っているか。言い方は版で違うので、いくつか見る。
+//   認証のサーバに届かなかっただけのときは、ログインし直しても直らないので、含めない。
+const ログインが要る = (e) => {
+  const 言ったこと = [e?.stderr, e?.stdout, e?.message].map((x) => String(x ?? "")).join("\n")
+    .split("\n").filter((t) => !/^Command failed:/.test(t.trim())).join("\n");
+  return /necessary to set a CLOUDFLARE_API_TOKEN|Not logged in|Did not login|No credentials (were )?found|auth token has expired/i.test(言ったこと)
+    && !/could not be reached/i.test(言ったこと);
+};
+const ログインの案内 = "Cloudflare へのログインが要る。`npx wrangler login` のあとに、もう一度流す";
+
 const 一度だけ叩く = (sql) => {
   const out = execFileSync("npx", ["--yes", "wrangler", "d1", "execute", DB, "--remote", "--json",
-    "--command", sql.replace(/\s+/g, " ")], { encoding: "utf8", maxBuffer: 1 << 24 });
+    "--command", sql.replace(/\s+/g, " ")],
+    // stderr を画面へ流さない。流すと、同じ理由が何度も出る（理由は、読めなかった理由() が 1 回だけ出す）。
+    { encoding: "utf8", maxBuffer: 1 << 24, stdio: ["pipe", "pipe", "pipe"] });
   // ⚠ **`--json` でも前後に飾りが混じることがある。**⚠ **`[` から後ろだけ読む。**
   const i = out.indexOf("[");
   if (i < 0) throw new Error(`wrangler の返りを読めない: ${out.slice(0, 200)}`);
-  return JSON.parse(out.slice(i))[0]?.results ?? [];
+  // results が無い返りを空の表にしない。読めなかったものが「0 件」になる。
+  const 行 = JSON.parse(out.slice(i))[0]?.results;
+  if (!Array.isArray(行)) throw new Error(`wrangler の返りに結果が無い: ${out.slice(i, i + 200)}`);
+  return 行;
 };
 
 // ⚠ **1 回だけやり直す**（2026-10-10。⚠ **5 回続けて踏んだ**）。
@@ -282,15 +297,18 @@ const やり直し = [];
 const 打つを作る = (叩く, 理由, 控え = やり直し) => (sql, 見出し = "") => {
   try { return 叩く(sql); }
   catch (e) {
-    控え.push({ 見出し, 理由: 理由(e) });
-    return 叩く(sql);   // ⚠ ここで落ちたら、呼ぶ側が「読めなかった」を出す
+    if (ログインが要る(e)) throw e;   // やり直しても通らない
+    const 答え = 叩く(sql);   // ここで落ちたら、呼ぶ側が「読めなかった」を出す
+    控え.push({ 見出し, 理由: 理由(e) });   // 通ってから控える。先に控えると、落ちた分まで「通った」になる
+    return 答え;
   }
 };
 const 打つ = 打つを作る(一度だけ叩く, (e) => 読めなかった理由(e, 120));
 
 // ⚠ **検査から呼べるようにする**（⚠ 幅の計算は、⚠ 目でしか分からないので数で固定する）。
 //   ⚠ **叩く側（wrangler）は呼ばない。**⚠ **本番の DB を検査が触らない。**
-export const __test = { 見た目の幅, 詰める, 表にする, 入口, 入口を作る, 問い, 読めなかった理由, 打つを作る };
+export const __test = { 見た目の幅, 詰める, 表にする, 入口, 入口を作る, 問い, 読めなかった理由, 打つを作る,
+  一度だけ叩く, ログインが要る, ログインの案内 };
 
 // ⚠ **直に走らせたときだけ、⚠ 実際に叩く。**
 //   ⚠ **`import` しただけで wrangler を呼ばない**（⚠ 検査が本番の DB を触りに行く）。
@@ -306,11 +324,16 @@ if (直に走らせた) {
     if (SQL_ONLY) { 束.push(`-- ${q.見出し}`, q.sql.replace(/\s+/g, " "), ""); continue; }
     束.push(q.見出し, `  ${q.説明}`, "");
     try { 束.push(表にする(打つ(q.sql, q.見出し))); }
-    catch (e) { 読めなかった++; 束.push(`  ⚠ 読めなかった: ${読めなかった理由(e)}`); }
+    catch (e) {
+      // ログインが要るのは、どの問いでも同じ。1 回だけ言って、残りは叩かない。
+      if (ログインが要る(e)) { console.log(`${ログインの案内}（数字は出していない）`); process.exit(1); }
+      読めなかった++; 束.push(`  ⚠ 読めなかった: ${読めなかった理由(e)}`);
+    }
     束.push("");
   }
   if (!SQL_ONLY) {
     // ⚠ **欠けを、⚠ 黙って通さない**（`CLAUDE.md` §1）。⚠ **出していないものより先に言う。**
+    if (読めなかった) process.exitCode = 1;
     if (読めなかった)
       束.push(`⚠ ${問い.length} 本のうち ${読めなかった} 本を読めなかった（⚠ 上の表は、その分だけ欠けている）`, "");
     // ⚠ **やり直して通った分も名乗る**（⚠ 黙ると、⚠ どれくらい起きているか分からなくなる）

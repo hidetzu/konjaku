@@ -61,8 +61,6 @@
 ### ⚠ 今昔で、外の状態を動かす口（⚠ 2026-09-04 実測）
 
 ```text
-.claude/hooks/ask-slack.mjs        chat.postMessage   ⚠ すげ替える口が無い。⚠ 走らせたら本当に投稿される
-.claude/hooks/slack-doctor.mjs     --post のときだけ  ⚠ 同上
 gh pr create / gh pr merge         GitHub            ⚠ 許可の取り方は `git.md`
 git push                           GitHub            ⚠ 同上
 wrangler deploy                    配信              ⚠ 人の許可が要る
@@ -71,7 +69,6 @@ wrangler deploy                    配信              ⚠ 人の許可が要る
 ⚠ **いま検査が実際に走らせているのは `telemetry.mjs` だけ。**
 ⚠ **`CLAUDE_PROJECT_DIR` ごと仮の場所へ向けている**（`test/check/eval.mjs`）。
 ⚠ **あれは副作用が記録だけなので、⚠ 書き先をすげ替えれば足りる。**
-⚠ **`ask-slack.mjs` は同じ形にならない。**⚠ **読むだけにしてある。**
 
 ## 増やしすぎない
 
