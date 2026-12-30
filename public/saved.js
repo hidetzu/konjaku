@@ -32,11 +32,15 @@
   function load(store) {
     try {
       const raw = store.getItem(KEY);
-      if (raw === null) return { ok: true, list: [] };
+      if (raw === null) return { ok: true, list: [], 読めない行: [] };
       const v = JSON.parse(raw);
       if (!Array.isArray(v)) return { ok: false, list: [] };
-      // ⚠ **座標が無いものは捨てる。**⚠ 戻れない記録を一覧に出さない。
-      return { ok: true, list: v.filter((r) => r && isFinite(r.lon) && isFinite(r.lat)) };
+      // ⚠ **座標が無いものは一覧に出さない。**⚠ 戻れない記録だから。
+      //   ただし端末からは消さない（読めない行 として返し、update が書き戻す）。
+      //   1 件も読めなければ「無い」ではなく「読めない」。
+      const 読める = (r) => r && isFinite(r.lon) && isFinite(r.lat);
+      const list = v.filter(読める), 読めない行 = v.filter((r) => !読める(r));
+      return { ok: !読めない行.length || list.length > 0, list, 読めない行 };
     } catch {
       return { ok: false, list: [] };
     }
@@ -55,7 +59,7 @@
     const r = load(store);
     if (!r.ok) return { ok: false, list: null };
     const list = 変える(r.list);
-    return { ok: list === r.list || save(store, list), list };
+    return { ok: list === r.list || save(store, [...list, ...r.読めない行]), list };
   }
 
   // いまの地点に一致する記録。⚠ **無ければ null。**

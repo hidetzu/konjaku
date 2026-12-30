@@ -12,7 +12,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
-import { ROOT, ok, bad, head } from "./lib.mjs";
+import { ROOT, ok, bad, head, BLOCK_COMMENT, LINE_COMMENT } from "./lib.mjs";
 
 head("保存した場所");
 
@@ -44,12 +44,33 @@ const S = 器.KonjakuSaved;
   const 二度目 = S.update(普通, 足す);
   const 読めない = [置き場("{"), 置き場('{"a":1}'), 置き場(JSON.stringify([a]), { 読む: true })];
   const 前 = 読めない.map((s) => s.字), r2 = 読めない.map((s) => S.update(s, 足す));
+  const まだ無い = 置き場(null); S.update(まだ無い, 足す);
   const 満杯 = 置き場(JSON.stringify([a]), { 書く: true }), r3 = S.update(満杯, 足す);
   r1.ok && JSON.parse(普通.字).length === 2 && 二度目.ok && 普通.書いた === 1
+    && まだ無い.字 && JSON.parse(まだ無い.字).length === 1
     && r2.every((r) => !r.ok && r.list === null) && 読めない.every((s, i) => s.字 === 前[i] && !s.書いた)
     && !r3.ok && JSON.parse(満杯.字).length === 1
     ? ok("控えは、書く直前に読み直して変える（読めない 3 通りでは書かない・変わらなければ書かない・書けなければ失敗を返す）")
     : bad(`控えの変え方が違う（${JSON.stringify([r1, 二度目, r2, r3, 普通.書いた, 読めない.map((s) => s.字)])}）`);
+}
+
+{
+  // ---- 控えに書く口は 1 つだけ（読めたかを見てから書く update） ----
+  const 素 = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+  const 全 = readdirSync(join(ROOT, "public")).filter((f) => /\.(js|html)$/.test(f));
+  const 悪い = [];
+  const 本体 = 素("saved.js");
+  if ((本体.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) 悪い.push("saved.js に、置き場を触る所が 2 つ以上ある");
+  if ((本体.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.ok\) return[\s\S]*?\bsave\(/.test(本体))
+    悪い.push("saved.js の save を、update の外で呼んでいる");
+  for (const f of 全.filter((f) => f !== "saved.js")) {
+    const 字 = 素(f);
+    if (/\b(KonjakuSaved|S)\.save\(/.test(字)) 悪い.push(`${f} が save を直に呼ぶ`);
+    if (/konjaku-next-saved/.test(字) || /(setItem|removeItem)\(\s*(KonjakuSaved|S)\.KEY/.test(字)) 悪い.push(`${f} が控えの鍵を直に触る`);
+    if (/localStorage\.clear\(/.test(字)) 悪い.push(`${f} が置き場を丸ごと消す`);
+  }
+  悪い.length ? bad(`壊れた控えを上書きしうる口がある: ${悪い.join(" ／ ")}`)
+    : ok(`控えに書く口は saved.js の update 1 つだけ（${全.length} ファイル。読めなければ書かない）`);
 }
 
 {

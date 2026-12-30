@@ -3099,7 +3099,7 @@ for (const [名, 見る, opts] of [
     await L.waitForFunction(() => window.渡した.length || !document.querySelector("#listItems li"));
     const r = await 一覧(L);
     must(!(await L.evaluate(() => window.渡した.length)), "読めないのに、リンクを渡した");
-    must(/読み出せません/.test(r.空の字) && r.空 && !r.入口 && !r.板, `読めないことを言っていない: ${JSON.stringify(r)}`);
+    must(r.空の字 === "この端末に保存した場所を、読めませんでした" && r.空 && !r.入口 && !r.板, `読めないことを言っていない: ${JSON.stringify(r)}`);
     must(await 生(L) === "読めない控え", "一覧の画面が控えを書き換えた");
     // 読めるようになったら戻り、0 件の字も元どおり
     await 置く(B, [点にする("浦安")]);
@@ -3252,15 +3252,31 @@ for (const [名, 見る, opts] of [
     await 言うはず(A, { 字: "", 印: "★ 保存ずみ" }, "もう一度戻した");
     // 外せなかったら、印は保存ずみのまま
     await 書けなくする(A); await A.locator("#save").click();
-    await 言うはず(A, { 字: "", 印: "★ 保存ずみ" }, "外せない");
+    await 言うはず(A, { 字: "この端末から外せませんでした", 口: "", 印: "★ 保存ずみ" }, "外せない");
+    await 書けるようにする(A); await A.locator("#save").click();
+    await 言うはず(A, 外した字, "書けるようになって、外し直した");
     return "☆ のまま・数えない・書けるようになれば保存できる";
   }],
-  ["控えが読めないときは、保存したとも、できなかったとも言わない", async ({ 地図, 生 }) => {
-    const A = await 地図("豊洲");
+  ["控えが壊れて読めないとき、地図はそう言い、書かない。読めるようになれば消える", async ({ 地図, 開く, 生 }) => {
+    const 読めない字 = { 字: "この端末に保存した場所を、読めませんでした", 口: "" };
+    const A = await 地図("豊洲"), B = await 開く("/about");
+    const 置く = (字) => B.evaluate(([k, v]) => localStorage.setItem(k, v), [控えの鍵, 字]);
     await A.locator("#save").click();
-    await 言うはず(A, { 字: "", 口: "", 印: "☆ あとで読む" }, "読めない");
+    await 言うはず(A, { ...読めない字, 印: "☆ あとで読む" }, "開いたときから壊れている");
     must(await 生(A) === "{" && 保存の数(A) === 0, "読めない控えを書き換えたか、数えた");
-    return "何も言わず、書かない（言う字はまだ決まっていない）";
+    await 置く(三件); await 待つ(A, () => !document.getElementById("did").textContent, "読めるようになったら、1 行が消えること");
+    // 保存ずみの印が出たあとで壊れた。印は変えない（端末の中が変わっていない）
+    await 言うはず(A, { 印: "★ 保存ずみ" }, "読めるようになった");
+    await 置く("{"); await A.locator("#save").click();
+    await 言うはず(A, { ...読めない字, 印: "★ 保存ずみ" }, "外そうとしたら壊れていた");
+    // 戻すときに壊れていたら、控えは持ったまま。直れば戻せる
+    await 置く(三件); await 待つ(A, () => !document.getElementById("did").textContent, "1 行が消えること");
+    await A.locator("#save").click(); const 外した = await 生(A);
+    await 置く("{"); await A.locator("#did button").click();
+    await 言うはず(A, { ...読めない字, 口: "元に戻す", 印: "☆ あとで読む" }, "戻そうとしたら壊れていた");
+    must(await 生(A) === "{", "壊れた控えに書いた");
+    must(外した !== 三件 && 保存の数(A) === 0, "外れていないか、数えた");
+    return "足す・外す・戻すの 3 とおりで、書かずに言う";
   }, { 控え: "{" }],
   ["1 行は、場所が変わるか、ほかのタブで印が変わったら消える", async ({ 地図, 印を待つ, 押す }) => {
     const A = await 地図("豊洲"), B = await 地図("豊洲");
@@ -3315,6 +3331,53 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
     must(!出た.some(Boolean), 出た.filter(Boolean).join(" ／ "));
     return "押す前・保存した・外したの 3 とおり";
   },
+});
+
+// ---- 壊れた控えに、どの画面からも書かない ----
+//   座標が 1 つも読めない控えも「0 件」ではない。一部だけ読めないときは、読めない行を残したまま足す。
+for (const [名, 壊れ] of [["途中で切れた字", '[{"lat":35.65'], ["一覧でない", '{"a":1}'], ["中身が無い", "null"], ["空の字", ""],
+  ["座標が 1 つも無い", '[{"name":"昔の場所"}]']]) CASES.push({
+  name: `壊れた控えに、どの画面も書かず、「無い」と言わない（${名}）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く, 地図, 生 }) => {
+    const 字 = "この端末に保存した場所を、読めませんでした";
+    const そのまま = async (t, 何) => must(await 生(t) === 壊れ, `${何}が、壊れた控えを書き換えた: ${await 生(t)}`);
+    const A = await 地図("豊洲");
+    await A.locator("#save").click(); await 言うはず(A, { 字 }, "地図"); await そのまま(A, "地図");
+    let 預けた = 0;
+    const L = await 開く("/saved"); L.on("request", (q) => { if (/\/api\/handoff/.test(q.url())) 預けた++; });
+    const 見る = () => L.evaluate(() => ({ 字: document.querySelector(".list__emptyH").textContent,
+      添え: document.querySelector(".list__emptyP").checkVisibility(), 件: document.getElementById("listN").textContent,
+      渡す口: document.getElementById("crossDev").checkVisibility() || document.getElementById("code").checkVisibility() }));
+    const l = await 見る();
+    must(l.字 === 字 && !l.添え && l.件 === "" && !l.渡す口, `一覧の言い方が違う: ${JSON.stringify(l)}`);
+    // 隠れている口も、直に押して、預けも書きもしないこと
+    await L.evaluate(() => { for (const id of ["crossDev", "handOut", "handCopy"]) document.getElementById(id).click(); });
+    await L.waitForTimeout(300);
+    must(!預けた && !(await 見る()).渡す口, "読めないのに、渡す口が動いた"); await そのまま(L, "一覧");
+    const 荷 = "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url");
+    const T = await 開く("/take#" + 荷);
+    await T.locator("#recvGot").waitFor({ state: "visible" });
+    must(await T.locator("#gotTitle").textContent() === "この端末には残せませんでした"
+      && await T.locator("#gotBody").textContent() === 字, `受け取り口の理由が違う: ${await T.locator("#gotBody").textContent()}`);
+    await そのまま(T, "受け取り口");
+    const D = await 開く(`/deep?${TOYOSU}`); await waitAnswer(D); await そのまま(D, "読み物");
+    return "地図・一覧・受け取り口・読み物の 4 つとも、元の字のまま";
+  }, { 控え: 壊れ }),
+});
+CASES.push({
+  name: "一部だけ読めない控えは、読めない行を残したまま、足して外せる", path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く, 地図, 押す, 読む }) => {
+    const 行 = { name: "座標の無い場所" };
+    const A = await 地図("豊洲");
+    const 残る = async (数, 何) => {
+      const 今 = await 読む(A);
+      must(今.length === 数 && 今.filter((r) => JSON.stringify(r) === JSON.stringify(行)).length === 1, `${何}: ${JSON.stringify(今)}`);
+    };
+    await 押す(A); await 残る(3, "足した"); await 押す(A); await 残る(2, "外した");
+    const L = await 開く("/saved");
+    must(await L.locator("#listItems li").count() === 1 && await L.locator("#listN").textContent() === "1 件", "戻れない行を並べたか、数えた");
+    return "一覧は 1 件・端末には 2 行";
+  }, { 控え: JSON.stringify([点にする("浦安"), { name: "座標の無い場所" }]) }),
 });
 
 // ---- 「くわしく →」1 回で、同じ場所の読み物へ ----

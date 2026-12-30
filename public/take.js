@@ -64,14 +64,15 @@
     again.hidden = true;
     言う(null);
     let r = null;
-    const 置けた = !!store && S.update(store, (いま) => (r = S.merge(いま, list)).list).ok;
+    const 結果 = store ? S.update(store, (いま) => (r = S.merge(いま, list)).list) : null;
     URLを掃除();
 
-    if (!置けた) {
+    if (!結果?.ok) {
       got.hidden = false;
       gotTitle.textContent = "この端末には残せませんでした";
-      gotBody.textContent =
-        "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。";
+      // 前の控えが壊れていて足せなかったのか、置き場が使えないのかを分ける
+      gotBody.textContent = 結果 && !結果.list ? KonjakuAnswer.SAVE.読めない
+        : "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。";
       form.hidden = true;
       lead.hidden = true;
       hint.textContent = "";
