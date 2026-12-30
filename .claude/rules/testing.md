@@ -66,10 +66,6 @@ git push                           GitHub            ⚠ 同上
 wrangler deploy                    配信              ⚠ 人の許可が要る
 ```
 
-⚠ **いま検査が実際に走らせているのは `telemetry.mjs` だけ。**
-⚠ **`CLAUDE_PROJECT_DIR` ごと仮の場所へ向けている**（`test/check/eval.mjs`）。
-⚠ **あれは副作用が記録だけなので、⚠ 書き先をすげ替えれば足りる。**
-
 ## 増やしすぎない
 
 - MUST NOT: ⚠ **実装の手順だけを固定する検査を、大量に足さない。**

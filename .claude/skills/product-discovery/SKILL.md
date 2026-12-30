@@ -229,38 +229,7 @@ Product Vision を変える            β / v1 の Scope を変える
 
 ---
 
-## 8. Telemetry / Eval の扱い（⚠ **いちばん取り違えやすい**）
-
-`main` には AI Task の計測と集計がある。
-
-```
-.claude/hooks/telemetry.mjs        観測して残す
-.claude/tools/telemetry-eval.mjs   種別ごとに並べて比べる
-```
-
-⚠ **これは「利用者がプロダクトに何を求めているか」のデータではない。**
-⚠ **測っているのは、⚠ こちらの開発作業。**
-
-```text
-Task の所要時間 ／ Turn 数 ／ Session 数 ／ task_type
-        ↓
-⚠ 「この機能は利用者に重要」        ⚠ 言えない
-⚠ 「この UX は悪い」                ⚠ 言えない
-⚠ 「この改善を優先すべき」          ⚠ 言えない
-```
-
-⚠ **使ってよいのは、⚠ AI Workflow 側を見るときだけ。**
-
-```text
-⚠ この種類の作業は、⚠ 摩擦が大きそう      → Inferred（⚠ Observed ではない）
-⚠ 人の判断がここに集まっていそう          → Inferred
-```
-
-⚠ **`grouping` / `task_type` / `task_type_source` は推定値**。
-⚠ **`result` は常に `unknown`。**⚠ **良し悪しは測っていない**。
-⚠ **Discovery 側で、⚠ 勝手に成功・失敗へ読み替えない。**
-
-### ⚠ Discovery の中心になる証拠
+## 8. Discovery の中心になる証拠
 
 ```text
 いまの実画面 ／ いまの仕様（docs/SPEC.md） ／ Product Goal
@@ -269,7 +238,6 @@ Issue として報告された困りごと
 ```
 
 ⚠ **`/t` の計測（`tick` / `health`）は利用者側の匿名イベント**。
-⚠ **AI Task の計測とは別もの。**⚠ **どちらの話をしているかを、⚠ 毎回名乗る。**
 
 ---
 
@@ -347,7 +315,7 @@ Discovery → Owner が方向を選ぶ → 必要なら Experiment → 方向が
 自動で GitHub Issue を作る          自動で ready-for-ai を付ける
 自動で優先順位を確定する            自動で Product Code を変える
 Prototype を本番へ出す              Product Vision を変える
-架空の利用者を実調査として扱う      AI Task Eval を Product Value Score に変える
+架空の利用者を実調査として扱う
 総合スコアを作る                    新しい仕組み・依存ライブラリを足す
 ```
 
