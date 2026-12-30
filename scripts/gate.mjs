@@ -199,22 +199,17 @@ if (直に走らせた) {
   if (窓.誤り) { 書く(`⚠ ${窓.誤り}`); process.exit(1); }
   if (SQL_ONLY) { 書く(SQL.replace(/\s+/g, " ")); process.exit(0); }
 
-  const { execFileSync } = await import("node:child_process");
-  // ⚠ **叩き方と、⚠ やり直しは stats.mjs が持つ。**⚠ **ここで組み立て直さない**（掟 6）。
-  const 叩く = (sql) => {
-    const out = execFileSync("npx", ["--yes", "wrangler", "d1", "execute", "konjaku",
-      "--remote", "--json", "--command", sql.replace(/\s+/g, " ")],
-      { encoding: "utf8", maxBuffer: 1 << 24 });
-    const i = out.indexOf("[");
-    if (i < 0) throw new Error(`wrangler の返りを読めない: ${out.slice(0, 200)}`);
-    return JSON.parse(out.slice(i))[0]?.results ?? [];
-  };
+  // 叩き方も、やり直しも、stats.mjs が持つ。ここで組み立て直さない。
   const やり直し = [];
-  const 打つ = __test.打つを作る(叩く, (e) => __test.読めなかった理由(e, 120), やり直し);
+  const 打つ = __test.打つを作る(__test.一度だけ叩く, (e) => __test.読めなかった理由(e, 120), やり直し);
 
   let r;
   try { r = 打つ(SQL, "成長と健康")[0]; }
-  catch (e) { 書く(`⚠ 読めなかった: ${__test.読めなかった理由(e)}`); process.exit(1); }
+  catch (e) {
+    書く(__test.ログインが要る(e) ? `${__test.ログインの案内}（数字は出していない）`
+      : `⚠ 読めなかった: ${__test.読めなかった理由(e)}`);
+    process.exit(1);
+  }
 
   書く(`成長と健康（全期間 ／ ${new Date().toISOString().slice(0, 10)} 時点）\n`);
 
