@@ -58,7 +58,7 @@
   <!-- 名乗り。何のサイトかを、画面のどこにも書いていなかった。
        同じ問題を β 版が実測で踏んで、同じ形で解いている。 -->
 <header class="brand">
-  <div class="brand__inner">
+  <div class="brand__inner page">
     <a class="brand__name" href="./">
       <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
       <span class="brand__words"><span class="brand__title">今昔</span><span class="brand__tag">この土地は、昔なんだったのか？</span></span>
@@ -256,6 +256,18 @@
       <path d="M3 7c3-2.5 6 2.5 9 0s6 2.5 9 0M3 12.5c3-2.5 6 2.5 9 0s6 2.5 9 0M3 18c3-2.5 6 2.5 9 0s6 2.5 9 0"/>
     </svg>
     <span>成り立ち</span>
+  </button>
+  <button class="tabs__item" type="button" data-mode="meiji" aria-pressed="false">
+    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 8a8.5 8.5 0 1 1-.5 6"/><path d="M4 3.5V8h4.5M12 7.5V12l3 2"/>
+    </svg>
+    <span>明治期</span>
+  </button>
+  <button class="tabs__item" type="button" data-mode="photo" aria-pressed="false">
+    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+      <path d="M3 7.5h4.5L9 5h6l1.5 2.5H21V19H3z"/><circle cx="12" cy="13" r="3.5"/>
+    </svg>
+    <span>写真</span>
   </button>
   </div>
 </div>

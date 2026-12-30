@@ -2,10 +2,9 @@
    色・44px・余白の段は theme.css / brand.css から借りる。ここで持ち直さない。 */
 /* 上余白は、名乗りの帯のぶんだけ。読み物としての余白は、入口のあとに取る
    （実測 2026-09-02: 1.5rem あると、地図へ行く道が最初の画面から 24px 出た）。 */
-.about{max-width:38rem; margin:0 auto;
-  padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row)) var(--pad-md) 6rem}
+.about{padding-block:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row)) 6rem}
 @media (min-width:700px){
-  .about{padding:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) var(--pad-md) 8rem}
+  .about{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) 8rem}
 }
 
 .about__h{margin:0 0 var(--gap-block); font-size:1.375rem; color:var(--ink)}
@@ -107,7 +106,6 @@
   font-size:var(--text-sm); font-weight:700; color:var(--ink); text-decoration:none;
 }
 .fold__s::-webkit-details-marker{display:none}
-.fold__s > .about__h2{margin:0}
 summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
 .fold[open] > summary.fold__s::after{content:"\2212"}
 .fold__s:hover{color:var(--action)}
@@ -119,7 +117,7 @@ summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
 /* 畳む節は、行の線が節の線を兼ねる。 */
 .about__sec:has(> .fold:first-child){margin:0; padding:0; border:0}
 
-/* 目次。狭い幅では、利用規約だけが、押すと開く形で持つ（プライバシーポリシーは、畳んだ見出しが目次になる）。 */
+/* 目次（利用規約）。狭い幅では、押すと開く。 */
 .toc__l{margin:0; padding:0; list-style:none}
 .toc__a{
   display:flex; align-items:center; min-height:var(--tap); padding:var(--gap-sub) 0;
@@ -128,11 +126,6 @@ summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
 .toc__a:hover{text-decoration:underline}
 .toc__a:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
 .toc{margin:0 0 var(--gap-block)}
-.about__more{margin:var(--gap-block) 0 0; font-size:1.125rem; color:var(--ink)}
-.about__sumH{margin:0 0 var(--gap-sub); font-size:var(--text-sm); color:var(--ink)}
-@media (max-width:67.99rem){
-  .toc:has(a[href="#six"]){display:none}
-}
 /* 広い幅。本文の柱は上の帯と同じ位置のまま、目次を左の空きに置く。全文を開いたままにする。
    幅は 柱 38rem ＋ 左右に（目次 13rem ＋ 間 2rem）。fold.js と同じ数。 */
 @media (min-width:68rem){
@@ -145,8 +138,6 @@ summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
   .toc + .about__p,.toc + .about__lead{margin-top:var(--gap-block)}
   .toc .fold__s{font-size:var(--text-xs); color:var(--ink-2); padding-bottom:var(--gap-row)}
   .toc__a{padding-left:var(--pad-sm); border-left:2px solid var(--line); font-size:var(--text-xs); color:var(--ink-2)}
-  .about--toc .about__sec:has(> .fold){margin:0 0 var(--gap-block); padding-top:var(--gap-block); border-top:1px solid var(--line)}
-  .about--toc .fold__s > .about__h2{margin:0 0 var(--gap-row)}
 }
 
 /* 冒頭の要約。読み物の先頭で、要点だけを先に渡す（privacy）。
