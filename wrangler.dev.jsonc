@@ -1,0 +1,22 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// 試しの版（konjaku-dev）の設定。本番は wrangler.jsonc。出すのは .github/workflows/dev.yml だけ。
+	// D1 と cron は書かない。だから計測は残らず、合言葉の共有は動かない。
+	// scripts/build-dev.mjs が、ここに書いた形と 1 つでも違えば止める。
+	"name": "konjaku-dev",
+	"compatibility_date": "2026-08-11",
+	"main": "./.dev-site/worker.js",
+	"workers_dev": true,
+	"preview_urls": false,
+	"assets": {
+		"directory": "./.dev-site/public",
+		"not_found_handling": "404-page"
+	},
+	"observability": {
+		"enabled": true,
+		"logs": {
+			"enabled": true,
+			"invocation_logs": false
+		}
+	}
+}

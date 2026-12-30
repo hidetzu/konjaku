@@ -1,0 +1,121 @@
+name: dev
+
+# 試しの版（konjaku-dev）を出す。人が押したときだけ動く。本番を出すのは check.yml。
+#
+# 押すときは、Branch を main のままにして、見たい枝の名を欄に書く。
+# 手順、設定、道具は、いつも main の物。枝から取るのは、配るファイルだけ（scripts/build-dev.mjs）。
+#
+# Cloudflare の鍵は本番と同じ物で、本番も書き換えられる。だから、鍵を持つ段では、枝のコードを動かさない。
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "試しに出す枝の名（このリポジトリに在る枝だけ）"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev
+  cancel-in-progress: false
+
+jobs:
+  pick:
+    name: 枝を確かめる
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.find.outputs.sha }}
+    steps:
+      - name: main の手順で動いているか
+        env:
+          RUN_REF: ${{ github.ref }}
+        run: |
+          if [ "$RUN_REF" != "refs/heads/main" ]; then
+            echo "::error::Branch は main のままにして、出したい枝の名は欄に書く（いまは $RUN_REF）"
+            exit 1
+          fi
+      - name: このリポジトリに在る枝か
+        id: find
+        env:
+          BRANCH: ${{ inputs.branch }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$ ]] || [[ "$BRANCH" == *..* || "$BRANCH" == refs/* ]]; then
+            echo "::error::枝の名として読めない"
+            exit 1
+          fi
+          heads=$(git ls-remote --heads "$REPO_URL" "refs/heads/$BRANCH")
+          sha=$(awk -v ref="refs/heads/$BRANCH" '$2 == ref { print $1 }' <<< "$heads")
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::このリポジトリに、その名の枝が無い"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "試しの版にする枝: $BRANCH（$sha）" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # 枝のコードを動かすのは、ここだけ。鍵は渡さない
+  check:
+    name: 枝の静的検査（鍵なし）
+    needs: pick
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.pick.outputs.sha }}
+          path: branch
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node test/check.mjs
+        working-directory: branch
+
+  deploy-dev:
+    name: 試しの版を出す（konjaku-dev）
+    needs: [pick, check]
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.pick.outputs.sha }}
+          path: branch
+          persist-credentials: false
+      - name: 配る物を作る（設定が決めた形でなければ、ここで止まる）
+        env:
+          SHA: ${{ needs.pick.outputs.sha }}
+        run: node scripts/build-dev.mjs --from=branch --sha="$SHA"
+      # 版は check.yml の 1 か所で決める。鍵を渡す前に、道具だけを取っておく
+      - name: wrangler を用意する
+        id: tool
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^  WRANGLER_VERSION: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' .github/workflows/check.yml)
+          test -n "$version"
+          npx --yes "wrangler@$version" --version
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: 出す（konjaku-dev）
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_VERSION: ${{ steps.tool.outputs.version }}
+        run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --config wrangler.dev.jsonc --name konjaku-dev

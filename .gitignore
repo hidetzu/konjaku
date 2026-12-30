@@ -9,6 +9,8 @@ node_modules
 
 # wrangler
 .wrangler/
+# 試しの版で配る物。scripts/build-dev.mjs が作る
+.dev-site/
 # ⚠ 秘密は wrangler.jsonc の vars に書かず、Cloudflare Secrets / GitHub Actions Secrets へ。
 #   ここは「間違って置いてしまったとき」の網。
 .dev.vars
