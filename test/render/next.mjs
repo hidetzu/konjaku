@@ -1649,7 +1649,7 @@ CASES.push({
     await waitAnswer(page); await waitEras(page);
     await 待つ(page, () => !document.getElementById("save").hidden && !document.getElementById("share").hidden, "3 つのボタン");
     const 出 = [];
-    for (const [幅, 高, 倍, 段] of [[1440, 950, 1, 1], [1024, 768, 1, 1], [1023, 768, 1, 1], [700, 900, 1, 1], [1280, 360, 1, 1], [844, 390, 1, 1], [1280, 800, 2, 2], [700, 900, 2, 2], [844, 390, 2, 2]]) {
+    for (const [幅, 高, 倍, 段] of [[1440, 950, 1, 1], [1024, 768, 1, 1], [1023, 768, 1, 1], [700, 900, 1, 1], [1280, 360, 1, 1], [844, 390, 1, 1], [1280, 800, 2, 2], [700, 900, 2, 2], [844, 390, 2, 1]]) {
       const 名 = `${幅}×${高}・字 ${倍 * 100}%`;
       await page.setViewportSize({ width: 幅, height: 高 });
       await page.evaluate((倍) => { document.documentElement.style.fontSize = `${倍 * 100}%`; }, 倍);
@@ -1678,7 +1678,7 @@ CASES.push({
         must(!r.悪い.length && r.横 <= 0, `${名}・${見}: 押せないか、切れる: ${JSON.stringify(r)}`);
         must(r.所.every((y) => y === r.下) && r.すき間 >= 8, `${名}・${見}: 板の下に留まらないか、中身とくっつく: ${JSON.stringify(r)}`);
         must(r.見える >= Math.floor(r.一行), `${名}・${見}: 答えが 1 行も見えない: ${JSON.stringify(r)}`);
-        must(r.段 === 段 && r.行数 <= 2 && (段 > 1 || Math.max(...r.幅) - Math.min(...r.幅) <= 1), `${名}・${見}: 同じ幅の 1 列（入らないときは 2 段）でない: ${JSON.stringify(r)}`);
+        must(r.段 === 段 && r.行数 <= 2 && (倍 > 1 || Math.max(...r.幅) - Math.min(...r.幅) <= 1), `${名}・${見}: 同じ幅の 1 列（字が大きいときは、幅が違うか 2 段）でない: ${JSON.stringify(r)}`);
       }
       出.push(`${名}: ${段} 段`);
     }
@@ -1690,7 +1690,57 @@ CASES.push({
     // 境目や色の一覧は、保存より遅れて届くことがある。中身が伸びても、1 行は動かない（前は、画面の外へ押し下げられた）
     await page.evaluate(() => { document.querySelector(".head").insertAdjacentHTML("afterend", '<p style="height:60rem"></p>'); });
     must(JSON.stringify(await page.locator("#did").boundingBox()) === JSON.stringify(一行), "中身が遅れて伸びると、保存した直後の 1 行が動く");
+    // 字が大きくて 1 行が折れても、ボタンは切れず、幅も変わらない
+    await page.locator("#save").click(); await waitForWrite(page);
+    await page.setViewportSize({ width: 700, height: 900 }); await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const buttons = () => page.evaluate(() => ["save", "deepLink", "share"].map((id) => { const b = document.getElementById(id); return { width: b.getBoundingClientRect().width, cut: b.scrollWidth > b.clientWidth + 1 }; }));
+    const after = await buttons();
+    must(/外しました.*元に戻す/.test(await page.locator("#did").innerText().then((t) => t.replace(/\s/g, ""))), "外した直後の 1 行が出ていない（この検査が何も見ていない）");
+    await page.evaluate(() => document.getElementById("did").replaceChildren());
+    must(!after.some((b) => b.cut) && JSON.stringify(after) === JSON.stringify(await buttons()), `外した直後の 1 行で、ボタンが切れるか、幅が変わる: ${JSON.stringify(after)}`);
     return 出.join(" ／ ");
+  },
+});
+
+// 低くて、字も大きい横の画面。ブラウザの字の設定では @media の rem も変わるので、html の字だけを替える上の検査では見えない。
+for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1], [740, 360, 24, 1], [1280, 360, 24, 1], [1280, 360, 20, 1], [844, 390, 16, 2]]) CASES.push({
+  name: `背の低い横の画面で字を大きくしても、初めから答えが見え、保存して外した直後も答えとボタンが切れない（${width}×${height}・${scale > 1 ? "字 200%" : `ブラウザの字 ${font}px`}）`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width, height },
+  async check(page) {
+    if (scale > 1) await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
+    else {
+      await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: font, fixed: Math.round(font * 0.8125) } });
+      await page.reload();
+    }
+    must(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)) === font * scale, "字が大きくなっていない");
+    await waitAnswer(page); await waitEras(page);
+    await 待つ(page, () => !document.getElementById("save").hidden && !document.getElementById("share").hidden, "3 つのボタン");
+    const seen = [];
+    const look = async (label) => {
+      const r = await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect(), stack = document.querySelector(".stack"), row = document.querySelector(".act__row"), gloss = document.getElementById("gloss"), did = document.getElementById("did");
+        const range = document.createRange(); range.selectNodeContents(gloss);
+        const line = range.getClientRects()[0], bad = [];
+        for (const b of [...["save", "deepLink", "share"].map((id) => document.getElementById(id)), ...did.querySelectorAll("button")]) {
+          const q = box(b), hit = (x, y) => b.contains(document.elementFromPoint(x, y)), mid = q.left + q.width / 2;
+          if (q.height < 44 || q.width < 44 || q.bottom > innerHeight || b.scrollWidth > b.clientWidth + 1 || !hit(mid, q.top + 3) || !hit(mid, q.bottom - 3)) bad.push([b.textContent.trim(), q.top, q.bottom]);
+        }
+        return { bad, scrolled: stack.scrollTop, line: line.height, shown: Math.min(line.bottom, box(row).top) - Math.max(line.top, box(stack).top), did: did.textContent, didWide: did.scrollWidth - did.clientWidth };
+      });
+      must(!r.bad.length && r.didWide <= 0, `${label}: 押せないか、切れる: ${JSON.stringify(r)}`);
+      must(r.scrolled === 0 && r.shown >= r.line * 0.9, `${label}: 送らないと、答えの 1 行めが見えない: ${JSON.stringify(r)}`);
+      seen.push(`${label} ${Math.round(r.shown)}/${Math.round(r.line)}`);
+      return r;
+    };
+    for (const [mode, name] of [["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"], ["map", "地図"]]) { await 席を押す(page, mode, name); await page.waitForTimeout(300); await look(name); }
+    for (const [label, word] of [["保存した", /保存しました/], ["外した", /外しました.*元に戻す/]]) {
+      await page.locator("#save").click(); await waitForWrite(page);
+      must(word.test((await look(label)).did), `${label}直後の 1 行が出ていない（この検査が何も見ていない）`);
+    }
+    // 字の幅は端末の字の種類で変わる。1 割広い字でも、同じように見える
+    await page.evaluate(() => { for (const e of document.querySelectorAll(".act__row *")) e.style.letterSpacing = ".1em"; });
+    await look("外した・1 割広い字");
+    return seen.join(" ／ ");
   },
 });
 
@@ -8940,6 +8990,30 @@ for (const [名, ll, 手] of [
       await 移る(page); await 年代になる(page, 初.並[1], "その年代が無い所で、残る中のいちばん古い年代にならない");
       must((await いま(page)).言 === "空中写真 1945–50（米軍撮影）", "替わった年代を、読み上げで言っていない");
       return `${言う[0]} → 場所を替えても ${三} → 無い所では ${初.並[1]}`;
+    },
+  });
+  CASES.push({
+    name: "広い幅の「写真」: 地図を動かしても、選んだ年代の写真のまま",
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
+    // どの場所にも、どの年代も在ることにする。変わったら、写真が無いからではない
+    setup: (page) => page.route(写真か, (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") })),
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await 席を押す(page, "photo", "写真");
+      const era = (await いま(page)).並[2], href = () => page.evaluate(() => document.getElementById("deepLink").href);
+      await page.locator(`#eras .era[data-era="${era}"]`).click(); await 年代になる(page, era, "押した年代にならない");
+      const before = await href(), shown = [];
+      for (const [dx, dy] of [[-260, 0], [0, 180]]) {
+        const from = await href();
+        await page.evaluate(() => { for (const b of document.querySelectorAll("#eras .era")) b.dataset.前 = "1"; });
+        await page.mouse.move(900, 450); await page.mouse.down(); await page.mouse.move(900 + dx, 450 + dy, { steps: 8 }); await page.mouse.up();
+        await page.waitForFunction((h) => document.getElementById("deepLink").href !== h, from, { timeout: 15000 }).catch(() => { throw new Error("地図を動かしても、場所が変わらない（この検査が何も見ていない）"); });
+        await 答えが追いつく(page); await 年代になる(page, era, "地図を動かしたら、年代が変わった");
+        const r = await いま(page);
+        must(r.押 === era && r.絵 === era && (await 地図の状態(page)).見る === "photo", `動かしたあと、ほかの年代が混じる: ${JSON.stringify(r)}`);
+        shown.push(era);
+      }
+      must(await href() !== before, "場所が変わっていない");
+      return `${shown.join(" → ")}`;
     },
   });
   for (const [名, 答え, 席, 見る, 読めず] of [

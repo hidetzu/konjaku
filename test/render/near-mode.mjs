@@ -179,6 +179,31 @@ for (const [名, 幅, 高] of [["スマホ", 390, 664], ["字の大きい小さ�
   return 見た.join(" ／ ");
 }, { viewport: { width: 幅, height: 高 } });
 
+// 広い幅は、板の下に 3 つのボタンを留めている。その陰に在る行を選んだら、ボタンの上まで送る。背の低い画面で送るのは、板の外の器。
+for (const [width, height, scale] of [[844, 390, 1], [1280, 360, 1], [1280, 600, 1.5]])
+足す(`印を押すと、ボタンの陰に在った行が、3 つのボタンの上に出る（${width}×${height}${scale > 1 ? "・字 150%" : ""}）`, "富岡", async (page) => {
+  if (scale > 1) await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
+  await 答え待ち(page); await 境目を渡す(page, [80, 40]); await 動かす(page, "東陽"); await 動かす(page, "富岡"); await 近くへ(page);
+  await 待つ(page, () => document.querySelector(".near-dot--border") && / 90m/.test(document.querySelector(".near-list__item:has(.near-list__mark--border)")?.textContent), "渡した境目の行");
+  await page.waitForTimeout(500);
+  const measure = () => page.evaluate(() => {
+    const row = document.querySelector(".near-list__item:has(.near-list__mark--border)").getBoundingClientRect(), list = document.querySelector(".stack");
+    const card = document.getElementById("card"), scroller = card.scrollHeight > card.clientHeight + 1 && getComputedStyle(card).overflowY !== "visible" ? card : list;
+    return { top: row.top, bottom: row.bottom, from: scroller.getBoundingClientRect().top, to: document.querySelector(".act__row").getBoundingClientRect().top, current: !!document.querySelector(".near-list [aria-current] .near-list__mark--border") };
+  });
+  // 行を、ボタンの陰に置く
+  await page.evaluate(() => { const row = document.querySelector(".near-list__item:has(.near-list__mark--border)"), buttons = document.querySelector(".act__row").getBoundingClientRect();
+    for (const e of [document.getElementById("card"), document.querySelector(".stack")]) { e.scrollTop = 0; e.scrollTop += row.getBoundingClientRect().bottom - buttons.bottom + 2; } });
+  const before = await measure();
+  must(!before.current && before.bottom > before.to + 10, `行が、ボタンの陰に無い（この検査が何も見ていない）: ${JSON.stringify(before)}`);
+  const dot = await page.evaluate(() => { const r = document.querySelector(".near-dot--border").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.click(dot.x, dot.y);
+  const after = await measure();
+  must(after.current, "境目の印を押しても、その行が選ばれない");
+  must(after.top >= after.from - 1 && after.bottom <= after.to + 1, `選んだ行が、3 つのボタンの上に出ない: ${JSON.stringify(after)}`);
+  return `行の下 ${Math.round(before.bottom)} → ${Math.round(after.bottom)}（ボタンの上 ${Math.round(after.to)}）`;
+}, { viewport: { width, height } });
+
 足す("番号の押せる広さの中でも、碑か境目の印のほうが近ければ、そちらを選ぶ", "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
   await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
