@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { そろえる, 画面 as 帯の画面, 宛先, 件名, 本文 } from "../../scripts/build-band.mjs";
+import { createContext, runInContext } from "node:vm";
 import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT } from "./lib.mjs";
 
 head("本番が配っているもの");
@@ -1723,12 +1724,14 @@ else {
       }
       // ⚠ **字は answer.js が持つ**（⚠ `/` 用の 1 行）
       if (!/一行:\s*\(/.test(ans)) 欠け.push("answer.js が、/ 用の 1 行を持っていない");
-      const 一行 = ans.match(/一行:\s*\([^)]*\)\s*=>\s*`([^`]*)`/)?.[1] ?? "";
+      const 器 = createContext({});
+      for (const f of ["words.js", "answer.js"]) runInContext(readFileSync(join(NEXT, f), "utf8"), 器);
+      const 一行 = 器.KonjakuAnswer.BORDER.一行("北東", 230, "水部");
       if (!一行) 欠け.push("answer.js の 1 行を読めない（⚠ この検査が何も見ていない）");
       else {
         // ⚠ **1 行だけで意味が通ること**（⚠ 見出しが無い。⚠ 何が変わるのかを、⚠ その行が言う）
-        for (const [何, 印] of [["方角", /\$\{方角\}/], ["距離", /\$\{距離\}/],
-                                ["向こう側の区分", /\$\{to\}/],
+        for (const [何, 印] of [["方角", /北東/], ["距離", /230m/],
+                                ["向こう側の区分", /水部/],
                                 // ⚠ **何の話かを、⚠ その行が言う**（2026-09-05。Owner 指示）。
                                 //   ⚠ **前は「土地が … に変わります」だった。**
                                 //   ⚠ **向こうが「水部」のとき、⚠ 土地が水になると読めた。**

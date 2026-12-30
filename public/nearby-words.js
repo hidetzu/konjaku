@@ -10,10 +10,7 @@
   const 読んでいる = "この場所を調べています";
   const { 調べ直す, 碑を読めない } = g.KonjakuAnswer.MAP;   // 部品を読めなかったとき（near-late.js）と同じ字
 
-  // 10m 単位に丸めると 0m になる近さは、数で言わない。
-  const すぐそば = "すぐそば";
-  const 遠さの字 = (m) => (m < 5 ? すぐそば : g.KonjakuAnswer.距離の字(m));
-  const 先 = (遠さ) => (遠さ === すぐそば ? 遠さ : `${遠さ} 先`);
+  const 先 = (遠さ) => (遠さ === g.KonjakuAnswer.すぐそば ? 遠さ : `${遠さ} 先`);
 
   const 近くの字 = {
     見出し: "近くにあるもの",
@@ -33,9 +30,9 @@
     const 列 = N.並べる(r);
     const 項目 = 列.map(({ id, kind, m, 元 }) => kind === "border"
       ? { id, 印: kind, 種類: W.境目, 名: A.BORDER.文(元.from, 元.value),
-          遠さ: m < 5 ? すぐそば : A.BORDER.的(元.方角, A.距離の字(m)), 説: [A.BORDER.断り] }
+          遠さ: A.BORDER.的(元.方角, m), 説: [A.BORDER.断り] }
       // 災害名の <br> は改行の印。消すと 2 つの文がつながるので、空白にする。
-      : { id, 印: kind, 種類: `${W.碑} ［${元.disasterKind}］`, 名: 元.name, 遠さ: 遠さの字(m),
+      : { id, 印: kind, 種類: `${W.碑} ［${元.disasterKind}］`, 名: 元.name, 遠さ: A.距離の字(m),
           説: [元.disasterName.replace(/<br>/g, " ").trim(),
             ...(元.builtYear ? [A.MONUMENT.建てた年(元.builtYear)] : [])] });
 
@@ -63,7 +60,7 @@
     読めない: "散歩道を、うまく読み込めませんでした",
     目印たち: "散歩道の目印",
     // 番号が画面に 1 つも入らないとき
-    遠い目印: (名, 方角, m) => `いちばん近い目印は、${名}（${m < 5 ? すぐそば : g.KonjakuAnswer.BORDER.的(方角, 遠さの字(m))}）`,
+    遠い目印: (名, 方角, m) => `いちばん近い目印は、${名}（${g.KonjakuAnswer.BORDER.的(方角, m)}）`,
     目印だけ: "この近くに、散歩道の目印があります",
   };
 
