@@ -5,6 +5,7 @@
 //
 // JS で差し込まない。差し込むと、JS が落ちたときに、規約やプライバシーポリシーへの道が消える。
 // 画面の HTML は、<header class="brand"> から </header> までを丸ごと置き換える。手で直さない。
+// 件名の付いたメールのリンクは、本文の中（about の連絡先）のものも、ここの字にそろえる。
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -22,9 +23,9 @@ export const 画面 = [
   { file: "terms.html", ここ: "./terms" },
 ];
 
-const 宛先 = "contact@konjaku.hidetzu.work";
-const 件名 = "今昔へのご意見・不具合報告";
-const 本文 = "見ていた場所：\r\n\r\n起きたこと：\r\n";
+export const 宛先 = "contact@konjaku.hidetzu.work";
+export const 件名 = "今昔へのご意見・不具合報告";
+export const 本文 = "見ていた場所：\r\n\r\n起きたこと：\r\n";
 export const メール = `mailto:${宛先}?subject=${encodeURIComponent(件名)}&amp;body=${encodeURIComponent(本文)}`;
 
 export const 帯 = ({ ここ, 戻る }) => {
@@ -65,6 +66,7 @@ export const 帯 = ({ ここ, 戻る }) => {
 };
 
 const いまの帯 = /<header class="brand">[\s\S]*?<\/header>/g;
+const 件名つき = /href="mailto:[^"?]*\?[^"]*"/g;
 
 // ずれている画面の名前を返す。書く なら、そろえてから返す。
 export function そろえる({ 書く = false, dir = PUBLIC } = {}) {
@@ -73,7 +75,7 @@ export function そろえる({ 書く = false, dir = PUBLIC } = {}) {
     const path = join(dir, p.file), 元 = readFileSync(path, "utf8");
     const 数 = (元.match(いまの帯) ?? []).length;
     if (数 !== 1) throw new Error(`${p.file} の帯が ${数} 個ある（1 個のはず）`);
-    const 後 = 元.replace(いまの帯, () => 帯(p));
+    const 後 = 元.replace(いまの帯, () => 帯(p)).replace(件名つき, () => `href="${メール}"`);
     if (後 === 元) continue;
     ずれ.push(p.file);
     if (書く) writeFileSync(path, 後);
