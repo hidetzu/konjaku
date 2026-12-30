@@ -556,8 +556,16 @@
   //   カードの答えと地図の真ん中が別の場所になる。その間に押すと、前の答えに新しい座標が付く。
   let 答えの点 = { lon: px2lon(cx), lat: px2lat(cy) };
   let askSeq = 0;
+  // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。見分けるのは modes.js。
+  //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
+  let 読めた = {}, 見かた = null;
   async function ask() {
     const seq = ++askSeq;
+    読めた = {}; 見かた = KonjakuModes.見分ける();
+    const 入れる = (名) => (v) => {
+      if (seq === askSeq) { 読めた[名] = v; 見かた = KonjakuModes.見分ける(読めた); }
+      return v;
+    };
     const lon = px2lon(cx), lat = px2lat(cy);
     名乗る();
     // ⚠ 場所が変わったら閉じる（狭い幅のみ）。前の場所の続きを開いたままにしない。
@@ -567,11 +575,12 @@
     // 見出しは明治期の答えを使うので、地形分類を待ってから投げると往復が 2 回直列になる。
     //   同時に投げる。待ち時間は max になり、いままでの最悪値（どちらも 8 秒で打ち切り）を超えない。
     //   実測 2026-08-31（手元・375×667）: 明治期は地形分類の 0〜30ms 後に届いた。
-    const 地形の約束 = KonjakuLand.terrain(lon, lat).catch(() => null);
+    const 地形の約束 = KonjakuLand.terrain(lon, lat).catch(() => null).then(入れる("terrain"));
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
-    const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat);
+    const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat).then(入れる("meiji"));
     const v = await 地形の約束;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
+    const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
     答えの点 = { lon, lat };
     言う(null);   // 前の場所で保存した・外した、を残さない
     hereName = null;
@@ -608,7 +617,7 @@
     drawSave();
     drawShare();
     askMeiji(seq, 明治期の約束);
-    askPhoto(lon, lat, seq);
+    askPhoto(seq, 写真の約束);
     showArea(lon, lat);
     // 区分名を描くのは drawWhySources の 1 か所（hidetzu/konjaku#362）。
     //   ここでも書くと、カードに出したかどうかを知らないまま先に描いてしまう。
@@ -735,22 +744,19 @@
   //   利用者役 3 名が「いつ陸になったか分からない」と言った。
   //   それには答えられない。写真の中身は見ないと決めた（見ると推定を実測のように見せる）。
   //   言えるのは「◯◯年の写真が残っている」まで。明治期の行と合わせて、挟みこむ。
-  async function askPhoto(lon, lat, seq) {
+  async function askPhoto(seq, 約束) {
     photoRow.hidden = true;
     erasEl.hidden = true; erasEl.innerHTML = "";
     erasLabel.hidden = true; erasMiss.hidden = true;
-    const f = await KonjakuLand.photos(lon, lat).catch(() => null);
+    await 約束;
     if (seq !== askSeq) return;
-    if (!f) return;                                     // 取れなかった。黙る
-    if (f.state === Konjaku.STATE.UNREACHABLE) {
+    // 残っていて、白紙でないものだけを押せるようにする（modes.js が選ぶ）。
+    const { state, eras: 残る, unread: 読めず } = 見かた.photo;
+    if (state === KonjakuModes.UNREACHABLE) {
       photoRow.hidden = false;
       photoEl.innerHTML = `<span class="none">いま読み込めませんでした。残っているかどうかは分かっていません</span>`;
       return;
     }
-    // 残っていて、白紙でなく、この縮尺で出せるものだけを押せるようにする。
-    //   縮尺の外は「無い」ではないので、出さないだけで、無いとは言わない。
-    const 残る = (f.eras ?? []).filter((e) =>
-      e.state === Konjaku.STATE.OK && !e.blank && Z >= e.min && Z <= e.max);
     if (!残る.length) {
       photoRow.hidden = false;
       photoEl.innerHTML = `<span class="none">この場所の空中写真は、残っていません</span>`;
@@ -763,7 +769,6 @@
     erasLabel.hidden = false;
     // 読めなかった年代は、チップに出ない。黙ると「残っていない」と読まれるので、数を言う（掟 §1）。
     //   全部読めたときは、行ごと出さない。
-    const 読めず = f.eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
     erasMiss.textContent = 読めず ? `ほかの ${読めず} 年代は、いま読み込めませんでした` : "";
     erasMiss.hidden = !読めず;
     // 既定は地図。押されるまで写真は出さない。

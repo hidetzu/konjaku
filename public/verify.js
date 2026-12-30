@@ -547,17 +547,19 @@
       note: "地形分類の対照表を読み込めませんでした" }; }
 
     // 詳細版（z16）→ 無ければ広域版（z13）。粗くなったことは fine で持ち回る
-    let hit = null, fine = true;
+    //   hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
+    let hit = null, fine = true, hasMap = false;
     for (const z of [LFC_FINE, LFC_COARSE]) {
       const r = await codeAt(LFC_NAT, lon, lat, z);
       if (r.state === UNREACHABLE)
         return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
           note: "地形分類を、いま読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
+      if (r.state === OK) hasMap = true;
       if (r.state === OK && r.code && tbl.codes[r.code]) { hit = { ...r, z }; break; }
       fine = false;
     }
     if (!hit)
-      return { ...base, ok: false, state: ABSENT, value: null,
+      return { ...base, ok: false, state: ABSENT, value: null, hasMap,
         note: "この地点には地形分類のデータが無い" };
 
     const name = tbl.codes[hit.code];

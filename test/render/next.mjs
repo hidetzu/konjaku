@@ -3520,6 +3520,40 @@ function 点の並び(字, 要る) {
   return `${在る.join("・")} と、読めない 1 行`;
 }
 
+// ---- 見かたが在るかは、資料ごとに決まる ----
+//   前は、地形が出ないと、写真を調べもしなかった。いまは、地形が無くても・読めなくても、写真と明治期を読む。
+for (const [名, する, 要る] of [
+  ["地形の地図が無い", (r) => r.fulfill({ status: 404, body: "" }), { state: "absent", hasMap: false, 成り立ち: "absent" }],
+  ["地形の地図は在るが、この点に区分が無い", (r) => r.fulfill({ status: 200, contentType: "application/json",
+    headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }), { state: "absent", hasMap: true, 成り立ち: "ok" }],
+  ["地形を読めない", (r) => r.abort(), { state: "unreachable", hasMap: undefined, 成り立ち: "unreachable" }],
+]) CASES.push({
+  name: `${名}ときも、写真と明治期を調べる（答えの字は前と同じ）`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  setup: async (page) => {
+    page.写真 = new Set();
+    page.on("request", (q) => { const m = q.url().match(/\/xyz\/(ort_\w+|gazo\d)\//); if (m) page.写真.add(m[1]); });
+    await page.route("**/*.geojson", する);
+  },
+  async check(page) {
+    await 待つ(page, () => /調べられません|分類できていません/.test(document.getElementById("gloss").textContent), "地形が出ないと言うこと");
+    // 画面が自分で調べた分。下で同じ口を呼ぶ前に数える
+    for (let i = 0; i < 40 && page.写真.size < 7; i++) await page.waitForTimeout(100);
+    must(page.写真.size === 7, `写真を ${page.写真.size} 年代しか調べていない`);
+    const r = await page.evaluate(async () => {
+      const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
+      const [terrain, meiji, photos] = await Promise.all([KonjakuLand.terrain(lon, lat), KonjakuLand.meijiAnswer(lon, lat), KonjakuLand.photos(lon, lat)]);
+      const m = KonjakuModes.見分ける({ terrain, meiji, photos });
+      return { state: terrain.state, hasMap: terrain.hasMap, 成り立ち: m.land.state, 明治期: m.meiji.state, 写真: m.photo.state,
+        字: document.getElementById("gloss").textContent, 年代: document.getElementById("eras").checkVisibility() };
+    });
+    for (const k of Object.keys(要る)) must(r[k] === 要る[k], `${k} が ${r[k]}（${要る[k]} のはず）`);
+    must(r.明治期 === "ok" && r.写真 === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
+    must(r.字 === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "いま、この場所を調べられません") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
+    return `成り立ち ${r.成り立ち}・明治期 ok・写真 ok・写真 7 年代を調べた`;
+  },
+});
+
 // ---- 「くわしく →」1 回で、同じ場所の読み物へ ----
 for (const [幅, 高] of [[320, 640], [390, 844], [1280, 800]]) CASES.push({
   name: `「くわしく →」を 1 回押すと、同じ場所の読み物が開く（${幅}px）`,
