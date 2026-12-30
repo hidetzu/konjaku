@@ -128,7 +128,8 @@
     const 焦点の行 = 前.findIndex((x) => x.a === 焦点);
     // 画面のいちばん上に見えているもの。並べ直しても残るものから選ぶ
     const 残る = new Set(r.list.map(深掘りへ));
-    const 目印 = scrollY > 0 && codeEl.hidden
+    //   右に読み物が出ているときは、巻いているのは読み物なので、動かさない（read-wide.js）
+    const 目印 = scrollY > 0 && codeEl.hidden && !document.body.classList.contains("is-reading")
       ? [...前.filter((x) => 残る.has(x.href)).map((x) => x.li), crossDev]
         .find((el) => el.getBoundingClientRect().bottom > 0) : null;
     const 前の位置 = 目印?.getBoundingClientRect().top;

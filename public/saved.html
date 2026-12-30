@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="./foot.css">
 <link rel="stylesheet" href="./saved.css">
 <link rel="stylesheet" href="./tabs.css">
+<link rel="stylesheet" href="./read-wide.css">
 
 <!-- 保存した場所の一覧。深掘りの入口。
      板（地図の上）と違って URL を持つので、/deep から戻ってこられる。
@@ -97,6 +98,10 @@
     <span aria-hidden="true">⇱</span><span id="crossDevText">PC やタブレットでも見る</span>
   </button>
 </main>
+
+<!-- 選んだ 1 件の読み物。広い幅だけが使う（read-wide.js）。中身は /deep と同じもの。 -->
+<section class="reader" id="reader" aria-label="選んだ場所の読み物" hidden></section>
+<p class="sr-only" id="readerSaid" role="status"></p>
 
   <!-- 合言葉。スマホが出して、PC で打つ。引換券であって本人確認ではない。 -->
 <section class="column code" id="code" hidden aria-label="別の端末で開く">
@@ -166,4 +171,5 @@
 <script src="./measure.js"></script>
 <script src="./measure-send.js"></script>
 <script src="./saved-page.js"></script>
+<script src="./read-wide.js"></script>
 <script src="./menu.js"></script>
