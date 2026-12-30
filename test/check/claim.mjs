@@ -110,6 +110,22 @@ head("名乗り");
     : ok("/saved の説明文 3 つは同じ字で、この端末だけとは言い切っていない");
 }
 
+// 「○○」を押す、と案内しているボタンの名前が、/saved のボタンと同じ字であること。
+//   名前だけ変えると、無いボタンを探させる。
+{
+  const 読む = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
+  const 名 = /id="crossDevText">([^<]+)</.exec(await 読む("public/saved.html"))?.[1];
+  const 欠け = 名 ? [] : ["/saved のボタンの名前を読めない"];
+  const 引く数 = { "public/take.html": 2, "public/privacy.html": 1, "docs/SPEC.md": 1, "public/saved-page.js": 1 };
+  for (const [f, 数] of Object.entries(引く数)) {
+    const 字 = await 読む(f);
+    const 在る = 字.split(f.endsWith(".js") ? `crossDevText.textContent = "${名}"` : `「${名}」を押`).length - 1;
+    if (在る !== 数) 欠け.push(`${f} に「${名}」が ${在る} か所（${数} か所のはず）`);
+  }
+  欠け.length ? bad(`別の端末へ渡すボタンの名前がそろっていない: ${欠け.join(" ／ ")}`)
+    : ok(`別の端末へ渡すボタンの名前は、案内している所でも同じ字（${名}）`);
+}
+
 // ⚠ **`/about` が挙げる深掘りの節は、⚠ `deep.html` に実在すること**（2026-09-11）。
 //
 // ⚠ **`/about` は外からの入口なので、⚠ ここで約束したものは、⚠ 深掘りで出てこないと嘘になる。**

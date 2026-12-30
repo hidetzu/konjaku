@@ -2878,7 +2878,7 @@ CASES.push({
       `こちらの都合を、相手や回線の都合のように言っている: ${r.断り}`);
     must(/リンク/.test(r.断り), `代わりにできることを言っていない: ${r.断り}`);
     must(/そのまま/.test(r.断り), `保存が無事だと言っていない: ${r.断り}`);
-    must(r.入口 === "PC やタブレットでも見る", `入口の字が戻っていない: ${r.入口}`);
+    must(r.入口 === "別の端末に共有", `入口の字が戻っていない: ${r.入口}`);
     return `「${r.断り.slice(0, 30)}…」／ リンクの道が開いている`;
   },
 });
@@ -3250,7 +3250,7 @@ for (const [名, 見る, opts] of [
     await L.route("**/api/handoff", async (q) => { 来た(); await 待ち; await q.fallback(); });
     await L.locator("#crossDev").click(); await 預けに来た;
     await 押す(B); await 行が(L, 0, "待つあいだに 0 件になった");
-    放す(); await L.waitForFunction(() => document.getElementById("crossDevText").textContent === "PC やタブレットでも見る");
+    放す(); await L.waitForFunction(() => document.getElementById("crossDevText").textContent === "別の端末に共有");
     must(!(await 一覧(L)).板, "渡すものが無いのに、合言葉の板が出た");
     return "0 → 1 → 0 件・板も口もフォーカスも合う";
   }, { 控え: "[]" }],
@@ -3653,7 +3653,7 @@ CASES.push({
   },
 });
 
-// ---- 「PC やタブレットでも見る」を押したら、板が必ず見える範囲に出る ----
+// ---- 「別の端末に共有」を押したら、板が必ず見える範囲に出る ----
 //   一覧が長いほど、ボタンはページの下に在る。板をページに留めていたときは、
 //   20 件で板が画面の外に出て、押しても何も起きないように見えた。
 for (const [何, 件, 幅, 高, 倍] of [
@@ -4466,6 +4466,8 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
   name: `別の端末で見るボタンは、押す前に、サーバに送ると言う（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
   path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
   setup: async (page) => {
+    page.送った = [];
+    page.on("request", (q) => { if (/\/api\/events$/.test(q.url())) page.送った.push(JSON.parse(q.postData())); });
     await page.route("**/api/handoff", (r) => r.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
     await page.addInitScript(([倍]) => {
       localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6553, lon: 139.7967, name: "豊洲", value: "旧水部", at: 1 }]));
@@ -4480,13 +4482,17 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
       must(r.間 >= 0 && r.間 <= 16 * 倍, `${いつ}: ボタンのすぐ下に無い（間 ${r.間}px）`);
       must(r.横 <= 0, `${いつ}: 横に ${r.横}px あふれている`);
       const 声 = await 読み上げ(page);
-      must(/PC やタブレットでも見る/.test(声.名) && 声.説明 === 送る字, `${いつ}: 読み上げでボタンと結び付いていない: ${JSON.stringify(声)}`);
+      must(/別の端末に共有/.test(声.名) && 声.説明 === 送る字, `${いつ}: 読み上げでボタンと結び付いていない: ${JSON.stringify(声)}`);
     };
     await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
     await 見る("押す前");
     // もう一度押すと、また送る。閉じたあとも同じことを言う
     await page.locator("#crossDev").click();
     await 待つ(page, () => document.getElementById("code").checkVisibility(), "合言葉の板");
+    const 見出し = await page.locator("#code h2").textContent();
+    must(見出し === "別の端末に共有", `板の見出しが、ボタンの名前と違う: ${見出し}`);
+    must(page.送った.length > 0, "計測が 1 本も飛んでいない（この検査が何も見ていない）");
+    must(!page.送った.some((e) => /^share/.test(e.event_type)), "端末への受け渡しを、リンクの共有として数えている");
     await page.locator("#codeClose").click(); await 見る("閉じたあと");
     // ほかのタブで全部外したら、ボタンと一緒に消える
     await page.evaluate(() => { const k = "konjaku-next-saved-v1"; localStorage.setItem(k, "[]"); dispatchEvent(new StorageEvent("storage", { key: k })); });
