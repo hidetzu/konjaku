@@ -724,6 +724,13 @@ body{
   [data-mode="near"] .nearby:not([hidden]){display:block; position:absolute; inset:0; z-index:2; isolation:isolate; pointer-events:none}
   [data-mode="near"] .me-label{z-index:3}
   [data-mode="near"] .near:not([hidden]){display:block}
+  /* 「近く」の部品が届くまでと、届かなかったとき（near-late.js）。届いたら near-list.css の形に替わる。 */
+  .near__said{margin:0 0 var(--gap-row); font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
+  .near__again{
+    min-width:var(--tap); min-height:var(--tap); margin:0 0 var(--gap-row); padding:var(--pad-sm) var(--pad-md);
+    border:1px solid var(--line-strong); border-radius:.5rem;
+    background:var(--surface); color:var(--action); font:inherit; font-size:var(--text-sm); cursor:pointer;
+  }
   /* 選んでいる番号は「ここ」の印より大きいので、札を上へ逃がす。 */
   [data-mode="near"]:has(.near-mark[aria-current]:not([hidden])) .me-label{translate:0 -.75rem}
   [data-mode="near"] .fold > :not(.near),[data-mode="near"] .edge{display:none}

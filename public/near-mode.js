@@ -9,7 +9,7 @@
 //
 // 見分けるのは near.js と walk.js、字は nearby-words.js、描くのは components/ の 2 つ。
 //
-// 環境: ブラウザだけ。<script src="./near-mode.js"></script> → globalThis.KonjakuNearMode
+// 環境: ブラウザだけ。読み込むのは near-late.js（最初の答えのあと） → globalThis.KonjakuNearMode
 (function (g) {
   "use strict";
 
@@ -115,7 +115,12 @@
       状態, 境目を引く, 答え, 描く, 描き直す, 読む,
       途中か: () => [近い().monument.state, 近い().border.state].includes(N.PENDING),
       // border は、頼まなくても分かっている境目の答え。無ければ undefined（あとで 境目を引く が入れる）
-      場所: (lon, lat, border) => { 所 = { lon, lat, border }; 描き直す(); },
+      //   約束 は、もう頼んである境目の答え。在れば、頼み直さない。
+      場所: (lon, lat, border, 約束 = null) => {
+        const この = 所 = { lon, lat, border, 境目の約束: 約束 };
+        約束?.then((v) => { この.border = v; if (この === 所) 変わった(); });
+        描き直す();
+      },
       しまう: () => { 所 = null; 描き直す(); },
       出す: (v) => { 出ている = v; 描き直す(); },
     };
