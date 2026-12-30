@@ -159,6 +159,9 @@
     <button class="save" id="save" type="button" aria-pressed="false" hidden>
       <span aria-hidden="true" id="saveMark">☆</span><span id="saveText">あとで読む</span>
     </button>
+    <!-- 同じ場所の読み物へ。1 回で行けるように、畳む器の外に置く。口はこの 1 つだけ。
+         行き先の場所は top.js が入れる。場所が決まるまでは出さない（場所の無い読み物が開いてしまう）。 -->
+    <a class="act__deep" id="deepLink" href="./deep" hidden>くわしく →</a>
     <!-- 散歩中は、答えと保存だけあれば足りる。写真・根拠は、押してから出す。
          実測（2026-09-03・375x667）: 板が画面の 57%、見える地図は 130px しかなかった
          （春日部。凡例が 2 段になる土地）。畳むと 32% / 292px に戻る。
@@ -166,7 +169,7 @@
          ⚠ 広い幅は畳まない（圧迫していない）。CSS が狭い幅だけ畳む。
          ⚠ 覚えない。場所が変わったら閉じる（前の場所の続きを開いたままにしない）。 -->
     <details class="fold" id="fold">
-      <summary class="fold__sum">くわしく見る</summary>
+      <summary class="fold__sum">もう少し読む</summary>
     <!-- 空中写真の年代。押すと、その年代の写真が地図になる。
          チップの直上に「これは何か」を置く。置かないと、押す前に
          「いつ変わったか」と読まれる（利用者役 5 名中 3 名）。 -->
@@ -201,8 +204,6 @@
           </dd>
         </div>
       </dl>
-      <!-- 帰宅後に読む画面へ。散歩中は押されない前提だが、押せる形にはしておく。 -->
-      <a class="why__more" id="deepLink" href="./deep">この場所をもっと深く読む →</a>
     </details>
     <button id="more" type="button" hidden></button>
     </details>

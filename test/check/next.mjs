@@ -1752,8 +1752,8 @@ else {
     if (中 === null) 欠け.push("狭い幅で畳む器（#fold）が無い（⚠ 閉じていない）");
     else {
       // ⚠ **押す口が、⚠ 器の中にあること**（⚠ 外に置くと `<details>` が開かない）。
-      if (!/<summary[^>]*class="fold__sum"[^>]*>[^<]*くわしく見る/.test(中))
-        欠け.push("開く口（くわしく見る）が、器の中に無い");
+      if (!/<summary[^>]*class="fold__sum"[^>]*>[^<]*もう少し読む/.test(中))
+        欠け.push("開く口（もう少し読む）が、器の中に無い");
       // ⚠ **開いた状態を覚えない**（Owner 判断）。⚠ **`open` を書き置かない。**
       if (/<details[^>]*id="fold"[^>]*\sopen/.test(html))
         欠け.push("器に open が書いてある（⚠ 開いた状態は覚えないと決めてある）");
@@ -1779,6 +1779,15 @@ else {
       ]) {
         if (!new RegExp(`id="${id}"`).test(html)) { 欠け.push(`${なに}（#${id}）が無い`); continue; }
         if (new RegExp(`id="${id}"`).test(中)) 欠け.push(`${なに}（#${id}）まで畳んでいる`);
+      }
+      // 読み物への口は 1 つだけ。畳む器の外に在り、/about が同じ字で案内している
+      {
+        const 本文 = html.replace(/<!--[\s\S]*?-->/g, " ");
+        const 口 = [...本文.matchAll(/<a[^>]*href="\.\/deep[^"]*"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1].trim());
+        if (口.length !== 1 || 口[0] !== "くわしく →") 欠け.push(`読み物への口が「くわしく →」1 つでない（${口.join("・") || "無い"}）`);
+        if (/id="deepLink"/.test(中)) 欠け.push("読み物への口が畳む器の中にある（⚠ 1 回で行けない）");
+        if (!readFileSync(join(NEXT, "about.html"), "utf8").includes("「くわしく →」から"))
+          欠け.push("/about が、読み物への口を同じ字で案内していない");
       }
     }
 

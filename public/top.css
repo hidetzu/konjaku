@@ -237,8 +237,9 @@ body{
    β 版では 34×30px・画面幅の 8% にしか無く、「この場所の評価とメモ」と名乗っていて
    18 日間 0 件だった。押されなかったのではなく、押せる形になっていなかった。
    前は名乗りの隣に置いていた。字が「あとで読む」になって長くなり、いちばん狭い幅で
-   名乗りの字が切れるので、「くわしく見る」と同じ段へ移した（2026-12-30）。板の高さは変わらない。
-   float で置くのは、字を大きくして 2 つが並ばないとき、「くわしく見る」が下の段へ落ちるようにするため。 */
+   名乗りの字が切れるので、「もう少し読む」と同じ段へ移した（2026-12-30）。
+   板の高さは、狭い幅では変わらない。広い幅は「もう少し読む」の段が無かったので、1 段（48px）高くなる。
+   float で置くのは、字を大きくして並ばないとき、「もう少し読む」が下の段へ落ちるようにするため。 */
 .act{display:flow-root}
 .fold > :not(summary){clear:left}
 .save{
@@ -249,6 +250,19 @@ body{
   font:inherit; font-size:var(--text-xs); font-weight:700; color:var(--action); cursor:pointer;
 }
 .save[hidden]{display:none}
+/* 同じ場所の読み物へ。保存の隣に置き、どの幅でも 1 回で行けるようにする。 */
+.act__deep{
+  float:left; margin:var(--gap-sub) var(--gap-row) 0 0;
+  min-width:var(--tap); min-height:var(--tap); display:flex; align-items:center; white-space:nowrap;
+  font-size:var(--text-xs); font-weight:700; color:var(--action); text-decoration:none;
+}
+.act__deep[hidden]{display:none}
+.act__deep:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+/* いちばん狭い幅では、3 つが 10px 足りずに 2 段になり、そのぶん地図が減る。あいだと余白を詰めて 1 段に収める。 */
+@media (max-width:343.98px){
+  .save{padding:0 .5rem; margin-right:var(--gap-sub)}
+  .act__deep{margin-right:var(--gap-sub)}
+}
 .save[aria-pressed="true"]{border-color:var(--action); background:var(--action); color:var(--action-ink)}
 .save:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
@@ -401,15 +415,6 @@ body{
      inline は行ごとに分かれるので、外から高さを足しても届かない。
    ⚠ inline-block にすると、箱そのものが 1 つになり、高さの指定が効く。
      中の字はそのまま折り返す（max-width:100% で幅に収める）。 */
-/* 帰宅後に読む画面への入口。根拠を読み終わったところに置く。
-   散歩中は押されない前提（3 名中 2 名が「その場では読まない」）。
-   押せる形にはしておく。押しても何も起きない導線を置かないため。 */
-.why__more{
-  display:flex; align-items:center; min-height:var(--tap);
-  margin-top:var(--gap-row); font-size:var(--text-xs); font-weight:700;
-  color:var(--action); text-decoration:none;
-}
-.why__more:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 .why__cite a{
   color:var(--ink-2);
   display:inline-block; max-width:100%;
@@ -616,7 +621,7 @@ body{
    hidden 属性は付くので、属性で見ている検査は素通りする。
    実際に踏んだ（2026-08-30・受け取り口）。実描画が全部の要素で見ている。 */
 #bar[hidden],#find[hidden],#bottom[hidden]{display:none}
-.why__note[hidden],.why__body[hidden],.why__cite[hidden],.why__more[hidden]{display:none}
+.why__note[hidden],.why__body[hidden],.why__cite[hidden]{display:none}
 .code__link[hidden],.code__close[hidden]{display:none}
 
 /* この先で、土地が変わる（1 行）。
