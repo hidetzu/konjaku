@@ -60,6 +60,11 @@ const 上げる = async (page) => {
     .catch(() => { throw new Error("真ん中の印を押しても、答えの板が出ない"); });
   return true;
 };
+// 「ここ」の印を、指の位置で押す
+const 印を押す = async (page) => {
+  const b = await page.locator(".me").boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+};
 // 狭い幅では、下の帯で「成り立ち」を選んだときだけ、地図に色が付く。
 const 成り立ちへ = async (page) => {
   const 席 = page.locator('.tabs__item[data-mode="land"]');
@@ -8419,6 +8424,67 @@ CASES.push({
     must(r.見る === "land" && r.席 === "map,land" && !r.一行,
       `前の場所の「無い」が、いまの場所の見かたに混ざった: ${JSON.stringify(r)}`);
     return "前の場所の「無い」が遅れて届いても、席も見かたもそのまま";
+  },
+});
+// 場所を選び直してから、新しい場所を調べ始めるまでのあいだに、前の場所の返事が届く。
+//   そのあいだを、調べ始める時計（350ms）を止めて作る。
+CASES.push({
+  name: "場所を選び直した直後に、前の場所の答えが届いても、出さない",
+  path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 664 },
+  setup: async (page) => {
+    page.待ち = [];
+    await page.route("**/*.geojson", (r) => void page.待ち.push(r));
+    await page.addInitScript(() => { const 元 = globalThis.setTimeout;
+      globalThis.setTimeout = (f, ms, ...a) => (ms === 350 ? 0 : 元(f, ms, ...a)); });
+  },
+  async check(page) {
+    for (let i = 0; i < 100 && !page.待ち.length; i++) await page.waitForTimeout(50);
+    must(page.待ち.length > 0, "地形の返事を止められていない（この検査が何も見ていない）");
+    await page.mouse.click(100, 250);
+    let 段 = 0;
+    for (let i = 0; i < 40 && 段 < 2; i++) {
+      const 束 = page.待ち.splice(0); for (const r of 束) await r.fulfill({ status: 404, body: "" }).catch(() => {});
+      if (束.length) 段++;
+      await page.waitForTimeout(50);
+    }
+    must(段 === 2, `前の場所の 2 段を、返せていない（${段} 段。この検査が何も見ていない）`);
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => ({ 字: document.getElementById("gloss").textContent, 途中: KonjakuAnswer.MAP.途中 }));
+    must(r.字 === r.途中, `選び直したのに、前の場所の答えが出た: ${r.字}`);
+    return `「${r.字}」のまま`;
+  },
+});
+// 調べている最中に答えの段を出しても、いまの場所の答えは捨てない。
+//   捨てると、場所が動いていないので調べ直すものが無く、「調べています」のまま止まる。
+for (const [名, ll, 手] of [
+  ["「ここ」の印を指で押す", "", (page) => 印を押す(page)],
+  ["「ここ」の印で Enter", "", async (page) => { await page.focus("#pin"); await page.keyboard.press("Enter"); }],
+  ["段を出してから、見かたを替える", "", async (page) => { await 印を押す(page); await 成り立ちへ(page); }],
+  ["幅を広げて戻してから、印を押す", "", async (page) => { await page.setViewportSize(PC); await page.setViewportSize({ width: 390, height: 664 }); await 印を押す(page); }],
+  ["共有リンクで、答えの段から始まる", `?${KASUKABE}`, async () => {}],
+  ["共有リンクで開いて、読み直す", `?${KASUKABE}`, async (page) => { await page.reload({ waitUntil: "domcontentloaded" }); }],
+]) CASES.push({
+  name: `調べている最中でも、答えが出るまで止まらない（${名}）`,
+  path: `/${ll}`, origin: NEXT_BASE, viewport: { width: 390, height: 664 },
+  setup: async (page) => {
+    page.止める = true; page.待ち = [];
+    await page.route("**/*.geojson", (r) => (page.止める ? void page.待ち.push(r) : r.fallback()));
+  },
+  async check(page) {
+    const 止まる = async () => { for (let i = 0; i < 100 && !page.待ち.length; i++) await page.waitForTimeout(50);
+      must(page.待ち.length > 0, "地形の返事を止められていない（この検査が何も見ていない）"); };
+    await 止まる();
+    await 手(page);
+    await 止まる();
+    const 途 = await page.evaluate(() => ({ 高さ: document.getElementById("app").dataset.tall, 字: document.getElementById("gloss").textContent, 途中: KonjakuAnswer.MAP.途中 }));
+    must(途.高さ === "hint" && 途.字 === 途.途中, `調べている途中の段になっていない（この検査が何も見ていない）: ${JSON.stringify(途)}`);
+    page.止める = false;
+    for (const r of page.待ち.splice(0)) await r.fallback().catch(() => {});
+    await page.waitForFunction(() => document.getElementById("save").checkVisibility() && document.getElementById("gloss").textContent !== KonjakuAnswer.MAP.途中, null, { timeout: 15000 })
+      .catch(async () => { throw new Error(`返事が届いたのに、答えと保存が出ない: ${JSON.stringify(await 地図の状態(page))}`); });
+    await page.locator("#tall").click();
+    must(await page.locator("#deepLink").isVisible(), "説明が上がらない");
+    return await page.locator("#gloss").textContent();
   },
 });
 for (const [幅, 高, 倍] of [[320, 640, 1], [390, 664, 1], [390, 844, 1.25]])
