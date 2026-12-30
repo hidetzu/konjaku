@@ -20,10 +20,11 @@
 //
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { createContext, runInContext } from "node:vm";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { ROOT, PUB, SITE, ok, bad, head, src, htmlFiles, HTML_COMMENT } from "./lib.mjs";
+import { ROOT, PUB, SITE, ok, bad, head, src, htmlFiles, HTML_COMMENT, BLOCK_COMMENT, LINE_COMMENT } from "./lib.mjs";
 
 head("名乗り");
 
@@ -535,4 +536,53 @@ for (const f of htmlFiles) {
   }
   欠け.length ? bad(欠け.join(" ／ "))
               : ok("robots.txt は、⚠ 検索に開き・⚠ AI 学習を拒み・⚠ sitemap の在りかを知らせる");
+}
+
+// 空中写真が残っているかを言う字は、words.js の 1 か所。
+//   ほかのファイルに直に書くと、画面ごとに言い方が割れる（実際に 3 通りあった）。
+{
+  const 欠け = [];
+  const c = createContext({});
+  runInContext(await readFile(join(PUB, "words.js"), "utf8"), c);
+  const { 写真, 写真の記録 } = c.KonjakuWords;
+  const 分からない = "いま読み込めませんでした。残っているかどうかは分かっていません";
+  const 無い = "この場所には、昔の空中写真が残っていません", 読めない = `昔の空中写真を、${分からない}`;
+  for (const [渡す, 見出し, ほか = ""] of [
+    [{ 残る: 7, 読めず: 0, 明治期: true }, "明治期の地図と、7 年代の空中写真が残っています"],
+    [{ 残る: 7, 読めず: 0, 明治期: false }, "7 年代の空中写真が残っています"],
+    [{ 残る: 5, 読めず: 2, 明治期: true }, `明治期の地図と、5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、いま読み込めませんでした"],
+    [{ 残る: 5, 読めず: 2 }, `5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、いま読み込めませんでした"],
+    // 1 つも残っていないと言えるのは、全部を確かめたときだけ。明治期の地図の有無では変わらない
+    ...[true, false].flatMap((明治期) => [
+      [{ 残る: 0, 読めず: 0, 明治期 }, 無い], [{ 残る: 0, 読めず: 1, 明治期 }, 読めない],
+      [{ 残る: 0, 読めず: 7, 明治期 }, 読めない], [{ 残る: 0, 読めず: null, 明治期 }, 読めない]]),
+    [{}, 読めない],
+  ]) {
+    const r = 写真(渡す);
+    if (r.見出し !== 見出し || r.ほか !== ほか) 欠け.push(`${JSON.stringify(渡す)} → ${JSON.stringify(r)}`);
+  }
+  for (const [渡す, 字] of [
+    [{ 残る: 5, 読めず: 2, 全部: 7 }, "5 年代が残っていました（5 年代を確かめました）／ほかの 2 年代は、いま読み込めませんでした"],
+    [{ 残る: 0, 読めず: 0, 全部: 7 }, "0 年代が残っていました（7 年代を確かめました）"],
+    [{ 残る: 0, 読めず: 7, 全部: 7 }, 分からない],
+  ]) if (写真の記録(渡す).join("／") !== 字) 欠け.push(`記録 ${JSON.stringify(渡す)} → ${写真の記録(渡す).join("／")}`);
+
+  const 直書き = [
+    /空中写真[をはが、]*[^"'`<\n]{0,12}(読み込め|読め|残ってい)(ません|ない|ます)/,   // 残っている・いない・読めない
+    /年代分?[はが、]*[^"'`<\n]{0,8}(読み込めません|残っていま)/,
+    /(昔の|過去の)空中写真[をがは]/,
+    /残っているかどうかは/,
+  ];
+  let 見た = 0;
+  for (const f of await readdir(PUB, { recursive: true })) {
+    if (!/\.(js|html)$/.test(f) || /^(vendor|data)\//.test(f) || f === "words.js") continue;
+    見た++;
+    const 字 = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
+    for (const re of 直書き) { const m = 字.match(re); if (m) 欠け.push(`${f} に直に書いてある: 「${m[0]}」`); }
+  }
+  for (const [f, 口] of [["top.js", "写真"], ["deep.js", "写真"], ["deep.js", "写真の記録"], ["verify.js", "写真"], ["verify.js", "写真の一部"]])
+    if (!(await readFile(join(PUB, f), "utf8")).includes(`KonjakuWords.${口}(`)) 欠け.push(`${f} が words.js の ${口} を使っていない`);
+  if (見た < 20) 欠け.push(`${見た} 個しか見ていない（この検査が何も見ていない）`);
+  欠け.length ? bad(`空中写真の字が、words.js の 1 か所に無い・形が違う: ${欠け.join(" ／ ")}`)
+              : ok(`空中写真が残っているかを言う字は、words.js の 1 か所（ほかの ${見た} 個には無い）`);
 }
