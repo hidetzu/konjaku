@@ -630,7 +630,7 @@ async function 書いてある件数() {
   for (const [suite, group] of [["next", "core"], ["next", "search"]]) {
     const whole = count([`--suite=${suite}`, `--group=${group}`]);
     seen += whole;
-    for (const n of [2, 3]) {
+    for (const n of [2, 3, 4]) {
       let sum = 0;
       for (let i = 1; i <= n; i++)
         sum += count([`--suite=${suite}`, `--group=${group}`, `--shard=${i}/${n}`]);
@@ -652,7 +652,7 @@ async function 書いてある件数() {
     bad(`分けて回すと件数が合わない（${bad3.length} 件）: ${bad3.join(" ／ ")}`
       + "（⚠ **落ちるのではなく、⚠ 静かに減る。**⚠ 減ったぶんは誰も検査しない）");
   } else {
-    ok(`分けて回しても 1 件も落ちない（${seen} 件 × 2 分割・3 分割 ／ 書いてある ${declared} 件と一致）`);
+    ok(`分けて回しても 1 件も落ちない（${seen} 件 × 2・3・4 分割 ／ 書いてある ${declared} 件と一致）`);
   }
 }
 
