@@ -17,7 +17,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   const { 戻る道, 境目を数える } = 口 ?? {};
 
   const $ = (id) => root.querySelector(`#${id}`);
-  const { esc } = window.KonjakuEsc ?? { esc: (s) => s };
+  const { esc } = window.KonjakuEsc ?? { esc: KonjakuWords.withoutMarkup };
   const backEl = $("back"), placeEl = $("place"), glossEl = $("gloss"), termEl = $("term");
   const glossSrcEl = $("glossSrc"), glossSubEl = $("glossSub"), glossNoteEl = $("glossNote");
   const whySec = $("whySec"), whyEl = $("why");
