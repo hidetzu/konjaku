@@ -4889,12 +4889,11 @@ CASES.push({
     must(r.メニューが出ている,
       "広い幅で、⚠ 帯のメニューが畳まれている（⚠ 案内は、⚠ どの画面でもメニューが持つ）");
     // ⚠ **案内の 3 つ（このサイトについて・プライバシー・利用規約）へ行けること**
-    const 中の道 = r.道.filter((a) => !/^https?:/.test(a.href)).map((a) => a.href).sort();
+    const 中の道 = r.道.filter((a) => !/^(https?|mailto):/.test(a.href)).map((a) => a.href).sort();
     must(中の道.join(" ") === "./about ./privacy ./terms",
       `サイトの案内が 3 つそろっていない: ${中の道.join(" ")}`);
-    // ⚠ **外へ出る道**（⚠ 問い合わせ先。⚠ 利用規約が名乗っているものと同じ場所）
-    const 外の道 = r.道.filter((a) => /^https?:/.test(a.href));
-    must(外の道.length >= 1, "外への問い合わせ先が無い");
+    // 問い合わせ先はメールの 1 つ
+    must(r.道.filter((a) => /^mailto:/.test(a.href)).length === 1, "ページの下に、メールの窓口が無い");
     for (const a of r.道) {
       // ⚠ **横も見る**（⚠ 実際に踏んだ: ⚠ 「GitHub」は字が短く 43x44 だった）
       must(a.h >= 44 && a.w >= 44, `「${a.字}」が 44 を割っている（${a.w}x${a.h}）`);
