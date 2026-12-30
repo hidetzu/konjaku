@@ -79,7 +79,7 @@ for (const [名, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390,
     must(r.口.length === r.番.length && r.口.every(([, a, b]) => a >= 44 && b >= 44), `44×44 を割っているか、番号のほかに押せるものがある: ${JSON.stringify(r.口)}`);
     must(r.横 <= 0, `横へ ${r.横}px はみ出した`);
     must(r.断り.startsWith("点線は順番です") && /国土地理院最適化ベクトルタイル.*直して作成/.test(r.断り), `点線の断りか、目印の出典が見えない: ${r.断り}`);
-    must(/碑があるからといって、ここが被災したとは限りません。/.test(r.一覧) && /自然災害伝承碑/.test(r.一覧), "碑の断りか出典が無い");
+    must(/碑があっても、この場所が被災したとは限りません。/.test(r.一覧) && /自然災害伝承碑/.test(r.一覧), "碑の断りか出典が無い");
     must(!/次は|散歩道|閉じる/.test(await page.locator("body").innerText()), "置かないと決めた字が在る");
     return `番号 ${r.番.length}、碑と境目 ${r.小.length}`;
   }, { viewport: { width: w, height: 844 }, colorScheme });

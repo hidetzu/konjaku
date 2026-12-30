@@ -65,6 +65,7 @@ body{
    （/saved では、左に一覧があるぶん狭い）。 */
 #timeSec,#nearSec{container-type:inline-size}
 .photo{display:grid; gap:var(--gap-block)}
+.photo[hidden],.photo__now[hidden]{display:none}
 .photo__now{display:none}
 .photo__eras:not([hidden]){
   display:flex; gap:var(--gap-row); margin:var(--gap-row) 0 0; padding:.125rem;
@@ -82,9 +83,11 @@ body{
 .photo__era:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 @container (min-width:36rem){
   .photo{grid-template-columns:1fr 1fr}
-  .photo__now{display:block}
+  .photo__now:not([hidden]){display:block}
   .photo--now > :first-child,.photo__era--now,
-  .photo__era:first-child:has(+ .photo__era--now){display:none}   /* 「現在」は、いつも右に在る。選べる年代が 1 つなら、ボタンは要らない */
+  .photo__era:first-child:has(+ .photo__era--now:not([aria-pressed="true"])){display:none}
+  /* 「現在」は、いつも右に在る。選べる年代が 1 つなら、ボタンは要らない。
+     ただし「現在」を選んだまま幅が広がったときは、前の絵へ戻れるように出す */
   .photo__eras:not([hidden]){flex-wrap:wrap; overflow-x:visible; padding-right:.125rem; mask-image:none}
 }
 .time__miss{margin:var(--gap-block) 0 0; font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
@@ -104,6 +107,7 @@ body{
   font-size:var(--text-sm); font-weight:700; line-height:1.6; color:var(--ink);
   cursor:pointer; list-style:none;
 }
+.fold > summary[hidden],.near__note[hidden]{display:none}
 .fold > summary::-webkit-details-marker{display:none}
 .fold > summary::after{
   content:"+"; position:absolute; right:.25rem; top:50%; transform:translateY(-50%);

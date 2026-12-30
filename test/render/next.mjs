@@ -3863,7 +3863,7 @@ for (const [幅, 高, 倍, 留まる] of [[390, 664, 1, true], [320, 568, 1, tru
     await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
     const 一覧 = await page.evaluate(() => {
       const 並び = document.querySelector(".list__give").getBoundingClientRect(), 悪い = [];
-      for (const e of document.querySelectorAll(".phoneBack,.list__a,.list__name,.list__past-v,.list__go,.list__hand,.menu__btn,.theme__btn")) {
+      for (const e of document.querySelectorAll(".phoneBack,.list__a,.list__name,.list__past-v,.list__go,.list__hand,.list__take,.menu__btn,.theme__btn")) {
         const q = e.getBoundingClientRect();
         if (q.left < 0 || q.right > innerWidth || e.scrollWidth > e.clientWidth + 1 && e.clientWidth) 悪い.push(`${e.className} がはみ出す・切れる`);
         if (e.matches("a,button,summary") && (q.width < 44 || q.height < 44)) 悪い.push(`${e.className} が ${q.width}x${q.height}`);
@@ -3922,6 +3922,63 @@ CASES.push({
   }),
 });
 
+// ---- 1 件も無いときと、合言葉で受け取る口 ----
+CASES.push({
+  name: "1 件も無い一覧から、地図と受け取り口へ 1 押しで行け、受け取ると一覧に並ぶ", path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く, 預ける }) => {
+    const L = await 開く("/saved");
+    const 口 = (t) => t.evaluate(() => Object.fromEntries([["地図", ".list__find"], ["受け取る", "#takeLink"], ["渡す", "#crossDev"]]
+      .map(([k, s]) => [k, document.querySelector(s).checkVisibility()])));
+    const 零 = await 口(L);
+    must(零.地図 && 零.受け取る && !零.渡す, `0 件の口が違う: ${JSON.stringify(零)}`);
+    await L.locator(".list__find").click();
+    await L.waitForURL((u) => u.pathname === "/" && !u.search);
+    await L.goBack(); await 待つ(L, () => document.getElementById("takeLink").checkVisibility(), "受け取り口への道");
+    await L.locator("#takeLink").click();
+    await L.waitForURL(/\/take$/);
+    await L.locator("#recvIn").fill(await 預ける(L, [点にする("春日部"), 点にする("東雲")]));
+    await L.locator("#recvGo").click();
+    await L.waitForURL(/\/saved/); await 行が(L, 2, "受け取った");
+    // 1 件でも在れば、地図へのボタンは引っ込み、受け取る口は残る
+    const 二 = await 口(L);
+    must(!二.地図 && 二.受け取る && 二.渡す, `2 件の口が違う: ${JSON.stringify(二)}`);
+    // 書けない控えのときは、受け取っても残らないので誘わない
+    await 置く(L, "読めない控え"); await L.reload();
+    await 待つ(L, () => document.getElementById("listEmpty").checkVisibility(), "読めないときの字");
+    const 読めない = await 口(L);
+    must(!読めない.受け取る && !読めない.渡す && 読めない.地図, `読めないときの口が違う: ${JSON.stringify(読めない)}`);
+    return "0 件 → 地図・受け取る → 2 件";
+  }, { 控え: "[]" }),
+});
+for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1], [320, 568, 2], [1280, 800, 1]]) CASES.push({
+  name: `1 件も無い一覧と受け取り口が、切れず、44px を割らない（${幅}x${高}${倍 > 1 ? "・字 200%" : ""}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 }, setup: async (page) => { await 合言葉の口(page); await 一覧に置く(0, 倍)(page); },
+  async check(page) {
+    const 測る = (何) => page.evaluate(() => {
+      const 悪い = [];
+      for (const e of document.querySelectorAll("main a,main button,main input,main p,main li,main h1,main h2")) {
+        if (!e.checkVisibility()) continue;
+        const q = e.getBoundingClientRect(), 名 = e.id || e.className;
+        if (q.left < 0 || q.right > innerWidth + .5 || e.scrollWidth > e.clientWidth + 1 && e.clientWidth) 悪い.push(`${名} がはみ出す・切れる`);
+        if (e.matches("a,button,input") && (q.width < 44 || q.height < 44)) 悪い.push(`${名} が ${q.width}x${q.height}`);
+      }
+      const 終 = Math.max(...[...document.querySelectorAll("main a,main button,main p")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().bottom)) + scrollY;
+      return { 横: document.documentElement.scrollWidth - innerWidth, 悪い, 下の余白: document.documentElement.scrollHeight - 終 };
+    }).then((r) => must(r.横 <= 0 && !r.悪い.length && r.下の余白 >= 16, `${何}: ${JSON.stringify(r)}`));
+    await 待つ(page, () => document.getElementById("takeLink").checkVisibility(), "受け取り口への道");
+    await 測る("0 件");
+    await page.locator("#takeLink").click(); await page.waitForURL(/\/take$/);
+    await 測る("受け取る");
+    const 箱 = await page.evaluate(() => ({ 数: document.querySelectorAll("main input").length,
+      縦: document.getElementById("recvGo").getBoundingClientRect().top >= document.getElementById("recvIn").getBoundingClientRect().bottom }));
+    must(箱.数 === 1 && 箱.縦, `箱が 1 つで、ボタンがその下に無い: ${JSON.stringify(箱)}`);
+    await page.locator("#recvIn").fill("01234567"); await page.locator("#recvGo").click();
+    await 待つ(page, () => !document.getElementById("recvAgain").hidden, "出し直しの案内");
+    await 測る("受け取れない");
+    return "0 件・受け取る・受け取れない";
+  },
+});
+
 // ⚠ **受け取れない 4 とおり。**⚠ **どれも本物の口に、⚠ 本当にその状態を作らせる**
 //   （⚠ 状態番号を手で返さない。⚠ **返し方を変えたときに、⚠ ここだけ古いまま通るのを避ける**）。
 const 受け取れない = {
@@ -3972,6 +4029,7 @@ for (const [status, 名, 要る] of [
         const why = document.getElementById("recvWhy").getBoundingClientRect();
         return {
           できること: document.querySelector(".recv__can").textContent.trim(),
+          案内: document.getElementById("recvLead").textContent.trim(),
           手順: [...document.querySelectorAll(".recv__steps li")].map((e) => e.textContent.trim()),
           理由: document.getElementById("recvWhy").textContent.trim(),
           先に出ている: can.top < why.top,
@@ -3982,6 +4040,9 @@ for (const [status, 名, 要る] of [
       });
       must(/すぐ受け取れます/.test(r.できること), `1 行目が「できること」でない: ${r.できること}`);
       must(r.手順.length === 2, `手順が 2 つでない（${r.手順.length}）`);
+      // 共有はどの端末からもできる。渡す側をスマホと決めつけない
+      must(![r.案内, r.できること, ...r.手順].some((t) => /スマホ|PC/.test(t)) && /^共有する側の端末/.test(r.できること) && /^共有する側の端末/.test(r.手順[0].replace(/^1\s*/, "")),
+        `渡す側の端末を決めつけている: ${r.案内} ／ ${r.できること} ／ ${r.手順.join(" ／ ")}`);
       must(r.先に出ている, "理由が、できることより先に出ている");
       must(要る.test(r.理由), `理由が ${status} に合っていない: ${r.理由}`);
       // ⚠ **こちらの都合を、⚠ 相手や回線の都合のように言わない**
