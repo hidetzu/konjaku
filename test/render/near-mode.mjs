@@ -85,6 +85,10 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   await page.locator("#tall").click();
   const 後 = await 見る(page);
   must(後.状.join() === "うまく読み込めませんでした。この近くに碑が在るかどうかは分かっていません" && 後.口 === 1 && (await 席(page)).includes("near"), `読めなかったときの形が違う: ${JSON.stringify(後)}`);
+  // 読めないまま、動かすたびに取りに行かない
+  for (const 名 of ["東陽", "富岡", "豊洲"]) await 動かす(page, 名);
+  await page.waitForTimeout(500);
+  must(自分の(reqs).filter((p) => p === 束).length === 1, "読めなかった束を、動かすたびに取りに行っている");
   page.通す = true;
   await page.locator(".near-list__retry").click();
   await 待つ(page, () => document.getElementById("app").dataset.mode === "map" && /ありません/.test(document.getElementById("say").textContent), "読み直して、無いと分かったら、そう言う");
@@ -126,6 +130,22 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   must(/^ここは/.test(r.頭) && r.見 === "near" && r.札 === "点線は順番です", `ふつうの答えになっていないか、断りが消えた: ${JSON.stringify(r)}`);
   return r.頭;
 });
+
+for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfill({ status: 404, body: "" }), null], ["地形を読めない", (r) => r.abort(), "土地の境目を、うまく読み込めませんでした"]])
+  足す(`${何}場所では、境目のために、国土地理院へ余分に頼まない`, "豊洲", async (page, reqs) => {
+    await 答え待ち(page); await page.waitForTimeout(2600);
+    const 地形 = () => reqs.filter((u) => u.endsWith(".geojson"));
+    // 地形の区分は、詳しい版と広い版の 2 枚で分かる（読めなければ 1 枚で止まる）。境目の 9 枚は頼まない
+    const 初め = 地形().length;
+    must(初め >= 1 && 初め <= 2, `地形に ${初め} 回頼んだ: ${地形()}`);
+    // 豊洲は近くに碑も目印も無い。境目も無いと分かれば席を外し、読めなければ残して、そう言う
+    must((await 席(page)).includes("near") === !!期待, `「近く」の席が違う: ${await 席(page)}`);
+    if (期待) { await 近くへ(page); must((await 見る(page)).頭 === 期待, `言うことが違う: ${JSON.stringify(await 見る(page))}`); }
+    for (const 名 of ["金沢", "豊洲"]) { await 動かす(page, 名); await page.waitForTimeout(400); }
+    const 後 = 地形().length - 初め;
+    must(後 <= 4, `2 か所へ動かして、地形に ${後} 回頼んだ`);
+    return `1 か所めに ${初め} 回、あと 2 か所で ${後} 回`;
+  }, { setup: (page) => page.route("**/*.geojson", 返す) });
 
 for (const [幅, 高, 字] of [[390, 664, 1], [320, 568, 1], [320, 568, 2]])
   足す(`答えの字と、地図の印が同じ方角に見え、印は「ここ」の札に隠れない（${幅}px・字 ${字 * 100}%）`, "東陽", async (page) => {
