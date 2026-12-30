@@ -2,7 +2,7 @@
 //   一覧の 1 件の行き先（地図）と、合言葉の板を一覧の上に重ねること。
 //   広い幅は何も変えない。控えは読まない・書かない。
 (() => {
-  // 切り替えの幅は tabs.css / saved.html の media と同じ。
+  // 切り替えの幅は brand.css / saved.html の media と同じ。
   const 幅 = matchMedia("(max-width:699.98px)");
   const 板 = document.getElementById("code"), 幕 = document.getElementById("phoneVeil");
   // 板と幕のほかは、重ねているあいだ、押すことも読み上げることもできない

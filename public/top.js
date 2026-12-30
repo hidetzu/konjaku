@@ -39,7 +39,7 @@
   const erasEl = $("eras"), eraNote = $("eraNote"), eraBack = $("eraBack");
   const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
   const app = $("app"), fold = $("fold"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
-  const corner = $("corner"), sayEl = $("say"), voice = $("voice"), star = $("star"), starMark = $("starMark"), starCount = $("starCount");
+  const corner = $("corner"), sayEl = $("say"), voice = $("voice");
   const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
 
   // ⚠ **地図はタイルを並べて作る**（⚠ β 版の `/peel` は MapLibre だが、⚠ 運んでいない）。
@@ -73,7 +73,7 @@
   //   場所つきの URL を新しく開いたときは、URL の場所が勝つ。読み直しと「戻る」のときだけ、
   //   その URL を開いたあとに選んだ場所を出す。
   //   読めない・壊れている・置けないときは、覚えていないのと同じ。
-  const 覚えの鍵 = "konjaku-place-v1";
+  const 覚えの鍵 = KonjakuPlaceArg.MEMORY;
   const 開いたll = new URLSearchParams(location.search).get("ll") ?? "";
   const 思い出す = () => {
     try {
@@ -848,7 +848,7 @@
       : `<p class="none">${esc(文)}</p>`).join("");
   }
 
-  // この先で、土地が変わる（1 行）。深掘り画面と同じ判定を使う。
+  // 土地の境目（1 行）。深掘り画面と同じ判定を使う。
   //   ここは答えではなく、答えを足で確かめる場所。出すのは 1 地点だけ。
   //   出せない土地では、行ごと出さない。出せない理由も書かない。
   //   古い結果で、いまの画面を上書きしない（.claude/rules/javascript.md）。
@@ -1329,7 +1329,7 @@
 
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
   function drawSave() {
-    drawStar();
+    KonjakuStar.描く();   // 上の帯の件数
     // 判定が出ていない場所は保存させない（戻っても何も言えない）
     const 出ている = !!hereName;
     saveBtn.hidden = !出ている;
@@ -1340,14 +1340,6 @@
     // 1 行が、いまの控えと食い違ったら消す（ほかのタブで外された・保存された・読めるようになった）
     const 合う = { した: hit, 外した: !hit, 書けない: !hit, 外せない: hit, 読めない: !storeOk };
     if (言った && !合う[言った]) 言う(null);
-  }
-
-  // 右上の ★。件数は、いまの控えから数える。控えを読めないときは、件数を言わない。
-  function drawStar() {
-    const 件 = storeOk ? saved.length : null;
-    starMark.textContent = 件 ? "★" : "☆";
-    starCount.textContent = 件 === null ? "" : String(件);
-    star.setAttribute("aria-label", KonjakuAnswer.MAP.保存した場所(件));
   }
 
   // 押した直後の 1 行。何が起きたかと、次にできることを 1 つだけ言う。

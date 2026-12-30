@@ -16,7 +16,7 @@ export const EVENTS = new Set([
   // detail_view は受け取らない（2026-12-30 に決めた。理由は `scripts/stats.mjs` の問い 3）。前の版の画面が開いたまま送ってきても数えない
   //   （混ざると、やめた日の後にも本数が出て、いつやめたのか読めなくなる）。前の行は消さない。
   "page_load", "map_opened", "save_place", "shared",
-  // ⚠ **「この先で、土地が変わる」の判定が出た**（2026-09-30。hidetzu/konjaku#481）。
+  // ⚠ **「土地の境目」の判定が出た**（2026-09-30。hidetzu/konjaku#481）。
   //   ⚠ **出せたときも、⚠ 出せなかったときも来る**（⚠ 分母を作るため）。
   "border_judged",
 ]);
