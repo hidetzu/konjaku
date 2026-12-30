@@ -107,7 +107,7 @@ for (const f of htmlFiles) {
     } catch (e) {
       // ⚠ **理由を出す。**⚠ **`stdout` だけ見て空になった**（2026-08-28。⚠ CI で実際に踏んだ）。
       //   ⚠ **読み込みで落ちると、⚠ 中身は `stderr` に出る**（⚠ `playwright` が無いジョブがある）。
-      // ⚠ **手元の絶対パスを出さない**（⚠ CI のログは誰でも読める。`CLAUDE.md` §8-1）
+      // ⚠ **手元の絶対パスを出さない**（⚠ CI のログは誰でも読める。`.claude/rules/git.md`）
       const why = [e.stdout, e.stderr, e.message].map((x) => String(x ?? "").trim())
         .filter(Boolean).join(" ／ ").replace(/\s+/g, " ")
         .replaceAll(ROOT, "<repo>").replace(/\/(home|Users)\/[^\s"']+/g, "<path>")
