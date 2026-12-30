@@ -1444,8 +1444,6 @@ else {
     const TOP_HTML = HTML("index.html"), ABOUT = HTML("about.html");
     const TOP = TOP_HTML;
 
-    // ⚠ **3 手の字は、⚠ 2 か所に出る**（⚠ トップの帯と /about の使い方）。
-    //   ⚠ **同じ道具の使い方が 2 通りある形にしない。**⚠ **突き合わせる。**
     const 手 = ["① 場所を選ぶ", "② 昔を知る", "③ 写真で見くらべる"];
 
     // ⚠ 1. ⚠ **トップの帯。**⚠ **要素ごとに見る**（⚠ 本文全体の test() は、
@@ -1470,30 +1468,30 @@ else {
     if (!/\.steps\{[^}]*pointer-events:none/.test(readFileSync(join(NEXT, "top.css"), "utf8")))
       欠け.push("3 手の帯が、⚠ 地図の操作を止めている（⚠ pointer-events:none が無い）");
 
-    // ⚠ 2. ⚠ **/about の使い方が、⚠ 同じ 3 つの字で始まっているか。**
-    // ⚠ **2026-09-03 に、⚠ 使い方を 3 手のカードにした**（`docs/adr/0089`）。
-    //   ⚠ **項目名の器が `<dt class="about__k">` から `<p class="steps__k">` に変わった。**
-    //   ⚠ **見ている主張は変えていない**（⚠ トップの帯と同じ 3 つの字であること）。
-    const 使い方 = [...ABOUT.matchAll(/<p class="steps__k">([^<]*)<\/p>/g)].map((m) => m[1].trim());
-    for (const h of 手)
-      if (!使い方.includes(h)) 欠け.push(`/about の使い方に「${h}」が無い（⚠ トップの帯と食い違う）`);
+    // 2. /about の「できること」は、見る・残す・読む の 3 つ（2026-12-30。Owner が形と字を決めた）。
+    //   保存した場所がどこに残り、いつサーバへ行くかは、「残す」の中で言う。
+    const 節を切る = (見出し) => ABOUT.split("</section>").find((x) => x.includes(`<h2 class="about__h2">${見出し}</h2>`)) ?? "";
+    const 文に切る = (h) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, "").split("。");
+    {
+      const 三つ = [...節を切る("できること").matchAll(/<p class="steps__k">([^<]*)<\/p>\s*<p class="steps__v">([\s\S]*?)<\/p>/g)];
+      if (三つ.map((m) => m[1]).join(" ") !== "見る 残す 読む") 欠け.push(`/about のできることが違う: ${三つ.map((m) => m[1]).join(" ")}`);
+      const 残す = 文に切る(三つ[1]?.[2] ?? "");
+      if (!残す.includes("この端末に残ります")) 欠け.push("/about の「残す」が、この端末に残ると言っていない");
+      if (!残す.includes("「別の端末に共有」を押すと、サーバに送られます")) 欠け.push("/about の「残す」が、いつサーバに送られるかを言っていない");
+      if (!文に切る(三つ[2]?.[2] ?? "").includes("読めるものは場所によって変わります")) 欠け.push("/about の「読む」が、どこでも同じものを読めるように言っている");
+    }
 
-    // ⚠ 3. ⚠ **「言えないこと」の節。**⚠ **見出しと、⚠ 中身の 3 本を別々に見る。**
-    //   ⚠ **見出しだけでは、⚠ 中を空にしても通る。**
-    const 節 = ABOUT.match(/<h2 class="about__h2">言えないこと<\/h2>([\s\S]*?)<\/section>/);
-    if (!節) {
-      欠け.push("/about に「言えないこと」の節が無い（⚠ 必ず持つと決めてある）");
-    } else {
-      // ⚠ **中身は docs/SPEC.md 「言わないと決めているもの」から来る。**
-      //   ⚠ **文で切ってから見る**（⚠ 本文全体だと、⚠ 別の文の語を拾う）。
-      const 文 = 節[1].replace(/<[^>]+>/g, " ").split(/。|\n/).map((t) => t.trim()).filter(Boolean);
-      const 要る = [
-        ["いつ陸になったか", (t) => /いつ.*(陸|埋め立て)/.test(t) && /分かりません|言えません/.test(t)],
-        ["確率・確信度を出さないこと", (t) => /自分で作った確率/.test(t) && /出しません/.test(t)],
-        ["資料に無い ≠ 無かった", (t) => /資料に無い/.test(t) && /現実に無かった/.test(t)],
-      ];
-      for (const [名, 見る] of 要る)
-        if (!文.some(見る)) 欠け.push(`/about の「言えないこと」に、${名} が書かれていない`);
+    // 3. 「言えないこと」。見出しを並べ、押すと開く。見出しだけにせず、開いた中身まで見る。
+    {
+      const 四つ = [...節を切る("言えないこと").matchAll(/<details class="fold">\s*<summary class="fold__s">([^<]*)<\/summary>([\s\S]*?)<\/details>/g)];
+      if (四つ.length !== 4) 欠け.push(`/about の「言えないこと」が ${四つ.length} 個（4 個と決めてある）`);
+      // 中身は docs/SPEC.md「言わないと決めているもの」から来る。文で切ってから見る
+      for (const [名, 見る] of [
+        ["いつ陸になったか", (t) => /いつ.*埋め立て/.test(t) && /分かりません/.test(t)],
+        ["どのくらい危ないか", (t) => /自分で作った確率/.test(t) && /出しません/.test(t)],
+        ["どこまで細かい話か", (t) => /番地ではなく/.test(t) && /街区くらいまで/.test(t)],
+        ["資料に無いとき", (t) => /資料に無い/.test(t) && /現実に無かった/.test(t)],
+      ]) if (!文に切る(四つ.find((m) => m[1] === 名)?.[2] ?? "").some(見る)) 欠け.push(`/about の「言えないこと」の「${名}」に、中身が無い`);
     }
 
     // ⚠ 5. ⚠ **名乗りの行には、⚠ 名乗りしか書かない。**
@@ -1516,124 +1514,43 @@ else {
         欠け.push("断りの行に、⚠ hidden の打ち消しが無い（⚠ display を持つ規則には要る）");
     }
 
-    // ⚠ 6. ⚠ **4 つの節が、⚠ 文章の連続ではなく構造になっているか**
-    //   （2026-09-03。Owner 指示。`docs/adr/0089`）。
-    //   ⚠ **印は飾りではない。**⚠ **節の識別と、⚠ 視線の休憩のために置く。**
-    //   ⚠ **印だけで意味が伝わる形にしない。**⚠ **字が必ず隣にある。**
+    // 6. 「資料とお問い合わせ」。読んでいる資料 4 つは押すと開き、連絡先はメールの 1 つ。
     {
-      // ⚠ **節ごとに切ってから数える**（2026-09-05 に踏んだ）。
-      //   ⚠ **ページ全体で数えていたので、⚠ 別の節が同じ器を使うと落ちた**
-      //   （⚠ 「連絡先」が `.cards` を借りたら、⚠ 「何を読んでいるか」が 6 個になった）。
-      //   ⚠ **同じ器を使い回すのは、⚠ むしろ正しい**（⚠ 新しい形を作らない）。
-      const 節を切る = (見出し) => {
-        const i = ABOUT.indexOf(`>${見出し}</h2>`);
-        if (i < 0) return null;
-        const j = ABOUT.indexOf("</section>", i);
-        return j < 0 ? ABOUT.slice(i) : ABOUT.slice(i, j);
-      };
-      const TERMS_連絡先 = () => readFileSync(join(NEXT, "terms.html"), "utf8").split("第13条").at(-1).split("</section>")[0];
-      const 器 = [
-        ["使い方", /<ol class="steps">/, /<li class="steps__i">/g, 3],
-        ["何を読んでいるか", /<ul class="cards">/, /<li class="cards__i">/g, 4],
-        ["言えないこと", /<ul class="notes">/, /<li class="notes__i">/g, 4],
-        ["連絡先", /<ul class="cards">/, /<li class="cards__i">/g, 1],
-      ];
-      // 連絡先は、メールの 1 つ。
-      {
-        const 節 = 節を切る("連絡先");
-        if (節) {
-          const 要る = [
-            // アドレスを字でも見せる（メールのアプリが開かない人のため）
-            ["字で見えるアドレス", />contact@konjaku\.hidetzu\.work<\/a>/],
-            // ⚠ **メールで受け取ったものの扱いへ渡す**（⚠ 書いていないことは、していない）
-            ["扱いの行き先", /\.\/privacy/],
-            // ⚠ **`/privacy` と同じ言い方にする**（2026-09-05。Owner 指示）
-            ["何に使うか", /対応のため/],
-          ];
-          for (const [何, 印] of 要る)
-            if (!印.test(節)) 欠け.push(`/about の連絡先に「${何}」が無い`);
-          for (const 狭い of ["返信のためだけ", "第三者へ渡しません"])
-            if (節.includes(狭い))
-              欠け.push(`/about の連絡先に、⚠ 狭い言い方が残っている: ${狭い}`);
-          // ⚠ **規約も同じアドレスを名乗ること**（⚠ 2 か所で違うと、⚠ どちらかが嘘になる）
-          if (!/<dt class="about__k">運営者<\/dt>/.test(TERMS_連絡先()) || !/>contact@konjaku\.hidetzu\.work<\/a>/.test(TERMS_連絡先()))
-            欠け.push("利用規約の第 13 条が、運営者と連絡先のメールを名乗っていない");
-        }
-      }
-      for (const [名, 外, 中, 数] of 器) {
-        const 節 = 節を切る(名);
-        if (節 === null) { 欠け.push(`/about に「${名}」の節が無い`); continue; }
-        if (!外.test(節)) { 欠け.push(`/about の「${名}」が構造になっていない`); continue; }
-        const n = (節.match(中) ?? []).length;
-        if (n !== 数) 欠け.push(`/about の「${名}」が ${n} 個（⚠ ${数} 個と決めてある）`);
-      }
-      if (!/<p class="flow" aria-hidden="true">/.test(ABOUT))
-        欠け.push("/about の「サーバに送るもの」に図が無い");
-      // 図の真ん中と本文が、どこへ行くかを同じ名前で言う（2026-12-30。Owner が字を決めた）
-      {
-        const 節 = 節を切る("サーバに送るもの") ?? "";
-        const 図 = [...節.matchAll(/<span class="flow__n">([\s\S]*?)<\/span>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").trim());
-        if (図.join(" → ") !== "この端末 → サーバ → 別の端末")
-          欠け.push(`/about の図の並びが違う: ${図.join(" → ") || "無い"}`);
-        const 文 = 節.replace(/<[^>]+>/g, "").replace(/\s+/g, "").split("。");
-        if (!文.some((x) => /保存した場所は、この端末に残ります$/.test(x)))
-          欠け.push("/about が、保存した場所はこの端末に残ると言っていない");
-        if (!文.some((x) => /ボタンを押すと、サーバに送られます$/.test(x)))
-          欠け.push("/about が、ボタンを押すとサーバに送られると言っていない");
-      }
-      // ⚠ **印はフォントに頼らない**（⚠ 2026-09-02 に ☾ が豆腐になった）。
-      //   ⚠ **`/deep` と同じ形**（⚠ 16 の格子・`currentColor`）。
-      const 印 = [...ABOUT.matchAll(/<svg class="about__icon"[^>]*>/g)].map((m) => m[0]);
-      if (印.length < 14) 欠け.push(`/about の印が ${印.length} 個しかない（⚠ 3+4+4+5+1）`);
-      for (const x of 印) {
-        if (!/aria-hidden="true"/.test(x)) 欠け.push("印が読み上げから外れていない");
-        if (!/stroke="currentColor"/.test(x)) 欠け.push("印が色みに追いてこない（currentColor でない）");
-        if (!/viewBox="0 0 16 16"/.test(x)) 欠け.push(`印の格子が /deep と違う: ${x.slice(0, 60)}`);
-      }
-      // ⚠ **画面の `⚠` は災害リスク専用**（⚠ 断りの箱に使わない）。
-      const 本文 = ABOUT.replace(/<[^>]+>/g, " ");
-      if (本文.includes("⚠")) 欠け.push("/about の字に ⚠ がある（⚠ 災害リスク専用）");
-      // ⚠ **押せるものではないので、⚠ 枠は `--line`**（⚠ `--line-strong` は押せるものの輪郭）。
-      const CSS = readFileSync(join(NEXT, "about.css"), "utf8");
-      for (const k of ["steps__i", "cards__i", "flow"])
-        if (new RegExp(`\\.${k}\\{[^}]*--line-strong`).test(CSS))
-          欠け.push(`.${k} が --line-strong を使っている（⚠ 押せるものの輪郭）`);
+      const 節 = 節を切る("資料とお問い合わせ");
+      const 資料 = [...(節.match(/<details class="fold">[\s\S]*?<\/details>/)?.[0] ?? "").matchAll(/<dt class="about__k">([^<]*)<\/dt>/g)].map((m) => m[1]);
+      if (資料.join(" ") !== "いまの地形 明治期の地図 空中写真 この周辺") 欠け.push(`/about の読んでいる資料が違う: ${資料.join(" ") || "無い"}`);
+      for (const [何, 印] of [
+        ["字で見えるアドレス", />contact@konjaku\.hidetzu\.work<\/a>/],   // メールのアプリが開かない人のため
+        ["プライバシーポリシーへの道", /href="\.\/privacy"/], ["利用規約への道", /href="\.\/terms"/],
+        ["何に使うか", /お返事と、不具合を直すためだけに使います/],
+      ]) if (!印.test(節)) 欠け.push(`/about の「資料とお問い合わせ」に「${何}」が無い`);
+      for (const 狭い of ["返信のためだけ", "第三者へ渡しません"])
+        if (節.includes(狭い)) 欠け.push(`/about の連絡先に、⚠ 狭い言い方が残っている: ${狭い}`);
+      // 規約も同じアドレスを名乗ること
+      const 第13条 = readFileSync(join(NEXT, "terms.html"), "utf8").split("第13条").at(-1).split("</section>")[0];
+      if (!/<dt class="about__k">運営者<\/dt>/.test(第13条) || !/>contact@konjaku\.hidetzu\.work<\/a>/.test(第13条))
+        欠け.push("利用規約の第 13 条が、運営者と連絡先のメールを名乗っていない");
+      if (ABOUT.replace(/<[^>]+>/g, " ").includes("⚠")) 欠け.push("/about の字に ⚠ がある（⚠ 災害リスク専用）");
     }
 
-    // ⚠ 4. ⚠ **読み終えた人の出口。**⚠ **行き先まで見る**（⚠ 字だけだと、⚠ どこへも行かない）。
-    const 出口 = ABOUT.match(/<a class="about__goLink" href="([^"]*)"[^>]*>([^<]*)<\/a>/);
-    if (!出口) 欠け.push("/about に、読み終えた人の出口（.about__goLink）が無い");
-    else {
-      if (出口[1] !== "./") 欠け.push(`/about の出口の行き先がトップではない: ${出口[1]}`);
-      if (!/さあ、はじめる/.test(出口[2])) 欠け.push(`/about の出口の字が決めた形ではない: ${出口[2]}`);
-    }
-
-    // ⚠ 5. ⚠ **入口と出口は、⚠ 同じ「地図へ行く」ボタン。**⚠ **同じ大きさで出す**
-    //   （2026-09-03。Owner 指示）。
-    //   ⚠ **実測（2026-09-03・375×667）**: ⚠ **上 335×52・16px ／ 下 155×44・15px。**
-    //   ⚠ **同じことをする 2 つが違う大きさだと、⚠ 下のほうが弱い選択肢に見える。**
-    // ⚠ **px はここに書かない。**⚠ **「1 か所が両方を決めている」ことだけを見る**
-    //   （⚠ 数は走者が出す。`CLAUDE.md` §9）。
+    // 7. 押すと開く所と目次（fold.js・about.css）。
+    //   JS が無くても読めるよう、利用規約の目次は開いた形で書いておく。条文は畳まない。
     {
-      const CSS2 = readFileSync(join(NEXT, "about.css"), "utf8");
-      // ⚠ **`.about__goLink` に、⚠ 自前の大きさを持たせない**（⚠ 持つと 2 か所になる）。
-      //   ⚠ **規則を切り出してから、⚠ 相手が「それだけ」の規則かを見る。**
-      //   ⚠ **`\n.about__goLink{` で拾うと、⚠ 束ねた並びの 2 行目を単独と読み違える**
-      //     （⚠ 実際に踏んだ。⚠ 揃えたのに「2 か所にある」と出た）。
-      for (const m of CSS2.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-        const 並び = m[1].split(",").map((x) => x.trim()).filter(Boolean);
-        if (並び.length !== 1 || 並び[0] !== ".about__goLink") continue;
-        if (/min-height|font-size|display/.test(m[2]))
-          欠け.push("/about の出口が、自分だけの大きさを持っている（⚠ 入口と 2 か所になる）");
-      }
-      // ⚠ **同じ規則が、⚠ 入口と出口の両方を決めていること**
-      const 束 = CSS2.match(/\.entry__cta,\s*\n?\s*\.about__goLink\{([^}]*)\}/);
-      if (!束) 欠け.push("/about の入口と出口を、⚠ 1 つの規則で決めていない");
-      else for (const k of ["min-height", "font-size", "display"])
-        if (!new RegExp(k).test(束[1])) 欠け.push(`/about の入口と出口で、${k} を揃えていない`);
+      const h = HTML("terms.html"), 並び = (x) => x.map((m) => `${m[1]}:${m[2]}`).join("\n");
+      const 目次 = [...(h.match(/<nav class="toc"[\s\S]*?<\/nav>/)?.[0] ?? "").matchAll(/<a class="toc__a" href="#([^"]+)">([^<]*)<\/a>/g)];
+      const 節 = [...h.matchAll(/<section class="about__sec" id="([^"]+)">\s*<h2 class="about__h2">([^<]*)<\/h2>/g)];
+      if (節.length !== 13 || 並び(目次) !== 並び(節)) 欠け.push("利用規約の目次が、見出しと合っていない");
+      const 畳 = [...h.matchAll(/<details class="fold"([^>]*)>/g)].map((m) => m[1]);
+      if (畳.join() !== " open") 欠け.push(`利用規約の畳む所が、開いた形の目次 1 つではない（${畳.length} 個）`);
+      if (!/src="\.\/fold\.js"/.test(h)) 欠け.push("利用規約が fold.js を読んでいない");
+    }
+    if (!/制定日：2026年8月31日<br>改定日：2026年12月30日/.test(HTML("terms.html"))) 欠け.push("利用規約に、制定日と改定日が無い");
+    {
+      const js = readFileSync(join(NEXT, "fold.js"), "utf8").match(/\(min-width:([\d.]+rem)\)/)?.[1];
+      if (!js || !readFileSync(join(NEXT, "about.css"), "utf8").includes(`(min-width:${js})`)) 欠け.push("目次を出す幅が、fold.js と about.css で違う");
     }
 
-    // ⚠ 6. ⚠ **冒頭の 1 組。**⚠ **今昔の実画面から作った、⚠ 作り置きの画像**
+    // 8. **冒頭の 1 組。**⚠ **今昔の実画面から作った、⚠ 作り置きの画像**
     //   （2026-09-02。Owner 判断。`docs/adr/0084`）。
     //   ⚠ **実行時にタイルを読まない。**⚠ **読み物から、⚠ 読者の接続元を配信元へ出さないため。**
     //     ⚠ **/about は、⚠ いま外へ 1 本も出していない**（⚠ 実描画が見ている）。
@@ -1710,8 +1627,8 @@ else {
 
     欠け.length
       ? bad(`初めて開いた人への案内が欠けている: ${欠け.join(" ／ ")}`)
-      : ok("トップは 3 手を 1 行で出し（⚠ 押せない）、⚠ /about は同じ 3 手と「言えないこと」を持ち、"
-          + "⚠ 「さあ、はじめる」でトップへ戻せる（⚠ 冒頭は今昔の実画面 2 枚・出典と加工の断りつき）");
+      : ok("トップは 3 手を 1 行で出し（⚠ 押せない）、⚠ /about は「見る・残す・読む」と「言えないこと」を持ち、"
+          + "⚠ 冒頭は今昔の実画面 2 枚・出典と加工の断りつき。利用規約は、目次と見出しが合う");
   }
 
   // ---- ⚠ ㉓ 狭い幅で畳むとき、⚠ 散歩中に要るものまで畳んでいないか ----
