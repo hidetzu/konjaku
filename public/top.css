@@ -668,6 +668,7 @@ body{
     flex:0 1 auto; display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start;
     grid-template-rows:max-content; grid-auto-rows:max-content;   /* 板が低いとき、行を潰さずに中で送る */
     padding:0; border:0; border-top:1px solid var(--line-strong); border-radius:0; box-shadow:none;
+    isolation:isolate;   /* 上に残す答えの重なりを、板の中だけで決める。「ほか n 種」の一覧の上に出さない */
   }
   [data-tall="map"] .panel{display:none}
   [data-tall="more"] .panel{max-height:60vh; padding-bottom:var(--pad-md)}
@@ -758,5 +759,5 @@ body{
 }
 /* それでも足りない高さ（字 200% の小さい端末など）では、答えの段を優先する。 */
 @media (max-width:699.98px) and (max-height:19.99rem){
-  .stack{--room:0rem}
+  [data-tall="hint"] .stack{--room:0rem}
 }
