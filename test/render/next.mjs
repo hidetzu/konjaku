@@ -2137,6 +2137,77 @@ CASES.push({
     }
   }
 
+  // ⚠ **「この一帯は」の割合に、⚠ 堤防を入れない**（2026-12-30。Owner 判断。`docs/adr/0109` の追記）。
+  //   ⚠ **線の画素の数は、⚠ 線の太さで決まる。**⚠ 土地の広さではない。
+  //   範囲の中の、上から何画素めかで色を変えて塗り、⚠ **画面に出た割合・分母・字**を見る。
+  {
+    const [lat, lon] = [35.6553, 139.7967], 枚 = 2 ** 24, 角 = lat * Math.PI / 180;
+    const 度 = 180 / Math.PI / 6378137, 縦 = 400 * 度, 横 = 600 * 度 / Math.cos(角);
+    const X = (l) => Math.floor((l + 180) / 360 * 枚);
+    const Y = (l) => Math.floor((1 - Math.asinh(Math.tan(l * Math.PI / 180)) / Math.PI) / 2 * 枚);
+    const 左 = X(lon - 横), 幅 = X(lon + 横) - 左, 上 = Y(lat + 縦), 高 = Y(lat - 縦) - 上, 数 = 幅 * 高;
+    const 田 = [251, 247, 176, 255], 水 = [147, 200, 254, 255], 堤 = [144, 73, 11, 255], 無色 = [0, 0, 0, 0];
+    const 堤防の字 = "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。";
+    const 分母 = (n) => `約 1.2km × 0.8km の範囲で、${n.toLocaleString()} 画素を数えたうちの割合です。`;
+    const 答える = (status) => (route) => route.fulfill({ status, body: "",
+      headers: { "access-control-allow-origin": "*" } });
+    const こう = "明治期、この一帯はこうでした";
+    // [場合, 範囲の中の i 番めの画素の色, 範囲の外の色, 左端の列のタイルの応答（null は塗る）, 見出し, 割合, 注]
+    for (const [名, 色, 外, 端, 見出し, 割合, 注] of [
+      ["堤防がいちばん多くても、1 位にしない", (i) => i < 幅 * 100 ? 堤 : i < 幅 * 160 ? 水 : 田, 田, null,
+        こう, [Math.round((高 - 160) / (高 - 100) * 100) + "%田", Math.round(60 / (高 - 100) * 100) + "%河川・湖沼・海面"],
+        分母(幅 * (高 - 100)) + 堤防の字],
+      ["堤防が 1 画素だけでも、外したと言う", (i) => i ? 田 : 堤, 田, null, こう, ["100%田"], 分母(数 - 1) + 堤防の字],
+      ["堤防が無ければ、何も言わない", () => 田, 田, null, こう, ["100%田"], 分母(数)],
+      ["堤防が範囲の外にだけあるときも、何も言わない", () => 田, 堤, null, こう, ["100%田"], 分母(数)],
+      ["1% に満たない区分の数に、堤防を入れない", (i) => i < 5 ? 堤 : i < 10 ? 水 : 田, 田, null, こう, ["100%田"],
+        分母(数 - 5) + "1% に満たない区分が 1 つあり、ここには出していません。" + 堤防の字],
+      // ⚠ **地図は読めている。**⚠ 「含んでいません」「区分はありません」と言わない
+      ["堤防だけで、ほかに色が無い", (i) => i < 幅 * 3 ? 堤 : 無色, 無色, null, 堤防の字, [], ""],
+      ["堤防だけで、404 のタイルが混じる", (i) => i % 幅 > 幅 - 9 ? 堤 : 無色, 無色, 404, 堤防の字, [], ""],
+      ["堤防があっても、読めないタイルがあれば割合を出さない", (i) => i % 2 ? 堤 : 田, 田, 503,
+        "明治期の地図の一部を、いま読み取れませんでした。割合は出していません", [], ""],
+    ]) {
+      let 端の数 = 0;
+      CASES.push({
+        name: `深掘りの一帯の堤防: ${名}`,
+        path: `/deep?ll=${lat},${lon}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+        async setup(page) {
+          端の数 = 0;
+          await page.route(明治期, (route) => {
+            const [, x, y] = /\/swale\/16\/(\d+)\/(\d+)/.exec(route.request().url()).map(Number);
+            if (端 && x === Math.floor(左 / 256)) { 端の数++; return 答える(端)(route); }
+            return 塗る((dx, dy) => {
+              const a = x * 256 + dx - 左, b = y * 256 + dy - 上;
+              return a >= 0 && a < 幅 && b >= 0 && b < 高 ? 色(b * 幅 + a) : 外;
+            })(route);
+          });
+          // 前の数え方の値が、同じ範囲の鍵でタブに残っている形（堤防も分母に入っている）
+          await page.addInitScript(([k, v]) => sessionStorage.setItem(k, v), [
+            `konjaku:land:v2:area:16:${[lon - 横, lat - 縦, lon + 横, lat + 縦].map((v) => v.toFixed(5)).join()}`,
+            JSON.stringify({ summary: { classCounts: { 荒地: 60, 堤防: 39 }, classifiedPixels: 99,
+              transparentPixels: 0, unknownPixels: 0, tiles: { ok: 9, absent: 0, unreachable: 0 } } })]);
+        },
+        async check(page) {
+          await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+          const r = await page.evaluate(() => ({
+            見出し: document.getElementById("aroundLead").textContent.trim(),
+            割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
+            注: document.getElementById("aroundNote").textContent.trim(),
+            鍵: Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length,
+            横あふれ: document.documentElement.scrollWidth - innerWidth }));
+          must(!端 || 端の数, "端のタイルを頼んでいない（⚠ この検査が何も見ていない）");
+          must(r.鍵 === 1, `前の控えと鍵が違う（⚠ この検査が何も見ていない）: ${r.鍵}`);
+          must(r.見出し === 見出し, `見出しが違う: ${r.見出し}`);
+          must(r.割合.join() === 割合.join(), `割合が違う: ${r.割合}`);
+          must(r.注 === 注, `分母か断りが違う: ${r.注}`);
+          must(r.横あふれ <= 0, `横に ${r.横あふれ}px あふれている`);
+          return `${r.割合.join(" / ") || `「${r.見出し}」`}${注.includes(堤防の字) ? "・堤防の字あり" : ""}`;
+        },
+      });
+    }
+  }
+
   let 通す = () => {};
   CASES.push({
     name: "深掘りの空中写真: 遅れて届いた絵は、届いてから写真の枠になる",
