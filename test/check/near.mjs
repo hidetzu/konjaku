@@ -24,7 +24,7 @@ const 碑 = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterNam
   disasterKind: "高潮", builtYear: 1794, lat: 35, lon: 139, distM });
 // 枚数は、読めた・404・読めなかった。
 const 枚数 = ([tiles, absent, unread]) => ({ tiles, absent, unread });
-const 境 = (m, 枚 = [9, 0, 0]) => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m, 方角: "南東",
+const 境 = (m, 枚 = [9, 0, 0]) => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m, 方角: 3,
   点: [139, 35], evidence: 枚数(枚) });
 const 無境 = (why, 枚 = [9, 0, 0]) => ({ ok: false, state: "absent", value: null, why, evidence: 枚数(枚) });
 
@@ -186,7 +186,7 @@ const 前の字 = {
     const 字 = W.近く(N.見分ける({ monument: { state: "ok", items: [碑(m)] }, border: 無境("遠い") })).ひとこと;
     if (字 !== 期待) 欠け.push(`${m}m: ${字}`);
   }
-  const 遠 = [430, 0].map((m) => W.散歩道の字.遠い目印("木場公園", "西", m)).join();
+  const 遠 = [430, 0].map((m) => W.散歩道の字.遠い目印({ 名: "木場公園", 方角: 6, m })).join();
   if (遠 !== "いちばん近い目印は、木場公園（西へ 430m）,いちばん近い目印は、木場公園（すぐそば）") 欠け.push(`遠い目印: ${遠}`);
   欠け.length
     ? bad(`「近く」の、散歩道を足した字: ${欠け.slice(0, 4).join(" ／ ")}`)

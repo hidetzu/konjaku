@@ -12,7 +12,7 @@ const 面 = (code, 西, 東) => ({ properties: { code }, geometry: { type: "Poly
 
 test("境目までの距離と、向きと、向こうの区分を返す", () => {
   const r = 境目([面("A", -1, 0.001), 面("B", 0.001, 1)], 0, 0);
-  assert.deepEqual([r.state, r.m, r.方角, r.code, r.toCode], ["ok", 111, "東", "A", "B"]);
+  assert.deepEqual([r.state, r.m, r.方角, r.code, r.toCode], ["ok", 111, 2, "A", "B"]);
 });
 
 test("同じ区分の継ぎ目と、名前が同じ区分は、境目にしない", () => {
