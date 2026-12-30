@@ -12,10 +12,13 @@ const ベクトル = "**/optimal_bvmap-v1.pmtiles", 画像 = "**/xyz/pale/**";
 
 const 待つ = (page, fn, 名) => page.waitForFunction(fn, null, { timeout: 15000 })
   .catch(() => { throw new Error(`${名}にならないまま 15 秒たった`); });
-const 描けた = (page) => 待つ(page, () => {
-  const t = [...document.querySelectorAll("[data-tile]")];
-  return t.length > 0 && t.every((e) => e.dataset.state === "ok");
-}, "ベクトルで描けた状態");
+const 描けた = async (page) => {
+  await 待つ(page, () => {
+    const t = [...document.querySelectorAll("[data-tile]")];
+    return t.length > 0 && t.every((e) => e.dataset.state === "ok");
+  }, "ベクトルで描けた状態");
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));   // 字は次のコマで置く
+};
 const 画像に戻った = (page) => 待つ(page, () => {
   const i = [...document.querySelectorAll('[data-layer="base"] img')];
   return i.length > 0 && i.every((e) => e.complete && e.naturalWidth) && !document.querySelector("[data-tile]");

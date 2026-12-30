@@ -264,6 +264,8 @@
   // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。
   const face = document.createElement("canvas");
   face.dataset.layer = "paint";
+  // 塗れていない画素を毎回読み返すので、画素は手元に置く。置かないと、ほかの絵の描き終わりまで答えの字も待たされる
+  face.getContext("2d", { willReadFrequently: true });
   face.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:.42;pointer-events:none";
   map.appendChild(face);
   map.appendChild(下地.字);

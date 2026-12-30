@@ -54,9 +54,16 @@
 
   const そろえる = (px) => Math.round(px * devicePixelRatio) / devicePixelRatio;
 
+  // 目次の頭は、場所が決まる前から読める。ほかの部品がそろうのを待たずに始める
+  const pm = new g.VTRead.PMTiles(読む口);
+  const 先に読む = () => { pm.getHeader().catch(() => {}); };   // 読めなければ、タイルを読むときに分かる
+
+  // 続けて何枚も描くと、そのあいだ、答えの字を出す番が来ない。1 枚ごとに譲る
+  const 譲る = () => new Promise((ok) => (g.scheduler?.postTask ? g.scheduler.postTask(ok, { priority: "background" }) : setTimeout(ok)));
+
   function 作る({ 変わった }) {
-    const { PMTiles, VectorTile, PbfReader } = g.VTRead;
-    const pm = new PMTiles(読む口), タイル = new Map(), dpr = Math.min(devicePixelRatio || 1, 3);
+    const { VectorTile, PbfReader } = g.VTRead;
+    const タイル = new Map(), dpr = Math.min(devicePixelRatio || 1, 3);
     const 面 = document.createElement("div"), 字 = document.createElement("canvas");
     面.style.cssText = "position:absolute;inset:0";
     字.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
@@ -72,10 +79,10 @@
     }
 
     function 塗り分け(t) {
-      const c = t.el;
-      c.width = c.height = S * dpr;
+      const c = t.el, 細 = Math.min(dpr, 2);   // 面は 2 倍まで。3 倍にすると、引いたときに重い
+      c.width = c.height = S * 細;
       const p = c.getContext("2d");
-      p.scale(dpr, dpr);
+      p.scale(細, 細);
       p.lineCap = p.lineJoin = "round";
       const 細め = Math.max(.5, 2 ** ((t.z + 1 - 16) * .8));   // 引いたぶんだけ、線を細くする
       const 道筋 = ({ 形, k }) => {
@@ -158,13 +165,18 @@
       }
     }
 
+    let 列 = Promise.resolve(), 字の番 = 0;
+    // 字は、タイルが続けて届いても 1 コマに 1 回だけ置く
+    const 字を頼む = () => { 字の番 ||= requestAnimationFrame(() => { 字の番 = 0; if (!片づけた) { 字を置く(); 字を描く(); } }); };
+
     async function 読む(t) {
       const 要る = () => !片づけた && タイル.get(t.鍵) === t;
       try {
         const r = await pm.getZxy(t.z, t.x, t.y);
+        if (r) await (列 = 列.then(譲る));
         if (!要る()) return;
         // 目次に無いタイル（遠い海など）は「無い」。読めたうえでの答えなので、地の色のまま
-        if (r) { 読み解く(t, r.data); 塗り分け(t); 字を置く(); 字を描く(); }
+        if (r) { 読み解く(t, r.data); 塗り分け(t); 字を頼む(); }
         t.el.dataset.state = r ? "ok" : "absent";
       } catch (e) {
         if (!要る()) return;
@@ -213,5 +225,5 @@
     };
   }
 
-  g.KonjakuBasemapVector = { 作る };
+  g.KonjakuBasemapVector = { 作る, 先に読む };
 })(window);
