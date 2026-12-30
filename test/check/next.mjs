@@ -1768,6 +1768,15 @@ else {
         if (!new RegExp(`id="${id}"`).test(html)) { 欠け.push(`${なに}（#${id}）が無い`); continue; }
         if (new RegExp(`id="${id}"`).test(中)) 欠け.push(`${なに}（#${id}）まで畳んでいる`);
       }
+      // 読み物への口は 1 つだけ。畳む器の外に在り、/about が同じ字で案内している
+      {
+        const 本文 = html.replace(/<!--[\s\S]*?-->/g, " ");
+        const 口 = [...本文.matchAll(/<a[^>]*href="\.\/deep[^"]*"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1].trim());
+        if (口.length !== 1 || 口[0] !== "くわしく →") 欠け.push(`読み物への口が「くわしく →」1 つでない（${口.join("・") || "無い"}）`);
+        if (/id="deepLink"/.test(中)) 欠け.push("読み物への口が畳む器の中にある（⚠ 1 回で行けない）");
+        if (!readFileSync(join(NEXT, "about.html"), "utf8").includes("「くわしく →」から"))
+          欠け.push("/about が、読み物への口を同じ字で案内していない");
+      }
     }
 
     // ⚠ **幅の数を 2 か所に持たない**（`CLAUDE.md` §3）。

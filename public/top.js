@@ -549,11 +549,6 @@
   畳み直す();
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
   addEventListener("resize", () => { 畳み直す(); drawLegend(); });
-  // ⚠ **押したときだけ数える。**⚠ **`toggle` では数えない**
-  //   （⚠ 幅が変わると `畳み直す()` が自分で開け閉めするので、⚠ 人が押していないのに数える）。
-  fold.querySelector(".fold__sum").addEventListener("click", () => {
-    if (!fold.open) Konjaku計測.起こす("detail_view");   // ⚠ これから開くとき
-  });
 
   // ---- 足元を調べる ----
   // 保存・送る・深掘りへ渡す場所。いま出ている答えが、どこのものか。
@@ -943,7 +938,9 @@
     shareBtn.hidden = !hereName;
     // 深掘りの行き先にも、いまの場所を入れる。URL の組み立ては place-arg.js の 1 か所
     const q = KonjakuPlaceArg.placeQuery(答えの点);
+    //   判定が読めなくても出す（読み物の側が、読めた資料だけで答える）。隠すのは、場所がまだ無いときだけ。
     deepLink.href = "./deep" + (q ? q.replace(/^\?q=&/, "?") : "");
+    deepLink.hidden = !q;
   }
 
   // 押したあとに何が起きたかを、必ず字で言う（docs/adr/0026）。

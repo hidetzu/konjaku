@@ -1490,9 +1490,6 @@ CASES.push(
     path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
       await waitAnswer(page);
-      await ひらく(page);
-      await page.locator(".why__sum").click();
-      await page.waitForTimeout(400);
       const r = await page.evaluate(() => {
         const a = document.getElementById("deepLink");
         const b = a.getBoundingClientRect();
@@ -1503,7 +1500,6 @@ CASES.push(
       must(r.h >= 44, `深掘りへの入口が 44 を割っている: ${r.w}x${r.h}`);
       must(/[?&]ll=/.test(r.先 ?? ""), `入口に場所が入っていない: ${r.先}`);
       // ⚠ **押して、⚠ 本当に読めること**（⚠ 行き先が 404 では意味が無い）
-      await ひらく(page);
       await page.locator("#deepLink").click();
       await 待つ(page,
         () => (document.getElementById("gloss")?.textContent ?? "").trim().length > 2, "深掘りの答え");
@@ -3296,7 +3292,7 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
     const 測る = (何, 道) => page.evaluate(({ 何, 道, 倍 }) => {
       const 悪い = [], card = document.getElementById("card"), 板 = card.getBoundingClientRect();
       const 見える = (e) => e?.checkVisibility();
-      const 的 = [["保存", "#save"], ["送る", "#share"], ["くわしく見る", ".fold__sum"], ["1 行の口", ".did__go"]]
+      const 的 = [["保存", "#save"], ["送る", "#share"], ["くわしく", ".act__deep"], ["くわしく見る", ".fold__sum"], ["1 行の口", ".did__go"]]
         .map(([n, s]) => [n, document.querySelector(s)]).filter(([, e]) => 見える(e)).map(([n, e]) => [n, e, e.getBoundingClientRect()]);
       for (const [n, e, r] of 的) {
         if (r.height < 44 || r.width < 44) 悪い.push(`${n}が ${r.width}x${r.height}`);
@@ -3318,6 +3314,59 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
     await page.locator("#save").click(); 出た.push(await 測る("外した", true));
     must(!出た.some(Boolean), 出た.filter(Boolean).join(" ／ "));
     return "押す前・保存した・外したの 3 とおり";
+  },
+});
+
+// ---- 「くわしく →」1 回で、同じ場所の読み物へ ----
+for (const [幅, 高] of [[320, 640], [390, 844], [1280, 800]]) CASES.push({
+  name: `「くわしく →」を 1 回押すと、同じ場所の読み物が開く（${幅}px）`,
+  path: "/", origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
+  async setup(page) {
+    page.送った = [];
+    page.on("request", (q) => { if (/\/api\/events$/.test(q.url())) page.送った.push(JSON.parse(q.postData())); });
+    // 足元の判定を止めておき、場所が決まる前を見る
+    page.判定を = {}; page.判定を.待つ = new Promise((f) => { page.判定を.放す = f; });
+    await page.route("**/*.geojson", async (r) => { await page.判定を.待つ; await r.fallback(); });
+  },
+  async check(page) {
+    const 前 = await page.locator("#deepLink").isVisible();
+    page.判定を.放す();
+    must(!前, "場所が決まる前から出ている（⚠ 押すと、場所の無い読み物が開く）");
+    await waitAnswer(page); await waitEras(page);
+    // 既定の場所のままでは、行き先が古くても気づけない。動かしてから見る
+    if (幅 < 700) await 地図で選ぶ(page);
+    const r = await page.evaluate(() => {
+      const 上 = (s) => { const e = document.querySelector(s); return e.checkVisibility() ? Math.round(e.getBoundingClientRect().top) : null; };
+      return { 口: [...document.querySelectorAll('a[href*="deep"]')].filter((a) => a.checkVisibility()).map((a) => a.textContent.trim()),
+        段: [上("#save"), 上("#deepLink"), 上(".fold__sum")].filter((y) => y !== null) };
+    });
+    must(r.口.join() === "くわしく →", `読み物への口が「くわしく →」1 つでない: ${r.口.join("・")}`);
+    must(new Set(r.段).size === 1, `保存・くわしく・くわしく見る が 1 段に並んでいない（上端 ${r.段.join(" ")}）`);
+    // 狭い幅は、写真の年代と「なぜそう言える？」にも、いままでどおり届く。開いても数えない
+    if (await ひらく(page)) {
+      must(await page.locator("#why").isVisible(), "開いても「なぜそう言える？」が出ない");
+      await page.locator(".fold__sum").click();
+    } else must(幅 >= 700, "狭い幅なのに、開く口が無い");
+    must(!page.送った.some((e) => e.event_type === "detail_view"), "やめたはずの detail_view を送っている");
+    const 点 = await 答えの場所(page);
+    await page.locator("#deepLink").click();
+    await page.waitForURL(/\/deep\?/);
+    const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number);
+    must(同じ所(点, { lat, lon }), `別の場所の読み物が開いた: ${page.url()}`);
+    await 待つ(page, () => (document.getElementById("gloss")?.textContent ?? "").trim().length > 2, "読み物の答え");
+    return `1 回・${lat},${lon}・口は 1 つ・1 段`;
+  },
+});
+CASES.push({
+  name: "足元の資料を読めなかったときも、「くわしく →」は、その場所の読み物へ行ける",
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.route("**/*.geojson", (r) => r.abort()),
+  async check(page) {
+    await 待つ(page, () => /調べられません/.test(document.getElementById("gloss").textContent), "読めないと言うこと");
+    must(await page.locator("#deepLink").isVisible(), "読み物への口が消えた（⚠ 前は「なぜそう言える？」の中から行けた）");
+    const 先 = await page.locator("#deepLink").getAttribute("href");
+    must(/[?&]ll=35\.65/.test(先), `行き先に場所が無い: ${先}`);
+    return 先;
   },
 });
 
