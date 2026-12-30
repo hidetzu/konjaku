@@ -115,14 +115,23 @@ head("名乗り");
 //   名前だけ変えると、無いボタンを探させる。
 {
   const 読む = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
-  const 名 = /id="crossDevText">([^<]+)</.exec(await 読む("public/saved.html"))?.[1];
-  const 欠け = 名 ? [] : ["/saved のボタンの名前を読めない"];
-  const 引く数 = { "public/take.html": 2, "public/privacy.html": 2, "docs/SPEC.md": 1, "public/saved-page.js": 1 };
+  //   サーバに送るのは「合言葉で共有」だけ。/privacy の「押さないかぎり」も、このボタンの名で言う。
+  const 答え = await 読む("public/answer.js"), 器 = await 読む("public/saved.html");
+  const 欠け = [], 読めた = (k) => new RegExp(`const SHARE = \\{[\\s\\S]*?\\s${k}:\\s*"([^"]+)"`).exec(答え)?.[1] ?? 欠け.push(`answer.js の SHARE に ${k} が無い`);
+  const 入口 = 読めた("名"), 名 = 読めた("合言葉で");
+  if (!器.includes(`<span>${入口}</span>`)) 欠け.push(`/saved の入口のボタンが「${入口}」でない`);
+  if (!/id="byCode"[^>]*>\s*<span id="byCodeText" data-say="合言葉で">/.test(器)) 欠け.push("/saved の送るボタンが、SHARE の「合言葉で」を出していない");
+  const 引く数 = { "public/take.html": 2, "public/privacy.html": 2, "public/about.html": 1, "docs/SPEC.md": 1 };
   for (const [f, 数] of Object.entries(引く数)) {
-    const 字 = await 読む(f);
-    const 在る = 字.split(f.endsWith(".js") ? `crossDevText.textContent = "${名}"` : `「${名}」を押`).length - 1;
+    const 字 = await 読む(f), 在る = 字.split(`「${名}」を押`).length - 1;
     if (在る !== 数) 欠け.push(`${f} に「${名}」が ${在る} か所（${数} か所のはず）`);
+    if (字.includes(`「${入口}」を押`)) 欠け.push(`${f} が、「${入口}」を押すと送るように言っている`);
   }
+  const 道 = (await 読む("public/take.html")).split(`「${入口}」の「${名}」`).length - 1;
+  if (道 !== 2) 欠け.push(`/take に、入口からの道が ${道} か所（2 か所のはず）`);
+  // 「5 分だけ」は、サーバの既定と同じ
+  const 秒 = Number(/ttlSec:\s*(\d+)/.exec(await 読む("handoff.js"))?.[1]);
+  if (!読めた("合言葉とは").toString().includes(`${秒 / 60} 分だけ`)) 欠け.push(`使える時間が、サーバの ${秒} 秒と合わない`);
   欠け.length ? bad(`別の端末へ渡すボタンの名前がそろっていない: ${欠け.join(" ／ ")}`)
     : ok(`別の端末へ渡すボタンの名前は、案内している所でも同じ字（${名}）`);
 }

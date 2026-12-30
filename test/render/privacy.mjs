@@ -104,7 +104,7 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
       if (広い一覧) { must(!実際.has("Cloudflare"), "広い画面の一覧から、場所が Cloudflare に伝わっている"); 言う.delete("Cloudflare"); }
       must(並べる(言う) === 並べる(実際), `文は「${並べる(言う)}」、実際は「${並べる(実際)}」`);
       // どの場面でも: 押していないのに一覧を送らない。記録に、場所も言葉も入れない
-      must(!先.some((r) => r.道.startsWith("/api/handoff")), "「別の端末に共有」を押していないのに、サーバへ送っている");
+      must(!先.some((r) => r.道.startsWith("/api/handoff")), "「合言葉で共有」を押していないのに、サーバへ送っている");
       for (const r of 先.filter((r) => r.道 === "/api/events"))
         must(!場所が載る(r.字) && !r.字.includes(言葉) && ![甲, 乙].some((p) => r.字.includes(p.name)), `記録に場所か言葉が入っている: ${r.字}`);
       return 並べる(実際);
@@ -156,7 +156,7 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
   // 送った並びの 1 つずつ → 文の言い方。増えたら、文を直してから足す（明治期の区分も「土地の区分」）
   const 並びの名 = [["lat", "場所"], ["lon", "場所"], ["name", "町の名前"], ["value", "土地の区分"], ["at", "保存した時刻"], ["meiji", "土地の区分"]];
   CASES.push({
-    name: "/privacy の言うとおり、「別の端末に共有」を押したときだけ、保存した場所を全部、文に並べた物だけと一緒に送る", path: "/saved", origin: NEXT_BASE, viewport: 狭い,
+    name: "/privacy の言うとおり、「合言葉で共有」を押したときだけ、保存した場所を全部、文に並べた物だけと一緒に送る", path: "/saved", origin: NEXT_BASE, viewport: 狭い,
     async setup(page) {
       先 = await 集める(page); await 置く(page, 送る物); await 合言葉の口(page);
       await page.addInitScript(() => { delete window.CompressionStream; });   // 送った中身を、そのまま読むため
@@ -165,7 +165,12 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
       const 口 = () => 先.filter((r) => r.道.startsWith("/api/handoff"));
       await page.locator("#crossDev").waitFor(); await page.waitForTimeout(500);
       must(!口().length, "押す前に送っている");
-      await page.locator("#crossDev").click(); await page.waitForFunction(() => document.getElementById("codeWord").textContent.trim().length > 3);
+      // 板を開いて閉じただけでは、サーバへ 1 本も送らない
+      const 前 = 先.length;
+      await page.locator("#crossDev").click(); await page.locator("#byCode").waitFor(); await page.waitForTimeout(500);
+      await page.locator("#codeClose").click(); await page.waitForTimeout(500);
+      must(先.length === 前, `板を開いて閉じただけで送っている: ${先.slice(前).map((r) => r.道)}`);
+      await page.locator("#crossDev").click(); await page.locator("#byCode").click(); await page.waitForFunction(() => document.getElementById("codeWord").textContent.trim().length > 3);
       must(口().length === 1, `${口().length} 回送っている`);
       // 読む側（fromText）は知らない物を捨てるので、使わない。送った字を、そのまま開く
       const 本文 = JSON.parse(口()[0].本文);

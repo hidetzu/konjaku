@@ -333,7 +333,8 @@ else {
       const src = 根 ? 元.replace(/(href|src)="\//g, '$1="./') : 元;
       if (!src.includes('<a class="brand__name" href="./">')) 欠け.push(`${f}: 「今昔」が地図へ行かない`);
       if (!src.includes('<a class="star" id="star" href="./saved" aria-label="保存した場所"')) 欠け.push(`${f}: ☆ が保存した場所へ行かない`);
-      if (src.includes('<a class="phoneBack" id="phoneBack" href="./">← 地図</a>') !== !!戻る) 欠け.push(`${f}: 「← 地図」の有る無しが違う`);
+      const 戻る道 = [...src.matchAll(/<a class="phoneBack" id="phoneBack" href="([^"]+)">← ([^<]+)<\/a>/g)].map((m) => `${m[1]} ${m[2]}`).join();
+      if (戻る道 !== (戻る ?? []).join(" ")) 欠け.push(`${f}: 狭い幅の戻る道が違う: 「${戻る道}」`);
       const 案内 = [...src.matchAll(/<a class="menu__item" href="([^"]+)"/g)].map((m) => m[1].replace(/^mailto:.*/, "メール")).join(" ");
       if (案内 !== "./about ./privacy ./terms メール") 欠け.push(`${f}: メニューの行き先が違う: ${案内}`);
       // 現在地の印は、いま開いている画面にだけ付く（下の帯のものは見ない）
@@ -1187,7 +1188,7 @@ else {
       if (三つ.map((m) => m[1]).join(" ") !== "見る 残す 読む") 欠け.push(`/about のできることが違う: ${三つ.map((m) => m[1]).join(" ")}`);
       const 残す = 文に切る(三つ[1]?.[2] ?? "");
       if (!残す.includes("「☆保存」を押すと、この端末に残ります")) 欠け.push("/about の「残す」が、この端末に残ると言っていない");
-      if (!残す.includes("「別の端末に共有」を押すと、サーバに送られます")) 欠け.push("/about の「残す」が、いつサーバに送られるかを言っていない");
+      if (!残す.includes("「合言葉で共有」を押すと、サーバに送られます")) 欠け.push("/about の「残す」が、いつサーバに送られるかを言っていない");
       if (!文に切る(三つ[2]?.[2] ?? "").includes("読めるものは、場所によって変わります")) 欠け.push("/about の「読む」が、どこでも同じものを読めるように言っている");
     }
 

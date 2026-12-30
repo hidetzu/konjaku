@@ -301,6 +301,28 @@
   };
 
   // リンクを写したとき。地図の「送る」と、一覧の 2 つの口が使う。
+  // 「別の端末に共有」の板の字。押すと送るのは「合言葉で共有」だけで、開いただけでは何も送らない。
+  //   ボタンの名は /take・/privacy・/about の案内にも出る。同じ字であることは静的検査が見る。
+  //   「5 分」はサーバの既定（handoff.js の ttlSec）。同じ数であることも、静的検査が見る。
+  const SHARE = {
+    名:         "別の端末に共有",
+    合言葉で:   "合言葉で共有",
+    合言葉とは: "サーバに送り、5 分だけ使える合言葉を出します",
+    リンクを:   "リンクを送る",
+    リンクとは: "サーバには送りません。長いリンクを、自分あてに送ります",
+    コピー:     "リンクをコピー",
+    コピーした: "コピーしました",
+    用意:       "用意しています",
+    住所:       "別の端末で、この住所を開いて",
+    入れる:     "この合言葉を入れる",
+    閉じる:     "閉じる",
+    出し直した: "保存した場所が変わったので、新しい合言葉を出しました。",
+    変わった:   "保存した場所が変わりました。もう一度「合言葉で共有」を押してください。",
+    切れた:     "この合言葉は、時間を過ぎたので使えません。",
+    出せない:   "合言葉を出せませんでした。「リンクを送る」は使えます。",
+    多い:       "件数が多くて渡せません",
+  };
+
   const COPY = { した: "写しました", だめ: "この端末では写せません" };
 
   // いま出している場所が、どこから来たか。画面が板の 1 行目に出す字。
@@ -484,6 +506,6 @@
     出典: "出典 国土地理院「自然災害伝承碑」",
   };
 
-  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

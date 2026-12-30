@@ -14,11 +14,10 @@
   const $ = (id) => document.getElementById(id);
   const S = globalThis.KonjakuSaved;
   const { esc } = window.KonjakuEsc;
-  const crossDev = $("crossDev"), crossDevText = $("crossDevText");
-  const handOut = $("handOut"), handOutText = $("handOutText");
-  const handCopy = $("handCopy"), handCopyText = $("handCopyText");
-  const codeEl = $("code"), codeUrl = $("codeUrl"), codeWord = $("codeWord");
-  const codeNote = $("codeNote"), codeAlt = $("codeAlt"), codeBody = $("codeBody");
+  const 字 = KonjakuAnswer.SHARE, C = globalThis.KonjakuShareCode;
+  const crossDev = $("crossDev"), codeEl = $("code"), codeNote = $("codeNote");
+  const byCode = $("byCode"), handOut = $("handOut");
+  for (const e of codeEl.querySelectorAll("[data-say]")) e.textContent = 字[e.dataset.say];
 
   // 置き場が読めないことと、1 件も無いことは違う。読めないときだけ断る。
   const store = (() => {
@@ -46,28 +45,34 @@
   let list = [];   // いま並べている控え。正本は置き場にある（ほかのタブも書く）
 
   // 受け取り口から来たとき、何が起きたかを言う（docs/adr/0026）。
-  //   数は URL で渡ってくる。0 件のときも黙らない（「押したのに何も起きない」に見える）。
+  //   数は URL か、このタブの置き場（受け取り口から「戻る」で帰ってきたとき）で渡ってくる。
+  //   0 件のときも黙らない（「押したのに何も起きない」に見える）。
   //   ⚠ 数えたのは受け取り口。ここでは数え直さない（2 か所で数えると食い違う）。
-  {
-    const sp = new URLSearchParams(location.search);
-    if (sp.has("added")) {
-      const 足した = Math.max(0, Number(sp.get("added")) || 0);
-      const 重なった = Math.max(0, Number(sp.get("same")) || 0);
-      const said = $("listSaid");
-      said.hidden = false;
-      said.textContent = 足した
-        ? `${足した} 件を足しました。`
-          + (重なった ? `${重なった} 件は、もう保存してありました。` : "")
-        : 重なった
-          ? `${重なった} 件とも、もう保存してありました。`
-          : "足すものがありませんでした。";
-      // 読み込み直しで、また同じことを言わないように落とす。
-      const u = new URL(location.href);
-      u.searchParams.delete("added");
-      u.searchParams.delete("same");
-      history.replaceState(null, "", u.pathname + u.search);
-    }
+  function 受け取りを言う() {
+    const u = new URL(location.href);
+    let 数 = u.searchParams.has("added") ? u.searchParams : null;
+    try {
+      const t = sessionStorage.getItem("konjaku.received");
+      if (t !== null) { sessionStorage.removeItem("konjaku.received"); 数 ??= new URLSearchParams(t); }
+    } catch { /* 置き場が使えない端末では、URL で来る */ }
+    if (!数) return;
+    const 足した = Math.max(0, Number(数.get("added")) || 0);
+    const 重なった = Math.max(0, Number(数.get("same")) || 0);
+    const said = $("listSaid");
+    said.hidden = false;
+    said.textContent = 足した
+      ? `${足した} 件を足しました。`
+        + (重なった ? `${重なった} 件は、もう保存してありました。` : "")
+      : 重なった
+        ? `${重なった} 件とも、もう保存してありました。`
+        : "足すものがありませんでした。";
+    // 読み込み直しで、また同じことを言わないように落とす。
+    if (!u.searchParams.has("added")) return;
+    u.searchParams.delete("added");
+    u.searchParams.delete("same");
+    history.replaceState(history.state, "", u.pathname + u.search);
   }
+  受け取りを言う();
 
   // ---- 並べる ----
   //
@@ -140,8 +145,8 @@
     $("listNote").hidden = !在る;
     // 1 件も無いうちは出さない（渡すものが無い）。出ている板も閉じる。
     crossDev.hidden = !在る;
-    $("crossDevNote").hidden = !在る;
-    if (!在る) { codeEl.hidden = true; 狭い幅.板を合わせる(); }
+    if (!在る) 板を閉じる();
+    else if (!codeEl.hidden) 合言葉を描く();
     // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
     //   読めなかったときは、別のことを言う（「無い」と言わない）。
     $("listEmpty").hidden = 在る;
@@ -157,8 +162,6 @@
       (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? 戻る道()).focus({ preventScroll: true });
     return r.ok;
   }
-  合わせる();
-  狭い幅.幅が変わったら(合わせる);   // 行き先と字が幅で違う
 
   // ---- 別の端末へ手渡す ----
   //
@@ -212,29 +215,97 @@
   // 渡す側の端末が出して、受け取る側で打つ。本人確認ではない。荷物の引換券。
   //   預けるのは saved.js が詰めた 1 本の字。サーバは中を読まない（docs/sync-api.md）。
   //
-  // 残り時間の文は、サーバが返す ttl_sec から作る。ここに分数を直書きしない。
-  //   直書きすると、設定を変えたとき画面だけ前の数字のまま残る。
-  const 分で言う = (sec) => {
-    const m = Math.round(sec / 60);
-    return m >= 1 ? `${m} 分` : `${Math.max(1, Math.round(sec))} 秒`;
-  };
+  // 出した合言葉は、この変数だけが覚える。端末には残さないので、読み込み直すと忘れる。
+  //   使える間に、中身が同じまま押し直されたら、送らずに同じものを出す（決め方は share-code.js）。
+  let 控え = null, 送信中 = false, 時計 = 0, 戻り待ち = null;
+  const いまの中身 = () => JSON.stringify(list);
 
-  function 板を出す({ url, word, note, リンクを開く }) {
-    codeUrl.textContent = url ?? "";
-    codeWord.textContent = word ?? "";
-    codeBody.hidden = !word;          // 合言葉が無いときは、住所も出さない
-    codeNote.textContent = note ?? "";
-    codeAlt.open = !!リンクを開く;
+  // 板を出しているあいだは、履歴に 1 つ足しておく。端末の「戻る」で、板だけが閉じる。
+  //   足した印（共有）が付いた所を読み込み直しても、板を出す。出さないと「戻る」が 1 回空振りする。
+  const 板の履歴 = () => !!history.state?.共有;
+  function 板を開く() {
+    if (!list.length) return;
+    if (!板の履歴()) {
+      history.scrollRestoration = "manual";   // 戻ったときに、見ていた所から動かさない
+      history.pushState({ ...history.state, 共有: true }, "");
+    }
+    渡し方を見せる();
     codeEl.hidden = false;
     狭い幅.板を合わせる();
     // 板へ移す。ボタンに残すと、読み上げでは板が出たことが分からない。閉じるとボタンへ戻る
     codeEl.focus({ preventScroll: true });
   }
-
+  function 片づける() {
+    if (codeEl.hidden) return;
+    clearInterval(時計);
+    codeEl.hidden = true;
+    狭い幅.板を合わせる();
+    crossDev.focus({ preventScroll: true });
+  }
+  function 板を閉じる() {
+    if (codeEl.hidden) return;
+    片づける();
+    if (板の履歴() && !戻り待ち) 戻り待ち = new Promise((ok) => {
+      const 済み = () => { 戻り待ち = null; ok(); };
+      addEventListener("popstate", 済み, { once: true });
+      setTimeout(済み, 1000);   // 戻れなかったときも、次に開けるように
+      history.back();
+    });
+  }
+  addEventListener("popstate", () => {
+    if (板の履歴()) { if (codeEl.hidden) 板を開く(); return; }
+    片づける();
+    history.scrollRestoration = "auto";
+  });
   crossDev.addEventListener("click", async () => {
+    合わせる();
+    await 戻り待ち;   // 閉じてすぐ押されたとき。戻り終える前に足すと、足した分まで戻る
+    板を開く();
+  });
+  $("codeClose").addEventListener("click", 板を閉じる);
+
+  // 板の 2 つの段。知らせ（codeNote）は、どちらの段でも、見出しのすぐ下に出る。
+  function 段を替える(合言葉) {
+    for (const id of ["codeTitle", "codeWays"]) $(id).hidden = 合言葉;
+    for (const id of ["codeBack", "codeBody"]) $(id).hidden = !合言葉;
+  }
+  function 渡し方を見せる(断り = "") {
+    clearInterval(時計);
+    段を替える(false);
+    codeNote.textContent = 断り;
+  }
+  function 合言葉を見せる(断り = "") {
+    段を替える(true);
+    // 受け取り口の住所。打ち写すものなので、scheme は出さない
+    $("codeUrl").textContent = `${location.host}/take`;
+    codeNote.textContent = 断り;
+    clearInterval(時計);
+    時計 = setInterval(合言葉を描く, 1000);
+    合言葉を描く();
+    codeEl.focus({ preventScroll: true });
+  }
+  // 使えなくなった合言葉は、出したままにしない。渡し方の段へ戻して、わけを言う。
+  //   勝手に出し直さない（出し直すと、押さずに送る）。
+  function 合言葉を描く() {
+    if ($("codeBody").hidden) return;
+    const 今 = Date.now(), 様子 = C.見分ける(控え, いまの中身(), 今), 使える = 様子 === "使える";
+    $("codeWord").textContent = 使える ? 控え.word : "";
+    $("codeLeft").textContent = 使える ? C.残りの字(控え, 今) : "";
+    if (使える) return;
+    const 中に居た = document.activeElement === $("codeBack");
+    渡し方を見せる(様子 === "変わった" ? 字.変わった : 字.切れた);
+    if (中に居た) codeEl.focus({ preventScroll: true });
+  }
+  $("codeBack").addEventListener("click", () => { 渡し方を見せる(); byCode.focus({ preventScroll: true }); });
+
+  byCode.addEventListener("click", async () => {
     合わせる();   // 預けるのは、いまの控え（handUrl と同じ）
-    if (!list.length) return;
-    crossDevText.textContent = "用意しています";
+    if (!list.length || 送信中) return;
+    const 中身 = いまの中身(), 押した = Date.now(), 様子 = C.見分ける(控え, 中身, 押した);
+    if (様子 === "使える") { 合言葉を見せる(); return; }
+    送信中 = true;
+    codeNote.textContent = "";
+    $("byCodeText").textContent = 字.用意;
     let 結果 = null;
     try {
       const payload = await S.toText(list,
@@ -244,86 +315,63 @@
         body: JSON.stringify({ payload }),
       });
       if (res.ok) 結果 = await res.json();
-      else 結果 = { だめ: res.status };
-    } catch { 結果 = { だめ: "通信" }; }
-    crossDevText.textContent = "別の端末に共有";
-    if (!list.length) return;   // 待つあいだに 1 件も無くなった
-
-    if (結果?.code) {
-      // 受け取り口の住所。打ち写すものなので、scheme は出さない
-      板を出す({
-        url: `${location.host}/take`,
-        word: 結果.code,
-        note: `${分で言う(結果.ttl_sec ?? 300)}で使えなくなります。`
-          + "もう一度押すと、新しく出ます。",
-        リンクを開く: false,
-      });
-      return;
-    }
-    // 合言葉を出せなかった。できることから言う（CLAUDE.md §4-1）。
-    //   代わりの道（リンク）は畳んである。ここでは開いて見せる。
-    //   ⚠ 「取得できませんでした」と書かない。利用者の回線の話に読める。
-    板を出す({
-      url: null, word: null,
-      note: "合言葉を出せませんでした。下のリンクで渡せます。"
-        + (結果?.だめ === "通信" ? "" : KonjakuAnswer.SAVE.そのまま),
-      リンクを開く: true,
-    });
+    } catch (e) { console.warn("合言葉を出せない:", e); }
+    送信中 = false;
+    $("byCodeText").textContent = 字.合言葉で;
+    if (結果?.code) 控え = C.控える({ word: 結果.code, ttl秒: 結果.ttl_sec ?? 300, 押した, 中身 });
+    // 待つあいだに閉じた人の前へ、板を出し直さない。次に押したとき、出した合言葉が出る
+    if (codeEl.hidden || $("codeWays").hidden) return;
+    if (結果?.code) 合言葉を見せる(様子 === "変わった" ? 字.出し直した : "");
+    else 渡し方を見せる(字.出せない);
   });
 
-  $("codeClose").addEventListener("click", () => {
-    codeEl.hidden = true;
-    狭い幅.板を合わせる();
-    crossDev.focus();
-  });
+  // 押したあとに何が起きたかを、押した所の字で言う。少したつと、もとの字に戻る。
+  const 言う口 = (el) => {
+    const もと = el.textContent;
+    let timer = null;
+    return (t) => {
+      el.textContent = t;
+      clearTimeout(timer);
+      timer = setTimeout(() => { el.textContent = もと; }, 2600);
+    };
+  };
+  const 送る口が言う = 言う口($("handOutText")), 写す口が言う = 言う口($("handCopyText"));
+  const 写す = async (url, 言う) => {
+    try { await navigator.clipboard.writeText(url); 言う(字.コピーした); }
+    catch { 言う(KonjakuAnswer.COPY.だめ); }
+  };
 
-  let handTimer = null;
   handOut.addEventListener("click", async () => {
     const url = await handUrl();
     if (!url) return;
-    if (url.length > 渡せる長さ) {
-      // 何件なら渡せるかは言えない（1 件あたりの長さは名前の長さで変わる）。
-      //   だから「減らす」とだけ言う。数を出すと、その数で必ず渡せるように読める。
-      handOutText.textContent = "件数が多くて渡せません";
-      clearTimeout(handTimer);
-      handTimer = setTimeout(() => { handOutText.textContent = "リンクを作って送る"; }, 3000);
-      return;
-    }
-    const 言う = (t) => {
-      handOutText.textContent = t;
-      clearTimeout(handTimer);
-      handTimer = setTimeout(() => { handOutText.textContent = "リンクを作って送る"; }, 2600);
-    };
+    // 何件なら渡せるかは言えない（1 件あたりの長さは名前の長さで変わる）。
+    //   だから「多い」とだけ言う。数を出すと、その数で必ず渡せるように読める。
+    if (url.length > 渡せる長さ) { 送る口が言う(字.多い); return; }
     // 送る口。⚠ URL だけを渡す。題も説明も付けない（2026-08-31 に外した）。
     //   付けていたときは、共有シートの先で題・説明・URL がつながり、
     //   貼っても開けなかった（Owner が実機で 2 度踏んだ。2 度目は URL の末尾に字が付いていた）。
     //   つなぎ方は受け取ったアプリが決めるので、こちらでは前にも後ろにも置けない。
-    //   このリンクは自分あてに送るもの（画面がそう言っている）。説明する相手がいない。
     //   場所を送る口（#share）も、前から URL だけを渡している。そちらに揃えた。
     if (navigator.share) {
       try { await navigator.share({ url }); return; }
       catch (e) { if (e?.name === "AbortError") return; }
     }
     // 共有シートが無い端末（PC の多く）。ここは写すしかない。
-    try { await navigator.clipboard.writeText(url); 言う(KonjakuAnswer.COPY.した); }
-    catch { 言う(KonjakuAnswer.COPY.だめ); }
+    await 写す(url, 送る口が言う);
   });
 
   // 写す口。⚠ URL だけを写す。題も説明も付けない。
   //   共有シートの「コピー」で貼っても開けない、という報告から分けた（2026-08-30）。
-  let copyTimer = null;
-  handCopy.addEventListener("click", async () => {
+  $("handCopy").addEventListener("click", async () => {
     const url = await handUrl();
     if (!url) return;
-    const 言う = (t) => {
-      handCopyText.textContent = t;
-      clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => { handCopyText.textContent = "リンクだけを写す"; }, 2600);
-    };
-    if (url.length > 渡せる長さ) { 言う("件数が多くて渡せません"); return; }
-    try { await navigator.clipboard.writeText(url); 言う(KonjakuAnswer.COPY.した); }
-    catch { 言う(KonjakuAnswer.COPY.だめ); }
+    if (url.length > 渡せる長さ) { 写す口が言う(字.多い); return; }
+    await 写す(url, 写す口が言う);
   });
+
+  合わせる();
+  狭い幅.幅が変わったら(合わせる);   // 行き先と字が幅で違う
+  if (板の履歴()) 板を開く();
 
   // 受け取るのは /take だけ（2026-08-30。Owner 判断）。
   //   前はここにも板があり、リンクで来た人を地図の上で受けていた。
@@ -334,7 +382,7 @@
   // ほかのタブが控えを変えたとき。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
   addEventListener("storage", (e) => { if (e.key === S.KEY || e.key === null) 合わせる(); });
-  addEventListener("pageshow", (e) => { if (e.persisted) 合わせる(); });
+  addEventListener("pageshow", (e) => { if (e.persisted) { 合わせる(); 受け取りを言う(); } });
 
   // ---- 計測 ----
   //   開いたことだけを数える。何件あるか・どこを保存したかは送らない。

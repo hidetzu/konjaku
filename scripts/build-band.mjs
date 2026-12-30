@@ -13,12 +13,12 @@ import { pathToFileURL } from "node:url";
 const PUBLIC = join(import.meta.dirname, "..", "public");
 
 // 根: 404.html は、どの深さの URL でも出る。行き先と絵を / から書く（./ だと、深い URL で切れる）。
-// 戻る: 狭い幅で、「今昔」の代わりに「← 地図」を出す画面。
+// 戻る: 狭い幅で、「今昔」の代わりに出す戻る道（行き先と字）。
 export const 画面 = [
   { file: "index.html", ここ: "./" },
-  { file: "saved.html", ここ: "./saved", 戻る: true },
-  { file: "deep.html", 戻る: true },
-  { file: "take.html" },
+  { file: "saved.html", ここ: "./saved", 戻る: ["./", "地図"] },
+  { file: "deep.html", 戻る: ["./", "地図"] },
+  { file: "take.html", 戻る: ["./saved", "保存した場所"] },
   { file: "about.html", ここ: "./about" },
   { file: "privacy.html", ここ: "./privacy" },
   { file: "terms.html", ここ: "./terms" },
@@ -36,7 +36,7 @@ export const 帯 = ({ ここ, 戻る, 根 }) => {
   const いま = (href) => (href === ここ ? ' aria-current="page"' : "");
   const 字 = `<header class="brand">
   <div class="brand__inner page">${戻る ? `
-    <a class="phoneBack" id="phoneBack" href="./">← 地図</a>` : ""}
+    <a class="phoneBack" id="phoneBack" href="${戻る[0]}">← ${戻る[1]}</a>` : ""}
     <a class="brand__name" href="./">
       <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
       <span class="brand__words"><span class="brand__title">今昔</span><span class="brand__tag">この土地は、昔なんだったのか？</span></span>
