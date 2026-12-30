@@ -26,6 +26,8 @@ import { spawn } from "node:child_process";
 import { writeFile, readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { 日付 } from "../record-date.js";
+import { SITE_ORIGIN } from "./site.mjs";
+import "../public/esc.js";
 
 // ⚠ **1 地点だけ**（hidetzu/konjaku#535 の Out of Scope）。
 //   ⚠ **2 地点以上・一覧・検索は、⚠ `.claude/rules/domain.md` の MUST が禁じている。**
@@ -64,8 +66,7 @@ const 答えを読む = (p) => p.evaluate(() => {
 
 // ⚠ **HTML の中の字は、⚠ ここで作らない。**⚠ **画面から写したものだけを入れる。**
 //   ⚠ **例外は、⚠ この画面そのものの説明と導線**（⚠ 新しい語を作らない形で書く）。
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-  .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const { esc } = globalThis.KonjakuEsc;
 
 // ⚠ **題と説明は 1 か所で作る**（⚠ `title` と `og:title` を別に書くと、⚠ 片方だけ古くなる）。
 const 題 = (名) => `${名}は昔なんだったのか？ — 今昔`;
@@ -89,14 +90,14 @@ const 組む = ({ 名, slug, lat, lon }, 答, 測った日) => `<!doctype html>
 <meta property="og:site_name" content="今昔">
 <meta property="og:title" content="${esc(題(名))}">
 <meta property="og:description" content="${esc(説明(名, 答))}">
-<meta property="og:url" content="https://konjaku.hidetzu.work/place/${esc(slug)}">
-<meta property="og:image" content="https://konjaku.hidetzu.work/ogp.png">
+<meta property="og:url" content="${SITE_ORIGIN}/place/${esc(slug)}">
+<meta property="og:image" content="${SITE_ORIGIN}/ogp.png">
 <meta property="og:image:alt" content="この土地は、昔なんだったのか？ — 土地の成り立ちを、根拠とともに見る">
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(題(名))}">
 <meta name="twitter:description" content="${esc(説明(名, 答))}">
-<link rel="canonical" href="https://konjaku.hidetzu.work/place/${esc(slug)}">
+<link rel="canonical" href="${SITE_ORIGIN}/place/${esc(slug)}">
 <link rel="icon" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/brand.css">

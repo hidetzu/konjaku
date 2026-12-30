@@ -2,9 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { BORDER, MONUMENT, 距離の字 } = 読み込む("answer.js").KonjakuAnswer;
+const { BORDER, MONUMENT, 距離の字 } = loadScript("answer.js").KonjakuAnswer;
 
 test("距離の字: 5m より近ければ「すぐそば」、あとは 10m ごと、1km からは km", () => {
   const 組 = [[0, "すぐそば"], [4.9, "すぐそば"], [5, "10m"], [14.9, "10m"], [230, "230m"], [994, "990m"], [995, "1.0km"], [999, "1.0km"], [1000, "1.0km"], [1250, "1.3km"]];
@@ -19,7 +19,7 @@ test("距離の字: すぐそばのときは、地図の 1 行も、読み物の
 });
 
 test("距離の字: 「近く」の頭の 1 行も、すぐそばのときは「先」も方角も添えない。2 つの文は、言い出しが同じ", () => {
-  const { 近くの字: W, 散歩道の字 } = 読み込む("nearby-words.js", { KonjakuAnswer: 読み込む("answer.js").KonjakuAnswer }).KonjakuNearbyWords;
+  const { 近くの字: W, 散歩道の字 } = loadScript("nearby-words.js", { KonjakuAnswer: loadScript("answer.js").KonjakuAnswer }).KonjakuNearbyWords;
   for (const [組, 頭] of [["いちばん", "いちばん近い"], ["読めた中で", "読めた中で近い"]]) {
     assert.deepEqual([4.9, 5, 1250].map((m) => W[組].border({ 方角: 7, m })),
       ["すぐそば", "北西へ 10m 先", "北西へ 1.3km 先"].map((x) => `${頭}土地の境目は、${x}`));

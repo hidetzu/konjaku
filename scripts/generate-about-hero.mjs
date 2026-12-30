@@ -17,11 +17,11 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SITE_ORIGIN } from "./site.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const file = (p) => join(ROOT, p);
 const MANIFEST = "assets/about/hero.json";
-const SITE = "https://konjaku.hidetzu.work";
 
 // ⚠ **お台場。**⚠ **豊洲は使えない**（2026-09-02。実測）:
 //   ⚠ 豊洲は 1936 年に既に陸（飛行場）で、⚠ 写真に水が写っていない。
@@ -92,7 +92,7 @@ async function generate() {
   for (const s of SHOTS) {
     const p = await b.newPage({
       viewport: { width: W, height: H }, deviceScaleFactor: SCALE, colorScheme: "light" });
-    await p.goto(`${SITE}/?ll=${場所.ll}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await p.goto(`${SITE_ORIGIN}/?ll=${場所.ll}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await p.waitForFunction(() => document.querySelectorAll(".era").length > 0, null, { timeout: 60000 });
     await p.waitForTimeout(4000);
     if (s.era) {
@@ -118,7 +118,7 @@ async function generate() {
   writeFileSync(file(MANIFEST), JSON.stringify({
     generatedBy: "npm run about-hero",
     // ⚠ **いつ・どこで・どうやって撮ったかを残す**（`CLAUDE.md` §6）。
-    source: `${SITE}/?ll=${場所.ll}`,
+    source: `${SITE_ORIGIN}/?ll=${場所.ll}`,
     place: 場所.name, ll: 場所.ll,
     viewport: `${W}x${H}@${SCALE}x`, outputWidth: OUT_W,
     browser: execFileSync("node", ["-e",

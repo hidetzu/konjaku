@@ -6,10 +6,11 @@
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
 import { 成り立ちへ, 写真へ, 写真をやめる } from "./next.mjs";
 import { 地図, 返す, タイル, 字だけ, 注記, 建物 } from "./basemap-fake.mjs";
+import { placeAt, tilePosition } from "../map-math.mjs";
 
 const SP = { width: 375, height: 667 }, 広い = { width: 1280, height: 800 };
 const PATH = "/?ll=35.6553,139.7967";
-const 右端のタイル = Math.floor(((139.7967 + 180) / 360 * 2 ** 16 * 256 + (広い.width - 400) / 2) / 256);   // 400 は左の板
+const 右端のタイル = Math.floor(tilePosition(139.7967, 35.6553, 16)[0] + (広い.width - 400) / 2 / 256);   // 400 は左の板
 const ベクトル = "**/optimal_bvmap-v1.pmtiles", 画像 = "**/xyz/pale/**";
 
 const 待つ = (page, fn, 名) => page.waitForFunction(fn, null, { timeout: 15000 })
@@ -63,11 +64,9 @@ const 引く = async (page, dx, 離す前に = async () => {}) => {
 };
 // 成り立ちの塗り。どのタイルも、縦の帯に分けて塗る。null の帯は塗らない。帯は、タイルの x で替えられる
 const 帯で塗る = (page, 帯の) => page.route(/experimental_landformclassification1/, (r) => {
-  const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), n = 2 ** z, 帯 = 帯の(x, z);
-  const 経 = (x) => x / n * 360 - 180, 緯 = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
-  const [北, 南] = [緯(y), 緯(y + 1)];
+  const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), 帯 = 帯の(x, z);
   const features = 帯.flatMap((code, i) => {
-    const [西, 東] = [経(x + i / 帯.length), 経(x + (i + 1) / 帯.length)];
+    const [西, 北] = placeAt(x + i / 帯.length, y, z), [東, 南] = placeAt(x + (i + 1) / 帯.length, y + 1, z);
     return code ? [{ type: "Feature", properties: { code }, geometry: { type: "Polygon", coordinates: [[[西, 北], [東, 北], [東, 南], [西, 南], [西, 北]]] } }] : [];
   });
   return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ type: "FeatureCollection", features }) });
@@ -180,6 +179,23 @@ export const CASES = [
     await 出典は(page, ...画像の);
     return "画像の地図が出て、ベクトルの面と字は残らない。出典も「加工」と言わない";
   })),
+
+  // 読む部品（vendor/vtread.js）だけが届かない。ページの誤りが 1 つでも出れば、流す側が落とす
+  ...[SP, 広い].map((viewport) => {
+    let stopped = 0;
+    return 件(`下地: 地図データを読む部品が届かなくても、画像の地図と答えが出る（${viewport.width}px）`, (page) => {
+      stopped = 0;
+      return page.route("**/vendor/vtread.js", (r) => { stopped++; return r.abort(); });
+    }, async (page, reqs) => {
+      must(stopped > 0 && await page.evaluate(() => !globalThis.VTRead), "読む部品が届いている（この検査は何も見ていない）");
+      await 画像に戻った(page);
+      await page.waitForFunction(() => !document.getElementById("save").hidden, null, { timeout: 20000 });
+      must((await page.locator("#gloss").textContent()).trim().length > 2, "答えの字が出ていない");
+      must(!reqs.some((u) => u.includes("optimal_bvmap")), "読む部品が無いのに、ベクトルのデータを読みに行っている");
+      await 出典は(page, ...画像の);
+      return "画像の地図と答えが出る";
+    }, "自前", viewport);
+  }),
 
   // はじめは描けていて、動かした先で読めなくなる
   ...[["断られる", (r) => r.fulfill({ status: 503, body: "" })], ["返事が来ない", () => {}]].map(([名, する]) => {

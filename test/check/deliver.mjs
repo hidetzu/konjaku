@@ -25,15 +25,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, PUB, ok, bad, head, seen, BLOCK_COMMENT, HEAD_COMMENT } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 
 // ⚠ **`test/check.mjs` から一緒に持ってきた道具**（2026-08-25。hidetzu/konjaku#232 の 29 本目）。
 //   ⚠ **この 1 塊しか使わない。**⚠ **`../../` になった**（⚠ 1 階層深くなった）。
 // ⚠ **住所検索の口は `public/gsi-address-search.js` の1か所**（hidetzu/konjaku#181）。
 //   ⚠ **この検査も写さない。**⚠ 本番の口に URL を組み立てさせて借りる。
 const gsiSearchUrl = (q) => {
-  const win = {};
-  for (const f of ["static-json.js", "gsi-address-search.js"])
-    new Function("window", "module", readFileSync(new URL(`../../public/${f}`, import.meta.url), "utf8"))(win, undefined);
+  const win = loadScript(["static-json.js", "gsi-address-search.js"], { AbortSignal });
   let seen = "";
   win.KonjakuGsiAddressSearch.createGsiAddressSearch({
     fetch: (u) => { seen = u; return Promise.resolve({ ok: true, json: async () => [] }); },

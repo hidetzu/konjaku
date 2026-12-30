@@ -24,6 +24,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
 //   ⚠ この 2 つを触っても実描画が回らない**（2026-08-30 に踏んだ）。
 import { fakeDb } from "../handoff-fake-d1.mjs";
+import { metersPerPixel, placeAt, shiftPlace, tileNumber, tilePosition } from "../map-math.mjs";
 import WORKER_NEXT from "../../worker.js";
 // ⚠ **判定の一覧は受け側が正本**（⚠ ここで持ち直すと、⚠ 片方だけ古くなる）。
 import { BORDERS } from "../../events.js";
@@ -32,6 +33,16 @@ import { BORDERS } from "../../events.js";
 const TOYOSU = "ll=35.6553,139.7967";     // ⚠ 旧水部・空中写真 7 年代
 const URAYASU = "ll=35.6536,139.9021";   // ⚠ 明治期が「泥地」・地形分類が「旧水部」
 const KASUKABE = "ll=35.9756,139.7523";   // ⚠ 氾濫平野・⚠ **周辺の記録が無い場所**
+// 「この一帯は」が数える範囲（地点を真ん中に、東西 600m・南北 400m ずつ）。経緯度と、段 16 の画素で
+const areaAround = (lon, lat) => {
+  const [w, s] = shiftPlace(lon, lat, -600, -400), [e, n] = shiftPlace(lon, lat, 600, 400);
+  return { w, s, e, n };
+};
+const areaPixels = (lon, lat) => {
+  const { w, s, e, n } = areaAround(lon, lat);
+  const [left, top] = tileNumber(w, n, 16 + 8), [right, bottom] = tileNumber(e, s, 16 + 8);
+  return { left, top, width: right - left, height: bottom - top };
+};
 
 // ⚠ **v0.1.0 は散歩中のスマホが相手**（`docs/adr/0064`）。⚠ **既定の 1200px では測る意味が薄い。**
 //   ⚠ **実際に踏んだ**（2026-08-29）: ⚠ **年代が横に流れる不具合を、⚠ 1200px では捕まえられなかった**
@@ -2481,9 +2492,7 @@ CASES.push({
       headers: { "access-control-allow-origin": "*" } });
     const 透明 = 一色(0, 0, 0, 0), 田 = 一色(251, 247, 176, 255), 水 = 一色(147, 200, 254, 255);
     const 読める = (dx, dy) => (dx || dy ? 田 : 水);
-    const [緯, 経] = TOYOSU.slice(3).split(",").map(Number), 枚 = 2 ** 16, 角 = 緯 * Math.PI / 180;
-    const 中x = Math.floor((経 + 180) / 360 * 枚);
-    const 中y = Math.floor((1 - Math.asinh(Math.tan(角)) / Math.PI) / 2 * 枚);
+    const [緯, 経] = TOYOSU.slice(3).split(",").map(Number), [中x, 中y] = tileNumber(経, 緯, 16);
     // [場合, 地点からの枚数で応答を選ぶ, 出る字（null は割合が出る）, 使った枚数 [読めた, 404, 読めない]]
     for (const [名, 選ぶ, 字, 枚数] of [
       ["全部読めた", 読める, null, [9, 0, 0]],
@@ -2511,18 +2520,15 @@ CASES.push({
       }),
       async check(page) {
         await 待つ(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
-        const r = await page.evaluate(async ([lon, lat]) => {
+        const r = await page.evaluate(async (area) => {
           const 控え = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
-          // 画面と同じ範囲（地点を真ん中に、東西 600m・南北 400m ずつ）
-          const 度 = 180 / Math.PI / 6378137, 縦 = 400 * 度, 横 = 600 * 度 / Math.cos(lat * Math.PI / 180);
-          const { tiles } = await KonjakuLand.meijiArea(
-            { w: lon - 横, s: lat - 縦, e: lon + 横, n: lat + 縦 });
+          const { tiles } = await KonjakuLand.meijiArea(area);
           return { 控え, 枚数: [tiles.ok, tiles.absent, tiles.unreachable],
             字: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
             割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
             注: document.getElementById("aroundNote").textContent.trim(),
             横あふれ: document.documentElement.scrollWidth - innerWidth };
-        }, [経, 緯]);
+        }, areaAround(経, 緯));
         must(r.枚数.join() === 枚数.join(), `狙った応答になっていない（⚠ この検査が何も見ていない）: ${r.枚数}`);
         if (字 === null) {
           must(r.割合.join() === "74%田,26%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.割合}`);
@@ -2541,13 +2547,9 @@ CASES.push({
     //   ⚠ **前はタイルの端まで数えていて、⚠ 範囲の外だけを見て割合を出す地点があった。**
     //   範囲の中と外で色を変えて塗り、⚠ **画面に出た画素数と割合だけ**で見る。1 画素ずれても落ちる。
     const 測る = (lat, lon) => {
-      const 画素 = 2 ** 24, 角 = lat * Math.PI / 180, 度 = 180 / Math.PI / 6378137;
-      const X = (l) => Math.floor((l + 180) / 360 * 画素);
-      const Y = (l) => Math.floor((1 - Math.asinh(Math.tan(l * Math.PI / 180)) / Math.PI) / 2 * 画素);
-      const 縦 = 400 * 度, 横 = 600 * 度 / Math.cos(角);
-      const 枠 = { 左: X(lon - 横), 右: X(lon + 横), 上: Y(lat + 縦), 下: Y(lat - 縦) };
-      const 数 = (枠.右 - 枠.左) * (枠.下 - 枠.上);
-      return { ...枠, 数, 広さ: 数 * (2 * Math.PI * 6378137 * Math.cos(角) / 画素) ** 2,
+      const { left, top, width, height } = areaPixels(lon, lat), 数 = width * height;
+      const 枠 = { 左: left, 右: left + width, 上: top, 下: top + height };
+      return { ...枠, 数, 広さ: 数 * metersPerPixel(lat, 16) ** 2,
         端: Math.floor(枠.右 / 256), はみ出し: 枠.右 % 256 };
     };
     const 色田 = [251, 247, 176, 255], 色水 = [147, 200, 254, 255], 色なし = [0, 0, 0, 0];
@@ -2616,11 +2618,8 @@ CASES.push({
   //   ⚠ **線の画素の数は、⚠ 線の太さで決まる。**⚠ 土地の広さではない。
   //   範囲の中の、上から何画素めかで色を変えて塗り、⚠ **画面に出た割合・分母・字**を見る。
   {
-    const [lat, lon] = [35.6553, 139.7967], 枚 = 2 ** 24, 角 = lat * Math.PI / 180;
-    const 度 = 180 / Math.PI / 6378137, 縦 = 400 * 度, 横 = 600 * 度 / Math.cos(角);
-    const X = (l) => Math.floor((l + 180) / 360 * 枚);
-    const Y = (l) => Math.floor((1 - Math.asinh(Math.tan(l * Math.PI / 180)) / Math.PI) / 2 * 枚);
-    const 左 = X(lon - 横), 幅 = X(lon + 横) - 左, 上 = Y(lat + 縦), 高 = Y(lat - 縦) - 上, 数 = 幅 * 高;
+    const [lat, lon] = [35.6553, 139.7967], area = areaAround(lon, lat);
+    const { left: 左, top: 上, width: 幅, height: 高 } = areaPixels(lon, lat), 数 = 幅 * 高;
     const 田 = [251, 247, 176, 255], 水 = [147, 200, 254, 255], 堤 = [144, 73, 11, 255], 無色 = [0, 0, 0, 0];
     const 堤防の字 = "堤防も描かれています。線なので、割合に入れていません。";
     const だけの字 = "描かれているのは、堤防だけです。線なので、割合は出していません。";
@@ -2671,7 +2670,7 @@ CASES.push({
           });
           // 前の数え方の値が、同じ範囲の鍵でタブに残っている形（堤防も分母に入っている）
           await page.addInitScript(([k, v]) => sessionStorage.setItem(k, v), [
-            `konjaku:land:v2:area:16:${[lon - 横, lat - 縦, lon + 横, lat + 縦].map((v) => v.toFixed(5)).join()}`,
+            `konjaku:land:v2:area:16:${[area.w, area.s, area.e, area.n].map((v) => v.toFixed(5)).join()}`,
             JSON.stringify({ summary: { classCounts: { 荒地: 60, 堤防: 39 }, classifiedPixels: 99,
               transparentPixels: 0, unknownPixels: 0, tiles: { ok: 9, absent: 0, unreachable: 0 } } })]);
         },
@@ -2723,8 +2722,7 @@ CASES.push({
   // ⚠ **地点の画素は、⚠ 住所の緯度・経度と絵の URL から、⚠ ここで計算する**（⚠ 画面の印付けを借りない）。
   // ⚠ **1 度ひらいて、⚠ 幅だけを変えていく**（⚠ 回転や窓の大きさを変えたときも合うこと）。
   // ⚠ **写真を読めないと枠が 2 つに減り、⚠ 窓は 160px より大きくなる。**⚠ そちらも見る。
-  const 印のずれ = (ll) => {
-    const [lat, lon] = ll.match(/ll=([\d.]+),([\d.]+)/).slice(1).map(Number);
+  const 印のずれ = ([worldX, worldY]) => {   // 段 0 のタイルの位置。段 z では 2 の z 乗倍
     return [...document.querySelectorAll(".frame")].filter((f) => f.checkVisibility() && f.querySelector("img")).map((f) => {
       const win = f.querySelector(".frame__win"), w = win.getBoundingClientRect();
       const 印 = getComputedStyle(win, "::after"), 動き = new DOMMatrix(印.transform);
@@ -2733,10 +2731,7 @@ CASES.push({
       const 印y = w.top + win.clientTop + parseFloat(印.top) + 動き.f + (parseFloat(印.height) + 縁) / 2;
       const 絵 = [...f.querySelectorAll("img")].map((i) => {
         const [z, x, y] = i.src.match(/\/(\d+)\/(\d+)\/(\d+)\.\w+$/).slice(1).map(Number);
-        const n = 2 ** z, r = (lat * Math.PI) / 180;
-        return { i, z, r: i.getBoundingClientRect(),
-          u: ((lon + 180) / 360) * n - x,
-          v: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n - y };
+        return { i, z, r: i.getBoundingClientRect(), u: worldX * 2 ** z - x, v: worldY * 2 ** z - y };
       });
       const 点 = 絵.find((e) => e.u >= 0 && e.u < 1 && e.v >= 0 && e.v < 1);
       return { 年: f.querySelector(".frame__y").textContent.trim(),
@@ -2757,6 +2752,7 @@ CASES.push({
     setup: 止める(決める),
     async check(page) {
       await 見る(page);
+      const [lat, lon] = TOYOSU.slice(3).split(",").map(Number), worldPosition = tilePosition(lon, lat, 0);
       const 最大 = [];
       let 前の広さ = null;
       for (const width of [320, 360, 390, 430, 667, 1280]) {
@@ -2766,7 +2762,7 @@ CASES.push({
         const 押す = await page.locator(".photo__era:visible").all();
         for (const b of 押す.length ? 押す : [null]) {
           await b?.click();
-          for (const w of await page.evaluate(印のずれ, TOYOSU)) 年ごと.set(w.年, w);
+          for (const w of await page.evaluate(印のずれ, worldPosition)) 年ごと.set(w.年, w);
         }
         const r = [...年ごと.values()];
         must(r.length === 枠の数, `幅 ${width}: 絵の枠が ${枠の数} でない: ${r.length}`);
@@ -6608,16 +6604,14 @@ for (const [名, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TOY
 //   （⚠ 製品の変数を覗かない。⚠ 目に見えているものと、⚠ 渡す座標を突き合わせる）。
 // 押した所へすべっているあいだは、着くまで待つ
 const 着いた = (page) => 待つ(page, () => !document.querySelector("#map[data-sliding]"), "すべり終わり");
-const 印の下 = async (page) => { await 着いた(page); return page.evaluate(() => {
+const 印の下 = async (page) => { await 着いた(page); const { px, py, z, T } = await page.evaluate(() => {
   // ベクトルの 1 枚は 512px、画像の 1 枚は 256px
   const img = document.querySelector('[data-layer="base"] :is([data-tile], img)'), T = img.dataset.tile ? 512 : 256;
   const [z, x, y] = (img.dataset.tile ?? img.src.match(/\d+\/\d+\/\d+(?=\.png)/)[0]).split("/").map(Number);
   const 絵 = img.getBoundingClientRect(), 印 = document.querySelector("#map .me").getBoundingClientRect();
   const px = x * T + (印.left + 印.width / 2 - 絵.left), py = y * T + (印.top + 印.height / 2 - 絵.top);
-  const 全 = 2 ** z * T;
-  return { px, py, lon: px / 全 * 360 - 180,
-    lat: 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * py / 全)) };
-}); };
+  return { px, py, z, T };
+}), [lon, lat] = placeAt(px / T, py / T, z); return { px, py, lon, lat }; };
 // ⚠ **答えの場所。**⚠ **深掘りの行き先に入っている座標**（⚠ 保存と「この場所を共有」も同じものを使う）。
 const 答えの場所 = (page) => page.evaluate(() => {
   const [lat, lon] = new URL(document.getElementById("deepLink").href).searchParams.get("ll").split(",").map(Number);
@@ -7669,8 +7663,8 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
         name: `土地の境目が${名}とき、⚠ 境目を出さない`,
         path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
         async setup(page) {
-          const [lat, lon] = KASUKABE.replace("ll=", "").split(",").map(Number), r = lat * Math.PI / 180;
-          const 足元 = `/16/${Math.floor((lon + 180) / 360 * 2 ** 16)}/${Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * 2 ** 16)}.geojson`;
+          const [lat, lon] = KASUKABE.replace("ll=", "").split(",").map(Number);
+          const 足元 = `/16/${tileNumber(lon, lat, 16).join("/")}.geojson`;
           page.まわり = new Set();
           await page.route((u) => u.hostname === "maps.gsi.go.jp" && /landformclassification1/.test(u.pathname), (r) => {
             const 道 = new URL(r.request().url()).pathname;
@@ -9369,8 +9363,8 @@ for (const [名, ll, 手] of [
       // どの 1 枚も、左から 40〜43 画素だけが水面。春日部のこの地点は、左から 33 画素あたり
       const tilePng = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "rgb(147,200,254)"; g.fillRect(40, 0, 4, 256); return c.toDataURL("image/png").split(",")[1]; });
       // 切る 1 枚は、「ここ」の西どなり。どちらの幅でも映り、点の答えには使わない。地図は 2 度描かれることがあり、読めなかった 1 枚は読み直すので、何度でも切る
-      const [lat, lon] = KASUKABE.split("=")[1].split(",").map(Number), rad = lat * Math.PI / 180;
-      const west = `/swale/16/${Math.floor((lon + 180) / 360 * 65536) - 1}/${Math.floor((1 - Math.asinh(Math.tan(rad)) / Math.PI) * 32768)}.png`;
+      const [lat, lon] = KASUKABE.split("=")[1].split(",").map(Number), [x, y] = tileNumber(lon, lat, 16);
+      const west = `/swale/16/${x - 1}/${y}.png`;
       page.cutCount = 0;
       await page.route(swaleか, (r) => hasGap && r.request().url().endsWith(west) ? (page.cutCount++, r.abort()) : r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: Buffer.from(tilePng, "base64") }));
     },

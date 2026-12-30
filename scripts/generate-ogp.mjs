@@ -11,11 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SITE_ORIGIN } from "./site.mjs";
+import "../public/esc.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WIDTH = 1200;
 const HEIGHT = 630;
-const SITE = "https://konjaku.hidetzu.work";
 const FONT = "assets/ogp/NotoSansCJKjp-Bold.subset.otf";
 const MANIFEST = "assets/ogp/manifest.json";
 
@@ -29,7 +30,7 @@ export const OGP_PAGES = [
     html: "public/index.html",
     svg: "assets/ogp/index.svg",
     png: "public/ogp.png",
-    imageUrl: `${SITE}/ogp.png`,
+    imageUrl: `${SITE_ORIGIN}/ogp.png`,
     title: "この土地は、昔なんだったのか？ — 今昔",
     headline: "この土地は、昔なんだったのか？",
     lines: ["この土地は、", "昔なんだったのか？"],
@@ -40,7 +41,7 @@ export const OGP_PAGES = [
   },
 ];
 
-const esc = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const { esc } = globalThis.KonjakuEsc;
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const file = (path) => join(ROOT, path);
 
@@ -96,7 +97,7 @@ export function renderSvg(page) {
   <text x="86" y="126" class="brand">今昔</text>
   ${headline}
   <text x="88" y="${page.lines.length === 1 ? 350 : 394}" class="subtitle">${esc(page.subtitle)}</text>
-  <text x="88" y="528" class="url">konjaku.hidetzu.work</text>
+  <text x="88" y="528" class="url">${new URL(SITE_ORIGIN).host}</text>
   ${indexArt}
 </svg>
 `;

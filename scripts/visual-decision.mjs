@@ -38,6 +38,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import "../public/esc.js";
 
 const arg = (k, d = null) => {
   const a = process.argv.find((x) => x.startsWith(`--${k}=`));
@@ -108,7 +109,7 @@ if (arg("compose")) {
   if (!shots.size) { console.log(`⚠ ${OUT} に png が無い。⚠ 先に撮ること`); process.exit(1); }
   const cols = [...shots.keys()];
   const rows = [...new Set([...shots.values()].flat().map((s) => s.name))];
-  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const { esc } = globalThis.KonjakuEsc;
   // ⚠ **Artifact に載せられる形で出す**（⚠ `<title>` を持ち、⚠ `<!doctype>` `<html>` を書かない）。
   //   ⚠ **手元でそのまま開いても読める**（⚠ ブラウザは断片を受け取る）。
   //   ⚠ **色みは 1 つに決めている**（⚠ 見せたい色みは画像の側が持つ。⚠ 台紙まで反転すると比べにくい）。

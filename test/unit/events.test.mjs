@@ -3,9 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { route } from "../../events.js";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const M = 読み込む("measure.js", { URL }).KonjakuMeasure;
+const M = loadScript("measure.js", { URL }).KonjakuMeasure;
 
 test("画面が作りうる計測の本文は、どれも 1 行だけ、送ったとおりに書かれる", async () => {
   const 添え = [{}, ...[...M.PAGES].map((page) => ({ page })), ...[...M.BORDERS].map((境目) => ({ 境目 }))];

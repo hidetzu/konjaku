@@ -6,17 +6,14 @@ import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
-import "../../public/geo.js";
-import "../../public/monument.js";
-import "../../public/answer.js";
-import "../../public/near.js";
-import "../../public/walk.js";
-import "../../public/nearby-words.js";
+import { loadScript } from "../unit/lib.mjs";
+import { placeAt, tilePosition } from "../map-math.mjs";
 import { ARCHIVE, README, 一文, compare, diff, gather, makeGet, tileId } from "../../scripts/walk-landmarks.mjs";
 
 head("散歩道");
 
-const W = globalThis.KonjakuWalk, N = globalThis.KonjakuNear, 字 = globalThis.KonjakuNearbyWords, 距離 = globalThis.KonjakuGeo.距離;
+const { KonjakuWalk: W, KonjakuNear: N, KonjakuNearbyWords: 字, KonjakuGeo, KonjakuMonument }
+  = loadScript(["geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]), { 距離 } = KonjakuGeo;
 const 碑まで = 150;   // 「目印の碑」と言ってよい距離。決めた値
 const 読む = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const 判定 = (何, 欠け) => 欠け.length ? bad(`${何}: ${欠け.join(" ／ ")}`) : ok(何);
@@ -24,7 +21,7 @@ const D = JSON.parse(読む("public", "data", "walk.json"));
 const 全部 = D.walks.flatMap((w) => w.stops.map((s) => ({ ...s, 道: w.name })));
 const 碑 = new Map();
 {
-  for (const m of globalThis.KonjakuMonument.束を解く(JSON.parse(読む("public", "data", "monument", "all.json"))) ?? []) 碑.set(m.id, m);
+  for (const m of KonjakuMonument.束を解く(JSON.parse(読む("public", "data", "monument", "all.json"))) ?? []) 碑.set(m.id, m);
 }
 
 { // データの形。知らない項目を許さないので、土地の答えや碑の文を写すと落ちる
@@ -50,7 +47,7 @@ const 碑 = new Map();
     } else if (s.one.from !== "border") 欠け.push(`${名} のならではの出どころが分からない: ${s.one.from}`);
   }
   // ならではの碑は、番号を押したあとの一覧に出る。3 つまでに入らなくなったら、出す所が無い
-  const 束 = await globalThis.KonjakuMonument.束を読む(async (p) => ({ state: "ok", data: JSON.parse(読む("public", p.replace("./", ""))) }));
+  const 束 = await KonjakuMonument.束を読む(async (p) => ({ state: "ok", data: JSON.parse(読む("public", p.replace("./", ""))) }));
   for (const s of 全部.filter((s) => s.one?.from === "monument")) {
     const r = N.碑を引く(束, s.lon, s.lat);
     if (!r.items.some((x) => x.id === s.one.id)) 欠け.push(`${s.name} の碑が、「近く」の一覧に入らない`);
@@ -90,7 +87,7 @@ const 碑 = new Map();
   const [深, 金] = D.walks, 近 = (la, lo, d = 読めた) => W.見分ける(d, la, lo), 無 = (r) => r.state === "absent" && r.walk === null && r.note === null;
   // 500m は、選んだ場所から、どれか 1 つの目印まで。目印の真北へ動かして境を見る
   見る(N.碑の範囲.radiusM === 500, "近さが 500m でない");
-  const 旧 = 深.stops[0], 北へ = (m) => 近(旧.lat + m / globalThis.KonjakuGeo.半径 * 180 / Math.PI, 旧.lon);
+  const 旧 = 深.stops[0], 北へ = (m) => 近(旧.lat + m / KonjakuGeo.半径 * 180 / Math.PI, 旧.lon);
   const [内, 外] = [北へ(499), 北へ(501)];
   見る(内.state === "ok" && 内.walk === 深 && Math.abs(内.m - 499) < .5 && 内.n === null && 内.note === D.note, `499m で出ない: ${JSON.stringify([内.state, 内.m])}`);
   見る(無(外), "501m で出ている");
@@ -144,7 +141,7 @@ const 碑 = new Map();
   見る(無印.目印.length === 0 && 無印.選択 === null && 無印.近く.length === 1 && 無印.近く[0].y === 35.67, `道が無いときの印が違う: ${JSON.stringify(無印)}`);
 
   // 地図の縮尺 16 では、どの 2 つの番号も、押す所（44px）が重ならない
-  const 点 = (s) => { const n = 2 ** 16 * 256, r = s.lat * Math.PI / 180; return [s.lon / 360 * n, -Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI / 2 * n]; };
+  const 点 = (s) => tilePosition(s.lon, s.lat, 16 + 8);   // 画素
   for (const w of D.walks) for (const a of w.stops) for (const b of w.stops) if (a.n < b.n) {
     const [p, q] = [点(a), 点(b)];
     if (Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])) < 44) 欠け.push(`${a.name} と ${b.name} の押す所が重なる`);
@@ -170,8 +167,7 @@ const 碑 = new Map();
   for (const [o, n] of [[8, 127], [16, 目次.length], [40, 0], [56, 20000]]) 頭.writeBigUInt64LE(BigInt(n), o);
   const 書庫 = Buffer.concat([頭, 目次, Buffer.alloc(20000 - 127 - 目次.length), 絵]);
   // タイルの左から 1/4、上から 1/2 の点
-  const 経 = (X + .25) / 2 ** 15 * 360 - 180;
-  const 緯 = Math.atan(Math.sinh(Math.PI * (1 - 2 * (Y + .5) / 2 ** 15))) * 180 / Math.PI;
+  const [経, 緯] = placeAt(X + .25, Y + .5, 15);
   const stop = { n: 1, name: "試し寺", code: 662, lat: 緯, lon: 経 };
   const 試す = async (変え = {}) => {
     const cache = mkdtempSync(join(tmpdir(), "walk-check-")), 出た = [];

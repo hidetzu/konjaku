@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
 const 名たち = (f, 頭) => [...readFileSync(new URL(`../../public/${f}`, import.meta.url), "utf8")
   .matchAll(new RegExp(`(?<![\\p{L}.])${頭}\\.([\\p{L}]+)`, "gu"))].map((m) => m[1]);
@@ -14,10 +14,10 @@ const そろう = (使う, 字, 数) => {
 
 test("下地の出典の字は、2 つの描き方のどちらにも在る", () => {
   const 使う = ["basemap.js", "basemap-vector.js"].flatMap((f) => 名たち(f, "g\\.KonjakuWords\\.下地の出典"));
-  そろう(使う, 読み込む("words.js").KonjakuWords.下地の出典, 2);
+  そろう(使う, loadScript("words.js").KonjakuWords.下地の出典, 2);
 });
 
 test("土地の高さの説明の字は、部品が引く名とそろっている", () => {
-  const { KonjakuAnswer } = 読み込む("answer.js");
-  そろう(名たち("components/near-height/near-height.js", "言葉"), 読み込む("nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords.高さの字, 3);
+  const { KonjakuAnswer } = loadScript("answer.js");
+  そろう(名たち("components/near-height/near-height.js", "言葉"), loadScript("nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords.高さの字, 3);
 });

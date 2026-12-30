@@ -13,17 +13,10 @@
 //   ⚠ 相手先が生きているか（⚠ `test/search-live-check.mjs` が定期・手動で見る）
 //
 // 実行: node test/repository-check.mjs
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
-const ROOT = new URL("..", import.meta.url).pathname;
+import { loadScript } from "./unit/lib.mjs";
 
 // ⚠ **画面と同じ順で載せる**（⚠ 口 → places.js）
-const win = {};
-for (const f of ["words.js", "static-json.js", "gsi-address-search.js", "places.js"]) {
-  new Function("window", "module",
-    await readFile(join(ROOT, "public", f), "utf8"))(win, undefined);
-}
+const win = loadScript(["words.js", "static-json.js", "gsi-address-search.js", "places.js"], { AbortSignal });
 const { createSearch } = win.KonjakuPlaces;
 const { createGsiAddressSearch } = win.KonjakuGsiAddressSearch;
 

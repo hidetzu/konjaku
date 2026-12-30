@@ -8,16 +8,14 @@
 //     読めなかったことを「無い」と言わない
 
 import { readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, LINE_COMMENT } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 
 head("写真の年代に入る、公式の記録");
 
 const 読む = (f) => readFileSync(join(ROOT, "public", f), "utf8");
-const 器 = createContext({});
-for (const f of ["answer.js", "era-record.js", "nearby-words.js"]) runInContext(読む(f), 器);
-const { KonjakuEraRecord: R, KonjakuNearbyWords: W } = 器;
+const { KonjakuEraRecord: R, KonjakuNearbyWords: W } = loadScript(["answer.js", "era-record.js", "nearby-words.js"]);
 
 const DATA = JSON.parse(読む("data/area-record.json"));
 const 読めた = { state: "ok", data: DATA };

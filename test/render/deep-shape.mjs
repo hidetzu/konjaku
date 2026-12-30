@@ -2,6 +2,7 @@
 //
 // 外の資料は、すべてここで返す（国土地理院にも J-SHIS にも行かない）。
 import { NEXT_BASE, must } from "./lib.mjs";
+import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
 import { 外を返す } from "./read-wide.mjs";
 
 const ここ = { lat: 35.6717, lon: 139.7965 };   // 半径 5km に碑が 3 つあり、どれも小さい地図に入る
@@ -118,7 +119,7 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
   足す(`境目が ${m}m と近くても、点と番号がどちらも見える（幅 ${width}${倍 > 1 ? "・字 200%" : ""}）`, async (page) => {
     await 出た(page);
     await page.locator("#nearMap").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
-    const r = await page.evaluate(({ lat, m }) => {
+    const r = await page.evaluate((northPx) => {
       const 地図 = document.getElementById("nearMap"), w = 地図.getBoundingClientRect(), 箱 = (e) => e.getBoundingClientRect();
       const 中 = (e) => { const b = 箱(e); return [b.x + b.width / 2, b.y + b.height / 2]; };
       const 点 = 地図.querySelector(".near__here"), [x, y] = 中(点), 番 = [...地図.querySelectorAll(".near__no")];
@@ -127,19 +128,19 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
         外: 番.filter((e) => { const b = 箱(e); return b.left < w.left || b.right > w.right || b.top < w.top || b.bottom > w.bottom; }).length,
         字の重なり: Math.min(...番.slice(0, 地図.querySelectorAll(".near__lead").length).flatMap((e) => 番.filter((o) => o !== e).map((o) => { const [a, b] = 中(e), [c, d] = 中(o); return Math.hypot(a - c, b - d) - 箱(e).width; }))),
         // 線の元は、境目の場所のまま（北へ m メートル）
-        ずれ: Math.hypot(元[0] - x, 元[1] - (y - m / (156543.03392 * Math.cos(lat * Math.PI / 180) / 2 ** 16) / 480 * 地図.clientWidth)),
+        ずれ: Math.hypot(元[0] - x, 元[1] - (y - northPx / 480 * 地図.clientWidth)),
         上: document.elementFromPoint(x, y) === 点, 名: document.querySelector("#nearItems .near__name").textContent };
-    }, { ...ここ, m });
+    }, m / metersPerPixel(ここ.lat, 16));
     must(/との境目$/.test(r.名), `いちばん近いのが境目でない（この検査が何も見ていない）: ${r.名}`);
     must(r.重なり.every((n) => n >= 0) && r.上, `番号と点が重なる: ${r.重なり.map((n) => n.toFixed(1))}`);
     must(r.字の重なり >= -4,   // 白い縁（2px ずつ）どうしが触れるまでは、字は隠れない
        `ずらした番号が、ほかの番号に重なる: ${r.字の重なり}`);
     must(!r.外 && r.ずれ <= 1.5, `番号が地図の外か、線の元が境目の場所でない: ${JSON.stringify(r)}`);
     return `すき間 ${Math.min(...r.重なり).toFixed(1)}px`;
-  }, { width, height: 700, setup: (page) => page.addInitScript(([m, 倍]) => { addEventListener("DOMContentLoaded", () => {
+  }, { width, height: 700, setup: (page) => page.addInitScript(([m, northDegrees, 倍]) => { addEventListener("DOMContentLoaded", () => {
     if (倍 > 1) document.documentElement.style.fontSize = "200%";
-    Konjaku.border = async (lon, lat) => ({ ok: true, state: Konjaku.STATE.OK, value: "台地", from: "旧水部", m, 方角: 0, 点: [lon, lat + m / 6378137 * 180 / Math.PI] });
-  }); }, [m, 倍]) });
+    Konjaku.border = async (lon, lat) => ({ ok: true, state: Konjaku.STATE.OK, value: "台地", from: "旧水部", m, 方角: 0, 点: [lon, lat + northDegrees] });
+  }); }, [m, m / METERS_PER_DEGREE, 倍]) });
 
 足す("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await 出た(page);

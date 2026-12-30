@@ -10,9 +10,9 @@
 //     ⚠ 控えに、⚠ こちらへ送る仕掛けが無い
 
 import { readdirSync, readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, BLOCK_COMMENT, LINE_COMMENT, listPublic } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 
 head("保存した場所");
 
@@ -20,17 +20,14 @@ const NEXT = join(ROOT, "public");
 const src = readFileSync(join(NEXT, "saved.js"), "utf8");
 
 // ⚠ **実際に動かす。**⚠ **classic script なので、⚠ 別の器を作って評価する。**
-//   ⚠ **`new Function` だと、⚠ 中の `globalThis` が検査自身の器を指す**（⚠ 実際に踏んだ）。
 // ⚠ **器に、⚠ ブラウザにも Node にも在るものだけを渡す。**
 //   ⚠ **`saved.js` が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
 //   ⚠ **DOM も `localStorage` も渡さない。**⚠ 渡すと、⚠ 依っていても気づけない。
-const 器 = createContext({
+const { KonjakuSaved: S } = loadScript("saved.js", {
   TextEncoder, TextDecoder,
   btoa: (s) => Buffer.from(s, "binary").toString("base64"),
   atob: (s) => Buffer.from(s, "base64").toString("binary"),
 });
-runInContext(src, 器);
-const S = 器.KonjakuSaved;
 
 {
   // ---- 書く直前に読み直し、自分の変更だけを当てる（docs/adr/0065 の追記） ----
@@ -99,9 +96,7 @@ const S = 器.KonjakuSaved;
 {
   // ---- 保存のボタンの字は、どの画面でも同じ ----
   const 文 = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
-  const 字の器 = createContext({});
-  runInContext(文("answer.js"), 字の器);
-  const 名 = 字の器.KonjakuAnswer.SAVE.名;
+  const 名 = loadScript("answer.js").KonjakuAnswer.SAVE.名;
   const 違う = [["index.html", `id="saveMark">☆</span><span>${名}<`], ["saved.html", `「☆ ${名}」を押すと`], ["privacy.html", `「${名}」と「`]]
     .filter(([f, 字]) => !文(f).includes(字)).map(([f]) => f);
   const 古い = readdirSync(join(ROOT, "public")).filter((f) => f.endsWith(".html") && 文(f).includes("あとで読む"));
@@ -282,9 +277,7 @@ const S = 器.KonjakuSaved;
   // ⚠ **一覧の 1 行は、⚠ 出典を名乗る**（2026-11-21。Owner 判断。`docs/adr/0122`）。
   //   ⚠ **控えていない行には何も出さない**（⚠ 「無かった」と言わない）。
   {
-    const 器A = createContext({});
-    runInContext(readFileSync(join(NEXT, "answer.js"), "utf8"), 器A);
-    const A = 器A.KonjakuAnswer;
+    const A = loadScript("answer.js").KonjakuAnswer;
     const 返り = A?.savedPast?.("田");
     const 字 = 返り ? 返り.名乗り + 返り.区分 : null;
     const 空 = [null, undefined, ""].map((v) => A?.savedPast?.(v));

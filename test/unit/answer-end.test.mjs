@@ -3,9 +3,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { KonjakuWords } = 読み込む("words.js"), { KonjakuAnswer: A } = 読み込む("answer.js", { KonjakuWords });
+const { KonjakuWords } = loadScript("words.js"), { KonjakuAnswer: A } = loadScript("answer.js", { KonjakuWords });
 const 明治期 = [null, { kind: "area", value: "田" }, { kind: "structure", value: "堤防" },
   ...[...Object.keys(A.MEIJI_NONE), "知らない"].map((reason) => ({ kind: "none", reason }))];
 

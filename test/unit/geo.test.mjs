@@ -2,9 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { 位置, 経度, 緯度, タイル幅m, 距離 } = 読み込む("geo.js").KonjakuGeo;
+const { 位置, 経度, 緯度, タイル幅m, 距離 } = loadScript("geo.js").KonjakuGeo;
 const 近い = (a, b, 差, 訳) => assert.ok(Math.abs(a - b) <= 差, `${訳 ?? ""} ${a} と ${b}`);
 
 test("門前仲町は、いつも同じタイルに入る", () => {

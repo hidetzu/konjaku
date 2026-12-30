@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { 控える, 見分ける, 残りの字 } = 読み込む("share-code.js").KonjakuShareCode;
+const { 控える, 見分ける, 残りの字 } = loadScript("share-code.js").KonjakuShareCode;
 const 控え = 控える({ word: "ABCD2345", ttl秒: 300, 押した: 1000, 中身: "あ" });
 
 test("合言葉: 使える間で、中身が同じときだけ、もう一度出せる", () => {
@@ -24,6 +24,6 @@ test("合言葉: 残りの時間は、使えるあいだ 0 秒と言わず、1 �
 });
 
 test("合言葉を預けるときも受け取るときも、返事を 20 秒待つ（短くすると、遅い回線で 2 万字が届かない）", () => {
-  assert.equal(読み込む("static-json.js").KonjakuStatic.合言葉MS, 20000);
+  assert.equal(loadScript("static-json.js").KonjakuStatic.合言葉MS, 20000);
   for (const f of ["take.js", "saved-page.js"]) assert.deepEqual(readFileSync(new URL(`../../public/${f}`, import.meta.url), "utf8").match(/AbortSignal\.timeout\([^)]*\)/g), ["AbortSignal.timeout(KonjakuStatic.合言葉MS)"], f);
 });

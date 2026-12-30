@@ -15,8 +15,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { そろえる, 画面 as 帯の画面, 宛先, 件名, 本文 } from "../../scripts/build-band.mjs";
-import { createContext, runInContext } from "node:vm";
 import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
+import { METERS_PER_DEGREE } from "../map-math.mjs";
 
 head("本番が配っているもの");
 
@@ -401,12 +402,9 @@ else {
   // ⚠ **ブラウザを立てずに見る**（`public/answer.js` は DOM も地図も持たない）。
   //   ⚠ **実描画は「画面にそう出ているか」を見る。**⚠ **ここは「規則そのもの」を見る。**
   {
-    const win = {};
-    for (const f of ["words.js", "answer.js"]) {
-      if (!existsSync(join(NEXT, f))) { bad(`v0.1.0 に ${f} が無い（⚠ この検査が何も見ていない）`); break; }
-      new Function("window", "module", readFileSync(join(NEXT, f), "utf8"))(win, undefined);
-    }
-    const A = win.KonjakuAnswer, W = win.KonjakuWords;
+    const files = ["words.js", "answer.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
+    if (missing) bad(`v0.1.0 に ${missing} が無い（⚠ この検査が何も見ていない）`);
+    const { KonjakuAnswer: A, KonjakuWords: W } = missing ? {} : loadScript(files);
     if (!A?.lines || !W?.groundGloss) {
       bad("KonjakuAnswer.lines か KonjakuWords.groundGloss を読めていない（⚠ この検査が何も見ていない）");
     } else {
@@ -444,11 +442,10 @@ else {
       //   ⚠ **前は `/deep` と `/` が、⚠ それぞれ生の返りを解釈していた**（掟 6）。
       //   ⚠ **そのせいで「ここは 区分を特定できず でした」「ここは 堤防 でした」が出ていた。**
       {
-        const w = { Konjaku: { STATE: { UNREACHABLE: "unreachable", ABSENT: "absent", OK: "ok" } },
-                    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
-        new Function("window", "module", readFileSync(join(NEXT, "land.js"), "utf8"))(w, undefined);
         // ⚠ **「この一帯は」の割合から、⚠ 線で描かれたもの（堤防）を分母ごと外す**（2026-12-30。`docs/adr/0109`）
-        new Function("window", "module", "globalThis", readFileSync(join(NEXT, "swale.js"), "utf8"))(w, undefined, w);
+        const w = loadScript(["land.js", "swale.js"], {
+          Konjaku: { STATE: { UNREACHABLE: "unreachable", ABSENT: "absent", OK: "ok" } },
+          localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
         const 数え = { classCounts: { 田: 10, 堤防: 90, 茅: 30, 泥地: 0 }, classifiedPixels: 130 };
         const 割 = JSON.stringify(w.KonjakuLand?.一帯の割合?.(数え));
         if (割 !== JSON.stringify({ 並び: [["茅", 30], ["田", 10]], 分母: 40, 線: ["堤防"] }))
@@ -842,9 +839,7 @@ else {
     // ⚠ 1. ⚠ **資料が無いときの字が、⚠ アプリ全体の話に読まれた**（⚠ 6 名中 3 名）。
     //   ⚠ **「対象」の持ち主が字の中に無かった。**⚠ **主語を字の中で名乗ること。**
     //   ⚠ **借りて見る。**⚠ **字を写すと、⚠ 製品ではなく検査が落ちる。**
-    const win = {};
-    for (const f of ["words.js", "answer.js"])
-      new Function("window", "module", readFileSync(join(NEXT, f), "utf8"))(win, undefined);
+    const win = loadScript(["words.js", "answer.js"]);
     // ⚠ **4 状態になった**（2026-10-03。`docs/adr/0109`）。
     //   ⚠ **`unmatched`（読み取れなかった）を足した。**⚠ **`noClass`（区分が無い）と別。**
     const 状態の字 = win.KonjakuAnswer?.MEIJI_NONE ?? {};
@@ -1075,14 +1070,8 @@ else {
   //   ⚠ **20 地点で見つけた危険（hidetzu/konjaku#442）に、⚠ 1 つずつ対応する。**
   {
     const 欠け = [];
-    const 借りる = () => {
-      const win = {};
-      for (const f of ["words.js", "ground.js", "answer.js"])
-        new Function("window", "module", readFileSync(join(NEXT, f), "utf8"))(win, undefined);
-      return win;
-    };
     let win = null;
-    try { win = 借りる(); } catch (e) { 欠け.push(`ground.js / answer.js を読めない: ${e.message}`); }
+    try { win = loadScript(["words.js", "ground.js", "answer.js"]); } catch (e) { 欠け.push(`ground.js / answer.js を読めない: ${e.message}`); }
     const G = win?.KonjakuGround, W = win?.KonjakuAnswer?.GROUND, 字 = win?.KonjakuAnswer?.確率の字;
 
     if (!G || !W || !字) {
@@ -1563,8 +1552,8 @@ else {
     //   ⚠ **ここでしか見つからないものがある**（⚠ 実描画は、⚠ 見えている範囲の外を作れない）。
     //   ⚠ **`ground.js` と同じ作法で借りる**（⚠ ブラウザ抜きで回る形にしてある）。
     {
-      const win = {};
-      try { for (const f of ["geo.js", "border.js"]) new Function("window", "module", readFileSync(join(NEXT, f), "utf8"))(win, undefined); }
+      let win = {};
+      try { win = loadScript(["geo.js", "border.js"]); }
       catch (e) { 欠け.push(`border.js を読めない: ${e.message}`); }
       const B = win.KonjakuBorder;
       if (!B) 欠け.push("border.js の口を読めていない（⚠ この検査が何も見ていない）");
@@ -1643,9 +1632,8 @@ else {
             if (Math.abs(lat - 35.97) > 1e-6)
               欠け.push(`境目の点の緯度が入力とずれている（${lat} ／ 入力 35.97）`);
             // ⚠ **ここで測り直して、⚠ 返りの `m` と合うこと**（⚠ 別の道で突き合わせる）
-            const R = 6378137, k = Math.PI / 180;
-            const 測り直し = Math.hypot((lon - 139.7523) * R * k * Math.cos(35.97 * k),
-                                         (lat - 35.97) * R * k);
+            const 測り直し = Math.hypot((lon - 139.7523) * METERS_PER_DEGREE * Math.cos(35.97 * Math.PI / 180),
+                                         (lat - 35.97) * METERS_PER_DEGREE);
             if (Math.abs(測り直し - r.m) > 1.5)
               欠け.push(`点までの距離が m と合わない（測り直し ${測り直し.toFixed(1)}m ／ 返り ${r.m}m）`);
           }
@@ -1697,9 +1685,7 @@ else {
       }
       // ⚠ **字は answer.js が持つ**（⚠ `/` 用の 1 行）
       if (!/一行:\s*\(/.test(ans)) 欠け.push("answer.js が、/ 用の 1 行を持っていない");
-      const 器 = createContext({});
-      for (const f of ["words.js", "answer.js"]) runInContext(readFileSync(join(NEXT, f), "utf8"), 器);
-      const 一行 = 器.KonjakuAnswer.BORDER.一行({ 方角: 1, m: 230, 区分: "水部" });
+      const 一行 = loadScript(["words.js", "answer.js"]).KonjakuAnswer.BORDER.一行({ 方角: 1, m: 230, 区分: "水部" });
       if (!一行) 欠け.push("answer.js の 1 行を読めない（⚠ この検査が何も見ていない）");
       else {
         // ⚠ **1 行だけで意味が通ること**（⚠ 見出しが無い。⚠ 何が変わるのかを、⚠ その行が言う）

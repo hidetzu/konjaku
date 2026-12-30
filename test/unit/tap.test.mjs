@@ -1,9 +1,9 @@
 // 地図を押したことの見分けと、すべり（public/tap.js）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { 続けてか, 残り, 何を押したか } = 読み込む("tap.js").KonjakuTap;
+const { 続けてか, 残り, 何を押したか } = loadScript("tap.js").KonjakuTap;
 const 前 = { x: 100, y: 200, t: 1000 };
 
 test("続けて 2 回: すぐ、近くを押したときだけ、2 回目とみなす", () => {

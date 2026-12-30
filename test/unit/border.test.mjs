@@ -2,10 +2,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { KonjakuGeo } = 読み込む("geo.js");
-const { 境目 } = 読み込む("border.js", { KonjakuGeo }).KonjakuBorder;
+const { KonjakuGeo } = loadScript("geo.js");
+const { 境目 } = loadScript("border.js", { KonjakuGeo }).KonjakuBorder;
 
 // 赤道の上に、東西に並ぶ面。経度 0.001 度が 111m
 const 面 = (code, 西, 東) => ({ properties: { code }, geometry: { type: "Polygon", coordinates: [[[西, -1], [東, -1], [東, 1], [西, 1], [西, -1]]] } });

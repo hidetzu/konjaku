@@ -19,12 +19,12 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createContext, runInContext } from "node:vm";
 import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 import { 日付 } from "../../record-date.js";
 
 
@@ -318,9 +318,7 @@ head("1.7-2 流入元の畳み方");
   // ⚠ **classic script なので、⚠ 別の器を作って評価する**（`test/check/saved.mjs` と同じ形）。
   //   ⚠ **器に渡すのは、⚠ ブラウザにも Node にも在るものだけ。**
   //   ⚠ **`measure.js` が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
-  const 器 = createContext({ URL, crypto });
-  runInContext(await readFile(join(ROOT, "public", "measure.js"), "utf8"), 器);
-  const M = 器.KonjakuMeasure;
+  const M = loadScript("measure.js", { URL, crypto }).KonjakuMeasure;
   if (!M?.流入元) 欠け.push("measure.js から 流入元 を取り出せない（⚠ この検査が何も見ていない）");
   else {
     const f = (referrer, from = null) => M.流入元({ from, referrer });
@@ -1191,8 +1189,11 @@ head("7. 外部から来た文字列");
     // ⚠ 手で書いた部分的なエスケープを増やさない。
     //   peel3d.js は `replace(/"/g,"&quot;")` を持っていて、" だけを直し `<` は素通ししていた。
     //   同じ問いに答える実装が2つあると、片方だけが直る（掟: 同じ問いに答える実装を2つ持たない）。
-    const hand = [...htmlFiles, ...jsFiles]
-      .filter((f) => f !== "esc.js" && /replace\([^)]{0,40}&(?:[a-z]+|\#\d+);/.test(src[f]));
+    //   scripts/ も見る。" を替えない写しが在り、属性に入れると破れる形だった。
+    const written = { ...src, ...Object.fromEntries(readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs"))
+      .map((f) => [`scripts/${f}`, readFileSync(join(ROOT, "scripts", f), "utf8")])) };
+    const hand = Object.keys(written)
+      .filter((f) => f !== "esc.js" && /replace(?:All)?\([^)]{0,40}&(?:[a-z]+|\#\d+);|["'][<>&"]["']\s*:\s*["']&/.test(written[f]));
     hand.length
       ? bad(`手書きのエスケープが残っている: ${hand.join(", ")}（esc.js の esc() に寄せること）`)
       : ok("エスケープの実装は esc.js の1か所だけ");

@@ -388,6 +388,16 @@ head("6. 外部リンク");
     if (where.length !== 1 || !where[0].startsWith(h.own))
       fails.push(`${h.nm} の住所が ${where.join(" / ") || "どこにも無い"}（${h.own} の 1 か所だけにする）`);
   }
+  // サイトの住所と、下地の地図データの住所。scripts/ まで見て、置き場が 1 か所で、住所そのものも変わっていないこと。
+  const scriptFiles = readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`);
+  const written = [...jsFiles.map((f) => [`public/${f}`, strip(src[f])]), ...scriptFiles.map((f) => [f, strip(readFileSync(join(ROOT, f), "utf8"))])];
+  for (const [name, address, owner] of [
+    ["サイト", SITE, "scripts/site.mjs"],
+    ["下地の地図データ", "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles", "public/basemap-vector.js"],
+  ]) {
+    const where = written.flatMap(([f, code]) => Array(code.split(address).length - 1).fill(f));
+    if (where.join() !== owner) fails.push(`${name}の住所が ${where.join(" / ") || "どこにも無い"}（${owner} の 1 か所だけにする）`);
+  }
   // ⚠ 借りる側が、本当に借りていること（自前に戻ったら落とす）
   //   ⚠ **2026-09-01 に相手を `verify.js` へ移した**（⚠ `peel3d.js` は本番から消えた）。
   if (!/const GSI\s*=\s*"https:\/\/cyberjapandata/.test(src["verify.js"] ?? ""))

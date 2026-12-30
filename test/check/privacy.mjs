@@ -6,9 +6,9 @@
 // 節の数や、並びは固定しない。見るのは、1 つの文が、その約束を言っているか。
 
 import { readdirSync, readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, HTML_COMMENT, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 
 head("/privacy の文と、作り");
 
@@ -55,9 +55,7 @@ const 報告 = (欠け, 良い) => 欠け.length ? bad(`/privacy: ${欠け.join(
 //   実際に送る・受け取る項目を、動かして集める。文に並べた項目と、過不足なく合うこと。
 {
   const 欠け = [], 文 = 節(/記録/);
-  const 器 = createContext({ URL, crypto });
-  runInContext(読む("public/measure.js"), 器);
-  const M = 器.KonjakuMeasure, EV = await import(join(ROOT, "events.js"));
+  const M = loadScript("measure.js", { URL, crypto }).KonjakuMeasure, EV = await import(join(ROOT, "events.js"));
   const 項目 = new Set(), 日付 = [];
   const 受ける = async (body) => {
     const 送る字 = JSON.stringify(body);

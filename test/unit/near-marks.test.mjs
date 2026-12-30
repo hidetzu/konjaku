@@ -2,14 +2,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
 let 線 = "";   // 引き出しの線（path の d）
 // 印を置く計算が触る分だけの、偽の要素。大きさを返すものは無い
 const 要素 = () => ({ children: [], style: {}, dataset: {}, className: "", append(...x) { this.children.push(...x); }, replaceChildren(...x) { this.children = x; },
   insertAdjacentHTML() {}, setAttribute(名, 値) { if (名 === "d") 線 = 値; }, removeAttribute() {}, querySelector: 要素, querySelectorAll: () => [要素(), 要素()] });
 let 字の倍 = 1;
-const { createNearMarks } = 読み込む("components/near-marks/near-marks.js", {
+const { createNearMarks } = loadScript("components/near-marks/near-marks.js", {
   document: { createElement: 要素, documentElement: {} }, getComputedStyle: () => ({ fontSize: `${16 * 字の倍}px` }),
 });
 
