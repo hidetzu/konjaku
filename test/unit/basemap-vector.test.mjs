@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { 読み込む } from "./lib.mjs";
 
-const { 注記を選ぶ, 置く所を決める } = 読み込む("basemap-vector.js", { VTRead: { PMTiles: class {} } }).KonjakuBasemapVector;
+const { 注記を選ぶ, 置く所を決める, 上に掛かる } = 読み込む("basemap-vector.js", { VTRead: { PMTiles: class {} } }).KonjakuBasemapVector;
 
 const 物 = (x, y, vt_code, vt_text) => ({ x, y, ...注記を選ぶ({ vt_code, vt_text }) });
 const 橋 = 413, 通称 = 220, 町 = 210, 駅 = 422, 国道 = 2901, 寺 = 3232;
@@ -49,4 +49,11 @@ test("地図の上の印が名を出している所では、同じ名の字を�
 
 test("同じ記号と同じ番号の国道は、近くに在っても減らさない", () => {
   assert.deepEqual(置く(物(0, 0, 寺), 物(40, 0, 寺), 物(0, 40, 国道, "159"), 物(40, 40, 国道, "159")), ["159", "159", "寺", "寺"]);
+});
+
+test("検索欄に少しでも掛かる名と記号は出さず、すぐ下に収まるものは出す", () => {
+  const 名 = { 大: 20, 行: ["町"] }, 二行 = { 大: 20, 行: ["長い町の", "名"] }, 記号 = { 大: 16, 絵: "寺", 行: [""] };
+  assert.deepEqual([111, 112].map((y) => 上に掛かる(名, y, 100)), [true, false]);
+  assert.deepEqual([123, 124].map((y) => 上に掛かる(二行, y, 100)), [true, false]);
+  assert.deepEqual([107, 108].map((y) => 上に掛かる(記号, y, 100)), [true, false]);
 });

@@ -67,8 +67,9 @@
   --action:light-dark(#175c90, #69aede);
   --action-ink:light-dark(#ffffff, #0b0f14);
 
-  /* 地図の下地（basemap-vector.js が読む）。塗り（.42）が上に乗るので、線は、乗っても道をたどれる濃さにする。
+  /* 地図の下地（basemap-vector.js が読む）。塗り（--paint-tone）が上に乗るので、線は、乗っても道をたどれる濃さにする。
      水は、塗りの乗らない海が、水色の塗りが乗った陸と見分けられる濃さ。 */
+  --paint-tone:42%;   /* 塗りの濃さ。地図と、色の説明の四角で同じ */
   --map-land:light-dark(#fbfaf6, #1a1f24);
   --map-park:light-dark(#eef1ea, #1f282a);
   --map-building:light-dark(#e4e1d8, #272e35);

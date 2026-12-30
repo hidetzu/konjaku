@@ -381,7 +381,7 @@ CASES.push(
         };
         const 測る = (el) => 比(色(getComputedStyle(el).color), 地の色(el));
         const 答え = document.getElementById("gloss");
-        const 出典 = document.querySelector(".attrib__btn");
+        const 出典 = document.querySelector(".attrib__box");
         const 板 = getComputedStyle(document.getElementById("card")).backgroundColor;
         return { 答え: 測る(答え), 出典: 測る(出典), 板の地: 板,
                  暗い: 輝度(色(板)) < 0.2 };
@@ -8678,7 +8678,7 @@ for (const [名, ll, 手] of [
     const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, 数 = {}; let 塗 = 0;
     for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; 塗++; const k = KonjakuSwale.classify(d[i], d[i + 1], d[i + 2])?.name; if (k) 数[k] = (数[k] ?? 0) + 1; }
     return { 塗, 名: Object.keys(数), 凡例: [...document.querySelectorAll("#legend li:not(.legend__more):not(.legend__miss)")].map((l) => ({
-        名: l.innerText.replace("（ここ）", "").replace(/\s/g, ""), 色: getComputedStyle(l.querySelector("i")).backgroundColor, ここ: l.classList.contains("here") })),
+        名: l.innerText.replace("（ここ）", "").replace(/\s/g, ""), 色: l.querySelector("i").style.getPropertyValue("--paint").trim().replace(/,\s*/g, ", "), ここ: l.classList.contains("here") })),
       表: Object.fromEntries(Konjaku.SWALE.map((s) => [s.name, `rgb(${s.rgb.join(", ")})`])),
       欠け: document.querySelector("#legend .legend__miss")?.innerText ?? "", 見出し: document.getElementById("gloss").textContent };
   });

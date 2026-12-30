@@ -145,6 +145,8 @@
 #legend:empty,#legend[hidden]{display:none}
 #legend li{display:flex;align-items:flex-start;gap:.25rem;line-height:1.5;font-size:.6875rem;color:var(--ink-3)}
 #legend b{color:var(--action);font-weight:700}
+/* 地図に塗った色と同じ濃さ。塗る前の色のままだと、暗い画面で地図の色と合わない。 */
+#legend i,#sheet i{background:color-mix(in srgb, var(--paint) var(--paint-tone), var(--map-land))}
 #legend i{
   width:.6875rem;height:.6875rem;border-radius:.1875rem; margin-top:.171875rem;   /* 1 行目の真ん中 */
   border:1px solid color-mix(in srgb, var(--shadow) 16%, transparent); flex:none;
