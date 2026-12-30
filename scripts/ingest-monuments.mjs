@@ -1,12 +1,14 @@
 // 今昔 — 自然災害伝承碑を国土地理院から取り込み、全国で 1 つの束（public/data/monument/all.json）を書く。
 //
 // 回し方: `node scripts/ingest-monuments.mjs`
-// 取り込み直したら、`docs/SPEC.md` 3 節の件数も直す（検査が突き合わせる）。何が言えるかを数え直すのは `survey-monuments.mjs`。
+// 取り込み直したら、`docs/SPEC.md` 3 節の件数と、`test/check/next.mjs` の束の SHA-256 も直す（検査が突き合わせる）。
+//  何が言えるかを数え直すのは `survey-monuments.mjs`。
 //
 // 404 は「そこに碑が無い」、それ以外の失敗は「聞けなかった」。混ぜない（掟 §1）。
 //   伝承碑は maxNativeZoom: 7 なので、z7 で聞く。
 import { setTimeout as sleep } from "node:timers/promises";
 import { writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { 碑にする, 束ねる } from "./monument-bundle.mjs";
 
@@ -52,3 +54,4 @@ const kb = (b) => `${(b / 1024).toFixed(0)}KB`;
 console.log(`自然災害伝承碑を取り込んだ（${at}）`);
 console.log(`タイル  取れた ${タイル.取れた} ／ 空 ${タイル.空} ／ 聞けず 0`);
 console.log(`碑      ${碑.size} 件 ／ 生 ${kb(Buffer.byteLength(字))} ／ gz ${kb(gzipSync(字).length)}`);
+console.log(`SHA-256 ${createHash("sha256").update(字).digest("hex")}（test/check/next.mjs に写す）`);

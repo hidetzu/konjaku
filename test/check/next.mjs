@@ -812,6 +812,9 @@ else {
       const M = globalThis.KonjakuMonument, 生 = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(生), 束 = M.束を解く(d) ?? [];
       // 解いて、束ね直すと、1 字も違わない。道具か、解き方か、配っているものの、どれかだけが変わると落ちる
       if (!束.length || JSON.stringify(束ねる(d.at, 束)) !== 生) 欠け.push("束を解いて束ね直すと、配っているものと違う");
+      // 突き合わせる元が手元に無いので、中身の印を持つ。取り込み直したら、道具が出す新しい値に替える
+      const 印 = (await import("node:crypto")).createHash("sha256").update(生).digest("hex");
+      if (印 !== "3ed8b4622b28193cfb20903e078515ca25faf98ccb46edec727aeec92d694af4") 欠け.push(`束の中身が、取り込んだときと違う（いまの SHA-256 は ${印}）。取り込み直したのでなければ、手で書き替わっている`);
       if (!/^\d{4}-\d\d-\d\d$/.test(d.at) || !/国土地理院/.test(d.note)) 欠け.push("束に、取り込んだ日か出典が無い");
       if (new Set(束.map((m) => m.id)).size !== 束.length) 欠け.push("同じ番号の碑が 2 つある");
       const 変 = 束.filter((m) => !(m.lon > 122 && m.lon < 154 && m.lat > 20 && m.lat < 46) || !m.name || !m.disasterName || !m.disasterKind
