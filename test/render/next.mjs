@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must, holdTimeouts, expireTimeouts } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -1720,9 +1720,17 @@ CASES.push({
   },
 });
 
+// 何度も短く待つ検査で、passTime より速く ms を過ごす。返事と、CSS の動きは、本当に終わるまで待つ
+const skipTime = async (page, ms) => {
+  const drawn = () => page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < Infinity).map((a) => a.finished)).then(() => {}));
+  const answered = async () => { for (let i = 0; i < 100 && page.flying.size; i++) await new Promise((f) => setTimeout(f, 20)); };
+  await drawn(); await answered();
+  await page.clock.runFor(ms);
+  await drawn(); await answered(); await drawn();
+};
 CASES.push({
   name: "広い幅では、保存・くわしく・共有をいつも板の下に見せ、背の低い画面でも答えが読める",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC, setup: watchTime,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
     await 待つ(page, () => !document.getElementById("save").hidden && !document.getElementById("share").hidden, "3 つのボタン");
@@ -1733,7 +1741,7 @@ CASES.push({
       await page.evaluate((倍) => { document.documentElement.style.fontSize = `${倍 * 100}%`; }, 倍);
       for (const [m, 見] of [["map", "地図"], ["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
         await 席を押す(page, m, 見);
-        await page.waitForTimeout(300);
+        await skipTime(page, 300);
         const r = await page.evaluate(() => {
           const 板 = document.getElementById("card"), 行 = document.querySelector(".act__row"), 箱 = (e) => e.getBoundingClientRect();
           const 押す = ["save", "deepLink", "share"].map((id) => document.getElementById(id)), 悪い = [], 所 = [];
@@ -5425,9 +5433,9 @@ CASES.push({
   //   ⚠ **「板が無い」だけを見ない。**⚠ **リンクで来た人が、⚠ ちゃんと受け取れることまで見る。**
   name: "トップは受け取らない（受け取る画面は /take だけ）",
   path: "/?take=1W1szNS42NTUzLDEzOS43OTY3LCLosYrmtLIiLCLml6fmsLTpg6giLDNdXQ",
-  origin: NEXT_BASE, viewport: SP,
+  origin: NEXT_BASE, viewport: SP, setup: watchTime,
   async check(page) {
-    await page.waitForTimeout(3000);
+    await passTime(page, 3000);
     const r = await page.evaluate(() => ({
       板: !!document.getElementById("take"),
       受け取りの字: [...document.querySelectorAll("body *")]
@@ -5610,9 +5618,9 @@ CASES.push({
   //   ⚠ **残す限り、⚠ 開けば荷物が配信元へ届く**（⚠ クエリは HTTP のリクエスト行に載る）。
   name: "受け取り口は、クエリに載った荷物を読まない",
   path: "/take?take=1W1szNS42NTUzLDEzOS43OTY3LCLosYrmtLIiLCLml6fmsLTpg6giLDNdXQ",
-  origin: NEXT_BASE, viewport: PC,
+  origin: NEXT_BASE, viewport: PC, setup: watchTime,
   async check(page) {
-    await page.waitForTimeout(2500);
+    await passTime(page, 2500);
     const r = await page.evaluate(() => ({
       受け取った: !document.getElementById("recvGot").hidden,
       入力欄: document.getElementById("recvIn").checkVisibility(),
@@ -6445,11 +6453,11 @@ for (const [名, path, 待つの, 要る, 控え = null] of [
     name: `${名}を開くと、⚠ 計測が 1 本だけ飛ぶ`,
     path, origin: NEXT_BASE, viewport: SP,
     setup: async (page) => {
-      送った.length = 0; await 計測を捕まえる(page, 送った);
+      await watchTime(page); 送った.length = 0; await 計測を捕まえる(page, 送った);
       if (控え !== null) await 控えを置く(page, 控え);
     },
     async check(page) {
-      await page.waitForTimeout(待つの ?? 4000);
+      await passTime(page, 待つの ?? 4000);
       // 置いた件数が並んでいること（並んでいないと、0 件の道を 2 回見ただけになる）
       if (控え !== null) {
         const 行 = await page.locator("#listItems .list__a").count();
@@ -6874,7 +6882,7 @@ CASES.push({
         await 指.送る("touchStart", [置く(0)[0]]); await 指.送る("touchStart", 置く(0));
         must(await page.evaluate(([sel, 地]) => { やめる.abort(); return 当たり.length === 2 && 当たり[1 - 地].closest(sel) && 当たり[地].closest("#map") && !当たり[地].closest("button"); }, [sel, 地図の指]),
           `${言い方}: 指が、地図と部品に 1 本ずつ乗っていない（この検査が何も見ていない）`);
-        if (つまむ) for (const i of [2, 5, 8, 10]) await 指.送る("touchMove", 置く(i));   // 画面が受け終わるまで返らない
+        if (つまむ) for (const i of [2, 4, 6, 8, 10]) await 指.送る("touchMove", 置く(i));   // 画面が受け終わるまで返らない。5 回なら約 1.7 倍、4 回だと約 1.4 倍で、下限に近い
         const 終 = 置く(つまむ ? 10 : 0);
         await 指.送る("touchEnd", [[...終[離す], 離す]]);
         // つまんだあと、残った 1 本で続けて引く
@@ -8171,6 +8179,7 @@ for (const [名, viewport] of [
     name: "散歩中の画面で、⚠ 別の区分が無いときは 1 行ごと出さない",
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
     async setup(page) {
+      await watchTime(page);
       await page.route(
         (u) => u.hostname === "maps.gsi.go.jp" && /landformclassification1/.test(u.pathname),
         (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
@@ -8182,7 +8191,7 @@ for (const [名, viewport] of [
     },
     async check(page) {
       await waitAnswer(page);
-      await page.waitForTimeout(3000);
+      await passTime(page, 3000);
       const r = await page.evaluate(() => ({
         // ⚠ **1 行が出ないときは、⚠ 印も出さない**（⚠ 「無い境目」に印を置かない）
         印: [...document.querySelectorAll(".edge-mark .near-dot")].filter((m) => !m.hidden).length,

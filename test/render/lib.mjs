@@ -142,13 +142,18 @@ const watchFlying = (page) => {
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => flying.delete(r));
 };
 export const watchTime = async (page) => { watchFlying(page); await page.clock.install(); };
-export const passTime = async (page, ms) => {
+//   検査が返事を止めてある要求は、isStuck（URL を見る）で除く。
+export const passTime = async (page, ms, isStuck = () => false) => {
+  // 返事を受けて次を頼むことがあるので、続けて 3 回、何も飛んでいないのを見る。長くても 2 秒まで
+  const settle = async () => {
+    for (let i = 0, quiet = 0; i < 100 && quiet < 3; i++) {
+      await new Promise((f) => setTimeout(f, 20));
+      quiet = [...page.flying].some((r) => !isStuck(r.url())) ? 0 : quiet + 1;
+    }
+  };
+  await settle();   // 返事のあとで仕掛ける時計が、全部そろってから進める
   await page.clock.runFor(ms);
-  // 返事を受けて次を頼むことがあるので、続けて 3 回、何も飛んでいないのを見る。止めてある返事は、いつまでも残るので 2 秒まで
-  for (let i = 0, quiet = 0; i < 100 && quiet < 3; i++) {
-    await new Promise((f) => setTimeout(f, 20));
-    quiet = page.flying.size ? 0 : quiet + 1;
-  }
+  await settle();
 };
 
 // 待つ上限（AbortSignal.timeout）を、本当に待たずに過ぎさせる。
