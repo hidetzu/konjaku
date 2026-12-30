@@ -31,8 +31,8 @@
   const 無い = { state: ABSENT, area: null, era: null, records: [] };
 
   // got は static-json.js の 取る() の返り。undefined は「まだ返っていない」、null は「失敗した」。
-  //   範囲の外と、年を持たない写真では area が null。画面は何も出さない。
-  //   範囲の中で、年代に入る記録が無いときは area を持った absent。
+  //   範囲の外と、年を持たない写真では area が null。
+  //   範囲の中で、年代に入る記録が無いときは area を持った absent。どちらも画面は何も出さない。
   const 選ぶ = (got, lon, lat, era) => {
     const 幅 = 年代の幅(era);
     if (!幅) return 無い;

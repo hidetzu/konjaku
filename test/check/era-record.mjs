@@ -2,7 +2,7 @@
 //
 // public/era-record.js と nearby-words.js を、配っている area-record.json と
 //   verify.js の年代で動かして確かめる。守っているのは 4 つ:
-//     範囲の外では何も出さない
+//     範囲の外と、記録が無い年代では、何も出さない
 //     「この地点の記録ではありません」を先に言う
 //     年代に入らない記録を混ぜない
 //     読めなかったことを「無い」と言わない
@@ -39,17 +39,19 @@ const 豊洲 = [139.7967, 35.6553], 浦安 = [139.902, 35.654], 金沢 = [136.66
       if (出た !== 年[i].join()) 欠け.push(`${名} ${era.label}: ${出た || "なし"}`);
       if (r.state !== (年[i].length ? "ok" : "absent") || r.area?.label !== 地域) 欠け.push(`${名} ${era.label}: ${r.state}・${r.area?.label}`);
       const v = W.記録(r);
+      if (!年[i].length) { if (v !== null) 欠け.push(`${名} ${era.label}: 記録が無いのに何か出す`); return; }
+      if (v?.見出し !== `${era.label} 年ごろの、${地域}の公式の記録`) 欠け.push(`${名} ${era.label}: 見出し「${v?.見出し}」`);
       if (!v?.断り[0]?.startsWith("この地点の記録ではありません")) 欠け.push(`${名} ${era.label}: 断りが先に無い`);
       if (!v?.断り[1]?.includes("いつ陸になったかは、この資料からは分かりません")) 欠け.push(`${名} ${era.label}: いつ陸になったか分からないと言っていない`);
       if (!v?.出典?.url.startsWith("https://")) 欠け.push(`${名} ${era.label}: 出典が無い`);
-      if (!!v?.知らせ !== !年[i].length) 欠け.push(`${名} ${era.label}: 無いときの字が合わない`);
+      if (v?.知らせ || v?.項目.length !== 年[i].length) 欠け.push(`${名} ${era.label}: 記録の数か知らせが合わない`);
       // 原典の字のまま
       if (v?.項目.some((x) => !DATA.areas.some((a) => a.records.some((y) => y.text === x.文 && `${y.year}年` === x.年))))
         欠け.push(`${名} ${era.label}: 記録の文が原典と違う`);
     });
   欠け.length
     ? bad(`写真の年代に入る記録が違う: ${欠け.slice(0, 4).join(" ／ ")}`)
-    : ok("写真の年代に入る記録だけを、原典の字のまま、断りを先にして出す（2 範囲 × 7 年代）");
+    : ok("写真の年代に入る記録だけを、原典の字のまま、断りを先にして出す。無い年代では何も出さない（2 範囲 × 7 年代）");
 }
 
 {

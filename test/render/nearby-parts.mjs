@@ -55,9 +55,10 @@ const 両方 = (page) => page.evaluate(async () => {
     題: document.getElementById(record.firstChild.getAttribute("aria-labelledby"))?.textContent,
   }));
   must(r.名.join() === "復興記念碑,旧水部と 水部 の境目です,地蔵菩薩大慈大悲碑,波除碑", `並びが違う: ${r.名}`);
-  must(r.近.indexOf("被災したことは別") >= 0 && r.近.indexOf("被災したことは別") < r.近.indexOf("復興記念碑"), "碑の断りが、碑より先に無い");
+  must(r.近.startsWith("この近くにある、災害の碑と土地の境目です。碑があるからといって、ここが被災したとは限りません。"), `一覧の前の字が違う: ${r.近.slice(0, 60)}`);
+  must(r.近.indexOf("500m以内の碑を、近い順に 3 つまで") > r.近.indexOf("波除碑"), "探した範囲を、一覧の下で言っていない");
   must(r.記.startsWith("この地点の記録ではありません"), `断りが先頭に無い: ${r.記.slice(0, 40)}`);
-  must(r.断り?.startsWith("この地点の記録ではありません") && r.題?.includes("1945–50"), "欄の名前か説明が結ばれていない");
+  must(r.断り?.startsWith("この地点の記録ではありません") && r.題 === "1945–50 年ごろの、東京港一帯の公式の記録", "欄の名前か説明が結ばれていない");
   must(r.記.includes("豊洲石炭ふ頭の一部が完成し、操業開始"), "年代の記録が出ていない");
   return `${r.名.length} 行・記録は断りから`;
 });
@@ -100,12 +101,20 @@ const 両方 = (page) => page.evaluate(async () => {
   return "2 つとも、分かっていないと言う";
 });
 
-足す("範囲の外では、記録の欄に何も残らない", async (page) => {
+足す("出すものが無いときは、前の場所の字を残さない", async (page) => {
   await 両方(page);
   const 前 = await page.evaluate(() => record.childElementCount);
   const 後 = await page.evaluate(async () => { await 記録出す(136.6625, 36.5641, "1945–50"); return record.childNodes.length; });
   must(前 === 1 && 後 === 0, `前 ${前}・範囲の外 ${後}`);
-  return "前の場所の記録も消える";
+  // 記録が無い年代と、碑も境目も無い場所。どちらも器を空にする。
+  const 残り = await page.evaluate(async () => {
+    await 記録出す(139.7967, 35.6553, "1945–50"); const 在 = record.childElementCount;
+    await 記録出す(139.7967, 35.6553, "1979–83"); const 前 = near.childElementCount;
+    近く出す({ monument: { state: "ok", items: [] }, border: { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9 } } });
+    return { 在, 記録: record.childNodes.length, 前, 近く: near.childNodes.length };
+  });
+  must(残り.在 === 1 && 残り.記録 === 0 && 残り.前 === 1 && 残り.近く === 0, JSON.stringify(残り));
+  return "範囲の外・記録が無い年代・碑も境目も無い場所";
 });
 
 足す("出典の字を HTML として読まない", async (page) => {

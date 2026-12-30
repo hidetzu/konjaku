@@ -58,6 +58,13 @@ const 答え = {
   "unreachable ok": "ok", "unreachable absent": "unreachable", "unreachable unreachable": "unreachable", "unreachable pending": "pending",
   "pending ok": "ok", "pending absent": "pending", "pending unreachable": "pending", "pending pending": "pending",
 };
+// 一覧の前の字（碑が在る、境目が在る）。
+const 前の字 = {
+  "true true": "この近くにある、災害の碑と土地の境目です。碑があるからといって、ここが被災したとは限りません。",
+  "true false": "この近くにある、災害の碑です。碑があるからといって、ここが被災したとは限りません。",
+  "false true": "この近くにある、土地の境目です。",
+  "false false": "",
+};
 
 {
   const 違い = [], 通った = new Set();
@@ -66,29 +73,32 @@ const 答え = {
     for (const [b, [border, 境の]] of Object.entries(境目たち)) {
       数++;
       const 前 = JSON.stringify([monument, border]);
-      const r = N.見分ける({ monument, border }), v = W.近く(r), 名 = `碑=${a}・境目=${b}`;
+      const r = N.見分ける({ monument, border }), 出 = W.近く(r), 名 = `碑=${a}・境目=${b}`;
       通った.add(`${碑の} ${境の}`);
       if (r.monument.state !== 碑の || r.border.state !== 境の || r.state !== 答え[`${碑の} ${境の}`])
         違い.push(`${名}: ${r.monument.state}/${r.border.state} → ${r.state}`);
       if (JSON.stringify([monument, border]) !== 前) 違い.push(`${名}: 渡した結果を書き換えている`);
-      // 画面の字。無いと言うのは両方とも無いときだけ。読めなかったものは、ほかが在っても言う。
+      // 画面の字。何も出さないのは両方とも無いときだけ。読めなかったものは、ほかが在っても言う。
+      if ((出 === null) !== (r.state === "absent")) 違い.push(`${名}: 何も出さない条件が違う: ${JSON.stringify(出)}`);
+      const v = 出 ?? { 断り: [], 項目: [], 注: null, 知らせ: [], 出典: [], 調べ直す: null, ひとこと: null };
       const 字 = v.知らせ.join("\n");
-      if (字.includes("資料にありません") !== (r.state === "absent")) 違い.push(`${名}: 「無い」の字が状態と合わない: ${字}`);
+      if (/ありません/.test(JSON.stringify(v))) 違い.push(`${名}: 「無い」と言っている: ${JSON.stringify(v)}`);
       if (字.includes("うまく読み込めませんでした。この近くに碑が在るかどうかは分かっていません") !== (碑の === "unreachable")) 違い.push(`${名}: 碑を読めないことを言っていない`);
       if (字.includes("土地の境目を、うまく読み込めませんでした") !== (境の === "unreachable")) 違い.push(`${名}: 境目を読めないことを言っていない`);
       if (字.includes("調べています") !== [碑の, 境の].includes("pending")) 違い.push(`${名}: 途中であることを言っていない`);
       if (!!v.調べ直す !== [碑の, 境の].includes("unreachable")) 違い.push(`${名}: 調べ直す口の有無が違う`);
       if (v.項目.length !== (碑の === "ok") + (境の === "ok")) 違い.push(`${名}: 項目が ${v.項目.length} 件`);
-      if (v.断り.some((t) => t.includes("被災したことは別")) !== (碑の === "ok")) 違い.push(`${名}: 碑の断りが無い`);
+      if (v.断り.join("｜") !== (前の字[`${碑の === "ok"} ${境の === "ok"}`])) 違い.push(`${名}: 一覧の前の字: ${v.断り.join("｜")}`);
+      if (v.注 !== (碑の === "ok" ? "500m以内の碑を、近い順に 3 つまで" : null)) 違い.push(`${名}: 一覧の下の字: ${v.注}`);
       if (!!v.ひとこと !== !!v.項目.length) 違い.push(`${名}: ひとことの有無が違う`);
-      if (碑の === "ok" && !v.出典.some((t) => t.includes("自然災害伝承碑"))) 違い.push(`${名}: 碑の出典が無い`);
+      if (v.出典.some((t) => t.includes("自然災害伝承碑")) !== (碑の === "ok")) 違い.push(`${名}: 碑の出典の有無が違う`);
       if (境の === "ok" && !v.出典.includes(A.BORDER.出典)) 違い.push(`${名}: 境目の出典が無い`);
     }
   if (通った.size !== 16) 違い.push(`状態の組み合わせを ${通った.size}/16 しか通していない`);
   if (N.見分ける().state !== "pending") 違い.push("何も渡さないのに、途中と言わない");
   違い.length
     ? bad(`「近く」の見分けが違う（${違い.length} 件 / ${数} 通り）: ${違い.slice(0, 3).join(" ／ ")}`)
-    : ok(`「近く」は、両方とも無いと確かめたときだけ「無い」と言い、読めなかったものを黙らない（${数} 通り）`);
+    : ok(`「近く」は、両方とも無いと確かめたときだけ何も出さず、読めなかったものを黙らない（${数} 通り）`);
 }
 
 {
@@ -126,7 +136,6 @@ const 答え = {
   const v = W.近く(r), 字 = JSON.stringify(v);
   if (字.includes("<br>")) 欠け.push("災害名の <br> がそのまま出ている");
   if (!字.includes("関東大震災 (1923年9月1日)")) 欠け.push("災害名が出典の字のままでない");
-  if (!v.断り.includes(`災害の碑は、500m以内から近い順に 3 つまで出しています`)) 欠け.push("探した範囲を言っていない");
   // 近くの点に碑が無い豊洲。タイルは在るので、nearby は ok で 0 件を返す。
   const 豊洲 = await N.碑を引く(139.7967, 35.6553, 取る, M.nearby);
   if (豊洲.state !== "ok" || 豊洲.items.length) 欠け.push("豊洲の前提が変わった（この検査が何も見ていない）");
@@ -134,7 +143,7 @@ const 答え = {
   const 落ちた = await N.碑を引く(139.7996, 35.6719, async () => { throw new Error("x"); }, M.nearby);
   if (N.見分ける({ monument: 落ちた, border: 無境("見えない", 9) }).state !== "unreachable") 欠け.push("取れなかった碑を「無い」にしている");
   if (!頼んだ.length || 頼んだ.some((p) => !p.startsWith("./data/monument/"))) 欠け.push(`碑のデータ以外を取りに行っている: ${頼んだ}`);
-  if (/被災(した|しています|地)/.test(字.replace(/被災したことは別/g, ""))) 欠け.push("碑を被災の証拠として扱っている");
+  if (/被災(した|しています|地)/.test(字.replace(/被災したとは限りません/g, ""))) 欠け.push("碑を被災の証拠として扱っている");
   // 状態の字と、境目を読む枚数は、verify.js と同じもの。
   const V = 読む("verify.js");
   if (!V.includes(`const OK = "${N.OK}", ABSENT = "${N.ABSENT}", UNREACHABLE = "${N.UNREACHABLE}";`)) 欠け.push("状態の字が verify.js と違う");

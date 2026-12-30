@@ -1,7 +1,7 @@
 // 「近く」にあるものを、近い順の行で描く。渡された器の中だけを触る。
 //
 //   const 列 = createNearList(root, { onSelect, onRetry });
-//   列.update(KonjakuNearbyWords.近く(r), 選んでいる id);
+//   列.update(KonjakuNearbyWords.近く(r), 選んでいる id);   // null なら何も残さない
 //
 // onSelect(id) を渡したときだけ、行を押せる形にする（押しても何も起きない行を作らない）。
 //   onRetry が無ければ、調べ直す口も出さない。
@@ -37,6 +37,7 @@
     };
 
     const update = (v, 選択 = null) => {
+      if (!v) { root.replaceChildren(); return; }
       // 描き直すと押していた要素が消える。同じ行へ戻し、無くなっていれば器に留める。
       const 居た = root.contains(document.activeElement) ? document.activeElement : null;
       const key = 居た?.dataset.key;
@@ -48,6 +49,7 @@
         ol.append(...v.項目.map((it) => 行(it, 選択)));
         中.append(ol);
       }
+      if (v.注) 中.append(作る("p", "near-list__caveat", v.注));
       中.append(...v.知らせ.map((t) => 作る("p", "near-list__status", t)));
       if (v.調べ直す && onRetry) {
         const b = 作る("button", "near-list__retry", v.調べ直す);
