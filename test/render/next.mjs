@@ -99,7 +99,7 @@ export const CASES = [
     async check(page) {
       await waitAnswer(page); await waitEras(page);
       const 前 = await page.evaluate(() => {
-        const c = document.querySelector("#map canvas");
+        const c = document.querySelector('[data-layer="paint"]');
         const g = c.getContext("2d", { willReadFrequently: true });
         const d = g.getImageData(0, 0, c.width, c.height).data;
         let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
@@ -110,13 +110,13 @@ export const CASES = [
       await page.locator(".era").first().click();
       await page.waitForTimeout(1500);
       const r = await page.evaluate(() => {
-        const c = document.querySelector("#map canvas");
+        const c = document.querySelector('[data-layer="paint"]');
         const g = c.getContext("2d", { willReadFrequently: true });
         const d = g.getImageData(0, 0, c.width, c.height).data;
         let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
         return { 残り: n, 断り: (document.getElementById("eraNote").textContent ?? "").trim(),
                  凡例: document.getElementById("legend").hidden,
-                 写真: document.querySelectorAll("#map .layer img").length };
+                 写真: document.querySelectorAll('[data-layer="photo"] img').length };
       });
       must(r.残り === 0, `写真の上に地形分類の色が ${r.残り} 画素残っている（⚠ canvas を消していない）`);
       must(r.凡例, "写真を出しているのに凡例が出たまま（⚠ 画面に無い色を名乗っている）");
@@ -2512,7 +2512,7 @@ CASES.push({
       + "。⚠ このままでは、⚠ この検査は何も見ていない");
     // ⚠ **地図が動いたかは、⚠ タイルの絵の位置で見る**（⚠ URL は引いただけでは変わらない）
     const 絵 = () => page.evaluate(() => {
-      const im = document.querySelector("#map .layer img");
+      const im = document.querySelector('[data-layer="base"] img');
       if (!im) return null;
       const q = im.getBoundingClientRect();
       return `${Math.round(q.x)},${Math.round(q.y)}`;
@@ -3519,6 +3519,40 @@ function 点の並び(字, 要る) {
   must(在る.join() === 要る.join() && JSON.stringify(末) === JSON.stringify(読めない行), `控えが違う: ${字}`);
   return `${在る.join("・")} と、読めない 1 行`;
 }
+
+// ---- マウスで引いた分だけ、地図が動く（hidetzu/konjaku#501） ----
+//   層が押しを受けると、ブラウザが絵のドラッグとして取り上げ、途中で止まる。上に空の層が在って、隠れていただけだった。
+for (const viewport of [SP, PC]) for (const 写真 of [false, true]) CASES.push({
+  name: `幅 ${viewport.width}: マウスで 60px 引くと、${写真 ? "写真" : "地図"}が 60px 動く`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
+  async check(page) {
+    await waitAnswer(page); await waitEras(page);
+    if (写真) { await ひらく(page); await page.locator(".era").first().click(); }
+    const 層 = 写真 ? "photo" : "base";
+    await page.locator(`[data-layer="${層}"] img`).first().waitFor({ state: "attached" });
+    await 待つ(page, () => [...document.querySelectorAll("#map > .layer:not([hidden])")].every((e) => [...e.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth)), "絵が届くこと");
+    const r = await page.evaluate((n) => {
+      globalThis.__取られた = 0; addEventListener("dragstart", () => { globalThis.__取られた++; }, true);
+      // 何も重なっていない、地図だけの点を探す
+      const m = document.getElementById("map"), b = m.getBoundingClientRect();
+      for (let y = b.top + 90; y < b.bottom - 90; y += 15) for (let x = b.left + 90; x < b.right - 90; x += 15)
+        if ([[0, 0], [-60, 0]].every(([dx]) => m.contains(document.elementFromPoint(x + dx, y)) && !document.elementFromPoint(x + dx, y).closest("button"))) {
+          const im = document.querySelector(`[data-layer="${n}"] img`); globalThis.__絵 = im;
+          return { x, y, 左: im.getBoundingClientRect().left, 層の数: document.querySelectorAll("#map > .layer").length };
+        }
+      return null;
+    }, 層);
+    must(r, "引ける点が見つからない（この検査は何も見ていない）");
+    must(r.層の数 === 2, `絵の層が ${r.層の数} 枚ある（下地と写真の 2 枚のはず）`);
+    await page.mouse.move(r.x, r.y); await page.mouse.down();
+    await page.mouse.move(r.x - 60, r.y, { steps: 12 });
+    const 後 = await page.evaluate(() => ({ 左: globalThis.__絵.getBoundingClientRect().left, 取られた: globalThis.__取られた }));
+    await page.mouse.up();
+    must(後.取られた === 0, "ブラウザが、絵のドラッグとして取り上げた");
+    must(Math.abs(後.左 - r.左 + 60) <= 1, `60px 引いて、${Math.round(r.左 - 後.左)}px しか動いていない`);
+    return "60px 引いて 60px";
+  },
+});
 
 // ---- 見かたが在るかは、資料ごとに決まる ----
 //   前は、地形が出ないと、写真を調べもしなかった。いまは、地形が無くても・読めなくても、写真と明治期を読む。
@@ -5038,7 +5072,7 @@ for (const [名, ll, 詳細版] of [
       await waitAnswer(page);
       // ⚠ **器ではなく、⚠ 塗りが落ち着くのを待つ**（`CLAUDE.md` §9）
       await page.waitForFunction(() => {
-        const c = document.querySelector("canvas");
+        const c = document.querySelector('[data-layer="paint"]');
         if (!c) return false;
         const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
         let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++;
@@ -5047,7 +5081,7 @@ for (const [名, ll, 詳細版] of [
       }, null, { timeout: 30000, polling: 1200 })
         .catch(() => { throw new Error("地図が 1 画素も塗られないまま 30 秒たった"); });
       const r = await page.evaluate(() => {
-        const c = document.querySelector("canvas");
+        const c = document.querySelector('[data-layer="paint"]');
         const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
         let 塗り = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) 塗り++;
         const li = [...document.querySelectorAll("#legend li")];
@@ -5389,7 +5423,7 @@ for (const [名, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TOY
 // ⚠ **「ここ」の印の下に、⚠ 地図のどこが在るか。**⚠ **敷いてあるタイルの位置から読む**
 //   （⚠ 製品の変数を覗かない。⚠ 目に見えているものと、⚠ 渡す座標を突き合わせる）。
 const 印の下 = (page) => page.evaluate(() => {
-  const img = document.querySelector("#map .layer img");
+  const img = document.querySelector('[data-layer="base"] img');
   const [, z, x, y] = img.src.match(/\/(\d+)\/(\d+)\/(\d+)\.png/).map(Number);
   const 絵 = img.getBoundingClientRect(), 印 = document.querySelector("#map .me").getBoundingClientRect();
   const px = x * 256 + (印.left + 印.width / 2 - 絵.left), py = y * 256 + (印.top + 印.height / 2 - 絵.top);
@@ -7489,7 +7523,7 @@ CASES.push({
     await page.locator("#eras .era").nth(i).click();
   };
   const 読む = (page) => page.evaluate(() => {
-    const n = document.getElementById("eraNote"), c = document.querySelector("#map canvas");
+    const n = document.getElementById("eraNote"), c = document.querySelector('[data-layer="paint"]');
     const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
     let 塗り = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) 塗り++;
     return { 隠れ: n.hidden, 字: n.textContent, 全部: globalThis.__字, 塗り,
