@@ -364,6 +364,7 @@ else {
     const 本文 = existsSync(join(NEXT, "404.html")) ? readFileSync(join(NEXT, "404.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "") : "";
     const js = [...本文.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).join(" ");
     if (js !== "/theme.js /saved.js /star.js /menu.js" || (本文.match(/<script/g) ?? []).length !== 4) 欠け.push(`404.html が読むものが違う: ${js}`);
+    if (!本文.includes("リンクが古いか、URL が違うのかもしれません。地図から場所を選べます。")) 欠け.push("404.html に、次にできることの文が無い");
     if (!/<a class="entry__cta" href="\/">地図へ<\/a>/.test(本文)) 欠け.push("404.html から地図へ行けない");
     欠け.length
       ? bad(`無い URL を開いたときの画面が整っていない: ${欠け.join(" ／ ")}`)
