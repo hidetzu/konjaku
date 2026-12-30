@@ -86,6 +86,7 @@ Cookie は使いません。判定はブラウザ内で完結します。
 
 - [`docs/SPEC.md`](docs/SPEC.md) — 現在の仕様、言えること、言わないこと
 - [`docs/adr/`](docs/adr/) — 現在の実装を支える判断
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — 次の版で作るものと、できたと言える条件
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — ローカルでの起動と検査、Issue、PR、forkからの検査
 - [`SECURITY.md`](SECURITY.md) — 脆弱性の非公開報告
 - [`TRADEMARKS.md`](TRADEMARKS.md) — 名称とロゴの扱い
