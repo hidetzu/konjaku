@@ -96,10 +96,10 @@ const S = 器.KonjakuSaved;
   const 文 = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
   const 字の器 = createContext({});
   runInContext(文("answer.js"), 字の器);
-  const 名 = 字の器.KonjakuAnswer.SAVE.まえ;
+  const 名 = 字の器.KonjakuAnswer.SAVE.名;
   const 違う = [["index.html", `id="saveText">${名}<`], ["saved.html", `「☆ ${名}」を押すと`], ["privacy.html", `「☆ ${名}」で残したものは`]]
     .filter(([f, 字]) => !文(f).includes(字)).map(([f]) => f);
-  const 古い = readdirSync(join(ROOT, "public")).filter((f) => f.endsWith(".html") && 文(f).includes("「☆ 保存」"));
+  const 古い = readdirSync(join(ROOT, "public")).filter((f) => f.endsWith(".html") && 文(f).includes("あとで読む"));
   !違う.length && !古い.length
     ? ok(`保存のボタンの字は、地図・一覧・ポリシーで同じ（☆ ${名}）`)
     : bad(`保存のボタンの字がそろっていない: ${[...違う, ...古い].join("・")}`);

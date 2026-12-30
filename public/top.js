@@ -37,7 +37,7 @@
   const photoEl = $("photo"), photoRow = $("photoRow");
   const areaEl = $("area"), areaRow = $("areaRow"), areaNote = $("areaNote"), areaCite = $("areaCite");
   const erasEl = $("eras"), eraNote = $("eraNote"), eraBack = $("eraBack");
-  const saveBtn = $("save"), saveMark = $("saveMark"), saveText = $("saveText"), did = $("did");
+  const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
   const app = $("app"), fold = $("fold"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
   const corner = $("corner"), sayEl = $("say"), voice = $("voice"), star = $("star"), starMark = $("starMark"), starCount = $("starCount");
   const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
@@ -83,7 +83,7 @@
       const 開き方 = performance.getEntriesByType("navigation")[0]?.type;
       const 続き = v.ll === 開いたll && (開き方 === "reload" || 開き方 === "back_forward");
       const 見方 = [...document.querySelectorAll("#modes [data-mode]")].some((b) => b.dataset.mode === v.mode) ? v.mode : "map";
-      return arg.state === "none" || 続き ? { lat: p.lat, lon: p.lon, from: v.from, 見方, 答え: v.open === true } : null;
+      return arg.state === "none" || 続き ? { lat: p.lat, lon: p.lon, from: v.from, 見方, 答え: v.open === true, 一覧から: v.saved === true } : null;
     } catch { return null; }
   };
   const 覚えていた = 思い出す();
@@ -106,7 +106,14 @@
   // 覚えていた場所を出しているか。現在地で選んだ場所は、あとから開いたときに
   //   「いまいる場所」と言えない。字だけを替える。計測の入口（出どころ）は替えない。
   let 覚えから = !!覚えていた;
-  const 字の鍵 = () => (出どころ === "here" && 覚えから ? "kept" : 出どころ);
+  // 保存の一覧から開いた場所か。URL に印は足さず、直前のページで見分ける。
+  //   同じ URL をほかの所から開いた人には、共有リンクと名乗る。計測の入口は link のまま。
+  const 直前は一覧 = () => {
+    try { const u = new URL(document.referrer); return u.origin === location.origin && /^\/saved(\.html)?$/.test(u.pathname); }
+    catch { return false; }
+  };
+  const 一覧から = 覚えていた ? 覚えていた.一覧から : arg.state === "ok" && 直前は一覧();
+  const 字の鍵 = () => (出どころ === "here" && 覚えから ? "kept" : 出どころ === "link" && 一覧から ? "saved" : 出どころ);
   const 名乗る = () => {
     kickText.textContent = KonjakuAnswer.WHERE[字の鍵()];
     pin.setAttribute("aria-label", kickText.textContent);
@@ -119,7 +126,7 @@
       sessionStorage.removeItem(覚えの鍵);
       sessionStorage.setItem(覚えの鍵, JSON.stringify(
         { lat: px2lat(cy), lon: px2lon(cx), from: 出どころ, ll: 開いたll,
-          mode: 見る, open: 高さ !== "map" }));
+          mode: 見る, open: 高さ !== "map", saved: 一覧から }));
     } catch { /* 置けなくても、この画面は動く */ }
   }
   if (!覚えていた) 覚える();
@@ -184,6 +191,11 @@
   //   印だけ動かしても足りない。地図の描画も同じだけずらす（下の draw）。
   const AIM_GAP = 24;      // 板の上端から、印の下端までの隙間
   const AIM_H = 24;        // 印（.me）の高さ。1.125rem + 3px の縁が上下
+  // 地図の見え始める所。検索欄を隠しているあいだは、名乗りの帯の下。
+  const 上の端 = () => {
+    const 欄 = $("bar");
+    return (getComputedStyle(欄).visibility === "visible" ? 欄 : document.querySelector(".brand")).getBoundingClientRect().bottom;
+  };
   let aimY = 0;            // #map の中での y。layoutAim が入れる
   function layoutAim() {
     const m = map.getBoundingClientRect();
@@ -195,7 +207,14 @@
     const c = { height: 上端.length, top: Math.min(...上端) };
     // 板が無い／読めないときは、いままでどおり縦の中央
     const 上限 = m.height / 2;
-    const y = c.height > 0 ? (c.top - m.top) - AIM_GAP - AIM_H / 2 : 上限;
+    let y = c.height > 0 ? (c.top - m.top) - AIM_GAP - AIM_H / 2 : 上限;
+    // 字が大きい・背が低い画面では、それだと検索欄の裏に入る。見えている所の真ん中へ、印と「ここ」の札が並ぶように置く。
+    //   地図の描画も同じ aimY でずらすので、印の下が選んだ点なのは変わらない。
+    if (狭い && c.height > 0) {
+      const 玉 = me.getBoundingClientRect(), 札 = meLabel.getBoundingClientRect(), 半 = 玉.height / 2;
+      const 頭 = 札.height ? Math.max(半, 玉.top + 半 - 札.top) : 半, 上 = 上の端() - m.top, 下 = c.top - m.top;
+      if (y - 頭 < 上) y = (上 + 下 + 頭 - 半) / 2;
+    }
     // 名乗りの裏へ入らない下限も置く（狭くて板が高いとき）
     aimY = Math.round(Math.min(上限, Math.max(AIM_H, y)));
     app.style.setProperty("--aim-y", `${aimY}px`);
@@ -597,12 +616,13 @@
     if (前 === 狭い) return;
     if (狭い) 高さを替える("map"); else voice.textContent = "";
     見かたを替える("map");
-    drawSave();
   };
   幅に合わせる();
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
   addEventListener("resize", () => { 幅に合わせる(); drawLegend(); layoutAim(); draw(); });
   new ResizeObserver(() => { layoutAim(); draw(); }).observe($("bottom"));
+  // 検索欄は、焦点が在るあいだは隠れない（top.css）。出入りで見える所が変わる。
+  for (const 何 of ["focusin", "focusout"]) $("bar").addEventListener(何, () => requestAnimationFrame(() => { layoutAim(); draw(); }));
 
   // ---- 足元を調べる ----
   // 保存・送る・深掘りへ渡す場所。いま出ている答えが、どこのものか。
@@ -1093,7 +1113,7 @@
   loadSaved();
 
   // 控えを変える。置き場を読み直して、変える分だけを当てる（saved.js の update）。
-  //   書けなかったら、手持ちも変えない。変えると、残っていないのに「保存ずみ」と出る。
+  //   書けなかったら、手持ちも変えない。変えると、残っていないのに ★ と出る。
   //   返すのは "ok" ／ "書けない"（置き場が使えない・いっぱい）／ "読めない"（在る控えが壊れている）。
   function changeSaved(変える) {
     if (!store) return "書けない";
@@ -1165,10 +1185,6 @@
     const hit = KonjakuSaved.findAt(saved, 答えの点.lon, 答えの点.lat);
     saveBtn.setAttribute("aria-pressed", String(!!hit));
     saveMark.textContent = hit ? "★" : "☆";
-    // 「保存した」ではなく「保存ずみ」。過去形だと、もう一度押せることが伝わらない
-    //   （利用者役 1 名が「もう一度押すと消えるのか迷う」と言った）。
-    //   狭い幅は字を替えない（段の幅が動かない）。残したかは、星の形と aria-pressed が言う。
-    saveText.textContent = 狭い ? KonjakuAnswer.SAVE.短い : hit ? KonjakuAnswer.SAVE.あと : KonjakuAnswer.SAVE.まえ;
     // 1 行が、いまの控えと食い違ったら消す（ほかのタブで外された・保存された・読めるようになった）
     const 合う = { した: hit, 外した: !hit, 書けない: !hit, 外せない: hit, 読めない: !storeOk };
     if (言った && !合う[言った]) 言う(null);

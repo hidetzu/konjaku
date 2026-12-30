@@ -621,6 +621,23 @@ else {
         if (!r.断り.includes(A.SOURCE.meiji))
           fails.push(`${none}: 断りが、⚠ 何の資料の話か名乗っていない: ${r.断り}`);
       }
+      // 見出しを「…」で切ってよいか。字を大きくしたときに切れる。
+      //   切った形で読むと逆の意味になる区分と、読めない・分からないを言う字は、切ってよいと言わないこと。
+      //   言わなければ切られないので、断る字が増えても安全な側に入る。
+      {
+        const 切らない = ["干拓地", "改変工事中", "地すべり地形", "天井川等", "凹地・浅い谷"];
+        const 全部 = Object.keys(W.GROUND_GLOSS), 無い = { kind: "none", reason: "absent" };
+        for (const 名 of 切らない) if (!全部.includes(名)) fails.push(`切らない区分に、無い名前がある: ${名}`);
+        for (const 名 of [...全部, "知らない区分"]) {
+          const 要る = 全部.includes(名) && !切らない.includes(名);
+          for (const r of [A.lines({ terrain: 名, meiji: 無い }, { 区分名を添える: true }), A.lines({ terrain: 名, meiji: 無い }), A.landLines({ terrain: 名 })])
+            if (!!r.切ってよい !== 要る) fails.push(`${r.head}: 切ってよいかが違う（${r.切ってよい}）`);
+        }
+        for (const reason of 状態) if (A.lines({ terrain: null, meiji: { kind: "none", reason } }).切ってよい)
+          fails.push(`${reason}: 無いことを言う見出しを、切ってよいと言っている`);
+        if (!A.lines({ terrain: "干拓地", meiji: { kind: "area", value: "田" } }).切ってよい)
+          fails.push("「ここは 田 でした」を、切ってよいと言っていない（⚠ 2 行までに収まらない）");
+      }
       // ⚠ **3 つの状態を、⚠ 断りでも言い分ける**（`docs/adr/0056`。⚠ 1 文にまとめない）
       const 断りたち = 状態.map((none) => A.lines({ terrain: "低地", meiji: { kind: "none", reason: none } }).断り);
       if (new Set(断りたち).size !== 状態.length)
@@ -1772,7 +1789,7 @@ else {
     const css = readFileSync(join(NEXT, "top.css"), "utf8");
     const js = readFileSync(join(NEXT, "top.js"), "utf8");
 
-    // 器そのもの。3 つの高さで出し入れするので `<div>`。開くのは外の button（aria-controls で結ぶ）。
+    // 器そのもの。上げ下げするので `<div>`。開くのは外の button（aria-controls で結ぶ）。
     // ⚠ **入れ子を数えて切り出す**（⚠ 中にも `<div>` が入っている。
     //   ⚠ **非貪欲な正規表現だと、⚠ そこで閉じたことにして、⚠ 凡例が「外にある」と誤報した**）。
     const 切る = () => {
@@ -1791,9 +1808,9 @@ else {
     if (中 === null) 欠け.push("狭い幅で畳む器（#fold）が無い（⚠ 閉じていない）");
     else {
       // 押す口は、器の外にあること（中に置くと、畳んだときに口ごと消える）。
-      const 口 = html.match(/<button[^>]*class="fold__sum"[^>]*>[^<]*もう少し読む/)?.[0] ?? "";
-      if (!口 || 中.includes(口)) 欠け.push("開く口（もう少し読む）が、器の外に無い");
-      if (!/aria-controls="fold"/.test(口) || !/aria-expanded="false"/.test(口))
+      const 口 = html.match(/<button[^>]*id="tall"[^>]*>/)?.[0] ?? "";
+      if (!口 || 中.includes(口)) 欠け.push("開く口（答えの段に重ねた #tall）が、器の外に無い");
+      if (!/aria-controls="card"/.test(口) || !/aria-expanded="false"/.test(口) || !/aria-labelledby="gloss"/.test(口))
         欠け.push("開く口が、何を開くか・開いているかを名乗っていない");
       // ⚠ **開いた状態を覚えない**（Owner 判断）。初めは「地図だけ」。
       if (!/data-tall="map"/.test(html))
@@ -1858,7 +1875,7 @@ else {
       欠け.push("JavaScript が、CSS の決めた畳み方を読んでいない");
 
     // ⚠ **広い幅では、⚠ 押す口を出さない**（⚠ 押しても何も起きない導線を置かない。ADR 0026）。
-    if (!/@media\s*\(min-width:\s*700px\)[\s\S]{0,200}\.fold__sum\s*\{[^}]*display\s*:\s*none/.test(css))
+    if (!/^[^@{}]*\.head__open[^{}]*\{display:none\}/m.test(css))
       欠け.push("広い幅で、開く口を隠していない（⚠ 畳まないのに押す口だけ出る）");
 
     欠け.length
