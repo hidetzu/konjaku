@@ -27,6 +27,7 @@
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { 日付 } from "../record-date.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 // ⚠ **fixture は `git` に載せる**（2026-08-22。hidetzu/konjaku#204）。
@@ -270,7 +271,7 @@ for (const [w, expect, opt] of WORDS) {
 //   ⚠ **刻まないと、⚠ 「いつの応答で回したか」を誰も言えなくなる。**
 if (UPDATE) {
   await writeFile(join(FIX, "_meta.json"), JSON.stringify({
-    takenAt: new Date().toISOString().slice(0, 10),
+    takenAt: 日付(),
     source: API,
     words: WORDS.length,
     note: "⚠ 地理院の応答をそのまま置いたもの。⚠ 相手先の正しさではなく、"

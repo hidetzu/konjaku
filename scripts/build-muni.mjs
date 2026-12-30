@@ -17,6 +17,7 @@
 import { writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { 日付 } from "../record-date.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = "https://maps.gsi.go.jp/js/muni.js";
@@ -52,7 +53,7 @@ const 出す = {
   note: "市区町村コードから名前を引く表。国土地理院の逆ジオコーディングが返す muniCd に対応する。",
   rule: "市区町村名だけで重なるものにだけ、都道府県を足してある。重ならないものは市区町村名だけ。",
   caveat: "都道府県を足しても、同じ都道府県の中で同じ名前になるものが残る。unresolved に書き出してある。",
-  source: { name: "国土地理院 地理院地図 muni.js", url: SRC, retrieved_at: new Date().toISOString().slice(0, 10) },
+  source: { name: "国土地理院 地理院地図 muni.js", url: SRC, retrieved_at: 日付() },
   unresolved: 残り,
   muni,
 };

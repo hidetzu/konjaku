@@ -7,7 +7,7 @@
 //
 // 外へは出ない（時計・置き場・fetch・D1 は、どれもここで作った偽物）。
 import { spawnSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { ROOT, PUB, ok, bad, head, LINE_COMMENT } from "./lib.mjs";
@@ -91,8 +91,9 @@ head("記録の日付と、読む側の「今日」は、日本時間の 0 時�
     return { 出た: `${r.stdout ?? ""}${r.stderr ?? ""}`, 終わり: r.status };
   };
   // gate の「時点」は、叩いたあとにしか出ない。日付の式を自分で持っていないことを、字で見る。
-  for (const 名 of ["stats.mjs", "gate.mjs"])
-    if (/toISOString\(/.test((await readFile(join(ROOT, "scripts", 名), "utf8")).replace(LINE_COMMENT, "$1")))
+  //   資料を作る道具と、検索の検査も同じ。UTC で作ると、朝 9 時までに動かしたとき、前の日の日付が付く。
+  for (const 名 of [...(await readdir(join(ROOT, "scripts"))).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`), "test/search-check.mjs"])
+    if (/toISOString\(|toLocaleDateString\(/.test((await readFile(join(ROOT, 名), "utf8")).replace(LINE_COMMENT, "$1")))
       欠け.push(`${名} が、record-date.js を通さずに日付を作っている`);
   for (const [t, 今日, 前] of 時) {
     const now = Date.parse(`${t}+09:00`);

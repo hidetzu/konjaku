@@ -25,6 +25,7 @@ import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { writeFile, readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { 日付 } from "../record-date.js";
 
 // ⚠ **1 地点だけ**（hidetzu/konjaku#535 の Out of Scope）。
 //   ⚠ **2 地点以上・一覧・検索は、⚠ `.claude/rules/domain.md` の MUST が禁じている。**
@@ -37,7 +38,7 @@ const ROOT = join(import.meta.dirname, "..");
 const PORT = Number(process.env.BUILD_PLACE_PORT ?? 8124);
 const CHECK = process.argv.includes("--check");
 // ⚠ **人が読む日付なので JST**（計測の日も日本時間。決めるのは `record-date.js`）。
-const 今日 = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
+const 今日 = 日付();
 
 // ⚠ **答えを待つ。**⚠ **器ではなく、⚠ 結果の字を待つ**（`CLAUDE.md` §9）。
 //   ⚠ **`#gloss` の初期値は全角空白 1 つ**（`public/index.html`）。⚠ **それを「出た」と読まない。**
