@@ -298,6 +298,9 @@
 }
 .legend__more button:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
 [data-mode="map"] #legend,[data-mode="near"] #legend{display:none}
+/* 明治期。いまの地図は、川も字も灰色にして、色が付いているのは昔の土地だけにする。色は、凡例の四角も同じ濃さ。 */
+[data-mode="meiji"]{--paint-tone:72%}
+[data-mode="meiji"] .layer:is([data-layer="base"],[data-layer="base-text"]){filter:grayscale(1)}
 /* 写真の答えは、年代だけ。土地の答えは「地図」に在る。 */
 [data-mode="photo"] :is(.edge,.why,.story){display:none}
 
@@ -332,7 +335,7 @@
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
   }
   .note{margin-top:.125rem; line-height:1.35}
-  [data-tall="hint"] .sub,[data-tall="hint"] .ans__src{display:none}
+  [data-tall="hint"]:not([data-mode="meiji"]) .sub,[data-tall="hint"] .ans__src{display:none}
   .ans__src{margin:0}
   .head__open{
     display:block; position:absolute; inset:0; padding:0; border:0; background:none; cursor:pointer;
