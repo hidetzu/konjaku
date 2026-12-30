@@ -97,7 +97,7 @@ const 碑 = new Map();
   for (const s of 全部.filter((s) => s.one?.from === "monument")) {
     const r = await W.ならでは(s, { 取る: 手元 }), m = 碑.get(s.one.id);
     見る(r?.文.includes(m.name) && r.文.includes(m.disasterName.split("<br>")[0]) && !/<br>/.test(r.文)
-      && /別です/.test(r.断り) && /自然災害伝承碑/.test(r.出典), `${s.name} の碑の行が違う: ${r?.文}`);
+      && /^碑があるからといって、ここが被災したとは限りません。$/.test(r.断り) && /自然災害伝承碑/.test(r.出典), `${s.name} の碑の行が違う: ${r?.文}`);
   }
   const 落ちる = async () => ({ state: "unreachable" });
   見る((await W.ならでは(深.stops[1], { 取る: 落ちる }))?.文 === W.字.碑が読めない, "碑が読めないとき、そう言わない");

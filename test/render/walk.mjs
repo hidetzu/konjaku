@@ -64,7 +64,7 @@ for (const [名, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390,
     must(r.横 <= 0, `横へ ${r.横}px はみ出した`);
     must(/国土地理院最適化ベクトルタイル/.test(r.出典) && /直して作成/.test(r.出典), `出典が出ていない: ${r.出典}`);
     must(/点線は順番です/.test(r.字) && /次は 新大橋　約 650m →/.test(r.字), `決めた字が無い: ${r.字}`);
-    must(/安政江戸地震圧死者供養塔/.test(r.字) && /被災したことは別/.test(r.字) && /自然災害伝承碑/.test(r.字),
+    must(/安政江戸地震圧死者供養塔/.test(r.字) && /碑があるからといって、ここが被災したとは限りません。/.test(r.字) && /自然災害伝承碑/.test(r.字),
       `碑の行か、断りか、碑の出典が無い: ${r.字}`);
     return `口 ${r.口.length} 個`;
   }, { viewport: { width: w, height: 844 }, colorScheme });
@@ -134,7 +134,7 @@ for (const [名, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390,
 足す("データが読めないとき、「無い」と言わず、読めなかったと返す", async (page) => {
   const r = await page.evaluate(() => ({ s: T.data.state, 字: KonjakuWalk.字.読めない,
     見: document.querySelector(".walk-card").checkVisibility() }));
-  must(r.s === "unreachable" && !r.見 && /読み取れません/.test(r.字), JSON.stringify(r));
+  must(r.s === "unreachable" && !r.見 && /^散歩道を、うまく読み込めませんでした$/.test(r.字), JSON.stringify(r));
   return r.字;
 }, { setup: (page) => page.route("**/data/walk.json", (r) => r.fulfill({ status: 503, body: "" })) });
 
