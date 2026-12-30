@@ -3453,18 +3453,6 @@ for (const [名, 見る, opts] of [
     await A.locator("#did a").click(); await A.waitForURL(/\/saved$/);
     return "町名の前に 1 行と道・押すと一覧へ";
   }],
-  ["外してから元に戻すと、控えが前とまったく同じ", async ({ 地図, 生 }) => {
-    const A = await 地図("豊洲"), 前 = await 生(A);
-    await A.locator("#save").click();
-    await 言うはず(A, 外した字, "外した");
-    must(JSON.parse(await 生(A)).length === 2, "外れていない");
-    await A.locator("#did button").press("Enter");
-    must(await 生(A) === 前, `控えが前と違う: ${await 生(A)}`);
-    await 言うはず(A, { 字: "", 口: "", 印: "★ 保存" }, "戻した");
-    must(await A.evaluate(() => document.activeElement.id) === "save", "押した口が消えて、行き先を失った");
-    must(保存の数(A) === 0, "元に戻しただけなのに、保存として数えた");
-    return "3 件の全部の字と並びが同じ・数えない";
-  }, { 控え: 三件 }],
   ["外しているあいだに届いた町名も、元に戻すと残る", async ({ 地図, 読む, 止めた }) => {
     const A = await 地図("豊洲");
     止めた.止める();
@@ -3482,9 +3470,12 @@ for (const [名, 見る, opts] of [
     const A = await 地図("豊洲", { 知らせを止める: true }), B = await 開く("/about");
     const 今 = 三件.replace('"豊洲"', '"ほかで届いた町名"');
     await B.evaluate(([k, v]) => localStorage.setItem(k, v), [控えの鍵, 今]);
-    await A.locator("#save").click(); await A.locator("#did button").click();
+    await A.locator("#save").click(); await A.locator("#did button").press("Enter");
     must(await A.evaluate((k) => localStorage.getItem(k), 控えの鍵) === 今, "ほかのタブで入った町名が、戻したら消えた");
-    return "ほかのタブで入った町名ごと戻る";
+    await 言うはず(A, { 字: "", 口: "", 印: "★ 保存" }, "戻した");
+    must(await A.evaluate(() => document.activeElement.id) === "save", "押した口が消えて、行き先を失った");
+    must(保存の数(A) === 0, "元に戻しただけなのに、保存として数えた");
+    return "ほかのタブで入った町名ごと戻る・数えない";
   }, { 控え: 三件 }],
   ["端末に書けないとき、保存したと言わない", async ({ 地図, 生 }) => {
     const A = await 地図("豊洲"), 前 = await 生(A);
@@ -3585,9 +3576,11 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
 });
 
 // ---- 壊れた控えに、どの画面からも書かない ----
-//   書かないのは、控えの全体が読めないときだけ。一部の行だけ読めないときは、読めない行を残したまま書く（下の 3 件）。
-for (const [名, 壊れ] of [["途中で切れた字", '[{"lat":35.65'], ["一覧でない", '{"a":1}'], ["中身が無い", "null"], ["空の字", ""]]) CASES.push({
-  name: `壊れた控えに、どの画面も書かず、「無い」と言わない（${名}）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+//   書かないのは、控えの全体が読めないときだけ。一部の行だけ読めないときは、読めない行を残したまま書く（下の 2 件）。
+//   壊れ方ごとの違いは test/unit/saved.test.mjs が見る。ここは 4 つの画面を通す。
+const 壊れ = '[{"lat":35.65';
+CASES.push({
+  name: `壊れた控えに、どの画面も書かず、「無い」と言わない（途中で切れた字）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => タブで見る(page, async ({ 開く, 地図, 生 }) => {
     const 字 = "この端末に保存した場所を、読めませんでした";
     const そのまま = async (t, 何) => must(await 生(t) === 壊れ, `${何}が、壊れた控えを書き換えた: ${await 生(t)}`);
@@ -3630,36 +3623,23 @@ CASES.push({
   }, { 控え: JSON.stringify([点にする("浦安"), { name: "座標の無い場所" }]) }),
 });
 // 読める行が 0 件になっても、書くのを止めない。止めると、最後の 1 件を外したあと、戻すことも足すこともできない。
+//   受け取るときと、読める行が無いまま足すときは test/unit/saved.test.mjs が見る。
 const 読めない行 = { name: "座標の無い場所" };
-for (const [名, 見る, 控え] of [
-  ["外す → 元に戻す → 別の場所を保存", async ({ 地図, 押す, 印を待つ, 生 }) => {
+CASES.push({
+  name: "一部の行だけ読めない控えで、外す → 元に戻す → 別の場所を保存（読めない行は残る）", path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く, 地図, 押す, 印を待つ, 生 }) => {
     const A = await 地図("豊洲"), O = await 地図("豊洲"), 前 = await 生(A);
     await 押す(A); await 言うはず(A, 外した字, "外した");
     must(await 生(A) === JSON.stringify([読めない行]), `外したあとの控えが違う: ${await 生(A)}`);
     await 印を待つ(O, false, "ほかのタブで外した");
+    // 読める場所が 0 件のあいだ、一覧は「無い」と言わない
+    const L = await 開く("/saved");
+    must(await L.locator(".list__emptyH").textContent() === "この端末に保存した場所を、読めませんでした" && !await L.locator("#crossDev").isVisible(), "読めない行だけのときの、一覧の言い方が違う");
     await A.locator("#did button").click(); await 言うはず(A, { 字: "", 印: した字.印 }, "戻した");
     must(await 生(A) === 前, `戻した控えが、外す前と違う: ${await 生(A)}`);
     const B = await 地図("春日部"); await 押す(B); await 言うはず(B, した字, "別の場所を保存した");
     return 点の並び(await 生(B), ["春日部", "豊洲"]);
-  }, [点にする("豊洲", { at: 2, meiji: "水面" }), 読めない行]],
-  ["外したまま、別の場所を保存", async ({ 地図, 押す, 開く, 生 }) => {
-    const A = await 地図("豊洲"); await 押す(A);
-    // 読める場所が 0 件のあいだ、一覧は「無い」と言わない
-    const L = await 開く("/saved");
-    must(await L.locator(".list__emptyH").textContent() === "この端末に保存した場所を、読めませんでした" && !await L.locator("#crossDev").isVisible(), "読めない行だけのときの、一覧の言い方が違う");
-    const B = await 地図("春日部"); await 押す(B); await 言うはず(B, した字, "別の場所を保存した");
-    await 行が(L, 1, "一覧にも並ぶ");
-    return 点の並び(await 生(B), ["春日部"]);
-  }, [点にする("豊洲"), 読めない行]],
-  ["読める場所が 0 件のまま、別の端末から受け取る", async ({ 開く, 生 }) => {
-    const T = await 開く("/take#" + "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url"));
-    await T.waitForURL(/\/saved/); await 行が(T, 1, "受け取った");
-    must(/1 件を足しました/.test(await T.locator("#listSaid").textContent()), "足したと言っていない");
-    return 点の並び(await 生(T), ["東雲"]);
-  }, [読めない行]],
-]) CASES.push({
-  name: `一部の行だけ読めない控えで、${名}（読めない行は残る）`, path: "/about", origin: NEXT_BASE, viewport: SP,
-  check: (page) => タブで見る(page, 見る, { 控え: JSON.stringify(控え) }),
+  }, { 控え: JSON.stringify([点にする("豊洲", { at: 2, meiji: "水面" }), 読めない行]) }),
 });
 function 点の並び(字, 要る) {
   const 行 = JSON.parse(字), 末 = 行.pop();
@@ -5753,64 +5733,17 @@ CASES.push({
     // ⚠ **同じ訪問なら、⚠ 印は同じ**（⚠ 1 本ごとに作り直していないこと）
     const 印たち = new Set(送った.map((b) => b.session_id));
     must(印たち.size === 1, `訪問の印が ${印たち.size} 種ある（⚠ 同じ訪問なのに）`);
-    return `${送った.length} 本（${[...new Set(送った.map((b) => b.event_type))].join(" / ")}）`
-      + `・座標 0・鍵は決めた 5 つだけ`;
-  },
-});
-
-CASES.push({
-  // ⚠ **画面が送った本文を、⚠ 本物の受け口がそのまま数えるか**（2026-09-06）。
-  //
-  // ⚠ **ここが空いていた。**⚠ **実描画は `page.route` で横取りして 204 を返すので、
-  //   ⚠ 本物の受け口を 1 度も通っていない。**⚠ **静的検査は本物の Worker を呼ぶが、
-  //   ⚠ そこへ渡す本文は検査が書いたもので、⚠ 画面が送ったものではない。**
-  // ⚠ **つまり「画面が送る形」と「受け口が受ける形」がずれても、⚠ どちらも緑だった。**
-  //   ⚠ **本番で 1 件も入らない、という壊れ方が通る。**
-  //
-  // ⚠ **本番の D1 を検査が触ることはできない**ので、⚠ **偽の DB へ書かせて、⚠ 書かれた行を見る。**
-  name: "画面が送った本文を、⚠ 本物の受け口がそのまま数える",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    const 送った = await 計測を捕まえる(page);
-    await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
-    await waitAnswer(page);
-    await ひらく(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
-    await page.locator("#save").click();
-    await page.waitForTimeout(2500);
-    must(送った.length > 0, "計測が 1 本も飛んでいない（⚠ この検査が何も見ていない）");
-
-    // ⚠ **本物の Worker へ、⚠ 画面が送ったとおりの形で渡す**（⚠ Origin も Content-Length も本物と同じ）
-    const 行 = [];
-    const env = { DB: { prepare: (sql) => ({ bind: (...a) => ({ run: async () => { 行.push({ sql, a }); } }) }) } };
-    const 落ちた = [];
+    // 送ったものを、そのまま本物の受け口へ渡す。形がずれると、本番で 1 件も入らないのに、ほかの検査は緑になる
     for (const b of 送った) {
-      行.length = 0;
-      const body = JSON.stringify(b);
-      const res = await WORKER_NEXT.fetch(new Request(`${NEXT_BASE}/api/events`, {
-        method: "POST", body,
-        headers: { Origin: NEXT_BASE, "Content-Type": "application/json",
-                   "Content-Length": String(new TextEncoder().encode(body).length) },
-      }), env);
-      if (行.length !== 1 || res.status !== 204)
-        落ちた.push(`${b.event_type}（status ${res.status} / 書き込み ${行.length}）`);
+      const 行 = [], 字 = JSON.stringify(b);
+      const env = { DB: { prepare: () => ({ bind: (...a) => ({ run: async () => { 行.push(a); } }) }) } };
+      const res = await WORKER_NEXT.fetch(new Request(`${NEXT_BASE}/api/events`, { method: "POST", body: 字,
+        headers: { Origin: NEXT_BASE, "Content-Type": "application/json", "Content-Length": String(new TextEncoder().encode(字).length) } }), env);
+      must(res.status === 204 && 行.length === 1, `受け口が数えていない（${res.status}・${行.length} 行）: ${字}`);
+      must([b.event_type, b.session_id, b.referrer].every((v) => v && 行[0].includes(v)), `受け口が、送ったものを落とした: ${字} → ${JSON.stringify(行[0])}`);
     }
-    must(!落ちた.length,
-      `画面が送った本文を、⚠ 受け口が数えていない: ${落ちた.join(" ／ ")}`);
-
-    // ⚠ **書かれた行にも、⚠ 座標が入っていないこと**（⚠ 送る側と受け側の両方で見る）
-    行.length = 0;
-    const 最後 = JSON.stringify(送った[送った.length - 1]);
-    await WORKER_NEXT.fetch(new Request(`${NEXT_BASE}/api/events`, {
-      method: "POST", body: 最後,
-      headers: { Origin: NEXT_BASE, "Content-Type": "application/json",
-                 "Content-Length": String(new TextEncoder().encode(最後).length) },
-    }), env);
-    const 書かれた = JSON.stringify(行[0]?.a ?? []);
-    for (const 印 of [/35\.65/, /139\.79/, /豊洲/, /Mozilla/])
-      must(!印.test(書かれた), `書かれた行に ${印} が入っている: ${書かれた}`);
-    return `${送った.length} 本とも、⚠ 本物の受け口が 1 行ずつ数えた`
-      + `（${[...new Set(送った.map((b) => b.event_type))].join(" / ")}）`;
+    return `${送った.length} 本（${[...new Set(送った.map((b) => b.event_type))].join(" / ")}）`
+      + `・座標 0・鍵は決めた 5 つだけ・受け口が 1 行ずつ数えた`;
   },
 });
 
@@ -6293,13 +6226,14 @@ CASES.push({
 
 {
   const 入口 = [];
-  for (const [幅, colorScheme] of [[320, "dark"], [390, "light"], [1280, "dark"]]) CASES.push({
+  // 出どころ・覚え・開き方の全部の組は test/unit/where.test.mjs が見る。画面は、字が切れやすい、いちばん狭い幅で通す
+  CASES.push({
     // ⚠ **あとから開いたときに「いまいる場所」と言わない**（2026-12-30。Owner が字を決めた。`docs/adr/0125`）。
     //   ⚠ **選んだのは前なので、⚠ いまもそこに居るとは言えない。**
     // ⚠ **ブラウザが画面をそのまま返す「戻る」は、⚠ この検査のブラウザでは起きない**（⚠ 切ってある）。
     //   ⚠ **だから、⚠ その知らせ（`pageshow` の `persisted`）だけをこちらで送る。**
-    name: `現在地で選んだ場所を、⚠ あとから開いたときは「いまいる場所」と言わない（幅 ${幅}）`,
-    path: "/", origin: NEXT_BASE, viewport: { width: 幅, height: 740 }, colorScheme,
+    name: `現在地で選んだ場所を、⚠ あとから開いたときは「いまいる場所」と言わない（幅 320）`,
+    path: "/", origin: NEXT_BASE, viewport: { width: 320, height: 740 }, colorScheme: "dark",
     setup: async (page) => {
       入口.length = 0;
       page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/events") {
@@ -6349,7 +6283,7 @@ CASES.push({
         await page.click("#here"); await page.waitForTimeout(200);
         const 断り = await page.locator("#kickNote").textContent();
         must(断り === `現在地を取得できませんでした。${表.S[鍵]}`, `断りが違う: 「${断り}」（「${表.S[鍵]}」のはず）`);
-        if (幅 < 700) must(await page.locator("#say").isVisible() && await page.locator("#say").textContent() === 断り, "狭い幅で、断りが見えていない");
+        must(await page.locator("#say").isVisible() && await page.locator("#say").textContent() === 断り, "狭い幅で、断りが見えていない");
         await page.evaluate(() => { window.取れない = false; });
       };
       const 地図へ = () => page.waitForURL((u) => u.pathname === "/");
@@ -6375,7 +6309,7 @@ CASES.push({
 
       await page.click("#here"); await 確かめる("取り直した", "here", "here"); await 失敗の断り("here");
       await page.reload(); await 確かめる("もう一度読み直した", "kept", "here");
-      await page.mouse.click(幅 / 2 - 60, 200); await 確かめる("地図で選んだ", "map", "map");
+      await page.mouse.click(100, 200); await 確かめる("地図で選んだ", "map", "map");
       await page.reload(); await 確かめる("地図で選んで読み直した", "map", "map");
       // ⚠ **字を替えても、⚠ 計測の入口は `here` のまま**
       //   ⚠ **そろったあとに、⚠ 余計な 1 本が来ないことを見る**（⚠ 届くのを待つ時間ではない）
@@ -7811,10 +7745,11 @@ CASES.push({
   const 出ている = (r, 広) => 広 ? r.字.includes(出す) : r.隠れ && !r.字;
   const 色の字 = "地形の色は消しています";
   const 足す = (name, check, viewport = SP) => CASES.push({ name, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport, check: (page) => check(page, viewport === PC) });
+  // 届き方ごとの字は、幅 2 通りとも test/unit/photo.test.mjs が見る。画面は狭い幅で通し、広い幅は「遅れて届くとき」だけ。
   // 色の話は、色と写真を一緒に出せる広い幅だけでする。狭い幅の「地図」には、消す色が無い
   const 両方の幅で = (name, check) => { 足す(name, check); 足す(`${name}（広い幅）`, check, PC); };
 
-  両方の幅で("写真が 1 枚も届かないとき、出していると言わず、押し直せば取り直す", async (page, 広) => {
+  足す("写真が 1 枚も届かないとき、出していると言わず、押し直せば取り直す", async (page, 広) => {
     const 手 = await 開く(page);
     手.いま = 届かない;
     await 押す(page, 0);
@@ -7835,7 +7770,7 @@ CASES.push({
     return `「${r.字}」→ 押し直すと「${(await 読む(page)).字.slice(0, 24)}…」`;
   });
 
-  両方の幅で("写真が一部だけ届いたときは、読めなかったと言わない（真ん中が欠けても）", async (page, 広) => {
+  足す("写真が一部だけ届いたときは、読めなかったと言わない（真ん中が欠けても）", async (page, 広) => {
     const 手 = await 開く(page);
     const [lat, lon] = TOYOSU.slice(3).split(",").map(Number);
     const 真ん中 = await page.evaluate(([a, b]) => {
@@ -7875,7 +7810,7 @@ CASES.push({
     return `「${前.字.slice(0, 20)}…」→ 届いたら「${(await 読む(page)).字 || "（断りが消える）"}」（止めた ${待ち.length} 枚）`;
   });
 
-  両方の幅で("前の年代の遅れた成否が、いまの表示を変えない", async (page, 広) => {
+  足す("前の年代の遅れた成否が、いまの表示を変えない", async (page, 広) => {
     const 手 = await 開く(page);
     const ids = await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era));
     let 待ち = [];
@@ -8786,15 +8721,16 @@ CASES.push({
 // ---- 上の帯で行き来しても、同じ所へ戻る ----
 //   読み物の「← 地図」、一覧の「← 地図」、読み物から ★ を通る道。どれで戻っても、
 //   場所・見かた・名乗り・答えの段が、出る前と同じ。URL には何も足さない。
-for (const 幅 of [320, 390]) for (const [どこから, 開く] of [
+//   覚えて思い出すと同じになることは test/unit/where.test.mjs が見る。ここは、押せて、正しい画面へ行くこと。
+for (const [どこから, 開く] of [
   ["地図で選んだ場所", async (page) => { await page.goto(`${NEXT_BASE}/`); await 地図で選ぶ(page); }],
   ["保存の一覧から開いた場所", async (page) => {
     await page.goto(`${NEXT_BASE}/saved`); await page.locator("#listItems a").first().click(); await page.waitForURL((u) => u.pathname === "/"); }],
   ["共有リンクの場所", (page) => page.goto(`${NEXT_BASE}/?${URAYASU}`)],
   ["はじめの場所", (page) => page.goto(`${NEXT_BASE}/`)],
 ]) CASES.push({
-  name: `上の帯で行き来しても、場所・見かた・名乗りが変わらない: ${どこから}（幅 ${幅}）`,
-  path: "/terms", origin: NEXT_BASE, viewport: { width: 幅, height: 700 },
+  name: `上の帯で行き来しても、場所・見かた・名乗りが変わらない: ${どこから}（幅 320）`,
+  path: "/terms", origin: NEXT_BASE, viewport: { width: 320, height: 700 },
   setup: (page) => page.addInitScript(() => localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(
     [{ lat: 35.6536, lon: 139.9021, name: "浦安市", value: "盛土地", at: 1 }]))),
   async check(page) {

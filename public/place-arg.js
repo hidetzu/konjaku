@@ -21,7 +21,7 @@
   //   ⚠ 緩めると、⚠ 読めない座標で地図を初期化して別の場所が出る。
   const SHAPE = /^-?[\d.]+,-?[\d.]+$/;
 
-  // ⚠ **地球の上の点か。**⚠ **読む側と書く側で同じ判定を使う**（下の `placeQuery`）。
+  // ⚠ **地球の上の点か。**⚠ **読む側と書く側で同じ判定を使う**（下の 場所のリンク）。
   //   ⚠ 別々に持つと、⚠ **書けるのに読み戻せない URL** が作れてしまう。
   const isPoint = (lat, lon) =>
     Number.isFinite(lat) && Number.isFinite(lon)
@@ -76,31 +76,15 @@
     return rest ? "./?" + rest : "./";
   };
 
-  // ⚠ **URL を組むのは、⚠ ここ 1 か所**（掟: 同じ問いに答える実装を 2 つ持たない）。
-  //   ⚠ **`readPlace` と対をなす。**⚠ **書いたものが、⚠ そのまま読み戻せること**を
-  //     検査が往復で見る（`check.mjs` の「場所の指定の読み書きは 1 か所」）。
-  //
-  // ⚠ **実測（2026-08-23・`main` = `384e4ef`）: ⚠ 組み立てが 4 か所にあった。**
-  //
-  //   `index.html` の `syncUrl`    いま見ている場所（トップ）
-  //   `index.html` の `eraParam`   ⚠ `&era=` だけの断片
-  //   `index.html` の `peelLens`   トップ → `/peel` の導線
-  //   `peel3d.js`  の `syncUrl`    `/peel`（⚠ 建物 `b` が付く）
-  //
-  // ⚠ **座標が読めないときは `null` を返す。**⚠ **`NaN` を載せた URL を作らない。**
-  //   ⚠ 呼ぶ側は「書かない」を選べる（⚠ 黙って既定の場所を書き込まない）。
-  //
-  // ⚠ **`b`（建物）は渡されたときだけ載る。**⚠ トップは建物という概念を持たない（ADR 0026）。
-  const placeQuery = ({ title, lat, lon, era, bld } = {}) => {
-    const la = Number(lat), lo = Number(lon);
-    if (!isPoint(la, lo)) return null;
-    const enc = encodeURIComponent;
-    // ⚠ **並びは `lat,lon`。**⚠ `readPlace` が読む順と同じ（⚠ 逆にすると別の場所になる）。
-    let out = `?q=${enc(title ?? "")}&ll=${la.toFixed(DIGITS)},${lo.toFixed(DIGITS)}`;
-    // ⚠ **年代は足すだけ。**⚠ 必須にしない（⚠ `q` と `ll` しか無い古い URL も開ける）。
-    if (era) out += `&era=${enc(era)}`;
-    if (bld) out += `&b=${enc(bld)}`;
-    return out;
+  // 場所のリンクの、後ろに付ける字（?ll=緯度,経度）を作る、ただ 1 か所。readPlace が、同じ場所に読み戻せる。
+  //   画面の名前（./ や ./deep）は、使う側が前に付ける。
+  //   点 は { lat, lon }。名前や年代が入っていても載せない（URL は配信元へ届く）。
+  //   共有 が真なら、送ったリンクから来たと分かる印を足す。
+  //   座標が読めなければ、空の字。すでに渡したリンクが開けなくなるので、形を変えない。
+  const 場所のリンク = (点, 共有 = false) => {
+    const lat = Number(点?.lat), lon = Number(点?.lon);
+    if (!isPoint(lat, lon)) return "";
+    return `?ll=${lat.toFixed(DIGITS)},${lon.toFixed(DIGITS)}${共有 ? "&from=share" : ""}`;
   };
 
   // 地図が、選んだ場所をこのタブに覚えておく鍵（sessionStorage）。書いて読むのは top.js。
@@ -110,14 +94,14 @@
   //   地図が同じ場所を覚えているなら、場所を付けない。付けると、選んだ場所が「共有リンクの場所」に変わる。
   //   共有リンクで読み物を直に開いた人は覚えが無いので、場所を付ける。
   const mapUrl = (place, 覚え) => {
-    const q = place?.state === "ok" ? placeQuery(place)?.replace(/^\?q=[^&]*&/, "?") : null;
+    const q = place?.state === "ok" ? 場所のリンク(place) : "";
     if (!q) return "./";
     try {
       const v = JSON.parse(覚え);
-      if (placeQuery({ lat: v.lat, lon: v.lon })?.replace(/^\?q=&/, "?") === q) return "./";
+      if (場所のリンク(v) === q) return "./";
     } catch { /* 読めない覚えは、無いのと同じ */ }
     return "./" + q;
   };
 
-  g.KonjakuPlaceArg = { readPlace, topUrlFor, wasAsked, placeQuery, MEMORY, mapUrl };
+  g.KonjakuPlaceArg = { readPlace, topUrlFor, wasAsked, 場所のリンク, MEMORY, mapUrl };
 })(typeof window === "undefined" ? globalThis : window);

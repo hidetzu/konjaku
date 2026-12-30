@@ -1,0 +1,36 @@
+// 「近く」の答えの字と、地図の印が、同じ方角を指す（public/border.js・near.js・answer.js）。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { 読み込む } from "./lib.mjs";
+
+const { 境目, 方角 } = 読み込む("border.js").KonjakuBorder;
+const { 見分ける, 並べる } = 読み込む("near.js").KonjakuNear;
+const { BORDER } = 読み込む("answer.js").KonjakuAnswer;
+
+const 名 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
+const 緯度 = 35.67, 経度 = 139.8, 度m = 6378137 * Math.PI / 180, 縮み = Math.cos(緯度 * Math.PI / 180);
+const 開き = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+
+// 足元の広い面 A と、deg の向きの 10m 先から始まる面 B
+const 面たち = (deg) => {
+  const t = deg * Math.PI / 180;
+  const 点 = (前, 横) => [経度 + (前 * Math.sin(t) + 横 * Math.cos(t)) / 度m / 縮み, 緯度 + (前 * Math.cos(t) - 横 * Math.sin(t)) / 度m];
+  const 面 = (code, 輪) => ({ properties: { code }, geometry: { type: "Polygon", coordinates: [[...輪, 輪[0]]] } });
+  return [面("A", [点(-90, -90), 点(10, -90), 点(10, 90), 点(-90, 90)]), 面("B", [点(10, -90), 点(90, -90), 点(90, 90), 点(10, 90)])];
+};
+
+test("境目の 8 方角の字と、地図に置く印の場所が、同じ方角を指す", () => {
+  名.forEach((字, i) => {
+    const r = 境目(面たち(i * 45), 経度, 緯度);
+    assert.equal(r.state, "ok");
+    assert.equal(BORDER.的(r.方角, "10m"), `${字}へ 10m`);
+    const [印] = 並べる(見分ける({ monument: { state: "ok", items: [] }, border: { ok: true, value: "B", from: "A", evidence: { unread: 0 }, ...r } }));
+    const 印の向き = Math.atan2((印.点[0] - 経度) * 縮み, 印.点[1] - 緯度) * 180 / Math.PI;
+    assert.ok(開き(印の向き, i * 45) < 1, `字は「${字}へ」なのに、印は ${印の向き.toFixed()} 度に在る`);
+  });
+});
+
+test("方角の字は、どの向きでも 22.5 度より狂わない", () => {
+  for (let 度 = -360; 度 <= 720; 度++) assert.ok(開き(名.indexOf(方角(度)) * 45, 度) <= 22.5, `${度} 度を「${方角(度)}」と言う`);
+});
