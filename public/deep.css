@@ -84,7 +84,8 @@ body{
 @container (min-width:36rem){
   .photo{grid-template-columns:1fr 1fr}
   .photo__now{display:block}
-  .photo--now > :first-child,.photo__era--now{display:none}   /* 「現在」は、いつも右に在る */
+  .photo--now > :first-child,.photo__era--now,
+  .photo__era:first-child:has(+ .photo__era--now){display:none}   /* 「現在」は、いつも右に在る。選べる年代が 1 つなら、ボタンは要らない */
   .photo__eras:not([hidden]){flex-wrap:wrap; overflow-x:visible; padding-right:.125rem; mask-image:none}
 }
 .time__miss{margin:var(--gap-block) 0 0; font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
