@@ -73,6 +73,9 @@
     return 置いた;
   }
 
+  // 上から隠れている所に掛かるか。下半分だけ見える名は、読めないので出さない。y は字の真ん中
+  const 上に掛かる = ({ 大, 絵, 行 }, y, 上) => y - (絵 ? 大 : 行.length * 大 * 1.2) / 2 < 上;
+
   // Range で読む口。
   //   ブラウザの控えは使わない。鍵が URL だけなので 1 本ずつ待たされ、古い版と新しい版の切れ端も混ざる。
   //   ファイルは年に数回、丸ごと差し替わる。目次を読んだときの版と違えば、その中身は使わない。
@@ -224,7 +227,7 @@
     }
 
     function 字を描く() {
-      const { left, top, w, h } = 範囲, W = Math.round(w * dpr), H = Math.round(h * dpr);
+      const { left, top, w, h, 上 = 0 } = 範囲, W = Math.round(w * dpr), H = Math.round(h * dpr);
       if (字.width !== W || 字.height !== H) { 字.width = W; 字.height = H; }
       const p = 字.getContext("2d");
       p.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -233,7 +236,7 @@
       p.strokeStyle = 色.halo; p.lineWidth = 縁;
       for (const a of 置いた) {
         const x = a.x - left, y = a.y - top;
-        if (x < -80 || y < -40 || x > w + 80 || y > h + 40) continue;
+        if (x < -80 || y < -40 || x > w + 80 || y > h + 40 || (上 > 0 && 上に掛かる(a, y, 上))) continue;
         if (a.絵) { 記号を描く(p, a, x, y); continue; }
         p.font = 字の書体(a.大); p.fillStyle = 色[a.色名];
         a.行.forEach((s, i) => {
@@ -309,5 +312,5 @@
     };
   }
 
-  g.KonjakuBasemapVector = { 作る, 先に読む, 注記を選ぶ, 置く所を決める };
+  g.KonjakuBasemapVector = { 作る, 先に読む, 注記を選ぶ, 置く所を決める, 上に掛かる };
 })(window);

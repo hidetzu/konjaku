@@ -185,6 +185,7 @@
     return (getComputedStyle(欄).visibility === "visible" ? 欄 : document.querySelector(".brand")).getBoundingClientRect().bottom;
   };
   let aimY = 0;            // #map の中での y。layoutAim が入れる
+  let 欄の下 = 0;          // 検索欄の下の端（#map の中での y）。ここに掛かる地名は出さない
   function layoutAim() {
     const m = map.getBoundingClientRect();
     // 地図の上に浮くもの（1 行・色の意味・出典）にも、印を隠させない。真ん中に掛かるものだけを避ける。
@@ -206,6 +207,7 @@
     // 名乗りの裏へ入らない下限も置く（狭くて板が高いとき）
     aimY = Math.round(Math.min(上限, Math.max(AIM_H, y)));
     app.style.setProperty("--aim-y", `${aimY}px`);
+    欄の下 = 狭い ? 上の端() - m.top : 0;   // 広い幅の欄は、地図の一部にしか掛からない
   }
 
   // 板の高さは、場所ごと・年代のチップの有無で変わる。変わるたびに測り直す。
@@ -219,7 +221,7 @@
     const w = map.clientWidth, h = map.clientHeight;
     const left = cx - w / 2, top = cy - aimY;
     画面.left = left; 画面.top = top; 画面.w = w; 画面.h = h;
-    下地.描く({ left, top, w, h, z: Z });
+    下地.描く({ left, top, w, h, z: Z, 上: 欄の下 });
     drawPhoto(left, top, w, h);
     // ⚠ **写真を出しているあいだ、⚠ 地形分類は塗らない。**
     //   ⚠ **重ねると、⚠ いまの区分が、⚠ その年代の写真の上の判定に読める。**
