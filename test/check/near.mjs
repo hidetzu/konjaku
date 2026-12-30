@@ -25,7 +25,8 @@ const 碑 = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterNam
 const 枚数 = ([tiles, absent, unread]) => ({ tiles, absent, unread });
 const 境 = (m, 枚 = [9, 0, 0]) => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m, 方角: 3,
   点: [139, 35], evidence: 枚数(枚) });
-const 無境 = (why, 枚 = [9, 0, 0]) => ({ ok: false, state: "absent", value: null, why, evidence: 枚数(枚) });
+// readableMeters は、読んだ範囲が、その場所から何 m 先まで在るか。
+const 無境 = (why, 枚 = [9, 0, 0], readableMeters = 547) => ({ ok: false, state: "absent", value: null, why, evidence: { ...枚数(枚), readableMeters } });
 
 const 碑たち = {
   在る: [{ state: "ok", items: [碑(23)] }, "ok"],
@@ -43,9 +44,16 @@ const 境目たち = {
   "一部が 404 で在る": [境(50, [8, 1, 0]), "ok"],
   遠い: [無境("遠い"), "absent"],
   "読んだ範囲に無い": [無境("見えない"), "absent"],
-  "一部が 404 で、見えない": [無境("見えない", [7, 2, 0]), "absent"],
-  "一部が 404 で、足元が無い": [無境("足元が無い", [1, 8, 0]), "absent"],
-  "9 枚とも配られていない": [無境("足元が無い", [0, 9, 0]), "absent"],
+  "ちょうど 500m 先まで読めて、無い": [無境("見えない", [9, 0, 0], 500), "absent"],
+  "499m 先までしか読めない": [無境("見えない", [9, 0, 0], 499), "unknown"],
+  "499m 先までしか読めず、見つけたものは遠い": [無境("遠い", [9, 0, 0], 499), "unknown"],
+  "読んだ範囲を言わない": [無境("見えない", [9, 0, 0], null), "unknown"],
+  "一部が 404 で、見えない": [無境("見えない", [7, 2, 0]), "unknown"],
+  "一部が 404 で、遠い": [無境("遠い", [8, 1, 0]), "unknown"],
+  "全部読めたが、足元に区分が無い": [無境("足元が無い"), "unknown"],
+  "一部が 404 で、足元が無い": [無境("足元が無い", [1, 8, 0]), "unknown"],
+  "9 枚とも配られていない": [無境("足元が無い", [0, 9, 0]), "unknown"],
+  "地形の区分が無いと、先に分かっている": [{ ok: false, state: "absent", why: "足元が無い", evidence: { unread: 0 } }, "unknown"],
   "一部を読めずに、見えない": [無境("見えない", [8, 0, 1]), "unreachable"],
   "404 と読めないが混じる": [無境("足元が無い", [1, 7, 1]), "unreachable"],
   "枚数を言わない無い": [{ ok: false, state: "absent", why: "遠い" }, "unreachable"],
@@ -60,8 +68,10 @@ const 答え = {
   "ok ok": "ok", "ok absent": "ok", "ok unreachable": "ok", "ok pending": "ok",
   "absent ok": "ok", "absent absent": "absent", "absent unreachable": "unreachable", "absent pending": "pending",
   "unreachable ok": "ok", "unreachable absent": "unreachable", "unreachable unreachable": "unreachable", "unreachable pending": "pending",
+  "ok unknown": "ok", "absent unknown": "unknown", "unreachable unknown": "unreachable", "pending unknown": "pending",
   "pending ok": "ok", "pending absent": "pending", "pending unreachable": "pending", "pending pending": "pending",
 };
+const noMonument = "500m以内に、この資料の碑はありません";
 // 一覧の前の字（碑が在る、境目が在る）。
 const 前の字 = {
   "true true": "碑があっても、この場所が被災したとは限りません。",
@@ -86,7 +96,11 @@ const 前の字 = {
       if ((出 === null) !== (r.state === "absent")) 違い.push(`${名}: 何も出さない条件が違う: ${JSON.stringify(出)}`);
       const v = 出 ?? { 断り: [], 項目: [], 注: null, 知らせ: [], 出典: [], 調べ直す: null, ひとこと: null };
       const 字 = v.知らせ.join("\n");
-      if (/ありません/.test(JSON.stringify(v))) 違い.push(`${名}: 「無い」と言っている: ${JSON.stringify(v)}`);
+      // 境目が分からない所では、分かっている碑のことだけを言う。境目には触れない
+      const onlyNoMonument = 碑の === "absent" && 境の === "unknown";
+      if (字.includes(noMonument) !== onlyNoMonument) 違い.push(`${名}: 碑だけが無いことの言い方が違う: ${字}`);
+      if (/ありません/.test(JSON.stringify(v).replaceAll(noMonument, ""))) 違い.push(`${名}: 「無い」と言っている: ${JSON.stringify(v)}`);
+      if (境の === "unknown" && /境目/.test(JSON.stringify(v))) 違い.push(`${名}: 分からない境目のことを言っている: ${JSON.stringify(v)}`);
       if (字.includes("災害の碑を、うまく読み込めませんでした") !== (碑の === "unreachable")) 違い.push(`${名}: 碑を読めないことを言っていない`);
       if (字.includes("土地の境目を、うまく読み込めませんでした") !== (境の === "unreachable")) 違い.push(`${名}: 境目を読めないことを言っていない`);
       if (字.includes("調べています") !== [碑の, 境の].includes("pending")) 違い.push(`${名}: 途中であることを言っていない`);
@@ -95,10 +109,10 @@ const 前の字 = {
       if (v.断り.join("｜") !== (前の字[`${碑の === "ok"} ${境の === "ok"}`])) 違い.push(`${名}: 一覧の前の字: ${v.断り.join("｜")}`);
       if (v.注 !== (碑の === "ok" ? "500m以内の碑を、近い順に 3 つまで" : null)) 違い.push(`${名}: 一覧の下の字: ${v.注}`);
       if (!!v.ひとこと !== !!v.項目.length) 違い.push(`${名}: ひとことの有無が違う`);
-      if (v.出典.some((t) => t.includes("自然災害伝承碑")) !== (碑の === "ok")) 違い.push(`${名}: 碑の出典の有無が違う`);
+      if (v.出典.some((t) => t.includes("自然災害伝承碑")) !== (碑の === "ok" || onlyNoMonument)) 違い.push(`${名}: 碑の出典の有無が違う`);
       if (境の === "ok" && !v.出典.includes(A.BORDER.出典)) 違い.push(`${名}: 境目の出典が無い`);
     }
-  if (通った.size !== 16) 違い.push(`状態の組み合わせを ${通った.size}/16 しか通していない`);
+  if (通った.size !== 20) 違い.push(`状態の組み合わせを ${通った.size}/20 しか通していない`);
   if (N.見分ける().state !== "pending") 違い.push("何も渡さないのに、途中と言わない");
   違い.length
     ? bad(`「近く」の見分けが違う（${違い.length} 件 / ${数} 通り）: ${違い.slice(0, 3).join(" ／ ")}`)
@@ -114,7 +128,7 @@ const 前の字 = {
     ["境目のほうが近い", 在(151), 境(50), "いちばん近い土地の境目は、南東へ 50m 先"],
     ["碑が無く境目だけ", { state: "ok", items: [] }, 境(50), "いちばん近い土地の境目は、南東へ 50m 先"],
     ["境目は遠い", 在(151), 無境("遠い"), "いちばん近い災害の碑は、150m 先"],
-    ["境目は遠く、一部が 404", 在(151), 無境("遠い", [8, 1, 0]), "いちばん近い災害の碑は、150m 先"],
+    ["境目は遠く、一部が 404", 在(151), 無境("遠い", [8, 1, 0]), "読めた中で近い災害の碑は、150m 先"],
     ["境目は読んだ範囲に無い", 在(151), 無境("見えない"), "読めた中で近い災害の碑は、150m 先"],
     ["境目を読めない", 在(151), null, "読めた中で近い災害の碑は、150m 先"],
     ["境目が途中", 在(151), undefined, "読めた中で近い災害の碑は、150m 先"],
@@ -167,11 +181,12 @@ const 前の字 = {
   const 欠け = [], 目印だけ = W.散歩道の字.目印だけ, 無い = A.MAP.近くに無い;
   const 道 = { ok: { state: "ok", note: "出典" }, absent: { state: "absent" }, unreachable: { state: "unreachable" }, pending: { state: "pending" } };
   let 出た = 0;
-  for (const [碑名, [m, 碑の]] of Object.entries(碑たち)) for (const [境名, b, 境の] of [["遠い", 無境("遠い"), "absent"], ["在る", 境(50), "ok"], ["読めない", null, "unreachable"], ["途中", undefined, "pending"]])
+  for (const [碑名, [m, 碑の]] of Object.entries(碑たち)) for (const [境名, b, 境の] of [["遠い", 無境("遠い"), "absent"], ["分からない", 無境("足元が無い", [0, 9, 0]), "unknown"], ["在る", 境(50), "ok"], ["読めない", null, "unreachable"], ["途中", undefined, "pending"]])
     for (const [道の, d] of Object.entries(道)) {
       const r = N.見分ける({ monument: m, border: b }), v = W.合わせる(r, d), 名 = `碑 ${碑名}・境目 ${境名}・散歩道 ${道の}`;
       const 両方無い = 碑の === "absent" && 境の === "absent";
-      if ((v?.頭 === 目印だけ) !== (両方無い && 道の === "ok")) 欠け.push(`${名}: 頭が「${v?.頭}」`);
+      // 境目が分からなくても、散歩道の目印が在れば、在るもののほうを言う
+      if ((v?.頭 === 目印だけ) !== (碑の === "absent" && ["absent", "unknown"].includes(境の) && 道の === "ok")) 欠け.push(`${名}: 頭が「${v?.頭}」`);
       if (v?.頭 === 目印だけ) 出た++;
       // 帯が「無い」と言うのは、3 つとも無いと確かめたとき（mode-bar.js は absent のときだけ言う）
       if ((N.まとめる(r.monument.state, r.border.state, 道の) === "absent") !== (両方無い && 道の === "absent")) 欠け.push(`${名}: 「${無い}」の条件が違う`);
@@ -188,7 +203,7 @@ const 前の字 = {
   if (遠 !== "いちばん近い目印は、木場公園（西へ 430m）,いちばん近い目印は、木場公園（すぐそば）") 欠け.push(`遠い目印: ${遠}`);
   欠け.length
     ? bad(`「近く」の、散歩道を足した字: ${欠け.slice(0, 4).join(" ／ ")}`)
-    : ok("「ほかは無い」と読める 2 つの字は、碑も境目も読めて、どちらも無かったときだけ出る。5m 未満は「すぐそば」");
+    : ok("「何も無い」と読める字は、碑も境目も読めて、どちらも無かったときだけ出る。5m 未満は「すぐそば」");
 }
 
 {
@@ -197,20 +212,29 @@ const 前の字 = {
   const 表 = JSON.parse(読む("data/landform.json")), 区分 = Object.keys(表.codes)[0];
   const 全面 = { features: [{ properties: { code: 区分 }, geometry: { type: "Polygon",
     coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
-  const 調べる = async (端) => {
+  // statusOf は、何枚目か（1 から）を受けて、その返事の番号を返す
+  const openBorder = (statusOf) => {
     const KonjakuStatic = { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 };
     let 本 = 0;
     const { Konjaku } = loadScript(["geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
-      const status = ++本 === 1 ? 端 : 200;
+      const status = statusOf(++本);
       return { ok: status === 200, status, json: async () => 全面 };
     } });
-    return N.見分ける({ monument: { state: "ok", items: [] }, border: await Konjaku.border(139.7967, 35.6553) });
+    return async () => N.見分ける({ monument: { state: "ok", items: [] }, border: await Konjaku.border(139.7967, 35.6553) });
   };
   const 出た = [];
-  for (const 端 of [200, 404, 500]) 出た.push((await 調べる(端)).state);
-  出た.join() === "absent,absent,unreachable"
-    ? ok("「近く」は、境目のタイルが一部だけ 404 でも「無い」と分かり、1 枚でも読めなければ「読めない」にする")
+  for (const 端 of [200, 404, 500]) 出た.push((await openBorder((n) => (n === 1 ? 端 : 200))()).state);
+  出た.join() === "absent,unknown,unreachable"
+    ? ok("「近く」は、境目のタイルが全部在って読めたときだけ「無い」とし、1 枚でも 404 なら「分からない」、読めなければ「読めない」にする")
     : bad(`本物の border を通した「近く」（全部読めた・1 枚 404・1 枚 500）: ${出た.join("・")}`);
+
+  // 軽井沢のように 9 枚とも配られていない所。読めない 1 枚が混ざれば「読めない」。もう一度調べて読めたら、その答えに替わる
+  const none = await openBorder(() => 404)();
+  const ask = openBorder((n) => (n === 9 ? 500 : n < 9 ? 404 : 200)), mixed = await ask(), again = await ask();
+  const words = [none, mixed, again].map((r) => W.合わせる(r, { state: "absent" })).map((v) => `${v?.知らせ.join()}${v?.調べ直す ? "［調べ直す］" : ""}`);
+  words.join("｜") === [noMonument, "土地の境目を、うまく読み込めませんでした［調べ直す］", noMonument].join("｜")
+    ? ok("詳しい地形の地図が配られていない土地では碑のことだけを言い、1 枚でも読めなければ「読めない」と言って調べ直せる")
+    : bad(`地図が無い・混ざる・調べ直した の字: ${words.join("｜")}`);
 }
 
 {

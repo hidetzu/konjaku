@@ -500,7 +500,7 @@
         note: "この土地の区分を、うまく読み込めませんでした", evidence: { zoom: z, ...枚数 } };
     if (r.state !== "ok")
       return { ...base, ok: false, state: ABSENT, value: null, why: r.state,
-        evidence: { zoom: z, ...枚数 } };
+        evidence: { zoom: z, ...枚数, readableMeters: Math.floor(見えている範囲m) } };
     return { ...base, ok: true, state: OK,
       value: tbl?.codes?.[r.toCode] ?? null,
       from: tbl?.codes?.[r.code] ?? null,

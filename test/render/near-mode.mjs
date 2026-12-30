@@ -52,6 +52,7 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   番: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).length, 状: [...document.querySelectorAll(".near-list__status")].map((e) => e.textContent), 口: document.querySelectorAll(".near-list__retry").length }));
 
 const nothingNear = "この近くに、災害の碑も土地の境目もありません";
+const noMonument = "500m以内に、この資料の碑はありません";
 // 山のまわりの地形分類 9 枚は、本物でも 404。返事の速さに頼らないよう、ここで返す
 const emptyMountain = (page) => page.route(/\/experimental_landformclassification1\/16\/5879[0-2]\/2396[7-9]\.geojson/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));
 // 「近く」の押し、見かたの変わり、境目の答えの届きを、起きた順に控える。境目の答えは変えない（差し替えるなら、これより先に）
@@ -88,12 +89,12 @@ const nearTrail = async (page) => {
       await 近くへ(page); await passTime(page, 500);
       must((await 見る(page)).見 === "near", `${名}で「近く」を押しても、替わらない（この検査が何も見ていない）: ${await nearTrail(page)}`);
     } else {
-      // 山には何も無い。早く分かれば席が外れ、ほかの答えが 2 秒より遅ければ残る。残った席の押しは、下の 2 件で見る
+      // 山のまわりには、詳しい地形の地図が無い。境目が無いとは言えないので、「近く」のまま、席も残る
       await 待つ(page, (la) => Math.abs(borderHere.lat - la) < .0001 && borderHere.state, "山の境目の答えが届く", 所.山[0]);
       await passTime(page, 2400);
       const r = await 見る(page), seat = (await 席(page)).includes("near");
       must(await page.evaluate(() => borderHere.state) === "無い", `山の境目が「無い」にならない（この検査が何も見ていない）: ${await nearTrail(page)}`);
-      must(r.見 === "map" && r.一行 === nothingNear, `何も無い山で、「地図」へ戻らないか、無いと言わない: ${await nearTrail(page)} ${JSON.stringify(r)}・席は${seat ? "残る" : "外れる"}`);
+      must(seat && r.見 === "near" && r.頭 === noMonument && !r.一行, `地形の地図が無い山で、「近く」が消えたか、碑のほかのことを言った: ${await nearTrail(page)} ${JSON.stringify(r)}・席は${seat ? "残る" : "外れる"}`);
     }
     await passTime(page, 1200);
     const 後 = 自分の(reqs).slice(初め.length);
@@ -135,6 +136,33 @@ for (const before of [true, false])
     must(t.startsWith(before ? "押す前に" : "押して替わったあと"), `作りたかった順になっていない（この検査が何も見ていない）: ${t}`);
     return t;
   }, { setup: async (page) => { await watchTime(page); await 標高を返す(page); } });
+
+// 軽井沢のように、詳しい地形の地図が 1 枚も配られていない土地。開いたときから席が在り、押すと碑のことだけを言う
+足す("詳しい地形の地図が無い土地でも、席は残り、押すと碑のことだけを言う", "山", async (page) => {
+  await 答え待ち(page); await passTime(page, 2600);
+  must((await 席(page)).includes("near"), `開いたとき、「近く」の席が消えた: ${await 席(page)}`);
+  await 近くへ(page); await passTime(page, 500);
+  const r = await 見る(page);
+  must(r.見 === "near" && r.頭 === noMonument && !r.一行 && !r.口, `押したあとの字が違う: ${JSON.stringify(r)}`);
+  return r.頭;
+}, { setup: async (page) => { await watchTime(page); await emptyMountain(page); } });
+
+足す("地図の無いタイルに、読めないタイルが 1 枚混ざれば「読み込めませんでした」と言い、調べ直して読めたら替わる", "山", async (page) => {
+  await 答え待ち(page); await passTime(page, 2600);
+  must((await 席(page)).includes("near"), `「近く」の席が消えた: ${await 席(page)}`);
+  await 近くへ(page); await passTime(page, 500);
+  const mixed = await 見る(page);
+  must(page.brokenCount && mixed.頭 === "土地の境目を、うまく読み込めませんでした" && mixed.口 === 1, `読めないと言わないか、調べ直せない: ${page.brokenCount} ${JSON.stringify(mixed)}`);
+  page.isBroken = false;
+  await page.evaluate(() => document.querySelector(".near-list__retry").click());   // 口は、上げる前の説明の中に在る
+  await 待つ(page, (t) => document.getElementById("gloss").textContent === t, "調べ直すと、碑のことだけを言う形に替わる", noMonument);
+  must(!(await 見る(page)).口, "読めたのに、調べ直す口が残っている");
+  return `${mixed.頭} → ${noMonument}`;
+}, { setup: async (page) => {
+  await watchTime(page); await emptyMountain(page);
+  page.isBroken = true; page.brokenCount = 0;
+  await page.route(/\/experimental_landformclassification1\/16\/58792\/23969\.geojson/, (r) => (page.isBroken ? (page.brokenCount++, r.abort()) : r.fallback()));
+} });
 
 足す("碑の束は、最初の答えより先に頼まない。答えが読めない場所でも、同じように頼む", null, async (page, reqs) => {
   for (let i = 0; i < 50 && !page.待ち.length; i++) await page.waitForTimeout(100);

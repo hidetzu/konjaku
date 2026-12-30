@@ -3,6 +3,7 @@
 // 資料は 2 つある。どちらかが在れば「在る」。
 //   在るものが無く、どちらかを読めなければ「読めない」。
 //   「無い」と言うのは、両方とも無いと確かめたときだけ。
+//   詳しい地形の地図が配られていない土地では、境目が在るか無いかは「分からない」。無いとも、読めなかったとも言わない。
 //
 // ここで計算し直さない。碑は monument.js の束、境目は verify.js の border が
 //   返したものを渡してもらう。DOM・通信・画面の字は持たない（字は nearby-words.js）。
@@ -15,6 +16,7 @@
 
   // 状態の字は、地図の見かた（modes.js）と同じもの。
   const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
+  const UNKNOWN = "unknown";   // ここだけの状態。帯が席を外すのは ABSENT だけなので、席は残る
 
   // 地図で碑を探す範囲。歩いて寄れる近さに絞るので、読み物（5km）より狭い。
   const 碑の範囲 = Object.freeze({ radiusM: 500, limit: 3 });
@@ -36,22 +38,25 @@
   };
 
   // v は verify.js の border。
-  //   読めなかったタイルの数（unread）が 0 のときだけ、「無い」や「いちばん近い」を信じる。
-  //   404（そこにタイルが無い）は unread に入らない。一部だけ 404 の場所も「無い」と言える。
+  //   読めなかったタイルの数（unread）が 0 のときだけ、「いちばん近い」を信じる。
+  //   「無い」と言えるのは、足元に区分が在り、まわりのタイルが 1 枚も欠けず（404 も 0 枚）、碑と同じ近さまで読んだときだけ。
+  //     そうでなければ「分からない」。404 は「そこに地図が無い」で、「境目が無い」ではない。
   //   数を言わない返事は、読めなかったものが在るかもしれないので信じない。
   //   区分の名前を読めなかったものは、何との境目かを言えないので「読めない」。
   const 境目を見分ける = (v) => {
     if (v === undefined) return { state: PENDING, item: null };
     const 全部読めた = v?.evidence?.unread === 0;
     if (v?.ok && v.value && v.from) return { state: OK, item: v, 全部読めた };
-    if (v?.state === ABSENT && 全部読めた)
-      return { state: ABSENT, item: null, why: v.why };
+    if (v?.state === ABSENT && 全部読めた) {
+      const isSureNone = v.why !== "足元が無い" && v.evidence.absent === 0 && v.evidence.readableMeters >= 碑の範囲.radiusM;
+      return { state: isSureNone ? ABSENT : UNKNOWN, item: null, why: v.why };
+    }
     return { state: UNREACHABLE, item: null };
   };
 
   // 帯に「近く」を残すかも、これで決める（碑と境目の答えに、散歩道の答えを足して渡す）。
   const まとめる = (...s) =>
-    [OK, PENDING, UNREACHABLE].find((x) => s.includes(x)) ?? ABSENT;
+    [OK, PENDING, UNREACHABLE, UNKNOWN].find((x) => s.includes(x)) ?? ABSENT;
 
   // 渡すのは { monument, border }。まだ返っていないものは、渡さなくてよい。
   const 見分ける = ({ monument, border } = {}) => {
@@ -75,5 +80,5 @@
       : r.border.state === ABSENT && r.border.why === "遠い";
   };
 
-  g.KonjakuNear = { OK, ABSENT, UNREACHABLE, PENDING, 碑の範囲, 碑を引く, まとめる, 見分ける, 並べる, 言い切れる };
+  g.KonjakuNear = { OK, ABSENT, UNREACHABLE, PENDING, UNKNOWN, 碑の範囲, 碑を引く, まとめる, 見分ける, 並べる, 言い切れる };
 })(typeof window === "undefined" ? globalThis : window);

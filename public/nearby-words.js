@@ -52,6 +52,9 @@
     const 知らせ = [];
     if (碑 === N.PENDING || 境 === N.PENDING) 知らせ.push(読んでいる);
     if (碑 === N.UNREACHABLE) 知らせ.push(碑を読めない);
+    // 境目が分からない土地では、分かっている碑のことだけを言う。境目には触れない
+    const saysNoMonument = r.state === N.UNKNOWN;
+    if (saysNoMonument) 知らせ.push(A.MONUMENT.無い(N.碑の範囲.radiusM));
     if (境 === N.UNREACHABLE) 知らせ.push(A.BORDER.読めない);
     return {
       見出し: W.見出し,
@@ -61,7 +64,7 @@
       注: 碑 === N.OK ? W.出し方({ 範囲m: N.碑の範囲.radiusM, 数: N.碑の範囲.limit }) : null,
       知らせ,
       調べ直す: 碑 === N.UNREACHABLE || 境 === N.UNREACHABLE ? 調べ直す : null,
-      出典: [...(碑 === N.OK ? [A.MONUMENT.出典] : []),
+      出典: [...(碑 === N.OK || saysNoMonument ? [A.MONUMENT.出典] : []),
         ...(境 === N.OK ? [A.BORDER.出典] : [])],
     };
   };
@@ -98,7 +101,8 @@
   //   頭 は答えの段の字。「点線は、散歩道の順番です」は、点線と同じ時に出し消しするので、ここには入れない（near-mode.js）。
   //   調べ直す口は 1 つにまとめる。目印の出典は、いちばん最後。
   const 合わせる = (r, 道) => {
-    const a = 近く(r), b = 散歩道(道);
+    // 目印が在れば、「碑は無い」より、在るもののほうを言う
+    const a = r.state === g.KonjakuNear.UNKNOWN && 道.state === g.KonjakuNear.OK ? null : 近く(r), b = 散歩道(道);
     if (!a && !b) return null;
     const 知らせ = [...(a?.知らせ ?? []), ...(b?.知らせ ?? [])];
     return {
