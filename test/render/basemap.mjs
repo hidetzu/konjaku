@@ -161,10 +161,11 @@ export const CASES = [
     }, async (page) => {
       const cdp = await page.context().newCDPSession(page);
       const read = async (theme) => { await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme); await page.waitForTimeout(200);
-        return page.evaluate(() => [...document.querySelectorAll("[data-tile]")].map((c) => { const d = copyOf(c).getImageData(0, 0, c.width, c.height).data; let sum = 0, part = 0;
+        return page.evaluate(() => [...document.querySelectorAll("[data-tile], [data-water]")].map((c) => { const d = copyOf(c).getImageData(0, 0, c.width, c.height).data; let sum = 0, part = 0;
           for (let i = 0; i < d.length; i += 4) { sum = (sum * 31 + (d[i] << 24 | d[i + 1] << 16 | d[i + 2] << 8 | d[i + 3])) | 0; if (d[i + 3] && d[i + 3] < 255) part++; } return { sum, part }; })); };
       await 描けた(page);
-      const isDirect = await page.evaluate(() => !!document.querySelector("[data-tile]").getContext("2d"));
+      await page.locator('#modes [data-mode="land"]').click();   // 水の絵も出る
+      const isDirect = await page.evaluate(() => !!document.querySelector("[data-water]").getContext("2d"));
       must(isDirect === !!breakIt, `ねらった渡し方になっていない（この検査が何も見ていない）: じかに描く ${isDirect}`);
       const light = await read("light"), dark = await read("dark");
       must(light.every((v) => v.part > 100) && String(dark.map((v) => v.sum)) !== String(light.map((v) => v.sum)), `縁の半端な画素が無いか、塗り直していない（この検査が何も見ていない）: ${JSON.stringify([light, dark])}`);
@@ -183,8 +184,9 @@ export const CASES = [
       return page.route(ベクトル, (r) => (isDown ? r.abort() : isHeld ? held.push(r) : 返す(r, 地図())));
     }, async (page) => {
       await 描けた(page);
-      const keep = () => page.evaluate(() => { window.seenTiles ??= new Set(); for (const c of document.querySelectorAll("[data-tile]")) seenTiles.add(c); });
-      const left = () => page.evaluate(() => { const gone = [...seenTiles].filter((c) => !c.isConnected); return { n: gone.length, waiting: gone.filter((c) => c.dataset.state === "pending").length, kept: gone.filter((c) => c.width || c.height).length }; });
+      await page.locator('#modes [data-mode="land"]').click();   // 水の絵も出る
+      const keep = () => page.evaluate(() => { window.seenTiles ??= new Set(); for (const c of document.querySelectorAll("[data-tile], [data-water]")) seenTiles.add(c); });
+      const left = () => page.evaluate(() => { const gone = [...seenTiles].filter((c) => !c.isConnected); return { n: gone.length, waiting: gone.filter((c) => c.dataset.state === "pending").length, water: gone.filter((c) => c.dataset.water).length, kept: gone.filter((c) => c.width || c.height).length }; });
       await keep(); isHeld = true;
       for (let i = 0; i < 3; i++) { await 引く(page, -200); await keep(); }   // 読み終わる前に、外へ出す
       for (let i = 0; i < 4; i++) { await 引く(page, 200); await keep(); }
@@ -198,13 +200,57 @@ export const CASES = [
       for (let i = 0; i < 8; i++) await 引く(page, -200);
       await 画像に戻った(page);
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
-      for (const m of ["land", "map"]) await page.locator(`#modes [data-mode="${m}"]`).click();
+      for (const m of ["map", "land", "map"]) await page.locator(`#modes [data-mode="${m}"]`).click();
       await page.waitForTimeout(500);
       const end = await left();
-      must(end.n > after.n && !end.kept, `画像の地図へ替えたのに、前の絵を手放していない: ${JSON.stringify(end)}`);
+      must(end.n > after.n && end.water > after.water && !end.kept, `画像の地図へ替えたのに、前の絵を手放していない: ${JSON.stringify(end)}`);
       return `手放した ${end.n} 枚、うち読んでいる途中 ${after.waiting} 枚`;
     });
   })(),
+
+  // 水の絵は、下地とは別の番で描く。その番を止めておき、待つあいだに片方だけが見えないことと、待つあいだに替わった物が残らないこと
+  ...[["そのまま待つ", async () => {}],
+    ["「地図」へ替える", (page) => page.locator('#modes [data-mode="map"]').click()],
+    ["「地図」へ替えて戻す", async (page) => { for (const m of ["map", "land"]) await page.locator(`#modes [data-mode="${m}"]`).click(); }],
+    ["明るさを替える", (page) => page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"))],
+    ["画面の外へ出す", async (page) => { for (let i = 0; i < 6; i++) await 引く(page, 200); }],
+    ["画像の地図へ替わる", async (page) => { page.isVectorDown = true; for (let i = 0; i < 8; i++) await 引く(page, -200); await 画像に戻った(page); }],
+  ].map(([name, act]) => 件(`下地: 新しいタイルは、水の絵がそろってから一緒に見せる（待つあいだに: ${name}）`, async (page) => {
+    await page.addInitScript(() => {
+      window.heldTurns = []; window.isHolding = false;
+      const post = scheduler.postTask.bind(scheduler);
+      scheduler.postTask = (run, options) => (window.isHolding && options?.priority === "background" ? (heldTurns.push(run), Promise.resolve()) : post(run, options));
+    });
+    await page.addInitScript(() => { window.made = []; const make = document.createElement.bind(document); document.createElement = (name, ...rest) => { const e = make(name, ...rest); if (name === "canvas") made.push(e); return e; }; });
+    await page.route(ベクトル, (r) => (page.isVectorDown ? r.abort() : 返す(r, 地図({ 中身: タイル.斜めの川と橋 }))));
+  }, async (page) => {
+    await 描けた(page); await page.locator('#modes [data-mode="land"]').click();
+    const goTurn = () => page.evaluate(async () => { for (const run of heldTurns.splice(0)) run(); await new Promise((ok) => setTimeout(ok, 100)); });
+    const read = () => page.evaluate(() => { const seen = (c) => !!c && c.checkVisibility({ visibilityProperty: true }), sum = (c) => { const d = copyOf(c).getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i++) n = (n * 31 + d[i]) | 0; return n; };
+      const all = [...document.querySelectorAll("[data-tile]")].map((c) => { const water = document.querySelector(`[data-water="${c.dataset.tile}"]`); return { key: c.dataset.tile, state: c.dataset.state, base: seen(c) && c.width > 300 && sum(c), water: seen(water) && sum(water), waters: document.querySelectorAll(`[data-water="${c.dataset.tile}"]`).length }; });
+      return { all, waters: document.querySelectorAll("[data-water]").length, ready: all.filter((t) => t.state === "ok") }; });
+    await page.evaluate(() => { isHolding = true; });
+    for (let i = 0; i < 4 && !await page.evaluate(() => heldTurns.length); i++) { await 引く(page, -200); await page.waitForTimeout(200); }
+    await goTurn();   // 下地を描く番だけを通す
+    const waiting = await read(), late = waiting.all.filter((t) => t.state === "pending").map((t) => t.key);
+    must(late.length && await page.evaluate(() => heldTurns.length), `水の絵を待つタイルが無い（この検査が何も見ていない）: ${JSON.stringify(waiting.all)}`);
+    must(waiting.all.every((t) => !!t.base === !!t.water), `下地か水の、片方だけが見えている: ${JSON.stringify(waiting.all)}`);
+    await act(page);
+    await page.evaluate(() => { isHolding = false; }); await goTurn();
+    // 手放した絵は 0×0 で、待っていた番が来ても、新しい絵を作らない
+    const stray = () => page.evaluate(() => made.filter((c) => (c.dataset.tile || c.dataset.water) && !c.isConnected).map((c) => `${c.dataset.tile ? "下地" : "水"} ${c.width}`));
+    must((await stray()).every((c) => c.endsWith(" 0")), `片づけた絵が残っている: ${await stray()}`);
+    if (name === "画像の地図へ替わる") {
+      must(!await page.locator("[data-tile], [data-water]").count(), "画像の地図へ替わったのに、前の絵が残っている");
+      return `待った ${late.length} 枚`;
+    }
+    await 描けた(page); await page.waitForTimeout(300);
+    const end = await read();
+    must(end.all.every((t) => t.base) && new Set(end.all.map((t) => t.base)).size === 1, `下地が見えないか、前の色の絵が残っている: ${JSON.stringify(end.all)}`);
+    must(name === "「地図」へ替える" ? !end.waters : end.waters === end.all.length && new Set(end.all.map((t) => t.water)).size === 1 && end.all[0].water, `水の絵が、余っているか、足りないか、前の色のまま: ${JSON.stringify(end)}`);
+    must(name !== "画面の外へ出す" || late.some((k) => !end.all.some((t) => t.key === k)), "待つあいだに外へ出たタイルが無い（この検査が何も見ていない）");
+    return `待った ${late.length} 枚、いま ${end.all.length} 枚`;
+  })),
 
   // 読めたうえで「この場所のタイルは無い」（遠い海など）。画像へ戻すと、無いことと読めないことが混ざる
   件("下地: データに無い場所は「読めない」にしない", (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 縮尺: [13] }))),

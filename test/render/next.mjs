@@ -9395,6 +9395,21 @@ for (const [名, ll, 手] of [
       return `「${字.要る}」・席 ${r.席}`;
     },
   });
+  for (const viewport of [SP, PC]) CASES.push({
+    name: `「成り立ち」: いまの道は灰色になり、いまの川は青いまま。「地図」へ戻すと元に戻る（幅 ${viewport.width}）`, path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
+    async check(page) {
+      const readLayers = () => page.evaluate(() => { const base = document.querySelector('[data-layer="base"]'), water = document.querySelector('[data-layer="base-water"]');
+        return { base: getComputedStyle(base).filter, paint: getComputedStyle(document.querySelector('[data-layer="paint"]')).filter, waterAboveBase: base.nextElementSibling === water && !!water, water: water && getComputedStyle(water).filter }; });
+      await waitAnswer(page); await 成り立ちへ(page);
+      const land = await readLayers();
+      must(land.base === "grayscale(1)" && land.paint === "none", `灰色にする所が違う: ${JSON.stringify(land)}`);
+      must(land.waterAboveBase && land.water === "none", `いまの川の青が、地図のすぐ上に出ていない: ${JSON.stringify(land)}`);
+      await 席を押す(page, "map", "地図");
+      const back = await readLayers();
+      must(back.base === "none" && !back.water, `「地図」へ戻しても、元に戻らない: ${JSON.stringify(back)}`);
+      return "道は灰色、川は青";
+    },
+  });
   // どこまで探し、いつ黙るかの計算は test/unit/old-water.test.mjs。ここは、2 行目に見えることと、いまの地図が灰色なこと。
   for (const viewport of [SP, PC]) for (const hasGap of [false, true]) CASES.push({
     name: `「明治期」: 「ここ」に色が無ければ、${hasGap ? "読めない所があるときは、近い水面を言わない" : "いちばん近い昔の水面を 2 行目で言い、いまの地図は灰色になる"}（幅 ${viewport.width}）`,

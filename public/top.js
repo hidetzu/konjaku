@@ -473,8 +473,7 @@
   //     （2026-08-29。⚠ **測って初めて分かった**。⚠ 淡色地図の地の色と近すぎた）。
   //   ⚠ **「足元は色で伝える」が伝わらないと、⚠ 縦切りの意味が無い。**
   //
-  // 3 つの筋で分ける（区分ごとに 36 色を作らない。読めない）:
-  //   いまも水  … 濃い青   昔は水  … 薄い青   それ以外  … 緑
+  // 土地の種類で分ける（区分ごとに 36 色を作らない。読めない）。どの区分がどの種類かは legend.js、色は theme.css の --land-*。
   //
   // 「昔は水」と「いまも水」を同じ青にしていたら、凡例で四角が 2 つ並んで
   //   同じ色になった（色差 0）。利用者役も「海と同じ青系で区別がつかない」と言っていた。
@@ -490,14 +489,9 @@
       .then((r) => {
         if (r.state !== "ok") { tableP = null; return null; }
         const j = r.data;
-        // いまも水域である区分。verify.js の isWatery は「水に由来する」を答えるので、
-        //   そのうち「いまも水」をここで分ける。6 語を書き写さないため isWatery は残す。
-        const いまも水 = new Set(["水部", "湖", "河川敷･浜"]);
-        for (const nm of new Set(Object.values(j.codes))) {
-          HUE[nm] = !Konjaku.isWatery(nm) ? "#7aab6a"
-            : いまも水.has(nm) ? "#1f5f8f"
-            : "#7fc4e8";
-        }
+        const rootStyle = getComputedStyle(document.documentElement);
+        for (const nm of new Set(Object.values(j.codes)))
+          HUE[nm] = rootStyle.getPropertyValue(`--land-${KonjakuLegend.種類(nm)}`).trim() || undefined;
         return j;
       });
     return tableP;
@@ -509,7 +503,7 @@
   //   割合は言わない。言わなければ嘘にならない。
   //   整備されていないところは、ここに入れない。土地の区分ではなく、データの状態だから。
   let hereName = null;
-  // 色 1 つを 1 行にまとめる。36 区分を 3 色で塗るので、同じ色の中の違いは、地図では見分けられない。
+  // 色 1 つを 1 行にまとめる。36 区分を 7 色で塗るので、同じ色の中の違いは、地図では見分けられない。
   //   区分ごとに行を分けると、見分けられるように見える。「ここ」は、呼ぶ側が先頭に置く。
   //   「明治期」のときは、資料の色と、明治期の区分。
   const 色 = (nm) => 見る === "meiji" ? `rgb(${Konjaku.SWALE.find((c) => c.name === nm)?.rgb.join()})` : paint(nm);
@@ -635,7 +629,7 @@
     if (m !== "photo" && era) setEra(null);
     if (m === "photo" && 高さ === "more") 高さを替える("hint");   // 写真は、年代の帯だけ。上げる説明は無い
     数えを消す();   // 凡例に、前の見かたの色を残さない
-    近く.出す(m === "near");
+    近く.出す(m === "near"); showWaterLayer();
     drawAnswer(); drawLegend(); 写真を合わせる(); 帯へ伝える();
     // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
     if (狭い && m === "near" && 高さ === "map") 上げる();
@@ -643,6 +637,8 @@
     // 「写真」だけ、保存の場所が違う。前に在った所をすぐ押したら、年代や地図への押しにしない
     if (prevSaveRect) 前の押し = { x: prevSaveRect.x + prevSaveRect.width / 2, y: prevSaveRect.y + prevSaveRect.height / 2, t: performance.now() };
   }
+  // 下地に色を重ねるか、色を抜くと、川や海の青が沈む。そのあいだだけ、水の所をすぐ上に出し直す
+  const showWaterLayer = () => 下地.水を出す(見る === "land" ? 下地.面 : 高さの層.firstChild?.checkVisibility() ? 高さの層 : null);
   // 「写真」を選んでいるあいだ、出す年代を決める。
   //   場所を替えても、選んだ年代のまま。その年代が残っていない所では、いちばん古いもの。
   //   まだ分からないうちは、前の帯と年代を出したままにする（消して、また出さない）。
@@ -687,7 +683,7 @@
   // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const 近く = KonjakuNearLate.作る({
     地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"),
-    高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => { 下地.水を出す(高さの層.firstChild?.checkVisibility() ? 高さの層 : null); 出典を言う(); },
+    高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => { showWaterLayer(); 出典を言う(); },
     映す所: () => ({ lat: px2lat(cy), lon: px2lon(cx), 範囲: { ...画面, z: Z } }),
     写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
     見える: () => { const m = map.getBoundingClientRect(); return !狭い ? { 上: 0, 下: m.height } : { 上: 上の端() - m.top, 下: card.getBoundingClientRect().top - m.top }; },

@@ -149,14 +149,15 @@
     // 水の所だけを、面の絵から写し取る。橋や道も一緒に写るので、水が橋を隠すことはない
     function 水を写す(t) {
       release(t.水);
-      const c = t.水 = document.createElement("canvas"), p = c.getContext("2d");
-      c.width = t.el.width; c.height = t.el.height;
+      const c = t.水 = document.createElement("canvas"), size = t.el.width;
       c.dataset.water = t.鍵;
-      p.scale(c.width / S, c.height / S);
-      水を描く(p, t);
-      p.setTransform(1, 0, 0, 1, 0, 0);
-      p.globalCompositeOperation = "source-in";
-      p.drawImage(t.el, 0, 0);
+      drawPicture(c, size, (p) => {
+        p.scale(size / S, size / S);
+        水を描く(p, t);
+        p.setTransform(1, 0, 0, 1, 0, 0);
+        p.globalCompositeOperation = "source-in";
+        p.drawImage(t.el, 0, 0);
+      });
       c.style.cssText = t.el.style.cssText;
       水.appendChild(c);
     }
@@ -187,7 +188,13 @@
       for (const f of t.層.RvrCL) if (f.属性.vt_code !== 5322) 引く(f, "water", 1.5);
     }
 
-    function 塗り分け(t) {
+    // 下地と水の絵を、同じコマで見せる。字も、それまで置かない
+    function showTile(t) {
+      t.isShown = true;
+      for (const c of [t.el, t.水]) if (c) c.style.visibility = "";
+    }
+
+    function 塗り分け(t, withWater = 水を見せる) {
       const 細 = Math.min(dpr, 2);   // 面は 2 倍まで。3 倍にすると、引いたときに重い
       drawPicture(t.el, S * 細, (p) => {
         p.scale(細, 細);
@@ -202,7 +209,7 @@
         }
         for (const f of t.層.RailCL) if (f.属性.vt_railstate !== "地下") 引く(f, "rail", 1.6);
       });
-      if (水を見せる) 水を写す(t);
+      if (withWater) 水を写す(t);
     }
 
     function 読み解く(t, 中身) {
@@ -229,7 +236,7 @@
     const 字の書体 = (大) => `600 ${大}px ${字体}`;
     let 印の名 = [];
     function 字を置く() {
-      置いた = 置く所を決める([...タイル.values()].flatMap((t) => t.字 ?? []).filter((a) => !範囲.photoMode || isPhotoLabel(a.code)),
+      置いた = 置く所を決める([...タイル.values()].flatMap((t) => (t.isShown && t.字) || []).filter((a) => !範囲.photoMode || isPhotoLabel(a.code)),
         (文, 大) => { 物差し.font = 字の書体(大); return 物差し.measureText(文).width; }, 印の名);
     }
 
@@ -280,7 +287,17 @@
         if (r) await (列 = 列.then(譲る));
         if (!要る()) return;
         // 目次に無いタイル（遠い海など）は「無い」。読めたうえでの答えなので、地の色のまま
-        if (r) { 読み解く(t, r.data); 塗り分け(t); 字を頼む(); }
+        if (r) {
+          読み解く(t, r.data);
+          塗り分け(t, false);
+          if (水を見せる) {   // 2 枚を続けて描くと、引いている指が止まる。隠しておき、水の絵は別の番で描く
+            t.el.style.visibility = "hidden";
+            await 譲る();
+            if (!要る()) return;
+            if (水を見せる && !t.水) 水を写す(t);   // 待つあいだに、見かたや明るさが替わっていることがある
+          }
+          showTile(t); 字を頼む();
+        }
         t.el.dataset.state = r ? "ok" : "absent";
       } catch (e) {
         if (!要る()) return;

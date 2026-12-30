@@ -301,6 +301,8 @@
 /* 明治期。いまの地図は、川も字も灰色にして、色が付いているのは昔の土地だけにする。色は、凡例の四角も同じ濃さ。 */
 [data-mode="meiji"]{--paint-tone:72%}
 [data-mode="meiji"] .layer:is([data-layer="base"],[data-layer="base-text"]){filter:grayscale(1)}
+/* 成り立ち。大きな道の黄色は、台地や扇状地の色と紛れるので、下地の色を抜く。川と海の青は、上に出し直す（top.js の showWaterLayer） */
+[data-mode="land"] .layer[data-layer="base"]{filter:grayscale(1)}
 /* 写真の答えは、年代だけ。土地の答えは「地図」に在る。 */
 [data-mode="photo"] :is(.edge,.why,.story){display:none}
 
