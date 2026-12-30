@@ -40,7 +40,7 @@ Cookie は使いません。使われ方は、1 日で替わる印と一緒に�
 ## もっと知る
 
 - [仕様](docs/SPEC.md) — 何を言い、何を言わないか
-- [次に作るもの](docs/ROADMAP.md) — 次の版で変わることと、できたと言える条件
+- [次に作るもの](https://github.com/hidetzu/konjaku/milestones) — 次の版で変わることと、できたと言える条件
 - [手を入れるときに](CONTRIBUTING.md) — 動かし方、Issue、PR
 - [脆弱性の報告](SECURITY.md)
 
