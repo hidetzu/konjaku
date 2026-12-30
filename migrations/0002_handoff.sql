@@ -16,8 +16,8 @@ CREATE TABLE IF NOT EXISTS handoff (
   expires_at INTEGER NOT NULL    -- ⚠ ミリ秒
 );
 
--- ⚠ **期限で引くのは、⚠ 書き込みのついでの掃除だけ。**
---   ⚠ **Cron は置いていない。**⚠ **だから「消えます」とは言わない。**
+-- 期限で引くのは、掃除だけ（書き込みのついでと、1 時間ごと。`handoff.js`）。
+--   掃除は失敗しうる。だから、期限が過ぎたらすぐ消える、とは言わない。
 CREATE INDEX IF NOT EXISTS handoff_expires ON handoff(expires_at);
 
 -- ⚠ **試行回数の制限**（`docs/adr/0072` が MUST にしている。RFC 8628 が名指しで求めている）。

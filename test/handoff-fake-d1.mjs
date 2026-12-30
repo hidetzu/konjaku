@@ -29,7 +29,7 @@ export const fakeDb = () => {
     if (/^SELECT payload, expires_at FROM handoff/.test(sql)) return handoff.get(args[0]) ?? null;
     if (/^DELETE FROM handoff WHERE code_hash = /.test(sql)) { handoff.delete(args[0]); return {}; }
     if (/^DELETE FROM handoff WHERE code_hash IN/.test(sql)) {
-      for (const [k, v] of handoff) if (v.expires_at < args[0]) handoff.delete(k);
+      for (const [k, v] of handoff) if (v.expires_at <= args[0]) handoff.delete(k);
       return {};
     }
     if (/^INSERT INTO handoff_attempt/.test(sql)) {
@@ -40,7 +40,7 @@ export const fakeDb = () => {
     }
     if (/^SELECT tries FROM handoff_attempt/.test(sql)) return attempt.get(args[0]) ?? null;
     if (/^DELETE FROM handoff_attempt WHERE bucket IN/.test(sql)) {
-      for (const [k, v] of attempt) if (v.expires_at < args[0]) attempt.delete(k);
+      for (const [k, v] of attempt) if (v.expires_at <= args[0]) attempt.delete(k);
       return {};
     }
     throw new Error(`偽の D1 が知らない SQL: ${sql}`);
