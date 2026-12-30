@@ -165,3 +165,6 @@ a.brand__name:hover{color:var(--action)}
   .brand__tag{display:inline-block; white-space:nowrap}
   .brand__inner{gap:0}
 }
+
+/* 共有の印（箱から上へ出る矢印）。地図の「この場所を共有」と、保存した場所の「別の端末に共有」。 */
+.share__icon{width:1.25rem; height:1.25rem; flex:none}

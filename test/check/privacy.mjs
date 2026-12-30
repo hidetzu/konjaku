@@ -87,7 +87,7 @@ const 報告 = (欠け, 良い) => 欠け.length ? bad(`/privacy: ${欠け.join(
   const 表 = {
     created_at: /^日付$/, referrer: /^どのサイトから来たか$/, page: /^開いた画面$/, "出来事 page_load": /^開いた画面$/,
     "出来事 map_opened": /^場所を調べたこと/, entry_point: /選び方$/,
-    "出来事 save_place": /「保存」.*押したこと$/, "出来事 shared": /「送る」.*押したこと$/,
+    "出来事 save_place": /「保存」.*押したこと$/, "出来事 shared": /「この場所を共有」.*押したこと$/,
     border: /^土地の境目を出せたか$/, "出来事 border_judged": /^土地の境目を出せたか$/,
   };
   const 並び = 文.文.find((x) => /を記録し/.test(x))?.match(/(?:ために、)?(.*?)を記録し/)?.[1]
