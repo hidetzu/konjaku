@@ -245,7 +245,12 @@ body{
   flex:none; display:grid; place-items:center; width:1.5rem; height:1.5rem; border-radius:50%;
   background:var(--ink); color:var(--bg); font-size:var(--text-xs); font-weight:700; line-height:1;
 }
-.near__map .near__no{border:2px solid var(--bg); box-sizing:content-box}
+/* 置く所（--x・--y）は deep.js が書く。縁に掛かる番号は、切れないところまで中へ寄せる。 */
+.near__map .near__no{
+  --half:calc(.75rem + 2px);
+  left:clamp(var(--half), var(--x), calc(100% - var(--half))); top:clamp(var(--half), var(--y), calc(100% - var(--half)));
+  border:2px solid var(--bg); box-sizing:content-box;
+}
 /* ずらした番号と、元の場所を結ぶ線。元の場所の側に、小さい点を付ける。長さは番号の縁まで（deep.js の 1.5rem）。 */
 .near__lead{
   position:absolute; width:1.5rem; height:2px; margin-top:-1px; transform-origin:0 50%;

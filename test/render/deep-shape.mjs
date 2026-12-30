@@ -124,9 +124,8 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
       const 点 = 地図.querySelector(".near__here"), [x, y] = 中(点), 番 = [...地図.querySelectorAll(".near__no")];
       const 線 = 地図.querySelector(".near__lead"), 元 = [w.left + 地図.clientLeft + parseFloat(線?.style.left) / 100 * 地図.clientWidth, w.top + 地図.clientTop + parseFloat(線?.style.top) / 100 * 地図.clientHeight];
       return { 重なり: 番.map((e) => { const [a, b] = 中(e); return Math.hypot(a - x, b - y) - 箱(e).width / 2 - 箱(点).width / 2; }),
-        // ずらした番号だけを見る（ずらさない番号は、その場所のまま。縁に掛かることがある）
-        外: 番.filter((e) => /rem/.test(e.style.left)).filter((e) => { const b = 箱(e); return b.left < w.left || b.right > w.right || b.top < w.top || b.bottom > w.bottom; }).length,
-        字の重なり: Math.min(...番.filter((e) => /rem/.test(e.style.left)).flatMap((e) => 番.filter((o) => o !== e).map((o) => { const [a, b] = 中(e), [c, d] = 中(o); return Math.hypot(a - c, b - d) - 箱(e).width; }))),
+        外: 番.filter((e) => { const b = 箱(e); return b.left < w.left || b.right > w.right || b.top < w.top || b.bottom > w.bottom; }).length,
+        字の重なり: Math.min(...番.filter((e) => /rem/.test(e.style.getPropertyValue("--x"))).flatMap((e) => 番.filter((o) => o !== e).map((o) => { const [a, b] = 中(e), [c, d] = 中(o); return Math.hypot(a - c, b - d) - 箱(e).width; }))),
         // 線の元は、境目の場所のまま（北へ m メートル）
         ずれ: Math.hypot(元[0] - x, 元[1] - (y - m / (156543.03392 * Math.cos(lat * Math.PI / 180) / 2 ** 16) / 480 * 地図.clientWidth)),
         上: document.elementFromPoint(x, y) === 点, 名: document.querySelector("#nearItems .near__name").textContent };

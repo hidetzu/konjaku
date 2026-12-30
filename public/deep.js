@@ -204,7 +204,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const { 幅, 高 } = 番号の地図, 逃がすrem = 1.5;
     // 地図の px で測る。地図がいちばん狭い（約 296px）ときの大きさで見れば、広いときも重ならない
     const 倍 = parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize) / 16 * 幅 / 296;
-    const 逃がす = 逃がすrem * 16 * 倍, 半径 = 14 * 倍;
+    const 逃がす = 逃がすrem * 16 * 倍, 番号の幅 = 28 * 倍;
     const 所 = (p) => [p.左 / 100 * 幅, p.上 / 100 * 高], [hx, hy] = 所(ここ);
     const 置く所 = 並び.map(所), 線 = [], 番 = [];   // 置く所は、ずらすたびに書き替える
     並び.forEach((x, i) => {
@@ -212,18 +212,17 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       let ずれ = "";
       if (Math.hypot(px - hx, py - hy) < 逃がす) {
         const 外へ = px === hx && py === hy ? -Math.PI / 2 : Math.atan2(py - hy, px - hx);
-        // 点から離れる向きのうち、地図の中に収まり、ほかの番号からいちばん遠いもの
+        // 点から離れる向きのうち、ほかの番号からいちばん遠いもの
         const 点数 = (a) => {
           const [nx, ny] = [px + Math.cos(a) * 逃がす, py + Math.sin(a) * 逃がす];
-          if (nx < 半径 || ny < 半径 || nx > 幅 - 半径 || ny > 高 - 半径) return -1;
-          return Math.min(半径 * 2, ...置く所.filter((_, j) => j !== i).map(([qx, qy]) => Math.hypot(nx - qx, ny - qy)));
+          return Math.min(番号の幅, ...置く所.filter((_, j) => j !== i).map(([qx, qy]) => Math.hypot(nx - qx, ny - qy)));
         };
         const 向き = [0, 1, -1, 2, -2].map((n) => 外へ + n * Math.PI / 4).reduce((a, b) => (点数(b) > 点数(a) ? b : a));
         置く所[i] = [px + Math.cos(向き) * 逃がす, py + Math.sin(向き) * 逃がす];
         線.push(`<span class="near__lead" style="left:${x.左}%;top:${x.上}%;transform:rotate(${向き.toFixed(3)}rad)"></span>`);
         ずれ = [Math.cos(向き), Math.sin(向き)].map((n) => ` + ${(n * 逃がすrem).toFixed(3)}rem`);
       }
-      番.push(`<span class="near__no" style="left:calc(${x.左}%${ずれ[0] ?? ""});top:calc(${x.上}%${ずれ[1] ?? ""})">${i + 1}</span>`);
+      番.push(`<span class="near__no" style="--x:calc(${x.左}%${ずれ[0] ?? ""});--y:calc(${x.上}%${ずれ[1] ?? ""})">${i + 1}</span>`);
     });
     return 線.join("") + 番.join("");
   }
