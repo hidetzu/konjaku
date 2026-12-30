@@ -16,6 +16,7 @@ html{overflow-anchor:none}
 .back:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 .list__h{margin:0 0 var(--gap-block); font-size:1.375rem; color:var(--ink)}
+.list__n:empty{display:none}
 .list__n{margin-left:.5rem; font-size:var(--text-sm2); font-weight:400; color:var(--ink-3)}
 
 /* 受け取り口から来たときの 1 行。 */

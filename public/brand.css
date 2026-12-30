@@ -72,7 +72,9 @@ a.brand__name:hover{color:var(--action)}
 
    details でやる。開け閉めに JavaScript を要らなくするため（落ちても開ける）。
    menu.js が足すのは「外を押す・Esc で閉じる」だけで、無くても使える。 */
-.menu{position:relative; margin-left:auto; margin-right:calc((.9375rem - var(--tap)) / 2); flex:none}   /* 押せる所は 44px のまま、三本線の右を中身の右にそろえる */
+.menu{position:relative; margin-left:auto; margin-right:calc(var(--menu-out) * -1); flex:none;
+  /* 押せる所は 44px のまま、三本線の右を中身の右にそろえる。画面の外へは出さない（狭い幅では 2.5px 内側に残る）。 */
+  --menu-out:min((var(--tap) - .9375rem) / 2, var(--page-pad))}
 .menu__btn{
   display:flex; align-items:center; justify-content:center;
   width:var(--tap); height:var(--tap);
@@ -97,7 +99,7 @@ a.brand__name:hover{color:var(--action)}
 
 /* 開いた中身。帯の下へ、右端をそろえて出す。 */
 .menu__panel{
-  position:absolute; top:calc(50% + 1.625rem); right:calc((var(--tap) - .9375rem) / 2); z-index:1;   /* 帯の下（帯の半分 1.375rem ＋ 間）。字を大きくしても帯に重ならない */
+  position:absolute; top:calc(50% + 1.625rem); right:var(--menu-out); z-index:1;   /* 帯の下（帯の半分 1.375rem ＋ 間）。字を大きくしても帯に重ならない */
   display:flex; flex-direction:column; width:max-content; min-width:min(13rem, 100vw - var(--pad-md) * 2);
   max-width:calc(100vw - var(--pad-md) * 2);
   max-height:calc(100dvh - 3.5rem - env(safe-area-inset-top));
