@@ -4650,7 +4650,11 @@ CASES.push({
         value: "旧水部", at: 1788000000000 }]),
   async check(page) {
     await 待つ(page, () => document.querySelectorAll("#listItems li").length > 0, "一覧の行");
-    await page.locator("#listItems a").first().click();
+    // 広い幅の一覧は、右に読み物を出すので深掘りへ移らない。ここで見るのは「来た画面へ戻る」なので、リンクで移る
+    await page.evaluate(() => {
+      const a = document.createElement("a"); a.href = "./deep?ll=35.65531,139.79672";
+      document.body.append(a); a.click();
+    });
     await 待つ(page, () => location.pathname.includes("deep"), "深掘り画面");
     await page.waitForTimeout(2500);
     const 字 = await page.evaluate(() => document.getElementById("back").textContent.trim());
