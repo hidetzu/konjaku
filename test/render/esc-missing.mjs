@@ -31,7 +31,7 @@ CASES.push({
   },
   async check(page) {
     await checkStopped(page);
-    await page.waitForFunction(() => !document.getElementById("save").hidden, null, { timeout: 20000 });   // 答えは、いつもどおり出る
+    await page.waitForFunction(() => !document.getElementById("share").hidden, null, { timeout: 20000 });   // 答えは、いつもどおり出る
     await page.fill("#q", readable);
     await page.press("#q", "Enter");
     await page.locator("#hits button").first().waitFor({ timeout: 20000 });

@@ -184,6 +184,7 @@
   let aimY = 0;            // #map の中での y。layoutAim が入れる
   let 欄の下 = 0;          // 検索欄の下の端（#map の中での y）。ここに掛かる地名は出さない
   function layoutAim() {
+    seatSave();
     const m = map.getBoundingClientRect();
     // 地図の上に浮くもの（1 行・色の意味・出典）にも、印を隠させない。真ん中に掛かるものだけを避ける。
     const 中 = m.left + m.width / 2;
@@ -208,6 +209,27 @@
     すべりを継ぐ(aimY - 前のy);
     app.style.setProperty("--aim-y", `${aimY}px`);
     欄の下 = 狭い ? 上の端() - m.top : 0;   // 広い幅の欄は、地図の一部にしか掛からない
+    placeSave();
+  }
+  // 保存は、狭い幅では地図の上。広い幅と、検索欄と出典のあいだに浮かべる所が残らない低い画面では、答えの板の中（置き方は top-later.css）。
+  //   低いかは、字の大きさの何個分かで決める。境はここだけ。縦長の画面の「写真」は、中の切り替えに幅が要るので、低くても浮かべたまま。
+  function seatSave() {
+    const MIN_HEIGHT_REM = 20.5, isLow = innerHeight < MIN_HEIGHT_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const isFloating = 狭い && (!isLow || (写真か() && innerWidth < 480));
+    if (isFloating === (saveBtn.parentNode === 積み)) return;
+    const hadFocus = document.activeElement === saveBtn;
+    if (isFloating) card.before(saveBtn); else document.querySelector(".acts").before(saveBtn);
+    if (hadFocus) saveBtn.focus({ preventScroll: true });
+  }
+  // 狭い幅の保存は、どの見かたでも同じ所に浮かべる（下のボタンから 114px。中の切り替えと出典の、すぐ上）。
+  //   答えの板が伸びて、出典か、横に長い色の意味が届くときだけ、その上へ逃がす。出典は押せる所の上。それで検索欄に届くなら、見えている札のすぐ上まで。
+  function placeSave() {
+    if (saveBtn.parentNode !== 積み || saveBtn.hidden) return;
+    const REST = 114, GAP = 4, base = 積み.getBoundingClientRect().bottom, { left, height } = saveBtn.getBoundingClientRect();
+    const above = (el) => { const r = el.getBoundingClientRect(); return r.height && r.right > left ? base - r.top : 0; };
+    const label = Math.max(...[$("attribText"), legendEl, $("heightKey")].map(above));
+    const highest = base - 上の端() - GAP - height;
+    app.style.setProperty("--save-bottom", `${label <= REST ? REST : Math.max(label + GAP, Math.min(base - attrib.getBoundingClientRect().top + GAP, highest))}px`);
   }
 
   // 板の高さは、場所ごと・年代のチップの有無で変わる。変わるたびに測り直す。
@@ -281,7 +303,6 @@
       [document.getElementById("attribWhat"), [元?.文, 枚.length ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
     for (const [el, 字] of 言う) if (el.textContent !== 字) el.textContent = 字;   // 地図を引くたびに呼ばれる
     if (高さの出典.hidden === 高さが) 高さの出典.hidden = !高さが;
-    app.style.setProperty("--attrib-h", `${attrib.offsetHeight}px`);   // 「写真」の保存を、この上に置く（top-later.css）
   }
   document.addEventListener("pointerdown", (e) => { if (!attrib.contains(e.target)) attrib.open = false; });
   document.addEventListener("keydown", (e) => {
@@ -591,7 +612,7 @@
 
   function 高さを替える(h) {
     高さ = h;
-    app.dataset.tall = h;
+    app.dataset.tall = h; drawSave();
     tallBtn.setAttribute("aria-expanded", String(h === "more"));
     card.scrollTop = card.parentNode.scrollTop = 0;
     覚える(); layoutAim(); draw();
@@ -628,9 +649,9 @@
   function 見かたを替える(m) {
     // 保存した直後の 1 行は、役目を終えている。残すと、小さい画面で答えの段を押し下げる。元に戻す口と、できなかった知らせは残す
     if (m !== 見る && 言った === "した") 言う(null);
-    const prevSaveRect = 狭い && (m === "photo") !== 写真か() && saveBtn.checkVisibility() ? saveBtn.getBoundingClientRect() : null;
+    const prevSaveRect = 狭い && saveBtn.checkVisibility() ? saveBtn.getBoundingClientRect() : null;
     見る = m;
-    app.dataset.mode = m;
+    app.dataset.mode = m; seatSave();
     bar.選ぶ(m);
     案内 = ""; 言い直す();
     card.scrollTop = card.parentNode.scrollTop = 0;
@@ -644,8 +665,8 @@
     // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
     if (狭い && m === "near" && 高さ === "map") 上げる();
     覚える(); layoutAim(); draw();
-    // 「写真」だけ、保存の場所が違う。前に在った所をすぐ押したら、年代や地図への押しにしない
-    if (prevSaveRect) 前の押し = { x: prevSaveRect.x + prevSaveRect.width / 2, y: prevSaveRect.y + prevSaveRect.height / 2, t: performance.now() };
+    // 低い画面と長い答えでは、保存の場所が変わる。前に在った所をすぐ押したら、年代や地図への押しにしない
+    if (prevSaveRect && saveBtn.getBoundingClientRect().top !== prevSaveRect.top) 前の押し = { x: prevSaveRect.x + prevSaveRect.width / 2, y: prevSaveRect.y + prevSaveRect.height / 2, t: performance.now() };
   }
   // 下地に色を重ねるか、色を抜くと、川や海の青が沈む。そのあいだだけ、水の所をすぐ上に出し直す
   const showWaterLayer = () => 下地.水を出す(見る === "land" ? 下地.面 : 高さの層.firstChild?.checkVisibility() ? 高さの層 : null);
@@ -734,10 +755,11 @@
     // 矢印キーで動かすのは、広い幅だけ。読み上げの名も、そのときだけ言う
     狭い ? map.removeAttribute("tabindex") : map.tabIndex = 0;
     map.setAttribute("aria-label", 狭い ? mapLabel : `${mapLabel}。${KonjakuAnswer.MAP.arrowKeys}`);
-    // 狭い幅では、色の意味は地図の左下、保存したあとの 1 行は地図の上。
+    // 狭い幅では、色の意味は地図の左下、保存とそのあとの 1 行は地図の上。
     //   どちらも説明の外に在るので、説明が伸びても動かない（板の中に在ったときは、下へ押し出された）。
     if (狭い && legendEl.parentNode === card) { corner.append(legendEl); corner.before(did); }
     if (!狭い && legendEl.parentNode !== card) { edgeEl.after(legendEl); document.querySelector(".act__row").prepend(did); }
+    seatSave();
     // 見かたのボタンは、狭い幅では下の帯、広い幅では板の頭。Tab の順も、見える順にそろえる
     if (狭い !== (席たち === 積み.lastElementChild)) 狭い ? 積み.append(席たち) : 積み.prepend(席たち);
     if (前 === 狭い) return;
@@ -748,6 +770,7 @@
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
   addEventListener("resize", () => { 幅に合わせる(); drawLegend(); 帯を合わせる(); layoutAim(); draw(); });
   new ResizeObserver(() => { layoutAim(); draw(); }).observe($("bottom"));
+  new ResizeObserver(placeSave).observe($("attribText"));   // 出典が 2 行になっても、積み上げの高さは変わらない
   // 検索欄は、焦点が在るあいだは隠れない（top.css）。出入りで見える所が変わる。
   for (const 何 of ["focusin", "focusout"]) $("bar").addEventListener(何, () => requestAnimationFrame(() => { layoutAim(); draw(); }));
 
@@ -1231,9 +1254,11 @@
   function drawSave() {
     KonjakuStar.描く();   // 上の帯の件数
     // 判定が出ていない場所は保存させない（戻っても何も言えない）
-    const 出ている = !!hereName;
+    //   開いたままの地図（場所をまだ選んでいない）にも出さない
+    const 出ている = !!hereName && (!狭い || 高さ !== "map" || 出どころ !== "default");
     saveBtn.hidden = !出ている;
     if (!出ている) return;
+    placeSave();
     const hit = KonjakuSaved.findAt(saved, 答えの点.lon, 答えの点.lat);
     saveBtn.setAttribute("aria-pressed", String(!!hit));
     saveMark.textContent = hit ? "★" : "☆";

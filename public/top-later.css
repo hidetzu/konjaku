@@ -319,7 +319,7 @@
   /* 説明を上げているあいだは隠す。残った地図をふさぐ。下ろせば、また出る。 */
   [data-tall="more"] #legend{display:none}
 
-  /* 答えの段と、その下の説明。送るのは説明で、答えと保存は上に残る。 */
+  /* 答えの板と、その下の説明。送るのは説明で、答えは上に残る。右の列は、低い画面で保存が入る所。ふだんは空。 */
   .panel{
     flex:0 1 auto; display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start;
     grid-template-rows:max-content; grid-auto-rows:max-content;   /* 板が低いとき、行を潰さずに中で送る */
@@ -328,9 +328,9 @@
   }
   [data-tall="more"] .panel{max-height:60vh; padding-bottom:var(--pad-md)}
   .act,.act__row{display:contents}
-  .head,.save{position:sticky; top:0; z-index:1; background:var(--surface)}
+  .head{position:sticky; top:0; z-index:1; background:var(--surface)}
   .head{
-    grid-area:1/1; min-height:3rem; padding:var(--gap-row) var(--gap-row) var(--gap-row) var(--pad-md);
+    grid-area:1/1; min-height:3rem; padding:var(--gap-row) var(--pad-md);
     display:flex; flex-direction:column; justify-content:center;
   }
   .ans{font-size:var(--text-sm2); letter-spacing:0}
@@ -350,13 +350,25 @@
     border-radius:2px; background:var(--line-strong);
   }
   .head__open:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
-  .save{
-    grid-area:1/2; margin:0; min-width:var(--tap); padding:0 var(--pad-md) 0 0; border:0; border-radius:0;
-    flex-direction:column; justify-content:center; gap:0; font-size:var(--text-xs2); line-height:1.35;
+  .save{flex-direction:column; justify-content:center; gap:0}
+  .save[aria-pressed="true"]{border-color:var(--line-strong); background:var(--surface); color:var(--action)}
+  /* 保存。地図の右下に浮かべる。どの見かたでも同じ所（高さは top.js の placeSave）。 */
+  .stack{--fab:clamp(56px,3.25rem,80px)}
+  .stack > .save{
+    position:absolute; right:var(--pad-md); bottom:var(--save-bottom,114px); pointer-events:auto;
+    width:var(--fab); height:var(--fab); min-height:0; margin:0; padding:0; border-radius:50%; background:var(--surface);
+    font-size:min(var(--text-xs2),18px); line-height:1.2;
+    box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent);
   }
-  .save[aria-pressed="true"]{background:var(--surface); color:var(--action)}
-  .save:focus-visible{outline-offset:-2px}
-  #saveMark{font-size:1.375rem; line-height:1.1}
+  .stack > .save > #saveMark{font-size:min(1.375rem,28px); line-height:1}
+  /* 浮かべる所が残らない低い画面では、答えの右（どの高さからかは top.js の seatSave） */
+  .act__row > .save{
+    grid-area:1/2; position:relative; z-index:1; align-self:start; margin:0; min-width:var(--tap); padding:.125rem var(--pad-md) 0 0;
+    border:0; border-radius:0; background:var(--surface); font-size:var(--text-xs2); line-height:1.35;
+  }
+  .act__row > .save:focus-visible{outline-offset:-2px}
+  .act__row > .save > #saveMark{font-size:1.375rem; line-height:1.1}
+  [data-tall="more"] .act__row > .save{grid-row:2}
 
   /* 説明の中身。 */
   .panel > :not(.head):not(.act),.acts,.fold{grid-column:1/-1; margin-left:var(--pad-md); margin-right:var(--pad-md)}
@@ -364,7 +376,7 @@
   [data-tall="hint"]:not([data-mode="photo"]) .fold{display:none}
   /* 板のいちばん上の行。どこの場所かと、閉じる印。下げる印（.head__open）も、この行に出す。 */
   .panel > .kick.kick{position:sticky; top:0; z-index:1; grid-row:1; margin:0; padding:0 var(--pad-md); background:var(--surface)}
-  [data-tall="more"] .head,[data-tall="more"] .save{grid-row:2; top:var(--tap)}
+  [data-tall="more"] .head{grid-row:2; top:var(--tap)}
   [data-tall="more"] .head{padding-top:0}
   [data-tall="more"] .head__open::before{top:calc(.1875rem - var(--tap))}
   .kick__l{flex:1}
@@ -378,21 +390,8 @@
   .acts > :not([hidden]){flex:1 1 8.5rem; font-size:var(--text-sm2)}
   .why,[data-mode="map"] .fold{display:none}
 
-  /* 写真。段には、年代の帯と、出せないときの断りだけ。土地の答えは「地図」に在る。
-     保存は、年代の幅を取らないように、地図の右下（出典の上）に浮かべる。並び（読み上げと Tab）は変えない。
-     包む物（.stack）を基準にする位置は書かない。書かないと板の上の端が基準になり、断りで板が伸びても出典の上に居る。 */
+  /* 写真。段には、中の切り替えと、出せないときの断りだけ。土地の答えは「地図」に在る。 */
   [data-mode="photo"] .panel{display:grid; grid-template-columns:minmax(0,1fr)}
-  [data-mode="photo"] .save{
-    --fab:clamp(56px,3.25rem,80px);
-    position:absolute; top:auto; grid-area:auto; justify-self:end; align-self:start; z-index:2; pointer-events:auto;
-    width:var(--fab); height:var(--fab); padding:0; margin:calc((var(--fab) + var(--attrib-h,var(--tap)) + var(--gap-sub) * 2) * -1) var(--pad-md) 0 0;
-    border:1px solid var(--line-strong); border-radius:50%; background:var(--surface);
-    box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent); font-size:min(var(--text-xs2),18px); line-height:1.2;
-  }
-  [data-mode="photo"] #saveMark{font-size:min(1.375rem,28px); line-height:1}
-  [data-mode="photo"] .save:focus-visible{outline-offset:2px}
-  /* 浮いた保存の左に並べる */
-  [data-mode="photo"] :is(.say,.did:not(:empty)){align-self:flex-start; margin-left:var(--pad-md); max-width:calc(100% - clamp(56px,3.25rem,80px) - var(--pad-md) * 2 - var(--gap-row))}
   [data-mode="photo"] :is(.kick,.acts,.head__open){display:none}
   [data-mode="photo"] .panel:has(.eras:not([hidden])) .head{display:none}
   [data-mode="photo"] .fold{
@@ -427,12 +426,13 @@
   .did:not(:empty){pointer-events:auto; justify-content:center; padding-left:var(--gap-row); padding-right:var(--gap-row); text-align:center; padding-top:var(--gap-sub); padding-bottom:var(--gap-sub); min-height:var(--tap)}
   .did__go{margin:calc(var(--gap-sub) * -1) 0; color:inherit; text-decoration:underline; text-underline-offset:.2em}
   .did__go:focus-visible{outline-color:currentColor}
+  /* 浮いた保存の左に並べる */
+  .stack:has(> .save:not([hidden])) > :is(.say,.did:not(:empty)){align-self:flex-start; margin-left:var(--pad-md); max-width:calc(100% - var(--fab) - var(--pad-md) * 2 - var(--gap-row))}
 }
 
 /* 背の低い画面は、答えも一緒に送る。残すと、説明の見える所が無くなる。 */
 @media (max-width:699.98px) and (max-height:34.99rem){
-  [data-tall="more"] :is(.head,.save,.panel > .kick.kick){position:relative; top:0}
-  .save{align-self:start; padding-top:var(--gap-row)}   /* 答えが長くても、保存を見える所に置く */
+  [data-tall="more"] :is(.head,.panel > .kick.kick){position:relative; top:0}
   [data-tall="more"] .panel{max-height:none}
   .sub,#glossNote{order:1}   /* 答えの段が入りきらないときも、点線の断りは答えのすぐ下で読める */
   [data-tall="more"] .near-marks__line{display:none}   /* 断りも一緒に送られて見えなくなるので、点線だけを残さない */
@@ -450,11 +450,11 @@
 /* 字が大きく幅も狭いときは、保存したあとの 1 行を詰めて、「ここ」の印に掛けず、答えと年代の帯を下へ押し出さない */
 @media (max-width:15rem){
   .did:not(:empty){padding:var(--gap-sub) var(--gap-row); border-radius:.75rem; font-size:.625rem; line-height:1.3}
-  [data-mode="photo"] :is(.say,.did:not(:empty)){
-    margin-left:var(--gap-row); max-width:calc(100% - clamp(56px,3.25rem,80px) - var(--pad-md) - var(--gap-row) * 1.5);
+  .stack:has(> .save:not([hidden])) > :is(.say,.did:not(:empty)){
+    margin-left:var(--gap-row); max-width:calc(100% - var(--fab) - var(--pad-md) - var(--gap-row) * 1.5);
     padding:var(--gap-sub) var(--gap-row); border-radius:.75rem; font-size:.625rem; line-height:1.3;
   }
-  [data-mode="photo"] .did:not(:empty){font-size:max(.5rem,12px); padding-inline:var(--gap-sub)}   /* 右に丸い保存が並ぶぶん狭い。折れない大きさ */
+  .stack:has(> .save:not([hidden])) > .did.did:not(:empty){font-size:max(.5rem,12px); padding-inline:var(--gap-sub)}   /* 右に丸い保存が並ぶぶん狭い。折れない大きさ */
 }
 
 /* それでも足りない高さでは、保存したあとの 1 行が出ているあいだだけ検索欄をしまい、空いた所へ「ここ」の印を出す（板を上げたときと同じ） */
