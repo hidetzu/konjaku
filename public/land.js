@@ -137,24 +137,6 @@
   const elevation  = (lon, lat) => get("elevation", lon, lat);
   const photos     = (lon, lat) => get("photos", lon, lat);
 
-  // トップ用。4つまとめて取り、⚠ **取れたものを控える**。
-  //
-  // ⚠ **組み立て（unread の判定）は verify.js が持つ。**ここで数え直さない
-  //   （掟: 同じ問いに答える実装を2つ持たない）。だから控えから組み直すことはせず、
-  //   ⚠ **使い回すのは トップ → /peel の向きだけ**にしてある。
-  //   逆向き（/peel を先に見てからトップへ戻る）は、いままでどおり取り直す。
-  async function facts(lon, lat) {
-    const f = await g.Konjaku.facts(lon, lat);
-    const k = key(lon, lat);
-    const byKey = f?.byKey ?? {};
-    const PAIR = { terrain: byKey.landform, meijiPoint: byKey.meiji,
-                   elevation: byKey.elevation, photos: byKey.photos };
-    for (const field of Object.keys(PAIR)) {
-      if (keepable(PAIR[field])) write(k, field, PAIR[field]);
-    }
-    return f;
-  }
-
   // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
   //
   // ⚠ **「点」とは別の入口・別のキー**（ADR 0030）。⚠ **混ぜない。**
@@ -204,5 +186,5 @@
   };
 
   g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, terrain, meijiPoint, meijiAnswer,
-                    明治期の答え, elevation, photos, meijiArea, 一帯の割合, facts };
+                    明治期の答え, elevation, photos, meijiArea, 一帯の割合 };
 })(typeof window === "undefined" ? globalThis : window);
