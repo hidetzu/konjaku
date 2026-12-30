@@ -272,7 +272,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     groundEl.innerHTML = ""; groundMore.replaceChildren();
     const W = KonjakuAnswer.GROUND;
     // 404 を投げ分ける。ground.js が「無い」と「取れなかった」を分けるのに要る。
-    const 取る = (u) => fetch(u).then((r) => {
+    const 取る = (u) => fetch(u, { signal: AbortSignal.timeout(Konjaku.TIMEOUT_MS) }).then((r) => {
       if (r.ok) return r.json();
       const e = new Error(String(r.status)); e.status = r.status; throw e;
     });

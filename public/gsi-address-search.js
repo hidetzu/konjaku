@@ -20,7 +20,7 @@
 
   // ⚠ **住所検索の口は、⚠ このファイルだけが書く。**⚠ 写したら静的検査が落とす。
   const API = "https://msearch.gsi.go.jp/address-search/AddressSearch?q=";
-  const TIMEOUT_MS = 8000;                       // verify.js の TIMEOUT_MS と同じ
+  const { TIMEOUT_MS } = g.KonjakuStatic;        // 待つ上限の数は static-json.js が持つ
 
   // ⚠ 画面に出す理由は、こちらが用意した文字列だけにする（⚠ 応答の中身は入れない）
   const whyOf = (e) => e?.name === "TimeoutError" ? "時間切れ"

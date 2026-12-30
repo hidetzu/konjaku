@@ -31,8 +31,8 @@ import { ROOT, PUB, ok, bad, head, seen, BLOCK_COMMENT, HEAD_COMMENT } from "./l
 //   ⚠ **この検査も写さない。**⚠ 本番の口に URL を組み立てさせて借りる。
 const gsiSearchUrl = (q) => {
   const win = {};
-  new Function("window", "module", readFileSync(new URL("../../public/gsi-address-search.js",
-    import.meta.url), "utf8"))(win, undefined);
+  for (const f of ["static-json.js", "gsi-address-search.js"])
+    new Function("window", "module", readFileSync(new URL(`../../public/${f}`, import.meta.url), "utf8"))(win, undefined);
   let seen = "";
   win.KonjakuGsiAddressSearch.createGsiAddressSearch({
     fetch: (u) => { seen = u; return Promise.resolve({ ok: true, json: async () => [] }); },

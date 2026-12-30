@@ -139,11 +139,20 @@
     go.textContent = "受け取っています";
     let 結果 = null;
     try {
-      const res = await fetch(`/api/handoff/${encodeURIComponent(code)}`);
+      const res = await fetch(`/api/handoff/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(KonjakuStatic.合言葉MS) });
       結果 = { status: res.status, body: res.ok ? await res.json() : null };
     } catch { 結果 = { status: 0, body: null }; }
     go.disabled = false;
     go.textContent = "受け取る";
+
+    // 返事が来なかった。合言葉はまだ使えるので、残しておき、押し直すだけで受け取れるようにする。
+    //   サーバは受け取られても消さない（handoff.js）。途中まで届いていても、もう一度受け取れる。
+    if (!結果.status) {
+      again.hidden = true;
+      言う(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.そのまま}`);
+      go.focus();
+      return;
+    }
 
     // 読めなかったことを、「無い」と言わない（CLAUDE.md §1）。
     if (結果.status === 410) {

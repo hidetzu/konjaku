@@ -156,7 +156,7 @@ const LINE = {
 // ⚠ **画面と同じ順で載せる**（⚠ `peel.html` / `index.html` が `<script>` を並べるのと同じ）。
 //   ⚠ **口（gsi-address-search.js）を先に載せる。**⚠ `places.js` はそれを使う。
 const win = {};
-for (const f of ["gsi-address-search.js", "places.js"]) {
+for (const f of ["static-json.js", "gsi-address-search.js", "places.js"]) {
   const src = await readFile(join(ROOT, "public", f), "utf8");
   new Function("window", "module", src)(win, undefined);
 }

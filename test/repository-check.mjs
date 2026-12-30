@@ -20,7 +20,7 @@ const ROOT = new URL("..", import.meta.url).pathname;
 
 // ⚠ **画面と同じ順で載せる**（⚠ 口 → places.js）
 const win = {};
-for (const f of ["gsi-address-search.js", "places.js"]) {
+for (const f of ["static-json.js", "gsi-address-search.js", "places.js"]) {
   new Function("window", "module",
     await readFile(join(ROOT, "public", f), "utf8"))(win, undefined);
 }

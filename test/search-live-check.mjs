@@ -18,8 +18,8 @@
 //   （⚠ 検査が自分で書いた通信で話せても、⚠ 出荷するコードが話せる保証にはならない）。
 import { readFile } from "node:fs/promises";
 const win = {};
-new Function("window", "module",
-  await readFile(new URL("../public/gsi-address-search.js", import.meta.url), "utf8"))(win, undefined);
+for (const f of ["static-json.js", "gsi-address-search.js"])
+  new Function("window", "module", await readFile(new URL(`../public/${f}`, import.meta.url), "utf8"))(win, undefined);
 const { createGsiAddressSearch } = win.KonjakuGsiAddressSearch;
 const GAP_MS = 1500;
 // ⚠ **少数でよい。**⚠ **大量に叩いて品質を測るのは、⚠ ここの目的ではない。**
