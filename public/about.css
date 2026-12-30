@@ -160,6 +160,8 @@
 /* .about__goLink の見た目は、上の .entry__cta と 1 か所で持つ。 */
 
 .about__ver{margin:var(--gap-block) 0 0; font-size:var(--text-xs); color:var(--ink-3)}
+/* 題のすぐ下に置く日付は、次の文とのあいだも空ける。 */
+.about__h + .about__ver{margin-bottom:var(--gap-block)}
 
 /* 条文の並び。番号は意味を持つ（第2条の 3 は「第2条3」として引かれる）ので消さない。 */
 .about__ol, .about__ul{margin:0; padding-left:1.5rem}
