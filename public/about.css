@@ -126,11 +126,12 @@ summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
 .toc__a:hover{text-decoration:underline}
 .toc__a:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
 .toc{margin:0 0 var(--gap-block)}
-/* 広い幅。本文の柱は上の帯と同じ位置のまま、目次を左の空きに置く。全文を開いたままにする。
-   幅は 柱 38rem ＋ 左右に（目次 13rem ＋ 間 2rem）。fold.js と同じ数。 */
+/* 広い幅。目次を左に出したままにする。帯の左端は目次、右端は本文とそろう。
+   --page は 目次 13rem ＋ 間 2rem ＋ 本文 38rem。切り替わる幅は fold.js と同じ数。 */
 @media (min-width:68rem){
-  .about--toc{position:relative}
-  .toc{position:fixed; top:calc(2.75rem + 2.5rem); left:calc(50% - 19rem - 15rem); width:13rem; margin:0;
+  body:has(.about--toc){--page:53rem}
+  .about--toc{position:relative; padding-left:calc(var(--page-pad) + 15rem)}
+  .toc{position:fixed; top:calc(2.75rem + 2.5rem); left:calc(50% - var(--page) / 2); width:13rem; margin:0;
     max-height:calc(100vh - 6rem); overflow:auto}
   .toc .fold,.about--toc .fold{border:0}
   .about--toc summary.fold__s{pointer-events:none; min-height:0; padding:0}

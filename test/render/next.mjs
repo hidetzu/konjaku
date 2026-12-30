@@ -5078,9 +5078,9 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
     const 測る = () => page.evaluate(() => {
       const 見える = (s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility()), 箱 = (e) => e.getBoundingClientRect();
       const 内 = (e) => { const c = getComputedStyle(e), q = 箱(e); return [q.left + parseFloat(c.paddingLeft), q.right - parseFloat(c.paddingRight)]; };
-      // 一覧と読み物が並ぶときは、左は一覧の左、右は読み物の右
+      // 一覧と読み物が並ぶときは、左は一覧の左、右は読み物の右。左に目次があるときは、左は目次の左
       const 左器 = 見える("main,#doc,#bar"), 右器 = 見える(".reader__doc") ?? 左器, 地 = 箱(document.querySelector(".brand"));
-      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [内(左器)[0], 内(右器)[1]],
+      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [内(見える(".toc") ?? 左器)[0], 内(右器)[1]],
         地: 地.left === 0 && 地.width === document.documentElement.clientWidth };
     });
     const 出 = [];
@@ -5093,7 +5093,7 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
       must(r.地, `帯の地が、画面の幅いっぱいでない（幅 ${幅}）`);
       must(差.every((d) => d <= 許す), `端がそろっていない（幅 ${幅}${広げる ? `・中身 ${広げる}` : ""}）: 帯 ${r.帯.map(Math.round)} ／ 中身 ${r.中身.map(Math.round)}`);
       const 広さ = r.中身[1] - r.中身[0];
-      const 決め = Math.min(幅 - 48, 広げる ? 912 : { 保存した場所: 952 }[面] ?? 608);
+      const 決め = Math.min(幅 - 48, 広げる ? 912 : { 保存した場所: 952, 規約: 848 }[面] ?? 608);
       must(幅 < 1280 || Math.abs(広さ - 決め) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
       出.push(`${幅}: ${r.中身.map(Math.round).join("-")}`);
     }
