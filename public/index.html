@@ -129,8 +129,15 @@
     <p class="say" id="say" hidden></p>
     <!-- 狭い幅では、右に出典、左に「成り立ち」の色の意味が並ぶ（色の意味は top.js が板から移す）。 -->
     <div class="corner" id="corner">
-    <p class="attrib"><a href="https://maps.gsi.go.jp/development/ichiran.html"
-       target="_blank" rel="noopener">出典 国土地理院</a></p>
+    <!-- 字は top.js が、いま見えている物に合わせて替える。押すと、何を使ったかと、一覧への道を出す。 -->
+    <details class="attrib" id="attrib">
+      <summary class="attrib__btn" id="attribText">出典 国土地理院</summary>
+      <div class="attrib__panel">
+        <p class="attrib__what" id="attribWhat"></p>
+        <a class="attrib__link" href="https://maps.gsi.go.jp/development/ichiran.html"
+           target="_blank" rel="noopener">地理院タイル一覧</a>
+      </div>
+    </details>
     </div>
 
   <section class="panel" id="card" aria-live="polite">
@@ -285,6 +292,10 @@
   </div>
 </div>
 
+<!-- 地図の目次を早く読み始めるため、先に置く -->
+<script src="./vendor/vtread.js"></script>
+<script src="./basemap-vector.js"></script>
+<script src="./basemap.js"></script>
 <script src="./esc.js"></script>
 <script src="./place-arg.js"></script>
 <script src="./saved.js"></script>

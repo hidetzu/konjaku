@@ -157,15 +157,26 @@ body{
    ⚠ 擬似要素で当たり判定だけを広げる手は使わない（2026-08-29 に踏んだ）。
      inline は行ごとに分かれるので、折り返すと外から高さを足しても届かない。
      負の margin ではみ出させる手も踏んだ。文字を大きくすると検索窓と重なった。 */
-.attrib{align-self:flex-end; margin:0; max-width:100%; pointer-events:auto}
-.attrib a{
-  display:flex; align-items:center; min-height:var(--tap);
+.attrib{position:relative; align-self:flex-end; margin:0; max-width:100%; pointer-events:auto}
+.attrib__btn{
+  display:flex; align-items:center; min-height:var(--tap); list-style:none; cursor:pointer;
   padding:0 var(--gap-row);
   background:var(--surface); border:1px solid var(--line); border-radius:.5rem;
   font-size:.6875rem; color:var(--ink-2); line-height:1.5; text-decoration:none;
 }
-.attrib a:hover,.attrib a:focus-visible{color:var(--action)}
-.attrib a:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.attrib__btn::-webkit-details-marker,.attrib__btn[hidden]{display:none}
+.attrib__btn:hover,.attrib__btn:focus-visible{color:var(--action)}
+.attrib :focus-visible{outline:2px solid var(--action); outline-offset:2px}
+/* 上へ開く。積み上げの外に浮かせ、開いても板と出典を動かさない。 */
+.attrib__panel{
+  position:absolute; right:0; bottom:calc(100% + var(--gap-sub)); z-index:1;
+  width:max-content; max-width:min(20rem, calc(100vw - var(--pad-sm) * 2));
+  padding:var(--gap-row) var(--gap-row) 0;
+  background:var(--surface); border:1px solid var(--line); border-radius:.5rem;
+  font-size:var(--text-xs2); line-height:1.5; color:var(--ink);
+}
+.attrib__what{margin:0}
+.attrib__link{display:flex; align-items:center; min-height:var(--tap); color:var(--action)}
 
 .panel{
   pointer-events:auto;
@@ -449,8 +460,8 @@ body{
 /* ---- 現在地の印 ----
    利用者役 3 名のうち 2 名が「自分がどこにいるか 5 秒で分からなかった」と答えた。
    地図の記号に紛れないよう、白い縁を回して、周りを暗く落とす。 */
-/* 印と字は、地図に塗る色や写真より上に出す。押しは受けない。 */
-.me,.me-label{z-index:1}
+/* 印は、地図に塗る色や地名の字より上に出す。 */
+.me,.me-label,.edge-mark{z-index:1}
 /* 見出しの結び（でした）を、途中で折り返さない。 */
 .ans__end{white-space:nowrap}
 .me{

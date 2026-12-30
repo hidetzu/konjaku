@@ -145,7 +145,7 @@
   // ---- 描く ----
   // 下から: 下地 → 空中写真 → 印 → 地形分類の塗り（canvas）→ 下地の字（在れば）。重ね順を決めるのは、ここだけ。
   //   下地とタイルの敷き方は basemap.js が持つ。
-  const 下地 = KonjakuBasemap.下地();
+  const 下地 = KonjakuBasemap.下地({ 変わった: () => 出典を言う() });
   map.appendChild(下地.面);
   // 空中写真の層。押された年代のタイルを敷く。
   //   配信元は verify.js が返した tile の URL から作る。ここに配信元をもう 1 つ書かない。
@@ -242,9 +242,10 @@
     //   狭い幅では「成り立ち」と「明治期」のときだけ塗る。
     const 塗る = era ? "" : 塗るもの();
     if (!塗る) {
-      drawSeq++;   // 走っている塗りを捨てる
+      drawSeq++; 塗り終えた = false;   // 走っている塗りを捨てる
       face.getContext("2d").clearRect(0, 0, face.width, face.height);
       if (!era && (seen.size || 欠け)) { 数えを消す(); drawLegend(); }
+      if (!sheet.hidden) closeSheet();   // 塗らないあいだは、塗りの一覧も出さない
       return;
     }
     (塗る === "meiji" ? drawMeiji : drawFace)(left, top, w, h);
@@ -283,7 +284,8 @@
   // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
   function drawPhoto(left, top, w, h) {
     photoLayer.el.hidden = !era;
-    if (!era) { KonjakuBasemap.空にする(photoLayer); return; }
+    下地.字.hidden = !!era;   // いまの地名を、昔の写真に重ねない
+    if (!era) { KonjakuBasemap.空にする(photoLayer); 出典を言う(); return; }
     // `${配信元}/${年代の id}/${z}/${x}/${y}.${拡張子}` の、末尾 3 段を落とすと配信元になる
     const base = era.tile.replace(/\/\d+\/\d+\/\d+\.\w+$/, ""), 拡張子 = era.ext;
     KonjakuBasemap.敷く(photoLayer, { left, top, w, h, z: Z },
@@ -291,12 +293,32 @@
     届いた();
   }
 
+  // 右下の出典。いま見えている物に合わせる。
+  //   写真が画面の全部を覆うまでは、下地も見えているので、下地の出典も言う。
+  const attrib = document.getElementById("attrib");
+  function 出典を言う() {
+    const 枚 = era ? [...photoLayer.絵.values()] : [];
+    const 写真だけ = 枚.length > 0 && 枚.every((img) => img.complete && img.naturalWidth > 0);
+    const 元 = 写真だけ ? null : 下地.出典();
+    const 言う = [[document.getElementById("attribText"), `出典 国土地理院${元?.加工 ? "（加工）" : ""}`],
+      [document.getElementById("attribWhat"), [元?.文, 枚.length ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
+    for (const [el, 字] of 言う) if (el.textContent !== 字) el.textContent = 字;   // 地図を引くたびに呼ばれる
+  }
+  document.addEventListener("pointerdown", (e) => { if (!attrib.contains(e.target)) attrib.open = false; });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !attrib.open) return;
+    attrib.open = false;
+    attrib.querySelector("summary").focus();
+  });
+
   // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。
   const face = document.createElement("canvas");
   face.dataset.layer = "paint";
+  // 画素は手元に置く。GPU に積むと、引いて止めたあとに 1 秒前後止まることがあった（GPU を CPU で真似た Chromium で実測）
+  face.getContext("2d", { willReadFrequently: true });
   face.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:.42;pointer-events:none";
   map.appendChild(face);
-  if (下地.字) map.appendChild(下地.字);
+  map.appendChild(下地.字);
   // ⚠ **タイルは `verify.js` の口から借りる**（hidetzu/konjaku#494）。
   //   ⚠ **前はここに自前のキャッシュと URL があり、⚠ 点の判定と同じタイルを 2 回引いていた**
   //     （⚠ 実測 2026-09-06: / 豊洲 6/30 本・軽井沢 9/43 本が同じ URL）。
@@ -314,13 +336,14 @@
   //   面積は「どれが広いか」を決めるためだけに使い、画面には出さない。
   let seen = new Map();
   // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
-  let unpainted = false;
+  let 塗り終えた = false;
   // 明治期の資料で、映る範囲に読めなかった所があるときの字。無ければ空。
   let 欠け = "";
-  const 数えを消す = () => { seen = new Map(); unpainted = false; 欠け = ""; };
+  const 数えを消す = () => { seen = new Map(); 塗り終えた = false; 欠け = ""; };
 
   let drawSeq = 0;
   const 塗る面 = (w, h) => {
+    塗り終えた = false;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     face.width = Math.round(w * dpr); face.height = Math.round(h * dpr);
     const g = face.getContext("2d");
@@ -355,11 +378,13 @@
     数えを消す();
     seen = 数;
     欠け = 落 ? KonjakuAnswer.明治期の欠け(読) : "";
+    塗り終えた = true;
     drawLegend();
   }
   async function drawFace(left, top, w, h) {
     const seq = ++drawSeq;   // ⚠ **古い結果でいまの画面を上書きしない**（`change-review` §4）
-    const g = 塗る面(w, h);
+    const g = 塗る面(w, h), dpr = g.getTransform().a;
+    const 画素に = (v) => Math.round(v * dpr) / dpr;   // 角を画素にそろえる。半端だと、タイルの境に線が出る
     const x0 = Math.floor(left / TILE), x1 = Math.floor((left + w) / TILE);
     const y0 = Math.floor(top / TILE), y1 = Math.floor((top + h) / TILE);
     const tbl = await table();
@@ -391,7 +416,7 @@
             g.beginPath();
             for (const ring of p) {
               ring.forEach(([lo, la], i) => {
-                const px = lon2px(lo) - left, py = lat2px(la) - top;
+                const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
                 i ? g.lineTo(px, py) : g.moveTo(px, py);
               });
               g.closePath();
@@ -432,7 +457,7 @@
               g.beginPath();
               for (const ring of pp) {
                 ring.forEach(([lo, la], i) => {
-                  const px = lon2px(lo) - left, py = lat2px(la) - top;
+                  const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
                   i ? g.lineTo(px, py) : g.moveTo(px, py);
                 });
                 g.closePath();
@@ -444,12 +469,22 @@
     }
     if (seq !== drawSeq) return;
     seen = tally;
-    // 塗れていない画素を数える。取れなかったのではなく、分類が無い。
-    const px = g.getImageData(0, 0, face.width, face.height).data;
+    塗り終えた = true;
+    drawLegend();
+  }
+
+  // 塗れていない画素があれば、一覧に書く。取れなかったのではなく、分類が無い。
+  //   画素の読み返しは重い。塗るたびに読むと、引いたときに引っかかる。使うのは一覧だけなので、開いたときに読む。
+  function 白を言う() {
+    // 塗っている途中なら、塗り終えたときに呼ばれる。明治期の色の無い所は、分類の話ではない
+    if (!塗り終えた) return;
+    if (塗るもの() !== "land") { sheetState.hidden = true; return; }
+    const px = face.getContext("2d").getImageData(0, 0, face.width, face.height).data;
     let 空 = 0;
     for (let i = 3; i < px.length; i += 4) if (px[i] < 8) 空++;
-    unpainted = 空 / (px.length / 4) > 0.02;
-    drawLegend();
+    // 割合は言わない。言わなければ嘘にならない。
+    sheetState.hidden = 空 / (px.length / 4) <= 0.02;
+    sheetState.textContent = sheetState.hidden ? "" : "白いところは、まだ分類されていません（土地の区分ではなく、データの状態です）";
   }
 
   // 多角形のおおよその面積。どれが広いかを決めるためだけに使う。
@@ -527,6 +562,8 @@
   function drawLegend() {
     // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
     const 断り = 欠け && !(高さ !== "map" && glossEl.textContent === 欠け) ? `<li class="legend__miss">${esc(欠け)}</li>` : "";
+    // 一覧を開いたまま動いたら、区分と「白いところは」を一緒に新しくする。塗っている途中は、どちらも前のまま
+    if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (!seen.size) { legendEl.innerHTML = 断り; moreBtn.hidden = true; return; }
     const ここ = ここの区分();
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
@@ -561,19 +598,30 @@
 
   // 押すと、この画面に映る土地を全部出す。
   //   未整備は、区分一覧に入れない。土地の区分ではなく、データの状態だから。
-  function openSheet() {
+  function 区分を並べる() {
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k), ここ = ここの区分();
     if (順.includes(ここ)) 順.unshift(...順.splice(順.indexOf(ここ), 1));
-    sheetList.innerHTML = 色ごと(順);
-    // 塗れていない画素があれば、それは「まだ分類されていない」。
-    //   割合は言わない。言わなければ嘘にならない。
-    sheetState.hidden = !unpainted;
-    if (unpainted) sheetState.textContent = "白いところは、まだ分類されていません（土地の区分ではなく、データの状態です）";
+    const 字 = 色ごと(順);
+    if (sheetList.innerHTML !== 字) sheetList.innerHTML = 字;
+  }
+  function openSheet() {
+    sheetState.hidden = true;
+    区分を並べる();
+    白を言う();
     sheet.hidden = false;
     $("sheetClose").focus();
   }
+  // 一覧の中に居た人だけ、外へ戻す。戻る先の「ほか n 種」は、動いた先で消えていることがある
+  function closeSheet() {
+    const 中に居た = sheet.contains(document.activeElement);
+    sheet.hidden = true;
+    if (!中に居た) return;
+    const 戻る先 = [legendEl.querySelector(".legend__more button"), moreBtn].find((b) => b?.offsetParent);
+    if (戻る先) return 戻る先.focus();
+    card.tabIndex = -1;
+    card.focus();
+  }
   moreBtn.addEventListener("click", openSheet);
-  const closeSheet = () => { sheet.hidden = true; (legendEl.querySelector(".legend__more button") ?? moreBtn).focus(); };
   $("sheetClose").addEventListener("click", closeSheet);
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { closeSheet(); e.preventDefault(); } });
 
@@ -1085,6 +1133,7 @@
     return Date.now() - eraSince >= ERA_GRACE_MS ? "late" : "pending";
   }
   function drawEraNote() {
+    出典を言う();
     if (!era) return;
     const kind = photoKind();
     const 写真 = kind === "ok"

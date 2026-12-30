@@ -67,6 +67,23 @@
   --action:light-dark(#175c90, #69aede);
   --action-ink:light-dark(#ffffff, #0b0f14);
 
+  /* 地図の下地（basemap-vector.js が読む）。塗り（.42）が上に乗るので、線は、乗っても道をたどれる濃さにする。
+     水は、塗りの乗らない海が、水色の塗りが乗った陸と見分けられる濃さ。 */
+  --map-land:light-dark(#fbfaf6, #1a1f24);
+  --map-park:light-dark(#eef1ea, #1f282a);
+  --map-water:light-dark(#98bddc, #1d3f60);
+  --map-contour:light-dark(#b89b5c, #3f3a2c);
+  --map-road:light-dark(#95a2ab, #39424a);
+  --map-road-1:light-dark(#cf9a30, #63572f);
+  --map-road-2:light-dark(#c9ab5a, #4d4735);
+  --map-highway:light-dark(#7f95a3, #4c5860);
+  --map-rail:light-dark(#333f48, #7f8d97);
+  --map-town:light-dark(#1b242c, #eef3f6);
+  --map-river:light-dark(#143f6b, #a9d2f5);
+  --map-station:light-dark(#000000, #ffffff);
+  --map-spot:light-dark(#22301f, #d3dfd2);
+  --map-halo:light-dark(#ffffff, #12161a);
+
   /* 深掘り画面が使う。⚠ **「なぜそう言える？」の帯。** */
   --evidence:light-dark(#175c90, #69aede);
 

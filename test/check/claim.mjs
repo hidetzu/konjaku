@@ -375,6 +375,53 @@ head("名乗り");
   }
 }
 
+// ── 送って残す項目を、/privacy が全部言っているか ──────────
+// 画面は「ここに書いていないことは、していません」と言う。項目を足して文を直さないと、嘘になる
+//   （2026-12-30。場所の選び方と、印を送ることが、書かれていなかった）。
+// 項目は、書き写さずに動くコードから取る。表に無い項目が増えたら落ちる。
+{
+  head("計測で送って残すものを、/privacy が言っている");
+  // 画面の字を替えるときは、ここだけ替える。
+  const 字 = {
+    日付: "日付", 流入元: "どこから来たか", 画面: "どの画面を開いたか", 選び方: "場所をどう選んだか",
+    調べた: "場所を調べたこと", 操作: "押した操作の種類", 境目: "を出せたかどうか",
+    印: "この印は、記録と一緒に送ります", 残り方: "1件ずつ、日付をつけて残します",
+  };
+  const 項目 = { created_at: "日付", referrer: "流入元", entry_point: "選び方", session_id: "印",
+    event_type: null, metadata: null };   // null の中身は、下の 2 つの表で見る
+  const 出来事 = { page_load: "画面", map_opened: "調べた", border_judged: "境目",
+    detail_view: "操作", save_place: "操作", shared: "操作" };
+  const 中身 = { page: "画面", border: "境目" };
+
+  const 器 = createContext({ URL });
+  runInContext(await readFile(join(PUB, "measure.js"), "utf8"), 器);
+  const M = 器.KonjakuMeasure;
+  const 本文 = [M.本文({ event: "page_load", page: "map" }), M.本文({ event: "border_judged", 境目: "ok" })];
+  const 残す = (await readFile(join(ROOT, "events.js"), "utf8"))
+    .match(/INSERT INTO events_simple \(([^)]+)\)/)?.[1].split(",").map((x) => x.trim()) ?? [];
+
+  const 詰める = (s) => s.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
+  const 節 = src["privacy.html"].replace(HTML_COMMENT, "")
+    .match(/<h2[^>]*>[^<]*何を数えているか<\/h2>([\s\S]*?)<\/section>/)?.[1] ?? "";
+  // 行ごとに見る。節の全文で見ると、ほかの行の似た字で通ってしまう。
+  const 行 = new Map([...節.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/g)]
+    .map(([, k, v]) => [k.trim(), 詰める(v)]));
+  const 在る = (鍵) => (鍵 === "残り方" ? 詰める(節) : 行.get(鍵 === "印" ? "この端末に置く印" : "数えているもの") ?? "")
+    .includes(字[鍵]);
+
+  const 足りない = 残す.length ? [] : ["events.js から、残す項目を取り出せない"];
+  const 要る = new Set(["残り方"]);
+  for (const [表, 名たち] of [[項目, [...本文.flatMap((b) => Object.keys(b)), ...残す]],
+    [出来事, M.EVENTS], [中身, 本文.flatMap((b) => Object.keys(b.metadata))]])
+    for (const 名 of new Set(名たち)) {
+      if (!Object.hasOwn(表, 名)) 足りない.push(`${名} が、この検査の表に無い（/privacy の文も足す）`);
+      else if (表[名]) 要る.add(表[名]);
+    }
+  for (const 鍵 of 要る) if (!在る(鍵)) 足りない.push(`${鍵}（「${字[鍵]}」）が画面に無い`);
+  足りない.length ? bad(`/privacy: ${足りない.join("、")}`)
+    : ok(`/privacy が、残す項目 ${残す.length} 個と出来事 ${M.EVENTS.size} 種を言っている`);
+}
+
 // ============================================================
 // ⚠ OGP（外へ出る面そのもの）
 // ============================================================
