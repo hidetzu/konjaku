@@ -1337,8 +1337,20 @@
       else { 口.href = "./saved"; 口.classList.add("did__go--list"); 口.textContent = S.見る; }
       did.append(口);
     }
-    did.scrollIntoView({ block: "nearest" });   // 板の中で送っていると、上に隠れることがある
+    showSaveLine();   // 板の中で送っていると、上に隠れることがある
   }
+
+  // 広い幅では、1 行の上に境目や色の一覧があとから届き、1 行を画面の下へ押し出す。
+  //   伸びる前に見えていたときだけ、見える所まで送り直す。人が送って離れたときは動かさない。
+  let saveLineVisible = false;
+  function showSaveLine() {
+    did.scrollIntoView({ block: "nearest" });
+    saveLineVisible = true;
+  }
+  // 見えているかの知らせは、同じコマの大きさの知らせより後に来る。だから下では、伸びる前の答えが読める
+  new IntersectionObserver((entries) => { saveLineVisible = entries.at(-1).intersectionRatio >= .9; }, { threshold: .9 }).observe(did);
+  const aboveSaveLine = new ResizeObserver(() => { if (!狭い && 言った && saveLineVisible) showSaveLine(); });
+  for (const el of [card, card.querySelector(".head"), edgeEl, legendEl]) aboveSaveLine.observe(el);
 
   // 外したときの控えを、時刻も町名もそのまま戻す。新しい保存ではないので、数えない。
   //   戻せなかったら、控えは持ったまま。もう一度押せる。
