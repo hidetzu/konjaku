@@ -5,7 +5,7 @@
 //   場所がだれに伝わるかは、画面が実際に話す相手と突き合わせる（test/render/privacy.mjs）。
 // 節の数や、並びは固定しない。見るのは、1 つの文が、その約束を言っているか。
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, HTML_COMMENT, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
@@ -126,7 +126,7 @@ const 報告 = (欠け, 良い) => 欠け.length ? bad(`/privacy: ${欠け.join(
   ある(保存, "端末の中に在ること", /スマホやPCの中/);
   ある(保存, "押さないかぎり送らないこと", /「別の端末に共有」を押さないかぎり/, /一覧/, /サーバに送ることはありません/);
   ある(保存, "ブラウザのデータと一緒に消えること", /ブラウザのデータを消すと/, /消えます/);
-  ある(保存, "最後に見ていた場所も端末に残すこと", /最後に見ていた場所も/, /端末に残します/);
+  ある(保存, "最後に見ていた場所と、調べた結果と、明るさも、端末に残すこと", /最後に見ていた場所と調べた結果、選んだ明るさも/, /端末に残します/);
   ある(共有, "全部を送ること", /保存した場所を全部/, /サーバに送ります/);
   ある(共有, "期限のあとにすぐ消えるとは限らないこと", /期限が過ぎても/, /すぐに消えるとは限りません/);
   ある(共有, "試した回数と、IP アドレスから作った値を残すこと", /試した回数/, /IPアドレスから作った値/, /残します/);
@@ -138,4 +138,21 @@ const 報告 = (欠け, 良い) => 欠け.length ? bad(`/privacy: ${欠け.join(
   if (!/改定日：\d{4}年\d{1,2}月\d{1,2}日/.test(字(中身))) 欠け.push("改定日が無い");
   if (!/href="mailto:contact@konjaku\.hidetzu\.work/.test(H)) 欠け.push("メールの宛先へ行けない");
   報告(欠け, "/privacy は、保存・共有・メールの約束を言っている");
+}
+
+// ---- 端末に残す物 ----
+//   残す口を、コードから数える。増えたら、文を直してから、ここに足す。
+//   何が残るかは、画面を動かして見る（test/render/privacy.mjs）。
+{
+  const 欠け = [], 口 = {}, 残す口 = { "land.js": 1, "measure.js": 1, "saved.js": 1, "theme.js": 1, "top.js": 1 };
+  const 素 = (f) => 読む(`public/${f}`).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+  const 全部 = readdirSync(join(ROOT, "public"), { recursive: true }).map(String).filter((f) => /\.(js|html)$/.test(f));
+  for (const f of 全部) {
+    const 字 = 素(f), 数 = 字.match(/\bsetItem\(/g)?.length ?? 0;
+    if (数) 口[f] = 数;
+    const ほか = 字.match(/document\.cookie|cookieStore|indexedDB|caches\.open|cache\.put|serviceWorker\.register|navigator\.storage|(?:local|session)Storage(?:\.(?!getItem|setItem|removeItem)\w+|\[[^\]]*\])\s*=[^=]/);
+    if (ほか) 欠け.push(`${f} が、文に無い置き方で端末に残している: ${ほか[0]}`);
+  }
+  if (JSON.stringify(Object.entries(口).sort()) !== JSON.stringify(Object.entries(残す口).sort())) 欠け.push(`端末に残す口が違う: ${JSON.stringify(口)}`);
+  報告(欠け, `/privacy の言う物のほかに、端末に残す口は無い（${全部.length} ファイル）`);
 }

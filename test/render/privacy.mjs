@@ -23,7 +23,9 @@ const 文を読む = (page) => page.evaluate(async ([名, BASE]) => {
   return {
     いつも: いる(段[0]), 言葉も: /検索すると、入れた言葉も伝わります/.test(段[0]),
     場面: [...節.querySelectorAll("li")].map((li) => ({ いつ: li.querySelector("b").textContent, だれ: いる(li.textContent) })),
-    最後の場所: [...d.querySelectorAll("main p")].some((p) => /最後に見ていた場所も、お使いの端末に残します/.test(p.textContent)),
+    保存も: /場所を保存すると、町の名前を調べるために、その場所も伝わります/.test(段[0]),
+    端末に: Object.fromEntries(Object.entries({ 場所: /^最後に見ていた場所と/, 結果: /調べた結果、/, 明るさ: /選んだ明るさも/ }).map(([k, r]) => [k,
+      [...d.querySelectorAll("main p")].flatMap((p) => p.textContent.split("。")).some((x) => /お使いの端末に残します$/.test(x) && r.test(x))])),
     一緒に: 段.some((t) => /どの相手にも、IP アドレスと端末の種類が一緒に伝わります/.test(t)),
   };
 }, [相手の名, NEXT_BASE]);
@@ -63,7 +65,6 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
     await page.fill("#q", 言葉); await page.press("#q", "Enter");
     await page.click("#hits button"); await page.waitForTimeout(1200);
     must(文.言葉も === 先.some((r) => r.宛 === "msearch.gsi.go.jp" && r.字.includes(言葉)), "検索の言葉が国土地理院に伝わることが、文と合わない");
-    must(文.最後の場所 === await page.evaluate(() => !!sessionStorage.getItem("konjaku-place-v1")), "最後に見ていた場所を端末に残すことが、文と合わない");
   } },
   { 名: "場所の入ったリンクを開く", path: `/?ll=${甲.lat},${甲.lon}`, viewport: 狭い, 当たる: [リンク], 動かす: 答えが出た },
   { 名: "読む画面を開く", path: `/deep?ll=${甲.lat},${甲.lon}`, 当たる: [読む画面], async 動かす(page) { await 読み物が出た(page); await 送る(page); } },
@@ -107,6 +108,43 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
       for (const r of 先.filter((r) => r.道 === "/api/events"))
         must(!場所が載る(r.字) && !r.字.includes(言葉) && ![甲, 乙].some((p) => r.字.includes(p.name)), `記録に場所か言葉が入っている: ${r.字}`);
       return 並べる(実際);
+    },
+  });
+}
+
+{
+  let 先 = null;
+  // 端末に残る物の鍵 → 文の言い方。ここに無い鍵が残ったら、文に書いていない物を残している
+  const 残る物 = [[/^konjaku-next-saved-v1$/, "保存"], [/^konjaku-visit-v1$/, "目印"], [/^konjaku-place-v1$/, "場所"],
+    [/^konjaku:land:/, "結果"], [/^konjaku:theme$/, "明るさ"]];
+  CASES.push({
+    name: "/privacy の言うとおり、保存した場所は国土地理院だけに伝わり、端末に残す物は、文に並べた物で全部", path: "/", origin: NEXT_BASE, viewport: 広い,
+    async setup(page) { 先 = await 集める(page); },
+    async check(page) {
+      const 文 = await 文を読む(page);
+      await 答えが出た(page);
+      await page.mouse.click(300, 300); await page.waitForTimeout(1200); await 答えが出た(page);
+      const ここ = await page.evaluate(() => JSON.parse(sessionStorage.getItem("konjaku-place-v1")));
+      const 載る = (r) => [ここ.lat, ここ.lon].every((n) => r.字.includes(n.toFixed(4)));
+      must(!先.some(載る), "保存する前に、選んだ場所の緯度・経度を送っている");
+      await page.click("#save"); await page.waitForTimeout(1200);
+      const 送った = [...new Set(先.filter(載る).map((r) => r.宛))];
+      must(送った.every((h) => /(^|\.)gsi\.go\.jp$/.test(h)), `保存した場所が、国土地理院のほかにも伝わっている: ${送った}`);
+      must(文.保存も === (送った.length > 0), `保存すると国土地理院に伝わることが、文と合わない（実際は「${送った}」）`);
+
+      await page.locator(".menu__btn").click(); await page.selectOption("#themeSelect", "dark");
+      await page.goto(`${NEXT_BASE}/deep?ll=${甲.lat},${甲.lon}`); await 読み物が出た(page); await 送る(page);
+      const 残った = await page.evaluate(async () => ({
+        鍵: [...Object.keys(localStorage), ...Object.keys(sessionStorage)], クッキー: document.cookie,
+        控え: await caches.keys(), 庫: (await indexedDB.databases()).map((d) => d.name), 係: (await navigator.serviceWorker.getRegistrations()).length,
+      }));
+      must(!残った.クッキー && !(await page.context().cookies()).length && !残った.控え.length && !残った.庫.length && !残った.係,
+        `文に無い置き方で端末に残している: ${JSON.stringify(残った)}`);
+      const 名 = new Set(残った.鍵.map((k) => 残る物.find(([r]) => r.test(k))?.[1] ?? `文に無い ${k}`));
+      must(![...名].some((x) => x.startsWith("文に無い")), `端末に残している: ${並べる(名)}`);
+      must(名.has("保存") && 名.has("目印"), `保存か目印が残っていない（この検査が見ていない）: ${並べる(名)}`);
+      for (const [k, 言う] of Object.entries(文.端末に)) must(言う === 名.has(k), `端末に「${k}」を残すことが、文と合わない（残った物は「${並べる(名)}」）`);
+      return `${送った} ／ ${並べる(名)}`;
     },
   });
 }
