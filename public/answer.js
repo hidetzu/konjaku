@@ -475,7 +475,7 @@
     //   ⚠ 「変わる」ではなく「境目がある」と言う。散歩中の画面（/）と同じ形にそろえた。
     // ⚠ **「確かめられる」までにする。** 何が見えるかは言えない（現地を見ていない）。
     文: (from, to) => `${from}と ${to} の境目です`,
-    的: (方角, 距離) => `${方角}へ ${距離}`,
+    的: (方角, m) => 近すぎる(m) ? すぐそば : `${方角}へ ${距離の字(m)}`,
     // 読み物の「近くにあるもの」で、番号のとなりに出す短い名。
     名: (to) => `${to}との境目`,
     読めない: "土地の境目を、うまく読み込めませんでした",
@@ -487,25 +487,29 @@
     //   ⚠ **水部は土地ではない。**⚠ **日本語として矛盾していた。**
     //   ⚠ **見出しから「地面」を外したのと同じ問題が、⚠ 文の中に残っていた。**
     //   ⚠ **「変わる」ではなく「境目がある」と言う。**⚠ **主語を土地にしない。**
-    一行: (方角, 距離, to) => `${方角}へ ${距離}に、${to}との境目があります`,
+    一行: (方角, m, to) => `${BORDER.的(方角, m)}に、${to}との境目があります`,
     // ⚠ **地図の上の区分の境目**であって、現地の見た目の境目ではない。
     //   ⚠ ここを落とすと「行けば何か見える」と読まれる。
     断り: "地図の上で区分が変わる場所です。現地の見た目が変わるとは限りません。",
     出典: "出典 国土地理院「地形分類（ベクトルタイル提供実験）」",
   };
 
-  // 距離の書き方。⚠ **10m 単位まで。**⚠ 1km を超えたら km。
+  // 距離の書き方。どの画面も、ここから引く。⚠ **10m 単位まで。**⚠ 1km を超えたら km。
+  //   10m 単位に丸めると 0m になる近さは、数でも方角でも言わない（2026-12-30。Owner 判断）。
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
-  const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
+  const すぐそば = "すぐそば";
+  const 近すぎる = (m) => m < 5;
+  const 距離の字 = (m) => 近すぎる(m) ? すぐそば : m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
   // 災害の碑を出すとき、必ず添える断り。地図の「近く」と読み物が、同じ字を使う。
   const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限りません。";
   // 碑の、ほかの字。これも地図の「近く」と読み物が使う。
   const MONUMENT = {
+    ここから: (m) => 近すぎる(m) ? すぐそば : `ここから ${距離の字(m)}`,
     建てた年: (年) => `碑が建てられたのは ${年} 年`,
     出典: "出典 国土地理院「自然災害伝承碑」",
   };
 
-  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, すぐそば, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

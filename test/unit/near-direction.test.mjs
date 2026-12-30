@@ -24,7 +24,7 @@ test("境目の 8 方角の字と、地図に置く印の場所が、同じ方�
   名.forEach((字, i) => {
     const r = 境目(面たち(i * 45), 経度, 緯度);
     assert.equal(r.state, "ok");
-    assert.equal(BORDER.的(r.方角, "10m"), `${字}へ 10m`);
+    assert.equal(BORDER.的(r.方角, 10), `${字}へ 10m`);
     const [印] = 並べる(見分ける({ monument: { state: "ok", items: [] }, border: { ok: true, value: "B", from: "A", evidence: { unread: 0 }, ...r } }));
     const 印の向き = Math.atan2((印.点[0] - 経度) * 縮み, 印.点[1] - 緯度) * 180 / Math.PI;
     assert.ok(開き(印の向き, i * 45) < 1, `字は「${字}へ」なのに、印は ${印の向き.toFixed()} 度に在る`);

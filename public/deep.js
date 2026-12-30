@@ -159,10 +159,10 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
 
     const B = KonjakuAnswer.BORDER, km = KonjakuAnswer.距離の字;
     const 境目 = b?.ok && b.value && b.from
-      ? { 点: b.点, m: b.m, 名: B.名(b.value), 行: [B.的(b.方角, km(b.m))] } : null;
+      ? { 点: b.点, m: b.m, 名: B.名(b.value), 行: [B.的(b.方角, b.m)] } : null;
     const 碑 = m.items.map((it) => ({
       点: [it.lon, it.lat], m: it.distM, 名: it.name,
-      行: [`ここから ${km(it.distM)}`,
+      行: [KonjakuAnswer.MONUMENT.ここから(it.distM),
         // <br> は改行の印。消すと 2 つの文がつながる
         `${it.disasterName.replace(/<br>/g, " ").trim()}　［${it.disasterKind}］`,
         // 碑の建立年。災害の年ではない（混同させない）
