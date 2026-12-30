@@ -35,9 +35,11 @@
       const 器 = d.getElementById("doc");
       if (!器) throw new Error("deep に器が無い");
       // 並びは deep.html のまま。もう在るものは読まない（menu.js も、こちらが持っている）。
+      // 借りるのは、自分のサイトのもの（「./」で始まる）だけ。配信元が HTML に足す集計の script まで借りると、
+      //   止められていれば読み物が開かず、止められていなければ集計が 2 回動く。
       const 在る = (src) => [...document.scripts].some((s) => s.getAttribute("src") === src);
       await Promise.all([...d.querySelectorAll("script[src]")]
-        .map((s) => s.getAttribute("src")).filter((src) => !在る(src))
+        .map((s) => s.getAttribute("src")).filter((src) => src.startsWith("./") && !在る(src))
         .map((src) => new Promise((ok, ng) => {
           const s = document.createElement("script");
           s.async = false; s.src = src;

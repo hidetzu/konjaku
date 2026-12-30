@@ -130,6 +130,55 @@ const 足す = (name, check, { 並び = [甲, 乙, 丙], width = 1280, height = 
   }, { setup: (page) => { 断る = true; return page.route(`${NEXT_BASE}/deep`, (r) => (断る ? r.abort() : r.fallback())); } });
 }
 
+{
+  // 配信元が /deep の HTML に差し込む script の代わり。広告ブロックと同じく、読みに行くと落ちる。
+  const 差し込む = "https://insight.example/beacon.min.js";
+  let 差した = 0, 読みに来た = 0;
+  足す("/deep に外の script が差し込まれていても、借りずに開ける", async (page) => {
+    await 読めた(page, 甲); 揃う(await 見る(page), 甲, "開いたとき");
+    must(差した === 1, `外の script を差し込めていない（この検査が何も見ていない）: ${差した}`);
+    const 在る = await page.evaluate((src) => [...document.scripts].some((s) => s.src === src), 差し込む);
+    must(!在る && !読みに来た, `外の script まで借りている（読みに行った ${読みに来た} 回）`);
+    return "自分のサイトの script だけ";
+  }, { async setup(page) {
+    差した = 0; 読みに来た = 0;
+    await page.route(差し込む, (r) => { 読みに来た++; return r.abort(); });
+    await page.route(`${NEXT_BASE}/deep`, async (r) => {
+      const res = await r.fetch(); 差した++;
+      await r.fulfill({ response: res, body: `${await res.text()}<script defer src="${差し込む}"></script>` });
+    });
+  } });
+}
+
+{
+  let 放す, 止めた = false;
+  足す("読み物の部品が遅れて届くあいだに別の行を押すと、その行だけが出る", async (page) => {
+    for (let i = 0; i < 100 && !止めた; i++) await page.waitForTimeout(50);
+    must(止めた && (await 見る(page)).選んだ.join() === 甲.name, "1 件目を開く途中で止められていない（この検査が何も見ていない）");
+    const 頼んだ = [];
+    page.on("request", (r) => { if (/landformclassification1/.test(r.url())) 頼んだ.push(の場所(r.url())?.name); });
+    // 一瞬だけ出て替わるのも見つける。右に入った読み物を、すべて数える
+    await page.evaluate(() => {
+      window.入った = 0;
+      new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeName === "ARTICLE") window.入った++; })
+        .observe(document.getElementById("reader"), { childList: true });
+    });
+    await 行(page, 1).click();
+    await page.waitForTimeout(500);   // 2 件目も、部品を待つ所まで進める
+    放す();
+    await 読めた(page, 乙); await page.waitForTimeout(500);
+    揃う(await 見る(page), 乙, "遅れて届いたあと");
+    const 入った = await page.evaluate(() => window.入った);
+    must(入った === 1 && 頼んだ.includes(乙.name) && !頼んだ.includes(甲.name),
+      `前に選んだ場所の読み物も作った: 右に入った ${入った} 件・読みに行った ${[...new Set(頼んだ)]}`);
+    return `${乙.name}だけ`;
+  }, { setup(page) {
+    止めた = false;
+    const 待つ = new Promise((ok) => { 放す = ok; });
+    return page.route(`${NEXT_BASE}/deep`, async (r) => { 止めた = true; await 待つ; await r.fallback(); });
+  } });
+}
+
 足す("読み込み直しても、地図から戻っても、同じ場所が開く", async (page) => {
   await 読めた(page, 甲); await 行(page, 1).click(); await 読めた(page, 乙);
   await page.reload(); await 読めた(page, 乙); 揃う(await 見る(page), 乙, "読み込み直したあと");
