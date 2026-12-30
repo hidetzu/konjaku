@@ -10,7 +10,7 @@ html{overflow-anchor:none}
 
 /* 地図へ戻る道。深掘りと同じ見た目。字と挙動は back.js が持つ。 */
 .back{
-  display:inline-flex; align-items:center; min-height:var(--tap);
+  display:inline-flex; align-items:center; min-width:var(--tap); min-height:var(--tap);
   color:var(--action); font-size:var(--text-sm2); font-weight:700; text-decoration:none;
 }
 .back:focus-visible{outline:2px solid var(--action); outline-offset:2px}

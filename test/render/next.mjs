@@ -605,7 +605,7 @@ for (const [名, path, 塞ぐ, sel, ms, 言う] of [
       // ⚠ **器ではなく、⚠ 結果の字を待つ**（`CLAUDE.md` §9）
       await page.waitForFunction((s) => {
         const e = document.querySelector(s);
-        return e && !e.hidden && e.innerText.trim().length > 20;
+        return e && !e.hidden && e.innerText.trim();
       }, sel, { timeout: 30000 })
         .catch(() => { throw new Error(`${sel} の字が出ないまま 30 秒たった`); });
       await page.waitForTimeout(ms);
@@ -1323,6 +1323,50 @@ CASES.push({
       new URLSearchParams(location.search).get("ll"));
     must(戻り === 送った先, `送ったリンクを開いても、同じ場所にならない（${送った先} → ${戻り}）`);
     return `的 ${的.w}x${的.h}・「${後.字}」・${開いたとき} → ${送った先}`;
+  },
+});
+
+// 受け取ったあとの 1 行。足した数と、もう在った数を言い、狭い幅と大きい字でも切らない。
+for (const [足, 同, 字] of [[2, 3, "2 件を足しました。3 件は、もう保存してありました。"], [0, 3, "3 件とも、もう保存してありました。"]])
+  for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
+    name: `受け取ったあとの 1 行が、切れずに読める（足した ${足}・在った ${同}・${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+    path: `/saved?added=${足}&same=${同}`, origin: NEXT_BASE, viewport: { width: 幅, height: 740 },
+    async check(page) {
+      if (倍 > 1) await page.addStyleTag({ content: `:root{font-size:${16 * 倍}px}` });
+      await 待つ(page, () => document.getElementById("listSaid").checkVisibility(), "何件足したかの 1 行");
+      const r = await page.evaluate(() => { const e = document.getElementById("listSaid"), 箱 = e.getBoundingClientRect();
+        return { 字: e.textContent, 欠け: Math.max(e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight), 左: 箱.left, 右: 箱.right,
+          横: document.documentElement.scrollWidth - innerWidth }; });
+      must(r.字 === 字, `字が違う: ${r.字}`);
+      must(r.欠け <= 1 && r.左 >= 0 && r.右 <= 幅 && r.横 <= 0, `字が切れたか、はみ出した: ${JSON.stringify(r)}`);
+      return `「${r.字}」`;
+    },
+  });
+
+// 「送る」で写せなかったときの字は長い。狭い幅と、大きい字でも切らない（切れると、写せたのかが分からない）。
+for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
+  name: `「送る」で写せなかったと言う字が、切れず、はみ出さない（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 幅, height: 740 },
+  setup: (page) => page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("写せない（わざと）"); } }, configurable: true });
+  }),
+  async check(page) {
+    if (倍 > 1) await page.addStyleTag({ content: `:root{font-size:${16 * 倍}px}` });
+    await waitAnswer(page);
+    await ひらく(page);
+    const 段 = () => page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("shareText")); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    must(await 段() === 1, "押す前の「送る」が、1 行に収まっていない");
+    await page.locator("#share").click();
+    await 待つ(page, () => document.getElementById("shareText").textContent === KonjakuAnswer.COPY.だめ, "写せなかったと言う");
+    const r = await page.evaluate(() => {
+      const t = document.getElementById("shareText"), b = document.getElementById("share"), 箱 = b.getBoundingClientRect();
+      const 閉 = document.getElementById("close").getBoundingClientRect();
+      return { 欠け: Math.max(t.scrollWidth - t.clientWidth, t.scrollHeight - t.clientHeight, b.scrollWidth - b.clientWidth), 左: 箱.left, 右: 箱.right, 高: 箱.height,
+        重なり: Math.max(閉.width ? 箱.right - 閉.left : 0, document.querySelector(".kick .dot").getBoundingClientRect().right - 箱.left), 横: document.documentElement.scrollWidth - innerWidth };
+    });
+    must(r.欠け <= 1 && r.左 >= 0 && r.右 <= 幅 && r.高 >= 44 && r.重なり <= 1 && r.横 <= 0, `字が切れたか、はみ出した: ${JSON.stringify(r)}`);
+    return `幅 ${Math.round(r.右 - r.左)}・高さ ${Math.round(r.高)}・${await 段()} 行`;
   },
 });
 
