@@ -2744,7 +2744,7 @@ CASES.push({
   // ⚠ **同じ操作が 1024x768 と 1440x950 では動いていた。**⚠ **狭い幅だけの話。**
   //   ⚠ **だから、⚠ 比べる相手（PC）も一緒に見る。**⚠ **片方だけだと「元から動かない」と区別できない。**
   name: "地点の印のところから、地図を動かせる",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { ...SP, height: 600 },   // 板が低くても、印が出典の横の透けた段に来る高さ
   async check(page) {
     await waitAnswer(page);
     // ⚠ **板が伸びきってから測る**（`CLAUDE.md` §9「器ではなく、落ち着いたことを待つ」）。
@@ -6248,7 +6248,7 @@ CASES.push({
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 480 }, hasTouch: true,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    await ひらく(page);
+    await 成り立ちへ(page); await ひらく(page);   // 「地図」の説明は短く、送るものが無い
     const 指 = await 指を作る(page);
     const r = await page.evaluate(() => {
       const c = document.getElementById("card"), b = c.getBoundingClientRect();
@@ -8396,7 +8396,7 @@ CASES.push({
 // ---- 狭い幅の地図: 地図だけ → 答えの段 → くわしい説明・下の帯 ----
 const 地図の状態 = (page) => page.evaluate(() => {
   const 出す = (id) => !!document.getElementById(id)?.checkVisibility(), a = document.getElementById("app").dataset;
-  return { 高さ: a.tall, 見る: a.mode, 板: 出す("card"), 保存: 出す("save"), 続き: 出す("fold"), 凡例: 出す("legend"),
+  return { 高さ: a.tall, 見る: a.mode, 板: 出す("card"), 保存: 出す("save"), 続き: 出す("deepLink"), 凡例: 出す("legend"),
     一行: 出す("say") ? document.getElementById("say").textContent : "", 読み上げ: document.getElementById("voice").textContent,
     席: [...document.querySelectorAll("#modes .tabs__item")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join() };
 });
