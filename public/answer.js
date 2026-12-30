@@ -85,8 +85,11 @@
       ? `${SOURCE.meiji}の一部を、いま読み取れませんでした。割合は出していません`
       : meijiNone("unreachable", SOURCE.meiji);
     if (割.分母) return "";
-    // 堤防だけが描かれている。地図は読めているので、「含んでいません」「区分はありません」とは言わない
-    if (割.線.length) return 一帯の線(割.線);
+    // 堤防だけが描かれている。地図は読めているので、「含んでいません」「区分はありません」とは言わない。
+    //   色の無い所と 404 には、何も描かれていない。混じっていても「だけです」は本当。
+    //   凡例に当てはまらない色が在るときは、ほかの何かが描かれている。「だけです」と言わず、割合の下と同じ字にする。
+    if (割.線.length)
+      return (割.線.length === 1 && !a.unknownPixels && MEIJI_DRAWN_ONLY[割.線[0]]) || 一帯の線(割.線);
     // 404 と、読めたが色の無いタイルが混じる所の字は、まだ決めていない。前の字のままにしてある
     if (absent) return MEIJI_NONE.absent;
     return a.unknownPixels ? MEIJI_NONE.unmatched : MEIJI_NONE.noClass;
@@ -102,6 +105,9 @@
   //   割合に入れていないことを、割合の下で言う。無ければ ""。
   const MEIJI_DRAWN_AROUND = {
     堤防: "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。" };
+  // 範囲に描かれているのが、線だけのときの字（2026-12-30。Owner が決めた字）。割合を出さない理由も言う。
+  const MEIJI_DRAWN_ONLY = {
+    堤防: "この範囲に描かれているのは、堤防だけです。線で描かれたものなので、割合は出していません。" };
   const 一帯の線 = (線) => 線.map((名) => MEIJI_DRAWN_AROUND[名] ?? "").join("");
 
   // 詳細版が整備されていない土地では、広い区分で答えている（hidetzu/konjaku#495）。
@@ -209,7 +215,7 @@
   const savedPast = (meiji) => typeof meiji === "string" && meiji
     ? { 名乗り: `${SOURCE.meiji}では `, 区分: meiji } : null;
 
-  // 保存のボタンと、押した直後の 1 行（2026-12-30。Owner 判断。`docs/adr/0065` の追記）。
+  // 保存のボタンと、押した直後の 1 行（2026-12-30。Owner 判断）。
   //   同じ字を index.html（はじめの字）・saved.html・privacy.html も持つ。そろっているかは静的検査が見る。
   //   読めない は、地図・一覧・受け取り口の 3 つが使う。控えが壊れているときに「無い」「0 件」と言わない。
   const SAVE = {
@@ -397,6 +403,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, 一帯の線, 一帯の断り, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

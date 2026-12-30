@@ -180,7 +180,7 @@ if (ONE != null) {
     human_decision_stops: NOT("change-review の判定を記録していない"),
     verify_failures: NOT("verify の結果を記録していない"),
     review_needs_fix: NOT("change-review の判定を記録していない"),
-    completion: NOT("採点しないと決めている（`docs/adr/0035`・`0036`）。⚠ `gh` で PR を見れば分かるが、⚠ **記録の値としては持たない**"),
+    completion: NOT("採点しないと決めている。⚠ `gh` で PR を見れば分かるが、⚠ **記録の値としては持たない**"),
   };
   if (!mine.length) out.warning = `⚠ **記録に #${ONE} の Task が 1 件も無い**（⚠ 記録を足す前の作業か、⚠ 別の端末で作業した）`;
 

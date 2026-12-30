@@ -1,4 +1,4 @@
-// 静的検査 — ⚠ **合言葉の口（サーバ側）**（`docs/sync-api.md` §2 / `docs/adr/0072`）。
+// 静的検査 — ⚠ **合言葉の口（サーバ側）**（`handoff.js`）。
 //
 // ⚠ **本物の `worker.js` を、⚠ そのまま動かす**（⚠ 字面を写さない。`CLAUDE.md` §3）。
 //   ⚠ **D1 だけを偽にする。**⚠ **外へは 1 本も出ない。**⚠ ブラウザも要らない。
@@ -22,7 +22,7 @@ head("合言葉の口（サーバ）");
 const WORKER = join(ROOT, "worker.js");
 const CORE = join(ROOT, "handoff.js");
 if (!existsSync(WORKER) || !existsSync(CORE)) {
-  bad("worker.js か handoff.js が無い（⚠ `docs/sync-api.md` §6 が、⚠ サーバ側の置き場と決めている）");
+  bad("worker.js か handoff.js が無い（⚠ サーバ側の置き場。入口は worker.js、中身は handoff.js）");
 } else {
 
 // ⚠ **中身は `handoff.js`。**⚠ **`worker.js` は入口だけ**（2026-08-30）。
@@ -68,8 +68,8 @@ const NOW = 1_756_400_000_000;
   const n = W.ALPHABET.length;
   const 通り = BigInt(n) ** BigInt(W.CODE_LENGTH);
   通り === 1_099_511_627_776n
-    ? ok(`合言葉の組み合わせが ADR 0072 の数字と合う（${n} 文字 × ${W.CODE_LENGTH} 桁 ＝ ${通り}）`)
-    : bad(`合言葉の組み合わせが ADR 0072 と違う: ${通り}（ADR は 1,099,511,627,776）`
+    ? ok(`合言葉の組み合わせが、決めた数と合う（${n} 文字 × ${W.CODE_LENGTH} 桁 ＝ ${通り}）`)
+    : bad(`合言葉の組み合わせが、決めた数と違う: ${通り}（決めたのは 1,099,511,627,776）`
         + "。⚠ **ADR の確率の数字が、⚠ そのまま意味を失う**");
 
   // ⚠ **読み違える字を、⚠ 出す側に入れない**（⚠ 打つ側で寄せる）
@@ -84,7 +84,7 @@ const NOW = 1_756_400_000_000;
 }
 
 // ---- ⚠ ② 打たれた字の寄せ方 ----
-// ⚠ **画面が「大文字と小文字は区別しません」と言っている**（`docs/sync-api.md` §2）。
+// ⚠ **画面が「大文字と小文字は区別しません」と言っている**。
 {
   const cases = [
     ["小文字", "k7qm3xvr", "K7QM3XVR"],
@@ -113,7 +113,7 @@ const NOW = 1_756_400_000_000;
     ? ok(`預けると、合言葉と期限と長さが返る（${body.code.length} 文字 ／ ttl_sec=${body.ttl_sec}）`)
     : bad(`預けたときの返しが契約と違う: ${res.status} ${JSON.stringify(body)}`);
 
-  // ⚠ **合言葉そのものを置いていないこと**（`docs/sync-api.md` §3）
+  // ⚠ **合言葉そのものを置いていないこと**
   const stored = [...env.DB.rows.keys()];
   stored.some((k) => k.includes(body.code))
     ? bad("合言葉そのものが D1 に置かれている（⚠ ハッシュを置くと決めてある）")
@@ -191,7 +191,7 @@ const NOW = 1_756_400_000_000;
     && last.headers.get("retry-after"))
     ? ok(`試しすぎたら 429 too_many（⚠ retry_after=${body.retry_after} 秒。⚠ ヘッダにも出す）`)
     : bad(`試行回数を制限していない: ${last.status} ${JSON.stringify(body)}`
-        + "（⚠ **ADR 0072 の確率が、⚠ そのまま意味を失う**）");
+        + "（⚠ **当てられにくさの計算が、⚠ そのまま意味を失う**）");
 
   // ⚠ **形が違うものも数えていること**（⚠ 数えないと、⚠ 形だけ整えて素通りできる）
   const env2 = { DB: fakeDb(), HANDOFF_ATTEMPT_LIMIT: "2" };
@@ -286,7 +286,7 @@ const NOW = 1_756_400_000_000;
 
 // ---- ⚠ ⑩ まだ配信につながっていないことを、⚠ 黙って進めない ----
 // ⚠ **ここを緑にしない。**⚠ **口が在っても、⚠ `wrangler.jsonc` が `main` と D1 を
-//   ⚠ 持たなければ、⚠ 本番では 1 度も動かない**（`docs/sync-api.md` §6: ⚠ 足すのは B）。
+//   ⚠ 持たなければ、⚠ 本番では 1 度も動かない**。
 // ⚠ **落とさない理由**: ⚠ **D1 を作るのは、⚠ アカウントに実体を作る操作。**
 //   ⚠ **できるまでのあいだ、⚠ 検査ごと赤にすると、⚠ 他の作業まで止まる。**
 // ⚠ **黙らせない理由**: ⚠ **「実装した」と「動いている」は別**（`CLAUDE.md` §1）。
