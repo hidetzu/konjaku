@@ -5091,7 +5091,7 @@ for (const [名, viewport, 倍] of [["広い幅", PCな幅, 1], ["狭い幅", SP
 //   見える所で測る: 左は印（狭い幅は「← 地図」）、右は三本線。中身は、器の余白の内側。
 //   幅の正本は brand.css の .page と --page。広くした画面でも一緒に動くことを、--page を替えて見る。
 //   狭い幅の地図だけは、浮かべた箱どうしなので、箱の余白の差（4px）までよしとする。
-for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOYOSU}`], ["保存した場所", "/saved"], ["受け取り", "/take"], ["このサイトについて", "/about"], ["プライバシー", "/privacy"], ["規約", "/terms"]]) CASES.push({
+for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOYOSU}`], ["保存した場所", "/saved"], ["受け取り", "/take"], ["このサイトについて", "/about"], ["プライバシー", "/privacy"], ["規約", "/terms"], ["無い URL", "/nai/fukai"]]) CASES.push({
   name: `上の帯と中身の、左右の端がそろっている: ${面}`, path, origin: NEXT_BASE, viewport: PCな幅,
   setup: (page) => page.addInitScript(() => localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6735, lon: 139.8255, name: "江東区北砂三丁目", value: "旧水部", at: 1 }]))),
   async check(page) {
@@ -8703,5 +8703,28 @@ for (const 幅 of [320, 390]) for (const [どこから, 開く] of [
     await 一覧へ(); await 地図へ戻る("#phoneBack"); await 同じ("★ → 一覧の「← 地図」");
     await 読み物へ(); await 一覧へ(); await 地図へ戻る("#phoneBack"); await 同じ("読み物 → ★ → 一覧の「← 地図」");
     return JSON.parse(前).名乗り;
+  },
+});
+
+// 無い URL を開いたときの画面。深い URL でも絵と行き先が切れず、開いた URL の場所をどこへも送らない。
+//   番号が 404 になるのは Cloudflare の側（wrangler.jsonc）。ここは、手元の配信が同じに返すことまで。
+for (const [名, viewport, 倍] of [["PC", PCな幅, 1], ["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2]]) CASES.push({
+  name: `無い URL を開くと、見つからないことと地図への道が出る: ${名}`,
+  path: "/nai/fukai/tokoro?ll=35.65531,139.79672", origin: NEXT_BASE, viewport,
+  setup: (page) => { page.要求 = []; page.on("request", (r) => page.要求.push(r)); page.on("response", (r) => { if (r.request().isNavigationRequest()) page.番号 ??= r.status(); }); },
+  async check(page) {
+    await page.waitForTimeout(800);
+    await page.evaluate((倍) => { document.documentElement.style.fontSize = `${倍 * 100}%`; }, 倍);
+    must(page.番号 === 404, `番号が ${page.番号}`);
+    must(await page.locator("h1").textContent() === "ページが見つかりません", "見出しが違う");
+    const r = await page.evaluate(() => ({ 絵: [...document.images].every((i) => i.complete && i.naturalWidth > 0),
+      css: getComputedStyle(document.querySelector(".brand")).position, 横: document.documentElement.scrollWidth > innerWidth }));
+    must(r.絵 && r.css === "fixed" && !r.横, `絵か CSS が読めていないか、横にあふれている: ${JSON.stringify(r)}`);
+    for (const q of page.要求.filter((q) => !q.isNavigationRequest())) {
+      must(q.method() === "GET" && new URL(q.url()).origin === NEXT_BASE && !/\/api\/|35\.65/.test(q.url()), `余計なものを送っている: ${q.method()} ${q.url()}`);
+    }
+    const 前 = page.要求.length; must(前 >= 8, `要求が ${前} 本しか無い（この検査が何も見ていない）`);
+    await page.locator(".entry__cta").click(); await page.waitForURL(`${NEXT_BASE}/`);
+    return `404・要求 ${前} 本・地図へ戻れる`;
   },
 });

@@ -386,6 +386,7 @@ head("名乗り");
 // ⚠ **元の見出し（`head("5. OGP")`）は落とした**（⚠ 中身が 2 塊だけになっていた）。
 for (const f of htmlFiles) {
   const s = src[f];
+  if (f === "404.html") continue;   // 無い URL の画面。共有する URL が無い
   const miss = ["og:title", "og:description", "og:url", "og:image", "twitter:card"]
     .filter((k) => !s.includes(`"${k}"`));
   if (miss.length) { bad(`${f}: ${miss.join(", ")} が無い`); continue; }
