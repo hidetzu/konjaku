@@ -107,6 +107,19 @@ export const CASES = [
     return `水 ${明.水} → 暗い画面で ${暗.水}`;
   }),
 
+  // 目次から順に 3 回読む。1 回ずつは待てる長さなら、合わせて 4 秒を超えても待つ
+  件("下地: 電波が弱くて合わせて 4 秒を超えても、進んでいるうちは画像に替えない", (page) => page.route(ベクトル, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 2500));
+    await 返す(r, 地図()).catch(() => {});
+  }), async (page) => {
+    const 始 = Date.now();
+    await page.evaluate(() => { new MutationObserver(() => { if (document.querySelector('[data-layer="base"] img')) globalThis.画像が出た = true; })
+      .observe(document.querySelector('[data-layer="base"]'), { childList: true, subtree: true }); });
+    await 描けた(page);
+    must(!await page.evaluate(() => globalThis.画像が出た), "待つあいだに、画像の地図へ替えた");
+    return `ベクトルのまま（見始めてから ${((Date.now() - 始) / 1000).toFixed(1)} 秒）`;
+  }),
+
   // 読めたうえで「この場所のタイルは無い」（遠い海など）。画像へ戻すと、無いことと読めないことが混ざる
   件("下地: データに無い場所は「読めない」にしない", (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 縮尺: [13] }))),
   async (page) => {

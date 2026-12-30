@@ -11,7 +11,10 @@
   "use strict";
 
   const 置き場 = "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles";
-  const 待つMS = 4000;   // これより返事が来なければ「読めない」。決めた値
+  // 1 回の読みが、これより長くかかれば「読めない」。決めた値。
+  //   目次からタイルまでの 3〜4 回を合わせた時間では切らない。電波が弱くても進んでいるうちは待つ。
+  //   切って画像へ戻すと、もっと多い量を同じ電波で読み直すことになる。
+  const 待つMS = 4000;
   const S = 512;         // 縮尺 z の画像 4 枚（2×2）の広さを、z-1 のタイル 1 枚で描く
 
   // 層の名。描く順は 塗り分け() が持つ
@@ -49,11 +52,7 @@
     },
   };
 
-  const 期限つき = (約束) => {
-    let 止め;
-    return Promise.race([約束, new Promise((_, ng) => { 止め = setTimeout(() => ng(new Error("下地の返事が来ない")), 待つMS); })])
-      .finally(() => clearTimeout(止め));
-  };
+  const そろえる = (px) => Math.round(px * devicePixelRatio) / devicePixelRatio;
 
   function 作る({ 変わった }) {
     const { PMTiles, VectorTile, PbfReader } = g.VTRead;
@@ -162,7 +161,7 @@
     async function 読む(t) {
       const 要る = () => !片づけた && タイル.get(t.鍵) === t;
       try {
-        const r = await 期限つき(pm.getZxy(t.z, t.x, t.y));
+        const r = await pm.getZxy(t.z, t.x, t.y);
         if (!要る()) return;
         // 目次に無いタイル（遠い海など）は「無い」。読めたうえでの答えなので、地の色のまま
         if (r) { 読み解く(t, r.data); 塗り分け(t); 字を置く(); 字を描く(); }
@@ -195,8 +194,9 @@
               タイル.set(鍵, t);
               読む(t);
             }
-            t.el.style.left = `${x * S - left}px`;
-            t.el.style.top = `${y * S - top}px`;
+            // 画面の画素にそろえる。半端な所に置くと、タイルの境に地の色の線が出る
+            t.el.style.left = `${そろえる(x * S - left)}px`;
+            t.el.style.top = `${そろえる(y * S - top)}px`;
           }
         for (const [鍵, t] of タイル) if (!要る.has(鍵)) { t.el.remove(); タイル.delete(鍵); 替わった = true; }
         if (替わった) 字を置く();
