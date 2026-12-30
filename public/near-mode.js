@@ -19,12 +19,13 @@
   // 高さの層・高さの説明   土地の高さの色と、その説明を入れる器
   // 標高(z, x, y)    標高タイル 1 枚（verify.js の loadImage の返り）
   // 高さが変わった()   土地の高さの色が、出たか消えた
+  // markLegend       いま見えている印の名を並べる器（ul）。「近く」を出しているあいだだけ、ここが書く
   // 映す所()         地図の真ん中 { lat, lon } と、映っている { 範囲 }
   // 名が出た(目印たち)  番号の横に名を出している目印。地図の側の同じ名を消すため
   // 境目(lon, lat)   verify.js の border（失敗は null）
   // 選ぶ(目印)       番号が押された。  選んだ(印) 番号の中で、碑か境目の印のほうが近かった
   //                         変わった() 答えの段と帯を描き直してほしいとき
-  function 作る({ 地図, 一覧, 札, 写す, 見える, 避ける, 高さの層, 高さの説明, 標高, 高さが変わった, 映す所, 名が出た, 境目, 選ぶ, 選んだ, 変わった }) {
+  function 作る({ 地図, 一覧, markLegend, 札, 写す, 見える, 避ける, 高さの層, 高さの説明, 標高, 高さが変わった, 映す所, 名が出た, 境目, 選ぶ, 選んだ, 変わった }) {
     const N = g.KonjakuNear, D = g.KonjakuWalk, 字 = g.KonjakuNearbyWords;
     const 印 = g.createNearMarks(地図, { label: 字.散歩道の字.目印たち, onSelect: (目印, 点) => {
       const 近いの = 点 && g.KonjakuTap.何を押したか(点, 印.印たち());
@@ -107,6 +108,25 @@
       高さ.出す(r?.state === D.OK ? r.walk.id : null, 範囲);
     }
 
+    // いま見えている印だけを、種類ごとに 1 行で。板や検索欄の裏の印は、数えない。
+    const kindLabels = [["monument", 字.近くの字.碑], ["border", 字.近くの字.境目], ["stop", 字.散歩道の字.目印たち]];
+    const defaultLabel = markLegend.getAttribute("aria-label");   // 色の説明のときの名
+    let shownKey = null;
+    function drawMarkLegend() {
+      if (!出ている) { if (shownKey !== null) markLegend.setAttribute("aria-label", defaultLabel); shownKey = null; return; }
+      const { 上, 下 } = 見える(), visibleKinds = new Set(印.印たち().filter((s) => s.y >= 上 && s.y <= 下).map((s) => s.種類));
+      const shown = kindLabels.filter(([kind]) => visibleKinds.has(kind)), key = shown.join();
+      if (key === shownKey) return;   // 地図を引くたびに呼ばれる
+      shownKey = key;
+      markLegend.setAttribute("aria-label", 字.近くの字.見出し);
+      markLegend.replaceChildren(...shown.map(([kind, label]) => {
+        const li = document.createElement("li"), s = document.createElement("span");
+        s.textContent = label;
+        li.append(g.createNearMarkSample(kind), s);
+        return li;
+      }));
+    }
+
     // 地図を動かすたびに呼ばれる。印の場所と、札だけを合わせる。
     function 描く() {
       const r = 出ている && 所 ? 道の() : null;
@@ -114,6 +134,7 @@
       if (札.textContent !== 順番) 札.textContent = 順番;
       札.hidden = !順番;
       名が出た(印.update(r && D.印(r, N.並べる(近い()), 写す, 写す(所.lat, 所.lon), 避ける())));
+      drawMarkLegend();
       高さを描く();
     }
 

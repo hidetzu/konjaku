@@ -519,6 +519,7 @@
     const 断り = 欠け && !(!(狭い && 高さ === "map") && 欠け === "全部" && 明治期を読めない) ? `<li class="legend__miss">${esc(KonjakuAnswer.明治期の欠け(欠け === "一部"))}</li>` : "";
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
+    if (見る === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
     if (!seen.size) { legendEl.innerHTML = 断り; return; }
     // ⚠ **いちばん狭い幅では 2 種まで**（2026-09-06。Owner 判断。⚠ 絵を並べて決めた）。
     //   ⚠ **3 種だと凡例が 2 段になり、⚠ 板が画面の 47%・見える地図が 177px まで落ちる。**
@@ -629,6 +630,7 @@
     if (m !== "photo" && era) setEra(null);
     if (m === "photo" && 高さ === "more") 高さを替える("hint");   // 写真は、年代の帯だけ。上げる説明は無い
     数えを消す();   // 凡例に、前の見かたの色を残さない
+    legendEl.replaceChildren();
     近く.出す(m === "near"); showWaterLayer();
     drawAnswer(); drawLegend(); 写真を合わせる(); 帯へ伝える();
     // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
@@ -682,7 +684,7 @@
   const 帯へ伝える = () => bar.伝える({ ...見かた, near: 未着 ? { state: KonjakuModes.PENDING } : 近く.状態() });
   // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const 近く = KonjakuNearLate.作る({
-    地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"),
+    地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"), markLegend: legendEl,
     高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => { showWaterLayer(); 出典を言う(); },
     映す所: () => ({ lat: px2lat(cy), lon: px2lon(cx), 範囲: { ...画面, z: Z } }),
     写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
