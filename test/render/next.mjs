@@ -4172,7 +4172,7 @@ for (const [名, する, 要る] of [
     headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }), { state: "absent", hasMap: true, 成り立ち: "ok" }],
   ["地形を読めない", (r) => r.abort(), { state: "unreachable", hasMap: undefined, 成り立ち: "unreachable" }],
 ]) CASES.push({
-  name: `${名}ときも、写真と明治期を調べる（答えの字は前と同じ）`,
+  name: `${名}ときも、写真と明治期を調べる（区分が無ければ、明治期の答えを見出しに出す）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: async (page) => {
     page.写真 = new Set();
@@ -4180,7 +4180,7 @@ for (const [名, する, 要る] of [
     await page.route("**/*.geojson", する);
   },
   async check(page) {
-    await 待つ(page, () => /調べられません|分類できていません/.test(document.getElementById("gloss").textContent), "地形が出ないと言うこと");
+    await 待つ(page, () => /調べられません|でした$/.test(document.getElementById("gloss").textContent), "地形が無くても答えが出ること");
     // 画面が自分で調べた分。下で同じ口を呼ぶ前に数える
     for (let i = 0; i < 40 && page.写真.size < 7; i++) await page.waitForTimeout(100);
     must(page.写真.size === 7, `写真を ${page.写真.size} 年代しか調べていない`);
@@ -4193,7 +4193,7 @@ for (const [名, する, 要る] of [
     });
     for (const k of Object.keys(要る)) must(r[k] === 要る[k], `${k} が ${r[k]}（${要る[k]} のはず）`);
     must(r.明治期 === "ok" && r.写真 === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
-    must(r.字 === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "いま、この場所を調べられません") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
+    must((r.state === "absent" ? /^ここは .+ でした$/.test(r.字) : r.字 === "いま、この場所を調べられません") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
     must(r.断り === (r.state === "absent" ? "" : "少し待って、もう一度お試しください"), `読めないときと無いときで、次にすることが違う: 「${r.断り}」`);
     return `成り立ち ${r.成り立ち}・明治期 ok・写真 ok・写真 7 年代を調べた`;
   },

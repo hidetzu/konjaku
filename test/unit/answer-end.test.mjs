@@ -28,3 +28,13 @@ test("明治期の答えの 読めない は、凡例の断りと同じ字を見
     assert.equal(!!r.読めない, r.head === A.明治期の欠け(false), r.head);
   }
 });
+
+test("地形の区分が無い所の見出しは、明治期の区分。言い切れないときは、地形が無いと言う", () => {
+  const none = A.MAP.地形が無い, unread = A.MAP.読めない;
+  const found = A.linesWithoutTerrain(none, { kind: "area", value: "田" });
+  assert.deepEqual([found.head, found.sub, found.断り, found.label], ["ここは 田 でした", "", none, A.SOURCE.meiji]);
+  for (const meiji of 明治期.filter((m) => m?.kind !== "area")) {
+    assert.equal(A.linesWithoutTerrain(none, meiji).head, none);
+    assert.equal(A.linesWithoutTerrain(unread, meiji).head, unread);
+  }
+});

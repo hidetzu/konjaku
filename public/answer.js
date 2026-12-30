@@ -211,6 +211,13 @@
              出した: [] };
   };
 
+  // いまの地形を言えない所の答え。reason は MAP.地形が無い か MAP.読めない。
+  //   見出しは、明治期の地図の区分。それも無ければ、なぜ言えないか。地形の区分が無いことは、見出しにしないときも下で言う。
+  const linesWithoutTerrain = (reason, meiji) =>
+    reason === MAP.地形が無い && meiji?.kind === "area" && meiji.value
+      ? { ...lines({ terrain: null, meiji }), 断り: reason }
+      : { label: "", head: reason, sub: "", 断り: "" };
+
   // 国土地理院の区分名の名乗り。説明を大きく出したときに、下に小さく添える。
   const landTerm = (terrain) => `国土地理院の区分：${terrain}`;
 
@@ -507,6 +514,6 @@
   //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-  g.KonjakuAnswer = { withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+  g.KonjakuAnswer = { linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
