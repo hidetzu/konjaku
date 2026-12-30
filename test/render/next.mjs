@@ -6432,6 +6432,8 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
           横並び: 絵.length === 2
             && Math.abs(絵[0].getBoundingClientRect().top - 絵[1].getBoundingClientRect().top) < 2,
           断りが見える: !!断り && 断り.checkVisibility(),
+          断り: (() => { const q = 断り.getBoundingClientRect(), 道 = document.querySelector(".entry__cta").getBoundingClientRect();
+            return { 先: q.top < 道.top, 字: parseFloat(getComputedStyle(断り).fontSize), 本文: parseFloat(getComputedStyle(document.querySelector(".entry > .about__p")).fontSize) }; })(),
           画面: innerHeight,
           道の上: (() => { const a = document.querySelector(".entry__cta");
             return a ? Math.round(a.getBoundingClientRect().top + scrollY) : null; })(),
@@ -6455,6 +6457,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
       must(r.道の上 < r.画面,
         `地図へ行く道が最初の画面から出ている（上端 y${r.道の上} ／ 画面 ${r.画面}px）`);
       must(r.断りが見える, "出典と加工の断りが見えていない");
+      must(r.断り.先 === 広い && r.断り.字 < r.断り.本文, `断りの場所か字の大きさが違う（広い幅は絵のすぐ下、狭い幅は道の下。字は本文より小さい）: ${JSON.stringify(r.断り)}`);
       must(r.言えないことがある, "「言えないこと」の節が消えている");
       must(!r.横あふれ, "/about が横にあふれている");
       // ⚠ **読み物のまま。**⚠ **外へ 1 本も出さない**（⚠ これが作り置きにした理由）。

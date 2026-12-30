@@ -60,6 +60,14 @@
 .entry__cta:hover{opacity:.9}
 .entry__cta:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
+/* 出典の断りは、絵のすぐ下。狭い幅だけは、地図へ行く道を最初の画面に残すため、道を先に出す。 */
+.entry__cta + .about__p{margin-top:var(--gap-block)}
+@media (max-width:699.98px){
+  .entry{display:flex; flex-direction:column}
+  .entry > .about__figSrc{order:1}
+  .entry > .about__p{order:2}
+}
+
 .about__sec{margin:0 0 var(--gap-block);
   padding-top:var(--gap-block); border-top:1px solid var(--line)}
 .about__h2{margin:0 0 var(--gap-row); font-size:var(--text-body); color:var(--ink)}
@@ -154,8 +162,8 @@ summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
 .about__sumItem:last-child{margin-bottom:0}
 
 /* 添え書き。言えないことは、ここで理由と一緒に書く。 */
-.about__note{margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.8; color:var(--ink-3)}
-.about__note a{color:var(--action)}
+.about__note,.about__figSrc{margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.8; color:var(--ink-3)}
+.about__note a,.about__figSrc a{color:var(--action)}
 
 .about__ver{margin:var(--gap-block) 0 0; font-size:var(--text-xs); color:var(--ink-3)}
 
