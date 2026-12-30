@@ -103,10 +103,15 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     // 言葉は answer.js / words.js から借りる。ここで書かない（domain.md）
     // ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと top.js の 2 か所にあった）
     const meiji = await 明治期の約束;
-    const { label, head, sub, 断り } =
+    const { label, head, sub, 断り, 結び = "" } =
       KonjakuAnswer.lines({ terrain: t.value, meiji, 広い区分: !t.fine });
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
-    glossEl.textContent = head;
+    glossEl.replaceChildren(head.slice(0, head.length - 結び.length));
+    if (結び) {   // 「でした」の途中で折らない（地図の答えと同じ）
+      const b = document.createElement("span");
+      b.className = "ans__end"; b.textContent = 結び;
+      glossEl.append(b);
+    }
     glossSubEl.textContent = sub; glossSubEl.hidden = !sub;
     // 答えの限界。字は answer.js が持つ（ここでは書かない）。
     glossNoteEl.textContent = 断り; glossNoteEl.hidden = !断り;
