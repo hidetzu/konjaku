@@ -5,10 +5,10 @@
 html{overflow-anchor:none}
 .list{max-width:38rem; margin:0 auto;
   padding:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) var(--pad-md)
-          calc(var(--tabs-h) + 2rem + env(safe-area-inset-bottom))}
+          calc(2rem + env(safe-area-inset-bottom))}
 @media (min-width:700px){
   .list{padding:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) var(--pad-md)
-          calc(var(--tabs-h) + 4rem + env(safe-area-inset-bottom))}
+          calc(4rem + env(safe-area-inset-bottom))}
 }
 
 /* 地図へ戻る道。深掘りと同じ見た目。字と挙動は back.js が持つ。 */
@@ -85,11 +85,11 @@ html{overflow-anchor:none}
 .code{
   position:fixed; left:0; right:0; margin-inline:auto; box-sizing:border-box;
   width:min(100% - var(--pad-sm) * 2, 38rem);
-  bottom:calc(var(--pad-sm) + var(--tabs-h) + env(safe-area-inset-bottom));
+  bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom));
   z-index:41; padding:var(--pad-md);
   background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
   box-shadow:0 -2px 16px color-mix(in srgb, var(--shadow) 12%, transparent);
-  max-height:calc(100% - var(--tap) - var(--tabs-h) - var(--pad-sm) * 3
+  max-height:calc(100% - var(--tap) - var(--pad-sm) * 3
                   - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y:auto; overscroll-behavior:contain;
 }

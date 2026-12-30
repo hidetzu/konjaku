@@ -152,7 +152,7 @@
     if (目印 && !目印.hidden) scrollBy(0, 目印.getBoundingClientRect().top - 前の位置);
     // 選んでいたものが消えたら、近くの行へ移す。1 件も無ければ、地図へ戻る道へ。
     if (焦点 && 焦点 !== document.body && (!焦点.isConnected || 焦点.closest("[hidden]")))
-      (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? $("back")).focus({ preventScroll: true });
+      (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? [$("phoneBack"), $("back")].find((el) => el.checkVisibility())).focus({ preventScroll: true });
     return r.ok;
   }
   合わせる();

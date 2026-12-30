@@ -958,6 +958,7 @@
     if (!r.list) { storeOk = false; return "読めない"; }
     if (!r.ok) return "書けない";
     saved = r.list;
+    KonjakuStar.描く();   // 上の帯の件数
     return "ok";
   }
 
