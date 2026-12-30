@@ -2,7 +2,7 @@
 //
 // 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、border の返りを差し替える。
 import { crc32, deflateSync } from "node:zlib";
-import { NEXT_BASE, must } from "./lib.mjs";
+import { NEXT_BASE, must, watchTime, passTime } from "./lib.mjs";
 import { 地図, 返す, タイル } from "./basemap-fake.mjs";
 
 export const CASES = [];
@@ -16,11 +16,15 @@ const 答え待ち = (page) => 待つ(page, () => { const t = document.getElemen
 const 席 = (page) => page.evaluate(() => [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join());
 const 近くへ = (page) => page.locator('#modes [data-mode="near"]').click();
 // 現在地のボタンで、その場所へ動かす。URL の ll は使わない
-const 動かす = async (page, 名) => {
+const moveTo = async (page, 名) => {
   await page.evaluate(([la, lo]) => { Object.defineProperty(navigator, "geolocation", { configurable: true,
     value: { getCurrentPosition: (ok) => ok({ coords: { latitude: la, longitude: lo } }) } }); }, 所[名]);
-  await page.click("#here"); await page.waitForTimeout(300); await 答え待ち(page);
+  await page.click("#here");
+  // 「くわしく」の行き先は、その場所の答えが届いたときに替わる。前の場所の答えを、読み違えない
+  await 待つ(page, ([la, lo]) => { const ll = new URL(document.getElementById("deepLink").href).searchParams.get("ll")?.split(","); return ll && Math.abs(ll[0] - la) < .0001 && Math.abs(ll[1] - lo) < .0001; }, `${名}へ動く`, 所[名]);
 };
+// 席の並びが変わってから 300 ミリ秒は、帯が押しを受けない（mode-bar.js）。それが過ぎるまで待つ
+const 動かす = async (page, 名) => { await moveTo(page, 名); await 答え待ち(page); await (page.flying ? passTime(page, 320) : page.waitForTimeout(320)); };
 // 無い、のとき evidence の unread が 0。読めなければ null
 const 境目を渡す = (page, v) => page.evaluate((v) => {
   Konjaku.border = async (lon, lat) => (v === "無い" ? { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } }
@@ -34,20 +38,20 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   番: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).length, 状: [...document.querySelectorAll(".near-list__status")].map((e) => e.textContent), 口: document.querySelectorAll(".near-list__retry").length }));
 
 足す("地図をどこへ動かしても、このサイトへ頼むものは同じで、碑の束と散歩道は 1 回ずつ", null, async (page, reqs) => {
-  await 答え待ち(page); await page.waitForTimeout(2500);
+  await 答え待ち(page); await passTime(page, 2500);
   const 初め = 自分の(reqs);
   must(初め.filter((p) => p === 束).length === 1 && 初め.filter((p) => p === 道).length === 1, `「近く」を押す前に、束と散歩道を 1 回ずつ読んでいない: ${初め.filter((p) => p.startsWith("/data/"))}`);
   for (const 名 of ["富岡", "金沢", "帯広", "山"]) {
     await 動かす(page, 名);
-    if (await page.locator('#modes [data-mode="near"]').isVisible()) { await 近くへ(page); await page.waitForTimeout(500); }
-    await page.waitForTimeout(1200);
+    if (await page.locator('#modes [data-mode="near"]').isVisible()) { await 近くへ(page); await passTime(page, 500); must((await 見る(page)).見 === "near", `${名}で「近く」を押しても、替わらない（この検査が何も見ていない）`); }
+    await passTime(page, 1200);
     const 後 = 自分の(reqs).slice(初め.length);
     must(!後.length, `${名}へ動かしたら、このサイトへ頼んだ: ${後}`);
   }
   const 全 = 自分の(reqs);
   must(!全.some((p) => /\d+\/\d+\.json|tiles\.json|[?&]ll=/.test(p)), `地方の番号か座標が、このサイトへの要求に出ている: ${全}`);
   return `4 か所へ動かして、増えた要求 0（初めに ${初め.length}）`;
-});
+}, { setup: watchTime });
 
 足す("碑の束は、最初の答えより先に頼まない。答えが読めない場所でも、同じように頼む", null, async (page, reqs) => {
   for (let i = 0; i < 50 && !page.待ち.length; i++) await page.waitForTimeout(100);
@@ -557,15 +561,20 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     const r = await 見る(page);
     must(page.待ち.length === 11, `部品を止められていない（この検査が何も見ていない）: ${page.待ち.length}`);
     must(r.見 === "near" && r.頭 === "この場所を調べています" && !/ありません/.test(r.一行), `押したことが消えたか、待つあいだの字が違う: ${JSON.stringify(r)}`);
-    await page.waitForTimeout(2600);
+    await page.clock.runFor(2600);   // 席を外すかを決めるのは 2 秒後
     must((await 席(page)).includes("near"), "部品を待つあいだに、「近く」の席を外した");
-    await 動かす(page, "豊洲"); await 動かす(page, "富岡");
+    // 待つ上限（8 秒）を過ぎるまでは待ち、過ぎたら読めなかったと言う。そのあとで届いても、組む
+    await moveTo(page, "豊洲");
+    must((await 見る(page)).頭 === "この場所を調べています", `部品を待つのを、早くやめた: ${(await 見る(page)).頭}`);
+    await page.clock.runFor(5400);
+    must((await 見る(page)).頭 === "災害の碑を、うまく読み込めませんでした", `待つ上限を過ぎても、読めなかったと言わない: ${(await 見る(page)).頭}`);
+    await 動かす(page, "富岡");
     must(!自分の(reqs).some((p) => p === 束 || p === 道), "部品が届く前に、束か散歩道を頼んでいる");
     await 放す(page); await 番号が出る(page);
     must((await 見る(page)).頭 === 答え.頭, `届いたあと、目印の場所の答えが違う: ${JSON.stringify(await 見る(page))}`);
     must(自分の(reqs).filter((p) => p === 束).length === 1, "束を 1 回だけ読んでいない");
     return 答え.頭;
-  }, { setup: 止める });
+  }, { setup: async (page) => { await page.clock.install(); await 止める(page); } });
 
   足す("部品は、最初の答えより先に頼まない", null, async (page, reqs) => {
     for (let i = 0; i < 50 && !page.待ち.length; i++) await page.waitForTimeout(100);
