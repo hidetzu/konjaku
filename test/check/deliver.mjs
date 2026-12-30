@@ -589,8 +589,11 @@ head("8. CI の固定");
   //   ⚠ わざと 1 件落としてみたら、⚠ **この検査は緑のままだった。**
   // ⚠ **だから、⚠ ケースの一覧そのものと突き合わせる**（⚠ 走者を通さない道）。
   //   ⚠ **掟 §3 は「2 つ持つなら機械で突き合わせろ」。**⚠ これがその突き合わせ。
-  const { CASES: NEXT } = await import(pathToFileURL(join(ROOT, "test/render/next.mjs")).href);
-  const declared = NEXT.length;
+  //   ケースを持つファイルは、実際に歩いて集める（一覧を書き写すと、足したときに数え漏らす）。
+  const { readdirSync: rdC } = await import("node:fs");
+  let declared = 0;
+  for (const f of rdC(join(ROOT, "test/render")).filter((x) => x.endsWith(".mjs")))
+    declared += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
   if (seen !== declared) {
     bad3.push(`走者が回すのは ${seen} 件だが、⚠ 書いてあるのは ${declared} 件`);
   }
