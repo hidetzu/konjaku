@@ -701,6 +701,43 @@ head("8. CI の固定");
     : ok("実描画を回す先を決める口は、CI と同じ書き方でも、引数の順を変えても同じ答えを返す");
 }
 
+// ── CI の計画を全部足すと、書いてあるケースの全部になるか ──────────────
+// 門番（check.yml の「実描画」）は、計画に載ったものしか知らない。計画から 1 本抜けても緑になる。
+//   だから、CI が使う口から計画を取り、走者に数えさせて、足す。
+{
+  const scope = join(ROOT, "test/render-scope.mjs"), runner = join(ROOT, "test/render.mjs");
+  const run = (file, args) => execFileSync(process.execPath, [file, ...args], { encoding: "utf8" }).trim();
+  const { CASES } = await import(pathToFileURL(join(ROOT, "test/render/next.mjs")).href);
+  const 違い = [];
+  let 本数 = 0;
+  for (const [どこ, args] of [["main 向け", ["--all"]], ["PR 向け", ["--files=public/top.js"]]]) {
+    const 計画 = JSON.parse(run(scope, ["--json", ...args]));
+    本数 = 計画.length;
+    let 合計 = 0;
+    const 口 = new Map();
+    for (const p of 計画) {
+      const n = Number(run(runner, ["--count", `--suite=${p.suite}`, `--group=${p.group}`,
+        ...(p.shard ? [`--shard=${p.shard}`] : [])]).split(/\s+/).pop());
+      if (!n) 違い.push(`${どこ}: ${p.name} が 0 件`);
+      合計 += n;
+      const k = `${p.suite}/${p.group}`;
+      口.set(k, [...(口.get(k) ?? []), p.shard || "1/1"]);
+    }
+    // 件数が合っていても、同じ番号が 2 本あれば、ほかの番号が抜けている
+    for (const [k, v] of 口) {
+      const 全部で = Number(v[0].split("/")[1]);
+      const 要る = Array.from({ length: 全部で }, (_, i) => `${i + 1}/${全部で}`);
+      if ([...v].sort().join() !== 要る.sort().join()) 違い.push(`${どこ}: ${k} の分け方が ${v.join("、")}`);
+    }
+    if (合計 !== CASES.length) 違い.push(`${どこ}: 計画を足すと ${合計} 件、書いてあるのは ${CASES.length} 件`);
+    for (const k of ["name", "id"])
+      if (new Set(計画.map((p) => p[k])).size !== 計画.length) 違い.push(`${どこ}: ${k} が重なっている`);
+  }
+  違い.length
+    ? bad(`CI の実描画の計画に、抜けか重なりがある: ${違い.join(" ／ ")}`)
+    : ok(`CI の実描画の計画（${本数} 本）を足すと、書いてあるケースの全部になる`);
+}
+
 // ── ⚠ 「実描画が読まない」という主張を、⚠ 実物の import と突き合わせる ──
 // ⚠ **2026-08-24 に踏んだ。**⚠ hidetzu/konjaku#232 で `check.mjs` を 11 本へ割ったとき、
 //   ⚠ **`NO_RENDER` が `test/check.mjs` だけを挙げたままだった。**
