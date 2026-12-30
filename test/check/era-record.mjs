@@ -42,7 +42,7 @@ const 豊洲 = [139.7967, 35.6553], 浦安 = [139.902, 35.654], 金沢 = [136.66
       if (!年[i].length) { if (v !== null) 欠け.push(`${名} ${era.label}: 記録が無いのに何か出す`); return; }
       if (v?.見出し !== `${era.label} 年ごろの、${地域}の公式の記録`) 欠け.push(`${名} ${era.label}: 見出し「${v?.見出し}」`);
       if (!v?.断り[0]?.startsWith("この地点の記録ではありません")) 欠け.push(`${名} ${era.label}: 断りが先に無い`);
-      if (!v?.断り[1]?.includes("いつ陸になったかは、この資料からは分かりません")) 欠け.push(`${名} ${era.label}: いつ陸になったか分からないと言っていない`);
+      if (v?.断り[1] !== "いつ陸になったかは、この資料では分かりません") 欠け.push(`${名} ${era.label}: いつ陸になったか分からないと言っていない`);
       if (!v?.出典?.url.startsWith("https://")) 欠け.push(`${名} ${era.label}: 出典が無い`);
       if (v?.知らせ || v?.項目.length !== 年[i].length) 欠け.push(`${名} ${era.label}: 記録の数か知らせが合わない`);
       // 原典の字のまま
@@ -65,13 +65,13 @@ const 豊洲 = [139.7967, 35.6553], 浦安 = [139.902, 35.654], 金沢 = [136.66
   // 年を持たない写真では、何も言わない
   for (const era of [null, undefined, {}, { label: "現在" }, { label: "1950–45" }])
     if (W.記録(R.選ぶ(読めた, ...豊洲, era)) !== null) 欠け.push(`年の無い写真で何か出す: ${JSON.stringify(era)}`);
-  // 途中は黙り、読めなかったときは「分かっていない」と言う
+  // 途中は黙り、読めなかったときは、黙らずそう言う
   const e = 年代[1];
   if (W.記録(R.選ぶ(undefined, ...豊洲, e)) !== null || R.選ぶ(undefined, ...豊洲, e).state !== "pending") 欠け.push("途中の扱い");
   for (const [名, got] of Object.entries({ 失敗: null, 読めない: { state: "unreachable" }, 形が違う: { state: "ok", data: {} },
     記録の形が違う: { state: "ok", data: { areas: [{ ...DATA.areas[0], records: null }] } } })) {
     const r = R.選ぶ(got, ...豊洲, e), v = W.記録(r);
-    if (r.state !== "unreachable" || !v?.知らせ.startsWith("うまく読み込めませんでした。") || !v.知らせ.includes("分かっていません") || !v.調べ直す) 欠け.push(`${名}: ${r.state}`);
+    if (r.state !== "unreachable" || v?.知らせ !== "うまく読み込めませんでした" || !v.調べ直す) 欠け.push(`${名}: ${r.state}`);
   }
   const 前 = JSON.stringify(DATA);
   R.選ぶ(読めた, ...豊洲, e);

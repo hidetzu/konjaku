@@ -196,7 +196,7 @@ body{
    狭い幅では、押せるものを先に通す。「いまいる場所」は説明で、押せない。
    実際に踏んだ（2026-08-29）: 320px で「いまいる場所」が 1 文字ずつ縦に潰れ、
    見出しの行が 3 段になった（板 295px → 357px）。 */
-.kick__l{display:flex; align-items:center; gap:.375rem; min-width:0}
+.kick__l{display:flex; align-items:center; gap:.375rem; min-width:.75rem}   /* 点の幅は残す（隣のボタンと重ねない） */
 .kick__l > span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
 /* 断りの行。名乗りの下に置き、折り返す（切らない）。
@@ -216,15 +216,15 @@ body{
 
    年代は送らない（2026-08-29 に決めた）。送るのは場所だけ。 */
 .share{
-  /* 押したあとに字が変わる（「リンクを写しました」）。的の幅が動くと、
-     狭い幅で見出しの行が崩れる。縮められるようにして、字のほうを詰める。 */
-  flex:0 1 auto; min-width:0; min-height:var(--tap); padding:0 .75rem;
+  /* 押したあとに字が変わる（「写しました」）。的の幅が動くと、
+     狭い幅で見出しの行が崩れる。縮められるようにして、入らない字は折り返す（切らない）。 */
+  flex:0 1 auto; min-height:var(--tap); padding:0 .75rem;
   display:flex; align-items:center; gap:.375rem;
   border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
   font:inherit; font-size:var(--text-xs); font-weight:700; color:var(--action); cursor:pointer;
 }
 .share[hidden]{display:none}
-.share > span:last-child{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.share > span:last-child{min-width:2em; line-height:1.4; text-align:left}   /* 「送る」の 2 字は、折り返さない */
 .share:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 /* 保存。

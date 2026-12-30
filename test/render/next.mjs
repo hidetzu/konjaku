@@ -454,8 +454,7 @@ CASES.push(
       });
       // ⚠ **黙ってはいけない。**⚠ 黙ると、⚠ その地域の資料が無い場所と見分けられない
       must(r.出る, "周辺の資料を読めないのに、行ごと黙っている（⚠ 資料が無い場所と見分けられない）");
-      must(/読み込めませんでした/.test(r.字), `読めなかったことを言っていない: ${r.字}`);
-      must(/分かっていません/.test(r.字), `在るかどうかが分からない、と言っていない: ${r.字}`);
+      must(r.字 === "うまく読み込めませんでした", `読めなかったことを言っていない: ${r.字}`);
       // ⚠ **「無い」と言わない**（掟 §1）
       must(!/ありません$|記録はありません|無いです/.test(r.字), `読めなかったのに「無い」と言っている: ${r.字}`);
       // ⚠ **読めていないのに出典を名乗らない**（⚠ どの資料かも分かっていない）
@@ -595,8 +594,8 @@ CASES.push(
 //   ⚠ **実際に踏んでいる**（2026-08-29。⚠ 周辺の資料を読めなくしても、
 //   ⚠ 画面は資料が無い場所とまったく同じだった）。
 for (const [名, path, 塞ぐ, sel, ms, 言う] of [
-  ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", 3000, /うまく読み込めませんでした。.*分かっていません/],
-  ["地域の公式の記録", `/deep?${TOYOSU}`, "**/data/area-record.json", "#yearsMiss", 3000, /^地域の公式の記録を、うまく読み込めませんでした$/],
+  ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", 3000, /^災害の碑を、うまく読み込めませんでした$/],
+  ["地域の記録", `/deep?${TOYOSU}`, "**/data/area-record.json", "#yearsMiss", 3000, /^地域の記録を、うまく読み込めませんでした$/],
 ]) {
   CASES.push({
     name: `${名}を読めないとき、⚠ 「無い」と言わない`,
@@ -606,7 +605,7 @@ for (const [名, path, 塞ぐ, sel, ms, 言う] of [
       // ⚠ **器ではなく、⚠ 結果の字を待つ**（`CLAUDE.md` §9）
       await page.waitForFunction((s) => {
         const e = document.querySelector(s);
-        return e && !e.hidden && e.innerText.trim().length > 20;
+        return e && !e.hidden && e.innerText.trim();
       }, sel, { timeout: 30000 })
         .catch(() => { throw new Error(`${sel} の字が出ないまま 30 秒たった`); });
       await page.waitForTimeout(ms);
@@ -1327,6 +1326,50 @@ CASES.push({
   },
 });
 
+// 受け取ったあとの 1 行。足した数と、もう在った数を言い、狭い幅と大きい字でも切らない。
+for (const [足, 同, 字] of [[2, 3, "2 件を足しました。3 件は、もう保存してありました。"], [0, 3, "3 件とも、もう保存してありました。"]])
+  for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
+    name: `受け取ったあとの 1 行が、切れずに読める（足した ${足}・在った ${同}・${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+    path: `/saved?added=${足}&same=${同}`, origin: NEXT_BASE, viewport: { width: 幅, height: 740 },
+    async check(page) {
+      if (倍 > 1) await page.addStyleTag({ content: `:root{font-size:${16 * 倍}px}` });
+      await 待つ(page, () => document.getElementById("listSaid").checkVisibility(), "何件足したかの 1 行");
+      const r = await page.evaluate(() => { const e = document.getElementById("listSaid"), 箱 = e.getBoundingClientRect();
+        return { 字: e.textContent, 欠け: Math.max(e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight), 左: 箱.left, 右: 箱.right,
+          横: document.documentElement.scrollWidth - innerWidth }; });
+      must(r.字 === 字, `字が違う: ${r.字}`);
+      must(r.欠け <= 1 && r.左 >= 0 && r.右 <= 幅 && r.横 <= 0, `字が切れたか、はみ出した: ${JSON.stringify(r)}`);
+      return `「${r.字}」`;
+    },
+  });
+
+// 「送る」で写せなかったときの字は長い。狭い幅と、大きい字でも切らない（切れると、写せたのかが分からない）。
+for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
+  name: `「送る」で写せなかったと言う字が、切れず、はみ出さない（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 幅, height: 740 },
+  setup: (page) => page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("写せない（わざと）"); } }, configurable: true });
+  }),
+  async check(page) {
+    if (倍 > 1) await page.addStyleTag({ content: `:root{font-size:${16 * 倍}px}` });
+    await waitAnswer(page);
+    await ひらく(page);
+    const 段 = () => page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("shareText")); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    must(await 段() === 1, "押す前の「送る」が、1 行に収まっていない");
+    await page.locator("#share").click();
+    await 待つ(page, () => document.getElementById("shareText").textContent === KonjakuAnswer.COPY.だめ, "写せなかったと言う");
+    const r = await page.evaluate(() => {
+      const t = document.getElementById("shareText"), b = document.getElementById("share"), 箱 = b.getBoundingClientRect();
+      const 閉 = document.getElementById("close").getBoundingClientRect();
+      return { 欠け: Math.max(t.scrollWidth - t.clientWidth, t.scrollHeight - t.clientHeight, b.scrollWidth - b.clientWidth), 左: 箱.left, 右: 箱.right, 高: 箱.height,
+        重なり: Math.max(閉.width ? 箱.right - 閉.left : 0, document.querySelector(".kick .dot").getBoundingClientRect().right - 箱.left), 横: document.documentElement.scrollWidth - innerWidth };
+    });
+    must(r.欠け <= 1 && r.左 >= 0 && r.右 <= 幅 && r.高 >= 44 && r.重なり <= 1 && r.横 <= 0, `字が切れたか、はみ出した: ${JSON.stringify(r)}`);
+    return `幅 ${Math.round(r.右 - r.左)}・高さ ${Math.round(r.高)}・${await 段()} 行`;
+  },
+});
+
 CASES.push({
   // ⚠ **場所のリンクも、⚠ 共有シートへ URL だけを渡す**（2026-10-10 に足した）。
   //   ⚠ **手渡し（`/saved` → `/take#…`）には、⚠ 同じ主張の検査が既にある**
@@ -1629,11 +1672,11 @@ CASES.push(
       must(r.割合.length > 0, "一帯の割合が出ていない");
       // ⚠ **分母（範囲の広さと、⚠ 数えた画素）が必ず在る**
       must(/km/.test(r.分母), `分母に範囲の広さが無い: ${r.分母}`);
-      must(/画素を数えた/.test(r.分母), `分母に数えた画素が無い: ${r.分母}`);
+      must(/で数えた [\d,]+ 画素の割合/.test(r.分母), `分母に数えた画素が無い: ${r.分母}`);
       // ⚠ **0% に丸まるものを出さない**（⚠ 「在るのに 0」に見える）
       must(!r.割合.some((t) => t.startsWith("0%")), `0% の行が出ている: ${r.割合.join(" / ")}`);
       // ⚠ **出していないものが在るなら、⚠ 何件かを言う**
-      must(!/満たない区分が\s*0/.test(r.分母), `0 件を「出していない」と言っている: ${r.分母}`);
+      must(!/未満の\s*0 区分/.test(r.分母), `0 件を「出していない」と言っている: ${r.分母}`);
       return `${r.割合.join(" / ")}・分母 ${r.分母.length} 字`;
     },
   },
@@ -1693,8 +1736,7 @@ CASES.push(
       must(r.値, `標高の値が出ていない: ${r.字}`);
       must(/m$/.test(r.値), `単位が無い: ${r.値}`);
       // ⚠ **1 点の値だと、⚠ 必ず言う**（⚠ 面の話と混ぜない）
-      must(/1 点の値/.test(r.字), `1 点の値だと言っていない: ${r.字}`);
-      must(/まわりの高さではありません/.test(r.字), `まわりの高さでないと言っていない: ${r.字}`);
+      must(/この 1 点だけの値/.test(r.字), `1 点の値だと言っていない: ${r.字}`);
       // ⚠ **どこから読んだかを名乗る**
       must(/メッシュ|国土地理院/.test(r.字), `どこから読んだかを名乗っていない: ${r.字}`);
       // ⚠ **起こりうることの下に置く**（⚠ risk の文と噛み合わせる）
@@ -1836,7 +1878,7 @@ CASES.push({
     must(r.年代.length >= 5, `選べる年代が少ない（${r.年代.length}）`);
     must(r.絵 >= r.枠.length, `絵が読み込まれていない（枠 ${r.枠.length} / 絵 ${r.絵}）`);
     // ⚠ **こちらでは判定していない、と断る**
-    must(/何が写っているかは、こちらでは調べていません。/.test(r.断り), `絵の中身を調べていないと断っていない: ${r.断り}`);
+    must(/何が写っているかは、調べていません。/.test(r.断り), `絵の中身を調べていないと断っていない: ${r.断り}`);
     must(/同じ広さ/.test(r.断り), `同じ広さで切り取っていると言っていない: ${r.断り}`);
     return `${r.節.join(" → ")}・${r.枠.length} 枚と年代 ${r.年代.length}`;
   },
@@ -2076,7 +2118,7 @@ CASES.push({
   // ⚠ **読めなかった資料の行を、⚠ 記録から黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
   //   ⚠ **資料が無い（404）ときは、⚠ 「読み込めませんでした」と言わない**（掟 §1）。
   for (const [行, 口] of [
-    ["人の手が入った地形", /\/xyz\/experimental_landformclassification2\//],
+    ["人の手が入った土地", /\/xyz\/experimental_landformclassification2\//],
     ["明治期の低湿地", 明治期],
     ["標高", /\/xyz\/dem/],
   ]) for (const [名, する, 期待] of [
@@ -2090,7 +2132,7 @@ CASES.push({
       await 待つ(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
       // 畳んだままでも、読めなかったものが在ることは分かる
       const 印 = await page.locator("#readMiss").innerText();
-      must(印 === (期待 ? "いま読み込めなかったものがあります" : ""), `畳んだ見出しの字が違う: 「${印}」`);
+      must(印 === (期待 ? "うまく読み込めなかったものがあります" : ""), `畳んだ見出しの字が違う: 「${印}」`);
       await page.locator("#readSec summary").click();
       const 行々 = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#read div")]
         .map((e) => [e.querySelector("dt").textContent.trim(), e.querySelector("dd").innerText.trim()])));
@@ -2161,7 +2203,7 @@ CASES.push({
         must(r.枚数.join() === 枚数.join(), `狙った応答になっていない（⚠ この検査が何も見ていない）: ${r.枚数}`);
         if (字 === null) {
           must(r.割合.join() === "74%田,26%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.割合}`);
-          must(/画素を数えた/.test(r.注), `割合に分母が無い: ${r.注}`);
+          must(/で数えた [\d,]+ 画素の割合/.test(r.注), `割合に分母が無い: ${r.注}`);
         } else {
           must(r.字 === 字, `一帯の字が違う: ${r.字}`);
           must(!r.割合.length && !r.注, `割合が出ている: ${r.割合} ／ ${r.注}`);
@@ -2236,7 +2278,7 @@ CASES.push({
           if (字) must(r.字 === 字 && !r.割合, `字か割合が違う: ${JSON.stringify(r)}`);
           else {
             must(r.割合 === "100%田", `範囲の外を数えたか、前の控えを出している: ${JSON.stringify(r)}`);
-            must(r.注 === `約 1.2km × 0.8km の範囲で、${枠.数.toLocaleString()} 画素を数えたうちの割合です。`,
+            must(r.注 === `約 1.2km × 0.8km で数えた ${枠.数.toLocaleString()} 画素の割合です。`,
               `数えた画素が ${枠.数} でない: ${r.注}`);
           }
           must(r.鍵 === (字 === 一部 ? 1 : 2), `前の控えと同じ鍵を使っている: ${r.鍵}`);
@@ -2257,10 +2299,10 @@ CASES.push({
     const Y = (l) => Math.floor((1 - Math.asinh(Math.tan(l * Math.PI / 180)) / Math.PI) / 2 * 枚);
     const 左 = X(lon - 横), 幅 = X(lon + 横) - 左, 上 = Y(lat + 縦), 高 = Y(lat - 縦) - 上, 数 = 幅 * 高;
     const 田 = [251, 247, 176, 255], 水 = [147, 200, 254, 255], 堤 = [144, 73, 11, 255], 無色 = [0, 0, 0, 0];
-    const 堤防の字 = "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。";
-    const だけの字 = "この範囲に描かれているのは、堤防だけです。線で描かれたものなので、割合は出していません。";
+    const 堤防の字 = "堤防も描かれています。線なので、割合に入れていません。";
+    const だけの字 = "描かれているのは、堤防だけです。線なので、割合は出していません。";
     const 凡例に無い色 = [255, 0, 255, 255];
-    const 分母 = (n) => `約 1.2km × 0.8km の範囲で、${n.toLocaleString()} 画素を数えたうちの割合です。`;
+    const 分母 = (n) => `約 1.2km × 0.8km で数えた ${n.toLocaleString()} 画素の割合です。`;
     const 答える = (status) => (route) => route.fulfill({ status, body: "",
       headers: { "access-control-allow-origin": "*" } });
     const こう = "明治期、この一帯はどうだったか";
@@ -2273,12 +2315,12 @@ CASES.push({
       ["堤防が無ければ、何も言わない", () => 田, 田, null, こう, ["100%田"], 分母(数)],
       ["堤防が範囲の外にだけあるときも、何も言わない", () => 田, 堤, null, こう, ["100%田"], 分母(数)],
       ["0.5% に満たない区分の数に、堤防を入れない", (i) => i < 5 ? 堤 : i < 10 ? 水 : 田, 田, null, こう, ["100%田"],
-        分母(数 - 5) + "0.5% に満たない区分が 1 つあり、ここには出していません。" + 堤防の字],
-      // 切る所と、断りの字の数が合っていること。前は 0.5% で切り、字は「1% に満たない」だった
+        分母(数 - 5) + "0.5% 未満の 1 区分は、省いています。" + 堤防の字],
+      // 切る所と、断りの字の数が合っていること。前は 0.5% で切り、字は「1%」だった
       ["ちょうど 0.5% からは出し、断りを言わない", (i) => i < Math.ceil(数 * 0.005) ? 水 : 田, 田, null, こう,
         ["99%田", "1%河川・湖沼・海面"], 分母(数)],
       ["0.5% に 1 画素足りなければ出さず、0.5% と言う", (i) => i < Math.ceil(数 * 0.005) - 1 ? 水 : 田, 田, null, こう,
-        ["100%田"], 分母(数) + "0.5% に満たない区分が 1 つあり、ここには出していません。"],
+        ["100%田"], 分母(数) + "0.5% 未満の 1 区分は、省いています。"],
       // ⚠ **地図は読めている。**⚠ 「範囲の外です」「色が付いていません」と言わない
       ["堤防だけで、ほかに色が無い", (i) => i < 幅 * 3 ? 堤 : 無色, 無色, null, だけの字, [], ""],
       ["堤防だけで、404 のタイルが混じる", (i) => i % 幅 > 幅 - 9 ? 堤 : 無色, 無色, 404, だけの字, [], ""],
@@ -2425,7 +2467,7 @@ CASES.push({
 //   ⚠ 「無い」（404・その点に面が無い）ときは、読めなかったと言わない。
 {
   const 人工 = /\/xyz\/experimental_landformclassification2\//;
-  const 読めなかった = /盛土・埋立・切土のデータは、うまく読み込めませんでした。.*まだ分かっていません/;
+  const 読めなかった = /盛土・埋立・切土のデータは、うまく読み込めませんでした。/;
   for (const [名, する, 盛土, 言う] of [
     ["を読めて、区分がある", null, true, false],
     ["を、通信が落ちて読めない", (r) => r.abort(), false, true],
@@ -3218,7 +3260,7 @@ for (const [名, 見る, opts] of [
     const B = await 開く("/take#" + "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url"));
     await Promise.race([B.waitForURL(/\/saved/), B.locator("#recvGot").waitFor({ state: "visible" })]);
     must(await 生(B) === 元, `読めない控えを、受け取りが上書きした: ${(await 生(B)).slice(0, 80)}`);
-    must(/残せませんでした/.test(await B.locator("#gotTitle").textContent()), "残せなかったことを言っていない");
+    must(/保存できませんでした/.test(await B.locator("#gotTitle").textContent()), "残せなかったことを言っていない");
     return "どちらも元の字のまま";
   }, { 控え: "読めない控え" }],
 ]) CASES.push({
@@ -3561,7 +3603,7 @@ for (const [名, 壊れ] of [["途中で切れた字", '[{"lat":35.65'], ["一�
     const 荷 = "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url");
     const T = await 開く("/take#" + 荷);
     await T.locator("#recvGot").waitFor({ state: "visible" });
-    must(await T.locator("#gotTitle").textContent() === "この端末には残せませんでした"
+    must(await T.locator("#gotTitle").textContent() === "この端末に保存できませんでした"
       && await T.locator("#gotBody").textContent() === 字, `受け取り口の理由が違う: ${await T.locator("#gotBody").textContent()}`);
     await そのまま(T, "受け取り口");
     const D = await 開く(`/deep?${TOYOSU}`); await waitAnswer(D); await そのまま(D, "読み物");
@@ -4068,7 +4110,7 @@ for (const [status, 名, 要る] of [
 ]) {
   CASES.push({
     // ⚠ **できないことから書き始めない**（`CLAUDE.md` §4-1）。
-    //   ⚠ **1 行目は「できること」。**⚠ **手順は 410 も 404 も同じ。**⚠ **違うのは理由だけ。**
+    //   ⚠ **先に出すのは手順。**⚠ **手順は 410 も 404 も同じ。**⚠ **違うのは理由だけ。**
     name: `受け取り口は、${名}も次にすることを先に出す`,
     path: "/take", origin: NEXT_BASE, viewport: PC,
     setup: (page) => 合言葉の口(page, 受け取れない[status]),
@@ -4079,25 +4121,25 @@ for (const [status, 名, 要る] of [
       await 待つ(page, () => !document.getElementById("recvAgain").hidden, "出し直しの案内");
       const r = await page.evaluate(() => {
         const 節 = document.getElementById("recvAgain");
-        const can = document.querySelector(".recv__can").getBoundingClientRect();
+        const 手 = document.querySelector(".recv__steps").getBoundingClientRect();
         const why = document.getElementById("recvWhy").getBoundingClientRect();
         return {
-          できること: document.querySelector(".recv__can").textContent.trim(),
+          頭: 節.firstElementChild.className,
           案内: document.getElementById("recvLead").textContent.trim(),
           手順: [...document.querySelectorAll(".recv__steps li")].map((e) => e.textContent.trim()),
           理由: document.getElementById("recvWhy").textContent.trim(),
-          先に出ている: can.top < why.top,
+          先に出ている: 手.top < why.top,
           入力欄: document.getElementById("recvIn").value,
           的: document.activeElement?.id,
           受け取った器: !document.getElementById("recvGot").hidden,
         };
       });
-      must(/すぐ受け取れます/.test(r.できること), `1 行目が「できること」でない: ${r.できること}`);
+      must(r.頭 === "recv__steps" && /「別の端末に共有」を押す/.test(r.手順[0]), `先頭が、次にすることでない: ${r.頭} ／ ${r.手順[0]}`);
       must(r.手順.length === 2, `手順が 2 つでない（${r.手順.length}）`);
       // 共有はどの端末からもできる。渡す側をスマホと決めつけない
-      must(![r.案内, r.できること, ...r.手順].some((t) => /スマホ|PC/.test(t)) && /^共有する側の端末/.test(r.できること) && /^共有する側の端末/.test(r.手順[0].replace(/^1\s*/, "")),
-        `渡す側の端末を決めつけている: ${r.案内} ／ ${r.できること} ／ ${r.手順.join(" ／ ")}`);
-      must(r.先に出ている, "理由が、できることより先に出ている");
+      must(![r.案内, ...r.手順].some((t) => /スマホ|PC/.test(t)) && /^共有する側の端末/.test(r.手順[0].replace(/^1\s*/, "")),
+        `渡す側の端末を決めつけている: ${r.案内} ／ ${r.手順.join(" ／ ")}`);
+      must(r.先に出ている, "理由が、手順より先に出ている");
       must(要る.test(r.理由), `理由が ${status} に合っていない: ${r.理由}`);
       // ⚠ **こちらの都合を、⚠ 相手や回線の都合のように言わない**
       must(!/取得できません|届いていません|通信できません/.test(r.理由),
@@ -4665,7 +4707,7 @@ CASES.push({
   // ⚠ **「地図をひらく」は置かない**（2026-08-30。⚠ Owner 判断）。
   //   ⚠ **保存した場所を地図にまとめて出す仕組みが、⚠ どこにも無い。**
   //   ⚠ **地図に出る印は「ここ」1 点だけ。**⚠ **前は受け取った 1 件目へ飛ばしていた。**
-  //   ⚠ **地図を見たい要求は、⚠ 各行の「深く読む」→ `/deep` から、⚠ 場所を選んだ状態で行ける。**
+  //   ⚠ **地図を見たい要求は、⚠ 各行の「くわしく」→ `/deep` から、⚠ 場所を選んだ状態で行ける。**
   name: "受け取ったあと、地図へまとめて飛ばさない",
   path: "/take", origin: NEXT_BASE, viewport: PC,
   setup: (page) => 合言葉の口(page),
@@ -4776,7 +4818,7 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
       const 頭 = 名 === "スマホ" ? "./" : "./deep";
       must(r.先.join() === 保存の種.map((q) => `${頭}?ll=${q.lat.toFixed(5)},${q.lon.toFixed(5)}`).join(),
         `行の行き先が違う: ${JSON.stringify(r.先)}`);
-      must(r.字.every((t) => t.endsWith(名 === "スマホ" ? "地図で見る →" : "深く読む →")), `行の右端の字が、行き先と違う: ${r.字[0]}`);
+      must(r.字.every((t) => t.endsWith(名 === "スマホ" ? "地図で見る →" : "くわしく →")), `行の右端の字が、行き先と違う: ${r.字[0]}`);
       // ⚠ **板が出していた 3 つを落とさない**（⚠ 町名・保存日・足元の区分）
       must(/長野県軽井沢町/.test(r.字[0]), `町名が無い: ${r.字[0]}`);
       must(/低地/.test(r.字[0]), `足元の区分が無い: ${r.字[0]}`);
@@ -4897,7 +4939,7 @@ for (const [名, 理由, 仕込む] of [
       return 元.call(this, k, v);
     };
   }],
-  ["置き場が無い", "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。", () =>
+  ["置き場が無い", "この端末には、保存できません（ブラウザの設定によります）。", () =>
     Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
   ["控えが壊れている", "この端末に保存した場所を、読めませんでした", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
 ]) CASES.push({
@@ -4940,7 +4982,7 @@ for (const [名, 理由, 仕込む] of [
     must(!/\/saved$/.test(r.道), `置けていないのに一覧へ進んだ（${r.道}）`);
     // ⚠ **「足しました」と言わない**（⚠ 置けていない）
     must(!/足しました/.test(r.見出し), `置けていないのに足したと言っている: ${r.見出し}`);
-    must(/残せませんでした/.test(r.見出し), `置けなかったと言っていない: ${r.見出し}`);
+    must(/保存できませんでした/.test(r.見出し), `置けなかったと言っていない: ${r.見出し}`);
     must(r.本文 === 理由, `置けない理由が違う: ${r.本文}`);
     must(!r.空の段落, `字の無い段落が ${r.空の段落} つ残っている`);
     // ⚠ **置けていないので、⚠ 控えは変わらない**（⚠ 変わっていたら、⚠ 断りのほうが嘘）
@@ -7818,13 +7860,13 @@ CASES.push({
     (w) => { const n = document.getElementById("eraNote"); return !n.hidden && n.textContent.includes(w); },
     語, { timeout: 15000 }).catch(async () => {
     throw new Error(`${label}（⚠ いまの字「${(await 読む(page)).字}」）`); });
-  const 出す = "空中写真を出しています";
+  const 出す = "空中写真 ";   // 名乗り（answer.js の photoNow）の頭。読めないときの字は「この年代の写真を」で始まる
   // 出せたとき、広い幅は字で言う。狭い幅は、どの年代かを帯が示すので、断りを消す（写真は届いている）。
   const 出たのを待つ = (page, 広, label) => 広 ? 字を待つ(page, 出す, label) : page.waitForFunction(
     () => document.getElementById("eraNote").hidden && [...document.querySelectorAll('[data-layer="photo"] img')].some((i) => i.complete && i.naturalWidth),
     null, { timeout: 15000 }).catch(async () => { throw new Error(`${label}（⚠ いまの字「${(await 読む(page)).字}」）`); });
   const 出ている = (r, 広) => 広 ? r.字.includes(出す) : r.隠れ && !r.字;
-  const 色の字 = "地形分類の色は、いまの土地の話なので消しています";
+  const 色の字 = "地形の色は消しています";
   const 足す = (name, check, viewport = SP) => CASES.push({ name, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport, check: (page) => check(page, viewport === PC) });
   // 色の話は、色と写真を一緒に出せる広い幅だけでする。狭い幅の「地図」には、消す色が無い
   const 両方の幅で = (name, check) => { 足す(name, check); 足す(`${name}（広い幅）`, check, PC); };
@@ -8411,7 +8453,7 @@ for (const [名, ll, 手] of [
       for (const [i, 字] of [[1, "空中写真 1945–50（米軍撮影）"], [2, "空中写真 1961–69"], [0, "空中写真 1936–42（陸軍撮影）"], [2, "空中写真 1961–69"]]) {
         await page.locator("#eras .era").nth(i).click();
         must((await いま(page)).言 === 字, `読み上げで、年代が分からない: ${(await いま(page)).言}（要る字 ${字}）`); 言う.push(字);
-        must(!/撮影|出しています/.test(await page.locator("#card").innerText()), "年代の下に、消したはずの行が出ている");
+        must(!/撮影|空中写真 \d|出しています/.test(await page.locator("#card").innerText()), "年代の下に、消したはずの行が出ている");
       }
       const 三 = 初.並[2];
       await 移る(page); await 年代になる(page, 三, "場所を替えたら、年代が変わった");

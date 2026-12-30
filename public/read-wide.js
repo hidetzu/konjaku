@@ -67,7 +67,7 @@
     const 箱 = document.createElement("div");
     箱.className = "reader__miss";
     const 字 = document.createElement("p");
-    字.textContent = "いま、読み物を開けませんでした。保存した場所は、そのままです。";
+    字.textContent = `いま、読み物を開けませんでした。${KonjakuAnswer.SAVE.そのまま}`;
     const もう一度 = document.createElement("button");
     もう一度.type = "button"; もう一度.className = "reader__again"; もう一度.textContent = "もう一度開く";
     もう一度.addEventListener("click", () => { いま = null; 開く(p); });

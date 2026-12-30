@@ -489,7 +489,7 @@
     for (let i = 3; i < px.length; i += 4) if (px[i] < 8) 空++;
     // 割合は言わない。言わなければ嘘にならない。
     sheetState.hidden = 空 / (px.length / 4) <= 0.02;
-    sheetState.textContent = sheetState.hidden ? "" : "白いところは、まだ分類されていません（土地の区分ではなく、データの状態です）";
+    sheetState.textContent = sheetState.hidden ? "" : "白い所は、まだ分類されていません";
   }
 
   // 多角形のおおよその面積。どれが広いかを決めるためだけに使う。
@@ -567,7 +567,7 @@
   function drawLegend() {
     // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
     const 断り = 欠け && !(高さ !== "map" && glossEl.textContent === 欠け) ? `<li class="legend__miss">${esc(欠け)}</li>` : "";
-    // 一覧を開いたまま動いたら、区分と「白いところは」を一緒に新しくする。塗っている途中は、どちらも前のまま
+    // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (!seen.size) { legendEl.innerHTML = 断り; moreBtn.hidden = true; return; }
     const ここ = ここの区分();
@@ -1145,10 +1145,10 @@
     if (!era) return;
     const kind = photoKind();
     const 写真 = kind === "ok"
-      ? `${era.label}${era.sub ? `（${era.sub}）` : ""}の空中写真を出しています`
+      ? KonjakuAnswer.photoNow(era)
       : KonjakuWords.photoSay({ kind, era })?.body;
     // 狭い幅では、どの年代かは帯が示す。ここは、出せないときの断りだけ。色とは一緒に選べないので、色の話もしない。
-    const 字 = 狭い ? (kind === "ok" ? "" : 写真 ?? "") : (写真 ? `${写真}。` : "") + `地形分類の色は、いまの土地の話なので消しています`;
+    const 字 = 狭い ? (kind === "ok" ? "" : 写真 ?? "") : (写真 ? `${写真}。` : "") + "地形の色は消しています";
     // 同じ字は書き直さない（地図を引くたびに呼ばれる。板は読み上げの対象）
     if (eraNote.textContent !== 字) { eraNote.textContent = 字; if (狭い && 字) 読み上げる(字); }
     eraNote.hidden = !字;
@@ -1187,8 +1187,7 @@
       areaRow.hidden = false;
       areaNote.textContent = "";
       areaEl.innerHTML =
-        `<span class="none">うまく読み込めませんでした。`
-        + `この周辺の記録が在るかどうかは分かっていません</span>`;
+        `<span class="none">うまく読み込めませんでした</span>`;
       areaCite.innerHTML = "";
       return;
     }
@@ -1220,8 +1219,7 @@
     //   これは掟 §4-1（できないことから書き始めない）に反する向き。
     //   §1（誤認させない）が上位なので、こちらを採った。Owner が絵で確かめて決めた。
     areaNote.textContent =
-      "※この地点に関する記録ではありません。"
-      + "この場所がいつ陸になったかは、この資料からは分かりません。";
+      KonjakuAnswer.RECORD_LEAD;
     areaEl.innerHTML =
       `${esc(a.label)}には、<b>${esc(String(r.year))}年</b>に`
       + `「${esc(r.text)}」という記録があります。`;
@@ -1292,10 +1290,10 @@
     }
     try {
       await navigator.clipboard.writeText(url);
-      sayShare("写しました");
+      sayShare(KonjakuAnswer.COPY.した);
     } catch {
       // どちらも使えない。こちらの都合を、相手の都合のように言わない（掟 §4-1）
-      sayShare("写せません");
+      sayShare(KonjakuAnswer.COPY.だめ);
     }
   });
 

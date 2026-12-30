@@ -277,7 +277,7 @@ export const CASES = [
     return `${r.全部} 画素に、むらが無い`;
   }),
 
-  件("成り立ちの一覧: 開いたまま動かすと、区分も「白いところは」も新しい場所のものになる",
+  件("成り立ちの一覧: 開いたまま動かすと、区分も「白い所は」も新しい場所のものになる",
     // 初めに見えている右端のタイルより東だけ、旧水部と、塗らない帯がある
     (page) => 帯で塗る(page, (x, z) => (z === 16 && x > 右端のタイル ? ["10904", null] : ["10101", "10701", "10501", "10202"])),
     async (page) => {
@@ -303,7 +303,7 @@ export const CASES = [
     await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
     await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });
     await page.locator("#more").click();
-    must(await page.locator("#sheetState").isVisible(), "一覧に「白いところは」が出ていない（この検査は何も見ていない）");
+    must(await page.locator("#sheetState").isVisible(), "一覧に「白い所は」が出ていない（この検査は何も見ていない）");
     await page.locator(".era").first().press("Enter");
     await page.waitForTimeout(600);
     const r = await page.evaluate(() => ({ 一覧: !document.getElementById("sheet").hidden, 所: document.activeElement.className }));
@@ -319,7 +319,7 @@ export const CASES = [
       await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
       // 一覧は帯の上に重なるので、指では押せない。キーボードで帯へ移った人の道を見る
       await page.evaluate(() => document.getElementById("more").click());
-      must(await page.locator("#sheetState").isVisible(), "一覧に「白いところは」が出ていない（この検査は何も見ていない）");
+      must(await page.locator("#sheetState").isVisible(), "一覧に「白い所は」が出ていない（この検査は何も見ていない）");
       await page.locator(`.tabs__item[data-mode="${m}"]`).press("Enter");
       await page.waitForTimeout(400);
       must(!await page.locator("#sheet").isVisible(), `${m} に替えても、成り立ちの一覧が残っている`);
@@ -354,9 +354,9 @@ export const CASES = [
       must(後.読 === 0, `一覧を開く前に、塗りの画素を ${後.読} 回読み返している`);
       await page.evaluate(() => document.getElementById("more").click());   // 狭い画面では、畳んだ中に入る
       const r = await page.evaluate(() => { const e = document.getElementById("sheetState"); return { 出ている: !e.hidden, 字: e.textContent, 読: window.読み返し }; });
-      must(r.出ている === 白い && /白いところは/.test(r.字) === 白い, `一覧の「白いところは」が合わない: ${JSON.stringify(r)}`);
+      must(r.出ている === 白い && /白い所は/.test(r.字) === 白い, `一覧の「白い所は」が合わない: ${JSON.stringify(r)}`);
       must(r.読 === 1, `一覧を開いて、画素を ${r.読} 回読んだ`);
-      return 白い ? "一覧に「白いところは」が出る" : "「白いところは」は出ない";
+      return 白い ? "一覧に「白い所は」が出る" : "「白い所は」は出ない";
     })),
 
   件("下地: 昔の写真を出しているあいだ、いまの地名を重ねない", (page) => page.route(ベクトル, (r) => 返す(r, 地図())),

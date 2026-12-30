@@ -45,7 +45,7 @@
   const 言う = (t) => { said.textContent = t ?? ""; said.hidden = !t; };
 
   // 受け取れなかったとき。できることから書く（CLAUDE.md §4-1）。
-  //   1 行目と手順は、どの理由でも同じ。やることが同じだから。違うのは理由だけ。
+  //   手順は、どの理由でも同じ。やることが同じだから。違うのは理由だけ。
   function 出し直しへ(理由) {
     got.hidden = true;
     言う(null);
@@ -69,10 +69,10 @@
 
     if (!結果?.ok) {
       got.hidden = false;
-      gotTitle.textContent = "この端末には残せませんでした";
+      gotTitle.textContent = KonjakuAnswer.SAVE.書けない;
       // 置き場が使えない・前の控えが壊れている・書けない（空き不足など）を分ける。
       //   書けない理由はこちらから分からないので、見出しだけにする。空の段落は残さない。
-      gotBody.textContent = !store ? "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。"
+      gotBody.textContent = !store ? KonjakuAnswer.SAVE.覚えておけない
         : !結果.list ? KonjakuAnswer.SAVE.読めない : "";
       gotBody.hidden = !gotBody.textContent;
       form.hidden = true;
@@ -97,7 +97,7 @@
       //   ここは合言葉を出し直しても解けない（リンクが壊れている）ので、字を分ける。
       again.hidden = false;
       why.textContent = "このリンクは読み取れませんでした。"
-        + "この端末に保存した場所は、そのままです。";
+        + KonjakuAnswer.SAVE.そのまま;
       URLを掃除();
       return true;
     }
@@ -121,13 +121,12 @@
 
     // 読めなかったことを、「無い」と言わない（CLAUDE.md §1）。
     if (結果.status === 410) {
-      出し直しへ("合言葉は、しばらくすると使えなくなります。"
-        + "いま入れた合言葉は、その時間を過ぎています。");
+      出し直しへ("この合言葉は、時間を過ぎたので使えません。");
       return;
     }
     if (結果.status === 404) {
       // 打ち間違いと、期限切れの 2 回目が、同じところへ来る。言い切らない。
-      出し直しへ("いま入れた合言葉は使えません。"
+      出し直しへ("この合言葉は使えません。"
         + "時間を過ぎたか、打ち間違いかもしれません。");
       return;
     }
@@ -136,14 +135,14 @@
       return;
     }
     if (結果.status !== 200 || !結果.body?.payload) {
-      出し直しへ("いまは受け取れませんでした。この端末に保存した場所は、そのままです。");
+      出し直しへ(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.そのまま}`);
       return;
     }
     const list = await S.fromText(結果.body.payload, 解凍).catch(() => null);
     if (!list) {
       // 字は届いたが読めなかった。「0 件だった」と言わない。
       出し直しへ("受け取った中身を読み取れませんでした。"
-        + "この端末に保存した場所は、そのままです。");
+        + KonjakuAnswer.SAVE.そのまま);
       return;
     }
     足して進む(list);
