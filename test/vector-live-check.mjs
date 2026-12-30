@@ -65,9 +65,10 @@ export async function 見る({ 取る = fetch, 要る = 要るもの, 所 = 場�
     } catch (e) { 届かない = `${e.name} ${e.cause?.code ?? ""}`.trim(); throw e; }
   };
   const g = { VTRead: new Function(`${await 読む("vendor/vtread.js")};return VTRead`)() };
-  new Function("window", "document", "devicePixelRatio", "getComputedStyle", "requestAnimationFrame", "fetch", "console",
+  new Function("window", "document", "devicePixelRatio", "getComputedStyle", "requestAnimationFrame", "fetch", "console", "Path2D",
     await 読む("basemap-vector.js"))(g, 紙(描いた), 1, (e) => ({ color: /--map-([\w-]+)/.exec(e.style.color)?.[1] }),
-    (f) => setTimeout(f), 控えて取る, { warn: (_, 鍵, e) => 訳.push(`${鍵}: ${e.message}`) });
+    (f) => setTimeout(f), 控えて取る, { warn: (_, 鍵, e) => 訳.push(`${鍵}: ${e.message}`) },
+    class {});   // 記号の線の形。Node に無い。何色で描いたかだけを見るので、中身は要らない
 
   const S = 512;
   for (const { z, x, y } of 所) {
