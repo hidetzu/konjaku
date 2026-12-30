@@ -383,7 +383,6 @@
     if (seq !== drawSeq) return;
     seen = tally;
     塗り終えた = true;
-    if (!sheet.hidden) 白を言う();
     drawLegend();
   }
 
@@ -461,6 +460,8 @@
   //   整備されていないところは、ここに入れない。土地の区分ではなく、データの状態だから。
   let hereName = null;
   function drawLegend() {
+    // 一覧を開いたまま動いたら、区分と「白いところは」を一緒に新しくする。塗っている途中は、どちらも前のまま
+    if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (!seen.size) { legendEl.innerHTML = ""; return; }
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     const 出す = [];
@@ -490,20 +491,33 @@
 
   // 押すと、この画面に映る土地を全部出す。
   //   未整備は、区分一覧に入れない。土地の区分ではなく、データの状態だから。
-  function openSheet() {
+  function 区分を並べる() {
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
-    sheetList.innerHTML = 順.map((nm) => {
+    const 字 = 順.map((nm) => {
       const here = nm === hereName;
       return `<li class="${here ? "here" : ""}"><i style="background:${paint(nm)}"></i>${esc(nm)}${here ? "（ここ）" : ""}</li>`;
     }).join("");
+    if (sheetList.innerHTML !== 字) sheetList.innerHTML = 字;
+  }
+  function openSheet() {
     sheetState.hidden = true;
+    区分を並べる();
     白を言う();
     sheet.hidden = false;
     $("sheetClose").focus();
   }
+  // 一覧の中に居た人だけ、外へ戻す。戻る先の「ほか n 種」は、動いた先で消えていることがある
+  function closeSheet() {
+    const 中に居た = sheet.contains(document.activeElement);
+    sheet.hidden = true;
+    if (!中に居た) return;
+    if (moreBtn.offsetParent) return moreBtn.focus();
+    card.tabIndex = -1;
+    card.focus();
+  }
   moreBtn.addEventListener("click", openSheet);
-  $("sheetClose").addEventListener("click", () => { sheet.hidden = true; moreBtn.focus(); });
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { sheet.hidden = true; moreBtn.focus(); } });
+  $("sheetClose").addEventListener("click", closeSheet);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
 
   // 畳む器。散歩中は、答えと保存だけあれば足りる。
   //   実測（2026-09-03・375x667・春日部）: 板が画面の 57%、見える地図は 130px しかなかった。
@@ -764,6 +778,7 @@
       if (img.complete && !img.naturalWidth) { img.remove(); photoLayer.絵.delete(k); }
     for (const b of erasEl.querySelectorAll(".era"))
       b.setAttribute("aria-pressed", String(b.dataset.era === era?.id));
+    if (era) closeSheet();   // 写真のあいだは塗らないので、塗りの一覧も出さない
     eraNote.hidden = !era;
     eraBack.hidden = !era;
     legendEl.hidden = !!era;

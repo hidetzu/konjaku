@@ -6,8 +6,9 @@
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
 import { 地図, 返す, タイル, 字だけ } from "./basemap-fake.mjs";
 
-const SP = { width: 375, height: 667 };
+const SP = { width: 375, height: 667 }, 広い = { width: 1280, height: 800 };
 const PATH = "/?ll=35.6553,139.7967";
+const 右端のタイル = Math.floor(((139.7967 + 180) / 360 * 2 ** 16 * 256 + 広い.width / 2) / 256);
 const ベクトル = "**/optimal_bvmap-v1.pmtiles", 画像 = "**/xyz/pale/**";
 
 const 待つ = (page, fn, 名) => page.waitForFunction(fn, null, { timeout: 15000 })
@@ -43,9 +44,9 @@ const 引く = async (page, dx, 離す前に = async () => {}) => {
   await page.mouse.move(p.x, p.y); await page.mouse.down();
   await page.mouse.move(p.x + dx, p.y, { steps: 6 }); await 離す前に(); await page.mouse.up();
 };
-// 成り立ちの塗り。どのタイルも、縦の帯に分けて塗る。null の帯は塗らない
-const 帯で塗る = (page, 帯) => page.route(/experimental_landformclassification1/, (r) => {
-  const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), n = 2 ** z;
+// 成り立ちの塗り。どのタイルも、縦の帯に分けて塗る。null の帯は塗らない。帯は、タイルの x で替えられる
+const 帯で塗る = (page, 帯の) => page.route(/experimental_landformclassification1/, (r) => {
+  const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), n = 2 ** z, 帯 = 帯の(x, z);
   const 経 = (x) => x / n * 360 - 180, 緯 = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
   const [北, 南] = [緯(y), 緯(y + 1)];
   const features = 帯.flatMap((code, i) => {
@@ -61,7 +62,7 @@ const 描き方を選ぶ = (page, 名) => page.route("**/basemap.js", async (r) 
   must(元.includes("const 使う = "), "basemap.js に、描き方を決める行が無い");
   await r.fulfill({ contentType: "text/javascript", body: 後 });
 });
-const 件 = (name, setup, check, 使う = "自前") => ({ name, path: PATH, origin: NEXT_BASE, viewport: SP,
+const 件 = (name, setup, check, 使う = "自前", viewport = SP) => ({ name, path: PATH, origin: NEXT_BASE, viewport,
   async setup(page) { await 塞ぐ(page); await 描き方を選ぶ(page, 使う); await setup(page); }, check });
 const 出典 = (page) => page.evaluate(() => ["attribText", "attribWhat"].map((id) => document.getElementById(id).textContent));
 const 出典は = async (page, 札, 文) => {
@@ -244,7 +245,7 @@ export const CASES = [
       throw new Error(`${名}の所に地名の字が来て、画面が止まる回が無い（この検査は何も見ていない）`);
     })),
 
-  件("成り立ちの塗り: タイルの境に、線が出ない", (page) => 帯で塗る(page, ["10101"]), async (page) => {
+  件("成り立ちの塗り: タイルの境に、線が出ない", (page) => 帯で塗る(page, () => ["10101"]), async (page) => {
     const 見る = () => page.evaluate(() => {
       const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let 薄い = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) 薄い++;
@@ -257,6 +258,41 @@ export const CASES = [
     return `${r.全部} 画素に、むらが無い`;
   }),
 
+  件("成り立ちの一覧: 開いたまま動かすと、区分も「白いところは」も新しい場所のものになる",
+    // 初めに見えている右端のタイルより東だけ、旧水部と、塗らない帯がある
+    (page) => 帯で塗る(page, (x, z) => (z === 16 && x > 右端のタイル ? ["10904", null] : ["10101", "10701", "10501", "10202"])),
+    async (page) => {
+      const 見る = () => page.evaluate(() => ({ 区分: document.getElementById("sheetList").textContent, 白: !document.getElementById("sheetState").hidden }));
+      await 描けた(page);
+      await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
+      await page.locator("#more").click();
+      const 前 = await 見る();
+      must(/山地斜面等/.test(前.区分) && !/旧水部/.test(前.区分) && !前.白, `動かす前の一覧が違う: ${JSON.stringify(前)}`);
+      await 引く(page, -300);
+      await page.waitForTimeout(1500);
+      const 後 = await 見る();
+      must(/旧水部/.test(後.区分) && 後.白, `動かしたあとの一覧が、新しい場所のものにそろわない: ${JSON.stringify(後)}`);
+      // 動いた先で「ほか n 種」が消えていても、閉じた人の居場所は残る
+      const 居場所 = await page.evaluate(() => { document.getElementById("more").hidden = true; document.getElementById("sheetClose").focus();
+        dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return { 閉じた: document.getElementById("sheet").hidden, 所: document.activeElement.id }; });
+      must(居場所.閉じた && 居場所.所 === "card", `閉じたあとの居場所が無い: ${JSON.stringify(居場所)}`);
+      return "一緒に替わる";
+    }, "自前", 広い),
+
+  件("成り立ちの一覧: 写真を出すと閉じる", (page) => 帯で塗る(page, () => ["10101", "10701", "10501", "10202", null]), async (page) => {
+    await 描けた(page);
+    await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
+    await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });
+    await page.locator("#more").click();
+    must(await page.locator("#sheetState").isVisible(), "一覧に「白いところは」が出ていない（この検査は何も見ていない）");
+    await page.locator(".era").first().press("Enter");
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => ({ 一覧: !document.getElementById("sheet").hidden, 所: document.activeElement.className }));
+    must(!r.一覧, "写真の上に、成り立ちの一覧が残っている");
+    must(/era/.test(r.所), `押した年代のボタンから、居場所が動いた: ${r.所}`);
+    return "閉じて、居場所は年代のボタンのまま";
+  }, "自前", 広い),
+
   // 画素の読み返しは重い。引くたびに読むと引っかかるので、使う一覧を開いたときだけ読む
   ...[["塗れていない所があるとき", null, true], ["全部塗れているとき", "10904", false]].map(([名, 端の帯, 白い]) =>
     件(`成り立ちの塗り: 引いているあいだ画素を読み返さず、止まれば塗りも凡例もそろう（${名}）`, async (page) => {
@@ -265,7 +301,7 @@ export const CASES = [
         window.読み返し = 0;
         CanvasRenderingContext2D.prototype.getImageData = function (...a) { if (this.canvas.dataset.layer === "paint") window.読み返し++; return 元.apply(this, a); };
       });
-      await 帯で塗る(page, ["10101", "10701", "10501", "10202", 端の帯]);
+      await 帯で塗る(page, () => ["10101", "10701", "10501", "10202", 端の帯]);
     }, async (page) => {
       await 描けた(page);
       await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
