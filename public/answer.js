@@ -79,7 +79,7 @@
   const 一帯の断り = (a, 割) => {
     const { ok, absent, unreachable } = a.tiles;
     if (unreachable) return ok
-      ? `${SOURCE.meiji}の一部を、うまく読み込めませんでした。割合は出していません`
+      ? `${明治期の欠け(ok)}。割合は出していません`
       : meijiNone("unreachable", SOURCE.meiji);
     if (割.分母) return "";
     // 堤防だけが描かれている。地図は読めているので、「範囲の外です」「色が付いていません」とは言わない。
@@ -237,6 +237,10 @@
         : !t.risk ? "この区分には、起こりうることが書かれていません" : "" },
     ].filter((r) => r.文);
   };
+
+  // 明治期の地図の、画面に映る範囲に読めない所があるときの字。読 は、読めた枚数。
+  //   黙ると、色の無い所が「区分が無い」に見える。
+  const 明治期の欠け = (読) => 読 ? `${SOURCE.meiji}の一部を、うまく読み込めませんでした` : meijiNone("unreachable", SOURCE.meiji);
 
   // 地図の画面の、場所の答えのほかの字。
   const MAP = {
@@ -455,6 +459,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, 明治期の欠け, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

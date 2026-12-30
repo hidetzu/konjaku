@@ -3647,6 +3647,51 @@ for (const [名, する, 要る] of [
   },
 });
 
+// ---- 明治期の地図の 1 枚を、絵と、画素ごとの区分にする（verify.js の swaleImage） ----
+//   凡例は、映した絵と同じ画素から数える。別々に取ると、絵と凡例が食い違いうる。
+CASES.push({
+  name: "明治期の地図の絵と区分は、同じ 1 枚から作り、点の答えと合い、2 回取らない", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+  setup: (page) => { page.取った = []; page.on("request", (q) => { if (/\/swale\//.test(q.url())) page.取った.push(q.url()); }); },
+  async check(page) {
+    await waitAnswer(page);
+    const r = await page.evaluate(async () => {
+      const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
+      const t = Konjaku.tileOf(lon, lat, 16), 点 = await KonjakuLand.meijiAnswer(lon, lat);
+      const [a, b] = await Promise.all([Konjaku.swaleImage(t.x, t.y), Konjaku.swaleImage(t.x, t.y)]);
+      const 絵 = a.絵.getContext("2d").getImageData(0, 0, 256, 256).data;
+      // 絵の画素を、もう一度ふつうに読んで、区分と突き合わせる
+      let 違い = 0, 色あり = 0;
+      for (let i = 0; i < a.区分.length; i++) {
+        const c = 絵[i * 4 + 3] ? KonjakuSwale.classify(絵[i * 4], 絵[i * 4 + 1], 絵[i * 4 + 2]) : null;
+        const 要る = !絵[i * 4 + 3] ? 0 : c ? Konjaku.SWALE.indexOf(c) + 1 : 255;
+        if (要る) 色あり++;
+        if (要る !== a.区分[i]) 違い++;
+      }
+      return { 点: 点.value, 絵の点: Konjaku.SWALE[a.区分[t.py * 256 + t.px] - 1]?.name, 違い, 色あり, 同じ: a.絵 === b.絵, 状態: a.state };
+    });
+    must(r.状態 === "ok" && r.色あり > 0 && r.色あり < 65536 && r.違い === 0, `絵と区分が合わない: ${JSON.stringify(r)}`);
+    must(r.点 && r.点 === r.絵の点, `点の答えと、絵の同じ点の区分が違う: ${JSON.stringify(r)}`);
+    must(r.同じ && page.取った.length > 0 && new Set(page.取った).size === page.取った.length, `同じ画像を 2 回取っている: ${page.取った.length} 回`);
+    return `${r.点}・色のある画素 ${r.色あり}・取ったのは ${page.取った.length} 枚`;
+  },
+});
+CASES.push({
+  name: "明治期の地図の 1 枚は、無い（404）と読めないを分け、読めなかったことは覚えない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  setup: (page) => { page.手 = (r) => r.abort(); return page.route(/\/swale\/16\/1\/[12]\.png/, (r) => page.手(r)); },
+  async check(page) {
+    await waitAnswer(page);
+    const 読む = (y) => page.evaluate((y) => Konjaku.swaleImage(1, y).then((r) => r.state + (r.絵 ? "・絵" : "")), y);
+    const 出た = [await 読む(1)];
+    page.手 = (r) => r.fulfill({ status: 403, body: "" }); 出た.push(await 読む(1));
+    page.手 = (r) => r.fulfill({ status: 404, body: "" }); 出た.push(await 読む(2));
+    page.手 = (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+    出た.push(await 読む(1));
+    must(出た.join() === "unreachable,unreachable,absent,ok・絵", `状態が違う: ${出た.join(" → ")}`);
+    return "通信断・403 は読めない、404 は無い、あとで届けば読める";
+  },
+});
+
 // ---- 「くわしく →」1 回で、同じ場所の読み物へ ----
 for (const [幅, 高] of [[320, 640], [390, 844], [1280, 800]]) CASES.push({
   name: `「くわしく →」を 1 回押すと、同じ場所の読み物が開く（${幅}px）`,

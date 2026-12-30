@@ -278,6 +278,29 @@
   const lat2yf = (l, z) => { const r = l * Math.PI / 180;
     return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z; };
 
+  // 1 枚を、映すための絵と、画素ごとの区分にする。凡例は、映した絵と同じ画素から数える。
+  //   区分 は 0 が色の無い所、255 が凡例に当てはまらない色、ほかは SWALE の順番に 1 を足したもの。
+  //   返すのは { state, 絵, 区分 }。読めなかったものは覚えない（swaleTile と同じ）。
+  const 絵にしたもの = new WeakMap();
+  async function swaleImage(x, y, z = 16) {
+    const { state, data } = await swaleTile(x, y, z);
+    if (state !== OK) return { state };
+    if (!絵にしたもの.has(data)) {
+      const 絵 = document.createElement("canvas"); 絵.width = 絵.height = 256;
+      絵.getContext("2d").putImageData(new ImageData(data, 256, 256), 0, 0);
+      const 区分 = new Uint8Array(256 * 256), 色 = new Map();
+      for (let i = 0; i < 区分.length; i++) {
+        const [r, g, b, a] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]];
+        if (a === 0) continue;
+        const k = (r << 16) | (g << 8) | b;
+        if (!色.has(k)) { const c = classify(r, g, b); 色.set(k, c ? SWALE.indexOf(c) + 1 : 255); }
+        区分[i] = 色.get(k);
+      }
+      絵にしたもの.set(data, { 絵, 区分 });
+    }
+    return { state, ...絵にしたもの.get(data) };
+  }
+
   // 1 画素だけ読む。⚠ **面と同じタイル束を使う**ので、⚠ **要求は増えない。**
   //
   // ⚠ **これは meiji(lon,lat) とは別のもの。**⚠ 混ぜない。
@@ -1077,7 +1100,7 @@
   }
 
   global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify, isWatery,
-    landform, landformTiles, border, meiji, swaleArea, swalePixel, elevation, photos, facts, narrate,
+    landform, landformTiles, border, meiji, swaleArea, swalePixel, swaleImage, elevation, photos, facts, narrate,
     swaleLegend,
     badges, suggestions,
     STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };
