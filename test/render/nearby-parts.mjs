@@ -15,7 +15,7 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
 <div id="near"></div><div id="record"></div>
 ${JS.map((f) => `<script src="./${f}.js"></script>`).join("")}
 <script>
-  const 境目 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: 50, 方角: "南東", 点: [139.8, 35.6716], evidence: { tiles: 9 } };
+  const 境目 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: 50, 方角: "南東", 点: [139.8, 35.6716], evidence: { tiles: 9, absent: 0, unread: 0 } };
   const 取る = (p) => KonjakuStatic.取る(p).then((r) => r.state === "ok" ? r.data : Promise.reject(new Error(r.why)));
   const 押した = [];
   const 列 = createNearList(near, { onSelect: (id) => { 押した.push(id); 近く出す(最後, id); }, onRetry: () => 押した.push("retry") });
@@ -110,7 +110,7 @@ const 両方 = (page) => page.evaluate(async () => {
   const 残り = await page.evaluate(async () => {
     await 記録出す(139.7967, 35.6553, "1945–50"); const 在 = record.childElementCount;
     await 記録出す(139.7967, 35.6553, "1979–83"); const 前 = near.childElementCount;
-    近く出す({ monument: { state: "ok", items: [] }, border: { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9 } } });
+    近く出す({ monument: { state: "ok", items: [] }, border: { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } } });
     return { 在, 記録: record.childNodes.length, 前, 近く: near.childNodes.length };
   });
   must(残り.在 === 1 && 残り.記録 === 0 && 残り.前 === 1 && 残り.近く === 0, JSON.stringify(残り));

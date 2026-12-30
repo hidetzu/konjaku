@@ -33,18 +33,16 @@
     return { state: v?.state === ABSENT ? ABSENT : UNREACHABLE, items: [] };
   };
 
-  // border が読みに行くタイルの数（3×3）。
-  const 境目の枚数 = 9;
-
   // v は verify.js の border。
-  //   border は、タイルの一部を読めなくても「境目が無い」を返す。読めた枚数しか教えてくれないので、
-  //   9 枚とも読めたか、9 枚とも配られていない（0 枚。通信が落ちていれば別の状態で返る）ときだけ信じる。
+  //   読めなかったタイルの数（unread）が 0 のときだけ、「無い」や「いちばん近い」を信じる。
+  //   404（そこにタイルが無い）は unread に入らない。一部だけ 404 の場所も「無い」と言える。
+  //   数を言わない返事は、読めなかったものが在るかもしれないので信じない。
   //   区分の名前を読めなかったものは、何との境目かを言えないので「読めない」。
   const 境目を見分ける = (v) => {
     if (v === undefined) return { state: PENDING, item: null };
-    const 枚 = v?.evidence?.tiles;
-    if (v?.ok && v.value && v.from) return { state: OK, item: v, 全部読めた: 枚 === 境目の枚数 };
-    if (v?.state === ABSENT && (枚 === 境目の枚数 || 枚 === 0))
+    const 全部読めた = v?.evidence?.unread === 0;
+    if (v?.ok && v.value && v.from) return { state: OK, item: v, 全部読めた };
+    if (v?.state === ABSENT && 全部読めた)
       return { state: ABSENT, item: null, why: v.why };
     return { state: UNREACHABLE, item: null };
   };
