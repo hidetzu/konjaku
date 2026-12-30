@@ -463,8 +463,10 @@
       w: lon - dLon, s: lat - dLat, e: lon + dLon, n: lat + dLat,
     }).catch(() => null);
     if (!a) return;                                  // 取れなかった。黙る（年表のほうは出る）
-    // 読めないタイルがある／この地域では作られていない／区分のある画素が無い
-    const 断り = KonjakuAnswer.一帯の断り(a);
+    // 土地の区分だけの割合。堤防は線なので入っていない（land.js）
+    const 割 = KonjakuLand.一帯の割合(a);
+    // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い
+    const 断り = KonjakuAnswer.一帯の断り(a, 割);
     if (断り) {
       aroundEl.hidden = false;
       nearSec.hidden = false;
@@ -474,28 +476,26 @@
       sharesEl.innerHTML = ""; aroundNote.textContent = "";
       return;
     }
-    const 並び = Object.entries(a.classCounts)
-      .filter(([, n]) => n > 0)
-      .sort((x, y) => y[1] - x[1]);
     // 0% に丸まるものは出さない。出すと「在るのに 0」に見える
-    const 出す = 並び.filter(([, n]) => n / a.classifiedPixels >= 0.005);
+    const 出す = 割.並び.filter(([, n]) => n / 割.分母 >= 0.005);
     aroundEl.hidden = false;
     nearSec.hidden = false;
     aroundLead.textContent = "明治期、この一帯はこうでした";
     sharesEl.innerHTML = 出す.map(([名, n]) => {
-      const pc = Math.round(n / a.classifiedPixels * 100);
+      const pc = Math.round(n / 割.分母 * 100);
       return `<li><span class="bar"><i style="width:${pc}%"></i></span>`
         + `<span class="pc">${pc}%</span><span class="nm">${esc(名)}</span></li>`;
     }).join("");
     // 分母を必ず書く。数えられなかったぶんも隠さない
-    const 残り = 並び.length - 出す.length;
+    const 残り = 割.並び.length - 出す.length;
     aroundNote.textContent =
-      `約 1.2km × 0.8km の範囲で、${a.classifiedPixels.toLocaleString()} 画素を数えたうちの割合です。`
+      `約 1.2km × 0.8km の範囲で、${割.分母.toLocaleString()} 画素を数えたうちの割合です。`
       + (a.transparentPixels
         ? `この範囲には、資料に色が付いていない画素が ${a.transparentPixels.toLocaleString()} ありました。`
           + `それは「何も無かった」という意味ではありません。`
         : "")
-      + (残り ? `1% に満たない区分が ${残り} つあり、ここには出していません。` : "");
+      + (残り ? `1% に満たない区分が ${残り} つあり、ここには出していません。` : "")
+      + KonjakuAnswer.一帯の線(割.線);
   }
 
   // まわり ── この一帯について、公式資料から言えること。

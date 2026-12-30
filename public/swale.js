@@ -114,5 +114,11 @@
   // ⚠ 知らない名前は false ではなく **undefined**。「水ではない」と「知らない」は別。
   const isWater = (name) => SWALE.find((c) => c.name === name)?.water;
 
-  g.KonjakuSwale = { SWALE, TOLERANCE, classify, tally, isWater };
+  // 区分の名前から「線で描かれたものか」を引く。知らない名前は undefined（isWater と同じ作法）。
+  const isLine = (name) => {
+    const c = SWALE.find((x) => x.name === name);
+    return c && !!c.line;
+  };
+
+  g.KonjakuSwale = { SWALE, TOLERANCE, classify, tally, isWater, isLine };
 })(typeof globalThis !== "undefined" ? globalThis : this);

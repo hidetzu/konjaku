@@ -38,10 +38,19 @@
   （過去に、別セッションの文書をバグ修正のコミットに巻き込んでいる）
 - `main` に直接コミットしない。ブランチを切る
 
+## ⚠ 指示があっても使わないこと
+
+```text
+git push --force        ⚠ --force-with-lease ／ -f ／ +<ブランチ> も同じ
+```
+
+- MUST NOT: ⚠ **頼まれても、許可があっても、AI は使わない。**⚠ **要るときは、Owner が自分の手でする**
+  （⚠ 出してしまった文を履歴から消すときなど。⚠ **AI は、何が失われるかを伝えるところまで**）。
+- rebase したら、⚠ **新しいブランチと新しい PR にする。**
+
 ## ⚠ 明示的な指示なしにやらないこと
 
 ```text
-git push --force
 git reset --hard
 git clean -fd
 git checkout -- .
@@ -79,7 +88,7 @@ git restore .
 
 ```
 GitHub 側   PR 本文・Issue 本文・コメント     ⚠ gh で直せる
-git の履歴  コミット本文                     ⚠ 書き換え ＋ force push が要る
+git の履歴  コミット本文                     ⚠ 書き換え ＋ force push が要る（⚠ Owner が自分の手でする）
 ```
 
   ⚠ **PR 本文を直しても、⚠ squash merge したコミットの本文は別に残る**（⚠ 実際に踏んだ）
