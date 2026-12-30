@@ -1,0 +1,53 @@
+/* 「近く」の印。色と段は theme.css から借りる。 */
+.near-marks, .near-marks *{box-sizing:border-box}
+.near-marks[hidden], .near-mark[hidden], .near-marks__list[hidden]{display:none}
+
+/* 層は押しを受けない。下の地図へ通す。受けるのは番号の印だけ */
+.near-marks{position:absolute; inset:0; overflow:hidden; pointer-events:none}
+.near-marks__line{position:absolute; inset:0; width:100%; height:100%}
+.near-marks__line polyline{fill:none; stroke-linecap:round; stroke-linejoin:round}
+/* 乗る相手は地図なので、色みで反転しない 2 色で描く */
+.near-marks__case{stroke:color-mix(in srgb, var(--pin-ring) 88%, transparent); stroke-width:6}
+.near-marks__dots{stroke:color-mix(in srgb, var(--shadow) 80%, transparent); stroke-width:2.5; stroke-dasharray:1 7}
+.near-marks__list{margin:0; padding:0; list-style:none}
+
+.near-mark{
+  position:absolute; width:var(--tap); height:var(--tap); padding:0; border:0;
+  transform:translate(-50%, -50%); display:grid; place-items:center;
+  background:none; color:inherit; font:inherit; cursor:pointer;
+  pointer-events:auto; touch-action:manipulation;
+}
+.near-mark__n{
+  width:1.75rem; height:1.75rem; border-radius:50%; display:grid; place-items:center;
+  background:var(--action); color:var(--action-ink);
+  border:2px solid var(--pin-ring); font-size:var(--text-sm2); font-weight:700; line-height:1;
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--shadow) 45%, transparent);
+}
+.near-mark__name{
+  position:absolute; left:calc(50% + 1.25rem); top:50%; transform:translateY(-50%);
+  padding:.0625rem .25rem; border-radius:.25rem; white-space:nowrap; pointer-events:none;
+  background:color-mix(in srgb, var(--surface) 90%, transparent); color:var(--ink);
+  font-size:var(--text-xs2); font-weight:700;
+}
+.near-mark--left .near-mark__name{left:auto; right:calc(50% + 1.25rem)}
+.near-mark--quiet .near-mark__name{opacity:0}
+
+/* 選んでいる印は、大きさ・形・下線でも分かる */
+.near-mark[aria-current]{z-index:1}
+.near-mark[aria-current] .near-mark__n{
+  width:2.25rem; height:2.25rem; border-radius:.5rem; font-size:var(--text-body);
+  box-shadow:0 0 0 3px var(--action), 0 0 0 4px var(--pin-ring);
+}
+.near-mark[aria-current] .near-mark__name{text-decoration:underline; text-underline-offset:.2em; left:calc(50% + 1.75rem)}
+.near-mark--left[aria-current] .near-mark__name{left:auto; right:calc(50% + 1.75rem)}
+.near-mark:focus-visible{outline:3px solid var(--action); outline-offset:2px}
+
+/* 碑はひし形、境目は輪。一覧（near-list）の印と同じ形。押しは受けない */
+.near-dot{position:absolute; width:.75rem; height:.75rem; transform:translate(-50%, -50%)}
+.near-dot--monument{
+  background:var(--shadow); border:2px solid var(--pin-ring); transform:translate(-50%, -50%) rotate(45deg);
+}
+.near-dot--border{
+  border:2px solid var(--shadow); border-radius:50%; background:var(--pin-ring);
+  box-shadow:0 0 0 1.5px var(--pin-ring);
+}
