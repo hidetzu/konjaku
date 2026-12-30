@@ -220,7 +220,8 @@ export const CASES = [
         return { w: Math.round(b.width), h: Math.round(b.height) };
       });
       must(的.w >= 44 && 的.h >= 44, `保存の的が 44×44 を割っている: ${的.w}x${的.h}`);
-      // ⚠ **保存への入口は、⚠ 下の帯の★ 1 本だけ**（2026-09-01。Owner 判断）。
+      // ⚠ **いつも出ている入口は、⚠ 下の帯の★ 1 本だけ**（2026-09-01。Owner 判断）。
+      //   保存した直後の 1 行にも道が出る（2026-12-30）。押すまでは出ない。
       //   ⚠ **前はカードの中に `#savedOpen` があり、⚠ 地図の上に板が開いた。**
       //   ⚠ **入口が幅によって 1 本だったり 2 本だったりしたので、⚠ 帯に寄せた。**
       must(await page.evaluate(() => !document.getElementById("savedOpen")),
@@ -1170,7 +1171,7 @@ CASES.push({
   // ⚠ **見るのは「字か `aria-*` も変わるか」。**⚠ **色を変えるなと言っているのではない。**
   //
   // ⚠ **実測（2026-08-29）**:
-  //     保存    ⚠ 字が変わる（☆保存 → ★保存ずみ）＋ aria-pressed
+  //     保存    ⚠ 字が変わる（☆あとで読む → ★保存ずみ）＋ aria-pressed
   //     年代    ⚠ **字は変わらない。**⚠ aria-pressed だけ（⚠ 目には出ない）
   //     なぜ    ⚠ 印が変わる（▾ → ▴）
   name: "状態を、色と位置だけで言わない",
@@ -3172,6 +3173,152 @@ for (const [名, 見る, opts] of [
 ]) CASES.push({
   name: `${名}（2 つのタブ・一覧）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => タブで見る(page, 見る, opts),
+});
+
+// ---- 保存を押した直後の 1 行と、元に戻す（docs/adr/0065 の追記） ----
+const 言った = (t) => t.evaluate(() => {
+  const d = document.getElementById("did"), 口 = d.querySelector(".did__go"), s = document.getElementById("save");
+  return { 字: d.querySelector("span")?.textContent ?? "", 口: 口?.checkVisibility() ? 口.textContent : "",
+    先: 口?.getAttribute("href") ?? null, 印: s.innerText.replace(/\s+/g, " ").trim(), 役: d.getAttribute("role") };
+});
+const 言うはず = async (t, 要る, 何) => {
+  const r = await 言った(t);
+  for (const k of Object.keys(要る)) must(r[k] === 要る[k], `${何}: ${k}が「${r[k]}」。「${要る[k]}」のはず`);
+};
+const 保存の数 = (t) => t.数えた.filter((e) => e.event_type === "save_place").length;
+const 書けなくする = (t) => t.evaluate(() => {
+  window.元の書き方 = Storage.prototype.setItem;
+  Storage.prototype.setItem = () => { throw new DOMException("満杯", "QuotaExceededError"); };
+});
+const 書けるようにする = (t) => t.evaluate(() => { Storage.prototype.setItem = window.元の書き方; });
+const 三件 = JSON.stringify([点にする("春日部", { at: 3 }), 点にする("豊洲", { at: 2, meiji: "水面", gloss: "説明" }), 点にする("浦安")]);
+const した字 = { 字: "この端末に保存しました", 口: "保存した場所を見る →", 先: "./saved", 印: "★ 保存ずみ" };
+const 外した字 = { 字: "保存を外しました", 口: "元に戻す", 印: "☆ あとで読む" };
+for (const [名, 見る, opts] of [
+  ["保存した直後に、町名を待たずに、残ったことと見返す道が出る", async ({ 地図, 読む, 止めた }) => {
+    const A = await 地図("豊洲");
+    await 言うはず(A, { 字: "", 口: "", 印: "☆ あとで読む", 役: "status" }, "押す前");
+    止めた.止める();
+    await A.locator("#save").click(); await 止めた.聞かれた;
+    await 言うはず(A, した字, "町名を待つあいだ");
+    must((await 読む(A)).length === 2, "控えに足されていない");
+    止めた.放す();
+    await A.waitForFunction((k) => JSON.parse(localStorage.getItem(k))[0].name, 控えの鍵);
+    await 言うはず(A, した字, "町名が届いたあと");
+    must(保存の数(A) === 1, `save_place が ${保存の数(A)} 本（1 本のはず）`);
+    await A.locator("#did a").click(); await A.waitForURL(/\/saved$/);
+    return "町名の前に 1 行と道・押すと一覧へ";
+  }],
+  ["外してから元に戻すと、控えが前とまったく同じ", async ({ 地図, 生 }) => {
+    const A = await 地図("豊洲"), 前 = await 生(A);
+    await A.locator("#save").click();
+    await 言うはず(A, 外した字, "外した");
+    must(JSON.parse(await 生(A)).length === 2, "外れていない");
+    await A.locator("#did button").press("Enter");
+    must(await 生(A) === 前, `控えが前と違う: ${await 生(A)}`);
+    await 言うはず(A, { 字: "", 口: "", 印: "★ 保存ずみ" }, "戻した");
+    must(await A.evaluate(() => document.activeElement.id) === "save", "押した口が消えて、行き先を失った");
+    must(保存の数(A) === 0, "元に戻しただけなのに、保存として数えた");
+    return "3 件の全部の字と並びが同じ・数えない";
+  }, { 控え: 三件 }],
+  ["外しているあいだに届いた町名も、元に戻すと残る", async ({ 地図, 読む, 止めた }) => {
+    const A = await 地図("豊洲");
+    止めた.止める();
+    await A.locator("#save").click(); await 止めた.聞かれた;
+    await A.locator("#save").click(); await 言うはず(A, 外した字, "外した");
+    await A.evaluate(() => { window.町名を読んだ = false; });
+    止めた.放す(); await A.waitForFunction(() => window.町名を読んだ);
+    must((await 読む(A)).length === 1, "届いた町名が、外した場所を戻した");
+    await A.locator("#did button").click();
+    const 名前 = (await 読む(A))[0].name;
+    must(名前 && 名前 !== "浦安", `戻した場所に町名が無い: ${名前}`);
+    return `「${名前}」が残る`;
+  }],
+  ["戻すのは、画面の写しではなく、外す直前の控え", async ({ 開く, 地図 }) => {
+    const A = await 地図("豊洲", { 知らせを止める: true }), B = await 開く("/about");
+    const 今 = 三件.replace('"豊洲"', '"ほかで届いた町名"');
+    await B.evaluate(([k, v]) => localStorage.setItem(k, v), [控えの鍵, 今]);
+    await A.locator("#save").click(); await A.locator("#did button").click();
+    must(await A.evaluate((k) => localStorage.getItem(k), 控えの鍵) === 今, "ほかのタブで入った町名が、戻したら消えた");
+    return "ほかのタブで入った町名ごと戻る";
+  }, { 控え: 三件 }],
+  ["端末に書けないとき、保存したと言わない", async ({ 地図, 生 }) => {
+    const A = await 地図("豊洲"), 前 = await 生(A);
+    await 書けなくする(A); await A.locator("#save").click();
+    await 言うはず(A, { 字: "この端末に保存できませんでした", 口: "", 印: "☆ あとで読む" }, "書けない");
+    must(await 生(A) === 前 && 保存の数(A) === 0, "書けていないのに、控えが変わったか、保存として数えた");
+    await 書けるようにする(A); await A.locator("#save").click();
+    await 言うはず(A, した字, "書けるようになって、もう一度");
+    // 外したあと、戻すときだけ書けない。控えは持ったままで、もう一度押せる
+    await A.locator("#save").click(); await 書けなくする(A); await A.locator("#did button").click();
+    await 言うはず(A, { 字: "この端末に保存できませんでした", 口: "元に戻す", 印: "☆ あとで読む" }, "戻せない");
+    await 書けるようにする(A); await A.locator("#did button").click();
+    await 言うはず(A, { 字: "", 印: "★ 保存ずみ" }, "もう一度戻した");
+    // 外せなかったら、印は保存ずみのまま
+    await 書けなくする(A); await A.locator("#save").click();
+    await 言うはず(A, { 字: "", 印: "★ 保存ずみ" }, "外せない");
+    return "☆ のまま・数えない・書けるようになれば保存できる";
+  }],
+  ["控えが読めないときは、保存したとも、できなかったとも言わない", async ({ 地図, 生 }) => {
+    const A = await 地図("豊洲");
+    await A.locator("#save").click();
+    await 言うはず(A, { 字: "", 口: "", 印: "☆ あとで読む" }, "読めない");
+    must(await 生(A) === "{" && 保存の数(A) === 0, "読めない控えを書き換えたか、数えた");
+    return "何も言わず、書かない（言う字はまだ決まっていない）";
+  }, { 控え: "{" }],
+  ["1 行は、場所が変わるか、ほかのタブで印が変わったら消える", async ({ 地図, 印を待つ, 押す }) => {
+    const A = await 地図("豊洲"), B = await 地図("豊洲");
+    await 押す(A); await 印を待つ(B, true, "A で保存した");
+    await 押す(B); await 印を待つ(A, false, "B で外した");
+    await 言うはず(A, { 字: "", 口: "" }, "B で外されたあとの A");
+    await 言うはず(B, 外した字, "外した B");
+    await 押す(A); await 印を待つ(B, true, "A で保存し直した");
+    await 言うはず(B, { 字: "", 口: "" }, "A で保存し直されたあとの B");
+    // 外した直後で見る。保存した直後だと、印が ☆ に変わるだけで消えてしまい、場所の分を見ていない
+    await 押す(A); await 言うはず(A, 外した字, "場所を変える前");
+    const 箱 = await A.locator("#map").boundingBox(), y = 箱.y + 箱.height * .3, x = 箱.x + 箱.width / 2;
+    await A.mouse.move(x, y); await A.mouse.down(); await A.mouse.move(x - 150, y, { steps: 6 }); await A.mouse.up();
+    await 待つ(A, () => !document.getElementById("did").textContent, "場所を変えたあと、1 行が消えること");
+    return "どれも消える";
+  }],
+]) CASES.push({
+  name: `${名}（保存の 1 行）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, 見る, opts),
+});
+
+// 1 行とボタンの形。字を 2 倍にしても押せて、切れず、横にはみ出さない。
+for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [320, 640, 2], [390, 844, 2], [1280, 800, 2]]) CASES.push({
+  name: `保存の 1 行とボタンが、切れず、重ならず、44px を割らない（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
+  async check(page) {
+    await waitAnswer(page);
+    if (倍 > 1) await page.evaluate((b) => { document.documentElement.style.fontSize = `${b * 100}%`; }, 倍);
+    const 測る = (何, 道) => page.evaluate(({ 何, 道, 倍 }) => {
+      const 悪い = [], card = document.getElementById("card"), 板 = card.getBoundingClientRect();
+      const 見える = (e) => e?.checkVisibility();
+      const 的 = [["保存", "#save"], ["送る", "#share"], ["くわしく見る", ".fold__sum"], ["1 行の口", ".did__go"]]
+        .map(([n, s]) => [n, document.querySelector(s)]).filter(([, e]) => 見える(e)).map(([n, e]) => [n, e, e.getBoundingClientRect()]);
+      for (const [n, e, r] of 的) {
+        if (r.height < 44 || r.width < 44) 悪い.push(`${n}が ${r.width}x${r.height}`);
+        if (r.left < 板.left || r.right > 板.right || e.scrollWidth > e.clientWidth + 1) 悪い.push(`${n}がはみ出す・切れる`);
+        for (const [m, , q] of 的) if (m > n && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) 悪い.push(`${n}と${m}が重なる`);
+      }
+      if (document.documentElement.scrollWidth > innerWidth) 悪い.push("横にはみ出す");
+      const 一行 = document.getElementById("did").getBoundingClientRect();
+      if (道 !== null && (一行.top < 板.top - 1 || 一行.bottom > 板.bottom + 1)) 悪い.push("1 行が板の中に見えていない");
+      if (倍 === 1 && 一行.height > 45) 悪い.push(`1 行が 2 段になっている（${一行.height}px）`);
+      const 口 = document.querySelector(".did__go");
+      if (道 !== null && !!見える(口) !== 道) 悪い.push(`1 行の口が${道 ? "出ていない" : "出ている"}`);
+      return 悪い.length ? `${何}: ${悪い.join("・")}` : "";
+    }, { 何, 道, 倍 });
+    const 出た = [await 測る("押す前", null)];
+    await page.locator("#save").click();
+    // 広い幅は、保存した場所の一覧への道を持たない（docs/adr/0077）
+    出た.push(await 測る("保存した", 幅 < 700));
+    await page.locator("#save").click(); 出た.push(await 測る("外した", true));
+    must(!出た.some(Boolean), 出た.filter(Boolean).join(" ／ "));
+    return "押す前・保存した・外したの 3 とおり";
+  },
 });
 
 // ⚠ **受け取れない 4 とおり。**⚠ **どれも本物の口に、⚠ 本当にその状態を作らせる**

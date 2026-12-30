@@ -77,6 +77,17 @@
     return hit ? list.filter((r) => r !== hit) : list;
   }
 
+  // 外したものを、元の並びへ戻す。次 は、外したときにすぐ後ろに在ったもの（無ければ null）。
+  //   番号では覚えない。外しているあいだに、ほかのタブで上に足されると 1 つずれる。
+  //   次 も外されていたら、保存した時刻の順（新しいものが先頭）で入れる。
+  //   もう同じ場所が在るなら、増やさない。
+  function putBack(list, rec, 次) {
+    if (findAt(list, rec.lon, rec.lat)) return list;
+    let i = 次 ? list.findIndex((r) => r.lon === 次.lon && r.lat === 次.lat && r.at === 次.at) : -1;
+    if (次 && i < 0) i = list.findIndex((r) => (r.at ?? 0) < (rec.at ?? 0));
+    return i < 0 ? [...list, rec] : [...list.slice(0, i), rec, ...list.slice(i)];
+  }
+
   // ---- 別の端末へ手渡す ----
   //
   // ⚠ **サーバに置かない**（`docs/adr/0048`）。⚠ **URL に載せて渡す。**
@@ -179,6 +190,6 @@
     return { list: out, 足した, 重なった };
   }
 
-  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, findAt, add, remove,
+  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, findAt, add, remove, putBack,
                      toText, fromText, merge, bytes2b64, b642bytes };
 })(typeof globalThis !== "undefined" ? globalThis : this);
