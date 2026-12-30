@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -1725,7 +1725,7 @@ const skipTime = async (page, ms) => {
   const drawn = () => page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < Infinity).map((a) => a.finished)).then(() => {}));
   const answered = async () => { for (let i = 0; i < 100 && page.flying.size; i++) await new Promise((f) => setTimeout(f, 20)); };
   await drawn(); await answered();
-  await page.clock.runFor(ms);
+  await runInSteps(page, ms, answered);
   await drawn(); await answered(); await drawn();
 };
 CASES.push({

@@ -694,7 +694,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     const r = await 見る(page);
     must(page.待ち.length === 11, `部品を止められていない（この検査が何も見ていない）: ${page.待ち.length}`);
     must(r.見 === "near" && r.頭 === "この場所を調べています" && !/ありません/.test(r.一行), `押したことが消えたか、待つあいだの字が違う: ${JSON.stringify(r)}`);
-    await page.clock.runFor(2600);   // 席を外すかを決めるのは 2 秒後
+    await passTime(page, 2600, (url) => 部品(new URL(url)));   // 席を外すかを決めるのは 2 秒後
     must((await 席(page)).includes("near"), "部品を待つあいだに、「近く」の席を外した");
     // 待つ上限（8 秒）を過ぎるまでは待ち、過ぎたら読めなかったと言う。そのあとで届いても、組む
     await moveTo(page, "豊洲");
@@ -707,7 +707,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     must((await 見る(page)).頭 === 答え.頭, `届いたあと、目印の場所の答えが違う: ${JSON.stringify(await 見る(page))}`);
     must(自分の(reqs).filter((p) => p === 束).length === 1, "束を 1 回だけ読んでいない");
     return 答え.頭;
-  }, { setup: async (page) => { await page.clock.install(); await 止める(page); } });
+  }, { setup: async (page) => { await watchTime(page); await 止める(page); } });
 
   足す("部品は、最初の答えより先に頼まない", null, async (page, reqs) => {
     for (let i = 0; i < 50 && !page.待ち.length; i++) await page.waitForTimeout(100);

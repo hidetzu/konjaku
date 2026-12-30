@@ -142,17 +142,23 @@ const watchFlying = (page) => {
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => flying.delete(r));
 };
 export const watchTime = async (page) => { watchFlying(page); await page.clock.install(); };
-//   検査が返事を止めてある要求は、isStuck（URL を見る）で除く。
+// 時計を 0.1 秒ずつ進め、刻みごとに answered で返事を待つ。一度に進めると、返事のあとで仕掛けた次の時計が動かないまま終わる。
+//   返事を 1 回挟むたびに、最大で 1 刻みぶん、見る長さが短くなる。
+export const runInSteps = async (page, ms, answered) => {
+  for (let left = ms; left > 0; left -= 100) { await page.clock.runFor(Math.min(100, left)); await answered(); }
+};
+//   検査が返事を止めてある要求は、isStuck（URL を見る）で除く。除かないと、刻みごとに 2 秒ずつ待つ。
 export const passTime = async (page, ms, isStuck = () => false) => {
   // 返事を受けて次を頼むことがあるので、続けて 3 回、何も飛んでいないのを見る。長くても 2 秒まで
+  const unanswered = () => [...page.flying].some((r) => !isStuck(r.url()));
   const settle = async () => {
     for (let i = 0, quiet = 0; i < 100 && quiet < 3; i++) {
       await new Promise((f) => setTimeout(f, 20));
-      quiet = [...page.flying].some((r) => !isStuck(r.url())) ? 0 : quiet + 1;
+      quiet = unanswered() ? 0 : quiet + 1;
     }
   };
   await settle();   // 返事のあとで仕掛ける時計が、全部そろってから進める
-  await page.clock.runFor(ms);
+  await runInSteps(page, ms, async () => { if (unanswered()) await settle(); });
   await settle();
 };
 
