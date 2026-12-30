@@ -161,6 +161,20 @@ head("2. デプロイ設定");
 //       （⚠ 出たかどうかは `scripts/check-deploy.mjs` が別の道で見る）。
 //   ⚠ **オフラインを持つと決めたら、⚠ そのとき改めて版の検査を置く。**
 
+// ⚠ **Action を上げるとき**（Dependabot の PR。`.github/dependabot.yml`・週次・まとめて 1 PR）。
+//   ⚠ **緑だからといって、そのまま入れない。**次を見る。
+//     SHA が、コメントのタグを実際に指しているか   ⚠ **ここだけは、この検査も CI も見ていない**
+//     リリースノート（メジャーが上がるとき）        既定値の変更は、検査を通り抜けることがある
+//     `--links-new` が「origin/main と比べた」と言っているか
+//                                                  checkout の既定が変わると、比べる相手を見失う（一度落ちた）
+//     実描画が通っているか                          静的検査は DOM の壊れを見つけられない
+//
+//   SHA の照合（⚠ annotated tag は一段たどる。1 行目が返すのは、タグ自身の SHA のことがある）:
+//     gh api repos/actions/checkout/git/ref/tags/<タグ> -q '.object.sha + " " + .object.type'
+//     gh api repos/actions/checkout/git/tags/<上の SHA> -q .object.sha      type が "tag" のときだけ
+//
+//   ⚠ **Playwright は Dependabot では上がらない。**⚠ `check.yml` の `PLAYWRIGHT_VERSION` を手で上げ、
+//     CONTRIBUTING.md の版も揃える（下で突き合わせている）。
 head("8. CI の固定");
 {
   const wf = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8").catch(() => "");

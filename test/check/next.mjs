@@ -37,7 +37,7 @@ else {
   //   ⚠ 中で何を迷っているかが、⚠ 誰でも読める状態だった。**
   // ⚠ **ADR 自体は公開リポジトリにあるので秘密ではない。**
   //   ⚠ **問題は、⚠ 配信物にこちらの作業メモを載せていること**（`CLAUDE.md` §8-1 の筋）。
-  // ⚠ **なぜそう書いたかは、⚠ `public/README.md` か ADR に置く。**
+  // ⚠ **なぜそう書いたかは、⚠ 配らない場所（`docs/` か PR の本文）に置く。**
   const 作業メモの印 = /docs\/adr\/|Owner 判断|⚠ \*\*まだ何も決まっていない|CLAUDE\.md|\.claude\//;
   const 漏れ = [];
   for (const f of files) {
@@ -50,8 +50,18 @@ else {
       if (作業メモの印.test(m[1])) 漏れ.push(`${relative(ROOT, f)}（ブロックコメント）`);
   }
   [...new Set(漏れ)].length
-    ? bad(`v0.1.0 の配信物に、こちらの作業メモが載っている: ${[...new Set(漏れ)].join(" ／ ")}（⚠ 理由は public/README.md か ADR に置く）`)
+    ? bad(`v0.1.0 の配信物に、こちらの作業メモが載っている: ${[...new Set(漏れ)].join(" ／ ")}（⚠ 理由は、配らない場所に置く）`)
     : ok("v0.1.0 の配信物に、こちらの作業メモが載っていない");
+
+  // ---- 画面が使わない種類のファイルを、配る場所に置いていないか ----
+  // public/ に置いたものは、そのまま誰でも開ける。説明の文書（README.md）が、
+  // 「ここは空の器」と古いことを書いたまま、本番の /README.md で読めていた（2026-12-30 に外した）。
+  // 種類は、配ってよいもののほうを並べる。知らない種類は落とす。
+  const 配る種類 = /\.(html|js|css|json|svg|png|webp|xml|txt)$/;
+  const 余計 = files.map((f) => relative(NEXT, f)).filter((f) => !配る種類.test(f) && f !== "_headers");
+  余計.length
+    ? bad(`配る場所に、画面が使わない種類のファイルが在る: ${余計.join(" ／ ")}（説明は docs/ へ置く）`)
+    : ok(`配る場所に、文書などの画面が使わない種類のファイルは無い（${files.length} 個を見た）`);
 
 
   // ---- ⚠ ⑥ 出典明示が、⚠ 配信物に在るか ----
@@ -478,9 +488,22 @@ else {
           fails.push(`一帯の割合に、線で描かれたものが混じっている: ${割}`);
         if (A.一帯の線(["堤防"]) !== "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。")
           fails.push(`一帯の堤防の字が、Owner の決めた字と違う: ${A.一帯の線(["堤防"])}`);
+        // ⚠ **堤防だけの範囲。**⚠ 色の無い所・404 が混じっても「だけです」、⚠ 凡例に無い色が在れば言わない
+        const 堤防だけ = (足す) => A.一帯の断り({ tiles: { ok: 1, absent: 0, unreachable: 0 },
+          transparentPixels: 0, unknownPixels: 0, ...足す }, { 並び: [], 分母: 0, 線: ["堤防"] });
+        const だけの字 = "この範囲に描かれているのは、堤防だけです。線で描かれたものなので、割合は出していません。";
+        for (const [何, 足す, 字] of [
+          ["ほかに色が無い", {}, だけの字],
+          ["色の無い所が混じる", { transparentPixels: 9 }, だけの字],
+          ["404 が混じる", { tiles: { ok: 1, absent: 1, unreachable: 0 } }, だけの字],
+          ["凡例に無い色が混じる", { unknownPixels: 1 }, A.一帯の線(["堤防"])],
+          ["読めないタイルが混じる", { tiles: { ok: 1, absent: 1, unreachable: 1 } },
+            "明治期の地図の一部を、うまく読み込めませんでした。割合は出していません"],
+        ]) if (堤防だけ(足す) !== 字) fails.push(`堤防だけの範囲（${何}）の字が違う: ${堤防だけ(足す)}`);
         // ⚠ 線の区分が増えたのに字が無いと、⚠ 分母から黙って外れる
         for (const c of w.KonjakuSwale.SWALE.filter((c) => c.line))
-          if (!A.MEIJI_DRAWN_AROUND[c.name]) fails.push(`線の区分 ${c.name} を割合から外すのに、そう言う字が無い`);
+          if (!A.MEIJI_DRAWN_AROUND[c.name] || !A.MEIJI_DRAWN_ONLY?.[c.name] || !A.MEIJI_DRAWN[c.name])
+            fails.push(`線の区分 ${c.name} を答えや割合から外すのに、そう言う字が無い`);
         const 正規化 = w.KonjakuLand?.明治期の答え;
         if (typeof 正規化 !== "function") fails.push("land.js が 明治期の答え を出していない（⚠ この検査が何も見ていない）");
         else for (const [名, 生, 期待] of [
@@ -521,9 +544,16 @@ else {
           else if (r.断り !== 比べる.断り)
             fails.push(`昔を名指す区分の断りが、⚠ ふつうの区分と違う字:「${r.断り}」／「${比べる.断り}」`);
         }
-        // ⚠ **線型は限界ではない**（⚠ 読めている。⚠ 代表回答に使わないだけ）
-        const 線 = A.lines({ terrain: 昔を名指す, meiji: { kind: "structure", value: "堤防" } });
-        if (線.断り) fails.push(`線型なのに限界を出している: 「${線.断り}」`);
+        // 線（堤防）が描かれている所では、答えを変えずに、描かれていると言う（2026-12-30。Owner が決めた字）
+        const 描 = "明治期の地図では、この場所に堤防が描かれています";
+        for (const 地形 of [昔を名指す, "台地･段丘"]) for (const 広い区分 of [false, true]) {
+          const 聞く = (meiji) => A.lines({ terrain: 地形, meiji, 広い区分 });
+          const { 断り, ...答え } = 聞く({ kind: "structure", value: "堤防" });
+          const { 断り: _, ...区分なし } = 聞く({ kind: "none", reason: "noClass" });
+          if (断り !== (広い区分 ? `${描}。${A.COARSE_NOTE}` : 描)) fails.push(`${地形}: 堤防の断りが違う:「${断り}」`);
+          if (JSON.stringify(答え) !== JSON.stringify(区分なし)) fails.push(`${地形}: 堤防で、答えまで変わった: ${JSON.stringify(答え)}`);
+          if (聞く({ kind: "area", value: "田" }).断り !== (広い区分 ? A.COARSE_NOTE : "")) fails.push(`${地形}: 区分のある所に、余計な断りが出ている`);
+        }
       }
 
       // ⚠ **① 明治期に区分があれば、⚠ それが見出し。**
@@ -663,7 +693,7 @@ else {
       // ⚠ **「言えないとき」の字を、⚠ 自前で持たない。**
       //   ⚠ **2026-08-31 に踏んだ**: ⚠ **トップだけ言い直したら、⚠ deep.js が古い字のまま残った。**
       for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.MEIJI_DRAWN),
-                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE])
+                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE, A.PHOTO_NOTE])
         if (DEEP.includes(字)) fails.push(`deep.js が answer.js の字を書き写している: ${字}`);
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(DEEP))
         fails.push("deep.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
@@ -1150,7 +1180,7 @@ else {
       if (字.includes(語)) 欠け.push(`硬い言い方が残っている: ${語}`);
 
     // ⚠ **消えると言い切らないこと**（掟 §1）。⚠ **いつまでに消えるかは決められない。**
-    //   ⚠ **発行が止まれば掃除も動かず、⚠ 1 回に消せる行数にも上限がある**（`docs/sync-api.md` §4）。
+    //   ⚠ **発行が止まれば掃除も動かず、⚠ 1 回に消せる行数にも上限がある**（`handoff.js` の `sweep`）。
     for (const 嘘 of ["分で消えます", "自動で削除", "確実に削除", "期限を過ぎると消えます"])
       if (字.includes(嘘)) 欠け.push(`消えると言い切っている: ${嘘}`);
     // ⚠ **元に戻せないと言い切らないこと**（2026-12-20）。⚠ 秘密の値を混ぜていないので、⚠ 総当たりはできる。
@@ -1316,7 +1346,7 @@ else {
         //     （⚠ 実際にそう書いて、⚠ わざと壊しても素通りした）。
         //   ⚠ **埋めてよいのは、⚠ ブラウザが最初から持っているもの**（⚠ DOM・fetch など）。
         get: (t, k) => (k in t ? t[k]
-          : k === Symbol.unscopables ? undefined
+          : (k === Symbol.unscopables || k === "undefined") ? undefined   // undefined も名前なので、ここへ来る
           : (typeof k === "string" && k.startsWith("Konjaku")) ? undefined
           : (k === "window" || k === "globalThis" || k === "self") ? 自分
           // ⚠ **`fetch` だけは本物の Promise を返す。**⚠ **作りものだと `.then` が無い。**

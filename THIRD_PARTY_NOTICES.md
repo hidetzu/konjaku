@@ -15,7 +15,7 @@
 ## MapLibre GL JS v5.24.0（⚠ **いまは同梱していない**）
 
 - 置き場所: ⚠ **無い。**⚠ **2026-09-01 の v0.1.0 取り込みで `public/vendor/` ごと落ちた**
-  （hidetzu/konjaku#438。⚠ β 版 `/peel` が使っていた。`docs/adr/0080`）。
+  （hidetzu/konjaku#438。⚠ β 版 `/peel` が使っていた）。
   ⚠ **いまの地図はタイルを並べて自前で組んでいる**（`public/top.js`）。
 - 取得元: <https://github.com/maplibre/maplibre-gl-js/blob/v5.24.0/LICENSE.txt>
 - 取得日: 2026-08-15（⚠ β 版で配っていたときのもの）

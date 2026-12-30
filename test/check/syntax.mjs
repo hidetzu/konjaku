@@ -92,7 +92,7 @@ for (const f of htmlFiles) {
 //   ⚠ **4 幅は `.claude/skills/ui-ux-review` §0 が決めたもの。**⚠ **道具側で増やしていないことも見る。**
 {
   const p = join(ROOT, "scripts/visual-decision.mjs");
-  if (!existsSync(p)) bad("scripts/visual-decision.mjs が無い（ADR 0042 の道具）");
+  if (!existsSync(p)) bad("scripts/visual-decision.mjs が無い（見え方を絵で決める道具）");
   else {
     try {
       const out = execFileSync(process.execPath, [p, "--selftest"], { encoding: "utf8", timeout: 20000 });
@@ -118,7 +118,7 @@ for (const f of htmlFiles) {
 //   ⚠ **`gh` を叩かない。**⚠ **ネットに触らない**（⚠ 実測 21ms）。
 {
   const p = join(ROOT, ".claude/tools/improvement.mjs");
-  if (!existsSync(p)) bad(".claude/tools/improvement.mjs が無い（ADR 0044 の道具）");
+  if (!existsSync(p)) bad(".claude/tools/improvement.mjs が無い（作業の記録を振り返る道具）");
   else {
     try {
       const out = execFileSync(process.execPath, [p, "--selftest"], { encoding: "utf8", timeout: 20000 });
@@ -144,7 +144,7 @@ for (const f of htmlFiles) {
 //     ⚠ **自己検査は、⚠ そこも見る。**
 {
   const p = join(ROOT, "scripts/handoff-size.mjs");
-  if (!existsSync(p)) bad("scripts/handoff-size.mjs が無い（ADR 0048 の走者）");
+  if (!existsSync(p)) bad("scripts/handoff-size.mjs が無い（合言葉の荷物の大きさを測る走者）");
   else {
     try {
       const out = execFileSync(process.execPath, [p, "--selftest"], { encoding: "utf8", timeout: 20000 });

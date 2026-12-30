@@ -11,6 +11,9 @@
 //
 // 出力: public/data/landform.json
 // 相手の都合で表が変わりうるので、生成物をリポジトリに置いて差分を見られるようにする。
+//
+// `public/data/` のうち、作る道具が無いもの: `landuse-code.json` と `area-record.json`。
+//   原典を見て、字をそのまま手で写す。要約も言い換えもしない。
 import { writeFileSync } from "node:fs";
 
 const SRC = "https://maps.gsi.go.jp/xyz/experimental_landformclassification1/style.js";
