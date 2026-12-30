@@ -200,6 +200,11 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    # GitHub に、入れた PR と、その検査の実行を聞く（読むだけ）。scripts/render-skip.mjs が使う
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
     # ⚠ **ここはブラウザを立てない。**⚠ 差分を読んで決めるだけ。
     timeout-minutes: 5
     outputs:
@@ -211,6 +216,17 @@ jobs:
           # ⚠ 下の「画面に届きうるか」が、比べる相手（base）を要る
           fetch-depth: 0
           persist-credentials: false
+
+      # main に入った木が、PR で全件を検査ずみの木と同じなら、もう一度は流さない。
+      #   決めるのは scripts/render-skip.mjs の 1 か所。1 つでも確かめられなければ、下で全部回す。
+      - name: 同じ木を、PR で検査ずみか
+        id: skip
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/render-skip.mjs
 
       # ⚠ **この変更が画面に届きうるときだけ、実描画を回す。**
       #   実測（2026-08-18・成功した 11 回）: 実描画は 5分54秒 〜 6分46秒。
@@ -233,11 +249,18 @@ jobs:
       - name: この変更が画面に届きうるか
         id: scope
         env:
+          TESTED: ${{ steps.skip.outcome == 'success' && steps.skip.outputs.tested || 'no' }}
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.ref }}
           BEFORE: ${{ github.event.before }}
         run: |
           set -u
+          if [ "$EVENT" = "push" ] && [ "$TESTED" = "yes" ]; then
+            echo "PR で全件を検査ずみの木なので、実描画を回さない（根拠は上の段）。門番がもう一度確かめる"
+            echo "run=no" >> "$GITHUB_OUTPUT"
+            echo "matrix=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           files=""
           if [ "$EVENT" = "pull_request" ]; then
             files=$(git diff --name-only "origin/$BASE...HEAD" 2>/dev/null || true)
@@ -412,10 +435,30 @@ jobs:
       always() && (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
+    # GitHub に、入れた PR と、その検査の実行を聞く（読むだけ）。scripts/render-skip.mjs が使う
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
     timeout-minutes: 5
     steps:
+      # main で飛ばしたときは、飛ばしてよいわけを、ここでもう一度確かめる。確かめられなければ赤
+      #   （そのときは「Re-run all jobs」。取り直しの実行は、必ず全部回す）。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: github.event_name == 'push' && needs.render-plan.outputs.run != 'yes'
+        with:
+          persist-credentials: false
+      - name: 飛ばしてよいか
+        id: skip
+        if: github.event_name == 'push' && needs.render-plan.outputs.run != 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/render-skip.mjs --require
       - name: 実描画が全部通ったか
         env:
+          EVENT: ${{ github.event_name }}
+          SKIP: ${{ steps.skip.outcome }}
           PLAN: ${{ needs.render-plan.result }}
           RUN: ${{ needs.render-plan.outputs.run }}
           RESULT: ${{ needs.render-run.result }}
@@ -430,6 +473,11 @@ jobs:
           # ⚠ **回さないと決めたときは通す**（画面にも実行環境にも届かない変更だけ）。
           #   ⚠ **これは「検査した」ではない。**⚠ **回す必要が無かった、という意味。**
           if [ "${RUN}" != "yes" ]; then
+            if [ "${EVENT}" = "push" ]; then
+              if [ "${SKIP}" != "success" ]; then echo "⚠ main で実描画を回していないのに、わけを確かめられない"; exit 1; fi
+              echo "実描画は、入れた PR で全件が通っている（根拠は上の段）"
+              exit 0
+            fi
             echo "⚠ この変更では実描画を回していない（画面にも実行環境にも届かない）"
             echo "⚠ 静的検査は回っている"
             exit 0
@@ -474,7 +522,8 @@ jobs:
     # ⚠ **門番 3 つの後ろ。**⚠ **`render` は `always()` の門番なので、⚠ 必ず結果を返す**
     #   （⚠ 返さない者を `needs` に置くと、⚠ ここが永久に待ちになる）。
     needs: [checks, search, render]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # 実描画を飛ばすと、GitHub は、その後ろのジョブまで飛ばす。だから、3 つとも緑であることを、ここに書く
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.search.result == 'success' && needs.render.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     # ⚠ **この段だけ、⚠ 印を作れる**（⚠ 全体の既定は `contents: read`）。
     #   ⚠ **広げるのはここ 1 つ。**⚠ **他の段は読むだけのまま。**
     permissions:

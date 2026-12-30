@@ -320,6 +320,33 @@ head("8. CI の固定");
   }
 }
 
+// ── main で画面の検査を飛ばすとき、門番がわけを確かめるか ──────────────
+// 飛ばしてよいかは scripts/render-skip.mjs が決める（崩した形は test/unit/render-skip.test.mjs）。ここは、つなぎ方を見る。
+{
+  const yml = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8");
+  const job = (id) => yml.split(new RegExp(`^  ${id}:\\n`, "m"))[1]?.split(/^  [\w-]+:\n/m)[0].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n") ?? "";
+  const plan = job("render-plan"), gate = job("render"), broken = [];
+  if (!plan.includes("TESTED: ${{ steps.skip.outcome == 'success' && steps.skip.outputs.tested || 'no' }}")
+    || !plan.includes('if [ "$EVENT" = "push" ] && [ "$TESTED" = "yes" ]; then')) broken.push("確かめられなかった回を、飛ばしうる");
+  if (!/if: github\.event_name == 'push' && needs\.render-plan\.outputs\.run != 'yes'\n(?: {8}.*\n)*? {8}run: node scripts\/render-skip\.mjs --require\n/.test(gate)
+    || /continue-on-error/.test(gate)) broken.push("門番が、飛ばしたわけを確かめ直していない");
+  // 門番の字をそのまま流す。[できごと, 計画, 回すか, わけ, 結果, 緑か]
+  const script = /- name: 実描画が全部通ったか\n[\s\S]*?run: \|\n([\s\S]*)$/.exec(gate)?.[1] ?? "exit 9";
+  for (const [EVENT, PLAN, RUN, SKIP, RESULT, green] of [
+    ["push", "success", "yes", "skipped", "success", true], ["push", "success", "yes", "skipped", "failure", false],
+    ["push", "success", "no", "success", "skipped", true], ["push", "success", "no", "failure", "skipped", false],
+    ["push", "success", "no", "skipped", "skipped", false], ["push", "failure", "", "success", "skipped", false],
+    ["push", "success", "", "", "skipped", false], ["pull_request", "success", "no", "skipped", "skipped", true],
+    ["pull_request", "success", "yes", "skipped", "skipped", false], ["pull_request", "failure", "", "skipped", "skipped", false]]) {
+    let passed = true;
+    try { execFileSync("bash", ["-e", "-c", script], { env: { PATH: process.env.PATH, EVENT, PLAN, RUN, SKIP, RESULT }, stdio: "ignore" }); } catch { passed = false; }
+    if (passed !== green) broken.push(`${EVENT} 計画=${PLAN} 回すか=${RUN} わけ=${SKIP} 結果=${RESULT} で、門番が${passed ? "緑" : "赤"}`);
+  }
+  broken.length
+    ? bad(`main で画面の検査を飛ばす形: ${broken.join(" ／ ")}`)
+    : ok("main で画面の検査を飛ばすのは、わけを確かめられた回だけ（門番がもう一度確かめ、10 通りで緑と赤が合う）");
+}
+
 
 // ── v0.1.0 を出す段が、⚠ β 版を出さないか ────────────────────────
 // ⚠ **2026-08-29 に足した**（Owner 判断。`docs/adr/0070`）。
@@ -386,6 +413,15 @@ head("8. CI の固定");
         + "（⚠ **赤のまま出る**）");
     } else {
       ok(`出す段は、必須チェック ${gateIds.length} 件が全部緑のときだけ走る（needs: ${needs.join(", ")}）`);
+    }
+
+    // 実描画を飛ばした回は、GitHub がこの段まで飛ばさないように、条件を自分で書いている。書くなら、3 つとも緑を求めること
+    {
+      const text = /^    if:\s*(.+?)\s*$/m.exec(dep.body)?.[1] ?? "";
+      const loose = gateIds.filter((id) => !text.includes(`needs.${id}.result == 'success' &&`));
+      loose.length || !/^\$\{\{ !cancelled\(\) && /.test(text)
+        ? bad(`出す段の条件が、検査の緑を求めていない: ${loose.join(" / ") || text}`)
+        : ok(`出す段は、画面の検査を飛ばした回も、${gateIds.length} つの緑を確かめてから走る`);
     }
 
     // ⚠ **`main` への push に閉じているか**（2026-09-01。`docs/adr/0081`）。
