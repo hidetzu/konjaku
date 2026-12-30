@@ -18,9 +18,10 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { readFile } from "node:fs/promises";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, PUB, ok, bad, head, seen, BLOCK_COMMENT, HEAD_COMMENT } from "./lib.mjs";
@@ -295,6 +296,21 @@ head("8. CI の固定");
   if (!/key: ci-fonts-ubuntu\$\{\{ steps\.os\.outputs\.version \}\}-playwright\$\{\{ env\.PLAYWRIGHT_VERSION \}\}/.test(job)) broken.push("控えの鍵に、Ubuntu と Playwright の版が入っていない");
   if (!/::error::[^\n]*\n\s*exit 1/.test(verify) || /^ {8}(if|continue-on-error):/m.test(verify)
     || !(at("name: ブラウザと") < at("name: 日本語の字が入ったか") && at("name: 日本語の字が入ったか") < at("node test/render.mjs"))) broken.push("字が無いまま、検査が流れうる");
+  // 控えを作る段を、作り物の包みで流す。作れなかったときは、フォルダごと無いこと（空でも在ると、空の控えができて、作り直されない）
+  for (const [debs, kept] of [[["fonts-a.deb", "xfonts-b.deb"], 3], [["fonts-a.deb"], 0], [[], 0]]) {
+    const home = mkdtempSync(join(tmpdir(), "ci-fonts-")), box = join(home, ".cache/ci-fonts"), archives = join(home, "archives");
+    try {
+      mkdirSync(archives); mkdirSync(join(home, "bin"));
+      for (const f of [...debs, "other.deb"]) writeFileSync(join(archives, f), f);
+      writeFileSync(join(home, "font.ttf"), "x");
+      writeFileSync(join(home, "bin/dpkg-query"), `#!/bin/sh\necho ${join(home, "font.ttf")}\n`, { mode: 0o755 });
+      const script = verify.split("run: |\n")[1]?.replaceAll("/var/cache/apt/archives", archives) ?? "exit 9";
+      execFileSync("bash", ["-e", "-c", script], { env: { PATH: `${join(home, "bin")}:${process.env.PATH}`, HOME: home, HIT: "" }, stdio: "ignore" });
+      const got = existsSync(box) ? readdirSync(box).length : 0;
+      if (got !== kept || existsSync(box) !== kept > 0) broken.push(`包みが ${debs.length} 個のとき、控えが ${existsSync(box) ? `${got} 個` : "無い"}`);
+    } catch (e) { broken.push(`包みが ${debs.length} 個のとき、段が落ちた（${e.message.split("\n")[0].slice(0, 80)}）`); }
+    finally { rmSync(home, { recursive: true, force: true }); }
+  }
   broken.length
     ? bad(`CI の字の用意: ${broken.join(" ／ ")}`)
     : ok("CI の字は、控えが使えなければ --with-deps で取り、入ったことを見てから検査を流す");

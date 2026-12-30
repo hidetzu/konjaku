@@ -458,7 +458,8 @@ jobs:
           if cp /var/cache/apt/archives/{,x}fonts-*.deb "$box"/ && (cd "$box" && sha256sum ./*.deb > sums); then
             echo "字の包みを $(wc -l < "$box/sums") 個、控えに入れる"
           else
-            rm -f "$box"/*
+            # フォルダも残さない。空でも在ると、空の控えができ、同じ鍵では作り直されない
+            rm -f "$box"/*; rmdir "$box" || true
             echo "::warning::字の包みが残っていないので、控えを作れなかった"
           fi
       # ⚠ **core と search を分けているのは、速さではない。**
