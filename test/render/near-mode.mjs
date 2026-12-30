@@ -99,11 +99,11 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   return "途中 → 読めない → 読み直し";
 }, { setup: (page) => page.route(`**${束}`, (r) => (page.通す ? r.fallback() : void (page.束待ち = r))) });
 
-足す("「点線は順番です」は、番号か点線が見えているあいだだけ出る。遠ければ、いちばん近い目印の方角を言う", "富岡", async (page) => {
+足す("「点線は、散歩道の順番です」は、番号か点線が見えているあいだだけ出る。遠ければ、いちばん近い目印の方角を言う", "富岡", async (page) => {
   await 答え待ち(page); await 境目を渡す(page, "無い"); await 近くへ(page);
   await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
   const 近 = await 見る(page);
-  must(近.番 >= 1 && 近.札 === "点線は順番です", `番号が見えているのに、断りが無い: ${JSON.stringify(近)}`);
+  must(近.番 >= 1 && 近.札 === "点線は、散歩道の順番です", `番号が見えているのに、断りが無い: ${JSON.stringify(近)}`);
   await page.locator("#tall").click();
   // 説明を上げると地図が狭くなる。残った地図に線が見えるなら、断りも見える
   const 上 = await page.evaluate(() => { const c = document.getElementById("card").getBoundingClientRect(), n = document.getElementById("nearNote").getBoundingClientRect();
@@ -120,14 +120,14 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   return 遠.札;
 });
 
-足す("番号が 1 つも見えず、点線だけが見える所でも、「点線は順番です」と言う", "点線だけ", async (page) => {
+足す("番号が 1 つも見えず、点線だけが見える所でも、「点線は、散歩道の順番です」と言う", "点線だけ", async (page) => {
   await 答え待ち(page); await 近くへ(page);
   await 待つ(page, () => document.getElementById("nearNote").checkVisibility(), "散歩道の 1 行が出る");
   const 線 = await page.evaluate(() => { const l = document.querySelector(".near-marks__dots"), m = l.getScreenCTM(), 点 = [...l.points].map((p) => p.matrixTransform(m)), 下 = document.getElementById("card").getBoundingClientRect().top;
     return l.checkVisibility() && 点.some((b, i) => { const a = 点[i - 1]; return a && Math.min(a.x, b.x) < 0 && Math.max(a.x, b.x) > innerWidth && [a, b].every((p) => p.y > 80 && p.y < 下); }); });
   const r = await 見る(page);
   must(線 && r.番 === 0, `点線だけが見える形になっていない（この検査が何も見ていない）: 線 ${線} ${JSON.stringify(r)}`);
-  must(/^点線は順番です。いちばん近い目印は、.+（.+）$/.test(r.札), `点線が見えているのに、順番だと言っていない: ${JSON.stringify(r)}`);
+  must(/^点線は、散歩道の順番です。いちばん近い目印は、.+（.+）$/.test(r.札), `点線が見えているのに、順番だと言っていない: ${JSON.stringify(r)}`);
   return r.札;
 }, { viewport: { width: 320, height: 568 } });
 
@@ -141,7 +141,7 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   await 待つ(page, () => document.querySelector(".near-mark[aria-current]")?.innerText.startsWith("6"), "押した番号が選ばれる");
   await 答え待ち(page); await page.waitForTimeout(500);
   const r = await 見る(page);
-  must(/^ここは/.test(r.頭) && r.見 === "near" && r.札 === "点線は順番です", `ふつうの答えになっていないか、断りが消えた: ${JSON.stringify(r)}`);
+  must(/^ここは/.test(r.頭) && r.見 === "near" && r.札 === "点線は、散歩道の順番です", `ふつうの答えになっていないか、断りが消えた: ${JSON.stringify(r)}`);
   return r.頭;
 });
 
@@ -191,7 +191,7 @@ for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfi
   for (const [名, 度] of [["北", 0], ["北東", 45], ["東", 90], ["南東", 135], ["南", 180], ["南西", 225], ["西", 270], ["北西", 315]]) {
     await 境目を渡す(page, [10 * Math.sin(度 * Math.PI / 180), 10 * Math.cos(度 * Math.PI / 180)]);
     await 動かす(page, "帯広"); await 動かす(page, "東陽");
-    await 待つ(page, (n) => document.getElementById("gloss").textContent === `いちばん近いのは、${n}へ 10m 先` && document.querySelectorAll(".near-dot").length === 1, `${名}: 字と印が出る`, 名);
+    await 待つ(page, (n) => document.getElementById("gloss").textContent === `いちばん近い土地の境目は、${n}へ 10m 先` && document.querySelectorAll(".near-dot").length === 1, `${名}: 字と印が出る`, 名);
     const r = await page.evaluate(() => { const 箱 = (s) => document.querySelector(s).getBoundingClientRect(), 中 = (q) => [q.x + q.width / 2, q.y + q.height / 2];
       const d = 箱(".near-dot"), [x, y] = 中(d), [a, b] = 中(箱(".me")), 当 = (k) => d.left < k.right - 1 && k.left < d.right - 1 && d.top < k.bottom - 1 && k.top < d.bottom - 1;
       return { 向: (Math.atan2(x - a, b - y) * 180 / Math.PI + 360) % 360, px: Math.hypot(x - a, y - b), 重: 当(箱(".me")) || 当(箱(".me-label")) }; });
@@ -372,8 +372,8 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
       await page.goto(`${NEXT_BASE}/?ll=${所.金沢}`, { waitUntil: "domcontentloaded" });
       await 答え待ち(page); await 境目を渡す(page, [-60, -20]); await 動かす(page, "帯広"); await 動かす(page, "金沢");
       await 近くへ(page); await 色が(page, "ok");
-      await 待つ(page, () => /^いちばん近いのは/.test(document.getElementById("gloss").textContent), "境目の答えが出る");
-      await 待つ(page, () => document.getElementById("nearNote").textContent.startsWith("点線は順番です"), "点線の断りが出る");
+      await 待つ(page, () => /^いちばん近い(土地の境目|災害の碑)は/.test(document.getElementById("gloss").textContent), "境目の答えが出る");
+      await 待つ(page, () => document.getElementById("nearNote").textContent.startsWith("点線は、散歩道の順番です"), "点線の断りが出る");
       await page.waitForTimeout(300);
       const r = await page.evaluate(() => { const 箱 = (s) => document.querySelector(s).getBoundingClientRect(), 当 = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
         const k = 箱("#heightKey"), n = 箱("#nearNote"), 字 = parseFloat(getComputedStyle(document.getElementById("nearNote")).fontSize);
