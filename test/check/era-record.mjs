@@ -69,7 +69,7 @@ const 豊洲 = [139.7967, 35.6553], 浦安 = [139.902, 35.654], 金沢 = [136.66
   for (const [名, got] of Object.entries({ 失敗: null, 読めない: { state: "unreachable" }, 形が違う: { state: "ok", data: {} },
     記録の形が違う: { state: "ok", data: { areas: [{ ...DATA.areas[0], records: null }] } } })) {
     const r = R.選ぶ(got, ...豊洲, e), v = W.記録(r);
-    if (r.state !== "unreachable" || !v?.知らせ.includes("分かっていません") || !v.調べ直す) 欠け.push(`${名}: ${r.state}`);
+    if (r.state !== "unreachable" || !v?.知らせ.startsWith("うまく読み込めませんでした。") || !v.知らせ.includes("分かっていません") || !v.調べ直す) 欠け.push(`${名}: ${r.state}`);
   }
   const 前 = JSON.stringify(DATA);
   R.選ぶ(読めた, ...豊洲, e);
