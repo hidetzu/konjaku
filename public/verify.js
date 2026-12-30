@@ -91,7 +91,7 @@
     ext: "jpg", min: 2, max: 18 };
 
   // ---- タイル座標 ----
-  const { 横, 縦, 位置, タイル幅m } = global.KonjakuGeo;
+  const { 横, 縦, 位置, タイル幅m, 面の中 } = global.KonjakuGeo;
   function tileOf(lon, lat, z) {
     const { x: xf, y: yf } = 位置(lon, lat, z);
     const x = Math.floor(xf), y = Math.floor(yf);
@@ -294,26 +294,6 @@
     return { state, ...絵にしたもの.get(data) };
   }
 
-  // 1 画素だけ読む。⚠ **面と同じタイル束を使う**ので、⚠ **要求は増えない。**
-  //
-  // ⚠ **これは meiji(lon,lat) とは別のもの。**⚠ 混ぜない。
-  //   meiji()      … 根拠つきの「事実」（近傍 15×15 の一致率・200m 四方の集計・出典）を組む。
-  //                  ⚠ **1 地点について 1 回だけ呼ぶもの。**
-  //   swalePixel() … ⚠ **画素 1 つの答えだけ。**⚠ 建物 1 件ごとに何百回も呼ばれる。
-  //   ⚠ **建物ごとに meiji() を呼んではいけない。**⚠ 近傍計算と集計が件数ぶん走る。
-  async function swalePixel(lon, lat, z = 16) {
-    const { x: xf, y: yf } = 位置(lon, lat, z);
-    const x = Math.floor(xf), y = Math.floor(yf);
-    const { state, data: d } = await swaleTile(x, y, z);
-    if (state !== OK) return { state };   // absent（整備対象外）／ unreachable（読めていない）
-    const i = (Math.floor((yf - y) * 256) * 256 + Math.floor((xf - x) * 256)) * 4;
-    const rgba = [d[i], d[i + 1], d[i + 2], d[i + 3]];
-    if (rgba[3] === 0) return { state: OK, none: true, rgba };
-    const c = classify(rgba[0], rgba[1], rgba[2]);
-    return c ? { state: OK, cls: c, water: !!c.water, rgba }
-             : { state: OK, unknown: true, rgba };
-  }
-
   // bbox {w,e,n,s} の範囲を、z のタイル群から読んで数える。
   //   数えるのは範囲の中の画素だけ。タイルの端まで数えない（2026-12-30。docs/adr/0030 の追記）。
   //     端まで数えると、広さが地点ごとに変わり（東京で 1.5〜2.0km × 1.0〜1.5km）、
@@ -380,7 +360,7 @@
   // 「詳細版が無い」と「分類が無い」は別のこと。
   const LFC_FINE = 16, LFC_COARSE = 13;
 
-  // 水に由来する区分。バッジの色と、文章の言い回しを変えるためだけに使う。
+  // 水に由来する区分。地図の色を分けるためだけに使う。
   // 判定そのものは変えない（ここで区分を作り直すと、国土地理院の分類ではなくなる）。
   // ⚠ **この 6 語を書き写さない。** 下の isWatery を呼ぶこと。
   //   実測（2026-08-18）: 同じ並びが share.js に 1 か所・index.html に 2 か所あり、
@@ -457,35 +437,13 @@
     tile: (layer, z, x, y) => geojson(`${LFC}/${layer}/${z}/${x}/${y}.geojson`),
   };
 
-  // 交差数判定。外側リングに入り、かつどの穴にも入らないものだけを採る
-  function inRing(px, py, ring) {
-    let hit = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
-    }
-    return hit;
-  }
-  function inPolygon(px, py, geom) {
-    if (!geom) return false;
-    const polys = geom.type === "Polygon" ? [geom.coordinates]
-                : geom.type === "MultiPolygon" ? geom.coordinates : [];
-    for (const p of polys) {
-      if (!p.length || !inRing(px, py, p[0])) continue;
-      let hole = false;
-      for (let k = 1; k < p.length; k++) if (inRing(px, py, p[k])) hole = true;
-      if (!hole) return true;
-    }
-    return false;
-  }
-
   async function codeAt(layer, lon, lat, z) {
     const t = tileOf(lon, lat, z);
     const url = `${LFC}/${layer}/${z}/${t.x}/${t.y}.geojson`;
     const res = await geojson(url);
     if (res.state !== OK) return { ...res, url };
     for (const f of res.json?.features ?? [])
-      if (inPolygon(lon, lat, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
+      if (面の中(lon, lat, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
     // タイルは在るが、この点に重なる面が無い。これも確定的な「無い」
     return { state: OK, url, code: null };
   }
@@ -603,16 +561,6 @@
   }
 
   // ---- 標高 ----
-  // 「海抜が低い」と呼ぶ線。バッジ・提案の両方でこの1本だけを使う。
-  //
-  // ⚠ ここを「低地」と書いてはいけない。地形分類にも「低地」という区分名があり
-  //   （砂礫や泥が堆積してできた平坦地。標高の話ではない）、同じ画面に意味の違う
-  //   同じ語が2つ並ぶ。実際、軽井沢では「低地（広い区分）」と「標高 939.56m」が
-  //   同じカードに出て、判定が壊れているように見えていた。
-  //   区分名は国土地理院のものなので変えられない。こちらの語を変える。
-  // 地点に合わせて動かさない。動かした瞬間、この線は実測ではなく都合になる。
-  const LOWLAND_M = 2;
-
   // dem5a（5mメッシュ）を優先し、無ければ dem（10mメッシュ）に落とす。
   // 画像タイルと同じ3状態。素の fetch は 404 も通信断も同じ null にしていた。
   const demCache = new Map();
@@ -738,356 +686,11 @@
       note: found.length ? null : KonjakuWords.写真({ 残る: 0, 読めず: 0 }).見出し };
   }
 
-  // ---- 事実をまとめて取る ----
-  // どれか1つでも「取れなかった」なら、画面は再試行を出さなければならない。
-  // 判断材料をここで畳んで渡す（呼び出し側に state の解釈を散らさない）。
-  async function facts(lon, lat) {
-    // 地形分類を先頭に置く。これが主題（その土地はどうやってできたか）に直接答える手法で、
-    // 明治期の低湿地は同じ問いに別の角度から答えるもうひとつの手法（掟: 主題は「成り立ち」。明治期は手法のひとつ）。
-    const [l, m, e, p] = await Promise.all([
-      landform(lon, lat), meiji(lon, lat), elevation(lon, lat), photos(lon, lat)]);
-    const list = [l, m, e, p];
-    // 人工地形だけ落ちたときは landform.state は ok のままなので、
-    // それだけを見ていると再試行ボタンが出ない。ここで拾う
-    return { lon, lat, list, byKey: { landform: l, meiji: m, elevation: e, photos: p },
-      unread: list.filter((f) => f.state === UNREACHABLE || f.state === "partial" || f.artificialUnread) };
-  }
-
-
-  // ---- バッジ（読ませずに1秒で伝える） ----
-  // 文章より先に目に入る要約。ただし出せるのは検証できた材料だけ。
-  //
-  // ⚠ 「昭和: 工業」のような中間バッジは作れない。
-  // 空中写真の輝度・分散・彩度では水陸すら分離できないことを実測で確認している
-  // （皇居の森が東京湾より暗い。docs 掟: 画素から出せないことは言わない（実測1））。用途の判定はさらに無理。
-  // 埋められない中間は、埋めずに空けておく。
-  function badges(f) {
-    const out = [];
-    const l = f.byKey.landform, m = f.byKey.meiji, e = f.byKey.elevation, p = f.byKey.photos;
-
-    // ⚠ **地形分類そのものは、ここには置かない**（2026-08-21。hidetzu/konjaku#139）。
-    //   ⚠ **答えの行（`v-head`）が同じ語を出している。**⚠ 実測（375×667・hasTouch・SW 無効）:
-    //     ⚠ 豊洲・軽井沢・上野・札幌の **4 地点すべてで、同じ区分名が 2 か所**に出ていた
-    //     （バッジ「🌊 旧水部」／答え「この土地は 旧水部」）。
-    //   ⚠ 人工地形も同じ（バッジ「🏗 盛土地･埋立地」／答え「人の手で 盛土地･埋立地 に
-    //     なっています」）。⚠ **掟: 同じ問いに答える表示を 2 つ持たない。**
-    //   ⚠ **「（広い区分）」も、ここでは言わない。**⚠ 判定カードの `coarse` の行が
-    //     「この範囲には詳細版が整備されていないため、広い区分で答えています」を出している
-    //     （⚠ 実測: 軽井沢で 66px。⚠ 出る条件も `!l.fine` で同じ）。
-    //   ⚠ **消したのは「言い直し」だけ。**⚠ 下の「読み込めませんでした」は残す。
-    //     ⚠ 答えの行は、読めなかったときは区分名を出さないので、⚠ **これは重複ではない。**
-    //     ⚠ 取れなかったことを黙ると「無い」に読まれる（掟）。
-    if (l.state === UNREACHABLE) {
-      out.push({ icon: "⚠", text: "地形分類を読み込めませんでした", key: "landform", tone: "warn" });
-    } else if (l.ok && !l.artificial && l.artificialUnread) {
-      out.push({ icon: "⚠", key: "landform", tone: "warn", text: "盛土・埋立を読み込めませんでした" });
-    }
-
-    // 取れなかったときは、土地についての主張をひとつも置かない。
-    // 置けるのは「読み込めていない」という、こちら側の状態だけ。
-    if (m.state === UNREACHABLE) {
-      out.push({ icon: "⚠", text: "明治期のデータを読み込めませんでした", key: "meiji", tone: "warn" });
-    } else if (!m.ok && m.value === "データなし") {
-      out.push({ icon: "—", text: "明治期のデータなし", key: "meiji", tone: "dim" });
-    } else if (m.none) {
-      // ⚠ 字は words.js。共有カード（share.js）が同じ行を描くので、写すと割れる
-      out.push({ icon: "—", text: KonjakuWords.meijiBadge(true), key: "meiji", tone: "dim" });
-    } else if (m.unmatched) {
-      // ⚠ **読み取れなかった**（2026-10-03。`docs/adr/0109`）。⚠ **黙らない**（掟 §1）。
-      //   ⚠ **前は value に内部語が入っていたので、⚠ 下の `m.value` の枝でバッジが出ていた。**
-      //   ⚠ **value を入れないようにしたので、⚠ ここで拾う。**
-      //   ⚠ **字は words.js の「判定できません」**（⚠ 「記録なし」と混ぜない。⚠ あちらは 0 件）。
-      out.push({ icon: "—", text: KonjakuWords.meijiBadge(false), key: "meiji", tone: "dim" });
-    } else if (m.value) {
-      out.push({ icon: m.water ? "🌊" : "🌾", key: "meiji", tone: m.water ? "water" : "land",
-        text: `明治期: ${m.value}${m.mixed ? "（境目）" : ""}` });
-    }
-
-    if (e.ok) {
-      const v = e.value;
-      out.push({ key: "elevation",
-        icon: v < 0 ? "⚓" : v < LOWLAND_M ? "〰" : "⛰",
-        tone: v < 0 ? "warn" : "dim",
-        text: v < 0 ? `標高 ${v.toFixed(2)}m（海面より低い）`
-            : v < LOWLAND_M ? `標高 ${v.toFixed(2)}m（海抜が低い）`
-                            : `標高 ${v.toFixed(2)}m` });
-    } else if (e.state === UNREACHABLE) {
-      out.push({ icon: "⚠", key: "elevation", tone: "warn", text: "標高を読み込めませんでした" });
-    }
-
-    if (p.ok) {
-      out.push({ icon: "📷", key: "photos", tone: "dim",
-        text: `${p.value[0].label}年から見られる（${p.value.length}年代${
-          p.state === "partial" ? "／一部は未読" : ""}）` });
-    } else if (p.state === UNREACHABLE) {
-      out.push({ icon: "⚠", key: "photos", tone: "warn", text: p.note });
-    }
-    return out;
-  }
-
-  // ---- 文章化 ----
-  // 事実の集合からテンプレートで組む。生成AIは使わない。
-  // 事実が正しければ文も正しい、という関係を保つため（掟: 確率を出さない。実測値そのものを出す）。
-  // ⚠ **第1層の文は public/words.js が持つ**（2026-08-20 に移した。hidetzu/konjaku#122）。
-  //   ⚠ 以前はここに `plainPast()` があり、`もとは 水だった土地（旧水部）です。いまは …` を
-  //     組んでいた。⚠ **同じ第1層を /peel は `この土地は 旧水部` と出しており、
-  //     画面ごとに形が違った**（ADR 0030 §4 の実測）。
-  //   ⚠ **平易な言い換え（`水だった土地`）は落とした。**ADR 0030 §4-5:
-  //     **原典の語をそのまま出す。**⚠ 時間の語を使わずに済む。
-  //   ⚠ **意味は、2026-08-22 から押さずに読める**（ADR 0031。hidetzu/konjaku#148）。
-  //     ⚠ **区分名の下に 18 字の補助説明が 1 行**出る（字は words.js の GROUND_GLOSS）。
-  //     ⚠ **ここが持つ文は変わっていない。**⚠ 補助説明は別の行で、⚠ **別の持ち主。**
-  //   ⚠ **区分名は消していない。**国土地理院の区分名で、成因と災害リスクの記述がこれに紐づく。
-  //   ⚠ **意味の言い換えはここでしない。**区分の意味は `landform.json` の `why` が持つ
-  //     （こちらで言い換え始めると原典と食い違う）。
-
-  function narrate(f) {
-    const out = [];
-    const l = f.byKey.landform, m = f.byKey.meiji, e = f.byKey.elevation, p = f.byKey.photos;
-
-    // 1文目は「どうやってできたか」。成因の文は国土地理院の記述をそのまま使う（掟: 主題は「成り立ち」。明治期は手法のひとつ）
-    if (l.ok) {
-      // ⚠ **字は words.js の 1 か所。**⚠ トップ・/peel・共有カードが同じものを出す。
-      //
-      // ⚠ **2026-08-20 に、ここの言い回しを ADR 0030 §4 へ揃えた**（hidetzu/konjaku#122）。
-      //   ⚠ **前は「もとは 水だった土地（旧水部）です。いまは 盛土地･埋立地 です。」**だった。
-      //   ⚠ その形を選んだ 2026-08-17 の実測（初見 3 人）は残っているが、
-      //     ⚠ **2026-08-19 に利用者役 4 名で測り直したら、3/4 が「もとは〜」を
-      //     明治期（第2層）と取り違えた。**⚠ 新しいほうを採る。
-      //   ⚠ **平易な言い換え（`水だった土地`）も落とした**（ADR 0030 §4-5）。
-      //     ⚠ 意味は `landform.json` の `why` が持ち、根拠パネルと災害リスク欄で出している。
-      //     ⚠ **2026-08-22 から、区分名の下にも 18 字の補助説明が 1 行出る**（ADR 0031）。
-      //       ⚠ **原典の置き換えではない。**⚠ 根拠パネルの `why` は消していない。
-      // ⚠ **人工地形が無い土地でも文が完成すること。**札幌・軽井沢で尻切れになった実績がある
-      //   （2026-08-17）。⚠ `ground1Lines` は行で返すので、人工地形が無ければ 1 行で閉じる。
-      out.push(KonjakuWords.ground1Text(l.value, l.artificial));
-      if (l.why) out.push(l.why);
-      if (l.artificialWhy) out.push(l.artificialWhy);
-      if (!l.fine) out.push(l.note);
-      // 人工地形（盛土・埋立・切土）が読めなかったことを黙らない。
-      // 黙ると「盛土地･埋立地です」が消えるだけになり、取れなかったのか
-      // そもそも無かったのかを画面から区別できなくなる（掟: 主題は「成り立ち」。明治期は手法のひとつ）
-      if (l.artificialUnread)
-        out.push(KonjakuWords.ARTIFICIAL_UNREAD);
-    } else if (l.state === UNREACHABLE) {
-      out.push(l.note);
-    }
-
-    // 明治期は、同じ問いに別の角度から答えるもうひとつの手法。
-    // 取れたときだけ足す。取れないことは、この土地の話ではない
-    if (m.ok && m.value) {
-      if (m.mixed) {
-        out.push(`明治期には ${m.value} だったとみられます（区分の境目にあたります）。`);
-      } else {
-        out.push(m.water
-          ? `明治期には ${m.value} ── 水の上でした。`
-          : `明治期には ${m.value} でした。`);
-        if (m.water && !l.artificial) out.push("いまの土地は、その上を埋め立てて造られています。");
-      }
-    } else if (!l.ok) {
-      // 地形分類でも何も言えなかったときだけ、明治期側の理由を出す。
-      // 両方失敗したことを黙って1つにまとめない
-      out.push(m.ok && m.none
-        ? "明治期の低湿地データにも、この地点の記録がありません。"
-        : (m.note ?? "明治期の地形も判定できませんでした。"));
-    }
-
-    if (e.ok) {
-      const v = e.value;
-      out.push(v < 0
-        ? `いまの標高は ${v.toFixed(2)} m ── 海面より低い土地です。`
-        : `いまの標高は ${v.toFixed(2)} m です。`);
-    } else if (e.state === UNREACHABLE) {
-      out.push(e.note + "。");
-    }
-
-    if (p.ok) {
-      const oldest = p.value[0];
-      out.push(`空中写真は ${oldest.label} 年のものが最も古く残っています（${p.value.length} 年代）。`);
-      if (p.state === "partial") out.push(p.note + "。");
-    } else if (p.note) {
-      out.push(p.note + "。");
-    }
-    return out;
-  }
-
-  // ---- 次に調べる語 ----
-  // 判定が出ても、地理や歴史に詳しくない人は次の一手を思いつけない。
-  // 「豊洲 埋立の歴史」と打てる人にはランチャーで足りるが、そうでない人には
-  // 判定が行き止まりになる。そこで区分と標高から、その土地でだけ意味を持つ語を出す。
-  //
-  // ⚠ これは主張ではなく**検索語の提案**である。「ここは埋立地です」とは書かない。
-  // 明治期に水域だったことは画素として実測できるが、その後どう埋められたかは
-  // このデータには無い。無いものを言わないために、出すのは語と、
-  // なぜ勧めるか（reason＝実測した事実そのもの）だけに留める（掟: 根拠のないことは書かない / 掟: 確率を出さない。実測値そのものを出す）。
-  //
-  // 外部APIは増やさない。リンクを組み立てるだけなので費用はゼロのまま。
-  //
-  // 語を採るかどうかの基準はひとつだけ:
-  //   **「その判定から、なぜこの語が出るのか」を1行で言えるか。**
-  // 言えないものは置かない。「明治期に田だった → 旧街道」は言えない
-  // （旧街道は自然堤防や微高地を通るもので、田だったことはむしろ逆の材料）。
-  // 「砂礫地 → 地形の成り立ち」も言えない（どの土地にも当てはまる語）。
-  // 数が減るのはかまわない。空の区分があってよい。
-  const TOPICS = {
-    // 明治期に水の上だった → いまの陸は誰かが造った陸。造成の経緯と、水際の構造物。
-    fill:     { icon: "🏗", label: "埋立の歴史",   query: "埋立の歴史",  kw: ["埋立", "埋め立て", "うめたて", "造成"] },
-    revet:    { icon: "⚓", label: "護岸・運河",   query: "護岸 運河",   kw: ["護岸", "運河", "岸壁", "水辺"] },
-    // 水の上を埋めた土地 かつ 低地 → 水を含んだ緩い地盤が疑われる場所。
-    // この重なりのときだけ、この語を調べる意味がある（危険だとは言わない）。
-    liquefy:  { icon: "〰", label: "液状化",       query: "液状化",      kw: ["液状化", "地盤", "揺れ"] },
-    // 水田には必ず用水路があり、市街化のときに蓋をされて暗渠になる
-    ditch:    { icon: "🚰", label: "用水路・暗渠", query: "用水路 暗渠", kw: ["用水", "暗渠", "水路", "川跡", "あんきょ"] },
-    // 低湿地を市街地にするには、排水と河川改修（＝治水）が要った
-    levee:    { icon: "🌾", label: "治水の歴史",   query: "治水の歴史",  kw: ["治水", "水防", "川の歴史"] },
-    // 塩田は産業そのものなので、跡地と廃止の経緯がそのまま調べ物になる
-    salt:     { icon: "🧂", label: "塩田の跡",     query: "塩田の跡",    kw: ["塩田", "塩", "製塩"] },
-    // 明治期に堤防だった線は、いま市街地の中に道路や段差として残っている
-    bank:     { icon: "🧱", label: "旧堤防",       query: "旧堤防",      kw: ["堤防", "土手", "堤"] },
-    // 海面より低い土地 → 想定ではなく、実際に何が起きたかの記録。
-    // lens は「同じ話題の自前レンズ」。当たっているときは劣化版を並べない（index.html 側で見る）。
-    floodlog: { icon: "📜", label: "水害の記録",   query: "水害の記録",  kw: ["水害", "浸水実績", "水につかった"], lens: "hazard" },
-    // ここから下は地形分類から出る語（掟: 主題は「成り立ち」。明治期は手法のひとつ）。
-    // 埋立とは工法も経緯も別物なので、干拓は独立させる
-    reclaim:  { icon: "🌊", label: "干拓の歴史",   query: "干拓の歴史",  kw: ["干拓", "かんたく"] },
-    // かつての流路は、いま暗渠や不自然に曲がった道として残っている
-    oldriver: { icon: "🏞", label: "川の跡",       query: "川の跡 旧河道", kw: ["旧河道", "川跡", "川の跡", "廃川"] },
-    // 地形の名前がそのまま現象の名前になっている区分は、記録を引く意味がある
-    landslip: { icon: "⛰", label: "地すべりの記録", query: "地すべりの記録", kw: ["地すべり", "地滑り"] },
-    debris:   { icon: "🪨", label: "土砂災害の記録", query: "土砂災害の記録", kw: ["土砂", "土石流", "崖崩れ", "がけ崩れ"] },
-    // 周囲の地面より川底が高い川。破堤したときの挙動が普通の川と違う
-    ceiling:  { icon: "🌉", label: "天井川",       query: "天井川",      kw: ["天井川"] },
-    // 埋めた土地の裏返し。削って造った土地にも造成の履歴がある
-    cut:      { icon: "⛏", label: "造成の履歴",   query: "造成の履歴 切土", kw: ["切土", "造成", "宅地造成"] },
-  };
-
-  // 地形分類の36区分のうち、語を置いたのは9つだけ。
-  // 空けてあるのは、その区分から「その土地でだけ意味を持つ語」を言えないため。
-  //
-  //   台地･段丘 / 丘陵・小起伏地 / 山地 / 残丘状地形 / カルスト地形 / 砂州・砂丘 /
-  //   自然堤防 / 凹地・浅い谷 / 農耕平坦化地 / 改変工事中 / 河川敷･浜 / 水部 / 湖 /
-  //   火山地形の各区分 / 低地 / 台地・段丘 / 山地・丘陵
-  //
-  // ⚠ 氾濫平野・海岸平野 と 後背低地･湿地 を意図的に空けてある。
-  //   日本の平野の大半がこれに当たるので、ここに語を置くと
-  //   「全国の低地に共通の話」にしかならない。suggestions() が標高だけを根拠に
-  //   語を並べるのを避けているのと同じ理由（掟: 説明できない色は重ねない）。
-  //
-  // ⚠ 自然堤防も空けた。「古い集落が乗っていることが多い」は言えるが、
-  //   多いというのは推測であって、この地点について検証した事実ではない。
-  const BY_LANDFORM = {
-    "旧水部":         ["fill", "revet"],
-    "盛土地･埋立地":  ["fill"],
-    "干拓地":         ["reclaim"],
-    "切土地":         ["cut"],
-    "旧河道":         ["oldriver"],
-    "落堀":           ["oldriver", "levee"],
-    "天井川等":       ["ceiling"],
-    "地すべり地形":   ["landslip"],
-    // ⚠ 扇状地は入れない。国土地理院の記述が
-    //   「谷口に近い場所では土石流のリスクがある」と**条件付き**で書いており、
-    //   その地点が谷口に近いかどうかを、こちらは判定していない。
-    //   条件を落として「扇状地のため土砂災害を調べる」と書くと、原典より強く言うことになる。
-    //   実際、京都駅（扇端）と札幌駅で土砂災害の語が出ていた。合わない。
-    //   下の3区分は同じ記述が条件なしなので、そちらだけ採る。
-    "山地斜面等":     ["debris"],
-    "崖･段丘崖":      ["debris"],
-    "山麓堆積地形":   ["debris"],
-  };
-
-  // 「水を含んだ緩い地盤が疑われる」側の区分。液状化の語を出す条件に使う。
-  // 国土地理院自身が、これらの区分の災害リスクとして液状化を挙げている。
-  const LOOSE = new Set(["旧水部", "盛土地･埋立地", "旧河道", "干拓地", "落堀"]);
-
-  // 区分ごとの対応づけ。凡例の14区分のうち、
-  //   草地・泥炭地・砂礫地・荒地
-  // は空けてある。「その土地でだけ意味を持つ語」を言えないため。
-  // 埋めるために「地形の成り立ち」のような当たり障りのない語を置くと、
-  // 提案そのものが「それらしく見えるだけのもの」に落ちる。空けておくほうがよい。
-  const BY_MEIJI = {
-    "河川・湖沼・海面": ["fill", "revet"],
-    "干潟・砂浜":       ["fill", "revet"],
-    "田":               ["ditch"],
-    "深田":             ["ditch"],
-    "湿地":             ["levee"],
-    "ヨシ":             ["levee"],
-    "茅":               ["levee"],
-    "泥地":             ["levee"],
-    "塩田":             ["salt"],
-    "堤防":             ["bank"],
-  };
-
-  const MAX_SUGGESTIONS = 3;
-
-  function suggestions(f) {
-    const l = f?.byKey?.landform, m = f?.byKey?.meiji, e = f?.byKey?.elevation;
-
-    // ⚠ 広い区分（広域版）からは語を出さない。
-    //   「低地」「山地」しか分かっていないところで具体的な語を並べると、
-    //   分かっていないことを分かった顔で見せることになる（掟: 主題は「成り立ち」。明治期は手法のひとつ）。
-    const lf = (l && l.ok && l.fine) ? l : null;
-    const lfKeys = lf ? (BY_LANDFORM[lf.value] ?? []) : [];
-    // 人工地形（盛土・埋立・切土）は自然地形と別レイヤで、こちらだけ取れることがある
-    const artKeys = lf?.artificial ? (BY_LANDFORM[lf.artificial] ?? []) : [];
-    const meijiKeys = (m?.ok && m.value && BY_MEIJI[m.value]) ? BY_MEIJI[m.value] : [];
-
-    // どの手法からも語が出ないなら黙る。
-    // 「記録なし」は「陸だった」ではないし、標高だけを根拠に語を並べても
-    // 全国の低地に共通の話にしかならない。出せる材料が無いときは黙る。
-    if (!lfKeys.length && !artKeys.length && !meijiKeys.length) return [];
-
-    // 境目のときは narrate() と格を揃えて言い切らない。
-    const edge = m?.mixed ? "（区分の境目）" : "";
-    const wasAlone = m?.mixed
-      ? `明治期に ${m.value} だったとみられるため${edge}`
-      : `明治期に ${m?.value} だったため`;
-    const wasWith = m?.mixed ? `明治期に ${m.value} だったとみられ` : `明治期に ${m?.value} で`;
-
-    // 候補を「その語がどれだけこの地点に固有か」の順に並べ、先頭から3件だけ採る。
-    // 区分の語で先に枠を埋めると、標高の話が毎回こぼれる。
-    const cands = [];
-
-    // 1. 2つの事実が重なって初めて言える語。
-    //    液状化は「緩い地盤が疑われる区分」だけでも「低い」だけでも出せない。両方が要る。
-    //    区分から2件・標高から1件という固定枠にしていたときは、この語が
-    //    最も当てはまる豊洲（水域かつ標高1.91m）でちょうど枠から落ち、
-    //    当てはまらない夢の島（水域だが標高10.10m）で出ていた。逆だった。
-    //    「低地」の線はバッジと同じ LOWLAND_M ひとつ。ここだけ緩めない。
-    const loose = lf && (LOOSE.has(lf.value) || (lf.artificial && LOOSE.has(lf.artificial)));
-    if (loose && e?.ok && e.value < LOWLAND_M) {
-      const what = LOOSE.has(lf.value) ? lf.value : lf.artificial;
-      cands.push(["liquefy", `${what} で、いまの海抜が ${e.value.toFixed(2)}m と低いため`]);
-    } else if (m?.water && e?.ok && e.value < LOWLAND_M) {
-      cands.push(["liquefy", `${wasWith}、いまの海抜が ${e.value.toFixed(2)}m と低いため${edge}`]);
-    }
-
-    // 2. 標高そのものが際立っているときの語
-    if (e?.ok && e.value < 0)
-      cands.push(["floodlog", `いまの標高が ${e.value.toFixed(2)}m ── 海面より低いため`]);
-
-    // 3. 地形分類から出る語。主題（どうやってできたか）に直接答える手法なので、
-    //    明治期より先に置く（掟: 主題は「成り立ち」。明治期は手法のひとつ）
-    for (const k of lfKeys) cands.push([k, `この土地が ${lf.value} のため`]);
-    for (const k of artKeys) cands.push([k, `この土地が ${lf.artificial} のため`]);
-
-    // 4. 明治期の区分から出る語
-    for (const k of meijiKeys) cands.push([k, wasAlone]);
-
-    const seen = new Set(), out = [];
-    for (const [k, reason] of cands) {
-      if (seen.has(k)) continue;     // 同じ語を二度出さない
-      seen.add(k);
-      const t = TOPICS[k];
-      out.push({ key: k, icon: t.icon, label: t.label, query: t.query,
-        kw: t.kw, lens: t.lens ?? null, reason });
-      if (out.length >= MAX_SUGGESTIONS) break;
-    }
-    return out;
-  }
+  // 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
+  const タイルの元 = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
   global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify, isWatery,
-    landform, landformTiles, border, meiji, swaleArea, swalePixel, swaleImage, elevation, photos, facts, narrate,
-    swaleLegend,
-    badges, suggestions,
+    landform, landformTiles, border, meiji, swaleArea, swaleImage, elevation, photos,
+    swaleLegend, タイルの元,
     STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };
 })(window);
