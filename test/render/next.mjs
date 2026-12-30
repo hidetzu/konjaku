@@ -3653,6 +3653,61 @@ CASES.push({
   },
 });
 
+// ---- 「PC やタブレットでも見る」を押したら、板が必ず見える範囲に出る ----
+//   一覧が長いほど、ボタンはページの下に在る。板をページに留めていたときは、
+//   20 件で板が画面の外に出て、押しても何も起きないように見えた。
+for (const [何, 件, 幅, 高, 倍] of [
+  ["20 件", 20, 390, 844, 1], ["20 件・広い幅", 20, 1280, 800, 1],
+  ["2 件・狭い幅・字 200%", 2, 320, 640, 2], ["20 件・背の低い画面", 20, 667, 375, 1],
+]) for (const 出せる of [true, false]) CASES.push({
+  name: `渡す板は、押したら見える所に出る（${何}・合言葉を${出せる ? "出せた" : "出せなかった"}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
+  setup: async (page) => {
+    await page.route("**/api/handoff", (r) => r.fulfill(出せる
+      ? { status: 200, contentType: "application/json", body: JSON.stringify({ code: "AB3CD4EF", ttl_sec: 300 }) }
+      : { status: 503, contentType: "application/json", body: "{}" }));
+    await page.addInitScript(([件, 倍]) => {
+      localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(Array.from({ length: 件 }, (_, i) =>
+        ({ lat: 35 + i / 100, lon: 139, name: `場所 ${i + 1}`, value: "低地", at: 1 }))));
+      addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${倍 * 100}%`; });
+    }, [件, 倍]);
+  },
+  async check(page) {
+    const 測る = () => page.evaluate(() => {
+      const r = document.getElementById("code").getBoundingClientRect();
+      const 帯 = document.querySelector(".tabs"), 下 = 帯.checkVisibility() ? 帯.getBoundingClientRect().top : innerHeight;
+      return { 上: Math.round(r.top), 下の空き: Math.round(下 - r.bottom), 左: Math.round(r.left),
+        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY) };
+    });
+    const 見える = (r, いつ) => {
+      must(r.上 >= 0 && r.下の空き >= 0, `${いつ}: 板が見える範囲から出ている: ${JSON.stringify(r)}`);
+      must(r.左 > 0 && Math.abs(r.左 - r.右) <= 1, `${いつ}: 板が左右の真ん中に無い: ${JSON.stringify(r)}`);
+    };
+    await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
+    await page.locator("#crossDev").click();
+    await 待つ(page, () => document.getElementById("code").checkVisibility(), "板");
+    const 押した = await 測る();
+    must(押した.y > 0, "ページを動かさずに押せた（この検査が何も見ていない）");
+    見える(押した, "押したとき");
+    must(await page.evaluate(() => document.activeElement.id) === "code", "板へフォーカスが移っていない（読み上げで気づけない）");
+    // ページを動かしても、板は残る
+    await page.evaluate(() => scrollTo(0, 0)); 見える(await 測る(), "ページを上まで動かしたとき");
+    await page.evaluate((y) => scrollTo(0, y), 押した.y);
+    // 板が画面より高くても、中を動かせば、終わりまで読めて「閉じる」を押せる
+    const 口 = await page.evaluate(() => {
+      const c = document.getElementById("code"), b = document.getElementById("codeClose");
+      c.scrollTop = c.scrollHeight;
+      const r = b.getBoundingClientRect();
+      return { 当たる: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b, 横: c.scrollWidth - c.clientWidth };
+    });
+    must(口.当たる && 口.横 <= 0, `板の終わりまで行けない: ${JSON.stringify(口)}`);
+    await page.locator("#codeClose").click();
+    const 後 = await page.evaluate(() => ({ 焦点: document.activeElement.id, y: Math.round(scrollY) }));
+    must(後.焦点 === "crossDev" && 後.y === 押した.y, `閉じたら、見ていた所から動いた: ${JSON.stringify(後)}（前 ${押した.y}）`);
+    return `板の上 ${押した.上}px・左右 ${押した.左}px・閉じると元の位置`;
+  },
+});
+
 // ⚠ **受け取れない 4 とおり。**⚠ **どれも本物の口に、⚠ 本当にその状態を作らせる**
 //   （⚠ 状態番号を手で返さない。⚠ **返し方を変えたときに、⚠ ここだけ古いまま通るのを避ける**）。
 const 受け取れない = {
@@ -4382,13 +4437,79 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
       must(/長野県軽井沢町/.test(r.字[0]), `町名が無い: ${r.字[0]}`);
       must(/低地/.test(r.字[0]), `足元の区分が無い: ${r.字[0]}`);
       must(/きょう|きのう|日前|週間前|か月前/.test(r.字[0]), `保存日が無い: ${r.字[0]}`);
-      must(/どこにも送りません/.test(r.断り), `どこにも送らないと言っていない: ${r.断り}`);
+      must(r.断り === "保存した場所は、この端末に残っています。", `この端末に残っていると言っていない: ${r.断り}`);
       must(!r.小さい.length, `44 を割る操作要素がある: ${r.小さい.map((x) => `${x.t}=${x.w}x${x.h}`).join(" ")}`);
       must(r.あふれ === 0, `横へ ${r.あふれ}px あふれている`);
       return `${r.件数} 件・1 行 1 押し先・${r.先[0]}`;
     },
   });
 }
+
+// ---- 端末の外へ出すボタンは、押す前に、サーバに送ると言う ----
+//   ボタンと一緒に出て、一緒に消える。読み上げでも、ボタンの説明として届く。
+const 送る字 = "押すと、保存した場所がサーバに送られ、ほかの端末でも開けるようになります。";
+const 送る行 = (page) => page.evaluate(() => {
+  const 行 = document.getElementById("crossDevNote"), 口 = document.getElementById("crossDev");
+  const a = 行?.getBoundingClientRect(), b = 口.getBoundingClientRect();
+  return { 口: 口.checkVisibility(), 行: !!行?.checkVisibility(), 字: 行?.textContent.trim(),
+    間: a ? Math.round(a.top - b.bottom) : null,
+    横: document.documentElement.scrollWidth - innerWidth };
+});
+const 読み上げ = async (page) => {
+  const c = await page.context().newCDPSession(page);
+  const { root } = await c.send("DOM.getDocument");
+  const { nodeId } = await c.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#crossDev" });
+  const { nodes: [n] } = await c.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+  return { 名: n.name?.value ?? "", 説明: n.description?.value ?? "" };
+};
+for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [320, 640, 2]]) CASES.push({
+  name: `別の端末で見るボタンは、押す前に、サーバに送ると言う（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
+  setup: async (page) => {
+    await page.route("**/api/handoff", (r) => r.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+    await page.addInitScript(([倍]) => {
+      localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6553, lon: 139.7967, name: "豊洲", value: "旧水部", at: 1 }]));
+      addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${倍 * 100}%`; });
+    }, [倍]);
+  },
+  async check(page) {
+    const 見る = async (いつ) => {
+      const r = await 送る行(page);
+      must(r.口 && r.行 && r.字 === 送る字, `${いつ}: サーバに送ると言っていない: ${JSON.stringify(r)}`);
+      // すぐ下に在る（重ならない・離れない）
+      must(r.間 >= 0 && r.間 <= 16 * 倍, `${いつ}: ボタンのすぐ下に無い（間 ${r.間}px）`);
+      must(r.横 <= 0, `${いつ}: 横に ${r.横}px あふれている`);
+      const 声 = await 読み上げ(page);
+      must(/PC やタブレットでも見る/.test(声.名) && 声.説明 === 送る字, `${いつ}: 読み上げでボタンと結び付いていない: ${JSON.stringify(声)}`);
+    };
+    await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
+    await 見る("押す前");
+    // もう一度押すと、また送る。閉じたあとも同じことを言う
+    await page.locator("#crossDev").click();
+    await 待つ(page, () => document.getElementById("code").checkVisibility(), "合言葉の板");
+    await page.locator("#codeClose").click(); await 見る("閉じたあと");
+    // ほかのタブで全部外したら、ボタンと一緒に消える
+    await page.evaluate(() => { const k = "konjaku-next-saved-v1"; localStorage.setItem(k, "[]"); dispatchEvent(new StorageEvent("storage", { key: k })); });
+    const 後 = await 送る行(page);
+    must(!後.口 && !後.行, `渡すものが無いのに残っている: ${JSON.stringify(後)}`);
+    return "押す前・閉じたあとに言い、全部外すと消える";
+  },
+});
+for (const [名, 仕込む] of [
+  ["1 件も無い", () => {}],
+  ["控えが壊れている", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
+  ["置き場が無い", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
+]) CASES.push({
+  name: `渡すボタンが無いときは、サーバに送るとも言わない（${名}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.addInitScript(仕込む),
+  async check(page) {
+    await 待つ(page, () => document.getElementById("listEmpty").checkVisibility(), "空の案内");
+    const r = await 送る行(page);
+    must(!r.口 && !r.行 && r.字 === 送る字, `ボタンが無いのに、行が出ている: ${JSON.stringify(r)}`);
+    return "ボタンも行も出ない";
+  },
+});
 
 CASES.push({
   // ⚠ **1 件も無いとき。**⚠ **空白にしない**（`CLAUDE.md` §4-1）。
@@ -4409,8 +4530,8 @@ CASES.push({
     // ⚠ **何をすれば並ぶか**（⚠ 保存の道と、⚠ 受け取る道の 2 つ）
     must(/保存/.test(r.本文) && /並びます/.test(r.本文), `保存の道を言っていない: ${r.本文}`);
     must(/合言葉/.test(r.本文), `別の端末から受け取る道を言っていない: ${r.本文}`);
-    // ⚠ **0 件のときに「どこにも送りません」を出さない**（⚠ 送るものが無い）
-    must(!r.断り, "1 件も無いのに「どこにも送りません」を出している");
+    // ⚠ **0 件のときに、残っているとは言わない**（⚠ 残っているものが無い）
+    must(!r.断り, "1 件も無いのに「この端末に残っています」を出している");
     must(r.戻る道 === "./", `アプリへ戻る道が無い: ${r.戻る道}`);
     return `「${r.見出し}」／ ${r.本文.slice(0, 30)}…`;
   },

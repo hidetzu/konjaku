@@ -33,7 +33,7 @@ tmp-*
 #   こちらは git 側の網で、あちらは検査側の網。どちらか片方では足りない。
 .claude/worktrees/
 
-# 開発の計測（.claude/hooks/telemetry.mjs が書く）。
+# 開発の計測の、前の記録。書く道具は 2026-12-30 に外したが、手元には残っている。
 # ⚠ 配信の計測（D1 の tick / health）とは別もの。こちらは手元の作業の記録で、
 #   外へも git へも出さない。誰がいつ何を頼んだかは、共有物にしない。
 .claude/telemetry/
@@ -47,9 +47,7 @@ artifacts/
 # 取り込みの「正」。書き出した public/data/ev だけを配信する
 .data/
 
-# 配信中の版。npm run build（scripts/version.mjs）が作る生成物。
-# ⚠ commit すると、**手元の版が配信物の版として名乗られる**。
-#   「本番がどの commit から出たか」を確かめるための仕組みが、そこで嘘になる。
+# 前の版の道具が書き出していた、配信中の版。手元に残っていても commit しない。
 public/version.json
 
 # ⚠ /about の冒頭の 2 枚を作るときの、途中の PNG（1 枚 1.5MB）。
