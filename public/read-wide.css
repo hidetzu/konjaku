@@ -13,6 +13,9 @@
   }
   .is-reading .foot{grid-column:1 / -1}
 
+  /* 上の帯も画面いっぱいに使う。左端は一覧、右端は画面の端とそろえる。 */
+  .is-reading .brand__inner{width:auto; margin-inline:var(--pad-md)}
+
   /* 一覧は、読み物を巻いても左に残る。多いときは、一覧だけが巻かれる。 */
   .is-reading .list{
     position:sticky; top:0; box-sizing:border-box;
@@ -29,12 +32,8 @@
   .is-reading .list__go{display:none}
   .is-reading .list__name{white-space:normal; overflow-wrap:anywhere}
 
-  /* 合言葉の板。読み物を巻いていても、押したボタンのそばに出す。 */
-  .is-reading .code{
-    position:fixed; left:var(--pad-md); bottom:var(--pad-md);
-    width:min(26rem, calc(100vw - var(--pad-md) * 2));
-    max-height:calc(100dvh - var(--tap) - var(--pad-md) * 2);
-  }
+  /* 合言葉の板。押したボタンの在る、左に寄せて出す。 */
+  .is-reading .code{width:min(26rem, 100% - var(--pad-md) * 2); margin-inline:var(--pad-md) auto}
 
   .reader:not([hidden]){display:block; min-width:0}
   .reader__doc{
