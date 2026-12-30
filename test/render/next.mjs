@@ -7870,7 +7870,7 @@ for (const [名, viewport, 倍] of [["PC", PCな幅, 1], ["いちばん狭い幅
       must(q.method() === "GET" && new URL(q.url()).origin === NEXT_BASE && !/\/api\/|35\.65/.test(q.url()), `余計なものを送っている: ${q.method()} ${q.url()}`);
     }
     const 前 = page.要求.length; must(前 >= 8, `要求が ${前} 本しか無い（この検査が何も見ていない）`);
-    await page.locator(".about__goLink").click(); await page.waitForURL(`${NEXT_BASE}/`);
+    await page.locator(".entry__cta").click(); await page.waitForURL(`${NEXT_BASE}/`);
     return `404・要求 ${前} 本・地図へ戻れる`;
   },
 });
