@@ -163,11 +163,11 @@
          初期画面に出すと、いちばん狭い幅で板が 38% から 44%、見える地図が 235 から 201px になる。 -->
     <ul id="legend" aria-label="この画面に映っている土地"></ul>
 
+    <div class="act">
+    <div class="act__row">
     <!-- 押した直後の 1 行。中身は top.js が入れる。押すまでは空で、場所を取らない。
          読み上げに伝えるため、入れ物は初めから在る（hidden にすると、入れても言わないことがある）。 -->
     <p class="did" id="did" role="status"></p>
-    <div class="act">
-    <div class="act__row">
     <button class="save" id="save" type="button" aria-pressed="false" hidden>
       <span aria-hidden="true" id="saveMark">☆</span><span>保存</span>
     </button>

@@ -601,7 +601,7 @@
     高さ = h;
     app.dataset.tall = h;
     tallBtn.setAttribute("aria-expanded", String(h === "more"));
-    card.scrollTop = 0;
+    card.scrollTop = card.parentNode.scrollTop = 0;
     覚える(); layoutAim(); draw();
   }
   // 地図だけのときに、答えまで上げる。もう上がっていれば、高さはそのまま。
@@ -640,7 +640,7 @@
     app.dataset.mode = m;
     bar.選ぶ(m);
     案内 = ""; 言い直す();
-    card.scrollTop = 0;
+    card.scrollTop = card.parentNode.scrollTop = 0;
     if (!sheet.hidden) closeSheet();   // 一覧は、前の見かたの色の話
     if (m !== "photo" && era) setEra(null);
     if (m === "photo" && 高さ === "more") 高さを替える("hint");   // 写真は、年代の帯だけ。上げる説明は無い
@@ -734,8 +734,8 @@
     狭い = 幅を読む();
     // 狭い幅では、色の意味は地図の左下、保存したあとの 1 行は地図の上。
     //   どちらも説明の外に在るので、説明が伸びても動かない（板の中に在ったときは、下へ押し出された）。
-    if (狭い && did.parentNode === card) { corner.append(legendEl); corner.before(did); }
-    if (!狭い && did.parentNode !== card) edgeEl.after(legendEl, did);
+    if (狭い && legendEl.parentNode === card) { corner.append(legendEl); corner.before(did); }
+    if (!狭い && legendEl.parentNode !== card) { edgeEl.after(legendEl); document.querySelector(".act__row").prepend(did); }
     // 見かたのボタンは、狭い幅では下の帯、広い幅では板の頭。Tab の順も、見える順にそろえる
     if (狭い !== (席たち === 積み.lastElementChild)) 狭い ? 積み.append(席たち) : 積み.prepend(席たち);
     if (前 === 狭い) return;

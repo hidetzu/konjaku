@@ -66,6 +66,12 @@
 }
 .act__deep[hidden]{display:none}
 .act__deep:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+/* 「くわしく」は塗り、「この場所を共有」は枠だけ。 */
+.acts > :not([hidden]){
+  float:none; min-width:0; margin:0; padding:var(--gap-sub); justify-content:center;
+  border:1px solid var(--action); border-radius:.5rem;
+}
+.act__deep{background:var(--action); color:var(--action-ink)}
 .save[aria-pressed="true"]{border-color:var(--action); background:var(--action); color:var(--action-ink)}
 .save:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 .did:not(:empty){
@@ -362,11 +368,7 @@
   .panel__close:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
   /* 「くわしく」と「この場所を共有」。同じ幅で並べ、入らなければ 2 段にする。 */
   .acts{display:flex; flex-wrap:wrap; gap:var(--gap-row); margin-top:var(--gap-sub); margin-bottom:var(--gap-row)}
-  .acts > :not([hidden]){
-    flex:1 1 8.5rem; min-width:0; margin:0; padding:var(--gap-sub); justify-content:center;
-    border:1px solid var(--action); border-radius:.5rem; font-size:var(--text-sm2);
-  }
-  .act__deep{background:var(--action); color:var(--action-ink)}
+  .acts > :not([hidden]){flex:1 1 8.5rem; font-size:var(--text-sm2)}
   .why,[data-mode="map"] .fold{display:none}
 
   /* 写真。段には、年代の帯と、出せないときの断りだけ。保存は右端に残る。土地の答えは「地図」に在る。 */

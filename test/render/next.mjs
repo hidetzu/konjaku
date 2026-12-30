@@ -1641,6 +1641,55 @@ CASES.push({
   },
 });
 
+CASES.push({
+  name: "広い幅では、保存・くわしく・共有をいつも板の下に見せ、背の低い画面でも答えが読める",
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
+  async check(page) {
+    await waitAnswer(page); await waitEras(page);
+    await 待つ(page, () => !document.getElementById("save").hidden && !document.getElementById("share").hidden, "3 つのボタン");
+    const 出 = [];
+    for (const [幅, 高, 倍, 段] of [[1440, 950, 1, 1], [1024, 768, 1, 1], [1023, 768, 1, 1], [700, 900, 1, 1], [1280, 360, 1, 1], [844, 390, 1, 1], [1280, 800, 2, 2], [700, 900, 2, 2], [844, 390, 2, 2]]) {
+      const 名 = `${幅}×${高}・字 ${倍 * 100}%`;
+      await page.setViewportSize({ width: 幅, height: 高 });
+      await page.evaluate((倍) => { document.documentElement.style.fontSize = `${倍 * 100}%`; }, 倍);
+      for (const [m, 見] of [["map", "地図"], ["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
+        await 席を押す(page, m, 見);
+        await page.waitForTimeout(300);
+        const r = await page.evaluate(() => {
+          const 板 = document.getElementById("card"), 行 = document.querySelector(".act__row"), 箱 = (e) => e.getBoundingClientRect();
+          const 押す = ["save", "deepLink", "share"].map((id) => document.getElementById(id)), 悪い = [], 所 = [];
+          // 中身の終わり。畳んだ器や、外に出ている物は数えない
+          const 終わり = () => Math.max(...[...板.querySelectorAll(".head, .edge, #legend li, .fold > *")].filter((e) => e.checkVisibility() && 箱(e).height).map((e) => 箱(e).bottom));
+          const 送る = (y) => { for (const e of [板, 板.parentNode]) e.scrollTop = y; };   // 背の低い画面では、外の器ごと送る
+          for (const y of [0, 1e6]) { 送る(y); 所.push(Math.round(箱(行).bottom)); }
+          const すき間 = 箱(行).top - 終わり();
+          for (const b of 押す) {
+            const q = 箱(b), 上 = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+            if (q.height < 44 || q.width < 44 || q.left < 箱(板).left || q.right > 箱(板).right || b.scrollWidth > b.clientWidth + 1 || !b.contains(上)) 悪い.push(b.textContent.trim());
+          }
+          // 答えの 1 行めが、検索欄と 3 つのボタンのあいだに見える所まで送れる
+          const 答え = document.getElementById("gloss"); 答え.scrollIntoView({ block: "nearest" });
+          const 一行 = parseFloat(getComputedStyle(答え).lineHeight), 見える = Math.min(箱(答え).bottom, 箱(行).top) - Math.max(箱(答え).top, 箱(板.parentNode).top);
+          送る(0);
+          return { 悪い, 所, 下: Math.round(箱(板.parentNode).bottom), すき間, 一行, 見える, 横: 板.scrollWidth - 板.clientWidth,
+            段: new Set(押す.map((b) => Math.round(箱(b).top))).size, 行数: (() => { const t = document.getElementById("shareText"); return Math.round(箱(t).height / parseFloat(getComputedStyle(t).lineHeight)); })(), 幅: 押す.map((b) => Math.round(箱(b).width)) };
+        });
+        must(!r.悪い.length && r.横 <= 0, `${名}・${見}: 押せないか、切れる: ${JSON.stringify(r)}`);
+        must(r.所.every((y) => y === r.下) && r.すき間 >= 8, `${名}・${見}: 板の下に留まらないか、中身とくっつく: ${JSON.stringify(r)}`);
+        must(r.見える >= Math.floor(r.一行), `${名}・${見}: 答えが 1 行も見えない: ${JSON.stringify(r)}`);
+        must(r.段 === 段 && r.行数 <= 2 && (段 > 1 || Math.max(...r.幅) - Math.min(...r.幅) <= 1), `${名}・${見}: 同じ幅の 1 列（入らないときは 2 段）でない: ${JSON.stringify(r)}`);
+      }
+      出.push(`${名}: ${段} 段`);
+    }
+    // 保存した直後の 1 行も、留めた所に出る
+    await page.evaluate(() => { document.documentElement.style.fontSize = ""; }); await page.setViewportSize(PC);
+    await page.locator("#save").click();
+    const 一行 = await page.locator("#did").boundingBox(), 保存 = await page.locator("#save").boundingBox();
+    must(/保存しました/.test(await page.locator("#did").innerText()) && 一行.y + 一行.height <= 保存.y && 保存.y + 保存.height <= PC.height, `保存した直後の 1 行が、ボタンの上に出ない: ${JSON.stringify({ 一行, 保存 })}`);
+    return 出.join(" ／ ");
+  },
+});
+
 // ⚠ **帰宅後の深掘り画面**（`/deep.html`）。⚠ **散歩中の画面とは別の作り。**
 //   ⚠ **問いも時間も違う**（⚠ 散歩中「ここは昔なんだった？」5 秒 ／ ⚠ 帰宅後「なぜこうなった？」10 分）。
 CASES.push(
@@ -4565,7 +4614,7 @@ const 消えるか = (page) => page.evaluate(() => {
 
 for (const [名, path, viewport, 形 = [null]] of [
   // 狭い幅の地図は、高さと見かたで出るものが違う。全部の形を通して、どれかで判定できること
-  ["散歩中の画面", `/?${TOYOSU}`, SP, [["map", "more"], ["land", "more"], ["near", "more"], "PC の成り立ち", "PC の写真"]],
+  ["散歩中の画面", `/?${TOYOSU}`, SP, [["map", "more"], ["land", "more"], ["near", "more"], "PC の地図", "PC の成り立ち", "PC の写真"]],
   ["受け取り口", "/take", PC],
   ["深掘り画面", `/deep?${TOYOSU}`, PC],
 ]) {
@@ -4576,8 +4625,9 @@ for (const [名, path, viewport, 形 = [null]] of [
       await 画面がそろう(page, path);
       const 回 = [];
       for (const f of 形) {
-        if (f === "PC の成り立ち") {   // 凡例は塗り終わるまで空なので、出るのを待つ
-          await page.setViewportSize(PC); await 成り立ちへ(page);
+        if (f === "PC の地図") { await page.setViewportSize(PC); await 席を押す(page, "map", "地図"); await なぜを開く(page); }
+        else if (f === "PC の成り立ち") {   // 凡例は塗り終わるまで空なので、出るのを待つ
+          await 成り立ちへ(page);
           await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "凡例");
         }
         else if (f === "PC の写真") await 写真へ(page);
