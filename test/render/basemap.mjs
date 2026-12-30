@@ -24,6 +24,22 @@ const 画像に戻った = (page) => 待つ(page, () => {
   const i = [...document.querySelectorAll('[data-layer="base"] img')];
   return i.length > 0 && i.every((e) => e.complete && e.naturalWidth) && !document.querySelector("[data-tile]");
 }, "画像の地図に戻った状態");
+// 2 枚の絵の、違う画素の数・外枠・色（前 → 後）
+const 違い = (page, 前, 後) => page.evaluate(async (二枚) => {
+  const [a, b] = await Promise.all(二枚.map(async (s) => {
+    const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
+    const g = new OffscreenCanvas(i.width, i.height).getContext("2d"); g.drawImage(i, 0, 0);
+    return g.getImageData(0, 0, i.width, i.height);
+  }));
+  const 点 = [];
+  for (let i = 0; i < a.data.length; i += 4) {
+    const [p, q] = [a, b].map((d) => d.data.slice(i, i + 3).join());
+    if (p !== q) 点.push({ x: i / 4 % a.width, y: Math.floor(i / 4 / a.width), 色: `${p} → ${q}` });
+  }
+  if (!点.length) return "画素は同じ";
+  const [x, y] = ["x", "y"].map((k) => 点.map((t) => t[k]));
+  return `${a.width}×${a.height} のうち ${点.length} 画素、x ${Math.min(...x)}〜${Math.max(...x)}・y ${Math.min(...y)}〜${Math.max(...y)}、色 ${[...new Set(点.map((t) => t.色))].slice(0, 4).join(" ／ ")}`;
+}, [前, 後].map((b) => b.toString("base64")));
 const 塞ぐ = (page) => page.route(画像, (r) => r.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
 // タイルの真ん中から外れた 1 画素の色と、theme.css の色
 const 色 = (page) => page.evaluate(() => {
@@ -224,6 +240,8 @@ export const CASES = [
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
       if (左) await page.addStyleTag({ content: `${sel}{display:block!important;left:calc(50% - ${左}px)!important;top:var(--aim-y)!important;background:#000}` });
       await page.addStyleTag({ content: "#map > .layer:not([data-layer=\"base-text\"]),[data-layer=\"paint\"],#bottom,#bar{visibility:hidden!important}" });
+      // 印の中の字は、下の層を消しただけで縁の色が変わる（字のなめらかさの付け方が替わる）。透明にして、地の色だけで比べる
+      await page.addStyleTag({ content: `${sel}{color:transparent!important}` });
       const 測る = () => page.evaluate((s) => {
         const b = document.querySelector(s).getBoundingClientRect(), c = document.querySelector('[data-layer="base-text"] canvas');
         const k = c.width / c.clientWidth, d = c.getContext("2d").getImageData(b.x * k, (b.y - c.getBoundingClientRect().y) * k, b.width * k, b.height * k).data;
@@ -239,7 +257,7 @@ export const CASES = [
         const { 字, clip } = await 測る();
         const [前, 無い, 後] = [await 撮る(clip, true), await 撮る(clip, false), await 撮る(clip, true)];
         if (字 <= 50 || !前.equals(後) || JSON.stringify((await 測る()).clip) !== JSON.stringify(clip)) { await page.waitForTimeout(250); continue; }
-        must(前.equals(無い), `地名の字が、${名}の上に描かれている`);
+        if (!前.equals(無い)) throw new Error(`地名の字が、${名}の上に描かれている: ${await 違い(page, 前, 無い)}`);
         return "字は下に入る";
       }
       throw new Error(`${名}の所に地名の字が来て、画面が止まる回が無い（この検査は何も見ていない）`);

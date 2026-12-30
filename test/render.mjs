@@ -284,7 +284,8 @@ async function runCase(c, attempt) {
     //   `if-no-files-found: ignore` だったので警告すら出ず、
     //   **撮影のコスト（実測 5.9 秒）だけ払って、見るものは何も残っていなかった。**
     //   ⚠ スクリーンショットは assert に使っていない。落ちた画面を人が見るためだけのもの。
-    await page.screenshot({ path: `${OUT}/${c.name.replace(/[（）\/]/g, "_")}.png` })
+    //   名前に使えない字（":" など）があると、成果物として残せない。
+    await page.screenshot({ path: `${OUT}/${c.name.replace(/[（）\\/:*?"<>|\r\n]/g, "_")}.png` })
       .catch(() => {});
   }
   await page.close();
