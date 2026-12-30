@@ -662,6 +662,9 @@ body{
     margin:0 var(--pad-md) var(--gap-sub);
   }
   .attrib{flex:none}
+  /* 説明を上げると、見える地図が低くなり、真ん中の印と同じ高さに来る。印に掛けない幅で折り返す。 */
+  [data-tall="more"] .attrib{max-width:calc(50% - var(--tap) / 2)}
+  [data-tall="more"] .attrib__btn{padding:0 var(--gap-sub)}
   #legend{
     pointer-events:auto; min-width:0; margin:0 auto 0 0; padding:var(--gap-sub) var(--gap-row);
     max-width:calc(50% - 1.5rem);   /* 真ん中の印に掛けない */
