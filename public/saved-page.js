@@ -193,8 +193,9 @@
     合わせる();
     if (!list.length) return null;
     const t = await S.toText(list, globalThis.CompressionStream ? 圧縮 : null);
-    return `${location.origin}/take#${t}`;
+    return linkFor(t);
   }
+  const linkFor = (payload) => `${location.origin}/take#${payload}`;
 
   // 渡せる長さの上限。実測で決めている（2026-08-29・Chromium・tmp/measure-urllen.mjs）。
   //   50 件 1168 文字 / 100 件 2033 / 500 件 9172 / 700 件 12829 まで開けた。
@@ -215,12 +216,13 @@
   let 控え = null, 送信中 = false, 時計 = 0, 戻り待ち = null;
   const いまの中身 = () => JSON.stringify(list);
 
-  // サーバが「大きすぎる」と断った字の長さ。リンクも同じ字を運ぶので、これより短くなるまでは、どちらでも渡せない。
+  // サーバが「大きすぎる」と断った字の長さの、いちばん短いもの。リンクも同じ字を運ぶので、これより短くなるまでは、どちらでも渡せない。
   //   覚えないと、合言葉は「リンクも」、リンクは「合言葉を」と、言うことが食い違う。
   let refusedLength = Infinity;
-  // 長い字なので、押したボタンの中で 2.6 秒だけ見せず、見出しの下に、次に何かを押すまで出しておく。
-  //   板の下のほうを押した人にも見えるように、板の頭まで戻す。
-  const sayTooMany = (text) => { codeNote.textContent = text; codeEl.scrollTop = 0; };
+  // 見出しの下の知らせは、どれもここから出す。次に何かを押すまで残る。
+  //   板の下のほうを押した人にも見えるように、板の頭まで戻す。空にするときは、動かさない。
+  const showNotice = (text) => { codeNote.textContent = text; if (text) codeEl.scrollTop = 0; };
+  const tooManyTexts = [字.tooManyForLink, 字.tooManyForBoth, 字.codeFailedNoLink];
 
   // 板を出しているあいだは、履歴に 1 つ足しておく。端末の「戻る」で、板だけが閉じる。
   //   足した印（共有）が付いた所を読み込み直しても、板を出す。出さないと「戻る」が 1 回空振りする。
@@ -274,13 +276,13 @@
   function 渡し方を見せる(断り = "") {
     clearInterval(時計);
     段を替える(false);
-    codeNote.textContent = 断り;
+    showNotice(断り);
   }
   function 合言葉を見せる(断り = "") {
     段を替える(true);
     // 受け取り口の住所。打ち写すものなので、scheme は出さない
     $("codeUrl").textContent = `${location.host}/take`;
-    codeNote.textContent = 断り;
+    showNotice(断り);
     clearInterval(時計);
     時計 = setInterval(合言葉を描く, 1000);
     合言葉を描く();
@@ -306,17 +308,17 @@
     const 中身 = いまの中身(), 押した = Date.now(), 様子 = C.見分ける(控え, 中身, 押した);
     if (様子 === "使える") { 合言葉を見せる(); return; }
     送信中 = true;
-    codeNote.textContent = "";
+    showNotice("");
     $("byCodeText").textContent = 字.用意;
-    let 結果 = null, isTooLarge = false;
+    let 結果 = null, payload = "";
     try {
-      const payload = await S.toText(list,
+      payload = await S.toText(list,
         globalThis.CompressionStream ? 圧縮 : null);
       const res = await fetch("/api/handoff", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ payload }), signal: AbortSignal.timeout(KonjakuStatic.合言葉MS),
       });
-      if (res.status === 413) { isTooLarge = true; refusedLength = payload.length; }
+      if (res.status === 413) refusedLength = Math.min(refusedLength, payload.length);
       if (res.ok) 結果 = await res.json();
     } catch (e) { console.warn("合言葉を出せない:", e); }
     送信中 = false;
@@ -325,7 +327,8 @@
     // 待つあいだに閉じた人の前へ、板を出し直さない。次に押したとき、出した合言葉が出る
     if (codeEl.hidden || $("codeWays").hidden) return;
     if (結果?.code) 合言葉を見せる(様子 === "変わった" ? 字.出し直した : "");
-    else if (isTooLarge) sayTooMany(字.tooManyForBoth);
+    else if (payload.length >= refusedLength) showNotice(字.tooManyForBoth);
+    else if (linkFor(payload).length > 渡せる長さ) showNotice(字.codeFailedNoLink);   // 使えないリンクを勧めない
     else 渡し方を見せる(字.出せない);
   });
 
@@ -350,11 +353,11 @@
   //   だから「多い」とだけ言う。数を出すと、その数で必ず渡せるように読める。
   const makeLink = async () => {
     // 前に言った「多い」は、作り直すあいだ消す。同じことをもう一度言うときも、読み上げに届くように
-    if ([字.tooManyForLink, 字.tooManyForBoth].includes(codeNote.textContent)) codeNote.textContent = "";
+    if (tooManyTexts.includes(codeNote.textContent)) showNotice("");
     const url = await handUrl();
     if (!url || url.length <= 渡せる長さ) return url;
     const payloadLength = url.length - url.indexOf("#") - 1;
-    sayTooMany(payloadLength >= refusedLength ? 字.tooManyForBoth : 字.tooManyForLink);
+    showNotice(payloadLength >= refusedLength ? 字.tooManyForBoth : 字.tooManyForLink);
     return null;
   };
 
