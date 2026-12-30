@@ -129,7 +129,7 @@
   });
 
   // ---- 描く ----
-  // 下から: 下地 → 土地の高さ（「近く」だけ）→ 空中写真 → 印 → 地形分類の塗り（canvas）→ 下地の字（在れば）。重ね順を決めるのは、ここだけ。
+  // 下から: 下地 → 土地の高さ（「近く」だけ）→ 下地の水（高さの色が出ているときだけ）→ 空中写真 → 印 → 地形分類の塗り（canvas）→ 下地の字（在れば）。重ね順を決めるのは、ここだけ。
   //   下地とタイルの敷き方は basemap.js が持つ。
   const 下地 = KonjakuBasemap.下地({ 変わった: () => 出典を言う() });
   map.appendChild(下地.面);
@@ -719,7 +719,7 @@
   // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const 近く = KonjakuNearLate.作る({
     地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"),
-    高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => 出典を言う(),
+    高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => { 下地.水を出す(高さの層.firstChild?.checkVisibility() ? 高さの層 : null); 出典を言う(); },
     映す所: () => ({ lat: px2lat(cy), lon: px2lon(cx), 範囲: { ...画面, z: Z } }),
     写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
     見える: () => { const m = map.getBoundingClientRect(); return { 上: 上の端() - m.top, 下: card.getBoundingClientRect().top - m.top }; },

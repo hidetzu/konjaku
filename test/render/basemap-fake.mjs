@@ -33,6 +33,9 @@ export const 町 = "偽物町";
 export const タイル = {
   水と字: Buffer.concat([層("WA", 3, 全面), 層("Anno", 1, 真ん中, { vt_code: 210, vt_text: 町 })]),
   緑: 層("TpgphArea", 3, 全面),
+  // 左半分が水。その真ん中を、道が横切る
+  川と橋: Buffer.concat([層("WA", 3, [9, zig(0), zig(0), 26, zig(E / 2), zig(0), zig(0), zig(E), zig(-E / 2), zig(0), 15]),
+    層("RdCL", 2, [9, zig(0), zig(E / 2), 10, zig(E), zig(0)], { vt_rdctg: "国道", vt_rnkwidth: "19.5m以上" })]),
   知らない層: 層("Mizu", 3, 全面),
 };
 
