@@ -97,11 +97,13 @@
   // 受け取ったものを足して、一覧へ進む。
   //   置けなかったときだけ、この画面に留まる。/saved は localStorage から作るので、
   //   置けていなければ何も並ばない。黙って空の一覧へ送ると「消えた」と読める。
-  function 足して進む(list) {
+  async function 足して進む(list) {
     again.hidden = true;
     言う(null);
+    go.disabled = true;   // 順番を待つあいだに、もう一度受け取らない
     let r = null;
-    const 結果 = store ? S.update(store, (いま) => (r = S.merge(いま, list)).list) : null;
+    const 結果 = store ? await S.change(store, (いま) => (r = S.merge(いま, list)).list) : null;
+    go.disabled = false;
     URLを掃除();
 
     if (!結果?.ok) {

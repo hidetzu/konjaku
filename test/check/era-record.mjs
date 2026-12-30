@@ -103,7 +103,7 @@ const 豊洲 = [139.7967, 35.6553], 浦安 = [139.902, 35.654], 金沢 = [136.66
     const src = 読む(f).replace(LINE_COMMENT, "$1");
     if (!src.includes("area-record.json")) continue;
     const 式 = src.match(/return (b && lon >= b\.w[^;]+);/)?.[1];
-    if (!式) { if (!src.includes("KonjakuEraRecord.範囲を引く")) 欠け.push(`${f} の範囲の判定を読めない（突き合わせていない）`); continue; }
+    if (!式) { if (!/\bKonjakuEraRecord\b/.test(src)) 欠け.push(`${f} の範囲の判定を読めない（突き合わせていない）`); continue; }
     const あちら = new Function("b", "lon", "lat", `return ${式};`);
     for (const [x, y] of 点たち) {
       const 彼 = DATA.areas.find((a) => あちら(a.bbox, x, y))?.id, 我 = R.範囲を引く(DATA.areas, x, y)?.id;

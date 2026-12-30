@@ -62,7 +62,7 @@ const S = 器.KonjakuSaved;
 }
 
 {
-  // ---- 控えに書く口は 1 つだけ（読めたかを見てから書く update） ----
+  // ---- 控えに書く口は 1 つだけ（順番を待ち、読めたかを見てから書く change） ----
   const 素 = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
   const 全 = readdirSync(join(ROOT, "public")).filter((f) => /\.(js|html)$/.test(f));
   const 悪い = [];
@@ -70,14 +70,19 @@ const S = 器.KonjakuSaved;
   if ((本体.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) 悪い.push("saved.js に、置き場を触る所が 2 つ以上ある");
   if ((本体.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.書ける\) return[\s\S]*?\bsave\(/.test(本体))
     悪い.push("saved.js の save を、update の外で呼んでいる");
+  // 順番を待たずに書くと、ほかのタブの変更を消す。update を呼ぶのは change の中だけ
+  const changeBody = 本体.match(/const change = [\s\S]*?\n  \}\);/)?.[0] ?? "";
+  const countCalls = (t) => (t.match(/(?<!function )\bupdate\(/g) ?? []).length;
+  if (!/locks\.request\(/.test(changeBody) || countCalls(changeBody) !== 2 || countCalls(本体) !== 2) 悪い.push("saved.js の update を、change の外で呼んでいる");
   for (const f of 全.filter((f) => f !== "saved.js")) {
     const 字 = 素(f);
+    if (/\b(KonjakuSaved|S)\??\.update\b/.test(字) || /\{[^}]*\b(update|save)\b[^}]*\}\s*=\s*[\w.]*(KonjakuSaved|\bS\b)/.test(字)) 悪い.push(`${f} が、順番を待たずに書く update を使う`);
     if (/\b(KonjakuSaved|S)\.save\(/.test(字)) 悪い.push(`${f} が save を直に呼ぶ`);
     if (/konjaku-next-saved/.test(字) || /(setItem|removeItem)\(\s*(KonjakuSaved|S)\.KEY/.test(字)) 悪い.push(`${f} が控えの鍵を直に触る`);
     if (/localStorage\.clear\(/.test(字)) 悪い.push(`${f} が置き場を丸ごと消す`);
   }
   悪い.length ? bad(`壊れた控えを上書きしうる口がある: ${悪い.join(" ／ ")}`)
-    : ok(`控えに書く口は saved.js の update 1 つだけ（${全.length} ファイル。読めなければ書かない）`);
+    : ok(`控えに書く口は saved.js の change 1 つだけ（${全.length} ファイル。順番を待ち、読めなければ書かない）`);
 }
 
 {
@@ -142,11 +147,12 @@ const S = 器.KonjakuSaved;
 {
   // ---- ⚠ ③ 置き場に書けなかったら、⚠ 失敗を返す ----
   // ⚠ **握りつぶすと、⚠ 保存できていないのに「保存ずみ」と出る。**
-  const 書けた = S.save({ setItem: () => {} }, []);
+  const box = {}, 書けた = S.save({ setItem: (k, v) => { box[k] = v; }, getItem: (k) => box[k] ?? null }, []);
+  const isSilent = S.save({ setItem: () => {}, getItem: () => null }, []);   // 投げずに、書いてもいない
   const 書けない = S.save({ setItem: () => { throw new Error("満杯"); } }, []);
-  書けた === true && 書けない === false
+  書けた === true && 書けない === false && isSilent === false
     ? ok("保存の控えは、⚠ 置き場に書けなかったことを握りつぶさない")
-    : bad(`保存の控えが、⚠ 書き込みの失敗を握りつぶしている（書けた=${書けた} 書けない=${書けない}）`);
+    : bad(`保存の控えが、⚠ 書き込みの失敗を握りつぶしている（書けた=${書けた} 書けない=${書けない} 黙って書かない=${isSilent}）`);
 }
 
 {
