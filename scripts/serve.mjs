@@ -67,7 +67,10 @@ const 答える = async (req, res) => {
     });
     res.end(body);
   } catch {
-    res.writeHead(404).end("not found");
+    // 本番と同じ。ブラウザで開いたときだけ、404.html を 404 の番号で返す（wrangler.jsonc の not_found_handling）
+    const 画面 = req.headers["sec-fetch-mode"] === "navigate" ? await readFile(join(ROOT, "404.html")).catch(() => null) : null;
+    if (画面) res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": CACHE_NONE }).end(画面);
+    else res.writeHead(404).end("not found");
   }
 };
 

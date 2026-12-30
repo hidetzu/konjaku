@@ -7707,3 +7707,26 @@ CASES.push({
     return "動かしたあと・遅れて失敗したあとの、どちらも残らない";
   });
 }
+
+// 無い URL を開いたときの画面。深い URL でも絵と行き先が切れず、開いた URL の場所をどこへも送らない。
+//   番号が 404 になるのは Cloudflare の側（wrangler.jsonc）。ここは、手元の配信が同じに返すことまで。
+for (const [名, viewport, 倍] of [["PC", PCな幅, 1], ["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2]]) CASES.push({
+  name: `無い URL を開くと、見つからないことと地図への道が出る: ${名}`,
+  path: "/nai/fukai/tokoro?ll=35.65531,139.79672", origin: NEXT_BASE, viewport,
+  setup: (page) => { page.要求 = []; page.on("request", (r) => page.要求.push(r)); page.on("response", (r) => { if (r.request().isNavigationRequest()) page.番号 ??= r.status(); }); },
+  async check(page) {
+    await page.waitForTimeout(800);
+    await page.evaluate((倍) => { document.documentElement.style.fontSize = `${倍 * 100}%`; }, 倍);
+    must(page.番号 === 404, `番号が ${page.番号}`);
+    must(await page.locator("h1").textContent() === "ページが見つかりません", "見出しが違う");
+    const r = await page.evaluate(() => ({ 絵: [...document.images].every((i) => i.complete && i.naturalWidth > 0),
+      css: getComputedStyle(document.querySelector(".brand")).position, 横: document.documentElement.scrollWidth > innerWidth }));
+    must(r.絵 && r.css === "fixed" && !r.横, `絵か CSS が読めていないか、横にあふれている: ${JSON.stringify(r)}`);
+    for (const q of page.要求.filter((q) => !q.isNavigationRequest())) {
+      must(q.method() === "GET" && new URL(q.url()).origin === NEXT_BASE && !/\/api\/|35\.65/.test(q.url()), `余計なものを送っている: ${q.method()} ${q.url()}`);
+    }
+    const 前 = page.要求.length; must(前 >= 8, `要求が ${前} 本しか無い（この検査が何も見ていない）`);
+    await page.locator(".about__goLink").click(); await page.waitForURL(`${NEXT_BASE}/`);
+    return `404・要求 ${前} 本・地図へ戻れる`;
+  },
+});

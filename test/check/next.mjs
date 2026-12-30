@@ -215,10 +215,10 @@ else {
         }
         // ⚠ **最初の描画より前に当てる**（⚠ でないと、⚠ 一瞬だけ前の色みで描かれる）。
         for (const f of ["index.html", "about.html", "deep.html", "privacy.html",
-                         "terms.html", "saved.html", "take.html"]) {
+                         "terms.html", "saved.html", "take.html", "404.html"]) {
           if (!existsSync(join(NEXT, f))) continue;
           const h = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
-          const js = h.indexOf('src="./theme.js"');
+          const js = h.search(/src="\.?\/theme\.js"/);
           const body = h.search(/<(header|main|div id="app")/);
           if (js < 0) 欠け.push(`${f} が theme.js を読んでいない`);
           else if (body >= 0 && js > body)
@@ -228,7 +228,7 @@ else {
         欠け.length
           ? bad(`色みを選ぶ口が決めた形になっていない: ${欠け.join(" ／ ")}`)
           : ok("色みは、⚠ 端末の設定が既定で、⚠ 人が明るい／暗いに固定でき、"
-              + "⚠ その口は色を 1 つも持たない（⚠ 7 画面とも、⚠ 描く前に当てている）");
+              + "⚠ その口は色を 1 つも持たない（⚠ どの画面も、⚠ 描く前に当てている）");
       }
 
       // ⚠ **色の値が theme.css の外に無いか**（`.claude/rules/css.md` の MUST）
@@ -325,8 +325,11 @@ else {
     const 在る = readdirSync(NEXT).filter((f) => f.endsWith(".html")).sort().join(" ");
     const 書く = 帯の画面.map((p) => p.file).sort().join(" ");
     if (在る !== 書く) 欠け.push(`帯を書き込む画面（${書く}）と、在る画面（${在る}）が違う`);
-    for (const { file: f, ここ = "", 戻る } of 帯の画面) {
-      const src = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+    for (const { file: f, ここ = "", 戻る, 根 } of 帯の画面) {
+      const 元 = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+      // 404.html だけは / から書く。1 つでも ./ が在ると、深い URL で開いたときに切れる
+      if (根 && /(?:href|src)="(?!\/|mailto:)/.test(元)) 欠け.push(`${f}: / から始まらない行き先が在る`);
+      const src = 根 ? 元.replace(/(href|src)="\//g, '$1="./') : 元;
       if (!src.includes('<a class="brand__name" href="./">')) 欠け.push(`${f}: 「今昔」が地図へ行かない`);
       if (!src.includes('<a class="star" id="star" href="./saved" aria-label="保存した場所"')) 欠け.push(`${f}: ☆ が保存した場所へ行かない`);
       if (src.includes('<a class="phoneBack" id="phoneBack" href="./">← 地図</a>') !== !!戻る) 欠け.push(`${f}: 「← 地図」の有る無しが違う`);
@@ -343,6 +346,28 @@ else {
     欠け.length
       ? bad(`上の帯がそろっていない: ${欠け.join(" ／ ")}`)
       : ok(`上の帯は ${帯の画面.length} 枚とも 1 か所から作った同じもので、地図・保存した場所・案内の 4 つへ行ける`);
+  }
+
+  // ---- ⑫-2 無い URL を開いたときの画面 ----
+  //
+  // ブラウザで開くと、404 の番号のまま public/404.html が出る（wrangler.jsonc の 1 行）。
+  //   片方だけ在ると、本番は白紙に戻るか、置いた画面が出ない。手元の配信（serve.mjs）では、設定の抜けに気づけない。
+  // 計測は送らない。開いた URL に、場所が入っていることがある。
+  {
+    const 欠け = [];
+    const 設定 = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").replace(HEAD_COMMENT, "");
+    if (!/"not_found_handling":\s*"404-page"/.test(設定)) 欠け.push("wrangler.jsonc の assets.not_found_handling が 404-page でない");
+    if (/"run_worker_first"/.test(設定)) 欠け.push("run_worker_first が在る（ページを開くだけで Worker が動く）");
+    const 索引なし = readdirSync(NEXT).filter((f) => f.endsWith(".html"))
+      .filter((f) => /<meta name="robots" content="[^"]*noindex/.test(readFileSync(join(NEXT, f), "utf8")));
+    if (索引なし.join() !== "404.html") 欠け.push(`noindex は 404.html だけのはず: ${索引なし.join(" ") || "無い"}`);
+    const 本文 = existsSync(join(NEXT, "404.html")) ? readFileSync(join(NEXT, "404.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "") : "";
+    const js = [...本文.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).join(" ");
+    if (js !== "/theme.js /saved.js /star.js /menu.js" || (本文.match(/<script/g) ?? []).length !== 4) 欠け.push(`404.html が読むものが違う: ${js}`);
+    if (!/<a class="about__goLink" href="\/">地図へ<\/a>/.test(本文)) 欠け.push("404.html から地図へ行けない");
+    欠け.length
+      ? bad(`無い URL を開いたときの画面が整っていない: ${欠け.join(" ／ ")}`)
+      : ok("無い URL は 404.html を出す設定で、計測を読まず、検索に載せず、地図へ戻れる");
   }
 
   // ---- ⚠ ⑬ 埋まっていない差し込みを、⚠ 配っていないか ----

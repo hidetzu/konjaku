@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="same-origin">
+<meta name="robots" content="noindex">
+<title>ページが見つかりません — 今昔</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/about.css">
+
+<!-- 無い URL を開いたときの画面。番号は 404 のまま（wrangler.jsonc の not_found_handling）。
+     どの深さの URL でも出るので、行き先は / から書く。
+     計測は送らない。開いた URL に、場所が入っていることがあるため。 -->
+<header class="brand">
+  <div class="brand__inner">
+    <a class="brand__name" href="/">
+      <img class="brand__mark" src="/favicon.svg" alt="" width="20" height="20">
+      <span class="brand__words"><span class="brand__title">今昔</span><span class="brand__tag">この土地は、昔なんだったのか？</span></span>
+    </a>
+    <a class="brand__map" href="/">地図</a>
+    <a class="star" id="star" href="/saved" aria-label="保存した場所">
+      <span id="starMark" aria-hidden="true">☆</span><span id="starCount" aria-hidden="true"></span><span class="star__word" aria-hidden="true">保存した場所</span>
+    </a>
+    <details class="menu">
+      <summary class="menu__btn" aria-label="メニュー">
+        <span class="menu__bars" aria-hidden="true"></span>
+      </summary>
+      <nav class="menu__panel" aria-label="サイトの案内">
+        <a class="menu__item" href="/about">このサイトについて</a>
+        <label class="menu__theme" id="theme" hidden>明るさ
+          <select class="menu__select" id="themeSelect">
+            <option value="auto">端末に合わせる</option>
+            <option value="light">明るい</option>
+            <option value="dark">暗い</option>
+          </select>
+        </label>
+        <a class="menu__item" href="/privacy">プライバシーポリシー</a>
+        <a class="menu__item" href="/terms">利用規約</a>
+        <a class="menu__item" href="mailto:contact@konjaku.hidetzu.work?subject=%E4%BB%8A%E6%98%94%E3%81%B8%E3%81%AE%E3%81%94%E6%84%8F%E8%A6%8B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E5%A0%B1%E5%91%8A&amp;body=%E8%A6%8B%E3%81%A6%E3%81%84%E3%81%9F%E5%A0%B4%E6%89%80%EF%BC%9A%0D%0A%0D%0A%E8%B5%B7%E3%81%8D%E3%81%9F%E3%81%93%E3%81%A8%EF%BC%9A%0D%0A">ご意見・不具合報告</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main class="about">
+  <h1 class="about__h">ページが見つかりません</h1>
+  <p class="about__p">この URL のページはありません。地図から、場所を選び直せます。</p>
+  <p class="about__go"><a class="about__goLink" href="/">地図へ</a></p>
+</main>
+<script src="/saved.js"></script>
+<script src="/star.js"></script>
+<script src="/menu.js"></script>
