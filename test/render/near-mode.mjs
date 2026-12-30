@@ -10,11 +10,24 @@ const 束 = "/data/monument/all.json", 道 = "/data/walk.json";
 const 所 = { 深川: [35.672062, 139.799647], 富岡: [35.672062, 139.799647], 豊洲: [35.6553, 139.7967], 東陽: [35.67355, 139.81303], 点線だけ: [35.67281, 139.80396],   // 番号 7 と 8 のまん中。320px では、どちらも画面の外
   金沢: [36.5613, 136.6563], 帯広: [42.924, 143.196], 山: [43.45, 142.95] };
 const 足す = (name, 始め, check, more = {}) => CASES.push({ name: `「近く」の画面: ${name}`, path: 始め ? `/?ll=${所[始め]}` : "/",
-  origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more, check });
+  origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more, check,
+  setup: async (page) => { await page.addInitScript(recordSeatChange); await more.setup?.(page); } });
+// 下の帯の席が、最後に入れ替わった時刻を控える
+const recordSeatChange = () => new MutationObserver((records) => {
+  if (records.some((r) => r.target.matches?.("#modes [data-mode]"))) window.seatsChangedAt = performance.now();
+}).observe(document, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 const 待つ = (page, fn, 名, 渡す = null, timeout = 20000) => page.waitForFunction(fn, 渡す, { timeout }).catch(() => { throw new Error(`${名}（待っても、そうならない）`); });
 const 答え待ち = (page) => 待つ(page, () => { const t = document.getElementById("gloss").textContent.trim(); return t.length > 2 && !t.endsWith("調べています"); }, "答えが出る");
 const 席 = (page) => page.evaluate(() => [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join());
-const 近くへ = (page) => page.locator('#modes [data-mode="near"]').click();
+// 帯は、席が入れ替わってから 0.3 秒、押しを受けない（mode-bar.js）。受けるようになってから押す。近くへ は、見かたが替わったことも見る
+const pressNear = async (page) => {
+  await 待つ(page, () => performance.now() - (window.seatsChangedAt ?? -Infinity) > 300, "下の帯が、押しを受ける");
+  await page.locator('#modes [data-mode="near"]').click();
+};
+const 近くへ = async (page) => {
+  await pressNear(page);
+  await 待つ(page, () => document.getElementById("app").dataset.mode === "near", "「近く」を押して、見かたが替わる", null, 5000);
+};
 // 現在地のボタンで、その場所へ動かす。URL の ll は使わない
 const moveTo = async (page, 名) => {
   await page.evaluate(([la, lo]) => { Object.defineProperty(navigator, "geolocation", { configurable: true,
@@ -115,7 +128,7 @@ for (const before of [true, false])
     await passTime(page, 500); await back("無いと分かったとき");
     if (before) {
       must((await 席(page)).includes("near"), "席が決まったあとなのに、「近く」の席が動いた");
-      await 近くへ(page); await passTime(page, 500); await back("残った席を押したとき");
+      await pressNear(page); await passTime(page, 500); await back("残った席を押したとき");   // 替わってすぐ「地図」へ戻るので、替わったところは待たない
     }
     const t = await nearTrail(page);
     must(t.startsWith(before ? "押す前に" : "押して替わったあと"), `作りたかった順になっていない（この検査が何も見ていない）: ${t}`);
@@ -589,21 +602,45 @@ const 明るさ = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
   return `${r.length} 枚`;
 }, { setup: async (page) => { await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
 
+// 番号・境目・「ここ」の、真ん中の場所と 6×6px の絵。縁は、下の地図と混ざるので撮らない。
+//   続けて 2 回、場所も絵も同じになるまで撮り直す。動いている途中や、描きかけを比べない
+const settledMarks = async (page) => {
+  let last = null;
+  for (let i = 0; i < 40; i++) {
+    const centers = await page.evaluate(() => [".near-mark", ".near-dot", ".me"].map((s) => { const r = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).find((r) => r.top > 150 && r.left > 5 && r.right < innerWidth - 5); return r && [r.left + r.width / 2, r.top + r.height / 2]; }));
+    must(centers.every(Boolean), `見る印が映っていない: ${JSON.stringify(centers)}`);
+    const shots = []; for (const [x, y] of centers) shots.push(await page.screenshot({ clip: { x: x - 3, y: y - 3, width: 6, height: 6 } }));
+    if (last && String(last.centers) === String(centers) && shots.every((b, k) => b.equals(last.shots[k]))) return last;
+    last = { centers, shots };
+    await page.waitForTimeout(50);
+  }
+  throw new Error(`印の場所か絵が、落ち着かない: ${JSON.stringify(last.centers)}`);
+};
+const averageColor = (page, png) => page.evaluate(async (base64) => {
+  const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob()), p = new OffscreenCanvas(image.width, image.height).getContext("2d");
+  p.drawImage(image, 0, 0);
+  const d = p.getImageData(0, 0, image.width, image.height).data, sum = [0, 0, 0];
+  for (let i = 0; i < d.length; i++) if (i % 4 < 3) sum[i % 4] += d[i];
+  return `rgb(${sum.map((v) => Math.round(v / (d.length / 4)))})`;
+}, png.toString("base64"));
+
 for (const 色 of ["light", "dark"]) 足す(`土地の高さの上でも、番号・境目・「ここ」の印の色が変わらない（${色}）`, "金沢", async (page) => {
   await page.emulateMedia({ colorScheme: 色 });
   await 答え待ち(page); await 境目を渡す(page, [-60, -20]); await 動かす(page, "帯広"); await 動かす(page, "金沢");
   await 近くへ(page); await 色が(page, "ok");
   await 待つ(page, () => document.querySelectorAll(".near-dot").length && document.querySelectorAll(".near-mark").length, "番号と境目が出る");
-  // 印の真ん中だけを撮る。縁は、下の地図と混ざる
-  const 点 = await page.evaluate(() => [".near-mark", ".near-dot", ".me"].map((s) => { const r = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).find((r) => r.top > 150 && r.left > 5 && r.right < innerWidth - 5); return r && [r.left + r.width / 2, r.top + r.height / 2]; }));
-  must(点.every(Boolean), `見る印が映っていない: ${JSON.stringify(点)}`);
-  const 撮る = () => Promise.all(点.map(([x, y]) => page.screenshot({ clip: { x: x - 3, y: y - 3, width: 6, height: 6 } }))), 地 = () => page.screenshot({ clip: { x: 20, y: 300, width: 40, height: 40 } });
-  await page.waitForTimeout(400);
-  const 前 = await 撮る(), 前の地 = await 地();
-  await page.addStyleTag({ content: ".near-height{visibility:hidden}" }); await page.waitForTimeout(200);
-  const 後 = await 撮る();
+  const before = await settledMarks(page), 地 = () => page.screenshot({ clip: { x: 20, y: 300, width: 40, height: 40 } }), 前の地 = await 地();
+  await page.addStyleTag({ content: ".near-height{visibility:hidden}" });
+  await 待つ(page, () => !document.querySelector(".near-height").checkVisibility({ visibilityProperty: true }), "高さの色が消える");
+  const after = await settledMarks(page);
   must(!前の地.equals(await 地()), "地図に色が付いていない（この検査が何も見ていない）");
-  must(前.every((b, i) => b.equals(後[i])), "印の色が、土地の高さの色で変わっている");
+  const changed = [];
+  for (const [i, name] of ["番号", "境目", "ここ"].entries()) {
+    if (before.shots[i].equals(after.shots[i])) continue;
+    const [from, to] = [await averageColor(page, before.shots[i]), await averageColor(page, after.shots[i])];
+    changed.push(`${name} 色 ${from} → ${to}・位置 ${before.centers[i]} → ${after.centers[i]}`);
+  }
+  must(!changed.length, `土地の高さの色を消すと、印の見え方が変わる: ${changed.join(" ／ ")}`);
   return "番号・境目・ここ";
 }, { setup: (page) => 標高を返す(page) });
 
