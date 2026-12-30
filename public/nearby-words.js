@@ -1,9 +1,9 @@
-// 「近く」と「散歩道」と「写真の年代の記録」の、画面に出す字。状態を渡すと、描くものが返る。
+// 「近く」と「散歩道」の、画面に出す字。状態を渡すと、描くものが返る。
 //
-// 出典の文（災害名・種別・区分名・記録の文）は、そのまま渡す。こちらで言い換えない。
+// 出典の文（災害名・種別・区分名）は、そのまま渡す。こちらで言い換えない。
 //   すでに answer.js に在る字は、そこから借りる。
 //
-// DOM は持たない。描くのは components/near-list と components/era-record。
+// DOM は持たない。描くのは components/near-list。
 (function (g) {
   "use strict";
 
@@ -112,30 +112,5 @@
   // 土地の高さの色の説明。色を出す部品（components/near-height）へ渡す
   const 高さの字 = { 名: "土地の高さ", 低い: "低い", 高い: "高い" };
 
-  const 記録の字 = {
-    見出し: (年代, 地域) => `${年代} 年ごろの、${地域}の公式の記録`,
-    読めない: "うまく読み込めませんでした",
-    年: (y) => `${y}年`,
-  };
-
-  // r は era-record.js の 選ぶ。出すものが無いときは null（範囲の外・年代に入る記録が無い・年の無い写真・途中）。
-  const 記録 = (r) => {
-    const R = g.KonjakuEraRecord, W = 記録の字;
-    if (r.state === R.UNREACHABLE)
-      return { 断り: [], 見出し: null, 項目: [], 知らせ: W.読めない, 調べ直す, 出典: null };
-    if (!r.records.length) return null;
-    // 「この地点の記録ではない」「いつ陸になったかは分からない」。読み物の年表と同じ字。
-    const [地点でない, 陸になった年] = g.KonjakuAnswer.RECORD_NOTE.行;
-    const s = r.area.source, 源 = g.KonjakuAnswer.RECORD_NOTE.出典;
-    return {
-      断り: [地点でない, 陸になった年],
-      見出し: W.見出し(r.era.label, r.area.label),
-      項目: r.records.map((x) => ({ 年: W.年(x.year), 文: x.text })),
-      知らせ: null,
-      調べ直す: null,
-      出典: { 前: 源.前, 名: s.name, url: s.url, 後: 源.後(s.retrieved_at) },
-    };
-  };
-
-  g.KonjakuNearbyWords = { 近く, 近くの字, 散歩道, 散歩道の字, 高さの字, 合わせる, 記録 };
+  g.KonjakuNearbyWords = { 近く, 近くの字, 散歩道, 散歩道の字, 高さの字, 合わせる };
 })(typeof window === "undefined" ? globalThis : window);

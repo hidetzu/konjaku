@@ -34,7 +34,6 @@
   const erasMiss = $("erasMiss");
   const meijiEl = $("meiji"), meijiRow = $("meijiRow");
   const photoEl = $("photo"), photoRow = $("photoRow");
-  const areaEl = $("area"), areaRow = $("areaRow"), areaNote = $("areaNote"), areaCite = $("areaCite");
   const erasEl = $("eras"), eraNote = $("eraNote");
   const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
   const app = $("app"), fold = $("fold"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
@@ -729,7 +728,6 @@
     if (前 === 狭い) return;
     if (狭い) 高さを替える("map");
     見かたを替える(見る);
-    if (!狭い && hereName) showArea(答えの点.lon, 答えの点.lat);   // 狭い幅では読んでいない
   };
   幅に合わせる();
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
@@ -812,7 +810,6 @@
     drawShare();
     askMeiji(seq, 明治期の約束);
     askPhoto(seq, 写真の約束);
-    if (!狭い) showArea(lon, lat);   // 出すのは「なぜそう言える？」の中だけ。狭い幅には、その表が無い
     // 区分名を描くのは drawWhySources の 1 か所（hidetzu/konjaku#362）。
     //   ここでも書くと、カードに出したかどうかを知らないまま先に描いてしまう。
     //   消しはしない。国土地理院の区分名を名乗れないと、何を根拠に言っているか分からなくなる。
@@ -826,7 +823,7 @@
   // 前の場所の答えを、画面から消す。保存・共有も、次の判定が出るまで隠す。
   function 空にする() {
     言う(null);   // 前の場所で保存した・外した、を残さない
-    hereName = null; areaRow.hidden = true;
+    hereName = null;
     答え.terrain = null; 答え.meiji = undefined; 答え.nearestWater = null; 答え.広い区分 = false; 答え.読んだ = false; 答え.出せない = ""; 答え.近くを読んだ = false;
     drawSave();
     shareBtn.hidden = true;
@@ -1065,79 +1062,6 @@
     // 同じ字は書き直さない（地図を引くたびに呼ばれる。板は読み上げの対象）
     if (eraNote.textContent !== 字) { eraNote.textContent = 字; if (字) 読み上げる(字); }
     eraNote.hidden = !字;
-  }
-
-  // この周辺について、公式資料に書かれている記録。
-  //   上の 3 つと違い、これは地点の答えではない。地域の記録。
-  //   原典に座標も丁目も書かれていないので、この場所がいつ変わったかは分からない。
-  //   だから「この周辺について、こういう記録がある」までしか言わない。
-  //
-  //   混同してはいけないものが 3 つある。
-  //     資料の年代／記録上の変化／実際の工事時期。
-  //   原典が言っていないことを、こちらで補わない。要約もしない。
-  // 3 つの状態を言い分ける（docs/adr/0056 と同じ形）。
-  //   読めた       → その地域の記録が在るかを見る
-  //   読めなかった → 「在るかどうかが分かっていない」と言う
-  //   ⚠ 混ぜると、資料を読めなかったのか、その地域の資料が無いのかが見分けられない。
-  //     実際に踏んだ（2026-08-29。実描画を書いていて見つけた）: 資料そのものを読めなくしても、
-  //     画面は資料が無い場所とまったく同じだった。掟 §1「取得できなかった ≠ 存在しなかった」。
-  let areaP = null;
-  function areas() {
-    // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。
-    //   読めなかったら覚えない。次に開いたときは、もう一度取りに行く。
-    if (!areaP) areaP = KonjakuStatic.取る("./data/area-record.json").then((r) => {
-      if (r.state !== "ok") areaP = null;
-      return r;
-    });
-    return areaP;
-  }
-  async function showArea(lon, lat) {
-    areaRow.hidden = true;
-    const got = await areas();
-    if (lon !== 答えの点.lon || lat !== 答えの点.lat) return;   // 待つあいだに、ほかの場所へ移った
-    // どの記録を出すかは era-record.js が決める。ここは、返ったものを画面に出すだけ。
-    const R = KonjakuEraRecord, { state, area: a, record: r } = R.はじめの1件(got, lon, lat);
-    if (state === R.UNREACHABLE) {
-      // 読めなかった。空中写真と同じ言い方に揃える。
-      //   ここで黙ると、その地域の資料が無い場所と見分けられなくなる。
-      areaRow.hidden = false;
-      areaNote.textContent = "";
-      areaEl.innerHTML =
-        `<span class="none">うまく読み込めませんでした</span>`;
-      areaCite.innerHTML = "";
-      return;
-    }
-    // その地域の資料が無い。黙る。
-    //   空の箱を出すと「変わっていない」と読まれる（利用者役 3 名中 2 名。2026-08-29）。
-    //   畳んだあと同じ 3 名に聞き直したら 0/3 になった（docs/adr/0062）。
-    if (state === R.ABSENT) return;
-    // 出すのは 1 件だけ。地点では選び分けない。
-    //   新しい順に 3 件を出したときは、豊洲で「要綱の施行」「13号地」「品川」が並んだ
-    //   （実測 2026-08-29）。古い順でも同じで、どれも別の場所の話になる。
-    //   なぜその 3 件なのかを説明できないので、並べること自体をやめた。
-    //
-    //   ⚠ これは「代表」ではない。原典に順位も代表の指定も無い。
-    //     この地域の記録の中から 1 件を選んで最初に出しているだけで、
-    //     「いちばん重要」とも「この場所を代表する」とも言っていない（2026-08-29。Owner 判断）。
-    //   選ぶのは JSON 側（shown）。ここで選ばない。
-    if (state !== R.OK) return;   // 最初に出す 1 件が決まっていない。こちらで勝手に選ばない
-    areaRow.hidden = false;
-    // 断りが先、記録が後（並びは index.html）。
-    //   5 秒だけ見せて聞いた（利用者役 3 名・実在の利用者ではない・2026-08-29）。
-    //     記録が先 → 3 名中 1 名が、年をこの地点のものとして読んだ
-    //     断りが先 → 0 名
-    //   年の太字をやめるだけでは減らなかった（1 名のまま）。効いたのは順番のほう。
-    //   これは掟 §4-1（できないことから書き始めない）に反する向き。
-    //   §1（誤認させない）が上位なので、こちらを採った。Owner が絵で確かめて決めた。
-    areaNote.textContent =
-      KonjakuAnswer.RECORD_LEAD;
-    areaEl.innerHTML =
-      `${esc(a.label)}には、<b>${esc(String(r.year))}年</b>に`
-      + `「${esc(r.text)}」という記録があります。`;
-    // 出典は消さない。どこの資料かが分からないと、確かめようがない。
-    areaCite.innerHTML =
-      `${KonjakuAnswer.RECORD_NOTE.出典.前}<a href="${esc(a.source.url)}" target="_blank" rel="noopener">`
-      + `${esc(a.source.name)}</a>${esc(KonjakuAnswer.RECORD_NOTE.出典.後(a.source.retrieved_at))}`;
   }
 
   // ---- この場所を共有 ----

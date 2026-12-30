@@ -205,7 +205,6 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
   const 読む = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
   const 碑の数 = (await 読む("monument/all.json")).id.length;
-  const 地域 = (await 読む("area-record.json")).areas;
   const 数 = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
   const 年代 = /const ERAS = \[([\s\S]*?)\n\s*\];/.exec(src["verify.js"])?.[1] ?? "";
   const 比べる = [
@@ -215,8 +214,6 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     ["災害の碑", /([\d,]+) 件を配っている/, 碑の数],
     ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, 数(/半径M = (\d+)/, src["monument.js"]) / 1000],
     ["碑を出す件数", /近い順に ([\d,]+) 件/, 数(/上限 = (\d+)/, src["monument.js"])],
-    ["地域の記録の範囲", /([\d,]+) 範囲・/, 地域.length],
-    ["地域の記録", /範囲・([\d,]+) 件/, 地域.reduce((s, a) => s + a.records.length, 0)],
     ["境目を探す距離（m）", /([\d,]+)m より先は/, 数(/上限m = (\d+)/, src["border.js"])],
   ];
   const ずれ = 比べる.map(([名, re, 現物]) => [名, 数(re, spec), 現物]).filter(([, 書, 現]) => !(書 === 現 && 現 > 0));
