@@ -145,6 +145,25 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   return r.頭;
 });
 
+足す("地図を続けて 2 回押したとき、1 回目で動いてきた番号を、2 回目で選ばない", "富岡", async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
+  // 「ここ」と番号のまん中を押すと、番号がちょうどそこへ動いてくる
+  const 点 = await page.evaluate(() => { const 中 = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = 中(document.querySelector(".me"));
+    return [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).map((e) => { const [a, b] = 中(e); return { x: (a + x) / 2, y: (b + y) / 2, 名: e.innerText }; })
+      .find((p) => { const e = document.elementFromPoint(p.x, p.y); return Math.hypot(p.x - x, p.y - y) > 30 && e?.closest("#map") && !e.closest("button,details,a"); }); });
+  must(点, "「ここ」と番号のまん中に、押せる地図が無い（この検査が何も見ていない）");
+  await page.evaluate(() => addEventListener("pointerdown", (e) => { window.当たり = !!e.target.closest(".near-mark"); }, true));
+  // 選んだ番号の色では見分けられない（番号の近くに着けば、それだけで付く）。場所が、番号の所へ動いたかで見る
+  const 場所 = () => page.evaluate(() => { const v = JSON.parse(sessionStorage.getItem("konjaku-place-v1")); return `${v.lat},${v.lon}`; });
+  const 元 = await 場所(); await page.mouse.click(点.x, 点.y); const 一回 = await 場所(); await page.mouse.click(点.x, 点.y);
+  must(一回 !== 元, "1 回目で動いていない");
+  must(await page.evaluate(() => 当たり), "2 回目が番号に当たっていない（この検査が何も見ていない）");
+  await 答え待ち(page);
+  must(await 場所() === 一回, "2 回目が、動いてきた番号を選んだ");
+  return 点.名;
+});
+
 足す("ほかの見かたから替えると、前の色も、写真も、年代の帯も残らず、戻すと「近く」の印が残らない", "富岡", async (page) => {
   await 答え待ち(page);
   await 待つ(page, () => document.querySelectorAll("#eras .era").length > 0, "年代が出る");
