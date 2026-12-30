@@ -6575,7 +6575,14 @@ CASES.push({
 
       await page.click("#here"); await 確かめる("取り直した", "here", "here"); await 失敗の断り("here");
       await page.reload(); await 確かめる("もう一度読み直した", "kept", "here");
-      await page.mouse.click(100, 200); await 確かめる("地図で選んだ", "map", "map");
+      // 印の無い地面を選んで押す。説明が上がっていると、境目の輪があとから届いて、選んだ所に掛かりうる。下ろせば、輪は出ない
+      await page.click("#tall"); await 待つ(page, () => document.getElementById("app").dataset.tall === "hint" && !document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "輪の無い地図");
+      const ground = await page.evaluate(() => { const marks = [...document.querySelectorAll(".me, .me-label, .near-dot, .near-mark")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+        for (let y = 120; y < innerHeight; y += 20) for (let x = 40; x < innerWidth; x += 20)
+          if (document.elementFromPoint(x, y)?.closest("#map") && marks.every((r) => x < r.left - 44 || x > r.right + 44 || y < r.top - 44 || y > r.bottom + 44)) return { x, y };
+        return null; });
+      must(ground, "地図に、印の無い地面が無い");
+      await page.mouse.click(ground.x, ground.y); await 確かめる("地図で選んだ", "map", "map");
       await page.reload(); await 確かめる("地図で選んで読み直した", "map", "map");
       // ⚠ **字を替えても、⚠ 計測の入口は `here` のまま**
       //   ⚠ **そろったあとに、⚠ 余計な 1 本が来ないことを見る**（⚠ 届くのを待つ時間ではない）
@@ -7719,9 +7726,11 @@ for (const [名, viewport] of [
       await waitAnswer(page); if (viewport !== PC) await ひらく(page);
       await 待つ(page, () => document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "境目の輪");
       const 元 = await 印の下(page);
-      // 1 行を板の外へ送り出しておく。輪の絵の外（12px 横）を押す
+      // 1 行を板の外へ送り出しておく。輪の絵の外（12px 離れた所）で、押しが地図に届く所を選ぶ（横は、出典の札が掛かることがある）
       const 点 = await page.evaluate(() => { const c = document.getElementById("card"); c.scrollTop = c.scrollHeight;
-        const r = document.querySelector(".edge-mark .near-dot").getBoundingClientRect(); return { x: r.x + r.width / 2 + 12, y: r.y + r.height / 2 }; });
+        const r = document.querySelector(".edge-mark .near-dot").getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+        return [[12, 0], [0, -12], [0, 12], [-12, 0]].map(([dx, dy]) => ({ x: x + dx, y: y + dy })).find((q) => document.elementFromPoint(q.x, q.y)?.closest("#map")) ?? null; });
+      must(点, "輪の押せる広さの中に、押しが地図に届く所が無い");
       await page.mouse.click(点.x, 点.y);
       const r = await page.evaluate(() => { const e = document.getElementById("edge"), q = e.getBoundingClientRect(), c = document.getElementById("card").getBoundingClientRect();
         return { 選: e.getAttribute("aria-current"), 線: getComputedStyle(document.getElementById("edgeText")).textDecorationLine, 中: q.top >= c.top - 1 && q.bottom <= c.bottom + 1 }; });

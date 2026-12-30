@@ -1511,11 +1511,20 @@
     const 板 = card.getBoundingClientRect(), r = 行.getBoundingClientRect();
     if (r.top < 板.top || r.bottom > 板.bottom) card.scrollTop += r.top - 板.top - Math.max(0, (板.height - r.height) / 2);
   }
+  const pressedMark = (e) => { const m = map.getBoundingClientRect(); return KonjakuTap.何を押したか({ x: e.clientX - m.left, y: e.clientY - m.top }, 見えている印()); };
+  // 出典の押せる広さは、見えている札より上へ広い。そこに見えている印を押したら、出典を開かず、印を押したことにする。
+  attrib.querySelector("summary").addEventListener("click", (e) => {
+    if (!e.detail || attrib.open || e.target.closest(".attrib__box")) return;   // detail 0 は、キーボードの押し
+    const mark = pressedMark(e);
+    if (!mark) return;
+    e.preventDefault();
+    if (mark.種類 === "stop") document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.closest(".near-mark"))?.closest(".near-mark").click();
+    else 印を選ぶ(mark);
+  });
   // 叩いた所を選ぶ。その所が「ここ」の印の下へ来る。
   function 叩く(e) {
     // 印の上は、行き先ではない。叩いても動かさない。
-    const m = map.getBoundingClientRect();
-    const 印 = KonjakuTap.何を押したか({ x: e.clientX - m.left, y: e.clientY - m.top }, 見えている印());
+    const m = map.getBoundingClientRect(), 印 = pressedMark(e);
     if (印) { 印を選ぶ(印); return; }
     止まった所から();
     const x = e.clientX - (m.left + m.width / 2), y = e.clientY - (m.top + aimY);
