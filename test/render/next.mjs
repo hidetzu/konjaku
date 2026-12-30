@@ -3989,33 +3989,6 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
   });
 }
 
-CASES.push({
-  // ⚠ **1 件も無いとき。**⚠ **空白にしない**（`CLAUDE.md` §4-1）。
-  //   ⚠ **「無い」だけを言わない。**⚠ **何をすれば並ぶかを言う。**
-  name: "/saved は、1 件も無いときに次にすることを言う",
-  path: "/saved", origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    await 待つ(page, () => document.getElementById("listEmpty").checkVisibility(), "空の案内");
-    const r = await page.evaluate(() => ({
-      行: document.querySelectorAll("#listItems li").length,
-      見出し: document.querySelector(".list__emptyH").textContent.trim(),
-      本文: document.querySelector(".list__emptyP").textContent.replace(/\s+/g, " ").trim(),
-      断り: document.getElementById("listNote").checkVisibility(),
-      戻る道: document.querySelector(".brand__name")?.getAttribute("href"),
-    }));
-    must(r.行 === 0, `1 件も無いはずなのに ${r.行} 行ある`);
-    must(/保存していません/.test(r.見出し), `見出しが違う: ${r.見出し}`);
-    // ⚠ **何をすれば並ぶか**（⚠ 保存の道と、⚠ 受け取る道の 2 つ）
-    must(/保存/.test(r.本文) && /並びます/.test(r.本文), `保存の道を言っていない: ${r.本文}`);
-    must(/合言葉/.test(r.本文), `別の端末から受け取る道を言っていない: ${r.本文}`);
-    // ⚠ **0 件のときに「どこにも送りません」を出さない**（⚠ 送るものが無い）
-    must(!r.断り, "1 件も無いのに「どこにも送りません」を出している");
-    must(r.戻る道 === "./", `アプリへ戻る道が無い: ${r.戻る道}`);
-    return `「${r.見出し}」／ ${r.本文.slice(0, 30)}…`;
-  },
-});
-
-
 // ---- 端末の外へ出すボタンは、押す前に、預かると言う ----
 //   ボタンと一緒に出て、一緒に消える。読み上げでも、ボタンの説明として届く。
 const 預かる字 = "押すと、保存した場所をこちらのサーバで預かります。";
@@ -4079,6 +4052,32 @@ for (const [名, 仕込む] of [
     const r = await 預かる行(page);
     must(!r.口 && !r.行 && r.字 === 預かる字, `ボタンが無いのに、行が出ている: ${JSON.stringify(r)}`);
     return "ボタンも行も出ない";
+  },
+});
+
+CASES.push({
+  // ⚠ **1 件も無いとき。**⚠ **空白にしない**（`CLAUDE.md` §4-1）。
+  //   ⚠ **「無い」だけを言わない。**⚠ **何をすれば並ぶかを言う。**
+  name: "/saved は、1 件も無いときに次にすることを言う",
+  path: "/saved", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    await 待つ(page, () => document.getElementById("listEmpty").checkVisibility(), "空の案内");
+    const r = await page.evaluate(() => ({
+      行: document.querySelectorAll("#listItems li").length,
+      見出し: document.querySelector(".list__emptyH").textContent.trim(),
+      本文: document.querySelector(".list__emptyP").textContent.replace(/\s+/g, " ").trim(),
+      断り: document.getElementById("listNote").checkVisibility(),
+      戻る道: document.querySelector(".brand__name")?.getAttribute("href"),
+    }));
+    must(r.行 === 0, `1 件も無いはずなのに ${r.行} 行ある`);
+    must(/保存していません/.test(r.見出し), `見出しが違う: ${r.見出し}`);
+    // ⚠ **何をすれば並ぶか**（⚠ 保存の道と、⚠ 受け取る道の 2 つ）
+    must(/保存/.test(r.本文) && /並びます/.test(r.本文), `保存の道を言っていない: ${r.本文}`);
+    must(/合言葉/.test(r.本文), `別の端末から受け取る道を言っていない: ${r.本文}`);
+    // ⚠ **0 件のときに「どこにも送りません」を出さない**（⚠ 送るものが無い）
+    must(!r.断り, "1 件も無いのに「どこにも送りません」を出している");
+    must(r.戻る道 === "./", `アプリへ戻る道が無い: ${r.戻る道}`);
+    return `「${r.見出し}」／ ${r.本文.slice(0, 30)}…`;
   },
 });
 
