@@ -34,3 +34,9 @@ test("絵の組をどう替えても、猶予を過ぎて 1 枚も届いてい�
 test("隠して取り直すのは、届かなかった絵だけ", () => {
   assert.deepEqual(Object.values(絵).map((e) => だめ(e)), [false, true, false]);
 });
+
+test("補足の無い年代では、かっこを付けない", () => {
+  const { photoNow } = 読み込む("answer.js").KonjakuAnswer;
+  assert.equal(photoNow({ label: "2007–" }), "空中写真 2007–");
+  assert.equal(photoNow({ label: "1974–78", sub: "カラー" }), "空中写真 1974–78（カラー）");
+});
