@@ -6438,6 +6438,37 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
           return `節は出ない ／ 判定は飛ぶ（${v}）`;
         },
       });
+      // 同じ土地で、足元のほかの 8 枚を読めないとき。境目が在るかどうかは分からないので、
+      //   「見えない」（読んだ範囲に無い）には数えない。
+      CASES.push({
+        name: "まわりのタイルを読めなかったときは、「見えない」でなく「読めなかった」と数える",
+        path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+        async setup(page) {
+          送った2.length = 0;
+          await 計測を捕まえる(page, 送った2);
+          const c = 一色("氾濫平野・海岸平野"), 足元 = new Set();
+          await page.route("**/experimental_landformclassification1/**", (route) => {
+            // はじめに頼まれるのが足元のタイル（点の判定）。ほかは 500 を返す。
+            const u = route.request().url();
+            if (!足元.size) 足元.add(u);
+            return 足元.has(u) ? route.fulfill({ status: 200, contentType: "application/json",
+              body: JSON.stringify({ type: "FeatureCollection", features: [{
+                type: "Feature", properties: { code: c },
+                geometry: { type: "Polygon", coordinates: [[[139.6, 35.9], [139.9, 35.9], [139.9, 36.1], [139.6, 36.1], [139.6, 35.9]]] } }] }) })
+              : route.fulfill({ status: 500, body: "" });
+          });
+        },
+        async check(page) {
+          for (let i = 0; i < 50 && !送った2.some((b) => b?.event_type === "border_judged"); i++) await page.waitForTimeout(200);
+          const r = await page.evaluate(() => ({ 隠れ: !!document.getElementById("borderSec")?.hidden,
+            区分: (document.getElementById("term")?.textContent ?? "").trim() }));
+          must(r.区分.includes("氾濫平野・海岸平野"), `足元の区分が読めていない: 「${r.区分}」`);
+          must(r.隠れ, "読めていないのに、節が出ている");
+          const v = 送った2.filter((b) => b?.event_type === "border_judged").map((b) => b.metadata?.border);
+          must(v.join() === "読めなかった", `数えた判定: ${v.join() || "なし"}`);
+          return `足元は読めた（${r.区分}）／ 判定は ${v[0]}`;
+        },
+      });
     }
     CASES.push({
       name: "見えている範囲に別の区分が無いとき、⚠ 節ごと出さない",
