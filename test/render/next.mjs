@@ -7566,7 +7566,10 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
           const 行 = [...document.querySelectorAll("#nearItems .near__item")].filter((e) => /との境目/.test(e.textContent));
           return { 数: 行.length, 名: 行[0].querySelector(".near__name").textContent, 距離: 行[0].querySelector(".near__line").textContent,
             断り: document.getElementById("borderNote").textContent, 出典: document.getElementById("nearFrom").textContent,
-            押せる: document.querySelectorAll("#near a, #near button, #near input").length,
+            // 出典の札は、地理院タイルの利用の条件なので、ちょうど 1 つ在る。押せるものは、それだけ
+            creditLinks: document.querySelectorAll('#nearMap > a.frame__cite[href="https://maps.gsi.go.jp/development/ichiran.html"]').length,
+            otherControls: [...document.querySelectorAll("#near a, #near button, #near input")]
+              .filter((e) => !e.matches('#nearMap > a.frame__cite[href="https://maps.gsi.go.jp/development/ichiran.html"]')).length,
             地図の番号: [...document.querySelectorAll("#nearMap .near__no")].map((e) => e.textContent).join(),
             一覧の番号: [...document.querySelectorAll("#nearItems .near__no")].map((e) => e.textContent).join(),
             横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth };
@@ -7575,7 +7578,8 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
         const W = await page.evaluate((東) => ({ 断り: KonjakuAnswer.BORDER.断り, 名: KonjakuAnswer.BORDER.名(東) }), 東の名);
         // ⚠ **ガードレール**（2026-09-05。Owner 判断）: 1 地点だけ・押せない
         must(r.数 === 1, `境目が ${r.数} 個ある（⚠ 1 地点だけ）`);
-        must(r.押せる === 0, `押せるものが ${r.押せる} 個ある（⚠ ここは行き先ではない）`);
+        must(r.creditLinks === 1, `出典のリンクが ${r.creditLinks} 個ある（1 個のはず）`);
+        must(r.otherControls === 0, `出典のほかに、押せるものが ${r.otherControls} 個ある（ここは行き先ではない）`);
         must(r.名 === W.名, `どことの境目かが違う: 「${r.名}」`);
         // ⚠ **距離と方角は出す。**⚠ **所要時間は出さない**（⚠ 実測していない）
         must(/^東へ \d+m$/.test(r.距離), `距離と方角の形が違う: 「${r.距離}」`);
