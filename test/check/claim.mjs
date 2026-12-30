@@ -129,9 +129,11 @@ head("名乗り");
   }
   const 道 = (await 読む("public/take.html")).split(`「${入口}」の「${名}」`).length - 1;
   if (道 !== 2) 欠け.push(`/take に、入口からの道が ${道} か所（2 か所のはず）`);
-  // 「5 分だけ」は、サーバの既定と同じ
-  const 秒 = Number(/ttlSec:\s*(\d+)/.exec(await 読む("handoff.js"))?.[1]);
-  if (!読めた("合言葉とは").toString().includes(`${秒 / 60} 分だけ`)) 欠け.push(`使える時間が、サーバの ${秒} 秒と合わない`);
+  // 「5 分だけ」は、サーバの既定とも、本番の設定（既定に勝つ。書いていなければ既定のまま）とも同じ
+  const 既定 = /ttlSec:\s*(\d+)/.exec(await 読む("handoff.js"))?.[1], とは = 読めた("合言葉とは").toString();
+  const 本番 = /^\s*"HANDOFF_TTL_SEC":\s*"?([^",\s]*)/m.exec(await 読む("wrangler.jsonc"))?.[1] ?? 既定;
+  for (const [元, 秒] of [["handoff.js の既定", 既定], ["wrangler.jsonc の HANDOFF_TTL_SEC", 本番]])
+    if (/(\d+) 分だけ/.exec(とは)?.[1] !== String(Number(秒) / 60)) 欠け.push(`使える時間が、${元}（${秒} 秒）と合わない`);
   欠け.length ? bad(`別の端末へ渡すボタンの名前がそろっていない: ${欠け.join(" ／ ")}`)
     : ok(`別の端末へ渡すボタンの名前は、案内している所でも同じ字（${名}）`);
 }

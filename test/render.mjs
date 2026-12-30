@@ -24,6 +24,13 @@ import { createShelf } from "./render/shelf.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 
+// 知らない引数なら、流さずに止まる。黙って無視すると、--help や打ち間違いで全件が流れる
+const 知らない = process.argv.slice(2).filter((a) => a !== "--count" && !/^--(suite|only|group|shard)=./.test(a));
+if (知らない.length) {
+  console.log(`\x1b[31m知らない引数: ${知らない.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --group=core か search ／ --shard=1/2 ／ --count）\x1b[0m`);
+  process.exit(1);
+}
+
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
 const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...BASEMAP_CASES];
 const SUITES = { next: NEXT_CASES };

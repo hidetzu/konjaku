@@ -31,6 +31,13 @@ import { join } from "node:path";
 import { ROOT, ok, bad, warn, head, tally, makeReport, dropComment, dropCommentOrHash,
          seen, torn, LINE_COMMENT, HEAD_COMMENT, walkFiles, TELEMETRY_DIR_NAME } from "./check/lib.mjs";
 
+// 知らない引数なら、流さずに止まる。黙って無視すると、打ち間違えた --links が「見た」ことになる
+const 知らない = process.argv.slice(2).filter((a) => !/^--links(-new(=.*)?)?$/.test(a));
+if (知らない.length) {
+  console.log(`\x1b[31m知らない引数: ${知らない.join(" ")}（使えるのは --links ／ --links-new ／ --links-new=比べる枝）\x1b[0m`);
+  process.exit(1);
+}
+
 // ⚠ **出した節の一覧**（2026-08-24。hidetzu/konjaku#232）。
 //   ⚠ **順番はここで決める。**⚠ **`readdir` の順に任せない**
 //     （⚠ 節の並びは、⚠ そのまま判定の字の並びになる）。
