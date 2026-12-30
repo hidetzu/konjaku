@@ -185,6 +185,12 @@
       線: 在る.filter(線か).map(([名]) => 名) };
   };
 
+  // 写真の残っている年代。読めて、この点が白紙でないもの。古い順のまま。f は photos の返り。
+  //   地図の帯も、読み物の見出しと絵も、これで数える。
+  const 残る年代 = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state === "ok" && !e.blank);
+  // 読めなかった年代。「無い」（absent）は入れない。
+  const 読めない年代 = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state !== "ok" && e.state !== "absent");
+
   g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, terrain, meijiPoint, meijiAnswer,
-                    明治期の答え, elevation, photos, meijiArea, 一帯の割合 };
+                    明治期の答え, elevation, photos, meijiArea, 一帯の割合, 残る年代, 読めない年代 };
 })(typeof window === "undefined" ? globalThis : window);

@@ -18,6 +18,7 @@ const src = 読む("modes.js"), VERIFY = 読む("verify.js");
 
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、ここか下の呼び出しで落ちる。
 const 器 = createContext({});
+runInContext(読む("land.js"), 器);   // 残っている年代の数え方
 runInContext(src, 器);
 const M = 器.KonjakuModes;
 

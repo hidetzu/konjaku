@@ -50,8 +50,8 @@
   const 写真を見分ける = (v) => {
     if (v === undefined) return { state: PENDING, eras: [], unread: 0 };
     const 全部 = Array.isArray(v?.eras) ? v.eras : [];
-    const eras = 全部.filter((e) => e.state === OK && !e.blank);
-    const unread = 全部.filter((e) => e.state !== OK && e.state !== ABSENT).length;
+    const eras = g.KonjakuLand.残る年代(v);
+    const unread = g.KonjakuLand.読めない年代(v).length;
     const state = eras.length ? OK : unread || !全部.length ? UNREACHABLE : ABSENT;
     return { state, eras, unread };
   };

@@ -291,8 +291,7 @@
     photoLayer.el.hidden = !era;
     下地.字.hidden = !!era;   // いまの地名を、昔の写真に重ねない
     if (!era) { KonjakuBasemap.空にする(photoLayer); 出典を言う(); return; }
-    // `${配信元}/${年代の id}/${z}/${x}/${y}.${拡張子}` の、末尾 3 段を落とすと配信元になる
-    const base = era.tile.replace(/\/\d+\/\d+\/\d+\.\w+$/, ""), 拡張子 = era.ext;
+    const base = Konjaku.タイルの元(era.tile), 拡張子 = era.ext;
     KonjakuBasemap.敷く(photoLayer, { left, top, w, h, z: Z },
       { 印: era.id, url: (z, x, y) => `${base}/${z}/${x}/${y}.${拡張子}`, 変わった: 届いた });
     届いた();

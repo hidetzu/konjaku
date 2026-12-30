@@ -686,8 +686,11 @@
       note: found.length ? null : KonjakuWords.写真({ 残る: 0, 読めず: 0 }).見出し };
   }
 
+  // 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
+  const タイルの元 = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
+
   global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify, isWatery,
     landform, landformTiles, border, meiji, swaleArea, swaleImage, elevation, photos,
-    swaleLegend,
+    swaleLegend, タイルの元,
     STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };
 })(window);
