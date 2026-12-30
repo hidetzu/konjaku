@@ -7848,7 +7848,7 @@ CASES.push({
     let 塗り = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) 塗り++;
     return { 隠れ: n.hidden, 字: n.textContent, 全部: globalThis.__字, 塗り,
       凡例: document.getElementById("legend").checkVisibility(),
-      失敗: KonjakuWords.photoSay({ kind: "fail" }).body, まだ: KonjakuWords.photoSay({ kind: "late" }).body };
+      失敗: KonjakuWords.photoSay("fail"), まだ: KonjakuWords.photoSay("late") };
   });
   const 字を待つ = (page, 語, label) => page.waitForFunction(
     (w) => { const n = document.getElementById("eraNote"); return !n.hidden && n.textContent.includes(w); },

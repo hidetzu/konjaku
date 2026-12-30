@@ -17,13 +17,6 @@
 
 import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
-// ⚠ **一覧行のタグの字は public/words.js が持つ。**⚠ **ここに書き写さない。**
-//   ⚠ 2026-08-20 に踏んだ: この検査が「根拠あり」を直接書いていて、
-//     ⚠ **字を言い直したら、製品ではなく検査のほうが落ちた**（掟: 同じ問いに答える実装を2つ持たない）。
-await import(new URL("../../public/words.js", import.meta.url).href);
-export const WORDS = globalThis.KonjakuWords;
-if (!WORDS) throw new Error("public/words.js を読み込めない（一覧行のタグを確かめられない）");
-
 // ⚠ **ポートは env で変えられるようにする**（2026-08-22）。
 //   ⚠ 同じ機械で別のワークツリーが実描画を回していると、⚠ **8099 を先に取られる。**
 //   ⚠ そのとき serve.js は EADDRINUSE で死ぬが、⚠ **stdio を捨てているので気づけない。**
@@ -90,12 +83,6 @@ export const openGroups = async (page) => {
     await h.click();
     await page.waitForTimeout(150);
   }
-};
-export const suggestionsOf = async (page) => {
-  await openGroups(page);
-  return page.$$eval("#list .it.why", (els) => els
-    .map((e) => ({ label: e.querySelector("b")?.textContent ?? "",
-                   href: e.getAttribute("href") ?? "" })));
 };
 // 一覧を上から [組, 見出し] で読む。
 // ⚠ **2026-08-21 に、行ごとのタグをやめて組の見出しにした。**
@@ -205,18 +192,6 @@ export async function waitStrip(page, timeout = 30000) {
 // 通信が落ちただけの土地に「整備対象外」「データが無い」「残っていない」と書いていた。
 // しかも根拠UI（参照タイル・読んだ画素）付きで。人の目に頼らず、ここで落とす。
 export const LIES = ["整備対象外", "データが無い", "記録がありません", "残っていない", "データなし"];
-// 成り立ちの1文が出ていること。
-// ⚠ **字を書き写さない**（2026-08-20。hidetzu/konjaku#122）。
-//   ⚠ ここには文言そのものが直書きしてあった。⚠ **コメント自身が
-//     「守っている意図は区分名を含む1文が出ていること。文言そのものではない」と
-//     書いていたのに、正規表現は文言そのものだった。**
-//   ⚠ 言い回しを ADR 0030 へ揃えた瞬間、⚠ **製品ではなく検査が落ちた**（これで 4 回目）。
-// ⚠ **主語は words.js の 1 か所から取る。**⚠ 区分名は土地ごとに変わるので、
-//   ⚠ **「主語＋何か」が出ていること**だけを見る（それがこの検査の主張）。
-export const RE_ESC = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-export const G1_MARK = "@@";
-export const G1_HEAD = WORDS.ground1Lines(G1_MARK, null)[0].split(G1_MARK)[0];
-export const VERDICT_SENTENCE = new RegExp(RE_ESC(G1_HEAD) + "\\S+");
 export const GSI_ROUTE = "**://*.gsi.go.jp/**";
 // 写真タイルだけを落とす。低湿地（swale）・標高・建物は生かしたまま、
 // 「地表のラスタだけが1枚も届いていない」状態を作るための経路。

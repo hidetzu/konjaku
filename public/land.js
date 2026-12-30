@@ -203,19 +203,6 @@
       線: 在る.filter(線か).map(([名]) => 名) };
   };
 
-  // 検査用。⚠ **画面からは呼ばない**
-  const forget = (lon, lat) => {
-    const s = store();
-    if (!s) return;
-    try {
-      if (lon === undefined) {
-        for (const kk of Object.keys(s).filter((n) => n.startsWith(PREFIX))) s.removeItem(kk);
-      } else {
-        s.removeItem(PREFIX + key(lon, lat));
-      }
-    } catch { /* 消せないだけ */ }
-  };
-
   g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, terrain, meijiPoint, meijiAnswer,
-                    明治期の答え, elevation, photos, meijiArea, 一帯の割合, facts, forget };
+                    明治期の答え, elevation, photos, meijiArea, 一帯の割合, facts };
 })(typeof window === "undefined" ? globalThis : window);

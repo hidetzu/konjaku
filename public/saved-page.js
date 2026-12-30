@@ -178,11 +178,6 @@
     const s = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
     return S.bytes2b64(new Uint8Array(await new Response(s).arrayBuffer()));
   };
-  const 解凍 = async (text) => {
-    const s = new Blob([S.b642bytes(text)]).stream()
-      .pipeThrough(new DecompressionStream("gzip"));
-    return await new Response(s).text();
-  };
 
   // 受け取るのは /take（2026-08-30）。地図の上では受けない。
   //   前は location.pathname に戻していたので、トップで受けていた。
