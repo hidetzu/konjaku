@@ -2891,7 +2891,7 @@ CASES.push({
 //   ⚠ **突き合わせるのではなく、⚠ 1 つにした。**
 // ⚠ **これで確かめられるのは「画面と口が噛み合っている」まで。**
 //   ⚠ **本物の D1 と話せるかは、⚠ 出したあとにしか分からない**（`CLAUDE.md` §1）。
-const 合言葉の口 = async (page, opts = {}) => {
+export const 合言葉の口 = async (page, opts = {}) => {
   const W = { default: WORKER_NEXT };
   const db = fakeDb();
   const env = { DB: db, ...(opts.env ?? {}) };
