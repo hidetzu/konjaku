@@ -132,18 +132,6 @@
     開く(p);
   });
 
-  // 読み物の中の目次。履歴を増やさずに飛ぶ（増やすと、「戻る」が画面を戻さなくなる）。
-  reader.addEventListener("click", (e) => {
-    const a = e.target.closest('a[href^="#"]');
-    if (!a) return;
-    const 節 = reader.querySelector(a.getAttribute("href"));
-    if (!節) return;
-    e.preventDefault();
-    節.tabIndex = -1;
-    節.focus({ preventScroll: true });
-    節.scrollIntoView();
-  });
-
   // ---- 一覧と幅に合わせる ----
   //   はじめは、前に読んでいた場所。無ければ、いちばん上の 1 件。
   //   一覧から消えた場所を読んでいる途中なら、読み物は取り上げない。

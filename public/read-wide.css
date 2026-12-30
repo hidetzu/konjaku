@@ -31,17 +31,9 @@
 
   .reader:not([hidden]){display:block; min-width:0}
   .reader__doc{
-    max-width:var(--read); margin:0 auto;
+    max-width:var(--read-wide); margin:0 auto;
     padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) 1.5rem 4rem;
   }
-  .reader__doc .sec{scroll-margin-top:var(--gap-block)}
-  .reader__doc .sec:focus{outline:none}
-  /* 目次は答えの下に置く。左に一覧があるので、右へ 3 列目を作らない。 */
-  .reader__doc .toc:not([hidden]){
-    position:static; width:auto; max-height:none; margin:var(--gap-block) 0 0;
-  }
-  .reader__doc .toc__l:not([hidden]){flex-direction:row; gap:var(--gap-sub) var(--gap-row)}
-
   .reader__miss{
     max-width:var(--read); margin:0 auto; color:var(--ink);
     padding:calc(2.75rem + env(safe-area-inset-top) + 2rem) 1.5rem;
