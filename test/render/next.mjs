@@ -5972,6 +5972,56 @@ CASES.push({
 });
 
 CASES.push({
+  // 前は、2 本目が地図の部品に乗ると、地図が 2 本目に気づかず、1 本目に引かれて場所が動いた。
+  name: "2 本の指の片方が、地図に重なる部品に乗っても、地点は動かない",
+  path: "/?ll=35.672062,139.799647", origin: NEXT_BASE, viewport: { width: 390, height: 664 }, hasTouch: true,
+  async check(page) {
+    await waitAnswer(page);
+    const 指 = await 指を作る(page), 動いた = [], 見た = [];
+    const 倍率 = await page.context().newCDPSession(page);
+    const 番号を出す = async () => {
+      await page.locator('#modes [data-mode="near"]').click();
+      await 待つ(page, () => [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility()), "散歩道の番号");
+    };
+    for (const [名, sel] of [["右上の部品", "#corner .attrib"], ["答えの板", "#card"], ["下の帯", '#modes [data-mode="land"]'], ["検索欄", "#q"], ["散歩道の番号", ".near-mark"]]) {
+      if (sel === ".near-mark") await 番号を出す();
+      // 部品の中の、いちばん上に出ている 1 点と、指を動かしても部品に掛からない地図の 1 点
+      const 点 = await page.evaluate((sel) => {
+        for (const e of document.querySelectorAll(sel)) {
+          const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+          if (!e.checkVisibility() || !document.elementFromPoint(x, y)?.closest(sel)) continue;
+          for (let my = 60; my < innerHeight; my += 10) for (let mx = 60; mx < innerWidth - 20; mx += 10)
+            // まわりも地図の所だけ。ブラウザは、指の当たりを近くのボタンへ寄せる
+            if ([-40, 0, 30].every((dx) => [-30, 0, 30].every((dy) => { const t = document.elementFromPoint(mx + dx, my + dy); return t?.closest("#map") && !t.closest("button"); }))) return [[mx, my], [x, y]];
+        }
+        return null;
+      }, sel);
+      must(点, `${名}: 指を置く所が見つからない（この検査が何も見ていない）`);
+      const [地図, 部品] = 点;
+      for (const [順, 一, 二, 動く, 幅] of [["地図が先", 地図, 部品, 0, 5], ["部品が先", 部品, 地図, 1, 5], ["地図が先、触れて離すだけ", 地図, 部品, 0, 0]]) {
+        const 初め = await 答えが追いつく(page), 答 = await 答えの場所(page);
+        const 置く = (i) => [一, 二].map(([x, y], k) => (k === 動く ? [x - i * 幅, y] : [x, y]));
+        await page.evaluate(() => { window.当たり = []; addEventListener("pointerdown", (e) => 当たり.push(e.target), { capture: true, signal: (window.やめる = new AbortController()).signal }); });
+        await 指.送る("touchStart", [一]); await 指.送る("touchStart", 置く(0));
+        must(await page.evaluate(([sel, 部]) => { やめる.abort(); return 当たり.length === 2 && 当たり[部].closest(sel) && 当たり[1 - 部].closest("#map") && !当たり[1 - 部].closest("button"); }, [sel, 1 - 動く]),
+          `${名}（${順}）: 指が、地図と部品に 1 本ずつ乗っていない（この検査が何も見ていない）`);
+        for (let i = 1; i <= 8; i++) { await 指.送る("touchMove", 置く(i)); await page.waitForTimeout(16); }
+        if (!幅) await 指.送る("touchEnd", [一]);   // 部品の指から先に離す
+        await 指.送る("touchEnd", []); await page.waitForTimeout(150);
+        const 後 = await 印の下(page), 答後 = await 答えの場所(page), ずれ = Math.hypot(後.px - 初め.px, 後.py - 初め.py);
+        if (ずれ >= 1 || !同じ所(答, 答後)) 動いた.push(`${名}（${順}）で ${ずれ.toFixed(0)}px`);
+        見た.push(await page.evaluate(() => `${document.getElementById("app").dataset.mode}/${visualViewport.scale.toFixed(1)}`));
+        // 広がったままだと、次に指を置く所がずれる
+        await 倍率.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+        await 待つ(page, () => visualViewport.scale === 1, "倍率が戻る");
+      }
+    }
+    must(!動いた.length, `2 本の指で触れただけで、地点が動いた: ${動いた.join(" ／ ")}`);
+    return `部品 5 つ × 触れ方 3 通り ${見た.join(" ")}`;
+  },
+});
+
+CASES.push({
   // ⚠ **見るのは「選択が無い」こと。**⚠ 青くなっていたのは、⚠ 地図の上の物が字として選ばれていたから。
   name: "マウスで地図を引いても、⚠ 地図が青くならない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
