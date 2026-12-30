@@ -143,7 +143,7 @@ for (const before of [true, false])
   must((await 席(page)).includes("near"), `開いたとき、「近く」の席が消えた: ${await 席(page)}`);
   await 近くへ(page); await passTime(page, 500);
   const r = await 見る(page);
-  must(r.見 === "near" && r.頭 === noMonument && !r.一行 && !r.口, `押したあとの字が違う: ${JSON.stringify(r)}`);
+  must(r.見 === "near" && r.頭 === noMonument && !r.一行 && !r.口 && !r.状.length, `押したあとの字が違う: ${JSON.stringify(r)}`);
   return r.頭;
 }, { setup: async (page) => { await watchTime(page); await emptyMountain(page); } });
 

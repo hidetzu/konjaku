@@ -98,7 +98,8 @@ const 前の字 = {
       const 字 = v.知らせ.join("\n");
       // 境目が分からない所では、分かっている碑のことだけを言う。境目には触れない
       const onlyNoMonument = 碑の === "absent" && 境の === "unknown";
-      if (字.includes(noMonument) !== onlyNoMonument) 違い.push(`${名}: 碑だけが無いことの言い方が違う: ${字}`);
+      // 言うのは答えの段で 1 回だけ。一覧では繰り返さない
+      if ((v.ひとこと === noMonument) !== onlyNoMonument || 字.includes(noMonument)) 違い.push(`${名}: 碑だけが無いことの言い方が違う: ${v.ひとこと} ／ ${字}`);
       if (/ありません/.test(JSON.stringify(v).replaceAll(noMonument, ""))) 違い.push(`${名}: 「無い」と言っている: ${JSON.stringify(v)}`);
       if (境の === "unknown" && /境目/.test(JSON.stringify(v))) 違い.push(`${名}: 分からない境目のことを言っている: ${JSON.stringify(v)}`);
       if (字.includes("災害の碑を、うまく読み込めませんでした") !== (碑の === "unreachable")) 違い.push(`${名}: 碑を読めないことを言っていない`);
@@ -108,7 +109,7 @@ const 前の字 = {
       if (v.項目.length !== (碑の === "ok") + (境の === "ok")) 違い.push(`${名}: 項目が ${v.項目.length} 件`);
       if (v.断り.join("｜") !== (前の字[`${碑の === "ok"} ${境の === "ok"}`])) 違い.push(`${名}: 一覧の前の字: ${v.断り.join("｜")}`);
       if (v.注 !== (碑の === "ok" ? "500m以内の碑を、近い順に 3 つまで" : null)) 違い.push(`${名}: 一覧の下の字: ${v.注}`);
-      if (!!v.ひとこと !== !!v.項目.length) 違い.push(`${名}: ひとことの有無が違う`);
+      if (!!v.ひとこと !== (!!v.項目.length || onlyNoMonument)) 違い.push(`${名}: ひとことの有無が違う`);
       if (v.出典.some((t) => t.includes("自然災害伝承碑")) !== (碑の === "ok" || onlyNoMonument)) 違い.push(`${名}: 碑の出典の有無が違う`);
       if (境の === "ok" && !v.出典.includes(A.BORDER.出典)) 違い.push(`${名}: 境目の出典が無い`);
     }
@@ -231,7 +232,7 @@ const 前の字 = {
   // 軽井沢のように 9 枚とも配られていない所。読めない 1 枚が混ざれば「読めない」。もう一度調べて読めたら、その答えに替わる
   const none = await openBorder(() => 404)();
   const ask = openBorder((n) => (n === 9 ? 500 : n < 9 ? 404 : 200)), mixed = await ask(), again = await ask();
-  const words = [none, mixed, again].map((r) => W.合わせる(r, { state: "absent" })).map((v) => `${v?.知らせ.join()}${v?.調べ直す ? "［調べ直す］" : ""}`);
+  const words = [none, mixed, again].map((r) => W.合わせる(r, { state: "absent" })).map((v) => `${v?.頭}${v?.調べ直す ? "［調べ直す］" : ""}`);
   words.join("｜") === [noMonument, "土地の境目を、うまく読み込めませんでした［調べ直す］", noMonument].join("｜")
     ? ok("詳しい地形の地図が配られていない土地では碑のことだけを言い、1 枚でも読めなければ「読めない」と言って調べ直せる")
     : bad(`地図が無い・混ざる・調べ直した の字: ${words.join("｜")}`);

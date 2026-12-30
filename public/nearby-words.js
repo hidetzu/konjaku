@@ -52,13 +52,13 @@
     const 知らせ = [];
     if (碑 === N.PENDING || 境 === N.PENDING) 知らせ.push(読んでいる);
     if (碑 === N.UNREACHABLE) 知らせ.push(碑を読めない);
-    // 境目が分からない土地では、分かっている碑のことだけを言う。境目には触れない
+    // 境目が分からない土地では、分かっている碑のことだけを、答えの段で言う。境目には触れない
     const saysNoMonument = r.state === N.UNKNOWN;
-    if (saysNoMonument) 知らせ.push(A.MONUMENT.無い(N.碑の範囲.radiusM));
     if (境 === N.UNREACHABLE) 知らせ.push(A.BORDER.読めない);
     return {
       見出し: W.見出し,
-      ひとこと: 列.length ? (N.言い切れる(r) ? W.いちばん : W.読めた中で)[列[0].kind]({ 方角: 列[0].元.方角, m: 列[0].m }) : null,
+      ひとこと: 列.length ? (N.言い切れる(r) ? W.いちばん : W.読めた中で)[列[0].kind]({ 方角: 列[0].元.方角, m: 列[0].m })
+        : saysNoMonument ? A.MONUMENT.無い(N.碑の範囲.radiusM) : null,
       断り: 碑 === N.OK ? [A.MONUMENT_NOTE] : [],
       項目,
       注: 碑 === N.OK ? W.出し方({ 範囲m: N.碑の範囲.radiusM, 数: N.碑の範囲.limit }) : null,
