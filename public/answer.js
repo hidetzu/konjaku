@@ -477,6 +477,7 @@
   //   ⚠ **9m でも 283m でも嘘にならない言い方にする**（2026-09-05。Owner 判断）。
   //
   // ⚠ **ここは Display。** 距離と方角の数は Domain（border.js）が出す。ここは字だけ。
+  //   距離はメートル、方角は番号で受け取る。「すぐそば」の文と、数で言う文は、別々に 1 文ずつ持つ。
   const BORDER = {
     // ⚠ **「地面」とも「土地が変わる」とも言わない**（2026-09-05。Owner 指摘）。
     //   ⚠ 向こうが「水部」のことがある（実測: 春日部 20m 北東・豊洲 140m 北）。
@@ -484,7 +485,7 @@
     //   ⚠ 「変わる」ではなく「境目がある」と言う。散歩中の画面（/）と同じ形にそろえた。
     // ⚠ **「確かめられる」までにする。** 何が見えるかは言えない（現地を見ていない）。
     文: (from, to) => `${from}と${to}の境目です`,
-    的: (方角, m) => 近すぎる(m) ? すぐそば : `${方角}へ ${距離の字(m)}`,
+    的: ({ 方角, m }) => 近すぎる(m) ? すぐそば : `${方角の名[方角]}へ ${距離の数(m)}`,
     // 読み物の「近くにあるもの」で、番号のとなりに出す短い名。
     名: (to) => `${to}との境目`,
     読めない: "土地の境目を、うまく読み込めませんでした",
@@ -496,7 +497,9 @@
     //   ⚠ **水部は土地ではない。**⚠ **日本語として矛盾していた。**
     //   ⚠ **見出しから「地面」を外したのと同じ問題が、⚠ 文の中に残っていた。**
     //   ⚠ **「変わる」ではなく「境目がある」と言う。**⚠ **主語を土地にしない。**
-    一行: (方角, m, to) => `${BORDER.的(方角, m)}に、${to}との境目があります`,
+    一行: ({ 方角, m, 区分 }) => 近すぎる(m)
+      ? `すぐそばに、${区分}との境目があります`
+      : `${方角の名[方角]}へ ${距離の数(m)}に、${区分}との境目があります`,
     // ⚠ **地図の上の区分の境目**であって、現地の見た目の境目ではない。
     //   ⚠ ここを落とすと「行けば何か見える」と読まれる。
     断り: "地図の上で区分が変わる場所です。現地の見た目が変わるとは限りません。",
@@ -508,13 +511,21 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const すぐそば = "すぐそば";
   const 近すぎる = (m) => m < 5;
-  const 距離の字 = (m) => 近すぎる(m) ? すぐそば : m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
+  //   文に入れるのは 距離の数。距離の字 は、それだけで出すとき。「すぐそば」を文に差し込まない（分けて 1 文ずつ持つ）。
+  //   995m からは、丸めると 1000m になるので「1.0km」。
+  const 距離の数 = (m) => m >= 995 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
+  // 「○以内」の範囲は、測った距離ではなく、こちらで決めた数。ちょうどの km なら「5km」と言い、「5.0km」と言わない。
+  const 範囲の数 = (m) => m >= 1000 && m % 1000 === 0 ? `${m / 1000}km` : 距離の数(m);
+  const 距離の字 = (m) => 近すぎる(m) ? すぐそば : 距離の数(m);
+  // 並びは border.js の 方角 が返す番号
+  const 方角の名 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
 
   // 災害の碑を出すとき、必ず添える断り。地図の「近く」と読み物が、同じ字を使う。
   const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限りません。";
   // 碑の、ほかの字。これも地図の「近く」と読み物が使う。
   const MONUMENT = {
-    ここから: (m) => 近すぎる(m) ? すぐそば : `ここから ${距離の字(m)}`,
+    ここから: (m) => 近すぎる(m) ? すぐそば : `ここから ${距離の数(m)}`,
+    無い: (範囲m) => `${範囲の数(範囲m)}以内に、この資料の碑はありません`,
     建てた年: (年) => `碑が建てられたのは ${年} 年`,
     // 碑の説明の行。災害の名と、碑の建立年（災害の年ではない。混同させない）。後 は、災害の名に続ける字。
     //   災害の名の <br> は改行の印。消すと 2 つの文がつながるので、空白にする。
@@ -523,6 +534,6 @@
     出典: "出典 国土地理院「自然災害伝承碑」",
   };
 
-  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, すぐそば, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

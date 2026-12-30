@@ -889,7 +889,7 @@
     if (!r?.ok || !r.value || !r.from) return;
     境目の点 = Array.isArray(r.点) ? r.点 : null;
     // 字は answer.js が持つ。ここでは何を渡すかだけ決める。
-    edgeText.textContent = KonjakuAnswer.BORDER.一行(r.方角, r.m, r.value);
+    edgeText.textContent = KonjakuAnswer.BORDER.一行({ 方角: r.方角, m: r.m, 区分: r.value });
     edgeEl.hidden = false;
     境目を置き直す();
     if (!輪) 近く.輪を読む(edgeMark).then((v) => { 輪 = v; 境目を置き直す(); }, () => {});

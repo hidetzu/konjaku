@@ -7,7 +7,7 @@ import { 読み込む } from "./lib.mjs";
 const { KonjakuGeo } = 読み込む("geo.js");
 const { 境目, 方角 } = 読み込む("border.js", { KonjakuGeo }).KonjakuBorder;
 const { 見分ける, 並べる } = 読み込む("near.js").KonjakuNear;
-const { BORDER } = 読み込む("answer.js").KonjakuAnswer;
+const { BORDER, 方角の名 } = 読み込む("answer.js").KonjakuAnswer;
 
 const 名 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
 const 緯度 = 35.67, 経度 = 139.8, 度m = 6378137 * Math.PI / 180, 縮み = Math.cos(緯度 * Math.PI / 180);
@@ -25,7 +25,7 @@ test("境目の 8 方角の字と、地図に置く印の場所が、同じ方�
   名.forEach((字, i) => {
     const r = 境目(面たち(i * 45), 経度, 緯度);
     assert.equal(r.state, "ok");
-    assert.equal(BORDER.的(r.方角, 10), `${字}へ 10m`);
+    assert.equal(BORDER.的({ 方角: r.方角, m: 10 }), `${字}へ 10m`);
     const [印] = 並べる(見分ける({ monument: { state: "ok", items: [] }, border: { ok: true, value: "B", from: "A", evidence: { unread: 0 }, ...r } }));
     const 印の向き = Math.atan2((印.点[0] - 経度) * 縮み, 印.点[1] - 緯度) * 180 / Math.PI;
     assert.ok(開き(印の向き, i * 45) < 1, `字は「${字}へ」なのに、印は ${印の向き.toFixed()} 度に在る`);
@@ -33,5 +33,5 @@ test("境目の 8 方角の字と、地図に置く印の場所が、同じ方�
 });
 
 test("方角の字は、どの向きでも 22.5 度より狂わない", () => {
-  for (let 度 = -360; 度 <= 720; 度++) assert.ok(開き(名.indexOf(方角(度)) * 45, 度) <= 22.5, `${度} 度を「${方角(度)}」と言う`);
+  for (let 度 = -360; 度 <= 720; 度++) assert.ok(開き(名.indexOf(方角の名[方角(度)]) * 45, 度) <= 22.5, `${度} 度を「${方角の名[方角(度)]}」と言う`);
 });
