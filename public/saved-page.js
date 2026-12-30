@@ -139,6 +139,7 @@
     $("listNote").hidden = !在る;
     // 1 件も無いうちは出さない（渡すものが無い）。出ている板も閉じる。
     crossDev.hidden = !在る;
+    $("crossDevNote").hidden = !在る;
     if (!在る) codeEl.hidden = true;
     // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
     //   読めなかったときは、別のことを言う（「無い」と言わない）。
