@@ -9187,12 +9187,21 @@ for (const [名, ll, 手] of [
     async setup(page) {
       // どの 1 枚も、左から 40〜43 画素だけが水面。春日部のこの地点は、左から 33 画素あたり
       const tilePng = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "rgb(147,200,254)"; g.fillRect(40, 0, 4, 256); return c.toDataURL("image/png").split(",")[1]; });
-      let n = 0;
-      await page.route(swaleか, (r) => hasGap && ++n === 3 ? r.abort() : r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: Buffer.from(tilePng, "base64") }));
+      // 切る 1 枚は、「ここ」の西どなり。どちらの幅でも映り、点の答えには使わない。地図は 2 度描かれることがあり、読めなかった 1 枚は読み直すので、何度でも切る
+      const [lat, lon] = KASUKABE.split("=")[1].split(",").map(Number), rad = lat * Math.PI / 180;
+      const west = `/swale/16/${Math.floor((lon + 180) / 360 * 65536) - 1}/${Math.floor((1 - Math.asinh(Math.tan(rad)) / Math.PI) * 32768)}.png`;
+      page.cutCount = 0;
+      await page.route(swaleか, (r) => hasGap && r.request().url().endsWith(west) ? (page.cutCount++, r.abort()) : r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: Buffer.from(tilePng, "base64") }));
     },
     async check(page) {
       await waitAnswer(page); await page.locator('#modes [data-mode="meiji"]').click();
       await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "明治期の凡例");
+      if (hasGap) {   // 描き直して、同じ 1 枚をもう一度読み損ねても、言わないまま
+        const before = page.cutCount;
+        await page.setViewportSize({ width: viewport.width, height: viewport.height - 6 });
+        await 数まで(page, () => page.cutCount, before + 1); await page.waitForTimeout(300);
+        must(before > 0 && page.cutCount > before, `同じ 1 枚を 2 度切れていない（この検査が何も見ていない）: ${before} → ${page.cutCount}`);
+      }
       const r = await page.evaluate((ll) => { const [lat, lon] = ll.split("=")[1].split(",").map(Number), x = KonjakuGeo.横(lon, 16) * 256 % 256, styleOf = (s) => getComputedStyle(document.querySelector(s));
         const eastPx = x < 40 ? 40.5 - x : 296.5 - x, westPx = x > 43 ? x - 43.5 : x + 212.5, isEast = eastPx < westPx, m = Math.min(eastPx, westPx) * KonjakuGeo.タイル幅m(lat, 16) / 256;
         return { expected: KonjakuAnswer.oldWaterLine({ 方角: isEast ? 2 : 6, m }), text: document.getElementById("sub").textContent, visible: document.getElementById("sub").checkVisibility(), missNote: !!document.querySelector(".legend__miss"),
