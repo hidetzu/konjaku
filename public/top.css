@@ -305,7 +305,10 @@ body{
    横に流していたときは 309px が画面の外にあり、3 名中 1 名が
    「7 個目があるのは、指で払って初めて分かった」と言った（2026-08-29）。
    幅を等分すると、年代が 7 つ（verify.js の ERAS）でちょうど 44px になる。
-   増えたときのために折り返しは許す。横には二度と流さない。 */
+   増えたときのために折り返しは許す。
+   狭い幅の「写真」だけは、1 本の帯を横に送る（下の「狭い幅の形」）。帯は下の段ぜんぶを使えず、
+   7 つが 44px で入らない端末があるため。7 つ目に気づかれなかった前の失敗を繰り返さないように、
+   端の札を必ず半分ほど見せ、選んだ年代を真ん中へ送る。 */
 .eras{
   /* grid にする。折り返しても列幅が揃う。
      flex-wrap だと、2 段目に 2 つしか無いとき、その 2 つが伸びて不格好だった
@@ -622,8 +625,7 @@ body{
 /* ---- 狭い幅の形 ----
    下の帯で見かたを替え、地図の見える広さを確保する。帯のすぐ上に、答えを 1 段だけ出す。
      data-tall  map 地図だけ（開いた直後） ／ hint 答えの段 ／ more くわしい説明まで
-     data-mode  map 地図 ／ land 成り立ち
-     data-era   空中写真を出しているあいだ
+     data-mode  map 地図 ／ land 成り立ち ／ meiji 明治期 ／ photo 写真
    どれも top.js が付ける。広い幅は、この節のどれも使わない。 */
 .pin,.panel__close,.say,.story,.near,.nearby,.head__open{display:none}
 .corner,.head{display:contents}
@@ -706,7 +708,7 @@ body{
   /* 説明の中身。 */
   .panel > :not(.head):not(.act),.act__deep,.fold{grid-column:1/-1; margin-left:var(--pad-md); margin-right:var(--pad-md)}
   [data-tall="hint"] .panel > :not(.head):not(.act),[data-tall="hint"] .act__deep,
-  [data-tall="hint"]:not([data-era]) .fold{display:none}
+  [data-tall="hint"]:not([data-mode="photo"]) .fold{display:none}
   .kick{margin-top:0; margin-bottom:0; padding-top:var(--gap-sub); border-top:1px solid var(--line)}
   .kick__l{flex:1}
   .panel__close{
@@ -729,8 +731,29 @@ body{
   .story h2{margin:0; font-size:var(--text-xs); line-height:1.5}
   .story p{margin:0 0 var(--gap-row); font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
   .story p span{display:block; font-size:var(--text-xs2); color:var(--ink-3)}
-  /* 写真を出しているあいだは、段だけのときも、何を出しているかと戻る口を残す。 */
-  [data-era][data-tall="hint"] .fold > :not(.era-note):not(.era-back){display:none}
+  [data-mode="map"] .fold > :not(.why),[data-mode="meiji"] .fold,[data-mode="meiji"] .edge{display:none}
+
+  /* 写真。段には、年代の帯と、出せないときの断りだけ。保存は右端に残る。土地の答えは「地図」に在る。 */
+  [data-mode="photo"] .panel{display:grid; grid-template-columns:minmax(0,1fr) minmax(calc(var(--tap) + var(--pad-md)),auto)}
+  [data-mode="photo"] :is(.kick,.edge,.act__deep,.why,.story,.eras__label,.era-back,.head__open){display:none}
+  [data-mode="photo"] .panel:has(.eras:not([hidden])) .head{display:none}
+  [data-mode="photo"] .fold{grid-area:1/1; margin:0; padding:var(--gap-row) var(--gap-row) var(--gap-row) var(--pad-md); min-width:0; border:0}
+  [data-mode="photo"] .panel:not(:has(.eras:not([hidden]))) .fold{display:none}
+  .eras{
+    display:flex; gap:0; margin:0; overflow-x:auto; scrollbar-width:none; position:relative;
+    width:max-content; max-width:100%; border:1px solid var(--line-strong); border-radius:.5rem;
+  }
+  .era{
+    flex:0 0 var(--era-w,var(--tap)); min-width:0; padding:0; border:0; border-radius:0;
+    background:var(--surface); color:var(--ink);
+  }
+  .era + .era{box-shadow:inset 1px 0 0 var(--line-strong)}
+  .era[aria-pressed="true"]{background:var(--action); color:var(--action-ink); text-decoration:underline; text-underline-offset:.2em}
+  .era[aria-pressed="true"] .era__t{color:inherit}
+  .era:focus-visible{outline-offset:-4px; outline-color:currentColor}
+  .eras__miss,.era-note{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2)}
+  [data-mode="photo"] .fold:not(:has(> .eras[hidden])){display:flex; flex-direction:column}
+  .eras__miss{order:1} .era-note{order:2}   /* 帯の場所を、断りの有無で動かさない */
 
   /* 地図の上に浮く 1 行（断り・案内と、保存したあと）。説明が伸びても動かない。 */
   .say,.did:not(:empty){
@@ -765,9 +788,12 @@ body{
   /* 並ばないときは、色の意味を上の行へ送る。出典は、いつも下。 */
   .corner{flex-wrap:wrap-reverse; align-items:flex-start; row-gap:var(--gap-sub)}
   #legend{max-width:100%; flex-direction:row; column-gap:var(--gap-row)}
+  #legend:has(.legend__miss){flex-wrap:wrap}
+  #legend .legend__miss{order:1; flex:1 0 100%; line-height:1.3}   /* 読めない所の断りは、色の下の行へ */
   #legend::before{content:"1"}   /* 色の意味は「ここ」だけにして、残りは「ほか n 種」へ回す */
 }
 /* それでも足りない高さ（字 200% の小さい端末など）では、答えの段を優先する。 */
 @media (max-width:699.98px) and (max-height:19.99rem){
   [data-tall="hint"] .stack{--room:0rem}
+  #legend:has(.legend__miss) .legend__more{display:none}   /* 読めない所の断りを残し、残りの色の一覧は出さない */
 }

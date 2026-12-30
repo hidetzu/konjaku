@@ -131,6 +131,28 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   return r.頭;
 });
 
+足す("ほかの見かたから替えると、前の色も、写真も、年代の帯も残らず、戻すと「近く」の印が残らない", "富岡", async (page) => {
+  await 答え待ち(page);
+  await 待つ(page, () => document.querySelectorAll("#eras .era").length > 0, "年代が出る");
+  const 形 = () => page.evaluate(() => { const c = document.querySelector('[data-layer="paint"]'), d = c.width && c.height ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
+    let 塗 = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) 塗++;
+    const 見える = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
+    return { 塗, 凡例: document.getElementById("legend").innerText.trim(), 写真: 見える('[data-layer="photo"] img'), 年代: 見える("#eras, #eraNote:not(:empty), .eras__label"), 番: 見える(".near-mark"), 一覧: 見える(".near-list"), 札: 見える("#nearNote") }; });
+  const 選ぶ = (m) => page.locator(`#modes [data-mode="${m}"]`).click();
+  for (const [m, 前] of [["land", (r) => r.塗 > 0 && r.凡例], ["meiji", (r) => r.塗 > 0 && r.凡例], ["photo", (r) => r.写真 > 0 && r.年代 > 0]]) {
+    await 選ぶ(m);
+    for (let i = 0; i < 80 && !前(await 形()); i++) await page.waitForTimeout(100);
+    const 元 = await 形();
+    must(前(元), `${m}: 前の見かたの色か写真が出ていない（この検査が何も見ていない）: ${JSON.stringify(元)}`);
+    must(!元.番 && !元.一覧 && !元.札, `${m}: 「近く」のものが残っている: ${JSON.stringify(元)}`);
+    await 近くへ(page); await page.waitForTimeout(700);   // 走っていた塗りが、あとから戻ってこないかも見る
+    const r = await 形();
+    must(!r.塗 && !r.凡例 && !r.写真 && !r.年代, `${m}から「近く」へ替えたのに、残っている: ${JSON.stringify(r)}`);
+    must(r.番 > 0 && r.札, `${m}から替えたら、番号か断りが出ない: ${JSON.stringify(r)}`);
+  }
+  return "成り立ち・明治期・写真のどれからでも";
+});
+
 for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfill({ status: 404, body: "" }), null], ["地形を読めない", (r) => r.abort(), "土地の境目を、うまく読み込めませんでした"]])
   足す(`${何}場所では、境目のために、国土地理院へ余分に頼まない`, "豊洲", async (page, reqs) => {
     await 答え待ち(page); await page.waitForTimeout(2600);
