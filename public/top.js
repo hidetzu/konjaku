@@ -987,13 +987,13 @@
   })();
 
   let saved = [];        // 控えの写し。正本は置き場にある（ほかのタブも書く）
-  let storeOk = true;    // 置き場が読めたか。読めないことと、1 件も無いことは違う
+  let storeOk = true;    // 控えの全体が読めたか。読めないことと、1 件も無いことは違う
 
   function loadSaved() {
     if (!store) { storeOk = false; saved = []; return; }
     const r = KonjakuSaved.load(store);
-    storeOk = r.ok;
-    if (r.ok) saved = r.list;   // 読めなかったときは、手持ちを捨てない
+    storeOk = r.書ける;
+    if (r.書ける) saved = r.list;   // 読めなかったときは、手持ちを捨てない
   }
   loadSaved();
 

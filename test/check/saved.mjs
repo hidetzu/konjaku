@@ -45,6 +45,13 @@ const S = 器.KonjakuSaved;
   const 読めない = [置き場("{"), 置き場('{"a":1}'), 置き場(JSON.stringify([a]), { 読む: true })];
   const 前 = 読めない.map((s) => s.字), r2 = 読めない.map((s) => S.update(s, 足す));
   const まだ無い = 置き場(null); S.update(まだ無い, 足す);
+  // 一部の行だけ読めない。読める行が 0 件になっても、外す・足すができ、読めない行は残る
+  const 名だけ = { name: "x" }, 半端 = 置き場(JSON.stringify([a, 名だけ])), 半端の前 = 半端.字;
+  const 外す = S.update(半端, (l) => S.remove(l, a.lon, a.lat)), 残り = 半端.字;
+  const 戻す = S.update(半端, (l) => S.putBack(l, a, null)), 戻り = 半端.字;
+  外す.ok && 戻す.ok && 残り === JSON.stringify([名だけ]) && 戻り === 半端の前
+    ? ok("一部の行だけ読めない控えは、読める行が 0 件になっても書けて、読めない行を残す")
+    : bad(`一部の行だけ読めない控えの変え方が違う（${JSON.stringify([外す, 残り, 戻す, 戻り])}）`);
   const 満杯 = 置き場(JSON.stringify([a]), { 書く: true }), r3 = S.update(満杯, 足す);
   r1.ok && JSON.parse(普通.字).length === 2 && 二度目.ok && 普通.書いた === 1
     && まだ無い.字 && JSON.parse(まだ無い.字).length === 1
@@ -61,7 +68,7 @@ const S = 器.KonjakuSaved;
   const 悪い = [];
   const 本体 = 素("saved.js");
   if ((本体.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) 悪い.push("saved.js に、置き場を触る所が 2 つ以上ある");
-  if ((本体.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.ok\) return[\s\S]*?\bsave\(/.test(本体))
+  if ((本体.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.書ける\) return[\s\S]*?\bsave\(/.test(本体))
     悪い.push("saved.js の save を、update の外で呼んでいる");
   for (const f of 全.filter((f) => f !== "saved.js")) {
     const 字 = 素(f);
@@ -123,8 +130,10 @@ const S = 器.KonjakuSaved;
   const 壊れ = S.load({ getItem: () => "{" });
   const 配列でない = S.load({ getItem: () => '{"a":1}' });
   const 座標なし = S.load({ getItem: () => '[{"name":"x"},{"lon":139,"lat":35}]' });
-  空.ok && 空.list.length === 0
-    && !壊れ.ok && !配列でない.ok
+  const 全部座標なし = S.load({ getItem: () => '[{"name":"x"}]' });
+  空.ok && 空.list.length === 0 && 空.書ける
+    && !壊れ.ok && !配列でない.ok && !壊れ.書ける && !配列でない.書ける
+    && !全部座標なし.ok && 全部座標なし.書ける
     && 座標なし.ok && 座標なし.list.length === 1
     ? ok("保存の控えは、⚠ 「読めなかった」と「1 件も無い」を分ける（⚠ 座標の無い記録は捨てる）")
     : bad(`保存の控えが、⚠ 読めなかったことと 1 件も無いことを混ぜている（空=${空.ok}/${空.list.length} 壊れ=${壊れ.ok} 配列でない=${配列でない.ok} 座標なし=${座標なし.ok}/${座標なし.list.length}）`);
