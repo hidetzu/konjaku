@@ -1343,13 +1343,13 @@
     if (isSaving) return;
     const 控え = 外した;
     isSaving = true;
-    const r = await changeSaved((list) => KonjakuSaved.putBack(list, 控え.rec, 控え.次));
-    isSaving = false;
+    const r = await changeSaved((list) => KonjakuSaved.putBack(list, 控え.rec, 控え.次)).finally(acceptPress);
     if (r === "ok") 言う(null); else 言う(r, 控え);
     drawSave();
   }
 
   let isSaving = false;   // 書けるまで、次の押しを受けない。印がまだ変わっていないので、2 回目も「足す」になる
+  const acceptPress = () => { isSaving = false; };   // 例外が出たときも呼ぶ。押せないまま残さない
   saveBtn.addEventListener("click", async () => {
     if (isSaving) return;
     const { lon, lat } = 答えの点;
@@ -1368,8 +1368,7 @@
       const 在る = KonjakuSaved.findAt(list, lon, lat);
       if (在る) 消えた = { rec: 在る, 次: list[list.indexOf(在る) + 1] ?? null };
       return KonjakuSaved.remove(list, lon, lat);
-    });
-    isSaving = false;
+    }).finally(acceptPress);
     // 言うのは、書けたと分かってから。
     // ⚠ **先に書いて、先に描く。**⚠ **名前を待たない。**
     //   ⚠ **散歩中は、押してすぐ画面を閉じる。**⚠ 待ってから書くと、⚠ 閉じた時点で消える。
