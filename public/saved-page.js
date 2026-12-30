@@ -215,6 +215,13 @@
   let 控え = null, 送信中 = false, 時計 = 0, 戻り待ち = null;
   const いまの中身 = () => JSON.stringify(list);
 
+  // サーバが「大きすぎる」と断った字の長さ。リンクも同じ字を運ぶので、これより短くなるまでは、どちらでも渡せない。
+  //   覚えないと、合言葉は「リンクも」、リンクは「合言葉を」と、言うことが食い違う。
+  let refusedLength = Infinity;
+  // 長い字なので、押したボタンの中で 2.6 秒だけ見せず、見出しの下に、次に何かを押すまで出しておく。
+  //   板の下のほうを押した人にも見えるように、板の頭まで戻す。
+  const sayTooMany = (text) => { codeNote.textContent = text; codeEl.scrollTop = 0; };
+
   // 板を出しているあいだは、履歴に 1 つ足しておく。端末の「戻る」で、板だけが閉じる。
   //   足した印（共有）が付いた所を読み込み直しても、板を出す。出さないと「戻る」が 1 回空振りする。
   const 板の履歴 = () => !!history.state?.共有;
@@ -301,7 +308,7 @@
     送信中 = true;
     codeNote.textContent = "";
     $("byCodeText").textContent = 字.用意;
-    let 結果 = null;
+    let 結果 = null, isTooLarge = false;
     try {
       const payload = await S.toText(list,
         globalThis.CompressionStream ? 圧縮 : null);
@@ -309,6 +316,7 @@
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ payload }), signal: AbortSignal.timeout(KonjakuStatic.合言葉MS),
       });
+      if (res.status === 413) { isTooLarge = true; refusedLength = payload.length; }
       if (res.ok) 結果 = await res.json();
     } catch (e) { console.warn("合言葉を出せない:", e); }
     送信中 = false;
@@ -317,6 +325,7 @@
     // 待つあいだに閉じた人の前へ、板を出し直さない。次に押したとき、出した合言葉が出る
     if (codeEl.hidden || $("codeWays").hidden) return;
     if (結果?.code) 合言葉を見せる(様子 === "変わった" ? 字.出し直した : "");
+    else if (isTooLarge) sayTooMany(字.tooManyForBoth);
     else 渡し方を見せる(字.出せない);
   });
 
@@ -336,12 +345,22 @@
     catch { 言う(KonjakuAnswer.COPY.だめ); }
   };
 
-  handOut.addEventListener("click", async () => {
+  // リンクを作る。長すぎれば、わけを言って null。
+  //   何件なら渡せるかは言えない（1 件あたりの長さは名前の長さで変わる）。
+  //   だから「多い」とだけ言う。数を出すと、その数で必ず渡せるように読める。
+  const makeLink = async () => {
+    // 前に言った「多い」は、作り直すあいだ消す。同じことをもう一度言うときも、読み上げに届くように
+    if ([字.tooManyForLink, 字.tooManyForBoth].includes(codeNote.textContent)) codeNote.textContent = "";
     const url = await handUrl();
+    if (!url || url.length <= 渡せる長さ) return url;
+    const payloadLength = url.length - url.indexOf("#") - 1;
+    sayTooMany(payloadLength >= refusedLength ? 字.tooManyForBoth : 字.tooManyForLink);
+    return null;
+  };
+
+  handOut.addEventListener("click", async () => {
+    const url = await makeLink();
     if (!url) return;
-    // 何件なら渡せるかは言えない（1 件あたりの長さは名前の長さで変わる）。
-    //   だから「多い」とだけ言う。数を出すと、その数で必ず渡せるように読める。
-    if (url.length > 渡せる長さ) { 送る口が言う(字.多い); return; }
     // 送る口。⚠ URL だけを渡す。題も説明も付けない（2026-08-31 に外した）。
     //   付けていたときは、共有シートの先で題・説明・URL がつながり、
     //   貼っても開けなかった（Owner が実機で 2 度踏んだ。2 度目は URL の末尾に字が付いていた）。
@@ -358,9 +377,8 @@
   // 写す口。⚠ URL だけを写す。題も説明も付けない。
   //   共有シートの「コピー」で貼っても開けない、という報告から分けた（2026-08-30）。
   $("handCopy").addEventListener("click", async () => {
-    const url = await handUrl();
+    const url = await makeLink();
     if (!url) return;
-    if (url.length > 渡せる長さ) { 写す口が言う(字.多い); return; }
     await 写す(url, 写す口が言う);
   });
 
