@@ -643,8 +643,10 @@ CASES.push({
   setup: (page) => page.route("**/data/landform.json", (r) => r.abort()),
   async check(page) {
     await waitAnswer(page);
-    const 字 = await page.evaluate(() => document.getElementById("gloss").textContent.trim());
-    must(/調べられません/.test(字), `読めなかったことを言っていない: ${字}`);
+    // 見出しは明治期の答え。地形を読めなかったことは、その下で言う
+    await 待つ(page, () => document.getElementById("glossNote").checkVisibility(), "地形のことを言う");
+    const 字 = await page.evaluate(() => ["gloss", "glossNote"].map((id) => document.getElementById(id).textContent.trim()).join("／"));
+    must(/地形分類を、うまく読み込めませんでした/.test(字), `読めなかったことを言っていない: ${字}`);
     // ⚠ **「分類できていません」は、⚠ 資料に区分が無い土地の字**（`docs/adr/0056`）。
     //   ⚠ **読めなかったときに、⚠ その字を出さない。**
     must(!/分類できていません/.test(字), `読めなかったのに「分類が無い」と言っている: ${字}`);
@@ -4172,7 +4174,7 @@ for (const [名, する, 要る] of [
     headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }), { state: "absent", hasMap: true, 成り立ち: "ok" }],
   ["地形を読めない", (r) => r.abort(), { state: "unreachable", hasMap: undefined, 成り立ち: "unreachable" }],
 ]) CASES.push({
-  name: `${名}ときも、写真と明治期を調べる（区分が無ければ、明治期の答えを見出しに出す）`,
+  name: `${名}ときも、写真と明治期を調べる（明治期の答えを見出しに出し、地形が無いことと読めないことを下で言い分ける）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: async (page) => {
     page.写真 = new Set();
@@ -4180,7 +4182,7 @@ for (const [名, する, 要る] of [
     await page.route("**/*.geojson", する);
   },
   async check(page) {
-    await 待つ(page, () => /調べられません|でした$/.test(document.getElementById("gloss").textContent), "地形が無くても答えが出ること");
+    await 待つ(page, () => /でした$/.test(document.getElementById("gloss").textContent), "地形が無くても答えが出ること");
     // 画面が自分で調べた分。下で同じ口を呼ぶ前に数える
     for (let i = 0; i < 40 && page.写真.size < 7; i++) await page.waitForTimeout(100);
     must(page.写真.size === 7, `写真を ${page.写真.size} 年代しか調べていない`);
@@ -4189,11 +4191,11 @@ for (const [名, する, 要る] of [
       const [terrain, meiji, photos] = await Promise.all([KonjakuLand.terrain(lon, lat), KonjakuLand.meijiAnswer(lon, lat), KonjakuLand.photos(lon, lat)]);
       const m = KonjakuModes.見分ける({ terrain, meiji, photos });
       return { state: terrain.state, hasMap: terrain.hasMap, 成り立ち: m.land.state, 明治期: m.meiji.state, 写真: m.photo.state,
-        字: document.getElementById("gloss").textContent, 断り: document.getElementById("kickNote").textContent, 年代: document.getElementById("eras").checkVisibility() };
+        字: document.getElementById("gloss").textContent, 下の字: document.getElementById("glossNote").textContent, 断り: document.getElementById("kickNote").textContent, 年代: document.getElementById("eras").checkVisibility() };
     });
     for (const k of Object.keys(要る)) must(r[k] === 要る[k], `${k} が ${r[k]}（${要る[k]} のはず）`);
     must(r.明治期 === "ok" && r.写真 === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
-    must((r.state === "absent" ? /^ここは .+ でした$/.test(r.字) : r.字 === "いま、この場所を調べられません") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
+    must(/^ここは .+ でした$/.test(r.字) && r.下の字 === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "地形分類を、うまく読み込めませんでした") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
     must(r.断り === (r.state === "absent" ? "" : "少し待って、もう一度お試しください"), `読めないときと無いときで、次にすることが違う: 「${r.断り}」`);
     return `成り立ち ${r.成り立ち}・明治期 ok・写真 ok・写真 7 年代を調べた`;
   },
@@ -4286,7 +4288,7 @@ CASES.push({
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.route("**/*.geojson", (r) => r.abort()),
   async check(page) {
-    await 待つ(page, () => /調べられません/.test(document.getElementById("gloss").textContent), "読めないと言うこと");
+    await 待つ(page, () => /地形分類を、うまく読み込めませんでした/.test(document.getElementById("glossNote").textContent), "読めないと言うこと");
     await ひらく(page);
     must(await page.locator("#deepLink").isVisible(), "読み物への口が消えた（⚠ 前は「なぜそう言える？」の中から行けた）");
     const 先 = await page.locator("#deepLink").getAttribute("href");

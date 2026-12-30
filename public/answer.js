@@ -213,9 +213,10 @@
 
   // いまの地形を言えない所の答え。reason は MAP.地形が無い か MAP.読めない。
   //   見出しは、明治期の地図の区分。それも無ければ、なぜ言えないか。地形の区分が無いことは、見出しにしないときも下で言う。
+  //   読めなかったときは「調べられません」と言わない。明治期の答えは出ているので、読めなかった資料の名を言う。
   const linesWithoutTerrain = (reason, meiji) =>
-    reason === MAP.地形が無い && meiji?.kind === "area" && meiji.value
-      ? { ...lines({ terrain: null, meiji }), 断り: reason }
+    meiji?.kind === "area" && meiji.value
+      ? { ...lines({ terrain: null, meiji }), 断り: reason === MAP.読めない ? landformUnread(false) : reason }
       : { label: "", head: reason, sub: "", 断り: "" };
 
   // 国土地理院の区分名の名乗り。説明を大きく出したときに、下に小さく添える。
@@ -270,6 +271,9 @@
   // 明治期の地図の、画面に映る範囲に読めない所があるときの字。読 は、読めた枚数。
   //   黙ると、色の無い所が「区分が無い」に見える。
   const 明治期の欠け = (読) => 読 ? `${SOURCE.meiji}の一部を、うまく読み込めませんでした` : meijiNone("unreachable", SOURCE.meiji);
+
+  // 「成り立ち」の色で、画面に映る範囲に読めない所があるときの字。isPartial は、読めた所も在るか。
+  const landformUnread = (isPartial) => isPartial ? "地形分類の一部を、うまく読み込めませんでした" : "地形分類を、うまく読み込めませんでした";
 
   // 地図の画面の、場所の答えのほかの字。
   const MAP = {
@@ -514,6 +518,6 @@
   //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-  g.KonjakuAnswer = { linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+  g.KonjakuAnswer = { landformUnread, linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
