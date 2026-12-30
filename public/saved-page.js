@@ -1,10 +1,11 @@
 // 保存した場所の一覧（/saved）。
 //
 // ここでやること: 控えを読む → 並べる → 1 件を選んだら渡す（広い幅は深掘り、狭い幅は地図のその場所）
+//   1 件を消す・元に戻す
 //   別の端末へ手渡す（2026-09-01 にここへ移した。前は地図の画面の板にあった）
 // ここでやらないこと:
-//   保存する・消す（地図の画面が持つ）。控えには書かない
-//   同じ場所かの判定・混ぜ方（saved.js が持つ）
+//   保存する（地図の画面が持つ）
+//   同じ場所かの判定・外し方と戻し方・混ぜ方（saved.js が持つ）
 //   何日前かの言葉（when.js が持つ）
 //   狭い幅で板を重ねる動き（saved-phone.js が持つ）
 //
@@ -101,23 +102,73 @@
       + `</span><span class="list__go" aria-hidden="true">${狭い幅.狭い() ? "地図で見る" : "くわしく"} →</span>`;
   };
 
-  // 行そのものが 1 つの押し先。行の中に別の押し先を置かない。
-  //   同じ場所の行（行き先が同じ）は使い回し、字が変わったときだけ中を書き換える。
-  let 行たち = [];   // { href, li, a, 字 }。並びは list と同じ
-  function 行をそろえる() {
+  // 1 行に押し先は 2 つ。場所を開くリンクと、その隣の「削除」。
+  //   リンクの中にボタンを入れない（入れると、どちらを押したかが読み上げで分からない）。
+  const createRow = (href) => {
+    const row = { href, li: document.createElement("li"), a: document.createElement("a"),
+      removeButton: document.createElement("button"), 字: null, rec: null };
+    row.li.className = "list__row";
+    row.a.className = "list__a";
+    row.a.setAttribute("href", href);
+    row.removeButton.className = "list__remove";
+    row.removeButton.type = "button";
+    row.removeButton.textContent = KonjakuAnswer.SAVE.remove;
+    row.removeButton.addEventListener("click", () => removePlace(row.rec));
+    row.li.append(row.a, row.removeButton);
+    return row;
+  };
+  const fillRow = (row, r) => {
+    const 字 = 行の中身(r);
+    row.rec = r;
+    if (row.字 !== 字) { row.a.innerHTML = 字; row.字 = 字; }
+    // 名前は外から来る。属性には、組み立てた HTML ではなく、値として渡す
+    row.removeButton.setAttribute("aria-label", `${KonjakuAnswer.SAVE.remove} ${r.name ?? KonjakuAnswer.WHERE.map}`);
+    const isFailed = failedHref === row.href, shown = row.li.querySelector(".list__miss");
+    if (!isFailed) shown?.remove();
+    else if (!shown) {
+      const miss = document.createElement("p");
+      miss.className = "list__miss";
+      miss.setAttribute("role", "alert");
+      miss.textContent = KonjakuAnswer.SAVE.外せない;
+      row.li.append(miss);
+    }
+  };
+
+  // 消した所に出す行。消したことと「元に戻す」。a は、フォーカスの行き先（ほかの行のリンクに当たる）。
+  const UNDO = "undo";
+  const undoRow = (() => {
+    const li = document.createElement("li"), note = document.createElement("span"), a = document.createElement("button");
+    li.className = "list__row list__row--undo";
+    note.className = "list__undoNote"; note.id = "undoNote"; note.setAttribute("role", "status");
+    a.className = "list__undo"; a.type = "button"; a.textContent = KonjakuAnswer.SAVE.戻す;
+    a.setAttribute("aria-describedby", note.id);   // フォーカスが来たとき、何が起きたかも読まれる
+    a.addEventListener("click", putPlaceBack);
+    li.append(note, a);
+    return { href: UNDO, li, a, note };
+  })();
+
+  // 消した直後の 1 件。戻せるのは、最後に消したものだけ。次を消すか、画面を離れるまで持つ。
+  let removed = null;       // { rec, next }（saved.js の takeOut が返す）
+  let undoState = "外した"; // SAVE の "外した" ／ 戻せなかったときの "書けない"
+  let failedHref = null;    // 消せなかった行
+  const rowKey = (r) => (r === removed?.rec ? UNDO : 行き先(r));
+
+  // 同じ場所の行（行き先が同じ）は使い回し、字が変わったときだけ中を書き換える。
+  let 行たち = [];   // { href, li, a, … }。並びは shown と同じ
+  function 行をそろえる(shown) {
     const 残り = [...行たち];
-    const 次 = list.map((r) => {
-      const href = 行き先(r), 字 = 行の中身(r);
+    const 次 = shown.map((r) => {
+      const href = rowKey(r);
       const i = 残り.findIndex((x) => x.href === href);
-      let 行 = i < 0 ? null : 残り.splice(i, 1)[0];
-      if (!行) {
-        行 = { href, li: document.createElement("li"), a: document.createElement("a"), 字: null };
-        行.a.className = "list__a";
-        行.a.setAttribute("href", href);
-        行.li.append(行.a);
+      const found = i < 0 ? null : 残り.splice(i, 1)[0];
+      if (href === UNDO) {
+        const text = KonjakuAnswer.SAVE[undoState];
+        if (undoRow.note.textContent !== text) undoRow.note.textContent = text;
+        return undoRow;
       }
-      if (行.字 !== 字) { 行.a.innerHTML = 字; 行.字 = 字; }
-      return 行;
+      const row = found ?? createRow(href);
+      fillRow(row, r);
+      return row;
     });
     for (const x of 残り) x.li.remove();
     次.forEach((x, i) => { if (items.children[i] !== x.li) items.insertBefore(x.li, items.children[i] ?? null); });
@@ -129,9 +180,13 @@
     const r = 読む();
     const 前 = 行たち;
     const 焦点 = document.activeElement;
-    const 焦点の行 = 前.findIndex((x) => x.a === 焦点);
+    const 焦点の行 = 前.findIndex((x) => x.li.contains(焦点));
+    // 消した 1 件は、戻る所に「元に戻す」の行を出す。どこへ戻るかは putBack が決める。
+    //   ほかのタブで、同じ場所がもう保存されていれば、戻すものは無い
+    const shown = r.書ける && removed ? S.putBack(r.list, removed.rec, removed.next) : r.list;
+    if (r.書ける && shown === r.list) removed = null;
     // 画面のいちばん上に見えているもの。並べ直しても残るものから選ぶ
-    const 残る = new Set(r.list.map(行き先));
+    const 残る = new Set(shown.map(rowKey));
     //   右に読み物が出ているときは、巻いているのは読み物なので、動かさない（read-wide.js）
     const 目印 = scrollY > 0 && codeEl.hidden && !document.body.classList.contains("is-reading")
       ? [...前.filter((x) => 残る.has(x.href)).map((x) => x.li), crossDev]
@@ -139,7 +194,7 @@
     const 前の位置 = 目印?.getBoundingClientRect().top;
 
     list = r.list;
-    行をそろえる();
+    行をそろえる(shown);
     const 在る = list.length > 0;
     $("listN").textContent = 在る ? `${list.length} 件` : "";
     $("listNote").hidden = !在る;
@@ -149,7 +204,8 @@
     else if (!codeEl.hidden) 合言葉を描く();
     // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
     //   読めなかったときは、別のことを言う（「無い」と言わない）。
-    $("listEmpty").hidden = 在る;
+    //   最後の 1 件を消した直後は、「元に戻す」の行が在るので、まだ言わない。その行が消えたら言う。
+    $("listEmpty").hidden = shown.length > 0;
     // 置けない・控えが壊れているときは、受け取っても残らないので、受け取り口へ誘わない
     $("takeLink").hidden = !r.書ける;
     [空の字.h.textContent, 空の字.p.textContent] = r.ok ? 空の字.無い : 空の字.読めない;
@@ -161,6 +217,49 @@
     if (焦点 && 焦点 !== document.body && (!焦点.isConnected || 焦点.closest("[hidden]")))
       (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? 戻る道()).focus({ preventScroll: true });
     return r.ok;
+  }
+
+  // ---- 1 件を消す・元に戻す ----
+  //
+  // 確かめの窓は出さない。すぐ消して、同じ所に「元に戻す」を出す。地図の画面の「★ 保存」と同じ流れ。
+  //   言うのは、書けたと分かってから。書けなければ、行はそのまま。
+  //   どちらも数えない（計測は、保存したときだけ。top.js）。
+  let isChanging = false;   // 書けるまで、次の押しを受けない
+  async function changeList(change) {
+    if (isChanging) return null;
+    isChanging = true;
+    try { return await S.change(store, change); } finally { isChanging = false; }
+  }
+
+  async function removePlace(r) {
+    if (isChanging) return;
+    items.querySelector(".list__miss")?.remove();   // 続けて消せなかったときも、もう一度読まれるように
+    let undo = null;
+    const result = await changeList((now) => {
+      const taken = S.takeOut(now, r.lon, r.lat);
+      undo = taken.undo;
+      return taken.list;
+    });
+    if (!result) return;
+    const isRemoved = result.ok && !!undo;   // undo が無ければ、ほかのタブで先に外されていた
+    failedHref = result.list && !result.ok ? 行き先(r) : null;
+    if (isRemoved) { removed = undo; undoState = "外した"; }
+    合わせる();
+    KonjakuStar.描く();   // 上の帯の件数。知らせ（storage）は、書いたタブには来ない
+    if (isRemoved && undoRow.li.isConnected) undoRow.a.focus();
+  }
+
+  async function putPlaceBack() {
+    const undo = removed;
+    if (!undo) return;
+    const result = await changeList((now) => S.putBack(now, undo.rec, undo.next));
+    if (!result) return;
+    failedHref = null;
+    if (result.ok) removed = null;
+    else if (result.list) undoState = "書けない";   // 控えは持ったまま。もう一度押せる
+    合わせる();
+    KonjakuStar.描く();
+    if (result.ok) 行たち.find((x) => x.href === 行き先(undo.rec))?.a.focus();
   }
 
   // ---- 別の端末へ手渡す ----
@@ -398,7 +497,7 @@
   // ほかのタブが控えを変えたとき。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
   addEventListener("storage", (e) => { if (e.key === S.KEY || e.key === null) 合わせる(); });
-  addEventListener("pageshow", (e) => { if (e.persisted) { 合わせる(); 受け取りを言う(); } });
+  addEventListener("pageshow", (e) => { if (e.persisted) { removed = failedHref = null; 合わせる(); 受け取りを言う(); } });
 
   // ---- 計測 ----
   //   開いたことだけを数える。何件あるか・どこを保存したかは送らない。

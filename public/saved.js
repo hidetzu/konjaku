@@ -115,6 +115,14 @@
     return hit ? list.filter((r) => r !== hit) : list;
   }
 
+  // 外して、元に戻すのに要る控え（undo）も返す。next は、外したもののすぐ後ろに在ったもの。
+  //   無ければ list はそのまま、undo は null（ほかのタブで、先に外されていた）。
+  //   地図の「★ 保存」と一覧の「削除」が使う。戻すのは putBack(list, undo.rec, undo.next)。
+  function takeOut(list, lon, lat) {
+    const rec = findAt(list, lon, lat);
+    return { list: remove(list, lon, lat), undo: rec && { rec, next: list[list.indexOf(rec) + 1] ?? null } };
+  }
+
   // 外したものを、元の並びへ戻す。次 は、外したときにすぐ後ろに在ったもの（無ければ null）。
   //   番号では覚えない。外しているあいだに、ほかのタブで上に足されると 1 つずれる。
   //   次 も外されていたら、保存した時刻の順（新しいものが先頭）で入れる。
@@ -228,6 +236,6 @@
     return { list: out, 足した, 重なった };
   }
 
-  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, change, WAIT_MS, findAt, add, remove, putBack,
+  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack,
                      toText, fromText, merge, bytes2b64, b642bytes };
 })(typeof globalThis !== "undefined" ? globalThis : this);

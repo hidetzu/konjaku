@@ -66,3 +66,19 @@ test("外してから元に戻すと、控えの字が 1 字も変わらない",
     assert.equal(s.字, 前);
   }
 });
+
+test("外す口は、戻すのに要る控えも返す。戻すと、どの場所でも元の並びになる", () => {
+  const list = [春日部, 豊洲, 浦安];
+  for (const [i, rec] of list.entries()) {
+    const taken = S.takeOut(list, rec.lon, rec.lat);
+    assert.deepEqual([...taken.list], list.filter((r) => r !== rec));
+    assert.deepEqual({ ...taken.undo }, { rec, next: list[i + 1] ?? null });
+    assert.deepEqual([...S.putBack(taken.list, taken.undo.rec, taken.undo.next)], list);
+  }
+});
+
+test("もう無い場所を外しても、一覧は変わらず、戻すものも無い", () => {
+  const list = [春日部, 浦安], taken = S.takeOut(list, 豊洲.lon, 豊洲.lat);
+  assert.equal(taken.list, list);
+  assert.equal(taken.undo, null);
+});

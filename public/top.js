@@ -1304,7 +1304,7 @@
   // 押した直後の 1 行。何が起きたかと、次にできることを 1 つだけ言う。
   //   場所を変えるか、次に押すまで出しておく（時間では消さない。読み終わる前に消える人がいる）。
   let 言った = null;     // null ／ KonjakuAnswer.SAVE の "した" "外した" "書けない" "外せない" "読めない"
-  let 外した = null;     // 戻すための控え { rec, 次 }。この画面が開いている間だけ持つ
+  let 外した = null;     // 戻すための控え { rec, next }。この画面が開いている間だけ持つ
   //   控え は、「元に戻す」で戻すもの。渡したときだけ、その口が出る。
   function 言う(何, 控え = null) {
     const S = KonjakuAnswer.SAVE;
@@ -1330,7 +1330,7 @@
     if (isSaving) return;
     const 控え = 外した;
     isSaving = true;
-    const r = await changeSaved((list) => KonjakuSaved.putBack(list, 控え.rec, 控え.次)).finally(acceptPress);
+    const r = await changeSaved((list) => KonjakuSaved.putBack(list, 控え.rec, 控え.next)).finally(acceptPress);
     if (r === "ok") 言う(null); else 言う(r, 控え);
     drawSave();
   }
@@ -1352,9 +1352,9 @@
     isSaving = true;
     const 結果 = await changeSaved((list) => {
       if (!hit) return KonjakuSaved.add(list, rec);
-      const 在る = KonjakuSaved.findAt(list, lon, lat);
-      if (在る) 消えた = { rec: 在る, 次: list[list.indexOf(在る) + 1] ?? null };
-      return KonjakuSaved.remove(list, lon, lat);
+      const taken = KonjakuSaved.takeOut(list, lon, lat);
+      消えた = taken.undo;
+      return taken.list;
     }).finally(acceptPress);
     // 言うのは、書けたと分かってから。
     // ⚠ **先に書いて、先に描く。**⚠ **名前を待たない。**
