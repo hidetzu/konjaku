@@ -7711,6 +7711,26 @@ for (const [名, viewport] of [
     },
   });
 
+  for (const [名, viewport] of [["狭い幅", SP], ["広い幅", PC]]) CASES.push({
+    name: `境目の輪を押すと、「ここ」は動かず、板の境目の 1 行が選ばれて見える（${名}）`,
+    path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
+    async setup(page) { await 面を返す3(page, 139.7523 + 0.001); },
+    async check(page) {
+      await waitAnswer(page); if (viewport !== PC) await ひらく(page);
+      await 待つ(page, () => document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "境目の輪");
+      const 元 = await 印の下(page);
+      // 1 行を板の外へ送り出しておく。輪の絵の外（12px 横）を押す
+      const 点 = await page.evaluate(() => { const c = document.getElementById("card"); c.scrollTop = c.scrollHeight;
+        const r = document.querySelector(".edge-mark .near-dot").getBoundingClientRect(); return { x: r.x + r.width / 2 + 12, y: r.y + r.height / 2 }; });
+      await page.mouse.click(点.x, 点.y);
+      const r = await page.evaluate(() => { const e = document.getElementById("edge"), q = e.getBoundingClientRect(), c = document.getElementById("card").getBoundingClientRect();
+        return { 選: e.getAttribute("aria-current"), 線: getComputedStyle(document.getElementById("edgeText")).textDecorationLine, 中: q.top >= c.top - 1 && q.bottom <= c.bottom + 1 }; });
+      must(r.選 === "true" && r.線 === "underline" && r.中, `境目の 1 行を見せていない: ${JSON.stringify(r)}`);
+      must(同じ所(元, await 印の下(page)), "境目の輪を押したら、「ここ」が動いた");
+      return page.locator("#edgeText").textContent();
+    },
+  });
+
   // 「ここ」の印とほぼ同じ所に輪を重ねると、「ここ」の印がずれて見える（2026-12-30。Owner が実機で気づいた）。
   for (const [名, viewport] of [["320", { width: 320, height: 640 }], ["広い幅", PC]]) CASES.push({
     name: `境目が近くても、輪は「ここ」の印にも札にも重ならず、検索欄と出典にも掛からない（${名}）`,

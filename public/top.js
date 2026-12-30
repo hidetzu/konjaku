@@ -151,7 +151,7 @@
   //   描くのは「近く」と同じ部品（near-late.js の 輪を読む）。ここは、地図と同じ大きさの器。
   //   ⚠ **字を持たない。**⚠ **方角も距離も区分名も、⚠ `#edge` が字で全部言っている**
   //     （⚠ ここに字を足すと、⚠ 同じことを 2 か所で言う）。⚠ **だから `aria-hidden`。**
-  //   ⚠ **押せない**（`docs/adr/0026` / `docs/adr/0092`）。⚠ **ここは「行き先」ではない。**
+  //   押すと、その 1 行を見せる（印を選ぶ）。ここは「行き先」ではない。
   const edgeMark = document.createElement("div");
   edgeMark.className = "edge-mark";
   edgeMark.setAttribute("aria-hidden", "true");
@@ -731,6 +731,7 @@
       cx = lon2px(s.lon); cy = lat2px(s.lat);
       出どころ = "map"; moved({ x: 前.x - cx, y: 前.y - cy }); 上げる();
     },
+    選んだ: (印) => 印を選ぶ(印),
     避ける: 印の所,
     名が出た: (目印) => 下地.印の名を除く(目印.map((s) => ({ 文: s.名前, x: lon2px(s.lon), y: lat2px(s.lat) }))),
     境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
@@ -897,7 +898,7 @@
   let 境目の点 = null;
   async function drawEdge(lon, lat) {
     const 番 = ++境目の番;
-    edgeEl.hidden = true;
+    edgeEl.hidden = true; edgeEl.removeAttribute("aria-current");
     // ⚠ **前の場所の点を、⚠ 次の場所へ持ち越さない**（⚠ 投げる前に消す）。
     //   ⚠ **消しておけば、⚠ 返ってくるまでのあいだ印は出ない**（⚠ 字も出ていない）。
     境目の点 = null;
@@ -1497,16 +1498,25 @@
     if (引いた) { 前の押し = null; 出どころ = "map"; moved(); } else 続きをすべる();
     return 引いた;
   }
+  // 地図に出ている印。「ここ」の点と札は、見えている大きさだけを押せる広さにする（すぐ横の地面も選べるように）。
+  const 見えている印 = () => [...印の所().map((r) => ({ 種類: "ここ", x: (r.左 + r.右) / 2, y: (r.上 + r.下) / 2, 幅: r.右 - r.左, 高: r.下 - r.上 })),
+    ...近く.印たち(), ...(輪?.印たち() ?? [])];
+  // 碑か境目なら、板のその行を選んで見せる。「ここ」は動かさない。
+  function 印を選ぶ(印) {
+    if (印.種類 === "ここ") { 上げる(); return; }
+    if (狭い && 高さ !== "more") 高さを替える("more");
+    const 近くの = 選べる() && 見る === "near", 行 = 近くの ? 近く.行を選ぶ(印.id) : edgeEl;
+    if (!近くの) edgeEl.setAttribute("aria-current", "true");
+    読み上げる(行.innerText);
+    const 板 = card.getBoundingClientRect(), r = 行.getBoundingClientRect();
+    if (r.top < 板.top || r.bottom > 板.bottom) card.scrollTop += r.top - 板.top - Math.max(0, (板.height - r.height) / 2);
+  }
   // 叩いた所を選ぶ。その所が「ここ」の印の下へ来る。
   function 叩く(e) {
-    // 印の上は、行き先ではない（docs/adr/0026・0092）。叩いても動かさない。
-    const 印の上 = [me, meLabel, ...edgeMark.querySelectorAll(".near-dot")].some((el) => {
-      const r = el.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX <= r.right
-        && e.clientY >= r.top && e.clientY <= r.bottom;
-    });
-    if (印の上) { 上げる(); return; }
+    // 印の上は、行き先ではない。叩いても動かさない。
     const m = map.getBoundingClientRect();
+    const 印 = KonjakuTap.何を押したか({ x: e.clientX - m.left, y: e.clientY - m.top }, 見えている印());
+    if (印) { 印を選ぶ(印); return; }
     止まった所から();
     const x = e.clientX - (m.left + m.width / 2), y = e.clientY - (m.top + aimY);
     cx += x; cy += y;
