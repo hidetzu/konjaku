@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="./foot.css">
 <link rel="stylesheet" href="./saved.css">
 <link rel="stylesheet" href="./tabs.css">
+<link rel="stylesheet" href="./read-wide.css">
 <link rel="stylesheet" href="./saved-phone.css" media="(max-width:699.98px)">
 
 <!-- 保存した場所の一覧。深掘りの入口。
@@ -109,9 +110,13 @@
   </div>
 </main>
 
+<!-- 選んだ 1 件の読み物。広い幅だけが使う（read-wide.js）。中身は /deep と同じもの。 -->
+<section class="reader" id="reader" aria-label="選んだ場所の読み物" hidden></section>
+<p class="sr-only" id="readerSaid" role="status"></p>
+
 <!-- 狭い幅で、板の後ろの一覧を覆う幕（saved-phone.js）。 -->
 <div class="phoneVeil" id="phoneVeil" hidden></div>
-  <!-- 合言葉。渡す側の端末が出して、受け取る側で打つ。引換券であって本人確認ではない。 -->
+<!-- 合言葉。渡す側の端末が出して、受け取る側で打つ。引換券であって本人確認ではない。 -->
 <section class="code" id="code" tabindex="-1" hidden aria-label="別の端末で開く">
   <h2>別の端末に共有</h2>
   <div id="codeBody">
@@ -179,4 +184,5 @@
 <script src="./measure-send.js"></script>
 <script src="./saved-phone.js"></script>
 <script src="./saved-page.js"></script>
+<script src="./read-wide.js"></script>
 <script src="./menu.js"></script>
