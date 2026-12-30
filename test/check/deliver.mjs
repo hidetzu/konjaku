@@ -282,6 +282,24 @@ head("8. CI の固定");
   }
 }
 
+// ── 字の控えが、使えないときに元の道へ戻るか ──────────────────────
+// 字が無いか違うと、実描画が測る寸法が変わる。控えは速くするだけのもので、使えなければ --with-deps で取る。
+{
+  const yml = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8");
+  const job = yml.split(/^  render-run:\n/m)[1]?.split(/^  \S/m)[0].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n") ?? "";
+  const at = (text) => job.indexOf(text), step = (name) => job.split(/^ {6}- /m).find((x) => x.startsWith(`name: ${name}\n`)) ?? "";
+  const install = step("ブラウザと、その依存（フォント含む）"), verify = step("日本語の字が入ったか"), broken = [];
+  if (!install.includes("DEPS: ${{ steps.cached.outputs.ok != 'yes' && '--with-deps' || '' }}") || !/timeout 360 npx playwright install \$DEPS chromium/.test(install))
+    broken.push("控えから入れ終えたとき以外に、--with-deps で取っていない");
+  if (!/for i in 1 2 3; do/.test(install) || /^ {8}if:/m.test(install)) broken.push("取り直しの 3 回が無いか、段に条件が付いた");
+  if (!/key: ci-fonts-ubuntu\$\{\{ steps\.os\.outputs\.version \}\}-playwright\$\{\{ env\.PLAYWRIGHT_VERSION \}\}/.test(job)) broken.push("控えの鍵に、Ubuntu と Playwright の版が入っていない");
+  if (!/::error::[^\n]*\n\s*exit 1/.test(verify) || /^ {8}(if|continue-on-error):/m.test(verify)
+    || !(at("name: ブラウザと") < at("name: 日本語の字が入ったか") && at("name: 日本語の字が入ったか") < at("node test/render.mjs"))) broken.push("字が無いまま、検査が流れうる");
+  broken.length
+    ? bad(`CI の字の用意: ${broken.join(" ／ ")}`)
+    : ok("CI の字は、控えが使えなければ --with-deps で取り、入ったことを見てから検査を流す");
+}
+
 // ── 必須チェックの名前を、⚠ 名乗るジョブが居るか ──────────────────
 // ⚠ **2026-08-22 に踏んだ**（hidetzu/konjaku#190）。⚠ **実描画を matrix に分けると、
 //   ⚠ ジョブ名が `実描画 top/core` のように変わる。**⚠ **必須チェックは名前で照合するので、
