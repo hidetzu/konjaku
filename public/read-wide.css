@@ -13,9 +13,6 @@
   }
   .is-reading .foot{grid-column:1 / -1}
 
-  /* 上の帯も画面いっぱいに使う。左端は一覧、右端は画面の端とそろえる。 */
-  .is-reading .brand__inner{width:auto; margin-inline:var(--pad-md)}
-
   /* 一覧は、読み物を巻いても左に残る。多いときは、一覧だけが巻かれる。 */
   .is-reading .list{
     position:sticky; top:0; box-sizing:border-box;
