@@ -44,7 +44,7 @@
   // 地図へ戻る道。深掘りと同じ形（back.js の 1 か所）。
   //   一覧はどの場所の一覧でもないので、行き先は地図そのもの。
   //   同じサイトから来ていれば「← ひとつ前へ」になり、いた場所の地図へ帰れる。
-  KonjakuBack.wire($("back"), "./", "地図で調べる");
+  KonjakuBack.wire($("back"), "./", "地図へ");
   const 戻る道 = () => $(狭い幅.狭い() ? "phoneBack" : "back");
 
   const items = $("listItems");
@@ -62,9 +62,9 @@
       said.hidden = false;
       said.textContent = 足した
         ? `${足した} 件を足しました。`
-          + (重なった ? `${重なった} 件は、すでにこの端末にありました。` : "")
+          + (重なった ? `${重なった} 件は、もうありました。` : "")
         : 重なった
-          ? `${重なった} 件とも、すでにこの端末にありました。`
+          ? `${重なった} 件とも、もうありました。`
           : "足すものがありませんでした。";
       // 読み込み直しで、また同じことを言わないように落とす。
       const u = new URL(location.href);
@@ -82,14 +82,13 @@
   空の字.無い = [空の字.h.textContent, 空の字.p.textContent];
   //   置き場そのものが使えないときだけ、理由を添える。控えが壊れているのは、設定のせいではない。
   空の字.読めない = [KonjakuAnswer.SAVE.読めない, store ? ""
-    : "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。"
-      + "地図で保存しても、ここには並びません。"];
+    : KonjakuAnswer.SAVE.覚えておけない];
 
   const 行の中身 = (r) => {
     // 外から来た字は、組み立てる前に 1 か所で通す。
     //   条件の中で生の値に触ると、出しているのか確かめているのかが読めない。
     //   区分が無い行もあるので、空を落としてから 1 本の字にする。
-    const 名 = esc(r.name ?? "地図から選んだ場所");
+    const 名 = esc(r.name ?? KonjakuAnswer.WHERE.map);
     const 添え = esc([KonjakuWhen.text(r.at), r.value].filter(Boolean).join("　"));
     // 保存したときの明治期の区分。控えていない行は出さない（字は answer.js が持つ）。
     //   区分名は 1 かたまりで折る（狭い幅で「河川・湖沼・／海面」と割らない）。
@@ -99,7 +98,7 @@
       + (昔 ? `<span class="list__past">${esc(昔.名乗り)}`
           + `<span class="list__past-v">${esc(昔.区分)}</span></span>` : "")
       + `<span class="list__meta">${添え}</span>`
-      + `</span><span class="list__go" aria-hidden="true">${狭い幅.狭い() ? "地図で見る" : "深く読む"} →</span>`;
+      + `</span><span class="list__go" aria-hidden="true">${狭い幅.狭い() ? "地図で見る" : "くわしく"} →</span>`;
   };
 
   // 行そのものが 1 つの押し先。行の中に別の押し先を置かない。
@@ -261,7 +260,7 @@
         url: `${location.host}/take`,
         word: 結果.code,
         note: `${分で言う(結果.ttl_sec ?? 300)}で使えなくなります。`
-          + "そのあとは、もう一度押すと新しく出ます。",
+          + "もう一度押すと、新しく出ます。",
         リンクを開く: false,
       });
       return;
@@ -271,10 +270,8 @@
     //   ⚠ 「取得できませんでした」と書かない。利用者の回線の話に読める。
     板を出す({
       url: null, word: null,
-      note: 結果?.だめ === "通信"
-        ? "いまは合言葉を出せませんでした。下のリンクなら、通信が戻らなくても渡せます。"
-        : "いまは合言葉を出せませんでした。下のリンクで渡せます。"
-          + "この端末に保存した場所は、そのままです。",
+      note: "合言葉を出せませんでした。下のリンクで渡せます。"
+        + (結果?.だめ === "通信" ? "" : KonjakuAnswer.SAVE.そのまま),
       リンクを開く: true,
     });
   });
@@ -313,8 +310,8 @@
       catch (e) { if (e?.name === "AbortError") return; }
     }
     // 共有シートが無い端末（PC の多く）。ここは写すしかない。
-    try { await navigator.clipboard.writeText(url); 言う("リンクを写しました"); }
-    catch { 言う("この端末では写せません"); }
+    try { await navigator.clipboard.writeText(url); 言う(KonjakuAnswer.COPY.した); }
+    catch { 言う(KonjakuAnswer.COPY.だめ); }
   });
 
   // 写す口。⚠ URL だけを写す。題も説明も付けない。
@@ -329,8 +326,8 @@
       copyTimer = setTimeout(() => { handCopyText.textContent = "リンクだけを写す"; }, 2600);
     };
     if (url.length > 渡せる長さ) { 言う("件数が多くて渡せません"); return; }
-    try { await navigator.clipboard.writeText(url); 言う("写しました"); }
-    catch { 言う("この端末では写せません"); }
+    try { await navigator.clipboard.writeText(url); 言う(KonjakuAnswer.COPY.した); }
+    catch { 言う(KonjakuAnswer.COPY.だめ); }
   });
 
   // 受け取るのは /take だけ（2026-08-30。Owner 判断）。

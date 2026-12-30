@@ -73,7 +73,7 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   return r.一行;
 });
 
-足す("碑の束を読めるまでと、読めなかったときは、席を残して「分かっていません」と言い、1 つの口で読み直せる", "豊洲", async (page, reqs) => {
+足す("碑の束を読めるまでと、読めなかったときは、席を残して「読み込めませんでした」と言い、1 つの口で読み直せる", "豊洲", async (page, reqs) => {
   await 答え待ち(page); await 境目を渡す(page, "無い"); await 動かす(page, "東陽"); await 動かす(page, "豊洲"); await page.waitForTimeout(2600);
   must(page.束待ち, "束を止められていない（この検査が何も見ていない）");
   must((await 席(page)).includes("near"), "束を読んでいるあいだに、「近く」の席を外した");
@@ -81,10 +81,10 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   const 途中 = await 見る(page);
   must(途中.頭 === "この場所を調べています" && !/ありません/.test(途中.一行), `途中なのに、無いと言っている: ${JSON.stringify(途中)}`);
   await page.束待ち.abort(); page.束待ち = null;
-  await 待つ(page, () => /分かっていません/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
+  await 待つ(page, () => /災害の碑を、うまく読み込めませんでした/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
   await page.locator("#tall").click();
   const 後 = await 見る(page);
-  must(後.状.join() === "うまく読み込めませんでした。この近くに碑が在るかどうかは分かっていません" && 後.口 === 1 && (await 席(page)).includes("near"), `読めなかったときの形が違う: ${JSON.stringify(後)}`);
+  must(後.状.join() === "災害の碑を、うまく読み込めませんでした" && 後.口 === 1 && (await 席(page)).includes("near"), `読めなかったときの形が違う: ${JSON.stringify(後)}`);
   // 読めないまま、動かすたびに取りに行かない
   for (const 名 of ["東陽", "富岡", "豊洲"]) await 動かす(page, 名);
   await page.waitForTimeout(500);
@@ -228,9 +228,9 @@ for (const [幅, 高, 字] of [[390, 664, 1], [320, 568, 1], [320, 568, 2]])
   }, { setup: async (page) => { page.止める = true; page.待ち = [];
     await page.route("**/*.geojson", (r) => (page.止める ? void page.待ち.push(r) : r.abort())); } });
 
-  足す("部品を読めないとき、席を残して「分かっていません」と言い、押せば読み直す", "富岡", async (page) => {
+  足す("部品を読めないとき、席を残して「読み込めませんでした」と言い、押せば読み直す", "富岡", async (page) => {
     await 答え待ち(page); await 近くへ(page);
-    await 待つ(page, () => /分かっていません$/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
+    await 待つ(page, () => /災害の碑を、うまく読み込めませんでした$/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
     await page.waitForTimeout(2600);
     must((await 席(page)).includes("near"), "部品を読めないのに、「近く」の席を外した");
     await page.locator("#tall").click();

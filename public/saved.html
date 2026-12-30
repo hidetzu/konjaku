@@ -74,7 +74,7 @@
 <main class="list page" id="list">
   <!-- 地図へ戻る道。深掘りと同じ形（back.js）。
        地図の上の板を廃止したとき、一覧から地図へ行く道が無くなった（2026-09-01）。 -->
-  <a class="back" id="back" href="./">地図で調べる</a>
+  <a class="back" id="back" href="./">地図へ</a>
   <h1 class="list__h">保存した場所<span class="list__n" id="listN"></span></h1>
 
   <!-- 受け取り口から来たとき、何が起きたかを言う（押したのに無言にしない）。 -->
@@ -85,9 +85,9 @@
   <!-- 1 件も無いとき。空白にしない。何をすれば並ぶかを言う。 -->
   <section class="list__empty" id="listEmpty" hidden>
     <h2 class="list__emptyH">まだ 1 件も保存していません</h2>
-    <p class="list__emptyP">地図で場所を決めて「☆ 保存」を押すと、ここに並びます。
-      別の端末で保存したものは、合言葉で受け取れます。</p>
-    <a class="list__find" href="./">地図で探す</a>
+    <p class="list__emptyP">地図で「☆ 保存」を押すと、ここに並びます。
+      別の端末の分は、合言葉で受け取れます。</p>
+    <a class="list__find" href="./">地図へ</a>
   </section>
 
   <p class="list__note" id="listNote" hidden>保存した場所は、この端末に残っています。</p>
@@ -126,7 +126,7 @@
   <!-- サーバを通さない道。消さずに畳んで残す。 -->
   <details class="code__alt" id="codeAlt">
     <summary>サーバを通さずに渡す</summary>
-    <p>この端末とリンクだけで渡します。合言葉より長いリンクを、自分あてに送る形になります。</p>
+    <p>長いリンクを作ります。自分あてに送ってください。</p>
     <button class="code__link" id="handOut" type="button">
     <span aria-hidden="true">⇱</span><span id="handOutText">リンクを作って送る</span>
     </button>

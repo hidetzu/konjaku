@@ -65,13 +65,13 @@ const 豊洲 = [139.7967, 35.6553], 浦安 = [139.902, 35.654], 金沢 = [136.66
   // 年を持たない写真では、何も言わない
   for (const era of [null, undefined, {}, { label: "現在" }, { label: "1950–45" }])
     if (W.記録(R.選ぶ(読めた, ...豊洲, era)) !== null) 欠け.push(`年の無い写真で何か出す: ${JSON.stringify(era)}`);
-  // 途中は黙り、読めなかったときは「分かっていない」と言う
+  // 途中は黙り、読めなかったときは、黙らずそう言う
   const e = 年代[1];
   if (W.記録(R.選ぶ(undefined, ...豊洲, e)) !== null || R.選ぶ(undefined, ...豊洲, e).state !== "pending") 欠け.push("途中の扱い");
   for (const [名, got] of Object.entries({ 失敗: null, 読めない: { state: "unreachable" }, 形が違う: { state: "ok", data: {} },
     記録の形が違う: { state: "ok", data: { areas: [{ ...DATA.areas[0], records: null }] } } })) {
     const r = R.選ぶ(got, ...豊洲, e), v = W.記録(r);
-    if (r.state !== "unreachable" || !v?.知らせ.startsWith("うまく読み込めませんでした。") || !v.知らせ.includes("分かっていません") || !v.調べ直す) 欠け.push(`${名}: ${r.state}`);
+    if (r.state !== "unreachable" || v?.知らせ !== "うまく読み込めませんでした" || !v.調べ直す) 欠け.push(`${名}: ${r.state}`);
   }
   const 前 = JSON.stringify(DATA);
   R.選ぶ(読めた, ...豊洲, e);

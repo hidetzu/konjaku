@@ -36,10 +36,9 @@
    終わったあとに「まだ何か入れるのか」と読ませない。 */
 .recv__form[hidden]{display:none}
 
-/* 受け取れなかったとき。できることを先に、大きく。理由はそのあと。 */
+/* 受け取れなかったとき。次にすること（手順）を先に。理由はそのあと。 */
 .recv__again[hidden]{display:none}
-.recv__can{margin:var(--gap-block) 0 0; font-size:var(--text-body); font-weight:700; color:var(--ink)}
-.recv__steps{margin:var(--gap-sub) 0 0; padding:0; list-style:none}
+.recv__steps{margin:var(--gap-block) 0 0; padding:0; list-style:none}
 .recv__steps li{
   display:flex; gap:var(--gap-row); padding:var(--gap-sub) 0;
   font-size:var(--text-sm2); color:var(--ink-2); line-height:1.7;

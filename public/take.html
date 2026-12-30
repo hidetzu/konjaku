@@ -86,11 +86,10 @@
   <!-- 押したあとに何が起きたかを、必ず字で言う。 -->
   <p class="recv__said" id="recvSaid" hidden></p>
 
-  <!-- 受け取れなかったとき。できることから書く。
-       1 行目と手順は、期限切れでも打ち間違いでも同じ。やることが同じだから。
+  <!-- 受け取れなかったとき。次にすることから書く。
+       手順は、期限切れでも打ち間違いでも同じ。やることが同じだから。
        違うのは理由の 1 行だけ。 -->
   <section class="recv__again" id="recvAgain" hidden>
-    <p class="recv__can">共有する側の端末で出し直すと、すぐ受け取れます。</p>
     <ol class="recv__steps">
       <li><span class="recv__sn">1</span><span>共有する側の端末の「保存した場所」から
         「別の端末に共有」を押す</span></li>
@@ -105,8 +104,7 @@
     <p class="take__body" id="gotBody"></p>
   </section>
 
-  <p class="recv__hint" id="recvHint">合言葉は、共有する側の端末の「保存した場所」から
-    「別の端末に共有」を押すと出ます。</p>
+  <p class="recv__hint" id="recvHint">共有する側の「保存した場所」で、「別の端末に共有」を押すと出ます。</p>
 </main>
 
 <script src="./esc.js"></script>

@@ -205,7 +205,7 @@ body{
 
    年代は送らない（2026-08-29 に決めた）。送るのは場所だけ。 */
 .share{
-  /* 押したあとに字が変わる（「リンクを写しました」）。的の幅が動くと、
+  /* 押したあとに字が変わる（「写しました」）。的の幅が動くと、
      狭い幅で見出しの行が崩れる。縮められるようにして、字のほうを詰める。 */
   flex:0 1 auto; min-width:0; min-height:var(--tap); padding:0 .75rem;
   display:flex; align-items:center; gap:.375rem;

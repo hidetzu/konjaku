@@ -495,6 +495,27 @@ for (const f of htmlFiles) {
               : ok("robots.txt は、⚠ 検索に開き・⚠ AI 学習を拒み・⚠ sitemap の在りかを知らせる");
 }
 
+// 2 つ以上の画面が使う字は、answer.js の 1 か所。ほかの JS に同じ字を書くと、片方だけ直って言い方が割れる。
+//   あわせて、「無い」と「読めなかった」が同じ字にならないことを見る（掟 §1）。
+{
+  const 欠け = [], c = createContext({});
+  runInContext(await readFile(join(PUB, "words.js"), "utf8"), c);
+  runInContext(await readFile(join(PUB, "answer.js"), "utf8"), c);
+  const A = c.KonjakuAnswer, W = c.KonjakuWords;
+  const 字たち = [A.MAP.読めない, A.MAP.地形が無い, A.MAP.碑を読めない, A.WHERE.map, A.SAVE.書けない, A.SAVE.覚えておけない,
+    A.SAVE.そのまま, A.COPY.した, A.COPY.だめ, A.MONUMENT.出典, A.MONUMENT.建てた年(""), "この地点の記録ではありません", A.人の手()];
+  if (字たち.some((t) => typeof t !== "string" || t.length < 5)) 欠け.push(`字を読めていない: ${JSON.stringify(字たち)}`);
+  else for (const f of (await readdir(PUB)).filter((f) => f.endsWith(".js") && f !== "answer.js")) {
+    const 本文 = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
+    for (const t of 字たち) if (本文.includes(t.trim().replace(/ +年$/, ""))) 欠け.push(`${f} に直に書いてある: 「${t}」`);
+  }
+  for (const [無い, 読めない] of [[A.MAP.地形が無い, A.MAP.読めない], [A.MAP.近くに無い, A.MAP.碑を読めない], [A.GROUND.無い.地盤, A.GROUND.読めない.地盤],
+    [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.写真({ 残る: 0, 読めず: 0 }).見出し, W.写真({ 読めず: null }).見出し]])
+    if (!無い || !読めない || 無い === 読めない || /ありません|残っていません|範囲の外/.test(読めない)) 欠け.push(`「無い」と「読めなかった」が混ざっている: 「${無い}」「${読めない}」`);
+  欠け.length ? bad(`画面をまたぐ字が、answer.js の 1 か所に無い: ${欠け.join(" ／ ")}`)
+              : ok(`画面をまたぐ ${字たち.length} の字は answer.js の 1 か所。「無い」と「読めなかった」は別の字`);
+}
+
 // 空中写真が残っているかを言う字は、words.js の 1 か所。
 //   ほかのファイルに直に書くと、画面ごとに言い方が割れる（実際に 3 通りあった）。
 {
