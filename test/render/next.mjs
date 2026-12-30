@@ -3956,10 +3956,11 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
 });
 
 // 境目の 1 行と色の一覧は、保存したあとに届くことがある。届くと、1 行の上が伸びる。
-//   返事を止めておき、保存のあとに放して、その順を必ず作る。
+//   1 行は、3 つのボタンと一緒に板の下の端に留まる（top-wide.css）。上が伸びても、送っても、見えたまま。
+//   返事を止めておき、保存のあとに放して、その順を必ず作る。色の一覧が出る「成り立ち」で見る。
 for (const [caseName, height, scrollAway] of [
   ["保存の 1 行は、境目と色の一覧があとから届いても、画面の外へ押し出されない", 800, false],
-  ["保存の 1 行から人が送って離れたら、境目と色の一覧が届いても、板を動かさない", 600, true],   // 上まで送ると 1 行が隠れる高さ
+  ["保存したあとに人が板を送ったら、境目と色の一覧が届いても、板の送りを動かさない", 600, true],   // 板の中身が入りきらない高さ
 ]) CASES.push({
   name: `${caseName}（1280×${height}・字 200%）`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1280, height },
   async setup(page) {
@@ -3971,7 +3972,7 @@ for (const [caseName, height, scrollAway] of [
   },
   async check(page) {
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-    await waitAnswer(page);
+    await waitAnswer(page); await page.locator('#modes [data-mode="land"]').click();
     // 1 行は、書けてから出る。書く順番を先に取っておき、押したあとに譲る
     await page.evaluate((k) => new Promise((held) => { navigator.locks.request(k, () => new Promise((ok) => { window.releaseWrite = ok; held(); })); }), 控えの鍵);
     await page.locator("#save").click();
@@ -3984,11 +3985,15 @@ for (const [caseName, height, scrollAway] of [
     });
     const late = () => !document.getElementById("edge").hidden && document.querySelectorAll("#legend li").length > 0;
     must(!await page.evaluate(() => !document.getElementById("edge").hidden || document.querySelectorAll("#legend li").length > 0), "境目か色が、保存の前に届いている（この検査が何も見ていない）");
-    must((await measure()).isVisible, "保存した直後に、1 行が見えていない");
+    // 下に留まっていなければ、押すために板を送ることになる。送ったあとは、上が伸びてもブラウザが位置を保つので、押し出されるかが分からない
+    const saved = await measure();
+    must(saved.isVisible && saved.scrollTop === 0, `板がいちばん上のままで、保存が押せて 1 行が見える、になっていない: ${JSON.stringify(saved)}`);
     if (scrollAway) {
-      await page.locator("#card").hover(); await page.mouse.wheel(0, -5000);
+      await page.locator("#gloss").hover(); await page.mouse.wheel(0, 5000);
+      await 待つ(page, () => document.getElementById("card").scrollTop > 0, "板を下へ送ること");
+      await page.mouse.wheel(0, -5000);
       await 待つ(page, () => document.getElementById("card").scrollTop === 0, "板をいちばん上まで送ること");
-      must(!(await measure()).isVisible, "上まで送っても、1 行が見えている（この検査が何も見ていない）");
+      must((await measure()).isVisible, "上まで送ったら、1 行が見えなくなった");
     }
     const before = await measure();
     // 書き換わった直後にも測る。描くまで待つと、そのあいだのずれを見逃す
@@ -4002,8 +4007,8 @@ for (const [caseName, height, scrollAway] of [
     await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
     const after = await measure();
     must(after.scrollHeight > before.scrollHeight, `板の中身が伸びていない（この検査が何も見ていない）: ${JSON.stringify({ before, after })}`);
-    if (scrollAway) must(after.scrollTop === 0 && !after.isVisible, `人が送ったあとに、板が動いた: ${JSON.stringify({ before, after })}`);
-    else must(after.isVisible && !(await page.evaluate(() => window.pushedOut)).length, `1 行が画面の外へ出た: ${JSON.stringify({ before, after, pushedOut: await page.evaluate(() => window.pushedOut) })}`);
+    if (scrollAway) must(after.scrollTop === 0, `人が送ったあとに、板が動いた: ${JSON.stringify({ before, after })}`);
+    must(after.isVisible && !(await page.evaluate(() => window.pushedOut)).length, `1 行が画面の外へ出た: ${JSON.stringify({ before, after, pushedOut: await page.evaluate(() => window.pushedOut) })}`);
     return `${before.scrollHeight} → ${after.scrollHeight}px・送り ${after.scrollTop}`;
   },
 });

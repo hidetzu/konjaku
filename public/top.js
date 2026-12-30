@@ -1333,20 +1333,7 @@
       else { 口.href = "./saved"; 口.classList.add("did__go--list"); 口.textContent = S.見る; }
       did.append(口);
     }
-    showSaveLine();   // 板の中で送っていると、上に隠れることがある
   }
-
-  // 広い幅では、1 行の上に境目や色の一覧があとから届き、1 行を画面の下へ押し出す。
-  //   伸びる前に見えていたときだけ、見える所まで送り直す。人が送って離れたときは動かさない。
-  let saveLineVisible = false;
-  function showSaveLine() {
-    did.scrollIntoView({ block: "nearest" });
-    saveLineVisible = true;
-  }
-  new IntersectionObserver((entries) => { saveLineVisible = entries.at(-1).intersectionRatio >= .9; }, { threshold: .9 }).observe(did);
-  // 中身を書き換えた、その場で送る。上の知らせは画面を描くときに来るので、ここではまだ伸びる前の答えが読める
-  const aboveSaveLine = new MutationObserver(() => { if (!狭い && 言った && saveLineVisible) showSaveLine(); });
-  for (const el of [$("kickNote"), card.querySelector(".head"), edgeEl, legendEl]) aboveSaveLine.observe(el, { childList: true, characterData: true, attributes: true, subtree: true });
 
   // 外したときの控えを、時刻も町名もそのまま戻す。新しい保存ではないので、数えない。
   //   戻せなかったら、控えは持ったまま。もう一度押せる。
