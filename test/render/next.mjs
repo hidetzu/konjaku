@@ -3952,6 +3952,7 @@ for (const [status, 名, 要る] of [
         const why = document.getElementById("recvWhy").getBoundingClientRect();
         return {
           できること: document.querySelector(".recv__can").textContent.trim(),
+          案内: document.getElementById("recvLead").textContent.trim(),
           手順: [...document.querySelectorAll(".recv__steps li")].map((e) => e.textContent.trim()),
           理由: document.getElementById("recvWhy").textContent.trim(),
           先に出ている: can.top < why.top,
@@ -3963,8 +3964,8 @@ for (const [status, 名, 要る] of [
       must(/すぐ受け取れます/.test(r.できること), `1 行目が「できること」でない: ${r.できること}`);
       must(r.手順.length === 2, `手順が 2 つでない（${r.手順.length}）`);
       // 共有はどの端末からもできる。渡す側をスマホと決めつけない
-      must(![r.できること, ...r.手順].some((t) => /スマホ|PC/.test(t)) && /^共有する側の端末/.test(r.できること) && /^共有する側の端末/.test(r.手順[0].replace(/^1\s*/, "")),
-        `渡す側の端末を決めつけている: ${r.できること} ／ ${r.手順.join(" ／ ")}`);
+      must(![r.案内, r.できること, ...r.手順].some((t) => /スマホ|PC/.test(t)) && /^共有する側の端末/.test(r.できること) && /^共有する側の端末/.test(r.手順[0].replace(/^1\s*/, "")),
+        `渡す側の端末を決めつけている: ${r.案内} ／ ${r.できること} ／ ${r.手順.join(" ／ ")}`);
       must(r.先に出ている, "理由が、できることより先に出ている");
       must(要る.test(r.理由), `理由が ${status} に合っていない: ${r.理由}`);
       // ⚠ **こちらの都合を、⚠ 相手や回線の都合のように言わない**
