@@ -3,6 +3,7 @@
 // 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、border の返りを差し替える。
 import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must } from "./lib.mjs";
+import { 地図, 返す, タイル } from "./basemap-fake.mjs";
 
 export const CASES = [];
 const 束 = "/data/monument/all.json", 道 = "/data/walk.json";
@@ -305,6 +306,26 @@ const 明るさ = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
   return `${枚} 枚、引いて ${全} 枚`;
 }, { setup: async (page) => { await 標高を返す(page); page.待ち = [];
   await page.route(標高の道, (r) => (page.待たせる ? void page.待ち.push(() => r.fallback()) : r.fallback())); } });
+
+足す("土地の高さの色が出ているあいだだけ、水を、その上に地図と同じ色で描く。橋は水に隠れない", "金沢", async (page) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await 答え待ち(page);
+  const 水 = () => page.evaluate(() => [...document.querySelectorAll("[data-water]")].map((c) => { const 元 = document.querySelector(`[data-tile="${c.dataset.water}"]`), 画素 = (e, x, y) => String(e.getContext("2d").getImageData(x, y, 1, 1).data);
+    return { 位置: c.style.left === 元.style.left && c.style.top === 元.style.top, 水の所: [画素(c, 40, 40), 画素(元, 40, 40)], 橋: [画素(c, 40, 256), 画素(元, 40, 256)], 陸: 画素(c, 400, 40) }; }));
+  must(!(await 水()).length, "高さの色が無いのに、水を別に描いている");
+  await 近くへ(page); await 色が(page, "ok");
+  const 合う = (r, 何) => must(r.length && r.every((x) => x.位置 && x.水の所[0] === x.水の所[1] && x.橋[0] === x.橋[1] && x.橋[0] !== x.水の所[0] && x.陸 === "0,0,0,0"), `${何}、水が地図と違う: ${JSON.stringify(r)}`);
+  const 明 = await 水(); 合う(明, "はじめ");
+  must(await page.evaluate(() => { const 後 = (a, b) => !!(document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING); return 後(".near-height", "[data-water]") && 後("[data-water]", ".me") && 後("[data-water]", '[data-layer="photo"]'); }), "水の重なる順が違う");
+  await page.mouse.move(200, 250); await page.mouse.down(); await page.mouse.move(120, 230, { steps: 6 }); await page.mouse.up(); await 答え待ち(page);
+  合う(await 水(), "引いたあと");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await 待つ(page, (前) => String(document.querySelector("[data-water]").getContext("2d").getImageData(40, 40, 1, 1).data) !== 前, "水が暗い色に替わる", 明[0].水の所[0]);
+  合う(await 水(), "暗い画面で");
+  await page.locator('#modes [data-mode="land"]').click();
+  must(!(await 水()).length, "高さの色を消しても、水の絵が残っている");
+  return `${明.length} 枚`;
+}, { setup: async (page) => { await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
 
 for (const 色 of ["light", "dark"]) 足す(`土地の高さの上でも、番号・境目・「ここ」の印の色が変わらない（${色}）`, "金沢", async (page) => {
   await page.emulateMedia({ colorScheme: 色 });

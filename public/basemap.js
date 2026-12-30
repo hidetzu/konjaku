@@ -51,7 +51,8 @@
 
   // ---- 描き方 ----
   // 描き方の口。作る({ 変わった }) が、次を返す。
-  //   面・字               置く物。字が別に無ければ null
+  //   面・字・水           置く物。字と水は、別に無ければ null。水は、水の所だけの絵（面に色を重ねるとき、その上に置く）
+  //   水を出す(する)       水の絵を作る・消す。水が null なら、呼ばれない
   //   描く({ left, top, w, h, z })   置く・動かす・縮尺・大きさを、これ 1 つで受ける
   //   色み("light"|"dark") 画面の明暗が替わった
   //   様子()               "pending" ／ "ok" ／ "unreachable"。替わったら 変わった() を呼ぶ。
@@ -68,19 +69,20 @@
   //   ほかの描き方が読めないときの、戻る先でもある。画像も読めなければ、その先は無い（いままでと同じ）。
   function 画像() {
     const 層 = 層を作る("pale");
-    return { 面: 層.el, 字: null, 出典: { 文: "国土地理院の淡色地図", 加工: false },
+    return { 面: 層.el, 字: null, 水: null, 出典: { 文: "国土地理院の淡色地図", 加工: false },
       描く: (範囲) => 敷く(層, 範囲, { url: (z, x, y) => `${g.Konjaku.GSI}/pale/${z}/${x}/${y}.png` }),
       色み() {}, 様子: () => "ok", 片づける: () => 層.el.remove() };
   }
 
-  // 下地。渡し口は「面」と「字」の 2 つ。塗りや写真は、面の上・字の下に入れる。
+  // 下地。渡し口は「面」と「字」と「水」の 3 つ。塗りや写真は、面の上・字の下に入れる。
+  //   水は、面に色を重ねて水の青が沈むときだけ、その色の上に置いて 水を出す(true)。画像の地図では、何も出ない。
   //   描き方が読めないと言ったら、丸ごと画像へ替える。混ぜると、同じ画面に 2 つの描き方が並ぶ。
   //   替えたら、開き直すまで画像のまま。出典も替わるので、変わった() で知らせる。
   function 下地({ 変わった }) {
-    const 面 = 層を作る("base").el, 字 = 層を作る("base-text").el;
+    const 面 = 層を作る("base").el, 字 = 層を作る("base-text").el, 水 = 層を作る("base-water").el;
     const 端末 = matchMedia("(prefers-color-scheme: dark)");
     const 明暗 = () => document.documentElement.dataset.theme || (端末.matches ? "dark" : "light");
-    let いま = null, 範囲 = null;
+    let いま = null, 範囲 = null, 水を見せる = false;
 
     function 画像へ(理由) { console.warn("下地を画像の地図へ戻した", 理由); 差す(画像); }
     function 差す(作る) {
@@ -91,7 +93,9 @@
         いま = d;
         面.replaceChildren(d.面);
         字.replaceChildren(...(d.字 ? [d.字] : []));
+        水.replaceChildren(...(d.水 ? [d.水] : []));
         d.色み(明暗());
+        if (d.水) d.水を出す(水を見せる);
         if (範囲) { d.描く(範囲); 変わった(); }
       } catch (e) { if (作る === 画像) throw e; return 画像へ(e); }
       確かめる();
@@ -102,8 +106,9 @@
     const 色み = () => いま.色み(明暗());
     端末.addEventListener("change", 色み);
     new MutationObserver(色み).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return { 面, 字, 出典: () => いま.出典,
+    return { 面, 字, 水, 出典: () => いま.出典,
       描く(次) { 範囲 = 次; いま.描く(次); },
+      水を出す(する) { if (水を見せる === する) return; 水を見せる = する; if (いま.水) いま.水を出す(する); },
     };
   }
 

@@ -108,7 +108,9 @@
     字.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
     const 物差し = document.createElement("canvas").getContext("2d");
     const 色 = {}, 記号 = Object.fromEntries(Object.entries(記号の線).map(([n, d]) => [n, new Path2D(d)]));
-    let 範囲 = { left: 0, top: 0, w: 0, h: 0, z: 0 }, 置いた = [], 読めない = false, 片づけた = false;
+    const 水 = document.createElement("div");
+    水.style.cssText = "position:absolute;inset:0";
+    let 範囲 = { left: 0, top: 0, w: 0, h: 0, z: 0 }, 置いた = [], 読めない = false, 片づけた = false, 水を見せる = false;
 
     function 色を読む() {
       const e = document.body.appendChild(document.createElement("i"));
@@ -117,28 +119,55 @@
       面.style.background = 色.land;
     }
 
-    function 塗り分け(t) {
-      const c = t.el, 細 = Math.min(dpr, 2);   // 面は 2 倍まで。3 倍にすると、引いたときに重い
-      c.width = c.height = S * 細;
-      const p = c.getContext("2d");
-      p.scale(細, 細);
+    // 水の所だけを、面の絵から写し取る。橋や道も一緒に写るので、水が橋を隠すことはない
+    function 水を写す(t) {
+      t.水?.remove();
+      const c = t.水 = document.createElement("canvas"), p = c.getContext("2d");
+      c.width = t.el.width; c.height = t.el.height;
+      c.dataset.water = t.鍵;
+      p.scale(c.width / S, c.height / S);
+      水を描く(p, t);
+      p.setTransform(1, 0, 0, 1, 0, 0);
+      p.globalCompositeOperation = "source-in";
+      p.drawImage(t.el, 0, 0);
+      c.style.cssText = t.el.style.cssText;
+      水.appendChild(c);
+    }
+
+    // 描く道具。p は、1 枚の広さを S とした canvas
+    function 筆(p, t) {
       p.lineCap = p.lineJoin = "round";
       const 細め = Math.max(.5, 2 ** ((t.z + 1 - 16) * .8));   // 引いたぶんだけ、線を細くする
       const 道筋 = ({ 形, k }) => {
         p.beginPath();
         for (const r of 形) r.forEach((q, i) => (i ? p.lineTo(q.x * k, q.y * k) : p.moveTo(q.x * k, q.y * k)));
       };
-      const 塗る = (名, 色名) => {
-        p.fillStyle = 色[色名];
-        for (const f of t.層[名]) if (f.type === 3) { 道筋(f); p.fill("evenodd"); }
+      return {
+        塗る(名, 色名) {
+          p.fillStyle = 色[色名];
+          for (const f of t.層[名]) if (f.type === 3) { 道筋(f); p.fill("evenodd"); }
+        },
+        引く(f, 色名, 幅) {
+          if (f.type !== 2) return;
+          道筋(f);
+          p.strokeStyle = 色[色名]; p.lineWidth = Math.max(.6, 幅 * 細め); p.stroke();
+        },
       };
-      const 引く = (f, 色名, 幅) => {
-        if (f.type !== 2) return;
-        道筋(f);
-        p.strokeStyle = 色[色名]; p.lineWidth = Math.max(.6, 幅 * 細め); p.stroke();
-      };
-      塗る("TpgphArea", "park"); 塗る("BldA", "building"); 塗る("WA", "water");
+    }
+    function 水を描く(p, t) {
+      const { 塗る, 引く } = 筆(p, t);
+      塗る("WA", "water");
       for (const f of t.層.RvrCL) if (f.属性.vt_code !== 5322) 引く(f, "water", 1.5);
+    }
+
+    function 塗り分け(t) {
+      const c = t.el, 細 = Math.min(dpr, 2);   // 面は 2 倍まで。3 倍にすると、引いたときに重い
+      c.width = c.height = S * 細;
+      const p = c.getContext("2d");
+      p.scale(細, 細);
+      const { 塗る, 引く } = 筆(p, t);
+      塗る("TpgphArea", "park"); 塗る("BldA", "building");
+      水を描く(p, t);
       for (const f of t.層.Cntr) 引く(f, "contour", 1);
       const 順 = (f) => 道の順[f.属性.vt_rdctg] ?? 1;
       for (const f of [...t.層.RdCL].sort((a, b) => 順(a) - 順(b))) {
@@ -146,6 +175,7 @@
         種 === 高速 ? 引く(f, "highway", 7) : 引く(f, 道の色[種] ?? "road", 太さ[f.属性.vt_rnkwidth] ?? 1);
       }
       for (const f of t.層.RailCL) if (f.属性.vt_railstate !== "地下") 引く(f, "rail", 1.6);
+      if (水を見せる) 水を写す(t);
     }
 
     function 読み解く(t, 中身) {
@@ -235,7 +265,7 @@
 
     色を読む();
     return {
-      面, 字, 出典: { 文: "国土地理院最適化ベクトルタイルを加工して作成", 加工: true },
+      面, 字, 水, 出典: { 文: "国土地理院最適化ベクトルタイルを加工して作成", 加工: true },
       描く(次) {
         範囲 = 次;
         const { left, top, w, h, z } = 次, 要る = new Set();
@@ -255,8 +285,9 @@
             // 画面の画素にそろえる。半端な所に置くと、タイルの境に地の色の線が出る
             t.el.style.left = `${そろえる(x * S - left)}px`;
             t.el.style.top = `${そろえる(y * S - top)}px`;
+            if (t.水) { t.水.style.left = t.el.style.left; t.水.style.top = t.el.style.top; }
           }
-        for (const [鍵, t] of タイル) if (!要る.has(鍵)) { t.el.remove(); タイル.delete(鍵); 替わった = true; }
+        for (const [鍵, t] of タイル) if (!要る.has(鍵)) { t.el.remove(); t.水?.remove(); タイル.delete(鍵); 替わった = true; }
         if (替わった) 字を置く();
         字を描く();
       },
@@ -265,9 +296,13 @@
         for (const t of タイル.values()) if (t.層) 塗り分け(t);
         字を描く();
       },
+      水を出す(見せる) {
+        水を見せる = 見せる;
+        for (const t of タイル.values()) if (見せる) { if (t.層) 水を写す(t); } else { t.水?.remove(); t.水 = null; }
+      },
       様子: () => (読めない ? "unreachable"
         : [...タイル.values()].some((t) => t.el.dataset.state === "pending") ? "pending" : "ok"),
-      片づける() { 片づけた = true; タイル.clear(); 面.remove(); 字.remove(); },
+      片づける() { 片づけた = true; タイル.clear(); 面.remove(); 字.remove(); 水.remove(); },
     };
   }
 
