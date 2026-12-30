@@ -35,5 +35,18 @@
   // 区分の形（GeoJSON の geometry）から、面を 1 つずつ取り出す。面は環の並びで、始めが外の縁、残りは穴。
   const 面たち = (形) => 形?.type === "Polygon" ? [形.coordinates] : 形?.type === "MultiPolygon" ? 形.coordinates : [];
 
-  g.KonjakuGeo = { 横, 縦, 位置, 経度, 緯度, 半径, タイル幅m, 距離, 面たち };
+  // 点が、区分の中に在るか。経緯度のまま解く。外の縁の中に在り、どの穴の中にも無いとき、中とする。
+  //   地図の答え（verify.js）と、境目（border.js）が、同じ場所で別の区分を答えないように、ここだけで決める。
+  const 環の中 = (x, y, 環) => {
+    let 中 = false;
+    for (let i = 0, j = 環.length - 1; i < 環.length; j = i++) {
+      const [xi, yi] = 環[i], [xj, yj] = 環[j];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) 中 = !中;
+    }
+    return 中;
+  };
+  const 面の中 = (lon, lat, 形) => 面たち(形).some(([縁, ...穴]) =>
+    縁 !== undefined && 環の中(lon, lat, 縁) && !穴.some((環) => 環の中(lon, lat, 環)));
+
+  g.KonjakuGeo = { 横, 縦, 位置, 経度, 緯度, 半径, タイル幅m, 距離, 面たち, 面の中 };
 })(typeof window === "undefined" ? globalThis : window);

@@ -91,7 +91,7 @@
     ext: "jpg", min: 2, max: 18 };
 
   // ---- タイル座標 ----
-  const { 横, 縦, 位置, タイル幅m } = global.KonjakuGeo;
+  const { 横, 縦, 位置, タイル幅m, 面の中 } = global.KonjakuGeo;
   function tileOf(lon, lat, z) {
     const { x: xf, y: yf } = 位置(lon, lat, z);
     const x = Math.floor(xf), y = Math.floor(yf);
@@ -457,35 +457,13 @@
     tile: (layer, z, x, y) => geojson(`${LFC}/${layer}/${z}/${x}/${y}.geojson`),
   };
 
-  // 交差数判定。外側リングに入り、かつどの穴にも入らないものだけを採る
-  function inRing(px, py, ring) {
-    let hit = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
-    }
-    return hit;
-  }
-  function inPolygon(px, py, geom) {
-    if (!geom) return false;
-    const polys = geom.type === "Polygon" ? [geom.coordinates]
-                : geom.type === "MultiPolygon" ? geom.coordinates : [];
-    for (const p of polys) {
-      if (!p.length || !inRing(px, py, p[0])) continue;
-      let hole = false;
-      for (let k = 1; k < p.length; k++) if (inRing(px, py, p[k])) hole = true;
-      if (!hole) return true;
-    }
-    return false;
-  }
-
   async function codeAt(layer, lon, lat, z) {
     const t = tileOf(lon, lat, z);
     const url = `${LFC}/${layer}/${z}/${t.x}/${t.y}.geojson`;
     const res = await geojson(url);
     if (res.state !== OK) return { ...res, url };
     for (const f of res.json?.features ?? [])
-      if (inPolygon(lon, lat, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
+      if (面の中(lon, lat, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
     // タイルは在るが、この点に重なる面が無い。これも確定的な「無い」
     return { state: OK, url, code: null };
   }
