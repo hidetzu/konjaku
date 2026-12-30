@@ -6179,8 +6179,8 @@ CASES.push({
     };
     // 境目の印は、くわしい説明を上げているあいだだけ出る（言葉と一緒に出す）
     await ひらく(page);
-    await 待つ(page, () => document.querySelector(".edge-mark").checkVisibility(), "境目の印");
-    await 指.叩く(...await 真ん中(".edge-mark")); await 動かない("印（.edge-mark）を叩いた");
+    await 待つ(page, () => document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "境目の印");
+    await 指.叩く(...await 真ん中(".edge-mark .near-dot")); await 動かない("印（.edge-mark）を叩いた");
     await page.locator("#tall").click();
     for (const sel of [".me", ".me-label"]) {
       await 指.叩く(...await 真ん中(sel)); await 動かない(`印（${sel}）を叩いた`);
@@ -7505,7 +7505,7 @@ for (const [名, viewport] of [
         await waitAnswer(page);
         await 待つ(page, () => !document.getElementById("edge")?.hidden, "土地の境目の 1 行");
         await page.waitForTimeout(300);   // 印は、言葉のすぐあとに置かれる
-        must(await page.evaluate(() => !document.querySelector(".edge-mark")?.checkVisibility()), "境目の言葉が見えていないのに、地図に印だけ出ている");
+        must(await page.evaluate(() => !document.querySelector(".edge-mark .near-dot")?.checkVisibility()), "境目の言葉が見えていないのに、地図に印だけ出ている");
         await ひらく(page);
         const r = await page.evaluate(() => {
           const e = document.getElementById("edge"), t = document.getElementById("edgeText");
@@ -7526,14 +7526,14 @@ for (const [名, viewport] of [
             //   ⚠ **同じ 1 回の判定から出る 2 つの表示なので、⚠ 同じケースで一緒に見る**
             //     （⚠ 別のケースにすると、⚠ 片方だけ出る形が通る）。
             印: (() => {
-              const m = document.querySelector(".edge-mark");
+              const m = document.querySelector(".edge-mark .near-dot");
               if (!m || m.hidden || !m.checkVisibility()) return null;
               const b = m.getBoundingClientRect(), me = document.querySelector(".me").getBoundingClientRect();
               return { x: b.x + b.width / 2 - (me.x + me.width / 2),
                        y: b.y + b.height / 2 - (me.y + me.height / 2),
-                       数: document.querySelectorAll(".edge-mark").length,
+                       数: document.querySelectorAll(".edge-mark .near-dot").length,
                        押せる: m.matches("a, button, input"),
-                       読み上げ: m.getAttribute("aria-hidden"),
+                       読み上げ: m.closest(".edge-mark").getAttribute("aria-hidden"),
                        字: m.textContent };
             })(),
           };
@@ -7607,7 +7607,7 @@ for (const [名, viewport] of [
       await page.waitForTimeout(3000);
       const r = await page.evaluate(() => ({
         // ⚠ **1 行が出ないときは、⚠ 印も出さない**（⚠ 「無い境目」に印を置かない）
-        印: [...document.querySelectorAll(".edge-mark")].filter((m) => !m.hidden).length,
+        印: [...document.querySelectorAll(".edge-mark .near-dot")].filter((m) => !m.hidden).length,
         出ている: !document.getElementById("edge")?.hidden,
         区分: (document.getElementById("gloss")?.textContent ?? "").trim(),
         板: Math.round(document.getElementById("card").getBoundingClientRect().height),
@@ -7640,7 +7640,7 @@ for (const [名, viewport] of [
       //   ⚠ **実際に踏んだ**: ⚠ 畳みを開け閉めすると板の高さが変わり、⚠ 狙点（`--aim-y`）が動く。
       //   ⚠ **「ここ」も印も同じだけ動くので、⚠ 差を見れば打ち消える**（⚠ 絶対座標だと 15px ずれた）。
       const 読む = () => page.evaluate(() => {
-        const m = document.querySelector(".edge-mark");
+        const m = document.querySelector(".edge-mark .near-dot");
         const 出 = m && !m.hidden && m.checkVisibility();
         const b = 出 ? m.getBoundingClientRect() : null;
         const me = document.querySelector(".me").getBoundingClientRect();
@@ -7648,7 +7648,7 @@ for (const [名, viewport] of [
           出: !!出,
           x: b ? b.x + b.width / 2 - (me.x + me.width / 2) : null,
           y: b ? b.y + b.height / 2 - (me.y + me.height / 2) : null,
-          数: document.querySelectorAll(".edge-mark").length,
+          数: document.querySelectorAll(".edge-mark .near-dot").length,
           行: !document.getElementById("edge")?.hidden,
           あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
@@ -7672,7 +7672,7 @@ for (const [名, viewport] of [
       await 写真をやめる(page);
       await ひらく(page);   // 狭い幅は、境目を言葉と一緒に、説明の中で出す
       await 待つ(page, () => {
-        const m = document.querySelector(".edge-mark");
+        const m = document.querySelector(".edge-mark .near-dot");
         return !!m && !m.hidden && m.checkVisibility();
       }, "地図に戻したあとの印");
       const 戻り = await 読む();
@@ -7690,18 +7690,39 @@ for (const [名, viewport] of [
       });
       await page.mouse.move(180, 引くy);
       await page.mouse.down();
-      await page.mouse.move(120, 引くy, { steps: 6 });
+      await page.mouse.move(240, 引くy, { steps: 6 });   // 離れる向きへ。「ここ」に近づくと、重ならないように外へずれる
       const 途中 = await 読む();
       await page.mouse.up();
       must(途中.出, "地図を動かしている間に、⚠ 印が消えた");
-      must(Math.abs((途中.x - 戻り.x) + 60) <= 3,
-        `印が地図に追いていない（${(途中.x - 戻り.x).toFixed(1)}px ／ 期待 -60px）`);
+      must(Math.abs((途中.x - 戻り.x) - 60) <= 3,
+        `印が地図に追いていない（${(途中.x - 戻り.x).toFixed(1)}px ／ 期待 60px）`);
       must(Math.abs(途中.y - 戻り.y) <= 3, `印が縦にずれた（${(途中.y - 戻り.y).toFixed(1)}px）`);
       // ⚠ **増えない**（⚠ `draw()` ごとに作っていたら、⚠ ここで 2 個目が出る）
       must(途中.数 === 1, `地図を動かしたら印が ${途中.数} 個になった`);
       must(途中.あふれ === 0, `印で画面が横にあふれた（${途中.あふれ}px）`);
 
-      return `写真で消える ／ 戻ると 1 個 ／ 追従 ${(途中.x - 戻り.x).toFixed(1)}px（期待 -60）`;
+      return `写真で消える ／ 戻ると 1 個 ／ 追従 ${(途中.x - 戻り.x).toFixed(1)}px（期待 60）`;
+    },
+  });
+
+  // 「ここ」の印とほぼ同じ所に輪を重ねると、「ここ」の印がずれて見える（2026-12-30。Owner が実機で気づいた）。
+  for (const [名, viewport] of [["320", { width: 320, height: 640 }], ["広い幅", PC]]) CASES.push({
+    name: `境目が近くても、輪は「ここ」の印にも札にも重ならず、検索欄と出典にも掛からない（${名}）`,
+    path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
+    async setup(page) { await 面を返す3(page, 139.7523 + 0.00004); },   // 約 3.6m 東（1.9px）
+    async check(page) {
+      await waitAnswer(page); if (viewport !== PC) await ひらく(page);
+      await 待つ(page, () => document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "境目の輪");
+      const r = await page.evaluate(() => {
+        const 箱 = (e) => e.getBoundingClientRect(), d = 箱(document.querySelector(".edge-mark .near-dot"));
+        return { 字: document.getElementById("edgeText").textContent, 線: document.querySelector(".edge-mark .near-marks__lead").getAttribute("d"),
+          遠さ: Math.hypot(d.x + d.width / 2 - 箱(document.querySelector(".me")).x - 箱(document.querySelector(".me")).width / 2, d.y + d.height / 2 - 箱(document.querySelector(".me")).y - 箱(document.querySelector(".me")).height / 2),
+          重: [".me", ".me-label", "#bar", "#attrib", "#card"].filter((s) => { const k = 箱(document.querySelector(s)); return k.width && d.left < k.right && k.left < d.right && d.top < k.bottom && k.top < d.bottom; }) };
+      });
+      must(/すぐそば/.test(r.字), `すぐそばの境目になっていない（この検査が何も見ていない）: ${r.字}`);
+      must(!r.重.length, `輪が ${r.重.join("・")} に重なる`);
+      must(r.線, "ずらした輪から、本当の場所への線が無い");
+      return `「${r.字}」・「ここ」から ${r.遠さ.toFixed()}px`;
     },
   });
 
@@ -7721,7 +7742,7 @@ for (const [名, viewport] of [
       await 待つ(page, () => !document.getElementById("edge")?.hidden, "土地の境目の 1 行");
       await page.waitForTimeout(600);
       const r = await page.evaluate(() => {
-        const m = document.querySelector(".edge-mark");
+        const m = document.querySelector(".edge-mark .near-dot");
         return {
           字: document.getElementById("edgeText").textContent.trim(),
           印: !!(m && !m.hidden && m.checkVisibility()),

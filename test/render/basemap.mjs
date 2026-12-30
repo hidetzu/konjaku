@@ -260,13 +260,16 @@ export const CASES = [
   }),
 
   // PATH の場所は、縮尺 16 の世界を 512px に区切ったマスの (310.4, 114.5) px。札は、印の 24px 上
-  //   境目の印は輪なので、印の 90px 左に置き、中を塗って見る
-  ...[["「ここ」の印", ".me", 114.5], ["「ここ」の札", ".me-label", 90.5], ["境目の印", ".edge-mark", 114.5, 90]].map(([名, sel, y, 左 = 0]) =>
+  //   境目の輪は、器の中に黒い丸を置いて見る。印の 90px 左
+  ...[["「ここ」の印", ".me", 114.5], ["「ここ」の札", ".me-label", 90.5], ["境目の印", ".edge-mark > b", 114.5, 90]].map(([名, sel, y, 左 = 0]) =>
     件(`下地: ${名}に、地名の字を重ねない`, (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 中身: 字だけ(310.4 - 左, y) }))),
     async (page) => {
       await 描けた(page);
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
-      if (左) await page.addStyleTag({ content: `${sel}{display:block!important;left:calc(50% - ${左}px)!important;top:var(--aim-y)!important;background:#000}` });
+      if (左) {
+        await page.evaluate(() => document.querySelector(".edge-mark").append(document.createElement("b")));
+        await page.addStyleTag({ content: `${sel}{position:absolute;width:20px;height:20px;border-radius:50%;transform:translate(-50%,-50%);left:calc(50% - ${左}px);top:var(--aim-y);background:#000}` });
+      }
       await page.addStyleTag({ content: "#map > .layer:not([data-layer=\"base-text\"]),[data-layer=\"paint\"],#bottom,#bar{visibility:hidden!important}" });
       // 印の中の字は、下の層を消しただけで縁の色が変わる（字のなめらかさの付け方が替わる）。透明にして、地の色だけで比べる
       await page.addStyleTag({ content: `${sel}{color:transparent!important}` });

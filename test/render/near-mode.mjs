@@ -116,7 +116,7 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   const 遠 = await 見る(page);
   must(遠.番 === 0 && 遠.札 === "いちばん近い目印は、木場公園（西へ 430m）", `遠い目印の字が違う: ${JSON.stringify(遠)}`);
   await page.locator('#modes [data-mode="map"]').click();
-  must((await 見る(page)).札 === "" && !await page.locator(".near-marks").isVisible(), "「地図」へ戻っても、断りか印が残っている");
+  must((await 見る(page)).札 === "" && !await page.locator(":not(.edge-mark) > .near-marks").isVisible(), "「地図」へ戻っても、断りか印が残っている");
   return 遠.札;
 });
 
@@ -415,7 +415,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     await page.route(部品, (r) => (page.止める ? void page.待ち.push(r) : r.fallback())); };
   const 放す = async (page, する = (r) => r.fallback()) => { page.止める = false; for (const r of page.待ち.splice(0)) await する(r); };
   const 番号が出る = (page) => 待つ(page, () => document.getElementById("app").dataset.mode === "near" && [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility())
-    && getComputedStyle(document.querySelector(".near-marks")).position === "absolute", "番号が、部品の見た目で出る");
+    && getComputedStyle(document.querySelector(":not(.edge-mark) > .near-marks")).position === "absolute", "番号が、部品の見た目で出る");
 
   足す("部品が届かなくても、最初の答えが出る。届く前に押しても、押したことが残る", "富岡", async (page, reqs) => {
     await 答え待ち(page);

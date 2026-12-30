@@ -153,16 +153,16 @@
   meLabel.textContent = "ここ";
   map.appendChild(meLabel);
   // ⚠ **境目の印**（2026-10-10。`docs/adr/0092` の 1 行を、⚠ 地図の上でも示す）。
-  //   ⚠ **`.me` と同じ段に置く**（⚠ `canvas#face` より前に append する＝塗りに洗われる側）。
-  //   ⚠ **ただし位置は経緯度から出す**（⚠ `.me` は `left:50%` の画面固定）。
+  //   ⚠ **`.me` と同じ段に置く。**⚠ **位置は経緯度から出す**（⚠ `.me` は `left:50%` の画面固定）。
+  //   描くのは「近く」と同じ部品（near-late.js の 輪を読む）。ここは、地図と同じ大きさの器。
   //   ⚠ **字を持たない。**⚠ **方角も距離も区分名も、⚠ `#edge` が字で全部言っている**
   //     （⚠ ここに字を足すと、⚠ 同じことを 2 か所で言う）。⚠ **だから `aria-hidden`。**
   //   ⚠ **押せない**（`docs/adr/0026` / `docs/adr/0092`）。⚠ **ここは「行き先」ではない。**
   const edgeMark = document.createElement("div");
   edgeMark.className = "edge-mark";
   edgeMark.setAttribute("aria-hidden", "true");
-  edgeMark.hidden = true;
-  map.appendChild(edgeMark);
+  map.insertBefore(edgeMark, meLabel);   // 引き出しの線を、「ここ」の札に掛けない
+  let 輪 = null;            // 輪を描く部品。読めるまでと、読めなかったときは、字の 1 行だけ
 
   // ⚠ **地形分類はベクタタイル（geojson）で、⚠ 画像タイルが無い。**
   //   ⚠ **色で塗るには、⚠ 自分で描く**（⚠ この縦切りでは canvas に描く）。
@@ -253,19 +253,19 @@
   //   ⚠ **`#edge` の出す／出さないは `drawEdge` が決める。**⚠ **印はそれに従うだけ**（正本を 2 つ持たない）。
   //   ⚠ **写真の上には出さない。**⚠ **その年代にこの境目があった、と読める**（`top.js` の `clearRect` と同じ理由）。
   //
-  // ⚠ **画面の外では置かない。**⚠ **`#map` は `overflow:hidden` を持っていない**（`top.css`）。
-  //   ⚠ **外に子を置くと、⚠ `documentElement.scrollWidth` が伸びて横にあふれる。**
-  //   ⚠ **上限 600m は z16 で 309px。**⚠ **375px 幅の半分（187.5px）を超えうる。**
+  // 画面の外の境目は、部品が置かない。
   function 境目を置く(left, top, w, h) {
     //   狭い幅で説明を上げていないときは、1 行が出ていないので、印も出さない（意味の分からない輪を残さない）。
     const 出す = !!境目の点 && !era && !edgeEl.hidden && !(狭い && 高さ !== "more") && !(選べる() && (見る === "meiji" || 見る === "near"));
-    if (!出す) { edgeMark.hidden = true; return; }
-    const x = lon2px(境目の点[0]) - left, y = lat2px(境目の点[1]) - top;
-    if (x < 0 || x > w || y < 0 || y > h) { edgeMark.hidden = true; return; }
-    edgeMark.style.left = `${x}px`;
-    edgeMark.style.top = `${y}px`;
-    edgeMark.hidden = false;
+    const 写す = (lon, lat) => [lon2px(lon) - left, lat2px(lat) - top], [x, y] = 出す ? 写す(...境目の点) : [];
+    輪?.update(出す ? { ここ: 写す(答えの点.lon, 答えの点.lat), 避ける: 印の所(), 浮くもの: 箱たち(浮くもの), 選択: null, 目印: [], 近く: [{ id: "border", 種類: "border", x, y }] } : null);
   }
+  // 「ここ」の印と札の四角。ほかの印を重ねない
+  const 印の所 = () => 箱たち([me, meLabel]);
+  const 箱たち = (並び) => { const m = map.getBoundingClientRect(); return 並び.filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [e, e.getBoundingClientRect()])
+    .map(([e, r]) => ({ 左: r.left - m.left, 右: r.right - m.left, 上: r.top - m.top, 下: r.bottom - m.top, 丸: e === me })); };
+  // 地図の上に浮いていて、ずらした輪を隠すもの
+  const 浮くもの = [$("bar"), document.querySelector(".brand"), document.getElementById("attrib"), document.querySelector(".steps")].filter(Boolean);
 
   // 右下の出典。いま見えている物に合わせる。
   //   写真が画面の全部を覆うまでは、下地も見えているので、下地の出典も言う。
@@ -731,8 +731,7 @@
       cx = lon2px(s.lon); cy = lat2px(s.lat);
       出どころ = "map"; moved(); 上げる();
     },
-    避ける: () => { const m = map.getBoundingClientRect(); return [me, meLabel].map((e) => e.getBoundingClientRect())
-      .map((r) => ({ 左: r.left - m.left, 右: r.right - m.left, 上: r.top - m.top, 下: r.bottom - m.top })); },
+    避ける: 印の所,
     名が出た: (目印) => 下地.印の名を除く(目印.map((s) => ({ 文: s.名前, x: lon2px(s.lon), y: lat2px(s.lat) }))),
     境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
     変わった: () => { 帯へ伝える(); if (見る === "near") { drawAnswer(); 近く.描き直す(); } },
@@ -911,6 +910,7 @@
     edgeText.textContent = KonjakuAnswer.BORDER.一行(r.方角, r.m, r.value);
     edgeEl.hidden = false;
     境目を置き直す();
+    if (!輪) 近く.輪を読む(edgeMark).then((v) => { 輪 = v; 境目を置き直す(); }, () => {});
   }
 
   // ⚠ **`draw()` の外から、⚠ 印だけ置き直す口。**
@@ -1466,9 +1466,9 @@
   // 叩いた所を選ぶ。その所が「ここ」の印の下へ来る。
   function 叩く(e) {
     // 印の上は、行き先ではない（docs/adr/0026・0092）。叩いても動かさない。
-    const 印の上 = [me, meLabel, edgeMark].some((el) => {
+    const 印の上 = [me, meLabel, ...edgeMark.querySelectorAll(".near-dot")].some((el) => {
       const r = el.getBoundingClientRect();
-      return !el.hidden && e.clientX >= r.left && e.clientX <= r.right
+      return e.clientX >= r.left && e.clientX <= r.right
         && e.clientY >= r.top && e.clientY <= r.bottom;
     });
     if (印の上) { 上げる(); return; }
