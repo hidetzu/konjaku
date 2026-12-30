@@ -65,13 +65,31 @@ const 印を押す = async (page) => {
   const b = await page.locator(".me").boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 };
+// 下の帯の席を押す。席が外れた直後の 0.3 秒は押しを受けないと決めてあるので、受けるまで押し直す。
+const 席を押す = async (page, m, 名) => {
+  const 席 = page.locator(`.tabs__item[data-mode="${m}"]`);
+  for (let i = 0; i < 20 && await 席.getAttribute("aria-pressed") !== "true"; i++) { if (i) await page.waitForTimeout(100); await 席.click(); }
+  must(await 席.getAttribute("aria-pressed") === "true", `「${名}」を押しても、選ばれない`);
+};
 // 狭い幅では、下の帯で「成り立ち」を選んだときだけ、地図に色が付く。
 const 成り立ちへ = async (page) => {
   const 席 = page.locator('.tabs__item[data-mode="land"]');
   if (!await 席.isVisible()) return false;
-  await 席.click();
-  must(await 席.getAttribute("aria-pressed") === "true", "「成り立ち」を押しても、選ばれない");
+  await 席を押す(page, "land", "成り立ち");
   return true;
+};
+// 空中写真の年代が並ぶところまで行く。狭い幅では下の帯の「写真」、広い幅では板の中。
+//   狭い幅では、押したときに、いちばん古い年代がもう出ている。
+const 写真へ = async (page) => {
+  if (!await page.locator("#modes").isVisible()) return false;
+  await 席を押す(page, "photo", "写真");
+  await page.locator("#eras .era[aria-pressed='true']").first().waitFor({ state: "visible" });
+  return true;
+};
+// 写真をやめて、地図に戻す。
+const 写真をやめる = async (page) => {
+  const 席 = page.locator('.tabs__item[data-mode="map"]');
+  await (await 席.isVisible() ? 席 : page.locator("#eraBack")).click();
 };
 // 「なぜそう言える？」を開く。狭い幅では、続きを出したときにもう開いている。
 const なぜを開く = async (page) => {
@@ -146,8 +164,7 @@ export const CASES = [
         return n;
       });
       must(前 > 0, "地形分類が 1 画素も塗られていない（⚠ 写真を出す前なのに）");
-      await page.locator('.tabs__item[data-mode="map"]').click();
-      await ひらく(page);
+      await 写真へ(page);
       await page.locator(".era").first().click();
       await page.waitForTimeout(1500);
       const r = await page.evaluate(() => {
@@ -155,15 +172,16 @@ export const CASES = [
         const g = c.getContext("2d", { willReadFrequently: true });
         const d = g.getImageData(0, 0, c.width, c.height).data;
         let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
-        return { 残り: n, 断り: (document.getElementById("eraNote").textContent ?? "").trim(),
-                 凡例: document.getElementById("legend").hidden,
+        return { 残り: n, 断り: document.getElementById("eraNote").textContent, 選: document.querySelector('.era[aria-pressed="true"]')?.checkVisibility(),
+                 言: document.getElementById("voice").textContent, 凡例: !document.getElementById("legend").checkVisibility(),
                  写真: document.querySelectorAll('[data-layer="photo"] img').length };
       });
       must(r.残り === 0, `写真の上に地形分類の色が ${r.残り} 画素残っている（⚠ canvas を消していない）`);
       must(r.凡例, "写真を出しているのに凡例が出たまま（⚠ 画面に無い色を名乗っている）");
-      must(/空中写真を出しています/.test(r.断り), `何を出しているかを言っていない: ${r.断り}`);
+      must(r.選 && !r.断り, `どの年代かを、帯が示していないか、行を足している: ${JSON.stringify(r)}`);
+      must(r.言 === "空中写真 1936–42（陸軍撮影）", `読み上げで、どの年代かが分からない: ${r.言}`);
       must(r.写真 > 0, "写真のタイルが 1 枚も敷かれていない");
-      return `塗り ${前} → 0 画素・写真 ${r.写真} 枚・凡例を隠した・「${r.断り.slice(0, 18)}…」`;
+      return `塗り ${前} → 0 画素・写真 ${r.写真} 枚・凡例を隠した・読み上げ「${r.言}」`;
     },
   },
 
@@ -197,7 +215,7 @@ export const CASES = [
       must(/maps\.gsi\.go\.jp/.test(地図.先 ?? ""), `出典の行き先が地理院ではない: ${地図.先}`);
 
       // 写真を出しても消えない
-      await ひらく(page);
+      await 写真へ(page);
       await page.locator(".era").first().click();
       await page.waitForTimeout(1200);
       const 写真中 = await 見る();
@@ -205,8 +223,7 @@ export const CASES = [
         `写真を出したら出典が隠れた: ${JSON.stringify(写真中)}`);
 
       // 「ほか N 種を見る」を開いても覆われない
-      await ひらく(page);
-      await page.locator(".era-back").click();
+      await 写真をやめる(page);
       await page.waitForTimeout(600);
       await 成り立ちへ(page);
       await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "凡例");
@@ -222,30 +239,39 @@ export const CASES = [
   },
 
   {
-    // ⚠ **利用者役 3 名中 1 名が「7 個目があるのは、⚠ 指で払って初めて分かった」と言った**
-    //   （2026-08-29）。⚠ **実測では 309px が画面の外にあった。**
-    // ⚠ **「収まっている」は、⚠ 字を見ても分からない。**
-    name: "年代は全部が画面に収まり、44×44 を割らない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    // 利用者役 3 名中 1 名が「7 個目があるのは、指で払って初めて分かった」と言った（2026-08-29）。
+    //   入るなら全部並べる。入らなければ横に送り、端の札を半分ほど見せて、続きが在ることを示す。
+    name: "年代は 1 本の帯に並び、44×44 を割らず、入らない分は端が半分見える", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
-      await waitAnswer(page); await waitEras(page); await ひらく(page);
-      const r = await page.evaluate(() => {
-        const box = document.getElementById("eras");
-        const 的 = [...box.querySelectorAll(".era")].map((e) => {
-          const b = e.getBoundingClientRect();
-          return { 字: e.textContent.trim(), w: Math.round(b.width), h: Math.round(b.height),
-                   画面内: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth };
-        });
-        return { 的, 横に隠れている: Math.round(Math.max(0, box.scrollWidth - box.clientWidth)),
-                 横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+      await waitAnswer(page); await waitEras(page);
+      await 写真へ(page);
+      const 測る = () => page.evaluate(() => {
+        const 箱 = document.getElementById("eras"), b = 箱.getBoundingClientRect(), 左 = b.left + 1, 右 = b.right - 1;
+        const 的 = [...箱.children].map((e) => { const q = e.getBoundingClientRect();
+          return { w: q.width, h: q.height, top: Math.round(q.top), 率: Math.max(0, Math.min(q.right, 右) - Math.max(q.left, 左)) / q.width, 選: e.getAttribute("aria-pressed") === "true", 中: (q.left + q.right) / 2 }; });
+        const 保 = document.getElementById("save").getBoundingClientRect();
+        return { 的, 中: (左 + 右) / 2, 残: 箱.scrollWidth - 箱.clientWidth, 保存と離れる: 保.left >= b.right, 保存: 保.width >= 44 && 保.height >= 44,
+          あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
-      must(r.的.length > 0, "年代が 1 つも出ていない");
-      must(r.横に隠れている === 0, `年代が ${r.横に隠れている}px 画面の外にある（⚠ 指で払わないと見えない）`);
-      const 小さい = r.的.filter((t) => t.w < 44 || t.h < 44);
-      must(!小さい.length, `年代が 44×44 を割っている: ${小さい.map((t) => `${t.字} ${t.w}x${t.h}`).join(" / ")}`);
-      const 外 = r.的.filter((t) => !t.画面内);
-      must(!外.length, `年代が画面の外に出ている: ${外.map((t) => t.字).join(" / ")}`);
-      must(!r.横あふれ, "画面が横にあふれている");
-      return `${r.的.length} 年代・全部 ${r.的[0].w}x${r.的[0].h} 以上・隠れ 0px`;
+      const 出た = [];
+      for (const [width, height] of [[320, 568], [344, 720], [360, 740], [375, 667], [390, 664], [430, 900], [667, 375]]) {
+        await page.setViewportSize({ width, height });
+        for (const i of [0, 3, 6]) {
+          await page.locator("#eras .era").nth(i).click();
+          const r = await 測る(), 名 = `幅 ${width}・${i + 1} つ目`;
+          must(r.的.length === 7 && new Set(r.的.map((t) => t.top)).size === 1, `${名}: 7 つが 1 本に並んでいない`);
+          must(r.的.every((t) => t.w >= 43.99 && t.h >= 44), `${名}: 44×44 を割った: ${r.的.map((t) => `${t.w}x${t.h}`)}`);
+          must(r.保存 && r.保存と離れる && r.あふれ <= 0, `${名}: 保存に重なるか、画面が横にあふれた: ${JSON.stringify(r)}`);
+          must(r.的[i].選 && r.的[i].率 > .98, `${名}: 選んだ年代が見えきっていない（${r.的[i].率}）`);
+          if (r.残 <= 1) continue;
+          if (i === 3) { must(Math.abs(r.的[3].中 - r.中) < 2, `${名}: 選んだ年代が真ん中に無い`); continue; }
+          const 端 = r.的.map((t) => t.率).filter((x) => x > .02 && x < .98);
+          must(端.length === 1 && 端[0] >= .29 && 端[0] <= .71, `${名}: 端の札が半分ほど見えていない（${端.map((x) => x.toFixed(2))}）`);
+        }
+        出た.push(`${width}: ${(await 測る()).残 > 1 ? "送る" : "全部"}`);
+      }
+      must(/320: 送る/.test(出た.join()) && /390: 全部/.test(出た.join()), `入る・入らないの両方を見ていない: ${出た}`);
+      return 出た.join("・");
     },
   },
 
@@ -358,34 +384,6 @@ CASES.push(
       must(r.答え >= 4.5, `暗い色みで、答えの文が読みにくい（${r.答え}）`);
       must(r.出典 >= 4.5, `暗い色みで、出典が読みにくい（${r.出典}）`);
       return `板 ${r.板の地}・答え ${r.答え}・出典 ${r.出典}`;
-    },
-  },
-
-  {
-    // ⚠ **320×640 はいちばん狭い**（`ui-ux-review` §0）。
-    //   ⚠ **年代は折り返す。**⚠ **折り返しても 44×44 を割らず、⚠ 横にあふれないこと。**
-    //   ⚠ **375px では折り返さないので、⚠ この形は 320px でしか通らない。**
-    name: "320px でも、年代は折り返して収まる", path: `/?${TOYOSU}`, origin: NEXT_BASE,
-    viewport: { width: 320, height: 640 },
-    async check(page) {
-      await waitAnswer(page); await waitEras(page); await ひらく(page);
-      const r = await page.evaluate(() => {
-        const box = document.getElementById("eras");
-        const 的 = [...box.querySelectorAll(".era")].map((e) => {
-          const b = e.getBoundingClientRect();
-          return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top) };
-        });
-        return { 的, 段: new Set(的.map((t) => t.top)).size,
-                 横に隠れている: Math.round(Math.max(0, box.scrollWidth - box.clientWidth)),
-                 横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth };
-      });
-      must(r.的.length > 0, "年代が 1 つも出ていない");
-      must(r.段 >= 2, `320px なのに折り返していない（${r.段} 段）。⚠ 幅の指定が効いていない可能性がある`);
-      must(r.横に隠れている === 0, `年代が ${r.横に隠れている}px 画面の外にある`);
-      const 小さい = r.的.filter((t) => t.w < 44 || t.h < 44);
-      must(!小さい.length, `折り返したら 44×44 を割った: ${小さい.map((t) => `${t.w}x${t.h}`).join(" / ")}`);
-      must(!r.横あふれ, "画面が横にあふれている");
-      return `${r.的.length} 年代・${r.段} 段・全部 ${Math.min(...r.的.map((t) => t.w))}x44 以上・隠れ 0px`;
     },
   },
 
@@ -1243,11 +1241,11 @@ CASES.push({
     must(保存前.字 !== 保存後.字,
       `保存の状態が、字では分からない（${保存前.字} → ${保存後.字}）`);
 
-    const 年代前 = await 撮る(".era");
-    await ひらく(page);
-    await page.locator(".era").first().click();
+    await 写真へ(page);   // 1 つめは、もう選ばれている
+    const 年代前 = await 撮る(".era:nth-child(2)");
+    await page.locator(".era").nth(1).click();
     await page.waitForTimeout(1500);
-    const 年代後 = await 撮る(".era");
+    const 年代後 = await 撮る(".era:nth-child(2)");
     // ⚠ **年代は、⚠ いま aria-pressed だけで表している。**⚠ **字は変わらない。**
     //   ⚠ **`ui-ux-review` §3 は「字か aria-* も」なので、⚠ これは満たしている。**
     //   ⚠ **満たしているところで止める。**⚠ **ここで「字も変えろ」と足すと、
@@ -1865,7 +1863,9 @@ CASES.push({
             && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
             f.querySelector(".frame__win").getBoundingClientRect(), i.getBoundingClientRect())),
         破線: getComputedStyle(f.querySelector(".frame__win")).borderTopStyle === "dashed",
-        窓の字: f.querySelector(".frame__win").innerText.trim(),
+        // 絵の出典（.frame__cite）は、どの絵にも付く。読めなかったと言う字とは分けて見る
+        窓の字: [...f.querySelector(".frame__win").children].filter((e) => !e.matches(".frame__cite"))
+          .map((e) => e.innerText ?? "").join("").trim(),
       })),
       横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }));
@@ -1899,7 +1899,7 @@ CASES.push({
       }],
     // ⚠ **逆側も見る。**⚠ **全部 404 なら、⚠ これまでどおり「残っていません」**
     ["どの年代も本当に無い", (id) => id === "seamlessphoto" ? null : 無い, (r) => {
-      must(r.見出し === "この場所の空中写真は、残っていません", `無いと確かめたのに、そう言っていない: ${r.見出し}`);
+      must(r.見出し === "この場所には、昔の空中写真が残っていません", `無いと確かめたのに、そう言っていない: ${r.見出し}`);
     }],
     ["確認は通り、並べる絵が 1 枚も届かない", (id, 確認) => !確認 && 落とす, (r) => {
       must(/、7 年代の空中写真が残っています$/.test(r.見出し), `確かめた数が変わった: ${r.見出し}`);
@@ -1924,7 +1924,7 @@ CASES.push({
   // ⚠ **明治期の地図を読めないとき、⚠ 枠を黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
   //   ⚠ **「読めなかった」と「この地域を含んでいない（404）」を、⚠ 混ぜない**（掟 §1）。
   const 明治期 = /\/xyz\/swale\//;
-  // ⚠ **見出しの「明治期から今まで、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
+  // ⚠ **見出しの「明治期の地図と、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
   //   付けない: 作られていない地域（404）・読めない ／ 付ける: 地図は在る（この点に区分が無くても）
   // 1 色で塗ったタイル（256×256）。この点の色だけを変えて、読み取りの結果を選ぶ。
   const 一色 = (...rgba) => 塗る(() => rgba);
@@ -1947,15 +1947,15 @@ CASES.push({
     ["この地域を含んでいない", 無い, "このあたりは、この地図の範囲の外です", "", "7 年代の"],
     ["読み取れたが、絵だけ届かない", (route) =>
       route.request().resourceType() === "fetch" ? route.fallback() : route.abort(),
-    "河川・湖沼・海面 でした", "読み込めませんでした", "明治期から今まで、7 年代の"],
+    "河川・湖沼・海面 でした", "読み込めませんでした", "明治期の地図と、7 年代の"],
     ["読めて、区分がある", (route) => route.fallback(),
-      "河川・湖沼・海面 でした", "", "明治期から今まで、7 年代の", true],
+      "河川・湖沼・海面 でした", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、この点に区分が無い", 一色(0, 0, 0, 0),
-      "この地図では、この場所に色が付いていません", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に色が付いていません", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、凡例に無い色", 一色(255, 0, 255, 255),
-      "この地図からは、この場所の区分を読み取れませんでした", "", "明治期から今まで、7 年代の", true],
+      "この地図からは、この場所の区分を読み取れませんでした", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、この点は線（堤防）", 一色(144, 73, 11, 255),
-      "この地図では、この場所に堤防が描かれています", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に堤防が描かれています", "", "明治期の地図と、7 年代の", true],
   ]) CASES.push({
     name: `深掘りの明治期の枠: ${名}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -2940,7 +2940,7 @@ CASES.push({
 //   ⚠ **突き合わせるのではなく、⚠ 1 つにした。**
 // ⚠ **これで確かめられるのは「画面と口が噛み合っている」まで。**
 //   ⚠ **本物の D1 と話せるかは、⚠ 出したあとにしか分からない**（`CLAUDE.md` §1）。
-const 合言葉の口 = async (page, opts = {}) => {
+export const 合言葉の口 = async (page, opts = {}) => {
   const W = { default: WORKER_NEXT };
   const db = fakeDb();
   const env = { DB: db, ...(opts.env ?? {}) };
@@ -3591,7 +3591,7 @@ for (const viewport of [SP, PC]) for (const 写真 of [false, true]) CASES.push(
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    if (写真) { await ひらく(page); await page.locator(".era").first().click(); }
+    if (写真) { await 写真へ(page); await page.locator(".era").first().click(); }
     const 層 = 写真 ? "photo" : "base";
     await page.locator(`[data-layer="${層}"] img`).first().waitFor({ state: "attached" });
     await 待つ(page, () => [...document.querySelectorAll("#map > .layer:not([hidden])")].every((e) => [...e.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth)), "絵が届くこと");
@@ -3649,6 +3649,51 @@ for (const [名, する, 要る] of [
     must(r.明治期 === "ok" && r.写真 === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
     must(r.字 === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "いま、この場所を調べられません") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
     return `成り立ち ${r.成り立ち}・明治期 ok・写真 ok・写真 7 年代を調べた`;
+  },
+});
+
+// ---- 明治期の地図の 1 枚を、絵と、画素ごとの区分にする（verify.js の swaleImage） ----
+//   凡例は、映した絵と同じ画素から数える。別々に取ると、絵と凡例が食い違いうる。
+CASES.push({
+  name: "明治期の地図の絵と区分は、同じ 1 枚から作り、点の答えと合い、2 回取らない", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+  setup: (page) => { page.取った = []; page.on("request", (q) => { if (/\/swale\//.test(q.url())) page.取った.push(q.url()); }); },
+  async check(page) {
+    await waitAnswer(page);
+    const r = await page.evaluate(async () => {
+      const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
+      const t = Konjaku.tileOf(lon, lat, 16), 点 = await KonjakuLand.meijiAnswer(lon, lat);
+      const [a, b] = await Promise.all([Konjaku.swaleImage(t.x, t.y), Konjaku.swaleImage(t.x, t.y)]);
+      const 絵 = a.絵.getContext("2d").getImageData(0, 0, 256, 256).data;
+      // 絵の画素を、もう一度ふつうに読んで、区分と突き合わせる
+      let 違い = 0, 色あり = 0;
+      for (let i = 0; i < a.区分.length; i++) {
+        const c = 絵[i * 4 + 3] ? KonjakuSwale.classify(絵[i * 4], 絵[i * 4 + 1], 絵[i * 4 + 2]) : null;
+        const 要る = !絵[i * 4 + 3] ? 0 : c ? Konjaku.SWALE.indexOf(c) + 1 : 255;
+        if (要る) 色あり++;
+        if (要る !== a.区分[i]) 違い++;
+      }
+      return { 点: 点.value, 絵の点: Konjaku.SWALE[a.区分[t.py * 256 + t.px] - 1]?.name, 違い, 色あり, 同じ: a.絵 === b.絵, 状態: a.state };
+    });
+    must(r.状態 === "ok" && r.色あり > 0 && r.色あり < 65536 && r.違い === 0, `絵と区分が合わない: ${JSON.stringify(r)}`);
+    must(r.点 && r.点 === r.絵の点, `点の答えと、絵の同じ点の区分が違う: ${JSON.stringify(r)}`);
+    must(r.同じ && page.取った.length > 0 && new Set(page.取った).size === page.取った.length, `同じ画像を 2 回取っている: ${page.取った.length} 回`);
+    return `${r.点}・色のある画素 ${r.色あり}・取ったのは ${page.取った.length} 枚`;
+  },
+});
+CASES.push({
+  name: "明治期の地図の 1 枚は、無い（404）と読めないを分け、読めなかったことは覚えない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  setup: (page) => { page.手 = (r) => r.abort(); return page.route(/\/swale\/16\/1\/[12]\.png/, (r) => page.手(r)); },
+  async check(page) {
+    await waitAnswer(page);
+    const 読む = (y) => page.evaluate((y) => Konjaku.swaleImage(1, y).then((r) => r.state + (r.絵 ? "・絵" : "")), y);
+    const 出た = [await 読む(1)];
+    page.手 = (r) => r.fulfill({ status: 403, body: "" }); 出た.push(await 読む(1));
+    page.手 = (r) => r.fulfill({ status: 404, body: "" }); 出た.push(await 読む(2));
+    page.手 = (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+    出た.push(await 読む(1));
+    must(出た.join() === "unreachable,unreachable,absent,ok・絵", `状態が違う: ${出た.join(" → ")}`);
+    return "通信断・403 は読めない、404 は無い、あとで届けば読める";
   },
 });
 
@@ -3728,7 +3773,9 @@ for (const [何, 件, 幅, 高, 倍] of [
       const r = document.getElementById("code").getBoundingClientRect();
       const 帯 = document.querySelector(".tabs"), 下 = 帯?.checkVisibility() ? 帯.getBoundingClientRect().top : innerHeight;
       return { 上: Math.round(r.top), 下の空き: Math.round(下 - r.bottom), 左: Math.round(r.left),
-        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY) };
+        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY),
+        // 広い幅では、一覧だけが中で動く（read-wide.css）
+        一覧: Math.round(document.getElementById("list").scrollTop) };
     });
     const 見える = (r, いつ) => {
       must(r.上 >= 0 && r.下の空き >= 0, `${いつ}: 板が見える範囲から出ている: ${JSON.stringify(r)}`);
@@ -3740,7 +3787,7 @@ for (const [何, 件, 幅, 高, 倍] of [
     await page.locator("#crossDev").click();
     await 待つ(page, () => document.getElementById("code").checkVisibility(), "板");
     const 押した = await 測る();
-    must(押した.y > 0, "ページを動かさずに押せた（この検査が何も見ていない）");
+    must(押した.y > 0 || 押した.一覧 > 0, "ページも一覧も動かさずに押せた（この検査が何も見ていない）");
     見える(押した, "押したとき");
     must(await page.evaluate(() => document.activeElement.id) === "code", "板へフォーカスが移っていない（読み上げで気づけない）");
     // ページを動かしても、板は残る
@@ -4238,8 +4285,8 @@ for (const [名, ll, 数, subが残る] of [
   ["軽井沢", "ll=36.3418,138.6353", 1, false],
 ]) {
   CASES.push({
-    name: `${名}で、年代のチップに見出しが付く`,
-    path: `/?${ll}`, origin: NEXT_BASE, viewport: SP,
+    name: `${名}で、年代のチップに見出しが付く（広い幅）`,
+    path: `/?${ll}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
       await waitAnswer(page);
       await ひらく(page);
@@ -4916,7 +4963,11 @@ CASES.push({
         value: "旧水部", at: 1788000000000 }]),
   async check(page) {
     await 待つ(page, () => document.querySelectorAll("#listItems li").length > 0, "一覧の行");
-    await page.locator("#listItems a").first().click();
+    // 広い幅の一覧は、右に読み物を出すので深掘りへ移らない。ここで見るのは「来た画面へ戻る」なので、リンクで移る
+    await page.evaluate(() => {
+      const a = document.createElement("a"); a.href = "./deep?ll=35.65531,139.79672";
+      document.body.append(a); a.click();
+    });
     await 待つ(page, () => location.pathname.includes("deep"), "深掘り画面");
     await page.waitForTimeout(2500);
     const 字 = await page.evaluate(() => document.getElementById("back").textContent.trim());
@@ -5026,8 +5077,10 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
     await 待つ(page, () => document.getElementById("star").textContent.includes("1"), "☆ の件数");
     const 測る = () => page.evaluate(() => {
       const 見える = (s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility()), 箱 = (e) => e.getBoundingClientRect();
-      const 器 = 見える("main,#doc,#bar"), c = getComputedStyle(器), q = 箱(器), 地 = 箱(document.querySelector(".brand"));
-      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [q.left + parseFloat(c.paddingLeft), q.right - parseFloat(c.paddingRight)],
+      const 内 = (e) => { const c = getComputedStyle(e), q = 箱(e); return [q.left + parseFloat(c.paddingLeft), q.right - parseFloat(c.paddingRight)]; };
+      // 一覧と読み物が並ぶときは、左は一覧の左、右は読み物の右
+      const 左器 = 見える("main,#doc,#bar"), 右器 = 見える(".reader__doc") ?? 左器, 地 = 箱(document.querySelector(".brand"));
+      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [内(左器)[0], 内(右器)[1]],
         地: 地.left === 0 && 地.width === document.documentElement.clientWidth };
     });
     const 出 = [];
@@ -5035,11 +5088,13 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
       await page.setViewportSize({ width: 幅, height: 850 });
       await page.evaluate((v) => document.body.style.setProperty("--page", v ?? ""), 広げる ?? null);
       await page.waitForTimeout(100);
+      if (面 === "保存した場所" && 幅 >= 700) await 待つ(page, () => !!document.querySelector(".reader__doc"), "右の読み物");
       const r = await 測る(), 差 = r.帯.map((x, i) => Math.abs(x - r.中身[i])), 許す = 面 === "地図" && 幅 < 700 ? 4.5 : 1;
       must(r.地, `帯の地が、画面の幅いっぱいでない（幅 ${幅}）`);
       must(差.every((d) => d <= 許す), `端がそろっていない（幅 ${幅}${広げる ? `・中身 ${広げる}` : ""}）: 帯 ${r.帯.map(Math.round)} ／ 中身 ${r.中身.map(Math.round)}`);
       const 広さ = r.中身[1] - r.中身[0];
-      must(幅 < 1280 || Math.abs(広さ - (広げる ? 912 : 608)) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
+      const 決め = Math.min(幅 - 48, 広げる ? 912 : { 保存した場所: 952 }[面] ?? 608);
+      must(幅 < 1280 || Math.abs(広さ - 決め) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
       出.push(`${幅}: ${r.中身.map(Math.round).join("-")}`);
     }
     return 出.join(" ／ ");
@@ -6960,7 +7015,8 @@ for (const [名, viewport, 畳む] of [
       await page.waitForTimeout(400);
       const 開 = await 見る();
       must(開.出典 && 開.二行目 && 開.名乗り && 開.保存, "説明を上げても、出典の名・2 行目・名乗り・保存のどれかが出ない");
-      must(開.開いている && 開.年代 && 開.なぜ,
+      must(開.開いている && !開.年代 && 開.なぜ,   // 年代は「写真」の中。「地図」の説明には出さない
+       
         "押しても開かない（⚠ 押しても何も起きない導線になっている）");
       must(開.板 > 閉, `押しても板が伸びない（${閉} → ${開.板}）`);
       must(!開.横あふれ, "開いたら、画面が横にあふれた");
@@ -6980,7 +7036,7 @@ for (const [名, viewport, 畳む] of [
       must(点の答え, "動かした先の答えが来ない");
       await waitEras(page);
       const 後 = await 見る();
-      must(後.開いている && 後.年代 && 後.なぜ, "場所を変えたら、板が勝手に畳まれた");
+      must(後.開いている && 後.なぜ, "場所を変えたら、板が勝手に畳まれた");
       // × で答えの段へ。押したものが消えても、キーボードの行き先は残る
       await page.click("#close");
       const 下 = await 見る();
@@ -7240,14 +7296,13 @@ for (const [名, viewport] of [
       // ⚠ **狭い幅では、⚠ 年代は畳みの中**（`docs/adr/0091`）。⚠ **利用者と同じ手順で開く。**
       //   ⚠ **開かずに押そうとすると、⚠ `checkVisibility()` が false のまま時間切れになる**
       //     （⚠ 実測 375×667・春日部: ⚠ 年代のボタンは y=617・63x44 で、⚠ 畳みの中）。
-      await ひらく(page);
-      await 待つ(page, () => document.querySelectorAll("#eras .era").length > 0, "年代のボタン");
+      await 写真へ(page);
       await page.locator("#eras .era").first().click();
-      await 待つ(page, () => !document.getElementById("eraBack")?.hidden, "地図に戻すボタン");
       const 写真 = await 読む();
       must(!写真.出, "空中写真を出しているのに、⚠ 印が出ている");
       // ⚠ **地図に戻したら、⚠ 戻ること**（⚠ 消したきりにしない）
-      await page.locator("#eraBack").click();
+      await 写真をやめる(page);
+      await ひらく(page);   // 狭い幅は、境目を言葉と一緒に、説明の中で出す
       await 待つ(page, () => {
         const m = document.querySelector(".edge-mark");
         return !!m && !m.hidden && m.checkVisibility();
@@ -7765,7 +7820,7 @@ CASES.push({
     // ⚠ **手を入れてから開き直す**（⚠ `setup` に置くと、⚠ ここから切り替えられない）
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitAnswer(page); await waitEras(page);
-    await ひらく(page);
+    page.ずれ = await 写真へ(page) ? 1 : 0;   // 狭い幅では、1 つめの年代はもう届いている。まだ取っていない年代から押す
     // ⚠ **出た字を全部控える。**⚠ **最後の字だけ見ると、⚠ 一瞬の嘘を見逃す。**
     await page.evaluate(() => {
       const n = document.getElementById("eraNote");
@@ -7777,14 +7832,14 @@ CASES.push({
   };
   const 押す = async (page, i) => {
     await page.evaluate(() => { globalThis.__字 = []; });
-    await page.locator("#eras .era").nth(i).click();
+    await page.locator("#eras .era").nth(i + page.ずれ).click();
   };
   const 読む = (page) => page.evaluate(() => {
     const n = document.getElementById("eraNote"), c = document.querySelector('[data-layer="paint"]');
     const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
     let 塗り = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) 塗り++;
     return { 隠れ: n.hidden, 字: n.textContent, 全部: globalThis.__字, 塗り,
-      凡例: !document.getElementById("legend").hidden,
+      凡例: document.getElementById("legend").checkVisibility(),
       失敗: KonjakuWords.photoSay({ kind: "fail" }).body, まだ: KonjakuWords.photoSay({ kind: "late" }).body };
   });
   const 字を待つ = (page, 語, label) => page.waitForFunction(
@@ -7792,6 +7847,11 @@ CASES.push({
     語, { timeout: 15000 }).catch(async () => {
     throw new Error(`${label}（⚠ いまの字「${(await 読む(page)).字}」）`); });
   const 出す = "空中写真を出しています";
+  // 出せたとき、広い幅は字で言う。狭い幅は、どの年代かを帯が示すので、断りを消す（写真は届いている）。
+  const 出たのを待つ = (page, 広, label) => 広 ? 字を待つ(page, 出す, label) : page.waitForFunction(
+    () => document.getElementById("eraNote").hidden && [...document.querySelectorAll('[data-layer="photo"] img')].some((i) => i.complete && i.naturalWidth),
+    null, { timeout: 15000 }).catch(async () => { throw new Error(`${label}（⚠ いまの字「${(await 読む(page)).字}」）`); });
+  const 出ている = (r, 広) => 広 ? r.字.includes(出す) : r.隠れ && !r.字;
   const 色の字 = "地形分類の色は、いまの土地の話なので消しています";
   const 足す = (name, check, viewport = SP) => CASES.push({ name, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport, check: (page) => check(page, viewport === PC) });
   // 色の話は、色と写真を一緒に出せる広い幅だけでする。狭い幅の「地図」には、消す色が無い
@@ -7814,11 +7874,11 @@ CASES.push({
       `色の文と動きが食い違っている（塗り ${r.塗り} 画素・凡例 ${r.凡例}）: ${r.字}`);
     手.いま = 届く;
     await 押す(page, 0);
-    await 字を待つ(page, 出す, "同じ年代を押し直しても、取り直していない");
+    await 出たのを待つ(page, 広, "同じ年代を押し直しても、取り直していない");
     return `「${r.字}」→ 押し直すと「${(await 読む(page)).字.slice(0, 24)}…」`;
   });
 
-  足す("写真が一部だけ届いたときは、出していると言う（真ん中が欠けても）", async (page) => {
+  両方の幅で("写真が一部だけ届いたときは、読めなかったと言わない（真ん中が欠けても）", async (page, 広) => {
     const 手 = await 開く(page);
     const [lat, lon] = TOYOSU.slice(3).split(",").map(Number);
     const 真ん中 = await page.evaluate(([a, b]) => {
@@ -7831,11 +7891,11 @@ CASES.push({
         return ok ? 届く(route) : route.fulfill({ status: 404, body: "" });
       };
       await 押す(page, i);
-      await 字を待つ(page, 出す, `${名}届いたのに、出していると言わない`);
+      await 出たのを待つ(page, 広, `${名}届いたのに、出していると言わない`);
       await page.waitForTimeout(1600);
       const r = await 読む(page);
       must(数.届 > 0 && 数.欠 > 0, `一部だけ届く形を作れていない（${JSON.stringify(数)}）`);
-      must(r.字.includes(出す), `${名}届いたのに、あとから字が変わった: ${r.字}`);
+      must(出ている(r, 広), `${名}届いたのに、あとから字が変わった: ${r.字}`);
       出た.push(`${名}（届いた ${数.届}・欠けた ${数.欠}）`);
     }
     return 出た.join(" ／ ");
@@ -7854,8 +7914,8 @@ CASES.push({
       `成否が分からないうちに言い切った: ${前.全部.join(" → ")}`);
     must(待ち.length > 0, "写真を 1 枚も止めていない（⚠ この検査が何も見ていない）");
     for (const r of 待ち) await 届く(r);
-    await 字を待つ(page, 出す, "遅れて届いたのに、出していると言わない");
-    return `「${前.字.slice(0, 20)}…」→ 届いたら「${出す}」（止めた ${待ち.length} 枚）`;
+    await 出たのを待つ(page, 広, "遅れて届いたのに、出していると言わない");
+    return `「${前.字.slice(0, 20)}…」→ 届いたら「${(await 読む(page)).字 || "（断りが消える）"}」（止めた ${待ち.length} 枚）`;
   });
 
   両方の幅で("前の年代の遅れた成否が、いまの表示を変えない", async (page, 広) => {
@@ -7863,7 +7923,7 @@ CASES.push({
     const ids = await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era));
     let 待ち = [];
     // ⚠ **止める年代は、⚠ 毎回変える**（⚠ 一度届いた絵はブラウザが持っていて、⚠ 取りに行かない）
-    const 前を止める = (i, 次) => { 待ち = []; 手.いま = (route, [id]) => id === ids[i] ? void 待ち.push(route) : 次(route); };
+    const 前を止める = (i, 次) => { 待ち = []; 手.いま = (route, [id]) => id === ids[i + page.ずれ] ? void 待ち.push(route) : 次(route); };
     const 放す = async (どう) => {
       must(待ち.length > 0, "前の年代を 1 枚も止めていない（⚠ この検査が何も見ていない）");
       for (const r of 待ち) await どう(r).catch(() => {});
@@ -7880,18 +7940,19 @@ CASES.push({
     // ② 前が遅れて失敗する ／ いまは届いている
     前を止める(2, 届く);
     await 押す(page, 2); await 押す(page, 3);
-    await 字を待つ(page, 出す, "いまの年代が届いたのに言わない");
+    await 出たのを待つ(page, 広, "いまの年代が届いたのに言わない");
     await 放す(届かない);
     r = await 読む(page);
-    must(r.字.includes(出す), `前の年代の失敗で、いまの字が変わった: ${r.字}`);
+    must(出ている(r, 広), `前の年代の失敗で、いまの字が変わった: ${r.字}`);
     // ③ 地図に戻したあとに届く（⚠ 猶予の時計も一緒に止まること）
     前を止める(4, 届く);
     await 押す(page, 4);
-    await page.locator("#eraBack").click();
+    await 写真をやめる(page);
     await 放す(届く);
     await page.waitForTimeout(1300);
     r = await 読む(page);
-    must(r.隠れ && r.塗り > 0 === 広 && r.凡例, `地図に戻したのに、前の年代が表示を変えた（${JSON.stringify({ ...r, 全部: 0 })}）`);
+    must(r.隠れ && r.塗り > 0 === 広 && r.凡例 === 広, `地図に戻したのに、前の年代が表示を変えた（${JSON.stringify({ ...r, 全部: 0 })}）`);
+    if (!広) return "届く・失敗・地図に戻す の 3 通りとも、いまの表示のまま";   // 狭い幅は、動かしても写真のまま（別の検査が見る）
     // ④ 地図を動かして閉じたあとに届く
     前を止める(5, 届く);
     await 押す(page, 5);
@@ -7914,9 +7975,10 @@ CASES.push({
     const 箱 = (id) => document.getElementById(id).getBoundingClientRect();
     const m = document.getElementById("erasMiss"), 見出し = 箱("erasLabel"), 断り = 箱("erasMiss");
     return { 出る: m.checkVisibility(), 字: m.textContent, 高: 断り.height,
-      一行: 断り.height < 見出し.height * 1.5,
+      切れない: m.scrollWidth <= m.clientWidth + 1 && m.scrollHeight <= m.clientHeight + 1 && 断り.bottom <= 箱("modes").top,   // 狭い幅は、保存の隣なので折り返してよい
+      一行: 断り.height < parseFloat(getComputedStyle(m).lineHeight) * 1.5,
       見出し: document.getElementById("erasLabelText").textContent, チップ: document.querySelectorAll("#eras .era").length,
-      並び: 見出し.bottom <= 断り.top && 断り.bottom <= 箱("eras").top,
+      並び: 見出し.height ? 見出し.bottom <= 断り.top && 断り.bottom <= 箱("eras").top : 箱("eras").bottom <= 断り.top,   // 狭い幅は見出しが無く、帯の下
       根拠の中: !!m.closest("#why"),
       横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
@@ -7925,12 +7987,12 @@ CASES.push({
       for (const width of [320, 360, 390, 430, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         await page.waitForTimeout(150);
-        await ひらく(page);                 // ⚠ 幅を変えると、⚠ 畳み直される
+        await 写真へ(page);                 // ⚠ 幅を変えると、⚠ 畳み直される
         const r = await 断りを読む(page);
-        must(r.出る && r.字 === "ほかの 2 年代は、うまく読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
+        must(r.出る && r.字 === "ほかの 2 年代は、いま読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
         must(r.見出し === "空中写真がある年代（5）" && r.チップ === 5, `幅 ${width}: 読めた年代の数が合わない: ${r.見出し}・${r.チップ}`);
-        must(r.並び && !r.根拠の中, `幅 ${width}: 断りが、見出しと年代のあいだに無い`);
-        must(r.一行 && r.横あふれ <= 0, `幅 ${width}: 断りが 1 行に収まっていない（高さ ${r.高}px・横あふれ ${r.横あふれ}px）`);
+        must(r.並び && !r.根拠の中, `幅 ${width}: 断りが、決めた場所（広い幅は見出しと年代のあいだ、狭い幅は帯の下）に無い`);
+        must((r.一行 || (width < 700 && r.切れない)) && r.横あふれ <= 0, `幅 ${width}: 断りが 1 行に収まっていないか、折り返さずに切れている（高さ ${r.高}px・横あふれ ${r.横あふれ}px）`);
       }
     }],
     ["年代を全部読めたとき、断りの場所を取らない", [], async (page) => {
@@ -7941,7 +8003,7 @@ CASES.push({
     setup: (page) => page.route(写真か, (route) =>
       確認か(route) && 塞ぐ.includes(番地(route.request().url())[0]) ? route.abort() : route.fallback()),
     async check(page) {
-      await waitAnswer(page); await waitEras(page); await ひらく(page);
+      await waitAnswer(page); await waitEras(page); await 写真へ(page);
       await 確かめる(page);
       const r = await 断りを読む(page);
       return `${r.見出し}・断り「${r.字 || "（なし）"}」`;
@@ -7966,7 +8028,7 @@ CASES.push({
       await page.mouse.move(100, y); await page.mouse.down();
       await page.mouse.move(260, y, { steps: 6 }); await page.mouse.up();
       await 待つ(page, () => document.querySelectorAll("#eras .era").length === 7, "動かした先の 7 年代");
-      await ひらく(page);
+      await 写真へ(page);
     };
     const 断りなし = async (いつ) => {
       const r = await 断りを読む(page);
@@ -7974,7 +8036,7 @@ CASES.push({
     };
     // ① 断りが出たあとに動かす
     await page.reload({ waitUntil: "domcontentloaded" });
-    await waitAnswer(page); await waitEras(page); await ひらく(page);
+    await waitAnswer(page); await waitEras(page); await 写真へ(page);
     must((await 断りを読む(page)).出る, "前の場所で断りが出ていない（⚠ この検査が何も見ていない）");
     await 動かす();
     await 断りなし("動かしたあとに");
@@ -8120,7 +8182,7 @@ CASES.push({
     const 案内 = await page.evaluate(() => KonjakuAnswer.MAP.案内);
     const 初 = await 地図の状態(page);
     must(初.高さ === "map" && !初.板 && 初.一行 === 案内, `初めの画面が「地図だけ＋案内 1 行」でない: ${JSON.stringify(初)}`);
-    must(初.席 === "map,land", `下の帯の席が違う: ${初.席}`);
+    must(初.席 === "map,land,meiji,photo", `下の帯の席が違う: ${初.席}`);
     // 案内は、地図への押しを止めない。1 度動かしたら消える
     must(await page.evaluate(() => { const r = document.getElementById("say").getBoundingClientRect();
       return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("#map"); }), "案内の 1 行が、地図への押しを止めている");
@@ -8168,7 +8230,7 @@ CASES.push({
       .catch(() => { throw new Error("地形の地図が無いのに、「成り立ち」の席が残っている"); });
     const r = await 地図の状態(page);
     const 字 = await page.evaluate(() => KonjakuAnswer.MAP.地形が無い);
-    must(r.席 === "map" && r.見る === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
+    must(r.席 === "map,meiji,photo" && r.見る === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
     must(r.一行 === 字 && r.読み上げ === 字, `無いことを 1 行で言っていない: ${JSON.stringify(r)}`);
     return `席 ${r.席}・「${r.一行}」`;
   },
@@ -8202,7 +8264,7 @@ CASES.push({
     must(放した === 2, `前の場所の 2 段を、無いと返せていない（${放した} 段。この検査が何も見ていない）`);
     await page.waitForTimeout(300);
     const r = await 地図の状態(page);
-    must(r.見る === "land" && r.席 === "map,land" && !r.一行,
+    must(r.見る === "land" && r.席 === "map,land,meiji,photo" && !r.一行,
       `前の場所の「無い」が、いまの場所の見かたに混ざった: ${JSON.stringify(r)}`);
     return "前の場所の「無い」が遅れて届いても、席も見かたもそのまま";
   },
@@ -8260,6 +8322,33 @@ CASES.push({
     return `「${前.字}」のあと、別の場所を押すと「${後.字}」`;
   },
 });
+// 保存した直後の 1 行は、見かたを替えたら消す。残すと、いちばん小さい画面で答えの段が帯の下へ押し出される。
+CASES.push({
+  name: "保存した直後に見かたを替えると、1 行が消えて、出典と保存が押せる（320×568・字 200%）",
+  path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: () => 字を替えて(2, { width: 320, height: 568 }, async (page) => {
+    await page.goto(`${NEXT_BASE}/?${KASUKABE}`, { waitUntil: "domcontentloaded" });
+    await waitAnswer(page); await waitEras(page);
+    const 出た = [];
+    for (const [m, 名] of [["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"]]) {
+      await 席を押す(page, "map", "地図");
+      await page.evaluate(() => { const b = document.getElementById("save"); if (b.getAttribute("aria-pressed") === "true") b.click(); b.click(); });
+      const 言 = await page.locator("#did").innerText();
+      must(/保存しました/.test(言), `保存した直後の 1 行が出ていない（この検査が何も見ていない）: ${言}`);
+      await 席を押す(page, m, 名);
+      await page.waitForTimeout(400);
+      const r = await page.evaluate(() => ({ 行: document.getElementById("did").innerText, 悪い: [".attrib a", "#save"].filter((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect();
+        return !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }) }));
+      must(!r.行 && !r.悪い.length, `「${名}」へ替えたあと: 1 行「${r.行}」・押せない ${r.悪い}`);
+      出た.push(名);
+    }
+    // 外したときの「元に戻す」は、替えても残す
+    await page.evaluate(() => document.getElementById("save").click());
+    await 席を押す(page, "map", "地図");
+    must(await page.locator("#did button").count() === 1, "見かたを替えたら、「元に戻す」が消えた");
+    return `${出た.join("・")} のどれへ替えても押せる`;
+  }),
+});
 // 調べている最中に答えの段を出しても、いまの場所の答えは捨てない。
 //   捨てると、場所が動いていないので調べ直すものが無く、「調べています」のまま止まる。
 for (const [名, ll, 手] of [
@@ -8293,6 +8382,175 @@ for (const [名, ll, 手] of [
     return await page.locator("#gloss").textContent();
   },
 });
+// ---- 狭い幅の「写真」と「明治期」 ----
+//   年代の在る・無いは、確かめる要求（fetch）だけを作り替えて作る。絵は本物。
+{
+  const 動く = (page) => page.addInitScript(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
+    value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 35.6536, longitude: 139.9021 } }) } }));
+  const 写真か = (u) => /\/xyz\/(ort_|gazo)/.test(u.href), 確認か = (r) => r.request().resourceType() === "fetch";
+  //   新しい場所の年代が並び直すのは、答えのあと。前の帯に印を付け、並び直したことを 新しい帯 で待つ
+  const 移る = async (page) => { await page.evaluate(() => { sessionStorage.clear(); for (const b of document.querySelectorAll("#eras .era")) b.dataset.前 = "1"; }); await page.click("#here"); await 答えが追いつく(page); };
+  const いま = (page) => page.evaluate(() => ({
+    押: [...document.querySelectorAll('#eras .era[aria-pressed="true"]')].map((b) => b.dataset.era).join(),
+    並: [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era),
+    絵: [...new Set([...document.querySelectorAll('[data-layer="photo"] img')].map((i) => i.src.match(/xyz\/([^/]+)/)[1]))].join(),
+    言: document.getElementById("voice").textContent,
+    答え: ["gloss", "sub", "glossSrc", "glossNote"].filter((id) => document.getElementById(id).checkVisibility()).join(),
+    保存: document.getElementById("save").checkVisibility() }));
+  const 新しい帯 = (page) => 待つ(page, () => document.querySelector("#eras .era") && !document.querySelector("#eras .era[data-前]"), "動かした先の年代");
+  const 年代になる = async (page, id, 何) => { await 新しい帯(page); await page.waitForFunction((i) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
+      && document.querySelector('[data-layer="photo"] img')?.src.includes(`/${i}/`), id, { timeout: 15000 })
+    .catch(async () => { throw new Error(`${何}: ${JSON.stringify(await いま(page))}`); }); };
+
+  CASES.push({
+    name: "狭い幅の「写真」: 場所を替えても同じ年代、無ければいちばん古い年代を出し、読み上げで年代が分かる",
+    path: "/", origin: NEXT_BASE, viewport: SP,
+    async setup(page) {
+      page.無い = []; await 動く(page);
+      await page.route(写真か, (r) => 確認か(r) && page.無い.some((id) => r.request().url().includes(`/${id}/`)) ? r.fulfill({ status: 404, body: "" }) : r.fallback());
+    },
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await 写真へ(page);   // 「地図だけ」のまま選んでも、年代は出る
+      const 初 = await いま(page);
+      must(初.押 === 初.並[0] && 初.絵 === 初.並[0] && 初.保存 && !初.答え, `いちばん古い年代と保存だけになっていない: ${JSON.stringify(初)}`);
+      // 撮った所の名は画面に出さない。読み上げには残す
+      const 言う = [];
+      for (const [i, 字] of [[1, "空中写真 1945–50（米軍撮影）"], [2, "空中写真 1961–69"], [0, "空中写真 1936–42（陸軍撮影）"], [2, "空中写真 1961–69"]]) {
+        await page.locator("#eras .era").nth(i).click();
+        must((await いま(page)).言 === 字, `読み上げで、年代が分からない: ${(await いま(page)).言}（要る字 ${字}）`); 言う.push(字);
+        must(!/撮影|出しています/.test(await page.locator("#card").innerText()), "年代の下に、消したはずの行が出ている");
+      }
+      const 三 = 初.並[2];
+      await 移る(page); await 年代になる(page, 三, "場所を替えたら、年代が変わった");
+      must((await 地図の状態(page)).見る === "photo", "場所を替えたら、「写真」でなくなった");
+      page.無い = [初.並[0], 三];
+      await page.mouse.click(100, 250);   // 同じ一帯の別の点。確かめ直しで、その年代が無くなる
+      await page.evaluate(() => sessionStorage.clear());
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`); page.無い = []; await waitAnswer(page); await 写真へ(page);
+      await page.locator(`#eras .era[data-era="${三}"]`).click();
+      page.無い = [初.並[0], 三];
+      await 移る(page); await 年代になる(page, 初.並[1], "その年代が無い所で、残る中のいちばん古い年代にならない");
+      must((await いま(page)).言 === "空中写真 1945–50（米軍撮影）", "替わった年代を、読み上げで言っていない");
+      return `${言う[0]} → 場所を替えても ${三} → 無い所では ${初.並[1]}`;
+    },
+  });
+  for (const [名, 答え, 席, 見る, 読めず] of [
+    ["1 枚も残っていない所では、「地図」へ移って言い、読み上げにも入る", (r) => r.fulfill({ status: 404, body: "" }), "map,land,meiji", "map", 0],
+    ["1 枚も読めないときは、席を残して言い、「地図」へ戻すと答えが出る", (r) => r.abort(), "map,land,meiji,photo", "photo", null],
+  ]) CASES.push({
+    name: `狭い幅の「写真」: ${名}`, path: "/", origin: NEXT_BASE, viewport: SP,
+    async setup(page) { page.塞ぐ = false; await 動く(page); await page.route(写真か, (r) => page.塞ぐ ? 答え(r) : r.fallback()); },
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await 写真へ(page);
+      page.塞ぐ = true;
+      await 移る(page);
+      const 待 = await page.evaluate((n) => KonjakuWords.写真({ 残る: 0, 読めず: n }).見出し, 読めず);
+      await page.waitForFunction((t) => [...document.querySelectorAll("#say, #gloss")].some((e) => e.checkVisibility() && e.textContent === t && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), 待, { timeout: 15000 })
+        .catch(async () => { throw new Error(`「${待}」と、切らずに言わない: ${JSON.stringify(await 地図の状態(page))}`); });
+      const r = await 地図の状態(page);
+      must(r.席 === 席 && r.見る === 見る, `席か見かたが違う: ${JSON.stringify(r)}`);
+      must(r.読み上げ === 待, `読み上げに入っていない: ${r.読み上げ}`);
+      must(await page.locator('[data-layer="photo"] img').count() === 0 && r.保存, "前の場所の写真が残っているか、保存が消えた");
+      if (見る === "photo") await 席を押す(page, "map", "地図");
+      await page.waitForFunction(() => /^ここは .+ でした$/.test(document.getElementById("gloss").textContent) && document.getElementById("gloss").checkVisibility(), null, { timeout: 5000 })
+        .catch(async () => { throw new Error(`「地図」で、その場所の答えが出ない: ${await page.locator("#gloss").textContent()}`); });
+      return `「${待}」・席 ${r.席}・地図では「${await page.locator("#gloss").textContent()}」`;
+    },
+  });
+  for (const viewport of [SP, PC]) CASES.push({
+    name: `届かなかった写真は、壊れた絵の印も枠も出さず、読めなかったと言う（幅 ${viewport.width}）`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
+    async setup(page) { page.塞ぐ = () => false; await page.route(写真か, (r) => !確認か(r) && page.塞ぐ(r.request().url()) ? r.abort() : r.fallback()); },
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await 写真へ(page);
+      const 数 = () => page.evaluate(() => { const im = [...document.querySelectorAll('[data-layer="photo"] img')];
+        return { 済: im.length > 0 && im.every((i) => i.complete), 壊れて見える: im.filter((i) => i.complete && !i.naturalWidth && i.checkVisibility()).length, 出た: im.filter((i) => i.naturalWidth && i.checkVisibility()).length, 断り: document.getElementById("eraNote").innerText }; });
+      const 落ち着く = () => page.waitForFunction(() => { const im = [...document.querySelectorAll('[data-layer="photo"] img')]; return im.length && im.every((i) => i.complete); });
+      page.塞ぐ = () => true;
+      await page.locator("#eras .era").nth(3).click(); await 落ち着く();
+      const 全 = await 数();
+      must(!全.壊れて見える && !全.出た && /読み込めませんでした/.test(全.断り), `全部届かないとき: ${JSON.stringify(全)}`);
+      page.塞ぐ = () => false;
+      await page.locator("#eras .era").nth(3).click(); await 落ち着く();
+      const 直 = await 数();
+      must(直.出た > 0 && !直.壊れて見える && !/読み込めませんでした/.test(直.断り), `押し直して届いたのに、出ていない: ${JSON.stringify(直)}`);
+      let n = 0; page.塞ぐ = () => n++ % 2 === 0;
+      await page.locator("#eras .era").nth(4).click(); await 落ち着く();
+      const 半 = await 数();
+      must(半.出た > 0 && !半.壊れて見える, `半分だけ届いたとき: ${JSON.stringify(半)}`);
+      return `全部 → 「${全.断り}」・押し直すと ${直.出た} 枚・半分なら ${半.出た} 枚`;
+    },
+  });
+
+  // 明治期の地図。色と名前は資料のまま。凡例は、映した画素と同じものから数える。
+  const swaleか = /\/swale\/16\//;
+  const 色 = (page) => page.evaluate(() => {
+    const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, 数 = {}; let 塗 = 0;
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; 塗++; const k = KonjakuSwale.classify(d[i], d[i + 1], d[i + 2])?.name; if (k) 数[k] = (数[k] ?? 0) + 1; }
+    return { 塗, 名: Object.keys(数), 凡例: [...document.querySelectorAll("#legend li:not(.legend__more):not(.legend__miss)")].map((l) => ({
+        名: l.innerText.replace("（ここ）", "").replace(/\s/g, ""), 色: getComputedStyle(l.querySelector("i")).backgroundColor, ここ: l.classList.contains("here") })),
+      表: Object.fromEntries(Konjaku.SWALE.map((s) => [s.name, `rgb(${s.rgb.join(", ")})`])),
+      欠け: document.querySelector("#legend .legend__miss")?.innerText ?? "", 見出し: document.getElementById("gloss").textContent };
+  });
+  CASES.push({
+    name: "狭い幅の「明治期」: 色も名前も資料のままで、凡例は映した画素と合い、「ここ」が先に来る", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+    async check(page) {
+      await waitAnswer(page); await 成り立ちへ(page);
+      await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "成り立ちの凡例");
+      // 替えたその時に、前の見かたの色の名を残さない
+      const 直 = await page.evaluate(() => { document.querySelector('.tabs__item[data-mode="meiji"]').click(); return document.getElementById("legend").innerText.trim(); });
+      must(!直, `「明治期」へ替えたのに、「成り立ち」の色の名が残っている: ${直}`);
+      await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "明治期の凡例");
+      const r = await 色(page);
+      must(r.塗 > 0 && r.凡例.length > 0, `明治期の色が塗られていない: ${JSON.stringify(r.凡例)}`);
+      for (const l of r.凡例) must(r.表[l.名] === l.色 && r.名.includes(l.名), `資料に無い名前か色、または映っていない区分が凡例に在る: ${JSON.stringify(l)}`);
+      must(r.凡例[0].ここ && r.見出し === `ここは ${r.凡例[0].名} でした` && !r.欠け, `「ここ」が先に無いか、見出しと違う: ${JSON.stringify([r.見出し, r.凡例[0], r.欠け])}`);
+      await 席を押す(page, "map", "地図");
+      must((await 色(page)).塗 === 0, "「地図」へ戻しても、明治期の色が残っている");
+      return `${r.見出し}・凡例 ${r.凡例.map((l) => l.名).join("、")}`;
+    },
+  });
+  // 読めない・範囲の外・在るが色が付いていない。3 つを混ぜない。点の資料と絵は同じ 1 枚。
+  for (const [名, 手, 理由, 席在る] of [
+    ["読めない", (r) => r.abort(), "unreachable", true],
+    ["範囲の外", (r) => r.fulfill({ status: 404, body: "" }), "absent", false],
+    ["在るが、色が付いていない", null, "noClass", true],
+  ]) CASES.push({
+    name: `狭い幅の「明治期」: 「${名}」の字を、ほかの 2 つと混ぜない`, path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+    async setup(page) {
+      page.塞ぐ = false; await 動く(page);
+      const 空 = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; return c.toDataURL("image/png").split(",")[1]; });
+      await page.route(swaleか, (r) => !page.塞ぐ ? r.fallback() : 手 ? 手(r) : r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(空, "base64") }));
+    },
+    async check(page) {
+      await waitAnswer(page); await 席を押す(page, "meiji", "明治期");
+      page.塞ぐ = true; await 移る(page);
+      const 字 = await page.evaluate((k) => ({ 要る: KonjakuAnswer.meijiNone(k, KonjakuAnswer.SOURCE.meiji), 全部: ["absent", "noClass", "unreachable", "unmatched"].map((x) => KonjakuAnswer.meijiNone(x, KonjakuAnswer.SOURCE.meiji)) }), 理由);
+      await page.waitForFunction((t) => [...document.querySelectorAll("#say, #gloss")].some((e) => e.checkVisibility() && e.textContent === t), 字.要る, { timeout: 15000 })
+        .catch(async () => { throw new Error(`「${字.要る}」と言わない: ${JSON.stringify([await 地図の状態(page), (await 色(page)).見出し])}`); });
+      if (!席在る) await page.waitForFunction(() => document.querySelector('.tabs__item[data-mode="meiji"]').hidden, null, { timeout: 15000 })
+        .catch(() => { throw new Error("範囲の外なのに、「明治期」の席が残っている"); });   // 席は、全部分かってから外す
+      const 見 = await page.evaluate(() => document.getElementById("app").innerText), r = await 地図の状態(page), c = await 色(page);
+      must(!字.全部.some((t) => t !== 字.要る && 見.includes(t)), `ほかの理由の字も出ている: ${見.slice(0, 200)}`);
+      must(r.席.includes("meiji") === 席在る && r.見る === (席在る ? "meiji" : "map"), `席の扱いが違う: ${JSON.stringify(r)}`);
+      must(c.塗 === 0 && c.凡例.length === 0, `色が無いのに、塗りか凡例が残っている: ${JSON.stringify(c.凡例)}`);
+      must(!c.欠け, `見出しと同じことを、色の意味でもう一度言っている: ${c.欠け}`);
+      return `「${字.要る}」・席 ${r.席}`;
+    },
+  });
+  CASES.push({
+    name: "狭い幅の「明治期」: 一部だけ読めないとき、色の意味の中で言い、答えはそのまま", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+    async setup(page) { page.塞ぐ = false; await page.route(swaleか, (r) => page.塞ぐ ? r.abort() : r.fallback()); },
+    async check(page) {
+      await waitAnswer(page); page.塞ぐ = true;   // 足元の 1 枚は、もう読めている
+      await 席を押す(page, "meiji", "明治期");
+      const 要る = await page.evaluate(() => KonjakuAnswer.明治期の欠け(1));
+      await 待つ(page, () => document.querySelector("#legend .legend__miss")?.checkVisibility(), "読めない所の断り");
+      const r = await 色(page);
+      must(r.欠け === 要る && r.塗 > 0 && r.凡例[0]?.ここ && /^ここは .+ でした$/.test(r.見出し), `読めた所と読めない所の言い分けが違う: ${JSON.stringify([r.欠け, r.凡例, r.見出し])}`);
+      return `「${r.見出し}」と「${r.欠け}」`;
+    },
+  });
+}
 for (const [幅, 高, 倍] of [[320, 640, 1], [390, 664, 1], [390, 844, 1.25]])
 for (const [所, ll] of [["豊洲", TOYOSU], ["軽井沢", "ll=36.3418,138.6353"]]) CASES.push({
   name: `くわしい説明を上げても、保存が見えたままで、説明は最後まで読める（${所}・${幅}px${倍 > 1 ? "・字 125%" : ""}）`,

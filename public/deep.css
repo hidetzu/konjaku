@@ -110,6 +110,12 @@ body{
 /* 絵を読めなかった枠。字を窓の中に置き、地点の印は出さない（印の下に絵が無い）。 */
 .frame--unread .frame__win{display:grid; place-items:center}
 .frame--unread .frame__win::after{content:none}
+/* 絵の出典。右下に、絵の上へ重ねる。地の色を敷き、どの写真の上でも読めるようにする。 */
+.frame__cite{
+  position:absolute; right:0; bottom:0; z-index:1; padding:0 .125rem;
+  background:var(--surface); color:var(--ink-2);
+  font-size:.625rem; line-height:1.5; white-space:nowrap;
+}
 .frame__miss{margin:0; padding:0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5; text-align:center}
 .time__note{margin:var(--gap-block) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.7}
 
