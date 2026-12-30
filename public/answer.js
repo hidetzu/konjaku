@@ -199,6 +199,47 @@
              出した: [] };
   };
 
+  // 国土地理院の区分名の名乗り。説明を大きく出したときに、下に小さく添える。
+  const landTerm = (terrain) => `国土地理院の区分：${terrain}`;
+
+  // 狭い幅の「成り立ち」の答え。いまの地形だけを言う（明治期の話は混ぜない）。
+  const landLines = ({ terrain, 広い区分 = false }) => {
+    const gloss = g.KonjakuWords.groundGloss(terrain);
+    return { label: SOURCE.terrain, head: gloss ? `ここは、${gloss}` : `ここは ${terrain}`,
+             sub: gloss ? landTerm(terrain) : "", 断り: 断りを並べる("", 広い区分) };
+  };
+
+  // 区分の成り立ちと、起こりうること。t は land.js の terrain。
+  //   文は国土地理院の記述そのもの。要約しない・言い換えない。
+  //   人工地形（盛土地･埋立地など）は別の資料なので、在るときだけ足す。読めなかったときは、そう言う
+  //   （自然の地形だけを出すと、手が入っていない土地に見える）。
+  //   risk は書かれていない区分がある。「無い」と言わず、「書かれていない」と言う。
+  //   返すのは { 種, 見出し, 文, 相手 }。見出しの無いものは、こちらの断り。
+  const landStory = (t) => {
+    const 国 = "国土地理院";
+    return [
+      { 種: "why", 見出し: "この土地の成り立ち", 文: t.why, 相手: 国 },
+      { 種: "risk", 見出し: "起こりうること", 文: t.risk, 相手: 国 },
+      ...(t.artificial ? [
+        { 種: "why", 見出し: `人の手が入っている（${t.artificial}）`, 文: t.artificialWhy, 相手: 国 },
+        { 種: "risk", 見出し: "そこで起こりうること", 文: t.artificialRisk, 相手: 国 },
+      ] : t.artificialUnread ? [{ 種: "unread", 文: g.KonjakuWords.ARTIFICIAL_UNREAD }] : []),
+      { 種: "none", 文: !t.why && !t.risk ? "この区分には、成り立ちの説明が書かれていません"
+        : !t.risk ? "この区分には、起こりうることが書かれていません" : "" },
+    ].filter((r) => r.文);
+  };
+
+  // 地図の画面の、場所の答えのほかの字。
+  const MAP = {
+    案内:   "地図を動かすと、その場所を調べます",
+    途中:   "この場所を調べています",
+    読めない: "いま、この場所を調べられません",
+    地形が無い: "この場所の地形は、まだ分類できていません",
+    上げる: "▲ もう少し読む",
+    下げる: "▼ たたむ",
+    保存した場所: (件) => `保存した場所${件 === null ? "" : ` ${件} 件`}`,
+  };
+
   // 「なぜそう言える？」の行が、区分名の代わりに出す字（Owner 決定 3）。
   //   why は答えの再掲ではなく、どの資料が何を言ったかの一覧。
   //   出典名は行の見出し（いまの地形／明治期の地図）が名乗るので、ここでは繰り返さない。
@@ -405,6 +446,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

@@ -97,7 +97,7 @@
     glossSubEl.textContent = sub; glossSubEl.hidden = !sub;
     // 答えの限界。字は answer.js が持つ（ここでは書かない）。
     glossNoteEl.textContent = 断り; glossNoteEl.hidden = !断り;
-    termEl.textContent = `国土地理院の区分：${t.value}`;
+    termEl.textContent = KonjakuAnswer.landTerm(t.value);
     drawTime(lon, lat);
     drawWhy(t, meiji);
     drawElev(lon, lat, t);
@@ -700,13 +700,7 @@
       + KonjakuAnswer.PHOTO_NOTE;
   }
 
-  // 成因と、起こりうること。
-  //   どちらも国土地理院の記述そのもの。要約しない・言い換えない（CLAUDE.md §5）。
-  //   36 区分すべてに why があるが、risk は 0 字の区分がある。
-  //   そのとき「無い」と言わない。「この区分には書かれていない」と言う（掟 §1）。
-  //
-  //   人工地形（盛土地･埋立地など）は、自然の区分とは別の資料。
-  //   在るときだけ足す。混ぜない。読めなかったときは、そう言う（無いときは言わない）。
+  // 成因と、起こりうること。何を・どの字で出すかは answer.js の landStory が決める（地図の画面と同じ）。
   // ⚠ **明治期の区分の解説も、⚠ ここへ添える**（2026-10-03。`docs/adr/0110`）。
   //   ⚠ **地形分類は 36 区分すべてが説明を持つのに、⚠ 明治期の 14 区分は 1 つも持たなかった。**
   //   ⚠ **字は出典のまま**（`public/data/swale-legend.json`）。⚠ **こちらで短くしない**（掟 3）。
@@ -722,21 +716,11 @@
         + `<p class="why__v">${esc(文)}</p>`
         + `<p class="why__from">— ${esc(相手)}</p></div>`);
     };
-    出す("この土地の成り立ち", t.why, "国土地理院", "");
+    for (const { 種, 見出し, 文, 相手 } of KonjakuAnswer.landStory(t))
+      if (見出し) 出す(見出し, 文, 相手, 種 === "risk" ? "why--risk" : "");
+      else 段.push(種 === "unread" ? `<div class="why__item"><p class="why__v why__none">${esc(文)}</p></div>`
+        : `<p class="why__v why__none">${esc(文)}</p>`);
     if (meiji?.kind === "area" && meiji.value) 明治期の解説(meiji.value);
-    出す("起こりうること", t.risk, "国土地理院", "why--risk");
-    if (t.artificial) {
-      出す(`人の手が入っている（${t.artificial}）`, t.artificialWhy, "国土地理院", "");
-      出す(`そこで起こりうること`, t.artificialRisk, "国土地理院", "why--risk");
-    } else if (t.artificialUnread) {
-      // 読めなかったことを黙らない。自然の地形だけを出すと、手が入っていない土地に見える（掟 §1）
-      段.push(`<div class="why__item"><p class="why__v why__none">${esc(KonjakuWords.ARTIFICIAL_UNREAD)}</p></div>`);
-    }
-    // 書かれていない区分がある。黙って空にしない
-    if (!t.why && !t.risk)
-      段.push(`<p class="why__v why__none">この区分には、成り立ちの説明が書かれていません</p>`);
-    else if (!t.risk)
-      段.push(`<p class="why__v why__none">この区分には、起こりうることが書かれていません</p>`);
     whySec.hidden = false;
     whyEl.innerHTML = 段.join("");
   }
