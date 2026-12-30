@@ -435,7 +435,33 @@
     return m ? `’${m[1]}` : s;
   };
 
-  g.KonjakuWords = { S, meiji, meijiBadge, GROUP, groupTitle, METHOD, EDGE, UNREAD, ARTIFICIAL_UNREAD, method, shareMiss, noPlace,
+  // 空中写真が残っているかを言う字。地図・読み物・verify.js の note が、ここだけを使う。
+  //   渡すのは { 残る, 読めず, 明治期 }。
+  //     残る    残っていた年代の数
+  //     読めず  読めなかった年代の数。1 つも確かめられなかったときは null（数を言えない）
+  //     明治期  明治期の地図を見せているか。見せていないのに「明治期の地図と」と言わない
+  //   返すのは { 見出し, ほか }。ほかは、読めた年代を並べるとき、すぐそばに添える 1 行（要らなければ空）。
+  //   ⚠ 読めなかった年代が 1 つでもあれば「残っていません」と言わない（掟 §1）。
+  const 写真の読めない = "いま読み込めませんでした";
+  const 写真の分からない = `${写真の読めない}。残っているかどうかは分かっていません`;
+  const 写真 = ({ 残る = 0, 読めず = null, 明治期 = false }) => {
+    const ほか = 残る && 読めず ? `ほかの ${読めず} 年代は、${写真の読めない}` : "";
+    if (残る) return { ほか, 見出し: `${明治期 ? "明治期の地図と、" : ""}${残る} 年代の空中写真が残っています`
+      + (ほか && `。ほかの ${読めず} 年代は、${写真の分からない}`) };
+    return { ほか, 見出し: 読めず === 0 ? "この場所には、昔の空中写真が残っていません"
+      : `昔の空中写真を、${写真の分からない}` };
+  };
+  // 読み取りの記録の「空中写真」の行。行の名が「空中写真」なので、字では繰り返さない。
+  //   確かめた数に、読めなかった年代を入れない。1 年代も読めなければ「0 年代」と言わない。
+  const 写真の記録 = ({ 残る, 読めず, 全部 }) => 読めず === 全部 ? [写真の分からない]
+    : [`${残る} 年代が残っていました（${全部 - 読めず} 年代を確かめました）`,
+      ...(読めず ? [`ほかの ${読めず} 年代は、${写真の読めない}`] : [])];
+
+  // 一部の年代だけ読めなかったときの、verify.js の note。
+  const 写真の一部 = (読めず, 確かめた) =>
+    `${読めず} 年代分は読み込めませんでした。ここに出ているのは、読めた ${確かめた} 年代のうちの結果です`;
+
+  g.KonjakuWords = { S, 写真, 写真の記録, 写真の一部, meiji, meijiBadge, GROUP, groupTitle, METHOD, EDGE, UNREAD, ARTIFICIAL_UNREAD, method, shareMiss, noPlace,
                      PRIVACY_SHORT, PRIVACY_LEAD, photoSay,
                      whyLabel, canWithoutBuildings, BLD_SOON, LAYER_TITLE, layerTitle, MEIJI_NOT_PHOTO, ground1Lines, ground1Names, ground1Text,
                      GROUND_GLOSS, groundGloss, glossCuttable, ground1Speech, eraTick };

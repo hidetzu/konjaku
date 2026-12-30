@@ -64,5 +64,9 @@
     photo: 写真を見分ける(photos),
   });
 
-  g.KonjakuModes = { OK, ABSENT, UNREACHABLE, PENDING, 見分ける };
+  // 場所を替えたときに出す年代。前 は、選んでいた年代の id（まだ選んでいなければ null）。
+  //   同じ年代が残っていれば、それ。無ければ、残る中でいちばん古いもの。1 つも無ければ null。
+  const 年代を選ぶ = (eras, 前) => eras.find((e) => e.id === 前) ?? eras[0] ?? null;
+
+  g.KonjakuModes = { OK, ABSENT, UNREACHABLE, PENDING, 見分ける, 年代を選ぶ };
 })(typeof window === "undefined" ? globalThis : window);

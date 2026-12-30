@@ -436,12 +436,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     if (f?.eras?.length) {
       const 残る = f.eras.filter((x) => x.state === Konjaku.STATE.OK && !x.blank);
       const 読めず = f.eras.filter((x) => x.state === Konjaku.STATE.UNREACHABLE);
-      // 確かめた数に、読めなかった年代を入れない。1 年代も読めなければ「0 年代」と言わない（掟 §1）
-      const 確かめた = f.eras.length - 読めず.length;
-      足す("空中写真", 確かめた
-        ? `${残る.length} 年代が残っていました（${確かめた} 年代を確かめました）`
-          + (読めず.length ? `<br>ほかの ${読めず.length} 年代は、いま読み込めませんでした` : "")
-        : "いま読み込めませんでした。残っているかどうかは分かっていません");
+      足す("空中写真", KonjakuWords.写真の記録({ 残る: 残る.length, 読めず: 読めず.length, 全部: f.eras.length })
+        .map(esc).join("<br>"));
     }
     if (!行.length) return;
     readSec.hidden = false;
@@ -605,22 +601,16 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     return out.join("");
   }
 
-  // 空中写真の見出し。言うのは、確かめられた数だけ。
-  //   ⚠ 読めなかった年代を「残っていません」に入れない（掟 §1）。
-  //   ⚠ 読めた分がどれも無くても、読めない年代があるうちは「残っていません」と言わない。
+  // 空中写真の見出し。数えるだけ。字は words.js の 写真。
   //   ⚠ 明治期の地図が作られていない地域（absent）と、読めなかったとき（unreachable）は、
-  //     「明治期から今まで」と言わない（明治期を見せていない。docs/adr/0109 の追記）。
-  //     地図は在るが、この点に区分が無い・読み取れない・線（堤防）のときは、地図を見せているので言う。
+  //     明治期を見せていない。地図は在るが、この点に区分が無い・読み取れない・線（堤防）のときは、見せている。
   function 写真の見出し(f, 明治期の理由) {
     const eras = f?.eras ?? [];
-    const 残る = eras.filter((e) => e.state === Konjaku.STATE.OK && !e.blank).length;
-    const 読めず = eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
-    const 明治期が無い = 明治期の理由 === "absent" || 明治期の理由 === "unreachable";
-    if (残る) return `${明治期が無い ? "" : "明治期から今まで、"}${残る} 年代の空中写真が残っています`
-      + (読めず ? `。ほかの ${読めず} 年代は、いま読み込めませんでした。残っているかどうかは分かっていません` : "");
-    return !eras.length || 読めず
-      ? "空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません"
-      : "この場所の空中写真は、残っていません";
+    return KonjakuWords.写真({
+      残る: eras.filter((e) => e.state === Konjaku.STATE.OK && !e.blank).length,
+      読めず: eras.length ? eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length : null,
+      明治期: 明治期の理由 !== "absent" && 明治期の理由 !== "unreachable",
+    }).見出し;
   }
 
   // 絵の出典。どの絵の右下にも、いつも出す（地図の画面と同じ置き場所）。
