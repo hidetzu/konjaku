@@ -1,27 +1,7 @@
 /* 狭い幅の /saved だけ。広い幅では読み込んでも 1 つも効かない（saved.html の media で切る）。
-   一覧の見た目は saved.css が持つ。ここは、帯・下に留める並び・重ねる板だけ。 */
+   一覧の見た目は saved.css が持つ。ここは、下に留める並び・重ねる板だけ。上の帯は brand.css。 */
 
-/* 帯は、名乗りの代わりに「← 地図」。長い一覧でも残す。 */
-.brand{position:fixed}
-.brand__name{display:none}
-.phoneBack{
-  display:inline-flex; align-items:center; min-height:var(--tap); min-width:var(--tap);
-  color:var(--action); font-size:var(--text-sm2); font-weight:700; text-decoration:none; white-space:nowrap;
-}
-.phoneBack:focus-visible{outline:2px solid var(--action); outline-offset:2px}
-.back{display:none}
-/* 色みとメニューは右端にまとめる。 */
-.theme:not([hidden]){margin-left:auto}
-.theme:not([hidden]) + .menu{margin-left:0}
-
-/* 地図へは「← 地図」で戻るので、下の帯は出さない。 */
-:root{--tabs-h:0px}
-.tabs{display:none}
-
-/* 端の余白は body の既定の 8px も含めて 1 つにする。下に留める並びを、画面の端まで敷くため。 */
-:root{--side:calc(var(--pad-md) + 8px)}
-body{margin:0}
-.list{padding:calc(2.75rem + env(safe-area-inset-top) + 1rem) var(--side) 0}
+.list{padding-block:calc(2.75rem + env(safe-area-inset-top) + 1rem) 0}
 /* 1 件も無いときは、下に留まるボタンが無い。終わりの字を画面の端に付けない。 */
 .list__empty:not([hidden]) ~ .list__take{margin-bottom:calc(2rem + env(safe-area-inset-bottom))}
 .list__empty{margin-bottom:1rem}
@@ -33,16 +13,13 @@ body{margin:0}
 .list__go{margin-left:auto}
 .list__n{white-space:nowrap}
 
-/* 行へ飛んだとき（Tab で送ったときも）、上の帯の下に隠さない。 */
-html{scroll-padding-top:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row))}
-
 /* 渡すボタンと、押すと何が起きるかの 1 行は、離さずに下へ留める。一覧が長くても、いつも見える。
    留めるのは、並び（およそ 8rem）が画面の 3 割に収まるときだけ。横向きや大きい字では、
    一覧が隠れるので留めない（bottom が大きな負になり、sticky が働かない）。 */
 .list__give:not(:has(> #crossDev[hidden])){
   position:sticky; bottom:min(0px, (30vh - 8rem) * 999); z-index:40;
-  margin:var(--gap-block) calc(var(--side) * -1) 0;
-  padding:var(--gap-row) var(--side) calc(var(--gap-row) + env(safe-area-inset-bottom));
+  margin:var(--gap-block) calc(var(--page-pad) * -1) 0;
+  padding:var(--gap-row) var(--page-pad) calc(var(--gap-row) + env(safe-area-inset-bottom));
   background:var(--surface); border-top:1px solid var(--line);
 }
 .list__give .list__hand{margin-top:0}
@@ -53,7 +30,7 @@ html{scroll-padding-top:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row)
 html.is-over{overflow:hidden}
 .code{
   bottom:0; z-index:80; width:min(100%, 38rem);
-  padding:var(--pad-md) var(--side) calc(var(--pad-md) + env(safe-area-inset-bottom));
+  padding:var(--pad-md) var(--page-pad) calc(var(--pad-md) + env(safe-area-inset-bottom));
   border-width:1px 0 0; border-radius:1rem 1rem 0 0;
   max-height:calc(100% - 1.5rem - env(safe-area-inset-top));
 }
