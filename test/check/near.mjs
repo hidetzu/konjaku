@@ -17,7 +17,7 @@ head("「近く」の見分け");
 const 読む = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、呼んだところで落ちる。
 const 器 = createContext({});
-for (const f of ["monument.js", "answer.js", "near.js", "era-record.js", "nearby-words.js"]) runInContext(読む(f), 器);
+for (const f of ["geo.js", "monument.js", "answer.js", "near.js", "era-record.js", "nearby-words.js"]) runInContext(読む(f), 器);
 const { KonjakuNear: N, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A } = 器;
 
 const 碑 = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterName: "高潮<br>(1791年)",
@@ -206,7 +206,7 @@ const 前の字 = {
       const status = ++本 === 1 ? 端 : 200;
       return { ok: status === 200, status, json: async () => 全面 };
     } });
-    for (const f of ["swale.js", "border.js", "verify.js"]) runInContext(読む(f), c);
+    for (const f of ["geo.js", "swale.js", "border.js", "verify.js"]) runInContext(読む(f), c);
     return N.見分ける({ monument: { state: "ok", items: [] }, border: await w.Konjaku.border(139.7967, 35.6553) });
   };
   const 出た = [];

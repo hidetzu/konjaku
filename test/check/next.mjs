@@ -773,6 +773,7 @@ else {
       if (/tiles\.json/.test(素(f))) 欠け.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
     {
+      await import(new URL("../../public/geo.js", import.meta.url).href);
       await import(new URL("../../public/monument.js", import.meta.url).href);
       const { 碑にする, 束ねる } = await import("../../scripts/monument-bundle.mjs");
       const M = globalThis.KonjakuMonument, 生 = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(生), 束 = M.束を解く(d) ?? [];
@@ -1591,7 +1592,7 @@ else {
     //   ⚠ **`ground.js` と同じ作法で借りる**（⚠ ブラウザ抜きで回る形にしてある）。
     {
       const win = {};
-      try { new Function("window", "module", readFileSync(join(NEXT, "border.js"), "utf8"))(win, undefined); }
+      try { for (const f of ["geo.js", "border.js"]) new Function("window", "module", readFileSync(join(NEXT, f), "utf8"))(win, undefined); }
       catch (e) { 欠け.push(`border.js を読めない: ${e.message}`); }
       const B = win.KonjakuBorder;
       if (!B) 欠け.push("border.js の口を読めていない（⚠ この検査が何も見ていない）");
@@ -1920,7 +1921,7 @@ else {
       const src = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       for (const m of src.matchAll(/\b(?:fetch|doFetch)\((?!\.\.\.)/g))
         if (!/signal\b/.test(src.slice(m.index, m.index + 260))) 欠け.push(`${f} に、待つ上限の無い取得がある: ${src.slice(m.index, m.index + 50).split("\n")[0]}`);
-      if (f !== 口 && /AbortSignal\.timeout\(\s*\d|TIMEOUT_MS\s*=\s*\d/.test(src)) 欠け.push(`${f} が、待つ上限の数を自分で持っている`);
+      if (f !== 口 && /AbortSignal\.timeout\(\s*\d|TIMEOUT_MS\s*=\s*\d|\b8000\b/.test(src)) 欠け.push(`${f} が、待つ上限の数を自分で持っている`);
     }
 
     欠け.length

@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { 読み込む } from "./lib.mjs";
 
-const { 境目, 方角 } = 読み込む("border.js").KonjakuBorder;
+const { KonjakuGeo } = 読み込む("geo.js");
+const { 境目, 方角 } = 読み込む("border.js", { KonjakuGeo }).KonjakuBorder;
 const { 見分ける, 並べる } = 読み込む("near.js").KonjakuNear;
 const { BORDER } = 読み込む("answer.js").KonjakuAnswer;
 

@@ -90,7 +90,7 @@
       const 線が = 番号が || 点.some((p, i) => i && 掛かる(点[i - 1], p, 幅, 上, 下));
       const 順番 = 線が ? [字.散歩道の字.順番] : [];
       if (番号が) return 順番;
-      const s = r.walk.stops.find((s) => g.KonjakuMonument.距離(所.lat, 所.lon, s.lat, s.lon) === r.m);
+      const s = r.walk.stops.find((s) => g.KonjakuGeo.距離(所.lat, 所.lon, s.lat, s.lon) === r.m);
       const [x, y] = 写す(s.lat, s.lon), [x0, y0] = 写す(所.lat, 所.lon);
       return [...順番, 字.散歩道の字.遠い目印(s.name, g.KonjakuBorder.方角(Math.atan2(x - x0, y0 - y) * 180 / Math.PI), r.m)];
     }

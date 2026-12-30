@@ -33,9 +33,8 @@
 
   // 緯度経度を、その場かぎりの平面へ。1km 程度なら、この近似で足りる。
   //   ⚠ **遠くには使えない。** 上限m を超える距離を、この式で測らない。
-  const R = 6378137;
   const 平面 = (lat0) => {
-    const k = Math.PI / 180;
+    const R = g.KonjakuGeo.半径, k = Math.PI / 180;
     const mx = R * k * Math.cos(lat0 * k);   // 経度 1 度ぶんの東西距離
     const my = R * k;                        // 緯度 1 度ぶんの南北距離
     return {
@@ -173,9 +172,5 @@
              点: [点lon, 点lat] };
   }
 
-  // タイル 1 枚が、その緯度で何 m か。
-  //   ⚠ **地球の大きさを 2 か所に持たないための口**（verify.js が「見えている範囲」を出すのに使う）。
-  const タイル幅m = (lat, z) => 2 * Math.PI * R * Math.cos(lat * Math.PI / 180) / 2 ** z;
-
-  g.KonjakuBorder = { 境目, 方角, タイル幅m, 上限m, またぐm };
+  g.KonjakuBorder = { 境目, 方角, 上限m, またぐm };
 })(typeof window === "undefined" ? globalThis : window);

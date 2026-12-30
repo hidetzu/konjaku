@@ -17,7 +17,6 @@
     "./monument.js", "./near.js", "./walk.js", "./nearby-words.js",
     "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./near-mode.js",
   ];
-  const 待つMS = 8000;   // 配っているものを取るときと同じ（static-json.js）
 
   const 済み = new Map();
   function 一つ読む(名) {
@@ -69,7 +68,7 @@
     // 時間切れのあとに届いたときも、組む。
     function 部品を読む() {
       読めない = false;
-      const 時計 = setTimeout(失敗, 待つMS);
+      const 時計 = setTimeout(失敗, g.KonjakuStatic.TIMEOUT_MS);
       let 残り = 部品.length;
       for (const 名 of 部品) 一つ読む(名).then(() => { if (!--残り) { clearTimeout(時計); 組む(); } }, () => { clearTimeout(時計); 失敗(); });
     }

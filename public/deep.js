@@ -456,7 +456,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
 
   async function drawAround(lon, lat) {
     aroundFold.hidden = true; 言う(aroundMiss, "");
-    const 度 = 180 / Math.PI / 6378137;              // 1m ぶんの緯度
+    const 度 = 180 / Math.PI / KonjakuGeo.半径;     // 1m ぶんの緯度
     const dLat = AROUND.南北m * 度, dLon = AROUND.東西m * 度 / Math.cos(lat * Math.PI / 180);
     const a = await KonjakuLand.meijiArea({
       w: lon - dLon, s: lat - dLat, e: lon + dLon, n: lat + dLat,
