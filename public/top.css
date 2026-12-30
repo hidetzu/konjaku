@@ -177,7 +177,6 @@ body{
 }
 .attrib__what{margin:0}
 .attrib__link{display:flex; align-items:center; min-height:var(--tap); color:var(--action)}
-.attrib a:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 .panel{
   pointer-events:auto;
@@ -672,7 +671,7 @@ body{
   /* 説明を上げているあいだは隠す。残った地図をふさぐ。下ろせば、また出る。 */
   [data-mode="map"] #legend,[data-mode="near"] #legend,[data-tall="more"] #legend{display:none}
   .height-key{flex:none; margin:0 auto 0 0}
-  .corner:has(.height-key:not(:empty)){flex-wrap:wrap-reverse; row-gap:var(--gap-sub)}   /* 並ばないときは上の行へ */
+  .corner:has(.height-key:not(:empty)){flex-wrap:wrap-reverse; align-items:flex-start; row-gap:var(--gap-sub)}   /* 並ばないときは上の行へ */
   .height-key:empty,[data-tall="more"] .height-key{display:none}
   .legend__more button{
     min-height:var(--tap); margin:calc((1.5em - var(--tap)) / 2) 0; padding:0; border:0; background:none;   /* 的は 44px のまま、箱は太らせない */
