@@ -311,7 +311,6 @@ head("名乗り");
   for (const [f, 置くこと] of [
     ["SECURITY.md", /接続元IPと時刻から作った値（SHA-256）を、回数と一緒にD1に置く。/],
     ["docs/SPEC.md", /置くもの:`SHA-256\(接続元IP＋窓の開始時刻\)`・回数・窓が終わる時刻（D1の`handoff_attempt`）/],
-    ["docs/sync-api.md", /CREATETABLEhandoff_attempt\(bucketTEXTPRIMARYKEY,--SHA-256\(接続元IP＋窓の開始時刻\)/],
   ]) {
     const 字 = (await readFile(join(ROOT, f), "utf8")).replace(/[⚠*\s]/g, "");
     const 欠け = [

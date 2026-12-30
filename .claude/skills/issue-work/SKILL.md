@@ -28,10 +28,9 @@ gh issue view <N> --comments
 ```
 CLAUDE.md          このリポジトリでの作業のきまり
 docs/SPEC.md       いま何ができて、何をどこまで言えるか（「掟」の節）
-docs/adr/          その判断になった経緯
 ```
 
-Issue が触る範囲に関係する ADR があれば、それも読む。
+決めの理由も SPEC にある。小さい直しの理由は、その PR にある。
 
 ## 3. Owner Decisions と Non-goals を抜き出す
 

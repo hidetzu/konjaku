@@ -1,10 +1,10 @@
-// v0.1.0 のサーバ ── ⚠ **荷物を預かって返すだけ**（`docs/sync-api.md` / `docs/adr/0071`・`0072`）。
+// v0.1.0 のサーバ ── ⚠ **荷物を預かって返すだけ**（何を約束しているかは `docs/SPEC.md` 6 節）。
 //
 // ⚠ **中身を読まない。**⚠ **`payload` は端末が詰めた 1 本の字で、⚠ ここでは解かない。**
 //   ⚠ **「同じ場所か（50m）」「どう混ぜるか」は、⚠ 端末の `saved.js` が持つ**（`docs/adr/0071`）。
 //   ⚠ **ここに書くと、⚠ 同じ問いに答える実装が 2 つになる**（`CLAUDE.md` §3）。
 //
-// ⚠ **「読まない」は、⚠ 「座標を送っていない」ではない**（`docs/sync-api.md` §1）。
+// ⚠ **「読まない」は、⚠ 「座標を送っていない」ではない**。
 //   ⚠ **預かっているあいだ、⚠ その人が歩いた場所は、⚠ このサーバに在る。**
 //   ⚠ **画面はそう言う。**⚠ **ここを安全の説明に使わない。**
 //
@@ -26,7 +26,7 @@
 export const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const CODE_LENGTH = 8;
 
-// ⚠ **既定値。**⚠ **環境変数で変えられるようにする**（`docs/adr/0072` が MUST にしている）。
+// ⚠ **既定値。**⚠ **環境変数で変えられるようにする**（使ってみて変えるため）。
 //   ⚠ **画面は、⚠ 返した `ttl_sec` から文を作る。**⚠ **数字を 2 か所に持たない。**
 export const DEFAULTS = {
   ttlSec: 300,            // ⚠ 5 分（2026-08-29。Owner 判断）
@@ -49,7 +49,7 @@ export const settingsOf = (env = {}) => ({
   cleanupRows: num(env.HANDOFF_CLEANUP_ROWS, DEFAULTS.cleanupRows),
 });
 
-// ⚠ **打たれた字を、⚠ 照合できる形に直す**（`docs/sync-api.md` §2）。
+// ⚠ **打たれた字を、⚠ 照合できる形に直す**。
 //   ⚠ **大文字と小文字を区別しない。**⚠ **`-` と空白は落とす。**
 //   ⚠ **読み違えやすい字を寄せる**（⚠ Crockford の作法。⚠ ここでしか直さない）。
 export function normalizeCode(raw) {
@@ -84,7 +84,7 @@ export function newCode(random = crypto) {
   return [...bytes].map((b) => ALPHABET[b & 31]).join("");
 }
 
-// ⚠ **合言葉そのものを置かない**（`docs/sync-api.md` §3）。⚠ 置くのはこれ。
+// ⚠ **合言葉そのものを置かない**。⚠ 置くのはこれ。
 export async function hashCode(code, subtle = crypto.subtle) {
   const buf = await subtle.digest("SHA-256", new TextEncoder().encode(code));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -92,7 +92,7 @@ export async function hashCode(code, subtle = crypto.subtle) {
 
 // ---- ⚠ 返し方 ---------------------------------------------------------------
 //
-// ⚠ **「無い」と「切れた」を、⚠ 別の形で返す**（`CLAUDE.md` §1 / `docs/sync-api.md`）。
+// ⚠ **「無い」と「切れた」を、⚠ 別の形で返す**（`CLAUDE.md` §1）。
 //   ⚠ **画面に出す言葉は、⚠ ここでは決めない**（⚠ `docs/adr/0072` が正本。⚠ Display の仕事）。
 //   ⚠ **サーバが返すのは、⚠ 機械が読む印だけ。**
 const json = (body, status = 200, extra = {}) =>
@@ -136,7 +136,7 @@ async function countAttempt(db, request, now, s) {
   return { over: tries > s.attemptLimit, retryAfter: Math.ceil((expires - now) / 1000) };
 }
 
-// ⚠ **書き込みのついでに、⚠ 少しだけ消す**（`docs/sync-api.md` §4）。
+// ⚠ **書き込みのついでに、⚠ 少しだけ消す**。
 //   ⚠ **Cron を置かずに、⚠ 実際に減る。**⚠ **ただし「必ず消える」保証にはならない**
 //   （⚠ 発行が止まれば残る）。⚠ **だから画面は「使えなくなります」と言う。**
 // ⚠ **ここが失敗しても、⚠ 預かること自体は止めない**（⚠ 掃除は本筋ではない）。
@@ -166,14 +166,14 @@ export async function postHandoff(request, env, now = Date.now()) {
     return fail(400, "bad_request");
   }
   const payload = body?.payload;
-  // ⚠ **空の荷物を `200` にしない**（`docs/sync-api.md`）。⚠ **「0 件を預けた」の意味になる。**
+  // ⚠ **空の荷物を `200` にしない**。⚠ **「0 件を預けた」の意味になる。**
   if (typeof payload !== "string" || payload === "") return fail(400, "bad_request");
   if (payload.length > s.maxPayload) return fail(413, "too_large");
 
   const expiresAt = now + s.ttlSec * 1000;
   try {
     await sweep(env.DB, now, s);
-    // ⚠ **ぶつかったら出し直す**（`docs/sync-api.md` §2）。⚠ **一意制約に任せる。**
+    // ⚠ **ぶつかったら出し直す**。⚠ **一意制約に任せる。**
     //   ⚠ **確率は 9.09e-10（1000 本生きているとき）。**⚠ **3 回で十分すぎる。**
     for (let i = 0; i < 3; i++) {
       const code = newCode();
