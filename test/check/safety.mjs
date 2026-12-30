@@ -83,7 +83,7 @@ head("1.6 計測の貯め先");
     bad("wrangler.jsonc の database_id が PLACEHOLDER のまま（`npx wrangler d1 create konjaku` で作った id を入れる）");
   else ok("D1 の設定がある");
   // ⚠ **計測の表は 2026-09-06 に作り直した**（`docs/adr/0102`）。
-  //   ⚠ **`0001_tick.sql` は残す**（⚠ β のデータが入っている）。⚠ **書く側が無いだけ。**
+  //   前の表（tick）を作る SQL は外した。本番に在る前の表とデータには触っていない。
   existsSync(join(ROOT, "migrations", "0003_events.sql"))
     ? ok("計測の表（migrations/0003_events.sql）がある")
     : bad("migrations/0003_events.sql が無い（⚠ 計測が貯まらない）");
