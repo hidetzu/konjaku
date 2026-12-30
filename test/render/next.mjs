@@ -3292,7 +3292,7 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
     const 測る = (何, 道) => page.evaluate(({ 何, 道, 倍 }) => {
       const 悪い = [], card = document.getElementById("card"), 板 = card.getBoundingClientRect();
       const 見える = (e) => e?.checkVisibility();
-      const 的 = [["保存", "#save"], ["送る", "#share"], ["くわしく", ".act__deep"], ["くわしく見る", ".fold__sum"], ["1 行の口", ".did__go"]]
+      const 的 = [["保存", "#save"], ["送る", "#share"], ["くわしく", ".act__deep"], ["もう少し読む", ".fold__sum"], ["1 行の口", ".did__go"]]
         .map(([n, s]) => [n, document.querySelector(s)]).filter(([, e]) => 見える(e)).map(([n, e]) => [n, e, e.getBoundingClientRect()]);
       for (const [n, e, r] of 的) {
         if (r.height < 44 || r.width < 44) 悪い.push(`${n}が ${r.width}x${r.height}`);
@@ -3341,7 +3341,7 @@ for (const [幅, 高] of [[320, 640], [390, 844], [1280, 800]]) CASES.push({
         段: [上("#save"), 上("#deepLink"), 上(".fold__sum")].filter((y) => y !== null) };
     });
     must(r.口.join() === "くわしく →", `読み物への口が「くわしく →」1 つでない: ${r.口.join("・")}`);
-    must(new Set(r.段).size === 1, `保存・くわしく・くわしく見る が 1 段に並んでいない（上端 ${r.段.join(" ")}）`);
+    must(new Set(r.段).size === 1, `保存・くわしく・もう少し読む が 1 段に並んでいない（上端 ${r.段.join(" ")}）`);
     // 狭い幅は、写真の年代と「なぜそう言える？」にも、いままでどおり届く。開いても数えない
     if (await ひらく(page)) {
       must(await page.locator("#why").isVisible(), "開いても「なぜそう言える？」が出ない");

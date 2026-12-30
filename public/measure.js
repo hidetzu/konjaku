@@ -26,7 +26,7 @@
   const EVENTS = new Set([
     "page_load",     // 画面を開いた（metadata.page がどの画面か）
     "map_opened",    // 地図で足元の判定が出た（＝場所を調べた）
-    // detail_view は落とした（`docs/adr/0102` の追記）。狭い幅で「くわしく見る」を開いた数だった。
+    // detail_view は落とした（`docs/adr/0102` の追記）。狭い幅で「くわしく見る」（いまの「もう少し読む」）を開いた数だった。
     //   読み物へ進んだことは page_load（page: deep）で分かる。前の行には残っている。
     // ⚠ **deep_accessed は落とした**（2026-09-08。`docs/adr/0104`）。
     //   ⚠ **「深掘りの画面を開いた」は page_load（page: deep）で表す。**
