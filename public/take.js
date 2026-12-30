@@ -70,12 +70,14 @@
     if (!結果?.ok) {
       got.hidden = false;
       gotTitle.textContent = "この端末には残せませんでした";
-      // 前の控えが壊れていて足せなかったのか、置き場が使えないのかを分ける
-      gotBody.textContent = 結果 && !結果.list ? KonjakuAnswer.SAVE.読めない
-        : "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。";
+      // 置き場が使えない・前の控えが壊れている・書けない（空き不足など）を分ける。
+      //   書けない理由はこちらから分からないので、見出しだけにする。空の段落は残さない。
+      gotBody.textContent = !store ? "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。"
+        : !結果.list ? KonjakuAnswer.SAVE.読めない : "";
+      gotBody.hidden = !gotBody.textContent;
       form.hidden = true;
       lead.hidden = true;
-      hint.textContent = "";
+      hint.hidden = true;
       return;
     }
 

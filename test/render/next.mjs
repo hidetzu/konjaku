@@ -4197,23 +4197,28 @@ CASES.push({
 });
 
 
-CASES.push({
+//   置けなかった理由は 3 つに分ける。書けないだけのときは、理由を言わない（設定のせいだと言わない）。
+for (const [名, 理由, 仕込む] of [
+  ["書けない", "", () => {
+    const 元 = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === "konjaku-next-saved-v1") throw new DOMException("空きが足りない（わざと）", "QuotaExceededError");
+      return 元.call(this, k, v);
+    };
+  }],
+  ["置き場が無い", "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。", () =>
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
+  ["控えが壊れている", "この端末に保存した場所を、読めませんでした", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
+]) CASES.push({
   // ⚠ **置けなかったときは、⚠ 進まない**（2026-08-30）。
   //   ⚠ **`/saved` は `localStorage` から作る。**⚠ **置けていなければ、⚠ 何も並ばない。**
   //   ⚠ **黙って空の一覧へ送ると、⚠ 「消えた」と読める**（`CLAUDE.md` §1）。
   // ⚠ **この道は、⚠ 検査を足すまで一度も通っていなかった**（⚠ わざと壊しても素通りした）。
-  name: "受け取り口は、置けなかったときに一覧へ進まない",
+  name: `受け取り口は、置けなかったときに一覧へ進まず、理由を言い分ける（${名}）`,
   path: "/take", origin: NEXT_BASE, viewport: PC,
   setup: async (page) => {
     await 合言葉の口(page);
-    // ⚠ **読むのはできるが、⚠ 書けない端末**（⚠ ブラウザの設定でそうなることがある）
-    await page.addInitScript(() => {
-      const 元 = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (k, v) {
-        if (k === "konjaku-next-saved-v1") throw new Error("置けない（わざと）");
-        return 元.call(this, k, v);
-      };
-    });
+    await page.addInitScript(仕込む);
   },
   async check(page) {
     const code = await page.evaluate(async () => {
@@ -4235,22 +4240,22 @@ CASES.push({
     const r = await page.evaluate(() => ({
       道: location.pathname,
       見出し: document.getElementById("gotTitle")?.textContent.trim() ?? "",
-      本文: document.getElementById("gotBody")?.textContent.trim() ?? "",
+      本文: document.getElementById("gotBody").textContent.trim(),
+      // 見えていて、字の無い段落（読み上げにも残る）
+      空の段落: [...document.querySelectorAll("#recv p, #recv h2")].filter((e) => e.checkVisibility() && !e.textContent.trim()).length,
       入力欄: document.getElementById("recvIn")?.checkVisibility() ?? false,
-      控え: (() => { try {
-        return JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]").length;
-      } catch { return -1; } })(),
+      控え: (() => { try { return localStorage.getItem("konjaku-next-saved-v1"); } catch { return null; } })(),
     }));
     must(!/\/saved$/.test(r.道), `置けていないのに一覧へ進んだ（${r.道}）`);
     // ⚠ **「足しました」と言わない**（⚠ 置けていない）
     must(!/足しました/.test(r.見出し), `置けていないのに足したと言っている: ${r.見出し}`);
     must(/残せませんでした/.test(r.見出し), `置けなかったと言っていない: ${r.見出し}`);
-    // ⚠ **こちらの都合を、⚠ 相手の都合のように言わない**
-    must(/ブラウザの設定/.test(r.本文), `なぜ置けないかを言っていない: ${r.本文}`);
-    // ⚠ **置けていないので、⚠ 控えは増えない**（⚠ 増えていたら、⚠ 断りのほうが嘘）
-    must(r.控え === 0, `置けていないのに控えが増えている（${r.控え} 件）`);
+    must(r.本文 === 理由, `置けない理由が違う: ${r.本文}`);
+    must(!r.空の段落, `字の無い段落が ${r.空の段落} つ残っている`);
+    // ⚠ **置けていないので、⚠ 控えは変わらない**（⚠ 変わっていたら、⚠ 断りのほうが嘘）
+    must(r.控え === (名 === "控えが壊れている" ? "{" : null), `置けていないのに控えが変わった: ${r.控え}`);
     must(!r.入力欄, "置けなかったのに、入力欄が残っている");
-    return `${r.道} に留まり「${r.見出し}」`;
+    return `${r.道} に留まり「${r.見出し}${r.本文}」`;
   },
 });
 
