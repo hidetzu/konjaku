@@ -350,13 +350,13 @@
   async function drawMeiji(left, top, w, h) {
     const seq = ++drawSeq, g = 塗る面(w, h);
     g.imageSmoothingEnabled = false;   // 隣の区分と混ざった色を作らない
-    const 数 = new Map(); let 読 = 0, 落 = 0;
+    const 数 = new Map(), tiles = new Map(); let 読 = 0, 落 = 0;
     const 一枚 = async (x, y) => {
       const t = await Konjaku.swaleImage(x, y, Z);
       if (seq !== drawSeq) return;      // 待つ間に、引いたか、見かたが替わった
       if (t.state === Konjaku.STATE.UNREACHABLE) { 落++; return; }
       if (t.state !== Konjaku.STATE.OK) return;
-      読++;
+      読++; tiles.set(`${x},${y}`, t.区分);
       const x0 = x * TILE - left, y0 = y * TILE - top;
       g.drawImage(t.絵, x0, y0);
       for (let py = Math.max(0, Math.ceil(-y0)); py < Math.min(TILE, h - y0); py++)
@@ -365,9 +365,8 @@
           if (c) 数.set(c.name, (数.get(c.name) ?? 0) + 1);
         }
     };
-    const 待つ = [];
-    for (let x = Math.floor(left / TILE); x <= Math.floor((left + w) / TILE); x++)
-      for (let y = Math.floor(top / TILE); y <= Math.floor((top + h) / TILE); y++) 待つ.push(一枚(x, y));
+    const 待つ = [], [x0, y0, x1, y1] = [left, top, left + w, top + h].map((v) => Math.floor(v / TILE));
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) 待つ.push(一枚(x, y));
     await Promise.all(待つ);
     if (seq !== drawSeq) return;
     数えを消す();
@@ -375,6 +374,16 @@
     欠け = !落 ? "" : 読 ? "一部" : "全部";
     塗り終えた = true;
     drawLegend();
+    meijiArea = { x0, y0, x1, y1, tiles, hasUnread: 落 > 0 };
+    if (updateNearestWater()) { 答え.読んだ = false; drawAnswer(); }
+  }
+  // 「ここ」に色が無いとき、いちばん近い昔の水面を、もう地図に塗ったタイルの中だけで探す。見つけたら、場所が替わるまでそのまま。
+  let meijiArea = null;
+  function updateNearestWater() {
+    if (!meijiArea || 答え.nearestWater || 答え.meiji?.reason !== "noClass") return false;
+    const v = KonjakuOldWater.findNearestWater({ x: lon2px(答えの点.lon), y: lat2px(答えの点.lat) }, meijiArea, (n) => Konjaku.SWALE[n - 1]?.openWater);
+    if (v) 答え.nearestWater = { 方角: KonjakuBorder.方角(v.deg), m: v.px * KonjakuGeo.タイル幅m(答えの点.lat, Z) / TILE };
+    return !!v;
   }
   async function drawFace(left, top, w, h) {
     const seq = ++drawSeq;   // ⚠ **古い結果でいまの画面を上書きしない**（`change-review` §4）
@@ -823,7 +832,7 @@
   function 空にする() {
     言う(null);   // 前の場所で保存した・外した、を残さない
     hereName = null; areaRow.hidden = true;
-    答え.terrain = null; 答え.meiji = undefined; 答え.広い区分 = false; 答え.読んだ = false; 答え.出せない = ""; 答え.近くを読んだ = false;
+    答え.terrain = null; 答え.meiji = undefined; 答え.nearestWater = null; 答え.広い区分 = false; 答え.読んだ = false; 答え.出せない = ""; 答え.近くを読んだ = false;
     drawSave();
     shareBtn.hidden = true;
     if (!写真か()) setEra(null);   // 前の場所の写真を残さない（「写真」では、同じ年代のまま動かす）
@@ -882,14 +891,14 @@
   //   ここでは字を書かない。何を渡すかだけ決める（.claude/rules/domain.md）。
   //   明治期が来ていないうちは描かない。描くと、来た瞬間に見出しが差し替わる。
   //   実測 2026-08-31: 明治期は地形分類の 0〜30ms 後。待っても、待ち時間はほぼ増えない。
-  const 答え = { terrain: null, meiji: undefined, 広い区分: false, 読んだ: false, 出せない: "" };
+  const 答え = { terrain: null, meiji: undefined, nearestWater: null, 広い区分: false, 読んだ: false, 出せない: "" };
   // いまの見かたの答え。まだ分からなければ null。
   function いまの答え() {
     const m = 見る, 言う = (head, 結び = "") => ({ label: "", head, 結び, sub: "", 断り: "" });
     const 写真 = KonjakuWords.写真({ 読めず: null });
     if (m === "photo" && era) return { ...言う(KonjakuAnswer.photoNow({ label: era.label })), sub: era.sub || "" };   // 狭い幅では、年代の帯が言うので出さない（top-later.css）
     if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(写真.見出し, 写真.結び) : null;
-    if (m === "meiji") return 答え.meiji === undefined ? null : KonjakuAnswer.meijiLines(答え.meiji);
+    if (m === "meiji") return 答え.meiji === undefined ? null : KonjakuAnswer.meijiLines(答え.meiji, 答え.nearestWater);
     if (答え.出せない) return 言う(答え.出せない);
     if (!答え.terrain) return null;
     if (m === "land") return KonjakuAnswer.landLines(答え);
@@ -980,6 +989,7 @@
     // 字を描くのは drawWhySources の 1 か所（hidetzu/konjaku#362）。ここは状態だけ持つ。
     //   ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと deep.js の 2 か所にあった）
     答え.meiji = m;
+    updateNearestWater();
     drawAnswer();
     if (見る === "meiji") drawLegend();   // どれが「ここ」か
   }

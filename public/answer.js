@@ -247,10 +247,14 @@
   // 狭い幅の「明治期」の答え。m は land.js の meijiAnswer。
   //   言い切れないときは、文が資料の名前を持つので、上の出典の行は出さない（同じ字が 2 回並ぶ）。
   //   資料を読めなかったときは、読めない を true にする。凡例が、同じ断りを重ねないために使う。
-  const meijiLines = (m) => m?.kind === "area" && m.value
+  //   nearestWater は、「ここ」に色が無いときの、いちばん近い昔の水面 { 方角, m }。言えないときは渡さない。
+  const oldWaterLine = ({ 方角, m }) => 近すぎる(m)
+    ? "すぐそばに、明治期の水面があります"
+    : `${方角の名[方角]}へ ${距離の数(m)}に、明治期の水面があります`;
+  const meijiLines = (m, nearestWater = null) => m?.kind === "area" && m.value
     ? { label: SOURCE.meiji, head: `ここは ${m.value} ${結び}`, 結び, 切ってよい: true, sub: "", 断り: "" }
     : m?.kind === "structure" ? { label: "", head: meijiDrawn(m.value, SOURCE.meiji), sub: "", 断り: "" }
-    : なしの答え(m?.reason ?? "unreachable");
+    : { ...なしの答え(m?.reason ?? "unreachable"), sub: nearestWater ? oldWaterLine(nearestWater) : "" };
   const なしの答え = (none) => ({ label: "", head: meijiNone(none, SOURCE.meiji), 結び: なしの結び(none), 読めない: none === "unreachable", sub: "", 断り: "" });
 
   // いま出している空中写真の名乗り。広い幅は画面に出す。狭い幅では、画面は年代の帯が示し、これは読み上げだけが言う。
@@ -534,6 +538,6 @@
     出典: "出典 国土地理院「自然災害伝承碑」",
   };
 
-  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

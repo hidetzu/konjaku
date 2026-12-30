@@ -9045,6 +9045,31 @@ for (const [名, ll, 手] of [
       return `「${字.要る}」・席 ${r.席}`;
     },
   });
+  // どこまで探し、いつ黙るかの計算は test/unit/old-water.test.mjs。ここは、2 行目に見えることと、いまの地図が灰色なこと。
+  for (const viewport of [SP, PC]) for (const hasGap of [false, true]) CASES.push({
+    name: `「明治期」: 「ここ」に色が無ければ、${hasGap ? "読めない所があるときは、近い水面を言わない" : "いちばん近い昔の水面を 2 行目で言い、いまの地図は灰色になる"}（幅 ${viewport.width}）`,
+    path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
+    async setup(page) {
+      // どの 1 枚も、左から 40〜43 画素だけが水面。春日部のこの地点は、1 枚の中の 230 画素あたり
+      const tilePng = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "rgb(147,200,254)"; g.fillRect(40, 0, 4, 256); return c.toDataURL("image/png").split(",")[1]; });
+      let n = 0;
+      await page.route(swaleか, (r) => hasGap && ++n === 3 ? r.abort() : r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: Buffer.from(tilePng, "base64") }));
+    },
+    async check(page) {
+      await waitAnswer(page); await page.locator('#modes [data-mode="meiji"]').click();
+      await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "明治期の凡例");
+      const r = await page.evaluate((ll) => { const [lat, lon] = ll.split("=")[1].split(",").map(Number), x = KonjakuGeo.横(lon, 16) * 256 % 256, styleOf = (s) => getComputedStyle(document.querySelector(s));
+        const eastPx = x < 40 ? 40.5 - x : 296.5 - x, westPx = x > 43 ? x - 43.5 : x + 212.5, isEast = eastPx < westPx, m = Math.min(eastPx, westPx) * KonjakuGeo.タイル幅m(lat, 16) / 256;
+        return { expected: KonjakuAnswer.oldWaterLine({ 方角: isEast ? 2 : 6, m }), text: document.getElementById("sub").textContent, visible: document.getElementById("sub").checkVisibility(), missNote: !!document.querySelector(".legend__miss"),
+          baseFilter: styleOf('[data-layer="base"]').filter, textFilter: styleOf('[data-layer="base-text"]').filter, paintFilter: styleOf('[data-layer="paint"]').filter }; }, KASUKABE);
+      must(r.missNote === hasGap, `読めない所の有り無しが、ねらいと違う（この検査が何も見ていない）: ${JSON.stringify(r)}`);
+      must(hasGap ? !r.text && !r.visible : r.text === r.expected && r.visible, `近い水面の言い方が違う: ${JSON.stringify(r)}`);
+      must(r.baseFilter === "grayscale(1)" && r.textFilter === "grayscale(1)" && r.paintFilter === "none", `灰色にする所が違う: ${JSON.stringify(r)}`);
+      await page.locator('#modes [data-mode="map"]').click();
+      must(await page.evaluate(() => getComputedStyle(document.querySelector('[data-layer="base"]')).filter) === "none", "「地図」へ戻しても、灰色のまま");
+      return r.text || "言わない";
+    },
+  });
   CASES.push({
     name: "狭い幅の「明治期」: 一部だけ読めないとき、色の意味の中で言い、答えはそのまま", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
     async setup(page) { page.塞ぐ = false; await page.route(swaleか, (r) => page.塞ぐ ? r.abort() : r.fallback()); },
