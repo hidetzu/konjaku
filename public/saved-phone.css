@@ -5,6 +5,8 @@
 :root{--side:calc(var(--pad-md) + 8px)}
 body{margin:0}
 .list{padding:calc(2.75rem + env(safe-area-inset-top) + 1rem) var(--side) 0}
+/* 1 件も無いときは、下に留まるボタンが無い。終わりの字を画面の端に付けない。 */
+.list__empty:not([hidden]) ~ .list__take{margin-bottom:calc(2rem + env(safe-area-inset-bottom))}
 .list__empty{margin-bottom:1rem}
 
 /* 1 件の中身。字を大きくして並ばなくなったら、「地図で見る →」を下の段へ送る。町名は切らずに折る。 */
