@@ -53,3 +53,9 @@
   border:2px solid var(--shadow); border-radius:50%; background:var(--pin-ring);
   box-shadow:0 0 0 1.5px var(--pin-ring);
 }
+
+/* 印の説明の見本。大きさは字に合わせ、置き場は並びに任せる */
+.near-sample{flex:none; width:1rem; height:1.5em; display:grid; place-items:center}
+.near-sample .near-dot{position:static; transform:none}
+.near-sample .near-dot--monument{transform:rotate(45deg)}
+.near-sample .near-mark__n{width:.875rem; height:.875rem}

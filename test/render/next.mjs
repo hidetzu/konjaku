@@ -1689,7 +1689,7 @@ CASES.push({
     for (const [m, 名, 色] of [["land", "成り立ち", true], ["map", "地図", false], ["meiji", "明治期", true], ["near", "近く", false], ["photo", "写真", false], ["map", "地図", false]]) {
       await 席を押す(page, m, 名);
       if (色) await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, `${名}の色の意味`); else await page.waitForTimeout(400);
-      must(await 塗り() === 色 && await page.locator("#legend").isVisible() === 色, `「${名}」で、色か、その意味の出方が違う`);
+      must(await 塗り() === 色 && await page.locator("#legend li i").first().isVisible() === 色, `「${名}」で、色か、その意味の出方が違う`);
     }
     const 出 = [];
     for (const [幅, 高, 倍] of [[1440, 950, 1], [1024, 768, 1], [1023, 768, 1], [700, 900, 1], [1280, 360, 1], [1280, 800, 2], [700, 900, 2]]) {
