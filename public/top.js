@@ -787,7 +787,7 @@
     if (!v || v.state === Konjaku.STATE.UNREACHABLE) {
       答え.出せない = KonjakuAnswer.MAP.読めない; drawAnswer();
       nameEl.textContent = "";
-      断る("通信が届いていません。少し待って、もう一度動かしてください");
+      断る("少し待って、もう一度お試しください");
       drawLegend();
       return;
     }

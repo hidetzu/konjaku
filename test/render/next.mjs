@@ -594,9 +594,9 @@ CASES.push(
 // ⚠ **掟 §1 そのもの**: ⚠ **取得できなかった ≠ 存在しなかった。**
 //   ⚠ **実際に踏んでいる**（2026-08-29。⚠ 周辺の資料を読めなくしても、
 //   ⚠ 画面は資料が無い場所とまったく同じだった）。
-for (const [名, path, 塞ぐ, sel, ms] of [
-  ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", 3000],
-  ["地域の公式の記録", `/deep?${TOYOSU}`, "**/data/area-record.json", "#yearsMiss", 3000],
+for (const [名, path, 塞ぐ, sel, ms, 言う] of [
+  ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", 3000, /うまく読み込めませんでした。.*分かっていません/],
+  ["地域の公式の記録", `/deep?${TOYOSU}`, "**/data/area-record.json", "#yearsMiss", 3000, /^地域の公式の記録を、うまく読み込めませんでした$/],
 ]) {
   CASES.push({
     name: `${名}を読めないとき、⚠ 「無い」と言わない`,
@@ -612,7 +612,7 @@ for (const [名, path, 塞ぐ, sel, ms] of [
       await page.waitForTimeout(ms);
       const 字 = await page.evaluate((s) => document.querySelector(s).innerText.trim(), sel);
       must(/読み込めませんでした/.test(字), `読めなかったことを言っていない: ${字.slice(0, 80)}`);
-      must(/分かっていません/.test(字), `在るかどうかが分からない、と言っていない: ${字.slice(0, 80)}`);
+      must(言う.test(字), `読めなかったことの言い方が違う: ${字.slice(0, 80)}`);
       // ⚠ **「無い」と言わない**（掟 §1）
       must(!/ありません。|は無い|残っていません|見つかりませんでした/.test(字),
         `読めなかったのに「無い」と言っている: ${字.slice(0, 120)}`);
@@ -1553,6 +1553,20 @@ CASES.push(
   },
 );
 
+CASES.push({
+  // 浦安だけ、下に 7 件並べながら「1 件だけ出す」と言っていた（2026-12-30）
+  name: "浦安の年表の読み方は、決まった断りだけを言う",
+  path: `/deep?${URAYASU}`, origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    await 待つ(page, () => document.querySelectorAll("#years li").length > 0, "年表");
+    const r = await page.evaluate(() => ({ 件: document.querySelectorAll("#years li").length,
+      行: [...document.querySelectorAll("#nearNote .note__row")].map((e) => e.textContent), 決まり: KonjakuAnswer.RECORD_NOTE.行 }));
+    must(r.件 === 7, `浦安の年表が ${r.件} 件（7 件のはず）`);
+    must(r.行.join("｜") === r.決まり.join("｜") && /^この地点の記録ではありません/.test(r.行[0]), `断りが違う: ${r.行.join("｜")}`);
+    return `${r.件} 件・断り ${r.行.length} 行`;
+  },
+});
+
 CASES.push(
   {
     // ⚠ **散歩中は 1 件だけ。**⚠ **帰宅後は全部。**⚠ **読み物として年表で読める。**
@@ -1873,7 +1887,7 @@ CASES.push({
         .map((e) => e.innerText ?? "").join("").trim(),
     };
   };
-  const 読めない = "いま読み込めませんでした。残っているかどうかは分かっていません";
+  const 読めない = "うまく読み込めませんでした";
   const 言い切り = /残っていません/;
   const 枠を確かめる = (r) => {
     for (const w of r.枠) {
@@ -2037,9 +2051,9 @@ CASES.push({
   for (const [名, 決める, 字] of [
     ["全部読めた", () => null, "7 年代が残っていました（7 年代を確かめました）"],
     ["2 年代だけ読めない", (id) => ["ort_USA10", "gazo1"].includes(id) && 落とす,
-      "5 年代が残っていました（5 年代を確かめました） ほかの 2 年代は、いま読み込めませんでした"],
+      "5 年代が残っていました（5 年代を確かめました） ほかの 2 年代は、うまく読み込めませんでした"],
     ["読めた年代はどれも無く、1 年代が読めない", (id) => id === "gazo1" ? 落とす : 無い,
-      "0 年代が残っていました（6 年代を確かめました） ほかの 1 年代は、いま読み込めませんでした"],
+      "0 年代が残っていました（6 年代を確かめました） ほかの 1 年代は、うまく読み込めませんでした"],
     ["1 年代も読めない", () => 落とす, 読めない],
     ["どの年代も本当に無い", () => 無い, "0 年代が残っていました（7 年代を確かめました）"],
   ]) CASES.push({
@@ -3667,11 +3681,12 @@ for (const [名, する, 要る] of [
       const [terrain, meiji, photos] = await Promise.all([KonjakuLand.terrain(lon, lat), KonjakuLand.meijiAnswer(lon, lat), KonjakuLand.photos(lon, lat)]);
       const m = KonjakuModes.見分ける({ terrain, meiji, photos });
       return { state: terrain.state, hasMap: terrain.hasMap, 成り立ち: m.land.state, 明治期: m.meiji.state, 写真: m.photo.state,
-        字: document.getElementById("gloss").textContent, 年代: document.getElementById("eras").checkVisibility() };
+        字: document.getElementById("gloss").textContent, 断り: document.getElementById("kickNote").textContent, 年代: document.getElementById("eras").checkVisibility() };
     });
     for (const k of Object.keys(要る)) must(r[k] === 要る[k], `${k} が ${r[k]}（${要る[k]} のはず）`);
     must(r.明治期 === "ok" && r.写真 === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
     must(r.字 === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "いま、この場所を調べられません") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
+    must(r.断り === (r.state === "absent" ? "" : "少し待って、もう一度お試しください"), `読めないときと無いときで、次にすることが違う: 「${r.断り}」`);
     return `成り立ち ${r.成り立ち}・明治期 ok・写真 ok・写真 7 年代を調べた`;
   },
 });
@@ -7886,7 +7901,7 @@ CASES.push({
         await page.waitForTimeout(150);
         await 写真へ(page);                 // ⚠ 幅を変えると、⚠ 畳み直される
         const r = await 断りを読む(page);
-        must(r.出る && r.字 === "ほかの 2 年代は、いま読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
+        must(r.出る && r.字 === "ほかの 2 年代は、うまく読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
         must(r.見出し === "空中写真がある年代（5）" && r.チップ === 5, `幅 ${width}: 読めた年代の数が合わない: ${r.見出し}・${r.チップ}`);
         must(r.並び && !r.根拠の中, `幅 ${width}: 断りが、決めた場所（広い幅は見出しと年代のあいだ、狭い幅は帯の下）に無い`);
         must((r.一行 || (width < 700 && r.切れない)) && r.横あふれ <= 0, `幅 ${width}: 断りが 1 行に収まっていないか、折り返さずに切れている（高さ ${r.高}px・横あふれ ${r.横あふれ}px）`);
