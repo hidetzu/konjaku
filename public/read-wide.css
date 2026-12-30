@@ -7,7 +7,7 @@
 @media (min-width:700px){
   /* 右に読み物があるときだけ、2 列にする。0 件のときは、いまの 1 列のまま。 */
   .is-reading{
-    --page:59.5rem;   /* 一覧 20rem ＋ 間 1.5rem ＋ 読み物 38rem（brand.css の --page）。帯も一緒に広がる */
+    --page:78.5rem;   /* 一覧 20rem ＋ 間 1.5rem ＋ 読み物 57rem（deep.css の --page）。帯も一緒に広がる */
     width:min(100% - var(--page-pad) * 2, var(--page)); margin-inline:auto;
     display:grid; align-content:start;
     grid-template-columns:min(20rem, 34vw) minmax(0, 1fr);
@@ -33,14 +33,6 @@
   .reader__doc{
     padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) 0 4rem 1.5rem;
   }
-  .reader__doc .sec{scroll-margin-top:var(--gap-block)}
-  .reader__doc .sec:focus{outline:none}
-  /* 目次は答えの下に置く。左に一覧があるので、右へ 3 列目を作らない。 */
-  .reader__doc .toc:not([hidden]){
-    position:static; width:auto; max-height:none; margin:var(--gap-block) 0 0;
-  }
-  .reader__doc .toc__l:not([hidden]){flex-direction:row; gap:var(--gap-sub) var(--gap-row)}
-
   .reader__miss{
     max-width:var(--read); color:var(--ink);
     padding:calc(2.75rem + env(safe-area-inset-top) + 2rem) 0 0 1.5rem;

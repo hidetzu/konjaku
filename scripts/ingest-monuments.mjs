@@ -20,6 +20,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { writeFile, mkdir } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
+import { 書く } from "./monument-bundle.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const OUT = join(ROOT, "public", "data");
@@ -131,6 +132,9 @@ await writeFile(join(OUT, "monument", "tiles.json"),
     + "⚠ 一覧に在るのに取れない ＝ 取れなかった（掟 §1）。",
     source: "国土地理院 自然災害伝承碑", at, z: Z8, count: 碑.length, tiles: 在るタイル }));
 
+// 地図の画面が読む、全国の束（all.json）。タイルから作るので、中身がずれない。
+const 束 = await 書く(join(OUT, "monument"));
+
 const kb = (b) => `${(b / 1024).toFixed(0)}KB`;
 const 最重 = (a) => a.reduce((m, x) => (x.gz > m.gz ? x : m), a[0]);
 console.log(`自然災害伝承碑を取り込んだ（${at}）\n`);
@@ -140,6 +144,7 @@ console.log(`索引    いちばん重い 1 枚 gz ${kb(最重(重さ.索引).gz
   + ` ／ 合計 gz ${kb(重さ.索引.reduce((s, x) => s + x.gz, 0))}`);
 console.log(`詳しく  いちばん重い 1 枚 gz ${kb(最重(重さ.詳しく).gz)}`
   + ` ／ 合計 gz ${kb(重さ.詳しく.reduce((s, x) => s + x.gz, 0))}\n`);
+console.log(`束      全国 1 つ 生 ${kb(束.生)} ／ gz ${kb(束.gz)}\n`);
 console.log(`建立年がある            ${碑.filter((m) => m.builtYear).length} / ${碑.length}`);
 console.log(`取り出した年が 1 つ      ${碑.filter((m) => m.derived.years.length === 1).length} / ${碑.length}`);
 console.log(`取り出した年が 2 つ以上  ${碑.filter((m) => m.derived.years.length > 1).length} / ${碑.length}`);

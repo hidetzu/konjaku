@@ -73,10 +73,12 @@
   // 地図に置く印。r は 見分ける の返り、近くの列 は KonjakuNear.並べる の返り。
   //   px(lat, lon) は、地図を持つ側が渡す（器の左上からの [x, y]）。
   //   近くに道が無ければ番号は 0 個で、碑と境目だけが残る。
-  const 印 = (r, 近くの列, px) => {
+  //   ここ は、選んだ場所の [x, y]。印をずらすとき、ここから見た方角を保つ。
+  //   避ける は、印を重ねない所（「ここ」の印と札。器の左上からの { 左, 右, 上, 下 }）。
+  const 印 = (r, 近くの列, px, ここ, 避ける = []) => {
     const 置く = (lat, lon) => { const [x, y] = px(lat, lon); return { x, y }; };
     return {
-      選択: r?.n ?? null,
+      ここ, 避ける, 選択: r?.n ?? null,
       目印: (r?.walk?.stops ?? []).map((s) => ({ n: s.n, 名前: s.name, lat: s.lat, lon: s.lon, ...置く(s.lat, s.lon) })),
       近く: 近くの列.filter((x) => Array.isArray(x.点))
         .map(({ id, kind, 点: [lon, lat] }) => ({ id, 種類: kind, ...置く(lat, lon) })),
