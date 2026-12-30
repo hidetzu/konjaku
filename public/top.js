@@ -39,7 +39,7 @@
   const erasEl = $("eras"), eraNote = $("eraNote"), eraBack = $("eraBack");
   const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
   const app = $("app"), fold = $("fold"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
-  const corner = $("corner"), sayEl = $("say"), voice = $("voice"), star = $("star"), starMark = $("starMark"), starCount = $("starCount");
+  const corner = $("corner"), sayEl = $("say"), voice = $("voice");
   const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
 
   // ⚠ **地図はタイルを並べて作る**（⚠ β 版の `/peel` は MapLibre だが、⚠ 運んでいない）。
@@ -73,7 +73,7 @@
   //   場所つきの URL を新しく開いたときは、URL の場所が勝つ。読み直しと「戻る」のときだけ、
   //   その URL を開いたあとに選んだ場所を出す。
   //   読めない・壊れている・置けないときは、覚えていないのと同じ。
-  const 覚えの鍵 = "konjaku-place-v1";
+  const 覚えの鍵 = KonjakuPlaceArg.MEMORY;
   const 開いたll = new URLSearchParams(location.search).get("ll") ?? "";
   const 思い出す = () => {
     try {
@@ -238,14 +238,16 @@
     //   ⚠ **描くのをやめるだけでは足りない。**⚠ **canvas は前に塗った絵を持ったまま。**
     //     ⚠ 実際に踏んだ（2026-08-29）: ⚠ 1936–42 の写真の全面に、⚠ 旧水部の青が乗っていた。
     境目を置く(left, top, w, h);
-    //   狭い幅では「成り立ち」のときだけ塗る。
-    if (era || !塗るか()) {
+    近く.描く();
+    //   狭い幅では「成り立ち」と「明治期」のときだけ塗る。
+    const 塗る = era ? "" : 塗るもの();
+    if (!塗る) {
       drawSeq++;   // 走っている塗りを捨てる
       face.getContext("2d").clearRect(0, 0, face.width, face.height);
-      if (!era && seen.size) { seen = new Map(); drawLegend(); }
+      if (!era && (seen.size || 欠け)) { 数えを消す(); drawLegend(); }
       return;
     }
-    drawFace(left, top, w, h);
+    (塗る === "meiji" ? drawMeiji : drawFace)(left, top, w, h);
   }
 
   // ⚠ **境目の印を置き直す**（2026-10-10）。
@@ -264,7 +266,7 @@
   //   ⚠ **上限 600m は z16 で 309px。**⚠ **375px 幅の半分（187.5px）を超えうる。**
   function 境目を置く(left, top, w, h) {
     //   狭い幅で説明を上げていないときは、1 行が出ていないので、印も出さない（意味の分からない輪を残さない）。
-    const 出す = !!境目の点 && !era && !edgeEl.hidden && !(狭い && 高さ !== "more");
+    const 出す = !!境目の点 && !era && !edgeEl.hidden && !(狭い && (高さ !== "more" || 見る === "meiji" || 見る === "near"));
     if (!出す) { edgeMark.hidden = true; return; }
     const x = lon2px(境目の点[0]) - left, y = lat2px(境目の点[1]) - top;
     if (x < 0 || x > w || y < 0 || y > h) { edgeMark.hidden = true; return; }
@@ -273,6 +275,11 @@
     edgeMark.hidden = false;
   }
 
+  // 届かなかった絵は隠す。残すと、壊れた絵の印と灰色の枠が地図に重なる。読めなかったことは字で言う。
+  const 届いた = () => {
+    for (const img of photoLayer.絵.values()) img.hidden = img.complete && !img.naturalWidth;
+    drawEraNote();
+  };
   // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
   function drawPhoto(left, top, w, h) {
     photoLayer.el.hidden = !era;
@@ -280,8 +287,8 @@
     // `${配信元}/${年代の id}/${z}/${x}/${y}.${拡張子}` の、末尾 3 段を落とすと配信元になる
     const base = era.tile.replace(/\/\d+\/\d+\/\d+\.\w+$/, ""), 拡張子 = era.ext;
     KonjakuBasemap.敷く(photoLayer, { left, top, w, h, z: Z },
-      { 印: era.id, url: (z, x, y) => `${base}/${z}/${x}/${y}.${拡張子}`, 変わった: drawEraNote });
-    drawEraNote();
+      { 印: era.id, url: (z, x, y) => `${base}/${z}/${x}/${y}.${拡張子}`, 変わった: 届いた });
+    届いた();
   }
 
   // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。
@@ -308,15 +315,51 @@
   let seen = new Map();
   // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
   let unpainted = false;
+  // 明治期の資料で、映る範囲に読めなかった所があるときの字。無ければ空。
+  let 欠け = "";
+  const 数えを消す = () => { seen = new Map(); unpainted = false; 欠け = ""; };
 
   let drawSeq = 0;
-  async function drawFace(left, top, w, h) {
-    const seq = ++drawSeq;   // ⚠ **古い結果でいまの画面を上書きしない**（`change-review` §4）
+  const 塗る面 = (w, h) => {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     face.width = Math.round(w * dpr); face.height = Math.round(h * dpr);
     const g = face.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
+    return g;
+  };
+  // 明治期の資料を重ねる（狭い幅だけ）。色は資料のまま。凡例は、ここに映した画素から数える。
+  async function drawMeiji(left, top, w, h) {
+    const seq = ++drawSeq, g = 塗る面(w, h);
+    g.imageSmoothingEnabled = false;   // 隣の区分と混ざった色を作らない
+    const 数 = new Map(); let 読 = 0, 落 = 0;
+    const 一枚 = async (x, y) => {
+      const t = await Konjaku.swaleImage(x, y, Z);
+      if (seq !== drawSeq) return;      // 待つ間に、引いたか、見かたが替わった
+      if (t.state === Konjaku.STATE.UNREACHABLE) { 落++; return; }
+      if (t.state !== Konjaku.STATE.OK) return;
+      読++;
+      const x0 = x * TILE - left, y0 = y * TILE - top;
+      g.drawImage(t.絵, x0, y0);
+      for (let py = Math.max(0, Math.ceil(-y0)); py < Math.min(TILE, h - y0); py++)
+        for (let px = Math.max(0, Math.ceil(-x0)); px < Math.min(TILE, w - x0); px++) {
+          const c = Konjaku.SWALE[t.区分[py * TILE + px] - 1];
+          if (c) 数.set(c.name, (数.get(c.name) ?? 0) + 1);
+        }
+    };
+    const 待つ = [];
+    for (let x = Math.floor(left / TILE); x <= Math.floor((left + w) / TILE); x++)
+      for (let y = Math.floor(top / TILE); y <= Math.floor((top + h) / TILE); y++) 待つ.push(一枚(x, y));
+    await Promise.all(待つ);
+    if (seq !== drawSeq) return;
+    数えを消す();
+    seen = 数;
+    欠け = 落 ? KonjakuAnswer.明治期の欠け(読) : "";
+    drawLegend();
+  }
+  async function drawFace(left, top, w, h) {
+    const seq = ++drawSeq;   // ⚠ **古い結果でいまの画面を上書きしない**（`change-review` §4）
+    const g = 塗る面(w, h);
     const x0 = Math.floor(left / TILE), x1 = Math.floor((left + w) / TILE);
     const y0 = Math.floor(top / TILE), y1 = Math.floor((top + h) / TILE);
     const tbl = await table();
@@ -472,17 +515,23 @@
   let hereName = null;
   // 色 1 つを 1 行にまとめる。36 区分を 3 色で塗るので、同じ色の中の違いは、地図では見分けられない。
   //   区分ごとに行を分けると、見分けられるように見える。「ここ」は、呼ぶ側が先頭に置く。
+  //   「明治期」のときは、資料の色と、明治期の区分。
+  const 色 = (nm) => 見る === "meiji" ? `rgb(${Konjaku.SWALE.find((c) => c.name === nm)?.rgb.join()})` : paint(nm);
+  const ここの区分 = () => 見る === "meiji" ? 答え.meiji?.value ?? null : hereName;
   const 色ごと = (名たち) => {
-    const 組 = new Map();
-    for (const nm of 名たち) 組.set(paint(nm), [...(組.get(paint(nm)) ?? []), nm]);
-    return [...組].map(([色, 名]) => `<li class="${名.includes(hereName) ? "here" : ""}"><i style="background:${色}"></i><span>`
-      + 名.map((nm) => (nm === hereName ? `<b>${esc(nm)}（ここ）</b>` : esc(nm))).join("、") + "</span></li>").join("");
+    const 組 = new Map(), ここ = ここの区分();
+    for (const nm of 名たち) 組.set(色(nm), [...(組.get(色(nm)) ?? []), nm]);
+    return [...組].map(([c, 名]) => `<li class="${名.includes(ここ) ? "here" : ""}"><i style="background:${c}"></i><span>`
+      + 名.map((nm) => (nm === ここ ? `<b>${esc(nm)}（ここ）</b>` : esc(nm))).join("、") + "</span></li>").join("");
   };
   function drawLegend() {
-    if (!seen.size) { legendEl.innerHTML = ""; return; }
+    // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
+    const 断り = 欠け && !(高さ !== "map" && glossEl.textContent === 欠け) ? `<li class="legend__miss">${esc(欠け)}</li>` : "";
+    if (!seen.size) { legendEl.innerHTML = 断り; moreBtn.hidden = true; return; }
+    const ここ = ここの区分();
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     const 出す = [];
-    if (hereName && 順.includes(hereName)) 出す.push(hereName);
+    if (ここ && 順.includes(ここ)) 出す.push(ここ);
     // ⚠ **いちばん狭い幅では 2 種まで**（2026-09-06。Owner 判断。⚠ 絵を並べて決めた）。
     //   ⚠ **3 種だと凡例が 2 段になり、⚠ 板が画面の 47%・見える地図が 177px まで落ちる。**
     //   ⚠ **2 種なら 1 段で、⚠ 44% / 201px**（⚠ 実測 320×640・軽井沢）。
@@ -493,10 +542,10 @@
     const 上限 = Number(getComputedStyle(legendEl, "::before").content.replace(/"/g, "")) || 3;
     for (const nm of 順) {
       if (出す.length >= 上限) break;
-      if (nm !== hereName) 出す.push(nm);
+      if (nm !== ここ) 出す.push(nm);
     }
     const 残り = 順.length - 出す.length;
-    legendEl.innerHTML = 色ごと(出す);
+    legendEl.innerHTML = 色ごと(出す) + 断り;
     // 「ほか n 種」は押せる。押せるものは、押せる見た目にする。
     //   前は凡例の中に字を並べていたが、3 名とも「押せるように見えない」と言った。
     moreBtn.hidden = 残り <= 0;
@@ -513,8 +562,8 @@
   // 押すと、この画面に映る土地を全部出す。
   //   未整備は、区分一覧に入れない。土地の区分ではなく、データの状態だから。
   function openSheet() {
-    const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
-    if (順.includes(hereName)) 順.unshift(...順.splice(順.indexOf(hereName), 1));
+    const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k), ここ = ここの区分();
+    if (順.includes(ここ)) 順.unshift(...順.splice(順.indexOf(ここ), 1));
     sheetList.innerHTML = 色ごと(順);
     // 塗れていない画素があれば、それは「まだ分類されていない」。
     //   割合は言わない。言わなければ嘘にならない。
@@ -532,7 +581,7 @@
 
   // ---- 狭い幅の板: 高さと、見かた ----
   //   高さは 3 つ。map（地図だけ。開いた直後）・hint（答えの段）・more（くわしい説明まで）。
-  //   見かたは、下の帯で選ぶ。map（地図）・land（成り立ち）。
+  //   見かたは、下の帯で選ぶ。map（地図）・land（成り立ち）・meiji（明治期）・photo（写真）。
   //   何を出すかは CSS が data-tall と data-mode で決める。ここは状態を持つだけ。
   //   場所を替えても、どちらもそのまま。
   //   広い幅は、板も塗りも出したまま。どちらの状態も使わない。
@@ -540,7 +589,8 @@
   const 幅を読む = () => !getComputedStyle(fold, "::before").content.includes("open");
   let 狭い = 幅を読む();
   let 未着 = true;   // いまの場所の答えが、まだ出ていない
-  const 塗るか = () => !狭い || 見る === "land";
+  let 答えが出た = false;   // 開いてから、1 回でも
+  const 塗るもの = () => !狭い ? "land" : 見る === "land" || 見る === "meiji" ? 見る : "";
 
   function 高さを替える(h) {
     高さ = h;
@@ -559,6 +609,7 @@
   // 前の場所の答えを、いまの場所のものに見せない。
   function 途中を出す() {
     if (!狭い) return;
+    近く.しまう();
     // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
     if (!(調べ中 && 調べ中.cx === cx && 調べ中.cy === cy)) { askSeq++; 境目の番++; }
     空にする();
@@ -578,21 +629,76 @@
   });
 
   function 見かたを替える(m) {
+    // 保存した直後の 1 行は、役目を終えている。残すと、小さい画面で答えの段を押し下げる。元に戻す口と、できなかった知らせは残す
+    if (m !== 見る && 言った === "した") 言う(null);
     見る = m;
     app.dataset.mode = m;
     bar.選ぶ(m);
     案内 = ""; 言い直す();
     card.scrollTop = 0;
-    if (era) setEra(null);
-    drawAnswer(); drawLegend();
+    if (m !== "photo" && era) setEra(null);
+    if (m === "photo" && 高さ === "more") 高さを替える("hint");   // 写真は、年代の帯だけ。上げる説明は無い
+    数えを消す();   // 凡例に、前の見かたの色を残さない
+    近く.出す(m === "near");
+    drawAnswer(); drawLegend(); 写真を合わせる(); 帯へ伝える();
+    // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
+    if (狭い && m === "near" && 高さ === "map") 上げる();
     覚える(); layoutAim(); draw();
   }
+  // 「写真」を選んでいるあいだ、出す年代を決める。
+  //   場所を替えても、選んだ年代のまま。その年代が残っていない所では、いちばん古いもの。
+  //   まだ分からないうちは、前の帯と年代を出したままにする（消して、また出さない）。
+  let 選んだ年代 = null;
+  const 写真か = () => 狭い && 見る === "photo";
+  function 写真を合わせる() {
+    const { state, eras } = 見かた?.photo ?? {};
+    if (!写真か() || !state || state === KonjakuModes.PENDING) return;
+    const 次 = KonjakuModes.年代を選ぶ(eras, 選んだ年代);
+    if (次?.id !== era?.id) setEra(次);
+    if (次) { 帯を合わせる(); 読み上げる(KonjakuAnswer.photoNow(次)); }
+  }
+  // 年代 1 つの幅。7 つ並ぶなら 7 等分。並ばなければ 44px を割らずに横へ送り、
+  //   端の札が半分ほど見えるように少し広げる（続きが在ることが、見て分かるように）。
+  //   画面の幅では分けない。字の大きさでも変わるので、入るかどうかで決める。
+  const 帯の数 = 7;
+  function 帯を合わせる() {
+    if (!写真か() || erasEl.hidden) return;
+    const 箱 = erasEl.parentElement, 余 = getComputedStyle(箱);
+    const 幅 = 箱.clientWidth - parseFloat(余.paddingLeft) - parseFloat(余.paddingRight) - (erasEl.offsetWidth - erasEl.clientWidth);
+    const 字 = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    let 札 = Math.max(44, 字 * 2.6);
+    if (幅 >= 札 * 帯の数) 札 = 幅 / 帯の数;
+    else if (幅 < 札 * erasEl.children.length) {
+      const n = 幅 / 札, 端 = n % 1;
+      if (端 < .3) 札 = 幅 / (Math.floor(n) - .5); else if (端 > .7) 札 = 幅 / (Math.floor(n) + .5);
+    }
+    erasEl.style.setProperty("--era-w", `${札}px`);
+    const いま = erasEl.querySelector('[aria-pressed="true"]');
+    if (いま) erasEl.scrollLeft = いま.offsetLeft - (erasEl.clientWidth - いま.offsetWidth) / 2;
+  }
   // 無いことを言う字。見かたごとに、本文と同じ字を使う。
-  const 無い字 = { land: KonjakuAnswer.MAP.地形が無い };
+  const 無い字 = { land: KonjakuAnswer.MAP.地形が無い, meiji: KonjakuAnswer.meijiNone("absent", KonjakuAnswer.SOURCE.meiji), photo: KonjakuWords.写真({ 残る: 0, 読めず: 0 }).見出し, near: KonjakuAnswer.MAP.近くに無い };
   const 無いと言う = (m) => { 無いこと = 無い字[m]; 言い直す(); 読み上げる(無いこと); };
   const bar = KonjakuModeBar.作る($("modes"), {
     押した: (m, 状態) => { 状態?.state === KonjakuModes.ABSENT ? 無いと言う(m) : 見かたを替える(m); },
     無かった: (m) => { 見かたを替える("map"); 無いと言う(m); },
+  });
+
+  // 場所を動かしてから次の答えが出るまで、「近く」の持っている状態は前の場所のもの。帯には渡さない。
+  const 帯へ伝える = () => bar.伝える({ ...見かた, near: 未着 ? { state: KonjakuModes.PENDING } : 近く.状態() });
+  // 下の帯の「近く」。読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
+  const 近く = KonjakuNearMode.作る({
+    地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"),
+    写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
+    見える: () => { const m = map.getBoundingClientRect(); return { 上: 上の端() - m.top, 下: card.getBoundingClientRect().top - m.top }; },
+    選ぶ: (s) => {
+      cx = lon2px(s.lon); cy = lat2px(s.lat);
+      出どころ = "map"; moved(); 上げる();
+    },
+    避ける: () => { const m = map.getBoundingClientRect(); return [me, meLabel].map((e) => e.getBoundingClientRect())
+      .map((r) => ({ 左: r.left - m.left, 右: r.right - m.left, 上: r.top - m.top, 下: r.bottom - m.top })); },
+    境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
+    変わった: () => { 帯へ伝える(); if (見る === "near") { drawAnswer(); 近く.描き直す(); } },
   });
 
   // 帯のすぐ上の 1 行。出すのは 1 つだけで、断り → 無いこと → 案内 の順。
@@ -618,12 +724,13 @@
     card.setAttribute("aria-live", 狭い ? "off" : "polite");
     if (狭い) whyEl.open = true;   // 「もう少し読む」を押したあとに、もう 1 回押させない
     if (前 === 狭い) return;
+    if (狭い && 答えが出た) 近く.読む();
     if (狭い) 高さを替える("map"); else voice.textContent = "";
     見かたを替える("map");
   };
   幅に合わせる();
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
-  addEventListener("resize", () => { 幅に合わせる(); drawLegend(); layoutAim(); draw(); });
+  addEventListener("resize", () => { 幅に合わせる(); drawLegend(); 帯を合わせる(); layoutAim(); draw(); });
   new ResizeObserver(() => { layoutAim(); draw(); }).observe($("bottom"));
   // 検索欄は、焦点が在るあいだは隠れない（top.css）。出入りで見える所が変わる。
   for (const 何 of ["focusin", "focusout"]) $("bar").addEventListener(何, () => requestAnimationFrame(() => { layoutAim(); draw(); }));
@@ -644,7 +751,7 @@
     読めた = {}; 見かた = KonjakuModes.見分ける();
     無いこと = ""; bar.始める();
     const 入れる = (名) => (v) => {
-      if (seq === askSeq) { 読めた[名] = v; 見かた = KonjakuModes.見分ける(読めた); bar.伝える(見かた); }
+      if (seq === askSeq) { 読めた[名] = v; 見かた = KonjakuModes.見分ける(読めた); 帯へ伝える(); }
       return v;
     };
     const lon = px2lon(cx), lat = px2lat(cy);
@@ -656,17 +763,29 @@
     const 地形の約束 = KonjakuLand.terrain(lon, lat).catch(() => null).then(入れる("terrain"));
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
     const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat).then(入れる("meiji"));
+    // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
+    (async () => {
+      await 地形の約束;
+      await 明治期の約束.catch(() => null);
+      答えが出た = true;
+      if (狭い) 近く.読む();
+    })();
     const v = await 地形の約束;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
     調べ中 = null;
     const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
     答えの点 = { lon, lat };
     空にする();
+    // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
+    近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
+      ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
     tallBtn.hidden = false;   // 読めなかったときも、送る・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
     未着 = lon !== px2lon(cx) || lat !== px2lat(cy);   // 待つ間に、また動かしていることがある
+    // 地形が出ない所でも、明治期と写真は出せる（狭い幅の帯）。広い幅の板は、いままでどおり出さない。
+    if (狭い && !v?.value) { askMeiji(seq, 明治期の約束); askPhoto(seq, 写真の約束); }
     if (!v || v.state === Konjaku.STATE.UNREACHABLE) {
-      glossEl.textContent = KonjakuAnswer.MAP.読めない;
+      答え.出せない = KonjakuAnswer.MAP.読めない; drawAnswer();
       nameEl.textContent = "";
       断る("通信が届いていません。少し待って、もう一度動かしてください");
       drawLegend();
@@ -676,9 +795,8 @@
       // ⚠ **「取れなかった」と「無い」を分ける**（`docs/adr/0056`）
       // 明治期と同じ字を使わない（2026-08-29。Owner 判断）。別の出典の別の話なので、
       //   同じ字だと「なぜそう言える？」を開いたとき同じ文が 2 行並ぶ。
-      glossEl.textContent = KonjakuAnswer.MAP.地形が無い;
+      答え.出せない = KonjakuAnswer.MAP.地形が無い; drawAnswer();
       nameEl.textContent = "";
-      読み上げる(glossEl.textContent);
       drawLegend();
       return;
     }
@@ -706,17 +824,21 @@
   function 空にする() {
     言う(null);   // 前の場所で保存した・外した、を残さない
     hereName = null;
-    答え.terrain = null; 答え.meiji = undefined; 答え.広い区分 = false; 答え.読んだ = false;
+    答え.terrain = null; 答え.meiji = undefined; 答え.広い区分 = false; 答え.読んだ = false; 答え.出せない = ""; 答え.近くを読んだ = false;
     drawSave();
     shareBtn.hidden = true;
-    setEra(null);          // 前の場所の写真を残さない
+    if (!写真か()) setEra(null);   // 前の場所の写真を残さない（「写真」では、同じ年代のまま動かす）
     subEl.textContent = ""; subEl.hidden = true;
     glossNoteEl.textContent = ""; glossNoteEl.hidden = true;
     glossSrcEl.textContent = ""; glossSrcEl.hidden = true;
-    erasLabel.hidden = true; erasMiss.hidden = true;
-    erasEl.hidden = true; erasEl.innerHTML = "";
+    if (!写真か()) 帯を消す();
     tallBtn.hidden = true; storyEl.innerHTML = "";
     glossEl.classList.remove("ans--cut");
+  }
+
+  function 帯を消す() {
+    erasLabel.hidden = true; erasMiss.hidden = true;
+    erasEl.hidden = true; erasEl.innerHTML = "";
   }
 
   // 「成り立ち」の続き。何を・どの字で出すかは answer.js（読み物と同じ）。
@@ -726,7 +848,7 @@
       : `<p class="none">${esc(文)}</p>`).join("");
   }
 
-  // この先で、土地が変わる（1 行）。深掘り画面と同じ判定を使う。
+  // 土地の境目（1 行）。深掘り画面と同じ判定を使う。
   //   ここは答えではなく、答えを足で確かめる場所。出すのは 1 地点だけ。
   //   出せない土地では、行ごと出さない。出せない理由も書かない。
   //   古い結果で、いまの画面を上書きしない（.claude/rules/javascript.md）。
@@ -741,7 +863,7 @@
     //   ⚠ **消しておけば、⚠ 返ってくるまでのあいだ印は出ない**（⚠ 字も出ていない）。
     境目の点 = null;
     境目を置き直す();
-    const r = await Konjaku.border(lon, lat).catch(() => null);
+    const r = await 近く.境目を引く();   // 「近く」も同じ答えを使う
     if (番 !== 境目の番) return;
     if (!r?.ok || !r.value || !r.from) return;
     境目の点 = Array.isArray(r.点) ? r.点 : null;
@@ -761,13 +883,32 @@
   //   ここでは字を書かない。何を渡すかだけ決める（.claude/rules/domain.md）。
   //   明治期が来ていないうちは描かない。描くと、来た瞬間に見出しが差し替わる。
   //   実測 2026-08-31: 明治期は地形分類の 0〜30ms 後。待っても、待ち時間はほぼ増えない。
-  const 答え = { terrain: null, meiji: undefined, 広い区分: false, 読んだ: false };
+  const 答え = { terrain: null, meiji: undefined, 広い区分: false, 読んだ: false, 出せない: "" };
+  // いまの見かたの答え。まだ分からなければ null。
+  function いまの答え() {
+    const m = 狭い ? 見る : "map", 言う = (head) => ({ label: "", head, sub: "", 断り: "" });
+    if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(KonjakuWords.写真({ 読めず: null }).見出し) : null;
+    if (m === "meiji") return 答え.meiji === undefined ? null : KonjakuAnswer.meijiLines(答え.meiji);
+    if (答え.出せない) return 言う(答え.出せない);
+    if (!答え.terrain) return null;
+    if (m === "land") return KonjakuAnswer.landLines(答え);
+    return 答え.meiji === undefined ? null : KonjakuAnswer.lines(答え, { 区分名を添える: true });
+  }
+  // 「近く」の答え。番号を選んでいるときは、ふつうの場所と同じ答えを出す。
+  function 近くの答えを出す() {
+    const 字 = 狭い && 見る === "near" ? 近く.答え() : null;
+    if (字 === null) return false;
+    glossEl.replaceChildren(字); glossEl.classList.remove("ans--cut");
+    glossSrcEl.hidden = subEl.hidden = glossNoteEl.hidden = true;
+    if (!近く.途中か() && !答え.近くを読んだ) { 答え.近くを読んだ = true; 読み上げる(字); }
+    return true;
+  }
   function drawAnswer() {
-    if (!答え.terrain) return;
-    const 成り立ち = 狭い && 見る === "land";
-    if (!成り立ち && 答え.meiji === undefined) return;
-    const { label, head, sub, 断り, 切ってよい = false, 出した = [] } = 成り立ち ? KonjakuAnswer.landLines(答え)
-      : KonjakuAnswer.lines(答え, { 区分名を添える: true });
+    if (近くの答えを出す()) return;
+    const 見かたの = 見かた && いまの答え();
+    if (!見かたの && !狭い) return;
+    // 狭い幅では、見かたを替えたときに、前の見かたの答えを残さない
+    const { label, head, sub, 断り, 切ってよい = false, 出した } = 見かたの || { label: "", head: KonjakuAnswer.MAP.途中, sub: "", 断り: "" };
     glossSrcEl.textContent = label;
     glossSrcEl.hidden = !label;
     // 「でした」の途中で折り返さない。字の並びは変わらない。
@@ -784,8 +925,8 @@
     // 答えの限界。字は answer.js が持つ（ここでは書かない）。
     glossNoteEl.textContent = 断り;
     glossNoteEl.hidden = !断り;
-    if (!答え.読んだ) { 答え.読んだ = true; 読み上げる([head, sub].filter(Boolean).join("。")); }
-    if (!成り立ち) drawWhySources(new Set(出した));
+    if (見かたの && !答え.読んだ) { 答え.読んだ = true; 読み上げる([head, sub].filter(Boolean).join("。")); }
+    if (出した && 答え.terrain) drawWhySources(new Set(出した));
   }
 
   // 「なぜそう言える？」の出典の行（Owner 決定 3・hidetzu/konjaku#362）。
@@ -847,6 +988,7 @@
     //   ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと deep.js の 2 か所にあった）
     答え.meiji = m;
     drawAnswer();
+    if (見る === "meiji") drawLegend();   // どれが「ここ」か
   }
 
   // 空中写真。どの年代が残っているかを言う。
@@ -855,20 +997,18 @@
   //   言えるのは「◯◯年の写真が残っている」まで。明治期の行と合わせて、挟みこむ。
   async function askPhoto(seq, 約束) {
     photoRow.hidden = true;
-    erasEl.hidden = true; erasEl.innerHTML = "";
-    erasLabel.hidden = true; erasMiss.hidden = true;
+    if (!写真か()) 帯を消す();
     await 約束;
     if (seq !== askSeq) return;
+    帯を消す();
     // 残っていて、白紙でないものだけを押せるようにする（modes.js が選ぶ）。
     const { state, eras: 残る, unread: 読めず } = 見かた.photo;
-    if (state === KonjakuModes.UNREACHABLE) {
-      photoRow.hidden = false;
-      photoEl.innerHTML = `<span class="none">うまく読み込めませんでした。残っているかどうかは分かっていません</span>`;
-      return;
-    }
+    if (state !== KonjakuModes.OK) { 写真を合わせる(); if (写真か()) drawAnswer(); }
+    // 字は words.js の 写真。読めなかったのか、無いのかも、渡した数でそこが言い分ける
+    const 字 = KonjakuWords.写真({ 残る: 残る.length, 読めず: state === KonjakuModes.UNREACHABLE ? null : 読めず });
     if (!残る.length) {
       photoRow.hidden = false;
-      photoEl.innerHTML = `<span class="none">この場所の空中写真は、残っていません</span>`;
+      photoEl.innerHTML = `<span class="none">${esc(字.見出し)}</span>`;
       return;
     }
     // 数はチップから数える。まとめの 1 行には出さない。
@@ -878,8 +1018,8 @@
     erasLabel.hidden = false;
     // 読めなかった年代は、チップに出ない。黙ると「残っていない」と読まれるので、数を言う（掟 §1）。
     //   全部読めたときは、行ごと出さない。
-    erasMiss.textContent = 読めず ? `ほかの ${読めず} 年代は、うまく読み込めませんでした` : "";
-    erasMiss.hidden = !読めず;
+    erasMiss.textContent = 字.ほか;
+    erasMiss.hidden = !字.ほか;
     // 既定は地図。押されるまで写真は出さない。
     //   古い順。verify.js が時系列に並べ替えて返している。
     //   年は 2 行に割る（「1936」「–42」）。1 行だと 7 つが画面に収まらない。
@@ -887,13 +1027,18 @@
     erasEl.innerHTML = 残る.map((e) => {
       const m = String(e.label).match(/^(\d{4})(.*)$/);
       const 上 = m ? m[1] : e.label, 下 = m ? m[2] : "";
-      return `<button type="button" class="era" data-era="${esc(e.id)}" aria-pressed="false">`
+      return `<button type="button" class="era" data-era="${esc(e.id)}" aria-pressed="${e.id === era?.id}">`
         + `<span class="era__y">${esc(上)}</span>`
         + (下 ? `<span class="era__t">${esc(下)}</span>` : "")
         + `</button>`;
     }).join("");
     for (const b of erasEl.querySelectorAll(".era"))
-      b.addEventListener("click", () => setEra(残る.find((e) => e.id === b.dataset.era)));
+      b.addEventListener("click", () => {
+        選んだ年代 = b.dataset.era;
+        setEra(残る.find((e) => e.id === 選んだ年代));
+        if (狭い) { 案内 = ""; 言い直す(); 帯を合わせる(); 読み上げる(KonjakuAnswer.photoNow(era)); }
+      });
+    写真を合わせる();
   }
 
   // 年代を切り替える。写真を出すと、地図の意味が変わる。
@@ -909,7 +1054,6 @@
       if (img.complete && !img.naturalWidth) { img.remove(); photoLayer.絵.delete(k); }
     for (const b of erasEl.querySelectorAll(".era"))
       b.setAttribute("aria-pressed", String(b.dataset.era === era?.id));
-    app.toggleAttribute("data-era", !!era);
     eraNote.hidden = !era;
     eraBack.hidden = !era;
     legendEl.hidden = !!era;
@@ -946,10 +1090,11 @@
     const 写真 = kind === "ok"
       ? `${era.label}${era.sub ? `（${era.sub}）` : ""}の空中写真を出しています`
       : KonjakuWords.photoSay({ kind, era })?.body;
-    // 狭い幅では、写真と色を一緒に選べない。色の話はしない
-    const 字 = 狭い ? 写真 ?? "" : (写真 ? `${写真}。` : "") + `地形分類の色は、いまの土地の話なので消しています`;
+    // 狭い幅では、どの年代かは帯が示す。ここは、出せないときの断りだけ。色とは一緒に選べないので、色の話もしない。
+    const 字 = 狭い ? (kind === "ok" ? "" : 写真 ?? "") : (写真 ? `${写真}。` : "") + `地形分類の色は、いまの土地の話なので消しています`;
     // 同じ字は書き直さない（地図を引くたびに呼ばれる。板は読み上げの対象）
-    if (eraNote.textContent !== 字) eraNote.textContent = 字;
+    if (eraNote.textContent !== 字) { eraNote.textContent = 字; if (狭い && 字) 読み上げる(字); }
+    eraNote.hidden = !字;
   }
 
   // この周辺について、公式資料に書かれている記録。
@@ -1184,7 +1329,7 @@
 
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
   function drawSave() {
-    drawStar();
+    KonjakuStar.描く();   // 上の帯の件数
     // 判定が出ていない場所は保存させない（戻っても何も言えない）
     const 出ている = !!hereName;
     saveBtn.hidden = !出ている;
@@ -1195,14 +1340,6 @@
     // 1 行が、いまの控えと食い違ったら消す（ほかのタブで外された・保存された・読めるようになった）
     const 合う = { した: hit, 外した: !hit, 書けない: !hit, 外せない: hit, 読めない: !storeOk };
     if (言った && !合う[言った]) 言う(null);
-  }
-
-  // 右上の ★。件数は、いまの控えから数える。控えを読めないときは、件数を言わない。
-  function drawStar() {
-    const 件 = storeOk ? saved.length : null;
-    starMark.textContent = 件 ? "★" : "☆";
-    starCount.textContent = 件 === null ? "" : String(件);
-    star.setAttribute("aria-label", KonjakuAnswer.MAP.保存した場所(件));
   }
 
   // 押した直後の 1 行。何が起きたかと、次にできることを 1 つだけ言う。

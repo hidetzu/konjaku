@@ -79,7 +79,7 @@
   const 一帯の断り = (a, 割) => {
     const { ok, absent, unreachable } = a.tiles;
     if (unreachable) return ok
-      ? `${SOURCE.meiji}の一部を、うまく読み込めませんでした。割合は出していません`
+      ? `${明治期の欠け(ok)}。割合は出していません`
       : meijiNone("unreachable", SOURCE.meiji);
     if (割.分母) return "";
     // 堤防だけが描かれている。地図は読めているので、「範囲の外です」「色が付いていません」とは言わない。
@@ -223,20 +223,34 @@
   //   人工地形（盛土地･埋立地など）は別の資料なので、在るときだけ足す。読めなかったときは、そう言う
   //   （自然の地形だけを出すと、手が入っていない土地に見える）。
   //   risk は書かれていない区分がある。「無い」と言わず、「書かれていない」と言う。
-  //   返すのは { 種, 見出し, 文, 相手 }。見出しの無いものは、こちらの断り。
+  //   返すのは { 種, 見出し, 文, 相手, 人工 }。人工は、人工地形の行だけ true。見出しの無いものは、こちらの断り。
   const landStory = (t) => {
     const 国 = "国土地理院";
     return [
       { 種: "why", 見出し: "この土地の成り立ち", 文: t.why, 相手: 国 },
       { 種: "risk", 見出し: "起こりうること", 文: t.risk, 相手: 国 },
       ...(t.artificial ? [
-        { 種: "why", 見出し: `人の手が入っている（${t.artificial}）`, 文: t.artificialWhy, 相手: 国 },
-        { 種: "risk", 見出し: "そこで起こりうること", 文: t.artificialRisk, 相手: 国 },
+        { 種: "why", 見出し: `人の手が入っている（${t.artificial}）`, 文: t.artificialWhy, 相手: 国, 人工: true },
+        { 種: "risk", 見出し: "そこで起こりうること", 文: t.artificialRisk, 相手: 国, 人工: true },
       ] : t.artificialUnread ? [{ 種: "unread", 文: g.KonjakuWords.ARTIFICIAL_UNREAD }] : []),
       { 種: "none", 文: !t.why && !t.risk ? "この区分には、成り立ちの説明が書かれていません"
         : !t.risk ? "この区分には、起こりうることが書かれていません" : "" },
     ].filter((r) => r.文);
   };
+
+  // 狭い幅の「明治期」の答え。m は land.js の meijiAnswer。
+  //   言い切れないときは、文が資料の名前を持つので、上の出典の行は出さない（同じ字が 2 回並ぶ）。
+  const meijiLines = (m) => m?.kind === "area" && m.value
+    ? { label: SOURCE.meiji, head: `ここは ${m.value} でした`, 切ってよい: true, sub: "", 断り: "" }
+    : { label: "", sub: "", 断り: "",
+        head: m?.kind === "structure" ? meijiDrawn(m.value, SOURCE.meiji) : meijiNone(m?.reason ?? "unreachable", SOURCE.meiji) };
+
+  // いま出している空中写真の名乗り。狭い幅では、画面は年代の帯が示し、これは読み上げだけが言う。
+  const photoNow = (era) => `空中写真 ${era.label}${era.sub ? `（${era.sub}）` : ""}`;
+
+  // 明治期の地図の、画面に映る範囲に読めない所があるときの字。読 は、読めた枚数。
+  //   黙ると、色の無い所が「区分が無い」に見える。
+  const 明治期の欠け = (読) => 読 ? `${SOURCE.meiji}の一部を、うまく読み込めませんでした` : meijiNone("unreachable", SOURCE.meiji);
 
   // 地図の画面の、場所の答えのほかの字。
   const MAP = {
@@ -244,7 +258,7 @@
     途中:   "この場所を調べています",
     読めない: "いま、この場所を調べられません",
     地形が無い: "この場所の地形は、まだ分類できていません",
-    保存した場所: (件) => `保存した場所${件 === null ? "" : ` ${件} 件`}`,
+    近くに無い: "この近くに、災害の碑も土地の境目もありません",
   };
 
   // 「なぜそう言える？」の行が、区分名の代わりに出す字（Owner 決定 3）。
@@ -343,7 +357,7 @@
   };
 
   const GROUND = {
-    見出し: "この土地の地盤と揺れ",
+    見出し: "地盤と揺れ",
     // 範囲を字の中に入れる。実測（2026-09-02）で、240m 動くと区分の名前が変わった。
     範囲: "この一帯（約 250m 四方）について、防災科学技術研究所 J-SHIS が公開している値です。",
     微地形: "微地形区分",
@@ -352,11 +366,7 @@
     //   利用者役 5 名中 2 名が「2.26 が大きいのか小さいのか分からない」と言った。
     //   こちらで「危険／安全」の判定は作らない。読む足場だけを置く。
     増幅率の物差し: "工学的基盤に対する、地表の揺れの大きさの比です。1.0 が基準になります",
-    // 「なぜこうなった」から、揺れの節への行き先（同・論点1）。
-    //   液状化のしやすさと揺れやすさは、利用者にとっては 1 つの問い。
-    //   節をまとめると国土地理院の「成り立ち → 起こりうること」の対応が切れるので、
-    //   原典の並びは触らず、行き先だけを置く。
-    見にいく: "この土地の揺れやすさを見る",
+    値と読み方: "揺れやすさの値と、読み方",
     // 期間と、何の確率かを見出しの中に入れる。「今後30年間に」だけでは何の話か分からない。
     見込み: "今後 30 年のあいだに、この強さの揺れに見舞われる見込み",
     震度: (s) => `震度${s}以上`,
@@ -432,10 +442,12 @@
     //   ⚠ 向こうが「水部」のことがある（実測: 春日部 20m 北東・豊洲 140m 北）。
     //   ⚠ 水部は土地ではない。「土地が水部に変わる」は、日本語として矛盾する。
     //   ⚠ 「変わる」ではなく「境目がある」と言う。散歩中の画面（/）と同じ形にそろえた。
-    見出し: "この先にある、土地の境目",
     // ⚠ **「確かめられる」までにする。** 何が見えるかは言えない（現地を見ていない）。
     文: (from, to) => `${from}と ${to} の境目です`,
     的: (方角, 距離) => `${方角}へ ${距離}`,
+    // 読み物の「このまわり」で、番号のとなりに出す短い名。
+    名: (to) => `${to}との境目`,
+    読めない: "土地の境目を、うまく読み込めませんでした",
     // ⚠ **散歩中の画面（`/`）は、⚠ 見出しを持たない**（2026-09-05。Owner 判断）。
     //   ⚠ **1 行だけで意味が通ること。**⚠ **何が変わるのかを、⚠ その行が言う。**
     //   ⚠ **`/deep` は詳しい提示、⚠ `/` は気づきだけ**（⚠ 役割を分ける）。
@@ -455,6 +467,9 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  // 災害の碑を出すとき、必ず添える断り。地図の「近く」と読み物が、同じ字を使う。
+  const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限りません。";
+
+  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

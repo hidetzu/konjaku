@@ -7,17 +7,17 @@
 @media (min-width:700px){
   /* 右に読み物があるときだけ、2 列にする。0 件のときは、いまの 1 列のまま。 */
   .is-reading{
+    --page:78.5rem;   /* 一覧 20rem ＋ 間 1.5rem ＋ 読み物 57rem（deep.css の --page）。帯も一緒に広がる */
+    width:min(100% - var(--page-pad) * 2, var(--page)); margin-inline:auto;
     display:grid; align-content:start;
     grid-template-columns:min(20rem, 34vw) minmax(0, 1fr);
-    grid-template-rows:1fr auto;
   }
-  .is-reading .foot{grid-column:1 / -1}
 
   /* 一覧は、読み物を巻いても左に残る。多いときは、一覧だけが巻かれる。 */
   .is-reading .list{
     position:sticky; top:0; box-sizing:border-box;
     width:100%; max-width:none; height:100dvh; margin:0; overflow-y:auto;
-    padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) var(--pad-md) 2rem;
+    padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) var(--pad-md) 2rem 0;
     border-right:1px solid var(--line);
   }
   .is-reading .list__a[aria-current]{
@@ -31,20 +31,11 @@
 
   .reader:not([hidden]){display:block; min-width:0}
   .reader__doc{
-    max-width:var(--read); margin:0 auto;
-    padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) 1.5rem 4rem;
+    padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) 0 4rem 1.5rem;
   }
-  .reader__doc .sec{scroll-margin-top:var(--gap-block)}
-  .reader__doc .sec:focus{outline:none}
-  /* 目次は答えの下に置く。左に一覧があるので、右へ 3 列目を作らない。 */
-  .reader__doc .toc:not([hidden]){
-    position:static; width:auto; max-height:none; margin:var(--gap-block) 0 0;
-  }
-  .reader__doc .toc__l:not([hidden]){flex-direction:row; gap:var(--gap-sub) var(--gap-row)}
-
   .reader__miss{
-    max-width:var(--read); margin:0 auto; color:var(--ink);
-    padding:calc(2.75rem + env(safe-area-inset-top) + 2rem) 1.5rem;
+    max-width:var(--read); color:var(--ink);
+    padding:calc(2.75rem + env(safe-area-inset-top) + 2rem) 0 0 1.5rem;
   }
   .reader__again{
     min-height:var(--tap); padding:0 var(--pad-md);

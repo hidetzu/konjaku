@@ -3,16 +3,10 @@
 /* 行が増えたり減ったりしたときの位置は、saved-page.js の 1 か所が保つ。
    ブラウザの自動の調整は、在るものと無いものがあるので、頼らない。 */
 html{overflow-anchor:none}
-.list{max-width:38rem; margin:0 auto;
-  padding:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) var(--pad-md)
-          calc(var(--tabs-h) + 2rem + env(safe-area-inset-bottom))}
+.list{padding-block:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) calc(2rem + env(safe-area-inset-bottom))}
 @media (min-width:700px){
-  .list{padding:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) var(--pad-md)
-          calc(var(--tabs-h) + 4rem + env(safe-area-inset-bottom))}
+  .list{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) calc(4rem + env(safe-area-inset-bottom))}
 }
-
-/* 狭い幅だけが持つもの（saved-phone.css）。 */
-.phoneBack{display:none}
 
 /* 地図へ戻る道。深掘りと同じ見た目。字と挙動は back.js が持つ。 */
 .back{
@@ -22,6 +16,7 @@ html{overflow-anchor:none}
 .back:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 .list__h{margin:0 0 var(--gap-block); font-size:1.375rem; color:var(--ink)}
+.list__n:empty{display:none}
 .list__n{margin-left:.5rem; font-size:var(--text-sm2); font-weight:400; color:var(--ink-3)}
 
 /* 受け取り口から来たときの 1 行。 */
@@ -104,11 +99,11 @@ html{overflow-anchor:none}
 .code{
   position:fixed; left:0; right:0; margin-inline:auto; box-sizing:border-box;
   width:min(100% - var(--pad-sm) * 2, 38rem);
-  bottom:calc(var(--pad-sm) + var(--tabs-h) + env(safe-area-inset-bottom));
+  bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom));
   z-index:41; padding:var(--pad-md);
   background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
   box-shadow:0 -2px 16px color-mix(in srgb, var(--shadow) 12%, transparent);
-  max-height:calc(100% - var(--tap) - var(--tabs-h) - var(--pad-sm) * 3
+  max-height:calc(100% - var(--tap) - var(--pad-sm) * 3
                   - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y:auto; overscroll-behavior:contain;
 }

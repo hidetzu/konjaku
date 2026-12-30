@@ -2,10 +2,9 @@
    色・44px・余白の段は theme.css / brand.css から借りる。ここで持ち直さない。 */
 /* 上余白は、名乗りの帯のぶんだけ。読み物としての余白は、入口のあとに取る
    （実測 2026-09-02: 1.5rem あると、地図へ行く道が最初の画面から 24px 出た）。 */
-.about{max-width:38rem; margin:0 auto;
-  padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row)) var(--pad-md) 6rem}
+.about{padding-block:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row)) 6rem}
 @media (min-width:700px){
-  .about{padding:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) var(--pad-md) 8rem}
+  .about{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) 8rem}
 }
 
 .about__h{margin:0 0 var(--gap-block); font-size:1.375rem; color:var(--ink)}

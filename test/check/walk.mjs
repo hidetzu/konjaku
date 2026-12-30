@@ -1,7 +1,7 @@
 // 静的検査 — 散歩道（データの形、出典、計算、取り込みの道具）
 //
 // 外へは出ない。道具は、ここで作った小さなタイルと偽の fetch で動かす。
-import { readFileSync, readdirSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,16 +17,13 @@ head("散歩道");
 
 const W = globalThis.KonjakuWalk, N = globalThis.KonjakuNear, 字 = globalThis.KonjakuNearbyWords, 距離 = globalThis.KonjakuMonument.距離;
 const 碑まで = 150;   // 「目印の碑」と言ってよい距離。決めた値
-const 手元 = async (p) => JSON.parse(読む("public", p.replace("./", "")));
 const 読む = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const 判定 = (何, 欠け) => 欠け.length ? bad(`${何}: ${欠け.join(" ／ ")}`) : ok(何);
 const D = JSON.parse(読む("public", "data", "walk.json"));
 const 全部 = D.walks.flatMap((w) => w.stops.map((s) => ({ ...s, 道: w.name })));
 const 碑 = new Map();
 {
-  const d = join(ROOT, "public", "data", "monument", "8");
-  for (const f of readdirSync(d, { recursive: true })) if (/[/\\]\d+\.json$/.test(f))
-    for (const m of JSON.parse(readFileSync(join(d, f), "utf8")).items) 碑.set(m.id, m);
+  for (const m of globalThis.KonjakuMonument.束を解く(JSON.parse(読む("public", "data", "monument", "all.json"))) ?? []) 碑.set(m.id, m);
 }
 
 { // データの形。知らない項目を許さないので、土地の答えや碑の文を写すと落ちる
@@ -52,8 +49,9 @@ const 碑 = new Map();
     } else if (s.one.from !== "border") 欠け.push(`${名} のならではの出どころが分からない: ${s.one.from}`);
   }
   // ならではの碑は、番号を押したあとの一覧に出る。3 つまでに入らなくなったら、出す所が無い
+  const 束 = await globalThis.KonjakuMonument.束を読む(async (p) => ({ state: "ok", data: JSON.parse(読む("public", p.replace("./", ""))) }));
   for (const s of 全部.filter((s) => s.one?.from === "monument")) {
-    const r = await N.碑を引く(s.lon, s.lat, 手元);
+    const r = N.碑を引く(束, s.lon, s.lat);
     if (!r.items.some((x) => x.id === s.one.id)) 欠け.push(`${s.name} の碑が、「近く」の一覧に入らない`);
   }
   判定(`散歩道のデータは ${D.walks.length} 本・${全部.length} か所で、形が決まりどおり（土地の答えも碑の文も写していない）`, 欠け);
@@ -140,7 +138,7 @@ const 碑 = new Map();
 
   // 印。道が無ければ番号は 0 個で、碑と境目は残る
   const 列 = [{ id: "a", kind: "monument", 点: [139.8, 35.67] }, { id: "border", kind: "border", 点: undefined }];
-  const px = (la, lo) => [lo, la], 有 = W.印(近(深.stops[2].lat, 深.stops[2].lon), 列, px), 無印 = W.印(外, 列, px);
+  const px = (la, lo) => [lo, la], 有 = W.印(近(深.stops[2].lat, 深.stops[2].lon), 列, px, [1, 2]), 無印 = W.印(外, 列, px, [1, 2]);
   見る(有.目印.length === 8 && 有.選択 === 3 && 有.目印[2].x === 深.stops[2].lon && 有.目印[2].名前 === "新大橋", "番号の印が違う");
   見る(無印.目印.length === 0 && 無印.選択 === null && 無印.近く.length === 1 && 無印.近く[0].y === 35.67, `道が無いときの印が違う: ${JSON.stringify(無印)}`);
 
