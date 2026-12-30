@@ -33,7 +33,7 @@ export const DEFAULTS = {
   maxPayload: 20000,      // ⚠ 実測（2026-08-29）: 500 件で 9172 字 ／ 700 件で 12829 字
   attemptLimit: 30,       // ⚠ 1 つの窓で試せる回数
   attemptWindowSec: 60,
-  cleanupRows: 50,        // ⚠ 書き込みのついでに消す行数の上限
+  cleanupRows: 50,        // ⚠ 1 文で消す行数の上限（書き込みのついででも、1 時間ごとでも同じ）
 };
 
 const num = (v, fallback) => {
@@ -136,24 +136,54 @@ async function countAttempt(db, request, now, s) {
   return { over: tries > s.attemptLimit, retryAfter: Math.ceil((expires - now) / 1000) };
 }
 
-// ⚠ **書き込みのついでに、⚠ 少しだけ消す**。
-//   ⚠ **Cron を置かずに、⚠ 実際に減る。**⚠ **ただし「必ず消える」保証にはならない**
-//   （⚠ 発行が止まれば残る）。⚠ **だから画面は「使えなくなります」と言う。**
+// 期限の切れた行を消す文。消すのは、この 2 つの表だけ。計測の表（events_simple）には触らない。
+//   ちょうど期限の行も消す。取り出す側（getHandoff）が、その時から切れたと答えるため。
+//   ⚠ 期限の決まりを変えるときは、2 つを一緒に直す。
+const EXPIRED_ROWS = [
+  "DELETE FROM handoff WHERE code_hash IN"
+    + " (SELECT code_hash FROM handoff WHERE expires_at <= ?1 LIMIT ?2)",
+  "DELETE FROM handoff_attempt WHERE bucket IN"
+    + " (SELECT bucket FROM handoff_attempt WHERE expires_at <= ?1 LIMIT ?2)",
+];
+
+const deleteExpiredOnce = async (db, sql, now, s) => {
+  const result = await db.prepare(sql).bind(now, s.cleanupRows).run();
+  return Number(result?.meta?.changes ?? 0);
+};
+
+// 書き込みのついでに、少しだけ消す。1 時間ごとの掃除（cleanUpExpired）を待たずに減る。
 // ⚠ **ここが失敗しても、⚠ 預かること自体は止めない**（⚠ 掃除は本筋ではない）。
 async function sweep(db, now, s) {
   try {
-    await db.prepare(
-      "DELETE FROM handoff WHERE code_hash IN"
-      + " (SELECT code_hash FROM handoff WHERE expires_at < ?1 LIMIT ?2)",
-    ).bind(now, s.cleanupRows).run();
-    await db.prepare(
-      "DELETE FROM handoff_attempt WHERE bucket IN"
-      + " (SELECT bucket FROM handoff_attempt WHERE expires_at < ?1 LIMIT ?2)",
-    ).bind(now, s.cleanupRows).run();
+    for (const sql of EXPIRED_ROWS) await deleteExpiredOnce(db, sql, now, s);
   } catch {
     // ⚠ **握りつぶさない**（`.claude/rules/javascript.md`）が、⚠ **ここでは利用者を止めない。**
     //   ⚠ **溜まっていることは、⚠ 期限の判定には影響しない**（⚠ 判定は取り出すときに見る）。
   }
+}
+
+// 1 時間ごとに、たまった分を消す（呼ぶのは worker.js の scheduled。間隔は wrangler.jsonc の triggers）。
+//   だれも共有しない日が続くと、sweep は動かず、期限の切れた一覧（座標が入っている）が残り続けるため。
+// 1 文ずつ確定するので、途中で落ちても消えた分は戻らず、残りは次の回が消す。
+// くり返しは、1 つの表につき 20 回まで（1,000 行）。文は合わせて 40 で、
+//   無料プランの「1 回の起動で外へ 50 回まで」に収まる（2026-12-30 に確認）:
+//   https://developers.cloudflare.com/workers/platform/limits/
+export const CLEANUP_ROUNDS = 20;
+
+export async function cleanUpExpired(env, now = Date.now()) {
+  const s = settingsOf(env);
+  let failed = false;
+  // 片方の表で落ちても、もう片方は消す
+  for (const sql of EXPIRED_ROWS) {
+    try {
+      for (let round = 0; round < CLEANUP_ROUNDS; round++)
+        if (await deleteExpiredOnce(env.DB, sql, now, s) < s.cleanupRows) break;
+    } catch {
+      failed = true;
+    }
+  }
+  // 失敗したことだけを書く。行数も、合言葉も、DB が返した字も書かない（中身が混ざりうる）
+  if (failed) console.error(JSON.stringify({ handoffCleanup: "failed" }));
 }
 
 // ---- ⚠ 口 ① 預ける -----------------------------------------------------------
