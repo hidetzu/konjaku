@@ -8529,6 +8529,33 @@ CASES.push({
     return `「${前.字}」のあと、別の場所を押すと「${後.字}」`;
   },
 });
+// 保存した直後の 1 行は、見かたを替えたら消す。残すと、いちばん小さい画面で答えの段が帯の下へ押し出される。
+CASES.push({
+  name: "保存した直後に見かたを替えると、1 行が消えて、出典と保存が押せる（320×568・字 200%）",
+  path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: () => 字を替えて(2, { width: 320, height: 568 }, async (page) => {
+    await page.goto(`${NEXT_BASE}/?${KASUKABE}`, { waitUntil: "domcontentloaded" });
+    await waitAnswer(page); await waitEras(page);
+    const 出た = [];
+    for (const [m, 名] of [["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"]]) {
+      await 席を押す(page, "map", "地図");
+      await page.evaluate(() => { const b = document.getElementById("save"); if (b.getAttribute("aria-pressed") === "true") b.click(); b.click(); });
+      const 言 = await page.locator("#did").innerText();
+      must(/保存しました/.test(言), `保存した直後の 1 行が出ていない（この検査が何も見ていない）: ${言}`);
+      await 席を押す(page, m, 名);
+      await page.waitForTimeout(400);
+      const r = await page.evaluate(() => ({ 行: document.getElementById("did").innerText, 悪い: [".attrib a", "#save"].filter((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect();
+        return !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }) }));
+      must(!r.行 && !r.悪い.length, `「${名}」へ替えたあと: 1 行「${r.行}」・押せない ${r.悪い}`);
+      出た.push(名);
+    }
+    // 外したときの「元に戻す」は、替えても残す
+    await page.evaluate(() => document.getElementById("save").click());
+    await 席を押す(page, "map", "地図");
+    must(await page.locator("#did button").count() === 1, "見かたを替えたら、「元に戻す」が消えた");
+    return `${出た.join("・")} のどれへ替えても押せる`;
+  }),
+});
 // 調べている最中に答えの段を出しても、いまの場所の答えは捨てない。
 //   捨てると、場所が動いていないので調べ直すものが無く、「調べています」のまま止まる。
 for (const [名, ll, 手] of [
@@ -8568,7 +8595,8 @@ for (const [名, ll, 手] of [
   const 動く = (page) => page.addInitScript(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
     value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 35.6536, longitude: 139.9021 } }) } }));
   const 写真か = (u) => /\/xyz\/(ort_|gazo)/.test(u.href), 確認か = (r) => r.request().resourceType() === "fetch";
-  const 移る = async (page) => { await page.evaluate(() => sessionStorage.clear()); await page.click("#here"); await 答えが追いつく(page); };
+  //   新しい場所の年代が並び直すのは、答えのあと。前の帯に印を付け、並び直したことを 新しい帯 で待つ
+  const 移る = async (page) => { await page.evaluate(() => { sessionStorage.clear(); for (const b of document.querySelectorAll("#eras .era")) b.dataset.前 = "1"; }); await page.click("#here"); await 答えが追いつく(page); };
   const いま = (page) => page.evaluate(() => ({
     押: [...document.querySelectorAll('#eras .era[aria-pressed="true"]')].map((b) => b.dataset.era).join(),
     並: [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era),
@@ -8576,9 +8604,10 @@ for (const [名, ll, 手] of [
     言: document.getElementById("voice").textContent,
     答え: ["gloss", "sub", "glossSrc", "glossNote"].filter((id) => document.getElementById(id).checkVisibility()).join(),
     保存: document.getElementById("save").checkVisibility() }));
-  const 年代になる = (page, id, 何) => page.waitForFunction((i) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
+  const 新しい帯 = (page) => 待つ(page, () => document.querySelector("#eras .era") && !document.querySelector("#eras .era[data-前]"), "動かした先の年代");
+  const 年代になる = async (page, id, 何) => { await 新しい帯(page); await page.waitForFunction((i) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
       && document.querySelector('[data-layer="photo"] img')?.src.includes(`/${i}/`), id, { timeout: 15000 })
-    .catch(async () => { throw new Error(`${何}: ${JSON.stringify(await いま(page))}`); });
+    .catch(async () => { throw new Error(`${何}: ${JSON.stringify(await いま(page))}`); }); };
 
   CASES.push({
     name: "狭い幅の「写真」: 場所を替えても同じ年代、無ければいちばん古い年代を出し、読み上げで年代が分かる",
@@ -8672,7 +8701,11 @@ for (const [名, ll, 手] of [
   CASES.push({
     name: "狭い幅の「明治期」: 色も名前も資料のままで、凡例は映した画素と合い、「ここ」が先に来る", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
-      await waitAnswer(page); await 席を押す(page, "meiji", "明治期");
+      await waitAnswer(page); await 成り立ちへ(page);
+      await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "成り立ちの凡例");
+      // 替えたその時に、前の見かたの色の名を残さない
+      const 直 = await page.evaluate(() => { document.querySelector('.tabs__item[data-mode="meiji"]').click(); return document.getElementById("legend").innerText.trim(); });
+      must(!直, `「明治期」へ替えたのに、「成り立ち」の色の名が残っている: ${直}`);
       await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "明治期の凡例");
       const r = await 色(page);
       must(r.塗 > 0 && r.凡例.length > 0, `明治期の色が塗られていない: ${JSON.stringify(r.凡例)}`);
