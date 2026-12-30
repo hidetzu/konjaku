@@ -96,10 +96,15 @@
     locks.request(KEY, { signal: canceler.signal }, write).catch(write);
   });
 
-  // いまの地点に一致する記録。⚠ **無ければ null。**
+  // いまの地点に一致する記録。50m 以内で、いちばん近いもの。無ければ null。
+  //   保存した場所どうしは 50m より離れているが、その中ほどに立つと、2 件とも 50m 以内に入る。
   function findAt(list, lon, lat) {
-    for (const r of list) if (distanceM(lon, lat, r.lon, r.lat) <= SAME_M) return r;
-    return null;
+    let nearest = null, nearestM = SAME_M;
+    for (const r of list) {
+      const m = distanceM(lon, lat, r.lon, r.lat);
+      if (nearest ? m < nearestM : m <= SAME_M) { nearest = r; nearestM = m; }
+    }
+    return nearest;
   }
 
   // 足す。⚠ **同じ場所が既に在れば、⚠ 増やさずにそのまま返す。**
