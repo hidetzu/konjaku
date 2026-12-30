@@ -55,21 +55,18 @@
   //   「この地図」のままだと、背景に見えている地図のことだと読まれる。
   //   実測（2026-09-06・利用者役 3 名。実在の利用者ではない）: 3/3 が
   //   「この地図」をサイト全体のことだと最初に読んだ。主語を書いた案では 3 名とも迷わなかった。
-  // 助詞が状態ごとに違う（は／に／を）ので、そこも表が持つ。
+  // 主語の入る所が状態ごとに違うので、文ごと持つ。
   const MEIJI_NONE_PARTS = {
-    absent:      ["は、", "この地域を含んでいません"],
-    noClass:     ["に、", "この場所の区分はありません"],
-    unreachable: ["を、", "いま読み取れませんでした"],
+    absent:      (主) => `このあたりは、${主}の範囲の外です`,
+    noClass:     (主) => `${主}では、この場所に色が付いていません`,
+    unreachable: (主) => `${主}を、うまく読み込めませんでした`,
     // ⚠ **読み取れなかった**（2026-10-03。Owner が決めた字。`docs/adr/0109`）。
-    //   ⚠ **`noClass`（区分はありません）と混ぜない。**⚠ **あちらは「無い」と言っている。**
+    //   ⚠ **`noClass`（色が付いていません）と混ぜない。**⚠ **あちらは「無い」と言っている。**
     //   ⚠ **こちらは「読み取れなかった」**（掟 §1。⚠ 取れなかった ≠ 無い）。
     //   ⚠ **内部語（区分を特定できず）は出さない。**
-    unmatched:   ["からは、", "この場所の区分を読み取れませんでした"],
+    unmatched:   (主) => `${主}からは、この場所の区分を読み取れませんでした`,
   };
-  const meijiNone = (none, 主 = "この地図") => {
-    const p = MEIJI_NONE_PARTS[none];
-    return p ? `${主}${p[0]}${p[1]}` : "";
-  };
+  const meijiNone = (none, 主 = "この地図") => MEIJI_NONE_PARTS[none]?.(主) ?? "";
   const MEIJI_NONE = Object.fromEntries(
     Object.keys(MEIJI_NONE_PARTS).map((k) => [k, meijiNone(k)]));
 
@@ -78,14 +75,14 @@
   //   割 は land.js の 一帯の割合(a)。線で描かれたもの（堤防）は、分母に入っていない。
   //   読めないタイルが 1 枚でもあれば、割合を出さない。欠けた所に何があったかは分からず、
   //   割合がどれだけずれているかを言えない（枚数を添えても同じ）。
-  //   404 が混じっていても、読めないタイルがあるうちは「含んでいません」と言わない（掟 §1）。
+  //   404 が混じっていても、読めないタイルがあるうちは「範囲の外です」と言わない（掟 §1）。
   const 一帯の断り = (a, 割) => {
     const { ok, absent, unreachable } = a.tiles;
     if (unreachable) return ok
-      ? `${SOURCE.meiji}の一部を、いま読み取れませんでした。割合は出していません`
+      ? `${SOURCE.meiji}の一部を、うまく読み込めませんでした。割合は出していません`
       : meijiNone("unreachable", SOURCE.meiji);
     if (割.分母) return "";
-    // 堤防だけが描かれている。地図は読めているので、「含んでいません」「区分はありません」とは言わない。
+    // 堤防だけが描かれている。地図は読めているので、「範囲の外です」「色が付いていません」とは言わない。
     //   色の無い所と 404 には、何も描かれていない。混じっていても「だけです」は本当。
     //   凡例に当てはまらない色が在るときは、ほかの何かが描かれている。「だけです」と言わず、割合の下と同じ字にする。
     if (割.線.length)
@@ -97,9 +94,13 @@
 
   // 線で描かれたもの（land.js の kind: "structure"）を、描かれていると言う字
   //   （2026-12-30。Owner が決めた字。docs/adr/0109 の追記）。
-  //   地図は読めていて、そこに描かれている。「区分はありません」とも「○○ でした」とも言わない。
+  //   地図は読めていて、そこに描かれている。「色が付いていません」とも「○○ でした」とも言わない。
   //   ⚠ 土地の区分は推定しない。線の種類ごとに持つ（凡例で線型なのは、いまは堤防だけ）。
-  const MEIJI_DRAWN = { 堤防: "この地図では、この場所に堤防が描かれています" };
+  //   主語を差し替えられる形で持つのは、MEIJI_NONE と同じ理由。
+  const MEIJI_DRAWN_PARTS = { 堤防: "では、この場所に堤防が描かれています" };
+  const meijiDrawn = (名, 主 = "この地図") => MEIJI_DRAWN_PARTS[名] ? `${主}${MEIJI_DRAWN_PARTS[名]}` : "";
+  const MEIJI_DRAWN = Object.fromEntries(
+    Object.keys(MEIJI_DRAWN_PARTS).map((k) => [k, meijiDrawn(k)]));
 
   // 「この一帯は」の範囲に、線で描かれたものがあるときの字（2026-12-30。Owner が決めた字）。
   //   割合に入れていないことを、割合の下で言う。無ければ ""。
@@ -114,8 +115,11 @@
   //   「整備されていないため」から書き始めない（CLAUDE.md §4-1）。
   //   実測（2026-09-06・利用者役 3 名。実在の利用者ではない）:
   //   3/3 が「〜していません」で始まる見出しを「サイト全体が対応していない」と読んだ。
-  //   だから、ここでは何ができているかを先に言い、無いものはカッコの中へ置く。
-  const COARSE_NOTE = "広い区分での答えです（より細かい分類は、まだありません）";
+  //   だから、このあたりの話だと先に言い、何が在るか（おおまかな区分）で終える。
+  const COARSE_NOTE = "このあたりは、まだおおまかな区分しかありません";
+
+  // 並べた写真の下の断り。何が写っているかは、見る人が読む。
+  const PHOTO_NOTE = "何が写っているかは、こちらでは調べていません。";
 
   // 地形分類そのものが「昔の姿」を名指す区分。
   //   明治期が無くても、ここに在る区分なら見出しに使える。
@@ -174,10 +178,13 @@
     //   ⚠ **読み取れなかったことが、⚠ 画面のどこにも出なかった**（掟 §1）。
     //   ⚠ **理由はどこにも書かれていなかった**（⚠ `docs/adr/0101` は「変えていない」とだけ）。
     //   ⚠ **下の枝と同じ字・同じ場所にする。**⚠ **同じ事実を答える判断を 2 通りに分けない。**
-    const 限界 = meijiNone(meiji && meiji.reason, SOURCE.meiji);
+    // 線（堤防）が描かれている所でも、同じ所で言う（2026-12-30。Owner が決めた字）。
+    //   黙ると、明治期の地図を読めているのに、何も分からなかったように見える。
+    const 明治期のこと = meiji && meiji.kind === "structure"
+      ? meijiDrawn(meiji.value, SOURCE.meiji) : meijiNone(meiji && meiji.reason, SOURCE.meiji);
     if (PAST_IN_TERRAIN.includes(terrain))
       return { label: SOURCE.terrain, head: `ここは、${gloss}`, sub: "",
-               断り: [限界, 粗さ].filter(Boolean).join("。"), 出した: [] };
+               断り: [明治期のこと, 粗さ].filter(Boolean).join("。"), 出した: [] };
 
     // 3 どちらも無い。
     //   2026-09-06 に、ここだけ順番を入れ替えた（Owner 判断。hidetzu/konjaku#495）。
@@ -190,7 +197,7 @@
     if (gloss)
       return { label: SOURCE.terrain,
                head: 区分名を添える ? `ここは ${terrain}（${gloss}）` : `ここは、${gloss}`,
-               sub: "", 断り: [限界, 粗さ].filter(Boolean).join("。"),
+               sub: "", 断り: [明治期のこと, 粗さ].filter(Boolean).join("。"),
                出した: 区分名を添える ? [terrain] : [] };
     // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
     return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", sub: "", 断り: 粗さ,
@@ -223,7 +230,7 @@
     あと:   "保存ずみ",       // 過去形にしない。もう一度押せることが伝わらない
     した:   "この端末に保存しました",
     見る:   "保存した場所を見る →",
-    外した: "保存を外しました",
+    外した: "保存した場所から外しました",
     戻す:   "元に戻す",
     書けない: "この端末に保存できませんでした",
     外せない: "この端末から外せませんでした",
@@ -318,8 +325,8 @@
       見込み: "この資料は、この場所の揺れの見込みを含んでいません",
     },
     読めない: {
-      地盤: "この資料を、いま読み取れませんでした",
-      見込み: "この資料を、いま読み取れませんでした",
+      地盤: "この資料を、うまく読み込めませんでした",
+      見込み: "この資料を、うまく読み込めませんでした",
     },
   };
 
@@ -403,6 +410,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, PHOTO_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
