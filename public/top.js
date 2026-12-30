@@ -29,7 +29,7 @@
   const kickNote = $("kickNote");
   const kickText = $("kickText"), nameEl = $("name"), glossEl = $("gloss"), legendEl = $("legend");
   const moreBtn = $("more"), sheet = $("sheet"), sheetList = $("sheetList"), sheetState = $("sheetState");
-  const subEl = $("sub"), whyEl = $("why"), glossSrcEl = $("glossSrc");
+  const subEl = $("sub"), glossSrcEl = $("glossSrc");
   const glossNoteEl = $("glossNote");
   const erasLabel = $("erasLabel"), erasLabelText = $("erasLabelText");
   const erasMiss = $("erasMiss");
@@ -750,11 +750,11 @@
     if (狭い && did.parentNode === card) { corner.append(legendEl); corner.before(did); }
     if (!狭い && did.parentNode !== card) edgeEl.after(legendEl, did);
     card.setAttribute("aria-live", 選べる() ? "off" : "polite");
-    if (狭い) whyEl.open = true;   // 「もう少し読む」を押したあとに、もう 1 回押させない
     if (前 === 狭い) return;
     if (選べる() && 答えが出た) 近く.読む();
     if (狭い) 高さを替える("map"); else voice.textContent = "";
     見かたを替える("map");
+    if (!狭い && hereName) showArea(答えの点.lon, 答えの点.lat);   // 狭い幅では読んでいない
   };
   幅に合わせる();
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
@@ -837,7 +837,7 @@
     drawShare();
     askMeiji(seq, 明治期の約束);
     askPhoto(seq, 写真の約束);
-    showArea(lon, lat);
+    if (!狭い) showArea(lon, lat);   // 出すのは「なぜそう言える？」の中だけ。狭い幅には、その表が無い
     // 区分名を描くのは drawWhySources の 1 か所（hidetzu/konjaku#362）。
     //   ここでも書くと、カードに出したかどうかを知らないまま先に描いてしまう。
     //   消しはしない。国土地理院の区分名を名乗れないと、何を根拠に言っているか分からなくなる。
@@ -851,7 +851,7 @@
   // 前の場所の答えを、画面から消す。保存・共有も、次の判定が出るまで隠す。
   function 空にする() {
     言う(null);   // 前の場所で保存した・外した、を残さない
-    hereName = null;
+    hereName = null; areaRow.hidden = true;
     答え.terrain = null; 答え.meiji = undefined; 答え.広い区分 = false; 答え.読んだ = false; 答え.出せない = ""; 答え.近くを読んだ = false;
     drawSave();
     shareBtn.hidden = true;
@@ -957,19 +957,14 @@
     if (出した && 答え.terrain) drawWhySources(new Set(出した));
   }
 
-  // 「なぜそう言える？」の出典の行（Owner 決定 3・hidetzu/konjaku#362）。
-  //   why は答えの再掲ではなく、どの資料が何を言ったかを示す場所。
-  //   カードが字として出した区分名は、ここで繰り返さない。かわりに読めたことを言う。
-  //   出典名は行の見出し（dt。answer.js の SOURCE が字を持つ）が名乗るので、消えない。
-  //   ⚠ ここに SOURCE の字を書かない。静的検査が「書き写している」と落とす（test/check/next.mjs ⑤）。
-  //     ⚠ コメントも読まれる（CLAUDE.md §5）。実際に 1 回落とした。
-  //   ⚠ カードに出していない区分名は、そのまま名乗る（消すと根拠が追えなくなる）。
+  // 「なぜそう言える？」の表。どの資料が、何と言ったか。広い幅だけに出す（狭い幅は「くわしく」で確かめる）。
+  //   答えに出した区分名も、ここでは出す（Owner 判断）。出した は、答えの板が字にした区分名。
+  //   出典名は行の見出し（dt。answer.js の SOURCE が字を持つ）が名乗る。
+  //   ⚠ ここに SOURCE の字を書かない。静的検査が「書き写している」と落とす（test/check/next.mjs ⑤）。コメントも読まれる。
   //   ⚠ 取れなかったときの 3 つの字は、これまでどおりそのまま出す（docs/adr/0056）。
   function drawWhySources(出した) {
-    const 地形 = 答え.terrain;
-    nameEl.innerHTML = 出した.has(地形)
-      ? `<span class="why__read">${esc(KonjakuAnswer.WHY_READ.読めた)}</span>（国土地理院）`
-      : `<b>${esc(地形)}</b>（国土地理院）`;
+    const { 地形, 出どころ } = KonjakuAnswer.WHY;
+    nameEl.innerHTML = `<b>${esc(答え.terrain)}</b>${地形}`;
     const m = 答え.meiji;
     if (!m) return;
     meijiRow.hidden = false;
@@ -988,9 +983,7 @@
       meijiEl.innerHTML = `<span class="none">${esc(字)}</span>`;
       return;
     }
-    meijiEl.innerHTML = 出した.has(m.value)
-      ? `<span class="why__read">${esc(KonjakuAnswer.WHY_READ.出どころ)}</span>`
-      : `<b>${esc(m.value)}</b> でした`;
+    meijiEl.innerHTML = `<b>${esc(m.value)}</b>${出した.has(m.value) ? 出どころ : " でした"}`;
   }
 
   // 明治期の低湿地。地形分類とは別の出典で、別の答えを返す。
@@ -1132,6 +1125,7 @@
   async function showArea(lon, lat) {
     areaRow.hidden = true;
     const got = await areas();
+    if (lon !== 答えの点.lon || lat !== 答えの点.lat) return;   // 待つあいだに、ほかの場所へ移った
     if (!got.ok) {
       // 読めなかった。空中写真と同じ言い方に揃える。
       //   ここで黙ると、その地域の資料が無い場所と見分けられなくなる。

@@ -101,9 +101,10 @@ export const 写真をやめる = async (page) => {
   const 席 = page.locator('.tabs__item[data-mode="map"]');
   await (await 席.isVisible() ? 席 : page.locator("#eraBack")).click();
 };
-// 「なぜそう言える？」を開く。狭い幅では、続きを出したときにもう開いている。
+// 「なぜそう言える？」を開く。広い幅だけに在る（狭い幅は、説明を上げるだけ）。
 const なぜを開く = async (page) => {
   await ひらく(page);
+  if (!await page.locator(".why__sum").isVisible()) return;
   if (!await page.locator(".why__sum").evaluate((e) => e.parentElement.open)) await page.locator(".why__sum").click();
 };
 
@@ -402,7 +403,7 @@ CASES.push(
     //   ⚠ **「この場所は水はけがよい」と言ってはいけない。**⚠ **「資料が作られていない」と言う。**
     // ⚠ **字を見る検査でも書けるが、⚠ 実際にその場所で出るかは実描画でしか言えない。**
     name: "資料が無い地域で、「無い」と「作られていない」を言い分ける",
-    path: "/?ll=35.4700,133.0500", origin: NEXT_BASE, viewport: SP,   // ⚠ 松江
+    path: "/?ll=35.4700,133.0500", origin: NEXT_BASE, viewport: { width: 1440, height: 950 },   // ⚠ 松江
     async check(page) {
       await waitAnswer(page);
       // 周辺の行は「出ない」を見る。記録の表が届くまで待つ
@@ -450,7 +451,7 @@ CASES.push(
     //   ⚠ **「読み込めなかった」と「その地域の資料が無い」が、⚠ 見分けられなかった。**
     // ⚠ **塞いで確かめる。**⚠ **「起きにくいから」で通さない**（`change-review` §4）。
     name: "周辺の資料を読めないときと、資料が無いときを、言い分ける",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
     setup: (page) => page.route("**/data/area-record.json", (r) => r.abort()),
     async check(page) {
       await waitAnswer(page);
@@ -476,8 +477,8 @@ CASES.push(
 
   {
     // 出典には、いつ読んだものかを添える。読み物の年表と同じ字（RECORD_NOTE の出典）。
-    name: "地図の周辺の記録の出典に、読んだ日があり、狭い幅でもはみ出さない",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+    name: "地図の周辺の記録の出典に、読んだ日があり、いちばん狭い PC の板でもはみ出さない",
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 700, height: 800 },
     async check(page) {
       await waitAnswer(page);
       await 出たら(page, () => !document.getElementById("area").closest(".why__row").hidden);
@@ -924,7 +925,7 @@ CASES.push(
     //   ⚠ **実際に踏んだ**: ⚠ **タイルを塞ぐと、⚠ 行もまとめの 1 行も静かに消え、
     //     ⚠ 利用者には何も起きなかったように見えた。**
     name: "明治期を読めないときも、黙らない",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
     setup: (page) => page.route("**://cyberjapandata.gsi.go.jp/xyz/swale/**", (r) => r.abort()),
     async check(page) {
       await waitAnswer(page);
@@ -973,9 +974,9 @@ CASES.push({
   //
   // ⚠ **区分名は、⚠ カードとは別の道から取る**（⚠ 凡例。⚠ `drawLegend` は別の関数）。
   //   ⚠ **カードの字をカードから取って比べると、⚠ 何も確かめていないことになる**（`CLAUDE.md` §9）。
-  // ⚠ **印の字は製品から借りる**（`KonjakuAnswer.WHY_READ`）。⚠ **書き写さない。**
-  name: "同じ区分名を、カードと「なぜそう言える？」の両方で言わない",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  // 「なぜそう言える？」の表だけは別（2026-12-30。Owner 判断）。どの資料が何と言ったかの一覧なので、名を出す。
+  name: "区分名は、「なぜそう言える？」の表に出て、ほかではくり返さない",
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
   async check(page) {
     await waitAnswer(page); await 成り立ちへ(page);   // 凡例は、色を付けたときだけ在る
     await 待つ(page, () => document.querySelectorAll("#legend li.here").length > 0, "凡例の「ここ」");
@@ -997,7 +998,7 @@ CASES.push({
         見出しの出典: t(".ans__src"),
         行の見出し: [...document.querySelectorAll(".why__row")]
           .filter((row) => !row.hidden).map((row) => t2(row)),
-        READ: window.KonjakuAnswer ? window.KonjakuAnswer.WHY_READ : null,
+        READ: window.KonjakuAnswer ? window.KonjakuAnswer.WHY : null,
         SOURCE: window.KonjakuAnswer ? window.KonjakuAnswer.SOURCE : null,
       };
       function t2(row) { return (row.querySelector(".why__k")?.textContent ?? "").trim(); }
@@ -1005,8 +1006,11 @@ CASES.push({
     must(r.READ !== null && r.SOURCE !== null,
       "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
     must(r.区分名.length > 0, `凡例から区分名を取れない: ${r.凡例}`);
-    // ⚠ **1**: 同じ区分名が、⚠ カード（.ans / .sub）と why の両方に出ていない
-    const 枠 = [["カードの見出し", r.ans], ["カードの 2 行目", r.sub], ["なぜそう言える？", r.why]]
+    // ⚠ **1**: 表のほかで、同じ区分名をくり返さない。見出しの区分名も同じ
+    const 数 = (字, 名) => 字.split(名).length - 1, 明治期の名 = r.明治期の行.split("（")[0];
+    must(明治期の名 && 数(r.ans + r.sub, 明治期の名) === 1 && 数(r.why, 明治期の名) === 1 && 数(r.why, r.区分名) === 1,
+      `区分名をくり返している: ${JSON.stringify([r.ans, r.sub, r.why])}`);
+    const 枠 = [["カードの見出し", r.ans], ["カードの 2 行目", r.sub]]
       .filter(([, 字]) => 字.includes(r.区分名)).map(([名]) => 名);
     must(枠.length === 1,
       `区分名「${r.区分名}」が ${枠.length} か所に出ている: ${枠.join(" / ") || "どこにも出ていない"}`);
@@ -1019,13 +1023,12 @@ CASES.push({
       must(見出し.length > 0, `出典名の無い行がある: ${JSON.stringify(r.行の見出し)}`);
     must(r.行の見出し.includes(r.SOURCE.terrain) && r.行の見出し.includes(r.SOURCE.meiji),
       `出典名が足りない: ${r.行の見出し.join(" / ")}`);
-    // ⚠ **4**: 答えに使った出典の行は、⚠ 答えの再掲ではなく印
+    // ⚠ **4**: 表には、資料ごとに区分名が出る。答えに使った行は、そう名乗る
     must(r.見出しの出典 === r.SOURCE.meiji,
       `豊洲の答えは明治期から出るはず: ${r.見出しの出典}`);
-    must(r.明治期の行 === r.READ.出どころ,
-      `答えに使った行が、答えを再掲している: ${r.明治期の行}`);
-    must(r.いまの地形の行.startsWith(r.READ.読めた),
-      `カードに出した区分名を、why が繰り返している: ${r.いまの地形の行}`);
+    must(r.明治期の行.endsWith(r.READ.出どころ) && r.ans.includes(明治期の名),
+      `答えに使った行が、答えの出どころだと言っていない: ${r.明治期の行}`);
+    must(r.いまの地形の行 === r.区分名 + r.READ.地形, `いまの地形の行に、区分名が無い: ${r.いまの地形の行}`);
     // ⚠ **5**: 凡例の「（ここ）」は残す（⚠ 地図を読むために要る。Owner 決定 2）
     must(/（ここ）/.test(r.凡例), `凡例から「（ここ）」が消えた: ${r.凡例}`);
     return `区分名「${r.区分名}」は ${枠[0]} だけ・why は「${r.いまの地形の行}」「${r.明治期の行}」`;
@@ -1408,6 +1411,35 @@ CASES.push({
       見た.push(m);
     }
     return 見た.join("・");
+  },
+});
+
+// 狭い幅には「なぜそう言える？」が無い。読めなかったことと、明治期の地図に色が無いことは、答えの下で言う。
+for (const [名, ll, 手, 理由] of [
+  ["明治期の地図に色が無い", "ll=35.6717,139.7965", null, "noClass"],
+  ["明治期の地図を読めない", TOYOSU, (r) => r.abort(), "unreachable"],
+  ["明治期の地図が、いつまでも来ない", TOYOSU, () => {}, "unreachable"],
+]) CASES.push({
+  name: `スマホの地図は、根拠の表を出さず、答えの下で言う（${名}）`,
+  path: `/?${ll}`, origin: NEXT_BASE, viewport: SP,
+  async setup(page) {
+    page.記録 = 0; page.on("request", (q) => { if (/area-record\.json/.test(q.url())) page.記録++; });
+    if (手) await page.route("**://cyberjapandata.gsi.go.jp/xyz/swale/**", 手);
+  },
+  async check(page) {
+    await waitAnswer(page); await ひらく(page);
+    const 要る = await page.evaluate((k) => KonjakuAnswer.meijiNone(k, KonjakuAnswer.SOURCE.meiji), 理由);
+    await 待つ(page, () => document.getElementById("glossNote").checkVisibility(), "答えの下の断り");
+    const r = await page.evaluate(() => ({ 断り: document.getElementById("glossNote").textContent, なぜ: document.getElementById("why").checkVisibility(), 字: document.getElementById("app").innerText }));
+    must(要る && r.断り === 要る, `答えの下で「${要る}」と言わない: ${r.断り}`);
+    must(!r.なぜ && !/なぜそう言える|地域の記録/.test(r.字) && page.記録 === 0, `スマホの地図に、根拠の表か地域の記録が残っている（読んだ数 ${page.記録}）`);
+    // 広げて PC の形になったら、表が出て、地域の記録も読む
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await 待つ(page, () => document.querySelector(".why__sum").checkVisibility(), "広げたあとの「なぜそう言える？」");
+    await なぜを開く(page);
+    await 待つ(page, () => document.getElementById("area").checkVisibility(), "広げたあとの地域の記録");
+    must(page.記録 === 1, `地域の記録を読んだ数が違う: ${page.記録}`);
+    return `「${r.断り}」`;
   },
 });
 
@@ -2107,7 +2139,7 @@ CASES.push({
     ["豊洲・広い幅", TOYOSU, PC, 一色(144, 73, 11, 255), { 断り: "明治期の地図では、この場所に堤防が描かれています", 行: "この地図では、この場所に堤防が描かれています" }],
     ["広い区分の軽井沢", "ll=36.3418,138.6353", SP, 一色(144, 73, 11, 255),
       { 断り: "明治期の地図では、この場所に堤防が描かれています。いまの地形は、まだおおまかな区分しかありません", 行: "この地図では、この場所に堤防が描かれています" }],
-    ["堤防の無い豊洲", TOYOSU, SP, (r) => r.fallback(), { 断り: "", 行: "この答えの出どころ" }],
+    ["堤防の無い豊洲", TOYOSU, SP, (r) => r.fallback(), { 断り: "", 行: "河川・湖沼・海面（この答えの出どころ）" }],
   ]) CASES.push({
     name: `地図の答えの下で、堤防が描かれていることを言う（${名}）`,
     path: `/?${ll}`, origin: NEXT_BASE, viewport: 器,
@@ -2122,7 +2154,7 @@ CASES.push({
           無い: Object.values(window.KonjakuAnswer.MEIJI_NONE).filter((t) => document.body.innerText.includes(t)) };
       });
       must(r.断り === 期待.断り, `答えの下の字が違う: ${r.断り}`);
-      must(r.行 === 期待.行, `「なぜそう言える？」の明治期の行が違う: ${r.行}`);
+      must(r.行 === (器 === PC ? 期待.行 : ""), `「なぜそう言える？」の明治期の行が違う: ${r.行}`);
       must(r.出どころ === (期待.断り ? "いまの地形" : "明治期の地図"), `見出しの出どころが違う: ${r.出どころ}`);
       must(!/堤防\s*でした/.test(r.全文) && !r.見出し.includes("堤防"), `土地が堤防だったと言っている: ${r.見出し}`);
       must(!r.無い.length, `読めているのに、無い・読めないと言っている: ${r.無い}`);
@@ -3840,8 +3872,7 @@ for (const [幅, 高] of [[320, 640], [390, 844], [1280, 800]]) CASES.push({
     must(r.口.join() === "くわしく →", `読み物への口が「くわしく →」1 つでない: ${r.口.join("・")}`);
     // 狭い幅の保存は、答えの段の右端に在る
     if (幅 >= 700) must(new Set(r.段).size === 1, `保存・くわしく が 1 段に並んでいない（上端 ${r.段.join(" ")}）`);
-    // 狭い幅は、写真の年代と「なぜそう言える？」にも、いままでどおり届く。開いても数えない
-    must(await page.locator("#why").isVisible(), "「なぜそう言える？」が出ない");
+    must(await page.locator("#why").isVisible() === (幅 >= 700), "「なぜそう言える？」は、広い幅だけに出す");
     must(!page.送った.some((e) => e.event_type === "detail_view"), "やめたはずの detail_view を送っている");
     const 点 = await 答えの場所(page);
     await page.locator("#deepLink").click();
@@ -7337,7 +7368,8 @@ for (const [名, viewport, 畳む] of [
           板: 板?.高 ?? 0, 割合: Math.round((板?.高 ?? 0) / innerHeight * 100),
           // ⚠ **見える地図 ＝ 検索欄の下から板の上まで**（⚠ ここが 130px しかなかった）
           地図: (板?.上 ?? innerHeight) - (欄?.下 ?? 0),
-          開いている: !!f?.checkVisibility(),
+          開いている: innerWidth < 700
+            ? document.getElementById("app").dataset.tall === "more" : !!f?.checkVisibility(),
           押す口: !!document.getElementById("tall")?.checkVisibility(),
           年代: 出す("eras"), 凡例: 出す("legend"), なぜ: 出す("why"),
           // ⚠ **これは畳まない**（⚠ 散歩中に要るぶん）
@@ -7387,9 +7419,8 @@ for (const [名, viewport, 畳む] of [
       await page.waitForTimeout(400);
       const 開 = await 見る();
       must(開.出典 && 開.二行目 && 開.名乗り && 開.保存, "説明を上げても、出典の名・2 行目・名乗り・保存のどれかが出ない");
-      must(開.開いている && !開.年代 && 開.なぜ,   // 年代は「写真」の中。「地図」の説明には出さない
-       
-        "押しても開かない（⚠ 押しても何も起きない導線になっている）");
+      must(開.開いている, "押しても開かない（⚠ 押しても何も起きない導線になっている）");
+      must(!開.年代 && !開.なぜ, "「地図」の説明に、年代か「なぜそう言える？」が出ている");   // 年代は「写真」、根拠は「くわしく」の中
       must(開.板 > 閉, `押しても板が伸びない（${閉} → ${開.板}）`);
       must(!開.横あふれ, "開いたら、画面が横にあふれた");
 
@@ -7408,7 +7439,7 @@ for (const [名, viewport, 畳む] of [
       must(点の答え, "動かした先の答えが来ない");
       await waitEras(page);
       const 後 = await 見る();
-      must(後.開いている && 後.なぜ, "場所を変えたら、板が勝手に畳まれた");
+      must(後.開いている, "場所を変えたら、板が勝手に畳まれた");
       // × で答えの段へ。押したものが消えても、キーボードの行き先は残る
       await page.click("#close");
       const 下 = await 見る();
@@ -8788,7 +8819,7 @@ for (const [所, ll] of [["豊洲", TOYOSU], ["軽井沢", "ll=36.3418,138.6353"
         };
         押せる("save"); document.getElementById("deepLink").scrollIntoView({ block: "center" }); 押せる("deepLink");
         f.scrollTop = f.scrollHeight; 押せる("save");
-        const 端 = [...f.querySelectorAll(".era, .story p, .why__row")].filter((e) => e.checkVisibility()).pop()?.getBoundingClientRect();
+        const 端 = [...f.querySelectorAll(".era, .story p, #share")].filter((e) => e.checkVisibility()).pop()?.getBoundingClientRect();
         if (!端 || 端.bottom > 窓.bottom + 1) 悪い.push("続きの最後まで送れない");
         f.scrollTop = 0;
         return { 悪い, 窓: Math.round(窓.height) };
