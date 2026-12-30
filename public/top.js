@@ -610,6 +610,8 @@
       cx = lon2px(s.lon); cy = lat2px(s.lat);
       出どころ = "map"; moved(); 上げる();
     },
+    避ける: () => { const m = map.getBoundingClientRect(); return [me, meLabel].map((e) => e.getBoundingClientRect())
+      .map((r) => ({ 左: r.left - m.left, 右: r.right - m.left, 上: r.top - m.top, 下: r.bottom - m.top })); },
     境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
     変わった: () => { 帯へ伝える(); if (見る === "near") { drawAnswer(); 近く.描き直す(); } },
   });
