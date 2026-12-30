@@ -1344,10 +1344,10 @@
     did.scrollIntoView({ block: "nearest" });
     saveLineVisible = true;
   }
-  // 見えているかの知らせは、同じコマの大きさの知らせより後に来る。だから下では、伸びる前の答えが読める
   new IntersectionObserver((entries) => { saveLineVisible = entries.at(-1).intersectionRatio >= .9; }, { threshold: .9 }).observe(did);
-  const aboveSaveLine = new ResizeObserver(() => { if (!狭い && 言った && saveLineVisible) showSaveLine(); });
-  for (const el of [card, card.querySelector(".head"), edgeEl, legendEl]) aboveSaveLine.observe(el);
+  // 中身を書き換えた、その場で送る。上の知らせは画面を描くときに来るので、ここではまだ伸びる前の答えが読める
+  const aboveSaveLine = new MutationObserver(() => { if (!狭い && 言った && saveLineVisible) showSaveLine(); });
+  for (const el of [$("kickNote"), card.querySelector(".head"), edgeEl, legendEl]) aboveSaveLine.observe(el, { childList: true, characterData: true, attributes: true, subtree: true });
 
   // 外したときの控えを、時刻も町名もそのまま戻す。新しい保存ではないので、数えない。
   //   戻せなかったら、控えは持ったまま。もう一度押せる。

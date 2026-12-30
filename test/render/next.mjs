@@ -3845,13 +3845,19 @@ for (const [caseName, height, scrollAway] of [
       must(!(await measure()).isVisible, "上まで送っても、1 行が見えている（この検査が何も見ていない）");
     }
     const before = await measure();
+    // 書き換わった直後にも測る。描くまで待つと、そのあいだのずれを見逃す
+    await page.evaluate(() => {
+      window.pushedOut = [];
+      const record = new MutationObserver(() => { const y = document.getElementById("did").getBoundingClientRect().bottom; if (y > innerHeight + 1) window.pushedOut.push(Math.round(y)); });
+      for (const id of ["edge", "legend"]) record.observe(document.getElementById(id), { childList: true, characterData: true, attributes: true, subtree: true });
+    });
     await page.releaseTiles();
     await 待つ(page, late, "境目と色の一覧");
     await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
     const after = await measure();
     must(after.scrollHeight > before.scrollHeight, `板の中身が伸びていない（この検査が何も見ていない）: ${JSON.stringify({ before, after })}`);
     if (scrollAway) must(after.scrollTop === 0 && !after.isVisible, `人が送ったあとに、板が動いた: ${JSON.stringify({ before, after })}`);
-    else must(after.isVisible, `1 行が画面の外へ出た: ${JSON.stringify({ before, after })}`);
+    else must(after.isVisible && !(await page.evaluate(() => window.pushedOut)).length, `1 行が画面の外へ出た: ${JSON.stringify({ before, after, pushedOut: await page.evaluate(() => window.pushedOut) })}`);
     return `${before.scrollHeight} → ${after.scrollHeight}px・送り ${after.scrollTop}`;
   },
 });
