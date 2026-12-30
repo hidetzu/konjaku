@@ -59,6 +59,7 @@
 #app .act__row > .save,#app .acts > :not([hidden]){margin:0; padding:var(--gap-sub); justify-content:center; font-size:var(--text-xs)}
 #app .act__row > .save[hidden]{display:none}
 #app .share,#app .did{grid-column:1/-1; margin:0}
+#app .did:not(:empty){width:0; min-width:100%}   /* 1 行の長さで、下のボタンの幅の分け方を変えない。変わると「くわしく」が切れる */
 #app .did:empty{display:none}
 #app .fold,#app #legend{margin-bottom:var(--gap-block)}
 @container (min-width:18em){
@@ -85,12 +86,13 @@
     #app .tabs__item{flex-basis:auto; padding-inline:.125rem}
     #app .ans{order:-1}
     #app .act__row{grid-template-columns:repeat(2,max-content) minmax(0,1fr); column-gap:var(--gap-sub)}
-    /* 3 つと 1 行が 1 段ずつに入る字まで。板の幅で決まる。844×390・字 200% で、ふつうの 1.7 倍 */
-    #app .act__row > .save,#app .acts > :not([hidden]){padding-inline:.125rem; font-size:min(var(--text-xs), 5.9cqi)}
+    /* 3 つのボタンも、保存や外した直後の 1 行も、1 段に入る字まで。板の幅で決まる（844×390・字 200% で 19px）。
+       字の種類で幅は 1 割ほど変わるので、余りを取る。それでも折れたら、行を詰めて、増える高さを数 px に抑える */
+    #app .act__row > .save,#app .acts > :not([hidden]){padding-inline:.125rem; font-size:min(var(--text-xs), 5.1cqi)}
     #app .share{grid-column:auto}
     #app .share > span{line-height:1.2}
     #app .share__icon{display:none}   /* 字だけで分かる。保存の星は、残したかを言うので消さない */
-    #app .did{flex-wrap:nowrap; column-gap:var(--gap-sub); font-size:min(var(--text-xs2), 5.5cqi)}
+    #app .did{flex-wrap:nowrap; column-gap:var(--gap-sub); font-size:min(var(--text-xs2), 5.1cqi); line-height:1.2}
   }
 }
 #app #hits{top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2)}

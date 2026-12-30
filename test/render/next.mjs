@@ -1690,6 +1690,14 @@ CASES.push({
     // 境目や色の一覧は、保存より遅れて届くことがある。中身が伸びても、1 行は動かない（前は、画面の外へ押し下げられた）
     await page.evaluate(() => { document.querySelector(".head").insertAdjacentHTML("afterend", '<p style="height:60rem"></p>'); });
     must(JSON.stringify(await page.locator("#did").boundingBox()) === JSON.stringify(一行), "中身が遅れて伸びると、保存した直後の 1 行が動く");
+    // 字が大きくて 1 行が折れても、ボタンは切れず、幅も変わらない
+    await page.locator("#save").click(); await waitForWrite(page);
+    await page.setViewportSize({ width: 700, height: 900 }); await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    const buttons = () => page.evaluate(() => ["save", "deepLink", "share"].map((id) => { const b = document.getElementById(id); return { width: b.getBoundingClientRect().width, cut: b.scrollWidth > b.clientWidth + 1 }; }));
+    const after = await buttons();
+    must(/外しました.*元に戻す/.test(await page.locator("#did").innerText().then((t) => t.replace(/\s/g, ""))), "外した直後の 1 行が出ていない（この検査が何も見ていない）");
+    await page.evaluate(() => document.getElementById("did").replaceChildren());
+    must(!after.some((b) => b.cut) && JSON.stringify(after) === JSON.stringify(await buttons()), `外した直後の 1 行で、ボタンが切れるか、幅が変わる: ${JSON.stringify(after)}`);
     return 出.join(" ／ ");
   },
 });
@@ -1729,6 +1737,9 @@ for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1]
       await page.locator("#save").click(); await waitForWrite(page);
       must(word.test((await look(label)).did), `${label}直後の 1 行が出ていない（この検査が何も見ていない）`);
     }
+    // 字の幅は端末の字の種類で変わる。1 割広い字でも、同じように見える
+    await page.evaluate(() => { for (const e of document.querySelectorAll(".act__row *")) e.style.letterSpacing = ".1em"; });
+    await look("外した・1 割広い字");
     return seen.join(" ／ ");
   },
 });
