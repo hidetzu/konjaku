@@ -3880,7 +3880,7 @@ for (const [幅, 高, 倍, 留まる] of [[390, 664, 1, true], [320, 568, 1, tru
     await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
     const 一覧 = await page.evaluate(() => {
       const 並び = document.querySelector(".list__give").getBoundingClientRect(), 悪い = [];
-      for (const e of document.querySelectorAll(".phoneBack,.list__a,.list__name,.list__past-v,.list__go,.list__hand,.menu__btn,.theme__btn")) {
+      for (const e of document.querySelectorAll(".phoneBack,.list__a,.list__name,.list__past-v,.list__go,.list__hand,.list__take,.menu__btn,.theme__btn")) {
         const q = e.getBoundingClientRect();
         if (q.left < 0 || q.right > innerWidth || e.scrollWidth > e.clientWidth + 1 && e.clientWidth) 悪い.push(`${e.className} がはみ出す・切れる`);
         if (e.matches("a,button,summary") && (q.width < 44 || q.height < 44)) 悪い.push(`${e.className} が ${q.width}x${q.height}`);
@@ -3939,6 +3939,63 @@ CASES.push({
   }),
 });
 
+// ---- 1 件も無いときと、合言葉で受け取る口 ----
+CASES.push({
+  name: "1 件も無い一覧から、地図と受け取り口へ 1 押しで行け、受け取ると一覧に並ぶ", path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く, 預ける }) => {
+    const L = await 開く("/saved");
+    const 口 = (t) => t.evaluate(() => Object.fromEntries([["地図", ".list__find"], ["受け取る", "#takeLink"], ["渡す", "#crossDev"]]
+      .map(([k, s]) => [k, document.querySelector(s).checkVisibility()])));
+    const 零 = await 口(L);
+    must(零.地図 && 零.受け取る && !零.渡す, `0 件の口が違う: ${JSON.stringify(零)}`);
+    await L.locator(".list__find").click();
+    await L.waitForURL((u) => u.pathname === "/" && !u.search);
+    await L.goBack(); await 待つ(L, () => document.getElementById("takeLink").checkVisibility(), "受け取り口への道");
+    await L.locator("#takeLink").click();
+    await L.waitForURL(/\/take$/);
+    await L.locator("#recvIn").fill(await 預ける(L, [点にする("春日部"), 点にする("東雲")]));
+    await L.locator("#recvGo").click();
+    await L.waitForURL(/\/saved/); await 行が(L, 2, "受け取った");
+    // 1 件でも在れば、地図へのボタンは引っ込み、受け取る口は残る
+    const 二 = await 口(L);
+    must(!二.地図 && 二.受け取る && 二.渡す, `2 件の口が違う: ${JSON.stringify(二)}`);
+    // 書けない控えのときは、受け取っても残らないので誘わない
+    await 置く(L, "読めない控え"); await L.reload();
+    await 待つ(L, () => document.getElementById("listEmpty").checkVisibility(), "読めないときの字");
+    const 読めない = await 口(L);
+    must(!読めない.受け取る && !読めない.渡す && 読めない.地図, `読めないときの口が違う: ${JSON.stringify(読めない)}`);
+    return "0 件 → 地図・受け取る → 2 件";
+  }, { 控え: "[]" }),
+});
+for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1], [320, 568, 2], [1280, 800, 1]]) CASES.push({
+  name: `1 件も無い一覧と受け取り口が、切れず、44px を割らない（${幅}x${高}${倍 > 1 ? "・字 200%" : ""}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 }, setup: async (page) => { await 合言葉の口(page); await 一覧に置く(0, 倍)(page); },
+  async check(page) {
+    const 測る = (何) => page.evaluate(() => {
+      const 悪い = [];
+      for (const e of document.querySelectorAll("main a,main button,main input,main p,main li,main h1,main h2")) {
+        if (!e.checkVisibility()) continue;
+        const q = e.getBoundingClientRect(), 名 = e.id || e.className;
+        if (q.left < 0 || q.right > innerWidth + .5 || e.scrollWidth > e.clientWidth + 1 && e.clientWidth) 悪い.push(`${名} がはみ出す・切れる`);
+        if (e.matches("a,button,input") && (q.width < 44 || q.height < 44)) 悪い.push(`${名} が ${q.width}x${q.height}`);
+      }
+      const 終 = Math.max(...[...document.querySelectorAll("main a,main button,main p")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().bottom)) + scrollY;
+      return { 横: document.documentElement.scrollWidth - innerWidth, 悪い, 下の余白: document.documentElement.scrollHeight - 終 };
+    }).then((r) => must(r.横 <= 0 && !r.悪い.length && r.下の余白 >= 16, `${何}: ${JSON.stringify(r)}`));
+    await 待つ(page, () => document.getElementById("takeLink").checkVisibility(), "受け取り口への道");
+    await 測る("0 件");
+    await page.locator("#takeLink").click(); await page.waitForURL(/\/take$/);
+    await 測る("受け取る");
+    const 箱 = await page.evaluate(() => ({ 数: document.querySelectorAll("main input").length,
+      縦: document.getElementById("recvGo").getBoundingClientRect().top >= document.getElementById("recvIn").getBoundingClientRect().bottom }));
+    must(箱.数 === 1 && 箱.縦, `箱が 1 つで、ボタンがその下に無い: ${JSON.stringify(箱)}`);
+    await page.locator("#recvIn").fill("01234567"); await page.locator("#recvGo").click();
+    await 待つ(page, () => !document.getElementById("recvAgain").hidden, "出し直しの案内");
+    await 測る("受け取れない");
+    return "0 件・受け取る・受け取れない";
+  },
+});
+
 // ⚠ **受け取れない 4 とおり。**⚠ **どれも本物の口に、⚠ 本当にその状態を作らせる**
 //   （⚠ 状態番号を手で返さない。⚠ **返し方を変えたときに、⚠ ここだけ古いまま通るのを避ける**）。
 const 受け取れない = {
@@ -3989,6 +4046,7 @@ for (const [status, 名, 要る] of [
         const why = document.getElementById("recvWhy").getBoundingClientRect();
         return {
           できること: document.querySelector(".recv__can").textContent.trim(),
+          案内: document.getElementById("recvLead").textContent.trim(),
           手順: [...document.querySelectorAll(".recv__steps li")].map((e) => e.textContent.trim()),
           理由: document.getElementById("recvWhy").textContent.trim(),
           先に出ている: can.top < why.top,
@@ -3999,6 +4057,9 @@ for (const [status, 名, 要る] of [
       });
       must(/すぐ受け取れます/.test(r.できること), `1 行目が「できること」でない: ${r.できること}`);
       must(r.手順.length === 2, `手順が 2 つでない（${r.手順.length}）`);
+      // 共有はどの端末からもできる。渡す側をスマホと決めつけない
+      must(![r.案内, r.できること, ...r.手順].some((t) => /スマホ|PC/.test(t)) && /^共有する側の端末/.test(r.できること) && /^共有する側の端末/.test(r.手順[0].replace(/^1\s*/, "")),
+        `渡す側の端末を決めつけている: ${r.案内} ／ ${r.できること} ／ ${r.手順.join(" ／ ")}`);
       must(r.先に出ている, "理由が、できることより先に出ている");
       must(要る.test(r.理由), `理由が ${status} に合っていない: ${r.理由}`);
       // ⚠ **こちらの都合を、⚠ 相手や回線の都合のように言わない**
@@ -5139,12 +5200,11 @@ CASES.push({
     must(r.メニューが出ている,
       "広い幅で、⚠ 帯のメニューが畳まれている（⚠ 案内は、⚠ どの画面でもメニューが持つ）");
     // ⚠ **案内の 3 つ（このサイトについて・プライバシー・利用規約）へ行けること**
-    const 中の道 = r.道.filter((a) => !/^https?:/.test(a.href)).map((a) => a.href).sort();
+    const 中の道 = r.道.filter((a) => !/^(https?|mailto):/.test(a.href)).map((a) => a.href).sort();
     must(中の道.join(" ") === "./about ./privacy ./terms",
       `サイトの案内が 3 つそろっていない: ${中の道.join(" ")}`);
-    // ⚠ **外へ出る道**（⚠ 問い合わせ先。⚠ 利用規約が名乗っているものと同じ場所）
-    const 外の道 = r.道.filter((a) => /^https?:/.test(a.href));
-    must(外の道.length >= 1, "外への問い合わせ先が無い");
+    // 問い合わせ先はメールの 1 つ
+    must(r.道.filter((a) => /^mailto:/.test(a.href)).length === 1, "ページの下に、メールの窓口が無い");
     for (const a of r.道) {
       // ⚠ **横も見る**（⚠ 実際に踏んだ: ⚠ 「GitHub」は字が短く 43x44 だった）
       must(a.h >= 44 && a.w >= 44, `「${a.字}」が 44 を割っている（${a.w}x${a.h}）`);
@@ -5188,12 +5248,12 @@ CASES.push({
     // ⚠ **行き先を書き写さない**（⚠ 実際に踏んだ: ⚠ 窓口が足されたとき、
     //   ⚠ 製品ではなく検査が落ちた）。⚠ **ページの下と同じ形で見る。**
     //   ⚠ **メニューとページの下が同じ 4 つであることは、⚠ 静的検査が突き合わせている。**
-    const 中の道 = 後.filter((h) => !/^https?:/.test(h));
-    const 外の道 = 後.filter((h) => /^https?:/.test(h));
+    const 中の道 = 後.filter((h) => !/^(https?|mailto):/.test(h));
+    const 外の道 = 後.filter((h) => /^mailto:/.test(h));
     must(中の道.join(" ") === "./about ./privacy ./terms",
       `メニューを開いてもサイトの案内が 3 つ出ない: ${後.join(" ")}`);
-    must(外の道.length >= 1, `メニューに外への窓口が無い: ${後.join(" ")}`);
-    return `ページの下は無し ／ メニュー ${前.w}x${前.h} → ${後.length} 本（${中の道.join(" ")} ＋ 外 ${外の道.length}）`;
+    must(外の道.length === 1, `メニューにメールの窓口が無い: ${後.join(" ")}`);
+    return `ページの下は無し ／ メニュー ${前.w}x${前.h} → ${後.length} 本（${中の道.join(" ")} ＋ メール）`;
   },
 });
 
@@ -7712,56 +7772,64 @@ CASES.push({
   },
 });
 
-// ⚠ **連絡先**（2026-09-05。Owner 判断。`docs/adr/0094`）。
-//
-// ⚠ **GitHub は公開の場で、⚠ アカウントが要る。**⚠ **それが困る用件のために、⚠ メールを置く。**
-// ⚠ **常時出る案内は 4 本のまま**（⚠ 増やしていない）。⚠ **`/about` に節を作った。**
+// 窓口はメールの 1 つ（SPEC 7 節）。どの画面でも、場所を開いていても、同じ中身になること。
+//   押したときに書き換える作りも見つけるため、押した瞬間の href を読む（メールのアプリは開かせない）。
+for (const [名, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOYOSU}`], ["保存の一覧", "/saved"], ["受け取り", "/take"],
+  ["このサイトについて", "/about"], ["プライバシーポリシー", "/privacy"], ["利用規約", "/terms"]]) CASES.push({
+  name: `窓口のメールは、件名と見出しだけが入り、場所も URL も入らない: ${名}`,
+  path, origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    if (名 === "地図") await waitAnswer(page);
+    if (名 === "深掘り") await 待つ(page, () => document.getElementById("gloss").textContent.trim().length > 2, "深掘りの答え");
+    const r = await page.evaluate(() => {
+      const 押した = [];
+      addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) { 押した.push(a.href); e.preventDefault(); } });
+      const 口 = [...document.querySelectorAll("a")].filter((a) => /ご意見/.test(a.textContent) || /[?]subject=/.test(a.href));
+      for (const a of 口) a.click();
+      return { 押した, 本: 口.length, 字: 口.map((a) => a.textContent.trim()), 元: 口.map((a) => a.getAttribute("href")) };
+    });
+    const 本 = { 地図: 1, このサイトについて: 3 }[名] ?? 2;
+    must(r.本 === 本 && r.押した.length === 本, `窓口のリンクが ${r.本} 本（${本} 本のはず）`);
+    must(r.字.filter((t) => t === "ご意見・不具合報告").length === Math.min(本, 2), `字が違う: ${r.字}`);
+    for (const h of r.押した) {
+      const [宛, 後] = h.split("?"), 欄 = 後.split("&").map((x) => x.split("=").map(decodeURIComponent));
+      must(宛 === "mailto:contact@konjaku.hidetzu.work", `宛先が違う: ${宛}`);
+      must(JSON.stringify(欄) === JSON.stringify([["subject", "今昔へのご意見・不具合報告"], ["body", "見ていた場所：\r\n\r\n起きたこと：\r\n"]]),
+        `中身が違う: ${JSON.stringify(欄)}`);
+      must(!/[^\x21-\x7e]/.test(後), "符号にしていない字が残っている");
+      must(!/\d{2}\.\d|https?|ll=|Mozilla/.test(decodeURIComponent(後)), `場所か URL か端末の情報が入っている: ${decodeURIComponent(後)}`);
+    }
+    must(new Set(r.押した).size === 1, "同じ画面の中で、中身が違う");
+    return `${本} 本とも「今昔へのご意見・不具合報告」`;
+  },
+});
+
 for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちばん狭い幅", { width: 320, height: 640 }]]) {
   CASES.push({
-    name: `${名}の連絡先は、⚠ 公開でよいかで分かれている`,
+    name: `${名}の連絡先はメールの 1 つで、アドレスが字でも見える`,
     path: "/about", origin: NEXT_BASE, viewport,
     async check(page) {
       const r = await page.evaluate(() => {
         const 節 = [...document.querySelectorAll(".about__sec")]
           .find((s) => s.querySelector(".about__h2")?.textContent.trim() === "連絡先");
         if (!節) return { 無い: true };
-        const 札 = [...節.querySelectorAll(".cards__i")].map((li) => ({
-          見出し: li.querySelector(".cards__k")?.textContent.trim() ?? "",
-          字: li.textContent.replace(/\s+/g, " ").trim(),
-          行き先: [...li.querySelectorAll("a")].map((a) => a.getAttribute("href")),
-        }));
-        const 的 = [...節.querySelectorAll("a")].map((a) => {
-          const q = a.getBoundingClientRect();
-          return { 字: a.textContent.trim(), w: Math.round(q.width), h: Math.round(q.height) };
-        });
+        const a = 節.querySelector('a[href^="mailto:"]'), q = a?.getBoundingClientRect();
         return {
-          札, 的,
-          // ⚠ **常時出る案内を増やしていないこと**（⚠ ここが今回の要）
+          札: 節.querySelectorAll(".cards__i").length, 字: 節.textContent.replace(/\s+/g, " "),
+          行き先: [...節.querySelectorAll("a")].map((x) => x.getAttribute("href")),
+          アドレス: a?.checkVisibility() ? a.textContent.trim() : "", 右: q?.right ?? Infinity, 幅: innerWidth,
           帯: document.querySelectorAll(".menu__item").length,
-          下: document.querySelectorAll(".foot__link").length,
           横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         };
       });
       must(!r.無い, "/about に連絡先の節が無い");
-      must(r.札.length === 2, `連絡先が ${r.札.length} 個（⚠ 2 個と決めてある）`);
-      const 公開 = r.札.find((x) => x.行き先.some((h) => /github\.com/.test(h ?? "")));
-      const 非公開 = r.札.find((x) => x.行き先.some((h) => /^mailto:/.test(h ?? "")));
-      must(公開, "公開の場（GitHub）への行き先が無い");
-      must(非公開, "メールの行き先が無い");
-      // ⚠ **公開でよいかが、⚠ その札の中で分かること**（⚠ 隣の札の字を当てにしない）
-      must(/公開の場/.test(公開.字) && /誰でも読め/.test(公開.字),
-        `GitHub の側に、⚠ 公開だという断りが無い: 「${公開.字.slice(0, 60)}」`);
-      must(/公開の場に書きたくない/.test(非公開.字),
-        `メールの側に、⚠ 使い分けが書かれていない: 「${非公開.字.slice(0, 60)}」`);
+      must(r.札 === 1 && r.アドレス === "contact@konjaku.hidetzu.work" && r.右 <= r.幅, `アドレスが字で見えない: ${JSON.stringify(r)}`);
+      must(!/GitHub|Issue/.test(r.字) && !r.行き先.some((h) => /github/.test(h)), "連絡先に GitHub の案内が残っている");
       // ⚠ **扱いは `/privacy` が持つ**（⚠ ここで約束を増やさない）
-      must(非公開.行き先.some((h) => /privacy/.test(h ?? "")), "メールの扱いの行き先が無い");
-      // ⚠ **常時出る案内を増やしていない**（2026-09-05。Owner 判断で案 C を採った）
+      must(r.行き先.some((h) => /privacy/.test(h)), "メールの扱いの行き先が無い");
       must(r.帯 === 4, `名乗りのメニューが ${r.帯} 本ある（⚠ 4 本のまま、と決めてある）`);
       must(!r.横あふれ, "画面が横にあふれている");
-      const 切れ = r.的.filter((t) => t.w <= 0);
-      must(!切れ.length, `連絡先のリンクが出ていない: ${切れ.map((t) => t.字).join(" ")}`);
-      return `${r.札.map((x) => x.見出し).join(" ／ ")}（⚠ 帯 ${r.帯} 本・下 ${r.下} 本のまま）`
-        + ` ／ 的 ${r.的.map((t) => `${t.w}x${t.h}`).join(" ")}`;
+      return `${r.アドレス}（帯 ${r.帯} 本のまま）`;
     },
   });
 }
@@ -7778,7 +7846,7 @@ CASES.push({
       return {
         要約: [...document.querySelectorAll(".about__sumItem")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
         節: 節 ? 節.textContent.replace(/\s+/g, " ").trim() : null,
-        メール: [...document.querySelectorAll('a[href^="mailto:"]')].map((a) => a.getAttribute("href")),
+        メール: [...(節?.querySelectorAll('a[href^="mailto:"]') ?? [])].map((a) => a.getAttribute("href")),
       };
     });
     must(r.節, "/privacy に、⚠ メールの扱いの節が無い");
