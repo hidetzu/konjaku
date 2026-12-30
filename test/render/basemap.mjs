@@ -223,19 +223,25 @@ export const CASES = [
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
       if (左) await page.addStyleTag({ content: `${sel}{display:block!important;left:calc(50% - ${左}px)!important;top:var(--aim-y)!important;background:#000}` });
       await page.addStyleTag({ content: "#map > .layer:not([data-layer=\"base-text\"]),[data-layer=\"paint\"],#bottom,#bar{visibility:hidden!important}" });
-      await page.waitForTimeout(600);
-      const 箱 = await page.evaluate((s) => {
+      const 測る = () => page.evaluate((s) => {
         const b = document.querySelector(s).getBoundingClientRect(), c = document.querySelector('[data-layer="base-text"] canvas');
         const k = c.width / c.clientWidth, d = c.getContext("2d").getImageData(b.x * k, (b.y - c.getBoundingClientRect().y) * k, b.width * k, b.height * k).data;
         let 字 = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) 字++;
-        return { 字, x: b.x + b.width / 2 - 6, y: b.y + b.height / 2 - 5, width: 12, height: 10 };
+        return { 字, clip: { x: b.x + b.width / 2 - 6, y: b.y + b.height / 2 - 5, width: 12, height: 10 } };
       }, sel);
-      must(箱.字 > 50, `${名}の所に、地名の字が来ていない（この検査は何も見ていない）`);
-      const { 字: _, ...clip } = 箱;
-      const 在る = await page.screenshot({ clip });
-      await page.addStyleTag({ content: "[data-layer=\"base-text\"]{visibility:hidden!important}" });
-      must(在る.equals(await page.screenshot({ clip })), `地名の字が、${名}の上に描かれている`);
-      return "字は下に入る";
+      const 撮る = async (clip, 字を出す) => {
+        await page.evaluate((v) => document.querySelector('[data-layer="base-text"]').style.setProperty("visibility", v, "important"), 字を出す ? "visible" : "hidden");
+        return page.screenshot({ clip });
+      };
+      // 答えが遅れて届くと、板が伸びて印が動く。字を出す・消す・出すと撮り、前後の「出す」が同じ回（何も動いていない回）だけで決める
+      for (let i = 0; i < 40; i++) {
+        const { 字, clip } = await 測る();
+        const [前, 無い, 後] = [await 撮る(clip, true), await 撮る(clip, false), await 撮る(clip, true)];
+        if (字 <= 50 || !前.equals(後) || JSON.stringify((await 測る()).clip) !== JSON.stringify(clip)) { await page.waitForTimeout(250); continue; }
+        must(前.equals(無い), `地名の字が、${名}の上に描かれている`);
+        return "字は下に入る";
+      }
+      throw new Error(`${名}の所に地名の字が来て、画面が止まる回が無い（この検査は何も見ていない）`);
     })),
 
   件("成り立ちの塗り: タイルの境に、線が出ない", (page) => 帯で塗る(page, ["10101"]), async (page) => {
