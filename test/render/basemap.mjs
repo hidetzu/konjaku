@@ -4,6 +4,7 @@
 // 戻る道があると、下地が壊れていても画面は出る。だから「ベクトルで描けたこと」を、画素で直接見る。
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
+import { 成り立ちへ, 写真へ, 写真をやめる } from "./next.mjs";
 import { 地図, 返す, タイル, 字だけ } from "./basemap-fake.mjs";
 
 const SP = { width: 375, height: 667 }, 広い = { width: 1280, height: 800 };
@@ -89,8 +90,7 @@ const ベクトルの = ["出典 国土地理院（加工）", "国土地理院�
 const 画像の = ["出典 国土地理院", "国土地理院の淡色地図"], 写真の = ["出典 国土地理院", "国土地理院の空中写真"];
 const 写真を出す = async (page) => {
   await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });
-  const 口 = page.locator(".fold__sum").first();
-  if (await 口.isVisible() && !await page.locator(".era").first().isVisible()) await 口.click();
+  await 写真へ(page);
   await page.locator(".era").first().click();
 };
 
@@ -264,6 +264,7 @@ export const CASES = [
     })),
 
   件("成り立ちの塗り: タイルの境に、線が出ない", (page) => 帯で塗る(page, () => ["10101"]), async (page) => {
+    await 成り立ちへ(page);
     const 見る = () => page.evaluate(() => {
       const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let 薄い = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) 薄い++;
@@ -311,6 +312,21 @@ export const CASES = [
     return "閉じて、居場所は年代のボタンのまま";
   }, "自前", 広い),
 
+  件("成り立ちの一覧: 狭い幅で、ほかの見かたに替えると閉じる", (page) => 帯で塗る(page, () => ["10101", "10701", "10501", "10202", null]), async (page) => {
+    await 描けた(page);
+    for (const m of ["map", "meiji", "photo", "near"]) {
+      await 成り立ちへ(page);
+      await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
+      // 一覧は帯の上に重なるので、指では押せない。キーボードで帯へ移った人の道を見る
+      await page.evaluate(() => document.getElementById("more").click());
+      must(await page.locator("#sheetState").isVisible(), "一覧に「白いところは」が出ていない（この検査は何も見ていない）");
+      await page.locator(`.tabs__item[data-mode="${m}"]`).press("Enter");
+      await page.waitForTimeout(400);
+      must(!await page.locator("#sheet").isVisible(), `${m} に替えても、成り立ちの一覧が残っている`);
+    }
+    return "4 つとも閉じる";
+  }),
+
   // 画素の読み返しは重い。引くたびに読むと引っかかるので、使う一覧を開いたときだけ読む
   ...[["塗れていない所があるとき", null, true], ["全部塗れているとき", "10904", false]].map(([名, 端の帯, 白い]) =>
     件(`成り立ちの塗り: 引いているあいだ画素を読み返さず、止まれば塗りも凡例もそろう（${名}）`, async (page) => {
@@ -322,6 +338,7 @@ export const CASES = [
       await 帯で塗る(page, () => ["10101", "10701", "10501", "10202", 端の帯]);
     }, async (page) => {
       await 描けた(page);
+      await 成り立ちへ(page);
       await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきるまで
       await page.waitForTimeout(600);
@@ -373,7 +390,7 @@ export const CASES = [
     await page.evaluate(() => { const i = document.querySelector('[data-layer="photo"] img'); i.src = "data:image/png,x"; });
     await 待つ(page, () => document.getElementById("attribText").textContent.includes("加工"), "写真が欠けて、下地の出典も言う状態");
     await 出典は(page, ベクトルの[0], `${ベクトルの[1]}。${写真の[1]}`);
-    await page.locator(".era-back").click();
+    await 写真をやめる(page);
     await 待つ(page, () => !document.getElementById("attribWhat").textContent.includes("写真"), "写真をやめた状態");
     await 出典は(page, ...ベクトルの);
     return "ベクトル → 写真 → 欠けた写真 → ベクトル";

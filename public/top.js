@@ -684,6 +684,7 @@
     bar.選ぶ(m);
     案内 = ""; 言い直す();
     card.scrollTop = 0;
+    if (!sheet.hidden) closeSheet();   // 一覧は、前の見かたの色の話
     if (m !== "photo" && era) setEra(null);
     if (m === "photo" && 高さ === "more") 高さを替える("hint");   // 写真は、年代の帯だけ。上げる説明は無い
     数えを消す();   // 凡例に、前の見かたの色を残さない

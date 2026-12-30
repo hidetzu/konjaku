@@ -72,7 +72,7 @@ const 席を押す = async (page, m, 名) => {
   must(await 席.getAttribute("aria-pressed") === "true", `「${名}」を押しても、選ばれない`);
 };
 // 狭い幅では、下の帯で「成り立ち」を選んだときだけ、地図に色が付く。
-const 成り立ちへ = async (page) => {
+export const 成り立ちへ = async (page) => {
   const 席 = page.locator('.tabs__item[data-mode="land"]');
   if (!await 席.isVisible()) return false;
   await 席を押す(page, "land", "成り立ち");
@@ -80,14 +80,14 @@ const 成り立ちへ = async (page) => {
 };
 // 空中写真の年代が並ぶところまで行く。狭い幅では下の帯の「写真」、広い幅では板の中。
 //   狭い幅では、押したときに、いちばん古い年代がもう出ている。
-const 写真へ = async (page) => {
+export const 写真へ = async (page) => {
   if (!await page.locator("#modes").isVisible()) return false;
   await 席を押す(page, "photo", "写真");
   await page.locator("#eras .era[aria-pressed='true']").first().waitFor({ state: "visible" });
   return true;
 };
 // 写真をやめて、地図に戻す。
-const 写真をやめる = async (page) => {
+export const 写真をやめる = async (page) => {
   const 席 = page.locator('.tabs__item[data-mode="map"]');
   await (await 席.isVisible() ? 席 : page.locator("#eraBack")).click();
 };
@@ -8851,7 +8851,7 @@ for (const viewport of [SP, PC]) for (const 写真 of [false, true]) CASES.push(
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    if (写真) { await ひらく(page); await page.locator(".era").first().click(); }
+    if (写真) { await 写真へ(page); await page.locator(".era").first().click(); }
     const 絵 = 写真 ? '[data-layer="photo"] img' : '[data-layer="base"] :is([data-tile], img)';
     await page.locator(絵).first().waitFor({ state: "attached" });
     await 待つ(page, () => [...document.querySelectorAll('[data-layer="base"] :is([data-tile], img)')].some((e) => e.dataset.state === "ok" || e.naturalWidth)
