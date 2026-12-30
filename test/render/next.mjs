@@ -1897,7 +1897,7 @@ CASES.push({
       }],
     // ⚠ **逆側も見る。**⚠ **全部 404 なら、⚠ これまでどおり「残っていません」**
     ["どの年代も本当に無い", (id) => id === "seamlessphoto" ? null : 無い, (r) => {
-      must(r.見出し === "この場所の空中写真は、残っていません", `無いと確かめたのに、そう言っていない: ${r.見出し}`);
+      must(r.見出し === "この場所には、昔の空中写真が残っていません", `無いと確かめたのに、そう言っていない: ${r.見出し}`);
     }],
     ["確認は通り、並べる絵が 1 枚も届かない", (id, 確認) => !確認 && 落とす, (r) => {
       must(/、7 年代の空中写真が残っています$/.test(r.見出し), `確かめた数が変わった: ${r.見出し}`);
@@ -1922,7 +1922,7 @@ CASES.push({
   // ⚠ **明治期の地図を読めないとき、⚠ 枠を黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
   //   ⚠ **「読めなかった」と「この地域を含んでいない（404）」を、⚠ 混ぜない**（掟 §1）。
   const 明治期 = /\/xyz\/swale\//;
-  // ⚠ **見出しの「明治期から今まで、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
+  // ⚠ **見出しの「明治期の地図と、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
   //   付けない: 作られていない地域（404）・読めない ／ 付ける: 地図は在る（この点に区分が無くても）
   // 1 色で塗ったタイル（256×256）。この点の色だけを変えて、読み取りの結果を選ぶ。
   const 一色 = (...rgba) => 塗る(() => rgba);
@@ -1945,15 +1945,15 @@ CASES.push({
     ["この地域を含んでいない", 無い, "このあたりは、この地図の範囲の外です", "", "7 年代の"],
     ["読み取れたが、絵だけ届かない", (route) =>
       route.request().resourceType() === "fetch" ? route.fallback() : route.abort(),
-    "河川・湖沼・海面 でした", "読み込めませんでした", "明治期から今まで、7 年代の"],
+    "河川・湖沼・海面 でした", "読み込めませんでした", "明治期の地図と、7 年代の"],
     ["読めて、区分がある", (route) => route.fallback(),
-      "河川・湖沼・海面 でした", "", "明治期から今まで、7 年代の", true],
+      "河川・湖沼・海面 でした", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、この点に区分が無い", 一色(0, 0, 0, 0),
-      "この地図では、この場所に色が付いていません", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に色が付いていません", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、凡例に無い色", 一色(255, 0, 255, 255),
-      "この地図からは、この場所の区分を読み取れませんでした", "", "明治期から今まで、7 年代の", true],
+      "この地図からは、この場所の区分を読み取れませんでした", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、この点は線（堤防）", 一色(144, 73, 11, 255),
-      "この地図では、この場所に堤防が描かれています", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に堤防が描かれています", "", "明治期の地図と、7 年代の", true],
   ]) CASES.push({
     name: `深掘りの明治期の枠: ${名}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -7509,6 +7509,7 @@ for (const [名, viewport] of [
       must(!写真.出, "空中写真を出しているのに、⚠ 印が出ている");
       // ⚠ **地図に戻したら、⚠ 戻ること**（⚠ 消したきりにしない）
       await 写真をやめる(page);
+      await ひらく(page);   // 狭い幅は、境目を言葉と一緒に、説明の中で出す
       await 待つ(page, () => {
         const m = document.querySelector(".edge-mark");
         return !!m && !m.hidden && m.checkVisibility();
@@ -8181,6 +8182,7 @@ CASES.push({
     const 箱 = (id) => document.getElementById(id).getBoundingClientRect();
     const m = document.getElementById("erasMiss"), 見出し = 箱("erasLabel"), 断り = 箱("erasMiss");
     return { 出る: m.checkVisibility(), 字: m.textContent, 高: 断り.height,
+      切れない: m.scrollWidth <= m.clientWidth + 1 && m.scrollHeight <= m.clientHeight + 1 && 断り.bottom <= 箱("modes").top,   // 狭い幅は、保存の隣なので折り返してよい
       一行: 断り.height < parseFloat(getComputedStyle(m).lineHeight) * 1.5,
       見出し: document.getElementById("erasLabelText").textContent, チップ: document.querySelectorAll("#eras .era").length,
       並び: 見出し.height ? 見出し.bottom <= 断り.top && 断り.bottom <= 箱("eras").top : 箱("eras").bottom <= 断り.top,   // 狭い幅は見出しが無く、帯の下
@@ -8194,10 +8196,10 @@ CASES.push({
         await page.waitForTimeout(150);
         await 写真へ(page);                 // ⚠ 幅を変えると、⚠ 畳み直される
         const r = await 断りを読む(page);
-        must(r.出る && r.字 === "ほかの 2 年代は、うまく読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
+        must(r.出る && r.字 === "ほかの 2 年代は、いま読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
         must(r.見出し === "空中写真がある年代（5）" && r.チップ === 5, `幅 ${width}: 読めた年代の数が合わない: ${r.見出し}・${r.チップ}`);
         must(r.並び && !r.根拠の中, `幅 ${width}: 断りが、決めた場所（広い幅は見出しと年代のあいだ、狭い幅は帯の下）に無い`);
-        must(r.一行 && r.横あふれ <= 0, `幅 ${width}: 断りが 1 行に収まっていない（高さ ${r.高}px・横あふれ ${r.横あふれ}px）`);
+        must((r.一行 || (width < 700 && r.切れない)) && r.横あふれ <= 0, `幅 ${width}: 断りが 1 行に収まっていないか、折り返さずに切れている（高さ ${r.高}px・横あふれ ${r.横あふれ}px）`);
       }
     }],
     ["年代を全部読めたとき、断りの場所を取らない", [], async (page) => {
@@ -8610,9 +8612,9 @@ for (const [名, ll, 手] of [
       return `${言う[0]} → 場所を替えても ${三} → 無い所では ${初.並[1]}`;
     },
   });
-  for (const [名, 答え, 席, 見る, 字] of [
-    ["1 枚も残っていない所では、「地図」へ移って言い、読み上げにも入る", (r) => r.fulfill({ status: 404, body: "" }), "map,land,meiji", "map", "写真が無い"],
-    ["1 枚も読めないときは、席を残して言い、「地図」へ戻すと答えが出る", (r) => r.abort(), "map,land,meiji,photo", "photo", "写真を読めない"],
+  for (const [名, 答え, 席, 見る, 読めず] of [
+    ["1 枚も残っていない所では、「地図」へ移って言い、読み上げにも入る", (r) => r.fulfill({ status: 404, body: "" }), "map,land,meiji", "map", 0],
+    ["1 枚も読めないときは、席を残して言い、「地図」へ戻すと答えが出る", (r) => r.abort(), "map,land,meiji,photo", "photo", null],
   ]) CASES.push({
     name: `狭い幅の「写真」: ${名}`, path: "/", origin: NEXT_BASE, viewport: SP,
     async setup(page) { page.塞ぐ = false; await 動く(page); await page.route(写真か, (r) => page.塞ぐ ? 答え(r) : r.fallback()); },
@@ -8620,7 +8622,7 @@ for (const [名, ll, 手] of [
       await waitAnswer(page); await waitEras(page); await 写真へ(page);
       page.塞ぐ = true;
       await 移る(page);
-      const 待 = await page.evaluate((k) => KonjakuAnswer.MAP[k], 字);
+      const 待 = await page.evaluate((n) => KonjakuWords.写真({ 残る: 0, 読めず: n }).見出し, 読めず);
       await page.waitForFunction((t) => [...document.querySelectorAll("#say, #gloss")].some((e) => e.checkVisibility() && e.textContent === t && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), 待, { timeout: 15000 })
         .catch(async () => { throw new Error(`「${待}」と、切らずに言わない: ${JSON.stringify(await 地図の状態(page))}`); });
       const r = await 地図の状態(page);

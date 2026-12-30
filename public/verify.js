@@ -744,12 +744,12 @@
       evidence: checked ? { checked } : {} };
     if (unread.length && !found.length)
       return { ...fact, ok: false, state: UNREACHABLE,
-        note: "空中写真を、うまく読み込めませんでした。残っているかどうかは分かっていません" };
+        note: KonjakuWords.写真({ 残る: 0, 読めず: null }).見出し };
     if (unread.length)
       return { ...fact, ok: true, state: "partial",
-        note: `${unread.length} 年代分は読み込めませんでした。ここに出ているのは、読めた ${checked} 年代のうちの結果です` };
+        note: KonjakuWords.写真の一部(unread.length, checked) };
     return { ...fact, ok: found.length > 0, state: OK,
-      note: found.length ? null : "この地点には過去の空中写真が残っていない" };
+      note: found.length ? null : KonjakuWords.写真({ 残る: 0, 読めず: 0 }).見出し };
   }
 
   // ---- 事実をまとめて取る ----
@@ -834,7 +834,7 @@
         text: `${p.value[0].label}年から見られる（${p.value.length}年代${
           p.state === "partial" ? "／一部は未読" : ""}）` });
     } else if (p.state === UNREACHABLE) {
-      out.push({ icon: "⚠", key: "photos", tone: "warn", text: "空中写真を読み込めませんでした" });
+      out.push({ icon: "⚠", key: "photos", tone: "warn", text: p.note });
     }
     return out;
   }

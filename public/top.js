@@ -669,7 +669,7 @@
     if (いま) erasEl.scrollLeft = いま.offsetLeft - (erasEl.clientWidth - いま.offsetWidth) / 2;
   }
   // 無いことを言う字。見かたごとに、本文と同じ字を使う。
-  const 無い字 = { land: KonjakuAnswer.MAP.地形が無い, meiji: KonjakuAnswer.meijiNone("absent", KonjakuAnswer.SOURCE.meiji), photo: KonjakuAnswer.MAP.写真が無い };
+  const 無い字 = { land: KonjakuAnswer.MAP.地形が無い, meiji: KonjakuAnswer.meijiNone("absent", KonjakuAnswer.SOURCE.meiji), photo: KonjakuWords.写真({ 残る: 0, 読めず: 0 }).見出し };
   const 無いと言う = (m) => { 無いこと = 無い字[m]; 言い直す(); 読み上げる(無いこと); };
   const bar = KonjakuModeBar.作る($("modes"), {
     押した: (m, 状態) => { 状態?.state === KonjakuModes.ABSENT ? 無いと言う(m) : 見かたを替える(m); },
@@ -851,7 +851,7 @@
   // いまの見かたの答え。まだ分からなければ null。
   function いまの答え() {
     const m = 狭い ? 見る : "map", 言う = (head) => ({ label: "", head, sub: "", 断り: "" });
-    if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(KonjakuAnswer.MAP.写真を読めない) : null;
+    if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(KonjakuWords.写真({ 読めず: null }).見出し) : null;
     if (m === "meiji") return 答え.meiji === undefined ? null : KonjakuAnswer.meijiLines(答え.meiji);
     if (答え.出せない) return 言う(答え.出せない);
     if (!答え.terrain) return null;
@@ -958,14 +958,11 @@
     // 残っていて、白紙でないものだけを押せるようにする（modes.js が選ぶ）。
     const { state, eras: 残る, unread: 読めず } = 見かた.photo;
     if (state !== KonjakuModes.OK) { 写真を合わせる(); if (写真か()) drawAnswer(); }
-    if (state === KonjakuModes.UNREACHABLE) {
-      photoRow.hidden = false;
-      photoEl.innerHTML = `<span class="none">${KonjakuAnswer.MAP.写真を読めない}</span>`;
-      return;
-    }
+    // 字は words.js の 写真。読めなかったのか、無いのかも、渡した数でそこが言い分ける
+    const 字 = KonjakuWords.写真({ 残る: 残る.length, 読めず: state === KonjakuModes.UNREACHABLE ? null : 読めず });
     if (!残る.length) {
       photoRow.hidden = false;
-      photoEl.innerHTML = `<span class="none">${KonjakuAnswer.MAP.写真が無い}</span>`;
+      photoEl.innerHTML = `<span class="none">${esc(字.見出し)}</span>`;
       return;
     }
     // 数はチップから数える。まとめの 1 行には出さない。
@@ -975,8 +972,8 @@
     erasLabel.hidden = false;
     // 読めなかった年代は、チップに出ない。黙ると「残っていない」と読まれるので、数を言う（掟 §1）。
     //   全部読めたときは、行ごと出さない。
-    erasMiss.textContent = 読めず ? `ほかの ${読めず} 年代は、うまく読み込めませんでした` : "";
-    erasMiss.hidden = !読めず;
+    erasMiss.textContent = 字.ほか;
+    erasMiss.hidden = !字.ほか;
     // 既定は地図。押されるまで写真は出さない。
     //   古い順。verify.js が時系列に並べ替えて返している。
     //   年は 2 行に割る（「1936」「–42」）。1 行だと 7 つが画面に収まらない。
