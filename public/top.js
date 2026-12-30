@@ -135,7 +135,6 @@
   map.appendChild(下地.面);
   const 高さの層 = document.createElement("div");
   map.appendChild(高さの層);
-  map.appendChild(下地.水);   // 高さの色が水に重なると、川の青が灰色に見える
   // 空中写真の層。押された年代のタイルを敷く。
   //   配信元は verify.js が返した tile の URL から作る。ここに配信元をもう 1 つ書かない。
   const photoLayer = KonjakuBasemap.層を作る("photo");
@@ -720,7 +719,7 @@
   // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const 近く = KonjakuNearLate.作る({
     地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"),
-    高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => { 下地.水を出す(!!高さの層.firstChild?.checkVisibility()); 出典を言う(); },
+    高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => { 下地.水を出す(高さの層.firstChild?.checkVisibility() ? 高さの層 : null); 出典を言う(); },
     映す所: () => ({ lat: px2lat(cy), lon: px2lon(cx), 範囲: { ...画面, z: Z } }),
     写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
     見える: () => { const m = map.getBoundingClientRect(); return { 上: 上の端() - m.top, 下: card.getBoundingClientRect().top - m.top }; },

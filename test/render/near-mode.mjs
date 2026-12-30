@@ -312,18 +312,30 @@ const 明るさ = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
   await 答え待ち(page);
   const 水 = () => page.evaluate(() => [...document.querySelectorAll("[data-water]")].map((c) => { const 元 = document.querySelector(`[data-tile="${c.dataset.water}"]`), 画素 = (e, x, y) => String(e.getContext("2d").getImageData(x, y, 1, 1).data);
     return { 位置: c.style.left === 元.style.left && c.style.top === 元.style.top, 水の所: [画素(c, 40, 40), 画素(元, 40, 40)], 橋: [画素(c, 40, 256), 画素(元, 40, 256)], 陸: 画素(c, 400, 40) }; }));
-  must(!(await 水()).length, "高さの色が無いのに、水を別に描いている");
+  // 要らないあいだは、空の層も置かない（上に空の層が在ると、下の層が押しを受けても気づけない）
+  const 層 = () => page.evaluate(() => [...document.querySelectorAll("#map > .layer")].map((e) => e.dataset.layer).join());
+  const 無い = async (何) => must(!(await 水()).length && await 層() === "base,photo,base-text", `${何}、水の層が在る: ${await 層()}`);
+  await 無い("高さの色が無いのに");
   await 近くへ(page); await 色が(page, "ok");
   const 合う = (r, 何) => must(r.length && r.every((x) => x.位置 && x.水の所[0] === x.水の所[1] && x.橋[0] === x.橋[1] && x.橋[0] !== x.水の所[0] && x.陸 === "0,0,0,0"), `${何}、水が地図と違う: ${JSON.stringify(r)}`);
   const 明 = await 水(); 合う(明, "はじめ");
   must(await page.evaluate(() => { const 後 = (a, b) => !!(document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING); return 後(".near-height", "[data-water]") && 後("[data-water]", ".me") && 後("[data-water]", '[data-layer="photo"]'); }), "水の重なる順が違う");
-  await page.mouse.move(200, 250); await page.mouse.down(); await page.mouse.move(120, 230, { steps: 6 }); await page.mouse.up(); await 答え待ち(page);
+  must(await 層() === "base,base-water,photo,base-text", `水の層が、高さの色のすぐ上に 1 枚でない: ${await 層()}`);
+  // 引いている途中も、地図と同じだけ動く。水の層が押しを受けず、ブラウザに絵のドラッグとして取り上げられない
+  const 居る = () => page.evaluate(() => { window.見る水 ??= document.querySelector("[data-water]"); window.見る地 ??= document.querySelector(`[data-tile="${見る水.dataset.water}"]`);
+    return { 水: 見る水.getBoundingClientRect().left, 地: 見る地.getBoundingClientRect().left, 取られた: window.取られた ?? 0 }; });
+  await page.evaluate(() => addEventListener("dragstart", () => { window.取られた = (window.取られた ?? 0) + 1; }, true));
+  const 前 = await 居る();
+  await page.mouse.move(200, 250); await page.mouse.down(); await page.mouse.move(120, 230, { steps: 6 });
+  const 途中 = await 居る();
+  must(Math.abs(途中.水 - 前.水 + 80) <= 1 && Math.abs(途中.地 - 前.地 + 80) <= 1 && !途中.取られた, `80px 引いて、水と地図が一緒に動かない: ${JSON.stringify([前, 途中])}`);
+  await page.mouse.up(); await 答え待ち(page);
   合う(await 水(), "引いたあと");
   await page.emulateMedia({ colorScheme: "dark" });
   await 待つ(page, (前) => String(document.querySelector("[data-water]").getContext("2d").getImageData(40, 40, 1, 1).data) !== 前, "水が暗い色に替わる", 明[0].水の所[0]);
   合う(await 水(), "暗い画面で");
   await page.locator('#modes [data-mode="land"]').click();
-  must(!(await 水()).length, "高さの色を消しても、水の絵が残っている");
+  await 無い("高さの色を消しても");
   return `${明.length} 枚`;
 }, { setup: async (page) => { await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
 
