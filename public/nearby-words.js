@@ -101,8 +101,6 @@
     見出し: (年代, 地域) => `${年代} 年ごろの、${地域}の公式の記録`,
     読めない: "うまく読み込めませんでした",
     年: (y) => `${y}年`,
-    出典: "出典：",
-    読んだ日: (d) => `（${d} に読んだもの）`,
   };
 
   // r は era-record.js の 選ぶ。出すものが無いときは null（範囲の外・年代に入る記録が無い・年の無い写真・途中）。
@@ -113,14 +111,14 @@
     if (!r.records.length) return null;
     // 「この地点の記録ではない」「いつ陸になったかは分からない」。読み物の年表と同じ字。
     const [地点でない, 陸になった年] = g.KonjakuAnswer.RECORD_NOTE.行;
-    const s = r.area.source;
+    const s = r.area.source, 源 = g.KonjakuAnswer.RECORD_NOTE.出典;
     return {
       断り: [地点でない, 陸になった年],
       見出し: W.見出し(r.era.label, r.area.label),
       項目: r.records.map((x) => ({ 年: W.年(x.year), 文: x.text })),
       知らせ: null,
       調べ直す: null,
-      出典: { 前: W.出典, 名: s.name, url: s.url, 後: W.読んだ日(s.retrieved_at) },
+      出典: { 前: 源.前, 名: s.name, url: s.url, 後: 源.後(s.retrieved_at) },
     };
   };
 

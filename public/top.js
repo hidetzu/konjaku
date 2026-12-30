@@ -1180,8 +1180,8 @@
       + `「${esc(r.text)}」という記録があります。`;
     // 出典は消さない。どこの資料かが分からないと、確かめようがない。
     areaCite.innerHTML =
-      `出典：<a href="${esc(a.source.url)}" target="_blank" rel="noopener">`
-      + `${esc(a.source.name)}</a>`;
+      `${KonjakuAnswer.RECORD_NOTE.出典.前}<a href="${esc(a.source.url)}" target="_blank" rel="noopener">`
+      + `${esc(a.source.name)}</a>${esc(KonjakuAnswer.RECORD_NOTE.出典.後(a.source.retrieved_at))}`;
   }
 
   // ---- この場所を送る ----

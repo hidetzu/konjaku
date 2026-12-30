@@ -122,7 +122,11 @@
   color:var(--ink-2);
   display:inline-block; max-width:100%;
   min-height:var(--tap); line-height:1.5;
+  /* 箱の下の余りは、行の高さに数えない。数えると、折り返した「…に読んだもの」が離れて見える。
+     余りのぶんは、出典の段の下に取る（下の行と、押せる所が重ならない）。 */
+  margin-bottom:calc(1.5em - var(--tap));
 }
+.why__cite:not(:empty){padding-bottom:calc(var(--tap) - 1.5em)}
 /* 見出しの結び（でした）を、途中で折り返さない。 */
 .ans__end{white-space:nowrap}
 
