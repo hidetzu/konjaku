@@ -1,0 +1,15 @@
+/* 土地の高さの色と、その説明。色は theme.css の --height-*。 */
+.near-height{position:absolute; inset:0; overflow:hidden; pointer-events:none}
+.near-height[hidden]{display:none}
+.near-height__tile{position:absolute; display:block}
+
+.near-height-key{
+  width:max-content; max-width:100%; box-sizing:border-box; padding:var(--pad-sm);
+  border:1px solid var(--line-strong); border-radius:.5rem; background:var(--surface); color:var(--ink);
+}
+.near-height-key p{margin:0}
+.near-height-key__name{font-size:var(--text-xs2); font-weight:700; line-height:1.5}
+.near-height-key__scale{display:flex; align-items:center; gap:var(--gap-sub); font-size:var(--text-xs2); line-height:1.5}
+.near-height-key__scale span{white-space:nowrap}
+.near-height-key__bar{display:flex; background:var(--map-land); border:1px solid var(--line-strong); height:.75rem}
+.near-height-key__bar i{width:.5rem}

@@ -222,12 +222,12 @@ const 前の字 = {
   for (const f of ["near.js", "walk.js", "era-record.js", "nearby-words.js"])
     for (const 禁 of ["document", "fetch(", "setTimeout", "new Date", "Storage", "innerWidth"])
       if (素(f).includes(禁)) 欠け.push(`${f} が ${禁} を触っている`);
-  for (const n of ["near-list", "near-marks", "era-record"]) {
+  for (const n of ["near-list", "near-marks", "near-height", "era-record"]) {
     const js = 素(`components/${n}/${n}.js`), css = 素(`components/${n}/${n}.css`);
     for (const 禁 of ["getElementById", "document.query", "fetch(", "location", "innerHTML", "Storage", "Konjaku"])
       if (js.includes(禁)) 欠け.push(`${n}.js が ${禁} を触っている`);
-    // 部品は字を持たない。字は渡されたものだけ。
-    if ((js.match(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g) ?? []).some((x) => /[ぁ-んァ-ヶ一-龠]/.test(x.replace(/\$\{[^}]*\}/g, "")))) 欠け.push(`${n}.js が画面の字を持っている`);
+    // 部品は字を持たない。字は渡されたものだけ。土地の高さは、色と説明が離れると意味が変わるので、自分で持つ。
+    if (n !== "near-height" && (js.match(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g) ?? []).some((x) => /[ぁ-んァ-ヶ一-龠]/.test(x.replace(/\$\{[^}]*\}/g, "")))) 欠け.push(`${n}.js が画面の字を持っている`);
     // 直下の CSS にかかる決まり（色は theme.css・字の段・余白の段）を、部品にも当てる。
     if (/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(css)) 欠け.push(`${n}.css が色の値を持っている`);
     const 大きさ = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1]);
@@ -240,7 +240,7 @@ const 前の字 = {
   const 後 = createContext({ window: {} });
   runInContext(読む("near-late.js"), 後);
   const 部品 = 後.window.KonjakuNearLate.部品, 画面 = 読む("index.html");
-  for (const f of ["monument.js", "near.js", "walk.js", "nearby-words.js", "near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css"])
+  for (const f of ["monument.js", "near.js", "walk.js", "nearby-words.js", "near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
     if (部品.filter((x) => x.endsWith(`/${f}`)).length !== 1) 欠け.push(`near-late.js が ${f} を 1 回だけ読む形でない`);
   for (const x of 部品) {
     if (!existsSync(join(ROOT, "public", x))) 欠け.push(`near-late.js の ${x} が無い`);
