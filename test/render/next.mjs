@@ -381,7 +381,7 @@ CASES.push(
         };
         const 測る = (el) => 比(色(getComputedStyle(el).color), 地の色(el));
         const 答え = document.getElementById("gloss");
-        const 出典 = document.querySelector(".attrib__btn");
+        const 出典 = document.querySelector(".attrib__box");
         const 板 = getComputedStyle(document.getElementById("card")).backgroundColor;
         return { 答え: 測る(答え), 出典: 測る(出典), 板の地: 板,
                  暗い: 輝度(色(板)) < 0.2 };

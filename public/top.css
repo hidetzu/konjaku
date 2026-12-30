@@ -101,17 +101,18 @@ body{
 
    ⚠ 押せるものは 44×44 を割らない。
      β 版で、利用者役 1 名が国土地理院のリンクを押そうとして 2 回外した（2026-08-23）。
-   ⚠ 箱ぜんたいをリンクにする。押せるものが 44 の箱そのものになるので、
-     「字だけ小さくて押しにくい」が起きない。
+   押せるのは 44 の箱（.attrib__btn）で、見えるのは字の大きさの札（.attrib__box）だけ。箱まで塗ると、地名が隠れる。
    ⚠ 擬似要素で当たり判定だけを広げる手は使わない（2026-08-29 に踏んだ）。
      inline は行ごとに分かれるので、折り返すと外から高さを足しても届かない。
      負の margin ではみ出させる手も踏んだ。文字を大きくすると検索窓と重なった。 */
 .attrib{position:relative; align-self:flex-end; margin:0; max-width:100%; pointer-events:auto}
 .attrib__btn{
-  display:flex; align-items:center; min-height:var(--tap); list-style:none; cursor:pointer;
-  padding:0 var(--gap-row);
-  background:var(--surface); border:1px solid var(--line); border-radius:.5rem;
-  font-size:.6875rem; color:var(--ink-2); line-height:1.5; text-decoration:none;
+  display:flex; align-items:flex-end; justify-content:flex-end; min-width:var(--tap); min-height:var(--tap);
+  list-style:none; cursor:pointer; color:var(--ink-2);
+}
+.attrib__box{
+  padding:0 var(--gap-sub); background:var(--surface); border:1px solid var(--line); border-radius:.25rem;
+  font-size:.6875rem; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere;   /* 折るときは「（加工）」の前で */
 }
 .attrib__btn::-webkit-details-marker,.attrib__btn[hidden]{display:none}
 .attrib__btn:hover,.attrib__btn:focus-visible{color:var(--action)}
@@ -207,16 +208,18 @@ body{
   }
   .attrib{flex:none}
   /* 説明を上げると、見える地図が低くなり、真ん中の印と同じ高さに来る。印に掛けない幅で折り返す。 */
-  [data-tall="more"] .attrib{max-width:calc(50% - var(--tap) / 2)}
-  [data-tall="more"] .attrib__btn{padding:0 var(--gap-sub)}
+  [data-tall="more"] .attrib{max-width:calc(50% - .75rem)}
   .height-key{flex:none; margin:0 auto 0 0}
   .corner:has(.height-key:not(:empty)){flex-wrap:wrap-reverse; align-items:flex-start; row-gap:var(--gap-sub)}   /* 並ばないときは上の行へ */
   .height-key:empty,[data-tall="more"] .height-key{display:none}
   [data-tall="map"] .panel{display:none}
 }
+/* 板を上げると「ここ」の札が検索欄の裏に入る高さでは、欄をしまう。印と地図の見える所を残す。 */
+@media (max-width:699.98px) and (max-height:39.99rem){
+  [data-tall="more"] #bar:not(:focus-within){visibility:hidden}
+}
 /* 背の低い画面（横向き・字を大きくした端末）。 */
 @media (max-width:699.98px) and (max-height:34.99rem){
-  [data-tall="more"] #bar:not(:focus-within){visibility:hidden}   /* 印と地図の見える所を残す */
   /* 印と「ここ」の札が入る高さ（--room）を、いつも残す。保存したあとの 1 行が出ているときは、答えの段を優先する。 */
   .stack{--room:3.5rem}
   .stack:has(.did:not(:empty)){--room:0rem}
