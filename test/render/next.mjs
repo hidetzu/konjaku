@@ -5949,10 +5949,15 @@ CASES.push({
     must(送り > 10, `カードの中が送れない（${送り}px）`);
 
     const 前 = await 印の下(page), 答 = await 答えの場所(page);
-    await 指.送る("touchStart", [[150, 120]]);
-    await 指.送る("touchStart", [[150, 120], [180, 120]]);
+    // 2 本の指は、初めから 140px 離す。ブラウザは、指が約 125px 離れるまで、つまんだと数えない。
+    //   30px から 150px へ開いていたときは、数えられるのが終わりの 2 回だけで、それが 1 回にまとまると、ちょうど 1.2 倍で落ちた。
+    const つまむ = (i) => [[90 - i * 6, 90], [230 + i * 6, 90]];
+    must(await page.evaluate((点) => 点.every(([x, y]) => document.elementFromPoint(x, y)?.closest("#map")), つまむ(0)),
+      "指を置く所が、地図の上でない（この検査が何も見ていない）");
+    await 指.送る("touchStart", [つまむ(0)[0]]);
+    await 指.送る("touchStart", つまむ(0));
     for (let i = 1; i <= 12; i++) {
-      await 指.送る("touchMove", [[150 - i * 5, 120], [180 + i * 5, 120]]);
+      await 指.送る("touchMove", つまむ(i));
       await page.waitForTimeout(16);
     }
     await 指.送る("touchEnd", []);
