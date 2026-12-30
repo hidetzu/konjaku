@@ -5080,7 +5080,7 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
       const 内 = (e) => { const c = getComputedStyle(e), q = 箱(e); return [q.left + parseFloat(c.paddingLeft), q.right - parseFloat(c.paddingRight)]; };
       // 一覧と読み物が並ぶときは、左は一覧の左、右は読み物の右。左に目次があるときは、左は目次の左
       const 左器 = 見える("main,#doc,#bar"), 右器 = 見える(".reader__doc") ?? 左器, 地 = 箱(document.querySelector(".brand"));
-      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [内(見える(".toc") ?? 左器)[0], 内(右器)[1]],
+      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [内(見える(".about--toc .toc") ?? 左器)[0], 内(右器)[1]],
         地: 地.left === 0 && 地.width === document.documentElement.clientWidth };
     });
     const 出 = [];
@@ -7709,10 +7709,10 @@ CASES.push({
 // 読み物の、押すと開く所と目次（2026-12-30。Owner が形を決めた）。
 //   /about は見出しだけを並べ、押すと開く。/terms の目次は、狭い幅は押すと開き、広い幅は左に出したままにする。
 const 畳みを見る = (page) => page.evaluate(() => {
-  const 目次 = document.querySelector(".toc"), q = 目次?.getBoundingClientRect(), 柱 = document.querySelector(".about").getBoundingClientRect();
+  const 目次 = document.querySelector(".toc"), q = 目次?.getBoundingClientRect(), 本文 = document.querySelector(".about__sec").getBoundingClientRect();
   return { 節: [...document.querySelectorAll(".about__sec > .fold")].map((d) => d.open ? "開" : "閉").join(""),
     目次: !!目次?.checkVisibility(), 目次が開く: !!目次?.querySelector("details").open,
-    重なる: !!目次?.checkVisibility() && getComputedStyle(目次).position === "fixed" && (q.right > 柱.left + 12 || q.left < 0),
+    重なる: !!目次?.checkVisibility() && getComputedStyle(目次).position === "fixed" && (q.right > 本文.left || q.left < 0),
     低い: [...document.querySelectorAll(".fold__s,.toc__a,.entry__cta")].filter((e) => e.checkVisibility() && getComputedStyle(e).pointerEvents !== "none" && (e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().height < parseFloat(getComputedStyle(e).fontSize) * 1.6)).map((e) => e.textContent.trim()),
     横: document.documentElement.scrollWidth - innerWidth };
 });
