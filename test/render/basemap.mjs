@@ -310,6 +310,18 @@ export const CASES = [
     return `${r.全部} 画素に、むらが無い`;
   }),
 
+  件("成り立ちの凡例: 出す種類の数は、CSS が決めた数に従う", (page) => 帯で塗る(page, () => 八つ), async (page) => {
+    const readLegend = () => page.evaluate(() => ({ kinds: [...document.querySelectorAll("#legend li:not(.legend__more) span:not(.here__mark)")].flatMap((e) => e.textContent.split("、")).length, more: document.querySelector(".legend__more")?.textContent ?? "" }));
+    const redraw = async () => { await 写真をやめる(page); await 成り立ちへ(page); await 待つ(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態"); };
+    await 描けた(page); await redraw();
+    const usual = await readLegend();
+    must(usual.kinds === 6, `広い幅の凡例が 6 種でない: ${JSON.stringify(usual)}`);
+    // CSS の数だけを替える。スクリプトが数を自分で持っていれば、ついてこない
+    await page.addStyleTag({ content: '#app #legend::before{content:"4" !important}' }); await redraw();
+    const fewer = await readLegend();
+    must(fewer.kinds === 4 && fewer.more !== usual.more, `CSS の数を 4 にしても、凡例が変わらない: ${JSON.stringify(fewer)}`);
+    return `${usual.kinds} 種（${usual.more}）→ ${fewer.kinds} 種（${fewer.more}）`;
+  }, "自前", 広い),
   件("成り立ちの一覧: 開いたまま動かすと、区分も「白い所は」も新しい場所のものになる",
     // 初めに見えている右端のタイルより東だけ、旧水部と、塗らない帯がある
     (page) => 帯で塗る(page, (x, z) => (z === 16 && x > 右端のタイル ? ["10904", null] : 八つ)),
