@@ -17,6 +17,12 @@
 	// 静的アセットに一致するリクエストでは起動しないので、ページの表示は素の配信のまま
 	// （/t と /api/handoff* を叩いたときだけ動く）。
 	"main": "worker.js",
+	// 1 時間に 1 回、期限の切れた預かりものを消す（worker.js の scheduled）。
+	// ⚠ やめるときは、行を消さずに "crons": [] にして出す。行を消しただけでは、本番の cron は残る
+	//   （https://developers.cloudflare.com/workers/configuration/cron-triggers/ 2026-12-30 に確認）。
+	"triggers": {
+		"crons": ["0 * * * *"]
+	},
 	// 計測の貯め先。Workers Logs は保持3日しかなく、4日空けたらその期間の数字が
 	// 永久に消える（＝様子見が成立しない）ので D1 に貯める。保持は無期限。
 	// 無料枠は 書き込み10万行/日・読み500万行/日・容量5GB。
