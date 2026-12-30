@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -1406,18 +1406,20 @@ CASES.push({
 });
 
 // 狭い幅には「なぜそう言える？」が無い。読めなかったことと、明治期の地図に色が無いことは、答えの下で言う。
-for (const [名, ll, 手, 理由] of [
+for (const [名, ll, 手, 理由, isStuck] of [
   ["明治期の地図に色が無い", "ll=35.6717,139.7965", null, "noClass"],
   ["明治期の地図を読めない", TOYOSU, (r) => r.abort(), "unreachable"],
-  ["明治期の地図が、いつまでも来ない", TOYOSU, () => {}, "unreachable"],
+  ["明治期の地図が、いつまでも来ない", TOYOSU, () => {}, "unreachable", true],
 ]) CASES.push({
   name: `スマホの地図は、根拠の表を出さず、答えの下で言う（${名}）`,
   path: `/?${ll}`, origin: NEXT_BASE, viewport: SP,
   async setup(page) {
     page.記録 = 0; page.on("request", (q) => { if (/area-record\.json/.test(q.url())) page.記録++; });
+    if (isStuck) await holdTimeouts(page);
     if (手) await page.route("**://cyberjapandata.gsi.go.jp/xyz/swale/**", 手);
   },
   async check(page) {
+    if (isStuck) await expireTimeouts(page, (url) => url.includes("/xyz/swale/"), 8000);   // 決めた上限は 8 秒
     await waitAnswer(page); await ひらく(page);
     const 要る = await page.evaluate((k) => KonjakuAnswer.meijiNone(k, KonjakuAnswer.SOURCE.meiji), 理由);
     await 待つ(page, () => document.getElementById("glossNote").checkVisibility(), "答えの下の断り");
@@ -6600,8 +6602,12 @@ CASES.push({
     const 押した後 = await 印の下(page);
     must(Math.hypot(押した後.px - 押す前.px, 押した後.py - 押す前.py) < 1, "部品を 1 本の指で押しただけで、地点が動いた");
 
+    // 離したあと、遅れて動くことがある。1 回ごとに待つ代わりに、次の回の始まりで、前の回から動いていないのを見る
+    let last = null;
+    const checkLateMove = (now) => { if (last && Math.hypot(now.px - last.px, now.py - last.py) >= 1) 動いた.push(`${last.言い方}のあと、遅れて`); };
     for (const [名, sel] of [["地図", "#map"], ["右上の部品", "#corner .attrib"], ["答えの板", "#card"], ["下の帯", '#modes [data-mode="land"]'], ["検索欄", "#q"], ["散歩道の番号", ".near-mark"]]) {
       if (sel === ".near-mark") {
+        await page.waitForTimeout(150); checkLateMove(await 印の下(page)); last = null;
         await page.goto(`${NEXT_BASE}/?ll=35.672062,139.799647`); await waitAnswer(page); await waitEras(page);
         await page.locator('#modes [data-mode="near"]').click();
         await 待つ(page, () => [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility()), "散歩道の番号");
@@ -6610,6 +6616,7 @@ CASES.push({
         const 言い方 = `${名}（${先}が先、${つまむ ? "つまむ" : "触れるだけ"}、${離す + 1} 本目から離す）`;
         const 地図の指 = 先 === "地図" ? 0 : 1, 残り = 1 - 離す;
         const 初め = await 答えが追いつく(page), 答 = await 答えの場所(page);
+        checkLateMove(初め);
         // 部品のいちばん上に出ている 1 点と、そこから離れる向きへ引ける地図の 1 点。板の高さが変わるので、毎回決める
         const 点 = await page.evaluate((sel) => {
           // まわりも地図の所だけ。ブラウザは、指の当たりを近くのボタンへ寄せる
@@ -6635,22 +6642,23 @@ CASES.push({
         await 指.送る("touchStart", [置く(0)[0]]); await 指.送る("touchStart", 置く(0));
         must(await page.evaluate(([sel, 地]) => { やめる.abort(); return 当たり.length === 2 && 当たり[1 - 地].closest(sel) && 当たり[地].closest("#map") && !当たり[地].closest("button"); }, [sel, 地図の指]),
           `${言い方}: 指が、地図と部品に 1 本ずつ乗っていない（この検査が何も見ていない）`);
-        if (つまむ) for (let i = 1; i <= 10; i++) { await 指.送る("touchMove", 置く(i)); await page.waitForTimeout(16); }
+        if (つまむ) for (const i of [2, 5, 8, 10]) await 指.送る("touchMove", 置く(i));   // 画面が受け終わるまで返らない
         const 終 = 置く(つまむ ? 10 : 0);
         await 指.送る("touchEnd", [[...終[離す], 離す]]);
         // つまんだあと、残った 1 本で続けて引く
-        if (つまむ) for (let i = 1; i <= 6; i++) { await 指.送る("touchMove", [[終[残り][0] + (終[残り][0] > 195 ? -i : i) * 10, 終[残り][1], 残り]]); await page.waitForTimeout(16); }
-        await 指.送る("touchEnd", []); await page.waitForTimeout(150);
+        if (つまむ) for (const i of [2, 4, 6]) await 指.送る("touchMove", [[終[残り][0] + (終[残り][0] > 195 ? -i : i) * 10, 終[残り][1], 残り]]);
+        await 指.送る("touchEnd", []); await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
         const 倍 = await page.evaluate(() => visualViewport.scale);
         if (つまむ) must(倍 > 1.2, `${言い方}: つまんでも画面が大きくならない（${倍} 倍）`);
         const 後 = await 印の下(page), 答後 = await 答えの場所(page), ずれ = Math.hypot(後.px - 初め.px, 後.py - 初め.py);
         if (ずれ >= 1 || !同じ所(答, 答後)) 動いた.push(`${言い方}で ${ずれ.toFixed(0)}px`);
-        見た.push(倍.toFixed(1));
+        見た.push(倍.toFixed(1)); last = { ...後, 言い方 };
         // 広がったままだと、次に指を置く所がずれる
         await 倍率.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
         await 待つ(page, () => visualViewport.scale === 1, "倍率が戻る");
       }
     }
+    await page.waitForTimeout(150); checkLateMove(await 印の下(page));
     must(!動いた.length, `2 本の指で触れただけで、地点が動いた: ${動いた.join(" ／ ")}`);
     return `${見た.length} 通り、倍率 ${見た.join(" ")}`;
   },

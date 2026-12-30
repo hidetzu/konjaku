@@ -132,4 +132,44 @@ export const stubMapPictures = async (page) => {
   for (const id of BASEMAP_IDS) await page.route(eraRoute(id), pic);
 };
 
+// 決まった秒を、本当に待たずに過ごす。画面の時計を ms だけ進めると、そのあいだに動くはずの物（setTimeout など）が全部動く。
+//   「出ないこと」を見る所で使う。待つ長さは変わらない。頼んだものの返事は時計では進まないので、全部返るまで待つ。
+//   AbortSignal.timeout は、画面の時計では進まない。
+//   使う検査は、setup で watchTime を呼んでおく。
+const watchFlying = (page) => {
+  const flying = page.flying = new Set();
+  page.on("request", (r) => flying.add(r));
+  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => flying.delete(r));
+};
+export const watchTime = async (page) => { watchFlying(page); await page.clock.install(); };
+export const passTime = async (page, ms) => {
+  await page.clock.runFor(ms);
+  // 返事を受けて次を頼むことがあるので、続けて 3 回、何も飛んでいないのを見る。止めてある返事は、いつまでも残るので 2 秒まで
+  for (let i = 0, quiet = 0; i < 100 && quiet < 3; i++) {
+    await new Promise((f) => setTimeout(f, 20));
+    quiet = page.flying.size ? 0 : quiet + 1;
+  }
+};
+
+// 待つ上限（AbortSignal.timeout）を、本当に待たずに過ぎさせる。
+//   setup で holdTimeouts を呼んでおき、返事を止めた要求（isStuck が真の URL）だけが残ったら、上限の合図を鳴らす。
+//   ほかの返事は、遅くても切らない。画面が、決めた秒（ms）と違う上限を渡していれば、鳴らないので、検査が落ちる。
+export const holdTimeouts = async (page) => {
+  watchFlying(page);
+  await page.addInitScript(() => {
+    const timers = [];
+    AbortSignal.timeout = (ms) => { const c = new AbortController(); timers.push({ ms, c }); return c.signal; };
+    window.expireTimeouts = (ms) => { for (const t of timers) if (t.ms === ms) t.c.abort(new DOMException("signal timed out", "TimeoutError")); };
+  });
+};
+export const expireTimeouts = async (page, isStuck, ms) => {
+  const stuck = () => page.flying.size && [...page.flying].every((r) => isStuck(r.url()));
+  for (let i = 0, quiet = 0; quiet < 3; i++) {
+    must(i < 1000, "止めた返事だけが残るのを 20 秒待っても、そうならない");
+    await new Promise((f) => setTimeout(f, 20));
+    quiet = stuck() ? quiet + 1 : 0;
+  }
+  await page.evaluate((ms) => window.expireTimeouts(ms), ms);
+};
+
 export function must(cond, msg) { if (!cond) throw new Error(msg); }
