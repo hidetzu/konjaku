@@ -37,13 +37,50 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   一行: document.getElementById("say").checkVisibility() ? document.getElementById("say").textContent : "", 見: document.getElementById("app").dataset.mode,
   番: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).length, 状: [...document.querySelectorAll(".near-list__status")].map((e) => e.textContent), 口: document.querySelectorAll(".near-list__retry").length }));
 
+const nothingNear = "この近くに、災害の碑も土地の境目もありません";
+// 山のまわりの地形分類 9 枚は、本物でも 404。返事の速さに頼らないよう、ここで返す
+const emptyMountain = (page) => page.route(/\/experimental_landformclassification1\/16\/5879[0-2]\/2396[7-9]\.geojson/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));
+// 「近く」の押し、見かたの変わり、境目の答えの届きを、起きた順に控える。境目の答えは変えない（差し替えるなら、これより先に）
+const watchNear = (page) => page.evaluate(() => {
+  const app = document.getElementById("app"), ask = Konjaku.border;
+  window.nearTrail = [];
+  new MutationObserver((list) => list.forEach((m, i) => {
+    const to = list[i + 1]?.oldValue ?? app.dataset.mode;
+    if (m.oldValue !== to) nearTrail.push(`${m.oldValue}→${to}`);
+  })).observe(app, { attributes: true, attributeOldValue: true, attributeFilter: ["data-mode"] });
+  addEventListener("pointerup", (e) => { if (e.target.closest('#modes [data-mode="near"]')) nearTrail.push("押す"); }, true);
+  Konjaku.border = async (lon, lat) => {
+    const here = window.borderHere = { lat, state: "" };
+    let v = null;
+    try { v = await ask(lon, lat); return v; } finally { here.state = v?.ok ? "在る" : v?.state === "absent" && !v.evidence.unread ? "無い" : "読めない"; nearTrail.push(`境目が${here.state}`); }
+  };
+});
+// 落ちたときに、押す前に「地図」へ戻っていたのか、押して替わったあとに戻ったのかを言う
+const nearTrail = async (page) => {
+  const t = await page.evaluate(() => nearTrail), press = t.lastIndexOf("押す"), back = t.lastIndexOf("near→map");
+  return `${press < 0 ? "押していない" : back < 0 ? "「地図」へ戻っていない" : back < press ? "押す前に「地図」へ戻っていた" : "押して替わったあと「地図」へ戻った"}（${t.join("、")}）`;
+};
+
 足す("地図をどこへ動かしても、このサイトへ頼むものは同じで、碑の束と散歩道は 1 回ずつ", null, async (page, reqs) => {
   await 答え待ち(page); await passTime(page, 2500);
   const 初め = 自分の(reqs);
   must(初め.filter((p) => p === 束).length === 1 && 初め.filter((p) => p === 道).length === 1, `「近く」を押す前に、束と散歩道を 1 回ずつ読んでいない: ${初め.filter((p) => p.startsWith("/data/"))}`);
+  await watchNear(page);
   for (const 名 of ["富岡", "金沢", "帯広", "山"]) {
+    await page.evaluate(() => { nearTrail.length = 0; });
     await 動かす(page, 名);
-    if (await page.locator('#modes [data-mode="near"]').isVisible()) { await 近くへ(page); await passTime(page, 500); must((await 見る(page)).見 === "near", `${名}で「近く」を押しても、替わらない（この検査が何も見ていない）`); }
+    if (名 !== "山") {
+      must((await 席(page)).includes("near"), `${名}で、「近く」の席が無い: ${await nearTrail(page)}`);
+      await 近くへ(page); await passTime(page, 500);
+      must((await 見る(page)).見 === "near", `${名}で「近く」を押しても、替わらない（この検査が何も見ていない）: ${await nearTrail(page)}`);
+    } else {
+      // 山には何も無い。早く分かれば席が外れ、ほかの答えが 2 秒より遅ければ残る。残った席の押しは、下の 2 件で見る
+      await 待つ(page, (la) => Math.abs(borderHere.lat - la) < .0001 && borderHere.state, "山の境目の答えが届く", 所.山[0]);
+      await passTime(page, 2400);
+      const r = await 見る(page), seat = (await 席(page)).includes("near");
+      must(await page.evaluate(() => borderHere.state) === "無い", `山の境目が「無い」にならない（この検査が何も見ていない）: ${await nearTrail(page)}`);
+      must(r.見 === "map" && r.一行 === nothingNear, `何も無い山で、「地図」へ戻らないか、無いと言わない: ${await nearTrail(page)} ${JSON.stringify(r)}・席は${seat ? "残る" : "外れる"}`);
+    }
     await passTime(page, 1200);
     const 後 = 自分の(reqs).slice(初め.length);
     must(!後.length, `${名}へ動かしたら、このサイトへ頼んだ: ${後}`);
@@ -51,7 +88,39 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   const 全 = 自分の(reqs);
   must(!全.some((p) => /\d+\/\d+\.json|tiles\.json|[?&]ll=/.test(p)), `地方の番号か座標が、このサイトへの要求に出ている: ${全}`);
   return `4 か所へ動かして、増えた要求 0（初めに ${初め.length}）`;
-}, { setup: watchTime });
+}, { setup: async (page) => { await watchTime(page); await emptyMountain(page); } });
+
+// 境目の答えを止めておき、無いと分かる時を、押しの前と後に決めて作る
+for (const before of [true, false])
+  足す(`何も無いと分かるのが、${before ? "押す前（席が決まったあと）" : "押したすぐあと"}でも、「地図」へ戻って「ありません」と言い、前の印も一覧も高さの色も残らない`, "金沢", async (page) => {
+    const left = async () => ({ 高さ: await 高さを見る(page), ...await page.evaluate(() => ({ 印: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).length, 行: document.querySelectorAll("#nearList li").length })) });
+    const back = async (when) => {
+      const r = await 見る(page), l = await left();
+      must(r.見 === "map" && r.一行 === nothingNear, `${when}、「地図」へ戻らないか、無いと言わない: ${await nearTrail(page)} ${JSON.stringify(r)}`);
+      must(!l.印 && !l.行 && !l.高さ.色 && !l.高さ.説明 && l.高さ.出典 === "ふつう" && !r.札, `${when}、前の印か一覧か高さの色が残っている: ${await nearTrail(page)} ${JSON.stringify([l, r.札])}`);
+    };
+    await 答え待ち(page); await 近くへ(page); await 色が(page, "ok");
+    await 待つ(page, () => document.querySelector("#nearList li"), "金沢の一覧が出る");   // 境目の答えが届くまで、行は出ない
+    const had = await left();
+    must(had.印 && had.行 && had.高さ.色 && had.高さ.説明, `金沢で、印・一覧・高さの色が出ていない（この検査が何も見ていない）: ${JSON.stringify(had)}`);
+    if (!before) await page.locator('#modes [data-mode="map"]').click();
+    await page.evaluate(() => { Konjaku.border = () => new Promise((ok) => { window.sendNone = () => ok({ ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } }); }); });
+    await watchNear(page);
+    await moveTo(page, "豊洲"); await passTime(page, before ? 2400 : 320);
+    if (!before) await 近くへ(page);
+    const wait = await 見る(page);
+    must(wait.見 === "near" && wait.頭 === "この場所を調べています", `境目を待つあいだの形が違う（この検査が何も見ていない）: ${await nearTrail(page)} ${JSON.stringify(wait)}`);
+    await page.evaluate(() => sendNone());
+    await 待つ(page, () => document.getElementById("app").dataset.mode === "map", "無いと分かったら、「地図」へ戻る").catch(async (e) => { throw new Error(`${e.message}: ${await nearTrail(page)}`); });
+    await passTime(page, 500); await back("無いと分かったとき");
+    if (before) {
+      must((await 席(page)).includes("near"), "席が決まったあとなのに、「近く」の席が動いた");
+      await 近くへ(page); await passTime(page, 500); await back("残った席を押したとき");
+    }
+    const t = await nearTrail(page);
+    must(t.startsWith(before ? "押す前に" : "押して替わったあと"), `作りたかった順になっていない（この検査が何も見ていない）: ${t}`);
+    return t;
+  }, { setup: async (page) => { await watchTime(page); await 標高を返す(page); } });
 
 足す("碑の束は、最初の答えより先に頼まない。答えが読めない場所でも、同じように頼む", null, async (page, reqs) => {
   for (let i = 0; i < 50 && !page.待ち.length; i++) await page.waitForTimeout(100);
