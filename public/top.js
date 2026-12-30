@@ -307,7 +307,7 @@
   face.dataset.layer = "paint";
   // 画素は手元に置く。GPU に積むと、引いて止めたあとに 1 秒前後止まることがあった（GPU を CPU で真似た Chromium で実測）
   face.getContext("2d", { willReadFrequently: true });
-  face.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:.42;pointer-events:none";
+  face.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:var(--paint-tone);pointer-events:none";
   map.appendChild(face);
   map.appendChild(下地.字);
   // ⚠ **タイルは `verify.js` の口から借りる**（hidetzu/konjaku#494）。
@@ -547,7 +547,7 @@
   const 色ごと = (名たち) => {
     const 組 = new Map(), ここ = ここの区分();
     for (const nm of 名たち) 組.set(色(nm), [...(組.get(色(nm)) ?? []), nm]);
-    return [...組].map(([c, 名]) => `<li class="${名.includes(ここ) ? "here" : ""}"><i style="background:${c}"></i><span>`
+    return [...組].map(([c, 名]) => `<li class="${名.includes(ここ) ? "here" : ""}"><i style="--paint:${c}"></i><span>`
       + 名.map((nm) => (nm === ここ ? `<b>${esc(nm)}<span class="here__mark">（ここ）</span></b>` : esc(nm))).join("、") + "</span></li>").join("");
   };
   function drawLegend() {
