@@ -31,6 +31,13 @@ import { ROOT, ok, bad, head, src, TOP, pageSrc, htmlFiles, jsFiles } from "./li
 
 // ---------- 1. スクリプトの構文 ----------
 head("1. スクリプトの構文");
+{ // 2 つの枝を合わせると、離れた行で二重に残ることがある。画面は動くので、読むだけでは気づかない
+  const 二重 = htmlFiles.flatMap((f) => {
+    const 全 = [...src[f].replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+    return [...new Set(全.filter((s, i) => 全.indexOf(s) !== i))].map((s) => `${f} の ${s}`);
+  });
+  二重.length ? bad(`同じスクリプトを 2 回読んでいる: ${二重.join("、")}`) : ok("同じスクリプトを 2 回読んでいる画面は無い");
+}
 for (const f of htmlFiles) {
   const blocks = [...src[f].matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)];
   let bads = 0;
