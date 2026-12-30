@@ -19,7 +19,7 @@
 
 import { readFile } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -623,6 +623,9 @@ async function 書いてある件数() {
     { encoding: "utf8" }).trim().split(/\s+/).pop());
   const bad3 = [];
   let seen = 0;
+  // 知らない引数や、中身の無い引数では、止まる（--count を添えるので、止まらなくても画面は流れない）
+  for (const 引数 of ["--help", "--only", "--only="])
+    if (spawnSync(process.execPath, [runner, "--count", 引数]).status !== 1) bad3.push(`${引数} で止まらない`);
   // ⚠ **2026-09-01: β の suite を落とした**（`docs/adr/0080`）。⚠ 残るのは v0.1.0 だけ。
   for (const [suite, group] of [["next", "core"], ["next", "search"]]) {
     const whole = count([`--suite=${suite}`, `--group=${group}`]);

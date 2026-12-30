@@ -50,6 +50,8 @@ const 出たら = (page, fn, arg = null) => page.waitForFunction(fn, arg, { time
 // 画面の外の数え（届いた返事、飛んだ計測）が 数 に届くまで
 const 数まで = async (page, 読む, 数) => { for (let i = 0; i < 200 && 読む() < 数; i++) await page.waitForTimeout(50); };
 const 町名が入る = (page) => 出たら(page, () => JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]")[0]?.name);
+// 境目と碑の返事が両方そろうと、碑の 1 行（無い・読めない・断りのどれか）が必ず出る
+const まわりがそろう = (page) => 出たら(page, () => document.getElementById("monLead").textContent.trim() || document.getElementById("farNote").textContent.trim());
 const 深掘りがそろう = (page) => 出たら(page, () => !document.getElementById("readSec").hidden);
 
 const waitAnswer = (page) => 待つ(page,
@@ -604,9 +606,9 @@ CASES.push(
 // ⚠ **掟 §1 そのもの**: ⚠ **取得できなかった ≠ 存在しなかった。**
 //   ⚠ **実際に踏んでいる**（2026-08-29。⚠ 周辺の資料を読めなくしても、
 //   ⚠ 画面は資料が無い場所とまったく同じだった）。
-for (const [名, path, 塞ぐ, sel, ms, 言う] of [
-  ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", 3000, /^災害の碑を、うまく読み込めませんでした$/],
-  ["地域の記録", `/deep?${TOYOSU}`, "**/data/area-record.json", "#yearsMiss", 3000, /^地域の記録を、うまく読み込めませんでした$/],
+for (const [名, path, 塞ぐ, sel, 言う] of [
+  ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", /^災害の碑を、うまく読み込めませんでした$/],
+  ["地域の記録", `/deep?${TOYOSU}`, "**/data/area-record.json", "#yearsMiss", /^地域の記録を、うまく読み込めませんでした$/],
 ]) {
   CASES.push({
     name: `${名}を読めないとき、⚠ 「無い」と言わない`,
@@ -619,7 +621,7 @@ for (const [名, path, 塞ぐ, sel, ms, 言う] of [
         return e && !e.hidden && e.innerText.trim();
       }, sel, { timeout: 30000 })
         .catch(() => { throw new Error(`${sel} の字が出ないまま 30 秒たった`); });
-      await page.waitForTimeout(ms);
+      await 深掘りがそろう(page);   // ほかの節が出そろっても、字が替わらないこと
       const 字 = await page.evaluate((s) => document.querySelector(s).innerText.trim(), sel);
       must(/読み込めませんでした/.test(字), `読めなかったことを言っていない: ${字.slice(0, 80)}`);
       must(言う.test(字), `読めなかったことの言い方が違う: ${字.slice(0, 80)}`);
@@ -1513,7 +1515,7 @@ CASES.push(
     async check(page) {
       await 待つ(page,
         () => (document.getElementById("gloss").textContent ?? "").trim().length > 2, "答え");
-      await page.waitForTimeout(1500);
+      await 出たら(page, () => document.querySelectorAll("#whySec .why__from").length >= 2);
       const r = await page.evaluate(() => ({
         場所: document.getElementById("place").textContent.trim(),
         答え: document.getElementById("gloss").textContent.trim(),
@@ -1706,7 +1708,8 @@ CASES.push(
     async check(page) {
       await 待つ(page,
         () => (document.getElementById("gloss").textContent ?? "").trim().length > 2, "答え");
-      await page.waitForTimeout(4000);
+      await 出たら(page, () => !document.getElementById("aroundMiss").hidden);
+      await まわりがそろう(page); await 深掘りがそろう(page);
       const r = await page.evaluate(() => ({
         節: document.getElementById("nearSec").hidden,
         一帯: document.getElementById("aroundMiss").hidden
@@ -1873,7 +1876,8 @@ CASES.push({
   path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await 待つ(page, () => document.querySelectorAll(".frame").length > 0, "並べた絵");
-    await page.waitForTimeout(2000);
+    await 深掘りがそろう(page);
+    await 出たら(page, () => document.querySelectorAll(".photo__era").length >= 5 && document.querySelectorAll(".frame__win img").length >= 2);
     const r = await page.evaluate(() => ({
       節: [...document.querySelectorAll(".sec")].filter((e) => !e.hidden)
         .map((e) => e.querySelector("h2").textContent.trim()),
@@ -5820,7 +5824,8 @@ CASES.push({
     await ひらく(page);
     await 待つ(page, () => !document.getElementById("save").hidden, "保存");
     await page.locator("#save").click();
-    await page.waitForTimeout(2500);
+    await 数まで(page, () => 送った.filter((b) => b?.event_type === "save_place").length, 1);
+    await page.waitForTimeout(300);
     must(送った.length > 0, "計測が 1 本も飛んでいない（⚠ この検査が何も見ていない）");
     must(送った.every((b) => b !== null), "読めない本文を送っている");
 
@@ -6467,7 +6472,7 @@ CASES.push({
     await 見る("検索", "search", { lat: 35.6580, lon: 139.7016 });
 
     await page.evaluate(() => document.getElementById("deepLink").click());
-    await page.waitForURL(/\/deep/); await page.waitForTimeout(6000);
+    await page.waitForURL(/\/deep/); await 画面がそろう(page, "/deep");
     const 深 = await page.evaluate(() => Object.keys(sessionStorage));
     must(深.every((k) => k === "konjaku-place-v1" || /^konjaku:land:/.test(k)),
       `深掘りが、決めた 2 種類のほかを置いている: ${深.join(" ")}`);
@@ -6885,7 +6890,9 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
           }));
         },
         async check(page) {
-          await page.waitForTimeout(5000);
+          await まわりがそろう(page);
+          await 数まで(page, () => 送った2.filter((b) => b?.event_type === "border_judged").length, 1);
+          await page.waitForTimeout(300);   // 2 本めが飛ばないこと
           const s = await page.evaluate(() => !/境目/.test(document.getElementById("nearSec").innerText));
           must(s, "境目の話が出ている（⚠ 出せないはずの形で突いている）");
           const 該当 = 送った2.filter((b) => b && b.event_type === "border_judged");
@@ -6946,7 +6953,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
       async check(page) {
         // ⚠ **判定が出ていること。**⚠ **ここが出ないなら、⚠ この検査は境目を見ていない。**
         await 待つ(page, () => { const t = (document.getElementById("gloss")?.textContent ?? "").trim(); return t.length > 2 && !t.endsWith("調べています"); }, "判定");
-        await page.waitForTimeout(2500);
+        await まわりがそろう(page);
         const r = await page.evaluate(() => ({
           判定: (document.getElementById("gloss")?.textContent ?? "").trim(),
           区分: (document.getElementById("term")?.textContent ?? "").trim(),
@@ -6963,35 +6970,41 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
         return `判定は出る（${r.区分}）／ 節は出ない（⚠ 出せない理由も書かない）`;
       },
     });
-  }
 
-  // ⚠ **地形分類そのものが無い土地**（⚠ 山間・離島。⚠ 実測 24 地点中 7 地点）。
-  //   ⚠ **ここでは `/deep` が判定の前で止まる。**⚠ **境目の分岐までは届かない。**
-  //   ⚠ **だから、⚠ この 2 件が見ているのは「節が出ていないこと」だけ**（⚠ 上のほうが本体）。
-  for (const [名, 応答] of [
-    ["この資料の対象範囲の外", { status: 404, body: "" }],
-    ["読み込めなかった", { status: 500, body: "" }],
-  ]) {
-    CASES.push({
-      name: `土地の境目が${名}とき、⚠ 境目を出さない`,
-      path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
-      async setup(page) {
-        await page.route(
-          (u) => u.hostname === "maps.gsi.go.jp" && /landformclassification1/.test(u.pathname),
-          (r) => r.fulfill({ status: 応答.status, contentType: "application/json", body: 応答.body }));
-      },
-      async check(page) {
-        await page.waitForTimeout(4000);
-        const r = await page.evaluate(() => ({
-          出ている: /境目/.test(document.getElementById("nearSec").innerText),
-          全部の字: document.body.innerText,
-        }));
-        must(!r.出ている, "出せないのに、⚠ 節が出ている");
-        for (const 悪 of ["境目はありません", "変わる場所はありません", "見つかりませんでした"])
-          must(!r.全部の字.includes(悪), `「${悪}」と書いている`);
-        return "節を出さない（⚠ 出せない理由も書かない）";
-      },
-    });
+    // 足元の 1 枚は読めて、まわりの 8 枚が無い・読めないとき。足元まで止めると、読み物は境目を調べる前に終わる。
+    for (const [名, status] of [["この資料の対象範囲の外", 404], ["読み込めなかった", 500]]) {
+      CASES.push({
+        name: `土地の境目が${名}とき、⚠ 境目を出さない`,
+        path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+        async setup(page) {
+          const [lat, lon] = KASUKABE.replace("ll=", "").split(",").map(Number), r = lat * Math.PI / 180;
+          const 足元 = `/16/${Math.floor((lon + 180) / 360 * 2 ** 16)}/${Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * 2 ** 16)}.geojson`;
+          page.まわり = new Set();
+          await page.route((u) => u.hostname === "maps.gsi.go.jp" && /landformclassification1/.test(u.pathname), (r) => {
+            const 道 = new URL(r.request().url()).pathname;
+            if (!道.endsWith(足元)) { page.まわり.add(道); return r.fulfill({ status, contentType: "application/json", body: "" }); }
+            return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ type: "FeatureCollection",
+              features: [{ type: "Feature", properties: { code: 一色("氾濫平野・海岸平野") }, geometry: { type: "Polygon",
+                coordinates: [[[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]]] } }] }) });
+          });
+        },
+        async check(page) {
+          await まわりがそろう(page);
+          const r = await page.evaluate(() => { const 断り = document.getElementById("borderNote"); return {
+            区分: document.getElementById("term").textContent.trim(), 節: document.getElementById("nearSec").checkVisibility(),
+            断り: 断り.checkVisibility() ? 断り.textContent.trim() : "", 読めない: KonjakuAnswer.BORDER.読めない,
+            並び: document.getElementById("nearItems").innerText, 全部の字: document.body.innerText }; });
+          must(r.区分.includes("氾濫平野・海岸平野") && r.節 && page.まわり.size === 8,
+            `足元が読めて、まわりの 8 枚が読めない形になっていない（この検査が何も見ていない）: ${page.まわり.size} 枚・${r.区分}`);
+          must(!/境目/.test(r.並び), `出せないのに、境目を並べている: ${r.並び}`);
+          // 読めなかったときは、そう言う。資料の外なら、黙る
+          must(r.断り === (status === 500 ? r.読めない : ""), `境目の言い方が違う: 「${r.断り}」`);
+          for (const 悪 of ["境目はありません", "変わる場所はありません", "見つかりませんでした"])
+            must(!r.全部の字.includes(悪), `「${悪}」と書いている`);
+          return r.断り || "境目のことは言わない";
+        },
+      });
+    }
   }
 }
 
