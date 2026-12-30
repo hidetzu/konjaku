@@ -497,7 +497,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     if (!j) {
       // 読めなかった。黙ると、その地域の資料が無い場所と見分けられない（掟 §1）
       nearSec.hidden = false;
-      言う(yearsMiss, "地域の公式の記録を、いま読み込めませんでした。この周辺の記録が在るかどうかは分かっていません");
+      言う(yearsMiss, "地域の公式の記録を、うまく読み込めませんでした");
       return;
     }
     const a = (j.areas ?? []).find((x) => {
