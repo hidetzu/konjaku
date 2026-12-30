@@ -21,10 +21,10 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { readFile, readdir } from "node:fs/promises";
-import { createContext, runInContext } from "node:vm";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { ROOT, PUB, SITE, ok, bad, head, src, htmlFiles, HTML_COMMENT, BLOCK_COMMENT, LINE_COMMENT, listPublic } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 
 head("名乗り");
 
@@ -448,10 +448,8 @@ for (const f of htmlFiles) {
 // 2 つ以上の画面が使う字は、answer.js の 1 か所。ほかの JS に同じ字を書くと、片方だけ直って言い方が割れる。
 //   あわせて、「無い」と「読めなかった」が同じ字にならないことを見る（掟 §1）。
 {
-  const 欠け = [], c = createContext({});
-  runInContext(await readFile(join(PUB, "words.js"), "utf8"), c);
-  runInContext(await readFile(join(PUB, "answer.js"), "utf8"), c);
-  const A = c.KonjakuAnswer, W = c.KonjakuWords, screenFiles = listPublic(/\.js$/, ["answer.js"]);
+  const 欠け = [], { KonjakuAnswer: A, KonjakuWords: W } = loadScript(["words.js", "answer.js"]);
+  const screenFiles = listPublic(/\.js$/, ["answer.js"]);
   const 字たち = [A.MAP.読めない, A.MAP.地形が無い, A.MAP.碑を読めない, A.WHERE.map, A.SAVE.書けない, A.SAVE.覚えておけない,
     A.SAVE.そのまま, A.COPY.した, A.COPY.だめ, A.MONUMENT.出典, A.MONUMENT.建てた年(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.人の手()];
   if (字たち.some((t) => typeof t !== "string" || t.length < 5)) 欠け.push(`字を読めていない: ${JSON.stringify(字たち)}`);
@@ -470,9 +468,7 @@ for (const f of htmlFiles) {
 //   ほかのファイルに直に書くと、画面ごとに言い方が割れる（実際に 3 通りあった）。
 {
   const 欠け = [];
-  const c = createContext({});
-  runInContext(await readFile(join(PUB, "words.js"), "utf8"), c);
-  const { 写真, 写真の記録 } = c.KonjakuWords;
+  const { 写真, 写真の記録 } = loadScript("words.js").KonjakuWords;
   const 分からない = "うまく読み込めませんでした";
   const 無い = "この場所には、昔の空中写真が残っていません", 読めない = `昔の空中写真を、${分からない}`;
   for (const [渡す, 見出し, ほか = ""] of [

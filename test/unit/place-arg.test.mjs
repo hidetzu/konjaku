@@ -1,9 +1,9 @@
 // 場所のリンクの字（public/place-arg.js）。すでに渡されたリンクが開けなくなるので、形を変えない。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { 場所のリンク, readPlace, mapUrl } = 読み込む("place-arg.js").KonjakuPlaceArg;
+const { 場所のリンク, readPlace, mapUrl } = loadScript("place-arg.js").KonjakuPlaceArg;
 const 豊洲 = { lat: 35.6553, lon: 139.7967 };
 
 test("緯度、経度の順で、小数は 5 桁", () => {

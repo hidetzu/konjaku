@@ -6,17 +6,13 @@ import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
-import "../../public/geo.js";
-import "../../public/monument.js";
-import "../../public/answer.js";
-import "../../public/near.js";
-import "../../public/walk.js";
-import "../../public/nearby-words.js";
+import { loadScript } from "../unit/lib.mjs";
 import { ARCHIVE, README, 一文, compare, diff, gather, makeGet, tileId } from "../../scripts/walk-landmarks.mjs";
 
 head("散歩道");
 
-const W = globalThis.KonjakuWalk, N = globalThis.KonjakuNear, 字 = globalThis.KonjakuNearbyWords, 距離 = globalThis.KonjakuGeo.距離;
+const { KonjakuWalk: W, KonjakuNear: N, KonjakuNearbyWords: 字, KonjakuGeo, KonjakuMonument }
+  = loadScript(["geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]), { 距離 } = KonjakuGeo;
 const 碑まで = 150;   // 「目印の碑」と言ってよい距離。決めた値
 const 読む = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const 判定 = (何, 欠け) => 欠け.length ? bad(`${何}: ${欠け.join(" ／ ")}`) : ok(何);
@@ -24,7 +20,7 @@ const D = JSON.parse(読む("public", "data", "walk.json"));
 const 全部 = D.walks.flatMap((w) => w.stops.map((s) => ({ ...s, 道: w.name })));
 const 碑 = new Map();
 {
-  for (const m of globalThis.KonjakuMonument.束を解く(JSON.parse(読む("public", "data", "monument", "all.json"))) ?? []) 碑.set(m.id, m);
+  for (const m of KonjakuMonument.束を解く(JSON.parse(読む("public", "data", "monument", "all.json"))) ?? []) 碑.set(m.id, m);
 }
 
 { // データの形。知らない項目を許さないので、土地の答えや碑の文を写すと落ちる
@@ -50,7 +46,7 @@ const 碑 = new Map();
     } else if (s.one.from !== "border") 欠け.push(`${名} のならではの出どころが分からない: ${s.one.from}`);
   }
   // ならではの碑は、番号を押したあとの一覧に出る。3 つまでに入らなくなったら、出す所が無い
-  const 束 = await globalThis.KonjakuMonument.束を読む(async (p) => ({ state: "ok", data: JSON.parse(読む("public", p.replace("./", ""))) }));
+  const 束 = await KonjakuMonument.束を読む(async (p) => ({ state: "ok", data: JSON.parse(読む("public", p.replace("./", ""))) }));
   for (const s of 全部.filter((s) => s.one?.from === "monument")) {
     const r = N.碑を引く(束, s.lon, s.lat);
     if (!r.items.some((x) => x.id === s.one.id)) 欠け.push(`${s.name} の碑が、「近く」の一覧に入らない`);
@@ -90,7 +86,7 @@ const 碑 = new Map();
   const [深, 金] = D.walks, 近 = (la, lo, d = 読めた) => W.見分ける(d, la, lo), 無 = (r) => r.state === "absent" && r.walk === null && r.note === null;
   // 500m は、選んだ場所から、どれか 1 つの目印まで。目印の真北へ動かして境を見る
   見る(N.碑の範囲.radiusM === 500, "近さが 500m でない");
-  const 旧 = 深.stops[0], 北へ = (m) => 近(旧.lat + m / globalThis.KonjakuGeo.半径 * 180 / Math.PI, 旧.lon);
+  const 旧 = 深.stops[0], 北へ = (m) => 近(旧.lat + m / KonjakuGeo.半径 * 180 / Math.PI, 旧.lon);
   const [内, 外] = [北へ(499), 北へ(501)];
   見る(内.state === "ok" && 内.walk === 深 && Math.abs(内.m - 499) < .5 && 内.n === null && 内.note === D.note, `499m で出ない: ${JSON.stringify([内.state, 内.m])}`);
   見る(無(外), "501m で出ている");

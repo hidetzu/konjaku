@@ -28,6 +28,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { 日付 } from "../record-date.js";
+import { loadScript } from "./unit/lib.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 // ⚠ **fixture は `git` に載せる**（2026-08-22。hidetzu/konjaku#204）。
@@ -156,11 +157,7 @@ const LINE = {
 // ---- 出荷するコードをそのまま読む ----
 // ⚠ **画面と同じ順で載せる**（⚠ `peel.html` / `index.html` が `<script>` を並べるのと同じ）。
 //   ⚠ **口（gsi-address-search.js）を先に載せる。**⚠ `places.js` はそれを使う。
-const win = {};
-for (const f of ["words.js", "static-json.js", "gsi-address-search.js", "places.js"]) {
-  const src = await readFile(join(ROOT, "public", f), "utf8");
-  new Function("window", "module", src)(win, undefined);
-}
+const win = loadScript(["words.js", "static-json.js", "gsi-address-search.js", "places.js"], { AbortSignal });
 const { places, createSearch } = win.KonjakuPlaces;
 const { createGsiAddressSearch } = win.KonjakuGsiAddressSearch;
 

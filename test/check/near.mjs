@@ -8,17 +8,16 @@
 //     言い切れないときに「いちばん近い」と言わない
 
 import { existsSync, readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 
 head("「近く」の見分け");
 
 const 読む = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、呼んだところで落ちる。
-const 器 = createContext({});
-for (const f of ["geo.js", "monument.js", "answer.js", "near.js", "era-record.js", "nearby-words.js"]) runInContext(読む(f), 器);
-const { KonjakuNear: N, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A } = 器;
+const { KonjakuNear: N, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A }
+  = loadScript(["geo.js", "monument.js", "answer.js", "near.js", "walk.js", "era-record.js", "nearby-words.js"]);
 
 const 碑 = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterName: "高潮<br>(1791年)",
   disasterKind: "高潮", builtYear: 1794, lat: 35, lon: 139, distM });
@@ -165,7 +164,6 @@ const 前の字 = {
 
 {
   // 散歩道を足した、画面に出す 1 つ。「ほかは無い」と読める字は、碑も境目も無いと確かめたときだけ。
-  runInContext(読む("walk.js"), 器);
   const 欠け = [], 目印だけ = W.散歩道の字.目印だけ, 無い = A.MAP.近くに無い;
   const 道 = { ok: { state: "ok", note: "出典" }, absent: { state: "absent" }, unreachable: { state: "unreachable" }, pending: { state: "pending" } };
   let 出た = 0;
@@ -200,14 +198,13 @@ const 前の字 = {
   const 全面 = { features: [{ properties: { code: 区分 }, geometry: { type: "Polygon",
     coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
   const 調べる = async (端) => {
-    const w = { KonjakuStatic: { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 } };
+    const KonjakuStatic = { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 };
     let 本 = 0;
-    const c = createContext({ window: w, AbortSignal, fetch: async () => {
+    const { Konjaku } = loadScript(["geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
       const status = ++本 === 1 ? 端 : 200;
       return { ok: status === 200, status, json: async () => 全面 };
     } });
-    for (const f of ["geo.js", "swale.js", "border.js", "verify.js"]) runInContext(読む(f), c);
-    return N.見分ける({ monument: { state: "ok", items: [] }, border: await w.Konjaku.border(139.7967, 35.6553) });
+    return N.見分ける({ monument: { state: "ok", items: [] }, border: await Konjaku.border(139.7967, 35.6553) });
   };
   const 出た = [];
   for (const 端 of [200, 404, 500]) 出た.push((await 調べる(端)).state);
@@ -237,9 +234,7 @@ const 前の字 = {
     if (間.some((x) => x.split(/\s+/).some((y) => !/^var\(--gap-/.test(y)))) 欠け.push(`${n}.css が余白の段の外の値を持っている`);
   }
   // 部品は、最初の答えのあとに near-late.js が読む。画面に書くと、「近く」を使わない人の答えまで遅くなる。
-  const 後 = createContext({ window: {} });
-  runInContext(読む("near-late.js"), 後);
-  const 部品 = 後.window.KonjakuNearLate.部品, 画面 = 読む("index.html");
+  const 部品 = loadScript("near-late.js").KonjakuNearLate.部品, 画面 = 読む("index.html");
   for (const f of ["monument.js", "near.js", "walk.js", "nearby-words.js", "near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
     if (部品.filter((x) => x.endsWith(`/${f}`)).length !== 1) 欠け.push(`near-late.js が ${f} を 1 回だけ読む形でない`);
   for (const x of 部品) {

@@ -6,9 +6,9 @@
 //     404（そこにタイルが無い）を、読めなかったことにしない
 
 import { readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 
 head("境目を探すときの、読めなかったタイル");
 
@@ -27,7 +27,7 @@ const 面 = (code, x0, y0, x1, y1) => ({ type: "Feature", properties: { code }, 
 // 返事は "dx,dy" → 面の並び（読めた）・404・500・"切れた"。書いていないタイルは、自分の区分で埋まっている。
 //   呼ぶたびに器を作るので、タイルの控えは残らない。
 const 器を作る = (返事, 頼んだ = []) => {
-  const w = { KonjakuStatic: { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 } };
+  const KonjakuStatic = { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 };
   const fetch = async (url) => {
     頼んだ.push(url);
     const m = /classification1\/16\/(\d+)\/(\d+)\.geojson$/.exec(url);
@@ -38,9 +38,7 @@ const 器を作る = (返事, 頼んだ = []) => {
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
-  const c = createContext({ window: w, fetch, AbortSignal, console });
-  for (const f of ["geo.js", "swale.js", "border.js", "verify.js"]) runInContext(読む(f), c);
-  return w.Konjaku;
+  return loadScript(["geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
 };
 const 隣の境目 = [面(向こう, X + 1, Y, X + 2, Y + 1)];
 

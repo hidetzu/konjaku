@@ -1,11 +1,11 @@
 // いちばん近い昔の水面（public/old-water.js）と、その字。どの区分を水面と数えるかは swale.js の本物で見る。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { findNearestWater } = 読み込む("old-water.js").KonjakuOldWater;
-const { SWALE } = 読み込む("swale.js").KonjakuSwale;
-const { oldWaterLine } = 読み込む("answer.js").KonjakuAnswer;
+const { findNearestWater } = loadScript("old-water.js").KonjakuOldWater;
+const { SWALE } = loadScript("swale.js").KonjakuSwale;
+const { oldWaterLine } = loadScript("answer.js").KonjakuAnswer;
 const classIndex = (className) => SWALE.findIndex((c) => c.name === className) + 1;
 const isWater = (n) => !!SWALE[n - 1]?.openWater;
 // 3 × 3 枚（番号 10〜12）。真ん中の 1 枚の真ん中に居る。points は [東へ, 南へ, 区分の名]

@@ -1,10 +1,10 @@
 // 空中写真が届いたかどうかと、帯の下の 1 行（public/photo.js）。字は words.js の本物を使う。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { KonjakuWords } = 読み込む("words.js");
-const { 猶予, だめ, 全部出た, 届き } = 読み込む("photo.js").KonjakuPhoto;
+const { KonjakuWords } = loadScript("words.js");
+const { 猶予, だめ, 全部出た, 届き } = loadScript("photo.js").KonjakuPhoto;
 const 絵 = { 出た: { complete: true, naturalWidth: 256 }, だめ: { complete: true, naturalWidth: 0 }, まだ: { complete: false, naturalWidth: 0 } };
 const 画面 = (名たち, 経過) => KonjakuWords.photoSay(届き(名たち.map((n) => 絵[n]), 経過));
 
@@ -36,7 +36,7 @@ test("隠して取り直すのは、届かなかった絵だけ", () => {
 });
 
 test("補足の無い年代では、かっこを付けない", () => {
-  const { photoNow } = 読み込む("answer.js").KonjakuAnswer;
+  const { photoNow } = loadScript("answer.js").KonjakuAnswer;
   assert.equal(photoNow({ label: "2007–" }), "空中写真 2007–");
   assert.equal(photoNow({ label: "1974–78", sub: "カラー" }), "空中写真 1974–78（カラー）");
 });

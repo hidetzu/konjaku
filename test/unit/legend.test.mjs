@@ -1,9 +1,9 @@
 // 凡例にどの区分を出すか（public/legend.js）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const 凡例 = 読み込む("legend.js").KonjakuLegend;
+const 凡例 = loadScript("legend.js").KonjakuLegend;
 const 選ぶ = (...渡す) => { const r = 凡例.選ぶ(...渡す); return { 出す: [...r.出す], 残り: r.残り }; };
 const 広さ = new Map([["台地", 5], ["氾濫平野", 9], ["旧河道", 1], ["砂州", 7]]);
 

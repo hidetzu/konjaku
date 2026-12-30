@@ -9,26 +9,21 @@
 import { spawnSync } from "node:child_process";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { createContext, runInContext } from "node:vm";
-import { ROOT, PUB, ok, bad, head, LINE_COMMENT } from "./lib.mjs";
+import { ROOT, ok, bad, head, LINE_COMMENT } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 import { route } from "../../events.js";
-
-const [決める側, 送る側] = await Promise.all(["measure.js", "measure-send.js"].map((f) => readFile(join(PUB, f), "utf8")));
 
 // 画面 1 つぶん。置き場を渡すと、同じ端末の別のタブになる。
 const 開く = (時計, { 置き場 = new Map(), 書ける = true } = {}) => {
   const 送った = [];
-  const c = createContext({
+  const c = loadScript(["measure.js", "measure-send.js"], {
     URL, crypto: { randomUUID: () => crypto.randomUUID() },
     location: { href: "https://example.test/" }, document: { referrer: "" },
     localStorage: { getItem: (k) => 置き場.get(k) ?? null,
       setItem: (k, v) => { if (!書ける) throw new Error("置けない"); 置き場.set(k, v); } },
     fetch: async (_, { body }) => { 送った.push(JSON.parse(body)); },
-    いま: () => 時計.now,
+    Date: class extends Date { static now() { return 時計.now; } },
   });
-  runInContext("globalThis.window = globalThis; Date.now = いま;", c);
-  runInContext(決める側, c);
-  runInContext(送る側, c);
   return { 置き場, M: c.KonjakuMeasure,
     送る: () => { c.Konjaku計測.起こす("page_load", { page: "map" }); return 送った.at(-1)?.session_id; } };
 };

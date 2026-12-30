@@ -2,10 +2,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { withoutMarkup } = 読み込む("answer.js").KonjakuAnswer;
-const { esc } = 読み込む("esc.js").KonjakuEsc;
+const { withoutMarkup } = loadScript("answer.js").KonjakuAnswer;
+const { esc } = loadScript("esc.js").KonjakuEsc;
 
 test("esc.js が替える字を、どれも残さない。ほかの字は変えない", () => {
   const all = Array.from({ length: 256 }, (_, i) => String.fromCharCode(i)), replaced = all.filter((c) => esc(c) !== c);

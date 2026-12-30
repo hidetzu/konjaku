@@ -6,9 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gunzipSync } from "node:zlib";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const S = 読み込む("saved.js", { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
+const S = loadScript("saved.js", { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
 const 解凍 = (字) => gunzipSync(Buffer.from(字, "base64url")).toString("utf8");
 
 const 前の版 = {

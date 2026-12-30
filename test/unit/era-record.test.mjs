@@ -3,9 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { はじめの1件, 地域を引く, 選ぶ } = 読み込む("era-record.js").KonjakuEraRecord;
+const { はじめの1件, 地域を引く, 選ぶ } = loadScript("era-record.js").KonjakuEraRecord;
 const 本物 = JSON.parse(readFileSync(new URL("../../public/data/area-record.json", import.meta.url), "utf8"));
 const 読めた = (areas) => ({ state: "ok", data: { areas } });
 const 地域 = (足す = {}) => ({ id: "あ", bbox: { w: 139, s: 35, e: 140, n: 36 }, shown: 1970, source: { name: "出典", url: "https://example.com/" },

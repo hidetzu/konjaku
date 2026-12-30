@@ -23,8 +23,8 @@ import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createContext, runInContext } from "node:vm";
 import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 import { 日付 } from "../../record-date.js";
 
 
@@ -318,9 +318,7 @@ head("1.7-2 流入元の畳み方");
   // ⚠ **classic script なので、⚠ 別の器を作って評価する**（`test/check/saved.mjs` と同じ形）。
   //   ⚠ **器に渡すのは、⚠ ブラウザにも Node にも在るものだけ。**
   //   ⚠ **`measure.js` が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
-  const 器 = createContext({ URL, crypto });
-  runInContext(await readFile(join(ROOT, "public", "measure.js"), "utf8"), 器);
-  const M = 器.KonjakuMeasure;
+  const M = loadScript("measure.js", { URL, crypto }).KonjakuMeasure;
   if (!M?.流入元) 欠け.push("measure.js から 流入元 を取り出せない（⚠ この検査が何も見ていない）");
   else {
     const f = (referrer, from = null) => M.流入元({ from, referrer });

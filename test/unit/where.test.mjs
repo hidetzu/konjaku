@@ -1,10 +1,10 @@
 // どこから始めるかと、どこから来た場所だと名乗るか（public/where.js）。字は answer.js、出どころの名は measure.js の本物を使う。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { KonjakuPlaceArg } = 読み込む("place-arg.js"), { KonjakuMeasure } = 読み込む("measure.js"), { WHERE } = 読み込む("answer.js").KonjakuAnswer;
-const 読む = 読み込む("where.js", { KonjakuPlaceArg, KonjakuMeasure }).KonjakuWhere;
+const { KonjakuPlaceArg } = loadScript("place-arg.js"), { KonjakuMeasure } = loadScript("measure.js"), { WHERE } = loadScript("answer.js").KonjakuAnswer;
+const 読む = loadScript("where.js", { KonjakuPlaceArg, KonjakuMeasure }).KonjakuWhere;
 const 写す = (o) => ({ ...o });
 const 出どころ = [...KonjakuMeasure.ENTRIES], 見かたたち = ["map", "land", "meiji", "photo", "near"], 開き方たち = ["navigate", "reload", "back_forward", "prerender", undefined];
 const 行徳 = { lat: 35.6536, lon: 139.9021 }, 豊洲 = { lat: 35.6553, lon: 139.7967 }, URLの = "35.70000,139.60000";

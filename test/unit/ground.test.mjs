@@ -2,10 +2,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { nearby, 表層, 揺れ, 段 } = 読み込む("ground.js").KonjakuGround;
-const { GROUND } = 読み込む("answer.js").KonjakuAnswer;
+const { nearby, 表層, 揺れ, 段 } = loadScript("ground.js").KonjakuGround;
+const { GROUND } = loadScript("answer.js").KonjakuAnswer;
 
 const 地盤の値 = { JNAME: "埋立地", ARV: "2.1", AVS: "150" };
 const 揺れの値 = { T30_I45_PS: "0.9", T30_I50_PS: "0.8", T30_I55_PS: "0.4", T30_I60_PS: "0.05" };

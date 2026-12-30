@@ -2,12 +2,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { KonjakuGeo } = 読み込む("geo.js");
-const { 境目, 方角 } = 読み込む("border.js", { KonjakuGeo }).KonjakuBorder;
-const { 見分ける, 並べる } = 読み込む("near.js").KonjakuNear;
-const { BORDER, 方角の名 } = 読み込む("answer.js").KonjakuAnswer;
+const { KonjakuGeo } = loadScript("geo.js");
+const { 境目, 方角 } = loadScript("border.js", { KonjakuGeo }).KonjakuBorder;
+const { 見分ける, 並べる } = loadScript("near.js").KonjakuNear;
+const { BORDER, 方角の名 } = loadScript("answer.js").KonjakuAnswer;
 
 const 名 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
 const 緯度 = 35.67, 経度 = 139.8, 度m = 6378137 * Math.PI / 180, 縮み = Math.cos(緯度 * Math.PI / 180);

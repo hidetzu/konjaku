@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
 const TOYOSU = { lon: 139.7967, lat: 35.6553, at: 1 };
 const createStore = () => ({ text: null, writeCount: 0, getItem() { return this.text; }, setItem(k, v) { this.text = v; this.writeCount++; } });
@@ -13,7 +13,7 @@ const open = ({ locks } = {}) => {
     signal.addEventListener("abort", () => reject(new Error("AbortError")));
     requests.push(() => resolve(run()));   // 取り消したあとに順番が来ることも、起こせるようにする
   }) };
-  const { KonjakuSaved: S } = 読み込む("saved.js", { AbortController, document: page, navigator: { locks: locks === undefined ? fake : locks },
+  const { KonjakuSaved: S } = loadScript("saved.js", { AbortController, document: page, navigator: { locks: locks === undefined ? fake : locks },
     setTimeout: (run, ms) => { const timer = { run, ms }; timers.add(timer); return timer; }, clearTimeout: (timer) => timers.delete(timer),
     addEventListener: (name, run) => { listeners[name] = run; } });
   const store = createStore();

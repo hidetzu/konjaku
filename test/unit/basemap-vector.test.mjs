@@ -2,9 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { 注記を選ぶ, isPhotoLabel, 置く所を決める, 上に掛かる } = 読み込む("basemap-vector.js", { VTRead: { PMTiles: class {} } }).KonjakuBasemapVector;
+const { 注記を選ぶ, isPhotoLabel, 置く所を決める, 上に掛かる } = loadScript("basemap-vector.js", { VTRead: { PMTiles: class {} } }).KonjakuBasemapVector;
 
 const 物 = (x, y, vt_code, vt_text) => ({ x, y, ...注記を選ぶ({ vt_code, vt_text }) });
 const 橋 = 413, 通称 = 220, 町 = 210, 駅 = 422, 国道 = 2901, 寺 = 3232;

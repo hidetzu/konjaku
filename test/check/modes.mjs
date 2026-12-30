@@ -7,9 +7,9 @@
 //     DOM・通信・時計・画面の字を持たない
 
 import { readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, LINE_COMMENT } from "./lib.mjs";
+import { loadScript } from "../unit/lib.mjs";
 
 head("見かたの見分け");
 
@@ -17,16 +17,11 @@ const 読む = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 const src = 読む("modes.js"), VERIFY = 読む("verify.js");
 
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、ここか下の呼び出しで落ちる。
-const 器 = createContext({});
-runInContext(読む("land.js"), 器);   // 残っている年代の数え方
-runInContext(src, 器);
-const M = 器.KonjakuModes;
+const { KonjakuModes: M } = loadScript(["land.js", "modes.js"]);   // land.js は、残っている年代の数え方
 
 // 生の読み取りから通すため、land.js の正規化も本物を使う（置き場も通信も渡さない）。
 const STATE = { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" };
-const 器L = createContext({ Konjaku: { STATE } });
-runInContext(読む("land.js"), 器L);
-const 明治期 = 器L.KonjakuLand.明治期の答え;
+const 明治期 = loadScript("land.js", { Konjaku: { STATE } }).KonjakuLand.明治期の答え;
 
 const 並べる = (r) => `${r.map.state}/${r.land.state}/${r.meiji.state}/${r.photo.state}`;
 const 年 = (state, blank = false, id = "e") => ({ id, state, blank });

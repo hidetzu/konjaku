@@ -2,9 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { 読み込む } from "./lib.mjs";
+import { loadScript } from "./lib.mjs";
 
-const { 面たち, 面の中, relativeArea } = 読み込む("geo.js").KonjakuGeo;
+const { 面たち, 面の中, relativeArea } = loadScript("geo.js").KonjakuGeo;
 const 四角 = (西, 南, 東, 北) => [[西, 南], [東, 南], [東, 北], [西, 北], [西, 南]];
 
 test("点が区分の中に在るかは、穴を除いて、離れた面も見て決める", () => {
