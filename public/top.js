@@ -602,7 +602,8 @@
   // 前の場所の答えを、いまの場所のものに見せない。
   function 途中を出す() {
     if (!狭い) return;
-    askSeq++; 境目の番++;   // 走っている、前の場所の結果を捨てる
+    // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
+    if (!(調べ中 && 調べ中.cx === cx && 調べ中.cy === cy)) { askSeq++; 境目の番++; }
     空にする();
     deepLink.hidden = true; edgeEl.hidden = true; 境目の点 = null;
     glossEl.textContent = KonjakuAnswer.MAP.途中;
@@ -709,11 +710,13 @@
   //   カードの答えと地図の真ん中が別の場所になる。その間に押すと、前の答えに新しい座標が付く。
   let 答えの点 = { lon: px2lon(cx), lat: px2lat(cy) };
   let askSeq = 0;
+  let 調べ中 = null;   // 足元の判定を待っている場所。届いたら null
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。見分けるのは modes.js。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
   let 読めた = {}, 見かた = null;
   async function ask() {
     const seq = ++askSeq;
+    調べ中 = { cx, cy };
     読めた = {}; 見かた = KonjakuModes.見分ける();
     無いこと = ""; bar.始める();
     const 入れる = (名) => (v) => {
@@ -731,6 +734,7 @@
     const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat).then(入れる("meiji"));
     const v = await 地形の約束;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
+    調べ中 = null;
     const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
     答えの点 = { lon, lat };
     空にする();
