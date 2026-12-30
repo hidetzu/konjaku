@@ -382,6 +382,26 @@
     //   ⚠ **手元では出なかった。**⚠ **取得が終わってから押していたから。**
     if (!tbl || seq !== drawSeq || era) return;
     const tally = new Map();
+    // 1 枚ぶんの面を塗り、区分ごとの広さを足す。細かい段も、広い段も、同じ塗り方。
+    const 面を塗る = (j) => {
+      for (const f of j.features ?? []) {
+        const nm = tbl.codes[String(f.properties?.code ?? "")];
+        if (!nm || !f.geometry) continue;
+        g.fillStyle = paint(nm);
+        tally.set(nm, (tally.get(nm) ?? 0) + area(f.geometry));
+        for (const 面 of KonjakuGeo.面たち(f.geometry)) {
+          g.beginPath();
+          for (const ring of 面) {
+            ring.forEach(([lo, la], i) => {
+              const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
+              i ? g.lineTo(px, py) : g.moveTo(px, py);
+            });
+            g.closePath();
+          }
+          g.fill("evenodd");
+        }
+      }
+    };
     // ⚠ **自然だけを塗る。**⚠ **人工レイヤは塗らない**（2026-08-29。⚠ 実機で踏んだ）。
     //   ⚠ **2 枚は重なっている。**⚠ 後に描いたほうが前を覆う。
     //   ⚠ **人工を後に描いたら、⚠ 豊洲の画面が全部「盛土地･埋立地」の色になった。**
@@ -393,25 +413,7 @@
         const j = await geo(src, Z, x, y);
         if (seq !== drawSeq || era) return;   // ⚠ 待っているうちに写真へ切り替わることがある
         if (!j) continue;
-        for (const f of j.features ?? []) {
-          const nm = tbl.codes[String(f.properties?.code ?? "")];
-          if (!nm || !f.geometry) continue;
-          g.fillStyle = paint(nm);
-          tally.set(nm, (tally.get(nm) ?? 0) + area(f.geometry));
-          const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates]
-            : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
-          for (const p of polys) {
-            g.beginPath();
-            for (const ring of p) {
-              ring.forEach(([lo, la], i) => {
-                const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
-                i ? g.lineTo(px, py) : g.moveTo(px, py);
-              });
-              g.closePath();
-            }
-            g.fill("evenodd");
-          }
-        }
+        面を塗る(j);
       }
     }
     // ⚠ **詳細版が 1 面も取れなかったら、⚠ 広域版で塗る**（2026-09-06。Owner 判断）。
@@ -429,25 +431,7 @@
           const j = await geo(LF.NAT, LF.COARSE, x, y);
           if (seq !== drawSeq || era) return;
           if (!j) continue;
-          for (const f of j.features ?? []) {
-            const nm = tbl.codes[String(f.properties?.code ?? "")];
-            if (!nm || !f.geometry) continue;
-            g.fillStyle = paint(nm);
-            tally.set(nm, (tally.get(nm) ?? 0) + area(f.geometry));
-            const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates]
-              : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
-            for (const pp of polys) {
-              g.beginPath();
-              for (const ring of pp) {
-                ring.forEach(([lo, la], i) => {
-                  const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
-                  i ? g.lineTo(px, py) : g.moveTo(px, py);
-                });
-                g.closePath();
-              }
-              g.fill("evenodd");
-            }
-          }
+          面を塗る(j);
         }
     }
     if (seq !== drawSeq) return;
@@ -473,10 +457,8 @@
   // 多角形のおおよその面積。どれが広いかを決めるためだけに使う。
   //   経緯度のまま計算するので実面積ではない。順位が出れば足りる。
   function area(geom) {
-    const polys = geom.type === "Polygon" ? [geom.coordinates]
-      : geom.type === "MultiPolygon" ? geom.coordinates : [];
     let a = 0;
-    for (const p of polys) {
+    for (const p of KonjakuGeo.面たち(geom)) {
       const ring = p[0] ?? [];
       let s2 = 0;
       for (let i = 0, n = ring.length; i < n; i++) {

@@ -32,5 +32,8 @@
     return 2 * 半径 * Math.asin(Math.sqrt(a));
   };
 
-  g.KonjakuGeo = { 横, 縦, 位置, 経度, 緯度, 半径, タイル幅m, 距離 };
+  // 区分の形（GeoJSON の geometry）から、面を 1 つずつ取り出す。面は環の並びで、始めが外の縁、残りは穴。
+  const 面たち = (形) => 形?.type === "Polygon" ? [形.coordinates] : 形?.type === "MultiPolygon" ? 形.coordinates : [];
+
+  g.KonjakuGeo = { 横, 縦, 位置, 経度, 緯度, 半径, タイル幅m, 距離, 面たち };
 })(typeof window === "undefined" ? globalThis : window);
