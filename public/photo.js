@@ -1,8 +1,8 @@
-// 地図に敷いた空中写真が、届いたかどうかを決める。その結果を言う、帯の下の 1 行も作る。
+// 地図に敷いた空中写真が、届いたかどうかを決める。
 //
 // 1 枚も届いていないのに、写真が出ていると言わない。
 // 画面も通信も持たない。絵は { complete, naturalWidth } を持つもの（img のまま渡してよい）。
-//   字は持たない。届かなかったときの字は words.js の photoSay、届いたときの年代の字は answer.js の photoNow。
+//   字は持たない。届かなかったときの字は words.js の photoSay、選んでいる年代の字は answer.js の photoNow。
 //
 // <script src="./photo.js"></script> → globalThis.KonjakuPhoto
 (function (g) {
@@ -29,13 +29,5 @@
     return 経過 >= 猶予 ? "late" : "pending";
   };
 
-  // 帯の下の 1 行。言うことが無ければ、空の字。
-  //   狭い幅では、どの年代かは帯が示す。ここは、出せないときの断りだけ。色とは一緒に選べないので、色の話もしない。
-  const 言う字 = (kind, era, 狭い) => {
-    const 断り = g.KonjakuWords.photoSay(kind);
-    if (狭い) return 断り;
-    return g.KonjakuWords.写真と色(kind === "ok" ? g.KonjakuAnswer.photoNow(era) : 断り);
-  };
-
-  g.KonjakuPhoto = { 猶予, だめ, 全部出た, 届き, 言う字 };
+  g.KonjakuPhoto = { 猶予, だめ, 全部出た, 届き };
 })(typeof window === "undefined" ? globalThis : window);

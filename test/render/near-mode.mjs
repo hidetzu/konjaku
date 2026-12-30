@@ -201,7 +201,8 @@ const underAttrib = (page, sel) => page.evaluate((sel) => { const box = document
     return { x, y, covered: !!el?.closest("#attrib") && !el.closest(".attrib__box"), far: Math.hypot(x - to.x, y - to.y) }; }).sort((a, b) => a.far - b.far);
   return { at: marks.find((m) => m.covered) ?? null, near: marks[0] ?? null, to, me: { x: me.x + me.width / 2, y: me.y + me.height / 2 }, box: { x: box.x + box.width / 2, y: box.y + box.height / 2 }, empty: { x: box.right - 4, y: box.top - 14 } }; }, sel);
 const attribOpen = (page) => page.evaluate(() => document.getElementById("attrib").open);
-足す("出典の見えない押し代に掛かった境目の輪を押すと、出典は開かず、境目の行が選ばれる。札を押せば開く", "富岡", async (page) => {
+for (const viewport of [{ width: 390, height: 664 }, { width: 1280, height: 800 }]) {
+足す(`出典の見えない押し代に掛かった境目の輪を押すと、出典は開かず、境目の行が選ばれる。札を押せば開く（幅 ${viewport.width}）`, "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
   let r = await underAttrib(page, ".near-dot--border");
   for (let i = 0; i < 4 && !r.at; i++) {
@@ -216,18 +217,22 @@ const attribOpen = (page) => page.evaluate(() => document.getElementById("attrib
   const { box } = await underAttrib(page, ".near-dot--border");
   await page.mouse.click(box.x, box.y); must(await attribOpen(page), "出典の札を押しても、開かない");
   return "輪は境目、札は出典";
-});
+}, { viewport });
 // 続けて 2 回押しても、Shift を押しながらでも、1 回と同じ
 for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y)], ["続けて 2 回", async (page, at) => { for (const wait of [250, 0]) { await page.mouse.click(at.x, at.y); await page.waitForTimeout(wait); } }],   // 1 回目で地図が動いてから、同じ所を押す
   ["Shift を押しながら", async (page, at) => { await page.keyboard.down("Shift"); await page.mouse.click(at.x, at.y); await page.keyboard.up("Shift"); }]])
-足す(`出典の見えない押し代に掛かった番号を${pressName}押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く`, "富岡", async (page) => {
+足す(`出典の見えない押し代に掛かった番号を${pressName}押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く（幅 ${viewport.width}）`, "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
   await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
   await page.waitForTimeout(600);
   let r = await underAttrib(page, ".near-mark");
   if (!r.at) { await page.mouse.click(r.empty.x, r.empty.y); must(await attribOpen(page), "印の無い押し代を押しても、出典が開かない"); await page.waitForTimeout(600); await page.mouse.click(r.box.x, r.box.y); }
   for (let i = 0; i < 4 && !r.at; i++) {
-    const dx = r.to.x - r.near.x, dy = r.to.y - r.near.y, from = { x: 60, y: 300 };
+    const dx = r.to.x - r.near.x, dy = r.to.y - r.near.y, from = await page.evaluate(() => {   // 印もボタンも無い地面から引く
+      const m = document.getElementById("map").getBoundingClientRect();
+      for (let x = m.left + 20; x < m.right; x += 20) for (let y = 220; y < 460; y += 20) if ([[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].every(([a, b]) => { const e = document.elementFromPoint(x + a, y + b); return e?.closest("#map") && !e.closest("button, a, details"); })) return { x, y };
+      return null; });
+    must(from, "引き始められる地面が無い");
     await page.mouse.move(from.x, from.y); await page.mouse.down();
     for (const k of [.5, 1]) await page.mouse.move(from.x + dx * k, from.y + dy * k);
     await page.mouse.up(); await page.waitForTimeout(700); await 答え待ち(page);
@@ -239,9 +244,8 @@ for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y
   await 待つ(page, () => { const mid = (e) => { const q = e.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; }, [x, y] = mid(document.querySelector(".me"));
     return !document.querySelector("#map[data-sliding]") && [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility() && Math.hypot(mid(e)[0] - x, mid(e)[1] - y) < 30); }, "押した番号が「ここ」へ来る");
   return "番号へ";
-});
-
-足す("見えている出典の札を押したら、印の押せる広さが掛かっていても、出典が開く", "富岡", async (page) => {
+}, { viewport });
+足す(`見えている出典の札を押したら、印の押せる広さが掛かっていても、出典が開く（幅 ${viewport.width}）`, "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
   let r = await underAttrib(page, ".near-dot--border");
   for (let i = 0; i < 4 && !r.at; i++) {
@@ -257,7 +261,8 @@ for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y
   await page.mouse.click(at.x, at.y);
   must(await attribOpen(page) && !await page.evaluate(() => !!document.querySelector(".near-list [aria-current]")), "札を押したのに、出典が開かないか、輪が選ばれた");
   return `輪から ${at.away.toFixed()}px 下の札で、出典が開く`;
-});
+}, { viewport });
+}
 
 足す("地図を続けて 2 回押したとき、1 回目で動いてきた番号を、2 回目で選ばない", "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
@@ -284,7 +289,7 @@ for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y
   const 形 = () => page.evaluate(() => { const c = document.querySelector('[data-layer="paint"]'), d = c.width && c.height ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
     let 塗 = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) 塗++;
     const 見える = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
-    return { 塗, 凡例: document.getElementById("legend").innerText.trim(), 写真: 見える('[data-layer="photo"] img'), 年代: 見える("#eras, #eraNote:not(:empty), .eras__label"), 番: 見える(".near-mark"), 一覧: 見える(".near-list"), 札: 見える("#nearNote") }; });
+    return { 塗, 凡例: document.getElementById("legend").innerText.trim(), 写真: 見える('[data-layer="photo"] img'), 年代: 見える("#eras, #eraNote:not(:empty)"), 番: 見える(".near-mark"), 一覧: 見える(".near-list"), 札: 見える("#nearNote") }; });
   const 選ぶ = (m) => page.locator(`#modes [data-mode="${m}"]`).click();
   for (const [m, 前] of [["land", (r) => r.塗 > 0 && r.凡例], ["meiji", (r) => r.塗 > 0 && r.凡例], ["photo", (r) => r.写真 > 0 && r.年代 > 0]]) {
     await 選ぶ(m);
