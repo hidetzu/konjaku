@@ -51,7 +51,34 @@
     return out;
   };
 
-  // 近い順に返す。
+  const 近い順 = (碑, lon, lat, m, n) => 碑
+    .map((it) => ({ ...it, distM: 距離(lat, lon, it.lat, it.lon) }))
+    .filter((it) => it.distM <= m)
+    .sort((a, b) => a.distM - b.distM)
+    .slice(0, n);
+
+  // 全国を 1 つにした束。地図の画面が使う（作るのは scripts/monument-bundle.mjs）。
+  //   タイルを読むと、見ている地方が配信元へ伝わる。どこを見ていても、読むのはこの 1 つだけ。
+  const 束の置き場 = "./data/monument/all.json";
+  // 列の長さが 1 つでも合わなければ null。別の碑の名前が付くより、読めないほうがよい。
+  const 束を解く = (d) => {
+    const 名 = ["name", "disasterName", "disasterKind", "builtYear"];
+    if (!d?.count || !["id", "lon", "lat", ...名].every((k) => Array.isArray(d[k]) && d[k].length === d.count)) return null;
+    let lon = 0, lat = 0;
+    const 碑 = d.id.map((id, i) => {
+      lon += d.lon[i]; lat += d.lat[i];
+      return { id, lon: lon / 1e6, lat: lat / 1e6, ...Object.fromEntries(名.map((k) => [k, d[k][i]])) };
+    });
+    return Number.isFinite(lon) && Number.isFinite(lat) ? 碑 : null;
+  };
+  // 取る は KonjakuStatic.取る。返りは { state: "ok", items } か { state: "unreachable", items: [] }。
+  const 束を読む = async (取る) => {
+    const r = await 取る(束の置き場).catch(() => null);
+    const items = r?.state === "ok" ? 束を解く(r.data) : null;
+    return items ? { state: "ok", items } : { state: "unreachable", items: [] };
+  };
+
+  // 近い順に返す（深掘り。タイルを読む）。
   //   fetchJson は呼ぶ側が渡す（fetch を直接触らない。検査がブラウザ抜きで回せる）。
   //   返す形:
   //     { state: "ok", items: [...] }        碑が見つかった
@@ -69,13 +96,9 @@
       fetchJson(`./data/monument/${Z}/${t.x}/${t.y}.json`).catch(() => null)));
     // 表に在るのに 1 枚でも引けなかった ＝ 取れなかった。0 件と混ぜない
     if (束.some((j) => !j || !Array.isArray(j.items))) return { state: "unreachable", items: [] };
-    const items = 束.flatMap((j) => j.items)
-      .map((it) => ({ ...it, distM: 距離(lat, lon, it.lat, it.lon) }))
-      .filter((it) => it.distM <= m)
-      .sort((a, b) => a.distM - b.distM)
-      .slice(0, n);
+    const items = 近い順(束.flatMap((j) => j.items), lon, lat, m, n);
     return { state: "ok", items };
   };
 
-  g.KonjakuMonument = { Z, 半径M, 上限, tileOf, 距離, 触れるタイル, nearby };
+  g.KonjakuMonument = { Z, 半径M, 上限, tileOf, 距離, 触れるタイル, nearby, 近い順, 束を解く, 束を読む };
 })(typeof window === "undefined" ? globalThis : window);
