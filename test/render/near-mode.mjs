@@ -238,6 +238,24 @@ const attribOpen = (page) => page.evaluate(() => document.getElementById("attrib
   return "番号へ";
 });
 
+足す("見えている出典の札を押したら、印の押せる広さが掛かっていても、出典が開く", "富岡", async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  let r = await underAttrib(page, ".near-dot--border");
+  for (let i = 0; i < 4 && !r.at; i++) {
+    const d = [r.to.x - r.me.x, r.to.y - r.me.y];
+    await 境目を渡す(page, [d[0] * 一px, -d[1] * 一px]); await 動かす(page, "東陽"); await 動かす(page, "富岡"); await 境目が来る(page, d);
+    r = await underAttrib(page, ".near-dot--border");
+  }
+  must(r.at, `札のすぐ上に、輪が無い: ${JSON.stringify(r)}`);
+  // 輪の真下の、札の上の端。輪の押せる広さ（44px）の中
+  const at = await page.evaluate((mark) => { const x = mark.x, y = document.getElementById("attribText").getBoundingClientRect().top + 4;
+    return { x, y, onLabel: !!document.elementFromPoint(x, y)?.closest(".attrib__box"), away: y - mark.y }; }, r.at);
+  must(at.onLabel && at.away > 0 && at.away < 22, `札に、輪の押せる広さが掛かっていない（この検査が何も見ていない）: ${JSON.stringify(at)}`);
+  await page.mouse.click(at.x, at.y);
+  must(await attribOpen(page) && !await page.evaluate(() => !!document.querySelector(".near-list [aria-current]")), "札を押したのに、出典が開かないか、輪が選ばれた");
+  return `輪から ${at.away.toFixed()}px 下の札で、出典が開く`;
+});
+
 足す("地図を続けて 2 回押したとき、1 回目で動いてきた番号を、2 回目で選ばない", "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
   await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
