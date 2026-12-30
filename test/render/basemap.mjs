@@ -5,7 +5,7 @@
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
 import { 成り立ちへ, 写真へ, 写真をやめる } from "./next.mjs";
-import { 地図, 返す, タイル, 字だけ, 注記, 建物 } from "./basemap-fake.mjs";
+import { 地図, 返す, タイル, 字だけ, 注記, 建物, addCopyOf } from "./basemap-fake.mjs";
 import { placeAt, tilePosition } from "../map-math.mjs";
 
 const SP = { width: 375, height: 667 }, 広い = { width: 1280, height: 800 };
@@ -48,7 +48,7 @@ const 色 = (page) => page.evaluate(() => {
   const 値 = (n) => { const e = document.body.appendChild(document.createElement("i")); e.style.color = `var(--map-${n})`;
     const c = getComputedStyle(e).color; e.remove(); return c; };
   const 画素 = [...document.querySelectorAll("[data-tile]")].map((c) =>
-    `rgb(${[...c.getContext("2d").getImageData(40, 40, 1, 1).data].slice(0, 3).join(", ")})`);
+    `rgb(${[...copyOf(c).getImageData(40, 40, 1, 1).data].slice(0, 3).join(", ")})`);
   return { 画素: [...new Set(画素)], 水: 値("water"), 緑: 値("park") };
 });
 const 引く = async (page, dx, 離す前に = async () => {}) => {
@@ -81,7 +81,7 @@ const 描き方を選ぶ = (page, 名) => page.route("**/basemap.js", async (r) 
   await r.fulfill({ contentType: "text/javascript", body: 後 });
 });
 const 件 = (name, setup, check, 使う = "自前", viewport = SP) => ({ name, path: PATH, origin: NEXT_BASE, viewport,
-  async setup(page) { await 塞ぐ(page); await 描き方を選ぶ(page, 使う); await setup(page); }, check });
+  async setup(page) { await addCopyOf(page); await 塞ぐ(page); await 描き方を選ぶ(page, 使う); await setup(page); }, check });
 const 出典 = (page) => page.evaluate(() => ["attribText", "attribWhat"].map((id) => document.getElementById(id).textContent));
 const 出典は = async (page, 札, 文) => {
   const r = await 出典(page);
@@ -151,6 +151,60 @@ export const CASES = [
     must(!await page.evaluate(() => globalThis.画像が出た), "待つあいだに、画像の地図へ替えた");
     return `ベクトルのまま（見始めてから ${((Date.now() - 始) / 1000).toFixed(1)} 秒）`;
   }),
+
+  // 絵の渡し方は 2 つ。どちらでも、塗り直したときに前の絵が残らない。縁の半端な画素は、重ねて描くと濃くなるので、全部の画素で比べる
+  ...[["1 枚の絵として渡す", null], ["OffscreenCanvas が無い", () => { delete globalThis.OffscreenCanvas; }],
+    ["OffscreenCanvas が 2d を返さない", () => { OffscreenCanvas.prototype.getContext = () => null; }]].map(([way, breakIt]) =>
+    件(`下地: 明るさを替えて戻しても、広げたまま替えても、前の絵が残らない（${way}）`, async (page) => {
+      if (breakIt) await page.addInitScript(breakIt);
+      await page.route(ベクトル, (r) => 返す(r, 地図({ 中身: タイル.斜めの川と橋 })));
+    }, async (page) => {
+      const cdp = await page.context().newCDPSession(page);
+      const read = async (theme) => { await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme); await page.waitForTimeout(200);
+        return page.evaluate(() => [...document.querySelectorAll("[data-tile]")].map((c) => { const d = copyOf(c).getImageData(0, 0, c.width, c.height).data; let sum = 0, part = 0;
+          for (let i = 0; i < d.length; i += 4) { sum = (sum * 31 + (d[i] << 24 | d[i + 1] << 16 | d[i + 2] << 8 | d[i + 3])) | 0; if (d[i + 3] && d[i + 3] < 255) part++; } return { sum, part }; })); };
+      await 描けた(page);
+      const isDirect = await page.evaluate(() => !!document.querySelector("[data-tile]").getContext("2d"));
+      must(isDirect === !!breakIt, `ねらった渡し方になっていない（この検査が何も見ていない）: じかに描く ${isDirect}`);
+      const light = await read("light"), dark = await read("dark");
+      must(light.every((v) => v.part > 100) && String(dark.map((v) => v.sum)) !== String(light.map((v) => v.sum)), `縁の半端な画素が無いか、塗り直していない（この検査が何も見ていない）: ${JSON.stringify([light, dark])}`);
+      must(JSON.stringify(await read("light")) === JSON.stringify(light), "塗り直したら、前の絵が残っている");
+      await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      must(JSON.stringify(await read("dark")) === JSON.stringify(dark), "広げたまま塗り直したら、前の絵が残っている");
+      must(!await page.locator('[data-layer="base"] img').count(), "読めているのに、画像の地図に替わった");
+      return `${light.length} 枚`;
+    })),
+
+  // 手放した絵は 0×0。あとから届いた物を描くと、見えない所で大きさが戻り、積もっていく
+  (() => {
+    let isHeld = false, isDown = false, held = [];
+    return 件("下地: 画面の外へ出たタイルと、画像へ替えたあとの前の絵は手放し、あとから届いても描かない", (page) => {
+      isHeld = isDown = false; held = [];
+      return page.route(ベクトル, (r) => (isDown ? r.abort() : isHeld ? held.push(r) : 返す(r, 地図())));
+    }, async (page) => {
+      await 描けた(page);
+      const keep = () => page.evaluate(() => { window.seenTiles ??= new Set(); for (const c of document.querySelectorAll("[data-tile]")) seenTiles.add(c); });
+      const left = () => page.evaluate(() => { const gone = [...seenTiles].filter((c) => !c.isConnected); return { n: gone.length, waiting: gone.filter((c) => c.dataset.state === "pending").length, kept: gone.filter((c) => c.width || c.height).length }; });
+      await keep(); isHeld = true;
+      for (let i = 0; i < 3; i++) { await 引く(page, -200); await keep(); }   // 読み終わる前に、外へ出す
+      for (let i = 0; i < 4; i++) { await 引く(page, 200); await keep(); }
+      const before = await left();
+      isHeld = false; for (const r of held) await 返す(r, 地図()).catch(() => {});
+      await page.waitForTimeout(800);
+      const after = await left();
+      must(before.waiting > 0, `読んでいる途中で外へ出たタイルが無い（この検査が何も見ていない）: ${JSON.stringify(before)}`);
+      must(!before.kept && !after.kept, `外へ出たタイルの絵を、手放していないか、あとから描いた: ${JSON.stringify([before, after])}`);
+      await keep(); isDown = true;
+      for (let i = 0; i < 8; i++) await 引く(page, -200);
+      await 画像に戻った(page);
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
+      for (const m of ["land", "map"]) await page.locator(`#modes [data-mode="${m}"]`).click();
+      await page.waitForTimeout(500);
+      const end = await left();
+      must(end.n > after.n && !end.kept, `画像の地図へ替えたのに、前の絵を手放していない: ${JSON.stringify(end)}`);
+      return `手放した ${end.n} 枚、うち読んでいる途中 ${after.waiting} 枚`;
+    });
+  })(),
 
   // 読めたうえで「この場所のタイルは無い」（遠い海など）。画像へ戻すと、無いことと読めないことが混ざる
   件("下地: データに無い場所は「読めない」にしない", (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 縮尺: [13] }))),
@@ -264,7 +318,7 @@ export const CASES = [
         // どのタイルも同じ絵。画面の外のものもあるので、いちばん多い所を取る
         出[名] = Math.max(...[...document.querySelectorAll("[data-tile]")].map((t) => {
           const c = 色名 === "building" ? t : 字, k = c.width / c.clientWidth, a = t.getBoundingClientRect(), b = c.getBoundingClientRect();
-          const d = c.getContext("2d").getImageData((a.x - b.x + x - 12) * k, (a.y - b.y + y - 12) * k, 24 * k, 24 * k).data;
+          const d = copyOf(c).getImageData((a.x - b.x + x - 12) * k, (a.y - b.y + y - 12) * k, 24 * k, 24 * k).data;
           let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255 && 色.every((v, j) => Math.abs(d[i + j] - v) < 3)) n++;
           return n;
         }));

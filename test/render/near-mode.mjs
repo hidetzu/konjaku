@@ -3,7 +3,7 @@
 // 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、border の返りを差し替える。
 import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must, watchTime, passTime } from "./lib.mjs";
-import { 地図, 返す, タイル } from "./basemap-fake.mjs";
+import { 地図, 返す, タイル, addCopyOf } from "./basemap-fake.mjs";
 import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
 
 export const CASES = [];
@@ -560,7 +560,7 @@ const 明るさ = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
 足す("土地の高さの色が出ているあいだだけ、水を、その上に地図と同じ色で描く。橋は水に隠れない", "金沢", async (page) => {
   await page.emulateMedia({ colorScheme: "light" });
   await 答え待ち(page);
-  const 水 = () => page.evaluate(() => [...document.querySelectorAll("[data-water]")].map((c) => { const 元 = document.querySelector(`[data-tile="${c.dataset.water}"]`), 画素 = (e, x, y) => String(e.getContext("2d").getImageData(x, y, 1, 1).data);
+  const 水 = () => page.evaluate(() => [...document.querySelectorAll("[data-water]")].map((c) => { const 元 = document.querySelector(`[data-tile="${c.dataset.water}"]`), 画素 = (e, x, y) => String(copyOf(e).getImageData(x, y, 1, 1).data);
     return { 位置: c.style.left === 元.style.left && c.style.top === 元.style.top, 水の所: [画素(c, 40, 40), 画素(元, 40, 40)], 橋: [画素(c, 40, 256), 画素(元, 40, 256)], 陸: 画素(c, 400, 40) }; }));
   // 要らないあいだは、空の層も置かない（上に空の層が在ると、下の層が押しを受けても気づけない）
   const 層 = () => page.evaluate(() => [...document.querySelectorAll("#map > .layer")].map((e) => e.dataset.layer).join());
@@ -582,26 +582,26 @@ const 明るさ = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
   await page.mouse.up(); await 答え待ち(page);
   合う(await 水(), "引いたあと");
   await page.emulateMedia({ colorScheme: "dark" });
-  await 待つ(page, (前) => String(document.querySelector("[data-water]").getContext("2d").getImageData(40, 40, 1, 1).data) !== 前, "水が暗い色に替わる", 明[0].水の所[0]);
+  await 待つ(page, (前) => String(copyOf(document.querySelector("[data-water]")).getImageData(40, 40, 1, 1).data) !== 前, "水が暗い色に替わる", 明[0].水の所[0]);
   合う(await 水(), "暗い画面で");
   await page.locator('#modes [data-mode="land"]').click();
   await 無い("高さの色を消しても");
   return `${明.length} 枚`;
-}, { setup: async (page) => { await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
+}, { setup: async (page) => { await addCopyOf(page); await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
 
 // 水の層は、地図の絵を水の形に切り抜いた写し。切り抜かないと、陸の上の道まで高さの色の上に出る
 足す("陸の上の道は、土地の高さの色の下に在り、水と同じ層に出てこない", "金沢", async (page) => {
   await page.emulateMedia({ colorScheme: "light" });
   await 答え待ち(page); await 近くへ(page); await 色が(page, "ok");
   const r = await page.evaluate(() => [...document.querySelectorAll("[data-water]")].map((c) => {
-    const 元 = document.querySelector(`[data-tile="${c.dataset.water}"]`), 画素 = (e, x, y) => String(e.getContext("2d").getImageData(x * e.width / 512, y * e.height / 512, 1, 1).data);
+    const 元 = document.querySelector(`[data-tile="${c.dataset.water}"]`), 画素 = (e, x, y) => String(copyOf(e).getImageData(x * e.width / 512, y * e.height / 512, 1, 1).data);
     // 左半分が水。道は真ん中を横切り、(100, 256) では橋、(400, 256) では陸の上
     return { 橋: 画素(c, 100, 256), 地図の道: 画素(元, 400, 256), 水の層の道: 画素(c, 400, 256),
       高さの下: !!(元.compareDocumentPosition(document.querySelector(".near-height")) & Node.DOCUMENT_POSITION_FOLLOWING) }; }));
   must(r.length && r.every((x) => x.地図の道.endsWith(",255") && x.橋 === x.地図の道), `陸の上の道か、橋を読めていない（この検査が何も見ていない）: ${JSON.stringify(r)}`);
   must(r.every((x) => x.高さの下 && x.水の層の道 === "0,0,0,0"), `陸の上の道が、高さの色の上に出ている: ${JSON.stringify(r)}`);
   return `${r.length} 枚`;
-}, { setup: async (page) => { await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
+}, { setup: async (page) => { await addCopyOf(page); await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
 
 // 番号・境目・「ここ」の、真ん中の場所と 6×6px の絵。縁は、下の地図と混ざるので撮らない。
 //   続けて 2 回、場所も絵も同じになるまで撮り直す。動いている途中や、描きかけを比べない

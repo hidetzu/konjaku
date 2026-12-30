@@ -36,6 +36,9 @@ export const タイル = {
   // 左半分が水。その真ん中を、道が横切る
   川と橋: Buffer.concat([層("WA", 3, [9, zig(0), zig(0), 26, zig(E / 2), zig(0), zig(0), zig(E), zig(-E / 2), zig(0), 15]),
     層("RdCL", 2, [9, zig(0), zig(E / 2), 10, zig(E), zig(0)], { vt_rdctg: "国道", vt_rnkwidth: "19.5m以上" })]),
+  // 縁が画素にそろわない形
+  斜めの川と橋: Buffer.concat([層("WA", 3, [9, zig(0), zig(0), 26, zig(1640), zig(0), zig(820), zig(E), zig(-2460), zig(0), 15]),
+    層("RdCL", 2, [9, zig(0), zig(E / 4), 10, zig(E), zig(E / 2 + 100)], { vt_rdctg: "国道", vt_rnkwidth: "19.5m以上" })]),
   知らない層: 層("Mizu", 3, 全面),
 };
 
@@ -62,3 +65,6 @@ export const 返す = (route, 全体, 版 = "\"a\"") => {
     "content-type": "binary/octet-stream", "access-control-allow-origin": "*",
     "access-control-expose-headers": "etag,last-modified" } });
 };
+
+// 下地の絵は、描き終えた 1 枚として置かれ、じかには画素を読めない。写しを読む口 copyOf(canvas) を、ページに足す
+export const addCopyOf = (page) => page.addInitScript(() => { globalThis.copyOf = (c) => { const to = document.createElement("canvas"); to.width = c.width; to.height = c.height; const p = to.getContext("2d"); p.drawImage(c, 0, 0); return p; }; });
