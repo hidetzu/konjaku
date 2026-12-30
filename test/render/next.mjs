@@ -7635,7 +7635,7 @@ for (const [名, viewport] of [
           const 表 = await fetch("./data/landform.json").then((r) => r.json());
           const 名 = [...new Set(Object.values(表.codes))].sort((a, b) => b.length - a.length)[0];
           const t = document.getElementById("edgeText");
-          t.textContent = globalThis.KonjakuAnswer.BORDER.一行("南東", 1200, 名);
+          t.textContent = globalThis.KonjakuAnswer.BORDER.一行({ 方角: 3, m: 1200, 区分: 名 });
           return { 名, 字: t.textContent,
             切れ: t.scrollWidth > t.clientWidth + 1,
             行: Math.round(document.getElementById("edge").getBoundingClientRect().height),

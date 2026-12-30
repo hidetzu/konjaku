@@ -96,7 +96,7 @@
       if (番号が) return 順番;
       const s = r.walk.stops.find((s) => g.KonjakuGeo.距離(所.lat, 所.lon, s.lat, s.lon) === r.m);
       const [x, y] = 写す(s.lat, s.lon), [x0, y0] = 写す(所.lat, 所.lon);
-      return [...順番, 字.散歩道の字.遠い目印(s.name, g.KonjakuBorder.方角(Math.atan2(x - x0, y0 - y) * 180 / Math.PI), r.m)];
+      return [...順番, 字.散歩道の字.遠い目印({ 名: s.name, 方角: g.KonjakuBorder.方角(Math.atan2(x - x0, y0 - y) * 180 / Math.PI), m: r.m })];
     }
 
     // 散歩道が近くに在るあいだだけ、土地の高さを重ねる。どの散歩道で出すかは near-height.js が決める。
