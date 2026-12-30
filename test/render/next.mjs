@@ -3824,7 +3824,18 @@ CASES.push({
 //
 // ⚠ **「class が付いているか」を見ない。**⚠ **付け忘れた新しい板を見逃す**（⚠ いまと同じ）。
 //   ⚠ **幅そのものを見る。**⚠ **板が増えても勝手に捕まる。**
-// ⚠ **狭い幅（700px 未満）では全幅が正しい。**⚠ **見るのは広い幅だけ。**
+// ⚠ **狭い幅（700px 未満）では全幅が正しい。**⚠ **幅の数を見るのは広い幅だけ。**狭い幅は、帯の中身と端がそろうことを見る。
+CASES.push({
+  name: "狭い幅では、検索欄と答えの板の端が、上の帯の中身とそろう",
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 375, height: 667 },
+  async check(page) {
+    const r = await page.evaluate(() => [".brand__inner", "#bar", "#bottom"].map((s) => {
+      const b = document.querySelector(s).getBoundingClientRect(); return `${b.left}〜${b.right}`;
+    }));
+    must(new Set(r).size === 1, `端がそろっていない（帯・検索欄・板）: ${r.join(" ／ ")}`);
+    return r[0];
+  },
+});
 for (const [名, viewport] of [
   ["タブレット横", { width: 1024, height: 768 }],
   ["PC", PC],
