@@ -108,6 +108,25 @@
   // 続けて何枚も描くと、そのあいだ、答えの字を出す番が来ない。1 枚ごとに譲る
   const 譲る = () => new Promise((ok) => (g.scheduler?.postTask ? g.scheduler.postTask(ok, { priority: "background" }) : setTimeout(ok)));
 
+  // canvas に、size 四方の絵を 1 度だけ描く。draw(p) が、裏の canvas に描く。
+  //   ふつうの canvas は、置き場所が動くだけのコマでも、中身をブラウザへ渡し直すことがある。地図を引くあいだ、それだけで重い（GPU を CPU で真似た Chromium で実測）。
+  //   描き終えた 1 枚の絵として渡せば、描き直すまで渡し直さない。使えないブラウザでは、じかに描く。
+  //   どちらで描くかは、初めに 1 度だけ決める。1 つの canvas に、2 つのやり方は混ぜられない
+  const canHandOver = (() => {
+    try { return !!(new OffscreenCanvas(1, 1).getContext("2d") && document.createElement("canvas").getContext("bitmaprenderer")); }
+    catch { return false; }
+  })();
+  function drawPicture(canvas, size, draw) {
+    canvas.width = canvas.height = size;   // 前の絵を消す。じかに描くときは、描き方の設定も初めに戻る
+    if (!canHandOver) return draw(canvas.getContext("2d"));
+    const back = new OffscreenCanvas(size, size);
+    draw(back.getContext("2d"));
+    canvas.getContext("bitmaprenderer").transferFromImageBitmap(back.transferToImageBitmap());
+  }
+
+  // 要らなくなった絵を、片づけの番を待たずに手放す。大きいので、積もると古い端末で落ちうる
+  const release = (canvas) => { if (canvas) { canvas.remove(); canvas.width = canvas.height = 0; } };
+
   function 作る({ 変わった }) {
     const { VectorTile, PbfReader } = g.VTRead;
     const タイル = new Map(), dpr = Math.min(devicePixelRatio || 1, 3);
@@ -129,7 +148,7 @@
 
     // 水の所だけを、面の絵から写し取る。橋や道も一緒に写るので、水が橋を隠すことはない
     function 水を写す(t) {
-      t.水?.remove();
+      release(t.水);
       const c = t.水 = document.createElement("canvas"), p = c.getContext("2d");
       c.width = t.el.width; c.height = t.el.height;
       c.dataset.water = t.鍵;
@@ -169,20 +188,20 @@
     }
 
     function 塗り分け(t) {
-      const c = t.el, 細 = Math.min(dpr, 2);   // 面は 2 倍まで。3 倍にすると、引いたときに重い
-      c.width = c.height = S * 細;
-      const p = c.getContext("2d");
-      p.scale(細, 細);
-      const { 塗る, 引く } = 筆(p, t);
-      塗る("TpgphArea", "park"); 塗る("BldA", "building");
-      水を描く(p, t);
-      for (const f of t.層.Cntr) 引く(f, "contour", 1);
-      const 順 = (f) => 道の順[f.属性.vt_rdctg] ?? 1;
-      for (const f of [...t.層.RdCL].sort((a, b) => 順(a) - 順(b))) {
-        const 種 = f.属性.vt_rdctg;
-        種 === 高速 ? 引く(f, "highway", 7) : 引く(f, 道の色[種] ?? "road", 太さ[f.属性.vt_rnkwidth] ?? 1);
-      }
-      for (const f of t.層.RailCL) if (f.属性.vt_railstate !== "地下") 引く(f, "rail", 1.6);
+      const 細 = Math.min(dpr, 2);   // 面は 2 倍まで。3 倍にすると、引いたときに重い
+      drawPicture(t.el, S * 細, (p) => {
+        p.scale(細, 細);
+        const { 塗る, 引く } = 筆(p, t);
+        塗る("TpgphArea", "park"); 塗る("BldA", "building");
+        水を描く(p, t);
+        for (const f of t.層.Cntr) 引く(f, "contour", 1);
+        const 順 = (f) => 道の順[f.属性.vt_rdctg] ?? 1;
+        for (const f of [...t.層.RdCL].sort((a, b) => 順(a) - 順(b))) {
+          const 種 = f.属性.vt_rdctg;
+          種 === 高速 ? 引く(f, "highway", 7) : 引く(f, 道の色[種] ?? "road", 太さ[f.属性.vt_rnkwidth] ?? 1);
+        }
+        for (const f of t.層.RailCL) if (f.属性.vt_railstate !== "地下") 引く(f, "rail", 1.6);
+      });
       if (水を見せる) 水を写す(t);
     }
 
@@ -296,7 +315,7 @@
             t.el.style.top = `${そろえる(y * S - top)}px`;
             if (t.水) { t.水.style.left = t.el.style.left; t.水.style.top = t.el.style.top; }
           }
-        for (const [鍵, t] of タイル) if (!要る.has(鍵)) { t.el.remove(); t.水?.remove(); タイル.delete(鍵); 替わった = true; }
+        for (const [鍵, t] of タイル) if (!要る.has(鍵)) { release(t.el); release(t.水); タイル.delete(鍵); 替わった = true; }
         if (替わった) 字を置く();
         字を描く();
       },
@@ -307,12 +326,12 @@
       },
       水を出す(見せる) {
         水を見せる = 見せる;
-        for (const t of タイル.values()) if (見せる) { if (t.層) 水を写す(t); } else { t.水?.remove(); t.水 = null; }
+        for (const t of タイル.values()) if (見せる) { if (t.層) 水を写す(t); } else { release(t.水); t.水 = null; }
       },
       印の名を除く(次) { 印の名 = 次; 字を置く(); if (範囲) 字を描く(); },
       様子: () => (読めない ? "unreachable"
         : [...タイル.values()].some((t) => t.el.dataset.state === "pending") ? "pending" : "ok"),
-      片づける() { 片づけた = true; タイル.clear(); 面.remove(); 字.remove(); 水.remove(); },
+      片づける() { 片づけた = true; for (const t of タイル.values()) { release(t.el); release(t.水); } タイル.clear(); 面.remove(); 字.remove(); 水.remove(); },
     };
   }
 
