@@ -49,7 +49,8 @@
   }
 
   function save(store, list) {
-    try { store.setItem(KEY, JSON.stringify(list)); return true; }
+    const text = JSON.stringify(list);
+    try { store.setItem(KEY, text); return store.getItem(KEY) === text; }   // 書いたあとに読み直して、確かめる
     catch { return false; }   // ⚠ 容量切れ。⚠ 握りつぶさず、⚠ 失敗を返す
   }
 
@@ -64,6 +65,36 @@
     const list = 変える(r.list);
     return { ok: list === r.list || save(store, [...list, ...r.読めない行]), list };
   }
+
+  // 画面が控えを変える口は、ここだけ。タブどうしで順番を待ち、1 つずつ update する。
+  //   待たないと、2 つのタブが同時に読んで書いたとき、後に書いたほうが、先の変更を消す。
+  //   返すのは Promise。中身は update と同じ。書けたと言うのは、これが ok を返してから。
+  //   WAIT_MS 待っても順番が来なければ、書かずに ok: false を返す。そのあと順番が来ても、もう書かない。
+  //   待つあいだに画面を離れるときは、待たずに書く。離れたあとに、もう一度押してもらうことはできない。
+  //   順番待ちが無いブラウザ（http で開いた所も）では、その場で書く。
+  const WAIT_MS = 2000;
+  const waiting = new Set();
+  const writeAll = () => { for (const write of [...waiting]) write(); };
+  g.addEventListener?.("pagehide", writeAll);
+  g.addEventListener?.("visibilitychange", () => { if (g.document.visibilityState === "hidden") writeAll(); });
+
+  const change = (store, changeList) => new Promise((resolve, reject) => {
+    const locks = g.navigator?.locks;
+    if (!locks) { resolve(update(store, changeList)); return; }
+    const canceler = new AbortController();
+    // 先に来た 1 つだけが効く。残りは取り消す
+    const once = (answer) => () => {
+      if (!waiting.delete(write)) return;
+      clearTimeout(timer);
+      canceler.abort();
+      try { resolve(answer()); } catch (e) { reject(e); }
+    };
+    const write = once(() => update(store, changeList));
+    const timer = setTimeout(once(() => ({ ok: false, list: [] })), WAIT_MS);
+    waiting.add(write);
+    // 順番待ちそのものを使えないと断られたら（置き場の設定など）、その場で書く
+    locks.request(KEY, { signal: canceler.signal }, write).catch(write);
+  });
 
   // いまの地点に一致する記録。⚠ **無ければ null。**
   function findAt(list, lon, lat) {
@@ -197,6 +228,6 @@
     return { list: out, 足した, 重なった };
   }
 
-  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, findAt, add, remove, putBack,
+  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, change, WAIT_MS, findAt, add, remove, putBack,
                      toText, fromText, merge, bytes2b64, b642bytes };
 })(typeof globalThis !== "undefined" ? globalThis : this);
