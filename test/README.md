@@ -37,7 +37,6 @@ node test/render-scope.mjs origin/main...HEAD   何を回すべきか
 
 ```
 scripts/bl-format.mjs   建物の詰め方（⚠ 取り込み・詰め直し・検査が使う）
-scripts/db.mjs          貯める箱（⚠ 取り込み・書き出し・検査が使う）
 scripts/sw-hash.mjs     Service Worker の版（⚠ 版を振る側と検査が使う）
 scripts/version.mjs     配信物の出どころ
 ```
