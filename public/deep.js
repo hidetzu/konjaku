@@ -277,8 +277,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       const e = new Error(String(r.status)); e.status = r.status; throw e;
     });
     const r = await KonjakuGround.nearby(lon, lat, 取る)
-      .catch(() => ({ 地盤: { state: "unreachable" }, 見込み: { state: "unreachable" },
-                      版: KonjakuGround.版 }));
+      .catch(() => ({ 地盤: { state: "unreachable" }, 見込み: { state: "unreachable" } }));
     // どちらも無いなら、節ごと出さない（海の上がこれ）。黙るのではなく、
     //   そこはそもそも「この資料の対象範囲」ではない。
     if (r.地盤.state === "absent" && r.見込み.state === "absent") return;
@@ -326,7 +325,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       for (const x of r.見込み.段) {
         const li = document.createElement("li");
         const k = document.createElement("span"); k.className = "ground__k";
-        k.textContent = W.震度(x.震度);
+        k.textContent = W.震度(x.key);
         const v = document.createElement("span"); v.className = "ground__v";
         v.textContent = KonjakuAnswer.確率の字(x.確率);
         // 4 つの値を見くらべられるようにする。字と字のあいだの空きに置くので、行は増えない。
@@ -343,7 +342,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
 
     // 値の断りと出典は、値を 1 つでも出したときだけ
     const 値が在る = r.地盤.state === "ok" || r.見込み.state === "ok";
-    groundFrom.textContent = 値が在る ? W.出典(r.版) : "";
+    groundFrom.textContent = 値が在る ? W.出典 : "";
     groundNote.textContent = 値が在る ? W.断り : "";
     groundFrom.hidden = groundNote.hidden = !値が在る;
 
@@ -395,6 +394,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   //   ⚠ 取れなかったものは、取れなかったと書く。空欄にしない（掟 §1）。
   async function drawRead(lon, lat, t) {
     const 行 = [];
+    let 読めない = false;   // 読めなかった資料が 1 つでも在るか
     const 足す = (名, 中身) => 行.push(
       `<div><dt>${esc(名)}</dt><dd>${中身}</dd></div>`);
     // 生の URL を並べない（2026-09-01。Owner 指示）。
@@ -407,37 +407,38 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const リンク = (u, 名) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(名)}</a>`;
 
     // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
-    const 読めなかった = `うまく${esc(KonjakuWords.UNREAD)}`;
+    const 読めなかった = (名) => { 読めない = true; 足す(名, `うまく${esc(KonjakuWords.UNREAD)}`); };
 
     const ev = t.evidence ?? {};
     if (ev.tile) 足す("いまの地形分類", `${リンク(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
       + (ev.detail ? `・${esc(ev.detail)}` : ""));
     if (ev.artificialTile) 足す(KonjakuAnswer.人の手(t.artificial),
       `${リンク(ev.artificialTile, "国土地理院「地形分類（人工地形）」")}<br>区分コード ${esc(String(ev.artificialCode ?? "—"))}`);
-    else if (t.artificialUnread) 足す(KonjakuAnswer.人の手(), 読めなかった);
+    else if (t.artificialUnread) 読めなかった(KonjakuAnswer.人の手());
 
     const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
     if (m?.evidence?.tile) {
       const px = m.evidence.pixel;
       足す("明治期の低湿地", `${リンク(m.evidence.tile, "国土地理院「明治期の低湿地」")}`
         + (px ? `<br>タイル ${esc(String(px[0]))}/${esc(String(px[1]))} の画素 (${esc(String(px[2]))}, ${esc(String(px[3]))})` : ""));
-    } else if (KonjakuLand.明治期の答え(m).reason === "unreachable") 足す("明治期の低湿地", 読めなかった);
+    } else if (KonjakuLand.明治期の答え(m).reason === "unreachable") 読めなかった("明治期の低湿地");
     const e = await KonjakuLand.elevation(lon, lat).catch(() => null);
     if (e?.evidence?.tile) 足す("標高", `${リンク(e.evidence.tile, "国土地理院「標高タイル」")}`
       + (e.evidence.source ? `<br>${esc(e.evidence.source)}` : ""));
-    else if (!e || e.state === Konjaku.STATE.UNREACHABLE) 足す("標高", 読めなかった);
+    else if (!e || e.state === Konjaku.STATE.UNREACHABLE) 読めなかった("標高");
 
     const f = await KonjakuLand.photos(lon, lat).catch(() => null);
     if (f?.eras?.length) {
       const 残る = f.eras.filter((x) => x.state === Konjaku.STATE.OK && !x.blank);
       const 読めず = f.eras.filter((x) => x.state === Konjaku.STATE.UNREACHABLE);
+      if (読めず.length) 読めない = true;
       足す("空中写真", KonjakuWords.写真の記録({ 残る: 残る.length, 読めず: 読めず.length, 全部: f.eras.length })
         .map(esc).join("<br>"));
     }
     if (!行.length) return;
     // 読めなかった資料が在ることは、畳んだままでも分かるようにする。
     //   数は言わない。ここに並ぶのは画面が読む資料の一部で、碑や揺れの値は入っていない。
-    言う(readMiss, 行.some((x) => x.includes("読み込めませんでした")) ? "うまく読み込めなかったものがあります" : "");
+    言う(readMiss, 読めない ? "うまく読み込めなかったものがあります" : "");
     readSec.hidden = false;
     readEl.innerHTML = 行.join("");
   }

@@ -2162,6 +2162,29 @@ CASES.push({
     },
   });
 
+  // 画面は、出した字を読み返して判定しない。言い方だけを替えた写しを配り、断りと折り返しが前と同じに働くことを見る。
+  CASES.push({
+    name: "言い方を替えても、読めなかったという断りと、答えの終わりの折り返しは変わらない",
+    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    async setup(page) {
+      await page.route(/\/(words|answer)\.js$/, async (r) => {
+        const 元 = await r.fetch(), 字 = await 元.text();
+        await r.fulfill({ response: 元, body: 字.replaceAll("読み込めません", "受け取れません").replaceAll("でした", "だったようです") });
+      });
+      await page.route(/\/xyz\/dem/, 落とす);
+    },
+    async check(page) {
+      await 待つ(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
+      const 行 = await page.evaluate(() => document.getElementById("read").textContent), 印 = await page.locator("#readMiss").innerText();
+      must(行.includes("うまく受け取れませんだったようです") && !行.includes("読み込めません"), `言い方が替わっていない（この検査は何も見ていない）: ${行}`);
+      must(印 === "うまく読み込めなかったものがあります", `言い方を替えたら、畳んだ見出しの断りが黙った: 「${印}」`);
+      await page.goto(`${NEXT_BASE}/?${KASUKABE}`); await waitAnswer(page);
+      const 答え = await page.evaluate(() => ({ 字: document.getElementById("gloss").textContent, 結び: document.querySelector("#gloss .ans__end")?.textContent ?? "" }));
+      must(/^ここは .+ だったようです$/.test(答え.字) && 答え.結び === "だったようです", `言い方を替えたら、答えの終わりが途中で折り返す: ${JSON.stringify(答え)}`);
+      return `「${印}」・「${答え.字}」`;
+    },
+  });
+
   // ⚠ **読めなかった資料の行を、⚠ 記録から黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
   //   ⚠ **資料が無い（404）ときは、⚠ 「読み込めませんでした」と言わない**（掟 §1）。
   for (const [行, 口] of [

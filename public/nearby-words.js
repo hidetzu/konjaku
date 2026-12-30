@@ -94,6 +94,9 @@
     };
   };
 
+  // 土地の高さの色の説明。色を出す部品（components/near-height）へ渡す
+  const 高さの字 = { 名: "土地の高さ", 低い: "低い", 高い: "高い" };
+
   const 記録の字 = {
     見出し: (年代, 地域) => `${年代} 年ごろの、${地域}の公式の記録`,
     読めない: "うまく読み込めませんでした",
@@ -119,5 +122,5 @@
     };
   };
 
-  g.KonjakuNearbyWords = { 近く, 近くの字, 散歩道, 散歩道の字, 合わせる, 記録 };
+  g.KonjakuNearbyWords = { 近く, 近くの字, 散歩道, 散歩道の字, 高さの字, 合わせる, 記録 };
 })(typeof window === "undefined" ? globalThis : window);

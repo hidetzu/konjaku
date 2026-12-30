@@ -26,6 +26,9 @@
   //   実測（375×667）: 豊洲の見出しが 2 行 → 1 行、カード 315 → 303px。
   const SOURCE = { meiji: "明治期の地図", terrain: "いまの地形" };
 
+  // 文の終わりの、途中で折り返さない所。答えの 結び に入れて返し、画面は字を見て探さない。
+  const 結び = "でした";
+
   // 明治期が答えを出せない 3 つの状態。混ぜない（docs/adr/0056）。
   //   1 文にまとめない。「取れなかった」と「無い」は別のこと。
   //   主語は上のラベル（明治期の地図）が補う。だから字の中で繰り返さない。
@@ -59,14 +62,15 @@
   const MEIJI_NONE_PARTS = {
     absent:      (主) => `このあたりは、${主}の範囲の外です`,
     noClass:     (主) => `${主}では、この場所に色が付いていません`,
-    unreachable: (主) => `${主}を、うまく読み込めませんでした`,
+    unreachable: (主) => `${主}を、うまく読み込めません${結び}`,
     // ⚠ **読み取れなかった**（2026-10-03。Owner が決めた字。`docs/adr/0109`）。
     //   ⚠ **`noClass`（色が付いていません）と混ぜない。**⚠ **あちらは「無い」と言っている。**
     //   ⚠ **こちらは「読み取れなかった」**（掟 §1。⚠ 取れなかった ≠ 無い）。
     //   ⚠ **内部語（区分を特定できず）は出さない。**
-    unmatched:   (主) => `${主}からは、この場所の区分を読み取れませんでした`,
+    unmatched:   (主) => `${主}からは、この場所の区分を読み取れません${結び}`,
   };
   const meijiNone = (none, 主 = "この地図") => MEIJI_NONE_PARTS[none]?.(主) ?? "";
+  const なしの結び = (none) => none === "unreachable" || none === "unmatched" ? 結び : "";
   const MEIJI_NONE = Object.fromEntries(
     Object.keys(MEIJI_NONE_PARTS).map((k) => [k, meijiNone(k)]));
 
@@ -170,7 +174,7 @@
     //   ⚠ **読み取れなかったとき（unmatched）も、⚠ ここには来ない。**
     //   ⚠ **`kind` は land.js が決める。**⚠ **ここで生の返りを解釈しない。**
     if (meiji && meiji.kind === "area" && meiji.value)
-      return { label: SOURCE.meiji, head: `ここは ${meiji.value} でした`, 切ってよい: true, sub: 成り立ち, 断り: 断りを並べる("", 広い区分),
+      return { label: SOURCE.meiji, head: `ここは ${meiji.value} ${結び}`, 結び, 切ってよい: true, sub: 成り立ち, 断り: 断りを並べる("", 広い区分),
                出した: 区分名を添える && 成り立ち ? [meiji.value, terrain] : [meiji.value] };
     // 地形分類そのものが昔を名指す。出典は 2 行目と同じなので、ラベルはそちらに任せない。
     //   見出しが地形分類の字そのものなので、ラベルもそう名乗る。
@@ -203,7 +207,7 @@
                sub: "", 断り: 断りを並べる(明治期のこと, 広い区分),
                出した: 区分名を添える ? [terrain] : [] };
     // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
-    return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", sub: "", 断り: 断りを並べる("", 広い区分),
+    return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", 結び: なしの結び(meiji && meiji.reason), sub: "", 断り: 断りを並べる("", 広い区分),
              出した: [] };
   };
 
@@ -242,10 +246,12 @@
 
   // 狭い幅の「明治期」の答え。m は land.js の meijiAnswer。
   //   言い切れないときは、文が資料の名前を持つので、上の出典の行は出さない（同じ字が 2 回並ぶ）。
+  //   資料を読めなかったときは、読めない を true にする。凡例が、同じ断りを重ねないために使う。
   const meijiLines = (m) => m?.kind === "area" && m.value
-    ? { label: SOURCE.meiji, head: `ここは ${m.value} でした`, 切ってよい: true, sub: "", 断り: "" }
-    : { label: "", sub: "", 断り: "",
-        head: m?.kind === "structure" ? meijiDrawn(m.value, SOURCE.meiji) : meijiNone(m?.reason ?? "unreachable", SOURCE.meiji) };
+    ? { label: SOURCE.meiji, head: `ここは ${m.value} ${結び}`, 結び, 切ってよい: true, sub: "", 断り: "" }
+    : m?.kind === "structure" ? { label: "", head: meijiDrawn(m.value, SOURCE.meiji), sub: "", 断り: "" }
+    : なしの答え(m?.reason ?? "unreachable");
+  const なしの答え = (none) => ({ label: "", head: meijiNone(none, SOURCE.meiji), 結び: なしの結び(none), 読めない: none === "unreachable", sub: "", 断り: "" });
 
   // いま出している空中写真の名乗り。広い幅は画面に出す。狭い幅では、画面は年代の帯が示し、これは読み上げだけが言う。
   const photoNow = (era) => `空中写真 ${era.label}${era.sub ? `（${era.sub}）` : ""}`;
@@ -383,6 +389,7 @@
     return `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
   };
 
+  const 震度の段 = { T30_I45_PS: "5弱", T30_I50_PS: "5強", T30_I55_PS: "6弱", T30_I60_PS: "6強" };
   const GROUND = {
     見出し: "地盤と揺れ",
     // 範囲を字の中に入れる。実測（2026-09-02）で、240m 動くと区分の名前が変わった。
@@ -396,11 +403,12 @@
     値と読み方: "揺れやすさの値と、読み方",
     // 期間と、何の確率かを見出しの中に入れる。「今後30年間に」だけでは何の話か分からない。
     見込み: "今後 30 年に、この強さの揺れが起きる見込み",
-    震度: (s) => `震度${s}以上`,
+    震度: (key) => `震度${震度の段[key]}以上`,   // key は ground.js の 段
     // 低い値を「安全」と読ませない。この 2 文は削らない（一帯の値であることは、上の 範囲 が言う）。
     断り: "少し離れると、別の区分になることがあります。"
         + "低い値も「揺れない」という意味ではありません。",
-    出典: (版) => `出典 防災科学技術研究所 J-SHIS（${版.表層} ／ ${版.揺れ}）`,
+    // どの版を読んだかを出す。無いと、あとで突き合わせられない。版は ground.js の URL とそろえる
+    出典: "出典 防災科学技術研究所 J-SHIS（表層地盤 V2 ／ 確率論的地震動予測地図 2024 年版）",
     // 取れなかったとき。「無い」と言わない（docs/adr/0056 と同じ 3 状態）。
     無い: {
       地盤: "この資料は、この場所の地盤を含んでいません",

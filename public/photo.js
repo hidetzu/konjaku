@@ -2,7 +2,7 @@
 //
 // 1 枚も届いていないのに、写真が出ていると言わない。
 // 画面も通信も持たない。絵は { complete, naturalWidth } を持つもの（img のまま渡してよい）。
-//   届かなかったときの字は words.js の photoSay、届いたときの年代の字は answer.js の photoNow。
+//   字は持たない。届かなかったときの字は words.js の photoSay、届いたときの年代の字は answer.js の photoNow。
 //
 // <script src="./photo.js"></script> → globalThis.KonjakuPhoto
 (function (g) {
@@ -34,8 +34,7 @@
   const 言う字 = (kind, era, 狭い) => {
     const 断り = g.KonjakuWords.photoSay(kind);
     if (狭い) return 断り;
-    const 写真 = kind === "ok" ? g.KonjakuAnswer.photoNow(era) : 断り;
-    return (写真 && `${写真}。`) + "地形の色は消しています";
+    return g.KonjakuWords.写真と色(kind === "ok" ? g.KonjakuAnswer.photoNow(era) : 断り);
   };
 
   g.KonjakuPhoto = { 猶予, だめ, 全部出た, 届き, 言う字 };

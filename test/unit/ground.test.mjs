@@ -7,6 +7,7 @@ import { 読み込む } from "./lib.mjs";
 const G = 読み込む("ground.js").KonjakuGround;
 const 地盤 = { features: [{ properties: { JNAME: "埋立地", ARV: "2.1", AVS: "180" } }] };
 const 揺れ = { features: [{ properties: Object.fromEntries(G.段.map((x, i) => [x.key, String(0.9 - i / 5)])) }] };
+const { GROUND } = 読み込む("answer.js").KonjakuAnswer;
 const 失敗 = (status) => () => { throw Object.assign(new Error("取れない"), { status }); };
 
 // 2 つの口に、別々の返事をさせる
@@ -30,4 +31,9 @@ test("地盤と揺れは、中身の無い返事を「無い」、4 段そろわ
   const 欠けた = structuredClone(揺れ);
   delete 欠けた.features[0].properties[G.段[2].key];
   assert.deepEqual(await 引く(() => 地盤, () => 欠けた), ["ok", "unreachable"]);
+});
+
+test("読む 4 段と資料の版に、画面に出す字がそろっている", () => {
+  assert.deepEqual([...G.段].map((x) => GROUND.震度(x.key)), ["震度5弱以上", "震度5強以上", "震度6弱以上", "震度6強以上"]);
+  assert.ok(GROUND.出典.includes(`表層地盤 ${G.表層.match(/sstrct\/(\w+)/)[1]}`) && GROUND.出典.includes(`${G.揺れ.match(/pshm\/Y(\d+)/)[1]} 年版`), GROUND.出典);
 });

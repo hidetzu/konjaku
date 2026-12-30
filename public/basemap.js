@@ -70,7 +70,7 @@
   //   ほかの描き方が読めないときの、戻る先でもある。画像も読めなければ、その先は無い（いままでと同じ）。
   function 画像() {
     const 層 = 層を作る("pale");
-    return { 面: 層.el, 字: null, 水: null, 出典: { 文: "国土地理院の淡色地図", 加工: false },
+    return { 面: 層.el, 字: null, 水: null, 出典: { 文: g.KonjakuWords.下地の出典.画像, 加工: false },
       描く: (範囲) => 敷く(層, 範囲, { url: (z, x, y) => `${g.Konjaku.GSI}/pale/${z}/${x}/${y}.png` }),
       色み() {}, 様子: () => "ok", 片づける: () => 層.el.remove() };
   }

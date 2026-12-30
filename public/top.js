@@ -122,10 +122,9 @@
   addEventListener("pageshow", (e) => {
     if (!e.persisted) return;
     覚える();
-    const 前の断り = KonjakuAnswer.whereFailed(字の鍵());
     覚えから = true;
     名乗る();
-    if (kickNote.textContent === 前の断り) 断る(KonjakuAnswer.whereFailed(字の鍵()));
+    if (現在地の断り) 現在地を断る();
   });
 
   // ---- 描く ----
@@ -328,8 +327,9 @@
   let seen = new Map();
   // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
   let 塗り終えた = false;
-  // 明治期の資料で、映る範囲に読めなかった所があるときの字。無ければ空。
+  // 明治期の資料で、映る範囲に読めなかった所があるか。"一部" か "全部"。無ければ空。
   let 欠け = "";
+  let 明治期を読めない = false;   // 答えの見出しが、明治期の資料を読めないと言っているか
   const 数えを消す = () => { seen = new Map(); 塗り終えた = false; 欠け = ""; };
 
   let drawSeq = 0;
@@ -368,7 +368,7 @@
     if (seq !== drawSeq) return;
     数えを消す();
     seen = 数;
-    欠け = 落 ? KonjakuAnswer.明治期の欠け(読) : "";
+    欠け = !落 ? "" : 読 ? "一部" : "全部";
     塗り終えた = true;
     drawLegend();
   }
@@ -552,7 +552,7 @@
   };
   function drawLegend() {
     // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
-    const 断り = 欠け && !(高さ !== "map" && glossEl.textContent === 欠け) ? `<li class="legend__miss">${esc(欠け)}</li>` : "";
+    const 断り = 欠け && !(高さ !== "map" && 欠け === "全部" && 明治期を読めない) ? `<li class="legend__miss">${esc(KonjakuAnswer.明治期の欠け(欠け === "一部"))}</li>` : "";
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (!seen.size) { legendEl.innerHTML = 断り; moreBtn.hidden = true; return; }
@@ -644,7 +644,7 @@
     if (!(調べ中 && 調べ中.cx === cx && 調べ中.cy === cy)) { askSeq++; 境目の番++; }
     空にする();
     deepLink.hidden = true; edgeEl.hidden = true; 境目の点 = null;
-    glossEl.textContent = KonjakuAnswer.MAP.途中;
+    glossEl.textContent = KonjakuAnswer.MAP.途中; 明治期を読めない = false;
   }
   // 説明を下ろす。答えの段は残る。押したものが消えるので、行き先を失わせない。
   function 閉じる() { 高さを替える("hint"); tallBtn.focus({ preventScroll: true }); }
@@ -742,7 +742,10 @@
     sayEl.textContent = kickNote.textContent || 無いこと || 案内;
     sayEl.hidden = !sayEl.textContent;
   }
+  let 現在地の断り = false;   // いま出している断りが、現在地を取れなかったことか
+  const 現在地を断る = () => { 断る(KonjakuAnswer.whereFailed(字の鍵())); 現在地の断り = true; };
   function 断る(字) {
+    現在地の断り = false;
     kickNote.textContent = 字; kickNote.hidden = !字;
     言い直す(); if (字) 読み上げる(字);
   }
@@ -919,8 +922,9 @@
   const 答え = { terrain: null, meiji: undefined, 広い区分: false, 読んだ: false, 出せない: "" };
   // いまの見かたの答え。まだ分からなければ null。
   function いまの答え() {
-    const m = 選べる() ? 見る : "map", 言う = (head) => ({ label: "", head, sub: "", 断り: "" });
-    if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(KonjakuWords.写真({ 読めず: null }).見出し) : null;
+    const m = 選べる() ? 見る : "map", 言う = (head, 結び = "") => ({ label: "", head, 結び, sub: "", 断り: "" });
+    const 写真 = KonjakuWords.写真({ 読めず: null });
+    if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(写真.見出し, 写真.結び) : null;
     if (m === "meiji") return 答え.meiji === undefined ? null : KonjakuAnswer.meijiLines(答え.meiji);
     if (答え.出せない) return 言う(答え.出せない);
     if (!答え.terrain) return null;
@@ -931,7 +935,7 @@
   function 近くの答えを出す() {
     const 字 = 選べる() && 見る === "near" ? 近く.答え() : null;
     if (字 === null) return false;
-    glossEl.replaceChildren(字); glossEl.classList.remove("ans--cut");
+    glossEl.replaceChildren(字); 明治期を読めない = false; glossEl.classList.remove("ans--cut");
     glossSrcEl.hidden = subEl.hidden = glossNoteEl.hidden = true;
     if (!近く.途中か() && !答え.近くを読んだ) { 答え.近くを読んだ = true; 読み上げる(字); }
     return true;
@@ -941,12 +945,11 @@
     const 見かたの = 見かた && いまの答え();
     if (!見かたの && !選べる()) return;
     // 狭い幅では、見かたを替えたときに、前の見かたの答えを残さない
-    const { label, head, sub, 断り, 切ってよい = false, 出した } = 見かたの || { label: "", head: KonjakuAnswer.MAP.途中, sub: "", 断り: "" };
+    const { label, head, sub, 断り, 切ってよい = false, 出した, 結び = "", 読めない = false } = 見かたの || { label: "", head: KonjakuAnswer.MAP.途中, sub: "", 断り: "" };
     glossSrcEl.textContent = label;
     glossSrcEl.hidden = !label;
     // 「でした」の途中で折り返さない。字の並びは変わらない。
-    const [, 前半, 結び] = head.match(/^(.*?)(でした)?$/s);
-    glossEl.replaceChildren(前半);
+    glossEl.replaceChildren(head.slice(0, head.length - 結び.length)); 明治期を読めない = 読めない;
     if (結び) {
       const b = document.createElement("span");
       b.className = "ans__end"; b.textContent = 結び;
@@ -1511,7 +1514,7 @@
       //   かわりに、いま出ているのがどこかを、その場で言い直す。
       //   前は「現在地を使えませんでした」とだけ出て、豊洲の答えが残っていた。
       //   断りだけ読むと、残っている答えが現在地のものに読める。
-      () => 断る(KonjakuAnswer.whereFailed(字の鍵())),
+      現在地を断る,
       { enableHighAccuracy: true, timeout: 10000 });
   });
 
