@@ -3,7 +3,10 @@
 //   const 印 = createNearMarks(root, { label, onSelect });   root は地図と同じ大きさの器
 //   印.update(KonjakuWalk.印(…));                             // null なら、しまう。返りは、名を出している目印
 //
+// 「地図」と広い幅で出す、土地の境目の輪もこれで描く（目印を 0 個で渡す）。
+//
 // 散歩道の番号と点線、災害の碑（ひし形）、土地の境目（輪）。押せるのは番号だけ。
+//   浮くもの（検索欄や出典の四角。無くてもよい）を渡すと、ずらす印を、その裏へは置かない。
 //   onSelect には、押した目印（番号・名前・場所）をそのまま渡す。選んだ番号は覚えない。
 //   label は、番号の並びの読み上げの名前。
 (function (g) {
@@ -28,6 +31,15 @@
   const 八分 = Math.PI / 4;
   const 向き = (から, x, y) => Math.atan2(y - から[1], x - から[0]);
   const 開き = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+  // 引き出しの線の始まり。本当の場所が「ここ」の丸の中なら、丸の縁から引く。丸の中へ線を入れると、印が割れて見える。
+  //   丸 は { 左, 右, 上, 下 }。縁の外の細い影のぶん、1.5px 離す。
+  const 線の始まり = ([x, y], [X, Y], 丸) => {
+    const r = (丸.右 - 丸.左) / 2 + 1.5, px = x - (丸.左 + 丸.右) / 2, py = y - (丸.上 + 丸.下) / 2, dx = X - x, dy = Y - y;
+    const a = dx * dx + dy * dy, b = px * dx + py * dy, 中 = b * b - a * (px * px + py * py - r * r);
+    const t = 中 > 0 ? (-b + Math.sqrt(中)) / a : 0;       // 線が、丸を出ていく所
+    return t > 0 && t < 1 ? [x + dx * t, y + dy * t] : [x, y];
+  };
 
   g.createNearMarks = (root, { label, onSelect }) => {
     const 層 = 作る("div", "near-marks", root);
@@ -82,7 +94,7 @@
     // 重なったら、番号 → 選んだ番号の名前 → 碑と境目（近い順） → ほかの名前 の順に残す。
     //   番号や、ほかの印と重なる碑と境目は、近い空きへずらし、本当の場所まで細い線を引く。
     //   空きが無いものだけを隠す。隠しても、一覧には在る。名前の字は、右、左の順に空いている側へ置く。
-    const 重なりを除く = (選択, 近く, 避ける, ここ, w, h) => {
+    const 重なりを除く = (選択, 近く, 避ける, 浮くもの, ここ, w, h) => {
       const 比 = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;   // 印は rem。字を大きくした端末では、印も大きい
       const 番半 = 大きさ.番 * 比, 選半 = 大きさ.選 * 比, 小半 = 大きさ.小 * 比;
       const 見 = 目印.map((m, i) => ({ m, b: 口[i], 選: m.n === 選択 })).filter((o) => !o.b.hidden);
@@ -101,14 +113,17 @@
         const q = 四角(x, y, 小半);
         return q.左 >= 0 && q.右 <= w && q.上 >= 0 && q.下 <= h && !塞.some((k) => 当たる(k, q));
       };
+      // ずらす先は、地図に浮く検索欄や出典の裏を後回しにする。ずらさない印は、裏に入っても本当の場所のまま
+      const 見える空き = (x, y) => 空き(x, y) && !浮くもの.some((k) => 当たる(k, 四角(x, y, 小半)));
       const 残す = 近く.filter((s) => s.x >= 0 && s.x <= w && s.y >= 0 && s.y <= h).flatMap((s) => {
-        const 所 = 空き(s.x, s.y) ? [s.x, s.y] : ずらす所(s, ここ, 比, 空き);
+        const 所 = 空き(s.x, s.y) ? [s.x, s.y] : ずらす所(s, ここ, 比, 見える空き) ?? ずらす所(s, ここ, 比, 空き);
         if (!所) return [];
         塞.push(四角(...所, 小半));
         return [{ ...s, x: 所[0], y: 所[1], 元: [s.x, s.y] }];
       });
+      const 丸 = 避ける.find((k) => k.丸);
       引き出し.setAttribute("d", 残す.filter((s) => s.x !== s.元[0] || s.y !== s.元[1])
-        .map((s) => `M${s.元} L${s.x},${s.y}`).join(" "));
+        .map((s) => `M${丸 ? 線の始まり(s.元, [s.x, s.y], 丸) : s.元} L${s.x},${s.y}`).join(" "));
       小さい印.replaceChildren(...残す.map((s) => {
         const e = 作る("span", `near-dot near-dot--${s.種類}`);
         e.dataset.id = s.id;
@@ -122,12 +137,12 @@
 
     const update = (s) => {
       層.hidden = !s;
-      if (!s) return [];
+      if (!s) { 小さい印.replaceChildren(); return []; }
       目印 = s.目印;
       const w = root.clientWidth, h = root.clientHeight;
       for (const p of 線) p.setAttribute("points", 目印.map((m) => `${m.x},${m.y}`).join(" "));
       番号を置く(s.選択, w, h);
-      return 重なりを除く(s.選択, s.近く, s.避ける, s.ここ, w, h);
+      return 重なりを除く(s.選択, s.近く, s.避ける, s.浮くもの ?? [], s.ここ, w, h);
     };
     return { update };
   };
