@@ -1,4 +1,6 @@
-// 見ている写真の年代に入る、その地域の公式の記録を選ぶ。
+// その地域の公式の記録を選ぶ。口は 2 つ。
+//   はじめの1件   場所だけで決まる 1 件（地図の「この周辺の記録」）
+//   選ぶ         見ている写真の年代に入るもの
 //
 // 記録は data/area-record.json（2 範囲・17 件）。原典に座標は無く、地点の記録ではない。
 //   言えるのは「この周辺について、こういう記録がある」まで。いつ陸になったかは言えない。
@@ -11,10 +13,10 @@
 (function (g) {
   "use strict";
 
-  const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
+  const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending", UNDECIDED = "undecided";
 
   // この点を含む範囲。縁は含む。
-  //   top.js と deep.js も同じ判定を関数の中に持っていて、外から呼べない。
+  //   deep.js も同じ判定を関数の中に持っていて、外から呼べない。
   //   食い違わないことは test/check/era-record.mjs が突き合わせる。
   const 範囲を引く = (areas, lon, lat) => areas.find(({ bbox: b }) =>
     b && lon >= b.w && lon <= b.e && lat >= b.s && lat <= b.n) ?? null;
@@ -29,6 +31,26 @@
   };
 
   const 無い = { state: ABSENT, area: null, era: null, records: [] };
+
+  // はじめに出す 1 件。どれを出すかは資料の shown が決めていて、ここでは選ばない。got は static-json.js の 取る() の返り。
+  //   ok           その地域の記録が在る（area と record）
+  //   absent       資料を読めて、この場所を含む地域が無い
+  //   undecided    地域は在るが、はじめに出す 1 件が決まっていない
+  //   unreachable  資料を読めなかった
+  //
+  // 資料は読めたが、中の並びが壊れているとき（areas か records が配列でない）は、壊れ: true を付ける。
+  //   下の 選ぶ は、同じときに unreachable を返す。画面で言うことが違うので、そろえていない（どちらにするかは未決）。
+  const はじめの1件 = (got, lon, lat) => {
+    const 返す = (state, area = null, record = null, 壊れ = false) => ({ state, area, record, 壊れ });
+    if (got?.state !== OK) return 返す(UNREACHABLE);
+    const areas = got.data?.areas;
+    if (!Array.isArray(areas)) return 返す(ABSENT, null, null, true);
+    const area = 範囲を引く(areas, lon, lat);
+    if (!area) return 返す(ABSENT);
+    if (!Array.isArray(area.records)) return 返す(UNDECIDED, area, null, true);
+    const record = area.records.find((r) => r.year === area.shown);
+    return record ? 返す(OK, area, record) : 返す(UNDECIDED, area);
+  };
 
   // got は static-json.js の 取る() の返り。undefined は「まだ返っていない」、null は「失敗した」。
   //   範囲の外と、年を持たない写真では area が null。
@@ -48,5 +70,5 @@
     return { state: records.length ? OK : ABSENT, area, era, records };
   };
 
-  g.KonjakuEraRecord = { OK, ABSENT, UNREACHABLE, PENDING, 範囲を引く, 年代の幅, 選ぶ };
+  g.KonjakuEraRecord = { OK, ABSENT, UNREACHABLE, PENDING, UNDECIDED, 範囲を引く, 年代の幅, はじめの1件, 選ぶ };
 })(typeof window === "undefined" ? globalThis : window);
