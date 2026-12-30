@@ -188,7 +188,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     言う(borderNote, 境目 ? B.断り
       : !b || b.ok || b.state === Konjaku.STATE.UNREACHABLE ? B.読めない : "");
     言う(monLead, m.state === "unreachable"
-      ? "災害の碑を、いま読み込めませんでした。この近くに碑が在るかどうかは分かっていません"
+      ? "災害の碑を、うまく読み込めませんでした。この近くに碑が在るかどうかは分かっていません"
       : !碑.length ? `${km(KonjakuMonument.半径M)}以内に、この資料の碑はありません`
       : 碑.length > 遠い碑.length ? 被災の断り : "");
     // 断りは、碑の在る所に置く。碑が「少し遠い碑」にだけ在るときは、その中で言う
@@ -344,7 +344,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const p = document.createElement("p");
     p.className = "elev";
     if (!e || e.state === Konjaku.STATE.UNREACHABLE) {
-      p.innerHTML = `<span class="why__none">標高は、いま読み込めませんでした</span>`;
+      p.innerHTML = `<span class="why__none">標高は、うまく読み込めませんでした</span>`;
       return { p, 在る: false };
     }
     if (!e.ok || !Number.isFinite(e.value)) {
@@ -379,7 +379,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const リンク = (u, 名) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(名)}</a>`;
 
     // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
-    const 読めなかった = `いま${esc(KonjakuWords.UNREAD)}`;
+    const 読めなかった = `うまく${esc(KonjakuWords.UNREAD)}`;
 
     const ev = t.evidence ?? {};
     if (ev.tile) 足す("いまの地形分類", `${リンク(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
@@ -407,8 +407,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       const 確かめた = f.eras.length - 読めず.length;
       足す("空中写真", 確かめた
         ? `${残る.length} 年代が残っていました（${確かめた} 年代を確かめました）`
-          + (読めず.length ? `<br>ほかの ${読めず.length} 年代は、いま読み込めませんでした` : "")
-        : "いま読み込めませんでした。残っているかどうかは分かっていません");
+          + (読めず.length ? `<br>ほかの ${読めず.length} 年代は、うまく読み込めませんでした` : "")
+        : "うまく読み込めませんでした。残っているかどうかは分かっていません");
     }
     if (!行.length) return;
     // 読めなかった資料が在ることは、畳んだままでも分かるようにする。
@@ -581,7 +581,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const 読めず = eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
     const 明治期が無い = 明治期の理由 === "absent" || 明治期の理由 === "unreachable";
     if (残る) return `${明治期が無い ? "" : "明治期の地図と、"}${残る} 年代の空中写真が残っています`
-      + (読めず ? `。ほかの ${読めず} 年代は、いま読み込めませんでした。残っているかどうかは分かっていません` : "");
+      + (読めず ? `。ほかの ${読めず} 年代は、うまく読み込めませんでした。残っているかどうかは分かっていません` : "");
     return !eras.length || 読めず
       ? "昔の空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません"
       : "この場所には、昔の空中写真が残っていません";
@@ -714,28 +714,26 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   //   ⚠ 畳む見出しで、中に「起こりうること」が在ることを言う。
   //   ⚠ 読めなかったこと、書かれていないことは、畳まずに言う。
   async function drawWhy(lon, lat, t, meiji) {
-    const 項 = (見出し, 文, cls = "") => {
+    const 項 = (見出し, 文, 相手, cls = "") => {
       const d = document.createElement("div"); d.className = `why__item ${cls}`.trim();
       const 行 = (c, 字) => { const p = document.createElement("p"); p.className = c; p.textContent = 字; d.append(p); };
       if (見出し) 行("why__k", 見出し);
-      行("why__v", 文); 行("why__from", "— 国土地理院");
+      行("why__v", 文); 行("why__from", `— ${相手}`);
       return d;
     };
     const 断る = (文) => { const p = document.createElement("p"); p.className = "why__v why__none"; p.textContent = 文; return p; };
-
-    const 出す = [];
-    if (t.why) 出す.push(項("この土地の成り立ち", t.why));
-    if (t.risk) 出す.push(項("起こりうること", t.risk, "why--risk"));
-    // 書かれていない区分がある。黙って空にしない
-    if (!t.risk) 出す.push(断る(t.why ? "この区分には、起こりうることが書かれていません"
-      : "この区分には、成り立ちの説明が書かれていません"));
-    // 読めなかったことを黙らない。自然の地形だけを出すと、手が入っていない土地に見える（掟 §1）
-    if (!t.artificial && t.artificialUnread) 出す.push(断る(KonjakuWords.ARTIFICIAL_UNREAD));
-    const 人工 = !t.artificial ? [] : [
-      ...(t.artificialWhy ? [項("", t.artificialWhy)] : []),
-      ...(t.artificialRisk ? [項("そこで起こりうること", t.artificialRisk, "why--risk")] : [])];
+    // 字も、何を断るかも、地図の画面と同じ landStory（answer.js）が決める。ここは置き場所だけ。
+    const 出す = [], 人工 = [];
+    let 人工の危険 = "";
+    for (const r of KonjakuAnswer.landStory(t)) {
+      const 危険 = r.種 === "risk";
+      if (r.人工 && 危険) 人工の危険 = r.見出し;
+      if (!r.見出し) 出す.push(断る(r.文));
+      // 人工地形の名は、畳んだ見出しが言う。中でもう一度は言わない
+      else (r.人工 ? 人工 : 出す).push(項(r.人工 && !危険 ? "" : r.見出し, r.文, r.相手, 危険 ? "why--risk" : ""));
+    }
     if (人工.length) 出す.push(畳む(`人の手が入った土地（${t.artificial}）の説明`
-      + (t.artificialRisk ? "と、そこで起こりうること" : ""), 人工));
+      + (人工の危険 && `と、${人工の危険}`), 人工));
     whySec.hidden = false;
     whyEl.replaceChildren(...出す);
 
@@ -749,7 +747,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const c = 面 ? 凡例?.classes?.[面] : null;
     const 標 = 標高の行(e);
     if (!標.在る) whyEl.append(標.p);
-    const 中 = [...(c?.gloss ? [項("", c.gloss)] : []), ...(標.在る ? [標.p] : [])];
+    const 中 = [...(c?.gloss ? [項("", c.gloss, "国土地理院")] : []), ...(標.在る ? [標.p] : [])];
     if (中.length) whyEl.append(畳む([...(c?.gloss ? [`明治期の区分「${c.name}」の説明`] : []),
       ...(標.在る ? ["この地点の標高"] : [])].join("と、"), 中));
   }

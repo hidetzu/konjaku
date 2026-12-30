@@ -117,6 +117,9 @@
   //   3/3 が「〜していません」で始まる見出しを「サイト全体が対応していない」と読んだ。
   //   だから、このあたりの話だと先に言い、何が在るか（おおまかな区分）で終える。
   const COARSE_NOTE = "このあたりは、まだおおまかな区分しかありません";
+  //   明治期の断りの後ろに並ぶときは、主語を替える。「このあたりは」が続くと、同じ話の繰り返しに読める。
+  const COARSE_NOTE_NEXT = "いまの地形は、まだおおまかな区分しかありません";
+  const 断りを並べる = (前, 広い区分) => !広い区分 ? 前 : 前 ? `${前}。${COARSE_NOTE_NEXT}` : COARSE_NOTE;
 
   // 並べた写真の下の断り。何が写っているかは、見る人が読む。
   const PHOTO_NOTE = "何が写っているかは、こちらでは調べていません。";
@@ -157,17 +160,17 @@
   //   実測（2026-09-02・豊洲・375×667）: 添えた版の /deep は 旧水部 が 2 枠に出た。
   const lines = ({ terrain, meiji, 広い区分 = false }, { 区分名を添える = false } = {}) => {
     const gloss = g.KonjakuWords.groundGloss(terrain);
+    // 見出しを「…」で切ってよいのは、切ると言ったときだけ。読めない・分からないを言う字は、何も言わないので切られない。
+    const 切れる = g.KonjakuWords.glossCuttable(terrain);
     const 成り立ち = !gloss ? ""
       : 区分名を添える ? `${SOURCE.terrain}は ${terrain}（${gloss}）`
       : `${SOURCE.terrain}は、${gloss}`;
-    // 広い区分で答えたことは、どの筋でも同じ字で言う（字はここ 1 か所）。
-    const 粗さ = 広い区分 ? COARSE_NOTE : "";
     // ⚠ **代表回答に使えるのは「面の分類」だけ**（2026-10-03。`docs/adr/0109`）。
     //   ⚠ **線型（堤防）は、⚠ 土地が何だったかの答えではない**（⚠ 公式の凡例で「線型データ」）。
     //   ⚠ **読み取れなかったとき（unmatched）も、⚠ ここには来ない。**
     //   ⚠ **`kind` は land.js が決める。**⚠ **ここで生の返りを解釈しない。**
     if (meiji && meiji.kind === "area" && meiji.value)
-      return { label: SOURCE.meiji, head: `ここは ${meiji.value} でした`, sub: 成り立ち, 断り: 粗さ,
+      return { label: SOURCE.meiji, head: `ここは ${meiji.value} でした`, 切ってよい: true, sub: 成り立ち, 断り: 断りを並べる("", 広い区分),
                出した: 区分名を添える && 成り立ち ? [meiji.value, terrain] : [meiji.value] };
     // 地形分類そのものが昔を名指す。出典は 2 行目と同じなので、ラベルはそちらに任せない。
     //   見出しが地形分類の字そのものなので、ラベルもそう名乗る。
@@ -183,8 +186,8 @@
     const 明治期のこと = meiji && meiji.kind === "structure"
       ? meijiDrawn(meiji.value, SOURCE.meiji) : meijiNone(meiji && meiji.reason, SOURCE.meiji);
     if (PAST_IN_TERRAIN.includes(terrain))
-      return { label: SOURCE.terrain, head: `ここは、${gloss}`, sub: "",
-               断り: [明治期のこと, 粗さ].filter(Boolean).join("。"), 出した: [] };
+      return { label: SOURCE.terrain, head: `ここは、${gloss}`, 切ってよい: 切れる, sub: "",
+               断り: 断りを並べる(明治期のこと, 広い区分), 出した: [] };
 
     // 3 どちらも無い。
     //   2026-09-06 に、ここだけ順番を入れ替えた（Owner 判断。hidetzu/konjaku#495）。
@@ -196,12 +199,52 @@
     //   ⚠ 無いことは消さない（CLAUDE.md §1）。主語を付けて、答えの下へ移すだけ。
     if (gloss)
       return { label: SOURCE.terrain,
-               head: 区分名を添える ? `ここは ${terrain}（${gloss}）` : `ここは、${gloss}`,
-               sub: "", 断り: [明治期のこと, 粗さ].filter(Boolean).join("。"),
+               head: 区分名を添える ? `ここは ${terrain}（${gloss}）` : `ここは、${gloss}`, 切ってよい: 切れる,
+               sub: "", 断り: 断りを並べる(明治期のこと, 広い区分),
                出した: 区分名を添える ? [terrain] : [] };
     // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
-    return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", sub: "", 断り: 粗さ,
+    return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", sub: "", 断り: 断りを並べる("", 広い区分),
              出した: [] };
+  };
+
+  // 国土地理院の区分名の名乗り。説明を大きく出したときに、下に小さく添える。
+  const landTerm = (terrain) => `国土地理院の区分：${terrain}`;
+
+  // 狭い幅の「成り立ち」の答え。いまの地形だけを言う（明治期の話は混ぜない）。
+  const landLines = ({ terrain, 広い区分 = false }) => {
+    const gloss = g.KonjakuWords.groundGloss(terrain);
+    return { label: SOURCE.terrain, head: gloss ? `ここは、${gloss}` : `ここは ${terrain}`,
+             切ってよい: g.KonjakuWords.glossCuttable(terrain),
+             sub: gloss ? landTerm(terrain) : "", 断り: 断りを並べる("", 広い区分) };
+  };
+
+  // 区分の成り立ちと、起こりうること。t は land.js の terrain。
+  //   文は国土地理院の記述そのもの。要約しない・言い換えない。
+  //   人工地形（盛土地･埋立地など）は別の資料なので、在るときだけ足す。読めなかったときは、そう言う
+  //   （自然の地形だけを出すと、手が入っていない土地に見える）。
+  //   risk は書かれていない区分がある。「無い」と言わず、「書かれていない」と言う。
+  //   返すのは { 種, 見出し, 文, 相手, 人工 }。人工は、人工地形の行だけ true。見出しの無いものは、こちらの断り。
+  const landStory = (t) => {
+    const 国 = "国土地理院";
+    return [
+      { 種: "why", 見出し: "この土地の成り立ち", 文: t.why, 相手: 国 },
+      { 種: "risk", 見出し: "起こりうること", 文: t.risk, 相手: 国 },
+      ...(t.artificial ? [
+        { 種: "why", 見出し: `人の手が入っている（${t.artificial}）`, 文: t.artificialWhy, 相手: 国, 人工: true },
+        { 種: "risk", 見出し: "そこで起こりうること", 文: t.artificialRisk, 相手: 国, 人工: true },
+      ] : t.artificialUnread ? [{ 種: "unread", 文: g.KonjakuWords.ARTIFICIAL_UNREAD }] : []),
+      { 種: "none", 文: !t.why && !t.risk ? "この区分には、成り立ちの説明が書かれていません"
+        : !t.risk ? "この区分には、起こりうることが書かれていません" : "" },
+    ].filter((r) => r.文);
+  };
+
+  // 地図の画面の、場所の答えのほかの字。
+  const MAP = {
+    案内:   "地図を動かすと、その場所を調べます",
+    途中:   "この場所を調べています",
+    読めない: "いま、この場所を調べられません",
+    地形が無い: "この場所の地形は、まだ分類できていません",
+    保存した場所: (件) => `保存した場所${件 === null ? "" : ` ${件} 件`}`,
   };
 
   // 「なぜそう言える？」の行が、区分名の代わりに出す字（Owner 決定 3）。
@@ -226,8 +269,7 @@
   //   同じ字を index.html（はじめの字）・saved.html・privacy.html も持つ。そろっているかは静的検査が見る。
   //   読めない は、地図・一覧・受け取り口の 3 つが使う。控えが壊れているときに「無い」「0 件」と言わない。
   const SAVE = {
-    まえ:   "あとで読む",
-    あと:   "保存ずみ",       // 過去形にしない。もう一度押せることが伝わらない
+    名:     "保存",           // 押したあとも同じ字。残したかは、星の形と押した状態（aria-pressed）が言う
     した:   "この端末に保存しました",
     見る:   "保存した場所を見る →",
     外した: "保存した場所から外しました",
@@ -261,6 +303,8 @@
     map:     "地図から選んだ場所",
     search:  "検索した場所",
     here:    "いまいる場所",
+    // 保存の一覧から開いたとき。開き方はリンクと同じなので、出どころの名前ではなく、字だけの鍵。
+    saved:   "保存した場所",
     // 覚えていた場所を出していて、選び方が現在地のとき（docs/adr/0125）。
     //   選んだのは前なので、いまもそこに居るとは言えない。出どころの名前ではなく、字だけの鍵。
     kept:    "現在地で選んだ場所",
@@ -279,6 +323,7 @@
     search:  "検索した場所を表示しています",
     here:    "いまいる場所を表示しています",
     kept:    "現在地で選んだ場所を表示しています",
+    saved:   "保存した場所を表示しています",
   };
 
   // 現在地が取れなかったとき。断りと、いま出ているものを続ける。
@@ -408,6 +453,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, PHOTO_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
