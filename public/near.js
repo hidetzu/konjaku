@@ -47,6 +47,7 @@
     return { state: UNREACHABLE, item: null };
   };
 
+  // 帯に「近く」を残すかも、これで決める（碑と境目の答えに、散歩道の答えを足して渡す）。
   const まとめる = (...s) =>
     [OK, PENDING, UNREACHABLE].find((x) => s.includes(x)) ?? ABSENT;
 
@@ -72,5 +73,5 @@
       : r.border.state === ABSENT && r.border.why === "遠い";
   };
 
-  g.KonjakuNear = { OK, ABSENT, UNREACHABLE, PENDING, 碑の範囲, 碑を引く, 見分ける, 並べる, 言い切れる };
+  g.KonjakuNear = { OK, ABSENT, UNREACHABLE, PENDING, 碑の範囲, 碑を引く, まとめる, 見分ける, 並べる, 言い切れる };
 })(typeof window === "undefined" ? globalThis : window);
