@@ -398,15 +398,14 @@
   /* 選んでいる番号は「ここ」の印より大きいので、札を上へ逃がす。 */
   [data-mode="near"]:has(.near-mark[aria-current]:not([hidden])) .me-label{translate:0 -.75rem}
   [data-mode="near"] .fold > :not(.near),[data-mode="near"] .edge{display:none}
-  .why{margin-top:0}
   .story h2{margin:0; font-size:var(--text-xs); line-height:1.5}
   .story p{margin:0 0 var(--gap-row); font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
   .story p span{display:block; font-size:var(--text-xs2); color:var(--ink-3)}
-  [data-mode="map"] .fold > :not(.why),[data-mode="meiji"] .fold,[data-mode="meiji"] .edge{display:none}
+  .why,[data-mode="map"] .fold,[data-mode="meiji"] .fold,[data-mode="meiji"] .edge{display:none}
 
   /* 写真。段には、年代の帯と、出せないときの断りだけ。保存は右端に残る。土地の答えは「地図」に在る。 */
   [data-mode="photo"] .panel{display:grid; grid-template-columns:minmax(0,1fr) minmax(calc(var(--tap) + var(--pad-md)),auto)}
-  [data-mode="photo"] :is(.kick,.edge,.acts,.why,.story,.eras__label,.era-back,.head__open){display:none}
+  [data-mode="photo"] :is(.kick,.edge,.acts,.story,.eras__label,.era-back,.head__open){display:none}
   [data-mode="photo"] .panel:has(.eras:not([hidden])) .head{display:none}
   [data-mode="photo"] .fold{grid-area:1/1; margin:0; padding:var(--gap-row) var(--gap-row) var(--gap-row) var(--pad-md); min-width:0; border:0}
   [data-mode="photo"] .panel:not(:has(.eras:not([hidden]))) .fold{display:none}
@@ -452,8 +451,9 @@
   #legend::before{content:"1"}   /* 色の意味は「ここ」だけにして、残りは「ほか n 種」へ回す */
 }
 
-@media (max-width:699.98px) and (max-height:19.99rem){
-  #legend:has(.legend__miss) .legend__more{display:none}   /* 読めない所の断りを残し、残りの色の一覧は出さない */
+@media (max-width:699.98px) and (max-height:19.99rem), (max-width:15rem) and (max-height:23.99rem){
+  /* 読めない所の断りと「ここ」の色を残し、ほかの色は出さない */
+  #legend:has(.legend__miss) li:not(.here,.legend__miss){display:none}
 }
 
 /* 「動きを減らす」設定では、押した所へすべらせない（top.js が読む） */

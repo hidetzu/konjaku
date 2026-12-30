@@ -38,10 +38,8 @@
     const 項目 = 列.map(({ id, kind, m, 元 }) => kind === "border"
       ? { id, 印: kind, 種類: W.境目, 名: A.BORDER.文(元.from, 元.value),
           遠さ: A.BORDER.的(元.方角, m), 説: [A.BORDER.断り] }
-      // 災害名の <br> は改行の印。消すと 2 つの文がつながるので、空白にする。
       : { id, 印: kind, 種類: `${W.碑} ［${元.disasterKind}］`, 名: 元.name, 遠さ: A.距離の字(m),
-          説: [元.disasterName.replace(/<br>/g, " ").trim(),
-            ...(元.builtYear ? [A.MONUMENT.建てた年(元.builtYear)] : [])] });
+          説: A.MONUMENT.説明(元) });
 
     // 読めなかったものは、ほかが在っても黙らない。
     const 知らせ = [];

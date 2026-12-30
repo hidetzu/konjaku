@@ -137,24 +137,6 @@
   const elevation  = (lon, lat) => get("elevation", lon, lat);
   const photos     = (lon, lat) => get("photos", lon, lat);
 
-  // トップ用。4つまとめて取り、⚠ **取れたものを控える**。
-  //
-  // ⚠ **組み立て（unread の判定）は verify.js が持つ。**ここで数え直さない
-  //   （掟: 同じ問いに答える実装を2つ持たない）。だから控えから組み直すことはせず、
-  //   ⚠ **使い回すのは トップ → /peel の向きだけ**にしてある。
-  //   逆向き（/peel を先に見てからトップへ戻る）は、いままでどおり取り直す。
-  async function facts(lon, lat) {
-    const f = await g.Konjaku.facts(lon, lat);
-    const k = key(lon, lat);
-    const byKey = f?.byKey ?? {};
-    const PAIR = { terrain: byKey.landform, meijiPoint: byKey.meiji,
-                   elevation: byKey.elevation, photos: byKey.photos };
-    for (const field of Object.keys(PAIR)) {
-      if (keepable(PAIR[field])) write(k, field, PAIR[field]);
-    }
-    return f;
-  }
-
   // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
   //
   // ⚠ **「点」とは別の入口・別のキー**（ADR 0030）。⚠ **混ぜない。**
@@ -203,6 +185,12 @@
       線: 在る.filter(線か).map(([名]) => 名) };
   };
 
+  // 写真の残っている年代。読めて、この点が白紙でないもの。古い順のまま。f は photos の返り。
+  //   地図の帯も、読み物の見出しと絵も、これで数える。
+  const 残る年代 = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state === "ok" && !e.blank);
+  // 読めなかった年代。「無い」（absent）は入れない。
+  const 読めない年代 = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state !== "ok" && e.state !== "absent");
+
   g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, terrain, meijiPoint, meijiAnswer,
-                    明治期の答え, elevation, photos, meijiArea, 一帯の割合, facts };
+                    明治期の答え, elevation, photos, meijiArea, 一帯の割合, 残る年代, 読めない年代 };
 })(typeof window === "undefined" ? globalThis : window);

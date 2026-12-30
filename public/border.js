@@ -53,36 +53,7 @@
     return [ax + t * dx, ay + t * dy];
   };
 
-  // 交差数判定。⚠ **verify.js の inPolygon と同じ問いに答える。**
-  //   ⚠ 2 か所に持ちたくないが、あちらは経緯度のまま、こちらは平面で解く。
-  //   ⚠ 混ぜると、あちらが平面変換を知ることになる。ここでは経緯度のまま解いて揃える。
-  const 環の中 = (px, py, ring) => {
-    let hit = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) hit = !hit;
-    }
-    return hit;
-  };
-  const 面の中 = (px, py, geom) => {
-    if (!geom) return false;
-    const polys = geom.type === "Polygon" ? [geom.coordinates]
-                : geom.type === "MultiPolygon" ? geom.coordinates : [];
-    for (const p of polys) {
-      if (!p.length || !環の中(px, py, p[0])) continue;
-      let hole = false;
-      for (let k = 1; k < p.length; k++) if (環の中(px, py, p[k])) hole = true;
-      if (!hole) return true;
-    }
-    return false;
-  };
-
-  const 環たち = (geom) => {
-    if (!geom) return [];
-    const polys = geom.type === "Polygon" ? [geom.coordinates]
-                : geom.type === "MultiPolygon" ? geom.coordinates : [];
-    return polys.flat();
-  };
+  const 環たち = (geom) => g.KonjakuGeo.面たち(geom).flat();
 
   const 区分 = (f) => String(f?.properties?.code ?? "");
 
@@ -120,7 +91,7 @@
     const 見えている = opts.見えている範囲m == null ? null : Number(opts.見えている範囲m);
     const fs = (features ?? []).filter((f) => f && f.geometry && 区分(f));
 
-    const ここ = fs.find((f) => 面の中(lon, lat, f.geometry));
+    const ここ = fs.find((f) => g.KonjakuGeo.面の中(lon, lat, f.geometry));
     if (!ここ) return { state: "足元が無い" };
     const 自分 = 区分(ここ);
     const 自分の名 = 見分け(自分);

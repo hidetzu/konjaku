@@ -103,10 +103,15 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     // 言葉は answer.js / words.js から借りる。ここで書かない（domain.md）
     // ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと top.js の 2 か所にあった）
     const meiji = await 明治期の約束;
-    const { label, head, sub, 断り } =
+    const { label, head, sub, 断り, 結び = "" } =
       KonjakuAnswer.lines({ terrain: t.value, meiji, 広い区分: !t.fine });
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
-    glossEl.textContent = head;
+    glossEl.replaceChildren(head.slice(0, head.length - 結び.length));
+    if (結び) {   // 「でした」の途中で折らない（地図の答えと同じ）
+      const b = document.createElement("span");
+      b.className = "ans__end"; b.textContent = 結び;
+      glossEl.append(b);
+    }
     glossSubEl.textContent = sub; glossSubEl.hidden = !sub;
     // 答えの限界。字は answer.js が持つ（ここでは書かない）。
     glossNoteEl.textContent = 断り; glossNoteEl.hidden = !断り;
@@ -163,10 +168,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const 碑 = m.items.map((it) => ({
       点: [it.lon, it.lat], m: it.distM, 名: it.name,
       行: [KonjakuAnswer.MONUMENT.ここから(it.distM),
-        // <br> は改行の印。消すと 2 つの文がつながる
-        `${it.disasterName.replace(/<br>/g, " ").trim()}　［${it.disasterKind}］`,
-        // 碑の建立年。災害の年ではない（混同させない）
-        ...(it.builtYear ? [KonjakuAnswer.MONUMENT.建てた年(it.builtYear)] : [])],
+        ...KonjakuAnswer.MONUMENT.説明(it, `　［${it.disasterKind}］`)],
     }));
 
     const { 入る, 入らない, 枠 } = 地図に入れる(lon, lat, [...(境目 ? [境目] : []), ...碑].sort((x, y) => x.m - y.m));
@@ -430,8 +432,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
 
     const f = await KonjakuLand.photos(lon, lat).catch(() => null);
     if (f?.eras?.length) {
-      const 残る = f.eras.filter((x) => x.state === Konjaku.STATE.OK && !x.blank);
-      const 読めず = f.eras.filter((x) => x.state === Konjaku.STATE.UNREACHABLE);
+      const 残る = KonjakuLand.残る年代(f);
+      const 読めず = KonjakuLand.読めない年代(f);
       if (読めず.length) 読めない = true;
       足す("空中写真", KonjakuWords.写真の記録({ 残る: 残る.length, 読めず: 読めず.length, 全部: f.eras.length })
         .map(esc).join("<br>"));
@@ -602,8 +604,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   function 写真の見出し(f, 明治期の理由) {
     const eras = f?.eras ?? [];
     return KonjakuWords.写真({
-      残る: eras.filter((e) => e.state === Konjaku.STATE.OK && !e.blank).length,
-      読めず: eras.length ? eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length : null,
+      残る: KonjakuLand.残る年代(f).length,
+      読めず: eras.length ? KonjakuLand.読めない年代(f).length : null,
       明治期: 明治期の理由 !== "absent" && 明治期の理由 !== "unreachable",
     }).見出し;
   }
@@ -648,7 +650,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     //   資料が作られていない地域では、タイルは控えていても画素が無い（実際に踏んだ）。
     if (m?.evidence?.tile && Array.isArray(m.evidence.pixel) && m.evidence.pixel.length === 4) {
       const px = m.evidence.pixel;   // [x, y, px, py]
-      const base = m.evidence.tile.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
+      const base = Konjaku.タイルの元(m.evidence.tile);
       const z = Number(m.evidence.tile.match(/\/(\d+)\/\d+\/\d+\.\w+$/)?.[1] ?? 16);
       // ⚠ **ここも断定していた**（2026-10-03。`docs/adr/0109`）。
       //   ⚠ **読み取れなかったときと、⚠ 線型（堤防）のときに、⚠ 「○○ でした」と書いていた。**
@@ -668,9 +670,9 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
 
     // ② 空中写真。残っている年代だけ。古い順は verify.js が並べ替えている
     const f = await KonjakuLand.photos(lon, lat).catch(() => null);
-    const 残る = (f?.eras ?? []).filter((e) => e.state === Konjaku.STATE.OK && !e.blank);
+    const 残る = KonjakuLand.残る年代(f);
     for (const e of 残る) {
-      const base = e.tile.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
+      const base = Konjaku.タイルの元(e.tile);
       const t = Konjaku.tileOf(lon, lat, e.z);
       枠.push({ 絵: 窓(base, e.z, t.x, t.y, t.px, t.py, e.ext),
                 年: e.label, 説: e.sub || "空中写真" });

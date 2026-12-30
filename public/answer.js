@@ -271,12 +271,11 @@
     調べ直す: "もう一度調べる",
   };
 
-  // 「なぜそう言える？」の行が、区分名の代わりに出す字（Owner 決定 3）。
-  //   why は答えの再掲ではなく、どの資料が何を言ったかの一覧。
-  //   出典名は行の見出し（いまの地形／明治期の地図）が名乗るので、ここでは繰り返さない。
-  const WHY_READ = {
-    出どころ: "この答えの出どころ",
-    読めた:   "読み取れました",
+  // 「なぜそう言える？」の表で、区分名のうしろに添える字（2026-12-30。Owner 判断）。
+  //   表は、どの資料が何と言ったかの一覧なので、答えと同じ区分名でも出す。ほかの所では繰り返さない。
+  const WHY = {
+    地形:     "（国土地理院）",
+    出どころ: "（この答えの出どころ）",
   };
 
   // 保存一覧で、保存したときの明治期の区分を言う 1 行（2026-11-21。Owner 判断。`docs/adr/0122`）。
@@ -517,9 +516,13 @@
   const MONUMENT = {
     ここから: (m) => 近すぎる(m) ? すぐそば : `ここから ${距離の字(m)}`,
     建てた年: (年) => `碑が建てられたのは ${年} 年`,
+    // 碑の説明の行。災害の名と、碑の建立年（災害の年ではない。混同させない）。後 は、災害の名に続ける字。
+    //   災害の名の <br> は改行の印。消すと 2 つの文がつながるので、空白にする。
+    説明: (碑, 後 = "") => [碑.disasterName.replace(/<br>/g, " ").trim() + 後,
+      ...(碑.builtYear ? [MONUMENT.建てた年(碑.builtYear)] : [])],
     出典: "出典 国土地理院「自然災害伝承碑」",
   };
 
-  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, すぐそば, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, すぐそば, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
