@@ -198,6 +198,10 @@
   const 写真の一部 = (読めず, 確かめた) =>
     `${読めず} 年代分は読み込めませんでした。ここに出ているのは、読めた ${確かめた} 年代のうちの結果です`;
 
-  g.KonjakuWords = { 写真, 写真の記録, 写真の一部, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, 下地の出典, 候補の区域,
+  // esc.js が届かなかったときの代わり。タグや属性になる字を取り除く（esc.js のように書き替えはしない）。
+  //   ここに置くのは、words.js が無ければ、使う画面（top.js・deep.js）も動かないから。どちらも無いのに、字だけが出ることは無い。
+  const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
+
+  g.KonjakuWords = { withoutMarkup, 写真, 写真の記録, 写真の一部, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, 下地の出典, 候補の区域,
                      ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };
 })(typeof window === "undefined" ? globalThis : window);
