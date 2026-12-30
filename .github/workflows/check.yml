@@ -28,13 +28,13 @@ env:
   #   ⚠ **`npx wrangler` と書くと、⚠ その日の最新が降ってくる。**
   #   ⚠ **配信の道具が、⚠ こちらの差分なしに入れ替わる**（⚠ Playwright と同じ踏み方）。
   WRANGLER_VERSION: "4.127.1"
-  # ⚠ **v0.1.0 を出す先**（`docs/adr/0050`。⚠ 名前を付けたのは Cloudflare の画面）。
-  #   ⚠ **β 版（`konjaku.hidetzu.work`）ではない。**
+  # 本番の住所。出したあとの照合が使う。
   SITE_ORIGIN: "https://konjaku.hidetzu.work"
 
 # 古い実行を止める。⚠ **PR のときだけ**キャンセルする。
-#   main への push は、そこでしか走らない検査（外部リンク・全部）を持っているので、
-#   後から来た push に追い越されて消えると、その回の結果が永久に残らない。
+#   main への push は、走り始めたら最後まで走る（本番に出す途中で切らない）。
+#   ただし、待っている 1 本は、次の push が来ると取り消される（GitHub の既定）。
+#   取り消された分の中身は、次の push の検査に入っている。
 concurrency:
   group: check-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -129,7 +129,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "22"
@@ -151,7 +153,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v5.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "22"
@@ -471,6 +475,7 @@ jobs:
       # ⚠ **`npm ci` を挟まない。**⚠ このリポジトリは依存ゼロで、⚠ wrangler は使い捨てで入れる
       #   （⚠ `npm ci` が通ること自体は、⚠ 上の「静的検査」のジョブが見ている）。
       - name: 出す（konjaku）
+        id: put
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -490,7 +495,11 @@ jobs:
       #
       # `?cb=<commit>` は、端の古い写しを避けるつもりで渡している。⚠ **効いているとは言えない**
       #   （2026-12-29 に見た。初めて使う値でも写しが返った）。照合は、この印に頼らない。
+      # 出す段が途中で落ちても照合する。送り終えたあとに落ちることがある（2026-12-29）。
+      #   出す段が落ちていれば、照合が通ってもジョブは赤のままで、印も付かない。
       - name: 出たものが、手元と同じか（全ファイル）
+        id: same
+        if: ${{ !cancelled() && steps.put.outcome != 'skipped' }}
         run: node scripts/check-deploy.mjs --origin=${{ env.SITE_ORIGIN }} --cb=${{ github.sha }}
 
       # ⚠ **出たことを確かめてから、⚠ その commit に印を残す**（2026-09-01。`docs/adr/0081`）。
@@ -517,3 +526,23 @@ jobs:
           gh api "repos/${{ github.repository }}/git/refs" \
             -f ref="refs/tags/$v" -f sha="${{ github.sha }}" >/dev/null
           echo "$v を打った"
+
+      # 落ちたとき、本番に何が残っているかを、実行のまとめの画面に書く。
+      - name: 落ちたときに、本番の状態を書く
+        if: failure()
+        env:
+          PUT: ${{ steps.put.outcome }}
+          SAME: ${{ steps.same.outcome }}
+        run: |
+          {
+            echo "## 本番を出す段が落ちた"
+            echo "- 出す: ${PUT} ／ 照合: ${SAME} ／ commit: ${GITHUB_SHA}"
+            if [ "${PUT}" = "skipped" ]; then
+              echo "- 出す前に落ちた。この実行では、本番に触っていない"
+            elif [ "${SAME}" = "success" ]; then
+              echo "- 画面のファイルは、この commit と同じ。Worker と設定は、照合では分からない"
+            else
+              echo "- 前の版と混ざっているか、前の版のままかもしれない。照合の段の記録を見る"
+            fi
+            echo "- 自動では前の版に戻らない。やり直すのは、いちばん新しい main の実行だけ（古い実行をやり直すと、古い版が出る）"
+          } >> "$GITHUB_STEP_SUMMARY"
