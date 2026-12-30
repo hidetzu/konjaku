@@ -21,6 +21,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { 日付, 日前 } from "../record-date.js";
 
 const arg = (k, d = null) => {
   const a = process.argv.find((x) => x.startsWith(`--${k}=`));
@@ -62,7 +63,7 @@ const DB = "konjaku";
 // ⚠ **日数を渡さなければ全期間**（2026-10-10 に足した）。
 //   ⚠ **`npm run gate` が全期間で読むので、⚠ あちらでも同じ定義が要る。**
 //   ⚠ **書き写すと、⚠ 片方だけ古くなる**（`CLAUDE.md` §3。⚠ 同じ問いに答える実装を 2 つ持たない）。
-const 日の縛り = (日数) => (日数 === null ? "" : `created_at >= date('now', '-${日数} days') AND `);
+const 日の縛り = (日数) => (日数 === null ? "" : `created_at >= '${日前(日数)}' AND `);
 
 const 入口のCTE = (日数) => `訪問の入口 AS (
                  SELECT session_id, referrer FROM (
@@ -94,12 +95,23 @@ const 入口を作る = (日数 = null, { 最初の入口も = false } = {}) =>
 const 入口 = 入口を作る(DAYS);
 
 // ⚠ **問いごとに 1 本。**⚠ **1 つの SQL に詰め込まない**（⚠ 何を見ているか読めなくなる）。
+//
+// 数え方が変わった日（どちらも 2026-12-30 に決めた）。
+//   - detail_view: 送るのも受けるのもやめた。0 本は「使われなくなった」ではない。
+//   - save_place: 端末に書けたときだけ数える。前は、書けなくても押せば数えていた。前後の本数をそのまま比べない。
+//   数が変わるのは、決めた日ではなく、本番に出た日から。その日は、main から `"detail_view"` が消えた日で引ける（上に出る行）:
+//     git log --first-parent -m --format=%cs -S'"detail_view"' main -- events.js
+//
+// 日付の意味も変わった。日本時間の日付（record-date.js）で、前は UTC（日本時間の朝 9 時に始まる 1 日）。
+//   前の行は時刻を持たないので、直していない。切り替えた日は、0 時から朝 9 時までの分が前の日に入っている。
+//   切り替えた日も、上と同じように引ける（下に出る行）:
+//     git log --first-parent -m --format=%cs -S'record-date.js' main -- events.js
 const 問い = [
   {
     見出し: "1. 日ごとの本数",
-    説明: "その日に何が何回起きたか。⚠ 人数ではない（同じ人が 5 回でも 5 と出る）",
+    説明: "その日に何が何回起きたか。⚠ 人数ではない（同じ人が 5 回でも 5 と出る）。⚠ detail_view は数えるのをやめた。途中で無くなっても、使われなくなったのではない。⚠ 日付は日本時間。前は UTC だったので、切り替えた日は最大 9 時間ぶん少ない",
     sql: `SELECT created_at AS 日, event_type AS 出来事, COUNT(*) AS n
-          FROM events_simple WHERE created_at >= date('now', '-${DAYS} days')
+          FROM events_simple WHERE created_at >= '${日前(DAYS)}'
           GROUP BY 1, 2 ORDER BY 1 DESC, n DESC`,
   },
   {
@@ -109,14 +121,16 @@ const 問い = [
           SELECT e.created_at AS 日, i.referrer AS 流入元,
                  COUNT(DISTINCT e.session_id) AS 訪問, COUNT(*) AS 本数
           FROM events_simple e JOIN 訪問の入口 i ON i.session_id = e.session_id
-          WHERE e.created_at >= date('now', '-${DAYS} days')
+          WHERE e.created_at >= '${日前(DAYS)}'
           GROUP BY 1, 2 ORDER BY 1 DESC, 訪問 DESC`,
   },
   {
     見出し: "3. どこまで進んだか（訪問の数）",
     // ⚠ **「くわしく」は、⚠ 段に出さない**（2026-09-11。`docs/adr/0105`）。
     //   ⚠ **`.fold` は 700px 以上だと最初から開いている**（`public/top.css` の `@media`）。
-    //   ⚠ **`detail_view` は押したときだけ飛ぶ**（`public/top.js`）ので、⚠ **広い画面では 1 本も出ない。**
+    //   ⚠ **`detail_view` は押したときだけ飛んでいた**ので、⚠ **広い画面では 1 本も出なかった。**
+    //   いまは、どの幅でも送らず、届いても受けない（2026-12-30 に決めた）。読み物へ進んだ数と読み違えるため。
+    //   進んだ数は page_load（page: deep）で分かる。前の行は消さないので、問い 1 には出る。
     //   ⚠ **訪問を分母にして他の段と並べると、⚠ 「読まれなかった」に読める**（`CLAUDE.md` §1）。
     //   ⚠ **本数は問い 1 に出ている。**⚠ **消してはいない。**⚠ **段として使わないだけ。**
     // ⚠ **深掘りは 2 通りの記録から数える**（2026-09-08。`docs/adr/0104`）。
@@ -134,7 +148,7 @@ const 問い = [
                  COUNT(DISTINCT CASE WHEN e.event_type='save_place'    THEN e.session_id END) AS 保存,
                  COUNT(DISTINCT CASE WHEN e.event_type='shared'        THEN e.session_id END) AS 共有
           FROM events_simple e JOIN 訪問の入口 i ON i.session_id = e.session_id
-          WHERE e.created_at >= date('now', '-${DAYS} days')
+          WHERE e.created_at >= '${日前(DAYS)}'
           GROUP BY 1 ORDER BY 訪問 DESC`,
   },
   {
@@ -147,7 +161,7 @@ const 問い = [
     説明: "⚠ link は URL に場所が入っていたもの。⚠ 共有リンクだけではない（⚠ サイト内の移動・保存からの再訪・こちらの検査も入る）",
     sql: `SELECT created_at AS 日, event_type AS 出来事, entry_point AS 入口, COUNT(*) AS n
           FROM events_simple
-          WHERE created_at >= date('now', '-${DAYS} days') AND entry_point IS NOT NULL
+          WHERE created_at >= '${日前(DAYS)}' AND entry_point IS NOT NULL
           GROUP BY 1, 2, 3 ORDER BY 1 DESC, n DESC`,
   },
   {
@@ -164,7 +178,7 @@ const 問い = [
     sql: `SELECT created_at AS 日, json_extract(metadata, '$.page') AS 画面,
                  event_type AS 出来事, COUNT(*) AS n
           FROM events_simple
-          WHERE created_at >= date('now', '-${DAYS} days')
+          WHERE created_at >= '${日前(DAYS)}'
             AND json_extract(metadata, '$.page') IS NOT NULL
           GROUP BY 1, 2, 3 ORDER BY 1 DESC, n DESC`,
   },
@@ -173,25 +187,27 @@ const 問い = [
     説明: "端末の中に印を置けないと（プライベートモードなど）、⚠ 訪問として結べない。⚠ ここに出る分は、上の 2 つに出ていない",
     sql: `SELECT created_at AS 日, referrer AS 行の出どころ, event_type AS 出来事, COUNT(*) AS 本数
           FROM events_simple
-          WHERE created_at >= date('now', '-${DAYS} days') AND session_id IS NULL
+          WHERE created_at >= '${日前(DAYS)}' AND session_id IS NULL
           GROUP BY 1, 2, 3 ORDER BY 1 DESC, 本数 DESC`,
   },
   {
-    見出し: "7. 「この先で、土地が変わる」は、どれだけ出せているか",
+    見出し: "7. 「土地の境目」は、どれだけ出せているか",
     // ⚠ **分母は、⚠ 深掘りを開いて判定が出た回数**（hidetzu/konjaku#481）。
     //   ⚠ **全国の土地の割合ではない。**⚠ **実際に開かれた地点の割合**（`CLAUDE.md` §6）。
     //   ⚠ **前に 2 通り測ったが、⚠ どちらも利用者に対する出現率ではなかった**
     //     （⚠ 24 地点 29% ／ 480 点 97%。⚠ 分母が違う。`docs/adr/0092`）。
     //   ⚠ **`読めなかった` を落とさない。**⚠ **落とすと分母が縮んで、⚠ 出せた割合が高く見える。**
     説明: "⚠ 分母は、深掘りを開いて判定が出た回数（⚠ 全国の土地の割合ではない）。⚠ ok だけが画面に出る",
+    // 2026-12-30 に変えた: 読めなかったタイルが 1 枚でも在り、境目が見つからないときは「読めなかった」に数える。
+    //   前は「見えない」「遠い」「足元が無い」に混じっていた。変わるのは本番に出た日から。前後をそのまま比べない。
     sql: `SELECT json_extract(metadata, '$.border') AS 判定,
                  COUNT(*) AS 本数,
                  COUNT(DISTINCT session_id) AS 訪問,
                  ROUND(100.0 * COUNT(*) / (SELECT COUNT(*) FROM events_simple
-                   WHERE created_at >= date('now', '-${DAYS} days')
+                   WHERE created_at >= '${日前(DAYS)}'
                      AND event_type = 'border_judged'), 1) AS 割合
           FROM events_simple
-          WHERE created_at >= date('now', '-${DAYS} days') AND event_type = 'border_judged'
+          WHERE created_at >= '${日前(DAYS)}' AND event_type = 'border_judged'
           GROUP BY 1 ORDER BY 本数 DESC`,
   },
 ];
@@ -306,7 +322,7 @@ export const __test = { 見た目の幅, 詰める, 表にする, 入口, 入口
 const 直に走らせた = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop());
 if (直に走らせた) {
 
-  const 束 = [`計測（直近 ${DAYS} 日 ／ ${new Date().toISOString().slice(0, 10)} 時点）`, ""];
+  const 束 = [`計測（直近 ${DAYS} 日 ／ ${日付()} 時点）`, ""];
   // ⚠ **1 本落ちても、⚠ 残りの 5 本が表になって出る。**⚠ **落ちたことに気づかない**
   //   （⚠ 実際にそうなった。2026-09-14）。⚠ **何本読めなかったかを、⚠ 終わりで名乗る。**
   let 読めなかった = 0;
@@ -333,7 +349,7 @@ if (直に走らせた) {
     // ⚠ **測っていないことを、⚠ 出さない**（`CLAUDE.md` §1）。
     束.push("⚠ 出していないもの",
       "  リピーター率  訪問の印は 1 日で消えるので、⚠ 「昨日も来た人」は数えられない",
-      "  くわしくの率  ⚠ 広い画面では最初から開いているので、⚠ 押した数を訪問で割れない（⚠ 本数は 1 に出る）",
+      "  くわしくの率  ⚠ detail_view は数えるのをやめた。⚠ 0 は「押されなかった」ではない（⚠ 前の本数は 1 に出る。⚠ 読み物へ進んだ数は 3 の深掘り）",
       "  どこを調べたか  座標も町名も残していない",
       "  何時に見たか    日までしか持っていない",
       "  印の無い行の道のり  ⚠ 訪問として結べないので、⚠ 2 と 3 には出ない（⚠ 本数だけ 6 に出る）", "");

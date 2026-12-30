@@ -114,6 +114,13 @@
   --gap-sub:.25rem; --gap-row:.5rem; --gap-block:1rem;
   --pad-sm:.5rem; --pad-md:.75rem;
 
+  /* 土地の高さ（components/near-height）。1 が低く、8 が高い。必ず薄めて地図に重ねる。
+     暗い画面では、低い所を暗く、高い所を明るくする。逆にすると、低い所の明るい色が白い字を読みにくくする。 */
+  --height-1:light-dark(#f3f1e4, #2c2f2d); --height-2:light-dark(#ebe3c4, #423e30);
+  --height-3:light-dark(#e3d2a0, #5a4f33); --height-4:light-dark(#d9bd7d, #745f38);
+  --height-5:light-dark(#cda562, #8f703d); --height-6:light-dark(#bd8b4c, #ab8145);
+  --height-7:light-dark(#a9723c, #c69350); --height-8:light-dark(#92592f, #e0a660);
+
   /* ⚠ **影とスクリム。**⚠ **色みで反転させない**（⚠ 明るい色みでも影は暗い）。
      ⚠ **単独では使わない。**⚠ **必ず濃さを指定して使う**:
        `color-mix(in srgb, var(--shadow) 12%, transparent)`

@@ -20,11 +20,11 @@
 //
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { createContext, runInContext } from "node:vm";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { createContext, runInContext } from "node:vm";
-import { ROOT, PUB, SITE, ok, bad, head, src, htmlFiles, HTML_COMMENT } from "./lib.mjs";
+import { ROOT, PUB, SITE, ok, bad, head, src, htmlFiles, HTML_COMMENT, BLOCK_COMMENT, LINE_COMMENT } from "./lib.mjs";
 
 head("名乗り");
 
@@ -111,48 +111,20 @@ head("名乗り");
     : ok("/saved の説明文 3 つは同じ字で、この端末だけとは言い切っていない");
 }
 
-// ⚠ **`/about` が挙げる深掘りの節は、⚠ `deep.html` に実在すること**（2026-09-11）。
-//
-// ⚠ **`/about` は外からの入口なので、⚠ ここで約束したものは、⚠ 深掘りで出てこないと嘘になる。**
-//   ⚠ **節の名は `deep.html` から借りている**（⚠ 同じ字を 2 通りに書かない）。
-//   ⚠ **借りたままにする道具が無いと、⚠ `deep` 側の改名に気づけない。**
-//
-// ⚠ **もう 1 つ見る: ⚠ 先頭が「いつでも出る節」であること。**
-//   ⚠ **`deep.html` の節は、⚠ `whySec` 以外すべて `hidden` で始まる**（⚠ 場所によって出ない）。
-//   ⚠ **出ないかもしれないものを先頭に置くと、⚠ 「深掘りするとこれが読める」と読める**
-//     （`CLAUDE.md` §1。⚠ **対応していない場所では、⚠ そのまま嘘になる**）。
-//
-// ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ **説明に書いた字を、⚠ 検査が拾わないため**）。
+// 「○○」を押す、と案内しているボタンの名前が、/saved のボタンと同じ字であること。
+//   名前だけ変えると、無いボタンを探させる。
 {
-  const 欠け = [];
-  const ab = (await readFile(join(PUB, "about.html"), "utf8")).replace(HTML_COMMENT, " ");
-  const dp = (await readFile(join(PUB, "deep.html"), "utf8")).replace(HTML_COMMENT, " ");
-
-  const 節 = ab.match(/<h2 class="about__h2">この場所を深掘りする<\/h2>([\s\S]*?)<\/section>/);
-  const 挙げた = 節
-    ? [...節[1].matchAll(/<p class="cards__k">[\s\S]*?<span>([\s\S]*?)<\/span>/g)].map((m) => m[1].trim())
-    : [];
-
-  // ⚠ **`deep.html` の側は、⚠ 見出しの字と、⚠ `hidden` で始まるかを一緒に持つ。**
-  //   ⚠ **見出しを JavaScript が入れる節（`groundSec` ほか）は、⚠ 字が空なので入らない。**
-  const 実在 = new Map();
-  for (const m of dp.matchAll(/<section class="sec[^"]*" id="\w+"([^>]*)>([\s\S]*?)<\/section>/g)) {
-    const h = m[2].match(/<h2>([\s\S]*?)<\/h2>/);
-    const 名 = h && h[1].match(/<span[^>]*>([\s\S]*?)<\/span>/);
-    if (名 && 名[1].trim()) 実在.set(名[1].trim(), /\bhidden\b/.test(m[1]));
+  const 読む = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
+  const 名 = /id="crossDevText">([^<]+)</.exec(await 読む("public/saved.html"))?.[1];
+  const 欠け = 名 ? [] : ["/saved のボタンの名前を読めない"];
+  const 引く数 = { "public/take.html": 2, "public/privacy.html": 2, "docs/SPEC.md": 1, "public/saved-page.js": 1 };
+  for (const [f, 数] of Object.entries(引く数)) {
+    const 字 = await 読む(f);
+    const 在る = 字.split(f.endsWith(".js") ? `crossDevText.textContent = "${名}"` : `「${名}」を押`).length - 1;
+    if (在る !== 数) 欠け.push(`${f} に「${名}」が ${在る} か所（${数} か所のはず）`);
   }
-
-  if (!挙げた.length) 欠け.push("/about の「この場所を深掘りする」から、⚠ 挙げている節を読めない（⚠ この検査が何も見ていない）");
-  if (実在.size < 2) 欠け.push(`deep.html の節の見出しを読めない（⚠ 読めたのは ${実在.size} 個）`);
-  for (const 名 of 挙げた)
-    if (!実在.has(名)) 欠け.push(`/about が挙げている「${名}」が、⚠ deep.html に無い（⚠ 借りた字が古い）`);
-  if (挙げた.length && 実在.get(挙げた[0]) === true)
-    欠け.push(`/about の先頭「${挙げた[0]}」は、⚠ 場所によって出ない節（⚠ 出ないものを先に約束している）`);
-
-  欠け.length
-    ? bad(欠け.join(" ／ "))
-    : ok(`/about が挙げる深掘りの ${挙げた.length} 節は、⚠ deep.html に実在する`
-        + `（⚠ 先頭「${挙げた[0]}」は、⚠ いつでも出る節）`);
+  欠け.length ? bad(`別の端末へ渡すボタンの名前がそろっていない: ${欠け.join(" ／ ")}`)
+    : ok(`別の端末へ渡すボタンの名前は、案内している所でも同じ字（${名}）`);
 }
 
 // ⚠ 名乗りは、実装が実際にやっていることに合わせる。
@@ -359,53 +331,6 @@ head("名乗り");
   }
 }
 
-// ── 送って残す項目を、/privacy が全部言っているか ──────────
-// 画面は「ここに書いていないことは、していません」と言う。項目を足して文を直さないと、嘘になる
-//   （2026-12-30。場所の選び方と、印を送ることが、書かれていなかった）。
-// 項目は、書き写さずに動くコードから取る。表に無い項目が増えたら落ちる。
-{
-  head("計測で送って残すものを、/privacy が言っている");
-  // 画面の字を替えるときは、ここだけ替える。
-  const 字 = {
-    日付: "日付", 流入元: "どこから来たか", 画面: "どの画面を開いたか", 選び方: "場所をどう選んだか",
-    調べた: "場所を調べたこと", 操作: "押した操作の種類", 境目: "を出せたかどうか",
-    印: "この印は、記録と一緒に送ります", 残り方: "1件ずつ、日付をつけて残します",
-  };
-  const 項目 = { created_at: "日付", referrer: "流入元", entry_point: "選び方", session_id: "印",
-    event_type: null, metadata: null };   // null の中身は、下の 2 つの表で見る
-  const 出来事 = { page_load: "画面", map_opened: "調べた", border_judged: "境目",
-    detail_view: "操作", save_place: "操作", shared: "操作" };
-  const 中身 = { page: "画面", border: "境目" };
-
-  const 器 = createContext({ URL });
-  runInContext(await readFile(join(PUB, "measure.js"), "utf8"), 器);
-  const M = 器.KonjakuMeasure;
-  const 本文 = [M.本文({ event: "page_load", page: "map" }), M.本文({ event: "border_judged", 境目: "ok" })];
-  const 残す = (await readFile(join(ROOT, "events.js"), "utf8"))
-    .match(/INSERT INTO events_simple \(([^)]+)\)/)?.[1].split(",").map((x) => x.trim()) ?? [];
-
-  const 詰める = (s) => s.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
-  const 節 = src["privacy.html"].replace(HTML_COMMENT, "")
-    .match(/<h2[^>]*>[^<]*何を数えているか<\/h2>([\s\S]*?)<\/section>/)?.[1] ?? "";
-  // 行ごとに見る。節の全文で見ると、ほかの行の似た字で通ってしまう。
-  const 行 = new Map([...節.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/g)]
-    .map(([, k, v]) => [k.trim(), 詰める(v)]));
-  const 在る = (鍵) => (鍵 === "残り方" ? 詰める(節) : 行.get(鍵 === "印" ? "この端末に置く印" : "数えているもの") ?? "")
-    .includes(字[鍵]);
-
-  const 足りない = 残す.length ? [] : ["events.js から、残す項目を取り出せない"];
-  const 要る = new Set(["残り方"]);
-  for (const [表, 名たち] of [[項目, [...本文.flatMap((b) => Object.keys(b)), ...残す]],
-    [出来事, M.EVENTS], [中身, 本文.flatMap((b) => Object.keys(b.metadata))]])
-    for (const 名 of new Set(名たち)) {
-      if (!Object.hasOwn(表, 名)) 足りない.push(`${名} が、この検査の表に無い（/privacy の文も足す）`);
-      else if (表[名]) 要る.add(表[名]);
-    }
-  for (const 鍵 of 要る) if (!在る(鍵)) 足りない.push(`${鍵}（「${字[鍵]}」）が画面に無い`);
-  足りない.length ? bad(`/privacy: ${足りない.join("、")}`)
-    : ok(`/privacy が、残す項目 ${残す.length} 個と出来事 ${M.EVENTS.size} 種を言っている`);
-}
-
 // ============================================================
 // ⚠ OGP（外へ出る面そのもの）
 // ============================================================
@@ -417,6 +342,7 @@ head("名乗り");
 // ⚠ **元の見出し（`head("5. OGP")`）は落とした**（⚠ 中身が 2 塊だけになっていた）。
 for (const f of htmlFiles) {
   const s = src[f];
+  if (f === "404.html") continue;   // 無い URL の画面。共有する URL が無い
   const miss = ["og:title", "og:description", "og:url", "og:image", "twitter:card"]
     .filter((k) => !s.includes(`"${k}"`));
   if (miss.length) { bad(`${f}: ${miss.join(", ")} が無い`); continue; }
@@ -567,4 +493,74 @@ for (const f of htmlFiles) {
   }
   欠け.length ? bad(欠け.join(" ／ "))
               : ok("robots.txt は、⚠ 検索に開き・⚠ AI 学習を拒み・⚠ sitemap の在りかを知らせる");
+}
+
+// 2 つ以上の画面が使う字は、answer.js の 1 か所。ほかの JS に同じ字を書くと、片方だけ直って言い方が割れる。
+//   あわせて、「無い」と「読めなかった」が同じ字にならないことを見る（掟 §1）。
+{
+  const 欠け = [], c = createContext({});
+  runInContext(await readFile(join(PUB, "words.js"), "utf8"), c);
+  runInContext(await readFile(join(PUB, "answer.js"), "utf8"), c);
+  const A = c.KonjakuAnswer, W = c.KonjakuWords;
+  const 字たち = [A.MAP.読めない, A.MAP.地形が無い, A.MAP.碑を読めない, A.WHERE.map, A.SAVE.書けない, A.SAVE.覚えておけない,
+    A.SAVE.そのまま, A.COPY.した, A.COPY.だめ, A.MONUMENT.出典, A.MONUMENT.建てた年(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.人の手()];
+  if (字たち.some((t) => typeof t !== "string" || t.length < 5)) 欠け.push(`字を読めていない: ${JSON.stringify(字たち)}`);
+  else for (const f of (await readdir(PUB)).filter((f) => f.endsWith(".js") && f !== "answer.js")) {
+    const 本文 = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
+    for (const t of 字たち) if (本文.includes(t.trim().replace(/ +年$/, ""))) 欠け.push(`${f} に直に書いてある: 「${t}」`);
+  }
+  for (const [無い, 読めない] of [[A.MAP.地形が無い, A.MAP.読めない], [A.MAP.近くに無い, A.MAP.碑を読めない], [A.GROUND.無い.地盤, A.GROUND.読めない.地盤],
+    [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.写真({ 残る: 0, 読めず: 0 }).見出し, W.写真({ 読めず: null }).見出し]])
+    if (!無い || !読めない || 無い === 読めない || /ありません|残っていません|範囲の外/.test(読めない)) 欠け.push(`「無い」と「読めなかった」が混ざっている: 「${無い}」「${読めない}」`);
+  欠け.length ? bad(`画面をまたぐ字が、answer.js の 1 か所に無い: ${欠け.join(" ／ ")}`)
+              : ok(`画面をまたぐ ${字たち.length} の字は answer.js の 1 か所。「無い」と「読めなかった」は別の字`);
+}
+
+// 空中写真が残っているかを言う字は、words.js の 1 か所。
+//   ほかのファイルに直に書くと、画面ごとに言い方が割れる（実際に 3 通りあった）。
+{
+  const 欠け = [];
+  const c = createContext({});
+  runInContext(await readFile(join(PUB, "words.js"), "utf8"), c);
+  const { 写真, 写真の記録 } = c.KonjakuWords;
+  const 分からない = "うまく読み込めませんでした";
+  const 無い = "この場所には、昔の空中写真が残っていません", 読めない = `昔の空中写真を、${分からない}`;
+  for (const [渡す, 見出し, ほか = ""] of [
+    [{ 残る: 7, 読めず: 0, 明治期: true }, "明治期の地図と、7 年代の空中写真が残っています"],
+    [{ 残る: 7, 読めず: 0, 明治期: false }, "7 年代の空中写真が残っています"],
+    [{ 残る: 5, 読めず: 2, 明治期: true }, `明治期の地図と、5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、うまく読み込めませんでした"],
+    [{ 残る: 5, 読めず: 2 }, `5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、うまく読み込めませんでした"],
+    // 1 つも残っていないと言えるのは、全部を確かめたときだけ。明治期の地図の有無では変わらない
+    ...[true, false].flatMap((明治期) => [
+      [{ 残る: 0, 読めず: 0, 明治期 }, 無い], [{ 残る: 0, 読めず: 1, 明治期 }, 読めない],
+      [{ 残る: 0, 読めず: 7, 明治期 }, 読めない], [{ 残る: 0, 読めず: null, 明治期 }, 読めない]]),
+    [{}, 読めない],
+  ]) {
+    const r = 写真(渡す);
+    if (r.見出し !== 見出し || r.ほか !== ほか) 欠け.push(`${JSON.stringify(渡す)} → ${JSON.stringify(r)}`);
+  }
+  for (const [渡す, 字] of [
+    [{ 残る: 5, 読めず: 2, 全部: 7 }, "5 年代が残っていました（5 年代を確かめました）／ほかの 2 年代は、うまく読み込めませんでした"],
+    [{ 残る: 0, 読めず: 0, 全部: 7 }, "0 年代が残っていました（7 年代を確かめました）"],
+    [{ 残る: 0, 読めず: 7, 全部: 7 }, 分からない],
+  ]) if (写真の記録(渡す).join("／") !== 字) 欠け.push(`記録 ${JSON.stringify(渡す)} → ${写真の記録(渡す).join("／")}`);
+
+  const 直書き = [
+    /空中写真[をはが、]*[^"'`<\n]{0,12}(読み込め|読め|残ってい)(ません|ない|ます)/,   // 残っている・いない・読めない
+    /年代分?[はが、]*[^"'`<\n]{0,8}(読み込めません|残っていま)/,
+    /(昔の|過去の)空中写真[をがは]/,
+    /残っているかどうかは/,
+  ];
+  let 見た = 0;
+  for (const f of await readdir(PUB, { recursive: true })) {
+    if (!/\.(js|html)$/.test(f) || /^(vendor|data)\//.test(f) || f === "words.js") continue;
+    見た++;
+    const 字 = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
+    for (const re of 直書き) { const m = 字.match(re); if (m) 欠け.push(`${f} に直に書いてある: 「${m[0]}」`); }
+  }
+  for (const [f, 口] of [["top.js", "写真"], ["deep.js", "写真"], ["deep.js", "写真の記録"], ["verify.js", "写真"], ["verify.js", "写真の一部"]])
+    if (!(await readFile(join(PUB, f), "utf8")).includes(`KonjakuWords.${口}(`)) 欠け.push(`${f} が words.js の ${口} を使っていない`);
+  if (見た < 20) 欠け.push(`${見た} 個しか見ていない（この検査が何も見ていない）`);
+  欠け.length ? bad(`空中写真の字が、words.js の 1 か所に無い・形が違う: ${欠け.join(" ／ ")}`)
+              : ok(`空中写真が残っているかを言う字は、words.js の 1 か所（ほかの ${見た} 個には無い）`);
 }

@@ -236,7 +236,6 @@ head("6. 外部リンク");
     const 外した = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
     const 残り = new Map([
       ["public/land.js", "画面の組み直しと重なるので、そのあとで直す"],
-      ["public/privacy.html", "同上"],
       ["public/saved-page.js", "同上"],
       ["public/verify.js", "同上"],
       ["public/words.js", "同上"],

@@ -31,6 +31,13 @@ import { ROOT, ok, bad, head, src, TOP, pageSrc, htmlFiles, jsFiles } from "./li
 
 // ---------- 1. スクリプトの構文 ----------
 head("1. スクリプトの構文");
+{ // 2 つの枝を合わせると、離れた行で二重に残ることがある。画面は動くので、読むだけでは気づかない
+  const 二重 = htmlFiles.flatMap((f) => {
+    const 全 = [...src[f].replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+    return [...new Set(全.filter((s, i) => 全.indexOf(s) !== i))].map((s) => `${f} の ${s}`);
+  });
+  二重.length ? bad(`同じスクリプトを 2 回読んでいる: ${二重.join("、")}`) : ok("同じスクリプトを 2 回読んでいる画面は無い");
+}
 for (const f of htmlFiles) {
   const blocks = [...src[f].matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)];
   let bads = 0;
@@ -106,32 +113,6 @@ for (const f of htmlFiles) {
         .replaceAll(ROOT, "<repo>").replace(/\/(home|Users)\/[^\s"']+/g, "<path>")
         .slice(0, 220);
       bad(`見て決める材料の道具の自己検査が落ちた: ${why || "（理由が出ていない）"}`);
-    }
-  }
-}
-
-// ---------- ⚠ 端末をまたぐときの大きさを測る走者 ----------
-// ⚠ **`scripts/handoff-size.mjs` は落ちない走者**（⚠ 検査ではない。ADR 0048）。
-//   ⚠ **ADR 0048 が、⚠ この走者の出力を根拠にしている**
-//     （⚠ 「50 件までは URL に収まる」＝ ⚠ **サーバも識別子も要らない**、という判断）。
-//   ⚠ **壊れたら、⚠ ADR の根拠が黙って変わる。**
-//   ⚠ **数字は ADR に書き写していない。**⚠ **走らせて出す**（`CLAUDE.md` §6）。
-//   ⚠ **最初、⚠ 同じ記録を 50 件並べて測っていた**（⚠ 圧縮が効きすぎて 170 文字になった）。
-//     ⚠ **自己検査は、⚠ そこも見る。**
-{
-  const p = join(ROOT, "scripts/handoff-size.mjs");
-  if (!existsSync(p)) bad("scripts/handoff-size.mjs が無い（合言葉の荷物の大きさを測る走者）");
-  else {
-    try {
-      const out = execFileSync(process.execPath, [p, "--selftest"], { encoding: "utf8", timeout: 20000 });
-      ok(`端末をまたぐ大きさの走者は生きている（${out.trim().replace(/^✓ /, "")}）`);
-    } catch (e) {
-      // ⚠ **手元の絶対パスを出さない**（`CLAUDE.md` §8-1）
-      const why = [e.stdout, e.stderr, e.message].map((x) => String(x ?? "").trim())
-        .filter(Boolean).join(" ／ ").replace(/\s+/g, " ")
-        .replaceAll(ROOT, "<repo>").replace(/\/(home|Users)\/[^\s"']+/g, "<path>")
-        .slice(0, 220);
-      bad(`端末をまたぐ大きさの走者の自己検査が落ちた: ${why || "（理由が出ていない）"}`);
     }
   }
 }

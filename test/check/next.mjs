@@ -14,7 +14,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast } from "./lib.mjs";
+import { そろえる, 画面 as 帯の画面, 宛先, 件名, 本文 } from "../../scripts/build-band.mjs";
+import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT } from "./lib.mjs";
 
 head("本番が配っているもの");
 
@@ -215,20 +216,20 @@ else {
         }
         // ⚠ **最初の描画より前に当てる**（⚠ でないと、⚠ 一瞬だけ前の色みで描かれる）。
         for (const f of ["index.html", "about.html", "deep.html", "privacy.html",
-                         "terms.html", "saved.html", "take.html"]) {
+                         "terms.html", "saved.html", "take.html", "404.html"]) {
           if (!existsSync(join(NEXT, f))) continue;
           const h = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
-          const js = h.indexOf('src="./theme.js"');
+          const js = h.search(/src="\.?\/theme\.js"/);
           const body = h.search(/<(header|main|div id="app")/);
           if (js < 0) 欠け.push(`${f} が theme.js を読んでいない`);
           else if (body >= 0 && js > body)
             欠け.push(`${f} が theme.js を、⚠ 中身より後で読んでいる（⚠ 一瞬だけ前の色みで描かれる）`);
-          if (!/id="theme"/.test(h)) 欠け.push(`${f} に色みを切りかえる口が無い`);
+          if (!/id="theme" hidden/.test(h) || !/id="themeSelect"/.test(h)) 欠け.push(`${f} に色みを切りかえる口が無い`);
         }
         欠け.length
           ? bad(`色みを選ぶ口が決めた形になっていない: ${欠け.join(" ／ ")}`)
           : ok("色みは、⚠ 端末の設定が既定で、⚠ 人が明るい／暗いに固定でき、"
-              + "⚠ その口は色を 1 つも持たない（⚠ 7 画面とも、⚠ 描く前に当てている）");
+              + "⚠ その口は色を 1 つも持たない（⚠ どの画面も、⚠ 描く前に当てている）");
       }
 
       // ⚠ **色の値が theme.css の外に無いか**（`.claude/rules/css.md` の MUST）
@@ -315,30 +316,60 @@ else {
       : ok("v0.1.0 の画面に、⚠ 誰も出さない id は無い");
   }
 
-  // ---- ⚠ ⑫ 名乗りのメニューが、⚠ 画面ごとに割れていないか ----
+  // ---- ⑫ 上の帯とメニューが、どの画面でも同じか ----
   //
-  // ⚠ **同じ字を 7 枚の HTML に持っている**（⚠ JS から差し込むと、⚠ 落ちたとき案内が消える）。
-  //   ⚠ **やむを得ず 2 つ以上持つときは、⚠ 機械で突き合わせる**（`CLAUDE.md` §3）。
-  //
-  // ⚠ **比べるのは行き先と字だけ。**⚠ **`aria-current` は画面ごとに違ってよい**
-  //   （⚠ いま開いている画面を、⚠ 行き先ではなく現在地として見せるため）。
+  // 帯は scripts/build-band.mjs の 1 か所から、全部の HTML へ書き込む。
+  //   JS で差し込まないのは、JS が落ちたときに案内が消えるから。写しなので、ずれを機械で見る。
+  // どの画面からも、地図・保存した場所・サイトの案内へ行ける。ページの下には案内を置かない。
   {
-    const 画面 = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
-    const 並び = new Map();
-    for (const f of 画面) {
-      const src = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
-      const 項目 = [...src.matchAll(/<a class="menu__item" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
-        .map((m) => `${m[1]} ${m[2]}`);
-      並び.set(f, 項目.join(" ／ "));
+    const 欠け = そろえる({ dir: NEXT }).map((f) => `${f}: 帯が 1 か所の形とずれている（node scripts/build-band.mjs で書き直す）`);
+    const 在る = readdirSync(NEXT).filter((f) => f.endsWith(".html")).sort().join(" ");
+    const 書く = 帯の画面.map((p) => p.file).sort().join(" ");
+    if (在る !== 書く) 欠け.push(`帯を書き込む画面（${書く}）と、在る画面（${在る}）が違う`);
+    for (const { file: f, ここ = "", 戻る, 根 } of 帯の画面) {
+      const 元 = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+      // 404.html だけは / から書く。1 つでも ./ が在ると、深い URL で開いたときに切れる
+      if (根 && /(?:href|src)="(?!\/|mailto:)/.test(元)) 欠け.push(`${f}: / から始まらない行き先が在る`);
+      const src = 根 ? 元.replace(/(href|src)="\//g, '$1="./') : 元;
+      if (!src.includes('<a class="brand__name" href="./">')) 欠け.push(`${f}: 「今昔」が地図へ行かない`);
+      if (!src.includes('<a class="star" id="star" href="./saved" aria-label="保存した場所"')) 欠け.push(`${f}: ☆ が保存した場所へ行かない`);
+      if (src.includes('<a class="phoneBack" id="phoneBack" href="./">← 地図</a>') !== !!戻る) 欠け.push(`${f}: 「← 地図」の有る無しが違う`);
+      const 案内 = [...src.matchAll(/<a class="menu__item" href="([^"]+)"/g)].map((m) => m[1].replace(/^mailto:.*/, "メール")).join(" ");
+      if (案内 !== "./about ./privacy ./terms メール") 欠け.push(`${f}: メニューの行き先が違う: ${案内}`);
+      // 現在地の印は、いま開いている画面にだけ付く（下の帯のものは見ない）
+      const 帯 = src.match(/<header class="brand">[\s\S]*?<\/header>/)?.[0] ?? "";
+      const いま = [...帯.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]).join(" ");
+      if (いま !== ここ) 欠け.push(`${f}: 現在地の印が違う: 「${いま}」（「${ここ}」のはず）`);
+      if (/class="foot|foot\.css/.test(src)) 欠け.push(`${f}: ページの下の案内が戻っている`);
+      const 順 = ["saved.js", "star.js", "menu.js"].map((js) => src.indexOf(`src="./${js}"`));
+      if (順.some((i) => i < 0) || 順[0] > 順[1]) 欠け.push(`${f}: saved.js・star.js・menu.js の読み込みが欠けているか、順が違う`);
     }
-    const 中身 = [...new Set([...並び.values()].filter((v) => v))];
-    const 無い = [...並び].filter(([, v]) => !v).map(([f]) => f);
-    無い.length
-      ? bad(`名乗りのメニューが無い画面がある: ${無い.join(" ")}`
-          + "。⚠ **どの画面からも案内へ行けること**")
-      : 中身.length === 1
-        ? ok(`名乗りのメニューは ${画面.length} 枚とも同じ（${中身[0]}）`)
-        : bad(`名乗りのメニューが画面ごとに違う: ${[...並び].map(([f, v]) => `${f}=[${v}]`).join(" ／ ")}`);
+    欠け.length
+      ? bad(`上の帯がそろっていない: ${欠け.join(" ／ ")}`)
+      : ok(`上の帯は ${帯の画面.length} 枚とも 1 か所から作った同じもので、地図・保存した場所・案内の 4 つへ行ける`);
+  }
+
+  // ---- ⑫-2 無い URL を開いたときの画面 ----
+  //
+  // ブラウザで開くと、404 の番号のまま public/404.html が出る（wrangler.jsonc の 1 行）。
+  //   片方だけ在ると、本番は白紙に戻るか、置いた画面が出ない。手元の配信（serve.mjs）では、設定の抜けに気づけない。
+  // 計測は送らない。開いた URL に、場所が入っていることがある。
+  {
+    const 欠け = [];
+    const 設定 = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").replace(HEAD_COMMENT, "");
+    if (!/"not_found_handling":\s*"404-page"/.test(設定)) 欠け.push("wrangler.jsonc の assets.not_found_handling が 404-page でない");
+    if (/"run_worker_first"/.test(設定)) 欠け.push("run_worker_first が在る（ページを開くだけで Worker が動く）");
+    const 索引なし = readdirSync(NEXT).filter((f) => f.endsWith(".html"))
+      .filter((f) => /<meta name="robots" content="[^"]*noindex/.test(readFileSync(join(NEXT, f), "utf8")));
+    if (索引なし.join() !== "404.html") 欠け.push(`noindex は 404.html だけのはず: ${索引なし.join(" ") || "無い"}`);
+    const 本文 = existsSync(join(NEXT, "404.html")) ? readFileSync(join(NEXT, "404.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "") : "";
+    const js = [...本文.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).join(" ");
+    if (js !== "/theme.js /saved.js /star.js /menu.js" || (本文.match(/<script/g) ?? []).length !== 4) 欠け.push(`404.html が読むものが違う: ${js}`);
+    if (!本文.includes("リンクが古いか、URL が違うのかもしれません。地図から場所を選べます。")) 欠け.push("404.html に、次にできることの文が無い");
+    if (!/<a class="entry__cta" href="\/">地図へ<\/a>/.test(本文)) 欠け.push("404.html から地図へ行けない");
+    欠け.length
+      ? bad(`無い URL を開いたときの画面が整っていない: ${欠け.join(" ／ ")}`)
+      : ok("無い URL は 404.html を出す設定で、計測を読まず、検索に載せず、地図へ戻れる");
   }
 
   // ---- ⚠ ⑬ 埋まっていない差し込みを、⚠ 配っていないか ----
@@ -356,73 +387,6 @@ else {
       ? bad(`埋まっていない差し込みが配信物に在る: ${空き.join(" / ")}`
           + "。⚠ **埋めるまで配らない**")
       : ok("v0.1.0 の画面に、⚠ 埋まっていない差し込みは無い");
-  }
-
-  // ---- ⚠ ⑭ 地図へ行く道が、⚠ どの画面にも 1 本あるか ----
-  //
-  // ⚠ **2026-09-02 に主張を変えた**（Owner 判断。`docs/adr/0087`）。
-  //   ⚠ **前は「広い幅のナビ（`地図で調べる`）が 7 枚とも同じか」を見ていた。**
-  //   ⚠ **そのナビを消した**ので、⚠ **その主張はもう実態を指していない。**
-  //   ⚠ **消した理由**: ⚠ **名乗り（`今昔`）自体が `./` へのリンクで、⚠ 同じ行に同じ行き先が
-  //     2 本並んでいた**（⚠ 実測 2026-09-02・PC の `/about` で「/」へ行けるものが 3 本）。
-  //     ⚠ **地図の画面では `aria-current="page"` が付いており、⚠ 押しても何も起きなかった。**
-  //     ⚠ **狭い幅には元から出ておらず、⚠ 無くて困っていないという観測が既にあった。**
-  //
-  // ⚠ **いま見るのは、⚠ 「地図へ行く道が、⚠ どの画面にも 1 本はあるか」。**
-  //   ⚠ **名乗りがその 1 本。**⚠ **消えると、⚠ 読み物から地図へ戻れなくなる。**
-  {
-    const 画面 = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
-    const 欠け = [];
-    for (const f of 画面) {
-      const src = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
-      // ⚠ **名乗りが `./` を指していること**（⚠ ここが唯一の、⚠ どの画面にもある道）。
-      if (!/<a class="brand__name" href="\.\/"/.test(src))
-        欠け.push(`${f}: 名乗りが地図へ行く道になっていない`);
-      // ⚠ **消したナビが、⚠ どこかに戻っていないか**（⚠ 戻ると、また 2 本になる）。
-      if (/brand__nav|brand__link/.test(src))
-        欠け.push(`${f}: 消したはずの広い幅のナビが戻っている`);
-    }
-    if (/\.brand__nav|\.brand__link/.test(readFileSync(join(NEXT, "brand.css"), "utf8")))
-      欠け.push("brand.css に、⚠ 消したはずのナビの規則が残っている");
-    欠け.length
-      ? bad(`地図へ行く道が欠けている: ${欠け.join(" ／ ")}`)
-      : ok(`地図へ行く道は、⚠ ${画面.length} 枚とも名乗り 1 本（⚠ 同じ行に 2 本並べない）`);
-  }
-
-  // ---- ⚠ ⑮ どの画面からも、⚠ サイトの案内へ行けるか ----
-  //
-  // ⚠ **案内は、⚠ どの幅・どの画面でも、⚠ 帯のメニューが持つ**（2026-09-01。⚠ Owner 指示）。
-  //   ⚠ **一度、⚠ 広い幅の読み物ではメニューを畳んでページの下に任せた。**
-  //   ⚠ **画面によって帯の形が変わるのをやめた。**⚠ **メニューは常に出す。**
-  //
-  // ⚠ **ページの下は、⚠ 読み終えたところに置く案内。**⚠ **持つなら、⚠ メニューと同じ行き先。**
-  //   ⚠ **片方にだけ足すと、⚠ どちらが正かが分からなくなる**（⚠ 同じ問いに答えるものが 2 つ）。
-  //
-  // ⚠ **地図の画面だけは、⚠ ページの下を持たない**（⚠ 画面いっぱいが地図で、置く場所が無い）。
-  //   ⚠ **「持っていない画面が本当に地図の画面か」まで見る。**
-  //   ⚠ **見分けるのは `id="map"`**（⚠ 検査のためだけの目印を画面に足さない）。
-  {
-    const 欠け = [];
-    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".html"))) {
-      const src = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
-      const 案内 = [...src.matchAll(/<a class="menu__item" href="([^"]+)"/g)].map((m) => m[1]);
-      const 下 = [...src.matchAll(/<a class="foot__link" href="([^"]+)"/g)].map((m) => m[1]);
-      if (!案内.length) { 欠け.push(`${f}: 帯のメニューが無い`); continue; }
-      if (!下.length) {
-        // ⚠ **持たなくてよいのは地図の画面だけ**
-        if (!/\sid="map"/.test(src)) 欠け.push(`${f}: ページの下の案内が無い（⚠ 地図の画面ではない）`);
-        continue;
-      }
-      const 足りない = 案内.filter((h) => !下.includes(h));
-      const 余り = 下.filter((h) => !案内.includes(h));
-      if (足りない.length) 欠け.push(`${f}: ページの下に ${足りない.join(" ")} が無い`);
-      if (余り.length) 欠け.push(`${f}: ページの下にだけ ${余り.join(" ")} が在る`);
-    }
-    欠け.length
-      ? bad(`サイトの案内が画面ごとに食い違っている: ${欠け.join(" ／ ")}`
-          + "。⚠ **案内は帯のメニューが持つ。**⚠ **ページの下を持つなら、⚠ 同じ行き先をそろえる**")
-      : ok("v0.1.0 は、⚠ どの画面からもサイトの案内へ行ける"
-          + "（⚠ 帯のメニューは全画面 ／ ⚠ ページの下は同じ行き先。⚠ 地図の画面は下を持たない）");
   }
 
   // ---- ⚠ ⑨ 見出しは「問いへの近さ」順で決まっているか ----
@@ -487,24 +451,24 @@ else {
         const 割 = JSON.stringify(w.KonjakuLand?.一帯の割合?.(数え));
         if (割 !== JSON.stringify({ 並び: [["茅", 30], ["田", 10]], 分母: 40, 線: ["堤防"] }))
           fails.push(`一帯の割合に、線で描かれたものが混じっている: ${割}`);
-        if (A.一帯の線(["堤防"]) !== "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。")
+        if (A.一帯の線(["堤防"]) !== "堤防も描かれています。線なので、割合に入れていません。")
           fails.push(`一帯の堤防の字が、Owner の決めた字と違う: ${A.一帯の線(["堤防"])}`);
         // ⚠ **堤防だけの範囲。**⚠ 色の無い所・404 が混じっても「だけです」、⚠ 凡例に無い色が在れば言わない
         const 堤防だけ = (足す) => A.一帯の断り({ tiles: { ok: 1, absent: 0, unreachable: 0 },
           transparentPixels: 0, unknownPixels: 0, ...足す }, { 並び: [], 分母: 0, 線: ["堤防"] });
-        const だけの字 = "この範囲に描かれているのは、堤防だけです。線で描かれたものなので、割合は出していません。";
+        const だけの字 = "描かれているのは、堤防だけです。線なので、割合は出していません。";
         for (const [何, 足す, 字] of [
           ["ほかに色が無い", {}, だけの字],
           ["色の無い所が混じる", { transparentPixels: 9 }, だけの字],
           ["404 が混じる", { tiles: { ok: 1, absent: 1, unreachable: 0 } }, だけの字],
           ["凡例に無い色が混じる", { unknownPixels: 1 }, A.一帯の線(["堤防"])],
           ["読めないタイルが混じる", { tiles: { ok: 1, absent: 1, unreachable: 1 } },
-            "明治期の地図の一部を、いま読み取れませんでした。割合は出していません"],
+            "明治期の地図の一部を、うまく読み込めませんでした。割合は出していません"],
         ]) if (堤防だけ(足す) !== 字) fails.push(`堤防だけの範囲（${何}）の字が違う: ${堤防だけ(足す)}`);
         // ⚠ 線の区分が増えたのに字が無いと、⚠ 分母から黙って外れる
         for (const c of w.KonjakuSwale.SWALE.filter((c) => c.line))
-          if (!A.MEIJI_DRAWN_AROUND[c.name] || !A.MEIJI_DRAWN_ONLY?.[c.name])
-            fails.push(`線の区分 ${c.name} を割合から外すのに、そう言う字が無い`);
+          if (!A.MEIJI_DRAWN_AROUND[c.name] || !A.MEIJI_DRAWN_ONLY?.[c.name] || !A.MEIJI_DRAWN[c.name])
+            fails.push(`線の区分 ${c.name} を答えや割合から外すのに、そう言う字が無い`);
         const 正規化 = w.KonjakuLand?.明治期の答え;
         if (typeof 正規化 !== "function") fails.push("land.js が 明治期の答え を出していない（⚠ この検査が何も見ていない）");
         else for (const [名, 生, 期待] of [
@@ -545,9 +509,20 @@ else {
           else if (r.断り !== 比べる.断り)
             fails.push(`昔を名指す区分の断りが、⚠ ふつうの区分と違う字:「${r.断り}」／「${比べる.断り}」`);
         }
-        // ⚠ **線型は限界ではない**（⚠ 読めている。⚠ 代表回答に使わないだけ）
-        const 線 = A.lines({ terrain: 昔を名指す, meiji: { kind: "structure", value: "堤防" } });
-        if (線.断り) fails.push(`線型なのに限界を出している: 「${線.断り}」`);
+        // 線（堤防）が描かれている所では、答えを変えずに、描かれていると言う（2026-12-30。Owner が決めた字）
+        const 描 = "明治期の地図では、この場所に堤防が描かれています";
+        for (const 地形 of [昔を名指す, "台地･段丘"]) for (const 広い区分 of [false, true]) {
+          const 聞く = (meiji) => A.lines({ terrain: 地形, meiji, 広い区分 });
+          const { 断り, ...答え } = 聞く({ kind: "structure", value: "堤防" });
+          const { 断り: _, ...区分なし } = 聞く({ kind: "none", reason: "noClass" });
+          if (断り !== (広い区分 ? `${描}。${A.COARSE_NOTE_NEXT}` : 描)) fails.push(`${地形}: 堤防の断りが違う:「${断り}」`);
+          if (JSON.stringify(答え) !== JSON.stringify(区分なし)) fails.push(`${地形}: 堤防で、答えまで変わった: ${JSON.stringify(答え)}`);
+          for (const reason of ["absent", "noClass", "unreachable", "unmatched"]) {
+            const 前 = A.meijiNone(reason, A.SOURCE.meiji), 出た = 聞く({ kind: "none", reason }).断り;
+            if (出た !== (広い区分 ? `${前}。${A.COARSE_NOTE_NEXT}` : 前)) fails.push(`${地形}・${reason}: 断りの並びが違う:「${出た}」`);
+          }
+          if (聞く({ kind: "area", value: "田" }).断り !== (広い区分 ? A.COARSE_NOTE : "")) fails.push(`${地形}: 区分のある所に、余計な断りが出ている`);
+        }
       }
 
       // ⚠ **① 明治期に区分があれば、⚠ それが見出し。**
@@ -611,6 +586,23 @@ else {
         if (!r.断り.includes(A.SOURCE.meiji))
           fails.push(`${none}: 断りが、⚠ 何の資料の話か名乗っていない: ${r.断り}`);
       }
+      // 見出しを「…」で切ってよいか。字を大きくしたときに切れる。
+      //   切った形で読むと逆の意味になる区分と、読めない・分からないを言う字は、切ってよいと言わないこと。
+      //   言わなければ切られないので、断る字が増えても安全な側に入る。
+      {
+        const 切らない = ["干拓地", "改変工事中", "地すべり地形", "天井川等", "凹地・浅い谷"];
+        const 全部 = Object.keys(W.GROUND_GLOSS), 無い = { kind: "none", reason: "absent" };
+        for (const 名 of 切らない) if (!全部.includes(名)) fails.push(`切らない区分に、無い名前がある: ${名}`);
+        for (const 名 of [...全部, "知らない区分"]) {
+          const 要る = 全部.includes(名) && !切らない.includes(名);
+          for (const r of [A.lines({ terrain: 名, meiji: 無い }, { 区分名を添える: true }), A.lines({ terrain: 名, meiji: 無い }), A.landLines({ terrain: 名 })])
+            if (!!r.切ってよい !== 要る) fails.push(`${r.head}: 切ってよいかが違う（${r.切ってよい}）`);
+        }
+        for (const reason of 状態) if (A.lines({ terrain: null, meiji: { kind: "none", reason } }).切ってよい)
+          fails.push(`${reason}: 無いことを言う見出しを、切ってよいと言っている`);
+        if (!A.lines({ terrain: "干拓地", meiji: { kind: "area", value: "田" } }).切ってよい)
+          fails.push("「ここは 田 でした」を、切ってよいと言っていない（⚠ 2 行までに収まらない）");
+      }
       // ⚠ **3 つの状態を、⚠ 断りでも言い分ける**（`docs/adr/0056`。⚠ 1 文にまとめない）
       const 断りたち = 状態.map((none) => A.lines({ terrain: "低地", meiji: { kind: "none", reason: none } }).断り);
       if (new Set(断りたち).size !== 状態.length)
@@ -660,7 +652,7 @@ else {
 
       // ⚠ **⑤ `top.js` が字を書いていないこと。**⚠ **3 状態すべてを `answer.js` から引く。**
       const TOP = readFileSync(join(NEXT, "top.js"), "utf8");
-      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE])
+      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE, A.COARSE_NOTE_NEXT])
         if (TOP.includes(字)) fails.push(`top.js が answer.js の字を書き写している: ${字}`);
       // ⚠ **断りを画面へ出しているか**（⚠ 返しても描かなければ、⚠ 限界が消える）
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(TOP))
@@ -687,7 +679,7 @@ else {
       // ⚠ **「言えないとき」の字を、⚠ 自前で持たない。**
       //   ⚠ **2026-08-31 に踏んだ**: ⚠ **トップだけ言い直したら、⚠ deep.js が古い字のまま残った。**
       for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.MEIJI_DRAWN),
-                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE])
+                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE, A.COARSE_NOTE_NEXT, A.PHOTO_NOTE])
         if (DEEP.includes(字)) fails.push(`deep.js が answer.js の字を書き写している: ${字}`);
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(DEEP))
         fails.push("deep.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
@@ -715,54 +707,45 @@ else {
     }
   }
 
-  // ---- ⚠ ⑭ 利用者からの窓口が、⚠ 押して行き止まりにならないか ----
+  // ---- ⚠ ⑭ 利用者からの窓口は、どの画面でもメールの 1 つで、同じ中身か ----
   //
-  // ⚠ **問い合わせフォームは自前で持たない**（2026-08-31。Owner 指示）。
-  //   ⚠ **GitHub の Issue Form を窓口にする。**⚠ **公開されることが字で伝わること。**
-  // ⚠ **「お問い合わせ」と言わない**（⚠ 非公開のやり取りに読まれる）。
-  // ⚠ **押しても何も起きない導線を置かない**（ADR 0026）。⚠ **形が在ることを見る。**
+  // 窓口はメールだけ（Owner 判断。SPEC 7 節）。場所・URL・端末の情報は、自動で入れない。
+  //   静的な字だけで作るので、JavaScript がこのリンクを触っていないことも見る。
   {
-    const 窓口 = join(ROOT, ".github/ISSUE_TEMPLATE/feedback.yml");
     const 欠け = [];
-    if (!existsSync(窓口)) {
-      欠け.push("利用者向けの Issue Form（.github/ISSUE_TEMPLATE/feedback.yml）が無い");
-    } else {
-      // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。⚠ **落とさないと、
-      //   ⚠ 検査を説明するコメントに書いた字面を、⚠ 検査自身が拾う**（⚠ 2026-08-31 に踏んだ。
-      //   ⚠ 「ready-for-ai を付けない」と書いた注意書きを、⚠ 付けている証拠として数えた）。
-      const y = readFileSync(窓口, "utf8").replace(/^\s*#.*$/gm, "");
-      // ⚠ **開発自動化のラベルを、⚠ 自動で付けない**（⚠ 付けるのは人だけ）。
-      //   ⚠ **見るのは `labels:` の行**（⚠ ファイルのどこかに語が在るか、ではない）。
-      const ラベル = y.match(/^labels:\s*(.*)$/m)?.[1]?.trim() ?? "（labels が無い）";
-      if (/ready-for-ai/.test(ラベル))
-        欠け.push(`利用者向けの窓口が ready-for-ai を自動で付けている: labels: ${ラベル}`);
-      // ⚠ **必須と任意が、⚠ 意図どおりか**
-      if (!/id:\s*detail[\s\S]*?required:\s*true/.test(y)) 欠け.push("「内容」が必須になっていない");
-      if (!/id:\s*kind[\s\S]*?required:\s*true/.test(y)) 欠け.push("「種類」が必須になっていない");
-      // ⚠ **公開されること・個人情報を書かないことを、⚠ 字で言っているか**
-      if (!/公開/.test(y)) 欠け.push("公開されることを言っていない");
-      if (!/メールアドレス|個人情報/.test(y)) 欠け.push("個人情報を書かない注意が無い");
-    }
-    // ⚠ **画面からの導線。**⚠ **メニューが割れていないかは ⑫ が見る**ので、⚠ ここは行き先と字だけ。
+    const 正 = { 宛先, 件名, 本文 };   // 字は build-band.mjs の 1 か所
     const 画面 = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
-    const 導線 = 画面.filter((f) =>
-      /template=feedback\.yml/.test(readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "")));
-    if (導線.length !== 画面.length)
-      欠け.push(`窓口への導線が ${導線.length} / ${画面.length} 画面にしか無い`);
-    // ⚠ **「お問い合わせ」と言わない。**⚠ **公開されることが、⚠ 導線の字から分かること。**
-    for (const f of 導線) {
-      const 字 = readFileSync(join(NEXT, f), "utf8")
-        .match(/template=feedback\.yml"[^>]*>([^<]+)</)?.[1] ?? "";
-      if (/お問い合わせ/.test(字)) 欠け.push(`${f}: 導線が「お問い合わせ」と言っている（⚠ 非公開に読まれる）`);
-      if (!/GitHub|公開/.test(字)) 欠け.push(`${f}: 公開の投稿になることが、⚠ 導線の字から分からない: ${字}`);
+    let 数 = 0;
+    for (const f of 画面) {
+      const H = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+      const 口 = [...H.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter((m) => /ご意見|不具合/.test(m[2]));
+      if (口.length !== 1) 欠け.push(`${f}: 窓口のリンクが ${口.length} 本（1 本のはず）`);
+      for (const [, 札, 字] of 口) {
+        数++;
+        if (字 !== "ご意見・不具合報告") 欠け.push(`${f}: 字が違う: ${字}`);
+        if (/target=|\son\w+=|\sid=|data-/.test(札)) 欠け.push(`${f}: 静的なリンクでない: ${札.replace(/href="[^"]*"/, "")}`);
+      }
+      // 件名か本文の付いた mailto は、どこに在っても同じ中身
+      for (const [, h] of H.matchAll(/href="(mailto:[^"]*)"/g)) {
+        const u = new URL(h.replaceAll("&amp;", "&")), 鍵 = [...u.searchParams.keys()].join();
+        if (u.pathname !== 正.宛先) 欠け.push(`${f}: 宛先が違う: ${u.pathname}`);
+        if (!u.search) continue;                            // 連絡先としてのアドレスだけのリンク
+        if (鍵 !== "subject,body" || u.searchParams.get("subject") !== 正.件名 || u.searchParams.get("body") !== 正.本文)
+          欠け.push(`${f}: メールの中身が違う: ${decodeURIComponent(u.search)}`);
+      }
+      if (口.some(([, 札]) => !/href="mailto:[^"?]+\?subject=/.test(札))) 欠け.push(`${f}: 窓口がメールになっていない`);
+      if (/github\.com\/[\w-]+\/konjaku\/issues/.test(H)) 欠け.push(`${f}: GitHub の Issue への案内が残っている`);
     }
+    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".js")))
+      if (/mailto:|menu__item/.test(readFileSync(join(NEXT, f), "utf8").replace(LINE_COMMENT, "$1")))
+        欠け.push(`${f}: 窓口のリンクを触っている`);
+    if (existsSync(join(ROOT, ".github/ISSUE_TEMPLATE/feedback.yml"))) 欠け.push("利用者向けの Issue Form が残っている");
     欠け.length
       ? bad(`利用者からの窓口が整っていない: ${欠け.join(" ／ ")}`)
-      : ok(`利用者からの窓口は Issue Form 1 つ（⚠ 種類と内容が必須・⚠ 公開と個人情報の注意あり・`
-          + `⚠ ${導線.length} 画面から行ける・⚠ 開発自動化のラベルは付けない）`);
+      : ok(`利用者からの窓口はメールの 1 つ（${画面.length} 画面・${数} 本とも同じ件名と見出しだけで、場所も URL も入れない）`);
   }
 
-  // ---- ⚠ ⑮ 近くに残る災害の記録が、⚠ 言えないことを言っていないか ----
+  // ---- ⚠ ⑮ 災害の碑が、⚠ 言えないことを言っていないか ----
   //
   // ⚠ **決めたこと**（2026-08-31。Owner 判断）: ⚠ **自然災害伝承碑は全国に存在するが、
   //   ⚠ 散歩中の現在地点に対して提示できるほど高密度ではなかった。**
@@ -778,58 +761,48 @@ else {
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
     const 欠け = [];
     const D = join(NEXT, "data", "monument");
-    const 表パス = join(D, "tiles.json");
-    if (!existsSync(表パス)) {
-      欠け.push("配るタイルの表（data/monument/tiles.json）が無い");
-    } else {
-      const 表 = JSON.parse(readFileSync(表パス, "utf8"));
-      // ⚠ **表に在るタイルは、⚠ 実ファイルとして在ること。**
-      //   ⚠ **表に在るのに引けないと、⚠ 「取れなかった」に落ちて、⚠ 碑が黙って消える。**
-      const 無い = (表.tiles ?? []).filter((k) => {
-        const [x, y] = k.split("/");
-        return !existsSync(join(D, String(表.z), x, `${y}.json`))
-            || !existsSync(join(D, String(表.z), x, `${y}.detail.json`));
-      });
-      if (無い.length) 欠け.push(`表に在るのに配っていないタイルが ${無い.length} 枚: ${無い.slice(0, 3).join(" ")}`);
-      // ⚠ **配っているのに表に無いと、⚠ 「その範囲に碑は無い」と読まれる。**
-      const 表に無い = [];
-      for (const x of readdirSync(join(D, String(表.z)))) {
-        for (const f of readdirSync(join(D, String(表.z), x))) {
-          if (!f.endsWith(".json") || f.endsWith(".detail.json")) continue;
-          const k = `${x}/${f.replace(/\.json$/, "")}`;
-          if (!(表.tiles ?? []).includes(k)) 表に無い.push(k);
-        }
-      }
-      if (表に無い.length) 欠け.push(`配っているのに表に無いタイルが ${表に無い.length} 枚: ${表に無い.slice(0, 3).join(" ")}`);
-
-      // ⚠ **重さの上限。**⚠ **散歩中には配らないが、⚠ 深掘りで 1 枚引く。**
-      //   ⚠ **実測（2026-08-31）**: ⚠ 索引 いちばん重い 1 枚 gz 7KB ／ 詳しく 27KB。
-      const { gzipSync } = await import("node:zlib");
-      const 上限 = { 索引: 24 * 1024, 詳しく: 64 * 1024 };
-      let 重 = { 索引: 0, 詳しく: 0, 索引名: "", 詳しく名: "" };
-      for (const x of readdirSync(join(D, String(表.z)))) {
-        for (const f of readdirSync(join(D, String(表.z), x))) {
-          const gz = gzipSync(readFileSync(join(D, String(表.z), x, f))).length;
-          const k = f.endsWith(".detail.json") ? "詳しく" : "索引";
-          if (gz > 重[k]) { 重[k] = gz; 重[`${k}名`] = `${x}/${f}`; }
-        }
-      }
-      for (const k of ["索引", "詳しく"])
-        if (重[k] > 上限[k])
-          欠け.push(`${k}のタイルが重すぎる: ${重[`${k}名`]} が gz ${Math.round(重[k] / 1024)}KB（上限 ${上限[k] / 1024}KB）`);
+    // 配るのは、全国で 1 つの束だけ。地方ごとに分けると、見ている地方が配信元へ伝わる。
+    //   実際に出た要求は、実描画が見る（「地図をどこへ動かしても…」「どの地方の場所を選んでも…」）。
+    const 在る = readdirSync(D, { recursive: true }).map(String);
+    if (在る.join() !== "all.json") 欠け.push(`碑のファイルが 1 つでない: ${在る.slice(0, 3).join(" ")}（${在る.length} つ）`);
+    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".js"))) {
+      const 口 = 素(f).match(/[^"'`\s]*data\/monument[^"'`\s]*/g) ?? [];
+      if (口.join() !== (f === "monument.js" ? "./data/monument/all.json" : "")) 欠け.push(`${f} が、束のほかを読もうとしている: ${口}`);
+      if (/tiles\.json/.test(素(f))) 欠け.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
+    {
+      await import(new URL("../../public/monument.js", import.meta.url).href);
+      const { 碑にする, 束ねる } = await import("../../scripts/monument-bundle.mjs");
+      const M = globalThis.KonjakuMonument, 生 = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(生), 束 = M.束を解く(d) ?? [];
+      // 解いて、束ね直すと、1 字も違わない。道具か、解き方か、配っているものの、どれかだけが変わると落ちる
+      if (!束.length || JSON.stringify(束ねる(d.at, 束)) !== 生) 欠け.push("束を解いて束ね直すと、配っているものと違う");
+      // 突き合わせる元が手元に無いので、中身の印を持つ。取り込み直したら、道具が出す新しい値に替える
+      const 印 = (await import("node:crypto")).createHash("sha256").update(生).digest("hex");
+      if (印 !== "3ed8b4622b28193cfb20903e078515ca25faf98ccb46edec727aeec92d694af4") 欠け.push(`束の中身が、取り込んだときと違う（いまの SHA-256 は ${印}）。取り込み直したのでなければ、手で書き替わっている`);
+      if (!/^\d{4}-\d\d-\d\d$/.test(d.at) || !/国土地理院/.test(d.note)) 欠け.push("束に、取り込んだ日か出典が無い");
+      if (new Set(束.map((m) => m.id)).size !== 束.length) 欠け.push("同じ番号の碑が 2 つある");
+      const 変 = 束.filter((m) => !(m.lon > 122 && m.lon < 154 && m.lat > 20 && m.lat < 46) || !m.name || !m.disasterName || !m.disasterKind
+        || !(m.builtYear === null || Number.isInteger(m.builtYear)));
+      if (変.length) 欠け.push(`位置か字のおかしい碑が ${変.length} 件: ${変[0].id}`);
+      const gz = (await import("node:zlib")).gzipSync(生).length;   // 実測 2026-12-30: 58KB
+      if (gz > 80 * 1024) 欠け.push(`全国の束が重すぎる: gz ${Math.round(gz / 1024)}KB（上限 80KB）`);
 
-    // ⚠ **散歩中の画面に出していないこと**（⚠ Owner 判断。⚠ ADR 0063「1 画面目は答えと写真だけ」）。
-    const TOP = 素("top.js");
-    if (/KonjakuMonument/.test(TOP))
-      欠け.push("散歩中の画面（top.js）が伝承碑を引いている（⚠ 深掘りだけと決めてある）");
-    if (readFileSync(join(NEXT, "index.html"), "utf8").includes("monument.js"))
-      欠け.push("散歩中の画面が monument.js を読み込んでいる（⚠ 深掘りだけと決めてある）");
+      // 取り込みは、出典の字を変えない。番号の無いものは落とす
+      const 元 = { properties: { ID: "x-1", LoreName: "碑", DisasterName: "昭和13年洪水<br>(1938年6月ほか)", DisasterKind: "洪水・土砂災害", LoreYear: "不明" }, geometry: { coordinates: [139.12345678, 35.1] } };
+      if (JSON.stringify(碑にする(元)) !== JSON.stringify({ id: "x-1", lon: 139.123457, lat: 35.1, name: "碑", disasterName: 元.properties.DisasterName, disasterKind: "洪水・土砂災害", builtYear: null })
+        || 碑にする({ properties: {}, geometry: 元.geometry }) !== null) 欠け.push("取り込みが、出典の字か位置を変えている");
+
+      // 読み物の引き方。無いと、取れなかったを混ぜない
+      const 引く = (lon, lat, 口) => M.nearby(lon, lat, 口).then((r) => `${r.state} ${r.items.length}`);
+      const 読める = async (p) => JSON.parse(readFileSync(join(NEXT, p), "utf8")), 拒む = async () => { throw new Error("404"); };
+      const 出 = [await 引く(139.7996, 35.6719, 読める), await 引く(145, 30, 読める), await 引く(139.7996, 35.6719, 拒む), await 引く(145, 30, 拒む), await 引く(145, 30, async () => ({}))].join(" / ");
+      if (出 !== "ok 3 / absent 0 / unreachable 0 / unreachable 0 / unreachable 0") 欠け.push(`在る・無い・取れないを言い分けていない: ${出}`);
+    }
 
     // ⚠ **碑があること ≠ 被災したこと。**⚠ **断りを、⚠ 画面が必ず言うこと。**
     const DEEP = 素("deep.js");
-    if (!/被災したことは別/.test(DEEP))
-      欠け.push("「碑があることと、この場所が被災したことは別」を言っていない");
+    if (!DEEP.includes("KonjakuAnswer.MONUMENT_NOTE") || !/碑があっても、この場所が被災したとは限りません/.test(素("answer.js")))
+      欠け.push("「碑があっても、この場所が被災したとは限りません」を言っていない");
     // ⚠ **この場所が被災した、と読める言い方をしていないか**（⚠ 掟 §1）。
     for (const 悪 of ["この場所は被災", "ここで被害", "この地点が浸水"])
       if (DEEP.includes(悪)) 欠け.push(`碑を被災の証拠として扱っている: ${悪}`);
@@ -837,16 +810,16 @@ else {
     if (/derived\.years/.test(DEEP))
       欠け.push("取り出した年（derived.years）を画面に出している（⚠ 検索・並び替え用と決めてある）");
     // ⚠ **出典を名乗ること**（⚠ 地理院の資料を出す条件）。
-    if (!/自然災害伝承碑/.test(DEEP)) 欠け.push("出典を名乗っていない");
+    if (!DEEP.includes("KonjakuAnswer.MONUMENT.出典") || !/出典: "出典 国土地理院「自然災害伝承碑」"/.test(素("answer.js"))) 欠け.push("出典を名乗っていない");
     // ⚠ **3 状態を言い分けること**（`docs/adr/0056`）。
     const MON = 素("monument.js");
     for (const st of ['"ok"', '"absent"', '"unreachable"'])
       if (!MON.includes(st)) 欠け.push(`monument.js が ${st} を返していない（⚠ 無いと取れないを混ぜている）`);
 
     欠け.length
-      ? bad(`近くに残る災害の記録が整っていない: ${欠け.join(" ／ ")}`)
-      : ok("近くに残る災害の記録は、⚠ 深掘りだけ・⚠ 出典つき・⚠ 「碑 ≠ 被災」を言う"
-          + "（⚠ 表と実ファイルが一致・⚠ 重さは上限内・⚠ 3 状態を言い分ける）");
+      ? bad(`災害の碑が整っていない: ${欠け.join(" ／ ")}`)
+      : ok("災害の碑は、⚠ 深掘りだけ・⚠ 出典つき・⚠ 「碑 ≠ 被災」を言う"
+          + "（全国で 1 つの束だけを配り、重さは上限内、3 状態を言い分ける）");
   }
 
   // ---- ⚠ ⑯ 仮想利用者レビューで出た 3 つの読み違いが、⚠ 戻っていないか ----
@@ -885,16 +858,17 @@ else {
 
     // ⚠ 2. ⚠ **近くの碑が、⚠ その地点そのものの履歴に読まれた**（⚠ 6 名中 2 名）。
     //   ⚠ **一段分離して、⚠ 重要な情報より下に置くこと。**
+    //   碑は「近くにあるもの」の節に入れ、断りは畳んだ中に置かない（2026-12-30。Owner 判断）。
     const 位置 = (id) => HTML.indexOf(`id="${id}"`);
-    for (const 上 of ["timeSec", "whySec", "nearSec"])
-      if (!(位置(上) >= 0 && 位置("monSec") > 位置(上)))
-        欠け.push(`近くの碑（monSec）が、⚠ ${上} より上にある（⚠ 重要な情報より下と決めてある）`);
-    if (!/<section[^>]*class="[^"]*sec--around[^"]*"[^>]*id="monSec"/.test(HTML))
-      欠け.push("近くの碑の節に、⚠ 分離の印（sec--around）が無い");
-    if (!/id="monSec"[\s\S]*?class="sec__kind"[\s\S]*?<h2>/.test(HTML))
-      欠け.push("近くの碑の節が、⚠ 見出しより先に「まわりの記録である」と断っていない");
-    if (!/\.sec--around\{[^}]*border-top/.test(readFileSync(join(NEXT, "deep.css"), "utf8")))
-      欠け.push("分離の印（sec--around）に、⚠ 見た目の区切りが無い（⚠ class だけでは分離されない）");
+    for (const 上 of ["timeSec", "whySec", "groundSec"])
+      if (!(位置(上) >= 0 && 位置("nearSec") > 位置(上)))
+        欠け.push(`近くにあるもの（nearSec）が、⚠ ${上} より上にある（⚠ 重要な情報より下と決めてある）`);
+    const まわり = HTML.match(/<section[^>]*id="nearSec"[\s\S]*?<\/section>/)?.[0] ?? "";
+    if (!/<h2>[\s\S]*?<span>近くにあるもの<\/span>/.test(まわり))
+      欠け.push("碑の節の見出しが、⚠ まわりの話だと言っていない");
+    const 外 = まわり.replace(/<details[\s\S]*?<\/details>/g, "");
+    for (const id of ["nearItems", "borderNote", "monLead", "aroundMiss", "yearsMiss"])
+      if (!外.includes(`id="${id}"`)) 欠け.push(`「近くにあるもの」の ${id} が無いか、畳んだ中に在る（⚠ 断りと、読めなかったことは隠さない）`);
 
     // ⚠ 3. ⚠ **読んだ資料が、⚠ 生の URL のまま並んでいた。**⚠ **資料名を押す形にすること。**
     //   ⚠ **行き先は変えない**（⚠ 出典へ直接行けることは、⚠ 別の 1 名が挙げた利点）。
@@ -907,37 +881,18 @@ else {
 
     欠け.length
       ? bad(`仮想利用者レビューで直したことが戻っている: ${欠け.join(" ／ ")}`)
-      : ok("資料が無いときの字は「この地図」を主語に持ち、⚠ 近くの碑は重要な情報より下で分離され、"
+      : ok("資料が無いときの字は「この地図」を主語に持ち、⚠ 近くの碑は重要な情報より下の「近くにあるもの」に在り、断りを畳まず、"
           + "⚠ 読んだ資料は資料名を押す形（⚠ 3 状態は別の字のまま）");
   }
 
-  // ---- ⚠ ⑰ PC は保存一覧への道を持たず、⚠ 受け取りの道は残っているか ----
-  //   ⚠ **2026-09-01。Owner 判断。**⚠ **「スマホだと読みにくいので、⚠ 別の端末で
-  //   読みやすくする」のが目的**なので、⚠ **PC は受け取って深掘りする側にする。**
-  //   ⚠ **一覧そのものは消していない**（⚠ URL では開ける）。⚠ **導線を出さないだけ。**
+  // ---- ⑰ 別の端末で受け取る道が残っているか ----
+  //   「スマホで保存 → PC で読む」の口。保存した場所への道は、上の帯が全部の画面で持つ（⑫）。
   {
     const 欠け = [];
     const HTML = (f) => readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
     const 素 = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
     const 画面 = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
-
-    // ⚠ **広い幅の名乗り（.brand__nav）に、⚠ 保存一覧へのリンクを置かない。**
-    //   ⚠ **DOM から引く。**⚠ **CSS で隠す形にしない**（⚠ 読み上げには残ってしまう）。
-    for (const f of 画面) {
-      const nav = HTML(f).match(/<nav[^>]*class="[^"]*brand__nav[^"]*"[\s\S]*?<\/nav>/);
-      if (!nav) continue;
-      if (/href="\.\/saved(\.html)?"/.test(nav[0]))
-        欠け.push(`${f} の名乗りが、⚠ 保存一覧へのリンクを持っている（⚠ PC には出さないと決めてある）`);
-    }
-
-    // ⚠ **狭い幅の帯（.tabs）からは、⚠ 消さない。**⚠ **スマホの入口は 1 本だけ。**
-    //   ⚠ **両方消すと、⚠ 保存した場所へ行く道が 1 本も無くなる。**
-    for (const f of ["index.html", "saved.html"]) {
-      const tabs = HTML(f).match(/<nav[^>]*class="[^"]*tabs[^"]*"[\s\S]*?<\/nav>/);
-      if (!tabs || !/href="\.\/saved(\.html)?"/.test(tabs[0]))
-        欠け.push(`${f} の帯（スマホ）から、⚠ 保存一覧への入口が消えている`);
-    }
 
     // ⚠ **受け取りの道は残っていること。**⚠ **合言葉が案内する住所は /take。**
     //   ⚠ **ここが切れると、⚠ 「スマホで保存 → PC で読む」が成立しない。**
@@ -954,14 +909,13 @@ else {
     for (const 道 of 住所)
       if (道 !== "/take")
         欠け.push(`合言葉が案内する住所が /take でない: ${道}（⚠ PC 側の受け取り口が分からなくなる）`);
-    // ⚠ **受け取ったら一覧へ進むこと**（⚠ PC はここでしか一覧へ入れない）。
+    // 受け取ったら一覧へ進むこと
     if (!/location\.replace\(`\.\/saved/.test(素("take.js")))
-      欠け.push("受け取ったあと、⚠ 一覧へ進んでいない（⚠ PC は導線を持たないので、⚠ ここが唯一の入口）");
+      欠け.push("受け取ったあと、⚠ 一覧へ進んでいない（足した件数を言えなくなる）");
 
     欠け.length
-      ? bad(`PC の入口の整理が壊れている: ${欠け.join(" ／ ")}`)
-      : ok("PC の名乗りは保存一覧への道を持たず、⚠ スマホの帯は持ち、"
-          + "⚠ 受け取りの道（/take → ./saved）は残っている");
+      ? bad(`別の端末で受け取る道が切れている: ${欠け.join(" ／ ")}`)
+      : ok("受け取りの道（/take → ./saved）は残っている");
   }
 
 
@@ -1017,288 +971,6 @@ else {
   }
 
 
-  // ---- ⚠ ⑲ プライバシーポリシーが、⚠ 先に要点を渡しているか ----
-  //   ⚠ **2026-09-01。Owner 指示。**⚠ **法務文書ではなく、⚠ 30 秒で分かる形にする。**
-  //   ⚠ **事実は減らしていない。**⚠ **順番と言葉を変えただけ**（掟 §4-1）。
-  //   ⚠ **「ここに書いていないことは、していません」の姿勢は残す**（⚠ Owner 指示）。
-  {
-    const 欠け = [];
-    const 生 = readFileSync(join(NEXT, "privacy.html"), "utf8");
-    // ⚠ **コメントを先に落とす。**⚠ **落とさないと、⚠ この決めごとを説明した字を拾う**（§5）。
-    const H = 生.replace(/<!--[\s\S]*?-->/g, " ");
-    const 字 = H.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-
-    // ⚠ **姿勢の一文**（⚠ これが無いと、⚠ 書いていないことの扱いが決まらない）。
-    if (!/ここに書いていないことは、していません/.test(字))
-      欠け.push("「ここに書いていないことは、していません」が無い（⚠ 残すと決めてある）");
-
-    // ⚠ **要約が、⚠ くわしい説明より先に在ること。**⚠ **順番そのものを見る。**
-    const 要約の位置 = H.indexOf('class="about__sum"');
-    const 詳細の位置 = H.indexOf('class="about__sec"');
-    if (要約の位置 < 0) 欠け.push("冒頭の要約（about__sum）が無い");
-    else if (詳細の位置 < 0 || 要約の位置 > 詳細の位置)
-      欠け.push("要約が、くわしい説明より後ろにある（⚠ 先に要点を渡すと決めてある）");
-
-    // ⚠ **要約は 6 つ。**⚠ **Owner が挙げた 4 点 ＋ メール ＋ 計測**（2026-09-06）。
-    //   ⚠ **字を写さない。**⚠ **その点が触れている相手（何の話か）で見る。**
-    // ⚠ **2026-09-03 に、⚠ 要約の見出し（`<b>`）を外した**（Owner 指摘）。
-    //   ⚠ **番号つきの節の見出しと同じ字になり、⚠ 上から下まで 2 回読ませていた。**
-    //   ⚠ **見出しは番号つきの節だけ。**⚠ **要約は、⚠ 答えを 1 文で置く場所。**
-    //   ⚠ **主張は変えていない**（⚠ 4 点あること・⚠ その 4 点が何に触れているか）。
-    const 見出し = [...H.matchAll(/<li class="about__sumItem"[^>]*>([\s\S]*?)<\/li>/g)]
-      .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, ""));
-    if (見出し.length !== 6)
-      欠け.push(`冒頭の要約が ${見出し.length} 点しかない（⚠ 6 点と決めてある）`);
-    // ⚠ **本文が名乗る数が、⚠ 実際の数と合っていること**（2026-12-20。⚠ 6 点あるのに「5 つ」と書いていた）。
-    {
-      const 名乗り = [...H.replace(/<!--[\s\S]*?-->/g, "").matchAll(/(?:まず|上の) (\d+) つ/g)].map((m) => Number(m[1]));
-      if (名乗り.length < 3 || 名乗り.some((n) => n !== 見出し.length))
-        欠け.push(`要約の数の名乗りが合っていない: ${名乗り.join("・") || "無い"}（⚠ 実際は ${見出し.length} 点）`);
-    }
-    // ⚠ **要約と節の見出しが、⚠ 同じ字にならないこと**（⚠ 2 回読ませない）。
-    {
-      const 節 = [...H.matchAll(/<h2 class="about__h2">([^<]*)<\/h2>/g)]
-        .map((m) => m[1].replace(/^\d+\.\s*/, "").replace(/\s+/g, ""));
-      // ⚠ **どちらが長いか分からない。**⚠ **重なっている長さで見る。**
-      //   ⚠ **片方向（要約が節を含む）だけ見て素通りした**（⚠ 2026-09-03 に実際に）。
-      //     ⚠ 要約「…この端末の中だけ。」／ 節「…この端末の中だけに残ります」。
-      //     ⚠ **節のほうが長いので、⚠ 要約は節を含まない。**
-      const 重なる長さ = (a, b) => {
-        for (let n = Math.min(a.length, b.length); n >= 6; n--)
-          for (let i = 0; i + n <= a.length; i++)
-            if (b.includes(a.slice(i, i + n))) return n;
-        return 0;
-      };
-      // ⚠ **境目は 8 字。**⚠ **測って決めた**（2026-09-03）。
-      //   ⚠ **落としたい 4 つの重なりは 16 / 4 / 30 / 8 字。**
-      //   ⚠ **落としてはいけない 4 つは 1 / 2 / 4 / 1 字。**
-      //   ⚠ **4 字が両方に出る**ので、⚠ **そこを境目にすると誤爆する。**
-      //   ⚠ **8 字にすると 3/4 を捕まえ、⚠ 誤爆 0。**
-      //   ⚠ **「別の端末へ渡すとき」（重なり 4 字）は、⚠ この検査では捕まらない。**
-      //     ⚠ **機械では分けられないので、⚠ そう書いて残す。**⚠ **捕まえたことにしない。**
-      const 重なり = 節.filter((h) => 見出し.some((y) => 重なる長さ(h, y) >= 8));
-      if (重なり.length)
-        欠け.push(`節の見出しが、⚠ 要約と同じ字: ${重なり.map((x) => `「${x}」`).join(" ／ ")}`);
-    }
-    const 要る = {
-      "端末に残り、押さないかぎりサーバに置かないこと":
-        /保存した場所は、この端末に残ります。あなたがボタンを押さないかぎり、サーバには置きません/,
-      "選んだ場所と調べた結果をタブの中に置くこと": /選んだ場所と、そこで調べた結果も、開いているタブの中に置きます/,
-      "サーバに置くのは、ボタンを押したときだけであること":
-        /保存した場所をサーバに置くのは、ほかの端末でも見るために、あなたがボタンを押したときだけです/,
-      // ⚠ **2026-09-02 に、⚠ 主張そのものを直した。**
-      //   ⚠ **前は「数えていません」を要求していた。**⚠ **それは実態と違った。**
-      //   ⚠ **配信元（Cloudflare）の集計が、⚠ 画面に差し込まれている**（⚠ repo には無い）。
-      //   ⚠ **検査は「守るべきこと」を固定するので、⚠ 間違った主張は間違ったまま固定される**
-      //     （`CLAUDE.md` §9）。⚠ **だから、⚠ 検査の側を直した。**
-      "誰が数えているかを名乗ること": /数えています/,
-      "外へ位置が届くこと":         /国土地理院/,
-      // ⚠ **`/deep` は J-SHIS にも座標を送る**（`ground.js`）。⚠ **書かずに出していた**（2026-12-19 に直した）。
-      "深掘りで J-SHIS へ届くこと": /「深掘り」を開いたときだけ[^。]*J-SHIS[^。]*届きます/,
-      // ⚠ **URL と外部リンクでも場所は届く**（2026-12-19 に足した）。⚠ **1 文の中で、行き先と「届きます」を結ぶ。**
-      "場所の入った URL で Cloudflare へ届くこと": /場所の入ったURLを開くとCloudflareに[^。]*場所が届きます/,
-      "重ねるハザードマップを押すと届くこと": /「重ねるハザードマップ」を押すと[^。]*場所が届きます/,
-      // ⚠ **メールを受け取ること**（2026-09-05）。⚠ **受け取ると、⚠ 本文とアドレスがこちらに届く。**
-      //   ⚠ **書かないと「ここに書いていないことは、していません」が嘘になる。**
-      "メールを受け取ること":       /メール/,
-      // ⚠ **受け取るときは、⚠ IP から作った値を持つこと**（2026-12-20 に足した。`handoff.js` の `countAttempt`）。
-      "受け取るときに IP から作った値を持つこと": /合言葉で受け取るときは[^。]*接続元のIPから作った値も持ちます/,
-      // ⚠ **計測すること**（2026-09-06。Owner 判断。`docs/adr/0102`）。
-      //   ⚠ **書かないと「ここに書いていないことは、していません」が嘘になる。**
-      //   ⚠ **同時に「位置情報は送信されません」も言う**（⚠ 何をしないかまでが 1 対）。
-      "計測すること":               /記録します/,
-      "位置を送らないこと":         /位置情報は送信されません/,
-    };
-    for (const [何, 印] of Object.entries(要る))
-      if (!見出し.some((h) => 印.test(h)))
-        欠け.push(`冒頭の要約に「${何}」が無い`);
-
-    // ⚠ **タブの中に置くもの**（2026-12-30。Owner が文を決めた。`docs/adr/0125`）。
-    //   ⚠ **調べた結果は、⚠ 前から置いていたのに書いていなかった**（`land.js`）。
-    //   ⚠ **1 節だけを、⚠ 文で切って見る**（⚠ 「タブ」「送る」は、⚠ ほかの節の別の主張にも出うる）。
-    {
-      const 節1 = H.match(/<h2 class="about__h2">1\. [\s\S]*?<\/section>/)?.[0] ?? "";
-      const 文1 = 節1.replace(/<[^>]+>/g, "").replace(/\s+/g, "").split("。");
-      for (const [何, ...印] of [
-        ["選んだ場所と調べた結果を、タブの中に置くこと",
-          /選んだ場所/, /そこで調べた結果は/, /開いているタブの中に置きます$/],
-        ["検索・現在地・リンクの場所も含むこと", /検索、現在地、リンクで開いた場所も含みます/],
-        ["何のために置くか", /戻ったときに、同じ場所を出すためです$/],
-        ["こちらへ送らないこと", /^置いたものを、こちらへ送ることはありません$/],
-        ["深掘りへ進むと Cloudflare に届くこと", /^ただし、「深掘り」へ進むと/,
-          /その場所がこのサイトを配信しているCloudflareに届きます（くわしくは4）$/],
-        ["消えると言い切らないこと", /^タブを閉じると消えますが/, /戻ることがあります$/],
-      ]) if (!文1.some((x) => 印.every((r) => r.test(x)))) 欠け.push(`「1. どこに残るか」に「${何}」が無い`);
-      // ⚠ **「くわしくは 4」の行き先が、⚠ その話の節であること**（⚠ 節を足し引きすると番号がずれる）
-      if (!/<h2 class="about__h2">4\. 見ている場所は、どこへ届くか<\/h2>/.test(H))
-        欠け.push("「くわしくは 4」と書いているのに、4 節が「どこへ届くか」ではない");
-    }
-
-    // ⚠ **メールの扱いを、⚠ 節で説明していること**（2026-09-05）。
-    //   ⚠ **要約 1 行だけでは足りない**（⚠ 何が届き、⚠ 何に使うかが分からない）。
-    {
-      const 節 = H.slice(H.indexOf("5. メール"));
-      const 要る2 = [
-        ["どのアドレスか", /contact@konjaku\.hidetzu\.work/],
-        ["何が届くか", /本文/, /アドレス/],
-        // ⚠ **「返信のため」から「お問い合わせへの対応のため」へ**（2026-09-05。Owner 指示）。
-        //   ⚠ **主張は変えていない。**⚠ **返信だけとは限らないので、⚠ 狭く言わない。**
-        ["何に使うか", /対応のため/],
-        // ⚠ **「第三者へ渡しません」だけでは、⚠ 実態と食い違う。**
-        //   ⚠ **実測（2026-09-05）**: ⚠ `konjaku.hidetzu.work` の MX は
-        //   ⚠ `route1〜3.mx.cloudflare.net`。⚠ **配送は Cloudflare を経由する。**
-        //   ⚠ **だから「対応以外の目的で提供しない」と、⚠ 目的で限る。**
-        ["渡さないこと", /第三者/, /対応以外の目的/],
-        // ⚠ **配送を担う相手を、⚠ 黙らない**（掟 §1）
-        ["配送を経由する相手", /Cloudflare/],
-        // ⚠ **配送そのものに伴うことは、⚠ 避けられない。**⚠ **黙らない**（掟 §1）
-        ["配送に伴うこと", /避けられません/],
-      ];
-      for (const [何, ...印] of 要る2)
-        if (!印.every((r) => r.test(節))) 欠け.push(`メールの節に「${何}」が無い`);
-      // ⚠ **消すと言い切らない**（⚠ いつ消すかを決めていない）
-      for (const 嘘 of ["すぐ消します", "自動で消えます", "保存しません"])
-        if (節.includes(嘘)) 欠け.push(`メールについて、⚠ 言い切っている: ${嘘}`);
-      // ⚠ **狭い言い方を残さない**（2026-09-05。Owner 指示）。
-      //   ⚠ **「返信のためだけ」は、⚠ 対応が返信だけとは限らないので狭い。**
-      //   ⚠ **「対応のため」が別の文に在るだけでは足りない**（⚠ わざと戻して素通りした）。
-      //   ⚠ **本文全体に対する `test()` は、⚠ どこかに似た語があれば通る**（`CLAUDE.md` §9）。
-      for (const 狭い of ["返信のためだけ", "第三者へ渡しません"])
-        if (節.includes(狭い)) 欠け.push(`メールについて、⚠ 狭い言い方が残っている: ${狭い}`);
-    }
-
-    // ⚠ **硬い言い方・こちらの作りの話を、⚠ 本文に出さない**（⚠ Owner 指示）。
-    //   ⚠ **`Cron` を足した**（2026-09-01）。⚠ **利用者に、⚠ こちらの作りを説明しない。**
-    //   ⚠ **`仕組み` は入れない。**⚠ **要約 ③ が「他のサイトを横断して追いかける仕組み」で
-    //   ⚠ 正当に使っている**（⚠ こちらの作りではなく、⚠ 一般に知られた言葉）。
-    for (const 語 of ["ハッシュ", "保管庫", "削除ジョブ", "Cron", "cron",
-                      "当社", "本規約", "甲", "乙"])
-      if (字.includes(語)) 欠け.push(`硬い言い方が残っている: ${語}`);
-
-    // ⚠ **消えると言い切らないこと**（掟 §1）。⚠ **いつまでに消えるかは決められない。**
-    //   ⚠ **発行が止まれば掃除も動かず、⚠ 1 回に消せる行数にも上限がある**（`handoff.js` の `sweep`）。
-    for (const 嘘 of ["分で消えます", "自動で削除", "確実に削除", "期限を過ぎると消えます"])
-      if (字.includes(嘘)) 欠け.push(`消えると言い切っている: ${嘘}`);
-    // ⚠ **元に戻せないと言い切らないこと**（2026-12-20）。⚠ 秘密の値を混ぜていないので、⚠ 総当たりはできる。
-    if (/元の合言葉は[^。]*分かりません/.test(字)) 欠け.push("元の合言葉は分からない、と言い切っている");
-
-    // 「押さなければ送らない」と言い切らない（2026-12-30）。一覧の行から深掘りを開くと、
-    //   ボタンを押さなくても、その場所の緯度・経度が URL で配信元に届く（4 節）。言えるのは「置かない」まで。
-    for (const 文 of 字.replace(/\s+/g, "").split("。"))
-      if (/保存した場所/.test(文) && /送りません|送らない|だけ[^。]*送り|送るのは[^。]*だけ/.test(文) || /サーバには送りません/.test(文))
-        欠け.push(`保存した場所を送らない、と言い切っている: ${文}`);
-
-    // ⚠ **消していない事実**（⚠ やさしくした結果、⚠ 言えないことまで消さない。掟 §1）。
-    //   ⚠ **とくに「まとめて消す仕組みはまだ無い」は、⚠ 消すと嘘になる。**
-    const 落とせない = {
-      // ⚠ **削除を約束しないこと**（2026-09-01。⚠ Owner 指示で言い方を変えた）。
-      //   ⚠ **前は「まとめて消す仕組みは、まだ置いていません」と、⚠ こちらの作りを説明していた。**
-      //   ⚠ **利用者向けの言い方に直した。**⚠ **主張は同じ: ⚠ 削除は保証しない。**
-      // ⚠ **字そのものではなく、⚠ その事実が在るかで見る**（2026-09-02）。
-      //   ⚠ **前は言い回しを固定していた。**⚠ **重複を外す言い直しで落ちた。**
-      //   ⚠ **守りたいのは「削除を約束していない」ことであって、⚠ 特定の一文ではない。**
-      "削除を保証しないと断ること": /削除されること(まで)?は\s*保証していません/,
-      // ⚠ **合言葉が使えなくなることを言うこと**（⚠ 期限の項に。⚠ 末尾の断りとは別）。
-      //   ⚠ **「期限を過ぎたあと」だけを見ると、⚠ 末尾の断りが在るせいで素通りする**
-      //     （⚠ 2026-09-02 に実際に素通りした）。⚠ **「使えなくなる」まで見る。**
-      "合言葉が使えなくなると言うこと": /合言葉[^。]*使えなくなります|使えなくなります/,
-      "IP と端末の種類が届くこと":  /接続元の IP と端末の種類/,
-      // ⚠ **明治期の区分を足した**（2026-11-21。`docs/adr/0122`）。⚠ **手渡しの並び（`saved.js`）と同じ 6 つ。**
-      "押したときだけ置くこと":                     /を押したときだけ、保存した場所をサーバに置きます。\s*押さなければ、サーバには置きません/,
-      "送るものの中身":                            /緯度・経度・町名・足元の区分・保存したときの明治期の区分・保存した時刻/,
-      "合言葉そのものは置かないこと":               /合言葉そのものは、サーバに置きません/,
-      // 置いているあいだと、受け取ったあと（2026-12-30）。どちらも、消したようには言わない
-      "期限まで置くこと":                           /期限が来るまで、サーバに置きます/,
-      "受け取っても残ること":                       /受け取っても、期限までは、サーバに残ります/,
-      // ⚠ **変えた字では受け取れないこと**（2026-12-22。hidetzu/konjaku#562 のレビュー）。⚠ 「元の合言葉は分かりません」の代わりに置いた文。
-      "変えた字のままでは受け取りに使えないこと":   /その字のままでは、受け取りには使えません/,
-      // ⚠ **試した回数を数えるために、⚠ IP から作った値を置いていること**（`handoff.js` の `countAttempt`）。
-      //   ⚠ **1 文の中で見る**（⚠ 「接続元の IP」は、⚠ 4 節の別の主張にも出てくる。`CLAUDE.md` §9）。
-      "IP から作った値を置くこと":   /試しすぎを止めるため[^。]*接続元の IP と時刻から作った値[^。]*置きます/,
-      "合っていても数えること":     /合言葉が合っていたときも数えます/,
-      // ⚠ **IP そのものは置かないこと**（2026-12-22。hidetzu/konjaku#562 のレビュー）。⚠ 消すと、⚠ IP をそのまま置いているとも読める。
-      "IP そのものは置かないこと":   /IP そのものは置きません/,
-      "元の IP を割り出せないとは言えないこと": /元の IP を割り出せないとは言えません/,
-      "その値がいつ消えるか":       /サーバに送ったときに、\s*少しずつ消します。\s*いつまでに消えるかは、決まっていません/,
-      // ⚠ **集計について、⚠ 安心させる側だけを書かない**（2026-09-02。Owner 指示）。
-      //   ⚠ **何を集めているかを、⚠ 先に並べること。**
-      "集めているものを並べること":   /見られたページ、参照元、国、ブラウザ、OS、端末の種類/,
-      "Cookie を使っていないこと":     /Cookie/,
-      "接続元の扱い":                 /接続元の番号は最寄りの拠点で捨て/,
-      "国内とは限らない場所で処理されること": /日本国内とは限らない場所で処理される/,
-      // ⚠ **これは Cloudflare の言い分であって、⚠ こちらが確かめたことではない**（掟 §1）。
-      "こちらで確かめていないと断ること": /こちらで中身を確かめたわけではありません/,
-    };
-    for (const [何, 印] of Object.entries(落とせない))
-      if (!印.test(字)) 欠け.push(`やさしくした結果、${何}が消えている`);
-
-    // ⚠ **同じ文を 2 回書かない**（2026-09-02）。
-    //   ⚠ **利用者役 6 名が 6 名とも「2 回読まされた」と言った**（⚠ 実在の利用者ではない）。
-    //   ⚠ **2 名は、⚠ そのせいで次の行（削除を保証しない断り）を読み飛ばした。**
-    //   ⚠ **重複が、⚠ いちばん言いにくいことを隠していた。**
-    //   ⚠ **要約と本文で同じことを言うのは設計なので、⚠ 本文どうしだけを見る。**
-    {
-      const 本文 = [...H.matchAll(/<(?:p|dd)[^>]*class="about__(?:p|v|note)"[^>]*>([\s\S]*?)<\/(?:p|dd)>/g)]
-        .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, ""));
-      const 文 = 本文.flatMap((t) => t.split("。").map((x) => x.trim()).filter((x) => x.length >= 12));
-      const 数 = new Map();
-      for (const x of 文) 数.set(x, (数.get(x) ?? 0) + 1);
-      const 重なり = [...数].filter(([, n]) => n > 1).map(([x]) => x);
-      if (重なり.length)
-        欠け.push(`本文に同じ文が 2 回ある: ${重なり.map((x) => `「${x}」`).join(" ／ ")}`);
-    }
-
-    // ⚠ **誰に届くかを名指すこと**（2026-09-02）。
-    //   ⚠ **「配信元」では、⚠ 誰のことか分からない。**⚠ **Cloudflare の節を足したあと、
-    //     ⚠ 利用者役 6 名中 3 名が「どっちのこと？」と読んだ**（⚠ 実在の利用者ではない）。
-    //   ⚠ **文をまたぐので、⚠ 段落で見る。**⚠ **そのうえで、⚠ 曖昧な語が残っていないかも見る。**
-    {
-      const 段落 = [...H.matchAll(/<p class="about__p">([\s\S]*?)<\/p>/g)]
-        .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, ""));
-      const 届く = 段落.find((t) => /接続元の IP|接続元のIP/.test(t));
-      if (!届く) 欠け.push("接続元の IP が届くことを書いていない");
-      else if (!/国土地理院/.test(届く))
-        欠け.push(`接続元の IP が誰に届くかを名指していない: ${届く}`);
-      else if (!/J-SHIS/.test(届く))
-        欠け.push(`接続元の IP が J-SHIS にも届くことを書いていない: ${届く}`);
-      // ⚠ **文で切ってから見る**（`CLAUDE.md` §9）。⚠ IP が届くことと、座標が届くことは別の主張。
-      const 文 = 段落.flatMap((t) => t.split("。"));
-      if (!文.some((x) => /深掘り/.test(x) && /J-SHIS/.test(x) && /問い合わせます/.test(x)))
-        欠け.push("深掘りを開くと J-SHIS へ問い合わせることを、⚠ 本文が書いていない");
-      if (!文.some((x) => /緯度・経度/.test(x) && /J-SHIS/.test(x) && /届きます/.test(x)))
-        欠け.push("緯度・経度が J-SHIS へ届くことを、⚠ 本文が書いていない");
-      // ⚠ **URL で配信元へ、⚠ 押した先で重ねるハザードマップへ届くこと**（2026-12-19 に足した）。
-      //   ⚠ **4 節だけを見る。**⚠ Cloudflare は 3 節にも 5 節にも出てくる（⚠ 別の主張）。
-      //   ⚠ **1 つの文が、⚠ 何をすると・何が・誰に届くかを全部持つこと**を見る。
-      const 節4 = H.match(/<h2 class="about__h2">4\. [\s\S]*?<\/section>/)?.[0] ?? "";
-      const 文4 = 節4.replace(/<[^>]+>/g, "").replace(/\s+/g, "").split("。");
-      for (const [何, ...印] of [
-        ["場所の入った URL を開くと、緯度・経度が Cloudflare に届くこと",
-          /場所の入ったURL/, /を開くと/, /緯度・経度が/, /Cloudflareに届きます$/],
-        ["送られたリンクでも、地図や保存した場所から深掘りへ進んだときも同じこと",
-          /送られてきたリンクを開いたとき/, /地図や保存した場所から「深掘り」へ進んだとき/, /同じです$/],
-        ["地図を動かしただけでは Cloudflare に届かないこと",
-          /地図を動かしただけでは/, /動かした先の場所は/, /Cloudflareに届きません$/],
-        ["重ねるハザードマップを押すと、緯度・経度がそこへ届くこと",
-          /「重ねるハザードマップ」へのリンクを押すと/, /緯度・経度が/, /国土交通省の「重ねるハザードマップ」に届きます$/],
-        ["重ねるハザードマップへは、押すまで届かないこと", /^押すまでは届きません$/],
-        ["重ねるハザードマップを開くと、接続元の IP なども届くこと",
-          /「重ねるハザードマップ」を開いたとき/, /そちらにも届きます$/],
-      ])
-        if (!文4.some((x) => 印.every((r) => r.test(x))))
-          欠け.push(`4 節が「${何}」を、⚠ 1 つの文で書いていない`);
-      if (/配信元/.test(字))
-        欠け.push("「配信元」という語が残っている（⚠ 誰のことか分からない）");
-    }
-
-    欠け.length
-      ? bad(`プライバシーポリシーが要点を先に渡していない: ${欠け.join(" ／ ")}`)
-      : ok("プライバシーポリシーは、⚠ 4 点の要約を先に置き、⚠ 硬い言い方を使わず、"
-          + "⚠ 「ここに書いていないことは、していません」と、⚠ 言えないことを残している");
-  }
-
-
-
   // ---- ⚠ ⑳ 読み込みの順が、⚠ 依存より後になっていないか ----
   //   ⚠ **2026-09-01 に実際に踏んだ**（`docs/adr/0080`）。
   //   ⚠ **`places.js` を `gsi-address-search.js` より先に置いた。**
@@ -1352,7 +1024,7 @@ else {
         //     （⚠ 実際にそう書いて、⚠ わざと壊しても素通りした）。
         //   ⚠ **埋めてよいのは、⚠ ブラウザが最初から持っているもの**（⚠ DOM・fetch など）。
         get: (t, k) => (k in t ? t[k]
-          : k === Symbol.unscopables ? undefined
+          : (k === Symbol.unscopables || k === "undefined") ? undefined   // undefined も名前なので、ここへ来る
           : (typeof k === "string" && k.startsWith("Konjaku")) ? undefined
           : (k === "window" || k === "globalThis" || k === "self") ? 自分
           // ⚠ **`fetch` だけは本物の Promise を返す。**⚠ **作りものだと `.then` が無い。**
@@ -1438,7 +1110,7 @@ else {
 
       // ⚠ 4. ⚠ **4 段とも出す**（⚠ 1 つだけ出すと切り取り）。
       if (G.段.length !== 4) 欠け.push(`揺れの段が 4 つではない（${G.段.length}）`);
-      if (W.見出し !== "この土地の地盤と揺れ") 欠け.push(`見出しが決めた字ではない: ${W.見出し}`);
+      if (W.見出し !== "地盤と揺れ") 欠け.push(`見出しが決めた字ではない: ${W.見出し}`);
       // ⚠ **期間と、⚠ 何の確率かを、⚠ 見出しの中に持つ**
       if (!/30 年/.test(W.見込み) || !/見込み/.test(W.見込み))
         欠け.push(`見込みの見出しに期間が無い: ${W.見込み}`);
@@ -1456,7 +1128,7 @@ else {
         .replace(BLOCK_COMMENT, " ").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
       if (!/id="groundSec"/.test(HTML)) 欠け.push("deep.html に地盤と揺れの節が無い");
       // ⚠ **分離の線より上**（⚠ この地点そのものの話。⚠ まわりの記録ではない）
-      const g = HTML.indexOf('id="groundSec"'), m = HTML.indexOf('id="monSec"');
+      const g = HTML.indexOf('id="groundSec"'), m = HTML.indexOf('id="nearSec"');
       if (g < 0 || m < 0 || g > m) 欠け.push("地盤と揺れが、⚠ まわりの記録より下にある");
       for (const 悪 of ["だから", "ため揺れ", "なので", "→"])
         if (JS.includes(`"${悪}`) || (typeof W?.断り === "string" && W.断り.includes(悪)))
@@ -1482,8 +1154,6 @@ else {
     const TOP_HTML = HTML("index.html"), ABOUT = HTML("about.html");
     const TOP = TOP_HTML;
 
-    // ⚠ **3 手の字は、⚠ 2 か所に出る**（⚠ トップの帯と /about の使い方）。
-    //   ⚠ **同じ道具の使い方が 2 通りある形にしない。**⚠ **突き合わせる。**
     const 手 = ["① 場所を選ぶ", "② 昔を知る", "③ 写真で見くらべる"];
 
     // ⚠ 1. ⚠ **トップの帯。**⚠ **要素ごとに見る**（⚠ 本文全体の test() は、
@@ -1508,30 +1178,30 @@ else {
     if (!/\.steps\{[^}]*pointer-events:none/.test(readFileSync(join(NEXT, "top.css"), "utf8")))
       欠け.push("3 手の帯が、⚠ 地図の操作を止めている（⚠ pointer-events:none が無い）");
 
-    // ⚠ 2. ⚠ **/about の使い方が、⚠ 同じ 3 つの字で始まっているか。**
-    // ⚠ **2026-09-03 に、⚠ 使い方を 3 手のカードにした**（`docs/adr/0089`）。
-    //   ⚠ **項目名の器が `<dt class="about__k">` から `<p class="steps__k">` に変わった。**
-    //   ⚠ **見ている主張は変えていない**（⚠ トップの帯と同じ 3 つの字であること）。
-    const 使い方 = [...ABOUT.matchAll(/<p class="steps__k">([^<]*)<\/p>/g)].map((m) => m[1].trim());
-    for (const h of 手)
-      if (!使い方.includes(h)) 欠け.push(`/about の使い方に「${h}」が無い（⚠ トップの帯と食い違う）`);
+    // 2. /about の「できること」は、見る・残す・読む の 3 つ（2026-12-30。Owner が形と字を決めた）。
+    //   保存した場所がどこに残り、いつサーバへ行くかは、「残す」の中で言う。
+    const 節を切る = (見出し) => ABOUT.split("</section>").find((x) => x.includes(`<h2 class="about__h2">${見出し}</h2>`)) ?? "";
+    const 文に切る = (h) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, "").split("。");
+    {
+      const 三つ = [...節を切る("できること").matchAll(/<p class="steps__k">([^<]*)<\/p>\s*<p class="steps__v">([\s\S]*?)<\/p>/g)];
+      if (三つ.map((m) => m[1]).join(" ") !== "見る 残す 読む") 欠け.push(`/about のできることが違う: ${三つ.map((m) => m[1]).join(" ")}`);
+      const 残す = 文に切る(三つ[1]?.[2] ?? "");
+      if (!残す.includes("「☆保存」を押すと、この端末に残ります")) 欠け.push("/about の「残す」が、この端末に残ると言っていない");
+      if (!残す.includes("「別の端末に共有」を押すと、サーバに送られます")) 欠け.push("/about の「残す」が、いつサーバに送られるかを言っていない");
+      if (!文に切る(三つ[2]?.[2] ?? "").includes("読めるものは、場所によって変わります")) 欠け.push("/about の「読む」が、どこでも同じものを読めるように言っている");
+    }
 
-    // ⚠ 3. ⚠ **「言えないこと」の節。**⚠ **見出しと、⚠ 中身の 3 本を別々に見る。**
-    //   ⚠ **見出しだけでは、⚠ 中を空にしても通る。**
-    const 節 = ABOUT.match(/<h2 class="about__h2">言えないこと<\/h2>([\s\S]*?)<\/section>/);
-    if (!節) {
-      欠け.push("/about に「言えないこと」の節が無い（⚠ 必ず持つと決めてある）");
-    } else {
-      // ⚠ **中身は docs/SPEC.md 「言わないと決めているもの」から来る。**
-      //   ⚠ **文で切ってから見る**（⚠ 本文全体だと、⚠ 別の文の語を拾う）。
-      const 文 = 節[1].replace(/<[^>]+>/g, " ").split(/。|\n/).map((t) => t.trim()).filter(Boolean);
-      const 要る = [
-        ["いつ陸になったか", (t) => /いつ.*(陸|埋め立て)/.test(t) && /分かりません|言えません/.test(t)],
-        ["確率・確信度を出さないこと", (t) => /確率/.test(t) && /出しません/.test(t)],
-        ["資料に無い ≠ 無かった", (t) => /資料に無い/.test(t) && /現実に無かった/.test(t)],
-      ];
-      for (const [名, 見る] of 要る)
-        if (!文.some(見る)) 欠け.push(`/about の「言えないこと」に、${名} が書かれていない`);
+    // 3. 「言えないこと」。見出しを並べ、押すと開く。見出しだけにせず、開いた中身まで見る。
+    {
+      const 四つ = [...節を切る("言えないこと").matchAll(/<details class="fold">\s*<summary class="fold__s">([^<]*)<\/summary>([\s\S]*?)<\/details>/g)];
+      if (四つ.length !== 4) 欠け.push(`/about の「言えないこと」が ${四つ.length} 個（4 個と決めてある）`);
+      // 中身は docs/SPEC.md「言わないと決めているもの」から来る。文で切ってから見る
+      for (const [名, 見る] of [
+        ["いつ陸になったか", (t) => /いつ.*埋め立て/.test(t) && /分かりません/.test(t)],
+        ["どのくらい危ないか", (t) => /自分で作った確率/.test(t) && /出しません/.test(t)],
+        ["どこまで細かい話か", (t) => /番地ではなく/.test(t) && /街区くらいまで/.test(t)],
+        ["資料に無いとき", (t) => /資料に無い/.test(t) && /現実に無かった/.test(t)],
+      ]) if (!文に切る(四つ.find((m) => m[1] === 名)?.[2] ?? "").some(見る)) 欠け.push(`/about の「言えないこと」の「${名}」に、中身が無い`);
     }
 
     // ⚠ 5. ⚠ **名乗りの行には、⚠ 名乗りしか書かない。**
@@ -1554,140 +1224,43 @@ else {
         欠け.push("断りの行に、⚠ hidden の打ち消しが無い（⚠ display を持つ規則には要る）");
     }
 
-    // ⚠ 6. ⚠ **4 つの節が、⚠ 文章の連続ではなく構造になっているか**
-    //   （2026-09-03。Owner 指示。`docs/adr/0089`）。
-    //   ⚠ **印は飾りではない。**⚠ **節の識別と、⚠ 視線の休憩のために置く。**
-    //   ⚠ **印だけで意味が伝わる形にしない。**⚠ **字が必ず隣にある。**
+    // 6. 「資料とお問い合わせ」。読んでいる資料 4 つは押すと開き、連絡先はメールの 1 つ。
     {
-      // ⚠ **節ごとに切ってから数える**（2026-09-05 に踏んだ）。
-      //   ⚠ **ページ全体で数えていたので、⚠ 別の節が同じ器を使うと落ちた**
-      //   （⚠ 「連絡先」が `.cards` を借りたら、⚠ 「何を読んでいるか」が 6 個になった）。
-      //   ⚠ **同じ器を使い回すのは、⚠ むしろ正しい**（⚠ 新しい形を作らない）。
-      const 節を切る = (見出し) => {
-        const i = ABOUT.indexOf(`>${見出し}</h2>`);
-        if (i < 0) return null;
-        const j = ABOUT.indexOf("</section>", i);
-        return j < 0 ? ABOUT.slice(i) : ABOUT.slice(i, j);
-      };
-      const 器 = [
-        ["使い方", /<ol class="steps">/, /<li class="steps__i">/g, 3],
-        ["何を読んでいるか", /<ul class="cards">/, /<li class="cards__i">/g, 4],
-        ["言えないこと", /<ul class="notes">/, /<li class="notes__i">/g, 4],
-        // ⚠ **連絡先**（2026-09-05。Owner 判断）。⚠ **公開でよいかで分ける 2 つ。**
-        ["連絡先", /<ul class="cards">/, /<li class="cards__i">/g, 2],
-      ];
-      // ⚠ **連絡先の節が、⚠ 本当に 2 つの行き先を持っていること**（⚠ 器の数だけでは足りない）。
-      //   ⚠ **わざと消しても素通りした**（2026-09-05）。⚠ **中身を見ていなかった。**
-      {
-        const 節 = 節を切る("連絡先");
-        if (節) {
-          // ⚠ **カードごとに切る**（2026-09-05 に踏んだ）。
-          //   ⚠ **節ごと見ると、⚠ 隣のカードの字を拾う**
-          //   （⚠ GitHub の側から「公開の場」を消したのに、
-          //    ⚠ メールの側の「公開の場に書きたくないことは」を拾って素通りした）。
-          const 札 = [...節.matchAll(/<li class="cards__i">([\s\S]*?)<\/li>/g)].map((m) => m[1]);
-          const 公開 = 札.find((x) => /github\.com/.test(x)) ?? "";
-          const 非公開 = 札.find((x) => /mailto:/.test(x)) ?? "";
-          const 要る = [
-            ["公開の場（GitHub）へ行けること", 公開, /github\.com\/[\w-]+\/konjaku\/issues/],
-            ["公開の場だという断り", 公開, /公開の場/],
-            ["誰でも読めるという断り", 公開, /誰でも読め/],
-            ["メール", 非公開, /mailto:[^"]+@/],
-            // ⚠ **メールで受け取ったものの扱いへ渡す**（⚠ 書いていないことは、していない）
-            ["扱いの行き先", 非公開, /\.\/privacy/],
-          ];
-          for (const [何, どこ, 印] of 要る)
-            if (!印.test(どこ)) 欠け.push(`/about の連絡先に「${何}」が無い`);
-          // ⚠ **`/privacy` と同じ言い方にする**（2026-09-05。Owner 指示）。
-          //   ⚠ **2 か所で違うと、⚠ どちらかが嘘になる。**
-          if (!/対応のため/.test(非公開))
-            欠け.push("/about の連絡先が、⚠ 何に使うかを言っていない");
-          for (const 狭い of ["返信のためだけ", "第三者へ渡しません"])
-            if (非公開.includes(狭い))
-              欠け.push(`/about の連絡先に、⚠ 狭い言い方が残っている: ${狭い}`);
-          // ⚠ **規約と同じアドレスを名乗ること**（⚠ 2 か所で違うと、⚠ どちらかが嘘になる）
-          const a = 節.match(/mailto:([^"]+)/)?.[1];
-          const TERMS = readFileSync(join(NEXT, "terms.html"), "utf8");
-          const b = TERMS.match(/mailto:([^"]+)/)?.[1];
-          if (a && b && a !== b)
-            欠け.push(`/about と利用規約で連絡先が違う: ${a} ／ ${b}`);
-          if (!b) 欠け.push("利用規約が連絡先のメールを名乗っていない");
-        }
-      }
-      for (const [名, 外, 中, 数] of 器) {
-        const 節 = 節を切る(名);
-        if (節 === null) { 欠け.push(`/about に「${名}」の節が無い`); continue; }
-        if (!外.test(節)) { 欠け.push(`/about の「${名}」が構造になっていない`); continue; }
-        const n = (節.match(中) ?? []).length;
-        if (n !== 数) 欠け.push(`/about の「${名}」が ${n} 個（⚠ ${数} 個と決めてある）`);
-      }
-      if (!/<p class="flow" aria-hidden="true">/.test(ABOUT))
-        欠け.push("/about の「サーバに送るもの」に図が無い");
-      // 図の真ん中と本文が、どこへ行くかを同じ名前で言う（2026-12-30。Owner が字を決めた）
-      {
-        const 節 = 節を切る("サーバに送るもの") ?? "";
-        const 図 = [...節.matchAll(/<span class="flow__n">([\s\S]*?)<\/span>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").trim());
-        if (図.join(" → ") !== "この端末 → サーバ → 別の端末")
-          欠け.push(`/about の図の並びが違う: ${図.join(" → ") || "無い"}`);
-        const 文 = 節.replace(/<[^>]+>/g, "").replace(/\s+/g, "").split("。");
-        if (!文.some((x) => /保存した場所は、この端末に残ります$/.test(x)))
-          欠け.push("/about が、保存した場所はこの端末に残ると言っていない");
-        if (!文.some((x) => /ボタンを押すと、サーバに送られます$/.test(x)))
-          欠け.push("/about が、ボタンを押すとサーバに送られると言っていない");
-      }
-      // ⚠ **印はフォントに頼らない**（⚠ 2026-09-02 に ☾ が豆腐になった）。
-      //   ⚠ **`/deep` と同じ形**（⚠ 16 の格子・`currentColor`）。
-      const 印 = [...ABOUT.matchAll(/<svg class="about__icon"[^>]*>/g)].map((m) => m[0]);
-      if (印.length < 14) 欠け.push(`/about の印が ${印.length} 個しかない（⚠ 3+4+4+5+2）`);
-      for (const x of 印) {
-        if (!/aria-hidden="true"/.test(x)) 欠け.push("印が読み上げから外れていない");
-        if (!/stroke="currentColor"/.test(x)) 欠け.push("印が色みに追いてこない（currentColor でない）");
-        if (!/viewBox="0 0 16 16"/.test(x)) 欠け.push(`印の格子が /deep と違う: ${x.slice(0, 60)}`);
-      }
-      // ⚠ **画面の `⚠` は災害リスク専用**（⚠ 断りの箱に使わない）。
-      const 本文 = ABOUT.replace(/<[^>]+>/g, " ");
-      if (本文.includes("⚠")) 欠け.push("/about の字に ⚠ がある（⚠ 災害リスク専用）");
-      // ⚠ **押せるものではないので、⚠ 枠は `--line`**（⚠ `--line-strong` は押せるものの輪郭）。
-      const CSS = readFileSync(join(NEXT, "about.css"), "utf8");
-      for (const k of ["steps__i", "cards__i", "flow"])
-        if (new RegExp(`\\.${k}\\{[^}]*--line-strong`).test(CSS))
-          欠け.push(`.${k} が --line-strong を使っている（⚠ 押せるものの輪郭）`);
+      const 節 = 節を切る("資料とお問い合わせ");
+      const 資料 = [...(節.match(/<details class="fold">[\s\S]*?<\/details>/)?.[0] ?? "").matchAll(/<dt class="about__k">([^<]*)<\/dt>/g)].map((m) => m[1]);
+      if (資料.join(" ") !== "いまの地形 明治期の地図 空中写真 地域の記録") 欠け.push(`/about の読んでいる資料が違う: ${資料.join(" ") || "無い"}`);
+      for (const [何, 印] of [
+        ["字で見えるアドレス", />contact@konjaku\.hidetzu\.work<\/a>/],   // メールのアプリが開かない人のため
+        ["プライバシーポリシーへの道", /href="\.\/privacy"/], ["利用規約への道", /href="\.\/terms"/],
+        ["何に使うか", /お返事と、不具合を直すためだけに使います/],
+      ]) if (!印.test(節)) 欠け.push(`/about の「資料とお問い合わせ」に「${何}」が無い`);
+      for (const 狭い of ["返信のためだけ", "第三者へ渡しません"])
+        if (節.includes(狭い)) 欠け.push(`/about の連絡先に、⚠ 狭い言い方が残っている: ${狭い}`);
+      // 規約も同じアドレスを名乗ること
+      const 第13条 = readFileSync(join(NEXT, "terms.html"), "utf8").split("第13条").at(-1).split("</section>")[0];
+      if (!/<dt class="about__k">運営者<\/dt>/.test(第13条) || !/>contact@konjaku\.hidetzu\.work<\/a>/.test(第13条))
+        欠け.push("利用規約の第 13 条が、運営者と連絡先のメールを名乗っていない");
+      if (ABOUT.replace(/<[^>]+>/g, " ").includes("⚠")) 欠け.push("/about の字に ⚠ がある（⚠ 災害リスク専用）");
     }
 
-    // ⚠ 4. ⚠ **読み終えた人の出口。**⚠ **行き先まで見る**（⚠ 字だけだと、⚠ どこへも行かない）。
-    const 出口 = ABOUT.match(/<a class="about__goLink" href="([^"]*)"[^>]*>([^<]*)<\/a>/);
-    if (!出口) 欠け.push("/about に、読み終えた人の出口（.about__goLink）が無い");
-    else {
-      if (出口[1] !== "./") 欠け.push(`/about の出口の行き先がトップではない: ${出口[1]}`);
-      if (!/さあ、はじめる/.test(出口[2])) 欠け.push(`/about の出口の字が決めた形ではない: ${出口[2]}`);
-    }
-
-    // ⚠ 5. ⚠ **入口と出口は、⚠ 同じ「地図へ行く」ボタン。**⚠ **同じ大きさで出す**
-    //   （2026-09-03。Owner 指示）。
-    //   ⚠ **実測（2026-09-03・375×667）**: ⚠ **上 335×52・16px ／ 下 155×44・15px。**
-    //   ⚠ **同じことをする 2 つが違う大きさだと、⚠ 下のほうが弱い選択肢に見える。**
-    // ⚠ **px はここに書かない。**⚠ **「1 か所が両方を決めている」ことだけを見る**
-    //   （⚠ 数は走者が出す。`CLAUDE.md` §9）。
+    // 7. 押すと開く所と目次（fold.js・about.css）。
+    //   JS が無くても読めるよう、利用規約の目次は開いた形で書いておく。条文は畳まない。
     {
-      const CSS2 = readFileSync(join(NEXT, "about.css"), "utf8");
-      // ⚠ **`.about__goLink` に、⚠ 自前の大きさを持たせない**（⚠ 持つと 2 か所になる）。
-      //   ⚠ **規則を切り出してから、⚠ 相手が「それだけ」の規則かを見る。**
-      //   ⚠ **`\n.about__goLink{` で拾うと、⚠ 束ねた並びの 2 行目を単独と読み違える**
-      //     （⚠ 実際に踏んだ。⚠ 揃えたのに「2 か所にある」と出た）。
-      for (const m of CSS2.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-        const 並び = m[1].split(",").map((x) => x.trim()).filter(Boolean);
-        if (並び.length !== 1 || 並び[0] !== ".about__goLink") continue;
-        if (/min-height|font-size|display/.test(m[2]))
-          欠け.push("/about の出口が、自分だけの大きさを持っている（⚠ 入口と 2 か所になる）");
-      }
-      // ⚠ **同じ規則が、⚠ 入口と出口の両方を決めていること**
-      const 束 = CSS2.match(/\.entry__cta,\s*\n?\s*\.about__goLink\{([^}]*)\}/);
-      if (!束) 欠け.push("/about の入口と出口を、⚠ 1 つの規則で決めていない");
-      else for (const k of ["min-height", "font-size", "display"])
-        if (!new RegExp(k).test(束[1])) 欠け.push(`/about の入口と出口で、${k} を揃えていない`);
+      const h = HTML("terms.html"), 並び = (x) => x.map((m) => `${m[1]}:${m[2]}`).join("\n");
+      const 目次 = [...(h.match(/<nav class="toc"[\s\S]*?<\/nav>/)?.[0] ?? "").matchAll(/<a class="toc__a" href="#([^"]+)">([^<]*)<\/a>/g)];
+      const 節 = [...h.matchAll(/<section class="about__sec" id="([^"]+)">\s*<h2 class="about__h2">([^<]*)<\/h2>/g)];
+      if (節.length !== 13 || 並び(目次) !== 並び(節)) 欠け.push("利用規約の目次が、見出しと合っていない");
+      const 畳 = [...h.matchAll(/<details class="fold"([^>]*)>/g)].map((m) => m[1]);
+      if (畳.join() !== " open") 欠け.push(`利用規約の畳む所が、開いた形の目次 1 つではない（${畳.length} 個）`);
+      if (!/src="\.\/fold\.js"/.test(h)) 欠け.push("利用規約が fold.js を読んでいない");
+    }
+    if (!/制定日：2026年8月31日<br>改定日：2026年12月30日/.test(HTML("terms.html"))) 欠け.push("利用規約に、制定日と改定日が無い");
+    {
+      const js = readFileSync(join(NEXT, "fold.js"), "utf8").match(/\(min-width:([\d.]+rem)\)/)?.[1];
+      if (!js || !readFileSync(join(NEXT, "about.css"), "utf8").includes(`(min-width:${js})`)) 欠け.push("目次を出す幅が、fold.js と about.css で違う");
     }
 
-    // ⚠ 6. ⚠ **冒頭の 1 組。**⚠ **今昔の実画面から作った、⚠ 作り置きの画像**
+    // 8. **冒頭の 1 組。**⚠ **今昔の実画面から作った、⚠ 作り置きの画像**
     //   （2026-09-02。Owner 判断。`docs/adr/0084`）。
     //   ⚠ **実行時にタイルを読まない。**⚠ **読み物から、⚠ 読者の接続元を配信元へ出さないため。**
     //     ⚠ **/about は、⚠ いま外へ 1 本も出していない**（⚠ 実描画が見ている）。
@@ -1764,8 +1337,8 @@ else {
 
     欠け.length
       ? bad(`初めて開いた人への案内が欠けている: ${欠け.join(" ／ ")}`)
-      : ok("トップは 3 手を 1 行で出し（⚠ 押せない）、⚠ /about は同じ 3 手と「言えないこと」を持ち、"
-          + "⚠ 「さあ、はじめる」でトップへ戻せる（⚠ 冒頭は今昔の実画面 2 枚・出典と加工の断りつき）");
+      : ok("トップは 3 手を 1 行で出し（⚠ 押せない）、⚠ /about は「見る・残す・読む」と「言えないこと」を持ち、"
+          + "⚠ 冒頭は今昔の実画面 2 枚・出典と加工の断りつき。利用規約は、目次と見出しが合う");
   }
 
   // ---- ⚠ ㉓ 狭い幅で畳むとき、⚠ 散歩中に要るものまで畳んでいないか ----
@@ -1781,17 +1354,17 @@ else {
     const css = readFileSync(join(NEXT, "top.css"), "utf8");
     const js = readFileSync(join(NEXT, "top.js"), "utf8");
 
-    // ⚠ **器そのもの。**⚠ **`<details>` で作る**（⚠ 開閉を自前で持たない）。
-    // ⚠ **入れ子を数えて切り出す**（⚠ 中に `#why` の `<details>` が入っている。
+    // 器そのもの。上げ下げするので `<div>`。開くのは外の button（aria-controls で結ぶ）。
+    // ⚠ **入れ子を数えて切り出す**（⚠ 中にも `<div>` が入っている。
     //   ⚠ **非貪欲な正規表現だと、⚠ そこで閉じたことにして、⚠ 凡例が「外にある」と誤報した**）。
     const 切る = () => {
-      const i = html.search(/<details[^>]*id="fold"[^>]*>/);
+      const i = html.search(/<div[^>]*id="fold"[^>]*>/);
       if (i < 0) return null;
       const 始 = html.indexOf(">", i) + 1;
       let 深さ = 1, j = 始;
-      const 印 = /<details\b|<\/details>/g; 印.lastIndex = 始;
+      const 印 = /<div\b|<\/div>/g; 印.lastIndex = 始;
       for (let m; (m = 印.exec(html)); ) {
-        深さ += m[0] === "</details>" ? -1 : 1;
+        深さ += m[0] === "</div>" ? -1 : 1;
         if (深さ === 0) { j = m.index; break; }
       }
       return 深さ === 0 ? html.slice(始, j) : null;
@@ -1799,13 +1372,15 @@ else {
     const 中 = 切る();
     if (中 === null) 欠け.push("狭い幅で畳む器（#fold）が無い（⚠ 閉じていない）");
     else {
-      // ⚠ **押す口が、⚠ 器の中にあること**（⚠ 外に置くと `<details>` が開かない）。
-      if (!/<summary[^>]*class="fold__sum"[^>]*>[^<]*くわしく見る/.test(中))
-        欠け.push("開く口（くわしく見る）が、器の中に無い");
-      // ⚠ **開いた状態を覚えない**（Owner 判断）。⚠ **`open` を書き置かない。**
-      if (/<details[^>]*id="fold"[^>]*\sopen/.test(html))
-        欠け.push("器に open が書いてある（⚠ 開いた状態は覚えないと決めてある）");
-      if (/localStorage[^\n]*fold/.test(js))
+      // 押す口は、器の外にあること（中に置くと、畳んだときに口ごと消える）。
+      const 口 = html.match(/<button[^>]*id="tall"[^>]*>/)?.[0] ?? "";
+      if (!口 || 中.includes(口)) 欠け.push("開く口（答えの段に重ねた #tall）が、器の外に無い");
+      if (!/aria-controls="card"/.test(口) || !/aria-expanded="false"/.test(口) || !/aria-labelledby="gloss"/.test(口))
+        欠け.push("開く口が、何を開くか・開いているかを名乗っていない");
+      // ⚠ **開いた状態を覚えない**（Owner 判断）。初めは「地図だけ」。
+      if (!/data-tall="map"/.test(html))
+        欠け.push("初めの高さが「地図だけ」でない（⚠ 開いた状態は覚えないと決めてある）");
+      if (/localStorage[^\n]*(fold|高さ|tall)/.test(js))
         欠け.push("開いた状態を localStorage に覚えている（⚠ 覚えないと決めてある）");
 
       // ⚠ **畳む側**（⚠ 立ち止まって読むもの）
@@ -1827,6 +1402,15 @@ else {
       ]) {
         if (!new RegExp(`id="${id}"`).test(html)) { 欠け.push(`${なに}（#${id}）が無い`); continue; }
         if (new RegExp(`id="${id}"`).test(中)) 欠け.push(`${なに}（#${id}）まで畳んでいる`);
+      }
+      // 読み物への口は 1 つだけ。畳む器の外に在り、/about が同じ字で案内している
+      {
+        const 本文 = html.replace(/<!--[\s\S]*?-->/g, " ");
+        const 口 = [...本文.matchAll(/<a[^>]*href="\.\/deep[^"]*"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1].trim());
+        if (口.length !== 1 || 口[0] !== "くわしく →") 欠け.push(`読み物への口が「くわしく →」1 つでない（${口.join("・") || "無い"}）`);
+        if (/id="deepLink"/.test(中)) 欠け.push("読み物への口が畳む器の中にある（⚠ 1 回で行けない）");
+        if (!readFileSync(join(NEXT, "about.html"), "utf8").includes("「くわしく →」で"))
+          欠け.push("/about が、読み物への口を同じ字で案内していない");
       }
     }
 
@@ -1856,7 +1440,7 @@ else {
       欠け.push("JavaScript が、CSS の決めた畳み方を読んでいない");
 
     // ⚠ **広い幅では、⚠ 押す口を出さない**（⚠ 押しても何も起きない導線を置かない。ADR 0026）。
-    if (!/@media\s*\(min-width:\s*700px\)[\s\S]{0,200}\.fold__sum\s*\{[^}]*display\s*:\s*none/.test(css))
+    if (!/^[^@{}]*\.head__open[^{}]*\{display:none\}/m.test(css))
       欠け.push("広い幅で、開く口を隠していない（⚠ 畳まないのに押す口だけ出る）");
 
     欠け.length
@@ -1923,7 +1507,7 @@ else {
        + `（⚠ WATERY ${watery.length} 区分に含まれる）`);
 }
 
-// ---- ⚠ ㉔ この先で土地が変わる、が 1 地点だけで、⚠ 探索画面になっていないか ----
+// ---- ⚠ ㉔ 土地の境目が 1 地点だけで、⚠ 探索画面になっていないか ----
   // ⚠ **v0.3.0 のテーマ**（2026-09-05。Owner 判断。`docs/adr/0092`）。
   //   ⚠ **`/peel` の「別の場所を探す導線を足さない」を、⚠ このテーマのために動かした。**
   //   ⚠ **動かしたぶん、⚠ ガードレールを検査で固定する**（⚠ 規則だけでは約束にしかならない）。
@@ -1931,7 +1515,6 @@ else {
   // ⚠ **実測（2026-09-04・24 地点・z16・3×3 タイル・上限 600m）**:
   //   ⚠ **出せる 17 地点（71%）／ 足元が無い 7 地点（29%）。**
   //   ⚠ **距離は 9〜283m・中央値 100m。**⚠ **「歩いて向かう場所」ではない。**
-  //   ⚠ **数はここに書かない。**⚠ **走者（`scripts/survey-border.mjs`）が出す。**
   {
     const 欠け = [];
     const html = readFileSync(join(NEXT, "deep.html"), "utf8");
@@ -1942,37 +1525,28 @@ else {
     const js = 素("deep.js");
     const ans = readFileSync(join(NEXT, "answer.js"), "utf8");
 
-    // ⚠ **器そのもの。**⚠ **既定で出さない**（⚠ 出せない土地では節ごと出さない）。
-    const 節 = html.match(/<section[^>]*id="borderSec"[^>]*>([\s\S]*?)<\/section>/);
-    if (!節) 欠け.push("/deep に「この先で、土地が変わる」の節が無い");
-    else {
-      if (!/<section[^>]*id="borderSec"[^>]*\shidden/.test(html))
-        欠け.push("borderSec が既定で hidden ではない（⚠ 出せない土地でも出てしまう）");
-      // ⚠ **1 地点だけ。**⚠ **一覧にしない**（⚠ 別の場所を探す画面にしない）。
-      const 行き先の数 = (節[1].match(/id="borderTo"/g) ?? []).length;
-      if (行き先の数 !== 1) 欠け.push(`行き先が ${行き先の数} 個ある（⚠ 1 地点だけと決めてある）`);
-      for (const 悪 of [/<ul\b/, /<ol\b/, /<li\b/])
-        if (悪.test(節[1])) 欠け.push("この節が一覧になっている（⚠ 探索画面にしない）");
-      // ⚠ **押せる導線を持たない。**⚠ **押しても何も起きない導線を置かない**（ADR 0026）。
-      //   ⚠ **ここは「そこに在るという事実」であって、⚠ 行き先ではない。**
-      for (const 悪 of [/<a\b/, /<button\b/, /<input\b/])
-        if (悪.test(節[1])) 欠け.push("この節に押せるものがある（⚠ ここは行き先ではない）");
-    }
+    // 境目は「近くにあるもの」の中の 1 行（2026-12-30）。一覧にも、行き先にもしない。
+    //   ⚠ **押せる導線を持たない。**⚠ **押しても何も起きない導線を置かない**（ADR 0026）。
+    //   ⚠ **ここは「そこに在るという事実」であって、⚠ 行き先ではない。**
+    if (!/id="near"[^>]*\shidden/.test(html)) 欠け.push("まわりの一覧（near）が既定で hidden ではない（⚠ 出せない土地でも出てしまう）");
+    const 組む = js.match(/const まわりの行 = [\s\S]*?\n  \};/)?.[0] ?? "";
+    if (!組む) 欠け.push("deep.js の「まわりの行」を読めない（⚠ この検査が何も見ていない）");
+    if (/"(a|button|input)"/.test(組む)) 欠け.push("まわりの行に押せるものがある（⚠ ここは行き先ではない）");
 
     // ⚠ **字は `answer.js` が持つ**（`domain.md`）。⚠ **画面のコードが字を決めない。**
     //   ⚠ **字を書き写さない。**⚠ **製品から借りて、⚠ 画面のコードに無いことを見る。**
     const 帯 = ans.match(/const BORDER = \{[\s\S]*?\n  \};/)?.[0] ?? "";
     if (!帯) 欠け.push("answer.js の BORDER を読めない（⚠ この検査が何も見ていない）");
     else {
-      const 見出し = 帯.match(/見出し:\s*"([^"]+)"/)?.[1];
-      if (!見出し) 欠け.push("answer.js が、この節の見出しを持っていない");
-      else if (js.includes(見出し)) 欠け.push(`deep.js が見出しの字を決めている: 「${見出し}」`);
+      const 名 = 帯.match(/名:\s*\([^)]*\)\s*=>\s*`([^`]*)`/)?.[1];
+      if (!名) 欠け.push("answer.js が、境目の名を持っていない");
+      else if (/との境目/.test(js)) 欠け.push("deep.js が境目の名の字を決めている");
       // ⚠ **「地面」とも「土地が変わる」とも言わない**（2026-09-05。Owner 指摘）。
       //   ⚠ **向こうが「水部」のことがある。**⚠ **水部は土地ではない。**
       //   ⚠ **`/` と同じく「境目」で言う**（⚠ 2 画面で言い方をそろえた）。
       for (const [何, 印] of [["地面", /地面/], ["土地が変わる", /土地が.*変わ/]])
-        if (印.test(見出し ?? "")) 欠け.push(`見出しが「${何}」と言っている: 「${見出し}」`);
-      if (!/境目/.test(見出し ?? "")) 欠け.push(`見出しが「境目」と言っていない: 「${見出し}」`);
+        if (印.test(名 ?? "")) 欠け.push(`名が「${何}」と言っている: 「${名}」`);
+      if (!/境目/.test(名 ?? "")) 欠け.push(`名が「境目」と言っていない: 「${名}」`);
       // ⚠ **文も同じ。**⚠ **「A から B に変わります」は、⚠ B が水部のとき矛盾する。**
       const 文 = 帯.match(/文:\s*\([^)]*\)\s*=>\s*`([^`]*)`/)?.[1] ?? "";
       if (!文) 欠け.push("answer.js の文を読めない");
@@ -2114,8 +1688,8 @@ else {
     //   ⚠ **数はここに書かない。**⚠ **SPEC の字と、⚠ 画面の実物を突き合わせる。**
     {
       const SPEC = readFileSync(join(ROOT, "docs/SPEC.md"), "utf8");
-      const 行 = SPEC.split("\n").find((l) => /この先で、土地が変わる/.test(l));
-      if (!行) 欠け.push("docs/SPEC.md が「この先で、土地が変わる」を知らない");
+      const 行 = SPEC.split("\n").find((l) => /\| 土地の境目 \|/.test(l));
+      if (!行) 欠け.push("docs/SPEC.md が「土地の境目」を知らない");
       else {
         // ⚠ **1 地点だけ、と言っていること**（⚠ 画面もそうなっている）
         if (!/1 地点/.test(行)) 欠け.push(`SPEC が「1 地点だけ」と言っていない: ${行.slice(0, 60)}`);
@@ -2124,7 +1698,7 @@ else {
           ["現地の見た目とは別だという断り", /現地の見た目/],
           ["読んだ範囲の外は「無い」ではないこと", /読んでいない/],
           ["出せない土地があること", /出せない土地/],
-        ]) if (!印.test(行)) 欠け.push(`SPEC の「この先で、土地が変わる」に${何}が無い`);
+        ]) if (!印.test(行)) 欠け.push(`SPEC の「土地の境目」に${何}が無い`);
       }
     }
 
@@ -2135,7 +1709,7 @@ else {
     {
       const TOP = readFileSync(join(NEXT, "index.html"), "utf8");
       const 行 = TOP.match(/<p class="edge" id="edge"[^>]*>([\s\S]*?)<\/p>/);
-      if (!行) 欠け.push("/ に「この先で、土地が変わる」の 1 行が無い");
+      if (!行) 欠け.push("/ に「土地の境目」の 1 行が無い");
       else {
         // ⚠ **既定で出さない**（⚠ 出せない土地では行ごと出さない）
         if (!/<p class="edge" id="edge"[^>]*\shidden/.test(TOP))
@@ -2239,8 +1813,8 @@ else {
     }
 
     欠け.length
-      ? bad(`この先で土地が変わる、の作りが壊れている: ${欠け.join(" ／ ")}`)
-      : ok("この先で土地が変わるは、⚠ 1 地点だけ・⚠ 押せる導線なし・⚠ 所要時間なしで、"
+      ? bad(`土地の境目の作りが壊れている: ${欠け.join(" ／ ")}`)
+      : ok("土地の境目は、⚠ 1 地点だけ・⚠ 押せる導線なし・⚠ 所要時間なしで、"
           + "⚠ 字は answer.js が持ち、⚠ 判定は border.js の 1 か所（⚠ 3 通りを言い分ける）");
   }
 

@@ -29,16 +29,22 @@
   // 置き場が読めないことがある（⚠ プライベートモード・⚠ 容量切れ）。
   //   ⚠ **読めないときは空として扱い、⚠ 画面を止めない**（`javascript.md`）。
   //   ⚠ **「空」と「読めない」は返り値で分ける。**⚠ 画面側が言い分けられるように。
+  //   ok は「読めた、と画面で言ってよいか」、書ける は「書いても消えるものが無いか」。
+  //   一覧として読めていれば書ける。読めない行は、書くときに末尾へ戻すので消えない。
   function load(store) {
     try {
       const raw = store.getItem(KEY);
-      if (raw === null) return { ok: true, list: [] };
+      if (raw === null) return { ok: true, 書ける: true, list: [], 読めない行: [] };
       const v = JSON.parse(raw);
-      if (!Array.isArray(v)) return { ok: false, list: [] };
-      // ⚠ **座標が無いものは捨てる。**⚠ 戻れない記録を一覧に出さない。
-      return { ok: true, list: v.filter((r) => r && isFinite(r.lon) && isFinite(r.lat)) };
+      if (!Array.isArray(v)) return { ok: false, 書ける: false, list: [] };
+      // ⚠ **座標が無いものは一覧に出さない。**⚠ 戻れない記録だから。
+      //   ただし端末からは消さない（読めない行 として返し、update が書き戻す）。
+      //   1 件も読めなければ「無い」ではなく「読めない」。
+      const 読める = (r) => r && isFinite(r.lon) && isFinite(r.lat);
+      const list = v.filter(読める), 読めない行 = v.filter((r) => !読める(r));
+      return { ok: !読めない行.length || list.length > 0, 書ける: true, list, 読めない行 };
     } catch {
-      return { ok: false, list: [] };
+      return { ok: false, 書ける: false, list: [] };
     }
   }
 
@@ -49,13 +55,14 @@
 
   // 控えを変える。書く直前に読み直し、自分の変更だけを当てる（docs/adr/0065 の追記）。
   //   開いたときの一覧を丸ごと書くと、そのあいだにほかのタブで足したものが消え、外したものが戻る。
-  //   読めないときは書かない（list は null）。空とみなして書くと、読めなかった控えが全部消える。
+  //   控えの全体が読めないときは書かない（list は null）。空とみなして書くと、全部消える。
+  //   一部の行だけ読めないときは、読める行が 0 件でも書く。止めると、最後の 1 件を外したあと戻せない。
   //   変える(list) が同じ list を返したら、変わっていないので書かない。
   function update(store, 変える) {
     const r = load(store);
-    if (!r.ok) return { ok: false, list: null };
+    if (!r.書ける) return { ok: false, list: null };
     const list = 変える(r.list);
-    return { ok: list === r.list || save(store, list), list };
+    return { ok: list === r.list || save(store, [...list, ...r.読めない行]), list };
   }
 
   // いまの地点に一致する記録。⚠ **無ければ null。**
@@ -77,6 +84,17 @@
     return hit ? list.filter((r) => r !== hit) : list;
   }
 
+  // 外したものを、元の並びへ戻す。次 は、外したときにすぐ後ろに在ったもの（無ければ null）。
+  //   番号では覚えない。外しているあいだに、ほかのタブで上に足されると 1 つずれる。
+  //   次 も外されていたら、保存した時刻の順（新しいものが先頭）で入れる。
+  //   もう同じ場所が在るなら、増やさない。
+  function putBack(list, rec, 次) {
+    if (findAt(list, rec.lon, rec.lat)) return list;
+    let i = 次 ? list.findIndex((r) => r.lon === 次.lon && r.lat === 次.lat && r.at === 次.at) : -1;
+    if (次 && i < 0) i = list.findIndex((r) => (r.at ?? 0) < (rec.at ?? 0));
+    return i < 0 ? [...list, rec] : [...list.slice(0, i), rec, ...list.slice(i)];
+  }
+
   // ---- 別の端末へ手渡す ----
   //
   // ⚠ **サーバに置かない**（`docs/adr/0048`）。⚠ **URL に載せて渡す。**
@@ -87,7 +105,7 @@
   //   ⚠ **同じ字を 2 か所に持たない**（`CLAUDE.md` §3）。
   //
   // ⚠ **実測（2026-08-29）**: ⚠ **圧縮なしで 17 件が 1900 文字。**
-  //   ⚠ **圧縮すると 50 件で 1474 文字**（`scripts/handoff-size.mjs`）。
+  //   ⚠ **圧縮すると 50 件で 1474 文字。**
   //   ⚠ **圧縮そのものはここに持たない。**⚠ **渡してもらう**（⚠ ブラウザは CompressionStream、
   //     ⚠ Node は zlib。⚠ ここが両方を知ると、⚠ 検査がブラウザ抜きで回せなくなる）。
   const 版 = { 生: "1", 圧縮: "2" };
@@ -179,6 +197,6 @@
     return { list: out, 足した, 重なった };
   }
 
-  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, findAt, add, remove,
+  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, findAt, add, remove, putBack,
                      toText, fromText, merge, bytes2b64, b642bytes };
 })(typeof globalThis !== "undefined" ? globalThis : this);

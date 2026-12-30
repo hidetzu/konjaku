@@ -1,0 +1,103 @@
+// 「近く」の部品を、最初の答えが出たあとに読む。画面と near-mode.js のあいだに立つ、ただ 1 か所。
+//
+// なぜ要るか: 部品を先に読むと、「近く」を使わない人まで、最初の答えと地図が遅くなる
+//   （実測 2026-12-30・390px・下り 1.6Mbps・往復 150ms・CPU 4 倍遅く: 約 0.2 秒）。
+//
+// 読めるまでは、選んだ場所と、「近く」が選ばれているかを覚えておき、読めたら near-mode.js へ渡す。
+//   途中と、読めなかったときは「無い」と扱わない。帯の席も残す。
+// 土地の境目は、どの見かたでも使うので、部品を待たせずにここで引き、同じ答えを渡す。
+//
+// 環境: ブラウザだけ。<script src="./near-late.js"></script> → globalThis.KonjakuNearLate
+(function (g) {
+  "use strict";
+
+  // 読み込むときに、ほかの部品を使うものは無い（使うのは、呼ばれてから）。読めなかったものだけを読み直してよい。
+  const 部品 = [
+    "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
+    "./monument.js", "./near.js", "./walk.js", "./nearby-words.js",
+    "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./near-mode.js",
+  ];
+  const 待つMS = 8000;   // 配っているものを取るときと同じ（static-json.js）
+
+  const 済み = new Map();
+  function 一つ読む(名) {
+    if (!済み.has(名)) 済み.set(名, new Promise((ok, ng) => {
+      const css = 名.endsWith(".css"), e = document.createElement(css ? "link" : "script");
+      if (css) { e.rel = "stylesheet"; e.href = 名; } else { e.async = false; e.src = 名; }
+      e.onload = ok;
+      e.onerror = () => { e.remove(); 済み.delete(名); ng(new Error(名)); };
+      document.head.append(e);
+    }));
+    return 済み.get(名);
+  }
+
+  // 渡すものと返すものは、near-mode.js の 作る と同じ。
+  function 作る(渡す) {
+    const { 一覧, 境目, 変わった } = 渡す, 字 = g.KonjakuAnswer.MAP, { PENDING, UNREACHABLE } = g.KonjakuModes;
+    let 本体 = null, 所 = null, 出ている = false, 頼んだ = false, 読めない = false;
+
+    const 言うこと = () => (読めない ? 字.碑を読めない : 字.途中);
+    function 描き直す() {
+      if (!出ている || !所) { 一覧.replaceChildren(); return; }
+      const p = document.createElement("p");
+      p.className = "near__said"; p.textContent = 言うこと();
+      一覧.replaceChildren(p);
+      if (!読めない) return;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "near__again"; b.textContent = 字.調べ直す;
+      b.addEventListener("click", () => {
+        部品を読む(); 描き直す(); 変わった();
+        一覧.tabIndex = -1; 一覧.focus({ preventScroll: true });   // 押したものが消えるので、居場所を残す
+      });
+      一覧.append(b);
+    }
+
+    function 失敗() {
+      if (本体 || 読めない) return;
+      読めない = true;
+      描き直す(); 変わった();
+    }
+    function 組む() {
+      if (本体) return;
+      if (!g.KonjakuNearMode) { 済み.clear(); 失敗(); return; }   // 届いたが、動かなかった
+      本体 = g.KonjakuNearMode.作る(渡す);
+      if (所) 本体.場所(所.lon, 所.lat, 所.border, 所.約束);
+      本体.出す(出ている);
+      本体.読む();
+      変わった();
+    }
+    // 時間切れのあとに届いたときも、組む。
+    function 部品を読む() {
+      読めない = false;
+      const 時計 = setTimeout(失敗, 待つMS);
+      let 残り = 部品.length;
+      for (const 名 of 部品) 一つ読む(名).then(() => { if (!--残り) { clearTimeout(時計); 組む(); } }, () => { clearTimeout(時計); 失敗(); });
+    }
+
+    const 境目を引く = () => {
+      const この = 所;
+      この.約束 ??= 境目(この.lon, この.lat).then((v) => {
+        この.border = v;
+        if (この === 所 && !本体) 変わった();
+        return v;
+      });
+      return この.約束;
+    };
+
+    return {
+      状態: () => 本体?.状態() ?? { state: 読めない ? UNREACHABLE : PENDING },
+      境目を引く: () => (本体 ? 本体.境目を引く() : 境目を引く()),
+      答え: () => (本体 ? 本体.答え() : 所 && 言うこと()),
+      描く: () => 本体?.描く(),
+      描き直す: () => (本体 ? 本体.描き直す() : 描き直す()),
+      // 最初の答えが出たあとに呼ばれる。部品も、碑と散歩道のデータも、ここから先で読む。
+      読む() { if (!頼んだ) { 頼んだ = true; 部品を読む(); } },
+      途中か: () => (本体 ? 本体.途中か() : !読めない),
+      場所(lon, lat, border) { if (本体) 本体.場所(lon, lat, border); else { 所 = { lon, lat, border }; 描き直す(); } },
+      しまう() { if (本体) 本体.しまう(); else { 所 = null; 描き直す(); } },
+      出す(v) { if (本体) 本体.出す(v); else { 出ている = v; 描き直す(); } },
+    };
+  }
+
+  g.KonjakuNearLate = { 作る, 部品 };
+})(window);

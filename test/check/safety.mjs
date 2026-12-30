@@ -25,6 +25,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT } from "./lib.mjs";
+import { 日付 } from "../../record-date.js";
 
 
 // ⚠ URL に地名と座標を載せているので、Referer で外へ出さないこと。
@@ -571,7 +572,7 @@ head("1.9 計測の集計（訪問の入口）");
 // ⚠ **子プロセスで走らせる。**⚠ **`node:sqlite` は Node 22 ではフラグ越しだから**
 //   （⚠ CI は Node 22・⚠ 手元は 25。⚠ **「手元に入っているものを、⚠ CI にもあると思わない」**）。
 {
-  const 日 = new Date().toISOString().slice(0, 10);   // ⚠ 表と同じく UTC の日
+  const 日 = 日付();   // 表と同じ日付（record-date.js）
   const P = join(ROOT, "scripts", "stats.mjs");
   const 道のり = [
     // ⚠ **1 人が about（app-village）→ 地図 → 深掘り と進んだ形。**⚠ **2 行目から konjaku になる。**
@@ -582,6 +583,8 @@ head("1.9 計測の集計（訪問の入口）");
     // ⚠ **2026-09-08 より前の形**（`docs/adr/0104`）。⚠ **既にある行を読めなくしない。**
     [日, "tsukutta.app", "s3", "page_load", null, JSON.stringify({ page: "about" })],
     [日, "konjaku", "s3", "deep_accessed", "link", JSON.stringify({ page: "deep" })],
+    // 数えるのをやめる前の行（やめたのは 2026-12-30 の決め）。これも読めなくしない
+    [日, "konjaku", "s3", "detail_view", null, null],
     // ⚠ **もう 1 人は直接来て、地図まで**（⚠ 入口が混ざらないことを見る）
     [日, "direct", "s2", "page_load", null, JSON.stringify({ page: "map" })],
     [日, "direct", "s2", "map_opened", "here", null],
@@ -689,7 +692,8 @@ head("1.9 計測の集計（訪問の入口）");
 
     // ⚠ **⑧ 幅で既定が変わる操作を、⚠ 訪問の段に並べないこと**（2026-09-11。`docs/adr/0105`）。
     //   ⚠ **`.fold` は広い画面だと最初から開いている**ので、⚠ **押す行為が起きない。**
-    //   ⚠ **`detail_view` は押したときだけ飛ぶ**（`public/top.js`）。⚠ **1 本も飛ばない。**
+    //   ⚠ **`detail_view` は押したときだけ飛んでいた。**⚠ **広い画面では 1 本も飛ばなかった。**
+    //   いまはどの幅でも送らない（⑨）。前の行は残っているので、段に戻すと同じ読み違いが起きる。
     //   ⚠ **訪問を分母にして他の段と並べると、⚠ 「読まれなかった」に読める**（`CLAUDE.md` §1）。
     //   ⚠ **見るのは実際に返った列**（⚠ 字面ではない。⚠ コメントに書いた語を拾わないため）。
     //   ⚠ **CSS が幅で既定を変えなくなったら、⚠ 根拠のほうが消える。**⚠ **そのときは落ちる。**
@@ -704,8 +708,24 @@ head("1.9 計測の集計（訪問の入口）");
       else if (!段.length) bad("問い 3 が 1 行も返していない（⚠ 段を確かめられない）");
       else if (段.includes("くわしく"))
         bad(`⚠ くわしく が訪問の段に並んでいる: ${段.join(" / ")}`
-          + "（⚠ 広い画面では detail_view が 1 本も飛ばない。⚠ 押されなかったのではない）");
+          + "（⚠ 広い画面では detail_view が 1 本も飛ばなかった。⚠ いまはどの幅でも送らない。⚠ 押されなかったのではない）");
       else ok(`幅で既定が変わる操作は、⚠ 訪問の段に並べない（⚠ いまの段: ${段.join(" / ")}）`);
+    }
+
+    // ⑨ detail_view は、送らない・受けない。前の行は出し、0 を「使われなくなった」と読ませない（2026-12-30）
+    {
+      const { EVENTS } = await import(join(ROOT, "events.js"));
+      const 素 = async (...p) => (await readFile(join(ROOT, ...p), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+      const 欠け = [];
+      if (EVENTS.has("detail_view")) 欠け.push("受け側がまだ数える");
+      for (const f of ["top.js", "measure.js"])
+        if (/detail_view/.test(await 素("public", f))) 欠け.push(`public/${f} がまだ持っている`);
+      if (!本数?.some((x) => x.出来事 === "detail_view" && x.n === 1)) 欠け.push("やめる前の行が、日ごとの本数に出ない");
+      const 集計 = await 素("scripts", "stats.mjs");
+      if (!/見出し: "1\. [^\n]*\n\s*説明: "[^"\n]*detail_view は数えるのをやめた/.test(集計)
+        || !/くわしくの率 [^\n]*detail_view は数えるのをやめた/.test(集計)) 欠け.push("集計が、数えるのをやめたことを言っていない");
+      欠け.length ? bad(`detail_view のやめ方が欠けている: ${欠け.join(" ／ ")}`)
+        : ok("detail_view は送らず、受けない。前の行は出て、0 は「やめたから」と名乗る");
     }
   }
 }
@@ -896,7 +916,6 @@ head("1.9 成長と健康を判定する口（npm run gate）");
           if (!w.誤り) 欠け.push(`${悪い} を受け入れている（⚠ 窓 ${w.名}）`);
         }
         // ⚠ **先の日と言うときは、⚠ 今日が何日かを添えること**（2026-10-10 に足した）。
-        //   ⚠ **記録の日付は UTC。**⚠ **日本時間の朝 9 時より前は、⚠ UTC はまだ前の日。**
         //   ⚠ **自分で躓いた**: ⚠ **出した日を渡して「先の日」と言われ、⚠ 理由が分からなかった。**
         const 先 = G.窓を読む(["--since=2026-10-11"], 今日);
         if (!/2026-10-10/.test(先.誤り ?? ""))

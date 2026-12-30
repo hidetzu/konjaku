@@ -10,6 +10,12 @@
 
 // ⚠ **2026-09-01 に、⚠ β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
 import { CASES as PAGE_CASES } from "./render/next.mjs";
+import { CASES as PARTS_CASES } from "./render/nearby-parts.mjs";
+import { CASES as READ_CASES } from "./render/read-wide.mjs";
+import { CASES as PRIVACY_CASES } from "./render/privacy.mjs";
+import { CASES as SHAPE_CASES } from "./render/deep-shape.mjs";
+import { CASES as WALK_CASES } from "./render/walk.mjs";
+import { CASES as NEAR_CASES } from "./render/near-mode.mjs";
 import { CASES as BASEMAP_CASES } from "./render/basemap.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, waited, kindOfRequest,
@@ -19,7 +25,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
-const NEXT_CASES = [...PAGE_CASES, ...BASEMAP_CASES];
+const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...BASEMAP_CASES];
 const SUITES = { next: NEXT_CASES };
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
 if (SUITE && !SUITES[SUITE]) {

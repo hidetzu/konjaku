@@ -9,12 +9,16 @@
 // ⚠ **記録に失敗しても、⚠ 利用者には何も返さない**（204）。⚠ 数えられなかっただけ。
 //   ⚠ 受け取れなかったことも相手に教えない。⚠ 探る手がかりを渡さない。
 
+import { 日付 } from "./record-date.js";
+
 // ⚠ **画面（`public/measure.js`）と同じ一覧を、⚠ こちらでも持つ。**
 //   ⚠ **片方だけに頼らない**（⚠ 画面のコードは書き換えられる）。
 //   ⚠ **ずれたら検査が落とす**（`test/check/safety.mjs`）。
 export const EVENTS = new Set([
-  "page_load", "map_opened", "detail_view", "save_place", "shared",
-  // ⚠ **「この先で、土地が変わる」の判定が出た**（2026-09-30。hidetzu/konjaku#481）。
+  // detail_view は受け取らない（2026-12-30 に決めた。理由は `scripts/stats.mjs` の問い 3）。前の版の画面が開いたまま送ってきても数えない
+  //   （混ざると、やめた日の後にも本数が出て、いつやめたのか読めなくなる）。前の行は消さない。
+  "page_load", "map_opened", "save_place", "shared",
+  // ⚠ **「土地の境目」の判定が出た**（2026-09-30。hidetzu/konjaku#481）。
   //   ⚠ **出せたときも、⚠ 出せなかったときも来る**（⚠ 分母を作るため）。
   "border_judged",
 ]);
@@ -72,7 +76,7 @@ export async function route(req, env, now = Date.now()) {
 
 
   // ⚠ **日まで**（⚠ 何時に見たかは残さない）
-  const day = new Date(now).toISOString().slice(0, 10);
+  const day = 日付(now);
 
   try {
     await env.DB.prepare(

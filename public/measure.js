@@ -26,14 +26,15 @@
   const EVENTS = new Set([
     "page_load",     // 画面を開いた（metadata.page がどの画面か）
     "map_opened",    // 地図で足元の判定が出た（＝場所を調べた）
-    "detail_view",   // 「くわしく見る」を押した
+    // detail_view は落とした（2026-12-30 に決めた）。狭い幅で「くわしく見る」（いまの「もう少し読む」）を開いた数だった。
+    //   読み物へ進んだことは page_load（page: deep）で分かる。前の行には残っている。
     // ⚠ **deep_accessed は落とした**（2026-09-08。`docs/adr/0104`）。
     //   ⚠ **「深掘りの画面を開いた」は page_load（page: deep）で表す。**
     //   ⚠ **共有リンクで開かれたかどうかは entry_point が持つ**（⚠ 情報は消えていない）。
     //   ⚠ **2026-09-08 より前の行には deep_accessed が入っている**（⚠ 集計は両方を見る）。
-    "save_place",    // 「☆ 保存」を押した
+    "save_place",    // 「☆ 保存」を押して、端末に書けた。元に戻したときは数えない
     "shared",        // 「⇱ 送る」を押した
-    // ⚠ **「この先で、土地が変わる」の判定が出た**（2026-09-30。hidetzu/konjaku#481）。
+    // ⚠ **「土地の境目」の判定が出た**（2026-09-30。hidetzu/konjaku#481）。
     //   ⚠ **出せたときだけでなく、⚠ 出せなかったときも送る。**⚠ **でないと分母が作れない**
     //     （⚠ 出せた数しか無いと、⚠ 「何回中の何回か」が言えない。`CLAUDE.md` §1）。
     //   ⚠ **送るのは 5 通りのどれか、だけ。**⚠ **座標も距離も区分名も送らない。**
@@ -131,13 +132,19 @@
   //   ⚠ 置き場は呼ぶ側が渡す（検査がブラウザ抜きで回せる）。
   //   ⚠ 触れないことがある（プライベートモードなど）。そのときは印なしで進む。
   const KEY = "konjaku-visit-v1";
-  const 訪問 = (store, { now = Date.now(), 新しいID = () => crypto.randomUUID() } = {}) => {
-    const day = new Date(now).toISOString().slice(0, 10);   // UTC の YYYY-MM-DD
+  // 日の境目は、日本時間の 0 時。端末の時刻帯では決めない（旅先でも、同じ時に替わる）。
+  const 日本の日付 = (now) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10);   // YYYY-MM-DD
+  // 送るたびに呼ぶ。タブを開いたまま日をまたいでも、前の日の印を使わない。
+  //   控え は、前に呼んだときの返り。置けなかった印は置き場に無いので、同じ日のあいだはこれを使う
+  //   （使わないと、1 件ごとに別の訪問になる）。
+  const 訪問 = (store, { now = Date.now(), 新しいID = () => crypto.randomUUID(), 控え = null } = {}) => {
+    const day = 日本の日付(now);
     if (!store) return { id: null, day, 新しい: false, 置けた: false };
     let 前 = null;
     try { 前 = JSON.parse(store.getItem(KEY) ?? "null"); } catch { 前 = null; }
     if (前 && 前.day === day && typeof 前.id === "string" && 前.id)
       return { id: 前.id, day, 新しい: false, 置けた: true };
+    if (控え && 控え.id && !控え.置けた && 控え.day === day) return { ...控え, 新しい: false };
     const id = 新しいID();
     try { store.setItem(KEY, JSON.stringify({ id, day })); }
     catch { return { id, day, 新しい: true, 置けた: false }; }

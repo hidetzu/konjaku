@@ -13,8 +13,7 @@
 // 事実の形:
 //   { key, label, value, method, evidence, caveat, ok, state }
 //     method   : ⚠ **画面に出る字ではなく、鍵**（"read" | "readVector" | "calc" | "est"）。
-//                ⚠ **字は public/words.js の METHOD が持つ**（2026-08-20 に分けた）。
-//                ⚠ ここに字を書くと、画面と検査の 2 か所で同じ問いに答えることになる。
+//                いまの画面は出していない
 //                ⚠ **いま実際に使っているのは "read" と "readVector" だけ**
 //     evidence : 参照したタイル・画素・生の値。**読めたときだけ入る**
 //     caveat   : そのデータ固有の限界（無ければ null）
@@ -60,7 +59,7 @@
   // ⚠ **値を変えたら首位が入れ替わることがある。** 実測（2026-08-17 / 浦安）:
   //     100m（200m 四方） … 荒地 47.9% / 泥地 43.8%
   //     250m（500m 四方） … 泥地 47.6% が首位
-  //   変えるときは `node scripts/swale-probe.mjs <緯度> <経度>` で同じ半径を測り、
+  //   変えるときは、いくつかの地点を同じ半径で測り、
   //   地点ごとの答えがどう動くかを見てから決める。
   // ⚠ 実行中にも変えられる（`Konjaku.AREA.halfM = 250` → もう一度場所を選ぶ）。
   //   手元で見比べるためのもので、画面から触らせる気は無い。
@@ -164,7 +163,7 @@
     //   測っていない原因を書くことになる（掟: 出すのは実測値そのものだけ）。
     if (res.state === UNREACHABLE)
       return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-        note: "明治期の低湿地データを、いま読み込めませんでした。この土地が整備対象かどうかも、まだ分かっていません" };
+        note: "明治期の低湿地データを、うまく読み込めませんでした。この土地が整備対象かどうかも、まだ分かっていません" };
     // 404 は「このタイルは存在しない」という確定的な答え。読んだ画素は無いので載せない。
     if (res.state === ABSENT)
       return { ...base, ok: false, state: ABSENT, value: "データなし",
@@ -277,6 +276,29 @@
   const lon2xf = (l, z) => ((l + 180) / 360) * 2 ** z;
   const lat2yf = (l, z) => { const r = l * Math.PI / 180;
     return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z; };
+
+  // 1 枚を、映すための絵と、画素ごとの区分にする。凡例は、映した絵と同じ画素から数える。
+  //   区分 は 0 が色の無い所、255 が凡例に当てはまらない色、ほかは SWALE の順番に 1 を足したもの。
+  //   返すのは { state, 絵, 区分 }。読めなかったものは覚えない（swaleTile と同じ）。
+  const 絵にしたもの = new WeakMap();
+  async function swaleImage(x, y, z = 16) {
+    const { state, data } = await swaleTile(x, y, z);
+    if (state !== OK) return { state };
+    if (!絵にしたもの.has(data)) {
+      const 絵 = document.createElement("canvas"); 絵.width = 絵.height = 256;
+      絵.getContext("2d").putImageData(new ImageData(data, 256, 256), 0, 0);
+      const 区分 = new Uint8Array(256 * 256), 色 = new Map();
+      for (let i = 0; i < 区分.length; i++) {
+        const [r, g, b, a] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]];
+        if (a === 0) continue;
+        const k = (r << 16) | (g << 8) | b;
+        if (!色.has(k)) { const c = classify(r, g, b); 色.set(k, c ? SWALE.indexOf(c) + 1 : 255); }
+        区分[i] = 色.get(k);
+      }
+      絵にしたもの.set(data, { 絵, 区分 });
+    }
+    return { state, ...絵にしたもの.get(data) };
+  }
 
   // 1 画素だけ読む。⚠ **面と同じタイル束を使う**ので、⚠ **要求は増えない。**
   //
@@ -502,18 +524,16 @@
     const z = 境目のZ, t = 生タイル(lon, lat, z);
     const cx = Math.floor(t.x), cy = Math.floor(t.y);
     const features = [];
-    let 読めた = 0, 落ちた = false;
+    // 9 枚を 3 つに分けて数える。404 は「そこにタイルが無い」で、読めなかったのとは違う。
+    let 読めた = 0, 無かった = 0, 読めない = 0;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const url = `${LFC}/${LFC_NAT}/${z}/${cx + dx}/${cy + dy}.geojson`;
       const res = await geojson(url);
       if (res.state === OK) { 読めた++; features.push(...(res.json?.features ?? [])); }
-      else if (res.state === UNREACHABLE) 落ちた = true;
-      // ABSENT（404）は「そこにタイルが無い」。読めたことにも、落ちたことにもしない
+      else if (res.state === ABSENT) 無かった++;
+      else 読めない++;
     }
-    // 1 枚も読めず、しかも落ちたなら、こちらは何も言えない
-    if (!読めた && 落ちた)
-      return { ...base, ok: false, state: UNREACHABLE, value: null,
-        note: "この土地の区分を、いま読み込めませんでした" };
+    const 枚数 = { tiles: 読めた, absent: 無かった, unread: 読めない };
 
     // 見えている範囲＝点から 3×3 の外周までの最短。ここを超えたら「読んでいない」
     const タイルm = B.タイル幅m(lat, z);
@@ -528,14 +548,19 @@
     try { tbl = await table(); } catch { /* 対照表が無くても、距離と方角は言える */ }
 
     const r = B.境目(features, lon, lat, { 見えている範囲m, 名前: tbl?.codes ?? null });
+    // 境目が見つからなくても、読めなかったタイルに在りうる。1 枚でも在れば「無い」と言わない。
+    //   見つかったときは、そのまま返す（在ることは本当）。もっと近いものが在りうることは unread で分かる。
+    if (r.state !== "ok" && 読めない)
+      return { ...base, ok: false, state: UNREACHABLE, value: null,
+        note: "この土地の区分を、うまく読み込めませんでした", evidence: { zoom: z, ...枚数 } };
     if (r.state !== "ok")
       return { ...base, ok: false, state: ABSENT, value: null, why: r.state,
-        evidence: { zoom: z, tiles: 読めた } };
+        evidence: { zoom: z, ...枚数 } };
     return { ...base, ok: true, state: OK,
       value: tbl?.codes?.[r.toCode] ?? null,
       from: tbl?.codes?.[r.code] ?? null,
       m: r.m, deg: r.deg, 方角: r.方角, 点: r.点,
-      evidence: { zoom: z, tiles: 読めた, code: r.code, toCode: r.toCode } };
+      evidence: { zoom: z, ...枚数, code: r.code, toCode: r.toCode } };
   }
 
   async function landform(lon, lat) {
@@ -547,17 +572,19 @@
       note: "地形分類の対照表を読み込めませんでした" }; }
 
     // 詳細版（z16）→ 無ければ広域版（z13）。粗くなったことは fine で持ち回る
-    let hit = null, fine = true;
+    //   hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
+    let hit = null, fine = true, hasMap = false;
     for (const z of [LFC_FINE, LFC_COARSE]) {
       const r = await codeAt(LFC_NAT, lon, lat, z);
       if (r.state === UNREACHABLE)
         return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-          note: "地形分類を、いま読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
+          note: "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
+      if (r.state === OK) hasMap = true;
       if (r.state === OK && r.code && tbl.codes[r.code]) { hit = { ...r, z }; break; }
       fine = false;
     }
     if (!hit)
-      return { ...base, ok: false, state: ABSENT, value: null,
+      return { ...base, ok: false, state: ABSENT, value: null, hasMap,
         note: "この地点には地形分類のデータが無い" };
 
     const name = tbl.codes[hit.code];
@@ -641,7 +668,7 @@
     // 1枚でも読めなかったなら「無い」とは言えない。読めなかった、とだけ言う。
     if (unreachable)
       return { ...fact, ok: false, state: UNREACHABLE, value: null, evidence: {},
-        note: "標高データを、いま読み込めませんでした" };
+        note: "標高データを、うまく読み込めませんでした" };
     return { ...fact, ok: false, state: ABSENT, value: null, note: "この地点の標高データが無い" };
   }
 
@@ -716,12 +743,12 @@
       evidence: checked ? { checked } : {} };
     if (unread.length && !found.length)
       return { ...fact, ok: false, state: UNREACHABLE,
-        note: "空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません" };
+        note: KonjakuWords.写真({ 残る: 0, 読めず: null }).見出し };
     if (unread.length)
       return { ...fact, ok: true, state: "partial",
-        note: `${unread.length} 年代分は読み込めませんでした。ここに出ているのは、読めた ${checked} 年代のうちの結果です` };
+        note: KonjakuWords.写真の一部(unread.length, checked) };
     return { ...fact, ok: found.length > 0, state: OK,
-      note: found.length ? null : "この地点には過去の空中写真が残っていない" };
+      note: found.length ? null : KonjakuWords.写真({ 残る: 0, 読めず: 0 }).見出し };
   }
 
   // ---- 事実をまとめて取る ----
@@ -806,7 +833,7 @@
         text: `${p.value[0].label}年から見られる（${p.value.length}年代${
           p.state === "partial" ? "／一部は未読" : ""}）` });
     } else if (p.state === UNREACHABLE) {
-      out.push({ icon: "⚠", key: "photos", tone: "warn", text: "空中写真を読み込めませんでした" });
+      out.push({ icon: "⚠", key: "photos", tone: "warn", text: p.note });
     }
     return out;
   }
@@ -1072,7 +1099,7 @@
   }
 
   global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify, isWatery,
-    landform, landformTiles, border, meiji, swaleArea, swalePixel, elevation, photos, facts, narrate,
+    landform, landformTiles, border, meiji, swaleArea, swalePixel, swaleImage, elevation, photos, facts, narrate,
     swaleLegend,
     badges, suggestions,
     STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };

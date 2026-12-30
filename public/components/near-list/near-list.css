@@ -1,0 +1,38 @@
+/* 「近く」の行。色と段は theme.css から借りる。 */
+.near-list, .near-list *{box-sizing:border-box}
+.near-list{color:var(--ink); overflow-wrap:anywhere}
+.near-list p{margin:0 0 var(--gap-row)}
+.near-list__caveat, .near-list__cite{font-size:var(--text-xs); line-height:1.6; color:var(--ink-3)}
+.near-list__status{font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
+.near-list__items{margin:0 0 var(--gap-row); padding:0; list-style:none; display:grid; gap:var(--gap-row)}
+
+.near-list__row{
+  display:flex; flex-wrap:wrap; align-items:flex-start; gap:var(--gap-sub) var(--gap-row);
+  width:100%; min-height:var(--tap); margin:0; padding:var(--pad-sm);
+  border:1px solid var(--line); border-radius:.5rem;
+  background:var(--surface); color:inherit; font:inherit; text-align:start;
+}
+button.near-list__row{border-color:var(--line-strong); cursor:pointer}
+/* 選んでいる行は、色ではなく枠の太さと下線で見分ける。太くなった分を余白から引き、字を動かさない。 */
+.near-list__row[aria-pressed="true"]{
+  border-width:3px; border-color:var(--action); padding:calc(var(--pad-sm) - 2px);
+}
+.near-list__row[aria-pressed="true"] .near-list__name{text-decoration:underline}
+.near-list button:focus-visible{outline:3px solid var(--action); outline-offset:2px}
+
+/* 碑はひし形、境目は輪。地図の印と同じ形。 */
+.near-list__mark{flex:none; width:.75rem; height:.75rem; margin:.3rem .2rem 0; border:2px solid var(--ink-2)}
+.near-list__mark--monument{background:var(--ink-2); transform:rotate(45deg)}
+.near-list__mark--border{border-radius:50%}
+
+.near-list__body{flex:1 1 9rem; min-width:0; display:grid; gap:var(--gap-sub)}
+.near-list__kind{font-size:var(--text-xs2); color:var(--ink-3)}
+.near-list__name{font-weight:700; line-height:1.5}
+.near-list__note{font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
+.near-list__far{margin-left:auto; font-size:var(--text-sm); font-weight:700; font-variant-numeric:tabular-nums}
+
+.near-list__retry{
+  min-width:var(--tap); min-height:var(--tap); margin:0 0 var(--gap-row); padding:var(--pad-sm) var(--pad-md);
+  border:1px solid var(--line-strong); border-radius:.5rem;
+  background:var(--surface); color:var(--action); font:inherit; font-size:var(--text-sm); cursor:pointer;
+}

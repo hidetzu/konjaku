@@ -204,10 +204,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   head("SPEC の数が、配っている現物と合っているか");
   const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
   const 読む = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
-  const 碑 = await readdir(join(PUB, "data", "monument", "8"), { recursive: true });
-  let 碑の数 = 0;
-  for (const f of 碑.filter((x) => /^\d+\/\d+\.json$/.test(x)))
-    碑の数 += JSON.parse(await readFile(join(PUB, "data", "monument", "8", f), "utf8")).items.length;
+  const 碑の数 = (await 読む("monument/all.json")).id.length;
   const 地域 = (await 読む("area-record.json")).areas;
   const 数 = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
   const 年代 = /const ERAS = \[([\s\S]*?)\n\s*\];/.exec(src["verify.js"])?.[1] ?? "";

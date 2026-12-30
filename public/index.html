@@ -48,45 +48,48 @@
 <link rel="stylesheet" href="./top.css">
 <link rel="stylesheet" href="./tabs.css">
 
-<div id="app">
+<div id="app" data-tall="map" data-mode="map">
   <!-- 目には出さないが、読み上げと OGP の名乗りのために持つ。
        この画面は地図が主役で、見出しを置く場所が無い。
        β 版の /peel が同じ理由で同じ形を持っていた。
        OGP の見出しと同じ字であることは scripts/generate-ogp.mjs が突き合わせる。 -->
   <h1 class="sr-only">この土地は、昔なんだったのか？</h1>
-  <div id="map" role="application" aria-label="地図"></div>
+  <div id="map" role="application" aria-label="地図。押すと場所を選びます">
+    <!-- 「近く」の印を置く器。地図と同じ大きさ（near-mode.js）。 -->
+    <div class="nearby" id="nearby"></div>
+  </div>
   <!-- 名乗り。何のサイトかを、画面のどこにも書いていなかった。
        同じ問題を β 版が実測で踏んで、同じ形で解いている。 -->
-  <header class="brand">
-    <div class="brand__inner">
-      <a class="brand__name" href="./">
-        <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
-        <span class="brand__words"><span class="brand__title">今昔</span><span class="brand__tag">この土地は、昔なんだったのか？</span></span>
-      </a>
-      <details class="theme" id="theme" hidden>
-        <summary class="theme__btn" aria-label="色みを選ぶ">
-          <svg class="theme__icon" viewBox="0 0 24 24" width="20" height="20"
-               aria-hidden="true" focusable="false"></svg>
-        </summary>
-        <div class="theme__panel" role="group" aria-label="色み">
-          <button class="theme__item" type="button" data-v="auto" aria-pressed="true">端末に合わせる</button>
-          <button class="theme__item" type="button" data-v="light" aria-pressed="false">明るい</button>
-          <button class="theme__item" type="button" data-v="dark" aria-pressed="false">暗い</button>
-        </div>
-      </details>
-      <details class="menu">
-        <summary class="menu__btn" aria-label="メニュー">
-          <span class="menu__bars" aria-hidden="true"></span>
-        </summary>
-        <nav class="menu__panel" aria-label="サイトの案内">
-          <a class="menu__item" href="./about">このサイトについて</a>
-          <a class="menu__item" href="./privacy">プライバシーポリシー</a>
-          <a class="menu__item" href="./terms">利用規約</a>
-          <a class="menu__item" href="https://github.com/hidetzu/konjaku/issues/new?template=feedback.yml" target="_blank" rel="noopener">ご意見・不具合報告（GitHub で公開）</a>
-        </nav>
-      </details>
-    </div>
-  </header>
+<header class="brand">
+  <div class="brand__inner page">
+    <a class="brand__name" href="./">
+      <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
+      <span class="brand__words"><span class="brand__title">今昔</span><span class="brand__tag">この土地は、昔なんだったのか？</span></span>
+    </a>
+    <a class="brand__map" href="./" aria-current="page">地図</a>
+    <a class="star" id="star" href="./saved" aria-label="保存した場所">
+      <span id="starMark" aria-hidden="true">☆</span><span id="starCount" aria-hidden="true"></span><span class="star__word" aria-hidden="true">保存した場所</span>
+    </a>
+    <details class="menu">
+      <summary class="menu__btn" aria-label="メニュー">
+        <span class="menu__bars" aria-hidden="true"></span>
+      </summary>
+      <nav class="menu__panel" aria-label="サイトの案内">
+        <a class="menu__item" href="./about">このサイトについて</a>
+        <label class="menu__theme" id="theme" hidden>明るさ
+          <select class="menu__select" id="themeSelect">
+            <option value="auto">端末に合わせる</option>
+            <option value="light">明るい</option>
+            <option value="dark">暗い</option>
+          </select>
+        </label>
+        <a class="menu__item" href="./privacy">プライバシーポリシー</a>
+        <a class="menu__item" href="./terms">利用規約</a>
+        <a class="menu__item" href="mailto:contact@konjaku.hidetzu.work?subject=%E4%BB%8A%E6%98%94%E3%81%B8%E3%81%AE%E3%81%94%E6%84%8F%E8%A6%8B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E5%A0%B1%E5%91%8A&amp;body=%E8%A6%8B%E3%81%A6%E3%81%84%E3%81%9F%E5%A0%B4%E6%89%80%EF%BC%9A%0D%0A%0D%0A%E8%B5%B7%E3%81%8D%E3%81%9F%E3%81%93%E3%81%A8%EF%BC%9A%0D%0A">ご意見・不具合報告</a>
+      </nav>
+    </details>
+  </div>
+</header>
   <div class="column" id="bar">
     <form id="find" role="search">
       <input id="q" type="search" placeholder="住所・場所を検索"
@@ -97,12 +100,15 @@
     </button>
   </div>
   <ul class="column" id="hits" role="listbox" aria-label="検索の候補" hidden></ul>
+  <!-- 真ん中の印を、キーボードと読み上げから押す口（狭い幅だけ）。指とマウスは地図が受ける。
+       名前は top.js が入れる（その場所の出どころ）。 -->
+  <button class="pin" id="pin" type="button"></button>
 
 
   <!-- ⚠ **出典明示は、地理院タイルの利用の条件。**⚠ **隠さない・覆わない。**
        ⚠ **板と同じ積み上げに入れる。**⚠ 固定値で位置を決めると、
        ⚠ **板の高さが場所ごとに変わる（271〜325px）ので重なる。** -->
-  <div class="column" id="bottom">
+  <div class="column stack" id="bottom">
     <!-- 3 手。初めて開いた人が、説明を読まずに何をすればよいか分かるように置く。
          実測（2026-09-02・375x667・本番）: 最初の画面に押せるものが 14 個あり、
          色で塗られているのは 2 個（現在地と出典）だけだった。答えは出ているのに、
@@ -119,28 +125,33 @@
        class="steps__sep" aria-hidden="true"> → </span><span class="steps__i">② 昔を知る</span><span
        class="steps__sep" aria-hidden="true"> → </span><span class="steps__i">③ 写真で見くらべる</span></p>
 
+    <!-- 狭い幅で、地図の上に出す 1 行。出すのは 1 つだけ（順は top.js が決める）。 -->
+    <p class="say" id="say" hidden></p>
+    <!-- 狭い幅では、右に出典、左に「成り立ち」の色の意味が並ぶ（色の意味は top.js が板から移す）。 -->
+    <div class="corner" id="corner">
     <!-- 字は top.js が、いま見えている物に合わせて替える。押すと、何を使ったかと、一覧への道を出す。 -->
     <details class="attrib" id="attrib">
       <summary class="attrib__btn" id="attribText">出典 国土地理院</summary>
       <div class="attrib__panel">
         <p class="attrib__what" id="attribWhat"></p>
+        <p class="attrib__what" id="attribHeight" hidden>国土地理院の標高タイルを加工して作成</p>
         <a class="attrib__link" href="https://maps.gsi.go.jp/development/ichiran.html"
            target="_blank" rel="noopener">地理院タイル一覧</a>
       </div>
     </details>
+    <div class="height-key" id="heightKey"></div>
+    </div>
 
-  <section id="card" aria-live="polite">
+  <section class="panel" id="card" aria-live="polite">
     <p class="kick">
       <span class="kick__l"><i class="dot" aria-hidden="true"></i><span id="kickText">地図を動かすと、その場所を調べます</span></span>
       <button class="share" id="share" type="button" aria-label="この場所のリンクを送る" hidden>
         <span aria-hidden="true">⇱</span><span id="shareText">送る</span>
       </button>
-      <button class="save" id="save" type="button" aria-pressed="false" hidden>
-        <span aria-hidden="true" id="saveMark">☆</span><span id="saveText">保存</span>
-      </button>
+      <button class="panel__close" id="close" type="button" aria-label="説明を閉じる">×</button>
     </p>
     <!-- 現在地が取れなかったときの断り。名乗りの行には入らない。
-         名乗りは送る・保存と同じ行なので、器が 375px で 177px・320px で 131px しかなく、
+         名乗りは送ると同じ行なので、器が 375px で 177px・320px で 131px しかなく、
          そこへ断りを入れると切れる。実測（2026-09-02）: 断りは 33 字で 396px 要る。
          元の字（28 字）も、同じ理由で切れていた。
          こちらは自分の行を持つので、折り返して 2 行まで伸ばせる。 -->
@@ -148,13 +159,21 @@
 
     <!-- 答えの出典。見出しの上に小さく置く。2 つの資料が独立に同じことを言っているのが
          価値なのに、出典を名乗らないと繰り返しに読まれた（利用者役 5 名中 3 名）。 -->
+    <!-- 答え。狭い幅では、下の帯のすぐ上に、この段だけを出す。 -->
+    <div class="head">
     <p class="ans__src" id="glossSrc" hidden></p>
     <p class="ans" id="gloss">　</p>
     <p class="sub" id="sub"></p>
     <!-- 答えの限界。答えを読んだあとに置く。消さない。
          印は付けない。あの印は災害リスクに使っている。 -->
     <p class="note" id="glossNote" hidden></p>
-    <!-- この先で、土地が変わる。1 行だけ。深掘り画面と同じ判定を使う。
+    <!-- 「近く」の点線の断り。点線が見えているあいだは、いつも出ている（near-mode.js）。 -->
+    <p class="note" id="nearNote" hidden></p>
+    <!-- 狭い幅で、くわしい説明を上げ下げする口。答えの段ぜんたいに重ねるので、名前は答えの字を借りる。
+         広い幅は、説明がいつも出ている。 -->
+    <button class="head__open" id="tall" type="button" aria-labelledby="gloss" aria-expanded="false" aria-controls="card" hidden></button>
+    </div>
+    <!-- 土地の境目。1 行だけ。深掘り画面と同じ判定を使う。
          出せない土地では出さない（行ごと消す）。押せる導線は持たない。 -->
     <p class="edge" id="edge" hidden><span class="edge__t" id="edgeText"></span></p>
 
@@ -162,14 +181,26 @@
          初期画面に出すと、いちばん狭い幅で板が 38% から 44%、見える地図が 235 から 201px になる。 -->
     <ul id="legend" aria-label="この画面に映っている土地"></ul>
 
-    <!-- 散歩中は、答えと保存だけあれば足りる。写真・根拠は、押してから出す。
-         実測（2026-09-03・375x667）: 板が画面の 57%、見える地図は 130px しかなかった
-         （春日部。凡例が 2 段になる土地）。畳むと 32% / 292px に戻る。
-         ⚠ 答え・出典・2 行目・名乗り・保存は畳まない。それが「数秒で知る」ぶん。
-         ⚠ 広い幅は畳まない（圧迫していない）。CSS が狭い幅だけ畳む。
-         ⚠ 覚えない。場所が変わったら閉じる（前の場所の続きを開いたままにしない）。 -->
-    <details class="fold" id="fold">
-      <summary class="fold__sum">くわしく見る</summary>
+    <!-- 押した直後の 1 行。中身は top.js が入れる。押すまでは空で、場所を取らない。
+         読み上げに伝えるため、入れ物は初めから在る（hidden にすると、入れても言わないことがある）。 -->
+    <p class="did" id="did" role="status"></p>
+    <div class="act">
+    <div class="act__row">
+    <button class="save" id="save" type="button" aria-pressed="false" hidden>
+      <span aria-hidden="true" id="saveMark">☆</span><span>保存</span>
+    </button>
+    <!-- 同じ場所の読み物へ。1 回で行けるように、畳む器の外に置く。口はこの 1 つだけ。
+         行き先の場所は top.js が入れる。場所が決まるまでは出さない（場所の無い読み物が開いてしまう）。 -->
+    <a class="act__deep" id="deepLink" href="./deep" hidden>くわしく →</a>
+    </div>
+    <!-- 続き。狭い幅では「もう少し読む」を押すまで出さない（地図を広く見せる）。
+         答え・出典・2 行目・名乗り・保存は、ここに入れない。それが「数秒で知る」ぶん。
+         広い幅は、いつも出す。出し分けは CSS が決める。 -->
+    <div class="fold" id="fold">
+    <!-- 「成り立ち」の続き（狭い幅だけ）。国土地理院の文を、そのまま出す。 -->
+    <div class="story" id="story"></div>
+    <!-- 「近く」の一覧（狭い幅だけ）。 -->
+    <div class="near" id="nearList"></div>
     <!-- 空中写真の年代。押すと、その年代の写真が地図になる。
          チップの直上に「これは何か」を置く。置かないと、押す前に
          「いつ変わったか」と読まれる（利用者役 5 名中 3 名）。 -->
@@ -196,7 +227,7 @@
           <dt class="why__k">空中写真</dt><dd class="why__v" id="photo"></dd>
         </div>
         <div class="why__row" id="areaRow" hidden>
-          <dt class="why__k">この周辺</dt>
+          <dt class="why__k">地域の記録</dt>
           <dd class="why__v">
             <span class="why__note" id="areaNote"></span>
             <span class="why__body" id="area"></span>
@@ -204,14 +235,15 @@
           </dd>
         </div>
       </dl>
-      <!-- 帰宅後に読む画面へ。散歩中は押されない前提だが、押せる形にはしておく。 -->
-      <a class="why__more" id="deepLink" href="./deep">この場所をもっと深く読む →</a>
     </details>
     <button id="more" type="button" hidden></button>
-    </details>
+    </div>
+    </div>
   </section>
 
   </div>
+  <!-- 狭い幅の読み上げ。板ごと読むと、高さや見かたを替えるたびに全部読まれる。 -->
+  <p class="sr-only" id="voice" role="status"></p>
 
 
 
@@ -225,25 +257,42 @@
   </section>
 </div>
 
-<!-- 下の帯。主な行き先は 2 つだけ（地図と保存した場所）。
-     深掘りは場所を選んでから決まるので、ここには置けない（行き先が定まらない）。
-     案内（このサイトについて・プライバシー・利用規約）は名乗りのメニューが持つ。 -->
-<nav class="tabs" aria-label="主な行き先">
+<!-- 下の帯（狭い幅だけ）。同じ場所の、見かたを替える。保存した場所への口は、右上の ★ が持つ。
+     その場所に無いと分かった見かたは外す（mode-bar.js）。 -->
+<div class="tabs" id="modes" role="group" aria-label="地図の見かた">
   <div class="tabs__inner">
-  <a class="tabs__item" href="./" aria-current="page">
-    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-      <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/>
+  <button class="tabs__item" type="button" data-mode="map" aria-pressed="true">
+    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+      <path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/>
     </svg>
     <span>地図</span>
-  </a>
-  <a class="tabs__item" href="./saved">
-    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-      <path d="m12 17.3-5.8 3.3 1.5-6.6L2.6 9.5l6.7-.6L12 2.7l2.7 6.2 6.7.6-5.1 4.5 1.5 6.6z"/>
+  </button>
+  <button class="tabs__item" type="button" data-mode="land" aria-pressed="false">
+    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <path d="M3 7c3-2.5 6 2.5 9 0s6 2.5 9 0M3 12.5c3-2.5 6 2.5 9 0s6 2.5 9 0M3 18c3-2.5 6 2.5 9 0s6 2.5 9 0"/>
     </svg>
-    <span>保存した場所</span>
-  </a>
+    <span>成り立ち</span>
+  </button>
+  <button class="tabs__item" type="button" data-mode="meiji" aria-pressed="false">
+    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 8a8.5 8.5 0 1 1-.5 6"/><path d="M4 3.5V8h4.5M12 7.5V12l3 2"/>
+    </svg>
+    <span>明治期</span>
+  </button>
+  <button class="tabs__item" type="button" data-mode="photo" aria-pressed="false">
+    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+      <path d="M3 7.5h4.5L9 5h6l1.5 2.5H21V19H3z"/><circle cx="12" cy="13" r="3.5"/>
+    </svg>
+    <span>写真</span>
+  </button>
+  <button class="tabs__item" type="button" data-mode="near" aria-pressed="false">
+    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+      <path d="M8 3.5 12.5 8 8 12.5 3.5 8z"/><circle cx="16.5" cy="16.5" r="4"/>
+    </svg>
+    <span>近く</span>
+  </button>
   </div>
-</nav>
+</div>
 
 <!-- 地図の目次を早く読み始めるため、先に置く -->
 <script src="./vendor/vtread.js"></script>
@@ -260,11 +309,15 @@
 <script src="./verify.js"></script>
 <script src="./border.js"></script>
 <script src="./land.js"></script>
+<script src="./modes.js"></script>
+<script src="./near-late.js"></script>
 <!-- places.js は、読み込んだ時点で gsi-address-search.js の TIMEOUT_MS を読む。
      先に置くと undefined になり、ページのスクリプトが丸ごと止まる。順を変えない。 -->
 <script src="./gsi-address-search.js"></script>
 <script src="./places.js"></script>
 <script src="./measure.js"></script>
 <script src="./measure-send.js"></script>
+<script src="./mode-bar.js"></script>
+<script src="./star.js"></script>
 <script src="./top.js"></script>
 <script src="./menu.js"></script>

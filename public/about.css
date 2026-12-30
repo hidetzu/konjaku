@@ -2,10 +2,9 @@
    色・44px・余白の段は theme.css / brand.css から借りる。ここで持ち直さない。 */
 /* 上余白は、名乗りの帯のぶんだけ。読み物としての余白は、入口のあとに取る
    （実測 2026-09-02: 1.5rem あると、地図へ行く道が最初の画面から 24px 出た）。 */
-.about{max-width:38rem; margin:0 auto;
-  padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row)) var(--pad-md) 6rem}
+.about{padding-block:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row)) 6rem}
 @media (min-width:700px){
-  .about{padding:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) var(--pad-md) 8rem}
+  .about{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) 8rem}
 }
 
 .about__h{margin:0 0 var(--gap-block); font-size:1.375rem; color:var(--ink)}
@@ -50,126 +49,109 @@
 }
 
 /* 地図へ行く道。この画面で、いちばん強く塗るのはここ。 */
-/* 上（入口）と下（出口）は、同じ「地図へ行く」ボタン。同じ大きさにする。
-   前は下だけ inline-flex・44px・15px で、上は 52px・16px だった。
-   同じことをする 2 つが違う大きさだと、下のほうが弱い選択肢に見える。 */
-.entry__cta,
-.about__goLink{
+.entry__cta{
   display:flex; align-items:center; justify-content:center;
   min-height:3.25rem;
   background:var(--action); color:var(--action-ink);
   border-radius:.75rem; font-size:var(--text-body); font-weight:700; text-decoration:none;
 }
 .entry__cta{margin:var(--gap-row) 0 0}
-.entry__cta:hover,
-.about__goLink:hover{opacity:.9}
-.entry__cta:focus-visible,
-.about__goLink:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.entry__cta:hover{opacity:.9}
+.entry__cta:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+
+/* 出典の断りは、絵のすぐ下。狭い幅だけは、地図へ行く道を最初の画面に残すため、道を先に出す。 */
+.entry__cta + .about__p{margin-top:var(--gap-block)}
+@media (max-width:699.98px){
+  .entry{display:flex; flex-direction:column}
+  .entry > .about__figSrc{order:1}
+  .entry > .about__p{order:2}
+}
 
 .about__sec{margin:0 0 var(--gap-block);
   padding-top:var(--gap-block); border-top:1px solid var(--line)}
 .about__h2{margin:0 0 var(--gap-row); font-size:var(--text-body); color:var(--ink)}
 .about__p{margin:0 0 var(--gap-row); font-size:var(--text-sm); line-height:1.8; color:var(--ink-2)}
 .about__p:last-child{margin-bottom:0}
+/* アドレスは切れ目が無い。大きい字でも、はみ出さずに折る。 */
+.about__p a,.about__v a{overflow-wrap:anywhere}
+/* 問いの見出しと、太字の答え（privacy）。見出しだけを拾い読みしても、答えまで目が届くようにする。 */
+.about__h2--ask{font-size:1.1875rem; line-height:1.5}
+.about__p b,.about__ul b{color:var(--ink)}
+.about__ul + .about__p{margin-top:var(--gap-row)}
 
 /* 「なぜそう言える？」と同じ並び方にする。左に問い、右に答え。 */
 .about__rows{margin:0; padding:0}
-.about__row{display:flex; gap:var(--gap-row);
+.about__row{display:flex; flex-wrap:wrap; gap:0 var(--gap-row);
   padding:var(--pad-sm) 0; border-bottom:1px solid var(--line)}
 .about__row:last-child{border-bottom:0}
 /* 見出し列。6.5rem では「③ 写真で見くらべる」「どこまで細かい話か」が
-   375px で 2 行に折り返した（2026-09-02）。字が長い見出しを足したので広げる。 */
+   375px で 2 行に折り返した（2026-09-02）。字が長い見出しを足したので広げる。
+   答えの列に 13rem 取れないとき（狭い幅、大きい字）は、答えを見出しの下に落とす。 */
 .about__k{flex:0 0 7.5rem; margin:0; font-size:var(--text-xs); color:var(--ink-3); line-height:1.8}
-.about__v{flex:1 1 auto; margin:0; font-size:var(--text-sm); color:var(--ink-2); line-height:1.8}
-@media (max-width:23rem){
-  .about__row{flex-direction:column; gap:0}
-  .about__k{flex:none}
-}
+.about__v{flex:1 1 13rem; min-width:0; margin:0; font-size:var(--text-sm); color:var(--ink-2); line-height:1.8}
 
-/* 節の印。その節が何の話かを表す（飾りではない）。
-   見出しや項目名の行の中に置くので、縦は 1px も増えない。字が主で、印は添え。
-   印だけで意味が伝わる形にしない。字は必ず隣にある。読み上げからは外す。
-   /deep と同じ形（viewBox 0 0 16 16・stroke-width 1.3・--ink-3）。
-   ⚠ フォントに頼らない。☾ が環境によって豆腐になった（2026-09-02）。 */
-.about__icon{flex:none; color:var(--ink-3)}
-
-/* 使い方 ── 3 手。1 手ずつ箱にする。
-   箱の枠は --line（区切り）。押せるものではないので --line-strong は使わない。 */
-.steps{margin:var(--gap-row) 0 0; padding:0; list-style:none; display:grid; gap:var(--gap-row)}
-.steps__i{
-  display:flex; gap:var(--gap-row); padding:var(--pad-md);
-  border:1px solid var(--line); border-radius:.625rem; background:var(--surface);
+/* できること ── 3 つ。番号は丸の中に置く。 */
+.steps{margin:0; padding:0; list-style:none; counter-reset:steps; display:grid; gap:var(--pad-md)}
+.steps__i{display:flex; gap:var(--pad-sm); counter-increment:steps}
+.steps__i::before{
+  content:counter(steps); flex:none; width:1.5rem; height:1.5rem; border-radius:50%;
+  display:grid; place-items:center; background:var(--ink); color:var(--surface);
+  font-size:var(--text-xs); font-weight:700;
 }
 .steps__b{min-width:0}
-.steps__k{margin:0; font-size:var(--text-xs); font-weight:700; color:var(--ink)}
-.steps__v{margin:var(--gap-sub) 0 0; font-size:var(--text-sm2); line-height:1.75; color:var(--ink-2)}
+.steps__k{margin:0; font-size:var(--text-sm); line-height:1.5rem; font-weight:700; color:var(--ink)}
+.steps__v{margin:var(--gap-sub) 0 0; font-size:var(--text-sm); line-height:1.8; color:var(--ink-2)}
 
-/* 何を読んでいるか ── 4 つの資料。1 列に積む。
-   2 列も測ったが、375px で 1 枚 160px になり、説明が 5 行に折り返した（2026-09-03）。
-   140px 短くなるが、読みにくくなる。1 列にした。 */
-.cards{margin:var(--gap-row) 0 0; padding:0; list-style:none; display:grid; gap:var(--gap-row)}
-.cards__i{
-  padding:var(--pad-md);
-  border:1px solid var(--line); border-radius:.625rem; background:var(--surface);
+/* 押すと開く所。並ぶ行は、線 1 本で区切る。右の ＋ と − で、開くことが分かる。 */
+.fold,.fold__s--go,.about__mail{border-top:1px solid var(--line)}
+.fold__s{
+  display:flex; align-items:center; justify-content:space-between; gap:var(--gap-row);
+  box-sizing:border-box; min-height:var(--tap); padding:var(--gap-row) 0; cursor:pointer; list-style:none;
+  font-size:var(--text-sm); font-weight:700; color:var(--ink); text-decoration:none;
 }
-.cards__k{
-  display:flex; align-items:center; gap:var(--gap-row); margin:0;
-  font-size:var(--text-xs); font-weight:700; color:var(--ink);
-}
-.cards__v{margin:var(--gap-sub) 0 0; font-size:var(--text-sm2); line-height:1.75; color:var(--ink-2)}
+.fold__s::-webkit-details-marker{display:none}
+summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
+.fold[open] > summary.fold__s::after{content:"\2212"}
+.fold__s:hover{color:var(--action)}
+.fold__s:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.fold[open]{padding-bottom:var(--pad-md)}
+.fold__s--link{color:var(--action)}
+.about__mail{padding-top:var(--pad-sm)}
+.about__mailK{margin:0; font-size:var(--text-sm); font-weight:700; color:var(--ink)}
+/* 畳む節は、行の線が節の線を兼ねる。 */
+.about__sec:has(> .fold:first-child){margin:0; padding:0; border:0}
 
-/* 言えないこと ── 断りの束。左に色の線を引く。
-   ⚠ 画面の ⚠ は災害リスク専用なので使わない。
-   線と、丸に ! の印で示す。4 つとも同じ印にする（同じ種類の断りだから）。
-   色は --evidence（根拠の帯と同じ）。危険の色ではない。 */
-.notes{margin:var(--gap-row) 0 0; padding:0; list-style:none; display:grid; gap:var(--gap-row)}
-.notes__i{
-  display:flex; gap:var(--gap-row);
-  padding:var(--pad-md) var(--pad-md) var(--pad-md) var(--pad-sm);
-  border-left:3px solid var(--evidence); border-radius:0 .5rem .5rem 0;
-  background:var(--surface);
+/* 目次（利用規約）。狭い幅では、押すと開く。 */
+.toc__l{margin:0; padding:0; list-style:none}
+.toc__a{
+  display:flex; align-items:center; min-height:var(--tap); padding:var(--gap-sub) 0;
+  font-size:var(--text-sm); line-height:1.6; color:var(--action); text-decoration:none;
 }
-.notes__b{min-width:0}
-.notes__k{margin:0; font-size:var(--text-xs); font-weight:700; color:var(--ink)}
-.notes__v{margin:var(--gap-sub) 0 0; font-size:var(--text-sm2); line-height:1.75; color:var(--ink-2)}
-
-/* 送るものと、預けるもの ── どこからどこへ行くかの図。
-   字は下の本文が持つ。ここは道筋だけを見せる。だから読み上げからは外す。 */
-.flow{
-  display:flex; align-items:center; justify-content:center; gap:var(--gap-row);
-  margin:var(--gap-row) 0 0; padding:var(--pad-md);
-  border:1px solid var(--line); border-radius:.625rem; background:var(--surface);
+.toc__a:hover{text-decoration:underline}
+.toc__a:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
+.toc{margin:0 0 var(--gap-block)}
+/* 広い幅。目次を左に出したままにする。帯の左端は目次、右端は本文とそろう。
+   --page は 目次 13rem ＋ 間 2rem ＋ 本文 38rem。切り替わる幅は fold.js と同じ数。 */
+@media (min-width:68rem){
+  body:has(.about--toc){--page:53rem}
+  .about--toc{position:relative; padding-left:calc(var(--page-pad) + 15rem)}
+  .toc{position:fixed; top:calc(2.75rem + 2.5rem); left:calc(50% - var(--page) / 2); width:13rem; margin:0;
+    max-height:calc(100vh - 6rem); overflow:auto}
+  .toc .fold,.about--toc .fold{border:0}
+  .about--toc summary.fold__s{pointer-events:none; min-height:0; padding:0}
+  .about--toc .fold[open] > summary.fold__s::after{content:none}
+  .toc + .about__p,.toc + .about__lead{margin-top:var(--gap-block)}
+  .toc .fold__s{font-size:var(--text-xs); color:var(--ink-2); padding-bottom:var(--gap-row)}
+  .toc__a{padding-left:var(--pad-sm); border-left:2px solid var(--line); font-size:var(--text-xs); color:var(--ink-2)}
 }
-.flow__n{
-  display:flex; flex-direction:column; align-items:center; gap:var(--gap-sub);
-  min-width:0; font-size:var(--text-xs2); line-height:1.5; color:var(--ink-2); text-align:center;
-}
-.flow__a{display:flex; color:var(--ink-3)}
-
-/* 冒頭の要約。読み物の先頭で、要点だけを先に渡す（privacy）。
-   本文より大きくしない。ここは目次ではなく、これだけ読んでも足りる形にする。
-   点は付けない（並びは 4 つで、順番に意味が無い）。
-   見出しは付けない。番号つきの節の見出しと同じ字になり、上から下まで 2 回読ませていた
-   （2026-09-03。Owner 指摘）。ここは答えを 1 文で置く場所。 */
-.about__sum{margin:0 0 var(--gap-block); padding:0; list-style:none}
-.about__sumItem{
-  margin:0 0 var(--gap-row); padding-top:var(--gap-row);
-  border-top:1px solid var(--line);
-  font-size:var(--text-sm); line-height:1.8; color:var(--ink-2);
-}
-.about__sumItem:last-child{margin-bottom:0}
 
 /* 添え書き。言えないことは、ここで理由と一緒に書く。 */
-.about__note{margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.8; color:var(--ink-3)}
-.about__note a{color:var(--action)}
-
-/* 読み終えた人の出口。この画面で唯一、色で塗る。
-   読み物なので、押すものが 1 つしか無いことが分かる形にする。
-   ⚠ --action の上に載る字は --action-ink（地に対して測っても意味がない）。 */
-.about__go{margin:var(--gap-block) 0 0}
-/* .about__goLink の見た目は、上の .entry__cta と 1 か所で持つ。 */
+.about__note,.about__figSrc{margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.8; color:var(--ink-3)}
+.about__note a,.about__figSrc a{color:var(--action)}
 
 .about__ver{margin:var(--gap-block) 0 0; font-size:var(--text-xs); color:var(--ink-3)}
+/* 題のすぐ下に置く日付は、次の文とのあいだも空ける。 */
+.about__h + .about__ver{margin-bottom:var(--gap-block)}
 
 /* 条文の並び。番号は意味を持つ（第2条の 3 は「第2条3」として引かれる）ので消さない。 */
 .about__ol, .about__ul{margin:0; padding-left:1.5rem}

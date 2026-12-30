@@ -1,11 +1,12 @@
 // 保存した場所の一覧（/saved）。
 //
-// ここでやること: 控えを読む → 並べる → 1 件を選んだら深掘りへ渡す
+// ここでやること: 控えを読む → 並べる → 1 件を選んだら渡す（広い幅は深掘り、狭い幅は地図のその場所）
 //   別の端末へ手渡す（2026-09-01 にここへ移した。前は地図の画面の板にあった）
 // ここでやらないこと:
 //   保存する・消す（地図の画面が持つ）。控えには書かない
 //   同じ場所かの判定・混ぜ方（saved.js が持つ）
 //   何日前かの言葉（when.js が持つ）
+//   狭い幅で板を重ねる動き（saved-phone.js が持つ）
 //
 // ファイル名が saved-page.js なのは、saved.js が控えの置き場として先にあるから。
 //   同じ名前にすると、どちらを読んでいるか分からなくなる。
@@ -29,18 +30,22 @@
     return S.load(store);
   };
 
-  // 深掘りの行き先。座標の桁は place-arg.js の 1 か所が持つ。
+  const 狭い幅 = globalThis.KonjakuSavedPhone;
+
+  // 1 件の行き先。狭い幅は地図のその場所、広い幅は深掘り。座標の桁は place-arg.js の 1 か所が持つ。
   //   placeQuery は ?q=&ll=… を返す。町名は q に入れず、空の q は落とす
   //   （トップの deepLink と同じ形。/deep は q を使わない）。
-  const 深掘りへ = (r) => {
+  //   見方や年代は足さない（URL は配信元へ届く。増やさない）。
+  const 行き先 = (r) => {
     const q = KonjakuPlaceArg.placeQuery({ lat: r.lat, lon: r.lon });
-    return "./deep" + (q ? q.replace(/^\?q=&/, "?") : "");
+    return (狭い幅.狭い() ? "./" : "./deep") + (q ? q.replace(/^\?q=&/, "?") : "");
   };
 
   // 地図へ戻る道。深掘りと同じ形（back.js の 1 か所）。
   //   一覧はどの場所の一覧でもないので、行き先は地図そのもの。
   //   同じサイトから来ていれば「← ひとつ前へ」になり、いた場所の地図へ帰れる。
-  KonjakuBack.wire($("back"), "./", "地図で調べる");
+  KonjakuBack.wire($("back"), "./", "地図へ");
+  const 戻る道 = () => $(狭い幅.狭い() ? "phoneBack" : "back");
 
   const items = $("listItems");
   let list = [];   // いま並べている控え。正本は置き場にある（ほかのタブも書く）
@@ -57,9 +62,9 @@
       said.hidden = false;
       said.textContent = 足した
         ? `${足した} 件を足しました。`
-          + (重なった ? `${重なった} 件は、すでにこの端末にありました。` : "")
+          + (重なった ? `${重なった} 件は、もう保存してありました。` : "")
         : 重なった
-          ? `${重なった} 件とも、すでにこの端末にありました。`
+          ? `${重なった} 件とも、もう保存してありました。`
           : "足すものがありませんでした。";
       // 読み込み直しで、また同じことを言わないように落とす。
       const u = new URL(location.href);
@@ -75,15 +80,15 @@
   //   変わっていない行には触らない。作り直すと、読んでいる所とフォーカスが飛ぶ。
   const 空の字 = { h: document.querySelector(".list__emptyH"), p: document.querySelector(".list__emptyP") };
   空の字.無い = [空の字.h.textContent, 空の字.p.textContent];
-  空の字.読めない = ["保存した場所を読み出せません",
-    "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。"
-    + "地図で保存しても、ここには並びません。"];
+  //   置き場そのものが使えないときだけ、理由を添える。控えが壊れているのは、設定のせいではない。
+  空の字.読めない = [KonjakuAnswer.SAVE.読めない, store ? ""
+    : KonjakuAnswer.SAVE.覚えておけない];
 
   const 行の中身 = (r) => {
     // 外から来た字は、組み立てる前に 1 か所で通す。
     //   条件の中で生の値に触ると、出しているのか確かめているのかが読めない。
     //   区分が無い行もあるので、空を落としてから 1 本の字にする。
-    const 名 = esc(r.name ?? "地図から選んだ場所");
+    const 名 = esc(r.name ?? KonjakuAnswer.WHERE.map);
     const 添え = esc([KonjakuWhen.text(r.at), r.value].filter(Boolean).join("　"));
     // 保存したときの明治期の区分。控えていない行は出さない（字は answer.js が持つ）。
     //   区分名は 1 かたまりで折る（狭い幅で「河川・湖沼・／海面」と割らない）。
@@ -93,7 +98,7 @@
       + (昔 ? `<span class="list__past">${esc(昔.名乗り)}`
           + `<span class="list__past-v">${esc(昔.区分)}</span></span>` : "")
       + `<span class="list__meta">${添え}</span>`
-      + `</span><span class="list__go" aria-hidden="true">深く読む →</span>`;
+      + `</span><span class="list__go" aria-hidden="true">${狭い幅.狭い() ? "地図で見る" : "くわしく"} →</span>`;
   };
 
   // 行そのものが 1 つの押し先。行の中に別の押し先を置かない。
@@ -102,7 +107,7 @@
   function 行をそろえる() {
     const 残り = [...行たち];
     const 次 = list.map((r) => {
-      const href = 深掘りへ(r), 字 = 行の中身(r);
+      const href = 行き先(r), 字 = 行の中身(r);
       const i = 残り.findIndex((x) => x.href === href);
       let 行 = i < 0 ? null : 残り.splice(i, 1)[0];
       if (!行) {
@@ -126,8 +131,9 @@
     const 焦点 = document.activeElement;
     const 焦点の行 = 前.findIndex((x) => x.a === 焦点);
     // 画面のいちばん上に見えているもの。並べ直しても残るものから選ぶ
-    const 残る = new Set(r.list.map(深掘りへ));
-    const 目印 = scrollY > 0 && codeEl.hidden
+    const 残る = new Set(r.list.map(行き先));
+    //   右に読み物が出ているときは、巻いているのは読み物なので、動かさない（read-wide.js）
+    const 目印 = scrollY > 0 && codeEl.hidden && !document.body.classList.contains("is-reading")
       ? [...前.filter((x) => 残る.has(x.href)).map((x) => x.li), crossDev]
         .find((el) => el.getBoundingClientRect().bottom > 0) : null;
     const 前の位置 = 目印?.getBoundingClientRect().top;
@@ -140,20 +146,24 @@
     // 1 件も無いうちは出さない（渡すものが無い）。出ている板も閉じる。
     crossDev.hidden = !在る;
     $("crossDevNote").hidden = !在る;
-    if (!在る) codeEl.hidden = true;
+    if (!在る) { codeEl.hidden = true; 狭い幅.板を合わせる(); }
     // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
     //   読めなかったときは、別のことを言う（「無い」と言わない）。
     $("listEmpty").hidden = 在る;
+    // 置けない・控えが壊れているときは、受け取っても残らないので、受け取り口へ誘わない
+    $("takeLink").hidden = !r.書ける;
     [空の字.h.textContent, 空の字.p.textContent] = r.ok ? 空の字.無い : 空の字.読めない;
+    空の字.p.hidden = !空の字.p.textContent;
 
     // 見ている位置を保つ。上に行が増えたり減ったりしたぶんだけ、巻き直す。
     if (目印 && !目印.hidden) scrollBy(0, 目印.getBoundingClientRect().top - 前の位置);
     // 選んでいたものが消えたら、近くの行へ移す。1 件も無ければ、地図へ戻る道へ。
     if (焦点 && 焦点 !== document.body && (!焦点.isConnected || 焦点.closest("[hidden]")))
-      (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? $("back")).focus({ preventScroll: true });
+      (行たち[Math.min(Math.max(焦点の行, 0), 行たち.length - 1)]?.a ?? 戻る道()).focus({ preventScroll: true });
     return r.ok;
   }
   合わせる();
+  狭い幅.幅が変わったら(合わせる);   // 行き先と字が幅で違う
 
   // ---- 別の端末へ手渡す ----
   //
@@ -204,7 +214,7 @@
 
   // ---- 合言葉（引換券）----
   //
-  // スマホが出して、PC で打つ（docs/adr/0072）。本人確認ではない。荷物の引換券。
+  // 渡す側の端末が出して、受け取る側で打つ。本人確認ではない。荷物の引換券。
   //   預けるのは saved.js が詰めた 1 本の字。サーバは中を読まない（docs/sync-api.md）。
   //
   // 残り時間の文は、サーバが返す ttl_sec から作る。ここに分数を直書きしない。
@@ -221,6 +231,7 @@
     codeNote.textContent = note ?? "";
     codeAlt.open = !!リンクを開く;
     codeEl.hidden = false;
+    狭い幅.板を合わせる();
     // 板へ移す。ボタンに残すと、読み上げでは板が出たことが分からない。閉じるとボタンへ戻る
     codeEl.focus({ preventScroll: true });
   }
@@ -240,7 +251,7 @@
       if (res.ok) 結果 = await res.json();
       else 結果 = { だめ: res.status };
     } catch { 結果 = { だめ: "通信" }; }
-    crossDevText.textContent = "PC やタブレットでも見る";
+    crossDevText.textContent = "別の端末に共有";
     if (!list.length) return;   // 待つあいだに 1 件も無くなった
 
     if (結果?.code) {
@@ -249,7 +260,7 @@
         url: `${location.host}/take`,
         word: 結果.code,
         note: `${分で言う(結果.ttl_sec ?? 300)}で使えなくなります。`
-          + "そのあとは、もう一度押すと新しく出ます。",
+          + "もう一度押すと、新しく出ます。",
         リンクを開く: false,
       });
       return;
@@ -259,16 +270,15 @@
     //   ⚠ 「取得できませんでした」と書かない。利用者の回線の話に読める。
     板を出す({
       url: null, word: null,
-      note: 結果?.だめ === "通信"
-        ? "いまは合言葉を出せませんでした。下のリンクなら、通信が戻らなくても渡せます。"
-        : "いまは合言葉を出せませんでした。下のリンクで渡せます。"
-          + "この端末に保存した場所は、そのままです。",
+      note: "合言葉を出せませんでした。下のリンクで渡せます。"
+        + (結果?.だめ === "通信" ? "" : KonjakuAnswer.SAVE.そのまま),
       リンクを開く: true,
     });
   });
 
   $("codeClose").addEventListener("click", () => {
     codeEl.hidden = true;
+    狭い幅.板を合わせる();
     crossDev.focus();
   });
 
@@ -300,8 +310,8 @@
       catch (e) { if (e?.name === "AbortError") return; }
     }
     // 共有シートが無い端末（PC の多く）。ここは写すしかない。
-    try { await navigator.clipboard.writeText(url); 言う("リンクを写しました"); }
-    catch { 言う("この端末では写せません"); }
+    try { await navigator.clipboard.writeText(url); 言う(KonjakuAnswer.COPY.した); }
+    catch { 言う(KonjakuAnswer.COPY.だめ); }
   });
 
   // 写す口。⚠ URL だけを写す。題も説明も付けない。
@@ -316,8 +326,8 @@
       copyTimer = setTimeout(() => { handCopyText.textContent = "リンクだけを写す"; }, 2600);
     };
     if (url.length > 渡せる長さ) { 言う("件数が多くて渡せません"); return; }
-    try { await navigator.clipboard.writeText(url); 言う("写しました"); }
-    catch { 言う("この端末では写せません"); }
+    try { await navigator.clipboard.writeText(url); 言う(KonjakuAnswer.COPY.した); }
+    catch { 言う(KonjakuAnswer.COPY.だめ); }
   });
 
   // 受け取るのは /take だけ（2026-08-30。Owner 判断）。
