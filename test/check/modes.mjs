@@ -99,6 +99,10 @@ const 写真 = {
   const 出せる = M.見分ける({ photos: v }).photo.eras;
   if (出せる.map((e) => e.id).join() !== "e0,e2,e4,e5,e6" || 出せる[0] !== v.eras[0]) 欠け.push(`年代の並びが変わった: ${出せる.map((e) => e.id)}`);
   if (JSON.stringify(v) !== 前) 欠け.push("渡した結果を書き換えている");
+  // 場所を替えても同じ年代。無ければ、残る中でいちばん古いもの
+  const 選 = (前, 列 = 出せる) => M.年代を選ぶ(列, 前)?.id ?? null;
+  const 選んだ = [選("e4"), 選("e1"), 選(null), 選("e4", [])].join();
+  if (選んだ !== "e4,e0,e0,") 欠け.push(`出す年代の選び方が違う: ${選んだ}`);
   // 状態の字は verify.js と同じもの
   if (!VERIFY.includes(`const OK = "${M.OK}", ABSENT = "${M.ABSENT}", UNREACHABLE = "${M.UNREACHABLE}";`))
     欠け.push("状態の字が verify.js と違う");
