@@ -29,8 +29,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { ROOT, ok, bad, warn, head, tally, makeReport, dropComment, dropCommentOrHash,
-         seen, torn, LINE_COMMENT, HEAD_COMMENT, walkFiles } from "./check/lib.mjs";
-import { TELEMETRY_DIR_NAME } from "../.claude/telemetry-dir.mjs";
+         seen, torn, LINE_COMMENT, HEAD_COMMENT, walkFiles, TELEMETRY_DIR_NAME } from "./check/lib.mjs";
 
 // ⚠ **出した節の一覧**（2026-08-24。hidetzu/konjaku#232）。
 //   ⚠ **順番はここで決める。**⚠ **`readdir` の順に任せない**
@@ -41,7 +40,7 @@ import { TELEMETRY_DIR_NAME } from "../.claude/telemetry-dir.mjs";
 //   ⚠ **落としたのは、⚠ β 版の画面・データにしか当たらないもの**:
 //     style / color / motion / land / place / era / words / roles / vocab / data / answer / privacy
 //   ⚠ **どの保護が代わりを持たないかは ADR 0080 に書いた。**⚠ **黙って消さない。**
-const PARTS = ["links.mjs", "credit.mjs", "claim.mjs", "syntax.mjs", "guard.mjs", "eval.mjs", "safety.mjs", "deliver.mjs", "docs.mjs", "imports.mjs", "next.mjs", "saved.mjs", "handoff-server.mjs", "roles.mjs"];
+const PARTS = ["links.mjs", "credit.mjs", "claim.mjs", "syntax.mjs", "guard.mjs", "safety.mjs", "deliver.mjs", "docs.mjs", "imports.mjs", "next.mjs", "saved.mjs", "handoff-server.mjs", "roles.mjs"];
 
 
 
@@ -282,7 +281,7 @@ head("0. 数え方そのもの");
     const D = (name) => ({ name, isDirectory: () => true });
     const F = (name) => ({ name, isDirectory: () => false });
     // ⚠ **飛ばす名前を、⚠ ここから借りない**（⚠ `WALK_SKIP` を空にしたら、⚠ 木からも消えて素通りする）。
-    //   ⚠ **`worktrees` は字で書く。**⚠ **計測だけは持ち主から借りる**（⚠ 字は 1 か所。`telemetry-dir.mjs`）。
+    //   ⚠ **`worktrees` は字で書く。**⚠ **手元の記録だけは持ち主から借りる**（⚠ 字は 1 か所。`lib.mjs`）。
     // ⚠ **起点の字も組み立てる**（⚠ **下の見張りが、⚠ この行を「自前で歩いている」と読むので**）
     const C = ".clau" + "de";
     const tree = {
@@ -315,7 +314,7 @@ head("0. 数え方そのもの");
   //     ⚠ **どちらか片方だと、⚠ もう片方の道で入ってくる。**
   //
   // ⚠ **`.gitignore` を読むだけにしない。**⚠ **git が実際にどう扱っているかも見る**
-  //   （⚠ `guard.mjs` の計測の検査と同じ流儀）。
+  //   （⚠ `guard.mjs` の、手元の記録の検査と同じ流儀）。
   {
     const WT = ".claude/worktrees/";
     const fails = [];
