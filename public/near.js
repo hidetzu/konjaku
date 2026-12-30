@@ -4,7 +4,7 @@
 //   在るものが無く、どちらかを読めなければ「読めない」。
 //   「無い」と言うのは、両方とも無いと確かめたときだけ。
 //
-// ここで計算し直さない。碑は monument.js の nearby、境目は verify.js の border が
+// ここで計算し直さない。碑は monument.js の束、境目は verify.js の border が
 //   返したものを渡してもらう。DOM・通信・画面の字は持たない（字は nearby-words.js）。
 //
 // 環境:
@@ -20,12 +20,14 @@
   const 碑の範囲 = Object.freeze({ radiusM: 500, limit: 3 });
 
   // 探す範囲を 1 か所で決めるための口。画面の字も同じ範囲を言うので、別の値で引かせない。
-  const 碑を引く = (lon, lat, fetchJson, 引く = g.KonjakuMonument.nearby) =>
-    引く(lon, lat, fetchJson, 碑の範囲);
+  //   束 は monument.js の 束を読む の返り。undefined は「まだ返っていない」のまま返す。
+  const 碑を引く = (束, lon, lat) => (束?.state === OK
+    ? { state: OK, items: g.KonjakuMonument.近い順(束.items, lon, lat, 碑の範囲.radiusM, 碑の範囲.limit) }
+    : 束 === undefined ? undefined : { state: UNREACHABLE, items: [] });
 
   // undefined は「まだ返っていない」、null は「失敗した」。知らない形は「読めない」にする。
 
-  // v は monument.js の nearby。タイルは在るが範囲に 1 つも無いときは、ok で 0 件が返る。
+  // v は 碑を引く の返り。範囲に 1 つも無いときは、ok で 0 件が返る。
   const 碑を見分ける = (v) => {
     if (v === undefined) return { state: PENDING, items: [] };
     if (v?.state === OK && Array.isArray(v.items))
