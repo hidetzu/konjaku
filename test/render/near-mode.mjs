@@ -182,25 +182,25 @@ for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfi
     return `1 か所めに ${初め} 回、あと 2 か所で ${後} 回`;
   }, { setup: (page) => page.route("**/*.geojson", 返す) });
 
-for (const [幅, 高, 字] of [[390, 664, 1], [320, 568, 1], [320, 568, 2]])
-  足す(`答えの字と、地図の印が同じ方角に見え、印は「ここ」の札に隠れない（${幅}px・字 ${字 * 100}%）`, "東陽", async (page) => {
-    if (字 > 1) await page.evaluate((b) => { document.documentElement.style.fontSize = `${b * 100}%`; dispatchEvent(new Event("resize")); }, 字);
-    await 答え待ち(page); await 近くへ(page);
-    const 出た = [];
-    for (const [名, 度] of [["北", 0], ["北東", 45], ["東", 90], ["南東", 135], ["南", 180], ["南西", 225], ["西", 270], ["北西", 315]]) {
-      await 境目を渡す(page, [10 * Math.sin(度 * Math.PI / 180), 10 * Math.cos(度 * Math.PI / 180)]);
-      await 動かす(page, "帯広"); await 動かす(page, "東陽");
-      await 待つ(page, (n) => document.getElementById("gloss").textContent === `いちばん近いのは、${n}へ 10m 先` && document.querySelectorAll(".near-dot").length === 1, `${名}: 字と印が出る`, 名);
-      const r = await page.evaluate(() => { const 箱 = (s) => document.querySelector(s).getBoundingClientRect(), 中 = (q) => [q.x + q.width / 2, q.y + q.height / 2];
-        const d = 箱(".near-dot"), [x, y] = 中(d), [a, b] = 中(箱(".me")), 当 = (k) => d.left < k.right - 1 && k.left < d.right - 1 && d.top < k.bottom - 1 && k.top < d.bottom - 1;
-        return { 向: (Math.atan2(x - a, b - y) * 180 / Math.PI + 360) % 360, px: Math.hypot(x - a, y - b), 重: 当(箱(".me")) || 当(箱(".me-label")) }; });
-      const 狂 = Math.abs((r.向 - 度 + 540) % 360 - 180);
-      must(狂 <= 46, `字は「${名}へ」なのに、印は ${r.向.toFixed()} 度に見える`);
-      must(!r.重, `${名}: 印が「ここ」の点か札に重なる`);
-      出た.push([狂, r.px]);
-    }
-    return `8 方角、ずれは ${Math.max(...出た.map((x) => x[0])).toFixed()} 度、「ここ」から ${Math.max(...出た.map((x) => x[1])).toFixed()}px まで`;
-  }, { viewport: { width: 幅, height: 高 } });
+// いちばん狭い所だけで見る。字と、印の場所が合うことは test/unit/near-direction.test.mjs が見る。
+足す("答えの字と、地図の印が同じ方角に見え、印は「ここ」の札に隠れない（320px・字 200%）", "東陽", async (page) => {
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; dispatchEvent(new Event("resize")); });
+  await 答え待ち(page); await 近くへ(page);
+  const 出た = [];
+  for (const [名, 度] of [["北", 0], ["北東", 45], ["東", 90], ["南東", 135], ["南", 180], ["南西", 225], ["西", 270], ["北西", 315]]) {
+    await 境目を渡す(page, [10 * Math.sin(度 * Math.PI / 180), 10 * Math.cos(度 * Math.PI / 180)]);
+    await 動かす(page, "帯広"); await 動かす(page, "東陽");
+    await 待つ(page, (n) => document.getElementById("gloss").textContent === `いちばん近いのは、${n}へ 10m 先` && document.querySelectorAll(".near-dot").length === 1, `${名}: 字と印が出る`, 名);
+    const r = await page.evaluate(() => { const 箱 = (s) => document.querySelector(s).getBoundingClientRect(), 中 = (q) => [q.x + q.width / 2, q.y + q.height / 2];
+      const d = 箱(".near-dot"), [x, y] = 中(d), [a, b] = 中(箱(".me")), 当 = (k) => d.left < k.right - 1 && k.left < d.right - 1 && d.top < k.bottom - 1 && k.top < d.bottom - 1;
+      return { 向: (Math.atan2(x - a, b - y) * 180 / Math.PI + 360) % 360, px: Math.hypot(x - a, y - b), 重: 当(箱(".me")) || 当(箱(".me-label")) }; });
+    const 狂 = Math.abs((r.向 - 度 + 540) % 360 - 180);
+    must(狂 <= 46, `字は「${名}へ」なのに、印は ${r.向.toFixed()} 度に見える`);
+    must(!r.重, `${名}: 印が「ここ」の点か札に重なる`);
+    出た.push([狂, r.px]);
+  }
+  return `8 方角、ずれは ${Math.max(...出た.map((x) => x[0])).toFixed()} 度、「ここ」から ${Math.max(...出た.map((x) => x[1])).toFixed()}px まで`;
+}, { viewport: { width: 320, height: 568 } });
 
 // ---- 土地の高さ（金沢だけ） ----
 // 標高タイルを組み立てて返す。m(x, y) はその画素の標高（m）、null は「値が無い」。

@@ -68,32 +68,27 @@
   //   ⚠ **無ければ豊洲。**⚠ **位置情報は、⚠ 押されるまで求めない。**
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
 
-  // 選んだ場所と、見かた、答えを出していたかを、このタブの中だけで覚える。一覧や読み物から戻ったとき、読み直したときに使う。
-  //   置くのは sessionStorage。どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
-  //   場所つきの URL を新しく開いたときは、URL の場所が勝つ。読み直しと「戻る」のときだけ、
-  //   その URL を開いたあとに選んだ場所を出す。
-  //   読めない・壊れている・置けないときは、覚えていないのと同じ。
+  // 保存の一覧から開いた場所か。URL に印は足さず、直前のページで見分ける。
+  //   同じ URL をほかの所から開いた人には、共有リンクと名乗る。
+  const 直前は一覧 = () => {
+    try { const u = new URL(document.referrer); return u.origin === location.origin && /^\/saved(\.html)?$/.test(u.pathname); }
+    catch { return false; }
+  };
+  // どこから始めるかは where.js が決める。ここは、画面から読んで渡すだけ。
+  //   覚えの置き場は sessionStorage。どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
+  //   使えないときは、覚えていないのと同じ。
   const 覚えの鍵 = KonjakuPlaceArg.MEMORY;
   const 開いたll = new URLSearchParams(location.search).get("ll") ?? "";
-  const 思い出す = () => {
-    try {
-      const v = JSON.parse(sessionStorage.getItem(覚えの鍵));
-      const p = KonjakuPlaceArg.readPlace({ ll: `${v.lat},${v.lon}` });
-      if (p.state !== "ok" || !KonjakuMeasure.ENTRIES.has(v.from)) return null;
-      const 開き方 = performance.getEntriesByType("navigation")[0]?.type;
-      const 続き = v.ll === 開いたll && (開き方 === "reload" || 開き方 === "back_forward");
-      const 見方 = [...document.querySelectorAll("#modes [data-mode]")].some((b) => b.dataset.mode === v.mode) ? v.mode : "map";
-      return arg.state === "none" || 続き ? { lat: p.lat, lon: p.lon, from: v.from, 見方, 答え: v.open === true, 一覧から: v.saved === true } : null;
-    } catch { return null; }
-  };
-  const 覚えていた = 思い出す();
-  const 始まり = 覚えていた ?? (arg.state === "ok"
-    ? { lat: arg.lat, lon: arg.lon, from: "link" }
-    : { lat: 35.6553, lon: 139.7967, from: "default" });
+  let 覚え = null, 開き方;
+  try {
+    覚え = sessionStorage.getItem(覚えの鍵);
+    開き方 = performance.getEntriesByType("navigation")[0]?.type;
+  } catch { 覚え = null; }
+  const 始まり = KonjakuWhere.始まり({ 覚え, 場所: arg, ll: 開いたll, 開き方,
+    見かたたち: [...document.querySelectorAll("#modes [data-mode]")].map((b) => b.dataset.mode), 直前は一覧: 直前は一覧() });
   // 狭い幅の、板の高さと見かた（下の「狭い幅の板」）。
-  //   共有リンクや、保存した場所から開いたときは、答えまで出す。戻ってきたときは、さっきのまま。
-  let 高さ = (覚えていた ? 覚えていた.答え : arg.state === "ok") ? "hint" : "map";
-  let 見る = 覚えていた?.見方 ?? "map";
+  let 高さ = 始まり.答え ? "hint" : "map";
+  let 見る = 始まり.見方;
   let cx = lon2px(始まり.lon);
   let cy = lat2px(始まり.lat);
 
@@ -101,35 +96,26 @@
   //   前は ask() が、どの場合でも「いまいる場所」と書いていた。
   //   ⚠ 動かす場所は 3 つだけ（地図を引く・現在地・検索）。増やすときはここも直す。
   //   ⚠ 字は持たない。字は answer.js（KonjakuAnswer.WHERE）が持つ。
-  //   思い出した場所は、選んだときの出どころのまま。計測の入口も同じものを名乗る。
   let 出どころ = 始まり.from;
-  // 覚えていた場所を出しているか。現在地で選んだ場所は、あとから開いたときに
-  //   「いまいる場所」と言えない。字だけを替える。計測の入口（出どころ）は替えない。
-  let 覚えから = !!覚えていた;
-  // 保存の一覧から開いた場所か。URL に印は足さず、直前のページで見分ける。
-  //   同じ URL をほかの所から開いた人には、共有リンクと名乗る。計測の入口は link のまま。
-  const 直前は一覧 = () => {
-    try { const u = new URL(document.referrer); return u.origin === location.origin && /^\/saved(\.html)?$/.test(u.pathname); }
-    catch { return false; }
-  };
-  const 一覧から = 覚えていた ? 覚えていた.一覧から : arg.state === "ok" && 直前は一覧();
-  const 字の鍵 = () => (出どころ === "here" && 覚えから ? "kept" : 出どころ === "link" && 一覧から ? "saved" : 出どころ);
+  // 覚えていた場所を出しているか。字だけを替える。計測の入口（出どころ）は替えない。
+  let 覚えから = 始まり.覚えから;
+  const 字の鍵 = () => KonjakuWhere.名乗り({ from: 出どころ, 覚えから, 一覧から: 始まり.一覧から });
   const 名乗る = () => {
     kickText.textContent = KonjakuAnswer.WHERE[字の鍵()];
     pin.setAttribute("aria-label", kickText.textContent);
   };
 
   function 覚える() {
-    if (出どころ === "default" && 高さ === "map" && 見る === "map" && !覚えていた) return;   // まだ何も選んでいない
+    if (出どころ === "default" && 高さ === "map" && 見る === "map" && !始まり.覚えから) return;   // まだ何も選んでいない
     try {
       // 先に消す。置けなかったときに、前の場所を残さない
       sessionStorage.removeItem(覚えの鍵);
-      sessionStorage.setItem(覚えの鍵, JSON.stringify(
+      sessionStorage.setItem(覚えの鍵, KonjakuWhere.覚える字(
         { lat: px2lat(cy), lon: px2lon(cx), from: 出どころ, ll: 開いたll,
-          mode: 見る, open: 高さ !== "map", saved: 一覧から }));
+          見方: 見る, 答え: 高さ !== "map", 一覧から: 始まり.一覧から }));
     } catch { /* 置けなくても、この画面は動く */ }
   }
-  if (!覚えていた) 覚える();
+  if (!始まり.覚えから) 覚える();
   // 「戻る」で画面がそのまま返ってきたら、いま出ている場所を覚え直す。
   //   その間に別の場所を覚えていると、読み直したときに違う場所へ飛ぶ。
   //   字も、覚えていた場所を出すときと同じにする。
@@ -285,7 +271,7 @@
   const attrib = document.getElementById("attrib"), 高さの出典 = document.getElementById("attribHeight");
   function 出典を言う() {
     const 枚 = era ? [...photoLayer.絵.values()] : [];
-    const 写真だけ = 枚.length > 0 && 枚.every((img) => img.complete && img.naturalWidth > 0);
+    const 写真だけ = KonjakuPhoto.全部出た(枚);
     const 高さが = !!高さの層.firstChild?.checkVisibility(), 元 = 写真だけ ? null : 下地.出典();
     const 言う = [[document.getElementById("attribText"), `出典 国土地理院${元?.加工 || 高さが ? "（加工）" : ""}`],
       [document.getElementById("attribWhat"), [元?.文, 枚.length ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
@@ -301,7 +287,7 @@
 
   // 届かなかった絵は隠す。残すと、壊れた絵の印と灰色の枠が地図に重なる。読めなかったことは字で言う。
   const 届いた = () => {
-    for (const img of photoLayer.絵.values()) img.hidden = img.complete && !img.naturalWidth;
+    for (const img of photoLayer.絵.values()) img.hidden = KonjakuPhoto.だめ(img);
     drawEraNote(); 出典を言う();
   };
   // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
@@ -548,8 +534,8 @@
   }
 
   // ---- 凡例 ----
-  // 面積順位の表示ではない。現在地の地図理解を助けるもの。
-  //   現在地の区分を必ず含め、残りを面積順として、最大 3 種。残りは「ほか n 種」。
+  // 面積順位の表示ではない。現在地の地図理解を助けるもの。どの区分を出すかは legend.js が決める。
+  //   最大 3 種。残りは「ほか n 種」。
   //   割合は言わない。言わなければ嘘にならない。
   //   整備されていないところは、ここに入れない。土地の区分ではなく、データの状態だから。
   let hereName = null;
@@ -570,10 +556,6 @@
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (!seen.size) { legendEl.innerHTML = 断り; moreBtn.hidden = true; return; }
-    const ここ = ここの区分();
-    const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
-    const 出す = [];
-    if (ここ && 順.includes(ここ)) 出す.push(ここ);
     // ⚠ **いちばん狭い幅では 2 種まで**（2026-09-06。Owner 判断。⚠ 絵を並べて決めた）。
     //   ⚠ **3 種だと凡例が 2 段になり、⚠ 板が画面の 47%・見える地図が 177px まで落ちる。**
     //   ⚠ **2 種なら 1 段で、⚠ 44% / 201px**（⚠ 実測 320×640・軽井沢）。
@@ -582,11 +564,7 @@
     //   ⚠ **幅の数はここに書かない。**⚠ **CSS の 1 か所（`#legend::before`）が決め、⚠ ここは読むだけ**
     //     （⚠ `.fold::before` と同じやり方。`CLAUDE.md` §3）。
     const 上限 = Number(getComputedStyle(legendEl, "::before").content.replace(/"/g, "")) || 3;
-    for (const nm of 順) {
-      if (出す.length >= 上限) break;
-      if (nm !== ここ) 出す.push(nm);
-    }
-    const 残り = 順.length - 出す.length;
+    const { 出す, 残り } = KonjakuLegend.選ぶ(seen, ここの区分(), 上限);
     legendEl.innerHTML = 色ごと(出す) + 断り;
     // 「ほか n 種」は押せる。押せるものは、押せる見た目にする。
     //   前は凡例の中に字を並べていたが、3 名とも「押せるように見えない」と言った。
@@ -604,9 +582,7 @@
   // 押すと、この画面に映る土地を全部出す。
   //   未整備は、区分一覧に入れない。土地の区分ではなく、データの状態だから。
   function 区分を並べる() {
-    const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k), ここ = ここの区分();
-    if (順.includes(ここ)) 順.unshift(...順.splice(順.indexOf(ここ), 1));
-    const 字 = 色ごと(順);
+    const 字 = 色ごと(KonjakuLegend.選ぶ(seen, ここの区分()).出す);
     if (sheetList.innerHTML !== 字) sheetList.innerHTML = 字;
   }
   function openSheet() {
@@ -1104,10 +1080,10 @@
     era = e ?? null;
     eraSince = Date.now();
     clearTimeout(eraLateTimer);
-    if (era) eraLateTimer = setTimeout(drawEraNote, ERA_GRACE_MS);
+    if (era) eraLateTimer = setTimeout(drawEraNote, KonjakuPhoto.猶予);
     // 読めなかったタイルは捨てる。draw() が作り直すので、同じ年代を押し直せば取り直せる。
     for (const [k, img] of photoLayer.絵)
-      if (img.complete && !img.naturalWidth) { img.remove(); photoLayer.絵.delete(k); }
+      if (KonjakuPhoto.だめ(img)) { img.remove(); photoLayer.絵.delete(k); }
     for (const b of erasEl.querySelectorAll(".era"))
       b.setAttribute("aria-pressed", String(b.dataset.era === era?.id));
     eraNote.hidden = !era;
@@ -1119,36 +1095,15 @@
   }
   eraBack.addEventListener("click", () => setEra(null));
 
-  // 写真が届いたかどうかで、言うことを変える。1 枚も届いていないのに「出しています」と言わない。
-  //   実際に踏んだ（2026-12-27）: 年代が並んだあとに写真を塞いで押すと、
-  //   画像が全部空でも「出しています」と出た（押した時点で書き、成否を見ていなかった）。
-  //
-  //   ok      1 枚でも届いた。欠けたタイルがあっても、写真は出ている
-  //           （撮影範囲の端では、隣のタイルが無いのがふつう）
-  //   fail    全部の失敗を観測した。理由（404 か通信か）は img からは分からないので言わない
-  //   pending まだ分からない。猶予のあいだは写真について何も言わない（押すたびに光る）
-  //   late    猶予を過ぎても、まだ分からない
-  //
+  // 写真が届いたかどうかで、言うことを変える。どう言うかは photo.js が決める。
   //   成否は控えず、いま敷いているタイルから毎回読む。前の年代のタイルは
   //   drawPhoto が外しているので、遅れて返っても、いまの表示は変わらない。
   //   色は年代を選んでいるあいだ消したまま（遅れて届いた写真に、いまの区分の色を重ねない）。
-  const ERA_GRACE_MS = 1200;   // β 版で測って決めた猶予と同じ（2026-08-18）
   let eraSince = 0, eraLateTimer = null;
-  function photoKind() {
-    const 枚 = [...photoLayer.絵.values()];
-    if (枚.some((img) => img.complete && img.naturalWidth > 0)) return "ok";
-    if (枚.length && 枚.every((img) => img.complete)) return "fail";
-    return Date.now() - eraSince >= ERA_GRACE_MS ? "late" : "pending";
-  }
   function drawEraNote() {
     出典を言う();
     if (!era) return;
-    const kind = photoKind();
-    const 写真 = kind === "ok"
-      ? KonjakuAnswer.photoNow(era)
-      : KonjakuWords.photoSay({ kind, era })?.body;
-    // 狭い幅では、どの年代かは帯が示す。ここは、出せないときの断りだけ。色とは一緒に選べないので、色の話もしない。
-    const 字 = 狭い ? (kind === "ok" ? "" : 写真 ?? "") : (写真 ? `${写真}。` : "") + "地形の色は消しています";
+    const 字 = KonjakuPhoto.言う字(KonjakuPhoto.届き([...photoLayer.絵.values()], Date.now() - eraSince), era, 狭い);
     // 同じ字は書き直さない（地図を引くたびに呼ばれる。板は読み上げの対象）
     if (eraNote.textContent !== 字) { eraNote.textContent = 字; if (狭い && 字) 読み上げる(字); }
     eraNote.hidden = !字;
@@ -1235,33 +1190,28 @@
   //   ここは呼ぶだけ。同じ問いに答える実装を 2 つ持たない（CLAUDE.md §3）。
   //
   // 年代は送らない（2026-08-29。Owner 判断）。送るのは場所だけ。
-  //   place-arg.js の placeQuery は era も足せるが、渡さない。
   //
   // 送り方は 2 段。端末が持っている口をまず使い、無ければ写す。
   //   どちらも使えないことがある（古いブラウザ・安全でない接続）。そのときは黙らない。
   function shareUrl() {
-    const q = KonjakuPlaceArg.placeQuery(答えの点);
+    const q = KonjakuPlaceArg.場所のリンク(答えの点, true);
     if (!q) return null;
-    // placeQuery は必ず q=（地名）を足す。v0.1.0 は地図の真ん中の地名を持っていないので
-    //   空になる。空の q を配ると、受け取った人には壊れた URL に見える。
-    //   落とすだけにする。組み立て直さない（同じ問いに答える実装を 2 つ持たない）。
     // ⚠ **共有から来たことが読めるように、⚠ 印を付ける**（2026-10-10。`docs/adr/0116`）。
     //   ⚠ **実測（2026-10-09・npm run gate）**: ⚠ **共有を押した 10 件に対し、
     //     ⚠ 場所つき URL で始まった訪問は 13 件で、⚠ そのうち 12 件が `direct`。**
     //   ⚠ **`direct` は「どこからも来ていない」の意味で、⚠ 成長に数えない**
     //     （⚠ こちらの作業と区別できないため）。⚠ **だから共有が効いたかを読めなかった。**
     //   ⚠ **SNS のアプリ内ブラウザは Referer を送らないことが多い。**⚠ **印が無いと direct に落ちる。**
-    //   ⚠ **場所のクエリは place-arg.js が組む。**⚠ **ここで足すのは共有の印だけ。**
-    return location.origin + location.pathname + q.replace(/^\?q=&/, "?") + "&from=share";
+    return location.origin + location.pathname + q;
   }
 
   function drawShare() {
     // 判定が出ていない場所は送らせない（開いた人が何も読めない）
     shareBtn.hidden = !hereName;
     // 深掘りの行き先にも、いまの場所を入れる。URL の組み立ては place-arg.js の 1 か所
-    const q = KonjakuPlaceArg.placeQuery(答えの点);
+    const q = KonjakuPlaceArg.場所のリンク(答えの点);
     //   判定が読めなくても出す（読み物の側が、読めた資料だけで答える）。隠すのは、場所がまだ無いときだけ。
-    deepLink.href = "./deep" + (q ? q.replace(/^\?q=&/, "?") : "");
+    deepLink.href = "./deep" + q;
     deepLink.hidden = !q;
   }
 

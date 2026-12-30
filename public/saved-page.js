@@ -33,13 +33,8 @@
   const 狭い幅 = globalThis.KonjakuSavedPhone;
 
   // 1 件の行き先。狭い幅は地図のその場所、広い幅は深掘り。座標の桁は place-arg.js の 1 か所が持つ。
-  //   placeQuery は ?q=&ll=… を返す。町名は q に入れず、空の q は落とす
-  //   （トップの deepLink と同じ形。/deep は q を使わない）。
   //   見方や年代は足さない（URL は配信元へ届く。増やさない）。
-  const 行き先 = (r) => {
-    const q = KonjakuPlaceArg.placeQuery({ lat: r.lat, lon: r.lon });
-    return (狭い幅.狭い() ? "./" : "./deep") + (q ? q.replace(/^\?q=&/, "?") : "");
-  };
+  const 行き先 = (r) => (狭い幅.狭い() ? "./" : "./deep") + KonjakuPlaceArg.場所のリンク(r);
 
   // 地図へ戻る道。深掘りと同じ形（back.js の 1 か所）。
   //   一覧はどの場所の一覧でもないので、行き先は地図そのもの。
