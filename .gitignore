@@ -47,9 +47,7 @@ artifacts/
 # 取り込みの「正」。書き出した public/data/ev だけを配信する
 .data/
 
-# 配信中の版。npm run build（scripts/version.mjs）が作る生成物。
-# ⚠ commit すると、**手元の版が配信物の版として名乗られる**。
-#   「本番がどの commit から出たか」を確かめるための仕組みが、そこで嘘になる。
+# 前の版の道具が書き出していた、配信中の版。手元に残っていても commit しない。
 public/version.json
 
 # ⚠ /about の冒頭の 2 枚を作るときの、途中の PNG（1 枚 1.5MB）。
