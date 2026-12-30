@@ -3946,6 +3946,29 @@ CASES.push({
   }),
 });
 
+// 「戻る」で画面がそのまま返るとき、しまわれていた間の知らせは届かない。戻ったときに、控えを読み直す。
+CASES.push({
+  name: "「戻る」でそのまま返ってきた画面でも、上の帯の ★ の件数が、いまの控えに合う", path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く }) => {
+    const B = await 開く("/terms"), 見た = [];
+    const 帯 = (t) => t.evaluate(() => ["starMark", "starCount"].map((id) => document.getElementById(id).textContent).join("") + " " + document.getElementById("star").getAttribute("aria-label"));
+    for (const 画面 of ["/about", "/privacy", "/take"]) {
+      await 置く(B, たくさん(1));
+      const A = await 開く(画面, { 知らせを止める: true });
+      await 待つ(A, () => document.getElementById("starCount").textContent === "1", `${画面} の ★ 1`);
+      await 置く(B, たくさん(3));
+      must(await 帯(A) === "★1 保存した場所 1 件", `${画面}: 知らせを止めたのに、件数が変わった（この検査が何も見ていない）: ${await 帯(A)}`);
+      await A.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+      must(await 帯(A) === "★3 保存した場所 3 件", `${画面}: 「戻る」で返ってきたのに、件数が前のまま: ${await 帯(A)}`);
+      await 置く(B, []);
+      await A.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+      must(await 帯(A) === "☆0 保存した場所 0 件", `${画面}: 0 件になったのに、合わない: ${await 帯(A)}`);
+      見た.push(画面);
+    }
+    return `${見た.join("・")} で 1 → 3 → 0 件`;
+  }),
+});
+
 // ---- 1 件も無いときと、合言葉で受け取る口 ----
 CASES.push({
   name: "1 件も無い一覧から、地図と受け取り口へ 1 押しで行け、受け取ると一覧に並ぶ", path: "/about", origin: NEXT_BASE, viewport: SP,
