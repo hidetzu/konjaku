@@ -50,32 +50,6 @@
     return { state: "ok", lat, lon, q: q || null };
   };
 
-  // ⚠ **戻り先のトップの URL を組む**（hidetzu/konjaku#221）。
-  //   ⚠ **`q` を落とさない。**⚠ 落とすと、⚠ 利用者が入れた地名まで消える
-  //     （⚠ トップは `?q=` を受け取って探せる）。
-  //   ⚠ **`era` も落とさない。**⚠ Issue の AC 2 は「黙って別の年代に差し替わらない」。
-  //     ⚠ **持って行けば、⚠ 少なくとも消えたことが URL から分かる。**
-  //   ⚠ **`b`（建物）は持って行かない。**⚠ トップに建物を選ぶ画面が無い（ADR 0026）。
-  // ⚠ **何も指定されていないときは、⚠ 黙って返す**（Owner 判断 2026-08-23）。
-  //   ⚠ **利用者は何も指定していないので、⚠ 説明することが無い。**⚠ 断ると余計。
-  //   ⚠ **何か 1 つでも指定があれば言う**（⚠ 壊れた URL を共有された人には、⚠ 理由が要る）。
-  //   ⚠ **`b`（建物）だけの URL も「指定はあった」に数える**（⚠ 共有の壊れ方の 1 つ）。
-  const ASKED = ["q", "ll", "era", "b"];
-  const wasAsked = (sp) => ASKED.some((k) => {
-    const v = pick(sp, k);
-    return v !== null && v !== "";
-  });
-
-  const topUrlFor = (sp, state) => {
-    const out = new URLSearchParams();
-    const q = pick(sp, "q"), era = pick(sp, "era");
-    if (q) out.set("q", q);
-    if (era) out.set("era", era);
-    if (wasAsked(sp)) out.set("noplace", state);
-    const rest = out.toString();
-    return rest ? "./?" + rest : "./";
-  };
-
   // 場所のリンクの、後ろに付ける字（?ll=緯度,経度）を作る、ただ 1 か所。readPlace が、同じ場所に読み戻せる。
   //   画面の名前（./ や ./deep）は、使う側が前に付ける。
   //   点 は { lat, lon }。名前や年代が入っていても載せない（URL は配信元へ届く）。
@@ -103,5 +77,5 @@
     return "./" + q;
   };
 
-  g.KonjakuPlaceArg = { readPlace, topUrlFor, wasAsked, 場所のリンク, MEMORY, mapUrl };
+  g.KonjakuPlaceArg = { readPlace, 場所のリンク, MEMORY, mapUrl };
 })(typeof window === "undefined" ? globalThis : window);

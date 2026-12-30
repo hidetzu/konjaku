@@ -32,7 +32,7 @@
   // 帯の下の 1 行。言うことが無ければ、空の字。
   //   狭い幅では、どの年代かは帯が示す。ここは、出せないときの断りだけ。色とは一緒に選べないので、色の話もしない。
   const 言う字 = (kind, era, 狭い) => {
-    const 断り = g.KonjakuWords.photoSay({ kind, era })?.body ?? "";
+    const 断り = g.KonjakuWords.photoSay(kind);
     if (狭い) return 断り;
     const 写真 = kind === "ok" ? g.KonjakuAnswer.photoNow(era) : 断り;
     return (写真 && `${写真}。`) + "地形の色は消しています";

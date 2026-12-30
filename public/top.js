@@ -1287,9 +1287,6 @@
   addEventListener("storage", (e) => { if (e.key === KonjakuSaved.KEY || e.key === null) syncSaved(); });
   addEventListener("pageshow", (e) => { if (e.persisted) syncSaved(); });
 
-  // 何日前か。言葉は when.js の 1 か所（保存の一覧が 2 画面あるので、ここに置かない）。
-  const whenText = (at) => KonjakuWhen.text(at);
-
   // 市区町村コードから名前を引く表。保存するときに一度だけ読む。
   //   一覧を開くたびには読まない（控えに名前ごと書いてある）。
   //   作るのは scripts/build-muni.mjs。重なる名前にだけ都道府県が足してある。
