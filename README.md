@@ -44,5 +44,5 @@ Cookie は使いません。使われ方は、1 日で替わる印と一緒に�
 - [手を入れるときに](CONTRIBUTING.md) — 動かし方、Issue、PR
 - [脆弱性の報告](SECURITY.md)
 
-いまは **v0.3.0** です。コードは [MIT License](LICENSE)。
+コードは [MIT License](LICENSE)。
 [データ](LICENSES.md)、[第三者のコード](THIRD_PARTY_NOTICES.md)、[名前とロゴ](TRADEMARKS.md)には、別の条件があります。

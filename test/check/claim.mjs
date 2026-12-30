@@ -10,7 +10,7 @@
 //     看板と共有カード  ⚠ **外へ出る面のあいだで割れないこと**（⚠ `h1` ／ `og:title` ／ 共有カード）
 //     実装との一致      ⚠ **やめると決めた演出を、⚠ 名乗りが約束していないか**
 //                       ⚠ 実際にずれていた（⚠ `og:description`「建物が消え…」）
-//     段の名乗り        ⚠ **画面 / README / SPEC で、⚠ 同じ段を名乗っているか**
+//     版の名乗り        版の数字は public/about.html だけに在り、README と SPEC に無いこと
 //     README の限界     ⚠ **画面と同じ限界を書いているか**（⚠ 載る → 届く → 残らない）
 //
 // ⚠ **名乗りは共有先まで届く**（`CLAUDE.md` §6）。⚠ **ここがずれると、⚠ 共有先で嘘をつく。**
@@ -170,92 +170,31 @@ head("名乗り");
   }
 }
 
-// ── 段の名乗りが、⚠ 画面 / README / SPEC で割れていないか ──────────
-// ⚠ **2026-08-23 に踏んだ。**⚠ **画面は hidetzu/konjaku#225 で β を名乗り始めたのに、
-//   ⚠ README は「プロトタイプです」と言い続けていた。**
-// ⚠ **README は共有先まで届く**（`CLAUDE.md` §6）。⚠ **画面より遠くへ行く。**
-// ⚠ **看板と共有カードは上で突き合わせているが、⚠ README は入っていなかった。**
-// ⚠ **段の名乗り（α / β / 正式版 / プロトタイプ）だけを見る。**
-//   ⚠ **README の書き方までは縛らない**（⚠ 文の形は自由）。
+// ── 版の数字は、public/about.html の 1 か所だけか ──────────
+// 版を名乗るのは画面の /about だけ。README と SPEC には書かない（2026-12-30。Owner 判断）。
+//   書くと、版を上げるたびに直すことになり、直し忘れた所が古いまま配られる。
+//   出したあとの版の印も、about.html の数字から打つ（check.yml。deliver.mjs が見る）。
+// 段の名前（α / β / 正式版 / プロトタイプ）は、どこでも使わない（2026-09-01）。「作りかけ」は、答えの信用を下げる。
 {
-  // ⚠ **2026-09-01 に「段」から「版」へ変えた**（`docs/adr/0080`）。
-  //   ⚠ **前は α / β / 正式版 という段の名前を突き合わせていた。**
-  //   ⚠ **v0.1.0 を本番へ上げた時点で、⚠ 段の名前は使わないと決めた**
-  //     （⚠ 「作りかけ」を消したのと同じ理由。⚠ 答えの信用を下げる）。
-  //   ⚠ **かわりに版の番号を突き合わせる。**⚠ **主張は同じ**:
-  //     ⚠ **外へ出る 3 面が、⚠ 同じ名乗りをしていること。**
-  //
-  // ⚠ **画面の正本は `about.html` の 1 か所**（2026-09-01。⚠ 静的検査 ⑱ が 1 か所を守る）。
-  //   ⚠ **`index.html` には版を出さない**ので、⚠ ここで求めない。
-  const STAGE = ["プロトタイプ", "α 版", "α版", "β 版", "β版", "正式版"];
-  const norm = (set) => new Set([...set].map((w) => w.replace(/\s*版$/, "")));
-  // ⚠ **「いまの版はこれだ」と名乗っている字だけを拾う**（2026-09-01。⚠ 実際に踏んだ）。
-  //   ⚠ **前は文の中のどこにあっても拾っていた。**
-  //   ⚠ **「β 版の `/peel` は降ろした」という説明まで、⚠ 名乗りとして数えた。**
-  //   ⚠ **もう無いものを「もう無い」と書けなくなる。**⚠ **それは記録を消すのと同じ**（`CLAUDE.md` §5）。
-  //
-  // ⚠ **文で切ってから見る。**⚠ **切り方を 2 回間違えた**（2026-09-01）。
-  //   ⚠ **改行で切ると、⚠ 1 つの文が 2 つに割れる**
-  //     （⚠ `⚠ β 版が話していた` で改行し、⚠ 次の行の「運んでいない」と離れた）。
-  //   ⚠ **改行を消して繋ぐと、⚠ 見出しと箇条書きまで 1 文になる**
-  //     （⚠ README の「## ドキュメント」から「言わないこと」までが 1 文になった）。
-  //   ⚠ **だから、⚠ 段落で切ってから、⚠ その中で文に切る**（⚠ 空行が段落の境目）。
-  //   ⚠ **打ち消しを含む文は、⚠ 名乗りではない**（⚠ 降ろした・運んでいない・やめた・使わない）。
-  const 打ち消し = /降ろ|運んでいない|やめ|使わない|言わない|書かない|残っていない|消し|外し|前は|だった/;
-  const stageOf = (text) => {
-    const bare = text.replace(HTML_COMMENT, " ");
-    const got = new Set();
-    const 段落 = bare.split(/\n\s*\n/).map((b) => b.replace(/\n/g, " "));
-    for (const 文 of 段落.flatMap((b) => b.split("。"))) {
-      if (打ち消し.test(文)) continue;            // ⚠ 「もう無い」の説明は名乗りではない
-      for (const w of STAGE) if (文.includes(w)) got.add(w);
-      if (/[^A-Za-zα-ωΑ-Ω]β[^A-Za-zα-ωΑ-Ω]/.test(文)) got.add("β 版");
-      for (const m of 文.matchAll(/v\d+\.\d+\.\d+/g)) got.add(m[0]);
-    }
-    return norm(got);
-  };
-  // ⚠ **3 か所とも外へ出る**（⚠ 画面は見る人へ、⚠ README と SPEC は読む人へ）。
-  const faces = [
-    ["画面", stageOf(await readFile(join(PUB, "about.html"), "utf8"))],
-    ["README", stageOf(await readFile(join(ROOT, "README.md"), "utf8"))],
-    ["SPEC", stageOf(await readFile(join(ROOT, "docs", "SPEC.md"), "utf8"))],
-  ];
-  // ⚠ **版の数は、⚠ いちばん新しいものだけを見る**（2026-09-03。⚠ v0.2.0 を切るときに直した）。
-  //   ⚠ **前は「面ごとの集合が一致すること」を要求していた。**
-  //   ⚠ **そうすると、⚠ 過去の記録を持っている面が必ず割れる**
-  //     （⚠ SPEC の「2026-09-01 に v0.1.0 を本番へ上げた」「v0.1.0 の画面は 1 件も送っていない（実測）」）。
-  //   ⚠ **どちらも事実で、⚠ 消すと事実が消える**（`CLAUDE.md` §1・§4）。
-  //   ⚠ **見たいのは「いま何と名乗っているか」。**⚠ **古い版が並んでいること自体は、⚠ 割れではない。**
-  //   ⚠ **README が v0.1.0 のまま取り残されたら、⚠ いちばん新しいものが違うので落ちる。**
-  const 番号 = /^v\d+\.\d+\.\d+$/;
-  const 順 = (v) => v.slice(1).split(".").map(Number);
-  const 新しい方 = (a, b) => {
-    const x = 順(a), y = 順(b);
-    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? a : b;
-    return a;
-  };
-  const いまの名乗り = (v) => {
-    const 版 = [...v].filter((w) => 番号.test(w));
-    const 語 = [...v].filter((w) => !番号.test(w));
-    return new Set(版.length ? [...語, 版.reduce(新しい方)] : 語);
-  };
-  for (const f of faces) f[1] = いまの名乗り(f[1]);
-
-  const silent = faces.filter(([, v]) => !v.size).map(([k]) => k);
-  const key = ([, v]) => [...v].sort().join("・");
-  const split = new Set(faces.map(key)).size > 1;
-  if (silent.length === faces.length) {
-    bad("どの面も段を名乗っていない（⚠ この検査が何も見ていない）");
-  } else if (silent.length) {
-    bad(`段を名乗っていない面がある（${silent.join("・")}）`
-      + `。⚠ 名乗っているのは ${faces.filter(([, v]) => v.size).map(([k, v]) => `${k}「${[...v].join("・")}」`).join(" / ")}`
-      + "。⚠ **README と SPEC は共有先まで届く**（`CLAUDE.md` §6）");
-  } else if (split) {
-    bad(`段の名乗りが割れている: ${faces.map(([k, v]) => `${k}「${[...v].join("・")}」`).join(" / ")}`
-      + "。⚠ **1 つだけ直すと、⚠ 遠くへ行くものが古いまま配られる**");
-  } else {
-    ok(`画面・README・SPEC の段の名乗りが揃っている（${key(faces[0])}）`);
+  const 読む = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
+  const 版 = (字) => 字.match(/v\d+\.\d+\.\d+/g) ?? [];
+  // 「β 版は降ろした」のような、もう無いと言う文は名乗りではない。段落で切ってから、文で切って見る。
+  const もう無い = /降ろ|運んでいない|やめ|使わない|言わない|書かない|残っていない|消し|外し|前は|だった/;
+  const 段 = (字) => 字.split(/\n\s*\n/).flatMap((b) => b.replace(/\n/g, " ").split("。")).filter((文) => !もう無い.test(文))
+    .flatMap((文) => 文.match(/プロトタイプ|[αβ] ?版|正式版|(?<![A-Za-zα-ωΑ-Ω])β(?![A-Za-zα-ωΑ-Ω])/g) ?? []);
+  const 欠け = [];
+  const 画面 = await 読む("public/about.html"), 画面の版 = 版(画面);
+  if (画面の版.length !== 1) 欠け.push(`public/about.html の版が ${画面の版.length} か所（1 か所のはず）`);
+  for (const f of ["README.md", "docs/SPEC.md"]) {
+    const 在る = 版(await 読む(f));
+    if (在る.length) 欠け.push(`${f} に版が書いてある: ${在る.join("・")}（版は public/about.html にだけ書く）`);
   }
+  for (const f of ["public/about.html", "README.md", "docs/SPEC.md"]) {
+    const 在る = 段(await 読む(f));
+    if (在る.length) 欠け.push(`${f} が段の名前を名乗っている: ${在る.join("・")}`);
+  }
+  欠け.length ? bad(`版の名乗り: ${欠け.join(" ／ ")}`)
+    : ok(`版を名乗るのは public/about.html の 1 か所だけ（${画面の版[0]}）。README と SPEC には無い`);
 }
 
 // ── README も、⚠ 画面と同じ限界を書いているか ────────────────────
