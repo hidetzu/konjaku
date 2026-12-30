@@ -1921,7 +1921,7 @@ else {
       const src = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       for (const m of src.matchAll(/\b(?:fetch|doFetch)\((?!\.\.\.)/g))
         if (!/signal\b/.test(src.slice(m.index, m.index + 260))) 欠け.push(`${f} に、待つ上限の無い取得がある: ${src.slice(m.index, m.index + 50).split("\n")[0]}`);
-      if (f !== 口 && /AbortSignal\.timeout\(\s*\d|TIMEOUT_MS\s*=\s*\d/.test(src)) 欠け.push(`${f} が、待つ上限の数を自分で持っている`);
+      if (f !== 口 && /AbortSignal\.timeout\(\s*\d|TIMEOUT_MS\s*=\s*\d|\b8000\b/.test(src)) 欠け.push(`${f} が、待つ上限の数を自分で持っている`);
     }
 
     欠け.length
