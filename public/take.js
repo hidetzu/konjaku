@@ -101,9 +101,9 @@
     again.hidden = true;
     言う(null);
     go.disabled = true;   // 順番を待つあいだに、もう一度受け取らない
-    let r = null;
-    const 結果 = store ? await S.change(store, (いま) => (r = S.merge(いま, list)).list) : null;
-    go.disabled = false;
+    let r = null, 結果 = null;
+    try { if (store) 結果 = await S.change(store, (いま) => (r = S.merge(いま, list)).list); }
+    finally { go.disabled = false; }   // 例外が出たときも、押せないまま残さない
     URLを掃除();
 
     if (!結果?.ok) {
