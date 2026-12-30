@@ -3766,6 +3766,66 @@ for (const [名, 見る, opts] of [
     await 待つ(A, () => !document.getElementById("did").textContent, "場所を変えたあと、1 行が消えること");
     return "どれも消える";
   }],
+  ["順番を待つあいだに続けて押しても、効くのは初めの 1 回だけ", async ({ 地図, 読む }) => {
+    const A = await 地図("豊洲"), 元 = await 読む(A);
+    // 順番を持ったまま、続けて押す。放すのは押し終えてから
+    const pressWhileWaiting = async (...selectors) => {
+      await A.evaluate(([k, list]) => navigator.locks.request(k, () => { for (const s of list) document.querySelector(s).click(); }), [控えの鍵, selectors]);
+      await waitForWrite(A);
+    };
+    await pressWhileWaiting("#save", "#save");
+    await 言うはず(A, 外した字, "外すを 2 回");
+    must((await 読む(A)).length === 2, "外すを 2 回押したら、1 件だけ外れていない");
+    await pressWhileWaiting("#did button", "#save");
+    await 言うはず(A, { 字: "", 口: "", 印: "★ 保存" }, "元に戻す、保存の順");
+    must(JSON.stringify(await 読む(A)) === JSON.stringify(元), "元に戻したものが、前と違う");
+    await pressWhileWaiting("#save");
+    await pressWhileWaiting("#save", "#did button");
+    await 言うはず(A, した字, "保存、元に戻すの順");
+    must((await 読む(A)).length === 3 && 保存の数(A) === 1, `二重に足したか、数えた: ${(await 読む(A)).length} 件・${保存の数(A)} 回`);
+    return "外す・元に戻す・保存の、どれも 1 回分";
+  }, { 控え: 三件 }],
+  ["順番を待つあいだに場所が変わったら、別の場所の下で「保存しました」と言わない。保存は残る", async ({ 地図, 印を待つ, 同じ }) => {
+    const A = await 地図("豊洲");
+    // 移った先の答えが出るまで、書くのを待たせる。2 秒であきらめる時計は止める（遅い機械で、先に「書けない」になる）
+    await A.evaluate(() => { const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...rest) => (ms === 2000 ? 0 : real(f, ms, ...rest)); });
+    await holdTurn(A);
+    await A.locator("#save").click();
+    await A.evaluate(([latitude, longitude]) => Object.defineProperty(navigator, "geolocation", { configurable: true,
+      value: { getCurrentPosition: (done) => done({ coords: { latitude, longitude } }) } }), 点の名.浦安);
+    await A.click("#here");
+    await 印を待つ(A, true, "保存ずみの浦安へ移った");   // 豊洲はまだ書けていない。★ になるのは浦安だけ
+    await 同じ(A, ["浦安"], "書く前");
+    await A.evaluate(() => window.releaseTurn());
+    await A.waitForFunction(() => window.町名を読んだ);   // 町名を聞くのは、書けて、1 行を決めたあと
+    await 言うはず(A, { 字: "", 口: "", 印: "★ 保存" }, "浦安で待っている");
+    await 同じ(A, ["浦安", "豊洲"], "書いたあと");
+    must(保存の数(A) === 1, "保存として数えていない");
+    return "黙って、豊洲は保存ずみ";
+  }],
+  ["控えを変えるときに例外が出ても、押せないまま残らない（保存・元に戻す・受け取り）", async ({ 開く, 地図, 同じ, 預ける }) => {
+    // 次の 1 回だけ、変えるときに投げる。投げたことは、受け手の無い失敗として届く
+    const throwOnce = (t) => t.evaluate(() => {
+      const real = KonjakuSaved.change;
+      window.threw = false;
+      addEventListener("unhandledrejection", (e) => { if (e.reason?.message === "わざと") { e.preventDefault(); window.threw = true; } }, { once: true });
+      KonjakuSaved.change = (store) => { KonjakuSaved.change = real; return real(store, () => { throw new Error("わざと"); }); };
+    });
+    const threw = (t) => 待つ(t, () => window.threw, "わざと投げた例外");
+    const A = await 地図("豊洲"), B = await 開く("/take"), code = await 預ける(B, [点にする("春日部")]);
+    await throwOnce(A); await A.locator("#save").click(); await threw(A);
+    await 言うはず(A, { 字: "", 口: "", 印: "☆ 保存" }, "保存で例外が出た");
+    await A.locator("#save").click(); await waitForWrite(A); await 言うはず(A, した字, "もう一度、保存を押した");
+    await A.locator("#save").click(); await waitForWrite(A);
+    await throwOnce(A); await A.locator("#did button").click(); await threw(A);
+    await 言うはず(A, 外した字, "元に戻すで例外が出た");
+    await A.locator("#did button").click(); await waitForWrite(A); await 言うはず(A, { 字: "", 印: "★ 保存" }, "もう一度、元に戻すを押した");
+    await throwOnce(B); await B.locator("#recvIn").fill(code); await B.locator("#recvGo").click(); await threw(B);
+    must(await B.locator("#recvGo").isEnabled(), "受け取りで例外が出たら、「受け取る」が押せないまま残った");
+    await B.locator("#recvGo").click(); await B.waitForURL(/\/saved/);
+    await 同じ(B, ["浦安", "春日部", "豊洲"], "もう一度、受け取った");
+    return "3 つとも、もう一度押せばできる";
+  }],
 ]) CASES.push({
   name: `${名}（保存の 1 行）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => タブで見る(page, 見る, opts),
