@@ -255,6 +255,16 @@ export const CASES = [
         return { 的, 中: (左 + 右) / 2, 残: 箱.scrollWidth - 箱.clientWidth, 保存と離れる: 保.bottom <= b.top, 保存: 保.width >= 44 && 保.height >= 44,
           あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
+      // 丸い保存は、出典の札のすぐ上。札は、字が大きいと 2 行になって高くなる
+      const checkAboveCredit = async (label, minLines) => {
+        await 待つ(page, () => document.getElementById("attribText").textContent.includes("いまのもの"), "写真に名を重ねたときの出典");
+        await page.waitForTimeout(200);
+        const r = await page.evaluate(() => { const save = document.getElementById("save").getBoundingClientRect(), text = document.getElementById("attribText"), credit = text.closest(".attrib").getBoundingClientRect(), range = document.createRange();
+          range.selectNodeContents(text);
+          return { saveBottom: save.bottom, creditTop: credit.top, isBeside: save.right <= credit.left || credit.right <= save.left, lines: new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size }; });
+        must(r.lines >= minLines && !r.isBeside, `${label}: 札の行の数か、置き場所が、ねらいと違う（この検査が何も見ていない）: ${JSON.stringify(r)}`);
+        must(r.saveBottom <= r.creditTop, `${label}: 丸い保存が、出典の札に重なる: ${JSON.stringify(r)}`);
+      };
       const 出た = [];
       for (const [width, height] of [[280, 653], [320, 568], [344, 720], [360, 740], [375, 667], [390, 664], [430, 900], [667, 375]]) {
         await page.setViewportSize({ width, height });
@@ -270,8 +280,11 @@ export const CASES = [
           const 端 = r.的.map((t) => t.率).filter((x) => x > .02 && x < .98);
           must(端.length === 1 && 端[0] >= .29 && 端[0] <= .71, `${名}: 端の札が半分ほど見えていない（${端.map((x) => x.toFixed(2))}）`);
         }
+        if (width === 320 || width === 390) await checkAboveCredit(`幅 ${width}`, 1);
         出た.push(`${width}: ${(await 測る()).残 > 1 ? "送る" : "全部"}`);
       }
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; }); await page.setViewportSize({ width: 320, height: 568 });
+      await checkAboveCredit("幅 320・字 200%", 2);
       must(/280: 送る/.test(出た.join()) && /320: 全部/.test(出た.join()), `入る・入らないの両方を見ていない: ${出た}`);
       return 出た.join("・");
     },
