@@ -8449,9 +8449,34 @@ CASES.push({
     }
     must(段 === 2, `前の場所の 2 段を、返せていない（${段} 段。この検査が何も見ていない）`);
     await page.waitForTimeout(300);
-    const r = await page.evaluate(() => ({ 字: document.getElementById("gloss").textContent, 途中: KonjakuAnswer.MAP.途中 }));
-    must(r.字 === r.途中, `選び直したのに、前の場所の答えが出た: ${r.字}`);
+    const r = await page.evaluate(() => ({ 字: document.getElementById("gloss").textContent, 途中: KonjakuAnswer.MAP.途中, 保存: document.getElementById("save").checkVisibility() }));
+    must(r.字 === r.途中 && !r.保存, `選び直したのに、前の場所の答えか保存が出た: ${JSON.stringify(r)}`);
     return `「${r.字}」のまま`;
+  },
+});
+CASES.push({
+  name: "答えが出たあと「地図だけ」のまま別の場所を押すと、前の場所の答えも保存も段に出ない",
+  path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 664 },
+  setup: async (page) => { page.止める = false; page.待ち = [];
+    await page.route("**/*.geojson", (r) => (page.止める ? void page.待ち.push(r) : r.fallback())); },
+  async check(page) {
+    await waitAnswer(page);
+    const 見る = () => page.evaluate(() => ({ 高さ: document.getElementById("app").dataset.tall, 字: document.getElementById("gloss").textContent, 途中: KonjakuAnswer.MAP.途中,
+      段: document.getElementById("card").innerText, 保存: document.getElementById("save").checkVisibility() }));
+    const 前 = await 見る();
+    must(前.高さ === "map" && 前.字 !== 前.途中, `答えが出た「地図だけ」になっていない（この検査が何も見ていない）: ${JSON.stringify(前)}`);
+    page.止める = true;
+    await page.evaluate(() => sessionStorage.clear());   // さっき調べた控えを使わせない
+    // 押した、その描画のうちに見る。あとで直っても、一度出たら前の場所の答えを読ませている
+    await page.evaluate(() => { const n = document.getElementById("app"), 控 = [];
+      new MutationObserver(() => 控.push([n.dataset.tall, document.getElementById("gloss").textContent, document.getElementById("save").checkVisibility()])).observe(n, { attributes: true, attributeFilter: ["data-tall"] });
+      globalThis.__控 = 控; });
+    await page.mouse.click(100, 250);
+    const 後 = await 見る(), 控 = await page.evaluate(() => globalThis.__控);
+    must(後.高さ === "hint" && 控.length > 0, `段が出ていない（この検査が何も見ていない）: ${JSON.stringify(後)}`);
+    must(後.字 === 後.途中 && !後.保存 && !後.段.includes(前.字), `押した直後の段に、前の場所の答えか保存が出た: ${JSON.stringify(後)}`);
+    must(控.every(([, 字, 保]) => 字 === 後.途中 && !保), `一度、前の場所の答えが出た: ${JSON.stringify(控)}`);
+    return `「${前.字}」のあと、別の場所を押すと「${後.字}」`;
   },
 });
 // 調べている最中に答えの段を出しても、いまの場所の答えは捨てない。
@@ -8573,7 +8598,7 @@ const 字を替えて = async (倍, viewport, 見る) => {
     return 出;
   } finally { await b.close(); }
 };
-for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1.5], [390, 664, 2], [320, 568, 2]]) CASES.push({
+for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1.5], [390, 664, 2], [320, 568, 2], [667, 375, 1], [320, 480, 1]]) CASES.push({
   name: `どの状態でも、選ぶ点は「ここ」の印の下・出典と検索欄と現在地は画面の中・保存は押せる（${幅}×${高}・字 ${倍 * 100}%）`,
   path: "/about", origin: NEXT_BASE, viewport: SP,
   check: () => 字を替えて(倍, { width: 幅, height: 高 }, async (page) => {
@@ -8593,10 +8618,12 @@ for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1.5], [390, 664, 2], [3
         const 欄 = getComputedStyle(document.getElementById("bar")).visibility !== "hidden";
         if (欄) { 入る("検索欄", "#q"); 入る("現在地", "#here"); 押せる("現在地", "#here"); }
         // 印が、上に載るものの裏に入らない。いちばん小さい画面で字 200% の答えの段だけは、答えを優先して見ない
-        const 印 = 箱(".me"), 重 = (b) => 印.left < b.right && b.left < 印.right && 印.top < b.bottom - 1 && b.top < 印.bottom - 1;
+        const 印 = 箱(".me"), 重 = (b, 印の = 印) => 印の.left < b.right && b.left < 印の.right && 印の.top < b.bottom - 1 && b.top < 印の.bottom - 1;
         if (!(除く && document.getElementById("app").dataset.tall !== "more"))
           for (const [名, s] of [["検索欄", "#q"], ["答え", "#card"], ["色の意味", "#legend"], ["出典", ".attrib a"]])
             if ((s !== "#q" || 欄) && document.querySelector(s).checkVisibility() && 重(箱(s))) 悪い.push(`「ここ」の印が、${名}の裏に入る`);
+        const 札 = document.querySelector(".me-label");
+        if (!除く && 欄 && !document.getElementById("did").checkVisibility() && 札.checkVisibility() && 重(箱("#q"), 札.getBoundingClientRect())) 悪い.push("「ここ」の札が、検索欄の裏に入る");
         if (document.documentElement.scrollWidth > innerWidth) 悪い.push("横にはみ出す");
         return { 悪い, 欄 };
       }, 幅 === 320 && 倍 === 2);
@@ -8614,6 +8641,12 @@ for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1.5], [390, 664, 2], [3
     await page.evaluate(() => document.getElementById("tall").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await page.waitForTimeout(400);
     must(await page.evaluate(() => document.activeElement.id === "q" && document.getElementById("q").checkVisibility({ visibilityProperty: true })), "字を打っている検索欄が、隠れたか、外れた");
+    // 保存した直後の 1 行が出ると、地図の見える所がいちばん狭くなる。札は譲るが、印（丸）は隠さない
+    await page.evaluate(() => { document.activeElement.blur(); document.querySelector('.tabs__item[data-mode="map"]').click(); });
+    if (await page.evaluate(() => document.getElementById("app").dataset.tall === "more")) await page.locator("#tall").click();
+    await page.locator("#save").click();
+    must(await page.locator("#did").isVisible(), "保存した直後の 1 行が出ていない（この検査が何も見ていない）");
+    await 見る("保存した直後");
     return 見た.join("・");
   }),
 });
