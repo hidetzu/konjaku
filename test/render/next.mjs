@@ -4861,6 +4861,8 @@ for (const [名, viewport, 倍] of [["広い幅", PCな幅, 1], ["狭い幅", SP
   name: `上の帯の行き先が、見えて押せる: ${面}（${名}）`, path, origin: NEXT_BASE, viewport,
   setup: (page) => page.addInitScript((倍) => {
     localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([1, 2, 3].map((i) => ({ lat: 35 + i / 10, lon: 139, name: `場所 ${i}`, value: "低地", at: 1 }))));
+    // 地図が別の場所を覚えていても、深掘りの「← 地図」は、いま読んでいる場所へ行く
+    if (location.pathname === "/deep") sessionStorage.setItem("konjaku-place-v1", JSON.stringify({ lat: 36, lon: 138, from: "map", ll: "" }));
     addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${倍 * 100}%`; });
   }, 倍),
   async check(page) {
