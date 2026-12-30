@@ -1352,7 +1352,11 @@ for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
     Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("写せない（わざと）"); } }, configurable: true });
   }),
   async check(page) {
-    if (倍 > 1) await page.addStyleTag({ content: `:root{font-size:${16 * 倍}px}` });
+    if (倍 > 1) {   // ブラウザの設定で大きくする。:root の字だけ替えると、背の低い画面の CSS（max-height の rem）が効かない
+      await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: 16 * 倍, fixed: 13 * 倍 } });
+      await page.reload();
+      must(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)) === 16 * 倍, "字が大きくなっていない");
+    }
     await waitAnswer(page);
     await ひらく(page);
     const 段 = () => page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("shareText")); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
