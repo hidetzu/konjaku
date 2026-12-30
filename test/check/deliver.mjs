@@ -590,7 +590,8 @@ head("8. CI の固定");
   // ⚠ **だから、⚠ ケースの一覧そのものと突き合わせる**（⚠ 走者を通さない道）。
   //   ⚠ **掟 §3 は「2 つ持つなら機械で突き合わせろ」。**⚠ これがその突き合わせ。
   const { CASES: NEXT } = await import(pathToFileURL(join(ROOT, "test/render/next.mjs")).href);
-  const declared = NEXT.length;
+  const { CASES: WALK } = await import(pathToFileURL(join(ROOT, "test/render/walk.mjs")).href);
+  const declared = NEXT.length + WALK.length;
   if (seen !== declared) {
     bad3.push(`走者が回すのは ${seen} 件だが、⚠ 書いてあるのは ${declared} 件`);
   }
