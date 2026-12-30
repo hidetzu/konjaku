@@ -1,0 +1,115 @@
+// 散歩道を、渡された器に描く。計算と字は walk.js。
+//
+//   createWalkMarks(root, { onSelect })            番号の印と点線。root は地図と同じ大きさの器
+//   createWalkCard(root, { onSelect, onClose })    押した目印の中身。root は板の中の器
+//
+// どちらも update(state) を受けて描くだけ。地図・URL・通信には触らない。どれを選んでいるかも持たない。
+//   state は KonjakuWalk.印(…) と KonjakuWalk.中身(…) の返り。null を渡すと、しまう。
+(function (g) {
+  "use strict";
+
+  const 作る = (名, 組, 親) => {
+    const e = document.createElement(名);
+    if (組) e.className = 組;
+    親?.append(e);
+    return e;
+  };
+
+  g.createWalkMarks = (root, { onSelect }) => {
+    const 層 = 作る("div", "walk-marks", root);
+    層.hidden = true;
+    層.innerHTML = '<svg class="walk-marks__line" aria-hidden="true">'
+      + '<polyline class="walk-marks__case"/><polyline class="walk-marks__dots"/></svg>';
+    const 線 = 層.querySelectorAll("polyline");
+    // 番号順の一覧。並びが、そのままキーボードと読み上げの順になる
+    const 並び = 作る("ol", "walk-marks__list", 層);
+    let 口 = [], 目印 = [];
+
+    // 印どうしが重なる縮尺では、上に載っているほうではなく、押した所に近いほうを選ぶ
+    const 近いほう = (e, n) => {
+      if (!e.detail) return n;                         // キーボードで押した
+      const r = 層.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      const d = (m) => Math.hypot(m.x - x, m.y - y);
+      return 目印.reduce((a, b) => (d(b) < d(a) ? b : a)).n;
+    };
+
+    const update = (s) => {
+      層.hidden = !s;
+      if (!s) return;
+      目印 = s.目印;
+      並び.setAttribute("aria-label", s.読み);
+      if (口.length !== 目印.length) {
+        並び.replaceChildren();
+        口 = 目印.map((m) => {
+          const b = 作る("button", "walk-mark", 作る("li", "", 並び));
+          b.type = "button";
+          作る("span", "walk-mark__n", b);
+          作る("span", "walk-mark__name", b);
+          b.addEventListener("click", (e) => onSelect(近いほう(e, m.n)));
+          return b;
+        });
+      }
+      for (const p of 線) p.setAttribute("points", 目印.map((m) => `${m.x},${m.y}`).join(" "));
+      const w = root.clientWidth, h = root.clientHeight;
+      目印.forEach((m, i) => {
+        const b = 口[i];
+        b.children[0].textContent = m.n;
+        b.children[1].textContent = m.名前;
+        b.style.left = `${m.x}px`;
+        b.style.top = `${m.y}px`;
+        // 右に字を置く幅が無ければ、左に置く
+        b.classList.toggle("walk-mark--left", m.x > w * .6);
+        if (m.n === s.選択) b.setAttribute("aria-current", "step");
+        else b.removeAttribute("aria-current");
+        // 地図の外の印は出さない。フォーカスが移ると、器ごと流れてしまう。順にたどるのは板の「次は」
+        b.hidden = m.x < 0 || m.x > w || m.y < 0 || m.y > h;
+      });
+    };
+    return { update };
+  };
+
+  g.createWalkCard = (root, { onSelect, onClose }) => {
+    const 板 = 作る("section", "walk-card", root);
+    板.hidden = true;
+    const 頭 = 作る("div", "walk-card__top", 板);
+    const 道 = 作る("p", "walk-card__walk", 頭);
+    const 閉じる = 作る("button", "walk-card__close", 頭);
+    閉じる.type = "button";
+    閉じる.textContent = "×";
+    閉じる.addEventListener("click", () => onClose());
+    // 読み上げるのは、番号と名前だけ。板ごと読むと、答えが届くたびに全部読み直される
+    const 名 = 作る("h2", "walk-card__name", 板);
+    名.setAttribute("aria-live", "polite");
+    const 行 = Object.fromEntries(["label", "head", "sub", "断り", "一言", "一言の断り", "一言の出典"].map((k) =>
+      [k, 作る("p", `walk-card__${{ label: "label", head: "head", sub: "sub", 断り: "note",
+        一言: "one", 一言の断り: "note", 一言の出典: "note" }[k]}`, 板)]));
+    const 口 = 作る("div", "walk-card__nav", 板);
+    const 前 = 作る("button", "walk-card__prev", 口), 次 = 作る("button", "walk-card__next", 口);
+    前.type = 次.type = "button";
+    const 出典 = 作る("p", "walk-card__cite", 板);
+    let いま = null;
+    前.addEventListener("click", () => onSelect(いま.前.n));
+    次.addEventListener("click", () => onSelect(いま.次.n));
+
+    const 書く = (e, t) => { if (e.textContent !== (t ?? "")) e.textContent = t ?? ""; e.hidden = !t; };
+    const update = (s) => {
+      いま = s;
+      板.hidden = !s;
+      if (!s) return;
+      書く(道, `${s.道}　${s.何番目}　${s.順番}`);
+      閉じる.setAttribute("aria-label", s.閉じる);
+      書く(名, `${s.n}　${s.名前}`);
+      for (const k of ["label", "head", "sub", "断り"]) 書く(行[k], s.答え?.[k]);
+      書く(行.一言, s.ならでは?.文);
+      書く(行.一言の断り, s.ならでは?.断り);
+      書く(行.一言の出典, s.ならでは?.出典);
+      // 「前」が消えるとき、そこに居た人を「次は」へ移す
+      if (!s.前 && document.activeElement === 前) 次.focus();
+      書く(前, s.前?.字);
+      if (s.前) 前.setAttribute("aria-label", s.前.読み);
+      書く(次, s.次.字);
+      書く(出典, s.出典);
+    };
+    return { update };
+  };
+})(window);
