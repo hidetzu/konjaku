@@ -12,6 +12,7 @@
 import { CASES as PAGE_CASES } from "./render/next.mjs";
 import { CASES as PARTS_CASES } from "./render/nearby-parts.mjs";
 import { CASES as READ_CASES } from "./render/read-wide.mjs";
+import { CASES as PRIVACY_CASES } from "./render/privacy.mjs";
 import { CASES as WALK_CASES } from "./render/walk.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, waited, kindOfRequest,
@@ -21,7 +22,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
-const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...WALK_CASES];
+const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...PRIVACY_CASES, ...WALK_CASES];
 const SUITES = { next: NEXT_CASES };
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
 if (SUITE && !SUITES[SUITE]) {

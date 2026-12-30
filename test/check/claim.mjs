@@ -116,7 +116,7 @@ head("名乗り");
   const 読む = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
   const 名 = /id="crossDevText">([^<]+)</.exec(await 読む("public/saved.html"))?.[1];
   const 欠け = 名 ? [] : ["/saved のボタンの名前を読めない"];
-  const 引く数 = { "public/take.html": 2, "public/privacy.html": 1, "docs/SPEC.md": 1, "public/saved-page.js": 1 };
+  const 引く数 = { "public/take.html": 2, "public/privacy.html": 2, "docs/SPEC.md": 1, "public/saved-page.js": 1 };
   for (const [f, 数] of Object.entries(引く数)) {
     const 字 = await 読む(f);
     const 在る = 字.split(f.endsWith(".js") ? `crossDevText.textContent = "${名}"` : `「${名}」を押`).length - 1;

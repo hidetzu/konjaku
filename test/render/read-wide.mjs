@@ -7,8 +7,8 @@ import { NEXT_BASE, must } from "./lib.mjs";
 import { 合言葉の口 } from "./next.mjs";
 
 const 控えの鍵 = "konjaku-next-saved-v1";
-const 甲 = { lat: 35.67170, lon: 139.79650, name: "甲の町", value: "旧水部", at: 1788000000000 };
-const 乙 = { lat: 36.56200, lon: 136.66250, name: "乙の町", value: "台地", at: 1787900000000 };
+export const 甲 = { lat: 35.67170, lon: 139.79650, name: "甲の町", value: "旧水部", at: 1788000000000 };
+export const 乙 = { lat: 36.56200, lon: 136.66250, name: "乙の町", value: "台地", at: 1787900000000 };
 const 丙 = { lat: 43.06210, lon: 141.35440, name: "丙の町", value: "扇状地", at: 1787800000000 };
 const 地図の = (p) => `./?ll=${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 
@@ -20,7 +20,7 @@ const の場所 = (url) => { const [z, x] = 何番(url); return [甲, 乙, 丙].
 const 開ける = { "access-control-allow-origin": "*" };
 const 絵 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
-const 外を返す = async (page) => {
+export const 外を返す = async (page) => {
   await page.route((u) => u.origin !== NEXT_BASE, (r) => r.fulfill({ status: 404, headers: 開ける, body: "" }));
   await page.route((u) => /cyberjapandata\.gsi\.go\.jp$/.test(u.hostname) && /\.(png|jpg)$/.test(u.pathname),
     (r) => r.fulfill({ status: 200, headers: 開ける, contentType: "image/png", body: 絵 }));
@@ -29,7 +29,7 @@ const 外を返す = async (page) => {
       properties: { code: 区分.get(の場所(r.request().url())) }, geometry: { type: "Polygon",
         coordinates: [[[120, 20], [150, 20], [150, 50], [120, 50], [120, 20]]] } }] }) }));
 };
-const 置く = (page, 並び) => page.addInitScript(([鍵, 値]) => {
+export const 置く = (page, 並び) => page.addInitScript(([鍵, 値]) => {
   if (localStorage.getItem(鍵) === null) localStorage.setItem(鍵, 値);   // 読み直しで書き戻さない
 }, [控えの鍵, JSON.stringify(並び)]);
 
@@ -284,7 +284,7 @@ for (const [名, width, height, 字] of [["1280", 1280, 800, 1], ["700", 700, 90
   return 言った;
 }, { 並び: null, path: "/take", setup: (page) => 合言葉の口(page) });
 
-// 場所が、どこへ届くか。/privacy の 4 の文と合わせて直すこと（ここが落ちたら、文も見る）。
+// 場所が、どこへ届くか。/privacy の文と合うことは privacy.mjs が見る。
 {
   const J = "www.j-shis.bosai.go.jp", 地理院 = ["cyberjapandata.gsi.go.jp", "maps.gsi.go.jp"];
   const 先 = [];   // { 段, 宛先, 字, 本文 }
