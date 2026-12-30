@@ -18,6 +18,7 @@
 //   npm run gate -- --since=2026-10-11 ⚠ その日からを窓にする（⚠ 掲載を更新した日など）
 //   npm run gate -- --sql              ⚠ 打つ SQL を出すだけ（⚠ 叩かない）
 import { __test } from "./stats.mjs";
+import { 日付, 日前, 何日目 } from "../record-date.js";
 
 const SQL_ONLY = process.argv.includes("--sql");
 
@@ -29,19 +30,17 @@ const SQL_ONLY = process.argv.includes("--sql");
 // ⚠ **線は窓の長さに合わせて伸ばす**（⚠ 1 日 0.5 件 × 窓の日数）。⚠ **線そのものは変えない。**
 const 窓を読む = (argv, 今日 = new Date()) => {
   const a = argv.find((x) => x.startsWith("--since="))?.slice(8);
-  if (!a) return { 種類: "直近", 日数: 14, 名: "直近 14 日", SQL: "date('now','-14 days')" };
+  if (!a) return { 種類: "直近", 日数: 14, 名: "直近 14 日", SQL: `'${日前(14, 今日.getTime())}'` };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a)) return { 誤り: `--since は YYYY-MM-DD（来たのは ${a}）` };
   const 始め = new Date(`${a}T00:00:00Z`);
   if (Number.isNaN(始め.getTime())) return { 誤り: `--since がその日を指していない（${a}）` };
   // ⚠ **日数は、⚠ 始めの日も入れて数える**（⚠ 当日に打ったなら 1 日）。
-  const 日数 = Math.floor((Date.UTC(今日.getUTCFullYear(), 今日.getUTCMonth(), 今日.getUTCDate())
-    - 始め.getTime()) / 86400000) + 1;
+  const 日数 = 何日目(a, 今日.getTime());
   // ⚠ **今日が何日かを添える**（2026-10-10 に足した。⚠ **自分で躓いた**）。
-  //   ⚠ **記録の日付は UTC**（`events.js`。⚠ `toISOString().slice(0, 10)`）。
-  //   ⚠ **日本時間の朝 9 時より前は、⚠ UTC はまだ前の日。**
   //   ⚠ **出した日を `--since` に渡したら「先の日」と言われて、⚠ 理由が分からなかった。**
+  //   ⚠ 記録の日付が UTC で、日本時間の朝 9 時より前は前の日だったため。いまは日本時間（record-date.js）。
   if (日数 < 1)
-    return { 誤り: `--since が先の日（${a}）。⚠ 記録は UTC の日付で、⚠ 今日は ${今日.toISOString().slice(0, 10)}` };
+    return { 誤り: `--since が先の日（${a}）。⚠ 記録は日本時間の日付で、⚠ 今日は ${日付(今日.getTime())}` };
   return { 種類: "から", 日数, 名: `${a} から ${日数} 日`, SQL: `'${a}'` };
 };
 const 窓 = 窓を読む(process.argv);
@@ -80,9 +79,9 @@ const SQL = `${__test.入口を作る(null, { 最初の入口も: true })}
          COUNT(DISTINCT CASE WHEN i.referrer NOT IN ('direct','konjaku')
                              THEN e.session_id END) AS 外からの訪問,
          MIN(e.created_at) AS 最初の日,
-         julianday(date('now')) - julianday(MIN(e.created_at)) + 1 AS 経過日数,
+         julianday('${日付()}') - julianday(MIN(e.created_at)) + 1 AS 経過日数,
          COUNT(DISTINCT e.created_at) AS 記録のある日,
-         COUNT(DISTINCT CASE WHEN e.created_at >= ${窓.SQL ?? "date('now','-14 days')"}
+         COUNT(DISTINCT CASE WHEN e.created_at >= ${窓.SQL ?? `'${日前(14)}'`}
                                AND i.referrer NOT IN ('direct','konjaku')
                              THEN e.session_id END) AS 窓の外から
   FROM events_simple e JOIN 訪問の入口 i ON i.session_id = e.session_id
@@ -211,7 +210,7 @@ if (直に走らせた) {
     process.exit(1);
   }
 
-  書く(`成長と健康（全期間 ／ ${new Date().toISOString().slice(0, 10)} 時点）\n`);
+  書く(`成長と健康（全期間 ／ ${日付()} 時点）\n`);
 
   // ---- 成長（流入）----
   const 成長 = 成長を判定する({

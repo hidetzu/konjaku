@@ -2,13 +2,15 @@
 //
 // ここが守っているもの:
 //   印      日本時間の 0 時で替わる。開いたままのタブでも、時刻帯が違っても同じ
+//   日付    記録につける日付も、読む側の「今日」も、印と同じ境目で替わる
 //   項目    決めた項目のほかは、送らない・残さない。条件つきで足したものも見つける
 //
 // 外へは出ない（時計・置き場・fetch・D1 は、どれもここで作った偽物）。
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
-import { PUB, ok, bad, head } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, head, LINE_COMMENT } from "./lib.mjs";
 import { route } from "../../events.js";
 
 const [決める側, 送る側] = await Promise.all(["measure.js", "measure-send.js"].map((f) => readFile(join(PUB, f), "utf8")));
@@ -65,6 +67,65 @@ head("計測の印は、日本時間の 0 時で替わる");
   確かめる(二 && 二 !== 一, "印を置けない端末で、日をまたいでも替わらない");
   欠け.length ? bad(欠け.join(" ／ "))
     : ok("印は日本時間の 0 時で替わる（開いたままのタブ、4 つの時刻帯、置けない端末）");
+}
+
+// ---------- 日付 ----------
+head("記録の日付と、読む側の「今日」は、日本時間の 0 時で替わる");
+{
+  const 欠け = [];
+  const M = 開く({ now: 0 }).M;
+  // 右の 2 つは手で書いた答え（その日と、その 14 日前）。式から作ると、式の間違いに気づけない。
+  const 時 = [
+    ["2026-12-30T08:59:59.999", "2026-12-30", "2026-12-16"],
+    ["2026-12-30T09:00:00.000", "2026-12-30", "2026-12-16"],
+    ["2026-12-30T23:59:59.999", "2026-12-30", "2026-12-16"],
+    ["2026-12-31T00:00:00.000", "2026-12-31", "2026-12-17"],
+  ];
+  // 本物の stats と gate を、時計だけ替えて走らせる。--sql は、打つ SQL を出すだけで叩かない。
+  //   それでも叩きに行ったときのために、npx の無い PATH と、鍵の無い HOME を渡す（本番の D1 へ届かない）。
+  const 走らせる = (名, now, TZ, 引数 = []) => {
+    const 時計 = `const D = Date; globalThis.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(${now}); } static now() { return ${now}; } };`;
+    const r = spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(時計)}`,
+      join(ROOT, "scripts", 名), "--sql", ...引数],
+      { env: { PATH: "/nonexistent", HOME: "/nonexistent", npm_config_offline: "true", TZ }, encoding: "utf8", timeout: 20000 });
+    return { 出た: `${r.stdout ?? ""}${r.stderr ?? ""}`, 終わり: r.status };
+  };
+  // gate の「時点」は、叩いたあとにしか出ない。日付の式を自分で持っていないことを、字で見る。
+  for (const 名 of ["stats.mjs", "gate.mjs"])
+    if (/toISOString\(/.test((await readFile(join(ROOT, "scripts", 名), "utf8")).replace(LINE_COMMENT, "$1")))
+      欠け.push(`${名} が、record-date.js を通さずに日付を作っている`);
+  for (const [t, 今日, 前] of 時) {
+    const now = Date.parse(`${t}+09:00`);
+    let 書いた = null;
+    const env = { DB: { prepare: (sql) => ({ bind: (...v) => ({ run: async () => {
+      書いた = v[/\(([^)]+)\)/.exec(sql)[1].split(",").map((x) => x.trim()).indexOf("created_at")];
+    } }) }) } };
+    const body = JSON.stringify(M.本文({ event: "page_load", page: "map" }));
+    await route(new Request("https://example.test/api/events", { method: "POST", body,
+      headers: { Origin: "https://example.test", "Content-Length": String(Buffer.byteLength(body)) } }), env, now);
+    if (書いた !== 今日) 欠け.push(`${t}: 記録の日付が ${書いた}（${今日} のはず）`);
+    const 印の日 = M.訪問(null, { now }).day;
+    if (印の日 !== 今日) 欠け.push(`${t}: 印の日付が ${印の日}（${今日} のはず）`);
+
+    for (const TZ of ["Asia/Tokyo", "America/Los_Angeles"]) {
+      const s = 走らせる("stats.mjs", now, TZ), g = 走らせる("gate.mjs", now, TZ);
+      const いつ = `${t}（${TZ}）`;
+      if (s.終わり !== 0 || g.終わり !== 0) { 欠け.push(`${いつ}: 走らない: ${(s.終わり ? s : g).出た.slice(0, 200)}`); continue; }
+      if (!s.出た.includes(`${今日} 時点`)) 欠け.push(`${いつ}: stats が今日を ${今日} と言わない`);
+      for (const [名, 出た, ある] of [["stats", s.出た, [前]], ["gate", g.出た, [前, 今日]]]) {
+        const 日々 = [...new Set(出た.replace(/^.*時点.*$/m, "").match(/'\d{4}-\d\d-\d\d'/g) ?? [])].map((x) => x.slice(1, -1)).sort();
+        if (日々.join() !== ある.join()) 欠け.push(`${いつ}: ${名} の SQL の日付が ${日々.join("・") || "無い"}（${ある.join("・")} のはず）`);
+        if (/date\('now'/.test(出た)) 欠け.push(`${名} の SQL が、D1 の時計（UTC）で今日を決めている`);
+      }
+      // その日を --since に渡せるのは、日本時間でその日になってから
+      const w = 走らせる("gate.mjs", now, TZ, ["--since=2026-12-31"]);
+      const 通る = 今日 === "2026-12-31";
+      if ((w.終わり === 0) !== 通る) 欠け.push(`${いつ}: --since=2026-12-31 が${通る ? "通らない" : "通る"}`);
+      if (!通る && !w.出た.includes(`今日は ${今日}`)) 欠け.push(`${いつ}: 断るときに、今日を ${今日} と言わない`);
+    }
+  }
+  欠け.length ? bad(欠け.join(" ／ "))
+    : ok("記録の日付・印・stats・gate は、同じ日本時間の 0 時で替わる（朝 9 時と 0 時の前後、2 つの時刻帯）");
 }
 
 // ---------- 項目 ----------

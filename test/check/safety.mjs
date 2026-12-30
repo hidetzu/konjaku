@@ -25,6 +25,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT } from "./lib.mjs";
+import { 日付 } from "../../record-date.js";
 
 
 // ⚠ URL に地名と座標を載せているので、Referer で外へ出さないこと。
@@ -571,7 +572,7 @@ head("1.9 計測の集計（訪問の入口）");
 // ⚠ **子プロセスで走らせる。**⚠ **`node:sqlite` は Node 22 ではフラグ越しだから**
 //   （⚠ CI は Node 22・⚠ 手元は 25。⚠ **「手元に入っているものを、⚠ CI にもあると思わない」**）。
 {
-  const 日 = new Date().toISOString().slice(0, 10);   // ⚠ 表と同じく UTC の日
+  const 日 = 日付();   // 表と同じ日付（record-date.js）
   const P = join(ROOT, "scripts", "stats.mjs");
   const 道のり = [
     // ⚠ **1 人が about（app-village）→ 地図 → 深掘り と進んだ形。**⚠ **2 行目から konjaku になる。**
@@ -915,7 +916,6 @@ head("1.9 成長と健康を判定する口（npm run gate）");
           if (!w.誤り) 欠け.push(`${悪い} を受け入れている（⚠ 窓 ${w.名}）`);
         }
         // ⚠ **先の日と言うときは、⚠ 今日が何日かを添えること**（2026-10-10 に足した）。
-        //   ⚠ **記録の日付は UTC。**⚠ **日本時間の朝 9 時より前は、⚠ UTC はまだ前の日。**
         //   ⚠ **自分で躓いた**: ⚠ **出した日を渡して「先の日」と言われ、⚠ 理由が分からなかった。**
         const 先 = G.窓を読む(["--since=2026-10-11"], 今日);
         if (!/2026-10-10/.test(先.誤り ?? ""))
