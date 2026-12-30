@@ -32,7 +32,7 @@ const 色 = (page) => page.evaluate(() => {
     `rgb(${[...c.getContext("2d").getImageData(40, 40, 1, 1).data].slice(0, 3).join(", ")})`);
   return { 画素: [...new Set(画素)], 水: 値("water"), 緑: 値("park") };
 });
-const 引く = async (page, dx) => {
+const 引く = async (page, dx, 離す前に = async () => {}) => {
   const p = await page.evaluate((dx) => {
     const m = document.getElementById("map");
     for (let y = 120; y < innerHeight - 90; y += 12) for (let x = 12; x < innerWidth - 12; x += 12)
@@ -41,8 +41,19 @@ const 引く = async (page, dx) => {
   }, dx);
   must(p, "引ける点が見つからない（この検査は何も見ていない）");
   await page.mouse.move(p.x, p.y); await page.mouse.down();
-  await page.mouse.move(p.x + dx, p.y, { steps: 6 }); await page.mouse.up();
+  await page.mouse.move(p.x + dx, p.y, { steps: 6 }); await 離す前に(); await page.mouse.up();
 };
+// 成り立ちの塗り。どのタイルも、縦の帯に分けて塗る。null の帯は塗らない
+const 帯で塗る = (page, 帯) => page.route(/experimental_landformclassification1/, (r) => {
+  const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), n = 2 ** z;
+  const 経 = (x) => x / n * 360 - 180, 緯 = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+  const [北, 南] = [緯(y), 緯(y + 1)];
+  const features = 帯.flatMap((code, i) => {
+    const [西, 東] = [経(x + i / 帯.length), 経(x + (i + 1) / 帯.length)];
+    return code ? [{ type: "Feature", properties: { code }, geometry: { type: "Polygon", coordinates: [[[西, 北], [東, 北], [東, 南], [西, 南], [西, 北]]] } }] : [];
+  });
+  return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ type: "FeatureCollection", features }) });
+});
 
 // 見るのは自前の描き方。basemap.js の「使う」を画像へ戻しているあいだも、同じ物を見る
 const 描き方を選ぶ = (page, 名) => page.route("**/basemap.js", async (r) => {
@@ -227,13 +238,7 @@ export const CASES = [
       return "字は下に入る";
     })),
 
-  件("成り立ちの塗り: タイルの境に、線が出ない", (page) => page.route(/experimental_landformclassification1/, (r) => {
-    const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), n = 2 ** z;
-    const 経 = (x) => x / n * 360 - 180, 緯 = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
-    const [西, 東, 北, 南] = [経(x), 経(x + 1), 緯(y), 緯(y + 1)];
-    return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ type: "FeatureCollection", features: [{
-      type: "Feature", properties: { code: "10101" }, geometry: { type: "Polygon", coordinates: [[[西, 北], [東, 北], [東, 南], [西, 南], [西, 北]]] } }] }) });
-  }), async (page) => {
+  件("成り立ちの塗り: タイルの境に、線が出ない", (page) => 帯で塗る(page, ["10101"]), async (page) => {
     const 見る = () => page.evaluate(() => {
       const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let 薄い = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) 薄い++;
@@ -245,6 +250,37 @@ export const CASES = [
     must(r.薄い === 0, `タイルの境に、薄い画素が ${r.薄い} 個ある`);
     return `${r.全部} 画素に、むらが無い`;
   }),
+
+  // 画素の読み返しは重い。引くたびに読むと引っかかるので、使う一覧を開いたときだけ読む
+  ...[["塗れていない所があるとき", null, true], ["全部塗れているとき", "10904", false]].map(([名, 端の帯, 白い]) =>
+    件(`成り立ちの塗り: 引いているあいだ画素を読み返さず、止まれば塗りも凡例もそろう（${名}）`, async (page) => {
+      await page.addInitScript(() => {
+        const 元 = CanvasRenderingContext2D.prototype.getImageData;
+        window.読み返し = 0;
+        CanvasRenderingContext2D.prototype.getImageData = function (...a) { if (this.canvas.dataset.layer === "paint") window.読み返し++; return 元.apply(this, a); };
+      });
+      await 帯で塗る(page, ["10101", "10701", "10501", "10202", 端の帯]);
+    }, async (page) => {
+      await 描けた(page);
+      await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
+      await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきるまで
+      await page.waitForTimeout(600);
+      const 見る = () => page.evaluate(() => ({ 塗り: document.querySelector('[data-layer="paint"]').toDataURL(), 凡例: document.getElementById("legend").textContent, 読: window.読み返し }));
+      const 前 = await 見る();
+      let 止めた;
+      // 40px なら「ここ」は同じ帯の中。帯が替わると、凡例の「（ここ）」も替わる
+      await 引く(page, -40, async () => { await page.waitForTimeout(400); 止めた = await 見る(); });
+      await page.waitForTimeout(1500);
+      const 後 = await 見る();
+      must(止めた.塗り !== 前.塗り, "引いても塗りが動いていない");
+      must(止めた.塗り === 後.塗り && 止めた.凡例 === 後.凡例, "指を離さずに止めたとき、塗りか凡例が、離したあとと違う");
+      must(後.読 === 0, `一覧を開く前に、塗りの画素を ${後.読} 回読み返している`);
+      await page.evaluate(() => document.getElementById("more").click());   // 狭い画面では、畳んだ中に入る
+      const r = await page.evaluate(() => { const e = document.getElementById("sheetState"); return { 出ている: !e.hidden, 字: e.textContent, 読: window.読み返し }; });
+      must(r.出ている === 白い && /白いところは/.test(r.字) === 白い, `一覧の「白いところは」が合わない: ${JSON.stringify(r)}`);
+      must(r.読 === 1, `一覧を開いて、画素を ${r.読} 回読んだ`);
+      return 白い ? "一覧に「白いところは」が出る" : "「白いところは」は出ない";
+    })),
 
   件("下地: 昔の写真を出しているあいだ、いまの地名を重ねない", (page) => page.route(ベクトル, (r) => 返す(r, 地図())),
   async (page) => {

@@ -264,7 +264,7 @@
   // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。
   const face = document.createElement("canvas");
   face.dataset.layer = "paint";
-  // 塗れていない画素を毎回読み返すので、画素は手元に置く。置かないと、ほかの絵の描き終わりまで答えの字も待たされる
+  // 画素は手元に置く。GPU に積むと、引いて止めたあとに 1 秒前後止まることがあった（GPU を CPU で真似た Chromium で実測）
   face.getContext("2d", { willReadFrequently: true });
   face.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:.42;pointer-events:none";
   map.appendChild(face);
@@ -286,10 +286,11 @@
   //   面積は「どれが広いか」を決めるためだけに使い、画面には出さない。
   let seen = new Map();
   // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
-  let unpainted = false;
+  let 塗り終えた = false;
 
   let drawSeq = 0;
   async function drawFace(left, top, w, h) {
+    塗り終えた = false;
     const seq = ++drawSeq;   // ⚠ **古い結果でいまの画面を上書きしない**（`change-review` §4）
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const 画素に = (v) => Math.round(v * dpr) / dpr;   // 角を画素にそろえる。半端だと、タイルの境に線が出る
@@ -381,12 +382,21 @@
     }
     if (seq !== drawSeq) return;
     seen = tally;
-    // 塗れていない画素を数える。取れなかったのではなく、分類が無い。
-    const px = g.getImageData(0, 0, face.width, face.height).data;
+    塗り終えた = true;
+    if (!sheet.hidden) 白を言う();
+    drawLegend();
+  }
+
+  // 塗れていない画素があれば、一覧に書く。取れなかったのではなく、分類が無い。
+  //   画素の読み返しは重い。塗るたびに読むと、引いたときに引っかかる。使うのは一覧だけなので、開いたときに読む。
+  function 白を言う() {
+    if (!塗り終えた || era) return;   // 塗っている途中なら、塗り終えたときに呼ばれる
+    const px = face.getContext("2d").getImageData(0, 0, face.width, face.height).data;
     let 空 = 0;
     for (let i = 3; i < px.length; i += 4) if (px[i] < 8) 空++;
-    unpainted = 空 / (px.length / 4) > 0.02;
-    drawLegend();
+    // 割合は言わない。言わなければ嘘にならない。
+    sheetState.hidden = 空 / (px.length / 4) <= 0.02;
+    sheetState.textContent = sheetState.hidden ? "" : "白いところは、まだ分類されていません（土地の区分ではなく、データの状態です）";
   }
 
   // 多角形のおおよその面積。どれが広いかを決めるためだけに使う。
@@ -486,10 +496,8 @@
       const here = nm === hereName;
       return `<li class="${here ? "here" : ""}"><i style="background:${paint(nm)}"></i>${esc(nm)}${here ? "（ここ）" : ""}</li>`;
     }).join("");
-    // 塗れていない画素があれば、それは「まだ分類されていない」。
-    //   割合は言わない。言わなければ嘘にならない。
-    sheetState.hidden = !unpainted;
-    if (unpainted) sheetState.textContent = "白いところは、まだ分類されていません（土地の区分ではなく、データの状態です）";
+    sheetState.hidden = true;
+    白を言う();
     sheet.hidden = false;
     $("sheetClose").focus();
   }
