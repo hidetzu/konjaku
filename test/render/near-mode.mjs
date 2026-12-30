@@ -218,7 +218,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 1280, height: 800 
   await page.mouse.click(box.x, box.y); must(await attribOpen(page), "出典の札を押しても、開かない");
   return "輪は境目、札は出典";
 }, { viewport });
-足す(`出典の見えない押し代に掛かった番号を押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く（幅 ${viewport.width}）`, "富岡", async (page) => {
+// 続けて 2 回押しても、Shift を押しながらでも、1 回と同じ
+for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y)], ["続けて 2 回", async (page, at) => { for (const wait of [250, 0]) { await page.mouse.click(at.x, at.y); await page.waitForTimeout(wait); } }],   // 1 回目で地図が動いてから、同じ所を押す
+  ["Shift を押しながら", async (page, at) => { await page.keyboard.down("Shift"); await page.mouse.click(at.x, at.y); await page.keyboard.up("Shift"); }]])
+足す(`出典の見えない押し代に掛かった番号を${pressName}押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く（幅 ${viewport.width}）`, "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
   await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
   await page.waitForTimeout(600);
@@ -236,11 +239,28 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 1280, height: 800 
     r = await underAttrib(page, ".near-mark");
   }
   must(r.at, `出典の押し代の下に、番号が無い（この検査が何も見ていない）: ${JSON.stringify(r)}`);
-  await page.mouse.click(r.at.x, r.at.y);
+  await press(page, r.at);
   must(!await attribOpen(page), "番号を押したのに、出典が開いた");
   await 待つ(page, () => { const mid = (e) => { const q = e.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; }, [x, y] = mid(document.querySelector(".me"));
     return !document.querySelector("#map[data-sliding]") && [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility() && Math.hypot(mid(e)[0] - x, mid(e)[1] - y) < 30); }, "押した番号が「ここ」へ来る");
   return "番号へ";
+}, { viewport });
+足す(`見えている出典の札を押したら、印の押せる広さが掛かっていても、出典が開く（幅 ${viewport.width}）`, "富岡", async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  let r = await underAttrib(page, ".near-dot--border");
+  for (let i = 0; i < 4 && !r.at; i++) {
+    const d = [r.to.x - r.me.x, r.to.y - r.me.y];
+    await 境目を渡す(page, [d[0] * 一px, -d[1] * 一px]); await 動かす(page, "東陽"); await 動かす(page, "富岡"); await 境目が来る(page, d);
+    r = await underAttrib(page, ".near-dot--border");
+  }
+  must(r.at, `札のすぐ上に、輪が無い: ${JSON.stringify(r)}`);
+  // 輪の真下の、札の上の端。輪の押せる広さ（44px）の中
+  const at = await page.evaluate((mark) => { const x = mark.x, y = document.getElementById("attribText").getBoundingClientRect().top + 4;
+    return { x, y, onLabel: !!document.elementFromPoint(x, y)?.closest(".attrib__box"), away: y - mark.y }; }, r.at);
+  must(at.onLabel && at.away > 0 && at.away < 22, `札に、輪の押せる広さが掛かっていない（この検査が何も見ていない）: ${JSON.stringify(at)}`);
+  await page.mouse.click(at.x, at.y);
+  must(await attribOpen(page) && !await page.evaluate(() => !!document.querySelector(".near-list [aria-current]")), "札を押したのに、出典が開かないか、輪が選ばれた");
+  return `輪から ${at.away.toFixed()}px 下の札で、出典が開く`;
 }, { viewport });
 }
 

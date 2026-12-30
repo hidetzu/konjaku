@@ -1,4 +1,5 @@
 // 今昔のサーバ ── ⚠ **口は 2 つだけ。**⚠ **どちらも静的アセットに一致しないときだけ動く。**
+//   ほかに 1 時間ごとの掃除（scheduled）が在る。間隔は `wrangler.jsonc` の triggers。
 //
 //   /api/events     ⚠ 計測（`events.js`）
 //   /api/handoff*   ⚠ 合言葉で荷物を手渡す（`handoff.js`）
@@ -20,7 +21,7 @@
 // 手元で本物に近い形で動かす（`/take` と `/take.html` の行き来まで、本番と同じになる。`npm run serve` はならない）:
 //   npx wrangler d1 migrations apply konjaku --local
 //   npx wrangler dev --local
-import { route as handoff } from "./handoff.js";
+import { route as handoff, cleanUpExpired } from "./handoff.js";
 import { route as events } from "./events.js";
 
 export default {
@@ -32,5 +33,9 @@ export default {
     // ⚠ **計測の口は `events.js` が全部持つ。**
     if (url.pathname === "/api/events") return events(req, env);
     return new Response(null, { status: 404 });
+  },
+  // 期限の切れた共有データを消す。何を消すかは `handoff.js` が持つ
+  async scheduled(controller, env) {
+    await cleanUpExpired(env);
   },
 };
