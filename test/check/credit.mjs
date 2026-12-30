@@ -20,7 +20,7 @@
 
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { ROOT, PUB, ok, bad, head, src, htmlFiles } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, head, src, htmlFiles, stripJs } from "./lib.mjs";
 
 head("出典");
 
@@ -50,6 +50,11 @@ head("出典");
     名乗り
       ? ok(`${f}（地理院）`)
       : bad(`${f}: 地理院タイルを読んでいるのに、⚠ 出典表記が無い（⚠ 出典明示は利用の条件）`);
+    // その場で読み込んで使うときは、字に加えて、地理院タイル一覧へのリンクも条件。
+    //   見えていることと押せることは、実描画（deep-shape.mjs、read-wide.mjs、next.mjs）が見る。
+    /<a\b[^>]*href="https:\/\/maps\.gsi\.go\.jp\/development\/ichiran\.html"/.test(s + js.map((n) => stripJs(src[n] ?? "", n)).join("\n"))
+      ? ok(`${f} は、地理院タイル一覧へ行ける`)
+      : bad(`${f}: 地理院タイルを読んでいるのに、地理院タイル一覧へのリンクが無い（利用の条件）`);
   }
 }
 
