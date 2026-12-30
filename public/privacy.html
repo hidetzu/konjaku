@@ -34,7 +34,6 @@
 <script src="./theme.js"></script>
 <link rel="stylesheet" href="./theme.css">
 <link rel="stylesheet" href="./brand.css">
-<link rel="stylesheet" href="./foot.css">
 <link rel="stylesheet" href="./about.css">
 
 <!-- プライバシーポリシー。何を送り、何を預け、いつ使えなくなるかを言う。
@@ -46,28 +45,28 @@
      合言葉の期限の分数は、ここに書かない。画面は ttl_sec から文を作る決まりで
      （docs/sync-api.md）、ここに数字を持つと 2 か所になる。 -->
 <header class="brand">
-  <div class="brand__inner">
+  <div class="brand__inner page">
     <a class="brand__name" href="./">
       <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
       <span class="brand__words"><span class="brand__title">今昔</span><span class="brand__tag">この土地は、昔なんだったのか？</span></span>
     </a>
-    <details class="theme" id="theme" hidden>
-      <summary class="theme__btn" aria-label="色みを選ぶ">
-        <svg class="theme__icon" viewBox="0 0 24 24" width="20" height="20"
-             aria-hidden="true" focusable="false"></svg>
-      </summary>
-      <div class="theme__panel" role="group" aria-label="色み">
-        <button class="theme__item" type="button" data-v="auto" aria-pressed="true">端末に合わせる</button>
-        <button class="theme__item" type="button" data-v="light" aria-pressed="false">明るい</button>
-        <button class="theme__item" type="button" data-v="dark" aria-pressed="false">暗い</button>
-      </div>
-    </details>
+    <a class="brand__map" href="./">地図</a>
+    <a class="star" id="star" href="./saved" aria-label="保存した場所">
+      <span id="starMark" aria-hidden="true">☆</span><span id="starCount" aria-hidden="true"></span><span class="star__word" aria-hidden="true">保存した場所</span>
+    </a>
     <details class="menu">
       <summary class="menu__btn" aria-label="メニュー">
         <span class="menu__bars" aria-hidden="true"></span>
       </summary>
       <nav class="menu__panel" aria-label="サイトの案内">
         <a class="menu__item" href="./about">このサイトについて</a>
+        <label class="menu__theme" id="theme" hidden>明るさ
+          <select class="menu__select" id="themeSelect">
+            <option value="auto">端末に合わせる</option>
+            <option value="light">明るい</option>
+            <option value="dark">暗い</option>
+          </select>
+        </label>
         <a class="menu__item" href="./privacy" aria-current="page">プライバシーポリシー</a>
         <a class="menu__item" href="./terms">利用規約</a>
         <a class="menu__item" href="mailto:contact@konjaku.hidetzu.work?subject=%E4%BB%8A%E6%98%94%E3%81%B8%E3%81%AE%E3%81%94%E6%84%8F%E8%A6%8B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E5%A0%B1%E5%91%8A&amp;body=%E8%A6%8B%E3%81%A6%E3%81%84%E3%81%9F%E5%A0%B4%E6%89%80%EF%BC%9A%0D%0A%0D%0A%E8%B5%B7%E3%81%8D%E3%81%9F%E3%81%93%E3%81%A8%EF%BC%9A%0D%0A">ご意見・不具合報告</a>
@@ -76,7 +75,7 @@
   </div>
 </header>
 
-<main class="about">
+<main class="about page">
   <h1 class="about__h">プライバシーポリシー</h1>
 
   <!-- 先に 6 つ、その下にくわしく。事実は減らしていない。順番と言葉を変えただけ。
@@ -280,16 +279,6 @@
   </section>
 
 </main>
-<!-- ページの下の案内。広い幅だけが持つ（狭い幅の下は、行き先の帯が使う）。
-     持つのは名乗りのメニューと同じ 4 つ。広い幅ではメニューを畳むので、
-     ここが欠けると案内へ行けなくなる。
-     地図・保存の導線はここに置かない。それは上の帯が持つ。 -->
-<footer class="foot">
-  <nav class="foot__nav" aria-label="サイトの案内">
-    <a class="foot__link" href="./about">このサイトについて</a>
-    <a class="foot__link" href="./privacy" aria-current="page">プライバシーポリシー</a>
-    <a class="foot__link" href="./terms">利用規約</a>
-    <a class="foot__link" href="mailto:contact@konjaku.hidetzu.work?subject=%E4%BB%8A%E6%98%94%E3%81%B8%E3%81%AE%E3%81%94%E6%84%8F%E8%A6%8B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E5%A0%B1%E5%91%8A&amp;body=%E8%A6%8B%E3%81%A6%E3%81%84%E3%81%9F%E5%A0%B4%E6%89%80%EF%BC%9A%0D%0A%0D%0A%E8%B5%B7%E3%81%8D%E3%81%9F%E3%81%93%E3%81%A8%EF%BC%9A%0D%0A">ご意見・不具合報告</a>
-  </nav>
-</footer>
+<script src="./saved.js"></script>
+<script src="./star.js"></script>
 <script src="./menu.js"></script>

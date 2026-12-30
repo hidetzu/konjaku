@@ -50,7 +50,8 @@ const 読めた = (page, p) => page.waitForFunction((名) => {
   return r.querySelector("#place")?.textContent === 名 && r.querySelector("#term")?.textContent
     && r.querySelector("#timeSec")?.hidden === false;
 }, p.name, { timeout: 20000 });
-const 揃う = (r, p, いつ) => must(r.数 === 1 && r.場所 === p.name && r.地図へ === 地図の(p)
+// 地図がその場所を覚えているときは、「地図で見る」は「./」になる（場所を URL に載せずに、同じ場所へ戻る）
+const 揃う = (r, p, いつ, 地図へ = 地図の(p)) => must(r.数 === 1 && r.場所 === p.name && r.地図へ === 地図へ
   && r.選んだ.join() === p.name, `${いつ}、選んだ行と読み物が合わない: ${JSON.stringify(r)}`);
 const 行 = (page, n) => page.locator("#listItems a").nth(n);
 
@@ -185,7 +186,7 @@ const 足す = (name, check, { 並び = [甲, 乙, 丙], width = 1280, height = 
   await page.locator("#reader .back").click();
   await page.waitForURL((u) => u.pathname === "/");
   must(new URL(page.url()).search === 地図の(乙).slice(2), `地図の場所が違う: ${page.url()}`);
-  await page.goBack(); await 読めた(page, 乙); 揃う(await 見る(page), 乙, "地図から戻ったあと");
+  await page.goBack(); await 読めた(page, 乙); 揃う(await 見る(page), 乙, "地図から戻ったあと", "./");
   return 乙.name;
 });
 

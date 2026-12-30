@@ -6,7 +6,7 @@
    見た目の向きは変わらない。端末の設定に従うのは前と同じ。 */
 :root{
   --read:38rem;              /* 読む行の幅。この画面だけが使う */
-  --read-wide:60rem;         /* 写真や地図を横に並べるときの、読み物の幅 */
+  --page:57rem;              /* 写真や地図を横に並べるときの、中身の幅。帯も一緒に広がる（brand.css の .page） */
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -15,10 +15,9 @@ body{
   font:16px/1.9 system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
 }
 /* 名乗りの帯のぶん下げる。帯は position:absolute なので、場所を取らない。 */
-#doc{width:100%; max-width:var(--read-wide); margin:0 auto;
-  padding:calc(2.75rem + env(safe-area-inset-top) + var(--pad-md)) var(--pad-md) 6rem}
+#doc{padding-block:calc(2.75rem + env(safe-area-inset-top) + var(--pad-md)) 6rem}
 @media (min-width:700px){
-  #doc{padding:calc(2.75rem + env(safe-area-inset-top) + 2rem) 1.5rem 8rem}
+  #doc{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2rem) 8rem}
 }
 
 .back{
