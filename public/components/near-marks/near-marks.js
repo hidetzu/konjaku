@@ -19,6 +19,14 @@
     親?.append(e);
     return e;
   };
+  // 印の説明に置く、押せない見本。形と色は、地図の印と同じ組から来る。種類は 印たち() と同じ
+  g.createNearMarkSample = (kind) => {
+    const e = 作る("span", "near-sample");
+    e.setAttribute("aria-hidden", "true");
+    作る("span", kind === "stop" ? "near-mark__n" : `near-dot near-dot--${kind}`, e);
+    return e;
+  };
+
   const 当たる = (a, b) => a.左 < b.右 && b.左 < a.右 && a.上 < b.下 && b.上 < a.下;
   const 四角 = (x, y, r) => ({ 左: x - r, 右: x + r, 上: y - r, 下: y + r });
 
