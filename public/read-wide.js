@@ -29,7 +29,7 @@
   let 借りた = null;
   const 借りる = () => {
     借りた ??= (async () => {
-      const res = await fetch("./deep");
+      const res = await fetch("./deep", { signal: AbortSignal.timeout(KonjakuStatic.TIMEOUT_MS) });
       if (!res.ok) throw new Error(`deep ${res.status}`);
       const d = new DOMParser().parseFromString(await res.text(), "text/html");
       const 器 = d.getElementById("doc");

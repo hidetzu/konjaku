@@ -1911,6 +1911,15 @@ else {
         欠け.push(`${口} が時間切れを持っていない（⚠ 揃える先がここ）`);
     }
 
+    // 返事を待つ所は、どこにも上限を付ける。無いと、来ない返事を黙って待ち続ける。数は口の 1 か所だけが持つ。
+    //   計測を送る所は返事を待たない。下地の地図（basemap-vector.js）は、画像へ戻すまでの別の秒を持つ。
+    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".js") && x !== "measure-send.js")) {
+      const src = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+      for (const m of src.matchAll(/\b(?:fetch|doFetch)\((?!\.\.\.)/g))
+        if (!/signal\b/.test(src.slice(m.index, m.index + 260))) 欠け.push(`${f} に、待つ上限の無い取得がある: ${src.slice(m.index, m.index + 50).split("\n")[0]}`);
+      if (f !== 口 && /AbortSignal\.timeout\(\s*\d|TIMEOUT_MS\s*=\s*\d/.test(src)) 欠け.push(`${f} が、待つ上限の数を自分で持っている`);
+    }
+
     欠け.length
       ? bad(`静的に配っているものを取る口が 1 か所になっていない: ${欠け.join(" ／ ")}`)
       : ok("静的に配っているものを取る口は static-json.js の 1 か所"

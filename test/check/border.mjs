@@ -27,7 +27,7 @@ const 面 = (code, x0, y0, x1, y1) => ({ type: "Feature", properties: { code }, 
 // 返事は "dx,dy" → 面の並び（読めた）・404・500・"切れた"。書いていないタイルは、自分の区分で埋まっている。
 //   呼ぶたびに器を作るので、タイルの控えは残らない。
 const 器を作る = (返事, 頼んだ = []) => {
-  const w = { KonjakuStatic: { 取る: async () => ({ state: "ok", data: 表 }) } };
+  const w = { KonjakuStatic: { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 } };
   const fetch = async (url) => {
     頼んだ.push(url);
     const m = /classification1\/16\/(\d+)\/(\d+)\.geojson$/.exec(url);

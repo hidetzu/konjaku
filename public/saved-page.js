@@ -307,7 +307,7 @@
         globalThis.CompressionStream ? 圧縮 : null);
       const res = await fetch("/api/handoff", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ payload }),
+        body: JSON.stringify({ payload }), signal: AbortSignal.timeout(KonjakuStatic.合言葉MS),
       });
       if (res.ok) 結果 = await res.json();
     } catch (e) { console.warn("合言葉を出せない:", e); }

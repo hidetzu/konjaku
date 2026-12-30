@@ -4243,6 +4243,73 @@ for (const [status, 名, 要る] of [
   });
 }
 
+// ---- 返事が、いつまでも来ないとき。黙って待たせず、待つ上限を過ぎたら、読めなかったと言う ----
+//   上限の数は static-json.js が持つ。ここでは 1/8 に縮めて流し、縮める前の数が渡っていることも見る。
+const 上限を縮める = (page) => page.addInitScript(() => {
+  const もと = AbortSignal.timeout.bind(AbortSignal);
+  globalThis.__上限 = [];
+  AbortSignal.timeout = (ms) => { __上限.push(ms); return もと(ms / 8); };
+});
+const 来ない = [
+  ["合言葉の受け取りは、合言葉を残し、押し直すと受け取れる", "/take", async (page) => {
+    let 聞いた = 0;
+    await page.route("**/api/handoff/*", (r) => (++聞いた === 1 ? undefined : r.fallback()));
+    const 合言葉 = await page.evaluate(async () => {
+      const 点 = [{ lat: 35.6553, lon: 139.7967, name: "豊洲", value: "旧水部", at: 1 }];
+      const res = await fetch("/api/handoff", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ payload: await KonjakuSaved.toText(点, null) }) });
+      return (await res.json()).code;
+    });
+    await page.locator("#recvIn").fill(合言葉);
+    await page.locator("#recvGo").click();
+    await 待つ(page, () => document.getElementById("recvSaid").checkVisibility(), "受け取れなかった知らせ");
+    const r = await page.evaluate(() => ({ 知らせ: document.getElementById("recvSaid").textContent, 欄: document.getElementById("recvIn").value,
+      ボタン: document.getElementById("recvGo").textContent, 押せる: !document.getElementById("recvGo").disabled, 的: document.activeElement.id,
+      手順: document.getElementById("recvAgain").checkVisibility(), 件: KonjakuSaved.load(localStorage).list.length, 上限: __上限, 決まり: KonjakuStatic.合言葉MS }));
+    must(/受け取れませんでした/.test(r.知らせ) && r.欄 === 合言葉 && r.ボタン === "受け取る" && r.押せる && r.的 === "recvGo" && !r.手順 && r.件 === 0,
+      `合言葉を残していないか、押し直せない: ${JSON.stringify(r)}`);
+    must(r.上限.includes(r.決まり), `待つ上限が、決めた秒でない: ${r.上限}`);
+    await page.locator("#recvGo").click();
+    await page.waitForURL(/\/saved/, { timeout: 15000 });
+    await 出たら(page, () => document.querySelectorAll("#listItems a").length === 1);
+    must(聞いた === 2, `聞いた回数が 2 でない: ${聞いた}`);
+    return `${r.知らせ} → 押し直して 1 件`;
+  }],
+  ["合言葉を出す側は、出せなかったと言い、もう一度押せる", "/saved", async (page) => {
+    let 聞いた = 0;
+    await page.route("**/api/handoff", (r) => (++聞いた === 1 ? undefined : r.fallback()));
+    await page.locator("#crossDev").click(); await page.locator("#byCode").click();
+    await 待つ(page, () => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE.出せない, "出せなかった知らせ");
+    const 上限 = await page.evaluate(() => __上限.includes(KonjakuStatic.合言葉MS));
+    must(上限, "待つ上限が、決めた秒でない");
+    await page.locator("#byCode").click();
+    await 待つ(page, () => document.getElementById("codeWord").checkVisibility(), "合言葉");
+    return "出せなかったと言い、押し直すと出る";
+  }],
+  ["読み物の地盤と揺れは、読み込めなかったと言う", `/deep?${TOYOSU}`, async (page) => {
+    await 待つ(page, () => document.querySelectorAll("#groundSec:not([hidden]) .why__none").length === 2, "地盤と揺れの、読めなかった字");
+    const r = await page.evaluate(() => [...document.querySelectorAll("#groundSec .why__none")].map((e) => e.textContent));
+    must(r.every((t) => t.includes("うまく読み込めませんでした")), `字が違う: ${r}`);
+    return r.join(" ／ ");
+  }],
+  ["一覧の右の読み物は、開けなかったと言い、もう一度開ける", "/saved", async (page) => {
+    await 待つ(page, () => document.querySelector("#reader .reader__miss button")?.checkVisibility(), "開けなかった知らせ");
+    return page.evaluate(() => document.querySelector("#reader .reader__miss p").textContent);
+  }, PC],
+];
+for (const [名, path, check, viewport = SP] of 来ない) CASES.push({
+  name: `返事が来ないとき、${名}`, path, origin: NEXT_BASE, viewport,
+  async setup(page) {
+    await 合言葉の口(page);
+    await page.route((u) => /j-shis\.bosai\.go\.jp/.test(u.href), () => {});
+    if (viewport === PC) await page.route((u) => u.pathname === "/deep", () => {});
+    if (path === "/saved") await page.addInitScript(() => localStorage.getItem("konjaku-next-saved-v1")
+      ?? localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6553, lon: 139.7967, name: "豊洲", value: "旧水部", at: 1788000000000 }])));
+    await 上限を縮める(page);
+  },
+  check,
+});
+
 CASES.push({
   // ⚠ **字は届いたが、⚠ 読めなかったとき**（`CLAUDE.md` §1）。
   //   ⚠ **「0 件を受け取りました」と言わない。**⚠ **読めなかったことと、⚠ 0 件は違う。**

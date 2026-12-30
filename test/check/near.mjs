@@ -200,7 +200,7 @@ const 前の字 = {
   const 全面 = { features: [{ properties: { code: 区分 }, geometry: { type: "Polygon",
     coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
   const 調べる = async (端) => {
-    const w = { KonjakuStatic: { 取る: async () => ({ state: "ok", data: 表 }) } };
+    const w = { KonjakuStatic: { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 } };
     let 本 = 0;
     const c = createContext({ window: w, AbortSignal, fetch: async () => {
       const status = ++本 === 1 ? 端 : 200;
