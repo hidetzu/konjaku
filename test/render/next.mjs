@@ -3826,7 +3826,11 @@ for (const [caseName, height, scrollAway] of [
   async check(page) {
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
     await waitAnswer(page);
+    // 1 行は、書けてから出る。書く順番を先に取っておき、押したあとに譲る
+    await page.evaluate((k) => new Promise((held) => { navigator.locks.request(k, () => new Promise((ok) => { window.releaseWrite = ok; held(); })); }), 控えの鍵);
     await page.locator("#save").click();
+    must(await page.locator("#did").textContent() === "", "書ける前に、保存の 1 行が出た");
+    await page.evaluate(() => window.releaseWrite()); await waitForWrite(page);
     const measure = () => page.evaluate(() => {
       const card = document.getElementById("card"), line = document.getElementById("did").getBoundingClientRect(), box = card.getBoundingClientRect();
       return { isVisible: line.height > 10 && line.top >= box.top - 1 && line.bottom <= Math.min(box.bottom, innerHeight) + 1,
