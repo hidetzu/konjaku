@@ -242,7 +242,7 @@
       if (res.ok) 結果 = await res.json();
       else 結果 = { だめ: res.status };
     } catch { 結果 = { だめ: "通信" }; }
-    crossDevText.textContent = "PC やタブレットでも見る";
+    crossDevText.textContent = "別の端末に共有";
     if (!list.length) return;   // 待つあいだに 1 件も無くなった
 
     if (結果?.code) {
