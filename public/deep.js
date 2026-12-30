@@ -26,7 +26,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   const groundMore = $("groundMore");
   const nearSec = $("nearSec"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems");
   const borderNote = $("borderNote"), monLead = $("monLead"), nearFrom = $("nearFrom");
-  const farFold = $("farFold"), farLead = $("farLead"), farItems = $("farItems");
+  const farFold = $("farFold"), farLead = $("farLead"), farItems = $("farItems"), farNote = $("farNote");
   const yearsFold = $("yearsFold"), yearsLead = $("yearsLead"), yearsEl = $("years");
   const yearsMiss = $("yearsMiss"), yearsFrom = $("yearsFrom"), nearNote = $("nearNote");
   const readSec = $("readSec"), readEl = $("read"), readMiss = $("readMiss");
@@ -138,6 +138,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   //   ⚠ 地形分類が無い土地では、境目は何も言わない（2026-09-05。できないことから書き始めない）。
   //   ⚠ 災害の名と種別は、出典の字をそのまま出す。年を 1 つに丸めない（「(1884、他)」もある）。
   //   ⚠ 距離は、選んだ場所から測っている。「現在地から」とは言わない。
+  const 被災の断り = "碑があっても、この場所が被災したとは限りません。";
   const 番号の地図 = { z: 16, 幅: 480, 高: 360, 余白: 24 };   // 東京で約 930m × 700m
 
   async function drawNear(lon, lat) {
@@ -188,8 +189,10 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       : !b || b.ok || b.state === Konjaku.STATE.UNREACHABLE ? B.読めない : "");
     言う(monLead, m.state === "unreachable"
       ? "災害の碑を、いま読み込めませんでした。この近くに碑が在るかどうかは分かっていません"
-      : 碑.length ? "碑があっても、この場所が被災したとは限りません。"
-        : `${km(KonjakuMonument.半径M)}以内に、この資料の碑はありません`);
+      : !碑.length ? `${km(KonjakuMonument.半径M)}以内に、この資料の碑はありません`
+      : 碑.length > 遠い碑.length ? 被災の断り : "");
+    // 断りは、碑の在る所に置く。碑が「少し遠い碑」にだけ在るときは、その中で言う
+    言う(farNote, 碑.length && 碑.length === 遠い碑.length ? 被災の断り : "");
     言う(nearFrom, [境目 ? B.出典 : "",
       m.state === "unreachable" ? "" : "出典 国土地理院「自然災害伝承碑」"].filter(Boolean).join("　"));
     nearSec.hidden = false;
@@ -309,8 +312,11 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       項(W.見込み, r.見込み.state === "absent" ? W.無い.見込み : W.読めない.見込み, true);
     }
 
-    groundFrom.textContent = W.出典(r.版);
-    groundNote.textContent = W.断り;
+    // 値の断りと出典は、値を 1 つでも出したときだけ
+    const 値が在る = r.地盤.state === "ok" || r.見込み.state === "ok";
+    groundFrom.textContent = 値が在る ? W.出典(r.版) : "";
+    groundNote.textContent = 値が在る ? W.断り : "";
+    groundFrom.hidden = groundNote.hidden = !値が在る;
 
     // 公式のハザードマップへ渡す（hidetzu/konjaku#446。docs/adr/0090）。
     //   洪水・津波・高潮・土砂災害は、こちらでは判定しない。
@@ -405,9 +411,9 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
         : "いま読み込めませんでした。残っているかどうかは分かっていません");
     }
     if (!行.length) return;
-    // 読めなかった資料が在ることは、畳んだままでも分かるようにする
-    const 読めず = 行.filter((x) => x.includes(KonjakuWords.UNREAD) || x.includes("読み込めませんでした")).length;
-    readMiss.textContent = 読めず ? `いま読み込めなかったものが ${読めず} つあります` : "";
+    // 読めなかった資料が在ることは、畳んだままでも分かるようにする。
+    //   数は言わない。ここに並ぶのは画面が読む資料の一部で、碑や揺れの値は入っていない。
+    readMiss.textContent = 行.some((x) => x.includes("読み込めませんでした")) ? "いま読み込めなかったものがあります" : "";
     readSec.hidden = false;
     readEl.innerHTML = 行.join("");
   }
