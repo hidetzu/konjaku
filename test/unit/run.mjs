@@ -1,0 +1,39 @@
+// 計算の検査（test/unit/*.test.mjs）を node:test で流し、静的検査と同じ形で出して、同じ数に入れる。
+//
+// test/check.mjs が読み込む。画面に触らない計算は test/unit/ に、node:test と node:assert で書く。
+// 足したファイルは、どこにも書き足さなくても流れる。
+// 検査が 1 つも無いファイル、飛ばした検査は、落とす。流れなかったことを、通ったことにしない。
+
+import { readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import { run } from "node:test";
+import { ROOT, ok, bad, head } from "../check/lib.mjs";
+
+const 結果 = async (files) => {
+  const 出 = [], 文句 = {};   // 文句: ファイルごとの、標準エラーに出た字
+  if (!files.length) return 出;
+  const 流れ = run({ files });
+  const 受ける = (通った) => ({ name, file, line, details, skip, todo }) => {
+    // 検査の無いファイルは、ファイルそのものが 1 つの検査として届く
+    if (details.type !== "suite" && !files.includes(name)) 出.push({ name, file, line, 通った, 飛ばした: skip !== undefined || todo !== undefined, 訳: details.error?.cause?.message ?? details.error?.message });
+    else if (!通った && files.includes(name)) 出.push({ name: "読み込めないか、途中で終わった", file: name, line: 1, 通った, 訳: 文句[name]?.match(/^\S*Error.*$/m)?.[0] ?? details.error?.message });
+  };
+  流れ.on("test:stderr", ({ file, message }) => { 文句[file] = (文句[file] ?? "") + message; });
+  流れ.on("test:pass", 受ける(true)).on("test:fail", 受ける(false));
+  for await (const _ of 流れ);   // 終わるまで読む
+  return 出;
+};
+
+head("計算（node:test）");
+{
+  const 置き場 = join(ROOT, "test/unit");
+  const files = readdirSync(置き場).filter((f) => f.endsWith(".test.mjs")).sort().map((f) => join(置き場, f));
+  const 出 = await 結果(files);
+  for (const r of 出) {
+    const 所 = `${relative(ROOT, r.file)}:${r.line}`;
+    if (r.飛ばした) bad(`${r.name}（${所}）: 飛ばしている`);
+    else r.通った ? ok(r.name) : bad(`${r.name}（${所}）: ${r.訳}`);
+  }
+  if (!files.length) bad("test/unit/ に検査が 1 つも無い");
+  for (const f of files) if (!出.some((r) => r.file === f)) bad(`${relative(ROOT, f)} の検査が 1 つも流れていない`);
+}

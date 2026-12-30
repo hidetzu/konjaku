@@ -407,6 +407,7 @@ head("0. 数え方そのもの");
 //     ⚠ **「問題なし」で緑のままだった。**
 //   ⚠ **だから、⚠ 一覧に漏れが無いことを下で確かめる**（⚠ `test/check/` を実際に読む）。
 for (const part of PARTS) await import(`./check/${part}`);
+await import("./unit/run.mjs");   // 画面に触らない計算（node:test）
 
 
 
