@@ -72,14 +72,19 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "22"
-      # 依存ゼロだが、npm ci が通ること自体がデプロイの前提条件
-      - run: npm ci
+      # 入れるのは ESLint とその依存だけ（package-lock.json の版のまま）。入れるときに走るスクリプトは動かさない。
+      #   取れないときは、ここで赤になる。npm ci が通ること自体も、デプロイの前提条件。
+      - run: npm ci --ignore-scripts
 
       # ⚠ ここでは外へ1本も出ない。外部リンクは「何本あるか」を数えるだけで、
       #   生死は下の2つが見る。数えるだけでも、走査そのものが壊れたら止まる
       #   （2026-08-14 に readdir で落ちたのを、マージ後まで見逃した）。
       - name: 構文・デプロイ設定・出典・OGP・外部から来た文字列
         run: node test/check.mjs
+
+      # 決まりは eslint.config.mjs。いまある違反は eslint-suppressions.json に控えてあり、増えた分だけ落ちる。
+      - name: 名前の決まりと、使っていない変数
+        run: npm run lint
 
       # ⚠ **PR ごとに外部サイトを叩かない**方針は変えていない。
       #   叩くのは「このブランチで新しく足した URL」だけで、実測（直近12コミット）で
@@ -599,7 +604,7 @@ jobs:
           persist-credentials: false
 
       # ⚠ **版は上の env の 1 か所だけ**（⚠ `npx wrangler` だと、その日の最新が降る）。
-      # ⚠ **`npm ci` を挟まない。**⚠ このリポジトリは依存ゼロで、⚠ wrangler は使い捨てで入れる
+      # ⚠ **`npm ci` を挟まない。**⚠ 出すのに要る依存は無く、⚠ wrangler は使い捨てで入れる
       #   （⚠ `npm ci` が通ること自体は、⚠ 上の「静的検査」のジョブが見ている）。
       - name: 出す（konjaku）
         id: put

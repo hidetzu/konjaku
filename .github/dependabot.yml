@@ -6,8 +6,8 @@
 #   **強制が外れた時点で落ちる**が、固定してあるので自動では直らない。
 #   固定の代償を、ここで引き受ける。
 #
-# ⚠ **npm は見ていない。** package.json に dependencies も devDependencies も無い
-#   （MapLibre は public/vendor/ に同梱、Playwright は CI で --no-save で入れる）。
+# npm は見ていない。package.json に在るのは、検査で使う ESLint だけ。版は手で上げる
+#   （Playwright は CI で --no-save で入れる）。
 #   ⚠ **Playwright の版は Dependabot では上がらない。**
 #   出どころは check.yml の env.PLAYWRIGHT_VERSION 1 か所で、
 #   Dependabot はそこを読まない。**手で上げる**（下の「手で見るもの」）。

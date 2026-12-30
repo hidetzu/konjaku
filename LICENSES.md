@@ -74,8 +74,8 @@ Noto Sans CJK JP のライセンス全文は
 同梱されている第三者コードの表示が含まれる（Mapbox / Evan Wallace / Mike Bostock）。
 取得元: <https://github.com/maplibre/maplibre-gl-js/blob/v5.24.0/LICENSE.txt>
 
-⚠ npm の依存は `package.json` を見ること（2026-08-15 時点では `dependencies` も
-`devDependencies` も空）。検査で使う Playwright は CI のときだけ入れており、
+npm の依存は `package.json` を見ること。`devDependencies` は検査で使う道具だけで、
+配信物には入らない。検査で使う Playwright は CI のときだけ入れており、
 配信物にも `package.json` にも入らない。
 
 ## 5. 配っているデータ

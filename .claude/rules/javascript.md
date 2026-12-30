@@ -49,6 +49,7 @@ Runtime 依存を増やさない
 
 ## 命名
 
+- MUST: 変数、関数、プロパティの名前は英字。コメントと画面の字は日本語。
 - MUST: 関数名は ⚠ **動作**を表す。
 - MUST: 真偽値は `is` / `has` / `can` / `should`。
 - AVOID: `data1` / `tmp` / `obj` / `info2` / `flag1`。

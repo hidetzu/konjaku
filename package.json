@@ -6,6 +6,7 @@
     "serve": "node scripts/serve.mjs",
     "ogp": "node scripts/generate-ogp.mjs",
     "check": "node test/check.mjs",
+    "lint": "eslint .",
     "check-search": "node test/search-check.mjs",
     "check-repository": "node test/repository-check.mjs",
     "render": "node test/render.mjs",
@@ -14,5 +15,8 @@
     "db:handoff": "npx wrangler d1 execute konjaku --remote --file migrations/0002_handoff.sql",
     "about-hero": "node scripts/generate-about-hero.mjs",
     "build-place": "node scripts/build-place.mjs"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0"
   }
 }
