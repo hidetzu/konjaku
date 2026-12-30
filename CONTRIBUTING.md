@@ -30,7 +30,7 @@ npm i --no-save playwright@1.62.1 && npx playwright install chromium
 
 不具合の多くは `render` が見つけます。ただし、国土地理院のタイルを実際に読むので、くり返し回さないでください。
 
-どの検査が何を見るかは `test/check/` の各ファイルの先頭に、配るデータの作り直し方は `scripts/` の `build-*.mjs` と `ingest-monuments.mjs` の先頭にあります。
+どの検査が何を見るかは `test/check/` の各ファイルの先頭に、配るデータの作り直し方は `scripts/` の `build-*.mjs` と `ingest-monuments.mjs` の先頭にあります。CI の Action を更新するときに見る所は、`test/check/deliver.mjs` にあります。
 
 ## 変えるとき
 
