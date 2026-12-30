@@ -121,5 +121,17 @@
     return c && !!c.line;
   };
 
-  g.KonjakuSwale = { SWALE, TOLERANCE, classify, tally, isWater, isLine };
+  // 256×256 の 1 枚（画素ごとの区分の番号。verify.js の swaleImage）のうち、画面に映る所を、番号ごとに counts へ足す。
+  //   x0, y0 は、画面の左上から見た 1 枚の左上。w, h は画面の広さ。
+  //   地図を引くあいだ、1 コマごとに画面の全部の画素を数える。1 画素ごとに名を引くと、それだけで引っかかる。
+  function countVisible(classes, { x0, y0, w, h }, counts) {
+    const fromX = Math.max(0, Math.ceil(-x0)), toX = Math.min(256, w - x0), toY = Math.min(256, h - y0);
+    for (let y = Math.max(0, Math.ceil(-y0)); y < toY; y++)
+      for (let i = y * 256 + fromX; i < y * 256 + toX; i++) counts[classes[i]]++;
+  }
+
+  // 番号ごとの数を、区分の名ごとの数にする。色の無い所（0）と、凡例に無い色（255）は入れない。数が同じなら、SWALE の順
+  const toNamedCounts = (counts) => new Map(SWALE.map((c, i) => [c.name, counts[i + 1]]).filter(([, n]) => n));
+
+  g.KonjakuSwale = { SWALE, TOLERANCE, classify, tally, countVisible, toNamedCounts, isWater, isLine };
 })(typeof globalThis !== "undefined" ? globalThis : this);
