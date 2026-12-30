@@ -1,0 +1,78 @@
+// 「近く」（災害の碑と、土地の境目）が、選んだ場所に在るかを答える。
+//
+// 資料は 2 つある。どちらかが在れば「在る」。
+//   在るものが無く、どちらかを読めなければ「読めない」。
+//   「無い」と言うのは、両方とも無いと確かめたときだけ。
+//
+// ここで計算し直さない。碑は monument.js の nearby、境目は verify.js の border が
+//   返したものを渡してもらう。DOM・通信・画面の字は持たない（字は nearby-words.js）。
+//
+// 環境:
+//   ブラウザ  <script src="./near.js"></script> → globalThis.KonjakuNear
+//   Node      await import("../public/near.js") → globalThis.KonjakuNear
+(function (g) {
+  "use strict";
+
+  // 状態の字は、地図の見かた（modes.js）と同じもの。
+  const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
+
+  // 地図で碑を探す範囲。歩いて寄れる近さに絞るので、読み物（5km）より狭い。
+  const 碑の範囲 = Object.freeze({ radiusM: 500, limit: 3 });
+
+  // 探す範囲を 1 か所で決めるための口。画面の字も同じ範囲を言うので、別の値で引かせない。
+  const 碑を引く = (lon, lat, fetchJson, 引く = g.KonjakuMonument.nearby) =>
+    引く(lon, lat, fetchJson, 碑の範囲);
+
+  // undefined は「まだ返っていない」、null は「失敗した」。知らない形は「読めない」にする。
+
+  // v は monument.js の nearby。タイルは在るが範囲に 1 つも無いときは、ok で 0 件が返る。
+  const 碑を見分ける = (v) => {
+    if (v === undefined) return { state: PENDING, items: [] };
+    if (v?.state === OK && Array.isArray(v.items))
+      return v.items.length ? { state: OK, items: v.items } : { state: ABSENT, items: [] };
+    return { state: v?.state === ABSENT ? ABSENT : UNREACHABLE, items: [] };
+  };
+
+  // border が読みに行くタイルの数（3×3）。
+  const 境目の枚数 = 9;
+
+  // v は verify.js の border。
+  //   border は、タイルの一部を読めなくても「境目が無い」を返す。読めた枚数しか教えてくれないので、
+  //   9 枚とも読めたか、9 枚とも配られていない（0 枚。通信が落ちていれば別の状態で返る）ときだけ信じる。
+  //   区分の名前を読めなかったものは、何との境目かを言えないので「読めない」。
+  const 境目を見分ける = (v) => {
+    if (v === undefined) return { state: PENDING, item: null };
+    const 枚 = v?.evidence?.tiles;
+    if (v?.ok && v.value && v.from) return { state: OK, item: v, 全部読めた: 枚 === 境目の枚数 };
+    if (v?.state === ABSENT && (枚 === 境目の枚数 || 枚 === 0))
+      return { state: ABSENT, item: null, why: v.why };
+    return { state: UNREACHABLE, item: null };
+  };
+
+  const まとめる = (...s) =>
+    [OK, PENDING, UNREACHABLE].find((x) => s.includes(x)) ?? ABSENT;
+
+  // 渡すのは { monument, border }。まだ返っていないものは、渡さなくてよい。
+  const 見分ける = ({ monument, border } = {}) => {
+    const m = 碑を見分ける(monument), b = 境目を見分ける(border);
+    return { state: まとめる(m.state, b.state), monument: m, border: b };
+  };
+
+  // 近い順に 1 列へ並べる。id は、地図の印と行を結ぶのに使う。
+  const 並べる = (r) => [
+    ...r.monument.items.map((it) => ({ id: it.id, kind: "monument", m: it.distM, 点: [it.lon, it.lat], 元: it })),
+    ...(r.border.item ? [{ id: "border", kind: "border", m: r.border.item.m, 点: r.border.item.点, 元: r.border.item }] : []),
+  ].sort((a, b) => a.m - b.m);
+
+  // 先頭を「いちばん近い」と言い切れるか。
+  //   読めていないタイルや、読んだ範囲の外に、もっと近いものが在りうるときは言わない。
+  const 言い切れる = (r) => {
+    const 先頭 = 並べる(r)[0];
+    if (!先頭 || 先頭.m > 碑の範囲.radiusM) return false;
+    if (r.monument.state !== OK && r.monument.state !== ABSENT) return false;
+    return r.border.state === OK ? r.border.全部読めた
+      : r.border.state === ABSENT && r.border.why === "遠い";
+  };
+
+  g.KonjakuNear = { OK, ABSENT, UNREACHABLE, PENDING, 碑の範囲, 碑を引く, 見分ける, 並べる, 言い切れる };
+})(typeof window === "undefined" ? globalThis : window);
