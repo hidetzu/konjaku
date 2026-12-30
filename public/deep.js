@@ -573,18 +573,18 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   //   ⚠ 読めなかった年代を「残っていません」に入れない（掟 §1）。
   //   ⚠ 読めた分がどれも無くても、読めない年代があるうちは「残っていません」と言わない。
   //   ⚠ 明治期の地図が作られていない地域（absent）と、読めなかったとき（unreachable）は、
-  //     「明治期から今まで」と言わない（明治期を見せていない。docs/adr/0109 の追記）。
+  //     「明治期の地図と、」と言わない（明治期を見せていない）。
   //     地図は在るが、この点に区分が無い・読み取れない・線（堤防）のときは、地図を見せているので言う。
   function 写真の見出し(f, 明治期の理由) {
     const eras = f?.eras ?? [];
     const 残る = eras.filter((e) => e.state === Konjaku.STATE.OK && !e.blank).length;
     const 読めず = eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
     const 明治期が無い = 明治期の理由 === "absent" || 明治期の理由 === "unreachable";
-    if (残る) return `${明治期が無い ? "" : "明治期から今まで、"}${残る} 年代の空中写真が残っています`
+    if (残る) return `${明治期が無い ? "" : "明治期の地図と、"}${残る} 年代の空中写真が残っています`
       + (読めず ? `。ほかの ${読めず} 年代は、いま読み込めませんでした。残っているかどうかは分かっていません` : "");
     return !eras.length || 読めず
-      ? "空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません"
-      : "この場所の空中写真は、残っていません";
+      ? "昔の空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません"
+      : "この場所には、昔の空中写真が残っていません";
   }
 
   // 絵の出典。どの絵の右下にも、いつも出す（地図の画面と同じ置き場所）。
@@ -605,7 +605,9 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       img.addEventListener("load", () => frame.classList.remove("frame--none"));
       img.addEventListener("error", () => {
         frame.classList.add("frame--unread");
-        win.innerHTML = 読めない窓();
+        // いつの絵かは残す。絵が無いので、出典は外す
+        for (const e of win.querySelectorAll("img, .frame__cite")) e.remove();
+        win.insertAdjacentHTML("afterbegin", 読めない窓());
       });
     }
   }

@@ -549,8 +549,8 @@ CASES.push(
 //   ⚠ **実際に踏んでいる**（2026-08-29。⚠ 周辺の資料を読めなくしても、
 //   ⚠ 画面は資料が無い場所とまったく同じだった）。
 for (const [名, path, 塞ぐ, sel, ms] of [
-  ["この近くに残る災害の記録", `/deep?${TOYOSU}`, "**/data/monument/**", "#monSec", 3000],
-  ["この一帯は、どうだったか", `/deep?${TOYOSU}`, "**/data/area-record.json", "#nearSec", 3000],
+  ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", 3000],
+  ["地域の公式の記録", `/deep?${TOYOSU}`, "**/data/area-record.json", "#yearsMiss", 3000],
 ]) {
   CASES.push({
     name: `${名}を読めないとき、⚠ 「無い」と言わない`,
@@ -735,8 +735,6 @@ CASES.push({
 //   ⚠ **これは文字を大きくしたから起きたのではない。**⚠ **前から在る。**
 //   ⚠ **この変更の責任にしない**（`ui-ux-review` §3）。⚠ **数は返す字に出す。**
 for (const [名, path, viewport, 待ち] of [
-  // ⚠ **深掘りの広い幅は、⚠ 目次を柱の右へ「固定で」置いている**（`docs/adr/0095`）。
-  //   ⚠ **これが、⚠ hidetzu/konjaku#313 の言う「隣が伸びたら重なる形」に最も近い。**
   ["深掘り・広い幅", `/deep?${TOYOSU}`, { width: 1280, height: 800 }, "節"],
   ["深掘り・いちばん狭い幅", `/deep?${TOYOSU}`, { width: 320, height: 640 }, "節"],
   ["このサイトについて", "/about", { width: 320, height: 640 }, null],
@@ -952,7 +950,7 @@ CASES.push({
   //
   // ⚠ **見るのは「在ること」だけではない。**⚠ **印は節ごとに形が違うこと**（同じ形なら識別に効かない）、
   //   ⚠ **目盛りと帯の長さが値と合っていること**（合っていない図は、嘘をつく図）。
-  name: "節の印・数字の目盛り・揺れへの行き先が、深掘り画面に出ている",
+  name: "節の印・数字の目盛りが、深掘り画面に出ている",
   path: `/deep.html?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     await 待つ(page, () => !document.getElementById("groundSec")?.hidden, "地盤の節");
@@ -960,17 +958,14 @@ CASES.push({
     const r = await page.evaluate(() => {
       const secs = [...document.querySelectorAll("section.sec")].filter((s) => !s.hidden);
       const 印 = secs.map((s) => {
-        const svg = s.querySelector(":scope > h2 .sec__icon");
+        const svg = s.querySelector("h2 .sec__icon");
         return { id: s.id, 形: svg ? svg.innerHTML.replace(/\s+/g, "") : null };
       });
-      const to = document.getElementById("toGround");
-      const tb = to?.getBoundingClientRect();
       const sc = document.querySelector(".scale");
       const 増幅率 = parseFloat([...document.querySelectorAll(".why__v")]
         .map((e) => e.textContent.trim()).find((t) => /^\d+(\.\d+)?$/.test(t)) ?? "NaN");
       return {
         印,
-        行き先: to ? { href: to.getAttribute("href"), w: Math.round(tb.width), h: Math.round(tb.height) } : null,
         目盛: sc ? Number(sc.style.getPropertyValue("--p")) : null,
         基準: sc ? Number(sc.style.getPropertyValue("--base")) : null,
         増幅率,
@@ -988,11 +983,6 @@ CASES.push({
     const 形 = r.印.map((x) => x.形);
     must(new Set(形).size === 形.length,
       `印の形が重なっている（${形.length} 節に ${new Set(形).size} 種類）`);
-    // ⚠ **揺れへの行き先。**⚠ **押せるものは 44 を割らない**
-    must(r.行き先 && r.行き先.href === "#groundSec",
-      `揺れの節への行き先が無い、または飛び先が違う: ${JSON.stringify(r.行き先)}`);
-    must(r.行き先.w >= 44 && r.行き先.h >= 44,
-      `行き先が 44px を割っている: ${r.行き先.w}x${r.行き先.h}`);
     // ⚠ **目盛りの長さが、⚠ 値と合っている**（端は 3.0・基準は 1.0）
     must(Number.isFinite(r.増幅率), "増幅率の数字が画面に出ていない");
     must(Math.abs(r.目盛 - r.増幅率 / 3) < 0.001,
@@ -1008,7 +998,7 @@ CASES.push({
       must(r.帯[i] <= r.帯[i - 1] + 1e-9,
         `帯が震度の順に下がっていない: ${r.帯.join(" > ")}`);
     for (const p of r.帯) must(p >= 0 && p <= 1, `帯の長さが 0〜1 の外: ${p}`);
-    return `印 ${形.length} 種・目盛り ${r.増幅率}/3・帯 ${r.帯.map((x) => x.toFixed(2)).join(",")}・行き先 ${r.行き先.w}x${r.行き先.h}`;
+    return `印 ${形.length} 種・目盛り ${r.増幅率}/3・帯 ${r.帯.map((x) => x.toFixed(2)).join(",")}`;
   },
 });
 
@@ -1523,13 +1513,13 @@ CASES.push(
       await 待つ(page, () => document.querySelectorAll("#years li").length > 0, "年表");
       await page.waitForTimeout(1000);
       const r = await page.evaluate(() => ({
-        見出し: document.getElementById("nearLead").textContent.trim(),
+        見出し: document.getElementById("yearsLead").textContent.trim(),
         件数: document.querySelectorAll("#years li").length,
         年: [...document.querySelectorAll("#years .rec__y")].map((e) => Number(e.textContent.replace(/\D/g, ""))),
         印: document.querySelectorAll("#years li.shown").length,
         断り: document.getElementById("nearNote").textContent.trim(),
         断りの行: window.KonjakuAnswer ? window.KonjakuAnswer.RECORD_NOTE.行 : null,
-        出典: document.getElementById("nearFrom").textContent.trim(),
+        出典: document.getElementById("yearsFrom").textContent.trim(),
       }));
       must(r.件数 >= 5, `年表が全部出ていない（${r.件数} 件）`);
       // ⚠ **年を 1 件も拾えていないのに通す形にしない。**
@@ -1594,8 +1584,8 @@ CASES.push(
       await page.waitForTimeout(4000);
       const r = await page.evaluate(() => ({
         節: document.getElementById("nearSec").hidden,
-        一帯: document.getElementById("around").hidden
-          ? "出ない" : document.getElementById("aroundLead").textContent.trim(),
+        一帯: document.getElementById("aroundMiss").hidden
+          ? "出ない" : document.getElementById("aroundMiss").textContent.trim(),
         割合: document.querySelectorAll("#shares li").length,
         年表: document.querySelectorAll("#years li").length,
         NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null,
@@ -1606,7 +1596,7 @@ CASES.push(
       //     ⚠ 言い直したら製品ではなく検査が落ちた。**
       //   ⚠ **主張の本体は「資料そのものが無い、と言えていること」**であって、字面ではない。
       must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
-      must(r.一帯 === r.NONE.absent,
+      must(r.一帯 === `明治期の一帯: ${r.NONE.absent}`,
         `資料そのものが無い、と言えていない: ${r.一帯}`);
       must(r.NONE.absent !== r.NONE.noClass && r.NONE.absent !== r.NONE.unreachable,
         `「資料が無い」が、他の状態と同じ字になっている: ${JSON.stringify(r.NONE)}`);
@@ -1765,6 +1755,7 @@ CASES.push({
       節: [...document.querySelectorAll(".sec")].filter((e) => !e.hidden)
         .map((e) => e.querySelector("h2").textContent.trim()),
       枠: [...document.querySelectorAll(".frame__y")].map((e) => e.textContent.trim()),
+      年代: [...document.querySelectorAll(".photo__era")].map((e) => e.textContent.trim()),
       絵: document.querySelectorAll(".frame__win img").length,
       断り: document.getElementById("timeNote").textContent.trim(),
       印: !!document.querySelector(".frame__win"),
@@ -1774,14 +1765,15 @@ CASES.push({
     must(r.節.indexOf("なぜこうなった") === 1, `2 番目が「なぜこうなった」でない: ${r.節.join(" → ")}`);
     must(r.節[r.節.length - 1].includes("資料"), `最後が資料でない: ${r.節.join(" → ")}`);
     // ⚠ **明治期から今まで、⚠ 時の流れの向きに並ぶ**
-    must(r.枠[0] === "明治期", `いちばん左が明治期でない: ${r.枠[0]}`);
-    must(r.枠[r.枠.length - 1] === "現在", `いちばん右が現在でない: ${r.枠[r.枠.length - 1]}`);
-    must(r.枠.length >= 5, `並べた絵が少ない（${r.枠.length} 枚）`);
+    //   大きい 1 枚と「現在」を並べ、ほかの年代はボタンで選ぶ（2026-12-30。Owner 判断）
+    must(r.枠.join() === "明治期,現在", `明治期と現在が並んでいない: ${r.枠}`);
+    must(r.年代[0] === "明治期" && r.年代.at(-1) === "現在", `年代が、明治期から現在へ並んでいない: ${r.年代}`);
+    must(r.年代.length >= 5, `選べる年代が少ない（${r.年代.length}）`);
     must(r.絵 >= r.枠.length, `絵が読み込まれていない（枠 ${r.枠.length} / 絵 ${r.絵}）`);
     // ⚠ **こちらでは判定していない、と断る**
     must(/何が写っているかは、こちらでは調べていません。/.test(r.断り), `絵の中身を調べていないと断っていない: ${r.断り}`);
     must(/同じ広さ/.test(r.断り), `同じ広さで切り取っていると言っていない: ${r.断り}`);
-    return `${r.節.join(" → ")}・${r.枠.length} 枚（${r.枠[0]}〜${r.枠[r.枠.length - 1]}）`;
+    return `${r.節.join(" → ")}・${r.枠.length} 枚と年代 ${r.年代.length}`;
   },
 });
 
@@ -1799,27 +1791,36 @@ CASES.push({
   });
   const 落とす = (route) => route.abort();
   const 見る = async (page) => {
-    await 待つ(page, () => document.querySelectorAll(".frame").length > 0, "並べた絵の枠");
-    // ⚠ **絵は、⚠ 画面に入るまで取りに行かない**（loading="lazy"）。⚠ 端から端まで見せる
-    for (const f of await page.locator(".frame").all()) await f.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(1500);
-    return page.evaluate(() => ({
+    // 大きい枠は 1 つ。年代のボタンを端から押して、1 つずつ見る（ボタンが無ければ、出ている 1 枚だけ）
+    await 待つ(page, () => document.querySelector("#photoThen .frame__win"), "写真の枠");
+    await page.locator("#photoThen").scrollIntoViewIfNeeded();
+    const 押す = await page.locator(".photo__era:visible").all(), 枠 = [];
+    for (const b of 押す.length ? 押す : [null]) {
+      if (b) await b.click();
+      await page.waitForTimeout(500);
+      枠.push(await page.evaluate(写っている枠));
+    }
+    return { 枠, ...await page.evaluate(() => ({
       見出し: document.getElementById("timeLead").textContent.trim(),
-      枠: [...document.querySelectorAll(".frame")].map((f) => ({
-        年: f.querySelector(".frame__y").textContent.trim(),
-        説: f.querySelector(".frame__t").textContent.trim(),
-        // ⚠ **その地点（窓の真ん中）が乗っている 1 枚を、⚠ 置き場所から選ぶ**
-        絵: [...f.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth > 0
-          && ((w, r) => r.left <= w.left + w.width / 2 && w.left + w.width / 2 < r.right
-            && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
-            f.querySelector(".frame__win").getBoundingClientRect(), i.getBoundingClientRect())),
-        破線: getComputedStyle(f.querySelector(".frame__win")).borderTopStyle === "dashed",
-        // 絵の出典（.frame__cite）は、どの絵にも付く。読めなかったと言う字とは分けて見る
-        窓の字: [...f.querySelector(".frame__win").children].filter((e) => !e.matches(".frame__cite"))
-          .map((e) => e.innerText ?? "").join("").trim(),
-      })),
+      無い: document.getElementById("timeMiss").textContent.trim(),
       横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    }));
+    })) };
+  };
+  const 写っている枠 = () => {
+    const f = document.getElementById("photoThen"), win = f.querySelector(".frame__win");
+    return {
+      年: f.querySelector(".frame__y").textContent.trim(),
+      説: f.querySelector(".frame__t").textContent.trim(),
+      // ⚠ **その地点（窓の真ん中）が乗っている 1 枚を、⚠ 置き場所から選ぶ**
+      絵: [...f.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth > 0
+        && ((w, r) => r.left <= w.left + w.width / 2 && w.left + w.width / 2 < r.right
+          && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
+          win.getBoundingClientRect(), i.getBoundingClientRect())),
+      破線: getComputedStyle(win).borderTopStyle === "dashed",
+      // 絵の出典（.frame__cite）と年（.frame__y）は、読めなかったと言う字とは分けて見る
+      窓の字: [...win.children].filter((e) => !e.matches(".frame__cite, .frame__y"))
+        .map((e) => e.innerText ?? "").join("").trim(),
+    };
   };
   const 読めない = "いま読み込めませんでした。残っているかどうかは分かっていません";
   const 言い切り = /残っていません/;
@@ -1850,7 +1851,7 @@ CASES.push({
       }],
     // ⚠ **逆側も見る。**⚠ **全部 404 なら、⚠ これまでどおり「残っていません」**
     ["どの年代も本当に無い", (id) => id === "seamlessphoto" ? null : 無い, (r) => {
-      must(r.見出し === "この場所の空中写真は、残っていません", `無いと確かめたのに、そう言っていない: ${r.見出し}`);
+      must(r.見出し === "この場所には、昔の空中写真が残っていません", `無いと確かめたのに、そう言っていない: ${r.見出し}`);
     }],
     ["確認は通り、並べる絵が 1 枚も届かない", (id, 確認) => !確認 && 落とす, (r) => {
       must(/、7 年代の空中写真が残っています$/.test(r.見出し), `確かめた数が変わった: ${r.見出し}`);
@@ -1875,7 +1876,7 @@ CASES.push({
   // ⚠ **明治期の地図を読めないとき、⚠ 枠を黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
   //   ⚠ **「読めなかった」と「この地域を含んでいない（404）」を、⚠ 混ぜない**（掟 §1）。
   const 明治期 = /\/xyz\/swale\//;
-  // ⚠ **見出しの「明治期から今まで、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
+  // ⚠ **見出しの「明治期の地図と、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
   //   付けない: 作られていない地域（404）・読めない ／ 付ける: 地図は在る（この点に区分が無くても）
   // 1 色で塗ったタイル（256×256）。この点の色だけを変えて、読み取りの結果を選ぶ。
   const 一色 = (...rgba) => 塗る(() => rgba);
@@ -1898,22 +1899,29 @@ CASES.push({
     ["この地域を含んでいない", 無い, "このあたりは、この地図の範囲の外です", "", "7 年代の"],
     ["読み取れたが、絵だけ届かない", (route) =>
       route.request().resourceType() === "fetch" ? route.fallback() : route.abort(),
-    "河川・湖沼・海面 でした", "読み込めませんでした", "明治期から今まで、7 年代の"],
+    "河川・湖沼・海面 でした", "読み込めませんでした", "明治期の地図と、7 年代の"],
     ["読めて、区分がある", (route) => route.fallback(),
-      "河川・湖沼・海面 でした", "", "明治期から今まで、7 年代の", true],
+      "河川・湖沼・海面 でした", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、この点に区分が無い", 一色(0, 0, 0, 0),
-      "この地図では、この場所に色が付いていません", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に色が付いていません", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、凡例に無い色", 一色(255, 0, 255, 255),
-      "この地図からは、この場所の区分を読み取れませんでした", "", "明治期から今まで、7 年代の", true],
+      "この地図からは、この場所の区分を読み取れませんでした", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、この点は線（堤防）", 一色(144, 73, 11, 255),
-      "この地図では、この場所に堤防が描かれています", "", "明治期から今まで、7 年代の", true],
+      "この地図では、この場所に堤防が描かれています", "", "明治期の地図と、7 年代の", true],
   ]) CASES.push({
     name: `深掘りの明治期の枠: ${名}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     setup: (page) => page.route(明治期, する),
     async check(page) {
       const r = await 見る(page), w = r.枠[0];
-      must(r.枠.length === 9 && w.年 === "明治期", `明治期の枠が消えている: ${r.枠.map((x) => x.年)}`);
+      if (!始まり.startsWith("明治期")) {
+        // 絵が無いので、ボタンは作らない。なぜ無いかを 1 行で言う
+        must(r.枠.length === 8 && w.年 !== "明治期", `絵の無い明治期が選べる: ${r.枠.map((x) => x.年)}`);
+        must(r.無い === `明治期: ${説}`, `明治期の絵が無いわけを、言っていないか違う: ${r.無い}`);
+        must(r.見出し === `${始まり}空中写真が残っています` && r.横あふれ <= 0, `見出しが違うか、横にあふれている: ${r.見出し}`);
+        return `「${r.無い}」・見出し「${r.見出し}」`;
+      }
+      must(r.枠.length === 9 && w.年 === "明治期" && !r.無い, `明治期の枠が消えている: ${r.枠.map((x) => x.年)}／${r.無い}`);
       must(w.説 === 説, `明治期の枠の字が違う: ${w.説}`);
       must(w.窓の字 === 窓の字 && w.破線 === !絵 && w.絵 === 絵, `明治期の窓の見え方が違う: ${JSON.stringify(w)}`);
       must(r.見出し === `${始まり}空中写真が残っています`, `見出しが違う: ${r.見出し}`);
@@ -1992,6 +2000,7 @@ CASES.push({
         .find((e) => e.querySelector("dt").textContent.trim() === "空中写真")
         ?.querySelector("dd").innerText.trim().replace(/\s+/g, " ") ?? null;
       await 待つ(page, 読む, "記録の空中写真の行");
+      await page.locator("#readSec summary").click();
       const 出た = await page.evaluate(読む);
       must(出た === 字, `記録の字が違う: ${出た}`);
       return `「${出た}」`;
@@ -2013,6 +2022,10 @@ CASES.push({
     setup: (page) => page.route(口, する),
     async check(page) {
       await 待つ(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
+      // 畳んだままでも、読めなかったものが在ることは分かる
+      const 印 = await page.locator("#readMiss").innerText();
+      must(印 === (期待 ? "いま読み込めなかったものがあります" : ""), `畳んだ見出しの字が違う: 「${印}」`);
+      await page.locator("#readSec summary").click();
       const 行々 = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#read div")]
         .map((e) => [e.querySelector("dt").textContent.trim(), e.querySelector("dd").innerText.trim()])));
       const 出た = 行々[行] ?? null;
@@ -2066,7 +2079,7 @@ CASES.push({
         return 選ぶ(x - 中x, y - 中y)(route);
       }),
       async check(page) {
-        await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+        await 待つ(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
         const r = await page.evaluate(async ([lon, lat]) => {
           const 控え = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
           // 画面と同じ範囲（地点を真ん中に、東西 600m・南北 400m ずつ）
@@ -2074,7 +2087,7 @@ CASES.push({
           const { tiles } = await KonjakuLand.meijiArea(
             { w: lon - 横, s: lat - 縦, e: lon + 横, n: lat + 縦 });
           return { 控え, 枚数: [tiles.ok, tiles.absent, tiles.unreachable],
-            字: document.getElementById("aroundLead").textContent.trim(),
+            字: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
             割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
             注: document.getElementById("aroundNote").textContent.trim(),
             横あふれ: document.documentElement.scrollWidth - innerWidth };
@@ -2148,9 +2161,9 @@ CASES.push({
         async check(page) {
           must(Math.abs(枠.広さ / 960000 - 1) < 0.01, `見る範囲が 1.2km × 0.8km でない: ${枠.広さ}`);
           must(入る === null || 枠.はみ出し === 入る, `端に掛かる画素が狙いと違う（⚠ この検査が何も見ていない）: ${枠.はみ出し}`);
-          await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+          await 待つ(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
           const r = await page.evaluate(() => ({
-            字: document.getElementById("aroundLead").textContent.trim(),
+            字: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
             割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")).join(),
             注: document.getElementById("aroundNote").textContent.trim(),
             鍵: Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length }));
@@ -2184,7 +2197,7 @@ CASES.push({
     const 分母 = (n) => `約 1.2km × 0.8km の範囲で、${n.toLocaleString()} 画素を数えたうちの割合です。`;
     const 答える = (status) => (route) => route.fulfill({ status, body: "",
       headers: { "access-control-allow-origin": "*" } });
-    const こう = "明治期、この一帯はこうでした";
+    const こう = "明治期、この一帯はどうだったか";
     // [場合, 範囲の中の i 番めの画素の色, 範囲の外の色, 左端の列のタイルの応答（null は塗る）, 見出し, 割合, 注]
     for (const [名, 色, 外, 端, 見出し, 割合, 注] of [
       ["堤防がいちばん多くても、1 位にしない", (i) => i < 幅 * 100 ? 堤 : i < 幅 * 160 ? 水 : 田, 田, null,
@@ -2232,9 +2245,9 @@ CASES.push({
               transparentPixels: 0, unknownPixels: 0, tiles: { ok: 9, absent: 0, unreachable: 0 } } })]);
         },
         async check(page) {
-          await 待つ(page, () => !document.getElementById("around").hidden, "一帯の節");
+          await 待つ(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
           const r = await page.evaluate(() => ({
-            見出し: document.getElementById("aroundLead").textContent.trim(),
+            見出し: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
             割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
             注: document.getElementById("aroundNote").textContent.trim(),
             鍵: Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length,
@@ -2264,8 +2277,10 @@ CASES.push({
       const 前 = (await 見る(page)).枠.filter((w) => !w.絵);
       must(前.length === 1 && 前[0].破線 && !前[0].窓の字,
         `待つあいだの枠が「絵の無い枠」1 つでない: ${JSON.stringify(前)}`);
+      await page.locator(".photo__era", { hasText: 前[0].年 }).click();
+      must(await page.locator("#photoThen.frame--none").count() === 1, "待つあいだに、写真の枠になっている");
       通す();
-      await 待つ(page, () => !document.querySelector(".frame--none"), "遅れて届く絵の枠");
+      await 待つ(page, () => !document.querySelector("#photoThen.frame--none"), "遅れて届く絵の枠");
       枠を確かめる(await 見る(page));
       return `${前[0].年}: 待つあいだは破線、届いたら写真の枠`;
     },
@@ -2279,7 +2294,7 @@ CASES.push({
   // ⚠ **写真を読めないと枠が 2 つに減り、⚠ 窓は 160px より大きくなる。**⚠ そちらも見る。
   const 印のずれ = (ll) => {
     const [lat, lon] = ll.match(/ll=([\d.]+),([\d.]+)/).slice(1).map(Number);
-    return [...document.querySelectorAll(".frame")].filter((f) => f.querySelector("img")).map((f) => {
+    return [...document.querySelectorAll(".frame")].filter((f) => f.checkVisibility() && f.querySelector("img")).map((f) => {
       const win = f.querySelector(".frame__win"), w = win.getBoundingClientRect();
       const 印 = getComputedStyle(win, "::after"), 動き = new DOMMatrix(印.transform);
       const 縁 = 印.boxSizing === "border-box" ? 0 : 2 * parseFloat(印.borderLeftWidth);
@@ -2316,7 +2331,12 @@ CASES.push({
       for (const width of [320, 360, 390, 430, 667, 1280]) {
         await page.setViewportSize({ width, height: 667 });
         await page.waitForTimeout(150);
-        const r = await page.evaluate(印のずれ, TOYOSU);
+        const 年ごと = new Map();
+        for (const b of await page.locator(".photo__era:visible").all()) {
+          await b.click();
+          for (const w of await page.evaluate(印のずれ, TOYOSU)) 年ごと.set(w.年, w);
+        }
+        const r = [...年ごと.values()];
         must(r.length === 枠の数, `幅 ${width}: 絵の枠が ${枠の数} でない: ${r.length}`);
         for (const w of r) {
           must(Math.abs(w.横) <= 2 && Math.abs(w.縦) <= 2,
@@ -2355,12 +2375,12 @@ CASES.push({
       const r = await page.evaluate(() => ({
         頭: document.getElementById("gloss").textContent.trim(),
         区分: document.getElementById("term").textContent.trim(),
-        見出し: [...document.querySelectorAll("#why .why__k")].map((e) => e.textContent.trim()),
+        見出し: [...document.querySelectorAll("#why .why__k, #why summary")].map((e) => e.textContent.trim()),
         字: document.getElementById("why").innerText,
       }));
       must(r.区分 === "国土地理院の区分：旧水部" && r.見出し.includes("この土地の成り立ち"),
         `読めている自然の地形まで変わった: ${JSON.stringify(r)}`);
-      must(r.見出し.some((k) => k.startsWith("人の手が入っている")) === 盛土,
+      must(r.見出し.some((k) => k.startsWith("人の手が入った土地")) === 盛土,
         `人の手が入った地形の説明が、${盛土 ? "出ていない" : "出ている"}: ${JSON.stringify(r.見出し)}`);
       must(読めなかった.test(r.字) === 言う,
         言う ? `読めなかったことを黙っている: ${JSON.stringify(r.見出し)}` : `読めたか無いのに、読めなかったと言っている: ${r.字}`);
@@ -4174,41 +4194,38 @@ for (const [名, ll, 出る] of [
   ["関宿",   "ll=34.8556,136.3960", false],    // ⚠ 24.7km（⚠ 5km 以内に無い）
 ]) {
   CASES.push({
-    name: `深掘りの${名}で、近くに残る災害の記録を出す`,
+    name: `深掘りの${名}で、災害の碑を出す`,
     path: `/deep?${ll}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
-      // ⚠ **器ではなく、⚠ 落ち着いたこと（前置きの字）を待つ**（`CLAUDE.md` §9）
-      await 待つ(page, () => {
-        const s = document.getElementById("monSec");
-        return s && !s.hidden && (document.getElementById("monLead")?.textContent ?? "").trim().length > 0;
-      }, "近くに残る災害の記録");
-      const r = await page.evaluate(() => ({
-        前置き: document.getElementById("monLead").textContent.trim(),
-        件数: document.querySelectorAll(".mon__item").length,
-        字: [...document.querySelectorAll(".mon__item")].map((e) => e.textContent.replace(/\s+/g, " ").trim()),
-        出典: document.getElementById("monCite")?.hidden ? null
-            : document.getElementById("monCite").textContent.trim(),
-        横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      }));
-      // ⚠ **黙らない**（掟 §1）。⚠ **碑が無い場所でも、⚠ 節ごと消さない。**
-      must(r.前置き.length > 0, "近くに残る災害の記録の節が、黙っている");
-      must(r.出典 !== null && /国土地理院/.test(r.出典), `出典を名乗っていない: ${r.出典}`);
+      await 待つ(page, () => !document.getElementById("nearFrom").hidden, "災害の碑");
+      const 断り = "碑があっても、この場所が被災したとは限りません。";
+      const r = await page.evaluate(() => {
+        const 字 = (id) => { const e = document.getElementById(id); return e.hidden ? "" : e.textContent.trim(); };
+        return { 外: 字("monLead"), 中: 字("farNote"), 出典: 字("nearFrom"), 畳み: !document.getElementById("farFold").hidden,
+          // 境目は「ここから」と言わない。碑だけを数える
+          近い碑: [...document.querySelectorAll("#nearItems .near__item")].filter((e) => /ここから/.test(e.textContent)).length,
+          遠い碑: [...document.querySelectorAll("#farItems .near__item")].map((e) => [...e.querySelectorAll("p")].map((p) => p.textContent.trim())),
+          見出し: document.getElementById("farLead").textContent.trim(),
+          横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+      must(/自然災害伝承碑/.test(r.出典), `出典を名乗っていない: ${r.出典}`);
       must(r.横あふれ === 0, `横にあふれている（${r.横あふれ}px）`);
+      must(r.近い碑 === 0, `地図に入る碑が ${r.近い碑} 件ある（⚠ この検査の地点が狙いと違う）`);
       if (出る) {
-        must(r.件数 > 0, `碑が在るはずなのに 0 件: ${r.前置き}`);
-        // ⚠ **碑があること ≠ その地点が被災したこと。**⚠ **断りを必ず言う。**
-        must(/被災したことは別/.test(r.前置き), `「碑 ≠ 被災」を言っていない: ${r.前置き}`);
+        must(r.畳み && r.遠い碑.length > 0, "碑が在るはずなのに出ていない");
+        must(r.見出し === `少し遠い碑（${r.遠い碑.length} つ）`, `数が合わない: ${r.見出し}`);
+        // ⚠ **碑があること ≠ その地点が被災したこと。**断りは、碑の在る所で言う（2026-12-30）
+        must(r.中 === 断り && !r.外, `断りの置き場所が違う: 外「${r.外}」中「${r.中}」`);
         // ⚠ **距離を必ず言う**（⚠ 4.8km を「この近く」と読ませない）
-        must(r.字.every((t) => /現在地から \d/.test(t)), `距離を言っていない: ${r.字[0]}`);
+        must(r.遠い碑.every((x) => x.some((t) => /^ここから \d/.test(t))), `距離を言っていない: ${r.遠い碑[0]}`);
         // ⚠ **碑の建立年を、⚠ 災害の年と混ぜない**
-        must(r.字.some((t) => /碑が建てられたのは \d{4} 年/.test(t)),
-          `碑の建立年を、そうと分かる形で言っていない: ${r.字[0]}`);
+        must(r.遠い碑.some((x) => x.some((t) => /^碑が建てられたのは \d{4} 年$/.test(t))), `碑の建立年を、そうと分かる形で言っていない: ${r.遠い碑[0]}`);
       } else {
-        must(r.件数 === 0, `5km 以内に碑が無いはずなのに ${r.件数} 件`);
+        must(!r.畳み && !r.遠い碑.length && !r.中, "5km 以内に碑が無いはずなのに出ている");
         // ⚠ **「無い」と言い切る**（⚠ ここは実際に読めて 0 件。⚠ 取れなかったのではない）
-        must(/ありません/.test(r.前置き), `碑が無いことを言えていない: ${r.前置き}`);
+        must(/以内に、この資料の碑はありません$/.test(r.外), `碑が無いことを言えていない: ${r.外}`);
       }
-      return `${r.前置き.slice(0, 40)}… ／ ${r.件数} 件 ／ ${r.出典}`;
+      return `${r.外 || r.見出し} ／ ${r.出典}`;
     },
   });
 }
@@ -6606,7 +6623,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
         await 面を返す(page, 139.7523 + 0.001, コード(西の名), コード(東の名));
       },
       async check(page) {
-        await 待つ(page, () => !document.getElementById("borderSec")?.hidden, "この先で土地が変わる");
+        await 待つ(page, () => /との境目/.test(document.getElementById("nearItems").textContent), "土地の境目");
         await page.waitForTimeout(1200);
         const 該当 = 送った.filter((b) => b && b.event_type === "border_judged");
         must(該当.length === 1,
@@ -6626,48 +6643,36 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
 
   for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちばん狭い幅", { width: 320, height: 640 }]]) {
     CASES.push({
-      name: `${名}の「この先で、土地が変わる」は、⚠ 1 地点だけを出す`,
+      name: `${名}の「土地の境目」は、⚠ 1 地点だけを出す`,
       path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport,
       async setup(page) {
         // ⚠ **調べる点より 0.001 度（約 90m）東に境目を置く**
         await 面を返す(page, 139.7523 + 0.001, コード(西の名), コード(東の名));
       },
       async check(page) {
-        await 待つ(page, () => !document.getElementById("borderSec")?.hidden, "この先で土地が変わる");
+        await 待つ(page, () => /との境目/.test(document.getElementById("nearItems").textContent), "土地の境目");
         const r = await page.evaluate(() => {
-          const s = document.getElementById("borderSec");
-          const 見 = (id) => (document.getElementById(id)?.textContent ?? "").trim();
-          const 的 = document.getElementById("borderDir").getBoundingClientRect();
-          return {
-            見出し: 見("borderH"), 文: 見("borderLine"), 方角: 見("borderDir"),
-            行き先: 見("borderTo"), 距離: 見("borderFar"),
-            断り: 見("borderNote"), 出典: 見("borderFrom"),
-            // ⚠ **1 地点だけ。**⚠ **押せる導線を持たない**（⚠ 探索画面にしない）
-            行き先の数: s.querySelectorAll("[id='borderTo']").length,
-            押せる: s.querySelectorAll("a, button, input").length,
-            一覧: s.querySelectorAll("ul, ol, li").length,
-            印: `${Math.round(的.width)}x${Math.round(的.height)}`,
-            横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          };
+          const 行 = [...document.querySelectorAll("#nearItems .near__item")].filter((e) => /との境目/.test(e.textContent));
+          return { 数: 行.length, 名: 行[0].querySelector(".near__name").textContent, 距離: 行[0].querySelector(".near__line").textContent,
+            断り: document.getElementById("borderNote").textContent, 出典: document.getElementById("nearFrom").textContent,
+            押せる: document.querySelectorAll("#near a, #near button, #near input").length,
+            地図の番号: [...document.querySelectorAll("#nearMap .near__no")].map((e) => e.textContent).join(),
+            一覧の番号: [...document.querySelectorAll("#nearItems .near__no")].map((e) => e.textContent).join(),
+            横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth };
         });
         // ⚠ **字は製品から借りる**（⚠ ここに書き写さない）
-        const W = await page.evaluate(() => globalThis.KonjakuAnswer.BORDER);
-        must(r.見出し === W.見出し, `見出しが違う: 「${r.見出し}」`);
-        must(!/地面/.test(r.見出し), `見出しが「地面」と言っている: 「${r.見出し}」`);
-        must(r.文.includes(西の名) && r.文.includes(東の名),
-          `どこからどこへ変わるかを言っていない: 「${r.文}」`);
-        // ⚠ **距離と方角は出す。**⚠ **所要時間は出さない**（⚠ 実測していない）
-        must(/へ\s*\d+m$/.test(r.距離), `距離と方角の形が違う: 「${r.距離}」`);
-        for (const 悪 of [/徒歩/, /\d+\s*分/, /所要/])
-          must(!悪.test(r.距離 + r.文 + r.断り), `所要時間を出している: 「${r.距離}」`);
-        must(r.断り === W.断り, `断りが違う: 「${r.断り}」`);
-        must(/国土地理院/.test(r.出典), `出典を名乗っていない: 「${r.出典}」`);
-        // ⚠ **ガードレール**（2026-09-05。Owner 判断）
-        must(r.行き先の数 === 1, `行き先が ${r.行き先の数} 個ある（⚠ 1 地点だけ）`);
+        const W = await page.evaluate((東) => ({ 断り: KonjakuAnswer.BORDER.断り, 名: KonjakuAnswer.BORDER.名(東) }), 東の名);
+        // ⚠ **ガードレール**（2026-09-05。Owner 判断）: 1 地点だけ・押せない
+        must(r.数 === 1, `境目が ${r.数} 個ある（⚠ 1 地点だけ）`);
         must(r.押せる === 0, `押せるものが ${r.押せる} 個ある（⚠ ここは行き先ではない）`);
-        must(r.一覧 === 0, `一覧になっている（⚠ 探索画面にしない）`);
+        must(r.名 === W.名, `どことの境目かが違う: 「${r.名}」`);
+        // ⚠ **距離と方角は出す。**⚠ **所要時間は出さない**（⚠ 実測していない）
+        must(/^東へ \d+m$/.test(r.距離), `距離と方角の形が違う: 「${r.距離}」`);
+        must(r.断り === W.断り, `断りが違う: 「${r.断り}」`);
+        must(/国土地理院「地形分類/.test(r.出典), `出典を名乗っていない: 「${r.出典}」`);
+        must(r.地図の番号 && r.地図の番号 === r.一覧の番号, `地図と一覧の番号が違う: ${r.地図の番号} ／ ${r.一覧の番号}`);
         must(!r.横あふれ, "画面が横にあふれている");
-        return `${r.見出し}｜「${r.文}」／ ${r.行き先} ${r.距離}（印 ${r.印}）／ 押せる 0・一覧 0`;
+        return `${r.名}・${r.距離}・番号 ${r.地図の番号}`;
       },
     });
   }
@@ -6704,8 +6709,8 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
         },
         async check(page) {
           await page.waitForTimeout(5000);
-          const s = await page.evaluate(() => !!document.getElementById("borderSec")?.hidden);
-          must(s, "節が出ている（⚠ 出せないはずの形で突いている）");
+          const s = await page.evaluate(() => !/境目/.test(document.getElementById("nearSec").innerText));
+          must(s, "境目の話が出ている（⚠ 出せないはずの形で突いている）");
           const 該当 = 送った2.filter((b) => b && b.event_type === "border_judged");
           must(該当.length === 1,
             `判定が ${該当.length} 本（⚠ 出せなくても 1 本のはず）: ${JSON.stringify(送った2.map((b) => b?.event_type))}`);
@@ -6737,10 +6742,10 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
         },
         async check(page) {
           for (let i = 0; i < 50 && !送った2.some((b) => b?.event_type === "border_judged"); i++) await page.waitForTimeout(200);
-          const r = await page.evaluate(() => ({ 隠れ: !!document.getElementById("borderSec")?.hidden,
+          const r = await page.evaluate(() => ({ 近く: document.getElementById("nearItems").textContent, 言う: document.getElementById("borderNote").textContent, 字: KonjakuAnswer.BORDER.読めない,
             区分: (document.getElementById("term")?.textContent ?? "").trim() }));
           must(r.区分.includes("氾濫平野・海岸平野"), `足元の区分が読めていない: 「${r.区分}」`);
-          must(r.隠れ, "読めていないのに、節が出ている");
+          must(!/との境目/.test(r.近く) && r.言う === r.字, `読めなかったと言っていない: 「${r.言う}」`);
           const v = 送った2.filter((b) => b?.event_type === "border_judged").map((b) => b.metadata?.border);
           must(v.join() === "読めなかった", `数えた判定: ${v.join() || "なし"}`);
           return `足元は読めた（${r.区分}）／ 判定は ${v[0]}`;
@@ -6768,7 +6773,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
         const r = await page.evaluate(() => ({
           判定: (document.getElementById("gloss")?.textContent ?? "").trim(),
           区分: (document.getElementById("term")?.textContent ?? "").trim(),
-          出ている: !document.getElementById("borderSec")?.hidden,
+          出ている: /境目/.test(document.getElementById("nearSec").innerText),
           全部の字: document.body.innerText,
         }));
         must(r.区分.includes("氾濫平野・海岸平野"),
@@ -6801,7 +6806,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
       async check(page) {
         await page.waitForTimeout(4000);
         const r = await page.evaluate(() => ({
-          出ている: !document.getElementById("borderSec")?.hidden,
+          出ている: /境目/.test(document.getElementById("nearSec").innerText),
           全部の字: document.body.innerText,
         }));
         must(!r.出ている, "出せないのに、⚠ 節が出ている");
@@ -6847,7 +6852,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
       }, "地盤と揺れ");
       const r = await page.evaluate(() => {
         const s = document.getElementById("groundSec");
-        const mon = document.getElementById("monSec");
+        const mon = document.getElementById("nearSec");
         return {
           見出し: document.getElementById("groundH").textContent.trim(),
           範囲: document.getElementById("groundScope").textContent.trim(),
@@ -6869,7 +6874,7 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
           全部の字: s.textContent.replace(/\s+/g, ""),
         };
       });
-      must(r.見出し === "この土地の地盤と揺れ", `見出しが違う: ${r.見出し}`);
+      must(r.見出し === "地盤と揺れ", `見出しが違う: ${r.見出し}`);
       // ⚠ **4 段とも出す**（⚠ 1 つだけ出すと切り取り）
       must(r.段.length === 4, `揺れの段が 4 つではない（${r.段.length}）`);
       must(r.段.map((x) => x.k).join(" ") === "震度5弱以上 震度5強以上 震度6弱以上 震度6強以上",
@@ -7458,131 +7463,6 @@ CASES.push({
     },
   });
 }
-
-// ⚠ **深掘り画面の目次**（2026-09-05。hidetzu/konjaku#457。Owner 判断＝案A）。
-//
-// ⚠ **実測（2026-09-05・本番）**: ⚠ **節 7 個・320×640 で 9.0 画面ぶん。**
-// ⚠ **広い幅は柱の右へ出す。**⚠ **狭い幅は本文の先頭へ落とす。**
-//   ⚠ **位置は `--read`（柱の幅）から出す。**⚠ **数を 2 か所に持たない。**
-for (const [名, viewport, 固定] of [
-  ["PC", { width: 1280, height: 800 }, true],
-  ["いちばん狭い幅", { width: 320, height: 640 }, false],
-]) {
-  CASES.push({
-    name: `${名}の深掘り画面は、⚠ 目次から節へ飛べる`,
-    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport,
-    // ⚠ **動きを止めている人の設定で測る**（`ui-ux-review` §3）。
-    //   ⚠ **なめらかに送っている最中に節が伸びると、⚠ 飛び先がずれる**（⚠ 実際にずれた）。
-    //   ⚠ **止めれば一息で着く。**⚠ **止めている人が居るのも事実。**
-    setup: (page) => page.emulateMedia({ reducedMotion: "reduce" }),
-    async check(page) {
-      await 待つ(page, () => {
-        const n = document.getElementById("toc");
-        return n && !n.hidden && n.querySelectorAll("a").length >= 2;
-      }, "目次");
-      // ⚠ **節が出そろうのを待つ**（⚠ 器ではなく結果。⚠ 増えなくなったら落ち着いたとみなす）
-      await page.waitForFunction(() => {
-        const n = document.querySelectorAll("article > section.sec:not([hidden])").length;
-        const 前 = globalThis.__節 ?? -1;
-        globalThis.__節 = n;
-        return n === 前 && n >= 3;
-      }, null, { timeout: 30000, polling: 1500 }).catch(() => {});
-      const r = await page.evaluate(() => {
-        const n = document.getElementById("toc"), d = document.getElementById("doc");
-        const q = n.getBoundingClientRect(), dd = d.getBoundingClientRect();
-        const a = [...n.querySelectorAll("a")];
-        const 節 = [...document.querySelectorAll("article > section.sec")].filter((s) => !s.hidden);
-        return {
-          位置: getComputedStyle(n).position,
-          // ⚠ **柱と重ならない**（⚠ 固定にしたときだけ意味がある）
-          重なり: getComputedStyle(n).position === "fixed"
-            && !(q.right <= dd.left || q.left >= dd.right),
-          // ⚠ **出せる節と、⚠ 目次の数が合う**（⚠ 隠れた節へ飛ばさない）
-          目次: a.map((x) => x.textContent.trim()),
-          行き先: a.map((x) => x.getAttribute("href")),
-          節: 節.map((s) => `#${s.id}`),
-          見出し: 節.map((s) => (s.querySelector("h2")?.textContent ?? "").trim()),
-          的: Math.min(...a.map((x) => Math.round(x.getBoundingClientRect().height))),
-          横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          // ⚠ **答えと目次の縦位置**（2026-10-01）。⚠ **この画面が答える問いを、⚠ 先に出す。**
-          答えY: Math.round(document.getElementById("gloss").getBoundingClientRect().top),
-          目次Y: Math.round(q.top),
-        };
-      });
-      must(r.重なり === false, "目次が本文の柱と重なっている");
-      must(固定 ? r.位置 === "fixed" : r.位置 !== "fixed",
-        `${名}なのに位置が ${r.位置}`);
-      // ⚠ **飛び先は、⚠ 出せる節だけ**（⚠ 押しても何も起きない導線を置かない。ADR 0026）
-      must(JSON.stringify(r.行き先) === JSON.stringify(r.節),
-        `飛び先が、⚠ 出せる節と合っていない: ${r.行き先.join(" ")} ／ 節 ${r.節.join(" ")}`);
-      // ⚠ **字は見出しから借りる**（⚠ 2 か所で別の字にしない）
-      must(JSON.stringify(r.目次) === JSON.stringify(r.見出し),
-        `目次の字が、⚠ 見出しと違う: ${r.目次.join(" ／ ")}`);
-      must(r.的 >= 44, `目次の的が ${r.的}px（⚠ 44 を割っている）`);
-      must(!r.横あふれ, "画面が横にあふれている");
-      // ⚠ **狭い幅では、⚠ 答えが目次より先に来る**（2026-10-01）。
-      //   ⚠ **前は目次が本文の先頭で、⚠ 答えが y406 ＝ 画面の 61% 下だった**
-      //     （⚠ 実測 375x667・4 地点）。⚠ **最初に目に入るのが、⚠ この画面が答える問いではなかった。**
-      //   ⚠ **広い幅は柱の右へ固定するので、⚠ ここでは見ない**（⚠ 上に在るのが正しい）。
-      if (!固定)
-        must(r.答えY < r.目次Y,
-          `答え y${r.答えY} が、⚠ 目次 y${r.目次Y} より下にある（⚠ 答えを先に出す）`);
-
-      // ⚠ **押して、⚠ 本当にその節へ行くところまで見る**（⚠ 字と href だけでは足りない）
-      const 位置の字 = 固定 ? `目次 y${r.目次Y}（柱の右）` : `答え y${r.答えY} → 目次 y${r.目次Y}`;
-      const 先 = r.行き先[r.行き先.length - 1];
-      await page.click(`#toc a[href="${先}"]`);
-      // ⚠ **送り終わるのを待つ。**⚠ **器ではなく、⚠ 結果を待つ**（`CLAUDE.md` §9）。
-      //   ⚠ **「画面の上に来る」とは主張しない。**⚠ **いちばん下の節は、⚠ それ以上送れない**
-      //     （⚠ 実際に踏んだ: ⚠ `#readSec` が y=271 で、⚠ それが下限だった）。
-      //   ⚠ **主張は「その節の頭が画面に入る」。**⚠ **押した結果が見えること。**
-      await page.waitForFunction((sel) => {
-        const s = document.querySelector(sel);
-        if (!s) return false;
-        const y = s.getBoundingClientRect().top;
-        return y > -50 && y < innerHeight - 50;
-      }, 先, { timeout: 30000 })
-        .catch(async () => {
-          const y = await page.evaluate((sel) =>
-            Math.round(document.querySelector(sel).getBoundingClientRect().top), 先);
-          throw new Error(`${先} へ飛んだのに、⚠ その節の頭が画面に入っていない（y=${y}）`);
-        });
-      const 着 = await page.evaluate((sel) => {
-        const s = document.querySelector(sel);
-        return { y: Math.round(s.getBoundingClientRect().top), 見える: s.checkVisibility() };
-      }, 先);
-      must(着.見える, `${先} へ飛んだのに、⚠ その節が見えていない`);
-      return `${r.目次.length} 節（${r.位置}）／ ${位置の字} ／ 重なり 0 ／ 的 ${r.的}px ／ ${先} へ着いた`;
-    },
-  });
-}
-
-// ⚠ **節が 1 つしか出ないときは、⚠ 目次を出さない**（⚠ 飛ぶ先が無い）。
-CASES.push({
-  name: "深掘り画面で、⚠ 飛ぶ先が無いときは目次を出さない",
-  path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-  async setup(page) {
-    // ⚠ **節を隠す**（⚠ 相手先を止めるのではなく、⚠ 画面の状態を作る）
-    await page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
-      const 消す = () => {
-        const 節 = [...document.querySelectorAll("article > section.sec")];
-        for (const s of 節.slice(1)) if (!s.hidden) s.hidden = true;
-      };
-      setInterval(消す, 200);
-    }));
-  },
-  async check(page) {
-    await 待つ(page, () => (document.getElementById("gloss")?.textContent ?? "").trim().length > 2, "判定");
-    await page.waitForTimeout(3000);
-    const r = await page.evaluate(() => ({
-      出ている: !document.getElementById("toc")?.hidden,
-      節: [...document.querySelectorAll("article > section.sec")].filter((s) => !s.hidden).length,
-    }));
-    must(r.節 <= 1, `節が ${r.節} 個出ている（⚠ この検査が目次を見ていない）`);
-    must(!r.出ている, "飛ぶ先が無いのに、⚠ 目次が出ている");
-    return `節 ${r.節} 個 ／ 目次は出ない`;
-  },
-});
 
 // ⚠ **連絡先**（2026-09-05。Owner 判断。`docs/adr/0094`）。
 //
