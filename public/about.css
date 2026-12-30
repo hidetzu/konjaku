@@ -70,6 +70,10 @@
 .about__h2{margin:0 0 var(--gap-row); font-size:var(--text-body); color:var(--ink)}
 .about__p{margin:0 0 var(--gap-row); font-size:var(--text-sm); line-height:1.8; color:var(--ink-2)}
 .about__p:last-child{margin-bottom:0}
+/* 問いの見出しと、太字の答え（privacy）。見出しだけを拾い読みしても、答えまで目が届くようにする。 */
+.about__h2--ask{font-size:1.1875rem; line-height:1.5}
+.about__p b,.about__ul b{color:var(--ink)}
+.about__ul + .about__p{margin-top:var(--gap-row)}
 
 /* 「なぜそう言える？」と同じ並び方にする。左に問い、右に答え。 */
 .about__rows{margin:0; padding:0}
@@ -145,19 +149,6 @@
 }
 .flow__a{display:flex; color:var(--ink-3)}
 
-/* 冒頭の要約。読み物の先頭で、要点だけを先に渡す（privacy）。
-   本文より大きくしない。ここは目次ではなく、これだけ読んでも足りる形にする。
-   点は付けない（並びは 4 つで、順番に意味が無い）。
-   見出しは付けない。番号つきの節の見出しと同じ字になり、上から下まで 2 回読ませていた
-   （2026-09-03。Owner 指摘）。ここは答えを 1 文で置く場所。 */
-.about__sum{margin:0 0 var(--gap-block); padding:0; list-style:none}
-.about__sumItem{
-  margin:0 0 var(--gap-row); padding-top:var(--gap-row);
-  border-top:1px solid var(--line);
-  font-size:var(--text-sm); line-height:1.8; color:var(--ink-2);
-}
-.about__sumItem:last-child{margin-bottom:0}
-
 /* 添え書き。言えないことは、ここで理由と一緒に書く。 */
 .about__note{margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.8; color:var(--ink-3)}
 .about__note a{color:var(--action)}
@@ -169,6 +160,8 @@
 /* .about__goLink の見た目は、上の .entry__cta と 1 か所で持つ。 */
 
 .about__ver{margin:var(--gap-block) 0 0; font-size:var(--text-xs); color:var(--ink-3)}
+/* 題のすぐ下に置く日付は、次の文とのあいだも空ける。 */
+.about__h + .about__ver{margin-bottom:var(--gap-block)}
 
 /* 条文の並び。番号は意味を持つ（第2条の 3 は「第2条3」として引かれる）ので消さない。 */
 .about__ol, .about__ul{margin:0; padding-left:1.5rem}
