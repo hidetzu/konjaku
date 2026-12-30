@@ -330,7 +330,7 @@
   let seen = new Map();
   // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
   let 塗り終えた = false;
-  // 明治期の資料で、映る範囲に読めなかった所があるか。"一部" か "全部"。無ければ空。
+  // 塗っている資料（地形分類か、明治期）で、映る範囲に読めなかった所があるか。"一部" か "全部"。無ければ空。
   let 欠け = "";
   let 明治期を読めない = false;   // 答えの見出しが、明治期の資料を読めないと言っているか
   const 数えを消す = () => { seen = new Map(); 塗り終えた = false; 欠け = ""; };
@@ -392,7 +392,7 @@
     //   ⚠ 先に走っていた塗りが返ってきて、⚠ 写真の上へ 805394 画素を描いた。**
     //   ⚠ **手元では出なかった。**⚠ **取得が終わってから押していたから。**
     if (!tbl || seq !== drawSeq || era) return;
-    const tally = new Map();
+    const tally = new Map(); let unreadCount = 0;
     // 1 枚ぶんの面を塗り、区分ごとの広さを足す。細かい段も、広い段も、同じ塗り方。
     const 面を塗る = (j) => {
       for (const f of j.features ?? []) {
@@ -423,7 +423,7 @@
       for (const src of [LF.NAT]) {
         const j = await geo(src, Z, x, y);
         if (seq !== drawSeq || era) return;   // ⚠ 待っているうちに写真へ切り替わることがある
-        if (!j) continue;
+        if (!j) { unreadCount++; continue; }
         面を塗る(j);
       }
     }
@@ -441,22 +441,24 @@
         for (let y = Math.min(ty0, ty1); y <= Math.max(ty0, ty1); y++) {
           const j = await geo(LF.NAT, LF.COARSE, x, y);
           if (seq !== drawSeq || era) return;
-          if (!j) continue;
+          if (!j) { unreadCount++; continue; }
           面を塗る(j);
         }
     }
     if (seq !== drawSeq) return;
     seen = tally;
+    欠け = !unreadCount ? "" : tally.size ? "一部" : "全部";
     塗り終えた = true;
     drawLegend();
   }
 
-  // 塗れていない画素があれば、一覧に書く。取れなかったのではなく、分類が無い。
+  // 塗れていない画素があれば、一覧に書く。読めなかったタイルが在れば、そう言う。白いわけを、分類が無いこととは言い切れない。
   //   画素の読み返しは重い。塗るたびに読むと、引いたときに引っかかる。使うのは一覧だけなので、開いたときに読む。
   function 白を言う() {
     // 塗っている途中なら、塗り終えたときに呼ばれる。明治期の色の無い所は、分類の話ではない
     if (!塗り終えた) return;
     if (塗るもの() !== "land") { sheetState.hidden = true; return; }
+    if (欠け) { sheetState.hidden = false; sheetState.textContent = unreadNote(); return; }
     const px = face.getContext("2d").getImageData(0, 0, face.width, face.height).data;
     let 空 = 0;
     for (let i = 3; i < px.length; i += 4) if (px[i] < 8) 空++;
@@ -513,9 +515,10 @@
     return [...組].map(([c, 名]) => `<li class="${名.includes(ここ) ? "here" : ""}"><i style="--paint:${c}"></i><span>`
       + 名.map((nm) => (nm === ここ ? `<b>${esc(nm)}<span class="here__mark">（ここ）</span></b>` : esc(nm))).join("、") + "</span></li>").join("");
   };
+  const unreadNote = () => (見る === "meiji" ? KonjakuAnswer.明治期の欠け : KonjakuAnswer.landformUnread)(欠け === "一部");
   function drawLegend() {
     // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
-    const 断り = 欠け && !(!(狭い && 高さ === "map") && 欠け === "全部" && 明治期を読めない) ? `<li class="legend__miss">${esc(KonjakuAnswer.明治期の欠け(欠け === "一部"))}</li>` : "";
+    const 断り = 欠け && !(!(狭い && 高さ === "map") && 欠け === "全部" && 明治期を読めない) ? `<li class="legend__miss">${esc(unreadNote())}</li>` : "";
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (見る === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
