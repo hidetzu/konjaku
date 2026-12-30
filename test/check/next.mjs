@@ -17,6 +17,7 @@ import { join, relative } from "node:path";
 import { そろえる, 画面 as 帯の画面, 宛先, 件名, 本文 } from "../../scripts/build-band.mjs";
 import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
+import { METERS_PER_DEGREE } from "../map-math.mjs";
 
 head("本番が配っているもの");
 
@@ -1631,9 +1632,8 @@ else {
             if (Math.abs(lat - 35.97) > 1e-6)
               欠け.push(`境目の点の緯度が入力とずれている（${lat} ／ 入力 35.97）`);
             // ⚠ **ここで測り直して、⚠ 返りの `m` と合うこと**（⚠ 別の道で突き合わせる）
-            const R = 6378137, k = Math.PI / 180;
-            const 測り直し = Math.hypot((lon - 139.7523) * R * k * Math.cos(35.97 * k),
-                                         (lat - 35.97) * R * k);
+            const 測り直し = Math.hypot((lon - 139.7523) * METERS_PER_DEGREE * Math.cos(35.97 * Math.PI / 180),
+                                         (lat - 35.97) * METERS_PER_DEGREE);
             if (Math.abs(測り直し - r.m) > 1.5)
               欠け.push(`点までの距離が m と合わない（測り直し ${測り直し.toFixed(1)}m ／ 返り ${r.m}m）`);
           }

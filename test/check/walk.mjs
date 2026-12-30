@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
+import { placeAt, tilePosition } from "../map-math.mjs";
 import { ARCHIVE, README, 一文, compare, diff, gather, makeGet, tileId } from "../../scripts/walk-landmarks.mjs";
 
 head("散歩道");
@@ -140,7 +141,7 @@ const 碑 = new Map();
   見る(無印.目印.length === 0 && 無印.選択 === null && 無印.近く.length === 1 && 無印.近く[0].y === 35.67, `道が無いときの印が違う: ${JSON.stringify(無印)}`);
 
   // 地図の縮尺 16 では、どの 2 つの番号も、押す所（44px）が重ならない
-  const 点 = (s) => { const n = 2 ** 16 * 256, r = s.lat * Math.PI / 180; return [s.lon / 360 * n, -Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI / 2 * n]; };
+  const 点 = (s) => tilePosition(s.lon, s.lat, 16 + 8);   // 画素
   for (const w of D.walks) for (const a of w.stops) for (const b of w.stops) if (a.n < b.n) {
     const [p, q] = [点(a), 点(b)];
     if (Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])) < 44) 欠け.push(`${a.name} と ${b.name} の押す所が重なる`);
@@ -166,8 +167,7 @@ const 碑 = new Map();
   for (const [o, n] of [[8, 127], [16, 目次.length], [40, 0], [56, 20000]]) 頭.writeBigUInt64LE(BigInt(n), o);
   const 書庫 = Buffer.concat([頭, 目次, Buffer.alloc(20000 - 127 - 目次.length), 絵]);
   // タイルの左から 1/4、上から 1/2 の点
-  const 経 = (X + .25) / 2 ** 15 * 360 - 180;
-  const 緯 = Math.atan(Math.sinh(Math.PI * (1 - 2 * (Y + .5) / 2 ** 15))) * 180 / Math.PI;
+  const [経, 緯] = placeAt(X + .25, Y + .5, 15);
   const stop = { n: 1, name: "試し寺", code: 662, lat: 緯, lon: 経 };
   const 試す = async (変え = {}) => {
     const cache = mkdtempSync(join(tmpdir(), "walk-check-")), 出た = [];

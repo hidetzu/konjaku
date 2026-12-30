@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
+import { placeAt } from "../map-math.mjs";
 
 head("境目を探すときの、読めなかったタイル");
 
@@ -17,12 +18,11 @@ const 表 = JSON.parse(読む("data/landform.json"));
 const [自分, 向こう] = Object.keys(表.codes).filter((c, i, a) => a.findIndex((d) => 表.codes[d] === 表.codes[c]) === i);
 
 // 春日部。真ん中のタイルのほぼ中央。下の面は、真ん中のタイルを丸ごと覆う。
-const Z = 16, n = 2 ** Z, X = 58186, Y = 25727;
-const lonOf = (x) => x / n * 360 - 180;
-const latOf = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
-const 点 = [lonOf(X + 0.5), latOf(Y + 0.5)];
+const Z = 16, X = 58186, Y = 25727;
+const at = (x, y) => placeAt(x, y, Z);
+const 点 = at(X + 0.5, Y + 0.5);
 const 面 = (code, x0, y0, x1, y1) => ({ type: "Feature", properties: { code }, geometry: { type: "Polygon",
-  coordinates: [[[lonOf(x0), latOf(y0)], [lonOf(x1), latOf(y0)], [lonOf(x1), latOf(y1)], [lonOf(x0), latOf(y1)], [lonOf(x0), latOf(y0)]]] } });
+  coordinates: [[at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1), at(x0, y0)]] } });
 
 // 返事は "dx,dy" → 面の並び（読めた）・404・500・"切れた"。書いていないタイルは、自分の区分で埋まっている。
 //   呼ぶたびに器を作るので、タイルの控えは残らない。

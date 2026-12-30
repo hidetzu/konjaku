@@ -4,6 +4,7 @@
 //   碑は配っているデータを、いまの計算で引く。境目は地理院のタイルが要るので、border の返りの形を渡す。
 import { readFileSync } from "node:fs";
 import { NEXT_BASE, must } from "./lib.mjs";
+import { shiftPlace, tilePosition } from "../map-math.mjs";
 
 const 頁 = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>「近く」の印</title>
 <meta name="viewport" content="width=device-width">
@@ -17,8 +18,7 @@ ${["words", "swale", "geo", "border", "static-json", "verify", "land", "answer",
     .map((n) => `<script src="./${n}.js"></script>`).join("")}
 <script>
   // 地図の代わり。z16 の画素で、選んだ場所を器の真ん中に置く
-  const 素 = (lat, lon) => { const n = 2 ** 16 * 256, r = lat * Math.PI / 180;
-    return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; };
+  const tilePosition = ${tilePosition}, 素 = (lat, lon) => tilePosition(lon, lat, 16 + 8);
   const M = document.getElementById("m"), 字 = KonjakuNearbyWords;
   window.T = { 押: [], 地図: 0, 境: undefined };
   M.addEventListener("click", (e) => { if (!e.target.closest(".near-mark")) T.地図++; });
@@ -61,10 +61,10 @@ const 足す = (name, check, more = {}) => CASES.push({ name: `「近く」の�
     return r;
   } });
 // 境目の点は、選んだ場所から東へ・南へずらした m で渡す
-const 境目を渡す = (page, lat, lon, 東, 南) => page.evaluate(([lat, lon, 東, 南]) => {
+const 境目を渡す = (page, lat, lon, 東, 南) => page.evaluate(([点, 東, 南]) => {
   T.境 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(東, 南), 方角: KonjakuBorder.方角(Math.atan2(東, -南) * 180 / Math.PI),
-    点: [lon + 東 / (111195 * Math.cos(lat * Math.PI / 180)), lat - 南 / 111195], evidence: { tiles: 9, absent: 0, unread: 0 } };
-}, [lat, lon, 東, 南]);
+    点, evidence: { tiles: 9, absent: 0, unread: 0 } };
+}, [shiftPlace(lon, lat, 東, -南), 東, 南]);
 const 当 = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
 const 富岡 = [35.672062, 139.799647];
 

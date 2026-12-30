@@ -4,6 +4,7 @@
 //   見ているのは画面の動きで、資料の中身ではない。
 // 画面の字は書き写さない。字を直したときに、動きの検査まで落ちないように。
 import { NEXT_BASE, must } from "./lib.mjs";
+import { tileNumber } from "../map-math.mjs";
 import { 合言葉の口 } from "./next.mjs";
 
 const 控えの鍵 = "konjaku-next-saved-v1";
@@ -14,9 +15,8 @@ const 地図の = (p) => `./?ll=${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 
 // 場所ごとに違う区分を返す。混ざったときに、答えの字で分かる。
 const 区分 = new Map([[甲, "10701"], [乙, "10301"], [丙, "10501"]]);
-const タイル = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z);
 const 何番 = (url) => /\/(\d+)\/(\d+)\/(\d+)\.\w+$/.exec(new URL(url).pathname).slice(1).map(Number);
-const の場所 = (url) => { const [z, x] = 何番(url); return [甲, 乙, 丙].find((p) => Math.abs(タイル(p.lon, z) - x) <= 1); };
+const の場所 = (url) => { const [z, x] = 何番(url); return [甲, 乙, 丙].find((p) => Math.abs(tileNumber(p.lon, p.lat, z)[0] - x) <= 1); };
 const 開ける = { "access-control-allow-origin": "*" };
 const 絵 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 

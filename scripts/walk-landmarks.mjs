@@ -38,7 +38,7 @@ const 余白M = 300;            // 目印の外側も読む。動いた先が隣
 const 探すM = 500;            // 同じ名前でも、これより遠いものは別の物とみなす
 const 同じM = 1;              // タイルの刻みは約 0.24m。これ未満は動いていない
 
-const { 横, 縦, 経度, 緯度, 距離 } = globalThis.KonjakuGeo;
+const { 横, 縦, 経度, 緯度, 距離, 半径 } = globalThis.KonjakuGeo;
 
 // ---- 取りに行く（控えが先） ----
 export function makeGet({ cache, offline = false, fetch: f = globalThis.fetch, wait = 間隔MS }) {
@@ -165,7 +165,7 @@ export function readAnno(buf, z, x, y) {
 export function tilesOf(stops, m = 余白M) {
   const xs = new Map(), X = (lon) => Math.floor(横(lon, Z)), Y = (lat) => Math.floor(縦(lat, Z));
   for (const s of stops) {
-    const a = m / 111320, o = a / Math.cos(s.lat * Math.PI / 180);
+    const a = m / 半径 * 180 / Math.PI, o = a / Math.cos(s.lat * Math.PI / 180);
     for (let x = X(s.lon - o); x <= X(s.lon + o); x++)
       for (let y = Y(s.lat + a); y <= Y(s.lat - a); y++) xs.set(`${x}/${y}`, [x, y]);
   }

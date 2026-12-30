@@ -4,6 +4,7 @@
 import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must, watchTime, passTime } from "./lib.mjs";
 import { 地図, 返す, タイル } from "./basemap-fake.mjs";
+import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
 
 export const CASES = [];
 const 束 = "/data/monument/all.json", 道 = "/data/walk.json";
@@ -26,11 +27,11 @@ const moveTo = async (page, 名) => {
 // 席の並びが変わってから 300 ミリ秒は、帯が押しを受けない（mode-bar.js）。それが過ぎるまで待つ
 const 動かす = async (page, 名) => { await moveTo(page, 名); await 答え待ち(page); await (page.flying ? passTime(page, 320) : page.waitForTimeout(320)); };
 // 無い、のとき evidence の unread が 0。読めなければ null
-const 境目を渡す = (page, v) => page.evaluate((v) => {
+const 境目を渡す = (page, v) => page.evaluate(([v, perDegree]) => {
   Konjaku.border = async (lon, lat) => (v === "無い" ? { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } }
     : v === null ? null : { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(...v), 方角: KonjakuBorder.方角(Math.atan2(v[0], v[1]) * 180 / Math.PI),
-      点: [lon + v[0] / (111195 * Math.cos(lat * Math.PI / 180)), lat + v[1] / 111195], evidence: { tiles: 9, absent: 0, unread: 0 } });
-}, v);
+      点: [lon + v[0] / (perDegree * Math.cos(lat * Math.PI / 180)), lat + v[1] / perDegree], evidence: { tiles: 9, absent: 0, unread: 0 } });
+}, [v, METERS_PER_DEGREE]);
 // 計測（/api/events）は、場所を送らないことを別の検査が見ている
 const 自分の = (reqs) => reqs.filter((u) => u.startsWith(NEXT_BASE) && u !== `${NEXT_BASE}/api/events`).map((u) => u.slice(NEXT_BASE.length));
 const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gloss").textContent, 札: document.getElementById("nearNote").checkVisibility() ? document.getElementById("nearNote").textContent : "",
@@ -221,7 +222,7 @@ for (const before of [true, false])
 });
 
 // 「ここ」から [東, 南] px の所に、境目の印が来るまで待つ（前の場所の印を拾わない）
-const 一px = 40075016.7 * Math.cos(35.672 * Math.PI / 180) / (2 ** 16 * 256);   // 富岡で、地図の 1px が何 m か
+const 一px = metersPerPixel(35.672, 16);   // 富岡で、地図の 1px が何 m か
 const 境目が来る = (page, 差) => 待つ(page, ([a, b]) => { const 中 = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, d = document.querySelector(".near-dot--border");
   return d && Math.hypot(中(d)[0] - 中(document.querySelector(".me"))[0] - a, 中(d)[1] - 中(document.querySelector(".me"))[1] - b) < 4; }, "境目の印が来る", 差);
 for (const [名, 幅, 高] of [["スマホ", 390, 664], ["字の大きい小さな端末", 320, 568]])
