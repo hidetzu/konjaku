@@ -760,67 +760,43 @@ else {
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
     const 欠け = [];
     const D = join(NEXT, "data", "monument");
-    const 表パス = join(D, "tiles.json");
-    if (!existsSync(表パス)) {
-      欠け.push("配るタイルの表（data/monument/tiles.json）が無い");
-    } else {
-      const 表 = JSON.parse(readFileSync(表パス, "utf8"));
-      // ⚠ **表に在るタイルは、⚠ 実ファイルとして在ること。**
-      //   ⚠ **表に在るのに引けないと、⚠ 「取れなかった」に落ちて、⚠ 碑が黙って消える。**
-      const 無い = (表.tiles ?? []).filter((k) => {
-        const [x, y] = k.split("/");
-        return !existsSync(join(D, String(表.z), x, `${y}.json`))
-            || !existsSync(join(D, String(表.z), x, `${y}.detail.json`));
-      });
-      if (無い.length) 欠け.push(`表に在るのに配っていないタイルが ${無い.length} 枚: ${無い.slice(0, 3).join(" ")}`);
-      // ⚠ **配っているのに表に無いと、⚠ 「その範囲に碑は無い」と読まれる。**
-      const 表に無い = [];
-      for (const x of readdirSync(join(D, String(表.z)))) {
-        for (const f of readdirSync(join(D, String(表.z), x))) {
-          if (!f.endsWith(".json") || f.endsWith(".detail.json")) continue;
-          const k = `${x}/${f.replace(/\.json$/, "")}`;
-          if (!(表.tiles ?? []).includes(k)) 表に無い.push(k);
-        }
-      }
-      if (表に無い.length) 欠け.push(`配っているのに表に無いタイルが ${表に無い.length} 枚: ${表に無い.slice(0, 3).join(" ")}`);
-
-      // ⚠ **重さの上限。**⚠ **散歩中には配らないが、⚠ 深掘りで 1 枚引く。**
-      //   ⚠ **実測（2026-08-31）**: ⚠ 索引 いちばん重い 1 枚 gz 7KB ／ 詳しく 27KB。
-      const { gzipSync } = await import("node:zlib");
-      const 上限 = { 索引: 24 * 1024, 詳しく: 64 * 1024 };
-      let 重 = { 索引: 0, 詳しく: 0, 索引名: "", 詳しく名: "" };
-      for (const x of readdirSync(join(D, String(表.z)))) {
-        for (const f of readdirSync(join(D, String(表.z), x))) {
-          const gz = gzipSync(readFileSync(join(D, String(表.z), x, f))).length;
-          const k = f.endsWith(".detail.json") ? "詳しく" : "索引";
-          if (gz > 重[k]) { 重[k] = gz; 重[`${k}名`] = `${x}/${f}`; }
-        }
-      }
-      for (const k of ["索引", "詳しく"])
-        if (重[k] > 上限[k])
-          欠け.push(`${k}のタイルが重すぎる: ${重[`${k}名`]} が gz ${Math.round(重[k] / 1024)}KB（上限 ${上限[k] / 1024}KB）`);
+    // 配るのは、全国で 1 つの束だけ。地方ごとに分けると、見ている地方が配信元へ伝わる。
+    //   実際に出た要求は、実描画が見る（「地図をどこへ動かしても…」「どの地方の場所を選んでも…」）。
+    const 在る = readdirSync(D, { recursive: true }).map(String);
+    if (在る.join() !== "all.json") 欠け.push(`碑のファイルが 1 つでない: ${在る.slice(0, 3).join(" ")}（${在る.length} つ）`);
+    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".js"))) {
+      const 口 = 素(f).match(/[^"'`\s]*data\/monument[^"'`\s]*/g) ?? [];
+      if (口.join() !== (f === "monument.js" ? "./data/monument/all.json" : "")) 欠け.push(`${f} が、束のほかを読もうとしている: ${口}`);
+      if (/tiles\.json/.test(素(f))) 欠け.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
-
-    // 全国の束（all.json）は、タイルと同じ中身。読むのは画面と同じ 束を解く。
     {
       await import(new URL("../../public/monument.js", import.meta.url).href);
-      const 順 = (a) => [...a].sort((p, q) => (p.id < q.id ? -1 : 1));
-      const 表 = JSON.parse(readFileSync(表パス, "utf8")), 生 = readFileSync(join(D, "all.json"));
-      const タイル = 順(表.tiles.flatMap((k) => JSON.parse(readFileSync(join(D, String(表.z), `${k}.json`), "utf8")).items));
-      const 束 = 順(globalThis.KonjakuMonument.束を解く(JSON.parse(生)) ?? []);
-      const 同じ = (a, b) => ["id", "lon", "lat", "name", "disasterName", "disasterKind", "builtYear"].every((k) => a[k] === b?.[k]);
-      const 違う = タイル.filter((m, i) => !同じ(m, 束[i]));
-      if (!タイル.length || 束.length !== タイル.length || 違う.length)
-        欠け.push(`全国の束がタイルと合わない（束 ${束.length} 件・タイル ${タイル.length} 件・中身の違い ${違う.length} 件: ${違う[0]?.id}）。node scripts/monument-bundle.mjs で作り直す`);
-      if (JSON.parse(生).at !== 表.at) 欠け.push("全国の束の取り込んだ日が、タイルと違う");
+      const { 碑にする, 束ねる } = await import("../../scripts/monument-bundle.mjs");
+      const M = globalThis.KonjakuMonument, 生 = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(生), 束 = M.束を解く(d) ?? [];
+      // 解いて、束ね直すと、1 字も違わない。道具か、解き方か、配っているものの、どれかだけが変わると落ちる
+      if (!束.length || JSON.stringify(束ねる(d.at, 束)) !== 生) 欠け.push("束を解いて束ね直すと、配っているものと違う");
+      // 突き合わせる元が手元に無いので、中身の印を持つ。取り込み直したら、道具が出す新しい値に替える
+      const 印 = (await import("node:crypto")).createHash("sha256").update(生).digest("hex");
+      if (印 !== "3ed8b4622b28193cfb20903e078515ca25faf98ccb46edec727aeec92d694af4") 欠け.push(`束の中身が、取り込んだときと違う（いまの SHA-256 は ${印}）。取り込み直したのでなければ、手で書き替わっている`);
+      if (!/^\d{4}-\d\d-\d\d$/.test(d.at) || !/国土地理院/.test(d.note)) 欠け.push("束に、取り込んだ日か出典が無い");
+      if (new Set(束.map((m) => m.id)).size !== 束.length) 欠け.push("同じ番号の碑が 2 つある");
+      const 変 = 束.filter((m) => !(m.lon > 122 && m.lon < 154 && m.lat > 20 && m.lat < 46) || !m.name || !m.disasterName || !m.disasterKind
+        || !(m.builtYear === null || Number.isInteger(m.builtYear)));
+      if (変.length) 欠け.push(`位置か字のおかしい碑が ${変.length} 件: ${変[0].id}`);
       const gz = (await import("node:zlib")).gzipSync(生).length;   // 実測 2026-12-30: 58KB
       if (gz > 80 * 1024) 欠け.push(`全国の束が重すぎる: gz ${Math.round(gz / 1024)}KB（上限 80KB）`);
+
+      // 取り込みは、出典の字を変えない。番号の無いものは落とす
+      const 元 = { properties: { ID: "x-1", LoreName: "碑", DisasterName: "昭和13年洪水<br>(1938年6月ほか)", DisasterKind: "洪水・土砂災害", LoreYear: "不明" }, geometry: { coordinates: [139.12345678, 35.1] } };
+      if (JSON.stringify(碑にする(元)) !== JSON.stringify({ id: "x-1", lon: 139.123457, lat: 35.1, name: "碑", disasterName: 元.properties.DisasterName, disasterKind: "洪水・土砂災害", builtYear: null })
+        || 碑にする({ properties: {}, geometry: 元.geometry }) !== null) 欠け.push("取り込みが、出典の字か位置を変えている");
+
+      // 読み物の引き方。無いと、取れなかったを混ぜない
+      const 引く = (lon, lat, 口) => M.nearby(lon, lat, 口).then((r) => `${r.state} ${r.items.length}`);
+      const 読める = async (p) => JSON.parse(readFileSync(join(NEXT, p), "utf8")), 拒む = async () => { throw new Error("404"); };
+      const 出 = [await 引く(139.7996, 35.6719, 読める), await 引く(145, 30, 読める), await 引く(139.7996, 35.6719, 拒む), await 引く(145, 30, 拒む), await 引く(145, 30, async () => ({}))].join(" / ");
+      if (出 !== "ok 3 / absent 0 / unreachable 0 / unreachable 0 / unreachable 0") 欠け.push(`在る・無い・取れないを言い分けていない: ${出}`);
     }
-    // 地図の画面は、場所によらず同じ束だけを読む。タイルを読むと、見ている地方が配信元へ伝わる。
-    //   実際に出た要求は、実描画が見る（「地図をどこへ動かしても…」）。
-    for (const f of ["top.js", "near-mode.js", "near.js", "walk.js"])
-      if (/KonjakuMonument\.nearby|触れるタイル|tiles\.json|data\/monument/.test(素(f)))
-        欠け.push(`${f} が、碑のタイルを読もうとしている（地図の画面が読むのは、全国の束だけ）`);
 
     // ⚠ **碑があること ≠ 被災したこと。**⚠ **断りを、⚠ 画面が必ず言うこと。**
     const DEEP = 素("deep.js");
@@ -842,7 +818,7 @@ else {
     欠け.length
       ? bad(`災害の碑が整っていない: ${欠け.join(" ／ ")}`)
       : ok("災害の碑は、⚠ 深掘りだけ・⚠ 出典つき・⚠ 「碑 ≠ 被災」を言う"
-          + "（⚠ 表と実ファイルが一致・⚠ 重さは上限内・⚠ 3 状態を言い分ける）");
+          + "（全国で 1 つの束だけを配り、重さは上限内、3 状態を言い分ける）");
   }
 
   // ---- ⚠ ⑯ 仮想利用者レビューで出た 3 つの読み違いが、⚠ 戻っていないか ----
