@@ -75,15 +75,18 @@
 
   // 深掘りの「この一帯は」で、割合を出せないときの字。割合を出せるときは ""（2026-12-30。Owner 判断）。
   //   a は land.js の meijiArea の返り。tiles は { ok, absent, unreachable } の枚数。
+  //   割 は land.js の 一帯の割合(a)。線で描かれたもの（堤防）は、分母に入っていない。
   //   読めないタイルが 1 枚でもあれば、割合を出さない。欠けた所に何があったかは分からず、
   //   割合がどれだけずれているかを言えない（枚数を添えても同じ）。
   //   404 が混じっていても、読めないタイルがあるうちは「含んでいません」と言わない（掟 §1）。
-  const 一帯の断り = (a) => {
+  const 一帯の断り = (a, 割) => {
     const { ok, absent, unreachable } = a.tiles;
     if (unreachable) return ok
       ? `${SOURCE.meiji}の一部を、いま読み取れませんでした。割合は出していません`
       : meijiNone("unreachable", SOURCE.meiji);
-    if (a.classifiedPixels) return "";
+    if (割.分母) return "";
+    // 堤防だけが描かれている。地図は読めているので、「含んでいません」「区分はありません」とは言わない
+    if (割.線.length) return 一帯の線(割.線);
     // 404 と、読めたが色の無いタイルが混じる所の字は、まだ決めていない。前の字のままにしてある
     if (absent) return MEIJI_NONE.absent;
     return a.unknownPixels ? MEIJI_NONE.unmatched : MEIJI_NONE.noClass;
@@ -94,6 +97,12 @@
   //   地図は読めていて、そこに描かれている。「区分はありません」とも「○○ でした」とも言わない。
   //   ⚠ 土地の区分は推定しない。線の種類ごとに持つ（凡例で線型なのは、いまは堤防だけ）。
   const MEIJI_DRAWN = { 堤防: "この地図では、この場所に堤防が描かれています" };
+
+  // 「この一帯は」の範囲に、線で描かれたものがあるときの字（2026-12-30。Owner が決めた字）。
+  //   割合に入れていないことを、割合の下で言う。無ければ ""。
+  const MEIJI_DRAWN_AROUND = {
+    堤防: "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。" };
+  const 一帯の線 = (線) => 線.map((名) => MEIJI_DRAWN_AROUND[名] ?? "").join("");
 
   // 詳細版が整備されていない土地では、広い区分で答えている（hidetzu/konjaku#495）。
   //   「整備されていないため」から書き始めない（CLAUDE.md §4-1）。
@@ -386,6 +395,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, 一帯の断り, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, 一帯の線, 一帯の断り, COARSE_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

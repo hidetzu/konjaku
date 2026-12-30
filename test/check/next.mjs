@@ -470,6 +470,17 @@ else {
         const w = { Konjaku: { STATE: { UNREACHABLE: "unreachable", ABSENT: "absent", OK: "ok" } },
                     localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } };
         new Function("window", "module", readFileSync(join(NEXT, "land.js"), "utf8"))(w, undefined);
+        // ⚠ **「この一帯は」の割合から、⚠ 線で描かれたもの（堤防）を分母ごと外す**（2026-12-30。`docs/adr/0109`）
+        new Function("window", "module", "globalThis", readFileSync(join(NEXT, "swale.js"), "utf8"))(w, undefined, w);
+        const 数え = { classCounts: { 田: 10, 堤防: 90, 茅: 30, 泥地: 0 }, classifiedPixels: 130 };
+        const 割 = JSON.stringify(w.KonjakuLand?.一帯の割合?.(数え));
+        if (割 !== JSON.stringify({ 並び: [["茅", 30], ["田", 10]], 分母: 40, 線: ["堤防"] }))
+          fails.push(`一帯の割合に、線で描かれたものが混じっている: ${割}`);
+        if (A.一帯の線(["堤防"]) !== "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。")
+          fails.push(`一帯の堤防の字が、Owner の決めた字と違う: ${A.一帯の線(["堤防"])}`);
+        // ⚠ 線の区分が増えたのに字が無いと、⚠ 分母から黙って外れる
+        for (const c of w.KonjakuSwale.SWALE.filter((c) => c.line))
+          if (!A.MEIJI_DRAWN_AROUND[c.name]) fails.push(`線の区分 ${c.name} を割合から外すのに、そう言う字が無い`);
         const 正規化 = w.KonjakuLand?.明治期の答え;
         if (typeof 正規化 !== "function") fails.push("land.js が 明治期の答え を出していない（⚠ この検査が何も見ていない）");
         else for (const [名, 生, 期待] of [
@@ -651,7 +662,8 @@ else {
         fails.push("deep.js が出典ラベルを描いていない");
       // ⚠ **「言えないとき」の字を、⚠ 自前で持たない。**
       //   ⚠ **2026-08-31 に踏んだ**: ⚠ **トップだけ言い直したら、⚠ deep.js が古い字のまま残った。**
-      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.MEIJI_DRAWN), A.COARSE_NOTE])
+      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.MEIJI_DRAWN),
+                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE])
         if (DEEP.includes(字)) fails.push(`deep.js が answer.js の字を書き写している: ${字}`);
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(DEEP))
         fails.push("deep.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");

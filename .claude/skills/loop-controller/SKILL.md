@@ -1,6 +1,6 @@
 ---
 name: loop-controller
-description: konjaku の ready-for-ai な Issue を 1 件だけ、判定 → 計画 → Owner 承認 → 実装 → 検査 → レビュー → PR まで通す。「#<番号> をループで回して」「loop-controller #<番号>」のときに使う。⚠ merge しない。⚠ Issue を勝手に選ばない。
+description: konjaku の ready-for-ai な Issue を 1 件だけ、判定 → 計画 → Owner 承認 → 実装 → 検査 → レビュー → PR → CI → merge まで通す。「#<番号> をループで回して」「loop-controller #<番号>」のときに使う。⚠ 役で動くときは使わない。⚠ CI が全部緑で、読んだ head のままのときだけ merge する。⚠ Issue を勝手に選ばない。
 ---
 
 # Loop Controller v1
@@ -14,6 +14,12 @@ PRECHECK → READY_CHECK → PLAN → APPROVAL → WORK → PR → CI → MERGE 
 ```
 
 ⚠ **v1 は Queue Processor ではない。**Issue を 1 件だけ。自動巡回しない。
+
+## ⚠ 役で動くときは使わない
+
+⚠ **これは、1 つのセッションで 1 件を回すときのもの。**
+⚠ **役（pm・dispatcher・ワーカー・reviewer）で動いているなら、始めずに止まる**
+（⚠ **役では、merge は毎回 Owner に聞く**。[`roles.md`](../../rules/roles.md)）。
 
 ## ⚠ 絶対にやらないこと
 
@@ -221,6 +227,9 @@ PR へ
 Loop Controller: Quality PASS ／ Verify PASS ／ Review PASS ／ 周回 2 / 3 ／ 判断待ち なし
 ```
 
+⚠ **Review が `PASS` になった commit の SHA（40 桁）を控える。**⚠ **push するのはその commit。**
+⚠ **merge の前に、これと突き合わせる**（§7）。
+
 ---
 
 ## 7. CI → MERGE → STOP
@@ -236,6 +245,7 @@ Loop Controller: Quality PASS ／ Verify PASS ／ Review PASS ／ 周回 2 / 3 �
 ```
 [ ] §6 の 6 つが全部そろっている
 [ ] CI が **全部** 緑（pending が 1 つも無い）
+[ ] ⚠ PR のいまの head が、Review が PASS になった commit と同じ（40 桁で）
 ```
 
 ⚠ **落ちたら、まず切り分ける**（`verify` の「落ちたときに、まず切り分ける」）。
@@ -251,8 +261,13 @@ Loop Controller: Quality PASS ／ Verify PASS ／ Review PASS ／ 周回 2 / 3 �
 ### merge
 
 ```bash
-gh pr merge <PR> --squash --delete-branch
+gh pr view <PR> --json headRefOid --jq .headRefOid      # ⚠ §6 で控えた SHA と同じか
+gh pr merge <PR> --squash --match-head-commit <§6 で控えた SHA> --delete-branch
 ```
+
+⚠ **渡すのは控えた SHA。**⚠ **いま読んだ head を写さない**（⚠ 写すと、読んでいない commit でも通る）。
+⚠ **違ったら、または `gh` が断ったら、merge しない。**
+自分が足した commit なら WORK へ戻り、Review から通し直す（⚠ **1 周と数える**）。⚠ **覚えのない commit なら止まる。**
 
 ⚠ そのあと `main` を取り直して、⚠ **Issue が閉じたことを確かめる**（`Closes` が効いたか）。
 
@@ -305,6 +320,7 @@ Runtime の作りを大きく変える必要がある
 Final Verify = NOT-VERIFIED  Review = HUMAN-DECISION
 同じ失敗を繰り返す           周回 3 に到達
 無関係な未コミット変更がある この Issue の Open PR が既にある
+役で動いている               PR の head に覚えのない commit がある
 ```
 
 ⚠ **止まるのは失敗ではない。**⚠ **境界を守れたということ。**
