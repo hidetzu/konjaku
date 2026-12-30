@@ -48,6 +48,9 @@
 | 何 | ライセンス | 場所 |
 |---|---|---|
 | Noto Sans CJK JP（OGP用の文字だけを収録） | **SIL Open Font License 1.1** | `assets/ogp/NotoSansCJKjp-Bold.subset.otf` |
+| pmtiles・@mapbox/vector-tile・pbf（下地のベクトルタイルを読む部品） | **BSD-3-Clause** | `public/vendor/vtread.js` |
+| @mapbox/point-geometry（同上） | **ISC** | 同上 |
+| fflate（同上） | **MIT** | 同上 |
 
 **全文は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) に同梱してある。**
 
@@ -62,7 +65,7 @@ Noto Sans CJK JP のライセンス全文は
 ⚠ **MapLibre GL JS は、いまは同梱していない**（2026-10-10 に表から外した）。
 ⚠ **β 版 `/peel` が使っていたもので、⚠ 2026-09-01 の v0.1.0 取り込みで
 `public/vendor/` ごと落ちた**（hidetzu/konjaku#438）。
-⚠ **いまの地図はタイルを並べて自前で組んでいる**（`public/top.js`）。
+⚠ **いまの地図は自前で組んでいる**（下地は `public/basemap.js`、ほかは `public/top.js`）。
 ⚠ **条文は `THIRD_PARTY_NOTICES.md` に残してある**（⚠ また同梱するときに要る）。
 
 ⚠ **以下は、⚠ 同梱していたときの記録。**
@@ -120,7 +123,14 @@ Noto Sans CJK JP のライセンス全文は
 実行時にも次を直接読んでいる（配っていない。利用者のブラウザが取りに行く）。
 
 - 空中写真（年代別）／明治期の低湿地／地形分類（提供実験のベクトルタイル）／DEM（`dem5a`）
+- 地図の下地（国土地理院最適化ベクトルタイル。読めないときは淡色地図）
 - 住所検索（`msearch.gsi.go.jp`）
+
+**下地は、利用者のブラウザが読んで、その場で描いている。**データは配っていない。
+色・線の太さ・字の大きさと、出す字の種類は、今昔が選んだもの（`public/basemap-vector.js`）。
+だから地図の画面には、最適化ベクトルタイルの名前と、加工したことを出す。
+このタイルは試験公開で、置き場・構成・属性が予告なく変わることがある
+（<https://github.com/gsi-cyberjapan/optimal_bvmap>。2026-12-30 に確認）。
 
 条件:
 

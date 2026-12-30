@@ -119,8 +119,15 @@
        class="steps__sep" aria-hidden="true"> → </span><span class="steps__i">② 昔を知る</span><span
        class="steps__sep" aria-hidden="true"> → </span><span class="steps__i">③ 写真で見くらべる</span></p>
 
-    <p class="attrib"><a href="https://maps.gsi.go.jp/development/ichiran.html"
-       target="_blank" rel="noopener">出典 国土地理院</a></p>
+    <!-- 字は top.js が、いま見えている物に合わせて替える。押すと、何を使ったかと、一覧への道を出す。 -->
+    <details class="attrib" id="attrib">
+      <summary class="attrib__btn" id="attribText">出典 国土地理院</summary>
+      <div class="attrib__panel">
+        <p class="attrib__what" id="attribWhat"></p>
+        <a class="attrib__link" href="https://maps.gsi.go.jp/development/ichiran.html"
+           target="_blank" rel="noopener">地理院タイル一覧</a>
+      </div>
+    </details>
 
   <section id="card" aria-live="polite">
     <p class="kick">
@@ -255,5 +262,8 @@
 <script src="./places.js"></script>
 <script src="./measure.js"></script>
 <script src="./measure-send.js"></script>
+<script src="./vendor/vtread.js"></script>
+<script src="./basemap-vector.js"></script>
+<script src="./basemap.js"></script>
 <script src="./top.js"></script>
 <script src="./menu.js"></script>
