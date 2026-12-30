@@ -38,7 +38,7 @@ const moveTo = async (page, 名) => {
   await 待つ(page, ([la, lo]) => { const ll = new URL(document.getElementById("deepLink").href).searchParams.get("ll")?.split(","); return ll && Math.abs(ll[0] - la) < .0001 && Math.abs(ll[1] - lo) < .0001; }, `${名}へ動く`, 所[名]);
 };
 // 席の並びが変わってから 300 ミリ秒は、帯が押しを受けない（mode-bar.js）。それが過ぎるまで待つ
-const 動かす = async (page, 名) => { await moveTo(page, 名); await 答え待ち(page); await (page.flying ? passTime(page, 320) : page.waitForTimeout(320)); };
+const 動かす = async (page, 名) => { await moveTo(page, 名); await 答え待ち(page); await page.waitForTimeout(320); };   // 短い待ちは、時計を進めるより待つほうが速い
 // 無い、のとき evidence の unread が 0。読めなければ null
 const 境目を渡す = (page, v) => page.evaluate(([v, perDegree]) => {
   Konjaku.border = async (lon, lat) => (v === "無い" ? { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } }
@@ -155,16 +155,17 @@ for (const before of [true, false])
   await 待つ(page, () => document.querySelector('#modes [data-mode="near"]').hidden, "何も無い場所で、「近く」の席が外れる");
   const r = await 見る(page);
   must(r.見 === "map" && r.一行 === "この近くに、災害の碑も土地の境目もありません", `無いことを言っていない: ${JSON.stringify(r)}`);
-  await 境目を渡す(page, null); await 動かす(page, "東陽"); await 動かす(page, "豊洲"); await page.waitForTimeout(2600);
+  await 境目を渡す(page, null); await 動かす(page, "東陽"); await 動かす(page, "豊洲"); await passTime(page, 2600);
   must((await 席(page)).includes("near"), "境目を読めないのに、「近く」の席を外した");
   await 近くへ(page);
   const 読 = await 見る(page);
   must(!/ありません/.test(読.一行 + 読.頭) && 読.頭 === "土地の境目を、うまく読み込めませんでした", `読めないのに「無い」と言ったか、黙った: ${JSON.stringify(読)}`);
   return r.一行;
-});
+}, { setup: watchTime });
 
 足す("碑の束を読めるまでと、読めなかったときは、席を残して「読み込めませんでした」と言い、1 つの口で読み直せる", "豊洲", async (page, reqs) => {
-  await 答え待ち(page); await 境目を渡す(page, "無い"); await 動かす(page, "東陽"); await 動かす(page, "豊洲"); await page.waitForTimeout(2600);
+  const held = (url) => url.endsWith(束);
+  await 答え待ち(page); await 境目を渡す(page, "無い"); await 動かす(page, "東陽"); await 動かす(page, "豊洲"); await passTime(page, 2600, held);
   must(page.束待ち, "束を止められていない（この検査が何も見ていない）");
   must((await 席(page)).includes("near"), "束を読んでいるあいだに、「近く」の席を外した");
   await 近くへ(page);
@@ -177,14 +178,14 @@ for (const before of [true, false])
   must(後.状.join() === "災害の碑を、うまく読み込めませんでした" && 後.口 === 1 && (await 席(page)).includes("near"), `読めなかったときの形が違う: ${JSON.stringify(後)}`);
   // 読めないまま、動かすたびに取りに行かない
   for (const 名 of ["東陽", "富岡", "豊洲"]) await 動かす(page, 名);
-  await page.waitForTimeout(500);
+  await passTime(page, 500);
   must(自分の(reqs).filter((p) => p === 束).length === 1, "読めなかった束を、動かすたびに取りに行っている");
   page.通す = true;
   await page.locator(".near-list__retry").click();
   await 待つ(page, () => document.getElementById("app").dataset.mode === "map" && /ありません/.test(document.getElementById("say").textContent), "読み直して、無いと分かったら、そう言う");
   must(自分の(reqs).filter((p) => p === 束).length === 2 && 自分の(reqs).filter((p) => p === 道).length === 1, "読めた散歩道まで、読み直している");
   return "途中 → 読めない → 読み直し";
-}, { setup: (page) => page.route(`**${束}`, (r) => (page.通す ? r.fallback() : void (page.束待ち = r))) });
+}, { setup: async (page) => { await watchTime(page); await page.route(`**${束}`, (r) => (page.通す ? r.fallback() : void (page.束待ち = r))); } });
 
 足す("「点線は、散歩道の順番です」は、番号か点線が見えているあいだだけ出る。遠ければ、いちばん近い目印の方角を言う", "富岡", async (page) => {
   await 答え待ち(page); await 境目を渡す(page, "無い"); await 近くへ(page);
@@ -419,7 +420,7 @@ for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y
 
 for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfill({ status: 404, body: "" }), null], ["地形を読めない", (r) => r.abort(), "土地の境目を、うまく読み込めませんでした"]])
   足す(`${何}場所では、境目のために、国土地理院へ余分に頼まない`, "豊洲", async (page, reqs) => {
-    await 答え待ち(page); await page.waitForTimeout(2600);
+    await 答え待ち(page); await passTime(page, 2600);
     const 地形 = () => reqs.filter((u) => u.endsWith(".geojson"));
     // 地形の区分は、詳しい版と広い版の 2 枚で分かる（読めなければ 1 枚で止まる）。境目の 9 枚は頼まない
     const 初め = 地形().length;
@@ -427,11 +428,11 @@ for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfi
     // 豊洲は近くに碑も目印も無い。境目も無いと分かれば席を外し、読めなければ残して、そう言う
     must((await 席(page)).includes("near") === !!期待, `「近く」の席が違う: ${await 席(page)}`);
     if (期待) { await 近くへ(page); must((await 見る(page)).頭 === 期待, `言うことが違う: ${JSON.stringify(await 見る(page))}`); }
-    for (const 名 of ["金沢", "豊洲"]) { await 動かす(page, 名); await page.waitForTimeout(400); }
+    for (const 名 of ["金沢", "豊洲"]) { await 動かす(page, 名); await passTime(page, 400); }
     const 後 = 地形().length - 初め;
     must(後 <= 4, `2 か所へ動かして、地形に ${後} 回頼んだ`);
     return `1 か所めに ${初め} 回、あと 2 か所で ${後} 回`;
-  }, { setup: (page) => page.route("**/*.geojson", 返す) });
+  }, { setup: async (page) => { await watchTime(page); await page.route("**/*.geojson", 返す); } });
 
 // いちばん狭い所だけで見る。字と、印の場所が合うことは test/unit/near-direction.test.mjs が見る。
 足す("答えの字と、地図の印が同じ方角に見え、印は「ここ」の札に隠れない（320px・字 200%）", "東陽", async (page) => {
@@ -694,7 +695,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     const r = await 見る(page);
     must(page.待ち.length === 11, `部品を止められていない（この検査が何も見ていない）: ${page.待ち.length}`);
     must(r.見 === "near" && r.頭 === "この場所を調べています" && !/ありません/.test(r.一行), `押したことが消えたか、待つあいだの字が違う: ${JSON.stringify(r)}`);
-    await page.clock.runFor(2600);   // 席を外すかを決めるのは 2 秒後
+    await passTime(page, 2600, (url) => 部品(new URL(url)));   // 席を外すかを決めるのは 2 秒後
     must((await 席(page)).includes("near"), "部品を待つあいだに、「近く」の席を外した");
     // 待つ上限（8 秒）を過ぎるまでは待ち、過ぎたら読めなかったと言う。そのあとで届いても、組む
     await moveTo(page, "豊洲");
@@ -707,7 +708,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     must((await 見る(page)).頭 === 答え.頭, `届いたあと、目印の場所の答えが違う: ${JSON.stringify(await 見る(page))}`);
     must(自分の(reqs).filter((p) => p === 束).length === 1, "束を 1 回だけ読んでいない");
     return 答え.頭;
-  }, { setup: async (page) => { await page.clock.install(); await 止める(page); } });
+  }, { setup: async (page) => { await watchTime(page); await 止める(page); } });
 
   足す("部品は、最初の答えより先に頼まない", null, async (page, reqs) => {
     for (let i = 0; i < 50 && !page.待ち.length; i++) await page.waitForTimeout(100);
@@ -725,7 +726,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
   足す("部品を読めないとき、席を残して「読み込めませんでした」と言い、押せば読み直す", "富岡", async (page) => {
     await 答え待ち(page); await 近くへ(page);
     await 待つ(page, () => /災害の碑を、うまく読み込めませんでした$/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
-    await page.waitForTimeout(2600);
+    await passTime(page, 2600);
     must((await 席(page)).includes("near"), "部品を読めないのに、「近く」の席を外した");
     await page.locator("#tall").click();
     const 口 = page.locator("#nearList button"), r = await 見る(page), 枠 = await 口.boundingBox();
@@ -734,7 +735,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     await 番号が出る(page);
     await 待つ(page, () => document.querySelector("#nearList .near-list__items") && !document.querySelector("#nearList .near__again"), "読み直すと、一覧が出る");
     return r.頭;
-  }, { setup: (page) => { page.断る = true; return page.route((u) => u.pathname === "/walk.js", (r) => (page.断る ? r.abort() : r.fallback())); } });
+  }, { setup: async (page) => { await watchTime(page); page.断る = true; await page.route((u) => u.pathname === "/walk.js", (r) => (page.断る ? r.abort() : r.fallback())); } });
 
   足す("「近く」で終わったタブを開き直すと、部品が遅れても「近く」のまま始まる", "富岡", async (page) => {
     await 答え待ち(page); await 近くへ(page); await 番号が出る(page);
