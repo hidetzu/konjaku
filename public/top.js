@@ -43,8 +43,7 @@
   // ⚠ **地図はタイルを並べて作る**（⚠ β 版の `/peel` は MapLibre だが、⚠ 運んでいない）。
   //   ⚠ **この縦切りでは、⚠ 動かせる地図が要る。**⚠ 依存を足す前に、⚠ まず素で作る
   //     （`CLAUDE.md` §3「Runtime 依存を増やさない」）。
-  const GSI = Konjaku.GSI;
-  const TILE = 256;
+  const TILE = KonjakuBasemap.TILE;
   // ⚠ **地形分類の詳細版が在る縮尺。**⚠ **`verify.js` の口が持つ**（hidetzu/konjaku#494）。
   //   ⚠ **前はここに 16 と直に書き、⚠ コメントで「揃える」と言っていた**（⚠ 揃わなくなりうる印）。
   const Z = Konjaku.landformTiles.FINE;
@@ -126,36 +125,15 @@
   });
 
   // ---- 描く ----
-  // ⚠ **下から: 地理院の淡色地図 → 地形分類（自然）→ 地形分類（人工）。**
-  //   ⚠ **タイルを入れているのは淡色地図だけ**（⚠ 下の `if (layer.src !== "pale") continue`）。
-  //   ⚠ **地形分類は canvas（`face`）に塗っている**ので、⚠ **後ろの 2 枚は空のまま。**
-  //   ⚠ **「使っていない」ように読めるが、⚠ 消すと落ちていた**（hidetzu/konjaku#501）。
-  //     ⚠ **原因の 1 つは `layers[1].el` への依存だった**（⚠ 2026-10-10 に直した）。
-  //   ⚠ **まだ消せない。**⚠ **1 枚にすると、⚠ 例外なしで 2 件落ちる**
-  //     （⚠ 「場所が変わっても開いたまま」。⚠ 原因は突き止めていない。hidetzu/konjaku#501）。
-  //   ⚠ **本番は 3 枚なので、⚠ 利用者には影響していない。**
-  const layers = [];
-
-  for (const src of ["pale", Konjaku.landformTiles.NAT, Konjaku.landformTiles.ART]) {
-    const el = document.createElement("div");
-    el.className = "layer";
-    el.style.cssText = "position:absolute;inset:0;overflow:hidden";
-    if (src !== "pale") el.style.opacity = ".55";   // ⚠ 淡色地図が透けるように
-    map.appendChild(el);
-    layers.push({ src, el, tiles: new Map() });
-  }
-  // ⚠ **空中写真の層。**⚠ 押された年代のタイルを、⚠ 淡色地図の上に敷く。
-  //   ⚠ **配信元は verify.js が返した tile の URL から derive する。**
-  //     ⚠ ここに配信元をもう 1 つ書かない（`CLAUDE.md` §3「同じ問いに答える実装を 2 つ持たない」）。
-  const photoLayer = { el: document.createElement("div"), tiles: new Map() };
-  photoLayer.el.className = "layer";
-  photoLayer.el.style.cssText = "position:absolute;inset:0;overflow:hidden";
+  // 下から: 下地 → 空中写真 → 印 → 地形分類の塗り（canvas）→ 下地の字（在れば）。重ね順を決めるのは、ここだけ。
+  //   下地とタイルの敷き方は basemap.js が持つ。
+  const 下地 = KonjakuBasemap.下地({ 変わった: () => 出典を言う() });
+  map.appendChild(下地.面);
+  // 空中写真の層。押された年代のタイルを敷く。
+  //   配信元は verify.js が返した tile の URL から作る。ここに配信元をもう 1 つ書かない。
+  const photoLayer = KonjakuBasemap.層を作る("photo");
   photoLayer.el.hidden = true;
-  // ⚠ **淡色地図の直後へ入れる**（⚠ 層の数に依存しない形。2026-10-10。hidetzu/konjaku#501）。
-  //   ⚠ **前は `layers[1].el` を基準にしていた。**⚠ **層を 1 枚にすると `undefined.el` で例外が出て、
-  //     ⚠ 初期化が止まった**（⚠ 答えも出ず、⚠ 地図も引けなくなる）。
-  //   ⚠ **層が 1 枚なら `nextSibling` は `null` で、⚠ 末尾に付く**（⚠ それで正しい）。
-  map.insertBefore(photoLayer.el, layers[0].el.nextSibling);
+  map.appendChild(photoLayer.el);
   let era = null;   // ⚠ **いま出している年代。**⚠ null は「写真を出していない」
 
   const me = document.createElement("div");
@@ -218,28 +196,8 @@
     const w = map.clientWidth, h = map.clientHeight;
     const left = cx - w / 2, top = cy - aimY;
     画面.left = left; 画面.top = top; 画面.w = w; 画面.h = h;
-    const x0 = Math.floor(left / TILE), x1 = Math.floor((left + w) / TILE);
-    const y0 = Math.floor(top / TILE), y1 = Math.floor((top + h) / TILE);
-    for (const layer of layers) {
-      if (layer.src !== "pale") continue;   // ⚠ 画像タイルは淡色地図だけ
-      const want = new Set();
-      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-        const k = `${x}/${y}`; want.add(k);
-        let img = layer.tiles.get(k);
-        if (!img) {
-          img = new Image();
-          img.decoding = "async"; img.loading = "eager"; img.alt = "";
-          img.src = `${GSI}/${layer.src}/${Z}/${x}/${y}.png`;
-          img.style.cssText = "position:absolute;width:256px;height:256px";
-          layer.el.appendChild(img);
-          layer.tiles.set(k, img);
-        }
-        img.style.left = `${x * TILE - left}px`;
-        img.style.top = `${y * TILE - top}px`;
-      }
-      for (const [k, img] of layer.tiles) if (!want.has(k)) { img.remove(); layer.tiles.delete(k); }
-    }
-    drawPhoto(left, top, x0, x1, y0, y1);
+    下地.描く({ left, top, w, h, z: Z });
+    drawPhoto(left, top, w, h);
     // ⚠ **写真を出しているあいだ、⚠ 地形分類は塗らない。**
     //   ⚠ **重ねると、⚠ いまの区分が、⚠ その年代の写真の上の判定に読める。**
     //   ⚠ **描くのをやめるだけでは足りない。**⚠ **canvas は前に塗った絵を持ったまま。**
@@ -274,39 +232,43 @@
   }
 
   // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
-  function drawPhoto(left, top, x0, x1, y0, y1) {
+  function drawPhoto(left, top, w, h) {
     photoLayer.el.hidden = !era;
-    if (!era) {
-      for (const [, img] of photoLayer.tiles) img.remove();
-      photoLayer.tiles.clear();
-      return;
-    }
+    下地.字.hidden = !!era;   // いまの地名を、昔の写真に重ねない
+    if (!era) { KonjakuBasemap.空にする(photoLayer); 出典を言う(); return; }
     // `${配信元}/${年代の id}/${z}/${x}/${y}.${拡張子}` の、末尾 3 段を落とすと配信元になる
-    const base = era.tile.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
-    const want = new Set();
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-      const k = `${era.id}/${x}/${y}`; want.add(k);
-      let img = photoLayer.tiles.get(k);
-      if (!img) {
-        img = new Image();
-        img.decoding = "async"; img.loading = "eager"; img.alt = "";
-        img.src = `${base}/${Z}/${x}/${y}.${era.ext}`;
-        img.style.cssText = "position:absolute;width:256px;height:256px";
-        img.onload = img.onerror = drawEraNote;
-        photoLayer.el.appendChild(img);
-        photoLayer.tiles.set(k, img);
-      }
-      img.style.left = `${x * TILE - left}px`;
-      img.style.top = `${y * TILE - top}px`;
-    }
-    for (const [k, img] of photoLayer.tiles) if (!want.has(k)) { img.remove(); photoLayer.tiles.delete(k); }
+    const base = era.tile.replace(/\/\d+\/\d+\/\d+\.\w+$/, ""), 拡張子 = era.ext;
+    KonjakuBasemap.敷く(photoLayer, { left, top, w, h, z: Z },
+      { 印: era.id, url: (z, x, y) => `${base}/${z}/${x}/${y}.${拡張子}`, 変わった: drawEraNote });
     drawEraNote();
   }
 
+  // 右下の出典。いま見えている物に合わせる。
+  //   写真が画面の全部を覆うまでは、下地も見えているので、下地の出典も言う。
+  const attrib = document.getElementById("attrib");
+  function 出典を言う() {
+    const 枚 = era ? [...photoLayer.絵.values()] : [];
+    const 写真だけ = 枚.length > 0 && 枚.every((img) => img.complete && img.naturalWidth > 0);
+    const 元 = 写真だけ ? null : 下地.出典();
+    const 言う = [[document.getElementById("attribText"), `出典 国土地理院${元?.加工 ? "（加工）" : ""}`],
+      [document.getElementById("attribWhat"), [元?.文, 枚.length ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
+    for (const [el, 字] of 言う) if (el.textContent !== 字) el.textContent = 字;   // 地図を引くたびに呼ばれる
+  }
+  document.addEventListener("pointerdown", (e) => { if (!attrib.contains(e.target)) attrib.open = false; });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !attrib.open) return;
+    attrib.open = false;
+    attrib.querySelector("summary").focus();
+  });
+
   // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。
   const face = document.createElement("canvas");
+  face.dataset.layer = "paint";
+  // 画素は手元に置く。GPU に積むと、引いて止めたあとに 1 秒前後止まることがあった（GPU を CPU で真似た Chromium で実測）
+  face.getContext("2d", { willReadFrequently: true });
   face.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:.42;pointer-events:none";
   map.appendChild(face);
+  map.appendChild(下地.字);
   // ⚠ **タイルは `verify.js` の口から借りる**（hidetzu/konjaku#494）。
   //   ⚠ **前はここに自前のキャッシュと URL があり、⚠ 点の判定と同じタイルを 2 回引いていた**
   //     （⚠ 実測 2026-09-06: / 豊洲 6/30 本・軽井沢 9/43 本が同じ URL）。
@@ -324,12 +286,14 @@
   //   面積は「どれが広いか」を決めるためだけに使い、画面には出さない。
   let seen = new Map();
   // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
-  let unpainted = false;
+  let 塗り終えた = false;
 
   let drawSeq = 0;
   async function drawFace(left, top, w, h) {
+    塗り終えた = false;
     const seq = ++drawSeq;   // ⚠ **古い結果でいまの画面を上書きしない**（`change-review` §4）
     const dpr = Math.min(devicePixelRatio || 1, 2);
+    const 画素に = (v) => Math.round(v * dpr) / dpr;   // 角を画素にそろえる。半端だと、タイルの境に線が出る
     face.width = Math.round(w * dpr); face.height = Math.round(h * dpr);
     const g = face.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -365,7 +329,7 @@
             g.beginPath();
             for (const ring of p) {
               ring.forEach(([lo, la], i) => {
-                const px = lon2px(lo) - left, py = lat2px(la) - top;
+                const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
                 i ? g.lineTo(px, py) : g.moveTo(px, py);
               });
               g.closePath();
@@ -406,7 +370,7 @@
               g.beginPath();
               for (const ring of pp) {
                 ring.forEach(([lo, la], i) => {
-                  const px = lon2px(lo) - left, py = lat2px(la) - top;
+                  const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
                   i ? g.lineTo(px, py) : g.moveTo(px, py);
                 });
                 g.closePath();
@@ -418,12 +382,20 @@
     }
     if (seq !== drawSeq) return;
     seen = tally;
-    // 塗れていない画素を数える。取れなかったのではなく、分類が無い。
-    const px = g.getImageData(0, 0, face.width, face.height).data;
+    塗り終えた = true;
+    drawLegend();
+  }
+
+  // 塗れていない画素があれば、一覧に書く。取れなかったのではなく、分類が無い。
+  //   画素の読み返しは重い。塗るたびに読むと、引いたときに引っかかる。使うのは一覧だけなので、開いたときに読む。
+  function 白を言う() {
+    if (!塗り終えた || era) return;   // 塗っている途中なら、塗り終えたときに呼ばれる
+    const px = face.getContext("2d").getImageData(0, 0, face.width, face.height).data;
     let 空 = 0;
     for (let i = 3; i < px.length; i += 4) if (px[i] < 8) 空++;
-    unpainted = 空 / (px.length / 4) > 0.02;
-    drawLegend();
+    // 割合は言わない。言わなければ嘘にならない。
+    sheetState.hidden = 空 / (px.length / 4) <= 0.02;
+    sheetState.textContent = sheetState.hidden ? "" : "白いところは、まだ分類されていません（土地の区分ではなく、データの状態です）";
   }
 
   // 多角形のおおよその面積。どれが広いかを決めるためだけに使う。
@@ -488,6 +460,8 @@
   //   整備されていないところは、ここに入れない。土地の区分ではなく、データの状態だから。
   let hereName = null;
   function drawLegend() {
+    // 一覧を開いたまま動いたら、区分と「白いところは」を一緒に新しくする。塗っている途中は、どちらも前のまま
+    if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (!seen.size) { legendEl.innerHTML = ""; return; }
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     const 出す = [];
@@ -517,22 +491,33 @@
 
   // 押すと、この画面に映る土地を全部出す。
   //   未整備は、区分一覧に入れない。土地の区分ではなく、データの状態だから。
-  function openSheet() {
+  function 区分を並べる() {
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
-    sheetList.innerHTML = 順.map((nm) => {
+    const 字 = 順.map((nm) => {
       const here = nm === hereName;
       return `<li class="${here ? "here" : ""}"><i style="background:${paint(nm)}"></i>${esc(nm)}${here ? "（ここ）" : ""}</li>`;
     }).join("");
-    // 塗れていない画素があれば、それは「まだ分類されていない」。
-    //   割合は言わない。言わなければ嘘にならない。
-    sheetState.hidden = !unpainted;
-    if (unpainted) sheetState.textContent = "白いところは、まだ分類されていません（土地の区分ではなく、データの状態です）";
+    if (sheetList.innerHTML !== 字) sheetList.innerHTML = 字;
+  }
+  function openSheet() {
+    sheetState.hidden = true;
+    区分を並べる();
+    白を言う();
     sheet.hidden = false;
     $("sheetClose").focus();
   }
+  // 一覧の中に居た人だけ、外へ戻す。戻る先の「ほか n 種」は、動いた先で消えていることがある
+  function closeSheet() {
+    const 中に居た = sheet.contains(document.activeElement);
+    sheet.hidden = true;
+    if (!中に居た) return;
+    if (moreBtn.offsetParent) return moreBtn.focus();
+    card.tabIndex = -1;
+    card.focus();
+  }
   moreBtn.addEventListener("click", openSheet);
-  $("sheetClose").addEventListener("click", () => { sheet.hidden = true; moreBtn.focus(); });
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { sheet.hidden = true; moreBtn.focus(); } });
+  $("sheetClose").addEventListener("click", closeSheet);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
 
   // 畳む器。散歩中は、答えと保存だけあれば足りる。
   //   実測（2026-09-03・375x667・春日部）: 板が画面の 57%、見える地図は 130px しかなかった。
@@ -789,10 +774,11 @@
     clearTimeout(eraLateTimer);
     if (era) eraLateTimer = setTimeout(drawEraNote, ERA_GRACE_MS);
     // 読めなかったタイルは捨てる。draw() が作り直すので、同じ年代を押し直せば取り直せる。
-    for (const [k, img] of photoLayer.tiles)
-      if (img.complete && !img.naturalWidth) { img.remove(); photoLayer.tiles.delete(k); }
+    for (const [k, img] of photoLayer.絵)
+      if (img.complete && !img.naturalWidth) { img.remove(); photoLayer.絵.delete(k); }
     for (const b of erasEl.querySelectorAll(".era"))
       b.setAttribute("aria-pressed", String(b.dataset.era === era?.id));
+    if (era) closeSheet();   // 写真のあいだは塗らないので、塗りの一覧も出さない
     eraNote.hidden = !era;
     eraBack.hidden = !era;
     legendEl.hidden = !!era;
@@ -818,12 +804,13 @@
   const ERA_GRACE_MS = 1200;   // β 版で測って決めた猶予と同じ（2026-08-18）
   let eraSince = 0, eraLateTimer = null;
   function photoKind() {
-    const 枚 = [...photoLayer.tiles.values()];
+    const 枚 = [...photoLayer.絵.values()];
     if (枚.some((img) => img.complete && img.naturalWidth > 0)) return "ok";
     if (枚.length && 枚.every((img) => img.complete)) return "fail";
     return Date.now() - eraSince >= ERA_GRACE_MS ? "late" : "pending";
   }
   function drawEraNote() {
+    出典を言う();
     if (!era) return;
     const kind = photoKind();
     const 写真 = kind === "ok"

@@ -9,7 +9,8 @@
 // ⚠ **走った suite と件数は、⚠ 出力の1行目で名乗る**（⚠ 黙って絞らない）。
 
 // ⚠ **2026-09-01 に、⚠ β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
-import { CASES as NEXT_CASES } from "./render/next.mjs";
+import { CASES as PAGE_CASES } from "./render/next.mjs";
+import { CASES as BASEMAP_CASES } from "./render/basemap.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, waited, kindOfRequest,
 } from "./render/lib.mjs";
@@ -18,6 +19,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
+const NEXT_CASES = [...PAGE_CASES, ...BASEMAP_CASES];
 const SUITES = { next: NEXT_CASES };
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
 if (SUITE && !SUITES[SUITE]) {
@@ -219,7 +221,8 @@ async function runCase(c, attempt) {
   //     ⚠ **待機中の写真が 2/4 枚 → 4/4 枚**になった（⚠ **緑のままだが、⚠ 冷えた状態を測れていない**）。
   if (!c.noShelf && !process.env.KONJAKU_NO_SHELF) await page.route((u) => OUTSIDE(u.href), async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    const key = route.request().url();
+    // 1 つの URL を Range で切り出して読むもの（下地のベクトルタイル）は、範囲ごとに別の返事
+    const key = `${route.request().url()} ${route.request().headers().range ?? ""}`;
     let rec;
     try {
       rec = await shelf.get(key, async () => {
@@ -281,7 +284,8 @@ async function runCase(c, attempt) {
     //   `if-no-files-found: ignore` だったので警告すら出ず、
     //   **撮影のコスト（実測 5.9 秒）だけ払って、見るものは何も残っていなかった。**
     //   ⚠ スクリーンショットは assert に使っていない。落ちた画面を人が見るためだけのもの。
-    await page.screenshot({ path: `${OUT}/${c.name.replace(/[（）\/]/g, "_")}.png` })
+    //   名前に使えない字（":" など）があると、成果物として残せない。
+    await page.screenshot({ path: `${OUT}/${c.name.replace(/[（）\\/:*?"<>|\r\n]/g, "_")}.png` })
       .catch(() => {});
   }
   await page.close();

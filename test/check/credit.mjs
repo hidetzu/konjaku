@@ -130,7 +130,7 @@ head("出典");
   // ⚠ **OSM は見ない。**⚠ **v0.1.0 は建物を使わない**（⚠ 使い始めたら、⚠ ここに足す）。
   const ix = src["index.html"] ?? "";
   const 一覧 = "maps.gsi.go.jp/development/ichiran.html";
-  const 帯 = /<p class="attrib">[\s\S]{0,300}?<\/p>/.exec(ix)?.[0] ?? "";
+  const 帯 = /<details class="attrib"[\s\S]{0,600}?<\/details>/.exec(ix)?.[0] ?? "";
   !ix
     ? bad("index.html が読めない（⚠ この検査が何も見ていない）")
     : !帯
@@ -139,6 +139,21 @@ head("出典");
         ? bad(`帰属表示に「国土地理院」の字が無い: ${帯.slice(0, 60)}`)
         : !帯.includes(一覧)
           ? bad(`帰属表示から出典の一覧へ行けない（${一覧} が無い）`)
+          // 下地を加工して描いているので、データの名前と、加工したことを出すのが利用の条件。
+          //   いま見えている物に合わせて替わることは、実描画（basemap.mjs）が見る。
+          : !src["basemap-vector.js"]?.includes("国土地理院最適化ベクトルタイルを加工して作成")
+            || !/出典[\s\S]{0,400}国土地理院最適化ベクトルタイルを加工して/.test(src["about.html"] ?? "")
+            ? bad("地図か /about の出典に、下地の「国土地理院最適化ベクトルタイル」と加工したことが無い")
           : ok("地図の上の帰属表示は、⚠ 国土地理院を名乗り、⚠ 出典の一覧へ行ける"
              + "（⚠ 覆われていないことは実描画が見る）");
+}
+
+{
+  // 束ねた部品は、中身を読んでも何が入っているか分からない。名乗っている版と条文が、置いてある物のものかを指紋で見る
+  const { createHash } = await import("node:crypto");
+  const 指紋 = createHash("sha256").update(await readFile(join(PUB, "vendor", "vtread.js"))).digest("hex");
+  const 条文 = await readFile(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8"), 表 = await readFile(join(ROOT, "LICENSES.md"), "utf8");
+  条文.includes(指紋) && 表.includes("public/vendor/vtread.js")
+    ? ok("下地を読む部品（vtread.js）は、条文に書いた中身と同じで、LICENSES.md に載っている")
+    : bad("public/vendor/vtread.js の中身が、THIRD_PARTY_NOTICES.md に書いた指紋と違うか、LICENSES.md に載っていない");
 }

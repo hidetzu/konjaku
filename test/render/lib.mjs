@@ -284,7 +284,7 @@ export const eraRoute = (id) => `**://cyberjapandata.gsi.go.jp/xyz/${id}/**`;
 export const ERA_TILE_IDS = ["gazo1", "gazo2", "gazo3", "gazo4",
   "ort_riku10", "ort_USA10", "ort_old10"];
 // ⚠ **下地の地図**（⚠ 絵であって、⚠ 判定の材料ではない）。⚠ **差し替えてよい。**
-export const BASEMAP_IDS = ["pale", "std", "blank"];
+export const BASEMAP_IDS = ["pale", "std", "blank", "optimal_bvmap-v1"];
 // ⚠ **空中写真**（⚠ `PHOTO_ROUTE` が塞ぐもの）。
 export const PHOTO_ID = "seamlessphoto";
 // ⚠ **判定の材料**（⚠ 低湿地・地形分類・標高）。⚠ **偽ると答えが変わる。⚠ 差し替えない。**

@@ -18,7 +18,7 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { readFile } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -576,6 +576,15 @@ head("8. CI の固定");
 }
 
 
+// 実描画のケースが、書いてあるだけで何件か。走者を通さずに数える。
+//   ケースを持つファイルは、実際に歩いて集める（一覧を書き写すと、足したときに数え漏らす）。
+async function 書いてある件数() {
+  let 件 = 0;
+  for (const f of readdirSync(join(ROOT, "test/render")).filter((x) => x.endsWith(".mjs")))
+    件 += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
+  return 件;
+}
+
 // ── 分けて回しても、⚠ 1 件も落ちないか ──────────────────────────
 // ⚠ **2026-08-22 に足した**（hidetzu/konjaku#190）。
 // ⚠ **`--shard=1/2` で分けたとき、⚠ 足して元に戻ることを見る。**
@@ -603,8 +612,7 @@ head("8. CI の固定");
   //   ⚠ わざと 1 件落としてみたら、⚠ **この検査は緑のままだった。**
   // ⚠ **だから、⚠ ケースの一覧そのものと突き合わせる**（⚠ 走者を通さない道）。
   //   ⚠ **掟 §3 は「2 つ持つなら機械で突き合わせろ」。**⚠ これがその突き合わせ。
-  const { CASES: NEXT } = await import(pathToFileURL(join(ROOT, "test/render/next.mjs")).href);
-  const declared = NEXT.length;
+  const declared = await 書いてある件数();
   if (seen !== declared) {
     bad3.push(`走者が回すのは ${seen} 件だが、⚠ 書いてあるのは ${declared} 件`);
   }
@@ -707,7 +715,7 @@ head("8. CI の固定");
 {
   const scope = join(ROOT, "test/render-scope.mjs"), runner = join(ROOT, "test/render.mjs");
   const run = (file, args) => execFileSync(process.execPath, [file, ...args], { encoding: "utf8" }).trim();
-  const { CASES } = await import(pathToFileURL(join(ROOT, "test/render/next.mjs")).href);
+  const 書いてある = await 書いてある件数();
   const 違い = [];
   let 本数 = 0;
   for (const [どこ, args] of [["main 向け", ["--all"]], ["PR 向け", ["--files=public/top.js"]]]) {
@@ -729,7 +737,7 @@ head("8. CI の固定");
       const 要る = Array.from({ length: 全部で }, (_, i) => `${i + 1}/${全部で}`);
       if ([...v].sort().join() !== 要る.sort().join()) 違い.push(`${どこ}: ${k} の分け方が ${v.join("、")}`);
     }
-    if (合計 !== CASES.length) 違い.push(`${どこ}: 計画を足すと ${合計} 件、書いてあるのは ${CASES.length} 件`);
+    if (合計 !== 書いてある) 違い.push(`${どこ}: 計画を足すと ${合計} 件、書いてあるのは ${書いてある} 件`);
     for (const k of ["name", "id"])
       if (new Set(計画.map((p) => p[k])).size !== 計画.length) 違い.push(`${どこ}: ${k} が重なっている`);
   }
