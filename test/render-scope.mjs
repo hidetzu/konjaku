@@ -43,7 +43,8 @@ const NO_RENDER = [/^docs\//, /^\.claude\//, /^[^/]+\.md$/, /^\.github\/ISSUE_TE
   //   ⚠ **実測: 検査コードだけを触った PR でも、⚠ 実描画が 5 本（約 9 分）走っていた。**
   /^test\/check\.mjs$/, /^test\/check\//, /^test\/unit\//,
   /^test\/search-check\.mjs$/,
-  /^test\/repository-check\.mjs$/, /^test\/search-live-check\.mjs$/];
+  /^test\/repository-check\.mjs$/, /^test\/search-live-check\.mjs$/,
+  /^test\/vector-live-check\.mjs$/];
 
 // ⚠ **suite を名指しできるもの。**⚠ ここに無いものは全部に倒す。
 // ⚠ **どちらの画面が読むかは、⚠ HTML を数えて決めた**（2026-08-22。hidetzu/konjaku#190）。
