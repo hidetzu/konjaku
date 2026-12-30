@@ -3,8 +3,6 @@
 ⚠ **`MUST` = 必須、`SHOULD` = 原則、`MAY` = 任意。**
 
 ⚠ **ここは「画面に出る言葉」を持つ。**
-⚠ **[`CLAUDE.md`](../../CLAUDE.md) §4 と §4-1 がここを指す**（2026-10-11 に移した。
-⚠ **番号は宛先として残してある**）。
 
 ⚠ **言葉を変えるのは Owner の判断**（[`owner-decisions.md`](owner-decisions.md)）。
 ⚠ **文言の置き場は `public/words.js` / `public/answer.js`**（[`domain.md`](domain.md)）。

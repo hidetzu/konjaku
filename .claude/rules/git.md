@@ -3,8 +3,6 @@
 ⚠ **`MUST` = 必須、`SHOULD` = 原則、`MAY` = 任意。**
 
 ⚠ **ここは git の規則を全部持つ。**
-⚠ **[`CLAUDE.md`](../../CLAUDE.md) §8 と §8-1 がここを指す**（2026-10-11 に移した。
-⚠ **番号は宛先として残してある**ので、⚠ **`CLAUDE.md` §8-1 と書いた既存の参照はそのまま読める**）。
 ⚠ **PR の見直し方は [`change-review`](../skills/change-review/SKILL.md)。**
 
 ## コミットと push

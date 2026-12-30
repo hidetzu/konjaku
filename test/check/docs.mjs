@@ -233,7 +233,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   字は、空白と記号も含めて数える。細かい値と手順は、使うコードのすぐ横に書く。
 {
   head("文書の長さ");
-  const 上限 = [["README.md", 1500], ["docs/SPEC.md", 6000], ["CONTRIBUTING.md", 2000]];
+  const 上限 = [["README.md", 1500], ["docs/SPEC.md", 6000], ["CONTRIBUTING.md", 2000], ["CLAUDE.md", 2000]];
   const 超え = [], 見た = [];
   for (const [f, 多くて] of 上限) {
     const t = await readFile(join(ROOT, f), "utf8").catch(() => null);
@@ -448,40 +448,37 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     : ok(`規則の決めごとは、⚠ いま在る画面だけを指している（⚠ ${画面.size} 枚）`);
 }
 
-// ⚠ **宛先の節が、⚠ 規則の字を持っていないこと**（2026-10-11。`docs/adr/0121`）。
-//
-// ⚠ **CLAUDE.md は目次で、規則の本文は `.claude/rules/` にある。**
-//   ⚠ **節番号は宛先として残してあるので、⚠ 既存の記録の `CLAUDE.md` §1 がそのまま読める。**
-//
-// ⚠ **実際に踏んだ**（2026-10-11。分割した当日）: ⚠ **宛先の節に要約を 16 行書いていた**
-//   （⚠ §1 には掟の 3 行を丸ごと、⚠ §8 には push の許可を 1 行）。
-//   ⚠ **「ここには書かない」と書いた直下に、⚠ その規則の字が並んでいた。**
-//   ⚠ **本文が動いても、⚠ 要約は動かない。**⚠ **そこだけ古くなり、⚠ どちらが正か読めなくなる。**
-//
-// ⚠ **だから、⚠ 宛先の節は「正本は〜」の 1 行だけにする**（⚠ 要約も、⚠ 抜粋も置かない）。
-//   ⚠ **逆向きの穴は塞げない**: ⚠ **本文を持つ節（§2・§3・§5・§7・§9）は、
-//   ⚠ ここでは見ない。**⚠ **どこまでが要約かを機械が決められない。**
+// CLAUDE.md は、どの作業でも読む短い文書。くわしい決まりは .claude/rules/ に置き、表から案内する。
+//   表に載っていない決まりは、誰にも読まれない。だから、全部のファイルが載っていることを見る。
 {
-  head("CLAUDE.md の宛先の節が、⚠ 規則の字を持っていないか");
-  const 本文 = await readFile(join(ROOT, "CLAUDE.md"), "utf8");
-  const 正本の行 = /^⚠ \*\*正本は \[`\.claude\/rules\/[\w-]+\.md`\]\(\.claude\/rules\/[\w-]+\.md\)。\*\*$/;
-  const 太り = [];
-  let 宛先 = 0;
-  for (const 節 of 本文.split(/\n(?=#{2,3} )/).slice(1)) {
-    const [見出し, ...残り] = 節.split("\n");
-    const 行 = 残り.filter((l) => l.trim() && !/^-{3,}$/.test(l));
-    if (!行.some((l) => 正本の行.test(l))) continue;   // ⚠ 宛先の節だけを見る
-    宛先++;
-    // ⚠ 「正本は〜」以外の行が 1 行でもあれば、⚠ それは要約か抜粋
-    const 余り = 行.filter((l) => !正本の行.test(l));
-    if (余り.length) 太り.push(`${見出し.replace(/^#+ /, "")} に ${余り.length} 行`);
+  head("CLAUDE.md の表に、.claude/rules/ の全部が載っているか");
+  const guide = await readFile(join(ROOT, "CLAUDE.md"), "utf8");
+  const ruleFiles = readdirSync(join(ROOT, ".claude/rules")).filter((f) => f.endsWith(".md"));
+  // 表に無くてよいもの。理由と、代わりに案内しているファイル。載せたら、ここから落とす。
+  const notInTable = new Map([
+    ["components.md", { from: "javascript.md", why: "部品を作るときだけ読む。javascript.md が案内する" }],
+  ]);
+  const section = guide.split(/\n(?=## )/).find((s) => s.startsWith("## いつ、どれを読むか")) ?? "";
+  const listed = new Set();
+  for (const row of section.split("\n").filter((l) => l.startsWith("|")))
+    for (const [, f] of row.matchAll(/\]\(\.claude\/rules\/([\w-]+\.md)\)/g)) listed.add(f);
+
+  const problems = [];
+  for (const f of ruleFiles) {
+    if (listed.has(f)) {
+      if (notInTable.has(f)) problems.push(`${f} は表に載ったので、検査の例外から落とす`);
+      continue;
+    }
+    const other = notInTable.get(f);
+    if (!other) { problems.push(`${f} が表に無い`); continue; }
+    const from = await readFile(join(ROOT, ".claude/rules", other.from), "utf8").catch(() => "");
+    if (!from.includes(`](${f})`)) problems.push(`${f} が表に無く、${other.from} からも案内していない`);
   }
-  // ⚠ **宛先が 1 つも見つからないときも落とす**（⚠ **正規表現が合わなくなっただけで、
-  //   ⚠ 「全部きれい」に見えてしまう**。⚠ `CLAUDE.md` §9 の「わざと壊しても素通りした」）
-  宛先 === 0
-    ? bad("CLAUDE.md に宛先の節が 1 つも無い（⚠ この検査は何も見ていない。⚠ 書式が変わった？）")
-    : 太り.length
-      ? bad(`CLAUDE.md の宛先の節が、⚠ 規則の字を持っている: ${太り.join(" ／ ")}`
-          + "（⚠ **宛先は「正本は〜」の 1 行だけ。**⚠ **要約は、⚠ そこだけ古くなる**）")
-      : ok(`CLAUDE.md の宛先の節は、⚠ 正本を指すだけ（⚠ ${宛先} 節・⚠ 規則の字は 0 行）`);
+  for (const f of listed) if (!ruleFiles.includes(f)) problems.push(`表の ${f} が無い`);
+  for (const f of notInTable.keys()) if (!ruleFiles.includes(f)) problems.push(`例外の ${f} が無い`);
+
+  if (!listed.size || !ruleFiles.length) bad("CLAUDE.md の表か .claude/rules/ を読めていない（この検査が何も見ていない）");
+  else if (problems.length) bad(`CLAUDE.md の表と .claude/rules/ が合わない: ${problems.join("、")}`);
+  else ok(`.claude/rules/ の ${ruleFiles.length} ファイルに、CLAUDE.md の表からたどれる`
+      + `（表に ${listed.size}、${[...notInTable].map(([f, o]) => `${f} は${o.why}`).join("、") || "例外なし"}）`);
 }
