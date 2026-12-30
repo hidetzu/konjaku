@@ -1863,7 +1863,9 @@ CASES.push({
             && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
             f.querySelector(".frame__win").getBoundingClientRect(), i.getBoundingClientRect())),
         破線: getComputedStyle(f.querySelector(".frame__win")).borderTopStyle === "dashed",
-        窓の字: f.querySelector(".frame__win").innerText.trim(),
+        // 絵の出典（.frame__cite）は、どの絵にも付く。読めなかったと言う字とは分けて見る
+        窓の字: [...f.querySelector(".frame__win").children].filter((e) => !e.matches(".frame__cite"))
+          .map((e) => e.innerText ?? "").join("").trim(),
       })),
       横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }));
@@ -2938,7 +2940,7 @@ CASES.push({
 //   ⚠ **突き合わせるのではなく、⚠ 1 つにした。**
 // ⚠ **これで確かめられるのは「画面と口が噛み合っている」まで。**
 //   ⚠ **本物の D1 と話せるかは、⚠ 出したあとにしか分からない**（`CLAUDE.md` §1）。
-const 合言葉の口 = async (page, opts = {}) => {
+export const 合言葉の口 = async (page, opts = {}) => {
   const W = { default: WORKER_NEXT };
   const db = fakeDb();
   const env = { DB: db, ...(opts.env ?? {}) };
@@ -3771,7 +3773,9 @@ for (const [何, 件, 幅, 高, 倍] of [
       const r = document.getElementById("code").getBoundingClientRect();
       const 帯 = document.querySelector(".tabs"), 下 = 帯.checkVisibility() ? 帯.getBoundingClientRect().top : innerHeight;
       return { 上: Math.round(r.top), 下の空き: Math.round(下 - r.bottom), 左: Math.round(r.left),
-        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY) };
+        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY),
+        // 広い幅では、一覧だけが中で動く（read-wide.css）
+        一覧: Math.round(document.getElementById("list").scrollTop) };
     });
     const 見える = (r, いつ) => {
       must(r.上 >= 0 && r.下の空き >= 0, `${いつ}: 板が見える範囲から出ている: ${JSON.stringify(r)}`);
@@ -3783,7 +3787,7 @@ for (const [何, 件, 幅, 高, 倍] of [
     await page.locator("#crossDev").click();
     await 待つ(page, () => document.getElementById("code").checkVisibility(), "板");
     const 押した = await 測る();
-    must(押した.y > 0, "ページを動かさずに押せた（この検査が何も見ていない）");
+    must(押した.y > 0 || 押した.一覧 > 0, "ページも一覧も動かさずに押せた（この検査が何も見ていない）");
     見える(押した, "押したとき");
     must(await page.evaluate(() => document.activeElement.id) === "code", "板へフォーカスが移っていない（読み上げで気づけない）");
     // ページを動かしても、板は残る
@@ -4957,7 +4961,11 @@ CASES.push({
         value: "旧水部", at: 1788000000000 }]),
   async check(page) {
     await 待つ(page, () => document.querySelectorAll("#listItems li").length > 0, "一覧の行");
-    await page.locator("#listItems a").first().click();
+    // 広い幅の一覧は、右に読み物を出すので深掘りへ移らない。ここで見るのは「来た画面へ戻る」なので、リンクで移る
+    await page.evaluate(() => {
+      const a = document.createElement("a"); a.href = "./deep?ll=35.65531,139.79672";
+      document.body.append(a); a.click();
+    });
     await 待つ(page, () => location.pathname.includes("deep"), "深掘り画面");
     await page.waitForTimeout(2500);
     const 字 = await page.evaluate(() => document.getElementById("back").textContent.trim());

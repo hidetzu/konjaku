@@ -1,0 +1,54 @@
+/* 保存した場所を読む画面（広い幅の /saved）。左に一覧、右に読み物。
+   読み物の見た目は deep.css のもの。層に入れて、一覧の側の決めを上書きさせない。 */
+@import url("./deep.css") layer(reading) (min-width:700px);
+
+.reader{display:none}
+
+@media (min-width:700px){
+  /* 右に読み物があるときだけ、2 列にする。0 件のときは、いまの 1 列のまま。 */
+  .is-reading{
+    display:grid; align-content:start;
+    grid-template-columns:min(20rem, 34vw) minmax(0, 1fr);
+    grid-template-rows:1fr auto;
+  }
+  .is-reading .foot{grid-column:1 / -1}
+
+  /* 一覧は、読み物を巻いても左に残る。多いときは、一覧だけが巻かれる。 */
+  .is-reading .list{
+    position:sticky; top:0; box-sizing:border-box;
+    width:100%; max-width:none; height:100dvh; margin:0; overflow-y:auto;
+    padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) var(--pad-md) 2rem;
+    border-right:1px solid var(--line);
+  }
+  .is-reading .list__a[aria-current]{
+    border-color:var(--action); box-shadow:inset 3px 0 0 var(--action);
+  }
+  /* 地図への道は、右の「地図で見る」と名乗りが持つ。似た字を左右に並べない。 */
+  .is-reading .list:has(.list__a) .back{display:none}
+  /* 押すと右が替わる。先へ進む矢印は要らない。名前は、細い列なので折り返す。 */
+  .is-reading .list__go{display:none}
+  .is-reading .list__name{white-space:normal; overflow-wrap:anywhere}
+
+  .reader:not([hidden]){display:block; min-width:0}
+  .reader__doc{
+    max-width:var(--read); margin:0 auto;
+    padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) 1.5rem 4rem;
+  }
+  .reader__doc .sec{scroll-margin-top:var(--gap-block)}
+  .reader__doc .sec:focus{outline:none}
+  /* 目次は答えの下に置く。左に一覧があるので、右へ 3 列目を作らない。 */
+  .reader__doc .toc:not([hidden]){
+    position:static; width:auto; max-height:none; margin:var(--gap-block) 0 0;
+  }
+  .reader__doc .toc__l:not([hidden]){flex-direction:row; gap:var(--gap-sub) var(--gap-row)}
+
+  .reader__miss{
+    max-width:var(--read); margin:0 auto; color:var(--ink);
+    padding:calc(2.75rem + env(safe-area-inset-top) + 2rem) 1.5rem;
+  }
+  .reader__again{
+    min-height:var(--tap); padding:0 var(--pad-md);
+    border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
+    color:var(--action); font:inherit; font-size:var(--text-sm2); font-weight:700; cursor:pointer;
+  }
+}
