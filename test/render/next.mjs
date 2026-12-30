@@ -7263,7 +7263,11 @@ for (const [名, 状態, 期待] of [
       // ⚠ **`**/j-shis…/**` は当たらない**（⚠ ホストは `www.j-shis…` で、⚠ 手前は `.` であって `/` ではない）。
       //   ⚠ **2026-09-02 に実際に踏んだ。**⚠ **述語で書く**（`CLAUDE.md` §9 と同じ轍）。
       await page.route((u) => /j-shis\.bosai\.go\.jp/.test(u.href), (r) =>
-        r.fulfill({ status: 状態, contentType: "text/plain", body: "x" }));
+        r.fulfill(状態 === 404
+          // 資料の外で、相手が本当に返す形（2026-12-30 に見た）
+          ? { status: 404, contentType: "application/json", body: JSON.stringify({ status: "Error", type: "FeatureCollection",
+            features: [{ geometry: { coordinates: [[]] } }], error: { code: "NOT_FOUND", message: "No data is found for the query" } }) }
+          : { status: 状態, contentType: "text/plain", body: "x" }));
     },
     async check(page) {
       // 2 つの口（地盤、揺れ）の返事が届けば、節を出すか出さないかが決まる
