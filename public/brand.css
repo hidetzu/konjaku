@@ -160,3 +160,20 @@ a.brand__name:hover{color:var(--action)}
 }
 .theme__item[aria-pressed="true"]{color:var(--action); font-weight:700}
 .theme__item[aria-pressed="true"]::before{visibility:visible}
+
+/* 右上の ★。狭い幅の、保存した場所への口（地図の画面だけ）。広い幅では出さない。 */
+.star{
+  display:flex; align-items:center; justify-content:center; gap:.125rem; flex:none;
+  min-width:var(--tap); min-height:var(--tap); margin-left:auto; border-radius:.5rem;
+  font-size:var(--text-sm2); font-weight:700; color:var(--action); text-decoration:none;
+}
+.star:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.star[hidden]{display:none}
+@media (min-width:700px){ .star{display:none} }
+@media (max-width:699.98px){
+  .star ~ .menu{margin-left:0}
+  /* 添え書きは、全部入るときだけ出す（途中で切らない）。入らなければ次の行へ落ちて、見えなくなる。 */
+  .brand__inner:has(> .star) .brand__words{height:1.6em; line-height:1.6; white-space:normal}
+  .brand__inner:has(> .star) .brand__tag{display:inline-block; white-space:nowrap}
+  .brand__inner:has(> .star){gap:0}
+}
