@@ -539,6 +539,11 @@
     出典: "出典 国土地理院「自然災害伝承碑」",
   };
 
-  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
+  // esc.js が届かなかったときの代わり。タグや属性になる字を取り除く（esc.js のように書き替えはしない）。
+  //   ここに置くのは、answer.js が無ければ、使う画面（top.js・deep.js・saved-page.js）も動かないから。
+  //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
+  const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
+
+  g.KonjakuAnswer = { withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

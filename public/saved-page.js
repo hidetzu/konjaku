@@ -13,7 +13,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const S = globalThis.KonjakuSaved;
-  const { esc } = window.KonjakuEsc;
+  const { esc } = window.KonjakuEsc ?? { esc: KonjakuAnswer.withoutMarkup };
   const 字 = KonjakuAnswer.SHARE, C = globalThis.KonjakuShareCode;
   const crossDev = $("crossDev"), codeEl = $("code"), codeNote = $("codeNote");
   const byCode = $("byCode"), handOut = $("handOut");

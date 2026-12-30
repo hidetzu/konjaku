@@ -20,7 +20,7 @@
 
   const $ = (id) => document.getElementById(id);
   // 外から来た字を画面に出す前に通す。地名も区分名も、こちらが中身を保証できない。
-  const { esc } = window.KonjakuEsc ?? { esc: KonjakuWords.withoutMarkup };
+  const { esc } = window.KonjakuEsc ?? { esc: KonjakuAnswer.withoutMarkup };
   const map = $("map"), q = $("q"), hits = $("hits"), card = $("card");
   // 断りの行。名乗りの行には、名乗りしか書かない。
   //   名乗りは送る・保存と同じ行なので器が狭く（320px で 122px）、断りは必ず切れる。

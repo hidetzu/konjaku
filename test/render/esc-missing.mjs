@@ -2,7 +2,7 @@
 //
 // 字に印だけを付けて返し、画面の中に印の付いた要素ができないかを見る。外の資料は、すべてここで返す。
 import { NEXT_BASE, must } from "./lib.mjs";
-import { 甲, 外を返す } from "./read-wide.mjs";
+import { 甲, 外を返す, 置く } from "./read-wide.mjs";
 
 export const CASES = [];
 const MARKED = 'しるし<i data-mark="1">の</i>町"data-mark="2';
@@ -63,6 +63,23 @@ CASES.push({
     const said = await page.locator("#years .rec__t").first().textContent(), marks = await countMarks(page);
     must(marks === 0, `記録の字が、要素や属性になっている: ${marks} つ`);
     must(said.includes(readable), `記録の字が読めない: ${said}`);
+    return said;
+  },
+});
+
+CASES.push({
+  name: "字を無害にする部品が届かなくても、保存した場所の一覧と右の読み物が出て、名前はタグにならずに読める",
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
+  async setup(page) { await withoutEsc(page); await 置く(page, [{ ...甲, name: MARKED }]); },
+  async check(page) {
+    await checkStopped(page);
+    const row = page.locator("#listItems .list__name").first();
+    await row.waitFor({ timeout: 20000 });
+    await page.waitForFunction(() => document.querySelector("#reader #term")?.textContent
+      && document.querySelector("#reader #timeSec")?.hidden === false, null, { timeout: 20000 });
+    const said = await row.textContent(), place = await page.locator("#reader #place").textContent(), marks = await countMarks(page);
+    must(marks === 0, `名前が、要素や属性になっている: ${marks} つ`);
+    must(said.includes(readable) && place.includes(readable), `名前が読めない: 一覧「${said}」・読み物「${place}」`);
     return said;
   },
 });
