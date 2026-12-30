@@ -1443,6 +1443,38 @@ for (const [名, ll, 手, 理由] of [
   },
 });
 
+// 最後の行に 1〜2 字だけ残さない。答え、読み物の見出し、「近く」の一覧で見る。
+for (const 幅 of [320, 390]) for (const [所, ll] of [["豊洲", TOYOSU], ["金沢", "ll=36.5613,136.6563"]]) CASES.push({
+  name: `最後の行が 1〜2 字だけにならない（${所}・${幅}px）`,
+  path: `/?${ll}`, origin: NEXT_BASE, viewport: { width: 幅, height: 740 },
+  async check(page) {
+    let 見た = 0;
+    const 測る = async (何, 選ぶ) => {
+      const 列 = await page.evaluate((選ぶ) => [...document.querySelectorAll(選ぶ)].filter((e) => e.checkVisibility() && e.textContent.trim()).map((e) => {
+        const 行 = new Map(), w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), q = document.createRange();
+        for (let n; (n = w.nextNode());) for (let i = 0; i < n.length; i++) {
+          if (!n.data[i].trim()) continue;
+          q.setStart(n, i); q.setEnd(n, i + 1);
+          const y = Math.round(q.getBoundingClientRect().bottom); 行.set(y, (行.get(y) ?? "") + n.data[i]);
+        }
+        const 並 = [...行].sort((a, b) => a[0] - b[0]).map(([, t]) => t);
+        return { 字: e.textContent.trim(), 行: 並.length, 終: 並.at(-1) };
+      }), 選ぶ);
+      must(列.length, `${何}: 見る字が無い`);
+      見た += 列.length;
+      for (const l of 列) must(l.行 === 1 || [...l.終].length > 2, `${何}: 最後の行が「${l.終}」だけ（${l.字}）`);
+    };
+    await waitAnswer(page); await ひらく(page); await 測る("答え", ".ans, .sub, .note");
+    await 席を押す(page, "near", "近く"); await ひらく(page);
+    await 待つ(page, () => document.querySelector(".near-list__name")?.checkVisibility(), "「近く」の一覧");
+    await 測る("「近く」の一覧", ".near-list__name, .near-list__note");
+    await page.goto(`${NEXT_BASE}/deep?${ll}`, { waitUntil: "domcontentloaded" });
+    await 待つ(page, () => (document.getElementById("gloss")?.textContent ?? "").trim().length > 2 && !document.getElementById("gloss").textContent.includes("調べて"), "読み物の答え");
+    await 測る("読み物", ".ans, .ans__sub, .note");
+    return `${見た} か所`;
+  },
+});
+
 // 「この場所を共有」で写せなかったときの字は長い。狭い幅と、大きい字でも切らない（切れると、写せたのかが分からない）。
 for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
   name: `「この場所を共有」で写せなかったと言う字が、切れず、はみ出さない（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,

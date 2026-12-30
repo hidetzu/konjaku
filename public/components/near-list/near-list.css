@@ -27,6 +27,8 @@ button.near-list__row{border-color:var(--line-strong); cursor:pointer}
 
 .near-list__body{flex:1 1 9rem; min-width:0; display:grid; gap:var(--gap-sub)}
 .near-list__kind{font-size:var(--text-xs2); color:var(--ink-3)}
+/* 言葉の途中や、最後の 1 字だけで折らない（答えと同じ折り方）。 */
+.near-list__name,.near-list__note,.near-list__caveat{text-wrap:balance; word-break:auto-phrase}
 .near-list__name{font-weight:700; line-height:1.5}
 .near-list__note{font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
 .near-list__far{margin-left:auto; font-size:var(--text-sm); font-weight:700; font-variant-numeric:tabular-nums}
