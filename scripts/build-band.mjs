@@ -35,7 +35,7 @@ export const 帯 = ({ ここ, 戻る, 根 }) => {
     `<a class="menu__item" href="${href}"${href === ここ ? ' aria-current="page"' : ""}>${名}</a>`;
   const いま = (href) => (href === ここ ? ' aria-current="page"' : "");
   const 字 = `<header class="brand">
-  <div class="brand__inner">${戻る ? `
+  <div class="brand__inner page">${戻る ? `
     <a class="phoneBack" id="phoneBack" href="./">← 地図</a>` : ""}
     <a class="brand__name" href="./">
       <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">

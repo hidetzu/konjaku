@@ -14,10 +14,9 @@ body{
   font:16px/1.9 system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
 }
 /* 名乗りの帯のぶん下げる。帯は position:absolute なので、場所を取らない。 */
-#doc{max-width:var(--read); margin:0 auto;
-  padding:calc(2.75rem + env(safe-area-inset-top) + var(--pad-md)) var(--pad-md) 6rem}
+#doc{padding-block:calc(2.75rem + env(safe-area-inset-top) + var(--pad-md)) 6rem}
 @media (min-width:700px){
-  #doc{padding:calc(2.75rem + env(safe-area-inset-top) + 2rem) 1.5rem 8rem}
+  #doc{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2rem) 8rem}
 }
 
 .back{
@@ -331,7 +330,7 @@ body{
   .toc:not([hidden]){
     position:fixed;
     top:calc(2.75rem + env(safe-area-inset-top) + 2rem);
-    left:calc(50% + var(--read) / 2 + var(--gap-block));
+    left:calc(50% + var(--read) / 2 + 1.5rem);
     width:16rem; margin:0;
     max-height:calc(100vh - 8rem); overflow:auto;
   }

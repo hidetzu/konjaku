@@ -5015,54 +5015,36 @@ for (const [名, viewport, 倍] of [["広い幅", PCな幅, 1], ["狭い幅", SP
   },
 });
 
-// ⚠ **帯の中身は、⚠ 本文の柱と同じ幅・同じ位置**（2026-08-31。⚠ Owner 指示）。
-//
-// ⚠ **実測（2026-08-31・変える前）**: ⚠ **名乗りの右端とメニューの左端が、
-//   ⚠ 1440px で 1134px、⚠ 1920px で 1614px 離れていた。**⚠ **1 つのまとまりに見えない。**
-//
-// ⚠ **数を検査に書き写さない**（⚠ 柱の幅は変わりうる）。⚠ **同じ画面で測って突き合わせる。**
-//   ⚠ **書き写すと、⚠ 柱を広げたときに製品ではなく検査が落ちる。**
-// ⚠ **地そのものは画面いっぱいのまま**（⚠ 別の検査が見ている）。⚠ **中身だけを見る。**
-for (const [名, viewport] of [
-  ["PC", PCな幅],
-  ["広い PC", { width: 1920, height: 1080 }],
-]) {
-  CASES.push({
-    name: `${名}では、帯の中身が柱と同じ幅に収まっている`,
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
-    async check(page) {
-      await waitAnswer(page);
-      await page.waitForTimeout(1000);
-      const r = await page.evaluate(() => {
-        const box = (sel) => {
-          const e = document.querySelector(sel);
-          if (!e) return null;
-          const q = e.getBoundingClientRect();
-          return { x: Math.round(q.x), w: Math.round(q.width), right: Math.round(q.right) };
-        };
-        const 名乗り = box(".brand__name"), メニュー = box(".menu__btn");
-        return {
-          帯: box(".brand"), 中身: box(".brand__inner"), 柱: box("#card"),
-          離れ: メニュー && 名乗り ? メニュー.x - 名乗り.right : null,
-          画面: innerWidth,
-        };
-      });
-      must(r.中身, ".brand__inner が無い（⚠ 帯の中身を入れる器）");
-      must(r.柱, "#card が無い（⚠ 比べる相手の柱）");
-      // ⚠ **地は画面いっぱいでよい。**⚠ **中身だけを絞る**
-      must(r.帯.w === r.画面, `帯の地が画面の幅いっぱいでない（${r.帯.w} / ${r.画面}）`);
-      must(r.中身.w === r.柱.w,
-        `帯の中身と柱の幅が違う（帯 ${r.中身.w} / 柱 ${r.柱.w}）`);
-      must(r.中身.x === r.柱.x,
-        `帯の中身と柱の左端がそろっていない（帯 ${r.中身.x} / 柱 ${r.柱.x}）`);
-      // ⚠ **画面を広げても、⚠ 中身は広がらない**（⚠ これが元の不具合）
-      must(r.中身.w < r.画面 * 0.7,
-        `帯の中身が画面（${r.画面}px）いっぱいに広がっている（${r.中身.w}px）`);
-      return `帯の中身 ${r.中身.x},${r.中身.w} ＝ 柱 ${r.柱.x},${r.柱.w}`
-           + `（画面 ${r.画面}px ／ 名乗りとメニューの間 ${r.離れ}px）`;
-    },
-  });
-}
+// 上の帯の左右の端は、その画面の中身の端とそろう（2026-12-30。Owner の指摘）。
+//   見える所で測る: 左は印（狭い幅は「← 地図」）、右は三本線。中身は、器の余白の内側。
+//   幅の正本は brand.css の .page と --page。広くした画面でも一緒に動くことを、--page を替えて見る。
+//   狭い幅の地図だけは、浮かべた箱どうしなので、箱の余白の差（4px）までよしとする。
+for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOYOSU}`], ["保存した場所", "/saved"], ["受け取り", "/take"], ["このサイトについて", "/about"], ["プライバシー", "/privacy"], ["規約", "/terms"], ["無い URL", "/nai/fukai"]]) CASES.push({
+  name: `上の帯と中身の、左右の端がそろっている: ${面}`, path, origin: NEXT_BASE, viewport: PCな幅,
+  setup: (page) => page.addInitScript(() => localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6735, lon: 139.8255, name: "江東区北砂三丁目", value: "旧水部", at: 1 }]))),
+  async check(page) {
+    await 待つ(page, () => document.getElementById("star").textContent.includes("1"), "☆ の件数");
+    const 測る = () => page.evaluate(() => {
+      const 見える = (s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility()), 箱 = (e) => e.getBoundingClientRect();
+      const 器 = 見える("main,#doc,#bar"), c = getComputedStyle(器), q = 箱(器), 地 = 箱(document.querySelector(".brand"));
+      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [q.left + parseFloat(c.paddingLeft), q.right - parseFloat(c.paddingRight)],
+        地: 地.left === 0 && 地.width === document.documentElement.clientWidth };
+    });
+    const 出 = [];
+    for (const [幅, 広げる] of [[390], [700], [1024], [1280], [1600], [1600, "57rem"]]) {
+      await page.setViewportSize({ width: 幅, height: 850 });
+      await page.evaluate((v) => document.body.style.setProperty("--page", v ?? ""), 広げる ?? null);
+      await page.waitForTimeout(100);
+      const r = await 測る(), 差 = r.帯.map((x, i) => Math.abs(x - r.中身[i])), 許す = 面 === "地図" && 幅 < 700 ? 4.5 : 1;
+      must(r.地, `帯の地が、画面の幅いっぱいでない（幅 ${幅}）`);
+      must(差.every((d) => d <= 許す), `端がそろっていない（幅 ${幅}${広げる ? `・中身 ${広げる}` : ""}）: 帯 ${r.帯.map(Math.round)} ／ 中身 ${r.中身.map(Math.round)}`);
+      const 広さ = r.中身[1] - r.中身[0];
+      must(幅 < 1280 || Math.abs(広さ - (広げる ? 912 : 608)) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
+      出.push(`${幅}: ${r.中身.map(Math.round).join("-")}`);
+    }
+    return 出.join(" ／ ");
+  },
+});
 
 // サイトの案内と明るさは、どの幅でもメニューの中（2026-12-30。Owner 判断。ページの下の案内はやめた）。
 for (const [名, viewport, 倍, js] of [["PC", PCな幅, 1, true], ["いちばん狭い幅", { width: 320, height: 640 }, 1, true],

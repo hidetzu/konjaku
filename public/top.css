@@ -583,7 +583,7 @@ body{
 
 @media (min-width:700px){
   /* 柱 1 本にまとめる。並べ替えない。
-     幅は /deep と同じ 38rem（deep.css の --read）。読む行の幅をそろえると、
+     幅は、ほかの画面と同じ --page（brand.css）。読む行の幅をそろえると、
      散歩中の画面から深掘り画面へ移っても、目の動きが変わらない。
      実測（2026-08-29・1440x950）:
        23rem  答えの 1 文が 2 行・板 347px
@@ -593,7 +593,7 @@ body{
   /* ここに #id を並べない（2026-08-30）。板を足すたびに一覧へ足す形にしていて、
      2 回とも忘れた。板の側に .column を付ける。 */
   .column{
-    left:50%; right:auto; width:38rem; transform:translateX(-50%);
+    left:50%; right:auto; width:min(100% - var(--page-pad) * 2, var(--page)); transform:translateX(-50%);
   }
   /* 地図は画面いっぱい。柱の下にも地図が続く */
   #map{left:0; right:0}

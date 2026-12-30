@@ -3,12 +3,9 @@
 /* 行が増えたり減ったりしたときの位置は、saved-page.js の 1 か所が保つ。
    ブラウザの自動の調整は、在るものと無いものがあるので、頼らない。 */
 html{overflow-anchor:none}
-.list{max-width:38rem; margin:0 auto;
-  padding:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) var(--pad-md)
-          calc(2rem + env(safe-area-inset-bottom))}
+.list{padding-block:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) calc(2rem + env(safe-area-inset-bottom))}
 @media (min-width:700px){
-  .list{padding:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) var(--pad-md)
-          calc(4rem + env(safe-area-inset-bottom))}
+  .list{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) calc(4rem + env(safe-area-inset-bottom))}
 }
 
 /* 地図へ戻る道。深掘りと同じ見た目。字と挙動は back.js が持つ。 */
@@ -19,6 +16,7 @@ html{overflow-anchor:none}
 .back:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 .list__h{margin:0 0 var(--gap-block); font-size:1.375rem; color:var(--ink)}
+.list__n:empty{display:none}
 .list__n{margin-left:.5rem; font-size:var(--text-sm2); font-weight:400; color:var(--ink-3)}
 
 /* 受け取り口から来たときの 1 行。 */
