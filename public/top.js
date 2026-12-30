@@ -562,10 +562,11 @@
   function 途中を出す() {
     if (!狭い) return;
     近く.しまう();
-    askSeq++; 境目の番++;   // 走っている、前の場所の結果を捨てる
+    // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
+    if (!(調べ中 && 調べ中.cx === cx && 調べ中.cy === cy)) { askSeq++; 境目の番++; }
     空にする();
     deepLink.hidden = true; edgeEl.hidden = true; 境目の点 = null;
-    区分なしで言う(KonjakuAnswer.MAP.途中);
+    答え.出せない = KonjakuAnswer.MAP.途中; drawAnswer();
   }
   // 説明を下ろす。答えの段は残る。押したものが消えるので、行き先を失わせない。
   function 閉じる() { 高さを替える("hint"); tallBtn.focus({ preventScroll: true }); }
@@ -657,11 +658,13 @@
   //   カードの答えと地図の真ん中が別の場所になる。その間に押すと、前の答えに新しい座標が付く。
   let 答えの点 = { lon: px2lon(cx), lat: px2lat(cy) };
   let askSeq = 0;
+  let 調べ中 = null;   // 足元の判定を待っている場所。届いたら null
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。見分けるのは modes.js。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
   let 読めた = {}, 見かた = null;
   async function ask() {
     const seq = ++askSeq;
+    調べ中 = { cx, cy };
     読めた = {}; 見かた = KonjakuModes.見分ける();
     無いこと = ""; bar.始める();
     const 入れる = (名) => (v) => {
@@ -678,19 +681,26 @@
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
     const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat).then(入れる("meiji"));
     // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
-    Promise.allSettled([地形の約束, 明治期の約束]).then(() => { 答えが出た = true; if (狭い) 近く.読む(); });
+    (async () => {
+      await 地形の約束;
+      await 明治期の約束.catch(() => null);
+      答えが出た = true;
+      if (狭い) 近く.読む();
+    })();
     const v = await 地形の約束;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
+    調べ中 = null;
     const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
     答えの点 = { lon, lat };
     空にする();
-    近く.場所(lon, lat);
-    if (狭い) 近く.境目を引く();   // 答えの無い場所でも、「近く」を残すかを決める
+    // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
+    近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
+      ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
     tallBtn.hidden = false;   // 読めなかったときも、送る・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
     未着 = lon !== px2lon(cx) || lat !== px2lat(cy);   // 待つ間に、また動かしていることがある
     if (!v || v.state === Konjaku.STATE.UNREACHABLE) {
-      区分なしで言う(KonjakuAnswer.MAP.読めない);
+      答え.出せない = KonjakuAnswer.MAP.読めない; drawAnswer();
       nameEl.textContent = "";
       断る("通信が届いていません。少し待って、もう一度動かしてください");
       drawLegend();
@@ -700,7 +710,7 @@
       // ⚠ **「取れなかった」と「無い」を分ける**（`docs/adr/0056`）
       // 明治期と同じ字を使わない（2026-08-29。Owner 判断）。別の出典の別の話なので、
       //   同じ字だと「なぜそう言える？」を開いたとき同じ文が 2 行並ぶ。
-      区分なしで言う(KonjakuAnswer.MAP.地形が無い);
+      答え.出せない = KonjakuAnswer.MAP.地形が無い; drawAnswer();
       nameEl.textContent = "";
       読み上げる(glossEl.textContent);
       drawLegend();
@@ -729,9 +739,8 @@
   // 前の場所の答えを、画面から消す。保存・送るも、次の判定が出るまで隠す。
   function 空にする() {
     言う(null);   // 前の場所で保存した・外した、を残さない
-    区分なし = "";
     hereName = null;
-    答え.terrain = null; 答え.meiji = undefined; 答え.広い区分 = false; 答え.読んだ = false; 答え.近くを読んだ = false;
+    答え.terrain = null; 答え.meiji = undefined; 答え.広い区分 = false; 答え.読んだ = false; 答え.出せない = ""; 答え.近くを読んだ = false;
     drawSave();
     shareBtn.hidden = true;
     setEra(null);          // 前の場所の写真を残さない
@@ -786,10 +795,7 @@
   //   ここでは字を書かない。何を渡すかだけ決める（.claude/rules/domain.md）。
   //   明治期が来ていないうちは描かない。描くと、来た瞬間に見出しが差し替わる。
   //   実測 2026-08-31: 明治期は地形分類の 0〜30ms 後。待っても、待ち時間はほぼ増えない。
-  const 答え = { terrain: null, meiji: undefined, 広い区分: false, 読んだ: false };
-  // 地形の区分が無いとき（途中・読めない・無い）に、答えの段に出す字。見かたを替えて戻ったら、また出す。
-  let 区分なし = "";
-  const 区分なしで言う = (字) => { 区分なし = 字; drawAnswer(); };
+  const 答え = { terrain: null, meiji: undefined, 広い区分: false, 読んだ: false, 出せない: "" };
   // 「近く」の答え。番号を選んでいるときは、ふつうの場所と同じ答えを出す。
   function 近くの答えを出す() {
     const 字 = 狭い && 見る === "near" ? 近く.答え() : null;
@@ -801,7 +807,7 @@
   }
   function drawAnswer() {
     if (近くの答えを出す()) return;
-    if (!答え.terrain) { if (区分なし) glossEl.textContent = 区分なし; return; }
+    if (!答え.terrain) { if (答え.出せない) glossEl.textContent = 答え.出せない; return; }   // 見かたを替えて戻ったら、また出す
     const 成り立ち = 狭い && 見る === "land";
     if (!成り立ち && 答え.meiji === undefined) return;
     const { label, head, sub, 断り, 切ってよい = false, 出した = [] } = 成り立ち ? KonjakuAnswer.landLines(答え)

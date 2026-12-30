@@ -133,5 +133,5 @@
     };
   };
 
-  g.KonjakuNearbyWords = { 近く, 散歩道, 散歩道の字, 合わせる, 記録 };
+  g.KonjakuNearbyWords = { 近く, 近くの字, 散歩道, 散歩道の字, 合わせる, 記録 };
 })(typeof window === "undefined" ? globalThis : window);
