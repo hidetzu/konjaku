@@ -162,9 +162,9 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       : (b.why && globalThis.KonjakuMeasure?.BORDERS?.has(b.why)) ? b.why
       : "読めなかった");
 
-    const B = KonjakuAnswer.BORDER, km = KonjakuAnswer.距離の字;
+    const B = KonjakuAnswer.BORDER;
     const 境目 = b?.ok && b.value && b.from
-      ? { 点: b.点, m: b.m, 名: B.名(b.value), 行: [B.的(b.方角, b.m)] } : null;
+      ? { 点: b.点, m: b.m, 名: B.名(b.value), 行: [B.的(b)] } : null;
     const 碑 = m.items.map((it) => ({
       点: [it.lon, it.lat], m: it.distM, 名: it.name,
       行: [KonjakuAnswer.MONUMENT.ここから(it.distM),
@@ -191,7 +191,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       : !b || b.ok || b.state === Konjaku.STATE.UNREACHABLE ? B.読めない : "");
     言う(monLead, m.state === "unreachable"
       ? KonjakuAnswer.MAP.碑を読めない
-      : !碑.length ? `${km(KonjakuMonument.半径M)}以内に、この資料の碑はありません`
+      : !碑.length ? KonjakuAnswer.MONUMENT.無い(KonjakuMonument.半径M)
       : 碑.length > 遠い碑.length ? 被災の断り : "");
     // 断りは、碑の在る所に置く。碑が「少し遠い碑」にだけ在るときは、その中で言う
     言う(farNote, 碑.length && 碑.length === 遠い碑.length ? 被災の断り : "");
