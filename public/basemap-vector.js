@@ -55,6 +55,9 @@
     return 文 || (絵 && 絵 !== "国道の番号") ? { 文, 大, 色名, 後, 絵 } : null;   // 字の無いものは、記号だけ
   }
 
+  // 昔の写真に重ねる名。いまどこを見ているかが分かる、町・駅・神社・寺の名だけ。川や橋の名、番号、記号は重ねない
+  const isPhotoLabel = (code) => [210, 220, 422, 661, 662].includes(code);
+
   // 先に置くものから、大きい順に置く。重なるものと、近くに同じ名があるものは出さない。字の幅(文, 大) は、呼ぶ側が渡す
   //   印の名 は、地図の上の印が名を出している所 [{ 文, x, y }]。近くの同じ名は出さない
   function 置く所を決める(候補, 字の幅, 印の名 = []) {
@@ -199,14 +202,14 @@
         if (type !== 1 || !出す || !q) continue;
         const x = q.x * k, y = q.y * k;
         if (x < 0 || y < 0 || x >= S || y >= S) continue;   // 隣のタイルの分
-        t.字.push({ x: t.x * S + x, y: t.y * S + y, ...出す });
+        t.字.push({ x: t.x * S + x, y: t.y * S + y, code: 属性.vt_code, ...出す });
       }
     }
 
     const 字の書体 = (大) => `600 ${大}px ${字体}`;
     let 印の名 = [];
     function 字を置く() {
-      置いた = 置く所を決める([...タイル.values()].flatMap((t) => t.字 ?? []),
+      置いた = 置く所を決める([...タイル.values()].flatMap((t) => t.字 ?? []).filter((a) => !範囲.photoMode || isPhotoLabel(a.code)),
         (文, 大) => { 物差し.font = 字の書体(大); return 物差し.measureText(文).width; }, 印の名);
     }
 
@@ -272,9 +275,9 @@
     return {
       面, 字, 水, 出典: { 文: g.KonjakuWords.下地の出典.ベクトル, 加工: true },
       描く(次) {
+        let 替わった = !範囲.photoMode !== !次.photoMode;
         範囲 = 次;
         const { left, top, w, h, z } = 次, 要る = new Set();
-        let 替わった = false;
         for (let x = Math.floor(left / S); x <= Math.floor((left + w) / S); x++)
           for (let y = Math.floor(top / S); y <= Math.floor((top + h) / S); y++) {
             const 鍵 = `${z - 1}/${x}/${y}`; 要る.add(鍵);
@@ -312,5 +315,5 @@
     };
   }
 
-  g.KonjakuBasemapVector = { 作る, 先に読む, 注記を選ぶ, 置く所を決める, 上に掛かる };
+  g.KonjakuBasemapVector = { 作る, 先に読む, 注記を選ぶ, isPhotoLabel, 置く所を決める, 上に掛かる };
 })(window);

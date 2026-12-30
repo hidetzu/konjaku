@@ -223,7 +223,7 @@
     const 割合 = すべり ? 残る割合() : 0;
     const left = cx - w / 2 + (割合 && すべり.x * 割合), top = cy - aimY + (割合 && すべり.y * 割合);
     画面.left = left; 画面.top = top; 画面.w = w; 画面.h = h;
-    下地.描く({ left, top, w, h, z: Z, 上: 欄の下 });
+    下地.描く({ left, top, w, h, z: Z, 上: 欄の下, photoMode: !!era });
     drawPhoto(left, top, w, h);
     // ⚠ **写真を出しているあいだ、⚠ 地形分類は塗らない。**
     //   ⚠ **重ねると、⚠ いまの区分が、⚠ その年代の写真の上の判定に読める。**
@@ -276,11 +276,12 @@
   function 出典を言う() {
     const 枚 = era ? [...photoLayer.絵.values()] : [];
     const 写真だけ = KonjakuPhoto.全部出た(枚);
-    const 高さが = !!高さの層.firstChild?.checkVisibility(), 元 = 写真だけ ? null : 下地.出典();
-    const 言う = [[document.getElementById("attribText"), `出典 国土地理院${元?.加工 || 高さが ? "（加工）" : ""}`],
+    const 高さが = !!高さの層.firstChild?.checkVisibility(), hasPhotoLabels = !!era && 下地.字.hasChildNodes(), 元 = 写真だけ && !hasPhotoLabels ? null : 下地.出典();
+    const 言う = [[document.getElementById("attribText"), `${hasPhotoLabels ? `${KonjakuWords.photoLabelNote}　` : ""}出典 国土地理院${元?.加工 || 高さが ? "（加工）" : ""}`],
       [document.getElementById("attribWhat"), [元?.文, 枚.length ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
     for (const [el, 字] of 言う) if (el.textContent !== 字) el.textContent = 字;   // 地図を引くたびに呼ばれる
     if (高さの出典.hidden === 高さが) 高さの出典.hidden = !高さが;
+    app.style.setProperty("--attrib-h", `${attrib.offsetHeight}px`);   // 「写真」の保存を、この上に置く（top-later.css）
   }
   document.addEventListener("pointerdown", (e) => { if (!attrib.contains(e.target)) attrib.open = false; });
   document.addEventListener("keydown", (e) => {
@@ -297,7 +298,6 @@
   // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
   function drawPhoto(left, top, w, h) {
     photoLayer.el.hidden = !era;
-    下地.字.hidden = !!era;   // いまの地名を、昔の写真に重ねない
     if (!era) { KonjakuBasemap.空にする(photoLayer); 出典を言う(); return; }
     const base = Konjaku.タイルの元(era.tile), 拡張子 = era.ext;
     KonjakuBasemap.敷く(photoLayer, { left, top, w, h, z: Z },
@@ -629,6 +629,7 @@
   function 見かたを替える(m) {
     // 保存した直後の 1 行は、役目を終えている。残すと、小さい画面で答えの段を押し下げる。元に戻す口と、できなかった知らせは残す
     if (m !== 見る && 言った === "した") 言う(null);
+    const prevSaveRect = 狭い && (m === "photo") !== 写真か() && saveBtn.checkVisibility() ? saveBtn.getBoundingClientRect() : null;
     見る = m;
     app.dataset.mode = m;
     bar.選ぶ(m);
@@ -643,6 +644,8 @@
     // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
     if (狭い && m === "near" && 高さ === "map") 上げる();
     覚える(); layoutAim(); draw();
+    // 「写真」だけ、保存の場所が違う。前に在った所をすぐ押したら、年代や地図への押しにしない
+    if (prevSaveRect) 前の押し = { x: prevSaveRect.x + prevSaveRect.width / 2, y: prevSaveRect.y + prevSaveRect.height / 2, t: performance.now() };
   }
   // 「写真」を選んでいるあいだ、出す年代を決める。
   //   場所を替えても、選んだ年代のまま。その年代が残っていない所では、いちばん古いもの。
