@@ -202,7 +202,8 @@
     if (狭い && c.height > 0) {
       const 玉 = me.getBoundingClientRect(), 札 = meLabel.getBoundingClientRect(), 半 = 玉.height / 2;
       const 頭 = 札.height ? Math.max(半, 玉.top + 半 - 札.top) : 半, 上 = 上の端() - m.top, 下 = c.top - m.top;
-      if (y - 頭 < 上) y = (上 + 下 + 頭 - 半) / 2;
+      const 下半 = Math.max(半, pin.offsetHeight / 2);   // 印を押す口は、丸より大きい。出典の口に重ねない
+      if (y - 頭 < 上) y = (上 + 下 + 頭 - 下半) / 2;
     }
     // 名乗りの裏へ入らない下限も置く（狭くて板が高いとき）
     aimY = Math.round(Math.min(上限, Math.max(AIM_H, y)));

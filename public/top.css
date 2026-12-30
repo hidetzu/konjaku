@@ -208,7 +208,7 @@ body{
   }
   .attrib{flex:none}
   /* 説明を上げると、見える地図が低くなり、真ん中の印と同じ高さに来る。印に掛けない幅で折り返す。 */
-  [data-tall="more"] .attrib{max-width:calc(50% - .75rem)}
+  [data-tall="more"] .attrib{max-width:calc(50% - var(--tap) / 2)}
   .height-key{flex:none; margin:0 auto 0 0}
   .corner:has(.height-key:not(:empty)){flex-wrap:wrap-reverse; align-items:flex-start; row-gap:var(--gap-sub)}   /* 並ばないときは上の行へ */
   .height-key:empty,[data-tall="more"] .height-key{display:none}
@@ -230,6 +230,7 @@ body{
   [data-tall="more"] .stack{
     max-height:calc(100% - 2.75rem - var(--tabs-h) - var(--room) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
+  [data-tall="more"] .attrib{max-width:none}   /* 1 行にして、印はその上に置く。折り返すと、板の見える所が減る */
   /* 並ばないときは、色の意味を上の行へ送る。出典は、いつも下。 */
   .corner{flex-wrap:wrap-reverse; align-items:flex-start; row-gap:var(--gap-sub); margin-inline:var(--pad-sm)}   /* 端をそろえるより、下の説明を 1 行に収める */
   /* 土地の高さの説明は 1 行にする。2 行だと、点線の断りを板の外へ押し出す。 */
