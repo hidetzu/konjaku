@@ -55,7 +55,7 @@ const 両方 = (page) => page.evaluate(async () => {
     題: document.getElementById(record.firstChild.getAttribute("aria-labelledby"))?.textContent,
   }));
   must(r.名.join() === "復興記念碑,旧水部と 水部 の境目です,地蔵菩薩大慈大悲碑,波除碑", `並びが違う: ${r.名}`);
-  must(r.近.startsWith("この近くにある、災害の碑と土地の境目です。碑があるからといって、ここが被災したとは限りません。"), `一覧の前の字が違う: ${r.近.slice(0, 60)}`);
+  must(r.近.startsWith("この近くにある、災害の碑と土地の境目です。碑があっても、この場所が被災したとは限りません。"), `一覧の前の字が違う: ${r.近.slice(0, 60)}`);
   must(r.近.indexOf("500m以内の碑を、近い順に 3 つまで") > r.近.indexOf("波除碑"), "探した範囲を、一覧の下で言っていない");
   must(r.記.startsWith("この地点の記録ではありません"), `断りが先頭に無い: ${r.記.slice(0, 40)}`);
   must(r.断り?.startsWith("この地点の記録ではありません") && r.題 === "1945–50 年ごろの、東京港一帯の公式の記録", "欄の名前か説明が結ばれていない");

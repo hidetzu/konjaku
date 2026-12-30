@@ -164,7 +164,7 @@
     //   測っていない原因を書くことになる（掟: 出すのは実測値そのものだけ）。
     if (res.state === UNREACHABLE)
       return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-        note: "明治期の低湿地データを、いま読み込めませんでした。この土地が整備対象かどうかも、まだ分かっていません" };
+        note: "明治期の低湿地データを、うまく読み込めませんでした。この土地が整備対象かどうかも、まだ分かっていません" };
     // 404 は「このタイルは存在しない」という確定的な答え。読んだ画素は無いので載せない。
     if (res.state === ABSENT)
       return { ...base, ok: false, state: ABSENT, value: "データなし",
@@ -530,7 +530,7 @@
     //   見つかったときは、そのまま返す（在ることは本当）。もっと近いものが在りうることは unread で分かる。
     if (r.state !== "ok" && 読めない)
       return { ...base, ok: false, state: UNREACHABLE, value: null,
-        note: "この土地の区分を、いま読み込めませんでした", evidence: { zoom: z, ...枚数 } };
+        note: "この土地の区分を、うまく読み込めませんでした", evidence: { zoom: z, ...枚数 } };
     if (r.state !== "ok")
       return { ...base, ok: false, state: ABSENT, value: null, why: r.state,
         evidence: { zoom: z, ...枚数 } };
@@ -556,7 +556,7 @@
       const r = await codeAt(LFC_NAT, lon, lat, z);
       if (r.state === UNREACHABLE)
         return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-          note: "地形分類を、いま読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
+          note: "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
       if (r.state === OK) hasMap = true;
       if (r.state === OK && r.code && tbl.codes[r.code]) { hit = { ...r, z }; break; }
       fine = false;
@@ -646,7 +646,7 @@
     // 1枚でも読めなかったなら「無い」とは言えない。読めなかった、とだけ言う。
     if (unreachable)
       return { ...fact, ok: false, state: UNREACHABLE, value: null, evidence: {},
-        note: "標高データを、いま読み込めませんでした" };
+        note: "標高データを、うまく読み込めませんでした" };
     return { ...fact, ok: false, state: ABSENT, value: null, note: "この地点の標高データが無い" };
   }
 
@@ -721,7 +721,7 @@
       evidence: checked ? { checked } : {} };
     if (unread.length && !found.length)
       return { ...fact, ok: false, state: UNREACHABLE,
-        note: "空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません" };
+        note: "空中写真を、うまく読み込めませんでした。残っているかどうかは分かっていません" };
     if (unread.length)
       return { ...fact, ok: true, state: "partial",
         note: `${unread.length} 年代分は読み込めませんでした。ここに出ているのは、読めた ${checked} 年代のうちの結果です` };
