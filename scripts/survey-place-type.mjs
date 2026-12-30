@@ -44,7 +44,7 @@ const 場所 = [
 ];
 
 const b = await chromium.launch(); const p = await b.newPage();
-console.log("⚠ 実測 2026-08-29 ／ `docs/adr/0058` の出典ごとの状態\n");
+console.log("⚠ 実測 2026-08-29 ／ 出典ごとの状態\n");
 console.log("場所            低湿地              地形分類                    型");
 for (const [name, lat, lon] of 場所) {
   // ---- 低湿地 ----

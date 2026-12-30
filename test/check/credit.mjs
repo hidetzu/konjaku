@@ -89,7 +89,7 @@ head("出典");
   const FORBIDDEN = ["非商用", "商用不可", "商用利用不可", "NonCommercial", "non-commercial"];
   for (const r of rows) {
     const hit = FORBIDDEN.find((w) => r.terms.includes(w) || r.from.includes(w));
-    if (hit) fails.push(`${r.path} の条件に「${hit}」がある（配っているものは商用利用できるものだけ。ADR 0032）`);
+    if (hit) fails.push(`${r.path} の条件に「${hit}」がある（配っているものは商用利用できるものだけ。LICENSES.md 5 節）`);
     if (!r.terms) fails.push(`${r.path} の条件の欄が空（何に従って配っているか分からない）`);
     if (!r.from) fails.push(`${r.path} の出どころの欄が空（出典を書けない）`);
   }

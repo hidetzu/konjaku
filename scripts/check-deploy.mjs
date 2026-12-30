@@ -34,7 +34,7 @@ export const NOT_SERVED = new Set(["_headers", "_redirects"]);
 export const PREPENDED = new Map([
   ["robots.txt",
     "⚠ Cloudflare の Managed robots.txt が前に挿入される（zone 全体の設定で、こちらからは外せない）。"
-    + "⚠ 検索よけは 2026-09-01 に外した（docs/adr/0080）"],
+    + "⚠ 検索よけは 2026-09-01 に外した"],
 ]);
 
 /**
@@ -186,7 +186,7 @@ async function main() {
   }
   console.log(`⚠ ${締め切りms / 60_000} 分のうちに、続けて ${要る続き} 回はそろわなかった。⚠ **出したはずのものが、⚠ 届いていない**`);
   console.log("⚠ 返ってきた中身が前の版なら、反映の遅れ。⚠ 知らない中身なら、Cloudflare 側で中身を足す・書き換える設定が");
-  console.log("⚠ 増えていないかを見る（⚠ robots.txt では実際にそれが起きた。ADR 0070）");
+  console.log("⚠ 増えていないかを見る（⚠ robots.txt では実際にそれが起きた）");
   process.exit(1);
 }
 

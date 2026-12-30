@@ -2224,6 +2224,8 @@ CASES.push({
     const 左 = X(lon - 横), 幅 = X(lon + 横) - 左, 上 = Y(lat + 縦), 高 = Y(lat - 縦) - 上, 数 = 幅 * 高;
     const 田 = [251, 247, 176, 255], 水 = [147, 200, 254, 255], 堤 = [144, 73, 11, 255], 無色 = [0, 0, 0, 0];
     const 堤防の字 = "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。";
+    const だけの字 = "この範囲に描かれているのは、堤防だけです。線で描かれたものなので、割合は出していません。";
+    const 凡例に無い色 = [255, 0, 255, 255];
     const 分母 = (n) => `約 1.2km × 0.8km の範囲で、${n.toLocaleString()} 画素を数えたうちの割合です。`;
     const 答える = (status) => (route) => route.fulfill({ status, body: "",
       headers: { "access-control-allow-origin": "*" } });
@@ -2236,11 +2238,21 @@ CASES.push({
       ["堤防が 1 画素だけでも、外したと言う", (i) => i ? 田 : 堤, 田, null, こう, ["100%田"], 分母(数 - 1) + 堤防の字],
       ["堤防が無ければ、何も言わない", () => 田, 田, null, こう, ["100%田"], 分母(数)],
       ["堤防が範囲の外にだけあるときも、何も言わない", () => 田, 堤, null, こう, ["100%田"], 分母(数)],
-      ["1% に満たない区分の数に、堤防を入れない", (i) => i < 5 ? 堤 : i < 10 ? 水 : 田, 田, null, こう, ["100%田"],
-        分母(数 - 5) + "1% に満たない区分が 1 つあり、ここには出していません。" + 堤防の字],
+      ["0.5% に満たない区分の数に、堤防を入れない", (i) => i < 5 ? 堤 : i < 10 ? 水 : 田, 田, null, こう, ["100%田"],
+        分母(数 - 5) + "0.5% に満たない区分が 1 つあり、ここには出していません。" + 堤防の字],
+      // 切る所と、断りの字の数が合っていること。前は 0.5% で切り、字は「1% に満たない」だった
+      ["ちょうど 0.5% からは出し、断りを言わない", (i) => i < Math.ceil(数 * 0.005) ? 水 : 田, 田, null, こう,
+        ["99%田", "1%河川・湖沼・海面"], 分母(数)],
+      ["0.5% に 1 画素足りなければ出さず、0.5% と言う", (i) => i < Math.ceil(数 * 0.005) - 1 ? 水 : 田, 田, null, こう,
+        ["100%田"], 分母(数) + "0.5% に満たない区分が 1 つあり、ここには出していません。"],
       // ⚠ **地図は読めている。**⚠ 「範囲の外です」「色が付いていません」と言わない
-      ["堤防だけで、ほかに色が無い", (i) => i < 幅 * 3 ? 堤 : 無色, 無色, null, 堤防の字, [], ""],
-      ["堤防だけで、404 のタイルが混じる", (i) => i % 幅 > 幅 - 9 ? 堤 : 無色, 無色, 404, 堤防の字, [], ""],
+      ["堤防だけで、ほかに色が無い", (i) => i < 幅 * 3 ? 堤 : 無色, 無色, null, だけの字, [], ""],
+      ["堤防だけで、404 のタイルが混じる", (i) => i % 幅 > 幅 - 9 ? 堤 : 無色, 無色, 404, だけの字, [], ""],
+      // ⚠ **ほかの何かが描かれている。**⚠ 「だけです」と言わない
+      ["堤防と、凡例に無い色があれば、「だけ」と言わない", (i) => i < 幅 * 3 ? 堤 : i < 幅 * 4 ? 凡例に無い色 : 無色, 無色, null,
+        堤防の字, [], ""],
+      ["堤防だけでも、読めないタイルがあれば、先にそう言う", (i) => i % 幅 > 幅 - 9 ? 堤 : 無色, 無色, 503,
+        "明治期の地図の一部を、うまく読み込めませんでした。割合は出していません", [], ""],
       ["堤防があっても、読めないタイルがあれば割合を出さない", (i) => i % 2 ? 堤 : 田, 田, 503,
         "明治期の地図の一部を、うまく読み込めませんでした。割合は出していません", [], ""],
     ]) {
@@ -3318,7 +3330,7 @@ for (const [名, 見る, opts] of [
   check: (page) => タブで見る(page, 見る, opts),
 });
 
-// ---- 保存を押した直後の 1 行と、元に戻す（docs/adr/0065 の追記） ----
+// ---- 保存を押した直後の 1 行と、元に戻す（2026-12-30） ----
 const 言った = (t) => t.evaluate(() => {
   const d = document.getElementById("did"), 口 = d.querySelector(".did__go"), s = document.getElementById("save");
   return { 字: d.querySelector("span")?.textContent ?? "", 口: 口?.checkVisibility() ? 口.textContent : "",
@@ -6481,6 +6493,37 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
           must(BORDERS.has(v), `列挙に無い判定: ${JSON.stringify(該当[0].metadata)}`);
           must(v !== "ok", `出せていないのに ok と数えている: ${v}`);
           return `節は出ない ／ 判定は飛ぶ（${v}）`;
+        },
+      });
+      // 同じ土地で、足元のほかの 8 枚を読めないとき。境目が在るかどうかは分からないので、
+      //   「見えない」（読んだ範囲に無い）には数えない。
+      CASES.push({
+        name: "まわりのタイルを読めなかったときは、「見えない」でなく「読めなかった」と数える",
+        path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+        async setup(page) {
+          送った2.length = 0;
+          await 計測を捕まえる(page, 送った2);
+          const c = 一色("氾濫平野・海岸平野"), 足元 = new Set();
+          await page.route("**/experimental_landformclassification1/**", (route) => {
+            // はじめに頼まれるのが足元のタイル（点の判定）。ほかは 500 を返す。
+            const u = route.request().url();
+            if (!足元.size) 足元.add(u);
+            return 足元.has(u) ? route.fulfill({ status: 200, contentType: "application/json",
+              body: JSON.stringify({ type: "FeatureCollection", features: [{
+                type: "Feature", properties: { code: c },
+                geometry: { type: "Polygon", coordinates: [[[139.6, 35.9], [139.9, 35.9], [139.9, 36.1], [139.6, 36.1], [139.6, 35.9]]] } }] }) })
+              : route.fulfill({ status: 500, body: "" });
+          });
+        },
+        async check(page) {
+          for (let i = 0; i < 50 && !送った2.some((b) => b?.event_type === "border_judged"); i++) await page.waitForTimeout(200);
+          const r = await page.evaluate(() => ({ 隠れ: !!document.getElementById("borderSec")?.hidden,
+            区分: (document.getElementById("term")?.textContent ?? "").trim() }));
+          must(r.区分.includes("氾濫平野・海岸平野"), `足元の区分が読めていない: 「${r.区分}」`);
+          must(r.隠れ, "読めていないのに、節が出ている");
+          const v = 送った2.filter((b) => b?.event_type === "border_judged").map((b) => b.metadata?.border);
+          must(v.join() === "読めなかった", `数えた判定: ${v.join() || "なし"}`);
+          return `足元は読めた（${r.区分}）／ 判定は ${v[0]}`;
         },
       });
     }
