@@ -19,7 +19,7 @@
 
 ## 2. 文書 — MIT（コードと同じ）
 
-`README.md` / `CLAUDE.md` / `docs/SPEC.md` / `docs/adr/`。
+`README.md` / `CLAUDE.md` / `docs/SPEC.md`。
 
 ⚠ **ただし、引用している他者の記述は別**（下の 4 を見ること）。
 とくに `docs/SPEC.md` と画面に出る「成因」「災害リスク」の文は、
@@ -38,7 +38,7 @@
 ⚠ **2026-10-10 に、⚠ 実在する画像へ追随させた。**
 ⚠ **`icon-192.png` / `icon-512.png` / `icon-maskable.png` / `ogp-peel.png` は
 2026-09-01 の v0.1.0 取り込みで落ち、⚠ 代わりに `apple-touch-icon.png` が入っている**
-（hidetzu/konjaku#438。`docs/adr/0080`）。⚠ **対象を狭めたのではなく、⚠ 画像が入れ替わった。**
+（hidetzu/konjaku#438）。⚠ **対象を狭めたのではなく、⚠ 画像が入れ替わった。**
 
 これらの**画像そのものの転載・改変・fork での利用**を含めて、条件は
 [`TRADEMARKS.md`](TRADEMARKS.md) に書いてある。
@@ -61,7 +61,7 @@ Noto Sans CJK JP のライセンス全文は
 
 ⚠ **MapLibre GL JS は、いまは同梱していない**（2026-10-10 に表から外した）。
 ⚠ **β 版 `/peel` が使っていたもので、⚠ 2026-09-01 の v0.1.0 取り込みで
-`public/vendor/` ごと落ちた**（hidetzu/konjaku#438。`docs/adr/0080`）。
+`public/vendor/` ごと落ちた**（hidetzu/konjaku#438）。
 ⚠ **いまの地図はタイルを並べて自前で組んでいる**（`public/top.js`）。
 ⚠ **条文は `THIRD_PARTY_NOTICES.md` に残してある**（⚠ また同梱するときに要る）。
 
@@ -99,7 +99,7 @@ Noto Sans CJK JP のライセンス全文は
 
 ### ⚠ 取り込むのは、商用利用できるデータだけ
 
-⚠ **2026-08-22 の Owner 判断**（[ADR 0032](docs/adr/0032-取り込むのは商用利用できるデータだけ.md)）。
+⚠ **2026-08-22 の Owner 判断**（[ADR 0032](https://github.com/hidetzu/konjaku/blob/3d03bec4845ae5a3235ad62d43a9bb6ce47b4c30/docs/adr/0032-取り込むのは商用利用できるデータだけ.md)）。
 
 ⚠ **理由は「いつか稼ぐかもしれないから」ではない。**⚠ **いまの形と噛み合わないから。**
 

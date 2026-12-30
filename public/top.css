@@ -1,4 +1,4 @@
-/* 今昔 v0.1.0 のスタイル。理由と決めごとは public-next/README.md に書いてある。 */
+/* 今昔 v0.1.0 のスタイル。 */
 
 /* 色も、--tap も、余白の段も theme.css にしかない（決めごと）。
    ここに書き戻さない。2 か所に持つと、片方だけ直る。
@@ -26,6 +26,11 @@ body{
   touch-action:pinch-zoom; -webkit-user-select:none; user-select:none;
 }
 #map canvas{display:block}
+/* タイルの絵の層（下地と空中写真）。押しは受けない。絵が受けると、マウスで引いたときに
+   ブラウザが画像のドラッグとして取り上げ、地図が途中で止まる。 */
+.layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.layer[hidden]{display:none}
+.layer img{position:absolute;width:256px;height:256px}
 
 /* ---- 上の帯 ---- */
 /* 名乗りのぶん下げる。safe-area は名乗りが持つので、ここでは足さない。

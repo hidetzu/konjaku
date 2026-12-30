@@ -161,6 +161,20 @@ head("2. デプロイ設定");
 //       （⚠ 出たかどうかは `scripts/check-deploy.mjs` が別の道で見る）。
 //   ⚠ **オフラインを持つと決めたら、⚠ そのとき改めて版の検査を置く。**
 
+// ⚠ **Action を上げるとき**（Dependabot の PR。`.github/dependabot.yml`・週次・まとめて 1 PR）。
+//   ⚠ **緑だからといって、そのまま入れない。**次を見る。
+//     SHA が、コメントのタグを実際に指しているか   ⚠ **ここだけは、この検査も CI も見ていない**
+//     リリースノート（メジャーが上がるとき）        既定値の変更は、検査を通り抜けることがある
+//     `--links-new` が「origin/main と比べた」と言っているか
+//                                                  checkout の既定が変わると、比べる相手を見失う（一度落ちた）
+//     実描画が通っているか                          静的検査は DOM の壊れを見つけられない
+//
+//   SHA の照合（⚠ annotated tag は一段たどる。1 行目が返すのは、タグ自身の SHA のことがある）:
+//     gh api repos/actions/checkout/git/ref/tags/<タグ> -q '.object.sha + " " + .object.type'
+//     gh api repos/actions/checkout/git/tags/<上の SHA> -q .object.sha      type が "tag" のときだけ
+//
+//   ⚠ **Playwright は Dependabot では上がらない。**⚠ `check.yml` の `PLAYWRIGHT_VERSION` を手で上げ、
+//     CONTRIBUTING.md の版も揃える（下で突き合わせている）。
 head("8. CI の固定");
 {
   const wf = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8").catch(() => "");
@@ -589,9 +603,11 @@ head("8. CI の固定");
   //   ⚠ わざと 1 件落としてみたら、⚠ **この検査は緑のままだった。**
   // ⚠ **だから、⚠ ケースの一覧そのものと突き合わせる**（⚠ 走者を通さない道）。
   //   ⚠ **掟 §3 は「2 つ持つなら機械で突き合わせろ」。**⚠ これがその突き合わせ。
-  const { CASES: NEXT } = await import(pathToFileURL(join(ROOT, "test/render/next.mjs")).href);
-  const { CASES: WALK } = await import(pathToFileURL(join(ROOT, "test/render/walk.mjs")).href);
-  const declared = NEXT.length + WALK.length;
+  //   ケースを持つファイルは、実際に歩いて集める（一覧を書き写すと、足したときに数え漏らす）。
+  const { readdirSync: rdC } = await import("node:fs");
+  let declared = 0;
+  for (const f of rdC(join(ROOT, "test/render")).filter((x) => x.endsWith(".mjs")))
+    declared += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
   if (seen !== declared) {
     bad3.push(`走者が回すのは ${seen} 件だが、⚠ 書いてあるのは ${declared} 件`);
   }

@@ -13,7 +13,7 @@
 //     このブランチで足した URL ⚠ 新しく足したものだけを見る（⚠ 既存の腐りで止めない）
 //     `npm run X` の実在       ⚠ **押しても何も起きない導線を置かない**（ADR 0026）
 //     文書どうしのリンク       ⚠ 同上
-//     ADR の実在              ⚠ 同上
+//     コードから指す文書の実在 ⚠ 同上
 //     Issue 番号              ⚠ **裸の番号を書かない**（⚠ 移行後は別のものを指す）
 //     manifest の行き先        ⚠ ホーム画面のショートカットが 404 にならないこと
 //
@@ -23,7 +23,7 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, dirname, extname, basename } from "node:path";
 import { ROOT, PUB, SITE, ok, bad, warn, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, HTML_COMMENT, dropComment, walkFiles } from "./lib.mjs";
@@ -177,7 +177,7 @@ head("6. 外部リンク");
   //     （⚠ 実測 2026-08-26: ⚠ 61 → 128 ファイル ／ 58 ファイル 141 本 → 122 ファイル 304 本）。
   //   ⚠ **無い場所を渡されても落とさない**のも、⚠ 向こうが持っている。
   const files = [...walkFiles("docs"), ...walkFiles(".github"), ...walkFiles(".claude"),
-    "README.md", "CLAUDE.md"]
+    ...readdirSync(ROOT).filter((f) => f.endsWith(".md"))]
     .filter((f) => /\.(md|yml|yaml)$/.test(f));
   const miss = [];
   for (const f of files) {
@@ -223,58 +223,50 @@ head("6. 外部リンク");
       : ok(`文書どうしのリンクは全部生きている（${mds.length} ファイル / ${links} 本）`);
   }
 
-  // ⚠ **コード中のコメントから ADR を指しているものも見る。**
-  //   上の検査は .md のマークダウンリンクしか見ないので、
-  //   コメントに素のパスで書いた `docs/adr/00xx-….md` は素通りする。
-  //   ⚠ ADR の名前を変えたら黙って壊れる。コメントから ADR を指すなら、
-  //     その参照が生きていることまで追跡する。
-  //
-  // ⚠ **見る先を書き並べない**（2026-08-25）。⚠ **手書きの一覧は、⚠ 必ず古くなる。**
-  //   ⚠ **実測（2026-08-25・`main` = `a8ef58d`）**: ⚠ **一覧は 27 件を見ていたが、
-  //   ⚠ ADR を指しているコードのうち 2 件が漏れていた**
-  //   （`.claude/hooks/telemetry.mjs` ／ `.claude/tools/telemetry-eval.mjs`）。
-  //   ⚠ **落ちない。**⚠ **見ないだけなので、⚠ 誰も気づけない。**
-  //   ⚠ **コメントは「運用は `scripts/` も見る」と言っていたが、⚠ 一覧に `scripts/` は 1 本も無かった。**
-  //
-  // ⚠ **`git ls-files` から引く。**⚠ **足したファイルが、⚠ その日から対象になる。**
-  //   ⚠ **`.md` は外す**（⚠ **上のマークダウンリンクの検査が見ている**。⚠ 二重に数えない）。
-  //   ⚠ **中身を読めないもの（バイナリ）は飛ばす。**
+  // **コードの中から `docs/` の文書を指しているものも見る。**
+  //   上の検査は .md のリンクしか見ないので、コメントに素で書いた文書の名は素通りする。
+  //   文書を外したり、名前を変えたりすると、黙って壊れる。
+  //   見る先は `git ls-files` から引く（手書きの一覧は、必ず漏れる）。中身を読めないもの（バイナリ）は飛ばす。
+  // 昔の決めの番号（`docs/adr/0092` の形。`.md` が付かない）は見ない。読み方は CONTRIBUTING.md に在る。
   {
-    const { existsSync: ex3 } = await import("node:fs");
-    const { execFileSync: exA } = await import("node:child_process");
     let tracked = [];
     try {
-      tracked = exA("git", ["ls-files"], { encoding: "utf8", cwd: ROOT }).split("\n").filter(Boolean);
-    } catch { bad("git ls-files が使えない（ADR 参照の検査が何も見ていない）"); }
-    const cands = [];
+      tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", cwd: ROOT }).split("\0").filter(Boolean);
+    } catch { bad("git ls-files が使えない（文書の参照の検査が何も見ていない）"); }
+    // 外した文書を、まだ指している所。直せるときに直し、直したらここも落とす。
+    const 外した = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
+    const 残り = new Map([
+      ["public/land.js", "画面の組み直しと重なるので、そのあとで直す"],
+      ["public/privacy.html", "同上"],
+      ["public/saved-page.js", "同上"],
+      ["public/verify.js", "同上"],
+      ["public/words.js", "同上"],
+      ["test/render/next.mjs", "同上"],
+    ]);
+    const 存在しない例 = /^docs\/x\//;   // 検査が自分に食わせる作り物の名前
+    const dead = [], 使った = new Set();
+    let refs = 0, from = 0, 見た = 0;
     for (const f of tracked) {
       if (f.endsWith(".md")) continue;
       let buf; try { buf = await readFile(join(ROOT, f)); } catch { continue; }
-      if (buf.includes(0)) continue;                    // ⚠ バイナリは読まない
-      cands.push([f, buf.toString("utf8")]);
-    }
-    const dead = [];
-    let refs = 0, from = 0;
-    for (const [f, t] of cands) {
+      if (buf.includes(0)) continue;                    // バイナリは読まない
+      見た++;
       let hit = 0;
-      for (const m of (t ?? "").matchAll(/docs\/adr\/[0-9]{4}-[^\s)）」`'"]+\.md/g)) {
+      for (const [名] of buf.toString("utf8").matchAll(/docs\/[^\s)）」`'"、。・]+\.md/g)) {
         refs++; hit++;
-        if (!ex3(join(ROOT, m[0]))) dead.push(`${f} → ${m[0]}`);
+        if (外した.includes(名) && 残り.has(f)) { 使った.add(f); continue; }
+        if (存在しない例.test(名) || existsSync(join(ROOT, 名))) continue;
+        dead.push(`${f} → ${名}`);
       }
       if (hit) from++;
     }
-    // ⚠ **0 件で緑にしない。** ADR 参照が全部消えても通ってしまう
-    //   （前の版はそうなっていた。レビューで指摘された）。
-    // ⚠ **0 件のときは、⚠ 緑の行を出さない**（2026-08-25）。
-    //   ⚠ **前は「✗ 1 つも無い」と「✓ 全部実在する（0 箇所）」が同時に出ていた。**
-    //   ⚠ **0 件で「全部実在する」は、⚠ 測っていないことを緑で言っている**（`CLAUDE.md` §1）。
-    if (!refs) bad("コードから ADR を指している箇所が1つも無い（この検査が何も見ていない）");
-    else if (dead.length)
-      bad(`コードから指している ADR が実在しない: ${dead.join("、")}`
-        + `（⚠ ADR の名前を変えたら、⚠ 指している側も直す）`);
-    else
-      ok(`コードから指している ADR は全部実在する（${refs} 箇所 / ${from} ファイル。`
-        + `⚠ git が追跡する ${cands.length} ファイルを走査。⚠ .md は上の検査が見る）`);
+    const 余り = [...残り.keys()].filter((k) => !使った.has(k));
+    // 0 件のときは、緑の行を出さない（測っていないことを緑で言わない）。
+    if (!refs) bad("コードから docs/ の文書を指している所が 1 つも無い（この検査が何も見ていない）");
+    else if (dead.length) bad(`コードが、無い文書を指している: ${dead.join("、")}`);
+    else if (余り.length) bad(`もう直っている所が、直し残しの一覧に在る: ${余り.join("、")}`);
+    else ok(`コードから指している docs/ の文書は実在する（${refs} 箇所 / ${from} ファイル。${見た} ファイルを走査。`
+      + `直し残し ${残り.size} ファイルは、理由つきで一覧に在る）`);
   }
 
   // ⚠ **このリポジトリの Issue 番号を、コードや文書に埋めない。**

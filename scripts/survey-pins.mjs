@@ -79,7 +79,7 @@ const lore = async (lat, lon) => {
 };
 
 const 行 = [];
-console.log("⚠ 実測 2026-08-29 ／ `docs/adr/0052` の候補定義\n");
+console.log("⚠ 実測 2026-08-29 ／ 地図の印の候補（結論は docs/SPEC.md「言わないと決めているもの」）\n");
 console.log("場所            300m        500m       1000m      伝承碑 1/2/5km");
 console.log("                （全部→条件3→＋条件4）");
 for (const [name, lat, lon] of 場所.slice(FROM, TO)) {

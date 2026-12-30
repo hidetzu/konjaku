@@ -502,18 +502,16 @@
     const z = 境目のZ, t = 生タイル(lon, lat, z);
     const cx = Math.floor(t.x), cy = Math.floor(t.y);
     const features = [];
-    let 読めた = 0, 落ちた = false;
+    // 9 枚を 3 つに分けて数える。404 は「そこにタイルが無い」で、読めなかったのとは違う。
+    let 読めた = 0, 無かった = 0, 読めない = 0;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const url = `${LFC}/${LFC_NAT}/${z}/${cx + dx}/${cy + dy}.geojson`;
       const res = await geojson(url);
       if (res.state === OK) { 読めた++; features.push(...(res.json?.features ?? [])); }
-      else if (res.state === UNREACHABLE) 落ちた = true;
-      // ABSENT（404）は「そこにタイルが無い」。読めたことにも、落ちたことにもしない
+      else if (res.state === ABSENT) 無かった++;
+      else 読めない++;
     }
-    // 1 枚も読めず、しかも落ちたなら、こちらは何も言えない
-    if (!読めた && 落ちた)
-      return { ...base, ok: false, state: UNREACHABLE, value: null,
-        note: "この土地の区分を、いま読み込めませんでした" };
+    const 枚数 = { tiles: 読めた, absent: 無かった, unread: 読めない };
 
     // 見えている範囲＝点から 3×3 の外周までの最短。ここを超えたら「読んでいない」
     const タイルm = B.タイル幅m(lat, z);
@@ -528,14 +526,19 @@
     try { tbl = await table(); } catch { /* 対照表が無くても、距離と方角は言える */ }
 
     const r = B.境目(features, lon, lat, { 見えている範囲m, 名前: tbl?.codes ?? null });
+    // 境目が見つからなくても、読めなかったタイルに在りうる。1 枚でも在れば「無い」と言わない。
+    //   見つかったときは、そのまま返す（在ることは本当）。もっと近いものが在りうることは unread で分かる。
+    if (r.state !== "ok" && 読めない)
+      return { ...base, ok: false, state: UNREACHABLE, value: null,
+        note: "この土地の区分を、いま読み込めませんでした", evidence: { zoom: z, ...枚数 } };
     if (r.state !== "ok")
       return { ...base, ok: false, state: ABSENT, value: null, why: r.state,
-        evidence: { zoom: z, tiles: 読めた } };
+        evidence: { zoom: z, ...枚数 } };
     return { ...base, ok: true, state: OK,
       value: tbl?.codes?.[r.toCode] ?? null,
       from: tbl?.codes?.[r.code] ?? null,
       m: r.m, deg: r.deg, 方角: r.方角, 点: r.点,
-      evidence: { zoom: z, tiles: 読めた, code: r.code, toCode: r.toCode } };
+      evidence: { zoom: z, ...枚数, code: r.code, toCode: r.toCode } };
   }
 
   async function landform(lon, lat) {
@@ -547,17 +550,19 @@
       note: "地形分類の対照表を読み込めませんでした" }; }
 
     // 詳細版（z16）→ 無ければ広域版（z13）。粗くなったことは fine で持ち回る
-    let hit = null, fine = true;
+    //   hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
+    let hit = null, fine = true, hasMap = false;
     for (const z of [LFC_FINE, LFC_COARSE]) {
       const r = await codeAt(LFC_NAT, lon, lat, z);
       if (r.state === UNREACHABLE)
         return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
           note: "地形分類を、いま読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
+      if (r.state === OK) hasMap = true;
       if (r.state === OK && r.code && tbl.codes[r.code]) { hit = { ...r, z }; break; }
       fine = false;
     }
     if (!hit)
-      return { ...base, ok: false, state: ABSENT, value: null,
+      return { ...base, ok: false, state: ABSENT, value: null, hasMap,
         note: "この地点には地形分類のデータが無い" };
 
     const name = tbl.codes[hit.code];

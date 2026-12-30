@@ -33,7 +33,8 @@
     ⚠ **`.claude/roles.conf` の `MERGE_AUTHORITY` は `owner` のまま**（⚠ 既定）。
     ⚠ **`pr-merge.sh` は、いまの head への reviewer の `merge-ok` と、head と一致する `--owner-approved <sha>` の
     両方が無いと止まる。**⚠ **CI が 1 つも走っていないときも止まる**
-    ⚠ **`dispatcher` に変えるのは Owner 判断**で、⚠ 別の変更に混ぜない（`docs/adr/` に残す）
+    ⚠ **`dispatcher` に変えるのは Owner 判断**で、⚠ 別の変更に混ぜない。
+    ⚠ **変えたら、変えた日と理由を `MERGE_AUTHORITY=dispatcher（YYYY-MM-DD。理由）` の形で、ここに残す**（⚠ 検査が見る）
 - `git add -A` で他の作業を巻き込まない。**変更を出した理由ごとにコミットを分ける**
   （過去に、別セッションの文書をバグ修正のコミットに巻き込んでいる）
 - `main` に直接コミットしない。ブランチを切る
