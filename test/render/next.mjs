@@ -513,6 +513,36 @@ CASES.push(
   },
 
   {
+    // 記録の資料は、場所によらず 1 回だけ読む。届く前に、記録の無い場所へ移ると、前の場所の分を書いたあと、消す人が居ない。
+    name: "地域の記録が遅れて届いても、もう居ない前の場所の記録を出さない",
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
+    async setup(page) { page.heldRoutes = []; await page.route("**/data/area-record.json", (r) => void page.heldRoutes.push(r)); },
+    async check(page) {
+      const areaRow = () => page.evaluate(() => ({ shown: !document.getElementById("area").closest(".why__row").hidden, text: document.getElementById("area").textContent.trim() }));
+      const moveTo = async (ll) => {
+        const [latitude, longitude] = ll.replace("ll=", "").split(",").map(Number);
+        await page.evaluate((coords) => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok({ coords }) } }), { latitude, longitude });
+        await page.click("#here"); await 答えが追いつく(page); await waitAnswer(page);
+      };
+      await waitAnswer(page);
+      for (let i = 0; i < 100 && !page.heldRoutes.length; i++) await page.waitForTimeout(50);
+      must(page.heldRoutes.length === 1, `記録の資料を止められていない（この検査が何も見ていない）: ${page.heldRoutes.length} 本`);
+      await moveTo(KASUKABE);
+      must(!(await areaRow()).shown, "資料が届く前に、記録の行が出ている");
+      await page.heldRoutes[0].continue();
+      await 待つ(page, () => performance.getEntriesByType("resource").some((e) => /area-record/.test(e.name) && e.responseEnd > 0), "記録の資料が届く");
+      await page.waitForTimeout(300);
+      const late = await areaRow();
+      must(!late.shown, `前の場所の記録が、いまの場所に出ている: ${late.text}`);
+      // 届いた資料で、元の場所なら出る
+      await moveTo(TOYOSU);
+      await 待つ(page, () => !document.getElementById("area").closest(".why__row").hidden, "元の場所の記録");
+      must(page.heldRoutes.length === 1, `記録の資料を読み直している: ${page.heldRoutes.length} 本`);
+      return `戻ると「${(await areaRow()).text.slice(0, 20)}…」`;
+    },
+  },
+
+  {
     // 出典には、いつ読んだものかを添える。読み物の年表と同じ字（RECORD_NOTE の出典）。
     name: "地図の周辺の記録の出典に、読んだ日があり、いちばん狭い PC の板でもはみ出さない",
     path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 700, height: 800 },
@@ -3446,7 +3476,7 @@ CASES.push({
 CASES.push({
   // 板が画面より長いと、下のほうのボタンを押したとき、見出しの下の知らせは画面の外に在る。
   name: "板を下へ動かしてから押しても、見出しの下の知らせが見え、知らせが無いときは板が動かない（320px・字 200%）",
-  path: "/saved", origin: NEXT_BASE, viewport: { width: 320, height: 568 },
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 320, height: 480 },
   async setup(page) {
     await 合言葉の口(page);
     page.isFailing = true;
@@ -3463,16 +3493,21 @@ CASES.push({
     const isNoticeInside = () => page.evaluate(() => { const a = document.getElementById("codeNote").getBoundingClientRect(), b = document.getElementById("code").getBoundingClientRect(); return a.height > 0 && a.top >= Math.max(0, b.top) && a.bottom <= innerHeight; });
     const noticeIs = (key) => page.waitForFunction((key) => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE[key], key, { timeout: 15000 })
       .catch(async () => { throw new Error(`知らせが「${key}」でない: ${await page.locator("#codeNote").textContent()}`); });
-    const isAtBottom = () => page.evaluate(() => { const board = document.getElementById("code"); return board.scrollTop > 100 && board.scrollTop + board.clientHeight >= board.scrollHeight - 1; });
+    // 板が下へ動ける長さは、字の種類で 40px ほど変わる。長さの数でなく、いちばん下へ動かすと知らせの所が板の外へ出ることを確かめる
+    const mustBeLong = async (px) => { const noticeTop = await page.evaluate(() => document.getElementById("codeNote").offsetTop);
+      must(px > noticeTop + 20, `板をいちばん下（${px}px）へ動かしても、知らせの所（${noticeTop}px）が隠れない（この検査が何も見ていない）`); };
+    const boardRange = () => page.evaluate(() => { const board = document.getElementById("code"); return board.scrollHeight - board.clientHeight; });
     // 前の知らせを消すだけのとき（多すぎたあと、減ってリンクが送れた）は、板を動かさない
     await putPlaces(page, 800); await リンクの道を開く(page);
     await pressFromBottom("handOut"); await noticeIs("tooManyForLink");
     await putPlaces(page, 3); await pressFromBottom("handOut");
     await 待つ(page, () => sentLinks.length === 1 && !document.getElementById("codeNote").textContent, "減らしたあとのリンク");
-    must(await isAtBottom(), `知らせを消しただけで、板が動いた: ${await boardTop()}`);
+    const range = await boardRange(), top = await boardTop();
+    await mustBeLong(range);
+    must(top >= range - 1, `知らせを消しただけで、板が動いた: いちばん下は ${range}px、いまは ${top}px`);
     // 前の知らせも無いとき
     const bottom = await pressFromBottom("handOut");
-    must(bottom > 100, `板が、下へ動くほど長くない（この検査が何も見ていない）: ${bottom}`);
+    await mustBeLong(bottom);
     await 待つ(page, () => sentLinks.length === 2, "送ったリンク");
     must(await boardTop() === bottom, `知らせが無いのに、板が動いた: ${bottom} → ${await boardTop()}`);
     // 合言葉を出せなかった
@@ -8271,10 +8306,15 @@ for (const [名, viewport] of [
   });
 
   // 「ここ」の印とほぼ同じ所に輪を重ねると、「ここ」の印がずれて見える（2026-12-30。Owner が実機で気づいた）。
-  for (const [名, viewport] of [["320", { width: 320, height: 640 }], ["広い幅", PC]]) CASES.push({
-    name: `境目が近くても、輪は「ここ」の印にも札にも重ならず、検索欄と出典にも掛からない（${名}）`,
-    path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
-    async setup(page) { await 面を返す3(page, 139.7523 + 0.00004); },   // 約 3.6m 東（1.9px）
+  //   字を大きくした 320px では、「ここ」のすぐ上が検索欄、すぐ右下が出典。そこを避けないと、北と南東の輪が裏に隠れる。
+  const NARROW = { width: 320, height: 640 }, fakeEdge = async (page, eastDeg, northDeg, direction) => { await 文字を大きく(page);
+    await page.addInitScript(([lon, lat, direction]) => addEventListener("DOMContentLoaded", () => {
+      Konjaku.border = async () => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m: 20, 方角: direction, 点: [lon, lat], evidence: { tiles: 9, absent: 0, unread: 0 } }); }), [139.7523 + eastDeg, 35.9756 + northDeg, direction]); };
+  const edgeJustEast = (page) => 面を返す3(page, 139.7523 + 0.00004);   // 約 3.6m（1.9px）
+  for (const [label, viewport, setup, edgeText] of [["320", NARROW, edgeJustEast, /すぐそば/], ["広い幅", PC, edgeJustEast, /すぐそば/],
+    ["320・字を大きく・北", NARROW, (page) => fakeEdge(page, 0, 0.00009, 0), /^北へ 20m/], ["320・字を大きく・南東", NARROW, (page) => fakeEdge(page, 0.00016, -0.00012, 3), /^南東へ 20m/]]) CASES.push({
+    name: `境目が近くても、輪は「ここ」の印にも札にも重ならず、検索欄と出典にも掛からない（${label}）`,
+    path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport, setup,
     async check(page) {
       await waitAnswer(page); if (viewport !== PC) await ひらく(page);
       await 待つ(page, () => document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "境目の輪");
@@ -8284,7 +8324,7 @@ for (const [名, viewport] of [
           遠さ: Math.hypot(d.x + d.width / 2 - 箱(document.querySelector(".me")).x - 箱(document.querySelector(".me")).width / 2, d.y + d.height / 2 - 箱(document.querySelector(".me")).y - 箱(document.querySelector(".me")).height / 2),
           重: [".me", ".me-label", "#bar", "#attrib", "#card"].filter((s) => { const k = 箱(document.querySelector(s)); return k.width && d.left < k.right && k.left < d.right && d.top < k.bottom && k.top < d.bottom; }) };
       });
-      must(/すぐそば/.test(r.字), `すぐそばの境目になっていない（この検査が何も見ていない）: ${r.字}`);
+      must(edgeText.test(r.字), `思った境目になっていない（この検査が何も見ていない）: ${r.字}`);
       must(!r.重.length, `輪が ${r.重.join("・")} に重なる`);
       must(r.線, "ずらした輪から、本当の場所への線が無い");
       return `「${r.字}」・「ここ」から ${r.遠さ.toFixed()}px`;
@@ -9774,6 +9814,7 @@ for (const [名, viewport, 倍] of [["PC", PCな幅, 1], ["いちばん狭い幅
 // ---- 続けて 2 回押しても、1 回と同じ ----
 //   間隔と近さの見分けは test/unit/tap.test.mjs。ここは、地図が 1 回だけ動き、1 回だけ調べること。
 //   1 回目で動いてきた「近く」の番号を押さないことは near-mode.mjs。
+//   狭い幅では、1 回目で板が上がる。2 回目が、地図に当たる所（別の場所へ行く）と、板を開くボタンに当たる所の、両方で見る。
 //   場所の無い URL から始める。場所つきで開くと、狭い幅では初めから板が出ている
 for (const viewport of [SP, PC]) for (const 指 of viewport === SP ? [true, false] : [false]) CASES.push({
   name: `地図を続けて 2 回押しても、1 回と同じ所へ行き、調べるのも 1 回（幅 ${viewport.width}・${指 ? "指" : "マウス"}）`,
@@ -9786,10 +9827,10 @@ for (const viewport of [SP, PC]) for (const 指 of viewport === SP ? [true, fals
     // 「ここ」のななめ下。指は近くのボタンに吸われるので、上下左右も空いている所
     const 空き = (dx, dy, 端 = 24) => page.evaluate(([dx, dy, 端]) => { const p = document.querySelector(".me").getBoundingClientRect(), m = document.getElementById("map").getBoundingClientRect();
       const x = p.x + p.width / 2 + dx, 地 = (x, y) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button,details,a"); };
-      for (let y = Math.min(m.bottom, p.y + dy); y > p.y + 40; y -= 5) if ([[0, 0], [端, 0], [-端, 0], [0, 端], [0, -端]].every(([a, b]) => 地(x + a, y + b))) return { x, y };
+      for (let y = Math.max(m.top, Math.min(m.bottom, p.y + dy)), side = Math.sign(dy); (y - p.y) * side > 40; y -= 5 * side) if ([[0, 0], [端, 0], [-端, 0], [0, 端], [0, -端]].every(([a, b]) => 地(x + a, y + b))) return { x, y };
       return null; }, [dx, dy, 端]);
-    const 点 = viewport === PC ? await 空き(-60, 120) : await 空き(-120, 260);
-    must(点, "地図の下のほうに、押せる所が無い（この検査が何も見ていない）");
+    const 点 = viewport === PC ? await 空き(-60, 120) : await 空き(-120, -260);
+    must(点, "地図に、押せる所が無い（この検査が何も見ていない）");
     const 押す = (x, y) => (指 ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
     const 落ち着く = async (n, 何) => { await 答えが追いつく(page); await waitAnswer(page);
       for (const 終 = Date.now() + 10000; page.調べた < n && Date.now() < 終;) await page.waitForTimeout(50);
@@ -9797,11 +9838,29 @@ for (const viewport of [SP, PC]) for (const 指 of viewport === SP ? [true, fals
     await 落ち着く(1, "開いた");
     const 開き直す = async () => { await page.evaluate(() => sessionStorage.clear()); page.調べた = 0; await page.goto(`${NEXT_BASE}/`); await waitAnswer(page); await 落ち着く(1, "開き直した"); };
     await 押す(点.x, 点.y); const 一回 = await 落ち着く(2, "1 回押した");
+    // 2 回目が当たるもの。地図でなければ、見分けが無くても何も起きず、この検査は何も見ない
+    const isMapAt = (x, y) => page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button,details,a"); }, [x, y]);
+    const sheetLevel = () => page.evaluate(() => document.getElementById("app").dataset.tall);
+    must(await isMapAt(点.x + 4, 点.y + 3), "2 回目が、地図に当たらない（この検査が何も見ていない）");
+    const levelAfterOne = await sheetLevel(), button = await page.evaluate(() => { const r = document.getElementById("tall").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     // 元の所へ戻し、同じ所を続けて 2 回。どちらも同じ所に着く
     await 開き直す();
     await 押す(点.x, 点.y); await 押す(点.x + 4, 点.y + 3);
     const 二回 = await 落ち着く(2, "続けて 2 回押した");
     must(二回 === 一回, `続けて 2 回押すと、1 回と違う所へ行く: ${一回} → ${二回}`);
+    if (viewport !== PC) {
+      await 開き直す();
+      const { x, y } = button;
+      must(await isMapAt(x, y), "板が上がる前の、ボタンの所が、地図でない（この検査が何も見ていない）");
+      // ボタンが指の下へ来るのを待って、続けて押す。間が空いて「続けて」でなくなったら、この検査は何も見ない
+      await page.evaluate(() => { window.presses = []; addEventListener("pointerdown", (e) => presses.push({ t: e.timeStamp, onButton: !!e.target.closest("#tall") }), true); });
+      await 押す(x, y); await page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest("#tall"), [x, y], { timeout: 3000 }).catch(() => {}); await 押す(x, y);
+      const [first, second] = await page.evaluate(() => presses);
+      must(second.onButton && second.t - first.t < 500, `2 回目が、続けてボタンに当たっていない（この検査が何も見ていない）: ${Math.round(second.t - first.t)}ms`);
+      await 落ち着く(2, "上がってくるボタンの所を続けて 2 回押した");
+      const level = await sheetLevel();
+      must(level === levelAfterOne, `続けて 2 回押したら、2 回目で板が開いた: ${levelAfterOne} → ${level}`);
+    }
     // 離れた所は、ふつうに受ける
     const b = await 空き(100, 80); must(b, "離れた所に、押せる所が無い（この検査が何も見ていない）");
     await 押す(b.x, b.y); must(await 落ち着く(3, "離れた所を押した") !== 二回, "離れた所を押しても、動かない");
