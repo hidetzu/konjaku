@@ -224,14 +224,14 @@ for (const [名, width, height, 字] of [["1280", 1280, 800, 1], ["700", 700, 90
         絵: 枠.length,
         悪い: 枠.filter((w) => {
           w.scrollIntoView({ block: "center", behavior: "instant" });
-          const c = w.querySelector(".frame__cite"); if (!c) return true;
+          const c = w.querySelector(".frame__citeText"), link = c?.closest('a[href="https://maps.gsi.go.jp/development/ichiran.html"]'); if (!link) return true;
           const a = w.getBoundingClientRect(), b = c.getBoundingClientRect();
           const 上 = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-          return !/国土地理院/.test(c.textContent) || 上 !== c || b.width < 1
+          return !/国土地理院/.test(c.textContent) || !link.contains(上) || b.width < 1
             || a.right - b.right > 3 || a.bottom - b.bottom > 3 || b.left < a.left || c.scrollWidth > c.clientWidth + 1;
         }).length,
         あふれ: document.documentElement.scrollWidth - innerWidth,
-        小さい: [...document.querySelectorAll("#list a, #list button, #reader .back, #reader .photo__era, #reader summary")]
+        小さい: [...document.querySelectorAll("#list a, #list button, #reader .frame__cite, #reader .back, #reader .photo__era, #reader summary")]
           .filter((e) => e.checkVisibility()).map((e) => [e.textContent.trim().slice(0, 10), e.getBoundingClientRect()])
           .filter(([, b]) => b.width < 44 || b.height < 44).map(([t]) => t),
       };

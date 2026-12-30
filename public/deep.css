@@ -150,12 +150,19 @@ body{
 /* 絵を読めなかった枠。字を窓の中に置き、地点の印は出さない（印の下に絵が無い）。 */
 .frame--unread .frame__win{display:grid; place-items:center}
 .frame--unread .frame__win::after{content:none}
-/* 絵の出典。右下に、絵の上へ重ねる。地の色を敷き、どの写真の上でも読めるようにする。 */
+/* 絵の出典。右下に、絵の上へ重ねる。地の色を敷き、どの写真の上でも読めるようにする。
+   押せるのは 44 の箱で、見えるのは字の大きさの札だけ（地図の .attrib と同じ）。箱まで塗ると、絵が隠れる。 */
 .frame__cite{
-  position:absolute; right:0; bottom:0; z-index:1; padding:0 .125rem;
-  background:var(--surface); color:var(--ink-2);
+  position:absolute; right:0; bottom:0; z-index:1;
+  display:flex; align-items:flex-end; justify-content:flex-end; min-width:var(--tap); min-height:var(--tap);
+  color:var(--action);
+}
+.frame__citeText{
+  padding:0 .125rem; background:var(--surface);
   font-size:.625rem; line-height:1.5; white-space:nowrap;
 }
+/* 枠の外は切れるので、印は内側に出す */
+.frame__cite:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
 .frame__miss{margin:0; padding:0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5; text-align:center}
 .time__note{margin:var(--gap-block) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.7}
 

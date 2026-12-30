@@ -61,6 +61,33 @@ for (const width of [390, 320])
   return r.年;
 }, { setup: (page) => page.route(/\/xyz\/seamlessphoto\//, (r) => r.abort()) });
 
+// 地理院タイルの利用の条件: 出典の字と、一覧へのリンク。絵を敷いた枠の、どれにも要る。
+for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], [320, 2, "light"], [1280, 1, "light"]])
+  足す(`どの絵の出典からも、地理院タイル一覧を新しい窓で開ける（幅 ${width}${scale > 1 ? "・字 200%" : ""}${colorScheme === "dark" ? "・暗い画面" : ""}）`, async (page) => {
+    await 出た(page);
+    const frames = await page.evaluate(() => [...document.querySelectorAll(".frame__win, .near__map")]
+      .filter((e) => e.checkVisibility() && e.querySelector("img")).map((frame) => {
+        frame.scrollIntoView({ block: "center", behavior: "instant" });
+        const link = frame.querySelector("a.frame__cite"), label = link?.querySelector(".frame__citeText");
+        if (!label) return { hasLink: false };
+        const box = frame.getBoundingClientRect(), tap = link.getBoundingClientRect(), text = label.getBoundingClientRect();
+        const isHit = (x, y) => link.contains(document.elementFromPoint(x, y));
+        return { hasLink: true, text: label.textContent, href: link.href, target: link.target, rel: link.rel,
+          isTapSize: tap.width >= 44 && tap.height >= 44,
+          isInside: text.left >= box.left && text.right <= box.right && text.bottom <= box.bottom && tap.top >= box.top,
+          isPressable: isHit(text.x + text.width / 2, text.y + text.height / 2) && isHit(tap.x + tap.width / 2, tap.y + 2),
+          color: getComputedStyle(label).color, back: getComputedStyle(label).backgroundColor };
+      }));
+    must(frames.length === (width === 1280 ? 3 : 2), `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
+    for (const f of frames) must(f.hasLink && f.text === "出典 国土地理院" && f.href === "https://maps.gsi.go.jp/development/ichiran.html"
+      && f.target === "_blank" && f.rel === "noopener" && f.isTapSize && f.isInside && f.isPressable && f.color !== f.back,
+      `出典の一覧へ行けない: ${JSON.stringify(f)}`);
+    return `${frames.length} 枚とも`;
+  }, { width, setup: async (page) => {
+    await page.emulateMedia({ colorScheme });
+    if (scale > 1) await page.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
+  } });
+
 // 年代を続けて押したとき、前の年代の返事が、いまの枠を書き替えない。枠は 1 つを使い回している。
 for (const width of [390, 1280]) for (const 返事 of ["失敗", "成功"]) {
   const 待たせる = (ms) => new Promise((ok) => setTimeout(ok, ms));

@@ -584,7 +584,9 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   }
 
   // 絵の出典。どの絵の右下にも、いつも出す（地図の画面と同じ置き場所）。
-  const 出典の札 = `<span class="frame__cite">出典 国土地理院</span>`;
+  //   その場で読み込む地理院タイルは、出典の字と、一覧へのリンクの両方が利用の条件。
+  const 出典の札 = `<a class="frame__cite" href="https://maps.gsi.go.jp/development/ichiran.html"`
+    + ` target="_blank" rel="noopener"><span class="frame__citeText">出典 国土地理院</span></a>`;
 
   // 絵を読めなかった枠の、窓の中身。
   const 読めない窓 = () => `<p class="frame__miss">${esc(KonjakuWords.UNREAD)}</p>`;
