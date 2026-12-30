@@ -3170,7 +3170,7 @@ for (const [名, 見る, opts] of [
     await L.waitForFunction(() => window.渡した.length || !document.querySelector("#listItems li"));
     const r = await 一覧(L);
     must(!(await L.evaluate(() => window.渡した.length)), "読めないのに、リンクを渡した");
-    must(/読み出せません/.test(r.空の字) && r.空 && !r.入口 && !r.板, `読めないことを言っていない: ${JSON.stringify(r)}`);
+    must(r.空の字 === "この端末に保存した場所を、読めませんでした" && r.空 && !r.入口 && !r.板, `読めないことを言っていない: ${JSON.stringify(r)}`);
     must(await 生(L) === "読めない控え", "一覧の画面が控えを書き換えた");
     // 読めるようになったら戻り、0 件の字も元どおり
     await 置く(B, [点にする("浦安")]);
@@ -3323,15 +3323,31 @@ for (const [名, 見る, opts] of [
     await 言うはず(A, { 字: "", 印: "★ 保存ずみ" }, "もう一度戻した");
     // 外せなかったら、印は保存ずみのまま
     await 書けなくする(A); await A.locator("#save").click();
-    await 言うはず(A, { 字: "", 印: "★ 保存ずみ" }, "外せない");
+    await 言うはず(A, { 字: "この端末から外せませんでした", 口: "", 印: "★ 保存ずみ" }, "外せない");
+    await 書けるようにする(A); await A.locator("#save").click();
+    await 言うはず(A, 外した字, "書けるようになって、外し直した");
     return "☆ のまま・数えない・書けるようになれば保存できる";
   }],
-  ["控えが読めないときは、保存したとも、できなかったとも言わない", async ({ 地図, 生 }) => {
-    const A = await 地図("豊洲");
+  ["控えが壊れて読めないとき、地図はそう言い、書かない。読めるようになれば消える", async ({ 地図, 開く, 生 }) => {
+    const 読めない字 = { 字: "この端末に保存した場所を、読めませんでした", 口: "" };
+    const A = await 地図("豊洲"), B = await 開く("/about");
+    const 置く = (字) => B.evaluate(([k, v]) => localStorage.setItem(k, v), [控えの鍵, 字]);
     await A.locator("#save").click();
-    await 言うはず(A, { 字: "", 口: "", 印: "☆ あとで読む" }, "読めない");
+    await 言うはず(A, { ...読めない字, 印: "☆ あとで読む" }, "開いたときから壊れている");
     must(await 生(A) === "{" && 保存の数(A) === 0, "読めない控えを書き換えたか、数えた");
-    return "何も言わず、書かない（言う字はまだ決まっていない）";
+    await 置く(三件); await 待つ(A, () => !document.getElementById("did").textContent, "読めるようになったら、1 行が消えること");
+    // 保存ずみの印が出たあとで壊れた。印は変えない（端末の中が変わっていない）
+    await 言うはず(A, { 印: "★ 保存ずみ" }, "読めるようになった");
+    await 置く("{"); await A.locator("#save").click();
+    await 言うはず(A, { ...読めない字, 印: "★ 保存ずみ" }, "外そうとしたら壊れていた");
+    // 戻すときに壊れていたら、控えは持ったまま。直れば戻せる
+    await 置く(三件); await 待つ(A, () => !document.getElementById("did").textContent, "1 行が消えること");
+    await A.locator("#save").click(); const 外した = await 生(A);
+    await 置く("{"); await A.locator("#did button").click();
+    await 言うはず(A, { ...読めない字, 口: "元に戻す", 印: "☆ あとで読む" }, "戻そうとしたら壊れていた");
+    must(await 生(A) === "{", "壊れた控えに書いた");
+    must(外した !== 三件 && 保存の数(A) === 0, "外れていないか、数えた");
+    return "足す・外す・戻すの 3 とおりで、書かずに言う";
   }, { 控え: "{" }],
   ["1 行は、場所が変わるか、ほかのタブで印が変わったら消える", async ({ 地図, 印を待つ, 押す }) => {
     const A = await 地図("豊洲"), B = await 地図("豊洲");
@@ -3387,6 +3403,90 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
     return "押す前・保存した・外したの 3 とおり";
   },
 });
+
+// ---- 壊れた控えに、どの画面からも書かない ----
+//   書かないのは、控えの全体が読めないときだけ。一部の行だけ読めないときは、読めない行を残したまま書く（下の 3 件）。
+for (const [名, 壊れ] of [["途中で切れた字", '[{"lat":35.65'], ["一覧でない", '{"a":1}'], ["中身が無い", "null"], ["空の字", ""]]) CASES.push({
+  name: `壊れた控えに、どの画面も書かず、「無い」と言わない（${名}）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く, 地図, 生 }) => {
+    const 字 = "この端末に保存した場所を、読めませんでした";
+    const そのまま = async (t, 何) => must(await 生(t) === 壊れ, `${何}が、壊れた控えを書き換えた: ${await 生(t)}`);
+    const A = await 地図("豊洲");
+    await A.locator("#save").click(); await 言うはず(A, { 字 }, "地図"); await そのまま(A, "地図");
+    let 預けた = 0;
+    const L = await 開く("/saved"); L.on("request", (q) => { if (/\/api\/handoff/.test(q.url())) 預けた++; });
+    const 見る = () => L.evaluate(() => ({ 字: document.querySelector(".list__emptyH").textContent,
+      添え: document.querySelector(".list__emptyP").checkVisibility(), 件: document.getElementById("listN").textContent,
+      渡す口: document.getElementById("crossDev").checkVisibility() || document.getElementById("code").checkVisibility() }));
+    const l = await 見る();
+    must(l.字 === 字 && !l.添え && l.件 === "" && !l.渡す口, `一覧の言い方が違う: ${JSON.stringify(l)}`);
+    // 隠れている口も、直に押して、預けも書きもしないこと
+    await L.evaluate(() => { for (const id of ["crossDev", "handOut", "handCopy"]) document.getElementById(id).click(); });
+    await L.waitForTimeout(300);
+    must(!預けた && !(await 見る()).渡す口, "読めないのに、渡す口が動いた"); await そのまま(L, "一覧");
+    const 荷 = "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url");
+    const T = await 開く("/take#" + 荷);
+    await T.locator("#recvGot").waitFor({ state: "visible" });
+    must(await T.locator("#gotTitle").textContent() === "この端末には残せませんでした"
+      && await T.locator("#gotBody").textContent() === 字, `受け取り口の理由が違う: ${await T.locator("#gotBody").textContent()}`);
+    await そのまま(T, "受け取り口");
+    const D = await 開く(`/deep?${TOYOSU}`); await waitAnswer(D); await そのまま(D, "読み物");
+    return "地図・一覧・受け取り口・読み物の 4 つとも、元の字のまま";
+  }, { 控え: 壊れ }),
+});
+CASES.push({
+  name: "一部だけ読めない控えは、読めない行を残したまま、足して外せる", path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, async ({ 開く, 地図, 押す, 読む }) => {
+    const 行 = { name: "座標の無い場所" };
+    const A = await 地図("豊洲");
+    const 残る = async (数, 何) => {
+      const 今 = await 読む(A);
+      must(今.length === 数 && 今.filter((r) => JSON.stringify(r) === JSON.stringify(行)).length === 1, `${何}: ${JSON.stringify(今)}`);
+    };
+    await 押す(A); await 残る(3, "足した"); await 押す(A); await 残る(2, "外した");
+    const L = await 開く("/saved");
+    must(await L.locator("#listItems li").count() === 1 && await L.locator("#listN").textContent() === "1 件", "戻れない行を並べたか、数えた");
+    return "一覧は 1 件・端末には 2 行";
+  }, { 控え: JSON.stringify([点にする("浦安"), { name: "座標の無い場所" }]) }),
+});
+// 読める行が 0 件になっても、書くのを止めない。止めると、最後の 1 件を外したあと、戻すことも足すこともできない。
+const 読めない行 = { name: "座標の無い場所" };
+for (const [名, 見る, 控え] of [
+  ["外す → 元に戻す → 別の場所を保存", async ({ 地図, 押す, 印を待つ, 生 }) => {
+    const A = await 地図("豊洲"), O = await 地図("豊洲"), 前 = await 生(A);
+    await 押す(A); await 言うはず(A, 外した字, "外した");
+    must(await 生(A) === JSON.stringify([読めない行]), `外したあとの控えが違う: ${await 生(A)}`);
+    await 印を待つ(O, false, "ほかのタブで外した");
+    await A.locator("#did button").click(); await 言うはず(A, { 字: "", 印: した字.印 }, "戻した");
+    must(await 生(A) === 前, `戻した控えが、外す前と違う: ${await 生(A)}`);
+    const B = await 地図("春日部"); await 押す(B); await 言うはず(B, した字, "別の場所を保存した");
+    return 点の並び(await 生(B), ["春日部", "豊洲"]);
+  }, [点にする("豊洲", { at: 2, meiji: "水面" }), 読めない行]],
+  ["外したまま、別の場所を保存", async ({ 地図, 押す, 開く, 生 }) => {
+    const A = await 地図("豊洲"); await 押す(A);
+    // 読める場所が 0 件のあいだ、一覧は「無い」と言わない
+    const L = await 開く("/saved");
+    must(await L.locator(".list__emptyH").textContent() === "この端末に保存した場所を、読めませんでした" && !await L.locator("#crossDev").isVisible(), "読めない行だけのときの、一覧の言い方が違う");
+    const B = await 地図("春日部"); await 押す(B); await 言うはず(B, した字, "別の場所を保存した");
+    await 行が(L, 1, "一覧にも並ぶ");
+    return 点の並び(await 生(B), ["春日部"]);
+  }, [点にする("豊洲"), 読めない行]],
+  ["読める場所が 0 件のまま、別の端末から受け取る", async ({ 開く, 生 }) => {
+    const T = await 開く("/take#" + "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url"));
+    await T.waitForURL(/\/saved/); await 行が(T, 1, "受け取った");
+    must(/1 件を足しました/.test(await T.locator("#listSaid").textContent()), "足したと言っていない");
+    return 点の並び(await 生(T), ["東雲"]);
+  }, [読めない行]],
+]) CASES.push({
+  name: `一部の行だけ読めない控えで、${名}（読めない行は残る）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, 見る, { 控え: JSON.stringify(控え) }),
+});
+function 点の並び(字, 要る) {
+  const 行 = JSON.parse(字), 末 = 行.pop();
+  const 在る = 行.map((r) => Object.keys(点の名).find((n) => Math.hypot(r.lat - 点の名[n][0], r.lon - 点の名[n][1]) < 0.0004));
+  must(在る.join() === 要る.join() && JSON.stringify(末) === JSON.stringify(読めない行), `控えが違う: ${字}`);
+  return `${在る.join("・")} と、読めない 1 行`;
+}
 
 // ---- 「くわしく →」1 回で、同じ場所の読み物へ ----
 for (const [幅, 高] of [[320, 640], [390, 844], [1280, 800]]) CASES.push({
@@ -4205,23 +4305,28 @@ CASES.push({
 });
 
 
-CASES.push({
+//   置けなかった理由は 3 つに分ける。書けないだけのときは、理由を言わない（設定のせいだと言わない）。
+for (const [名, 理由, 仕込む] of [
+  ["書けない", "", () => {
+    const 元 = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      if (k === "konjaku-next-saved-v1") throw new DOMException("空きが足りない（わざと）", "QuotaExceededError");
+      return 元.call(this, k, v);
+    };
+  }],
+  ["置き場が無い", "この端末では、保存した場所を覚えておけません（ブラウザの設定によります）。", () =>
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
+  ["控えが壊れている", "この端末に保存した場所を、読めませんでした", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
+]) CASES.push({
   // ⚠ **置けなかったときは、⚠ 進まない**（2026-08-30）。
   //   ⚠ **`/saved` は `localStorage` から作る。**⚠ **置けていなければ、⚠ 何も並ばない。**
   //   ⚠ **黙って空の一覧へ送ると、⚠ 「消えた」と読める**（`CLAUDE.md` §1）。
   // ⚠ **この道は、⚠ 検査を足すまで一度も通っていなかった**（⚠ わざと壊しても素通りした）。
-  name: "受け取り口は、置けなかったときに一覧へ進まない",
+  name: `受け取り口は、置けなかったときに一覧へ進まず、理由を言い分ける（${名}）`,
   path: "/take", origin: NEXT_BASE, viewport: PC,
   setup: async (page) => {
     await 合言葉の口(page);
-    // ⚠ **読むのはできるが、⚠ 書けない端末**（⚠ ブラウザの設定でそうなることがある）
-    await page.addInitScript(() => {
-      const 元 = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (k, v) {
-        if (k === "konjaku-next-saved-v1") throw new Error("置けない（わざと）");
-        return 元.call(this, k, v);
-      };
-    });
+    await page.addInitScript(仕込む);
   },
   async check(page) {
     const code = await page.evaluate(async () => {
@@ -4243,22 +4348,22 @@ CASES.push({
     const r = await page.evaluate(() => ({
       道: location.pathname,
       見出し: document.getElementById("gotTitle")?.textContent.trim() ?? "",
-      本文: document.getElementById("gotBody")?.textContent.trim() ?? "",
+      本文: document.getElementById("gotBody").textContent.trim(),
+      // 見えていて、字の無い段落（読み上げにも残る）
+      空の段落: [...document.querySelectorAll("#recv p, #recv h2")].filter((e) => e.checkVisibility() && !e.textContent.trim()).length,
       入力欄: document.getElementById("recvIn")?.checkVisibility() ?? false,
-      控え: (() => { try {
-        return JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]").length;
-      } catch { return -1; } })(),
+      控え: (() => { try { return localStorage.getItem("konjaku-next-saved-v1"); } catch { return null; } })(),
     }));
     must(!/\/saved$/.test(r.道), `置けていないのに一覧へ進んだ（${r.道}）`);
     // ⚠ **「足しました」と言わない**（⚠ 置けていない）
     must(!/足しました/.test(r.見出し), `置けていないのに足したと言っている: ${r.見出し}`);
     must(/残せませんでした/.test(r.見出し), `置けなかったと言っていない: ${r.見出し}`);
-    // ⚠ **こちらの都合を、⚠ 相手の都合のように言わない**
-    must(/ブラウザの設定/.test(r.本文), `なぜ置けないかを言っていない: ${r.本文}`);
-    // ⚠ **置けていないので、⚠ 控えは増えない**（⚠ 増えていたら、⚠ 断りのほうが嘘）
-    must(r.控え === 0, `置けていないのに控えが増えている（${r.控え} 件）`);
+    must(r.本文 === 理由, `置けない理由が違う: ${r.本文}`);
+    must(!r.空の段落, `字の無い段落が ${r.空の段落} つ残っている`);
+    // ⚠ **置けていないので、⚠ 控えは変わらない**（⚠ 変わっていたら、⚠ 断りのほうが嘘）
+    must(r.控え === (名 === "控えが壊れている" ? "{" : null), `置けていないのに控えが変わった: ${r.控え}`);
     must(!r.入力欄, "置けなかったのに、入力欄が残っている");
-    return `${r.道} に留まり「${r.見出し}」`;
+    return `${r.道} に留まり「${r.見出し}${r.本文}」`;
   },
 });
 
