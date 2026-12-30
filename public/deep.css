@@ -170,12 +170,12 @@ body{
 .ground__scope{margin:0 0 var(--gap-block); font-size:var(--text-xs); line-height:1.7; color:var(--ink-3)}
 .ground__list{margin:var(--gap-row) 0 0; padding:0; list-style:none}
 .ground__list li{
-  display:flex; justify-content:space-between; align-items:baseline;
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline;
   padding:var(--gap-sub) 0; border-bottom:1px solid var(--line); font-size:var(--text-sm);
 }
 .ground__list li:last-child{border-bottom:0}
 .ground__k{color:var(--ink-2); flex:none}
-.ground__v{font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; flex:none}
+.ground__v{font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; flex:none; margin-left:auto}
 /* 4 つの見込みを見くらべるための帯。字と字のあいだの空きに置くので、行は増えない。
    利用者役 5 名中 2 名が「高いのか低いのか、比べる相手がない」と言った。
    ⚠ 長さは確率そのもの。こちらで「危険／安全」の判定はしていない。 */
@@ -251,6 +251,7 @@ body{
 .near__line{margin:0; font-size:var(--text-sm2); line-height:1.6; color:var(--ink-2)}
 /* 断りと、読めなかったこと。畳んだ中には置かない。 */
 .near__say{margin:0 0 var(--gap-row); max-width:var(--read); font-size:var(--text-sm2); line-height:1.7; color:var(--ink-2)}
+.near__from:has(+ .fold){margin-bottom:var(--gap-block)}
 .near__say[hidden],.near__from[hidden]{display:none}
 /* この一帯の明治期。点ではなく面で数える。
    点は「ここは何だったか」、面は「まわりはどうだったか」。混ぜない。
