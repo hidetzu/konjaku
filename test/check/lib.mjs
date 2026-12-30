@@ -20,9 +20,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { readdirSync } from "node:fs";
 import { join, extname } from "node:path";
-// ⚠ **計測の置き場所は `.claude/telemetry-dir.mjs` の 1 か所**（2026-08-24 に寄せた）。
-//   ⚠ **ここで字を持ち直さない。**
-import { TELEMETRY_DIR_NAME } from "../../.claude/telemetry-dir.mjs";
 
 export const ROOT = new URL("../..", import.meta.url).pathname;
 export const PUB = join(ROOT, "public");
@@ -36,7 +33,7 @@ export const SITE = "https://konjaku.hidetzu.work";
 //
 // ⚠ **飛ばす先が 2 つある。**⚠ **どちらも「この repo の中にあるが、⚠ この repo ではない」もの。**
 //     worktrees   ⚠ **別セッションの作業場所。**⚠ 中身は ⚠ **この repo の別の版そのもの**
-//     telemetry   ⚠ **手元の作業の記録。**⚠ git の外で、⚠ **作業のたびに増える**
+//     telemetry   ⚠ **手元の作業の記録。**⚠ git の外。書く道具は 2026-12-30 に外したが、⚠ **前の記録は手元に残る**
 //
 // ⚠ **歩くと落ちるのではない。**⚠ **数が静かに変わる。**⚠ **こちらのほうが危ない。**
 //   ⚠ **実測（2026-08-26・`main` = `00ee43b`・⚠ worktree を 1 本置いただけ）**:
@@ -47,6 +44,7 @@ export const SITE = "https://konjaku.hidetzu.work";
 // ⚠ **前は `guard.mjs` だけが自分で持っていた**（2026-08-24。hidetzu/konjaku#246）。
 //   ⚠ **`links.mjs` は持っていなかった。**⚠ だから ⚠ **そちらだけ数が化けた。**
 //   ⚠ **同じ問いに答える実装を 2 つ持たない**（`CLAUDE.md` §3）。⚠ **ここへ寄せる。**
+export const TELEMETRY_DIR_NAME = "telemetry";
 const WALK_SKIP = new Set(["worktrees", TELEMETRY_DIR_NAME]);
 
 // ⚠ **読む相手を差し替えられる形にする**（⚠ **本物に触らずに確かめるため**。`CLAUDE.md` §9）。

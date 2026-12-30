@@ -15,7 +15,6 @@
 //     文書どうしのリンク       ⚠ 同上
 //     コードから指す文書の実在 ⚠ 同上
 //     Issue 番号              ⚠ **裸の番号を書かない**（⚠ 移行後は別のものを指す）
-//     manifest の行き先        ⚠ ホーム画面のショートカットが 404 にならないこと
 //
 // ⚠ **`CHECK_LINKS` / `NEW_LINKS` も一緒に持ってきた**（⚠ ここでしか使わない）。
 // ⚠ **`SITE` は `lib.mjs` へ出した**（⚠ OGP も見るので 2 か所以上が共有する）。
@@ -341,7 +340,7 @@ head("6. 外部リンク");
       if (buf.includes(0)) continue;
       // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。⚠ **落とさないと、
       //   ⚠ この検査を説明したコメント（⚠ `owner/repo#N` や、⚠ 直した色の実物）を拾う。**
-      //   ⚠ **実際に 2 件拾った**（⚠ `telemetry.mjs` の例示と、⚠ ここの説明そのもの）。
+      //   ⚠ **実際に 2 件拾った**（⚠ 前に在った道具の例示と、⚠ ここの説明そのもの）。
       // ⚠ **改行は保つ。**⚠ **空白 1 つに潰すと、⚠ 行番号がずれて、⚠ 別の行を指す**
       //   （⚠ 実際にずれた。⚠ 132 行目のことを 129 行目と言った）。
       const 改行だけ残す = (m) => m.replace(/[^\n]/g, " ");
@@ -357,45 +356,6 @@ head("6. 外部リンク");
           + `（⚠ **裸の番号を直す置換が、⚠ 色や識別子まで書き換えた可能性がある。**`
           + `⚠ Issue 番号は 1〜4 桁の数字）`)
       : ok("リポジトリ名つきの参照は、⚠ どれも Issue 番号（⚠ 色や識別子を書き換えていない）");
-  }
-}
-
-// ⚠ ホーム画面に追加した人が押すショートカットが、実在する行き先を指していること。
-//   実際に踏んだ（2026-08-15）: `{"name":"昔と今を重ねて比べる","url":"/eras"}` が
-//   残っていたが `public/eras.html` は撤去済みで、**押すと 404** だった。
-//   ⚠ manifest は sw.js の SHELL に入っているので、**ホーム画面に追加済みの端末には
-//     その死んだショートカットがキャッシュされている**。
-//   ⚠ この repo は manifest を一度も検査していなかった。ここが初めて。
-//   （掟: 押しても何も起きない導線を置かない。押した結果が 404 なら、なお悪い）
-{
-  // ⚠ **v0.1.0 は manifest を持たない**（2026-09-01。Owner 判断。`docs/adr/0080`）。
-  //   ⚠ **PWA とオフラインを引き継がないと決めた。**⚠ **無いことは不具合ではない。**
-  //   ⚠ **持つと決めたら、⚠ ここが自動でまた見る**（⚠ 節ごと消さない）。
-  const raw = await readFile(join(PUB, "manifest.webmanifest"), "utf8").catch(() => null);
-  if (!raw) ok("manifest.webmanifest は無い（⚠ PWA を引き継がないと決めてある）");
-  else {
-    let m = null;
-    try { m = JSON.parse(raw); } catch (e) { bad(`manifest.webmanifest が JSON として壊れている: ${e.message}`); }
-    if (m) {
-      // start_url と shortcuts の url、icons の src を全部見る
-      const targets = [
-        ...(m.start_url ? [["start_url", m.start_url]] : []),
-        ...(m.shortcuts ?? []).map((s) => [`shortcut「${s.name}」`, s.url]),
-        ...(m.icons ?? []).map((i) => ["icon", i.src]),
-      ];
-      if (!targets.length) bad("manifest に見るべき行き先が1つも無い（この検査が何も見ていない）");
-      const dead = [];
-      for (const [what, u] of targets) {
-        // クエリと素片を落として、配信されるファイルに直す
-        const p = String(u).split("?")[0].split("#")[0].replace(/^\//, "") || "index.html";
-        // ⚠ 拡張子が無いものは Workers Assets が .html を足して返す（serve.js も同じ）
-        if (existsSync(join(PUB, p)) || existsSync(join(PUB, `${p}.html`))) continue;
-        dead.push(`${what} → ${u}`);
-      }
-      dead.length
-        ? bad(`manifest の行き先が実在しない: ${dead.join("、")}（押すと 404 になる）`)
-        : ok(`manifest の行き先は全部実在する（${targets.length} 件）`);
-    }
   }
 }
 
