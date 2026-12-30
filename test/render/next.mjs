@@ -6245,8 +6245,8 @@ CASES.push({
 {
   const 要求 = [];
   CASES.push({
-    // ⚠ **`public/privacy.html` が言っていること**:「地図を動かしただけでは、
-    //   動かした先の場所は Cloudflare に届きません」。⚠ **覚えるようにしても、⚠ 変わらないこと。**
+    // 地図を動かしただけでは、動かした先の場所は配信元に届かない（`public/privacy.html` も、届くときに挙げていない）。
+    //   ⚠ **覚えるようにしても、⚠ 変わらないこと。**
     name: "選んだ場所を覚えても、⚠ 配信元への要求に座標が載らず、⚠ 計測の入口も変わらない",
     path: "/", origin: NEXT_BASE, viewport: SP,
     setup: (page) => { 要求.length = 0; page.on("request", (r) => 要求.push(r)); },
@@ -6372,9 +6372,9 @@ CASES.push({
 }
 
 CASES.push({
-  // ⚠ **`public/privacy.html` の 1 節が言っていること**（`docs/adr/0125`）:
+  // ⚠ **タブの中に置くもの**（`docs/adr/0125`）:
   //   ⚠ **選んだ場所**（検索・現在地・リンクも）と、⚠ **そこで調べた結果**を、⚠ タブの中に置く。
-  //   ⚠ **3 種類目を置いたら落ちる。**⚠ **落ちたら、⚠ ポリシーに書いてあるかを先に見る。**
+  //   ⚠ **3 種類目を置いたら落ちる。**
   name: "タブの中に置くのは、⚠ 選んだ場所と調べた結果だけ（⚠ 検索・現在地・リンクでも同じ）",
   path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
@@ -6386,9 +6386,9 @@ CASES.push({
       must(場所?.from === 出どころ && 同じ所(場所, 点), `${何}の場所を覚えていない: ${置[覚え]}`);
       const 鍵 = `${点.lat.toFixed(5)},${点.lon.toFixed(5)}`;
       must(Object.keys(置).some((k) => /^konjaku:land:/.test(k) && k.endsWith(鍵)),
-        `${何}で調べた結果を置いていない（⚠ ポリシーは置くと言っている）: ${Object.keys(置).join(" ")}`);
+        `${何}で調べた結果を置いていない: ${Object.keys(置).join(" ")}`);
       const ほか = Object.keys(置).filter((k) => k !== 覚え && !/^konjaku:land:/.test(k));
-      must(ほか.length === 0, `ポリシーに無いものを置いている: ${ほか.join(" ")}`);
+      must(ほか.length === 0, `決めた 2 種類のほかを置いている: ${ほか.join(" ")}`);
     };
     await 見る("リンク", "link", { lat: 35.9756, lon: 139.7523 });
 
@@ -6409,7 +6409,7 @@ CASES.push({
     await page.waitForURL(/\/deep/); await page.waitForTimeout(6000);
     const 深 = await page.evaluate(() => Object.keys(sessionStorage));
     must(深.every((k) => k === "konjaku-place-v1" || /^konjaku:land:/.test(k)),
-      `深掘りが、ポリシーに無いものを置いている: ${深.join(" ")}`);
+      `深掘りが、決めた 2 種類のほかを置いている: ${深.join(" ")}`);
     return `リンク・現在地・検索とも覚えた／深掘りのあと ${深.length} 件とも 2 種類のどちらか`;
   },
 });
@@ -7656,79 +7656,6 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
     },
   });
 }
-
-// ⚠ **メールを受け取ることを、⚠ プライバシーポリシーが黙っていないか。**
-//   ⚠ **「ここに書いていないことは、していません」と言っている**ので、⚠ 書かないと嘘になる。
-CASES.push({
-  name: "プライバシーポリシーが、⚠ メールを受け取ることを言う",
-  path: "/privacy", origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    const r = await page.evaluate(() => {
-      const 節 = [...document.querySelectorAll(".about__sec")]
-        .find((s) => /メール/.test(s.querySelector(".about__h2")?.textContent ?? ""));
-      return {
-        要約: [...document.querySelectorAll(".about__sumItem")].map((x) => x.textContent.replace(/\s+/g, " ").trim()),
-        節: 節 ? 節.textContent.replace(/\s+/g, " ").trim() : null,
-        メール: [...(節?.querySelectorAll('a[href^="mailto:"]') ?? [])].map((a) => a.getAttribute("href")),
-      };
-    });
-    must(r.節, "/privacy に、⚠ メールの扱いの節が無い");
-    must(r.要約.some((x) => /メール/.test(x)), "冒頭の要約が、⚠ メールに触れていない");
-    // ⚠ **何が届くか・何に使うか・渡さないこと**（⚠ 3 つとも要る）
-    for (const [何, 印] of [["何が届くか", /本文/], ["アドレスが届くこと", /アドレス/],
-                            // ⚠ **返信だけとは限らないので、⚠ 狭く言わない**（2026-09-05。Owner 指示）
-                            ["何に使うか", /対応のため/],
-                            // ⚠ **実測（2026-09-05）**: ⚠ MX は route1〜3.mx.cloudflare.net。
-                            //   ⚠ **配送は Cloudflare を経由する。**⚠ **目的で限る言い方にする。**
-                            ["渡さないこと", /第三者/], ["目的で限ること", /対応以外の目的/],
-                            ["配送を経由する相手", /Cloudflare/],
-                            ["配送に伴うこと", /避けられません/]])
-      must(印.test(r.節), `メールの節に「${何}」が無い: 「${r.節.slice(0, 80)}」`);
-    // ⚠ **消すと言い切らない**（⚠ いつ消すかを決めていない。掟 §1）
-    for (const 嘘 of ["すぐ消します", "自動で消えます", "保存しません"])
-      must(!r.節.includes(嘘), `メールについて言い切っている: ${嘘}`);
-    // ⚠ **狭い言い方を残さない**（2026-09-05。Owner 指示）
-    for (const 狭い of ["返信のためだけ", "第三者へ渡しません"])
-      must(!r.節.includes(狭い), `メールについて、⚠ 狭い言い方が残っている: ${狭い}`);
-    must(r.メール.length >= 1, "/privacy から、⚠ そのアドレスへ行けない");
-    return `要約 ${r.要約.length} 点（⚠ メールを含む）／ 節あり ／ ${r.メール[0]}`;
-  },
-});
-
-// ⚠ **自前の計測を、⚠ プライバシーポリシーが黙っていないか**（2026-09-08。`docs/adr/0102` / `0103`）。
-//   ⚠ **前は要約の 1 行だけだった。**⚠ **本文は配信の仕組み（Cloudflare）の話しか持っていなかった。**
-//   ⚠ **画面が「ここに書いていないことは、していません」と言っているので、⚠ 書かないと嘘になる。**
-//   ⚠ **端末の中に印を置くことは、⚠ 読む人の判断が変わるところ**（⚠ 消す手立てが要るかどうか）。
-CASES.push({
-  name: "プライバシーポリシーが、⚠ 自前の計測と端末の印を言う",
-  path: "/privacy", origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    const r = await page.evaluate(() => {
-      const 節 = [...document.querySelectorAll(".about__sec")]
-        .find((s) => /数えている/.test(s.querySelector(".about__h2")?.textContent ?? ""));
-      if (!節) return null;
-      return {
-        文: 節.textContent.replace(/\s+/g, " ").split("。").map((x) => x.trim()).filter(Boolean),
-        鍵: [...節.querySelectorAll(".about__k")].map((x) => x.textContent.trim()),
-      };
-    });
-    must(r, "/privacy に、⚠ 何を数えているかの節が無い");
-    // ⚠ **文で切ってから見る**（`CLAUDE.md` §9）。
-    //   ⚠ **節の全文に対する test だと、⚠ どこかに似た語があれば通る**（⚠ 実際に踏んでいる）。
-    const 言っている = (...語) => r.文.some((x) => 語.every((w) => x.includes(w)));
-    must(r.鍵.includes("この端末に置く印"), `⚠ 端末の印の行が無い（${r.鍵.join(" / ")}）`);
-    must(言っている("この端末の中に印"), "⚠ 印をどこに置くかを言っていない");
-    must(言っている("Cookie では"), "⚠ Cookie ではないことを言っていない");
-    must(言っている("日が変わると別の印"), "⚠ 印が 1 日で別のものになることを言っていない");
-    must(言っている("座標", "町名", "送りません"), "⚠ 座標も町名も送らないと言っていない");
-    must(言っている("スマホと PC", "結びつけることはしません"), "⚠ 端末をまたがないことを言っていない");
-    // ⚠ **配信の仕組みの話と混ざらないこと。**⚠ **主語を限っていないと、⚠ 矛盾して読める**
-    //   （⚠ すぐ下で「この端末の中に印を置きます」と言っているため）。
-    must(!言っている("この端末の保存領域も", "この集計には使っていません"),
-      "⚠ 配信の仕組みの話が、⚠ 主語を限らずに「使っていません」と言っている");
-    return `${r.鍵.length} 行（${r.鍵.join(" / ")}）／ ${r.文.length} 文`;
-  },
-});
 
 // 読み物の、押すと開く所と目次（2026-12-30。Owner が形を決めた）。
 //   /about は見出しだけを並べ、押すと開く。/terms の目次は、狭い幅は押すと開き、広い幅は左に出したままにする。

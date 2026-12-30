@@ -74,6 +74,10 @@
 .about__p:last-child{margin-bottom:0}
 /* アドレスは切れ目が無い。大きい字でも、はみ出さずに折る。 */
 .about__p a,.about__v a{overflow-wrap:anywhere}
+/* 問いの見出しと、太字の答え（privacy）。見出しだけを拾い読みしても、答えまで目が届くようにする。 */
+.about__h2--ask{font-size:1.1875rem; line-height:1.5}
+.about__p b,.about__ul b{color:var(--ink)}
+.about__ul + .about__p{margin-top:var(--gap-row)}
 
 /* 「なぜそう言える？」と同じ並び方にする。左に問い、右に答え。 */
 .about__rows{margin:0; padding:0}
@@ -141,23 +145,13 @@ summary.fold__s::after{content:"\FF0B"; flex:none; color:var(--action)}
   .toc__a{padding-left:var(--pad-sm); border-left:2px solid var(--line); font-size:var(--text-xs); color:var(--ink-2)}
 }
 
-/* 冒頭の要約。読み物の先頭で、要点だけを先に渡す（privacy）。
-   本文より大きくしない。ここは目次ではなく、これだけ読んでも足りる形にする。
-   点は付けない（並びは 4 つで、順番に意味が無い）。
-   見出しは、何の話かの短い名前だけ。番号つきの節の見出しと同じ字にしない（2 回読ませない）。 */
-.about__sum{margin:0 0 var(--gap-block); padding:0; list-style:none}
-.about__sumItem{
-  margin:0 0 var(--gap-row); padding-top:var(--gap-row);
-  border-top:1px solid var(--line);
-  font-size:var(--text-sm); line-height:1.8; color:var(--ink-2);
-}
-.about__sumItem:last-child{margin-bottom:0}
-
 /* 添え書き。言えないことは、ここで理由と一緒に書く。 */
 .about__note,.about__figSrc{margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.8; color:var(--ink-3)}
 .about__note a,.about__figSrc a{color:var(--action)}
 
 .about__ver{margin:var(--gap-block) 0 0; font-size:var(--text-xs); color:var(--ink-3)}
+/* 題のすぐ下に置く日付は、次の文とのあいだも空ける。 */
+.about__h + .about__ver{margin-bottom:var(--gap-block)}
 
 /* 条文の並び。番号は意味を持つ（第2条の 3 は「第2条3」として引かれる）ので消さない。 */
 .about__ol, .about__ul{margin:0; padding-left:1.5rem}
