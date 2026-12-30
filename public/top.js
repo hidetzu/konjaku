@@ -1464,11 +1464,13 @@
   function 印を選ぶ(印) {
     if (印.種類 === "ここ") { 上げる(); return; }
     if (狭い && 高さ !== "more") 高さを替える("more");
-    const 近くの = 選べる() && 見る === "near", 行 = 近くの ? 近く.行を選ぶ(印.id) : edgeEl;
+    const 近くの = 見る === "near", 行 = 近くの ? 近く.行を選ぶ(印.id) : edgeEl;
     if (!近くの) edgeEl.setAttribute("aria-current", "true");
     読み上げる(行.innerText);
-    const 板 = card.getBoundingClientRect(), r = 行.getBoundingClientRect();
-    if (r.top < 板.top || r.bottom > 板.bottom) card.scrollTop += r.top - 板.top - Math.max(0, (板.height - r.height) / 2);
+    // 送るのは板。背の低い広い画面だけは、見かたのボタンごと送る（top-wide.css）。広い幅は、下に留めた 3 つのボタンの上までが見える所
+    const 器 = getComputedStyle(card).overflowY === "visible" ? 積み : card, { top: 上, bottom } = 器.getBoundingClientRect();
+    const 下 = 狭い ? bottom : saveBtn.parentNode.getBoundingClientRect().top, r = 行.getBoundingClientRect();
+    if (r.top < 上 || r.bottom > 下) 器.scrollTop += r.top - 上 - Math.max(0, (下 - 上 - r.height) / 2);
   }
   const pressedMark = (e) => { const m = map.getBoundingClientRect(); return KonjakuTap.何を押したか({ x: e.clientX - m.left, y: e.clientY - m.top }, 見えている印()); };
   // 出典の押せる広さは、見えている札より上へ広い。そこに見えている印を押したら、出典を開かず、印を押したことにする。

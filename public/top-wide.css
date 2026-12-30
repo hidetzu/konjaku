@@ -73,6 +73,15 @@
   #app .act__row{bottom:0; row-gap:var(--gap-sub); padding-block:var(--gap-sub)}
   #app .act__row > .save,#app .acts > :not([hidden]){padding-block:0}
 }
+/* 低くて字も大きいとき。板を少し広げて見かたを 1 段にし、答えを先頭に置く。初めから、答えの 1 行めが見える。 */
+@media (max-height:26rem) and (max-width:1023.98px){
+  :root{--side:calc(max(320px, min(50vw, 20rem, 424px)) + env(safe-area-inset-left))}
+  #app .tabs{container-type:inline-size}
+  @container (max-width:14em){
+    #app .tabs__item{flex-basis:auto; padding-inline:.125rem}
+    #app .ans{order:-1}
+  }
+}
 #app #hits{top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2)}
 #app #sheet{bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom)); max-height:calc(100% - var(--head) - var(--pad-sm) * 2)}
 

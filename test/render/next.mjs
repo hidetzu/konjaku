@@ -1577,8 +1577,9 @@ CASES.push({
       const r = await page.evaluate(() => {
         const 箱 = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { 左: b.left, 上: b.top, 右: b.right, 下: b.bottom }; };
         const 押せる = [...document.querySelectorAll("button, a, summary, input")].filter((e) => e.checkVisibility() && !e.closest(".brand, .attrib"));
+        // 背の低い画面では、見かたのボタンごと送る外の器が、見える板（送れば全部読めることは、次の検査が見る）
         const 出典 = 箱(".attrib"), 中 = document.elementFromPoint((出典.左 + 出典.右) / 2, (出典.上 + 出典.下) / 2);
-        return { 地図: 箱("#map"), 帯: 箱(".brand"), 板: 箱("#card"), 検索: 箱("#bar"), 出典, 札: 箱(".me-label"), 印: 箱(".me"),
+        return { 地図: 箱("#map"), 帯: 箱(".brand"), 板: 箱(getComputedStyle(document.getElementById("card")).overflowY === "visible" ? "#bottom" : "#card"), 検索: 箱("#bar"), 出典, 札: 箱(".me-label"), 印: 箱(".me"),
           数: 押せる.length, 外: 押せる.filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > document.getElementById("map").getBoundingClientRect().left; }).map((e) => e.id || e.className),
           出典が見える: !!中?.closest(".attrib"), 画面: [innerWidth, innerHeight], 横: document.documentElement.scrollWidth - innerWidth };
       });
@@ -1667,10 +1668,10 @@ CASES.push({
             const q = 箱(b), 上 = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
             if (q.height < 44 || q.width < 44 || q.left < 箱(板).left || q.right > 箱(板).right || b.scrollWidth > b.clientWidth + 1 || !b.contains(上)) 悪い.push(b.textContent.trim());
           }
-          // 答えの 1 行めが、検索欄と 3 つのボタンのあいだに見える所まで送れる
-          const 答え = document.getElementById("gloss"); 答え.scrollIntoView({ block: "nearest" });
-          const 一行 = parseFloat(getComputedStyle(答え).lineHeight), 見える = Math.min(箱(答え).bottom, 箱(行).top) - Math.max(箱(答え).top, 箱(板.parentNode).top);
+          // 送らなくても、答えの 1 行めが、検索欄と 3 つのボタンのあいだに見える
           送る(0);
+          const 答え = document.getElementById("gloss");
+          const 一行 = parseFloat(getComputedStyle(答え).lineHeight), 見える = Math.min(箱(答え).bottom, 箱(行).top) - Math.max(箱(答え).top, 箱(板.parentNode).top);
           return { 悪い, 所, 下: Math.round(箱(板.parentNode).bottom), すき間, 一行, 見える, 横: 板.scrollWidth - 板.clientWidth,
             段: new Set(押す.map((b) => Math.round(箱(b).top))).size, 行数: (() => { const t = document.getElementById("shareText"); return Math.round(箱(t).height / parseFloat(getComputedStyle(t).lineHeight)); })(), 幅: 押す.map((b) => Math.round(箱(b).width)) };
         });
@@ -1686,6 +1687,9 @@ CASES.push({
     await page.locator("#save").click();
     const 一行 = await page.locator("#did").boundingBox(), 保存 = await page.locator("#save").boundingBox();
     must(/保存しました/.test(await page.locator("#did").innerText()) && 一行.y + 一行.height <= 保存.y && 保存.y + 保存.height <= PC.height, `保存した直後の 1 行が、ボタンの上に出ない: ${JSON.stringify({ 一行, 保存 })}`);
+    // 境目や色の一覧は、保存より遅れて届くことがある。中身が伸びても、1 行は動かない（前は、画面の外へ押し下げられた）
+    await page.evaluate(() => { document.querySelector(".head").insertAdjacentHTML("afterend", '<p style="height:60rem"></p>'); });
+    must(JSON.stringify(await page.locator("#did").boundingBox()) === JSON.stringify(一行), "中身が遅れて伸びると、保存した直後の 1 行が動く");
     return 出.join(" ／ ");
   },
 });
@@ -7801,8 +7805,8 @@ for (const [名, viewport] of [
         return [[12, 0], [0, -12], [0, 12], [-12, 0]].map(([dx, dy]) => ({ x: x + dx, y: y + dy })).find((q) => document.elementFromPoint(q.x, q.y)?.closest("#map")) ?? null; });
       must(点, "輪の押せる広さの中に、押しが地図に届く所が無い");
       await page.mouse.click(点.x, 点.y);
-      const r = await page.evaluate(() => { const e = document.getElementById("edge"), q = e.getBoundingClientRect(), c = document.getElementById("card").getBoundingClientRect();
-        return { 選: e.getAttribute("aria-current"), 線: getComputedStyle(document.getElementById("edgeText")).textDecorationLine, 中: q.top >= c.top - 1 && q.bottom <= c.bottom + 1 }; });
+      const r = await page.evaluate(() => { const e = document.getElementById("edge"), q = e.getBoundingClientRect(), c = document.getElementById("card").getBoundingClientRect(), 留 = document.querySelector(".act__row").getBoundingClientRect();   // 広い幅は、下に留めたボタンの上まで
+        return { 選: e.getAttribute("aria-current"), 線: getComputedStyle(document.getElementById("edgeText")).textDecorationLine, 中: q.top >= c.top - 1 && q.bottom <= (留.height ? 留.top : c.bottom) + 1 }; });
       must(r.選 === "true" && r.線 === "underline" && r.中, `境目の 1 行を見せていない: ${JSON.stringify(r)}`);
       must(同じ所(元, await 印の下(page)), "境目の輪を押したら、「ここ」が動いた");
       return page.locator("#edgeText").textContent();
