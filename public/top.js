@@ -151,7 +151,7 @@
   //   描くのは「近く」と同じ部品（near-late.js の 輪を読む）。ここは、地図と同じ大きさの器。
   //   ⚠ **字を持たない。**⚠ **方角も距離も区分名も、⚠ `#edge` が字で全部言っている**
   //     （⚠ ここに字を足すと、⚠ 同じことを 2 か所で言う）。⚠ **だから `aria-hidden`。**
-  //   ⚠ **押せない**（`docs/adr/0026` / `docs/adr/0092`）。⚠ **ここは「行き先」ではない。**
+  //   押すと、その 1 行を見せる（印を選ぶ）。ここは「行き先」ではない。
   const edgeMark = document.createElement("div");
   edgeMark.className = "edge-mark";
   edgeMark.setAttribute("aria-hidden", "true");
@@ -177,6 +177,12 @@
     const 欄 = $("bar");
     return (getComputedStyle(欄).visibility === "visible" ? 欄 : document.querySelector(".brand")).getBoundingClientRect().bottom;
   };
+  // 押した所へすべっているあいだだけ在る。cx・cy はもう着く所で、描くときだけ、残っている分をずらす。
+  //   x・y は初めの残り（px）、始は始めた時刻。触られて止まっているあいだは、番が 0。
+  let すべり = null;
+  const 残る割合 = () => (すべり.番 ? KonjakuTap.残り(performance.now() - すべり.始) : すべり.割合);
+  // 板が出て印の高さが変わっても、地面はとばさない
+  const すべりを継ぐ = (dy) => { const 割合 = すべり && 残る割合(); if (割合) すべり.y += dy / 割合; };
   let aimY = 0;            // #map の中での y。layoutAim が入れる
   let 欄の下 = 0;          // 検索欄の下の端（#map の中での y）。ここに掛かる地名は出さない
   function layoutAim() {
@@ -199,7 +205,9 @@
       if (y - 頭 < 上) y = (上 + 下 + 頭 - 下半) / 2;
     }
     // 名乗りの裏へ入らない下限も置く（狭くて板が高いとき）
+    const 前のy = aimY;
     aimY = Math.round(Math.min(上限, Math.max(AIM_H, y)));
+    すべりを継ぐ(aimY - 前のy);
     app.style.setProperty("--aim-y", `${aimY}px`);
     欄の下 = 狭い ? 上の端() - m.top : 0;   // 広い幅の欄は、地図の一部にしか掛からない
   }
@@ -213,7 +221,8 @@
   const 画面 = { left: 0, top: 0, w: 0, h: 0 };
   function draw() {
     const w = map.clientWidth, h = map.clientHeight;
-    const left = cx - w / 2, top = cy - aimY;
+    const 割合 = すべり ? 残る割合() : 0;
+    const left = cx - w / 2 + (割合 && すべり.x * 割合), top = cy - aimY + (割合 && すべり.y * 割合);
     画面.left = left; 画面.top = top; 画面.w = w; 画面.h = h;
     下地.描く({ left, top, w, h, z: Z, 上: 欄の下 });
     drawPhoto(left, top, w, h);
@@ -698,9 +707,12 @@
     写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
     見える: () => { const m = map.getBoundingClientRect(); return { 上: 上の端() - m.top, 下: card.getBoundingClientRect().top - m.top }; },
     選ぶ: (s) => {
+      止まった所から();
+      const 前 = { x: cx, y: cy };
       cx = lon2px(s.lon); cy = lat2px(s.lat);
-      出どころ = "map"; moved(); 上げる();
+      出どころ = "map"; moved({ x: 前.x - cx, y: 前.y - cy }); 上げる();
     },
+    選んだ: (印) => 印を選ぶ(印),
     避ける: 印の所,
     名が出た: (目印) => 下地.印の名を除く(目印.map((s) => ({ 文: s.名前, x: lon2px(s.lon), y: lat2px(s.lat) }))),
     境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
@@ -867,7 +879,7 @@
   let 境目の点 = null;
   async function drawEdge(lon, lat) {
     const 番 = ++境目の番;
-    edgeEl.hidden = true;
+    edgeEl.hidden = true; edgeEl.removeAttribute("aria-current");
     // ⚠ **前の場所の点を、⚠ 次の場所へ持ち越さない**（⚠ 投げる前に消す）。
     //   ⚠ **消しておけば、⚠ 返ってくるまでのあいだ印は出ない**（⚠ 字も出ていない）。
     境目の点 = null;
@@ -1414,13 +1426,46 @@
 
   // ---- 動かす ----
   let idle = null;
-  function moved() {
+  // すべる = 押した所まで、すべらせる距離 { x, y }。無ければ、すぐ移す。「動きを減らす」設定のときも（見るのは top-later.css）
+  function moved(すべる = null) {
+    すべりをやめる();
+    if (すべる && getComputedStyle(map).getPropertyValue("--slide").trim() !== "0") { すべり = { ...すべる, 始: performance.now(), 番: 0, 割合: 1 }; すべらせる(); }
     覚える();
     未着 = true;
     案内 = ""; 言い直す();
     draw();
+    あとで調べる();
+  }
+  const あとで調べる = () => { clearTimeout(idle); idle = setTimeout(ask, 350); };   // ⚠ 動かしている間は調べない
+  // data-sliding は、すべっている印。検査が、着くのを待つ
+  const すべりをやめる = () => { if (すべり) cancelAnimationFrame(すべり.番); すべり = null; delete map.dataset.sliding; };
+  function すべらせる() {
+    map.dataset.sliding = "";
+    すべり.番 = requestAnimationFrame(() => {
+      if (残る割合()) すべらせる(); else すべりをやめる();
+      draw();
+    });
+  }
+  // 触られたら、そこで止める。引いたか別の所を押したら、止まった所から動かす。どちらでもなければ、続きをすべらせる。
+  function すべりを止める() {
+    if (!すべり?.番) return;
+    const 割合 = 残る割合();
+    cancelAnimationFrame(すべり.番);
+    Object.assign(すべり, { 番: 0, 割合 });
     clearTimeout(idle);
-    idle = setTimeout(ask, 350);   // ⚠ 動かしている間は調べない
+    draw();
+  }
+  function 続きをすべる() {
+    if (!すべり || すべり.番) return;
+    const { x, y, 割合 } = すべり;
+    すべり = { x: x * 割合, y: y * 割合, 始: performance.now(), 番: 0, 割合: 1 };
+    すべらせる(); あとで調べる();
+  }
+  function 止まった所から() {
+    if (!すべり) return;
+    const 割合 = 残る割合();
+    cx += すべり.x * 割合; cy += すべり.y * 割合;
+    すべりをやめる();
   }
   // 引いたと見なす動き（px）。これより小さい動きは「叩いた」。
   //   指は置いて離すだけで数 px ぶれるので、広く取る。マウスはぶれないので狭く取り、
@@ -1431,6 +1476,7 @@
     // 幅を超えるまでは動かさない。超えたら、触ったところからの分をまとめて動かす。
     if (!drag.引いた && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 引く幅(e)) return;
     drag.引いた = true;
+    止まった所から();
     cx -= e.clientX - drag.x; cy -= e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY;
     draw();
@@ -1441,22 +1487,42 @@
   function 終える() {
     const { 引いた } = drag;
     drag = null;
-    if (引いた) { 前の押し = null; 出どころ = "map"; moved(); }
+    if (引いた) { 前の押し = null; 出どころ = "map"; moved(); } else 続きをすべる();
     return 引いた;
   }
+  // 地図に出ている印。「ここ」の点と札は、見えている大きさだけを押せる広さにする（すぐ横の地面も選べるように）。
+  const 見えている印 = () => [...印の所().map((r) => ({ 種類: "ここ", x: (r.左 + r.右) / 2, y: (r.上 + r.下) / 2, 幅: r.右 - r.左, 高: r.下 - r.上 })),
+    ...近く.印たち(), ...(輪?.印たち() ?? [])];
+  // 碑か境目なら、板のその行を選んで見せる。「ここ」は動かさない。
+  function 印を選ぶ(印) {
+    if (印.種類 === "ここ") { 上げる(); return; }
+    if (狭い && 高さ !== "more") 高さを替える("more");
+    const 近くの = 選べる() && 見る === "near", 行 = 近くの ? 近く.行を選ぶ(印.id) : edgeEl;
+    if (!近くの) edgeEl.setAttribute("aria-current", "true");
+    読み上げる(行.innerText);
+    const 板 = card.getBoundingClientRect(), r = 行.getBoundingClientRect();
+    if (r.top < 板.top || r.bottom > 板.bottom) card.scrollTop += r.top - 板.top - Math.max(0, (板.height - r.height) / 2);
+  }
+  const pressedMark = (e) => { const m = map.getBoundingClientRect(); return KonjakuTap.何を押したか({ x: e.clientX - m.left, y: e.clientY - m.top }, 見えている印()); };
+  // 出典の押せる広さは、見えている札より上へ広い。そこに見えている印を押したら、出典を開かず、印を押したことにする。
+  attrib.querySelector("summary").addEventListener("click", (e) => {
+    if (!e.detail || attrib.open || e.target.closest(".attrib__box")) return;   // detail 0 は、キーボードの押し
+    const mark = pressedMark(e);
+    if (!mark) return;
+    e.preventDefault();
+    前の押し = { x: e.clientX, y: e.clientY, t: e.timeStamp };   // 地図の外の押しなので、ここで覚える。続けて 2 回押したとき、2 回目で出典を開かない
+    if (mark.種類 === "stop") document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.closest(".near-mark"))?.closest(".near-mark").click();
+    else 印を選ぶ(mark);
+  });
   // 叩いた所を選ぶ。その所が「ここ」の印の下へ来る。
   function 叩く(e) {
-    // 印の上は、行き先ではない（docs/adr/0026・0092）。叩いても動かさない。
-    const 印の上 = [me, meLabel, ...edgeMark.querySelectorAll(".near-dot")].some((el) => {
-      const r = el.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX <= r.right
-        && e.clientY >= r.top && e.clientY <= r.bottom;
-    });
-    if (印の上) { 上げる(); return; }
-    const m = map.getBoundingClientRect();
-    cx += e.clientX - (m.left + m.width / 2);
-    cy += e.clientY - (m.top + aimY);
-    出どころ = "map"; moved(); 上げる();
+    // 印の上は、行き先ではない。叩いても動かさない。
+    const m = map.getBoundingClientRect(), 印 = pressedMark(e);
+    if (印) { 印を選ぶ(印); return; }
+    止まった所から();
+    const x = e.clientX - (m.left + m.width / 2), y = e.clientY - (m.top + aimY);
+    cx += x; cy += y;
+    出どころ = "map"; moved({ x: -x, y: -y }); 上げる();
   }
   // 2 本目が触れたら、つまむ操作。地図はそこで止める。止めないと、つまむたびに場所が動く。
   //   2 本目は、地図に重なる部品に乗ることがある。部品が押しを止めても気づくように、いちばん外で、先に受ける。
@@ -1479,6 +1545,7 @@
       || (e.pointerType !== "mouse" && document.activeElement === q);
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, 引いた: false, 閉じるため };
     map.setPointerCapture(e.pointerId);
+    すべりを止める();
   });
   map.addEventListener("pointermove", (e) => { if (e.pointerId === drag?.id) 引く(e); });
   map.addEventListener("pointerup", (e) => {

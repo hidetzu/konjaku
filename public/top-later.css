@@ -301,6 +301,8 @@
 /* 折り返す。⚠ 切って「…」にしない（⚠ 区分名が消えると、何に変わるか分からなくなる）。
    ⚠ 実測（2026-09-05・320px）: いちばん長い区分名でも 2 行に収まる。 */
 .edge__t{min-width:0}
+/* 地図の輪を押して選んだ。色だけでなく、太さと下線でも分かる（「近く」の行と同じ） */
+.edge[aria-current] .edge__t{color:var(--ink); font-weight:700; text-decoration:underline; text-underline-offset:.2em}
 
 /* 狭い幅の形。data-tall と data-mode の意味は top.css。 */
 @media (max-width:699.98px){
@@ -453,3 +455,6 @@
   /* 読めない所の断りと「ここ」の色を残し、ほかの色は出さない */
   #legend:has(.legend__miss) li:not(.here,.legend__miss){display:none}
 }
+
+/* 「動きを減らす」設定では、押した所へすべらせない（top.js が読む） */
+@media (prefers-reduced-motion: reduce){ #map{--slide:0} }

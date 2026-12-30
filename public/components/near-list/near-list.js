@@ -5,6 +5,7 @@
 //
 // onSelect(id) を渡したときだけ、行を押せる形にする（押しても何も起きない行を作らない）。
 //   onRetry が無ければ、調べ直す口も出さない。
+//   押せない形でも、選んでいる行には印を付ける（地図の印から選んだとき）。
 //   選んでいる id は画面が持つ。押されたら知らせるだけで、こちらでは覚えない。
 (function (g) {
   "use strict";
@@ -25,7 +26,7 @@
         箱.dataset.key = it.id;
         箱.setAttribute("aria-pressed", String(it.id === 選択));
         箱.addEventListener("click", () => onSelect(it.id));
-      }
+      } else if (it.id === 選択) 箱.setAttribute("aria-current", "true");
       const 印 = 作る("span", `near-list__mark near-list__mark--${it.印}`);
       印.setAttribute("aria-hidden", "true");
       const 本文 = 作る("span", "near-list__body");
