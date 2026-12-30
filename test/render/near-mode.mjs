@@ -135,8 +135,10 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   await 答え待ち(page); await 近くへ(page);
   await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
   // 押す所の端のほうを押す。地図も同じ押しを受けると、目印から外れた所へ動いてしまう
-  await page.evaluate(() => { window.取った = 0; document.getElementById("map").addEventListener("gotpointercapture", () => { 取った++; }); });
+  await page.evaluate(() => { window.取った = 0; window.すべった = false; new MutationObserver(() => { すべった = true; }).observe(document.getElementById("map"), { attributeFilter: ["data-sliding"] });
+    document.getElementById("map").addEventListener("gotpointercapture", () => { 取った++; }); });
   await page.locator(".near-mark:visible", { hasText: "深川不動尊" }).click({ position: { x: 8, y: 36 } });
+  must(await page.evaluate(() => すべった), "番号を押したとき、地図がすべらずに飛んだ");
   must(await page.evaluate(() => 取った) === 0, "番号の押しを、下の地図も受けている");
   await 待つ(page, () => document.querySelector(".near-mark[aria-current]")?.innerText.startsWith("6"), "押した番号が選ばれる");
   await 答え待ち(page); await page.waitForTimeout(500);
@@ -162,7 +164,7 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   await 答え待ち(page);
   must(await 場所() === 一回, "2 回目が、動いてきた番号を選んだ");
   return 点.名;
-});
+}, { setup: (page) => page.emulateMedia({ reducedMotion: "reduce" }) });   // すべり終わりを待たずに、番号が来るように
 
 足す("ほかの見かたから替えると、前の色も、写真も、年代の帯も残らず、戻すと「近く」の印が残らない", "富岡", async (page) => {
   await 答え待ち(page);
