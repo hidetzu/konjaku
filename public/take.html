@@ -86,18 +86,17 @@
     <button class="recv__go" id="recvGo" type="submit">受け取る</button>
   </form>
   <!-- 押したあとに何が起きたかを、必ず字で言う。 -->
-  <p class="recv__said" id="recvSaid" hidden></p>
+  <p class="recv__said" id="recvSaid" role="alert" hidden></p>
 
   <!-- 受け取れなかったとき。次にすることから書く。
        手順は、期限切れでも打ち間違いでも同じ。やることが同じだから。
        違うのは理由の 1 行だけ。 -->
   <section class="recv__again" id="recvAgain" hidden>
     <ol class="recv__steps">
-      <li><span class="recv__sn">1</span><span>共有する側の端末の「保存した場所」から
-        「別の端末に共有」の「合言葉で共有」を押す</span></li>
+      <li><span class="recv__sn">1</span><span>共有する側の端末の「保存した場所」から「別の端末に共有」の「合言葉で共有」を押す</span></li>
       <li><span class="recv__sn">2</span><span>出てきた 8 文字を、ここに入れる</span></li>
     </ol>
-    <p class="recv__why" id="recvWhy"></p>
+    <p class="recv__why" id="recvWhy" role="alert"></p>
   </section>
 
   <!-- 置けなかったとき。ここに留まる。 -->

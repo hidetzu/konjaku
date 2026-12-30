@@ -1,6 +1,9 @@
 /* 受け取り口。読み物ではなく「1 つのことをする画面」なので、
    置くのは入力欄と、その結果だけ。地図も年代も出さない。
    色と 44px は top.css から借りる。ここで持ち直さない。 */
+/* 地の色は、行き来する「保存した場所」とそろえる。あちらは、狭い幅では地を塗らず、広い幅では灰色。
+   灰色は top.css が塗るので、狭い幅だけ戻す。 */
+@media (max-width:699.98px){ body{background:Canvas} }
 /* 名乗りの帯のぶん下げる。帯は position:absolute なので、場所を取らない。 */
 .recv{padding-block:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) 6rem}
 @media (min-width:700px){
@@ -14,11 +17,13 @@
 /* 合言葉は等幅で、大きく。打ち写すものなので、字の形が紛れないほうがよい。 */
 .recv__in{
   box-sizing:border-box; width:100%; min-height:var(--tap); padding:var(--pad-sm);
-  background:var(--bg); color:var(--ink);
+  background:var(--surface); color:var(--ink);
   border:1px solid var(--line-strong); border-radius:.5rem;
   font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size:1.25rem; font-weight:700; letter-spacing:.1em; text-align:center;
 }
+/* 見本の字は、入っている字に見えないように、細く、ひと回り小さく。 */
+.recv__in::placeholder{color:var(--ink-3); opacity:1; font-family:inherit; font-size:var(--text-body); font-weight:400; letter-spacing:normal}
 .recv__in:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 .recv__go{
   min-height:var(--tap); padding:0 var(--pad-md);
@@ -28,6 +33,9 @@
 }
 .recv__go:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 .recv__go[disabled]{opacity:.6; cursor:default}
+
+/* 最後の行に数文字だけ残さない。言葉の途中でも折らない（auto-phrase を知らないブラウザでは、行の長さだけそろう）。 */
+.recv__lead,.recv__said,.recv__steps li span:last-child,.recv__why,.recv__hint{text-wrap:balance; word-break:auto-phrase}
 
 /* 押したあとに何が起きたかを言う 1 行。 */
 .recv__said{margin:var(--gap-row) 0 0; font-size:var(--text-sm2); color:var(--ink-2); line-height:1.7}

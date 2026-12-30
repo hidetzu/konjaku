@@ -4179,8 +4179,14 @@ for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1], [320, 568, 2], [128
     }).then((r) => must(r.横 <= 0 && !r.悪い.length && r.下の余白 >= 16, `${何}: ${JSON.stringify(r)}`));
     await 待つ(page, () => document.getElementById("takeLink").checkVisibility(), "受け取り口への道");
     await 測る("0 件");
+    // 行き来する 2 つの画面で、地の色が同じ。塗っていない所は、ブラウザの地の色（Canvas）
+    const 地 = () => page.evaluate(() => { const e = document.body.appendChild(document.createElement("i")); e.style.color = "Canvas"; const 元 = getComputedStyle(e).color; e.remove();
+      const 色 = getComputedStyle(document.body).backgroundColor; return 色 === "rgba(0, 0, 0, 0)" ? 元 : 色; });
+    const 一覧の地 = await 地();
     await page.locator("#takeLink").click(); await page.waitForURL(/\/take$/);
     await 測る("受け取る");
+    must(await 地() === 一覧の地, `地の色が、一覧（${一覧の地}）と違う: ${await 地()}`);
+    must(await page.evaluate(() => getComputedStyle(document.getElementById("recvIn"), "::placeholder").fontWeight) === "400", "見本の字が、入っている字と同じ太さに見える");
     const 箱 = await page.evaluate(() => ({ 数: document.querySelectorAll("main input").length,
       縦: document.getElementById("recvGo").getBoundingClientRect().top >= document.getElementById("recvIn").getBoundingClientRect().bottom }));
     must(箱.数 === 1 && 箱.縦, `箱が 1 つで、ボタンがその下に無い: ${JSON.stringify(箱)}`);
@@ -4247,6 +4253,7 @@ for (const [status, 名, 要る] of [
           先に出ている: 手.top < why.top,
           入力欄: document.getElementById("recvIn").value,
           的: document.activeElement?.id,
+          選んだ: String(getSelection()), 違う: document.getElementById("recvIn").getAttribute("aria-invalid"), 役: document.getElementById("recvWhy").getAttribute("role"),
           受け取った器: !document.getElementById("recvGot").hidden,
         };
       });
@@ -4261,8 +4268,17 @@ for (const [status, 名, 要る] of [
       must(!/取得できません|届いていません|通信できません/.test(r.理由),
         `相手や回線の都合のように言っている: ${r.理由}`);
       must(!r.受け取った器, "受け取れていないのに、中身の器を出している");
-      must(r.入力欄 === "", `入力欄が空になっていない: ${r.入力欄}`);
-      must(r.的 === "recvIn", `入力の的が移っていない（いま ${r.的}）`);
+      // 打った字は残す。その合言葉では受け取れないなら、欄に戻して全部選ぶ。あとで同じ合言葉を試せるなら、「受け取る」に置く
+      const 打ち直す = status === 410 || status === 404;
+      must(r.入力欄 === code, `打った字が残っていない: 「${r.入力欄}」（「${code}」のはず）`);
+      must(r.的 === (打ち直す ? "recvIn" : "recvGo"), `次にすることの所へ移っていない（いま ${r.的}）`);
+      must(r.選んだ === (打ち直す ? code : ""), `選んだ字が違う: 「${r.選んだ}」`);
+      must(r.違う === (打ち直す ? "true" : null) && r.役 === "alert", `受け取れないことが、読み上げに伝わらない: ${r.違う} ${r.役}`);
+      if (打ち直す) {
+        await page.keyboard.type("AB"); // そのまま打つと、入れ替わる
+        const 後 = await page.evaluate(() => [document.getElementById("recvIn").value, document.getElementById("recvIn").getAttribute("aria-invalid")]);
+        must(後[0] === "AB" && 後[1] === null, `打ち直せない: ${JSON.stringify(後)}`);
+      }
       return `${status} → 「${r.できること}」＋手順 ${r.手順.length} ＋「${r.理由.slice(0, 20)}…」`;
     },
   });

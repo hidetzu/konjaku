@@ -41,21 +41,32 @@
     history.replaceState(null, "", u.pathname + u.search);
   };
 
+  // 同じ理由が続いても読み上げられるように、字を入れ直す（textContent は、同じ字だと何も起きない）
+  const 字を入れる = (el, t) => el.replaceChildren(document.createTextNode(t));
+
   // 押したあとに何が起きたかを、必ず字で言う。
-  const 言う = (t) => { said.textContent = t ?? ""; said.hidden = !t; };
+  const 言う = (t) => { said.hidden = !t; 字を入れる(said, t ?? ""); };
 
   // 受け取れなかったとき。できることから書く（CLAUDE.md §4-1）。
   //   手順は、どの理由でも同じ。やることが同じだから。違うのは理由だけ。
-  function 出し直しへ(理由) {
+  //   打った字は、いつも残す。1 字の打ち間違いで、全部を打ち直させない。
+  //     打った合言葉では受け取れないとき → 全部選んでおく。打てば入れ替わり、触れれば 1 字だけ直せる
+  //     その合言葉のまま、押し直せるとき（もう一度） → 欄は触らず、「受け取る」へ
+  //   手順 = false は、押し直すだけでよいとき。出し直してもらう手順は出さず、理由だけを言う。
+  function 出し直しへ(理由, { もう一度 = false, 手順 = true } = {}) {
     got.hidden = true;
-    言う(null);
-    again.hidden = false;
-    why.textContent = 理由;
-    hint.textContent = "大文字と小文字は区別しません。";
-    // 出し直してきた人が、そのまま打てるように
-    input.value = "";
+    言う(手順 ? null : 理由);
+    again.hidden = !手順;
+    if (手順) {
+      字を入れる(why, 理由);
+      hint.textContent = "大文字と小文字は区別しません。";
+    }
+    if (もう一度) { go.focus(); return; }
+    input.setAttribute("aria-invalid", "true");
     input.focus();
+    input.select();
   }
+  input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
 
   // 1 つ前の画面が一覧か。分からないときは、違うとみなす。
   const 前は一覧 = () => {
@@ -145,15 +156,6 @@
     go.disabled = false;
     go.textContent = "受け取る";
 
-    // 返事が来なかった。合言葉はまだ使えるので、残しておき、押し直すだけで受け取れるようにする。
-    //   サーバは受け取られても消さない（handoff.js）。途中まで届いていても、もう一度受け取れる。
-    if (!結果.status) {
-      again.hidden = true;
-      言う(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.そのまま}`);
-      go.focus();
-      return;
-    }
-
     // 読めなかったことを、「無い」と言わない（CLAUDE.md §1）。
     if (結果.status === 410) {
       出し直しへ("この合言葉は、時間を過ぎたので使えません。");
@@ -166,11 +168,13 @@
       return;
     }
     if (結果.status === 429) {
-      出し直しへ("続けて試したので、しばらく受け取れません。少し待ってから、もう一度お試しください。");
+      出し直しへ("続けて試したので、しばらく受け取れません。少し待ってから、もう一度お試しください。", { もう一度: true });
       return;
     }
     if (結果.status !== 200 || !結果.body?.payload) {
-      出し直しへ(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.そのまま}`);
+      // 返事が来なかっただけなら、合言葉はまだ使える。押し直すだけで受け取れる。
+      //   サーバは受け取られても消さない（handoff.js）。途中まで届いていても、もう一度受け取れる。
+      出し直しへ(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.そのまま}`, { もう一度: true, 手順: !!結果.status });
       return;
     }
     const list = await S.fromText(結果.body.payload, 解凍).catch(() => null);
