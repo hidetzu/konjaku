@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { 続けてか, 残り, 何を押したか } = loadScript("tap.js").KonjakuTap;
+const { 続けてか, 残り, 何を押したか, arrowStep } = loadScript("tap.js").KonjakuTap;
 const 前 = { x: 100, y: 200, t: 1000 };
 
 test("続けて 2 回: すぐ、近くを押したときだけ、2 回目とみなす", () => {
@@ -32,4 +32,12 @@ test("何を押したか: 44px の中の、いちばん近い印。外なら地�
     ["広さを決めた印の中", 100, 129, ここ], ["広さを決めた印の外", 100, 153, null], ["広さは重なるが、碑のほうが近い", 100, 119, 碑],
   ]) for (const 並び of [[碑, 番号, ここ], [ここ, 番号, 碑]]) assert.equal(何を押したか({ x, y }, 並び), 望み, 名);
   assert.equal(何を押したか({ x: 0, y: 0 }, []), null);
+});
+
+test("矢印キー: 向きのとおりに同じ幅だけ動く。ほかのキーでは動かない", () => {
+  const { x: size } = arrowStep("ArrowRight");
+  assert.ok(size > 0);
+  const toPair = (key) => { const r = arrowStep(key); return [r.x + 0, r.y + 0]; };
+  assert.deepEqual(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].map(toPair), [[-size, 0], [size, 0], [0, -size], [0, size]]);
+  for (const key of ["Enter", "a", "", "toString"]) assert.equal(arrowStep(key), null, key);
 });

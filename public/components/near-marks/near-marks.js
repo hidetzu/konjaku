@@ -64,9 +64,9 @@
     並び.setAttribute("aria-label", label);
     let 口 = [], 目印 = [], 残した = [];
 
-    // いま見えている印。{ 種類: "stop" | "monument" | "border", id, x, y, 目印? }。x・y は root の左上から
+    // いま見えている印。{ 種類: "stop" | "monument" | "border", id, x, y, 目印?, button? }。x・y は root の左上から
     const 印たち = () => (層.hidden ? [] : [
-      ...目印.filter((_, i) => !口[i].hidden).map((m) => ({ 種類: "stop", id: m.n, x: m.x, y: m.y, 目印: m })),
+      ...目印.map((m, i) => ({ 種類: "stop", id: m.n, x: m.x, y: m.y, 目印: m, button: 口[i] })).filter((s) => !s.button.hidden),
       ...残した.map(({ id, 種類, x, y }) => ({ 種類, id, x, y }))]);
     const 番号を押した = (i, e) => {
       const r = root.getBoundingClientRect();
