@@ -47,6 +47,8 @@
 <link rel="stylesheet" href="./brand.css">
 <link rel="stylesheet" href="./top.css">
 <link rel="stylesheet" href="./tabs.css">
+<link rel="stylesheet" href="./components/near-list/near-list.css">
+<link rel="stylesheet" href="./components/near-marks/near-marks.css">
 
 <div id="app" data-tall="map" data-mode="map">
   <!-- 目には出さないが、読み上げと OGP の名乗りのために持つ。
@@ -54,7 +56,10 @@
        β 版の /peel が同じ理由で同じ形を持っていた。
        OGP の見出しと同じ字であることは scripts/generate-ogp.mjs が突き合わせる。 -->
   <h1 class="sr-only">この土地は、昔なんだったのか？</h1>
-  <div id="map" role="application" aria-label="地図。押すと場所を選びます"></div>
+  <div id="map" role="application" aria-label="地図。押すと場所を選びます">
+    <!-- 「近く」の印を置く器。地図と同じ大きさ（near-mode.js）。 -->
+    <div class="nearby" id="nearby"></div>
+  </div>
   <!-- 名乗り。何のサイトかを、画面のどこにも書いていなかった。
        同じ問題を β 版が実測で踏んで、同じ形で解いている。 -->
 <header class="brand">
@@ -155,6 +160,8 @@
     <!-- 答えの限界。答えを読んだあとに置く。消さない。
          印は付けない。あの印は災害リスクに使っている。 -->
     <p class="note" id="glossNote" hidden></p>
+    <!-- 「近く」の点線の断り。点線が見えているあいだは、いつも出ている（near-mode.js）。 -->
+    <p class="note" id="nearNote" hidden></p>
     <!-- 狭い幅で、くわしい説明を上げ下げする口。答えの段ぜんたいに重ねるので、名前は答えの字を借りる。
          広い幅は、説明がいつも出ている。 -->
     <button class="head__open" id="tall" type="button" aria-labelledby="gloss" aria-expanded="false" aria-controls="card" hidden></button>
@@ -185,6 +192,8 @@
     <div class="fold" id="fold">
     <!-- 「成り立ち」の続き（狭い幅だけ）。国土地理院の文を、そのまま出す。 -->
     <div class="story" id="story"></div>
+    <!-- 「近く」の一覧（狭い幅だけ）。 -->
+    <div class="near" id="nearList"></div>
     <!-- 空中写真の年代。押すと、その年代の写真が地図になる。
          チップの直上に「これは何か」を置く。置かないと、押す前に
          「いつ変わったか」と読まれる（利用者役 5 名中 3 名）。 -->
@@ -269,6 +278,12 @@
     </svg>
     <span>写真</span>
   </button>
+  <button class="tabs__item" type="button" data-mode="near" aria-pressed="false">
+    <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+      <path d="M8 3.5 12.5 8 8 12.5 3.5 8z"/><circle cx="16.5" cy="16.5" r="4"/>
+    </svg>
+    <span>近く</span>
+  </button>
   </div>
 </div>
 
@@ -284,6 +299,13 @@
 <script src="./border.js"></script>
 <script src="./land.js"></script>
 <script src="./modes.js"></script>
+<script src="./monument.js"></script>
+<script src="./near.js"></script>
+<script src="./walk.js"></script>
+<script src="./nearby-words.js"></script>
+<script src="./components/near-list/near-list.js"></script>
+<script src="./components/near-marks/near-marks.js"></script>
+<script src="./near-mode.js"></script>
 <!-- places.js は、読み込んだ時点で gsi-address-search.js の TIMEOUT_MS を読む。
      先に置くと undefined になり、ページのスクリプトが丸ごと止まる。順を変えない。 -->
 <script src="./gsi-address-search.js"></script>

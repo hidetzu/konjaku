@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 
 const PUBLIC = join(import.meta.dirname, "..", "public");
 
+// 根: 404.html は、どの深さの URL でも出る。行き先と絵を / から書く（./ だと、深い URL で切れる）。
 // 戻る: 狭い幅で、「今昔」の代わりに「← 地図」を出す画面。
 export const 画面 = [
   { file: "index.html", ここ: "./" },
@@ -21,6 +22,7 @@ export const 画面 = [
   { file: "about.html", ここ: "./about" },
   { file: "privacy.html", ここ: "./privacy" },
   { file: "terms.html", ここ: "./terms" },
+  { file: "404.html", 根: true },
 ];
 
 export const 宛先 = "contact@konjaku.hidetzu.work";
@@ -28,11 +30,11 @@ export const 件名 = "今昔へのご意見・不具合報告";
 export const 本文 = "見ていた場所：\r\n\r\n起きたこと：\r\n";
 export const メール = `mailto:${宛先}?subject=${encodeURIComponent(件名)}&amp;body=${encodeURIComponent(本文)}`;
 
-export const 帯 = ({ ここ, 戻る }) => {
-  const 行 = (href, 字) =>
-    `<a class="menu__item" href="${href}"${href === ここ ? ' aria-current="page"' : ""}>${字}</a>`;
+export const 帯 = ({ ここ, 戻る, 根 }) => {
+  const 行 = (href, 名) =>
+    `<a class="menu__item" href="${href}"${href === ここ ? ' aria-current="page"' : ""}>${名}</a>`;
   const いま = (href) => (href === ここ ? ' aria-current="page"' : "");
-  return `<header class="brand">
+  const 字 = `<header class="brand">
   <div class="brand__inner page">${戻る ? `
     <a class="phoneBack" id="phoneBack" href="./">← 地図</a>` : ""}
     <a class="brand__name" href="./">
@@ -63,6 +65,7 @@ export const 帯 = ({ ここ, 戻る }) => {
     </details>
   </div>
 </header>`;
+  return 根 ? 字.replaceAll('="./', '="/') : 字;
 };
 
 const いまの帯 = /<header class="brand">[\s\S]*?<\/header>/g;

@@ -258,6 +258,7 @@
     途中:   "この場所を調べています",
     読めない: "いま、この場所を調べられません",
     地形が無い: "この場所の地形は、まだ分類できていません",
+    近くに無い: "この近くに、災害の碑も土地の境目もありません",
   };
 
   // 「なぜそう言える？」の行が、区分名の代わりに出す字（Owner 決定 3）。
@@ -468,6 +469,9 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  // 災害の碑を出すとき、必ず添える断り。地図の「近く」と読み物が、同じ字を使う。
+  const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限りません。";
+
+  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
