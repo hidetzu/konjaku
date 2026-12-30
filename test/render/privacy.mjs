@@ -151,10 +151,14 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
 
 {
   let 先 = null;
+  // 1 件に、残せる物をすべて持たせる。知らない物も 1 つ持たせ、送る側がそれを混ぜないことも見る
+  const 送る物 = [{ ...甲, meiji: "河川・湖沼・海面", ほか: "知らない物" }, { ...乙, meiji: null }];
+  // 送った並びの 1 つずつ → 文の言い方。増えたら、文を直してから足す（明治期の区分も「土地の区分」）
+  const 並びの名 = [["lat", "場所"], ["lon", "場所"], ["name", "町の名前"], ["value", "土地の区分"], ["at", "保存した時刻"], ["meiji", "土地の区分"]];
   CASES.push({
-    name: "/privacy の言うとおり、「別の端末に共有」を押したときだけ、保存した場所を全部送る", path: "/saved", origin: NEXT_BASE, viewport: 狭い,
+    name: "/privacy の言うとおり、「別の端末に共有」を押したときだけ、保存した場所を全部、文に並べた物だけと一緒に送る", path: "/saved", origin: NEXT_BASE, viewport: 狭い,
     async setup(page) {
-      先 = await 集める(page); await 置く(page, 控え.並び); await 合言葉の口(page);
+      先 = await 集める(page); await 置く(page, 送る物); await 合言葉の口(page);
       await page.addInitScript(() => { delete window.CompressionStream; });   // 送った中身を、そのまま読むため
     },
     async check(page) {
@@ -163,9 +167,20 @@ for (const { 名, path, viewport = 広い, 当たる, 広い一覧, 動かす } 
       must(!口().length, "押す前に送っている");
       await page.locator("#crossDev").click(); await page.waitForFunction(() => document.getElementById("codeWord").textContent.trim().length > 3);
       must(口().length === 1, `${口().length} 回送っている`);
-      const 件 = await page.evaluate(async (字) => (await KonjakuSaved.fromText(JSON.parse(字).payload, null))?.length, 口()[0].本文);
-      must(件 === 控え.並び.length, `${控え.並び.length} 件のうち ${件} 件を送った`);
-      return `${件} 件`;
+      // 読む側（fromText）は知らない物を捨てるので、使わない。送った字を、そのまま開く
+      const 本文 = JSON.parse(口()[0].本文);
+      must(Object.keys(本文).join() === "payload" && 本文.payload[0] === "1", `送った形が違う: ${口()[0].本文.slice(0, 80)}`);
+      const 送った = JSON.parse(Buffer.from(本文.payload.slice(1), "base64url").toString("utf8"));
+      const 望み = 送る物.map((p) => 並びの名.map(([k]) => p[k]));
+      must(JSON.stringify(送った) === JSON.stringify(望み), `送った中身が、全件の「${[...new Set(並びの名.map(([, 名]) => 名))].join("・")}」で全部ではない: ${JSON.stringify(送った)}`);
+      const 言う = await page.evaluate(async (BASE) => {
+        const d = new DOMParser().parseFromString(await (await fetch(`${BASE}/privacy`)).text(), "text/html");
+        return [...d.querySelectorAll("main p")].flatMap((p) => p.textContent.split("。")).find((x) => /^保存した.*今昔のサーバに送ります$/.test(x)) ?? "";
+      }, NEXT_BASE);
+      const 並び = 言う.replace(/と一緒に、今昔のサーバに送ります$/, "").replace(/^保存した場所を全部/, "場所").split("、");
+      const 名 = [...new Set(並びの名.map(([, x]) => x))];
+      must(並べる(並び) === 並べる(名), `文は「${並べる(並び)}」、送った物は「${並べる(名)}」`);
+      return `${送った.length} 件 ／ ${名.join("・")}`;
     },
   });
 }
