@@ -3986,7 +3986,7 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
       must(/長野県軽井沢町/.test(r.字[0]), `町名が無い: ${r.字[0]}`);
       must(/低地/.test(r.字[0]), `足元の区分が無い: ${r.字[0]}`);
       must(/きょう|きのう|日前|週間前|か月前/.test(r.字[0]), `保存日が無い: ${r.字[0]}`);
-      must(/どこにも送りません/.test(r.断り), `どこにも送らないと言っていない: ${r.断り}`);
+      must(r.断り === "保存した場所は、この端末にだけ残っています。", `この端末にだけ残ると言っていない: ${r.断り}`);
       must(!r.小さい.length, `44 を割る操作要素がある: ${r.小さい.map((x) => `${x.t}=${x.w}x${x.h}`).join(" ")}`);
       must(r.あふれ === 0, `横へ ${r.あふれ}px あふれている`);
       return `${r.件数} 件・1 行 1 押し先・${r.先[0]}`;
@@ -3994,14 +3994,14 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
   });
 }
 
-// ---- 端末の外へ出すボタンは、押す前に、預かると言う ----
+// ---- 端末の外へ出すボタンは、押す前に、サーバに送ると言う ----
 //   ボタンと一緒に出て、一緒に消える。読み上げでも、ボタンの説明として届く。
-const 預かる字 = "押すと、保存した場所をこちらのサーバで預かります。";
-const 預かる行 = (page) => page.evaluate(() => {
+const 送る字 = "押すと、保存した場所がサーバに送られ、ほかの端末でも開けるようになります。";
+const 送る行 = (page) => page.evaluate(() => {
   const 行 = document.getElementById("crossDevNote"), 口 = document.getElementById("crossDev");
   const a = 行?.getBoundingClientRect(), b = 口.getBoundingClientRect();
   return { 口: 口.checkVisibility(), 行: !!行?.checkVisibility(), 字: 行?.textContent.trim(),
-    間: a ? Math.round(b.top - a.bottom) : null, 上の断り: a ? Math.round(a.top - document.getElementById("listNote").getBoundingClientRect().bottom) : null,
+    間: a ? Math.round(a.top - b.bottom) : null,
     横: document.documentElement.scrollWidth - innerWidth };
 });
 const 読み上げ = async (page) => {
@@ -4012,7 +4012,7 @@ const 読み上げ = async (page) => {
   return { 名: n.name?.value ?? "", 説明: n.description?.value ?? "" };
 };
 for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [320, 640, 2]]) CASES.push({
-  name: `別の端末で見るボタンは、押す前に、サーバで預かると言う（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+  name: `別の端末で見るボタンは、押す前に、サーバに送ると言う（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
   path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
   setup: async (page) => {
     await page.route("**/api/handoff", (r) => r.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
@@ -4023,23 +4023,23 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
   },
   async check(page) {
     const 見る = async (いつ) => {
-      const r = await 預かる行(page);
-      must(r.口 && r.行 && r.字 === 預かる字, `${いつ}: 預かると言っていない: ${JSON.stringify(r)}`);
-      // すぐ上に在り、上の断りよりボタンに近い（重ならない）
-      must(r.間 >= 0 && r.間 < r.上の断り, `${いつ}: ボタンのすぐ上に無い（間 ${r.間}・上の断りから ${r.上の断り}）`);
+      const r = await 送る行(page);
+      must(r.口 && r.行 && r.字 === 送る字, `${いつ}: サーバに送ると言っていない: ${JSON.stringify(r)}`);
+      // すぐ下に在る（重ならない・離れない）
+      must(r.間 >= 0 && r.間 <= 16 * 倍, `${いつ}: ボタンのすぐ下に無い（間 ${r.間}px）`);
       must(r.横 <= 0, `${いつ}: 横に ${r.横}px あふれている`);
       const 声 = await 読み上げ(page);
-      must(/PC やタブレットでも見る/.test(声.名) && 声.説明 === 預かる字, `${いつ}: 読み上げでボタンと結び付いていない: ${JSON.stringify(声)}`);
+      must(/PC やタブレットでも見る/.test(声.名) && 声.説明 === 送る字, `${いつ}: 読み上げでボタンと結び付いていない: ${JSON.stringify(声)}`);
     };
     await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
     await 見る("押す前");
-    // もう一度押すと、また預かる。閉じたあとも同じことを言う
+    // もう一度押すと、また送る。閉じたあとも同じことを言う
     await page.locator("#crossDev").click();
     await 待つ(page, () => document.getElementById("code").checkVisibility(), "合言葉の板");
     await page.locator("#codeClose").click(); await 見る("閉じたあと");
     // ほかのタブで全部外したら、ボタンと一緒に消える
     await page.evaluate(() => { const k = "konjaku-next-saved-v1"; localStorage.setItem(k, "[]"); dispatchEvent(new StorageEvent("storage", { key: k })); });
-    const 後 = await 預かる行(page);
+    const 後 = await 送る行(page);
     must(!後.口 && !後.行, `渡すものが無いのに残っている: ${JSON.stringify(後)}`);
     return "押す前・閉じたあとに言い、全部外すと消える";
   },
@@ -4049,13 +4049,13 @@ for (const [名, 仕込む] of [
   ["控えが壊れている", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
   ["置き場が無い", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
 ]) CASES.push({
-  name: `渡すボタンが無いときは、サーバで預かるとも言わない（${名}）`,
+  name: `渡すボタンが無いときは、サーバに送るとも言わない（${名}）`,
   path: "/saved", origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.addInitScript(仕込む),
   async check(page) {
     await 待つ(page, () => document.getElementById("listEmpty").checkVisibility(), "空の案内");
-    const r = await 預かる行(page);
-    must(!r.口 && !r.行 && r.字 === 預かる字, `ボタンが無いのに、行が出ている: ${JSON.stringify(r)}`);
+    const r = await 送る行(page);
+    must(!r.口 && !r.行 && r.字 === 送る字, `ボタンが無いのに、行が出ている: ${JSON.stringify(r)}`);
     return "ボタンも行も出ない";
   },
 });
@@ -4079,8 +4079,8 @@ CASES.push({
     // ⚠ **何をすれば並ぶか**（⚠ 保存の道と、⚠ 受け取る道の 2 つ）
     must(/保存/.test(r.本文) && /並びます/.test(r.本文), `保存の道を言っていない: ${r.本文}`);
     must(/合言葉/.test(r.本文), `別の端末から受け取る道を言っていない: ${r.本文}`);
-    // ⚠ **0 件のときに「どこにも送りません」を出さない**（⚠ 送るものが無い）
-    must(!r.断り, "1 件も無いのに「どこにも送りません」を出している");
+    // ⚠ **0 件のときに、残っているとは言わない**（⚠ 残っているものが無い）
+    must(!r.断り, "1 件も無いのに「この端末にだけ残っています」を出している");
     must(r.戻る道 === "./", `アプリへ戻る道が無い: ${r.戻る道}`);
     return `「${r.見出し}」／ ${r.本文.slice(0, 30)}…`;
   },
