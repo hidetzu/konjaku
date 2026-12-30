@@ -91,6 +91,23 @@ head("名乗り");
     : ok(`/about の名乗りは、画面の問いと揃っている（${title}）`);
 }
 
+// /saved の説明文 3 つが同じ字で、「この端末だけ」「どこにも送らない」と言っていないこと。
+//   渡すボタンを押すと、保存した場所はサーバに送られる。言い切ると嘘になる。
+{
+  const sv = await readFile(join(PUB, "saved.html"), "utf8");
+  const 説明 = ['name="description"', 'property="og:description"', 'name="twitter:description"']
+    .map((k) => [k, new RegExp(`${k} content="([^"]+)"`).exec(sv)?.[1]?.trim()]);
+  const 欠け = 説明.filter(([, v]) => !v).map(([k]) => `${k} を読めない`);
+  const 字 = new Set(説明.map(([, v]) => v));
+  if (字.size !== 1) 欠け.push(`3 つの字が違う: ${[...字].join(" ／ ")}`);
+  for (const v of 字) {
+    if (!/この端末に残っています/.test(v ?? "")) 欠け.push(`この端末に残っていると言っていない: 「${v}」`);
+    if (/だけ|送(りません|らない)/.test(v ?? "")) 欠け.push(`言い切りすぎている: 「${v}」`);
+  }
+  欠け.length ? bad(`/saved の説明文: ${欠け.join(" ／ ")}`)
+    : ok("/saved の説明文 3 つは同じ字で、この端末だけとは言い切っていない");
+}
+
 // ⚠ **`/about` が挙げる深掘りの節は、⚠ `deep.html` に実在すること**（2026-09-11）。
 //
 // ⚠ **`/about` は外からの入口なので、⚠ ここで約束したものは、⚠ 深掘りで出てこないと嘘になる。**
