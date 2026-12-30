@@ -229,7 +229,27 @@ for (const [名, width, height, 字] of [["1280", 1280, 800, 1], ["700", 700, 90
   await page.waitForURL((u) => u.pathname === "/saved"); await 読めた(page, 甲);
   const r = await 見る(page); 揃う(r, 甲, "受け取ったあと");
   must(r.行 === 2, `一覧が ${r.行} 件（2 件のはず）`);
+  must(await page.locator("#listSaid").isVisible(), "何件足したかの 1 行が見えない");
   const 言った = await page.locator("#listSaid").innerText();
   must(/2/.test(言った), `何件足したかを言っていない: ${言った}`);
   return 言った;
 }, { 並び: null, path: "/take", setup: (page) => 合言葉の口(page) });
+
+足す("選んだ場所が、このサイトへの要求に載らない。計測は 1 本だけ", async (page) => {
+  const 自分へ = [];
+  page.on("request", async (r) => { if (r.url().startsWith(NEXT_BASE)) 自分へ.push(r); });
+  await page.reload(); await 読めた(page, 甲);
+  await 行(page, 1).click(); await 読めた(page, 乙);
+  await 行(page, 2).click(); await 読めた(page, 丙);
+  must(new URL(page.url()).search + new URL(page.url()).hash === "", `URL に何か載っている: ${page.url()}`);
+  const 数 = [甲, 乙, 丙].flatMap((p) => [p.lat, p.lon]).map((n) => n.toFixed(2));
+  const 全部 = await Promise.all(自分へ.map(async (r) =>
+    decodeURIComponent([r.url(), (await r.allHeaders()).referer ?? "", r.postData() ?? ""].join(" "))));
+  must(全部.length > 20, `要求を ${全部.length} 本しか見ていない`);
+  const 漏れ = 全部.filter((t) => 数.some((n) => t.includes(n)));
+  must(!漏れ.length, `座標が載っている: ${漏れ[0]}`);
+  const 計測 = 自分へ.filter((r) => r.url().endsWith("/api/events")).map((r) => JSON.parse(r.postData()));
+  must(計測.length === 1 && 計測[0].event_type === "page_load" && 計測[0].metadata.page === "saved",
+    `計測が 1 本でない: ${JSON.stringify(計測)}`);
+  return `要求 ${全部.length} 本・計測 1 本`;
+}, { setup: (page) => page.route("**/api/events", (r) => r.fulfill({ status: 204, body: "" })) });
