@@ -3852,6 +3852,66 @@ for (const [名, 見る, opts] of [
     await 待つ(A, () => !document.getElementById("did").textContent, "場所を変えたあと、1 行が消えること");
     return "どれも消える";
   }],
+  ["順番を待つあいだに続けて押しても、効くのは初めの 1 回だけ", async ({ 地図, 読む }) => {
+    const A = await 地図("豊洲"), 元 = await 読む(A);
+    // 順番を持ったまま、続けて押す。放すのは押し終えてから
+    const pressWhileWaiting = async (...selectors) => {
+      await A.evaluate(([k, list]) => navigator.locks.request(k, () => { for (const s of list) document.querySelector(s).click(); }), [控えの鍵, selectors]);
+      await waitForWrite(A);
+    };
+    await pressWhileWaiting("#save", "#save");
+    await 言うはず(A, 外した字, "外すを 2 回");
+    must((await 読む(A)).length === 2, "外すを 2 回押したら、1 件だけ外れていない");
+    await pressWhileWaiting("#did button", "#save");
+    await 言うはず(A, { 字: "", 口: "", 印: "★ 保存" }, "元に戻す、保存の順");
+    must(JSON.stringify(await 読む(A)) === JSON.stringify(元), "元に戻したものが、前と違う");
+    await pressWhileWaiting("#save");
+    await pressWhileWaiting("#save", "#did button");
+    await 言うはず(A, した字, "保存、元に戻すの順");
+    must((await 読む(A)).length === 3 && 保存の数(A) === 1, `二重に足したか、数えた: ${(await 読む(A)).length} 件・${保存の数(A)} 回`);
+    return "外す・元に戻す・保存の、どれも 1 回分";
+  }, { 控え: 三件 }],
+  ["順番を待つあいだに場所が変わったら、別の場所の下で「保存しました」と言わない。保存は残る", async ({ 地図, 印を待つ, 同じ }) => {
+    const A = await 地図("豊洲");
+    // 移った先の答えが出るまで、書くのを待たせる。2 秒であきらめる時計は止める（遅い機械で、先に「書けない」になる）
+    await A.evaluate(() => { const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...rest) => (ms === 2000 ? 0 : real(f, ms, ...rest)); });
+    await holdTurn(A);
+    await A.locator("#save").click();
+    await A.evaluate(([latitude, longitude]) => Object.defineProperty(navigator, "geolocation", { configurable: true,
+      value: { getCurrentPosition: (done) => done({ coords: { latitude, longitude } }) } }), 点の名.浦安);
+    await A.click("#here");
+    await 印を待つ(A, true, "保存ずみの浦安へ移った");   // 豊洲はまだ書けていない。★ になるのは浦安だけ
+    await 同じ(A, ["浦安"], "書く前");
+    await A.evaluate(() => window.releaseTurn());
+    await A.waitForFunction(() => window.町名を読んだ);   // 町名を聞くのは、書けて、1 行を決めたあと
+    await 言うはず(A, { 字: "", 口: "", 印: "★ 保存" }, "浦安で待っている");
+    await 同じ(A, ["浦安", "豊洲"], "書いたあと");
+    must(保存の数(A) === 1, "保存として数えていない");
+    return "黙って、豊洲は保存ずみ";
+  }],
+  ["控えを変えるときに例外が出ても、押せないまま残らない（保存・元に戻す・受け取り）", async ({ 開く, 地図, 同じ, 預ける }) => {
+    // 次の 1 回だけ、変えるときに投げる。投げたことは、受け手の無い失敗として届く
+    const throwOnce = (t) => t.evaluate(() => {
+      const real = KonjakuSaved.change;
+      window.threw = false;
+      addEventListener("unhandledrejection", (e) => { if (e.reason?.message === "わざと") { e.preventDefault(); window.threw = true; } }, { once: true });
+      KonjakuSaved.change = (store) => { KonjakuSaved.change = real; return real(store, () => { throw new Error("わざと"); }); };
+    });
+    const threw = (t) => 待つ(t, () => window.threw, "わざと投げた例外");
+    const A = await 地図("豊洲"), B = await 開く("/take"), code = await 預ける(B, [点にする("春日部")]);
+    await throwOnce(A); await A.locator("#save").click(); await threw(A);
+    await 言うはず(A, { 字: "", 口: "", 印: "☆ 保存" }, "保存で例外が出た");
+    await A.locator("#save").click(); await waitForWrite(A); await 言うはず(A, した字, "もう一度、保存を押した");
+    await A.locator("#save").click(); await waitForWrite(A);
+    await throwOnce(A); await A.locator("#did button").click(); await threw(A);
+    await 言うはず(A, 外した字, "元に戻すで例外が出た");
+    await A.locator("#did button").click(); await waitForWrite(A); await 言うはず(A, { 字: "", 印: "★ 保存" }, "もう一度、元に戻すを押した");
+    await throwOnce(B); await B.locator("#recvIn").fill(code); await B.locator("#recvGo").click(); await threw(B);
+    must(await B.locator("#recvGo").isEnabled(), "受け取りで例外が出たら、「受け取る」が押せないまま残った");
+    await B.locator("#recvGo").click(); await B.waitForURL(/\/saved/);
+    await 同じ(B, ["浦安", "春日部", "豊洲"], "もう一度、受け取った");
+    return "3 つとも、もう一度押せばできる";
+  }],
 ]) CASES.push({
   name: `${名}（保存の 1 行）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => タブで見る(page, 見る, opts),
@@ -3892,6 +3952,59 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
     await page.locator("#save").click(); await waitForWrite(page); 出た.push(await 測る("外した", true));
     must(!出た.some(Boolean), 出た.filter(Boolean).join(" ／ "));
     return "押す前・保存した・外したの 3 とおり";
+  },
+});
+
+// 境目の 1 行と色の一覧は、保存したあとに届くことがある。届くと、1 行の上が伸びる。
+//   返事を止めておき、保存のあとに放して、その順を必ず作る。
+for (const [caseName, height, scrollAway] of [
+  ["保存の 1 行は、境目と色の一覧があとから届いても、画面の外へ押し出されない", 800, false],
+  ["保存の 1 行から人が送って離れたら、境目と色の一覧が届いても、板を動かさない", 600, true],   // 上まで送ると 1 行が隠れる高さ
+]) CASES.push({
+  name: `${caseName}（1280×${height}・字 200%）`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1280, height },
+  async setup(page) {
+    // 足元の 1 枚だけ先に返す。答えはそれで出て、境目と色は残りを待つ
+    const held = [];
+    page.releaseTiles = async () => { page.isReleased = true; for (const r of held.splice(0)) await r.fallback(); };
+    await page.route(/experimental_landformclassification1\//, (r) =>
+      page.isReleased || r.request().url().includes("/16/58217/25812.") ? r.fallback() : void held.push(r));
+  },
+  async check(page) {
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await waitAnswer(page);
+    // 1 行は、書けてから出る。書く順番を先に取っておき、押したあとに譲る
+    await page.evaluate((k) => new Promise((held) => { navigator.locks.request(k, () => new Promise((ok) => { window.releaseWrite = ok; held(); })); }), 控えの鍵);
+    await page.locator("#save").click();
+    must(await page.locator("#did").textContent() === "", "書ける前に、保存の 1 行が出た");
+    await page.evaluate(() => window.releaseWrite()); await waitForWrite(page);
+    const measure = () => page.evaluate(() => {
+      const card = document.getElementById("card"), line = document.getElementById("did").getBoundingClientRect(), box = card.getBoundingClientRect();
+      return { isVisible: line.height > 10 && line.top >= box.top - 1 && line.bottom <= Math.min(box.bottom, innerHeight) + 1,
+        top: Math.round(line.top), bottom: Math.round(line.bottom), scrollTop: Math.round(card.scrollTop), scrollHeight: card.scrollHeight };
+    });
+    const late = () => !document.getElementById("edge").hidden && document.querySelectorAll("#legend li").length > 0;
+    must(!await page.evaluate(() => !document.getElementById("edge").hidden || document.querySelectorAll("#legend li").length > 0), "境目か色が、保存の前に届いている（この検査が何も見ていない）");
+    must((await measure()).isVisible, "保存した直後に、1 行が見えていない");
+    if (scrollAway) {
+      await page.locator("#card").hover(); await page.mouse.wheel(0, -5000);
+      await 待つ(page, () => document.getElementById("card").scrollTop === 0, "板をいちばん上まで送ること");
+      must(!(await measure()).isVisible, "上まで送っても、1 行が見えている（この検査が何も見ていない）");
+    }
+    const before = await measure();
+    // 書き換わった直後にも測る。描くまで待つと、そのあいだのずれを見逃す
+    await page.evaluate(() => {
+      window.pushedOut = [];
+      const record = new MutationObserver(() => { const y = document.getElementById("did").getBoundingClientRect().bottom; if (y > innerHeight + 1) window.pushedOut.push(Math.round(y)); });
+      for (const id of ["edge", "legend"]) record.observe(document.getElementById(id), { childList: true, characterData: true, attributes: true, subtree: true });
+    });
+    await page.releaseTiles();
+    await 待つ(page, late, "境目と色の一覧");
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const after = await measure();
+    must(after.scrollHeight > before.scrollHeight, `板の中身が伸びていない（この検査が何も見ていない）: ${JSON.stringify({ before, after })}`);
+    if (scrollAway) must(after.scrollTop === 0 && !after.isVisible, `人が送ったあとに、板が動いた: ${JSON.stringify({ before, after })}`);
+    else must(after.isVisible && !(await page.evaluate(() => window.pushedOut)).length, `1 行が画面の外へ出た: ${JSON.stringify({ before, after, pushedOut: await page.evaluate(() => window.pushedOut) })}`);
+    return `${before.scrollHeight} → ${after.scrollHeight}px・送り ${after.scrollTop}`;
   },
 });
 
