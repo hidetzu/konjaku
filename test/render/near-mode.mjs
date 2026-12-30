@@ -5,7 +5,8 @@ import { NEXT_BASE, must } from "./lib.mjs";
 
 export const CASES = [];
 const 束 = "/data/monument/all.json", 道 = "/data/walk.json";
-const 所 = { 富岡: [35.672062, 139.799647], 豊洲: [35.6553, 139.7967], 東陽: [35.67355, 139.81303], 金沢: [36.5613, 136.6563], 帯広: [42.924, 143.196], 山: [43.45, 142.95] };
+const 所 = { 富岡: [35.672062, 139.799647], 豊洲: [35.6553, 139.7967], 東陽: [35.67355, 139.81303], 点線だけ: [35.67281, 139.80396],   // 番号 7 と 8 のまん中。320px では、どちらも画面の外
+  金沢: [36.5613, 136.6563], 帯広: [42.924, 143.196], 山: [43.45, 142.95] };
 const 足す = (name, 始め, check, more = {}) => CASES.push({ name: `「近く」の画面: ${name}`, path: 始め ? `/?ll=${所[始め]}` : "/",
   origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more, check });
 const 待つ = (page, fn, 名, 渡す = null, timeout = 20000) => page.waitForFunction(fn, 渡す, { timeout }).catch(() => { throw new Error(`${名}（待っても、そうならない）`); });
@@ -116,6 +117,17 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   must((await 見る(page)).札 === "" && !await page.locator(".near-marks").isVisible(), "「地図」へ戻っても、断りか印が残っている");
   return 遠.札;
 });
+
+足す("番号が 1 つも見えず、点線だけが見える所でも、「点線は順番です」と言う", "点線だけ", async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  await 待つ(page, () => document.getElementById("nearNote").checkVisibility(), "散歩道の 1 行が出る");
+  const 線 = await page.evaluate(() => { const l = document.querySelector(".near-marks__dots"), m = l.getScreenCTM(), 点 = [...l.points].map((p) => p.matrixTransform(m)), 下 = document.getElementById("card").getBoundingClientRect().top;
+    return l.checkVisibility() && 点.some((b, i) => { const a = 点[i - 1]; return a && Math.min(a.x, b.x) < 0 && Math.max(a.x, b.x) > innerWidth && [a, b].every((p) => p.y > 80 && p.y < 下); }); });
+  const r = await 見る(page);
+  must(線 && r.番 === 0, `点線だけが見える形になっていない（この検査が何も見ていない）: 線 ${線} ${JSON.stringify(r)}`);
+  must(/^点線は順番です。いちばん近い目印は、.+（.+）$/.test(r.札), `点線が見えているのに、順番だと言っていない: ${JSON.stringify(r)}`);
+  return r.札;
+}, { viewport: { width: 320, height: 568 } });
 
 足す("番号を押すと、そこがふつうの答えになり、番号は選ばれたまま残る", "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
