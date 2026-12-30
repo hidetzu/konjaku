@@ -8,7 +8,7 @@ Issue も PR も、日本語で構いません。
 - [`docs/SPEC.md`](docs/SPEC.md) — 何を言い、何を言わないか。**「掟」の節は、先に読んでください**
 - [`CLAUDE.md`](CLAUDE.md) と [`.claude/rules/`](.claude/rules/README.md) — 作業のきまり
 
-コードのコメントにある `docs/adr/` の番号は、昔の決めの記録です。いまは外してあり、[git の履歴（3d03bec）](https://github.com/hidetzu/konjaku/tree/3d03bec4845ae5a3235ad62d43a9bb6ce47b4c30/docs/adr)で読めます。
+コードのコメントにある `docs/adr/` の番号と、DOMAIN、sync-api という文書は、昔の記録です。いまは外してあり、[git の履歴（3d03bec）](https://github.com/hidetzu/konjaku/tree/3d03bec4845ae5a3235ad62d43a9bb6ce47b4c30/docs)で読めます。
 いまの決めは、理由と一緒に SPEC に書きます。小さい直しの理由は、PR に書きます。
 
 ## 動かす
