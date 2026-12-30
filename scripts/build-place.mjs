@@ -36,7 +36,7 @@ const 地点 = [
 const ROOT = join(import.meta.dirname, "..");
 const PORT = Number(process.env.BUILD_PLACE_PORT ?? 8124);
 const CHECK = process.argv.includes("--check");
-// ⚠ **人が読む日付なので JST**（⚠ 計測の日は UTC。`docs/adr/0102`。⚠ 混ぜない）。
+// ⚠ **人が読む日付なので JST**（計測の日も日本時間。決めるのは `record-date.js`）。
 const 今日 = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
 
 // ⚠ **答えを待つ。**⚠ **器ではなく、⚠ 結果の字を待つ**（`CLAUDE.md` §9）。
