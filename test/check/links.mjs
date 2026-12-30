@@ -236,7 +236,6 @@ head("6. 外部リンク");
     // 外した文書を、まだ指している所。直せるときに直し、直したらここも落とす。
     const 外した = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
     const 残り = new Map([
-      ["migrations/0002_handoff.sql", "当てたあとの記録なので、書き換えない"],
       ["public/land.js", "画面の組み直しと重なるので、そのあとで直す"],
       ["public/privacy.html", "同上"],
       ["public/saved-page.js", "同上"],
