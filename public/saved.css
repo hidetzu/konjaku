@@ -75,6 +75,9 @@ html{overflow-anchor:none}
   font-weight:700; cursor:pointer;
 }
 .list__hand[hidden]{display:none}
+/* 押すと何が起きるかの 1 行。上の断りより、ボタンに寄せる。 */
+.list__handNote{margin:var(--gap-block) 0 0; font-size:var(--text-xs); color:var(--ink-2); line-height:1.6}
+.list__handNote + .list__hand{margin-top:var(--gap-sub)}
 .list__hand:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 .code{

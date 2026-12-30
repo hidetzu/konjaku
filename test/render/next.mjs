@@ -4016,6 +4016,73 @@ CASES.push({
 });
 
 
+// ---- 端末の外へ出すボタンは、押す前に、預かると言う ----
+//   ボタンと一緒に出て、一緒に消える。読み上げでも、ボタンの説明として届く。
+const 預かる字 = "押すと、保存した場所をこちらのサーバで預かります。";
+const 預かる行 = (page) => page.evaluate(() => {
+  const 行 = document.getElementById("crossDevNote"), 口 = document.getElementById("crossDev");
+  const a = 行?.getBoundingClientRect(), b = 口.getBoundingClientRect();
+  return { 口: 口.checkVisibility(), 行: !!行?.checkVisibility(), 字: 行?.textContent.trim(),
+    間: a ? Math.round(b.top - a.bottom) : null, 上の断り: a ? Math.round(a.top - document.getElementById("listNote").getBoundingClientRect().bottom) : null,
+    横: document.documentElement.scrollWidth - innerWidth };
+});
+const 読み上げ = async (page) => {
+  const c = await page.context().newCDPSession(page);
+  const { root } = await c.send("DOM.getDocument");
+  const { nodeId } = await c.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#crossDev" });
+  const { nodes: [n] } = await c.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+  return { 名: n.name?.value ?? "", 説明: n.description?.value ?? "" };
+};
+for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [320, 640, 2]]) CASES.push({
+  name: `別の端末で見るボタンは、押す前に、サーバで預かると言う（${幅}px${倍 > 1 ? "・字 200%" : ""}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
+  setup: async (page) => {
+    await page.route("**/api/handoff", (r) => r.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+    await page.addInitScript(([倍]) => {
+      localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6553, lon: 139.7967, name: "豊洲", value: "旧水部", at: 1 }]));
+      addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${倍 * 100}%`; });
+    }, [倍]);
+  },
+  async check(page) {
+    const 見る = async (いつ) => {
+      const r = await 預かる行(page);
+      must(r.口 && r.行 && r.字 === 預かる字, `${いつ}: 預かると言っていない: ${JSON.stringify(r)}`);
+      // すぐ上に在り、上の断りよりボタンに近い（重ならない）
+      must(r.間 >= 0 && r.間 < r.上の断り, `${いつ}: ボタンのすぐ上に無い（間 ${r.間}・上の断りから ${r.上の断り}）`);
+      must(r.横 <= 0, `${いつ}: 横に ${r.横}px あふれている`);
+      const 声 = await 読み上げ(page);
+      must(/PC やタブレットでも見る/.test(声.名) && 声.説明 === 預かる字, `${いつ}: 読み上げでボタンと結び付いていない: ${JSON.stringify(声)}`);
+    };
+    await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
+    await 見る("押す前");
+    // もう一度押すと、また預かる。閉じたあとも同じことを言う
+    await page.locator("#crossDev").click();
+    await 待つ(page, () => document.getElementById("code").checkVisibility(), "合言葉の板");
+    await page.locator("#codeClose").click(); await 見る("閉じたあと");
+    // ほかのタブで全部外したら、ボタンと一緒に消える
+    await page.evaluate(() => { const k = "konjaku-next-saved-v1"; localStorage.setItem(k, "[]"); dispatchEvent(new StorageEvent("storage", { key: k })); });
+    const 後 = await 預かる行(page);
+    must(!後.口 && !後.行, `渡すものが無いのに残っている: ${JSON.stringify(後)}`);
+    return "押す前・閉じたあとに言い、全部外すと消える";
+  },
+});
+for (const [名, 仕込む] of [
+  ["1 件も無い", () => {}],
+  ["控えが壊れている", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
+  ["置き場が無い", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
+]) CASES.push({
+  name: `渡すボタンが無いときは、サーバで預かるとも言わない（${名}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.addInitScript(仕込む),
+  async check(page) {
+    await 待つ(page, () => document.getElementById("listEmpty").checkVisibility(), "空の案内");
+    const r = await 預かる行(page);
+    must(!r.口 && !r.行 && r.字 === 預かる字, `ボタンが無いのに、行が出ている: ${JSON.stringify(r)}`);
+    return "ボタンも行も出ない";
+  },
+});
+
+
 CASES.push({
   // ⚠ **置けなかったときは、⚠ 進まない**（2026-08-30）。
   //   ⚠ **`/saved` は `localStorage` から作る。**⚠ **置けていなければ、⚠ 何も並ばない。**
