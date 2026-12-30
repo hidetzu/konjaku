@@ -388,10 +388,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 
   // ⚠ **もう読めないと分かっているもの**（2026-08-31 に実測）。⚠ **増やさない。**
   const 失われた = new Map([
-    ["tmp/tmp2.md", "Owner の原文。⚠ ADR 0052・0056・0057 ほかが引く。⚠ 決めたことは ADR 本文が持つ"],
-    ["tmp/tmp3.md", "Owner の原文。⚠ ADR 0030 が引く。⚠ 決めたことは ADR 本文が持つ"],
-    ["tmp/tmp.md", "Owner の原文。⚠ ADR 0049 の「原文」。⚠ 別の内容へ上書きされていた"],
-    ["tmp/measure-urllen.mjs", "その場で測った走り書き。⚠ 数字は ADR 本文に控えてある"],
+    ["tmp/measure-urllen.mjs", "その場で測った走り書き。⚠ 数字は、指しているコメントに控えてある"],
   ]);
 
   const 追跡 = execFileSync("git", ["ls-files", "docs", "test", "public-next", "wrangler.next.jsonc"],
@@ -494,6 +491,6 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     ? bad("CLAUDE.md に宛先の節が 1 つも無い（⚠ この検査は何も見ていない。⚠ 書式が変わった？）")
     : 太り.length
       ? bad(`CLAUDE.md の宛先の節が、⚠ 規則の字を持っている: ${太り.join(" ／ ")}`
-          + "（⚠ **宛先は「正本は〜」の 1 行だけ。**⚠ **要約は、⚠ そこだけ古くなる**。`docs/adr/0121`）")
+          + "（⚠ **宛先は「正本は〜」の 1 行だけ。**⚠ **要約は、⚠ そこだけ古くなる**）")
       : ok(`CLAUDE.md の宛先の節は、⚠ 正本を指すだけ（⚠ ${宛先} 節・⚠ 規則の字は 0 行）`);
 }
