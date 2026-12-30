@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast } from "./lib.mjs";
+import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT } from "./lib.mjs";
 
 head("本番が配っているもの");
 
@@ -742,51 +742,43 @@ else {
     }
   }
 
-  // ---- ⚠ ⑭ 利用者からの窓口が、⚠ 押して行き止まりにならないか ----
+  // ---- ⚠ ⑭ 利用者からの窓口は、どの画面でもメールの 1 つで、同じ中身か ----
   //
-  // ⚠ **問い合わせフォームは自前で持たない**（2026-08-31。Owner 指示）。
-  //   ⚠ **GitHub の Issue Form を窓口にする。**⚠ **公開されることが字で伝わること。**
-  // ⚠ **「お問い合わせ」と言わない**（⚠ 非公開のやり取りに読まれる）。
-  // ⚠ **押しても何も起きない導線を置かない**（ADR 0026）。⚠ **形が在ることを見る。**
+  // 窓口はメールだけ（Owner 判断。SPEC 7 節）。場所・URL・端末の情報は、自動で入れない。
+  //   静的な字だけで作るので、JavaScript がこのリンクを触っていないことも見る。
   {
-    const 窓口 = join(ROOT, ".github/ISSUE_TEMPLATE/feedback.yml");
     const 欠け = [];
-    if (!existsSync(窓口)) {
-      欠け.push("利用者向けの Issue Form（.github/ISSUE_TEMPLATE/feedback.yml）が無い");
-    } else {
-      // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。⚠ **落とさないと、
-      //   ⚠ 検査を説明するコメントに書いた字面を、⚠ 検査自身が拾う**（⚠ 2026-08-31 に踏んだ。
-      //   ⚠ 「ready-for-ai を付けない」と書いた注意書きを、⚠ 付けている証拠として数えた）。
-      const y = readFileSync(窓口, "utf8").replace(/^\s*#.*$/gm, "");
-      // ⚠ **開発自動化のラベルを、⚠ 自動で付けない**（⚠ 付けるのは人だけ）。
-      //   ⚠ **見るのは `labels:` の行**（⚠ ファイルのどこかに語が在るか、ではない）。
-      const ラベル = y.match(/^labels:\s*(.*)$/m)?.[1]?.trim() ?? "（labels が無い）";
-      if (/ready-for-ai/.test(ラベル))
-        欠け.push(`利用者向けの窓口が ready-for-ai を自動で付けている: labels: ${ラベル}`);
-      // ⚠ **必須と任意が、⚠ 意図どおりか**
-      if (!/id:\s*detail[\s\S]*?required:\s*true/.test(y)) 欠け.push("「内容」が必須になっていない");
-      if (!/id:\s*kind[\s\S]*?required:\s*true/.test(y)) 欠け.push("「種類」が必須になっていない");
-      // ⚠ **公開されること・個人情報を書かないことを、⚠ 字で言っているか**
-      if (!/公開/.test(y)) 欠け.push("公開されることを言っていない");
-      if (!/メールアドレス|個人情報/.test(y)) 欠け.push("個人情報を書かない注意が無い");
-    }
-    // ⚠ **画面からの導線。**⚠ **メニューが割れていないかは ⑫ が見る**ので、⚠ ここは行き先と字だけ。
+    const 正 = { 宛先: "contact@konjaku.hidetzu.work", 件名: "今昔へのご意見・不具合報告", 本文: "見ていた場所：\r\n\r\n起きたこと：\r\n" };
     const 画面 = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
-    const 導線 = 画面.filter((f) =>
-      /template=feedback\.yml/.test(readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "")));
-    if (導線.length !== 画面.length)
-      欠け.push(`窓口への導線が ${導線.length} / ${画面.length} 画面にしか無い`);
-    // ⚠ **「お問い合わせ」と言わない。**⚠ **公開されることが、⚠ 導線の字から分かること。**
-    for (const f of 導線) {
-      const 字 = readFileSync(join(NEXT, f), "utf8")
-        .match(/template=feedback\.yml"[^>]*>([^<]+)</)?.[1] ?? "";
-      if (/お問い合わせ/.test(字)) 欠け.push(`${f}: 導線が「お問い合わせ」と言っている（⚠ 非公開に読まれる）`);
-      if (!/GitHub|公開/.test(字)) 欠け.push(`${f}: 公開の投稿になることが、⚠ 導線の字から分からない: ${字}`);
+    let 数 = 0;
+    for (const f of 画面) {
+      const H = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+      const 口 = [...H.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter((m) => /ご意見|不具合/.test(m[2]));
+      const 要る = /class="foot__link"/.test(H) ? 2 : 1;   // 地図の画面は、ページの下を持たない
+      if (口.length !== 要る) 欠け.push(`${f}: 窓口のリンクが ${口.length} 本（${要る} 本のはず）`);
+      for (const [, 札, 字] of 口) {
+        数++;
+        if (字 !== "ご意見・不具合報告") 欠け.push(`${f}: 字が違う: ${字}`);
+        if (/target=|\son\w+=|\sid=|data-/.test(札)) 欠け.push(`${f}: 静的なリンクでない: ${札.replace(/href="[^"]*"/, "")}`);
+      }
+      // 件名か本文の付いた mailto は、どこに在っても同じ中身
+      for (const [, h] of H.matchAll(/href="(mailto:[^"]*)"/g)) {
+        const u = new URL(h.replaceAll("&amp;", "&")), 鍵 = [...u.searchParams.keys()].join();
+        if (u.pathname !== 正.宛先) 欠け.push(`${f}: 宛先が違う: ${u.pathname}`);
+        if (!u.search) continue;                            // 連絡先としてのアドレスだけのリンク
+        if (鍵 !== "subject,body" || u.searchParams.get("subject") !== 正.件名 || u.searchParams.get("body") !== 正.本文)
+          欠け.push(`${f}: メールの中身が違う: ${decodeURIComponent(u.search)}`);
+      }
+      if (口.some(([, 札]) => !/href="mailto:[^"?]+\?subject=/.test(札))) 欠け.push(`${f}: 窓口がメールになっていない`);
+      if (/github\.com\/[\w-]+\/konjaku\/issues/.test(H)) 欠け.push(`${f}: GitHub の Issue への案内が残っている`);
     }
+    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".js")))
+      if (/mailto:|foot__link|menu__item/.test(readFileSync(join(NEXT, f), "utf8").replace(LINE_COMMENT, "$1")))
+        欠け.push(`${f}: 窓口のリンクを触っている`);
+    if (existsSync(join(ROOT, ".github/ISSUE_TEMPLATE/feedback.yml"))) 欠け.push("利用者向けの Issue Form が残っている");
     欠け.length
       ? bad(`利用者からの窓口が整っていない: ${欠け.join(" ／ ")}`)
-      : ok(`利用者からの窓口は Issue Form 1 つ（⚠ 種類と内容が必須・⚠ 公開と個人情報の注意あり・`
-          + `⚠ ${導線.length} 画面から行ける・⚠ 開発自動化のラベルは付けない）`);
+      : ok(`利用者からの窓口はメールの 1 つ（${画面.length} 画面・${数} 本とも同じ件名と見出しだけで、場所も URL も入れない）`);
   }
 
   // ---- ⚠ ⑮ 近くに残る災害の記録が、⚠ 言えないことを言っていないか ----
@@ -1601,49 +1593,33 @@ else {
         const j = ABOUT.indexOf("</section>", i);
         return j < 0 ? ABOUT.slice(i) : ABOUT.slice(i, j);
       };
+      const TERMS_連絡先 = () => readFileSync(join(NEXT, "terms.html"), "utf8").split("第13条").at(-1).split("</section>")[0];
       const 器 = [
         ["使い方", /<ol class="steps">/, /<li class="steps__i">/g, 3],
         ["何を読んでいるか", /<ul class="cards">/, /<li class="cards__i">/g, 4],
         ["言えないこと", /<ul class="notes">/, /<li class="notes__i">/g, 4],
-        // ⚠ **連絡先**（2026-09-05。Owner 判断）。⚠ **公開でよいかで分ける 2 つ。**
-        ["連絡先", /<ul class="cards">/, /<li class="cards__i">/g, 2],
+        ["連絡先", /<ul class="cards">/, /<li class="cards__i">/g, 1],
       ];
-      // ⚠ **連絡先の節が、⚠ 本当に 2 つの行き先を持っていること**（⚠ 器の数だけでは足りない）。
-      //   ⚠ **わざと消しても素通りした**（2026-09-05）。⚠ **中身を見ていなかった。**
+      // 連絡先は、メールの 1 つ。
       {
         const 節 = 節を切る("連絡先");
         if (節) {
-          // ⚠ **カードごとに切る**（2026-09-05 に踏んだ）。
-          //   ⚠ **節ごと見ると、⚠ 隣のカードの字を拾う**
-          //   （⚠ GitHub の側から「公開の場」を消したのに、
-          //    ⚠ メールの側の「公開の場に書きたくないことは」を拾って素通りした）。
-          const 札 = [...節.matchAll(/<li class="cards__i">([\s\S]*?)<\/li>/g)].map((m) => m[1]);
-          const 公開 = 札.find((x) => /github\.com/.test(x)) ?? "";
-          const 非公開 = 札.find((x) => /mailto:/.test(x)) ?? "";
           const 要る = [
-            ["公開の場（GitHub）へ行けること", 公開, /github\.com\/[\w-]+\/konjaku\/issues/],
-            ["公開の場だという断り", 公開, /公開の場/],
-            ["誰でも読めるという断り", 公開, /誰でも読め/],
-            ["メール", 非公開, /mailto:[^"]+@/],
+            // アドレスを字でも見せる（メールのアプリが開かない人のため）
+            ["字で見えるアドレス", />contact@konjaku\.hidetzu\.work<\/a>/],
             // ⚠ **メールで受け取ったものの扱いへ渡す**（⚠ 書いていないことは、していない）
-            ["扱いの行き先", 非公開, /\.\/privacy/],
+            ["扱いの行き先", /\.\/privacy/],
+            // ⚠ **`/privacy` と同じ言い方にする**（2026-09-05。Owner 指示）
+            ["何に使うか", /対応のため/],
           ];
-          for (const [何, どこ, 印] of 要る)
-            if (!印.test(どこ)) 欠け.push(`/about の連絡先に「${何}」が無い`);
-          // ⚠ **`/privacy` と同じ言い方にする**（2026-09-05。Owner 指示）。
-          //   ⚠ **2 か所で違うと、⚠ どちらかが嘘になる。**
-          if (!/対応のため/.test(非公開))
-            欠け.push("/about の連絡先が、⚠ 何に使うかを言っていない");
+          for (const [何, 印] of 要る)
+            if (!印.test(節)) 欠け.push(`/about の連絡先に「${何}」が無い`);
           for (const 狭い of ["返信のためだけ", "第三者へ渡しません"])
-            if (非公開.includes(狭い))
+            if (節.includes(狭い))
               欠け.push(`/about の連絡先に、⚠ 狭い言い方が残っている: ${狭い}`);
-          // ⚠ **規約と同じアドレスを名乗ること**（⚠ 2 か所で違うと、⚠ どちらかが嘘になる）
-          const a = 節.match(/mailto:([^"]+)/)?.[1];
-          const TERMS = readFileSync(join(NEXT, "terms.html"), "utf8");
-          const b = TERMS.match(/mailto:([^"]+)/)?.[1];
-          if (a && b && a !== b)
-            欠け.push(`/about と利用規約で連絡先が違う: ${a} ／ ${b}`);
-          if (!b) 欠け.push("利用規約が連絡先のメールを名乗っていない");
+          // ⚠ **規約も同じアドレスを名乗ること**（⚠ 2 か所で違うと、⚠ どちらかが嘘になる）
+          if (!/<dt class="about__k">運営者<\/dt>/.test(TERMS_連絡先()) || !/>contact@konjaku\.hidetzu\.work<\/a>/.test(TERMS_連絡先()))
+            欠け.push("利用規約の第 13 条が、運営者と連絡先のメールを名乗っていない");
         }
       }
       for (const [名, 外, 中, 数] of 器) {
@@ -1670,7 +1646,7 @@ else {
       // ⚠ **印はフォントに頼らない**（⚠ 2026-09-02 に ☾ が豆腐になった）。
       //   ⚠ **`/deep` と同じ形**（⚠ 16 の格子・`currentColor`）。
       const 印 = [...ABOUT.matchAll(/<svg class="about__icon"[^>]*>/g)].map((m) => m[0]);
-      if (印.length < 14) 欠け.push(`/about の印が ${印.length} 個しかない（⚠ 3+4+4+5+2）`);
+      if (印.length < 14) 欠け.push(`/about の印が ${印.length} 個しかない（⚠ 3+4+4+5+1）`);
       for (const x of 印) {
         if (!/aria-hidden="true"/.test(x)) 欠け.push("印が読み上げから外れていない");
         if (!/stroke="currentColor"/.test(x)) 欠け.push("印が色みに追いてこない（currentColor でない）");
