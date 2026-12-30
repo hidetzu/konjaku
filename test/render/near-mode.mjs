@@ -217,7 +217,10 @@ const attribOpen = (page) => page.evaluate(() => document.getElementById("attrib
   await page.mouse.click(box.x, box.y); must(await attribOpen(page), "出典の札を押しても、開かない");
   return "輪は境目、札は出典";
 });
-足す("出典の見えない押し代に掛かった番号を押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く", "富岡", async (page) => {
+// 続けて 2 回押しても、Shift を押しながらでも、1 回と同じ
+for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y)], ["続けて 2 回", async (page, at) => { for (const wait of [250, 0]) { await page.mouse.click(at.x, at.y); await page.waitForTimeout(wait); } }],   // 1 回目で地図が動いてから、同じ所を押す
+  ["Shift を押しながら", async (page, at) => { await page.keyboard.down("Shift"); await page.mouse.click(at.x, at.y); await page.keyboard.up("Shift"); }]])
+足す(`出典の見えない押し代に掛かった番号を${pressName}押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く`, "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
   await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
   await page.waitForTimeout(600);
@@ -231,7 +234,7 @@ const attribOpen = (page) => page.evaluate(() => document.getElementById("attrib
     r = await underAttrib(page, ".near-mark");
   }
   must(r.at, `出典の押し代の下に、番号が無い（この検査が何も見ていない）: ${JSON.stringify(r)}`);
-  await page.mouse.click(r.at.x, r.at.y);
+  await press(page, r.at);
   must(!await attribOpen(page), "番号を押したのに、出典が開いた");
   await 待つ(page, () => { const mid = (e) => { const q = e.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; }, [x, y] = mid(document.querySelector(".me"));
     return !document.querySelector("#map[data-sliding]") && [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility() && Math.hypot(mid(e)[0] - x, mid(e)[1] - y) < 30); }, "押した番号が「ここ」へ来る");

@@ -1493,6 +1493,7 @@
     const mark = pressedMark(e);
     if (!mark) return;
     e.preventDefault();
+    前の押し = { x: e.clientX, y: e.clientY, t: e.timeStamp };   // 地図の外の押しなので、ここで覚える。続けて 2 回押したとき、2 回目で出典を開かない
     if (mark.種類 === "stop") document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.closest(".near-mark"))?.closest(".near-mark").click();
     else 印を選ぶ(mark);
   });
