@@ -1,42 +1,33 @@
-// 今昔 — 配っている自然災害伝承碑（z8 のタイル）を、全国で 1 つの束にする。
+// 今昔 — 自然災害伝承碑を、全国で 1 つの束の形にする。外へも、ファイルへも触らない（使うのは ingest-monuments.mjs）。
 //
-// 回し方: `node scripts/monument-bundle.mjs`（取り込み直したときは、ingest-monuments.mjs が続けて呼ぶ）
-//   外へは出ない。public/data/monument/ のタイルを読み、同じ所の all.json へ書く。
+// なぜ 1 つか: 地方ごとに分けると、見ている地方が配信元へ伝わる。
+//   どこを見ていても同じファイルを読めば、伝わらない（docs/SPEC.md）。
 //
-// なぜ要るか: 地図の画面がタイルを読むと、見ている地方が配信元へ伝わる。
-//   どこを見ていても同じファイルを読めば、伝わらない（docs/SPEC.md）。深掘りは、いままでどおりタイルを読む。
-//
-// 中身はタイルと同じで、項目ごとの列に並べ直すだけ。伝承内容・住所・取り出した年は入れない。
-//   位置は小数 6 桁の整数にして、前の碑との差で持つ（圧縮後で約 8% 小さい）。戻すのは monument.js の 束を解く。
-import { readFile, writeFile } from "node:fs/promises";
-import { gzipSync } from "node:zlib";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-
+// 災害名・種別は出典の字のまま。<br> も、複合の種別（地震・津波）も、「不明」「ほか」も、丸めも落としもしない。
+// 項目ごとの列に並べ、位置は小数 6 桁の整数にして、前の碑との差で持つ（圧縮後で約 8% 小さい）。
+//   戻すのは monument.js の 束を解く。住所と伝承内容は、どの画面も出さないので入れない。
 const 差 = (v) => v.map((x, i) => x - (i ? v[i - 1] : 0));
 
-export function 束ねる({ source, at }, 碑) {
+// 国土地理院の GeoJSON の 1 件を、今昔の形にする。番号か位置が無ければ null。
+export function 碑にする({ properties: p, geometry }) {
+  const c = geometry?.coordinates;
+  if (!p?.ID || !Array.isArray(c) || c.length !== 2) return null;
+  return {
+    id: p.ID, lon: Number(c[0].toFixed(6)), lat: Number(c[1].toFixed(6)),
+    name: String(p.LoreName ?? ""),
+    disasterName: String(p.DisasterName ?? ""),
+    disasterKind: String(p.DisasterKind ?? ""),
+    builtYear: /^\d{4}$/.test(String(p.LoreYear ?? "")) ? Number(p.LoreYear) : null,   // 碑の建立年。災害の年ではない
+  };
+}
+
+export function 束ねる(at, 碑) {
   const 列 = [...碑].sort((a, b) => (a.id < b.id ? -1 : 1));
   const 度 = (k) => 差(列.map((m) => Math.round(m[k] * 1e6)));
   return {
-    note: `${source}。タイルと同じ中身を、項目ごとに並べ直したもの。碑があることと、その地点が被災したことは別。`,
+    note: "国土地理院 自然災害伝承碑。タイルと同じ中身を、項目ごとに並べ直したもの。碑があることと、その地点が被災したことは別。",
     at, count: 列.length,
     id: 列.map((m) => m.id), lon: 度("lon"), lat: 度("lat"),
     ...Object.fromEntries(["name", "disasterName", "disasterKind", "builtYear"].map((k) => [k, 列.map((m) => m[k])])),
   };
-}
-
-export async function 書く(所) {
-  const 読む = async (f) => JSON.parse(await readFile(join(所, f), "utf8"));
-  const 表 = await 読む("tiles.json");
-  const 碑 = (await Promise.all(表.tiles.map((k) => 読む(`${表.z}/${k}.json`)))).flatMap((j) => j.items);
-  if (碑.length !== 表.count) throw new Error(`タイルの碑が ${碑.length} 件で、表の ${表.count} 件と違う`);
-  const 字 = JSON.stringify(束ねる(表, 碑));
-  await writeFile(join(所, "all.json"), 字);
-  return { 数: 碑.length, 生: Buffer.byteLength(字), gz: gzipSync(字).length };
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const r = await 書く(join(new URL("..", import.meta.url).pathname, "public", "data", "monument"));
-  console.log(`束  ${r.数} 件 ／ 生 ${Math.round(r.生 / 1024)}KB ／ gz ${Math.round(r.gz / 1024)}KB`);
 }

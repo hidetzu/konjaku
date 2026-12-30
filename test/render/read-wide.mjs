@@ -284,6 +284,30 @@ for (const [名, width, height, 字] of [["1280", 1280, 800, 1], ["700", 700, 90
   return 言った;
 }, { 並び: null, path: "/take", setup: (page) => 合言葉の口(page) });
 
+{
+  // 要求の並びが場所で変わると、見ている地方が配信元へ伝わる。3 つは、東京・金沢・札幌
+  const 頼んだ = [];
+  足す("どの地方の場所を選んでも、このサイトへ頼むものは同じ", async (page) => {
+    const 組 = [];
+    for (const [n, p] of [甲, 乙, 丙].entries()) {
+      if (n) { 頼んだ.length = 0; await 行(page, n).click(); }
+      await 読めた(page, p);
+      await page.waitForFunction(() => document.getElementById("nearSec")?.hidden === false || document.getElementById("monSec")?.hidden === false, null, { timeout: 20000 });
+      await page.waitForTimeout(1000);
+      組.push([...頼んだ].sort());
+    }
+    // 区分の表（landform.json）は、場所によらず、開いて 1 回だけ読む
+    const データ = 組.map((x) => x.filter((u) => u.startsWith("/data/") && u !== "/data/landform.json").join(" "));
+    must(データ[0].includes("/data/monument/all.json"), `碑の束を読んでいない（この検査が何も見ていない）: ${データ[0]}`);
+    must(データ[1] === データ[0] && データ[2] === データ[0], `場所で、読むデータが違う: ${データ.join(" ／ ")}`);
+    must(組[1].join() === 組[2].join(), `場所で、要求が違う: ${組[1]} ／ ${組[2]}`);
+    return `${データ[1]}`;
+  }, { async setup(page) {
+    頼んだ.length = 0;
+    page.on("request", (r) => { const u = new URL(r.url()); if (u.origin === NEXT_BASE && u.pathname !== "/api/events") 頼んだ.push(u.pathname + u.search); });
+  } });
+}
+
 // 場所が、どこへ届くか。/privacy の 4 の文と合わせて直すこと（ここが落ちたら、文も見る）。
 {
   const J = "www.j-shis.bosai.go.jp", 地理院 = ["cyberjapandata.gsi.go.jp", "maps.gsi.go.jp"];
