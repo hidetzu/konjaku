@@ -26,6 +26,7 @@ import { spawn } from "node:child_process";
 import { writeFile, readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { 日付 } from "../record-date.js";
+import "../public/esc.js";
 
 // ⚠ **1 地点だけ**（hidetzu/konjaku#535 の Out of Scope）。
 //   ⚠ **2 地点以上・一覧・検索は、⚠ `.claude/rules/domain.md` の MUST が禁じている。**
@@ -64,8 +65,7 @@ const 答えを読む = (p) => p.evaluate(() => {
 
 // ⚠ **HTML の中の字は、⚠ ここで作らない。**⚠ **画面から写したものだけを入れる。**
 //   ⚠ **例外は、⚠ この画面そのものの説明と導線**（⚠ 新しい語を作らない形で書く）。
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-  .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const { esc } = globalThis.KonjakuEsc;
 
 // ⚠ **題と説明は 1 か所で作る**（⚠ `title` と `og:title` を別に書くと、⚠ 片方だけ古くなる）。
 const 題 = (名) => `${名}は昔なんだったのか？ — 今昔`;

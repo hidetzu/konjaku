@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import "../public/esc.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WIDTH = 1200;
@@ -40,7 +41,7 @@ export const OGP_PAGES = [
   },
 ];
 
-const esc = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const { esc } = globalThis.KonjakuEsc;
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const file = (path) => join(ROOT, path);
 

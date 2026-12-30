@@ -19,7 +19,7 @@
 // ⚠ これは1か所にしか置かない（掟: 同じ問いに答える実装を2つ持たない）。
 //   scripts/check.mjs が、両ページがこれを読み込んでいることと、
 //   外部由来の受け皿が esc() を通っていることを見ている。
-window.KonjakuEsc = (function () {
+globalThis.KonjakuEsc = (function () {
   "use strict";
 
   // ' も落とす。属性を '…' で囲む書き方が1つでも混ざると、" だけでは破れる

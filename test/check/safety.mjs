@@ -19,7 +19,7 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1189,8 +1189,11 @@ head("7. 外部から来た文字列");
     // ⚠ 手で書いた部分的なエスケープを増やさない。
     //   peel3d.js は `replace(/"/g,"&quot;")` を持っていて、" だけを直し `<` は素通ししていた。
     //   同じ問いに答える実装が2つあると、片方だけが直る（掟: 同じ問いに答える実装を2つ持たない）。
-    const hand = [...htmlFiles, ...jsFiles]
-      .filter((f) => f !== "esc.js" && /replace\([^)]{0,40}&(?:[a-z]+|\#\d+);/.test(src[f]));
+    //   scripts/ も見る。" を替えない写しが在り、属性に入れると破れる形だった。
+    const written = { ...src, ...Object.fromEntries(readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs"))
+      .map((f) => [`scripts/${f}`, readFileSync(join(ROOT, "scripts", f), "utf8")])) };
+    const hand = Object.keys(written)
+      .filter((f) => f !== "esc.js" && /replace(?:All)?\([^)]{0,40}&(?:[a-z]+|\#\d+);|["'][<>&"]["']\s*:\s*["']&/.test(written[f]));
     hand.length
       ? bad(`手書きのエスケープが残っている: ${hand.join(", ")}（esc.js の esc() に寄せること）`)
       : ok("エスケープの実装は esc.js の1か所だけ");
