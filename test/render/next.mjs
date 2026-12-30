@@ -8339,7 +8339,7 @@ CASES.push({
     const 案内 = await page.evaluate(() => KonjakuAnswer.MAP.案内);
     const 初 = await 地図の状態(page);
     must(初.高さ === "map" && !初.板 && 初.一行 === 案内, `初めの画面が「地図だけ＋案内 1 行」でない: ${JSON.stringify(初)}`);
-    must(初.席 === "map,land", `下の帯の席が違う: ${初.席}`);
+    must(初.席 === "map,land,near", `下の帯の席が違う: ${初.席}`);
     // 案内は、地図への押しを止めない。1 度動かしたら消える
     must(await page.evaluate(() => { const r = document.getElementById("say").getBoundingClientRect();
       return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("#map"); }), "案内の 1 行が、地図への押しを止めている");
@@ -8421,7 +8421,7 @@ CASES.push({
     must(放した === 2, `前の場所の 2 段を、無いと返せていない（${放した} 段。この検査が何も見ていない）`);
     await page.waitForTimeout(300);
     const r = await 地図の状態(page);
-    must(r.見る === "land" && r.席 === "map,land" && !r.一行,
+    must(r.見る === "land" && r.席 === "map,land,near" && !r.一行,
       `前の場所の「無い」が、いまの場所の見かたに混ざった: ${JSON.stringify(r)}`);
     return "前の場所の「無い」が遅れて届いても、席も見かたもそのまま";
   },
