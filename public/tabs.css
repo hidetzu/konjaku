@@ -38,4 +38,13 @@
 .tabs__item:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
 /* いまいる画面は、行き先ではなく現在地として見せる。 */
 .tabs__item[aria-current="page"]{color:var(--action); font-weight:700}
+/* 地図の見かたを替える席（地図の画面だけ）。色だけで言わず、上に線も引く。 */
+button.tabs__item{
+  position:relative; padding:0; border:0; background:none; font-family:inherit; font-weight:700; cursor:pointer;
+}
+.tabs[hidden],.tabs__item[hidden]{display:none}
+.tabs__item[aria-pressed="true"]{color:var(--action)}
+.tabs__item[aria-pressed="true"]::before{
+  content:""; position:absolute; left:0; right:0; top:0; height:3px; background:var(--action);
+}
 .tabs__icon{width:1.25rem; height:1.25rem; display:block; flex:none}

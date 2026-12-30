@@ -918,12 +918,17 @@ else {
         欠け.push(`${f} の名乗りが、⚠ 保存一覧へのリンクを持っている（⚠ PC には出さないと決めてある）`);
     }
 
-    // ⚠ **狭い幅の帯（.tabs）からは、⚠ 消さない。**⚠ **スマホの入口は 1 本だけ。**
-    //   ⚠ **両方消すと、⚠ 保存した場所へ行く道が 1 本も無くなる。**
-    for (const f of ["index.html", "saved.html"]) {
-      const tabs = HTML(f).match(/<nav[^>]*class="[^"]*tabs[^"]*"[\s\S]*?<\/nav>/);
-      if (!tabs || !/href="\.\/saved(\.html)?"/.test(tabs[0]))
-        欠け.push(`${f} の帯（スマホ）から、⚠ 保存一覧への入口が消えている`);
+    // スマホの入口は、画面ごとに 1 本だけ。地図は右上の ★、一覧は下の帯。
+    //   両方消すと、保存した場所へ行く道が無くなる。両方に置くと、同じ口が 2 つ並ぶ。
+    {
+      const 帯 = (f) => HTML(f).match(/<(nav|div)[^>]*class="tabs"[\s\S]*?<\/\1>/)?.[0] ?? "";
+      const 一覧へ = /href="\.\/saved(\.html)?"/;
+      const 星 = HTML("index.html").match(/<a[^>]*id="star"[^>]*>/)?.[0] ?? "";
+      if (!一覧へ.test(星)) 欠け.push("地図の右上（スマホ）から、保存一覧への入口が消えている");
+      if (!帯("index.html") || 一覧へ.test(帯("index.html"))) 欠け.push("地図の下の帯が無いか、保存一覧への口を持っている（右上の ★ と 2 本になる）");
+      if (!一覧へ.test(帯("saved.html"))) 欠け.push("saved.html の帯（スマホ）から、保存一覧への入口が消えている");
+      if (!/@media \(min-width:700px\)\{ \.star\{display:none\} \}/.test(readFileSync(join(NEXT, "brand.css"), "utf8")))
+        欠け.push("右上の ★ を、広い幅で隠していない（PC には出さないと決めてある）");
     }
 
     // ⚠ **受け取りの道は残っていること。**⚠ **合言葉が案内する住所は /take。**
@@ -947,7 +952,7 @@ else {
 
     欠け.length
       ? bad(`PC の入口の整理が壊れている: ${欠け.join(" ／ ")}`)
-      : ok("PC の名乗りは保存一覧への道を持たず、⚠ スマホの帯は持ち、"
+      : ok("PC の名乗りは保存一覧への道を持たず、スマホは地図の右上と一覧の帯に持ち、"
           + "⚠ 受け取りの道（/take → ./saved）は残っている");
   }
 
@@ -1744,17 +1749,17 @@ else {
     const css = readFileSync(join(NEXT, "top.css"), "utf8");
     const js = readFileSync(join(NEXT, "top.js"), "utf8");
 
-    // ⚠ **器そのもの。**⚠ **`<details>` で作る**（⚠ 開閉を自前で持たない）。
-    // ⚠ **入れ子を数えて切り出す**（⚠ 中に `#why` の `<details>` が入っている。
+    // 器そのもの。3 つの高さで出し入れするので `<div>`。開くのは外の button（aria-controls で結ぶ）。
+    // ⚠ **入れ子を数えて切り出す**（⚠ 中にも `<div>` が入っている。
     //   ⚠ **非貪欲な正規表現だと、⚠ そこで閉じたことにして、⚠ 凡例が「外にある」と誤報した**）。
     const 切る = () => {
-      const i = html.search(/<details[^>]*id="fold"[^>]*>/);
+      const i = html.search(/<div[^>]*id="fold"[^>]*>/);
       if (i < 0) return null;
       const 始 = html.indexOf(">", i) + 1;
       let 深さ = 1, j = 始;
-      const 印 = /<details\b|<\/details>/g; 印.lastIndex = 始;
+      const 印 = /<div\b|<\/div>/g; 印.lastIndex = 始;
       for (let m; (m = 印.exec(html)); ) {
-        深さ += m[0] === "</details>" ? -1 : 1;
+        深さ += m[0] === "</div>" ? -1 : 1;
         if (深さ === 0) { j = m.index; break; }
       }
       return 深さ === 0 ? html.slice(始, j) : null;
@@ -1762,13 +1767,15 @@ else {
     const 中 = 切る();
     if (中 === null) 欠け.push("狭い幅で畳む器（#fold）が無い（⚠ 閉じていない）");
     else {
-      // ⚠ **押す口が、⚠ 器の中にあること**（⚠ 外に置くと `<details>` が開かない）。
-      if (!/<summary[^>]*class="fold__sum"[^>]*>[^<]*もう少し読む/.test(中))
-        欠け.push("開く口（もう少し読む）が、器の中に無い");
-      // ⚠ **開いた状態を覚えない**（Owner 判断）。⚠ **`open` を書き置かない。**
-      if (/<details[^>]*id="fold"[^>]*\sopen/.test(html))
-        欠け.push("器に open が書いてある（⚠ 開いた状態は覚えないと決めてある）");
-      if (/localStorage[^\n]*fold/.test(js))
+      // 押す口は、器の外にあること（中に置くと、畳んだときに口ごと消える）。
+      const 口 = html.match(/<button[^>]*class="fold__sum"[^>]*>[^<]*もう少し読む/)?.[0] ?? "";
+      if (!口 || 中.includes(口)) 欠け.push("開く口（もう少し読む）が、器の外に無い");
+      if (!/aria-controls="fold"/.test(口) || !/aria-expanded="false"/.test(口))
+        欠け.push("開く口が、何を開くか・開いているかを名乗っていない");
+      // ⚠ **開いた状態を覚えない**（Owner 判断）。初めは「地図だけ」。
+      if (!/data-tall="map"/.test(html))
+        欠け.push("初めの高さが「地図だけ」でない（⚠ 開いた状態は覚えないと決めてある）");
+      if (/localStorage[^\n]*(fold|高さ|tall)/.test(js))
         欠け.push("開いた状態を localStorage に覚えている（⚠ 覚えないと決めてある）");
 
       // ⚠ **畳む側**（⚠ 立ち止まって読むもの）
