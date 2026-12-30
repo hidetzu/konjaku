@@ -204,7 +204,7 @@ export const CASES = [
       await page.locator(".era-back").click();
       await page.waitForTimeout(600);
       await 成り立ちへ(page);
-      await page.waitForTimeout(1500);
+      await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "凡例");
       const more = page.locator("#more:visible, .legend__more button:visible").first();
       if (await more.count()) {
         await more.click(); await page.waitForTimeout(400);
@@ -3852,7 +3852,10 @@ for (const [名, path, viewport, 形 = [null]] of [
       await page.waitForTimeout(3000);
       const 回 = [];
       for (const f of 形) {
-        if (f === PC) await page.setViewportSize(PC);
+        if (f === PC) {   // 広い幅は色を塗る。凡例は塗り終わるまで空なので、出るのを待つ
+          await page.setViewportSize(PC);
+          await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "凡例");
+        }
         else if (f) await page.evaluate(([m, h]) => Object.assign(document.getElementById("app").dataset, { mode: m, tall: h }), f);
         await page.waitForTimeout(f ? 300 : 0);
         回.push(await 消えるか(page));
@@ -7843,7 +7846,8 @@ CASES.push({
 }
 
 // ---- 下の帯の席を出し入れする決まり（public/mode-bar.js） ----
-//   席はまだ 2 つなので、4 つ並べた作りもので見る。時間も押しも本物（指の位置で押す）。
+//   席はまだ 2 つなので、4 つ並べた作りもので見る。押しは本物（指の位置で押す）。
+//   時計は止めて、こちらで進める。本物の時計だと、混んだ機械で 2 秒や 300ms の境目をまたいでしまう。
 {
   const 並べる = (page) => page.evaluate(() => {
     document.getElementById("試し")?.remove();
@@ -7863,6 +7867,7 @@ CASES.push({
   const 押す = (page, x) => page.mouse.click(x, 30);
   const 言う = (page, o) => page.evaluate((o) => window.言う(o), o);
   const 全部 = "map,land,meiji,photo";
+  const 進む = (page, ms) => page.clock.runFor(ms);
   const 場合 = {
     "全部分かったら、無いものだけを 1 回で外す。読めないものは残す": async (page) => {
       await 言う(page, { land: "ok", photo: "absent" });
@@ -7874,13 +7879,13 @@ CASES.push({
     },
     "いつまでも返らないものがあっても、2 秒で、無いと分かった分だけ外す": async (page) => {
       await 言う(page, { land: "ok", photo: "absent" });
-      await page.waitForTimeout(1500);
+      await 進む(page, 1990);
       must(await 席(page) === 全部, "2 秒を待たずに詰めた");
-      await page.waitForTimeout(800);
+      await 進む(page, 20);
       must(await 席(page) === "map,land,meiji", `2 秒たっても、分かった分が外れない: ${await 席(page)}`);
     },
     "2 秒のあとに無いと分かったら、席は残し、押したときに言えるようにする": async (page) => {
-      await page.waitForTimeout(2200);
+      await 進む(page, 2200);
       await 言う(page, { land: "ok", meiji: "absent", photo: "ok" });
       must(await 席(page) === 全部, "2 秒のあとに席が動いた");
       await 押す(page, 250);
@@ -7888,9 +7893,9 @@ CASES.push({
     },
     "詰める前に別の場所を選んだら、前の場所の「無い」で詰めない": async (page) => {
       await 言う(page, { land: "ok", photo: "absent" });
-      await page.waitForTimeout(1000);
+      await 進む(page, 1000);
       await page.evaluate(() => 帯.始める());
-      await page.waitForTimeout(1300);
+      await 進む(page, 1300);
       must(await 席(page) === 全部, "前の場所の期限か結果で詰めた");
     },
     "選んでいた見かたが無かったら、「地図」へ移ると伝える（2 秒のあとでも）": async (page) => {
@@ -7898,21 +7903,22 @@ CASES.push({
       await 言う(page, { land: "ok", meiji: "ok", photo: "absent" });
       must(await 記(page) === "無かった:photo", "選んでいたものが外れたのに、伝わらない");
       await page.evaluate(() => { 帯.選ぶ("photo"); 帯.始める(); });
-      await page.waitForTimeout(2200);
+      await 進む(page, 2200);
       await 言う(page, { land: "ok", meiji: "ok", photo: "absent" });
       must(await 記(page) === "無かった:photo" && await 席(page) === 全部, "2 秒のあとに分かったとき、移らないか、席が動いた");
     },
     "並びが変わってから 300ms は、押しを受けない": async (page) => {
-      await page.waitForTimeout(350);
+      await 進む(page, 350);
       await 言う(page, { land: "absent", meiji: "ok", photo: "ok" });
+      await 進む(page, 290);
       await 押す(page, 200);
       must(await 記(page) === "", "並びが変わった直後の押しで、別の席が開いた");
-      await page.waitForTimeout(350);
+      await 進む(page, 20);
       await 押す(page, 200);
       must(await 記(page) === "meiji:ok", "300ms を過ぎても押せない");
     },
     "指が触れている間は詰めず、触れた席として受けてから詰める": async (page) => {
-      await page.waitForTimeout(350);
+      await 進む(page, 350);
       await page.mouse.move(250, 30); await page.mouse.down();
       await 言う(page, { land: "absent", meiji: "ok", photo: "ok" });
       must(await 席(page) === 全部, "指が触れているのに詰めた");
@@ -7932,7 +7938,7 @@ CASES.push({
       must(await page.evaluate(() => document.activeElement.dataset.mode) === "map", "居た席が消えて、行き先が無くなった");
       await page.keyboard.press("Enter");
       must(await 記(page) === "", "押そうとしたものと違う席が開いた");
-      await page.waitForTimeout(350);
+      await 進む(page, 350);
       await page.keyboard.press("Enter");
       must(await 記(page) === "map:ok", "300ms を過ぎても Enter が効かない");
     },
@@ -7941,6 +7947,7 @@ CASES.push({
     name: "下の帯の席は、決めた 9 つの場合どおりに出し入れされる", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
       const 違う = [];
+      await page.clock.install(); await page.clock.pauseAt(Date.now() + 60000);
       for (const [名, 見る] of Object.entries(場合)) {
         await 並べる(page);
         try { await 見る(page); } catch (e) { 違う.push(`${名}: ${e.message}`); }
@@ -8038,10 +8045,15 @@ CASES.push({
     await 成り立ちへ(page);
     // 前の場所は、地形の地図が無かった、と遅れて届く。詳しい版と広い版の 2 段とも、無いと返す
     page.止める = true;
-    for (let 段 = 0; 段 < 5; 段++) {
-      for (const r of page.待ち.splice(0)) await r.fulfill({ status: 404, body: "" }).catch(() => {});
-      await page.waitForTimeout(200);
+    let 放した = 0;
+    for (let 回 = 0; 回 < 100 && 放した < 2; 回++) {
+      const 束 = page.待ち.splice(0);
+      for (const r of 束) await r.fulfill({ status: 404, body: "" }).catch(() => {});
+      if (束.length) 放した++;
+      await page.waitForTimeout(100);
     }
+    must(放した === 2, `前の場所の 2 段を、無いと返せていない（${放した} 段。この検査が何も見ていない）`);
+    await page.waitForTimeout(300);
     const r = await 地図の状態(page);
     must(r.見る === "land" && r.席 === "map,land" && !r.一行,
       `前の場所の「無い」が、いまの場所の見かたに混ざった: ${JSON.stringify(r)}`);
