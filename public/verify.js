@@ -198,7 +198,7 @@
     // ⚠ **端では、数えられた大きさをそのまま返す。** タイルの縁に近いと窓が切れる。
     //   縮んだのに「200m 四方」と書くと、分母が嘘になる（掟4）。
     //   隣のタイルまで取りに行けば埋まるが、そのぶん地理院への要求が増える。ここでは取らない。
-    const M_PER_PX = 156543.03392 * Math.cos(lat * Math.PI / 180) / 2 ** z;
+    const M_PER_PX = タイル幅m(lat, z) / 256;
     const want = Math.round(AREA.halfM / M_PER_PX);   // 中心からの半径（m）→ 画素
     const x0 = Math.max(0, t.px - want), y0 = Math.max(0, t.py - want);
     const x1 = Math.min(255, t.px + want), y1 = Math.min(255, t.py + want);

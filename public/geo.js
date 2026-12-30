@@ -20,18 +20,16 @@
     return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
   };
 
-  // 地球の半径（m）。地図のタイルと同じもの。
+  // 地球の半径（m）。地図のタイルと同じもの。距離も、これ 1 つで測る。
   const 半径 = 6378137;
   // タイル 1 枚が、その緯度で何 m か。
   const タイル幅m = (lat, z) => 2 * Math.PI * 半径 * Math.cos(lat * Math.PI / 180) / 2 ** z;
 
   // 2 点の距離（m）。丸めない。呼ぶ側が、表示のときに丸める。
-  //   半径は、上のものと違う。そろえると、碑までの距離の字がまれに変わる。
-  const 距離の半径 = 6371000;
   const 距離 = (lat1, lon1, lat2, lon2) => {
     const a = Math.sin((lat2 - lat1) * Math.PI / 180 / 2) ** 2
       + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin((lon2 - lon1) * Math.PI / 180 / 2) ** 2;
-    return 2 * 距離の半径 * Math.asin(Math.sqrt(a));
+    return 2 * 半径 * Math.asin(Math.sqrt(a));
   };
 
   g.KonjakuGeo = { 横, 縦, 位置, 経度, 緯度, 半径, タイル幅m, 距離 };
