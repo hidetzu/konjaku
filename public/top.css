@@ -219,6 +219,7 @@ body{
   [data-tall="more"] #bar:not(:focus-within){visibility:hidden}   /* 印と地図の見える所を残す */
   /* 印と「ここ」の札が入る高さ（--room）を、いつも残す。保存したあとの 1 行が出ているときは、答えの段を優先する。 */
   .stack{--room:3.5rem}
+  [data-mode="near"]:where([data-tall="hint"]) .stack{--room:2rem}   /* 答えが長く折れても、すぐ下の点線の断りを見せる。:where は、下のもっと低い画面の規則を勝たせるため */
   .stack:has(.did:not(:empty)){--room:0rem}
   [data-tall="hint"] .stack{
     max-height:calc(100% - 2.75rem - var(--tap) - var(--tabs-h) - var(--pad-sm) * 3 - var(--room)
