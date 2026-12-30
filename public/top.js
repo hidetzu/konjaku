@@ -292,6 +292,7 @@
   async function drawFace(left, top, w, h) {
     const seq = ++drawSeq;   // ⚠ **古い結果でいまの画面を上書きしない**（`change-review` §4）
     const dpr = Math.min(devicePixelRatio || 1, 2);
+    const 画素に = (v) => Math.round(v * dpr) / dpr;   // 角を画素にそろえる。半端だと、タイルの境に線が出る
     face.width = Math.round(w * dpr); face.height = Math.round(h * dpr);
     const g = face.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -327,7 +328,7 @@
             g.beginPath();
             for (const ring of p) {
               ring.forEach(([lo, la], i) => {
-                const px = lon2px(lo) - left, py = lat2px(la) - top;
+                const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
                 i ? g.lineTo(px, py) : g.moveTo(px, py);
               });
               g.closePath();
@@ -368,7 +369,7 @@
               g.beginPath();
               for (const ring of pp) {
                 ring.forEach(([lo, la], i) => {
-                  const px = lon2px(lo) - left, py = lat2px(la) - top;
+                  const px = 画素に(lon2px(lo) - left), py = 画素に(lat2px(la) - top);
                   i ? g.lineTo(px, py) : g.moveTo(px, py);
                 });
                 g.closePath();

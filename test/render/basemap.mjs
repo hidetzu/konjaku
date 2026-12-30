@@ -204,11 +204,13 @@ export const CASES = [
   }),
 
   // PATH の場所は、縮尺 16 の世界を 512px に区切ったマスの (310.4, 114.5) px。札は、印の 24px 上
-  ...[["印", ".me", 114.5], ["札", ".me-label", 90.5]].map(([名, sel, y]) =>
-    件(`下地: 「ここ」の${名}に、地名の字を重ねない`, (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 中身: 字だけ(310.4, y) }))),
+  //   境目の印は輪なので、印の 90px 左に置き、中を塗って見る
+  ...[["「ここ」の印", ".me", 114.5], ["「ここ」の札", ".me-label", 90.5], ["境目の印", ".edge-mark", 114.5, 90]].map(([名, sel, y, 左 = 0]) =>
+    件(`下地: ${名}に、地名の字を重ねない`, (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 中身: 字だけ(310.4 - 左, y) }))),
     async (page) => {
       await 描けた(page);
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
+      if (左) await page.addStyleTag({ content: `${sel}{display:block!important;left:calc(50% - ${左}px)!important;top:var(--aim-y)!important;background:#000}` });
       await page.addStyleTag({ content: "#map > .layer:not([data-layer=\"base-text\"]),[data-layer=\"paint\"],#bottom,#bar{visibility:hidden!important}" });
       await page.waitForTimeout(600);
       const 箱 = await page.evaluate((s) => {
@@ -221,9 +223,28 @@ export const CASES = [
       const { 字: _, ...clip } = 箱;
       const 在る = await page.screenshot({ clip });
       await page.addStyleTag({ content: "[data-layer=\"base-text\"]{visibility:hidden!important}" });
-      must(在る.equals(await page.screenshot({ clip })), `地名の字が、「ここ」の${名}の上に描かれている`);
+      must(在る.equals(await page.screenshot({ clip })), `地名の字が、${名}の上に描かれている`);
       return "字は下に入る";
     })),
+
+  件("成り立ちの塗り: タイルの境に、線が出ない", (page) => page.route(/experimental_landformclassification1/, (r) => {
+    const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), n = 2 ** z;
+    const 経 = (x) => x / n * 360 - 180, 緯 = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+    const [西, 東, 北, 南] = [経(x), 経(x + 1), 緯(y), 緯(y + 1)];
+    return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ type: "FeatureCollection", features: [{
+      type: "Feature", properties: { code: "10101" }, geometry: { type: "Polygon", coordinates: [[[西, 北], [東, 北], [東, 南], [西, 南], [西, 北]]] } }] }) });
+  }), async (page) => {
+    const 見る = () => page.evaluate(() => {
+      const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let 薄い = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) 薄い++;
+      return { 薄い, 全部: d.length / 4 };
+    });
+    let r = await 見る();
+    for (let i = 0; i < 50 && r.薄い > r.全部 / 20; i++) { await page.waitForTimeout(200); r = await 見る(); }
+    must(r.薄い <= r.全部 / 20, `塗れていない（この検査は何も見ていない）: ${JSON.stringify(r)}`);
+    must(r.薄い === 0, `タイルの境に、薄い画素が ${r.薄い} 個ある`);
+    return `${r.全部} 画素に、むらが無い`;
+  }),
 
   件("下地: 昔の写真を出しているあいだ、いまの地名を重ねない", (page) => page.route(ベクトル, (r) => 返す(r, 地図())),
   async (page) => {
