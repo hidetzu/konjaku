@@ -75,7 +75,7 @@
   </div>
 </header>
 
-<main class="about">
+<main class="about about--toc">
   <h1 class="about__h">プライバシーポリシー</h1>
 
   <!-- 先に 6 つ、その下にくわしく。事実は減らしていない。順番と言葉を変えただけ。
@@ -85,36 +85,52 @@
     ここに書いていないことは、していません。
   </p>
 
-  <ul class="about__sum">
-    <li class="about__sumItem">保存した場所は、この端末に残ります。あなたがボタンを押さないかぎり、サーバには置きません。
+  <nav class="toc" aria-label="目次">
+    <details class="fold" open>
+      <summary class="fold__s">プライバシーポリシー</summary>
+      <ol class="toc__l">
+        <li><a class="toc__a" href="#six">まず 6 つだけ</a></li>
+        <li><a class="toc__a" href="#p1">1. どこに残るか</a></li>
+        <li><a class="toc__a" href="#p2">2. いつ、何を送るか</a></li>
+        <li><a class="toc__a" href="#p3">3. 何を数えているか</a></li>
+        <li><a class="toc__a" href="#p4">4. 見ている場所は、どこへ届くか</a></li>
+        <li><a class="toc__a" href="#p5">5. メールはどう扱うか</a></li>
+      </ol>
+    </details>
+  </nav>
+
+  <ul class="about__sum" id="six">
+    <li class="about__sumItem"><h2 class="about__sumH">保存した場所</h2>保存した場所は、この端末に残ります。あなたがボタンを押さないかぎり、サーバには置きません。
       選んだ場所と、そこで調べた結果も、開いているタブの中に置きます。</li>
-    <li class="about__sumItem">保存した場所をサーバに置くのは、ほかの端末でも見るために、あなたがボタンを押したときだけです。
+    <li class="about__sumItem"><h2 class="about__sumH">別の端末に共有</h2>保存した場所をサーバに置くのは、ほかの端末でも見るために、あなたがボタンを押したときだけです。
       合言葉で受け取るときは、試しすぎを止めるために、接続元の IP から作った値も持ちます。</li>
-    <li class="about__sumItem">ご利用時に、流入元・行動パターン・セッション情報と、
+    <li class="about__sumItem"><h2 class="about__sumH">使われ方</h2>ご利用時に、流入元・行動パターン・セッション情報と、
       画面が何を出せたかを記録します。位置情報は送信されません。</li>
-    <li class="about__sumItem">どのページが見られたかは、Cloudflare が数えています。
+    <li class="about__sumItem"><h2 class="about__sumH">ページの集計</h2>どのページが見られたかは、Cloudflare が数えています。
       広告のための記録も、他のサイトを横断して追いかける仕組みも、使っていません。</li>
-    <li class="about__sumItem">地図と住所の検索では、見ている場所が国土地理院に届きます。
+    <li class="about__sumItem"><h2 class="about__sumH">見ている場所</h2>地図と住所の検索では、見ている場所が国土地理院に届きます。
       地図・空中写真・町名も同じです。これは避けられません。
       「深掘り」を開いたときだけ、防災科学技術研究所 J-SHIS にも届きます。
       場所の入った URL を開くと Cloudflare に、「重ねるハザードマップ」を押すとその行き先に、場所が届きます。</li>
-    <li class="about__sumItem">いただいたメールは、お問い合わせへの対応のために読みます。
+    <li class="about__sumItem"><h2 class="about__sumH">メール</h2>いただいたメールは、お問い合わせへの対応のために読みます。
       対応以外の目的で、第三者に提供しません。</li>
   </ul>
 
+  <h2 class="about__more">くわしい説明</h2>
   <p class="about__note">
     以下は、上の 6 つをくわしく説明したものです。新しいことは足していません。
     見出しは問いで、答えは上の 6 つにあります。
   </p>
 
-  <section class="about__sec">
-    <h2 class="about__h2">1. どこに残るか</h2>
+  <section class="about__sec" id="p1">
+  <details class="fold" open>
+  <summary class="fold__s"><h2 class="about__h2">1. どこに残るか</h2></summary>
     <p class="about__p">
       「☆ あとで読む」で残したものは、お使いのブラウザの中に置かれます。
       ブラウザの保存領域を消すと、一緒に消えます。
     </p>
     <p class="about__p">
-      色みを選んだときも、同じところに残ります。
+      明るさを選んだときも、同じところに残ります。
     </p>
     <p class="about__p">
       選んだ場所（検索、現在地、リンクで開いた場所も含みます）と、そこで調べた結果は、
@@ -124,10 +140,12 @@
       ただし、「深掘り」へ進むと、その場所がこのサイトを配信している Cloudflare に届きます（くわしくは 4）。
       タブを閉じると消えますが、ブラウザがタブを元に戻したときは、戻ることがあります。
     </p>
+  </details>
   </section>
 
-  <section class="about__sec">
-    <h2 class="about__h2">2. いつ、何を送るか</h2>
+  <section class="about__sec" id="p2">
+  <details class="fold" open>
+  <summary class="fold__s"><h2 class="about__h2">2. いつ、何を送るか</h2></summary>
     <p class="about__p">
       「別の端末に共有」を押したときだけ、保存した場所をサーバに置きます。
       押さなければ、サーバには置きません。
@@ -170,10 +188,12 @@
       ただし、期限を過ぎたあとに、サーバに置いたデータがその時点で削除されることまでは
       保証していません。
     </p>
+  </details>
   </section>
 
-  <section class="about__sec">
-  <h2 class="about__h2">3. 何を数えているか</h2>
+  <section class="about__sec" id="p3">
+  <details class="fold" open>
+  <summary class="fold__s"><h2 class="about__h2">3. 何を数えているか</h2></summary>
   <p class="about__p">
     このサイトは Cloudflare で配信しています。その仕組みの一つが、
     どのページが何回見られたかと、画面が出るまでの速さを集計しています。
@@ -236,10 +256,12 @@
       <dd class="about__v">スマホと PC を結びつけることはしません。別の訪問として数えます。</dd>
     </div>
   </dl>
+  </details>
   </section>
 
-  <section class="about__sec">
-    <h2 class="about__h2">4. 見ている場所は、どこへ届くか</h2>
+  <section class="about__sec" id="p4">
+  <details class="fold" open>
+  <summary class="fold__s"><h2 class="about__h2">4. 見ている場所は、どこへ届くか</h2></summary>
     <p class="about__p">
       地図と空中写真、住所の検索、町名の取得は、国土地理院へ問い合わせます。
       見ている場所は、そこへ届きます。
@@ -259,25 +281,30 @@
       これも、それぞれの問い合わせ先（国土地理院と、防災科学技術研究所 J-SHIS）に届きます。
       「重ねるハザードマップ」を開いたときは、そちらにも届きます。
     </p>
+  </details>
   </section>
 
-  <section class="about__sec">
-    <h2 class="about__h2">5. メールはどう扱うか</h2>
+  <section class="about__sec" id="p5">
+  <details class="fold" open>
+  <summary class="fold__s"><h2 class="about__h2">5. メールはどう扱うか</h2></summary>
     <p class="about__p">
       <a href="mailto:contact@konjaku.hidetzu.work">contact@konjaku.hidetzu.work</a> に届いたメールは、
-      お問い合わせへの対応のために読みます。届くのは、あなたが書いた本文と、送信元のアドレスです。
+      お問い合わせへの対応のために読みます。届くのは、件名と本文、送信元のアドレスです。
+      件名と本文の見出しは、はじめから入っています。見ていた場所や端末の情報は、自動では入りません。
     </p>
     <p class="about__p">
       お問い合わせへの対応のために使います。対応以外の目的で、第三者に提供しません。
       消してほしいときは、同じアドレスへお知らせください。
     </p>
     <p class="about__p">
-      メールの配送そのものには、送信元と宛先、本文が伴います。これは避けられません。
+      メールの配送そのものには、送信元と宛先、件名、本文が伴います。これは避けられません。
       配送は Cloudflare のメール転送を経由します。届いた内容は、そこを通ります。
     </p>
+  </details>
   </section>
 
 </main>
+<script src="./fold.js"></script>
 <script src="./saved.js"></script>
 <script src="./star.js"></script>
 <script src="./menu.js"></script>
