@@ -177,8 +177,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     nearEl.hidden = !nearItems.children.length;
     nearMap.hidden = !入る.length;
     if (入る.length) nearMap.innerHTML = 絵を敷く({ base: `${Konjaku.GSI}/pale`, ext: "png", ...枠 })
+      + 番号を置く(入る, 枠.点)
       + `<span class="near__here" style="left:${枠.点.左}%;top:${枠.点.上}%"></span>`
-      + 入る.map((x, i) => `<span class="near__no" style="left:${x.左}%;top:${x.上}%">${i + 1}</span>`).join("")
       + 出典の札;
     farFold.hidden = !遠い碑.length;
     farLead.textContent = `少し遠い碑（${遠い碑.length} つ）`;
@@ -196,6 +196,35 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     言う(nearFrom, [境目 ? B.出典 : "",
       m.state === "unreachable" ? "" : "出典 国土地理院「自然災害伝承碑」"].filter(Boolean).join("　"));
     nearSec.hidden = false;
+  }
+
+  // 番号は、その場所に置く。選んだ場所に近いものだけ、外へずらして、元の場所と線で結ぶ。
+  //   境目は 10m ほどのこともある。その場所に置くと、選んだ場所の点か番号のどちらかが読めない。
+  function 番号を置く(並び, ここ) {
+    const { 幅, 高 } = 番号の地図;
+    // 地図の px で測る。地図がいちばん狭い（約 296px）ときの大きさで見れば、広いときも重ならない
+    const rem = parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize) * 幅 / 296;
+    const 離す = 1.5, 番号の幅 = 1.75 * rem;
+    const 所 = (p) => [p.左 / 100 * 幅, p.上 / 100 * 高], [hx, hy] = 所(ここ);
+    const 置く所 = 並び.map(所), 線 = [];
+    const 番 = 並び.map((x, i) => {
+      const [px, py] = 置く所[i], 遠さ = Math.hypot(px - hx, py - hy);
+      let a = 0, b = 0;
+      if (遠さ < 離す * rem) {
+        // 外向きか、その左右。ほかの番号からいちばん遠い向きにする（外向きだけだと、別の番号に乗ることがある）
+        const 先 = ([u, v]) => [px + u * 離す * rem, py + v * 離す * rem];
+        const 空き = (向き) => Math.min(番号の幅, ...置く所.filter((_, j) => j !== i)
+          .map(([qx, qy]) => Math.hypot(先(向き)[0] - qx, 先(向き)[1] - qy)));
+        const [u, v] = 遠さ ? [(px - hx) / 遠さ, (py - hy) / 遠さ] : [0, -1];
+        const 向き = [[u, v], [-v, u], [v, -u]].reduce((p, q) => (空き(q) > 空き(p) ? q : p));
+        置く所[i] = 先(向き);   // 次の番号は、ずらした先を避ける
+        [a, b] = 向き;
+        線.push(`<span class="near__lead" style="left:${x.左}%;top:${x.上}%;transform:rotate(${Math.atan2(b, a).toFixed(3)}rad)"></span>`);
+      }
+      const ずらす = (n) => `${(n * 離す).toFixed(3)}rem`;
+      return `<span class="near__no" style="--x:calc(${x.左}% + ${ずらす(a)});--y:calc(${x.上}% + ${ずらす(b)})">${i + 1}</span>`;
+    });
+    return 線.join("") + 番.join("");
   }
 
   const まわりの行 = (x, 番) => {
