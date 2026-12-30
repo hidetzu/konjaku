@@ -313,7 +313,7 @@ CI:           全部緑 / <落ちたもの>
 ```
 ready-for-ai が無い          Issue Quality Gate = NO
 Issue が CLOSED              Owner Decision が未解決
-Issue / コメント / SPEC / ADR が矛盾し、正を決められない
+Issue / コメント / SPEC が矛盾し、正を決められない
 Scope を越えないと直せない   仕様・UX を新しく決める必要がある
 データの意味を変える必要がある
 Runtime の作りを大きく変える必要がある

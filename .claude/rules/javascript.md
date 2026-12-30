@@ -18,7 +18,7 @@
 
 ⚠ **以前ここは「7 つ」と書き、⚠ `photos.js` と `prov.js` を挙げていた**（2026-10-10 に直した）。
 ⚠ **どちらも β 版（`/peel`）の口で、⚠ 2026-09-01 の v0.1.0 取り込みで落ちている**
-（hidetzu/konjaku#438。`docs/adr/0080`）。⚠ **数は、⚠ 実在するものだけで名乗る**（[`evidence.md`](evidence.md)）。
+（hidetzu/konjaku#438）。⚠ **数は、⚠ 実在するものだけで名乗る**（[`evidence.md`](evidence.md)）。
 
 ⚠ **ただし `SHOULD` であって `MUST` ではない。**⚠ **DOM を持つ UI 部品は
 [`components.md`](components.md) に従う**（⚠ **そちらが条件を強くしている**）。
