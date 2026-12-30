@@ -478,9 +478,22 @@ else {
           fails.push(`一帯の割合に、線で描かれたものが混じっている: ${割}`);
         if (A.一帯の線(["堤防"]) !== "この範囲には、堤防も描かれています。線で描かれたものなので、割合に入れていません。")
           fails.push(`一帯の堤防の字が、Owner の決めた字と違う: ${A.一帯の線(["堤防"])}`);
+        // ⚠ **堤防だけの範囲。**⚠ 色の無い所・404 が混じっても「だけです」、⚠ 凡例に無い色が在れば言わない
+        const 堤防だけ = (足す) => A.一帯の断り({ tiles: { ok: 1, absent: 0, unreachable: 0 },
+          transparentPixels: 0, unknownPixels: 0, ...足す }, { 並び: [], 分母: 0, 線: ["堤防"] });
+        const だけの字 = "この範囲に描かれているのは、堤防だけです。線で描かれたものなので、割合は出していません。";
+        for (const [何, 足す, 字] of [
+          ["ほかに色が無い", {}, だけの字],
+          ["色の無い所が混じる", { transparentPixels: 9 }, だけの字],
+          ["404 が混じる", { tiles: { ok: 1, absent: 1, unreachable: 0 } }, だけの字],
+          ["凡例に無い色が混じる", { unknownPixels: 1 }, A.一帯の線(["堤防"])],
+          ["読めないタイルが混じる", { tiles: { ok: 1, absent: 1, unreachable: 1 } },
+            "明治期の地図の一部を、いま読み取れませんでした。割合は出していません"],
+        ]) if (堤防だけ(足す) !== 字) fails.push(`堤防だけの範囲（${何}）の字が違う: ${堤防だけ(足す)}`);
         // ⚠ 線の区分が増えたのに字が無いと、⚠ 分母から黙って外れる
         for (const c of w.KonjakuSwale.SWALE.filter((c) => c.line))
-          if (!A.MEIJI_DRAWN_AROUND[c.name]) fails.push(`線の区分 ${c.name} を割合から外すのに、そう言う字が無い`);
+          if (!A.MEIJI_DRAWN_AROUND[c.name] || !A.MEIJI_DRAWN_ONLY?.[c.name])
+            fails.push(`線の区分 ${c.name} を割合から外すのに、そう言う字が無い`);
         const 正規化 = w.KonjakuLand?.明治期の答え;
         if (typeof 正規化 !== "function") fails.push("land.js が 明治期の答え を出していない（⚠ この検査が何も見ていない）");
         else for (const [名, 生, 期待] of [
