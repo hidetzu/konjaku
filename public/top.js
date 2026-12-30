@@ -470,6 +470,14 @@
   //   割合は言わない。言わなければ嘘にならない。
   //   整備されていないところは、ここに入れない。土地の区分ではなく、データの状態だから。
   let hereName = null;
+  // 色 1 つを 1 行にまとめる。36 区分を 3 色で塗るので、同じ色の中の違いは、地図では見分けられない。
+  //   区分ごとに行を分けると、見分けられるように見える。「ここ」は、呼ぶ側が先頭に置く。
+  const 色ごと = (名たち) => {
+    const 組 = new Map();
+    for (const nm of 名たち) 組.set(paint(nm), [...(組.get(paint(nm)) ?? []), nm]);
+    return [...組].map(([色, 名]) => `<li class="${名.includes(hereName) ? "here" : ""}"><i style="background:${色}"></i><span>`
+      + 名.map((nm) => (nm === hereName ? `<b>${esc(nm)}（ここ）</b>` : esc(nm))).join("、") + "</span></li>").join("");
+  };
   function drawLegend() {
     if (!seen.size) { legendEl.innerHTML = ""; return; }
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
@@ -488,10 +496,7 @@
       if (nm !== hereName) 出す.push(nm);
     }
     const 残り = 順.length - 出す.length;
-    legendEl.innerHTML = 出す.map((nm) => {
-      const here = nm === hereName;
-      return `<li class="${here ? "here" : ""}"><i style="background:${paint(nm)}"></i>${esc(nm)}${here ? "（ここ）" : ""}</li>`;
-    }).join("");
+    legendEl.innerHTML = 色ごと(出す);
     // 「ほか n 種」は押せる。押せるものは、押せる見た目にする。
     //   前は凡例の中に字を並べていたが、3 名とも「押せるように見えない」と言った。
     moreBtn.hidden = 残り <= 0;
@@ -509,10 +514,8 @@
   //   未整備は、区分一覧に入れない。土地の区分ではなく、データの状態だから。
   function openSheet() {
     const 順 = [...seen].sort((a, b) => b[1] - a[1]).map(([k]) => k);
-    sheetList.innerHTML = 順.map((nm) => {
-      const here = nm === hereName;
-      return `<li class="${here ? "here" : ""}"><i style="background:${paint(nm)}"></i>${esc(nm)}${here ? "（ここ）" : ""}</li>`;
-    }).join("");
+    if (順.includes(hereName)) 順.unshift(...順.splice(順.indexOf(hereName), 1));
+    sheetList.innerHTML = 色ごと(順);
     // 塗れていない画素があれば、それは「まだ分類されていない」。
     //   割合は言わない。言わなければ嘘にならない。
     sheetState.hidden = !unpainted;

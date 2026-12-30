@@ -219,7 +219,7 @@ body{
 /* 保存。
    β 版では 34×30px・画面幅の 8% にしか無く、「この場所の評価とメモ」と名乗っていて
    18 日間 0 件だった。押されなかったのではなく、押せる形になっていなかった。
-   前は名乗りの隣に置いていた。字が「あとで読む」になって長くなり、いちばん狭い幅で
+   前は名乗りの隣に置いていた。字が長くなり、いちばん狭い幅で
    名乗りの字が切れるので、「もう少し読む」と同じ段へ移した（2026-12-30）。
    板の高さは、狭い幅では変わらない。広い幅は「もう少し読む」の段が無かったので、1 段（48px）高くなる。
    float で置くのは、字を大きくして並ばないとき、「もう少し読む」が下の段へ落ちるようにするため。 */
@@ -505,10 +505,10 @@ body{
   list-style:none;
 }
 #legend:empty,#legend[hidden]{display:none}
-#legend li{display:flex;align-items:center;gap:.25rem;font-size:.6875rem;color:var(--ink-3)}
-#legend li.here{color:var(--action);font-weight:700}
+#legend li{display:flex;align-items:flex-start;gap:.25rem;line-height:1.5;font-size:.6875rem;color:var(--ink-3)}
+#legend b{color:var(--action);font-weight:700}
 #legend i{
-  width:.6875rem;height:.6875rem;border-radius:.1875rem;
+  width:.6875rem;height:.6875rem;border-radius:.1875rem; margin-top:.171875rem;   /* 1 行目の真ん中 */
   border:1px solid color-mix(in srgb, var(--shadow) 16%, transparent); flex:none;
 }
 #legend li.here i{border:2px solid var(--action)}
@@ -543,11 +543,11 @@ body{
   background:none; border:0; color:var(--ink-2); cursor:pointer;
 }
 #sheet ul{margin:0;padding:0;list-style:none}
-#sheet li{display:flex;align-items:center;gap:.5rem;padding:.4375rem 0;
+#sheet li{display:flex;align-items:flex-start;gap:.5rem;padding:.4375rem 0;
   border-bottom:1px solid var(--line);font-size:var(--text-xs)}
 #sheet li:last-child{border-bottom:0}
-#sheet li.here{color:var(--action);font-weight:700}
-#sheet i{width:.875rem;height:.875rem;border-radius:.1875rem;border:1px solid color-mix(in srgb, var(--shadow) 16%, transparent);flex:none}
+#sheet b{color:var(--action);font-weight:700}
+#sheet i{margin-top:.2em;width:.875rem;height:.875rem;border-radius:.1875rem;border:1px solid color-mix(in srgb, var(--shadow) 16%, transparent);flex:none}
 #sheet li.here i{border:2px solid var(--action)}
 /* 未整備は、土地の区分ではない。データの状態。区分一覧に混ぜない。 */
 #sheet .state{
@@ -638,7 +638,7 @@ body{
     width:var(--tap); height:var(--tap); padding:0; border:0; border-radius:50%; background:none; pointer-events:none;
   }
   .pin:focus-visible{outline:3px solid var(--action); outline-offset:2px}
-  .pin[hidden],.head__open[hidden]{display:none}
+  .pin[hidden],.head__open[hidden],.corner[hidden],.panel[hidden],.panel__close[hidden]{display:none}
 
   .stack{left:0; right:0; bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom)); gap:0}
   .stack > *{flex:none}
@@ -652,10 +652,11 @@ body{
   #legend{
     pointer-events:auto; min-width:0; margin:0 auto 0 0; padding:var(--gap-sub) var(--gap-row);
     max-width:calc(50% - 1.5rem);   /* 真ん中の印に掛けない */
-    flex-direction:column; flex-wrap:nowrap; align-items:flex-start; gap:.125rem;
+    flex-flow:column nowrap; align-items:flex-start; gap:.125rem;
     border:1px solid var(--line); border-radius:.5rem; background:var(--surface);
   }
-  [data-mode="map"] #legend{display:none}
+  /* 説明を上げているあいだは隠す。残った地図をふさぐ。下ろせば、また出る。 */
+  [data-mode="map"] #legend,[data-tall="more"] #legend{display:none}
   .legend__more button{
     min-height:var(--tap); margin:calc((1.5em - var(--tap)) / 2) 0; padding:0; border:0; background:none;   /* 的は 44px のまま、箱は太らせない */
     font:inherit; font-weight:700; color:var(--action); cursor:pointer;
@@ -731,7 +732,7 @@ body{
   }
   .say{display:block; text-align:center; text-wrap:balance}   /* 押すものではないので、地図への押しは通す */
   .say[hidden]{display:none}
-  .did:not(:empty){pointer-events:auto; justify-content:center; padding-top:var(--gap-sub); padding-bottom:var(--gap-sub); min-height:var(--tap)}
+  .did:not(:empty){pointer-events:auto; justify-content:center; padding-left:var(--gap-row); padding-right:var(--gap-row); text-align:center; padding-top:var(--gap-sub); padding-bottom:var(--gap-sub); min-height:var(--tap)}
   .did__go{margin:calc(var(--gap-sub) * -1) 0; color:inherit; text-decoration:underline; text-underline-offset:.2em}
   .did__go:focus-visible{outline-color:currentColor}
 }
@@ -740,6 +741,22 @@ body{
   [data-tall="more"] .head,[data-tall="more"] .save{position:relative}
   [data-tall="more"] .panel{max-height:none}
   [data-tall="more"] #bar:not(:focus-within){visibility:hidden}   /* 印と地図の見える所を残す */
-  [data-tall="more"] #legend{display:none}   /* 説明の見える所を残す。下ろせば、また出る */
+  /* 印と「ここ」の札が入る高さ（--room）を、いつも残す。保存したあとの 1 行が出ているときは、答えの段を優先する。 */
+  .stack{--room:3.5rem}
+  .stack:has(.did:not(:empty)){--room:0rem}
+  [data-tall="hint"] .stack{
+    max-height:calc(100% - 2.75rem - var(--tap) - var(--tabs-h) - var(--pad-sm) * 3 - var(--room)
+                    - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  [data-tall="more"] .stack{
+    max-height:calc(100% - 2.75rem - var(--tabs-h) - var(--room) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  /* 並ばないときは、色の意味を上の行へ送る。出典は、いつも下。 */
+  .corner{flex-wrap:wrap-reverse; align-items:flex-start; row-gap:var(--gap-sub)}
+  #legend{max-width:100%; flex-direction:row; column-gap:var(--gap-row)}
   #legend::before{content:"1"}   /* 色の意味は「ここ」だけにして、残りは「ほか n 種」へ回す */
+}
+/* それでも足りない高さ（字 200% の小さい端末など）では、答えの段を優先する。 */
+@media (max-width:699.98px) and (max-height:19.99rem){
+  .stack{--room:0rem}
 }

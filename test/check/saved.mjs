@@ -97,7 +97,7 @@ const S = 器.KonjakuSaved;
   const 字の器 = createContext({});
   runInContext(文("answer.js"), 字の器);
   const 名 = 字の器.KonjakuAnswer.SAVE.名;
-  const 違う = [["index.html", `id="saveText">${名}<`], ["saved.html", `「☆ ${名}」を押すと`], ["privacy.html", `「☆ ${名}」で残したものは`]]
+  const 違う = [["index.html", `id="saveMark">☆</span><span>${名}<`], ["saved.html", `「☆ ${名}」を押すと`], ["privacy.html", `「☆ ${名}」で残したものは`]]
     .filter(([f, 字]) => !文(f).includes(字)).map(([f]) => f);
   const 古い = readdirSync(join(ROOT, "public")).filter((f) => f.endsWith(".html") && 文(f).includes("あとで読む"));
   !違う.length && !古い.length
