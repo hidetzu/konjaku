@@ -27,7 +27,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD_COMMENT, LINE_COMMENT, dropComment } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD_COMMENT, LINE_COMMENT, dropComment, listPublic } from "./lib.mjs";
 
 // ⚠ **SPEC の「静的 N件」が、本当に N 件か。**
 //   上の検査は「空・0・書き方」だけを見ていて、**中身のずれは見ていなかった**。
@@ -84,12 +84,12 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const NEEDLE = "address-" + "search/Address" + "Search";
   const OWNER = "public/gsi-address-search.js";
   const { readdirSync: rdj } = await import("node:fs");
-  const cand = [...rdj(join(ROOT, "public")).filter((f) => f.endsWith(".js")).map((f) => `public/${f}`),
+  const ownJs = listPublic(/\.js$/, ["gsi-address-search.js"]);
+  const cand = [...ownJs.map((f) => `public/${f}`),
     ...rdj(join(ROOT, "test")).filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
     ...rdj(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`)];
   const holders = [];
   for (const f of cand) {
-    if (f === OWNER) continue;
     const t = await readFile(join(ROOT, f), "utf8").catch(() => "");
     // ⚠ **文字列として書いているものだけを見る**（⚠ コメントで名前を出すのは構わない）
     if (new RegExp(`["'\`][^"'\`]*${NEEDLE}`).test(t)) holders.push(f);
@@ -97,7 +97,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   holders.length
     ? bad(`住所検索の口を書き写している: ${holders.join("、")}`
         + `。⚠ **口は ${OWNER} の1か所。**⚠ 写すと、⚠ **検査が本番の経路を通らなくなる**`)
-    : ok(`住所検索の口は ${OWNER} の1か所（⚠ ${cand.length} ファイルを見た）`);
+    : ok(`住所検索の口は ${OWNER} の1か所（⚠ ${cand.length} ファイルを見た。public の JS は ${ownJs.length} 本）`);
 }
 
 // ============================================================
