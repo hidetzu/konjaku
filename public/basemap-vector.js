@@ -18,20 +18,59 @@
   const S = 512;         // 縮尺 z の画像 4 枚（2×2）の広さを、z-1 のタイル 1 枚で描く
 
   // 層の名。描く順は 塗り分け() が持つ
-  const 層の名 = ["TpgphArea", "WA", "RvrCL", "Cntr", "RdCL", "RailCL", "Anno"];
+  const 層の名 = ["TpgphArea", "WA", "RvrCL", "Cntr", "RdCL", "RailCL", "BldA", "Anno"];
   const 高速 = "高速自動車国道等";
   const 太さ = { "19.5m以上": 9, "13m-19.5m未満": 6.5, "5.5m-13m未満": 3.6, "3m-5.5m未満": 2 };   // 縮尺 16 での px
   const 道の色 = { 国道: "road-1", 都道府県道: "road-2" };
   const 道の順 = { [高速]: 9, 国道: 3, 都道府県道: 2 };
-  // 注記の番号 → 大きさと色。ここに無い番号の字は出さない
-  const 字の形 = { 210: [18, "town"], 322: [16, "river"], 422: [18, "station"] };
-  for (const c of [532, 534, 631, 661, 662, 673]) 字の形[c] = [16, "spot"];
+  // 記号の線。16×16 の枠の中。国道の番号の地だけ 20×20
+  const 記号の線 = {
+    寺: "M3 8H13M8 3V13M13 3V8M8 3H3M3 8V13M8 13H13",
+    神社: "M2 3H14M3 7H13M5 3V14M11 3V14",
+    学校: "M3 5H13M8 2V5M4 5Q7 11 13 14M12 5Q9 11 3 14",
+    郵便局: "M3 3H13M3 7H13M8 7V14",
+    国道の番号: "M3 2Q10 -1 17 2Q20 3 19 7Q17 14 10 18Q3 14 1 7Q0 3 3 2Z",
+  };
+  // 注記の番号 → 大きさ、色、置く順（小さいほうが先）、絵。ここに無い番号の注記は出さない。
+  //   町・川・駅などの名が先。あとの物は、空いた所にだけ置き、名を押しのけない
+  const 注記の形 = { 210: [18, "town", 0], 322: [16, "river", 0], 422: [18, "station", 0],
+    2901: [20, "number", 1, "国道の番号"], 413: [14, "bridge", 2], 220: [14, "town", 2],
+    3232: [16, "symbol", 3, "寺"], 3231: [16, "symbol", 3, "神社"], 3218: [16, "symbol", 3, "郵便局"] };
+  for (const c of [532, 534, 631, 661, 662, 673]) 注記の形[c] = [16, "spot", 0];
+  for (const c of [3212, 3213, 3214]) 注記の形[c] = [16, "symbol", 3, "学校"];
+  const 同じ名の間 = 300;   // 同じ名は、この近さ（px）に 1 つ。駅の名は、路線ごとに在る（新宿駅は 239px の中に 5 つ）
   const 縁 = 4.5, 一行 = 8;   // 字の縁の太さ（px）と、折り返すまでの字数
   // 端末に在る字だけを使う。字を配信元へ取りに行かない
   const 字体 = '"Hiragino Sans","Noto Sans CJK JP","Noto Sans JP",sans-serif';
   // 値は theme.css の --map-* が持つ
   const 色の名 = ["land", "park", "water", "contour", "road", "road-1", "road-2", "highway", "rail",
-    "town", "river", "station", "spot", "halo"];
+    "building", "town", "river", "station", "spot", "bridge", "symbol", "number", "number-ink", "halo"];
+
+  // ---- 何を出し、どこに置くか。画面に触らない（test/unit/basemap-vector.test.mjs が、ブラウザなしで試す） ----
+
+  // 注記 1 つを、出すものに直す。出さないものは null
+  function 注記を選ぶ({ vt_code, vt_text }) {
+    if (!注記の形[vt_code]) return null;
+    const [大, 色名, 後, 絵] = 注記の形[vt_code], 文 = vt_text ?? "";
+    return 文 || (絵 && 絵 !== "国道の番号") ? { 文, 大, 色名, 後, 絵 } : null;   // 字の無いものは、記号だけ
+  }
+
+  // 先に置くものから、大きい順に置く。重なるものと、近くに同じ名があるものは出さない。字の幅(文, 大) は、呼ぶ側が渡す
+  function 置く所を決める(候補, 字の幅) {
+    const 塞 = [], 置いた = [];
+    for (const a of [...候補].sort((a, b) => a.後 - b.後 || b.大 - a.大)) {
+      if (!a.絵 && 置いた.some((b) => b.文 === a.文 && Math.hypot(b.x - a.x, b.y - a.y) < 同じ名の間)) continue;
+      const 全 = [...a.文], 行 = [];
+      for (let i = 0; i < 全.length; i += 一行) 行.push(全.slice(i, i + 一行).join(""));
+      const w = a.絵 ? a.大 + 4 : Math.max(...行.map((s) => 字の幅(s, a.大))) + 12;
+      const h = a.絵 ? a.大 + 4 : 行.length * a.大 * 1.2 + 12;
+      const x = a.x - w / 2, y = a.y - h / 2;
+      if (塞.some((b) => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y)) continue;
+      塞.push({ x, y, w, h });
+      置いた.push({ ...a, 行 });
+    }
+    return 置いた;
+  }
 
   // Range で読む口。
   //   ブラウザの控えは使わない。鍵が URL だけなので 1 本ずつ待たされ、古い版と新しい版の切れ端も混ざる。
@@ -68,7 +107,7 @@
     面.style.cssText = "position:absolute;inset:0";
     字.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
     const 物差し = document.createElement("canvas").getContext("2d");
-    const 色 = {};
+    const 色 = {}, 記号 = Object.fromEntries(Object.entries(記号の線).map(([n, d]) => [n, new Path2D(d)]));
     let 範囲 = { left: 0, top: 0, w: 0, h: 0, z: 0 }, 置いた = [], 読めない = false, 片づけた = false;
 
     function 色を読む() {
@@ -98,7 +137,7 @@
         道筋(f);
         p.strokeStyle = 色[色名]; p.lineWidth = Math.max(.6, 幅 * 細め); p.stroke();
       };
-      塗る("TpgphArea", "park"); 塗る("WA", "water");
+      塗る("TpgphArea", "park"); 塗る("BldA", "building"); 塗る("WA", "water");
       for (const f of t.層.RvrCL) if (f.属性.vt_code !== 5322) 引く(f, "water", 1.5);
       for (const f of t.層.Cntr) 引く(f, "contour", 1);
       const 順 = (f) => 道の順[f.属性.vt_rdctg] ?? 1;
@@ -122,28 +161,34 @@
       }
       t.字 = [];
       for (const { type, 属性, 形, k } of t.層.Anno) {
-        const 形と色 = 字の形[属性.vt_code], q = 形[0]?.[0];
-        if (type !== 1 || !形と色 || !属性.vt_text || !q) continue;
+        const 出す = 注記を選ぶ(属性), q = 形[0]?.[0];
+        if (type !== 1 || !出す || !q) continue;
         const x = q.x * k, y = q.y * k;
         if (x < 0 || y < 0 || x >= S || y >= S) continue;   // 隣のタイルの分
-        t.字.push({ x: t.x * S + x, y: t.y * S + y, 文: 属性.vt_text, 大: 形と色[0], 色名: 形と色[1] });
+        t.字.push({ x: t.x * S + x, y: t.y * S + y, ...出す });
       }
     }
 
-    // 大きい字から置き、重なるものは出さない
+    const 字の書体 = (大) => `600 ${大}px ${字体}`;
     function 字を置く() {
-      const 塞 = [];
-      置いた = [];
-      for (const a of [...タイル.values()].flatMap((t) => t.字 ?? []).sort((a, b) => b.大 - a.大)) {
-        const font = `600 ${a.大}px ${字体}`, 全 = [...a.文], 行 = [];
-        for (let i = 0; i < 全.length; i += 一行) 行.push(全.slice(i, i + 一行).join(""));
-        物差し.font = font;
-        const w = Math.max(...行.map((s) => 物差し.measureText(s).width)) + 12, h = 行.length * a.大 * 1.2 + 12;
-        const x = a.x - w / 2, y = a.y - h / 2;
-        if (塞.some((b) => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y)) continue;
-        塞.push({ x, y, w, h });
-        置いた.push({ ...a, 行, font });
+      置いた = 置く所を決める([...タイル.values()].flatMap((t) => t.字 ?? []),
+        (文, 大) => { 物差し.font = 字の書体(大); return 物差し.measureText(文).width; });
+    }
+
+    function 記号を描く(p, { 絵, 大, 文 }, x, y) {
+      const 線 = 記号[絵];
+      p.save();
+      p.translate(そろえる(x - 大 / 2), そろえる(y - 大 / 2));
+      if (絵 === "国道の番号") {
+        p.fillStyle = 色.number; p.fill(線);
+        p.strokeStyle = p.fillStyle = 色["number-ink"]; p.lineWidth = 1.5; p.stroke(線);
+        p.font = `700 ${文.length > 2 ? 8 : 10}px ${字体}`; p.fillText(文, 10, 8);
+      } else {
+        p.translate(.25, .25);   // 1.5px の線の端を、画素の境に合わせる
+        p.lineCap = "round"; p.lineWidth = 4; p.stroke(線);   // 縁
+        p.strokeStyle = 色.symbol; p.lineWidth = 1.5; p.stroke(線);
       }
+      p.restore();
     }
 
     function 字を描く() {
@@ -157,7 +202,8 @@
       for (const a of 置いた) {
         const x = a.x - left, y = a.y - top;
         if (x < -80 || y < -40 || x > w + 80 || y > h + 40) continue;
-        p.font = a.font; p.fillStyle = 色[a.色名];
+        if (a.絵) { 記号を描く(p, a, x, y); continue; }
+        p.font = 字の書体(a.大); p.fillStyle = 色[a.色名];
         a.行.forEach((s, i) => {
           const 段 = y + (i - (a.行.length - 1) / 2) * a.大 * 1.2;
           p.strokeText(s, x, 段); p.fillText(s, x, 段);
@@ -225,5 +271,5 @@
     };
   }
 
-  g.KonjakuBasemapVector = { 作る, 先に読む };
+  g.KonjakuBasemapVector = { 作る, 先に読む, 注記を選ぶ, 置く所を決める };
 })(window);

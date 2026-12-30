@@ -4,7 +4,7 @@
 // 戻る道があると、下地が壊れていても画面は出る。だから「ベクトルで描けたこと」を、画素で直接見る。
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
-import { 地図, 返す, タイル, 字だけ } from "./basemap-fake.mjs";
+import { 地図, 返す, タイル, 字だけ, 注記, 建物 } from "./basemap-fake.mjs";
 
 const SP = { width: 375, height: 667 }, 広い = { width: 1280, height: 800 };
 const PATH = "/?ll=35.6553,139.7967";
@@ -229,6 +229,34 @@ export const CASES = [
     });
     must(n > 100, `字の層に、字が描かれていない（色の付いた画素 ${n}）`);
     return `字の層に ${n} 画素`;
+  }),
+
+  // 何を選び、どこに置くかは test/unit/basemap-vector.test.mjs が見る。ここは、決めた色で描かれることだけ
+  件("下地: 建物、記号、国道の番号、橋と通称の名が、決めた色で描かれる", (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 中身: Buffer.concat([
+    建物(180, 180, 60),
+    注記([[200, 300, 3232], [260, 300, 3231], [320, 300, 3213], [380, 300, 3218], [200, 360, 2901, "159"], [300, 360, 413, "偽物橋"], [400, 360, 220, "偽物森"]])]) }))),
+  async (page) => {
+    await 描けた(page);
+    const n = await page.evaluate((見る物) => {
+      const e = document.body.appendChild(document.createElement("i"));
+      const 出 = {}, 字 = document.querySelector('[data-layer="base-text"] canvas');
+      for (const [名, 色名, x, y] of 見る物) {
+        e.style.color = `var(--map-${色名})`;
+        const 色 = getComputedStyle(e).color.match(/\d+/g).map(Number);
+        // どのタイルも同じ絵。画面の外のものもあるので、いちばん多い所を取る
+        出[名] = Math.max(...[...document.querySelectorAll("[data-tile]")].map((t) => {
+          const c = 色名 === "building" ? t : 字, k = c.width / c.clientWidth, a = t.getBoundingClientRect(), b = c.getBoundingClientRect();
+          const d = c.getContext("2d").getImageData((a.x - b.x + x - 12) * k, (a.y - b.y + y - 12) * k, 24 * k, 24 * k).data;
+          let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255 && 色.every((v, j) => Math.abs(d[i + j] - v) < 3)) n++;
+          return n;
+        }));
+      }
+      e.remove();
+      return 出;
+    }, [["寺", "symbol", 200, 300], ["神社", "symbol", 260, 300], ["学校", "symbol", 320, 300], ["郵便局", "symbol", 380, 300],
+      ["番号の地", "number", 200, 360], ["番号の字", "number-ink", 200, 356], ["橋", "bridge", 300, 360], ["通称", "town", 400, 360], ["建物", "building", 210, 210]]);
+    must(Object.values(n).every((v) => v > 5), `描かれていない物がある（その色の画素の数）: ${JSON.stringify(n)}`);
+    return JSON.stringify(n);
   }),
 
   // PATH の場所は、縮尺 16 の世界を 512px に区切ったマスの (310.4, 114.5) px。札は、印の 24px 上

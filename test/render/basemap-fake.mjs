@@ -10,18 +10,24 @@ const zig = (n) => (n < 0 ? -n * 2 - 1 : n * 2);
 const E = 4096;
 
 // 層 1 つに、物 1 つ。属性は字か数
-const 層 = (名, 種, 形, 属性 = {}) => {
-  const 鍵 = Object.keys(属性), 値 = Object.values(属性);
-  const 物 = Buffer.concat([塊(2, Buffer.concat(鍵.flatMap((_, i) => [varint(i), varint(i)]))), 数(3, 種),
-    塊(4, Buffer.concat(形.map(varint)))]);
-  return 塊(3, Buffer.concat([数(15, 2), 塊(1, Buffer.from(名)), 塊(2, 物),
+const 層に = (名, 種, 物たち) => {
+  const 鍵 = [], 値 = [];
+  const 物 = 物たち.map(([形, 属性]) => 塊(2, Buffer.concat([
+    塊(2, Buffer.concat(Object.entries(属性).flatMap(([k, v]) => [varint(鍵.push(k) - 1), varint(値.push(v) - 1)]))), 数(3, 種),
+    塊(4, Buffer.concat(形.map(varint)))])));
+  return 塊(3, Buffer.concat([数(15, 2), 塊(1, Buffer.from(名)), ...物,
     ...鍵.map((k) => 塊(3, Buffer.from(k))),
     ...値.map((v) => 塊(4, typeof v === "number" ? 数(4, v) : 塊(1, Buffer.from(v)))), 数(5, E)]));
 };
+const 層 = (名, 種, 形, 属性 = {}) => 層に(名, 種, [[形, 属性]]);
+const 目 = (px) => zig(Math.round(px / 512 * E));
 const 全面 = [9, zig(0), zig(0), 26, zig(E), zig(0), zig(0), zig(E), zig(-E), zig(0), 15];
 const 真ん中 = [9, zig(E / 2), zig(E / 2)];
 // 1 枚（512px）の左上から (x, y) px の所に、町の名だけを置く
-export const 字だけ = (x, y) => 層("Anno", 1, [9, zig(Math.round(x / 512 * E)), zig(Math.round(y / 512 * E))], { vt_code: 210, vt_text: 町 });
+// 注記を並べる。[x, y, 番号, 字]。記号には字が無い
+export const 注記 = (列) => 層に("Anno", 1, 列.map(([x, y, vt_code, vt_text]) => [[9, 目(x), 目(y)], { vt_code, ...(vt_text && { vt_text }) }]));
+export const 字だけ = (x, y) => 注記([[x, y, 210, 町]]);
+export const 建物 = (x, y, 幅) => 層("BldA", 3, [9, 目(x), 目(y), 26, 目(幅), 0, 0, 目(幅), 目(-幅), 0, 15]);
 
 export const 町 = "偽物町";
 export const タイル = {
