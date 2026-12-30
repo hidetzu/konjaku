@@ -20,7 +20,7 @@
 | `/place/tokyo-station` | 1 つの場所の読み物（1 か所だけ） |
 | `/about` `/privacy` `/terms` | 使い方と言えないこと、プライバシー、利用規約 |
 
-上の帯は、どの画面も同じ（`/place/` を除く）。`scripts/build-band.mjs` から HTML へ書く。JS で差し込むと、落ちたとき規約へ行けない。ページの下に案内は置かない。
+上の帯は `/place/` のほかで同じ。`scripts/build-band.mjs` が HTML へ書く。JS だと、落ちたとき規約へ行けない。ページの下に案内は無い。
 
 地図の画面で決めていること:
 
