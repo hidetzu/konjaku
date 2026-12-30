@@ -3374,6 +3374,22 @@ const putPlaces = (page, count) => page.evaluate((n) => {
   localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(list));
   dispatchEvent(new StorageEvent("storage", { key: "konjaku-next-saved-v1" }));
 }, count);
+// 押すたびに知らせを空にしておく。前の知らせが残っていて通る、を避ける
+const pressAndRead = async (page, id, key) => {
+  await page.evaluate(() => { document.getElementById("codeNote").textContent = ""; });
+  await page.locator(`#${id}`).click();
+  await 待つ(page, () => document.getElementById("codeNote").textContent, `${id} を押したあとの知らせ`);
+  const r = await page.evaluate((key) => {
+    const note = document.getElementById("codeNote"), board = document.getElementById("code"), a = note.getBoundingClientRect(), b = board.getBoundingClientRect();
+    return { said: note.textContent, expected: KonjakuAnswer.SHARE[key], role: note.getAttribute("role"),
+      isInside: a.top >= Math.max(0, b.top) && a.bottom <= Math.min(innerHeight, b.bottom) && a.left >= 0 && a.right <= innerWidth,
+      isCut: note.scrollWidth > note.clientWidth || note.scrollHeight > note.clientHeight + 1 || board.scrollWidth > board.clientWidth,
+      buttons: ["byCodeText", "handOutText", "handCopyText"].map((x) => document.getElementById(x).textContent).join("、") };
+  }, key);
+  must(r.said === r.expected, `${id} の知らせが違う: ${r.said}`);
+  must(r.isInside && !r.isCut && r.role === "status", `知らせが見えないか、切れている: ${JSON.stringify(r)}`);
+  must(r.buttons === "合言葉で共有、リンクを送る、リンクをコピー", `ボタンの字が替わったまま: ${r.buttons}`);
+};
 for (const [label, hasGzip, onlyLinkFails, bothFail, width, height, scale] of [
   ["390px", true, 800, 1200, 390, 664, 1], ["320px", true, 800, 1200, 320, 568, 1], ["320px・字 200%", true, 800, 1200, 320, 568, 2],
   ["PC", true, 800, 1200, 1280, 800, 1], ["圧縮できないブラウザ・320px・字 200%", false, 150, 300, 320, 568, 2],
@@ -3389,47 +3405,131 @@ for (const [label, hasGzip, onlyLinkFails, bothFail, width, height, scale] of [
     }, { hasGzip, scale });
   },
   async check(page) {
-    // 押すたびに知らせを空にしておく。前の知らせが残っていて通る、を避ける
-    const pressAndRead = async (id, key) => {
-      await page.evaluate(() => { document.getElementById("codeNote").textContent = ""; });
-      await page.locator(`#${id}`).click();
-      await 待つ(page, () => document.getElementById("codeNote").textContent, `${id} を押したあとの知らせ`);
-      const r = await page.evaluate((key) => {
-        const note = document.getElementById("codeNote"), board = document.getElementById("code"), a = note.getBoundingClientRect(), b = board.getBoundingClientRect();
-        return { said: note.textContent, expected: KonjakuAnswer.SHARE[key], role: note.getAttribute("role"),
-          isInside: a.top >= Math.max(0, b.top) && a.bottom <= Math.min(innerHeight, b.bottom) && a.left >= 0 && a.right <= innerWidth,
-          isCut: note.scrollWidth > note.clientWidth || note.scrollHeight > note.clientHeight + 1 || board.scrollWidth > board.clientWidth,
-          buttons: ["byCodeText", "handOutText", "handCopyText"].map((x) => document.getElementById(x).textContent).join("、") };
-      }, key);
-      must(r.said === r.expected, `${id} の知らせが違う: ${r.said}`);
-      must(r.isInside && !r.isCut && r.role === "status", `知らせが見えないか、切れている: ${JSON.stringify(r)}`);
-      must(r.buttons === "合言葉で共有、リンクを送る、リンクをコピー", `ボタンの字が替わったまま: ${r.buttons}`);
-    };
     const reopen = async () => { await page.locator("#codeClose").click(); await リンクの道を開く(page); };
     await putPlaces(page, bothFail);
     await リンクの道を開く(page);
     // リンクが先。合言葉はまだ試していないので、勧める
-    await pressAndRead("handOut", "tooManyForLink"); await pressAndRead("handCopy", "tooManyForLink");
+    await pressAndRead(page, "handOut", "tooManyForLink"); await pressAndRead(page, "handCopy", "tooManyForLink");
     // 合言葉も断られたら、どれを押しても同じことを言う。板を開き直しても覚えている
-    await pressAndRead("byCode", "tooManyForBoth"); await pressAndRead("handOut", "tooManyForBoth"); await pressAndRead("handCopy", "tooManyForBoth");
+    await pressAndRead(page, "byCode", "tooManyForBoth"); await pressAndRead(page, "handOut", "tooManyForBoth"); await pressAndRead(page, "handCopy", "tooManyForBoth");
     await reopen();
     must(await page.evaluate(() => !document.getElementById("codeNote").textContent), "開き直しても、前の知らせが残っている");
-    await pressAndRead("handOut", "tooManyForBoth");
+    await pressAndRead(page, "handOut", "tooManyForBoth");
     // ボタンの字がもとに戻る 2.6 秒を過ぎても、残っている
     if (label === "390px") { await page.waitForTimeout(3000); must(await page.evaluate(() => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE.tooManyForBoth), "読み終わる前に、知らせが消えた"); }
     must(await page.evaluate((n) => KonjakuSaved.load(localStorage).list.length === n && !sentLinks.length, bothFail), "保存が減ったか、多すぎるのに送った");
     // 減って、合言葉なら渡せる
     await putPlaces(page, onlyLinkFails);
-    await pressAndRead("handOut", "tooManyForLink");
+    await pressAndRead(page, "handOut", "tooManyForLink");
     await page.locator("#byCode").click();
     await 待つ(page, () => document.getElementById("codeWord").checkVisibility() && document.getElementById("codeWord").textContent.length === 8, "減らしたあとの合言葉");
     await page.locator("#codeBack").click();
-    await pressAndRead("handOut", "tooManyForLink");
+    await pressAndRead(page, "handOut", "tooManyForLink");
     // もっと減って、リンクでも渡せる。前の知らせは残さない
     await putPlaces(page, 3);
     await page.locator("#handOut").click();
     await 待つ(page, () => sentLinks.length === 1 && !document.getElementById("codeNote").textContent, "減らしたあとのリンク");
     return `${bothFail} か所はどちらも不可 → ${onlyLinkFails} か所は合言葉だけ → 3 か所はリンクも`;
+  },
+});
+
+CASES.push({
+  name: "合言葉が 2 度断られたあと、1 度めより多いままの一覧で、リンクが合言葉を勧め直さない",
+  path: "/saved", origin: NEXT_BASE, viewport: SP,
+  setup: (page) => 合言葉の口(page),
+  async check(page) {
+    await putPlaces(page, 1150); await リンクの道を開く(page);
+    await pressAndRead(page, "byCode", "tooManyForBoth");
+    await putPlaces(page, 1400); await pressAndRead(page, "byCode", "tooManyForBoth");
+    // 1 度めより多いので、合言葉でも渡せないと分かっている
+    await putPlaces(page, 1250); await pressAndRead(page, "handOut", "tooManyForBoth"); await pressAndRead(page, "handCopy", "tooManyForBoth");
+    return "1150・1400 で断られ、1250 でも「どちらでも渡せない」のまま";
+  },
+});
+
+CASES.push({
+  // 板が画面より長いと、下のほうのボタンを押したとき、見出しの下の知らせは画面の外に在る。
+  name: "板を下へ動かしてから押しても、見出しの下の知らせが見え、知らせが無いときは板が動かない（320px・字 200%）",
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 320, height: 568 },
+  async setup(page) {
+    await 合言葉の口(page);
+    page.isFailing = true;
+    await page.route("**/api/handoff", (r) => (page.isFailing ? r.fulfill({ status: 503, body: "" }) : r.fallback()));
+    await page.addInitScript(() => {
+      globalThis.sentLinks = []; navigator.share = async (d) => { sentLinks.push(d.url); };
+      addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+    });
+  },
+  async check(page) {
+    const boardTop = () => page.evaluate(() => document.getElementById("code").scrollTop);
+    // 板をいちばん下へ動かし、画面を動かさずに押す（locator の click は、押す前に動かすことがある）
+    const pressFromBottom = (id) => page.evaluate((id) => { const board = document.getElementById("code"); board.scrollTop = board.scrollHeight; const before = board.scrollTop; document.getElementById(id).click(); return before; }, id);
+    const isNoticeInside = () => page.evaluate(() => { const a = document.getElementById("codeNote").getBoundingClientRect(), b = document.getElementById("code").getBoundingClientRect(); return a.height > 0 && a.top >= Math.max(0, b.top) && a.bottom <= innerHeight; });
+    const noticeIs = (key) => page.waitForFunction((key) => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE[key], key, { timeout: 15000 })
+      .catch(async () => { throw new Error(`知らせが「${key}」でない: ${await page.locator("#codeNote").textContent()}`); });
+    const isAtBottom = () => page.evaluate(() => { const board = document.getElementById("code"); return board.scrollTop > 100 && board.scrollTop + board.clientHeight >= board.scrollHeight - 1; });
+    // 前の知らせを消すだけのとき（多すぎたあと、減ってリンクが送れた）は、板を動かさない
+    await putPlaces(page, 800); await リンクの道を開く(page);
+    await pressFromBottom("handOut"); await noticeIs("tooManyForLink");
+    await putPlaces(page, 3); await pressFromBottom("handOut");
+    await 待つ(page, () => sentLinks.length === 1 && !document.getElementById("codeNote").textContent, "減らしたあとのリンク");
+    must(await isAtBottom(), `知らせを消しただけで、板が動いた: ${await boardTop()}`);
+    // 前の知らせも無いとき
+    const bottom = await pressFromBottom("handOut");
+    must(bottom > 100, `板が、下へ動くほど長くない（この検査が何も見ていない）: ${bottom}`);
+    await 待つ(page, () => sentLinks.length === 2, "送ったリンク");
+    must(await boardTop() === bottom, `知らせが無いのに、板が動いた: ${bottom} → ${await boardTop()}`);
+    // 合言葉を出せなかった
+    await pressFromBottom("byCode"); await noticeIs("出せない");
+    must(await isNoticeInside(), "「合言葉を出せませんでした」が、画面の外に在る");
+    // 使えなくなった合言葉から、渡し方へ戻したとき
+    page.isFailing = false; await pressFromBottom("byCode");
+    await 待つ(page, () => document.getElementById("codeWord").checkVisibility() && document.getElementById("codeWord").textContent.length === 8, "合言葉");
+    must(await page.evaluate(() => !document.getElementById("codeNote").textContent), "合言葉が出たのに、前の知らせが残っている");
+    await page.evaluate(() => { const board = document.getElementById("code"); board.scrollTop = board.scrollHeight; });
+    await putPlaces(page, 4); await noticeIs("変わった");
+    must(await isNoticeInside(), "「保存した場所が変わりました」が、画面の外に在る");
+    // 閉じて開くと、知らせは無い
+    await page.locator("#codeClose").click(); await リンクの道を開く(page);
+    must(await page.evaluate(() => !document.getElementById("codeNote").textContent), "開き直しても、前の知らせが残っている");
+    return `板を ${bottom}px 下へ動かしてから押しても見える`;
+  },
+});
+
+// 大きさのほかのわけで、合言葉を出せなかったとき。リンクも長すぎるなら、リンクを勧めない。
+for (const [reason, label, fail, width, height, scale] of [
+  ["続けて試した（429）", "320px・字 200%", (r) => r.fulfill({ status: 429, contentType: "application/json", body: '{"error":"x"}' }), 320, 568, 2],
+  ["サーバが答えられない（503）", "320px", (r) => r.fulfill({ status: 503, body: "" }), 320, 568, 1],
+  ["つながらない", "390px", (r) => r.abort(), 390, 664, 1],
+  ["返事が来ない", "PC", () => {}, 1280, 800, 1],
+]) CASES.push({
+  name: `合言葉を出せず、リンクも長すぎるとき、使えないリンクを勧めない（${reason}・${label}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: { width, height },
+  async setup(page) {
+    await 合言葉の口(page);
+    page.isFailing = true;
+    await page.route("**/api/handoff", (r) => (page.isFailing ? fail(r) : r.fallback()));
+    await 上限を縮める(page);
+    await page.addInitScript((scale) => {
+      globalThis.sentLinks = []; navigator.share = async (d) => { sentLinks.push(d.url); };
+      addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${scale * 100}%`; });
+    }, scale);
+  },
+  async check(page) {
+    await putPlaces(page, 800); await リンクの道を開く(page);
+    // どの順に押しても、使えない渡し方を勧めない
+    await pressAndRead(page, "byCode", "codeFailedNoLink"); await pressAndRead(page, "handOut", "tooManyForLink");
+    await pressAndRead(page, "byCode", "codeFailedNoLink"); await pressAndRead(page, "handCopy", "tooManyForLink");
+    await pressAndRead(page, "byCode", "codeFailedNoLink");
+    if (label === "390px") { await page.waitForTimeout(3000); must(await page.evaluate(() => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE.codeFailedNoLink), "読み終わる前に、知らせが消えた"); }
+    // 減って、リンクで渡せる。前の知らせは残さず、合言葉が出ないときの字は「リンクを送る」を勧める
+    await putPlaces(page, 3); await page.locator("#handOut").click();
+    await 待つ(page, () => sentLinks.length === 1 && !document.getElementById("codeNote").textContent, "減らしたあとのリンク");
+    await pressAndRead(page, "byCode", "出せない");
+    // 大きすぎると分かっている量なら、ほかのわけで出せなくても「少したってから」と言わない
+    page.isFailing = false; await putPlaces(page, 1200); await pressAndRead(page, "byCode", "tooManyForBoth");
+    page.isFailing = true; await pressAndRead(page, "byCode", "tooManyForBoth");
+    return "合言葉 → リンク → 合言葉 と押しても、食い違わない";
   },
 });
 
