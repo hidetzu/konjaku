@@ -83,7 +83,7 @@ head("1.6 計測の貯め先");
     bad("wrangler.jsonc の database_id が PLACEHOLDER のまま（`npx wrangler d1 create konjaku` で作った id を入れる）");
   else ok("D1 の設定がある");
   // ⚠ **計測の表は 2026-09-06 に作り直した**（`docs/adr/0102`）。
-  //   ⚠ **`0001_tick.sql` は残す**（⚠ β のデータが入っている）。⚠ **書く側が無いだけ。**
+  //   前の表（tick）を作る SQL は外した。本番に在る前の表とデータには触っていない。
   existsSync(join(ROOT, "migrations", "0003_events.sql"))
     ? ok("計測の表（migrations/0003_events.sql）がある")
     : bad("migrations/0003_events.sql が無い（⚠ 計測が貯まらない）");
@@ -935,6 +935,73 @@ head("1.9 成長と健康を判定する口（npm run gate）");
   }
   欠け.length ? bad(欠け.join(" ／ "))
               : ok("成長と健康を、⚠ 分母と閾値に照らして判定する（⚠ 足りなければ、まだ言えないと言う）");
+}
+
+// ---------- 計測が読めなかったとき、読めたことにしない ----------
+head("計測が読めなかったとき");
+// 実際に踏んだ（2026-12-30）。ログインしていない端末で 7 本とも読めなかったのに、「やり直して通った」と 7 回出た。
+//   本物の stats と gate を走らせて、出た字と、叩いた回数で見る。
+//   npx は偽物で、PATH にはそれしか無い（本番の DB へは届かない）。偽物は、呼ばれるたびに控えを 1 行足し、台本の順に返す。
+{
+  const 欠け = [];
+  const 良 = { 出: JSON.stringify([{ results: [{ 訪問: 79, 調べた訪問: 59, 自分で選んだ訪問: 32, 判定: 455, 深掘り訪問: 14,
+    共有: 10, 保存: 3, 場所つき訪問: 2, 場所つき_サイト内: 1, 場所つき_direct: 1, 場所つき_外から: 0, 入口の記録なし: 18,
+    外からの訪問: 33, 最初の日: "2026-09-06", 経過日数: 34, 記録のある日: 26, 窓の外から: 1 }] }]) };
+  const 駄目 = { 誤: "偽の通信の失敗", 終: 1 };
+  const 未ログイン = { 誤: "In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN environment variable for wrangler to work.", 終: 1 };
+  const 結果なし = { 出: JSON.stringify([{ success: false }]) };
+
+  // 台本が尽きたら、最後の 1 つを返し続ける
+  const 走らせる = async (道具, 台本) => {
+    const 仮 = await mkdtemp(join(tmpdir(), "konjaku-stats-"));
+    try {
+      const 控え = join(仮, "calls");
+      await writeFile(join(仮, "npx"), `#!${process.execPath}
+const fs = require("node:fs"), 控え = ${JSON.stringify(控え)}, 台本 = ${JSON.stringify(台本)};
+const n = fs.existsSync(控え) ? fs.readFileSync(控え, "utf8").length : 0;
+fs.appendFileSync(控え, "x");
+const 返 = 台本[Math.min(n, 台本.length - 1)];
+if (返.出) console.log(返.出);
+if (返.誤) console.error(返.誤);
+process.exitCode = 返.終 ?? 0;
+`, { mode: 0o755 });
+      const r = spawnSync(process.execPath, [join(ROOT, "scripts", 道具)],
+        { env: { PATH: 仮, HOME: 仮, npm_config_offline: "true" }, encoding: "utf8", timeout: 30000 });
+      return { 字: `${r.stdout ?? ""}${r.stderr ?? ""}`, 終: r.status,
+               回数: existsSync(控え) ? (await readFile(控え, "utf8")).length : 0 };
+    } finally { await rm(仮, { recursive: true, force: true }); }
+  };
+
+  const 本数 = (await import(join(ROOT, "scripts", "stats.mjs"))).__test.問い.length;
+  // [道具, 場面, 台本, 叩く回数, 終了コード, { 字: 出る回数 }]
+  const 通った = "やり直して通った", 欠けた = "本を読めなかった", 要る = "ログインが要る", 零 = "（0 件）";
+  const 場面 = [
+    ["stats.mjs", "全部通る", [良], 本数, 0, { [通った]: 0, [欠けた]: 0, [要る]: 0 }],
+    ["stats.mjs", "全部失敗", [駄目], 本数 * 2, 1, { [通った]: 0, [`${本数} 本のうち ${本数} ${欠けた}`]: 1, "偽の通信の失敗": 本数, [零]: 0 }],
+    ["stats.mjs", "1 本目だけ、やり直しで通る", [駄目, 良], 本数 + 1, 0, { [`${通った}: 1.`]: 1, [通った]: 1, [欠けた]: 0 }],
+    ["stats.mjs", "1 本目はやり直しで通り、2 本目は 2 回とも失敗", [駄目, 良, 駄目, 駄目, 良], 本数 + 2, 1,
+      { [`${通った}: 1.`]: 1, [通った]: 1, [`${本数} 本のうち 1 ${欠けた}`]: 1, [零]: 0 }],
+    ["stats.mjs", "ログインしていない", [未ログイン], 1, 1, { [要る]: 1, [通った]: 0, [零]: 0 }],
+    ["stats.mjs", "返りに結果が無い", [結果なし], 本数 * 2, 1, { [`${本数} 本のうち ${本数} ${欠けた}`]: 1, [通った]: 0, [零]: 0 }],
+    ["gate.mjs", "全部通る", [良], 1, 0, { [通った]: 0, "読めなかった": 0 }],
+    ["gate.mjs", "全部失敗", [駄目], 2, 1, { [通った]: 0, "読めなかった": 1, "偽の通信の失敗": 1 }],
+    ["gate.mjs", "やり直しで通る", [駄目, 良], 2, 0, { [通った]: 1, "読めなかった": 0 }],
+    ["gate.mjs", "ログインしていない", [未ログイン], 1, 1, { [要る]: 1, [通った]: 0 }],
+    ["gate.mjs", "返りに結果が無い", [結果なし], 2, 1, { "読めなかった": 1, [通った]: 0 }],
+  ];
+  for (const [道具, 名, 台本, 回数, 終, 字たち] of 場面) {
+    const r = await 走らせる(道具, 台本);
+    const 違い = [];
+    if (r.回数 !== 回数) 違い.push(`叩いた回数が ${r.回数}（${回数} のはず）`);
+    if (r.終 !== 終) 違い.push(`終了コードが ${r.終}（${終} のはず）`);
+    for (const [字, n] of Object.entries(字たち)) {
+      const 出た = r.字.split(字).length - 1;
+      if (出た !== n) 違い.push(`「${字}」が ${出た} 回（${n} 回のはず）`);
+    }
+    if (違い.length) 欠け.push(`${道具}「${名}」: ${違い.join("、")}`);
+  }
+  欠け.length ? bad(`計測が読めなかったときの言い方が違う: ${欠け.join(" ／ ")}`)
+    : ok(`計測が読めなかったら、読めたとも 0 件とも言わない（偽の wrangler で ${場面.length} 場面。ログインは 1 回だけ言う）`);
 }
 
 // ---------- 7. 外部から来た文字列を HTML として実行させない ----------
