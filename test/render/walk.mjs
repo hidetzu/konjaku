@@ -24,13 +24,16 @@ ${["words", "swale", "border", "static-json", "verify", "land", "answer", "monum
   M.addEventListener("click", (e) => { if (!e.target.closest(".near-mark")) T.地図++; });
   const 印 = createNearMarks(M, { label: 字.散歩道の字.目印たち, onSelect: (s) => { T.押.push(s); return T.選ぶ(s.lat, s.lon); } });
   const 一覧 = createNearList(document.getElementById("n")), 道の字 = createNearList(document.getElementById("w"), { onRetry: () => T.押.push("retry") });
-  const 取る = (p) => KonjakuStatic.取る(p).then((r) => r.state === "ok" ? r.data : Promise.reject(new Error(r.why)));
+  const 束 = KonjakuMonument.束を読む(KonjakuStatic.取る);
   T.選ぶ = async (lat, lon) => {
     const [cx, cy] = 素(lat, lon);
     T.px = (la, lo) => { const [x, y] = 素(la, lo); return [M.clientWidth / 2 + x - cx, 210 + y - cy]; };
-    const 近 = KonjakuNear.見分ける({ monument: await KonjakuNear.碑を引く(lon, lat, 取る), border: T.境 });
+    const 近 = KonjakuNear.見分ける({ monument: KonjakuNear.碑を引く(await 束, lon, lat), border: T.境 });
     T.r = KonjakuWalk.見分ける(T.data, lat, lon);
-    T.状 = KonjakuWalk.印(T.r, KonjakuNear.並べる(近), T.px);
+    // 「ここ」の点と札（top.css の .me と .me-label）。番号を選んでいるあいだ、札は上へ逃げる
+    const x = M.clientWidth / 2, 上 = T.r.n == null ? 34 : 46;
+    T.ここ = [x, 210]; T.札 = [{ 左: x - 9, 右: x + 9, 上: 201, 下: 219 }, { 左: x - 16, 右: x + 16, 上: 210 - 上, 下: 230 - 上 }];
+    T.状 = KonjakuWalk.印(T.r, KonjakuNear.並べる(近), T.px, T.ここ, T.札);
     印.update(T.状); 一覧.update(字.近く(近)); 道の字.update(字.散歩道(T.r));
   };
   T.番号 = (道, n) => { const s = T.data.walks[道].stops[n - 1]; return T.選ぶ(s.lat, s.lon); };
@@ -59,7 +62,7 @@ const 足す = (name, check, more = {}) => CASES.push({ name: `「近く」の�
   } });
 // 境目の点は、選んだ場所から東へ・南へずらした m で渡す
 const 境目を渡す = (page, lat, lon, 東, 南) => page.evaluate(([lat, lon, 東, 南]) => {
-  T.境 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(東, 南), 方角: "南東",
+  T.境 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(東, 南), 方角: KonjakuBorder.方角(Math.atan2(東, -南) * 180 / Math.PI),
     点: [lon + 東 / (111195 * Math.cos(lat * Math.PI / 180)), lat - 南 / 111195], evidence: { tiles: 9, absent: 0, unread: 0 } };
 }, [lat, lon, 東, 南]);
 const 当 = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
@@ -102,30 +105,71 @@ for (const [名, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390,
   return "点線の上は地図へ、印の上は印へ";
 });
 
-足す("番号と重なる碑は、地図では出さず、一覧に在る", async (page) => {
+// 印の真ん中を「ここ」から見た方角と、本当の方角・一覧が言う方角とのずれ（度）。ずらした距離（px）も
+const ずれ = (page) => page.evaluate(() => {
+  const 度 = (x, y) => Math.atan2(x - T.ここ[0], T.ここ[1] - y) * 180 / Math.PI, 差 = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+  const 八 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"], 行 = [...document.querySelectorAll(".near-list__item")];
+  return T.箱().小.map(([id, b]) => {
+    const [x, y] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], k = T.状.近く.find((e) => e.id === id), 元 = 度(k.x, k.y);
+    const 言う = id === "border" ? /^(.+?)へ /.exec(行.find((e) => e.querySelector(".near-list__mark--border"))?.querySelector(".near-list__far").textContent)?.[1] ?? null : null;
+    return { id, px: Math.hypot(x - k.x, y - k.y), 本当と: Math.hypot(k.x - T.ここ[0], k.y - T.ここ[1]) < 1 ? 0 : 差(度(x, y), 元), 言う, 字と: 言う ? 差(度(x, y), 八.indexOf(言う) * 45) : 0 };
+  });
+});
+
+足す("番号と重なる碑は、横へずらして見せ、本当の場所まで線を引く", async (page) => {
   await page.evaluate(() => T.番号(0, 2));       // 回向院。碑が 14〜31m に 3 つ
-  const r = await page.evaluate(() => ({ 小: T.箱().小.length, 近: T.状.近く.length, 一覧: [...document.querySelectorAll(".near-list__name")].map((e) => e.textContent) }));
-  must(r.近 === 3 && r.小 === 0, `重なる碑が残っているか、碑が無い: ${JSON.stringify(r)}`);
+  const r = await page.evaluate(() => ({ 小: T.箱().小.length, 近: T.状.近く.length, 元: T.状.近く.map((x) => `M${x.x},${x.y}`),
+    線: document.querySelector(".near-marks__lead").getAttribute("d"), 一覧: [...document.querySelectorAll(".near-list__name")].map((e) => e.textContent) }));
+  const 動いた = (await ずれ(page)).filter((x) => x.px > 1);
+  must(r.近 === 3 && r.小 === 3 && 動いた.length === 3, `碑が隠れているか、番号と重なっていない: ${JSON.stringify([r, 動いた])}`);
+  must(r.元.every((m) => r.線.includes(m)), `本当の場所から線が出ていない: ${r.線}`);
   must(r.一覧.length === 3 && r.一覧.includes("安政江戸地震圧死者供養塔"), `一覧に無い: ${r.一覧}`);
   return `地図 ${r.小}、一覧 ${r.一覧.length}`;
 });
 
-足す("16 か所のどこでも、番号・名前・碑・境目が重ならず、出さない碑は一覧に在る", async (page) => {
-  let 名 = 0, 小 = 0, 引っ込めた = 0;
+足す("16 か所のどこでも、番号・名前・碑・境目・「ここ」の札が重ならず、方角が 45 度より狂わず、出さない碑は一覧に在る", async (page) => {
+  let 名 = 0, 小 = 0, 引っ込めた = 0, ずらした = 0, 最大 = 0, 狂い = 0;
   for (const 道 of [0, 1]) for (let n = 1; n <= 8; n++) for (const [東, 南] of [[20, 5], [-60, 10], [45, -30]]) {
     const [la, lo] = await page.evaluate(([道, n]) => { const s = T.data.walks[道].stops[n - 1]; return [s.lat, s.lon]; }, [道, n]);
     await 境目を渡す(page, la, lo, 東, 南);
     const r = await page.evaluate(async ([道, n]) => { await T.番号(道, n);
-      return { ...T.箱(), 近: T.状.近く.map((x) => x.id), 行: document.querySelectorAll(".near-list__row").length, 幅: innerWidth }; }, [道, n]);
+      return { ...T.箱(), 札: T.札, 近: T.状.近く.map((x) => x.id), 外: T.状.近く.filter((p) => p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > 420).length,
+        行: document.querySelectorAll(".near-list__row").length, 幅: innerWidth }; }, [道, n]);
     const 全 = [...r.番.map(([t, b]) => ["番", t, b]), ...r.名.map(([t, b]) => ["名", t, b]), ...r.小.map(([t, b]) => ["小", t, b])];
     for (const a of 全) for (const b of 全) if (a !== b && !(a[1] === b[1])) must(!当(a[2], b[2]), `${道}-${n}: ${a.slice(0, 2)} と ${b.slice(0, 2)} が重なる`);
+    for (const [t, b] of r.小) for (const k of r.札) must(!当(b, [k.左, k.上, k.右, k.下]), `${道}-${n}: ${t} が「ここ」の印か札に重なる`);
     must(r.名.every(([, b]) => b[0] >= 0 && b[2] <= r.幅), `${道}-${n}: 名前が画面の外へ出た`);
     must(r.行 === r.近.length, `${道}-${n}: 一覧に無い碑か境目がある`);
-    名 += r.名.length; 小 += r.小.length; 引っ込めた += r.近.length - r.小.length;
+    for (const x of await ずれ(page)) {
+      must(x.本当と <= 46 && x.字と <= 46 && x.px <= 49, `${道}-${n}: ${x.id} の印が、本当の方角から ${x.本当と.toFixed()} 度・${x.px.toFixed()}px ずれた`);
+      if (x.px > 1) ずらした++;
+      最大 = Math.max(最大, x.px); 狂い = Math.max(狂い, x.本当と);
+    }
+    名 += r.名.length; 小 += r.小.length; 引っ込めた += r.近.length - r.小.length - r.外;
   }
-  must(名 >= 48 && 小 > 0 && 引っ込めた > 0, `この検査が何も見ていない: ${[名, 小, 引っ込めた]}`);
-  return `48 通りで、名前 ${名}、碑と境目 ${小}（出さなかった ${引っ込めた}）`;
+  must(名 >= 40 && ずらした > 20, `この検査が何も見ていない: ${[名, 小, ずらした]}`);
+  must(引っ込めた <= 0, `画面の中の碑か境目が、${引っ込めた} 個隠れた`);
+  return `48 通りで、名前 ${名}、碑と境目 ${小}（ずらした ${ずらした}・最大 ${最大.toFixed()}px・方角のずれ ${狂い.toFixed()} 度まで）`;
 }, { viewport: { width: 320, height: 844 } });
+
+for (const [何, 道, n] of [["番号を選んでいない", null, null], ["番号を選んでいる", 0, 6]])
+  足す(`すぐ近くの境目が、答えの字と同じ方角に見える（${何}とき、16 の向き）`, async (page) => {
+    const 出た = [];
+    // 番号を選ばない所は、番号も碑も無い東陽。近くのものは、渡した境目 1 つだけ
+    const [la, lo] = 道 === null ? [35.67355, 139.81303] : await page.evaluate(([d, n]) => { const s = T.data.walks[d].stops[n - 1]; return [s.lat, s.lon]; }, [道, n]);
+    for (const m of [6, 10, 20, 35]) for (let k = 0; k < 16; k++) {
+      const 角 = k * Math.PI / 8;
+      await 境目を渡す(page, la, lo, m * Math.sin(角), -m * Math.cos(角));
+      await page.evaluate(([la, lo]) => T.選ぶ(la, lo), [la, lo]);
+      const x = (await ずれ(page)).find((e) => e.id === "border");
+      must(x, `${m}m・${k * 22.5} 度: 境目の印が隠れた`);
+      must(x.言う, "一覧の方角を読めていない（この検査が何も見ていない）");
+      must(x.字と <= 46 && x.本当と <= 46, `${m}m・${k * 22.5} 度: 字は「${x.言う}」なのに、印は ${x.字と.toFixed()} 度ずれて見える`);
+      出た.push(x);
+    }
+    must(出た.some((x) => x.px > 20) && new Set(出た.map((x) => x.言う)).size === 8, "ずれた印が無いか、8 つの方角を通っていない（この検査が何も見ていない）");
+    return `${出た.length} 通り、ずれは字から ${Math.max(...出た.map((x) => x.字と)).toFixed()} 度・${Math.max(...出た.map((x) => x.px)).toFixed()}px まで`;
+  }, { viewport: { width: 320, height: 844 } });
 
 足す("キーボードで番号順にたどれて、読み上げの名前と「いまここ」がある", async (page) => {
   await page.evaluate(() => T.番号(0, 7));

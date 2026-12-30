@@ -132,24 +132,28 @@ const 前の字 = {
 }
 
 {
-  // 配っているデータを、本物の nearby に通す。
+  // 配っている束を、本物の計算に通す。
   const 欠け = [];
   const 頼んだ = [];
-  const 取る = async (p) => { 頼んだ.push(p); return JSON.parse(読む(p)); };
-  const 深川 = await N.碑を引く(139.7996, 35.6719, 取る, M.nearby);
+  const 取る = async (p) => { 頼んだ.push(p); return { state: "ok", data: JSON.parse(読む(p)) }; };
+  const 束 = await M.束を読む(取る);
+  const 深川 = N.碑を引く(束, 139.7996, 35.6719);
   const r = N.見分ける({ monument: 深川, border: 境(50) });
   if (r.monument.items.length !== 3) 欠け.push(`深川の碑が ${r.monument.items.length} 件`);
   if (深川.items.some((x) => x.distM > N.碑の範囲.radiusM)) 欠け.push("範囲より遠い碑が混じっている");
   const v = W.近く(r), 字 = JSON.stringify(v);
   if (字.includes("<br>")) 欠け.push("災害名の <br> がそのまま出ている");
   if (!字.includes("関東大震災 (1923年9月1日)")) 欠け.push("災害名が出典の字のままでない");
-  // 近くの点に碑が無い豊洲。タイルは在るので、nearby は ok で 0 件を返す。
-  const 豊洲 = await N.碑を引く(139.7967, 35.6553, 取る, M.nearby);
+  // 近くに碑が無い豊洲。
+  const 豊洲 = N.碑を引く(束, 139.7967, 35.6553);
   if (豊洲.state !== "ok" || 豊洲.items.length) 欠け.push("豊洲の前提が変わった（この検査が何も見ていない）");
   if (N.見分ける({ monument: 豊洲, border: 無境("見えない") }).state !== "absent") 欠け.push("0 件を「無い」にしていない");
-  const 落ちた = await N.碑を引く(139.7996, 35.6719, async () => { throw new Error("x"); }, M.nearby);
-  if (N.見分ける({ monument: 落ちた, border: 無境("見えない") }).state !== "unreachable") 欠け.push("取れなかった碑を「無い」にしている");
-  if (!頼んだ.length || 頼んだ.some((p) => !p.startsWith("./data/monument/"))) 欠け.push(`碑のデータ以外を取りに行っている: ${頼んだ}`);
+  const 崩す = (f) => async () => { const d = JSON.parse(読む("data/monument/all.json")); f(d); return { state: "ok", data: d }; };
+  for (const [名, 口] of [["取れない", async () => ({ state: "unreachable" })], ["投げた", async () => { throw new Error("x"); }],
+    ["名前が 1 つ足りない", 崩す((d) => d.name.pop())], ["位置が数でない", 崩す((d) => { d.lat[9] = "x"; })], ["空", 崩す((d) => { d.count = 0; })]])
+    if (N.見分ける({ monument: N.碑を引く(await M.束を読む(口), 139.7996, 35.6719), border: 無境("見えない") }).state !== "unreachable") 欠け.push(`束が「${名}」のとき、「読めない」にならない`);
+  if (N.見分ける({ monument: N.碑を引く(undefined, 139.7996, 35.6719), border: 無境("見えない") }).state !== "pending") 欠け.push("束を読んでいるあいだが、途中にならない");
+  if (頼んだ.join() !== "./data/monument/all.json") 欠け.push(`束を 1 回だけ読んでいない: ${頼んだ}`);
   if (/被災(した|しています|地)/.test(字.replace(/被災したとは限りません/g, ""))) 欠け.push("碑を被災の証拠として扱っている");
   // 状態の字は、verify.js と同じもの。
   const V = 読む("verify.js");
@@ -157,6 +161,36 @@ const 前の字 = {
   欠け.length
     ? bad(`「近く」と、配っているデータ: ${欠け.join(" ／ ")}`)
     : ok("「近く」は、配っている碑をいまの計算で引き、出典の字のまま、被災と結びつけずに出す");
+}
+
+{
+  // 散歩道を足した、画面に出す 1 つ。「ほかは無い」と読める字は、碑も境目も無いと確かめたときだけ。
+  runInContext(読む("walk.js"), 器);
+  const 欠け = [], 目印だけ = W.散歩道の字.目印だけ, 無い = A.MAP.近くに無い;
+  const 道 = { ok: { state: "ok", note: "出典" }, absent: { state: "absent" }, unreachable: { state: "unreachable" }, pending: { state: "pending" } };
+  let 出た = 0;
+  for (const [碑名, [m, 碑の]] of Object.entries(碑たち)) for (const [境名, b, 境の] of [["遠い", 無境("遠い"), "absent"], ["在る", 境(50), "ok"], ["読めない", null, "unreachable"], ["途中", undefined, "pending"]])
+    for (const [道の, d] of Object.entries(道)) {
+      const r = N.見分ける({ monument: m, border: b }), v = W.合わせる(r, d), 名 = `碑 ${碑名}・境目 ${境名}・散歩道 ${道の}`;
+      const 両方無い = 碑の === "absent" && 境の === "absent";
+      if ((v?.頭 === 目印だけ) !== (両方無い && 道の === "ok")) 欠け.push(`${名}: 頭が「${v?.頭}」`);
+      if (v?.頭 === 目印だけ) 出た++;
+      // 帯が「無い」と言うのは、3 つとも無いと確かめたとき（mode-bar.js は absent のときだけ言う）
+      if ((N.まとめる(r.monument.state, r.border.state, 道の) === "absent") !== (両方無い && 道の === "absent")) 欠け.push(`${名}: 「${無い}」の条件が違う`);
+      if (JSON.stringify(v ?? "").includes(無い)) 欠け.push(`${名}: 一覧に「${無い}」が出ている`);
+      if ([碑の, 境の, 道の].includes("unreachable") && !(v?.知らせ.length && v.調べ直す)) 欠け.push(`${名}: 読めなかったのに、黙っているか、調べ直せない`);
+    }
+  if (目印だけ !== "この近くに、散歩道の目印があります" || 無い !== "この近くに、災害の碑も土地の境目もありません" || !出た) 欠け.push(`決めた字と違うか、1 度も出ていない: ${目印だけ} ／ ${無い}`);
+  // 0m 先と言わない。4.9m までは「すぐそば」、5m からは数
+  for (const [m, 期待] of [[0, "いちばん近いのは、すぐそば"], [4.9, "いちばん近いのは、すぐそば"], [5, "いちばん近いのは、10m 先"]]) {
+    const 字 = W.近く(N.見分ける({ monument: { state: "ok", items: [碑(m)] }, border: 無境("遠い") })).ひとこと;
+    if (字 !== 期待) 欠け.push(`${m}m: ${字}`);
+  }
+  const 遠 = [430, 0].map((m) => W.散歩道の字.遠い目印("木場公園", "西", m)).join();
+  if (遠 !== "いちばん近い目印は、木場公園（西へ 430m）,いちばん近い目印は、木場公園（すぐそば）") 欠け.push(`遠い目印: ${遠}`);
+  欠け.length
+    ? bad(`「近く」の、散歩道を足した字: ${欠け.slice(0, 4).join(" ／ ")}`)
+    : ok("「ほかは無い」と読める 2 つの字は、碑も境目も読めて、どちらも無かったときだけ出る。5m 未満は「すぐそば」");
 }
 
 {

@@ -16,13 +16,12 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
 ${JS.map((f) => `<script src="./${f}.js"></script>`).join("")}
 <script>
   const 境目 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: 50, 方角: "南東", 点: [139.8, 35.6716], evidence: { tiles: 9, absent: 0, unread: 0 } };
-  const 取る = (p) => KonjakuStatic.取る(p).then((r) => r.state === "ok" ? r.data : Promise.reject(new Error(r.why)));
   const 押した = [];
   const 列 = createNearList(near, { onSelect: (id) => { 押した.push(id); 近く出す(最後, id); }, onRetry: () => 押した.push("retry") });
   const 欄 = createEraRecord(record, { onRetry: () => 押した.push("retry") });
   let 最後;
   const 近く出す = (r, id) => { 最後 = r; 列.update(KonjakuNearbyWords.近く(KonjakuNear.見分ける(r)), id); };
-  const 深川 = () => KonjakuNear.碑を引く(139.7996, 35.6719, 取る);
+  const 深川 = async () => KonjakuNear.碑を引く(await KonjakuMonument.束を読む(KonjakuStatic.取る), 139.7996, 35.6719);
   const 記録出す = async (lon, lat, label, got) => 欄.update(KonjakuNearbyWords.記録(KonjakuEraRecord.選ぶ(
     got === undefined ? await KonjakuStatic.取る("./data/area-record.json") : got, lon, lat, { label })));
 </script></html>`;

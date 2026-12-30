@@ -541,6 +541,7 @@
   const 幅を読む = () => !getComputedStyle(fold, "::before").content.includes("open");
   let 狭い = 幅を読む();
   let 未着 = true;   // いまの場所の答えが、まだ出ていない
+  let 答えが出た = false;   // 開いてから、1 回でも
   const 塗るか = () => !狭い || 見る === "land";
 
   function 高さを替える(h) {
@@ -600,7 +601,7 @@
   });
 
   // 場所を動かしてから次の答えが出るまで、「近く」の持っている状態は前の場所のもの。帯には渡さない。
-  const 帯へ伝える = () => bar.伝える({ ...見かた, near: 未着 ? { state: KonjakuModes.OK } : 近く.状態() });
+  const 帯へ伝える = () => bar.伝える({ ...見かた, near: 未着 ? { state: KonjakuModes.PENDING } : 近く.状態() });
   // 下の帯の「近く」。読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const 近く = KonjakuNearMode.作る({
     地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"),
@@ -639,6 +640,7 @@
     card.setAttribute("aria-live", 狭い ? "off" : "polite");
     if (狭い) whyEl.open = true;   // 「もう少し読む」を押したあとに、もう 1 回押させない
     if (前 === 狭い) return;
+    if (狭い && 答えが出た) 近く.読む();
     if (狭い) 高さを替える("map"); else voice.textContent = "";
     見かたを替える("map");
   };
@@ -675,12 +677,15 @@
     const 地形の約束 = KonjakuLand.terrain(lon, lat).catch(() => null).then(入れる("terrain"));
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
     const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat).then(入れる("meiji"));
+    // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
+    Promise.allSettled([地形の約束, 明治期の約束]).then(() => { 答えが出た = true; if (狭い) 近く.読む(); });
     const v = await 地形の約束;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
     const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
     答えの点 = { lon, lat };
     空にする();
     近く.場所(lon, lat);
+    if (狭い) 近く.境目を引く();   // 答えの無い場所でも、「近く」を残すかを決める
     tallBtn.hidden = false;   // 読めなかったときも、送る・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
     未着 = lon !== px2lon(cx) || lat !== px2lat(cy);   // 待つ間に、また動かしていることがある
