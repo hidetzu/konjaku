@@ -9,8 +9,8 @@
 //   検索した語も送らない（数だけ）。
 //   ⚠ 「ここに書いていないことは、していません」と画面が言っている。書いていないことはしない。
 //
-// ⚠ 訪問の印は、端末の中だけ・1 日で消える。
-//   Cookie ではない（こちらへ自動で送られることはない）。
+// ⚠ 訪問の印は、端末の中で作る。Cookie ではない。
+//   記録と一緒に送り、サーバの記録にも残る（画面もそう言っている。privacy.html）。
 //   日が変わると別の印になるので、「昨日も来た人」は数えられない。
 //   ⚠ 数えられないものを数えたと言わない（掟 §1）。リピーター率はこの形では出せない。
 //
@@ -128,17 +128,23 @@
     return "other";
   };
 
-  // 訪問の印。端末の中だけ。日が変わると別の印になる。
+  // 訪問の印。端末の中で作り、記録と一緒に送る。日が変わると別の印になる。
   //   ⚠ 置き場は呼ぶ側が渡す（検査がブラウザ抜きで回せる）。
   //   ⚠ 触れないことがある（プライベートモードなど）。そのときは印なしで進む。
   const KEY = "konjaku-visit-v1";
-  const 訪問 = (store, { now = Date.now(), 新しいID = () => crypto.randomUUID() } = {}) => {
-    const day = new Date(now).toISOString().slice(0, 10);   // UTC の YYYY-MM-DD
+  // 日の境目は、日本時間の 0 時。端末の時刻帯では決めない（旅先でも、同じ時に替わる）。
+  const 日本の日付 = (now) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10);   // YYYY-MM-DD
+  // 送るたびに呼ぶ。タブを開いたまま日をまたいでも、前の日の印を使わない。
+  //   控え は、前に呼んだときの返り。置けなかった印は置き場に無いので、同じ日のあいだはこれを使う
+  //   （使わないと、1 件ごとに別の訪問になる）。
+  const 訪問 = (store, { now = Date.now(), 新しいID = () => crypto.randomUUID(), 控え = null } = {}) => {
+    const day = 日本の日付(now);
     if (!store) return { id: null, day, 新しい: false, 置けた: false };
     let 前 = null;
     try { 前 = JSON.parse(store.getItem(KEY) ?? "null"); } catch { 前 = null; }
     if (前 && 前.day === day && typeof 前.id === "string" && 前.id)
       return { id: 前.id, day, 新しい: false, 置けた: true };
+    if (控え && 控え.id && !控え.置けた && 控え.day === day) return { ...控え, 新しい: false };
     const id = 新しいID();
     try { store.setItem(KEY, JSON.stringify({ id, day })); }
     catch { return { id, day, 新しい: true, 置けた: false }; }
