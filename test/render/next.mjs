@@ -3681,11 +3681,12 @@ for (const [名, する, 要る] of [
       const [terrain, meiji, photos] = await Promise.all([KonjakuLand.terrain(lon, lat), KonjakuLand.meijiAnswer(lon, lat), KonjakuLand.photos(lon, lat)]);
       const m = KonjakuModes.見分ける({ terrain, meiji, photos });
       return { state: terrain.state, hasMap: terrain.hasMap, 成り立ち: m.land.state, 明治期: m.meiji.state, 写真: m.photo.state,
-        字: document.getElementById("gloss").textContent, 年代: document.getElementById("eras").checkVisibility() };
+        字: document.getElementById("gloss").textContent, 断り: document.getElementById("kickNote").textContent, 年代: document.getElementById("eras").checkVisibility() };
     });
     for (const k of Object.keys(要る)) must(r[k] === 要る[k], `${k} が ${r[k]}（${要る[k]} のはず）`);
     must(r.明治期 === "ok" && r.写真 === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
     must(r.字 === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "いま、この場所を調べられません") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
+    must(r.断り === (r.state === "absent" ? "" : "少し待って、もう一度お試しください"), `読めないときと無いときで、次にすることが違う: 「${r.断り}」`);
     return `成り立ち ${r.成り立ち}・明治期 ok・写真 ok・写真 7 年代を調べた`;
   },
 });
