@@ -274,6 +274,11 @@
     edgeMark.hidden = false;
   }
 
+  // 届かなかった絵は隠す。残すと、壊れた絵の印と灰色の枠が地図に重なる。読めなかったことは字で言う。
+  const 届いた = () => {
+    for (const img of photoLayer.絵.values()) img.hidden = img.complete && !img.naturalWidth;
+    drawEraNote();
+  };
   // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
   function drawPhoto(left, top, w, h) {
     photoLayer.el.hidden = !era;
@@ -281,8 +286,8 @@
     // `${配信元}/${年代の id}/${z}/${x}/${y}.${拡張子}` の、末尾 3 段を落とすと配信元になる
     const base = era.tile.replace(/\/\d+\/\d+\/\d+\.\w+$/, ""), 拡張子 = era.ext;
     KonjakuBasemap.敷く(photoLayer, { left, top, w, h, z: Z },
-      { 印: era.id, url: (z, x, y) => `${base}/${z}/${x}/${y}.${拡張子}`, 変わった: drawEraNote });
-    drawEraNote();
+      { 印: era.id, url: (z, x, y) => `${base}/${z}/${x}/${y}.${拡張子}`, 変わった: 届いた });
+    届いた();
   }
 
   // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。

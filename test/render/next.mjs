@@ -65,21 +65,24 @@ const 印を押す = async (page) => {
   const b = await page.locator(".me").boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 };
+// 下の帯の席を押す。席が外れた直後の 0.3 秒は押しを受けないと決めてあるので、受けるまで押し直す。
+const 席を押す = async (page, m, 名) => {
+  const 席 = page.locator(`.tabs__item[data-mode="${m}"]`);
+  for (let i = 0; i < 20 && await 席.getAttribute("aria-pressed") !== "true"; i++) { if (i) await page.waitForTimeout(100); await 席.click(); }
+  must(await 席.getAttribute("aria-pressed") === "true", `「${名}」を押しても、選ばれない`);
+};
 // 狭い幅では、下の帯で「成り立ち」を選んだときだけ、地図に色が付く。
 const 成り立ちへ = async (page) => {
   const 席 = page.locator('.tabs__item[data-mode="land"]');
   if (!await 席.isVisible()) return false;
-  await 席.click();
-  must(await 席.getAttribute("aria-pressed") === "true", "「成り立ち」を押しても、選ばれない");
+  await 席を押す(page, "land", "成り立ち");
   return true;
 };
 // 空中写真の年代が並ぶところまで行く。狭い幅では下の帯の「写真」、広い幅では板の中。
 //   狭い幅では、押したときに、いちばん古い年代がもう出ている。
 const 写真へ = async (page) => {
-  const 席 = page.locator('.tabs__item[data-mode="photo"]');
   if (!await page.locator("#modes").isVisible()) return false;
-  await 席.click();
-  must(await 席.getAttribute("aria-pressed") === "true", "「写真」を押しても、選ばれない");
+  await 席を押す(page, "photo", "写真");
   await page.locator("#eras .era[aria-pressed='true']").first().waitFor({ state: "visible" });
   return true;
 };
@@ -7219,7 +7222,8 @@ for (const [名, viewport, 畳む] of [
       await page.waitForTimeout(400);
       const 開 = await 見る();
       must(開.出典 && 開.二行目 && 開.名乗り && 開.保存, "説明を上げても、出典の名・2 行目・名乗り・保存のどれかが出ない");
-      must(開.開いている && 開.年代 && 開.なぜ,
+      must(開.開いている && !開.年代 && 開.なぜ,   // 年代は「写真」の中。「地図」の説明には出さない
+       
         "押しても開かない（⚠ 押しても何も起きない導線になっている）");
       must(開.板 > 閉, `押しても板が伸びない（${閉} → ${開.板}）`);
       must(!開.横あふれ, "開いたら、画面が横にあふれた");
@@ -7239,7 +7243,7 @@ for (const [名, viewport, 畳む] of [
       must(点の答え, "動かした先の答えが来ない");
       await waitEras(page);
       const 後 = await 見る();
-      must(後.開いている && 後.年代 && 後.なぜ, "場所を変えたら、板が勝手に畳まれた");
+      must(後.開いている && 後.なぜ, "場所を変えたら、板が勝手に畳まれた");
       // × で答えの段へ。押したものが消えても、キーボードの行き先は残る
       await page.click("#close");
       const 下 = await 見る();
@@ -8556,6 +8560,169 @@ for (const [名, ll, 手] of [
     return await page.locator("#gloss").textContent();
   },
 });
+// ---- 狭い幅の「写真」と「明治期」 ----
+//   年代の在る・無いは、確かめる要求（fetch）だけを作り替えて作る。絵は本物。
+{
+  const 動く = (page) => page.addInitScript(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
+    value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 35.6536, longitude: 139.9021 } }) } }));
+  const 写真か = (u) => /\/xyz\/(ort_|gazo)/.test(u.href), 確認か = (r) => r.request().resourceType() === "fetch";
+  const 移る = async (page) => { await page.evaluate(() => sessionStorage.clear()); await page.click("#here"); await 答えが追いつく(page); };
+  const いま = (page) => page.evaluate(() => ({
+    押: [...document.querySelectorAll('#eras .era[aria-pressed="true"]')].map((b) => b.dataset.era).join(),
+    並: [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era),
+    絵: [...new Set([...document.querySelectorAll('[data-layer="photo"] img')].map((i) => i.src.match(/xyz\/([^/]+)/)[1]))].join(),
+    言: document.getElementById("voice").textContent,
+    答え: ["gloss", "sub", "glossSrc", "glossNote"].filter((id) => document.getElementById(id).checkVisibility()).join(),
+    保存: document.getElementById("save").checkVisibility() }));
+  const 年代になる = (page, id, 何) => page.waitForFunction((i) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
+      && document.querySelector('[data-layer="photo"] img')?.src.includes(`/${i}/`), id, { timeout: 15000 })
+    .catch(async () => { throw new Error(`${何}: ${JSON.stringify(await いま(page))}`); });
+
+  CASES.push({
+    name: "狭い幅の「写真」: 場所を替えても同じ年代、無ければいちばん古い年代を出し、読み上げで年代が分かる",
+    path: "/", origin: NEXT_BASE, viewport: SP,
+    async setup(page) {
+      page.無い = []; await 動く(page);
+      await page.route(写真か, (r) => 確認か(r) && page.無い.some((id) => r.request().url().includes(`/${id}/`)) ? r.fulfill({ status: 404, body: "" }) : r.fallback());
+    },
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await 写真へ(page);   // 「地図だけ」のまま選んでも、年代は出る
+      const 初 = await いま(page);
+      must(初.押 === 初.並[0] && 初.絵 === 初.並[0] && 初.保存 && !初.答え, `いちばん古い年代と保存だけになっていない: ${JSON.stringify(初)}`);
+      // 撮った所の名は画面に出さない。読み上げには残す
+      const 言う = [];
+      for (const [i, 字] of [[1, "空中写真 1945–50（米軍撮影）"], [2, "空中写真 1961–69"], [0, "空中写真 1936–42（陸軍撮影）"], [2, "空中写真 1961–69"]]) {
+        await page.locator("#eras .era").nth(i).click();
+        must((await いま(page)).言 === 字, `読み上げで、年代が分からない: ${(await いま(page)).言}（要る字 ${字}）`); 言う.push(字);
+        must(!/撮影|出しています/.test(await page.locator("#card").innerText()), "年代の下に、消したはずの行が出ている");
+      }
+      const 三 = 初.並[2];
+      await 移る(page); await 年代になる(page, 三, "場所を替えたら、年代が変わった");
+      must((await 地図の状態(page)).見る === "photo", "場所を替えたら、「写真」でなくなった");
+      page.無い = [初.並[0], 三];
+      await page.mouse.click(100, 250);   // 同じ一帯の別の点。確かめ直しで、その年代が無くなる
+      await page.evaluate(() => sessionStorage.clear());
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`); page.無い = []; await waitAnswer(page); await 写真へ(page);
+      await page.locator(`#eras .era[data-era="${三}"]`).click();
+      page.無い = [初.並[0], 三];
+      await 移る(page); await 年代になる(page, 初.並[1], "その年代が無い所で、残る中のいちばん古い年代にならない");
+      must((await いま(page)).言 === "空中写真 1945–50（米軍撮影）", "替わった年代を、読み上げで言っていない");
+      return `${言う[0]} → 場所を替えても ${三} → 無い所では ${初.並[1]}`;
+    },
+  });
+  for (const [名, 答え, 席, 見る, 字] of [
+    ["1 枚も残っていない所では、「地図」へ移って言い、読み上げにも入る", (r) => r.fulfill({ status: 404, body: "" }), "map,land,meiji", "map", "写真が無い"],
+    ["1 枚も読めないときは、席を残して言い、「地図」へ戻すと答えが出る", (r) => r.abort(), "map,land,meiji,photo", "photo", "写真を読めない"],
+  ]) CASES.push({
+    name: `狭い幅の「写真」: ${名}`, path: "/", origin: NEXT_BASE, viewport: SP,
+    async setup(page) { page.塞ぐ = false; await 動く(page); await page.route(写真か, (r) => page.塞ぐ ? 答え(r) : r.fallback()); },
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await 写真へ(page);
+      page.塞ぐ = true;
+      await 移る(page);
+      const 待 = await page.evaluate((k) => KonjakuAnswer.MAP[k], 字);
+      await page.waitForFunction((t) => [...document.querySelectorAll("#say, #gloss")].some((e) => e.checkVisibility() && e.textContent === t && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), 待, { timeout: 15000 })
+        .catch(async () => { throw new Error(`「${待}」と、切らずに言わない: ${JSON.stringify(await 地図の状態(page))}`); });
+      const r = await 地図の状態(page);
+      must(r.席 === 席 && r.見る === 見る, `席か見かたが違う: ${JSON.stringify(r)}`);
+      must(r.読み上げ === 待, `読み上げに入っていない: ${r.読み上げ}`);
+      must(await page.locator('[data-layer="photo"] img').count() === 0 && r.保存, "前の場所の写真が残っているか、保存が消えた");
+      if (見る === "photo") await 席を押す(page, "map", "地図");
+      await page.waitForFunction(() => /^ここは .+ でした$/.test(document.getElementById("gloss").textContent) && document.getElementById("gloss").checkVisibility(), null, { timeout: 5000 })
+        .catch(async () => { throw new Error(`「地図」で、その場所の答えが出ない: ${await page.locator("#gloss").textContent()}`); });
+      return `「${待}」・席 ${r.席}・地図では「${await page.locator("#gloss").textContent()}」`;
+    },
+  });
+  for (const viewport of [SP, PC]) CASES.push({
+    name: `届かなかった写真は、壊れた絵の印も枠も出さず、読めなかったと言う（幅 ${viewport.width}）`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
+    async setup(page) { page.塞ぐ = () => false; await page.route(写真か, (r) => !確認か(r) && page.塞ぐ(r.request().url()) ? r.abort() : r.fallback()); },
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await 写真へ(page);
+      const 数 = () => page.evaluate(() => { const im = [...document.querySelectorAll('[data-layer="photo"] img')];
+        return { 済: im.length > 0 && im.every((i) => i.complete), 壊れて見える: im.filter((i) => i.complete && !i.naturalWidth && i.checkVisibility()).length, 出た: im.filter((i) => i.naturalWidth && i.checkVisibility()).length, 断り: document.getElementById("eraNote").innerText }; });
+      const 落ち着く = () => page.waitForFunction(() => { const im = [...document.querySelectorAll('[data-layer="photo"] img')]; return im.length && im.every((i) => i.complete); });
+      page.塞ぐ = () => true;
+      await page.locator("#eras .era").nth(3).click(); await 落ち着く();
+      const 全 = await 数();
+      must(!全.壊れて見える && !全.出た && /読み込めませんでした/.test(全.断り), `全部届かないとき: ${JSON.stringify(全)}`);
+      page.塞ぐ = () => false;
+      await page.locator("#eras .era").nth(3).click(); await 落ち着く();
+      const 直 = await 数();
+      must(直.出た > 0 && !直.壊れて見える && !/読み込めませんでした/.test(直.断り), `押し直して届いたのに、出ていない: ${JSON.stringify(直)}`);
+      let n = 0; page.塞ぐ = () => n++ % 2 === 0;
+      await page.locator("#eras .era").nth(4).click(); await 落ち着く();
+      const 半 = await 数();
+      must(半.出た > 0 && !半.壊れて見える, `半分だけ届いたとき: ${JSON.stringify(半)}`);
+      return `全部 → 「${全.断り}」・押し直すと ${直.出た} 枚・半分なら ${半.出た} 枚`;
+    },
+  });
+
+  // 明治期の地図。色と名前は資料のまま。凡例は、映した画素と同じものから数える。
+  const swaleか = /\/swale\/16\//;
+  const 色 = (page) => page.evaluate(() => {
+    const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, 数 = {}; let 塗 = 0;
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; 塗++; const k = KonjakuSwale.classify(d[i], d[i + 1], d[i + 2])?.name; if (k) 数[k] = (数[k] ?? 0) + 1; }
+    return { 塗, 名: Object.keys(数), 凡例: [...document.querySelectorAll("#legend li:not(.legend__more):not(.legend__miss)")].map((l) => ({
+        名: l.innerText.replace("（ここ）", "").replace(/\s/g, ""), 色: getComputedStyle(l.querySelector("i")).backgroundColor, ここ: l.classList.contains("here") })),
+      表: Object.fromEntries(Konjaku.SWALE.map((s) => [s.name, `rgb(${s.rgb.join(", ")})`])),
+      欠け: document.querySelector("#legend .legend__miss")?.innerText ?? "", 見出し: document.getElementById("gloss").textContent };
+  });
+  CASES.push({
+    name: "狭い幅の「明治期」: 色も名前も資料のままで、凡例は映した画素と合い、「ここ」が先に来る", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+    async check(page) {
+      await waitAnswer(page); await 席を押す(page, "meiji", "明治期");
+      await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "明治期の凡例");
+      const r = await 色(page);
+      must(r.塗 > 0 && r.凡例.length > 0, `明治期の色が塗られていない: ${JSON.stringify(r.凡例)}`);
+      for (const l of r.凡例) must(r.表[l.名] === l.色 && r.名.includes(l.名), `資料に無い名前か色、または映っていない区分が凡例に在る: ${JSON.stringify(l)}`);
+      must(r.凡例[0].ここ && r.見出し === `ここは ${r.凡例[0].名} でした` && !r.欠け, `「ここ」が先に無いか、見出しと違う: ${JSON.stringify([r.見出し, r.凡例[0], r.欠け])}`);
+      await 席を押す(page, "map", "地図");
+      must((await 色(page)).塗 === 0, "「地図」へ戻しても、明治期の色が残っている");
+      return `${r.見出し}・凡例 ${r.凡例.map((l) => l.名).join("、")}`;
+    },
+  });
+  // 読めない・範囲の外・在るが色が付いていない。3 つを混ぜない。点の資料と絵は同じ 1 枚。
+  for (const [名, 手, 理由, 席在る] of [
+    ["読めない", (r) => r.abort(), "unreachable", true],
+    ["範囲の外", (r) => r.fulfill({ status: 404, body: "" }), "absent", false],
+    ["在るが、色が付いていない", null, "noClass", true],
+  ]) CASES.push({
+    name: `狭い幅の「明治期」: 「${名}」の字を、ほかの 2 つと混ぜない`, path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+    async setup(page) {
+      page.塞ぐ = false; await 動く(page);
+      const 空 = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; return c.toDataURL("image/png").split(",")[1]; });
+      await page.route(swaleか, (r) => !page.塞ぐ ? r.fallback() : 手 ? 手(r) : r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(空, "base64") }));
+    },
+    async check(page) {
+      await waitAnswer(page); await 席を押す(page, "meiji", "明治期");
+      page.塞ぐ = true; await 移る(page);
+      const 字 = await page.evaluate((k) => ({ 要る: KonjakuAnswer.meijiNone(k, KonjakuAnswer.SOURCE.meiji), 全部: ["absent", "noClass", "unreachable", "unmatched"].map((x) => KonjakuAnswer.meijiNone(x, KonjakuAnswer.SOURCE.meiji)) }), 理由);
+      await page.waitForFunction((t) => [...document.querySelectorAll("#say, #gloss")].some((e) => e.checkVisibility() && e.textContent === t), 字.要る, { timeout: 15000 })
+        .catch(async () => { throw new Error(`「${字.要る}」と言わない: ${JSON.stringify([await 地図の状態(page), (await 色(page)).見出し])}`); });
+      if (!席在る) await page.waitForFunction(() => document.querySelector('.tabs__item[data-mode="meiji"]').hidden, null, { timeout: 15000 })
+        .catch(() => { throw new Error("範囲の外なのに、「明治期」の席が残っている"); });   // 席は、全部分かってから外す
+      const 見 = await page.evaluate(() => document.getElementById("app").innerText), r = await 地図の状態(page), c = await 色(page);
+      must(!字.全部.some((t) => t !== 字.要る && 見.includes(t)), `ほかの理由の字も出ている: ${見.slice(0, 200)}`);
+      must(r.席.includes("meiji") === 席在る && r.見る === (席在る ? "meiji" : "map"), `席の扱いが違う: ${JSON.stringify(r)}`);
+      must(c.塗 === 0 && c.凡例.length === 0, `色が無いのに、塗りか凡例が残っている: ${JSON.stringify(c.凡例)}`);
+      must(!c.欠け, `見出しと同じことを、色の意味でもう一度言っている: ${c.欠け}`);
+      return `「${字.要る}」・席 ${r.席}`;
+    },
+  });
+  CASES.push({
+    name: "狭い幅の「明治期」: 一部だけ読めないとき、色の意味の中で言い、答えはそのまま", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
+    async setup(page) { page.塞ぐ = false; await page.route(swaleか, (r) => page.塞ぐ ? r.abort() : r.fallback()); },
+    async check(page) {
+      await waitAnswer(page); page.塞ぐ = true;   // 足元の 1 枚は、もう読めている
+      await 席を押す(page, "meiji", "明治期");
+      const 要る = await page.evaluate(() => KonjakuAnswer.明治期の欠け(1));
+      await 待つ(page, () => document.querySelector("#legend .legend__miss")?.checkVisibility(), "読めない所の断り");
+      const r = await 色(page);
+      must(r.欠け === 要る && r.塗 > 0 && r.凡例[0]?.ここ && /^ここは .+ でした$/.test(r.見出し), `読めた所と読めない所の言い分けが違う: ${JSON.stringify([r.欠け, r.凡例, r.見出し])}`);
+      return `「${r.見出し}」と「${r.欠け}」`;
+    },
+  });
+}
 for (const [幅, 高, 倍] of [[320, 640, 1], [390, 664, 1], [390, 844, 1.25]])
 for (const [所, ll] of [["豊洲", TOYOSU], ["軽井沢", "ll=36.3418,138.6353"]]) CASES.push({
   name: `くわしい説明を上げても、保存が見えたままで、説明は最後まで読める（${所}・${幅}px${倍 > 1 ? "・字 125%" : ""}）`,
