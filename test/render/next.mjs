@@ -7090,9 +7090,10 @@ for (const [名, viewport] of [
       async setup(page) { await 面を返す3(page, 139.7523 + 0.001); },
       async check(page) {
         await waitAnswer(page);
+        await 待つ(page, () => !document.getElementById("edge")?.hidden, "この先で土地が変わる 1 行");
+        await page.waitForTimeout(300);   // 印は、言葉のすぐあとに置かれる
         must(await page.evaluate(() => !document.querySelector(".edge-mark")?.checkVisibility()), "境目の言葉が見えていないのに、地図に印だけ出ている");
         await ひらく(page);
-        await 待つ(page, () => !document.getElementById("edge")?.hidden, "この先で土地が変わる 1 行");
         const r = await page.evaluate(() => {
           const e = document.getElementById("edge"), t = document.getElementById("edgeText");
           const c = document.getElementById("card").getBoundingClientRect();
@@ -8306,7 +8307,7 @@ for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1.5], [390, 664, 2], [3
       await page.waitForTimeout(400);   // 大きさが変わったあとの測り直しは、次の描画で走る
       const 点 = await 印の下(page), 答 = await 答えの場所(page);
       must(同じ所(点, 答), `${何}: 印の下と、答えの場所が違う（${JSON.stringify(点)} ／ ${JSON.stringify(答)}）`);
-      const r = await page.evaluate(() => {
+      const r = await page.evaluate((除く) => {
         const 悪い = [], 箱 = (s) => document.querySelector(s).getBoundingClientRect(), 帯 = 箱(".tabs").top;
         const 入る = (名, s) => { const b = 箱(s); if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > 帯 + 1 || b.width < 20) 悪い.push(`${名}が画面から出る`); };
         const 押せる = (名, s) => { const e = document.querySelector(s), b = e.getBoundingClientRect();
@@ -8314,9 +8315,14 @@ for (const [幅, 高, 倍] of [[390, 664, 1], [320, 568, 1.5], [390, 664, 2], [3
         入る("出典", ".attrib a"); 押せる("出典", ".attrib a"); 押せる("保存", "#save");
         const 欄 = getComputedStyle(document.getElementById("bar")).visibility !== "hidden";
         if (欄) { 入る("検索欄", "#q"); 入る("現在地", "#here"); 押せる("現在地", "#here"); }
+        // 印が、上に載るものの裏に入らない。いちばん小さい画面で字 200% の答えの段だけは、答えを優先して見ない
+        const 印 = 箱(".me"), 重 = (b) => 印.left < b.right && b.left < 印.right && 印.top < b.bottom - 1 && b.top < 印.bottom - 1;
+        if (!(除く && document.getElementById("app").dataset.tall !== "more"))
+          for (const [名, s] of [["検索欄", "#q"], ["答え", "#card"], ["色の意味", "#legend"], ["出典", ".attrib a"]])
+            if ((s !== "#q" || 欄) && document.querySelector(s).checkVisibility() && 重(箱(s))) 悪い.push(`「ここ」の印が、${名}の裏に入る`);
         if (document.documentElement.scrollWidth > innerWidth) 悪い.push("横にはみ出す");
         return { 悪い, 欄 };
-      });
+      }, 幅 === 320 && 倍 === 2);
       must(!r.悪い.length, `${何}: ${r.悪い.join("・")}`);
       見た.push(`${何}${r.欄 ? "" : "（検索欄なし）"}`);
       return r;
@@ -8392,7 +8398,7 @@ CASES.push({
       for (const 名 of Object.keys(K.GROUND_GLOSS)) {
         const 切ってよい = K.glossCuttable(名);
         g.textContent = `ここは ${名}（${K.GROUND_GLOSS[名]}）`; g.classList.toggle("ans--cut", 切ってよい);
-        const 行 = Math.round(g.clientHeight / parseFloat(getComputedStyle(g).lineHeight)), 隠れ = g.scrollHeight > g.clientHeight + 1;
+        const 行 = Math.round(g.clientHeight / parseFloat(getComputedStyle(g).lineHeight)), 隠れ = g.scrollHeight > g.clientHeight + 1 || getComputedStyle(g).webkitLineClamp !== "none";   // 字が大きいと切れる形も、切れたとみなす
         if (切ってよい ? 行 > 2 : 隠れ) 出.悪い.push(`${名}（${行} 行${隠れ ? "・切れた" : ""}）`);
         出[切ってよい ? "切る" : "全部"]++;
       }
