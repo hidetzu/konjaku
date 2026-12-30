@@ -5,16 +5,19 @@ import { readFileSync, readdirSync, mkdtempSync, rmSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ROOT, ok, bad, head, HEAD_COMMENT } from "./lib.mjs";
-import "../../public/words.js";
+import { ROOT, ok, bad, head } from "./lib.mjs";
 import "../../public/monument.js";
 import "../../public/answer.js";
+import "../../public/near.js";
 import "../../public/walk.js";
+import "../../public/nearby-words.js";
 import { ARCHIVE, README, 一文, compare, diff, gather, makeGet, tileId } from "../../scripts/walk-landmarks.mjs";
 
 head("散歩道");
 
-const W = globalThis.KonjakuWalk, 距離 = globalThis.KonjakuMonument.距離;
+const W = globalThis.KonjakuWalk, N = globalThis.KonjakuNear, 字 = globalThis.KonjakuNearbyWords, 距離 = globalThis.KonjakuMonument.距離;
+const 碑まで = 150;   // 「目印の碑」と言ってよい距離。決めた値
+const 手元 = async (p) => JSON.parse(読む("public", p.replace("./", "")));
 const 読む = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const 判定 = (何, 欠け) => 欠け.length ? bad(`${何}: ${欠け.join(" ／ ")}`) : ok(何);
 const D = JSON.parse(読む("public", "data", "walk.json"));
@@ -45,8 +48,13 @@ const 碑 = new Map();
     if (s.one.from === "monument") {
       const m = 碑.get(s.one.id);
       if (!m) 欠け.push(`${名} の碑 ${s.one.id} が、配っている碑のデータに無い`);
-      else if (距離(s.lat, s.lon, m.lat, m.lon) > W.碑まで) 欠け.push(`${名} の碑が ${W.碑まで}m より遠い`);
+      else if (距離(s.lat, s.lon, m.lat, m.lon) > 碑まで) 欠け.push(`${名} の碑が ${碑まで}m より遠い`);
     } else if (s.one.from !== "border") 欠け.push(`${名} のならではの出どころが分からない: ${s.one.from}`);
+  }
+  // ならではの碑は、番号を押したあとの一覧に出る。3 つまでに入らなくなったら、出す所が無い
+  for (const s of 全部.filter((s) => s.one?.from === "monument")) {
+    const r = await N.碑を引く(s.lon, s.lat, 手元);
+    if (!r.items.some((x) => x.id === s.one.id)) 欠け.push(`${s.name} の碑が、「近く」の一覧に入らない`);
   }
   判定(`散歩道のデータは ${D.walks.length} 本・${全部.length} か所で、形が決まりどおり（土地の答えも碑の文も写していない）`, 欠け);
 }
@@ -54,14 +62,13 @@ const 碑 = new Map();
 { // 出典。3 か所のどれが抜けても落ちる
   const 欠け = [], 名 = "国土地理院最適化ベクトルタイル";
   const 行 = 読む("LICENSES.md").split("\n").find((l) => l.startsWith("| `data/walk.json`")) ?? "";
-  const 渡す = W.中身(D.walks[0], 2, { note: D.note }).出典;
+  const 渡す = 字.散歩道(W.見分ける(await W.読む(async () => ({ state: "ok", data: D })), 35.6718, 139.7996)).出典.join("");
   for (const [所, 字] of [["LICENSES.md の表", 行], ["データの note", D.note], ["画面に渡す中身", 渡す]]) {
     if (!字.includes(名)) 欠け.push(`${所}に「${名}」が無い`);
     if (!字.includes(D.fetched)) 欠け.push(`${所}に、取った日 ${D.fetched} が無い`);
     if (!/今昔が選/.test(字) || !/直し/.test(字)) 欠け.push(`${所}に、加工したことと加工した人が無い`);
   }
   // 見えていることは、実描画が見る
-  if (!/書く\(出典, s\.出典\)/.test(読む("public", "walk-view.js").replace(HEAD_COMMENT, " "))) 欠け.push("部品が、出典を描いていない");
   判定("散歩道の出典は、LICENSES.md・データの note・画面の 3 か所にある", 欠け);
 }
 
@@ -81,52 +88,69 @@ const 碑 = new Map();
     ["出典なし", 壊れ((c) => { delete c.note; })]])
     見る((await W.読む(取る)).state === "unreachable", `${何}のとき、読めなかったと返さない`);
 
-  const [深, 金] = D.walks, 近 = (la, lo) => W.近くの道(D.walks, la, lo);
-  見る(近(35.6718, 139.7996)?.walk === 深 && 近(35.6718, 139.7996).n === 7, "富岡の近くが深川の 7 番にならない");
-  見る(近(36.57, 136.655)?.walk === 金, "金沢の町なかが金沢にならない");
-  見る(近(35.6337, 139.7898) === null, "お台場で道を出している");
-  // 2 番と 3 番のまんなか。どの目印からも 300m 以上ある。目印ではなく点線から測っていること
-  const [p, q] = 深.stops.slice(1, 3), 間 = 近((p.lat + q.lat) / 2, (p.lon + q.lon) / 2);
-  見る(間 && 間.m < 10, `点線の上なのに ${間?.m}m`);
+  const [深, 金] = D.walks, 近 = (la, lo, d = 読めた) => W.見分ける(d, la, lo), 無 = (r) => r.state === "absent" && r.walk === null && r.note === null;
+  // 500m は、選んだ場所から、どれか 1 つの目印まで。目印の真北へ動かして境を見る
+  見る(N.碑の範囲.radiusM === 500, "近さが 500m でない");
+  const 旧 = 深.stops[0], 北へ = (m) => 近(旧.lat + m / 111194.9, 旧.lon);
+  const [内, 外] = [北へ(499), 北へ(501)];
+  見る(内.state === "ok" && 内.walk === 深 && Math.abs(内.m - 499) < .5 && 内.n === null && 内.note === D.note, `499m で出ない: ${JSON.stringify([内.state, 内.m])}`);
+  見る(無(外), "501m で出ている");
+  // 1 つ近ければ、道の全部を出す
+  見る(近(35.6718, 139.7996).walk?.stops.length === 8, "1 つが近いときに、道の全部を返さない");
+  見る(近(36.566, 136.656).walk === 金, "金沢の町なかが金沢にならない");
+  見る(無(近(35.6337, 139.7898)), "お台場で道を出している");
+  // 点線までの距離では測っていない。点線の上でも、どの目印からも 500m より遠ければ出さない
+  let 線の上 = 0;
+  for (const w of D.walks) for (let i = 1; i < 8; i++) for (let t = 0; t <= 1; t += .05) {
+    const [p, q] = [w.stops[i - 1], w.stops[i]], la = p.lat + (q.lat - p.lat) * t, lo = p.lon + (q.lon - p.lon) * t;
+    const m = Math.min(...全部.map((s) => 距離(la, lo, s.lat, s.lon)));
+    if (m > 500) { 線の上++; 見る(無(近(la, lo)), `点線の上でも、目印から ${Math.round(m)}m なら出さない、になっていない`); }
+  }
+  見る(線の上 > 0, "点線の上で 500m を超える点が無い（この検査が何も見ていない）");
 
-  // 先に持っている道の範囲。データから出し直したものと同じで、近くの道 が在る所を取りこぼさない
+  // 番号を押した場所は、その番号になる。URL の 5 桁を通っても同じ
+  for (const w of D.walks) for (const s of w.stops) {
+    const r = [近(s.lat, s.lon), 近(+s.lat.toFixed(5), +s.lon.toFixed(5))];
+    見る(r.every((x) => x.walk === w && x.n === s.n), `${s.name} を選んでも、${s.n} 番にならない`);
+    見る(近(s.lat + .00003, s.lon).n === null, `${s.name} の 3m となりが、番号の場所になっている`);
+  }
+
+  // 先に持っている道の範囲。データから出し直したものと同じで、目印の近くを取りこぼさない
   for (const w of D.walks) {
     const la = w.stops.map((s) => s.lat), lo = w.stops.map((s) => s.lon), 下 = (v) => Math.floor(v * 1e4) / 1e4, 上 = (v) => Math.ceil(v * 1e4) / 1e4;
     const 正 = [下(Math.min(...la)), 下(Math.min(...lo)), 上(Math.max(...la)), 上(Math.max(...lo))];
     見る(W.範囲[w.id]?.join() === 正.join(), `walk.js の範囲が walk.json とずれた: ${w.id} は [${正.join(", ")}]`);
-    for (let a = 正[0] - .012; a < 正[2] + .012; a += .001) for (let b = 正[1] - .014; b < 正[3] + .014; b += .001)
-      if (近(a, b) && !W.範囲の近く(a, b)) { 見る(false, `道の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
+    for (let a = 正[0] - .006; a < 正[2] + .006; a += .0005) for (let b = 正[1] - .007; b < 正[3] + .007; b += .0005)
+      if (w.stops.some((s) => 距離(a, b, s.lat, s.lon) <= 500) && !W.範囲の近く(a, b)) { 見る(false, `目印の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
   }
   見る(Object.keys(W.範囲).length === D.walks.length, "walk.js の範囲に、データに無い道がある");
-  見る(!W.範囲の近く(35.6337, 139.7898), "お台場を、範囲の近くと言う");
-  const 読 = { state: "ok", walks: D.walks }, 落 = { state: "unreachable" }, 口 = (...a) => W.入口(...a)?.字 ?? null;
-  見る(口(読, 35.6718, 139.7996) === "深川の散歩道" && 口(読, 35.6337, 139.7898) === null && 口(null, 35.6718, 139.7996) === null
-    && 口(落, 35.6718, 139.7996) === W.字.読めない && 口(落, 35.6337, 139.7898) === null
-    && 口(読, 0, 0, { 開いた道: 深 }) === W.字.閉じる && 口(読, 35.6718, 139.7996, { 開いた道: 深, 選択: 3 }) === null, "帯の上の 1 行の出し分けが違う");
 
-  const c = W.中身(深, 1), 終 = W.中身(深, 8);
-  見る(c.次.字 === "次は 回向院　約 600m →" && c.順番 === "点線は順番です", `決めた字と違う: ${c.次.字}`);
-  // はじめから見せるのは、答えと、ならではと、碑の断りだけ。ほかの断りと出典は「もう少し」
-  const 分 = W.中身(深, 2, { 答え: { label: "い", head: "ろ", sub: "は", 断り: "に" }, ならでは: { 文: "ほ", 断り: "へ", 続き: ["と"] } });
-  見る(Object.values(分.はじめ).join("") === "いろほへ" && 分.もう少し.行.join("") === "はにと", `分け方が違う: ${JSON.stringify([分.はじめ, 分.もう少し])}`);
-  見る(W.中身(深, null) === null && W.印(深, null, () => [0, 0]).目印.length === 8, "番号を選んでいないとき、道まで消える");
-  見る(c.前 === null && 終.次.n === 1 && W.中身(深, 9) === null, "端の扱いが違う");
-
-  const 手元 = async (p) => ({ state: "ok", data: JSON.parse(読む("public", p.replace("./", ""))) });
-  for (const s of 全部.filter((s) => s.one?.from === "monument")) {
-    const r = await W.ならでは(s, { 取る: 手元 }), m = 碑.get(s.one.id);
-    見る(r?.文.includes(m.name) && r.文.includes(m.disasterName.split("<br>")[0]) && !/<br>/.test(r.文)
-      && /^碑があるからといって、ここが被災したとは限りません。$/.test(r.断り) && /自然災害伝承碑/.test(r.続き), `${s.name} の碑の行が違う: ${r?.文}`);
+  // 読めない・途中。遠くでは、どちらでも「無い」と言える
+  for (const [何, d, 状態] of [["読めない", { state: "unreachable" }, "unreachable"], ["失敗", null, "unreachable"], ["途中", undefined, "pending"]]) {
+    見る(W.見分ける(d, 35.6718, 139.7996).state === 状態, `${何}のとき、近くで ${状態} にならない`);
+    見る(無(W.見分ける(d, 35.6337, 139.7898)), `${何}のとき、遠くの土地で「無い」にならない`);
   }
-  const 落ちる = async () => ({ state: "unreachable" });
-  見る((await W.ならでは(深.stops[1], { 取る: 落ちる }))?.文 === W.字.碑が読めない, "碑が読めないとき、そう言わない");
-  見る(await W.ならでは(深.stops[0], { 取る: 落ちる }) === null, "言えない目印で、何か言っている");
-  const 境 = async (b) => (await W.ならでは(金.stops[0], { 境目: async () => b }))?.文 ?? null;
-  const 在る = { ok: true, state: "ok", value: "低地", 方角: "北", m: 250 };
-  見る(await 境(在る) === globalThis.KonjakuAnswer.BORDER.一行("北", "250m", "低地"), "境目の行が、いまの画面の字と違う");
-  見る(await 境({ ...在る, m: 4 }) === null && await 境({ ok: false, state: "absent" }) === null, "0m の境目か、無い境目を出している");
-  見る(await 境({ ok: false, state: "unreachable" }) === W.字.境目が読めない, "境目が読めないとき、そう言わない");
-  判定("散歩道の計算（読めないとき、道の近く、次まで、ならでは）", 欠け);
+  const 言う = (d, la = 35.6718, lo = 139.7996) => { const r = 字.散歩道(W.見分ける(d, la, lo)); return r && [r.断り, r.知らせ, r.調べ直す ?? [], r.出典].flat().join("｜"); };
+  見る(言う(読めた) === `点線は順番です｜${D.note}`, `番号を出すときの字が違う: ${言う(読めた)}`);
+  見る(言う(null) === "散歩道を、うまく読み込めませんでした｜もう一度調べる", `読めないときの字が違う: ${言う(null)}`);
+  見る(言う(undefined) === null && 言う(読めた, 35.6337, 139.7898) === null && 言う(null, 35.6337, 139.7898) === null, "近くに無いか途中なのに、何か言っている");
+  // 帯に「近く」を残すか。碑と境目が無くても、番号が在れば残る
+  見る(N.まとめる("absent", 近(36.578, 136.6478).state) === "ok" && N.まとめる("absent", "absent") === "absent"
+    && N.まとめる("absent", "unreachable") === "unreachable", "散歩道だけの場所で、「近く」が消える");
+
+  // 印。道が無ければ番号は 0 個で、碑と境目は残る
+  const 列 = [{ id: "a", kind: "monument", 点: [139.8, 35.67] }, { id: "border", kind: "border", 点: undefined }];
+  const px = (la, lo) => [lo, la], 有 = W.印(近(深.stops[2].lat, 深.stops[2].lon), 列, px), 無印 = W.印(外, 列, px);
+  見る(有.目印.length === 8 && 有.選択 === 3 && 有.目印[2].x === 深.stops[2].lon && 有.目印[2].名前 === "新大橋", "番号の印が違う");
+  見る(無印.目印.length === 0 && 無印.選択 === null && 無印.近く.length === 1 && 無印.近く[0].y === 35.67, `道が無いときの印が違う: ${JSON.stringify(無印)}`);
+
+  // 地図の縮尺 16 では、どの 2 つの番号も、押す所（44px）が重ならない
+  const 点 = (s) => { const n = 2 ** 16 * 256, r = s.lat * Math.PI / 180; return [s.lon / 360 * n, -Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI / 2 * n]; };
+  for (const w of D.walks) for (const a of w.stops) for (const b of w.stops) if (a.n < b.n) {
+    const [p, q] = [点(a), 点(b)];
+    if (Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])) < 44) 欠け.push(`${a.name} と ${b.name} の押す所が重なる`);
+  }
+  判定("散歩道の計算と字（目印から 500m、番号は場所から引く、読めないとき、印）", 欠け);
 }
 
 { // 取り込みの道具。小さな PMTiles を 1 枚ぶん作り、偽の fetch で読ませる
