@@ -6,10 +6,17 @@
 //
 // ⚠ 地図を持たない。ここは読む画面。場所は URL から受け取る。
 // ⚠ 取得は land.js / verify.js の 1 か所から。作り直さない（CLAUDE.md §3）。
-(function () {
+//
+// 1 つの読み物は、1 つの器（<article>）と 1 つの場所で決まる。
+//   使うのは 2 か所。この画面（/deep）と、広い幅の /saved の右側（read-wide.js）。
+//   場所を替えるときは、器ごと新しくする。遅れて届いた前の場所の答えは、
+//   外した器にしか書けないので、いまの場所に混ざらない。
+//   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
+globalThis.KonjakuDeep = function (root, arg, 口) {
   "use strict";
+  const { 戻る道, 境目を数える } = 口 ?? {};
 
-  const $ = (id) => document.getElementById(id);
+  const $ = (id) => root.querySelector(`#${id}`);
   const { esc } = window.KonjakuEsc ?? { esc: (s) => s };
   const backEl = $("back"), placeEl = $("place"), glossEl = $("gloss"), termEl = $("term");
   const glossSrcEl = $("glossSrc"), glossSubEl = $("glossSub"), glossNoteEl = $("glossNote");
@@ -29,9 +36,6 @@
   const aroundEl = $("around"), aroundLead = $("aroundLead");
   const sharesEl = $("shares"), aroundNote = $("aroundNote");
 
-  // 場所は URL から。読む口は place-arg.js の 1 か所（同じ問いに答える実装を 2 つ持たない）。
-  const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
-
   // 戻る道。入口が 3 つあるので、行き先を名指しできない。
   //   地図 → ここ         地図へ戻るのが自然
   //   保存の一覧 → ここ   一覧へ戻るのが自然
@@ -45,8 +49,7 @@
     try { 覚え = sessionStorage.getItem(KonjakuPlaceArg.MEMORY); } catch { /* 使えない端末では、場所つきで戻す */ }
     return KonjakuPlaceArg.mapUrl(arg, 覚え);
   })();
-  KonjakuBack.wire(backEl, 地図へ, "この場所を地図で見る");
-  $("phoneBack").href = 地図へ;   // 狭い幅の「← 地図」（上の帯）
+  戻る道?.(backEl, 地図へ);
 
   // 保存した控えから、この地点の名前を引く。控えの形は saved.js が持つ。
   //   名前が無いこともある（地理院に聞けなかった保存）。そのときは黙る。
@@ -118,7 +121,7 @@
   //   節が 1 つしか出ないなら、目次そのものを出さない（飛ぶ先が無い）。
   //   節は非同期で出てくるので、そのつど作り直す。
   function drawToc() {
-    const 節 = [...document.querySelectorAll("article > section.sec")]
+    const 節 = [...root.querySelectorAll(":scope > section.sec")]
       .filter((s) => !s.hidden && s.id && s.querySelector("h2"));
     tocL.innerHTML = "";
     if (節.length < 2) { if (!tocSec.hidden) tocSec.hidden = true; return; }
@@ -142,7 +145,7 @@
   new MutationObserver((ms) => {
     if (ms.some((m) => m.target instanceof Element
       && m.target.matches("article > section.sec"))) drawToc();
-  }).observe(document.getElementById("doc"),
+  }).observe(root,
     { subtree: true, attributes: true, attributeFilter: ["hidden"] });
 
   // この先で、土地が変わる（2026-09-05。v0.3.0）。
@@ -159,7 +162,7 @@
   const 数える = (判定) => {
     if (数えた) return;
     数えた = true;
-    globalThis.Konjaku計測?.起こす("border_judged", { 境目: 判定 });
+    境目を数える?.(判定);
   };
 
   async function drawBorder(lon, lat) {
@@ -343,7 +346,7 @@
     //   洪水・津波・高潮・土砂災害は、こちらでは判定しない。
     //   ⚠ この節を出すときだけ置く（押しても何も無い導線を作らない。docs/adr/0026）。
     //   ⚠ 座標が読めていないときは置かない（渡す場所が無い）。
-    if (!document.getElementById("hazard") && arg.state === "ok") {
+    if (!$("hazard") && arg.state === "ok") {
       const H = KonjakuAnswer.HAZARD;
       const a = document.createElement("a");
       a.id = "hazard"; a.className = "hazard";
@@ -358,7 +361,7 @@
     // 液状化のしやすさ（成因の節）と、揺れやすさ（この節）は、利用者には 1 つの問い。
     //   節はまとめない（国土地理院の「成り立ち → 起こりうること」の対応が切れる）。
     //   行き先だけを置く。⚠ この節を出すときだけ置く（押しても何も無い導線を作らない）。
-    if (!document.getElementById("toGround")) {
+    if (!$("toGround")) {
       const a = document.createElement("a");
       a.id = "toGround"; a.className = "why__to"; a.href = "#groundSec";
       a.textContent = `${W.見にいく} →`;
@@ -620,6 +623,9 @@
       : "この場所の空中写真は、残っていません";
   }
 
+  // 絵の出典。どの絵の右下にも、いつも出す（地図の画面と同じ置き場所）。
+  const 出典の札 = `<span class="frame__cite">出典 国土地理院</span>`;
+
   // 絵を読めなかった枠の、窓の中身。
   const 読めない窓 = () => `<p class="frame__miss">${esc(KonjakuWords.UNREAD)}</p>`;
 
@@ -693,7 +699,7 @@
     timeLead.textContent = 写真の見出し(f, a.reason);
     framesEl.innerHTML = 枠.map((k) =>
       `<figure class="frame frame--none${k.読めず ? " frame--unread" : ""}">`
-      + `<div class="frame__win">${k.絵 ?? (k.読めず ? 読めない窓() : "")}</div>`
+      + `<div class="frame__win">${k.絵 ? k.絵 + 出典の札 : k.読めず ? 読めない窓() : ""}</div>`
       + `<figcaption><p class="frame__y">${esc(k.年)}</p>`
       + `<p class="frame__t">${esc(k.説)}</p></figcaption></figure>`).join("");
     届きを見る();
@@ -744,7 +750,24 @@
     whyEl.innerHTML = 段.join("");
   }
 
-  draw();
+  // 答えまで描けたら終わる約束を返す。続く節は、届いた順にあとから出る。
+  return draw();
+};
+
+// ---- /deep の画面 ----
+//   場所は URL から。読む口は place-arg.js の 1 か所（同じ問いに答える実装を 2 つ持たない）。
+//   器が HTML に在るのは /deep だけ。/saved では、read-wide.js が器を作って呼ぶ。
+(() => {
+  const root = document.getElementById("doc");
+  if (!root) return;
+  const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
+  KonjakuDeep(root, arg, {
+    戻る道: (el, 行き先) => {
+      KonjakuBack.wire(el, 行き先, "この場所を地図で見る");
+      document.getElementById("phoneBack").href = 行き先;   // 狭い幅の「← 地図」（上の帯）
+    },
+    境目を数える: (判定) => globalThis.Konjaku計測?.起こす("border_judged", { 境目: 判定 }),
+  });
   // ---- 計測 ----
   //   ⚠ **深掘りを開いたことだけ数える。**⚠ **どこを深掘りしたかは送らない。**
   //   ⚠ **出どころも一緒に送る**（⚠ 共有リンクから来たのか、⚠ 地図から来たのか）。

@@ -1865,7 +1865,9 @@ CASES.push({
             && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
             f.querySelector(".frame__win").getBoundingClientRect(), i.getBoundingClientRect())),
         破線: getComputedStyle(f.querySelector(".frame__win")).borderTopStyle === "dashed",
-        窓の字: f.querySelector(".frame__win").innerText.trim(),
+        // 絵の出典（.frame__cite）は、どの絵にも付く。読めなかったと言う字とは分けて見る
+        窓の字: [...f.querySelector(".frame__win").children].filter((e) => !e.matches(".frame__cite"))
+          .map((e) => e.innerText ?? "").join("").trim(),
       })),
       横あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }));
@@ -2940,7 +2942,7 @@ CASES.push({
 //   ⚠ **突き合わせるのではなく、⚠ 1 つにした。**
 // ⚠ **これで確かめられるのは「画面と口が噛み合っている」まで。**
 //   ⚠ **本物の D1 と話せるかは、⚠ 出したあとにしか分からない**（`CLAUDE.md` §1）。
-const 合言葉の口 = async (page, opts = {}) => {
+export const 合言葉の口 = async (page, opts = {}) => {
   const W = { default: WORKER_NEXT };
   const db = fakeDb();
   const env = { DB: db, ...(opts.env ?? {}) };
@@ -3728,7 +3730,9 @@ for (const [何, 件, 幅, 高, 倍] of [
       const r = document.getElementById("code").getBoundingClientRect();
       const 帯 = document.querySelector(".tabs"), 下 = 帯?.checkVisibility() ? 帯.getBoundingClientRect().top : innerHeight;
       return { 上: Math.round(r.top), 下の空き: Math.round(下 - r.bottom), 左: Math.round(r.left),
-        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY) };
+        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY),
+        // 広い幅では、一覧だけが中で動く（read-wide.css）
+        一覧: Math.round(document.getElementById("list").scrollTop) };
     });
     const 見える = (r, いつ) => {
       must(r.上 >= 0 && r.下の空き >= 0, `${いつ}: 板が見える範囲から出ている: ${JSON.stringify(r)}`);
@@ -3740,7 +3744,7 @@ for (const [何, 件, 幅, 高, 倍] of [
     await page.locator("#crossDev").click();
     await 待つ(page, () => document.getElementById("code").checkVisibility(), "板");
     const 押した = await 測る();
-    must(押した.y > 0, "ページを動かさずに押せた（この検査が何も見ていない）");
+    must(押した.y > 0 || 押した.一覧 > 0, "ページも一覧も動かさずに押せた（この検査が何も見ていない）");
     見える(押した, "押したとき");
     must(await page.evaluate(() => document.activeElement.id) === "code", "板へフォーカスが移っていない（読み上げで気づけない）");
     // ページを動かしても、板は残る
@@ -4916,7 +4920,11 @@ CASES.push({
         value: "旧水部", at: 1788000000000 }]),
   async check(page) {
     await 待つ(page, () => document.querySelectorAll("#listItems li").length > 0, "一覧の行");
-    await page.locator("#listItems a").first().click();
+    // 広い幅の一覧は、右に読み物を出すので深掘りへ移らない。ここで見るのは「来た画面へ戻る」なので、リンクで移る
+    await page.evaluate(() => {
+      const a = document.createElement("a"); a.href = "./deep?ll=35.65531,139.79672";
+      document.body.append(a); a.click();
+    });
     await 待つ(page, () => location.pathname.includes("deep"), "深掘り画面");
     await page.waitForTimeout(2500);
     const 字 = await page.evaluate(() => document.getElementById("back").textContent.trim());
@@ -5026,8 +5034,10 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
     await 待つ(page, () => document.getElementById("star").textContent.includes("1"), "☆ の件数");
     const 測る = () => page.evaluate(() => {
       const 見える = (s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility()), 箱 = (e) => e.getBoundingClientRect();
-      const 器 = 見える("main,#doc,#bar"), c = getComputedStyle(器), q = 箱(器), 地 = 箱(document.querySelector(".brand"));
-      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [q.left + parseFloat(c.paddingLeft), q.right - parseFloat(c.paddingRight)],
+      const 内 = (e) => { const c = getComputedStyle(e), q = 箱(e); return [q.left + parseFloat(c.paddingLeft), q.right - parseFloat(c.paddingRight)]; };
+      // 一覧と読み物が並ぶときは、左は一覧の左、右は読み物の右
+      const 左器 = 見える("main,#doc,#bar"), 右器 = 見える(".reader__doc") ?? 左器, 地 = 箱(document.querySelector(".brand"));
+      return { 帯: [箱(見える(".phoneBack,.brand__name")).left, 箱(見える(".menu__bars")).right], 中身: [内(左器)[0], 内(右器)[1]],
         地: 地.left === 0 && 地.width === document.documentElement.clientWidth };
     });
     const 出 = [];
@@ -5035,11 +5045,13 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
       await page.setViewportSize({ width: 幅, height: 850 });
       await page.evaluate((v) => document.body.style.setProperty("--page", v ?? ""), 広げる ?? null);
       await page.waitForTimeout(100);
+      if (面 === "保存した場所" && 幅 >= 700) await 待つ(page, () => !!document.querySelector(".reader__doc"), "右の読み物");
       const r = await 測る(), 差 = r.帯.map((x, i) => Math.abs(x - r.中身[i])), 許す = 面 === "地図" && 幅 < 700 ? 4.5 : 1;
       must(r.地, `帯の地が、画面の幅いっぱいでない（幅 ${幅}）`);
       must(差.every((d) => d <= 許す), `端がそろっていない（幅 ${幅}${広げる ? `・中身 ${広げる}` : ""}）: 帯 ${r.帯.map(Math.round)} ／ 中身 ${r.中身.map(Math.round)}`);
       const 広さ = r.中身[1] - r.中身[0];
-      must(幅 < 1280 || Math.abs(広さ - (広げる ? 912 : 608)) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
+      const 決め = Math.min(幅 - 48, 広げる ? 912 : { 保存した場所: 952 }[面] ?? 608);
+      must(幅 < 1280 || Math.abs(広さ - 決め) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
       出.push(`${幅}: ${r.中身.map(Math.round).join("-")}`);
     }
     return 出.join(" ／ ");
