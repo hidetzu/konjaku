@@ -39,7 +39,7 @@ const 器を作る = (返事, 頼んだ = []) => {
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
   const c = createContext({ window: w, fetch, AbortSignal, console });
-  for (const f of ["swale.js", "border.js", "verify.js"]) runInContext(読む(f), c);
+  for (const f of ["geo.js", "swale.js", "border.js", "verify.js"]) runInContext(読む(f), c);
   return w.Konjaku;
 };
 const 隣の境目 = [面(向こう, X + 1, Y, X + 2, Y + 1)];

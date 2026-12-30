@@ -44,7 +44,7 @@
     return { state: OK, walks: d.walks, note: d.note };
   }
 
-  const 直線 = (a, b) => g.KonjakuMonument.距離(a.lat, a.lon, b.lat, b.lon);
+  const 直線 = (a, b) => g.KonjakuGeo.距離(a.lat, a.lon, b.lat, b.lon);
 
   // 範囲の四角までの距離で見るので、角では本当の近さより少し広い。
   //   目印が近くに在る場所では、必ず真になる。

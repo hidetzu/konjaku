@@ -91,11 +91,9 @@
     ext: "jpg", min: 2, max: 18 };
 
   // ---- タイル座標 ----
+  const { 横, 縦, 位置, タイル幅m } = global.KonjakuGeo;
   function tileOf(lon, lat, z) {
-    const n = 2 ** z;
-    const xf = ((lon + 180) / 360) * n;
-    const r = (lat * Math.PI) / 180;
-    const yf = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
+    const { x: xf, y: yf } = 位置(lon, lat, z);
     const x = Math.floor(xf), y = Math.floor(yf);
     return { x, y, px: Math.floor((xf - x) * 256), py: Math.floor((yf - y) * 256), z };
   }
@@ -273,11 +271,6 @@
     return { state: OK, data: g.getImageData(0, 0, 256, 256).data };
   }
 
-  // 経緯度 ⇄ タイル座標（小数）。⚠ tileOf と同じ式だが、⚠ **面は端数まで要る**
-  const lon2xf = (l, z) => ((l + 180) / 360) * 2 ** z;
-  const lat2yf = (l, z) => { const r = l * Math.PI / 180;
-    return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z; };
-
   // 1 枚を、映すための絵と、画素ごとの区分にする。凡例は、映した絵と同じ画素から数える。
   //   区分 は 0 が色の無い所、255 が凡例に当てはまらない色、ほかは SWALE の順番に 1 を足したもの。
   //   返すのは { state, 絵, 区分 }。読めなかったものは覚えない（swaleTile と同じ）。
@@ -309,7 +302,7 @@
   //   swalePixel() … ⚠ **画素 1 つの答えだけ。**⚠ 建物 1 件ごとに何百回も呼ばれる。
   //   ⚠ **建物ごとに meiji() を呼んではいけない。**⚠ 近傍計算と集計が件数ぶん走る。
   async function swalePixel(lon, lat, z = 16) {
-    const xf = lon2xf(lon, z), yf = lat2yf(lat, z);
+    const { x: xf, y: yf } = 位置(lon, lat, z);
     const x = Math.floor(xf), y = Math.floor(yf);
     const { state, data: d } = await swaleTile(x, y, z);
     if (state !== OK) return { state };   // absent（整備対象外）／ unreachable（読めていない）
@@ -336,8 +329,8 @@
   //   ratio             水の割合（範囲の画素すべてに対する）
   async function swaleArea(bbox, z = 16) {
     // 範囲を画素で持つ。左と上は含み、右と下（px1・py1）は含まない
-    const px0 = Math.floor(lon2xf(bbox.w, z) * 256), px1 = Math.floor(lon2xf(bbox.e, z) * 256);
-    const py0 = Math.floor(lat2yf(bbox.n, z) * 256), py1 = Math.floor(lat2yf(bbox.s, z) * 256);
+    const px0 = Math.floor(横(bbox.w, z) * 256), px1 = Math.floor(横(bbox.e, z) * 256);
+    const py0 = Math.floor(縦(bbox.n, z) * 256), py1 = Math.floor(縦(bbox.s, z) * 256);
     const x0 = Math.floor(px0 / 256), x1 = Math.floor((px1 - 1) / 256);
     const y0 = Math.floor(py0 / 256), y1 = Math.floor((py1 - 1) / 256);
     const tw = (x1 - x0 + 1) * 256, th = (y1 - y0 + 1) * 256;
@@ -508,13 +501,6 @@
   //   ⚠ 読んだ範囲を border.js へ渡し、あちらに言い分けさせる（掟の一行目）。
   const 境目のZ = LFC_FINE;   // z16。広域版（z13）は面が粗すぎて「歩く」に使えない
 
-  // 端数まで要るタイル座標。tileOf は整数に丸めるので、ここでは使えない
-  const 生タイル = (lon, lat, z) => {
-    const r = lat * Math.PI / 180;
-    return { x: ((lon + 180) / 360) * 2 ** z,
-             y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z };
-  };
-
   async function border(lon, lat) {
     const base = { key: "border", label: "区分が変わるところ", method: "readVector",
       caveat: "国土地理院の提供実験（ベクトルタイル）。予告なく止まる可能性がある" };
@@ -522,7 +508,7 @@
     if (!B) return { ...base, ok: false, state: UNREACHABLE, value: null,
       note: "境目の判定を読み込めませんでした" };
 
-    const z = 境目のZ, t = 生タイル(lon, lat, z);
+    const z = 境目のZ, t = 位置(lon, lat, z);
     const cx = Math.floor(t.x), cy = Math.floor(t.y);
     const features = [];
     // 9 枚を 3 つに分けて数える。404 は「そこにタイルが無い」で、読めなかったのとは違う。
@@ -537,7 +523,7 @@
     const 枚数 = { tiles: 読めた, absent: 無かった, unread: 読めない };
 
     // 見えている範囲＝点から 3×3 の外周までの最短。ここを超えたら「読んでいない」
-    const タイルm = B.タイル幅m(lat, z);
+    const タイルm = タイル幅m(lat, z);
     const 見えている範囲m = Math.min(
       (t.x - cx + 1) * タイルm, (cx + 2 - t.x) * タイルm,
       (t.y - cy + 1) * タイルm, (cy + 2 - t.y) * タイルm);

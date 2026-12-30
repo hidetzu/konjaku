@@ -773,6 +773,7 @@ else {
       if (/tiles\.json/.test(素(f))) 欠け.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
     {
+      await import(new URL("../../public/geo.js", import.meta.url).href);
       await import(new URL("../../public/monument.js", import.meta.url).href);
       const { 碑にする, 束ねる } = await import("../../scripts/monument-bundle.mjs");
       const M = globalThis.KonjakuMonument, 生 = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(生), 束 = M.束を解く(d) ?? [];
@@ -1591,7 +1592,7 @@ else {
     //   ⚠ **`ground.js` と同じ作法で借りる**（⚠ ブラウザ抜きで回る形にしてある）。
     {
       const win = {};
-      try { new Function("window", "module", readFileSync(join(NEXT, "border.js"), "utf8"))(win, undefined); }
+      try { for (const f of ["geo.js", "border.js"]) new Function("window", "module", readFileSync(join(NEXT, f), "utf8"))(win, undefined); }
       catch (e) { 欠け.push(`border.js を読めない: ${e.message}`); }
       const B = win.KonjakuBorder;
       if (!B) 欠け.push("border.js の口を読めていない（⚠ この検査が何も見ていない）");

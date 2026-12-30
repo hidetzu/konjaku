@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
+import "../../public/geo.js";
 import "../../public/monument.js";
 import "../../public/answer.js";
 import "../../public/near.js";
@@ -15,7 +16,7 @@ import { ARCHIVE, README, 一文, compare, diff, gather, makeGet, tileId } from 
 
 head("散歩道");
 
-const W = globalThis.KonjakuWalk, N = globalThis.KonjakuNear, 字 = globalThis.KonjakuNearbyWords, 距離 = globalThis.KonjakuMonument.距離;
+const W = globalThis.KonjakuWalk, N = globalThis.KonjakuNear, 字 = globalThis.KonjakuNearbyWords, 距離 = globalThis.KonjakuGeo.距離;
 const 碑まで = 150;   // 「目印の碑」と言ってよい距離。決めた値
 const 読む = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const 判定 = (何, 欠け) => 欠け.length ? bad(`${何}: ${欠け.join(" ／ ")}`) : ok(何);

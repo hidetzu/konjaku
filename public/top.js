@@ -52,16 +52,10 @@
 
   // ⚠ **タイル座標 ↔ 経緯度**。⚠ `verify.js` の `tileOf` は整数タイルしか返さないので、
   //   ⚠ **小数で持つ**（⚠ 地図を滑らかに動かすため）。⚠ 判定を頼むときは `verify.js` へ渡す。
-  const lon2px = (lon) => (lon + 180) / 360 * 2 ** Z * TILE;
-  const lat2px = (lat) => {
-    const r = lat * Math.PI / 180;
-    return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** Z * TILE;
-  };
-  const px2lon = (x) => x / (2 ** Z * TILE) * 360 - 180;
-  const px2lat = (y) => {
-    const n = Math.PI - 2 * Math.PI * y / (2 ** Z * TILE);
-    return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-  };
+  const lon2px = (lon) => KonjakuGeo.横(lon, Z) * TILE;
+  const lat2px = (lat) => KonjakuGeo.縦(lat, Z) * TILE;
+  const px2lon = (x) => KonjakuGeo.経度(x / TILE, Z);
+  const px2lat = (y) => KonjakuGeo.緯度(y / TILE, Z);
 
   // ⚠ **いま画面の真ん中に在る座標**。⚠ **正本はここ 1 つ**（`.claude/rules/javascript.md`）。
   // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（`place-arg.js` が読む）。
@@ -424,14 +418,9 @@
     //   ⚠ **利用者役 3 名のうち 1 名が、⚠ 文章のほうを疑った**（⚠ 実在の利用者ではない）。
     //   ⚠ **粗いことは、⚠ 画面が別に言う。**⚠ **ここで決めるのは、⚠ 塗るかどうかだけ。**
     if (!tally.size) {
-      const nC = 2 ** LF.COARSE, W = TILE * (2 ** Z);
-      const lon2t = (lo) => Math.floor((lo + 180) / 360 * nC);
-      const lat2t = (la) => Math.floor((1 - Math.log(Math.tan(la * Math.PI / 180)
-        + 1 / Math.cos(la * Math.PI / 180)) / Math.PI) / 2 * nC);
-      const px2lonL = (X) => X / W * 360 - 180;
-      const px2latL = (Y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / W))) * 180 / Math.PI;
-      const tx0 = lon2t(px2lonL(left)), tx1 = lon2t(px2lonL(left + w));
-      const ty0 = lat2t(px2latL(top)), ty1 = lat2t(px2latL(top + h));
+      const 広域 = (px) => Math.floor(px / TILE / 2 ** (Z - LF.COARSE));   // 段が違うだけなので、縮めるだけでよい
+      const tx0 = 広域(left), tx1 = 広域(left + w);
+      const ty0 = 広域(top), ty1 = 広域(top + h);
       for (let x = Math.min(tx0, tx1); x <= Math.max(tx0, tx1); x++)
         for (let y = Math.min(ty0, ty1); y <= Math.max(ty0, ty1); y++) {
           const j = await geo(LF.NAT, LF.COARSE, x, y);

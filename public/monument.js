@@ -21,14 +21,7 @@
   const 半径M = 5000;          // 深掘りで出す範囲。5000m で 8 / 15 の地点に届く
   const 上限 = 3;              // 出す件数。深掘りでも一覧にはしない
 
-  // 2 点間の距離（m）。丸めない。呼ぶ側が表示のときに丸める
-  const R = 6371000, rad = (d) => d * Math.PI / 180;
-  const 距離 = (lat1, lon1, lat2, lon2) => {
-    const dφ = rad(lat2 - lat1), dλ = rad(lon2 - lon1);
-    const a = Math.sin(dφ / 2) ** 2
-      + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dλ / 2) ** 2;
-    return 2 * R * Math.asin(Math.sqrt(a));
-  };
+  const { 距離 } = g.KonjakuGeo;
 
   const 近い順 = (碑, lon, lat, m, n) => 碑
     .map((it) => ({ ...it, distM: 距離(lat, lon, it.lat, it.lon) }))
@@ -70,5 +63,5 @@
     return { state: items.length ? "ok" : "absent", items };
   };
 
-  g.KonjakuMonument = { 半径M, 上限, 距離, nearby, 近い順, 束を解く, 束を読む };
+  g.KonjakuMonument = { 半径M, 上限, nearby, 近い順, 束を解く, 束を読む };
 })(typeof window === "undefined" ? globalThis : window);

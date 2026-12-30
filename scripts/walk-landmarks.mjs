@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
-import "../public/monument.js";
+import "../public/geo.js";
 import { 日付 } from "../record-date.js";
 
 const DATA = new URL("../public/data/walk.json", import.meta.url);
@@ -38,7 +38,7 @@ const 余白M = 300;            // 目印の外側も読む。動いた先が隣
 const 探すM = 500;            // 同じ名前でも、これより遠いものは別の物とみなす
 const 同じM = 1;              // タイルの刻みは約 0.24m。これ未満は動いていない
 
-const 距離 = globalThis.KonjakuMonument.距離;
+const { 横, 縦, 経度, 緯度, 距離 } = globalThis.KonjakuGeo;
 
 // ---- 取りに行く（控えが先） ----
 export function makeGet({ cache, offline = false, fetch: f = globalThis.fetch, wait = 間隔MS }) {
@@ -152,10 +152,10 @@ export function readAnno(buf, z, x, y) {
       for (let i = 0; i < t.length; i += 2) 属[鍵[t[i]]] = 値たち[t[i + 1]];
       if (g[3] !== 1 || !属.vt_text) continue;
       const [, dx, dy] = 並び(g[4]), z1 = (v) => v % 2 ? -(v + 1) / 2 : v / 2;
-      const X = x + z1(dx) / 幅, Y = y + z1(dy) / 幅, s = 2 ** z;
+      const X = x + z1(dx) / 幅, Y = y + z1(dy) / 幅;
       out.push({ text: String(属.vt_text), code: 属.vt_code,
-        lat: Number((Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / s))) * 180 / Math.PI).toFixed(6)),
-        lon: Number((X / s * 360 - 180).toFixed(6)) });
+        lat: Number(緯度(Y, z).toFixed(6)),
+        lon: Number(経度(X, z).toFixed(6)) });
     }
   }
   return out;
@@ -163,10 +163,7 @@ export function readAnno(buf, z, x, y) {
 
 // ---- 集める ----
 export function tilesOf(stops, m = 余白M) {
-  const xs = new Map(), n = 2 ** Z;
-  const X = (lon) => Math.floor((lon + 180) / 360 * n);
-  const Y = (lat) => { const r = lat * Math.PI / 180;
-    return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+  const xs = new Map(), X = (lon) => Math.floor(横(lon, Z)), Y = (lat) => Math.floor(縦(lat, Z));
   for (const s of stops) {
     const a = m / 111320, o = a / Math.cos(s.lat * Math.PI / 180);
     for (let x = X(s.lon - o); x <= X(s.lon + o); x++)
