@@ -1476,55 +1476,47 @@ async function リンクの道を開く(page) {
 }
 
 CASES.push({
-  // ⚠ **広い幅でも、⚠ スマホと同じ形。**⚠ **横に並べ替えない。**
-  //   ⚠ **一度 3 列にして、⚠ 実測で「操作しづらい」が出た**（2026-08-29）:
-  //     ⚠ 押せるものの散らばり  ⚠ スマホ 302×594px → ⚠ **3 列 1250×637px**
-  //     ⚠ いちばん離れた 2 つ    ⚠ 615px → ⚠ **1374px**
-  //   ⚠ **利用者役 3 名とも、⚠ この形を選んだ**（⚠ この一連のテストで初めて 3/3 が一致した）。
-  // ⚠ **見るのは「散らばりが、⚠ スマホと同じ程度に収まっているか」。**
-  name: "広い幅でも、押すものがスマホと同じところにまとまっている",
+  // 左に板、残りは全部地図（2026-12-30。Owner が形を決めた）。板の幅は、1024 から 400、700 から 320。
+  //   前は真ん中の柱を地図に重ねていて、選んだ場所のすぐ南が隠れた。
+  //   押すものを画面の左右に散らさない（2026-08-29 に 3 列にして「操作しづらい」が出た）のは、いまも同じ。
+  name: "広い幅では、押すものが左の板にまとまり、板も出典も、地図の真ん中の「ここ」に掛からない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
     await 待つ(page, () => !document.getElementById("save").hidden, "保存");
     await page.locator("#save").click();
     await 出たら(page, () => document.getElementById("save").getAttribute("aria-pressed") === "true");
-    const r = await page.evaluate(() => {
-      // ⚠ **名乗りの帯は数えない**（2026-08-30）。⚠ **柱ではない。**⚠ **画面いっぱいが意図。**
-      //   ⚠ **押せるようにした日から、⚠ ここに入るようになった**（⚠ 前は `<span>` だった）。
-      //   ⚠ **見たいのは「板の中の操作が散らばっていないか」。**⚠ **画面の器は別の話。**
-      const 押せる = [...document.querySelectorAll("button, a, summary, input")]
-        .filter((e) => e.checkVisibility() && !e.closest(".brand"));
-      const xs = 押せる.map((e) => { const b = e.getBoundingClientRect(); return b.x + b.width / 2; });
-      const bar = document.getElementById("bar").getBoundingClientRect();
-      const card = document.getElementById("card").getBoundingClientRect();
-      return {
-        押せるもの: 押せる.length,
-        横の散らばり: Math.round(Math.max(...xs) - Math.min(...xs)),
-        板の幅: Math.round(card.width),
-        検索の幅: Math.round(bar.width),
-        板の中心: Math.round(card.x + card.width / 2),
-        画面の中心: Math.round(innerWidth / 2),
-        答えの幅: Math.round(document.getElementById("gloss").getBoundingClientRect().width),
-        横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      };
-    });
-    // ⚠ **柱 1 本の中に収まっていること。**⚠ **数を決め打ちにしない**（⚠ 柱の幅は変わりうる）。
-    //   ⚠ **3 列のときは 1250px で、⚠ 柱をまたいで散っていた。**
-    must(r.横の散らばり <= r.板の幅,
-      `押すものが柱からはみ出している（散らばり ${r.横の散らばり}px / 柱 ${r.板の幅}px）`);
-    // ⚠ **読む行の幅を、⚠ 読める幅に保つ**（⚠ 横いっぱいにすると 1398px になる）
-    //   ⚠ **柱の幅は `/deep` と同じ 38rem。**⚠ そこを超えない
-    must(r.答えの幅 <= r.板の幅, `答えの 1 文が柱より広い（${r.答えの幅}px / 柱 ${r.板の幅}px）`);
-    must(r.答えの幅 < 700, `答えの 1 文が広すぎる（${r.答えの幅}px）`);
-    // ⚠ **中央に立てる**（⚠ 左右どちらかへ寄せない）
-    must(Math.abs(r.板の中心 - r.画面の中心) < 20,
-      `板が中央に無い（板 ${r.板の中心} / 画面 ${r.画面の中心}）`);
-    // ⚠ **検索と板の幅がそろっている**（⚠ 1 本の柱に見える）
-    must(Math.abs(r.板の幅 - r.検索の幅) < 20,
-      `検索と板の幅が違う（板 ${r.板の幅} / 検索 ${r.検索の幅}）`);
-    must(!r.横あふれ, "画面が横にあふれている");
-    return `散らばり ${r.横の散らばり}px・柱 ${r.板の幅}px・答え ${r.答えの幅}px`;
+    const 出 = [];
+    for (const [幅, 高, 板幅, 倍 = 1] of [[1440, 950, 400], [1024, 768, 400], [1023, 768, 320], [700, 900, 320], [1280, 360, 400], [844, 390, 320], [1280, 800, 400, 2], [700, 900, 320, 2]]) {
+      const 名 = `${幅}×${高}・字 ${倍 * 100}%`;
+      await page.setViewportSize({ width: 幅, height: 高 });
+      await page.evaluate((倍) => { document.documentElement.style.fontSize = `${倍 * 100}%`; }, 倍);
+      await 待つ(page, () => {
+        const 器 = document.getElementById("map").getBoundingClientRect(), 印 = document.querySelector("#map .me").getBoundingClientRect();
+        return Math.abs(印.top + 印.height / 2 - 器.top - 器.height / 2) <= 1 && Math.abs(印.left + 印.width / 2 - 器.left - 器.width / 2) <= 1;
+      }, `${名}: 「ここ」が、地図の見えている所の真ん中に在る形`);
+      const r = await page.evaluate(() => {
+        const 箱 = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { 左: b.left, 上: b.top, 右: b.right, 下: b.bottom }; };
+        const 押せる = [...document.querySelectorAll("button, a, summary, input")].filter((e) => e.checkVisibility() && !e.closest(".brand, .attrib"));
+        const 出典 = 箱(".attrib"), 中 = document.elementFromPoint((出典.左 + 出典.右) / 2, (出典.上 + 出典.下) / 2);
+        return { 地図: 箱("#map"), 帯: 箱(".brand"), 板: 箱("#card"), 検索: 箱("#bar"), 出典, 札: 箱(".me-label"), 印: 箱(".me"),
+          数: 押せる.length, 外: 押せる.filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > document.getElementById("map").getBoundingClientRect().left; }).map((e) => e.id || e.className),
+          出典が見える: !!中?.closest(".attrib"), 画面: [innerWidth, innerHeight], 横: document.documentElement.scrollWidth - innerWidth };
+      });
+      must(r.地図.左 === 板幅 && r.地図.右 === 幅 && r.地図.上 === r.帯.下 && r.地図.下 === 高, `${名}: 地図が、板と帯の残り全部でない: ${JSON.stringify(r.地図)}`);
+      must(r.数 >= 6 && !r.外.length, `${名}: 押すものが、左の板の外に在る（${r.数} 個のうち ${r.外.join("・")}）`);
+      must(r.板.左 >= 0 && r.板.右 <= 板幅 && r.板.上 >= r.検索.下 && r.板.下 <= 高 && r.板.下 - r.板.上 > 80, `${名}: 答えの板が、検索の下から画面の下までに収まっていない: ${JSON.stringify(r.板)}`);
+      must(r.出典が見える && r.出典.左 >= 板幅 && r.出典.右 <= 幅 && r.出典.下 <= 高 && r.出典.下 > 高 - 60 && r.出典.右 > 幅 - 60, `${名}: 出典が、地図の右下に見えていない: ${JSON.stringify(r.出典)}`);
+      for (const 何 of ["札", "印"]) must(r[何].右 < r.出典.左 || r[何].下 < r.出典.上, `${名}: 出典が「ここ」に掛かっている`);
+      must(r.横 <= 0, `${名}: 横に ${r.横}px あふれている`);
+      出.push(`${名}: 板 ${板幅}`);
+    }
+    // 板の中を送っても、出典は動かない
+    const 前 = (await page.locator(".attrib").boundingBox()).y;
+    const 送れた = await page.locator("#card").evaluate((e) => { e.scrollTop = 200; return e.scrollTop; });
+    must(送れた > 0, "板の中を送れない（この検査が何も見ていない）");
+    must((await page.locator(".attrib").boundingBox()).y === 前, "板の中を送ると、出典も動く");
+    return 出.join(" ／ ");
   },
 });
 
@@ -5339,6 +5331,7 @@ for (const [名, viewport, 倍] of [["広い幅", PCな幅, 1], ["狭い幅", SP
 //   見える所で測る: 左は印（狭い幅は「← 地図」）、右は三本線。中身は、器の余白の内側。
 //   幅の正本は brand.css の .page と --page。広くした画面でも一緒に動くことを、--page を替えて見る。
 //   狭い幅の地図だけは、浮かべた箱どうしなので、箱の余白の差（4px）までよしとする。
+//   広い幅の地図は、左が板の中の字、右が画面の端（地図は画面の端まで在る）。
 for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOYOSU}`], ["保存した場所", "/saved"], ["受け取り", "/take"], ["このサイトについて", "/about"], ["プライバシー", "/privacy"], ["規約", "/terms"], ["無い URL", "/nai/fukai"]]) CASES.push({
   name: `上の帯と中身の、左右の端がそろっている: ${面}`, path, origin: NEXT_BASE, viewport: PCな幅,
   setup: (page) => page.addInitScript(() => localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6735, lon: 139.8255, name: "江東区北砂三丁目", value: "旧水部", at: 1 }]))),
@@ -5358,12 +5351,15 @@ for (const [面, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOY
       await page.evaluate((v) => document.body.style.setProperty("--page", v ?? ""), 広げる ?? null);
       await page.waitForTimeout(100);
       if (面 === "保存した場所" && 幅 >= 700) await 待つ(page, () => !!document.querySelector(".reader__doc"), "右の読み物");
-      const r = await 測る(), 差 = r.帯.map((x, i) => Math.abs(x - r.中身[i])), 許す = 面 === "地図" && 幅 < 700 ? 4.5 : 1;
+      const 広い地図 = 面 === "地図" && 幅 >= 700;
+      if (広い地図 && 広げる) continue;   // 地図の帯は、いつも画面の幅
+      const r = await 測る(); if (広い地図) r.中身[1] = 幅 - 12;
+      const 差 = r.帯.map((x, i) => Math.abs(x - r.中身[i])), 許す = 面 === "地図" && 幅 < 700 ? 4.5 : 1;
       must(r.地, `帯の地が、画面の幅いっぱいでない（幅 ${幅}）`);
       must(差.every((d) => d <= 許す), `端がそろっていない（幅 ${幅}${広げる ? `・中身 ${広げる}` : ""}）: 帯 ${r.帯.map(Math.round)} ／ 中身 ${r.中身.map(Math.round)}`);
       const 広さ = r.中身[1] - r.中身[0];
       const 決め = Math.min(幅 - 48, 広げる ? 912 : { 深掘り: 912, 保存した場所: 1256, 規約: 848 }[面] ?? 608);
-      must(幅 < 1280 || Math.abs(広さ - 決め) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
+      must(幅 < 1280 || 広い地図 || Math.abs(広さ - 決め) <= 1, `中身の幅が、決めた幅でない（幅 ${幅}）: ${広さ}`);
       出.push(`${幅}: ${r.中身.map(Math.round).join("-")}`);
     }
     return 出.join(" ／ ");
@@ -5497,7 +5493,6 @@ CASES.push({
       const 帯 = document.getElementById("steps");
       if (!帯) return { 無い: true };
       const q = 帯.getBoundingClientRect();
-      const 中 = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
       const 板 = document.getElementById("card").getBoundingClientRect();
       const 検索 = document.getElementById("bar").getBoundingClientRect();
       return {
@@ -5506,9 +5501,8 @@ CASES.push({
         見えている: 帯.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
         札: [...帯.querySelectorAll(".steps__i")].map((e) => e.textContent.trim()),
         上: Math.round(q.y), 下: Math.round(q.bottom), 高: Math.round(q.height),
-        // ⚠ **帯の真ん中を触ったとき、⚠ 何が受け取るか。**⚠ **地図でなければ引けない。**
-        触ると: 中 ? (中.id || 中.className || 中.tagName) : "（何も無い）",
-        地図が受ける: !!(中 && (中.id === "map" || 中.closest?.("#map"))),
+        // 広い幅では、板の中に在る。地図の上には出ない
+        地図の外: q.right <= document.getElementById("map").getBoundingClientRect().left,
         検索の下: Math.round(q.y) >= Math.round(検索.bottom) - 1,
         板と重なる: q.bottom > 板.top,
         横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -5524,9 +5518,8 @@ CASES.push({
     must(!r.板と重なる, `3 手の帯が、答えの板と重なっている（帯の下 ${r.下}px）`);
     must(!r.横あふれ, "3 手の帯を置いたら、画面が横にあふれた");
     must(r.押せる数 === 0, `3 手の帯に押せるものが ${r.押せる数} 個ある`);
-    // ⚠ **帯の上から地図を引けること**（⚠ 押しどまりを作らない。2026-08-29 に踏んでいる）。
-    must(r.地図が受ける, `3 手の帯が地図の操作を止めている（触ると ${r.触ると} が受ける）`);
-    return `帯 y${r.上}–${r.下}（高 ${r.高}px）／ 触ると ${r.触ると} ／ 押せる ${r.押せる数} 個`;
+    must(r.地図の外, "3 手の帯が、地図の上に出ている");
+    return `帯 y${r.上}–${r.下}（高 ${r.高}px）／ 押せる ${r.押せる数} 個`;
   },
 });
 
@@ -6277,15 +6270,15 @@ CASES.push({
   async check(page) {
     await waitAnswer(page);
     const 前 = await 印の下(page);
-    await page.mouse.move(500, 300); await page.mouse.down();
-    await page.mouse.move(300, 240, { steps: 15 });
+    await page.mouse.move(900, 300); await page.mouse.down();
+    await page.mouse.move(700, 240, { steps: 15 });
     const 選 = await page.evaluate(() => getSelection().type);
     await page.mouse.up();
     const 後 = await 印の下(page);
     must(Math.abs(後.px - 前.px - 200) < 2, "地図が付いてきていない（⚠ この検査が何も見ていない）");
     must(選 !== "Range", "地図の上の物が選ばれている（⚠ 地図が青くなる）");
     // ⚠ **右のボタンは、⚠ 場所を選ぶ操作ではない**
-    await page.mouse.click(300, 300, { button: "right" });
+    await page.mouse.click(700, 300, { button: "right" });
     const 右 = await 印の下(page);
     must(Math.abs(右.px - 後.px) < 1 && Math.abs(右.py - 後.py) < 1, "右のボタンで地点が動いた");
     return `引いている間の選択は ${選}`;

@@ -9,7 +9,7 @@ import { 地図, 返す, タイル, 字だけ, 注記, 建物 } from "./basemap-
 
 const SP = { width: 375, height: 667 }, 広い = { width: 1280, height: 800 };
 const PATH = "/?ll=35.6553,139.7967";
-const 右端のタイル = Math.floor(((139.7967 + 180) / 360 * 2 ** 16 * 256 + 広い.width / 2) / 256);
+const 右端のタイル = Math.floor(((139.7967 + 180) / 360 * 2 ** 16 * 256 + (広い.width - 400) / 2) / 256);   // 400 は左の板
 const ベクトル = "**/optimal_bvmap-v1.pmtiles", 画像 = "**/xyz/pale/**";
 
 const 待つ = (page, fn, 名) => page.waitForFunction(fn, null, { timeout: 15000 })
