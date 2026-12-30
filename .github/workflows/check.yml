@@ -160,6 +160,24 @@ jobs:
         with:
           node-version: "22"
       - run: node test/search-live-check.mjs
+
+  # 地図の下地（国土地理院のベクトルタイル、試験公開）を、いまも読めるか。週 1 回と手動だけ。
+  #   読めないと、画面は黙って前の地図に戻るので、ここで見ないと誰も気づかない。
+  #   赤でも、本番に出すのは止めない（deploy の needs に入れない）。
+  vector-live:
+    name: ベクトルの地図を読めるか（本物・2 枚）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+      - run: node test/vector-live-check.mjs
+
   # ⚠ **実描画は 3 つに分かれている**（2026-08-22。hidetzu/konjaku#190）。
   #
   #     render-plan  どれを回すか決める（⚠ ブラウザを立てない。数秒）
