@@ -220,6 +220,8 @@
     codeNote.textContent = note ?? "";
     codeAlt.open = !!リンクを開く;
     codeEl.hidden = false;
+    // 板へ移す。ボタンに残すと、読み上げでは板が出たことが分からない。閉じるとボタンへ戻る
+    codeEl.focus({ preventScroll: true });
   }
 
   crossDev.addEventListener("click", async () => {

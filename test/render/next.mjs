@@ -3257,6 +3257,61 @@ for (const [名, 見る, opts] of [
   check: (page) => タブで見る(page, 見る, opts),
 });
 
+// ---- 「PC やタブレットでも見る」を押したら、板が必ず見える範囲に出る ----
+//   一覧が長いほど、ボタンはページの下に在る。板をページに留めていたときは、
+//   20 件で板が画面の外に出て、押しても何も起きないように見えた。
+for (const [何, 件, 幅, 高, 倍] of [
+  ["20 件", 20, 390, 844, 1], ["20 件・広い幅", 20, 1280, 800, 1],
+  ["2 件・狭い幅・字 200%", 2, 320, 640, 2], ["20 件・背の低い画面", 20, 667, 375, 1],
+]) for (const 出せる of [true, false]) CASES.push({
+  name: `渡す板は、押したら見える所に出る（${何}・合言葉を${出せる ? "出せた" : "出せなかった"}）`,
+  path: "/saved", origin: NEXT_BASE, viewport: { width: 幅, height: 高 },
+  setup: async (page) => {
+    await page.route("**/api/handoff", (r) => r.fulfill(出せる
+      ? { status: 200, contentType: "application/json", body: JSON.stringify({ code: "AB3CD4EF", ttl_sec: 300 }) }
+      : { status: 503, contentType: "application/json", body: "{}" }));
+    await page.addInitScript(([件, 倍]) => {
+      localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(Array.from({ length: 件 }, (_, i) =>
+        ({ lat: 35 + i / 100, lon: 139, name: `場所 ${i + 1}`, value: "低地", at: 1 }))));
+      addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${倍 * 100}%`; });
+    }, [件, 倍]);
+  },
+  async check(page) {
+    const 測る = () => page.evaluate(() => {
+      const r = document.getElementById("code").getBoundingClientRect();
+      const 帯 = document.querySelector(".tabs"), 下 = 帯.checkVisibility() ? 帯.getBoundingClientRect().top : innerHeight;
+      return { 上: Math.round(r.top), 下の空き: Math.round(下 - r.bottom), 左: Math.round(r.left),
+        右: Math.round(document.documentElement.clientWidth - r.right), y: Math.round(scrollY) };
+    });
+    const 見える = (r, いつ) => {
+      must(r.上 >= 0 && r.下の空き >= 0, `${いつ}: 板が見える範囲から出ている: ${JSON.stringify(r)}`);
+      must(r.左 > 0 && Math.abs(r.左 - r.右) <= 1, `${いつ}: 板が左右の真ん中に無い: ${JSON.stringify(r)}`);
+    };
+    await 待つ(page, () => document.getElementById("crossDev").checkVisibility(), "ボタン");
+    await page.locator("#crossDev").click();
+    await 待つ(page, () => document.getElementById("code").checkVisibility(), "板");
+    const 押した = await 測る();
+    must(押した.y > 0, "ページを動かさずに押せた（この検査が何も見ていない）");
+    見える(押した, "押したとき");
+    must(await page.evaluate(() => document.activeElement.id) === "code", "板へフォーカスが移っていない（読み上げで気づけない）");
+    // ページを動かしても、板は残る
+    await page.evaluate(() => scrollTo(0, 0)); 見える(await 測る(), "ページを上まで動かしたとき");
+    await page.evaluate((y) => scrollTo(0, y), 押した.y);
+    // 板が画面より高くても、中を動かせば、終わりまで読めて「閉じる」を押せる
+    const 口 = await page.evaluate(() => {
+      const c = document.getElementById("code"), b = document.getElementById("codeClose");
+      c.scrollTop = c.scrollHeight;
+      const r = b.getBoundingClientRect();
+      return { 当たる: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b, 横: c.scrollWidth - c.clientWidth };
+    });
+    must(口.当たる && 口.横 <= 0, `板の終わりまで行けない: ${JSON.stringify(口)}`);
+    await page.locator("#codeClose").click();
+    const 後 = await page.evaluate(() => ({ 焦点: document.activeElement.id, y: Math.round(scrollY) }));
+    must(後.焦点 === "crossDev" && 後.y === 押した.y, `閉じたら、見ていた所から動いた: ${JSON.stringify(後)}（前 ${押した.y}）`);
+    return `板の上 ${押した.上}px・左右 ${押した.左}px・閉じると元の位置`;
+  },
+});
+
 // ⚠ **受け取れない 4 とおり。**⚠ **どれも本物の口に、⚠ 本当にその状態を作らせる**
 //   （⚠ 状態番号を手で返さない。⚠ **返し方を変えたときに、⚠ ここだけ古いまま通るのを避ける**）。
 const 受け取れない = {

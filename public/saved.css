@@ -77,8 +77,12 @@ html{overflow-anchor:none}
 .list__hand[hidden]{display:none}
 .list__hand:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
+/* 板は、ページではなく画面に留める。この画面は縦に長くなるので、
+   ページに留めると（absolute）、下まで動かして押した人には、上のほうに出て見えない。
+   横の幅もここで決める。地図の画面の柱（top.css の .column）は、この画面では読まない。 */
 .code{
-  position:absolute;
+  position:fixed; left:0; right:0; margin-inline:auto; box-sizing:border-box;
+  width:min(100% - var(--pad-sm) * 2, 38rem);
   bottom:calc(var(--pad-sm) + var(--tabs-h) + env(safe-area-inset-bottom));
   z-index:41; padding:var(--pad-md);
   background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
