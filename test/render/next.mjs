@@ -243,7 +243,7 @@ export const CASES = [
   {
     // 利用者役 3 名中 1 名が「7 個目があるのは、指で払って初めて分かった」と言った（2026-08-29）。
     //   入るなら全部並べる。入らなければ横に送り、端の札を半分ほど見せて、続きが在ることを示す。
-    name: "年代は 1 本の帯に並び、44×44 を割らず、入らない分は端が半分見える", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    name: "年代は 1 本の帯に並び、44×44 を割らず、入らない分は端が半分見える。保存は、その上に浮く", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
       await waitAnswer(page); await waitEras(page);
       await 写真へ(page);
@@ -252,11 +252,11 @@ export const CASES = [
         const 的 = [...箱.children].map((e) => { const q = e.getBoundingClientRect();
           return { w: q.width, h: q.height, top: Math.round(q.top), 率: Math.max(0, Math.min(q.right, 右) - Math.max(q.left, 左)) / q.width, 選: e.getAttribute("aria-pressed") === "true", 中: (q.left + q.right) / 2 }; });
         const 保 = document.getElementById("save").getBoundingClientRect();
-        return { 的, 中: (左 + 右) / 2, 残: 箱.scrollWidth - 箱.clientWidth, 保存と離れる: 保.left >= b.right, 保存: 保.width >= 44 && 保.height >= 44,
+        return { 的, 中: (左 + 右) / 2, 残: 箱.scrollWidth - 箱.clientWidth, 保存と離れる: 保.bottom <= b.top, 保存: 保.width >= 44 && 保.height >= 44,
           あふれ: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       const 出た = [];
-      for (const [width, height] of [[320, 568], [344, 720], [360, 740], [375, 667], [390, 664], [430, 900], [667, 375]]) {
+      for (const [width, height] of [[280, 653], [320, 568], [344, 720], [360, 740], [375, 667], [390, 664], [430, 900], [667, 375]]) {
         await page.setViewportSize({ width, height });
         for (const i of [0, 3, 6]) {
           await page.locator("#eras .era").nth(i).click();
@@ -272,8 +272,30 @@ export const CASES = [
         }
         出た.push(`${width}: ${(await 測る()).残 > 1 ? "送る" : "全部"}`);
       }
-      must(/320: 送る/.test(出た.join()) && /390: 全部/.test(出た.join()), `入る・入らないの両方を見ていない: ${出た}`);
+      must(/280: 送る/.test(出た.join()) && /320: 全部/.test(出た.join()), `入る・入らないの両方を見ていない: ${出た}`);
       return 出た.join("・");
+    },
+  },
+
+  {
+    // 「写真」だけ、保存の場所が違う。見かたを替えてすぐ、前に保存が在った所を押すことがある。
+    name: "「写真」に出入りしてすぐ、前に保存が在った所を押しても、年代も場所も変わらない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    async check(page) {
+      await waitAnswer(page); await waitEras(page); await 上げる(page);
+      const saveCenter = async () => { const b = await page.locator("#save").boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+      const selectedEra = () => page.evaluate(() => document.querySelector('#eras [aria-pressed="true"]')?.dataset.era);
+      const pressMode = (mode) => page.evaluate((m) => document.querySelector(`#modes [data-mode="${m}"]`).click(), mode);
+      await 写真へ(page); const firstEra = await selectedEra(), floatingPoint = await saveCenter();
+      await pressMode("map"); await page.waitForTimeout(600);
+      const dockedPoint = await saveCenter(), before = await 印の下(page);
+      await pressMode("photo"); await page.mouse.click(...dockedPoint); await page.waitForTimeout(100);
+      must(await selectedEra() === firstEra, "替えてすぐ、保存のつもりで押したら、年代が替わった");
+      await page.waitForTimeout(600); await page.mouse.click(...dockedPoint);
+      must(await selectedEra() !== firstEra, "時間を置いて押しても、年代が替わらない（この検査が何も見ていない）");
+      await pressMode("map"); await page.mouse.click(...floatingPoint); await page.waitForTimeout(400);
+      const after = await 印の下(page);
+      must(Math.hypot(after.px - before.px, after.py - before.py) < 1, "「写真」から替えてすぐ、保存が浮いていた所を押したら、場所が変わった");
+      return "0.5 秒のあいだは、どちらも変わらない";
     },
   },
 
@@ -8894,6 +8916,37 @@ CASES.push({
     return `${出た.join("・")} のどれへ替えても押せる`;
   }),
 });
+for (const height of [568, 640]) CASES.push({
+  name: `保存した直後の 1 行が、「ここ」の印に掛からない（320×${height}・字 200%）`,
+  path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: () => 字を替えて(2, { width: 320, height }, async (page) => {
+    await page.goto(`${NEXT_BASE}/?${KASUKABE}`, { waitUntil: "domcontentloaded" });
+    await waitAnswer(page); await waitEras(page);
+    const gaps = [];
+    const readLayout = () => page.evaluate(() => ({ bar: getComputedStyle(document.getElementById("bar")).visibility, card: Math.round(document.getElementById("card").getBoundingClientRect().top) }));
+    const before = JSON.stringify(await readLayout());
+    for (const [m, modeName] of [["map", "地図"], ["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
+      await 席を押す(page, m, modeName); await page.waitForTimeout(400);
+      // 書き終わるまでは次の押しを受けないので、1 回ずつ待つ
+      const press = () => page.evaluate(() => document.getElementById("save").click()).then(() => waitForWrite(page));
+      if (await page.locator("#save").getAttribute("aria-pressed") === "true") await press();
+      await press();
+      await page.waitForTimeout(300);
+      const r = await page.evaluate(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), bar = document.getElementById("bar");
+        const top = getComputedStyle(bar).visibility === "visible" ? bar.getBoundingClientRect().bottom : box(".brand").bottom;
+        return { text: document.getElementById("did").innerText, below: box("#did").top - box(".me").bottom, above: box(".me-label").top - top, card: box(".tabs").top - box("#card").top }; });
+      must(/保存しました/.test(r.text), `「${modeName}」: 保存した直後の 1 行が出ていない（この検査が何も見ていない）: ${r.text}`);
+      // 色の説明が出る 2 つは、いちばん低い画面では、印・説明・出典で高さを使い切る。答えは、見かたを替えるか地図を動かすと戻る
+      const hasLegend = height === 568 && (m === "land" || m === "meiji");
+      must(r.below >= 0 && r.above >= 0 && (hasLegend || r.card > 20), `「${modeName}」: 「ここ」が隠れるか、答えの段が帯の下に入る: ${JSON.stringify(r)}`);
+      gaps.push(`${modeName} ${r.below.toFixed()}px`);
+    }
+    await 席を押す(page, "map", "地図"); await page.waitForTimeout(400);
+    const after = JSON.stringify(await readLayout());
+    must(before.includes('"visible"') && after === before, `1 行が消えても、検索欄か答えの段が元に戻らない: ${before} → ${after}`);
+    return `印の下の空き: ${gaps.join("・")}`;
+  }),
+});
 // 5 つ並ぶのがいちばん狭い。字は、席の中に全部入る（2 行になるのはよい）。
 for (const [幅, 倍] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
   name: `下の帯の 5 つの席は、字が切れず、44px を割らない（${幅}px・字 ${倍 * 100}%）`,
@@ -9132,7 +9185,7 @@ for (const [名, ll, 手] of [
     name: `「明治期」: 「ここ」に色が無ければ、${hasGap ? "読めない所があるときは、近い水面を言わない" : "いちばん近い昔の水面を 2 行目で言い、いまの地図は灰色になる"}（幅 ${viewport.width}）`,
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
     async setup(page) {
-      // どの 1 枚も、左から 40〜43 画素だけが水面。春日部のこの地点は、1 枚の中の 230 画素あたり
+      // どの 1 枚も、左から 40〜43 画素だけが水面。春日部のこの地点は、左から 33 画素あたり
       const tilePng = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "rgb(147,200,254)"; g.fillRect(40, 0, 4, 256); return c.toDataURL("image/png").split(",")[1]; });
       let n = 0;
       await page.route(swaleか, (r) => hasGap && ++n === 3 ? r.abort() : r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: Buffer.from(tilePng, "base64") }));
@@ -9150,6 +9203,43 @@ for (const [名, ll, 手] of [
       await page.locator('#modes [data-mode="map"]').click();
       must(await page.evaluate(() => getComputedStyle(document.querySelector('[data-layer="base"]')).filter) === "none", "「地図」へ戻しても、灰色のまま");
       return r.text || "言わない";
+    },
+  });
+  // 前の場所の向きと距離を、次の場所に残さない
+  for (const viewport of [SP, PC]) CASES.push({
+    name: `「明治期」: 地図を動かすと、近い昔の水面の 2 行目も動かした先のものになり、水面の上では消える（幅 ${viewport.width}）`,
+    path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
+    async setup(page) {
+      // どの 1 枚も、左から 100〜119 画素だけが水面。春日部のこの地点は、左から 33 画素あたり
+      const tilePng = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "rgb(147,200,254)"; g.fillRect(100, 0, 20, 256); return c.toDataURL("image/png").split(",")[1]; });
+      await page.route(swaleか, (r) => r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: Buffer.from(tilePng, "base64") }));
+    },
+    async check(page) {
+      await waitAnswer(page); await 席を押す(page, "meiji", "明治期");
+      const seen = [];
+      const read = async (label, { hasWater, isEast }) => {
+        const { lat, lon } = await 答えが追いつく(page);
+        const expected = await page.evaluate(([la, lo, east]) => { const x = KonjakuGeo.横(lo, 16) * 256 % 256;
+          return KonjakuAnswer.oldWaterLine({ 方角: east ? 2 : 6, m: (east ? 100.5 - x : x - 119.5) * KonjakuGeo.タイル幅m(la, 16) / 256 }); }, [lat, lon, isEast]);
+        const look = () => page.evaluate(() => { const s = document.getElementById("sub"); return { head: document.getElementById("gloss").textContent, sub: s.checkVisibility() ? s.textContent : "" }; });
+        const isRight = (r) => hasWater ? /河川・湖沼・海面/.test(r.head) && r.sub === "" : r.sub === expected;
+        let r = await look();
+        for (let i = 0; i < 60 && !isRight(r); i++) { await page.waitForTimeout(100); r = await look(); }
+        must(isRight(r), `${label}: 2 行目が、いまの場所のものでない（正しくは「${hasWater ? "" : expected}」）: ${JSON.stringify(r)}`);
+        seen.push(r.sub || "言わない");
+      };
+      // 地図を右へ引くと、場所は西へ動く。押した点が地図の上に残る幅で引く
+      const dragBy = async (dx) => {
+        const { px } = await 印の下(page), x = viewport === PC ? 900 : 180, y = viewport === PC ? 300 : 150;
+        await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps: 8 }); await page.waitForTimeout(150); await page.mouse.up();
+        must(Math.abs((await 印の下(page)).px - px) > Math.abs(dx) / 2, "地図が動いていない（この検査が何も見ていない）");
+      };
+      await read("初め", { hasWater: false, isEast: true });
+      await dragBy(85); await read("西へ動かした", { hasWater: false, isEast: false });
+      await dragBy(95); await read("水面の上へ動かした", { hasWater: true });
+      await dragBy(-60); await read("水面から離れた", { hasWater: false, isEast: false });
+      must(new Set(seen).size === 4, `どこでも同じことを言っている（この検査が何も見ていない）: ${seen.join(" ／ ")}`);
+      return seen.join(" → ");
     },
   });
   CASES.push({

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { 読み込む } from "./lib.mjs";
 
-const { 注記を選ぶ, 置く所を決める, 上に掛かる } = 読み込む("basemap-vector.js", { VTRead: { PMTiles: class {} } }).KonjakuBasemapVector;
+const { 注記を選ぶ, isPhotoLabel, 置く所を決める, 上に掛かる } = 読み込む("basemap-vector.js", { VTRead: { PMTiles: class {} } }).KonjakuBasemapVector;
 
 const 物 = (x, y, vt_code, vt_text) => ({ x, y, ...注記を選ぶ({ vt_code, vt_text }) });
 const 橋 = 413, 通称 = 220, 町 = 210, 駅 = 422, 国道 = 2901, 寺 = 3232;
@@ -56,4 +56,9 @@ test("検索欄に少しでも掛かる名と記号は出さず、すぐ下に�
   assert.deepEqual([111, 112].map((y) => 上に掛かる(名, y, 100)), [true, false]);
   assert.deepEqual([123, 124].map((y) => 上に掛かる(二行, y, 100)), [true, false]);
   assert.deepEqual([107, 108].map((y) => 上に掛かる(記号, y, 100)), [true, false]);
+});
+
+test("昔の写真に重ねるのは、町・駅・神社・寺の名だけ", () => {
+  for (const code of [町, 通称, 駅, 661, 662]) assert.ok(isPhotoLabel(code) && 注記を選ぶ({ vt_code: code, vt_text: "名" }), code);
+  for (const code of [322, 橋, 国道, 寺, 3231, 673, 9999]) assert.equal(isPhotoLabel(code), false);
 });

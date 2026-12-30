@@ -113,7 +113,7 @@ body{
   list-style:none; cursor:pointer; color:var(--ink-2);
 }
 .attrib__box{
-  padding:0 var(--gap-sub); background:var(--surface); border:1px solid var(--line); border-radius:.25rem;
+  text-wrap:balance; padding:0 var(--gap-sub); background:var(--surface); border:1px solid var(--line); border-radius:.25rem;
   font-size:.6875rem; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere;   /* 折るときは「（加工）」の前で */
 }
 .attrib__btn::-webkit-details-marker,.attrib__btn[hidden]{display:none}
@@ -150,6 +150,7 @@ body{
    どれも top.js が付ける。広い幅は data-mode だけを使う。見かたごとに出す物は top-later.css。 */
 .pin,.panel__close,.say,.story,.near,.nearby,.head__open{display:none}
 .corner,.head{display:contents}
+[data-mode="photo"] [data-layer="base-text"]{opacity:.85}   /* 写真が主。名は、読めるだけの濃さ */
 @media (max-width:699.98px){
   .kick__note{display:none}
 

@@ -89,7 +89,7 @@ const 出典は = async (page, 札, 文) => {
   must(r[0] === 札 && r[1] === 文, `出典が違う: ${JSON.stringify(r)}`);
 };
 const ベクトルの = ["出典 国土地理院（加工）", "国土地理院最適化ベクトルタイルを加工して作成"];
-const 画像の = ["出典 国土地理院", "国土地理院の淡色地図"], 写真の = ["出典 国土地理院", "国土地理院の空中写真"];
+const 画像の = ["出典 国土地理院", "国土地理院の淡色地図"], 写真の = ["名前は、いまのもの　出典 国土地理院（加工）", "国土地理院最適化ベクトルタイルを加工して作成。国土地理院の空中写真"];
 const 写真を出す = async (page) => {
   await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });
   await 写真へ(page);
@@ -378,15 +378,30 @@ export const CASES = [
       return 白い ? "一覧に「白い所は」が出る" : "「白い所は」は出ない";
     })),
 
-  件("下地: 昔の写真を出しているあいだ、いまの地名を重ねない", (page) => page.route(ベクトル, (r) => 返す(r, 地図())),
+  // どの名を重ねるかは test/unit/basemap-vector.test.mjs が見る。ここは、描かれることと、いまの名だと言うこと
+  件("下地: 昔の写真には、いまの町の名だけを重ね、「いまのもの」と言う", (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 中身:
+    注記([[300, 360, 413, "偽物橋"], [400, 360, 220, "偽物森"]]) }))),
   async (page) => {
     await 描けた(page);
-    const 見える = () => page.locator('[data-layer="base-text"] canvas').isVisible();
-    must(await 見える(), "写真を出す前に、地名の字が出ていない");
+    const countPixels = () => page.evaluate(() => {
+      const e = document.body.appendChild(document.createElement("i")), c = document.querySelector('[data-layer="base-text"] canvas');
+      const d = c.checkVisibility() ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
+      const r = ["bridge", "town"].map((n) => { e.style.color = `var(--map-${n})`;
+        const rgb = getComputedStyle(e).color.match(/\d+/g).map(Number); let count = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255 && rgb.every((v, j) => Math.abs(d[i + j] - v) < 3)) count++;
+        return count; });
+      e.remove(); return { bridge: r[0], town: r[1] };
+    });
+    const before = await countPixels();
+    must(before.bridge > 5 && before.town > 5, `写真を出す前に、両方の名が出ていない: ${JSON.stringify(before)}`);
     await 写真を出す(page);
     await 待つ(page, () => !document.querySelector('[data-layer="photo"]').hidden, "写真を出した状態");
-    must(!await 見える(), "昔の写真の上に、いまの地名が出ている");
-    return "写真のあいだは隠れる";
+    const during = await countPixels(), label = (await 出典(page))[0];
+    must(during.bridge === 0 && during.town > 5, `写真に重ねる名が違う: ${JSON.stringify(during)}`);
+    must(label.startsWith("名前は、いまのもの"), `いまの名だと言っていない: ${label}`);
+    await 写真をやめる(page);
+    must((await countPixels()).bridge > 5 && !/いまのもの/.test((await 出典(page))[0]), "写真をやめても、地図の名が戻らない");
+    return `写真の上は、町 ${during.town} 画素・橋 0`;
   }),
 
   件("下地: 出典は、いま見えている物に替わる", async (page) => {
@@ -405,14 +420,10 @@ export const CASES = [
     await 待つ(page, () => { const i = [...document.querySelectorAll('[data-layer="photo"] img')];
       return i.length > 0 && i.every((e) => e.complete && e.naturalWidth); }, "写真が届いた状態");
     await 出典は(page, ...写真の);
-    // 1 枚でも欠けると、そこから下地が見える
-    await page.evaluate(() => { const i = document.querySelector('[data-layer="photo"] img'); i.src = "data:image/png,x"; });
-    await 待つ(page, () => document.getElementById("attribText").textContent.includes("加工"), "写真が欠けて、下地の出典も言う状態");
-    await 出典は(page, ベクトルの[0], `${ベクトルの[1]}。${写真の[1]}`);
     await 写真をやめる(page);
     await 待つ(page, () => !document.getElementById("attribWhat").textContent.includes("写真"), "写真をやめた状態");
     await 出典は(page, ...ベクトルの);
-    return "ベクトル → 写真 → 欠けた写真 → ベクトル";
+    return "ベクトル → 写真（重ねた名の元も言う） → ベクトル";
   }),
 
   件("下地: 出典を押すと、使った資料と一覧への道が出る", (page) => page.route(ベクトル, (r) => 返す(r, 地図())),
@@ -441,11 +452,21 @@ export const CASES = [
     return "上へ開き、Esc と地図で閉じる";
   }),
 
-  件("下地: 1 行を「画像」に替えると、いままでの地図になる", (page) => page.route(ベクトル, (r) => 返す(r, 地図())),
+  件("下地: 1 行を「画像」に替えると、いままでの地図になる", async (page) => {
+    await page.route(ベクトル, (r) => 返す(r, 地図()));
+    for (const id of ERA_TILE_IDS) await page.route(eraRoute(id), (r) => r.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
+  },
   async (page, reqs) => {
     await 画像に戻った(page);
     must(!reqs.some((u) => u.includes("optimal_bvmap")), "画像に替えたのに、ベクトルのタイルを読んでいる");
     await 出典は(page, ...画像の);
+    // 名が別に無いので、重ねない。写真が全部を覆えば写真だけ、1 枚でも欠ければ、見えている下地の出典も言う
+    await 写真を出す(page);
+    await 待つ(page, () => { const i = [...document.querySelectorAll('[data-layer="photo"] img')];
+      return i.length > 0 && i.every((e) => e.complete && e.naturalWidth); }, "写真が届いた状態");
+    await 出典は(page, 画像の[0], "国土地理院の空中写真");
+    await page.evaluate(() => { document.querySelector('[data-layer="photo"] img').src = "data:image/png,x"; });
+    await 待つ(page, () => document.getElementById("attribWhat").textContent.includes("淡色地図"), "写真が欠けて、下地の出典も言う状態");
     return "ベクトルは 1 本も読まない";
   }, "画像"),
 ];

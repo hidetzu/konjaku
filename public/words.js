@@ -71,6 +71,9 @@
   // 地図の右下の出典に出す、下地の元。加工して描いているときは、そう言うのが利用の条件。
   const 下地の出典 = { ベクトル: "国土地理院最適化ベクトルタイルを加工して作成", 画像: "国土地理院の淡色地図" };
 
+  // 昔の写真に重ねた名を、昔の名と間違えないように。出典の前に出す。
+  const photoLabelNote = "名前は、いまのもの";
+
   // 住所検索の候補の 2 行目。区域 はその住所（題名に入っているときは空）、例 は同じ区域で見つかった名前。
   const 候補の区域 = ({ 区域, 件数, 例 }) => (区域 && `${区域} ／ `)
     + (件数 <= 1 ? "この区域で見つかったのはこの1件" : `この区域に ${件数}件${例.length ? `： ${例.join("・")}` : ""}`);
@@ -202,6 +205,6 @@
   //   ここに置くのは、words.js が無ければ、使う画面（top.js・deep.js）も動かないから。どちらも無いのに、字だけが出ることは無い。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-  g.KonjakuWords = { withoutMarkup, 写真, 写真の記録, 写真の一部, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, 下地の出典, 候補の区域,
+  g.KonjakuWords = { withoutMarkup, 写真, 写真の記録, 写真の一部, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, 下地の出典, photoLabelNote, 候補の区域,
                      ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };
 })(typeof window === "undefined" ? globalThis : window);
