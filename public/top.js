@@ -1460,7 +1460,7 @@
   function 終える() {
     const { 引いた } = drag;
     drag = null;
-    if (引いた) { 出どころ = "map"; moved(); }
+    if (引いた) { 前の押し = null; 出どころ = "map"; moved(); }
     return 引いた;
   }
   // 叩いた所を選ぶ。その所が「ここ」の印の下へ来る。
@@ -1480,6 +1480,15 @@
   // 2 本目が触れたら、つまむ操作。地図はそこで止める。止めないと、つまむたびに場所が動く。
   //   2 本目は、地図に重なる部品に乗ることがある。部品が押しを止めても気づくように、いちばん外で、先に受ける。
   addEventListener("pointerdown", () => { if (drag) 終える(); }, true);
+  // 続けて 2 回押しても、1 回と同じ（見分けは tap.js）。1 回目で地図が動き、板も出るので、同じ所の 2 回目は、別の場所や板のボタンに当たる。
+  let 前の押し = null, 二度目 = false;
+  addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary) return;
+    const 押し = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    二度目 = KonjakuTap.続けてか(前の押し, 押し);
+    if (!二度目) 前の押し = map.contains(e.target) ? 押し : null;
+  }, true);
+  addEventListener("click", (e) => { if (二度目 && e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);   // detail 0 は、キーボードの押し
   map.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     if (!e.isPrimary) return;
@@ -1495,7 +1504,7 @@
     if (e.pointerId !== drag?.id) return;
     引く(e);
     const { 閉じるため } = drag;
-    if (終える()) return;
+    if (終える() || 二度目) return;
     if (閉じるため) q.blur(); else 叩く(e);
   });
   map.addEventListener("pointercancel", (e) => { if (e.pointerId === drag?.id) 終える(); });

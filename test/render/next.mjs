@@ -9056,6 +9056,44 @@ for (const [名, viewport, 倍] of [["PC", PCな幅, 1], ["いちばん狭い幅
   },
 });
 
+// ---- 続けて 2 回押しても、1 回と同じ ----
+//   間隔と近さの見分けは test/unit/tap.test.mjs。ここは、地図が 1 回だけ動き、1 回だけ調べること。
+//   1 回目で動いてきた「近く」の番号を押さないことは near-mode.mjs。
+//   場所の無い URL から始める。場所つきで開くと、狭い幅では初めから板が出ている
+for (const viewport of [SP, PC]) for (const 指 of viewport === SP ? [true, false] : [false]) CASES.push({
+  name: `地図を続けて 2 回押しても、1 回と同じ所へ行き、調べるのも 1 回（幅 ${viewport.width}・${指 ? "指" : "マウス"}）`,
+  path: "/", origin: NEXT_BASE, viewport, hasTouch: 指,
+  async setup(page) { page.調べた = 0;
+    page.on("request", (q) => { if (/\/api\/events$/.test(q.url()) && JSON.parse(q.postData() ?? "{}").event_type === "map_opened") page.調べた++; }); },
+  async check(page) {
+    await waitAnswer(page);
+    const 所 = () => page.evaluate(() => { const v = JSON.parse(sessionStorage.getItem("konjaku-place-v1") ?? "null"); return v && `${v.lat.toFixed(6)},${v.lon.toFixed(6)}`; });
+    // 「ここ」のななめ下。指は近くのボタンに吸われるので、上下左右も空いている所
+    const 空き = (dx, dy, 端 = 24) => page.evaluate(([dx, dy, 端]) => { const p = document.querySelector(".me").getBoundingClientRect(), m = document.getElementById("map").getBoundingClientRect();
+      const x = p.x + p.width / 2 + dx, 地 = (x, y) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button,details,a"); };
+      for (let y = Math.min(m.bottom, p.y + dy); y > p.y + 40; y -= 5) if ([[0, 0], [端, 0], [-端, 0], [0, 端], [0, -端]].every(([a, b]) => 地(x + a, y + b))) return { x, y };
+      return null; }, [dx, dy, 端]);
+    const 点 = viewport === PC ? await 空き(-60, 120) : await 空き(-120, 260);
+    must(点, "地図の下のほうに、押せる所が無い（この検査が何も見ていない）");
+    const 押す = (x, y) => (指 ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    const 落ち着く = async (n, 何) => { await 答えが追いつく(page); await waitAnswer(page);
+      for (const 終 = Date.now() + 10000; page.調べた < n && Date.now() < 終;) await page.waitForTimeout(50);
+      must(page.調べた === n, `${何}: ${page.調べた} 回調べた（${n} 回のはず）`); return 所(); };
+    await 落ち着く(1, "開いた");
+    const 開き直す = async () => { await page.evaluate(() => sessionStorage.clear()); page.調べた = 0; await page.goto(`${NEXT_BASE}/`); await waitAnswer(page); await 落ち着く(1, "開き直した"); };
+    await 押す(点.x, 点.y); const 一回 = await 落ち着く(2, "1 回押した");
+    // 元の所へ戻し、同じ所を続けて 2 回。どちらも同じ所に着く
+    await 開き直す();
+    await 押す(点.x, 点.y); await 押す(点.x + 4, 点.y + 3);
+    const 二回 = await 落ち着く(2, "続けて 2 回押した");
+    must(二回 === 一回, `続けて 2 回押すと、1 回と違う所へ行く: ${一回} → ${二回}`);
+    // 離れた所は、ふつうに受ける
+    const b = await 空き(100, 80); must(b, "離れた所に、押せる所が無い（この検査が何も見ていない）");
+    await 押す(b.x, b.y); must(await 落ち着く(3, "離れた所を押した") !== 二回, "離れた所を押しても、動かない");
+    return `${一回}・1 回ずつ`;
+  },
+});
+
 // ---- マウスで引いた分だけ、地図が動く（hidetzu/konjaku#501） ----
 //   層が押しを受けると、ブラウザが絵のドラッグとして取り上げ、途中で止まる。上に空の層が在って、隠れていただけだった。
 for (const viewport of [SP, PC]) for (const 写真 of [false, true]) CASES.push({
