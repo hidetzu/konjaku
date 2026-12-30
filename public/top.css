@@ -740,6 +740,7 @@ body{
 /* 背の低い画面（横向き・字を大きくした端末）は、答えも一緒に送る。残すと、説明の見える所が無くなる。 */
 @media (max-width:699.98px) and (max-height:34.99rem){
   [data-tall="more"] .head,[data-tall="more"] .save{position:relative}
+  .save{align-self:start; padding-top:var(--gap-row)}   /* 答えが長くても、保存を見える所に置く */
   [data-tall="more"] .panel{max-height:none}
   [data-tall="more"] #bar:not(:focus-within){visibility:hidden}   /* 印と地図の見える所を残す */
   /* 印と「ここ」の札が入る高さ（--room）を、いつも残す。保存したあとの 1 行が出ているときは、答えの段を優先する。 */
