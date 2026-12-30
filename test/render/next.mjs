@@ -3937,9 +3937,11 @@ CASES.push({
     await L.keyboard.press("Escape");
     await L.locator("#listItems a").click();
     await L.waitForURL((u) => u.pathname === "/"); await waitAnswer(L);
+    // 送ったことは、画面の字とは別の道で、少し遅れて届く。字だけを待って数えると、1 本足りないことがある
+    for (const 終 = Date.now() + 15000; !L.数えた.some((e) => e.event_type === "map_opened") && Date.now() < 終;) await L.waitForTimeout(50);
     // 送ったのは、開いた 2 画面と、答えが出たこと。入口は、場所つきの URL を開いたときと同じ
     const 数え = L.数えた.map((e) => `${e.event_type}:${e.metadata?.page ?? ""}:${e.entry_point ?? ""}`);
-    must(数え.join(" ") === "page_load:saved: page_load:map: map_opened::link", `記録が違う: ${数え.join(" ")}`);
+    must(数え.join(" ") === "page_load:saved: page_load:map: map_opened::link", `記録が違う: ${数え.join(" ")}（答えの字「${await L.locator("#gloss").textContent()}」）`);
     must(!L.数えた.some((e) => e.referrer === "share"), "共有されたリンクから来た、と数えている");
     must(!/35\.6|139\.9|浦安/.test(JSON.stringify(L.数えた)), `場所を送っている: ${JSON.stringify(L.数えた)}`);
     return 数え.join(" ");
