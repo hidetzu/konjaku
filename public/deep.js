@@ -271,11 +271,12 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     groundSec.hidden = true;
     groundEl.innerHTML = ""; groundMore.replaceChildren();
     const W = KonjakuAnswer.GROUND;
-    // 404 を投げ分ける。ground.js が「無い」と「取れなかった」を分けるのに要る。
-    const 取る = (u) => fetch(u, { signal: AbortSignal.timeout(Konjaku.TIMEOUT_MS) }).then((r) => {
+    // 失敗は、番号と中身を付けて投げる。ground.js が「無い」と「取れなかった」を分けるのに要る。
+    const 取る = async (u) => {
+      const r = await fetch(u, { signal: AbortSignal.timeout(Konjaku.TIMEOUT_MS) });
       if (r.ok) return r.json();
-      const e = new Error(String(r.status)); e.status = r.status; throw e;
-    });
+      throw Object.assign(new Error(String(r.status)), { status: r.status, 中身: await r.json().catch(() => null) });
+    };
     const r = await KonjakuGround.nearby(lon, lat, 取る)
       .catch(() => ({ 地盤: { state: "unreachable" }, 見込み: { state: "unreachable" } }));
     // どちらも無いなら、節ごと出さない（海の上がこれ）。黙るのではなく、

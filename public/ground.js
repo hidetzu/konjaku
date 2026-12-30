@@ -21,8 +21,11 @@
 //   指した点は 20/20 で両方に入っていた。
 //
 // 「無い」と「取れなかった」を分ける（docs/adr/0056）:
-//   404          その範囲にデータが無い（海の上がこれ。陸のデータなので正しい）
+//   404 で、中身に NOT_FOUND の印  その範囲にデータが無い（海の上がこれ。陸のデータなので正しい）
+//   印の無い 404  取れなかった。口の住所が変わったか、途中の機械が返したもの
 //   それ以外の失敗 取れなかった
+//   200 なのに中身が無い  壊れた返事。取れなかったのと同じ
+//     データの無い所は、いつも印の付いた 404 で返る（2026-12-30 に見た。海の上 2 か所と国の外 1 か所、2 つの口とも）。
 (function (g) {
   "use strict";
 
@@ -47,17 +50,17 @@
     return Number.isFinite(n) ? n : null;
   };
 
-  // 1 つの口を叩く。404 は「無い」、それ以外の失敗は「取れなかった」。
+  // 1 つの口を叩く。印の付いた 404 だけが「無い」、それ以外の失敗は「取れなかった」。
   async function 引く(url, lon, lat, 取る) {
     let r;
     try {
       r = await 取る(`${url}?position=${lon},${lat}&epsg=4612`);
     } catch (e) {
-      // 404 を投げ分けてもらう。呼ぶ側が status を載せる。
-      return e && e.status === 404 ? { state: "absent" } : { state: "unreachable" };
+      // 投げ分けてもらう。呼ぶ側が status と、中身（JSON で読めたとき）を載せる。
+      return e?.status === 404 && e.中身?.error?.code === "NOT_FOUND" ? { state: "absent" } : { state: "unreachable" };
     }
     const f = r && Array.isArray(r.features) ? r.features[0] : null;
-    if (!f || !f.properties) return { state: "absent" };
+    if (!f || !f.properties) return { state: "unreachable" };
     return { state: "ok", p: f.properties };
   }
 
@@ -70,6 +73,9 @@
     const 地盤 = s.state === "ok"
       ? { state: "ok", 微地形: s.p.JNAME ?? null, 増幅率: 数(s.p.ARV), AVS30: 数(s.p.AVS) }
       : { state: s.state };
+
+    // 名も値も無ければ、出すものが無い。黙らずに、取れなかったと言う
+    if (地盤.state === "ok" && 地盤.微地形 === null && 地盤.増幅率 === null) 地盤.state = "unreachable";
 
     const 見込み = p.state === "ok"
       ? { state: "ok", 段: 段.map((x) => ({ key: x.key, 確率: 数(p.p[x.key]) }))

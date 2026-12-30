@@ -168,7 +168,7 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
   return `碑 ${r.ずれ.length} つ・いちばん大きいずれ ${Math.max(...r.ずれ).toFixed(1)}px`;
 }, { width: 320, height: 640 });
 
-for (const [名, 状態, 出る] of [["読めない", 503, false], ["読めた", 200, true]])
+for (const [名, 状態, 出る] of [["読めない", 503, false], ["読めない（住所が変わって 404 の）", 404, false], ["読めた", 200, true]])
   足す(`地盤と揺れを${名}とき、値の断りと出典は${出る ? "出す" : "出さない"}`, async (page) => {
     await page.waitForFunction(() => document.querySelectorAll("#ground .why__item").length > 0);
     const r = await page.evaluate(() => ({ 断り: document.getElementById("groundNote").checkVisibility(), 出典: document.getElementById("groundFrom").checkVisibility(),
