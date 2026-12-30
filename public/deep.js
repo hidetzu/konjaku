@@ -200,33 +200,21 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     nearSec.hidden = false;
   }
 
-  // 番号は、その場所に置く。選んだ場所に近いものだけ、外へずらして、元の場所と線で結ぶ。
-  //   境目は 10m ほどのこともある。その場所に置くと、選んだ場所の点か番号のどちらかが読めない。
+  // 番号と、ずらしたときに元の場所と結ぶ線。どちらへずらすかは near-map.js が決める。
   function 番号を置く(並び, ここ) {
     const { 幅, 高 } = 番号の地図;
     // 地図の px で測る。地図がいちばん狭い（約 296px）ときの大きさで見れば、広いときも重ならない
     const rem = parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize) * 幅 / 296;
-    const 離す = 1.5, 番号の幅 = 1.75 * rem;
-    const 所 = (p) => [p.左 / 100 * 幅, p.上 / 100 * 高], [hx, hy] = 所(ここ);
-    const 置く所 = 並び.map(所), 線 = [];
-    const 番 = 並び.map((x, i) => {
-      const [px, py] = 置く所[i], 遠さ = Math.hypot(px - hx, py - hy);
-      let a = 0, b = 0;
-      if (遠さ < 離す * rem) {
-        // 外向きか、その左右。ほかの番号からいちばん遠い向きにする（外向きだけだと、別の番号に乗ることがある）
-        const 先 = ([u, v]) => [px + u * 離す * rem, py + v * 離す * rem];
-        const 空き = (向き) => Math.min(番号の幅, ...置く所.filter((_, j) => j !== i)
-          .map(([qx, qy]) => Math.hypot(先(向き)[0] - qx, 先(向き)[1] - qy)));
-        const [u, v] = 遠さ ? [(px - hx) / 遠さ, (py - hy) / 遠さ] : [0, -1];
-        const 向き = [[u, v], [-v, u], [v, -u]].reduce((p, q) => (空き(q) > 空き(p) ? q : p));
-        置く所[i] = 先(向き);   // 次の番号は、ずらした先を避ける
-        [a, b] = 向き;
-        線.push(`<span class="near__lead" style="left:${x.左}%;top:${x.上}%;transform:rotate(${Math.atan2(b, a).toFixed(3)}rad)"></span>`);
-      }
-      const ずらす = (n) => `${(n * 離す).toFixed(3)}rem`;
-      return `<span class="near__no" style="--x:calc(${x.左}% + ${ずらす(a)});--y:calc(${x.上}% + ${ずらす(b)})">${i + 1}</span>`;
+    const gap = 1.5, toMapPx = (p) => [p.左 / 100 * 幅, p.上 / 100 * 高];
+    const directions = KonjakuNearMap.placeNumbers(並び.map(toMapPx), toMapPx(ここ), { gap, labelSize: 1.75, rem });
+    const offset = (n) => `${(n * gap).toFixed(3)}rem`;
+    const lines = 並び.map((x, i) => directions[i]
+      && `<span class="near__lead" style="left:${x.左}%;top:${x.上}%;transform:rotate(${Math.atan2(directions[i][1], directions[i][0]).toFixed(3)}rad)"></span>`);
+    const numbers = 並び.map((x, i) => {
+      const [u, v] = directions[i] ?? [0, 0];
+      return `<span class="near__no" style="--x:calc(${x.左}% + ${offset(u)});--y:calc(${x.上}% + ${offset(v)})">${i + 1}</span>`;
     });
-    return 線.join("") + 番.join("");
+    return lines.filter(Boolean).join("") + numbers.join("");
   }
 
   const まわりの行 = (x, 番) => {
@@ -243,26 +231,14 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     return li;
   };
 
-  // 近い順に、地図へ入るだけ入れる。選んだ場所は、必ず入れる。
-  //   入りきらないときは、真ん中をずらす（縮尺は変えない。字の大きさが場所ごとに変わるため）。
+  // どれを地図に入れるか、地図をどこに置くかは near-map.js が決める。
   function 地図に入れる(lon, lat, 並び) {
     const { z, 幅, 高, 余白 } = 番号の地図;
-    const 画素 = (lo, la) => { const t = Konjaku.tileOf(lo, la, z); return [t.x * 256 + t.px, t.y * 256 + t.py]; };
-    const ここ = 画素(lon, lat);
-    let 左 = ここ[0], 右 = ここ[0], 上 = ここ[1], 下 = ここ[1];
-    const 入る = [], 入らない = [];
-    for (const x of 並び) {
-      const p = Array.isArray(x.点) ? 画素(...x.点) : null;
-      const n = p && [Math.min(左, p[0]), Math.max(右, p[0]), Math.min(上, p[1]), Math.max(下, p[1])];
-      if (!n || n[1] - n[0] > 幅 - 余白 * 2 || n[3] - n[2] > 高 - 余白 * 2) { 入らない.push(x); continue; }
-      [左, 右, 上, 下] = n; 入る.push({ x, p });
-    }
-    // 選んだ場所を真ん中に置き、はみ出すぶんだけ寄せる
-    const 寄せる = (中, 小, 大, 長) => Math.min(Math.max(中 - 長 / 2, 大 + 余白 - 長), 小 - 余白);
-    const x0 = Math.round(寄せる(ここ[0], 左, 右, 幅)), y0 = Math.round(寄せる(ここ[1], 上, 下, 高));
-    const 位置 = ([x, y]) => ({ 左: (x - x0) / 幅 * 100, 上: (y - y0) / 高 * 100 });
-    return { 入る: 入る.map(({ x, p }) => ({ ...x, ...位置(p) })), 入らない,
-      枠: { z, x0, y0, 幅, 高, 点: 位置(ここ) } };
+    const fit = KonjakuNearMap.fitPlaces([lon, lat], 並び.map((x) => (Array.isArray(x.点) ? x.点 : null)),
+      { zoom: z, width: 幅, height: 高, margin: 余白 });
+    return { 入る: fit.inside.map(({ index, left, top }) => ({ ...並び[index], 左: left, 上: top })),
+      入らない: fit.outside.map((index) => 並び[index]),
+      枠: { z, x0: fit.x0, y0: fit.y0, 幅, 高, 点: { 左: fit.here.left, 上: fit.here.top } } };
   }
 
   // この一帯の地盤と揺れ（J-SHIS）。
