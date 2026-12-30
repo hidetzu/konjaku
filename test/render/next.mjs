@@ -3437,9 +3437,8 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
 });
 
 // ---- 壊れた控えに、どの画面からも書かない ----
-//   座標が 1 つも読めない控えも「0 件」ではない。一部だけ読めないときは、読めない行を残したまま足す。
-for (const [名, 壊れ] of [["途中で切れた字", '[{"lat":35.65'], ["一覧でない", '{"a":1}'], ["中身が無い", "null"], ["空の字", ""],
-  ["座標が 1 つも無い", '[{"name":"昔の場所"}]']]) CASES.push({
+//   書かないのは、控えの全体が読めないときだけ。一部の行だけ読めないときは、読めない行を残したまま書く（下の 3 件）。
+for (const [名, 壊れ] of [["途中で切れた字", '[{"lat":35.65'], ["一覧でない", '{"a":1}'], ["中身が無い", "null"], ["空の字", ""]]) CASES.push({
   name: `壊れた控えに、どの画面も書かず、「無い」と言わない（${名}）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => タブで見る(page, async ({ 開く, 地図, 生 }) => {
     const 字 = "この端末に保存した場所を、読めませんでした";
@@ -3482,6 +3481,44 @@ CASES.push({
     return "一覧は 1 件・端末には 2 行";
   }, { 控え: JSON.stringify([点にする("浦安"), { name: "座標の無い場所" }]) }),
 });
+// 読める行が 0 件になっても、書くのを止めない。止めると、最後の 1 件を外したあと、戻すことも足すこともできない。
+const 読めない行 = { name: "座標の無い場所" };
+for (const [名, 見る, 控え] of [
+  ["外す → 元に戻す → 別の場所を保存", async ({ 地図, 押す, 印を待つ, 生 }) => {
+    const A = await 地図("豊洲"), O = await 地図("豊洲"), 前 = await 生(A);
+    await 押す(A); await 言うはず(A, 外した字, "外した");
+    must(await 生(A) === JSON.stringify([読めない行]), `外したあとの控えが違う: ${await 生(A)}`);
+    await 印を待つ(O, false, "ほかのタブで外した");
+    await A.locator("#did button").click(); await 言うはず(A, { 字: "", 印: した字.印 }, "戻した");
+    must(await 生(A) === 前, `戻した控えが、外す前と違う: ${await 生(A)}`);
+    const B = await 地図("春日部"); await 押す(B); await 言うはず(B, した字, "別の場所を保存した");
+    return 点の並び(await 生(B), ["春日部", "豊洲"]);
+  }, [点にする("豊洲", { at: 2, meiji: "水面" }), 読めない行]],
+  ["外したまま、別の場所を保存", async ({ 地図, 押す, 開く, 生 }) => {
+    const A = await 地図("豊洲"); await 押す(A);
+    // 読める場所が 0 件のあいだ、一覧は「無い」と言わない
+    const L = await 開く("/saved");
+    must(await L.locator(".list__emptyH").textContent() === "この端末に保存した場所を、読めませんでした" && !await L.locator("#crossDev").isVisible(), "読めない行だけのときの、一覧の言い方が違う");
+    const B = await 地図("春日部"); await 押す(B); await 言うはず(B, した字, "別の場所を保存した");
+    await 行が(L, 1, "一覧にも並ぶ");
+    return 点の並び(await 生(B), ["春日部"]);
+  }, [点にする("豊洲"), 読めない行]],
+  ["読める場所が 0 件のまま、別の端末から受け取る", async ({ 開く, 生 }) => {
+    const T = await 開く("/take#" + "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url"));
+    await T.waitForURL(/\/saved/); await 行が(T, 1, "受け取った");
+    must(/1 件を足しました/.test(await T.locator("#listSaid").textContent()), "足したと言っていない");
+    return 点の並び(await 生(T), ["東雲"]);
+  }, [読めない行]],
+]) CASES.push({
+  name: `一部の行だけ読めない控えで、${名}（読めない行は残る）`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  check: (page) => タブで見る(page, 見る, { 控え: JSON.stringify(控え) }),
+});
+function 点の並び(字, 要る) {
+  const 行 = JSON.parse(字), 末 = 行.pop();
+  const 在る = 行.map((r) => Object.keys(点の名).find((n) => Math.hypot(r.lat - 点の名[n][0], r.lon - 点の名[n][1]) < 0.0004));
+  must(在る.join() === 要る.join() && JSON.stringify(末) === JSON.stringify(読めない行), `控えが違う: ${字}`);
+  return `${在る.join("・")} と、読めない 1 行`;
+}
 
 // ---- 「くわしく →」1 回で、同じ場所の読み物へ ----
 for (const [幅, 高] of [[320, 640], [390, 844], [1280, 800]]) CASES.push({
