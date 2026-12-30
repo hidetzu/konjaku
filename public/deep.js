@@ -592,8 +592,11 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   function 届きを見る(frame) {
     for (const img of frame.querySelectorAll("img[data-point]")) {
       const win = img.closest(".frame__win");
-      img.addEventListener("load", () => frame.classList.remove("frame--none"));
+      // 枠は使い回す。続けて選ばれたときに、前の絵の返事で、いまの絵の枠を書き替えない
+      const いまの絵か = () => frame.contains(img);
+      img.addEventListener("load", () => { if (いまの絵か()) frame.classList.remove("frame--none"); });
       img.addEventListener("error", () => {
+        if (!いまの絵か()) return;
         frame.classList.add("frame--unread");
         // いつの絵かは残す。絵が無いので、出典は外す
         for (const e of win.querySelectorAll("img, .frame__cite")) e.remove();

@@ -60,6 +60,37 @@ for (const width of [390, 320])
   return r.年;
 }, { setup: (page) => page.route(/\/xyz\/seamlessphoto\//, (r) => r.abort()) });
 
+// 年代を続けて押したとき、前の年代の返事が、いまの枠を書き替えない。枠は 1 つを使い回している。
+for (const width of [390, 1280]) for (const 返事 of ["失敗", "成功"]) {
+  const 待たせる = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  足す(`幅 ${width} で、前に選んだ年代の写真の${返事}が遅れて届いても、いまの写真の見え方が変わらない`, async (page) => {
+    await 出た(page); await page.waitForTimeout(500);
+    const 年 = (字) => page.locator(".photo__era", { hasText: 字 });
+    let 届いた = 0;
+    for (const e of ["requestfailed", "requestfinished"]) page.on(e, (q) => { if (/\/xyz\/gazo1\//.test(q.url())) 届いた++; });
+    await 年("1974–78").click(); await page.waitForTimeout(150);
+    await 年("1961–69").click(); await page.waitForTimeout(500);
+    const 見る = () => page.evaluate(() => { const f = document.getElementById("photoThen"), w = f.querySelector(".frame__win");
+      return { 年: f.querySelector(".frame__y").textContent, 枠: f.className, 絵: [...f.querySelectorAll("img")].filter((i) => i.naturalWidth).length,
+        点: getComputedStyle(w, "::after").content !== "none", 断り: !!f.querySelector(".frame__miss") }; });
+    const 前 = await 見る(), 先に = 届いた;
+    must(!先に, "前の年代の返事が、もう届いている（この検査が何も見ていない）");
+    await page.waitForTimeout(1800);
+    const 後 = await 見る();
+    must(届いた > 0, "前の年代の返事が届いていない（この検査が何も見ていない）");
+    must(JSON.stringify(前) === JSON.stringify(後), `遅れて届いた返事で、いまの枠が変わった: ${JSON.stringify(前)} → ${JSON.stringify(後)}`);
+    must(後.年 === "1961–69" && 後.点 && !後.断り && /frame--none/.test(後.枠) === (返事 === "成功"), `いまの枠が違う: ${JSON.stringify(後)}`);
+    return `${後.年}・点あり`;
+  }, { width, setup: async (page) => {
+    // 写真を読めるかは fetch で確かめ、絵は <img> で読む。絵だけを遅らせる
+    await page.route(/\/xyz\/gazo1\//, async (r) => { if (r.request().resourceType() !== "image") return r.fallback();
+      await 待たせる(1500); return (返事 === "失敗" ? r.abort() : r.fallback()).catch(() => {}); });
+    // 前の写真の「届いた」で、まだ届いていない写真を、届いたことにしない
+    if (返事 === "成功") await page.route(/\/xyz\/ort_old10\//, async (r) => { if (r.request().resourceType() !== "image") return r.fallback();
+      await 待たせる(6000); return r.abort().catch(() => {}); });
+  } });
+}
+
 足す("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await 出た(page);
   const r = await page.evaluate(async ({ lat, lon }) => {
