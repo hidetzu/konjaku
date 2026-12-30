@@ -90,6 +90,8 @@ for (const [名, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390,
     const r = document.getElementById("m").getBoundingClientRect(); return [r.left + x, r.top + y]; }, n);
   const [a, b] = [await 所(7), await 所(6)];
   await page.mouse.click((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);      // 点線の上
+  // 層が受けても、押しは地図まで伝わってしまう。いちばん上に在るのが地図そのものかを見る
+  must(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) === "m", "印の層が、地図の上で押しを受けている");
   must(await page.evaluate(() => T.地図) === 1 && !(await page.evaluate(() => T.押.length)), "点線が、地図への押しを取った");
   await page.mouse.click(...b);
   await page.waitForFunction(() => document.querySelector(".near-mark[aria-current]")?.innerText.startsWith("6"));
