@@ -584,7 +584,8 @@ const 明るさ = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
   await page.emulateMedia({ colorScheme: "dark" });
   await 待つ(page, (前) => String(copyOf(document.querySelector("[data-water]")).getImageData(40, 40, 1, 1).data) !== 前, "水が暗い色に替わる", 明[0].水の所[0]);
   合う(await 水(), "暗い画面で");
-  await page.locator('#modes [data-mode="land"]').click();
+  // 「成り立ち」は、道を灰色にする代わりに水を出す（next.mjs の「成り立ち」が見る）ので、何も重ねない「地図」で見る
+  await page.locator('#modes [data-mode="map"]').click();
   await 無い("高さの色を消しても");
   return `${明.length} 枚`;
 }, { setup: async (page) => { await addCopyOf(page); await 標高を返す(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => 返す(r, 地図({ 中身: タイル.川と橋 }))); } });
