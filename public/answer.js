@@ -111,6 +111,9 @@
   //   3/3 が「〜していません」で始まる見出しを「サイト全体が対応していない」と読んだ。
   //   だから、このあたりの話だと先に言い、何が在るか（おおまかな区分）で終える。
   const COARSE_NOTE = "このあたりは、まだおおまかな区分しかありません";
+  //   明治期の断りの後ろに並ぶときは、主語を替える。「このあたりは」が続くと、同じ話の繰り返しに読める。
+  const COARSE_NOTE_NEXT = "いまの地形は、まだおおまかな区分しかありません";
+  const 断りを並べる = (前, 広い区分) => !広い区分 ? 前 : 前 ? `${前}。${COARSE_NOTE_NEXT}` : COARSE_NOTE;
 
   // 並べた写真の下の断り。何が写っているかは、見る人が読む。
   const PHOTO_NOTE = "何が写っているかは、こちらでは調べていません。";
@@ -154,14 +157,12 @@
     const 成り立ち = !gloss ? ""
       : 区分名を添える ? `${SOURCE.terrain}は ${terrain}（${gloss}）`
       : `${SOURCE.terrain}は、${gloss}`;
-    // 広い区分で答えたことは、どの筋でも同じ字で言う（字はここ 1 か所）。
-    const 粗さ = 広い区分 ? COARSE_NOTE : "";
     // ⚠ **代表回答に使えるのは「面の分類」だけ**（2026-10-03。`docs/adr/0109`）。
     //   ⚠ **線型（堤防）は、⚠ 土地が何だったかの答えではない**（⚠ 公式の凡例で「線型データ」）。
     //   ⚠ **読み取れなかったとき（unmatched）も、⚠ ここには来ない。**
     //   ⚠ **`kind` は land.js が決める。**⚠ **ここで生の返りを解釈しない。**
     if (meiji && meiji.kind === "area" && meiji.value)
-      return { label: SOURCE.meiji, head: `ここは ${meiji.value} でした`, sub: 成り立ち, 断り: 粗さ,
+      return { label: SOURCE.meiji, head: `ここは ${meiji.value} でした`, sub: 成り立ち, 断り: 断りを並べる("", 広い区分),
                出した: 区分名を添える && 成り立ち ? [meiji.value, terrain] : [meiji.value] };
     // 地形分類そのものが昔を名指す。出典は 2 行目と同じなので、ラベルはそちらに任せない。
     //   見出しが地形分類の字そのものなので、ラベルもそう名乗る。
@@ -178,7 +179,7 @@
       ? meijiDrawn(meiji.value, SOURCE.meiji) : meijiNone(meiji && meiji.reason, SOURCE.meiji);
     if (PAST_IN_TERRAIN.includes(terrain))
       return { label: SOURCE.terrain, head: `ここは、${gloss}`, sub: "",
-               断り: [明治期のこと, 粗さ].filter(Boolean).join("。"), 出した: [] };
+               断り: 断りを並べる(明治期のこと, 広い区分), 出した: [] };
 
     // 3 どちらも無い。
     //   2026-09-06 に、ここだけ順番を入れ替えた（Owner 判断。hidetzu/konjaku#495）。
@@ -191,10 +192,10 @@
     if (gloss)
       return { label: SOURCE.terrain,
                head: 区分名を添える ? `ここは ${terrain}（${gloss}）` : `ここは、${gloss}`,
-               sub: "", 断り: [明治期のこと, 粗さ].filter(Boolean).join("。"),
+               sub: "", 断り: 断りを並べる(明治期のこと, 広い区分),
                出した: 区分名を添える ? [terrain] : [] };
     // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
-    return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", sub: "", 断り: 粗さ,
+    return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", sub: "", 断り: 断りを並べる("", 広い区分),
              出した: [] };
   };
 
@@ -404,6 +405,6 @@
   //   ⚠ **所要時間は出さない**（実測していない。⚠ 歩く速さも道のりも知らない）。
   const 距離の字 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
 
-  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, 一帯の線, 一帯の断り, COARSE_NOTE, PHOTO_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, 距離の字, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, WHY_READ, savedPast, SAVE, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

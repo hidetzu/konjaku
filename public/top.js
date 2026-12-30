@@ -695,7 +695,7 @@
     const { state, eras: 残る, unread: 読めず } = 見かた.photo;
     if (state === KonjakuModes.UNREACHABLE) {
       photoRow.hidden = false;
-      photoEl.innerHTML = `<span class="none">いま読み込めませんでした。残っているかどうかは分かっていません</span>`;
+      photoEl.innerHTML = `<span class="none">うまく読み込めませんでした。残っているかどうかは分かっていません</span>`;
       return;
     }
     if (!残る.length) {
@@ -710,7 +710,7 @@
     erasLabel.hidden = false;
     // 読めなかった年代は、チップに出ない。黙ると「残っていない」と読まれるので、数を言う（掟 §1）。
     //   全部読めたときは、行ごと出さない。
-    erasMiss.textContent = 読めず ? `ほかの ${読めず} 年代は、いま読み込めませんでした` : "";
+    erasMiss.textContent = 読めず ? `ほかの ${読めず} 年代は、うまく読み込めませんでした` : "";
     erasMiss.hidden = !読めず;
     // 既定は地図。押されるまで写真は出さない。
     //   古い順。verify.js が時系列に並べ替えて返している。
@@ -815,7 +815,7 @@
       areaRow.hidden = false;
       areaNote.textContent = "";
       areaEl.innerHTML =
-        `<span class="none">いま読み込めませんでした。`
+        `<span class="none">うまく読み込めませんでした。`
         + `この周辺の記録が在るかどうかは分かっていません</span>`;
       areaCite.innerHTML = "";
       return;

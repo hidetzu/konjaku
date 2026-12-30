@@ -231,7 +231,7 @@
     const km = (m) => (m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`);
     if (r.state === "unreachable") {
       // 取れなかった。黙ると、碑が無い場所と見分けられない
-      monLead.textContent = "いま読み込めませんでした。この近くに碑が在るかどうかは分かっていません";
+      monLead.textContent = "うまく読み込めませんでした。この近くに碑が在るかどうかは分かっていません";
       return;
     }
     if (!r.items.length) {
@@ -374,7 +374,7 @@
     const p = document.createElement("p");
     p.className = "elev";
     if (!e || e.state === Konjaku.STATE.UNREACHABLE) {
-      p.innerHTML = `<span class="why__none">標高は、いま読み込めませんでした</span>`;
+      p.innerHTML = `<span class="why__none">標高は、うまく読み込めませんでした</span>`;
     } else if (!e.ok || !Number.isFinite(e.value)) {
       p.innerHTML = `<span class="why__none">この場所の標高は、記録されていません</span>`;
     } else {
@@ -408,7 +408,7 @@
     const リンク = (u, 名) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(名)}</a>`;
 
     // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
-    const 読めなかった = `いま${esc(KonjakuWords.UNREAD)}`;
+    const 読めなかった = `うまく${esc(KonjakuWords.UNREAD)}`;
 
     const ev = t.evidence ?? {};
     if (ev.tile) 足す("いまの地形分類", `${リンク(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
@@ -436,8 +436,8 @@
       const 確かめた = f.eras.length - 読めず.length;
       足す("空中写真", 確かめた
         ? `${残る.length} 年代が残っていました（${確かめた} 年代を確かめました）`
-          + (読めず.length ? `<br>ほかの ${読めず.length} 年代は、いま読み込めませんでした` : "")
-        : "いま読み込めませんでした。残っているかどうかは分かっていません");
+          + (読めず.length ? `<br>ほかの ${読めず.length} 年代は、うまく読み込めませんでした` : "")
+        : "うまく読み込めませんでした。残っているかどうかは分かっていません");
     }
     if (!行.length) return;
     readSec.hidden = false;
@@ -528,7 +528,7 @@
       // 読めなかった。黙ると、その地域の資料が無い場所と見分けられない（掟 §1）
       nearSec.hidden = false;
       nearLead.textContent =
-        "いま読み込めませんでした。この周辺の記録が在るかどうかは分かっていません";
+        "うまく読み込めませんでした。この周辺の記録が在るかどうかは分かっていません";
       yearsEl.innerHTML = ""; nearNote.textContent = ""; nearFrom.textContent = "";
       return;
     }
@@ -611,9 +611,9 @@
     const 読めず = eras.filter((e) => e.state === Konjaku.STATE.UNREACHABLE).length;
     const 明治期が無い = 明治期の理由 === "absent" || 明治期の理由 === "unreachable";
     if (残る) return `${明治期が無い ? "" : "明治期から今まで、"}${残る} 年代の空中写真が残っています`
-      + (読めず ? `。ほかの ${読めず} 年代は、いま読み込めませんでした。残っているかどうかは分かっていません` : "");
+      + (読めず ? `。ほかの ${読めず} 年代は、うまく読み込めませんでした。残っているかどうかは分かっていません` : "");
     return !eras.length || 読めず
-      ? "空中写真を、いま読み込めませんでした。残っているかどうかは分かっていません"
+      ? "空中写真を、うまく読み込めませんでした。残っているかどうかは分かっていません"
       : "この場所の空中写真は、残っていません";
   }
 

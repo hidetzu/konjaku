@@ -527,8 +527,12 @@ else {
           const 聞く = (meiji) => A.lines({ terrain: 地形, meiji, 広い区分 });
           const { 断り, ...答え } = 聞く({ kind: "structure", value: "堤防" });
           const { 断り: _, ...区分なし } = 聞く({ kind: "none", reason: "noClass" });
-          if (断り !== (広い区分 ? `${描}。${A.COARSE_NOTE}` : 描)) fails.push(`${地形}: 堤防の断りが違う:「${断り}」`);
+          if (断り !== (広い区分 ? `${描}。${A.COARSE_NOTE_NEXT}` : 描)) fails.push(`${地形}: 堤防の断りが違う:「${断り}」`);
           if (JSON.stringify(答え) !== JSON.stringify(区分なし)) fails.push(`${地形}: 堤防で、答えまで変わった: ${JSON.stringify(答え)}`);
+          for (const reason of ["absent", "noClass", "unreachable", "unmatched"]) {
+            const 前 = A.meijiNone(reason, A.SOURCE.meiji), 出た = 聞く({ kind: "none", reason }).断り;
+            if (出た !== (広い区分 ? `${前}。${A.COARSE_NOTE_NEXT}` : 前)) fails.push(`${地形}・${reason}: 断りの並びが違う:「${出た}」`);
+          }
           if (聞く({ kind: "area", value: "田" }).断り !== (広い区分 ? A.COARSE_NOTE : "")) fails.push(`${地形}: 区分のある所に、余計な断りが出ている`);
         }
       }
@@ -643,7 +647,7 @@ else {
 
       // ⚠ **⑤ `top.js` が字を書いていないこと。**⚠ **3 状態すべてを `answer.js` から引く。**
       const TOP = readFileSync(join(NEXT, "top.js"), "utf8");
-      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE])
+      for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE, A.COARSE_NOTE_NEXT])
         if (TOP.includes(字)) fails.push(`top.js が answer.js の字を書き写している: ${字}`);
       // ⚠ **断りを画面へ出しているか**（⚠ 返しても描かなければ、⚠ 限界が消える）
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(TOP))
@@ -670,7 +674,7 @@ else {
       // ⚠ **「言えないとき」の字を、⚠ 自前で持たない。**
       //   ⚠ **2026-08-31 に踏んだ**: ⚠ **トップだけ言い直したら、⚠ deep.js が古い字のまま残った。**
       for (const 字 of [...Object.values(A.MEIJI_NONE), ...Object.values(A.MEIJI_DRAWN),
-                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE, A.PHOTO_NOTE])
+                        ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE, A.COARSE_NOTE_NEXT, A.PHOTO_NOTE])
         if (DEEP.includes(字)) fails.push(`deep.js が answer.js の字を書き写している: ${字}`);
       if (!/glossNoteEl\.textContent\s*=\s*断り/.test(DEEP))
         fails.push("deep.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
