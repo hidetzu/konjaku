@@ -45,9 +45,9 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   //   （実測 2026-08-30: 直接ひらいても 2 になる）。
   // 戻る道。同じ形を保存の一覧も持つので、back.js の 1 か所に出した（2026-09-01）。
   const 地図へ = (() => {
-    if (arg.state !== "ok") return "./";
-    const q = KonjakuPlaceArg.placeQuery({ lat: arg.lat, lon: arg.lon });
-    return "./" + (q ? q.replace(/^\?q=&/, "?") : "");
+    let 覚え = null;
+    try { 覚え = sessionStorage.getItem(KonjakuPlaceArg.MEMORY); } catch { /* 使えない端末では、場所つきで戻す */ }
+    return KonjakuPlaceArg.mapUrl(arg, 覚え);
   })();
   戻る道?.(backEl, 地図へ);
 
@@ -752,7 +752,10 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   if (!root) return;
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
   KonjakuDeep(root, arg, {
-    戻る道: (el, 行き先) => KonjakuBack.wire(el, 行き先, "この場所を地図で見る"),
+    戻る道: (el, 行き先) => {
+      KonjakuBack.wire(el, 行き先, "この場所を地図で見る");
+      document.getElementById("phoneBack").href = 行き先;   // 狭い幅の「← 地図」（上の帯）
+    },
     境目を数える: (判定) => globalThis.Konjaku計測?.起こす("border_judged", { 境目: 判定 }),
   });
   // ---- 計測 ----
