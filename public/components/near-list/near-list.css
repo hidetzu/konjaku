@@ -14,10 +14,10 @@
 }
 button.near-list__row{border-color:var(--line-strong); cursor:pointer}
 /* 選んでいる行は、色ではなく枠の太さと下線で見分ける。太くなった分を余白から引き、字を動かさない。 */
-.near-list__row[aria-pressed="true"]{
+.near-list__row:is([aria-pressed="true"],[aria-current]){
   border-width:3px; border-color:var(--action); padding:calc(var(--pad-sm) - 2px);
 }
-.near-list__row[aria-pressed="true"] .near-list__name{text-decoration:underline}
+.near-list__row:is([aria-pressed="true"],[aria-current]) .near-list__name{text-decoration:underline}
 .near-list button:focus-visible{outline:3px solid var(--action); outline-offset:2px}
 
 /* 碑はひし形、境目は輪。地図の印と同じ形。 */

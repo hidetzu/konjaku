@@ -6274,7 +6274,9 @@ for (const [名, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TOY
 
 // ⚠ **「ここ」の印の下に、⚠ 地図のどこが在るか。**⚠ **敷いてあるタイルの位置から読む**
 //   （⚠ 製品の変数を覗かない。⚠ 目に見えているものと、⚠ 渡す座標を突き合わせる）。
-const 印の下 = (page) => page.evaluate(() => {
+// 押した所へすべっているあいだは、着くまで待つ
+const 着いた = (page) => 待つ(page, () => !document.querySelector("#map[data-sliding]"), "すべり終わり");
+const 印の下 = async (page) => { await 着いた(page); return page.evaluate(() => {
   // ベクトルの 1 枚は 512px、画像の 1 枚は 256px
   const img = document.querySelector('[data-layer="base"] :is([data-tile], img)'), T = img.dataset.tile ? 512 : 256;
   const [z, x, y] = (img.dataset.tile ?? img.src.match(/\d+\/\d+\/\d+(?=\.png)/)[0]).split("/").map(Number);
@@ -6283,7 +6285,7 @@ const 印の下 = (page) => page.evaluate(() => {
   const 全 = 2 ** z * T;
   return { px, py, lon: px / 全 * 360 - 180,
     lat: 180 / Math.PI * Math.atan(Math.sinh(Math.PI - 2 * Math.PI * py / 全)) };
-});
+}); };
 // ⚠ **答えの場所。**⚠ **深掘りの行き先に入っている座標**（⚠ 保存と「この場所を共有」も同じものを使う）。
 const 答えの場所 = (page) => page.evaluate(() => {
   const [lat, lon] = new URL(document.getElementById("deepLink").href).searchParams.get("ll").split(",").map(Number);
@@ -6773,7 +6775,14 @@ CASES.push({
 
       await page.click("#here"); await 確かめる("取り直した", "here", "here"); await 失敗の断り("here");
       await page.reload(); await 確かめる("もう一度読み直した", "kept", "here");
-      await page.mouse.click(100, 200); await 確かめる("地図で選んだ", "map", "map");
+      // 印の無い地面を選んで押す。説明が上がっていると、境目の輪があとから届いて、選んだ所に掛かりうる。下ろせば、輪は出ない
+      await page.click("#tall"); await 待つ(page, () => document.getElementById("app").dataset.tall === "hint" && !document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "輪の無い地図");
+      const ground = await page.evaluate(() => { const marks = [...document.querySelectorAll(".me, .me-label, .near-dot, .near-mark")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+        for (let y = 120; y < innerHeight; y += 20) for (let x = 40; x < innerWidth; x += 20)
+          if (document.elementFromPoint(x, y)?.closest("#map") && marks.every((r) => x < r.left - 44 || x > r.right + 44 || y < r.top - 44 || y > r.bottom + 44)) return { x, y };
+        return null; });
+      must(ground, "地図に、印の無い地面が無い");
+      await page.mouse.click(ground.x, ground.y); await 確かめる("地図で選んだ", "map", "map");
       await page.reload(); await 確かめる("地図で選んで読み直した", "map", "map");
       // ⚠ **字を替えても、⚠ 計測の入口は `here` のまま**
       //   ⚠ **そろったあとに、⚠ 余計な 1 本が来ないことを見る**（⚠ 届くのを待つ時間ではない）
@@ -7906,6 +7915,28 @@ for (const [名, viewport] of [
       must(途中.あふれ === 0, `印で画面が横にあふれた（${途中.あふれ}px）`);
 
       return `写真で消える ／ 戻ると 1 個 ／ 追従 ${(途中.x - 戻り.x).toFixed(1)}px（期待 60）`;
+    },
+  });
+
+  for (const [名, viewport] of [["狭い幅", SP], ["広い幅", PC]]) CASES.push({
+    name: `境目の輪を押すと、「ここ」は動かず、板の境目の 1 行が選ばれて見える（${名}）`,
+    path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
+    async setup(page) { await 面を返す3(page, 139.7523 + 0.001); },
+    async check(page) {
+      await waitAnswer(page); if (viewport !== PC) await ひらく(page);
+      await 待つ(page, () => document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "境目の輪");
+      const 元 = await 印の下(page);
+      // 1 行を板の外へ送り出しておく。輪の絵の外（12px 離れた所）で、押しが地図に届く所を選ぶ（横は、出典の札が掛かることがある）
+      const 点 = await page.evaluate(() => { const c = document.getElementById("card"); c.scrollTop = c.scrollHeight;
+        const r = document.querySelector(".edge-mark .near-dot").getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+        return [[12, 0], [0, -12], [0, 12], [-12, 0]].map(([dx, dy]) => ({ x: x + dx, y: y + dy })).find((q) => document.elementFromPoint(q.x, q.y)?.closest("#map")) ?? null; });
+      must(点, "輪の押せる広さの中に、押しが地図に届く所が無い");
+      await page.mouse.click(点.x, 点.y);
+      const r = await page.evaluate(() => { const e = document.getElementById("edge"), q = e.getBoundingClientRect(), c = document.getElementById("card").getBoundingClientRect();
+        return { 選: e.getAttribute("aria-current"), 線: getComputedStyle(document.getElementById("edgeText")).textDecorationLine, 中: q.top >= c.top - 1 && q.bottom <= c.bottom + 1 }; });
+      must(r.選 === "true" && r.線 === "underline" && r.中, `境目の 1 行を見せていない: ${JSON.stringify(r)}`);
+      must(同じ所(元, await 印の下(page)), "境目の輪を押したら、「ここ」が動いた");
+      return page.locator("#edgeText").textContent();
     },
   });
 
@@ -9335,6 +9366,52 @@ for (const viewport of [SP, PC]) for (const 指 of viewport === SP ? [true, fals
     const b = await 空き(100, 80); must(b, "離れた所に、押せる所が無い（この検査が何も見ていない）");
     await 押す(b.x, b.y); must(await 落ち着く(3, "離れた所を押した") !== 二回, "離れた所を押しても、動かない");
     return `${一回}・1 回ずつ`;
+  },
+});
+
+// ---- 押した所へ、すべって着く ----
+//   すべる速さは test/unit/tap.test.mjs。ここは時計を止めて、途中と着いた所を見る（本物の 0.2 秒は、器の速さで揺れる）
+const 時計を持つ = (page) => page.addInitScript(() => {
+  const 本物 = performance.now.bind(performance), 待ち = new Map(); let 番 = 0, 止 = null;
+  window.時計 = { 止める() { 止 = 本物(); }, 進める(ms) { 止 += ms; const f = [...待ち.values()]; 待ち.clear(); f.forEach((g) => g(止)); },
+    動かす() { 止 = null; for (const g of 待ち.values()) raf(g); 待ち.clear(); } };   // 出るのを待つ道具も同じ時計で動くので、待つ前に戻す
+  performance.now = () => 止 ?? 本物();
+  const raf = requestAnimationFrame.bind(window), caf = cancelAnimationFrame.bind(window);
+  window.requestAnimationFrame = (g) => (止 === null ? raf(g) : (待ち.set(--番, g), 番));
+  window.cancelAnimationFrame = (n) => { if (!待ち.delete(n)) caf(n); };
+});
+for (const 減らす of [false, true]) CASES.push({
+  name: `地面を押すと、${減らす ? "「動きを減らす」設定ではすぐ移る" : "すべって着き、途中で触ると止まって指に従う"}。調べるのは着いた所の 1 回だけ`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
+  async setup(page) { await 時計を持つ(page); await page.emulateMedia({ reducedMotion: 減らす ? "reduce" : "no-preference" }); page.調べた = 0;
+    page.on("request", (q) => { if (/\/api\/events$/.test(q.url()) && JSON.parse(q.postData() ?? "{}").event_type === "map_opened") page.調べた++; }); },
+  async check(page) {
+    await waitAnswer(page);
+    // 地図の絵 1 枚の動きで、地面がどれだけ動いたかを測る
+    const 印をつける = () => page.evaluate(() => { const m = document.querySelector(".me").getBoundingClientRect();
+      window.絵 = [...document.querySelectorAll('[data-layer="base"] :is([data-tile], img)')].map((e) => ({ e, r: e.getBoundingClientRect() })).sort((a, b) => Math.hypot(a.r.x + a.r.width / 2 - m.x, a.r.y + a.r.height / 2 - m.y) - Math.hypot(b.r.x + b.r.width / 2 - m.x, b.r.y + b.r.height / 2 - m.y))[0]; });
+    const 動いた = () => page.evaluate(() => { const r = 絵.e.getBoundingClientRect(); return 絵.e.isConnected ? [r.x - 絵.r.x, r.y - 絵.r.y].map(Math.round) : null; });
+    const 止める = () => page.evaluate(() => 時計.止める()), 動かす = () => page.evaluate(() => 時計.動かす());
+    const 進める = (ms) => page.evaluate((ms) => 時計.進める(ms), ms), 近い = (a, b) => a && Math.hypot(a[0] - b[0], a[1] - b[1]) <= 2;
+    const p = await page.evaluate(() => { const r = document.querySelector(".me").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const 数 = async (n, 何) => { for (const 終 = Date.now() + 10000; page.調べた < n && Date.now() < 終;) await page.waitForTimeout(50); must(page.調べた === n, `${何}: ${page.調べた} 回調べた（${n} 回のはず）`); };
+    await 数(1, "開いた"); await 印をつける(); await 止める();
+    await page.mouse.click(p.x - 100, p.y + 60);
+    if (減らす) { const d = await 動いた(); must(近い(d, [100, -60]), `すぐ移っていない: ${d}`); await 数(2, "押した"); return "すぐ移る"; }
+    must(近い(await 動いた(), [0, 0]), `押したとたんに移った: ${await 動いた()}`);
+    await 進める(60); const 途中 = await 動いた();
+    must(途中 && 途中[0] > 10 && 途中[0] < 90, `途中の所に居ない: ${途中}`);
+    // 途中で触ると止まり、引いた分だけ動く
+    await page.mouse.move(p.x + 150, p.y + 100); await page.mouse.down(); await 進める(60);
+    must(近い(await 動いた(), 途中), `触っても止まらない: ${途中} → ${await 動いた()}`);
+    await page.mouse.move(p.x + 180, p.y + 100, { steps: 3 }); await page.mouse.up(); await 進める(300);
+    must(近い(await 動いた(), [途中[0] + 30, 途中[1]]), `指に従っていない: ${途中} から 30px 引いて ${await 動いた()}`);
+    await 動かす(); await 答えが追いつく(page); await 数(2, "途中で引いた");
+    // 途中で触らなければ、押した所に着く
+    await 印をつける(); await 止める(); await page.mouse.click(p.x - 100, p.y + 60); await 進める(60); await 進める(200);
+    must(近い(await 動いた(), [100, -60]), `押した所に着いていない: ${await 動いた()}`);
+    await 動かす(); await 答えが追いつく(page); await 数(3, "押して着いた");
+    return `途中 ${途中}`;
   },
 });
 

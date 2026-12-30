@@ -5,9 +5,10 @@
 //
 // 「地図」と広い幅で出す、土地の境目の輪もこれで描く（目印を 0 個で渡す）。
 //
-// 散歩道の番号と点線、災害の碑（ひし形）、土地の境目（輪）。押せるのは番号だけ。
+// 散歩道の番号と点線、災害の碑（ひし形）、土地の境目（輪）。
+//   押しを受けるのは番号だけ。碑と輪は 印たち() で場所を返し、何を押したかは使う側が見分ける。
 //   浮くもの（検索欄や出典の四角。無くてもよい）を渡すと、ずらす印を、その裏へは置かない。
-//   onSelect には、押した目印（番号・名前・場所）をそのまま渡す。選んだ番号は覚えない。
+//   onSelect には、押した目印（番号・名前・場所）をそのままと、押した点 { x, y } を渡す（キーボードで押したら、点は null）。選んだ番号は覚えない。
 //   label は、番号の並びの読み上げの名前。
 (function (g) {
   "use strict";
@@ -53,7 +54,16 @@
     // 番号順の一覧。並びが、そのままキーボードと読み上げの順になる
     const 並び = 作る("ol", "near-marks__list", 層);
     並び.setAttribute("aria-label", label);
-    let 口 = [], 目印 = [];
+    let 口 = [], 目印 = [], 残した = [];
+
+    // いま見えている印。{ 種類: "stop" | "monument" | "border", id, x, y, 目印? }。x・y は root の左上から
+    const 印たち = () => (層.hidden ? [] : [
+      ...目印.filter((_, i) => !口[i].hidden).map((m) => ({ 種類: "stop", id: m.n, x: m.x, y: m.y, 目印: m })),
+      ...残した.map(({ id, 種類, x, y }) => ({ 種類, id, x, y }))]);
+    const 番号を押した = (i, e) => {
+      const r = root.getBoundingClientRect();
+      onSelect(目印[i], e.detail ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);   // detail 0 は、キーボードの押し
+    };
 
     const 番号を置く = (選択, w, h) => {
       if (口.length !== 目印.length) {
@@ -63,7 +73,7 @@
           b.type = "button";
           作る("span", "near-mark__n", b);
           作る("span", "near-mark__name", b);
-          b.addEventListener("click", () => onSelect(目印[i]));
+          b.addEventListener("click", (e) => 番号を押した(i, e));
           return b;
         });
       }
@@ -121,6 +131,7 @@
         塞.push(四角(...所, 小半));
         return [{ ...s, x: 所[0], y: 所[1], 元: [s.x, s.y] }];
       });
+      残した = 残す;
       const 丸 = 避ける.find((k) => k.丸);
       引き出し.setAttribute("d", 残す.filter((s) => s.x !== s.元[0] || s.y !== s.元[1])
         .map((s) => `M${丸 ? 線の始まり(s.元, [s.x, s.y], 丸) : s.元} L${s.x},${s.y}`).join(" "));
@@ -144,6 +155,6 @@
       番号を置く(s.選択, w, h);
       return 重なりを除く(s.選択, s.近く, s.避ける, s.浮くもの ?? [], s.ここ, w, h);
     };
-    return { update };
+    return { update, 印たち };
   };
 })(window);
