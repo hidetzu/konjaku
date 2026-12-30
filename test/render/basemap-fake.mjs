@@ -20,6 +20,8 @@ const 層 = (名, 種, 形, 属性 = {}) => {
 };
 const 全面 = [9, zig(0), zig(0), 26, zig(E), zig(0), zig(0), zig(E), zig(-E), zig(0), 15];
 const 真ん中 = [9, zig(E / 2), zig(E / 2)];
+// 1 枚（512px）の左上から (x, y) px の所に、町の名だけを置く
+export const 字だけ = (x, y) => 層("Anno", 1, [9, zig(Math.round(x / 512 * E)), zig(Math.round(y / 512 * E))], { vt_code: 210, vt_text: 町 });
 
 export const 町 = "偽物町";
 export const タイル = {

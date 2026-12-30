@@ -22,6 +22,7 @@ body{
    ⚠ 付けるのは地図だけ。カードの中の縦の送りを止めない。
    字の選択も止める。マウスで引くと、地図の上の物が選ばれて青くなる。 */
 #map{
+  isolation:isolate;   /* 印の重なりの順を、地図の中だけで決める */
   position:absolute;inset:0;background:var(--bg);
   touch-action:pinch-zoom; -webkit-user-select:none; user-select:none;
 }
@@ -455,6 +456,8 @@ body{
 /* ---- 現在地の印 ----
    利用者役 3 名のうち 2 名が「自分がどこにいるか 5 秒で分からなかった」と答えた。
    地図の記号に紛れないよう、白い縁を回して、周りを暗く落とす。 */
+/* 印は、地図に塗る色や地名の字より上に出す。 */
+.me,.me-label,.edge-mark{z-index:1}
 .me{
   width:1.125rem;height:1.125rem;border-radius:50%;
   background:var(--action);

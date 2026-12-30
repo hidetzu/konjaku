@@ -4,7 +4,7 @@
 // 戻る道があると、下地が壊れていても画面は出る。だから「ベクトルで描けたこと」を、画素で直接見る。
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
-import { 地図, 返す, タイル } from "./basemap-fake.mjs";
+import { 地図, 返す, タイル, 字だけ } from "./basemap-fake.mjs";
 
 const SP = { width: 375, height: 667 };
 const PATH = "/?ll=35.6553,139.7967";
@@ -199,6 +199,28 @@ export const CASES = [
     must(n > 100, `字の層に、字が描かれていない（色の付いた画素 ${n}）`);
     return `字の層に ${n} 画素`;
   }),
+
+  // PATH の場所は、縮尺 16 の世界を 512px に区切ったマスの (310.4, 114.5) px。札は、印の 24px 上
+  ...[["印", ".me", 114.5], ["札", ".me-label", 90.5]].map(([名, sel, y]) =>
+    件(`下地: 「ここ」の${名}に、地名の字を重ねない`, (page) => page.route(ベクトル, (r) => 返す(r, 地図({ 中身: 字だけ(310.4, y) }))),
+    async (page) => {
+      await 描けた(page);
+      await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
+      await page.addStyleTag({ content: "#map > .layer:not([data-layer=\"base-text\"]),[data-layer=\"paint\"],#bottom,#bar{visibility:hidden!important}" });
+      await page.waitForTimeout(600);
+      const 箱 = await page.evaluate((s) => {
+        const b = document.querySelector(s).getBoundingClientRect(), c = document.querySelector('[data-layer="base-text"] canvas');
+        const k = c.width / c.clientWidth, d = c.getContext("2d").getImageData(b.x * k, (b.y - c.getBoundingClientRect().y) * k, b.width * k, b.height * k).data;
+        let 字 = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) 字++;
+        return { 字, x: b.x + b.width / 2 - 6, y: b.y + b.height / 2 - 5, width: 12, height: 10 };
+      }, sel);
+      must(箱.字 > 50, `${名}の所に、地名の字が来ていない（この検査は何も見ていない）`);
+      const { 字: _, ...clip } = 箱;
+      const 在る = await page.screenshot({ clip });
+      await page.addStyleTag({ content: "[data-layer=\"base-text\"]{visibility:hidden!important}" });
+      must(在る.equals(await page.screenshot({ clip })), `地名の字が、「ここ」の${名}の上に描かれている`);
+      return "字は下に入る";
+    })),
 
   件("下地: 昔の写真を出しているあいだ、いまの地名を重ねない", (page) => page.route(ベクトル, (r) => 返す(r, 地図())),
   async (page) => {
