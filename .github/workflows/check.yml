@@ -200,6 +200,11 @@ jobs:
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    # GitHub に、入れた PR と、その検査の実行を聞く（読むだけ）。scripts/render-skip.mjs が使う
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
     # ⚠ **ここはブラウザを立てない。**⚠ 差分を読んで決めるだけ。
     timeout-minutes: 5
     outputs:
@@ -211,6 +216,17 @@ jobs:
           # ⚠ 下の「画面に届きうるか」が、比べる相手（base）を要る
           fetch-depth: 0
           persist-credentials: false
+
+      # main に入った木が、PR で全件を検査ずみの木と同じなら、もう一度は流さない。
+      #   決めるのは scripts/render-skip.mjs の 1 か所。1 つでも確かめられなければ、下で全部回す。
+      - name: 同じ木を、PR で検査ずみか
+        id: skip
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/render-skip.mjs
 
       # ⚠ **この変更が画面に届きうるときだけ、実描画を回す。**
       #   実測（2026-08-18・成功した 11 回）: 実描画は 5分54秒 〜 6分46秒。
@@ -233,11 +249,18 @@ jobs:
       - name: この変更が画面に届きうるか
         id: scope
         env:
+          TESTED: ${{ steps.skip.outcome == 'success' && steps.skip.outputs.tested || 'no' }}
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.ref }}
           BEFORE: ${{ github.event.before }}
         run: |
           set -u
+          if [ "$EVENT" = "push" ] && [ "$TESTED" = "yes" ]; then
+            echo "PR で全件を検査ずみの木なので、実描画を回さない（根拠は上の段）。門番がもう一度確かめる"
+            echo "run=no" >> "$GITHUB_OUTPUT"
+            echo "matrix=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           files=""
           if [ "$EVENT" = "pull_request" ]; then
             files=$(git diff --name-only "origin/$BASE...HEAD" 2>/dev/null || true)
@@ -350,6 +373,41 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
+      # 字（フォント）の包みも控える。Ubuntu からの取得が、ときどき遅い（11 秒のはずが 418 秒など）。
+      #   控えが在れば、Ubuntu へは取りに行かない。使えなければ、下の --with-deps にそのまま戻る。
+      - name: 箱の Ubuntu の版
+        id: os
+        run: . /etc/os-release && echo "version=$VERSION_ID" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        id: fonts
+        with:
+          path: ~/.cache/ci-fonts
+          key: ci-fonts-ubuntu${{ steps.os.outputs.version }}-playwright${{ env.PLAYWRIGHT_VERSION }}
+      - name: 字を、控えから入れる
+        id: cached
+        if: steps.fonts.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.fonts.outputs.cache-primary-key }}
+        run: |
+          set -u
+          box=~/.cache/ci-fonts
+          # 足りない物は Playwright に聞く（外へは出ない）。版が古いだけの物も挙がるので、入っていない物だけを見る
+          has_all_deps() {
+            deps=$(npx playwright install-deps --dry-run chromium 2>&1) || true
+            grep -qE '^(All|Missing) system dependencies' <<< "$deps" || return 1
+            for p in $(sed -nE 's/^  ([a-z0-9][^ ]*)$/\1/p' <<< "$deps"); do
+              dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null | grep -qx installed || return 1
+            done
+          }
+          if (cd "$box" && sha256sum -c --quiet sums) && timeout 120 sudo dpkg -i "$box"/*.deb && has_all_deps; then
+            echo "ok=yes" >> "$GITHUB_OUTPUT"
+            echo "字は控えから入れた。Ubuntu へは取りに行かない"
+            exit 0
+          fi
+          # 入れかけの物が残ると、下の apt-get が止まる
+          names=$(for f in "$box"/*.deb; do dpkg-deb -f "$f" Package 2>/dev/null || true; done)
+          if [ -n "$names" ]; then sudo dpkg --remove --force-depends --force-remove-reinstreq $names || true; fi
+          echo "::warning::字の控えを使えなかったので、Ubuntu から取る。続くなら控えを消す（自分では作り直されない）: gh cache delete $KEY か、Actions の Caches から"
       # ⚠ **--with-deps を外してはいけない。** 一度外して実測した（2026-08-15）。
       #   ブラウザは起動したが、`行を押すと、寄った結果が画面に入る` が
       #   **2回とも同じ 53%** で落ちた（揺れではない）。
@@ -357,6 +415,7 @@ jobs:
       #   無いと文字の寸法が変わってレイアウトがずれる。
       #   375px の画面で「押した結果が見えているか」を測っている検査なので、そこに出た。
       #   ⚠ 速さのために外すと、**実描画が測っているもの自体が変わる**。
+      #   付けないのは、上で同じ字を控えから入れ終えたときだけ。
       # ⚠ **ここが固まる。** 実測: 2026-08-18 に 4 回目（71 分 / 25 分 / 22 分 / 19 分）。
       #   いずれも apt が `azure.archive.ubuntu.com` で無言になり、テストは 1 秒も走っていない。
       #   ⚠ 直前の行までログが出て、そこから何も出ない。**落ちても自分の変更を疑わない。**
@@ -364,10 +423,12 @@ jobs:
       #   ⚠ **取り直した回数は必ず出す**（黙って直ると、頻度が分からなくなる）。
       #   ⚠ ジョブの timeout（32 分）より内側に収める。3 回 × 6 分 ＋ 実描画 3〜5 分 ＋ 余裕。
       - name: ブラウザと、その依存（フォント含む）
+        env:
+          DEPS: ${{ steps.cached.outputs.ok != 'yes' && '--with-deps' || '' }}
         run: |
           set -u
           for i in 1 2 3; do
-            if timeout 360 npx playwright install --with-deps chromium; then
+            if timeout 360 npx playwright install $DEPS chromium; then
               # ⚠ `[ ] && echo` を最後に置かない。判定が偽のとき 0 以外で終わる
               if [ "$i" -gt 1 ]; then echo "⚠ ブラウザの用意を $i 回目で通した（1 回目は固まった）"; fi
               exit 0
@@ -379,6 +440,27 @@ jobs:
           done
           echo "⚠ 3 回とも固まった。これは相手側（apt のミラー）の問題で、この変更のせいではない"
           exit 1
+      # 字が無いまま検査を流さない。控えを使った回も、使わなかった回も見る
+      - name: 日本語の字が入ったか
+        env:
+          HIT: ${{ steps.fonts.outputs.cache-hit }}
+        run: |
+          set -u
+          echo "字の名と版: $(dpkg-query -W -f '${db:Status-Status} ${Package}=${Version}\n' 'fonts-*' 'xfonts-*' 2>/dev/null | sed -n 's/^installed //p' | tr '\n' ' ')"
+          ja=$(dpkg-query -L fonts-ipafont-gothic 2>/dev/null | grep -E '\.tt[fc]$' | head -1 || true)
+          if [ -z "$ja" ] || [ ! -s "$ja" ]; then
+            echo "::error::日本語の字（fonts-ipafont-gothic）が入っていない。字の寸法が変わるので、検査を流さない"
+            exit 1
+          fi
+          if [ "$HIT" = "true" ]; then exit 0; fi
+          # 次の回のために控える。取った物は apt-get が残している
+          box=~/.cache/ci-fonts; rm -f "$box"/*; mkdir -p "$box"
+          if cp /var/cache/apt/archives/{,x}fonts-*.deb "$box"/ && (cd "$box" && sha256sum ./*.deb > sums); then
+            echo "字の包みを $(wc -l < "$box/sums") 個、控えに入れる"
+          else
+            rm -f "$box"/*
+            echo "::warning::字の包みが残っていないので、控えを作れなかった"
+          fi
       # ⚠ **core と search を分けているのは、速さではない。**
       #   ⚠ **落ちた原因を切り分けられるようにするため。**
       #     実測（2026-08-17）: 住所検索は速いとき 0.4 秒・遅いとき 8.2 秒。
@@ -412,10 +494,30 @@ jobs:
       always() && (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
+    # GitHub に、入れた PR と、その検査の実行を聞く（読むだけ）。scripts/render-skip.mjs が使う
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
     timeout-minutes: 5
     steps:
+      # main で飛ばしたときは、飛ばしてよいわけを、ここでもう一度確かめる。確かめられなければ赤
+      #   （そのときは「Re-run all jobs」。取り直しの実行は、必ず全部回す）。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: github.event_name == 'push' && needs.render-plan.outputs.run != 'yes'
+        with:
+          persist-credentials: false
+      - name: 飛ばしてよいか
+        id: skip
+        if: github.event_name == 'push' && needs.render-plan.outputs.run != 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/render-skip.mjs --require
       - name: 実描画が全部通ったか
         env:
+          EVENT: ${{ github.event_name }}
+          SKIP: ${{ steps.skip.outcome }}
           PLAN: ${{ needs.render-plan.result }}
           RUN: ${{ needs.render-plan.outputs.run }}
           RESULT: ${{ needs.render-run.result }}
@@ -430,6 +532,11 @@ jobs:
           # ⚠ **回さないと決めたときは通す**（画面にも実行環境にも届かない変更だけ）。
           #   ⚠ **これは「検査した」ではない。**⚠ **回す必要が無かった、という意味。**
           if [ "${RUN}" != "yes" ]; then
+            if [ "${EVENT}" = "push" ]; then
+              if [ "${SKIP}" != "success" ]; then echo "⚠ main で実描画を回していないのに、わけを確かめられない"; exit 1; fi
+              echo "実描画は、入れた PR で全件が通っている（根拠は上の段）"
+              exit 0
+            fi
             echo "⚠ この変更では実描画を回していない（画面にも実行環境にも届かない）"
             echo "⚠ 静的検査は回っている"
             exit 0
@@ -474,7 +581,8 @@ jobs:
     # ⚠ **門番 3 つの後ろ。**⚠ **`render` は `always()` の門番なので、⚠ 必ず結果を返す**
     #   （⚠ 返さない者を `needs` に置くと、⚠ ここが永久に待ちになる）。
     needs: [checks, search, render]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # 実描画を飛ばすと、GitHub は、その後ろのジョブまで飛ばす。だから、3 つとも緑であることを、ここに書く
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.search.result == 'success' && needs.render.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     # ⚠ **この段だけ、⚠ 印を作れる**（⚠ 全体の既定は `contents: read`）。
     #   ⚠ **広げるのはここ 1 つ。**⚠ **他の段は読むだけのまま。**
     permissions:

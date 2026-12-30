@@ -282,6 +282,24 @@ head("8. CI の固定");
   }
 }
 
+// ── 字の控えが、使えないときに元の道へ戻るか ──────────────────────
+// 字が無いか違うと、実描画が測る寸法が変わる。控えは速くするだけのもので、使えなければ --with-deps で取る。
+{
+  const yml = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8");
+  const job = yml.split(/^  render-run:\n/m)[1]?.split(/^  \S/m)[0].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n") ?? "";
+  const at = (text) => job.indexOf(text), step = (name) => job.split(/^ {6}- /m).find((x) => x.startsWith(`name: ${name}\n`)) ?? "";
+  const install = step("ブラウザと、その依存（フォント含む）"), verify = step("日本語の字が入ったか"), broken = [];
+  if (!install.includes("DEPS: ${{ steps.cached.outputs.ok != 'yes' && '--with-deps' || '' }}") || !/timeout 360 npx playwright install \$DEPS chromium/.test(install))
+    broken.push("控えから入れ終えたとき以外に、--with-deps で取っていない");
+  if (!/for i in 1 2 3; do/.test(install) || /^ {8}if:/m.test(install)) broken.push("取り直しの 3 回が無いか、段に条件が付いた");
+  if (!/key: ci-fonts-ubuntu\$\{\{ steps\.os\.outputs\.version \}\}-playwright\$\{\{ env\.PLAYWRIGHT_VERSION \}\}/.test(job)) broken.push("控えの鍵に、Ubuntu と Playwright の版が入っていない");
+  if (!/::error::[^\n]*\n\s*exit 1/.test(verify) || /^ {8}(if|continue-on-error):/m.test(verify)
+    || !(at("name: ブラウザと") < at("name: 日本語の字が入ったか") && at("name: 日本語の字が入ったか") < at("node test/render.mjs"))) broken.push("字が無いまま、検査が流れうる");
+  broken.length
+    ? bad(`CI の字の用意: ${broken.join(" ／ ")}`)
+    : ok("CI の字は、控えが使えなければ --with-deps で取り、入ったことを見てから検査を流す");
+}
+
 // ── 必須チェックの名前を、⚠ 名乗るジョブが居るか ──────────────────
 // ⚠ **2026-08-22 に踏んだ**（hidetzu/konjaku#190）。⚠ **実描画を matrix に分けると、
 //   ⚠ ジョブ名が `実描画 top/core` のように変わる。**⚠ **必須チェックは名前で照合するので、
@@ -318,6 +336,33 @@ head("8. CI の固定");
   } else {
     ok("実描画の門番は、上が落ちても必ず結果を返す（always()）");
   }
+}
+
+// ── main で画面の検査を飛ばすとき、門番がわけを確かめるか ──────────────
+// 飛ばしてよいかは scripts/render-skip.mjs が決める（崩した形は test/unit/render-skip.test.mjs）。ここは、つなぎ方を見る。
+{
+  const yml = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8");
+  const job = (id) => yml.split(new RegExp(`^  ${id}:\\n`, "m"))[1]?.split(/^  [\w-]+:\n/m)[0].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n") ?? "";
+  const plan = job("render-plan"), gate = job("render"), broken = [];
+  if (!plan.includes("TESTED: ${{ steps.skip.outcome == 'success' && steps.skip.outputs.tested || 'no' }}")
+    || !plan.includes('if [ "$EVENT" = "push" ] && [ "$TESTED" = "yes" ]; then')) broken.push("確かめられなかった回を、飛ばしうる");
+  if (!/if: github\.event_name == 'push' && needs\.render-plan\.outputs\.run != 'yes'\n(?: {8}.*\n)*? {8}run: node scripts\/render-skip\.mjs --require\n/.test(gate)
+    || /continue-on-error/.test(gate)) broken.push("門番が、飛ばしたわけを確かめ直していない");
+  // 門番の字をそのまま流す。[できごと, 計画, 回すか, わけ, 結果, 緑か]
+  const script = /- name: 実描画が全部通ったか\n[\s\S]*?run: \|\n([\s\S]*)$/.exec(gate)?.[1] ?? "exit 9";
+  for (const [EVENT, PLAN, RUN, SKIP, RESULT, green] of [
+    ["push", "success", "yes", "skipped", "success", true], ["push", "success", "yes", "skipped", "failure", false],
+    ["push", "success", "no", "success", "skipped", true], ["push", "success", "no", "failure", "skipped", false],
+    ["push", "success", "no", "skipped", "skipped", false], ["push", "failure", "", "success", "skipped", false],
+    ["push", "success", "", "", "skipped", false], ["pull_request", "success", "no", "skipped", "skipped", true],
+    ["pull_request", "success", "yes", "skipped", "skipped", false], ["pull_request", "failure", "", "skipped", "skipped", false]]) {
+    let passed = true;
+    try { execFileSync("bash", ["-e", "-c", script], { env: { PATH: process.env.PATH, EVENT, PLAN, RUN, SKIP, RESULT }, stdio: "ignore" }); } catch { passed = false; }
+    if (passed !== green) broken.push(`${EVENT} 計画=${PLAN} 回すか=${RUN} わけ=${SKIP} 結果=${RESULT} で、門番が${passed ? "緑" : "赤"}`);
+  }
+  broken.length
+    ? bad(`main で画面の検査を飛ばす形: ${broken.join(" ／ ")}`)
+    : ok("main で画面の検査を飛ばすのは、わけを確かめられた回だけ（門番がもう一度確かめ、10 通りで緑と赤が合う）");
 }
 
 
@@ -386,6 +431,15 @@ head("8. CI の固定");
         + "（⚠ **赤のまま出る**）");
     } else {
       ok(`出す段は、必須チェック ${gateIds.length} 件が全部緑のときだけ走る（needs: ${needs.join(", ")}）`);
+    }
+
+    // 実描画を飛ばした回は、GitHub がこの段まで飛ばさないように、条件を自分で書いている。書くなら、3 つとも緑を求めること
+    {
+      const text = /^    if:\s*(.+?)\s*$/m.exec(dep.body)?.[1] ?? "";
+      const loose = gateIds.filter((id) => !text.includes(`needs.${id}.result == 'success' &&`));
+      loose.length || !/^\$\{\{ !cancelled\(\) && /.test(text)
+        ? bad(`出す段の条件が、検査の緑を求めていない: ${loose.join(" / ") || text}`)
+        : ok(`出す段は、画面の検査を飛ばした回も、${gateIds.length} つの緑を確かめてから走る`);
     }
 
     // ⚠ **`main` への push に閉じているか**（2026-09-01。`docs/adr/0081`）。
@@ -630,7 +684,7 @@ async function 書いてある件数() {
   for (const [suite, group] of [["next", "core"], ["next", "search"]]) {
     const whole = count([`--suite=${suite}`, `--group=${group}`]);
     seen += whole;
-    for (const n of [2, 3]) {
+    for (const n of [2, 3, 4]) {
       let sum = 0;
       for (let i = 1; i <= n; i++)
         sum += count([`--suite=${suite}`, `--group=${group}`, `--shard=${i}/${n}`]);
@@ -652,7 +706,7 @@ async function 書いてある件数() {
     bad(`分けて回すと件数が合わない（${bad3.length} 件）: ${bad3.join(" ／ ")}`
       + "（⚠ **落ちるのではなく、⚠ 静かに減る。**⚠ 減ったぶんは誰も検査しない）");
   } else {
-    ok(`分けて回しても 1 件も落ちない（${seen} 件 × 2 分割・3 分割 ／ 書いてある ${declared} 件と一致）`);
+    ok(`分けて回しても 1 件も落ちない（${seen} 件 × 2・3・4 分割 ／ 書いてある ${declared} 件と一致）`);
   }
 }
 

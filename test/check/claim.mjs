@@ -130,7 +130,7 @@ head("名乗り");
   const 道 = (await 読む("public/take.html")).split(`「${入口}」の「${名}」`).length - 1;
   if (道 !== 2) 欠け.push(`/take に、入口からの道が ${道} か所（2 か所のはず）`);
   // 「5 分だけ」は、サーバの既定とも、本番の設定（既定に勝つ。書いていなければ既定のまま）とも同じ
-  const 既定 = /ttlSec:\s*(\d+)/.exec(await 読む("handoff.js"))?.[1], とは = 読めた("合言葉とは").toString();
+  const 既定 = /ttlSec:\s*(\d+)/.exec((await 読む("handoff.js")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"))?.[1], とは = 読めた("合言葉とは").toString();
   const 本番 = /^\s*"HANDOFF_TTL_SEC":\s*"?([^",\s]*)/m.exec(await 読む("wrangler.jsonc"))?.[1] ?? 既定;
   for (const [元, 秒] of [["handoff.js の既定", 既定], ["wrangler.jsonc の HANDOFF_TTL_SEC", 本番]])
     if (/(\d+) 分だけ/.exec(とは)?.[1] !== String(Number(秒) / 60)) 欠け.push(`使える時間が、${元}（${秒} 秒）と合わない`);
@@ -247,7 +247,7 @@ head("名乗り");
 // ⚠ **コードが置かなくなったら、⚠ この検査も直す**（⚠ 片方だけ古くしない）。
 {
   head("IP から作った値を置いていることを、文書が言っている");
-  const 置く = /cf-connecting-ip/.test(await readFile(join(ROOT, "handoff.js"), "utf8"));
+  const 置く = /cf-connecting-ip/.test((await readFile(join(ROOT, "handoff.js"), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"));
   if (!置く) bad("handoff.js が接続元を読んでいない（⚠ 文書とこの検査を直す）");
   // ⚠ **置くことは、⚠ 言い回しが文書ごとに違う**ので、⚠ 1 つずつ持つ（⚠ 「SHA-256」の字が在るだけでは足りない）。
   for (const [f, 置くこと] of [

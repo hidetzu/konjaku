@@ -1,39 +1,30 @@
-// v0.1.0 のサーバ ── ⚠ **荷物を預かって返すだけ**（何を約束しているかは `docs/SPEC.md` 6 節）。
+// 合言葉で、保存した場所をほかの端末へ渡すサーバの側（何を約束しているかは docs/SPEC.md 6 節）。
 //
-// ⚠ **中身を読まない。**⚠ **`payload` は端末が詰めた 1 本の字で、⚠ ここでは解かない。**
-//   ⚠ **「同じ場所か（50m）」「どう混ぜるか」は、⚠ 端末の `saved.js` が持つ**（`docs/adr/0071`）。
-//   ⚠ **ここに書くと、⚠ 同じ問いに答える実装が 2 つになる**（`CLAUDE.md` §3）。
+// payload は、端末が 1 本の字に詰めた一覧。ここでは開かない。
+//   「同じ場所か（50m）」「どう混ぜるか」は、端末の saved.js だけが決める。ここにも書くと、
+//   端末では 1 件なのにサーバでは 2 件、というずれが起き、どちらが正しいか画面から分からない。
+// 開かないことを、安全の説明に使わない。期限のあとも、消えるまでは、保存した場所がこのサーバに在る。
 //
-// ⚠ **「読まない」は、⚠ 「座標を送っていない」ではない**。
-//   ⚠ **預かっているあいだ、⚠ その人が歩いた場所は、⚠ このサーバに在る。**
-//   ⚠ **画面はそう言う。**⚠ **ここを安全の説明に使わない。**
-//
-// ⚠ **静的アセットに一致する要求では、⚠ この Worker は起動しない**（β の `worker.js` と同じ）。
-//   ⚠ **`run_worker_first` を足すと起動するようになる。**⚠ **足さない。**
-//   ⚠ **足すと、⚠ 場所つきの URL まで Worker を通る**（`wrangler.jsonc` の注記と同じ話）。
+// ここへ来るのは、worker.js が渡す /api/handoff だけ。
 
-// ---- ⚠ 合言葉の字 ------------------------------------------------------------
+// ---- 合言葉の字 ----
 //
-// ⚠ **Crockford Base32**（⚠ 人が打つために作られた 32 文字）。
-//   ⚠ **`I` `L` `O` `U` を字から外す。**⚠ **数字の `0` `1` は残す。**
-//   ⚠ **読み違えは、⚠ 出すときではなく ⚠ 打つときに直す**（下の `normalizeCode`）。
-//     ⚠ `O` → `0` ／ `I` `L` → `1`。⚠ **利用者が間違えても通る。**
-//
-// ⚠ **32 文字であることは、⚠ `docs/adr/0072` の数字が決めている**
-//   （⚠ **1,099,511,627,776 通り ＝ 32⁸ ＝ 40 ビット**）。⚠ **30 文字だと 30⁸ で合わない。**
-//   ⚠ **文書の丸括弧は「読み違える組」を挙げたもので、⚠ 字の一覧ではない**
-//     （2026-08-29。⚠ **この不一致は Owner へ申告済み**）。
+// Crockford Base32。人が読んで打つための 32 文字で、I L O U を使わない。
+//   読み違えは、打たれたときに直す（normalizeCode）。
+// 32 文字の 8 桁で、約 1.1 兆通り（40 ビット）。1 万回試して当たるのは 0.001% ほど
+//   （1,000 本が生きているときの計算）。字の数か桁を減らすと、この見込みが崩れる。
+//   見込みは、試す回数を止めること（countAttempt）が前提。
 export const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export const CODE_LENGTH = 8;
 
-// ⚠ **既定値。**⚠ **環境変数で変えられるようにする**（使ってみて変えるため）。
-//   ⚠ **画面は、⚠ 返した `ttl_sec` から文を作る。**⚠ **数字を 2 か所に持たない。**
+// 既定値。環境変数（wrangler.jsonc の vars）で変えられる。
+//   画面は、返した ttl_sec から「あと何分」を作る。
 export const DEFAULTS = {
-  ttlSec: 300,            // ⚠ 5 分（2026-08-29。Owner 判断）
-  maxPayload: 20000,      // ⚠ 実測（2026-08-29）: 500 件で 9172 字 ／ 700 件で 12829 字
-  attemptLimit: 30,       // ⚠ 1 つの窓で試せる回数
+  ttlSec: 300,            // 5 分。PC を開いてから押す使い方なので、短くてよい
+  maxPayload: 20000,      // 端末が圧縮した字で、500 件が 9,172 字、700 件が 12,829 字だった（2026-08-29 に測った。場所の名前や区分で変わる）
+  attemptLimit: 30,       // 1 つの窓で試せる回数
   attemptWindowSec: 60,
-  cleanupRows: 50,        // ⚠ 1 文で消す行数の上限（書き込みのついででも、1 時間ごとでも同じ）
+  cleanupRows: 50,        // 1 文で消す行数の上限
 };
 
 const num = (v, fallback) => {
@@ -49,9 +40,7 @@ export const settingsOf = (env = {}) => ({
   cleanupRows: num(env.HANDOFF_CLEANUP_ROWS, DEFAULTS.cleanupRows),
 });
 
-// ⚠ **打たれた字を、⚠ 照合できる形に直す**。
-//   ⚠ **大文字と小文字を区別しない。**⚠ **`-` と空白は落とす。**
-//   ⚠ **読み違えやすい字を寄せる**（⚠ Crockford の作法。⚠ ここでしか直さない）。
+// 打たれた合言葉を、照合できる形に直す。大文字と小文字、区切り、読み違えやすい字（O と 0、I L と 1）の違いは通す。
 export function normalizeCode(raw) {
   if (typeof raw !== "string") return "";
   return raw
@@ -61,10 +50,9 @@ export function normalizeCode(raw) {
     .replace(/[IL]/g, "1");
 }
 
-// ⚠ **住所に載ってきた合言葉を、⚠ 字に戻す。**
-//   ⚠ **`%` の表記が壊れていると、⚠ `decodeURIComponent` は投げる**（⚠ 受けないと 500 になる）。
-//   ⚠ **壊れたものは空の字にして、⚠ 「形が違う合言葉」と同じ道へ通す。**⚠ **ここで返さない。**
-//     ⚠ **先に返すと、⚠ 試した回数に入らない要求ができる。**
+// URL に載ってきた合言葉を、字に戻す。
+//   % の書き方が壊れていると decodeURIComponent が投げる。空の字にして、形の違う合言葉と同じ道へ通す。
+//   ここで返すと、試した回数に入らない要求ができる。
 export function codeFromPath(raw) {
   try {
     return decodeURIComponent(raw);
@@ -76,31 +64,31 @@ export function codeFromPath(raw) {
 export const isCodeShaped = (code) =>
   code.length === CODE_LENGTH && [...code].every((c) => ALPHABET.includes(c));
 
-// ⚠ **合言葉は乱数から作る。**⚠ **通し番号にしない。**⚠ **時刻から作らない**（`docs/adr/0072`）。
-//   ⚠ **256 は 32 で割り切れるので、⚠ `& 31` で偏らない**（⚠ 捨て直しが要らない）。
+// 乱数から作る。通し番号や時刻から作ると、次の合言葉を当てられる。
+//   256 は 32 で割り切れるので、& 31 で偏らない。
 export function newCode(random = crypto) {
   const bytes = new Uint8Array(CODE_LENGTH);
   random.getRandomValues(bytes);
   return [...bytes].map((b) => ALPHABET[b & 31]).join("");
 }
 
-// ⚠ **合言葉そのものを置かない**。⚠ 置くのはこれ。
+// 合言葉そのものは置かず、これを置く。
 export async function hashCode(code, subtle = crypto.subtle) {
   const buf = await subtle.digest("SHA-256", new TextEncoder().encode(code));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// ---- ⚠ 返し方 ---------------------------------------------------------------
+// ---- 返し方 ----
 //
-// ⚠ **「無い」と「切れた」を、⚠ 別の形で返す**（`CLAUDE.md` §1）。
-//   ⚠ **画面に出す言葉は、⚠ ここでは決めない**（⚠ `docs/adr/0072` が正本。⚠ Display の仕事）。
-//   ⚠ **サーバが返すのは、⚠ 機械が読む印だけ。**
+// 返すのは、機械が読む印だけ。画面に出す字は、端末の側が決める。
+// 「無い」（404）と「切れた」（410）を分ける。同じにすると、出し直すのか打ち直すのかを、画面が言えない。
+//   分けると、その合言葉が在ったことは、当てずっぽうで試す人にも伝わる。試す回数を止めているので、分かるほうを採った。
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      // ⚠ **預かりものを、⚠ 途中の箱に残さない**
+      // 共有の中身を、途中のキャッシュに残さない
       "cache-control": "no-store",
       ...extra,
     },
@@ -109,14 +97,14 @@ const json = (body, status = 200, extra = {}) =>
 const fail = (status, error, extra = {}, headers = {}) =>
   json({ error, ...extra }, status, headers);
 
-// ---- ⚠ 試行回数の制限 ---------------------------------------------------------
+// ---- 試す回数の制限 ----
 //
-// ⚠ **接続元そのものは置かない。**⚠ **窓ごとに、⚠ 混ぜてから潰した字を置く。**
-//   ⚠ **窓が変われば別の行になる。**⚠ **ただし、⚠ 元の接続元を割り出せないとは言えない**
-//   （⚠ 窓の開始時刻は `expires_at` から分かり、⚠ 秘密の値を混ぜていない。⚠ IPv4 は総当たりできる数）。
-//   ⚠ **割り出せれば、⚠ 窓をまたいで結べる。**⚠ **画面は、⚠ IP アドレスから作った値を残すと言っている**（`public/privacy.html`）。
-// ⚠ **これは「守っている」の証明ではない**（⚠ 接続元は変えられる）。
-//   ⚠ **`docs/adr/0072` の確率が前提にしている「制限が在る」を満たすためのもの。**
+// 合言葉を当てずっぽうで試されないように、接続元ごとに、決まった時間（窓）の中の回数を数える。
+//   接続元は変えられるので、これだけで守れているとは言わない。
+// IP アドレスそのものは置かない。置くのは、IP と窓の開始時刻から作った SHA-256。窓が変われば別の行になる。
+//   それでも、元の IP を割り出せないとは言えない。開始時刻は expires_at から分かり、秘密の値を混ぜておらず、
+//   IPv4 は全部試せる数しかない。割り出せれば、窓をまたいで結べる。
+//   IP から作った値を残すことは、/privacy も言っている。
 async function countAttempt(db, request, now, s) {
   const windowMs = s.attemptWindowSec * 1000;
   const start = Math.floor(now / windowMs) * windowMs;
@@ -124,7 +112,7 @@ async function countAttempt(db, request, now, s) {
   const bucket = await hashCode(`${who}\n${start}`);
   const expires = start + windowMs;
 
-  // ⚠ **1 文で足す。**⚠ **読んでから書くと、⚠ 同時に来たぶんを数え落とす。**
+  // 1 文で足す。読んでから書くと、同時に来た分を数え落とす
   await db.prepare(
     "INSERT INTO handoff_attempt (bucket, tries, expires_at) VALUES (?1, 1, ?2)"
     + " ON CONFLICT(bucket) DO UPDATE SET tries = tries + 1",
@@ -138,7 +126,7 @@ async function countAttempt(db, request, now, s) {
 
 // 期限の切れた行を消す文。消すのは、この 2 つの表だけ。計測の表（events_simple）には触らない。
 //   ちょうど期限の行も消す。取り出す側（getHandoff）が、その時から切れたと答えるため。
-//   ⚠ 期限の決まりを変えるときは、2 つを一緒に直す。
+//   期限の決まりを変えるときは、2 つを一緒に直す。
 const EXPIRED_ROWS = [
   "DELETE FROM handoff WHERE code_hash IN"
     + " (SELECT code_hash FROM handoff WHERE expires_at <= ?1 LIMIT ?2)",
@@ -151,14 +139,13 @@ const deleteExpiredOnce = async (db, sql, now, s) => {
   return Number(result?.meta?.changes ?? 0);
 };
 
-// 書き込みのついでに、少しだけ消す。1 時間ごとの掃除（cleanUpExpired）を待たずに減る。
-// ⚠ **ここが失敗しても、⚠ 預かること自体は止めない**（⚠ 掃除は本筋ではない）。
+// 共有のたびに、期限の切れた行を少しだけ消す。1 時間ごとの掃除（cleanUpExpired）が止まったときの備え。
+//   消すのは、1 つの表につき cleanupRows 行まで。
 async function sweep(db, now, s) {
   try {
     for (const sql of EXPIRED_ROWS) await deleteExpiredOnce(db, sql, now, s);
   } catch {
-    // ⚠ **握りつぶさない**（`.claude/rules/javascript.md`）が、⚠ **ここでは利用者を止めない。**
-    //   ⚠ **溜まっていることは、⚠ 期限の判定には影響しない**（⚠ 判定は取り出すときに見る）。
+    // 消せなくても、共有は止めない。期限は取り出すときに見るので、残った行を渡すことはない
   }
 }
 
@@ -186,7 +173,7 @@ export async function cleanUpExpired(env, now = Date.now()) {
   if (failed) console.error(JSON.stringify({ handoffCleanup: "failed" }));
 }
 
-// ---- ⚠ 口 ① 預ける -----------------------------------------------------------
+// ---- 合言葉で共有する ----
 export async function postHandoff(request, env, now = Date.now()) {
   const s = settingsOf(env);
   let body;
@@ -196,15 +183,15 @@ export async function postHandoff(request, env, now = Date.now()) {
     return fail(400, "bad_request");
   }
   const payload = body?.payload;
-  // ⚠ **空の荷物を `200` にしない**。⚠ **「0 件を預けた」の意味になる。**
+  // 空の中身を通すと、「0 件を共有した」ことになる
   if (typeof payload !== "string" || payload === "") return fail(400, "bad_request");
   if (payload.length > s.maxPayload) return fail(413, "too_large");
 
   const expiresAt = now + s.ttlSec * 1000;
   try {
     await sweep(env.DB, now, s);
-    // ⚠ **ぶつかったら出し直す**。⚠ **一意制約に任せる。**
-    //   ⚠ **確率は 9.09e-10（1000 本生きているとき）。**⚠ **3 回で十分すぎる。**
+    // 合言葉がぶつかったら、出し直す。見分けるのは DB の一意制約。
+    //   1,000 本が生きていても、ぶつかるのは 10 億回に 1 回ほど。3 回で足りる
     for (let i = 0; i < 3; i++) {
       const code = newCode();
       try {
@@ -212,7 +199,6 @@ export async function postHandoff(request, env, now = Date.now()) {
           "INSERT INTO handoff (code_hash, payload, created_at, expires_at)"
           + " VALUES (?1, ?2, ?3, ?4)",
         ).bind(await hashCode(code), payload, now, expiresAt).run();
-        // ⚠ **`ttl_sec` を返す。**⚠ **画面に「◯分」を直書きさせない**（`docs/adr/0072`）。
         return json({ code, expires_at: expiresAt, ttl_sec: s.ttlSec });
       } catch (e) {
         if (!/UNIQUE|constraint/i.test(String(e?.message ?? e))) throw e;
@@ -220,54 +206,48 @@ export async function postHandoff(request, env, now = Date.now()) {
     }
     return fail(503, "store_unavailable");
   } catch {
-    // ⚠ **端末の控えは 1 件も減らない**（`docs/adr/0071`）。⚠ **画面はそう言う。**
+    // 端末の側は何も消していないので、もう一度押せばよい
     return fail(503, "store_unavailable");
   }
 }
 
-// ---- ⚠ 口 ② 取り出す ---------------------------------------------------------
+// ---- 合言葉で受け取る ----
 export async function getHandoff(request, env, rawCode, now = Date.now()) {
   const s = settingsOf(env);
   const code = normalizeCode(rawCode);
 
   try {
-    // ⚠ **形が違うものも数える。**⚠ **数えないと、⚠ 総当たりが形だけ整えて素通りする。**
+    // 形の違う合言葉も数える。形を先に見ると、試した回数に入らない要求ができる
     const attempt = await countAttempt(env.DB, request, now, s);
     if (attempt.over) {
       return fail(429, "too_many", { retry_after: attempt.retryAfter },
         { "retry-after": String(attempt.retryAfter) });
     }
-    // ⚠ **形が違うのは「無い」**。⚠ **400 にしない**（⚠ 在る／無いの区別を増やさない）。
+    // 形の違いを 400 にしない。「無い」と分けて教えると、試す人の手がかりになる
     if (!isCodeShaped(code)) return fail(404, "not_found");
 
     const row = await env.DB.prepare(
       "SELECT payload, expires_at FROM handoff WHERE code_hash = ?1",
     ).bind(await hashCode(code)).first();
 
-    // ⚠ **無い**（⚠ 打ち間違い ／ ⚠ 期限切れの 2 回目）。
-    //   ⚠ **画面は、⚠ ここを「打ち間違いです」と言い切らない**（`docs/adr/0072`）。
+    // 打ち間違いか、期限が切れて消えたあと。どちらかは、ここでは分からない
     if (!row) return fail(404, "not_found");
 
-    // ⚠ **期限切れは、⚠ その場で消して `410`**（2026-08-29。Owner 判断）。
-    //   ⚠ **消すので、⚠ 2 回目は `404` に来る。**⚠ **これは仕様であって不具合ではない。**
+    // 期限が切れていたら、その場で消す。だから、次に同じ合言葉で来ると 404 になる
     if (Number(row.expires_at) <= now) {
       await env.DB.prepare("DELETE FROM handoff WHERE code_hash = ?1")
         .bind(await hashCode(code)).run();
       return fail(410, "expired");
     }
 
-    // ⚠ **取り出しても消さない。**⚠ **期限内なら何度でも返す**（`docs/adr/0072`）。
-    //   ⚠ **PC とタブレットの両方に入れたい人が居る。**
+    // 渡しても消さない。PC とタブレットの両方で受け取りたい人がいるので、期限までは何度でも渡す
     return json({ payload: row.payload, expires_at: Number(row.expires_at) });
   } catch {
     return fail(503, "store_unavailable");
   }
 }
 
-// ---- ⚠ 振り分け ---------------------------------------------------------------
-//
-// ⚠ **ここへ来るのは、⚠ 静的アセットに一致しなかった要求だけ。**
-//   ⚠ **`/api/` の外は、⚠ この Worker の仕事ではない。**
+// ---- 振り分け ----
 export async function route(request, env, now = Date.now()) {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -283,6 +263,5 @@ export async function route(request, env, now = Date.now()) {
     return getHandoff(request, env, codeFromPath(m[1]), now);
   }
 
-  // ⚠ **知らない `/api/` は 404。**⚠ **`/api/` の外も 404**（⚠ 静的で見つからなかったもの）。
   return fail(404, "not_found");
 }
