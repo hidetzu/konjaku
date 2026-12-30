@@ -1553,6 +1553,20 @@ CASES.push(
   },
 );
 
+CASES.push({
+  // 浦安だけ、下に 7 件並べながら「1 件だけ出す」と言っていた（2026-12-30）
+  name: "浦安の年表の読み方は、決まった断りだけを言う",
+  path: `/deep?${URAYASU}`, origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    await 待つ(page, () => document.querySelectorAll("#years li").length > 0, "年表");
+    const r = await page.evaluate(() => ({ 件: document.querySelectorAll("#years li").length,
+      行: [...document.querySelectorAll("#nearNote .note__row")].map((e) => e.textContent), 決まり: KonjakuAnswer.RECORD_NOTE.行 }));
+    must(r.件 === 7, `浦安の年表が ${r.件} 件（7 件のはず）`);
+    must(r.行.join("｜") === r.決まり.join("｜") && /^この地点の記録ではありません/.test(r.行[0]), `断りが違う: ${r.行.join("｜")}`);
+    return `${r.件} 件・断り ${r.行.length} 行`;
+  },
+});
+
 CASES.push(
   {
     // ⚠ **散歩中は 1 件だけ。**⚠ **帰宅後は全部。**⚠ **読み物として年表で読める。**
