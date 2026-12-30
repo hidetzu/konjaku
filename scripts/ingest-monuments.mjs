@@ -10,6 +10,7 @@ import { writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { 碑にする, 束ねる } from "./monument-bundle.mjs";
+import { 日付 } from "../record-date.js";
 
 const OUT = new URL("../public/data/monument/all.json", import.meta.url);
 const Z = 7, X = [107, 119], Y = [46, 58];
@@ -45,7 +46,7 @@ if (タイル.聞けず.length || !碑.size) {
   process.exit(1);
 }
 
-const at = new Date().toISOString().slice(0, 10);
+const at = 日付();
 const 字 = JSON.stringify(束ねる(at, [...碑.values()]));
 await writeFile(OUT, 字);
 

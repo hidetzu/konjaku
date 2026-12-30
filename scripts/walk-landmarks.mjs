@@ -25,6 +25,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import "../public/monument.js";
+import { 日付 } from "../record-date.js";
 
 const DATA = new URL("../public/data/walk.json", import.meta.url);
 export const ARCHIVE = "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles";
@@ -208,7 +209,7 @@ export function diff(prev, now) {
 // ---- 手で動かすとき ----
 async function main() {
   const opt = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
-  const 今日 = new Date().toISOString().slice(0, 10);
+  const 今日 = 日付();
   const { walks } = JSON.parse(await readFile(DATA, "utf8"));
   // 控えは日ごと。別の日に動かしたら、取り直す
   const { get, 数 } = makeGet({ cache: opt("cache") ?? join(tmpdir(), "konjaku-walk", 今日),
