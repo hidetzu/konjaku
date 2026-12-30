@@ -13,8 +13,7 @@
 // 事実の形:
 //   { key, label, value, method, evidence, caveat, ok, state }
 //     method   : ⚠ **画面に出る字ではなく、鍵**（"read" | "readVector" | "calc" | "est"）。
-//                ⚠ **字は public/words.js の METHOD が持つ**（2026-08-20 に分けた）。
-//                ⚠ ここに字を書くと、画面と検査の 2 か所で同じ問いに答えることになる。
+//                いまの画面は出していない
 //                ⚠ **いま実際に使っているのは "read" と "readVector" だけ**
 //     evidence : 参照したタイル・画素・生の値。**読めたときだけ入る**
 //     caveat   : そのデータ固有の限界（無ければ null）
