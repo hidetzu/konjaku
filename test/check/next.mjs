@@ -1323,7 +1323,7 @@ else {
         //     （⚠ 実際にそう書いて、⚠ わざと壊しても素通りした）。
         //   ⚠ **埋めてよいのは、⚠ ブラウザが最初から持っているもの**（⚠ DOM・fetch など）。
         get: (t, k) => (k in t ? t[k]
-          : k === Symbol.unscopables ? undefined
+          : (k === Symbol.unscopables || k === "undefined") ? undefined   // undefined も名前なので、ここへ来る
           : (typeof k === "string" && k.startsWith("Konjaku")) ? undefined
           : (k === "window" || k === "globalThis" || k === "self") ? 自分
           // ⚠ **`fetch` だけは本物の Promise を返す。**⚠ **作りものだと `.then` が無い。**
