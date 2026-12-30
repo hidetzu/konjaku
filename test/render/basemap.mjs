@@ -73,6 +73,8 @@ const 帯で塗る = (page, 帯の) => page.route(/experimental_landformclassifi
   return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ type: "FeatureCollection", features }) });
 });
 
+const 八つ = ["10101", "10701", "10501", "10202", "10301", "10401", "10601", "10801"];   // 広い幅の凡例は 6 つまで。それより多く
+
 // 見るのは自前の描き方。basemap.js の「使う」を画像へ戻しているあいだも、同じ物を見る
 const 描き方を選ぶ = (page, 名) => page.route("**/basemap.js", async (r) => {
   const 元 = await (await r.fetch()).text(), 後 = 元.replace(/const 使う = "[^"]*";/, `const 使う = "${名}";`);
@@ -310,12 +312,12 @@ export const CASES = [
 
   件("成り立ちの一覧: 開いたまま動かすと、区分も「白い所は」も新しい場所のものになる",
     // 初めに見えている右端のタイルより東だけ、旧水部と、塗らない帯がある
-    (page) => 帯で塗る(page, (x, z) => (z === 16 && x > 右端のタイル ? ["10904", null] : ["10101", "10701", "10501", "10202"])),
+    (page) => 帯で塗る(page, (x, z) => (z === 16 && x > 右端のタイル ? ["10904", null] : 八つ)),
     async (page) => {
       const 見る = () => page.evaluate(() => ({ 区分: document.getElementById("sheetList").textContent, 白: !document.getElementById("sheetState").hidden }));
-      await 描けた(page);
-      await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
-      await page.locator("#more").click();
+      await 描けた(page); await 成り立ちへ(page);
+      await 待つ(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
+      await page.locator(".legend__more button").click();
       const 前 = await 見る();
       must(/山地斜面等/.test(前.区分) && !/旧水部/.test(前.区分) && !前.白, `動かす前の一覧が違う: ${JSON.stringify(前)}`);
       await 引く(page, -300);
@@ -323,40 +325,26 @@ export const CASES = [
       const 後 = await 見る();
       must(/旧水部/.test(後.区分) && 後.白, `動かしたあとの一覧が、新しい場所のものにそろわない: ${JSON.stringify(後)}`);
       // 動いた先で「ほか n 種」が消えていても、閉じた人の居場所は残る
-      const 居場所 = await page.evaluate(() => { document.getElementById("more").hidden = true; document.getElementById("sheetClose").focus();
+      const 居場所 = await page.evaluate(() => { document.querySelector(".legend__more").remove(); document.getElementById("sheetClose").focus();
         dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return { 閉じた: document.getElementById("sheet").hidden, 所: document.activeElement.id }; });
       must(居場所.閉じた && 居場所.所 === "card", `閉じたあとの居場所が無い: ${JSON.stringify(居場所)}`);
       return "一緒に替わる";
     }, "自前", 広い),
 
-  件("成り立ちの一覧: 写真を出すと閉じる", (page) => 帯で塗る(page, () => ["10101", "10701", "10501", "10202", null]), async (page) => {
-    await 描けた(page);
-    await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
-    await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });
-    await page.locator("#more").click();
-    must(await page.locator("#sheetState").isVisible(), "一覧に「白い所は」が出ていない（この検査は何も見ていない）");
-    await page.locator(".era").first().press("Enter");
-    await page.waitForTimeout(600);
-    const r = await page.evaluate(() => ({ 一覧: !document.getElementById("sheet").hidden, 所: document.activeElement.className }));
-    must(!r.一覧, "写真の上に、成り立ちの一覧が残っている");
-    must(/era/.test(r.所), `押した年代のボタンから、居場所が動いた: ${r.所}`);
-    return "閉じて、居場所は年代のボタンのまま";
-  }, "自前", 広い),
-
-  件("成り立ちの一覧: 狭い幅で、ほかの見かたに替えると閉じる", (page) => 帯で塗る(page, () => ["10101", "10701", "10501", "10202", null]), async (page) => {
+  ...[["狭い幅", SP], ["広い幅", 広い]].map(([名, 幅]) => 件(`成り立ちの一覧: ほかの見かたに替えると閉じる（${名}）`, (page) => 帯で塗る(page, () => [...八つ, null]), async (page) => {
     await 描けた(page);
     for (const m of ["map", "meiji", "photo", "near"]) {
       await 成り立ちへ(page);
-      await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
+      await 待つ(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
       // 一覧は帯の上に重なるので、指では押せない。キーボードで帯へ移った人の道を見る
-      await page.evaluate(() => document.getElementById("more").click());
+      await page.evaluate(() => document.querySelector(".legend__more button").click());
       must(await page.locator("#sheetState").isVisible(), "一覧に「白い所は」が出ていない（この検査は何も見ていない）");
       await page.locator(`.tabs__item[data-mode="${m}"]`).press("Enter");
       await page.waitForTimeout(400);
       must(!await page.locator("#sheet").isVisible(), `${m} に替えても、成り立ちの一覧が残っている`);
     }
     return "4 つとも閉じる";
-  }),
+  }, "自前", 幅)),
 
   // 画素の読み返しは重い。引くたびに読むと引っかかるので、使う一覧を開いたときだけ読む
   ...[["塗れていない所があるとき", null, true], ["全部塗れているとき", "10904", false]].map(([名, 端の帯, 白い]) =>
@@ -370,7 +358,7 @@ export const CASES = [
     }, async (page) => {
       await 描けた(page);
       await 成り立ちへ(page);
-      await 待つ(page, () => !document.getElementById("more").hidden, "「ほか n 種を見る」が出た状態");
+      await 待つ(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきるまで
       await page.waitForTimeout(600);
       const 見る = () => page.evaluate(() => ({ 塗り: document.querySelector('[data-layer="paint"]').toDataURL(), 凡例: document.getElementById("legend").textContent, 読: window.読み返し }));
@@ -383,7 +371,7 @@ export const CASES = [
       must(止めた.塗り !== 前.塗り, "引いても塗りが動いていない");
       must(止めた.塗り === 後.塗り && 止めた.凡例 === 後.凡例, "指を離さずに止めたとき、塗りか凡例が、離したあとと違う");
       must(後.読 === 0, `一覧を開く前に、塗りの画素を ${後.読} 回読み返している`);
-      await page.evaluate(() => document.getElementById("more").click());   // 狭い画面では、畳んだ中に入る
+      await page.evaluate(() => document.querySelector(".legend__more button").click());   // 狭い画面では、畳んだ中に入る
       const r = await page.evaluate(() => { const e = document.getElementById("sheetState"); return { 出ている: !e.hidden, 字: e.textContent, 読: window.読み返し }; });
       must(r.出ている === 白い && /白い所は/.test(r.字) === 白い, `一覧の「白い所は」が合わない: ${JSON.stringify(r)}`);
       must(r.読 === 1, `一覧を開いて、画素を ${r.読} 回読んだ`);

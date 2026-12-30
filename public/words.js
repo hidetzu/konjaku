@@ -68,9 +68,6 @@
   const photoSay = (kind) => kind === "late" ? "この年代の写真は、まだ出ていません"
     : kind === "fail" ? "この年代の写真を読み込めませんでした" : "";
 
-  // 広い幅で、写真の年代を押したあとの 1 行。写真 は、写真について言う字（無ければ空）。
-  const 写真と色 = (写真) => `${写真 && `${写真}。`}地形の色は消しています`;
-
   // 地図の右下の出典に出す、下地の元。加工して描いているときは、そう言うのが利用の条件。
   const 下地の出典 = { ベクトル: "国土地理院最適化ベクトルタイルを加工して作成", 画像: "国土地理院の淡色地図" };
 
@@ -201,6 +198,6 @@
   const 写真の一部 = (読めず, 確かめた) =>
     `${読めず} 年代分は読み込めませんでした。ここに出ているのは、読めた ${確かめた} 年代のうちの結果です`;
 
-  g.KonjakuWords = { 写真, 写真の記録, 写真の一部, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, 写真と色, 下地の出典, 候補の区域,
+  g.KonjakuWords = { 写真, 写真の記録, 写真の一部, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, 下地の出典, 候補の区域,
                      ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };
 })(typeof window === "undefined" ? globalThis : window);
