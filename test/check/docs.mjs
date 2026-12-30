@@ -259,10 +259,6 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const 全部 = new Set(追跡), 名だけ = new Set(追跡.map((f) => f.split("/").pop()));
   // 無いと分かっていて挙げているもの。理由を添える。使われなくなったら、ここも落とす。
   const 例外 = new Map([
-    [".claude/rules/css.md peel.html", "無くなった画面の話として挙げている"],
-    [".claude/rules/domain.md prov.js", "もう無い、と書くために挙げている"],
-    [".claude/rules/javascript.md photos.js", "もう無い、と書くために挙げている"],
-    [".claude/rules/javascript.md prov.js", "もう無い、と書くために挙げている"],
     [".claude/skills/dispatch/SKILL.md " + "tmp/" + "brief-N.md", "使うときに作るファイル"],
     [".claude/skills/issue-ready/SKILL.md public/prov.js", "書き方の例"],
     [".claude/skills/visual-decision/SKILL.md compare.html", "使うときに作るファイル"],
@@ -454,31 +450,16 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   head("CLAUDE.md の表に、.claude/rules/ の全部が載っているか");
   const guide = await readFile(join(ROOT, "CLAUDE.md"), "utf8");
   const ruleFiles = readdirSync(join(ROOT, ".claude/rules")).filter((f) => f.endsWith(".md"));
-  // 表に無くてよいもの。理由と、代わりに案内しているファイル。載せたら、ここから落とす。
-  const notInTable = new Map([
-    ["components.md", { from: "javascript.md", why: "部品を作るときだけ読む。javascript.md が案内する" }],
-  ]);
   const section = guide.split(/\n(?=## )/).find((s) => s.startsWith("## いつ、どれを読むか")) ?? "";
   const listed = new Set();
   for (const row of section.split("\n").filter((l) => l.startsWith("|")))
     for (const [, f] of row.matchAll(/\]\(\.claude\/rules\/([\w-]+\.md)\)/g)) listed.add(f);
 
-  const problems = [];
-  for (const f of ruleFiles) {
-    if (listed.has(f)) {
-      if (notInTable.has(f)) problems.push(`${f} は表に載ったので、検査の例外から落とす`);
-      continue;
-    }
-    const other = notInTable.get(f);
-    if (!other) { problems.push(`${f} が表に無い`); continue; }
-    const from = await readFile(join(ROOT, ".claude/rules", other.from), "utf8").catch(() => "");
-    if (!from.includes(`](${f})`)) problems.push(`${f} が表に無く、${other.from} からも案内していない`);
-  }
-  for (const f of listed) if (!ruleFiles.includes(f)) problems.push(`表の ${f} が無い`);
-  for (const f of notInTable.keys()) if (!ruleFiles.includes(f)) problems.push(`例外の ${f} が無い`);
-
+  const problems = [
+    ...ruleFiles.filter((f) => !listed.has(f)).map((f) => `${f} が表に無い`),
+    ...[...listed].filter((f) => !ruleFiles.includes(f)).map((f) => `表の ${f} が無い`),
+  ];
   if (!listed.size || !ruleFiles.length) bad("CLAUDE.md の表か .claude/rules/ を読めていない（この検査が何も見ていない）");
   else if (problems.length) bad(`CLAUDE.md の表と .claude/rules/ が合わない: ${problems.join("、")}`);
-  else ok(`.claude/rules/ の ${ruleFiles.length} ファイルに、CLAUDE.md の表からたどれる`
-      + `（表に ${listed.size}、${[...notInTable].map(([f, o]) => `${f} は${o.why}`).join("、") || "例外なし"}）`);
+  else ok(`.claude/rules/ の ${ruleFiles.length} ファイルが、全部 CLAUDE.md の表に載っている`);
 }

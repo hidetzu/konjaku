@@ -26,6 +26,7 @@
 | 画面の言葉を書く | [words.md](.claude/rules/words.md) |
 | コードを書く | [javascript.md](.claude/rules/javascript.md)、[domain.md](.claude/rules/domain.md) |
 | CSS を書く | [css.md](.claude/rules/css.md) |
+| 画面の部品（public/components/）を足す、直す | [components.md](.claude/rules/components.md) |
 | 検査を足す、直す | [testing.md](.claude/rules/testing.md) |
 | 検査を回す | [verify](.claude/skills/verify/SKILL.md) |
 | 役に分かれて進める | [roles.md](.claude/rules/roles.md) |
