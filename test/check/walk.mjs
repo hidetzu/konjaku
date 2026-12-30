@@ -1,7 +1,7 @@
 // 静的検査 — 散歩道（データの形、出典、計算、取り込みの道具）
 //
 // 外へは出ない。道具は、ここで作った小さなタイルと偽の fetch で動かす。
-import { readFileSync, readdirSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,9 +23,7 @@ const D = JSON.parse(読む("public", "data", "walk.json"));
 const 全部 = D.walks.flatMap((w) => w.stops.map((s) => ({ ...s, 道: w.name })));
 const 碑 = new Map();
 {
-  const d = join(ROOT, "public", "data", "monument", "8");
-  for (const f of readdirSync(d, { recursive: true })) if (/[/\\]\d+\.json$/.test(f))
-    for (const m of JSON.parse(readFileSync(join(d, f), "utf8")).items) 碑.set(m.id, m);
+  for (const m of globalThis.KonjakuMonument.束を解く(JSON.parse(読む("public", "data", "monument", "all.json"))) ?? []) 碑.set(m.id, m);
 }
 
 { // データの形。知らない項目を許さないので、土地の答えや碑の文を写すと落ちる

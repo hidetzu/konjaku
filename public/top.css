@@ -474,7 +474,7 @@ body{
     0 2px 6px color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 /* ---- 境目の印（2026-10-10） ----
-   「この先で、土地が変わる」の 1 行が指している場所を、地図の上でも示す。
+   「土地の境目」の 1 行が指している場所を、地図の上でも示す。
 
    ⚠ 細い輪にする。塗った丸にしない。
      ⚠ 実測で境目は 9〜283m（中央値 100m）。z16 では 4.6〜146px。
@@ -621,7 +621,7 @@ body{
 .why__note[hidden],.why__body[hidden],.why__cite[hidden]{display:none}
 .code__link[hidden],.code__close[hidden]{display:none}
 
-/* この先で、土地が変わる（1 行）。
+/* 土地の境目（1 行）。
    押せる見た目にしない。ここは「行き先」ではなく「そこに在るという事実」。
    [hidden] を打ち消さないこと。class と属性は詳細度が同じで、あとに書いたほうが勝つ。 */
 .edge:not([hidden]){
@@ -738,6 +738,13 @@ body{
   [data-mode="near"] .nearby:not([hidden]){display:block; position:absolute; inset:0; z-index:2; isolation:isolate; pointer-events:none}
   [data-mode="near"] .me-label{z-index:3}
   [data-mode="near"] .near:not([hidden]){display:block}
+  /* 「近く」の部品が届くまでと、届かなかったとき（near-late.js）。届いたら near-list.css の形に替わる。 */
+  .near__said{margin:0 0 var(--gap-row); font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
+  .near__again{
+    min-width:var(--tap); min-height:var(--tap); margin:0 0 var(--gap-row); padding:var(--pad-sm) var(--pad-md);
+    border:1px solid var(--line-strong); border-radius:.5rem;
+    background:var(--surface); color:var(--action); font:inherit; font-size:var(--text-sm); cursor:pointer;
+  }
   /* 選んでいる番号は「ここ」の印より大きいので、札を上へ逃がす。 */
   [data-mode="near"]:has(.near-mark[aria-current]:not([hidden])) .me-label{translate:0 -.75rem}
   [data-mode="near"] .fold > :not(.near),[data-mode="near"] .edge{display:none}

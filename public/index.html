@@ -47,9 +47,6 @@
 <link rel="stylesheet" href="./brand.css">
 <link rel="stylesheet" href="./top.css">
 <link rel="stylesheet" href="./tabs.css">
-<link rel="stylesheet" href="./components/near-list/near-list.css">
-<link rel="stylesheet" href="./components/near-marks/near-marks.css">
-<link rel="stylesheet" href="./components/near-height/near-height.css">
 
 <div id="app" data-tall="map" data-mode="map">
   <!-- 目には出さないが、読み上げと OGP の名乗りのために持つ。
@@ -176,7 +173,7 @@
          広い幅は、説明がいつも出ている。 -->
     <button class="head__open" id="tall" type="button" aria-labelledby="gloss" aria-expanded="false" aria-controls="card" hidden></button>
     </div>
-    <!-- この先で、土地が変わる。1 行だけ。深掘り画面と同じ判定を使う。
+    <!-- 土地の境目。1 行だけ。深掘り画面と同じ判定を使う。
          出せない土地では出さない（行ごと消す）。押せる導線は持たない。 -->
     <p class="edge" id="edge" hidden><span class="edge__t" id="edgeText"></span></p>
 
@@ -309,14 +306,7 @@
 <script src="./border.js"></script>
 <script src="./land.js"></script>
 <script src="./modes.js"></script>
-<script src="./monument.js"></script>
-<script src="./near.js"></script>
-<script src="./walk.js"></script>
-<script src="./nearby-words.js"></script>
-<script src="./components/near-list/near-list.js"></script>
-<script src="./components/near-marks/near-marks.js"></script>
-<script src="./components/near-height/near-height.js"></script>
-<script src="./near-mode.js"></script>
+<script src="./near-late.js"></script>
 <!-- places.js は、読み込んだ時点で gsi-address-search.js の TIMEOUT_MS を読む。
      先に置くと undefined になり、ページのスクリプトが丸ごと止まる。順を変えない。 -->
 <script src="./gsi-address-search.js"></script>

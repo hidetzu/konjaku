@@ -6,7 +6,8 @@ import { NEXT_BASE, must } from "./lib.mjs";
 
 export const CASES = [];
 const 束 = "/data/monument/all.json", 道 = "/data/walk.json";
-const 所 = { 深川: [35.672062, 139.799647], 富岡: [35.672062, 139.799647], 豊洲: [35.6553, 139.7967], 東陽: [35.67355, 139.81303], 金沢: [36.5613, 136.6563], 帯広: [42.924, 143.196], 山: [43.45, 142.95] };
+const 所 = { 深川: [35.672062, 139.799647], 富岡: [35.672062, 139.799647], 豊洲: [35.6553, 139.7967], 東陽: [35.67355, 139.81303], 点線だけ: [35.67281, 139.80396],   // 番号 7 と 8 のまん中。320px では、どちらも画面の外
+  金沢: [36.5613, 136.6563], 帯広: [42.924, 143.196], 山: [43.45, 142.95] };
 const 足す = (name, 始め, check, more = {}) => CASES.push({ name: `「近く」の画面: ${name}`, path: 始め ? `/?ll=${所[始め]}` : "/",
   origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more, check });
 const 待つ = (page, fn, 名, 渡す = null, timeout = 20000) => page.waitForFunction(fn, 渡す, { timeout }).catch(() => { throw new Error(`${名}（待っても、そうならない）`); });
@@ -117,6 +118,17 @@ const 見る = (page) => page.evaluate(() => ({ 頭: document.getElementById("gl
   must((await 見る(page)).札 === "" && !await page.locator(".near-marks").isVisible(), "「地図」へ戻っても、断りか印が残っている");
   return 遠.札;
 });
+
+足す("番号が 1 つも見えず、点線だけが見える所でも、「点線は順番です」と言う", "点線だけ", async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  await 待つ(page, () => document.getElementById("nearNote").checkVisibility(), "散歩道の 1 行が出る");
+  const 線 = await page.evaluate(() => { const l = document.querySelector(".near-marks__dots"), m = l.getScreenCTM(), 点 = [...l.points].map((p) => p.matrixTransform(m)), 下 = document.getElementById("card").getBoundingClientRect().top;
+    return l.checkVisibility() && 点.some((b, i) => { const a = 点[i - 1]; return a && Math.min(a.x, b.x) < 0 && Math.max(a.x, b.x) > innerWidth && [a, b].every((p) => p.y > 80 && p.y < 下); }); });
+  const r = await 見る(page);
+  must(線 && r.番 === 0, `点線だけが見える形になっていない（この検査が何も見ていない）: 線 ${線} ${JSON.stringify(r)}`);
+  must(/^点線は順番です。いちばん近い目印は、.+（.+）$/.test(r.札), `点線が見えているのに、順番だと言っていない: ${JSON.stringify(r)}`);
+  return r.札;
+}, { viewport: { width: 320, height: 568 } });
 
 足す("番号を押すと、そこがふつうの答えになり、番号は選ばれたまま残る", "富岡", async (page) => {
   await 答え待ち(page); await 近くへ(page);
@@ -340,3 +352,67 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
       return 出る ? "色と説明が出る" : "置けないので、色も出さない";
     } finally { await b.close(); }
   } });
+
+// ---- 部品は、最初の答えのあとに読む（near-late.js） ----
+{
+  const 部品 = (u) => /\/(monument|near|walk|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
+  const 止める = async (page) => { page.止める = true; page.待ち = [];
+    await page.route(部品, (r) => (page.止める ? void page.待ち.push(r) : r.fallback())); };
+  const 放す = async (page, する = (r) => r.fallback()) => { page.止める = false; for (const r of page.待ち.splice(0)) await する(r); };
+  const 番号が出る = (page) => 待つ(page, () => document.getElementById("app").dataset.mode === "near" && [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility())
+    && getComputedStyle(document.querySelector(".near-marks")).position === "absolute", "番号が、部品の見た目で出る");
+
+  足す("部品が届かなくても、最初の答えが出る。届く前に押しても、押したことが残る", "富岡", async (page, reqs) => {
+    await 答え待ち(page);
+    const 答え = await 見る(page);
+    await 近くへ(page);
+    const r = await 見る(page);
+    must(page.待ち.length === 11, `部品を止められていない（この検査が何も見ていない）: ${page.待ち.length}`);
+    must(r.見 === "near" && r.頭 === "この場所を調べています" && !/ありません/.test(r.一行), `押したことが消えたか、待つあいだの字が違う: ${JSON.stringify(r)}`);
+    await page.waitForTimeout(2600);
+    must((await 席(page)).includes("near"), "部品を待つあいだに、「近く」の席を外した");
+    await 動かす(page, "豊洲"); await 動かす(page, "富岡");
+    must(!自分の(reqs).some((p) => p === 束 || p === 道), "部品が届く前に、束か散歩道を頼んでいる");
+    await 放す(page); await 番号が出る(page);
+    must((await 見る(page)).頭 === 答え.頭, `届いたあと、目印の場所の答えが違う: ${JSON.stringify(await 見る(page))}`);
+    must(自分の(reqs).filter((p) => p === 束).length === 1, "束を 1 回だけ読んでいない");
+    return 答え.頭;
+  }, { setup: 止める });
+
+  足す("部品は、最初の答えより先に頼まない", null, async (page, reqs) => {
+    for (let i = 0; i < 50 && !page.待ち.length; i++) await page.waitForTimeout(100);
+    must(page.待ち.length, "地形を止められていない（この検査が何も見ていない）");
+    await page.waitForTimeout(800);
+    const 頼んだ = () => reqs.filter((u) => 部品(new URL(u)));
+    must(!頼んだ().length, `答えが出る前に、部品を頼んでいる: ${頼んだ()}`);
+    page.止める = false; for (const r of page.待ち.splice(0)) await r.abort().catch(() => {});
+    for (let i = 0; i < 100 && 頼んだ().length < 11; i++) await page.waitForTimeout(100);
+    must(頼んだ().length === 11, `答えを読めなかった場所で、部品を頼んでいない: ${頼んだ().length}`);
+    return "答えのあとに 11";
+  }, { setup: async (page) => { page.止める = true; page.待ち = [];
+    await page.route("**/*.geojson", (r) => (page.止める ? void page.待ち.push(r) : r.abort())); } });
+
+  足す("部品を読めないとき、席を残して「分かっていません」と言い、押せば読み直す", "富岡", async (page) => {
+    await 答え待ち(page); await 近くへ(page);
+    await 待つ(page, () => /分かっていません$/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
+    await page.waitForTimeout(2600);
+    must((await 席(page)).includes("near"), "部品を読めないのに、「近く」の席を外した");
+    await page.locator("#tall").click();
+    const 口 = page.locator("#nearList button"), r = await 見る(page), 枠 = await 口.boundingBox();
+    must(!/ありません/.test(r.一行 + r.頭) && await 口.innerText() === "もう一度調べる" && 枠.width >= 44 && 枠.height >= 44, `読めなかったときの形が違う: ${JSON.stringify([r, 枠])}`);
+    page.断る = false; await 口.click();
+    await 番号が出る(page);
+    await 待つ(page, () => document.querySelector("#nearList .near-list__items") && !document.querySelector("#nearList .near__again"), "読み直すと、一覧が出る");
+    return r.頭;
+  }, { setup: (page) => { page.断る = true; return page.route((u) => u.pathname === "/walk.js", (r) => (page.断る ? r.abort() : r.fallback())); } });
+
+  足す("「近く」で終わったタブを開き直すと、部品が遅れても「近く」のまま始まる", "富岡", async (page) => {
+    await 答え待ち(page); await 近くへ(page); await 番号が出る(page);
+    await 止める(page); await page.reload({ waitUntil: "domcontentloaded" }); await 待つ(page, () => document.getElementById("app").dataset.mode === "near", "「近く」で始まる");
+    for (let i = 0; i < 100 && page.待ち.length < 11; i++) await page.waitForTimeout(100);
+    const r = await 見る(page);
+    must(page.待ち.length === 11 && r.見 === "near" && r.頭 === "この場所を調べています", `待つあいだの形が違う: ${page.待ち.length} ${JSON.stringify(r)}`);
+    await 放す(page); await 番号が出る(page);
+    return (await 見る(page)).頭;
+  });
+}

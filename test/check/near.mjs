@@ -7,7 +7,7 @@
 //     碑があることを、その地点が被災したことにしない
 //     言い切れないときに「いちばん近い」と言わない
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
@@ -236,7 +236,17 @@ const 前の字 = {
     if (大きさ.some((x) => !/^var\(--text-/.test(x))) 欠け.push(`${n}.css が字の段の外の値を持っている`);
     if (間.some((x) => x.split(/\s+/).some((y) => !/^var\(--gap-/.test(y)))) 欠け.push(`${n}.css が余白の段の外の値を持っている`);
   }
+  // 部品は、最初の答えのあとに near-late.js が読む。画面に書くと、「近く」を使わない人の答えまで遅くなる。
+  const 後 = createContext({ window: {} });
+  runInContext(読む("near-late.js"), 後);
+  const 部品 = 後.window.KonjakuNearLate.部品, 画面 = 読む("index.html");
+  for (const f of ["monument.js", "near.js", "walk.js", "nearby-words.js", "near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
+    if (部品.filter((x) => x.endsWith(`/${f}`)).length !== 1) 欠け.push(`near-late.js が ${f} を 1 回だけ読む形でない`);
+  for (const x of 部品) {
+    if (!existsSync(join(ROOT, "public", x))) 欠け.push(`near-late.js の ${x} が無い`);
+    if (画面.includes(`"${x}"`)) 欠け.push(`index.html が ${x} を先に読んでいる`);
+  }
   欠け.length
     ? bad(`「近く」と記録の部品の境界: ${欠け.join(" ／ ")}`)
-    : ok("「近く」と記録の部品は、計算が画面と通信を、描く側が字と通信を持たない");
+    : ok("「近く」と記録の部品は、計算が画面と通信を、描く側が字と通信を持たず、地図の画面は最初の答えのあとに読む");
 }

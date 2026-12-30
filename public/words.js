@@ -17,7 +17,7 @@
 //     answer.js       見出しと 2 行目の字
 //     swale.js        明治期の 14 区分
 //     verify.js       年代の定義
-//     monument.js     近くに残る災害の記録
+//     monument.js     災害の碑
 //     saved.js        保存した場所の控え
 //     when.js         時刻の言い方
 //     land.js         同じ土地について「もう取ってあるもの」

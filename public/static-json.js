@@ -21,7 +21,7 @@
   //   別の値にする根拠が、こちらで測れていない。
   //   実測（2026-09-05・本番・10 回ずつ・回線 1 本）は
   //     landform.json 0.36〜0.44 秒 / area-record.json 0.33〜0.44 /
-  //     muni.json 0.35〜0.58 / monument/tiles.json 0.31〜0.43。
+  //     muni.json 0.35〜0.58 / （いまは無い）monument/tiles.json 0.31〜0.43。
   //   これは速い回線 1 本の話で、遅い回線でどこまで伸びるかは測っていない。
   //   測っていない値で短く切ると、読めるはずのものを「読めなかった」にする。
   const TIMEOUT_MS = 8000;
@@ -33,8 +33,8 @@
   // 「無い」は返さない。
   //   配っていないものを取りに行くのは、こちらの不具合であって、
   //   利用者に「無い」と言ってよいことではない（掟 §1）。
-  //   何が無いかの判断は、呼ぶ側の Domain が表を見て決める
-  //   （monument.js は tiles.json を見て absent と unreachable を分けている）。
+  //   何が無いかの判断は、呼ぶ側の Domain が、読めた中身を見て決める
+  //   （monument.js は、束を読めたかどうかで absent と unreachable を分けている）。
   async function 取る(path, opt) {
     const f = opt?.fetch ?? g.fetch;
     if (typeof f !== "function") return { state: "unreachable", why: "取りに行けない" };
