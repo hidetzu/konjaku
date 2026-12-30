@@ -503,7 +503,7 @@ for (const f of htmlFiles) {
   runInContext(await readFile(join(PUB, "answer.js"), "utf8"), c);
   const A = c.KonjakuAnswer, W = c.KonjakuWords;
   const 字たち = [A.MAP.読めない, A.MAP.地形が無い, A.MAP.碑を読めない, A.WHERE.map, A.SAVE.書けない, A.SAVE.覚えておけない,
-    A.SAVE.そのまま, A.COPY.した, A.COPY.だめ, A.MONUMENT.出典, A.MONUMENT.建てた年(""), "この地点の記録ではありません", A.人の手()];
+    A.SAVE.そのまま, A.COPY.した, A.COPY.だめ, A.MONUMENT.出典, A.MONUMENT.建てた年(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.人の手()];
   if (字たち.some((t) => typeof t !== "string" || t.length < 5)) 欠け.push(`字を読めていない: ${JSON.stringify(字たち)}`);
   else for (const f of (await readdir(PUB)).filter((f) => f.endsWith(".js") && f !== "answer.js")) {
     const 本文 = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
