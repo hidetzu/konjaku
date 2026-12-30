@@ -2,10 +2,9 @@
    置くのは入力欄と、その結果だけ。地図も年代も出さない。
    色と 44px は top.css から借りる。ここで持ち直さない。 */
 /* 名乗りの帯のぶん下げる。帯は position:absolute なので、場所を取らない。 */
-.recv{max-width:38rem; margin:0 auto;
-  padding:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) var(--pad-md) 6rem}
+.recv{padding-block:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) 6rem}
 @media (min-width:700px){
-  .recv{padding:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) var(--pad-md) 8rem}
+  .recv{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) 8rem}
 }
 
 .recv__h{margin:0 0 var(--gap-sub); font-size:1.375rem; color:var(--ink)}
