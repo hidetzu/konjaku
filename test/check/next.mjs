@@ -2134,7 +2134,7 @@ else {
     //   ⚠ **数はここに書かない。**⚠ **SPEC の字と、⚠ 画面の実物を突き合わせる。**
     {
       const SPEC = readFileSync(join(ROOT, "docs/SPEC.md"), "utf8");
-      const 行 = SPEC.split("\n").find((l) => /\*\*土地の境目\*\*/.test(l));
+      const 行 = SPEC.split("\n").find((l) => /\| 土地の境目 \|/.test(l));
       if (!行) 欠け.push("docs/SPEC.md が「土地の境目」を知らない");
       else {
         // ⚠ **1 地点だけ、と言っていること**（⚠ 画面もそうなっている）

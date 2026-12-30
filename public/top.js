@@ -857,14 +857,11 @@
     if (seq !== askSeq) return;
     // 残っていて、白紙でないものだけを押せるようにする（modes.js が選ぶ）。
     const { state, eras: 残る, unread: 読めず } = 見かた.photo;
-    if (state === KonjakuModes.UNREACHABLE) {
-      photoRow.hidden = false;
-      photoEl.innerHTML = `<span class="none">うまく読み込めませんでした。残っているかどうかは分かっていません</span>`;
-      return;
-    }
+    // 字は words.js の 写真。読めなかったのか、無いのかも、渡した数でそこが言い分ける
+    const 字 = KonjakuWords.写真({ 残る: 残る.length, 読めず: state === KonjakuModes.UNREACHABLE ? null : 読めず });
     if (!残る.length) {
       photoRow.hidden = false;
-      photoEl.innerHTML = `<span class="none">この場所の空中写真は、残っていません</span>`;
+      photoEl.innerHTML = `<span class="none">${esc(字.見出し)}</span>`;
       return;
     }
     // 数はチップから数える。まとめの 1 行には出さない。
@@ -874,8 +871,8 @@
     erasLabel.hidden = false;
     // 読めなかった年代は、チップに出ない。黙ると「残っていない」と読まれるので、数を言う（掟 §1）。
     //   全部読めたときは、行ごと出さない。
-    erasMiss.textContent = 読めず ? `ほかの ${読めず} 年代は、うまく読み込めませんでした` : "";
-    erasMiss.hidden = !読めず;
+    erasMiss.textContent = 字.ほか;
+    erasMiss.hidden = !字.ほか;
     // 既定は地図。押されるまで写真は出さない。
     //   古い順。verify.js が時系列に並べ替えて返している。
     //   年は 2 行に割る（「1936」「–42」）。1 行だと 7 つが画面に収まらない。
