@@ -585,6 +585,33 @@ async function 書いてある件数() {
   return 件;
 }
 
+// ── ベクトルの地図の見張り（週 1 回）が、壊れ方を見分けるか ──────────
+// 外へは出ない。偽の返事で、緑 1 通りと赤 3 通りを見る。本番の描き方が変わって見張りが動かなくなったときも、ここで分かる。
+{
+  const { 見張る, 要るもの } = await import(pathToFileURL(join(ROOT, "test/vector-live-check.mjs")).href);
+  const { 地図, タイル } = await import(pathToFileURL(join(ROOT, "test/render/basemap-fake.mjs")).href);
+  const 返事 = (全体) => async (_, { headers }) => {
+    const [, a, b] = /bytes=(\d+)-(\d+)/.exec(headers.range).map(Number);
+    return new Response(全体.subarray(a, b + 1), { status: 206, headers: { etag: '"a"' } });
+  };
+  // 偽物に在るのは、水面と町の名だけ
+  const 要る = 要るもの.filter(([名]) => ["水面", "町の名"].includes(名)), 違い = [];
+  for (const [何, 取る, 要, 望み] of [
+    ["読める", 返事(地図()), 要る, "✓"],
+    ["断られる", async () => new Response("", { status: 403 }), 要る, "届かない"],
+    ["通信が落ちる", async () => { throw new TypeError("fetch failed"); }, 要る, "届かない"],
+    ["地図でない中身", 返事(Buffer.alloc(20000, 65)), 要る, "形が違う"],
+    ["層の名が全部違う", 返事(地図({ 中身: タイル.知らない層 })), 要る, "層や項目が無い"],
+    ["一部の層が無い", 返事(地図()), 要るもの, "層や項目が無い"],
+  ]) {
+    const 字 = [], 緑 = await 見張る({ 取る, 要る: 要, 間: 0, 待ち: [0], 記す: (s) => 字.push(s) });
+    if (緑 !== (望み === "✓") || !字[0].includes(望み) || 字.length !== (緑 ? 1 : 3)) 違い.push(`${何}: ${字.join(" ／ ")}`);
+  }
+  違い.length
+    ? bad(`ベクトルの地図の見張りが、壊れ方を見分けない: ${違い.join(" ｜ ")}`)
+    : ok("ベクトルの地図の見張りは、読めれば緑、届かない・形が違う・層や項目が無いは、やり直しても赤にする");
+}
+
 // ── 分けて回しても、⚠ 1 件も落ちないか ──────────────────────────
 // ⚠ **2026-08-22 に足した**（hidetzu/konjaku#190）。
 // ⚠ **`--shard=1/2` で分けたとき、⚠ 足して元に戻ることを見る。**

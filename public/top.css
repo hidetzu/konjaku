@@ -170,7 +170,7 @@ body{
 /* 上へ開く。積み上げの外に浮かせ、開いても板と出典を動かさない。 */
 .attrib__panel{
   position:absolute; right:0; bottom:calc(100% + var(--gap-sub)); z-index:1;
-  width:max-content; max-width:min(20rem, calc(100vw - var(--pad-sm) * 2));
+  width:max-content; max-width:min(20rem, calc(100vw - var(--pad-md) * 2));
   padding:var(--gap-row) var(--gap-row) 0;
   background:var(--surface); border:1px solid var(--line); border-radius:.5rem;
   font-size:var(--text-xs2); line-height:1.5; color:var(--ink);
@@ -592,7 +592,7 @@ body{
    落ちないので気づけない。実描画が幅そのものを見ている。
    地図（#map）は柱ではない。画面いっぱいのまま。 */
 .column{
-  left:var(--pad-sm); right:var(--pad-sm);
+  left:var(--pad-md); right:var(--pad-md);   /* 上の帯の中身（brand.css）と、端をそろえる */
 }
 
 @media (min-width:700px){
@@ -659,7 +659,7 @@ body{
   /* 段のすぐ上。右に出典（どの見かたでも、説明が上がっても出す）、左に「成り立ち」の色の意味。 */
   .corner{
     display:flex; flex-direction:row-reverse; align-items:flex-end; gap:var(--gap-row);
-    margin:0 var(--pad-sm) var(--gap-sub);
+    margin:0 var(--pad-md) var(--gap-sub);
   }
   .attrib{flex:none}
   #legend{
@@ -813,7 +813,7 @@ body{
   #legend .legend__miss{order:1; flex:1 0 100%; line-height:1.3}   /* 読めない所の断りは、色の下の行へ */
   #legend::before{content:"1"}   /* 色の意味は「ここ」だけにして、残りは「ほか n 種」へ回す */
   /* 土地の高さの説明は 1 行にする。2 行だと、点線の断りを板の外へ押し出す。 */
-  .height-key .near-height-key{display:flex; flex-wrap:wrap; max-width:calc(100vw - var(--pad-sm) * 2); column-gap:var(--gap-row); padding:var(--gap-sub) var(--gap-row)}
+  .height-key .near-height-key{display:flex; flex-wrap:wrap; max-width:calc(100vw - var(--pad-md) * 2); column-gap:var(--gap-row); padding:var(--gap-sub) var(--gap-row)}
   .height-key .near-height-key__bar i{width:.25rem}
 }
 /* 説明を置くと答えの段が欠ける画面では、土地の高さは色も出さない（説明の無い色を残さない）。 */

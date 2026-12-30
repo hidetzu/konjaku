@@ -4602,7 +4602,19 @@ CASES.push({
 //
 // ⚠ **「class が付いているか」を見ない。**⚠ **付け忘れた新しい板を見逃す**（⚠ いまと同じ）。
 //   ⚠ **幅そのものを見る。**⚠ **板が増えても勝手に捕まる。**
-// ⚠ **狭い幅（700px 未満）では全幅が正しい。**⚠ **見るのは広い幅だけ。**
+// ⚠ **狭い幅（700px 未満）では全幅が正しい。**⚠ **幅の数を見るのは広い幅だけ。**狭い幅は、帯の中身と端がそろうことを見る。
+CASES.push({
+  name: "狭い幅では、検索欄・出典の段・答えの字の端が、上の帯の中身とそろう",
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 375, height: 667 },
+  async check(page) {
+    // 板は画面の幅いっぱい（下の帯とつながる）なので、中の字の左端で見る
+    const { 端, 字 } = await page.evaluate(() => ({ 字: document.getElementById("gloss").getBoundingClientRect().left,
+      端: [".brand__inner", "#bar", "#corner"].map((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect(), c = getComputedStyle(e);
+        return [b.left + parseFloat(c.paddingLeft), b.right - parseFloat(c.paddingRight)]; }) }));
+    must(new Set(端.map(String)).size === 1 && 字 === 端[0][0], `端がそろっていない（帯・検索欄・出典の段・答えの字）: ${端.map((x) => x.join("〜")).join(" ／ ")} ／ ${字}`);
+    return 端[0].join("〜");
+  },
+});
 for (const [名, viewport] of [
   ["タブレット横", { width: 1024, height: 768 }],
   ["PC", PC],
