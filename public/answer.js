@@ -512,7 +512,10 @@
   const すぐそば = "すぐそば";
   const 近すぎる = (m) => m < 5;
   //   文に入れるのは 距離の数。距離の字 は、それだけで出すとき。「すぐそば」を文に差し込まない（分けて 1 文ずつ持つ）。
-  const 距離の数 = (m) => m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
+  //   995m からは、丸めると 1000m になるので「1.0km」。
+  const 距離の数 = (m) => m >= 995 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`;
+  // 「○以内」の範囲は、測った距離ではなく、こちらで決めた数。ちょうどの km なら「5km」と言い、「5.0km」と言わない。
+  const 範囲の数 = (m) => m >= 1000 && m % 1000 === 0 ? `${m / 1000}km` : 距離の数(m);
   const 距離の字 = (m) => 近すぎる(m) ? すぐそば : 距離の数(m);
   // 並びは border.js の 方角 が返す番号
   const 方角の名 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
@@ -522,7 +525,7 @@
   // 碑の、ほかの字。これも地図の「近く」と読み物が使う。
   const MONUMENT = {
     ここから: (m) => 近すぎる(m) ? すぐそば : `ここから ${距離の数(m)}`,
-    無い: (範囲m) => `${距離の数(範囲m)}以内に、この資料の碑はありません`,
+    無い: (範囲m) => `${範囲の数(範囲m)}以内に、この資料の碑はありません`,
     建てた年: (年) => `碑が建てられたのは ${年} 年`,
     // 碑の説明の行。災害の名と、碑の建立年（災害の年ではない。混同させない）。後 は、災害の名に続ける字。
     //   災害の名の <br> は改行の印。消すと 2 つの文がつながるので、空白にする。
@@ -531,6 +534,6 @@
     出典: "出典 国土地理院「自然災害伝承碑」",
   };
 
-  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
