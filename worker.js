@@ -1,7 +1,7 @@
 // 今昔のサーバ ── ⚠ **口は 2 つだけ。**⚠ **どちらも静的アセットに一致しないときだけ動く。**
 //
 //   /api/events     ⚠ 計測（`events.js`）
-//   /api/handoff*   ⚠ 合言葉で荷物を手渡す（`handoff.js`。`docs/sync-api.md`）
+//   /api/handoff*   ⚠ 合言葉で荷物を手渡す（`handoff.js`）
 //
 // ⚠ **計測は 2026-09-06 に作り直した**（Owner 判断。`docs/adr/0102`）。
 //   ⚠ **前は `/t` で、⚠ 日ごとに畳んだ数だけを持っていた**（β 版の指標）。
@@ -16,6 +16,10 @@
 //     として検査する。**⚠ **文字列や関数を出していると、⚠ そこで落ちる。**
 //   ⚠ **落ちるのは `wrangler dev --local`**（⚠ `deploy --dry-run` は通る）。
 //   ⚠ **つまり、⚠ 手元で本物を動かせなくなる。**⚠ **この形は検査が見張っている。**
+//
+// 手元で本物に近い形で動かす（`/take` と `/take.html` の行き来まで、本番と同じになる。`npm run serve` はならない）:
+//   npx wrangler d1 migrations apply konjaku --local
+//   npx wrangler dev --local
 import { route as handoff } from "./handoff.js";
 import { route as events } from "./events.js";
 
