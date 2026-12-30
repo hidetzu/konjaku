@@ -48,5 +48,21 @@
   const 面の中 = (lon, lat, 形) => 面たち(形).some(([縁, ...穴]) =>
     縁 !== undefined && 環の中(lon, lat, 縁) && !穴.some((環) => 環の中(lon, lat, 環)));
 
-  g.KonjakuGeo = { 横, 縦, 位置, 経度, 緯度, 半径, タイル幅m, 距離, 面たち, 面の中 };
+  // 区分の、おおよその広さ。どれが広いかを決めるためだけに使う。
+  //   経緯度のまま計算するので実面積ではない。穴も引かない。順位が出れば足りる。
+  const relativeArea = (shape) => {
+    let total = 0;
+    for (const face of 面たち(shape)) {
+      const outline = face[0] ?? [];
+      let doubled = 0;
+      for (let i = 0; i < outline.length; i++) {
+        const [x1, y1] = outline[i], [x2, y2] = outline[(i + 1) % outline.length];
+        doubled += x1 * y2 - x2 * y1;
+      }
+      total += Math.abs(doubled) / 2;
+    }
+    return total;
+  };
+
+  g.KonjakuGeo = { 横, 縦, 位置, 経度, 緯度, 半径, タイル幅m, 距離, 面たち, 面の中, relativeArea };
 })(typeof window === "undefined" ? globalThis : window);

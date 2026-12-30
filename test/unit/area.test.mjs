@@ -1,10 +1,10 @@
-// 区分の形（public/geo.js の 面たち・面の中）。点がどの区分に在るかは、答えと境目の両方が使う。
+// 区分の形（public/geo.js の 面たち・面の中・relativeArea）。点がどの区分に在るかは、答えと境目の両方が使う。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { 読み込む } from "./lib.mjs";
 
-const { 面たち, 面の中 } = 読み込む("geo.js").KonjakuGeo;
+const { 面たち, 面の中, relativeArea } = 読み込む("geo.js").KonjakuGeo;
 const 四角 = (西, 南, 東, 北) => [[西, 南], [東, 南], [東, 北], [西, 北], [西, 南]];
 
 test("点が区分の中に在るかは、穴を除いて、離れた面も見て決める", () => {
@@ -24,4 +24,22 @@ test("形の無い区分、面でない形、中身の無い面は、どこも�
   for (const 形 of [null, undefined, { type: "Point", coordinates: [0, 0] }, { type: "Polygon", coordinates: [] }, { type: "MultiPolygon", coordinates: [[]] }]) {
     assert.equal(面の中(0, 0, 形), false); assert.deepEqual([...面たち(形)].flat(), []);
   }
+});
+
+test("おおよその広さは、面の広さを足す。輪の向きと、閉じ方によらない", () => {
+  const square = 四角(5, 6, 9, 9), far = 四角(10, 10, 12, 11);
+  const area = (...faces) => relativeArea({ type: "MultiPolygon", coordinates: faces });
+  assert.equal(relativeArea({ type: "Polygon", coordinates: [square] }), 12);
+  assert.equal(area([[...square].reverse()]), 12, "逆向き");
+  assert.equal(area([square.slice(0, -1)]), 12, "始めの点に戻らない輪");
+  assert.equal(area([square], [[...far].reverse()]), 14, "向きの違う 2 つの面");
+});
+
+test("おおよその広さは、穴を引かない（いまの凡例の並びが、そう決まっている）", () => {
+  assert.equal(relativeArea({ type: "Polygon", coordinates: [四角(0, 0, 10, 10), 四角(4, 4, 6, 6)] }), 100);
+});
+
+test("形の無い区分、面でない形、中身の無い面の広さは 0", () => {
+  for (const shape of [null, undefined, { type: "LineString", coordinates: [[0, 0], [1, 1]] }, { type: "Polygon", coordinates: [] }, { type: "Polygon", coordinates: [[]] }, { type: "MultiPolygon", coordinates: [[]] }])
+    assert.equal(relativeArea(shape), 0);
 });

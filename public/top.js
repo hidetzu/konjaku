@@ -395,7 +395,7 @@
         const nm = tbl.codes[String(f.properties?.code ?? "")];
         if (!nm || !f.geometry) continue;
         g.fillStyle = paint(nm);
-        tally.set(nm, (tally.get(nm) ?? 0) + area(f.geometry));
+        tally.set(nm, (tally.get(nm) ?? 0) + KonjakuGeo.relativeArea(f.geometry));
         for (const 面 of KonjakuGeo.面たち(f.geometry)) {
           g.beginPath();
           for (const ring of 面) {
@@ -459,22 +459,6 @@
     // 割合は言わない。言わなければ嘘にならない。
     sheetState.hidden = 空 / (px.length / 4) <= 0.02;
     sheetState.textContent = sheetState.hidden ? "" : "白い所は、まだ分類されていません";
-  }
-
-  // 多角形のおおよその面積。どれが広いかを決めるためだけに使う。
-  //   経緯度のまま計算するので実面積ではない。順位が出れば足りる。
-  function area(geom) {
-    let a = 0;
-    for (const p of KonjakuGeo.面たち(geom)) {
-      const ring = p[0] ?? [];
-      let s2 = 0;
-      for (let i = 0, n = ring.length; i < n; i++) {
-        const [x1, y1] = ring[i], [x2, y2] = ring[(i + 1) % n];
-        s2 += x1 * y2 - x2 * y1;
-      }
-      a += Math.abs(s2) / 2;
-    }
-    return a;
   }
 
   // ⚠ **区分の色**。⚠ `landform.json` の区分名から作る。
