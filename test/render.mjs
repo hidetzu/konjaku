@@ -18,7 +18,7 @@ import { CASES as WALK_CASES } from "./render/walk.mjs";
 import { CASES as NEAR_CASES } from "./render/near-mode.mjs";
 import { CASES as BASEMAP_CASES } from "./render/basemap.mjs";
 import {
-  PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, waited, kindOfRequest,
+  PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
 import { createShelf } from "./render/shelf.mjs";
 import { spawn } from "node:child_process";
@@ -345,16 +345,6 @@ if (measured.length) {
   console.log(`\n\x1b[1m遅い順（上位 10）\x1b[0m`);
   for (const m of [...measured].sort((a, b) => b.ms - a.ms).slice(0, 10))
     console.log(`  ${(m.ms / 1000).toFixed(1).padStart(6)}s  外へ ${String(m.out).padStart(3)} 本  ${m.name.slice(0, 46)}`);
-  // ⚠ **届かなかった待ちを名乗る。**⚠ **握りつぶすと、⚠ 捨てた時間も、⚠ その先の主張も静かに消える**
-  //   （⚠ 2026-08-22 に、⚠ もう無い `#land` を 20 秒待っていたのを見つけた）。
-  if (waited.length) {
-    const lost = waited.reduce((a, w) => a + w.ms, 0);
-    console.log(`\n\x1b[1m⚠ 届かなかった待ち\x1b[0m`);
-    for (const w of waited)
-      console.log(`  ${(w.ms / 1000).toFixed(1).padStart(6)}s  ${w.label}`);
-    console.log(`  ⚠ 合計 ${(lost / 1000).toFixed(1)}s を待って、⚠ 届かなかった`
-      + `（⚠ **相手が止まりうるのか、⚠ こちらが消えたものを待っているのか**を見る）`);
-  }
   // ⚠ **本数の順でも出す**（2026-08-22）。⚠ **時間の順だけでは、⚠ 外への出方が見えない。**
   //   ⚠ **時間と本数は比例しない**（実測: 699 本で 9.1s ／ 0 本で 10.1s）。
   //   ⚠ **減らす先を選ぶには、⚠ 本数の物差しが要る。**
