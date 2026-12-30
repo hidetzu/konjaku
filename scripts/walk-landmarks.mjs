@@ -25,10 +25,11 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import "../public/geo.js";
+import "../public/basemap-vector.js";
 import { 日付 } from "../record-date.js";
 
 const DATA = new URL("../public/data/walk.json", import.meta.url);
-export const ARCHIVE = "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles";
+export const ARCHIVE = globalThis.KonjakuBasemapVector.ARCHIVE_URL;
 export const README = "https://raw.githubusercontent.com/gsi-cyberjapan/optimal_bvmap/main/readme.md";
 export const 一文 = "基本測量成果と位置付けているものではありません";
 const Z = 15;                 // 注記（Anno）に、施設の名前と種類がそろう縮尺

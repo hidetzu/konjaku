@@ -6,11 +6,12 @@
 //   試験公開なので、置き場・層・属性の名前が変わりうる。知っている層が 1 つも無いタイルは「読めない」に数える。
 //   数えないと、名前が変わった日から、何も無い土地の絵を黙って出し続ける。
 //
-// 環境: ブラウザだけ。vendor/vtread.js のあとに読む → globalThis.KonjakuBasemapVector
+// 環境: 描くのはブラウザだけ。vendor/vtread.js のあとに読む → globalThis.KonjakuBasemapVector
+//   scripts/walk-landmarks.mjs が、同じ地図データの住所（ARCHIVE_URL）を Node から借りる。読み込んだだけでは、何も始めない。
 (function (g) {
   "use strict";
 
-  const 置き場 = "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles";
+  const ARCHIVE_URL = "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles";
   // 1 回の読みが、これより長くかかれば「読めない」。決めた値。
   //   目次からタイルまでの 3〜4 回を合わせた時間では切らない。電波が弱くても進んでいるうちは待つ。
   //   切って画像へ戻すと、もっと多い量を同じ電波で読み直すことになる。
@@ -84,10 +85,10 @@
   //   ファイルは年に数回、丸ごと差し替わる。目次を読んだときの版と違えば、その中身は使わない。
   //   EtagMismatch を投げると、PMTiles が目次から 1 回だけ読み直す。
   const 読む口 = {
-    getKey: () => 置き場,
+    getKey: () => ARCHIVE_URL,
     async getBytes(offset, length, signal, 前の版) {
       const 期限 = AbortSignal.timeout(待つMS);
-      const r = await fetch(置き場, { headers: { range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store",
+      const r = await fetch(ARCHIVE_URL, { headers: { range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store",
         signal: signal ? AbortSignal.any([signal, 期限]) : 期限 });
       if (r.status !== 206) throw new Error(`下地を読めない（${r.status}）`);
       const 版 = r.headers.get("etag") ?? r.headers.get("last-modified");
@@ -101,8 +102,9 @@
   const そろえる = (px) => Math.round(px * devicePixelRatio) / devicePixelRatio;
 
   // 目次の頭は、場所が決まる前から読める。ほかの部品がそろうのを待たずに始める
-  const pm = new g.VTRead.PMTiles(読む口);
-  const 先に読む = () => { pm.getHeader().catch(() => {}); };   // 読めなければ、タイルを読むときに分かる
+  let archive = null;
+  const openArchive = () => (archive ??= new g.VTRead.PMTiles(読む口));
+  const 先に読む = () => { openArchive().getHeader().catch(() => {}); };   // 読めなければ、タイルを読むときに分かる
 
   // 続けて何枚も描くと、そのあいだ、答えの字を出す番が来ない。1 枚ごとに譲る
   const 譲る = () => new Promise((ok) => (g.scheduler?.postTask ? g.scheduler.postTask(ok, { priority: "background" }) : setTimeout(ok)));
@@ -256,7 +258,7 @@
     async function 読む(t) {
       const 要る = () => !片づけた && タイル.get(t.鍵) === t;
       try {
-        const r = await pm.getZxy(t.z, t.x, t.y);
+        const r = await openArchive().getZxy(t.z, t.x, t.y);
         if (r) await (列 = 列.then(譲る));
         if (!要る()) return;
         // 目次に無いタイル（遠い海など）は「無い」。読めたうえでの答えなので、地の色のまま
@@ -315,5 +317,5 @@
     };
   }
 
-  g.KonjakuBasemapVector = { 作る, 先に読む, 注記を選ぶ, isPhotoLabel, 置く所を決める, 上に掛かる };
-})(window);
+  g.KonjakuBasemapVector = { ARCHIVE_URL, 作る, 先に読む, 注記を選ぶ, isPhotoLabel, 置く所を決める, 上に掛かる };
+})(typeof window === "undefined" ? globalThis : window);
