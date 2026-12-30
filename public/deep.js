@@ -409,7 +409,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     if (!行.length) return;
     // 読めなかった資料が在ることは、畳んだままでも分かるようにする。
     //   数は言わない。ここに並ぶのは画面が読む資料の一部で、碑や揺れの値は入っていない。
-    readMiss.textContent = 行.some((x) => x.includes("読み込めませんでした")) ? "いま読み込めなかったものがあります" : "";
+    言う(readMiss, 行.some((x) => x.includes("読み込めませんでした")) ? "いま読み込めなかったものがあります" : "");
     readSec.hidden = false;
     readEl.innerHTML = 行.join("");
   }
