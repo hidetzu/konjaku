@@ -526,26 +526,23 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     yearsFold.hidden = true; 言う(yearsMiss, "");
     // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
     const got = await KonjakuStatic.取る("./data/area-record.json");
-    const j = got.state === "ok" ? got.data : null;
-    if (!j) {
+    // どの地域の記録かは era-record.js が決める（地図の「この周辺の記録」と同じ口）
+    const R = KonjakuEraRecord, { state, area: a } = R.地域を引く(got, lon, lat);
+    if (state === R.UNREACHABLE) {
       // 読めなかった。黙ると、その地域の資料が無い場所と見分けられない（掟 §1）
       nearSec.hidden = false;
       言う(yearsMiss, "地域の記録を、うまく読み込めませんでした");
       return;
     }
-    const a = (j.areas ?? []).find((x) => {
-      const b = x.bbox;
-      return b && lon >= b.w && lon <= b.e && lat >= b.s && lat <= b.n;
-    });
     if (!a) return;   // その地域の資料が無い。黙る（空の節を出すと「無い」の主張に読まれる）
 
     nearSec.hidden = false;
     yearsFold.hidden = false;
-    yearsLead.textContent = `${a.label}の、公式の記録（${(a.records ?? []).length} 件）`;
+    yearsLead.textContent = `${a.label}の、公式の記録（${a.records.length} 件）`;
     // 古い順。年表として読むので、時の流れの向きに並べる。
     //   散歩中は新しい順に 1 件だけ出しているが、あちらは「1 件を選ぶ」話で、
     //   ここは「並べて読む」話。目的が違うので並びも違ってよい。
-    const 並び = [...(a.records ?? [])].sort((x, y) => x.year - y.year);
+    const 並び = [...a.records].sort((x, y) => x.year - y.year);
     // 出来事の種類を、記録の文から見分ける（字と語は answer.js が持つ）。
     //   ⚠ 当たらない記録には何も付けない。⚠ 付けたことは、下の読み方に書く。
     //   印は年の左の細い列に置く。年と同じ行なので、縦は増えない。
