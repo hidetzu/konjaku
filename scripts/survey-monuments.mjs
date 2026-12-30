@@ -6,7 +6,7 @@
 //
 // ⚠ **回し方**: `node scripts/survey-monuments.mjs`
 //
-// ⚠ **404 を「0 件」と数えない**（⚠ `survey-pins.mjs` が 2026-08-29 に踏んだ）。
+// ⚠ **404 を「0 件」と数えない**（2026-08-29 に実際に踏んだ）。
 //   ⚠ **伝承碑は `maxNativeZoom: 7`。**⚠ **取れなかったことと、⚠ 無いことを分ける**（掟 §1）。
 import { setTimeout as sleep } from "node:timers/promises";
 

@@ -141,6 +141,7 @@
     $("listNote").hidden = !在る;
     // 1 件も無いうちは出さない（渡すものが無い）。出ている板も閉じる。
     crossDev.hidden = !在る;
+    $("crossDevNote").hidden = !在る;
     if (!在る) codeEl.hidden = true;
     // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
     //   読めなかったときは、別のことを言う（「無い」と言わない）。
@@ -223,6 +224,8 @@
     codeNote.textContent = note ?? "";
     codeAlt.open = !!リンクを開く;
     codeEl.hidden = false;
+    // 板へ移す。ボタンに残すと、読み上げでは板が出たことが分からない。閉じるとボタンへ戻る
+    codeEl.focus({ preventScroll: true });
   }
 
   crossDev.addEventListener("click", async () => {
@@ -240,7 +243,7 @@
       if (res.ok) 結果 = await res.json();
       else 結果 = { だめ: res.status };
     } catch { 結果 = { だめ: "通信" }; }
-    crossDevText.textContent = "PC やタブレットでも見る";
+    crossDevText.textContent = "別の端末に共有";
     if (!list.length) return;   // 待つあいだに 1 件も無くなった
 
     if (結果?.code) {

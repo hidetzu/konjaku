@@ -2,7 +2,7 @@
 //
 // ⚠ **これは事前処理。**⚠ **npm run check から呼ばない**（⚠ 相手先の答えに寄りかかる）。
 // ⚠ **回し方**: `node scripts/build-muni.mjs`
-// ⚠ **書き出す先（下の `OUT`）が、昔の置き場 `public-next/` のまま。**配っているのは `public/data/muni.json`。回す前に直す。
+// 書き出す先は、配っている `public/data/muni.json`。
 //
 // ⚠ **なぜ要るか**:
 //   ⚠ 地理院の逆ジオコーディングは、⚠ **町名（`lv01Nm`）と市区町村コード（`muniCd`）**を返す。
@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = "https://maps.gsi.go.jp/js/muni.js";
-const OUT = join(ROOT, "public-next", "data", "muni.json");
+const OUT = join(ROOT, "public", "data", "muni.json");
 
 const r = await fetch(SRC, { signal: AbortSignal.timeout(30000) });
 if (!r.ok) { console.error(`⚠ 取れなかった: ${r.status} ${SRC}`); process.exit(1); }
