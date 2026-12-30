@@ -277,8 +277,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       const e = new Error(String(r.status)); e.status = r.status; throw e;
     });
     const r = await KonjakuGround.nearby(lon, lat, 取る)
-      .catch(() => ({ 地盤: { state: "unreachable" }, 見込み: { state: "unreachable" },
-                      版: KonjakuGround.版 }));
+      .catch(() => ({ 地盤: { state: "unreachable" }, 見込み: { state: "unreachable" } }));
     // どちらも無いなら、節ごと出さない（海の上がこれ）。黙るのではなく、
     //   そこはそもそも「この資料の対象範囲」ではない。
     if (r.地盤.state === "absent" && r.見込み.state === "absent") return;
@@ -326,7 +325,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       for (const x of r.見込み.段) {
         const li = document.createElement("li");
         const k = document.createElement("span"); k.className = "ground__k";
-        k.textContent = W.震度(x.震度);
+        k.textContent = W.震度(x.key);
         const v = document.createElement("span"); v.className = "ground__v";
         v.textContent = KonjakuAnswer.確率の字(x.確率);
         // 4 つの値を見くらべられるようにする。字と字のあいだの空きに置くので、行は増えない。
@@ -343,7 +342,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
 
     // 値の断りと出典は、値を 1 つでも出したときだけ
     const 値が在る = r.地盤.state === "ok" || r.見込み.state === "ok";
-    groundFrom.textContent = 値が在る ? W.出典(r.版) : "";
+    groundFrom.textContent = 値が在る ? W.出典 : "";
     groundNote.textContent = 値が在る ? W.断り : "";
     groundFrom.hidden = groundNote.hidden = !値が在る;
 

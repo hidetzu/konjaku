@@ -26,22 +26,14 @@
 (function (g) {
   "use strict";
 
+  // 画面に出す版の名は answer.js の GROUND.出典。ここの版を替えたら、そちらも替える
   const BASE = "https://www.j-shis.bosai.go.jp/map/api";
   const 表層 = `${BASE}/sstrct/V2/meshinfo.geojson`;
   const 揺れ = `${BASE}/pshm/Y2024/AVR/TTL_MTTL/meshinfo.geojson`;
 
-  // 版。画面に出す（どの版を読んだかが分からないと、あとで突き合わせられない）。
-  const 版 = { 表層: "表層地盤 V2", 揺れ: "確率論的地震動予測地図 2024 年版" };
-
   // 出す 4 段。1 つだけ出すと切り取りになる。
-  //   キーは J-SHIS の項目名。字は今昔が決める（Display は words 側の仕事だが、
-  //   ここは「どの段を出すか」の定義なので Domain に置く）。
-  const 段 = [
-    { key: "T30_I45_PS", 震度: "5弱" },
-    { key: "T30_I50_PS", 震度: "5強" },
-    { key: "T30_I55_PS", 震度: "6弱" },
-    { key: "T30_I60_PS", 震度: "6強" },
-  ];
+  //   キーは J-SHIS の項目名。画面に出す字は answer.js の GROUND.震度 が、キーから決める。
+  const 段 = ["T30_I45_PS", "T30_I50_PS", "T30_I55_PS", "T30_I60_PS"].map((key) => ({ key }));
 
   // 丸めると 0% になる値がある。
   //   実測（2026-09-02）: 軽井沢の震度6強以上は 0.000261。小数第 1 位で丸めると 0.0%。
@@ -80,7 +72,7 @@
       : { state: s.state };
 
     const 見込み = p.state === "ok"
-      ? { state: "ok", 段: 段.map((x) => ({ 震度: x.震度, 確率: 数(p.p[x.key]) }))
+      ? { state: "ok", 段: 段.map((x) => ({ key: x.key, 確率: 数(p.p[x.key]) }))
             .filter((x) => x.確率 !== null) }
       : { state: p.state };
 
@@ -88,8 +80,8 @@
     if (見込み.state === "ok" && 見込み.段.length !== 段.length)
       見込み.state = "unreachable", 見込み.段 = [];
 
-    return { 地盤, 見込み, 版 };
+    return { 地盤, 見込み };
   }
 
-  g.KonjakuGround = { 表層, 揺れ, 版, 段, ごくわずか, ほぼ確実, nearby };
+  g.KonjakuGround = { 表層, 揺れ, 段, ごくわずか, ほぼ確実, nearby };
 })(typeof window === "undefined" ? globalThis : window);

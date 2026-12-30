@@ -200,9 +200,7 @@
   // 例示は駅→川→施設→丁目の順。その土地が何であるかの見当が一番早く付く順に並べている。
   const SAMPLE_ORDER = [TRANSPORT, NATURE, FACILITY, CHOME];
   function describe(row, area) {
-    // 町字や駅の行は題名に都道府県が入らないので、区域の住所を頭に付けて場所を示す
-    const where = row.src === ADDRESS || !area.label ? "" : area.label + " ／ ";
-    if (area.count <= 1) return where + "この区域で見つかったのはこの1件";
+    // 町字や駅の行は題名に都道府県が入らないので、区域の住所を頭に付けて場所を示す。字は words.js
     const picked = [];
     for (const s of SAMPLE_ORDER) {
       if (picked.length >= 3) break;
@@ -212,8 +210,8 @@
         if (picked.length >= 3) break;
       }
     }
-    return where + `この区域に ${area.count}件`
-      + (picked.length ? `： ${picked.join("・")}` : "");
+    return global.KonjakuWords.候補の区域({
+      区域: row.src === ADDRESS ? "" : area.label ?? "", 件数: area.count, 例: picked });
   }
 
   // ---- 同格の競合（語が複数の場所を同じ資格で指している）----

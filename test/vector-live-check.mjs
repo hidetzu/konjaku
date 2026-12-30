@@ -65,6 +65,7 @@ export async function 見る({ 取る = fetch, 要る = 要るもの, 所 = 場�
     } catch (e) { 届かない = `${e.name} ${e.cause?.code ?? ""}`.trim(); throw e; }
   };
   const g = { VTRead: new Function(`${await 読む("vendor/vtread.js")};return VTRead`)() };
+  new Function("window", await 読む("words.js"))(g);   // 出典の字
   new Function("window", "document", "devicePixelRatio", "getComputedStyle", "requestAnimationFrame", "fetch", "console", "Path2D",
     await 読む("basemap-vector.js"))(g, 紙(描いた), 1, (e) => ({ color: /--map-([\w-]+)/.exec(e.style.color)?.[1] }),
     (f) => setTimeout(f), 控えて取る, { warn: (_, 鍵, e) => 訳.push(`${鍵}: ${e.message}`) },

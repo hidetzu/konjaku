@@ -29,7 +29,7 @@
     // 番号の押しを、下の地図への押しにしない（地図が指を取ると、番号に届かない）
     地図.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.stopPropagation(); });
     const 列 = g.createNearList(一覧, { onRetry: 調べ直す });
-    const 高さ = g.createNearHeight(高さの層, 高さの説明, 標高, 高さが変わった);
+    const 高さ = g.createNearHeight(高さの層, 高さの説明, 字.高さの字, 標高, 高さが変わった);
     let 所 = null;            // いまの場所と、そこの境目・碑。場所が替わったら、丸ごと替える
     let 束, 道;               // 碑と散歩道。undefined は、まだ返っていない。場所によらないので、使い回す
     let 頼んだ = false, 出ている = false;

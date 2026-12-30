@@ -1,6 +1,7 @@
 // 土地の高さを、地図に薄い色で重ねる。渡された 2 つの器の中だけを触る。
 //
-//   const 高さ = createNearHeight(層の器, 説明の器, 読む, 変わった);
+//   const 高さ = createNearHeight(層の器, 説明の器, 言葉, 読む, 変わった);
+//     言葉 は、説明に出す { 名, 低い, 高い }
 //     読む(z, x, y) は標高タイル 1 枚。verify.js の loadImage の返り（{ state, image }）をそのまま渡す
 //     変わった() は、色が出たか消えたときに呼ぶ（出典の字を合わせるため）
 //   高さ.出す("kanazawa", { left, top, w, h, z });   地図を動かすたびに、同じ形で呼ぶ
@@ -35,7 +36,7 @@
     return x === 無し ? null : (x < 無し ? x : x - 2 ** 24) * .01;
   };
 
-  g.createNearHeight = (層の器, 説明の器, 読む, 変わった = () => {}) => {
+  g.createNearHeight = (層の器, 説明の器, 言葉, 読む, 変わった = () => {}) => {
     const 層 = 作る("div", "near-height"), 控え = new Map();
     let 道 = null, 範囲 = null, 色 = [];
 
@@ -93,8 +94,8 @@
       帯.append(...Array.from({ length: 色数 }, (_, i) => {
         const e = 作る("i"); e.style.background = `var(--height-${i + 1})`; e.style.opacity = 濃さ; return e;
       }));
-      目盛.append(作る("span", "", "低い"), 帯, 作る("span", "", "高い"));
-      箱.append(作る("p", "near-height-key__name", "土地の高さ"), 目盛);
+      目盛.append(作る("span", "", 言葉.低い), 帯, 作る("span", "", 言葉.高い));
+      箱.append(作る("p", "near-height-key__name", 言葉.名), 目盛);
       return 箱;
     }
 
