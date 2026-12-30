@@ -452,3 +452,23 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     return (await 見る(page)).頭;
   });
 }
+
+足す("番号の横に名が出ているあいだだけ、地図の側の同じ名が消える", "富岡", async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  await 待つ(page, () => [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility() && e.textContent.includes("深川不動尊")), "深川不動尊の番号が出る");
+  await page.waitForTimeout(400);
+  // 番号の左どなり。地図の側の名は、番号を真ん中にして書かれる
+  const 濃さ = (所) => page.evaluate(([x, y]) => {
+    const c = document.querySelector('[data-layer="base-text"] canvas'), k = c.width / c.clientWidth;
+    const d = c.getContext("2d").getImageData((x - 40) * k, (y - 6) * k, 24 * k, 12 * k).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++;
+    return n;
+  }, 所);
+  const 所 = await page.evaluate(() => { const e = [...document.querySelectorAll(".near-mark")].find((e) => e.textContent.includes("深川不動尊")); return [parseFloat(e.style.left), parseFloat(e.style.top)]; });
+  const 近 = await 濃さ(所);
+  await page.locator('#modes [data-mode="map"]').click(); await page.waitForTimeout(400);
+  const 地 = await 濃さ(所);
+  must(地 > 50, `「地図」で、同じ所に名が書かれていない（この検査が何も見ていない）: ${地}`);
+  must(近 === 0, `番号の横に名が在るのに、地図の側にも同じ名が残っている: ${近}`);
+  return `地図の側の字 ${地} → ${近}`;
+});

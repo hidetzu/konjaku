@@ -56,10 +56,11 @@
   }
 
   // 先に置くものから、大きい順に置く。重なるものと、近くに同じ名があるものは出さない。字の幅(文, 大) は、呼ぶ側が渡す
-  function 置く所を決める(候補, 字の幅) {
+  //   印の名 は、地図の上の印が名を出している所 [{ 文, x, y }]。近くの同じ名は出さない
+  function 置く所を決める(候補, 字の幅, 印の名 = []) {
     const 塞 = [], 置いた = [];
     for (const a of [...候補].sort((a, b) => a.後 - b.後 || b.大 - a.大)) {
-      if (!a.絵 && 置いた.some((b) => b.文 === a.文 && Math.hypot(b.x - a.x, b.y - a.y) < 同じ名の間)) continue;
+      if (!a.絵 && [...印の名, ...置いた].some((b) => b.文 === a.文 && Math.hypot(b.x - a.x, b.y - a.y) < 同じ名の間)) continue;
       const 全 = [...a.文], 行 = [];
       for (let i = 0; i < 全.length; i += 一行) 行.push(全.slice(i, i + 一行).join(""));
       const w = a.絵 ? a.大 + 4 : Math.max(...行.map((s) => 字の幅(s, a.大))) + 12;
@@ -200,9 +201,10 @@
     }
 
     const 字の書体 = (大) => `600 ${大}px ${字体}`;
+    let 印の名 = [];
     function 字を置く() {
       置いた = 置く所を決める([...タイル.values()].flatMap((t) => t.字 ?? []),
-        (文, 大) => { 物差し.font = 字の書体(大); return 物差し.measureText(文).width; });
+        (文, 大) => { 物差し.font = 字の書体(大); return 物差し.measureText(文).width; }, 印の名);
     }
 
     function 記号を描く(p, { 絵, 大, 文 }, x, y) {
@@ -300,6 +302,7 @@
         水を見せる = 見せる;
         for (const t of タイル.values()) if (見せる) { if (t.層) 水を写す(t); } else { t.水?.remove(); t.水 = null; }
       },
+      印の名を除く(次) { 印の名 = 次; 字を置く(); if (範囲) 字を描く(); },
       様子: () => (読めない ? "unreachable"
         : [...タイル.values()].some((t) => t.el.dataset.state === "pending") ? "pending" : "ok"),
       片づける() { 片づけた = true; タイル.clear(); 面.remove(); 字.remove(); 水.remove(); },

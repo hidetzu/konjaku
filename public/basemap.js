@@ -54,6 +54,7 @@
   //   面・字・水           置く物。字と水は、別に無ければ null。水は、水の所だけの絵（面に色を重ねるとき、その上に置く）
   //   水を出す(する)       水の絵を作る・消す。水が null なら、呼ばれない
   //   描く({ left, top, w, h, z })   置く・動かす・縮尺・大きさを、これ 1 つで受ける
+  //   印の名を除く([{ 文, x, y }])   地図の上の印が名を出している所。同じ名の字を出さない。字が無ければ、持たない
   //   色み("light"|"dark") 画面の明暗が替わった
   //   様子()               "pending" ／ "ok" ／ "unreachable"。替わったら 変わった() を呼ぶ。
   //                        データに無いタイルは「無い」と読めたので ok のうち
@@ -83,7 +84,7 @@
     const 面 = 層を作る("base").el, 字 = 層を作る("base-text").el, 水 = 層を作る("base-water").el;
     const 端末 = matchMedia("(prefers-color-scheme: dark)");
     const 明暗 = () => document.documentElement.dataset.theme || (端末.matches ? "dark" : "light");
-    let いま = null, 範囲 = null, 水の下 = null;
+    let いま = null, 範囲 = null, 水の下 = null, 印の名 = "[]";
 
     function 画像へ(理由) { console.warn("下地を画像の地図へ戻した", 理由); 差す(画像); }
     function 差す(作る) {
@@ -114,6 +115,8 @@
     new MutationObserver(色み).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return { 面, 字, 出典: () => いま.出典,
       描く(次) { 範囲 = 次; いま.描く(次); },
+      // 地図を引くたびに呼ばれるので、替わったときだけ置き直す
+      印の名を除く(次) { const 字 = JSON.stringify(次); if (印の名 !== 字) { 印の名 = 字; いま.印の名を除く?.(次); } },
       水を出す(下) { if (水の下 !== 下) { 水の下 = 下; 水を置く(); } },
     };
   }
