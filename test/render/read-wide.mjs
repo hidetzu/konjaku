@@ -20,7 +20,7 @@ const の場所 = (url) => { const [z, x] = 何番(url); return [甲, 乙, 丙].
 const 開ける = { "access-control-allow-origin": "*" };
 const 絵 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
-const 外を返す = async (page) => {
+export const 外を返す = async (page) => {
   await page.route((u) => u.origin !== NEXT_BASE, (r) => r.fulfill({ status: 404, headers: 開ける, body: "" }));
   await page.route((u) => /cyberjapandata\.gsi\.go\.jp$/.test(u.hostname) && /\.(png|jpg)$/.test(u.pathname),
     (r) => r.fulfill({ status: 200, headers: 開ける, contentType: "image/png", body: 絵 }));
@@ -190,18 +190,6 @@ const 足す = (name, check, { 並び = [甲, 乙, 丙], width = 1280, height = 
   return 乙.name;
 });
 
-足す("目次で飛んでも、「戻る」1 回で前の画面へ帰れる", async (page) => {
-  await 読めた(page, 甲);
-  const 前 = await page.evaluate(() => history.length);
-  await page.locator("#reader .toc a").last().click(); await page.waitForTimeout(900);
-  const r = await page.evaluate(() => ({ 巻いた: scrollY, 履歴: history.length,
-    焦点: document.activeElement?.closest("section")?.id ?? null }));
-  must(r.巻いた > 100, `飛んでいない: ${JSON.stringify(r)}`);
-  must(r.履歴 === 前, `履歴が増えている: ${前} → ${r.履歴}`);
-  must(r.焦点 && r.焦点 !== "reader", `焦点が節へ移っていない: ${r.焦点}`);
-  return `${r.焦点} へ`;
-});
-
 足す("別のタブで消えても、読んでいる物を取り上げない", async (page) => {
   await 読めた(page, 甲);
   for (const 並び of [[乙, 丙], []]) {
@@ -230,7 +218,8 @@ for (const [名, width, height, 字] of [["1280", 1280, 800, 1], ["700", 700, 90
     if (字 > 1) await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, 字);
     await 読めた(page, 甲); await page.waitForTimeout(500);
     const r = await page.evaluate(() => {
-      const 枠 = [...document.querySelectorAll("#reader .frame__win")].filter((w) => w.querySelector("img"));
+      const 枠 = [...document.querySelectorAll("#reader .frame__win, #reader .near__map")]
+        .filter((w) => w.checkVisibility() && w.querySelector("img"));
       return {
         絵: 枠.length,
         悪い: 枠.filter((w) => {
@@ -242,12 +231,12 @@ for (const [名, width, height, 字] of [["1280", 1280, 800, 1], ["700", 700, 90
             || a.right - b.right > 3 || a.bottom - b.bottom > 3 || b.left < a.left || c.scrollWidth > c.clientWidth + 1;
         }).length,
         あふれ: document.documentElement.scrollWidth - innerWidth,
-        小さい: [...document.querySelectorAll("#list a, #list button, #reader .back, #reader .toc a")]
+        小さい: [...document.querySelectorAll("#list a, #list button, #reader .back, #reader .photo__era, #reader summary")]
           .filter((e) => e.checkVisibility()).map((e) => [e.textContent.trim().slice(0, 10), e.getBoundingClientRect()])
           .filter(([, b]) => b.width < 44 || b.height < 44).map(([t]) => t),
       };
     });
-    must(r.絵 >= 2, `絵が ${r.絵} 枚しか無い（この検査が何も見ていない）`);
+    must(r.絵 >= 1, `絵が ${r.絵} 枚しか無い（この検査が何も見ていない）`);
     must(!r.悪い, `出典が隠れている・右下に無い絵が ${r.悪い} / ${r.絵} 枚`);
     must(r.あふれ <= 0, `横に ${r.あふれ}px あふれている`);
     must(!r.小さい.length, `44 を割る: ${r.小さい}`);
@@ -284,6 +273,30 @@ for (const [名, width, height, 字] of [["1280", 1280, 800, 1], ["700", 700, 90
   must(/2/.test(言った), `何件足したかを言っていない: ${言った}`);
   return 言った;
 }, { 並び: null, path: "/take", setup: (page) => 合言葉の口(page) });
+
+{
+  // 要求の並びが場所で変わると、見ている地方が配信元へ伝わる。3 つは、東京・金沢・札幌
+  const 頼んだ = [];
+  足す("どの地方の場所を選んでも、このサイトへ頼むものは同じ", async (page) => {
+    const 組 = [];
+    for (const [n, p] of [甲, 乙, 丙].entries()) {
+      if (n) { 頼んだ.length = 0; await 行(page, n).click(); }
+      await 読めた(page, p);
+      await page.waitForFunction(() => document.getElementById("nearSec")?.hidden === false, null, { timeout: 20000 });
+      await page.waitForTimeout(1000);
+      組.push([...頼んだ].sort());
+    }
+    // 区分の表（landform.json）は、場所によらず、開いて 1 回だけ読む
+    const データ = 組.map((x) => x.filter((u) => u.startsWith("/data/") && u !== "/data/landform.json").join(" "));
+    must(データ[0].includes("/data/monument/all.json"), `碑の束を読んでいない（この検査が何も見ていない）: ${データ[0]}`);
+    must(データ[1] === データ[0] && データ[2] === データ[0], `場所で、読むデータが違う: ${データ.join(" ／ ")}`);
+    must(組[1].join() === 組[2].join(), `場所で、要求が違う: ${組[1]} ／ ${組[2]}`);
+    return `${データ[1]}`;
+  }, { async setup(page) {
+    頼んだ.length = 0;
+    page.on("request", (r) => { const u = new URL(r.url()); if (u.origin === NEXT_BASE && u.pathname !== "/api/events") 頼んだ.push(u.pathname + u.search); });
+  } });
+}
 
 // 場所が、どこへ届くか。/privacy の 4 の文と合わせて直すこと（ここが落ちたら、文も見る）。
 {

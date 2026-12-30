@@ -20,21 +20,30 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   const { esc } = window.KonjakuEsc ?? { esc: (s) => s };
   const backEl = $("back"), placeEl = $("place"), glossEl = $("gloss"), termEl = $("term");
   const glossSrcEl = $("glossSrc"), glossSubEl = $("glossSub"), glossNoteEl = $("glossNote");
-  const monSec = $("monSec"), monLead = $("monLead"), monEl = $("mon"), monCite = $("monCite");
   const whySec = $("whySec"), whyEl = $("why");
   const groundSec = $("groundSec"), groundH = $("groundH"), groundScope = $("groundScope");
   const groundEl = $("ground"), groundFrom = $("groundFrom"), groundNote = $("groundNote");
-  const tocSec = $("toc"), tocL = $("tocL");
-  const borderSec = $("borderSec"), borderH = $("borderH"), borderLine = $("borderLine");
-  const borderDir = $("borderDir"), borderTo = $("borderTo"), borderFar = $("borderFar");
-  const borderNote = $("borderNote"), borderFrom = $("borderFrom");
-  const nearSec = $("nearSec"), nearLead = $("nearLead"), yearsEl = $("years");
-  const nearNote = $("nearNote"), nearFrom = $("nearFrom");
-  const readSec = $("readSec"), readEl = $("read");
-  const timeSec = $("timeSec"), timeLead = $("timeLead");
-  const framesEl = $("frames"), timeNote = $("timeNote");
-  const aroundEl = $("around"), aroundLead = $("aroundLead");
+  const groundMore = $("groundMore");
+  const nearSec = $("nearSec"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems");
+  const borderNote = $("borderNote"), monLead = $("monLead"), nearFrom = $("nearFrom");
+  const farFold = $("farFold"), farLead = $("farLead"), farItems = $("farItems"), farNote = $("farNote");
+  const yearsFold = $("yearsFold"), yearsLead = $("yearsLead"), yearsEl = $("years");
+  const yearsMiss = $("yearsMiss"), yearsFrom = $("yearsFrom"), nearNote = $("nearNote");
+  const readSec = $("readSec"), readEl = $("read"), readMiss = $("readMiss");
+  const timeSec = $("timeSec"), timeLead = $("timeLead"), timeNote = $("timeNote"), timeMiss = $("timeMiss");
+  const photo = $("photo"), photoThen = $("photoThen"), photoNow = $("photoNow"), photoEras = $("photoEras");
+  const aroundFold = $("aroundFold"), aroundLead = $("aroundLead"), aroundMiss = $("aroundMiss");
   const sharesEl = $("shares"), aroundNote = $("aroundNote");
+
+  // 1 行を出す。空なら、行ごと隠す（中身の無い枠を残さない）。
+  const 言う = (el, 字) => { el.textContent = 字; el.hidden = !字; };
+  // 押すと開く 1 段。見出しは、読まなくても中身が分かる字にする。
+  const 畳む = (見出し, 中) => {
+    const d = document.createElement("details"); d.className = "fold";
+    const s = document.createElement("summary"); s.textContent = 見出し;
+    d.append(s, ...中);
+    return d;
+  };
 
   // 戻る道。入口が 3 つあるので、行き先を名指しできない。
   //   地図 → ここ         地図へ戻るのが自然
@@ -103,59 +112,14 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     glossNoteEl.textContent = 断り; glossNoteEl.hidden = !断り;
     termEl.textContent = `国土地理院の区分：${t.value}`;
     drawTime(lon, lat);
-    drawWhy(t, meiji);
-    drawElev(lon, lat, t);
+    drawWhy(lon, lat, t, meiji);
     drawGround(lon, lat);
-    drawBorder(lon, lat);
-    drawToc();
-    drawAround(lon, lat);
     drawNear(lon, lat);
+    drawAround(lon, lat);
+    drawYears(lon, lat);
     drawRead(lon, lat, t);
-    drawMonuments(lon, lat);
   }
 
-  // この画面の目次。
-  //   節が 7 つ・6〜9 画面ぶんあるので、飛べるようにする（実測 2026-09-05・本番）。
-  //   字は節の見出しから借りる。2 か所で別の字にしない。
-  //   出せる節だけを並べる。hidden の節へ飛ばすと、押しても何も起きない。
-  //   節が 1 つしか出ないなら、目次そのものを出さない（飛ぶ先が無い）。
-  //   節は非同期で出てくるので、そのつど作り直す。
-  function drawToc() {
-    const 節 = [...root.querySelectorAll(":scope > section.sec")]
-      .filter((s) => !s.hidden && s.id && s.querySelector("h2"));
-    tocL.innerHTML = "";
-    if (節.length < 2) { if (!tocSec.hidden) tocSec.hidden = true; return; }
-    for (const s of 節) {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = `#${s.id}`;
-      a.textContent = (s.querySelector("h2").textContent || "").trim();
-      li.append(a);
-      tocL.append(li);
-    }
-    if (tocSec.hidden) tocSec.hidden = false;
-  }
-
-  // 節は非同期で出てくる（地盤・境目・碑は、相手先から返ってから）。
-  //   1 度だけ作ると、そのとき隠れていた節が目次に入らない。実際にそうなった。
-  //   hidden が変わったら作り直す。器ではなく、結果を見る。
-  //
-  //   見るのは節だけ。目次そのものも #doc の中に在るので、
-  //   自分の hidden を変えたら自分を呼び直して止まらなくなる。実際に止まらなくなった。
-  new MutationObserver((ms) => {
-    if (ms.some((m) => m.target instanceof Element
-      && m.target.matches("article > section.sec"))) drawToc();
-  }).observe(root,
-    { subtree: true, attributes: true, attributeFilter: ["hidden"] });
-
-  // この先で、土地が変わる（2026-09-05。v0.3.0）。
-  //   読んだ答えを、足で確かめられる唯一の場所。出すのは 1 地点だけ。
-  //
-  //   ⚠ 「次に歩く」とは言わない。実測（2026-09-04・17 地点）で 9〜283m・中央値 100m。
-  //     多くの土地で、境目はすぐそこにある。歩いて向かう場所ではない。
-  //   ⚠ 地形分類が無い土地では、節ごと出さない（2026-09-05）。
-  //     出せない理由を書くと、できないことから書き始めることになる。
-  //   ⚠ 所要時間は出さない。実測していない（歩く速さも道のりも知らない）。
   // 1 回の深掘りで 1 回だけ数える（⚠ 同じ地点を数え直さない）。
   //   ⚠ 画面が再描画されても、⚠ 分母が水増しされないようにする。
   let 数えた = false;
@@ -165,103 +129,109 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     境目を数える?.(判定);
   };
 
-  async function drawBorder(lon, lat) {
-    borderSec.hidden = true;
-    const W = KonjakuAnswer.BORDER;
-    const r = await Konjaku.border(lon, lat).catch(() => null);
+  // このまわりに在るもの ── 土地の境目と、災害の碑。
+  //   小さい地図に番号で示し、下に同じ番号で、名前と、ここからの距離を言う。
+  //   地図に入らない碑は「少し遠い碑」に畳む。
+  //
+  //   ⚠ 碑があることと、この場所が被災したことは別。だから断りを必ず添える。
+  //     碑が 1 つも無いときも黙らない（掟 §1）。
+  //   ⚠ 地形分類が無い土地では、境目は何も言わない（2026-09-05。できないことから書き始めない）。
+  //   ⚠ 災害の名と種別は、出典の字をそのまま出す。年を 1 つに丸めない（「(1884、他)」もある）。
+  //   ⚠ 距離は、選んだ場所から測っている。「現在地から」とは言わない。
+  const 被災の断り = KonjakuAnswer.MONUMENT_NOTE;
+  const 番号の地図 = { z: 16, 幅: 480, 高: 360, 余白: 24 };   // 東京で約 930m × 700m
+
+  async function drawNear(lon, lat) {
+    const 取る = (p) => KonjakuStatic.取る(p)
+      .then((r) => (r.state === "ok" ? r.data : Promise.reject(new Error(r.why))));
+    const [b, m] = await Promise.all([
+      Konjaku.border(lon, lat).catch(() => null),
+      KonjakuMonument.nearby(lon, lat, 取る).catch(() => ({ state: "unreachable", items: [] })),
+    ]);
     // どの土地で成立するかを数える（2026-09-30。hidetzu/konjaku#481）。
     //   ⚠ 出せたときだけ数えると、分母が作れない。出せなかったときも送る。
     //   ⚠ 送るのは 5 通りのどれか、だけ。座標も距離も区分名も送らない。
     //   ⚠ 判定は ok でも区分名が引けないことがある（対照表が読めなかったとき）。
-    //     そのときは画面に何も出ないので、成立したとは数えない。
-    //   ⚠ 計測のために画面を壊さない（.claude/rules/javascript.md）。参照は ?. で通す。
-    //     ⚠ ただし measure.js ごと読めないときは、measure-send.js が先に落ちる（実測 2026-09-30）。
-    //       ここが守るのは「一覧だけが欠けたとき」で、そちらは別の話。
-    数える(!r ? "読めなかった"
-      : r.ok ? (r.value && r.from ? "ok" : "読めなかった")
-      : (r.why && globalThis.KonjakuMeasure?.BORDERS?.has(r.why)) ? r.why
+    数える(!b ? "読めなかった"
+      : b.ok ? (b.value && b.from ? "ok" : "読めなかった")
+      : (b.why && globalThis.KonjakuMeasure?.BORDERS?.has(b.why)) ? b.why
       : "読めなかった");
-    // 読めなかったときも、節ごと出さない。ここは補助であって、答えではない。
-    //   ⚠ 「取れなかった」を「無い」と書かないので、そもそも何も書かない
-    if (!r?.ok || !r.value || !r.from) return;
 
-    borderH.textContent = W.見出し;
-    borderLine.textContent = W.文(r.from, r.value);
-    borderDir.textContent = r.方角;
-    borderTo.textContent = r.value;
-    borderFar.textContent = W.的(r.方角, KonjakuAnswer.距離の字(r.m));
-    borderNote.textContent = W.断り;
-    borderFrom.textContent = W.出典;
-    borderSec.hidden = false;
+    const B = KonjakuAnswer.BORDER, km = KonjakuAnswer.距離の字;
+    const 境目 = b?.ok && b.value && b.from
+      ? { 点: b.点, m: b.m, 名: B.名(b.value), 行: [B.的(b.方角, km(b.m))] } : null;
+    const 碑 = m.items.map((it) => ({
+      点: [it.lon, it.lat], m: it.distM, 名: it.name,
+      行: [`ここから ${km(it.distM)}`,
+        // <br> は改行の印。消すと 2 つの文がつながる
+        `${it.disasterName.replace(/<br>/g, " ").trim()}　［${it.disasterKind}］`,
+        // 碑の建立年。災害の年ではない（混同させない）
+        ...(it.builtYear ? [`碑が建てられたのは ${it.builtYear} 年`] : [])],
+    }));
+
+    const { 入る, 入らない, 枠 } = 地図に入れる(lon, lat, [...(境目 ? [境目] : []), ...碑].sort((x, y) => x.m - y.m));
+    // 境目は畳まない。地図に入らないときは、番号なしで並べる
+    nearItems.replaceChildren(...入る.map((x, i) => まわりの行(x, i + 1)),
+      ...入らない.filter((x) => x === 境目).map((x) => まわりの行(x)));
+    const 遠い碑 = 入らない.filter((x) => x !== 境目);
+    nearEl.hidden = !nearItems.children.length;
+    nearMap.hidden = !入る.length;
+    if (入る.length) nearMap.innerHTML = 絵を敷く({ base: `${Konjaku.GSI}/pale`, ext: "png", ...枠 })
+      + `<span class="near__here" style="left:${枠.点.左}%;top:${枠.点.上}%"></span>`
+      + 入る.map((x, i) => `<span class="near__no" style="left:${x.左}%;top:${x.上}%">${i + 1}</span>`).join("")
+      + 出典の札;
+    farFold.hidden = !遠い碑.length;
+    farLead.textContent = `少し遠い碑（${遠い碑.length} つ）`;
+    farItems.replaceChildren(...遠い碑.map((x) => まわりの行(x)));
+
+    // 区分の境目であって、現地の見た目の境目ではない。読めなかったときは、そう言う
+    言う(borderNote, 境目 ? B.断り
+      : !b || b.ok || b.state === Konjaku.STATE.UNREACHABLE ? B.読めない : "");
+    言う(monLead, m.state === "unreachable"
+      ? "災害の碑を、うまく読み込めませんでした。この近くに碑が在るかどうかは分かっていません"
+      : !碑.length ? `${km(KonjakuMonument.半径M)}以内に、この資料の碑はありません`
+      : 碑.length > 遠い碑.length ? 被災の断り : "");
+    // 断りは、碑の在る所に置く。碑が「少し遠い碑」にだけ在るときは、その中で言う
+    言う(farNote, 碑.length && 碑.length === 遠い碑.length ? 被災の断り : "");
+    言う(nearFrom, [境目 ? B.出典 : "",
+      m.state === "unreachable" ? "" : "出典 国土地理院「自然災害伝承碑」"].filter(Boolean).join("　"));
+    nearSec.hidden = false;
   }
 
-  // ⚠ **凡例は自分の配信物。**⚠ **落ちても節は出す**（⚠ 解説が添わないだけ）。
-  //   ⚠ **出典の字をそのまま。**⚠ **見出しは出典の名称**（⚠ swale.js の字と 4 件違う）。
-  async function 明治期の解説(区分) {
-    const l = await Konjaku.swaleLegend().catch(() => null);
-    const c = l?.classes?.[区分];
-    if (!c?.gloss) return;
-    const 枠 = document.createElement("div");
-    枠.className = "why__item";
-    枠.innerHTML = `<p class="why__k"></p><p class="why__v"></p><p class="why__from"></p>`;
-    枠.children[0].textContent = c.name;
-    枠.children[1].textContent = c.gloss;
-    枠.children[2].textContent = "— 国土地理院";
-    whyEl.appendChild(枠);
-  }
+  const まわりの行 = (x, 番) => {
+    const li = document.createElement("li"); li.className = "near__item";
+    if (番) {
+      const n = document.createElement("span"); n.className = "near__no"; n.textContent = 番;
+      li.append(n);
+    }
+    const 体 = document.createElement("div"); 体.className = "near__body";
+    const 足す = (cls, t) => { const p = document.createElement("p"); p.className = cls; p.textContent = t; 体.append(p); };
+    足す("near__name", x.名);
+    for (const t of x.行) 足す("near__line", t);
+    li.append(体);
+    return li;
+  };
 
-  // 近くに残る災害の記録（自然災害伝承碑）。
-  //   散歩中の画面には出さない（2026-08-31。Owner 判断）。
-  //   全国に存在するが、現在地に対して提示できるほど高密度ではなかった。
-  //   実測（分母 15 地点）: 半径 1000m で 0 件、2000m で 3 件、5000m で 8 件。
-  //   だから PC / Deep の「周辺に残る歴史資料」として扱う。
-  //
-  //   碑があることと、この場所が被災したことは別。
-  //   言えるのは「この近くに、その災害を伝える碑が残っている」まで。
-  //   だから断りを必ず添える。碑が 1 つも無いときも黙らない（掟 §1）。
-  //
-  //   災害の名と種別は、出典の字をそのまま出す。要約も言い換えもしない。
-  //   年を 1 つに丸めない（「(1884、他)」「(不明)」もある）。
-  //   取り出した年（derived）は検索・並び替え用で、ここには出さない。
-  async function drawMonuments(lon, lat) {
-    monSec.hidden = true;
-    monEl.innerHTML = ""; monCite.hidden = true;
-    // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
-    //   monument.js は「拒まれたら unreachable」で組んであるので、その形のまま渡す。
-    const 取る = (p) => KonjakuStatic.取る(p)
-      .then((r) => (r.state === "ok" ? r.data : Promise.reject(new Error(r.why))));
-    const r = await KonjakuMonument.nearby(lon, lat, 取る).catch(() => ({ state: "unreachable", items: [] }));
-    monSec.hidden = false;
-    const km = (m) => (m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`);
-    if (r.state === "unreachable") {
-      // 取れなかった。黙ると、碑が無い場所と見分けられない
-      monLead.textContent = "いま読み込めませんでした。この近くに碑が在るかどうかは分かっていません";
-      return;
+  // 近い順に、地図へ入るだけ入れる。選んだ場所は、必ず入れる。
+  //   入りきらないときは、真ん中をずらす（縮尺は変えない。字の大きさが場所ごとに変わるため）。
+  function 地図に入れる(lon, lat, 並び) {
+    const { z, 幅, 高, 余白 } = 番号の地図;
+    const 画素 = (lo, la) => { const t = Konjaku.tileOf(lo, la, z); return [t.x * 256 + t.px, t.y * 256 + t.py]; };
+    const ここ = 画素(lon, lat);
+    let 左 = ここ[0], 右 = ここ[0], 上 = ここ[1], 下 = ここ[1];
+    const 入る = [], 入らない = [];
+    for (const x of 並び) {
+      const p = Array.isArray(x.点) ? 画素(...x.点) : null;
+      const n = p && [Math.min(左, p[0]), Math.max(右, p[0]), Math.min(上, p[1]), Math.max(下, p[1])];
+      if (!n || n[1] - n[0] > 幅 - 余白 * 2 || n[3] - n[2] > 高 - 余白 * 2) { 入らない.push(x); continue; }
+      [左, 右, 上, 下] = n; 入る.push({ x, p });
     }
-    if (!r.items.length) {
-      monLead.textContent =
-        `${km(KonjakuMonument.半径M)}以内に、この資料の碑はありません`;
-      monCite.hidden = false;
-      monCite.textContent = "出典 国土地理院「自然災害伝承碑」";
-      return;
-    }
-    monLead.textContent =
-      `${km(KonjakuMonument.半径M)}以内に残っている碑です。`
-      + "碑があることと、この場所が被災したことは別です。";
-    for (const it of r.items) {
-      const li = document.createElement("li");
-      li.className = "mon__item";
-      const 行 = (cls, t) => { const e = document.createElement("p"); e.className = cls; e.textContent = t; li.append(e); };
-      行("mon__where", `現在地から ${km(it.distM)}`);
-      行("mon__name", it.name);
-      // 出典の字。<br> は改行として出す（消すと 2 つの文がつながる）
-      行("mon__what", `${it.disasterName.replace(/<br>/g, " ")}　［${it.disasterKind}］`);
-      // 碑の建立年。災害の年ではない（混同させない）
-      if (it.builtYear) 行("mon__built", `碑が建てられたのは ${it.builtYear} 年`);
-      monEl.append(li);
-    }
-    monCite.hidden = false;
-    monCite.textContent = "出典 国土地理院「自然災害伝承碑」";
+    // 選んだ場所を真ん中に置き、はみ出すぶんだけ寄せる
+    const 寄せる = (中, 小, 大, 長) => Math.min(Math.max(中 - 長 / 2, 大 + 余白 - 長), 小 - 余白);
+    const x0 = Math.round(寄せる(ここ[0], 左, 右, 幅)), y0 = Math.round(寄せる(ここ[1], 上, 下, 高));
+    const 位置 = ([x, y]) => ({ 左: (x - x0) / 幅 * 100, 上: (y - y0) / 高 * 100 });
+    return { 入る: 入る.map(({ x, p }) => ({ ...x, ...位置(p) })), 入らない,
+      枠: { z, x0, y0, 幅, 高, 点: 位置(ここ) } };
   }
 
   // この一帯の地盤と揺れ（J-SHIS）。
@@ -270,7 +240,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   //   「無い」と「取れなかった」を分ける（docs/adr/0056）。
   async function drawGround(lon, lat) {
     groundSec.hidden = true;
-    groundEl.innerHTML = "";
+    groundEl.innerHTML = ""; groundMore.replaceChildren();
     const W = KonjakuAnswer.GROUND;
     // 404 を投げ分ける。ground.js が「無い」と「取れなかった」を分けるのに要る。
     const 取る = (u) => fetch(u).then((r) => {
@@ -288,18 +258,20 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     groundScope.textContent = W.範囲;
     groundSec.hidden = false;
 
-    const 項 = (k, v, 弱い) => {
+    const 項 = (k, v, 弱い, 先 = groundEl) => {
       const d = document.createElement("div"); d.className = "why__item";
       const a = document.createElement("p"); a.className = "why__k"; a.textContent = k;
       const b = document.createElement("p");
       b.className = 弱い ? "why__v why__none" : "why__v"; b.textContent = v;
-      d.append(a, b); groundEl.append(d); return d;
+      d.append(a, b); 先.append(d); return d;
     };
 
+    // 揺れやすさの値は、押すと開く。読めなかった・資料が無いときは、畳まずに言う。
     if (r.地盤.state === "ok") {
-      if (r.地盤.微地形) 項(W.微地形, r.地盤.微地形);
+      const 中 = document.createElement("div"); 中.className = "why";
+      if (r.地盤.微地形) 項(W.微地形, r.地盤.微地形, false, 中);
       if (r.地盤.増幅率 !== null) {
-        const d = 項(W.増幅率, String(r.地盤.増幅率));
+        const d = 項(W.増幅率, String(r.地盤.増幅率), false, 中);
         // 数字の右に、同じ行のまま目盛りを置く（行が増えない）。
         //   1.0 を基準の目印にする。目盛りの端は 3.0（J-SHIS の表層地盤で見る範囲の上）。
         //   ⚠ ここで「危険／安全」の判定はしない。値をそのまま長さにするだけ。
@@ -313,6 +285,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
         物差し.className = "scale__note"; 物差し.textContent = W.増幅率の物差し;
         d.append(物差し);
       }
+      if (中.children.length) groundMore.append(畳む(W.値と読み方, [中]));
     } else {
       項(W.微地形, r.地盤.state === "absent" ? W.無い.地盤 : W.読めない.地盤, true);
     }
@@ -339,8 +312,11 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       項(W.見込み, r.見込み.state === "absent" ? W.無い.見込み : W.読めない.見込み, true);
     }
 
-    groundFrom.textContent = W.出典(r.版);
-    groundNote.textContent = W.断り;
+    // 値の断りと出典は、値を 1 つでも出したときだけ
+    const 値が在る = r.地盤.state === "ok" || r.見込み.state === "ok";
+    groundFrom.textContent = 値が在る ? W.出典(r.版) : "";
+    groundNote.textContent = 値が在る ? W.断り : "";
+    groundFrom.hidden = groundNote.hidden = !値が在る;
 
     // 公式のハザードマップへ渡す（hidetzu/konjaku#446。docs/adr/0090）。
     //   洪水・津波・高潮・土砂災害は、こちらでは判定しない。
@@ -357,42 +333,33 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       a.append(k, v);
       groundSec.append(a);
     }
-
-    // 液状化のしやすさ（成因の節）と、揺れやすさ（この節）は、利用者には 1 つの問い。
-    //   節はまとめない（国土地理院の「成り立ち → 起こりうること」の対応が切れる）。
-    //   行き先だけを置く。⚠ この節を出すときだけ置く（押しても何も無い導線を作らない）。
-    if (!$("toGround")) {
-      const a = document.createElement("a");
-      a.id = "toGround"; a.className = "why__to"; a.href = "#groundSec";
-      a.textContent = `${W.見にいく} →`;
-      whySec.append(a);
-    }
   }
 
   // 標高。散歩中は出さないと決めてある（docs/adr/0059）。
   //   その 1 行に紙面を割く値打ちが、散歩中の判断には無かった。
   //   帰宅後は前提が違う。「なぜ液状化のリスクがあるのか」に直接効く（2026-08-29。Owner 判断）。
   //   3 状態を言い分ける。取れなかったことを「無い」と言わない。
-  async function drawElev(lon, lat, t) {
-    const e = await KonjakuLand.elevation(lon, lat).catch(() => null);
+  //   値は畳んだ中に置く。読めなかったこと、記録が無いことは、畳まずに言う。
+  const 標高の行 = (e) => {
     const p = document.createElement("p");
     p.className = "elev";
     if (!e || e.state === Konjaku.STATE.UNREACHABLE) {
-      p.innerHTML = `<span class="why__none">標高は、いま読み込めませんでした</span>`;
-    } else if (!e.ok || !Number.isFinite(e.value)) {
-      p.innerHTML = `<span class="why__none">この場所の標高は、記録されていません</span>`;
-    } else {
-      // 海面より低いかどうかは、そのまま言う。言い換えない
-      const 低い = e.value < 0;
-      p.innerHTML =
-        `標高 <span class="v">${esc(e.value.toFixed(2))}m</span>`
-        + (低い ? "（海面より低い）" : "")
-        + `<span class="from">${esc(e.evidence?.source ?? "国土地理院")}から読んだ 1 点の値です。`
-        + `まわりの高さではありません</span>`;
+      p.innerHTML = `<span class="why__none">標高は、うまく読み込めませんでした</span>`;
+      return { p, 在る: false };
     }
-    // 起こりうることの直後に置く。risk の文と噛み合う
-    whyEl.appendChild(p);
-  }
+    if (!e.ok || !Number.isFinite(e.value)) {
+      p.innerHTML = `<span class="why__none">この場所の標高は、記録されていません</span>`;
+      return { p, 在る: false };
+    }
+    // 海面より低いかどうかは、そのまま言う。言い換えない
+    const 低い = e.value < 0;
+    p.innerHTML =
+      `標高 <span class="v">${esc(e.value.toFixed(2))}m</span>`
+      + (低い ? "（海面より低い）" : "")
+      + `<span class="from">${esc(e.evidence?.source ?? "国土地理院")}から読んだ 1 点の値です。`
+      + `まわりの高さではありません</span>`;
+    return { p, 在る: true };
+  };
 
   // この画面が読んだ資料。どこから引いたのかを、読んだ人がたどれるようにする。
   //   「読んだもの」だと、何を読んだ話なのかが伝わらなかった（2026-08-29。Owner 指摘）。
@@ -412,7 +379,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const リンク = (u, 名) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(名)}</a>`;
 
     // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
-    const 読めなかった = `いま${esc(KonjakuWords.UNREAD)}`;
+    const 読めなかった = `うまく${esc(KonjakuWords.UNREAD)}`;
 
     const ev = t.evidence ?? {};
     if (ev.tile) 足す("いまの地形分類", `${リンク(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
@@ -440,6 +407,9 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
         .map(esc).join("<br>"));
     }
     if (!行.length) return;
+    // 読めなかった資料が在ることは、畳んだままでも分かるようにする。
+    //   数は言わない。ここに並ぶのは画面が読む資料の一部で、碑や揺れの値は入っていない。
+    言う(readMiss, 行.some((x) => x.includes("読み込めませんでした")) ? "いま読み込めなかったものがあります" : "");
     readSec.hidden = false;
     readEl.innerHTML = 行.join("");
   }
@@ -456,7 +426,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   const AROUND = { 東西m: 600, 南北m: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
 
   async function drawAround(lon, lat) {
-    aroundEl.hidden = true;
+    aroundFold.hidden = true; 言う(aroundMiss, "");
     const 度 = 180 / Math.PI / 6378137;              // 1m ぶんの緯度
     const dLat = AROUND.南北m * 度, dLon = AROUND.東西m * 度 / Math.cos(lat * Math.PI / 180);
     const a = await KonjakuLand.meijiArea({
@@ -468,21 +438,19 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い
     const 断り = KonjakuAnswer.一帯の断り(a, 割);
     if (断り) {
-      aroundEl.hidden = false;
-      nearSec.hidden = false;
-      // 字は answer.js の 1 か所から借りる。ここで書かない。
+      // 字は answer.js の 1 か所から借りる。畳まずに言う。
       //   2026-08-31 に踏んだ: トップだけ言い直したら、ここが古い字のまま残った。
-      aroundLead.innerHTML = `<span class="why__none">${esc(断り)}</span>`;
-      sharesEl.innerHTML = ""; aroundNote.textContent = "";
+      言う(aroundMiss, `明治期の一帯: ${断り}`);
+      nearSec.hidden = false;
       return;
     }
     // 0% に丸まるものは出さない。出すと「在るのに 0」に見える。
     //   下の断りの数も、ここから作る。別に書くと、切る所と字がずれる（1% と書いていた）
     const 出す下限 = 0.005;
     const 出す = 割.並び.filter(([, n]) => n / 割.分母 >= 出す下限);
-    aroundEl.hidden = false;
+    aroundFold.hidden = false;
     nearSec.hidden = false;
-    aroundLead.textContent = "明治期、この一帯はこうでした";
+    aroundLead.textContent = "明治期、この一帯はどうだったか";
     sharesEl.innerHTML = 出す.map(([名, n]) => {
       const pc = Math.round(n / 割.分母 * 100);
       return `<li><span class="bar"><i style="width:${pc}%"></i></span>`
@@ -521,17 +489,15 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     計画:   印('<path d="M2.5 4.5h11v7h-11z"/><path d="M2.5 7h11"/><path d="M5.5 9.5h5"/>'),
     その他: 印('<circle cx="8" cy="8" r="2.5"/>'),
   };
-  async function drawNear(lon, lat) {
-    nearSec.hidden = true;
+  async function drawYears(lon, lat) {
+    yearsFold.hidden = true; 言う(yearsMiss, "");
     // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
     const got = await KonjakuStatic.取る("./data/area-record.json");
     const j = got.state === "ok" ? got.data : null;
     if (!j) {
       // 読めなかった。黙ると、その地域の資料が無い場所と見分けられない（掟 §1）
       nearSec.hidden = false;
-      nearLead.textContent =
-        "いま読み込めませんでした。この周辺の記録が在るかどうかは分かっていません";
-      yearsEl.innerHTML = ""; nearNote.textContent = ""; nearFrom.textContent = "";
+      言う(yearsMiss, "地域の公式の記録を、いま読み込めませんでした。この周辺の記録が在るかどうかは分かっていません");
       return;
     }
     const a = (j.areas ?? []).find((x) => {
@@ -541,8 +507,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     if (!a) return;   // その地域の資料が無い。黙る（空の節を出すと「無い」の主張に読まれる）
 
     nearSec.hidden = false;
-    yearsEl.hidden = false;
-    nearLead.textContent = `${a.label}に残っている、公式の記録`;
+    yearsFold.hidden = false;
+    yearsLead.textContent = `${a.label}に残っている、公式の記録（${(a.records ?? []).length} 件）`;
     // 古い順。年表として読むので、時の流れの向きに並べる。
     //   散歩中は新しい順に 1 件だけ出しているが、あちらは「1 件を選ぶ」話で、
     //   ここは「並べて読む」話。目的が違うので並びも違ってよい。
@@ -566,40 +532,38 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       + [...N.行, ...(a.place_note ? [a.place_note] : [])]
           .map((t) => `<span class="note__row">${esc(t)}</span>`).join("")
       + `</span>`;
-    nearFrom.innerHTML =
+    yearsFrom.innerHTML =
       `出典：<a href="${esc(a.source.url)}" target="_blank" rel="noopener">`
       + `${esc(a.source.name)}</a>（${esc(a.source.retrieved_at)} に読んだもの）`;
   }
 
   // どう変わったか。この画面の主役。
-  //   明治期の地図 → 空中写真の年代 → いま を、時の流れの向きに並べる。
-  //   1 枚ずつ切り替えるのではなく、並べる。切り替えると、前の絵を覚えていないと比べられない。
+  //   大きい 1 枚に、年代のボタン。幅があるときは、右に「現在」を並べて見くらべる（deep.css）。
+  //   読むのは、いま見せている絵だけ。ほかの年代は、押されてから読む。
   //
   //   ⚠ 絵の中身は読まない。「この年代に何が写っているか」はこちらでは言わない。
   //     判定にすると、推定を実測のように見せることになる（掟 §1）。
   //     言うのは「いつの絵か」までで、読むのは利用者。
-  const WIN = 160;   // 切り取る広さ（タイルの px）。この地点を真ん中に置く
+  const 写真の窓 = { 幅: 320, 高: 240 };   // 切り取る広さ（タイルの px）。東京で約 620m × 460m
 
-  // タイルを 2×2 並べて、その地点が真ん中に来るように寄せる。
-  //   1 枚だと、地点がタイルの端にあるとき窓が欠ける。
-  //   切り取る広さは 160px なので、どこに落ちても 2×2 で足りる。
-  //   ⚠ 置く位置と大きさは、窓に対する割合（%）で書く。窓の幅は画面で変わる（88〜300px ほど）。
-  //     px で書くと、窓が 160px でないとき、真ん中の印がこの地点からずれる（実際にずれていた）。
-  function 窓(base, z, x, y, px, py, ext) {
-    const 左 = px - WIN / 2, 上 = py - WIN / 2;
-    const dx = 左 < 0 ? -1 : 0, dy = 上 < 0 ? -1 : 0;
-    const 割合 = (v) => `${(v / WIN) * 100}%`;
+  // タイルを、窓に掛かるぶんだけ敷く。x0・y0 は、窓の左上（その縮尺の、世界の px）。
+  //   ⚠ 置く位置と大きさは、窓に対する割合（%）で書く。窓の幅は画面で変わる。
+  //     px で書くと、真ん中の印がこの地点からずれる（実際にずれていた）。
+  function 絵を敷く({ base, ext, z, x0, y0, 幅, 高, 点タイル }) {
     const out = [];
-    for (let i = 0; i <= 1; i++) for (let j = 0; j <= 1; j++) {
-      const tx = x + dx + i, ty = y + dy + j;
-      const ox = (dx + i) * 256 - 左, oy = (dy + j) * 256 - 上;
-      // その地点が乗っている 1 枚に印を付ける。絵が届いたかは、この 1 枚で見る（届きを見る）
-      const 地点 = tx === x && ty === y ? " data-point" : "";
-      out.push(`<img src="${esc(`${base}/${z}/${tx}/${ty}.${ext}`)}" alt="" loading="lazy"${地点}`
-        + ` style="left:${割合(ox)};top:${割合(oy)};width:${割合(256)};height:${割合(256)}">`);
-    }
+    for (let x = Math.floor(x0 / 256); x * 256 < x0 + 幅; x++)
+      for (let y = Math.floor(y0 / 256); y * 256 < y0 + 高; y++) {
+        // その地点が乗っている 1 枚に印を付ける。絵が届いたかは、この 1 枚で見る（届きを見る）
+        const 地点 = 点タイル && x === 点タイル.x && y === 点タイル.y ? " data-point" : "";
+        out.push(`<img src="${esc(`${base}/${z}/${x}/${y}.${ext}`)}" alt="" loading="lazy"${地点}`
+          + ` style="left:${(x * 256 - x0) / 幅 * 100}%;top:${(y * 256 - y0) / 高 * 100}%;`
+          + `width:${256 / 幅 * 100}%;height:${256 / 高 * 100}%">`);
+      }
     return out.join("");
   }
+  // この地点を真ん中に置いた、写真の窓
+  const 窓 = (base, z, x, y, px, py, ext) => 絵を敷く({ base, ext, z, ...写真の窓, 点タイル: { x, y },
+    x0: x * 256 + px - 写真の窓.幅 / 2, y0: y * 256 + py - 写真の窓.高 / 2 });
 
   // 空中写真の見出し。数えるだけ。字は words.js の 写真。
   //   ⚠ 明治期の地図が作られていない地域（absent）と、読めなかったとき（unreachable）は、
@@ -625,13 +589,15 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   //   届くまでは「絵の無い枠」（破線）。届いたら外す。読めなかったら、枠は残して字で言う
   //     （枠ごと隠すと、残っている年代まで消える）。
   //   ⚠ <img> の失敗からは、404 か通信かが分からない。「無い」とは言わない。
-  function 届きを見る() {
-    for (const img of framesEl.querySelectorAll("img[data-point]")) {
-      const win = img.closest(".frame__win"), frame = img.closest(".frame");
+  function 届きを見る(frame) {
+    for (const img of frame.querySelectorAll("img[data-point]")) {
+      const win = img.closest(".frame__win");
       img.addEventListener("load", () => frame.classList.remove("frame--none"));
       img.addEventListener("error", () => {
         frame.classList.add("frame--unread");
-        win.innerHTML = 読めない窓();
+        // いつの絵かは残す。絵が無いので、出典は外す
+        for (const e of win.querySelectorAll("img, .frame__cite")) e.remove();
+        win.insertAdjacentHTML("afterbegin", 読めない窓());
       });
     }
   }
@@ -639,6 +605,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   async function drawTime(lon, lat) {
     timeSec.hidden = true;
     const 枠 = [];
+    let 無い = "";
 
     // ① 明治期の地図。タイルの URL は verify.js が控えている
     const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
@@ -661,8 +628,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     } else {
       // 絵を出せないときも、枠は消さない。「含んでいない（404）」と「読めなかった」は別の字で言う。
       //   前は読めなかったときに枠ごと消えていて、明治期の資料が無い画面に見えた。
-      枠.push({ 絵: null, 読めず: a.reason === "unreachable", 年: "明治期",
-                説: KonjakuAnswer.MEIJI_NONE[a.reason] ?? "" });
+      //   絵が無いので、ボタンは作らない。なぜ無いかを、下に 1 行で言う。
+      無い = KonjakuAnswer.MEIJI_NONE[a.reason] ? `明治期: ${KonjakuAnswer.MEIJI_NONE[a.reason]}` : "";
     }
 
     // ② 空中写真。残っている年代だけ。古い順は verify.js が並べ替えている
@@ -687,12 +654,32 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     if (!枠.length) return;
     timeSec.hidden = false;
     timeLead.textContent = 写真の見出し(f, a.reason);
-    framesEl.innerHTML = 枠.map((k) =>
-      `<figure class="frame frame--none${k.読めず ? " frame--unread" : ""}">`
-      + `<div class="frame__win">${k.絵 ? k.絵 + 出典の札 : k.読めず ? 読めない窓() : ""}</div>`
-      + `<figcaption><p class="frame__y">${esc(k.年)}</p>`
-      + `<p class="frame__t">${esc(k.説)}</p></figcaption></figure>`).join("");
-    届きを見る();
+    言う(timeMiss, 無い);
+
+    const 絵にする = (frame, k) => {
+      frame.className = "frame frame--none" + (frame === photoNow ? " photo__now" : "");
+      frame.innerHTML = `<div class="frame__win">${k.絵 + 出典の札}<p class="frame__y">${esc(k.年)}</p></div>`
+        + `<figcaption class="frame__t">${esc(k.説)}</figcaption>`;
+      届きを見る(frame);
+    };
+    const いま = L ? 枠.at(-1) : null;
+    const 選ぶ = (k) => {
+      絵にする(photoThen, k);
+      photo.classList.toggle("photo--now", k === いま);   // 幅があるとき、同じ絵を 2 枚並べない
+      for (const [b, x] of ボタン) b.setAttribute("aria-pressed", String(x === k));
+    };
+    const ボタン = 枠.map((k) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = k.年;
+      b.className = "photo__era" + (k === いま ? " photo__era--now" : "");
+      b.addEventListener("click", () => 選ぶ(k));
+      return [b, k];
+    });
+    // 選べる絵が 1 つなら、ボタンは出さない（押しても何も変わらない）
+    photoEras.replaceChildren(...(枠.length > 1 ? ボタン.map(([b]) => b) : []));
+    photoEras.hidden = 枠.length < 2;
+    if (いま) 絵にする(photoNow, いま);
+    選ぶ(枠[0]);
     // 絵の読み方は、こちらでは言わない。何が写っているかは利用者が読む
     timeNote.textContent =
       "どれも同じ場所を、同じ広さで切り取っています。真ん中の点がこの地点です。"
@@ -711,33 +698,48 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   //   ⚠ **字は出典のまま**（`public/data/swale-legend.json`）。⚠ **こちらで短くしない**（掟 3）。
   //   ⚠ **見出しは出典の名称そのもの。**⚠ **新しい字を作らない。**
   //   ⚠ **面の分類が読めたときだけ**（⚠ 線型・読み取れずのときは出さない）。
-  function drawWhy(t, meiji) {
-    const 段 = [];
-    const 出す = (見出し, 文, 相手, cls) => {
-      if (!文) return;
-      段.push(
-        `<div class="why__item ${cls ?? ""}">`
-        + `<p class="why__k">${esc(見出し)}</p>`
-        + `<p class="why__v">${esc(文)}</p>`
-        + `<p class="why__from">— ${esc(相手)}</p></div>`);
+  //
+  // 開いたままにするのは、いまの地形の成り立ちと「起こりうること」。
+  //   人の手が入った地形の説明、明治期の区分の説明、標高は、押すと開く（2026-12-30。Owner 判断）。
+  //   ⚠ 畳む見出しで、中に「起こりうること」が在ることを言う。
+  //   ⚠ 読めなかったこと、書かれていないことは、畳まずに言う。
+  async function drawWhy(lon, lat, t, meiji) {
+    const 項 = (見出し, 文, 相手, cls = "") => {
+      const d = document.createElement("div"); d.className = `why__item ${cls}`.trim();
+      const 行 = (c, 字) => { const p = document.createElement("p"); p.className = c; p.textContent = 字; d.append(p); };
+      if (見出し) 行("why__k", 見出し);
+      行("why__v", 文); 行("why__from", `— ${相手}`);
+      return d;
     };
-    出す("この土地の成り立ち", t.why, "国土地理院", "");
-    if (meiji?.kind === "area" && meiji.value) 明治期の解説(meiji.value);
-    出す("起こりうること", t.risk, "国土地理院", "why--risk");
-    if (t.artificial) {
-      出す(`人の手が入っている（${t.artificial}）`, t.artificialWhy, "国土地理院", "");
-      出す(`そこで起こりうること`, t.artificialRisk, "国土地理院", "why--risk");
-    } else if (t.artificialUnread) {
-      // 読めなかったことを黙らない。自然の地形だけを出すと、手が入っていない土地に見える（掟 §1）
-      段.push(`<div class="why__item"><p class="why__v why__none">${esc(KonjakuWords.ARTIFICIAL_UNREAD)}</p></div>`);
+    const 断る = (文) => { const p = document.createElement("p"); p.className = "why__v why__none"; p.textContent = 文; return p; };
+    // 字も、何を断るかも、地図の画面と同じ landStory（answer.js）が決める。ここは置き場所だけ。
+    const 出す = [], 人工 = [];
+    let 人工の危険 = "";
+    for (const r of KonjakuAnswer.landStory(t)) {
+      const 危険 = r.種 === "risk";
+      if (r.人工 && 危険) 人工の危険 = r.見出し;
+      if (!r.見出し) 出す.push(断る(r.文));
+      // 人工地形の名は、畳んだ見出しが言う。中でもう一度は言わない
+      else (r.人工 ? 人工 : 出す).push(項(r.人工 && !危険 ? "" : r.見出し, r.文, r.相手, 危険 ? "why--risk" : ""));
     }
-    // 書かれていない区分がある。黙って空にしない
-    if (!t.why && !t.risk)
-      段.push(`<p class="why__v why__none">この区分には、成り立ちの説明が書かれていません</p>`);
-    else if (!t.risk)
-      段.push(`<p class="why__v why__none">この区分には、起こりうることが書かれていません</p>`);
+    if (人工.length) 出す.push(畳む(`人の手が入った土地（${t.artificial}）の説明`
+      + (人工の危険 && `と、${人工の危険}`), 人工));
     whySec.hidden = false;
-    whyEl.innerHTML = 段.join("");
+    whyEl.replaceChildren(...出す);
+
+    // 明治期の区分の説明と、標高。どちらも後から届く。
+    //   ⚠ 凡例は自分の配信物。落ちても節は出す（解説が添わないだけ）。
+    //   ⚠ 解説の字は出典のまま。見出しは出典の名称（swale.js の字と 4 件違う）。
+    const 面 = meiji?.kind === "area" && meiji.value;
+    const [凡例, e] = await Promise.all([
+      面 ? Konjaku.swaleLegend().catch(() => null) : null,
+      KonjakuLand.elevation(lon, lat).catch(() => null)]);
+    const c = 面 ? 凡例?.classes?.[面] : null;
+    const 標 = 標高の行(e);
+    if (!標.在る) whyEl.append(標.p);
+    const 中 = [...(c?.gloss ? [項("", c.gloss, "国土地理院")] : []), ...(標.在る ? [標.p] : [])];
+    if (中.length) whyEl.append(畳む([...(c?.gloss ? [`明治期の区分「${c.name}」の説明`] : []),
+      ...(標.在る ? ["この地点の標高"] : [])].join("と、"), 中));
   }
 
   // 答えまで描けたら終わる約束を返す。続く節は、届いた順にあとから出る。
