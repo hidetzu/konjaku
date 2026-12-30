@@ -243,7 +243,7 @@
     }
     monLead.textContent =
       `${km(KonjakuMonument.半径M)}以内に残っている碑です。`
-      + "碑があることと、この場所が被災したことは別です。";
+      + "碑があるからといって、ここが被災したとは限りません。";
     for (const it of r.items) {
       const li = document.createElement("li");
       li.className = "mon__item";
