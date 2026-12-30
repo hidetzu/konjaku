@@ -68,6 +68,22 @@ html{overflow-anchor:none}
 .list__note{margin:var(--gap-block) 0 0; font-size:var(--text-xs2); color:var(--ink-3)}
 .list__note[hidden]{display:none}
 
+/* 1 件も無いときに、次にすること。地図へは 1 押しで行ける。 */
+.list__find{
+  display:flex; align-items:center; justify-content:center;
+  min-height:var(--tap); margin-top:var(--gap-block); padding:0 var(--pad-md);
+  border-radius:.5rem; background:var(--action); color:var(--action-ink);
+  font-size:var(--text-sm2); font-weight:700; text-decoration:none;
+}
+/* 別の端末から受け取る。渡すボタンと見まちがえないように、字だけにする。 */
+.list__take{
+  display:flex; align-items:center; justify-content:center; width:fit-content;
+  min-height:var(--tap); margin:var(--gap-row) auto 0; padding:0 var(--pad-md);
+  color:var(--action); font-size:var(--text-sm2); font-weight:700;
+}
+.list__take[hidden]{display:none}
+.list__find:focus-visible,.list__take:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+
 /* 別の端末へ手渡す。2026-09-01 に、地図の画面（top.css）からここへ移した。
    見た目は変えていない。移しただけ。 */
 .list__hand{
