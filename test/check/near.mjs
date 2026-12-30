@@ -185,10 +185,10 @@ const 前の字 = {
 {
   const 欠け = [];
   const 素 = (f) => 読む(f).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  for (const f of ["near.js", "era-record.js", "nearby-words.js"])
+  for (const f of ["near.js", "walk.js", "era-record.js", "nearby-words.js"])
     for (const 禁 of ["document", "fetch(", "setTimeout", "new Date", "Storage", "innerWidth"])
       if (素(f).includes(禁)) 欠け.push(`${f} が ${禁} を触っている`);
-  for (const n of ["near-list", "era-record"]) {
+  for (const n of ["near-list", "near-marks", "era-record"]) {
     const js = 素(`components/${n}/${n}.js`), css = 素(`components/${n}/${n}.css`);
     for (const 禁 of ["getElementById", "document.query", "fetch(", "location", "innerHTML", "Storage", "Konjaku"])
       if (js.includes(禁)) 欠け.push(`${n}.js が ${禁} を触っている`);
@@ -198,7 +198,7 @@ const 前の字 = {
     if (/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(css)) 欠け.push(`${n}.css が色の値を持っている`);
     const 大きさ = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1]);
     const 間 = [...css.matchAll(/(?<![\w-])gap:\s*([^;}]+)/g)].map((m) => m[1]);
-    if (!大きさ.length || !間.length) 欠け.push(`${n}.css を読めていない（この検査が何も見ていない）`);
+    if (!大きさ.length || (n !== "near-marks" && !間.length)) 欠け.push(`${n}.css を読めていない（この検査が何も見ていない）`);
     if (大きさ.some((x) => !/^var\(--text-/.test(x))) 欠け.push(`${n}.css が字の段の外の値を持っている`);
     if (間.some((x) => x.split(/\s+/).some((y) => !/^var\(--gap-/.test(y)))) 欠け.push(`${n}.css が余白の段の外の値を持っている`);
   }
