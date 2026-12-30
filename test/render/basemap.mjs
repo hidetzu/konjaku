@@ -313,6 +313,30 @@ export const CASES = [
     });
   }),
 
+  // 画像の地図には、上に出し直す水の絵が無い。灰色にすると、川と海の青まで消える
+  ...["開いたときから読めない", "見ているあいだに読めなくなる"].map((when) => {
+    const midway = when.startsWith("見て");
+    let stopped = false;
+    return 件(`成り立ち: 画像の地図では、下地を灰色にしない（${when}）`, (page) => {
+      stopped = !midway;
+      return page.route(ベクトル, (r) => (stopped ? r.fulfill({ status: 503, body: "" }) : 返す(r, 地図())));
+    }, async (page) => {
+      const readFilter = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-layer="base"]')).filter);
+      await (midway ? 描けた : 画像に戻った)(page); await 成り立ちへ(page);
+      if (midway) {
+        must(await readFilter() === "grayscale(1)", "ベクトルの下地が灰色でない（この検査は何も見ていない）");
+        stopped = true;
+        for (let i = 0; i < 4; i++) await 引く(page, -200);
+        await 画像に戻った(page);
+      }
+      must(await readFilter() === "none", "画像の地図が灰色になり、川と海の青も消えている");
+      await page.locator('.tabs__item[data-mode="meiji"]').click();
+      await 待つ(page, () => document.querySelector('.tabs__item[data-mode="meiji"]').getAttribute("aria-pressed") === "true", "明治期を選んだ状態");
+      must(await readFilter() === "grayscale(1)", "明治期で、画像の地図が灰色になっていない");
+      return "成り立ちは青いまま、明治期は灰色";
+    });
+  }),
+
   // 開いたまま、配信元のファイルが差し替わる。前の目次の場所には、新しいファイルでは別の所の絵が在る
   (() => {
     let 版 = 0, 頭 = 0;
