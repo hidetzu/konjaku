@@ -25,17 +25,81 @@
   top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2); bottom:env(safe-area-inset-bottom);
   max-height:none; gap:0;
 }
-#app .steps{align-self:stretch; padding:0; background:none; box-shadow:none}
+
+/* 5 つの見かた。狭い幅の下の帯と同じ物を、板の頭に置く。並びの順は、top.js が Tab の順もそろえる。
+   字を大きくして並ばないときは、2 段に折る。 */
+#app .tabs{
+  order:-1; position:static; flex:none; height:auto; padding:0; margin-inline:calc(var(--pad-md) * -1); z-index:auto;
+  border-top:0; border-bottom:1px solid var(--line);
+}
+#app .tabs__inner{max-width:none; flex-wrap:wrap}
+#app .tabs__item{flex:1 0 20%; min-width:max-content; padding-inline:var(--gap-sub); font-size:var(--text-xs)}
+#app .tabs__icon{display:none}
+#app .tabs__item[aria-pressed="true"]::before{top:auto; bottom:0}
+
+#app .say{display:block; margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
+#app .say[hidden]{display:none}
 #app .panel{
   /* 送りの棒と、押すものの輪が、字に掛からないように、余白ごと外へ広げる */
   margin-inline:calc(var(--pad-md) * -1); padding:var(--gap-sub) var(--pad-md) var(--pad-md);
   border:0; border-radius:0; box-shadow:none;
+  display:flex; flex-direction:column; flex:1 1 0; container-type:inline-size;
+}
+#app .panel[hidden]{display:none}
+#app .panel > *,#app .act > *{flex:none}
+#app .act{display:contents}
+
+/* 保存・くわしく・共有。いつも板の下の端に見える。中身だけを送る。同じ幅で 1 列、字が大きくて入らないときは 2 段。 */
+#app .act__row{
+  display:grid; grid-template-columns:repeat(2,auto); gap:var(--gap-row);
+  order:1; position:sticky; bottom:calc(var(--pad-md) * -1); z-index:1; margin:auto calc(var(--pad-md) * -1) calc(var(--pad-md) * -1);
+  padding:var(--gap-row) var(--pad-md); background:var(--surface); border-top:1px solid var(--line);
+}
+#app .acts{display:contents}
+#app .act__row > .save,#app .acts > :not([hidden]){margin:0; padding:var(--gap-sub); justify-content:center; font-size:var(--text-xs)}
+#app .act__row > .save[hidden]{display:none}
+#app .share,#app .did{grid-column:1/-1; margin:0}
+#app .did:empty{display:none}
+#app .fold,#app #legend{margin-bottom:var(--gap-block)}
+@container (min-width:18em){
+  #app .act__row{grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:var(--gap-sub)}
+  #app .share{grid-column:auto; gap:var(--gap-sub); padding-inline:.125rem}   /* 幅 320 の板でも、字が 2 行に収まる */
+  #app .share__icon{width:1rem; height:1rem}
+}
+/* 背の低い画面（横向きのスマホ）。見かたのボタンも一緒に送って、答えの見える所を残す。 */
+@media (max-height:26rem){
+  #app .stack{left:calc(var(--page-pad) - var(--pad-md)); width:calc(var(--side) - var(--page-pad) + var(--pad-md)); padding-inline:var(--pad-md); overflow-y:auto; pointer-events:auto}
+  #app .panel{flex:1 0 auto; container-type:inline-size; max-height:none; overflow:visible; padding-top:0}
+  #app .act__row{bottom:0; row-gap:var(--gap-sub); padding-block:var(--gap-sub)}
+  #app .act__row > .save,#app .acts > :not([hidden]){padding-block:0}
+}
+/* 低くて字も大きいとき。板を少し広げて見かたを 1 段にし、答えを先頭に置く。初めから、答えの 1 行めが見える。 */
+@media (max-height:26rem) and (max-width:1023.98px){
+  :root{--side:calc(max(320px, min(50vw, 20rem, 424px)) + env(safe-area-inset-left))}
+  #app .tabs{container-type:inline-size}
+  @container (max-width:14em){
+    #app .tabs__item{flex-basis:auto; padding-inline:.125rem}
+    #app .ans{order:-1}
+  }
 }
 #app #hits{top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2)}
 #app #sheet{bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom)); max-height:calc(100% - var(--head) - var(--pad-sm) * 2)}
+
+/* 色の意味は、1 行に 1 つ。板には広さが在るので、狭い幅より多く出す */
+#app #legend{flex-flow:column nowrap; align-items:flex-start}
+#app #legend::before{content:"6"}
+#app #legend li{font-size:var(--text-xs)}
+#app .legend__more button{margin:0}
+
+
+/* 年代は、時代の順に横へ並べる。幅 400 の板なら 7 つが 1 行。大きい字でも、年がボタンからはみ出さない幅を取る */
+#app .eras{grid-template-columns:repeat(auto-fit,minmax(max(var(--tap),2.5rem),1fr))}
 
 /* 出典は、いつも地図の右下。板の中を送っても動かない */
 #app .attrib{
   position:fixed; right:calc(var(--pad-sm) + env(safe-area-inset-right)); bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom));
   max-width:calc(100% - var(--side) - var(--pad-sm) * 2);
 }
+/* 土地の高さの説明は、地図の左下。出典と並ばない幅では、その上 */
+#app .height-key{position:fixed; left:calc(var(--side) + var(--pad-sm)); bottom:calc(var(--pad-sm) * 2 + var(--tap) + env(safe-area-inset-bottom)); max-width:calc(100% - var(--side) - var(--pad-sm) * 2)}
+@media (min-width:1024px){ #app .height-key{bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom))} }

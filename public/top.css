@@ -34,6 +34,7 @@ body{
   touch-action:pinch-zoom; -webkit-user-select:none; user-select:none;
 }
 #map canvas{display:block}
+[data-layer="base"]{opacity:.6}   /* 選んだ場所の色や写真が目に入るように、下地は薄くする */
 /* タイルの絵の層（下地と空中写真）。押しは受けない。絵が受けると、マウスで引いたときに
    ブラウザが画像のドラッグとして取り上げ、地図が途中で止まる。 */
 .layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -146,13 +147,11 @@ body{
    下の帯で見かたを替え、地図の見える広さを確保する。帯のすぐ上に、答えを 1 段だけ出す。
      data-tall  map 地図だけ（開いた直後） ／ hint 答えの段 ／ more くわしい説明まで
      data-mode  map 地図 ／ land 成り立ち ／ meiji 明治期 ／ photo 写真
-   どれも top.js が付ける。広い幅は、この節のどれも使わない。 */
+   どれも top.js が付ける。広い幅は data-mode だけを使う。見かたごとに出す物は top-later.css。 */
 .pin,.panel__close,.say,.story,.near,.nearby,.head__open{display:none}
 .corner,.head{display:contents}
 @media (max-width:699.98px){
-  /* 選んだ場所の色や写真が目に入るように、下地は薄くする。 */
-  [data-layer="base"]{opacity:.6}
-  .steps,.kick__note{display:none}
+  .kick__note{display:none}
 
   /* 真ん中の印を押す口。指とマウスの押しは、下の地図へ通す（地図が、印の上だと見分ける）。 */
   .pin{
