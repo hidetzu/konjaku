@@ -5824,7 +5824,7 @@ const 答えが追いつく = async (page) => {
 const 指を作る = async (page) => {
   const s = await page.context().newCDPSession(page);
   const 送る = (type, 点) => s.send("Input.dispatchTouchEvent",
-    { type, touchPoints: 点.map(([x, y], id) => ({ x, y, id })) });
+    { type, touchPoints: 点.map(([x, y, id], i) => ({ x, y, id: id ?? i })) });   // touchEnd に渡した点は、離す指
   const 引く = async ([x0, y0], [x1, y1], 終わり = "touchEnd") => {
     await 送る("touchStart", [[x0, y0]]);
     for (let i = 1; i <= 20; i++) {
@@ -5972,52 +5972,77 @@ CASES.push({
 });
 
 CASES.push({
-  // 前は、2 本目が地図の部品に乗ると、地図が 2 本目に気づかず、1 本目に引かれて場所が動いた。
-  name: "2 本の指の片方が、地図に重なる部品に乗っても、地点は動かない",
+  // 前は、2 本目が地図の部品に乗ると、地図が 2 本目に気づかず、1 本目に引かれて（離すと、叩いたことになって）場所が動いた。
+  name: "2 本の指のどちらかが、地図に重なる部品に乗っても、地点は動かない（1 本で押すのは効く）",
   path: "/?ll=35.672062,139.799647", origin: NEXT_BASE, viewport: { width: 390, height: 664 }, hasTouch: true,
   async check(page) {
-    await waitAnswer(page);
+    await waitAnswer(page); await waitEras(page);   // 板が伸びきってから、指を置く所を決める
     const 指 = await 指を作る(page), 動いた = [], 見た = [];
     const 倍率 = await page.context().newCDPSession(page);
-    const 番号を出す = async () => {
-      await page.locator('#modes [data-mode="near"]').click();
-      await 待つ(page, () => [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility()), "散歩道の番号");
-    };
-    for (const [名, sel] of [["右上の部品", "#corner .attrib"], ["答えの板", "#card"], ["下の帯", '#modes [data-mode="land"]'], ["検索欄", "#q"], ["散歩道の番号", ".near-mark"]]) {
-      if (sel === ".near-mark") await 番号を出す();
-      // 部品の中の、いちばん上に出ている 1 点と、指を動かしても部品に掛からない地図の 1 点
-      const 点 = await page.evaluate((sel) => {
-        for (const e of document.querySelectorAll(sel)) {
-          const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-          if (!e.checkVisibility() || !document.elementFromPoint(x, y)?.closest(sel)) continue;
-          for (let my = 60; my < innerHeight; my += 10) for (let mx = 60; mx < innerWidth - 20; mx += 10)
-            // まわりも地図の所だけ。ブラウザは、指の当たりを近くのボタンへ寄せる
-            if ([-40, 0, 30].every((dx) => [-30, 0, 30].every((dy) => { const t = document.elementFromPoint(mx + dx, my + dy); return t?.closest("#map") && !t.closest("button"); }))) return [[mx, my], [x, y]];
-        }
-        return null;
-      }, sel);
-      must(点, `${名}: 指を置く所が見つからない（この検査が何も見ていない）`);
-      const [地図, 部品] = 点;
-      for (const [順, 一, 二, 動く, 幅] of [["地図が先", 地図, 部品, 0, 5], ["部品が先", 部品, 地図, 1, 5], ["地図が先、触れて離すだけ", 地図, 部品, 0, 0]]) {
+    const 押す前 = await 印の下(page);
+    for (const [sel, 効いた] of [["#q", () => document.activeElement?.id === "q"], [".menu__btn", () => !!document.querySelector(".menu[open]")],
+      ['#modes [data-mode="land"]', () => document.getElementById("app").dataset.mode === "land"]]) {
+      const b = await page.locator(sel).first().boundingBox();
+      await 指.叩く(b.x + b.width / 2, b.y + b.height / 2);
+      await 待つ(page, 効いた, `${sel} を 1 本の指で押す`);
+      await page.evaluate(() => { document.activeElement?.blur(); document.querySelector(".menu").open = false; });
+    }
+    const 押した後 = await 印の下(page);
+    must(Math.hypot(押した後.px - 押す前.px, 押した後.py - 押す前.py) < 1, "部品を 1 本の指で押しただけで、地点が動いた");
+
+    for (const [名, sel] of [["地図", "#map"], ["右上の部品", "#corner .attrib"], ["答えの板", "#card"], ["下の帯", '#modes [data-mode="land"]'], ["検索欄", "#q"], ["散歩道の番号", ".near-mark"]]) {
+      if (sel === ".near-mark") {
+        await page.goto(`${NEXT_BASE}/?ll=35.672062,139.799647`); await waitAnswer(page); await waitEras(page);
+        await page.locator('#modes [data-mode="near"]').click();
+        await 待つ(page, () => [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility()), "散歩道の番号");
+      }
+      for (const [先, つまむ, 離す] of [["地図", true, 0], ["地図", true, 1], ["部品", true, 0], ["部品", true, 1], ["地図", false, 0], ["地図", false, 1]]) {
+        const 言い方 = `${名}（${先}が先、${つまむ ? "つまむ" : "触れるだけ"}、${離す + 1} 本目から離す）`;
+        const 地図の指 = 先 === "地図" ? 0 : 1, 残り = 1 - 離す;
         const 初め = await 答えが追いつく(page), 答 = await 答えの場所(page);
-        const 置く = (i) => [一, 二].map(([x, y], k) => (k === 動く ? [x - i * 幅, y] : [x, y]));
+        // 部品のいちばん上に出ている 1 点と、そこから離れる向きへ引ける地図の 1 点。板の高さが変わるので、毎回決める
+        const 点 = await page.evaluate((sel) => {
+          // まわりも地図の所だけ。ブラウザは、指の当たりを近くのボタンへ寄せる
+          const 空き = (x, y) => [-30, 0, 30].every((dx) => [-30, 0, 30].every((dy) => {
+            const t = document.elementFromPoint(x + dx, y + dy); return t?.closest("#map") && !t.closest("button");
+          }));
+          for (const e of document.querySelectorAll(sel)) {
+            const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * (sel === "#map" ? 0.2 : 0.5);
+            if (!e.checkVisibility() || !document.elementFromPoint(x, y)?.closest(sel)) continue;
+            let 近い = null;
+            for (let my = 40; my < innerHeight; my += 10) for (let mx = 40; mx < innerWidth; mx += 10) {
+              const 間 = Math.hypot(mx - x, my - y), vx = (mx - x) / 間, vy = (my - y) / 間;
+              const 引く = Math.max(100, 間 / 2), 先x = mx + vx * 引く, 先y = my + vy * 引く;   // 離れているほど、長く引かないと広がらない
+              if (間 > 140 && !(近い?.間 <= 間) && 空き(mx, my) && 先x > 5 && 先x < innerWidth - 5 && 先y > 5 && 先y < innerHeight - 5) 近い = { 間, 地図: [mx, my], 部品: [x, y], 向き: [vx * 引く / 10, vy * 引く / 10] };
+            }
+            if (近い) return 近い;
+          }
+          return null;
+        }, sel);
+        must(点, `${名}: 指を置く所が見つからない（この検査が何も見ていない）`);
+        const 置く = (i) => [0, 1].map((k) => (k === 地図の指 ? 点.地図.map((v, 軸) => v + 点.向き[軸] * i) : 点.部品));
         await page.evaluate(() => { window.当たり = []; addEventListener("pointerdown", (e) => 当たり.push(e.target), { capture: true, signal: (window.やめる = new AbortController()).signal }); });
-        await 指.送る("touchStart", [一]); await 指.送る("touchStart", 置く(0));
-        must(await page.evaluate(([sel, 部]) => { やめる.abort(); return 当たり.length === 2 && 当たり[部].closest(sel) && 当たり[1 - 部].closest("#map") && !当たり[1 - 部].closest("button"); }, [sel, 1 - 動く]),
-          `${名}（${順}）: 指が、地図と部品に 1 本ずつ乗っていない（この検査が何も見ていない）`);
-        for (let i = 1; i <= 8; i++) { await 指.送る("touchMove", 置く(i)); await page.waitForTimeout(16); }
-        if (!幅) await 指.送る("touchEnd", [一]);   // 部品の指から先に離す
+        await 指.送る("touchStart", [置く(0)[0]]); await 指.送る("touchStart", 置く(0));
+        must(await page.evaluate(([sel, 地]) => { やめる.abort(); return 当たり.length === 2 && 当たり[1 - 地].closest(sel) && 当たり[地].closest("#map") && !当たり[地].closest("button"); }, [sel, 地図の指]),
+          `${言い方}: 指が、地図と部品に 1 本ずつ乗っていない（この検査が何も見ていない）`);
+        if (つまむ) for (let i = 1; i <= 10; i++) { await 指.送る("touchMove", 置く(i)); await page.waitForTimeout(16); }
+        const 終 = 置く(つまむ ? 10 : 0);
+        await 指.送る("touchEnd", [[...終[離す], 離す]]);
+        // つまんだあと、残った 1 本で続けて引く
+        if (つまむ) for (let i = 1; i <= 6; i++) { await 指.送る("touchMove", [[終[残り][0] + (終[残り][0] > 195 ? -i : i) * 10, 終[残り][1], 残り]]); await page.waitForTimeout(16); }
         await 指.送る("touchEnd", []); await page.waitForTimeout(150);
+        const 倍 = await page.evaluate(() => visualViewport.scale);
+        if (つまむ) must(倍 > 1.2, `${言い方}: つまんでも画面が大きくならない（${倍} 倍）`);
         const 後 = await 印の下(page), 答後 = await 答えの場所(page), ずれ = Math.hypot(後.px - 初め.px, 後.py - 初め.py);
-        if (ずれ >= 1 || !同じ所(答, 答後)) 動いた.push(`${名}（${順}）で ${ずれ.toFixed(0)}px`);
-        見た.push(await page.evaluate(() => `${document.getElementById("app").dataset.mode}/${visualViewport.scale.toFixed(1)}`));
+        if (ずれ >= 1 || !同じ所(答, 答後)) 動いた.push(`${言い方}で ${ずれ.toFixed(0)}px`);
+        見た.push(倍.toFixed(1));
         // 広がったままだと、次に指を置く所がずれる
         await 倍率.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
         await 待つ(page, () => visualViewport.scale === 1, "倍率が戻る");
       }
     }
     must(!動いた.length, `2 本の指で触れただけで、地点が動いた: ${動いた.join(" ／ ")}`);
-    return `部品 5 つ × 触れ方 3 通り ${見た.join(" ")}`;
+    return `${見た.length} 通り、倍率 ${見た.join(" ")}`;
   },
 });
 
