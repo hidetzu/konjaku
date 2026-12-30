@@ -3,7 +3,6 @@
 // ⚠ **書く側と読む側が、⚠ 別々に同じ字を持っていた**（2026-08-24 に寄せた）。
 //
 //     .claude/hooks/telemetry.mjs        書く側
-//     .claude/hooks/ask-slack.mjs        書く側（⚠ OwnerAsk。⚠ 置き場だけ借りる）
 //     .claude/tools/telemetry-eval.mjs   読む側
 //     .claude/tools/decision.mjs         書く側・読む側（⚠ 見て決めた決定。⚠ 人が入れる）
 //     .claude/tools/improvement.mjs      読む側

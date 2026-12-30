@@ -7,7 +7,7 @@
 //
 // ⚠ **ここが守っているもの**:
 //     Slack の秘密がリポジトリに無い   ⚠ **送り先とトークンを、⚠ コードに焼き付けない**
-//     人に聞けなくならない             ⚠ **聞く仕掛けが、⚠ 黙って壊れていないか**
+//     .envrc と .env を追跡していない  ⚠ **秘密が、⚠ 履歴に残らないこと**
 //     Skill と Hook が判断を飛ばさない  ⚠ **AI が人の代わりに決められる書き方**になっていないか
 //
 // ⚠ **どれも「機械が勝手に進まないこと」を守っている。**
@@ -29,19 +29,13 @@ import { TELEMETRY_DIR_NAME, TELEMETRY_IGNORE_LINE } from "../../.claude/telemet
 
 head("人の判断を飛ばさない");
 
-// 人の判断を待つときだけ Slack へ知らせる Hook（.claude/hooks/notify-slack.sh）。
-// ⚠ ここで見るのは 2 つだけ。**どちらも、間違えると静かに壊れる種類**のもの。
-//   1. 送り先（Webhook URL）がリポジトリに入っていないこと
-//   2. Hook が、質問そのものをせき止めないこと
-// ⚠ 何を聞くか・どこで聞くかの線引きは CLAUDE.md §7-1。ここでは見ない（責務が別）。
+// 秘密がリポジトリに入っていないこと。Slack で聞く口は 2026-12-30 に外したが、前の鍵が紛れ込むのは、いまも止める。
 {
-  const HOOK = ".claude/hooks/ask-slack.mjs";
-  const SETTINGS = ".claude/settings.json";
   const { execFileSync: exH } = await import("node:child_process");
   let tracked = [];
   try {
     tracked = exH("git", ["ls-files"], { encoding: "utf8", cwd: ROOT }).split("\n").filter(Boolean);
-  } catch { bad("git ls-files が使えない（Hook の検査が何も見ていない）"); }
+  } catch { bad("git ls-files が使えない（秘密の検査が何も見ていない）"); }
 
   // ---- 1. 送り先をリポジトリに置かない ----
   // ⚠ 一度でも入ると、履歴に残る。入る前に落とす。
@@ -62,87 +56,17 @@ head("人の判断を飛ばさない");
     }
     hits.length
       ? bad(`Slack の秘密がリポジトリに入っている: ${hits.join("、")}`
-          + `（環境変数か .envrc から読むこと。一度入ると履歴に残る）`)
+          + `（一度入ると履歴に残る）`)
       : ok(`Slack の秘密はリポジトリに入っていない（${tracked.length} ファイル・送り先とトークン 3 種を走査）`);
   }
 
-  // ---- 2. 人に聞けなくならないこと ----
-  // ⚠ **守りたいのは「exit 0」ではない。「人に聞けなくならないこと」。**
-  //   2026-08-18 に、この Hook は「知らせるだけ（待たない）」から
-  //   「Slack で聞いて答えを受け取る（待つ）」に変わった。**待つのが目的**なので、
-  //   「絶対に止まらない」はもう成り立たない。縛り直したのは次の 3 つ:
-  //     ① 待ちに上限があること（無限に待たない）
-  //     ② 上限が Hook 自身の timeout より内側であること
-  //     ③ 何が起きても exit 0（＝答えが取れなければ端末で聞く形に落ちる）
-  //   ⚠ ①②が無いと、Slack を見ていない日に**セッションが黙って固まる**。
+  // ---- 2. 秘密を書いたファイルが、追跡されていないこと ----
+  // ⚠ .gitignore を読んで確かめない。**git が実際にどう扱っているか**で見る
   {
-    const fails = [];
-    let waitMs = null, hookTimeoutSec = null;
-    if (!existsSync(join(ROOT, HOOK))) fails.push(`${HOOK} が無い`);
-    else {
-      const js = await readFile(join(ROOT, HOOK), "utf8");
-      const code = js.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
-      // ① 上限
-      const w = /WAIT_MS\s*=\s*([\d_]+)/.exec(code);
-      if (!w) fails.push("待ちの上限（WAIT_MS）が無い（無限に待ちうる）");
-      else waitMs = Number(w[1].replace(/_/g, ""));
-      // ③ 落ちても、聞けなくならない
-      if (!/process\.exit\(0\)/.test(code)) fails.push("exit 0 で終わる道が無い");
-      // ⚠ `.catch(() => {})` を数えない。**外側の try/catch** があるかを見る。
-      //   最初 /catch\s*\(/ で書いて、外側の受け皿を消しても緑のままだった（2026-08-18）。
-      if (!/^\}\s*catch\s*\(/m.test(code)) fails.push("外側の受け皿（try/catch）が無い（例外で質問ごと止まる）");
-      // 答えとして採ってよいものが絞られていること
-      if (!/optionsOf|options/.test(code)) fails.push("こちらが出した選択肢と突き合わせていない");
-      // ⚠ 履歴を読みに行かないこと（読むと、そのチャンネルの全発言が届く）
-      if (/conversations\.(history|replies)/.test(code))
-        fails.push("チャンネルの履歴を読んでいる（答え 1 つのために全発言を読まない）");
-      // ⚠ **誰が答えたかを持ち出さない。** 答えの正しさに、誰が押したかは関係ない。
-      //   混ぜると transcript・ログ・PR 本文に人名が散る。要るなら Slack 側を見ればよい。
-      if (/\buser\?\.(username|id|name)|\buser\.(username|id|name)\b/.test(code))
-        fails.push("答えた人の名前や id を読んでいる（記録に人名を散らさない）");
-      // ⚠ env ファイルを丸ごと読み込まない
-      if (/\brequire\(.*\.envrc|source\s+\S*\.env/.test(code))
-        fails.push("env ファイルを丸ごと読んでいる（任意のシェルコードが走る）");
-      const { statSync } = await import("node:fs");
-      if (!(statSync(join(ROOT, HOOK)).mode & 0o111)) fails.push("実行権が無い");
-    }
-    // 診断の道具も同じ扱い。⚠ 手元の出力でも人名を出さない
-    {
-      const doc = ".claude/hooks/slack-doctor.mjs";
-      if (!existsSync(join(ROOT, doc))) fails.push(`${doc} が無い`);
-      else if (/\buser\?\.(username|id|name)|\buser\.(username|id|name)\b/
-        .test((await readFile(join(ROOT, doc), "utf8")).split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n")))
-        fails.push(`${doc} が答えた人の名前や id を読んでいる`);
-    }
-    // settings.json が、実在する Hook を指していること
-    if (!existsSync(join(ROOT, SETTINGS))) fails.push(`${SETTINGS} が無い`);
-    else {
-      let j; try { j = JSON.parse(await readFile(join(ROOT, SETTINGS), "utf8")); }
-      catch { fails.push(`${SETTINGS} が JSON として壊れている`); }
-      const hs = (j?.hooks?.PreToolUse ?? []).flatMap((g) =>
-        g.matcher === "AskUserQuestion" ? (g.hooks ?? []) : []);
-      if (!hs.length) fails.push("AskUserQuestion の PreToolUse Hook が設定されていない");
-      for (const h of hs) {
-        const rel = (h.command ?? "").replace(/^\$\{[^}]+\}\//, "");
-        if (!existsSync(join(ROOT, rel))) fails.push(`指している ${rel} が無い`);
-        if (typeof h.timeout === "number") hookTimeoutSec = h.timeout;
-      }
-      if (hookTimeoutSec == null) fails.push("Hook の timeout が書かれていない（既定 600 秒に任せない）");
-    }
-    // ② 待ちの上限は、Hook の timeout の内側
-    if (waitMs != null && hookTimeoutSec != null && waitMs >= hookTimeoutSec * 1000)
-      fails.push(`待ちの上限 ${waitMs / 1000} 秒が Hook の timeout ${hookTimeoutSec} 秒の外側`
-        + `（先に Hook ごと切られる＝スレッドに一言返す道が通らない）`);
-    // 送り先を書いたファイルが、追跡されていないこと
-    // ⚠ .gitignore を読んで確かめない。**git が実際にどう扱っているか**で見る
-    for (const f of [".envrc", ".env"])
-      if (tracked.includes(f)) fails.push(`${f} が git に入っている（秘密が履歴に残る）`);
-    fails.length
-      ? bad(`人に聞けなくなりうる: ${fails.join(" / ")}`
-          + `（Slack が駄目でも、必ず端末で聞けること）`)
-      : ok(`人に聞けなくならない（待ち ${waitMs / 1000} 秒 < Hook の timeout ${hookTimeoutSec} 秒`
-          + `・落ちても exit 0・履歴を読まない・人名を持ち出さない`
-          + `・.envrc / .env は git に入っていない）`);
+    const 入った = [".envrc", ".env"].filter((f) => tracked.includes(f));
+    入った.length
+      ? bad(`秘密を書くファイルが git に入っている: ${入った.join("、")}（履歴に残る）`)
+      : ok(".envrc と .env は git に入っていない");
   }
 }
 
@@ -261,7 +185,7 @@ head("計測が、作業を止めない");
       }
     }
     // ⚠ **git に入っていないこと。**⚠ .gitignore を読んで確かめない。
-    //   ⚠ **git が実際にどう扱っているか**で見る（⚠ 上の Slack の検査と同じ流儀）
+    //   ⚠ **git が実際にどう扱っているか**で見る（⚠ 上の秘密の検査と同じ流儀）
     try {
       const t = exT("git", ["ls-files", `.claude/${TELEMETRY_DIR_NAME}`], { encoding: "utf8", cwd: ROOT }).trim();
       if (t) fails.push(`計測の出力が git に入っている: ${t.split("\n").join("、")}`);
@@ -486,16 +410,10 @@ head("計測が、作業を止めない");
 //
 // ⚠ **見るのは「検査が、⚠ 外の状態を動かす口を走らせていないか」だけ。**
 //   ⚠ **読むのは自由**（⚠ 中身を静的に確かめるのは、⚠ むしろやるべきこと）。
-//   ⚠ **走らせるのが駄目**（⚠ `ask-slack.mjs` には書き先をすげ替える口が無い。
-//     ⚠ 走らせたら、⚠ 本当に Slack へ投稿される）。
+//   ⚠ **走らせるのが駄目。**
 {
   head("演習が世界を変えないか");
 
-  // ⚠ **走らせてはいけない相手。**⚠ **すげ替える口が無いか、⚠ 人の許可が要るもの。**
-  const 触るな = [
-    [".claude/hooks/ask-slack.mjs", "Slack へ本当に投稿される"],
-    [".claude/hooks/slack-doctor.mjs", "--post で Slack へ本当に投稿される"],
-  ];
   // ⚠ **外の状態を動かす道具**（⚠ `CLAUDE.md` §8 が人の許可を要求している）。
   //   ⚠ **走らせているところだけを見る。**⚠ **案内文の中の字を拾わない**
   //     （⚠ 実際に踏んだ: `bad()` の中の「`npx wrangler d1 create konjaku` で作った id を入れる」を
@@ -519,11 +437,6 @@ head("計測が、作業を止めない");
       //   ⚠ **落とさないと、⚠ この規則を説明したコメントを、⚠ 検査自身が拾う。**
       const 素 = (await readFile(f, "utf8")).replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
       const 名 = f.slice(ROOT.length).replace(/^\/+/, "");
-      for (const [相手, なぜ] of 触るな) {
-        // ⚠ **読むのは自由。**⚠ **走らせているところだけを見る。**
-        const 走らせ = new RegExp(`(execFileSync|spawnSync|execSync|spawn)\\([^)]*${相手.replace(/[.\/]/g, "\\$&")}`);
-        if (走らせ.test(素)) 漏れ.push(`${名} が ${相手} を走らせている（⚠ ${なぜ}）`);
-      }
       for (const [形, なに] of 道具) if (形.test(素)) 漏れ.push(`${名} が ${なに} を呼んでいる`);
     }
     漏れ.length
@@ -532,91 +445,4 @@ head("計測が、作業を止めない");
       : ok(`検査は、⚠ 外の状態を動かす口を走らせていない（⚠ ${検査.length} 本を見た。`
           + "⚠ 読むのは自由。⚠ 走らせるのが駄目）");
   }
-}
-
-// ⚠ **時間切れのあと、⚠ 押しても効かないボタンを残していないか**（2026-09-05。hidetzu/konjaku#475）。
-//   ⚠ **実測（2026-08-28〜2026-09-04・65 件）**: ⚠ **26 件（40%）が時間切れだった。**
-//   ⚠ **その 26 件ぶん、⚠ 押しても何も起きないボタンが Slack に残り続けていた**（`docs/adr/0026`）。
-//
-// ⚠ **Slack へ 1 通も出さずに確かめる**（`.claude/rules/testing.md`）。
-//   ⚠ **見た目は `ask-slack-view.mjs` が持ち、⚠ 何も送らない。**⚠ **だから import できる。**
-{
-  head("時間切れのあとの Slack の見た目");
-  const 欠け = [];
-  let V = null;
-  try { V = await import("../../.claude/hooks/ask-slack-view.mjs"); }
-  catch (e) { 欠け.push(`見た目を読めない: ${e.message}`); }
-
-  // ⚠ **聞いているときは、⚠ 押せるものが在る**（⚠ 時間切れの見た目と対になる）。
-  //   ⚠ **片方だけ直したときに気づけるよう、⚠ 2 つを同じ場所で見る。**
-  if (V?.聞くときの見た目) {
-    const a = V.聞くときの見た目("頭", [
-      { header: "確認", question: "押しますか", options: [{ label: "はい" }, { label: "いいえ" }] },
-      { question: "消しますか", options: ["A", "B", "C", "D", "E", "F"] },
-      // ⚠ **長い字を 1 つ入れておく。**⚠ **短い字だけだと、⚠ 切り詰めを外しても素通りする**
-      //   （⚠ 実際に素通りした）。⚠ **Slack の上限は 75 字。⚠ 超えると投稿ごと落ちる。**
-      { question: "長い選択肢", options: ["あ".repeat(120)] },
-    ]);
-    // ⚠ **数を書き写さない。**⚠ **渡した質問の数と突き合わせる**
-    //   （⚠ 標本を足したら「2 組しかない」で落ちた。⚠ 検査が標本に縛られていた）。
-    const 問い = 3;
-    const 組 = a.filter((x) => x.type === "actions");
-    if (組.length !== 問い)
-      欠け.push(`質問 ${問い} つに対して、押せるものが ${組.length} 組しかない`);
-    else {
-      // ⚠ **Slack の actions は 5 要素まで。**⚠ **選択肢 4 つ ＋「✎ 自由に書く」**
-      for (const [i, g] of 組.entries())
-        if (g.elements.length > 5) 欠け.push(`${i} 番目の押せるものが ${g.elements.length} 個（⚠ 上限 5）`);
-      // ⚠ **「✎ 自由に書く」は必ず在る**（⚠ 選択肢に無い答えを塞がない）
-      if (!組.every((g) => g.elements.some((e) => /自由に書く/.test(e.text?.text ?? ""))))
-        欠け.push("聞くときの見た目に「✎ 自由に書く」が無い");
-      // ⚠ **ボタンの字は 75 字まで**（⚠ Slack の上限。⚠ 超えると投稿ごと落ちる）
-      const 長い = 組.flatMap((g) => g.elements).filter((e) => (e.text?.text ?? "").length > 75);
-      if (長い.length) 欠け.push(`ボタンの字が 75 字を超えている（${長い.length} 個）`);
-    }
-    // ⚠ **問いは残す。**⚠ **header があれば添える**
-    const 字 = JSON.stringify(a);
-    for (const q of ["押しますか", "消しますか", "[確認]"])
-      if (!字.includes(q)) 欠け.push(`聞くときの見た目から「${q}」が消えている`);
-  } else {
-    欠け.push("聞くときの見た目を読めていない（⚠ この検査が何も見ていない）");
-  }
-
-  if (!V?.時間切れの見た目) {
-    欠け.push("時間切れの見た目を読めていない（⚠ この検査が何も見ていない）");
-  } else {
-    const b = V.時間切れの見た目("頭", [{ question: "押しますか" }, { question: "消しますか" }]);
-    // ⚠ **ボタンを持たない**（⚠ 待ち受けは閉じている。⚠ 押しても本当に何も起きない）
-    const 押せる = b.filter((x) => x.type === "actions").length;
-    if (押せる) 欠け.push(`時間切れの見た目に、押せるものが ${押せる} 組ある（⚠ 押しても効かない）`);
-    // ⚠ **何が起きたかを言う**（⚠ 「届いていない」ままにしない）
-    const 字 = JSON.stringify(b);
-    if (!/端末で聞きました/.test(字)) 欠け.push("時間切れの見た目が、⚠ 何をしたかを言っていない");
-    // ⚠ **進行形を、⚠ 状態の説明に使わない**（`CLAUDE.md` §4-1）
-    if (/聞いています|取得中|待っています/.test(字))
-      欠け.push("時間切れの見た目が進行形（⚠ いま起きていることに読める）");
-    // ⚠ **問いは残す**（⚠ 何を聞いたか分からなくならない）
-    for (const q of ["押しますか", "消しますか"])
-      if (!字.includes(q)) 欠け.push(`時間切れの見た目から、問い「${q}」が消えている`);
-    // ⚠ **答えたことにしない**（⚠ 「✅ 回答ずみ」は答えが返ったときの字）
-    if (/回答ずみ/.test(字)) 欠け.push("時間切れなのに「回答ずみ」と書いている");
-  }
-
-  // ⚠ **本体が、⚠ その見た目で元の投稿を書き換えていること**
-  //   ⚠ **借りているだけでは足りない。**⚠ **`chat.update` に渡していることまで見る。**
-  const 素 = (await readFile(join(ROOT, ".claude/hooks/ask-slack.mjs"), "utf8"))
-    .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-  for (const 名 of ["時間切れの見た目", "聞くときの見た目"])
-    if (!new RegExp(名).test(素)) 欠け.push(`ask-slack.mjs が、${名}を使っていない`);
-  if (!/chat\.update[\s\S]{0,200}時間切れの見た目/.test(素))
-    欠け.push("時間切れの見た目を、⚠ chat.update に渡していない（⚠ 元の投稿が変わらない）");
-  // ⚠ **通知を増やさない**（⚠ 終わった話を、⚠ あとから鳴らして知らせても、⚠ できることが無い）
-  const 時間切れの節 = 素.slice(素.indexOf("if (!result)"), 素.indexOf("if (!result)") + 400);
-  if (/chat\.postMessage/.test(時間切れの節))
-    欠け.push("時間切れのときに、⚠ Slack へ新しく投稿している（⚠ 通知を増やさない）");
-
-  欠け.length
-    ? bad(`時間切れのあとの Slack の見た目が壊れている: ${欠け.join(" ／ ")}`)
-    : ok("時間切れのあとは、⚠ 押せるものを消し、⚠ 何をしたかを言い、⚠ 新しく投稿しない"
-        + "（⚠ Slack へ 1 通も出さずに確かめた）");
 }

@@ -150,7 +150,7 @@ if (ONE != null) {
   const last = new Map();
   for (const t of tasks) if (t.issue === ONE) last.set(t.task_id, t);
   const mine = [...last.values()];
-  // ⚠ **`ask-slack` が `state.json` から Issue を引いて記録している**（2026-08-28 に足した）。
+  // 問いの記録は、Slack で聞いていたころ（2026-12-30 まで）のものだけ。
   //   ⚠ **`issue` が入っていない古い行は数えない**（⚠ **無いものを 0 と混ぜない**）。
   const mineAsks = asks.filter((a) => a.issue === ONE);
   const unlinked = asks.filter((a) => a.issue == null).length;
@@ -168,7 +168,7 @@ if (ONE != null) {
     tasks: mine.length,
 
     // ⚠ **ここから下は観測していない。**⚠ **推し量って埋めない。**
-    owner_interactions: mineAsks.length,
+    owner_interactions: mineAsks.length || NOT("この Issue に紐づく問いが記録に無い（⚠ 2026-12-30 より後は記録していない）"),
     owner_ask_outcomes: mineAsks.length
       ? Object.fromEntries([...mineAsks.reduce((m, a) =>
           m.set(a.outcome, (m.get(a.outcome) ?? 0) + 1), new Map())])
@@ -310,7 +310,7 @@ if (JSON_OUT) {
   console.log(`  [GitHub] ${issues ? `Issue ${issues.length} 件` : "⚠ 読んでいない（--no-github）"}\n`);
   if (!candidates.length) {
     console.log("  ⚠ **候補は出ていない。**");
-    if (!asks.length) console.log("  ⚠ **Owner への問いが 1 件も記録されていない**（⚠ 記録を足したばかりなら、⚠ まだ溜まっていない）。");
+    if (!asks.length) console.log("  ⚠ **Owner への問いが 1 件も記録されていない**（⚠ 2026-12-30 より後は記録していない）。");
   }
   for (const [i, c] of candidates.entries()) {
     console.log(`  ── ${i + 1}. ${c.observation}`);
