@@ -272,13 +272,24 @@ const 明るさ = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
   must(Math.abs(await 左() - 前 - 40) < 1, "色が、地図と一緒に動いていない");
   await page.mouse.up(); await page.waitForTimeout(300); await 答え待ち(page);
   must(await page.evaluate(() => 消えた) === 0, "動かしたら、色か説明が消えた");
+  must(標高の数(reqs) === 枚, "同じ所の標高を取り直した");
+  // まだ読んでいない所へ引く。届くまで、前の色を残す
+  page.待たせる = true;
+  //   西へ。次の標高タイルが端に入っても、真ん中は散歩道（犀川大橋）の近くのまま
+  await page.mouse.move(40, 250); await page.mouse.down(); await page.mouse.move(280, 250, { steps: 8 }); await page.mouse.up();
+  await page.waitForTimeout(200);
+  must(page.待ち.length && await page.evaluate(() => 消えた) === 0, `新しい所を読むあいだに、色か説明が消えた（待たせた ${page.待ち.length} 枚）`);
+  page.待たせる = false; for (const f of page.待ち.splice(0)) await f();
+  await 色が(page, "ok");
+  const 全 = 標高の数(reqs);
   await page.emulateMedia({ colorScheme: "dark" });
   await 待つ(page, (明) => { const c = document.querySelector(".near-height__tile").getContext("2d").getImageData(40, 9, 1, 1).data; return String([...c]) !== 明; }, "暗い画面の色に替わる", String(明[2]));
   const 暗 = await 塗った色(page);
   must(暗.slice(3).every((x, i) => 明るさ(x) > 明るさ(暗[i + 2])), "暗い画面で、高いほど明るくなっていない");
-  must(標高の数(reqs) === 枚, "同じ所の標高を取り直した");
-  return `${枚} 枚のまま`;
-}, { setup: (page) => 標高を返す(page) });
+  must(標高の数(reqs) === 全, "明暗を替えただけで、標高を取り直した");
+  return `${枚} 枚、引いて ${全} 枚`;
+}, { setup: async (page) => { await 標高を返す(page); page.待ち = [];
+  await page.route(標高の道, (r) => (page.待たせる ? void page.待ち.push(() => r.fallback()) : r.fallback())); } });
 
 for (const 色 of ["light", "dark"]) 足す(`土地の高さの上でも、番号・境目・「ここ」の印の色が変わらない（${色}）`, "金沢", async (page) => {
   await page.emulateMedia({ colorScheme: 色 });
