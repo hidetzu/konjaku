@@ -207,6 +207,17 @@ export const tally = report.tally;
 const pubFiles = await readdir(PUB, { recursive: true });
 export const htmlFiles = pubFiles.filter((f) => extname(f) === ".html");
 export const jsFiles = pubFiles.filter((f) => extname(f) === ".js");
+// public/ の下を、下の階まで並べる、ただ 1 か所。返すのは public/ からの道筋（例 components/near-list/near-list.js）。
+//   直下だけを並べると、フォルダへ移したファイルを見ないまま緑になる。
+//   vendor/ は外から来た物で、こちらの決まりに合わせて書き替えないので、並べない。
+//   1 本も無いときと、外す名（except）が実物に無いときは、落とす。何も見ていないのに緑にしない。
+export const listPublic = (pattern, except = []) => {
+  const all = pubFiles.filter((f) => pattern.test(f) && !f.startsWith("vendor/")).sort();
+  const unknown = except.filter((f) => !all.includes(f)), found = all.filter((f) => !except.includes(f));
+  if (!found.length) report.bad(`public/ の下に ${pattern} が 1 本も無い（この検査が何も見ていない）`);
+  if (unknown.length) report.bad(`検査から外す名が、public/ の下に無い: ${unknown.join("、")}（移したか、名が替わった）`);
+  return found;
+};
 export const src = {};
 for (const f of [...htmlFiles, ...jsFiles]) src[f] = await readFile(join(PUB, f), "utf8");
 

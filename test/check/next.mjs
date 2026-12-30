@@ -16,7 +16,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { そろえる, 画面 as 帯の画面, 宛先, 件名, 本文 } from "../../scripts/build-band.mjs";
 import { createContext, runInContext } from "node:vm";
-import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT } from "./lib.mjs";
+import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic } from "./lib.mjs";
 
 head("本番が配っているもの");
 
@@ -235,8 +235,8 @@ else {
 
       // ⚠ **色の値が theme.css の外に無いか**（`.claude/rules/css.md` の MUST）
       //   ⚠ **`mask-image` の中は見ない**（⚠ 色ではなく「隠す／出す」の指定）。
-      const 外 = [];
-      for (const f of readdirSync(NEXT).filter((f) => f.endsWith(".css") && f !== "theme.css")) {
+      const 外 = [], colorFiles = listPublic(/\.css$/, ["theme.css"]);
+      for (const f of colorFiles) {
         const t = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ");
         for (const line of t.split("\n")) {
           if (/mask-image|url\(/.test(line)) continue;
@@ -246,7 +246,7 @@ else {
       外.length
         ? bad(`色の値が theme.css の外にある: ${外.join(" / ")}`
             + "。⚠ **2 か所に持つと、⚠ 色みを足したとき片方だけ切り替わる**")
-        : ok("色の値は theme.css にしかない（⚠ 画面の CSS には 1 つも無い）");
+        : ok("色の値は theme.css にしかない（⚠ 画面の CSS には 1 つも無い。" + `${colorFiles.length} 本を見た）`);
 
       // ⚠ **読めるか。**⚠ **地は 3 つ**（`--bg` `--surface` `--surface-2`）。
       //   ⚠ **いちばん厳しい地に対して測る。**⚠ **面の上のほうが厳しいことがある**
@@ -297,7 +297,7 @@ else {
   {
     // ⚠ **参照する側**: ⚠ 同じ画面の中（`aria-labelledby` / `for` / `href="#…"`）と、
     //   ⚠ **その器が読む JavaScript・CSS。**
-    const コード = readdirSync(NEXT).filter((f) => /\.(js|css)$/.test(f))
+    const codeFiles = listPublic(/\.(js|css)$/), コード = codeFiles
       .map((f) => readFileSync(join(NEXT, f), "utf8")
         .replace(BLOCK_COMMENT, "").replace(HEAD_COMMENT, ""))
       .join("\n");
@@ -314,7 +314,7 @@ else {
     死んでいる.length
       ? bad(`どこからも参照されていない id が在る: ${死んでいる.join(" / ")}`
           + "。⚠ **出す経路が無いなら消す**（⚠ 残すと「まだ使う」に読める）")
-      : ok("v0.1.0 の画面に、⚠ 誰も出さない id は無い");
+      : ok(`v0.1.0 の画面に、⚠ 誰も出さない id は無い（JS と CSS ${codeFiles.length} 本を見た）`);
   }
 
   // ---- ⑫ 上の帯とメニューが、どの画面でも同じか ----
@@ -738,13 +738,14 @@ else {
       if (口.some(([, 札]) => !/href="mailto:[^"?]+\?subject=/.test(札))) 欠け.push(`${f}: 窓口がメールになっていない`);
       if (/github\.com\/[\w-]+\/konjaku\/issues/.test(H)) 欠け.push(`${f}: GitHub の Issue への案内が残っている`);
     }
-    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".js")))
+    const contactFiles = listPublic(/\.js$/);
+    for (const f of contactFiles)
       if (/mailto:|menu__item/.test(readFileSync(join(NEXT, f), "utf8").replace(LINE_COMMENT, "$1")))
         欠け.push(`${f}: 窓口のリンクを触っている`);
     if (existsSync(join(ROOT, ".github/ISSUE_TEMPLATE/feedback.yml"))) 欠け.push("利用者向けの Issue Form が残っている");
     欠け.length
       ? bad(`利用者からの窓口が整っていない: ${欠け.join(" ／ ")}`)
-      : ok(`利用者からの窓口はメールの 1 つ（${画面.length} 画面・${数} 本とも同じ件名と見出しだけで、場所も URL も入れない）`);
+      : ok(`利用者からの窓口はメールの 1 つ（${画面.length} 画面・${数} 本とも同じ件名と見出しだけで、場所も URL も入れない。JS ${contactFiles.length} 本は触らない）`);
   }
 
   // ---- ⚠ ⑮ 災害の碑が、⚠ 言えないことを言っていないか ----
@@ -767,7 +768,8 @@ else {
     //   実際に出た要求は、実描画が見る（「地図をどこへ動かしても…」「どの地方の場所を選んでも…」）。
     const 在る = readdirSync(D, { recursive: true }).map(String);
     if (在る.join() !== "all.json") 欠け.push(`碑のファイルが 1 つでない: ${在る.slice(0, 3).join(" ")}（${在る.length} つ）`);
-    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".js"))) {
+    const monumentFiles = listPublic(/\.js$/);
+    for (const f of monumentFiles) {
       const 口 = 素(f).match(/[^"'`\s]*data\/monument[^"'`\s]*/g) ?? [];
       if (口.join() !== (f === "monument.js" ? "./data/monument/all.json" : "")) 欠け.push(`${f} が、束のほかを読もうとしている: ${口}`);
       if (/tiles\.json/.test(素(f))) 欠け.push(`${f} が、無くしたタイルの表を読もうとしている`);
@@ -821,7 +823,7 @@ else {
 
     欠け.length
       ? bad(`災害の碑が整っていない: ${欠け.join(" ／ ")}`)
-      : ok("災害の碑は、⚠ 深掘りだけ・⚠ 出典つき・⚠ 「碑 ≠ 被災」を言う"
+      : ok(`災害の碑は、⚠ 深掘りだけ・⚠ 出典つき・⚠ 「碑 ≠ 被災」を言う（束の口は JS ${monumentFiles.length} 本で見た）`
           + "（全国で 1 つの束だけを配り、重さは上限内、3 状態を言い分ける）");
   }
 
@@ -1814,8 +1816,8 @@ else {
 
     // ⚠ **段に在る値を、⚠ 直書きで書かない**（⚠ 段の外に同じ値が生えたら落とす）
     const 値の名 = new Map(Object.entries(段).map(([k, v]) => [v, k]));
-    const 直書き = [];
-    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".css"))) {
+    const 直書き = [], sizeFiles = listPublic(/\.css$/);
+    for (const f of sizeFiles) {
       const src = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ");
       for (const m of src.matchAll(/font-size:\s*([^;}\s]+)/g)) {
         const v = m[1].trim();
@@ -1828,7 +1830,7 @@ else {
     欠け.length
       ? bad(`文字の大きさが段の外へ散っている: ${欠け.join(" ／ ")}`)
       : ok(`文字の大きさは、⚠ ${Object.keys(段).length} 段が theme.css の 1 か所にあり、`
-          + "⚠ 段に在る値を直書きしていない（⚠ 段の外の値は、⚠ まだ直書きのまま）");
+          + "⚠ 段に在る値を直書きしていない（⚠ 段の外の値は、⚠ まだ直書きのまま。" + `${sizeFiles.length} 本を見た）`);
   }
 
   // ⚠ **㉖ 静的に配っているものを取る口は 1 か所**（hidetzu/konjaku#99）。
@@ -1849,9 +1851,8 @@ else {
 
     // ⚠ **配り物へ `fetch(` を直に向けている場所が無いこと。**
     //   ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ 落とさないと、⚠ 説明の字を拾う）。
-    const 直 = [];
-    for (const f of readdirSync(NEXT).filter((x) => /\.(js|html)$/.test(x))) {
-      if (f === 口) continue;
+    const 直 = [], fetchFiles = listPublic(/\.(js|html)$/, [口]);
+    for (const f of fetchFiles) {
       const src = readFileSync(join(NEXT, f), "utf8")
         .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, "");
       for (const m of src.matchAll(/fetch\(\s*[`"'][^`"']*data\//g))
@@ -1887,7 +1888,8 @@ else {
 
     // 返事を待つ所は、どこにも上限を付ける。無いと、来ない返事を黙って待ち続ける。数は口の 1 か所だけが持つ。
     //   計測を送る所は返事を待たない。下地の地図（basemap-vector.js）は、画像へ戻すまでの別の秒を持つ。
-    for (const f of readdirSync(NEXT).filter((x) => x.endsWith(".js") && x !== "measure-send.js")) {
+    const waitFiles = listPublic(/\.js$/, ["measure-send.js"]);
+    for (const f of waitFiles) {
       const src = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       for (const m of src.matchAll(/\b(?:fetch|doFetch)\((?!\.\.\.)/g))
         if (!/signal\b/.test(src.slice(m.index, m.index + 260))) 欠け.push(`${f} に、待つ上限の無い取得がある: ${src.slice(m.index, m.index + 50).split("\n")[0]}`);
@@ -1897,7 +1899,7 @@ else {
     欠け.length
       ? bad(`静的に配っているものを取る口が 1 か所になっていない: ${欠け.join(" ／ ")}`)
       : ok("静的に配っているものを取る口は static-json.js の 1 か所"
-          + "（⚠ 時間切れと失敗の返し方も、⚠ そこが持つ）");
+          + "（⚠ 時間切れと失敗の返し方も、⚠ そこが持つ。" + `直に取っていないかを ${fetchFiles.length} 本、待つ上限を ${waitFiles.length} 本で見た）`);
   }
 
   // ⚠ **㉗ 地形分類のベクトルタイルを取る口も 1 か所**（hidetzu/konjaku#494）。
@@ -1918,9 +1920,8 @@ else {
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, "");
 
     // ⚠ **タイルの URL を組み立てているのは、⚠ 口だけ**
-    const 組む = [];
-    for (const f of readdirSync(NEXT).filter((x) => /\.js$/.test(x))) {
-      if (f === 口) continue;
+    const 組む = [], layerFiles = listPublic(/\.js$/, [口]);
+    for (const f of layerFiles) {
       for (const m of 素(f).matchAll(/experimental_landformclassification\d?/g))
         組む.push(`${f}: ${m[0]}`);
     }
@@ -1929,9 +1930,8 @@ else {
 
     // ⚠ **配信元を組み立てているのも、⚠ 口だけ**
     //   ⚠ **レイヤ名を消しただけでは足りない**（⚠ ホストと縮尺だけでも URL は作れる）。
-    const 宛先 = [];
-    for (const f of readdirSync(NEXT).filter((x) => /\.js$/.test(x))) {
-      if (f === 口) continue;
+    const 宛先 = [], hostFiles = listPublic(/\.js$/, [口]);
+    for (const f of hostFiles) {
       if (/maps\.gsi\.go\.jp\/xyz/.test(素(f))) 宛先.push(f);
     }
     if (宛先.length)
@@ -1955,7 +1955,7 @@ else {
     欠け.length
       ? bad(`地形分類のタイルを取る口が 1 か所になっていない: ${欠け.join(" ／ ")}`)
       : ok("地形分類のベクトルタイルを取る口は verify.js の 1 か所"
-          + "（⚠ 縮尺とレイヤ名も、⚠ そこが持つ）");
+          + `（⚠ 縮尺とレイヤ名も、⚠ そこが持つ。ほかの JS をレイヤ名で ${layerFiles.length} 本、配信元で ${hostFiles.length} 本見た）`);
   }
 
 

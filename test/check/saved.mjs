@@ -12,7 +12,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import { join } from "node:path";
-import { ROOT, ok, bad, head, BLOCK_COMMENT, LINE_COMMENT } from "./lib.mjs";
+import { ROOT, ok, bad, head, BLOCK_COMMENT, LINE_COMMENT, listPublic } from "./lib.mjs";
 
 head("保存した場所");
 
@@ -64,7 +64,7 @@ const S = 器.KonjakuSaved;
 {
   // ---- 控えに書く口は 1 つだけ（順番を待ち、読めたかを見てから書く change） ----
   const 素 = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  const 全 = readdirSync(join(ROOT, "public")).filter((f) => /\.(js|html)$/.test(f));
+  const 全 = listPublic(/\.(js|html)$/, ["saved.js"]);
   const 悪い = [];
   const 本体 = 素("saved.js");
   if ((本体.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) 悪い.push("saved.js に、置き場を触る所が 2 つ以上ある");
@@ -74,7 +74,7 @@ const S = 器.KonjakuSaved;
   const changeBody = 本体.match(/const change = [\s\S]*?\n  \}\);/)?.[0] ?? "";
   const countCalls = (t) => (t.match(/(?<!function )\bupdate\(/g) ?? []).length;
   if (!/locks\.request\(/.test(changeBody) || countCalls(changeBody) !== 2 || countCalls(本体) !== 2) 悪い.push("saved.js の update を、change の外で呼んでいる");
-  for (const f of 全.filter((f) => f !== "saved.js")) {
+  for (const f of 全) {
     const 字 = 素(f);
     if (/\b(KonjakuSaved|S)\??\.update\b/.test(字) || /\{[^}]*\b(update|save)\b[^}]*\}\s*=\s*[\w.]*(KonjakuSaved|\bS\b)/.test(字)) 悪い.push(`${f} が、順番を待たずに書く update を使う`);
     if (/\b(KonjakuSaved|S)\.save\(/.test(字)) 悪い.push(`${f} が save を直に呼ぶ`);
@@ -82,7 +82,7 @@ const S = 器.KonjakuSaved;
     if (/localStorage\.clear\(/.test(字)) 悪い.push(`${f} が置き場を丸ごと消す`);
   }
   悪い.length ? bad(`壊れた控えを上書きしうる口がある: ${悪い.join(" ／ ")}`)
-    : ok(`控えに書く口は saved.js の change 1 つだけ（${全.length} ファイル。順番を待ち、読めなければ書かない）`);
+    : ok(`控えに書く口は saved.js の change 1 つだけ（ほかの ${全.length} ファイルを見た。順番を待ち、読めなければ書かない）`);
 }
 
 {
