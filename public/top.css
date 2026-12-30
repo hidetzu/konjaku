@@ -627,7 +627,7 @@ body{
      data-tall  map 地図だけ（開いた直後） ／ hint 答えの段 ／ more くわしい説明まで
      data-mode  map 地図 ／ land 成り立ち ／ meiji 明治期 ／ photo 写真
    どれも top.js が付ける。広い幅は、この節のどれも使わない。 */
-.pin,.panel__close,.say,.story,.head__open{display:none}
+.pin,.panel__close,.say,.story,.near,.nearby,.head__open{display:none}
 .corner,.head{display:contents}
 @media (max-width:699.98px){
   /* 選んだ場所の色や写真が目に入るように、下地は薄くする。 */
@@ -658,7 +658,7 @@ body{
     border:1px solid var(--line); border-radius:.5rem; background:var(--surface);
   }
   /* 説明を上げているあいだは隠す。残った地図をふさぐ。下ろせば、また出る。 */
-  [data-mode="map"] #legend,[data-tall="more"] #legend{display:none}
+  [data-mode="map"] #legend,[data-mode="near"] #legend,[data-tall="more"] #legend{display:none}
   .legend__more button{
     min-height:var(--tap); margin:calc((1.5em - var(--tap)) / 2) 0; padding:0; border:0; background:none;   /* 的は 44px のまま、箱は太らせない */
     font:inherit; font-weight:700; color:var(--action); cursor:pointer;
@@ -720,6 +720,13 @@ body{
   .fold > #more{display:none}
   [data-mode="land"] .story:not([hidden]){display:block}
   [data-mode="land"] .fold > :not(.story){display:none}
+  /* 「近く」。印は「ここ」の点より上、「ここ」の札より下。器は押しを通し、番号だけが受ける。 */
+  [data-mode="near"] .nearby:not([hidden]){display:block; position:absolute; inset:0; z-index:2; isolation:isolate; pointer-events:none}
+  [data-mode="near"] .me-label{z-index:3}
+  [data-mode="near"] .near:not([hidden]){display:block}
+  /* 選んでいる番号は「ここ」の印より大きいので、札を上へ逃がす。 */
+  [data-mode="near"]:has(.near-mark[aria-current]:not([hidden])) .me-label{translate:0 -.75rem}
+  [data-mode="near"] .fold > :not(.near),[data-mode="near"] .edge{display:none}
   .why{margin-top:0}
   .story h2{margin:0; font-size:var(--text-xs); line-height:1.5}
   .story p{margin:0 0 var(--gap-row); font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
@@ -765,6 +772,8 @@ body{
   [data-tall="more"] .head,[data-tall="more"] .save{position:relative}
   .save{align-self:start; padding-top:var(--gap-row)}   /* 答えが長くても、保存を見える所に置く */
   [data-tall="more"] .panel{max-height:none}
+  .sub,#glossNote{order:1}   /* 答えの段が入りきらないときも、点線の断りは答えのすぐ下で読める */
+  [data-tall="more"] .near-marks__line{display:none}   /* 断りも一緒に送られて見えなくなるので、点線だけを残さない */
   [data-tall="more"] #bar:not(:focus-within){visibility:hidden}   /* 印と地図の見える所を残す */
   /* 印と「ここ」の札が入る高さ（--room）を、いつも残す。保存したあとの 1 行が出ているときは、答えの段を優先する。 */
   .stack{--room:3.5rem}

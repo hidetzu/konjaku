@@ -775,12 +775,26 @@ else {
           欠け.push(`${k}のタイルが重すぎる: ${重[`${k}名`]} が gz ${Math.round(重[k] / 1024)}KB（上限 ${上限[k] / 1024}KB）`);
     }
 
-    // ⚠ **散歩中の画面に出していないこと**（⚠ Owner 判断。⚠ ADR 0063「1 画面目は答えと写真だけ」）。
-    const TOP = 素("top.js");
-    if (/KonjakuMonument/.test(TOP))
-      欠け.push("散歩中の画面（top.js）が伝承碑を引いている（⚠ 深掘りだけと決めてある）");
-    if (readFileSync(join(NEXT, "index.html"), "utf8").includes("monument.js"))
-      欠け.push("散歩中の画面が monument.js を読み込んでいる（⚠ 深掘りだけと決めてある）");
+    // 全国の束（all.json）は、タイルと同じ中身。読むのは画面と同じ 束を解く。
+    {
+      await import(new URL("../../public/monument.js", import.meta.url).href);
+      const 順 = (a) => [...a].sort((p, q) => (p.id < q.id ? -1 : 1));
+      const 表 = JSON.parse(readFileSync(表パス, "utf8")), 生 = readFileSync(join(D, "all.json"));
+      const タイル = 順(表.tiles.flatMap((k) => JSON.parse(readFileSync(join(D, String(表.z), `${k}.json`), "utf8")).items));
+      const 束 = 順(globalThis.KonjakuMonument.束を解く(JSON.parse(生)) ?? []);
+      const 同じ = (a, b) => ["id", "lon", "lat", "name", "disasterName", "disasterKind", "builtYear"].every((k) => a[k] === b?.[k]);
+      const 違う = タイル.filter((m, i) => !同じ(m, 束[i]));
+      if (!タイル.length || 束.length !== タイル.length || 違う.length)
+        欠け.push(`全国の束がタイルと合わない（束 ${束.length} 件・タイル ${タイル.length} 件・中身の違い ${違う.length} 件: ${違う[0]?.id}）。node scripts/monument-bundle.mjs で作り直す`);
+      if (JSON.parse(生).at !== 表.at) 欠け.push("全国の束の取り込んだ日が、タイルと違う");
+      const gz = (await import("node:zlib")).gzipSync(生).length;   // 実測 2026-12-30: 58KB
+      if (gz > 80 * 1024) 欠け.push(`全国の束が重すぎる: gz ${Math.round(gz / 1024)}KB（上限 80KB）`);
+    }
+    // 地図の画面は、場所によらず同じ束だけを読む。タイルを読むと、見ている地方が配信元へ伝わる。
+    //   実際に出た要求は、実描画が見る（「地図をどこへ動かしても…」）。
+    for (const f of ["top.js", "near-mode.js", "near.js", "walk.js"])
+      if (/KonjakuMonument\.nearby|触れるタイル|tiles\.json|data\/monument/.test(素(f)))
+        欠け.push(`${f} が、碑のタイルを読もうとしている（地図の画面が読むのは、全国の束だけ）`);
 
     // ⚠ **碑があること ≠ 被災したこと。**⚠ **断りを、⚠ 画面が必ず言うこと。**
     const DEEP = 素("deep.js");
