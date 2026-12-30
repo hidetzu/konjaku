@@ -4,7 +4,7 @@
 //   同じ 14 区分表と同じ分類の計算が **4 か所**に散っていた。
 //     public/verify.js        点の判定（トップの判定文・バッジ）
 //     public/peel3d.js        建物の足元の判定（/peel）
-//     scripts/swale-sample.mjs 手元のサンプリング
+//     手元の測る道具          サンプリング
 //     build-water.js          面の集計と、水域の二値マスク → GeoJSON
 //                             ⚠ 2026-10-10 に消した（hidetzu/konjaku#538）
 //   ⚠ しかも `scripts/check.mjs` が突き合わせていたのは **3 か所だけ**で、

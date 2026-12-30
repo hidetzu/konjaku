@@ -52,8 +52,6 @@
 # ⚠ 取り込みで書き換わらない、置きっぱなしの表
 /data/landform.json
   Cache-Control: public, max-age=86400
-/data/landuse-code.json
-  Cache-Control: public, max-age=86400
 /data/muni.json
   Cache-Control: public, max-age=86400
 
