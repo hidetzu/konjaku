@@ -142,6 +142,21 @@
       "count": 1
     }
   },
+  "test/render/deep/answer.mjs": {
+    "no-warning-comments": {
+      "count": 8
+    }
+  },
+  "test/render/deep/around.mjs": {
+    "no-warning-comments": {
+      "count": 4
+    }
+  },
+  "test/render/deep/border-quake.mjs": {
+    "no-warning-comments": {
+      "count": 4
+    }
+  },
   "test/render/docs/pages.mjs": {
     "no-warning-comments": {
       "count": 2
@@ -196,11 +211,6 @@
   "test/render/map/search.mjs": {
     "no-warning-comments": {
       "count": 1
-    }
-  },
-  "test/render/next.mjs": {
-    "no-warning-comments": {
-      "count": 16
     }
   },
   "test/render/saved/list.mjs": {

@@ -9,7 +9,7 @@
   { "id": "2", "promise": "出典が見えて、押せて、何にも隠れない", "checks": [
     { "file": "test/render/map/frame.mjs", "name": "出典が見えていて、板にも一覧にも覆われない" },
     { "file": "test/render/saved/read-wide.mjs", "name": "で、絵の出典が隠れず、横にあふれず" },
-    { "file": "test/render/deep-shape.mjs", "name": "どの絵の出典からも、地理院タイル一覧を新しい窓で開ける" },
+    { "file": "test/render/deep/shape.mjs", "name": "どの絵の出典からも、地理院タイル一覧を新しい窓で開ける" },
     { "file": "test/check/credit.mjs", "name": "地図の上の帰属表示は" } ] },
   { "id": "8", "promise": "読めないとき「読めなかった」、資料が無いとき「無い」と言い分ける。読めなかったら、もう一度試せる", "checks": [
     { "file": "test/unit/answer-end.test.mjs", "name": "の 9 とおりで、見出しと断りが合う" },
@@ -30,12 +30,12 @@
   { "id": "20", "promise": "くわしく画面で、読めない節は「読めなかった」と言い、ほかの節は出る", "checks": [
     { "file": "test/render/no-landform.mjs", "name": "所の読み物: 見出しは明治期の区分で、写真・明治期・地盤・近くも読む" },
     { "file": "test/render/no-landform.mjs", "name": "地形も明治期も読めない所の読み物" },
-    { "file": "test/render/next.mjs", "name": "とき、⚠ 「無い」と言わない" } ] },
+    { "file": "test/render/deep/border-quake.mjs", "name": "とき、⚠ 「無い」と言わない" } ] },
   { "id": "21", "promise": "地盤と揺れは、限りの言葉と出典と一緒に出す", "checks": [
-    { "file": "test/render/next.mjs", "name": "の地盤と揺れは、⚠ 0% と書かず、⚠ 断りを添える" },
-    { "file": "test/render/deep-shape.mjs", "name": "とき、値の断りと出典は" } ] },
+    { "file": "test/render/deep/border-quake.mjs", "name": "の地盤と揺れは、⚠ 0% と書かず、⚠ 断りを添える" },
+    { "file": "test/render/deep/shape.mjs", "name": "とき、値の断りと出典は" } ] },
   { "id": "22", "promise": "ハザードマップへのリンクが、いつも在る", "checks": [
-    { "file": "test/render/next.mjs", "name": "公式のハザードマップへ渡す" } ] },
+    { "file": "test/render/deep/answer.mjs", "name": "公式のハザードマップへ渡す" } ] },
   { "id": "24", "promise": "保存は、町名を待たず、押した瞬間に残る", "checks": [
     { "file": "test/render/map/save.mjs", "name": "保存は町名を待たずに、押した瞬間に端末へ書く" } ] },
   { "id": "25", "promise": "端末に書けないとき、できなかったと言い、印を変えない", "checks": [
@@ -74,7 +74,7 @@
     { "file": "test/check/next.mjs", "name": "災害の碑は、⚠ 深掘りだけ" },
     { "file": "test/check/next.mjs", "name": "地盤と揺れは、⚠ 0% と書かず" },
     { "file": "test/check/next.mjs", "name": "資料が無いときの字は「この地図」を主語に持ち" },
-    { "file": "test/render/next.mjs", "name": "堤防の上でも、土地が堤防だったとは言わず" } ],
+    { "file": "test/render/deep/around.mjs", "name": "堤防の上でも、土地が堤防だったとは言わず" } ],
     "unchecked": ["いつ陸になったか、いつ変わったか", "答えの確率、確からしさ", "土地利用の年度差で「変わった」", "建物の建った年", "土地条件図の区分", "「年が分かるもの」だけの印", "いまの地形に「昔は」「もとは」", "地盤と揺れのほかの「安全」「危険」"] },
   { "id": "静的: 出典", "promise": "地理院タイルを使う画面に、出典の字が在る", "checks": [
     { "file": "test/check/credit.mjs", "name": "地理院タイルを読んでいるのに、⚠ 出典表記が無い" } ] },
