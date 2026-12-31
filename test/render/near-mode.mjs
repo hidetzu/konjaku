@@ -345,6 +345,7 @@ for (const [placeName, width, height] of [["富岡", 390, 664], ["豊洲", 390, 
   must(await showsHint(), "広い幅で、番号に重ねても名が出ない");
   await page.setViewportSize({ width: 390, height: 664 });
   await 待つ(page, () => document.getElementById("legend").checkVisibility() && document.querySelectorAll("#legend li").length === 3, "狭めると、印の説明が 3 つ出る");
+  await page.waitForTimeout(400);   // 幅を替えたあとの描き直しが済んでから重ねる。途中だと、出ても、すぐしまわれる
   must(!await showsHint(), "スマホの幅で、重ねると名が出る");
   await page.setViewportSize({ width: 1280, height: 800 });
   await 待つ(page, () => !document.getElementById("legend").checkVisibility(), "広げると、印の説明が消える");

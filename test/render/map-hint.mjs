@@ -57,13 +57,13 @@ addCase("印に重ねると名が出る。あとから境目の答えが届い�
   const start = await readPlace(page);
   await page.mouse.down(); await page.mouse.up(); await passTime(page, 700);
   must(await readPlace(page) === start, "名を押したら、下の地面が選ばれた");
-  await page.keyboard.press("Escape"); must(await readHint(page) === "", "Esc で消えない");
   // いちど離れれば、ずれた先の印に付く
   await page.locator("#save").hover();
   must(await readHint(page) === "", "地図の外へ出ても残る");
   await page.locator("#map").focus(); await page.keyboard.press("Tab");
   const stop = await page.evaluate(() => { const b = document.activeElement; return { name: b.querySelector(".near-mark__name")?.textContent, description: document.getElementById(b.getAttribute("aria-describedby"))?.innerText.replace(/\s+/g, " ").trim() }; });
   must(stop.name && stop.description === `${stop.name} 散歩道の目印` && stop.description === await readHint(page), `番号をキーボードで選んでも、名が出ないか、読み上げにつながらない: ${JSON.stringify(stop)}`);
+  await page.keyboard.press("Escape"); must(await readHint(page) === "", "Esc で消えない");
   await page.locator("#map").focus();
   const hoverMonument = async () => { await page.mouse.move(...await centerOf(page, ".near-dot--monument")); const now = await readHint(page); must(/災害の碑/.test(now), `印に重ね直しても、碑の名が出ない: ${now}`); return now; };
   must(await hoverMonument() === text, "ずれた先の印で、名が違う");
