@@ -7449,8 +7449,12 @@ CASES.push({
     answered = {}; replies = { "古町": broken, "新町": found(newPlace) }; isHeld = null;
     await search("古町"); await settle("古町"); must(await look() === shown("", unread), `読めないと言わない: ${await look()}`);
     await search("新町"); await settle("新町"); if (await look() !== shown(newPlace)) wrong.push(`前の断りが残った: ${await look()}`);
+    // 変換を確定した合図が、頼んだあとに、同じ字のまま届く。返事は捨てない
+    await reopen(); answered = {}; replies = { "古町": found(oldPlace) }; hold();
+    await search("古町"); await page.evaluate(() => document.getElementById("q").dispatchEvent(new InputEvent("input", { bubbles: true })));
+    release(); await settle("古町"); if (await look() !== shown(oldPlace)) wrong.push(`同じ字の合図のあと、候補が出ない: ${await look()}`);
     // 消すのは、検索の断りだけ。現在地を使えない断りは残る
-    await reopen();
+    await reopen(); replies = { "新町": found(newPlace) };
     await page.evaluate(() => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (_, fail) => fail({ code: 1 }) } }));
     await page.click("#here"); const locationNote = await page.textContent("#kickNote"); must(locationNote, "現在地を使えない断りが出ない（この検査が何も見ていない）");
     answered = {}; await search("新町"); await settle("新町"); if (await look() !== shown(newPlace, locationNote)) wrong.push(`現在地の断りが消えた: ${await look()}`);
@@ -7459,7 +7463,7 @@ CASES.push({
     await search("古町"); await search("新町"); await settle("新町"); await page.click("#hits button");
     release(); await settle("古町"); if (await page.isVisible("#hits")) wrong.push(`候補を選んだあとに、また開いた: ${await look()}`);
     must(!wrong.length, wrong.join(" ／ "));
-    return `${table.length + 3} とおり`;
+    return `${table.length + 4} とおり`;
   },
 });
 

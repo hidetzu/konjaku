@@ -1569,10 +1569,10 @@
 
   // ---- 住所検索 ----
   const finder = KonjakuGsiAddressSearch.createGsiAddressSearch();
-  // 返事は、頼んだ順に届くとは限らない。返すのは「まだ、いまの検索か」。次を頼むか、欄の字が変わったら、違う
+  // 返事は、頼んだ順に届くとは限らない。返すのは「まだ、いまの検索か」。次を頼んだか、欄の字が送った字と違えば、違う
+  //   字が入った合図（input）では見分けない。変換を確定した合図が、同じ字のまま、頼んだあとに届くことがある
   let searchSeq = 0;
-  const startSearch = () => { const seq = ++searchSeq; return () => seq === searchSeq; };
-  q.addEventListener("input", () => { searchSeq++; });
+  const startSearch = (query) => { const seq = ++searchSeq; return () => seq === searchSeq && q.value.trim() === query; };
   // 検索が最後に出した断り。次の検索で消すのは、これだけ。現在地や地形を読めなかった断りは残す
   let searchNote = "";
   const refuseSearch = (text) => { refuse(text); searchNote = text; };
@@ -1580,7 +1580,7 @@
     e.preventDefault();
     const s = q.value.trim();
     if (!s) return;
-    const isCurrent = startSearch();
+    const isCurrent = startSearch(s);
     hits.hidden = true;
     if (kickNote.textContent === searchNote) refuse("");
     // 取りに行くところだけを包む。
