@@ -32,8 +32,6 @@ export const OGP_PAGES = [
     headline: "この土地は、昔なんだったのか？",
     lines: ["この土地は、", "昔なんだったのか？"],
     subtitle: "土地の成り立ちを、根拠とともに見る",
-    // `kind` は残す（2 枚目を足すとき、ここで絵を選び分ける）。
-    kind: "index",
   },
 ];
 
@@ -72,7 +70,7 @@ const indexArt = `
 
 
 export function renderSvg(page) {
-  const lineY = page.lines.length === 1 ? [286] : [248, 326];
+  const lineY = [248, 326];
   const headline = page.lines.map((line, index) =>
     `<text x="86" y="${lineY[index]}" class="headline">${esc(line)}</text>`).join("\n  ");
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -82,7 +80,7 @@ export function renderSvg(page) {
   <style>
     text{font-family:"Konjaku OGP",sans-serif;font-weight:700}
     .brand{font-size:28px;letter-spacing:.18em;fill:#7ee0a5}
-    .headline{font-size:${page.lines.length === 1 ? 72 : 62}px;letter-spacing:.01em;fill:#eaeef3}
+    .headline{font-size:62px;letter-spacing:.01em;fill:#eaeef3}
     .subtitle{font-size:25px;letter-spacing:.04em;fill:#8b96a3}
     .url{font-size:18px;letter-spacing:.05em;fill:#6b7683}
   </style>
@@ -92,7 +90,7 @@ export function renderSvg(page) {
   <rect x="54" y="54" width="1092" height="522" rx="30" fill="none" stroke="#eaeef3" stroke-opacity=".10"/>
   <text x="86" y="126" class="brand">今昔</text>
   ${headline}
-  <text x="88" y="${page.lines.length === 1 ? 350 : 394}" class="subtitle">${esc(page.subtitle)}</text>
+  <text x="88" y="394" class="subtitle">${esc(page.subtitle)}</text>
   <text x="88" y="528" class="url">${new URL(SITE_ORIGIN).host}</text>
   ${indexArt}
 </svg>
