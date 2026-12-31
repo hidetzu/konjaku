@@ -6400,6 +6400,33 @@ CASES.push({
   },
 });
 
+for (const [label, width] of [["狭い幅", 390], ["広い幅", 1280]]) CASES.push({
+  name: `場所のページは、左右に余白が在り、リンクはサイトの色（${label}）`,
+  path: "/place/tokyo-station", origin: NEXT_BASE, viewport: { width, height: 800 },
+  goto: { waitUntil: "load" },   // script の無いページなので、DOMContentLoaded は、見た目のファイルが届く前に来る
+  async check(page) {
+    const { pagePad, sides, links } = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.cssText = "display:block; width:var(--page-pad); color:var(--action)";
+      const actionColor = getComputedStyle(probe).color, pagePad = probe.getBoundingClientRect().width;
+      probe.remove();
+      return {
+        pagePad,
+        sides: [...document.querySelectorAll("main > *")].map((el) => {
+          const box = el.getBoundingClientRect();
+          return Math.min(box.left, document.documentElement.clientWidth - box.right);
+        }),
+        links: [...document.querySelectorAll("main a:not(.entry__cta)")]
+          .map((a) => ({ text: a.textContent, isActionColor: getComputedStyle(a).color === actionColor })),
+      };
+    });
+    must(pagePad > 0 && sides.length && Math.min(...sides) >= pagePad, `左右の余白が、ほかの画面の ${pagePad}px に足りない: ${Math.min(...sides)}px`);
+    const wrong = links.filter((link) => !link.isActionColor).map((link) => link.text);
+    must(links.length && !wrong.length, `サイトの色でないリンク: ${wrong.join("／") || "リンクが無い"}`);
+    return `余白 ${Math.min(...sides)}px ／ リンク ${links.length} 件`;
+  },
+});
+
 CASES.push({
   // ⚠ **案A の本体**（2026-09-06。Owner 判断）。⚠ **座標は 1 つも送らない。**
   //   ⚠ **画面は座標を持っているので、⚠ 「送っていない」は検査でしか守れない。**
