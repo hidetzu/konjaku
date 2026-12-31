@@ -20,7 +20,7 @@ const world = (count = 2) => {
     compare: { merge_base_commit: { sha: BEFORE }, behind_by: 0 },
     events: [{ event: "merged" }, { event: "closed" }],
     runs: { total_count: 1, workflow_runs: [{ ...RUN }] },
-    jobs: { total_count: count + 4, jobs: ["静的検査・外部リンク", "検索の並び", "実描画の計画", "実描画", ...plan.map((p) => `実描画 ${p.name}`)].map((n) => job(n)) },
+    jobs: { total_count: count + 3, jobs: [job("静的と検索を呼ぶ", { conclusion: "skipped" }), ...["実描画の計画", "実描画", ...plan.map((p) => `実描画 ${p.name}`)].map((n) => job(n))] },
   };
 };
 const ask = (w) => findTestedRun({ ...w.input, get: async (path) => {

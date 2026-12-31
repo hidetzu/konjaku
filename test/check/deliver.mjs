@@ -45,6 +45,17 @@ const gsiSearchUrl = (q) => {
 //   ⚠ **`test/check.mjs` から一緒に持ってきた**（2026-08-24。⚠ ここでしか使わない）。
 const REQUIRED_CHECKS = ["静的検査・外部リンク", "検索の並び（42語・fixture）", "実描画"];
 
+// CI の流れ。1 つでも見落とさないよう、フォルダを歩いて集める。text はコメントの行を落とした字
+const FLOW_DIR = ".github/workflows";
+const FLOWS = readdirSync(join(ROOT, FLOW_DIR)).filter((f) => /\.ya?ml$/.test(f)).sort().map((file) => {
+  const raw = readFileSync(join(ROOT, FLOW_DIR, file), "utf8");
+  const text = raw.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  // 最後のジョブも切り出せるように、番人を足す
+  const jobs = [...`${text.split(/^jobs:\n/m)[1] ?? ""}\n  __end__:\n`.matchAll(/^  ([\w-]+):\n([\s\S]*?)(?=^  [\w-]+:\n)/gm)]
+    .map(([, id, body]) => ({ id, body, name: /^    name:\s*(.+?)\s*$/m.exec(body)?.[1] ?? null }));
+  return { file, raw, text, jobs };
+});
+
 
 // ---------- 2. デプロイ設定 ----------
 head("2. デプロイ設定");
@@ -177,15 +188,17 @@ head("2. デプロイ設定");
 //     CONTRIBUTING.md の版も揃える（下で突き合わせている）。
 head("8. CI の固定");
 {
-  const wf = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8").catch(() => "");
-  if (!wf) bad(".github/workflows/check.yml が読めない");
+  const wf = FLOWS.map((f) => f.raw).join("\n");
+  if (!wf) bad(`${FLOW_DIR} に流れが 1 つも無い`);
   else {
     const uses = [...wf.matchAll(/uses:\s*([^\s#]+)/g)].map((m) => m[1]);
     if (!uses.length) bad("workflow に uses が1つも無い（この検査が何も見ていない）");
-    const loose = uses.filter((u) => !/@[0-9a-f]{40}$/.test(u));
+    // 同じリポジトリの、在る流れを呼ぶ行だけは、SHA が要らない（その commit の物が使われる）
+    const own = FLOWS.map((f) => `./${FLOW_DIR}/${f.file}`);
+    const loose = uses.filter((u) => !/@[0-9a-f]{40}$/.test(u) && !own.includes(u));
     loose.length
       ? bad(`Action が SHA で固定されていない: ${loose.join("、")}（タグは動かせる）`)
-      : ok(`Action は全部 SHA で固定されている（${uses.length} 箇所）`);
+      : ok(`Action は全部 SHA で固定されている（${uses.filter((u) => !own.includes(u)).length} 箇所）`);
 
     // ⚠ 版の出どころは workflow の env 1か所だけ。入れる版とキャッシュのキーの両方が
     //   これを見る。**別々に書くと「別の版のブラウザを、この版のキーで拾う」がいつか起きる。**
@@ -228,7 +241,7 @@ head("8. CI の固定");
     if (!want) bad("mise.toml に node の版が書かれていない（手元の node が CI と揃わない）");
     else {
       const inCi = [...wf.matchAll(/node-version:\s*"?([^"\s]+)"?/g)].map((m) => m[1]);
-      if (!inCi.length) bad("check.yml に node-version が無い（mise.toml と突き合わせる相手が居ない）");
+      if (!inCi.length) bad("CI に node-version が無い（mise.toml と突き合わせる相手が居ない）");
       else {
         const off = [...new Set(inCi)].filter((v) => v !== want);
         off.length
@@ -325,7 +338,9 @@ head("8. CI の固定");
 {
   const yml = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8");
   // ⚠ **`name:` の字をそのまま拾う**（⚠ ジョブの id ではない。⚠ 照合されるのは name のほう）
-  const names = [...yml.matchAll(/^\s{4}name:\s*(.+?)\s*$/gm)].map((m) => m[1]);
+  //   PR でじかに動く流れだけを見る。paths などで絞った流れは、起動しない PR があるので数えない
+  const names = FLOWS.filter((f) => /^on:\n(?:[ ].*\n|\n)*?  pull_request:[ ]*\n(?! {4})/m.test(f.text)).flatMap((f) => f.jobs.map((j) => j.name));
+  const twice = REQUIRED_CHECKS.filter((c) => names.filter((n) => n === c).length > 1);
   const missing = REQUIRED_CHECKS.filter((c) => !names.includes(c));
   // ⚠ **0 件で緑にしない**（2026-08-24。⚠ **わざと壊して分かった**）。
   //   ⚠ `REQUIRED_CHECKS` を空にしたら、⚠ **「0 件」と名乗って緑になった。**
@@ -338,6 +353,8 @@ head("8. CI の固定");
     bad(`必須チェックの名前を名乗るジョブが居ない: ${missing.join(" / ")}`
       + "（⚠ **落ちるのではなく、⚠ 報告が来ないまま永久に待ちになる。**"
       + "⚠ ジョブ名を変えたなら、⚠ ruleset と、⚠ この検査の一覧も直す）");
+  } else if (twice.length) {
+    bad(`必須チェックの名前を、2 つのジョブが名乗っている: ${twice.join(" / ")}（どちらの結果で通ったのか分からない）`);
   } else {
     ok(`必須チェックの名前を、それぞれジョブが名乗っている（${REQUIRED_CHECKS.length} 件）`);
   }
@@ -380,6 +397,24 @@ head("8. CI の固定");
     : ok("main で画面の検査を飛ばすのは、わけを確かめられた回だけ（門番がもう一度確かめ、10 通りで緑と赤が合う）");
 }
 
+// ── 静的検査と検索の流れ（static.yml）と、それを呼ぶ段のつなぎ方 ──────────────
+// 呼ぶ段の結果は、中のジョブをまとめた物になる。中に飛ばせるジョブがあると、流れていないのに緑になり、そのまま本番に出うる。
+{
+  const flow = FLOWS.find((f) => f.file === "static.yml"), broken = [];
+  const caller = FLOWS.find((f) => f.file === "check.yml")?.jobs.find((j) => j.id === "static")?.body.trimEnd();
+  if (!flow?.jobs.length) broken.push("static.yml を読めない");
+  else {
+    if (!/^on:\n  pull_request:\n  workflow_call:\n\n/m.test(flow.text)) broken.push("起動が、絞らない PR と、呼ばれたときの 2 つでない");
+    if (!/^permissions:\n  contents: read\n\n/m.test(flow.text) || flow.text.match(/permissions:/g).length !== 1) broken.push("許しが contents: read だけでない");
+    if (/secrets/.test(flow.text)) broken.push("秘密を使っている");
+    if (!flow.text.includes("  group: static-${{ github.event.pull_request.number || github.run_id }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n")) broken.push("ほかの実行を止めるか、待ち合う");
+    for (const j of flow.jobs) if (/^ {4}(if|needs|continue-on-error|strategy):/m.test(j.body)) broken.push(`${j.id} が、飛ぶか、落ちても緑になりうる`);
+  }
+  if (caller !== "    name: 静的と検索を呼ぶ\n    if: github.event_name != 'pull_request'\n    uses: ./.github/workflows/static.yml") broken.push("呼ぶ段が、PR 以外で必ず呼ぶ形でないか、余計な物を渡している");
+  broken.length
+    ? bad(`静的検査と検索の流れ: ${broken.join(" ／ ")}`)
+    : ok(`静的検査と検索は、PR ではじかに、ほかでは呼ばれて動く（${flow.jobs.length} つとも飛ばず、秘密は渡さない）`);
+}
 
 // ── v0.1.0 を出す段が、⚠ β 版を出さないか ────────────────────────
 // ⚠ **2026-08-29 に足した**（Owner 判断。`docs/adr/0070`）。
@@ -436,25 +471,28 @@ head("8. CI の固定");
 
     // ⚠ ② **門番の後ろ。**⚠ **id を字で書かず、⚠ 必須チェックの名前から引く**
     //   （⚠ ジョブ名を変えたときに、⚠ ここだけ古くならないようにする）
-    const gateIds = REQUIRED_CHECKS.map((n) => jobs.find((j) => j.name === n)?.id).filter(Boolean);
+    //   別の流れに在る物は、その流れを呼ぶジョブを待つ。
+    const waitFor = (n) => jobs.find((j) => j.name === n)?.id
+      ?? jobs.find((j) => FLOWS.some((f) => f.jobs.some((x) => x.name === n) && j.body.includes(`    uses: ./${FLOW_DIR}/${f.file}\n`)))?.id;
+    const found = REQUIRED_CHECKS.map(waitFor).filter(Boolean), gateIds = [...new Set(found)];
     const needs = /^    needs:\s*\[([^\]]*)\]/m.exec(dep.body)?.[1].split(",").map((s) => s.trim()) ?? [];
     const notWaited = gateIds.filter((id) => !needs.includes(id));
-    if (gateIds.length !== REQUIRED_CHECKS.length) {
+    if (found.length !== REQUIRED_CHECKS.length) {
       bad("必須チェックの名前から、ジョブの id を引けなかった（⚠ この検査が何も見ていない）");
     } else if (notWaited.length) {
       bad(`出す段が、検査を待っていない: ${notWaited.join(" / ")} を needs に持たない`
         + "（⚠ **赤のまま出る**）");
     } else {
-      ok(`出す段は、必須チェック ${gateIds.length} 件が全部緑のときだけ走る（needs: ${needs.join(", ")}）`);
+      ok(`出す段は、必須チェック ${found.length} 件が全部緑のときだけ走る（needs: ${needs.join(", ")}）`);
     }
 
-    // 実描画を飛ばした回は、GitHub がこの段まで飛ばさないように、条件を自分で書いている。書くなら、3 つとも緑を求めること
+    // 実描画を飛ばした回は、GitHub がこの段まで飛ばさないように、条件を自分で書いている。書くなら、待つ物の全部に緑を求めること
     {
       const text = /^    if:\s*(.+?)\s*$/m.exec(dep.body)?.[1] ?? "";
       const loose = gateIds.filter((id) => !text.includes(`needs.${id}.result == 'success' &&`));
       loose.length || !/^\$\{\{ !cancelled\(\) && /.test(text)
         ? bad(`出す段の条件が、検査の緑を求めていない: ${loose.join(" / ") || text}`)
-        : ok(`出す段は、画面の検査を飛ばした回も、${gateIds.length} つの緑を確かめてから走る`);
+        : ok(`出す段は、画面の検査を飛ばした回も、${gateIds.join(" と ")} の緑を確かめてから走る`);
     }
 
     // ⚠ **`main` への push に閉じているか**（2026-09-01。`docs/adr/0081`）。
