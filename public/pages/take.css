@@ -1,8 +1,20 @@
 /* 受け取り口。読み物ではなく「1 つのことをする画面」なので、
    置くのは入力欄と、その結果だけ。地図も年代も出さない。
-   色と 44px は top.css から借りる。ここで持ち直さない。 */
+   色と 44px は theme.css に在る。ここで持ち直さない。 */
+
+*{box-sizing:border-box}
+html{font-size:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:1rem/1.6 system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+  overscroll-behavior:none;
+}
+
+/* 受け取れたときの、何が来たかの 1 行。 */
+.take__body{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); color:var(--ink-2); line-height:1.6}
+
 /* 地の色は、行き来する「保存した場所」とそろえる。あちらは、狭い幅では地を塗らず、広い幅では灰色。
-   灰色は top.css が塗るので、狭い幅だけ戻す。 */
+   灰色は上の body が塗るので、狭い幅だけ戻す。 */
 @media (max-width:699.98px){ body{background:Canvas} }
 /* 名乗りの帯のぶん下げる。帯は position:absolute なので、場所を取らない。 */
 .recv{padding-block:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) 6rem}

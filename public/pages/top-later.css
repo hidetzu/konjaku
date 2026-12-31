@@ -162,7 +162,6 @@
 }
 .take[hidden]{display:none}
 .take h2{margin:0; font-size:var(--text-body)}
-.take__body{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); color:var(--ink-2); line-height:1.6}
 .take__list{margin:var(--gap-row) 0 0; padding:0; list-style:none; max-height:30vh; overflow-y:auto}
 .take__list li{
   display:flex; justify-content:space-between; gap:var(--gap-row);
