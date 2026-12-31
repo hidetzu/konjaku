@@ -27,7 +27,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD_COMMENT, LINE_COMMENT, dropComment, listPublic } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD_COMMENT, LINE_COMMENT, dropComment, listPublic, htmlFiles } from "./lib.mjs";
 
 // ⚠ **SPEC の「静的 N件」が、本当に N 件か。**
 //   上の検査は「空・0・書き方」だけを見ていて、**中身のずれは見ていなかった**。
@@ -310,7 +310,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   → 名前で引く（`（掟: 取れなかったを「無い」と言わない）`）。番号に戻さない。
 {
   const { readFileSync: rfk, readdirSync: rdk } = await import("node:fs");
-  const files = [...rdk("public").filter((f) => /\.(html|js)$/.test(f)).map((f) => `public/${f}`),
+  const files = [...listPublic(/\.(html|js)$/).map((f) => `public/${f}`),
     ...rdk("scripts").filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`),
     // ⚠ **検査は `test/` にある**（2026-08-22）。⚠ **ここを落とすと、⚠ 検査の中の §番号を見なくなる。**
     ...rdk("test").filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
@@ -422,8 +422,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 {
   head("規則が、実在しない画面を指していないか");
   const screen = new Set();
-  for (const f of readdirSync(join(ROOT, "public")))
-    if (f.endsWith(".html")) screen.add(`/${f.replace(/\.html$/, "")}`);
+  for (const f of htmlFiles) screen.add(`/${f.replace(/\.html$/, "")}`);
   screen.add("/");   // ⚠ index.html は `/` で指す
 
   const omissions = [];

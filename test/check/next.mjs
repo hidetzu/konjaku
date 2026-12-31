@@ -15,7 +15,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { align, screen as bandPages, recipient, mailSubject, body } from "../../scripts/build-band.mjs";
-import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic } from "./lib.mjs";
+import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic, scriptsOf, htmlFiles } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
 import { METERS_PER_DEGREE } from "../map-math.mjs";
 
@@ -306,7 +306,7 @@ else {
       .join("\n");
 
     const dead = [];
-    for (const f of readdirSync(NEXT).filter((f) => f.endsWith(".html"))) {
+    for (const f of htmlFiles) {
       const src = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
       for (const m of src.matchAll(/\sid="([^"]+)"/g)) {
         const id = m[1];
@@ -327,7 +327,8 @@ else {
   // どの画面からも、地図・保存した場所・サイトの案内へ行ける。ページの下には案内を置かない。
   {
     const failures = align({ dir: NEXT }).map((f) => `${f}: 帯が 1 か所の形とずれている（node scripts/build-band.mjs で書き直す）`);
-    const present = readdirSync(NEXT).filter((f) => f.endsWith(".html")).sort().join(" ");
+    // 場所のページ（place/）だけは、帯を持たない（作るのは scripts/build-place.mjs）
+    const present = htmlFiles.filter((f) => !f.startsWith("place/")).sort().join(" ");
     const write = bandPages.map((p) => p.file).sort().join(" ");
     if (present !== write) failures.push(`帯を書き込む画面（${write}）と、在る画面（${present}）が違う`);
     for (const { file: f, here = "", back, root } of bandPages) {
@@ -364,7 +365,7 @@ else {
     const settings = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").replace(HEAD_COMMENT, "");
     if (!/"not_found_handling":\s*"404-page"/.test(settings)) failures.push("wrangler.jsonc の assets.not_found_handling が 404-page でない");
     if (/"run_worker_first"/.test(settings)) failures.push("run_worker_first が在る（ページを開くだけで Worker が動く）");
-    const noIndex = readdirSync(NEXT).filter((f) => f.endsWith(".html"))
+    const noIndex = htmlFiles
       .filter((f) => /<meta name="robots" content="[^"]*noindex/.test(readFileSync(join(NEXT, f), "utf8")));
     if (noIndex.join() !== "404.html") failures.push(`noindex は 404.html だけのはず: ${noIndex.join(" ") || "無い"}`);
     const body = existsSync(join(NEXT, "404.html")) ? readFileSync(join(NEXT, "404.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "") : "";
@@ -384,7 +385,7 @@ else {
   // ⚠ **落ちるのが正しい。**⚠ **埋まるまで配らない、を機械で止める。**
   {
     const gap = [];
-    for (const f of readdirSync(NEXT).filter((f) => f.endsWith(".html"))) {
+    for (const f of htmlFiles) {
       const src = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
       for (const m of src.matchAll(/\[[^\]\n]{2,30}\]/g)) gap.push(`${f}: ${m[0]}`);
     }
@@ -711,12 +712,13 @@ else {
   {
     const failures = [];
     const positive = { recipient, mailSubject, body };   // 字は build-band.mjs の 1 か所
-    const screen = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
+    const screen = htmlFiles;
     let count = 0;
     for (const f of screen) {
       const H = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
       const button = [...H.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter((m) => /ご意見|不具合/.test(m[2]));
-      if (button.length !== 1) failures.push(`${f}: 窓口のリンクが ${button.length} 本（1 本のはず）`);
+      const requiredCount = f.startsWith("place/") ? 0 : 1;   // 場所のページは、帯を持たない
+      if (button.length !== requiredCount) failures.push(`${f}: 窓口のリンクが ${button.length} 本（${requiredCount} 本のはず）`);
       for (const [, label, text] of button) {
         count++;
         if (text !== "ご意見・不具合報告") failures.push(`${f}: 字が違う: ${text}`);
@@ -892,7 +894,6 @@ else {
     const HTML = (f) => readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-    const screen = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
 
     // ⚠ **受け取りの道は残っていること。**⚠ **合言葉が案内する住所は /take。**
     //   ⚠ **ここが切れると、⚠ 「スマホで保存 → PC で読む」が成立しない。**
@@ -929,7 +930,7 @@ else {
   //   ⚠ **限界を消したのではない。**⚠ **何が言えて何が言えないかは、⚠ 各画面が言う**（掟 §1）。
   {
     const failures = [];
-    const screen = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
+    const screen = htmlFiles;
     // ⚠ **`_headers` は配信されない**（⚠ Cloudflare の設定）。⚠ **それでも同じ語を置かない。**
     //   ⚠ **1 か所でも残ると、⚠ 次に触る人が「まだ作りかけなんだ」と読む。**
     //   ⚠ **`data/` は取り込んだ JSON**（⚠ 出典の字がそのまま入る）。⚠ **ここでは見ない。**
@@ -985,7 +986,7 @@ else {
   //   ⚠ **DOM は当たり障りのない作りもので埋める**（⚠ 見たいのは読み込みの順だけ）。
   {
     const failures = [];
-    const screen = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
+    const screen = htmlFiles;
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
 
@@ -1040,7 +1041,7 @@ else {
     };
 
     for (const h of screen) {
-      const order = [...stripComments(h).matchAll(/<script[^>]+src="\.\/((?:(?:domain|application|source)\/(?:\w+\/)?)?[\w.-]+\.js)"/g)].map((m) => m[1]);
+      const order = scriptsOf(stripComments(h));
       if (!order.length) continue;
       // ⚠ **画面ごとに、⚠ まっさらな入れ物から始める**（⚠ 前の画面の名前を引き継がない）。
       const win = holder();

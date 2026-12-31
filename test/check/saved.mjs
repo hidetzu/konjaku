@@ -9,9 +9,9 @@
 //     ⚠ 置き場が読めないことと、⚠ 1 件も無いことを分ける（`CLAUDE.md` §1）
 //     ⚠ 控えに、⚠ こちらへ送る仕掛けが無い
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, ok, bad, head, BLOCK_COMMENT, LINE_COMMENT, listPublic } from "./lib.mjs";
+import { ROOT, ok, bad, head, BLOCK_COMMENT, LINE_COMMENT, listPublic, htmlFiles } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
 
 head("保存した場所");
@@ -99,7 +99,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   const name = loadScript("answer.js").KonjakuAnswer.SAVE.name;
   const differing = [["index.html", `id="saveMark">☆</span><span>${name}<`], ["saved.html", `「☆ ${name}」を押すと`], ["privacy.html", `「${name}」と「`]]
     .filter(([f, text]) => !sentence(f).includes(text)).map(([f]) => f);
-  const old = readdirSync(join(ROOT, "public")).filter((f) => f.endsWith(".html") && sentence(f).includes("あとで読む"));
+  const old = htmlFiles.filter((f) => sentence(f).includes("あとで読む"));
   !differing.length && !old.length
     ? ok(`保存のボタンの字は、地図・一覧・ポリシーで同じ（☆ ${name}）`)
     : bad(`保存のボタンの字がそろっていない: ${[...differing, ...old].join("・")}`);

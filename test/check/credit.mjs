@@ -19,8 +19,8 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
-import { ROOT, PUB, ok, bad, head, src, htmlFiles, stripJs } from "./lib.mjs";
+import { join, relative } from "node:path";
+import { ROOT, PUB, ok, bad, head, src, htmlFiles, stripJs, scriptsOf } from "./lib.mjs";
 
 head("出典");
 
@@ -35,7 +35,7 @@ head("出典");
   const lookUp = new Set();
   for (const f of htmlFiles) {
     const s = src[f];
-    const js = [...s.matchAll(/<script[^>]+src="\.\/([\w.-]+)"/g)].map((m) => m[1]);
+    const js = scriptsOf(s);
     const content = js.map((n) => src[n] ?? "").join("\n");
     if (/cyberjapandata\.gsi\.go\.jp|maps\.gsi\.go\.jp/.test(s + content)) lookUp.add(f);
   }
@@ -44,7 +44,7 @@ head("出典");
     const s = src[f];
     // ⚠ **実行時に差し込む画面もある**（⚠ `/deep` は読んだ資料を JS で並べる）。
     //   ⚠ **だから読み込んでいる JavaScript の中も見る。**
-    const js = [...s.matchAll(/<script[^>]+src="\.\/([\w.-]+)"/g)].map((m) => m[1]);
+    const js = scriptsOf(s);
     const sourceLabel = (s + js.map((n) => src[n] ?? "").join("\n")).includes("国土地理院");
     if (!lookUp.has(f)) { ok(`${f}（⚠ 地理院タイルを読まない画面）`); continue; }
     sourceLabel
@@ -77,18 +77,19 @@ head("出典");
   const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
   // ⚠ **表の行だけを読む。**⚠ 本文に出てくる `data/…` を拾わない
   const rows = [...lic.matchAll(/^\|\s*`data\/([^`]+)`\s*\|([^|]*)\|([^|]*)\|([^|]*)\|/gm)]
-    .map((m) => ({ path: m[1].replace(/\/$/, ""), what: m[2].trim(),
+    .map((m) => ({ path: m[1], what: m[2].trim(),
                    from: m[3].trim(), terms: m[4].trim() }));
-  // ⚠ **実体。**⚠ `public/data/` の直下だけを見る（中の 1 枚ずつは表に書かない）
-  const real = (await readdir(join(PUB, "data"))).sort();
-  const listed = new Set(rows.map((r) => r.path));
+  // 実体は、下の階のファイルまで 1 つずつ見る。フォルダの行（`data/monument/`）は、その中の全部を受け持つ
+  const real = (await readdir(join(PUB, "data"), { recursive: true, withFileTypes: true })).filter((e) => !e.isDirectory())
+    .map((e) => relative(join(PUB, "data"), join(e.parentPath, e.name))).sort();
+  const covers = (r, f) => (r.path.endsWith("/") ? f.startsWith(r.path) : f === r.path);
   const fails = [];
 
   if (!rows.length) fails.push("LICENSES.md の配布データの表を読めない（この検査が何も見ていない）");
   // a 載せ忘れ
-  for (const e of real) if (!listed.has(e)) fails.push(`${e} が LICENSES.md の表に無い`);
+  for (const e of real) if (!rows.some((r) => covers(r, e))) fails.push(`${e} が LICENSES.md の表に無い`);
   // b 実体の無い行
-  for (const r of rows) if (!real.includes(r.path)) fails.push(`LICENSES.md に ${r.path} の行があるが、実体が無い`);
+  for (const r of rows) if (!real.some((e) => covers(r, e))) fails.push(`LICENSES.md に ${r.path} の行があるが、実体が無い`);
   // c ⚠ **禁じる語。**⚠ 商用利用できないものを配らない
   //   ⚠ 「非商用」は konjaku では「配れない」と同義（再配布が除かれているため）
   const FORBIDDEN = ["非商用", "商用不可", "商用利用不可", "NonCommercial", "non-commercial"];

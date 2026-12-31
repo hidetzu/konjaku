@@ -23,7 +23,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT, scriptsOf } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
 import { dateString } from "../../record-date.js";
 
@@ -1176,7 +1176,7 @@ head("7. 外部から来た文字列");
   //     （⚠ 名指しは、⚠ 画面が増えたときに黙って見落とす）。
   {
     const needed = htmlFiles.filter((f) => {
-      const js = [...src[f].matchAll(/<script[^>]+src="\.\/([\w.-]+)"/g)].map((m) => m[1]);
+      const js = scriptsOf(src[f]);
       return js.some((n) => n !== "esc.js" && /\besc\s*\(/.test(src[n] ?? ""));
     });
     needed.length === 0 && bad("esc() を使う画面が 1 枚も見つからない（⚠ この検査が何も見ていない）");
