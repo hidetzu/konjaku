@@ -32,3 +32,13 @@ test("画面の CSS は、ボタンの中の余白を直に書かない（--butt
     .filter(([, selectors, body]) => /(?<![\w-])padding/.test(body) && selectors.split(",").some(isButton)).map(([, selectors]) => `${f} ${selectors.trim()}`));
   assert.deepEqual(direct, []);
 });
+
+test("使うボタンの種類（button--○○）は、button.css に在る物と過不足なく同じ", () => {
+  const kindsIn = (text, mark) => [...text.matchAll(new RegExp(`${mark}(button--[\\w-]+)`, "g"))].map((m) => m[1]);
+  const readScript = (f) => read(f).replace(/(^|\s)\/\/.*$/gm, "");   // 説明に書いた名は、使ったことにしない
+  const defined = new Set(kindsIn(read(FILE), "\\."));
+  const used = new Set([...listFiles(".html").map(read), ...listFiles(".js").map(readScript)].flatMap((text) => kindsIn(text, "\\b")));
+  assert.ok(defined.size && used.size, "種類を読めていない（この検査は何も見ていない）");
+  assert.deepEqual([...used].filter((x) => !defined.has(x)), [], "button.css に無い種類を使っている");
+  assert.deepEqual([...defined].filter((x) => !used.has(x)), [], "button.css に在るが、どこでも使っていない種類");
+});
