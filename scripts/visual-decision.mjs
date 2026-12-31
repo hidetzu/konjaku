@@ -20,15 +20,15 @@
 // ## 決めていること
 //
 //   撮るのは要素（`--sel`）。`fullPage` で撮ると版面が組み直され、座標がずれる。全画面が要るときは `--sel=body`。
-//   ポートは既定 8701（画面の検査の 8099 とぶつけない。`VD_PORT` で変えられる）。
+//   配るのは、いま居る作業場所の画面。空いている口を使い、配れなければ撮らずに止まる。
 //   出力先は追跡しない（`tmp/` は `.gitignore` に入っている）。
 //   色みは両方撮る（片方だけ見て決めると、もう片方で割れる）。
 
 // `playwright` は、撮るときにだけ読み込む。静的検査のジョブには入っていないので、
 //   上に `import` を書くと、`--selftest` へ届く前に読み込みで落ちる。
-import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { serveSite } from "./local-site.mjs";
 import "../public/text/escape-html.js";
 
 const arg = (k, d = null) => {
@@ -43,7 +43,6 @@ const WIDTHS = [
   { w: 320, h: 640, name: "320×640", why: "いちばん狭い" },
   { w: 1280, h: 800, name: "1280×800", why: "PC" },
 ];
-const PORT = Number(process.env.VD_PORT ?? 8701);
 const OUT = arg("out", "tmp/visual-decision");
 
 // ---------- 自己検査（ブラウザを立てない）----------
@@ -151,19 +150,18 @@ const waitSel = arg("wait", null);
 
 await mkdir(OUT, { recursive: true });
 const { chromium } = await import("playwright");
-const srv = spawn("node", ["scripts/serve.mjs"],
-  { env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 1500));
-const br = await chromium.launch();
+const site = await serveSite(process.cwd());
+let br = null;
 const done = [];
 try {
+  br = await chromium.launch();
   for (const v of only) for (const theme of themes) {
     const ctx = await br.newContext({ viewport: { width: v.w, height: v.h }, hasTouch: v.w < 1000,
       // 折り返し全体は 1 倍で撮る（2 倍だと 1 枚 400KB を超え、並べると Artifact の上限に当たる）。
       //   一部を切り取るときは 2 倍（字の細部を見て決めることがある）。
       colorScheme: theme, serviceWorkers: "block", deviceScaleFactor: arg("fold") ? 1 : 2 });
     const p = await ctx.newPage();
-    await p.goto(`http://127.0.0.1:${PORT}${url}`, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await p.goto(site.origin + url, { waitUntil: "domcontentloaded", timeout: 45000 });
     // 器ではなく、落ち着いたこと（結果の字）を待つ
     // 案を見せるのに、製品を書き換えない（`--css` は撮るときだけ効く）。
     //   これで撮った絵は「案」であって、実装ではない。そう明記して渡すこと。
@@ -198,5 +196,5 @@ try {
       + `  「${box.t}」`);
     await ctx.close();
   }
-} finally { await br.close(); srv.kill(); }
+} finally { await br?.close(); site.stop(); }
 console.log(`⚠ ${label} を ${done.length} 枚撮った → ${OUT}/`);
