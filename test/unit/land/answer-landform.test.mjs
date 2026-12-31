@@ -7,10 +7,10 @@ import { loadScript } from "../lib.mjs";
 const { KonjakuAnswerPoint, KonjakuAnswerType } = loadScript(["domain/answer.js", "application/land/answer-point.js"]);
 const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.8, lat: 35.6 };
 const REPLIES = {
-  ok: (detail) => createAnswer({ state: "ok", value: { key: `${detail}Key`, displayKey: `${detail}Key` }, evidence: { tile: detail } }),
-  empty: (detail) => createAnswer({ state: "empty", reason: "noClass", evidence: { tile: detail } }),
-  absent: () => createAnswer({ state: "absent" }),
-  unreachable: () => createAnswer({ state: "unreachable", reason: "tileUnread" }),
+  ok: (detail) => createAnswer({ value: { key: `${detail}Key`, displayKey: `${detail}Key` }, evidence: { tile: detail } }),
+  empty: (detail) => createAnswer({ reason: "noClass", evidence: { tile: detail } }),
+  absent: () => createAnswer({ errorCode: "notFound" }),
+  unreachable: () => createAnswer({ errorCode: "timeout" }),
 };
 const STATES = Object.keys(REPLIES);
 
@@ -27,7 +27,7 @@ const NATURALS = [
   ["absent", "absent", "absent", null],
   ["absent", "unreachable", "unreachable", null],
 ];
-const REASONS = { empty: "noClass", absent: null, unreachable: "tileUnread" };
+const WHYS = { empty: ["noClass", null], absent: [null, "notFound"], unreachable: [null, "timeout"] };
 
 test("地図の選び方: 64 通りの答えと、頼んだ地図の並び", async () => {
   let count = 0;
@@ -41,10 +41,10 @@ test("地図の選び方: 64 通りの答えと、頼んだ地図の並び", asy
     const [[, wanted, state, from]] = rows;
     const order = ["detailed", ...(wanted === "*" ? [] : ["coarse"]), ...(from ? ["artificial"] : [])];
     assert.deepEqual(asked, order, label);
-    if (!from) assert.deepEqual([found.state, found.value, found.reason], [state, null, REASONS[state]], label);
+    if (!from) assert.deepEqual([found.state, found.value, found.reason, found.errorCode], [state, null, ...WHYS[state]], label);
     else {
       const isUnread = artificial === "unreachable";
-      assert.deepEqual([found.state, found.reason], isUnread ? ["partial", "artificialUnread"] : ["ok", null], label);
+      assert.deepEqual([found.state, found.reason, found.errorCode], isUnread ? ["partial", null, "timeout"] : ["ok", null, null], label);
       assert.equal(found.value.natural.key, `${from}Key`, label);
       assert.equal(found.value.isCoarse, from === "coarse", label);
       assert.deepEqual([found.value.artificial.state, found.value.artificial.value?.key ?? null], [artificial, artificial === "ok" ? "artificialKey" : null], label);

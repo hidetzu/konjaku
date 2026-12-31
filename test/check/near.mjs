@@ -214,9 +214,9 @@ const previousText = {
     coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
   // statusOf は、何枚目か（1 から）を受けて、その返事の番号を返す
   const openBorder = (statusOf) => {
-    const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 };
     let book = 0;
-    const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
+    const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { AbortSignal, fetch: async (url) => {
+      if (url === "./data/landform.json") return { ok: true, status: 200, json: async () => table };
       const status = statusOf(++book);
       return { ok: status === 200, status, json: async () => fullArea };
     } });

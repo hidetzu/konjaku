@@ -62,6 +62,13 @@ export const loadScript = (files, globals = {}) => {
   return context;
 };
 
+/** 偽の返事 1 つ。中身は json でも blob でも読める。 */
+export const createReply = (body, status = 200) => ({ status, ok: status === 200, json: async () => body, blob: async () => body });
+
+/** 外から読む口を、偽の返事につなぐ。区分の表と、ほかの住所は、別の関数で答える。page は loadScript の返りで、その口を読んだもの。 */
+export const createFakeOutside = (page, { table, fetch, timeoutMs = 8000 }) =>
+  page.KonjakuOutsideReader.createOutsideReader({ timeoutMs, fetch: async (url, options) => (url === "./data/landform.json" ? table : fetch)(url, options) }).read;
+
 // 地形と明治期の答えを、区分名で書くための道具。見出しの部品が受け取る形にする。
 //   loaded は loadScript の返り。答えの形・地形・明治期・区分名の部品を読んだもの。
 //   表に無い名は、明治期は「読み取れない」、地形は「まだ分類できていない」になる。

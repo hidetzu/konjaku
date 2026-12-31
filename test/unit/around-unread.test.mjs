@@ -61,7 +61,8 @@ const judgeBorder = async (status) => {
   const natural = { key: "mountainSlope", displayKey: "mountainSlope" }, landform = { state: "ok", value: { natural, artificial: null, isCoarse: false, origins: {} } };
   const everywhere = { features: [{ properties: { code }, geometry: { type: "Polygon", coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
   let first = null;
-  const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { AbortSignal, KonjakuStatic: { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 }, fetch: async (url) => {
+  const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { AbortSignal, fetch: async (url) => {
+    if (url === "./data/landform.json") return { ok: true, status: 200, json: async () => table };
     first ??= url;
     const answered = url === first ? 200 : status;
     return { ok: answered === 200, status: answered, json: async () => everywhere };
