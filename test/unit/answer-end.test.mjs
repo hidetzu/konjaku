@@ -1,19 +1,21 @@
-// 答えの見出しと、それに付ける名（public/text/answer.js・words.js）がそろっている。
+// 答えの見出しと、それに付ける名（public/text/headline.js・answer.js・words.js）がそろっている。
 //   結び は、画面が見出しの終わりから切り離して折らずに置く。見出しの終わりと違うと、出る字が壊れる。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuWords } = loadScript("text/words.js"), { KonjakuAnswer: A } = loadScript("text/answer.js", { KonjakuWords });
-const meiji = [null, { kind: "area", value: "田" }, { kind: "structure", value: "堤防" },
+const { KonjakuWords } = loadScript("text/words.js"), { KonjakuAnswer: A } = loadScript("text/answer.js", { KonjakuWords }), { KonjakuHeadline: H } = loadScript("text/headline.js");
+const headlineOf = (given, options) => H.composeHeadline(H.toHeadlineAnswers(given), options);
+const arrived = [{ kind: "area", value: "田" }, { kind: "structure", value: "堤防" },
   ...[...Object.keys(A.MEIJI_NONE), "知らない"].map((reason) => ({ kind: "none", reason }))];
+const meiji = [null, ...arrived];   // null は、まだ届いていない
 
 test("答えの 結び は、いつも見出しの終わりと同じ字で、「でした」で終わる見出しには必ず付く", () => {
   const answer = [
-    ...meiji.flatMap((meiji) => [null, "旧水部", "低地"].flatMap((landform) => [true, false].map((shouldIncludeClassName) => A.lines({ landform, meiji }, { shouldIncludeClassName })))),
+    ...arrived.flatMap((meiji) => ["知らない区分", "旧水部", "低地"].flatMap((landform) => [true, false].map((shouldIncludeClassName) => headlineOf({ landform, meiji }, { shouldIncludeClassName })))),
     ...meiji.map((m) => A.meijiLines(m)),
-    ...["absent", "unread"].flatMap((gap) => [A.landformGap(gap), ...meiji.map((m) => A.linesWithoutLandform(gap, m))]),
+    ...["absent", "unread"].flatMap((gap) => [A.landformGap(gap), ...arrived.map((meiji) => headlineOf({ cannotIssue: gap, meiji }))]),
     ...[0, 3].flatMap((remaining) => [null, 0, 2].map((failedCount) => KonjakuWords.photo({ remaining, failedCount }))).map((x) => ({ head: x.heading, ending: x.ending })),
   ];
   assert.ok(answer.filter((x) => x.ending).length > 10, "結び の付いた答えが無い（この検査は何も見ていない）");
@@ -35,9 +37,9 @@ const NO_LANDFORM = "この場所の地形は、まだ分類できていませ�
   MEIJI_UNREAD = "明治期の地図を、うまく読み込めませんでした", BOTH_UNREAD = "昔の土地の資料を、うまく読み込めませんでした", RICE = "ここは 田 でした";
 const rice = { kind: "area", value: "田" }, unread = { kind: "none", reason: "unreachable" };
 // 明治期を言えないが、読めなかったのではないもの
-const known = meiji.filter((m) => m && m.kind !== "area" && m.reason !== "unreachable");
+const known = arrived.filter((m) => m.kind !== "area" && m.reason !== "unreachable");
 const headAndNote = (landform, meiji) => {
-  const r = landform === "read" ? A.lines({ landform: "低地", meiji }) : A.linesWithoutLandform(landform, meiji);
+  const r = headlineOf(landform === "read" ? { landform: "低地", meiji } : { cannotIssue: landform, meiji });
   return [r.head, r.note];
 };
 test("地形（読めた・無い・読めない）と明治期（読めた・無い・読めない）の 9 とおりで、見出しと断りが合う", () => {
@@ -58,6 +60,10 @@ test("地形（読めた・無い・読めない）と明治期（読めた・�
 });
 
 test("いまの地形を言えないときの 読めない は、色の説明の断りと同じ字を見出しに出しているときだけ付く", () => {
-  for (const gap of ["absent", "unread"]) for (const r of [A.landformGap(gap), ...meiji.map((m) => A.linesWithoutLandform(gap, m))])
+  for (const gap of ["absent", "unread"]) for (const r of [A.landformGap(gap), ...arrived.map((meiji) => headlineOf({ cannotIssue: gap, meiji }))])
     assert.equal(!!r.failed, r.head === A.landformUnread(false), r.head);
+});
+
+test("地形か明治期のどちらかがまだ届いていなければ、見出しを作らない", () => {
+  for (const waiting of [{ meiji: rice }, { landform: "低地" }, { cannotIssue: "absent" }, { cannotIssue: "unread", meiji: null }, {}]) assert.equal(headlineOf(waiting), null, JSON.stringify(waiting));
 });

@@ -7,7 +7,7 @@ import { loadScript } from "../lib.mjs";
 const { KonjakuJa, KonjakuFormatMessage, KonjakuHeadline, KonjakuLandform, KonjakuLandCover } =
   loadScript(["domain/land/landform.js", "domain/land/land-cover.js", "text/ja.js", "text/format-message.js", "text/headline.js"]);
 const { formatMessage, formatSentences, findHeadlineStyle } = KonjakuFormatMessage;
-const { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages } = KonjakuHeadline;
+const { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toHeadlineAnswers } = KonjakuHeadline;
 
 // 今昔キー、国土地理院の区分名、今昔の説明
 const LANDFORMS = [
@@ -176,4 +176,31 @@ test("穴の空いた字を出さない: 知らない言語・キー、足りな
     assert.throws(() => formatMessage(message, "ja"), { name: "TypeError" }, JSON.stringify(message));
   for (const unknown of ["gap.none", "toString"]) assert.throws(() => formatMessage({ key: unknown }, "ja"), { name: "RangeError" });
   for (const code of ["en", undefined]) assert.throws(() => formatMessage({ key: "gap.absent" }, code), { name: "RangeError" });
+});
+
+// ---- 画面へ渡す形 ----
+
+const compose = (given, options) => ({ ...composeHeadline(toHeadlineAnswers(given), options) });
+const RICE = { kind: "area", value: "田" }, LEVEE = { kind: "structure", value: "堤防" }, noneOf = (reason) => ({ kind: "none", reason });
+
+test("画面へ渡す形: 明治期の見出し。名を添える画面では、2 行目の区分名も、字に出した名に入る", () => {
+  const common = { label: "明治期の地図", head: "ここは 田 でした", ending: "でした", canTruncate: true, note: "", failed: false };
+  const named = compose({ landform: "湖", meiji: RICE }, { shouldIncludeClassName: true }), plain = compose({ landform: "湖", meiji: RICE });
+  assert.deepEqual({ ...named, shownNames: [...named.shownNames] }, { ...common, sub: "いまの地形は 湖（自然のはたらきでできた湖）", shownNames: ["田", "湖"] });
+  assert.deepEqual({ ...plain, shownNames: [...plain.shownNames] }, { ...common, sub: "いまの地形は、自然のはたらきでできた湖", shownNames: ["田"] });
+});
+
+test("画面へ渡す形: 地形の見出し。区分名を字に出さないときは、出した名に入れない", () => {
+  const namesOf = (landform, options) => [...compose({ landform, meiji: LEVEE }, options).shownNames];
+  assert.deepEqual([namesOf("湖", { shouldIncludeClassName: true }), namesOf("湖"), namesOf("旧水部", { shouldIncludeClassName: true })], [["湖"], [], []]);
+  const { label, head, note, canTruncate, ending } = compose({ landform: "干拓地", isCoarseClass: true, meiji: LEVEE });
+  assert.deepEqual([label, head, canTruncate, ending], ["いまの地形", "ここは、水面を堤防で仕切り、水を抜いた土地", false, ""]);
+  assert.equal(note, "明治期の地図では、この場所に堤防が描かれています。いまの地形は、まだおおまかな区分しかありません");
+});
+
+test("画面が持つ、明治期を言えないわけの名は、それぞれ別の断りになる。表に無い名を、無いとも、届かなかったとも言わない", () => {
+  const noteOf = (meiji) => compose({ landform: "湖", meiji }).note;
+  for (const [reason, gap] of [["noClass", "noClass"], ["absent", "absent"], ["unreachable", "unread"], ["unmatched", "unknownColor"], ["知らない", "unknownColor"]]) assert.equal(noteOf(noneOf(reason)), OTHERS[`gap.${gap}`], reason);
+  assert.equal(noteOf({ kind: "area", value: "知らない区分" }), OTHERS["gap.unknownColor"]);
+  assert.equal(compose({ landform: "知らない区分", meiji: noneOf("absent") }).head, OTHERS["gap.noLandform"]);
 });

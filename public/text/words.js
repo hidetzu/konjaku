@@ -14,7 +14,8 @@
 //
 // ⚠ **持ち主の分担**（docs/DOMAIN.md §5 が正。⚠ ここは在りかの索引）
 //     ここ            取得の結末の語・空中写真の字・地形分類の言い換え（GROUND_GLOSS）
-//     answer.js       見出しと 2 行目の字
+//     headline.js     見出しと 2 行目の字
+//     answer.js       そのほかの、画面が共通で使う字
 //     land-cover-classes.js        明治期の 14 区分
 //     verify.js       年代の定義
 //     source/nearby/monuments.js     災害の碑

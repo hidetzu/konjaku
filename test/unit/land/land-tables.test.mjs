@@ -73,6 +73,16 @@ const LAND_COVERS = [
 const SOURCE_KEYS = [...LANDFORMS, ...LAND_COVERS].map(([, key]) => key);
 const NOT_LISTED = ["知らない区分", "", null, undefined, "constructor", "台地"];
 
+test("名 ⇔ 資料キー（text/land-names.js）: 地形 36 と明治期 14 を、どちらへも引ける。知らない物は null", () => {
+  const { findLandformName, findLandCoverName, findLandCoverByName } = loadScript("text/land-names.js").KonjakuLandNames;
+  for (const [name, key] of LANDFORMS) assert.equal(findLandformName(key), name);
+  for (const [name, key, , isLine] of LAND_COVERS) {
+    assert.equal(findLandCoverName(key), name);
+    assert.deepEqual({ ...findLandCoverByName(name) }, { key, displayKey: key, isLine });
+  }
+  for (const unknown of NOT_LISTED) for (const find of [findLandformName, findLandCoverName, findLandCoverByName]) assert.equal(find(unknown), null, String(unknown));
+});
+
 test("番号 → 資料キー: 100 の番号が、どれも決まった区分になる", () => {
   const keyByCode = new Map(LANDFORMS.flatMap(([, key, , , codes]) => codes.split(" ").map((code) => [code, key])));
   assert.equal(keyByCode.size, 100);
@@ -167,22 +177,24 @@ test("返る物に、日本語が無い", () => {
 
 test("地図画面は、使う表を、凡例と見出しの部品より先に読む", () => {
   const order = scriptsOf(readPublic("index.html"));
-  for (const user of ["domain/land/legend.js", "text/answer.js", "pages/top.js"])
+  for (const user of ["domain/land/legend.js", "text/headline.js", "pages/top.js"])
     assert.ok(order.includes(LANDFORM_FILE) && order.indexOf(LANDFORM_FILE) < order.indexOf(user), user);
 });
 
-const loadScreen = (...files) => loadScript([...files, "text/words.js", "text/answer.js", "domain/land/legend.js"]);
-const headOf = (answer, landform) => answer.lines({ landform, meiji: { kind: "none", reason: "absent" } }, { shouldIncludeClassName: true }).head;
+const loadScreen = (...files) => loadScript([...files, "text/words.js", "text/headline.js", "domain/land/legend.js"]);
+const headOf = (headline, landform) => headline.composeHeadline(headline.toHeadlineAnswers({ landform, meiji: { kind: "none", reason: "absent" } }), { shouldIncludeClassName: true }).head;
+// 作り物の表の 1 行を、そのまま渡す
+const headOfRow = ({ KonjakuHeadline, KonjakuAnswerType: { createAnswer } }, finder, name) => KonjakuHeadline.composeHeadline(
+  { landform: createAnswer({ state: "ok", value: { natural: finder.findLandform(name), artificial: null, isCoarse: false } }), landCover: createAnswer({ state: "absent" }) }, { shouldIncludeClassName: true }).head;
 
 test("作り物の表で 2 つをまとめると、色だけがまとまり、国土地理院の名は元のまま", () => {
-  const screen = loadScreen(LANDFORM_FILE), { KonjakuLegend, KonjakuAnswer } = screen;
-  const before = [KonjakuLegend.kind("湖"), KonjakuLegend.kind("低地"), headOf(KonjakuAnswer, "湖")];
-  assert.deepEqual(before.slice(0, 2), ["water", "low"]);
+  const screen = loadScreen(LANDFORM_FILE), { KonjakuLegend, KonjakuHeadline } = screen;
+  assert.deepEqual([KonjakuLegend.kind("湖"), KonjakuLegend.kind("低地")], ["water", "low"]);
+  assert.equal(headOf(KonjakuHeadline, "湖"), "ここは 湖（自然のはたらきでできた湖）");
   screen.KonjakuLandform = createLandformFinder(createRowsWith("lake", { displayKey: "lowland", landType: "low" }));
   assert.deepEqual([KonjakuLegend.kind("湖"), KonjakuLegend.kind("低地")], ["low", "low"]);
   assert.equal(KonjakuLegend.kind("水部"), "water", "まとめていない区分は、そのまま");
-  assert.equal(headOf(KonjakuAnswer, "湖"), before[2]);
-  assert.match(before[2], /^ここは 湖（/);
+  assert.equal(headOfRow(screen, screen.KonjakuLandform, "湖"), "ここは 湖（水の流れがつくった、平らな低い土地）", "説明はまとめた先、名は元のまま");
   assert.deepEqual({ ...screen.KonjakuLandform.findLandform("湖") }, { key: "lake", displayKey: "lowland" }, "資料キーは変わらない");
   screen.KonjakuLandform = createLandformFinder(createRowsWith("lake", { displayKey: "stillWater" }));
   assert.equal(KonjakuLegend.kind("湖"), "water", "どの資料キーとも違う今昔キーにしても、その行の色を引ける");
@@ -190,9 +202,9 @@ test("作り物の表で 2 つをまとめると、色だけがまとまり、�
 
 test("作り物の表で、見出しの順も今昔キーから引く: 昔を名指す物にまとめると、名を添えない見出しになる", () => {
   const screen = loadScreen(LANDFORM_FILE);
-  assert.match(headOf(screen.KonjakuAnswer, "砂丘"), /^ここは 砂丘（/);
-  screen.KonjakuLandform = createLandformFinder(createRowsWith("sandDune", { displayKey: "formerWater", landType: "past-water", namesPast: true }));
-  assert.equal(headOf(screen.KonjakuAnswer, "砂丘"), `ここは、${screen.KonjakuWords.groundGloss("砂丘")}`);
+  assert.match(headOf(screen.KonjakuHeadline, "砂丘"), /^ここは 砂丘（/);
+  const finder = createLandformFinder(createRowsWith("sandDune", { displayKey: "formerWater", landType: "past-water", namesPast: true }));
+  assert.equal(headOfRow(screen, finder, "砂丘"), `ここは、${screen.KonjakuWords.groundGloss("旧水部")}`);
 });
 
 test("資料キーで場合分けをするのは、domain/land/ の中だけ", () => {
@@ -204,10 +216,16 @@ test("資料キーで場合分けをするのは、domain/land/ の中だけ", (
 });
 
 test("見出し: 昔の姿を名指す区分だけ、区分名を添えない。添えない画面は、表を引かずに同じ答え", () => {
-  const { KonjakuAnswer, KonjakuWords } = loadScreen(LANDFORM_FILE), withoutTable = loadScript(["text/words.js", "text/answer.js"], { KonjakuLandform: undefined }).KonjakuAnswer;
-  for (const [landform, , , namesPast] of LANDFORMS) {
-    const place = { landform, meiji: { kind: "none", reason: "absent" } }, gloss = KonjakuWords.groundGloss(landform);
-    assert.equal(headOf(KonjakuAnswer, landform), namesPast ? `ここは、${gloss}` : `ここは ${landform}（${gloss}）`);
-    assert.equal(JSON.stringify(withoutTable.lines(place)), JSON.stringify(KonjakuAnswer.lines(place)), landform);
+  const screen = loadScreen(LANDFORM_FILE), { KonjakuHeadline, KonjakuWords } = screen, refuse = () => { throw new Error("区分の表を引いた"); };
+  const withoutTable = loadScript("text/headline.js", { KonjakuLandform: { LANDFORMS: [], findLandform: refuse, findLandDisplay: refuse } });
+  // 区分名からキーにするのは表の役なので、キーで渡す
+  const compose = ({ KonjakuHeadline: { composeHeadline }, KonjakuAnswerType: { createAnswer } }, key, options) => JSON.stringify(composeHeadline(
+    { landform: createAnswer({ state: "ok", value: { natural: { key, displayKey: key }, artificial: null, isCoarse: false } }), landCover: createAnswer({ state: "absent" }) }, options));
+  for (const [landform, key, , namesPast] of LANDFORMS) {
+    const gloss = KonjakuWords.groundGloss(landform);
+    assert.equal(headOf(KonjakuHeadline, landform), namesPast ? `ここは、${gloss}` : `ここは ${landform}（${gloss}）`);
+    assert.equal(compose(withoutTable, key), compose(screen, key), landform);
+    assert.equal(JSON.parse(compose(withoutTable, key)).head, `ここは、${gloss}`);
+    assert.throws(() => compose(withoutTable, key, { shouldIncludeClassName: true }), /区分の表を引いた/, "表を外せていない（この検査が何も見ていない）");
   }
 });

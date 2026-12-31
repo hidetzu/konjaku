@@ -2340,7 +2340,7 @@ CASES.push({
     name: "言い方を替えても、読めなかったという断りと、答えの終わりの折り返しは変わらない",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async setup(page) {
-      await page.route(/\/(words|answer)\.js$/, async (r) => {
+      await page.route(/\/(words|answer|ja)\.js$/, async (r) => {
         const original = await r.fetch(), text = await original.text();
         await r.fulfill({ response: original, body: text.replaceAll("読み込めません", "受け取れません").replaceAll("でした", "だったようです") });
       });

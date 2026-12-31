@@ -38,6 +38,7 @@ import * as KonjakuStatic from "../source/static-json.js";
 import * as Konjaku from "../source/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
+import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuWords from "../text/words.js";
 import { createMapHint } from "../components/map-hint/map-hint.js";
 
@@ -956,7 +957,7 @@ const start = (parts) => {
   //   ⚠ **`draw()` が控えた `viewport` から読む**（⚠ 計算し直さない）。
   const replaceBorder = () => placeBorder(viewport.left, viewport.top, viewport.w, viewport.h);
 
-  // 見出しと 2 行目。問いへの近さ順（answer.js の lines が字を決める）。
+  // 見出しと 2 行目。問いへの近さ順（text/headline.js が決める）。
   //   ここでは字を書かない。何を渡すかだけ決める（.claude/rules/domain.md）。
   //   明治期が来ていないうちは描かない。描くと、来た瞬間に見出しが差し替わる。
   //   実測 2026-08-31: 明治期は地形分類の 0〜30ms 後。待っても、待ち時間はほぼ増えない。
@@ -968,10 +969,8 @@ const start = (parts) => {
     if (m === "photo" && era) return { ...say(KonjakuAnswer.photoNow({ label: era.label })), sub: era.sub || "" };   // 狭い幅では、年代の帯が言うので出さない（top-later.css）
     if (m === "photo") return mode.photo.state === KonjakuModes.UNREACHABLE ? say(photo.heading, photo.ending) : null;
     if (m === "meiji") return currentAnswer.meiji === undefined ? null : KonjakuAnswer.meijiLines(currentAnswer.meiji, currentAnswer.nearestWater);
-    if (currentAnswer.cannotIssue) return m === "land" ? KonjakuAnswer.landformGap(currentAnswer.cannotIssue) : currentAnswer.meiji === undefined ? null : KonjakuAnswer.linesWithoutLandform(currentAnswer.cannotIssue, currentAnswer.meiji);
-    if (!currentAnswer.landform) return null;
-    if (m === "land") return KonjakuAnswer.landLines(currentAnswer);
-    return currentAnswer.meiji === undefined ? null : KonjakuAnswer.lines(currentAnswer, { shouldIncludeClassName: true });
+    if (m === "land") return currentAnswer.cannotIssue ? KonjakuAnswer.landformGap(currentAnswer.cannotIssue) : currentAnswer.landform ? KonjakuAnswer.landLines(currentAnswer) : null;
+    return KonjakuHeadline.composeHeadline(KonjakuHeadline.toHeadlineAnswers(currentAnswer), { shouldIncludeClassName: true });
   }
   // 「近く」の答え。番号を選んでいるときは、ふつうの場所と同じ答えを出す。
   function showNearbyAnswer() {

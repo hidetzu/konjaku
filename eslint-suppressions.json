@@ -115,7 +115,7 @@
   },
   "public/text/answer.js": {
     "no-warning-comments": {
-      "count": 52
+      "count": 37
     }
   },
   "public/text/escape-html.js": {
@@ -237,7 +237,7 @@
       "count": 2
     },
     "no-warning-comments": {
-      "count": 508
+      "count": 506
     }
   },
   "test/check/roles.mjs": {
