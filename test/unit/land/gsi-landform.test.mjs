@@ -35,6 +35,8 @@ const CASES = [
   ["unreachable。403 は「無い」にしない", () => ({ ...reply(), status: 403, ok: false }), "unreachable", "tileUnread"],
   ["unreachable。500。中身が読める形でも「無い」にしない", () => ({ ...reply(), status: 500, ok: false }), "unreachable", "tileUnread"],
   ["unreachable。つながらない", () => { throw new TypeError("cut"); }, "unreachable", "tileUnread"],
+  ["unreachable。200 でも、面の並びが無い", () => ({ status: 200, ok: true, json: async () => ({}) }), "unreachable", "tileUnread"],
+  ["unreachable。200 でも、字だけ", () => ({ status: 200, ok: true, json: async () => "メンテナンス中" }), "unreachable", "tileUnread"],
   ["unreachable。読めない形", () => ({ status: 200, ok: true, json: async () => { throw new SyntaxError("x"); } }), "unreachable", "tileUnread"],
 ];
 for (const [name, tile, state, reason, code] of CASES) test(`地形を読む: ${name}。どの地図でも同じ`, async () => {
@@ -80,7 +82,7 @@ test("まわりを読む: その点の 1 枚と、まわりの 8 枚を、詳し
 
 test("まわりを読む: 1 枚ごとに、無いと読めないを分ける。面は番号の無い物だけ外し、表に無い番号は残す", async () => {
   const replies = { 1: () => ({ status: 404, ok: false }), 2: () => ({ ...reply(), status: 403, ok: false }), 3: () => { throw new TypeError("cut"); },
-    4: () => reply(face(10904), face(99999), face(""), { geometry: square(139, 140) }, { properties: { code: 11 } }, null) };
+    4: () => reply(face(10904), face(99999), face(""), { geometry: square(139, 140) }, { properties: { code: 11 } }, { properties: { code: 11 }, geometry: null }) };
   const { landforms, tiles } = setUp({ tile: (n) => (replies[n] ?? reply)() }), { maps } = await landforms.readAround(POINT);
   assert.deepEqual(plain(maps.map(({ state, reason, value, source }) => [state, reason, value?.faces.length ?? null, source])), [
     ["absent", null, null, "landform"], ["unreachable", "tileUnread", null, "landform"], ["unreachable", "tileUnread", null, "landform"],
@@ -90,6 +92,21 @@ test("まわりを読む: 1 枚ごとに、無いと読めないを分ける。�
     { landform: null, unknownCode: "99999", shape: square(139, 140) }]);
   await landforms.readAround(POINT);
   assert.equal(tiles.length, 11, "読めなかった 2 枚だけ、読み直す");
+});
+
+// 並びの中に、面でない物が 1 つでも混じれば、その枚は崩れている
+const MIXED = { "null のあとに面": [null, face(10904)], "面のあとに null": [face(10904), null], "null だけ": [null], "数": [face(10904), 1], "字": ["x", face(10904)], "真偽": [true], "並び": [face(10904), []] };
+for (const [name, features] of Object.entries(MIXED)) test(`面の並びに、面でない物が混じる: ${name}。点も、まわりも、塗る 1 枚も「読めない」で、覚えない`, async () => {
+  const { landforms, tiles } = setUp({ tile: () => reply(...features) }), { NAT, FINE, tile } = landforms.landformTiles;
+  const point = await landforms.findAt(POINT, "detailed").catch((error) => ({ state: error.name })), { here } = await landforms.readAround(POINT), painted = await tile(NAT, FINE, 58217, 25812);
+  assert.deepEqual([point.state, point.reason, here.state, here.reason, painted.state], ["unreachable", "tileUnread", "unreachable", "tileUnread", "unreachable"]);
+  assert.equal(tiles.filter((url) => url === MAPS.detailed[0]).length, 3, "頼むたびに読み直す");
+});
+test("形が null の面は、崩れたと見ない。ほかの面で答える", async () => {
+  const { landforms } = setUp({ tile: () => reply({ type: "Feature", properties: { code: 11 }, geometry: null }, face(10904)) });
+  assert.equal((await landforms.findAt(POINT, "detailed")).value?.key, "formerWater");
+  const { here } = await landforms.readAround(POINT);
+  assert.deepEqual([here.state, here.value.faces.length], ["ok", 1]);
 });
 
 test("まわりを読む: 区分の表を読めなくても面は渡す。区分は全部 null で、番号が残る", async () => {

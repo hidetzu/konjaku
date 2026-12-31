@@ -67,3 +67,35 @@ test("36 の区分のどれにも、配っている表の、その区分の成�
   }
   assert.equal(seen.size, 36);
 });
+
+// 200 で届いた返事の中身。1 度目がこの中身、2 度目からは地図が届く。面の並びが空なら、地図は在って、区分が無い
+for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ", "メンテナンス中", "読めない"], ["面の並びが空", { features: [] }, "無い"]]) test(`返事の中身: ${name} → ${says}`, async () => {
+  const { KonjakuGsiLandform, KonjakuAnswerPoint, KonjakuLandNames, KonjakuTabCache } = loadScript([...USED, "source/tab-cache.js"], { AbortSignal });
+  const isUnread = says === "読めない", kept = new Map(), asked = [], storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, text) => kept.set(key, text) };
+  const oddReply = { status: 200, ok: true, json: async () => json };
+
+  // 足元の 1 枚。広い地図は無い所
+  const open = () => {
+    const landforms = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000,
+      fetch: async (url) => { asked.push(url); return !url.includes("classification1/16/") ? NONE : asked.length === 1 ? oddReply : face(NATURAL); } });
+    return KonjakuTabCache.createTabCache(() => storage)("landform", KonjakuAnswerPoint.createAnswerLandform({ landforms }));
+  };
+  const answerLandform = open(), read = async (ask) => { const { state, value } = KonjakuLandNames.toLandformView(await ask(POINT)); return [state, value]; };
+  assert.deepEqual(await read(answerLandform), [isUnread ? "unreachable" : "absent", null]);
+  assert.equal(kept.size, isUnread ? 0 : 1, "読めない答えだけは、控えに残さない");
+  const again = isUnread ? ["ok", "旧水部"] : ["absent", null];
+  assert.deepEqual(await read(answerLandform), again, "もう一度調べる");
+  assert.deepEqual(await read(open()), again, "画面を開き直す");
+
+  // 地図に塗る 1 枚
+  const { landformTiles: { NAT, FINE, tile } } = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000, fetch: async () => oddReply });
+  assert.equal((await tile(NAT, FINE, 58217, 25812)).state, isUnread ? "unreachable" : "ok", "塗る 1 枚");
+
+  // まわりの 1 枚だけが、この中身。ほかの 8 枚は、足元と同じ区分
+  const isEast = (url) => url.includes("/58218/25812."), sent = [];
+  const landforms = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000,
+    fetch: async (url) => { sent.push(url); return isEast(url) && sent.filter(isEast).length === 1 ? oddReply : face(NATURAL); } });
+  const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms), first = await answerBorder(POINT), second = await answerBorder(POINT);
+  assert.deepEqual([first.state, first.reason], isUnread ? ["unreachable", "tileUnread"] : ["empty", "noBorderWithin"], "境目");
+  assert.deepEqual([second.state, second.reason, sent.length], ["empty", "noBorderWithin", isUnread ? 10 : 9], "境目をもう一度調べると、読めなかった 1 枚だけ頼み直す");
+});

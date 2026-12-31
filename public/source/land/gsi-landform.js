@@ -21,6 +21,10 @@ const MAPS = {
   artificial: { layer: ARTIFICIAL, zoom: DETAILED_ZOOM },
 };
 
+// 200 でも、面の並びが無いか、面でない物が 1 つでも混じれば、地図として読めていない。並びが空なら、地図は在って、面が無い
+//   面の形が null なのは、決まりどおりの書き方（RFC 7946 の 3.2）
+const isMap = (json) => Array.isArray(json?.features) && json.features.every((feature) => feature && typeof feature === "object" && !Array.isArray(feature));
+
 // 同じ住所は 1 回だけ読む。読めなかったことは覚えない
 const readOnce = (read) => {
   const results = new Map();
@@ -49,7 +53,8 @@ const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
       // 「無い」と読んでよいのは 404 だけ。403 は、見せてもらえなかっただけ
       if (response.status === 404) return { state: "absent", json: null };
       if (!response.ok) return { state: "unreachable", json: null };
-      return { state: "ok", json: await response.json() };
+      const json = await response.json();
+      return isMap(json) ? { state: "ok", json } : { state: "unreachable", json: null };
     } catch {
       return { state: "unreachable", json: null };
     }
@@ -74,7 +79,7 @@ const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
     const url = urlOf(layer, zoom, Math.floor(x), Math.floor(y)), tile = await readTile(url);
     if (tile.state !== "ok") return answer({ state: tile.state, reason: tile.state === "unreachable" ? "tileUnread" : null });
 
-    const face = (tile.json?.features ?? []).find(({ geometry }) => isInside(point, geometry));
+    const face = tile.json.features.find(({ geometry }) => isInside(point, geometry));
     const code = String(face?.properties?.code ?? ""), evidence = { tile: url, zoom, code: code || null };
     const value = table.findLandform(code);
     return value ? answer({ state: "ok", value, evidence }) : answer({ state: "empty", reason: code ? "unknownCode" : "noClass", evidence });
@@ -106,7 +111,7 @@ const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
       state, source: "landform", reason: state === "unreachable" ? "tileUnread" : null,
       value: state !== "ok" ? null : {
         bounds: boundsOf(zoom, x, y, x + 1, y + 1),
-        faces: (json?.features ?? []).filter((feature) => feature?.geometry && String(feature.properties?.code ?? "")).map(faceOf),
+        faces: json.features.filter((feature) => feature.geometry && String(feature.properties?.code ?? "")).map(faceOf),
       },
     }));
     return { bounds: boundsOf(zoom, centerX - 1, centerY - 1, centerX + 2, centerY + 2), maps, here: maps[4] };
