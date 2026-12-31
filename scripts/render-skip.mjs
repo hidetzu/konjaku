@@ -7,7 +7,10 @@
 //
 // 「検査した木」をどう知るか: PR の CI が検査するのは、head ではなく、head と main を合わせた木。
 //   head が main の先を含んでいれば、合わせても head のまま。だから、main の 1 つ前の commit を head が含むことを確かめれば、
-//   検査した木は head の木と言える。PR の側が残す印（artifact や本文）は使わない。
+//   検査した木は head の木と言える。
+//   含まないとき（続けて入れた 2 本目）は、検査した時の main でありえる物の全部と、head を合わせ直す。
+//   どれと合わせても入った木になれば、どの main で検査したのでも、同じ木を検査している。
+//   PR の側が残す印（artifact や本文）は使わない。
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,7 +20,8 @@ export const GATE = "実描画";
 
 // 返すのは { ok: true, pr, head, tree, runId } か { ok: false, why }。
 //   get(path) は GitHub の返事（JSON）。取れなければ投げる。plan は、流す検査を選ぶ道具の --all --json の中身。
-export async function findTestedRun({ get, repo, event, ref, sha, before, attempt, plan }) {
+//   mergeTrees(before, head) は、ありえる main ごとの、合わせた木。1 つでも作れなければ投げる。
+export async function findTestedRun({ get, mergeTrees, repo, event, ref, sha, before, attempt, plan }) {
   const no = (why) => ({ ok: false, why });
   if (event !== "push" || ref !== "refs/heads/main") return no(`main への push でない（${event} ${ref}）`);
   if (String(attempt) !== "1") return no(`この実行が取り直し（${attempt} 回目）`);
@@ -39,7 +43,10 @@ export async function findTestedRun({ get, repo, event, ref, sha, before, attemp
     const headTree = (await get(`/repos/${repo}/git/commits/${head}`)).tree.sha;
     if (headTree !== tree) return no(`木が違う（main ${tree} ／ #${pr} の head ${headTree}）`);
     const compared = await get(`/repos/${repo}/compare/${before}...${head}`);
-    if (compared.merge_base_commit.sha !== before || compared.behind_by !== 0) return no(`#${pr} の head が、入れる前の main を含まない（検査した木が head の木と言えない）`);
+    if (compared.merge_base_commit.sha !== before || compared.behind_by !== 0) {
+      const trees = await mergeTrees(before, head);
+      if (!trees.length || trees.some((t) => t !== tree)) return no(`#${pr} の head が、入れる前の main を含まない（検査した木が、入った木と違うかもしれない）`);
+    }
     // 途中で向き先を替えた PR は、別の枝と合わせた木を検査しているかもしれない
     const events = await get(`/repos/${repo}/issues/${pr}/events?per_page=100`);
     if (!Array.isArray(events) || !events.length || events.length >= 100) return no(`#${pr} の記録を全部は読めない`);
@@ -62,8 +69,32 @@ export async function findTestedRun({ get, repo, event, ref, sha, before, attemp
     if (gate.length !== 1 || failed.length) return no(`実行 ${run.id} の「${GATE}」が、全部は成功していない`);
     return { ok: true, pr, head, tree, runId: run.id };
   } catch (e) {
-    return no(`GitHub に確かめられない（${e.message}）`);
+    return no(`確かめられない（${e.message}）`);
   }
+}
+
+// head と main の分かれ目から、入れる前の main まで、1 つずつ head と合わせた木を返す。
+//   分かれ目より前の main は head に入っているので、合わせても、分かれ目と同じ木になる。
+export async function mergeTreesIn(cwd, before, head, { tries = 3, wait = 2000 } = {}) {
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }).trim();
+  const has = (commit) => { try { git("cat-file", "-e", `${commit}^{commit}`); return true; } catch { return false; } };
+  if (git("rev-parse", "--is-shallow-repository") !== "false") throw new Error("main の前の commit が、手元に全部は無い");
+  // 入れたあとに枝が消えていると、head は手元に無い
+  for (let i = 1; !has(head); i++) {
+    if (i > tries) throw new Error("PR の head を取れない");
+    if (i > 1) await new Promise((ok) => { setTimeout(ok, wait * (i - 1)); });
+    try { git("fetch", "--quiet", "--no-tags", "origin", head); } catch { /* 次の回で取り直す */ }
+  }
+  const bases = git("merge-base", "--all", before, head).split("\n");
+  if (bases.length !== 1) throw new Error("head と main の分かれ目が 1 つでない");
+  const later = git("rev-list", "--first-parent", `${bases[0]}..${before}`).split("\n").filter(Boolean);
+  if (later.length > 100) throw new Error("head と main が離れすぎている");
+  if (later.length && git("rev-parse", `${later.at(-1)}^1`) !== bases[0]) throw new Error("分かれ目が、main の並びに無い");
+  return [bases[0], ...later].map((main) => {
+    try { return git("merge-tree", "--write-tree", main, head); }
+    catch { throw new Error(`main ${main} と head を合わせられない`); }
+  });
 }
 
 // 3 回まで取り直す。1 回 10 秒で切る
@@ -86,7 +117,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let plan = null;
   try { plan = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("../test/render-scope.mjs", import.meta.url)), "--all", "--json"], { encoding: "utf8" })); }
   catch { /* 下で「計画を読めない」になる */ }
-  const r = await findTestedRun({ get: getFrom(env.GITHUB_API_URL, env.GH_TOKEN), repo: env.GITHUB_REPOSITORY, event: env.GITHUB_EVENT_NAME,
+  const r = await findTestedRun({ get: getFrom(env.GITHUB_API_URL, env.GH_TOKEN),
+    mergeTrees: (before, head) => mergeTreesIn(process.cwd(), before, head), repo: env.GITHUB_REPOSITORY, event: env.GITHUB_EVENT_NAME,
     ref: env.GITHUB_REF, sha: env.GITHUB_SHA, before: env.BEFORE, attempt: env.GITHUB_RUN_ATTEMPT, plan });
   console.log(r.ok
     ? `画面の検査は、同じ木で済んでいる: PR #${r.pr} ／ head ${r.head} ／ 木 ${r.tree} ／ 実行 ${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${r.runId}（全件 ${plan.length} 本）`

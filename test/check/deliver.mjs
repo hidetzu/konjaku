@@ -384,6 +384,9 @@ head("8. CI の固定");
     || !plan.includes('if [ "$EVENT" = "push" ] && [ "$TESTED" = "yes" ]; then')) broken.push("確かめられなかった回を、飛ばしうる");
   if (!/if: github\.event_name == 'push' && needs\.render-plan\.outputs\.run != 'yes'\n(?: {8}.*\n)*? {8}run: node scripts\/render-skip\.mjs --require\n/.test(gate)
     || /continue-on-error/.test(gate)) broken.push("門番が、飛ばしたわけを確かめ直していない");
+  // 続けて入れた 2 本目は、main の前の commit から木を合わせ直す。計画と門番の両方に、前の commit が要る
+  for (const [name, body] of [["計画", plan], ["門番", gate]])
+    if (!/^ {10}fetch-depth: 0$/m.test(body.split("render-skip.mjs")[0])) broken.push(`${name}が、main の前の commit を取っていない`);
   // 門番の字をそのまま流す。[できごと, 計画, 回すか, わけ, 結果, 緑か]
   const script = /- name: 実描画が全部通ったか\n[\s\S]*?run: \|\n([\s\S]*)$/.exec(gate)?.[1] ?? "exit 9";
   for (const [EVENT, PLAN, RUN, SKIP, RESULT, green] of [
