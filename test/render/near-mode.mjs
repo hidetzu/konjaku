@@ -336,8 +336,16 @@ for (const [placeName, width, height] of [["富岡", 390, 664], ["豊洲", 390, 
   const listed = () => page.evaluate(() => document.getElementById("nearList").checkVisibility() && ["災害の碑", "土地の境目"].every((label) => document.getElementById("nearList").innerText.includes(label)));
   await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8 && document.querySelectorAll("#nearby .near-dot--monument").length && document.querySelectorAll("#nearby .near-dot--border").length, "3 種の印が出る");
   must(!await page.locator("#legend").isVisible() && await listed(), "広い幅で、印の説明が出ているか、印の意味の分かる一覧が無い");
+  // 番号に重ねると名が出るのは、広い幅だけ
+  const showsHint = async () => {
+    const point = await page.evaluate(() => [...document.querySelectorAll(".near-mark:not([aria-current]):not([hidden])")].map((e) => e.getBoundingClientRect()).map((r) => [r.x + r.width / 2, r.y + r.height / 2]).find(([x, y]) => document.elementFromPoint(x, y)?.closest(".near-mark")));
+    must(point, "重ねられる番号が無い（この検査が何も見ていない）");
+    await page.mouse.move(...point); return page.locator("#mapHint").isVisible();
+  };
+  must(await showsHint(), "広い幅で、番号に重ねても名が出ない");
   await page.setViewportSize({ width: 390, height: 664 });
   await 待つ(page, () => document.getElementById("legend").checkVisibility() && document.querySelectorAll("#legend li").length === 3, "狭めると、印の説明が 3 つ出る");
+  must(!await showsHint(), "スマホの幅で、重ねると名が出る");
   await page.setViewportSize({ width: 1280, height: 800 });
   await 待つ(page, () => !document.getElementById("legend").checkVisibility(), "広げると、印の説明が消える");
   must(await listed(), "広げたあと、一覧が無い");
