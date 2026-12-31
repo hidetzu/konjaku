@@ -1,0 +1,109 @@
+// 1 点の答えを取る順（public/application/land/answer-point.js）。頼む順、届くたびに渡す物、止めたあと。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadScript } from "../lib.mjs";
+
+const { KonjakuAnswerPoint, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js"]);
+const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.8, lat: 35.6 };
+const natural = { key: "lowland", displayKey: "lowland" }, paddy = { key: "paddy", displayKey: "paddy", isLine: false };
+const LANDFORM = createAnswer({ state: "ok", value: { natural, artificial: createAnswer({ state: "absent" }), isCoarse: false } });
+const LAND_COVER = createAnswer({ state: "ok", value: paddy });
+const historyOf = (...states) => ({ eras: states.map((state, i) => ({ key: String(i), answer: createAnswer({ state }) })) });
+const PHOTOS = historyOf("absent", "ok");
+
+const setUp = (photosAfter = "landform") => {
+  const asked = [], updates = [], replies = {}, stop = new AbortController();
+  const port = (name) => (point) => { assert.equal(point, POINT); asked.push(name); return new Promise((resolve, reject) => { replies[name] = { resolve, reject }; }); };
+  const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform: port("landform"), findLandCover: port("landCover"), answerPhotoHistory: port("photoHistory"), photosAfter });
+  const done = answerPoint(POINT, { onUpdate: (found) => updates.push(found), signal: stop.signal });
+  const reply = async (name, answer) => { replies[name].resolve(answer); await new Promise(setImmediate); };
+  return { asked, updates, reply, replies, stop, done };
+};
+const answersOf = async ({ landform = LANDFORM, landCover = LAND_COVER, photoHistory = PHOTOS }) => {
+  const { updates, reply, done } = setUp();
+  await reply("landform", landform); await reply("landCover", landCover); await reply("photoHistory", photoHistory); await done;
+  return updates.at(-1);
+};
+
+test("地形と明治期を同時に頼み、写真は地形が届いてから頼む。明治期は待たない", async () => {
+  const { asked, reply, done } = setUp();
+  assert.deepEqual(asked, ["landform", "landCover"]);
+  await reply("landform", LANDFORM);
+  assert.deepEqual(asked, ["landform", "landCover", "photoHistory"]);
+  await reply("photoHistory", PHOTOS); await reply("landCover", LAND_COVER); await done;
+  assert.equal(asked.length, 3, "どれも 1 回だけ");
+});
+
+test("明治期が先に届いても、写真は地形を待つ", async () => {
+  const { asked, reply } = setUp();
+  await reply("landCover", LAND_COVER);
+  assert.deepEqual(asked, ["landform", "landCover"]);
+});
+
+test("見出しのあとに頼むと決めた画面では、地形と明治期の両方が届いてから、写真を頼む。届く順は問わない", async () => {
+  for (const [first, second] of [["landform", "landCover"], ["landCover", "landform"]]) {
+    const { asked, updates, reply, done } = setUp("headline"), answers = { landform: LANDFORM, landCover: LAND_COVER };
+    await reply(first, answers[first]);
+    assert.deepEqual(asked, ["landform", "landCover"], `${first} だけ届いたとき`);
+    await reply(second, answers[second]);
+    assert.deepEqual([asked.at(-1), updates.at(-1).headline.from], ["photoHistory", "landCover"], "見出しを渡してから");
+    await reply("photoHistory", PHOTOS); await done;
+    assert.deepEqual([asked.length, updates.length], [3, 3]);
+  }
+});
+
+test("見出しのあとに頼む画面でも、止めたら写真を頼まない", async () => {
+  const { asked, reply, stop, done } = setUp("headline");
+  await reply("landform", LANDFORM);
+  stop.abort();
+  await reply("landCover", LAND_COVER); await done;
+  assert.equal(asked.length, 2);
+});
+
+test("届くたびに、その時点の答えを渡す。見出しは、地形と明治期の両方がそろってから", async () => {
+  const { updates, reply } = setUp();
+  await reply("landform", LANDFORM); await reply("photoHistory", PHOTOS); await reply("landCover", LAND_COVER);
+  const seen = updates.map(({ landform, landCover, photoHistory, availability, headline }) =>
+    [landform, landCover, photoHistory, { ...availability }, headline?.from ?? null]);
+  assert.deepEqual(seen, [
+    [LANDFORM, null, null, { landform: "ok", landCover: null, photo: null }, null],
+    [LANDFORM, null, PHOTOS, { landform: "ok", landCover: null, photo: "ok" }, null],
+    [LANDFORM, LAND_COVER, PHOTOS, { landform: "ok", landCover: "ok", photo: "ok" }, "landCover"],
+  ]);
+});
+
+test("その見かたを選べるか: 地図が在れば、この点に区分が無くても選べる。読めないと、無いを分ける", async () => {
+  for (const [state, expected] of [["ok", "ok"], ["partial", "ok"], ["empty", "ok"], ["absent", "absent"], ["unreachable", "unreachable"]]) {
+    const value = ["ok", "partial"].includes(state) ? LANDFORM.value : null;
+    assert.equal((await answersOf({ landform: createAnswer({ state, value }) })).availability.landform, expected, state);
+    if (state !== "partial") assert.equal((await answersOf({ landCover: createAnswer({ state, value: value && paddy }) })).availability.landCover, expected, state);
+  }
+  assert.equal((await answersOf({ landCover: createAnswer({ state: "empty", reason: "unknownColor" }) })).availability.landCover, "ok");
+});
+
+test("写真を選べるか: 1 つでも残っていれば選べる。無ければ、読めない年代が在るうちは「無い」と言わない", async () => {
+  for (const [states, expected] of [[["ok", "unreachable"], "ok"], [["absent", "unreachable"], "unreachable"], [["empty", "unreachable"], "unreachable"],
+    [["absent", "empty"], "absent"], [["absent"], "absent"], [["unreachable"], "unreachable"]])
+    assert.equal((await answersOf({ photoHistory: historyOf(...states) })).availability.photo, expected, states.join());
+});
+
+test("地形を読めなくても、写真を頼む。1 つの資料で、ほかを止めない", async () => {
+  const { asked, reply } = setUp();
+  await reply("landform", createAnswer({ state: "unreachable", reason: "tileUnread" }));
+  assert.equal(asked.at(-1), "photoHistory");
+});
+
+test("場所が替わって止めたら、まだの写真を頼まず、届いた物も渡さない", async () => {
+  const { asked, updates, reply, stop, done } = setUp();
+  await reply("landCover", LAND_COVER);
+  stop.abort();
+  await reply("landform", LANDFORM); await done;
+  assert.deepEqual([asked, updates.length], [["landform", "landCover"], 1]);
+
+  const later = setUp();
+  await later.reply("landform", LANDFORM);
+  later.stop.abort();
+  await later.reply("photoHistory", PHOTOS); await later.reply("landCover", LAND_COVER); await later.done;
+  assert.equal(later.updates.length, 1, "頼んだあとに止めたとき");
+});
