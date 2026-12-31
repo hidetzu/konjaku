@@ -34,13 +34,14 @@ const findLandCoverName = (key) => Object.hasOwn(LAND_COVER_NAMES, key) ? LAND_C
  */
 const toLandformView = ({ state, value, evidence }) => {
   if (!value) return { state: state === "empty" || state === "absent" ? "absent" : "unreachable", value: null };
-  const { natural, artificial, isCoarse, origins } = value, made = artificial.value;
+  // 控えから、添え物（読んだ所の記録、成り立ちの文、盛土や埋立）だけが欠けていても、区分は答える
+  const { natural, artificial, isCoarse, origins } = value, made = artificial?.value;
   return {
-    state: "ok", value: findLandformName(natural.key), ...origins.natural, isCoarse,
-    evidence: { tile: evidence.tile, code: evidence.code, detail: isCoarse ? "広域版・地域版（z5〜13）" : "詳細版（z14〜16）",
-      ...(made && { artificialTile: artificial.evidence.tile, artificialCode: artificial.evidence.code }) },
-    ...(made && { artificial: findLandformName(made.key), artificialWhy: origins.artificial.why, artificialRisk: origins.artificial.risk }),
-    artificialUnread: artificial.state === "unreachable",
+    state: "ok", value: findLandformName(natural.key), ...origins?.natural, isCoarse,
+    evidence: { tile: evidence?.tile, code: evidence?.code, detail: isCoarse ? "広域版・地域版（z5〜13）" : "詳細版（z14〜16）",
+      ...(made && { artificialTile: artificial.evidence?.tile, artificialCode: artificial.evidence?.code }) },
+    ...(made && { artificial: findLandformName(made.key), artificialWhy: origins?.artificial?.why, artificialRisk: origins?.artificial?.risk }),
+    artificialUnread: artificial?.state === "unreachable",
   };
 };
 

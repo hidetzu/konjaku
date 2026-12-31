@@ -159,3 +159,34 @@ test("壊れた控えがタブに在っても、「無い」と言わず「読�
     assert.deepEqual({ ...toLandCoverView(await keep("landCover", refuse)(POINT)) }, { kind: "none", reason: "unreachable" }, `${name}。くわしく画面が、もう一度聞いたとき`);
   }
 });
+
+// 控えの 1 か所を、消した物と、null にした物を、全部作る
+const damage = (whole) => {
+  const pathsOf = (value, path = []) => (value && typeof value === "object" ? Object.keys(value).flatMap((key) => [[...path, key], ...pathsOf(value[key], [...path, key])]) : []);
+  return pathsOf(whole).flatMap((path) => [false, true].map((isNull) => {
+    const copy = JSON.parse(JSON.stringify(whole)), parent = path.slice(0, -1).reduce((at, key) => at[key], copy);
+    if (isNull) parent[path.at(-1)] = null; else delete parent[path.at(-1)];
+    return { path: path.join("."), copy };
+  }));
+};
+
+test("控えのどの 1 か所が欠けても、例外で止まらず、在った区分を「無い」と言わない。添え物だけが欠けたときは、区分を答える", () => {
+  const loaded = loadScript(["domain/point.js", "domain/answer.js", "domain/land/landform.js", "domain/land/land-cover.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "application/modes.js", "text/words.js", "text/answer.js", "text/headline.js"]);
+  const { toLandformView, toLandCoverView } = loaded.KonjakuLandNames, tile = "https://tiles.example/1.geojson", why = { why: "成り立ち", risk: "起こりうること" };
+  const made = createAnswer({ state: "ok", value: { key: "filledLand", displayKey: "filledLand" }, evidence: { tile, code: "11004" } });
+  const landform = createAnswer({ state: "ok", value: { natural, artificial: made, isCoarse: false, origins: { natural: why, artificial: why } }, evidence: { tile, zoom: 16, code: "10904" } });
+  const evidence = { tile, pixel: [1, 2, 3, 4] }, levee = { key: "levee", displayKey: "levee", isLine: true };
+  const wholes = { landform: [landform], landCover: [createAnswer({ state: "ok", value: paddy, evidence }), createAnswer({ state: "ok", value: levee, evidence })] };
+  const NEEDED = /^(state|value|value\.(natural(\.(key|displayKey))?|key|displayKey|isLine))$/;
+  let count = 0;
+  return Promise.all(Object.entries(wholes).flatMap(([field, answers]) => answers.flatMap(damage).map(async ({ path, copy }) => {
+    const kept = JSON.stringify({ landform, landCover: LAND_COVER, [field]: copy }), keep = loaded.KonjakuTabCache.createTabCache(() => ({ getItem: () => kept }));
+    let found;
+    await loaded.KonjakuAnswerPoint.createAnswerPoint({ answerLandform: keep("landform"), findLandCover: keep("landCover") })(POINT, { onUpdate: (update) => { found = update; } }).done;
+    const view = toLandformView(found.landform), lines = view.value ? loaded.KonjakuAnswer.landStory(view) : [], head = loaded.KonjakuHeadline.composeHeadline(found, { shouldIncludeClassName: true });
+    assert.ok(head.head && lines.every(({ sentence }) => typeof sentence === "string"), `${field}.${path}`);
+    assert.equal(loaded.KonjakuModes.classify(found.availability)[field === "landform" ? "land" : "meiji"].state, NEEDED.test(path) ? "unreachable" : "ok", `${field}.${path}`);
+    assert.notEqual(toLandCoverView(copy).reason, "absent", `${field}.${path}`);
+    count++;
+  }))).then(() => assert.ok(count > 90, `${count} 通りしか見ていない`));
+});

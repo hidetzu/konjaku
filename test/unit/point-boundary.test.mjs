@@ -99,7 +99,7 @@ const createDeepOf = (page) => {
 };
 
 // くわしく画面を、偽物の画面で動かして、よそへ頼む住所と、タブの控えの鍵を集める。よその返事は、どれも「無い」
-const openDeep = async (query, isDone) => {
+const openDeep = async (query, isDone, kept = {}) => {
   const asked = [], keys = [], links = [], fields = [];
   // どう触っても落ちない物。href に入れた字だけ覚える
   const createStub = () => {
@@ -111,7 +111,7 @@ const openDeep = async (query, isDone) => {
       apply: () => createStub(),
     });
   };
-  const tab = { getItem: () => null, setItem: (key, text) => { keys.push(key); fields.push(...Object.keys(JSON.parse(text)).map((field) => `${key} ${field}`)); }, removeItem: () => {} };
+  const tab = { getItem: (key) => kept[key] ?? null, setItem: (key, text) => { keys.push(key); fields.push(...Object.keys(JSON.parse(text)).map((field) => `${key} ${field}`)); }, removeItem: () => {} };
   // 入口の形のまま動かす。まわりの画面の部品だけは読まない
   const screens = ["pages/theme.js", "pages/back.js", "pages/menu.js", "pages/saved-count.js", "pages/deep-entry.js", "source/measure/measure-send.js"];
   const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), {
@@ -153,4 +153,12 @@ test("地図画面とくわしく画面は、1 点の答えを同じ部品で作
   const partsOf = (page) => readFileSync(new URL(`../../public/pages/${page}`, import.meta.url), "utf8").split("\n").filter((line) => /^const (keep|answerLandform|findLandCover|answerPoint) = /.test(line));
   assert.equal(partsOf("index-entry.js").length, 4);
   assert.deepEqual(partsOf("index-entry.js"), partsOf("deep-entry.js"));
+});
+
+test("くわしく画面は、控えの明治期から、読んだ所の記録が欠けていても、写真まで読み進む", async () => {
+  const landCover = { state: "ok", value: { key: "paddy", displayKey: "paddy", isLine: false } }, tile = `${GSI}/swale/16/58217/25812.png`;
+  for (const evidence of [undefined, null, {}, { pixel: [58217, 25812, 54, 114] }, { tile }, { tile, pixel: null }, { tile, pixel: [58217] }]) {
+    const { asked } = await openDeep("?ll=35.655285,139.796705", (got) => got.asked.some((url) => url.includes("/gazo1/")), { "konjaku:land:v3:35.65528,139.79671": JSON.stringify({ landCover: { ...landCover, evidence } }) });
+    assert.ok(asked.some((url) => url.includes("/gazo1/")), JSON.stringify(evidence));
+  }
 });

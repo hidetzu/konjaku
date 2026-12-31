@@ -564,7 +564,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const m = await askLandCoverAgain(point), a = KonjakuLandNames.toLandCoverView(m);
     // 画素の位置まで控えているときだけ絵を出す。
     //   資料が作られていない地域では、タイルは控えていても画素が無い（実際に踏んだ）。
-    if (m.evidence?.pixel) {
+    if (m.evidence?.tile && Array.isArray(m.evidence.pixel) && m.evidence.pixel.length === 4) {
       const px = m.evidence.pixel;   // [x, y, px, py]
       const base = Konjaku.tileSource(m.evidence.tile);
       const z = Number(m.evidence.tile.match(/\/(\d+)\/\d+\/\d+\.\w+$/)?.[1] ?? 16);
