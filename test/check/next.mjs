@@ -404,13 +404,13 @@ else {
   // ⚠ **ブラウザを立てずに見る**（`public/answer.js` は DOM も地図も持たない）。
   //   ⚠ **実描画は「画面にそう出ているか」を見る。**⚠ **ここは「規則そのもの」を見る。**
   {
-    const files = ["words.js", "answer.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
+    const files = ["domain/land/landform-keys.js", "domain/land/display-keys.js", "words.js", "answer.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
     if (missing) bad(`v0.1.0 に ${missing} が無い（⚠ この検査が何も見ていない）`);
     const { KonjakuAnswer: A, KonjakuWords: W } = missing ? {} : loadScript(files);
     if (!A?.lines || !W?.groundGloss) {
       bad("KonjakuAnswer.lines か KonjakuWords.groundGloss を読めていない（⚠ この検査が何も見ていない）");
     } else {
-      const fails = [];
+      const fails = [], namedPast = ["旧水部", "旧河道", "干拓地"];
 
       // ⚠ **⓪-0 明治期の 14 区分が、⚠ 出典の解説を持っていること**
       //   （2026-10-03。`docs/adr/0110`）。
@@ -500,7 +500,7 @@ else {
       //   ⚠ **前は「昔を名指す区分」のときだけ、⚠ 断りを出していなかった。**
       //   ⚠ **読み取れなかったことが、⚠ 画面のどこにも出なかった**（掟 §1）。
       {
-        const 昔を名指す = "旧水部";   // ⚠ PAST_IN_TERRAIN の 1 つ（⚠ 綴りは landform.json が正本）
+        const 昔を名指す = "旧水部";   // 昔を名指す 3 区分の 1 つ
         for (const reason of ["unmatched", "absent", "unreachable", "noClass"]) {
           const r = A.lines({ terrain: 昔を名指す, meiji: { kind: "none", reason } });
           // ⚠ **ふつうの区分（下の枝）と、⚠ 同じ字であること。**⚠ **2 通りに分けない。**
@@ -551,7 +551,7 @@ else {
 
       // ⚠ **② 明治期が無くても、⚠ 地形分類が昔を名指すなら、⚠ それを見出しに使う。**
       //   ⚠ **2 行目に同じことを重ねない。**⚠ **ラベルは地形分類のほうを名乗る。**
-      for (const 区分 of A.PAST_IN_TERRAIN) {
+      for (const 区分 of namedPast) {
         const r = A.lines({ terrain: 区分, meiji: { kind: "none", reason: "absent" } });
         if (r.head !== `ここは、${W.groundGloss(区分)}`)
           fails.push(`${区分}: 地形分類が昔を名指しているのに、見出しに使っていない: ${r.head}`);
@@ -645,11 +645,7 @@ else {
       if (/作られていません|ありません$/.test(A.MEIJI_NONE.absent))
         fails.push(`資料そのものが無いことを、⚠ 否定された動作で言っている: ${A.MEIJI_NONE.absent}`);
 
-      // ⚠ **④ 昔を名指す区分の綴りが、⚠ 原典とずれていないか。**
-      //   ⚠ **ずれると、⚠ 黙って ② が効かなくなる**（⚠ 一致しないだけなので、⚠ 誰も落ちない）。
-      const 原典 = JSON.parse(readFileSync(join(NEXT, "data/landform.json"), "utf8")).classes ?? {};
-      const 無い = A.PAST_IN_TERRAIN.filter((n) => !(n in 原典));
-      if (無い.length) fails.push(`landform.json に無い区分名を見ている: ${無い.join("、")}`);
+      // ④ 昔を名指す区分の綴りが、原典とずれていないかは、test/unit/land/land-tables.test.mjs が見る
 
       // ⚠ **⑤ `top.js` が字を書いていないこと。**⚠ **3 状態すべてを `answer.js` から引く。**
       const TOP = readFileSync(join(NEXT, "top.js"), "utf8");
@@ -703,7 +699,7 @@ else {
       fails.length
         ? bad(`見出しが「問いへの近さ」順になっていない: ${fails.join(" ／ ")}`)
         : ok(`見出しは「問いへの近さ」順で、⚠ 出典を名乗る`
-            + `（⚠ 明治期 → 昔を名指す ${A.PAST_IN_TERRAIN.length} 区分 → 無い理由 ${状態.length} 通り。`
+            + `（⚠ 明治期 → 昔を名指す ${namedPast.length} 区分 → 無い理由 ${状態.length} 通り。`
             + `⚠ 字とラベルは answer.js の 1 か所）`);
     }
   }
@@ -1044,7 +1040,7 @@ else {
     };
 
     for (const h of 画面) {
-      const 順 = [...素(h).matchAll(/<script[^>]+src="\.\/((?:domain\/)?[\w.-]+\.js)"/g)].map((m) => m[1]);
+      const 順 = [...素(h).matchAll(/<script[^>]+src="\.\/((?:domain\/(?:\w+\/)?)?[\w.-]+\.js)"/g)].map((m) => m[1]);
       if (!順.length) continue;
       // ⚠ **画面ごとに、⚠ まっさらな入れ物から始める**（⚠ 前の画面の名前を引き継がない）。
       const win = 入れ物();
@@ -1416,64 +1412,6 @@ else {
       : ok("狭い幅では写真の年代・根拠・凡例を畳み、⚠ 答え・出典・2 行目・名乗り・保存は畳まない"
           + "（⚠ 幅の数は CSS の 1 か所。⚠ 開いた状態は覚えない）");
   }
-
-  // ---- ⚠ ㉔-2 「昔の姿」を名指す区分を、⚠ 地図が「それ以外」で塗っていないか ----
-//
-// ⚠ **実際に踏んだ**（2026-10-10・本番・`ll=35.87629,139.60119`）:
-//
-// ```text
-// 答え      「ここは、かつて川が流れていた、低い土地」
-// 凡例      旧河道（ここ）
-// 足元の色   rgba(122,171,106) = #7aab6a = 緑（⚠ **それ以外**）
-// ```
-//
-// ⚠ **カードは「かつて川が流れていた」と言い、⚠ 地図は台地や山地と同じ緑を塗っていた。**
-// ⚠ **同じ形を 2026-08-29 にも踏んでいる**（`public/top.js`「⚠ カードは「ここは 旧水部」と
-//   ⚠ 言っているのに、⚠ 地図は別のことを言っていた」）。
-//
-// ⚠ **原因は、⚠ 同じ主題に答える一覧が 2 つあって、⚠ 突き合わせていなかったこと**（掟 6）:
-//
-// ```text
-// 地図の色   WATERY          （verify.js）  水部 旧水部 河川敷･浜 湖 干拓地 落堀   ⚠ 旧河道が無い
-// 見出し     PAST_IN_TERRAIN （answer.js）  旧水部 旧河道 干拓地                   ⚠ 在る
-// ```
-//
-// ⚠ **2 つは別の問いに答えている**（⚠ 「水に由来するか」と「昔の姿を名指すか」）ので、
-//   ⚠ **同じ一覧にはできない。**⚠ **だから包含だけを見る。**
-// ⚠ **`PAST_IN_TERRAIN` は「昔は水だった」を名指す 3 つに限ってある**
-//   （`answer.js`「⚠ 「切土地（前は斜面）」「農耕平坦化地（前は山）」は入れない」）。
-//   ⚠ **だから、⚠ その 3 つは必ず「水に由来する」側に入っていなければならない。**
-{
-  const 欠け = [];
-  // ⚠ **コメントを先に落とす**（⚠ 説明に書いた区分名を、⚠ 検査が拾わないため。`CLAUDE.md` §5）
-  const 読む = (f) => readFileSync(join(NEXT, f), "utf8")
-    .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-  const 素v = 読む("verify.js"), 素a = 読む("answer.js");
-  const 取る = (src, 名, 形) => {
-    const m = src.match(形);
-    return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : null;
-  };
-  const watery = 取る(素v, "WATERY", /const WATERY = new Set\(\[([^\]]*)\]\)/);
-  const past = 取る(素a, "PAST_IN_TERRAIN", /const PAST_IN_TERRAIN = \[([^\]]*)\]/);
-  if (!watery?.length) 欠け.push("verify.js の WATERY を読めない（⚠ この検査が何も見ていない）");
-  if (!past?.length) 欠け.push("answer.js の PAST_IN_TERRAIN を読めない（⚠ この検査が何も見ていない）");
-  if (watery?.length && past?.length) {
-    const 漏れ = past.filter((n) => !watery.includes(n));
-    if (漏れ.length)
-      欠け.push(`「昔の姿」を名指す区分が、⚠ 地図では「それ以外」に塗られる: ${漏れ.join("、")}`
-        + "（⚠ カードと地図が別のことを言う）");
-    // ⚠ **綴りは `landform.json` が正本**（⚠ どちらの一覧も、⚠ そこに在る名前であること）
-    const 表 = JSON.parse(readFileSync(join(NEXT, "data", "landform.json"), "utf8"));
-    const 名 = new Set(Object.values(表.codes));
-    for (const [一覧, xs] of [["WATERY", watery], ["PAST_IN_TERRAIN", past]])
-      for (const n of xs)
-        if (!名.has(n)) 欠け.push(`${一覧} の「${n}」が landform.json に無い（⚠ 綴りがずれている）`);
-  }
-  欠け.length
-    ? bad(欠け.join(" ／ "))
-    : ok(`「昔の姿」を名指す ${past.length} 区分は、⚠ 地図でも「水に由来する」側に塗られる`
-       + `（⚠ WATERY ${watery.length} 区分に含まれる）`);
-}
 
 // ---- ⚠ ㉔ 土地の境目が 1 地点だけで、⚠ 探索画面になっていないか ----
   // ⚠ **v0.3.0 のテーマ**（2026-09-05。Owner 判断。`docs/adr/0092`）。

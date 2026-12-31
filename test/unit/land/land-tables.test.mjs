@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { loadScript } from "../lib.mjs";
 
 const KEY_FILES = ["domain/land/landform-keys.js", "domain/land/display-keys.js"];
@@ -140,4 +140,60 @@ test("返る物に、日本語が無い", () => {
   ]);
   assert.ok(returned.length > 3000);
   assert.match(returned, /^[\x20-\x7e]+$/);
+});
+
+// ---- 画面につないだ所 ----
+
+test("地図画面は、使う 2 つの表を、凡例と見出しの部品より先に読む", () => {
+  const order = [...readPublic("index.html").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1]);
+  for (const file of KEY_FILES) for (const user of ["legend.js", "answer.js", "top.js"])
+    assert.ok(order.includes(file) && order.indexOf(file) < order.indexOf(user), `${file} → ${user}`);
+});
+
+const loadScreen = (...files) => loadScript([...files, "words.js", "answer.js", "legend.js"]);
+const headOf = (answer, terrain) => answer.lines({ terrain, meiji: { kind: "none", reason: "absent" } }, { 区分名を添える: true }).head;
+
+test("作り物の表で 2 つをまとめると、色だけがまとまり、国土地理院の名は元のまま", () => {
+  const screen = loadScreen(...KEY_FILES), { KonjakuLegend, KonjakuAnswer } = screen;
+  const before = [KonjakuLegend.種類("湖"), KonjakuLegend.種類("低地"), headOf(KonjakuAnswer, "湖")];
+  assert.deepEqual(before.slice(0, 2), ["water", "low"]);
+  const { lake, ...displays } = LAND_DISPLAYS;
+  screen.KonjakuDisplayKeys = createDisplayTable({ ...DISPLAY_KEYS, lake: "lowland" }, displays);
+  assert.deepEqual([KonjakuLegend.種類("湖"), KonjakuLegend.種類("低地")], ["low", "low"]);
+  assert.equal(KonjakuLegend.種類("水部"), "water", "まとめていない区分は、そのまま");
+  assert.equal(headOf(KonjakuAnswer, "湖"), before[2]);
+  assert.match(before[2], /^ここは 湖（/);
+  assert.equal(findLandformKey("湖"), "lake", "資料キーは変わらない");
+});
+
+test("作り物の表で、見出しの順も今昔キーから引く: 昔を名指す物にまとめると、名を添えない見出しになる", () => {
+  const screen = loadScreen(...KEY_FILES), { sandDune, ...displays } = LAND_DISPLAYS;
+  assert.match(headOf(screen.KonjakuAnswer, "砂丘"), /^ここは 砂丘（/);
+  screen.KonjakuDisplayKeys = createDisplayTable({ ...DISPLAY_KEYS, sandDune: "formerWater" }, displays);
+  assert.equal(headOf(screen.KonjakuAnswer, "砂丘"), `ここは、${screen.KonjakuWords.groundGloss("砂丘")}`);
+});
+
+test("資料キーで場合分けをするのは、domain/land/ の中だけ", () => {
+  const quoted = new RegExp(`["'\`](${SOURCE_KEYS.join("|")})["'\`]`), root = new URL("../../../public/", import.meta.url);
+  const files = readdirSync(root, { recursive: true }).filter((f) => f.endsWith(".js") && !/^(vendor|domain\/land)\//.test(f));
+  assert.ok(files.length > 40);
+  assert.deepEqual(files.filter((f) => quoted.test(readPublic(f))), []);
+  assert.match(readPublic("domain/land/display-keys.js"), quoted);
+});
+
+test("見出し: 昔の姿を名指す区分だけ、区分名を添えない。添えない画面は、表が無くても同じ答え", () => {
+  const { KonjakuAnswer, KonjakuWords } = loadScreen(...KEY_FILES), withoutTable = loadScreen().KonjakuAnswer;
+  for (const [terrain, , , namesPast] of LANDFORMS) {
+    const place = { terrain, meiji: { kind: "none", reason: "absent" } }, gloss = KonjakuWords.groundGloss(terrain);
+    assert.equal(headOf(KonjakuAnswer, terrain), namesPast ? `ここは、${gloss}` : `ここは ${terrain}（${gloss}）`);
+    assert.equal(JSON.stringify(withoutTable.lines(place)), JSON.stringify(KonjakuAnswer.lines(place)), terrain);
+  }
+});
+
+test("前の地図画面に、新しい部品だけが届いたとき: 見出しは名を添えて出る。色は、種類が無いと言わず例外にする", () => {
+  for (const files of [[], [KEY_FILES[0]], [KEY_FILES[1]]]) {
+    const { KonjakuAnswer, KonjakuLegend } = loadScreen(...files);
+    assert.equal(headOf(KonjakuAnswer, "旧水部"), "ここは 旧水部（かつて水面で、その後陸地にされた土地）");
+    assert.throws(() => KonjakuLegend.種類("旧水部"));
+  }
 });
