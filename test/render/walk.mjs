@@ -26,7 +26,7 @@ ${["domain/point/point", "domain/point/displacement", "domain/point/bounds", "te
   const mark = createNearMarks(M, { label: text.walkText.landmarks, onSelect: (s) => { T.pressItem.push(s); return T.select(s.lat, s.lon); } });
   const listView = createNearList(document.getElementById("n")), 道の字 = createNearList(document.getElementById("w"), { onRetry: () => T.pressItem.push("retry") });
   const F = KonjakuFindNearby, { readOutside } = Konjaku, nearby = F.createNearby();
-  nearby.register(F.createMonumentSource(KonjakuMonument.createReadMonuments({ readOutside }))); nearby.register(F.createWalkSource(KonjakuWalk.createReadWalks({ readOutside })));
+  nearby.register(F.createMonumentSource(KonjakuMonument.createMonuments({ readOutside }).readAll)); nearby.register(F.createWalkSource(KonjakuWalk.createWalks({ readOutside }).readAll));
   nearby.register(F.createBorderSource(() => T.boundary ?? new Promise(() => {})));
   // 碑と散歩道の両方が届いてからの知らせ
   const findAt = (point) => new Promise((done) => { const off = nearby.subscribe((found) => { if (found.point === point && found.states.monuments !== "pending" && found.states.walk !== "pending") { done(found); queueMicrotask(() => off()); } }); nearby.moveTo(point); });

@@ -28,8 +28,8 @@ const answerLand = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLa
 const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover, answerPhotoHistory, photosAfter: "landform" });
 // 碑と散歩道は、最初の答えのあとに読む。読む部品も、そのときまで読まない
 const { createLateSource } = KonjakuStatic;
-const loadReadMonuments = createLateSource("./infra/nearby/monuments.js", "createReadMonuments", { readOutside });
-const loadReadWalks = createLateSource("./infra/nearby/walks.js", "createReadWalks", { readOutside });
+const loadReadMonuments = createLateSource("./infra/nearby/monuments.js", "createMonuments", { readOutside });
+const loadReadWalks = createLateSource("./infra/nearby/walks.js", "createWalks", { readOutside });
 const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside });
 KonjakuTop.start({ answerPoint, answerLand, answerBorder, readLandforms, readLandCovers, loadReadMonuments, loadReadWalks, track, searchAddress, readPlaceMemory, writePlaceMemory });
 

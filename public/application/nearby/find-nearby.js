@@ -20,8 +20,6 @@ const { MONUMENT_RANGES, selectNearestMonuments, isNearAnyWalk, findNearbyWalk, 
  * @typedef {import("../../domain/point/point.js").Point} Point
  * @typedef {import("../../domain/nearby/nearby.js").NearbyItem} NearbyItem
  * @typedef {import("../../domain/nearby/nearby.js").NearbyState} NearbyState
- * @typedef {() => Promise<Answer<import("../../domain/nearby/nearby.js").Monument[]>>} ReadMonuments  全国の碑
- * @typedef {() => Promise<Answer<{ walks: import("../../domain/nearby/nearby.js").Walk[], note: string }>>} ReadWalks  note は出典の字
  *
  * @typedef {object} NearbySource  資料の種類 1 つ
  * @property {"monuments" | "walk" | "border"} kind
@@ -126,11 +124,11 @@ const answerMonuments = (monuments, point, range) => {
   return createAnswer(items.length ? { value: items } : { reason: "noMatch" });
 };
 
-/** 災害の碑。 @param {ReadMonuments} read */
+/** 災害の碑。 @param {import("../../domain/nearby/nearby.js").MonumentRepository["readAll"]} read */
 const createMonumentSource = (read) => createSourceOnce({ kind: "monuments", read, toItems: (items) => items,
   toAnswer: (monuments, point) => answerMonuments(monuments, point, MONUMENT_RANGES.nearby) });
 
-/** 散歩道。遠い所では、読む前でも、読めなくても「無い」。関係のない断りを出さない。 @param {ReadWalks} read */
+/** 散歩道。遠い所では、読む前でも、読めなくても「無い」。関係のない断りを出さない。 @param {import("../../domain/nearby/nearby.js").WalkRepository["readAll"]} read */
 const createWalkSource = (read) => createSourceOnce({ kind: "walk", read,
   answerUnread: (point) => (isNearAnyWalk(point) ? null : createAnswer({ reason: "noMatch" })),
   toAnswer: ({ walks, note }, point) => {
@@ -143,7 +141,7 @@ const createBorderSource = (find) => ({ kind: "border", find, toItems: (border) 
 
 /**
  * くわしく画面の、近くの碑。radius は探した広さ（m）。無いと言うときに、字が使う。
- * @param {{ readMonuments: ReadMonuments }} ports
+ * @param {{ readMonuments: import("../../domain/nearby/nearby.js").MonumentRepository["readAll"] }} ports
  * @returns {(point: Point) => Promise<{ monuments: Answer<NearbyItem[]>, radius: number }>}
  */
 const createFindNearbyMonuments = ({ readMonuments }) => async (point) => {

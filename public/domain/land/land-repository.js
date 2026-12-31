@@ -1,4 +1,4 @@
-// 地形と、明治期の土地の区分を読む口の約束。型だけで、画面は読み込まない。どこから、どの拡大率で読むかは書かない。
+// 地形と、明治期の土地の区分と、標高を読む口の約束。型だけで、画面は読み込まない。どこから、どの拡大率で読むかは書かない。
 //   同じ 1 枚は 1 回だけ読む。読めなかったことは覚えず、次に頼まれたら読み直す。
 //   範囲で読む口（readWithin）は、掛かる枚を 1 枚ずつ onMap に渡し、全部渡し終えたら返す。
 //   止める signal を渡すのは readWithin だけ。止めたら、まだの枚を頼まず、onMap も呼ばない。もう頼んだ物は止めない（控えに入り、次に使える）。
@@ -48,3 +48,14 @@
  * @typedef {{ bounds: import("../point/bounds.js").Bounds, image: CanvasImageSource, classes: Uint8Array }} LandCoverPicture  1 枚。色が 1 つも無くても ok
  *   classes は、256×256 の画素ごとの番号。0 は色が無い所、255 は凡例のどれでもない色、ほかは凡例の順番に 1 を足した数
  */
+
+/**
+ * @typedef {object} ElevationRepository
+ * @property {(point: { lon: number, lat: number }) => Promise<import("../answer.js").Answer<number>>} findAt  その点の高さ（m）
+ *   empty の reason: noValue（測っていない）
+ *   absent: その点の地図が無い
+ *   unreachable: 読めない地図が在り、「無い」と言い切れない。わけは errorCode
+ *   evidence: ok のとき、tile（読んだ住所）、pixel（[タイル x, タイル y, 画素 x, 画素 y]）、raw（書いてあった字）、meshMeters（値と値の間）
+ */
+
+export {};   // 型だけのファイルを、ほかから引けるようにする。無いと、名乗っても型が確かめられない
