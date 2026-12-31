@@ -35,6 +35,19 @@ export const readSave = (page) => page.evaluate(() => {
   return { below, isFloating, bottom: Math.round((tabs.top - s.bottom) * 10) / 10, right: Math.round((innerWidth - s.right) * 10) / 10, width: s.width, height: s.height, hits, visible: Math.round(bottom - top),
     isPressable: bottom > top && save.contains(document.elementFromPoint((s.left + s.right) / 2, (top + bottom) / 2)) };
 });
+// 「保存」の途中の姿を見る（watchDrawn に渡す）。狭い幅の正しい所は 2 つだけ。どちらも、答えや出典が動けば、一緒に動く
+export const SAVE_PARTS = { save: "#save", tabs: "#modes", card: "#card", credit: "#attribText", creditEdge: "#attrib", legend: "#legend" };
+const isNear = (a, b) => Math.abs(a - b) < .2;
+// 地図の上: 右の端（right）と、下のボタンから 114px。出典か色の意味が 114px に届くときだけ、そのすぐ上（4px）。size は、丸の大きさ。字の大きさで替わる
+export const isSaveFloating = ({ size = 56, right = 12 } = {}) => ({ save, tabs, credit, creditEdge, legend }) => {
+  if (!save || save.parent !== "bottom" || save.width !== size || save.height !== size || !isNear(tabs.right - save.right, right)) return false;
+  const reach = (part) => (part && part.right > save.left ? tabs.top - part.top : 0), isReached = Math.max(reach(credit), reach(legend)) > 114;
+  return isNear(tabs.top - save.bottom, isReached ? Math.max(reach(creditEdge), reach(legend)) + 4 : 114);
+};
+// 答えの右: 板の右の端で、板の上の線のすぐ下
+export const isSaveInCard = ({ save, card }) => !!save && save.parent !== "bottom" && isNear(save.right, card.right) && isNear(save.top - card.top, 1);
+// まだ出ていないあいだは、よい
+export const orHidden = (isRight) => (seen) => !seen.save || isRight(seen);
 // 「成り立ち」を選んだときだけ、地図に色が付く。
 export const toFormation = async (page) => {
   await pressSeat(page, "land", "成り立ち");

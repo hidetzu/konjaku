@@ -1,6 +1,6 @@
 // 地図画面の、置き場所と見た目の検査。板・帯・出典・名乗りが、どの幅でも切れず、重ならないことを見る。
 import { NEXT_BASE, must, watchTime, passTime, runInSteps } from "../lib.mjs";
-import { pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
+import { SAVE_PARTS, isSaveFloating, isSaveInCard, orHidden, pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, enlargeText, PC, screenReady, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
@@ -8,6 +8,7 @@ import { changeText } from "../lib-page.mjs";
 import { repliesOf } from "../fake/open.mjs";
 import { onPlaces } from "../fake/places.mjs";
 import { waitUntil } from "../wait-until.mjs";
+import { watchDrawn } from "../watch-drawn.mjs";
 
 export const CASES = [];
 // 「ここ」の印を、指の位置で押す
@@ -101,12 +102,15 @@ CASES.push(
     name: `低い画面の「保存」は、${isFloating ? "浮いたまま" : "答えの右"}で、5 つの見かたとも見えて押せる（${width}×${height}・字 ${scale * 100}%）`,
     path: "/about", origin: NEXT_BASE, viewport: SP,
     check: () => changeText(scale, { width, height }, async (page) => {
+      const drawn = await watchDrawn(page, SAVE_PARTS), floating = isSaveFloating(scale === 2 ? { size: 80, right: 24 } : {});
       await page.goto(`${NEXT_BASE}/?ll=36.5613,136.6563`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page);
       const seen = [], replies = repliesOf(page);
+      await replies.waitForEnd(); await drawn.check("開いたとき", orHidden(isFloating ? floating : isSaveInCard));
       for (const m of ["map", "land", "meiji", "photo", "near"]) {
         const floats = isFloating || (m === "photo" && width < 480);   // 縦長の「写真」は、中の切り替えに幅が要るので浮いたまま
         await pressSeat(page, m, m); await replies.waitForEnd();
         const r = await waitUntil(() => readSave(page), (now) => now.isFloating === floats && now.isPressable && now.visible >= 24 && !now.hits.length, { label: `${m}: 「保存」が${floats ? "浮いていない" : "答えの板に無い"}か、見えないか、押せないか、重なる` });
+        await drawn.check(m, floats ? floating : isSaveInCard);
         seen.push(`${m} ${r.visible}px`);
       }
       return seen.join("・");
@@ -500,17 +504,25 @@ for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1]
   name: `背の低い横の画面で字を大きくしても、初めから答えが見え、保存して外した直後も答えとボタンが切れない（${width}×${height}・${scale > 1 ? "字 200%" : `ブラウザの字 ${font}px`}）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width, height },
   async check(page, _requests, replies) {
-    if (scale > 1) await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
-    else {
+    // 「保存」は、いつも柱の下の端の左。端からの空きは、字の大きさで決まる
+    const rem = font * scale, isInPlace = ({ save }) => !!save && save.left === rem * .75 && save.bottom === height - rem / 4 && save.height >= 44;
+    let drawn;
+    if (scale > 1) {
+      await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
+      drawn = await watchDrawn(page, SAVE_PARTS);
+    } else {
       await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: font, fixed: Math.round(font * 0.8125) } });
       await waitAnswer(page); await replies.waitForEnd();   // 途中で読み込み直すと、前のページの頼みの終わりが分からない
+      drawn = await watchDrawn(page, SAVE_PARTS); await drawn.check("字を替える前", () => true);
       await page.reload();
     }
     must(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)) === font * scale, "字が大きくなっていない");
     await waitAnswer(page); await waitEras(page);
     await waitFor(page, () => !document.getElementById("save").hidden && !document.getElementById("share").hidden, "3 つのボタン");
+    await replies.waitForEnd(); await drawn.check("開いたとき", orHidden(isInPlace));
     const seen = [];
     const look = async (label) => {
+      await drawn.check(label, isInPlace);
       const r = await page.evaluate(() => {
         const box = (e) => e.getBoundingClientRect(), stack = document.querySelector(".stack"), row = document.querySelector(".act__row"), gloss = document.getElementById("gloss"), did = document.getElementById("did");
         const range = document.createRange(); range.selectNodeContents(gloss);
