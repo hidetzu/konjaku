@@ -30,3 +30,4 @@ const findEscape = ({ open, focused }) => {
 };
 
 export { findEscape };
+globalThis.KonjakuEscapeKey = { findEscape };   // 検査が、import を外して読むための橋
