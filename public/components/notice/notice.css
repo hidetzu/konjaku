@@ -1,0 +1,15 @@
+/* お知らせ。黒い 1 行。どこに置くか、幅の上限、並べる向きは、画面の CSS。
+   押せる物が在るときだけ、押しを受ける。字だけのときは、親が決めたとおり（地図の上では、下の地図へ通せる）。 */
+.notice{
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:var(--gap-row); box-sizing:border-box;
+  margin:0; padding:var(--gap-row) var(--pad-md); border-radius:1.375rem;
+  background:var(--ink); color:var(--bg); font-size:var(--text-xs); line-height:1.5; text-align:center; text-wrap:balance;
+}
+.notice[hidden]{display:none}
+.notice:has(.notice__action){min-height:var(--tap); padding-block:0; pointer-events:auto}
+.notice__action{
+  display:inline-flex; align-items:center; min-width:var(--tap); min-height:var(--tap); padding:0;
+  border:0; background:none; color:inherit; font:inherit; font-weight:700;
+  text-decoration:underline; text-underline-offset:.2em; cursor:pointer;
+}
+.notice__action:focus-visible{outline:2px solid currentColor; outline-offset:2px}

@@ -52,6 +52,26 @@ const LANDFORMS = [
   { name: "火山地形", key: "volcanicLandform", landType: "mountain", namesPast: false },
 ];
 
+/**
+ * 土地の種類の色（「成り立ち」の塗り）。危ない所と読まれないように、赤は使わない。
+ *   地図の上では、薄めて重ねる。薄まった色で、明るい画面・暗い画面・色の見え方の違う人のどれでも見分けられる組。
+ * @type {Readonly<Record<LandType, string>>}
+ */
+const LAND_COLORS = Object.freeze({
+  terrace: "#df830a",
+  fan: "#f8ec4a",
+  sand: "#f4c4a8",
+  mountain: "#693b01",
+  low: "#5f9458",
+  water: "#1f5f8f",   // いまも水
+  "past-water": "#7fc4e8",   // 昔は水
+});
+const landTypes = new Map(LANDFORMS.map(({ key, landType }) => [key, landType]));
+/** 資料キーから、土地の種類。知らないキーは null。 @returns {LandType | null} */
+const findLandType = (key) => landTypes.get(key) ?? null;
+/** 資料キーから、塗る色。知らないキーは null。 @returns {string | null} */
+const findLandformColor = (key) => LAND_COLORS[findLandType(key)] ?? null;
+
 /** 区分の行を渡して、引く口を作る。知らない名・番号・キーは null。 */
 const createLandformFinder = (rows) => {
   const landforms = new Map(), displays = new Map();
@@ -72,5 +92,5 @@ const createLandformFinder = (rows) => {
 };
 
 const { findLandform, findLandDisplay, createLandformTable } = createLandformFinder(LANDFORMS);
-export { LANDFORMS, createLandformFinder, findLandform, findLandDisplay, createLandformTable };
-globalThis.KonjakuLandform = { LANDFORMS, createLandformFinder, findLandform, findLandDisplay, createLandformTable };   // まだ import していない側のための橋
+export { LANDFORMS, LAND_COLORS, findLandType, findLandformColor, createLandformFinder, findLandform, findLandDisplay, createLandformTable };
+globalThis.KonjakuLandform = { LANDFORMS, LAND_COLORS, findLandType, findLandformColor, createLandformFinder, findLandform, findLandDisplay, createLandformTable };   // まだ import していない側のための橋

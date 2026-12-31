@@ -42,6 +42,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
+<link rel="stylesheet" href="./components/card/card.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/take.css">
 
@@ -110,18 +111,20 @@ document.addEventListener("DOMContentLoaded", function () {
   </section>
 
   <!-- 置けなかったとき。ここに留まる。 -->
-  <section class="recv__card" id="recvGot" hidden>
-    <h2 class="recv__got" id="gotTitle">　</h2>
-    <p class="take__body" id="gotBody"></p>
+  <section class="card recv__card" id="recvGot" hidden>
+    <h2 class="card__title recv__got">　</h2>
+    <p class="card__text take__body"></p>
   </section>
 
   <p class="recv__hint" id="recvHint">共有する側の「保存した場所」で、「別の端末に共有」の「合言葉で共有」を押すと出ます。</p>
 </main>
 
 <link rel="modulepreload" fetchpriority="low" href="./components/button/button.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/card/card.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/displacement.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/point.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/saved/saved-places.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/escape-key.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/menu.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/saved-count.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/take.js">

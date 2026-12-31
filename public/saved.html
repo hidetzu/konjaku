@@ -43,6 +43,7 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
 <link rel="stylesheet" href="./components/button/button.css">
+<link rel="stylesheet" href="./components/card/card.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/saved.css">
 <link rel="stylesheet" href="./pages/read-wide.css">
@@ -98,7 +99,7 @@ document.addEventListener("DOMContentLoaded", function () {
   <ol class="list__items" id="listItems"></ol>
 
   <!-- 1 件も無いとき。空白にしない。何をすれば並ぶかを言う。 -->
-  <section class="list__empty" id="listEmpty" hidden>
+  <section class="card list__empty" id="listEmpty" hidden>
     <h2 class="list__emptyH">まだ 1 件も保存していません</h2>
     <p class="list__emptyP">地図で「☆ 保存」を押すと、ここに並びます。
       別の端末の分は、合言葉で受け取れます。</p>
@@ -127,7 +128,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <div class="phoneVeil" id="phoneVeil" hidden></div>
 <!-- 別の端末に共有する板。先に渡し方を選ぶ。選ぶまで、何も送らない。
      字は answer.js の SHARE が持つ（data-say がその名）。合言葉は引換券であって、本人確認ではない。 -->
-<section class="code" id="code" tabindex="-1" hidden aria-labelledby="codeTitle">
+<section class="card card--float code" id="code" tabindex="-1" hidden aria-labelledby="codeTitle">
   <h2 id="codeTitle" data-say="name"></h2>
   <button class="code__back" id="codeBack" type="button" hidden><span aria-hidden="true">← </span><span data-say="byHandoffCode"></span></button>
   <!-- 出せなかった・使えなくなった・出し直した知らせ。見出しのすぐ下に出す。空でも消さない（消すと、出たときに読み上げられないことがある）。 -->
@@ -164,6 +165,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./domain/saved/share-code.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/tap.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/back.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/escape-key.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/menu.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/read-wide.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/saved-count.js">

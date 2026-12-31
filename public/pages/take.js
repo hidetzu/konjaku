@@ -5,6 +5,7 @@
 // 見せてから押してもらう一歩は置かない。合言葉は自分で 8 文字を打つし、リンクも自分で押している。
 //   何を足したかは、進んだ先の一覧で字にする。押したあとに何が起きたかは必ず言う。
 import { createButton } from "../components/button/button.js";
+import { createCard } from "../components/card/card.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
 import * as KonjakuSaved from "../source/saved/saved-places.js";
 import * as KonjakuStatic from "../source/static-json.js";
@@ -15,7 +16,7 @@ import * as KonjakuAnswer from "../text/answer.js";
   const form = $("recvForm"), input = $("recvIn"), go = $("recvGo");
   const lead = $("recvLead"), said = $("recvSaid");
   const again = $("recvAgain"), why = $("recvWhy"), hint = $("recvHint");
-  const got = $("recvGot"), gotTitle = $("gotTitle"), gotBody = $("gotBody");
+  const got = $("recvGot"), notSavedCard = createCard(got);
   const S = KonjakuSaved;
 
   // 置き場が読めないことと、1 件も無いことは違う。読めないときだけ断る。
@@ -117,12 +118,10 @@ import * as KonjakuAnswer from "../text/answer.js";
 
     if (!result?.ok) {
       got.hidden = false;
-      gotTitle.textContent = KonjakuAnswer.SAVE.cannotSave;
       // 置き場が使えない・前の控えが壊れている・書けない（空き不足など）を分ける。
-      //   書けない理由はこちらから分からないので、見出しだけにする。空の段落は残さない。
-      gotBody.textContent = !store ? KonjakuAnswer.SAVE.cannotRemember
-        : !result.list ? KonjakuAnswer.SAVE.failed : "";
-      gotBody.hidden = !gotBody.textContent;
+      //   書けない理由はこちらから分からないので、見出しだけにする。
+      notSavedCard.render({ title: KonjakuAnswer.SAVE.cannotSave,
+        text: !store ? KonjakuAnswer.SAVE.cannotRemember : !result.list ? KonjakuAnswer.SAVE.failed : "" });
       form.hidden = true;
       lead.hidden = true;
       hint.hidden = true;

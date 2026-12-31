@@ -13,10 +13,11 @@
 //   --pictures を付けると、絵を画素でも比べる。合否には入れず、違う所の四角だけを出す。
 // NaN、日本の外の緯度と経度（順の逆も、ここで分かる）が、前か後に 1 つでも出たら、前と後が同じでも「比べ切れていない」。
 // 前と後の両方で空なら、「同じ」ではない。字・読み上げ・頼んだ住所・端末に残した物は、場面の一覧に置いた、画面ごとの線より少なければ「比べ切れていない」。
+// 前と後の両方で、場面の思う画面でない物（無い URL の画面、始まらない画面）が開いたら、場面の名を挙げて「比べ切れていない」。
 // 終わりの番号
 //   0  全部の場面を比べて、違いが 0
 //   1  違いが在る
-//   2  違いは見つからないが、比べられなかった所が在る（控えに無い、開かない、止まらない、押せない、字などが少なすぎる、場面が足りない、--only、書きかけの変更が在る）
+//   2  違いは見つからないが、比べられなかった所が在る（控えに無い、開かない、違う画面が開いた、止まらない、押せない、字などが少なすぎる、場面が足りない、--only、書きかけの変更が在る）
 // 終わりの 1 行は、PR の本文にそのまま貼る。
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -26,7 +27,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { chromium } from "playwright";
-import { FAILURES, findBlanks, SCENES, late, made, painted, strange } from "./compare-scenes.mjs";
+import { FAILURES, findBlanks, findWrongScreens, kindOf, SCENES, late, made, painted, strange } from "./compare-scenes.mjs";
 
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => { const [, k, v] = /^--([^=]+)(?:=(.*))?$/.exec(a); return [k, v ?? true]; }));
 const dirs = process.argv.slice(2).filter((a) => !a.startsWith("--")).map((d) => resolve(d));
@@ -174,7 +175,7 @@ const read = (page) => page.evaluate(() => {
   }
   // 焦点の在る所。id や class は、名前を変えるだけで替わるので、種類と字で言う
   const at = document.activeElement, focus = !at || at === document.body ? "無い" : `${at.tagName.toLowerCase()}: ${at.getAttribute("aria-label") ?? ((at.getAttribute("aria-labelledby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent.trim()).filter(Boolean).join(" ") || words(at))}`;
-  return { focus, title: document.title, url: location.pathname + location.search, text: document.body.innerText.split("\n").map((x) => x.trim()).filter(Boolean), added };
+  return { focus, title: document.title, url: location.pathname + location.search, alerts: [...document.querySelectorAll("[role=alert]")].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim()), text: document.body.innerText.split("\n").map((x) => x.trim()).filter(Boolean), added };
 });
 
 const browser = await chromium.launch();
@@ -182,7 +183,7 @@ const viewer = await browser.newPage();   // 絵を比べるためだけの窓
 
 async function open(scene, side) {
   const context = await browser.newContext({ viewport: scene.size, hasTouch: scene.touch ?? scene.size.width < 700, serviceWorkers: "block", colorScheme: "light", reducedMotion: "reduce", locale: "ja-JP", timezoneId: "Asia/Tokyo" });
-  const page = await context.newPage(), net = { open: new Set(), count: 0, held: 0 }, seen = { asked: [], sent: [], missing: new Set(), painted: new Set(), errors: [], lost: 0, pages: 0, holdsPage: false, pressed: [], stirring: [], opened: false };
+  const page = await context.newPage(), net = { open: new Set(), count: 0, held: 0 }, seen = { asked: [], sent: [], missing: new Set(), painted: new Set(), errors: [], lost: 0, pages: 0, holdsPage: false, pressed: [], stirring: [], opened: false, statuses: new Map() };
   await page.addInitScript(watch);   // 時計を止める前に、もとの描く番を取っておく
   await page.clock.install({ time: NOW });
   await page.clock.pauseAt(new Date(NOW.getTime() + 1000));
@@ -190,7 +191,7 @@ async function open(scene, side) {
   page.on("request", (x) => { net.open.add(x); net.count++; });
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (x) => { net.open.delete(x); net.count++; });
   // 次の画面が届いたら、前の画面が頼んだ物の終わりは、もう届かないことがある（離れる直前に送る計測など）。待つ相手から外す。頼んだこと自体は asked と sent に残る
-  page.on("response", (x) => { if (x.request().isNavigationRequest()) { for (const old of net.open) if (old !== x.request()) net.open.delete(old); net.count++; } });
+  page.on("response", (x) => { if (x.request().isNavigationRequest()) { seen.statuses.set(new URL(x.url()).pathname, x.status()); for (const old of net.open) if (old !== x.request()) net.open.delete(old); net.count++; } });
   page.on("pageerror", (e) => seen.errors.push(String(e).split("\n")[0].replaceAll(origin(side), "")));
   // 場面が「遅れる」と決めた返事は、合図（step.releases）まで返さない。待っているあいだも、ほかが止まれば「止まった」とする
   let release; const released = new Promise((ok) => { release = ok; });
@@ -273,11 +274,11 @@ async function open(scene, side) {
   const own = (x) => x.replaceAll(origin(side), "").replaceAll(origin(side).slice(7), "（この住所）");
   const look = async (ticking) => {
     for (let again = 0; ; again++) {
-      const mark = await settle(page, net, ticking), { title, url, text, added, focus } = await read(page);
+      const mark = await settle(page, net, ticking), { title, url, text, added, focus, alerts } = await read(page);
       const spoken = (await page.locator("body").ariaSnapshot());
       if (mark && again < 5 && mark !== await quiet(page, net, Date.now() + LIMIT)) continue;
       if (!mark || again >= 5) seen.stirring.push(`${again} 回読み直した。返っていない物: ${[...net.open].map((x) => `${x.method()} ${x.url().replace(origin(side), "")}`).join("、") || "無い"}。残り仕事: ${JSON.stringify(await page.evaluate(() => globalThis.konjakuWork.round()).catch(() => "読めない"))}`);
-      return { "止まったか": [String(!!mark && again < 5)], "題と URL": [title, url], "焦点": [own(focus)], "見える字": text.map(own), "足した字とリンク": added.map(own), "読み上げ": own(spoken).split("\n"), "知らせ": (await page.evaluate(() => [...globalThis.saidWords].sort())).map(own), "端末に残した物": await kept() };
+      return { "止まったか": [String(!!mark && again < 5)], "開いた画面": [kindOf({ status: seen.statuses.get(url.split("?")[0]), title, alerts })], "題と URL": [title, url], "焦点": [own(focus)], "見える字": text.map(own), "足した字とリンク": added.map(own), "読み上げ": own(spoken).split("\n"), "知らせ": (await page.evaluate(() => [...globalThis.saidWords].sort())).map(own), "端末に残した物": await kept() };
     }
   };
   // 頼んだ物は、終わりに 1 度だけ比べる
@@ -373,6 +374,8 @@ const compare = async (scene) => {
   if (!a.opened || !b.opened) hole("開かない", scene.name);
   const blanks = [a, b].flatMap((x, side) => findBlanks(scene, x.states).map((why) => `${["前", "後"][side]}: ${why}`));
   for (const why of blanks) { console.log(`少なすぎる: ${scene.name}（${why}）`); hole(why.split(": ")[1], scene.name); }
+  const wrong = [a, b].flatMap((x, side) => findWrongScreens(scene, x.states).map((why) => [["前", "後"][side], why]));
+  for (const [side, why] of wrong) { console.log(`画面が違う: ${scene.name}（${side}: ${why}）`); hole(why.split(": ")[0], scene.name); }
   for (const x of [a, b]) for (const [state, parts] of Object.entries(x.states)) { const length = parts["見える字"]?.join("").length; if (length < shortest.length) shortest = { length, scene: scene.name, state }; }
   for (const x of a.stuck) hole(x === "途中で止まった" ? x : `押す所が決めと違う: ${x}`, scene.name);
   // 前にも後にも在る住所の、頼んだ回数だけの違い
@@ -380,7 +383,7 @@ const compare = async (scene) => {
   asks[0] += a.asked.length; asks[1] += b.asked.length;
   if (times.length) again.push({ scene: scene.name, times });
   expected += a.expected; stuck += a.stuck.length;
-  return { found, looks, count, asked: [a.asked, b.asked], states: a.states, lost: [...new Set([...a.missing, ...b.missing])], broken: blanks.length > 0 || a.stuck.length > 0 || a.stirring.length > 0 || b.stirring.length > 0 || !a.states["開いたとき"] || !a.opened || !b.opened };
+  return { found, looks, count, asked: [a.asked, b.asked], states: a.states, lost: [...new Set([...a.missing, ...b.missing])], broken: blanks.length > 0 || wrong.length > 0 || a.stuck.length > 0 || a.stirring.length > 0 || b.stirring.length > 0 || !a.states["開いたとき"] || !a.opened || !b.opened };
 };
 const finish = (scene, { found, looks, count, asked, states, lost, broken }) => {
   lines += count; differences += found.length; pictures += looks.length;

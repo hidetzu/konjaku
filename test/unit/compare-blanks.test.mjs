@@ -1,7 +1,9 @@
-// 前後の画面を比べる道具が、空と空を「同じ」と言わないこと。
+// 前後の画面を比べる道具が、空と空も、違う画面どうしも「同じ」と言わないこと。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SCENES, findBlanks } from "../../scripts/compare-scenes.mjs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { NOT_FOUND, NOT_STARTED, ORDINARY, SCENES, findBlanks, findWrongScreens, kindOf } from "../../scripts/compare-scenes.mjs";
 
 const LONG = ["字".repeat(9999)];
 const look = (path, add = {}) => ({ "題と URL": ["題", path], "焦点": ["無い"], "見える字": LONG, "足した字とリンク": LONG, "読み上げ": LONG, "知らせ": [], "端末に残した物": ["タブ 訪問 = 1"], ...add });
@@ -41,4 +43,42 @@ test("部品が届かない段だけは、知らせの 1 行でよい。届い�
   assert.deepEqual(findBlanks(scene, { "開いたとき": few, "全体": all(99) }), []);
   const healed = scene.steps.find((x) => x.heals).name;
   assert.equal(findBlanks(scene, { "開いたとき": few, [healed]: few, "全体": all(99) }).length, 1);
+});
+
+test("画面の種類は、返事の番号と、題と、見えている知らせで決める", () => {
+  const page = { status: 200, title: "今昔", alerts: [] };
+  assert.equal(kindOf(page), ORDINARY);
+  assert.equal(kindOf({ ...page, alerts: ["災害の碑を、うまく読み込めませんでした"] }), ORDINARY);
+  assert.equal(kindOf({ ...page, status: 404 }), NOT_FOUND);
+  assert.equal(kindOf({ ...page, title: "ページが見つかりません — 今昔" }), NOT_FOUND);
+  assert.equal(kindOf({ ...page, alerts: ["画面を読み込めませんでした。読み直す"] }), NOT_STARTED);
+  assert.equal(kindOf({ ...page, status: undefined }), "返事の番号が undefined の画面");
+});
+
+test("場面の思う画面と違えば、段の名を挙げて言う。始まらないはずの場面が始まったときも言う", () => {
+  const opened = (kind) => ({ "開いた画面": [kind] });
+  const about = sceneOf("紹介画面・PC"), lost = sceneOf("くわしく画面の戻る道・地図画面から来た・読み直したあと・PC"), healed = lost.steps.find((x) => x.heals).name;
+  assert.deepEqual(findWrongScreens(about, { "開いたとき": opened(ORDINARY), "全部開く": opened(ORDINARY), "全体": all(0) }), []);
+  assert.deepEqual(findWrongScreens(about, { "開いたとき": opened(NOT_FOUND) }), ["ふつうの画面のはずが、無い URL の画面が開いた: 開いたとき"]);
+  assert.deepEqual(findWrongScreens(lost, { "開いたとき": opened(ORDINARY), "くわしく画面へ": opened(NOT_STARTED), [healed]: opened(ORDINARY), "戻る道を押す": opened(ORDINARY) }), []);
+  assert.deepEqual(findWrongScreens(lost, { "くわしく画面へ": opened(ORDINARY), [healed]: opened(NOT_STARTED) }).length, 2);
+});
+
+const PUBLIC = join(import.meta.dirname, "../../public");
+// 道具は手元で流す物なので、場面が古くなったことは、画面を開かずにここで見つける
+test("どの場面も、いま在る画面を開く。無い URL を開く場面は、そう書いてある", () => {
+  for (const { name, path, shows = ORDINARY } of SCENES) {
+    const { pathname } = new URL(path, "http://x"), file = pathname === "/" ? "/index.html" : `${pathname}.html`;
+    assert.equal(existsSync(PUBLIC + file) && file !== "/404.html", shows !== NOT_FOUND, `${name}: ${path}`);
+  }
+});
+
+test("届かなくする部品は、ちょうど 1 つ在る。画面がはじめに読む部品なら、始まらない画面と書いてある", () => {
+  const files = readdirSync(PUBLIC, { recursive: true }).filter((x) => x.endsWith(".js"));
+  for (const { name, path, lostPart, shows = ORDINARY } of SCENES.filter((x) => x.lostPart)) {
+    const found = files.filter((x) => (lostPart.endsWith(".js") ? basename(x) === lostPart : readFileSync(join(PUBLIC, x), "utf8").includes(`globalThis.${lostPart} = `)));
+    assert.equal(found.length, 1, `${name}: ${lostPart} は ${found.length} つ`);
+    const { pathname } = new URL(path, "http://x"), html = readFileSync(`${PUBLIC}${pathname === "/" ? "/index" : pathname}.html`, "utf8");
+    assert.equal(html.includes(`"./${found[0]}"`), shows === NOT_STARTED, `${name}: ${found[0]}`);
+  }
 });

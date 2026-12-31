@@ -408,12 +408,12 @@ import * as KonjakuWhen from "../text/when.js";
   //   勝手に出し直さない（出し直すと、押さずに送る）。
   function drawHandoffCode() {
     if ($("codeBody").hidden) return;
-    const now = Date.now(), status = C.classify(issued, currentContent(), now), isUsable = status === "使える";
+    const now = Date.now(), status = C.classify(issued, currentContent(), now), isUsable = status === "usable";
     $("codeWord").textContent = isUsable ? issued.word : "";
-    $("codeLeft").textContent = isUsable ? C.remainingText(issued, now) : "";
+    $("codeLeft").textContent = isUsable ? text.remaining(C.remainingSeconds(issued, now)) : "";
     if (isUsable) return;
     const hadFocusInside = document.activeElement === $("codeBack");
-    showShareOptions(status === "変わった" ? text.changed : text.expired);
+    showShareOptions(status === "changed" ? text.changed : text.expired);
     if (hadFocusInside) codeEl.focus({ preventScroll: true });
   }
   createButton($("codeBack"), { onPress: () => { showShareOptions(); byCode.focus({ preventScroll: true }); } });
@@ -422,7 +422,7 @@ import * as KonjakuWhen from "../text/when.js";
     fit();   // 預けるのは、いまの控え（handUrl と同じ）
     if (!list.length) return;
     const content = currentContent(), pressed = Date.now(), status = C.classify(issued, content, pressed);
-    if (status === "使える") { showHandoffCode(); return; }
+    if (status === "usable") { showHandoffCode(); return; }
     showNotice("");
     issueButton.update({ text: text.preparing });
     let result = null, payload = "";
@@ -440,7 +440,7 @@ import * as KonjakuWhen from "../text/when.js";
     if (result?.code) issued = C.remember({ word: result.code, ttlSeconds: result.ttl_sec ?? 300, pressed, content });
     // 待つあいだに閉じた人の前へ、板を出し直さない。次に押したとき、出した合言葉が出る
     if (codeEl.hidden || $("codeWays").hidden) return;
-    if (result?.code) showHandoffCode(status === "変わった" ? text.reissued : "");
+    if (result?.code) showHandoffCode(status === "changed" ? text.reissued : "");
     else if (payload.length >= refusedLength) showNotice(text.tooManyForBoth);
     else if (linkFor(payload).length > MAX_LINK_LENGTH) showNotice(text.codeFailedNoLink);   // 使えないリンクを勧めない
     else showShareOptions(text.cannotIssue);

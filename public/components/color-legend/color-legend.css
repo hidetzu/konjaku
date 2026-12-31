@@ -1,0 +1,23 @@
+/* 色と字を並べた、色の意味。どこに置くか、字の大きさ、横に並べるかは、画面の CSS。
+   字は、名の途中や（）の中では折らない。1 行に入らないほど長い名だけは、折る。 */
+.color-legend{
+  --color-legend-swatch:.6875rem;
+  display:flex; flex-flow:column nowrap; align-items:flex-start; gap:.125rem;
+  margin:0; padding:0; list-style:none;
+  font-size:.6875rem; line-height:1.5; color:var(--ink-3); word-break:keep-all; overflow-wrap:anywhere;
+}
+.color-legend[hidden],.color-legend:empty{display:none}
+.color-legend__row{display:flex; align-items:flex-start; gap:.25rem; min-width:0}
+.color-legend__swatch{
+  flex:none; box-sizing:border-box; width:var(--color-legend-swatch); height:var(--color-legend-swatch);
+  margin-top:calc((1.5em - var(--color-legend-swatch)) / 2);   /* 1 行目の真ん中 */
+  border:1px solid color-mix(in srgb, var(--shadow) 16%, transparent); border-radius:.1875rem;
+}
+/* 強める行。色だけでなく、太い枠と太い字でも分かる。 */
+.color-legend__row--current{font-weight:700; color:var(--action)}
+.color-legend__row--current .color-legend__swatch{border:2px solid var(--action)}
+
+/* 開いて読む、全部の一覧。1 行ずつ、線で分ける。 */
+.color-legend--list{--color-legend-swatch:.875rem; align-items:stretch; gap:0; font-size:var(--text-xs); color:inherit}
+.color-legend--list .color-legend__row{gap:.5rem; padding:.4375rem 0}
+.color-legend--list .color-legend__row + .color-legend__row{border-top:1px solid var(--line)}
