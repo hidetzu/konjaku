@@ -176,12 +176,16 @@ test("くわしく画面は、明治期を読めなければ読み直し、そ�
   assert.deepEqual([log[0], log.filter((line) => line === "写真").length, asked.filter(isPhoto).length], ["読み直しが終わった", 7, 7]);
 });
 
-// 地図画面の入口の部品を 1 つ、画面なしで作る。reply が何も返さなければ「無い」
+// 地図画面の入口を、つなぐ所まで動かして、画面が受け取る部品を 1 つ取る。画面は作らない。reply が何も返さなければ「無い」
 const createIndexPart = (name, reply = () => null) => {
-  const lines = readFileSync(new URL("../../public/entries/index-entry.js", import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("const ")), asked = [];
-  const page = loadScript(filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("infra/")) && f !== "infra/measure/measure-send.js"), { ...TEXT, URL, AbortSignal, console, setTimeout, clearTimeout,
+  const lines = readFileSync(new URL("../../public/entries/index-entry.js", import.meta.url), "utf8").split("\n").filter((line) => /^(?:const |KonjakuMapWiring\.start\()/.test(line)), asked = [];
+  let given = null;
+  const page = loadScript([...filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("infra/")) && f !== "infra/measure/measure-send.js"), "pages/map-wiring.js"], { ...TEXT, URL, AbortSignal, console, setTimeout, clearTimeout,
+    KonjakuTop: { start: (parts) => { given = parts; } }, KonjakuStar: {},
     sessionStorage: createStore(), localStorage: createStore(), location: { search: "" }, fetch: async (url) => { asked.push(String(url)); return await reply(String(url)) ?? new Response("{}", { status: 404 }); } });
-  return { asked, ask: runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")}\nreturn ${name}; })()`, page) };
+  runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")} })()`, page);
+  assert.ok(given?.[name], `画面に ${name} が渡っていない`);
+  return { asked, ask: given[name] };
 };
 
 test("保存に書き足すための部品は、写真を頼まない。答えを出す部品は、同じ場所で 7 年代を頼む", async () => {
@@ -194,6 +198,18 @@ test("保存に書き足すための部品は、写真を頼まない。答え�
   assert.deepEqual([await countPhotos("answerLand"), await countPhotos("answerPoint")], [0, 7]);
 });
 
+// 同じ絵は、読む口の側でも 1 回にまとまる。外への本数では見えないので、読む口を呼んだ数で見る
+test("同じ場所の写真を、読んでいる途中でもう一度聞いても、写真を読む口は 1 度分しか呼ばない", async () => {
+  const { createTabCache, mergeRequests } = loadScript("infra/tab-cache.js").KonjakuTabCache, { createLandAnswers } = loadScript("application/land/answer-point.js").KonjakuAnswerPoint;
+  let count = 0;
+  const readNone = async () => { count++; return { state: "absent", value: null, reason: "noTile" }; }, photos = { findAt: readNone };
+  const { answerPhotoHistory } = createLandAnswers({ landforms: {}, landCovers: {}, photos, keep: createTabCache(createStore), mergeRequests }), point = { lon: 139.796705, lat: 35.655285 };
+  await answerPhotoHistory(point);
+  const once = count; count = 0;
+  await Promise.all([answerPhotoHistory(point), answerPhotoHistory(point)]);
+  assert.deepEqual([once, count], [7, 7]);
+});
+
 test("地図画面は、明治期がいつまでも届かなくても、写真を頼み、選べるかを言う", async () => {
   const { asked, ask } = createIndexPart("answerPoint", (url) => (isLandCover(url) ? new Promise(() => {}) : null)), updates = [];
   ask({ lon: 139.796705, lat: 35.655285 }, { onUpdate: ({ availability }) => { updates.push({ ...availability }); } });
@@ -203,12 +219,16 @@ test("地図画面は、明治期がいつまでも届かなくても、写真�
 });
 
 test("地図画面とくわしく画面は、1 点の答えを同じ部品で作る（控えも同じ所を使う）", () => {
-  const partsOf = (page) => readFileSync(new URL(`../../public/entries/${page}`, import.meta.url), "utf8").split("\n").filter((line) => /^const (keep|answerLandform|findLandCover|answerPhotoHistory) = /.test(line));
-  assert.equal(partsOf("index-entry.js").length, 4);
+  const linesOf = (file) => readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8").split("\n");
+  const makers = ["map", "deep"].map((name) => linesOf(`pages/${name}-wiring.js`).filter((line) => line.includes("createLandAnswers(")).map((line) => line.trim().replace(/^const \{[^}]*\} = /, "")));
+  assert.deepEqual(makers, Array(2).fill(["KonjakuAnswerPoint.createLandAnswers({ landforms, landCovers, photos, keep, mergeRequests });"]));
+  // 渡す物も、2 つの入口で同じ。ほかの所で、控えに包んだり、答えを作ったりしない
+  const partsOf = (page) => linesOf(`entries/${page}`).filter((line) => /createTabCache\(|createGsiLandCover\(|createGsiPhotos\(/.test(line));
+  assert.equal(partsOf("index-entry.js").length, 3);
   assert.deepEqual(partsOf("index-entry.js"), partsOf("deep-entry.js"));
+  for (const file of ["entries/index-entry.js", "pages/map-wiring.js", "entries/deep-entry.js", "pages/deep-wiring.js"]) assert.doesNotMatch(linesOf(file).join("\n"), /\bkeep\("|createAnswer(?:Landform|PhotoHistory|Border)\(/, file);
   // 写真を頼まない口は、2 つの画面で同じ。くわしく画面の写真は、画面が自分で頼む
-  const partOf = (page, name) => readFileSync(new URL(`../../public/entries/${page}`, import.meta.url), "utf8").split("\n").find((line) => line.startsWith(`const ${name} = `)).slice(`const ${name} = `.length);
-  assert.equal(partOf("deep-entry.js", "answerPoint"), partOf("index-entry.js", "answerLand"));
+  assert.ok(linesOf("pages/deep-wiring.js").some((line) => line.startsWith("    answerPoint: answerLand,")));
 });
 
 test("くわしく画面は、控えの明治期から、読んだ所の記録が欠けていても、写真まで読み進む", async () => {

@@ -114,8 +114,14 @@ const namesIn = (list) => list.split(",").map((name) => name.trim()).filter(Bool
 const usedIn = (code) => [...new Set([...code.matchAll(/\bparts\.(\w+)/g)].map((m) => m[1]))].sort();
 test("入口が渡す部品の名と、画面が使う名が、過不足なく同じ", () => {
   const given = (entry, call) => namesIn(read(`entries/${entry}`).match(new RegExp(`\\b${call}\\(\\{([^}]*)\\}\\);`))[1]);
-  assert.deepEqual(given("index-entry.js", "KonjakuTop\\.start"), usedIn(read("pages/top.js")), "地図画面");
-  assert.deepEqual(given("deep-entry.js", "KonjakuDeep\\.createDeepPage"), usedIn(read("pages/deep.js")), "くわしく画面");
+  // 入口 → つなぐ所 → 画面。つなぐ所は、自分が使う物を抜き、ほか（parts）に、作った物を足して渡す
+  for (const [entry, wiring, page, name] of [["index-entry.js", "map-wiring.js", "top.js", "地図画面"], ["deep-entry.js", "deep-wiring.js", "deep.js", "くわしく画面"]]) {
+    const code = read(`pages/${wiring}`), used = namesIn(code.match(/^const \w+ = \(\{([^}]*), \.\.\.parts \}\)/m)[1]), passed = given(entry, "Konjaku\\w+Wiring\\.\\w+");
+    const added = [...code.match(/\(\{\n\s*\.\.\.parts,\n([\s\S]*?)\n {2}\}\);/)[1].matchAll(/^ {4}(\w+)/gm)].map((m) => m[1]);
+    assert.deepEqual(used.filter((one) => !passed.includes(one)), [], `${name}: 入口が、つなぐ所へ渡し忘れている`);
+    assert.deepEqual(used.filter((one) => !new RegExp(`\\b${one}\\b`).test(code.split("...parts })")[1])), [], `${name}: つなぐ所が、受け取って使わない`);
+    assert.deepEqual([...passed.filter((one) => !used.includes(one)), ...added].sort(), usedIn(read(`pages/${page}`)), name);
+  }
   assert.deepEqual(given("deep-entry.js", "KonjakuDeep\\.start"), namesIn(read("pages/deep.js").match(/^const start = \(\{([^}]*)\}\)/m)[1]), "くわしく画面の始まり");
   for (const page of ["top", "deep"]) assert.doesNotMatch(read(`pages/${page}.js`), /\bparts\b(?!\.\w|\) =>)/, `${page}.js: parts.名 のほかの使い方は、名を比べられない`);
 });
