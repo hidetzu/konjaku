@@ -70,6 +70,4 @@ export default [
   { files: ["public/**/*.js", "scripts/**/*.mjs"], languageOptions: { globals: screenNames } },
   { files: ["scripts/**/*.mjs"], languageOptions: { globals: namesOf("Buffer process") } },
   { files: ["public/sw.js"], languageOptions: { globals: namesOf("caches self") } },
-  // 一時の名。くわしく画面を、入口で渡す形にする PR で消す。
-  { files: ["public/pages/read-wide.js", "public/pages/deep.js"], languageOptions: { globals: namesOf("KonjakuDeepPage") } },
 ];
