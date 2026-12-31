@@ -873,6 +873,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
   }, { setup: async (page) => { page.止める = true; page.待ち = [];
     await page.route("**/*.geojson", (r) => (page.止める ? void page.待ち.push(r) : r.abort())); } });
 
+  // 止めるのは、ほかの部品（walk.js）が使う物。どの部品が欠けても 1 回で直ることは、test/unit/late-parts-retry.test.mjs が見る
   足す("部品を読めないとき、席を残して「読み込めませんでした」と言い、押せば読み直す", "富岡", async (page) => {
     await 答え待ち(page); await 近くへ(page);
     await 待つ(page, () => /災害の碑を、うまく読み込めませんでした$/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
@@ -885,7 +886,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     await 番号が出る(page);
     await 待つ(page, () => document.querySelector("#nearList .near-list__items") && !document.querySelector("#nearList .near__again"), "読み直すと、一覧が出る");
     return r.頭;
-  }, { setup: async (page) => { await watchTime(page); page.断る = true; await page.route((u) => u.pathname === "/walk.js", (r) => (page.断る ? r.abort() : r.fallback())); } });
+  }, { setup: async (page) => { await watchTime(page); page.断る = true; await page.route((u) => u.pathname === "/domain/bounds.js", (r) => (page.断る ? r.abort() : r.fallback())); } });
 
   足す("「近く」で終わったタブを開き直すと、部品が遅れても「近く」のまま始まる", "富岡", async (page) => {
     await 答え待ち(page); await 近くへ(page); await 番号が出る(page);
