@@ -2,7 +2,7 @@
 //
 // 字に印だけを付けて返し、画面の中に印の付いた要素ができないかを見る。外の資料は、すべてここで返す。
 import { NEXT_BASE, must } from "./lib.mjs";
-import { 甲, 外を返す, put } from "./read-wide.mjs";
+import { placeA, replyOutside, put } from "./read-wide.mjs";
 
 export const CASES = [];
 const MARKED = 'しるし<i data-mark="1">の</i>町"data-mark="2';
@@ -10,7 +10,7 @@ const readable = "しるし";
 
 // 画面を開く前に、esc.js だけを止める。止めたことを、あとで確かめる。
 const withoutEsc = async (page) => {
-  await 外を返す(page);
+  await replyOutside(page);
   page.stopped = 0;
   await page.route("**/esc.js", (r) => { page.stopped++; return r.abort(); });
 };
@@ -20,12 +20,12 @@ const countMarks = (page) => page.evaluate(() => document.querySelectorAll("[dat
 
 CASES.push({
   name: "字を無害にする部品が届かなくても、住所検索の候補の字は、タグにならずに読める",
-  path: `/?ll=${甲.lat},${甲.lon}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
+  path: `/?ll=${placeA.lat},${placeA.lon}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
   async setup(page) {
     await withoutEsc(page);
     await page.route("**/address-search/AddressSearch**", (r) => r.fulfill({
       status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify([{ geometry: { type: "Point", coordinates: [甲.lon, 甲.lat] },
+      body: JSON.stringify([{ geometry: { type: "Point", coordinates: [placeA.lon, placeA.lat] },
         properties: { title: MARKED, dataSource: "1", addressCode: "13108" } }]),
     }));
   },
@@ -44,7 +44,7 @@ CASES.push({
 
 CASES.push({
   name: "字を無害にする部品が届かなくても、深掘りの災害の碑の字は、タグにならずに読める",
-  path: `/deep?ll=${甲.lat},${甲.lon}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
+  path: `/deep?ll=${placeA.lat},${placeA.lon}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
   async setup(page) {
     await withoutEsc(page);
     await page.route("**/data/monument/all.json", async (r) => {
@@ -68,7 +68,7 @@ CASES.push({
 //   コードは国土地理院のタイルの字だが、手元の表（landform.json）に在るものだけが画面へ進む。表にも同じ字を足して、画面まで通す。
 CASES.push({
   name: "字を無害にする部品が届かなくても、深掘りの「読んだ資料」の区分コードは、タグにならずに読める",
-  path: `/deep?ll=${甲.lat},${甲.lon}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
+  path: `/deep?ll=${placeA.lat},${placeA.lon}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
   async setup(page) {
     await withoutEsc(page);
     await page.route("**/data/landform.json", async (r) => {
@@ -96,7 +96,7 @@ CASES.push({
 CASES.push({
   name: "字を無害にする部品が届かなくても、保存した場所の一覧と右の読み物が出て、名前はタグにならずに読める",
   path: "/saved", origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
-  async setup(page) { await withoutEsc(page); await put(page, [{ ...甲, name: MARKED }]); },
+  async setup(page) { await withoutEsc(page); await put(page, [{ ...placeA, name: MARKED }]); },
   async check(page) {
     await checkStopped(page);
     const row = page.locator("#listItems .list__name").first();

@@ -35,7 +35,7 @@ test("区分の数、足元、出せる数をどう替えても、足元が先�
     assert.equal(show.length + rest, type);
     assert.equal(new Set(show).size, show.length);
     assert.equal(JSON.stringify(original), before, "渡した並びを変えた");
-    const 量 = show.slice(underfoot < 0 ? 0 : 1).map((name) => original.find(([k]) => k === name)[1]);
-    assert.deepEqual(量, [...量].sort((a, b) => b - a));
+    const quantity = show.slice(underfoot < 0 ? 0 : 1).map((name) => original.find(([k]) => k === name)[1]);
+    assert.deepEqual(quantity, [...quantity].sort((a, b) => b - a));
   }
 });

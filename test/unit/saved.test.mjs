@@ -5,29 +5,29 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
 const S = loadScript(["domain/point.js", "domain/displacement.js", "saved.js"], { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
-const 浦安 = { lon: 139.9, lat: 35.65, name: "浦安", at: 1 }, TOYOSU = { lon: 139.79, lat: 35.65, name: "豊洲", at: 2 }, 春日部 = { lon: 139.75, lat: 35.98, name: "春日部", at: 3 };
+const URAYASU = { lon: 139.9, lat: 35.65, name: "浦安", at: 1 }, TOYOSU = { lon: 139.79, lat: 35.65, name: "豊洲", at: 2 }, KASUKABE = { lon: 139.75, lat: 35.98, name: "春日部", at: 3 };
 const unreadableRows = { name: "座標の無い行" };
 
 // 端末に 1 つの控え。タブは、これを分け合う
-const storage = (text) => ({ text, 書いた: 0, getItem() { return this.text; }, setItem(_, v) { this.text = v; this.書いた++; } });
+const storage = (text) => ({ text, written: 0, getItem() { return this.text; }, setItem(_, v) { this.text = v; this.written++; } });
 const content = (s) => JSON.parse(s.text), nameFor = (s) => content(s).map((r) => r.name);
-const add = (s, r) => S.update(s, (l) => S.add(l, r)), 外す = (s, r) => S.update(s, (l) => S.remove(l, r));
+const add = (s, r) => S.update(s, (l) => S.add(l, r)), detach = (s, r) => S.update(s, (l) => S.remove(l, r));
 
 test("壊れた控えは、どの壊れ方でも書き換えず、読めないと返す", () => {
-  for (const text of ['[{"lon":139', '{"a":1}', "null", ""]) for (const change of [add, 外す]) {
+  for (const text of ['[{"lon":139', '{"a":1}', "null", ""]) for (const change of [add, detach]) {
     const s = storage(text), r = change(s, TOYOSU);
-    assert.deepEqual([r.ok, r.list, s.text, s.書いた], [false, null, text, 0], `控えが ${JSON.stringify(text)} のとき`);
+    assert.deepEqual([r.ok, r.list, s.text, s.written], [false, null, text, 0], `控えが ${JSON.stringify(text)} のとき`);
   }
 });
 
 test("ほかのタブで足した場所は消えず、外した場所は戻らない", () => {
-  const s = storage(JSON.stringify([浦安]));
+  const s = storage(JSON.stringify([URAYASU]));
   S.load(s);                       // 片方のタブが、古い一覧を手に持つ
-  add(s, 春日部);                 // もう片方が足す
+  add(s, KASUKABE);                 // もう片方が足す
   add(s, TOYOSU);
   assert.deepEqual(nameFor(s), ["豊洲", "春日部", "浦安"]);
-  外す(s, 浦安);
-  add(s, 浦安); 外す(s, 春日部);
+  detach(s, URAYASU);
+  add(s, URAYASU); detach(s, KASUKABE);
   assert.deepEqual(nameFor(s), ["浦安", "豊洲"]);
 });
 
@@ -39,7 +39,7 @@ test("同じ場所を 2 つのタブで保存しても 2 件にならず、先�
 });
 
 test("一部の行だけ読めない控えに受け取っても、読めない行が残る", () => {
-  for (const before of [[unreadableRows], [浦安, unreadableRows]]) {
+  for (const before of [[unreadableRows], [URAYASU, unreadableRows]]) {
     const s = storage(JSON.stringify(before));
     let r; assert.ok(S.update(s, (l) => (r = S.merge(l, [TOYOSU])).list).ok);
     assert.equal(r.added, 1);
@@ -49,18 +49,18 @@ test("一部の行だけ読めない控えに受け取っても、読めない�
 
 test("読める行が 1 つも無い控えは、「無い」ではなく「読めない」と返し、足すことはできる", () => {
   const s = storage(JSON.stringify([TOYOSU, unreadableRows]));
-  外す(s, TOYOSU);
+  detach(s, TOYOSU);
   const r = S.load(s);
   assert.deepEqual([r.ok, r.canWrite, r.list.length], [false, true, 0]);
-  assert.ok(add(s, 春日部).ok);
-  assert.deepEqual(content(s), [春日部, unreadableRows]);
+  assert.ok(add(s, KASUKABE).ok);
+  assert.deepEqual(content(s), [KASUKABE, unreadableRows]);
 });
 
 test("外してから元に戻すと、控えの字が 1 字も変わらない", () => {
-  const before = JSON.stringify([春日部, { ...TOYOSU, value: "埋立地", meiji: "海", gloss: "説明" }, 浦安, unreadableRows]);
+  const before = JSON.stringify([KASUKABE, { ...TOYOSU, value: "埋立地", meiji: "海", gloss: "説明" }, URAYASU, unreadableRows]);
   for (const i of [0, 1, 2]) {
     const s = storage(before), rec = content(s)[i], next = i < 2 ? content(s)[i + 1] : null;
-    外す(s, rec);
+    detach(s, rec);
     assert.equal(content(s).length, 3);
     S.update(s, (l) => S.putBack(l, rec, next));
     assert.equal(s.text, before);
@@ -68,7 +68,7 @@ test("外してから元に戻すと、控えの字が 1 字も変わらない",
 });
 
 test("外す口は、戻すのに要る控えも返す。戻すと、どの場所でも元の並びになる", () => {
-  const list = [春日部, TOYOSU, 浦安];
+  const list = [KASUKABE, TOYOSU, URAYASU];
   for (const [i, rec] of list.entries()) {
     const taken = S.takeOut(list, rec);
     assert.deepEqual([...taken.list], list.filter((r) => r !== rec));
@@ -78,7 +78,7 @@ test("外す口は、戻すのに要る控えも返す。戻すと、どの場�
 });
 
 test("もう無い場所を外しても、一覧は変わらず、戻すものも無い", () => {
-  const list = [春日部, 浦安], taken = S.takeOut(list, TOYOSU);
+  const list = [KASUKABE, URAYASU], taken = S.takeOut(list, TOYOSU);
   assert.equal(taken.list, list);
   assert.equal(taken.undo, null);
 });
@@ -116,8 +116,8 @@ test("おかしい行が混ざった控えでも、止まらず、正しい行�
   for (const row of oddRows) {
     const s = storage(JSON.stringify([row, TOYOSU])), label = JSON.stringify(row);
     assert.equal(S.findAt(S.load(s).list, TOYOSU).name, "豊洲", label);
-    assert.equal(add(s, 浦安).ok, true, label);
-    assert.equal(外す(s, TOYOSU).ok, true, label);
+    assert.equal(add(s, URAYASU).ok, true, label);
+    assert.equal(detach(s, TOYOSU).ok, true, label);
     assert.deepEqual(content(s).map((r) => r?.name).filter(Boolean), ["浦安"], label);
     assert.equal(content(s).length, 2, `${label}: おかしい行を消した`);
   }

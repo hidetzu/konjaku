@@ -60,9 +60,9 @@ head("人の判断を飛ばさない");
   // ---- 2. 秘密を書いたファイルが、追跡されていないこと ----
   // ⚠ .gitignore を読んで確かめない。**git が実際にどう扱っているか**で見る
   {
-    const 入った = [".envrc", ".env"].filter((f) => tracked.includes(f));
-    入った.length
-      ? bad(`秘密を書くファイルが git に入っている: ${入った.join("、")}（履歴に残る）`)
+    const entered = [".envrc", ".env"].filter((f) => tracked.includes(f));
+    entered.length
+      ? bad(`秘密を書くファイルが git に入っている: ${entered.join("、")}（履歴に残る）`)
       : ok(".envrc と .env は git に入っていない");
   }
 }
@@ -142,14 +142,14 @@ head("人の判断を飛ばさない");
 head("手元の作業の記録が、git に入らない");
 {
   const { execFileSync } = await import("node:child_process");
-  const place = `.claude/${TELEMETRY_DIR_NAME}/`, 悪い = [];
+  const place = `.claude/${TELEMETRY_DIR_NAME}/`, offenders = [];
   try {
     const t = execFileSync("git", ["ls-files", place], { encoding: "utf8", cwd: ROOT }).trim();
-    if (t) 悪い.push(`git に入っている: ${t.split("\n").join("、")}`);
-  } catch { 悪い.push("git ls-files が使えない（追跡されていないことを確かめていない）"); }
+    if (t) offenders.push(`git に入っている: ${t.split("\n").join("、")}`);
+  } catch { offenders.push("git ls-files が使えない（追跡されていないことを確かめていない）"); }
   const ig = await readFile(join(ROOT, ".gitignore"), "utf8").catch(() => "");
-  if (!ig.split("\n").map((l) => l.trim()).includes(place)) 悪い.push(`.gitignore が ${place} を外していない`);
-  悪い.length ? bad(`手元の作業の記録が、git に入りうる: ${悪い.join(" / ")}`)
+  if (!ig.split("\n").map((l) => l.trim()).includes(place)) offenders.push(`.gitignore が ${place} を外していない`);
+  offenders.length ? bad(`手元の作業の記録が、git に入りうる: ${offenders.join(" / ")}`)
     : ok(`手元の作業の記録は、git に入らない（${place} を追跡していない・.gitignore が外している）`);
 }
 
@@ -165,26 +165,26 @@ head("手元の作業の記録が、git に入らない");
 {
   const { execFileSync } = await import("node:child_process");
   // ⚠ **追跡しているものだけを見る**（⚠ 手元の未追跡は、⚠ ここでは対象外）。
-  const 追跡 = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })
+  const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })
     .split("\n").filter(Boolean);
-  追跡.length === 0 && bad("git ls-files が空（⚠ この検査が何も見ていない）");
+  tracked.length === 0 && bad("git ls-files が空（⚠ この検査が何も見ていない）");
 
   // ⚠ **使い捨ての印。**⚠ **足すときは、⚠ 何を捕まえたいのかを書く。**
-  const 使い捨て = [
+  const disposable = [
     [/(^|\/)tmp[-.]/, "tmp- で始まる（作業中の使い捨て）"],
     [/(^|\/)scratch[-.\/]/, "scratch（作業場）"],
     [/\.(log|bak|orig|rej|swp)$/, "編集や実行の残りかす"],
     [/(^|\/)(untitled|hoge|foo|test123)\b/i, "名前を付けずに置いたもの"],
   ];
-  const 混ざり = [];
-  for (const f of 追跡)
-    for (const [re, why] of 使い捨て)
-      if (re.test(f)) { 混ざり.push(`${f}（${why}）`); break; }
+  const mixture = [];
+  for (const f of tracked)
+    for (const [re, why] of disposable)
+      if (re.test(f)) { mixture.push(`${f}（${why}）`); break; }
 
-  混ざり.length
-    ? bad(`repo に使い捨てが混ざっている: ${混ざり.join(" ／ ")}`
+  mixture.length
+    ? bad(`repo に使い捨てが混ざっている: ${mixture.join(" ／ ")}`
         + "（⚠ **`git add -A` が巻き込む。**⚠ **公開リポジトリなので、⚠ 誰でも読める**）")
-    : ok(`repo に使い捨ては混ざっていない（⚠ 追跡している ${追跡.length} 本を見た）`);
+    : ok(`repo に使い捨ては混ざっていない（⚠ 追跡している ${tracked.length} 本を見た）`);
 
   // ⚠ **symlink を追跡していないか**（2026-09-01。⚠ 実際に踏んだ）。
   //   ⚠ **worktree で親から `node_modules` を借りるために張った symlink を、
@@ -208,32 +208,32 @@ head("手元の作業の記録が、git に入らない");
   //   ⚠ **こちらは「どこで作業しているか」。**⚠ **中身が守られていても、⚠ 道筋は読める。**
   {
     const { readFileSync: rfG } = await import("node:fs");
-    const 悪 = /\/(home|Users)\/[A-Za-z0-9_.-]+\//;
-    const 漏れ = [], failedCount = [];
-    for (const f of 追跡) {
-      const 実 = join(ROOT, f);
-      if (!existsSync(実)) continue;
+    const bannedText = /\/(home|Users)\/[A-Za-z0-9_.-]+\//;
+    const omissions = [], failedCount = [];
+    for (const f of tracked) {
+      const realFile = join(ROOT, f);
+      if (!existsSync(realFile)) continue;
       // ⚠ **読めなかったことを、⚠ 黙って飲まない**（2026-09-01。⚠ 実際に踏んだ）。
       //   ⚠ **`readFileSync` を取り込んでおらず、⚠ `catch` が全部飲んで、
       //     ⚠ 405 本を「見た」と言いながら 1 本も読んでいなかった。**
       //   ⚠ **読めないものが在ったら、⚠ そう言う**（⚠ 掟 §1: 取れなかった ≠ 無い）。
       let t = null;
-      try { t = rfG(実, "utf8"); } catch { failedCount.push(f); continue; }
+      try { t = rfG(realFile, "utf8"); } catch { failedCount.push(f); continue; }
       if (t.length > 2_000_000) continue;
-      const m = 悪.exec(t);
+      const m = bannedText.exec(t);
       if (!m) continue;
       // ⚠ **「こう書くな」と言っている行は除く**（⚠ 検査が自分の説明を拾う。`CLAUDE.md` §5）
-      const 周り = t.slice(Math.max(0, m.index - 90), m.index + 60).replace(/\n/g, " ");
-      if (/書かない|落とす|replace|正規表現|例|禁じ/.test(周り)) continue;
-      漏れ.push(f);
+      const surroundings = t.slice(Math.max(0, m.index - 90), m.index + 60).replace(/\n/g, " ");
+      if (/書かない|落とす|replace|正規表現|例|禁じ/.test(surroundings)) continue;
+      omissions.push(f);
     }
-    failedCount.length > 追跡.length / 2 &&
-      bad(`追跡しているものの ${failedCount.length} / ${追跡.length} 本を読めていない`
+    failedCount.length > tracked.length / 2 &&
+      bad(`追跡しているものの ${failedCount.length} / ${tracked.length} 本を読めていない`
         + "（⚠ **この検査が何も見ていない**）");
-    漏れ.length
-      ? bad(`追跡しているものに、手元の絶対パスが入っている: ${漏れ.join(" ／ ")}`
+    omissions.length
+      ? bad(`追跡しているものに、手元の絶対パスが入っている: ${omissions.join(" ／ ")}`
           + "（⚠ **公開リポジトリ。**⚠ **どこで作業しているかが読める**。`.claude/rules/git.md`）")
-      : ok(`追跡しているものに、手元の絶対パスは入っていない（⚠ ${追跡.length} 本を見た）`);
+      : ok(`追跡しているものに、手元の絶対パスは入っていない（⚠ ${tracked.length} 本を見た）`);
   }
 }
 
@@ -251,31 +251,31 @@ head("手元の作業の記録が、git に入らない");
   //   ⚠ **走らせているところだけを見る。**⚠ **案内文の中の字を拾わない**
   //     （⚠ 実際に踏んだ: `bad()` の中の「`npx wrangler d1 create konjaku` で作った id を入れる」を
   //      ⚠ 呼び出しだと読んだ）。
-  const 走らせる = "(?:execFileSync|execSync|spawnSync|spawn)\\(\\s*";
-  const 道具 = [
-    [new RegExp(`${走らせる}["'\`](?:gh|/[\\w/]*/gh)["'\`]`), "gh（PR の作成・merge）"],
-    [new RegExp(`${走らせる}["'\`][^"'\`]*(?:wrangler|npx)["'\`]`), "wrangler（配信）"],
+  const execute = "(?:execFileSync|execSync|spawnSync|spawn)\\(\\s*";
+  const tools = [
+    [new RegExp(`${execute}["'\`](?:gh|/[\\w/]*/gh)["'\`]`), "gh（PR の作成・merge）"],
+    [new RegExp(`${execute}["'\`][^"'\`]*(?:wrangler|npx)["'\`]`), "wrangler（配信）"],
     // ⚠ **git は読むのに使う**（`ls-files` ほか）。⚠ **push だけを見る。**
-    [new RegExp(`${走らせる}["'\`]git["'\`]\\s*,\\s*\\[[^\\]]*["'\`]push["'\`]`), "git push"],
+    [new RegExp(`${execute}["'\`]git["'\`]\\s*,\\s*\\[[^\\]]*["'\`]push["'\`]`), "git push"],
   ];
 
-  const 検査 = [];
-  for (const f of walkFiles(join(ROOT, "test"))) if (f.endsWith(".mjs")) 検査.push(f);
+  const checkFiles = [];
+  for (const f of walkFiles(join(ROOT, "test"))) if (f.endsWith(".mjs")) checkFiles.push(f);
   // ⚠ **1 本も見ていないなら、⚠ この検査は何も見ていない**
-  if (検査.length < 5) bad(`検査のファイルを ${検査.length} 本しか見つけられない（⚠ この検査が何も見ていない）`);
+  if (checkFiles.length < 5) bad(`検査のファイルを ${checkFiles.length} 本しか見つけられない（⚠ この検査が何も見ていない）`);
   else {
-    const 漏れ = [];
-    for (const f of 検査) {
+    const omissions = [];
+    for (const f of checkFiles) {
       // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。
       //   ⚠ **落とさないと、⚠ この規則を説明したコメントを、⚠ 検査自身が拾う。**
-      const 素 = (await readFile(f, "utf8")).replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
+      const stripped = (await readFile(f, "utf8")).replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
       const name = f.slice(ROOT.length).replace(/^\/+/, "");
-      for (const [shape, なに] of 道具) if (shape.test(素)) 漏れ.push(`${name} が ${なに} を呼んでいる`);
+      for (const [shape, whatKind] of tools) if (shape.test(stripped)) omissions.push(`${name} が ${whatKind} を呼んでいる`);
     }
-    漏れ.length
-      ? bad(`検査が、⚠ 外の状態を動かしている: ${漏れ.join(" ／ ")}`
+    omissions.length
+      ? bad(`検査が、⚠ 外の状態を動かしている: ${omissions.join(" ／ ")}`
           + "（⚠ **演習が世界を変えてはいけない**。`.claude/rules/testing.md`）")
-      : ok(`検査は、⚠ 外の状態を動かす口を走らせていない（⚠ ${検査.length} 本を見た。`
+      : ok(`検査は、⚠ 外の状態を動かす口を走らせていない（⚠ ${checkFiles.length} 本を見た。`
           + "⚠ 読むのは自由。⚠ 走らせるのが駄目）");
   }
 }

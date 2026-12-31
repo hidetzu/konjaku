@@ -4,13 +4,13 @@
 // 戻る道があると、下地が壊れていても画面は出る。だから「ベクトルで描けたこと」を、画素で直接見る。
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
-import { 成り立ちへ, 写真へ, 写真をやめる } from "./next.mjs";
-import { map, 返す, tile, textOnly, 注記, 建物, addCopyOf } from "./basemap-fake.mjs";
+import { toFormation, toPhoto, leavePhoto } from "./next.mjs";
+import { map, respondWith, tile, textOnly, annotation, building, addCopyOf } from "./basemap-fake.mjs";
 import { placeAt, tilePosition } from "../map-math.mjs";
 
 const SP = { width: 375, height: 667 }, isWide = { width: 1280, height: 800 };
 const PATH = "/?ll=35.6553,139.7967";
-const 右端のタイル = Math.floor(tilePosition(139.7967, 35.6553, 16)[0] + (isWide.width - 400) / 2 / 256);   // 400 は左の板
+const rightmostTile = Math.floor(tilePosition(139.7967, 35.6553, 16)[0] + (isWide.width - 400) / 2 / 256);   // 400 は左の板
 const vector = "**/optimal_bvmap-v1.pmtiles", raster = "**/xyz/pale/**";
 
 const waitFor = (page, fn, name) => page.waitForFunction(fn, null, { timeout: 15000 })
@@ -22,13 +22,13 @@ const rendered = async (page) => {
   }, "ベクトルで描けた状態");
   await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));   // 字は次のコマで置く
 };
-const 画像に戻った = (page) => waitFor(page, () => {
+const backToRaster = (page) => waitFor(page, () => {
   const i = [...document.querySelectorAll('[data-layer="base"] img')];
   return i.length > 0 && i.every((e) => e.complete && e.naturalWidth) && !document.querySelector("[data-tile]");
 }, "画像の地図に戻った状態");
 // 2 枚の絵の、違う画素の数・外枠・色（前 → 後）
-const differences = (page, before, after) => page.evaluate(async (二枚) => {
-  const [a, b] = await Promise.all(二枚.map(async (s) => {
+const differences = (page, before, after) => page.evaluate(async (twoTiles) => {
+  const [a, b] = await Promise.all(twoTiles.map(async (s) => {
     const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
     const g = new OffscreenCanvas(i.width, i.height).getContext("2d"); g.drawImage(i, 0, 0);
     return g.getImageData(0, 0, i.width, i.height);
@@ -42,16 +42,16 @@ const differences = (page, before, after) => page.evaluate(async (二枚) => {
   const [x, y] = ["x", "y"].map((k) => pointList.map((t) => t[k]));
   return `${a.width}×${a.height} のうち ${pointList.length} 画素、x ${Math.min(...x)}〜${Math.max(...x)}・y ${Math.min(...y)}〜${Math.max(...y)}、色 ${[...new Set(pointList.map((t) => t.color))].slice(0, 4).join(" ／ ")}`;
 }, [before, after].map((b) => b.toString("base64")));
-const 塞ぐ = (page) => page.route(raster, (r) => r.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
+const block = (page) => page.route(raster, (r) => r.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
 // タイルの真ん中から外れた 1 画素の色と、theme.css の色
 const colorOf = (page) => page.evaluate(() => {
   const readValue = (n) => { const e = document.body.appendChild(document.createElement("i")); e.style.color = `var(--map-${n})`;
     const c = getComputedStyle(e).color; e.remove(); return c; };
   const pixels = [...document.querySelectorAll("[data-tile]")].map((c) =>
     `rgb(${[...copyOf(c).getImageData(40, 40, 1, 1).data].slice(0, 3).join(", ")})`);
-  return { pixels: [...new Set(pixels)], water: readValue("water"), 緑: readValue("park") };
+  return { pixels: [...new Set(pixels)], water: readValue("water"), green: readValue("park") };
 });
-const lookUp = async (page, dx, 離す前に = async () => {}) => {
+const lookUp = async (page, dx, beforeRelease = async () => {}) => {
   const p = await page.evaluate((dx) => {
     const m = document.getElementById("map");
     for (let y = 120; y < innerHeight - 90; y += 12) for (let x = 12; x < innerWidth - 12; x += 12)
@@ -60,57 +60,57 @@ const lookUp = async (page, dx, 離す前に = async () => {}) => {
   }, dx);
   must(p, "引ける点が見つからない（この検査は何も見ていない）");
   await page.mouse.move(p.x, p.y); await page.mouse.down();
-  await page.mouse.move(p.x + dx, p.y, { steps: 6 }); await 離す前に(); await page.mouse.up();
+  await page.mouse.move(p.x + dx, p.y, { steps: 6 }); await beforeRelease(); await page.mouse.up();
 };
 // 成り立ちの塗り。どのタイルも、縦の帯に分けて塗る。null の帯は塗らない。帯は、タイルの x で替えられる
-const 帯で塗る = (page, 帯の) => page.route(/experimental_landformclassification1/, (r) => {
-  const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), band = 帯の(x, z);
+const paintByBand = (page, ofBand) => page.route(/experimental_landformclassification1/, (r) => {
+  const [z, x, y] = r.request().url().match(/(\d+)\/(\d+)\/(\d+)\.geojson/).slice(1).map(Number), band = ofBand(x, z);
   const features = band.flatMap((code, i) => {
-    const [西, 北] = placeAt(x + i / band.length, y, z), [東, 南] = placeAt(x + (i + 1) / band.length, y + 1, z);
-    return code ? [{ type: "Feature", properties: { code }, geometry: { type: "Polygon", coordinates: [[[西, 北], [東, 北], [東, 南], [西, 南], [西, 北]]] } }] : [];
+    const [west, north] = placeAt(x + i / band.length, y, z), [east, south] = placeAt(x + (i + 1) / band.length, y + 1, z);
+    return code ? [{ type: "Feature", properties: { code }, geometry: { type: "Polygon", coordinates: [[[west, north], [east, north], [east, south], [west, south], [west, north]]] } }] : [];
   });
   return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ type: "FeatureCollection", features }) });
 });
 
-const 八つ = ["10101", "10701", "10501", "10202", "10301", "10401", "10601", "10801"];   // 広い幅の凡例は 6 つまで。それより多く
+const eight = ["10101", "10701", "10501", "10202", "10301", "10401", "10601", "10801"];   // 広い幅の凡例は 6 つまで。それより多く
 
 // 見るのは自前の描き方。basemap.js の「使う」を画像へ戻しているあいだも、同じ物を見る
-const 描き方を選ぶ = (page, name) => page.route("**/basemap.js", async (r) => {
+const chooseRenderer = (page, name) => page.route("**/basemap.js", async (r) => {
   const original = await (await r.fetch()).text(), after = original.replace(/const basemapKind = "[^"]*";/, `const basemapKind = "${name}";`);
   must(original.includes("const basemapKind = "), "basemap.js に、描き方を決める行が無い");
   await r.fulfill({ contentType: "text/javascript", body: after });
 });
 const addCase = (name, setup, check, active = "selfHosted", viewport = SP) => ({ name, path: PATH, origin: NEXT_BASE, viewport,
-  async setup(page) { await addCopyOf(page); await 塞ぐ(page); await 描き方を選ぶ(page, active); await setup(page); }, check });
+  async setup(page) { await addCopyOf(page); await block(page); await chooseRenderer(page, active); await setup(page); }, check });
 const credit = (page) => page.evaluate(() => ["attribText", "attribWhat"].map((id) => document.getElementById(id).textContent));
-const 出典は = async (page, label, sentence) => {
+const creditIs = async (page, label, sentence) => {
   const r = await credit(page);
   must(r[0] === label && r[1] === sentence, `出典が違う: ${JSON.stringify(r)}`);
 };
-const ベクトルの = ["出典 国土地理院（加工）", "国土地理院最適化ベクトルタイルを加工して作成"];
-const 画像の = ["出典 国土地理院", "国土地理院の淡色地図"], 写真の = ["名前は、いまのもの　出典 国土地理院（加工）", "国土地理院最適化ベクトルタイルを加工して作成。国土地理院の空中写真"];
-const 写真を出す = async (page) => {
+const ofVector = ["出典 国土地理院（加工）", "国土地理院最適化ベクトルタイルを加工して作成"];
+const ofRaster = ["出典 国土地理院", "国土地理院の淡色地図"], ofPhoto = ["名前は、いまのもの　出典 国土地理院（加工）", "国土地理院最適化ベクトルタイルを加工して作成。国土地理院の空中写真"];
+const showPhoto = async (page) => {
   await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });
-  await 写真へ(page);
+  await toPhoto(page);
   await page.locator(".era").first().click();
 };
 
 export const CASES = [
   // 口だけを知っていれば、描き方を替えられる。中身の無い偽の描き方を差して、画面が動くかを見る
   addCase("下地: 別の描き方を差しても、画面が動く", (page) => page.route("**/basemap-vector.js", (r) => r.fulfill({
-    contentType: "text/javascript", body: `globalThis.呼ばれた = [];
+    contentType: "text/javascript", body: `globalThis.called = [];
       globalThis.KonjakuBasemapVector = { create: ({ changed }) => ({
         surface: Object.assign(document.createElement("b"), { id: "偽の面" }), text: Object.assign(document.createElement("b"), { id: "偽の字" }), credit: { sentence: "", isProcessed: false },
-        render: (r) => 呼ばれた.push(["描く", r]), colorScheme: (v) => 呼ばれた.push(["色み", v]),
-        getStatus: () => "ok", dispose: () => 呼ばれた.push(["片づける"]) }) };` })),
+        render: (r) => called.push(["描く", r]), colorScheme: (v) => called.push(["色み", v]),
+        getStatus: () => "ok", dispose: () => called.push(["片づける"]) }) };` })),
   async (page) => {
     await waitFor(page, () => (document.getElementById("gloss")?.textContent ?? "").trim().length > 2, "答えが出た状態");
-    const 最後 = (name) => page.evaluate((n) => globalThis.呼ばれた.filter((c) => c[0] === n).at(-1)?.[1], name);
-    const before = await 最後("描く");
+    const finalOne = (name) => page.evaluate((n) => globalThis.called.filter((c) => c[0] === n).at(-1)?.[1], name);
+    const before = await finalOne("描く");
     const area = await page.evaluate(() => [document.getElementById("map").clientWidth, document.getElementById("map").clientHeight]);
     must(before?.z === 16 && before.w === area[0] && before.h === area[1], `渡した範囲が違う: ${JSON.stringify(before)} ／ 地図 ${area}`);
     await lookUp(page, -60);
-    const after = await 最後("描く");
+    const after = await finalOne("描く");
     must(Math.abs(after.left - before.left - 60) <= 1, `60px 引いて、${after.left - before.left}px しか渡っていない`);
     const order = await page.evaluate(() => {
       const m = [...document.getElementById("map").children], spot = (id) => m.findIndex((e) => e.querySelector(`#${id}`));
@@ -119,36 +119,36 @@ export const CASES = [
     must(order[0] >= 0 && order[0] < order[1] && order[1] < order[2], `下から 面・塗り・字 の順になっていない: ${order}`);
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await page.waitForTimeout(100);
-    must(await 最後("色み") === "dark", "暗い画面に替えたのに、描き方へ伝わっていない");
+    must(await finalOne("色み") === "dark", "暗い画面に替えたのに、描き方へ伝わっていない");
     must(await page.locator('[data-layer="base"] img').count() === 0, "読めているのに、画像の地図も出ている");
     return "範囲・60px の動き・重ね順・明暗が、口だけで渡る";
   }),
 
-  addCase("下地: ベクトルで描け、画像の地図は読まない", (page) => page.route(vector, (r) => 返す(r, map())),
+  addCase("下地: ベクトルで描け、画像の地図は読まない", (page) => page.route(vector, (r) => respondWith(r, map())),
   async (page, reqs) => {
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
     await rendered(page);
-    const 明 = await colorOf(page);
-    must(明.pixels.length === 1 && 明.pixels[0] === 明.water, `水の色で塗れていない: ${JSON.stringify(明)}`);
+    const light = await colorOf(page);
+    must(light.pixels.length === 1 && light.pixels[0] === light.water, `水の色で塗れていない: ${JSON.stringify(light)}`);
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await page.waitForTimeout(200);
-    const 暗 = await colorOf(page);
-    must(暗.water !== 明.water && 暗.pixels[0] === 暗.water, `暗い画面の色に塗り直していない: ${JSON.stringify(暗)}`);
+    const dark = await colorOf(page);
+    must(dark.water !== light.water && dark.pixels[0] === dark.water, `暗い画面の色に塗り直していない: ${JSON.stringify(dark)}`);
     must(!reqs.some((u) => u.includes("/xyz/pale/")), "画像の地図も読みに行っている");
-    await 出典は(page, ...ベクトルの);
-    return `水 ${明.water} → 暗い画面で ${暗.water}`;
+    await creditIs(page, ...ofVector);
+    return `水 ${light.water} → 暗い画面で ${dark.water}`;
   }),
 
   // 目次から順に 3 回読む。1 回ずつは待てる長さなら、合わせて 4 秒を超えても待つ
   addCase("下地: 電波が弱くて合わせて 4 秒を超えても、進んでいるうちは画像に替えない", (page) => page.route(vector, async (r) => {
     await new Promise((ok) => setTimeout(ok, 2500));
-    await 返す(r, map()).catch(() => {});
+    await respondWith(r, map()).catch(() => {});
   }), async (page) => {
     const begin = Date.now();
-    await page.evaluate(() => { new MutationObserver(() => { if (document.querySelector('[data-layer="base"] img')) globalThis.画像が出た = true; })
+    await page.evaluate(() => { new MutationObserver(() => { if (document.querySelector('[data-layer="base"] img')) globalThis.rasterShown = true; })
       .observe(document.querySelector('[data-layer="base"]'), { childList: true, subtree: true }); });
     await rendered(page);
-    must(!await page.evaluate(() => globalThis.画像が出た), "待つあいだに、画像の地図へ替えた");
+    must(!await page.evaluate(() => globalThis.rasterShown), "待つあいだに、画像の地図へ替えた");
     return `ベクトルのまま（見始めてから ${((Date.now() - begin) / 1000).toFixed(1)} 秒）`;
   }),
 
@@ -157,7 +157,7 @@ export const CASES = [
     ["OffscreenCanvas が 2d を返さない", () => { OffscreenCanvas.prototype.getContext = () => null; }]].map(([way, breakIt]) =>
     addCase(`下地: 明るさを替えて戻しても、広げたまま替えても、前の絵が残らない（${way}）`, async (page) => {
       if (breakIt) await page.addInitScript(breakIt);
-      await page.route(vector, (r) => 返す(r, map({ content: tile.斜めの川と橋 })));
+      await page.route(vector, (r) => respondWith(r, map({ content: tile.slantedRiverAndBridge })));
     }, async (page) => {
       const cdp = await page.context().newCDPSession(page);
       const read = async (theme) => { await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme); await page.waitForTimeout(200);
@@ -181,7 +181,7 @@ export const CASES = [
     let isHeld = false, isDown = false, held = [];
     return addCase("下地: 画面の外へ出たタイルと、画像へ替えたあとの前の絵は手放し、あとから届いても描かない", (page) => {
       isHeld = isDown = false; held = [];
-      return page.route(vector, (r) => (isDown ? r.abort() : isHeld ? held.push(r) : 返す(r, map())));
+      return page.route(vector, (r) => (isDown ? r.abort() : isHeld ? held.push(r) : respondWith(r, map())));
     }, async (page) => {
       await rendered(page);
       await page.locator('#modes [data-mode="land"]').click();   // 水の絵も出る
@@ -191,14 +191,14 @@ export const CASES = [
       for (let i = 0; i < 3; i++) { await lookUp(page, -200); await keep(); }   // 読み終わる前に、外へ出す
       for (let i = 0; i < 4; i++) { await lookUp(page, 200); await keep(); }
       const before = await left();
-      isHeld = false; for (const r of held) await 返す(r, map()).catch(() => {});
+      isHeld = false; for (const r of held) await respondWith(r, map()).catch(() => {});
       await page.waitForTimeout(800);
       const after = await left();
       must(before.waiting > 0, `読んでいる途中で外へ出たタイルが無い（この検査が何も見ていない）: ${JSON.stringify(before)}`);
       must(!before.kept && !after.kept, `外へ出たタイルの絵を、手放していないか、あとから描いた: ${JSON.stringify([before, after])}`);
       await keep(); isDown = true;
       for (let i = 0; i < 8; i++) await lookUp(page, -200);
-      await 画像に戻った(page);
+      await backToRaster(page);
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
       for (const m of ["map", "land", "map"]) await page.locator(`#modes [data-mode="${m}"]`).click();
       await page.waitForTimeout(500);
@@ -214,7 +214,7 @@ export const CASES = [
     ["「地図」へ替えて戻す", async (page) => { for (const m of ["map", "land"]) await page.locator(`#modes [data-mode="${m}"]`).click(); }],
     ["明るさを替える", (page) => page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"))],
     ["画面の外へ出す", async (page) => { for (let i = 0; i < 6; i++) await lookUp(page, 200); }],
-    ["画像の地図へ替わる", async (page) => { page.isVectorDown = true; for (let i = 0; i < 8; i++) await lookUp(page, -200); await 画像に戻った(page); }],
+    ["画像の地図へ替わる", async (page) => { page.isVectorDown = true; for (let i = 0; i < 8; i++) await lookUp(page, -200); await backToRaster(page); }],
   ].map(([name, act]) => addCase(`下地: 新しいタイルは、水の絵がそろってから一緒に見せる（待つあいだに: ${name}）`, async (page) => {
     await page.addInitScript(() => {
       window.heldTurns = []; window.isHolding = false;
@@ -222,7 +222,7 @@ export const CASES = [
       scheduler.postTask = (run, options) => (window.isHolding && options?.priority === "background" ? (heldTurns.push(run), Promise.resolve()) : post(run, options));
     });
     await page.addInitScript(() => { window.made = []; const make = document.createElement.bind(document); document.createElement = (name, ...rest) => { const e = make(name, ...rest); if (name === "canvas") made.push(e); return e; }; });
-    await page.route(vector, (r) => (page.isVectorDown ? r.abort() : 返す(r, map({ content: tile.斜めの川と橋 }))));
+    await page.route(vector, (r) => (page.isVectorDown ? r.abort() : respondWith(r, map({ content: tile.slantedRiverAndBridge }))));
   }, async (page) => {
     await rendered(page); await page.locator('#modes [data-mode="land"]').click();
     const goTurn = () => page.evaluate(async () => { for (const run of heldTurns.splice(0)) run(); await new Promise((ok) => setTimeout(ok, 100)); });
@@ -253,7 +253,7 @@ export const CASES = [
   })),
 
   // 読めたうえで「この場所のタイルは無い」（遠い海など）。画像へ戻すと、無いことと読めないことが混ざる
-  addCase("下地: データに無い場所は「読めない」にしない", (page) => page.route(vector, (r) => 返す(r, map({ 縮尺: [13] }))),
+  addCase("下地: データに無い場所は「読めない」にしない", (page) => page.route(vector, (r) => respondWith(r, map({ zoom: [13] }))),
   async (page) => {
     await waitFor(page, () => { const t = [...document.querySelectorAll("[data-tile]")];
       return t.length > 0 && t.every((e) => e.dataset.state !== "pending"); }, "読み終えた状態");
@@ -267,16 +267,16 @@ export const CASES = [
     ["断られる", (r) => r.fulfill({ status: 503, body: "" })],
     ["通信が切れる", (r) => r.abort()],
     ["返事が来ない", () => {}],
-    ["知っている層が 1 つも無い", (r) => 返す(r, map({ content: tile.知らない層 }))],
-    ["地図のファイルでない物が返る", (r) => 返す(r, Buffer.alloc(1 << 16, "<p>"))],
-    ["ファイルの版が返らない", (r) => 返す(r, map(), null)],
-    ["ファイルが読むたびに替わる", ((n) => (r) => 返す(r, map(), `"${n++}"`))(0)],
-  ].map(([name, する]) => addCase(`下地: ${name}と、画像の地図に戻る`, (page) => page.route(vector, する),
+    ["知っている層が 1 つも無い", (r) => respondWith(r, map({ content: tile.unknownLayer }))],
+    ["地図のファイルでない物が返る", (r) => respondWith(r, Buffer.alloc(1 << 16, "<p>"))],
+    ["ファイルの版が返らない", (r) => respondWith(r, map(), null)],
+    ["ファイルが読むたびに替わる", ((n) => (r) => respondWith(r, map(), `"${n++}"`))(0)],
+  ].map(([name, perform]) => addCase(`下地: ${name}と、画像の地図に戻る`, (page) => page.route(vector, perform),
   async (page) => {
-    await 画像に戻った(page);
+    await backToRaster(page);
     const n = await page.evaluate(() => document.querySelector('[data-layer="base-text"]').childElementCount);
     must(n === 0, "画像へ戻したのに、前の描き方の字が残っている");
-    await 出典は(page, ...画像の);
+    await creditIs(page, ...ofRaster);
     return "画像の地図が出て、ベクトルの面と字は残らない。出典も「加工」と言わない";
   })),
 
@@ -288,27 +288,27 @@ export const CASES = [
       return page.route("**/vendor/vtread.js", (r) => { stopped++; return r.abort(); });
     }, async (page, reqs) => {
       must(stopped > 0 && await page.evaluate(() => !globalThis.VTRead), "読む部品が届いている（この検査は何も見ていない）");
-      await 画像に戻った(page);
+      await backToRaster(page);
       await page.waitForFunction(() => !document.getElementById("share").hidden, null, { timeout: 20000 });
       must((await page.locator("#gloss").textContent()).trim().length > 2, "答えの字が出ていない");
       must(!reqs.some((u) => u.includes("optimal_bvmap")), "読む部品が無いのに、ベクトルのデータを読みに行っている");
-      await 出典は(page, ...画像の);
+      await creditIs(page, ...ofRaster);
       return "画像の地図と答えが出る";
     }, "selfHosted", viewport);
   }),
 
   // はじめは描けていて、動かした先で読めなくなる
-  ...[["断られる", (r) => r.fulfill({ status: 503, body: "" })], ["返事が来ない", () => {}]].map(([name, する]) => {
-    let 止めた = false, 止めた後 = 0;
+  ...[["断られる", (r) => r.fulfill({ status: 503, body: "" })], ["返事が来ない", () => {}]].map(([name, perform]) => {
+    let stopped = false, afterStop = 0;
     return addCase(`下地: 開いているあいだに${name}ようになると、画像の地図に戻る`, (page) => {
-      止めた = false; 止めた後 = 0;
-      return page.route(vector, (r) => (止めた ? (止めた後++, する(r)) : 返す(r, map())));
+      stopped = false; afterStop = 0;
+      return page.route(vector, (r) => (stopped ? (afterStop++, perform(r)) : respondWith(r, map())));
     }, async (page) => {
       await rendered(page);
-      止めた = true;
+      stopped = true;
       for (let i = 0; i < 4; i++) await lookUp(page, -200);
-      await 画像に戻った(page);
-      must(止めた後 > 0, "動かした先を読んでいない（この検査は何も見ていない）");
+      await backToRaster(page);
+      must(afterStop > 0, "動かした先を読んでいない（この検査は何も見ていない）");
       return "動かした先で読めなくなっても、画面の下地は全部、画像に替わる";
     });
   }),
@@ -319,15 +319,15 @@ export const CASES = [
     let stopped = false;
     return addCase(`成り立ち: 画像の地図では、下地を灰色にしない（${when}）`, (page) => {
       stopped = !midway;
-      return page.route(vector, (r) => (stopped ? r.fulfill({ status: 503, body: "" }) : 返す(r, map())));
+      return page.route(vector, (r) => (stopped ? r.fulfill({ status: 503, body: "" }) : respondWith(r, map())));
     }, async (page) => {
       const readFilter = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-layer="base"]')).filter);
-      await (midway ? rendered : 画像に戻った)(page); await 成り立ちへ(page);
+      await (midway ? rendered : backToRaster)(page); await toFormation(page);
       if (midway) {
         must(await readFilter() === "grayscale(1)", "ベクトルの下地が灰色でない（この検査は何も見ていない）");
         stopped = true;
         for (let i = 0; i < 4; i++) await lookUp(page, -200);
-        await 画像に戻った(page);
+        await backToRaster(page);
       }
       must(await readFilter() === "none", "画像の地図が灰色になり、川と海の青も消えている");
       await page.locator('.tabs__item[data-mode="meiji"]').click();
@@ -340,29 +340,29 @@ export const CASES = [
   // 開いたまま、配信元のファイルが差し替わる。前の目次の場所には、新しいファイルでは別の所の絵が在る
   (() => {
     let version = 0, lead = 0;
-    const 前の = map(), 後の = map({ before: Buffer.concat([tile.緑, Buffer.alloc(tile.水と字.length - tile.緑.length)]) });
+    const beforeItem = map(), afterItem = map({ before: Buffer.concat([tile.green, Buffer.alloc(tile.waterAndText.length - tile.green.length)]) });
     return addCase("下地: 開いているあいだにファイルが差し替わっても、別の所の絵を出さない", (page) => {
       version = lead = 0;
       return page.route(vector, (r) => {
         if (/bytes=0-/.test(r.request().headers().range)) lead++;
-        return 返す(r, version ? 後の : 前の, `"${version}"`);
+        return respondWith(r, version ? afterItem : beforeItem, `"${version}"`);
       });
     }, async (page) => {
       await rendered(page);
-      const before = await page.locator("[data-tile]").evaluateAll((a) => a.map((e) => e.dataset.tile)), 前の頭 = lead;
+      const before = await page.locator("[data-tile]").evaluateAll((a) => a.map((e) => e.dataset.tile)), beforeHead = lead;
       version = 1;
       for (let i = 0; i < 4; i++) await lookUp(page, -200);
       await waitFor(page, () => [...document.querySelectorAll("[data-tile]")].every((e) => e.dataset.state !== "pending"), "読み終えた状態");
       const after = await page.locator("[data-tile]").evaluateAll((a) => a.map((e) => e.dataset.tile));
       must(after.some((k) => !before.includes(k)), "新しいタイルを読んでいない（この検査は何も見ていない）");
       const c = await colorOf(page);
-      must(!c.pixels.includes(c.緑), "前の目次で新しいファイルを読み、別の所の絵を出している");
-      must(c.pixels.join() === c.water && lead > 前の頭, `目次を読み直して描けていない: ${JSON.stringify(c)} ／ 目次 ${前の頭} → ${lead} 回`);
-      return `目次を読み直した（${前の頭} → ${lead} 回）`;
+      must(!c.pixels.includes(c.green), "前の目次で新しいファイルを読み、別の所の絵を出している");
+      must(c.pixels.join() === c.water && lead > beforeHead, `目次を読み直して描けていない: ${JSON.stringify(c)} ／ 目次 ${beforeHead} → ${lead} 回`);
+      return `目次を読み直した（${beforeHead} → ${lead} 回）`;
     });
   })(),
 
-  addCase("下地: 地名の字が、塗りより上に描かれる", (page) => page.route(vector, (r) => 返す(r, map())),
+  addCase("下地: 地名の字が、塗りより上に描かれる", (page) => page.route(vector, (r) => respondWith(r, map())),
   async (page) => {
     await rendered(page);
     const n = await page.evaluate(() => {
@@ -374,19 +374,19 @@ export const CASES = [
   }),
 
   // 何を選び、どこに置くかは test/unit/basemap-vector.test.mjs が見る。ここは、決めた色で描かれることだけ
-  addCase("下地: 建物、記号、国道の番号、橋と通称の名が、決めた色で描かれる", (page) => page.route(vector, (r) => 返す(r, map({ content: Buffer.concat([
-    建物(180, 180, 60),
-    注記([[200, 300, 3232], [260, 300, 3231], [320, 300, 3213], [380, 300, 3218], [200, 360, 2901, "159"], [300, 360, 413, "偽物橋"], [400, 360, 220, "偽物森"]])]) }))),
+  addCase("下地: 建物、記号、国道の番号、橋と通称の名が、決めた色で描かれる", (page) => page.route(vector, (r) => respondWith(r, map({ content: Buffer.concat([
+    building(180, 180, 60),
+    annotation([[200, 300, 3232], [260, 300, 3231], [320, 300, 3213], [380, 300, 3218], [200, 360, 2901, "159"], [300, 360, 413, "偽物橋"], [400, 360, 220, "偽物森"]])]) }))),
   async (page) => {
     await rendered(page);
-    const n = await page.evaluate((見る物) => {
+    const n = await page.evaluate((lookTarget) => {
       const e = document.body.appendChild(document.createElement("i"));
-      const 出 = {}, text = document.querySelector('[data-layer="base-text"] canvas');
-      for (const [name, colorName, x, y] of 見る物) {
+      const output = {}, text = document.querySelector('[data-layer="base-text"] canvas');
+      for (const [name, colorName, x, y] of lookTarget) {
         e.style.color = `var(--map-${colorName})`;
         const colors = getComputedStyle(e).color.match(/\d+/g).map(Number);
         // どのタイルも同じ絵。画面の外のものもあるので、いちばん多い所を取る
-        出[name] = Math.max(...[...document.querySelectorAll("[data-tile]")].map((t) => {
+        output[name] = Math.max(...[...document.querySelectorAll("[data-tile]")].map((t) => {
           const c = colorName === "building" ? t : text, k = c.width / c.clientWidth, a = t.getBoundingClientRect(), b = c.getBoundingClientRect();
           const d = copyOf(c).getImageData((a.x - b.x + x - 12) * k, (a.y - b.y + y - 12) * k, 24 * k, 24 * k).data;
           let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255 && colors.every((v, j) => Math.abs(d[i + j] - v) < 3)) n++;
@@ -394,7 +394,7 @@ export const CASES = [
         }));
       }
       e.remove();
-      return 出;
+      return output;
     }, [["寺", "symbol", 200, 300], ["神社", "symbol", 260, 300], ["学校", "symbol", 320, 300], ["郵便局", "symbol", 380, 300],
       ["番号の地", "number", 200, 360], ["番号の字", "number-ink", 200, 356], ["橋", "bridge", 300, 360], ["通称", "town", 400, 360], ["建物", "building", 210, 210]]);
     must(Object.values(n).every((v) => v > 5), `描かれていない物がある（その色の画素の数）: ${JSON.stringify(n)}`);
@@ -404,7 +404,7 @@ export const CASES = [
   // PATH の場所は、縮尺 16 の世界を 512px に区切ったマスの (310.4, 114.5) px。札は、印の 24px 上
   //   境目の輪は、器の中に黒い丸を置いて見る。印の 90px 左
   ...[["「ここ」の印", ".me", 114.5], ["「ここ」の札", ".me-label", 90.5], ["境目の印", ".edge-mark > b", 114.5, 90]].map(([name, sel, y, left = 0]) =>
-    addCase(`下地: ${name}に、地名の字を重ねない`, (page) => page.route(vector, (r) => 返す(r, map({ content: textOnly(310.4 - left, y) }))),
+    addCase(`下地: ${name}に、地名の字を重ねない`, (page) => page.route(vector, (r) => respondWith(r, map({ content: textOnly(310.4 - left, y) }))),
     async (page) => {
       await rendered(page);
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
@@ -415,44 +415,44 @@ export const CASES = [
       await page.addStyleTag({ content: "#map > .layer:not([data-layer=\"base-text\"]),[data-layer=\"paint\"],#bottom,#bar{visibility:hidden!important}" });
       // 印の中の字は、下の層を消しただけで縁の色が変わる（字のなめらかさの付け方が替わる）。透明にして、地の色だけで比べる
       await page.addStyleTag({ content: `${sel}{color:transparent!important}` });
-      const 測る = () => page.evaluate((s) => {
+      const measure = () => page.evaluate((s) => {
         const b = document.querySelector(s).getBoundingClientRect(), c = document.querySelector('[data-layer="base-text"] canvas');
         const k = c.width / c.clientWidth, d = c.getContext("2d").getImageData(b.x * k, (b.y - c.getBoundingClientRect().y) * k, b.width * k, b.height * k).data;
         let text = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) text++;
         return { text, clip: { x: b.x + b.width / 2 - 6, y: b.y + b.height / 2 - 5, width: 12, height: 10 } };
       }, sel);
-      const 撮る = async (clip, 字を出す) => {
-        await page.evaluate((v) => document.querySelector('[data-layer="base-text"]').style.setProperty("visibility", v, "important"), 字を出す ? "visible" : "hidden");
+      const capture = async (clip, showText) => {
+        await page.evaluate((v) => document.querySelector('[data-layer="base-text"]').style.setProperty("visibility", v, "important"), showText ? "visible" : "hidden");
         return page.screenshot({ clip });
       };
       // 答えが遅れて届くと、板が伸びて印が動く。字を出す・消す・出すと撮り、前後の「出す」が同じ回（何も動いていない回）だけで決める
       for (let i = 0; i < 40; i++) {
-        const { text, clip } = await 測る();
-        const [before, absent, after] = [await 撮る(clip, true), await 撮る(clip, false), await 撮る(clip, true)];
-        if (text <= 50 || !before.equals(after) || JSON.stringify((await 測る()).clip) !== JSON.stringify(clip)) { await page.waitForTimeout(250); continue; }
+        const { text, clip } = await measure();
+        const [before, absent, after] = [await capture(clip, true), await capture(clip, false), await capture(clip, true)];
+        if (text <= 50 || !before.equals(after) || JSON.stringify((await measure()).clip) !== JSON.stringify(clip)) { await page.waitForTimeout(250); continue; }
         if (!before.equals(absent)) throw new Error(`地名の字が、${name}の上に描かれている: ${await differences(page, before, absent)}`);
         return "字は下に入る";
       }
       throw new Error(`${name}の所に地名の字が来て、画面が止まる回が無い（この検査は何も見ていない）`);
     })),
 
-  addCase("成り立ちの塗り: タイルの境に、線が出ない", (page) => 帯で塗る(page, () => ["10101"]), async (page) => {
-    await 成り立ちへ(page);
+  addCase("成り立ちの塗り: タイルの境に、線が出ない", (page) => paintByBand(page, () => ["10101"]), async (page) => {
+    await toFormation(page);
     const inspect = () => page.evaluate(() => {
       const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-      let 薄い = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) 薄い++;
-      return { 薄い, all: d.length / 4 };
+      let faint = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) faint++;
+      return { faint, all: d.length / 4 };
     });
     let r = await inspect();
-    for (let i = 0; i < 50 && r.薄い > r.all / 20; i++) { await page.waitForTimeout(200); r = await inspect(); }
-    must(r.薄い <= r.all / 20, `塗れていない（この検査は何も見ていない）: ${JSON.stringify(r)}`);
-    must(r.薄い === 0, `タイルの境に、薄い画素が ${r.薄い} 個ある`);
+    for (let i = 0; i < 50 && r.faint > r.all / 20; i++) { await page.waitForTimeout(200); r = await inspect(); }
+    must(r.faint <= r.all / 20, `塗れていない（この検査は何も見ていない）: ${JSON.stringify(r)}`);
+    must(r.faint === 0, `タイルの境に、薄い画素が ${r.faint} 個ある`);
     return `${r.all} 画素に、むらが無い`;
   }),
 
-  addCase("成り立ちの凡例: 出す種類の数は、CSS が決めた数に従う", (page) => 帯で塗る(page, () => 八つ), async (page) => {
+  addCase("成り立ちの凡例: 出す種類の数は、CSS が決めた数に従う", (page) => paintByBand(page, () => eight), async (page) => {
     const readLegend = () => page.evaluate(() => ({ kinds: [...document.querySelectorAll("#legend li:not(.legend__more) span:not(.here__mark)")].flatMap((e) => e.textContent.split("、")).length, more: document.querySelector(".legend__more")?.textContent ?? "" }));
-    const redraw = async () => { await 写真をやめる(page); await 成り立ちへ(page); await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態"); };
+    const redraw = async () => { await leavePhoto(page); await toFormation(page); await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態"); };
     await rendered(page); await redraw();
     const usual = await readLegend();
     must(usual.kinds === 6, `広い幅の凡例が 6 種でない: ${JSON.stringify(usual)}`);
@@ -464,38 +464,38 @@ export const CASES = [
   }, "selfHosted", isWide),
   addCase("成り立ちの一覧: 開いたまま動かすと、区分も「白い所は」も新しい場所のものになる",
     // 初めに見えている右端のタイルより東だけ、旧水部と、塗らない帯がある
-    (page) => 帯で塗る(page, (x, z) => (z === 16 && x > 右端のタイル ? ["10904", null] : 八つ)),
+    (page) => paintByBand(page, (x, z) => (z === 16 && x > rightmostTile ? ["10904", null] : eight)),
     async (page) => {
-      const inspect = () => page.evaluate(() => ({ landClass: document.getElementById("sheetList").textContent, 白: !document.getElementById("sheetState").hidden }));
-      await rendered(page); await 成り立ちへ(page);
+      const inspect = () => page.evaluate(() => ({ landClass: document.getElementById("sheetList").textContent, white: !document.getElementById("sheetState").hidden }));
+      await rendered(page); await toFormation(page);
       await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
       await page.locator(".legend__more button").click();
       const before = await inspect();
-      must(/山地斜面等/.test(before.landClass) && !/旧水部/.test(before.landClass) && !before.白, `動かす前の一覧が違う: ${JSON.stringify(before)}`);
+      must(/山地斜面等/.test(before.landClass) && !/旧水部/.test(before.landClass) && !before.white, `動かす前の一覧が違う: ${JSON.stringify(before)}`);
       await lookUp(page, -300);
       await page.waitForTimeout(1500);
       const after = await inspect();
-      must(/旧水部/.test(after.landClass) && after.白, `動かしたあとの一覧が、新しい場所のものにそろわない: ${JSON.stringify(after)}`);
+      must(/旧水部/.test(after.landClass) && after.white, `動かしたあとの一覧が、新しい場所のものにそろわない: ${JSON.stringify(after)}`);
       // 動いた先で「ほか n 種」が消えていても、閉じた人の居場所は残る
-      const 居場所 = await page.evaluate(() => { document.querySelector(".legend__more").remove(); document.getElementById("sheetClose").focus();
-        dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return { 閉じた: document.getElementById("sheet").hidden, spot: document.activeElement.id }; });
-      must(居場所.閉じた && 居場所.spot === "card", `閉じたあとの居場所が無い: ${JSON.stringify(居場所)}`);
+      const whereabouts = await page.evaluate(() => { document.querySelector(".legend__more").remove(); document.getElementById("sheetClose").focus();
+        dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return { closed: document.getElementById("sheet").hidden, spot: document.activeElement.id }; });
+      must(whereabouts.closed && whereabouts.spot === "card", `閉じたあとの居場所が無い: ${JSON.stringify(whereabouts)}`);
       return "一緒に替わる";
     }, "selfHosted", isWide),
 
   // 読めなかった所も白い。「まだ分類されていません」と言うと、読めなかったことが、分類の無い土地に見える
   ...[["読めないタイルが在る", true], ["タイルの地図が無い（404）", false]].map(([label, isUnread]) =>
     addCase(`成り立ちの色: ${label}とき、白い所のわけを${isUnread ? "「読み込めませんでした」" : "「まだ分類されていません」"}と言う`, async (page) => {
-      await 帯で塗る(page, () => 八つ);
+      await paintByBand(page, () => eight);
       page.missCount = 0;
       await page.route(/experimental_landformclassification1\/16\//, (r) => {
-        if (Number(r.request().url().match(/16\/(\d+)\//)[1]) !== 右端のタイル) return r.fallback();
+        if (Number(r.request().url().match(/16\/(\d+)\//)[1]) !== rightmostTile) return r.fallback();
         page.missCount++;
         return isUnread ? r.abort() : r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" });
       });
     }, async (page) => {
       const UNREAD = "地形分類の一部を、うまく読み込めませんでした";
-      await rendered(page); await 成り立ちへ(page);
+      await rendered(page); await toFormation(page);
       await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
       must(page.missCount, "差し替えたタイルを頼んでいない（この検査が何も見ていない）");
       const legend = await page.evaluate(() => document.getElementById("legend").textContent);
@@ -506,10 +506,10 @@ export const CASES = [
       return note;
     }, "selfHosted", isWide)),
 
-  ...[["狭い幅", SP], ["広い幅", isWide]].map(([name, width]) => addCase(`成り立ちの一覧: ほかの見かたに替えると閉じる（${name}）`, (page) => 帯で塗る(page, () => [...八つ, null]), async (page) => {
+  ...[["狭い幅", SP], ["広い幅", isWide]].map(([name, width]) => addCase(`成り立ちの一覧: ほかの見かたに替えると閉じる（${name}）`, (page) => paintByBand(page, () => [...eight, null]), async (page) => {
     await rendered(page);
     for (const m of ["map", "meiji", "photo", "near"]) {
-      await 成り立ちへ(page);
+      await toFormation(page);
       await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
       // 一覧は帯の上に重なるので、指では押せない。キーボードで帯へ移った人の道を見る
       await page.evaluate(() => document.querySelector(".legend__more button").click());
@@ -522,40 +522,40 @@ export const CASES = [
   }, "selfHosted", width)),
 
   // 画素の読み返しは重い。引くたびに読むと引っかかるので、使う一覧を開いたときだけ読む
-  ...[["塗れていない所があるとき", null, true], ["全部塗れているとき", "10904", false]].map(([name, 端の帯, 白い]) =>
+  ...[["塗れていない所があるとき", null, true], ["全部塗れているとき", "10904", false]].map(([name, edgeBand, isWhite]) =>
     addCase(`成り立ちの塗り: 引いているあいだ画素を読み返さず、止まれば塗りも凡例もそろう（${name}）`, async (page) => {
       await page.addInitScript(() => {
         const original = CanvasRenderingContext2D.prototype.getImageData;
-        window.読み返し = 0;
-        CanvasRenderingContext2D.prototype.getImageData = function (...a) { if (this.canvas.dataset.layer === "paint") window.読み返し++; return original.apply(this, a); };
+        window.readbacks = 0;
+        CanvasRenderingContext2D.prototype.getImageData = function (...a) { if (this.canvas.dataset.layer === "paint") window.readbacks++; return original.apply(this, a); };
       });
-      await 帯で塗る(page, () => ["10101", "10701", "10501", "10202", 端の帯]);
+      await paintByBand(page, () => ["10101", "10701", "10501", "10202", edgeBand]);
     }, async (page) => {
       await rendered(page);
-      await 成り立ちへ(page);
+      await toFormation(page);
       await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきるまで
       await page.waitForTimeout(600);
-      const inspect = () => page.evaluate(() => ({ 塗り: document.querySelector('[data-layer="paint"]').toDataURL(), legend: document.getElementById("legend").textContent, loadedCount: window.読み返し }));
+      const inspect = () => page.evaluate(() => ({ fill: document.querySelector('[data-layer="paint"]').toDataURL(), legend: document.getElementById("legend").textContent, loadedCount: window.readbacks }));
       const before = await inspect();
-      let 止めた;
+      let stopped;
       // 40px なら「ここ」は同じ帯の中。帯が替わると、凡例の「（ここ）」も替わる
-      await lookUp(page, -40, async () => { await page.waitForTimeout(400); 止めた = await inspect(); });
+      await lookUp(page, -40, async () => { await page.waitForTimeout(400); stopped = await inspect(); });
       await page.waitForTimeout(1500);
       const after = await inspect();
-      must(止めた.塗り !== before.塗り, "引いても塗りが動いていない");
-      must(止めた.塗り === after.塗り && 止めた.legend === after.legend, "指を離さずに止めたとき、塗りか凡例が、離したあとと違う");
+      must(stopped.fill !== before.fill, "引いても塗りが動いていない");
+      must(stopped.fill === after.fill && stopped.legend === after.legend, "指を離さずに止めたとき、塗りか凡例が、離したあとと違う");
       must(after.loadedCount === 0, `一覧を開く前に、塗りの画素を ${after.loadedCount} 回読み返している`);
       await page.evaluate(() => document.querySelector(".legend__more button").click());   // 狭い画面では、畳んだ中に入る
-      const r = await page.evaluate(() => { const e = document.getElementById("sheetState"); return { isShown: !e.hidden, text: e.textContent, loadedCount: window.読み返し }; });
-      must(r.isShown === 白い && /白い所は/.test(r.text) === 白い, `一覧の「白い所は」が合わない: ${JSON.stringify(r)}`);
+      const r = await page.evaluate(() => { const e = document.getElementById("sheetState"); return { isShown: !e.hidden, text: e.textContent, loadedCount: window.readbacks }; });
+      must(r.isShown === isWhite && /白い所は/.test(r.text) === isWhite, `一覧の「白い所は」が合わない: ${JSON.stringify(r)}`);
       must(r.loadedCount === 1, `一覧を開いて、画素を ${r.loadedCount} 回読んだ`);
-      return 白い ? "一覧に「白い所は」が出る" : "「白い所は」は出ない";
+      return isWhite ? "一覧に「白い所は」が出る" : "「白い所は」は出ない";
     })),
 
   // どの名を重ねるかは test/unit/basemap-vector.test.mjs が見る。ここは、描かれることと、いまの名だと言うこと
-  addCase("下地: 昔の写真には、いまの町の名だけを重ね、「いまのもの」と言う", (page) => page.route(vector, (r) => 返す(r, map({ content:
-    注記([[300, 360, 413, "偽物橋"], [400, 360, 220, "偽物森"]]) }))),
+  addCase("下地: 昔の写真には、いまの町の名だけを重ね、「いまのもの」と言う", (page) => page.route(vector, (r) => respondWith(r, map({ content:
+    annotation([[300, 360, 413, "偽物橋"], [400, 360, 220, "偽物森"]]) }))),
   async (page) => {
     await rendered(page);
     const countPixels = () => page.evaluate(() => {
@@ -569,39 +569,39 @@ export const CASES = [
     });
     const before = await countPixels();
     must(before.bridge > 5 && before.town > 5, `写真を出す前に、両方の名が出ていない: ${JSON.stringify(before)}`);
-    await 写真を出す(page);
+    await showPhoto(page);
     await waitFor(page, () => !document.querySelector('[data-layer="photo"]').hidden, "写真を出した状態");
     const during = await countPixels(), label = (await credit(page))[0];
     must(during.bridge === 0 && during.town > 5, `写真に重ねる名が違う: ${JSON.stringify(during)}`);
     must(label.startsWith("名前は、いまのもの"), `いまの名だと言っていない: ${label}`);
-    await 写真をやめる(page);
+    await leavePhoto(page);
     must((await countPixels()).bridge > 5 && !/いまのもの/.test((await credit(page))[0]), "写真をやめても、地図の名が戻らない");
     return `写真の上は、町 ${during.town} 画素・橋 0`;
   }),
 
   addCase("下地: 出典は、いま見えている物に替わる", async (page) => {
-    let 待たせる = true;
-    globalThis.放す = () => { 待たせる = false; };
-    await page.route(vector, (r) => 返す(r, map()));
+    let hold = true;
+    globalThis.letGo = () => { hold = false; };
+    await page.route(vector, (r) => respondWith(r, map()));
     for (const id of ERA_TILE_IDS) await page.route(eraRoute(id), async (r) => {
-      while (待たせる) await new Promise((ok) => setTimeout(ok, 50));
+      while (hold) await new Promise((ok) => setTimeout(ok, 50));
       await r.fulfill({ status: 200, contentType: "image/png", body: photoPng() }).catch(() => {});
     });
   }, async (page) => {
     await rendered(page);
-    await 出典は(page, ...ベクトルの);
-    setTimeout(globalThis.放す, 3000);   // 年代が在るかも、同じタイルを読んで決める
-    await 写真を出す(page);
+    await creditIs(page, ...ofVector);
+    setTimeout(globalThis.letGo, 3000);   // 年代が在るかも、同じタイルを読んで決める
+    await showPhoto(page);
     await waitFor(page, () => { const i = [...document.querySelectorAll('[data-layer="photo"] img')];
       return i.length > 0 && i.every((e) => e.complete && e.naturalWidth); }, "写真が届いた状態");
-    await 出典は(page, ...写真の);
-    await 写真をやめる(page);
+    await creditIs(page, ...ofPhoto);
+    await leavePhoto(page);
     await waitFor(page, () => !document.getElementById("attribWhat").textContent.includes("写真"), "写真をやめた状態");
-    await 出典は(page, ...ベクトルの);
+    await creditIs(page, ...ofVector);
     return "ベクトル → 写真（重ねた名の元も言う） → ベクトル";
   }),
 
-  addCase("下地: 出典を押すと、使った資料と一覧への道が出る", (page) => page.route(vector, (r) => 返す(r, map())),
+  addCase("下地: 出典を押すと、使った資料と一覧への道が出る", (page) => page.route(vector, (r) => respondWith(r, map())),
   async (page) => {
     await rendered(page);
     const sheet = page.locator(".attrib__panel"), label = page.locator(".attrib__btn");
@@ -611,13 +611,13 @@ export const CASES = [
     await page.waitForTimeout(600);
     const before = await label.boundingBox();
     await label.click();
-    must(await sheet.isVisible() && (await sheet.innerText()).includes(ベクトルの[1]), "押しても、使った資料が出ない");
+    must(await sheet.isVisible() && (await sheet.innerText()).includes(ofVector[1]), "押しても、使った資料が出ない");
     const r = await page.evaluate(() => {
       const b = document.querySelector(".attrib__panel").getBoundingClientRect(), a = document.querySelector(".attrib__link"), q = a.getBoundingClientRect();
       return { inside: b.left >= 0 && b.right <= innerWidth && b.top >= 0, linkTarget: a.href, height: q.height,
-        押せる: a.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)) };
+        pressable: a.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)) };
     });
-    must(r.inside && r.押せる && r.height >= 44 && r.linkTarget.startsWith("https://maps.gsi.go.jp/"), `一覧への道を押せない: ${JSON.stringify(r)}`);
+    must(r.inside && r.pressable && r.height >= 44 && r.linkTarget.startsWith("https://maps.gsi.go.jp/"), `一覧への道を押せない: ${JSON.stringify(r)}`);
     const after = await label.boundingBox();
     must(before.x === after.x && before.y === after.y, "開いたら、出典の札が動いた");
     await page.keyboard.press("Escape");
@@ -628,18 +628,18 @@ export const CASES = [
   }),
 
   addCase("下地: 1 行を「画像」に替えると、いままでの地図になる", async (page) => {
-    await page.route(vector, (r) => 返す(r, map()));
+    await page.route(vector, (r) => respondWith(r, map()));
     for (const id of ERA_TILE_IDS) await page.route(eraRoute(id), (r) => r.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
   },
   async (page, reqs) => {
-    await 画像に戻った(page);
+    await backToRaster(page);
     must(!reqs.some((u) => u.includes("optimal_bvmap")), "画像に替えたのに、ベクトルのタイルを読んでいる");
-    await 出典は(page, ...画像の);
+    await creditIs(page, ...ofRaster);
     // 名が別に無いので、重ねない。写真が全部を覆えば写真だけ、1 枚でも欠ければ、見えている下地の出典も言う
-    await 写真を出す(page);
+    await showPhoto(page);
     await waitFor(page, () => { const i = [...document.querySelectorAll('[data-layer="photo"] img')];
       return i.length > 0 && i.every((e) => e.complete && e.naturalWidth); }, "写真が届いた状態");
-    await 出典は(page, 画像の[0], "国土地理院の空中写真");
+    await creditIs(page, ofRaster[0], "国土地理院の空中写真");
     await page.evaluate(() => { document.querySelector('[data-layer="photo"] img').src = "data:image/png,x"; });
     await waitFor(page, () => document.getElementById("attribWhat").textContent.includes("淡色地図"), "写真が欠けて、下地の出典も言う状態");
     return "ベクトルは 1 本も読まない";

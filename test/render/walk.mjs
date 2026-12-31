@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { NEXT_BASE, must } from "./lib.mjs";
 import { shiftPlace, tilePosition } from "../map-math.mjs";
 
-const 頁 = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>「近く」の印</title>
+const pageNumber = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>「近く」の印</title>
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="./theme.css"><link rel="stylesheet" href="./components/near-marks/near-marks.css">
 <link rel="stylesheet" href="./components/near-list/near-list.css">
@@ -19,25 +19,25 @@ ${["domain/point", "domain/displacement", "domain/bounds", "words", "swale", "ge
     .map((n) => `<script src="./${n}.js"></script>`).join("")}
 <script>
   // 地図の代わり。z16 の画素で、選んだ場所を器の真ん中に置く
-  const tilePosition = ${tilePosition}, 素 = (lat, lon) => tilePosition(lon, lat, 16 + 8);
+  const tilePosition = ${tilePosition}, stripComments = (lat, lon) => tilePosition(lon, lat, 16 + 8);
   const M = document.getElementById("m"), text = KonjakuNearbyWords;
-  window.T = { 押: [], map: 0, boundary: undefined };
+  window.T = { pressItem: [], map: 0, boundary: undefined };
   M.addEventListener("click", (e) => { if (!e.target.closest(".near-mark")) T.map++; });
-  const mark = createNearMarks(M, { label: text.walkText.landmarks, onSelect: (s) => { T.押.push(s); return T.select(s.lat, s.lon); } });
-  const listView = createNearList(document.getElementById("n")), 道の字 = createNearList(document.getElementById("w"), { onRetry: () => T.押.push("retry") });
+  const mark = createNearMarks(M, { label: text.walkText.landmarks, onSelect: (s) => { T.pressItem.push(s); return T.select(s.lat, s.lon); } });
+  const listView = createNearList(document.getElementById("n")), 道の字 = createNearList(document.getElementById("w"), { onRetry: () => T.pressItem.push("retry") });
   const bundle = KonjakuMonument.loadBundle(KonjakuStatic.fetchFile);
   T.select = async (lat, lon) => {
-    const [cx, cy] = 素(lat, lon);
-    T.px = (point) => { const [x, y] = 素(point.lat, point.lon); return [M.clientWidth / 2 + x - cx, 210 + y - cy]; };
-    const 近 = KonjakuNear.classify({ monument: KonjakuNear.findMonuments(await bundle, { lon, lat }), border: T.boundary });
+    const [cx, cy] = stripComments(lat, lon);
+    T.px = (point) => { const [x, y] = stripComments(point.lat, point.lon); return [M.clientWidth / 2 + x - cx, 210 + y - cy]; };
+    const nearItem = KonjakuNear.classify({ monument: KonjakuNear.findMonuments(await bundle, { lon, lat }), border: T.boundary });
     T.r = KonjakuWalk.classify(T.data, { lon, lat });
     // 「ここ」の点と札（top-later.css の .me と .me-label）。番号を選んでいるあいだ、札は上へ逃げる
     const x = M.clientWidth / 2, top = T.r.n == null ? 34 : 46;
     T.here = [x, 210]; T.label = [{ left: x - 9, right: x + 9, top: 201, bottom: 219 }, { left: x - 16, right: x + 16, top: 210 - top, bottom: 230 - top }];
-    T.状 = KonjakuWalk.mark(T.r, KonjakuNear.arrange(近), T.px, T.here, T.label);
-    mark.update(T.状); listView.update(text.nearby(近)); 道の字.update(text.walk(T.r));
+    T.stateOf = KonjakuWalk.mark(T.r, KonjakuNear.arrange(nearItem), T.px, T.here, T.label);
+    mark.update(T.stateOf); listView.update(text.nearby(nearItem)); 道の字.update(text.walk(T.r));
   };
-  T.番号 = (path, n) => { const s = T.data.walks[path].stops[n - 1]; return T.select(s.lat, s.lon); };
+  T.numbering = (path, n) => { const s = T.data.walks[path].stops[n - 1]; return T.select(s.lat, s.lon); };
   T.hideAway = () => mark.update(null);
   // 見えている印の箱（器の左上から）
   T.box = () => { const o = M.getBoundingClientRect(), boxOf = (e) => { const q = e.getBoundingClientRect(); return [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]; };
@@ -51,30 +51,30 @@ export const CASES = [];
 const add = (name, check, more = {}) => CASES.push({ name: `「近く」の地図の印: ${name}`, path: "/walk-parts",
   origin: NEXT_BASE, viewport: { width: 390, height: 844 }, ...more,
   async setup(page) {
-    await page.route("**/walk-parts", (r) => r.fulfill({ contentType: "text/html", body: 頁 }));
+    await page.route("**/walk-parts", (r) => r.fulfill({ contentType: "text/html", body: pageNumber }));
     await more.setup?.(page);
   },
   async check(page, reqs) {
     await page.waitForFunction(() => window.T?.data, null, { timeout: 10000 });
     const r = await check(page, reqs);
-    const 外 = reqs.filter((u) => !u.startsWith(NEXT_BASE) && !more.手元?.has(u));
-    must(!外.length, `部品だけなのに、外へ出た: ${外[0]}`);
+    const outside = reqs.filter((u) => !u.startsWith(NEXT_BASE) && !more.atHand?.has(u));
+    must(!outside.length, `部品だけなのに、外へ出た: ${outside[0]}`);
     return r;
   } });
 // 境目の点は、選んだ場所から東へ・南へずらした m で渡す
-const 境目を渡す = (page, lat, lon, 東, 南) => { const [toLon, toLat] = shiftPlace(lon, lat, 東, -南);
-  return page.evaluate(([here, point, 東, 南]) => {
-    T.boundary = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(東, 南), bearing: KonjakuDisplacement.directionBetween(here, point),
+const provideBorder = (page, lat, lon, east, south) => { const [toLon, toLat] = shiftPlace(lon, lat, east, -south);
+  return page.evaluate(([here, point, east, south]) => {
+    T.boundary = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(east, south), bearing: KonjakuDisplacement.directionBetween(here, point),
       point, evidence: { tiles: 9, absent: 0, unread: 0 } };
-  }, [{ lon, lat }, { lon: toLon, lat: toLat }, 東, 南]);
+  }, [{ lon, lat }, { lon: toLon, lat: toLat }, east, south]);
 };
-const 当 = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
-const 富岡 = [35.672062, 139.799647];
+const hitItem = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
+const TOMIOKA = [35.672062, 139.799647];
 
 for (const [name, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390, "dark"], ["320 明", 320, "light"]])
   add(`番号・点線・碑・境目が出て、断りと出典が在り、押す所は 44×44 を割らない（${name}）`, async (page) => {
-    await 境目を渡す(page, ...富岡, 40, 90);
-    await page.evaluate(() => T.番号(0, 7));
+    await provideBorder(page, ...TOMIOKA, 40, 90);
+    await page.evaluate(() => T.numbering(0, 7));
     const r = await page.evaluate(() => ({ ...T.box(),
       button: [...document.querySelectorAll("button")].filter((b) => b.checkVisibility()).map((b) => { const q = b.getBoundingClientRect(); return [b.innerText, q.width, q.height]; }),
       x: document.documentElement.scrollWidth - innerWidth,
@@ -85,26 +85,26 @@ for (const [name, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390
     must(r.button.length === r.number.length && r.button.every(([, a, b]) => a >= 44 && b >= 44), `44×44 を割っているか、番号のほかに押せるものがある: ${JSON.stringify(r.button)}`);
     must(r.x <= 0, `横へ ${r.x}px はみ出した`);
     must(r.note.startsWith("点線は、歩く道を示すものではありません。") && /国土地理院最適化ベクトルタイル.*直して作成/.test(r.note), `点線の断りか、目印の出典が見えない: ${r.note}`);
-    const 限らない = await page.evaluate(() => KonjakuAnswer.MONUMENT_NOTE);
-    must(限らない && r.listView.includes(限らない) && /自然災害伝承碑/.test(r.listView), "碑の断りか出典が無い");
+    const notLimited = await page.evaluate(() => KonjakuAnswer.MONUMENT_NOTE);
+    must(notLimited && r.listView.includes(notLimited) && /自然災害伝承碑/.test(r.listView), "碑の断りか出典が無い");
     must(!/次は|散歩道|閉じる/.test(await page.locator("body").innerText()), "置かないと決めた字が在る");
     return `番号 ${r.number.length}、碑と境目 ${r.small.length}`;
   }, { viewport: { width: w, height: 844 }, colorScheme });
 
 add("番号を押すと、その目印の名前と場所が渡り、そこが選んだ場所になる", async (page) => {
-  await page.evaluate(() => T.番号(0, 7));
+  await page.evaluate(() => T.numbering(0, 7));
   const spot = (n) => page.evaluate((n) => { const s = T.data.walks[0].stops[n - 1], [x, y] = T.px(s);
     const r = document.getElementById("m").getBoundingClientRect(); return [r.left + x, r.top + y]; }, n);
   const [a, b] = [await spot(7), await spot(6)];
   await page.mouse.click((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);      // 点線の上
   // 層が受けても、押しは地図まで伝わってしまう。いちばん上に在るのが地図そのものかを見る
   must(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) === "m", "印の層が、地図の上で押しを受けている");
-  must(await page.evaluate(() => T.map) === 1 && !(await page.evaluate(() => T.押.length)), "点線が、地図への押しを取った");
+  must(await page.evaluate(() => T.map) === 1 && !(await page.evaluate(() => T.pressItem.length)), "点線が、地図への押しを取った");
   await page.mouse.click(...b);
   await page.waitForFunction(() => document.querySelector(".near-mark[aria-current]")?.innerText.startsWith("6"));
-  const r = await page.evaluate(() => ({ 押: T.押[0], original: T.data.walks[0].stops[5], count: document.querySelectorAll("[aria-current]").length,
+  const r = await page.evaluate(() => ({ pressItem: T.pressItem[0], original: T.data.walks[0].stops[5], count: document.querySelectorAll("[aria-current]").length,
     shape: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).map((e) => getComputedStyle(e.children[0]).borderRadius) }));
-  must(r.押.n === 6 && r.押.name === "深川不動尊" && r.押.lat === r.original.lat && r.押.lon === r.original.lon && r.count === 1, JSON.stringify(r));
+  must(r.pressItem.n === 6 && r.pressItem.name === "深川不動尊" && r.pressItem.lat === r.original.lat && r.pressItem.lon === r.original.lon && r.count === 1, JSON.stringify(r));
   must(new Set(r.shape).size === 2, "選んだ番号が、色でしか分からない");
   return "点線の上は地図へ、印の上は印へ";
 });
@@ -112,48 +112,48 @@ add("番号を押すと、その目印の名前と場所が渡り、そこが選
 // 印の真ん中を「ここ」から見た方角と、本当の方角・一覧が言う方角とのずれ（度）。ずらした距離（px）も
 const offset = (page) => page.evaluate(() => {
   const degrees = (x, y) => Math.atan2(x - T.here[0], T.here[1] - y) * 180 / Math.PI, difference = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
-  const 八 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"], rowList = [...document.querySelectorAll(".near-list__item")];
+  const eighth = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"], rowList = [...document.querySelectorAll(".near-list__item")];
   return T.box().small.map(([id, b]) => {
-    const [x, y] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], k = T.状.nearby.find((e) => e.id === id), original = degrees(k.x, k.y);
+    const [x, y] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], k = T.stateOf.nearby.find((e) => e.id === id), original = degrees(k.x, k.y);
     const say = id === "border" ? /^(.+?)へ /.exec(rowList.find((e) => e.querySelector(".near-list__mark--border"))?.querySelector(".near-list__far").textContent)?.[1] ?? null : null;
-    return { id, px: Math.hypot(x - k.x, y - k.y), 本当と: Math.hypot(k.x - T.here[0], k.y - T.here[1]) < 1 ? 0 : difference(degrees(x, y), original), say, 字と: say ? difference(degrees(x, y), 八.indexOf(say) * 45) : 0 };
+    return { id, px: Math.hypot(x - k.x, y - k.y), trueAnd: Math.hypot(k.x - T.here[0], k.y - T.here[1]) < 1 ? 0 : difference(degrees(x, y), original), say, withText: say ? difference(degrees(x, y), eighth.indexOf(say) * 45) : 0 };
   });
 });
 
 add("番号と重なる碑は、横へずらして見せ、本当の場所まで線を引く", async (page) => {
-  await page.evaluate(() => T.番号(0, 2));       // 回向院。碑が 14〜31m に 3 つ
-  const r = await page.evaluate(() => ({ small: T.box().small.length, 近: T.状.nearby.length, original: T.状.nearby.map((x) => `M${x.x},${x.y}`),
+  await page.evaluate(() => T.numbering(0, 2));       // 回向院。碑が 14〜31m に 3 つ
+  const r = await page.evaluate(() => ({ small: T.box().small.length, nearItem: T.stateOf.nearby.length, original: T.stateOf.nearby.map((x) => `M${x.x},${x.y}`),
     line: document.querySelector(".near-marks__lead").getAttribute("d"), listView: [...document.querySelectorAll(".near-list__name")].map((e) => e.textContent) }));
-  const 動いた = (await offset(page)).filter((x) => x.px > 1);
-  must(r.近 === 3 && r.small === 3 && 動いた.length === 3, `碑が隠れているか、番号と重なっていない: ${JSON.stringify([r, 動いた])}`);
+  const moved = (await offset(page)).filter((x) => x.px > 1);
+  must(r.nearItem === 3 && r.small === 3 && moved.length === 3, `碑が隠れているか、番号と重なっていない: ${JSON.stringify([r, moved])}`);
   must(r.original.every((m) => r.line.includes(m)), `本当の場所から線が出ていない: ${r.line}`);
   must(r.listView.length === 3 && r.listView.includes("安政江戸地震圧死者供養塔"), `一覧に無い: ${r.listView}`);
   return `地図 ${r.small}、一覧 ${r.listView.length}`;
 });
 
 add("16 か所のどこでも、番号・名前・碑・境目・「ここ」の札が重ならず、方角が 45 度より狂わず、出さない碑は一覧に在る", async (page) => {
-  let name = 0, small = 0, 引っ込めた = 0, ずらした = 0, max = 0, 狂い = 0;
-  for (const path of [0, 1]) for (let n = 1; n <= 8; n++) for (const [東, 南] of [[20, 5], [-60, 10], [45, -30]]) {
+  let name = 0, small = 0, retracted = 0, shifted = 0, max = 0, drift = 0;
+  for (const path of [0, 1]) for (let n = 1; n <= 8; n++) for (const [east, south] of [[20, 5], [-60, 10], [45, -30]]) {
     const [la, lo] = await page.evaluate(([path, n]) => { const s = T.data.walks[path].stops[n - 1]; return [s.lat, s.lon]; }, [path, n]);
-    await 境目を渡す(page, la, lo, 東, 南);
-    const r = await page.evaluate(async ([path, n]) => { await T.番号(path, n);
-      return { ...T.box(), label: T.label, 近: T.状.nearby.map((x) => x.id), 外: T.状.nearby.filter((p) => p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > 420).length,
+    await provideBorder(page, la, lo, east, south);
+    const r = await page.evaluate(async ([path, n]) => { await T.numbering(path, n);
+      return { ...T.box(), label: T.label, nearItem: T.stateOf.nearby.map((x) => x.id), outside: T.stateOf.nearby.filter((p) => p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > 420).length,
         rows: document.querySelectorAll(".near-list__row").length, width: innerWidth }; }, [path, n]);
     const whole = [...r.number.map(([t, b]) => ["番", t, b]), ...r.name.map(([t, b]) => ["名", t, b]), ...r.small.map(([t, b]) => ["小", t, b])];
-    for (const a of whole) for (const b of whole) if (a !== b && !(a[1] === b[1])) must(!当(a[2], b[2]), `${path}-${n}: ${a.slice(0, 2)} と ${b.slice(0, 2)} が重なる`);
-    for (const [t, b] of r.small) for (const k of r.label) must(!当(b, [k.left, k.top, k.right, k.bottom]), `${path}-${n}: ${t} が「ここ」の印か札に重なる`);
+    for (const a of whole) for (const b of whole) if (a !== b && !(a[1] === b[1])) must(!hitItem(a[2], b[2]), `${path}-${n}: ${a.slice(0, 2)} と ${b.slice(0, 2)} が重なる`);
+    for (const [t, b] of r.small) for (const k of r.label) must(!hitItem(b, [k.left, k.top, k.right, k.bottom]), `${path}-${n}: ${t} が「ここ」の印か札に重なる`);
     must(r.name.every(([, b]) => b[0] >= 0 && b[2] <= r.width), `${path}-${n}: 名前が画面の外へ出た`);
-    must(r.rows === r.近.length, `${path}-${n}: 一覧に無い碑か境目がある`);
+    must(r.rows === r.nearItem.length, `${path}-${n}: 一覧に無い碑か境目がある`);
     for (const x of await offset(page)) {
-      must(x.本当と <= 46 && x.字と <= 46 && x.px <= 49, `${path}-${n}: ${x.id} の印が、本当の方角から ${x.本当と.toFixed()} 度・${x.px.toFixed()}px ずれた`);
-      if (x.px > 1) ずらした++;
-      max = Math.max(max, x.px); 狂い = Math.max(狂い, x.本当と);
+      must(x.trueAnd <= 46 && x.withText <= 46 && x.px <= 49, `${path}-${n}: ${x.id} の印が、本当の方角から ${x.trueAnd.toFixed()} 度・${x.px.toFixed()}px ずれた`);
+      if (x.px > 1) shifted++;
+      max = Math.max(max, x.px); drift = Math.max(drift, x.trueAnd);
     }
-    name += r.name.length; small += r.small.length; 引っ込めた += r.近.length - r.small.length - r.外;
+    name += r.name.length; small += r.small.length; retracted += r.nearItem.length - r.small.length - r.outside;
   }
-  must(name >= 40 && ずらした > 20, `この検査が何も見ていない: ${[name, small, ずらした]}`);
-  must(引っ込めた <= 0, `画面の中の碑か境目が、${引っ込めた} 個隠れた`);
-  return `48 通りで、名前 ${name}、碑と境目 ${small}（ずらした ${ずらした}・最大 ${max.toFixed()}px・方角のずれ ${狂い.toFixed()} 度まで）`;
+  must(name >= 40 && shifted > 20, `この検査が何も見ていない: ${[name, small, shifted]}`);
+  must(retracted <= 0, `画面の中の碑か境目が、${retracted} 個隠れた`);
+  return `48 通りで、名前 ${name}、碑と境目 ${small}（ずらした ${shifted}・最大 ${max.toFixed()}px・方角のずれ ${drift.toFixed()} 度まで）`;
 }, { viewport: { width: 320, height: 844 } });
 
 for (const [caseName, path, n] of [["番号を選んでいない", null, null], ["番号を選んでいる", 0, 6]])
@@ -162,21 +162,21 @@ for (const [caseName, path, n] of [["番号を選んでいない", null, null], 
     // 番号を選ばない所は、番号も碑も無い東陽。近くのものは、渡した境目 1 つだけ
     const [la, lo] = path === null ? [35.67355, 139.81303] : await page.evaluate(([d, n]) => { const s = T.data.walks[d].stops[n - 1]; return [s.lat, s.lon]; }, [path, n]);
     for (const m of [6, 10, 20, 35]) for (let k = 0; k < 16; k++) {
-      const 角 = k * Math.PI / 8;
-      await 境目を渡す(page, la, lo, m * Math.sin(角), -m * Math.cos(角));
+      const corner = k * Math.PI / 8;
+      await provideBorder(page, la, lo, m * Math.sin(corner), -m * Math.cos(corner));
       await page.evaluate(([la, lo]) => T.select(la, lo), [la, lo]);
       const x = (await offset(page)).find((e) => e.id === "border");
       must(x, `${m}m・${k * 22.5} 度: 境目の印が隠れた`);
       must(x.say, "一覧の方角を読めていない（この検査が何も見ていない）");
-      must(x.字と <= 46 && x.本当と <= 46, `${m}m・${k * 22.5} 度: 字は「${x.say}」なのに、印は ${x.字と.toFixed()} 度ずれて見える`);
+      must(x.withText <= 46 && x.trueAnd <= 46, `${m}m・${k * 22.5} 度: 字は「${x.say}」なのに、印は ${x.withText.toFixed()} 度ずれて見える`);
       actual.push(x);
     }
     must(actual.some((x) => x.px > 20) && new Set(actual.map((x) => x.say)).size === 8, "ずれた印が無いか、8 つの方角を通っていない（この検査が何も見ていない）");
-    return `${actual.length} 通り、ずれは字から ${Math.max(...actual.map((x) => x.字と)).toFixed()} 度・${Math.max(...actual.map((x) => x.px)).toFixed()}px まで`;
+    return `${actual.length} 通り、ずれは字から ${Math.max(...actual.map((x) => x.withText)).toFixed()} 度・${Math.max(...actual.map((x) => x.px)).toFixed()}px まで`;
   }, { viewport: { width: 320, height: 844 } });
 
 add("キーボードで番号順にたどれて、読み上げの名前と「いまここ」がある", async (page) => {
-  await page.evaluate(() => T.番号(0, 7));
+  await page.evaluate(() => T.numbering(0, 7));
   const name = await page.getByRole("list", { name: "散歩道の目印" }).getByRole("button").allInnerTexts();
   must(name.length >= 2 && name.every((t, i) => !i || +t.trim()[0] > +name[i - 1].trim()[0]), `並びが番号順でない: ${name}`);
   await page.keyboard.press("Tab");
@@ -184,20 +184,20 @@ add("キーボードで番号順にたどれて、読み上げの名前と「い
   await page.waitForFunction(() => document.querySelector('.near-mark[aria-current="true"]')?.innerText.startsWith("6"));
   must(await page.evaluate(() => document.activeElement.innerText.startsWith("6")), "押したあと、居場所がなくなった");
   // 地図の外の番号は出さず、フォーカスで器が流れない
-  const r = await page.evaluate(() => ({ 外: [...document.querySelectorAll(".near-mark")].filter((b) => !b.checkVisibility()).length, 流: document.querySelector(".near-marks").scrollTop }));
-  must(r.外 > 0 && r.流 === 0, JSON.stringify(r));
+  const r = await page.evaluate(() => ({ outside: [...document.querySelectorAll(".near-mark")].filter((b) => !b.checkVisibility()).length, streamed: document.querySelector(".near-marks").scrollTop }));
+  must(r.outside > 0 && r.streamed === 0, JSON.stringify(r));
   return name.join(" / ");
 });
 
 add("近くに目印が無ければ、番号も点線も断りも残さず、碑は残る。しまうと全部消える", async (page) => {
-  await page.evaluate(() => T.番号(0, 7));
+  await page.evaluate(() => T.numbering(0, 7));
   // 7 番の南東。500m 以内に目印は無く、碑は在る
   const inspect = () => page.evaluate(() => ({ number: T.box().number.length, point: document.querySelector(".near-marks__dots").getAttribute("points"),
-    並: document.querySelector(".near-marks__list").checkVisibility(), 断: document.getElementById("w").innerText, small: T.box().small.length, 状: T.r.state, monument: T.状.nearby.length }));
+    inOrder: document.querySelector(".near-marks__list").checkVisibility(), noteItem: document.getElementById("w").innerText, small: T.box().small.length, stateOf: T.r.state, monument: T.stateOf.nearby.length }));
   await page.evaluate(() => T.select(35.6655, 139.8035));
   const r = await inspect();
-  must(r.状 === "absent" && !r.number && !r.point && !r.並 && r.断 === "" && r.monument > 0 && r.small > 0, JSON.stringify(r));
-  await page.evaluate(async () => { await T.番号(0, 7); T.hideAway(); });
+  must(r.stateOf === "absent" && !r.number && !r.point && !r.inOrder && r.noteItem === "" && r.monument > 0 && r.small > 0, JSON.stringify(r));
+  await page.evaluate(async () => { await T.numbering(0, 7); T.hideAway(); });
   must(!await page.locator(".near-marks").isVisible(), "しまっても残っている");
   return `碑 ${r.small} だけが残る`;
 });
@@ -208,7 +208,7 @@ add("データが読めないとき、近くでだけそう言い、碑は出し
   must((await textOf()).replace(/\s+/g, "｜") === "散歩道を、うまく読み込めませんでした｜もう一度調べる", `字が違う: ${await textOf()}`);
   must(await page.evaluate(() => T.box().small.length) > 0, "散歩道が読めないと、碑まで消える");
   await page.getByRole("button", { name: "もう一度調べる" }).click();
-  must(await page.evaluate(() => T.押.join()) === "retry", "調べ直しを頼めない");
+  must(await page.evaluate(() => T.pressItem.join()) === "retry", "調べ直しを頼めない");
   await page.evaluate(() => T.select(43.06, 141.35));
   must(await textOf() === "", "遠くの土地で、関係のない断りを出している");
   return "近くでだけ言う";
@@ -224,17 +224,17 @@ add("位置を直した 2 か所は、水部ではなく、決めたときの答
       const t = await KonjakuLand.terrain({ lon, lat }), m = await KonjakuLand.meijiAnswer({ lon, lat });
       return [t.value, t.artificial ?? "", m.value ?? m.reason].join(" / ");
     };
-    const 直 = T.data.walks.flatMap((w) => w.stops).filter((s) => s.fix), out = {};
-    for (const s of 直) out[s.name] = await inspect(s.lat, s.lon);
+    const direct = T.data.walks.flatMap((w) => w.stops).filter((s) => s.fix), out = {};
+    for (const s of direct) out[s.name] = await inspect(s.lat, s.lon);
     // 池の側へ少しずらすと、答えが変わること。変わらなければ、この検査は位置を見ていない
-    const [a, b] = 直;
-    return { out, 池: [await inspect(a.lat - .0001, a.lon), await inspect(b.lat, b.lon - .0002)] };
+    const [a, b] = direct;
+    return { out, pond: [await inspect(a.lat - .0001, a.lon), await inspect(b.lat, b.lon - .0002)] };
   });
-  const 決め = { "旧安田庭園": "旧水部 / 盛土地･埋立地 / noClass", "兼六園": "台地･段丘 /  / noClass" };
-  must(JSON.stringify(r.out) === JSON.stringify(決め), `直した点の答えが変わった: ${JSON.stringify(r.out)}`);
-  must(r.池.every((v) => v.startsWith("水部")), `池へずらしても水部にならない（この検査が何も見ていない）: ${r.池}`);
+  const decision = { "旧安田庭園": "旧水部 / 盛土地･埋立地 / noClass", "兼六園": "台地･段丘 /  / noClass" };
+  must(JSON.stringify(r.out) === JSON.stringify(decision), `直した点の答えが変わった: ${JSON.stringify(r.out)}`);
+  must(r.pond.every((v) => v.startsWith("水部")), `池へずらしても水部にならない（この検査が何も見ていない）: ${r.pond}`);
   return Object.entries(r.out).map((x) => x.join(" ")).join("、");
-}, { 手元: new Set(Object.keys(cache)), setup: (page) => page.route((u) => !u.href.startsWith(NEXT_BASE), (r) => {
+}, { atHand: new Set(Object.keys(cache)), setup: (page) => page.route((u) => !u.href.startsWith(NEXT_BASE), (r) => {
   const f = cache[r.request().url()];
   return f ? r.fulfill({ body: readFileSync(new URL(`../fixtures/walk/${f}`, import.meta.url)),
     contentType: f.endsWith("png") ? "image/png" : "application/json", headers: { "access-control-allow-origin": "*" } }) : r.abort();

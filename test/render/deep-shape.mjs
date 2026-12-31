@@ -3,16 +3,16 @@
 // 外の資料は、すべてここで返す（国土地理院にも J-SHIS にも行かない）。
 import { NEXT_BASE, must } from "./lib.mjs";
 import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
-import { 外を返す } from "./read-wide.mjs";
+import { replyOutside } from "./read-wide.mjs";
 
 const here = { lat: 35.6717, lon: 139.7965 };   // 半径 5km に碑が 3 つあり、どれも小さい地図に入る
-const 開ける = { "access-control-allow-origin": "*" };
+const openUp = { "access-control-allow-origin": "*" };
 const isPhotoMode = /\/xyz\/(ort[^/]*|gazo\d*|seamlessphoto)\//;
 
 export const CASES = [];
 const addCase = (name, check, { width = 390, height = 844, setup } = {}) => CASES.push({
   name: `読み物の形: ${name}`, path: `/deep?ll=${here.lat},${here.lon}`, origin: NEXT_BASE, viewport: { width, height },
-  async setup(page) { await 外を返す(page); await setup?.(page); },
+  async setup(page) { await replyOutside(page); await setup?.(page); },
   check,
 });
 const actual = (page) => page.waitForFunction(() => document.querySelector("#photoThen .frame__win")
@@ -22,11 +22,11 @@ for (const width of [390, 320])
   addCase(`幅 ${width} で、年代の並びに続きがあると分かり、端の「現在」まで選べる`, async (page) => {
     await actual(page);
     const items = page.locator("#photoEras"), now = page.locator(".photo__era").last();
-    const r = await items.evaluate((e) => ({ 溢れ: e.scrollWidth - e.clientWidth, 薄い: getComputedStyle(e).maskImage !== "none",
-      小さい: [...e.children].filter((b) => b.offsetWidth < 44 || b.offsetHeight < 44).length,
+    const r = await items.evaluate((e) => ({ overflow: e.scrollWidth - e.clientWidth, faint: getComputedStyle(e).maskImage !== "none",
+      smallOnes: [...e.children].filter((b) => b.offsetWidth < 44 || b.offsetHeight < 44).length,
       x: document.documentElement.scrollWidth - innerWidth }));
-    must(r.溢れ > 0 && r.薄い, `続きがあると分からない: ${JSON.stringify(r)}`);
-    must(!r.小さい && r.x <= 0, `44 を割るか、横にあふれている: ${JSON.stringify(r)}`);
+    must(r.overflow > 0 && r.faint, `続きがあると分からない: ${JSON.stringify(r)}`);
+    must(!r.smallOnes && r.x <= 0, `44 を割るか、横にあふれている: ${JSON.stringify(r)}`);
     must(await now.innerText() === "現在", "端が「現在」でない");
     const requested = [];
     page.on("request", (q) => { const m = isPhotoMode.exec(q.url()); if (m) requested.push(m[1]); });
@@ -50,7 +50,7 @@ addCase("広い幅では、右がいつも「現在」で、選べる年代が 1
   must(r.frame.length === 2 && r.frame[1] === "現在" && r.frame[0] !== "現在", `並びが違う: ${r.frame}`);
   must(r.buttons === 0, `押しても何も変わらないボタンが ${r.buttons} 個ある`);
   return r.frame.join(" と ");
-}, { width: 1280, setup: (page) => page.route(/\/xyz\/(swale|ort[^/]*|gazo[2-4])\//, (r) => r.fulfill({ status: 404, headers: 開ける, body: "" })) });
+}, { width: 1280, setup: (page) => page.route(/\/xyz\/(swale|ort[^/]*|gazo[2-4])\//, (r) => r.fulfill({ status: 404, headers: openUp, body: "" })) });
 
 addCase("絵が届かないときも、いつの絵かは残り、出典は外れる", async (page) => {
   await actual(page); await page.waitForTimeout(500);
@@ -89,9 +89,9 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
   } });
 
 // 年代を続けて押したとき、前の年代の返事が、いまの枠を書き替えない。枠は 1 つを使い回している。
-for (const width of [390, 1280]) for (const 返事 of ["失敗", "成功"]) {
-  const 待たせる = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  addCase(`幅 ${width} で、前に選んだ年代の写真の${返事}が遅れて届いても、いまの写真の見え方が変わらない`, async (page) => {
+for (const width of [390, 1280]) for (const reply of ["失敗", "成功"]) {
+  const hold = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  addCase(`幅 ${width} で、前に選んだ年代の写真の${reply}が遅れて届いても、いまの写真の見え方が変わらない`, async (page) => {
     await actual(page); await page.waitForTimeout(500);
     const yearOf = (text) => page.locator(".photo__era", { hasText: text });
     let arrived = 0;
@@ -101,49 +101,49 @@ for (const width of [390, 1280]) for (const 返事 of ["失敗", "成功"]) {
     const inspect = () => page.evaluate(() => { const f = document.getElementById("photoThen"), w = f.querySelector(".frame__win");
       return { year: f.querySelector(".frame__y").textContent, frame: f.className, image: [...f.querySelectorAll("img")].filter((i) => i.naturalWidth).length,
         point: getComputedStyle(w, "::after").content !== "none", note: !!f.querySelector(".frame__miss") }; });
-    const before = await inspect(), 先に = arrived;
-    must(!先に, "前の年代の返事が、もう届いている（この検査が何も見ていない）");
+    const before = await inspect(), beforehand = arrived;
+    must(!beforehand, "前の年代の返事が、もう届いている（この検査が何も見ていない）");
     await page.waitForTimeout(1800);
     const after = await inspect();
     must(arrived > 0, "前の年代の返事が届いていない（この検査が何も見ていない）");
     must(JSON.stringify(before) === JSON.stringify(after), `遅れて届いた返事で、いまの枠が変わった: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
-    must(after.year === "1961–69" && after.point && !after.note && /frame--none/.test(after.frame) === (返事 === "成功"), `いまの枠が違う: ${JSON.stringify(after)}`);
+    must(after.year === "1961–69" && after.point && !after.note && /frame--none/.test(after.frame) === (reply === "成功"), `いまの枠が違う: ${JSON.stringify(after)}`);
     return `${after.year}・点あり`;
   }, { width, setup: async (page) => {
     // 写真を読めるかは fetch で確かめ、絵は <img> で読む。絵だけを遅らせる
     await page.route(/\/xyz\/gazo1\//, async (r) => { if (r.request().resourceType() !== "image") return r.fallback();
-      await 待たせる(1500); return (返事 === "失敗" ? r.abort() : r.fallback()).catch(() => {}); });
+      await hold(1500); return (reply === "失敗" ? r.abort() : r.fallback()).catch(() => {}); });
     // 前の写真の「届いた」で、まだ届いていない写真を、届いたことにしない
-    if (返事 === "成功") await page.route(/\/xyz\/ort_old10\//, async (r) => { if (r.request().resourceType() !== "image") return r.fallback();
-      await 待たせる(6000); return r.abort().catch(() => {}); });
+    if (reply === "成功") await page.route(/\/xyz\/ort_old10\//, async (r) => { if (r.request().resourceType() !== "image") return r.fallback();
+      await hold(6000); return r.abort().catch(() => {}); });
   } });
 }
 
 addCase("土地の境目を読めないとき、黙らず、畳まずに言う", async (page) => {
   await actual(page);
   const r = await page.evaluate(() => { const e = document.getElementById("borderNote");
-    return { text: e.textContent, isVisible: e.checkVisibility(), 決まり: KonjakuAnswer.BORDER.failed, items: document.getElementById("nearItems").innerText }; });
-  must(r.isVisible && r.text === r.決まり && /うまく読み込めませんでした$/.test(r.text), `読めなかったことを言っていない: ${JSON.stringify(r)}`);
+    return { text: e.textContent, isVisible: e.checkVisibility(), convention: KonjakuAnswer.BORDER.failed, items: document.getElementById("nearItems").innerText }; });
+  must(r.isVisible && r.text === r.convention && /うまく読み込めませんでした$/.test(r.text), `読めなかったことを言っていない: ${JSON.stringify(r)}`);
   must(!/との境目/.test(r.items), `読めないのに、境目を並べている: ${r.items}`);
   return r.text;
 }, { setup: (page) => page.addInitScript(() => { addEventListener("DOMContentLoaded", () => { Konjaku.border = async () => ({ ok: false, state: Konjaku.STATE.UNREACHABLE, value: null }); }); }) });
 
-for (const [name, 返す, text] of [["を読めない", (r) => r.abort(), "標高は、うまく読み込めませんでした"],
-  ["の記録が無い", (r) => r.fulfill({ status: 404, headers: 開ける, body: "" }), "この場所の標高は、記録されていません"]])
+for (const [name, respondWith, text] of [["を読めない", (r) => r.abort(), "標高は、うまく読み込めませんでした"],
+  ["の記録が無い", (r) => r.fulfill({ status: 404, headers: openUp, body: "" }), "この場所の標高は、記録されていません"]])
   addCase(`標高${name}とき、黙らず、畳まずに言う`, async (page) => {
     await actual(page);
     await page.waitForFunction(() => document.querySelector("#why .elev"), null, { timeout: 10000 })
       .catch(() => { throw new Error("標高のことを、何も言っていない"); });
     const r = await page.evaluate(() => { const e = document.querySelector("#why .elev");
-      return { text: e.textContent.trim(), isVisible: e.checkVisibility(), 畳んだ中: !!e.closest("details"), button: [...document.querySelectorAll("#why summary")].map((s) => s.textContent).join() }; });
-    must(r.text === text && r.isVisible && !r.畳んだ中, `標高の言い方か、置き場所が違う: ${JSON.stringify(r)}`);
+      return { text: e.textContent.trim(), isVisible: e.checkVisibility(), insideFold: !!e.closest("details"), button: [...document.querySelectorAll("#why summary")].map((s) => s.textContent).join() }; });
+    must(r.text === text && r.isVisible && !r.insideFold, `標高の言い方か、置き場所が違う: ${JSON.stringify(r)}`);
     must(!/標高/.test(r.button), `値が無いのに、標高を畳んだ見出しが在る: ${r.button}`);
     return r.text;
-  }, { setup: (page) => page.route(/\/xyz\/dem[^/]*\//, 返す) });
+  }, { setup: (page) => page.route(/\/xyz\/dem[^/]*\//, respondWith) });
 
 // 境目が近いとき。選んだ場所の点も、番号の字も、隠れない。
-for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280, 1]])
-  addCase(`境目が ${m}m と近くても、点と番号がどちらも見える（幅 ${width}${倍 > 1 ? "・字 200%" : ""}）`, async (page) => {
+for (const [m, width, fontScale] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280, 1]])
+  addCase(`境目が ${m}m と近くても、点と番号がどちらも見える（幅 ${width}${fontScale > 1 ? "・字 200%" : ""}）`, async (page) => {
     await actual(page);
     await page.locator("#nearMap").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
     const r = await page.evaluate((northPx) => {
@@ -151,23 +151,23 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
       const inside = (e) => { const b = boxOf(e); return [b.x + b.width / 2, b.y + b.height / 2]; };
       const point = map.querySelector(".near__here"), [x, y] = inside(point), numbers = [...map.querySelectorAll(".near__no")];
       const line = map.querySelector(".near__lead"), original = [w.left + map.clientLeft + parseFloat(line?.style.left) / 100 * map.clientWidth, w.top + map.clientTop + parseFloat(line?.style.top) / 100 * map.clientHeight];
-      return { 重なり: numbers.map((e) => { const [a, b] = inside(e); return Math.hypot(a - x, b - y) - boxOf(e).width / 2 - boxOf(point).width / 2; }),
-        外: numbers.filter((e) => { const b = boxOf(e); return b.left < w.left || b.right > w.right || b.top < w.top || b.bottom > w.bottom; }).length,
-        字の重なり: Math.min(...numbers.slice(0, map.querySelectorAll(".near__lead").length).flatMap((e) => numbers.filter((o) => o !== e).map((o) => { const [a, b] = inside(e), [c, d] = inside(o); return Math.hypot(a - c, b - d) - boxOf(e).width; }))),
+      return { overlapping: numbers.map((e) => { const [a, b] = inside(e); return Math.hypot(a - x, b - y) - boxOf(e).width / 2 - boxOf(point).width / 2; }),
+        outside: numbers.filter((e) => { const b = boxOf(e); return b.left < w.left || b.right > w.right || b.top < w.top || b.bottom > w.bottom; }).length,
+        textOverlap: Math.min(...numbers.slice(0, map.querySelectorAll(".near__lead").length).flatMap((e) => numbers.filter((o) => o !== e).map((o) => { const [a, b] = inside(e), [c, d] = inside(o); return Math.hypot(a - c, b - d) - boxOf(e).width; }))),
         // 線の元は、境目の場所のまま（北へ m メートル）
         offset: Math.hypot(original[0] - x, original[1] - (y - northPx / 480 * map.clientWidth)),
         top: document.elementFromPoint(x, y) === point, name: document.querySelector("#nearItems .near__name").textContent };
     }, m / metersPerPixel(here.lat, 16));
     must(/との境目$/.test(r.name), `いちばん近いのが境目でない（この検査が何も見ていない）: ${r.name}`);
-    must(r.重なり.every((n) => n >= 0) && r.top, `番号と点が重なる: ${r.重なり.map((n) => n.toFixed(1))}`);
-    must(r.字の重なり >= -4,   // 白い縁（2px ずつ）どうしが触れるまでは、字は隠れない
-       `ずらした番号が、ほかの番号に重なる: ${r.字の重なり}`);
-    must(!r.外 && r.offset <= 1.5, `番号が地図の外か、線の元が境目の場所でない: ${JSON.stringify(r)}`);
-    return `すき間 ${Math.min(...r.重なり).toFixed(1)}px`;
-  }, { width, height: 700, setup: (page) => page.addInitScript(([m, northDegrees, 倍]) => { addEventListener("DOMContentLoaded", () => {
-    if (倍 > 1) document.documentElement.style.fontSize = "200%";
+    must(r.overlapping.every((n) => n >= 0) && r.top, `番号と点が重なる: ${r.overlapping.map((n) => n.toFixed(1))}`);
+    must(r.textOverlap >= -4,   // 白い縁（2px ずつ）どうしが触れるまでは、字は隠れない
+       `ずらした番号が、ほかの番号に重なる: ${r.textOverlap}`);
+    must(!r.outside && r.offset <= 1.5, `番号が地図の外か、線の元が境目の場所でない: ${JSON.stringify(r)}`);
+    return `すき間 ${Math.min(...r.overlapping).toFixed(1)}px`;
+  }, { width, height: 700, setup: (page) => page.addInitScript(([m, northDegrees, fontScale]) => { addEventListener("DOMContentLoaded", () => {
+    if (fontScale > 1) document.documentElement.style.fontSize = "200%";
     Konjaku.border = async ({ lon, lat }) => ({ ok: true, state: Konjaku.STATE.OK, value: "台地", from: "旧水部", m, bearing: "N", point: { lon, lat: lat + northDegrees } });
-  }); }, [m, m / METERS_PER_DEGREE, 倍]) });
+  }); }, [m, m / METERS_PER_DEGREE, fontScale]) });
 
 addCase("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await actual(page);
@@ -185,57 +185,57 @@ addCase("小さい地図の番号が、碑の場所に重なり、断りは畳�
       if (!mark) return 999;
       const p = T(it.lon, it.lat), q = inside(mark);
       return Math.max(Math.abs(q[0] - point[0] - (p[0] - here[0]) * oneTile), Math.abs(q[1] - point[1] - (p[1] - here[1]) * oneTile));
-    }), 外: [...map.querySelectorAll(".near__no, .near__here")].filter((e) => { const [x, y] = inside(e); return x < w.left || x > w.right || y < w.top || y > w.bottom; }).length,
+    }), outside: [...map.querySelectorAll(".near__no, .near__here")].filter((e) => { const [x, y] = inside(e); return x < w.left || x > w.right || y < w.top || y > w.bottom; }).length,
     note: document.getElementById("monLead").checkVisibility() && document.getElementById("monLead").textContent,
-    遠い: !document.getElementById("farFold").hidden, credit: map.querySelector(".frame__cite")?.textContent };
+    far: !document.getElementById("farFold").hidden, credit: map.querySelector(".frame__cite")?.textContent };
   }, here);
   must(r.offset.length === 3 && r.offset.every((n) => n <= 2), `番号が碑の場所からずれている: ${r.offset}`);
-  must(!r.外 && !r.遠い, `地図の外に印がある: ${JSON.stringify(r)}`);
+  must(!r.outside && !r.far, `地図の外に印がある: ${JSON.stringify(r)}`);
   must(/被災したとは限りません/.test(r.note), `断りが見えない: ${r.note}`);
   must(/国土地理院/.test(r.credit), "地図の出典が無い");
   return `碑 ${r.offset.length} つ・いちばん大きいずれ ${Math.max(...r.offset).toFixed(1)}px`;
 }, { width: 320, height: 640 });
 
-for (const [name, state, 出る] of [["読めない", 503, false], ["読めない（住所が変わって 404 の）", 404, false], ["読めた", 200, true]])
-  addCase(`地盤と揺れを${name}とき、値の断りと出典は${出る ? "出す" : "出さない"}`, async (page) => {
+for (const [name, state, emerges] of [["読めない", 503, false], ["読めない（住所が変わって 404 の）", 404, false], ["読めた", 200, true]])
+  addCase(`地盤と揺れを${name}とき、値の断りと出典は${emerges ? "出す" : "出さない"}`, async (page) => {
     await page.waitForFunction(() => document.querySelectorAll("#ground .why__item").length > 0);
     const r = await page.evaluate(() => ({ note: document.getElementById("groundNote").checkVisibility(), credit: document.getElementById("groundFrom").checkVisibility(),
       text: document.getElementById("ground").innerText, failed: KonjakuAnswer.GROUND.failed.forecast }));
-    must(r.note === 出る && r.credit === 出る, `断りか出典の出方が違う: ${JSON.stringify(r)}`);
-    must(r.text.includes(r.failed) === !出る, `読めなかったかどうかが違う: ${r.text}`);
-    return 出る ? "値と断り" : "読めなかったとだけ言う";
-  }, { setup: (page) => page.route((u) => /j-shis/.test(u.hostname), (r) => r.fulfill({ status: state, headers: 開ける, contentType: "application/json",
+    must(r.note === emerges && r.credit === emerges, `断りか出典の出方が違う: ${JSON.stringify(r)}`);
+    must(r.text.includes(r.failed) === !emerges, `読めなかったかどうかが違う: ${r.text}`);
+    return emerges ? "値と断り" : "読めなかったとだけ言う";
+  }, { setup: (page) => page.route((u) => /j-shis/.test(u.hostname), (r) => r.fulfill({ status: state, headers: openUp, contentType: "application/json",
     body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", geometry: null, properties: /sstrct/.test(r.request().url())
       ? { JNAME: "埋立地", ARV: "2.05", AVS: "180.3" } : { T30_I45_PS: "0.9", T30_I50_PS: "0.5", T30_I55_PS: "0.2", T30_I60_PS: "0.05" } }] }) })) });
 
 // 写真の見出し。在ると分かったものだけを言う。明治期の地図と、昔の写真を、別々に落として組み合わせる。
 //   [写真, 応答, 言う年代の数, 「残っていません」と言う, 読めなかったと言う]
 {
-  const isAbsent = (r) => r.fulfill({ status: 404, headers: 開ける, body: "" }), 落とす = (r) => r.abort();
-  const 年代か = /\/xyz\/(ort[^/]*|gazo\d*)\//, 二つ = ["ort_USA10", "gazo1"];
-  for (const [明, meiji] of [["読めた", null], ["無い", isAbsent], ["読めない", 落とす]])
-    for (const [写, 応答, count, 言い切る, failedCount] of [
+  const isAbsent = (r) => r.fulfill({ status: 404, headers: openUp, body: "" }), drop = (r) => r.abort();
+  const isEra = /\/xyz\/(ort[^/]*|gazo\d*)\//, pair = ["ort_USA10", "gazo1"];
+  for (const [light, meiji] of [["読めた", null], ["無い", isAbsent], ["読めない", drop]])
+    for (const [photoItem, response, count, assertStrongly, failedCount] of [
       ["全部在る", () => null, 7, false, false],
-      ["2 年代だけ読めない", (id) => 二つ.includes(id) && 落とす, 5, false, true],
-      ["2 年代だけ無い", (id) => 二つ.includes(id) && isAbsent, 5, false, false],
-      ["2 年代は読めず、ほかは無い", (id) => 二つ.includes(id) ? 落とす : isAbsent, 0, false, true],
+      ["2 年代だけ読めない", (id) => pair.includes(id) && drop, 5, false, true],
+      ["2 年代だけ無い", (id) => pair.includes(id) && isAbsent, 5, false, false],
+      ["2 年代は読めず、ほかは無い", (id) => pair.includes(id) ? drop : isAbsent, 0, false, true],
       ["全部無い", () => isAbsent, 0, true, false],
-      ["全部読めない", () => 落とす, 0, false, true],
-    ]) addCase(`写真の見出し（明治期の地図は${明}・写真は${写}）`, async (page) => {
+      ["全部読めない", () => drop, 0, false, true],
+    ]) addCase(`写真の見出し（明治期の地図は${light}・写真は${photoItem}）`, async (page) => {
       await actual(page);
-      const r = await page.evaluate(() => ({ text: document.getElementById("timeLead").textContent, 訳: document.getElementById("timeMiss").textContent,
-        選べる: [...document.querySelectorAll(".photo__era")].map((b) => b.textContent), 明治期の字: KonjakuAnswer.MEIJI_NONE }));
+      const r = await page.evaluate(() => ({ text: document.getElementById("timeLead").textContent, reasonText: document.getElementById("timeMiss").textContent,
+        selectable: [...document.querySelectorAll(".photo__era")].map((b) => b.textContent), meijiText: KonjakuAnswer.MEIJI_NONE }));
       must(r.text.includes("明治期の地図と、") === (!meiji && count > 0), `明治期の地図のことが違う: ${r.text}`);
       must((/(\d+) 年代の空中写真が残っています/.exec(r.text)?.[1] ?? "0") === String(count), `年代の数が違う: ${r.text}`);
-      must(/昔の空中写真が残っていません/.test(r.text) === 言い切る, `「残っていません」の言い方が違う: ${r.text}`);
+      must(/昔の空中写真が残っていません/.test(r.text) === assertStrongly, `「残っていません」の言い方が違う: ${r.text}`);
       must(/うまく読み込めませんでした$/.test(r.text) === failedCount, `読めなかったことの言い方が違う: ${r.text}`);
-      must(r.訳 === (meiji ? `明治期: ${r.明治期の字[meiji === isAbsent ? "absent" : "unreachable"]}` : ""), `明治期の絵が無いわけが違う: ${r.訳}`);
+      must(r.reasonText === (meiji ? `明治期: ${r.meijiText[meiji === isAbsent ? "absent" : "unreachable"]}` : ""), `明治期の絵が無いわけが違う: ${r.reasonText}`);
       // 選べる年代は、言った数と同じ（明治期と現在を足す）。現在だけなら、ボタンは無い
       const tileCount = count + 1 + (meiji ? 0 : 1);
-      must(r.選べる.length === (tileCount > 1 ? tileCount : 0), `選べる年代が、言った数と合わない: ${r.選べる}`);
-      return `「${r.text}」${r.訳 && ` ／ 「${r.訳}」`}`;
+      must(r.selectable.length === (tileCount > 1 ? tileCount : 0), `選べる年代が、言った数と合わない: ${r.selectable}`);
+      return `「${r.text}」${r.reasonText && ` ／ 「${r.reasonText}」`}`;
     }, { setup: async (page) => {
       if (meiji) await page.route(/\/xyz\/swale\//, meiji);
-      await page.route(年代か, (r) => { const f = 応答(年代か.exec(r.request().url())[1]); return f ? f(r) : r.fallback(); });
+      await page.route(isEra, (r) => { const f = response(isEra.exec(r.request().url())[1]); return f ? f(r) : r.fallback(); });
     } });
 }

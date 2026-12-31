@@ -53,6 +53,6 @@ test("地図へ戻るとき、同じ場所を覚えていれば場所を付け�
   assert.equal(mapUrl(place, null), "./?ll=35.65530,139.79670");
   assert.equal(mapUrl(place, JSON.stringify({ lat: 35.655301, lon: 139.796699 })), "./");
   assert.equal(mapUrl(place, JSON.stringify({ lat: 35.6554, lon: 139.7967 })), "./?ll=35.65530,139.79670");
-  for (const 壊れた of ["", "x", "null", "{}"]) assert.equal(mapUrl(place, 壊れた), "./?ll=35.65530,139.79670");
+  for (const isBroken of ["", "x", "null", "{}"]) assert.equal(mapUrl(place, isBroken), "./?ll=35.65530,139.79670");
   assert.equal(mapUrl({ state: "bad" }, null), "./");
 });

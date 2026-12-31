@@ -270,16 +270,16 @@ export const torn = [];        // 改行をまたいだ引用符＝取り違え�
 //   （実測: peel3d.js の pickCard() で起き、L519 以降のコメントが 1 つも落ちなかった）。
 //   拾う(字, 始, 終) を渡すと、文字列を 1 つ読むたびに呼ぶ。始・終 は、返す本文の中の位置（引用符を含む）。
 //     テンプレートは、`${…}` で区切った字の所ごとに呼ぶ（引用符は含まない）。
-export const stripJs = (s, file, 拾う = null) => {
+export const stripJs = (s, file, pick = null) => {
   const n = s.length;
   let out = "", i = 0, braces = 0, inTpl = false;
   const holes = [];
-  let 字の頭 = 0;
+  let textStart = 0;
   while (i < n) {
     const c = s[i], d = s[i + 1];
     if (inTpl) {
       if (c === "\\") { out += s.slice(i, i + 2); i += 2; continue; }
-      if (c === "`" || (c === "$" && d === "{")) 拾う?.(out.slice(字の頭), 字の頭, out.length);
+      if (c === "`" || (c === "$" && d === "{")) pick?.(out.slice(textStart), textStart, out.length);
       if (c === "`") { out += c; i++; inTpl = false; continue; }
       if (c === "$" && d === "{") { out += "${"; i += 2; holes.push(braces); braces = 0; inTpl = false; continue; }
       out += c; i++; continue;
@@ -295,13 +295,13 @@ export const stripJs = (s, file, 拾う = null) => {
         i++;
       }
       if (s.slice(st, i).includes("\n")) torn.push(`${file}「${s.slice(st, i).split("\n")[0].slice(0, 40)}…」`);
-      拾う?.(s.slice(st + 1, i - 1), outputStart, out.length);
+      pick?.(s.slice(st + 1, i - 1), outputStart, out.length);
       continue;
     }
-    if (c === "`") { out += c; i++; inTpl = true; 字の頭 = out.length; continue; }
+    if (c === "`") { out += c; i++; inTpl = true; textStart = out.length; continue; }
     if (c === "{") { braces++; out += c; i++; continue; }
     if (c === "}") {
-      if (braces === 0 && holes.length) { out += c; i++; braces = holes.pop(); inTpl = true; 字の頭 = out.length; continue; }
+      if (braces === 0 && holes.length) { out += c; i++; braces = holes.pop(); inTpl = true; textStart = out.length; continue; }
       if (braces > 0) braces--;
       out += c; i++; continue;
     }

@@ -3,7 +3,7 @@
 // 国土地理院には行かない。地形分類は、どこでも同じ 1 つの区分を返す。
 // 境目の答えは、こちらが渡すまで届かない。だから、時間を待たずに、届く順番を決められる。
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
-import { 写真へ, 写真をやめる } from "./next.mjs";
+import { toPhoto, leavePhoto } from "./next.mjs";
 
 // 移る先は 270m ほど。もっと遠いと、消し忘れた前の輪が画面の外へ出て、見つけられない
 const START = [35.6553, 139.7967], EAST = [35.6553, 139.7997], WEST = [35.6553, 139.7937];
@@ -73,11 +73,11 @@ add("場所を移ると、1 行も輪もすぐ消え、前の場所の答えが�
 
 add("空中写真を出しているあいだは消え、地図に戻すと出る", async (page) => {
   await requested(page, 1); await answerBorder(page, 0, 60); await ringShown(page);
-  await 写真へ(page);
+  await toPhoto(page);
   const photo = await page.evaluate(() => ({ ...seeBorder(), known: !document.getElementById("edge").hidden }));
   must(photo.known, "写真のあいだに、境目の答えそのものが消えている（輪が消えたわけが、写真だと言えない）");
   must(!photo.rings, "空中写真の上に、境目の輪が出ている");
-  await 写真をやめる(page); await ringShown(page);
+  await leavePhoto(page); await ringShown(page);
   return "写真のあいだだけ消える";
 });
 

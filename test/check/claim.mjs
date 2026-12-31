@@ -121,8 +121,8 @@ head("名乗り");
   const entry = loaded("name"), name = loaded("byHandoffCode");
   if (!sandbox.includes(`<span>${entry}</span>`)) failures.push(`/saved の入口のボタンが「${entry}」でない`);
   if (!/id="byCode"[^>]*>\s*<span id="byCodeText" data-say="byHandoffCode">/.test(sandbox)) failures.push("/saved の送るボタンが、SHARE の「合言葉で」を出していない");
-  const 引く数 = { "public/take.html": 2, "public/privacy.html": 2, "public/about.html": 1, "docs/SPEC.md": 1 };
-  for (const [f, count] of Object.entries(引く数)) {
+  const fetchCount = { "public/take.html": 2, "public/privacy.html": 2, "public/about.html": 1, "docs/SPEC.md": 1 };
+  for (const [f, count] of Object.entries(fetchCount)) {
     const text = await read(f), present = text.split(`「${name}」を押`).length - 1;
     if (present !== count) failures.push(`${f} に「${name}」が ${present} か所（${count} か所のはず）`);
     if (text.includes(`「${entry}」を押`)) failures.push(`${f} が、「${entry}」を押すと送るように言っている`);
@@ -130,10 +130,10 @@ head("名乗り");
   const path = (await read("public/take.html")).split(`「${entry}」の「${name}」`).length - 1;
   if (path !== 2) failures.push(`/take に、入口からの道が ${path} か所（2 か所のはず）`);
   // 「5 分だけ」は、サーバの既定とも、本番の設定（既定に勝つ。書いていなければ既定のまま）とも同じ
-  const 既定 = /ttlSec:\s*(\d+)/.exec((await read("handoff.js")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"))?.[1], とは = loaded("handoffCodeHelp").toString();
-  const 本番 = /^\s*"HANDOFF_TTL_SEC":\s*"?([^",\s]*)/m.exec(await read("wrangler.jsonc"))?.[1] ?? 既定;
-  for (const [original, seconds] of [["handoff.js の既定", 既定], ["wrangler.jsonc の HANDOFF_TTL_SEC", 本番]])
-    if (/(\d+) 分だけ/.exec(とは)?.[1] !== String(Number(seconds) / 60)) failures.push(`使える時間が、${original}（${seconds} 秒）と合わない`);
+  const defaults = /ttlSec:\s*(\d+)/.exec((await read("handoff.js")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"))?.[1], isAbout = loaded("handoffCodeHelp").toString();
+  const production = /^\s*"HANDOFF_TTL_SEC":\s*"?([^",\s]*)/m.exec(await read("wrangler.jsonc"))?.[1] ?? defaults;
+  for (const [original, seconds] of [["handoff.js の既定", defaults], ["wrangler.jsonc の HANDOFF_TTL_SEC", production]])
+    if (/(\d+) 分だけ/.exec(isAbout)?.[1] !== String(Number(seconds) / 60)) failures.push(`使える時間が、${original}（${seconds} 秒）と合わない`);
   failures.length ? bad(`別の端末へ渡すボタンの名前がそろっていない: ${failures.join(" ／ ")}`)
     : ok(`別の端末へ渡すボタンの名前は、案内している所でも同じ字（${name}）`);
 }
@@ -179,12 +179,12 @@ head("名乗り");
   const read = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
   const version = (text) => text.match(/v\d+\.\d+\.\d+/g) ?? [];
   // 「β 版は降ろした」のような、もう無いと言う文は名乗りではない。段落で切ってから、文で切って見る。
-  const もう無い = /降ろ|運んでいない|やめ|使わない|言わない|書かない|残っていない|消し|外し|前は|だった/;
-  const level = (text) => text.split(/\n\s*\n/).flatMap((b) => b.replace(/\n/g, " ").split("。")).filter((sentence) => !もう無い.test(sentence))
+  const goneAlready = /降ろ|運んでいない|やめ|使わない|言わない|書かない|残っていない|消し|外し|前は|だった/;
+  const level = (text) => text.split(/\n\s*\n/).flatMap((b) => b.replace(/\n/g, " ").split("。")).filter((sentence) => !goneAlready.test(sentence))
     .flatMap((sentence) => sentence.match(/プロトタイプ|[αβ] ?版|正式版|(?<![A-Za-zα-ωΑ-Ω])β(?![A-Za-zα-ωΑ-Ω])/g) ?? []);
   const failures = [];
-  const screen = await read("public/about.html"), 画面の版 = version(screen);
-  if (画面の版.length !== 1) failures.push(`public/about.html の版が ${画面の版.length} か所（1 か所のはず）`);
+  const screen = await read("public/about.html"), pageVersion = version(screen);
+  if (pageVersion.length !== 1) failures.push(`public/about.html の版が ${pageVersion.length} か所（1 か所のはず）`);
   for (const f of ["README.md", "docs/SPEC.md"]) {
     const present = version(await read(f));
     if (present.length) failures.push(`${f} に版が書いてある: ${present.join("・")}（版は public/about.html にだけ書く）`);
@@ -194,7 +194,7 @@ head("名乗り");
     if (present.length) failures.push(`${f} が段の名前を名乗っている: ${present.join("・")}`);
   }
   failures.length ? bad(`版の名乗り: ${failures.join(" ／ ")}`)
-    : ok(`版を名乗るのは public/about.html の 1 か所だけ（${画面の版[0]}）。README と SPEC には無い`);
+    : ok(`版を名乗るのは public/about.html の 1 か所だけ（${pageVersion[0]}）。README と SPEC には無い`);
 }
 
 // ── README も、⚠ 画面と同じ限界を書いているか ────────────────────
@@ -235,9 +235,9 @@ head("名乗り");
   else ok("README も、画面と同じ 3 段（載る → 届く → 残らない）を書いている");
 
   // ⚠ **場所が届く先を、⚠ 名指していること**（⚠ 「送りません」だけだと、⚠ どこにも届かないと読める）。
-  const 届く先 = ["国土地理院", "J-SHIS", "重ねるハザードマップ"]
+  const reachableUrls = ["国土地理院", "J-SHIS", "重ねるハザードマップ"]
     .filter((x) => !rd.split("\n").some((l) => l.startsWith("- **") && l.includes(x) && /とき$/.test(l)));
-  届く先.length ? bad(`README が、⚠ 見ている場所の届く先を書いていない: ${届く先.join("、")}`)
+  reachableUrls.length ? bad(`README が、⚠ 見ている場所の届く先を書いていない: ${reachableUrls.join("、")}`)
     : ok("README が、⚠ 見ている場所の届く先（国土地理院・J-SHIS・重ねるハザードマップ）を書いている");
 }
 
@@ -250,13 +250,13 @@ head("名乗り");
   const put = /cf-connecting-ip/.test((await readFile(join(ROOT, "handoff.js"), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"));
   if (!put) bad("handoff.js が接続元を読んでいない（⚠ 文書とこの検査を直す）");
   // ⚠ **置くことは、⚠ 言い回しが文書ごとに違う**ので、⚠ 1 つずつ持つ（⚠ 「SHA-256」の字が在るだけでは足りない）。
-  for (const [f, 置くこと] of [
+  for (const [f, mustPlace] of [
     ["SECURITY.md", /接続元IPと時刻から作った値（SHA-256）を、回数と一緒にD1に置く。/],
     ["docs/SPEC.md", /置くもの:`SHA-256\(接続元IP＋窓の開始時刻\)`・回数・窓が終わる時刻（D1の`handoff_attempt`）/],
   ]) {
     const text = (await readFile(join(ROOT, f), "utf8")).replace(/[⚠*\s]/g, "");
     const failures = [
-      [置くこと, "何から作った値を置くか"],
+      [mustPlace, "何から作った値を置くか"],
       [/元のIPを割り出せないとは言えない/, "割り出せないとは言えないこと"],
       [/いつまでに消えるかは(約束できない|言えない)/, "いつ消えるか"],
     ].filter(([re]) => !re.test(text)).map(([, n]) => n);
@@ -354,7 +354,7 @@ for (const f of htmlFiles) {
 {
   const limit = 1024;
   const failures = [];
-  const 余り = [];
+  const leftovers = [];
   for (const f of htmlFiles) {
     // ⚠ **バイトで測る**（⚠ 字数ではない。⚠ 日本語は 1 字 3 バイト）。
     //   ⚠ **コメントを落とさない。**⚠ **落とすと、⚠ 実際に配るバイト数より短く見える。**
@@ -362,13 +362,13 @@ for (const f of htmlFiles) {
     const i = b.indexOf(Buffer.from("<meta charset", "utf8"));
     if (i < 0) { failures.push(`${f}: <meta charset> が無い`); continue; }
     if (i >= limit) failures.push(`${f}: <meta charset> が ${i} バイト目（⚠ ${limit} を超えると文字化けする）`);
-    余り.push({ f, 余り: limit - i });
+    leftovers.push({ f, leftovers: limit - i });
   }
   if (!htmlFiles.length) failures.push("HTML が 1 つも無い（⚠ この検査が何も見ていない）");
-  const 一番狭い = 余り.sort((a, b) => a.余り - b.余り)[0];
+  const narrowest = leftovers.sort((a, b) => a.leftovers - b.leftovers)[0];
   failures.length ? bad(failures.join(" ／ "))
               : ok(`<meta charset> は ${htmlFiles.length} 画面すべてで 先頭 ${limit} バイトの中`
-                 + `（⚠ 余りが最も少ないのは ${一番狭い.f} の ${一番狭い.余り} バイト）`);
+                 + `（⚠ 余りが最も少ないのは ${narrowest.f} の ${narrowest.leftovers} バイト）`);
 }
 
 // ⚠ **索引の正本（`canonical`）と `sitemap.xml` が、⚠ 同じ顔ぶれであること**（2026-09-11）。
@@ -385,21 +385,21 @@ for (const f of htmlFiles) {
 //   ⚠ **ここが見るのは顔ぶれの一致だけ。**⚠ **在りかの主張は下の塊が持つ**（⚠ 2 か所で見ない）。
 {
   const failures = [];
-  const 正本 = new Map();
+  const sourceOfTruth = new Map();
   for (const f of htmlFiles) {
     const s = src[f].replace(HTML_COMMENT, " ");
     const c = s.match(/<link rel="canonical" href="([^"]+)">/)?.[1];
     if (!c) continue;
-    正本.set(f, c);
+    sourceOfTruth.set(f, c);
     const og = s.match(/og:url"\s+content="([^"]+)"/)?.[1];
     if (c !== og) failures.push(`${f}: 索引の正本と og:url が割れている（${c} ／ ${og}）`);
   }
   for (const f of ["deep.html", "saved.html", "take.html"])
-    if (正本.has(f)) failures.push(`${f} に索引の正本を置いている（⚠ 場所や控えが無いと成立しない画面）`);
+    if (sourceOfTruth.has(f)) failures.push(`${f} に索引の正本を置いている（⚠ 場所や控えが無いと成立しない画面）`);
 
   const sm = (await readFile(join(PUB, "sitemap.xml"), "utf8").catch(() => "")).replace(HTML_COMMENT, " ");
   if (!sm) failures.push("public/sitemap.xml を読めない");
-  const A = [...正本.values()].sort();
+  const A = [...sourceOfTruth.values()].sort();
   const B = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
   if (!A.length) failures.push("索引の正本を持つ画面が 1 つも無い（⚠ この検査が何も見ていない）");
   if (A.join("\n") !== B.join("\n")) {
@@ -426,17 +426,17 @@ for (const f of htmlFiles) {
   if (!r) failures.push("public/robots.txt が無い（⚠ 置くと決めた）");
   else {
     // ⚠ **コメントを先に落とす**（⚠ 説明に書いた字を、⚠ 検査が拾わないため。`CLAUDE.md` §5）
-    const 実 = r.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    const realFile = r.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
     // ⚠ **検索を塞いでいないこと**（⚠ 塞ぐと sitemap 以前の問題になる）
-    if (!/^Allow:\s*\/\s*$/m.test(実)) failures.push("robots.txt が検索に開いていない（⚠ Allow: / が無い）");
-    if (/^Disallow:\s*\/\s*$/m.test(実.split(/^User-agent:\s*\*/m)[1]?.split(/^User-agent:/m)[0] ?? ""))
+    if (!/^Allow:\s*\/\s*$/m.test(realFile)) failures.push("robots.txt が検索に開いていない（⚠ Allow: / が無い）");
+    if (/^Disallow:\s*\/\s*$/m.test(realFile.split(/^User-agent:\s*\*/m)[1]?.split(/^User-agent:/m)[0] ?? ""))
       failures.push("robots.txt が、⚠ すべてを塞いでいる（⚠ User-agent: * に Disallow: /）");
     // ⚠ **AI の学習を拒んでいること**（⚠ 2026-09-30 まで配信の側が返していた意思）
-    if (!/ai-train\s*=\s*no/.test(実)) failures.push("robots.txt が AI 学習の拒否を言っていない（⚠ Content-Signal）");
-    const 拒否 = [...実.matchAll(/^User-agent:\s*([^\s*]+)\s*$/gm)].map((m) => m[1]);
-    if (拒否.length < 3) failures.push(`AI 学習の相手を名指ししていない（⚠ ${拒否.length} 件）`);
+    if (!/ai-train\s*=\s*no/.test(realFile)) failures.push("robots.txt が AI 学習の拒否を言っていない（⚠ Content-Signal）");
+    const rejection = [...realFile.matchAll(/^User-agent:\s*([^\s*]+)\s*$/gm)].map((m) => m[1]);
+    if (rejection.length < 3) failures.push(`AI 学習の相手を名指ししていない（⚠ ${rejection.length} 件）`);
     // ⚠ **sitemap の在りかを知らせること。**⚠ **URL が canonical 側と食い違わないこと。**
-    const sm = 実.match(/^Sitemap:\s*(\S+)\s*$/m)?.[1];
+    const sm = realFile.match(/^Sitemap:\s*(\S+)\s*$/m)?.[1];
     if (!sm) failures.push("robots.txt が sitemap の在りかを知らせていない");
     else if (sm !== `${SITE}/sitemap.xml`)
       failures.push(`robots.txt の Sitemap が、⚠ 配信している場所と違う: ${sm}`);
@@ -450,18 +450,18 @@ for (const f of htmlFiles) {
 {
   const failures = [], { KonjakuAnswer: A, KonjakuWords: W } = loadScript(["words.js", "answer.js"]);
   const screenFiles = listPublic(/\.js$/, ["answer.js"]);
-  const 字たち = [A.MAP.failed, A.MAP.tryLater, A.MAP.noLandClass, A.MAP.monumentsUnreadable, A.WHERE.map, A.SAVE.cannotSave, A.SAVE.cannotRemember,
+  const texts = [A.MAP.failed, A.MAP.tryLater, A.MAP.noLandClass, A.MAP.monumentsUnreadable, A.WHERE.map, A.SAVE.cannotSave, A.SAVE.cannotRemember,
     A.SAVE.asIs, A.COPY.done, A.COPY.failed, A.MONUMENT.credit, A.MONUMENT.builtYear(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.humanMadeLabel()];
-  if (字たち.some((t) => typeof t !== "string" || t.length < 5)) failures.push(`字を読めていない: ${JSON.stringify(字たち)}`);
+  if (texts.some((t) => typeof t !== "string" || t.length < 5)) failures.push(`字を読めていない: ${JSON.stringify(texts)}`);
   else for (const f of screenFiles) {
     const body = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
-    for (const t of 字たち) if (body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
+    for (const t of texts) if (body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
   }
   for (const [absent, hasFailed] of [[A.MAP.noLandClass, A.MAP.failed], [A.MAP.noLandClass, A.landformUnread(false)], [A.MAP.nothingNearby, A.MAP.monumentsUnreadable], [A.GROUND.absent.soil, A.GROUND.failed.soil],
     [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.photo({ remaining: 0, failedCount: 0 }).heading, W.photo({ failedCount: null }).heading]])
     if (!absent || !hasFailed || absent === hasFailed || /ありません|残っていません|範囲の外/.test(hasFailed)) failures.push(`「無い」と「読めなかった」が混ざっている: 「${absent}」「${hasFailed}」`);
   failures.length ? bad(`画面をまたぐ字が、answer.js の 1 か所に無い: ${failures.join(" ／ ")}`)
-              : ok(`画面をまたぐ ${字たち.length} の字は answer.js の 1 か所（ほかの JS ${screenFiles.length} 本を見た）。「無い」と「読めなかった」は別の字`);
+              : ok(`画面をまたぐ ${texts.length} の字は answer.js の 1 か所（ほかの JS ${screenFiles.length} 本を見た）。「無い」と「読めなかった」は別の字`);
 }
 
 // 空中写真が残っているかを言う字は、words.js の 1 か所。
@@ -469,13 +469,13 @@ for (const f of htmlFiles) {
 {
   const failures = [];
   const { photo, photoRecord } = loadScript("words.js").KonjakuWords;
-  const 分からない = "うまく読み込めませんでした";
-  const absent = "この場所には、昔の空中写真が残っていません", hasFailed = `昔の空中写真を、${分からない}`;
+  const cannotDetermine = "うまく読み込めませんでした";
+  const absent = "この場所には、昔の空中写真が残っていません", hasFailed = `昔の空中写真を、${cannotDetermine}`;
   for (const [provide, heading, others = ""] of [
     [{ remaining: 7, failedCount: 0, meiji: true }, "明治期の地図と、7 年代の空中写真が残っています"],
     [{ remaining: 7, failedCount: 0, meiji: false }, "7 年代の空中写真が残っています"],
-    [{ remaining: 5, failedCount: 2, meiji: true }, `明治期の地図と、5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、うまく読み込めませんでした"],
-    [{ remaining: 5, failedCount: 2 }, `5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、うまく読み込めませんでした"],
+    [{ remaining: 5, failedCount: 2, meiji: true }, `明治期の地図と、5 年代の空中写真が残っています。ほかの 2 年代は、${cannotDetermine}`, "ほかの 2 年代は、うまく読み込めませんでした"],
+    [{ remaining: 5, failedCount: 2 }, `5 年代の空中写真が残っています。ほかの 2 年代は、${cannotDetermine}`, "ほかの 2 年代は、うまく読み込めませんでした"],
     // 1 つも残っていないと言えるのは、全部を確かめたときだけ。明治期の地図の有無では変わらない
     ...[true, false].flatMap((meiji) => [
       [{ remaining: 0, failedCount: 0, meiji }, absent], [{ remaining: 0, failedCount: 1, meiji }, hasFailed],
@@ -488,10 +488,10 @@ for (const f of htmlFiles) {
   for (const [provide, text] of [
     [{ remaining: 5, failedCount: 2, all: 7 }, "5 年代が残っていました（5 年代を確かめました）／ほかの 2 年代は、うまく読み込めませんでした"],
     [{ remaining: 0, failedCount: 0, all: 7 }, "0 年代が残っていました（7 年代を確かめました）"],
-    [{ remaining: 0, failedCount: 7, all: 7 }, 分からない],
+    [{ remaining: 0, failedCount: 7, all: 7 }, cannotDetermine],
   ]) if (photoRecord(provide).join("／") !== text) failures.push(`記録 ${JSON.stringify(provide)} → ${photoRecord(provide).join("／")}`);
 
-  const 直書き = [
+  const hardcoded = [
     /空中写真[をはが、]*[^"'`<\n]{0,12}(読み込め|読め|残ってい)(ません|ない|ます)/,   // 残っている・いない・読めない
     /年代分?[はが、]*[^"'`<\n]{0,8}(読み込めません|残っていま)/,
     /(昔の|過去の)空中写真[をがは]/,
@@ -502,7 +502,7 @@ for (const f of htmlFiles) {
     if (!/\.(js|html)$/.test(f) || /^(vendor|data)\//.test(f) || f === "words.js") continue;
     seen++;
     const text = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
-    for (const re of 直書き) { const m = text.match(re); if (m) failures.push(`${f} に直に書いてある: 「${m[0]}」`); }
+    for (const re of hardcoded) { const m = text.match(re); if (m) failures.push(`${f} に直に書いてある: 「${m[0]}」`); }
   }
   for (const [f, apiName] of [["top.js", "photo"], ["deep.js", "photo"], ["deep.js", "photoRecord"], ["verify.js", "photo"], ["verify.js", "partialPhotos"]])
     if (!(await readFile(join(PUB, f), "utf8")).includes(`KonjakuWords.${apiName}(`)) failures.push(`${f} が words.js の ${apiName} を使っていない`);

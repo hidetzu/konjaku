@@ -46,17 +46,17 @@ const NOW = 1_756_400_000_000;
 {
   const src = readFileSync(WORKER, "utf8");
   // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ 説明の字面を自分で拾わないため）
-  const 実体 = src.replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-  const 名前つき = [...実体.matchAll(/^export\s+(?!default\b)(\S+)\s*([A-Za-z0-9_$]*)/gm)]
+  const entity = src.replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
+  const named = [...entity.matchAll(/^export\s+(?!default\b)(\S+)\s*([A-Za-z0-9_$]*)/gm)]
     .map((m) => `${m[1]} ${m[2]}`.trim());
-  名前つき.length === 0
+  named.length === 0
     ? ok("Worker の入口は `export default` だけ（⚠ 名前つき export を置くと workerd が起動しない）")
-    : bad(`Worker の入口に名前つき export がある: ${名前つき.join(" / ")}`
+    : bad(`Worker の入口に名前つき export がある: ${named.join(" / ")}`
         + "。⚠ **`wrangler dev --local` が起動しなくなる**（⚠ 本番と `--dry-run` は通るので気づけない）");
 
   // ⚠ **名前は問わない**（2026-09-01。⚠ 入口が 1 つになり、⚠ `route as handoff` で借りている）。
   //   ⚠ **見るのは「中身を `handoff.js` から借りていること」**。⚠ **入口へ書き戻していないこと。**
-  /^\s*import\s+\{[^}]*\broute\b[^}]*\}\s+from\s+"\.\/handoff\.js"/m.test(実体)
+  /^\s*import\s+\{[^}]*\broute\b[^}]*\}\s+from\s+"\.\/handoff\.js"/m.test(entity)
     ? ok("Worker の入口は、⚠ 中身を handoff.js から借りている")
     : bad("Worker の入口が handoff.js の route を読んでいない（⚠ 中身が入口へ戻っている可能性）");
 }
@@ -66,16 +66,16 @@ const NOW = 1_756_400_000_000;
 //   ⚠ **30 文字だと 30⁸ ＝ 656,100,000,000 で合わない。**
 {
   const n = W.ALPHABET.length;
-  const 通り = BigInt(n) ** BigInt(W.CODE_LENGTH);
-  通り === 1_099_511_627_776n
-    ? ok(`合言葉の組み合わせが、決めた数と合う（${n} 文字 × ${W.CODE_LENGTH} 桁 ＝ ${通り}）`)
-    : bad(`合言葉の組み合わせが、決めた数と違う: ${通り}（決めたのは 1,099,511,627,776）`
+  const ways = BigInt(n) ** BigInt(W.CODE_LENGTH);
+  ways === 1_099_511_627_776n
+    ? ok(`合言葉の組み合わせが、決めた数と合う（${n} 文字 × ${W.CODE_LENGTH} 桁 ＝ ${ways}）`)
+    : bad(`合言葉の組み合わせが、決めた数と違う: ${ways}（決めたのは 1,099,511,627,776）`
         + "。⚠ **ADR の確率の数字が、⚠ そのまま意味を失う**");
 
   // ⚠ **読み違える字を、⚠ 出す側に入れない**（⚠ 打つ側で寄せる）
-  const 紛らわしい = [..."ILOU"].filter((c) => W.ALPHABET.includes(c));
-  紛らわしい.length
-    ? bad(`合言葉に読み違えやすい字が入っている: ${紛らわしい.join(" ")}`)
+  const confusing = [..."ILOU"].filter((c) => W.ALPHABET.includes(c));
+  confusing.length
+    ? bad(`合言葉に読み違えやすい字が入っている: ${confusing.join(" ")}`)
     : ok("合言葉の字から I / L / O / U を外している（⚠ 打つ側で 0 と 1 に寄せる）");
 
   new Set(W.ALPHABET).size === n
@@ -213,32 +213,32 @@ const NOW = 1_756_400_000_000;
 
   const env = { DB: fakeDb(), HANDOFF_ATTEMPT_LIMIT: "100" };
   const { code } = await (await W.postHandoff(post("x"), env, NOW)).json();
-  const 壊れ = ["%", "%zz", "K7QM%4", "%E3%81", "%FF", `${code}%`, "%".repeat(8000)];
-  const 違う = [];
-  for (const text of 壊れ) {
+  const broken = ["%", "%zz", "K7QM%4", "%E3%81", "%FF", `${code}%`, "%".repeat(8000)];
+  const differing = [];
+  for (const text of broken) {
     const res = await callApi(text, env);
     const b = await res.json();
-    if (res.status !== 404 || b.error !== "not_found") 違う.push(`${text.slice(0, 12)} → ${res.status}`);
+    if (res.status !== 404 || b.error !== "not_found") differing.push(`${text.slice(0, 12)} → ${res.status}`);
   }
-  違う.length
-    ? bad(`% の表記が壊れた合言葉が 404 not_found にならない: ${違う.join(" ／ ")}`)
-    : ok(`% の表記が壊れた合言葉は 404 not_found（⚠ 500 にしない。${壊れ.length} 通り）`);
+  differing.length
+    ? bad(`% の表記が壊れた合言葉が 404 not_found にならない: ${differing.join(" ／ ")}`)
+    : ok(`% の表記が壊れた合言葉は 404 not_found（⚠ 500 にしない。${broken.length} 通り）`);
 
   // ⚠ **正しい表記は、⚠ これまでどおり通ること**
-  const 表記 = [...code].map((c) => `%${c.charCodeAt(0).toString(16)}`).join("");
-  const 正しい = await callApi(表記, env);
-  正しい.status === 200
+  const notation = [...code].map((c) => `%${c.charCodeAt(0).toString(16)}`).join("");
+  const correct = await callApi(notation, env);
+  correct.status === 200
     ? ok("正しい % 表記の合言葉は、⚠ そのまま取り出せる")
-    : bad(`正しい % 表記の合言葉で取り出せない: ${正しい.status}`);
+    : bad(`正しい % 表記の合言葉で取り出せない: ${correct.status}`);
 
   // ⚠ **壊れたものも、⚠ 試した回数に入ること**（⚠ 先に返す形にすると、⚠ ここが落ちる）
   const env2 = { DB: fakeDb(), HANDOFF_ATTEMPT_LIMIT: "2" };
   await callApi("%", env2);
   await callApi("%zz", env2);
-  const 三回目 = await callApi("23456789", env2);
-  三回目.status === 429
+  const thirdTime = await callApi("23456789", env2);
+  thirdTime.status === 429
     ? ok("% の表記が壊れた合言葉も、⚠ 試行として数えている")
-    : bad(`% の表記が壊れた合言葉が、⚠ 試行に数えられていない: ${三回目.status}`);
+    : bad(`% の表記が壊れた合言葉が、⚠ 試行に数えられていない: ${thirdTime.status}`);
 }
 
 // ---- ⚠ ⑦ 振り分け ----
@@ -267,7 +267,7 @@ const NOW = 1_756_400_000_000;
 // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ この注記自身を拾わないため）。
 {
   const code = readFileSync(WORKER, "utf8").replace(HEAD_COMMENT, "");
-  const 禁じ手 = [
+  const forbiddenWays = [
     ["JSON.parse(", "⚠ payload を解こうとしている"],
     ["atob(", "⚠ payload を解こうとしている"],
     ["DecompressionStream", "⚠ payload を解こうとしている"],
@@ -278,10 +278,10 @@ const NOW = 1_756_400_000_000;
   // ⚠ **`request.json()` は口の形を読むためのもの**（⚠ `payload` の中身ではない）。
   //   ⚠ **そこだけ外してから見る。**⚠ 外し方を広げない。
   const body = code.replace(/await request\.json\(\)/g, "");
-  const hit = 禁じ手.filter(([w]) => body.includes(w)).map(([w, why]) => `${w} ${why}`);
+  const hit = forbiddenWays.filter(([w]) => body.includes(w)).map(([w, why]) => `${w} ${why}`);
   hit.length
     ? bad(`サーバが荷物の中身を読もうとしている: ${hit.join(" ／ ")}`)
-    : ok(`サーバは荷物の中身を読んでいない（⚠ ${禁じ手.length} 通りで見た）`);
+    : ok(`サーバは荷物の中身を読んでいない（⚠ ${forbiddenWays.length} 通りで見た）`);
 }
 
 // ---- ⚠ ⑩ まだ配信につながっていないことを、⚠ 黙って進めない ----

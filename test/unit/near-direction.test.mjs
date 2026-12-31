@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
-import { METERS_PER_DEGREE as 度m } from "../map-math.mjs";
+import { METERS_PER_DEGREE as degreesToM } from "../map-math.mjs";
 
 const { KonjakuPoint, KonjakuDisplacement, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js"]);
 const { directionBetween } = KonjakuDisplacement, { border } = loadScript("border.js", { KonjakuPoint, KonjakuDisplacement, KonjakuGeo }).KonjakuBorder;
@@ -11,13 +11,13 @@ const { classify, arrange } = loadScript("near.js").KonjakuNear;
 const { BORDER, bearingNames } = loadScript("answer.js").KonjakuAnswer;
 
 const nameEntries = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
-const latitude = 35.67, longitude = 139.8, 縮み = Math.cos(latitude * Math.PI / 180);
+const latitude = 35.67, longitude = 139.8, shrink = Math.cos(latitude * Math.PI / 180);
 const spread = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 
 // 足元の広い面 A と、deg の向きの 10m 先から始まる面 B
 const polygons = (deg) => {
   const t = deg * Math.PI / 180;
-  const pointOf = (before, x) => [longitude + (before * Math.sin(t) + x * Math.cos(t)) / 度m / 縮み, latitude + (before * Math.cos(t) - x * Math.sin(t)) / 度m];
+  const pointOf = (before, x) => [longitude + (before * Math.sin(t) + x * Math.cos(t)) / degreesToM / shrink, latitude + (before * Math.cos(t) - x * Math.sin(t)) / degreesToM];
   const polygon = (code, ringMark) => ({ properties: { code }, geometry: { type: "Polygon", coordinates: [[...ringMark, ringMark[0]]] } });
   return [polygon("A", [pointOf(-90, -90), pointOf(10, -90), pointOf(10, 90), pointOf(-90, 90)]), polygon("B", [pointOf(10, -90), pointOf(90, -90), pointOf(90, 90), pointOf(10, 90)])];
 };
@@ -28,14 +28,14 @@ test("境目の 8 方角の字と、地図に置く印の場所が、同じ方�
     assert.equal(r.state, "ok");
     assert.equal(BORDER.directionText({ bearing: r.bearing, m: 10 }), `${text}へ 10m`);
     const [mark] = arrange(classify({ monument: { state: "ok", items: [] }, border: { ok: true, value: "B", from: "A", evidence: { unread: 0 }, ...r } }));
-    const 印の向き = Math.atan2((mark.point.lon - longitude) * 縮み, mark.point.lat - latitude) * 180 / Math.PI;
-    assert.ok(spread(印の向き, i * 45) < 1, `字は「${text}へ」なのに、印は ${印の向き.toFixed()} 度に在る`);
+    const markDirectionOf = Math.atan2((mark.point.lon - longitude) * shrink, mark.point.lat - latitude) * 180 / Math.PI;
+    assert.ok(spread(markDirectionOf, i * 45) < 1, `字は「${text}へ」なのに、印は ${markDirectionOf.toFixed()} 度に在る`);
   });
 });
 
 test("方角の字は、どの向きでも 22.5 度より狂わない", () => {
   for (let degrees = 0; degrees < 360; degrees++) {
-    const t = degrees * Math.PI / 180, text = bearingNames[directionBetween({ lon: longitude, lat: latitude }, { lon: longitude + 10 * Math.sin(t) / 度m / 縮み, lat: latitude + 10 * Math.cos(t) / 度m })];
+    const t = degrees * Math.PI / 180, text = bearingNames[directionBetween({ lon: longitude, lat: latitude }, { lon: longitude + 10 * Math.sin(t) / degreesToM / shrink, lat: latitude + 10 * Math.cos(t) / degreesToM })];
     assert.ok(spread(nameEntries.indexOf(text) * 45, degrees) <= 22.5, `${degrees} 度を「${text}」と言う`);
   }
 });

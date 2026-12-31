@@ -5,19 +5,19 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
 const { polygons, isInsidePolygon, relativeArea } = loadScript(["domain/displacement.js", "geo.js"]).KonjakuGeo;
-const rect = (西, 南, 東, 北) => [[西, 南], [東, 南], [東, 北], [西, 北], [西, 南]];
+const rect = (west, south, east, north) => [[west, south], [east, south], [east, north], [west, north], [west, south]];
 
 test("点が区分の中に在るかは、穴を除いて、離れた面も見て決める", () => {
-  const 穴あき = { type: "Polygon", coordinates: [rect(0, 0, 10, 10), rect(4, 4, 6, 6)] };
-  assert.deepEqual([[1, 1], [5, 5], [11, 5]].map(([x, y]) => isInsidePolygon({ lon: x, lat: y }, 穴あき)), [true, false, false]);
+  const withHole = { type: "Polygon", coordinates: [rect(0, 0, 10, 10), rect(4, 4, 6, 6)] };
+  assert.deepEqual([[1, 1], [5, 5], [11, 5]].map(([x, y]) => isInsidePolygon({ lon: x, lat: y }, withHole)), [true, false, false]);
   // 1 つ目の面の穴に在っても、2 つ目の面が覆っていれば中
-  const 二つ = { type: "MultiPolygon", coordinates: [穴あき.coordinates, [rect(4.5, 4.5, 5.5, 5.5)], [rect(20, 0, 30, 10)]] };
-  assert.deepEqual([[5, 5], [4.2, 4.2], [25, 5]].map(([x, y]) => isInsidePolygon({ lon: x, lat: y }, 二つ)), [true, false, true]);
+  const pair = { type: "MultiPolygon", coordinates: [withHole.coordinates, [rect(4.5, 4.5, 5.5, 5.5)], [rect(20, 0, 30, 10)]] };
+  assert.deepEqual([[5, 5], [4.2, 4.2], [25, 5]].map(([x, y]) => isInsidePolygon({ lon: x, lat: y }, pair)), [true, false, true]);
 });
 
 test("隣り合う区分の境の上の点は、どちらか 1 つだけに入る", () => {
-  const 西 = { type: "Polygon", coordinates: [rect(0, 0, 1, 1)] }, 東 = { type: "Polygon", coordinates: [rect(1, 0, 2, 1)] };
-  assert.equal([西, 東].filter((f) => isInsidePolygon({ lon: 1, lat: 0.5 }, f)).length, 1);
+  const west = { type: "Polygon", coordinates: [rect(0, 0, 1, 1)] }, east = { type: "Polygon", coordinates: [rect(1, 0, 2, 1)] };
+  assert.equal([west, east].filter((f) => isInsidePolygon({ lon: 1, lat: 0.5 }, f)).length, 1);
 });
 
 test("形の無い区分、面でない形、中身の無い面は、どこも中にしない", () => {

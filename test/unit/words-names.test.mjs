@@ -7,17 +7,17 @@ import { loadScript } from "./lib.mjs";
 
 const nameList = (f, lead) => [...readFileSync(new URL(`../../public/${f}`, import.meta.url), "utf8")
   .matchAll(new RegExp(`(?<![\\p{L}.])${lead}\\.([\\p{L}]+)`, "gu"))].map((m) => m[1]);
-const そろう = (active, text, count) => {
+const assertSameNames = (active, text, count) => {
   assert.equal(active.length, count, `使っている所を読めていない: ${active}`);
   assert.deepEqual([...new Set(active)].sort(), Object.keys(text).sort());
 };
 
 test("下地の出典の字は、2 つの描き方のどちらにも在る", () => {
   const active = ["basemap.js", "basemap-vector.js"].flatMap((f) => nameList(f, "g\\.KonjakuWords\\.basemapCredits"));
-  そろう(active, loadScript("words.js").KonjakuWords.basemapCredits, 2);
+  assertSameNames(active, loadScript("words.js").KonjakuWords.basemapCredits, 2);
 });
 
 test("土地の高さの説明の字は、部品が引く名とそろっている", () => {
   const { KonjakuAnswer } = loadScript("answer.js");
-  そろう(nameList("components/near-height/near-height.js", "words"), loadScript("nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords.heightText, 3);
+  assertSameNames(nameList("components/near-height/near-height.js", "words"), loadScript("nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords.heightText, 3);
 });

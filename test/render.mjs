@@ -30,9 +30,9 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 
 // 知らない引数なら、流さずに止まる。黙って無視すると、--help や打ち間違いで全件が流れる
-const 知らない = process.argv.slice(2).filter((a) => a !== "--count" && !/^--(suite|only|group|shard)=./.test(a));
-if (知らない.length) {
-  console.log(`\x1b[31m知らない引数: ${知らない.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --group=core か search ／ --shard=1/2 ／ --count）\x1b[0m`);
+const unknownArgs = process.argv.slice(2).filter((a) => a !== "--count" && !/^--(suite|only|group|shard)=./.test(a));
+if (unknownArgs.length) {
+  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --group=core か search ／ --shard=1/2 ／ --count）\x1b[0m`);
   process.exit(1);
 }
 

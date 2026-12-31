@@ -22,12 +22,12 @@ test("絵の組をどう替えても、猶予を過ぎて 1 枚も届いてい�
   const name = Object.keys(image);
   for (let totalTiles = 0; totalTiles <= 6; totalTiles++) for (let n = 0; n < 3 ** totalTiles; n++) for (const elapsed of [0, grace - 1, grace, 60000]) {
     const pairs = Array.from({ length: totalTiles }, (_, i) => name[Math.floor(n / 3 ** i) % 3]), items = pairs.map((k) => image[k]);
-    const 訳 = `${pairs.join("・")} ${elapsed}ms`, text = screen(pairs, elapsed);
-    if (pairs.includes("出た")) assert.equal(text, "", 訳);
-    else if (elapsed >= grace) assert.notEqual(text, "", 訳);
+    const reasonText = `${pairs.join("・")} ${elapsed}ms`, text = screen(pairs, elapsed);
+    if (pairs.includes("出た")) assert.equal(text, "", reasonText);
+    else if (elapsed >= grace) assert.notEqual(text, "", reasonText);
     // 「読み込めませんでした」と言うのは、全部の失敗を見たときだけ
-    assert.equal(text.includes("読み込めませんでした"), totalTiles > 0 && pairs.every((k) => k === "だめ"), 訳);
-    assert.equal(isAllShown(items), totalTiles > 0 && pairs.every((k) => k === "出た"), 訳);
+    assert.equal(text.includes("読み込めませんでした"), totalTiles > 0 && pairs.every((k) => k === "だめ"), reasonText);
+    assert.equal(isAllShown(items), totalTiles > 0 && pairs.every((k) => k === "出た"), reasonText);
   }
 });
 

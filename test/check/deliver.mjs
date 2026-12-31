@@ -481,30 +481,30 @@ head("8. CI の固定");
     //   ⚠ **先に打つと、⚠ 出ていないものに「出た」の印が付く。**
     {
       const levels = [...dep.body.matchAll(/^      - name:\s*(.+?)\s*$/gm)].map((m) => m[1]);
-      const 確かめ = levels.findIndex((n) => /出たものが、手元と同じか/.test(n));
+      const verification = levels.findIndex((n) => /出たものが、手元と同じか/.test(n));
       const mark = levels.findIndex((n) => /版の印/.test(n));
       mark < 0
         ? bad("出したあと、⚠ 版の印を残す段が無い（⚠ 戻す先を言えない）")
-        : 確かめ < 0
+        : verification < 0
           ? bad("出たものを確かめる段が無い（⚠ この検査が何も見ていない）")
-          : mark < 確かめ
+          : mark < verification
             ? bad(`版の印が、⚠ 出たことを確かめる前に来ている（${levels.join(" → ")}）`
                 + "（⚠ **出ていないものに「出た」の印が付く**）")
-            : ok(`版の印は、⚠ 出たことを確かめた後に残す（${levels[確かめ]} → ${levels[mark]}）`);
+            : ok(`版の印は、⚠ 出たことを確かめた後に残す（${levels[verification]} → ${levels[mark]}）`);
 
       // ⚠ **版は `public/about.html` の 1 か所から読むこと**（⚠ 数字を書き写さない）。
       //   ⚠ **コメントと `::error::` の字を落としてから見る**（2026-09-01。⚠ 実際に素通りした）。
       //     ⚠ **読む先を別のファイルへ変えても、⚠ 説明の字が残って通っていた**（`CLAUDE.md` §5）。
       //   ⚠ **見るのは、⚠ 実際に版を取り出している行だけ。**
-      const 印の中身 = (/- name:[^\n]*版の印[\s\S]*?(?=\n      - name:|$)/.exec(dep.body)?.[0] ?? "")
+      const tokenContent = (/- name:[^\n]*版の印[\s\S]*?(?=\n      - name:|$)/.exec(dep.body)?.[0] ?? "")
         .split("\n").filter((l) => !/^\s*#/.test(l) && !/::error::/.test(l)).join("\n");
-      const 取り出す = /v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+'\s+(\S+)/.exec(印の中身)?.[1] ?? "";
-      取り出す === "public/about.html"
+      const extract = /v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+'\s+(\S+)/.exec(tokenContent)?.[1] ?? "";
+      extract === "public/about.html"
         ? ok("版は public/about.html の 1 か所から読む（⚠ 数字を 2 か所に持たない）")
-        : bad(`版を読む先が public/about.html でない: ${取り出す || "読めない"}`
+        : bad(`版を読む先が public/about.html でない: ${extract || "読めない"}`
             + "（⚠ 数字が 2 か所になる。⚠ 静的検査 ⑱ が守っているのは about.html の 1 か所）");
       // ⚠ **既に在る印を打ち直さないこと**（⚠ 動かすと、⚠ 前に見た人と中身が変わる）。
-      /打ち直さない|exit 0/.test(印の中身)
+      /打ち直さない|exit 0/.test(tokenContent)
         ? ok("同じ版の印が既に在れば、⚠ 打ち直さない")
         : bad("同じ版の印を打ち直しうる（⚠ 前にその印で見た人と、⚠ 中身が変わる）");
     }
@@ -568,10 +568,10 @@ head("8. CI の固定");
   // 出した直後は新旧が混ざって返る。一致したファイルが、次に古いほうへ戻ることもある。
   //   ゆるめると「たまたま 1 回そろった」で通り、きつくすると反映の遅れだけで赤くなる。
   // 各回の結果を順に渡し、「続ける」以外が出た回と、その答えを見る。1 回の取り直しは 9 秒とみなす。
-  const 回す = (一致か, total = 173) => {
+  const runAll = (isMatch, total = 173) => {
     const attempt = [];
     for (let elapsedMs = 9000; elapsedMs < deadlineMs * 2; elapsedMs += intervalMs + 9000) {
-      attempt.push(一致か(attempt.length));
+      attempt.push(isMatch(attempt.length));
       const action = nextAction({ total, attempt, elapsedMs });
       if (action !== "続ける") return `${action}@${attempt.length}`;
     }
@@ -579,48 +579,48 @@ head("8. CI の固定");
   };
   const listItems = (...x) => (i) => x[i] ?? false;
   // 締め切りまで回せるのは 13 回（24 秒ごと。13 回目が 297 秒に終わり、次は間に合わない）
-  const 待ち方 = [
-    ["続けて 2 回そろえば通る", 回す(listItems(true, true)), "通す@2"],
-    ["1 回そろって戻ったら、数え直す", 回す(listItems(true, false, true, true)), "通す@4"],
-    ["そろう・違うが交互なら、締め切りで赤", 回す((i) => i % 2 === 0), "赤@13"],
-    ["ずっとそろわなければ（違う・取れない）、締め切りで赤", 回す(() => false), "赤@13"],
-    ["締め切りの直前に 1 回だけそろっても、通さない", 回す((i) => i === 12), "赤@13"],
-    ["締め切りの直前に続けて 2 回そろえば、通る", 回す((i) => i >= 11), "通す@13"],
+  const waitMethod = [
+    ["続けて 2 回そろえば通る", runAll(listItems(true, true)), "通す@2"],
+    ["1 回そろって戻ったら、数え直す", runAll(listItems(true, false, true, true)), "通す@4"],
+    ["そろう・違うが交互なら、締め切りで赤", runAll((i) => i % 2 === 0), "赤@13"],
+    ["ずっとそろわなければ（違う・取れない）、締め切りで赤", runAll(() => false), "赤@13"],
+    ["締め切りの直前に 1 回だけそろっても、通さない", runAll((i) => i === 12), "赤@13"],
+    ["締め切りの直前に続けて 2 回そろえば、通る", runAll((i) => i >= 11), "通す@13"],
     ["締め切りを過ぎてからそろっても、通さない",
       nextAction({ total: 173, attempt: [true, true], elapsedMs: deadlineMs }), "赤"],
     ["照合するファイルが 0 件なら赤", nextAction({ total: 0, attempt: [true, true], elapsedMs: 0 }), "赤"],
   ];
-  const mismatches = 待ち方.filter(([, got, want]) => got !== want).map(([name, got, want]) => `${name}: ${got}（${want} のはず）`);
+  const mismatches = waitMethod.filter(([, got, want]) => got !== want).map(([name, got, want]) => `${name}: ${got}（${want} のはず）`);
   mismatches.length
     ? bad(`照合の待ち方が仕様どおりでない: ${mismatches.join(" ／ ")}`)
-    : ok(`照合は、全部そろった回が続けて 2 回で通り、締め切りで赤になる（${待ち方.length} 通り）`);
+    : ok(`照合は、全部そろった回が続けて 2 回で通り、締め切りで赤になる（${waitMethod.length} 通り）`);
 
   // 実際に回す側。外へは出ない（取り方と時計を差し替える）。
   //   a.js は 1 回目に一致し、2 回目に古いほうへ戻る。b.js は 1 回目だけ取れない。
   {
     const version = { "a.js": ["新", "古", "新", "新"], "b.js": [null, "新", "新", "新"] }, count = { "a.js": 0, "b.js": 0 };
-    const 記録 = [];
+    const record = [];
     let t = 0;
-    const 通った = await compareDeploy([["a.js", "新"], ["b.js", "新"]], (rel) => rel, {
+    const passed = await compareDeploy([["a.js", "新"], ["b.js", "新"]], (rel) => rel, {
       fetcher: async (rel) => { t += 4000; const body = version[rel][count[rel]++];
         return { body, place: "NRT", why: "HTTP 500" }; },
-      now: () => t, waitFor: async (ms) => { t += ms; }, log: (l) => 記録.push(l) });
-    const text = 記録.join("\n");
-    通った && count["a.js"] === 4 && count["b.js"] === 4
+      now: () => t, waitFor: async (ms) => { t += ms; }, log: (l) => record.push(l) });
+    const text = record.join("\n");
+    passed && count["a.js"] === 4 && count["b.js"] === 4
       ? ok("照合は、一致したファイルも毎回取り直す（戻ったことを見逃さない）")
-      : bad(`一致したファイルを取り直していない: 通った=${通った} 取った回数 ${JSON.stringify(count)}（4 ずつのはず）`);
+      : bad(`一致したファイルを取り直していない: 通った=${passed} 取った回数 ${JSON.stringify(count)}（4 ずつのはず）`);
     /a\.js: .*返ってきた [0-9a-f]{12} ／ 手元 [0-9a-f]{12} ／ 場所 NRT/.test(text) && /b\.js: .*HTTP 500/.test(text)
       ? ok("通らなかったものは、返ってきた中身のハッシュ・状態の番号・返した場所を残す")
       : bad(`通らなかった理由を見分けられない: ${text}`);
 
     // 1 回の取り直しが長引いても、締め切りで切る（10 秒かかる取得が 100 件 ＝ 1 回で 1000 秒）
     t = 0;
-    const 遅い = await compareDeploy(Array.from({ length: 100 }, (_, i) => [`${i}.js`, "新"]), (rel) => rel, {
+    const slow = await compareDeploy(Array.from({ length: 100 }, (_, i) => [`${i}.js`, "新"]), (rel) => rel, {
       fetcher: async () => { t += 10_000; return { body: "新", place: "NRT" }; },
       now: () => t, waitFor: async (ms) => { t += ms; }, log: () => {} });
-    !遅い && t <= deadlineMs + 10_000
+    !slow && t <= deadlineMs + 10_000
       ? ok("1 回の取り直しが長引いても、締め切りで切って赤にする")
-      : bad(`締め切りを越えて取り続けている: ${t / 1000} 秒・通った=${遅い}`);
+      : bad(`締め切りを越えて取り続けている: ${t / 1000} 秒・通った=${slow}`);
   }
   // 返らない取得を、待ち続けない（手元に、返事をしないサーバを立てる）
   {
@@ -647,7 +647,7 @@ head("8. CI の固定");
 
 // 実描画のケースが、書いてあるだけで何件か。走者を通さずに数える。
 //   ケースを持つファイルは、実際に歩いて集める（一覧を書き写すと、足したときに数え漏らす）。
-async function 書いてある件数() {
+async function writtenCount() {
   let itemCount = 0;
   for (const f of readdirSync(join(ROOT, "test/render")).filter((x) => x.endsWith(".mjs")))
     itemCount += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
@@ -657,24 +657,24 @@ async function 書いてある件数() {
 // ── ベクトルの地図の見張り（週 1 回）が、壊れ方を見分けるか ──────────
 // 外へは出ない。偽の返事で、緑 1 通りと赤 3 通りを見る。本番の描き方が変わって見張りが動かなくなったときも、ここで分かる。
 {
-  const { 見張る, 要るもの } = await import(pathToFileURL(join(ROOT, "test/vector-live-check.mjs")).href);
+  const { watch, requirements } = await import(pathToFileURL(join(ROOT, "test/vector-live-check.mjs")).href);
   const { map, tile } = await import(pathToFileURL(join(ROOT, "test/render/basemap-fake.mjs")).href);
-  const 返事 = (全体) => async (_, { headers }) => {
+  const reply = (wholeText) => async (_, { headers }) => {
     const [, a, b] = /bytes=(\d+)-(\d+)/.exec(headers.range).map(Number);
-    return new Response(全体.subarray(a, b + 1), { status: 206, headers: { etag: '"a"' } });
+    return new Response(wholeText.subarray(a, b + 1), { status: 206, headers: { etag: '"a"' } });
   };
   // 偽物に在るのは、水面と町の名だけ
-  const needed = 要るもの.filter(([name]) => ["水面", "町の名"].includes(name)), differences = [];
-  for (const [caseName, fetchFile, 要, 望み] of [
-    ["読める", 返事(map()), needed, "✓"],
+  const needed = requirements.filter(([name]) => ["水面", "町の名"].includes(name)), differences = [];
+  for (const [caseName, fetchFile, required, expectation] of [
+    ["読める", reply(map()), needed, "✓"],
     ["断られる", async () => new Response("", { status: 403 }), needed, "届かない"],
     ["通信が落ちる", async () => { throw new TypeError("fetch failed"); }, needed, "届かない"],
-    ["地図でない中身", 返事(Buffer.alloc(20000, 65)), needed, "形が違う"],
-    ["層の名が全部違う", 返事(map({ content: tile.知らない層 })), needed, "層や項目が無い"],
-    ["一部の層が無い", 返事(map()), 要るもの, "層や項目が無い"],
+    ["地図でない中身", reply(Buffer.alloc(20000, 65)), needed, "形が違う"],
+    ["層の名が全部違う", reply(map({ content: tile.unknownLayer })), needed, "層や項目が無い"],
+    ["一部の層が無い", reply(map()), requirements, "層や項目が無い"],
   ]) {
-    const textList = [], 緑 = await 見張る({ fetchFile, needed: 要, interval: 0, pending: [0], log: (s) => textList.push(s) });
-    if (緑 !== (望み === "✓") || !textList[0].includes(望み) || textList.length !== (緑 ? 1 : 3)) differences.push(`${caseName}: ${textList.join(" ／ ")}`);
+    const textList = [], green = await watch({ fetchFile, needed: required, interval: 0, pending: [0], log: (s) => textList.push(s) });
+    if (green !== (expectation === "✓") || !textList[0].includes(expectation) || textList.length !== (green ? 1 : 3)) differences.push(`${caseName}: ${textList.join(" ／ ")}`);
   }
   differences.length
     ? bad(`ベクトルの地図の見張りが、壊れ方を見分けない: ${differences.join(" ｜ ")}`)
@@ -693,8 +693,8 @@ async function 書いてある件数() {
   const bad3 = [];
   let seen = 0;
   // 知らない引数や、中身の無い引数では、止まる（--count を添えるので、止まらなくても画面は流れない）
-  for (const 引数 of ["--help", "--only", "--only="])
-    if (spawnSync(process.execPath, [runner, "--count", 引数]).status !== 1) bad3.push(`${引数} で止まらない`);
+  for (const args of ["--help", "--only", "--only="])
+    if (spawnSync(process.execPath, [runner, "--count", args]).status !== 1) bad3.push(`${args} で止まらない`);
   // ⚠ **2026-09-01: β の suite を落とした**（`docs/adr/0080`）。⚠ 残るのは v0.1.0 だけ。
   for (const [suite, group] of [["next", "core"], ["next", "search"]]) {
     const whole = count([`--suite=${suite}`, `--group=${group}`]);
@@ -711,7 +711,7 @@ async function 書いてある件数() {
   //   ⚠ わざと 1 件落としてみたら、⚠ **この検査は緑のままだった。**
   // ⚠ **だから、⚠ ケースの一覧そのものと突き合わせる**（⚠ 走者を通さない道）。
   //   ⚠ **掟 §3 は「2 つ持つなら機械で突き合わせろ」。**⚠ これがその突き合わせ。
-  const declared = await 書いてある件数();
+  const declared = await writtenCount();
   if (seen !== declared) {
     bad3.push(`走者が回すのは ${seen} 件だが、⚠ 書いてあるのは ${declared} 件`);
   }
@@ -814,35 +814,35 @@ async function 書いてある件数() {
 {
   const scope = join(ROOT, "test/render-scope.mjs"), runner = join(ROOT, "test/render.mjs");
   const run = (file, args) => execFileSync(process.execPath, [file, ...args], { encoding: "utf8" }).trim();
-  const 書いてある = await 書いてある件数();
+  const isWritten = await writtenCount();
   const differences = [];
-  let 本数 = 0;
-  for (const [どこ, args] of [["main 向け", ["--all"]], ["PR 向け", ["--files=public/top.js"]]]) {
-    const 計画 = JSON.parse(run(scope, ["--json", ...args]));
-    本数 = 計画.length;
-    let 合計 = 0;
+  let requestCount = 0;
+  for (const [where, args] of [["main 向け", ["--all"]], ["PR 向け", ["--files=public/top.js"]]]) {
+    const plan = JSON.parse(run(scope, ["--json", ...args]));
+    requestCount = plan.length;
+    let sum = 0;
     const responders = new Map();
-    for (const p of 計画) {
+    for (const p of plan) {
       const n = Number(run(runner, ["--count", `--suite=${p.suite}`, `--group=${p.group}`,
         ...(p.shard ? [`--shard=${p.shard}`] : [])]).split(/\s+/).pop());
-      if (!n) differences.push(`${どこ}: ${p.name} が 0 件`);
-      合計 += n;
+      if (!n) differences.push(`${where}: ${p.name} が 0 件`);
+      sum += n;
       const k = `${p.suite}/${p.group}`;
       responders.set(k, [...(responders.get(k) ?? []), p.shard || "1/1"]);
     }
     // 件数が合っていても、同じ番号が 2 本あれば、ほかの番号が抜けている
     for (const [k, v] of responders) {
-      const 全部で = Number(v[0].split("/")[1]);
-      const needed = Array.from({ length: 全部で }, (_, i) => `${i + 1}/${全部で}`);
-      if ([...v].sort().join() !== needed.sort().join()) differences.push(`${どこ}: ${k} の分け方が ${v.join("、")}`);
+      const inTotal = Number(v[0].split("/")[1]);
+      const needed = Array.from({ length: inTotal }, (_, i) => `${i + 1}/${inTotal}`);
+      if ([...v].sort().join() !== needed.sort().join()) differences.push(`${where}: ${k} の分け方が ${v.join("、")}`);
     }
-    if (合計 !== 書いてある) differences.push(`${どこ}: 計画を足すと ${合計} 件、書いてあるのは ${書いてある} 件`);
+    if (sum !== isWritten) differences.push(`${where}: 計画を足すと ${sum} 件、書いてあるのは ${isWritten} 件`);
     for (const k of ["name", "id"])
-      if (new Set(計画.map((p) => p[k])).size !== 計画.length) differences.push(`${どこ}: ${k} が重なっている`);
+      if (new Set(plan.map((p) => p[k])).size !== plan.length) differences.push(`${where}: ${k} が重なっている`);
   }
   differences.length
     ? bad(`CI の実描画の計画に、抜けか重なりがある: ${differences.join(" ／ ")}`)
-    : ok(`CI の実描画の計画（${本数} 本）を足すと、書いてあるケースの全部になる`);
+    : ok(`CI の実描画の計画（${requestCount} 本）を足すと、書いてあるケースの全部になる`);
 }
 
 // ── ⚠ 「実描画が読まない」という主張を、⚠ 実物の import と突き合わせる ──

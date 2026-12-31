@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
 const { position, longitude, latitude, tileWidthM } = loadScript(["domain/displacement.js", "geo.js"]).KonjakuGeo, { distanceBetween } = loadScript("domain/displacement.js").KonjakuDisplacement;
-const isNear = (a, b, difference, 訳) => assert.ok(Math.abs(a - b) <= difference, `${訳 ?? ""} ${a} と ${b}`);
+const isNear = (a, b, difference, reasonText) => assert.ok(Math.abs(a - b) <= difference, `${reasonText ?? ""} ${a} と ${b}`);
 
 test("門前仲町は、いつも同じタイルに入る", () => {
   const p = position({ lon: 139.7965, lat: 35.6717 }, 16);

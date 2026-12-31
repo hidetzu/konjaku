@@ -8,7 +8,7 @@ const { KonjakuPoint, KonjakuDisplacement, KonjakuGeo } = loadScript(["domain/po
 const { border } = loadScript("border.js", { KonjakuPoint, KonjakuDisplacement, KonjakuGeo }).KonjakuBorder;
 
 // 赤道の上に、東西に並ぶ面。経度 0.001 度が 111m
-const polygon = (code, 西, 東) => ({ properties: { code }, geometry: { type: "Polygon", coordinates: [[[西, -1], [東, -1], [東, 1], [西, 1], [西, -1]]] } });
+const polygon = (code, west, east) => ({ properties: { code }, geometry: { type: "Polygon", coordinates: [[[west, -1], [east, -1], [east, 1], [west, 1], [west, -1]]] } });
 
 test("境目までの距離と、向きと、向こうの区分を返す", () => {
   const r = border([polygon("A", -1, 0.001), polygon("B", 0.001, 1)], { lon: 0, lat: 0 });

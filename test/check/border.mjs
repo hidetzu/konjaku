@@ -26,30 +26,30 @@ const polygon = (code, x0, y0, x1, y1) => ({ type: "Feature", properties: { code
 
 // 返事は "dx,dy" → 面の並び（読めた）・404・500・"切れた"。書いていないタイルは、自分の区分で埋まっている。
 //   呼ぶたびに器を作るので、タイルの控えは残らない。
-const 器を作る = (返事, requested = []) => {
+const createContainer = (reply, requested = []) => {
   const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 };
   const fetch = async (url) => {
     requested.push(url);
     const m = /classification1\/16\/(\d+)\/(\d+)\.geojson$/.exec(url);
     if (!m) throw new Error(`知らない相手: ${url}`);
     const x = +m[1], y = +m[2], k = `${x - X},${y - Y}`;
-    const v = 返事[k] ?? 返事.others ?? [polygon(own, x, y, x + 1, y + 1)];
+    const v = reply[k] ?? reply.others ?? [polygon(own, x, y, x + 1, y + 1)];
     if (v === "切れた") throw new TypeError("Failed to fetch");
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
   return loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "domain/land/landform-keys.js", "domain/land/display-keys.js", "domain/answer.js", "domain/land/landform-table.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
 };
-const 隣の境目 = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
+const neighborBorder = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
 
 {
   const failures = [];
   // 名: [返事, 状態, why, 読めた / 404 / 読めなかった]
-  const 表に = {
-    "全部読めて、境目が在る": [{ "1,0": 隣の境目 }, "ok", undefined, "9/0/0"],
+  const intoTable = {
+    "全部読めて、境目が在る": [{ "1,0": neighborBorder }, "ok", undefined, "9/0/0"],
     "全部読めて、範囲に無い": [{}, "absent", "見えない", "9/0/0"],
     "一部が 404 で、範囲に無い": [{ "-1,-1": 404, "0,-1": 404 }, "absent", "見えない", "7/2/0"],
-    "一部が 404 で、境目が在る": [{ "1,0": 隣の境目, "-1,0": 404 }, "ok", undefined, "8/1/0"],
+    "一部が 404 で、境目が在る": [{ "1,0": neighborBorder, "-1,0": 404 }, "ok", undefined, "8/1/0"],
     "9 枚とも 404": [{ others: 404 }, "absent", "足元が無い", "0/9/0"],
     "足元に面が無い": [{ "0,0": [] }, "absent", "足元が無い", "9/0/0"],
     "1 枚だけ 500": [{ "1,1": 500 }, "unreachable", undefined, "8/0/1"],
@@ -59,10 +59,10 @@ const 隣の境目 = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
     "足元のタイルを読めない": [{ "0,0": 500 }, "unreachable", undefined, "8/0/1"],
     "1 枚だけ読めず、残りは 404": [{ others: 404, "0,0": 500 }, "unreachable", undefined, "0/8/1"],
     "9 枚とも切れた": [{ others: "切れた" }, "unreachable", undefined, "0/0/9"],
-    "一部を読めなくても、境目が在る": [{ "1,0": 隣の境目, "-1,0": 500 }, "ok", undefined, "8/0/1"],
+    "一部を読めなくても、境目が在る": [{ "1,0": neighborBorder, "-1,0": 500 }, "ok", undefined, "8/0/1"],
   };
-  for (const [name, [返事, state, why, tileCount]] of Object.entries(表に)) {
-    const requested = [], r = await 器を作る(返事, requested).border(point), e = r.evidence ?? {};
+  for (const [name, [reply, state, why, tileCount]] of Object.entries(intoTable)) {
+    const requested = [], r = await createContainer(reply, requested).border(point), e = r.evidence ?? {};
     if (r.state !== state || r.ok !== (state === "ok")) failures.push(`${name}: ${r.state}（${state} のはず）`);
     if (r.why !== why) failures.push(`${name}: why が ${r.why}`);
     if (`${e.tiles}/${e.absent}/${e.unread}` !== tileCount) failures.push(`${name}: 枚数が ${e.tiles}/${e.absent}/${e.unread}（${tileCount} のはず）`);
@@ -71,14 +71,14 @@ const 隣の境目 = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
   }
   failures.length
     ? bad(`境目の答えが、読めたタイルと合わない: ${failures.slice(0, 4).join(" ／ ")}`)
-    : ok(`読めなかったタイルが在れば、境目が「無い」と言わない。404 は読めなかったことにしない（${Object.keys(表に).length} 通り）`);
+    : ok(`読めなかったタイルが在れば、境目が「無い」と言わない。404 は読めなかったことにしない（${Object.keys(intoTable).length} 通り）`);
 }
 
 {
   // 読めなかった 1 枚は控えに残らず、もう一度調べれば答えが変わる。読めた 8 枚は取り直さない。
-  const 返事 = { "1,1": 500 }, requested = [], K = 器を作る(返事, requested);
+  const reply = { "1,1": 500 }, requested = [], K = createContainer(reply, requested);
   const before = await K.border(point);
-  delete 返事["1,1"];
+  delete reply["1,1"];
   const after = await K.border(point);
   before.state === "unreachable" && after.state === "absent" && requested.length === 10
     ? ok("調べ直すと、読めなかったタイルだけを取り直し、読めれば「範囲に無い」と言う")

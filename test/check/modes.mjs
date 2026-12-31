@@ -25,7 +25,7 @@ const meiji = loadScript("land.js", { Konjaku: { STATE } }).KonjakuLand.toMeijiA
 
 const arrange = (r) => `${r.map.state}/${r.land.state}/${r.meiji.state}/${r.photo.state}`;
 const yearOf = (state, blank = false, id = "e") => ({ id, state, blank });
-const 七 = (...s) => ({ state: "x", eras: Array.from({ length: 7 }, (_, i) => yearOf(s[i] ?? s.at(-1), false, `e${i}`)) });
+const seven = (...s) => ({ state: "x", eras: Array.from({ length: 7 }, (_, i) => yearOf(s[i] ?? s.at(-1), false, `e${i}`)) });
 
 const terrainAnswer = {
   "在る": [{ ok: true, state: "ok", value: "旧水部", fine: true }, "ok", null],
@@ -38,7 +38,7 @@ const terrainAnswer = {
   "途中": [undefined, "pending"],
   "読めたと言うのに値が無い": [{ ok: true, state: "ok", value: null }, "unreachable"],
 };
-const 明治 = {
+const meijiValue = {
   "面の区分": [meiji({ state: "ok", ok: true, value: "田" }), "ok", null],
   "堤防": [meiji({ state: "ok", ok: true, value: "堤防", line: true }), "ok", null],
   "この点に区分が無い": [meiji({ state: "ok", ok: true, value: null, none: true }), "ok", "noClass"],
@@ -51,13 +51,13 @@ const 明治 = {
   "知らない種類": [{ kind: "まだ無い種類" }, "unreachable"],
 };
 const photo = {
-  "7 年代とも在る": [七("ok"), "ok", 7, 0],
-  "1 年代だけ在る": [七("ok", "absent"), "ok", 1, 0],
-  "1 年代だけ在り、ほかは読めない": [七("ok", "unreachable"), "ok", 1, 6],
-  "7 年代とも無い": [七("absent"), "absent", 0, 0],
-  "7 年代とも白紙": [{ eras: 七("ok").eras.map((e) => ({ ...e, blank: true })) }, "absent", 0, 0],
-  "7 年代とも読めない": [七("unreachable"), "unreachable", 0, 7],
-  "6 年代が無く、1 年代を読めない": [七("unreachable", "absent"), "unreachable", 0, 1],
+  "7 年代とも在る": [seven("ok"), "ok", 7, 0],
+  "1 年代だけ在る": [seven("ok", "absent"), "ok", 1, 0],
+  "1 年代だけ在り、ほかは読めない": [seven("ok", "unreachable"), "ok", 1, 6],
+  "7 年代とも無い": [seven("absent"), "absent", 0, 0],
+  "7 年代とも白紙": [{ eras: seven("ok").eras.map((e) => ({ ...e, blank: true })) }, "absent", 0, 0],
+  "7 年代とも読めない": [seven("unreachable"), "unreachable", 0, 7],
+  "6 年代が無く、1 年代を読めない": [seven("unreachable", "absent"), "unreachable", 0, 1],
   "白紙と、読めない年代だけ": [{ eras: [yearOf("ok", true), yearOf("unreachable")] }, "unreachable", 0, 1],
   "年代の結果が無い": [{ state: "ok" }, "unreachable", 0, 0],
   "年代が 0 件": [{ state: "ok", eras: [] }, "unreachable", 0, 0],
@@ -69,16 +69,16 @@ const photo = {
 {
   const differences = [];
   let count = 0;
-  for (const [a, [terrain, ground, 地の訳]] of Object.entries(terrainAnswer))
-    for (const [b, [meiji, 明, 訳]] of Object.entries(明治))
-      for (const [c, [photos, 写, tileCount, 不明]] of Object.entries(photo)) {
+  for (const [a, [terrain, ground, groundTranslation]] of Object.entries(terrainAnswer))
+    for (const [b, [meiji, light, reasonText]] of Object.entries(meijiValue))
+      for (const [c, [photos, photoItem, tileCount, unknown]] of Object.entries(photo)) {
         count++;
         const r = M.classify({ terrain, meiji, photos });
         const name = `地形=${a}・明治期=${b}・写真=${c}`;
-        if (arrange(r) !== `ok/${ground}/${明}/${写}`) differences.push(`${name}: ${arrange(r)}`);
-        else if (r.land.reason !== 地の訳) differences.push(`${name}: 成り立ちの訳が ${r.land.reason}`);
-        else if (r.meiji.reason !== 訳) differences.push(`${name}: 明治期の訳が ${r.meiji.reason}`);
-        else if (r.photo.eras.length !== tileCount || r.photo.unread !== 不明)
+        if (arrange(r) !== `ok/${ground}/${light}/${photoItem}`) differences.push(`${name}: ${arrange(r)}`);
+        else if (r.land.reason !== groundTranslation) differences.push(`${name}: 成り立ちの訳が ${r.land.reason}`);
+        else if (r.meiji.reason !== reasonText) differences.push(`${name}: 明治期の訳が ${r.meiji.reason}`);
+        else if (r.photo.eras.length !== tileCount || r.photo.unread !== unknown)
           differences.push(`${name}: 出せる ${r.photo.eras.length}・読めない ${r.photo.unread}`);
       }
   differences.length
@@ -91,12 +91,12 @@ const photo = {
   // 何も渡さない = 全部これから
   if (arrange(M.classify()) !== "ok/pending/pending/pending") failures.push(`何も渡さないとき ${arrange(M.classify())}`);
   // 古い順のまま、渡された年代そのものを返し、渡したものを書き換えない
-  const v = 七("ok", "absent", "ok", "unreachable", "ok"), before = JSON.stringify(v);
-  const 出せる = M.classify({ photos: v }).photo.eras;
-  if (出せる.map((e) => e.id).join() !== "e0,e2,e4,e5,e6" || 出せる[0] !== v.eras[0]) failures.push(`年代の並びが変わった: ${出せる.map((e) => e.id)}`);
+  const v = seven("ok", "absent", "ok", "unreachable", "ok"), before = JSON.stringify(v);
+  const canShow = M.classify({ photos: v }).photo.eras;
+  if (canShow.map((e) => e.id).join() !== "e0,e2,e4,e5,e6" || canShow[0] !== v.eras[0]) failures.push(`年代の並びが変わった: ${canShow.map((e) => e.id)}`);
   if (JSON.stringify(v) !== before) failures.push("渡した結果を書き換えている");
   // 場所を替えても同じ年代。無ければ、残る中でいちばん古いもの
-  const selectedRow = (before, listItems = 出せる) => M.selectEra(listItems, before)?.id ?? null;
+  const selectedRow = (before, listItems = canShow) => M.selectEra(listItems, before)?.id ?? null;
   const selected = [selectedRow("e4"), selectedRow("e1"), selectedRow(null), selectedRow("e4", [])].join();
   if (selected !== "e4,e0,e0,") failures.push(`出す年代の選び方が違う: ${selected}`);
   // 状態の字は verify.js と同じもの
@@ -106,13 +106,13 @@ const photo = {
   //   この見分けでは言い分けられない。
   const Z = read("top.js").includes("const Z = Konjaku.landformTiles.FINE;")
     && Number(read("source/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/)?.[1]);
-  const 縮尺 = [...VERIFY.matchAll(/id: "(?:ort_|gazo)\w+".*?min: (\d+), max: (\d+)/g)].map((m) => [+m[1], +m[2]]);
-  if (!Z || 縮尺.length !== 7) failures.push(`縮尺を読めていない（この検査が何も見ていない）: Z=${Z}・${縮尺.length} 年代`);
-  else if (縮尺.some(([min, max]) => Z < min || Z > max)) failures.push(`地図の縮尺 ${Z} で出せない年代がある`);
+  const zoom = [...VERIFY.matchAll(/id: "(?:ort_|gazo)\w+".*?min: (\d+), max: (\d+)/g)].map((m) => [+m[1], +m[2]]);
+  if (!Z || zoom.length !== 7) failures.push(`縮尺を読めていない（この検査が何も見ていない）: Z=${Z}・${zoom.length} 年代`);
+  else if (zoom.some(([min, max]) => Z < min || Z > max)) failures.push(`地図の縮尺 ${Z} で出せない年代がある`);
   // 持たないもの（コメントを除いて見る）
-  const 素 = src.replace(LINE_COMMENT, "$1");
-  for (const 禁 of ["document", "fetch", "setTimeout", "Date", "Storage", "KonjakuAnswer", "innerWidth"])
-    if (素.includes(禁)) failures.push(`modes.js が ${禁} を触っている`);
+  const stripped = src.replace(LINE_COMMENT, "$1");
+  for (const forbidden of ["document", "fetch", "setTimeout", "Date", "Storage", "KonjakuAnswer", "innerWidth"])
+    if (stripped.includes(forbidden)) failures.push(`modes.js が ${forbidden} を触っている`);
   failures.length
     ? bad(`見かたの見分けの作り: ${failures.join(" ／ ")}`)
     : ok("見かたの見分けは、画面・通信・時計を持たず、渡されたものを変えない");
