@@ -8,13 +8,13 @@ import { shiftPlace, tilePosition } from "../map-math.mjs";
 
 const pageNumber = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>「近く」の印</title>
 <meta name="viewport" content="width=device-width">
-<link rel="stylesheet" href="./theme.css"><link rel="stylesheet" href="./components/near-marks/near-marks.css">
+<link rel="stylesheet" href="./pages/theme.css"><link rel="stylesheet" href="./components/near-marks/near-marks.css">
 <link rel="stylesheet" href="./components/near-list/near-list.css">
 <style>body{margin:0;background:var(--bg);font-family:sans-serif} #m{position:relative;height:420px;overflow:hidden;background:#dfe3dc}
 #n,#w{padding:12px;background:var(--surface)}</style>
 <div id="m"></div><div id="n"></div><div id="w"></div>
-${["domain/point", "domain/displacement", "domain/bounds", "words", "swale", "geo", "border", "static-json", "domain/land/landform-keys", "domain/land/display-keys", "domain/answer", "domain/land/landform-table",
-  "source/land/gsi-landform", "application/land/answer-landform", "verify", "land", "answer", "monument", "near", "walk", "nearby-words",
+${["domain/point", "domain/displacement", "domain/bounds", "text/words", "domain/land/land-cover-classes", "domain/geo", "domain/nearby/border", "source/static-json", "domain/land/landform", "domain/answer",
+  "source/land/gsi-landform", "application/land/answer-landform", "source/verify", "source/land", "text/answer", "source/nearby/monuments", "domain/nearby/list", "source/nearby/walks", "text/nearby-words",
     "components/near-list/near-list", "components/near-marks/near-marks"]
     .map((n) => `<script src="./${n}.js"></script>`).join("")}
 <script>

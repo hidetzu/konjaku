@@ -1,10 +1,10 @@
-// 明治期の凡例の元になる、画面に映る画素の数え方（public/swale.js）。
+// 明治期の凡例の元になる、画面に映る画素の数え方（public/domain/land/land-cover-classes.js）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { SWALE, countVisible, toNamedCounts } = loadScript("swale.js").KonjakuSwale;
-const { select } = loadScript("legend.js").KonjakuLegend;
+const { SWALE, countVisible, toNamedCounts } = loadScript("domain/land/land-cover-classes.js").KonjakuSwale;
+const { select } = loadScript("domain/land/legend.js").KonjakuLegend;
 // 0 は色の無い所、255 は凡例に無い色、1〜14 は区分の番号に 1 を足したもの
 const classes = Uint8Array.from({ length: 256 * 256 }, (_, i) => (i * 7 + (i >> 8)) % 15 || (i % 3 ? 0 : 255));
 // 画素を 1 つずつ見て、画面の中に始まるものだけを数える

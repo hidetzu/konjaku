@@ -1,6 +1,6 @@
 // 静的検査 — 見かた（地図・成り立ち・明治期・写真）が在るかの見分け
 //
-// public/modes.js を、ブラウザ抜きで実際に動かして確かめる。
+// public/application/modes.js を、ブラウザ抜きで実際に動かして確かめる。
 //   守っているのは 3 つ:
 //     読めなかった・まだ返っていない を「無い」と言わない（CLAUDE.md §1）
 //     1 つの資料の結果で、ほかの見かたを決めない
@@ -14,14 +14,14 @@ import { loadScript } from "../unit/lib.mjs";
 head("見かたの見分け");
 
 const read = (f) => readFileSync(join(ROOT, "public", f), "utf8");
-const src = read("modes.js"), VERIFY = read("verify.js");
+const src = read("application/modes.js"), VERIFY = read("source/verify.js");
 
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、ここか下の呼び出しで落ちる。
-const { KonjakuModes: M } = loadScript(["land.js", "modes.js"]);   // land.js は、残っている年代の数え方
+const { KonjakuModes: M } = loadScript(["source/land.js", "application/modes.js"]);   // land.js は、残っている年代の数え方
 
 // 生の読み取りから通すため、land.js の正規化も本物を使う（置き場も通信も渡さない）。
 const STATE = { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" };
-const meiji = loadScript("land.js", { Konjaku: { STATE } }).KonjakuLand.toMeijiAnswer;
+const meiji = loadScript("source/land.js", { Konjaku: { STATE } }).KonjakuLand.toMeijiAnswer;
 
 const arrange = (r) => `${r.map.state}/${r.land.state}/${r.meiji.state}/${r.photo.state}`;
 const yearOf = (state, blank = false, id = "e") => ({ id, state, blank });
@@ -104,7 +104,7 @@ const photo = {
     failures.push("状態の字が verify.js と違う");
   // どの年代も、地図の縮尺（top.js の Z）で出せること。出せない年代が混じると「在るのに出せない」が生まれ、
   //   この見分けでは言い分けられない。
-  const Z = read("top.js").includes("const Z = Konjaku.landformTiles.FINE;")
+  const Z = read("pages/top.js").includes("const Z = Konjaku.landformTiles.FINE;")
     && Number(read("source/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/)?.[1]);
   const zoom = [...VERIFY.matchAll(/id: "(?:ort_|gazo)\w+".*?min: (\d+), max: (\d+)/g)].map((m) => [+m[1], +m[2]]);
   if (!Z || zoom.length !== 7) failures.push(`縮尺を読めていない（この検査が何も見ていない）: Z=${Z}・${zoom.length} 年代`);

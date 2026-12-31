@@ -6,13 +6,13 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { loadScript } from "../lib.mjs";
 
-const KEY_FILES = ["domain/land/landform-keys.js", "domain/land/display-keys.js"];
-const { KonjakuLandformKeys, KonjakuDisplayKeys, KonjakuLandformTable, KonjakuLandCoverTable, KonjakuSwale } =
-  loadScript([...KEY_FILES, "domain/land/landform-table.js", "domain/land/land-cover-table.js", "swale.js"]);
+const LANDFORM_FILE = "domain/land/landform.js";
+const { KonjakuLandform, KonjakuLandCover, KonjakuSwale } = loadScript([LANDFORM_FILE, "domain/land/land-cover.js", "domain/land/land-cover-classes.js"]);
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
-const { findLandformKey } = KonjakuLandformKeys, { DISPLAY_KEYS, LAND_DISPLAYS, createDisplayTable, findDisplayKey, findLandDisplay } = KonjakuDisplayKeys;
-const { findLandCover } = KonjakuLandCoverTable, findLandform = KonjakuLandformTable.createLandformTable(LANDFORM_JSON.codes);
+const { LANDFORMS: ROWS, createLandformFinder, findLandform, findLandDisplay } = KonjakuLandform, { findLandCover } = KonjakuLandCover;
+const findByCode = KonjakuLandform.createLandformTable(LANDFORM_JSON.codes);
+const createRowsWith = (key, change) => ROWS.map((row) => row.key === key ? { ...row, ...change } : row);   // 1 行だけ替えた、作り物の表
 
 // 区分名、資料キー、色の種類、名が昔の姿を名指すか、国土地理院の番号
 const LANDFORMS = [
@@ -78,30 +78,30 @@ test("番号 → 資料キー: 100 の番号が、どれも決まった区分に
   assert.equal(keyByCode.size, 100);
   assert.deepEqual(Object.keys(LANDFORM_JSON.codes).sort(), [...keyByCode.keys()].sort(), "配っている表の番号と過不足が無い");
   for (const [code, key] of keyByCode) {
-    assert.deepEqual({ ...findLandform(code) }, { key, displayKey: key }, code);
-    assert.equal(findLandform(Number(code)), findLandform(code), "数で渡しても同じ");
+    assert.deepEqual({ ...findByCode(code) }, { key, displayKey: key }, code);
+    assert.equal(findByCode(Number(code)), findByCode(code), "数で渡しても同じ");
   }
 });
 
 test("番号 → 資料キー: 表に無い番号は、区分にしない", () => {
-  for (const code of ["0", "2", "10100", "99999999", "旧水部", ...NOT_LISTED]) assert.equal(findLandform(code), null, String(code));
+  for (const code of ["0", "2", "10100", "99999999", "旧水部", ...NOT_LISTED]) assert.equal(findByCode(code), null, String(code));
 });
 
 test("区分名 → 資料キー: 36 種。点の字だけが違う 2 つの台地も、別のキーになる", () => {
   assert.equal(LANDFORMS.length, 36);
   assert.deepEqual(Object.keys(LANDFORM_JSON.classes).sort(), LANDFORMS.map(([name]) => name).sort(), "配っている表の区分と過不足が無い");
-  for (const [name, key] of LANDFORMS) assert.equal(findLandformKey(name), key);
-  assert.notEqual(findLandformKey("台地･段丘"), findLandformKey("台地・段丘"));
-  for (const name of NOT_LISTED) assert.equal(findLandformKey(name), null, String(name));
+  for (const [name, key] of LANDFORMS) assert.deepEqual({ ...findLandform(name) }, { key, displayKey: key });
+  assert.notEqual(findLandform("台地･段丘").key, findLandform("台地・段丘").key);
+  for (const name of NOT_LISTED) assert.equal(findLandform(name), null, String(name));
 });
 
 test("今昔キー → 色の種類と、昔の姿を名指すか: 36 種とも決まったとおり。昔を名指す物は、昔の水の色", () => {
-  for (const [name, key, landType, namesPast] of LANDFORMS) assert.deepEqual({ ...findLandDisplay(findDisplayKey(key)) }, { landType, namesPast }, name);
-  for (const [key, { landType, namesPast }] of Object.entries(LAND_DISPLAYS)) if (namesPast) assert.equal(landType, "past-water", key);
-  for (const [, key] of LAND_COVERS) assert.equal(findLandDisplay(findDisplayKey(key)), null, "明治期の色は、資料の絵のまま");
+  for (const [name, , landType, namesPast] of LANDFORMS) assert.deepEqual({ ...findLandDisplay(findLandform(name).displayKey) }, { landType, namesPast }, name);
+  for (const { key, landType, namesPast } of ROWS) if (namesPast) assert.equal(landType, "past-water", key);
+  for (const [, , rgb] of LAND_COVERS) assert.equal(findLandDisplay(findLandCover(...rgb).displayKey), null, "明治期の色は、資料の絵のまま");
 });
 
-test("色 → 資料キー: 14 色が決まった区分になり、swale.js と同じ答え", () => {
+test("色 → 資料キー: 14 色が決まった区分になり、land-cover-classes.js と同じ答え", () => {
   assert.equal(LAND_COVERS.length, 14);
   assert.deepEqual(LAND_COVERS.map(([name]) => name), [...KonjakuSwale.SWALE].map((c) => c.name));
   for (const [name, key, rgb, isLine] of LAND_COVERS) {
@@ -114,29 +114,50 @@ test("色 → 資料キー: 14 色が決まった区分になり、swale.js と�
   for (let r = 0; r < 256; r += 9) for (let g = 0; g < 256; g += 9) for (let b = 0; b < 256; b += 9) {
     const landCover = findLandCover(r, g, b);
     landCover ? matched++ : unmatched++;
-    if ((nameByKey.get(landCover?.key) ?? null) !== (KonjakuSwale.classify(r, g, b)?.name ?? null)) assert.fail(`${r},${g},${b} の答えが swale.js と違う`);
+    if ((nameByKey.get(landCover?.key) ?? null) !== (KonjakuSwale.classify(r, g, b)?.name ?? null)) assert.fail(`${r},${g},${b} の答えが land-cover-classes.js と違う`);
   }
   assert.ok(matched > 1000 && unmatched > 1000);
 });
 
-test("資料キー → 今昔キー: 50 が全部どれかに行き、使われない今昔キーが無い", () => {
+test("資料キー → 今昔キー: 50 が全部どれかに行き、地形と明治期は 1 つにまとめない", () => {
   assert.equal(new Set(SOURCE_KEYS).size, 50);
-  assert.deepEqual(Object.keys(DISPLAY_KEYS).sort(), [...SOURCE_KEYS].sort());
-  const used = new Set(LANDFORMS.map(([, key]) => findDisplayKey(key)));
-  assert.deepEqual(Object.keys(LAND_DISPLAYS).sort(), [...used].sort(), "地形の今昔キーに、色の種類が過不足なく在る");
-  for (const [, key] of LAND_COVERS) assert.ok(!used.has(findDisplayKey(key)), "地形と明治期を、1 つにまとめない");
-  for (const key of NOT_LISTED) assert.deepEqual([findDisplayKey(key), findLandDisplay(key)], [null, null], String(key));
+  assert.deepEqual([...ROWS].map(({ key }) => key), LANDFORMS.map(([, key]) => key), "表の行に過不足が無い");
+  const used = new Set(LANDFORMS.map(([name]) => findLandform(name).displayKey));
+  for (const displayKey of used) assert.ok(findLandDisplay(displayKey), displayKey);
+  for (const [, , rgb] of LAND_COVERS) assert.ok(!used.has(findLandCover(...rgb).displayKey));
+  for (const key of NOT_LISTED) assert.equal(findLandDisplay(key), null, String(key));
+});
+
+test("今昔キーを書くのは資料キーと違う行だけで、まとめた行どうしは、色の種類と昔を名指すかが同じ", () => {
+  const findBrokenRows = (rows) => {
+    const displayOf = ({ landType, namesPast }) => `${landType} ${namesPast}`, firstByKey = new Map();
+    for (const row of rows) if (!firstByKey.has(row.displayKey ?? row.key)) firstByKey.set(row.displayKey ?? row.key, row);
+    return [...rows].filter((row) => row.displayKey === row.key || displayOf(row) !== displayOf(firstByKey.get(row.displayKey ?? row.key))).map(({ key }) => key);
+  };
+  assert.deepEqual(findBrokenRows(ROWS), []);
+  assert.deepEqual(findBrokenRows(createRowsWith("lake", { displayKey: "waterBody" })), [], "そろえてまとめた表は通る");
+  assert.deepEqual(findBrokenRows(createRowsWith("lake", { displayKey: "lowland" })), ["lake"], "色の種類が違う");
+  assert.deepEqual(findBrokenRows(createRowsWith("scourHole", { displayKey: "formerRiverChannel" })), ["scourHole"], "昔を名指すかが違う");
+  assert.deepEqual(findBrokenRows(createRowsWith("lake", { displayKey: "lake" })), ["lake"], "同じなら書かない");
+});
+
+test("domain/land/ のコードに在る日本語は、地形の行の name だけ", () => {
+  const folder = new URL("../../../public/domain/land/", import.meta.url), japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+  const readCode = (file) => readFileSync(new URL(file, folder), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  const lines = readdirSync(folder).filter((file) => file.endsWith(".js") && file !== "land-cover-classes.js").flatMap((file) => readCode(file).split("\n")).filter((line) => japanese.test(line));
+  assert.deepEqual(lines.map((line) => line.match(/^ *\{ name: "([^"]+)", key: /)?.[1]), LANDFORMS.map(([name]) => name));
+  for (const line of lines) assert.doesNotMatch(line.replace(/name: "[^"]+"/, ""), japanese);
 });
 
 test("どの色の種類も、theme.css に色が在る", () => {
-  const css = readPublic("theme.css");
-  for (const { landType } of Object.values(LAND_DISPLAYS)) assert.match(css, new RegExp(`--land-${landType}:#[0-9a-f]{6};`));
+  const css = readPublic("pages/theme.css");
+  for (const { landType } of ROWS) assert.match(css, new RegExp(`--land-${landType}:#[0-9a-f]{6};`));
 });
 
 test("返る物に、日本語が無い", () => {
   const returned = JSON.stringify([
-    Object.keys(LANDFORM_JSON.codes).map(findLandform), LANDFORMS.map(([name]) => findLandformKey(name)),
-    LAND_COVERS.map(([, , rgb]) => findLandCover(...rgb)), SOURCE_KEYS.map((key) => [findDisplayKey(key), findLandDisplay(key)]),
+    Object.keys(LANDFORM_JSON.codes).map(findByCode), LANDFORMS.map(([name]) => findLandform(name)),
+    LAND_COVERS.map(([, , rgb]) => findLandCover(...rgb)), SOURCE_KEYS.map((key) => [key, findLandDisplay(key)]),
   ]);
   assert.ok(returned.length > 3000);
   assert.match(returned, /^[\x20-\x7e]+$/);
@@ -144,32 +165,33 @@ test("返る物に、日本語が無い", () => {
 
 // ---- 画面につないだ所 ----
 
-test("地図画面は、使う 2 つの表を、凡例と見出しの部品より先に読む", () => {
+test("地図画面は、使う表を、凡例と見出しの部品より先に読む", () => {
   const order = [...readPublic("index.html").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1]);
-  for (const file of KEY_FILES) for (const user of ["legend.js", "answer.js", "top.js"])
-    assert.ok(order.includes(file) && order.indexOf(file) < order.indexOf(user), `${file} → ${user}`);
+  for (const user of ["domain/land/legend.js", "text/answer.js", "pages/top.js"])
+    assert.ok(order.includes(LANDFORM_FILE) && order.indexOf(LANDFORM_FILE) < order.indexOf(user), user);
 });
 
-const loadScreen = (...files) => loadScript([...files, "words.js", "answer.js", "legend.js"]);
+const loadScreen = (...files) => loadScript([...files, "text/words.js", "text/answer.js", "domain/land/legend.js"]);
 const headOf = (answer, landform) => answer.lines({ landform, meiji: { kind: "none", reason: "absent" } }, { shouldIncludeClassName: true }).head;
 
 test("作り物の表で 2 つをまとめると、色だけがまとまり、国土地理院の名は元のまま", () => {
-  const screen = loadScreen(...KEY_FILES), { KonjakuLegend, KonjakuAnswer } = screen;
+  const screen = loadScreen(LANDFORM_FILE), { KonjakuLegend, KonjakuAnswer } = screen;
   const before = [KonjakuLegend.kind("湖"), KonjakuLegend.kind("低地"), headOf(KonjakuAnswer, "湖")];
   assert.deepEqual(before.slice(0, 2), ["water", "low"]);
-  const { lake, ...displays } = LAND_DISPLAYS;
-  screen.KonjakuDisplayKeys = createDisplayTable({ ...DISPLAY_KEYS, lake: "lowland" }, displays);
+  screen.KonjakuLandform = createLandformFinder(createRowsWith("lake", { displayKey: "lowland", landType: "low" }));
   assert.deepEqual([KonjakuLegend.kind("湖"), KonjakuLegend.kind("低地")], ["low", "low"]);
   assert.equal(KonjakuLegend.kind("水部"), "water", "まとめていない区分は、そのまま");
   assert.equal(headOf(KonjakuAnswer, "湖"), before[2]);
   assert.match(before[2], /^ここは 湖（/);
-  assert.equal(findLandformKey("湖"), "lake", "資料キーは変わらない");
+  assert.deepEqual({ ...screen.KonjakuLandform.findLandform("湖") }, { key: "lake", displayKey: "lowland" }, "資料キーは変わらない");
+  screen.KonjakuLandform = createLandformFinder(createRowsWith("lake", { displayKey: "stillWater" }));
+  assert.equal(KonjakuLegend.kind("湖"), "water", "どの資料キーとも違う今昔キーにしても、その行の色を引ける");
 });
 
 test("作り物の表で、見出しの順も今昔キーから引く: 昔を名指す物にまとめると、名を添えない見出しになる", () => {
-  const screen = loadScreen(...KEY_FILES), { sandDune, ...displays } = LAND_DISPLAYS;
+  const screen = loadScreen(LANDFORM_FILE);
   assert.match(headOf(screen.KonjakuAnswer, "砂丘"), /^ここは 砂丘（/);
-  screen.KonjakuDisplayKeys = createDisplayTable({ ...DISPLAY_KEYS, sandDune: "formerWater" }, displays);
+  screen.KonjakuLandform = createLandformFinder(createRowsWith("sandDune", { displayKey: "formerWater", landType: "past-water", namesPast: true }));
   assert.equal(headOf(screen.KonjakuAnswer, "砂丘"), `ここは、${screen.KonjakuWords.groundGloss("砂丘")}`);
 });
 
@@ -178,11 +200,11 @@ test("資料キーで場合分けをするのは、domain/land/ の中だけ", (
   const files = readdirSync(root, { recursive: true }).filter((f) => f.endsWith(".js") && !/^(vendor|domain\/land)\//.test(f));
   assert.ok(files.length > 40);
   assert.deepEqual(files.filter((f) => quoted.test(readPublic(f))), []);
-  assert.match(readPublic("domain/land/display-keys.js"), quoted);
+  assert.match(readPublic(LANDFORM_FILE), quoted);
 });
 
 test("見出し: 昔の姿を名指す区分だけ、区分名を添えない。添えない画面は、表が無くても同じ答え", () => {
-  const { KonjakuAnswer, KonjakuWords } = loadScreen(...KEY_FILES), withoutTable = loadScreen().KonjakuAnswer;
+  const { KonjakuAnswer, KonjakuWords } = loadScreen(LANDFORM_FILE), withoutTable = loadScreen().KonjakuAnswer;
   for (const [landform, , , namesPast] of LANDFORMS) {
     const place = { landform, meiji: { kind: "none", reason: "absent" } }, gloss = KonjakuWords.groundGloss(landform);
     assert.equal(headOf(KonjakuAnswer, landform), namesPast ? `ここは、${gloss}` : `ここは ${landform}（${gloss}）`);

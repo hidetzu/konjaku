@@ -20,7 +20,7 @@ const headCss = items.filter((x) => x.lead && x.type === "css" && hold(x.media))
 
 // 上限は決めた値。超えたら、開いた直後に見えない物を top-later.css へ移す
 test("描く前に待つ CSS は、1 枚 8KB、合わせて 22KB まで（gzip）", () => {
-  assert.ok(content > 0 && headCss.includes("top.css"), "頭の CSS を読めていない（この検査は何も見ていない）");
+  assert.ok(content > 0 && headCss.includes("pages/top.css"), "頭の CSS を読めていない（この検査は何も見ていない）");
   const weight = headCss.map((f) => [f, gzipSync(read(f)).length]);
   assert.deepEqual(weight.filter(([, n]) => n > 8000), []);
   const totalOf = weight.reduce((n, [, m]) => n + m, 0);
@@ -34,10 +34,10 @@ test("広い幅だけの CSS は数えない。狭い幅にも効く物と、読
 });
 
 test("描く前に待つスクリプトは、色みを当てる 1 本だけ", () => {
-  assert.deepEqual(items.filter((x) => x.lead && x.type === "js").map((x) => x.f), ["theme.js"]);
+  assert.deepEqual(items.filter((x) => x.lead && x.type === "js").map((x) => x.f), ["pages/theme.js"]);
 });
 
 test("あとから出る物の CSS は、画面の終わりで、どのスクリプトよりも先に読む", () => {
-  assert.deepEqual(items.filter((x) => !x.lead).slice(0, 2).map((x) => x.f), ["top-later.css", "vendor/vtread.js"]);
-  assert.ok(html.indexOf("top-later.css") > html.indexOf('id="modes"'), "画面の途中に在る。下の帯の出るのが遅れる");
+  assert.deepEqual(items.filter((x) => !x.lead).slice(0, 2).map((x) => x.f), ["pages/top-later.css", "vendor/vector-tile-reader.js"]);
+  assert.ok(html.indexOf("pages/top-later.css") > html.indexOf('id="modes"'), "画面の途中に在る。下の帯の出るのが遅れる");
 });

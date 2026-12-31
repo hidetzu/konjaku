@@ -27,7 +27,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD_COMMENT, LINE_COMMENT, dropComment, listPublic } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD_COMMENT, LINE_COMMENT, dropComment, listPublic, htmlFiles } from "./lib.mjs";
 
 // ⚠ **SPEC の「静的 N件」が、本当に N 件か。**
 //   上の検査は「空・0・書き方」だけを見ていて、**中身のずれは見ていなかった**。
@@ -73,18 +73,18 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 }
 
 // ⚠ **住所検索の口を、⚠ 2 か所に書かない**（2026-08-22。hidetzu/konjaku#181）。
-//   ⚠ **実際に踏んだ**: `public/places.js` と `test/search-check.mjs` が同じ URL を持ち、
+//   ⚠ **実際に踏んだ**: `public/source/place/search.js` と `test/search-check.mjs` が同じ URL を持ち、
 //     ⚠ **42 語の回帰が、⚠ 本番の取得経路を 1 度も通っていなかった。**
 //     ⚠ **検査が確かめていたのは「検査自身が書いた通信」**で、⚠ 出荷するコードではなかった。
-//   ⚠ **口は `public/gsi-address-search.js` だけが持つ。**
+//   ⚠ **口は `public/source/place/gsi-address-search.js` だけが持つ。**
 //   ⚠ **ホスト名だけを挙げる所は別**（⚠ 外部リンクの確認・⚠ 出典の一覧）。⚠ **口の形で見る。**
 {
   // ⚠ **探す字を、⚠ そのまま書かない**（⚠ 書くと ⚠ **この検査が自分を拾う**。CLAUDE.md §5）。
   //   ⚠ **実際に踏んだ**（2026-08-22）。
   const NEEDLE = "address-" + "search/Address" + "Search";
-  const OWNER = "public/gsi-address-search.js";
+  const OWNER = "public/source/place/gsi-address-search.js";
   const { readdirSync: rdj } = await import("node:fs");
-  const ownFiles = listPublic(/\.(m?js|html)$/, ["gsi-address-search.js"]);
+  const ownFiles = listPublic(/\.(m?js|html)$/, ["source/place/gsi-address-search.js"]);
   const cand = [...ownFiles.map((f) => `public/${f}`),
     ...rdj(ROOT).filter((f) => f.endsWith(".js")),
     ...rdj(join(ROOT, "test")).filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
@@ -118,7 +118,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   「見つかりませんでした」と書いていた）。揃え直したあとも「揃えてあるだけ」で、
 //   片方だけ直す事故が起きうる状態だった（掟: 同じ問いに答える実装を2つ持たない）。
 {
-  const files = ["index.html", "peel.html", "places.js", "gsi-address-search.js", "peel3d.js", "verify.js", "events.js", "share.js", "esc.js", "sw.js"];
+  const files = ["index.html", "peel.html", "source/place/search.js", "source/place/gsi-address-search.js", "peel3d.js", "source/verify.js", "events.js", "share.js", "text/escape-html.js", "sw.js"];
   const hits = [];
   for (const f of files) {
     const t = await readFile(join(PUB, f), "utf8").catch(() => "");
@@ -131,7 +131,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   }
   // ⚠ **2026-08-22 に、⚠ 口を `gsi-address-search.js` へ切り出した**（hidetzu/konjaku#181）。
   //   ⚠ **期待する場所が変わっただけ。**⚠ 「1 か所だけ」という主張は変えていない。
-  hits.length === 1 && hits[0].startsWith("gsi-address-search.js")
+  hits.length === 1 && hits[0].startsWith("source/place/gsi-address-search.js")
     ? ok(`住所検索を叩くのは gsi-address-search.js の1か所だけ（${hits[0]}）`)
     : bad(`住所検索を叩く箇所が1つでない: ${hits.join("、") || "0 か所"}`
       + `（画面ごとに持つと、片方だけ直す事故が起きる。gsi-address-search.js を使うこと）`);
@@ -178,9 +178,9 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 // 同じ言葉を 2 か所で決めると、片方だけ古くなる。持ち主はこの表が正（文書には書き写さない）。
 {
   const fails = [];
-  const OWNERS = [["public/answer.js", "MEIJI_NONE"], ["public/words.js", "GROUND_GLOSS"],
-                  ["public/swale.js", "SWALE"], ["public/verify.js", "ERAS"],
-                  ["public/monument.js", "nearby"], ["public/saved.js", "merge"]];
+  const OWNERS = [["public/text/answer.js", "MEIJI_NONE"], ["public/text/words.js", "GROUND_GLOSS"],
+                  ["public/domain/land/land-cover-classes.js", "SWALE"], ["public/source/verify.js", "ERAS"],
+                  ["public/source/nearby/monuments.js", "nearby"], ["public/source/saved/saved-places.js", "merge"]];
   for (const [f, sym] of OWNERS) {
     const inside = src[f.slice(7)];
     if (inside == null) fails.push(`${f} を読めない`);
@@ -189,7 +189,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   // コメントは先に落とす（落とさないと、説明に書いた字を拾う）。
   const strip = (t) => (t ?? "").split("\n").map(dropComment).join("\n").replace(HTML_COMMENT, " ");
   const BAN = [{ w: "この場所は", why: "場所は「この土地は」と指す" }];
-  for (const f of ["index.html", "top.js", "deep.js"])
+  for (const f of ["index.html", "pages/top.js", "pages/deep.js"])
     for (const g of BAN) {
       const n = [...strip(src[f]).matchAll(new RegExp(g.w, "g"))].length;
       if (n) fails.push(`${f} に「${g.w}」が ${n} 箇所（${g.why}）`);
@@ -209,15 +209,15 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const read = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
   const monumentCount = (await read("monument/all.json")).id.length;
   const countOf = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
-  const era = /const ERAS = \[([\s\S]*?)\n\s*\];/.exec(src["verify.js"])?.[1] ?? "";
+  const era = /const ERAS = \[([\s\S]*?)\n\s*\];/.exec(src["source/verify.js"])?.[1] ?? "";
   const compare = [
     ["明治期の区分", /明治期の低湿地」。([\d,]+) 区分/, Object.keys((await read("swale-legend.json")).classes).length],
     ["地形分類の区分", /地形分類。([\d,]+) 区分/, Object.keys((await read("landform.json")).classes).length],
     ["空中写真の年代", /までの ([\d,]+) 年代/, [...era.matchAll(/label:/g)].length],
     ["災害の碑", /([\d,]+) 件を配っている/, monumentCount],
-    ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, countOf(/RADIUS_M = (\d+)/, src["monument.js"]) / 1000],
-    ["碑を出す件数", /近い順に ([\d,]+) 件/, countOf(/limit = (\d+)/, src["monument.js"])],
-    ["境目を探す距離（m）", /([\d,]+)m より先は/, countOf(/maxM = (\d+)/, src["border.js"])],
+    ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, countOf(/RADIUS_M = (\d+)/, src["source/nearby/monuments.js"]) / 1000],
+    ["碑を出す件数", /近い順に ([\d,]+) 件/, countOf(/limit = (\d+)/, src["source/nearby/monuments.js"])],
+    ["境目を探す距離（m）", /([\d,]+)m より先は/, countOf(/maxM = (\d+)/, src["domain/nearby/border.js"])],
   ];
   const mismatches = compare.map(([name, re, actualItem]) => [name, countOf(re, spec), actualItem]).filter(([, writtenValue, actualValue]) => !(writtenValue === actualValue && actualValue > 0));
   mismatches.length
@@ -251,7 +251,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 // ============================================================
 // 文書が挙げるファイルが、実在するか
 // ============================================================
-// リンクは links.mjs が見る。ここは、字で書いた名前（`public/top.js` など）を見る。
+// リンクは links.mjs が見る。ここは、字で書いた名前（`public/pages/top.js` など）を見る。
 {
   head("文書が挙げるファイルが、実在するか");
   const { execFileSync } = await import("node:child_process");
@@ -310,7 +310,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   → 名前で引く（`（掟: 取れなかったを「無い」と言わない）`）。番号に戻さない。
 {
   const { readFileSync: rfk, readdirSync: rdk } = await import("node:fs");
-  const files = [...rdk("public").filter((f) => /\.(html|js)$/.test(f)).map((f) => `public/${f}`),
+  const files = [...listPublic(/\.(html|js)$/).map((f) => `public/${f}`),
     ...rdk("scripts").filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`),
     // ⚠ **検査は `test/` にある**（2026-08-22）。⚠ **ここを落とすと、⚠ 検査の中の §番号を見なくなる。**
     ...rdk("test").filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
@@ -422,8 +422,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 {
   head("規則が、実在しない画面を指していないか");
   const screen = new Set();
-  for (const f of readdirSync(join(ROOT, "public")))
-    if (f.endsWith(".html")) screen.add(`/${f.replace(/\.html$/, "")}`);
+  for (const f of htmlFiles) screen.add(`/${f.replace(/\.html$/, "")}`);
   screen.add("/");   // ⚠ index.html は `/` で指す
 
   const omissions = [];

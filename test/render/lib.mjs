@@ -47,7 +47,7 @@ export const pngOf = (size, fill, speckle = false) => {
   const raw = Buffer.alloc(stride * size);
   for (let y = 0; y < size; y++) raw.fill(fill, y * stride + 1, (y + 1) * stride);
   // ⚠ **むらを入れる**（`speckle`）。⚠ 画面は「平ら＆真っ白」を撮影範囲外と読むので、
-  //   ⚠ **写真のつもりの絵には、⚠ ばらつきが要る**（判定の規則は `public/verify.js`）。
+  //   ⚠ **写真のつもりの絵には、⚠ ばらつきが要る**（判定の規則は `public/source/verify.js`）。
   if (speckle) for (let y = 0; y < size; y++)
     for (let x = (y % 3); x < size; x += 3) raw[y * stride + 1 + x * 3] = fill ^ 0x30;
   const T = (() => { const t = []; for (let n = 0; n < 256; n++) {
@@ -68,7 +68,7 @@ export const pngOf = (size, fill, speckle = false) => {
     chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 };
 // ⚠ **「写真がある」と読まれる絵**（2026-08-22。hidetzu/konjaku#191）。
-//   ⚠ **画面は `mean > 250 かつ ばらつき < 1` を撮影範囲外と読む**（`public/verify.js`）。
+//   ⚠ **画面は `mean > 250 かつ ばらつき < 1` を撮影範囲外と読む**（`public/source/verify.js`）。
 //   ⚠ **白を返すと、⚠ アプリ自身がその年代を段から落とす。**
 //   ⚠ **実際に踏んだ（2026-08-22）**: 白で塞いだら、⚠ 豊洲の帯が **9 段 → 3 段**になり、
 //     ⚠ **検査は落ちずに通った**（⚠ 3 段の帯で「押せる」を見ていた）。
@@ -86,7 +86,7 @@ export const eraRoute = (id) => `**://cyberjapandata.gsi.go.jp/xyz/${id}/**`;
 //   ⚠ **外へ出た本数 81 → 26 本（−68%）**。⚠ **絵は 55 → 0 本。**
 //   ⚠ **判定の材料 20 本と住所検索 6 本は、⚠ 本物のまま変えていない。**
 //   ⚠ **時間は 58.4s → 58.7s で変わらない**（⚠ **待ちが理由で、⚠ 通信ではない**）。
-// ⚠ **年代のタイル。**⚠ **`public/verify.js` の ERAS と揃える**（2026-08-22 に取りこぼした）。
+// ⚠ **年代のタイル。**⚠ **`public/source/verify.js` の ERAS と揃える**（2026-08-22 に取りこぼした）。
 //   ⚠ **`ort_USA10`（1945–50・米軍撮影）が抜けていて、⚠ 3 本が外へ出ていた。**
 export const ERA_TILE_IDS = ["gazo1", "gazo2", "gazo3", "gazo4",
   "ort_riku10", "ort_USA10", "ort_old10"];
@@ -115,7 +115,7 @@ export const kindOfRequest = (url) => {
 };
 
 // ⚠ **年代のタイルは塞がない**（2026-08-22 に踏んで直した。hidetzu/konjaku#191）。
-//   ⚠ **「その年代の写真があるか」は、⚠ タイルが返るかどうかで決まる**（`public/verify.js` の `photos()`）。
+//   ⚠ **「その年代の写真があるか」は、⚠ タイルが返るかどうかで決まる**（`public/source/verify.js` の `photos()`）。
 //   ⚠ **塞ぐと、⚠ 実在しない年代まで「撮影されている」ことになる。**
 //   ⚠ **実測（2026-08-22）**: 48 件に当てたら、⚠ **軽井沢のバッジが
 //     ⚠ 「1974–78年から見られる（1年代）」→「1936–42年から見られる（7年代）」に化けた。**

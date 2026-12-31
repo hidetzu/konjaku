@@ -211,7 +211,7 @@ for (const [width, viewport] of [["狭い幅", { width: 390, height: 664 }], ["�
   }, { viewport, setup: async (page) => {
     await watchTime(page);
     const places = placeNames.map((name) => [name, ...spot[name]]);
-    await page.route("**/monument.js", async (r) => {
+    await page.route("**/source/nearby/monuments.js", async (r) => {
       const a = await r.fetch();
       await r.fulfill({ response: a, body: `${await a.text()}
 ;(() => { const read = KonjakuMonument.loadBundle;
@@ -936,7 +936,7 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
 
 // ---- 部品は、最初の答えのあとに読む（near-late.js） ----
 {
-  const components = (u) => /\/(bounds|monument|near|walk|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
+  const components = (u) => /\/(bounds|monuments|list|walks|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
   const stop = async (page) => { page.stop = true; page.pending = [];
     await page.route(components, (r) => (page.stop ? void page.pending.push(r) : r.fallback())); };
   const letGo = async (page, perform = (r) => r.fallback()) => { page.stop = false; for (const r of page.pending.splice(0)) await perform(r); };
@@ -978,7 +978,7 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
   }, { setup: async (page) => { page.stop = true; page.pending = [];
     await page.route("**/*.geojson", (r) => (page.stop ? void page.pending.push(r) : r.abort())); } });
 
-  // 止めるのは、ほかの部品（walk.js）が使う物。どの部品が欠けても 1 回で直ることは、test/unit/late-parts-retry.test.mjs が見る
+  // 止めるのは、ほかの部品（source/nearby/walks.js）が使う物。どの部品が欠けても 1 回で直ることは、test/unit/late-parts-retry.test.mjs が見る
   addCase("部品を読めないとき、席を残して「読み込めませんでした」と言い、押せば読み直す", "富岡", async (page) => {
     await waitAnswerShown(page); await toNearby(page);
     await waitFor(page, () => /災害の碑を、うまく読み込めませんでした$/.test(document.getElementById("gloss").textContent), "読めなかったと言う");

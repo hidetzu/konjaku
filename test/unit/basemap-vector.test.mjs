@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { pickLabels, isPhotoLabel, placeLabels, isUnderMarks } = loadScript("basemap-vector.js", { VTRead: { PMTiles: class {} } }).KonjakuBasemapVector;
+const { pickLabels, isPhotoLabel, placeLabels, isUnderMarks } = loadScript("map/basemap-vector.js", { VTRead: { PMTiles: class {} } }).KonjakuBasemapVector;
 
 const feature = (x, y, vt_code, vt_text) => ({ x, y, ...pickLabels({ vt_code, vt_text }) });
 const bridge = 413, commonName = 220, town = 210, station = 422, nationalRoad = 2901, temple = 3232;

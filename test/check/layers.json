@@ -1,0 +1,38 @@
+{
+  "layers": [
+    {"name": "domain の直下", "files": "^public/domain/[^/]+\\.js$", "sample": "public/domain/x.js", "badRead": "public/domain/land/x.js", "reads": ["^public/domain/[^/]+$"], "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは source/ へ、読む順と組み立ては application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
+    {"name": "domain/nearby", "files": "^public/domain/nearby/", "sample": "public/domain/nearby/x.js", "badRead": "public/domain/past/x.js", "reads": ["^public/domain/[^/]+$", "^public/domain/(nearby|land)/"], "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは source/ へ、ほかの領域と合わせるのは application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
+    {"name": "domain/<領域>", "files": "^public/domain/([^/]+)/", "sample": "public/domain/past/x.js", "badRead": "public/domain/land/x.js", "reads": ["^public/domain/[^/]+$", "^public/domain/$1/"], "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは source/ へ、ほかの領域と合わせるのは application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
+    {"name": "application", "files": "^public/application/", "sample": "public/application/x.js", "badRead": "public/source/x.js", "reads": ["^public/(domain|application)/"], "never": ["通信", "画面", "端末の控え", "時計", "日本語の文"], "move": "資料を読む口といまの時刻は、引数で受け取る。描くのは pages/ か map/ へ、文は text/ へ"},
+    {"name": "source", "files": "^public/source/", "sample": "public/source/x.js", "badRead": "public/text/x.js", "reads": ["^public/(domain|source)/"], "never": ["画面を探す・書き替える", "日本語の文"], "move": "文は text/ へ（source は理由の名だけを返す）。描くのは pages/ か map/ へ"},
+    {"name": "text", "files": "^public/text/", "sample": "public/text/x.js", "badRead": "public/source/x.js", "reads": ["^public/(domain|text)/"], "never": ["通信", "画面", "端末の控え"], "move": "境や計算は domain/ へ。読んだ値は、引数で受け取る"},
+    {"name": "components", "files": "^public/components/", "sample": "public/components/x/x.js", "badRead": "public/map/x.js", "reads": ["^public/(text|components)/"], "never": ["通信", "端末の控え", "ページ全体"], "move": "要る物は、部品を作る側（pages/ か map/）から渡す"},
+    {"name": "画面の入口", "files": "^public/pages/[^/]+-entry\\.js$", "sample": "public/pages/x-entry.js", "badRead": "public/domain/past/x.js", "reads": ["^public/(application|text|components|map|pages|source)/", "^public/domain/(geo|place/url|point|displacement|bounds)\\.js$"], "never": [], "move": "判断は application/ を通す"},
+    {"name": "pages", "files": "^public/pages/", "sample": "public/pages/x.js", "badRead": "public/source/x.js", "reads": ["^public/(application|text|components|map|pages)/", "^public/domain/(geo|place/url|point|displacement|bounds)\\.js$"], "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。source は、画面の入口（pages/*-entry.js）が渡す"},
+    {"name": "map", "files": "^public/map/", "sample": "public/map/x.js", "badRead": "public/pages/x.js", "reads": ["^public/(application|text|components|map|vendor)/", "^public/domain/(geo|place/url|point|displacement|bounds)\\.js$"], "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。source は、画面の入口（pages/*-entry.js）が渡す"},
+    {"name": "vendor", "files": "^public/vendor/", "sample": "public/vendor/x.js", "badRead": "public/map/x.js", "reads": ["^public/vendor/"], "never": [], "move": "外から来た物は、中を変えない"},
+    {"name": "サーバー", "files": "^(worker|events|handoff|record-date)\\.js$|^server/", "sample": "server/x.js", "badRead": "public/text/x.js", "reads": ["^public/domain/", "^(worker|events|handoff|record-date)\\.js$|^server/"], "never": [], "move": "画面と同じ計算は domain/ から借りる"},
+    {"name": "scripts", "files": "^scripts/", "sample": "scripts/x.mjs", "badRead": "public/text/x.js", "reads": ["^public/domain/", "^scripts/"], "never": [], "move": "画面やサーバーと同じ計算は domain/ から借りる"}
+  ],
+  "kinds": {
+    "通信": {"pattern": "\\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\\b", "sample": "fetch(u)"},
+    "画面": {"pattern": "\\b(?:document|location|history|matchMedia|getComputedStyle|createImageBitmap|requestAnimationFrame|addEventListener|HTMLElement|DOMParser)\\b", "sample": "document.body"},
+    "端末の控え": {"pattern": "\\b(?:localStorage|sessionStorage|indexedDB|cookieStore|caches)\\b|\\bdocument\\.cookie\\b", "sample": "localStorage.x"},
+    "時計": {"pattern": "\\bDate\\.now\\b|\\bnew Date\\(\\s*\\)|\\bperformance\\.now\\b", "sample": "Date.now()"},
+    "待つこと": {"pattern": "\\b(?:async|await|Promise|setTimeout|setInterval)\\b|\\.then\\b", "sample": "async () => {}"},
+    "ページ全体": {"pattern": "\\bdocument\\.(?:getElementById|querySelector|querySelectorAll|body|head|documentElement|addEventListener|cookie)\\b|\\b(?:location|history)\\b|\\b(?:window|globalThis|g)\\.addEventListener\\b", "sample": "document.getElementById(a)"},
+    "日本語": {"pattern": "[\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Han}]", "in": "strings", "each": true, "sample": "\"湿地\""},
+    "日本語の文": {"pattern": "\\p{Script=Hiragana}", "in": "strings", "sample": "\"読めませんでした\""},
+    "画面を探す・書き替える": {"pattern": "\\bdocument\\.(?:getElementById|querySelector|querySelectorAll|getElementsBy\\w+|body|head|documentElement|title|write)\\b|\\.(?:innerHTML|textContent|replaceChildren|appendChild)\\b", "sample": "document.getElementById(a)"}
+  },
+  "permits": [
+    {"file": "public/pages/theme.js", "kinds": ["端末の控え", "通信"], "why": "色みは描く前に当てる。入口から渡すのを待てない"}
+  ],
+  "allowedStrings": [
+    {"files": "^public/domain/", "kind": "日本語", "around": "\\bthrow new \\w*Error\\(\"([^\"]+)\"\\)", "sample": "throw new TypeError(\"点ではない\");", "why": "例外を投げるときの字。画面には出ない"},
+    {"files": "^public/domain/land/landform\\.js$", "kind": "日本語", "around": "\\{ name: \"([^\"]+)\", key: \"\\w+\"", "sample": "const ROWS = [{ name: \"湿地\", key: \"marsh\" }];", "why": "資料の区分名から、資料キーを引く鍵"}
+  ],
+  "exceptions": [
+    {"file": "public/application/modes.js", "to": "public/source/land.js", "why": "年代の 2 つの計算を source から借りている", "until": "昔の整理の PR"}
+  ]
+}

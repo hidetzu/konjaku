@@ -1,4 +1,4 @@
-// 控えを変える順番待ち（saved.js の change）。タブどうしの本物の順番は、画面の検査（2 つのタブ）が見る。
+// 控えを変える順番待ち（saved-places.js の change）。タブどうしの本物の順番は、画面の検査（2 つのタブ）が見る。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,7 +13,7 @@ const open = ({ locks } = {}) => {
     signal.addEventListener("abort", () => reject(new Error("AbortError")));
     requests.push(() => resolve(run()));   // 取り消したあとに順番が来ることも、起こせるようにする
   }) };
-  const { KonjakuSaved: S } = loadScript(["domain/point.js", "domain/displacement.js", "saved.js"], { AbortController, document: page, navigator: { locks: locks === undefined ? fake : locks },
+  const { KonjakuSaved: S } = loadScript(["domain/point.js", "domain/displacement.js", "source/saved/saved-places.js"], { AbortController, document: page, navigator: { locks: locks === undefined ? fake : locks },
     setTimeout: (run, ms) => { const timer = { run, ms }; timers.add(timer); return timer; }, clearTimeout: (timer) => timers.delete(timer),
     addEventListener: (name, run) => { listeners[name] = run; } });
   const store = createStore();

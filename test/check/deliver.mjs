@@ -29,10 +29,10 @@ import { loadScript } from "../unit/lib.mjs";
 
 // ⚠ **`test/check.mjs` から一緒に持ってきた道具**（2026-08-25。hidetzu/konjaku#232 の 29 本目）。
 //   ⚠ **この 1 塊しか使わない。**⚠ **`../../` になった**（⚠ 1 階層深くなった）。
-// ⚠ **住所検索の口は `public/gsi-address-search.js` の1か所**（hidetzu/konjaku#181）。
+// ⚠ **住所検索の口は `public/source/place/gsi-address-search.js` の1か所**（hidetzu/konjaku#181）。
 //   ⚠ **この検査も写さない。**⚠ 本番の口に URL を組み立てさせて借りる。
 const gsiSearchUrl = (q) => {
-  const win = loadScript(["static-json.js", "gsi-address-search.js"], { AbortSignal });
+  const win = loadScript(["source/static-json.js", "source/place/gsi-address-search.js"], { AbortSignal });
   let seen = "";
   win.KonjakuGsiAddressSearch.createGsiAddressSearch({
     fetch: (u) => { seen = u; return Promise.resolve({ ok: true, json: async () => [] }); },
@@ -256,21 +256,21 @@ head("8. CI の固定");
 // ⚠ **2026-08-22 に踏んで、⚠ 主張ごと入れ替えた**（hidetzu/konjaku#191）。
 // ⚠ **前はここで「アプリが読む年代 ⊆ 塞ぐ一覧」を見ていた**（＝全部塞げ、という主張）。
 //   ⚠ **それが間違いだった。**⚠ **「その年代の写真があるか」は、⚠ タイルが返るかで決まる**
-//     （`public/verify.js` の `photos()`）。⚠ **塞ぐと、⚠ 実在しない年代まで「ある」ことになる。**
+//     （`public/source/verify.js` の `photos()`）。⚠ **塞ぐと、⚠ 実在しない年代まで「ある」ことになる。**
 //   ⚠ **実測（2026-08-22・48 件に当てた）**: 軽井沢のバッジが
 //     ⚠ **「1974–78年から見られる（1年代）」→「1936–42年から見られる（7年代）」**に化けた。
 //     ⚠ **夢の島は 6年代 → 7年代。**⚠ **どちらも検査は緑のまま通った。**
 //     ⚠ **「年代を動かす操作パネル」は、⚠ 帯が変わって待ちが成立せず落ちた。**
 // ⚠ **いまの主張は逆。**⚠ **年代のタイルを、⚠ 1 つも塞いでいないこと。**
 {
-  const eras = await readFile(join(ROOT, "public/verify.js"), "utf8");
+  const eras = await readFile(join(ROOT, "public/source/verify.js"), "utf8");
   const lib  = await readFile(join(ROOT, "test/render/lib.mjs"), "utf8");
   const block = /const ERAS = \[([\s\S]*?)\n  \];/.exec(eras);
   const ids = block ? [...block[1].matchAll(/\bid:\s*"([^"]+)"/g)].map((m) => m[1]) : [];
   // ⚠ **塞いでいる本体だけを見る**（⚠ `ERA_TILE_IDS` は数える物差しなので、⚠ 宣言はあってよい）
   const fn = /export const stubMapPictures = async \(page\) => \{([\s\S]*?)\n\};/.exec(lib);
   if (!ids.length) {
-    bad("public/verify.js から年代の id を 1 つも拾えなかった（⚠ この検査は何も見ていない）");
+    bad("public/source/verify.js から年代の id を 1 つも拾えなかった（⚠ この検査は何も見ていない）");
   } else if (!fn) {
     bad("test/render/lib.mjs の stubMapPictures を読めなかった（⚠ この検査は何も見ていない）");
   } else if (/ERA_TILE_IDS/.test(fn[1])) {
@@ -542,9 +542,9 @@ head("8. CI の固定");
         + "（⚠ **Cloudflare が消費するので 404 になる。**⚠ **毎回落ちる**）");
 
   const cases = [
-    ["中身が同じなら通る", judge("top.js", "a=1\n", "a=1\n"), true],
-    ["⚠ 1 バイト違えば落ちる", judge("top.js", "a=1\n", "a=2\n"), false],
-    ["⚠ 取れなかったら落ちる", judge("top.js", "a=1\n", null), false],
+    ["中身が同じなら通る", judge("pages/top.js", "a=1\n", "a=1\n"), true],
+    ["⚠ 1 バイト違えば落ちる", judge("pages/top.js", "a=1\n", "a=2\n"), false],
+    ["⚠ 取れなかったら落ちる", judge("pages/top.js", "a=1\n", null), false],
     ["⚠ 前に足されただけの robots.txt は通る",
       judge("robots.txt", "User-agent: *\nDisallow: /\n",
         "# Cloudflare\nAllow: /\n\nUser-agent: *\nDisallow: /\n"), true],
@@ -817,7 +817,7 @@ async function writtenCount() {
   const isWritten = await writtenCount();
   const differences = [];
   let requestCount = 0;
-  for (const [where, args] of [["main 向け", ["--all"]], ["PR 向け", ["--files=public/top.js"]]]) {
+  for (const [where, args] of [["main 向け", ["--all"]], ["PR 向け", ["--files=public/pages/top.js"]]]) {
     const plan = JSON.parse(run(scope, ["--json", ...args]));
     requestCount = plan.length;
     let sum = 0;
@@ -981,7 +981,7 @@ async function writtenCount() {
     }
     // ⚠ **空を返すだけの口になっていないか。**⚠ 画面に届く変更では、⚠ 実際に回ること
     // ⚠ **2026-09-01 に相手を変えた**（⚠ `peel3d.js` は本番から消えた。`docs/adr/0080`）。
-    put("public/top.js", "// b\n");
+    put("public/pages/top.js", "// b\n");
     git("add", "-A"); git("commit", "-qm", "chore: 3");
     const withCode = runQ("HEAD~1...HEAD");
     if (!withCode.includes('"suite":"next"')) {

@@ -1,4 +1,4 @@
-// 保存した日の言い方（public/when.js）。日本の暦の日で数える。答えは手で書く。式から作ると、式の間違いに気づけない。
+// 保存した日の言い方（public/text/when.js）。日本の暦の日で数える。答えは手で書く。式から作ると、式の間違いに気づけない。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ process.env.TZ = "Asia/Tokyo";   // 端末が日本の時計のとき。CI の�
 // now に開いた画面で、savedAt に保存した場所の日を、どう言うか
 const say = (savedAt, now) => {
   class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : [`${now}+09:00`])); } }
-  return loadScript("when.js", { Date: FixedDate }).KonjakuWhen.text(Date.parse(`${savedAt}+09:00`));
+  return loadScript("text/when.js", { Date: FixedDate }).KonjakuWhen.text(Date.parse(`${savedAt}+09:00`));
 };
 const check = (now, rows) => { for (const [savedAt, expected] of rows) assert.equal(say(savedAt, now), expected, `${now} に見た、${savedAt} の保存`); };
 

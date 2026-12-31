@@ -35,8 +35,8 @@ const DB = "konjaku";
 // ⚠ **訪問の入口**（2026-09-08。`docs/adr/0103`）。
 //
 // ⚠ **`referrer` 列が持っているのは「その画面を開いた直前の出どころ」で、⚠ 訪問の入口ではない。**
-//   ⚠ **流入元は画面ごとに読み込み時 1 回決まる**（`public/measure-send.js`）。⚠ **判定は
-//     「その URL の `?from=`」と「`document.referrer` のホスト名」だけ**（`public/measure.js`）。
+//   ⚠ **流入元は画面ごとに読み込み時 1 回決まる**（`public/source/measure/measure-send.js`）。⚠ **判定は
+//     「その URL の `?from=`」と「`document.referrer` のホスト名」だけ**（`public/source/measure/measure.js`）。
 //   ⚠ **サイト内リンクは `?from=` を運ばない**ので、⚠ **`about?from=app-village` から地図へ進むと、
 //     ⚠ 2 行目からは `konjaku` になる**（⚠ 実測 2026-09-08）。
 //
@@ -127,7 +127,7 @@ const query = [
   {
     heading: "3. どこまで進んだか（訪問の数）",
     // ⚠ **「くわしく」は、⚠ 段に出さない**（2026-09-11。`docs/adr/0105`）。
-    //   ⚠ **`.fold` は 700px 以上だと最初から開いている**（`public/top-card.css` の `@media`）。
+    //   ⚠ **`.fold` は 700px 以上だと最初から開いている**（`public/pages/top-card.css` の `@media`）。
     //   ⚠ **`detail_view` は押したときだけ飛んでいた**ので、⚠ **広い画面では 1 本も出なかった。**
     //   いまは、どの幅でも送らず、届いても受けない（2026-12-30 に決めた）。読み物へ進んだ数と読み違えるため。
     //   進んだ数は page_load（page: deep）で分かる。前の行は、13 か月たつまで残るので、問い 1 には出る。

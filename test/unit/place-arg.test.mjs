@@ -1,9 +1,9 @@
-// 場所のリンクの字（public/place-arg.js）。すでに渡されたリンクが開けなくなるので、形を変えない。
+// 場所のリンクの字（public/domain/place/url.js）。すでに渡されたリンクが開けなくなるので、形を変えない。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { placeLink, readPlace, mapUrl } = loadScript(["domain/point.js", "place-arg.js"]).KonjakuPlaceArg;
+const { placeLink, readPlace, mapUrl } = loadScript(["domain/point.js", "domain/place/url.js"]).KonjakuPlaceArg;
 const TOYOSU = { lat: 35.6553, lon: 139.7967 };
 
 test("緯度、経度の順で、小数は 5 桁", () => {

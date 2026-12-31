@@ -1,7 +1,7 @@
 // 静的検査 — 「近く」（災害の碑と、土地の境目）の見分けと字
 //
-// public/near.js と nearby-words.js を、ブラウザ抜きで実際に動かして確かめる。
-//   碑は本物の monument.js と、配っているデータを通す。境目は本物の border.js を通した形を使う。
+// public/domain/nearby/list.js と nearby-words.js を、ブラウザ抜きで実際に動かして確かめる。
+//   碑は本物の source/nearby/monuments.js と、配っているデータを通す。境目は本物の border.js を通した形を使う。
 //   守っているのは 3 つ:
 //     読めなかった・まだ返っていない を「無い」と言わない
 //     碑があることを、その地点が被災したことにしない
@@ -17,7 +17,7 @@ head("「近く」の見分け");
 const read = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、呼んだところで落ちる。
 const { KonjakuNear: N, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A }
-  = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]);
+  = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "domain/geo.js", "source/nearby/monuments.js", "text/answer.js", "domain/nearby/list.js", "source/nearby/walks.js", "text/nearby-words.js"]);
 
 const monument = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterName: "高潮<br>(1791年)",
   disasterKind: "高潮", builtYear: 1794, lat: 35, lon: 139, distM });
@@ -170,7 +170,7 @@ const previousText = {
   if (requested.join() !== "./data/monument/all.json") failures.push(`束を 1 回だけ読んでいない: ${requested}`);
   if (/被災(した|しています|地)/.test(text.replace(/被災したとは限りません/g, ""))) failures.push("碑を被災の証拠として扱っている");
   // 状態の字は、verify.js と同じもの。
-  const V = read("verify.js");
+  const V = read("source/verify.js");
   if (!V.includes(`const OK = "${N.OK}", ABSENT = "${N.ABSENT}", UNREACHABLE = "${N.UNREACHABLE}";`)) failures.push("状態の字が verify.js と違う");
   failures.length
     ? bad(`「近く」と、配っているデータ: ${failures.join(" ／ ")}`)
@@ -217,7 +217,7 @@ const previousText = {
   const openBorder = (statusOf) => {
     const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 };
     let book = 0;
-    const { Konjaku } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "domain/land/landform-keys.js", "domain/land/display-keys.js", "domain/answer.js", "domain/land/landform-table.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
+    const { Konjaku } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js", "domain/nearby/border.js", "domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "source/verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
       const status = statusOf(++book);
       return { ok: status === 200, status, json: async () => fullArea };
     } });
@@ -241,7 +241,7 @@ const previousText = {
 {
   const failures = [];
   const stripComments = (f) => read(f).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  for (const f of ["near.js", "walk.js", "nearby-words.js"])
+  for (const f of ["domain/nearby/list.js", "source/nearby/walks.js", "text/nearby-words.js"])
     for (const forbidden of ["document", "fetch(", "setTimeout", "new Date", "Storage", "innerWidth"])
       if (stripComments(f).includes(forbidden)) failures.push(`${f} が ${forbidden} を触っている`);
   for (const n of ["near-list", "near-marks", "near-height"]) {
@@ -259,8 +259,8 @@ const previousText = {
     if (interval.some((x) => x.split(/\s+/).some((y) => !/^var\(--gap-/.test(y)))) failures.push(`${n}.css が余白の段の外の値を持っている`);
   }
   // 部品は、最初の答えのあとに near-late.js が読む。画面に書くと、「近く」を使わない人の答えまで遅くなる。
-  const components = loadScript("near-late.js").KonjakuNearLate.components, screen = read("index.html");
-  for (const f of ["bounds.js", "monument.js", "near.js", "walk.js", "nearby-words.js", "near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
+  const components = loadScript("map/near-late.js").KonjakuNearLate.components, screen = read("index.html");
+  for (const f of ["bounds.js", "source/nearby/monuments.js", "domain/nearby/list.js", "source/nearby/walks.js", "text/nearby-words.js", "map/near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
     if (components.filter((x) => x.endsWith(`/${f}`)).length !== 1) failures.push(`near-late.js が ${f} を 1 回だけ読む形でない`);
   for (const x of components) {
     if (!existsSync(join(ROOT, "public", x))) failures.push(`near-late.js の ${x} が無い`);

@@ -16,7 +16,7 @@
 
 - 置き場所: ⚠ **無い。**⚠ **2026-09-01 の v0.1.0 取り込みで `public/vendor/` ごと落ちた**
   （hidetzu/konjaku#438。⚠ β 版 `/peel` が使っていた）。
-  ⚠ **いまの地図は自前で組んでいる**（下地は `public/basemap.js`、ほかは `public/top.js`）。
+  ⚠ **いまの地図は自前で組んでいる**（下地は `public/map/basemap.js`、ほかは `public/pages/top.js`）。
 - 取得元: <https://github.com/maplibre/maplibre-gl-js/blob/v5.24.0/LICENSE.txt>
 - 取得日: 2026-08-15（⚠ β 版で配っていたときのもの）
 
@@ -144,9 +144,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-## vtread.js（下地のベクトルタイルを読む部品）
+## vector-tile-reader.js（下地のベクトルタイルを読む部品）
 
-- 置き場所: `public/vendor/vtread.js`。`public/basemap-vector.js` が使う
+- 置き場所: `public/vendor/vector-tile-reader.js`。`public/map/basemap-vector.js` が使う
 - 中身: 次の 5 つを 1 本に束ねて縮めたもの。中身は変えていない
 - SHA-256: `f478149efdea43f7582f02b1c6c1623eadc9cf5c4715728c99477d380601ebd6`（`test/check/credit.mjs` が突き合わせる）
 - 作り方: 次の 3 行を esbuild 0.25.0 で束ねる

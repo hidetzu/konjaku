@@ -1,11 +1,11 @@
-// 地盤と揺れ（J-SHIS）の返事を、「在る」「無い」「取れなかった」に分ける（public/ground.js）。
+// 地盤と揺れ（J-SHIS）の返事を、「在る」「無い」「取れなかった」に分ける（public/source/land/ground.js）。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { nearby, surfaceGround, shaking, level } = loadScript("ground.js").KonjakuGround;
-const { GROUND } = loadScript("answer.js").KonjakuAnswer;
+const { nearby, surfaceGround, shaking, level } = loadScript("source/land/ground.js").KonjakuGround;
+const { GROUND } = loadScript("text/answer.js").KonjakuAnswer;
 
 const soilValues = { JNAME: "埋立地", ARV: "2.1", AVS: "150" };
 const shakingValues = { T30_I45_PS: "0.9", T30_I50_PS: "0.8", T30_I55_PS: "0.4", T30_I60_PS: "0.05" };

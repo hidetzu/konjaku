@@ -68,7 +68,7 @@ component--modifier
 
 ## 色
 
-- MUST: **色の値は `public/theme.css` にしか書かない。**
+- MUST: **色の値は `public/pages/theme.css` にしか書かない。**
   **2 か所に持つと、色みを足したとき片方だけ切り替わる。**
 - MUST: **意味を持つ色の「濃さ違い」を、規則へ直に書かない。**
   **その色から作る**: `color-mix(in srgb, var(--evidence) 9%, transparent)`。

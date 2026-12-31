@@ -25,7 +25,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, dirname, extname, basename } from "node:path";
-import { ROOT, PUB, SITE, ok, bad, warn, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, HTML_COMMENT, dropComment, walkFiles } from "./lib.mjs";
+import { ROOT, PUB, SITE, ok, bad, warn, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, HTML_COMMENT, dropComment, walkFiles, listPublic } from "./lib.mjs";
 
 // ⚠ **外へ実際に出るかどうかの指定**（⚠ `test/check.mjs` から一緒に持ってきた）。
 const CHECK_LINKS = process.argv.includes("--links");
@@ -235,10 +235,10 @@ head("6. 外部リンク");
     // 外した文書を、まだ指している所。直せるときに直し、直したらここも落とす。
     const removed = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
     const rest = new Map([
-      ["public/land.js", "画面の組み直しと重なるので、そのあとで直す"],
-      ["public/saved-page.js", "同上"],
-      ["public/verify.js", "同上"],
-      ["public/words.js", "同上"],
+      ["public/source/land.js", "画面の組み直しと重なるので、そのあとで直す"],
+      ["public/pages/saved-page.js", "同上"],
+      ["public/source/verify.js", "同上"],
+      ["public/text/words.js", "同上"],
       ["test/render/next.mjs", "同上"],
     ]);
     const nonexistentExamples = /^docs\/x\//;   // 検査が自分に食わせる作り物の名前
@@ -376,7 +376,7 @@ head("6. 外部リンク");
   const strip = (t) => (t ?? "").split("\n").map(dropComment).join("\n")
     .replace(BLOCK_COMMENT, " ").replace(HTML_COMMENT, " ");
   const HOSTS = [
-    { re: /["'`]https:\/\/cyberjapandata\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院タイル", own: "verify.js" },
+    { re: /["'`]https:\/\/cyberjapandata\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院タイル", own: "source/verify.js" },
     { re: /["'`]https:\/\/maps\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院ベクトル", own: "source/land/gsi-landform.js" },
   ];
   for (const h of HOSTS) {
@@ -393,14 +393,14 @@ head("6. 外部リンク");
   const written = [...jsFiles.map((f) => [`public/${f}`, strip(src[f])]), ...scriptFiles.map((f) => [f, strip(readFileSync(join(ROOT, f), "utf8"))])];
   for (const [name, address, owner] of [
     ["サイト", SITE, "scripts/site.mjs"],
-    ["下地の地図データ", "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles", "public/basemap-vector.js"],
+    ["下地の地図データ", "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles", "public/map/basemap-vector.js"],
   ]) {
     const where = written.flatMap(([f, code]) => Array(code.split(address).length - 1).fill(f));
     if (where.join() !== owner) fails.push(`${name}の住所が ${where.join(" / ") || "どこにも無い"}（${owner} の 1 か所だけにする）`);
   }
   // ⚠ 借りる側が、本当に借りていること（自前に戻ったら落とす）
   //   ⚠ **2026-09-01 に相手を `verify.js` へ移した**（⚠ `peel3d.js` は本番から消えた）。
-  if (!/const GSI\s*=\s*"https:\/\/cyberjapandata/.test(src["verify.js"] ?? ""))
+  if (!/const GSI\s*=\s*"https:\/\/cyberjapandata/.test(src["source/verify.js"] ?? ""))
     fails.push("verify.js が地理院タイルの住所を持っていない（⚠ 住所の 1 か所）");
   fails.length
     ? bad(`外へ出る相手の住所が 1 か所になっていない: ${fails.join(" / ")}`
@@ -430,8 +430,8 @@ head("6. 外部リンク");
   //   ⚠ **「全部緑」は、⚠ 何も変わっていないことの証明ではない**（`CLAUDE.md` §9）。
   for (const f of [...htmlFiles, ...jsFiles]) {
     const self = basename(f, ".html");
-    // href="..." と href:`...` の両方（テンプレートリテラルで組む箇所がある）
-    const refs = [...src[f].matchAll(/href[=:]\s*[`"]\.\/([^`"?#]*)/g)].map((m) => m[1]);
+    // href="..." と href:`...` の両方（テンプレートリテラルで組む箇所がある）。「/」から書く画面（404 と place/）と、src も見る
+    const refs = [...src[f].matchAll(/\b(?:href|src)[=:]\s*[`"]\.?\/(?!\/)([^`"?#]*)/g)].map((m) => m[1]);
     for (const r of refs) {
       const ext = extname(r);
       // css/js/png などのアセットは、ページではなく実体の有無を見る
@@ -456,6 +456,12 @@ head("6. 外部リンク");
            : bad(`${f}: ./${r} は自分自身を指している（⚠ 現在地なら aria-current="page" を付ける）`);
       }
     }
+  }
+  // ファイルから数える道筋（CSS の url() と、JS の require）は、画面からの道筋と違い、そのファイルの場所で行き先が変わる
+  for (const f of listPublic(/\.(css|js)$/)) {
+    const code = readFileSync(join(PUB, f), "utf8").replace(BLOCK_COMMENT, " ");
+    for (const [, r] of code.matchAll(f.endsWith(".css") ? /url\(\s*["']?(\.[^"')?#]+)/g : /\brequire\(\s*["'](\.[^"']+)/g))
+      existsSync(join(PUB, f, "..", r)) ? ok(`${f}: ${r}（このファイルから数える）`) : bad(`${f}: ${r} が、このファイルから数えると無い`);
   }
   ok("拡張子なし・実在・自己参照を検査済み");
 }

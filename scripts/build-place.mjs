@@ -8,7 +8,7 @@
 //
 // ⚠ **判定を 2 つ持たない**（`CLAUDE.md` §3）。
 //   ⚠ **ここは判定を書かない。**⚠ **本番の画面をそのまま開き、⚠ 出た答えの字を写すだけ。**
-//   ⚠ **字は `public/words.js` / `public/answer.js` が持つ**（`.claude/rules/domain.md`）。
+//   ⚠ **字は `public/text/words.js` / `public/text/answer.js` が持つ**（`.claude/rules/domain.md`）。
 //   ⚠ **だから「生成した答え」と「ブラウザで開いた答え」は、⚠ 同じコードから出る。**
 //
 // ⚠ **取れなかったら、⚠ ページを作らない**（`CLAUDE.md` §1）。

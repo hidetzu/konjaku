@@ -6,10 +6,10 @@ import { NEXT_BASE } from "./lib.mjs";
 
 const must = (c, m) => { if (!c) throw new Error(m); };
 const path = "/__nearby-parts";
-const JS = ["domain/point", "domain/displacement", "geo", "static-json", "monument", "answer", "near", "nearby-words",
+const JS = ["domain/point", "domain/displacement", "domain/geo", "source/static-json", "source/nearby/monuments", "text/answer", "domain/nearby/list", "text/nearby-words",
   "components/near-list/near-list"];
 const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>部品</title><link rel="stylesheet" href="./theme.css">
+<title>部品</title><link rel="stylesheet" href="./pages/theme.css">
 <link rel="stylesheet" href="./components/near-list/near-list.css">
 <style>body{margin:0;padding:12px;background:var(--surface);font-family:sans-serif}</style>
 <div id="near"></div>

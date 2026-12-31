@@ -1,10 +1,10 @@
-// 区分の形（public/geo.js の 面たち・面の中・relativeArea）。点がどの区分に在るかは、答えと境目の両方が使う。
+// 区分の形（public/domain/geo.js の 面たち・面の中・relativeArea）。点がどの区分に在るかは、答えと境目の両方が使う。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { polygons, isInsidePolygon, relativeArea } = loadScript(["domain/displacement.js", "geo.js"]).KonjakuGeo;
+const { polygons, isInsidePolygon, relativeArea } = loadScript(["domain/displacement.js", "domain/geo.js"]).KonjakuGeo;
 const rect = (west, south, east, north) => [[west, south], [east, south], [east, north], [west, north], [west, south]];
 
 test("点が区分の中に在るかは、穴を除いて、離れた面も見て決める", () => {

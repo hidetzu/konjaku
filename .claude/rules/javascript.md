@@ -29,7 +29,7 @@ Runtime 依存を増やさない
 - MUST: **表示の文言を Domain のデータへ混ぜない。**
 - SHOULD: **DOM も地図も持たない形に切り出す**（**Node から呼べると、検査がブラウザ抜きで回せる**）。
 
-**この repo には、その形が既に在る**（`words.js` / `swale.js` / `ground.js` / `land.js` / `verify.js` ほか）。**新しく切り出すときは、これに倣う。**
+**この repo には、その形が既に在る**（`words.js` / `land-cover-classes.js` / `ground.js` / `land.js` / `verify.js` ほか）。**新しく切り出すときは、これに倣う。**
 
 **ただし `SHOULD` であって `MUST` ではない。DOM を持つ UI 部品は
 [`components.md`](components.md) に従う**（**そちらが条件を強くしている**）。

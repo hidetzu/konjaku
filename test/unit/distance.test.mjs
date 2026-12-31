@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { BORDER, MONUMENT, formatDistance } = loadScript("answer.js").KonjakuAnswer;
+const { BORDER, MONUMENT, formatDistance } = loadScript("text/answer.js").KonjakuAnswer;
 
 test("距離の字: 5m より近ければ「すぐそば」、あとは 10m ごと、1km からは km", () => {
   const pairs = [[0, "すぐそば"], [4.9, "すぐそば"], [5, "10m"], [14.9, "10m"], [230, "230m"], [994, "990m"], [995, "1.0km"], [999, "1.0km"], [1000, "1.0km"], [1250, "1.3km"]];
@@ -19,7 +19,7 @@ test("距離の字: すぐそばのときは、地図の 1 行も、読み物の
 });
 
 test("距離の字: 「近く」の頭の 1 行も、すぐそばのときは「先」も方角も添えない。2 つの文は、言い出しが同じ", () => {
-  const { nearbyText: W, walkText } = loadScript("nearby-words.js", { KonjakuAnswer: loadScript("answer.js").KonjakuAnswer }).KonjakuNearbyWords;
+  const { nearbyText: W, walkText } = loadScript("text/nearby-words.js", { KonjakuAnswer: loadScript("text/answer.js").KonjakuAnswer }).KonjakuNearbyWords;
   for (const [pairs, lead] of [["closest", "いちばん近い"], ["closestLoaded", "読めた中で近い"]]) {
     assert.deepEqual([4.9, 5, 1250].map((m) => W[pairs].border({ bearing: "NW", m })),
       ["すぐそば", "北西へ 10m 先", "北西へ 1.3km 先"].map((x) => `${lead}土地の境目は、${x}`));
@@ -37,7 +37,7 @@ test("距離の字: 「○以内」の範囲は、ちょうどの km なら小�
 
 // 版を戻した直後は、開いたままの画面に前の部品が届き、方角が番号で来る
 test("方角の字: 知らない方角（番号・無し・知らない字）なら、どの文も方角を言わず、距離だけを言う", () => {
-  const { KonjakuAnswer } = loadScript("answer.js"), { nearbyText: W, walkText } = loadScript("nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords;
+  const { KonjakuAnswer } = loadScript("text/answer.js"), { nearbyText: W, walkText } = loadScript("text/nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords;
   const lines = [(at) => KonjakuAnswer.BORDER.oneLine({ ...at, landClass: "水部" }), KonjakuAnswer.BORDER.directionText, KonjakuAnswer.oldWaterLine,
     W.closest.border, W.closestLoaded.border, (at) => walkText.farLandmark({ ...at, name: "木場公園" })];
   for (const line of lines) {
