@@ -95,12 +95,7 @@ html{overflow-anchor:none}
 .list__note[hidden]{display:none}
 
 /* 1 件も無いときに、次にすること。地図へは 1 押しで行ける。 */
-.list__find{
-  display:flex; align-items:center; justify-content:center;
-  min-height:var(--tap); margin-top:var(--gap-block); padding:0 var(--pad-md);
-  border-radius:.5rem; background:var(--action); color:var(--action-ink);
-  font-size:var(--text-sm2); font-weight:700; text-decoration:none;
-}
+.list__find{margin-top:var(--gap-block)}
 /* 別の端末から受け取る。渡すボタンと見まちがえないように、字だけにする。 */
 .list__take{
   display:flex; align-items:center; justify-content:center; width:fit-content;
@@ -108,20 +103,11 @@ html{overflow-anchor:none}
   color:var(--action); font-size:var(--text-sm2); font-weight:700;
 }
 .list__take[hidden]{display:none}
-.list__find:focus-visible,.list__take:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.list__take:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 /* 別の端末へ手渡す。2026-09-01 に、地図の画面（top.css）からここへ移した。
    見た目は変えていない。移しただけ。 */
-.list__hand{
-  display:flex; align-items:center; justify-content:center; gap:.375rem;
-  width:100%; min-height:var(--tap); margin:var(--gap-block) 0 0;
-  border:1px solid var(--line-strong); border-radius:.5rem;
-  background:transparent; color:var(--action); font:inherit; font-size:var(--text-sm2);
-  font-weight:700; cursor:pointer;
-}
-.list__hand[hidden]{display:none}
-/* 押すと何が起きるか。ボタンのすぐ下に寄せる。 */
-.list__hand:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.list__hand{width:100%; margin:var(--gap-block) 0 0}
 
 /* 板は、ページではなく画面に留める。この画面は縦に長くなるので、
    ページに留めると（absolute）、下まで動かして押した人には、上のほうに出て見えない。
@@ -170,9 +156,4 @@ html{overflow-anchor:none}
 .code__said{margin:0; font-size:var(--text-xs); color:var(--ink); line-height:1.5}
 .code__said:not(:empty){margin-bottom:var(--gap-row)}
 .code button:focus-visible{outline:2px solid var(--action); outline-offset:2px}
-.code__close{
-  margin-top:var(--gap-sub); width:100%; min-height:var(--tap);
-  display:flex; align-items:center; justify-content:center; gap:.375rem;
-  border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
-  font:inherit; font-size:var(--text-xs); font-weight:700; cursor:pointer;
-}
+.code__close{width:100%; margin-top:var(--gap-sub)}

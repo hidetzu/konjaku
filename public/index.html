@@ -66,6 +66,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
+<link rel="stylesheet" href="./components/button/button.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/top.css">
 <link rel="stylesheet" href="./pages/top-card.css">
@@ -194,7 +195,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <!-- 押した直後の 1 行。中身は top.js が入れる。押すまでは空で、場所を取らない。
          読み上げに伝えるため、入れ物は初めから在る（hidden にすると、入れても言わないことがある）。 -->
     <p class="did" id="did" role="status"></p>
-    <button class="save" id="save" type="button" aria-pressed="false" hidden>
+    <button class="button save" id="save" type="button" aria-pressed="false" hidden>
       <span aria-hidden="true" id="saveMark">☆</span><span>保存</span>
     </button>
     <!-- 同じ場所の読み物へ。1 回で行けるように、畳む器の外に置く。口はこの 1 つだけ。
@@ -202,7 +203,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <div class="acts">
     <a class="act__deep" id="deepLink" href="./deep" hidden>くわしく →</a>
     <!-- 押した結果も、この字に出る。元の字は top.js がここから読む。 -->
-    <button class="share" id="share" type="button" hidden>
+    <button class="button share" id="share" type="button" hidden>
       <svg class="share__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg><span id="shareText">この場所を共有</span>
     </button>
     </div>
