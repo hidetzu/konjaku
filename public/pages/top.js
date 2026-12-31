@@ -185,7 +185,7 @@ const start = (parts) => {
   //   実測 2026-09-01: 帯を常設すると 375×667 で 45px 裏、320×640 で 156px 裏
   //   （320×640 は帯が無くても 100px 裏だった。帯以前からの不具合）。
   //   板の 24px 上に置くと、どの幅でも印が板の上に出る（下に 36px）。
-  //   印だけ動かしても足りない。地図の描画も同じだけずらす（下の draw）。
+  //   印だけ動かしても足りない。地図の描画も同じだけずらす（下の readView）。
   const AIM_GAP = 24;      // 板の上端から、印の下端までの隙間
   const AIM_H = 24;        // 印（.me）の高さ。1.125rem + 3px の縁が上下
   // 地図の見え始める所。検索欄を隠しているあいだは、名乗りの帯の下。
@@ -252,54 +252,33 @@ const start = (parts) => {
 
   // 板の高さは、場所ごと・年代のチップの有無で変わる。変わるたびに測り直す。
   //   ResizeObserver は「変わったとき」だけ来るので、毎フレーム測らない。
-  new ResizeObserver(() => { layoutAim(); draw(); }).observe(card);
+  new ResizeObserver(() => { layoutAim(); showView(); }).observe(card);
 
-  // ⚠ **いま地図が映している左上と大きさ**（⚠ `draw()` が毎回入れ直す）。
-  //   ⚠ **`draw()` の外から印を置き直すときに要る**（⚠ 答えは `draw()` と別の時計で返ってくる）。
-  const viewport = { left: 0, top: 0, w: 0, h: 0 };
-  function draw() {
-    const w = map.clientWidth, h = map.clientHeight;
-    const fraction = glide ? remainingRatio() : 0;
-    const left = cx - w / 2 + (fraction && glide.x * fraction), top = cy - aimY + (fraction && glide.y * fraction);
-    viewport.left = left; viewport.top = top; viewport.w = w; viewport.h = h;
-    basemap.render({ left, top, w, h, z: Z, coveredTop: fieldBottom, photoMode: !!era });
-    drawPhoto(left, top, w, h);
-    // ⚠ **写真を出しているあいだ、⚠ 地形分類は塗らない。**
-    //   ⚠ **重ねると、⚠ いまの区分が、⚠ その年代の写真の上の判定に読める。**
-    //   ⚠ **描くのをやめるだけでは足りない。**⚠ **canvas は前に塗った絵を持ったまま。**
-    //     ⚠ 実際に踏んだ（2026-08-29）: ⚠ 1936–42 の写真の全面に、⚠ 旧水部の青が乗っていた。
-    placeBorder(left, top, w, h);
-    nearby.render();
-    mapHint?.sync();
-    announceCredit();
-    //   塗るのは「成り立ち」と「明治期」のときだけ。
-    const paint = era ? "" : paintTarget();
-    if (!paint) {
-      painting.abort(); isPainted = false;   // 走っている塗りを捨てる
-      face.getContext("2d").clearRect(0, 0, face.width, face.height);
-      if (!era && (seen.size || missing)) { clearCounts(); drawLegend(); }
-      if (!sheet.hidden) closeSheet();   // 塗らないあいだは、塗りの一覧も出さない
-      return;
-    }
-    (paint === "meiji" ? drawMeiji : drawFace)(left, top, w, h);
-  }
+  // いま映っている範囲（MapView）。描く物へは知らせで渡す。ここから読むのは、描くときのほかに位置が要る所だけ（答えは、描くのと別の時計で返ってくる）。
+  let viewport = { left: 0, top: 0, w: 0, h: 0, z: Z, coveredTop: 0 };
+  const readView = () => {
+    const w = map.clientWidth, h = map.clientHeight, fraction = glide ? remainingRatio() : 0;
+    return { left: cx - w / 2 + (fraction && glide.x * fraction), top: cy - aimY + (fraction && glide.y * fraction), w, h, z: Z, coveredTop: fieldBottom };
+  };
+  // 地図を描き直す。描く物の並びは、終わりの「地図を描く物」と、見かたの物（layers）
+  const showView = () => { viewport = readView(); position.showView(viewport); };
 
   // ⚠ **境目の印を置き直す**（2026-10-10）。
   //
   // ⚠ **描くのはここ 1 か所。**⚠ **`drawEdge` は経緯度を控えるだけ。**
   //   ⚠ **`drawFace` は `painting`、`drawEdge` は `borderSequence` と、⚠ 別の世代印を持っている。**
   //   ⚠ **同じ canvas に 2 人が書くと、⚠ どちらが最後か決まらない**（`.claude/rules/javascript.md`）。
-  //   ⚠ **だから canvas ではなく DOM。**⚠ **`draw()` は指を動かすたび走るので、⚠ 印は地物に貼りつく。**
+  //   ⚠ **だから canvas ではなく DOM。**⚠ **範囲の知らせは指を動かすたび届くので、⚠ 印は地物に貼りつく。**
   //
   // ⚠ **出す条件は 1 つ**: ⚠ **`#edge` が出ていて、⚠ 写真を出していないとき。**
   //   ⚠ **`#edge` の出す／出さないは `drawEdge` が決める。**⚠ **印はそれに従うだけ**（正本を 2 つ持たない）。
   //   ⚠ **写真の上には出さない。**⚠ **その年代にこの境目があった、と読める**（`top.js` の `clearRect` と同じ理由）。
   //
   // 画面の外の境目は、部品が置かない。
-  function placeBorder(left, top, w, h) {
+  function placeBorder(view) {
     //   狭い幅で説明を上げていないときは、1 行が出ていないので、印も出さない（意味の分からない輪を残さない）。
     const isShown = !!borderPoint && !era && !edgeEl.hidden && !(isNarrow && heightMode !== "more") && currentMode !== "meiji" && currentMode !== "near";
-    const copyTo = (point) => [lon2px(point.lon) - left, lat2px(point.lat) - top], [x, y] = isShown ? copyTo(borderPoint) : [];
+    const copyTo = (point) => KonjakuPosition.toScreen(view, [lon2px(point.lon), lat2px(point.lat)]), [x, y] = isShown ? copyTo(borderPoint) : [];
     ringMark?.update(isShown ? { here: copyTo(answerPoint), avoid: markSpots(), floating: boxes(floating), selection: null, landmark: [], nearby: [{ id: "border", kind: "border", x, y }] } : null);
   }
   // 「ここ」の印と札の四角。ほかの印を重ねない
@@ -336,14 +315,15 @@ const start = (parts) => {
     drawEraNote(); announceCredit();
   };
   // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
-  function drawPhoto(left, top, w, h) {
+  function drawPhoto(view) {
     photoLayer.el.hidden = !era;
     if (!era) { KonjakuBasemap.clear(photoLayer); announceCredit(); return; }
     const { baseUrl, ext } = era;
-    KonjakuBasemap.lay(photoLayer, { left, top, w, h, z: Z },
+    KonjakuBasemap.lay(photoLayer, view,
       { mark: era.key, url: (z, x, y) => `${baseUrl}/${z}/${x}/${y}.${ext}`, changed: onArrived });
     onArrived();
   }
+  const hidePhoto = () => { photoLayer.el.hidden = true; KonjakuBasemap.clear(photoLayer); };
 
   // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。
   const face = document.createElement("canvas");
@@ -369,8 +349,8 @@ const start = (parts) => {
   let painting = new AbortController();
   const startPainting = () => { painting.abort(); painting = new AbortController(); return painting.signal; };
   // 映っている範囲。世界の端をまたぐときは null
-  const boundsOf = (left, top, w, h) => KonjakuBounds.createBounds({ lon: px2lon(left), lat: px2lat(top) }, { lon: px2lon(left + w), lat: px2lat(top + h) });
-  const paintSurface = (w, h) => {
+  const boundsOf = ({ left, top, w, h }) => KonjakuBounds.createBounds({ lon: px2lon(left), lat: px2lat(top) }, { lon: px2lon(left + w), lat: px2lat(top + h) });
+  const paintSurface = ({ w, h }) => {
     isPainted = false;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     face.width = Math.round(w * dpr); face.height = Math.round(h * dpr);
@@ -379,9 +359,12 @@ const start = (parts) => {
     g.clearRect(0, 0, w, h);
     return g;
   };
+  // 塗らない見かたにする。走っている塗りを捨て、塗った絵も消す（canvas は、前に塗った絵を持ったまま）。
+  //   写真の上に、いまの区分の色が残ると、その年代の判定に読める。
+  const hidePaint = () => { painting.abort(); isPainted = false; face.getContext("2d").clearRect(0, 0, face.width, face.height); };
   // 明治期の資料を重ねる。色は資料のまま。凡例は、ここに映した画素から数える。
-  async function drawMeiji(left, top, w, h) {
-    const signal = startPainting(), g = paintSurface(w, h), bounds = boundsOf(left, top, w, h);
+  async function drawMeiji(view) {
+    const { left, top, w, h } = view, signal = startPainting(), g = paintSurface(view), bounds = boundsOf(view);
     if (!bounds) return;
     g.imageSmoothingEnabled = false;   // 隣の区分と混ざった色を作らない
     const counts = new Uint32Array(256), tiles = new Map(); let loadedCount = 0, dropped = 0;
@@ -413,10 +396,10 @@ const start = (parts) => {
     if (v) currentAnswer.nearestWater = { bearing: KonjakuDisplacement.directionBetween(answerPoint, { lon: px2lon(v.x), lat: px2lat(v.y) }), m: v.px * KonjakuGeo.tileWidthM(answerPoint.lat, Z) / TILE };
     return !!v;
   }
-  async function drawFace(left, top, w, h) {
-    const signal = startPainting(), g = paintSurface(w, h), dpr = g.getTransform().a;
+  async function drawFace(view) {
+    const { left, top } = view, signal = startPainting(), g = paintSurface(view), dpr = g.getTransform().a;
     const toPixels = (v) => Math.round(v * dpr) / dpr;   // 角を画素にそろえる。半端だと、タイルの境に線が出る
-    const bounds = boundsOf(left, top, w, h), tbl = await table();   // 表は、色を決めるのに要る
+    const bounds = boundsOf(view), tbl = await table();   // 表は、色を決めるのに要る
     // ⚠ **写真を出しているあいだは塗らない。**⚠ **待っているうちに切り替わることがある。**
     //   ⚠ **実際に踏んだ**（2026-08-29。⚠ 実描画が捕まえた）: ⚠ **`clearRect` したあとに、
     //   ⚠ 先に走っていた塗りが返ってきて、⚠ 写真の上へ 805394 画素を描いた。**
@@ -603,7 +586,7 @@ const start = (parts) => {
     app.dataset.tall = h; drawSave();
     tallBtn.setAttribute("aria-expanded", String(h === "more"));
     card.scrollTop = card.parentNode.scrollTop = 0;
-    memorize(); layoutAim(); draw();
+    memorize(); layoutAim(); showView();
   }
   // 地図だけのときに、答えまで上げる。もう上がっていれば、高さはそのまま。
   function raise() {
@@ -634,6 +617,11 @@ const start = (parts) => {
     close();
   });
 
+  // 見かたで替わる、地図に重ねる物。土地の高さは「近く」が印と一緒に描く
+  const layers = KonjakuPosition.createLayerSwitch(position.onView, {
+    map: [], land: [{ draw: drawFace, hide: hidePaint }], meiji: [{ draw: drawMeiji, hide: hidePaint }], photo: [{ draw: drawPhoto, hide: hidePhoto }], near: [],
+  });
+
   function switchMode(m) {
     // 保存した直後の 1 行は、役目を終えている。残すと、小さい画面で答えの段を押し下げる。元に戻す口と、できなかった知らせは残す
     if (m !== currentMode && said === "done") say(null);
@@ -644,6 +632,7 @@ const start = (parts) => {
     guidance = ""; restate();
     card.scrollTop = card.parentNode.scrollTop = 0;
     if (!sheet.hidden) closeSheet();   // 一覧は、前の見かたの色の話
+    layers.leave(m);
     if (m !== "photo" && era) setEra(null);
     if (m === "photo" && heightMode === "more") switchHeight("hint");   // 写真は、年代の帯だけ。上げる説明は無い
     clearCounts();   // 凡例に、前の見かたの色を残さない
@@ -652,7 +641,8 @@ const start = (parts) => {
     drawAnswer(); drawLegend(); syncPhoto(); reportToBar();
     // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
     if (isNarrow && m === "near" && heightMode === "map") raise();
-    memorize(); layoutAim(); draw();
+    memorize(); layoutAim(); showView();
+    layers.enter(m);   // 板の高さが決まってから。先に登録すると、ずれた範囲の絵を頼む
     // 低い画面と長い答えでは、保存の場所が変わる。前に在った所をすぐ押したら、年代や地図への押しにしない
     if (prevSaveRect && saveBtn.getBoundingClientRect().top !== prevSaveRect.top) previousPress = { x: prevSaveRect.x + prevSaveRect.width / 2, y: prevSaveRect.y + prevSaveRect.height / 2, t: performance.now() };
   }
@@ -756,11 +746,11 @@ const start = (parts) => {
   };
   fitToWidth();
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
-  addEventListener("resize", () => { fitToWidth(); drawLegend(); fitBar(); layoutAim(); draw(); });
-  new ResizeObserver(() => { layoutAim(); draw(); }).observe($("bottom"));
+  addEventListener("resize", () => { fitToWidth(); drawLegend(); fitBar(); layoutAim(); showView(); });
+  new ResizeObserver(() => { layoutAim(); showView(); }).observe($("bottom"));
   new ResizeObserver(placeSave).observe($("attribText"));   // 出典が 2 行になっても、積み上げの高さは変わらない
   // 検索欄は、焦点が在るあいだは隠れない（top.css）。出入りで見える所が変わる。
-  for (const eventType of ["focusin", "focusout"]) $("bar").addEventListener(eventType, () => requestAnimationFrame(() => { layoutAim(); draw(); }));
+  for (const eventType of ["focusin", "focusout"]) $("bar").addEventListener(eventType, () => requestAnimationFrame(() => { layoutAim(); showView(); }));
 
   // ---- 足元を調べる ----
   // 共有・深掘りへ渡す場所。いま出ている答えが、どこのものか。
@@ -888,10 +878,8 @@ const start = (parts) => {
     if (!ringMark) nearby.loadRingMark(edgeMark).then((v) => { ringMark = v; replaceBorder(); }, () => {});
   }
 
-  // ⚠ **`draw()` の外から、⚠ 印だけ置き直す口。**
-  //   ⚠ **答えは `draw()` と別の時計で返ってくる**ので、⚠ そのとき `left` / `top` を持っていない。
-  //   ⚠ **`draw()` が控えた `viewport` から読む**（⚠ 計算し直さない）。
-  const replaceBorder = () => placeBorder(viewport.left, viewport.top, viewport.w, viewport.h);
+  // 印だけ置き直す口。答えは、描くのと別の時計で返ってくる。
+  const replaceBorder = () => placeBorder(viewport);
 
   // 見出しと 2 行目。問いへの近さ順（見出しの部品が決める）。
   //   ここでは字を書かない。何を渡すかだけ決める（.claude/rules/domain.md）。
@@ -1052,7 +1040,7 @@ const start = (parts) => {
     eraSince = Date.now();
     clearTimeout(eraLateTimer);
     if (era) eraLateTimer = setTimeout(drawEraNote, KonjakuPhoto.grace);
-    // 読めなかったタイルは捨てる。draw() が作り直すので、同じ年代を押し直せば取り直せる。
+    // 読めなかったタイルは捨てる。描くときに作り直すので、同じ年代を押し直せば取り直せる。
     for (const [k, img] of photoLayer.image)
       if (KonjakuPhoto.failed(img)) { img.remove(); photoLayer.image.delete(k); }
     for (const b of erasEl.querySelectorAll(".era"))
@@ -1060,7 +1048,8 @@ const start = (parts) => {
     eraNote.hidden = !era;
     legendEl.hidden = !!era;
     if (!era) drawLegend(); else drawAnswer();
-    draw();
+    drawEraNote();   // 前の断りを残したまま、板の高さを測らない
+    showView();
   }
 
   // 写真が届いたかどうかで、言うことを変える。どう言うかは photo.js が決める。
@@ -1352,7 +1341,7 @@ const start = (parts) => {
     if (glideTo && getComputedStyle(map).getPropertyValue("--slide").trim() !== "0") { glide = { ...glideTo, begin: performance.now(), number: 0, fraction: 1 }; startGlide(); }
     memorize();
     position.settleLater();
-    draw();
+    showView();
   }
   function showMoving() {
     isPending = true;
@@ -1364,7 +1353,7 @@ const start = (parts) => {
     map.dataset.sliding = "";
     glide.number = requestAnimationFrame(() => {
       if (remainingRatio()) startGlide(); else cancelGlide();
-      draw();
+      showView();
     });
   }
   // 触られたら、そこで止める。引いたか別の所を押したら、止まった所から動かす。どちらでもなければ、続きをすべらせる。
@@ -1374,7 +1363,7 @@ const start = (parts) => {
     cancelAnimationFrame(glide.number);
     Object.assign(glide, { number: 0, fraction });
     position.hold();
-    draw();
+    showView();
   }
   function resumeGlide() {
     if (!glide || glide.number) return;
@@ -1400,7 +1389,7 @@ const start = (parts) => {
     fromStop();
     cx -= e.clientX - drag.x; cy -= e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY;
-    draw();
+    showView();
   }
   // 引き終わり。離したときも、途中で取り上げられたとき（pointercancel）も、同じ道を通る。
   //   取り上げられたときに何もしないと、地図だけ動いて、答えが前の場所のまま残る。
@@ -1485,14 +1474,14 @@ const start = (parts) => {
     if (isToClose) q.blur(); else tap(e);
   });
   map.addEventListener("pointercancel", (e) => { if (e.pointerId === drag?.id) finish(); });
-  addEventListener("resize", draw);
+  addEventListener("resize", showView);
 
   // 重ねると名が出る。大事なことは、板と一覧が言う。ここは、同じ字をもう 1 度見せるだけ。
   mapHint = createMapHint(map, {
     isEnabled: () => !isNarrow, getView: () => [viewport.left, viewport.top, viewport.w, viewport.h, currentMode, era?.key].join(),
     getMarks: visibleMarks, getObstacles: () => [...markSpots(), ...boxes(floating)],
     describeMark: (mark) => (mark.kind === "ここ" ? null : currentMode === "near" ? nearby.describeMark(mark) : { name: edgeText.textContent }),
-    colorNameAt: ({ x, y }) => (isPainted && paintTarget() && !era ? paintedNameAt(viewport.left + x, viewport.top + y) : ""),
+    colorNameAt: ({ x, y }) => (isPainted && paintTarget() && !era ? paintedNameAt(...KonjakuPosition.toGround(viewport, [x, y])) : ""),
   });
 
   // 矢印キー。地図そのものを選んでいるときだけ（板のボタンや、地図の番号の上では動かさない）。
@@ -1505,7 +1494,7 @@ const start = (parts) => {
     heldArrows.add(e.key); map.dataset.keys = "";
     position.hold(); fromStop();
     cx += step.x; cy += step.y;
-    draw();
+    showView();
   });
   const releaseArrow = (key) => { if (heldArrows.delete(key) && !heldArrows.size) choosePlace("map"); };
   addEventListener("keyup", (e) => releaseArrow(e.key));
@@ -1578,6 +1567,10 @@ const start = (parts) => {
   //   ⚠ **何を送るかは `measure.js` が決める。**⚠ ここは「いつ起きたか」だけ。
   //   ⚠ **座標も町名も送らない**（`docs/adr/0102`）。
   parts.track("page_load", { page: "map" });
+
+  // 地図を描く物。範囲が替わるたびに、この順で届く。見かたの物（layers）は、このあと。
+  //   「近く」は mapHint より前。重ねた所の名は、動いたあとの印の所を読む。出典は、ここまでに出た物を見て決める（写真は、敷いたあとに自分で呼ぶ）。
+  for (const listener of [(view) => basemap.render({ ...view, photoMode: !!era }), placeBorder, () => nearby.render(), () => mapHint.sync(), announceCredit]) position.onView(listener);
 
   if (currentMode !== "map") switchMode(currentMode);
   switchHeight(heightMode);

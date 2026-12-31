@@ -113,7 +113,7 @@ const paintLandform = async (features) => {
   const canvas = new Proxy({}, { get: (_, key) => (key === "getTransform" ? () => ({ a: 1 }) : key === "fill" ? () => { fills++; } : () => {}), set: () => true });
   const globals = { parts: { readLandforms: landforms.readWithin }, KonjakuLandNames, KonjakuGeo, startPainting: () => new AbortController().signal, paintSurface: () => canvas, table: async () => LANDFORM_JSON,
     boundsOf: () => KonjakuBounds.createBounds({ lon: POINT.lon - 1e-4, lat: POINT.lat + 1e-4 }, { lon: POINT.lon + 1e-4, lat: POINT.lat - 1e-4 }), lon2px: (lon) => lon, lat2px: (lat) => lat, paint: (name) => name, drawLegend() {} };
-  const run = new Function(...Object.keys(globals), `let seen, missing, isPainted, paintedNameAt;\n${code.slice(from, to)}\nreturn drawFace(0, 0, 1, 1).then(() => ({ missing, isPainted, seen: [...seen.keys()] }));`);
+  const run = new Function(...Object.keys(globals), `let seen, missing, isPainted, paintedNameAt;\n${code.slice(from, to)}\nreturn drawFace({ left: 0, top: 0, w: 1, h: 1 }).then(() => ({ missing, isPainted, seen: [...seen.keys()] }));`);
   return { ...await run(...Object.values(globals)), fills };
 };
 const FACE = { properties: { code: NATURAL }, geometry: WHOLE };

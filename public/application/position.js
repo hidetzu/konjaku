@@ -133,4 +133,4 @@ const createPosition = ({ readPoint, startWait = startTimer, report = throwLater
 };
 
 export { createPosition, createChannel, SETTLE_MS };
-globalThis.KonjakuPosition = { createPosition, createChannel, SETTLE_MS };   // globalThis から引いている側（検査）のための橋
+globalThis.KonjakuPosition = { createPosition, createChannel, createLayerSwitch, toScreen, toGround, SETTLE_MS };   // globalThis から引いている側（検査）のための橋
