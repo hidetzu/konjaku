@@ -88,21 +88,14 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
     const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat);
     const t = await KonjakuLand.terrain(lon, lat).catch(() => null);
-    if (!t || t.state === Konjaku.STATE.UNREACHABLE) {
-      glossEl.textContent = KonjakuAnswer.MAP.読めない;
-      whySec.hidden = true;
-      return;
-    }
-    if (!t.ok || !t.value) {
-      glossEl.textContent = KonjakuAnswer.MAP.地形が無い;
-      whySec.hidden = true;
-      return;
-    }
+    // いまの地形を言えなくても、ほかの資料は読む。1 つ読めないだけで、画面を止めない
+    const terrain = t?.ok ? t.value : null;
     // 言葉は answer.js / words.js から借りる。ここで書かない（domain.md）
     // ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと top.js の 2 か所にあった）
     const meiji = await 明治期の約束;
     const { label, head, sub, 断り, 結び = "" } =
-      KonjakuAnswer.lines({ terrain: t.value, meiji, 広い区分: !t.fine });
+      terrain ? KonjakuAnswer.lines({ terrain, meiji, 広い区分: !t.fine })
+        : KonjakuAnswer.linesWithoutTerrain(t?.state === Konjaku.STATE.ABSENT ? KonjakuAnswer.MAP.地形が無い : KonjakuAnswer.MAP.読めない, meiji);
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
     glossEl.replaceChildren(head.slice(0, head.length - 結び.length));
     if (結び) {   // 「でした」の途中で折らない（地図の答えと同じ）
@@ -113,7 +106,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     glossSubEl.textContent = sub; glossSubEl.hidden = !sub;
     // 答えの限界。字は answer.js が持つ（ここでは書かない）。
     glossNoteEl.textContent = 断り; glossNoteEl.hidden = !断り;
-    termEl.textContent = KonjakuAnswer.landTerm(t.value);
+    termEl.textContent = terrain ? KonjakuAnswer.landTerm(terrain) : ""; termEl.hidden = !terrain;
     drawTime(lon, lat);
     drawWhy(lon, lat, t, meiji);
     drawGround(lon, lat);
@@ -385,12 +378,13 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
     const 読めなかった = (名) => { 読めない = true; 足す(名, `うまく${esc(KonjakuWords.UNREAD)}`); };
 
-    const ev = t.evidence ?? {};
-    if (ev.tile) 足す("いまの地形分類", `${リンク(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
+    const ev = t?.evidence ?? {};
+    if (!t || t.state === Konjaku.STATE.UNREACHABLE) 読めなかった("いまの地形分類");
+    else if (t.value && ev.tile) 足す("いまの地形分類", `${リンク(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
       + (ev.detail ? `・${esc(ev.detail)}` : ""));
     if (ev.artificialTile) 足す(KonjakuAnswer.人の手(t.artificial),
       `${リンク(ev.artificialTile, "国土地理院「地形分類（人工地形）」")}<br>区分コード ${esc(String(ev.artificialCode ?? "—"))}`);
-    else if (t.artificialUnread) 読めなかった(KonjakuAnswer.人の手());
+    else if (t?.artificialUnread) 読めなかった(KonjakuAnswer.人の手());
 
     const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
     if (m?.evidence?.tile) {
@@ -657,7 +651,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     // 字も、何を断るかも、地図の画面と同じ landStory（answer.js）が決める。ここは置き場所だけ。
     const 出す = [], 人工 = [];
     let 人工の危険 = "";
-    for (const r of KonjakuAnswer.landStory(t)) {
+    for (const r of t?.ok && t.value ? KonjakuAnswer.landStory(t) : []) {   // 区分が無ければ、成り立ちは何も言わない
       const 危険 = r.種 === "risk";
       if (r.人工 && 危険) 人工の危険 = r.見出し;
       if (!r.見出し) 出す.push(断る(r.文));
@@ -666,7 +660,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     }
     if (人工.length) 出す.push(畳む(KonjakuAnswer.人の手(t.artificial)
       + (人工の危険 && `と、${人工の危険}`), 人工));
-    whySec.hidden = false;
+    whySec.hidden = !出す.length;
     whyEl.replaceChildren(...出す);
 
     // 明治期の区分の説明と、標高。どちらも後から届く。
@@ -682,6 +676,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const 中 = [...(c?.gloss ? [項("", c.gloss, "国土地理院")] : []), ...(標.在る ? [標.p] : [])];
     if (中.length) whyEl.append(畳む([...(c?.gloss ? [`明治期の区分「${c.name}」の説明`] : []),
       ...(標.在る ? ["この地点の標高"] : [])].join("と、"), 中));
+    whySec.hidden = !whyEl.children.length;
   }
 
   // 答えまで描けたら終わる約束を返す。続く節は、届いた順にあとから出る。

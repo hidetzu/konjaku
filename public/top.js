@@ -893,7 +893,7 @@
     if (m === "photo" && era) return { ...言う(KonjakuAnswer.photoNow({ label: era.label })), sub: era.sub || "" };   // 狭い幅では、年代の帯が言うので出さない（top-later.css）
     if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(写真.見出し, 写真.結び) : null;
     if (m === "meiji") return 答え.meiji === undefined ? null : KonjakuAnswer.meijiLines(答え.meiji, 答え.nearestWater);
-    if (答え.出せない) return 言う(答え.出せない);
+    if (答え.出せない) return m === "land" ? 言う(答え.出せない) : 答え.meiji === undefined ? null : KonjakuAnswer.linesWithoutTerrain(答え.出せない, 答え.meiji);
     if (!答え.terrain) return null;
     if (m === "land") return KonjakuAnswer.landLines(答え);
     return 答え.meiji === undefined ? null : KonjakuAnswer.lines(答え, { 区分名を添える: true });
