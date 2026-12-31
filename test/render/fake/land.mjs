@@ -35,14 +35,14 @@ export const checkError = (where, error) => { if (!Object.hasOwn(STATUS, error))
 // 欄ごとに、書ける物。empties は、その口の約束に在る、区分が無いわけ。isTile は、1 枚の地図で届く物
 const isCode = (code) => Number.isInteger(code) && code > 0, isColor = (color) => Array.isArray(color) && color.length === 3 && color.every((part) => Number.isInteger(part) && part >= 0 && part <= 255);
 const landform = { isRight: (code) => isCode(code) && Object.hasOwn(CODES, code), isUnknown: (code) => isCode(code) && !Object.hasOwn(CODES, code), empties: ["noClass"], isTile: true, say: "番号の表に在る番号" };
-const INTENSITIES = ["T30_I45_PS", "T30_I50_PS", "T30_I55_PS", "T30_I60_PS"];
+const INTENSITIES = ["lower5", "upper5", "lower6", "upper6"];
 const FIELDS = {
   landform, coarseLandform: landform, artificialLandform: landform,
   landCover: { isRight: (color) => isColor(color) && LAND_COVERS.some(({ rgb }) => isDeepStrictEqual(rgb, color)), isUnknown: (color) => isColor(color) && !findLandCover(...color), empties: ["noClass"], isTile: true, say: "凡例に在る色 [赤, 緑, 青]" },
   photos: { isRight: (value) => value === "ok", empties: ["blank"], isTile: true, say: '"ok"' },
   elevation: { isRight: isNumber, empties: ["noValue"], isTile: true, say: "高さ（m）" },
-  soil: { isRight: (value) => isShaped(value, { microLandform: orNull(isName), amplification: orNull(isNumber), AVS30: orNull(isNumber) }) && (value.microLandform !== null || value.amplification !== null), say: "{ microLandform, amplification, AVS30 }" },
-  forecast: { isRight: (value) => isListOf((one) => isShaped(one, { key: isText, probability: (part) => isNumber(part) && part >= 0 && part <= 1 }))(value) && value.map(({ key }) => key).join() === INTENSITIES.join(), say: "{ key, probability } の 4 段" },
+  soil: { isRight: (value) => isShaped(value, { microLandform: orNull(isName), amplification: orNull(isNumber) }) && (value.microLandform !== null || value.amplification !== null), say: "{ microLandform, amplification }" },
+  forecast: { isRight: (value) => isListOf((one) => isShaped(one, { intensity: isText, probability: (part) => isNumber(part) && part >= 0 && part <= 1 }))(value) && value.map(({ intensity }) => intensity).join() === INTENSITIES.join(), say: "{ intensity, probability } の 4 段" },
 };
 const isUnread = (value) => isRecord(value) && Object.hasOwn(value, "error");
 const checkUnread = (where, value) => {

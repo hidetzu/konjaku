@@ -3,11 +3,11 @@
 // 外の地図は 1 枚も読まない。偽物と、白でない絵だけを返す。
 // 戻る道があると、下地が壊れていても画面は出る。だから「ベクトルで描けたこと」を、画素で直接見る。
 
-import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
-import { toPhoto, leavePhoto } from "./next.mjs";
-import { toFormation } from "./lib-map.mjs";
-import { map, respondWith, tile, textOnly, annotation, building, addCopyOf } from "./basemap-fake.mjs";
-import { placeAt, tilePosition } from "../map-math.mjs";
+import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "../lib.mjs";
+import { toPhoto, leavePhoto } from "../lib-map.mjs";
+import { toFormation } from "../lib-map.mjs";
+import { map, respondWith, tile, textOnly, annotation, building, addCopyOf } from "../basemap-fake.mjs";
+import { placeAt, tilePosition } from "../../map-math.mjs";
 
 const SP = { width: 375, height: 667 }, isWide = { width: 1280, height: 800 };
 const PATH = "/?ll=35.6553,139.7967";

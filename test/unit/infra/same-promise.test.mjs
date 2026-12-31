@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { createReadGround } from "../../../public/infra/land/ground.js";
+import { createGround } from "../../../public/infra/land/ground.js";
 import { createGsiElevation } from "../../../public/infra/land/gsi-elevation.js";
 import { createGsiLandCover } from "../../../public/infra/land/gsi-land-cover.js";
 import { createGsiLandform } from "../../../public/infra/land/gsi-landform.js";
@@ -32,14 +32,15 @@ const openReal = (respond) => {
   const readImage = (url, source) => readOutside(url, { source, as: "json", parse: (color) => color, isNotFound: ({ status }) => status === 404 });
   const readPixels = (color, { size }) => Array.from({ length: size * size }, (_, i) => (color === "むら" ? [i % 200, 90, 90, 255] : color)).flat();
   const images = { tilesUrl: "https://cyberjapandata.gsi.go.jp/xyz", readImage, readPixels };
-  return { landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ tilesUrl: images.tilesUrl, readOutside }), readGround: createReadGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }),
+  return { landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ tilesUrl: images.tilesUrl, readOutside }), ground: createGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }),
     monuments: createMonuments({ readOutside }), walks: createWalks({ readOutside }) };
 };
 const openFake = (land) => {
   const { list, ...fields } = land;
   globalThis.fakeLand = createLand({ places: createPlace("ここ", AT, fields), ...(list && { monuments: list, walks: list, addresses: { "深川": list } }) });
-  return { landforms: createFakeLandforms(TABLE), landCovers: createFakeLandCovers(createCanvas), photos: createFakePhotos(), elevation: createFakeElevation(), readGround: createFakeGround(), addresses: createFakeAddresses(), monuments: createFakeList("monuments"), walks: createFakeList("walks") };
+  return { landforms: createFakeLandforms(TABLE), landCovers: createFakeLandCovers(createCanvas), photos: createFakePhotos(), elevation: createFakeElevation(), ground: createFakeGround(), addresses: createFakeAddresses(), monuments: createFakeList("monuments"), walks: createFakeList("walks") };
 };
+const readGround = async ({ findSoilAt, findForecastAt }) => ({ soil: await findSoilAt(POINT), forecast: await findForecastAt(POINT) });
 const reply = (body, status = 200) => () => new Response(JSON.stringify(body), { status });
 const EVERYWHERE = { type: "Polygon", coordinates: [[[139, 36], [140, 36], [140, 35], [139, 35], [139, 36]]] };
 const facesOf = (code) => reply({ features: [{ type: "Feature", properties: { code }, geometry: EVERYWHERE }] });
@@ -55,13 +56,13 @@ const NEVER = new AbortController().signal;
 for (const [name, respond, given, state, errorCode] of GONE) {
   const landWithout = { landform: given, coarseLandform: given, artificialLandform: given, landCover: given, photos: given, elevation: given, soil: given, forecast: given };
   test(`${name}: 点でも、範囲でも、${state} と ${errorCode} を返す`, async () => {
-    for (const [who, { landforms, landCovers, photos, elevation, readGround }] of both(respond, landWithout)) {
+    for (const [who, { landforms, landCovers, photos, elevation, ground }] of both(respond, landWithout)) {
       const found = { "詳しい地図": await landforms.findAt(POINT, "detailed"), "広い地図": await landforms.findAt(POINT, "coarse"), "盛土": await landforms.findAt(POINT, "artificial"),
         "明治期": await landCovers.findAt(POINT), "写真": await photos.findAt(POINT, ERA), "まわり": (await landforms.readAround(POINT)).here };
       for (const [part, answer] of Object.entries(found)) assert.deepEqual([answer.state, answer.errorCode, answer.value, answer.reason], [state, errorCode, null, null], `${who}・${part}`);
       for (const [part, answer] of Object.entries(found)) if (state === "unreachable") assert.deepEqual(Object.keys(answer.evidence), ["status"], `${who}・${part}`);
       // 地盤の「無い」は、印の付いた 404 だけ。下で見る
-      const more = { "標高": await elevation.findAt(POINT), ...(state === "unreachable" && await readGround(POINT)) };
+      const more = { "標高": await elevation.findAt(POINT), ...(state === "unreachable" && await readGround(ground)) };
       for (const [part, answer] of Object.entries(more)) assert.deepEqual([answer.state, answer.errorCode, answer.value], [state, errorCode, null], `${who}・${part}`);
       if (state === "absent") assert.deepEqual(Object.keys(found["明治期"].evidence), ["tile"], who);
       for (const [part, read] of [["地形", (onMap) => landforms.readWithin(NEAR, "detailed", { signal: NEVER, onMap })], ["明治期", (onMap) => landCovers.readWithin(NEAR, { signal: NEVER, onMap })]]) {
@@ -154,10 +155,10 @@ const listen = async (run) => {
   return { told, found: mistakes.take("この検査"), rest: mistakes.takeRest() };
 };
 test("作り物: 書いていない土地や欄を頼まれたら、「無い」と言わず、投げた物を全部、1 回ずつ知らせて落ちる", async () => {
-  const { landforms, landCovers, photos, addresses, monuments, readGround } = openFake({ landform: 10301, photos: "ok" }), far = { lon: 135, lat: 35 }, page = { onMap() {} };
+  const { landforms, landCovers, photos, addresses, monuments, ground } = openFake({ landform: 10301, photos: "ok" }), far = { lon: 135, lat: 35 }, page = { onMap() {} };
   const around = createPlace("となり", "35.6553,139.8640", { landform: "absent" });   // 「ここ」と、地図の 1 枚を分け合う
   for (const [read, why] of [[() => landforms.findAt(far, "detailed"), "landform.findAt: 35,135 の土地を書いていない"], [() => landCovers.findAt(POINT), "ここ の landCover を書いていない"], [() => landforms.findAt(POINT, "coarse"), "ここ の coarseLandform を書いていない"],
-    [() => addresses.searchAddress("まぼろし"), "検査 の addresses を書いていない"], [() => monuments.readAll(), "検査 の monuments を書いていない"], [() => readGround(POINT), "ここ の soil を書いていない"],
+    [() => addresses.searchAddress("まぼろし"), "検査 の addresses を書いていない"], [() => monuments.readAll(), "検査 の monuments を書いていない"], [() => ground.findSoilAt(POINT), "ここ の soil を書いていない"], [() => ground.findForecastAt(POINT), "ここ の forecast を書いていない"],
     [() => landforms.readWithin({ northWest: { lon: 135, lat: 35.01 }, southEast: { lon: 135.01, lat: 35 } }, "detailed", page), "の土地を書いていない"],
     [async () => { globalThis.fakeLand = createLand({ places: [], addresses: { "深川": [] } }); await addresses.searchAddress("まぼろし"); }, "住所検索 の まぼろし を書いていない"],
     [async () => { globalThis.fakeLand = undefined; await photos.findAt(POINT, ERA); }, "土地を渡していない"], [() => monuments.readAll(), "を書いていない"],
@@ -181,14 +182,14 @@ test("走者の控え: わざとまちがえる検査は、書いた物が出な
 
 test("作り物の土地: 書き間違いは、画面に渡す前に落ちる", () => {
   const point = { lon: 139.8, lat: 35.6 }, place = (fields) => () => createPlace("ここ", AT, fields), east = (fields, more = {}) => place({ landform: 10301, landCover: PADDY, photos: "ok", ...more, eastSide: { from: 100, ...fields } }), land = (fields) => () => createLand({ places: [], ...fields });
-  const walk = { id: "a", name: "道", landmarks: [{ id: "a-1", number: 1, name: "橋", point }, { id: "a-2", number: 2, name: "寺", point }] }, soil = { microLandform: "埋立地", amplification: 2, AVS30: null };
+  const walk = { id: "a", name: "道", landmarks: [{ id: "a-1", number: 1, name: "橋", point }, { id: "a-2", number: 2, name: "寺", point }] }, soil = { microLandform: "埋立地", amplification: 2 };
   const monument = { id: "1", point, name: "碑", disasterKind: "津波", disasterName: "", builtYear: null };
   for (const [write, why] of [
     [place({ photos: { error: "timout" } }), "timout"], [place({ landform: { error: "notFound" } }), "notFound"], [place({ landform: { eror: "timeout" } }), "書けない値"], [place({ landform: { error: undefined } }), "知らないわけの名"], [place({ landform: { error: "timeout", empty: "noClass" } }), "知らない欄 empty"],
     [place({ landform: { error: "serverError", status: 404 } }), "番号 404"], [place({ landform: "abesnt" }), "abesnt"], [place({ landform: { empty: "noClas" } }), "noClas"], [place({ landform: { empty: "blank" } }), "blank"], [place({ landform: { empty: "unknownCode" } }), "unknownCode"], [place({ photos: { empty: "noClass" } }), "noClass"], [place({ soil: { empty: "noValue" } }), "noValue"],
     [place({ landform: LANDFORM.terace }), "undefined"], [place({ landform: 99999 }), "99999"], [place({ landform: "10301" }), "10301"], [place({ landform: { unknown: 10301 } }), "10301"], [place({ landCover: [251, 247, 175] }), "175"], [place({ landCover: [251, 247] }), "書けない値"], [place({ landCover: { unknown: PADDY } }), "書けない値"],
     [place({ landfrom: 10301 }), "知らない欄 landfrom"], [place({ photos: { 1975: "ok", rest: "absent" } }), "知らない年代 1975"], [place({ photos: { 1974: "ok" } }), "1936 年の写真"], [place({ photos: "はい" }), "はい"], [place({ photos: undefined }), "undefined"], [place({ elevation: "3.2" }), "3.2"], [place({ elevation: NaN }), "書けない値"],
-    [place({ soil: { microLandform: "埋立地", amplification: 2 } }), "書けない値"], [place({ forecast: [{ key: "T30_I45_PS", probability: .5 }] }), "4 段"],
+    [place({ soil: { microLandform: "埋立地" } }), "書けない値"], [place({ soil: { ...soil, AVS30: 180 } }), "書けない値"], [place({ forecast: [{ intensity: "lower5", probability: .5 }] }), "4 段"],
     [() => createPlace("ここ", "139.7967", {}), "緯度,経度"], [() => createPlace("ここ", ",139", {}), "緯度,経度"], [() => createPlace("ここ", AT, { reach: "3000" }), "reach"], [() => createPlace("", AT, {}), "名が無い"],
     [east({ landform: "absent" }), "landform は、1 枚の途中で"], [east({ landform: "absent" }, { landform: "absent" }), "途中で"], [east({ landform: 10701 }, { landform: "absent" }), "途中で"], [east({ landCover: { error: "timeout" } }), "途中で"], [east({ photos: { 1974: "absent", rest: "ok" } }), "途中で"], [east({ from: 3000 }), "from"], [east({ from: undefined }), "from"], [east({ landfrom: 1 }), "知らない欄 landfrom"],
     [() => createLand(), "土地を渡していない"], [() => createLand({}), "places"], [land({ places: [{ name: "手で書いた" }] }), "createPlace で作っていない"], [land({ monument: [] }), "知らない欄 monument"], [land({ monuments: "absent" }), "碑"], [land({ monuments: undefined }), "碑"], [land({ monuments: [{ ...monument, builtYaer: 1 }] }), "碑"],
@@ -306,9 +307,9 @@ test("標高と地盤: 読めたときの形と、測っていない所", async 
     assert.deepEqual([answer.state, answer.value, answer.reason, answer.source], [state, state === "ok" ? 3.2 : null, reason, "elevation"], who);
     if (state === "ok") assert.deepEqual([typeof answer.evidence.tile, answer.evidence.pixel.length, answer.evidence.raw, answer.evidence.meshMeters], ["string", 4, "3.2", 5], who);
   }
-  const PERCENTS = [["T30_I45_PS", .9], ["T30_I50_PS", .7], ["T30_I55_PS", .3], ["T30_I60_PS", .05]];
-  const soil = { microLandform: "埋立地", amplification: 2.1, AVS30: 180 }, forecast = PERCENTS.map(([key, probability]) => ({ key, probability }));
-  const [real, fake] = await Promise.all(both(reply({ features: [{ properties: { JNAME: "埋立地", ARV: "2.1", AVS: "180", ...Object.fromEntries(PERCENTS) } }] }), { soil, forecast }).map(([, { readGround }]) => readGround(POINT)));
+  const PERCENTS = [["T30_I45_PS", "lower5", .9], ["T30_I50_PS", "upper5", .7], ["T30_I55_PS", "lower6", .3], ["T30_I60_PS", "upper6", .05]];
+  const soil = { microLandform: "埋立地", amplification: 2.1 }, forecast = PERCENTS.map(([, intensity, probability]) => ({ intensity, probability }));
+  const [real, fake] = await Promise.all(both(reply({ features: [{ properties: { JNAME: "埋立地", ARV: "2.1", AVS: "180", ...Object.fromEntries(PERCENTS.map(([field, , probability]) => [field, probability])) } }] }), { soil, forecast }).map(([, { ground }]) => readGround(ground)));
   assert.equal(real.soil.state, "ok"); assert.deepEqual(plain(fake), plain(real));
-  for (const [who, { readGround }] of both(reply({ error: { code: "NOT_FOUND" } }, 404), { soil: "absent", forecast: "absent" })) for (const answer of Object.values(await readGround(POINT))) assert.deepEqual([answer.state, answer.errorCode], ["absent", "notFound"], who);
+  for (const [who, { ground }] of both(reply({ error: { code: "NOT_FOUND" } }, 404), { soil: "absent", forecast: "absent" })) for (const answer of Object.values(await readGround(ground))) assert.deepEqual([answer.state, answer.errorCode], ["absent", "notFound"], who);
 });

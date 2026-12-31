@@ -1,7 +1,7 @@
 // 実描画 — 答えの板。場所を移ったあとの板が、その場所を初めから開いた板と同じこと。待つあいだは、前の答えを丸ごと残すこと。
 //
 // 国土地理院には行かない。地形分類と明治期の返事は、場所（経度）ごとに決めてある。境目は、初めの場所と「区分が在る場所」にだけ在る。
-import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, fakePart, mustUseFake } from "./lib.mjs";
+import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, fakePart, mustUseFake } from "../lib.mjs";
 
 const START = [35.6553, 139.7967];
 const PLACES = {

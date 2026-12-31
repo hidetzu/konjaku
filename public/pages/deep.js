@@ -241,8 +241,8 @@ const createDeepPage = (parts) => (root, arg, host) => {
     groundSec.hidden = true;
     groundEl.innerHTML = ""; groundMore.replaceChildren();
     const W = KonjakuAnswer.GROUND;
-    const r = await parts.readGround(point)
-      .catch(() => ({ soil: { state: "unreachable" }, forecast: { state: "unreachable" } }));
+    const toUnread = () => ({ state: "unreachable" });
+    const [soil, forecast] = await Promise.all([parts.findSoilAt(point).catch(toUnread), parts.findForecastAt(point).catch(toUnread)]), r = { soil, forecast };
     // どちらも無いなら、節ごと出さない（海の上がこれ）。黙るのではなく、
     //   そこはそもそも「この資料の対象範囲」ではない。
     if (r.soil.state === "absent" && r.forecast.state === "absent") return;
@@ -290,7 +290,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
       for (const x of r.forecast.value) {
         const li = document.createElement("li");
         const k = document.createElement("span"); k.className = "ground__k";
-        k.textContent = W.intensity(x.key);
+        k.textContent = W.intensity(x.intensity);
         const v = document.createElement("span"); v.className = "ground__v";
         v.textContent = KonjakuAnswer.formatProbability(x.probability);
         // 4 つの値を見くらべられるようにする。長さは確率そのもの。

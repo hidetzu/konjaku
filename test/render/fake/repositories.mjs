@@ -166,13 +166,14 @@ export const createFakeElevation = () => deliver("elevation", {
   },
 });
 
-/** 地盤と、揺れの見込み。土地には、口が返す形のまま書く（soil と forecast）。 */
-export const createFakeGround = () => deliver("ground", {
-  read: async (plan, point) => {
-    const place = placeAt(point), read = (name) => answerOf(orBroken(plan, readField(place, name, place.name)), (value) => value, { source: name, evidence: READ });
-    return { soil: read("soil"), forecast: read("forecast") };
-  },
-}).read;
+/**
+ * 地盤と、揺れの見込み。土地には、口が返す形のまま書く（soil と forecast）。
+ * @returns {import("../../../public/domain/land/ground.js").GroundRepository}
+ */
+export const createFakeGround = () => {
+  const read = (name) => async (plan, point) => { const place = placeAt(point); return answerOf(orBroken(plan, readField(place, name, place.name)), (value) => value, { source: name, evidence: READ }); };
+  return deliver("ground", { findSoilAt: read("soil"), findForecastAt: read("forecast") });
+};
 
 /**
  * 碑と散歩道。場所は受け取らない。
