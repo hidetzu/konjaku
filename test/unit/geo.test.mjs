@@ -2,9 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import { distanceBetween } from "../../public/domain/point/displacement.js";
+import { latitude, longitude, pixelCenters, position, tilesWithin, tileWidthM } from "../../public/domain/point/geo.js";
 
-const { position, longitude, latitude, tileWidthM, tilesWithin } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]).KonjakuGeo, { distanceBetween } = loadScript("domain/point/displacement.js").KonjakuDisplacement;
 const isNear = (a, b, difference, reasonText) => assert.ok(Math.abs(a - b) <= difference, `${reasonText ?? ""} ${a} と ${b}`);
 
 test("門前仲町は、いつも同じタイルに入る", () => {
@@ -44,4 +44,14 @@ test("距離（domain/point/displacement.js）も、タイルと同じ大きさ�
 test("点でない物の位置は、例外にする。前の呼び方の数でも、NaN のタイルを頼まない", () => {
   for (const wrong of [139.7965, {}, { lon: 139.7965 }, { lon: NaN, lat: 35 }, { lon: "139.7965", lat: "35.6717" }])
     assert.throws(() => position(wrong, 16), { name: "TypeError" });
+});
+
+test("タイル 1 枚の幅は、緯度の cos 倍に縮む。段 16 の 1 枚は、赤道で 611.496m（40,075,016.686m ÷ 65,536）、24 度・35 度・45 度では手計算の値", () => {
+  for (const [lat, expected] of [[0, 611.4962], [24, 558.6295], [35, 500.9084], [45, 432.3932], [-35, 500.9084]]) isNear(tileWidthM(lat, 16), expected, 1e-3, `緯度 ${lat}`);
+});
+
+test("画素の範囲から: 左上と右下の画素の、どちらも真ん中を返す（段 0 は、地球の全部が 256 × 256 の画素。経度 90 度が 64 画素）", () => {
+  const { northWest, southEast } = pixelCenters({ left: 64, top: 127, width: 128, height: 2 }, 0);
+  assert.deepEqual([northWest.lon, southEast.lon], [-89.296875, 89.296875]);
+  isNear(northWest.lat, 0.70310735, 1e-7, "赤道のすぐ北の画素"); isNear(southEast.lat, -0.70310735, 1e-7, "赤道のすぐ南の画素");
 });

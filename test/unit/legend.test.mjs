@@ -1,10 +1,8 @@
 // 凡例にどの区分を出すか。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import { kind, select } from "../../public/domain/land/legend.js";
 
-const legend = loadScript("domain/land/legend.js").KonjakuLegend;
-const select = (...provide) => { const r = legend.select(...provide); return { show: [...r.show], rest: r.rest }; };
 const area = new Map([["台地", 5], ["氾濫平野", 9], ["旧河道", 1], ["砂州", 7]]);
 
 test("足元の区分が先頭で、残りは広い順", () => {
@@ -38,4 +36,9 @@ test("区分の数、足元、出せる数をどう替えても、足元が先�
     const quantity = show.slice(underfoot < 0 ? 0 : 1).map((name) => original.find(([k]) => k === name)[1]);
     assert.deepEqual(quantity, [...quantity].sort((a, b) => b - a));
   }
+});
+
+test("塗る色の種類: 区分名から引く。表に無い区分は null", () => {
+  for (const [name, expected] of [["湖", "water"], ["旧河道", "past-water"], ["砂丘", "sand"], ["低地", "low"], ["扇状地", "fan"], ["台地･段丘", "terrace"], ["山地", "mountain"]]) assert.equal(kind(name), expected, name);
+  for (const unknown of ["知らない区分", "", null, undefined, "constructor"]) assert.equal(kind(unknown), null, String(unknown));
 });

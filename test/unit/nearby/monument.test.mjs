@@ -2,13 +2,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
-
-const { KonjakuNearby, KonjakuDisplacement } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "domain/nearby/nearby.js"]);
-const { MONUMENT_RANGES, selectNearestMonuments } = KonjakuNearby;
+import { MONUMENT_RANGES, selectNearestMonuments } from "../../../public/domain/nearby/nearby.js";
+import { distanceBetween, EARTH_RADIUS } from "../../../public/domain/point/displacement.js";
 
 const HERE = { lon: 139.8, lat: 35.6 };
-const degrees = (meters) => meters / KonjakuDisplacement.EARTH_RADIUS * 180 / Math.PI;
+const degrees = (meters) => meters / EARTH_RADIUS * 180 / Math.PI;
 const monumentAt = (meters, id = `${meters}m`) => ({ id, point: { lon: HERE.lon, lat: HERE.lat + degrees(meters) }, name: id });
 const select = (distances, range) => Array.from(selectNearestMonuments(distances.map((meters) => monumentAt(meters)), HERE, range), ({ id }) => id);
 
@@ -19,6 +17,8 @@ test("探す範囲は、地図の「近く」が 500m、くわしく画面が 5k
 test("範囲の境の内と外を分ける", () => {
   assert.deepEqual(select([499.9, 500.1], MONUMENT_RANGES.nearby), ["499.9m"]);
   assert.deepEqual(select([4999.9, 5000.1], MONUMENT_RANGES.detail), ["4999.9m"]);
+  const edge = monumentAt(300);
+  assert.equal(selectNearestMonuments([edge], HERE, { radius: distanceBetween(HERE, edge.point), limit: 3 }).length, 1, "端ちょうどは中");
 });
 
 test("近い順に 3 つまで。範囲に無ければ空", () => {
