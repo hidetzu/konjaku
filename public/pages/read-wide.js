@@ -30,13 +30,7 @@ import * as KonjakuAnswer from "../text/answer.js";
   const listRows = () => [...items.querySelectorAll("a[href]")];
 
   // ---- 借りるもの ----
-  let borrowed = null, added = [];
-  // 次に押したとき、もう一度、全部読みに行く。届いた物も、読めなかった物を使っていれば壊れている。
-  //   どれも、口を 1 つ置くだけなので、2 度動いてよい。
-  const forget = () => {
-    for (const script of added) script.remove();
-    added = []; borrowed = null;
-  };
+  let borrowed = null;
   const borrow = () => {
     borrowed ??= (async () => {
       const res = await fetch("./deep", { signal: AbortSignal.timeout(KonjakuStatic.TIMEOUT_MS) });
@@ -47,25 +41,15 @@ import * as KonjakuAnswer from "../text/answer.js";
       // 並びは deep.html のまま。もう在るものは読まない（menu.js も、こちらが持っている）。
       // 借りるのは、自分のサイトのもの（「./」で始まる）だけ。配信元が HTML に足す集計の script まで借りると、
       //   止められていれば読み物が開かず、止められていなければ集計が 2 回動く。
-      const isAvailable = (src) => [...document.scripts].some((s) => s.getAttribute("src") === src);
-      const filesOf = (selector, name) => [...d.querySelectorAll(selector)].map((e) => ({ src: e.getAttribute(name), type: e.type ?? "" })).filter(({ src }) => src.startsWith("./") && !isAvailable(src));
-      const scripts = filesOf("script[src]", "src");
-      // module は、1 度届かないと、ブラウザがそれを覚えて頼み直さない。先読みの行（import でたどる物）も、届くのを確かめてから読む
-      await Promise.all([...scripts.filter(({ type }) => type === "module"), ...filesOf('link[rel="modulepreload"]', "href")].map(async ({ src }) => {
-        const response = await fetch(src, { signal: AbortSignal.timeout(KonjakuStatic.TIMEOUT_MS) });
-        if (!response.ok) throw new Error(`${src} ${response.status}`);
-        await response.arrayBuffer();
-      }));
-      added = scripts.map(({ src, type }) => Object.assign(document.createElement("script"), { type, async: false, src }));   // module も、並びの順に走る
-      await Promise.all(added.map((script) => new Promise((ok, ng) => {
-        script.onload = ok;
-        script.onerror = () => ng(new Error(script.src));
-        document.head.append(script);
-      })));
+      const filesOf = (doc, selector, name) => [...doc.querySelectorAll(selector)].map((e) => e.getAttribute(name)).filter((file) => file.startsWith("./"));
+      const present = new Set([...filesOf(document, "script[src]", "src"), ...filesOf(document, 'link[rel="modulepreload"]', "href")]);
+      const isMissing = (file) => !present.has(file);
+      const entries = filesOf(d, "script[src]", "src").filter(isMissing), needs = filesOf(d, 'link[rel="modulepreload"]', "href").filter(isMissing);   // 先読みの行は、import でたどる物の全部
+      await Promise.all(entries.map((file) => KonjakuStatic.loadModule(file, [...needs, file])));
       if (typeof globalThis.KonjakuDeepPage !== "function") throw new Error("deep.js が動いていない");
       return docContainer;
     })();
-    borrowed.catch(forget);
+    borrowed.catch(() => { borrowed = null; });   // 次に押したとき、もう一度読みに行く
     return borrowed;
   };
 

@@ -117,9 +117,10 @@ add("続けて押したときは、途中の場所を読みに行かない", asy
   return "最後の 1 件だけ";
 });
 
-{
+// 読み物そのものと、読み物の部品が import する先の 1 つ。import は届かなかったことを覚えるので、先のほうは、確かめてから読まないと戻れない
+for (const [what, file] of [["", "/deep"], ["（その先の部品が届かない）", "/source/land.js"]]) {
   let refuse = true;
-  add("読み物を開けないとき、「無い」と言わず、もう一度開ける", async (page) => {
+  add(`読み物を開けないとき、「無い」と言わず、もう一度開ける${what}`, async (page) => {
     await page.waitForFunction(() => document.querySelector(".reader__miss")?.checkVisibility(), null, { timeout: 15000 });
     const r = await inspect(page);
     must(!/無い|ありません|いません$|存在/.test(r.cannotOpen), `「無い」と読める: ${r.cannotOpen}`);
@@ -128,7 +129,7 @@ add("続けて押したときは、途中の場所を読みに行かない", asy
     await page.locator("#reader button").click(); await loaded(page, placeA);
     allReady(await inspect(page), placeA, "開き直したあと");
     return r.cannotOpen;
-  }, { setup: (page) => { refuse = true; return page.route(`${NEXT_BASE}/deep`, (r) => (refuse ? r.abort() : r.fallback())); } });
+  }, { setup: (page) => { refuse = true; return page.route(`${NEXT_BASE}${file}`, (r) => (refuse ? r.abort() : r.fallback())); } });
 }
 
 {

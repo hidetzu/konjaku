@@ -1,5 +1,5 @@
 // 「近く」の部品が 1 つだけ、1 回だけ届かなくても、「調べ直す」を 1 回押せば直ること（public/map/near-late.js）。
-//   near-late.js は、届かなかった物だけを頼み直す。読み込んだ時点でほかの部品を使う部品が在ると、それは止まったまま「届いた」と数えられ、もう 1 回押すまで直らない。
+//   near-late.js は、届かなかった物だけを頼み直す。import は、届かなかったことを覚えて頼み直さないので、全部届いたのを確かめてから読む（source/static-json.js の loadModule）。
 //   見る部品は near-late.js の一覧から取る。足した部品も、ここで見る。
 // 部品はどれも本物。偽物は、画面の器と、届けるところだけ。
 
@@ -10,6 +10,7 @@ import { runInContext } from "node:vm";
 import { asScript, loadScript, scriptsOf } from "./lib.mjs";
 
 const readPublic = (file) => readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8");
+const HOST = "http://localhost/";
 const TOMIOKA = { lon: 139.7996, lat: 35.6719 };   // 碑と散歩道が、どちらも近くに在る
 // 近くの部品より先に、地図画面の HTML が読む計算の部品
 const BEFORE = scriptsOf(readPublic("index.html"))
@@ -26,22 +27,34 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((don
 
 // missing を 1 回だけ届けずに「近く」を開く。口を 1 回押す前と後の、見えている状態を返す
 const openNearby = async (missing) => {
-  const asked = [], stopped = [], buttons = [];
-  const deliver = async (element) => {
-    const file = (element.src ?? element.href).slice(2);
+  const asked = [], arrived = new Set(), stopped = [], buttons = [];
+  const deliver = (file) => {   // 届けば true
     asked.push(file);
-    if (file === missing && asked.filter((x) => x === file).length === 1) return element.onerror();
-    // 途中で止まっても、ブラウザは「届いた」と言う
-    if (file.endsWith(".js")) try { runInContext(asScript(readPublic(file), file), page, { filename: file }); } catch (e) { stopped.push(`${file}: ${e.message}`); }
-    element.onload();
+    if (file === missing && asked.filter((x) => x === file).length === 1) return false;
+    arrived.add(file);
+    return true;
   };
-  let queue = Promise.resolve();   // 頼んだ順に走る
+  // import でたどる物を、まだの分だけ、先に走らせる。届いたのを確かめる前に読めば、ブラウザは届かなかったことを覚える
+  const ran = new Set(BEFORE);
+  const importModule = async (url) => {
+    for (const file of scriptsOf(`<script src="./${url.slice(HOST.length)}"></script>`)) if (!ran.has(file)) {
+      if (whole && whole.parts.includes(file) && !arrived.has(file)) stopped.push(`${file}: 届いたのを確かめずに読んだ`);
+      ran.add(file);
+      runInContext(asScript(readPublic(file), file), page, { filename: file });
+    }
+  };
   const page = loadScript(BEFORE, {
     document: createStub({
-      head: { append: (element) => { queue = queue.then(() => deliver(element)); } },
-      createElement: (tag) => createStub(["script", "link"].includes(tag) ? { src: undefined, href: undefined, remove() {} } : tag === "button" ? { addEventListener: (type, press) => { if (type === "click") buttons.push(press); } } : {}),
+      baseURI: HOST,
+      head: { append: (link) => queueMicrotask(() => (deliver(link.href.slice(2)) ? link.onload() : link.onerror())) },
+      createElement: (tag) => createStub(tag === "link" ? { remove() {} } : tag === "button" ? { addEventListener: (type, press) => { if (type === "click") buttons.push(press); } } : {}),
     }),
-    fetch: async (url) => new Response(readPublic(String(url).replace("./", ""))), AbortSignal, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => createStub(), MutationObserver: class { observe() {} }, getComputedStyle: () => createStub(),
+    fetch: async (url) => {
+      const file = url.slice(2);
+      if (file.endsWith(".js") && !deliver(file)) throw new TypeError("届かない");
+      return new Response(readPublic(file));
+    },
+    URL, importModule, AbortSignal, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => createStub(), MutationObserver: class { observe() {} }, getComputedStyle: () => createStub(),
   });
   const nearby = page.KonjakuNearLate.create(createStub({ border: async () => null, copyTo: () => [0, 0], viewportEl: () => ({ point: TOMIOKA, range: 300 }), changed() {}, onNamesShown() {}, onHeightChange() {} }));
   nearby.show(true); nearby.place(TOMIOKA); nearby.load();
@@ -51,7 +64,8 @@ const openNearby = async (missing) => {
   return { nearby, page, before, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first), stopped, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
 };
 
-const whole = await openNearby(null);
+let whole = null;
+whole = await openNearby(null);
 
 test("全部届けば、押さなくても出る", () => {
   assert.ok(whole.parts.length >= 10, `一覧を読めていない: ${whole.parts}`);

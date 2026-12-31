@@ -22,15 +22,24 @@ const components = [
   "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./map/near-mode.js",
 ];
 
+const loadStyle = (file) => new Promise((resolve, reject) => {
+  const link = document.createElement("link");
+  link.rel = "stylesheet"; link.href = file;
+  link.onload = resolve;
+  link.onerror = () => { link.remove(); reject(new Error(file)); };
+  document.head.append(link);
+});
+// components/ の部品は、ほかの部品を import しない。残りは import し合うので、全部届いてから読む（test/unit/script-order.test.mjs が見る）
+const MODULES = components.filter((file) => file.endsWith(".js"));
+const needsOf = (file) => (file.startsWith("./components/") ? [file] : MODULES);
+
 const completed = new Map();
 function loadOne(name) {
-  if (!completed.has(name)) completed.set(name, new Promise((ok, ng) => {
-    const css = name.endsWith(".css"), e = document.createElement(css ? "link" : "script");
-    if (css) { e.rel = "stylesheet"; e.href = name; } else { e.type = "module"; e.async = false; e.src = name; }
-    e.onload = ok;
-    e.onerror = () => { e.remove(); completed.delete(name); ng(new Error(name)); };
-    document.head.append(e);
-  }));
+  if (!completed.has(name)) {
+    const loading = name.endsWith(".css") ? loadStyle(name) : KonjakuStatic.loadModule(name, needsOf(name));
+    completed.set(name, loading);
+    loading.catch(() => { if (completed.get(name) === loading) completed.delete(name); });
+  }
   return completed.get(name);
 }
 

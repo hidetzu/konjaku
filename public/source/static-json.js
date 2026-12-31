@@ -50,5 +50,29 @@ async function fetchFile(path, opt) {
   catch { return { state: "unreachable", why: "読めない形" }; }
 }
 
-export { fetchFile, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };
-globalThis.KonjakuStatic = { fetchFile, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };   // まだ import していない側のための橋
+// 画面が動き出したあとで、module を読む。要る物が全部届いたのを確かめてから import する。
+//   import は、1 度届かないと、それを覚えて、同じ住所を頼み直さない（Chromium 151・Firefox 153・WebKit 26.5 で確かめた。2026-12-31）。
+//   その module が import する先でも、<script type="module"> や preload でも同じ。覚えられると、人が「もう一度」を押しても、画面を開き直すまで戻らない。
+//   fetch は覚えないので、届かなければここで止まり、次に呼ばれたときに頼み直せる。
+// file   読む module（画面から見た「./」の道筋）
+// needs  file と、file から import でたどる物のうち、まだ読んでいない物
+// 上限は長くする。呼ぶ側が 8 秒で断りを出したあとに届いた物も使うため。付けないと、途切れた頼みを「もう一度」が待ち続ける。60 秒は測った値ではない
+const MODULE_TIMEOUT_MS = 60000;
+const arrived = new Map();
+const waitForArrival = (file) => {
+  if (!arrived.has(file)) arrived.set(file, (async () => {
+    try {
+      const response = await fetch(file, { signal: AbortSignal.timeout(MODULE_TIMEOUT_MS) });
+      if (!response.ok) throw new Error(`${file} ${response.status}`);
+      await response.arrayBuffer();
+    } catch (error) { arrived.delete(file); throw error; }
+  })());
+  return arrived.get(file);
+};
+const loadModule = async (file, needs) => {
+  await Promise.all(needs.map(waitForArrival));
+  await import(new URL(file, document.baseURI).href);
+};
+
+export { fetchFile, loadModule, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };
+globalThis.KonjakuStatic = { fetchFile, loadModule, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };   // まだ import していない側のための橋

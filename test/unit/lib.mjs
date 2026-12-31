@@ -25,7 +25,7 @@ export const asScript = (code, file) => {
     const to = posix.join(posix.dirname(file), from), bridge = readFileSync(new URL(`../../public/${to}`, import.meta.url), "utf8").match(/^globalThis\.(Konjaku[\p{L}\p{N}_]*) = /mu);
     if (!bridge) throw new Error(`${file}: ${to} の橋が無い`);
     return `const ${names} = globalThis.${bridge[1]};`;
-  }).replace(/^import .*$/gm, "");
+  }).replace(/^import .*$/gm, "").replace(/\bimport\(/g, "importModule(");   // あとから読む口は、検査が渡す importModule を呼ぶ
   return `(() => { "use strict"; ${code.replace(/^export \{[^}]*\};$/gm, (all) => all.replace(/[^\n]/g, "")).replace(/^export (?=const |function |async |class )/gm, "")}\n})();`;
 };
 

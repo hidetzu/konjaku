@@ -71,9 +71,21 @@ test("合っていなければ、どれも言う", () => {
 });
 
 test("near-late.js があとから読む部品は、どれも module（ふつうの script では、読めずに落ちる）", () => {
-  const files = [...read("map/near-late.js").matchAll(/^(?!\s*\/\/).*$/gm)].flatMap(([line]) => [...line.matchAll(/"\.\/([\w/-]+\.js)"/g)].map((m) => m[1]));
+  const files = [...read("map/near-late.js").match(/const components = \[([\s\S]*?)\];/)[1].matchAll(/"\.\/([\w/-]+\.js)"/g)].map((m) => m[1]);
   assert.ok(files.length >= 5, `一覧を読めていない: ${files}`);
   assert.deepEqual(files.filter((f) => !isModule(read(f))), []);
+});
+
+// 抜けると、その部品が届かなかったときに、「もう一度」で戻れない（source/static-json.js の loadModule）
+test("near-late.js の一覧に、あとから読む部品が import する物が、全部在る", () => {
+  const importsOf = (file) => [...read(file).matchAll(/^(?:import|export)\b[^;"']*["'](\.[^"']+)["']/gm)].map((m) => posix.join(posix.dirname(file), m[1]));
+  const reach = (from) => { const seen = new Set(from), todo = [...from]; while (todo.length) for (const to of importsOf(todo.pop())) if (!seen.has(to)) { seen.add(to); todo.push(to); } return seen; };
+  const early = reach(["pages/index-entry.js"]);
+  const late = [...read("map/near-late.js").match(/const components = \[([\s\S]*?)\];/)[1].matchAll(/"\.\/([^"]+\.js)"/g)].map((m) => m[1]);
+  assert.ok(late.includes("map/near-mode.js") && early.has("map/near-late.js"), "一覧を読めていない（この検査は何も見ていない）");
+  assert.deepEqual([...reach(late)].filter((f) => !early.has(f) && !late.includes(f)), [], "一覧に足す");
+  for (const file of late.filter((f) => f.startsWith("components/")))
+    assert.deepEqual([...reach([file])].filter((f) => f !== file && !early.has(f)), [], `${file} が、ほかの部品を import している（near-late.js の needsOf を直す）`);
 });
 
 // 1 つでも届かなければ、画面を動かさず「画面を読み込めませんでした。読み直す」と言う。形はここで、出て押せることは test/render/load-failed.mjs が見る

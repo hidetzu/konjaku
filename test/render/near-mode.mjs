@@ -969,7 +969,7 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
     for (let i = 0; i < 50 && !page.pending.length; i++) await page.waitForTimeout(100);
     must(page.pending.length, "地形を止められていない（この検査が何も見ていない）");
     await page.waitForTimeout(800);
-    const requested = () => reqs.filter((u) => components(new URL(u)));
+    const requested = () => [...new Set(reqs.filter((u) => components(new URL(u))))];   // 届いたのを確かめてから読むので、1 本に 2 回頼む
     must(!requested().length, `答えが出る前に、部品を頼んでいる: ${requested()}`);
     page.stop = false; for (const r of page.pending.splice(0)) await r.abort().catch(() => {});
     for (let i = 0; i < 100 && requested().length < 12; i++) await page.waitForTimeout(100);
