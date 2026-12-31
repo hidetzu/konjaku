@@ -92,7 +92,7 @@ for (const [name, fail, state, errorCode] of PICTURE_FAILURES) test(`明治期�
 test("読む口が覚える数を超える広さを塗っても、全部の枚が渡り、渡した番号と絵は、忘れたあとも使える", async () => {
   let closed = 0; const asked = [];
   const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js", "domain/point/bounds.js"], { document, ImageData: class {}, AbortSignal,
-    createImageBitmap: async () => ({ close() { closed++; } }), fetch: async (url) => { asked.push(url); return createReply("絵"); } });
+    createImageBitmap: async () => ({ width: 256, close() { closed++; } }), fetch: async (url) => { asked.push(url); return createReply("絵"); } });
   const { GSI, readImage, readPixels } = page.Konjaku, { longitude, latitude } = page.KonjakuGeo, { readWithin } = page.KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
   const paint = async () => { const maps = []; await readWithin({ northWest: { lon: longitude(100.25, 16), lat: latitude(200.25, 16) }, southEast: { lon: longitude(114.75, 16), lat: latitude(209.75, 16) } }, { onMap: (map) => maps.push(map) }); return maps; };
   const first = await paint(), second = await paint();
