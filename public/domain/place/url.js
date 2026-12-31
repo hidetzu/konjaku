@@ -48,6 +48,22 @@ const placeLink = (place, isShare = false) => {
   return point ? `?ll=${formatPoint(point)}${isShare ? "&from=share" : ""}` : "";
 };
 
+// 地図画面の URL を読む、ただ 1 か所。writeMapQuery で書いた字が、もとに戻る。
+//   place     readPlace の答えのまま
+//   mode      見かたの名。無い・知らない名は、地図（"map"）。modeNames は、いま在る見かたの名の並び
+//   openedLl  URL に在った場所の字そのまま。同じ URL を開き直したかを、字で比べるため
+const readMapQuery = (params, modeNames) => {
+  const mode = pick(params, "mode");
+  return { place: readPlace(params), mode: modeNames.includes(mode) ? mode : "map", openedLl: pick(params, "ll") ?? "" };
+};
+
+// 地図画面の URL の、後ろに付ける字を作る。見かたは、いちばん後ろに足す。地図のときは足さないので、placeLink と同じ字になる。
+//   場所が読めなければ、見かたも載せず、空の字。
+const writeMapQuery = ({ point, mode = "map", isShare = false }) => {
+  const link = placeLink(point, isShare);
+  return link && mode !== "map" ? `${link}&mode=${mode}` : link;
+};
+
 // 読み物から地図へ戻る URL。remembered は、このタブが覚えている場所の字（無ければ null）。
 //   地図が同じ場所を覚えているなら、場所を付けない。付けると、選んだ場所が「共有リンクの場所」に変わる。
 //   共有リンクで読み物を直に開いた人は覚えが無いので、場所を付ける。
@@ -61,5 +77,5 @@ const mapUrl = (place, remembered) => {
   return "./" + q;
 };
 
-export { readPlace, placeLink, mapUrl };
-globalThis.KonjakuPlaceArg = { readPlace, placeLink, mapUrl };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { readPlace, placeLink, readMapQuery, writeMapQuery, mapUrl };
+globalThis.KonjakuPlaceArg = { readPlace, placeLink, readMapQuery, writeMapQuery, mapUrl };   // まだ globalThis から引いている側（画面の検査）のための橋
