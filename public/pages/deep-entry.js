@@ -11,5 +11,5 @@ const { landform, meijiAnswer } = KonjakuLand, { border } = Konjaku, { track } =
 const drawDeep = KonjakuDeep.createDeepPage({ landform, meijiAnswer, border });
 KonjakuDeep.start({ drawDeep, track });
 
-export { drawDeep };   // 広い幅の保存一覧画面（read-wide.js）が受け取る
+export { drawDeep };   // 広い幅の保存一覧画面が受け取る
 document.documentElement.dataset.started = "";   // 最後まで動いた印

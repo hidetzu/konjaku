@@ -8,7 +8,7 @@
 //
 // ⚠ **判定を 2 つ持たない**（`CLAUDE.md` §3）。
 //   ⚠ **ここは判定を書かない。**⚠ **本番の画面をそのまま開き、⚠ 出た答えの字を写すだけ。**
-//   ⚠ **字は `public/text/words.js` / `public/text/answer.js` が持つ**（`.claude/rules/domain.md`）。
+//   ⚠ **字は、画面の字の部品が持つ**（`.claude/rules/domain.md`）。
 //   ⚠ **だから「生成した答え」と「ブラウザで開いた答え」は、⚠ 同じコードから出る。**
 //
 // ⚠ **取れなかったら、⚠ ページを作らない**（`CLAUDE.md` §1）。
@@ -38,11 +38,11 @@ const site = [
 const ROOT = join(import.meta.dirname, "..");
 const PORT = Number(process.env.BUILD_PLACE_PORT ?? 8124);
 const CHECK = process.argv.includes("--check");
-// ⚠ **人が読む日付なので JST**（計測の日も日本時間。決めるのは `public/domain/record-date.js`）。
+// ⚠ **人が読む日付なので JST**（計測の日も日本時間。決める所は 1 か所）。
 const today = dateString();
 
 // ⚠ **答えを待つ。**⚠ **器ではなく、⚠ 結果の字を待つ**（`CLAUDE.md` §9）。
-//   ⚠ **`#gloss` の初期値は全角空白 1 つ**（`public/index.html`）。⚠ **それを「出た」と読まない。**
+//   ⚠ **`#gloss` の初期値は全角空白 1 つ**（画面の HTML）。⚠ **それを「出た」と読まない。**
 const waitForAnswer = (p) => p.waitForFunction(() => {
   const g = document.querySelector("#gloss")?.textContent?.trim() ?? "";
   return g.length > 0 && g !== "　";

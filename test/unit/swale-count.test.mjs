@@ -1,4 +1,4 @@
-// 明治期の凡例の元になる、画面に映る画素の数え方（public/domain/land/land-cover-classes.js）。
+// 明治期の凡例の元になる、画面に映る画素の数え方。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

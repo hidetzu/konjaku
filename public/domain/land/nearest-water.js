@@ -3,7 +3,7 @@
 //   findNearestWater(point, area, isWater)  → { px, x, y } か、言えないときは null
 //     point    { x, y }  地図の画素（タイルの番号 × 256）
 //     area     { x0, y0, x1, y1, tiles, hasUnread }  読んだタイルの番号（端を含む）。
-//              tiles は "x,y" → 画素ごとの区分（verify.js の swaleImage の 区分）。資料に無いタイルは、入れない
+//              tiles は "x,y" → 画素ごとの区分（明治期の絵から読んだ物）。資料に無いタイルは、入れない
 //     isWater  区分の番号を渡すと、水面なら真
 //     x, y     見つけた画素の真ん中。point と同じ数え方
 //

@@ -4,7 +4,7 @@
 //   はじめから閉じて書いてあるもの（/about）は、幅で変えない。
 (() => {
   "use strict";
-  const isWide = matchMedia("(min-width:68rem)");   // about.css の目次と同じ幅
+  const isWide = matchMedia("(min-width:68rem)");   // 紹介画面の目次と同じ幅
   const widthDependent = [...document.querySelectorAll("details.fold[open]")];
 
   // ページ内リンクの先が畳まれていたら開く。ページ内検索で開くのは、ブラウザの側がする。

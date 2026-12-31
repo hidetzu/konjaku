@@ -1,10 +1,10 @@
 // 最小の静的ファイルサーバ。別プロト face-fairness のものと同じ作り。
-// 地図タイルは地理院から直接取るので、ここが配信するのは index.html と vendor/ だけ。
+// 地図タイルは地理院から直接取るので、ここが配信するのは画面と vendor/ だけ。
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, normalize, join } from "node:path";
 
-// 配信対象は public/ のみ（wrangler.jsonc の assets.directory と揃える）
+// 配信対象は public/ のみ（本番の設定の assets.directory と揃える）
 // ⚠ **`scripts/` へ移した**（2026-08-22）。⚠ **配るのは repo の `public/`**なので、
 //   ⚠ **1 つ上へ辿る**（⚠ 忘れると `scripts/public` を配って、⚠ 全部 404 になる）。
 // ⚠ **配る先は差し替えられる**（2026-08-29）。⚠ **既定は `public/` のまま。**
@@ -29,7 +29,7 @@ const TYPES = {
 // 本番（public/_headers）と揃える。⚠ ここが食い違うと、ローカルと CI でだけ
 // 起きる／起きないが生まれる。
 //   vendor/  … ⚠ **長く持たせない**（2026-08-16 に変えた）。実ファイル名は
-//              maplibre-gl.js で固定で、「中身が変わったら名前が変わる」は嘘だった。
+//              版が替わっても同じで、「中身が変わったら名前が変わる」は嘘だった。
 //              長く持たせると、上げても古いものが返り続ける
 //   それ以外 … 毎回確認させる（索引と束が食い違うと、古い束を根拠に断定してしまう）
 // ⚠ **名前を CACHE_LONG のままにしない。** いまは長く持たせていない。
@@ -52,7 +52,7 @@ const respond = async (req, res) => {
   //   ⚠ 形（先頭の `/` の有無）に依存しないよう、判定用の値を1つに決めてから使う。
   const relPath = rel.replace(/^[/\\]+/, "");
   try {
-    // Workers Assets は /peel を peel.html として返す（既定の html_handling）。
+    // Workers Assets は /peel に、同じ名の HTML を返す（既定の html_handling）。
     // ローカルでも同じ挙動にしておかないと、本番だけ動く／壊れるが起きる。
     let target = join(ROOT, rel);
     if (!extname(rel)) {
@@ -67,7 +67,7 @@ const respond = async (req, res) => {
     });
     res.end(body);
   } catch {
-    // 本番と同じ。ブラウザで開いたときだけ、404.html を 404 の番号で返す（wrangler.jsonc の not_found_handling）
+    // 本番と同じ。ブラウザで開いたときだけ、「見つかりません」の画面を 404 の番号で返す（本番の設定の not_found_handling）
     const screen = req.headers["sec-fetch-mode"] === "navigate" ? await readFile(join(ROOT, "404.html")).catch(() => null) : null;
     if (screen) res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": CACHE_NONE }).end(screen);
     else res.writeHead(404).end("not found");

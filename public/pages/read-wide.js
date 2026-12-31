@@ -46,7 +46,7 @@ import * as KonjakuAnswer from "../text/answer.js";
       const isMissing = (file) => !present.has(file);
       const entries = filesOf(d, "script[src]", "src").filter(isMissing), needs = filesOf(d, 'link[rel="modulepreload"]', "href").filter(isMissing);   // 先読みの行は、import でたどる物の全部
       const modules = await Promise.all(entries.map((file) => KonjakuStatic.loadModule(file, [...needs, file])));
-      const drawDeep = modules.find((module) => module.drawDeep)?.drawDeep;   // deep-entry.js が、部品を渡して作った物
+      const drawDeep = modules.find((module) => module.drawDeep)?.drawDeep;   // くわしく画面の入口が、部品を渡して作った物
       if (!drawDeep) throw new Error("deep.js が動いていない");
       return { docContainer, drawDeep };
     })();

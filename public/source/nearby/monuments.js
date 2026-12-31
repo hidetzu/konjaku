@@ -29,7 +29,7 @@ const byDistance = (monument, point, m, n) => monument
   .sort((a, b) => a.distM - b.distM)
   .slice(0, n);
 
-// 全国を 1 つにした束（作るのは scripts/ingest-monuments.mjs）。
+// 全国を 1 つにした束（作るのは、碑を取り込む道具）。
 //   地方ごとに分けると、見ている地方が配信元へ伝わる。どこを見ていても、読むのはこの 1 つだけ。
 const bundlePath = "./data/monument/all.json";
 // 列の長さが 1 つでも合わなければ null。別の碑の名前が付くより、読めないほうがよい。

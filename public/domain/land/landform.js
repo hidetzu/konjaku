@@ -1,12 +1,12 @@
 // 国土地理院の地形の区分。36 種。1 行が 1 区分。
-//   name は国土地理院の区分名。引く鍵にだけ使い、返さない。綴りと、番号 → 区分名は data/landform.json が正本。
+//   name は国土地理院の区分名。引く鍵にだけ使い、返さない。綴りと、番号 → 区分名は、配っている区分の表が正本。
 //   見せ方をまとめるときは、その行に displayKey（今昔キー）を足す。書かなければ key と同じ。まとめた行どうしは landType と namesPast をそろえる。
 //   国土地理院の区分名は、今昔キーから引かない。まとめたとき、出典に無い名を国土地理院の名として出してしまう。
 //
 // 環境: ブラウザと Node。import で読む。まだ import していない側には、globalThis.KonjakuLandform
 
 /**
- * @typedef {"terrace" | "fan" | "sand" | "mountain" | "low" | "water" | "past-water"} LandType  色の名（theme.css の --land-…）と同じ字
+ * @typedef {"terrace" | "fan" | "sand" | "mountain" | "low" | "water" | "past-water"} LandType  色の名（CSS の --land-…）と同じ字
  * @typedef {{ readonly landType: LandType, readonly namesPast: boolean }} LandDisplay  namesPast は、区分の名そのものが昔の姿を名指すか
  * @typedef {{ readonly key: string, readonly displayKey: string }} Landform  key は資料キー、displayKey は今昔キー
  */
@@ -63,7 +63,7 @@ const createLandformFinder = (rows) => {
   const findLandform = (name) => landforms.get(name) ?? null;
   /** 今昔キーから、見せ方。 @returns {LandDisplay | null} */
   const findLandDisplay = (displayKey) => displays.get(displayKey) ?? null;
-  /** namesByCode は data/landform.json の codes。返りは、番号から Landform を引く関数。 */
+  /** namesByCode は、配っている区分の表の codes。返りは、番号から Landform を引く関数。 */
   const createLandformTable = (namesByCode) => {
     const names = new Map(Object.entries(namesByCode));
     return (code) => findLandform(names.get(String(code ?? "")));

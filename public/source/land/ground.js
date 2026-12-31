@@ -27,13 +27,13 @@
 //   200 なのに中身が無い  壊れた返事。取れなかったのと同じ
 //     データの無い所は、いつも印の付いた 404 で返る（2026-12-30 に見た。海の上 2 か所と国の外 1 か所、2 つの口とも）。
 
-// 画面に出す版の名は answer.js の GROUND.credit。ここの版を替えたら、そちらも替える
+// 画面に出す版の名は GROUND.credit。ここの版を替えたら、そちらも替える
 const BASE = "https://www.j-shis.bosai.go.jp/map/api";
 const surfaceGround = `${BASE}/sstrct/V2/meshinfo.geojson`;
 const shaking = `${BASE}/pshm/Y2024/AVR/TTL_MTTL/meshinfo.geojson`;
 
 // 出す 4 段。1 つだけ出すと切り取りになる。
-//   キーは J-SHIS の項目名。画面に出す字は answer.js の GROUND.intensity が、キーから決める。
+//   キーは J-SHIS の項目名。画面に出す字は GROUND.intensity が、キーから決める。
 const levels = ["T30_I45_PS", "T30_I50_PS", "T30_I55_PS", "T30_I60_PS"].map((key) => ({ key }));
 
 // 丸めると 0% になる値がある。

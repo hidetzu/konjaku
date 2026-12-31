@@ -1,4 +1,4 @@
-// escape-html.js が届かなかったときの代わり（answer.js の withoutMarkup）。escape-html.js が替える字を、すべて取り除く。
+// 外から来た字を直す部品が届かなかったときの代わり（withoutMarkup）。その部品が替える字を、すべて取り除く。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -3,7 +3,7 @@
 //   boundsOf(geometry)                      形を囲む四角 { west, south, east, north }
 //   shapeNameAt(point, paintedShapes)    paintedShapes は [{ name, geometry, bounds }]。塗った順。いちばん上の色の区分の名。無ければ ""
 //     マウスが動くたびに呼ぶので、四角の外に在る形は、縁をたどらない。bounds は、呼ぶ側が 1 度だけ求めて持つ
-//   pixelNameAt(x, y, tiles, names)  x・y は地図の画素。tiles は Map（"x,y" → 画素ごとの番号 256×256。nearest-water.js と同じ物）。番号は 1 から、names の順
+//   pixelNameAt(x, y, tiles, names)  x・y は地図の画素。tiles は Map（"x,y" → 画素ごとの番号 256×256。いちばん近い水面を探すのと同じ物）。番号は 1 から、names の順
 //     どちらも、もう読んで塗ったものだけを見る。読めていない所も "" で、「無い」とは言わない
 //   placeHint({ point, gap, width, height, bounds, obstacles })  名を出す箱の左上 { x, y }
 //     印のすぐ上、下、右、左の順に、bounds に収まり、obstacles（{ 左, 右, 上, 下 } の並び）に掛からない所

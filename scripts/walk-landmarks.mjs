@@ -6,7 +6,7 @@
 //   node scripts/walk-landmarks.mjs --prev=a.json    前の回から増えた・消えた注記も出す
 //   node scripts/walk-landmarks.mjs --cache=<dir> --offline   手元の控えだけで動かす
 //
-// public/data/walk.json は書き換えない。どれをどの順でつなぐかは、人が選んでから手で書く。
+// 配っている散歩道の束は書き換えない。どれをどの順でつなぐかは、人が選んでから手で書く。
 //
 // 位置の決まり:
 //   位置（lat, lon）は注記の点そのもの。目印から外れるときだけ、国土地理院の空中写真を見て直す。

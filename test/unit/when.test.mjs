@@ -1,4 +1,4 @@
-// 保存した日の言い方（public/text/when.js）。日本の暦の日で数える。答えは手で書く。式から作ると、式の間違いに気づけない。
+// 保存した日の言い方。日本の暦の日で数える。答えは手で書く。式から作ると、式の間違いに気づけない。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

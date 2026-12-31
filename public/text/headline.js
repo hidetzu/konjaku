@@ -1,5 +1,5 @@
 // 地図画面とくわしく画面の見出しと、その上下に出す字を作る。
-//   どちらの資料を見出しに使うかは domain/land/select-headline.js、字は ja.js、キーから字にするのは format-message.js。
+//   どちらの資料を見出しに使うかは計算の側が、字は言語ごとの表が、キーから字にするのは字の表を引く部品が持つ。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuHeadline
 
@@ -45,7 +45,7 @@ const toNoteMessages = ({ from, other, gaps }) => (from ? gaps : gaps.slice(1))
   .map((gap, i) => toGapMessage(gap === "coarse" && i > 0 ? "coarseAfterNote" : gap, other));
 
 /**
- * 見出しと、その上下に出す字。landform と landCover は答えの形（domain/answer.js）。どちらかがまだ届いていなければ null。
+ * 見出しと、その上下に出す字。landform と landCover は共通の答えの形。どちらかがまだ届いていなければ null。
  * 国土地理院の区分名を添えるかは、呼ぶ側が決める。くわしく画面は区分名を別の行に出すので、添えると同じ名が 2 か所に出る。
  * failed は、見出しが地形を読めなかったことを言うとき。凡例が、同じ断りを重ねないために使う。shownNames は、字に出した区分名。
  */

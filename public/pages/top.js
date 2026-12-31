@@ -40,7 +40,7 @@ import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuWords from "../text/words.js";
 import { createMapHint } from "../components/map-hint/map-hint.js";
 
-// 部品（答える関数）は、入口の index-entry.js が作って渡す
+// 部品（答える関数）は、入口が作って渡す
 const start = (parts) => {
   "use strict";
 
@@ -334,7 +334,7 @@ const start = (parts) => {
     if (heightCredit.hidden === isHeightShown) heightCredit.hidden = !isHeightShown;
   }
   document.addEventListener("pointerdown", (e) => { if (!attrib.contains(e.target)) attrib.open = false; });
-  // メニューも一緒に開いていれば、焦点はメニューのボタンへ戻す。menu.js があとから動くよう、こちらは先に聞く（読み込む順に頼らない）
+  // メニューも一緒に開いていれば、焦点はメニューのボタンへ戻す。メニューの側があとから動くよう、こちらは先に聞く（読み込む順に頼らない）
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !attrib.open) return;
     attrib.open = false;
@@ -955,7 +955,7 @@ const start = (parts) => {
   //   ⚠ **`draw()` が控えた `viewport` から読む**（⚠ 計算し直さない）。
   const replaceBorder = () => placeBorder(viewport.left, viewport.top, viewport.w, viewport.h);
 
-  // 見出しと 2 行目。問いへの近さ順（text/headline.js が決める）。
+  // 見出しと 2 行目。問いへの近さ順（見出しの部品が決める）。
   //   ここでは字を書かない。何を渡すかだけ決める（.claude/rules/domain.md）。
   //   明治期が来ていないうちは描かない。描くと、来た瞬間に見出しが差し替わる。
   //   実測 2026-08-31: 明治期は地形分類の 0〜30ms 後。待っても、待ち時間はほぼ増えない。

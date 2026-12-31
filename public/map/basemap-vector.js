@@ -1,13 +1,13 @@
 // 下地を、国土地理院最適化ベクトルタイル（試験公開）から自前で描く。
 //
-// 返す口は basemap.js の「描き方の口」のとおり。画像へ戻すのは basemap.js の仕事で、ここは「読めない」と言うだけ。
+// 返す口は、地図の下地の「描き方の口」のとおり。画像へ戻すのは下地の側の仕事で、ここは「読めない」と言うだけ。
 //
-// 配信元は、全国が入った約 17GB の 1 ファイル。要る所だけを Range で読む（public/vendor/vector-tile-reader.js）。
+// 配信元は、全国が入った約 17GB の 1 ファイル。要る所だけを Range で読む（読むのは外から来た部品）。
 //   試験公開なので、置き場・層・属性の名前が変わりうる。知っている層が 1 つも無いタイルは「読めない」に数える。
 //   数えないと、名前が変わった日から、何も無い土地の絵を黙って出し続ける。
 //
-// 環境: 描くのはブラウザだけ。vendor/vector-tile-reader.js のあとに読む → globalThis.KonjakuBasemapVector
-//   scripts/walk-landmarks.mjs が、同じ地図データの住所（ARCHIVE_URL）を Node から借りる。読み込んだだけでは、何も始めない。
+// 環境: 描くのはブラウザだけ。タイルを読む部品のあとに読む → globalThis.KonjakuBasemapVector
+//   散歩道の目印を集める道具が、同じ地図データの住所（ARCHIVE_URL）を Node から借りる。読み込んだだけでは、何も始めない。
 (function (g) {
   "use strict";
 
@@ -43,11 +43,11 @@
   const OUTLINE_WIDTH = 4.5, MAX_LINE_CHARS = 8;   // 字の縁の太さ（px）と、折り返すまでの字数
   // 端末に在る字だけを使う。字を配信元へ取りに行かない
   const FONT_FAMILY = '"Hiragino Sans","Noto Sans CJK JP","Noto Sans JP",sans-serif';
-  // 値は theme.css の --map-* が持つ
+  // 値は共通の CSS の --map-* が持つ
   const COLOR_NAMES = ["land", "park", "water", "contour", "road", "road-1", "road-2", "highway", "rail",
     "building", "town", "river", "station", "spot", "bridge", "symbol", "number", "number-ink", "halo"];
 
-  // ---- 何を出し、どこに置くか。画面に触らない（test/unit/basemap-vector.test.mjs が、ブラウザなしで試す） ----
+  // ---- 何を出し、どこに置くか。画面に触らない（検査が、ブラウザなしで試す） ----
 
   // 注記 1 つを、出すものに直す。出さないものは null
   function pickLabels({ vt_code, vt_text }) {
@@ -352,6 +352,6 @@
     };
   }
 
-  // vendor/vector-tile-reader.js が届かなければ、描く口を出さない。basemap.js が、はじめから画像の地図を選ぶ
+  // タイルを読む部品が届かなければ、描く口を出さない。下地の側が、はじめから画像の地図を選ぶ
   g.KonjakuBasemapVector = { ARCHIVE_URL, ...(archive && { create, preload }), pickLabels, isPhotoLabel, placeLabels, isUnderMarks };
 })(typeof window === "undefined" ? globalThis : window);

@@ -2,7 +2,7 @@
 //
 // 1 枚も届いていないのに、写真が出ていると言わない。
 // 画面も通信も持たない。絵は { complete, naturalWidth } を持つもの（img のまま渡してよい）。
-//   字は持たない。届かなかったときの字は words.js の photoSay、選んでいる年代の字は answer.js の photoNow。
+//   字は持たない。届かなかったときの字は photoSay、選んでいる年代の字は photoNow が持つ。
 //
 // import で読む。まだ import していない側には、globalThis.KonjakuPhoto
 

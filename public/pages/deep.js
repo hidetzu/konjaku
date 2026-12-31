@@ -29,7 +29,7 @@ import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuWords from "../text/words.js";
 
-// 読み物を描く関数を作る。部品（答える関数）は、入口の deep-entry.js が渡す
+// 読み物を描く関数を作る。部品（答える関数）は、入口が渡す
 const createDeepPage = (parts) => (root, arg, host) => {
   "use strict";
   const { backLink, countBorder } = host ?? {};

@@ -28,7 +28,7 @@ export const createNearMarkSample = globalThis.createNearMarkSample = (kind) => 
 const isHit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const rect = (x, y, r) => ({ left: x - r, right: x + r, top: y - r, bottom: y + r });
 
-// 印の半分の大きさ（字 100% での px）。見た目（near-marks.css）に、縁のぶんを足したもの。
+// 印の半分の大きさ（字 100% での px）。CSS の見た目に、縁のぶんを足したもの。
 const size = { number: 12, selected: 18, small: 7.5 };
 // 重なった碑と境目を、ずらす先（本当の場所からの、距離と向き）。遠くへ置くと別の場所の印に見えるので、48px まで。
 const shiftOffsets = Array.from({ length: 19 }, (_, i) => 12 + i * 2)

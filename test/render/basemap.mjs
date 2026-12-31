@@ -1,6 +1,6 @@
 // 実描画 — 地図の下地（描き方の差し替えと、画像へ戻る道）。
 //
-// 外の地図は 1 枚も読まない。偽物（basemap-fake.mjs）と、白でない絵だけを返す。
+// 外の地図は 1 枚も読まない。偽物と、白でない絵だけを返す。
 // 戻る道があると、下地が壊れていても画面は出る。だから「ベクトルで描けたこと」を、画素で直接見る。
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
@@ -43,7 +43,7 @@ const differences = (page, before, after) => page.evaluate(async (twoTiles) => {
   return `${a.width}×${a.height} のうち ${pointList.length} 画素、x ${Math.min(...x)}〜${Math.max(...x)}・y ${Math.min(...y)}〜${Math.max(...y)}、色 ${[...new Set(pointList.map((t) => t.color))].slice(0, 4).join(" ／ ")}`;
 }, [before, after].map((b) => b.toString("base64")));
 const block = (page) => page.route(raster, (r) => r.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
-// タイルの真ん中から外れた 1 画素の色と、theme.css の色
+// タイルの真ん中から外れた 1 画素の色と、CSS に書いた色
 const colorOf = (page) => page.evaluate(() => {
   const readValue = (n) => { const e = document.body.appendChild(document.createElement("i")); e.style.color = `var(--map-${n})`;
     const c = getComputedStyle(e).color; e.remove(); return c; };
@@ -74,7 +74,7 @@ const paintByBand = (page, ofBand) => page.route(/experimental_landformclassific
 
 const eight = ["10101", "10701", "10501", "10202", "10301", "10401", "10601", "10801"];   // 広い幅の凡例は 6 つまで。それより多く
 
-// 見るのは自前の描き方。basemap.js の「使う」を画像へ戻しているあいだも、同じ物を見る
+// 見るのは自前の描き方。下地の「使う」を画像へ戻しているあいだも、同じ物を見る
 const chooseRenderer = (page, name) => page.route("**/map/basemap.js", async (r) => {
   const original = await (await r.fetch()).text(), after = original.replace(/const basemapKind = "[^"]*";/, `const basemapKind = "${name}";`);
   must(original.includes("const basemapKind = "), "basemap.js に、描き方を決める行が無い");
@@ -280,7 +280,7 @@ export const CASES = [
     return "画像の地図が出て、ベクトルの面と字は残らない。出典も「加工」と言わない";
   })),
 
-  // 読む部品（vendor/vector-tile-reader.js）だけが届かない。ページの誤りが 1 つでも出れば、流す側が落とす
+  // タイルを読む部品だけが届かない。ページの誤りが 1 つでも出れば、流す側が落とす
   ...[SP, isWide].map((viewport) => {
     let stopped = 0;
     return addCase(`下地: 地図データを読む部品が届かなくても、画像の地図と答えが出る（${viewport.width}px）`, (page) => {
@@ -373,7 +373,7 @@ export const CASES = [
     return `字の層に ${n} 画素`;
   }),
 
-  // 何を選び、どこに置くかは test/unit/basemap-vector.test.mjs が見る。ここは、決めた色で描かれることだけ
+  // 何を選び、どこに置くかは、計算の検査が見る。ここは、決めた色で描かれることだけ
   addCase("下地: 建物、記号、国道の番号、橋と通称の名が、決めた色で描かれる", (page) => page.route(vector, (r) => respondWith(r, map({ content: Buffer.concat([
     building(180, 180, 60),
     annotation([[200, 300, 3232], [260, 300, 3231], [320, 300, 3213], [380, 300, 3218], [200, 360, 2901, "159"], [300, 360, 413, "偽物橋"], [400, 360, 220, "偽物森"]])]) }))),
@@ -553,7 +553,7 @@ export const CASES = [
       return isWhite ? "一覧に「白い所は」が出る" : "「白い所は」は出ない";
     })),
 
-  // どの名を重ねるかは test/unit/basemap-vector.test.mjs が見る。ここは、描かれることと、いまの名だと言うこと
+  // どの名を重ねるかは、計算の検査が見る。ここは、描かれることと、いまの名だと言うこと
   addCase("下地: 昔の写真には、いまの町の名だけを重ね、「いまのもの」と言う", (page) => page.route(vector, (r) => respondWith(r, map({ content:
     annotation([[300, 360, 413, "偽物橋"], [400, 360, 220, "偽物森"]]) }))),
   async (page) => {

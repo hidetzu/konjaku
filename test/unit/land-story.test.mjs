@@ -1,4 +1,4 @@
-// 区分の成り立ちと、起こりうることの文（public/text/answer.js の landStory）。
+// 区分の成り立ちと、起こりうることの文（landStory）。
 //   文の無い区分で黙ると、「起こりうることは無い」と読める。
 
 import { test } from "node:test";

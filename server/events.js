@@ -8,10 +8,10 @@
 
 import { dateString, monthsBefore } from "../public/domain/record-date.js";
 
-// 画面（public/source/measure/measure.js）と同じ一覧を、こちらでも持つ。画面のコードは書き換えられるので、片方だけに頼らない。
-//   ずれたら検査が落とす（test/check/safety.mjs）。
+// 画面の計測と同じ一覧を、こちらでも持つ。画面のコードは書き換えられるので、片方だけに頼らない。
+//   ずれたら検査が落とす。
 export const EVENTS = new Set([
-  // detail_view は受け取らない（理由は scripts/stats.mjs の問い 3）。前の版の画面が開いたまま送ってきても数えない。
+  // detail_view は受け取らない（理由は、集計の道具の問い 3）。前の版の画面が開いたまま送ってきても数えない。
   //   混ざると、やめた 2026-12-30 の後にも本数が出て、いつやめたのか読めなくなる。前の行は、13 か月たつまで残る。
   "page_load", "map_opened", "save_place", "shared",
   // 土地の境目の判定。出せなかったときも受け取る。出せたときだけだと、何回のうちの何回かが言えない
@@ -20,12 +20,12 @@ export const EVENTS = new Set([
 export const SOURCES = new Set(["app-village", "tsukutta.app", "konjaku", "search", "share", "other", "direct"]);
 export const ENTRIES = new Set(["default", "link", "map", "search", "here"]);
 export const PAGES = new Set(["about", "map", "deep", "saved", "take", "privacy", "terms"]);
-// 境目の判定の結果。public/domain/nearby/border.js の state をそのまま。
+// 境目の判定の結果。境目の計算が返す state をそのまま。
 //   場所の性質だが、残るのは 5 通りのどれか、だけ。座標も、境目までの距離も、区分の名前も受け取らない。
 export const BORDERS = new Set(["ok", "遠い", "見えない", "足元が無い", "読めなかった"]);
 
 // 本文の上限（バイト）。読む前に落とす。大きな本文を、一度でもメモリに載せないため。
-//   画面が送るいちばん長い本文より大きいことは、検査が数えて見る（test/check/safety.mjs）。
+//   画面が送るいちばん長い本文より大きいことは、検査が数えて見る。
 export const MAX_BODY = 512;
 
 const endSilently = () => new Response(null, { status: 204 });
@@ -86,8 +86,8 @@ export async function route(req, env, now = Date.now()) {
 // ---- 古い記録を消す ----
 //
 // 残すのは 13 か月。日付が、日本時間の今日の 13 か月前より前の行だけを消す。ちょうど 13 か月前の日は、まだ残す。
-//   消した行は戻せない。境で迷う日は、残す側に倒す（同じ日が無い月の扱いは public/domain/record-date.js の monthsBefore）。
-//   この月の数は /privacy も言っている。ずれたら検査が落とす（test/check/privacy.mjs）。
+//   消した行は戻せない。境で迷う日は、残す側に倒す（同じ日が無い月の扱いは monthsBefore が決める）。
+//   この月の数は /privacy も言っている。ずれたら検査が落とす。
 export const EVENTS_KEEP_MONTHS = 13;
 // 1 回に消す行の上限。残りは、1 時間後の次の回が消す。
 //   1 行消すと、表と索引 4 本で 5 行の書き込みになる。毎時 500 行で 1 日 6 万行になり、
@@ -95,7 +95,7 @@ export const EVENTS_KEEP_MONTHS = 13;
 //   https://developers.cloudflare.com/d1/platform/pricing/（2026-12-31 に確認）
 export const EVENTS_DELETE_ROWS = 500;
 
-// 呼ぶのは worker.js の scheduled（1 時間に 1 回）。
+// 呼ぶのは入口の scheduled（1 時間に 1 回）。
 export async function deleteOldEvents(env, now = Date.now()) {
   try {
     await env.DB.prepare(

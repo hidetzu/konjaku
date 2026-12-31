@@ -1,4 +1,4 @@
-// 「近く」の印を、「ここ」の点と札に重ねず、方角を狂わせずに置く（public/components/near-marks/near-marks.js）。
+// 「近く」の印を、「ここ」の点と札に重ねず、方角を狂わせずに置く。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ const { createNearMarks } = loadScript("components/near-marks/near-marks.js", {
 const degrees = (x, y) => Math.atan2(x, -y) * 180 / Math.PI, spread = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 const isOverlapping = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-// 地図の真ん中に「ここ」、その上に札（大きさは top-later.css の .me と .me-label）。s だけ離れた境目を 1 つ置いて、印の場所を返す
+// 地図の真ん中に「ここ」、その上に札（大きさは CSS の .me と .me-label）。s だけ離れた境目を 1 つ置いて、印の場所を返す
 const put = (width, height, fontScale, direction, s, floating = []) => {
   textScale = fontScale;
   const here = [width / 2, height / 2], t = direction * Math.PI / 180, point = 9 * fontScale, offsetX = 16 * fontScale, offsetY = 10 * fontScale, top = here[1] - 24 * fontScale;

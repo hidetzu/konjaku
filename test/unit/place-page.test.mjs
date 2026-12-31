@@ -1,4 +1,4 @@
-// 場所のページの作り直しが、配っている 1 枚と合うかの見分け（scripts/place-page.mjs）。外へは頼まない。
+// 場所のページの作り直しが、配っている 1 枚と合うかの見分け。外へは頼まない。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

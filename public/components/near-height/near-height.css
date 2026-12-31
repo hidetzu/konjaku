@@ -1,4 +1,4 @@
-/* 土地の高さの色と、その説明。色は theme.css の --height-*。 */
+/* 土地の高さの色と、その説明。色は共通の --height-*。 */
 .near-height{position:absolute; inset:0; overflow:hidden; pointer-events:none}
 .near-height[hidden]{display:none}
 .near-height__tile{position:absolute; display:block}
