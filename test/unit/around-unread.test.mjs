@@ -25,7 +25,7 @@ const POINT = { lon: 139.7967, lat: 35.6553 };
 const openDeep = ({ replies = {}, landform, answerBorder, track = () => {} }) => {
   const refuse = async () => { throw new Error("読めない"); };
   const elements = {}, $ = (selector) => selector === "#hazard" ? null : (elements[selector] ??= createStub());
-  const page = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "text/words.js", "domain/geo.js", "domain/land/land-cover-classes.js", "text/answer.js", "source/land.js", "domain/nearby/map-range.js", "pages/deep.js"], {
+  const page = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "text/words.js", "domain/point/geo.js", "domain/land/land-cover-classes.js", "text/answer.js", "infra/land.js", "map/map-range.js", "pages/deep.js"], {
     URL, URLSearchParams, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: (id) => id === "doc" ? { querySelector: $ } : createStub() }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
     KonjakuPlaceArg: { mapUrl: () => "./", readPlace: () => ({ state: "ok", point: POINT }) }, KonjakuSaved: { load: () => ({ ok: false }) },
     KonjakuGround: { nearby: refuse }, KonjakuStatic: { fetchFile: refuse },
@@ -61,7 +61,7 @@ const judgeBorder = async (status) => {
   const natural = { key: "mountainSlope", displayKey: "mountainSlope" }, landform = { state: "ok", value: { natural, artificial: null, isCoarse: false, origins: {} } };
   const everywhere = { features: [{ properties: { code }, geometry: { type: "Polygon", coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
   let first = null;
-  const { Konjaku, KonjakuAnswerPoint } = loadScript(["source/verify.js", "application/land/answer-point.js"], { AbortSignal, KonjakuStatic: { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 }, fetch: async (url) => {
+  const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { AbortSignal, KonjakuStatic: { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 }, fetch: async (url) => {
     first ??= url;
     const answered = url === first ? 200 : status;
     return { ok: answered === 200, status: answered, json: async () => everywhere };

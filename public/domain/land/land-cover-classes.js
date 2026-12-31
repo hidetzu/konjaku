@@ -2,7 +2,7 @@
 //
 // なぜ要るか（2026-08-17 に実測）:
 //   同じ 14 区分表と同じ分類の計算が 4 か所に散っていた。
-//     public/source/verify.js        点の判定（トップの判定文・バッジ）
+//     public/infra/verify.js        点の判定（トップの判定文・バッジ）
 //     public/peel3d.js        建物の足元の判定（/peel）
 //     手元の測る道具          サンプリング
 //     build-water.js          面の集計と、水域の二値マスク → GeoJSON

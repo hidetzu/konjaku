@@ -25,7 +25,7 @@ const allOf = (element) => [element, ...element.children.flatMap(allOf)];
 // reply(url) が返事。返さなければ、上限が来るまで待つ。expire() で、上限が来たことにする
 const openSource = (reply) => {
   const limits = [];
-  const page = loadScript(["source/verify.js", "source/land/gsi-land-cover.js", "domain/geo.js"], { document, createImageBitmap: async () => ({}), ImageData: class {},
+  const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js"], { document, createImageBitmap: async () => ({}), ImageData: class {},
     AbortSignal: { timeout: (ms) => { const stop = new AbortController(); limits.push({ ms, stop }); return stop.signal; } },
     fetch: (url, { signal }) => new Promise((done, fail) => {
       signal.addEventListener("abort", () => fail(signal.reason));

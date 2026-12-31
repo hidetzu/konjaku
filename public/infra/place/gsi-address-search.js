@@ -5,7 +5,7 @@
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuAddressCandidates from "../../domain/place/address-candidates.js";
-import * as KonjakuPoint from "../../domain/point.js";
+import * as KonjakuPoint from "../../domain/point/point.js";
 
 const { createAnswer } = KonjakuAnswerType, { selectAddressCandidates } = KonjakuAddressCandidates, { createPoint } = KonjakuPoint;
 

@@ -4,22 +4,22 @@
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuFindBorder
 
 import * as KonjakuAnswerType from "../answer.js";
-import * as KonjakuDisplacement from "../displacement.js";
-import * as KonjakuGeo from "../geo.js";
-import * as KonjakuPoint from "../point.js";
+import * as KonjakuDisplacement from "../point/displacement.js";
+import * as KonjakuGeo from "../point/geo.js";
+import * as KonjakuPoint from "../point/point.js";
 
 const { createPoint } = KonjakuPoint, { EARTH_RADIUS, directionBetween } = KonjakuDisplacement, { createAnswer } = KonjakuAnswerType;
 const { position: positionOf, tileWidthM: widthAt, isInsidePolygon: isInside, polygons: polygonsOf } = KonjakuGeo;
 
 /**
- * @typedef {import("../point.js").Point} Point
+ * @typedef {import("../point/point.js").Point} Point
  * @typedef {import("./land-repository.js").Landform} Landform
  * @typedef {import("./land-repository.js").LandformFace} LandformFace
  * @typedef {import("./land-repository.js").LandformSurroundings} LandformSurroundings
  *
  * @typedef {object} LandBorder
  * @property {Point} point  境目の線の上で、選んだ点にいちばん近い所
- * @property {import("../displacement.js").Displacement} displacement  選んだ点から point まで。distance は 1m に丸めた数
+ * @property {import("../point/displacement.js").Displacement} displacement  選んだ点から point まで。distance は 1m に丸めた数
  * @property {Landform} from  足元の区分
  * @property {Landform} to    向こう側の区分
  */

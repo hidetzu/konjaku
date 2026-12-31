@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { nearby, surfaceGround, shaking, level } = loadScript("source/land/ground.js").KonjakuGround;
+const { nearby, surfaceGround, shaking, level } = loadScript("infra/land/ground.js").KonjakuGround;
 const { GROUND } = loadScript("text/answer.js").KonjakuAnswer;
 
 const soilValues = { JNAME: "埋立地", ARV: "2.1", AVS: "150" };

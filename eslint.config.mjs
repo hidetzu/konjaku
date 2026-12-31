@@ -29,8 +29,8 @@ const argumentPaths = ["name", "property.name", "argument.name", "argument.prope
 const argumentNamed = (name) => `:matches(${argumentPaths.map((path) => `.arguments[${path}=/^${name}/]`).join(", ")})`;
 const pairOf = (node, named) => `${node}:has(> ${named(lonName)}):has(> ${named(latName)})`;
 const onePoint = [
-  { selector: pairOf(":function", parameterNamed), message: "地点は point を 1 つ受け取る（public/domain/point.js）。" },
-  { selector: pairOf(":matches(CallExpression, NewExpression)", argumentNamed), message: "地点は point を 1 つ渡す（public/domain/point.js）。" },
+  { selector: pairOf(":function", parameterNamed), message: "地点は point を 1 つ受け取る（public/domain/point/point.js）。" },
+  { selector: pairOf(":matches(CallExpression, NewExpression)", argumentNamed), message: "地点は point を 1 つ渡す（public/domain/point/point.js）。" },
 ];
 
 // 定義の無い名を使うと落とす（no-undef）。import を忘れた名や、消した関数の名が残ると、その所を通るまで気づけない。

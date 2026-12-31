@@ -19,7 +19,7 @@
 //     caveat   : そのデータ固有の限界（無ければ null）
 //     state    : "ok" | "absent" | "unreachable" | "partial"
 
-import * as KonjakuGeo from "../domain/geo.js";
+import * as KonjakuGeo from "../domain/point/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
 import * as KonjakuStatic from "./static-json.js";
@@ -158,7 +158,7 @@ async function readSwaleTile(x, y, z, k) {
   return { state: OK, data: g.getImageData(0, 0, 256, 256).data };
 }
 
-// bounds（domain/bounds.js）の範囲を、z のタイル群から読んで数える。
+// bounds の範囲を、z のタイル群から読んで数える。
 //   数えるのは範囲の中の画素だけ。タイルの端まで数えない（2026-12-30。docs/adr/0030 の追記）。
 //     端まで数えると、広さが地点ごとに変わり（東京で 1.5〜2.0km × 1.0〜1.5km）、
 //     範囲の外だけを見て割合を出す地点があった（三鷹）。

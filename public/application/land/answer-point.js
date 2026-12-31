@@ -51,7 +51,7 @@ const createAnswerPhotoHistory = ({ photos }) => async (point) => ({
 const createUnreadHistory = () => ({ eras: ERA_KEYS.map((key) => ({ key, answer: createUnread() })) });
 
 /**
- * @typedef {import("../../domain/point.js").Point} Point
+ * @typedef {import("../../domain/point/point.js").Point} Point
  * @typedef {"ok" | "absent" | "unreachable" | null} Availability  その見かたを選べるか。まだ届いていなければ null
  *
  * @typedef {object} PointAnswer  まだ届いていない物は null
@@ -135,7 +135,7 @@ const borderWithoutLandform = ({ state }) => createAnswer(state === "unreachable
 
 /**
  * @typedef {import("../../domain/answer.js").Answer<import("../../domain/land/find-border.js").LandBorder>} BorderAnswer
- * @typedef {import("../../domain/answer.js").Answer<import("../../domain/displacement.js").Displacement>} NearestWaterAnswer
+ * @typedef {import("../../domain/answer.js").Answer<import("../../domain/point/displacement.js").Displacement>} NearestWaterAnswer
  *
  * @typedef {PointAnswer & { point: Point, signal: AbortSignal, border: BorderAnswer | null, nearestWater: NearestWaterAnswer | null, findBorder: FindBorder | null }} AnswerNotice
  *   signal は、同じ場所の知らせで同じ物。次の場所が決まると止まる。findBorder は、地形が届くまで null。

@@ -16,7 +16,7 @@ head("「近く」の見分け");
 
 const read = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、呼んだところで落ちる。
-const page = loadScript(["source/nearby/monuments.js", "application/nearby/find-nearby.js", "map/near-mode.js"]);
+const page = loadScript(["infra/nearby/monuments.js", "application/nearby/find-nearby.js", "map/near-mode.js"]);
 const { KonjakuNearby: N, KonjakuFindNearby: F, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A } = page;
 // 碑と境目の答えから、「近く」の知らせを作る。まとめる計算は本物
 const classify = ({ monument, border, walk = { state: "empty", value: null } } = {}) => findNearbyWith(page, { monuments: monument, border, walk });
@@ -216,7 +216,7 @@ const previousText = {
   const openBorder = (statusOf) => {
     const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 };
     let book = 0;
-    const { Konjaku, KonjakuAnswerPoint } = loadScript(["source/verify.js", "application/land/answer-point.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
+    const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
       const status = statusOf(++book);
       return { ok: status === 200, status, json: async () => fullArea };
     } });
@@ -259,7 +259,7 @@ const previousText = {
 {
   const failures = [];
   const stripComments = (f) => read(f).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  for (const f of ["domain/nearby/nearby.js", "application/nearby/find-nearby.js", "source/nearby/monuments.js", "source/nearby/walks.js", "text/nearby-words.js"])
+  for (const f of ["domain/nearby/nearby.js", "application/nearby/find-nearby.js", "infra/nearby/monuments.js", "infra/nearby/walks.js", "text/nearby-words.js"])
     for (const forbidden of ["document", "fetch(", "setTimeout", "new Date", "Storage", "innerWidth"])
       if (stripComments(f).includes(forbidden)) failures.push(`${f} が ${forbidden} を触っている`);
   for (const n of ["near-list", "near-marks", "near-height"]) {
@@ -279,9 +279,9 @@ const previousText = {
   // 部品は、最初の答えのあとに near-late.js が読む。画面に書くと、「近く」を使わない人の答えまで遅くなる。
   const components = loadScript("map/near-late.js").KonjakuNearLate.components, screen = read("index.html");
   // 碑と散歩道を読む 2 本は、住所を入口に書いて渡す。同じ時に読む
-  const readers = [...read("pages/index-entry.js").matchAll(/createLateSource\("(\.\/[^"]+)"/g)].map((m) => m[1]), lateFiles = [...components, ...readers];
-  if (readers.join() !== "./source/nearby/monuments.js,./source/nearby/walks.js") failures.push(`入口に書いた、あとから読む部品が違う: ${readers}`);
-  for (const f of ["source/nearby/monuments.js", "domain/nearby/nearby.js", "application/nearby/find-nearby.js", "source/nearby/walks.js", "text/nearby-words.js", "map/near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
+  const readers = [...read("entries/index-entry.js").matchAll(/createLateSource\("(\.\/[^"]+)"/g)].map((m) => m[1]), lateFiles = [...components, ...readers];
+  if (readers.join() !== "./infra/nearby/monuments.js,./infra/nearby/walks.js") failures.push(`入口に書いた、あとから読む部品が違う: ${readers}`);
+  for (const f of ["infra/nearby/monuments.js", "domain/nearby/nearby.js", "application/nearby/find-nearby.js", "infra/nearby/walks.js", "text/nearby-words.js", "map/near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
     if (lateFiles.filter((x) => x.endsWith(`/${f}`)).length !== 1) failures.push(`near-late.js と入口が、${f} を 1 回だけ読む形でない`);
   for (const x of lateFiles) {
     if (!existsSync(join(ROOT, "public", x))) failures.push(`near-late.js の ${x} が無い`);

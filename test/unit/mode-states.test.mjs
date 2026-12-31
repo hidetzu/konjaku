@@ -48,7 +48,7 @@ test("帯の状態は、1 つの見かたの見分けだけで決まる。ほか
 });
 
 test("状態の字は、資料を読む所の字と同じ", () => {
-  assert.ok(readFileSync(new URL("../../public/source/verify.js", import.meta.url), "utf8").includes('const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable";'));
+  assert.ok(readFileSync(new URL("../../public/infra/verify.js", import.meta.url), "utf8").includes('const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable";'));
 });
 
 test("何も届いていなければ、地図のほかは、どれも途中", () => {
@@ -60,7 +60,7 @@ test("何も届いていなければ、地図のほかは、どれも途中", ()
 test("写真を確かめる拡大率は、地図画面の縮尺と同じ", () => {
   const read = (file) => readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8");
   assert.ok(read("pages/top.js").includes("const Z = KonjakuBasemap.ZOOM;"), "地図画面の縮尺を読めていない（この検査が何も見ていない）");
-  const [, screen] = read("map/basemap.js").match(/\bconst ZOOM = (\d+);/), [, landform] = read("source/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/), [, photo] = read("source/past/gsi-photos.js").match(/\bconst ZOOM = (\d+)/);
+  const [, screen] = read("map/basemap.js").match(/\bconst ZOOM = (\d+);/), [, landform] = read("infra/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/), [, photo] = read("infra/past/gsi-photos.js").match(/\bconst ZOOM = (\d+)/);
   assert.deepEqual([photo, landform], [screen, screen], "写真と、詳しい地形の地図");
 });
 

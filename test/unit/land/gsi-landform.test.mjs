@@ -1,11 +1,11 @@
-// 国土地理院の地形分類を読む所（public/source/land/gsi-landform.js）。返事 → 答えの読み替えと、同じ物を 2 回読まないこと。
+// 国土地理院の地形分類を読む所（public/infra/land/gsi-landform.js）。返事 → 答えの読み替えと、同じ物を 2 回読まないこと。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuGsiLandform } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/bounds.js", "domain/answer.js", "domain/land/landform.js",
-  "source/land/gsi-landform.js"], { AbortSignal });
+const { KonjakuGsiLandform } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/point/bounds.js", "domain/answer.js", "domain/land/landform.js",
+  "infra/land/gsi-landform.js"], { AbortSignal });
 const POINT = { lon: 139.7967, lat: 35.6553 };
 const square = (west, east) => ({ type: "Polygon", coordinates: [[[west, 35], [east, 35], [east, 36], [west, 36], [west, 35]]] });
 const face = (code, geometry = square(139, 140)) => ({ properties: { code }, geometry });
@@ -139,7 +139,7 @@ test("範囲で読む: 止めたら、まだの枚を頼まず、届いた枚も
 
 // 上の検査の器は、import を読まずに globalThis から引く。使う部品の import を書き忘れると、画面では例外になり、境目がいつも「読めない」になる
 test("画面と同じに import で読んでも、まわりの地図を読んで、境目を答える", async () => {
-  const { createGsiLandform } = await import("../../../public/source/land/gsi-landform.js"), { createAnswerBorder } = await import("../../../public/application/land/answer-point.js");
+  const { createGsiLandform } = await import("../../../public/infra/land/gsi-landform.js"), { createAnswerBorder } = await import("../../../public/application/land/answer-point.js");
   const east = { properties: { code: 11 }, geometry: square(POINT.lon + 0.001, 140) }, west = { properties: { code: 10904 }, geometry: square(139, POINT.lon + 0.001) };
   const landforms = createGsiLandform({ readStatic: async () => ({ state: "ok", data: { codes: { 10904: "旧水部", 11: "台地･段丘" } } }), fetch: async () => reply(west, east), timeoutMs: 1000 });
   const { state, value } = await createAnswerBorder(landforms)(POINT);

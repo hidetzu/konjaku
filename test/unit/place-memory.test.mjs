@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPlaceArg, KonjakuPlace } = loadScript("domain/place/place.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
+const { KonjakuPlaceArg, KonjakuPlace } = loadScript("application/place/place.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
 
 const MODES = ["map", "land", "meiji", "photo", "near"], LINK = "35.65360,139.90210";
 // 名: [覚えた字, 計測の入口, 見かた, 答えを出していたか, 開いた URL の場所, 画面の字]
@@ -48,7 +48,7 @@ test("覚えの from に読めるのは、計測の入口の 5 つだけ。画�
 });
 
 test("置き場が使えなければ、覚えていないのと同じ。いっぱいで置けなければ、前の場所も残さない", () => {
-  const KEY = "konjaku-place-v1", from = (sessionStorage) => loadScript("source/place/place-memory.js", { sessionStorage }).KonjakuPlaceMemory;
+  const KEY = "konjaku-place-v1", from = (sessionStorage) => loadScript("infra/place/place-memory.js", { sessionStorage }).KonjakuPlaceMemory;
   const store = (kept, setItem = (k, v) => kept.set(k, v)) => ({ getItem: (k) => kept.get(k) ?? null, removeItem: (k) => kept.delete(k), setItem });
   const refuse = () => { throw new Error("使えない"); }, broken = from({ getItem: refuse, removeItem: refuse, setItem: refuse });
   assert.equal(broken.readPlaceMemory(), null);

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuGsiLandCover, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/bounds.js", "domain/answer.js", "domain/land/land-cover.js", "source/land/gsi-land-cover.js"]);
+const { KonjakuGsiLandCover, KonjakuGeo } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/point/bounds.js", "domain/answer.js", "domain/land/land-cover.js", "infra/land/gsi-land-cover.js"]);
 const TILE = "https://tiles.example/xyz/swale/16/58217/25812.png", PIXEL = [58217, 25812, 54, 114], POINT = { lon: 139.7967, lat: 35.6553 };
 const find = async (reply, rgba, point = POINT) => {
   const asked = [], read = [];

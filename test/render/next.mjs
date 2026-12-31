@@ -29,7 +29,7 @@ import WORKER_NEXT from "../../server/worker.js";
 // ⚠ **判定の一覧は受け側が正本**（⚠ ここで持ち直すと、⚠ 片方だけ古くなる）。
 import { BORDERS } from "../../server/events.js";
 
-// ⚠ **`?ll=` は緯度,経度の順**（`domain/place/url.js`）。⚠ **逆に書くと、⚠ 黙って既定の場所になる。**
+// ⚠ **`?ll=` は緯度,経度の順**。⚠ **逆に書くと、⚠ 黙って既定の場所になる。**
 const TOYOSU = "ll=35.6553,139.7967";     // ⚠ 旧水部・空中写真 7 年代
 const URAYASU = "ll=35.6536,139.9021";   // ⚠ 明治期が「泥地」・地形分類が「旧水部」
 const KASUKABE = "ll=35.9756,139.7523";   // ⚠ 氾濫平野
@@ -1331,7 +1331,7 @@ CASES.push({
 
 CASES.push({
   // ⚠ **`docs/adr/0048` の 3（⚠ URL で手渡す）の、⚠ いちばん小さいぶん。**
-  //   ⚠ **URL には元から座標が入る**（`?ll=`）。⚠ **読む口も書く口も `domain/place/url.js` の 1 か所。**
+  //   ⚠ **URL には元から座標が入る**（`?ll=`）。⚠ **読む口も書く口も 1 か所。**
   //   ⚠ **実測（2026-08-29）**: ⚠ **地図を動かしても年代を押しても URL は開いたときのまま。**
   //     ⚠ **共有のボタンも無く、⚠ アドレス欄を手で写すしかなかった。**
   //
@@ -1841,7 +1841,7 @@ CASES.push(
   },
 
   {
-    // ⚠ **場所が無いときと、⚠ 読み取れないときを分ける**（`domain/place/url.js` の 3 状態）。
+    // ⚠ **場所が無いときと、⚠ 読み取れないときを分ける**（URL を読む部品の 3 状態）。
     //   ⚠ **どちらも「その場所が存在しない」ではない。**
     name: "深掘り画面は、場所が無いときと読み取れないときを分ける",
     path: "/deep", origin: NEXT_BASE, viewport: PC,
@@ -4202,7 +4202,7 @@ for (const [name, inspect, opts] of [
     await B.locator("#recvGo").click(); await B.waitForURL(/\/saved/);
     await sameItem(B, ["浦安", "春日部", "豊洲"], "もう一度、受け取った");
     return "3 つとも、もう一度押せばできる";
-  }, { setup: (sandbox) => installFake(sandbox, "/source/saved/saved-places.js", "change") }],
+  }, { setup: (sandbox) => installFake(sandbox, "/infra/saved/saved-places.js", "change") }],
 ]) CASES.push({
   name: `${name}（保存の 1 行）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => viewInTab(page, inspect, opts),
@@ -6596,7 +6596,7 @@ for (const [name, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TO
       }
       must(rowList.length === telemetry.length, `受け口が数えたのは ${rowList.length} / ${telemetry.length} 本`);
 
-      const others = requests.find((r) => new URL(r.url()).pathname === "/source/measure/measure-send.js");
+      const others = requests.find((r) => new URL(r.url()).pathname === "/infra/measure/measure-send.js");
       must(others, "measure-send.js の要求が見つからない（⚠ 対で見るものが無い）");
       const against = (await others.allHeaders()).referer ?? "";
       must(/ll=35\.65/.test(against),

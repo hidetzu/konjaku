@@ -3,9 +3,9 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuSelectPlace
 
-import * as KonjakuPlace from "../../domain/place/place.js";
+import * as KonjakuPlace from "../../application/place/place.js";
 
-/** @typedef {import("../../domain/place/place.js").Place} Place */
+/** @typedef {import("../../application/place/place.js").Place} Place */
 
 /** 開いたとき。覚えていた場所、URL の場所、豊洲の順。渡す物と返りは、decideStart と同じ。 */
 const startPlace = (opening) => KonjakuPlace.decideStart(opening);

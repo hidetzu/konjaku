@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
 const asked = [];
-const { KonjakuLand, KonjakuBounds } = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "source/land.js"],
+const { KonjakuLand, KonjakuBounds } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "infra/land.js"],
   { Konjaku: { swaleArea: async (bounds, z) => { asked.push([bounds, z]); return null; } } });
 const around = (lon, lat) => KonjakuBounds.createBoundsAround({ lon, lat }, { eastWest: 600, northSouth: 400 });
 

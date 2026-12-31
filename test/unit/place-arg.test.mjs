@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { placeLink, readPlace, readMapQuery, writeMapQuery, mapUrl } = loadScript(["domain/point.js", "domain/place/url.js"]).KonjakuPlaceArg;
+const { placeLink, readPlace, readMapQuery, writeMapQuery, mapUrl } = loadScript(["domain/point/point.js", "application/place/url.js"]).KonjakuPlaceArg;
 const TOYOSU = { lat: 35.6553, lon: 139.7967 };
 const MODES = ["map", "land", "meiji", "photo", "near"];
 const plain = (value) => JSON.parse(JSON.stringify(value));   // 別の器で作られた値を、字と数だけで比べる

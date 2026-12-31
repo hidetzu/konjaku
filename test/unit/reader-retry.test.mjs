@@ -1,6 +1,6 @@
 // 広い幅の保存一覧で、読み物を開けなかったとき、黙って空にせず、「もう一度開く」で読み物が出ること。
 //
-// 部品には、読まれたときにほかの部品を使う物がある（verify.js は geo.js を使う）。
+// 部品には、読まれたときにほかの部品を使う物がある（verify.js は位置の部品を使う）。
 //   先の部品が読めないと、届いた後の部品も壊れたまま残る。読めなかった物だけを読み直しても直らない。
 // 部品は本物を動かす。偽物は、画面と、script を届ける所だけ。
 
@@ -16,7 +16,7 @@ const HOST = "http://localhost/";
 const allOf = (page) => scriptsOf(read(page)).map((file) => `./${file}`);
 const ON_PAGE = allOf("saved.html"), BORROWED = allOf("deep.html").filter((src) => !ON_PAGE.includes(src));
 // 一覧の画面だけで使い、読み物は使わない物
-const isScreenOnly = (src) => /^\.\/pages\/|\/measure-send\.js$/.test(src);
+const isScreenOnly = (src) => /^\.\/(?:pages|entries)\/|\/measure-send\.js$/.test(src);
 // HTML の要素。src か href と、type だけを持つ
 const tagsOf = (page, selector) => [...read(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(selector.startsWith("script") ? /<script\b([^>]*)\bsrc="([^"]+)"/g : /<link rel="modulepreload"([^>]*)\bhref="([^"]+)"/g)]
   .map(([, rest, file]) => ({ getAttribute: () => file, type: rest.match(/\btype="([^"]+)"/)?.[1] ?? "" }));
@@ -116,7 +116,7 @@ for (const src of BORROWED) test(`読み物の部品が 1 つ読めなくても�
 // もう一度押しても開かない。ブラウザが、読めなかった中身を覚えるため。画面を開き直せば直る。
 //   途中で切れた返事は、ブラウザが「届かない」と数える（上の検査）。ここは、切れた中身が正しい返事として届いたとき
 test("部品の中身が途中で切れていても、黙って空にせず、読めなかったと言う", async () => {
-  const { reader } = await openList({ cutOnce: "./domain/geo.js" });
+  const { reader } = await openList({ cutOnce: "./domain/point/geo.js" });
   assert.ok(await until(() => isMissing(reader)), "読み物が空のまま、読めなかったと言わない");
 });
 

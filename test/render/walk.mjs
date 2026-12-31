@@ -13,8 +13,8 @@ const pageNumber = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>
 <style>body{margin:0;background:var(--bg);font-family:sans-serif} #m{position:relative;height:420px;overflow:hidden;background:#dfe3dc}
 #n,#w{padding:12px;background:var(--surface)}</style>
 <div id="m"></div><div id="n"></div><div id="w"></div>
-${["domain/point", "domain/displacement", "domain/bounds", "text/words", "domain/land/land-cover-classes", "domain/geo", "source/static-json", "domain/land/landform", "domain/answer",
-  "source/land/gsi-landform", "source/land/gsi-land-cover", "domain/land/select-headline", "application/land/answer-point", "text/land-names", "source/verify", "source/land", "text/answer", "source/nearby/monuments", "source/nearby/walks", "application/nearby/find-nearby", "map/near-mode", "text/nearby-words",
+${["domain/point/point", "domain/point/displacement", "domain/point/bounds", "text/words", "domain/land/land-cover-classes", "domain/point/geo", "infra/static-json", "domain/land/landform", "domain/answer",
+  "infra/land/gsi-landform", "infra/land/gsi-land-cover", "domain/land/select-headline", "application/land/answer-point", "text/land-names", "infra/verify", "infra/land", "text/answer", "infra/nearby/monuments", "infra/nearby/walks", "application/nearby/find-nearby", "map/near-mode", "text/nearby-words",
     "components/near-list/near-list", "components/near-marks/near-marks"]
     .map((n) => `<script type="module" src="./${n}.js"></script>`).join("")}
 <script type="module">

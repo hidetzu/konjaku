@@ -16,7 +16,7 @@ import { route } from "../../server/events.js";
 // 画面 1 つぶん。置き場を渡すと、同じ端末の別のタブになる。
 const open = (timer, { storage = new Map(), canWrite = true } = {}) => {
   const sent = [];
-  const c = loadScript(["source/measure/measure.js", "source/measure/measure-send.js"], {
+  const c = loadScript(["infra/measure/measure.js", "infra/measure/measure-send.js"], {
     URL, crypto: { randomUUID: () => crypto.randomUUID() },
     location: { href: "https://example.test/" }, document: { referrer: "" },
     localStorage: { getItem: (k) => storage.get(k) ?? null,

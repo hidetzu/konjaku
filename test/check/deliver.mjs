@@ -29,10 +29,10 @@ import { loadScript } from "../unit/lib.mjs";
 
 // ⚠ **`test/check.mjs` から一緒に持ってきた道具**（2026-08-25。hidetzu/konjaku#232 の 29 本目）。
 //   ⚠ **この 1 塊しか使わない。**⚠ **`../../` になった**（⚠ 1 階層深くなった）。
-// ⚠ **住所検索の口は `public/source/place/gsi-address-search.js` の1か所**（hidetzu/konjaku#181）。
+// ⚠ **住所検索の口は `public/infra/place/gsi-address-search.js` の1か所**（hidetzu/konjaku#181）。
 //   ⚠ **この検査も写さない。**⚠ 本番の口に URL を組み立てさせて借りる。
 const gsiSearchUrl = (q) => {
-  const win = loadScript("source/place/gsi-address-search.js", { AbortSignal });
+  const win = loadScript("infra/place/gsi-address-search.js", { AbortSignal });
   let seen = "";
   win.KonjakuGsiAddressSearch.createGsiAddressSearch({ timeoutMs: 8000,
     fetch: (u) => { seen = u; return Promise.resolve({ ok: true, json: async () => [] }); },
@@ -280,14 +280,14 @@ head("8. CI の固定");
 //     ⚠ **「年代を動かす操作パネル」は、⚠ 帯が変わって待ちが成立せず落ちた。**
 // ⚠ **いまの主張は逆。**⚠ **年代のタイルを、⚠ 1 つも塞いでいないこと。**
 {
-  const eras = await readFile(join(ROOT, "public/source/past/gsi-photos.js"), "utf8");
+  const eras = await readFile(join(ROOT, "public/infra/past/gsi-photos.js"), "utf8");
   const lib  = await readFile(join(ROOT, "test/render/lib.mjs"), "utf8");
   const block = /const LAYERS = \{([\s\S]*?)\n\};/.exec(eras);
   const ids = block ? [...block[1].matchAll(/\blayer:\s*"([^"]+)"/g)].map((m) => m[1]) : [];
   // ⚠ **塞いでいる本体だけを見る**（⚠ `ERA_TILE_IDS` は数える物差しなので、⚠ 宣言はあってよい）
   const fn = /export const stubMapPictures = async \(page\) => \{([\s\S]*?)\n\};/.exec(lib);
   if (!ids.length) {
-    bad("public/source/past/gsi-photos.js から年代の写真の名を 1 つも拾えなかった（⚠ この検査は何も見ていない）");
+    bad("public/infra/past/gsi-photos.js から年代の写真の名を 1 つも拾えなかった（⚠ この検査は何も見ていない）");
   } else if (!fn) {
     bad("test/render/lib.mjs の stubMapPictures を読めなかった（⚠ この検査は何も見ていない）");
   } else if (/ERA_TILE_IDS/.test(fn[1])) {

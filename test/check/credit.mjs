@@ -109,7 +109,7 @@ head("出典");
   // ⚠ **画面のコードが問い合わせる J-SHIS が、⚠ SPEC の依存の表と LICENSES.md に載っているか**
   //   （2026-12-19）。⚠ **SPEC は「実行時の相手は国土地理院だけ」と書いたままだった。**
   //   ⚠ **相手の名は、地盤を読む部品から取る**（⚠ ここに写さない）。
-  const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "source/land/ground.js"), "utf8"))?.[1];
+  const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "infra/land/ground.js"), "utf8"))?.[1];
   const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8");
   const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
   const failures = [];

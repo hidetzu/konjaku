@@ -3,7 +3,7 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuSavedPlaces
 
-import * as KonjakuDisplacement from "../displacement.js";
+import * as KonjakuDisplacement from "../point/displacement.js";
 
 // 同じ場所を二重に保存しない距離。
 //   地図の中心は指で少し動くので、厳密に一致することはまず無い。

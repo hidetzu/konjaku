@@ -1,15 +1,15 @@
 {
   "layers": [
-    {"name": "domain の直下", "files": "^public/domain/[^/]+\\.js$", "sample": "public/domain/x.js", "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは source/ へ、読む順と組み立ては application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
-    {"name": "domain/nearby", "files": "^public/domain/nearby/", "sample": "public/domain/nearby/x.js", "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは source/ へ、ほかの領域と合わせるのは application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
-    {"name": "domain/<領域>", "files": "^public/domain/([^/]+)/", "sample": "public/domain/past/x.js", "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは source/ へ、ほかの領域と合わせるのは application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
+    {"name": "domain の直下", "files": "^public/domain/[^/]+\\.js$", "sample": "public/domain/x.js", "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは infra/ へ、読む順と組み立ては application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
+    {"name": "domain/nearby", "files": "^public/domain/nearby/", "sample": "public/domain/nearby/x.js", "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは infra/ へ、ほかの領域と合わせるのは application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
+    {"name": "domain/<領域>", "files": "^public/domain/([^/]+)/", "sample": "public/domain/past/x.js", "never": ["通信", "画面", "端末の控え", "時計", "待つこと", "日本語"], "move": "読むのは infra/ へ、ほかの領域と合わせるのは application/ へ、文は text/ へ。計算には、読んだ値と時刻を渡す"},
     {"name": "application", "files": "^public/application/", "sample": "public/application/x.js", "never": ["通信", "画面", "端末の控え", "時計", "日本語の文"], "move": "資料を読む口といまの時刻は、引数で受け取る。描くのは pages/ か map/ へ、文は text/ へ"},
-    {"name": "source", "files": "^public/source/", "sample": "public/source/x.js", "never": ["画面を探す・書き替える", "日本語の文"], "move": "文は text/ へ（source は理由の名だけを返す）。描くのは pages/ か map/ へ"},
+    {"name": "infra", "files": "^public/infra/", "sample": "public/infra/x.js", "never": ["画面を探す・書き替える", "日本語の文"], "move": "文は text/ へ（infra は理由の名だけを返す）。描くのは pages/ か map/ へ"},
     {"name": "text", "files": "^public/text/", "sample": "public/text/x.js", "never": ["通信", "画面", "端末の控え"], "move": "境や計算は domain/ へ。読んだ値は、引数で受け取る"},
     {"name": "components", "files": "^public/components/", "sample": "public/components/x/x.js", "never": ["通信", "端末の控え", "ページ全体"], "move": "要る物は、部品を作る側（pages/ か map/）から渡す"},
-    {"name": "画面の入口", "files": "^public/pages/[^/]+-entry\\.js$", "sample": "public/pages/x-entry.js", "never": [], "move": "判断は application/ を通す"},
-    {"name": "pages", "files": "^public/pages/", "sample": "public/pages/x.js", "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。source は、画面の入口（pages/*-entry.js）が渡す"},
-    {"name": "map", "files": "^public/map/", "sample": "public/map/x.js", "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。source は、画面の入口（pages/*-entry.js）が渡す"},
+    {"name": "画面の入口", "files": "^public/entries/", "sample": "public/entries/x-entry.js", "never": [], "move": "判断は application/ を通す"},
+    {"name": "pages", "files": "^public/pages/", "sample": "public/pages/x.js", "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。infra は、画面の入口（entries/）が渡す"},
+    {"name": "map", "files": "^public/map/", "sample": "public/map/x.js", "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。infra は、画面の入口（entries/）が渡す"},
     {"name": "vendor", "files": "^public/vendor/", "sample": "public/vendor/x.js", "never": [], "move": "外から来た物は、中を変えない"},
     {"name": "サーバー", "files": "^server/", "sample": "server/x.js", "never": [], "move": "画面と同じ計算は domain/ から借りる"},
     {"name": "scripts", "files": "^scripts/", "sample": "scripts/x.mjs", "never": [], "move": "画面やサーバーと同じ計算は domain/ から借りる"}

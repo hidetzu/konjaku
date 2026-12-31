@@ -3,9 +3,9 @@
 //
 // 環境: ブラウザと Node。import で読む。まだ import していない側には、globalThis.KonjakuAddressCandidates
 
-/** @typedef {{ readonly title: string, readonly point: import("../point.js").Point }} AddressCandidate */
+/** @typedef {{ readonly title: string, readonly point: import("../point/point.js").Point }} AddressCandidate */
 /**
- * 住所を探す口の約束。どこに、どう聞くかは、実装（source/place/）だけが知る。
+ * 住所を探す口の約束。どこに、どう聞くかは、実装（infra/place/）だけが知る。
  * @typedef {object} AddressRepository
  * @property {(query: string) => Promise<import("../answer.js").Answer<AddressCandidate[]>>} searchAddress
  *   empty: 見つからない ／ unreachable の reason: serverError（evidence の status に番号）、badResponse、timeout、noConnection
@@ -73,7 +73,7 @@ const groupByArea = (places) => {
 };
 
 /**
- * @param {{ title: string, type: PlaceType, cityCode: string, point: import("../point.js").Point }[]} places  届いた順
+ * @param {{ title: string, type: PlaceType, cityCode: string, point: import("../point/point.js").Point }[]} places  届いた順
  * @returns {AddressCandidate[]}
  */
 const selectAddressCandidates = (places, query, limit = 8) => {

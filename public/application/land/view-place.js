@@ -13,7 +13,7 @@ import { selectHeadline } from "../../domain/land/select-headline.js";
  * @typedef {import("../../domain/land/land-repository.js").LandformReading} LandformReading
  * @typedef {import("../../domain/land/land-cover.js").LandCover} LandCover
  * @typedef {import("../../domain/land/find-border.js").LandBorder} LandBorder
- * @typedef {import("../../domain/point.js").Point} Point
+ * @typedef {import("../../domain/point/point.js").Point} Point
  *
  * @typedef {object} PlaceAnswer  届いていない物は null
  * @property {Point} point

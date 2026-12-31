@@ -14,15 +14,15 @@
 import * as KonjakuSavedNotice from "../application/saved/saved-notice.js";
 import { copyUrl, shareUrl } from "../application/share-url.js";
 import { createButton } from "../components/button/button.js";
-import * as KonjakuPlaceArg from "../domain/place/url.js";
+import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuShareCode from "../domain/saved/share-code.js";
 import * as KonjakuTap from "../map/tap.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuStar from "./saved-count.js";
 import * as KonjakuSavedPhone from "./saved-phone.js";
-import * as KonjakuTelemetry from "../source/measure/measure-send.js";
-import * as KonjakuSaved from "../source/saved/saved-places.js";
-import * as KonjakuStatic from "../source/static-json.js";
+import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
+import * as KonjakuSaved from "../infra/saved/saved-places.js";
+import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuWhen from "../text/when.js";
@@ -48,7 +48,7 @@ import * as KonjakuWhen from "../text/when.js";
 
   const narrowQuery = KonjakuSavedPhone;
 
-  // 1 件の行き先。狭い幅は地図のその場所、広い幅は深掘り。座標の桁は domain/place/url.js の 1 か所が持つ。
+  // 1 件の行き先。狭い幅は地図のその場所、広い幅は深掘り。座標の桁は、URL を作る部品の 1 か所が持つ。
   //   見方や年代は足さない（URL は配信元へ届く。増やさない）。
   const destination = (r) => (narrowQuery.isNarrow() ? "./" : "./deep") + KonjakuPlaceArg.placeLink(r);
 

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { polygons, isInsidePolygon, relativeArea } = loadScript(["domain/displacement.js", "domain/geo.js"]).KonjakuGeo;
+const { polygons, isInsidePolygon, relativeArea } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]).KonjakuGeo;
 const rect = (west, south, east, north) => [[west, south], [east, south], [east, north], [west, north], [west, south]];
 
 test("点が区分の中に在るかは、穴を除いて、離れた面も見て決める", () => {

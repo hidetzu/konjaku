@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { route } from "../../server/events.js";
 import { loadScript } from "./lib.mjs";
 
-const M = loadScript("source/measure/measure.js", { URL }).KonjakuMeasure;
+const M = loadScript("infra/measure/measure.js", { URL }).KonjakuMeasure;
 
 test("画面が作りうる計測の本文は、どれも 1 行だけ、送ったとおりに書かれる", async () => {
   const suffix = [{}, ...[...M.PAGES].map((page) => ({ page })), ...[...M.BORDERS].map((border) => ({ border }))];

@@ -24,9 +24,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
-import "../public/domain/point.js";
-import "../public/domain/displacement.js";
-import "../public/domain/geo.js";
+import "../public/domain/point/point.js";
+import "../public/domain/point/displacement.js";
+import "../public/domain/point/geo.js";
 import "../public/map/basemap-vector.js";
 import { dateString } from "../public/domain/record-date.js";
 

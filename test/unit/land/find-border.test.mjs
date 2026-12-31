@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const DOMAIN = ["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/bounds.js", "domain/answer.js", "domain/land/find-border.js", "domain/land/select-headline.js", "application/land/answer-point.js"];
+const DOMAIN = ["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/point/bounds.js", "domain/answer.js", "domain/land/find-border.js", "domain/land/select-headline.js", "application/land/answer-point.js"];
 const { KonjakuFindBorder, KonjakuAnswerPoint, KonjakuAnswerType, KonjakuBounds } = loadScript(DOMAIN);
 const { findBorder, BORDER_LIMIT, REQUIRED_VIEW } = KonjakuFindBorder, { createAnswer } = KonjakuAnswerType;
 

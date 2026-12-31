@@ -3,8 +3,8 @@
 // 環境: ブラウザと Node。範囲で読む口だけは、絵を作るのでブラウザ。import で読む。橋は globalThis.KonjakuGsiLandCover
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
-import * as KonjakuBounds from "../../domain/bounds.js";
-import * as KonjakuGeo from "../../domain/geo.js";
+import * as KonjakuBounds from "../../domain/point/bounds.js";
+import * as KonjakuGeo from "../../domain/point/geo.js";
 import * as KonjakuSwale from "../../domain/land/land-cover-classes.js";
 import * as KonjakuLandCover from "../../domain/land/land-cover.js";
 

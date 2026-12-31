@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuGsiPhotos, KonjakuAnswerType } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/answer.js", "domain/past/photo-history.js", "source/past/gsi-photos.js"]);
+const { KonjakuGsiPhotos, KonjakuAnswerType } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/answer.js", "domain/past/photo-history.js", "infra/past/gsi-photos.js"]);
 const POINT = { lon: 139.7967, lat: 35.6553 }, HOST = "https://cyberjapandata.gsi.go.jp/xyz";
 const LAYERS = { 1936: ["ort_riku10", "png"], 1945: ["ort_USA10", "png"], 1961: ["ort_old10", "png"], 1974: ["gazo1", "jpg"], 1979: ["gazo2", "jpg"], 1984: ["gazo3", "jpg"], 1987: ["gazo4", "jpg"] };
 const plain = (value) => JSON.parse(JSON.stringify(value));

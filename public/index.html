@@ -275,13 +275,12 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="stylesheet" href="./pages/top-later.css">
 <!-- 地図の目次を早く読み始めるため、先に置く -->
 <link rel="modulepreload" fetchpriority="low" href="./application/land/answer-point.js">
+<link rel="modulepreload" fetchpriority="low" href="./application/place/place.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/place/select-place.js">
+<link rel="modulepreload" fetchpriority="low" href="./application/place/url.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/position.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/map-hint/map-hint.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/answer.js">
-<link rel="modulepreload" fetchpriority="low" href="./domain/bounds.js">
-<link rel="modulepreload" fetchpriority="low" href="./domain/displacement.js">
-<link rel="modulepreload" fetchpriority="low" href="./domain/geo.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/find-border.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/land-cover-classes.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/land-cover.js">
@@ -291,10 +290,23 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/select-headline.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/past/photo-history.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/place/address-candidates.js">
-<link rel="modulepreload" fetchpriority="low" href="./domain/place/place.js">
-<link rel="modulepreload" fetchpriority="low" href="./domain/place/url.js">
-<link rel="modulepreload" fetchpriority="low" href="./domain/point.js">
+<link rel="modulepreload" fetchpriority="low" href="./domain/point/bounds.js">
+<link rel="modulepreload" fetchpriority="low" href="./domain/point/displacement.js">
+<link rel="modulepreload" fetchpriority="low" href="./domain/point/geo.js">
+<link rel="modulepreload" fetchpriority="low" href="./domain/point/point.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/saved/saved-places.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/land/ground.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/land/gsi-land-cover.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/land/gsi-landform.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/measure/measure-send.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/measure/measure.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/past/gsi-photos.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/place/gsi-address-search.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/place/place-memory.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/saved/saved-places.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/static-json.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/tab-cache.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/verify.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/basemap.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/hint.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/mode-bar.js">
@@ -305,18 +317,6 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./pages/menu.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/saved-count.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/top.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/land/ground.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/land/gsi-land-cover.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/land/gsi-landform.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/measure/measure-send.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/measure/measure.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/past/gsi-photos.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/place/gsi-address-search.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/place/place-memory.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/saved/saved-places.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/static-json.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/tab-cache.js">
-<link rel="modulepreload" fetchpriority="low" href="./source/verify.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/era-names.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/escape-html.js">
@@ -327,4 +327,4 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./text/words.js">
 <script src="./vendor/vector-tile-reader.js"></script>
 <script src="./map/basemap-vector.js"></script>
-<script type="module" src="./pages/index-entry.js"></script>
+<script type="module" src="./entries/index-entry.js"></script>

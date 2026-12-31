@@ -7,7 +7,7 @@ import { loadScript } from "../lib.mjs";
 
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
-const USED = ["domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-point.js", "text/land-names.js"];
+const USED = ["domain/land/landform.js", "domain/answer.js", "infra/land/gsi-landform.js", "application/land/answer-point.js", "text/land-names.js"];
 const NATURAL = 10904, ARTIFICIAL = 11004, POINT = { lon: 139.7967, lat: 35.6553 };
 const HOST = "https://maps.gsi.go.jp/xyz/experimental_landformclassification";
 const WHOLE = { type: "Polygon", coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] };
@@ -70,7 +70,7 @@ test("36 の区分のどれにも、配っている表の、その区分の成�
 
 // 200 で届いた返事の中身。1 度目がこの中身、2 度目からは地図が届く。面の並びが空なら、地図は在って、区分が無い
 for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ", "メンテナンス中", "読めない"], ["面の並びが空", { features: [] }, "無い"]]) test(`返事の中身: ${name} → ${says}`, async () => {
-  const { KonjakuGsiLandform, KonjakuAnswerPoint, KonjakuLandNames, KonjakuTabCache } = loadScript([...USED, "source/tab-cache.js"], { AbortSignal });
+  const { KonjakuGsiLandform, KonjakuAnswerPoint, KonjakuLandNames, KonjakuTabCache } = loadScript([...USED, "infra/tab-cache.js"], { AbortSignal });
   const isUnread = says === "読めない", kept = new Map(), asked = [], storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, text) => kept.set(key, text) };
   const oddReply = { status: 200, ok: true, json: async () => json };
 

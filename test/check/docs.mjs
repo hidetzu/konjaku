@@ -76,15 +76,15 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   ⚠ **実際に踏んだ**: 画面の部品と、並びの検査が同じ URL を持ち、
 //     ⚠ **42 語の回帰が、⚠ 本番の取得経路を 1 度も通っていなかった。**
 //     ⚠ **検査が確かめていたのは「検査自身が書いた通信」**で、⚠ 出荷するコードではなかった。
-//   ⚠ **口は `public/source/place/gsi-address-search.js` だけが持つ。**
+//   ⚠ **口は `public/infra/place/gsi-address-search.js` だけが持つ。**
 //   ⚠ **ホスト名だけを挙げる所は別**（⚠ 外部リンクの確認・⚠ 出典の一覧）。⚠ **口の形で見る。**
 {
   // ⚠ **探す字を、⚠ そのまま書かない**（⚠ 書くと ⚠ **この検査が自分を拾う**。CLAUDE.md §5）。
   //   ⚠ **実際に踏んだ**（2026-08-22）。
   const NEEDLE = "address-" + "search/Address" + "Search";
-  const OWNER = "public/source/place/gsi-address-search.js";
+  const OWNER = "public/infra/place/gsi-address-search.js";
   const { readdirSync: rdj } = await import("node:fs");
-  const ownFiles = listPublic(/\.(m?js|html)$/, ["source/place/gsi-address-search.js"]);
+  const ownFiles = listPublic(/\.(m?js|html)$/, ["infra/place/gsi-address-search.js"]);
   const cand = [...ownFiles.map((f) => `public/${f}`),
     ...rdj(join(ROOT, "server")).filter((f) => f.endsWith(".js")).map((f) => `server/${f}`),
     ...rdj(join(ROOT, "test")).filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
@@ -118,7 +118,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   「見つかりませんでした」と書いていた）。揃え直したあとも「揃えてあるだけ」で、
 //   片方だけ直す事故が起きうる状態だった（掟: 同じ問いに答える実装を2つ持たない）。
 {
-  const files = ["index.html", "peel.html", "domain/place/address-candidates.js", "source/place/gsi-address-search.js", "peel3d.js", "source/verify.js", "events.js", "share.js", "text/escape-html.js", "sw.js"];
+  const files = ["index.html", "peel.html", "domain/place/address-candidates.js", "infra/place/gsi-address-search.js", "peel3d.js", "infra/verify.js", "events.js", "share.js", "text/escape-html.js", "sw.js"];
   const hits = [];
   for (const f of files) {
     const t = await readFile(join(PUB, f), "utf8").catch(() => "");
@@ -131,7 +131,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   }
   // ⚠ **2026-08-22 に、⚠ 口を `gsi-address-search.js` へ切り出した**（hidetzu/konjaku#181）。
   //   ⚠ **期待する場所が変わっただけ。**⚠ 「1 か所だけ」という主張は変えていない。
-  hits.length === 1 && hits[0].startsWith("source/place/gsi-address-search.js")
+  hits.length === 1 && hits[0].startsWith("infra/place/gsi-address-search.js")
     ? ok(`住所検索を叩くのは gsi-address-search.js の1か所だけ（${hits[0]}）`)
     : bad(`住所検索を叩く箇所が1つでない: ${hits.join("、") || "0 か所"}`
       + `（画面ごとに持つと、片方だけ直す事故が起きる。gsi-address-search.js を使うこと）`);
@@ -180,7 +180,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const fails = [];
   const OWNERS = [["public/text/answer.js", "MEIJI_NONE"], ["public/text/words.js", "GROUND_GLOSS"],
                   ["public/domain/land/land-cover-classes.js", "SWALE"], ["public/text/era-names.js", "ERA_NAMES"],
-                  ["public/application/nearby/find-nearby.js", "createFindNearbyMonuments"], ["public/source/saved/saved-places.js", "merge"]];
+                  ["public/application/nearby/find-nearby.js", "createFindNearbyMonuments"], ["public/infra/saved/saved-places.js", "merge"]];
   for (const [f, sym] of OWNERS) {
     const inside = src[f.slice(7)];
     if (inside == null) fails.push(`${f} を読めない`);

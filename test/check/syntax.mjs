@@ -65,7 +65,7 @@ for (const f of jsFiles) {
 }
 // 読み込み忘れの検知
 for (const f of htmlFiles) {
-  const w = "source/verify.js";
+  const w = "infra/verify.js";
   if (/\bKonjaku\./.test(pageSrc(f)))
     scriptsOf(src[f]).includes(w) ? ok(`${f} → ${w}`) : bad(`${f}: ${w} を読み込んでいない`);
 }

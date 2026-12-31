@@ -68,20 +68,20 @@ const say = (x) => {
 };
 
 head("置き場の、読む向き");
-{ // 置き場 1 つに、読んではいけない相手（bad）1 つ。その決まりで落ちることを見る
+{ // 置き場 1 つに、読んではいけない相手（bad。1 つか、並び）。その決まりで落ちることを見る
   const silent = [], flags = (files) => inspect(Object.fromEntries(Object.entries(files).map(([f, s]) => [f, readCode(s, f)])));
   const callsOf = (place) => place.name.startsWith("public/") ? 2 : 1;   // globalThis の名で受け渡すのは画面だけ
-  for (const place of PLACES) {
+  for (const place of PLACES) for (const wrong of [place.bad].flat()) {
     const file = place.name.replace("*", "x").replace("{領域}", "past").replace(/\/$/, "/x.js");
-    if (placeOf(file) !== place || !placeOf(place.bad)) silent.push(`${place.name} の例の置き場が違う`);
-    const up = posix.relative(posix.dirname(file), place.bad);
+    if (placeOf(file) !== place || !placeOf(wrong)) silent.push(`${place.name} の例の置き場が違う`);
+    const up = posix.relative(posix.dirname(file), wrong);
     for (const code of [`import "${up.startsWith(".") ? up : `./${up}`}";`, "g.KonjakuX.y;"].slice(0, callsOf(place)))
-      if (!flags({ [file]: code, [place.bad]: "g.KonjakuX = {};" }).broken.includes(`${file} → ${place.bad}`)) silent.push(`${place.name} が ${place.bad} を読む`);
+      if (!flags({ [file]: code, [wrong]: "g.KonjakuX = {};" }).broken.includes(`${file} → ${wrong}`)) silent.push(`${place.name} が ${wrong} を読む`);
   }
-  const loop = flags({ "public/source/a.js": 'import "./b.js";', "public/source/b.js": 'import "./a.js";', "public/new/d.js": "" });
-  if (loop.cycles.join() !== "public/source/a.js と public/source/b.js") silent.push("輪");
+  const loop = flags({ "public/infra/a.js": 'import "./b.js";', "public/infra/b.js": 'import "./a.js";', "public/new/d.js": "" });
+  if (loop.cycles.join() !== "public/infra/a.js と public/infra/b.js") silent.push("輪");
   if (loop.homeless.join() !== "public/new/d.js") silent.push("表に無い置き場");
-  silent.length ? bad(`悪い例を置いても落ちない決まりが在る: ${silent.join("、")}`) : ok(`どの決まりも、悪い例で落ちる（${PLACES.reduce((n, p) => n + callsOf(p), 2)} 例）`);
+  silent.length ? bad(`悪い例を置いても落ちない決まりが在る: ${silent.join("、")}`) : ok(`どの決まりも、悪い例で落ちる（${PLACES.reduce((n, p) => n + callsOf(p) * [p.bad].flat().length, 2)} 例）`);
 }
 const result = inspect(readRepoCode());
 // 例外を除いた、いま反している所

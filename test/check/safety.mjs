@@ -155,7 +155,7 @@ head("1.7 計測の受け口（/api/events を実際に呼ぶ）");
     // ⚠ **① 画面側と受け側の一覧が、⚠ 同じであること。**
     //   ⚠ **ずれると、⚠ 画面が送っているのに 1 件も入らない**（⚠ β で実際に踏んだ形）。
     {
-      const screen = (await readFile(join(ROOT, "public", "source/measure/measure.js"), "utf8"))
+      const screen = (await readFile(join(ROOT, "public", "infra/measure/measure.js"), "utf8"))
         .replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       const setOf = (name) => new Set([...(new RegExp(`const ${name} = new Set\\(\\[([\\s\\S]*?)\\]\\)`)
         .exec(screen)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]));
@@ -318,7 +318,7 @@ head("1.7-2 流入元の畳み方");
   // ⚠ **classic script なので、⚠ 別の器を作って評価する**（保存の検査と同じ形）。
   //   ⚠ **器に渡すのは、⚠ ブラウザにも Node にも在るものだけ。**
   //   ⚠ **計測の部品が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
-  const M = loadScript("source/measure/measure.js", { URL, crypto }).KonjakuMeasure;
+  const M = loadScript("infra/measure/measure.js", { URL, crypto }).KonjakuMeasure;
   if (!M?.referralSource) failures.push("measure.js から 流入元 を取り出せない（⚠ この検査が何も見ていない）");
   else {
     const f = (referrer, from = null) => M.referralSource({ from, referrer });
@@ -716,7 +716,7 @@ head("1.9 計測の集計（訪問の入口）");
       const stripComments = async (...p) => (await readFile(join(ROOT, ...p), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       const failures = [];
       if (EVENTS.has("detail_view")) failures.push("受け側がまだ数える");
-      for (const f of ["pages/top.js", "source/measure/measure.js"])
+      for (const f of ["pages/top.js", "infra/measure/measure.js"])
         if (/detail_view/.test(await stripComments("public", f))) failures.push(`public/${f} がまだ持っている`);
       if (!requestCount?.some((x) => x["出来事"] === "detail_view" && x.n === 1)) failures.push("やめる前の行が、日ごとの本数に出ない");
       const aggregate = await stripComments("scripts", "stats.mjs");

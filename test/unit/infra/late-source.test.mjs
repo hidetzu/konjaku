@@ -4,11 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const FILE = "./source/x.js";
+const FILE = "./infra/x.js";
 // arrivals は、頼むたびに届くか
 const setUp = (...arrivals) => {
   const events = [];
-  const { KonjakuStatic } = loadScript("source/static-json.js", {
+  const { KonjakuStatic } = loadScript("infra/static-json.js", {
     document: { baseURI: "http://localhost/deep" }, URL, AbortSignal,
     fetch: async (file, { cache }) => {
       events.push(`頼む ${file} ${cache}`);
@@ -25,7 +25,7 @@ test("呼ばれるまで読まない。届いたのを確かめてから読み�
   const loadRead = createLateSource(FILE, "createRead", parts);
   assert.deepEqual(events, []);
   assert.equal((await loadRead())(), parts);
-  assert.deepEqual(events, [`頼む ${FILE} default`, "読む http://localhost/source/x.js"]);
+  assert.deepEqual(events, [`頼む ${FILE} default`, "読む http://localhost/infra/x.js"]);
 });
 
 test("届かなければ、import せずに投げる。もう 1 度呼べば、控えを使わずに頼み直す", async () => {
@@ -33,5 +33,5 @@ test("届かなければ、import せずに投げる。もう 1 度呼べば、�
   await assert.rejects(loadRead());
   assert.deepEqual(events, [`頼む ${FILE} default`]);   // import は、1 度届かないと覚えて、頼み直さない
   await loadRead();
-  assert.deepEqual(events.slice(1), [`頼む ${FILE} reload`, "読む http://localhost/source/x.js"]);
+  assert.deepEqual(events.slice(1), [`頼む ${FILE} reload`, "読む http://localhost/infra/x.js"]);
 });

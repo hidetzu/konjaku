@@ -38,7 +38,7 @@ const createContainer = (reply, requested = []) => {
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
-  const { Konjaku, KonjakuAnswerPoint } = loadScript(["source/verify.js", "application/land/answer-point.js"], { KonjakuStatic, fetch, AbortSignal, console });
+  const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { KonjakuStatic, fetch, AbortSignal, console });
   return KonjakuAnswerPoint.createAnswerBorder(Konjaku.landforms);
 };
 const neighborBorder = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];

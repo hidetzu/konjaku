@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuNearby, KonjakuDisplacement } = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "domain/nearby/nearby.js"]);
+const { KonjakuNearby, KonjakuDisplacement } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "domain/nearby/nearby.js"]);
 const { WALK_BOUNDS, isNearAnyWalk, findNearbyWalk } = KonjakuNearby;
 
 const HERE = { lon: 139.8, lat: 35.6 };

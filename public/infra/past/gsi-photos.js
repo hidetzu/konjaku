@@ -3,7 +3,7 @@
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuGsiPhotos
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
-import * as KonjakuGeo from "../../domain/geo.js";
+import * as KonjakuGeo from "../../domain/point/geo.js";
 import * as KonjakuPhotoHistory from "../../domain/past/photo-history.js";
 
 const { createAnswer } = KonjakuAnswerType, { isBlank } = KonjakuPhotoHistory, { position: positionOf } = KonjakuGeo;

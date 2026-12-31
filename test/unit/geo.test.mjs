@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { position, longitude, latitude, tileWidthM, tilesWithin } = loadScript(["domain/displacement.js", "domain/geo.js"]).KonjakuGeo, { distanceBetween } = loadScript("domain/displacement.js").KonjakuDisplacement;
+const { position, longitude, latitude, tileWidthM, tilesWithin } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]).KonjakuGeo, { distanceBetween } = loadScript("domain/point/displacement.js").KonjakuDisplacement;
 const isNear = (a, b, difference, reasonText) => assert.ok(Math.abs(a - b) <= difference, `${reasonText ?? ""} ${a} と ${b}`);
 
 test("門前仲町は、いつも同じタイルに入る", () => {
@@ -37,7 +37,7 @@ test("段が 1 つ上がると、位置は 2 倍、タイル 1 枚の幅は半�
   isNear(tileWidthM(35.6717, 14), tileWidthM(35.6717, 13) / 2, 1e-9);
 });
 
-test("距離（domain/displacement.js）も、タイルと同じ大きさの地球で測る（赤道の 1 度は、タイルの幅と同じ）", () => {
+test("距離（domain/point/displacement.js）も、タイルと同じ大きさの地球で測る（赤道の 1 度は、タイルの幅と同じ）", () => {
   isNear(distanceBetween({ lon: 0, lat: 0 }, { lon: 1, lat: 0 }), tileWidthM(0, 0) / 360, 1e-6);
 });
 

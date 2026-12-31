@@ -14,7 +14,7 @@ head("画面の字の置き場");
 
 const collectedFiles = {
   "map/photo.js": [],
-  "source/land/ground.js": [],
+  "infra/land/ground.js": [],
   "map/basemap.js": ["読めない"],                         // console へ渡す理由
   "map/basemap-vector.js": [
     "高速自動車国道等",                                // 資料の道の種類
@@ -88,7 +88,7 @@ export const remainingTexts = (js, name = "") => {
 //   いま在る分は、ファイルごとの数。減らすだけで、増やさない。
 //   見えない所: 言い回しの途中で 2 つの文字列に分けた字と、HTML に直に書いた字。
 const claims = /読み込めませんでした|ありません/g;
-const knownClaims = { "pages/deep.js": 2, "pages/saved-page.js": 1, "source/verify.js": 1 };
+const knownClaims = { "pages/deep.js": 2, "pages/saved-page.js": 1, "infra/verify.js": 1 };
 const countClaims = (js, name = "") => remainingTexts(js, name).join("\n").match(claims)?.length ?? 0;
 {
   const failures = [];

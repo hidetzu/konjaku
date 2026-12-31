@@ -4,7 +4,7 @@
 
 // 出典の名前。見出しの上に小さく置き、「なぜそう言える？」の行の見出しと同じ語を使う。
 //   2 つの資料が独立に同じことを言っているのが価値なので、出典を名乗らないと、見出しと 2 行目が同じことの繰り返しに読まれる。
-import * as KonjakuGround from "../source/land/ground.js";
+import * as KonjakuGround from "../infra/land/ground.js";
 import * as KonjakuWords from "./words.js";
 
 const SOURCE = { meiji: "明治期の地図", landform: "いまの地形" };
@@ -325,7 +325,7 @@ const roundDistance = (m) => m >= 995 ? `${(m / 1000).toFixed(1)}km` : `${Math.r
 // 「○以内」の範囲は、測った距離ではなく、こちらで決めた数。ちょうどの km なら「5km」と言い、「5.0km」と言わない。
 const roundRange = (m) => m >= 1000 && m % 1000 === 0 ? `${m / 1000}km` : roundDistance(m);
 const formatDistance = (m) => isTooClose(m) ? rightHere : roundDistance(m);
-// キーは、domain/displacement.js の directionBetween が返す物
+// キーは、directionBetween が返す物
 const bearingNames = { N: "北", NE: "北東", E: "東", SE: "南東", S: "南", SW: "南西", W: "西", NW: "北西" };
 // 「東へ 」。距離の前に置く。知らないキーなら空にして、距離だけを言う
 const toward = (direction) => Object.hasOwn(bearingNames, direction) ? `${bearingNames[direction]}へ ` : "";
