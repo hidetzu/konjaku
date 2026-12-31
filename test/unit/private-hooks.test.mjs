@@ -16,23 +16,31 @@ const HOME = ["", "home", "taro"].join("/");
 const NONE = "0".repeat(40), OUTSIDE = "https://example.test/open/site.git";
 
 const STOPS = {
-  "Slack の鍵": [SLACK, ["xoxe", BODY].join("-"), ["xapp", BODY].join("-")],
+  "Slack の鍵": [SLACK, ["xoxe", BODY].join("-"), ["xapp", BODY].join("-"), ["xoxc", BODY].join("-")],
   "Slack の送り先": [["https://hooks.slack", "com/services/T0/B0"].join("."), ["https://hooks.slack", "com/workflows/T0"].join(".")],
   "GitHub の鍵": [["ghp", BODY].join("_"), ["ghs", BODY].join("_"), ["github", "pat", BODY].join("_")],
   "AWS の鍵": [["AK", "IA"].join("") + "B2C3".repeat(4), ["aws_secret", "access_key = "].join("_") + BODY],
   "Google の鍵": [["AI", "za"].join("") + BODY, ["GOCSPX", BODY].join("-")],
   "AI の鍵": [["sk", "ant", BODY].join("-"), ["sk", "proj", BODY].join("-"), ["sk", BODY].join("-")],
+  "npm の鍵": [["npm", BODY].join("_"), `//registry.example.test/:_auth=${["npm", BODY].join("_")}`],
+  "GitLab の鍵": ["glpat", "gloas", "gldt", "glrt", "glrtr", "glcbt", "gljsrt", "glptt", "glft", "glimt", "glagent", "glwt", "glsoat", "glffct", "glhcat"].map((head) => [head, BODY].join("-")),
+  "Stripe の鍵": ["sk_live", "sk_test", "rk_live", "rk_test", "sk_org_live", "whsec"].map((head) => [head, BODY].join("_")),
   "秘密鍵": ["", "RSA ", "OPENSSH ", "ENCRYPTED "].map((kind) => `-----BEGIN ${kind}${["PRIVATE", "KEY"].join(" ")}-----`),
-  "名前から見て秘密の値": [["CLOUDFLARE_API", `TOKEN=${BODY}`].join("_"), ["DB", `PASSWORD: "${BODY}"`].join("_"), `"${["MAP_API", "KEY"].join("_")}": "${BODY}"`],
+  "名前から見て秘密の値": [["CLOUDFLARE_API", `TOKEN=${BODY}`].join("_"), ["DB", `PASSWORD: "${BODY}"`].join("_"), `"${["MAP_API", "KEY"].join("_")}": "${BODY}"`,
+    [`const api`, `token = "${BODY}";`].join("_"), ["api", `Key: '${BODY}'`].join(""), ["pass", `word=${BODY}`].join(""), ["API", `TOKEN=${BODY.slice(0, 24)} (本番)`].join("_"),
+    ["API", `TOKEN=${"abcdef0-".repeat(4)}`].join("_"), ["API", `TOKEN=${"a1b2".repeat(6)}.${BODY}`].join("_")],
   "作業セッションの URL": [`https://${SESSION}`],
-  "手元のパス": [`${HOME}/work/x`, `cc -I${HOME}/x`, `file://${HOME}/x`, ["", "Users", "taro", "x"].join("/"), ["C:", "Users", "taro", "x"].join("\\"), ["~/.claude/projects/", "home", "taro-work"].join("-")],
+  "手元のパス": [`${HOME}/work/x`, `cc -I${HOME}/x`, `file://${HOME}/x`, ["", "Users", "taro", "x"].join("/"), ["C:", "Users", "taro", "x"].join("\\"), ["~/.claude/projects/", "home", "taro-work"].join("-"),
+    ...["太郎", "山田 太郎".replace(" ", "."), "ﾀﾛｳ", "佐々木", "ガク".normalize("NFD"), "名取"].flatMap((name) => [["", "home", name, "x"].join("/"), ["C:", "Users", name, "x"].join("\\")]), ["~/.claude/projects/", "home", "", "", "", "work"].join("-")],
 };
 for (const [kind, lines] of Object.entries(STOPS)) test(`止める: ${kind}`, () => {
   for (const line of lines) for (const text of [line, `前の字 ${line} 後の字`]) assert.deepEqual(findPrivateKinds(text), [kind], text.slice(0, 12));
 });
 test("通す: 鍵や手元のパスに似た、ふつうの字", () => {
-  for (const line of ["const token = process.env.SLACK_TOKEN", "API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}", "SLACK_TOKEN=", "GITHUB_TOKEN=xxxx", "hooks.slack.com は送り先",
-    "xoxb- で始まる", "claude.ai/code/session_…", "/home/<名前>/…", "/home/runner/work/konjaku", "https://example.test/home/taro/page", "./public/home/taro/x.js", "task-list-of-the-very-long-name-of-something-in-page",
+  for (const line of ["const token = process.env.SLACK_TOKEN", "API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}", "SLACK_TOKEN=", "GITHUB_TOKEN=xxxx", "CSRF_TOKEN = readTokenFromSessionStorage()", "const RESET_PASSWORD = createTemporaryPassword2ForUser(user);", "const token = readBase64TokenFromSessionStorage(key)",
+    "API_TOKEN=ここに-cloudflare-の鍵", `SLACK_TOKEN="your-slack-token-goes-here-please"`, "password: showPasswordFieldInTheDialog", "const tokenCount = 123456789012345678901234", "token: 123456789012345678901234567",
+    "npm_config_registry=https://example.test", "npm_package_devDependencies_playwright", "glpat- で始まる", "sk_test_… と sk_live_…", "disk_test_" + BODY, ["pk", "live", BODY].join("_"), "whsec_", "hooks.slack.com は送り先",
+    "xoxb- で始まる", "claude.ai/code/session_…", "/home/<名前>/…", "/home/名前/x", "/home/ユーザー名/x", "/Users/ユーザー/x", "C:\\Users\\利用者名\\x", "/home/…/x", "https://example.test/home/太郎/page", "/home/runner/work/konjaku", "https://example.test/home/taro/page", "./public/home/taro/x.js", "task-list-of-the-very-long-name-of-something-in-page",
     "-----BEGIN PUBLIC KEY-----", "sha512-" + BODY, ""]) assert.deepEqual(findPrivateKinds(line), [], line);
 });
 test("ふつうでない置き場のホームも、そのフォルダの名も見つける。似た名の別の人は当てない", () => {
