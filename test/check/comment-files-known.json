@@ -53,7 +53,6 @@
   "test/render/saved/share.mjs": 3,
   "test/render/walk.mjs": 2,
   "test/search-check.mjs": 3,
-  "test/search-live-check.mjs": 1,
   "test/unit/around-unread.test.mjs": 3,
   "test/unit/button.test.mjs": 1,
   "test/unit/land/gsi-landform.test.mjs": 1,
