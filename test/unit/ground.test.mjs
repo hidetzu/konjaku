@@ -52,6 +52,24 @@ test("4 段そろわない揺れは、「取れなかった」", async () => {
   assert.deepEqual(await inspect(reply(soilValues), reply(lacking)), ["ok", "unreachable"]);
 });
 
+// Number に渡すと 0 か 1 になる、数でない物
+const NOT_NUMBERS = [null, "", " ", "\u3000", "\n", [], ["0.9"], false, true, {}];
+test("見込みが 1 つでも空か、数でなければ、0 にせず「取れなかった」。数の 0 と、数の字の 0 は通す", async () => {
+  for (const key of Object.keys(shakingValues)) for (const v of NOT_NUMBERS)
+    assert.deepEqual(await inspect(reply(soilValues), reply({ ...shakingValues, [key]: v })), ["ok", "unreachable"], `${key}: ${JSON.stringify(v)}`);
+  for (const v of [0, "0", "0.0", 0.05]) assert.deepEqual(await inspect(reply(soilValues), reply({ ...shakingValues, T30_I60_PS: v })), ["ok", "ok"], JSON.stringify(v));
+});
+
+test("増幅率が空か、数でなければ、0 にせず名だけを返す。名も空なら「取れなかった」", async () => {
+  const readSoil = (properties) => createGround({ readOutside: readOutsideWith(async () => new Response(JSON.stringify(reply(properties)))) }).findSoilAt({ lon: 139.8, lat: 35.65 });
+  for (const ARV of NOT_NUMBERS) {
+    const named = await readSoil({ JNAME: "埋立地", ARV });
+    assert.deepEqual([named.state, named.value?.microLandform, named.value?.amplification], ["ok", "埋立地", null], JSON.stringify(ARV));
+    for (const JNAME of [null, ""]) assert.equal((await readSoil({ JNAME, ARV })).state, "unreachable", JSON.stringify([JNAME, ARV]));
+  }
+  for (const ARV of [2.1, "2.1"]) assert.equal((await readSoil({ JNAME: "埋立地", ARV })).value.amplification, 2.1);
+});
+
 test("読む 4 段と資料の版に、画面に出す字がそろっている", () => {
   assert.deepEqual([...level].map((x) => GROUND.intensity(x.intensity)), ["震度5弱以上", "震度5強以上", "震度6弱以上", "震度6強以上"]);
   assert.ok(GROUND.credit.includes(`表層地盤 ${surfaceGround.match(/sstrct\/(\w+)/)[1]}`) && GROUND.credit.includes(`${shaking.match(/pshm\/Y(\d+)/)[1]} 年版`), GROUND.credit);

@@ -27,8 +27,9 @@ const shaking = `${BASE}/pshm/Y2024/AVR/TTL_MTTL/meshinfo.geojson`;
 //   field は J-SHIS の項目名で、ここから外へ出さない。画面に出す字は GROUND.intensity が、強さの名から決める。
 const levels = [["T30_I45_PS", "lower5"], ["T30_I50_PS", "upper5"], ["T30_I55_PS", "lower6"], ["T30_I60_PS", "upper6"]].map(([field, intensity]) => ({ field, intensity }));
 
+// 数か、数の字だけを通す。空の字や null を Number に渡すと 0 になり、「値が無い」が「ごくわずか」に化ける
 const toNumber = (v) => {
-  const n = Number(v);
+  const n = typeof v === "number" || (typeof v === "string" && v.trim()) ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 };
 
@@ -41,7 +42,7 @@ const propertiesOf = (reply) => {
 };
 
 const toSoil = (reply) => {
-  const { JNAME, ARV } = propertiesOf(reply), soil = { microLandform: JNAME ?? null, amplification: toNumber(ARV) };
+  const { JNAME, ARV } = propertiesOf(reply), soil = { microLandform: JNAME || null, amplification: toNumber(ARV) };
   // 名も値も無ければ、出すものが無い。黙らずに、取れなかったと言う
   return soil.microLandform === null && soil.amplification === null ? null : soil;
 };
