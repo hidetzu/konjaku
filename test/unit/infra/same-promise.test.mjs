@@ -240,6 +240,10 @@ test("作り物の届き方: 止めて放す・途中から読めない・1 回�
     { const { photos, replies } = await open(); replies.failOnce("photos", "serverError");
       const both = await Promise.all([photos.findAt(POINT, ERA), photos.findAt(POINT, ERA)]);
       assert.deepEqual([...both, await photos.findAt(POINT, ERA)].map(({ errorCode }) => errorCode), ["serverError", "serverError", null], "重なった同じ頼みは、本物と同じく 1 回にまとまる"); }
+    { const { photos, landforms, replies } = await open(), count = (...names) => names.map(replies.countAsked);
+      assert.deepEqual(count("photos", "landform"), [0, 0]);
+      await Promise.all([photos.findAt(POINT, ERA), photos.findAt(POINT, ERA), photos.findAt(POINT, "1974")]); await photos.findAt(POINT, ERA); await landforms.findAt(POINT, "detailed"); await landforms.readAround(POINT);
+      assert.deepEqual(count("photos", "landform", "landform.findAt", "landform.readWithin", "monuments"), [3, 2, 1, 0, 0]); assert.throws(() => replies.countAsked("photo"), /知らない口/); }
     { const { landforms, replies } = await open(), table = replies.breakTable("timeout"); assert.equal((await landforms.findAt(POINT, "detailed")).errorCode, "timeout"); table.restore(); assert.equal((await landforms.findAt(POINT, "detailed")).state, "ok"); }
     { const { replies } = await open();
       for (const [write, why] of [[() => replies.hold("photo"), "知らない口 photo"], [() => replies.hold("photos", { after: 1 }), "知らない口"], [() => replies.failOnce("photos", "timout"), "timout"], [() => replies.breakAfter("landCover.findAt", 1, "timeout"), "知らない口"],

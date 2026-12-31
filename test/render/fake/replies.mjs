@@ -61,9 +61,13 @@ const lookPending = async (held) => {
 /** 画面を開く前に作る。画面を開き直しても、書いた届き方は残る。land は createLand に渡す形。土地は、検査があとから開くタブにも渡る。届き方と待つ口は、page だけ。 */
 export const createReplies = async (page, land) => {
   await page.context().addInitScript((given) => { globalThis.fakeLand = given; }, createLand(land));
-  const gates = new Map(), plans = new Map(), failed = new Set(), flying = new Set(), isAbout = (name) => ([key]) => name === key || name.startsWith(`${key}.`);
+  const gates = new Map(), plans = new Map(), failed = new Set(), flying = new Set(), asked = [], isAbout = (name) => ([key]) => name === key || name.startsWith(`${key}.`);
   const gateOf = (name) => [...gates].find(isAbout(name))?.[1];
+  const countHeld = () => [...gates.values()].reduce((sum, { waiting }) => sum + waiting, 0);
+  // 時計を自分で進める検査（passTime）が見る。まだ返していない数。検査が止めている分は除く。画面が移っている間は、まだと見る
+  page.countFlyingReplies = () => page.evaluate(() => window.fakeReplies?.flying ?? 0).then((count) => count - countHeld(), () => 1);
   await page.exposeFunction("askDelivery", (name, given) => {
+    asked.push(name);
     const gate = gateOf(name), plan = Object.assign({}, ...[...plans].filter(isAbout(name)).map(([, one]) => one)), { onceError, ...rest } = plan, request = `${name} ${given}`;
     const isFirst = !!onceError && !failed.has(request);
     if (isFirst) failed.add(request);
@@ -107,19 +111,20 @@ export const createReplies = async (page, land) => {
      *   自動の頼み直しには使わない。それは外から読む共通の口の中の仕事で、作り物のリポジトリは通らない。
      */
     failOnce: (name, error) => { checkName(name); checkError(name, error); plan(name, { onceError: error }); },
+    /** ここまでに頼まれた回数。画面を開き直しても続けて数える。返る前に重なった同じ頼みは、本物と同じく 1 回。頼まないこと、頼み直したことを見る。 */
+    countAsked: (name) => { checkName(name); return asked.filter((one) => isAbout(one)([name])).length; },
     /** 範囲の絵が、逆の順で届く。 */
     reverse: (name) => { checkName(name, RANGES); plan(name, { isReversed: true }); },
     /**
      * 全部終わるまで待つ。返事（作り物と通信）が返って読み終わり、短い時計と描く番が済み、動きと送りが止まり、そのあと描き直しが 1 回済むまで。
      *   止めたままの返事が在れば、終わらないので、すぐ落とす。止めたまま見るときは isHeldFine を渡す（止めた物のほかが、終わるまで待つ）。
      *   待たない物: 1 秒より長い時計と、繰り返す時計。ほかのタブからの知らせ（storage）と、「戻る」で移る先（popstate）。そこは、出るはずの値を waitUntil で見る。
-     *   時計を自分で進める検査では使えない。短い時計が、自分では鳴らない。
+     *   時計を自分で進める検査では使えない。短い時計が、自分では鳴らない。そこでは passTime が、作り物の返事も待つ。
      */
     waitForEnd: async ({ isHeldFine = false, limit = 5000 } = {}) => {
       must(isHeldFine || !gates.size, `止めたままの返事が在るので、終わらない: ${[...gates.keys()].join("・")}`);
-      const countHeld = () => (isHeldFine ? [...gates.values()].reduce((sum, { waiting }) => sum + waiting, 0) : 0);
       // 見ている間に画面が移ったら、移った先で見直す
-      const look = () => page.evaluate(lookPending, countHeld()).catch((error) => { if (/context was destroyed|navigation/i.test(error.message)) return { moving: ["ほかの画面へ移る途中"] }; throw error; });
+      const look = () => page.evaluate(lookPending, isHeldFine ? countHeld() : 0).catch((error) => { if (/context was destroyed|navigation/i.test(error.message)) return { moving: ["ほかの画面へ移る途中"] }; throw error; });
       let timer, isLate = false, seen = { frames: ["画面が描き直されない"] };
       const late = new Promise((done) => { timer = setTimeout(() => { isLate = true; done(seen); }, limit); });
       try {

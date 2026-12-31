@@ -1,7 +1,7 @@
 // 作り物の道具そのものの検査。画面は、小さなページを 1 枚だけ使う。
 //   終わりを待つ口が、残っている物を待つこと、終わらないときにわけを言うこと。書き忘れが、どのタブの分でも、走者に届くこと。
 import { readFileSync } from "node:fs";
-import { NEXT_BASE, must } from "../lib.mjs";
+import { NEXT_BASE, must, passTime, watchTime } from "../lib.mjs";
 import { createPlace } from "./land.mjs";
 import { createReplies } from "./replies.mjs";
 
@@ -27,9 +27,9 @@ const serve = async (context) => {
   await context.route(new RegExp(`^${NEXT_BASE}/(test/render/fake|public/domain)/`), (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: readFileSync(new URL(`.${new URL(route.request().url()).pathname}`, ROOT), "utf8") }));
   await context.route(`${NEXT_BASE}/slow`, async (route) => { await new Promise((done) => setTimeout(done, 200)); await route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' }); });
 };
-const opened = new WeakMap(), createCase = ({ check, ...rest }) => ({
+const opened = new WeakMap(), createCase = ({ check, isClockHeld = false, ...rest }) => ({
   path: "/fake-page", origin: NEXT_BASE, noShelf: true, ...rest,
-  async setup(page) { await serve(page.context()); opened.set(page, await createReplies(page, { places: createPlace("ここ", "35.6553,139.7967", { photos: "ok" }) })); },
+  async setup(page) { if (isClockHeld) await watchTime(page); await serve(page.context()); opened.set(page, await createReplies(page, { places: createPlace("ここ", "35.6553,139.7967", { photos: "ok" }) })); },
   async check(page) { await page.waitForFunction(() => window.isReady); return check(page, opened.get(page)); },
 });
 
@@ -91,6 +91,25 @@ export const CASES = [
       await replies.waitForEnd({ isHeldFine: true }); must(await text() === "箱", "止めたのに届いた");
       held.release(); await replies.waitForEnd(); must(await text() === "ok", "放したのに、届く前に終わったと見た");
       return "止める・放す";
+    },
+  }),
+  createCase({
+    name: "作り物の道具: 時計を自分で進めるとき、作り物の返事を待ってから進める。止めた返事は待たない",
+    isClockHeld: true,
+    async check(page, replies) {
+      await page.exposeFunction("sleepReal", (ms) => new Promise((done) => setTimeout(done, ms)));
+      await page.evaluate(() => {
+        const ask = window.askDelivery;
+        window.askDelivery = async (...given) => { await window.sleepReal(300); return ask(...given); };
+        window.read(139.7967).then(() => setTimeout(() => { window.isDone = true; }, 300));
+      });
+      await passTime(page, 500);
+      must(await page.evaluate(() => window.isDone), "返事が来る前に、時計だけ進んだ");
+      replies.hold("photos"); await page.evaluate(() => { window.read(139.7967); });
+      await page.waitForFunction(() => window.fakeReplies.flying === 1); await passTime(page, 500);
+      must(await page.countFlyingReplies() === 0, "止めた返事まで、待つ数に入る");
+      must(replies.countAsked("photos") === 2, `頼まれた数が違う: ${replies.countAsked("photos")}`);
+      return "返事のあとの時計まで鳴った";
     },
   }),
   createCase({
