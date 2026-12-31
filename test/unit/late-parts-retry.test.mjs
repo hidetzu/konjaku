@@ -27,7 +27,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((don
 
 // missing を 1 回だけ届けずに「近く」を開く。口を 1 回押す前と後の、見えている状態を返す
 const openNearby = async (missing) => {
-  const asked = [], arrived = new Set(), stopped = [], buttons = [];
+  const asked = [], caches = [], arrived = new Set(), stopped = [], buttons = [];
   const deliver = (file) => {   // 届けば true
     asked.push(file);
     if (file === missing && asked.filter((x) => x === file).length === 1) return false;
@@ -49,8 +49,9 @@ const openNearby = async (missing) => {
       head: { append: (link) => queueMicrotask(() => (deliver(link.href.slice(2)) ? link.onload() : link.onerror())) },
       createElement: (tag) => createStub(tag === "link" ? { remove() {} } : tag === "button" ? { addEventListener: (type, press) => { if (type === "click") buttons.push(press); } } : {}),
     }),
-    fetch: async (url) => {
+    fetch: async (url, options) => {
       const file = url.slice(2);
+      if (file === missing) caches.push(options.cache);
       if (file.endsWith(".js") && !deliver(file)) throw new TypeError("届かない");
       return new Response(readPublic(file));
     },
@@ -61,7 +62,7 @@ const openNearby = async (missing) => {
   await settle();
   const before = nearby.state().state, first = asked.length;
   if (before === "unreachable") { buttons.at(-1)(); await settle(); }
-  return { nearby, page, before, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first), stopped, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
+  return { nearby, page, before, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first), stopped, caches, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
 };
 
 let whole = null;
@@ -73,9 +74,10 @@ test("全部届けば、押さなくても出る", () => {
 });
 
 for (const part of whole.parts) test(`${part} が 1 回だけ届かないとき、「調べ直す」1 回で直る`, async () => {
-  const { before, after, isOnWalk, again, stopped } = await openNearby(part);
+  const { before, after, isOnWalk, again, stopped, caches } = await openNearby(part);
   assert.equal(before, "unreachable", "届いていないのに、読めないと言わない（この検査が何も見ていない）");
   assert.deepEqual({ after, isOnWalk, again, stopped }, { after: "ok", isOnWalk: true, again: [part], stopped: [] });
+  if (part.endsWith(".js")) assert.deepEqual(caches, ["default", "reload"], "頼み直しで、端末の控えを使っている（控えが壊れていると直らない）");
 });
 
 test("散歩道の番号に重ねると、目印の名とひとことを返す", () => {
