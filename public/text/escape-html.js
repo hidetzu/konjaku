@@ -19,29 +19,27 @@
 // ⚠ これは1か所にしか置かない（掟: 同じ問いに答える実装を2つ持たない）。
 //   scripts/check.mjs が、両ページがこれを読み込んでいることと、
 //   外部由来の受け皿が esc() を通っていることを見ている。
-globalThis.KonjakuEsc = (function () {
-  "use strict";
 
-  // ' も落とす。属性を '…' で囲む書き方が1つでも混ざると、" だけでは破れる
-  const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+// ' も落とす。属性を '…' で囲む書き方が1つでも混ざると、" だけでは破れる
+const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-  // null / undefined は空文字。"null" と描かない
-  const esc = (v) => v == null ? "" : String(v).replace(/[&<>"']/g, (c) => MAP[c]);
+// null / undefined は空文字。"null" と描かない
+const esc = (v) => v == null ? "" : String(v).replace(/[&<>"']/g, (c) => MAP[c]);
 
-  // href に入れてよい URL か。
-  // ⚠ esc() だけでは `href="javascript:..."` は塞げない。属性は壊れていないので、
-  //   引用符を実体参照にしても、押した瞬間に実行される。
-  // ⚠ 判定は字面の先頭一致ではなく、URL として解いた結果の scheme で見る。
-  //   「 javascript:」（前置の空白）・「JavaScript:」・「java\tscript:」は、
-  //   startsWith("http") の裏返しをすり抜ける。
-  // ⚠ http/https 以外は空文字を返す。呼ぶ側は、空ならリンクそのものを出さない
-  //   （掟: 押しても何も起きない導線を置かない）。
-  const escUrl = (v) => {
-    const s = String(v ?? "").trim();
-    let u;
-    try { u = new URL(s, document.baseURI); } catch { return ""; }
-    return (u.protocol === "http:" || u.protocol === "https:") ? esc(u.href) : "";
-  };
+// href に入れてよい URL か。
+// ⚠ esc() だけでは `href="javascript:..."` は塞げない。属性は壊れていないので、
+//   引用符を実体参照にしても、押した瞬間に実行される。
+// ⚠ 判定は字面の先頭一致ではなく、URL として解いた結果の scheme で見る。
+//   「 javascript:」（前置の空白）・「JavaScript:」・「java\tscript:」は、
+//   startsWith("http") の裏返しをすり抜ける。
+// ⚠ http/https 以外は空文字を返す。呼ぶ側は、空ならリンクそのものを出さない
+//   （掟: 押しても何も起きない導線を置かない）。
+const escUrl = (v) => {
+  const s = String(v ?? "").trim();
+  let u;
+  try { u = new URL(s, document.baseURI); } catch { return ""; }
+  return (u.protocol === "http:" || u.protocol === "https:") ? esc(u.href) : "";
+};
 
-  return { esc, escUrl };
-})();
+export { esc, escUrl };
+globalThis.KonjakuEsc = { esc, escUrl };   // まだ import していない側のための橋

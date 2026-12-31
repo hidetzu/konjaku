@@ -44,9 +44,15 @@
       // 借りるのは、自分のサイトのもの（「./」で始まる）だけ。配信元が HTML に足す集計の script まで借りると、
       //   止められていれば読み物が開かず、止められていなければ集計が 2 回動く。
       const isAvailable = (src) => [...document.scripts].some((s) => s.getAttribute("src") === src);
-      added = [...d.querySelectorAll("script[src]")]
-        .map((s) => s.getAttribute("src")).filter((src) => src.startsWith("./") && !isAvailable(src))
-        .map((src) => Object.assign(document.createElement("script"), { async: false, src }));
+      const filesOf = (selector, name) => [...d.querySelectorAll(selector)].map((e) => ({ src: e.getAttribute(name), type: e.type ?? "" })).filter(({ src }) => src.startsWith("./") && !isAvailable(src));
+      const scripts = filesOf("script[src]", "src");
+      // module は、1 度届かないと、ブラウザがそれを覚えて頼み直さない。先読みの行（import でたどる物）も、届くのを確かめてから読む
+      await Promise.all([...scripts.filter(({ type }) => type === "module"), ...filesOf('link[rel="modulepreload"]', "href")].map(async ({ src }) => {
+        const response = await fetch(src, { signal: AbortSignal.timeout(KonjakuStatic.TIMEOUT_MS) });
+        if (!response.ok) throw new Error(`${src} ${response.status}`);
+        await response.arrayBuffer();
+      }));
+      added = scripts.map(({ src, type }) => Object.assign(document.createElement("script"), { type, async: false, src }));   // module も、並びの順に走る
       await Promise.all(added.map((script) => new Promise((ok, ng) => {
         script.onload = ok;
         script.onerror = () => ng(new Error(script.src));

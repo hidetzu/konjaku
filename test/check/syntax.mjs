@@ -28,6 +28,7 @@ import { createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { ROOT, ok, bad, head, src, TOP, pageSrc, htmlFiles, jsFiles } from "./lib.mjs";
+import { asScript } from "../unit/lib.mjs";
 
 // ---------- 1. スクリプトの構文 ----------
 head("1. スクリプトの構文");
@@ -59,7 +60,7 @@ for (const f of ["worker.js", "scripts/serve.mjs"]) {
 // 外出しした .js（verify.js / source/place/search.js）。壊れると HTML 側が丸ごと止まるのに、
 // インラインしか見ていなかったので素通りしていた
 for (const f of jsFiles) {
-  try { new (async () => {}).constructor(src[f]); ok(f); }
+  try { new (async () => {}).constructor(asScript(src[f], f)); ok(f); }
   catch (e) { bad(`${f}: ${e.message}`); }
 }
 // 読み込み忘れの検知。source/place/search.js は index.html の検索が依存している

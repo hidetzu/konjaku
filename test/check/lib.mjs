@@ -218,9 +218,7 @@ export const listPublic = (pattern, except = []) => {
   if (unknown.length) report.bad(`検査から外す名が、public/ の下に無い: ${unknown.join("、")}（移したか、名が替わった）`);
   return found;
 };
-// 画面が <script src> で読む、自分の JS（public/ からの道筋。読む順）。画面から部品をたどる検査は、ここを通す。
-//   「./名前.js」だけを拾うと、フォルダの中の部品を見ないまま緑になる。vendor/ は listPublic と同じく並べない。
-export const scriptsOf = (html) => [...html.matchAll(/<script\b[^>]*\bsrc="\.?\/([^"?#]+)"/g)].map((m) => m[1]).filter((f) => !f.startsWith("vendor/"));
+export { scriptsOf } from "../unit/lib.mjs";
 
 export const src = {};
 for (const f of [...htmlFiles, ...jsFiles]) src[f] = await readFile(join(PUB, f), "utf8");

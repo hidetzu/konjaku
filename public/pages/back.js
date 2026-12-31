@@ -12,34 +12,32 @@
 //   新しいタブで開かれていると、referrer は同じでも戻る先が無い
 //   （ctrl＋クリック・中クリック）。history.length では見分けられない。
 //   戻れたかどうかは、戻ってみないと分からない。戻らなければ行き先へ送る。
-(function (g) {
-  "use strict";
 
-  const isFromSameSite = () => {
-    try { return !!document.referrer && new URL(document.referrer).origin === location.origin; }
-    catch { return false; }
-  };
+const isFromSameSite = () => {
+  try { return !!document.referrer && new URL(document.referrer).origin === location.origin; }
+  catch { return false; }
+};
 
-  // el   戻る道の a 要素
-  // 行き先 同じサイトから来ていないときに開く場所。戻れなかったときの逃げ先でもある
-  // 字   同じサイトから来ていないときに出す言葉。呼ぶ側が決める（画面ごとに違う）
-  const wire = (el, destination, text) => {
-    if (!el) return;
-    el.href = destination;
-    if (!isFromSameSite()) { el.textContent = text; return; }
-    el.textContent = "← ひとつ前へ";
-    el.addEventListener("click", (e) => {
-      e.preventDefault();
-      let didGoBack = false;
-      const watchdog = () => { didGoBack = true; };
-      addEventListener("pagehide", watchdog, { once: true });
-      history.back();
-      setTimeout(() => {
-        removeEventListener("pagehide", watchdog);
-        if (!didGoBack) location.href = destination;
-      }, 400);
-    });
-  };
+// el   戻る道の a 要素
+// 行き先 同じサイトから来ていないときに開く場所。戻れなかったときの逃げ先でもある
+// 字   同じサイトから来ていないときに出す言葉。呼ぶ側が決める（画面ごとに違う）
+const wire = (el, destination, text) => {
+  if (!el) return;
+  el.href = destination;
+  if (!isFromSameSite()) { el.textContent = text; return; }
+  el.textContent = "← ひとつ前へ";
+  el.addEventListener("click", (e) => {
+    e.preventDefault();
+    let didGoBack = false;
+    const watchdog = () => { didGoBack = true; };
+    addEventListener("pagehide", watchdog, { once: true });
+    history.back();
+    setTimeout(() => {
+      removeEventListener("pagehide", watchdog);
+      if (!didGoBack) location.href = destination;
+    }, 400);
+  });
+};
 
-  g.KonjakuBack = { wire, isFromSameSite };
-})(typeof window === "undefined" ? globalThis : window);
+export { wire, isFromSameSite };
+globalThis.KonjakuBack = { wire, isFromSameSite };   // まだ import していない側のための橋

@@ -7,12 +7,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInContext } from "node:vm";
-import { loadScript } from "./lib.mjs";
+import { asScript, loadScript, scriptsOf } from "./lib.mjs";
 
 const readPublic = (file) => readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8");
 const TOMIOKA = { lon: 139.7996, lat: 35.6719 };   // 碑と散歩道が、どちらも近くに在る
 // 近くの部品より先に、地図画面の HTML が読む計算の部品
-const BEFORE = [...readPublic("index.html").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1])
+const BEFORE = scriptsOf(readPublic("index.html"))
   .filter((file) => /^(domain\/(point|displacement|land\/landform)|text\/words|text\/answer|source\/static-json|application\/modes|map\/near-late)\.js$/.test(file));
 
 // どう触っても落ちない物。入れた値は覚える
@@ -32,7 +32,7 @@ const openNearby = async (missing) => {
     asked.push(file);
     if (file === missing && asked.filter((x) => x === file).length === 1) return element.onerror();
     // 途中で止まっても、ブラウザは「届いた」と言う
-    if (file.endsWith(".js")) try { runInContext(readPublic(file), page, { filename: file }); } catch (e) { stopped.push(`${file}: ${e.message}`); }
+    if (file.endsWith(".js")) try { runInContext(asScript(readPublic(file), file), page, { filename: file }); } catch (e) { stopped.push(`${file}: ${e.message}`); }
     element.onload();
   };
   let queue = Promise.resolve();   // 頼んだ順に走る

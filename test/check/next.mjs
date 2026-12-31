@@ -14,6 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { asScript } from "../unit/lib.mjs";
 import { align, screen as bandPages, recipient, mailSubject, body } from "../../scripts/build-band.mjs";
 import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic, scriptsOf, htmlFiles } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
@@ -1048,7 +1049,7 @@ else {
       let dropouts = null;
       for (const f of order) {
         try {
-          new Function("__win", `with (__win) { ${readFileSync(join(NEXT, f), "utf8")}\n }`)(win);
+          new Function("__win", `with (__win) { ${asScript(readFileSync(join(NEXT, f), "utf8"), f)}\n }`)(win);
         } catch (e) {
           dropouts = `${f} が読み込みで落ちた: ${String(e.message).slice(0, 90)}`;
           break;
