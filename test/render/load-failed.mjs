@@ -26,7 +26,7 @@ export const checkNotice = async (page, { hasCss = true } = {}) => {
   await page.click("#loadAgain");
 };
 const answered = async (page) => {
-  await page.waitForFunction(() => { const t = document.getElementById("gloss").textContent.trim(); return t.length > 2 && !t.endsWith("調べています"); }, null, { timeout: 20000 })
+  await page.waitForFunction(() => { const t = document.getElementById("gloss")?.textContent.trim() ?? ""; return t.length > 2 && !t.endsWith("調べています"); }, null, { timeout: 20000 })
     .catch(() => { throw new Error("「読み直す」を押しても、答えが出ない"); });
   must(!(await look(page)).isShown, "画面が動いているのに、知らせが残っている");
   return page.locator("#gloss").textContent();

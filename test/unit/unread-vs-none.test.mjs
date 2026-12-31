@@ -1,0 +1,104 @@
+// 「読めない」を「無い」にしないこと。資料を読む口、見かたの席、「近く」の一覧、土地の高さで見る。
+//   状態の見分けと字の全部の組は、静的検査が見ている。ここは、その前と後ろ（返事を状態にする所と、状態を受けて動く所）。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadScript } from "./lib.mjs";
+
+const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
+
+// 部品が触る分だけの、偽の要素
+const createElement = () => {
+  const element = { children: [], style: {}, dataset: {}, hidden: false, parent: null, textContent: "", press: null,
+    get firstChild() { return this.children[0] ?? null; }, get isConnected() { return !!this.parent; },
+    append(...added) { for (const child of added) { child.parent = this; this.children.push(child); } },
+    replaceChildren(...added) { this.children = []; this.append(...added); },
+    remove() { if (this.parent) this.parent.children = this.parent.children.filter((x) => x !== this); this.parent = null; },
+    addEventListener(type, act) { if (type === "click") this.press = act; }, setAttribute() {}, contains: () => false,
+    getContext: () => ({ clearRect() {}, drawImage() {}, putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }) }) };
+  return element;
+};
+const document = { createElement, documentElement: {}, activeElement: null };
+const allOf = (element) => [element, ...element.children.flatMap(allOf)];
+
+// reply(url) が返事。返さなければ、上限が来るまで待つ。expire() で、上限が来たことにする
+const openSource = (reply) => {
+  const limits = [];
+  const page = loadScript("source/verify.js", { document, createImageBitmap: async () => ({}), ImageData: class {},
+    AbortSignal: { timeout: (ms) => { const stop = new AbortController(); limits.push({ ms, stop }); return stop.signal; } },
+    fetch: (url, { signal }) => new Promise((done, fail) => {
+      signal.addEventListener("abort", () => fail(signal.reason));
+      Promise.resolve().then(() => reply(url)).then((r) => { if (r) done(r); }, fail);
+    }) });
+  return { page, limits, expire: () => { for (const { stop } of limits) stop.abort(Object.assign(new Error("時間切れ"), { name: "TimeoutError" })); } };
+};
+
+test("明治期の地図がいつまでも来なければ、8 秒で「読めない」になる", async () => {
+  const { page, limits, expire } = openSource(() => null);
+  let answer = null;
+  page.Konjaku.swaleImage(1, 1).then((a) => { answer = a.state; });
+  await settle();
+  assert.deepEqual([answer, limits.map((x) => x.ms)], [null, [8000]], "上限を付けずに頼んでいるか、待たずに答えた");
+  expire(); await settle();
+  assert.equal(answer, "unreachable");
+});
+
+test("明治期の地図の 1 枚は、404 だけが「無い」。通信断と 403 と 500 は「読めない」で、覚えないので、あとで届けば読める", async () => {
+  let reply = null, asked = 0;
+  const { page } = openSource(() => { asked++; return reply(); }), read = async (y) => (await page.Konjaku.swaleImage(1, y)).state;
+  const answers = [];
+  for (const next of [() => { throw new TypeError("通信断"); }, () => new Response("", { status: 403 }), () => new Response("", { status: 500 }), () => new Response("絵")]) { reply = next; answers.push(await read(1)); }
+  assert.deepEqual(answers, ["unreachable", "unreachable", "unreachable", "ok"]);
+  reply = () => new Response("", { status: 404 });
+  assert.deepEqual([await read(2), await read(1), asked], ["absent", "ok", 5], "404 を「無い」と言わないか、読めた物を頼み直した");
+});
+
+test("選んでいた「写真」が、無いと分かれば知らせて席を外す。1 枚でも読めなければ、知らせず席も残す", () => {
+  const openBar = (states) => {
+    const buttons = ["map", "land", "meiji", "photo", "near"].map((mode) => Object.assign(createElement(), { dataset: { mode } })), told = [];
+    const page = loadScript("map/mode-bar.js", { document, performance: { now: () => 0 }, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} });
+    const bar = page.KonjakuModeBar.create({ querySelectorAll: () => buttons, addEventListener() {} }, { pressed() {}, wasAbsent: (mode) => told.push(mode) });
+    bar.select("photo"); bar.start();
+    const { photo } = page.KonjakuModes.classify({ photos: { eras: states.map((state, i) => ({ id: `era${i}`, state })) } }), ok = { state: "ok" };
+    bar.report({ map: ok, land: ok, meiji: ok, photo, near: ok });
+    return { told, left: buttons.filter((b) => !b.hidden).map((b) => b.dataset.mode).join() };
+  };
+  assert.deepEqual(openBar(["absent", "absent"]), { told: ["photo"], left: "map,land,meiji,near" });
+  for (const states of [["unreachable", "unreachable"], ["absent", "unreachable"]]) assert.deepEqual(openBar(states), { told: [], left: "map,land,meiji,photo,near" }, states.join());
+});
+
+test("「近く」の一覧は、読めなかったことを全部出し、押せば調べ直しを頼む", () => {
+  const { KonjakuNearbyWords: words, createNearList } = loadScript(["text/nearby-words.js", "components/near-list/near-list.js"], { document });
+  const unread = { state: "unreachable" };
+  for (const [name, shown, wanted] of [
+    ["碑と境目", words.nearby({ state: "unreachable", monument: { ...unread, items: [] }, border: { ...unread, item: null } }), ["災害の碑を、うまく読み込めませんでした", "土地の境目を、うまく読み込めませんでした"]],
+    ["散歩道", words.walk(unread), ["散歩道を、うまく読み込めませんでした"]],
+  ]) {
+    const root = createElement(); let retried = 0;
+    createNearList(root, { onRetry: () => { retried++; } }).update(shown);
+    const parts = allOf(root), buttons = parts.filter((x) => x.press);
+    assert.deepEqual(parts.map((x) => x.textContent).filter(Boolean), [...wanted, "もう一度調べる"], name);
+    buttons[0].press();
+    assert.deepEqual([buttons.length, retried], [1, 1], name);
+  }
+});
+
+test("土地の高さは、映っている 1 枚でも読めなければ、色も説明も出さない。404 が混じるだけなら出す", async () => {
+  const { createNearHeight } = loadScript("components/near-height/near-height.js", { document, console: { warn() {} }, getComputedStyle: () => ({ color: "rgb(1, 2, 3)" }),
+    OffscreenCanvas: class { getContext() { return createElement().getContext(); } }, matchMedia: () => ({ addEventListener() {} }), MutationObserver: class { observe() {} } });
+  const layerHost = createElement(), descriptionHost = createElement(), OK = { state: "ok", image: {} };
+  let replies = null, asked = 0;
+  const height = createNearHeight(layerHost, descriptionHost, { name: "", lowLabel: "", highLabel: "" }, async (z, x) => { asked++; const reply = replies[x]; if (reply instanceof Error) throw reply; return reply; });
+  const show = async (...next) => {
+    replies = next; asked = 0;
+    height.show(null); height.show("kanazawa", { left: 0, top: 0, w: 300, h: 100, z: 14 }); await settle();
+    assert.equal(asked, 2, "2 枚を頼んでいない（この検査が何も見ていない）");
+    return { color: !layerHost.children[0].hidden, description: descriptionHost.children.length > 0 };
+  };
+  const both = { color: true, description: true }, neither = { color: false, description: false };
+  assert.deepEqual(await show(OK, OK), both);
+  for (const failed of [{ state: "unreachable", image: null }, new Error("届かない")]) assert.deepEqual(await show(OK, failed), neither);
+  assert.deepEqual(await show(OK, { state: "absent", image: null }), both);
+  assert.deepEqual(await show(OK, OK), both, "読み直せたのに出ない");
+});

@@ -1526,6 +1526,7 @@ const start = (parts) => {
     const { isToClose } = drag;
     if (finish() || isSecond) return;
     isTakenByMap = true;
+    hits.hidden = true;   // 検索の候補を、押した先の答えにかぶせたままにしない
     if (isToClose) q.blur(); else tap(e);
   });
   map.addEventListener("pointercancel", (e) => { if (e.pointerId === drag?.id) finish(); });
