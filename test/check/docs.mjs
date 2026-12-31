@@ -73,7 +73,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 }
 
 // ⚠ **住所検索の口を、⚠ 2 か所に書かない**（2026-08-22。hidetzu/konjaku#181）。
-//   ⚠ **実際に踏んだ**: 画面の部品と `test/search-check.mjs` が同じ URL を持ち、
+//   ⚠ **実際に踏んだ**: 画面の部品と、並びの検査が同じ URL を持ち、
 //     ⚠ **42 語の回帰が、⚠ 本番の取得経路を 1 度も通っていなかった。**
 //     ⚠ **検査が確かめていたのは「検査自身が書いた通信」**で、⚠ 出荷するコードではなかった。
 //   ⚠ **口は `public/source/place/gsi-address-search.js` だけが持つ。**

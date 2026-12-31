@@ -6,7 +6,7 @@
 //   この並びは API 側の都合で変わりうるし、こちらの並べ替えも壊れうる。
 //   初見が必ず失敗する状態には二度と戻さない、という線をここで引く。
 //
-// 出荷するコードそのもの（public/source/place/gsi-address-search.js と、並べる計算の domain/place/address-candidates.js）を読んで測る。
+// 出荷するコードそのもの（住所検索の口と、並べる計算）を読んで測る。
 // 検査用に写しを作ると、直したつもりで本番が直っていない状態が作れてしまう。
 //
 // 実行: node test/search-check.mjs

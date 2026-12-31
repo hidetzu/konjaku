@@ -57,7 +57,7 @@ for (const f of ["server/worker.js", "scripts/serve.mjs"]) {
   try { execFileSync(process.execPath, ["--check", join(ROOT, f)], { stdio: "pipe" }); ok(f); }
   catch (e) { bad(`${f}: ${String(e.stderr ?? e.message).split("\n").slice(0, 3).join(" ")}`); }
 }
-// 外出しした .js（verify.js / land.js）。壊れると HTML 側が丸ごと止まるのに、
+// 外出しした .js。壊れると HTML 側が丸ごと止まるのに、
 // インラインしか見ていなかったので素通りしていた
 for (const f of jsFiles) {
   try { new (async () => {}).constructor(asScript(src[f], f)); ok(f); }

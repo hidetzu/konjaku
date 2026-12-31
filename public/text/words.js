@@ -75,7 +75,7 @@ const basemapCredits = { vector: "国土地理院最適化ベクトルタイル�
 // 昔の写真に重ねた名を、昔の名と間違えないように。出典の前に出す。
 const photoLabelNote = "名前は、いまのもの";
 
-// 住所検索の候補を出せないときの断り。わけの名は domain/place/address-candidates.js の約束。相手が返した字は、画面に出さない。
+// 住所検索の候補を出せないときの断り。わけの名は、住所を探す口の約束。相手が返した字は、画面に出さない。
 const ADDRESS_UNREAD = {
   serverError: ({ status }) => `サーバが ${status} を返しました`,
   badResponse: () => "応答が一覧の形をしていません",
