@@ -18,9 +18,9 @@ import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 
 // 知らない引数なら、流さずに止まる。黙って無視すると、--help や打ち間違いで全件が流れる
-const unknownArgs = process.argv.slice(2).filter((a) => a !== "--count" && !/^--(suite|only|group|shard)=./.test(a));
+const unknownArgs = process.argv.slice(2).filter((a) => a !== "--count" && a !== "--stop" && !/^--(suite|only|group|shard|names)=./.test(a));
 if (unknownArgs.length) {
-  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --group=core か search ／ --shard=1/2 ／ --count）\x1b[0m`);
+  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --names=名前の一覧のファイル ／ --stop ／ --group=core か search ／ --shard=1/2 ／ --count）\x1b[0m`);
   process.exit(1);
 }
 
@@ -77,7 +77,22 @@ if (SHARD) {
     process.exit(1);
   }
 }
-const RUN = CASES
+// 名を並べたファイル（JSON の並び）で選ぶ口。書いた順に流す。触ったファイルから選んで流す道具が使う。
+//   一覧に在るのに無い名は、流さずに止まる（選んだつもりの検査が、黙って抜けない）。
+// --stop は、1 件落ちたら、そこで止まる。早く知るための口で、CI では使わない。
+const NAMES_FILE = process.argv.find((a) => a.startsWith("--names="))?.slice(8);
+const STOP = process.argv.includes("--stop");
+let listed = CASES;
+if (NAMES_FILE) {
+  const names = JSON.parse(await readFile(NAMES_FILE, "utf8"));
+  const byName = new Map(CASES.map((c) => [c.name, c]));
+  const missing = names.filter((n) => !byName.has(n));
+  if (missing.length || new Set(names).size !== names.length) {
+    console.log(`\x1b[31m--names の一覧に、無い名か、同じ名が在る: ${missing.slice(0, 5).join(" ／ ")}\x1b[0m`); process.exit(1);
+  }
+  listed = names.map((n) => byName.get(n));
+}
+const RUN = listed
   .filter((c) => !ONLY || c.name.includes(ONLY))
   .filter((c) => !GROUP || (GROUP === "search" ? c.dep === "search" : c.dep !== "search"))
   .filter((c, i) => i % shardOf === shardAt);
@@ -135,8 +150,8 @@ const browser = await chromium.launch();
 let failed = 0;
 
 if (SUITE) console.log(`\x1b[33m⚠ --suite=${SUITE}: ${CASES.length} 件だけ回す（全部ではない）\x1b[0m`);
-if (ONLY || GROUP || SHARD) {
-  const how = [ONLY && `--only=${ONLY}`, GROUP && `--group=${GROUP}`,
+if (ONLY || GROUP || SHARD || NAMES_FILE) {
+  const how = [ONLY && `--only=${ONLY}`, NAMES_FILE && "--names", GROUP && `--group=${GROUP}`,
     SHARD && `--shard=${SHARD}`].filter(Boolean).join(" ");
   if (!RUN.length) { console.log(`\x1b[31m${how} に当てはまるケースが無い\x1b[0m`); process.exit(1); }
   console.log(`\x1b[33m⚠ ${how}: ${RUN.length} / ${CASES.length} 件だけ回す（全件ではない）\x1b[0m\n`);
@@ -206,6 +221,7 @@ for (const c of RUN) {
     retried++;
     console.log(`      \x1b[33m⟳ 再試行（${c.dep} が返らなかった可能性）\x1b[0m`);
   }
+  if (STOP && failed) { console.log(`\x1b[33m--stop: 落ちたので止めた（残り ${RUN.length - RUN.indexOf(c) - 1} 件は流していない）\x1b[0m`); break; }
 }
 
 // 1 件を回す。落ちて、かつ**やり直す価値がある**なら true を返す
@@ -330,7 +346,7 @@ if (failed) { console.log(`\x1b[31m${failed} / ${RUN.length} 件が失敗\x1b[0m
 //   ⚠ 静的検査からは実描画のケース数を数えられないので、**自分で名乗る**。
 //   実測（2026-08-19）: 検査を足したのに SPEC が古いまま緑で出た。
 // ⚠ `--only` のときは見ない（回した数と全件が違うのは、そう指示したから）。
-if (!ONLY) {
+if (!ONLY && !NAMES_FILE) {
   const core = CASES.filter((c) => c.dep !== "search").length;
   const search = CASES.filter((c) => c.dep === "search").length;
   // ⚠ **`docs/SPEC.md` に件数を書かない**（2026-08-22。hidetzu/konjaku#184。Owner 判断）。
@@ -395,6 +411,6 @@ console.log(`\n\x1b[1m外部への出方\x1b[0m`);
 }
 
 // ⚠ 回していないケースを「描画できた」と言わない（--only のとき）
-console.log(ONLY
-  ? `\x1b[33m${RUN.length} 件は描画できた（⚠ 全 ${CASES.length} 件のうち --only で選んだぶんだけ）\x1b[0m`
+console.log(ONLY || NAMES_FILE
+  ? `\x1b[33m${RUN.length} 件は描画できた（⚠ 全 ${CASES.length} 件のうち、選んだぶんだけ）\x1b[0m`
   : `\x1b[32m${RUN.length} 件すべて描画できた\x1b[0m`);

@@ -25,7 +25,7 @@ export const listFiles = (folder = join(ROOT, CASE_FOLDER)) => readdirSync(folde
   .map((entry) => join(entry.parentPath, entry.name).slice(folder.length + 1).replaceAll("\\", "/"))
   .sort();
 
-// loaded は [ファイルの道, 読み込んだ中身] の並び。返すのは、流す順の検査と、集められないわけ
+// loaded は [ファイルの道, 読み込んだ中身] の並び。返すのは、流す順の検査と、検査の名 → ファイル、集められないわけ
 export function gatherCases(loaded, { tools = TOOLS, earlierOrder = EARLIER_ORDER } = {}) {
   const problems = [], cases = [], firstFile = new Map();
   const files = loaded.map(([file]) => file);
@@ -47,7 +47,7 @@ export function gatherCases(loaded, { tools = TOOLS, earlierOrder = EARLIER_ORDE
       cases.push(one);
     }
   }
-  return { cases, problems };
+  return { cases, fileOf: firstFile, problems };
 }
 
 export async function readCases() {
