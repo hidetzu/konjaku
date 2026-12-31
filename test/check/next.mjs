@@ -1817,8 +1817,8 @@ else {
     }
 
     // 返事を待つ所は、どこにも上限を付ける。無いと、来ない返事を黙って待ち続ける。数は口の 1 か所だけが持つ。
-    //   計測を送る所は返事を待たない。下地の地図（basemap-vector.js）は、画像へ戻すまでの別の秒を持つ。
-    const waitFiles = listPublic(/\.js$/, ["source/measure/measure-send.js"]);
+    //   計測を送る 2 つのファイル（下で外す物）は、送るだけで返事を待たないので、上限が要らない。下地の地図（basemap-vector.js）は、画像へ戻すまでの別の秒を持つ。
+    const waitFiles = listPublic(/\.js$/, ["source/measure/measure-send.js", "source/usage/usage-sender.js"]);
     for (const f of waitFiles) {
       const src = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       for (const m of src.matchAll(/\b(?:fetch|doFetch)\((?!\.\.\.)/g))

@@ -28,7 +28,8 @@
   "allowedStrings": [
     {"files": "^public/domain/", "kind": "日本語", "around": "\\bthrow new \\w*Error\\(\"([^\"]+)\"\\)", "sample": "throw new TypeError(\"点ではない\");", "why": "例外を投げるときの字。画面には出ない"},
     {"files": "^public/domain/land/landform\\.js$", "kind": "日本語", "around": "\\{ name: \"([^\"]+)\", key: \"\\w+\"", "sample": "const ROWS = [{ name: \"湿地\", key: \"marsh\" }];", "why": "資料の区分名から、資料キーを引く鍵"},
-    {"files": "^public/domain/place/address-candidates\\.js$", "kind": "日本語", "around": "(?:(?:\\[|\\bsplitUnit\\([^\"\\n]*, |\\.endsWith\\()\"(?!駅)|title === `\\$\\{query\\}(?=駅))([市区町村]+|駅)[\"`]", "sample": "new Map([[\"区\", 0]]); splitUnit(text, \"市区町村\"); city.endsWith(\"市\"); title === `${query}駅`;", "why": "国土地理院が返す住所を読み分ける鍵。画面には出ない"}
+    {"files": "^public/domain/place/address-candidates\\.js$", "kind": "日本語", "around": "(?:(?:\\[|\\bsplitUnit\\([^\"\\n]*, |\\.endsWith\\()\"(?!駅)|title === `\\$\\{query\\}(?=駅))([市区町村]+|駅)[\"`]", "sample": "new Map([[\"区\", 0]]); splitUnit(text, \"市区町村\"); city.endsWith(\"市\"); title === `${query}駅`;", "why": "国土地理院が返す住所を読み分ける鍵。画面には出ない"},
+    {"files": "^public/domain/usage/usage-lists\\.js$", "kind": "日本語", "around": "\\b(?:tooFar|outOfView|noLandform|unread): \"([^\"]+)\"", "sample": "const TEXTS = { tooFar: \"遠い\" };", "why": "境目の結果を送って残す字。前の記録と続けて数えるので替えられない。画面には出ない"}
   ],
   "permits": [
     {"file": "public/pages/theme.js", "kinds": ["端末の控え", "通信"], "why": "色みは描く前に当てる。入口から渡すのを待てない"}

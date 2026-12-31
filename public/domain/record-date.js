@@ -19,3 +19,4 @@ export const monthsBefore = (months, now = Date.now()) => {
 };
 // 始めの日も入れて数える。始めが先の日なら 0 以下
 export const dayNumber = (startedAt, now = Date.now()) => (Date.parse(dateString(now)) - Date.parse(startedAt)) / ONE_DAY_MS + 1;
+globalThis.KonjakuRecordDate = { dateString, daysAgo, monthsBefore, dayNumber };   // 検査が、import を外して読むための橋
