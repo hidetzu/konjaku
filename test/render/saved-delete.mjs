@@ -192,6 +192,26 @@ add("押したときに控えが壊れていたら、読めないと言うだけ
   return "断りは画面全体の 1 つだけ。直れば、戻せる";
 });
 
+add("書き終わる前に、消すと戻すを重ねて押しても、効くのは先に押したほうだけ", [placeA, placeB, placeC], async (page) => {
+  // 書く順番を持ったまま、2 つを押す。あいだの Tab は、ほかの行へ移ったことの印（続けて押した 2 回目とは見なされない）
+  const pressBoth = async (...selectors) => {
+    const pressed = await page.evaluate(([key, list]) => navigator.locks.request(key, () => list.map((s) => {
+      const button = document.querySelector(s); button.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })); button.click(); return button.isConnected;
+    })), [SAVED_KEY, selectors]);
+    must(pressed.every(Boolean), "2 つ目を押す前に、並びが変わった（この検査が何も見ていない）");
+    await settle(page); await passGap(page);
+  };
+  const undo = ".list__undo", removeFirst = ".list__remove";   // 残っている行の、いちばん上
+  await removeAt(page, 1);
+  await pressBoth(removeFirst, undo);
+  const now = await expect(page, { rows: ["removed", placeC.name], canUndo: true, count: "1 件", star: "★1" }, "消す、戻すの順");
+  must(JSON.parse(now.stored).length === 1, `控えが 1 件でない: ${now.stored}`);
+  await pressBoth(undo, removeFirst);
+  const ended = await expect(page, { rows: [placeA.name, placeC.name], canUndo: false, count: "2 件", star: "★2" }, "戻す、消すの順");
+  must(JSON.parse(ended.stored).length === 2, `控えが 2 件でない: ${ended.stored}`);
+  return "どちらの順でも、1 つ分";
+});
+
 add("ほかのタブで先に外した・足した・保存し直したとき、食い違わない", [placeA, placeB], async (page) => {
   // 知らせが届く前に押す。もう無いので、戻す口も失敗の字も出さない（同じ文書から書くと、知らせは来ない）
   await page.evaluate(([k, v]) => localStorage.setItem(k, v), [SAVED_KEY, JSON.stringify([placeB])]);

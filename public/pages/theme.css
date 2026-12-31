@@ -79,6 +79,7 @@
   --text-xs:.8125rem; --text-xs2:.75rem;
   --gap-sub:.25rem; --gap-row:.5rem; --gap-block:1rem;
   --pad-sm:.5rem; --pad-md:.75rem;
+  --radius-card:.875rem;   /* カードの角 */
 
   /* 土地の高さ。1 が低く、8 が高い。必ず薄めて地図に重ねる。
      暗い画面では、低い所を暗く、高い所を明るくする。逆にすると、低い所の明るい色が白い字を読みにくくする。 */
