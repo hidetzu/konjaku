@@ -1,10 +1,13 @@
 // 地図画面の、置き場所と見た目の検査。板・帯・出典・名乗りが、どの幅でも切れず、重ならないことを見る。
 import { NEXT_BASE, must, watchTime, passTime, runInSteps } from "../lib.mjs";
-import { pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
+import { isSaveFloating, isSaveInCard, lookSave, orHidden, pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, enlargeText, PC, screenReady, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
 import { changeText } from "../lib-page.mjs";
+import { repliesOf } from "../fake/open.mjs";
+import { onPlaces } from "../fake/places.mjs";
+import { watchDrawn } from "../watch-drawn.mjs";
 
 export const CASES = [];
 // 「ここ」の印を、指の位置で押す
@@ -94,16 +97,21 @@ CASES.push(
 );
 CASES.push(
   // 浮かべる所が残らない低い画面では、答えの右。境のすぐ前とすぐ後を見る（top.js の seatSave。字の大きさの 20.5 個分）
-  ...[[390, 656, 2, true], [390, 655, 2, false], [320, 568, 2, false], [667, 375, 1, true], [667, 328, 1, true], [667, 327, 1, false], [667, 375, 1.5, false]].map(([width, height, scale, isFloating]) => ({
+  ...[[390, 656, 2, true], [390, 655, 2, false], [320, 568, 2, false], [667, 375, 1, true], [667, 328, 1, true], [667, 327, 1, false], [667, 375, 1.5, false]].map(([width, height, scale, isFloating]) => onPlaces({
     name: `低い画面の「保存」は、${isFloating ? "浮いたまま" : "答えの右"}で、5 つの見かたとも見えて押せる（${width}×${height}・字 ${scale * 100}%）`,
     path: "/about", origin: NEXT_BASE, viewport: SP,
     check: () => changeText(scale, { width, height }, async (page) => {
-      await page.goto(`${NEXT_BASE}/?ll=36.5613,136.6563`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page); await page.waitForTimeout(600);
-      const seen = [];
+      const drawn = await watchDrawn(page, lookSave), floating = isSaveFloating(scale === 2 ? { size: 80, right: 24, canRise: true } : {});   // 字 200% では、出典が 114px に届く
+      await page.goto(`${NEXT_BASE}/?ll=36.5613,136.6563`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page);
+      const seen = [], replies = repliesOf(page);
+      await replies.waitForEnd(); await drawn.check("開いたとき", orHidden(isFloating ? floating : isSaveInCard));
+      let last = "map";
       for (const m of ["map", "land", "meiji", "photo", "near"]) {
-        const r = await seeSave(page, m), floats = isFloating || (m === "photo" && width < 480);   // 縦長の「写真」は、中の切り替えに幅が要るので浮いたまま
-        must(r.isFloating === floats, `${m}: 「保存」が${floats ? "浮いていない" : "答えの板に無い"}: ${JSON.stringify(r)}`);
-        must(r.isPressable && r.visible >= 24 && !r.hits.length, `${m}: 「保存」が見えないか、押せないか、重なる: ${JSON.stringify(r)}`);
+        const previous = last, floats = isFloating || (m === "photo" && width < 480);   // 縦長の「写真」は、中の切り替えに幅が要るので浮いたまま
+        const isInPlace = floats ? floating : isSaveInCard;
+        await pressSeat(page, m, m); await replies.waitForEnd();
+        const r = await drawn.wait(`${m}: 「保存」が${floats ? "浮いていない" : "答えの板に無い"}か、見えないか、押せないか、重なる`, (r) => isInPlace(r) && r.mode === m, { isAllowed: (r) => isInPlace(r) && [previous, m].includes(r.mode) });   // 途中で選ばれていてよいのは、前の見かたか、押した見かただけ
+        last = m;
         seen.push(`${m} ${r.visible}px`);
       }
       return seen.join("・");
@@ -493,46 +501,67 @@ CASES.push({
 });
 
 // 低くて、字も大きい横の画面。ブラウザの字の設定では @media の rem も変わるので、html の字だけを替える上の検査では見えない。
-for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1], [740, 360, 24, 1], [1280, 360, 24, 1], [1280, 360, 20, 1], [844, 390, 16, 2]]) CASES.push({
+for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1], [740, 360, 24, 1], [1280, 360, 24, 1], [1280, 360, 20, 1], [844, 390, 16, 2]]) CASES.push(onPlaces({
   name: `背の低い横の画面で字を大きくしても、初めから答えが見え、保存して外した直後も答えとボタンが切れない（${width}×${height}・${scale > 1 ? "字 200%" : `ブラウザの字 ${font}px`}）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width, height },
-  async check(page) {
-    if (scale > 1) await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
-    else {
+  async check(page, _requests, replies) {
+    // 3 つのボタンと知らせの口は、44px 以上で、切れず、上も下も押せる。答えの 1 行めは、送らなくても見える。「保存」は、柱の下の端の左（端からの空きは、字の大きさで決まる）
+    const rem = font * scale, isRight = (r) => r.isReady && !r.bad.length && r.didWide <= 0 && r.scrolled === 0 && r.shown >= r.line * .9 && r.saveLeft === rem * .75 && r.saveFoot === rem / 4;
+    const lookRow = () => {
+      const box = (e) => e.getBoundingClientRect(), stack = document.querySelector(".stack"), row = document.querySelector(".act__row"), gloss = document.getElementById("gloss"), did = document.getElementById("did");
+      const [save, ...others] = ["save", "deepLink", "share"].map((id) => document.getElementById(id));
+      const range = document.createRange(); range.selectNodeContents(gloss);
+      const line = range.getClientRects()[0], bad = [];
+      if (save.hidden || !line) return { isReady: false };
+      for (const b of [save, ...others, ...did.querySelectorAll("button")]) {
+        const q = box(b), hit = (x, y) => b.contains(document.elementFromPoint(x, y)), mid = q.left + q.width / 2;
+        if (q.height < 44 || q.width < 44 || q.bottom > innerHeight || b.scrollWidth > b.clientWidth + 1 || !hit(mid, q.top + 3) || !hit(mid, q.bottom - 3)) bad.push([b.textContent.trim(), q.top, q.bottom]);
+      }
+      return { isReady: true, bad, scrolled: stack.scrollTop, line: line.height, shown: Math.min(line.bottom, box(row).top) - Math.max(line.top, box(stack).top), did: did.textContent, didWide: did.scrollWidth - did.clientWidth,
+        saveLeft: box(save).left, saveFoot: innerHeight - box(save).bottom,
+        mode: document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode };
+    };
+    let drawn;
+    if (scale > 1) {
+      await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
+      drawn = await watchDrawn(page, lookRow);
+    } else {
       await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: font, fixed: Math.round(font * 0.8125) } });
+      await waitAnswer(page); await replies.waitForEnd();   // 途中で読み込み直すと、前のページの頼みの終わりが分からない
+      drawn = await watchDrawn(page, lookRow); await drawn.check("字を替える前", () => true);
       await page.reload();
     }
     must(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)) === font * scale, "字が大きくなっていない");
     await waitAnswer(page); await waitEras(page);
     await waitFor(page, () => !document.getElementById("save").hidden && !document.getElementById("share").hidden, "3 つのボタン");
     const seen = [];
-    const look = async (label) => {
-      const r = await page.evaluate(() => {
-        const box = (e) => e.getBoundingClientRect(), stack = document.querySelector(".stack"), row = document.querySelector(".act__row"), gloss = document.getElementById("gloss"), did = document.getElementById("did");
-        const range = document.createRange(); range.selectNodeContents(gloss);
-        const line = range.getClientRects()[0], bad = [];
-        for (const b of [...["save", "deepLink", "share"].map((id) => document.getElementById(id)), ...did.querySelectorAll("button")]) {
-          const q = box(b), hit = (x, y) => b.contains(document.elementFromPoint(x, y)), mid = q.left + q.width / 2;
-          if (q.height < 44 || q.width < 44 || q.bottom > innerHeight || b.scrollWidth > b.clientWidth + 1 || !hit(mid, q.top + 3) || !hit(mid, q.bottom - 3)) bad.push([b.textContent.trim(), q.top, q.bottom]);
-        }
-        return { bad, scrolled: stack.scrollTop, line: line.height, shown: Math.min(line.bottom, box(row).top) - Math.max(line.top, box(stack).top), did: did.textContent, didWide: did.scrollWidth - did.clientWidth };
-      });
-      must(!r.bad.length && r.didWide <= 0, `${label}: 押せないか、切れる: ${JSON.stringify(r)}`);
-      must(r.scrolled === 0 && r.shown >= r.line * 0.9, `${label}: 送らないと、答えの 1 行めが見えない: ${JSON.stringify(r)}`);
+    const look = async (label, isExpected = isRight, given) => {
+      await replies.waitForEnd();
+      const r = await drawn.wait(`${label}: 押せないか、切れるか、答えの 1 行めが見えないか、「保存」が動いた`, isExpected, given);
       seen.push(`${label} ${Math.round(r.shown)}/${Math.round(r.line)}`);
       return r;
     };
-    for (const [mode, name] of [["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"], ["map", "地図"]]) { await pressSeat(page, mode, name); await page.waitForTimeout(300); await look(name); }
+    // 途中で許すのは、まだ「保存」が出ていないことと、押す前の見かたと知らせだけ
+    await look("開いたとき", isRight, { isAllowed: (r) => !r.isReady || isRight(r) });
+    let last = "map", lastDid = "";
+    for (const [mode, name] of [["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"], ["map", "地図"]]) {
+      const previous = last;
+      await pressSeat(page, mode, name);
+      await look(name, (r) => isRight(r) && r.mode === mode && r.did === "", { isAllowed: (r) => isRight(r) && [previous, mode].includes(r.mode) && r.did === "" });
+      last = mode;
+    }
     for (const [label, word] of [["保存した", /保存しました/], ["外した", /外しました.*元に戻す/]]) {
       await page.locator("#save").click(); await waitForWrite(page);
-      must(word.test((await look(label)).did), `${label}直後の 1 行が出ていない（この検査が何も見ていない）`);
+      const previous = lastDid;
+      const seenRow = await look(`${label}（直後の 1 行が出ている）`, (r) => isRight(r) && r.mode === last && word.test(r.did), { isAllowed: (r) => isRight(r) && r.mode === last && (["", previous].includes(r.did) || word.test(r.did)) });
+      lastDid = seenRow.did;
     }
     // 字の幅は端末の字の種類で変わる。1 割広い字でも、同じように見える
     await page.evaluate(() => { for (const e of document.querySelectorAll(".act__row *")) e.style.letterSpacing = ".1em"; });
-    await look("外した・1 割広い字");
+    await look("外した・1 割広い字", (r) => isRight(r) && r.mode === last && r.did === lastDid);
     return seen.join(" ／ ");
   },
-});
+}));
 
 // **タブレットの幅**（2026-08-29。Owner 判断で「このままでよい」）。
 //   **実測して、壊れているところは無かった**（横あふれ 0・押せるものは 44 以上・

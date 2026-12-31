@@ -1,11 +1,11 @@
 // 狭い幅の「保存」は、どの見かたでも同じ所。土地は作り物、置き方は本物。
 import { NEXT_BASE, must } from "../lib.mjs";
-import { pressSeat, readSave } from "../lib-map.mjs";
+import { isSaveFloating, lookSave, orHidden, pressSeat } from "../lib-map.mjs";
 import { waitAnswer, waitEras } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
-import { waitUntil } from "../wait-until.mjs";
+import { watchDrawn } from "../watch-drawn.mjs";
 
 const TOYOSU = "35.6553,139.7967", KANAZAWA = "36.5613,136.6563", KARUIZAWA = "36.3418,138.6353";
 const PLACES = [
@@ -25,7 +25,6 @@ const SIZES = [
 ];
 const land = { places: PLACES, townName: "偽物町" }, origin = NEXT_BASE, path = "/about";
 
-const visibleModes = (page) => page.evaluate(() => [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode));
 const openAt = async (page, at) => { await page.goto(`${NEXT_BASE}/?ll=${at}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page); };
 // 「保存」が逃げる場面に、本当になっているか。色の意味が 114px に届いていなければ、逃げる所を何も見ていない
 const mustReachSave = async (page) => {
@@ -37,27 +36,31 @@ export const CASES = SIZES.map(([width, height]) => withFakeLand(land, {
   name: `「保存」は、5 つの見かたで同じ所に浮き、行き来しても、保存しても動かず、何とも重ならない（${width}×${height}）`,
   path, origin, viewport: { width, height },
   async check(page, _requests, replies) {
-    const isLow = height < 560, seen = [];
-    // 全部終わってから、期待した所で止まっているのを見る。期待した所だけを待つと、あとから動く物を見逃す
-    const waitSave = async (label, isExpected, read = () => readSave(page)) => { await replies.waitForEnd(); return waitUntil(read, isExpected, { label }); };
+    const isLow = height < 560, seen = [], drawn = await watchDrawn(page, lookSave);
+    // 全部終わってから見る。待っている間に出た姿も、同じ条件で見る
+    const waitSave = async (label, isExpected, given) => { await replies.waitForEnd(); return drawn.wait(label, isExpected, given); };
     for (const [place, at, expectedModes] of VISITS) {
-      // 低い画面では、横に長い色の意味（読み込めなかった断りつき）が 114px に届く。そのときだけ、そのすぐ上へ逃げる
-      const isBroken = isLow && at === KANAZAWA, broken = isBroken ? replies.breakAfter("landCover.readWithin", 1, "timeout") : null;
-      await openAt(page, at); await replies.waitForEnd();
-      const modes = await waitUntil(() => visibleModes(page), (now) => now.join() === expectedModes, { label: `${place}の見かた` });
-      for (const mode of [...modes, ...modes]) {
+      // 低い画面では、横に長い色の意味（読み込めなかった断りつき）が 114px に届く。そのときだけ、そのすぐ上へ逃げる。ほかの場面と画面では、必ず 114px
+      const isBroken = isLow && at === KANAZAWA, isInPlace = isSaveFloating({ canRise: isBroken }), broken = isBroken ? replies.breakAfter("landCover.readWithin", 1, "timeout") : null;
+      await openAt(page, at);
+      // 開いた途中では、まだ「保存」が出ていないことと、無いと分かる前の見かたが並んでいることがある
+      const { modes } = await waitSave(`${place}を開いたとき`, (r) => isInPlace(r) && r.modes === expectedModes, { isAllowed: orHidden(isInPlace) });
+      let last = "map";
+      for (const mode of [...modes.split(","), ...modes.split(",")]) {
+        const isSteady = (r) => isInPlace(r) && r.modes === modes && r.pressed === "false", previous = last;
         await pressSeat(page, mode, mode);
-        await waitSave(`${place}・${mode}: 「保存」の場所が違うか、重なるか、押せない`, (r) => r.isFloating && Math.abs(r.bottom - (isLow && r.below > 114 ? r.below + 4 : 114)) < .2
-          && r.right === 12 && r.width === 56 && r.height === 56 && !r.hits.length && r.isPressable);
-        if (isBroken && mode === "meiji") await mustReachSave(page);
+        // 途中で選ばれていてよいのは、前の見かたか、押した見かただけ
+        await waitSave(`${place}・${mode}: 「保存」の場所が違うか、重なるか、押せない`, (r) => isSteady(r) && r.mode === mode, { isAllowed: (r) => isSteady(r) && [previous, mode].includes(r.mode) });
+        last = mode;
+        if (isBroken && mode === "meiji") await mustReachSave(page);   // 逃げる場面になったかだけを見るので、途中は見ない
       }
       for (const expected of ["true", "false"]) {
+        const isSteady = (r) => isInPlace(r) && r.modes === modes && r.mode === last;
         await page.locator("#save").click(); await waitForWrite(page);
-        await waitSave(`${place}: 押したら、「保存」が動いたか、1 行に重なる`, (r) => r.pressed === expected && (r.bottom === 114 || isLow) && !r.hits.length,
-          async () => ({ ...await readSave(page), pressed: await page.locator("#save").getAttribute("aria-pressed") }));
+        await waitSave(`${place}: 押したら、「保存」が動いたか、1 行に重なる`, (r) => isSteady(r) && r.pressed === expected, { isAllowed: isSteady });   // 途中では、押す前の印（true か false のもう片方）が、まだ出ていることがある
       }
       broken?.restore();
-      seen.push(`${place} ${modes.length}`);
+      seen.push(`${place} ${modes.split(",").length}`);
     }
     return `${seen.join("・")} とも、下のボタンから 114px`;
   },
@@ -65,9 +68,25 @@ export const CASES = SIZES.map(([width, height]) => withFakeLand(land, {
 
 CASES.push(withFakeLand(land, { name: "字を 2 倍にしても、「保存」の丸は 80px まで（390×844）", path, origin, viewport: { width: 390, height: 844 },
   async check(page, _requests, replies) {
-    await openAt(page, TOYOSU);
+    const drawn = await watchDrawn(page, lookSave);
+    await openAt(page, TOYOSU); await replies.waitForEnd(); await drawn.check("開いたとき", orHidden(isSaveFloating()));
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; dispatchEvent(new Event("resize")); });
     await replies.waitForEnd();
-    const { width, height } = await waitUntil(() => readSave(page), (r) => r.isFloating && r.width === 80 && r.height === 80 && r.isPressable, { label: "字 200%" });
+    const { width, height } = await drawn.wait("字 200%", isSaveFloating({ size: 80, right: 24, canRise: true }));
     return `${width}×${height}`;
+  } }));
+
+// 見張りが見えなくなったら、上の検査は、途中の間違いに気づかないまま緑になる
+CASES.push(withFakeLand(land, { name: "「保存」が 1 回描かれる間だけ 60px 下に出て戻っても、途中の見張りが見つける", path, origin, viewport: { width: 390, height: 844 },
+  async check(page, _requests, replies) {
+    const drawn = await watchDrawn(page, lookSave);
+    await openAt(page, TOYOSU); await replies.waitForEnd(); await drawn.check("開いたとき", orHidden(isSaveFloating()));
+    await page.evaluate(() => new Promise((done) => {
+      const save = document.getElementById("save");
+      save.style.transform = "translateY(60px)";
+      requestAnimationFrame(() => requestAnimationFrame(() => { save.style.transform = ""; done(); }));
+    }));
+    const said = await drawn.check("ずらしたあと", isSaveFloating()).then(() => "落ちなかった", (error) => error.message);
+    must(/^ずらしたあと: 途中で、違う姿が出た: .*"bottom":54,/.test(said), `見張りが見つけていない: ${said}`);
+    return said.slice(0, 40);
   } }));

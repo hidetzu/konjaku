@@ -22,19 +22,35 @@ export const pressSeat = async (page, m, name) => {
   must(await slot.getAttribute("aria-pressed") === "true", `「${name}」を押しても、選ばれない`);
 };
 // 狭い幅の「保存」の場所と、重なっている物
-export const readSave = (page) => page.evaluate(() => {
+//   画面の中で動く。終わりに確かめるときも、途中の見張りも、これで読む
+export const lookSave = () => {
   const box = (e) => (e?.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height ? e.getBoundingClientRect() : null);
   const save = document.getElementById("save"), s = box(save);
-  if (!s) return { isFloating: false, hits: [], visible: 0, isPressable: false };
+  const modes = [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join(), mode = document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode;
+  if (!s) return { isFloating: false, hits: [], visible: 0, isPressable: false, modes, mode };
   const tabs = document.getElementById("modes").getBoundingClientRect(), isFloating = save.parentElement.id === "bottom", card = isFloating ? null : box(document.getElementById("card"));
   const others = { "出典": ".attrib__box", "色の意味": "#legend", "高さの説明": "#heightKey > *", "印": ".me", "札": ".me-label", "案内": "#say", "一行": "#did", "検索": "#bar", "名乗り": ".brand", ...(isFloating && { "答え": "#card" }) };
   const hits = Object.entries(others).filter(([, q]) => { const r = box(document.querySelector(q)); return r && r.left < s.right - .5 && r.right > s.left + .5 && r.top < s.bottom - .5 && r.bottom > s.top + .5; }).map(([name]) => name);
   const top = Math.max(s.top, card?.top ?? 0), bottom = Math.min(s.bottom, card?.bottom ?? Infinity, tabs.top);
   // 保存の真下に来る、出典の札と色の意味の、いちばん上
   const below = Math.max(...["#attribText", "#legend"].map((q) => box(document.querySelector(q))).map((r) => (r && r.right > s.left ? tabs.top - r.top : 0)));
-  return { below, isFloating, bottom: Math.round((tabs.top - s.bottom) * 10) / 10, right: Math.round((innerWidth - s.right) * 10) / 10, width: s.width, height: s.height, hits, visible: Math.round(bottom - top),
+  const sheet = document.getElementById("card").getBoundingClientRect(), edge = tabs.top - document.getElementById("attrib").getBoundingClientRect().top;
+  return { below, edge, cardFoot: tabs.top - sheet.bottom, cardTop: s.top - sheet.top, cardRight: sheet.right - s.right, modes, mode, pressed: save.getAttribute("aria-pressed"),
+    isFloating, bottom: Math.round((tabs.top - s.bottom) * 10) / 10, right: Math.round((innerWidth - s.right) * 10) / 10, width: s.width, height: s.height, hits, visible: Math.round(bottom - top),
     isPressable: bottom > top && save.contains(document.elementFromPoint((s.left + s.right) / 2, (top + bottom) / 2)) };
-});
+};
+export const readSave = (page) => page.evaluate(lookSave);
+const isNear = (a, b) => Math.abs(a - b) < .2;
+// 狭い幅の「保存」の正しい姿。どこに在っても、24px より多く見えて、押せて、何とも重ならない。答えの板は、下のボタンのすぐ上に在る
+const isSaveUsable = (r) => r.isPressable && r.visible >= 24 && !r.hits.length && isNear(r.cardFoot, 0);
+// 地図の上: 右の端（right）と、下のボタンから 114px。size は、丸の大きさ。字の大きさで替わる
+//   canRise は、出典か色の意味が 114px に届いて、そのすぐ上（4px）へ逃げてよい場面だけで渡す。渡さなければ、114px から動いたら落とす
+export const isSaveFloating = ({ size = 56, right = 12, canRise = false } = {}) => (r) => r.isFloating && isSaveUsable(r) && r.width === size && r.height === size && r.right === right
+  && isNear(r.bottom, canRise && r.below > 114 ? Math.max(r.below, r.edge) + 4 : 114);
+// 答えの右: 板の右の端で、板の上の線のすぐ下
+export const isSaveInCard = (r) => !r.isFloating && isSaveUsable(r) && isNear(r.cardRight, 0) && isNear(r.cardTop, 1);
+// 開いてから、まだ出ていないあいだは、よい
+export const orHidden = (isRight) => (r) => r.width === undefined || isRight(r);
 // 「成り立ち」を選んだときだけ、地図に色が付く。
 export const toFormation = async (page) => {
   await pressSeat(page, "land", "成り立ち");
