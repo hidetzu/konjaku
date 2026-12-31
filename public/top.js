@@ -630,7 +630,7 @@
     近く.しまう();
     // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
     if (!(調べ中 && 調べ中.cx === cx && 調べ中.cy === cy)) { askSeq++; 境目の番++; }
-    空にする();
+    isAnswered = false; 空にする();
     deepLink.hidden = true; edgeEl.hidden = true; 境目の点 = null;
     glossEl.textContent = KonjakuAnswer.MAP.途中; isUnreadInHead = false;
   }
@@ -775,10 +775,17 @@
   for (const 何 of ["focusin", "focusout"]) $("bar").addEventListener(何, () => requestAnimationFrame(() => { layoutAim(); draw(); }));
 
   // ---- 足元を調べる ----
-  // 保存・共有・深掘りへ渡す場所。いま出ている答えが、どこのものか。
+  // 共有・深掘りへ渡す場所。いま出ている答えが、どこのものか。
   //   地図の真ん中（cx, cy）を直に渡さない。動かしてから次の答えが出るまでは、
   //   カードの答えと地図の真ん中が別の場所になる。その間に押すと、前の答えに新しい座標が付く。
   let 答えの点 = { lon: px2lon(cx), lat: px2lat(cy) };
+  let isAnswered = false;   // 段に、答えの点 の答え（読めない・無いも含む）が出ているか。false のあいだは、まだ「調べています」
+  // 保存する場所。いつも、印の在る所（地図の真ん中）。前の場所の答えがまだ出ていても、そちらは残さない
+  const savePoint = () => ({ lon: px2lon(cx), lat: px2lat(cy) });
+  const isAtPin = (p) => { const { lon, lat } = savePoint(); return p?.lon === lon && p.lat === lat; };
+  // 出ている答えが、印の在る所のものか。違うあいだは、控えに区分を付けない
+  const isAnswerShown = () => isAnswered && isAtPin(答えの点);
+  let asked = null;         // いちばん新しい調べ物 { lon, lat, terrain, meiji }。どちらも約束。先に保存した場所へ、あとから書き足す
   let askSeq = 0;
   let 調べ中 = null;   // 足元の判定を待っている場所。届いたら null
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。見分けるのは modes.js。
@@ -802,6 +809,7 @@
     const 地形の約束 = KonjakuLand.terrain(lon, lat).catch(() => null).then(入れる("terrain"));
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
     const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat).then(入れる("meiji"));
+    asked = { lon, lat, terrain: 地形の約束, meiji: 明治期の約束 };
     // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
     (async () => {
       await 地形の約束;
@@ -813,7 +821,7 @@
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
     調べ中 = null;
     const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
-    答えの点 = { lon, lat };
+    答えの点 = { lon, lat }; isAnswered = true;
     空にする();
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
     近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
@@ -859,9 +867,8 @@
     drawEdge(lon, lat);
   }
 
-  // 前の場所の答えを、画面から消す。保存・共有も、次の判定が出るまで隠す。
+  // 前の場所の答えを、画面から消す。共有も、次の判定が出るまで隠す。
   function 空にする() {
-    言う(null);   // 前の場所で保存した・外した、を残さない
     hereName = null;
     答え.terrain = null; 答え.meiji = undefined; 答え.nearestWater = null; 答え.広い区分 = false; 答え.読んだ = false; 答え.出せない = ""; 答え.近くを読んだ = false;
     drawSave();
@@ -1253,23 +1260,27 @@
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
   function drawSave() {
     KonjakuStar.描く();   // 上の帯の件数
-    // 判定が出ていない場所は保存させない（戻っても何も言えない）
-    //   開いたままの地図（場所をまだ選んでいない）にも出さない
-    const 出ている = !!hereName && (!狭い || 高さ !== "map" || 出どころ !== "default");
+    if (言った && !isAtPin(saidPoint)) 言う(null);   // 前の場所で保存した・外した、を残さない
+    // 狭い幅では、場所を選んだらいつも出す。区分が無い所も、読めない所も、答えを待つあいだも、場所は残せる
+    //   開いたままの地図（場所をまだ選んでいない）には出さない。広い幅は、区分が出てから
+    const 出ている = 狭い ? 高さ !== "map" || 出どころ !== "default" : !!hereName;
     saveBtn.hidden = !出ている;
     if (!出ている) return;
     placeSave();
-    const hit = KonjakuSaved.findAt(saved, 答えの点.lon, 答えの点.lat);
+    const { lon, lat } = savePoint(), hit = KonjakuSaved.findAt(saved, lon, lat);
     saveBtn.setAttribute("aria-pressed", String(!!hit));
     saveMark.textContent = hit ? "★" : "☆";
     // 1 行が、いまの控えと食い違ったら消す（ほかのタブで外された・保存された・読めるようになった）
-    const 合う = { した: hit, 外した: !hit, 書けない: !hit, 外せない: hit, 読めない: !storeOk };
+    //   外したあとは、その場所がまた在るかで見る。50m 以内にもう 1 件在ると、印は ★ のまま
+    const isGone = 外した ? !KonjakuSaved.findAt(saved, 外した.rec.lon, 外した.rec.lat) : !hit;
+    const 合う = { した: hit, 外した: isGone, 書けない: isGone, 外せない: hit, 読めない: !storeOk };
     if (言った && !合う[言った]) 言う(null);
   }
 
   // 押した直後の 1 行。何が起きたかと、次にできることを 1 つだけ言う。
   //   場所を変えるか、次に押すまで出しておく（時間では消さない。読み終わる前に消える人がいる）。
   let 言った = null;     // null ／ KonjakuAnswer.SAVE の "した" "外した" "書けない" "外せない" "読めない"
+  let saidPoint = null;  // その 1 行が、どの場所の話か
   let 外した = null;     // 戻すための控え { rec, next }。この画面が開いている間だけ持つ
   //   控え は、「元に戻す」で戻すもの。渡したときだけ、その口が出る。
   function 言う(何, 控え = null) {
@@ -1301,18 +1312,37 @@
     drawSave();
   }
 
+  // 保存したあとに届いたものを、その場所の控えに書き足す。別の場所の控えには書かない。もう在るものも替えない。
+  //   届かなくても保存は残る。待つあいだに、外されたり、ほかのタブで入ったりする。
+  async function fillSaved({ lon, lat }, more) {
+    const lacks = (r) => r.lon === lon && r.lat === lat && Object.keys(more).some((k) => !r[k]);
+    const fill = (r) => ({ ...r, ...Object.fromEntries(Object.entries(more).filter(([k]) => !r[k])) });
+    await changeSaved((list) => (list.some(lacks) ? list.map((r) => (lacks(r) ? fill(r) : r)) : list));
+    // 外しているあいだに届いたら、戻すほうに書き足す（捨てると、戻したときに名前が無い）
+    if (外した && lacks(外した.rec)) 外した.rec = fill(外した.rec);
+  }
+  // 控えに残す、土地の区分と明治期の区分。
+  //   言えないときは、何も付けない
+  // ⚠ **明治期は、⚠ 見出しが「○○ でした」と言い切れたときだけ控える**（面の分類。`docs/adr/0109`）。
+  //   ⚠ **線型・読めなかった・まだ来ていないは、控えない**（⚠ 「無い」とは言わない。`docs/adr/0122`）。
+  const groundRecord = (value) => (value ? { value, gloss: KonjakuWords.groundGloss(value) } : {});
+  const meijiRecord = (m) => (m?.kind === "area" && m.value ? { meiji: m.value } : {});
+  async function fillGround({ lon, lat }) {
+    const a = asked?.lon === lon && asked.lat === lat ? asked
+      : { terrain: KonjakuLand.terrain(lon, lat).catch(() => null), meiji: KonjakuLand.meijiAnswer(lon, lat) };
+    const [v, m] = await Promise.all([a.terrain, a.meiji.catch(() => null)]);
+    const more = { ...groundRecord(v?.value), ...meijiRecord(m) };
+    if (Object.keys(more).length) await fillSaved({ lon, lat }, more);
+  }
+
   let isSaving = false;   // 書けるまで、次の押しを受けない。印がまだ変わっていないので、2 回目も「足す」になる
   const acceptPress = () => { isSaving = false; };   // 例外が出たときも呼ぶ。押せないまま残さない
   saveBtn.addEventListener("click", async () => {
     if (isSaving) return;
-    const { lon, lat } = 答えの点;
+    const { lon, lat } = savePoint(), isShown = isAnswerShown();
     const hit = KonjakuSaved.findAt(saved, lon, lat);
-    // ⚠ **明治期は、⚠ 見出しが「○○ でした」と言い切れたときだけ控える**（面の分類。`docs/adr/0109`）。
-    //   ⚠ **保存したくなったのは見出しを読んだから。**⚠ 一覧で同じものを思い出せるようにする
-    //   （`docs/adr/0122`）。⚠ **線型・読めなかった・まだ来ていないは null**（⚠ 「無い」とは言わない）。
-    const 明治 = 答え.meiji?.kind === "area" && 答え.meiji.value ? 答え.meiji.value : null;
-    const rec = hit ? null : { lon, lat, name: null, value: hereName, meiji: 明治,
-      gloss: KonjakuWords.groundGloss(hereName), at: Date.now() };
+    const rec = hit ? null : { lon, lat, name: null, value: null, meiji: null, gloss: "",
+      ...(isShown && { ...groundRecord(hereName), ...meijiRecord(答え.meiji) }), at: Date.now() };
     // 足すか外すかは、押した人が見ていた印で決める。当てる先は、いまの控え。
     let 消えた = null;   // 外したもの。手持ちではなく、いまの控えから取る（町名がほかのタブで入ることがある）
     isSaving = true;
@@ -1328,7 +1358,8 @@
     //   ⚠ **前は地名の応答を待ってから書いていた**（⚠ 待つあいだの書き込み 0 回・描き直し 0 回。
     //   ⚠ コメントだけが「先に足して、先に描く」と言っていた）。
     //   控えが壊れて読めないときと、書けないときは、印を変えない（端末の中が変わっていない）。
-    if (結果 === "ok" && (答えの点.lon !== lon || 答えの点.lat !== lat)) { /* 順番を待つあいだに場所が変わった。別の場所の下で「保存しました」と言わない */ }
+    saidPoint = { lon, lat };
+    if (結果 === "ok" && !isAtPin(saidPoint)) { /* 順番を待つあいだに場所が変わった。別の場所の下で「保存しました」と言わない */ }
     else if (結果 === "読めない") 言う("読めない");
     else if (!hit) 言う(結果 === "ok" ? "した" : "書けない");
     else if (結果 !== "ok") 言う("外せない");
@@ -1338,16 +1369,9 @@
     if (!rec || !saved.includes(rec)) return;   // 外した・足せなかった・ほかのタブで先に保存されていた
     // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
     Konjaku計測.起こす("save_place");
-    // 名前は届いてから埋める（届かなくても保存は残る）。
+    if (!isShown || 答え.meiji === undefined) fillGround({ lon, lat });
     const nm = await askName(lon, lat);
-    if (!nm) return;
-    // 待っているあいだに、外されたり、ほかのタブで名前が入ったりする。いま在って、名前の無いものだけ書き足す
-    await changeSaved((list) => (list.some((r) => r.lon === lon && r.lat === lat && !r.name)
-      ? list.map((r) => (r.lon === lon && r.lat === lat && !r.name ? { ...r, name: nm } : r))
-      : list));
-    // 外しているあいだに届いたら、戻すほうに書き足す（捨てると、戻したときに名前が無い）
-    const 待 = 外した?.rec;
-    if (待 && 待.lon === lon && 待.lat === lat && !待.name) 外した.rec = { ...待, name: nm };
+    if (nm) await fillSaved({ lon, lat }, { name: nm });
   });
 
 
@@ -1361,7 +1385,7 @@
     if (すべる && getComputedStyle(map).getPropertyValue("--slide").trim() !== "0") { すべり = { ...すべる, 始: performance.now(), 番: 0, 割合: 1 }; すべらせる(); }
     覚える();
     未着 = true;
-    案内 = ""; 言い直す();
+    案内 = ""; 言い直す(); drawSave();
     draw();
     あとで調べる();
   }
