@@ -1,0 +1,11 @@
+/* カード。箱の見た目だけの部品で、中身が何かは知らない。
+   位置・幅・上限の高さ・開け閉めと、段ごとの字の大きさ・色・間は、置く画面の CSS。 */
+.card{
+  padding:var(--pad-md);
+  background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
+}
+/* 地図や一覧の上に浮かべる物。 */
+.card--float{box-shadow:0 -2px 16px color-mix(in srgb, var(--shadow) 12%, transparent)}
+.card[hidden],.card [hidden]{display:none}
+/* 見出しの、途中で折り返さない部分。 */
+.card__keep{white-space:nowrap}
