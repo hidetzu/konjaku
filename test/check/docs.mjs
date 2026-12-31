@@ -73,7 +73,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 }
 
 // ⚠ **住所検索の口を、⚠ 2 か所に書かない**（2026-08-22。hidetzu/konjaku#181）。
-//   ⚠ **実際に踏んだ**: `public/source/place/search.js` と `test/search-check.mjs` が同じ URL を持ち、
+//   ⚠ **実際に踏んだ**: 画面の部品と `test/search-check.mjs` が同じ URL を持ち、
 //     ⚠ **42 語の回帰が、⚠ 本番の取得経路を 1 度も通っていなかった。**
 //     ⚠ **検査が確かめていたのは「検査自身が書いた通信」**で、⚠ 出荷するコードではなかった。
 //   ⚠ **口は `public/source/place/gsi-address-search.js` だけが持つ。**
@@ -118,7 +118,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   「見つかりませんでした」と書いていた）。揃え直したあとも「揃えてあるだけ」で、
 //   片方だけ直す事故が起きうる状態だった（掟: 同じ問いに答える実装を2つ持たない）。
 {
-  const files = ["index.html", "peel.html", "source/place/search.js", "source/place/gsi-address-search.js", "peel3d.js", "source/verify.js", "events.js", "share.js", "text/escape-html.js", "sw.js"];
+  const files = ["index.html", "peel.html", "domain/place/address-candidates.js", "source/place/gsi-address-search.js", "peel3d.js", "source/verify.js", "events.js", "share.js", "text/escape-html.js", "sw.js"];
   const hits = [];
   for (const f of files) {
     const t = await readFile(join(PUB, f), "utf8").catch(() => "");

@@ -75,9 +75,14 @@ const basemapCredits = { vector: "国土地理院最適化ベクトルタイル�
 // 昔の写真に重ねた名を、昔の名と間違えないように。出典の前に出す。
 const photoLabelNote = "名前は、いまのもの";
 
-// 住所検索の候補の 2 行目。区域 はその住所（題名に入っているときは空）、例 は同じ区域で見つかった名前。
-const candidateArea = ({ district, total, example }) => (district && `${district} ／ `)
-  + (total <= 1 ? "この区域で見つかったのはこの1件" : `この区域に ${total}件${example.length ? `： ${example.join("・")}` : ""}`);
+// 住所検索の候補を出せないときの断り。わけの名は domain/place/address-candidates.js の約束。相手が返した字は、画面に出さない。
+const ADDRESS_UNREAD = {
+  serverError: ({ status }) => `サーバが ${status} を返しました`,
+  badResponse: () => "応答が一覧の形をしていません",
+  timeout: () => "時間切れ",
+  noConnection: () => "通信できません",
+};
+const addressNote = ({ state, reason, evidence }) => state === "empty" ? "その名前では見つかりませんでした" : ADDRESS_UNREAD[reason](evidence);
 
 // ---- 土地の答えの文 ----
 //
@@ -202,7 +207,7 @@ const photoRecord = ({ remaining, failedCount, all }) => failedCount === all ? [
 const partialPhotos = (failedCount, verifiedCount) =>
   `${failedCount} 年代分は読み込めませんでした。ここに出ているのは、読めた ${verifiedCount} 年代のうちの結果です`;
 
-export { photo, photoRecord, partialPhotos, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, candidateArea,
+export { photo, photoRecord, partialPhotos, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, addressNote,
   ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };
-globalThis.KonjakuWords = { photo, photoRecord, partialPhotos, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, candidateArea,
+globalThis.KonjakuWords = { photo, photoRecord, partialPhotos, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, addressNote,
   ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };   // まだ import していない側のための橋

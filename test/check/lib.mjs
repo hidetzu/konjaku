@@ -237,8 +237,8 @@ for (const f of [...htmlFiles, ...jsFiles]) src[f] = await readFile(join(PUB, f)
 export const TOP = `${src["index.html"] ?? ""}\n/* ==== top.js ==== */\n${src["pages/top.js"] ?? ""}`;
 
 // ⚠ **画面 = HTML ＋ その画面の JS**（2026-08-24。⚠ **実際に踏んだ**）。
-//   ⚠ トップの JS を `top.js` へ出したとき、⚠ **`index.html` から `KonjakuPlaces.` が消えた。**
-//   ⚠ **`src="./source/place/search.js"` は残っているのに、⚠ 検査が何も確かめなくなった**
+//   ⚠ トップの JS を `top.js` へ出したとき、⚠ **`index.html` から、部品を使う字が消えた。**
+//   ⚠ **部品を読む行は残っているのに、⚠ 検査が何も確かめなくなった**
 //     （⚠ 落ちない。⚠ **確かめる相手が居なくなるだけなので気づけない**）。
 export const PAGE_JS = { "index.html": "pages/top.js", "peel.html": "peel3d.js" };
 export const pageSrc = (f) => `${src[f] ?? ""}\n${src[PAGE_JS[f]] ?? ""}`;

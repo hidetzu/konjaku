@@ -7436,16 +7436,16 @@ CASES.push({
   async check(page) {
     const place = (title) => [{ geometry: { type: "Point", coordinates: [139.7016, 35.6580] }, properties: { title, addressCode: "13113" } }];
     const [oldPlace, newPlace] = ["東京都古区古町", "東京都新区新町"], found = (title) => ({ status: 200, body: place(title) }), none = { status: 200, body: [] }, broken = { status: 503, body: [] };
-    let replies = {}, release = null, isHeld = null, answered = {};
+    let replies = {}, inOrder = [], release = null, isHeld = null, answered = {};
     await page.route("**/address-search/AddressSearch**", async (route) => {
-      const word = new URL(route.request().url()).searchParams.get("q"), { status, body } = replies[word];
-      if (word === "古町") await isHeld;
+      const word = new URL(route.request().url()).searchParams.get("q"), { status, body, isLate = word === "古町" } = inOrder.shift() ?? replies[word];
+      if (isLate) await isHeld;
       await route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
       answered[word] = (answered[word] ?? 0) + 1;
     });
     const hold = () => { isHeld = new Promise((ok) => { release = ok; }); };
     // 503 は 1 回だけ頼み直すので、2 回返る
-    const settle = async (word) => { const count = replies[word].status === 503 ? 2 : 1;
+    const settle = async (word, count = replies[word].status === 503 ? 2 : 1) => {
       for (let i = 0; i < 200 && (answered[word] ?? 0) < count; i++) await page.waitForTimeout(25);
       must(answered[word] === count, `「${word}」の返事が ${count} 回でない: ${answered[word] ?? 0} 回`); await page.waitForTimeout(150); };
     const search = async (word) => { await page.fill("#q", word); await page.press("#q", "Enter"); };
@@ -7475,6 +7475,10 @@ CASES.push({
     await reopen(); answered = {}; replies = { "古町": found(oldPlace) }; hold();
     await search("古町"); await page.evaluate(() => document.getElementById("q").dispatchEvent(new InputEvent("input", { bubbles: true })));
     release(); await settle("古町"); if (await look() !== shown(oldPlace)) wrong.push(`同じ字の合図のあと、候補が出ない: ${await look()}`);
+    // 同じ字を 2 回探し、先のほうが遅れて 503 になる。頼んだ順に、先の 1 回目（止めておく）、あとの検索、先の頼み直し
+    await reopen(); answered = {}; inOrder = [{ ...broken, isLate: true }, found(newPlace), broken]; hold();
+    await search("新町"); await search("新町"); await settle("新町", 1); must(await look() === shown(newPlace), `同じ字の 2 回目の候補が出ない: ${await look()}`);
+    release(); await settle("新町", 3); if (await look() !== shown(newPlace)) wrong.push(`同じ字の先の検索が 503 で、あとの答えが消えた: ${await look()}`);
     // 消すのは、検索の断りだけ。現在地を使えない断りは残る
     await reopen(); replies = { "新町": found(newPlace) };
     await page.evaluate(() => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (_, fail) => fail({ code: 1 }) } }));
@@ -7485,7 +7489,7 @@ CASES.push({
     await search("古町"); await search("新町"); await settle("新町"); await page.click("#hits button");
     release(); await settle("古町"); if (await page.isVisible("#hits")) wrong.push(`候補を選んだあとに、また開いた: ${await look()}`);
     must(!wrong.length, wrong.join(" ／ "));
-    return `${table.length + 4} とおり`;
+    return `${table.length + 5} とおり`;
   },
 });
 

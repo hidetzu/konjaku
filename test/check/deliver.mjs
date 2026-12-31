@@ -32,11 +32,11 @@ import { loadScript } from "../unit/lib.mjs";
 // ⚠ **住所検索の口は `public/source/place/gsi-address-search.js` の1か所**（hidetzu/konjaku#181）。
 //   ⚠ **この検査も写さない。**⚠ 本番の口に URL を組み立てさせて借りる。
 const gsiSearchUrl = (q) => {
-  const win = loadScript(["source/static-json.js", "source/place/gsi-address-search.js"], { AbortSignal });
+  const win = loadScript("source/place/gsi-address-search.js", { AbortSignal });
   let seen = "";
-  win.KonjakuGsiAddressSearch.createGsiAddressSearch({
+  win.KonjakuGsiAddressSearch.createGsiAddressSearch({ timeoutMs: 8000,
     fetch: (u) => { seen = u; return Promise.resolve({ ok: true, json: async () => [] }); },
-  }).search(q);
+  }).searchAddress(q);
   return seen;
 };
 
