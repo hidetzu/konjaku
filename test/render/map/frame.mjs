@@ -101,7 +101,7 @@ CASES.push(
     name: `低い画面の「保存」は、${isFloating ? "浮いたまま" : "答えの右"}で、5 つの見かたとも見えて押せる（${width}×${height}・字 ${scale * 100}%）`,
     path: "/about", origin: NEXT_BASE, viewport: SP,
     check: () => changeText(scale, { width, height }, async (page) => {
-      const drawn = await watchDrawn(page, lookSave), floating = isSaveFloating(scale === 2 ? { size: 80, right: 24 } : {});
+      const drawn = await watchDrawn(page, lookSave), floating = isSaveFloating(scale === 2 ? { size: 80, right: 24, canRise: true } : {});   // 字 200% では、出典が 114px に届く
       await page.goto(`${NEXT_BASE}/?ll=36.5613,136.6563`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page);
       const seen = [], replies = repliesOf(page);
       await replies.waitForEnd(); await drawn.check("開いたとき", orHidden(isFloating ? floating : isSaveInCard));

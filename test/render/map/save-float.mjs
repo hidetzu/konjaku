@@ -37,12 +37,11 @@ export const CASES = SIZES.map(([width, height]) => withFakeLand(land, {
   path, origin, viewport: { width, height },
   async check(page, _requests, replies) {
     const isLow = height < 560, seen = [], drawn = await watchDrawn(page, lookSave);
-    const isInPlace = isSaveFloating();
     // 全部終わってから見る。待っている間に出た姿も、同じ条件で見る
     const waitSave = async (label, isExpected, given) => { await replies.waitForEnd(); return drawn.wait(label, isExpected, given); };
     for (const [place, at, expectedModes] of VISITS) {
-      // 低い画面では、横に長い色の意味（読み込めなかった断りつき）が 114px に届く。そのときだけ、そのすぐ上へ逃げる
-      const isBroken = isLow && at === KANAZAWA, broken = isBroken ? replies.breakAfter("landCover.readWithin", 1, "timeout") : null;
+      // 低い画面では、横に長い色の意味（読み込めなかった断りつき）が 114px に届く。そのときだけ、そのすぐ上へ逃げる。ほかの場面と画面では、必ず 114px
+      const isBroken = isLow && at === KANAZAWA, isInPlace = isSaveFloating({ canRise: isBroken }), broken = isBroken ? replies.breakAfter("landCover.readWithin", 1, "timeout") : null;
       await openAt(page, at);
       // 開いた途中では、まだ「保存」が出ていないことと、無いと分かる前の見かたが並んでいることがある
       const { modes } = await waitSave(`${place}を開いたとき`, (r) => isInPlace(r) && r.modes === expectedModes, { isAllowed: orHidden(isInPlace) });
@@ -73,7 +72,7 @@ CASES.push(withFakeLand(land, { name: "字を 2 倍にしても、「保存」�
     await openAt(page, TOYOSU); await replies.waitForEnd(); await drawn.check("開いたとき", orHidden(isSaveFloating()));
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; dispatchEvent(new Event("resize")); });
     await replies.waitForEnd();
-    const { width, height } = await drawn.wait("字 200%", isSaveFloating({ size: 80, right: 24 }));
+    const { width, height } = await drawn.wait("字 200%", isSaveFloating({ size: 80, right: 24, canRise: true }));
     return `${width}×${height}`;
   } }));
 

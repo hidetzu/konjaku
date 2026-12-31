@@ -43,9 +43,10 @@ export const readSave = (page) => page.evaluate(lookSave);
 const isNear = (a, b) => Math.abs(a - b) < .2;
 // 狭い幅の「保存」の正しい姿。どこに在っても、24px より多く見えて、押せて、何とも重ならない。答えの板は、下のボタンのすぐ上に在る
 const isSaveUsable = (r) => r.isPressable && r.visible >= 24 && !r.hits.length && isNear(r.cardFoot, 0);
-// 地図の上: 右の端（right）と、下のボタンから 114px。出典か色の意味が 114px に届くときだけ、そのすぐ上（4px）。size は、丸の大きさ。字の大きさで替わる
-export const isSaveFloating = ({ size = 56, right = 12 } = {}) => (r) => r.isFloating && isSaveUsable(r) && r.width === size && r.height === size && r.right === right
-  && isNear(r.bottom, r.below > 114 ? Math.max(r.below, r.edge) + 4 : 114);
+// 地図の上: 右の端（right）と、下のボタンから 114px。size は、丸の大きさ。字の大きさで替わる
+//   canRise は、出典か色の意味が 114px に届いて、そのすぐ上（4px）へ逃げてよい場面だけで渡す。渡さなければ、114px から動いたら落とす
+export const isSaveFloating = ({ size = 56, right = 12, canRise = false } = {}) => (r) => r.isFloating && isSaveUsable(r) && r.width === size && r.height === size && r.right === right
+  && isNear(r.bottom, canRise && r.below > 114 ? Math.max(r.below, r.edge) + 4 : 114);
 // 答えの右: 板の右の端で、板の上の線のすぐ下
 export const isSaveInCard = (r) => !r.isFloating && isSaveUsable(r) && isNear(r.cardRight, 0) && isNear(r.cardTop, 1);
 // 開いてから、まだ出ていないあいだは、よい
