@@ -68,3 +68,63 @@ test("読む口: 住所ごとに分け、待つ上限を必ず付ける", async 
   assert.ok(asked.every(({ options }) => options.signal instanceof AbortSignal));
   for (const timeoutMs of [undefined, 0]) assert.throws(() => createOutsideReader({ fetch, timeoutMs }), /timeoutMs/);
 });
+
+// 覚える数の上限。住所は番号で書き、頼んだ順の番号を見る。replyOf(番号, 何回目か) が返事
+const KEEP_COUNT = 120, range = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
+const createNumbered = (replyOf = () => reply(200)()) => {
+  const asked = [], reader = createOutsideReader({ timeoutMs: 8000, fetch: async (url) => { asked.push(+url); return replyOf(+url, asked.filter((n) => n === +url).length); } });
+  const read = (n) => reader.read(String(n), { source: "landform", isNotFound: saysNone });
+  return { asked, read, readAll: async (numbers) => { for (const n of numbers) await read(n); } };
+};
+// 頼まずに返る物だけを、覚えていると見る。覚えている物を先に渡すこと（読み直すと、ほかの物を押し出す）
+const countAsked = async ({ asked, readAll }, numbers) => { const before = asked.length; await readAll(numbers); return asked.length - before; };
+
+test("覚える数: 上限までは忘れない。1 つ超えると、いちばん長く使っていない 1 つだけを忘れ、もう一度読むのは 1 回", async () => {
+  const numbered = createNumbered(), { readAll, asked } = numbered;
+  await readAll(range(0, KEEP_COUNT));
+  assert.equal(await countAsked(numbered, range(0, KEEP_COUNT)), 0, "上限ちょうど");
+  await readAll([KEEP_COUNT]);
+  assert.equal(await countAsked(numbered, range(1, KEEP_COUNT + 1)), 0, "忘れるのは 1 つだけ");
+  assert.equal(await countAsked(numbered, [0, 0, 0]), 1);
+  assert.equal(asked.filter((n) => n === 0).length, 2);
+});
+
+test("覚える数: 使い直した物は、あとから読んだ物より長く残る", async () => {
+  const numbered = createNumbered();
+  await numbered.readAll([...range(0, KEEP_COUNT), 0, KEEP_COUNT]);
+  assert.equal(await countAsked(numbered, [0]), 0, "使い直した物を忘れた");
+  assert.equal(await countAsked(numbered, [1]), 1, "いちばん長く使っていない物が残った");
+});
+
+test("覚える数: 読んでいる途中の物は、上限を超えても忘れず、もう一度頼まれても 1 回", async () => {
+  let arrive;
+  const slow = new Promise((done) => { arrive = () => done(new Response("{}")); }), numbered = createNumbered((n) => (n === 0 ? slow : reply(200)())), { read, readAll, asked } = numbered;
+  const first = read(0);
+  await readAll(range(1, KEEP_COUNT + 20));
+  const second = read(0);
+  arrive();
+  assert.equal(await first, await second);
+  assert.equal(asked.filter((n) => n === 0).length, 1);
+});
+
+test("覚える数: 「無い」は、上限を超えて読んだあとも覚えていて、数にも入らない", async () => {
+  const numbered = createNumbered((n) => reply(n < 0 ? 404 : 200)()), none = range(-50, 0);
+  await numbered.readAll([...range(0, KEEP_COUNT), ...none]);
+  assert.equal(await countAsked(numbered, range(0, KEEP_COUNT)), 0, "「無い」が、読めた物を押し出した");
+  await numbered.readAll(range(KEEP_COUNT, KEEP_COUNT * 3));
+  assert.equal(await countAsked(numbered, none), 0, "「無い」を忘れた");
+});
+
+test("覚える数: 読めなかった物は、数に入らず、ほかの物を押し出さない", async () => {
+  const numbered = createNumbered((n) => reply(n < 0 ? 500 : 200)());
+  await numbered.readAll([...range(0, KEEP_COUNT), ...range(-50, 0)]);
+  assert.equal(await countAsked(numbered, range(0, KEEP_COUNT)), 0);
+});
+
+test("覚える数: 忘れた物をもう一度頼んで読めなければ、そのわけを返す。次に読めれば、また覚える", async () => {
+  const numbered = createNumbered((n, count) => (n === 0 && count === 2 ? reply(429) : n === 0 && count === 3 ? fail(LATE) : reply(200))()), { read, readAll } = numbered;
+  await readAll(range(0, KEEP_COUNT + 1));
+  for (const errorCode of ["tooManyRequests", "timeout"]) { const found = await read(0); assert.deepEqual([found.state, found.value, found.errorCode], ["unreachable", null, errorCode]); }
+  assert.equal((await read(0)).state, "ok");
+  assert.equal(await countAsked(numbered, [0]), 0);
+});

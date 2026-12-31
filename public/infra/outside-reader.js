@@ -1,10 +1,16 @@
 // 外から読む口。起きたことを ERROR_CODE にして、答えの形で返す。返事の番号と例外を知っているのは、ここだけ。
-//   同じ住所は 1 回だけ読む。読めた物と「無い」は覚え、読めなかったことは覚えない。覚えると、もう一度読んでも変わらない。
+//   同じ住所は、覚えているあいだ 1 回だけ読む。読めた物は、最近使った分だけ覚える。
+//   「無い」は、ずっと覚える。小さく、ブラウザの控えにも残らないので、忘れると外へ頼み直すことになる。
+//   読めなかったことは覚えない。覚えると、もう一度読んでも変わらない。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuOutsideReader
 
 import { ERROR_CODE } from "../domain/error-code.js";
 import { canRetry, createAnswer } from "../domain/answer.js";
+
+// 読めた物を覚える数。広げた絵は 1 枚で約 0.6MB あり、残し続けると、地図を引くほど増える。
+//   1 画面で使うのは、幅 390 で 24、1280 で 39、2560 で 86 ほど。それより大きくする
+const KEEP_COUNT = 120;
 
 // 404 を「無い」と読んでよいのは、そう約束した取得先だけ。ほかの 404 は、在るはずの物が届いていない
 const toStatusCode = (status) => {
@@ -49,15 +55,27 @@ const createOutsideReader = ({ fetch, timeoutMs }) => {
     }
   };
 
-  const answers = new Map();
+  // answers の並びは、使った順。readable は、そのうちの読めた物。途中の物と「無い」は、数えず、忘れない
+  const answers = new Map(), readable = new Set();
+  // 画面が出している物は、画面が自分で持っているので、ここで忘れても消えない
+  const forgetOldest = () => {
+    for (const url of answers.keys()) {
+      if (readable.size <= KEEP_COUNT) return;
+      if (readable.delete(url)) answers.delete(url);
+    }
+  };
   return {
     /** @param {string} url @param {ReadOptions} options @returns {Promise<import("../domain/answer.js").Answer<unknown>>} */
     read(url, options) {
-      if (!answers.has(url)) answers.set(url, request(url, options).then((answer) => {
+      const reading = answers.get(url) ?? request(url, options).then((answer) => {
         if (canRetry(answer)) answers.delete(url);
+        else if (answer.state === "ok") { readable.add(url); forgetOldest(); }
         return answer;
-      }));
-      return answers.get(url);
+      });
+      // 入れ直して、いちばん新しい物にする
+      answers.delete(url);
+      answers.set(url, reading);
+      return reading;
     },
   };
 };
