@@ -7,24 +7,24 @@
     { "file": "test/check/safety.mjs", "name": "座標・都道府県・user-agent を送りつけても、⚠ 表に入らない" },
     { "file": "test/check/measure.mjs", "name": "計測で送って残すのは、決めた項目だけ" } ] },
   { "id": "2", "promise": "出典が見えて、押せて、何にも隠れない", "checks": [
-    { "file": "test/render/next.mjs", "name": "出典が見えていて、板にも一覧にも覆われない" },
+    { "file": "test/render/map/frame.mjs", "name": "出典が見えていて、板にも一覧にも覆われない" },
     { "file": "test/render/saved/read-wide.mjs", "name": "で、絵の出典が隠れず、横にあふれず" },
     { "file": "test/render/deep-shape.mjs", "name": "どの絵の出典からも、地理院タイル一覧を新しい窓で開ける" },
     { "file": "test/check/credit.mjs", "name": "地図の上の帰属表示は" } ] },
   { "id": "8", "promise": "読めないとき「読めなかった」、資料が無いとき「無い」と言い分ける。読めなかったら、もう一度試せる", "checks": [
     { "file": "test/unit/answer-end.test.mjs", "name": "の 9 とおりで、見出しと断りが合う" },
-    { "file": "test/render/next.mjs", "name": "資料が無い地域で、「無い」と「作られていない」を言い分ける" },
-    { "file": "test/render/next.mjs", "name": "明治期を読めないときも、黙らない" },
-    { "file": "test/render/next.mjs", "name": "写真が 1 枚も届かないとき、出していると言わず、押し直せば取り直す" } ],
+    { "file": "test/render/map/save.mjs", "name": "資料が無い地域で、「無い」と「作られていない」を言い分ける" },
+    { "file": "test/render/map/frame.mjs", "name": "明治期を読めないときも、黙らない" },
+    { "file": "test/render/map/photo.mjs", "name": "写真が 1 枚も届かないとき、出していると言わず、押し直せば取り直す" } ],
     "watch": "^(?!.*(?:控え|0 件|合言葉|「切れた」|計測|手渡し|サーバ|（元）)).*(?:「無い」と(?:は)?言わ|「無い」とし|「無い」も出さない|「無い」にしない|無い・読めないとも|「無い」。|「読めない」にしない|読めないと言|「?読めなかった」?と(?:言|数)|「読み込めませんでした」と言|「ありません」と言|黙ら|そう言[いう]|無い（404）|のわけを|言い分け|読めないを分け|読めないとき、値の断り|わけの字を分ける)" },
   { "id": "10", "promise": "その場所をどう選んだか（いまいる場所、共有、保存）を、正しく名乗る", "checks": [
-    { "file": "test/render/next.mjs", "name": "板の名乗りが、いま出している場所の出どころを言う" },
-    { "file": "test/render/next.mjs", "name": "共有リンクで開いたら、いる場所だとは名乗らない" },
+    { "file": "test/render/map/answer.mjs", "name": "板の名乗りが、いま出している場所の出どころを言う" },
+    { "file": "test/render/map/answer.mjs", "name": "共有リンクで開いたら、いる場所だとは名乗らない" },
     { "file": "test/render/across/pages.mjs", "name": "現在地で選んだ場所を、⚠ あとから開いたときは" },
     { "file": "test/render/across/pages.mjs", "name": "一覧から開いた場所は「保存した場所」と名乗り" },
     { "file": "test/unit/where.test.mjs", "name": "現在地で選んだ場所を、あとから「いまいる場所」と言わない" } ] },
   { "id": "16", "promise": "昔の写真の上の名は「いまのもの」と言う", "checks": [
-    { "file": "test/render/basemap.mjs", "name": "昔の写真には、いまの町の名だけを重ね、「いまのもの」と言う" } ] },
+    { "file": "test/render/map/basemap.mjs", "name": "昔の写真には、いまの町の名だけを重ね、「いまのもの」と言う" } ] },
   { "id": "18", "promise": "共有の URL に、場所のほかは入れない", "checks": [
     { "file": "test/unit/place-arg.test.mjs", "name": "名前や年代は、入っていても載せない" } ] },
   { "id": "20", "promise": "くわしく画面で、読めない節は「読めなかった」と言い、ほかの節は出る", "checks": [
@@ -37,9 +37,9 @@
   { "id": "22", "promise": "ハザードマップへのリンクが、いつも在る", "checks": [
     { "file": "test/render/next.mjs", "name": "公式のハザードマップへ渡す" } ] },
   { "id": "24", "promise": "保存は、町名を待たず、押した瞬間に残る", "checks": [
-    { "file": "test/render/next.mjs", "name": "保存は町名を待たずに、押した瞬間に端末へ書く" } ] },
+    { "file": "test/render/map/save.mjs", "name": "保存は町名を待たずに、押した瞬間に端末へ書く" } ] },
   { "id": "25", "promise": "端末に書けないとき、できなかったと言い、印を変えない", "checks": [
-    { "file": "test/render/next.mjs", "name": "端末に書けないとき、保存したと言わない" },
+    { "file": "test/render/map/save.mjs", "name": "端末に書けないとき、保存したと言わない" },
     { "file": "test/render/saved/delete.mjs", "name": "端末に書けないときは、行を消さずに、外せないと言う" },
     { "file": "test/render/take.mjs", "name": "受け取り口は、置けなかったときに一覧へ進まず" } ] },
   { "id": "26", "promise": "控えが読めないとき「0 件」と言わず、控えを消さない", "checks": [

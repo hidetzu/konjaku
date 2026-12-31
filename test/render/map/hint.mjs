@@ -1,8 +1,8 @@
 // 実描画 — PC の地図の操作。重ねると名が出ることと、矢印キー。
 //   どの色のとき何という名か、名をどこに置くか、矢印でどれだけ動くかは test/unit/（hint・tap）。ここは、画面につないだ形だけを見る。
 import { readFileSync } from "node:fs";
-import { NEXT_BASE, must, watchTime, passTime } from "./lib.mjs";
-import { tileNumber } from "../map-math.mjs";
+import { NEXT_BASE, must, watchTime, passTime } from "../lib.mjs";
+import { tileNumber } from "../../map-math.mjs";
 
 export const CASES = [];
 const PC = { width: 1280, height: 800 };
@@ -16,7 +16,7 @@ const centerOf = (page, s) => page.evaluate((s) => { const r = document.querySel
 const readPlace = (page) => page.evaluate(() => sessionStorage.getItem("konjaku-place-v1"));
 
 // 碑を通る横の線で、区分が替わる。本物の資料に頼らない。選ぶ場所は、碑の 100m ほど南
-const landformTable = JSON.parse(readFileSync(new URL("../../public/data/landform.json", import.meta.url), "utf8"));
+const landformTable = JSON.parse(readFileSync(new URL("../../../public/data/landform.json", import.meta.url), "utf8"));
 const SOUTH = "氾濫平野・海岸平野", NORTH = "台地･段丘", MONUMENT_AT = [35.672006, 139.799377], PLACE = [MONUMENT_AT[0] - .0009, MONUMENT_AT[1]];
 const codeOf = (label) => Object.entries(landformTable.codes).find(([, v]) => v === label)[0];
 // 場所の答えは真ん中の 1 枚で出て、境目の答えは 9 枚を待つ。真ん中のほかは、page.isHolding のあいだ返さない

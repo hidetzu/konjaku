@@ -154,7 +154,7 @@
   },
   "test/render/lib-page.mjs": {
     "no-warning-comments": {
-      "count": 4
+      "count": 6
     }
   },
   "test/render/lib-saved.mjs": {
@@ -162,12 +162,45 @@
       "count": 1
     }
   },
-  "test/render/next.mjs": {
+  "test/render/map/answer.mjs": {
     "no-unused-vars": {
-      "count": 3
+      "count": 1
     },
     "no-warning-comments": {
-      "count": 35
+      "count": 7
+    }
+  },
+  "test/render/map/border.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-warning-comments": {
+      "count": 1
+    }
+  },
+  "test/render/map/frame.mjs": {
+    "no-warning-comments": {
+      "count": 3
+    }
+  },
+  "test/render/map/meiji-land.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/render/map/save.mjs": {
+    "no-warning-comments": {
+      "count": 5
+    }
+  },
+  "test/render/map/search.mjs": {
+    "no-warning-comments": {
+      "count": 1
+    }
+  },
+  "test/render/next.mjs": {
+    "no-warning-comments": {
+      "count": 16
     }
   },
   "test/render/saved/list.mjs": {
