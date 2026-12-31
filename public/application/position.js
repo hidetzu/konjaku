@@ -2,7 +2,7 @@
 //   受け手が何をするかは知らない。見かたと年代の切り替えは、位置ではないので扱わない。
 //   地図の真ん中は持たない。いつも readPoint で読むので、地図とずれない。
 //
-// 環境: ブラウザと Node。import で読む
+// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuPosition
 
 /**
  * @typedef {import("../domain/point.js").Point} Point
@@ -11,6 +11,14 @@
  * @property {"moving" | "selected"} state  moving は、次の場所を選んでいる途中。前の答えを消してよい合図ではない
  * @property {Point | null} point  いま答えを出している場所。moving のあいだは前の場所。まだ 1 つも選んでいなければ null
  * @property {AbortSignal | null} signal  次の場所が決まるか discard を呼ぶと、止まる。遅れて届いた答えは、これを見て捨てる
+ *
+ * @typedef {object} MapView  映っている範囲。知らせるたびに新しく作る
+ * @property {number} left  左上の、地面での位置（縮尺 z の画素）
+ * @property {number} top
+ * @property {number} w  幅と高さ（画素）
+ * @property {number} h
+ * @property {number} z  縮尺
+ * @property {number} coveredTop  地図の上の端から、検索欄に隠れる高さ
  */
 
 /** 止まってから選んだと決めるまで（ミリ秒）。動かしているあいだは調べない。 */
@@ -20,7 +28,8 @@ const startTimer = (run, ms) => { const timer = setTimeout(run, ms); return () =
 // 受け手の間違いは、ほかの受け手を止めずに、ふつうの間違いとして外へ出す
 const throwLater = (error) => setTimeout(() => { throw error; });
 
-const createChannel = (reportTo) => {
+/** 知らせの口 1 つ。登録した受け手へ、値を届ける。 */
+const createChannel = (reportTo = throwLater) => {
   // 知らせる口が落ちても、後ろの受け手へ届ける
   const report = (error) => { try { reportTo(error); } catch (failure) { throwLater(error); throwLater(failure); } };
   const listeners = new Set();
@@ -42,6 +51,39 @@ const createChannel = (reportTo) => {
       listeners.add(listener);
       if (version) tell(listener);
       return () => { listeners.delete(listener); };
+    },
+  };
+};
+
+// 地面の位置（縮尺 z の画素）と、画面の位置（地図の左上から）の行き来。印を置く所も、指した所を読む所も、ここを通す
+/** @type {(view: MapView, ground: [number, number]) => [number, number]} */
+export const toScreen = (view, [x, y]) => [x - view.left, y - view.top];
+/** @type {(view: MapView, screen: [number, number]) => [number, number]} */
+export const toGround = (view, [x, y]) => [view.left + x, view.top + y];
+
+/**
+ * 範囲を受ける物の一式を、名で入れ替える。名の意味は知らない。
+ *   外してから登録するまでのあいだに、板を測り直して範囲を知らせられるように、2 つに分けてある。
+ *   いま出している名をもう一度渡しても、何もしない。出ている物を、消して作り直さない。
+ * @param {(listener: (view: MapView) => void) => (() => void)} onView
+ * @param {Record<string, { draw: (view: MapView) => void, hide: () => void }[]>} layersOf  hide は、外したときに 1 回呼ぶ
+ */
+export const createLayerSwitch = (onView, layersOf) => {
+  let shown = null, removals = [];
+  const leave = (next) => {
+    if (next === shown) return;
+    for (const remove of removals) remove();
+    shown = null; removals = [];
+  };
+  return {
+    /** 次に出す名を渡す。いまの一式を外す。 */
+    leave,
+    /** 登録する。もう知らせた範囲が在れば、すぐ 1 回届く。 */
+    enter(name) {
+      if (name === shown) return;
+      leave(name);
+      shown = name;
+      removals = layersOf[name].map(({ draw, hide }) => { const stop = onView(draw); return () => { stop(); hide(); }; });
     },
   };
 };
@@ -90,4 +132,5 @@ const createPosition = ({ readPoint, startWait = startTimer, report = throwLater
   };
 };
 
-export { createPosition, SETTLE_MS };
+export { createPosition, createChannel, SETTLE_MS };
+globalThis.KonjakuPosition = { createPosition, createChannel, SETTLE_MS };   // globalThis から引いている側（検査）のための橋

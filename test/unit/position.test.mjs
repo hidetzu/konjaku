@@ -1,7 +1,7 @@
 // 位置の知らせ。いつ、何回、どの場所が届くか。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createPosition, SETTLE_MS } from "../../public/application/position.js";
+import { createPosition, createLayerSwitch, toScreen, toGround, SETTLE_MS } from "../../public/application/position.js";
 
 // 時計は手で進める。場所は、比べやすい字にする
 const setUp = () => {
@@ -140,4 +140,43 @@ test("受け手の中で次の知らせを出しても、古い値はあとか�
   assert.deepEqual([places, waits.length], [["selected B"], 0], "選び直したあとに、前の分の時計を始めない");
   pass();
   assert.deepEqual(places, ["selected B"]);
+});
+
+// 一式を 2 つ持つ入れ替え。届いた物と、外した物を、順に控える
+const setUpSwitch = () => {
+  const { position } = setUp(), seen = [];
+  const layer = (name) => ({ draw: (view) => { seen.push(`${name} ${view}`); }, hide: () => { seen.push(`${name} を外す`); } });
+  const layers = createLayerSwitch(position.onView, { none: [], one: [layer("色")], two: [layer("写真"), layer("枠")] });
+  const taken = () => seen.splice(0);
+  return { position, layers, taken };
+};
+
+test("入れ替えると、前の一式は外れて届かなくなり、次の一式に 1 回ずつ届く", () => {
+  const { position, layers, taken } = setUpSwitch();
+  position.showView("A");
+  layers.leave("one"); layers.enter("one");
+  assert.deepEqual(taken(), ["色 A"]);
+  layers.leave("two"); position.showView("B");
+  assert.deepEqual(taken(), ["色 を外す"], "外してから登録するまでは、どちらにも届かない");
+  layers.enter("two");
+  assert.deepEqual(taken(), ["写真 B", "枠 B"]);
+  layers.leave("none"); layers.enter("none"); position.showView("C");
+  assert.deepEqual(taken(), ["写真 を外す", "枠 を外す"]);
+  layers.enter("one"); layers.enter("two");
+  assert.deepEqual(taken(), ["色 C", "色 を外す", "写真 C", "枠 C"], "外すのを忘れても、2 つ重ならない");
+});
+
+test("同じ名を何度渡しても、外さず、登録も増えない", () => {
+  const { position, layers, taken } = setUpSwitch();
+  position.showView("A"); layers.enter("one"); taken();
+  for (let i = 0; i < 3; i++) { layers.leave("one"); layers.enter("one"); }
+  assert.deepEqual(taken(), []);
+  position.showView("B");
+  assert.deepEqual(taken(), ["色 B"]);
+});
+
+test("地面の位置と画面の位置を行き来できる", () => {
+  const view = { left: 1000, top: 2000, w: 390, h: 844, z: 16, coveredTop: 60 };
+  assert.deepEqual(toScreen(view, [1010, 1980]), [10, -20]);
+  assert.deepEqual(toGround(view, [10, -20]), [1010, 1980]);
 });

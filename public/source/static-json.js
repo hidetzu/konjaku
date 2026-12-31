@@ -34,7 +34,7 @@ const HANDOFF_CODE_TIMEOUT_MS = 20000;
 //   配っていないものを取りに行くのは、こちらの不具合であって、
 //   利用者に「無い」と言ってよいことではない（掟 §1）。
 //   何が無いかの判断は、呼ぶ側の Domain が、読めた中身を見て決める
-//   （source/nearby/monuments.js は、束を読めたかどうかで absent と unreachable を分けている）。
+//   （災害の碑は、束を読めたかどうかで「無い」と「読めない」を分けている）。
 async function fetchFile(path, opt) {
   const f = opt?.fetch ?? globalThis.fetch;
   if (typeof f !== "function") return { state: "unreachable", why: "取りに行けない" };
@@ -75,5 +75,12 @@ const loadModule = async (file, needs) => {
   return import(new URL(file, document.baseURI).href);
 };
 
-export { fetchFile, loadModule, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };
-globalThis.KonjakuStatic = { fetchFile, loadModule, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };   // まだ import していない側のための橋
+// 資料を読む部品を、画面が動き出したあとで読んで作る関数を返す。画面の入口が、読む部品の住所を画面に持たせずに渡すため。
+//   返した関数は、部品が届かなければ投げる。もう 1 度呼べば、頼み直す。
+// file   その部品。import する物は、もう読んである物だけにする
+// name   その部品が export する、作る関数の名
+// parts  作る関数に渡す物
+const createLateSource = (file, name, parts) => async () => (await loadModule(file, [file]))[name](parts);
+
+export { fetchFile, loadModule, createLateSource, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };
+globalThis.KonjakuStatic = { fetchFile, loadModule, createLateSource, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };   // まだ import していない側のための橋
