@@ -9,7 +9,7 @@
 // **走った suite と件数は、出力の1行目で名乗る**（黙って絞らない）。
 
 // **2026-09-01 に、β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
-import { readCases } from "./render-cases.mjs";
+import { guardRun, readCases } from "./render-cases.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
@@ -225,13 +225,12 @@ const shareInBrowser = (b) => {
 shareInBrowser(browser);
 const launch = chromium.launch.bind(chromium);
 chromium.launch = async (...options) => shareInBrowser(await launch(...options));
-// 検査が画面に仕掛けた手（返事を作る関数など）が、だれも待っていない所で投げると、走者ごと止まり、落ちたと言わずに終わる。
-//   止まらずに受け取り、そのとき流していた検査を落とす
-let strays = [];
-for (const kind of ["uncaughtException", "unhandledRejection"]) process.on(kind, (error) => strays.push(String(error?.message ?? error).split("\n")[0]));
+// 待たれていない所で投げられた物を受け取り、走者が倒れたら 1 で終わる。ここから先は、最後まで着かないかぎり、終わりの番号は 1
+const guard = guardRun();
+const sayStrays = (label, strays) => `  \x1b[31m✗\x1b[0m ${label}検査の仕掛けが、待たれていない所で投げた: ${strays[0]}${strays.length > 1 ? `（ほか ${strays.length - 1} 回）` : ""}`;
+try {
 for (const c of RUN) {
   const failedBefore = failed;
-  strays = [];
   // **再試行するのは `dep` が付いたケースだけ。** 付いていないケースの失敗は、
   //   こちらの不具合なので隠さない。付いているものも **1 回だけ**。
   //   2 回目も落ちたら落とす。「たまに落ちる」を「落ちない」に見せかけない。
@@ -243,12 +242,14 @@ for (const c of RUN) {
     retried++;
     console.log(`      \x1b[33m⟳ 再試行（${c.dep} が返らなかった可能性）\x1b[0m`);
   }
+  const strays = guard.take();
   if (strays.length) {
     if (failed === failedBefore) failed++;
-    console.log(`  \x1b[31m✗\x1b[0m ${c.name} — 検査の仕掛けが、待たれていない所で投げた: ${strays[0]}${strays.length > 1 ? `（ほか ${strays.length - 1} 回）` : ""}`);
+    console.log(sayStrays(`${c.name} — `, strays));
   }
   if (STOP && failed) { console.log(`\x1b[33m--stop: 落ちたので止めた（残り ${RUN.length - RUN.indexOf(c) - 1} 件は流していない）\x1b[0m`); break; }
 }
+} catch (error) { guard.fall(error); }
 
 // 1 件を回す。落ちて、かつ**やり直す価値がある**なら true を返す
 async function runCase(c, attempt) {
@@ -371,10 +372,16 @@ async function runCase(c, attempt) {
   return false;
 }
 
-await browser.close();
-for (const { owner, text } of mistakes.takeRest()) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${owner?.name} — 終わったあとに: ${text}`); }
-stop();
-if (READS_FILE) await writeFile(READS_FILE, `${JSON.stringify(readsByCase, null, 1)}\n`);
+try {
+  await browser.close();
+  // 最後の検査のあと、ブラウザを閉じるまでに投げられた分
+  const strays = guard.take();
+  if (strays.length) { failed++; console.log(sayStrays("最後の検査のあとに、", strays)); }
+  guard.stopCollecting();
+  for (const { owner, text } of mistakes.takeRest()) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${owner?.name} — 終わったあとに: ${text}`); }
+  stop();
+  if (READS_FILE) await writeFile(READS_FILE, `${JSON.stringify(readsByCase, null, 1)}\n`);
+} catch (error) { guard.fall(error); }
 
 console.log(`\n${"─".repeat(52)}`);
 // **再試行を黙って飲み込まない。** 増えていくなら、外部が落ちているか検査が悪い
@@ -452,3 +459,5 @@ console.log(`\n\x1b[1m外部への出方\x1b[0m`);
 console.log(ONLY || NAMES_FILE
   ? `\x1b[33m${RUN.length} 件は描画できた（⚠ 全 ${CASES.length} 件のうち、選んだぶんだけ）\x1b[0m`
   : `\x1b[32m${RUN.length} 件すべて描画できた\x1b[0m`);
+// 最後まで着いた。落ちが在れば、上で 1 で終わっている
+guard.arrive();
