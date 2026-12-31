@@ -22,6 +22,7 @@ import { CASES as ESC_CASES } from "./render/esc-missing.mjs";
 import { CASES as DELETE_CASES } from "./render/saved-delete.mjs";
 import { CASES as BORDER_MARK_CASES } from "./render/border-mark.mjs";
 import { CASES as NO_LANDFORM_CASES } from "./render/no-landform.mjs";
+import { CASES as EXTRA_PAGE_CASES } from "./render/extra-pages.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
@@ -37,7 +38,7 @@ if (unknownArgs.length) {
 }
 
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
-const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES];
+const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES];
 const SUITES = { next: NEXT_CASES };
 NEXT_CASES.push(...DELETE_CASES);
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
@@ -163,6 +164,46 @@ const shelf = createShelf();
 // ⚠ **外部とは「この検査が立てたサーバ以外」**。⚠ localhost は数えない
 // ⚠ **口が 2 つある**（β と v0.1.0）。⚠ **どちらも「外」ではない**（2026-08-29）。
 const OUTSIDE = (u) => /^https?:\/\//.test(u) && !u.startsWith(BASE) && !u.startsWith(NEXT_BASE);
+
+// 使い回しは、画面を開く前に、器（context）へ付ける。検査が自分で開く器とブラウザ（別のタブ、字の大きさ、別の端末）にも付く。
+//   検査が仕込む返事のほうが、必ず勝つ。Playwright は、あとから足した経路と、画面に足した経路を先に聞くため。
+//   検査へ渡る器には、もう付いているので、検査がこれより先に仕込むことはできない（render/extra-pages.mjs が確かめる）。
+// GET だけ。送るもの（計測など）は控えない。
+// `noShelf` の検査では使わない（hidetzu/konjaku#191）。主題が「待っているあいだの見え方」だと、控えから返すと意味が変わる。
+// `KONJAKU_NO_SHELF=1` で切れる。控えのせいかを、手元で切り分けるためのもの。CI では切らない。
+let sharing = true;   // いま流している検査で使うか
+let failedReplies = 0;
+const shareReplies = async (context) => {
+  if (!sharing || process.env.KONJAKU_NO_SHELF) return;
+  await context.route((u) => OUTSIDE(u.href), async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    // 1 つの URL を Range で切り出して読むもの（下地のベクトルタイル）は、範囲ごとに別の返事
+    const key = `${route.request().url()} ${route.request().headers().range ?? ""}`;
+    let rec, failure = null;
+    try {
+      rec = await shelf.get(key, async () => {
+        const res = await route.fetch();
+        // 状態も見出しも中身も、返ってきたものをそのまま控える
+        const reply = { status: res.status(), headers: res.headers(), body: await res.body() };
+        // 500 番台は、この 1 回だけに返し、控えない。404（無い）、403・429（断られた）は控える。断られている相手へ、検査の数だけ頼み直さない
+        if (reply.status >= 500) { failedReplies++; failure = reply; throw new Error(`HTTP ${reply.status}`); }
+        return reply;
+      });
+    } catch {
+      // 取りに行けなかったものは控えない。「取れなかった」を答えに変えない（掟 §1）
+      return failure ? route.fulfill(failure) : route.abort();
+    }
+    return route.fulfill(rec);
+  });
+};
+const shareInBrowser = (b) => {
+  const newContext = b.newContext.bind(b);   // newPage も、中でこれを呼ぶ
+  b.newContext = async (...options) => { const context = await newContext(...options); await shareReplies(context); return context; };
+  return b;
+};
+shareInBrowser(browser);
+const launch = chromium.launch.bind(chromium);
+chromium.launch = async (...options) => shareInBrowser(await launch(...options));
 for (const c of RUN) {
   // ⚠ **再試行するのは `dep` が付いたケースだけ。** 付いていないケースの失敗は、
   //   こちらの不具合なので隠さない。付いているものも **1 回だけ**。
@@ -190,6 +231,7 @@ async function runCase(c, attempt) {
   //     ⚠ ブラウザの既定（明るい）で全部が走る。**
   //   ⚠ **いまあるケースは、⚠ 暗い色みの画面に対して書かれている。**⚠ だから ⚠ **暗いに固定する。**
   //   ⚠ **明るい色みは、⚠ `colorScheme: "light"` を指定したケースが見る**（⚠ 混ぜない）。
+  sharing = !c.noShelf;
   const page = await browser.newPage({
     viewport: c.viewport ?? { width: 1200, height: 780 }, hasTouch: !!c.hasTouch,
     colorScheme: c.colorScheme ?? "dark",
@@ -229,33 +271,7 @@ async function runCase(c, attempt) {
 
   try {
     // 通信断・無応答を作るケースは、ページを開く前に仕込む
-    // ⚠ **ケースの `setup` より先に置く。**⚠ Playwright は ⚠ **後から足した経路が勝つ**ので、
-  //   ⚠ ケース自身が経路を差し替えているなら（404 を返す検査など）、⚠ **そちらが勝つ。**
-  // ⚠ **GET だけ。**⚠ 送るもの（計測など）は控えない。
-  // ⚠ **切れるようにしておく**（`KONJAKU_NO_SHELF=1`）。⚠ **控えのせいかを切り分けるため。**
-  //   ⚠ **CI では切らない。**⚠ 手元で「控えを外すと直るか」を見るためだけのもの。
-  // ⚠ **`noShelf` のケースは控えを使わない**（2026-08-22。hidetzu/konjaku#191）。
-  //   ⚠ **主題が「待っているあいだの見え方」のケースは、⚠ 温まった控えから返すと意味が変わる。**
-  //   ⚠ **実測**: 「判定を待つあいだ、現在の写真を先に見せる」は、⚠ 控えを使うと
-  //     ⚠ **待機中の写真が 2/4 枚 → 4/4 枚**になった（⚠ **緑のままだが、⚠ 冷えた状態を測れていない**）。
-  if (!c.noShelf && !process.env.KONJAKU_NO_SHELF) await page.route((u) => OUTSIDE(u.href), async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    // 1 つの URL を Range で切り出して読むもの（下地のベクトルタイル）は、範囲ごとに別の返事
-    const key = `${route.request().url()} ${route.request().headers().range ?? ""}`;
-    let rec;
-    try {
-      rec = await shelf.get(key, async () => {
-        const res = await route.fetch();
-        // ⚠ **状態も見出しも中身も、⚠ 返ってきたものをそのまま控える**
-        return { status: res.status(), headers: res.headers(), body: await res.body() };
-      });
-    } catch {
-      // ⚠ **取りに行けなかったものは控えない。**⚠ 「取れなかった」を答えに変えない（掟 §1）
-      return route.abort();
-    }
-    return route.fulfill(rec);
-  });
-  await c.setup?.(page);
+    await c.setup?.(page);
     // ⚠ **`goto` を渡せる**（2026-08-30）。⚠ **`referer` を付けて開く形が要る**
     //   （⚠ 「新しいタブで開いた」＝ ⚠ 同じサイトの referrer なのに履歴が無い、を作る）。
     await page.goto((c.origin ?? BASE) + c.path,
@@ -370,6 +386,7 @@ if (measured.length) {
   console.log(`\n\x1b[1m控え（同じものを 2 回取りに行かない）\x1b[0m`);
   console.log(`  ⚠ **本当に外へ出た ${t.real} 本** ／ 控えから返した ${t.replayed} 本`
     + `（別々の URL ${t.kept} 本）`);
+  if (failedReplies) console.log(`  500 番台の返事 ${failedReplies} 本は、控えずにその 1 回だけへ返した（上の本数に入れていない）`);
   console.log(`  ⚠ **1 回目は必ず実物。**⚠ 状態も中身もそのまま再生している（404 は 404 のまま）`);
 }
 console.log(`\n\x1b[1m外部への出方\x1b[0m`);
