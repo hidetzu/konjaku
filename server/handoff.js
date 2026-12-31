@@ -21,7 +21,7 @@ export const CODE_LENGTH = 8;
 //   画面は、返した ttl_sec から「あと何分」を作る。
 export const DEFAULTS = {
   ttlSec: 300,            // 5 分。PC を開いてから押す使い方なので、短くてよい
-  maxPayload: 20000,      // 端末が圧縮した字で、500 件が 9,172 字、700 件が 12,829 字だった（2026-08-29 に測った。場所の名前や区分で変わる）
+  maxPayload: 20000,      // 端末が圧縮した字で、500 件が 9,172 字、700 件が 12,829 字（場所の名前や区分で変わる）
   attemptLimit: 30,       // 1 つの窓で試せる回数
   attemptWindowSec: 60,
   cleanupRows: 50,        // 1 文で消す行数の上限
@@ -153,7 +153,7 @@ async function sweep(db, now, s) {
 //   だれも共有しない日が続くと、sweep は動かず、期限の切れた一覧（座標が入っている）が残り続けるため。
 // 1 文ずつ確定するので、途中で落ちても消えた分は戻らず、残りは次の回が消す。
 // くり返しは、1 つの表につき 20 回まで（1,000 行）。文は合わせて 40 で、
-//   無料プランの「1 回の起動で外へ 50 回まで」に収まる（2026-12-30 に確認）:
+//   無料プランの「1 回の起動で外へ 50 回まで」に収まる:
 //   https://developers.cloudflare.com/workers/platform/limits/
 export const CLEANUP_ROUNDS = 20;
 

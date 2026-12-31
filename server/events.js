@@ -12,7 +12,7 @@ import { dateString, monthsBefore } from "../public/domain/record-date.js";
 //   ずれたら検査が落とす。
 export const EVENTS = new Set([
   // detail_view は受け取らない（理由は、集計の道具の問い 3）。前の版の画面が開いたまま送ってきても数えない。
-  //   混ざると、やめた 2026-12-30 の後にも本数が出て、いつやめたのか読めなくなる。前の行は、13 か月たつまで残る。
+  //   混ざると、いつやめたのか読めなくなる。前の行は、13 か月たつまで残る。
   "page_load", "map_opened", "save_place", "shared",
   // 土地の境目の判定。出せなかったときも受け取る。出せたときだけだと、何回のうちの何回かが言えない
   "border_judged",
@@ -92,7 +92,7 @@ export const EVENTS_KEEP_MONTHS = 13;
 // 1 回に消す行の上限。残りは、1 時間後の次の回が消す。
 //   1 行消すと、表と索引 4 本で 5 行の書き込みになる。毎時 500 行で 1 日 6 万行になり、
 //   無料枠（1 日 10 万行。計測を書く分も同じ枠）に収まる。
-//   https://developers.cloudflare.com/d1/platform/pricing/（2026-12-31 に確認）
+//   https://developers.cloudflare.com/d1/platform/pricing/
 export const EVENTS_DELETE_ROWS = 500;
 
 // 呼ぶのは入口の scheduled（1 時間に 1 回）。

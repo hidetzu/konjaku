@@ -113,41 +113,6 @@
       "count": 45
     }
   },
-  "scripts/build-muni.mjs": {
-    "no-warning-comments": {
-      "count": 12
-    }
-  },
-  "scripts/check-deploy.mjs": {
-    "no-warning-comments": {
-      "count": 24
-    }
-  },
-  "scripts/gate.mjs": {
-    "no-warning-comments": {
-      "count": 85
-    }
-  },
-  "scripts/generate-ogp.mjs": {
-    "no-warning-comments": {
-      "count": 10
-    }
-  },
-  "scripts/serve.mjs": {
-    "no-warning-comments": {
-      "count": 13
-    }
-  },
-  "scripts/stats.mjs": {
-    "no-warning-comments": {
-      "count": 112
-    }
-  },
-  "scripts/visual-decision.mjs": {
-    "no-warning-comments": {
-      "count": 46
-    }
-  },
   "test/check.mjs": {
     "no-unused-vars": {
       "count": 1

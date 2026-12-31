@@ -52,7 +52,7 @@
   "public/text/nearby-words.js": 6,
   "public/text/words.js": 30,
   "scripts/build-band.mjs": 1,
-  "scripts/build-landform.mjs": 3,
+  "scripts/build-landform.mjs": 2,
   "scripts/stats.mjs": 3,
   "test/check/claim.mjs": 16,
   "test/check/deliver.mjs": 29,
