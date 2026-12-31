@@ -38,6 +38,7 @@ component--modifier
 - AVOID: `.box` / `.area` / `.big` / `.small` / `.left` / `.right` / `.text1` / `.panel2`。
 - SHOULD: 状態は modifier で表す。
 - MUST: `components/` に在る部品について、部品の見た目は、幅の違いも状態も `public/components/<名>/<名>.css` の 1 か所に書く。画面の CSS は、部品をどこに置くかと、いつ出すかだけ。
+- MUST: 部品の内側の余白は、部品が決める。画面ごとに変えるときは、部品が名を決めた変数（例 `--page-top`）で渡し、部品の中を画面の CSS から書き替えない。
 
 ## セレクタ
 
