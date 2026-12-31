@@ -3,7 +3,7 @@
 // 外の資料は、すべてここで返す（国土地理院にも J-SHIS にも行かない）。
 import { NEXT_BASE, must, replyLandEdge } from "./lib.mjs";
 import { metersPerPixel, tileNumber } from "../map-math.mjs";
-import { replyOutside } from "./read-wide.mjs";
+import { replyOutside } from "./saved/read-wide.mjs";
 
 const here = { lat: 35.6717, lon: 139.7965 };   // 半径 5km に碑が 3 つあり、どれも小さい地図に入る
 const openUp = { "access-control-allow-origin": "*" };

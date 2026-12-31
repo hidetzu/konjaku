@@ -127,12 +127,57 @@
       "count": 3
     }
   },
+  "test/render/across/handoff.mjs": {
+    "no-warning-comments": {
+      "count": 5
+    }
+  },
+  "test/render/across/pages.mjs": {
+    "no-warning-comments": {
+      "count": 3
+    }
+  },
+  "test/render/across/tabs.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/render/docs/pages.mjs": {
+    "no-warning-comments": {
+      "count": 2
+    }
+  },
+  "test/render/every/measure.mjs": {
+    "no-warning-comments": {
+      "count": 3
+    }
+  },
+  "test/render/lib-page.mjs": {
+    "no-warning-comments": {
+      "count": 4
+    }
+  },
+  "test/render/lib-saved.mjs": {
+    "no-warning-comments": {
+      "count": 1
+    }
+  },
   "test/render/next.mjs": {
     "no-unused-vars": {
-      "count": 4
+      "count": 3
     },
     "no-warning-comments": {
-      "count": 57
+      "count": 35
+    }
+  },
+  "test/render/saved/list.mjs": {
+    "no-warning-comments": {
+      "count": 1
+    }
+  },
+  "test/render/saved/share.mjs": {
+    "no-warning-comments": {
+      "count": 3
     }
   },
   "test/unit/ground.test.mjs": {

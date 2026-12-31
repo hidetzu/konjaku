@@ -3,9 +3,9 @@
 // 外の資料は、すべてここで返す（国土地理院にも J-SHIS にも行かない）。
 //   見ているのは画面の動きで、資料の中身ではない。
 // 画面の字は書き写さない。字を直したときに、動きの検査まで落ちないように。
-import { NEXT_BASE, must } from "./lib.mjs";
-import { tileNumber } from "../map-math.mjs";
-import { handoffEndpoint } from "./next.mjs";
+import { NEXT_BASE, must } from "../lib.mjs";
+import { tileNumber } from "../../map-math.mjs";
+import { handoffEndpoint } from "../lib-saved.mjs";
 
 export const SAVED_KEY = "konjaku-next-saved-v1";
 export const placeA = { lat: 35.67170, lon: 139.79650, name: "甲の町", value: "旧水部", at: 1788000000000 };

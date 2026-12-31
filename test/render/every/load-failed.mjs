@@ -1,7 +1,7 @@
 // 実描画 — はじめに読む部品が 1 つでも届かなければ、画面を動かさず「画面を読み込めませんでした。読み直す」と出し、押すと元に戻ること。
 //
 // 字と置き場所は test/unit/script-order.test.mjs が見る。字を無害にする部品（escape-html.js）が届かないときは esc-missing.mjs。
-import { NEXT_BASE, must } from "./lib.mjs";
+import { NEXT_BASE, must } from "../lib.mjs";
 
 export const CASES = [];
 

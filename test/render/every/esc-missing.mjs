@@ -1,8 +1,8 @@
 // 実描画 — 外から来た字を直す部品が届かなければ、画面を動かさずに知らせを出すこと。「読み直す」で戻ったあと、外から来た字が、タグや属性にならないこと。
 //
 // 字に印だけを付けて返し、画面の中に印の付いた要素ができないかを見る。外の資料は、すべてここで返す。
-import { NEXT_BASE, must } from "./lib.mjs";
-import { placeA, replyOutside, put } from "./read-wide.mjs";
+import { NEXT_BASE, must } from "../lib.mjs";
+import { placeA, replyOutside, put } from "../saved/read-wide.mjs";
 import { block, checkNotice } from "./load-failed.mjs";
 
 export const CASES = [];

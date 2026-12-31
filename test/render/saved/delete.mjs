@@ -2,7 +2,7 @@
 //
 // 計算（外し方、戻す並び）は、計算の検査が見る。ここは、押した人に見えることと、端末に残る物。
 //   外の資料は、すべてここで返す。画面の字は、字の部品の SAVE と突き合わせる。
-import { NEXT_BASE, must } from "./lib.mjs";
+import { NEXT_BASE, must } from "../lib.mjs";
 import { placeA, placeB, placeC, SAVED_KEY, replyOutside, put, inAnotherTab, loaded, inspect } from "./read-wide.mjs";
 
 export const CASES = [];
