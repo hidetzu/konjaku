@@ -96,7 +96,7 @@ for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ
   const isEast = (url) => url.includes("/58218/25812."), sent = [];
   const landforms = openLandforms(page, async (url) => { sent.push(url); return isEast(url) && sent.filter(isEast).length === 1 ? oddReply : face(NATURAL); });
   const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms), first = await answerBorder(POINT), second = await answerBorder(POINT);
-  assert.deepEqual([first.state, first.reason], isUnread ? ["unreachable", "tileUnread"] : ["empty", "noBorderWithin"], "境目");
+  assert.deepEqual([first.state, first.reason ?? first.errorCode], isUnread ? ["unreachable", "badResponse"] : ["empty", "noBorderWithin"], "境目");
   assert.deepEqual([second.state, second.reason, sent.length], ["empty", "noBorderWithin", isUnread ? 10 : 9], "境目をもう一度調べると、読めなかった 1 枚だけ頼み直す");
 });
 

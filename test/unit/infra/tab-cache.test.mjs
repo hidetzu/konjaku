@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
+import { createAnswerIn, loadScript } from "../lib.mjs";
 
 const { KonjakuTabCache, KonjakuAnswerType } = loadScript(["domain/point/point.js", "domain/answer.js", "infra/tab-cache.js"]);
 const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.7967, lat: 35.6553 }, KEY = "konjaku:land:v3:35.65530,139.79670";
@@ -18,7 +18,7 @@ const askTwice = async (getStorage, found) => {
   assert.deepEqual(plain(await read(POINT)), plain(found));
   return { second: plain(await read(POINT)), count };
 };
-const answer = (state, fields = {}) => createAnswer({ state, ...fields });
+const answer = (state, { value = {}, reason, ...fields } = {}) => ({ ...createAnswerIn(createAnswer, state, { value, reason }), ...fields });
 const eras = (...states) => ({ eras: states.map((state) => ({ key: "1936", answer: answer(state) })) });
 
 test("決まった答えは控え、次からは読みに行かない。「無い」も答えなので控える", async () => {
@@ -89,10 +89,11 @@ test("わけの欄が無い前の控えも、いまの答えと同じに読め�
   const page = loadScript(["domain/answer.js", "infra/tab-cache.js", "text/land-names.js", "application/land/answer-point.js"]), { toLandformView, toLandCoverView } = page.KonjakuLandNames;
   const NATURAL = { key: "lowland", displayKey: "lowland" }, evidence = { tile: "t/16/1/1.geojson", zoom: 16, code: "5" };
   const landformOf = (create) => create({ value: { natural: NATURAL, artificial: create({ errorCode: "notFound" }, "absent"), isCoarse: false, origins: { natural: { why: "文", risk: "" }, artificial: null } }, evidence }, "ok");
-  const createNow = (fields) => page.KonjakuAnswerType.createAnswer(fields), createOld = ({ value, reason, evidence }, state) => page.KonjakuAnswerType.createAnswer({ state, value, reason, evidence });
+  const createNow = (fields) => page.KonjakuAnswerType.createAnswer(fields), createOld = ({ value, reason, evidence }, state) => ({ state, value: value ?? null, reason: reason ?? (state === "unreachable" ? "tileUnread" : null), source: null, asOf: null, basis: "measured", evidence: evidence ?? null });
   const photosOf = (create) => ({ eras: [...page.KonjakuPhotoHistory.ERA_KEYS].map((key, i) => ({ key, answer: i ? create({ errorCode: "notFound" }, "absent") : create({ value: { baseUrl: "b", ext: "png", zoom: 16 } }, "ok") })) });
   const CASES = [["landform", landformOf, toLandformView], ["landform", (create) => create({ errorCode: "notFound" }, "absent"), toLandformView], ["landCover", (create) => create({ value: { key: "paddy", displayKey: "paddy" } }, "ok"), toLandCoverView],
-    ["landCover", (create) => create({ reason: "noClass" }, "empty"), toLandCoverView], ["landCover", (create) => create({ errorCode: "notFound" }, "absent"), toLandCoverView], ["photos", photosOf, plain]];
+    ["landCover", (create) => create({ reason: "noClass" }, "empty"), toLandCoverView], ["landCover", (create) => create({ errorCode: "notFound" }, "absent"), toLandCoverView], ["photos", photosOf, plain],
+    ...[["landform", toLandformView], ["landCover", toLandCoverView]].map(([name, toView]) => [name, (create) => create({ errorCode: "serverError" }, "unreachable"), toView])];
   for (const [name, build, toView] of CASES) {
     const old = build(createOld), now = build(createNow), storage = createStorage({ [KEY]: JSON.stringify({ [name]: old }) });
     assert.ok(!JSON.stringify(old).includes("errorCode") && JSON.stringify(now).includes("errorCode"), "前と今の形が分かれていない（この検査が何も見ていない）");

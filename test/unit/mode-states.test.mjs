@@ -4,12 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { loadScript } from "./lib.mjs";
+import { createAnswerIn, loadScript } from "./lib.mjs";
 
 const { KonjakuAnswerPoint, KonjakuAnswerType: { createAnswer }, KonjakuModeBar } = loadScript(["application/land/answer-point.js", "map/mode-bar.js"]);
 const POINT = { lon: 139.8, lat: 35.6 }, KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
-const answer = (state, value, reason = "noClass") => createAnswer({ state, value: state === "ok" || state === "partial" ? value : null, reason: state === "empty" ? reason : null });
-const LANDFORM = { natural: { key: "lowland", displayKey: "lowland" }, artificial: createAnswer({ state: "absent" }), isCoarse: false, origins: { natural: { why: "", risk: "" }, artificial: null } };
+const answer = (state, value, reason) => createAnswerIn(createAnswer, state, { value, reason });
+const LANDFORM = { natural: { key: "lowland", displayKey: "lowland" }, artificial: createAnswer({ errorCode: "notFound" }), isCoarse: false, origins: { natural: { why: "", risk: "" }, artificial: null } };
 const photos = (...states) => ({ eras: KEYS.map((key, i) => ({ key, answer: answer(states[i] ?? states.at(-1), { baseUrl: "b", ext: "png", zoom: 16 }, "blank") })) });
 const PENDING = Symbol("届かない"), THROWS = Symbol("例外");
 

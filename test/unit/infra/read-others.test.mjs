@@ -79,6 +79,23 @@ for (const [source, { open, on404, good, value, count }] of Object.entries(SOURC
   });
 }
 
+// 地盤の住所には場所が、住所検索の住所には探した字が入る。答えは計測や控えへ渡りうるので、読めたときも、どの欄にも入れない
+const HIDDEN = ["139.7996", "35.6719", "position=", "まぼろし", encodeURIComponent("まぼろし"), "https://"];
+test("読めた答えと「無い」の、どの欄にも、頼んだ場所・探した字・住所が入らない", async () => {
+  const soilOf = (readOutside) => page.KonjakuGround.createReadGround({ readOutside })(POINT), searchOf = (readOutside) => page.KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside }).searchAddress("まぼろし");
+  const rawOf = (readOutside) => readOutside(`https://example.test/?position=139.7996,35.6719&q=${encodeURIComponent("まぼろし")}`, { source: "soil", isNotFound: ({ status }) => status === 404 });
+  for (const [name, read, answer, states] of [
+    ["読む口・読めた", rawOf, reply({ a: 1 }), ["ok"]], ["読む口・無い", rawOf, reply("", 404), ["absent"]],
+    ["地盤と揺れ・読めた", soilOf, GROUND, ["ok", "ok"]], ["地盤と揺れ・無い", soilOf, NOT_FOUND, ["absent", "absent"]],
+    ["住所・読めた", searchOf, SOURCES.addressSearch.good, ["ok"]], ["住所・0 件", searchOf, reply([]), ["empty"]],
+  ]) {
+    const { asked, readOutside } = openWith(() => answer), found = await read(readOutside), text = JSON.stringify(found);
+    assert.ok(asked.length && asked.every((url) => HIDDEN.some((part) => url.includes(part))), `${name}: 頼んだ住所に、隠す物が入っていない（この検査は何も見ていない）`);
+    assert.deepEqual(found.state ? [found.state] : Object.values(found).map(({ state }) => state), states, name);
+    assert.deepEqual(HIDDEN.filter((part) => text.includes(part)), [], name);
+  }
+});
+
 test("地盤と揺れ: 印の付いた 404 だけが「無い」。片方だけでも決まる", async () => {
   const { readOutside } = openWith((url) => (url.includes("sstrct") ? NOT_FOUND : reply("", 500))), { soil, forecast } = await page.KonjakuGround.createReadGround({ readOutside })(POINT);
   assert.deepEqual([soil.state, soil.errorCode, forecast.state, forecast.errorCode], ["absent", "notFound", "unreachable", "serverError"]);

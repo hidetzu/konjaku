@@ -226,8 +226,8 @@ test("画面へ渡す形: 地形の見出し。区分名を字に出さないと
 
 test("明治期を言えないわけは、答えの形から、それぞれ別の断りと、別の名になる。読み取れないことを、無いとも、届かなかったとも言わない", () => {
   const landform = toHeadlineAnswers({ landform: "湖" }).landform;
-  for (const [given, gap, reason] of [[{ state: "empty", reason: "noClass" }, "noClass", "noClass"], [{ state: "absent" }, "absent", "absent"],
-    [{ state: "unreachable", reason: "tileUnread" }, "unread", "unreachable"], [{ state: "unreachable" }, "unread", "unreachable"], [{ state: "empty", reason: "unknownColor" }, "unknownColor", "unmatched"]]) {
+  for (const [given, gap, reason] of [[{ reason: "noClass" }, "noClass", "noClass"], [{ errorCode: "notFound" }, "absent", "absent"],
+    [{ errorCode: "serverError" }, "unread", "unreachable"], [{ errorCode: "noConnection" }, "unread", "unreachable"], [{ reason: "unknownColor" }, "unknownColor", "unmatched"]]) {
     const landCover = createAnswer(given);
     assert.equal(composeHeadline({ landform, landCover }).note, OTHERS[`gap.${gap}`], reason);
     assert.deepEqual({ ...KonjakuLandNames.toLandCoverView(landCover) }, { kind: "none", reason });
@@ -235,7 +235,7 @@ test("明治期を言えないわけは、答えの形から、それぞれ別�
 });
 
 test("明治期の区分は、面なら area、線なら structure。名は表のまま", () => {
-  const kinds = [...KonjakuLandCover.LAND_COVERS].map(({ landCover }) => KonjakuLandNames.toLandCoverView(createAnswer({ state: "ok", value: landCover })));
+  const kinds = [...KonjakuLandCover.LAND_COVERS].map(({ landCover }) => KonjakuLandNames.toLandCoverView(createAnswer({ value: landCover })));
   assert.equal(kinds.length, 14);
   assert.deepEqual(kinds.filter(({ kind }) => kind !== "area").map((view) => ({ ...view })), [{ kind: "structure", value: "堤防" }]);
   assert.ok(kinds.every(({ value }) => value));
@@ -246,10 +246,10 @@ const VIEW = { origin: "map", lead: { kind: "loading" }, border: null, story: nu
 const placeText = (more) => KonjakuHeadline.toPlaceText({ ...VIEW, ...more });
 const plain = (value) => JSON.parse(JSON.stringify(value));   // 器の中の並びは、外の並びと型が違う
 const leadText = (lead) => { const { label, title, text, note } = placeText({ lead }); return plain([label, title, text, note]); };
-const landformOf = (name, more = {}) => createAnswer({ state: "ok", value: { natural: KonjakuLandform.findLandform(name), artificial: null, isCoarse: false, ...more } });
+const landformOf = (name, more = {}) => createAnswer({ value: { natural: KonjakuLandform.findLandform(name), artificial: null, isCoarse: false, ...more } });
 const landCoverOf = (name) => toHeadlineAnswers({ meiji: { kind: "area", value: name } }).landCover;
 const historyOf = (...answers) => ({ eras: ["1936", "1945", "1961", "1974", "1979", "1984", "1987"].map((key, i) => ({ key, answer: createAnswer(answers[i % answers.length]) })) });
-const UNREAD = createAnswer({ state: "unreachable" }), NO_CLASS = createAnswer({ state: "empty", reason: "noClass" }), ABSENT = createAnswer({ state: "absent" });
+const UNREAD = createAnswer({ errorCode: "serverError" }), NO_CLASS = createAnswer({ reason: "noClass" }), ABSENT = createAnswer({ errorCode: "notFound" });
 
 test("板の字: まだのときは、調べていることと、名乗りだけ", () => {
   assert.deepEqual(plain(placeText({ origin: "here" })), { origin: "いまいる場所", label: "", title: ["この場所を調べています"], text: "", note: "", canTruncate: false, isHeadUnread: false,
@@ -289,9 +289,9 @@ test("板の字: 表は、取得先ごとに 1 行。言えない物は、わけ
 
 test("板の字: 写真の行は、1 つも残っていないときだけ。読めなかった年代が在れば、残っていないとは言わない", () => {
   const photo = (...answers) => placeText({ sources: { ...VIEW.sources, photoHistory: historyOf(...answers) } }).sources.photo?.text ?? null;
-  assert.equal(photo({ state: "absent" }), "この場所には、昔の空中写真が残っていません");
-  for (const answers of [[{ state: "unreachable" }], [{ state: "absent" }, { state: "unreachable" }]]) assert.equal(photo(...answers), "昔の空中写真を、うまく読み込めませんでした");
-  assert.equal(photo({ state: "ok", value: { baseUrl: "https://example.test", ext: "png", zoom: 16 } }, { state: "unreachable" }), null);
+  assert.equal(photo({ errorCode: "notFound" }), "この場所には、昔の空中写真が残っていません");
+  for (const answers of [[{ errorCode: "serverError" }], [{ errorCode: "notFound" }, { errorCode: "serverError" }]]) assert.equal(photo(...answers), "昔の空中写真を、うまく読み込めませんでした");
+  assert.equal(photo({ value: { baseUrl: "https://example.test", ext: "png", zoom: 16 } }, { errorCode: "serverError" }), null);
 });
 
 test("板の字: 「少し待って」は、地形を読めないか、地形が無くて明治期を読めないとき。地形が在れば言わない", () => {

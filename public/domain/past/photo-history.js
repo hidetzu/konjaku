@@ -4,8 +4,9 @@
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuPhotoHistory
 
 import * as KonjakuAnswerType from "../answer.js";
+import * as KonjakuErrorCode from "../error-code.js";
 
-const { createAnswer } = KonjakuAnswerType;
+const { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode;
 
 /**
  * @typedef {"1936" | "1945" | "1961" | "1974" | "1979" | "1984" | "1987"} EraKey  撮り始めの年
@@ -39,7 +40,7 @@ const isKnown = (answer) => answer?.state === "ok" ? !!(answer.value?.baseUrl &&
   : answer?.state === "empty" ? answer.reason === "blank" : answer?.state === "absent" || answer?.state === "unreachable";
 const erasOf = (photoHistory) => ERA_KEYS.map((key) => {
   const given = Array.isArray(photoHistory?.eras) ? photoHistory.eras.find((era) => era?.key === key) : null;
-  return isKnown(given?.answer) ? given : { key, answer: createAnswer({ state: "unreachable" }) };
+  return isKnown(given?.answer) ? given : { key, answer: createAnswer({ errorCode: ERROR_CODE.badResponse }) };
 });
 
 /** 写真が残っている年代。古い順。 */

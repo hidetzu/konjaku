@@ -99,7 +99,7 @@ addCase("読めないときは「無い」と言わず、押せば調べ直し�
 addCase("碑が無く、境目が分からないときは、碑の 1 文と出典だけになり、前の場所の字も「無い」も出さない", async (page) => {
   await both(page);
   const r = await page.evaluate(() => {
-    const before = near.innerText, answer = { monument: { state: "empty", value: null }, border: { state: "absent", reason: "noLandformHere", value: null } };
+    const before = near.innerText, answer = { monument: { state: "empty", value: null }, border: { state: "empty", reason: "noLandformHere", value: null } };
     showNearby(answer);
     return { before, headline: KonjakuNearbyWords.fit(findNearby({ monuments: answer.monument, border: answer.border, walk: { state: "empty", value: null } }))?.lead, list: near.innerText.trim(), buttons: near.querySelectorAll("button").length };
   });

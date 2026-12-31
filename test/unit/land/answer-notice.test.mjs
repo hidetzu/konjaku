@@ -140,12 +140,15 @@ test("境目は、だれが何度聞いても 1 回。もう一度のときだ�
 });
 
 test("足元の区分が無い・読めないときは、境目を頼まずに答える。読めないときに「もう一度」と言われたら頼む", async () => {
-  for (const [state, border] of [["empty", ["absent", "noLandformHere"]], ["absent", ["absent", "noLandformHere"]], ["unreachable", ["unreachable", "tileUnread"]]]) {
-    const s = setUp(); s.position.settleNow(); s.sent["地形 A"].done({ state, value: null, reason: "noClass" }); await wait();
-    const { state: actual, reason } = await s.seen.at(-1).findBorder(); assert.deepEqual([actual, reason, borderCalls(s)], [...border, 0]);
-    const told = s.seen.at(-1).border; assert.deepEqual([s.seen.length, told.state, told.reason], [2, ...border]);
+  for (const [state, border] of [["empty", ["empty", "noLandformHere", null]], ["absent", ["empty", "noLandformHere", null]], ["unreachable", ["unreachable", null, "refused"]]]) {
+    const s = setUp(); s.position.settleNow(); s.sent["地形 A"].done({ state, value: null, reason: "noClass", errorCode: state === "unreachable" ? "refused" : null }); await wait();
+    const { state: actual, reason, errorCode } = await s.seen.at(-1).findBorder(); assert.deepEqual([actual, reason, errorCode, borderCalls(s)], [...border, 0]);
+    const told = s.seen.at(-1).border; assert.deepEqual([s.seen.length, told.state, told.reason, told.errorCode], [2, ...border]);
     s.seen.at(-1).findBorder({ isRetry: true }); assert.equal(borderCalls(s), 1);
   }
+  // 控えが壊れていて、わけの名が無いときも、例外で止めない
+  const s = setUp(); s.position.settleNow(); s.sent["地形 A"].done({ state: "unreachable", value: null }); await wait();
+  assert.equal((await s.seen.at(-1).findBorder()).errorCode, "badResponse");
 });
 
 test("同じ場所を選び直すと、調べ直す。あとから聞き始めても、いまの答えがすぐ届く", async () => {

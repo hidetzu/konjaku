@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { createAnswer } from "../../../public/domain/answer.js";
 import { viewPlace } from "../../../public/application/land/view-place.js";
 
-const POINT = { lon: 139.7967, lat: 35.6553 }, UNREAD = createAnswer({ state: "unreachable" }), NO_CLASS = createAnswer({ state: "empty", reason: "noClass" });
-const LANDFORM = createAnswer({ state: "ok", value: { natural: { key: "marsh", displayKey: "marsh" }, artificial: null, isCoarse: false } });
-const LAND_COVER = createAnswer({ state: "ok", value: { key: "field", displayKey: "field", isLine: false } });
+const POINT = { lon: 139.7967, lat: 35.6553 }, UNREAD = createAnswer({ errorCode: "serverError" }), NO_CLASS = createAnswer({ reason: "noClass" });
+const LANDFORM = createAnswer({ value: { natural: { key: "marsh", displayKey: "marsh" }, artificial: null, isCoarse: false } });
+const LAND_COVER = createAnswer({ value: { key: "field", displayKey: "field", isLine: false } });
 const BORDER = { point: POINT, displacement: { direction: "N", distance: 120 }, from: { key: "marsh" }, to: { key: "terrace" } };
 const WATER = { direction: "E", distance: 300 };
 const answerOf = (more = {}) => ({ point: POINT, landform: LANDFORM, landCover: LAND_COVER, photoHistory: null, border: null, nearestWater: null, ...more });
@@ -42,23 +42,23 @@ test("「近く」の見出しは、「近く」でだけ使う。調べてい�
 });
 
 test("近くの水面が見つかると、明治期の見出しに入り、もう 1 度読む", () => {
-  const found = answerOf({ landCover: NO_CLASS, nearestWater: createAnswer({ state: "ok", value: WATER }) });
+  const found = answerOf({ landCover: NO_CLASS, nearestWater: createAnswer({ value: WATER }) });
   assert.deepEqual([view(found, { mode: "meiji" }).lead.nearestWater, view(found, { mode: "meiji" }).voiceKey], [WATER, "water"]);
   assert.deepEqual([view(answerOf(), { mode: "meiji" }).lead.nearestWater, view(answerOf(), { mode: "meiji" }).voiceKey], [null, "place"]);
 });
 
 test("境目は、この答えに在るときだけ。一部だけ読めて見つかった物も出す", () => {
-  assert.deepEqual(["ok", "partial"].map((state) => view(answerOf({ border: createAnswer({ state, value: BORDER }) })).border), [BORDER, BORDER]);
-  for (const border of [null, UNREAD, createAnswer({ state: "partial", reason: "notFullySeen" }), createAnswer({ state: "empty", reason: "noBorderWithin" })]) assert.equal(view(answerOf({ border })).border, null);
+  assert.deepEqual([{}, { errorCode: "serverError" }].map((unread) => view(answerOf({ border: createAnswer({ value: BORDER, ...unread }) })).border), [BORDER, BORDER]);
+  for (const border of [null, UNREAD, createAnswer({ reason: "notFullySeen" }), createAnswer({ reason: "noBorderWithin" })]) assert.equal(view(answerOf({ border })).border, null);
 });
 
 test("地形が無いか読めなければ、続き・表の地形と明治期・共有は出さない。くわしくへの行き先と、板を開くことはできる", () => {
-  const partial = createAnswer({ state: "partial", value: LANDFORM.value });
+  const partial = createAnswer({ errorCode: "serverError", value: LANDFORM.value });
   for (const landform of [LANDFORM, partial]) {
     const { story, sources, canShare } = view(answerOf({ landform }));
     assert.deepEqual([story, sources.landform, sources.landCover, canShare], [landform, landform, LAND_COVER, true]);
   }
-  for (const landform of [NO_CLASS, createAnswer({ state: "absent" }), UNREAD]) {
+  for (const landform of [NO_CLASS, createAnswer({ errorCode: "notFound" }), UNREAD]) {
     const { story, sources, canShare, link, canExpand } = view(answerOf({ landform }));
     assert.deepEqual([story, sources.landform, sources.landCover, canShare, link, canExpand], [null, null, null, false, POINT, true]);
   }
@@ -70,13 +70,13 @@ test("色の意味の「ここ」は、明治期では明治期の答え、ほ�
 });
 
 test("読めなかった物だけを並べる。無い物は入れない。わけの名が在れば、そのまま渡す", () => {
-  assert.deepEqual(view(answerOf({ landform: { ...UNREAD, errorCode: "a" }, landCover: UNREAD })).failures, [{ item: "landform", errorCode: "a" }, { item: "landCover", errorCode: null }]);
-  assert.deepEqual(view(answerOf({ landform: NO_CLASS, landCover: createAnswer({ state: "absent" }) })).failures, []);
+  assert.deepEqual(view(answerOf({ landform: { ...UNREAD, errorCode: "a" }, landCover: { state: "unreachable", value: null } })).failures, [{ item: "landform", errorCode: "a" }, { item: "landCover", errorCode: null }]);
+  assert.deepEqual(view(answerOf({ landform: NO_CLASS, landCover: createAnswer({ errorCode: "notFound" }) })).failures, []);
 });
 
 test("前の場所の物は残らない。同じ答えと見かたなら、前に何を描いていても同じ", () => {
   const next = answerOf({ landform: NO_CLASS, landCover: UNREAD }), first = view(next);
-  view(answerOf({ border: createAnswer({ state: "ok", value: BORDER }) }), { mode: "land" });
+  view(answerOf({ border: createAnswer({ value: BORDER }) }), { mode: "land" });
   assert.deepEqual(view(next), first);
   assert.equal(first.border, null);
 });

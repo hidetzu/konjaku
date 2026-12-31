@@ -2,14 +2,13 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { damage, loadScript } from "../lib.mjs";
+import { createAnswerIn, damage, loadScript } from "../lib.mjs";
 
 const { KonjakuPhotoHistory, KonjakuAnswerPoint, KonjakuAnswerType, KonjakuEraNames, KonjakuWords } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/answer.js",
   "domain/land/select-headline.js", "domain/past/photo-history.js", "application/land/answer-point.js", "text/era-names.js", "text/words.js"]);
 const { remainingEras, unreadEras, selectEra, isBlank } = KonjakuPhotoHistory;
 const KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"], STATES = ["ok", "empty", "absent", "unreachable"], POINT = { lon: 139.8, lat: 35.6 };
-const REASONS = { empty: "blank", unreachable: "tileUnread" };
-const answerOf = (state) => KonjakuAnswerType.createAnswer({ state, reason: REASONS[state], value: state === "ok" ? { baseUrl: "b", ext: "png", zoom: 16 } : null });
+const answerOf = (state) => createAnswerIn(KonjakuAnswerType.createAnswer, state, { reason: "blank", value: { baseUrl: "b", ext: "png", zoom: 16 } });
 const historyOf = (states) => ({ eras: states.map((state, i) => ({ key: KEYS[i], answer: answerOf(state) })) });
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const keysOf = (eras) => [...eras].map(({ key }) => key);
@@ -86,7 +85,7 @@ test("控えのどの 1 か所が欠けても、例外で止まらず、7 年代
   const { KonjakuTabCache } = loadScript(["domain/point/point.js", "domain/answer.js", "infra/tab-cache.js"]), evidence = { tile: "https://tiles.example/1.png", zoom: 16 };
   const whole = { eras: KEYS.map((key, i) => ({ key, answer: { ...answerOf(["ok", "empty", "absent", "unreachable"][i % 4]), evidence: i % 4 < 2 ? evidence : null } })) };
   // 欠けても困らない物。無い年代と読めない年代は、状態の名だけを見る
-  const isExtra = (path, era) => /^eras\.\d+\.answer\.(source|asOf|basis|evidence(\..+)?)$/.test(path) || (/\.value$/.test(path) && era.answer.state !== "ok") || (/\.reason$/.test(path) && era.answer.state !== "empty");
+  const isExtra = (path, era) => /^eras\.\d+\.answer\.(source|asOf|basis|errorCode|evidence(\..+)?)$/.test(path) || (/\.value$/.test(path) && era.answer.state !== "ok") || (/\.reason$/.test(path) && era.answer.state !== "empty");
   let count = 0;
   for (const { path, copy } of damage(whole)) {
     const kept = JSON.stringify({ photoHistory: copy }), history = await KonjakuTabCache.createTabCache(() => ({ getItem: () => kept, setItem: () => {} }))("photoHistory", async () => { throw new Error("控えが在るのに読みに行った"); })(POINT);

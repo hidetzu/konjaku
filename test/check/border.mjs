@@ -48,28 +48,29 @@ const sameName = Object.keys(table.codes).find((c) => c !== own && table.codes[c
 
 {
   const failures = [];
-  // 名: [返事, 状態, わけ]。「無い」と言うのは、empty で noBorderWithin か borderBeyondLimit のときだけ
+  // 名: [返事, 状態, わけ, 取れなかったわけの名]。「無い」と言うのは、empty で noBorderWithin か borderBeyondLimit のときだけ
   const intoTable = {
     "全部読めて、境目が在る": [{ "1,0": neighborBorder }, "ok", null],
     "全部読めて、範囲に無い": [{}, "empty", "noBorderWithin"],
-    "一部が 404 で、範囲に無い": [{ "-1,-1": 404, "0,-1": 404 }, "partial", "notFullySeen"],
+    "一部が 404 で、範囲に無い": [{ "-1,-1": 404, "0,-1": 404 }, "empty", "notFullySeen"],
     "一部が 404 で、境目が在る": [{ "1,0": neighborBorder, "-1,0": 404 }, "ok", null],
-    "9 枚とも 404": [{ others: 404 }, "absent", "noLandformHere"],
+    "9 枚とも 404": [{ others: 404 }, "empty", "noLandformHere"],
     "足元に面が無い": [{ "0,0": [] }, "empty", "noLandformHere"],
-    "1 枚だけ 500": [{ "1,1": 500 }, "unreachable", "tileUnread"],
-    "1 枚だけ断られた（403）": [{ "1,1": 403 }, "unreachable", "tileUnread"],
-    "1 枚だけ切れた": [{ "1,1": "切れた" }, "unreachable", "tileUnread"],
-    "404 と 500 が混じる": [{ "-1,-1": 404, "1,1": 500 }, "unreachable", "tileUnread"],
-    "足元のタイルを読めない": [{ "0,0": 500 }, "unreachable", "tileUnread"],
-    "1 枚だけ読めず、残りは 404": [{ others: 404, "0,0": 500 }, "unreachable", "tileUnread"],
-    "9 枚とも切れた": [{ others: "切れた" }, "unreachable", "tileUnread"],
-    "一部を読めなくても、境目が在る": [{ "1,0": neighborBorder, "-1,0": 500 }, "partial", "tileUnread"],
+    "1 枚だけ 500": [{ "1,1": 500 }, "unreachable", null, "serverError"],
+    "1 枚だけ断られた（403）": [{ "1,1": 403 }, "unreachable", null, "refused"],
+    "1 枚だけ切れた": [{ "1,1": "切れた" }, "unreachable", null, "noConnection"],
+    "404 と 500 が混じる": [{ "-1,-1": 404, "1,1": 500 }, "unreachable", null, "serverError"],
+    "足元のタイルを読めない": [{ "0,0": 500 }, "unreachable", null, "serverError"],
+    "1 枚だけ読めず、残りは 404": [{ others: 404, "0,0": 500 }, "unreachable", null, "serverError"],
+    "9 枚とも切れた": [{ others: "切れた" }, "unreachable", null, "noConnection"],
+    "一部を読めなくても、境目が在る": [{ "1,0": neighborBorder, "-1,0": 500 }, "partial", null, "serverError"],
     "番号が違っても、名が同じなら境目ではない": [{ "1,0": [polygon(sameName, X + 1, Y, X + 2, Y + 1)] }, "empty", "noBorderWithin"],
   };
-  for (const [name, [reply, state, reason]] of Object.entries(intoTable)) {
+  for (const [name, [reply, state, reason, errorCode = null]] of Object.entries(intoTable)) {
     const requested = [], r = await createContainer(reply, requested)(point), { value } = r, hasBorder = reply["1,0"] === neighborBorder;
     if (r.state !== state || !!value !== hasBorder) failures.push(`${name}: ${r.state}（${state} のはず）`);
     if (r.reason !== reason) failures.push(`${name}: わけが ${r.reason}`);
+    if (r.errorCode !== errorCode) failures.push(`${name}: 取れなかったわけが ${r.errorCode}`);
     if (new Set(requested).size !== 9 || requested.length !== 9) failures.push(`${name}: ${requested.length} 本頼んでいる`);
     if (hasBorder && (nameOf(value?.to) !== table.codes[otherSide] || nameOf(value?.from) !== table.codes[own] || value?.displacement.direction !== "E")) failures.push(`${name}: ${JSON.stringify(value)}`);
   }
