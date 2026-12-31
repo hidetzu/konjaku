@@ -177,7 +177,7 @@ test("控えのどの 1 か所が欠けても、例外で止まらず、在っ�
   const landform = createAnswer({ state: "ok", value: { natural, artificial: made, isCoarse: false, origins: { natural: why, artificial: why } }, evidence: { tile, zoom: 16, code: "10904" } });
   const evidence = { tile, pixel: [1, 2, 3, 4] }, levee = { key: "levee", displayKey: "levee", isLine: true };
   const wholes = { landform: [landform], landCover: [createAnswer({ state: "ok", value: paddy, evidence }), createAnswer({ state: "ok", value: levee, evidence })] };
-  const NEEDED = /^(state|value|value\.(natural(\.(key|displayKey))?|key|displayKey|isLine))$/;
+  const NEEDED = /^(state|value|value\.(natural(\.(key|displayKey))?|isCoarse|key|displayKey|isLine))$/;
   let count = 0;
   return Promise.all(Object.entries(wholes).flatMap(([field, answers]) => answers.flatMap(damage).map(async ({ path, copy }) => {
     const kept = JSON.stringify({ landform, landCover: LAND_COVER, [field]: copy }), keep = loaded.KonjakuTabCache.createTabCache(() => ({ getItem: () => kept }));

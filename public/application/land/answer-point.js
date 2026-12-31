@@ -50,7 +50,7 @@ const createAnswerLandform = ({ landforms }) => async (point) => {
 // 約束した形か。控えが壊れていたり、知らない形が来たら「読めない」にする。「無い」と言うのは、無いと確かめたときだけ
 const EMPTY_REASONS = ["noClass", "unknownCode", "unknownColor"];
 const HAS_VALUE = {
-  landform: (value) => !!(value?.natural?.key && value.natural.displayKey),
+  landform: (value) => !!(value?.natural?.key && value.natural.displayKey) && typeof value.isCoarse === "boolean",
   landCover: (value) => !!(value?.key && value.displayKey) && typeof value.isLine === "boolean",
 };
 const isKnown = (name, answer) => answer?.state === "ok" || answer?.state === "partial" ? HAS_VALUE[name](answer.value)
