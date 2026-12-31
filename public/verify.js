@@ -242,7 +242,7 @@
   //
   // ⚠ **「点」とは別の問い**（ADR 0030 ／ hidetzu/konjaku#121 の Owner Decision）。
   //   meiji(point)   … この地点は何だったか        ⚠ トップが使う
-  //   swaleArea(bbox) … この範囲で何がどれだけか   ⚠ /deep の「この一帯は」が使う
+  //   swaleArea(bounds) … この範囲で何がどれだけか   ⚠ /deep の「この一帯は」が使う
   //   ⚠ **点の結果から面を推測しない。**⚠ **面を点の代用にしない。**
   //
   // ⚠ **2026-08-20 に peel3d.js から移した**（hidetzu/konjaku#126）。
@@ -294,7 +294,7 @@
     return { state, ...絵にしたもの.get(data) };
   }
 
-  // bbox {w,e,n,s} の範囲を、z のタイル群から読んで数える。
+  // bounds（domain/bounds.js）の範囲を、z のタイル群から読んで数える。
   //   数えるのは範囲の中の画素だけ。タイルの端まで数えない（2026-12-30。docs/adr/0030 の追記）。
   //     端まで数えると、広さが地点ごとに変わり（東京で 1.5〜2.0km × 1.0〜1.5km）、
   //     範囲の外だけを見て割合を出す地点があった（三鷹）。
@@ -307,10 +307,10 @@
   //   classifiedPixels / transparentPixels / unknownPixels
   //   tiles             {ok, absent, unreachable}
   //   ratio             水の割合（範囲の画素すべてに対する）
-  async function swaleArea(bbox, z = 16) {
+  async function swaleArea({ northWest, southEast }, z = 16) {
     // 範囲を画素で持つ。左と上は含み、右と下（px1・py1）は含まない
-    const px0 = Math.floor(横(bbox.w, z) * 256), px1 = Math.floor(横(bbox.e, z) * 256);
-    const py0 = Math.floor(縦(bbox.n, z) * 256), py1 = Math.floor(縦(bbox.s, z) * 256);
+    const px0 = Math.floor(横(northWest.lon, z) * 256), px1 = Math.floor(横(southEast.lon, z) * 256);
+    const py0 = Math.floor(縦(northWest.lat, z) * 256), py1 = Math.floor(縦(southEast.lat, z) * 256);
     const x0 = Math.floor(px0 / 256), x1 = Math.floor((px1 - 1) / 256);
     const y0 = Math.floor(py0 / 256), y1 = Math.floor((py1 - 1) / 256);
     const tw = (x1 - x0 + 1) * 256, th = (y1 - y0 + 1) * 256;
