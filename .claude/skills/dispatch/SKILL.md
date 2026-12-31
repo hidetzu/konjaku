@@ -14,6 +14,24 @@ Run the scripts from the dispatcher's own clone. They need `gh` (logged in).
 ⚠ **One clone per session, side by side: `<dir>/<session>/<repository>`** (the same `<dir>` and the same last name for all).
 ⚠ **The overlap check finds the other clones by that shape.** A clone kept elsewhere is not looked at.
 
+## 0. Is the issue ready
+
+Conditions for the `ready-for-ai` label. Only a person puts it on. They also hold when one session does the work alone
+(`rules/owner-decisions.md`), even where the rest of this file is not used. Read the issue and all its comments first.
+
+付けてよいのは、次がそろうときだけ。AI は判定（YES か NO と、足りないもの）までを返す。
+
+- 目的が 1 つで、触る範囲と、触らない範囲が書いてある
+- 受け入れ条件が、機械で判定できる（「見やすい」でなく「375×667 で答えの行が y<400」）
+- オーナーの決めが済んでいる。仕様、見せ方、データの意味を、作りながら決めなくてよい
+- 本文が、いまの main と合っている。始める前に、その 1 件だけ測り直す。違えば Updates に書いてから判定する
+- 出す、出さないに触るなら、起こりうる状態ごとに何が出るかが書いてある（在る、0 件、資料の範囲の外、まだ出していない、読めなかった、読み込み中）
+- どの検査で見るかが書いてある。fork の PR でしか確かめられないものではない
+- どうなったら止まって聞くかが書いてある
+
+大きすぎるときは、理由ごとに分ける案を返す。食い違いや足りない決めは、補わずに聞く。
+外から困りごとを知らせる人のひな形に、この形を求めない。
+
 ## 1. Check overlap
 
 ⚠ **Grounds: two workers on one file means the later merge is a rebase and a `-v2` branch.** So before starting one, list

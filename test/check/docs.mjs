@@ -260,8 +260,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   // 無いと分かっていて挙げているもの。理由を添える。使われなくなったら、ここも落とす。
   const exceptions = new Map([
     [".claude/skills/dispatch/SKILL.md " + "tmp/" + "brief-N.md", "使うときに作るファイル"],
-    [".claude/skills/issue-ready/SKILL.md public/prov.js", "書き方の例"],
-    [".claude/skills/visual-decision/SKILL.md compare.html", "使うときに作るファイル"],
+    [".claude/skills/ui-ux-review/SKILL.md compare.html", "使うときに作るファイル"],
     ["CONTRIBUTING.md Node.js", "ソフトの名前"],
     ["LICENSES.md style.js", "国土地理院が配っているファイル"],
     ["LICENSES.md muni.js", "国土地理院が配っているファイル"],

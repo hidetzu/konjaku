@@ -9,14 +9,8 @@
 
 - コミットは Conventional Commits（`<type>(<scope>): <subject>`）
 - **`git push` は、そのつど許可を取る。** 前に許可をもらっていても、次は取り直す
-  - **例外は、ここに書く 2 つだけ。**
-  - **例外 1: Loop Controller。**Loop Controller 経由で、**開始時に Owner の承認を得た Issue 1 件**に限り、
-    その Issue のブランチへの push・PR 作成・**CI が全部緑になったあとの merge**までを
-    承認済みとして扱う（[`loop-controller`](../skills/loop-controller/SKILL.md)）。
-    **自動 merge（`--auto`）と、保護を飛び越える merge（`--admin`）は含まない。**
-    **CI が赤・途中のまま merge しない。**
-    **Skill を単体で使うときは、いままでどおり毎回取る**
-  - **例外 2: dispatcher と、そのワーカー**（[`roles.md`](roles.md)。2026-12-20。Owner 判断）。
+  - **例外は、次の 1 つだけ。**
+  - **dispatcher と、そのワーカー**（[`roles.md`](roles.md)。2026-12-20。Owner 判断）。
     自分の役の設定ファイルの `allow` にある範囲で、**自分の作業ブランチ**
     （dispatcher は、自分のワーカーのものも）**への push** と **draft の PR の作成**は、聞かずにしてよい。
     - MUST: **`allow` にあることを、自分で設定ファイルを読んで確かめる。**
@@ -27,7 +21,10 @@
     - `pr-open.sh` は draft で作り、draft でない PR の枝には push しないで止まる。
       **道具を通しても、`allow` に無ければそのつど聞くのは同じ**
     - **PM・reviewer と、役のセッションでないときは含まない。**いままでどおり、そのつど許可を取る
-  - **merge は、毎回、その head で Owner に聞く。聞かずに入れてよいのは例外 1 だけで、役の層にも無い。**
+  - **merge は、毎回、その head で Owner に聞く。聞かずに入れてよい範囲は無い。**
+    **自動 merge（`--auto`、merge queue）と、保護を飛び越える merge（`--admin`）は使わない。**
+    **CI が赤・途中のまま merge しない。見直した commit と head が同じことを確かめて入れる**
+    （`gh pr merge --match-head-commit <40 桁の SHA>`）。**違ったら入れない。**
     **`.claude/roles.conf` の `MERGE_AUTHORITY` は `owner` のまま**（既定）。
     **`pr-merge.sh` は、いまの head への reviewer の `merge-ok` と、head と一致する `--owner-approved <sha>` の
     両方が無いと止まる。CI が 1 つも走っていないときも止まる**
@@ -63,6 +60,8 @@ git restore .
 ## 作業を始める前
 
 - MUST: **いまのブランチと、未コミット変更を見る。**
+- MUST: 関係の無い未コミットの変更が在れば止まって聞く。stash も commit もしない。
+- MUST: 同じ Issue の開いている PR が在れば別の PR を作らない。
 - MUST: **自分の変更と、相手の変更の境界を保つ**（**別の worktree を使うと確実**）。
 
 ## 競合
