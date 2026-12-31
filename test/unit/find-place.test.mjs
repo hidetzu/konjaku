@@ -90,3 +90,13 @@ test("地形を読めなかった断りは、探している途中の状態を�
     assert.deepEqual([after.state === before.state, after.notice], [true, { kind: "landUnread" }], name);
   }
 });
+
+test("地図の上の 1 行は、断り、無いこと、案内の順で 1 つだけ。広い幅では、無いことだけ", () => {
+  const quiet = find.createFinding(), absent = { kind: "absent", mode: "meiji" }, guiding = { kind: "guiding" };
+  for (const [name, finding, note] of [["断り", start, NOTICE], ["現在地を待つ", byHere, byHere.state], ["検索の断り", STATES.refused, STATES.refused.state], ["検索を待つ", find.askAddress(quiet, "金沢"), null], ["無し", quiet, null]])
+    for (const absentMode of ["meiji", null]) for (const isGuiding of [true, false]) {
+      const line = (isNarrow) => find.selectLine(finding, { isNarrow, absentMode, isGuiding });
+      assert.deepEqual(line(true), note ?? (absentMode ? absent : isGuiding ? guiding : null), `${name}・狭い幅`);
+      assert.deepEqual(line(false), absentMode ? absent : null, `${name}・広い幅`);
+    }
+});
