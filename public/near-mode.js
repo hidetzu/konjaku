@@ -9,7 +9,7 @@
 //
 // 見分けるのは near.js と walk.js、字は nearby-words.js、描くのは components/ の 3 つ。
 //
-// 環境: ブラウザだけ。読み込むのは near-late.js（最初の答えのあと） → globalThis.KonjakuNearby
+// 環境: ブラウザだけ。読み込むのは near-late.js（最初の答えのあと） → globalThis.KonjakuNearbyView
 (function (g) {
   "use strict";
 
@@ -174,5 +174,5 @@
     };
   }
 
-  g.KonjakuNearby = { 作る };
+  g.KonjakuNearbyView = { 作る };
 })(window);
