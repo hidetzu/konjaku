@@ -3,8 +3,8 @@
 // 環境: ブラウザと Node。import で読む。まだ import していない側には、globalThis.KonjakuAnswerLandform
 
 /**
- * @param {{ landforms: import("../../domain/land/landform-repository.js").LandformRepository }} ports
- * @returns {(point: { lon: number, lat: number }) => Promise<import("../../domain/answer.js").Answer<import("../../domain/land/landform-repository.js").LandformReading>>}
+ * @param {{ landforms: import("../../domain/land/land-repository.js").LandformRepository }} ports
+ * @returns {(point: { lon: number, lat: number }) => Promise<import("../../domain/answer.js").Answer<import("../../domain/land/land-repository.js").LandformReading>>}
  */
 const createAnswerLandform = ({ landforms }) => async (point) => {
   const detailed = await landforms.findAt(point, "detailed");
