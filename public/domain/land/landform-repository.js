@@ -5,7 +5,7 @@
 
 /**
  * @typedef {"detailed" | "coarse" | "artificial"} LandformDetail  詳しい地図、広い地図、盛土や埋立だけの地図
- * @typedef {import("./landform-keys.js").Landform} Landform
+ * @typedef {import("./landform.js").Landform} Landform
  * @typedef {import("../answer.js").Answer<Landform>} LandformAnswer
  *
  * @typedef {object} LandformRepository

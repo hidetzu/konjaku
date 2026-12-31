@@ -7,7 +7,7 @@
 //
 // 画面も通信も持たない。出せる数は、幅で決まるので渡してもらう。
 //
-// <script src="./legend.js"></script> → globalThis.KonjakuLegend（種類 を呼ぶ画面は、domain/land/landform-keys.js も読む）
+// <script src="./legend.js"></script> → globalThis.KonjakuLegend（種類 を呼ぶ画面は、domain/land/landform.js も読む）
 (function (g) {
   "use strict";
 
@@ -21,7 +21,7 @@
     return { show, rest: order.length - show.length };
   };
 
-  // 区分 → 土地の種類。色を選ぶためだけに使う。画面に出す名前は、区分のまま。どの区分がどの種類かは domain/land/landform-keys.js。
+  // 区分 → 土地の種類。色を選ぶためだけに使う。画面に出す名前は、区分のまま。どの区分がどの種類かは domain/land/landform.js。
   //   表が届いていなければ例外。null にすると、「種類が無い」と読み違える。
   const kind = (landClass) => {
     const { findLandform, findLandDisplay } = g.KonjakuLandform;

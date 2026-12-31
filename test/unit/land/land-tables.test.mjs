@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { loadScript } from "../lib.mjs";
 
-const LANDFORM_FILE = "domain/land/landform-keys.js";
-const { KonjakuLandform, KonjakuLandCover, KonjakuSwale } = loadScript([LANDFORM_FILE, "domain/land/land-cover-table.js", "swale.js"]);
+const LANDFORM_FILE = "domain/land/landform.js";
+const { KonjakuLandform, KonjakuLandCover, KonjakuSwale } = loadScript([LANDFORM_FILE, "domain/land/land-cover.js", "swale.js"]);
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
 const { LANDFORMS: ROWS, createLandformFinder, findLandform, findLandDisplay } = KonjakuLandform, { findLandCover } = KonjakuLandCover;

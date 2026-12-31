@@ -1,7 +1,7 @@
 // 国土地理院の地形分類を読む、ただ 1 か所。住所、拡大率、タイルと区分の表の使い回しは、ここだけが持つ。
 //   「ベクトルタイル提供実験」なので、予告なく止まりうる。
 //
-// 環境: ブラウザと Node。<script src="./source/land/gsi-landform.js"></script> → globalThis.KonjakuGsiLandform（geo.js、domain/answer.js、domain/land/landform-keys.js が先）
+// 環境: ブラウザと Node。<script src="./source/land/gsi-landform.js"></script> → globalThis.KonjakuGsiLandform（geo.js、domain/answer.js、domain/land/landform.js が先）
 (function (g) {
   "use strict";
 

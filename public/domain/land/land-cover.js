@@ -2,7 +2,7 @@
 //   見せ方をまとめるときは、その行に displayKey（今昔キー）を足す。書かなければ key と同じ。地形の区分とは、まとめない。
 //   いまの画面は、まだ swale.js の表を使う。2 つが同じ答えになることは、検査が見る。
 //
-// 環境: ブラウザと Node。<script src="./domain/land/land-cover-table.js"></script> → globalThis.KonjakuLandCover
+// 環境: ブラウザと Node。<script src="./domain/land/land-cover.js"></script> → globalThis.KonjakuLandCover
 (function (g) {
   "use strict";
 

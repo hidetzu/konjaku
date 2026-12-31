@@ -3,7 +3,7 @@
 //   見せ方をまとめるときは、その行に displayKey（今昔キー）を足す。書かなければ key と同じ。まとめた行どうしは landType と namesPast をそろえる。
 //   国土地理院の区分名は、今昔キーから引かない。まとめたとき、出典に無い名を国土地理院の名として出してしまう。
 //
-// 環境: ブラウザと Node。<script src="./domain/land/landform-keys.js"></script> → globalThis.KonjakuLandform
+// 環境: ブラウザと Node。<script src="./domain/land/landform.js"></script> → globalThis.KonjakuLandform
 (function (g) {
   "use strict";
 

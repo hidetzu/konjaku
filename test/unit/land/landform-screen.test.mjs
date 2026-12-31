@@ -8,7 +8,7 @@ import { loadScript } from "../lib.mjs";
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
 const scriptsOf = (page) => [...readPublic(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1]);
-const USED = ["domain/land/landform-keys.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js"];
+const USED = ["domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js"];
 const NATURAL = 10904, ARTIFICIAL = 11004, POINT = { lon: 139.7967, lat: 35.6553 };
 const HOST = "https://maps.gsi.go.jp/xyz/experimental_landformclassification";
 const WHOLE = { type: "Polygon", coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] };

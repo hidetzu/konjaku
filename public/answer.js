@@ -128,7 +128,7 @@
   // 並べた写真の下の断り。何が写っているかは、見る人が読む。
   const PHOTO_NOTE = "何が写っているかは、調べていません。";
 
-  // 地形分類そのものが「昔の姿」を名指す区分か。明治期が無くても、見出しに使える。どの区分かは domain/land/landform-keys.js。
+  // 地形分類そのものが「昔の姿」を名指す区分か。明治期が無くても、見出しに使える。どの区分かは domain/land/landform.js。
   //   違いが出るのは、区分名を添えるとき（地図画面）だけ。添えない画面は表を読まないが、答えは同じ。
   const namesPast = (landform) => {
     const table = g.KonjakuLandform;
