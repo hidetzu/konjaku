@@ -70,6 +70,16 @@ test("増幅率が空か、数でなければ、0 にせず名だけを返す。
   for (const ARV of [2.1, "2.1"]) assert.equal((await readSoil({ JNAME: "埋立地", ARV })).value.amplification, 2.1);
 });
 
+test("区分の名が空白だけか、字でなければ、名が無いのと同じ。在る名は、届いた字のまま", async () => {
+  const readSoil = (properties) => createGround({ readOutside: readOutsideWith(async () => new Response(JSON.stringify(reply(properties)))) }).findSoilAt({ lon: 139.8, lat: 35.65 });
+  for (const JNAME of [undefined, null, "", " ", "\u3000", "\n\t", 0, 5, true, [], {}]) {
+    assert.equal((await readSoil({ JNAME, ARV: "" })).state, "unreachable", JSON.stringify(JNAME));
+    const { state, value } = await readSoil({ JNAME, ARV: "2.1" });
+    assert.deepEqual([state, value?.microLandform, value?.amplification], ["ok", null, 2.1], JSON.stringify(JNAME));
+  }
+  for (const JNAME of ["埋立地", " 埋立地 ", "砂州・砂礫洲"]) assert.equal((await readSoil({ JNAME, ARV: "" })).value.microLandform, JNAME);
+});
+
 test("読む 4 段と資料の版に、画面に出す字がそろっている", () => {
   assert.deepEqual([...level].map((x) => GROUND.intensity(x.intensity)), ["震度5弱以上", "震度5強以上", "震度6弱以上", "震度6強以上"]);
   assert.ok(GROUND.credit.includes(`表層地盤 ${surfaceGround.match(/sstrct\/(\w+)/)[1]}`) && GROUND.credit.includes(`${shaking.match(/pshm\/Y(\d+)/)[1]} 年版`), GROUND.credit);
