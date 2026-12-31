@@ -70,9 +70,6 @@ body{
 }
 
 /* 受け取れたとき。散歩中の画面の受け取り板と同じ形にそろえる。 */
-.recv__card{
-  margin-top:var(--gap-block); padding:var(--pad-md);
-  background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
-}
+.recv__card{margin-top:var(--gap-block)}
 .recv__got{margin:0; font-size:var(--text-body); color:var(--ink)}
 .recv__hint{margin:var(--gap-block) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.6}

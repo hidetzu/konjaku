@@ -81,10 +81,6 @@ html{overflow-anchor:none}
 .list__meta{display:block; margin-top:.125rem; font-size:var(--text-xs2); color:var(--ink-3)}
 .list__go{flex:none; font-size:var(--text-xs); font-weight:700; color:var(--action)}
 
-.list__empty{
-  padding:var(--pad-md); background:var(--surface);
-  border:1px solid var(--line-strong); border-radius:.75rem;
-}
 .list__emptyH{margin:0 0 var(--gap-sub); font-size:var(--text-body); color:var(--ink)}
 .list__emptyP{margin:0; font-size:var(--text-sm2); color:var(--ink-2); line-height:1.8}
 
@@ -110,9 +106,7 @@ html{overflow-anchor:none}
   position:fixed; left:0; right:0; margin-inline:auto; box-sizing:border-box;
   width:min(100% - var(--pad-sm) * 2, 38rem);
   bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom));
-  z-index:41; padding:var(--pad-md);
-  background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
-  box-shadow:0 -2px 16px color-mix(in srgb, var(--shadow) 12%, transparent);
+  z-index:41;
   max-height:calc(100% - var(--tap) - var(--pad-sm) * 3
                   - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y:auto; overscroll-behavior:contain;
