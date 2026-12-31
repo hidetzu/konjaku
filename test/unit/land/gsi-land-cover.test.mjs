@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuGsiLandCover } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/answer.js", "domain/land/land-cover.js", "source/land/gsi-land-cover.js"]);
+const { KonjakuGsiLandCover, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/bounds.js", "domain/answer.js", "domain/land/land-cover.js", "source/land/gsi-land-cover.js"]);
 const TILE = "https://tiles.example/xyz/swale/16/58217/25812.png", PIXEL = [58217, 25812, 54, 114], POINT = { lon: 139.7967, lat: 35.6553 };
 const find = async (reply, rgba, point = POINT) => {
   const asked = [], read = [];
@@ -40,4 +40,15 @@ test("明治期の区分を読む: タイルの端の画素も、その 1 枚の
     const { found } = await find(OK, [251, 247, 176, 255], { lon: lonOf(58217 + offset), lat: POINT.lat });
     assert.deepEqual(found.evidence.pixel, [58217, 25812, left, PIXEL[3]]);
   }
+});
+
+test("範囲で読む: 画素にできない絵は「読めない」。地図が無い枚と分ける", async () => {
+  const given = [], { longitude, latitude } = KonjakuGeo, at = (x, y) => ({ lon: longitude(x, 16), lat: latitude(y, 16) });
+  const { readWithin } = KonjakuGsiLandCover.createGsiLandCover({
+    tilesUrl: "https://tiles.example/xyz",
+    readImage: async (url) => (url === TILE ? OK : { state: "absent", image: null }),
+    readPixels: () => { throw new Error("画素にできない"); },
+  });
+  await readWithin({ northWest: at(58217.25, 25812.25), southEast: at(58217.75, 25813.75) }, { onMap: ({ state, reason, value }) => given.push([state, reason, value]) });
+  assert.deepEqual(given.sort(), [["absent", null, null], ["unreachable", "tileUnread", null]]);
 });
