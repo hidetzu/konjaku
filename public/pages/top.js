@@ -16,6 +16,7 @@
 // ⚠ **`public/` は 1 バイトも変えていない**（`docs/adr/0050`）。
 
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
+import * as KonjakuPosition from "../application/position.js";
 import * as KonjakuBounds from "../domain/bounds.js";
 import * as KonjakuDisplacement from "../domain/displacement.js";
 import * as KonjakuGeo from "../domain/geo.js";
@@ -112,6 +113,7 @@ const start = (parts) => {
   //   点は、地図を動かしたあとに centerPoint で作る。URL や検索の点をそのまま入れると、地図の点とごくわずかに違い、「印の在る所の答え」と見分けられない。
   const placeAt = (origin) => KonjakuSelectPlace.selectPlace(centerPoint(), origin);
   let place = placeAt(initial.place.origin);
+  const position = KonjakuPosition.createPosition({ readPoint: centerPoint });   // 場所が変わったことを知らせる口
   const introduce = () => {
     kickText.textContent = KonjakuAnswer.WHERE[place.origin];
     pin.setAttribute("aria-label", kickText.textContent);
@@ -614,7 +616,7 @@ const start = (parts) => {
     if (!isNarrow) return;
     nearby.hideAway();
     // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
-    if (!(isSearching && isSearching.cx === cx && isSearching.cy === cy)) { asking?.abort(); borderSequence++; }
+    if (!(isSearching && isSearching.cx === cx && isSearching.cy === cy)) { position.discard(); borderSequence++; }
     isAnswered = false; clear();
     deepLink.hidden = true; edgeEl.hidden = true; borderPoint = null;
     glossEl.textContent = KonjakuAnswer.MAP.loading; isUnreadInHead = false;
@@ -707,7 +709,7 @@ const start = (parts) => {
       fromStop();
       const before = { x: cx, y: cy };
       cx = lon2px(s.lon); cy = lat2px(s.lat);
-      place = placeAt("map"); moved({ x: before.x - cx, y: before.y - cy }); raise();
+      choosePlace("map", { x: before.x - cx, y: before.y - cy }); raise();
     },
     selected: (mark) => selectMark(mark),
     avoid: markSpots,
@@ -771,18 +773,15 @@ const start = (parts) => {
   // 出ている答えが、印の在る所のものか。違うあいだは、控えに区分を付けない
   const isAnswerShown = () => isAnswered && isAtPin(answerPoint);
   let asked = null;         // いちばん新しい調べ物 { point, landform, landCover }。landform と landCover は約束。先に保存した場所へ、あとから書き足す
-  let asking = null;        // いちばん新しい調べ物を、止める口。場所が替わったら止める
   let isSearching = null;   // 足元の判定を待っている場所。届いたら null
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
   let mode = null, photoHistory = null;   // photoHistory は、年代ごとの答え。まだ届いていなければ null
-  async function ask() {
-    asking?.abort(); asking = new AbortController();
-    const { signal } = asking;
+  // signal は、次の場所が決まるか、要らなくなると止まる
+  async function ask({ point, signal }) {
     isSearching = { cx, cy };
     mode = KonjakuModeBar.toModeStates(); photoHistory = null;
     absentMessage = ""; bar.start();
-    const point = centerPoint();
     introduce();
     refuse("");   // 場所が変わったら、前の断りは残さない
     // 見出しは明治期の答えを使うので、地形分類を待ってから投げると往復が 2 回直列になる。
@@ -1357,18 +1356,20 @@ const start = (parts) => {
   layoutAim();   // 最初の 1 回。ResizeObserver は非同期で来るので、ここで先に測る
 
   // ---- 動かす ----
-  let idle = null;
-  // すべる = 押した所まで、すべらせる距離 { x, y }。無ければ、すぐ移す。「動きを減らす」設定のときも（見るのは top-later.css）
-  function moved(glideTo = null) {
+  // 場所を選ぶ。押す・引く・矢印キー・現在地・検索・番号の、どれもここを通る。地図の真ん中を動かしてから呼ぶ。
+  //   glideTo = 押した所まで、すべらせる距離 { x, y }。無ければ、すぐ移す。「動きを減らす」設定のときも（--slide が 0）
+  function choosePlace(origin, glideTo = null) {
+    place = placeAt(origin);
     cancelGlide();
     if (glideTo && getComputedStyle(map).getPropertyValue("--slide").trim() !== "0") { glide = { ...glideTo, begin: performance.now(), number: 0, fraction: 1 }; startGlide(); }
     memorize();
+    position.settleLater();
+    draw();
+  }
+  function showMoving() {
     isPending = true;
     guidance = ""; restate(); drawSave();
-    draw();
-    searchLater();
   }
-  const searchLater = () => { clearTimeout(idle); idle = setTimeout(ask, 350); };   // ⚠ 動かしている間は調べない
   // data-sliding は、すべっている印。検査が、着くのを待つ
   const cancelGlide = () => { if (glide) cancelAnimationFrame(glide.number); glide = null; delete map.dataset.sliding; };
   function startGlide() {
@@ -1384,14 +1385,14 @@ const start = (parts) => {
     const fraction = remainingRatio();
     cancelAnimationFrame(glide.number);
     Object.assign(glide, { number: 0, fraction });
-    clearTimeout(idle);
+    position.hold();
     draw();
   }
   function resumeGlide() {
     if (!glide || glide.number) return;
     const { x, y, fraction } = glide;
     glide = { x: x * fraction, y: y * fraction, begin: performance.now(), number: 0, fraction: 1 };
-    startGlide(); searchLater();
+    startGlide(); position.resume();
   }
   function fromStop() {
     if (!glide) return;
@@ -1419,7 +1420,7 @@ const start = (parts) => {
   function finish() {
     const { wasDragged } = drag;
     drag = null;
-    if (wasDragged) { previousPress = null; place = placeAt("map"); moved(); } else resumeGlide();
+    if (wasDragged) { previousPress = null; choosePlace("map"); } else resumeGlide();
     return wasDragged;
   }
   // 地図に出ている印。「ここ」の点と札は、見えている大きさだけを押せる広さにする（すぐ横の地面も選べるように）。
@@ -1456,7 +1457,7 @@ const start = (parts) => {
     fromStop();
     const x = e.clientX - (m.left + m.width / 2), y = e.clientY - (m.top + aimY);
     cx += x; cy += y;
-    place = placeAt("map"); moved({ x: -x, y: -y }); raise();
+    choosePlace("map", { x: -x, y: -y }); raise();
   }
   // 2 本目が触れたら、つまむ操作。地図はそこで止める。止めないと、つまむたびに場所が動く。
   //   2 本目は、地図に重なる部品に乗ることがある。部品が押しを止めても気づくように、いちばん外で、先に受ける。
@@ -1514,11 +1515,11 @@ const start = (parts) => {
     if (!step) return;
     e.preventDefault();
     heldArrows.add(e.key); map.dataset.keys = "";
-    clearTimeout(idle); fromStop();
+    position.hold(); fromStop();
     cx += step.x; cy += step.y;
     draw();
   });
-  const releaseArrow = (key) => { if (heldArrows.delete(key) && !heldArrows.size) { place = placeAt("map"); moved(); } };
+  const releaseArrow = (key) => { if (heldArrows.delete(key) && !heldArrows.size) choosePlace("map"); };
   addEventListener("keyup", (e) => releaseArrow(e.key));
   map.addEventListener("blur", () => { delete map.dataset.keys; for (const key of heldArrows) releaseArrow(key); });
   map.addEventListener("pointerdown", () => { delete map.dataset.keys; });
@@ -1534,7 +1535,7 @@ const start = (parts) => {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         cx = lon2px(p.coords.longitude); cy = lat2px(p.coords.latitude);
-        place = placeAt("here"); moved(); raise();
+        choosePlace("here"); raise();
       },
       // ⚠ 出ている答えは消さない（Owner 判断）。消すと画面が空になる。
       //   かわりに、いま出ているのがどこかを、その場で言い直す。
@@ -1582,8 +1583,7 @@ const start = (parts) => {
     //   選んだはずの場所ではなく、8 件の一覧へ戻る。
     //   字はここで作らない。候補に出ていたものを、そのまま入れる。
     if (row.title) q.value = row.title;
-    place = placeAt("search");
-    hits.hidden = true; q.blur(); moved(); raise();
+    hits.hidden = true; q.blur(); choosePlace("search"); raise();
   });
 
   // ---- 計測 ----
@@ -1595,7 +1595,8 @@ const start = (parts) => {
   switchHeight(heightMode);
   restate();
   if (heightMode !== "map") showLoading();
-  ask();
+  position.onPlace((change) => (change.state === "moving" ? showMoving() : ask(change)));
+  position.settleNow();
 };
 
 export { start };
