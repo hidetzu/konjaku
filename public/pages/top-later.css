@@ -131,11 +131,16 @@
   box-shadow:0 1px 4px color-mix(in srgb, var(--shadow) 35%, transparent); pointer-events:none;
 }
 
-/* 全区分を出す板。地図を覆いすぎない。 */
+/* 全区分を出す板。地図を覆いすぎない。下の端は、出典の押せる所のすぐ上（--sheet-bottom。画面が測って入れる）。広い幅は別の置き方。
+   高さは、下の帯のすぐ上から 62% の所まで。下の端を上げた分だけ、低くなる。
+   低い画面では、続きが在ると分かる 10rem までは、名乗りの下へ伸ばす。 */
 #sheet{
+  --from-tabs:calc(var(--pad-sm) + var(--tabs-h) + env(safe-area-inset-bottom));
   position:absolute;
-  bottom:calc(var(--pad-sm) + var(--tabs-h) + env(safe-area-inset-bottom));
-  max-height:62%; overflow:auto; padding:var(--pad-md);
+  bottom:var(--sheet-bottom, var(--from-tabs));
+  overflow:auto;
+  max-height:max(62% + var(--from-tabs) - var(--sheet-bottom, var(--from-tabs)), min(10rem, 100% - 2.75rem - env(safe-area-inset-top) - var(--pad-sm) - var(--sheet-bottom, var(--from-tabs))));
+  padding:var(--pad-md);
   background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
   box-shadow:0 -4px 22px color-mix(in srgb, var(--shadow) 18%, transparent);
 }
@@ -152,6 +157,11 @@
 #sheet b{color:var(--action);font-weight:700}
 #sheet i{margin-top:.2em;width:.875rem;height:.875rem;border-radius:.1875rem;border:1px solid color-mix(in srgb, var(--shadow) 16%, transparent);flex:none}
 #sheet li.here i{border:2px solid var(--action)}
+/* 見出しだけで板が埋まる高さ（字を大きくした小さい端末）では、空きを詰めて、最初の区分の頭を見せる。字と、閉じる口の広さは替えない。 */
+@media (max-width:699.98px) and (max-height:19.99rem){
+  #sheet{padding-block:var(--gap-sub)}
+  #sheet header{margin-bottom:0}
+}
 /* 未整備は、土地の区分ではない。データの状態。区分一覧に混ぜない。 */
 #sheet .state{
   margin:var(--gap-row) 0 0; padding-top:var(--gap-row);
@@ -216,6 +226,8 @@
     flex-flow:column nowrap; align-items:flex-start; gap:.125rem;
     border:1px solid var(--line); border-radius:.5rem; background:var(--surface);
   }
+  /* 一覧を開いているあいだは、下からはみ出して見える物を隠す。場所は残し、板も出典も動かさない。 */
+  #app:has(#sheet:not([hidden])) :is(#legend,.stack > .save){visibility:hidden}
   /* 説明を上げているあいだは隠す。残った地図をふさぐ。下ろせば、また出る。 */
   [data-tall="more"] #legend{display:none}
 

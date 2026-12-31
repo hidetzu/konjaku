@@ -229,6 +229,7 @@ const start = (parts) => {
     app.style.setProperty("--aim-y", `${aimY}px`);
     fieldBottom = isNarrow ? topEdge() - m.top : 0;   // 広い幅の欄は、地図の一部にしか掛からない
     placeSave();
+    placeSheet();
   }
   // 保存は、狭い幅では地図の上。広い幅と、検索欄と出典のあいだに浮かべる所が残らない低い画面では、答えの板の中（置き方は top-later.css）。
   //   低いかは、字の大きさの何個分かで決める。境はここだけ。縦長の画面の「写真」は、中の切り替えに幅が要るので、低くても浮かべたまま。
@@ -249,6 +250,11 @@ const start = (parts) => {
     const label = Math.max(...[$("attribText"), legendEl, $("heightKey")].map(above));
     const highest = base - topEdge() - GAP - height;
     app.style.setProperty("--save-bottom", `${label <= REST ? REST : Math.max(label + GAP, Math.min(base - attrib.getBoundingClientRect().top + GAP, highest))}px`);
+  }
+  // 狭い幅の一覧は、出典の押せる所のすぐ上で止める。開いていなくても測っておき、開いたときに動かさない。
+  function placeSheet() {
+    const GAP = 4;
+    app.style.setProperty("--sheet-bottom", `${Math.ceil(app.getBoundingClientRect().bottom - attrib.getBoundingClientRect().top) + GAP}px`);
   }
 
   // 板の高さは、場所ごと・年代のチップの有無で変わる。変わるたびに測り直す。
@@ -759,7 +765,7 @@ const start = (parts) => {
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
   addEventListener("resize", () => { fitToWidth(); drawLegend(); fitBar(); layoutAim(); showView(); });
   new ResizeObserver(() => { layoutAim(); showView(); }).observe($("bottom"));
-  new ResizeObserver(placeSave).observe($("attribText"));   // 出典が 2 行になっても、積み上げの高さは変わらない
+  new ResizeObserver(() => { placeSave(); placeSheet(); }).observe($("attribText"));   // 出典が 2 行になっても、積み上げの高さは変わらない
   // 検索欄は、焦点が在るあいだは隠れない（top.css）。出入りで見える所が変わる。
   for (const eventType of ["focusin", "focusout"]) $("bar").addEventListener(eventType, () => requestAnimationFrame(() => { layoutAim(); showView(); }));
 

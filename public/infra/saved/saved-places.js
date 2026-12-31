@@ -151,6 +151,14 @@ const unb64 = (s) => {
   try { return new TextDecoder().decode(b642bytes(s)); } catch { return null; }
 };
 
-export { KEY, SAME_M, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack, toText, fromText, merge, bytes2b64, b642bytes };
+/** その場所を保存したときの名を引く関数を作る。openStorage は置き場を返す関数（触れない端末では例外になる）。名が無い・読めないときは null */
+const createReadSavedName = (openStorage) => (point) => {
+  try {
+    const { ok, list } = load(openStorage());
+    return (ok ? findAt(list, point) : null)?.name ?? null;
+  } catch { return null; }
+};
+
+export { KEY, SAME_M, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack, toText, fromText, merge, bytes2b64, b642bytes, createReadSavedName };
 globalThis.KonjakuSaved = { KEY, SAME_M, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack,
-  toText, fromText, merge, bytes2b64, b642bytes };   // まだ globalThis から引いている側（画面の検査）のための橋
+  toText, fromText, merge, bytes2b64, b642bytes, createReadSavedName };   // まだ globalThis から引いている側（画面の検査）のための橋

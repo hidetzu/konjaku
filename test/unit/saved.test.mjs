@@ -131,3 +131,14 @@ test("おかしい行が混ざった字を受け取っても、止まらず、�
     assert.ok(merged.list.some((r) => r.name === "春日部") && merged.list.some((r) => r.name === "豊洲"), JSON.stringify(row));
   }
 });
+
+test("保存した名を引く: 在れば名、名が無い・遠い・読めない・置き場に触れないときは null", () => {
+  const point = { lon: 139.7967, lat: 35.6553 }, nameFrom = (raw, at = point) => S.createReadSavedName(() => ({ getItem: () => raw }))(at);
+  const stored = JSON.stringify([{ ...point, name: "豊洲" }]);
+  assert.equal(nameFrom(stored), "豊洲");
+  assert.equal(nameFrom(stored, { ...point, lat: 35.7 }), null);
+  assert.equal(nameFrom(JSON.stringify([{ ...point, name: null }])), null);
+  assert.equal(nameFrom(null), null);
+  assert.equal(nameFrom("{"), null);
+  assert.equal(S.createReadSavedName(() => { throw new Error("触れない"); })(point), null);
+});
