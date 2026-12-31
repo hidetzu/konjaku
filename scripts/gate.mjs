@@ -1,6 +1,6 @@
 // 成長と健康を、閾値に照らして判定する。
 //
-// 集計の道具（`npm run stats`）は「何が起きたか」、ここは「何が言えるか」。叩く口は、あちらから借りる。
+// 集計の道具（`npm run stats`）は「何が起きたか」、ここは「何が言えるか」。叩く所と数え方は、2 つで同じ物を使う。
 // 分母が足りなければ「まだ言えない」と言う。推測で埋めない。
 //
 // ## 使い方
@@ -8,8 +8,8 @@
 //   npm run gate                       全期間で判定する（窓は直近 14 日）
 //   npm run gate -- --since=2026-10-11 その日からを窓にする（掲載を更新した日など）
 //   npm run gate -- --sql              打つ SQL を出すだけ（叩かない）
-import { __test } from "./stats.mjs";
 import { dateString, daysAgo, dayNumber } from "../public/domain/record-date.js";
+import { DEEP_OPENED, buildEntry, createRunner, loginGuidance, needsLogin, readFailureReason, runOnce } from "./usage-db.mjs";
 
 const SQL_ONLY = process.argv.includes("--sql");
 
@@ -35,17 +35,14 @@ const period = parseWindow(process.argv);
 //
 // 1 日あたりの分母は「経過した日数」。記録がある日だけを数えると、1 日あたりが過大に出る。
 //   記録のある日も数えておく。分母に何日入れたかを、出力で名乗るため。
-const SQL = `${__test.buildEntry(null, { shouldIncludeFirstEntry: true })}
+const SQL = `${buildEntry(null, { shouldIncludeFirstEntry: true })}
   SELECT COUNT(DISTINCT e.session_id) AS visit,
          COUNT(DISTINCT CASE WHEN e.event_type='map_opened' THEN e.session_id END) AS searchedVisits,
          COUNT(DISTINCT CASE WHEN e.event_type='map_opened'
                                AND e.entry_point IN ('map','search','here')
                              THEN e.session_id END) AS selfChosenVisits,
          SUM(CASE WHEN e.event_type='map_opened' THEN 1 ELSE 0 END) AS verdict,
-         COUNT(DISTINCT CASE WHEN e.event_type='deep_accessed'
-                               OR (e.event_type='page_load'
-                                   AND json_extract(e.metadata,'$.page')='deep')
-                             THEN e.session_id END) AS deepVisits,
+         COUNT(DISTINCT CASE WHEN ${DEEP_OPENED} THEN e.session_id END) AS deepVisits,
          SUM(CASE WHEN e.event_type='shared' THEN 1 ELSE 0 END) AS share,
          SUM(CASE WHEN e.event_type='save_place' THEN 1 ELSE 0 END) AS save,
          COUNT(DISTINCT CASE WHEN m.entry_point='link' THEN e.session_id END) AS visitsWithPlace,
@@ -151,15 +148,15 @@ if (isMainScript) {
   if (period.error) { write(`⚠ ${period.error}`); process.exit(1); }
   if (SQL_ONLY) { write(SQL.replace(/\s+/g, " ")); process.exit(0); }
 
-  // 叩き方も、やり直しも、集計の道具が持つ。ここで組み立て直さない。
+  // 叩き方も、やり直しも、借りる。ここで組み立て直さない。
   const retries = [];
-  const run = __test.createRunner(__test.runOnce, (e) => __test.readFailureReason(e, 120), retries);
+  const run = createRunner(runOnce, (e) => readFailureReason(e, 120), retries);
 
   let r;
   try { r = run(SQL, "成長と健康")[0]; }
   catch (e) {
-    write(__test.needsLogin(e) ? `${__test.loginGuidance}（数字は出していない）`
-      : `⚠ 読めなかった: ${__test.readFailureReason(e)}`);
+    write(needsLogin(e) ? `${loginGuidance}（数字は出していない）`
+      : `⚠ 読めなかった: ${readFailureReason(e)}`);
     process.exit(1);
   }
 

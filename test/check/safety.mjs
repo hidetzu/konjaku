@@ -401,20 +401,22 @@ head("1.8 計測を読む口（npm run stats）");
 // **ここが見るのは 3 つ。****叩いた結果は見ない**（認証が要るし、本番の DB を検査が触らない）。
 {
   const failures = [];
-  const P = join(ROOT, "scripts", "stats.mjs");
+  const P = join(ROOT, "scripts", "stats.mjs"), USAGE_DB = join(ROOT, "scripts", "usage-db.mjs");
   if (!existsSync(P)) failures.push("scripts/stats.mjs が無い");
   else {
     // **コメントを先に落とす**（`CLAUDE.md` §5）。**落とさないと、説明の字を拾う。**
     const src = (await readFile(P, "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+    const usageSrc = (await readFile(USAGE_DB, "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
     const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8"));
 
     // **① `npm run stats` で呼べること**
     if (pkg.scripts?.stats !== "node scripts/stats.mjs")
       failures.push(`package.json の stats が違う: ${JSON.stringify(pkg.scripts?.stats)}`);
 
-    // **② 書き込まないこと**（読む口が、黙って表を変えない）
-    for (const word of ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE"])
-      if (new RegExp(`\\b${word}\\b`).test(src)) failures.push(`stats.mjs が ${word} を持っている（⚠ 読むだけの口）`);
+    // **② 書き込まないこと**（読む口が、黙って表を変えない）。叩く所と数え方は別のファイルに在るので、そちらも見る
+    for (const [name, text] of [["stats.mjs", src], ["usage-db.mjs", usageSrc]])
+      for (const word of ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "REPLACE", "--file"])
+        if (new RegExp(`(?<![\\w-])${word}\\b`).test(text)) failures.push(`${name} が ${word} を持っている（⚠ 読むだけの口）`);
 
     // **③ 測っていないものを出さないこと**（`CLAUDE.md` §1）。
     //   **訪問の印は 1 日で消えるので、リピーター率は出せない。**
@@ -427,6 +429,7 @@ head("1.8 計測を読む口（npm run stats）");
     // **④ git に数字を残さないこと**（既定の書き出し先を持たない）
     if (/writeFileSync\([^)]*(docs|public|test)\//.test(src))
       failures.push("stats.mjs が、⚠ 追跡される場所へ書き出している");
+    if (/\b(?:write|append)File|node:fs/.test(usageSrc)) failures.push("usage-db.mjs が、ファイルに触っている（⚠ 読むだけの所）");
   }
     // **⑤ 表の幅が、見た目で揃うこと**（2026-09-06。実際にずれた）。
     //   **字数で数えると、日本語の見出しだけ短く見積もる。**
@@ -445,8 +448,9 @@ head("1.8 計測を読む口（npm run stats）");
     console.log = original;
     if (actual.length)
       failures.push(`import しただけで本体が走った（⚠ ${actual.length} 行出した。⚠ 本番の D1 を叩きに行く）`);
+    const D = await import(USAGE_DB).catch((e) => { failures.push(`usage-db.mjs を読めない: ${e.message}`); return null; });
     if (M && !M.__test) failures.push("stats.mjs が __test を出していない（⚠ 幅を確かめられない）");
-    else if (M) {
+    else if (M && D) {
       const { displayWidth, formatTable } = M.__test;
       if (displayWidth("出来事") !== 6) failures.push(`日本語を 2 幅で数えていない: 出来事 → ${displayWidth("出来事")}`);
       if (displayWidth("page_load") !== 9) failures.push(`半角を 1 幅で数えていない: page_load → ${displayWidth("page_load")}`);
@@ -465,8 +469,8 @@ head("1.8 計測を読む口（npm run stats）");
       //   **前から切ると、SQL が字数を食い、理由が押し出される。**
       //   **「読めなかった」とだけ出ると、こちらの不具合か相手の都合かを分けられない**
       //     （`CLAUDE.md` §9。**落ちた ≠ 狙った理由で落ちた**）。
-      const reason = M.__test.readFailureReason;
-      if (typeof reason !== "function") failures.push("stats.mjs が 読めなかった理由 を出していない");
+      const reason = D.readFailureReason;
+      if (typeof reason !== "function") failures.push("usage-db.mjs が 読めなかった理由 を出していない");
       else {
         const longSql = "SELECT " + "created_at AS 日, ".repeat(30) + "1";
         const header = `Command failed: npx --yes wrangler d1 execute konjaku --remote --json --command ${longSql}`;
@@ -506,8 +510,8 @@ head("1.8 計測を読む口（npm run stats）");
               return ["ok"]; };
           };
           // **`run` と同じ形を、ここで組み立て直さない。****本体から借りる。**
-          const run = M.__test.createRunner?.(create(1), () => "code=1");
-          if (typeof run !== "function") failures.push("stats.mjs が createRunner を出していない（⚠ やり直しを確かめられない）");
+          const run = D.createRunner?.(create(1), () => "code=1");
+          if (typeof run !== "function") failures.push("usage-db.mjs が createRunner を出していない（⚠ やり直しを確かめられない）");
           else {
             runState.length = 0;
             // **投げてきたら、それ自体が「やり直していない」**（検査ごと止めない）。
@@ -519,7 +523,7 @@ head("1.8 計測を読む口（npm run stats）");
             if (!thrown && runState.length !== 2) failures.push(`叩いた回数が ${runState.length}（⚠ 2 のはず。⚠ 1 回だけやり直す）`);
           }
           // **2 回とも落ちたら、投げること**（握りつぶさない）
-          const run2 = M.__test.createRunner?.(create(9), () => "code=1");
+          const run2 = D.createRunner?.(create(9), () => "code=1");
           if (typeof run2 === "function") {
             runState.length = 0;
             let thrown = false;
@@ -544,7 +548,7 @@ head("1.8 計測を読む口（npm run stats）");
         const codeText = (await readFile(P, "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
         const used = (codeText.match(/readFailureReason\s*\(/g) ?? []).length;
         if (used < 1) failures.push("readFailureReason を、⚠ 定義しただけで、⚠ 出すところで使っていない");
-        if (/String\(\s*e\.message\s*\)\s*\.slice|e\.message\s*\)\s*\.slice\(\s*0/.test(codeText))
+        if (/String\(\s*e\.message\s*\)\s*\.slice|e\.message\s*\)\s*\.slice\(\s*0/.test(codeText + await readFile(USAGE_DB, "utf8")))
           failures.push("エラーの本文を、⚠ 前から切っている（⚠ コマンド行に理由が押し出される）");
       }
     }
@@ -750,8 +754,8 @@ head("1.9 成長と健康を判定する口（npm run gate）");
     for (const word of ["INSERT", "UPDATE", "DELETE", "DROP", "--local"])
       if (new RegExp(`\\b${word}\\b`).test(src.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1")))
         failures.push(`gate.mjs が ${word} を持っている（⚠ 読むだけの口）`);
-    // **叩き方を stats から借りていること**（同じ問いに答える実装を 2 つ持たない）
-    if (!/createRunner/.test(src)) failures.push("gate.mjs が、⚠ stats の createRunner を使っていない（⚠ やり直しが効かない）");
+    // **叩き方を、stats と同じ所から借りていること**（同じ問いに答える実装を 2 つ持たない）
+    if (!/createRunner/.test(src)) failures.push("gate.mjs が、⚠ usage-db の createRunner を使っていない（⚠ やり直しが効かない）");
 
     const M = await import(P).catch((e) => { failures.push(`gate.mjs を読めない: ${e.message}`); return null; });
     const G = M?.__gate;
@@ -890,9 +894,9 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       //   **行の `entry_point` をそのまま数えると、訪問の中で何度も数える**（23 本の正体）。
       if (!/訪問の最初の入口/.test(G.SQL ?? ""))
         failures.push("gate.mjs の SQL が 訪問の最初の入口 で結んでいない（⚠ 行のまま数えると本数になる）");
-      // **`stats` から借りていること**（定義を 2 つ持たない）
+      // **`stats` と同じ所から借りていること**（定義を 2 つ持たない）
       if (!/buildEntry/.test(src))
-        failures.push("gate.mjs が、⚠ stats の buildEntry を使っていない（⚠ 定義が 2 つになる）");
+        failures.push("gate.mjs が、⚠ usage-db の buildEntry を使っていない（⚠ 定義が 2 つになる）");
       // **窓（`--since`）を、黙って既定に落とさないこと**（2026-10-10 に足した）。
       //   **渡し方を間違えたまま既定の 14 日で数えると、違う窓の数字を出す**（`CLAUDE.md` §6）。
       //   **線は窓の長さに合わせて伸びること**（固定の 7 件だと、短い窓で必ず「届かない」）。
