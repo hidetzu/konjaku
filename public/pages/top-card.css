@@ -1,18 +1,14 @@
-/* 答えの板。top.css から、字を変えずに移した。分け方は top.css の頭。 */
+/* 答えの板。 */
 
 /* 続き。狭い幅では「もう少し読む」を押すまで出さない。広い幅は、いつも出す。
-   どちらかは、ここで決める。幅の数を JavaScript に持たせない。
-   top.js は、この印を読むだけ（getComputedStyle の content）。
+   どちらかは、ここで決める。幅の数を JavaScript に持たせない（この印を、getComputedStyle の content で読むだけ）。
    :not([hidden]) は、ほかの規則との強さを変えないために残す。隠すのは、どの画面も読む共通の 1 行。 */
 .fold:not([hidden]){display:block}
 .fold::before{content:"fold"; display:none}
 @media (min-width:700px){ .fold::before{content:"open"} }
 
-/* 凡例に出す区分の数。幅で変わるので、幅の数はここ 1 か所が持つ
-   （.fold::before と同じやり方。JavaScript は読むだけ）。
-   いちばん狭い幅で 3 種にすると凡例が 2 段になり、板が画面の 47%・
-   見える地図が 177px まで落ちる。2 種なら 1 段で 44% / 201px
-   （実測 2026-09-06・320×640・軽井沢）。3 つ目は「ほか n 種を見る」に回る。 */
+/* 凡例に出す区分の数。幅で変わるので、幅の数はここ 1 か所が持つ（JavaScript は読むだけ）。
+   いちばん狭い幅で 3 種にすると凡例が 2 段になり、見える地図が減る。3 つ目は「ほか n 種を見る」に回る。 */
 #legend::before{content:"2"; display:none}
 @media (min-width:344px){ #legend::before{content:"3"} }
 
@@ -31,18 +27,11 @@
   min-height:var(--tap);           /* 送るの的が入る */
 }
 /* 点と字は 1 つにまとめる。まとめないと space-between が 3 つに割れる。
-   狭い幅では、押せるものを先に通す。「いまいる場所」は説明で、押せない。
-   実際に踏んだ（2026-08-29）: 320px で「いまいる場所」が 1 文字ずつ縦に潰れ、
-   見出しの行が 3 段になった（板 295px → 357px）。 */
+   狭い幅では、押せるものを先に通す。「いまいる場所」は説明で、押せない。 */
 .kick__l{display:flex; align-items:center; gap:.375rem; min-width:.75rem}   /* 点の幅は残す（隣のボタンと重ねない） */
 .kick__l > span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
-/* 保存。
-   β 版では 34×30px・画面幅の 8% にしか無く、「この場所の評価とメモ」と名乗っていて
-   18 日間 0 件だった。押されなかったのではなく、押せる形になっていなかった。
-   前は名乗りの隣に置いていた。字が長くなり、いちばん狭い幅で
-   名乗りの字が切れるので、「もう少し読む」と同じ段へ移した（2026-12-30）。
-   板の高さは、狭い幅では変わらない。広い幅は「もう少し読む」の段が無かったので、1 段（48px）高くなる。
+/* 保存。押せる形で、「もう少し読む」と同じ段に置く。名乗りの隣だと、いちばん狭い幅で名乗りの字が切れる。
    float で置くのは、字を大きくして並ばないとき、「もう少し読む」が下の段へ落ちるようにするため。 */
 .act{display:flow-root}
 .act__row{display:contents}
@@ -52,8 +41,7 @@
 /* 字の大きさは注記と同じ。1 段上げると、320px で 6px 足りずに 2 段になり、そのぶん地図が減る。 */
 .did{margin:0; font-size:var(--text-xs2); line-height:1.5; color:var(--ink)}
 
-/* 一覧。板の上に重ねる（既存の「この画面に映っている土地」と同じ作り）。
-   地図は 314px 残る。全画面にすると、いまどこにいるかを失う。 */
+/* 一覧。板の上に重ねる。全画面にすると、いまどこにいるかを失う。 */
 .dot{
   width:.5rem;height:.5rem;border-radius:50%;
   border:2px solid var(--action); background:var(--surface); flex:none;
@@ -69,9 +57,7 @@
 .sub{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); line-height:1.5; color:var(--ink-2)}
 .sub b{color:var(--ink); font-weight:700}
 
-/* 根拠は 1 つにまとめる。
-   利用者役 1 名が「前は 3 つに分かれていて、どれが根拠か分からなかった」と言った。
-   後ろへ送っても、限界の表示は消さない（掟 §1）。 */
+/* 根拠は 1 つにまとめる。分かれていると、どれが根拠か分からない。後ろへ送っても、限界の表示は消さない。 */
 .why{margin-top:var(--gap-row)}
 .why__sum{
   min-height:var(--tap); display:flex; align-items:center; list-style:none;

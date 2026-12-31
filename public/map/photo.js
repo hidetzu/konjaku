@@ -6,7 +6,7 @@
 //
 // import で読む。まだ import していない側には、globalThis.KonjakuPhoto
 
-const grace = 1200;   // ミリ秒。β 版で測って決めた（2026-08-18）
+const grace = 1200;   // ミリ秒
 
 // 1 枚の絵。どちらでもなければ、まだ届いていない。
 const isLoaded = (image) => image.complete && image.naturalWidth > 0;

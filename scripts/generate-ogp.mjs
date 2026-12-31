@@ -21,10 +21,7 @@ const FONT = "assets/ogp/NotoSansCJKjp-Bold.subset.otf";
 const MANIFEST = "assets/ogp/manifest.json";
 
 export const OGP_PAGES = [
-  // ⚠ **v0.1.0 は 1 枚だけ**（2026-09-01。`docs/adr/0080`）。
-  //   ⚠ **β 版は 2 枚だった**（⚠ `/` と `/peel`）。⚠ **`/peel` は本番から消えた。**
-  //   ⚠ **`/deep` には作らない。**⚠ **あれは場所ごとに中身が変わる画面**で、
-  //     ⚠ 見出しも実行時に決まる。⚠ **静止した 1 枚では、⚠ その場所の話にならない。**
+  // 作るのは 1 枚だけ。`/deep` には作らない。場所ごとに中身が変わる画面で、見出しも実行時に決まるので、1 枚の絵では、その場所の話にならない。
   {
     id: "index",
     html: "public/index.html",
@@ -35,8 +32,7 @@ export const OGP_PAGES = [
     headline: "この土地は、昔なんだったのか？",
     lines: ["この土地は、", "昔なんだったのか？"],
     subtitle: "土地の成り立ちを、根拠とともに見る",
-    // ⚠ **`kind` は残す**（⚠ 2 枚目を足すとき、⚠ ここで絵を選び分ける）。
-    //   ⚠ **2026-09-01 に `peelArt` を落とした**（⚠ `/peel` は本番から消えた）。
+    // `kind` は残す（2 枚目を足すとき、ここで絵を選び分ける）。
     kind: "index",
   },
 ];
@@ -127,9 +123,7 @@ function checkHtml(page) {
   const html = readFileSync(file(page.html), "utf8");
   const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
   const ogTitle = html.match(/property="og:title" content="([^"]+)"/)?.[1];
-  // ⚠ **属性を許す**（2026-08-22）。⚠ `/peel` の h1 は `class="sr-only"` を持つ
-  //   （⚠ 目には出さないが、⚠ OGP の名乗りと読み上げのために残してある）。
-  // ⚠ **見ている主張は変えていない**（⚠ h1 の字と、⚠ OGP の見出しが一致すること）。
+  // 属性を許す。見ているのは、h1 の字と OGP の見出しが一致すること。
   const h1 = html.match(/<h1[^>]*>([^<]+)<\/h1>/)?.[1];
   const ogImage = html.match(/property="og:image" content="([^"]+)"/)?.[1];
   const twitterImage = html.match(/name="twitter:image" content="([^"]+)"/)?.[1];

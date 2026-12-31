@@ -1,12 +1,9 @@
-// 保存した場所を読む画面（広い幅の /saved）。左に一覧、右に読み物。
+// 保存した場所を読む画面（広い幅の保存一覧）。左で選んだ 1 件の読み物を、右に出す。
+// 狭い幅では、行はそのままリンクとして働き、右の器は出ない。
 //
-// ここでやること: 左で選んだ 1 件の読み物を、右に出す
-// ここでやらないこと:
-//   一覧を並べる（saved-page.js）。読み物の中身を作る（deep.js）
-//   狭い幅。行はそのままリンクとして働き、右の器は出ない
-//
-// 読み物の骨組みと、要る script は、deep.html から借りる。
-//   ここに写すと、/deep と 2 つになり、片方だけ直る。広い幅で要るときに 1 回だけ読む。
+// 読み物の骨組みと、要る script は、くわしく画面の HTML から借りる。
+//   ここに写すと 2 つになり、片方だけ直る。広い幅で要るときに 1 回だけ読む。
+import { createButton } from "../components/button/button.js";
 import * as KonjakuPlaceArg from "../domain/place/url.js";
 import * as KonjakuStatic from "../source/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -21,7 +18,7 @@ import * as KonjakuAnswer from "../text/answer.js";
   let current = null;
   let pending = null;
 
-  // 行の行き先から、場所を取り出す。字の形は domain/place/url.js が読む。
+  // 行の行き先から、場所を取り出す。字の形は、URL を読む部品が読む。
   const place = (a) => {
     const p = KonjakuPlaceArg.readPlace(new URL(a.href).searchParams);
     return p.state === "ok" ? p : null;
@@ -38,7 +35,7 @@ import * as KonjakuAnswer from "../text/answer.js";
       const d = new DOMParser().parseFromString(await res.text(), "text/html");
       const docContainer = d.getElementById("doc");
       if (!docContainer) throw new Error("deep に器が無い");
-      // 並びは deep.html のまま。もう在るものは読まない（menu.js も、こちらが持っている）。
+      // 並びは、借りる HTML のまま。もう在るものは読まない。
       // 借りるのは、自分のサイトのもの（「./」で始まる）だけ。配信元が HTML に足す集計の script まで借りると、
       //   止められていれば読み物が開かず、止められていなければ集計が 2 回動く。
       const filesOf = (doc, selector, name) => [...doc.querySelectorAll(selector)].map((e) => e.getAttribute(name)).filter((file) => file.startsWith("./"));
@@ -70,7 +67,7 @@ import * as KonjakuAnswer from "../text/answer.js";
     text.textContent = `いま、読み物を開けませんでした。${KonjakuAnswer.SAVE.asIs}`;
     const canRetry = document.createElement("button");
     canRetry.type = "button"; canRetry.className = "reader__again"; canRetry.textContent = "もう一度開く";
-    canRetry.addEventListener("click", () => { current = null; open(p); });
+    createButton(canRetry, { onPress: () => { current = null; open(p); } });
     box.append(text, canRetry);
     reader.replaceChildren(box);
     said.textContent = text.textContent;
@@ -160,7 +157,7 @@ import * as KonjakuAnswer from "../text/answer.js";
   }
   new MutationObserver(fit).observe(items, { childList: true });
   isWide.addEventListener("change", fit);
-  // 共有の板を閉じると、履歴が 1 つ戻る（saved-page.js）。板を出しているあいだに選んだ場所を、戻った所にも書く。
+  // 共有の板を閉じると、履歴が 1 つ戻る。板を出しているあいだに選んだ場所を、戻った所にも書く。
   addEventListener("popstate", () => {
     const p = current && listRows().map(place).find((x) => x && key(x.point) === current);
     if (p) history.replaceState({ ...history.state, "読む": { lat: p.point.lat, lon: p.point.lon } }, "");

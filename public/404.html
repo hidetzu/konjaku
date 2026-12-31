@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/pages/brand.css">
 <link rel="stylesheet" href="/pages/about.css">
 
-<!-- 無い URL を開いたときの画面。番号は 404 のまま（wrangler.jsonc の not_found_handling）。
+<!-- 無い URL を開いたときの画面。番号は 404 のまま。
      どの深さの URL でも出るので、行き先は / から書く。
      計測は送らない。開いた URL に、場所が入っていることがあるため。 -->
 <header class="brand">
@@ -53,6 +53,7 @@
 </main>
 <link rel="modulepreload" fetchpriority="low" href="/domain/displacement.js">
 <link rel="modulepreload" fetchpriority="low" href="/domain/point.js">
+<link rel="modulepreload" fetchpriority="low" href="/domain/saved/saved-places.js">
 <link rel="modulepreload" fetchpriority="low" href="/source/saved/saved-places.js">
 <script type="module" src="/pages/saved-count.js"></script>
 <script defer src="/pages/menu.js"></script>

@@ -1,6 +1,6 @@
 /* 受け取り口。読み物ではなく「1 つのことをする画面」なので、
    置くのは入力欄と、その結果だけ。地図も年代も出さない。
-   色と 44px は theme.css に在る。ここで持ち直さない。 */
+   色と 44px は、共通の CSS に在る。ここで持ち直さない。 */
 
 *{box-sizing:border-box}
 html{font-size:100%}
@@ -44,7 +44,7 @@ body{
   font:inherit; font-size:var(--text-sm2); font-weight:700; cursor:pointer;
 }
 .recv__go:focus-visible{outline:2px solid var(--action); outline-offset:2px}
-.recv__go[disabled]{opacity:.6; cursor:default}
+.recv__go[aria-disabled="true"]{opacity:.6; cursor:default}
 
 /* 最後の行に数文字だけ残さない。言葉の途中でも折らない（auto-phrase を知らないブラウザでは、行の長さだけそろう）。 */
 .recv__lead,.recv__said,.recv__steps li span:last-child,.recv__why,.recv__hint{text-wrap:balance; word-break:auto-phrase}

@@ -1,19 +1,10 @@
-// 今昔 v0.1.0 — 市区町村コードから名前を引く表を作る。
+// 市区町村コードから名前を引く表を作る。書き出す先は、配っている市区町村の表。
 //
-// ⚠ **これは事前処理。**⚠ **npm run check から呼ばない**（⚠ 相手先の答えに寄りかかる）。
-// ⚠ **回し方**: `node scripts/build-muni.mjs`
-// 書き出す先は、配っている市区町村の表。
+// 回し方: `node scripts/build-muni.mjs`
+// npm run check から呼ばない（相手先の答えに寄りかかる）。
 //
-// ⚠ **なぜ要るか**:
-//   ⚠ 地理院の逆ジオコーディングは、⚠ **町名（`lv01Nm`）と市区町村コード（`muniCd`）**を返す。
-//   ⚠ **町名だけだと、⚠ どこの町か分からない**（⚠ 利用者役 3 名中 1 名: 「猫実」が浦安だと分からない）。
-//
-// ⚠ **なぜ都道府県を全部には付けないか**:
-//   ⚠ **市区町村名だけで足りるものが大半で、⚠ 付けると幅を食う。**
-//   ⚠ **重なるものにだけ付ける**（⚠ 府中市・伊達市 など）。⚠ **判定はここでやる**
-//     （`CLAUDE.md` §3「推論は事前処理へ寄せる」）。
-//
-// ⚠ **件数はここに書かない。**⚠ **走らせて名乗る**（`CLAUDE.md` §6）。
+// なぜ要るか: 地理院の逆ジオコーディングは、町名（`lv01Nm`）と市区町村コード（`muniCd`）を返す。町名だけだと、どこの町か分からない。
+// 都道府県は、名前が重なるもの（府中市・伊達市 など）にだけ付ける。ほかは市区町村名だけで足り、付けると幅を食う。
 import { writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,19 +23,19 @@ const table = new Map();
 for (const m of raw.matchAll(/GSI\.MUNI_ARRAY\["(\d+)"\]\s*=\s*'([^']*)'/g)) {
   const v = m[2].split(",");
   if (v.length < 4) continue;
-  // ⚠ 原典は「札幌市　中央区」のように全角空白で区切る。⚠ 詰める（幅を食うだけ）
+  // 原典は「札幌市　中央区」のように全角空白で区切る。詰める（幅を食うだけ）
   table.set(m[1], { pref: v[1], muni: v[3].replace(/　/g, "") });
 }
 if (!table.size) { console.error("⚠ 1 件も読めなかった。原典の形が変わった可能性がある"); process.exit(1); }
 
-// ⚠ 市区町村名だけで重なるものを数える
+// 市区町村名だけで重なるものを数える
 const countByName = new Map();
 for (const { muni } of table.values()) countByName.set(muni, (countByName.get(muni) ?? 0) + 1);
 
 const muni = {};
 for (const [cd, { pref, muni: m }] of table) muni[cd] = countByName.get(m) > 1 ? pref + m : m;
 
-// ⚠ **都道府県を付けても残る重なりは、⚠ 隠さずに書き出す**（`CLAUDE.md` §1）
+// 都道府県を付けても残る重なりは、隠さずに書き出す
 const after = new Map();
 for (const v of Object.values(muni)) after.set(v, (after.get(v) ?? 0) + 1);
 const rest = [...after].filter(([, n]) => n > 1).map(([k]) => k).sort();

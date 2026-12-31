@@ -171,6 +171,27 @@ add("端末に書けないときは、行を消さずに、外せないと言う
   return "書けたときだけ、消えたと言う";
 });
 
+add("押したときに控えが壊れていたら、読めないと言うだけで、書かない。直れば、行の断りは残らず、「元に戻す」はまた押せる", [placeA, placeB], async (page) => {
+  const first = await read(page), broken = "{";
+  // 同じ文書から書くと、知らせは来ない。画面は、押すまで気づかない
+  const damage = () => page.evaluate(([k, v]) => localStorage.setItem(k, v), [SAVED_KEY, broken]);
+  const repair = async (places, linkCount) => { await inAnotherTab(page, places); await page.waitForFunction((n) => document.querySelectorAll("#listItems a").length === n, linkCount); };
+  const unreadable = async (when) => {
+    await expect(page, { rows: [], failed: [], canUndo: false, count: "", isEmptyShown: true, stored: broken }, when);
+    must(await page.evaluate(() => document.querySelector(".list__emptyH").textContent === KonjakuAnswer.SAVE.failed), `${when}: 読めなかったと言っていない`);
+  };
+  await damage(); must((await read(page)).rows.length === 2, "知らせが無いのに、一覧が変わった（この検査は何も見ていない）");
+  await removeAt(page, 0); await unreadable("消そうとしたら壊れていた");
+  await repair([placeA, placeB], 2);
+  await expect(page, { rows: first.rows, failed: [], canUndo: false, stored: first.stored }, "消せなかったあとに直った");
+  await removeAt(page, 0); await damage(); await pressUndo(page); await unreadable("戻そうとしたら壊れていた");
+  await repair([placeB], 1);
+  await expect(page, { rows: ["removed", placeB.name], failed: [], canUndo: true }, "戻せなかったあとに直った");
+  await pressUndo(page);
+  await expect(page, { ...first, focus: placeA.name }, "もう一度戻した");
+  return "断りは画面全体の 1 つだけ。直れば、戻せる";
+});
+
 add("ほかのタブで先に外した・足した・保存し直したとき、食い違わない", [placeA, placeB], async (page) => {
   // 知らせが届く前に押す。もう無いので、戻す口も失敗の字も出さない（同じ文書から書くと、知らせは来ない）
   await page.evaluate(([k, v]) => localStorage.setItem(k, v), [SAVED_KEY, JSON.stringify([placeB])]);

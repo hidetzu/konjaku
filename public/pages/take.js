@@ -1,14 +1,10 @@
 // 受け取り口。合言葉を打つか、リンクで来ると、別の端末で保存した場所を受け取る。
 //
-// ここでやること:
-//   合言葉を送る → 返ってきた字を解く → 足す → /saved へ進む
-// ここでやらないこと:
-//   同じ場所かどうかの判定、混ぜ方（saved-places.js が持つ）
-//   地図、年代、判定（この画面は 1 つのことだけする）
+// 同じ場所かどうかの判定、混ぜ方、地図、年代は、ここでは扱わない。
 //
-// 見せてから押してもらう一歩は置かない（2026-08-30。Owner 判断。ADR 0069 / 0072 を直した）。
-//   合言葉は自分で 8 文字を打つし、リンクも自分で押している。
-//   何を足したかは、進んだ先（/saved）で字にする。押したあとに何が起きたかは必ず言う。
+// 見せてから押してもらう一歩は置かない。合言葉は自分で 8 文字を打つし、リンクも自分で押している。
+//   何を足したかは、進んだ先の一覧で字にする。押したあとに何が起きたかは必ず言う。
+import { createButton } from "../components/button/button.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
 import * as KonjakuSaved from "../source/saved/saved-places.js";
 import * as KonjakuStatic from "../source/static-json.js";
@@ -27,7 +23,7 @@ import * as KonjakuAnswer from "../text/answer.js";
     try { const t = globalThis.localStorage; t.getItem(S.KEY); return t; } catch { return null; }
   })();
 
-  // 解凍はブラウザが持つ。saved-places.js には持たせない（持たせると検査がブラウザ抜きで回せない）。
+  // 解凍はブラウザが持つ。保存の計算の側に持たせると、検査がブラウザ抜きで回せない。
   const decompress = async (text) => {
     const bytes = S.b642bytes(text);
     const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -52,7 +48,7 @@ import * as KonjakuAnswer from "../text/answer.js";
   // 押したあとに何が起きたかを、必ず字で言う。
   const say = (t) => { said.hidden = !t; setText(said, t ?? ""); };
 
-  // 受け取れなかったとき。できることから書く（CLAUDE.md §4-1）。
+  // 受け取れなかったとき。できることから書く。
   //   手順は、どの理由でも同じ。やることが同じだから。違うのは理由だけ。
   //   打った字は、いつも残す。1 字の打ち間違いで、全部を打ち直させない。
   //     打った合言葉では受け取れないとき → 全部選んでおく。打てば入れ替わり、触れれば 1 字だけ直せる
@@ -99,16 +95,24 @@ import * as KonjakuAnswer from "../text/answer.js";
     history.back();
   });
 
+  // 受け取っているあいだの印。リンクで来たときは押していないので、ボタンは知らない。
+  //   disabled にすると焦点が外れるので、押せないことは aria-disabled で伝える。
+  let isReceiving = false;
+  const setReceiving = (value) => {
+    isReceiving = value;
+    if (value) go.setAttribute("aria-disabled", "true"); else go.removeAttribute("aria-disabled");
+  };
+
   // 受け取ったものを足して、一覧へ進む。
   //   置けなかったときだけ、この画面に留まる。/saved は localStorage から作るので、
   //   置けていなければ何も並ばない。黙って空の一覧へ送ると「消えた」と読める。
   async function addAndProceed(list) {
     again.hidden = true;
     say(null);
-    go.disabled = true;   // 順番を待つあいだに、もう一度受け取らない
+    setReceiving(true);   // 順番を待つあいだに、もう一度受け取らない
     let r = null, result = null;
     try { if (store) result = await S.change(store, (current) => (r = S.merge(current, list)).list); }
-    finally { go.disabled = false; }   // 例外が出たときも、押せないまま残さない
+    finally { setReceiving(false); }   // 例外が出たときも、押せないまま残さない
     cleanUrl();
 
     if (!result?.ok) {
@@ -125,7 +129,7 @@ import * as KonjakuAnswer from "../text/answer.js";
       return;
     }
 
-    // 何が起きたかは、進んだ先で言う（docs/adr/0026）。
+    // 何が起きたかは、進んだ先で言う。
     //   戻ったときにこの画面へ戻らないようにする。戻れると二重に足しうる。
     proceed(`added=${r.added}&same=${r.duplicated}`);
   }
@@ -149,21 +153,21 @@ import * as KonjakuAnswer from "../text/answer.js";
     return true;
   }
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  async function receiveByCode() {
+    if (isReceiving) return;
     const code = normalize(input.value);
     if (!code) { input.focus(); return; }
-    go.disabled = true;
-    go.textContent = "受け取っています";
+    setReceiving(true);
+    button.update({ text: "受け取っています" });
     let result = null;
     try {
       const res = await fetch(`/api/handoff/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(KonjakuStatic.HANDOFF_CODE_TIMEOUT_MS) });
       result = { status: res.status, body: res.ok ? await res.json() : null };
     } catch { result = { status: 0, body: null }; }
-    go.disabled = false;
-    go.textContent = "受け取る";
+    setReceiving(false);
+    button.update({ text: "受け取る" });
 
-    // 読めなかったことを、「無い」と言わない（CLAUDE.md §1）。
+    // 読めなかったことを、「無い」と言わない。
     if (result.status === 410) {
       toReissue("この合言葉は、時間を過ぎたので使えません。");
       return;
@@ -180,7 +184,7 @@ import * as KonjakuAnswer from "../text/answer.js";
     }
     if (result.status !== 200 || !result.body?.payload) {
       // 返事が来なかっただけなら、合言葉はまだ使える。押し直すだけで受け取れる。
-      //   サーバは受け取られても消さない（server/handoff.js）。途中まで届いていても、もう一度受け取れる。
+      //   サーバは受け取られても消さない。途中まで届いていても、もう一度受け取れる。
       toReissue(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.asIs}`, { canRetry: true, steps: !!result.status });
       return;
     }
@@ -191,8 +195,11 @@ import * as KonjakuAnswer from "../text/answer.js";
         + KonjakuAnswer.SAVE.asIs);
       return;
     }
-    addAndProceed(list);
-  });
+    await addAndProceed(list);
+  }
+  // 欄で Enter を押したときも、ブラウザが先にボタンの click を起こす。submit では、画面が移るのを止めるだけ
+  const button = createButton(go, { onPress: receiveByCode });
+  form.addEventListener("submit", (e) => e.preventDefault());
 
   // 起動時。リンクで来ていれば、合言葉を待たずに受ける。
   receiveByLink();

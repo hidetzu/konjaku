@@ -1,40 +1,31 @@
-// 見て決めるための材料を作る（hidetzu/konjaku#364）。
-//
-// ⚠ **これは検査ではない。**⚠ **落ちない。**⚠ **Owner が見て決めるための絵を作るだけ。**
-//   ⚠ 実描画は「主張が守られているか」を見る。⚠ こちらは「どう見えるか」を見せる。
-//
-// ⚠ **なぜ要るか**（実測 2026-08-28）: ⚠ **見え方を決めた Issue 45 件のうち、
-//   ⚠ 判断材料に画像があったのは 1 件（2%）。**⚠ 残り 44 件は px か文章だけで決めてもらっていた。
-//   ⚠ **同じ症状が 5 本に分かれた例もある**（「重ねる」が初期画面から出る: hidetzu/konjaku#176 → hidetzu/konjaku#278 → hidetzu/konjaku#281）。
+// 見て決めるための材料を作る。検査ではないので、落ちない。
+//   画面の検査は「主張が守られているか」を見る。こちらは「どう見えるか」を見せる。
 //
 // ## 使い方
 //
-//   # ⚠ いまの main と、⚠ 手元の変更を、⚠ 同じ切り取りで並べる
+//   # いまの main と、手元の変更を、同じ切り取りで並べる
 //   node scripts/visual-decision.mjs --url=/ --sel="#ev .ev-note" --label=before --out=tmp/vd
 //   node scripts/visual-decision.mjs --url=/ --sel="#ev .ev-note" --label=after  --out=tmp/vd
 //   node scripts/visual-decision.mjs --compose --out=tmp/vd --title="…" --note="…"
 //
-//   # ⚠ 4 幅で撮る（`.claude/skills/ui-ux-review` §0 の 4 つ）
+//   # 4 幅で撮る（`.claude/skills/ui-ux-review` §0 の 4 つ）
 //   node scripts/visual-decision.mjs --url=/ --sel=footer --label=after --widths=all
 //
-//   # ⚠ 一覧に無い幅（⚠ 横向きなど）
+//   # 一覧に無い幅（横向きなど）
 //   node scripts/visual-decision.mjs --url=/ --sel="#ovRow" --label=横 --size=667x375
 //
-//   # ⚠ 案を見せる（⚠ 製品は書き換えない。⚠ 撮るときだけ効く）
+//   # 案を見せる（製品は書き換えない。撮るときだけ効く）
 //   node scripts/visual-decision.mjs --url=/ --sel="#ovRow" --label=案A --css="#strip{display:none}"
 //
-// ## ⚠ 決めていること
+// ## 決めていること
 //
-//   ⚠ **撮るのは要素**（⚠ `--sel`）。⚠ **`fullPage` で撮ると版面が組み直され、⚠ 座標がずれる**
-//     （⚠ 2026-08-28 に踏んだ。⚠ 全画面が要るときは `--sel=body`）。
-//   ⚠ **ポートは既定 8701**（⚠ 実描画の 8099 とぶつけない。⚠ `VD_PORT` で変えられる）。
-//   ⚠ **出力先は追跡しない**（⚠ `tmp/` は `.gitignore` に入っている）。
-//   ⚠ **色みは両方撮る**（⚠ 片方だけ見て決めると、⚠ もう片方で割れる。⚠ hidetzu/konjaku#282 で実際に起きた）。
+//   撮るのは要素（`--sel`）。`fullPage` で撮ると版面が組み直され、座標がずれる。全画面が要るときは `--sel=body`。
+//   ポートは既定 8701（画面の検査の 8099 とぶつけない。`VD_PORT` で変えられる）。
+//   出力先は追跡しない（`tmp/` は `.gitignore` に入っている）。
+//   色みは両方撮る（片方だけ見て決めると、もう片方で割れる）。
 
-// ⚠ **`playwright` は、⚠ 撮るときにだけ読み込む**（2026-08-28。⚠ 実際に CI で落とした）。
-//   ⚠ **静的検査のジョブに `playwright` は入っていない**（⚠ 実描画のジョブでだけ入れている）。
-//   ⚠ **上に `import` を書くと、⚠ `--selftest` へ届く前に読み込みで落ちる。**
-//   ⚠ **`CLAUDE.md` §9 が既に書いている**: ⚠ 「数えるだけの口は、⚠ 重いものを読み込まない」。
+// `playwright` は、撮るときにだけ読み込む。静的検査のジョブには入っていないので、
+//   上に `import` を書くと、`--selftest` へ届く前に読み込みで落ちる。
 import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -45,7 +36,7 @@ const arg = (k, d = null) => {
   return a ? a.slice(k.length + 3) : (process.argv.includes(`--${k}`) ? true : d);
 };
 
-// ⚠ **4 幅は `.claude/skills/ui-ux-review` §0 が決めたもの**（⚠ ここで増やさない）
+// 4 幅は `.claude/skills/ui-ux-review` §0 が決めたもの（ここで増やさない）
 const WIDTHS = [
   { w: 375, h: 667, name: "375×667", why: "ふつうのスマホ（基準）" },
   { w: 344, h: 882, name: "344×882", why: "ZFold5 のカバー（窮屈が最初に出る）" },
@@ -55,9 +46,8 @@ const WIDTHS = [
 const PORT = Number(process.env.VD_PORT ?? 8701);
 const OUT = arg("out", "tmp/visual-decision");
 
-// ---------- ⚠ 自己検査（⚠ ブラウザを立てない）----------
-// ⚠ **引数の読み方を一度間違えている**（⚠ `--size` を足す前、⚠ 一覧の先頭しか撮れなかった）。
-//   ⚠ **静的検査から呼ばれる。**⚠ **落ちたら赤くする。**
+// ---------- 自己検査（ブラウザを立てない）----------
+// 引数の読み方を見る。静的検査から呼ばれる。落ちたら赤くする。
 if (arg("selftest")) {
   const bad = [];
   const eq = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want))
@@ -89,7 +79,7 @@ if (arg("selftest")) {
   const a4 = parse(["--url=/", "--css=#a{display:none}"]);
   eq(a4.css, "#a{display:none}", "--css は = を含む値も取れる");
   eq(parse(["--url=/"]).sel, "body", "--sel の既定は body");
-  // ⚠ **4 幅は `ui-ux-review` §0 が決めたもの**（⚠ ここで増やしていないこと）
+  // 4 幅は `ui-ux-review` §0 が決めたもの（ここで増やしていないこと）
   eq(WIDTHS.map((v) => v.name), ["375×667", "344×882", "320×640", "1280×800"], "4 幅は増やしていない");
   if (bad.length) { console.log("✗ " + bad.join(" ／ ")); process.exit(1); }
   console.log(`✓ 引数の読み方 6 件（⚠ 4 幅は ui-ux-review §0 のまま）`);
@@ -99,7 +89,7 @@ if (arg("selftest")) {
 // ---------- 並べる ----------
 if (arg("compose")) {
   const files = (await readdir(OUT)).filter((f) => f.endsWith(".png")).sort();
-  const shots = new Map();          // ⚠ ラベル → [{名, data}]
+  const shots = new Map();          // ラベル → [{名, data}]
   for (const f of files) {
     const [label, ...rest] = f.replace(/\.png$/, "").split("__");
     const data = "data:image/png;base64," + (await readFile(`${OUT}/${f}`)).toString("base64");
@@ -110,9 +100,9 @@ if (arg("compose")) {
   const cols = [...shots.keys()];
   const rows = [...new Set([...shots.values()].flat().map((s) => s.name))];
   const { esc } = globalThis.KonjakuEsc;
-  // ⚠ **Artifact に載せられる形で出す**（⚠ `<title>` を持ち、⚠ `<!doctype>` `<html>` を書かない）。
-  //   ⚠ **手元でそのまま開いても読める**（⚠ ブラウザは断片を受け取る）。
-  //   ⚠ **色みは 1 つに決めている**（⚠ 見せたい色みは画像の側が持つ。⚠ 台紙まで反転すると比べにくい）。
+  // Artifact に載せられる形で出す（`<title>` を持ち、`<!doctype>` `<html>` を書かない）。
+  //   手元でそのまま開いても読める（ブラウザは断片を受け取る）。
+  //   色みは 1 つに決めている（見せたい色みは画像の側が持つ。台紙まで反転すると比べにくい）。
   const html = `<title>${esc(arg("title", "見て決める"))}</title><style>
     body{margin:0;background:#eceff3;color:#1b2028;padding:22px;
       font:14px/1.75 system-ui,-apple-system,sans-serif}
@@ -137,20 +127,19 @@ if (arg("compose")) {
   await writeFile(`${OUT}/compare.html`, html);
   const kb = Math.round(html.length / 1024);
   console.log(`⚠ 並べた: ${OUT}/compare.html（⚠ 列 ${cols.join(" / ")} ／ 行 ${rows.length} ／ ${kb}KB）`);
-  // ⚠ **Artifact は 16MB まで**（⚠ data URI もその数に入る）
+  // Artifact は 16MB まで（data URI もその数に入る）
   if (kb > 12000) console.log(`  ⚠ 大きい。⚠ 撮る条件を減らすか、⚠ --fold で 1 倍にする`);
   process.exit(0);
 }
 
 // ---------- 撮る ----------
 const url = arg("url"), sel = arg("sel", "body");
-// ⚠ **ラベルはファイル名になる**。⚠ **`/` を入れると階層と読まれ、⚠ 別の名前で保存される**
-//   （⚠ 2026-08-28 に踏んだ。⚠ 「いま 1.28 / 1.48」が「いま 1.28 」になった）。
+// ラベルはファイル名になる。`/` を入れると階層と読まれ、別の名前で保存される
 const label = String(arg("label", "shot")).replace(/[\/\\:*?"<>|]/g, "_");
 if (!url) { console.log("⚠ --url が要る（例 --url=/ ／ --url=/peel?ll=…）"); process.exit(1); }
 if (!existsSync("scripts/serve.mjs")) { console.log("⚠ repo の根で回すこと"); process.exit(1); }
 
-// ⚠ **`--size=667x375` で、⚠ 一覧に無い幅も撮れる**（⚠ 横向きなど。⚠ 一覧は増やさない）
+// `--size=667x375` で、一覧に無い幅も撮れる（横向きなど。一覧は増やさない）
 const size = arg("size");
 const only = size
   ? [{ w: Number(size.split("x")[0]), h: Number(size.split("x")[1]),
@@ -170,28 +159,24 @@ const done = [];
 try {
   for (const v of only) for (const theme of themes) {
     const ctx = await br.newContext({ viewport: { width: v.w, height: v.h }, hasTouch: v.w < 1000,
-      // ⚠ **折り返し全体は 1 倍で撮る**（⚠ 2 倍だと 1 枚 400KB を超え、⚠ 並べると Artifact の上限に当たる）。
-      //   ⚠ **一部を切り取るときは 2 倍**（⚠ 字の細部を見て決めることがある）。
+      // 折り返し全体は 1 倍で撮る（2 倍だと 1 枚 400KB を超え、並べると Artifact の上限に当たる）。
+      //   一部を切り取るときは 2 倍（字の細部を見て決めることがある）。
       colorScheme: theme, serviceWorkers: "block", deviceScaleFactor: arg("fold") ? 1 : 2 });
     const p = await ctx.newPage();
     await p.goto(`http://127.0.0.1:${PORT}${url}`, { waitUntil: "domcontentloaded", timeout: 45000 });
-    // ⚠ **器ではなく、⚠ 落ち着いたこと（結果の字）を待つ**（`CLAUDE.md` §9）
-    // ⚠ **案を見せるのに、⚠ 製品を書き換えない**（⚠ `--css` は撮るときだけ効く）。
-    //   ⚠ **これで撮った絵は「案」であって、⚠ 実装ではない。**⚠ **そう明記して渡すこと。**
+    // 器ではなく、落ち着いたこと（結果の字）を待つ
+    // 案を見せるのに、製品を書き換えない（`--css` は撮るときだけ効く）。
+    //   これで撮った絵は「案」であって、実装ではない。そう明記して渡すこと。
     const css = arg("css");
     if (waitSel) await p.waitForFunction((s) =>
       (document.querySelector(s)?.textContent ?? "").trim().length > 0, waitSel, { timeout: 60000 }).catch(() => {});
     await p.waitForTimeout(Number(arg("settle", 4000)));
-    // ⚠ **案は撮るときだけ当てる**（⚠ 製品を書き換えない）。
-    //   ⚠ **効いたかを、⚠ 道具の側で自動判定しようとしてやめた**（2026-08-28）。
-    //   ⚠ **当てる前後で画面自体が動き続ける**ので（⚠ 地図・写真が遅れて入る）、
-    //     ⚠ **色が変わった要素を数えても、⚠ 3 通り試して同じ数になった。**
-    //   ⚠ **嘘を言う見張りは、⚠ 無いより悪い。**⚠ **外した。**
-    //   ⚠ **効いたかは人が数字で確かめる**（`.claude/skills/ui-ux-review` §7）。
-    //     ⚠ **`--fold` の「N px 出ている」や、⚠ 別途 `getComputedStyle` で読む。**
+    // 案は撮るときだけ当てる。効いたかは、自動で判定しない。
+    //   当てる前後で画面自体が動き続ける（地図・写真が遅れて入る）ので、色が変わった要素を数えても分からない。
+    //   効いたかは人が数字で確かめる（`.claude/skills/ui-ux-review` §7）。`--fold` の「N px 出ている」や、`getComputedStyle` で読む。
     if (css) { await p.addStyleTag({ content: css }); await p.waitForTimeout(200); }
-    // ⚠ **`--fold` を付けると、⚠ 初期画面（折り返しまで）を撮り、⚠ 相手がその中に在るかを言う。**
-    //   ⚠ **「画面外へ出た」は、⚠ 相手だけ切り取ると見えない**（⚠ hidetzu/konjaku#281 で実際にそうだった）。
+    // `--fold` を付けると、初期画面（折り返しまで）を撮り、相手がその中に在るかを言う。
+    //   「画面外へ出た」は、相手だけ切り取ると見えない。
     const box = await p.evaluate(({ s, pad, fold }) => {
       const el = document.querySelector(s);
       if (!el) return null;

@@ -39,7 +39,7 @@ const readOnce = (read) => {
 
 /**
  * 画面に 1 つだけ作る。2 つ作ると、同じタイルを 2 回読む。
- * readStatic は自分のサイトの物を読む口（static-json.js）。
+ * readStatic は自分のサイトの物を読む口。
  * @returns {import("../../domain/land/land-repository.js").LandformRepository}
  */
 const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {

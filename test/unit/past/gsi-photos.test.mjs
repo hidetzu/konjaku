@@ -68,6 +68,9 @@ test("写真の白紙: 見るのは、選んだ画素のまわり 15×15 だけ"
   const dotAt = (dotColumn, dotRow) => (column, row) => (column === dotColumn && row === dotRow ? 0 : 255);
   for (const [column, row, state] of [[107, 100, "ok"], [93, 107, "ok"], [100, 93, "ok"], [108, 100, "empty"], [92, 100, "empty"], [100, 108, "empty"], [100, 92, "empty"]])
     assert.equal(await stateAt(dotAt(column, row), 100, 100), state, `${column}, ${row}`);
+  // 横と縦を取り違えないこと。真ん中の点だけだと、取り違えても同じ所を見てしまう
+  for (const [column, row, state] of [[40, 180, "ok"], [180, 40, "empty"]])
+    assert.equal(await stateAt(dotAt(column, row), 40, 180), state, `横 40・縦 180 で ${column}, ${row}`);
 });
 
 test("写真の白紙: 左と上の縁は 1 枚の中で見る。右と下の縁は、外の黒が入るので、白紙と言わない", async () => {

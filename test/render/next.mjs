@@ -2846,6 +2846,45 @@ CASES.push({
   },
 });
 
+// ---- 共有と写しは、終わるまで 2 度目を受けない。終わり方のどれでも、また押せる ----
+CASES.push({
+  name: "保存一覧のリンクは、共有や写しのあいだの 2 度目を受けず、終わればまた押せる",
+  path: "/saved", origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.addInitScript(() => {
+    localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6553, lon: 139.7967, name: "豊洲", value: "旧水部", at: 1 }]));
+    globalThis.asked = [];
+    const ask = (kind) => () => new Promise((resolve, reject) => { globalThis.asked.push({ kind, resolve, fail: (name) => reject(Object.assign(new Error("わざと"), { name })) }); });
+    Object.defineProperty(navigator, "share", { configurable: true, value: ask("share") });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: ask("copy") } });
+  }),
+  async check(page) {
+    await openLinkRoute(page);
+    const texts = await page.evaluate(() => ({ copied: KonjakuAnswer.SHARE.copied, failed: KonjakuAnswer.COPY.failed }));
+    const waitAsked = (n, text) => page.waitForFunction((count) => globalThis.asked.length === count, n, { timeout: 5000 }).catch(() => { throw new Error(text); });
+    const askedKinds = () => page.evaluate(() => globalThis.asked.map(({ kind }) => kind).join(","));
+    const textOf = (id) => page.evaluate((x) => document.getElementById(x).textContent, id);
+    const waitText = (id, text) => page.waitForFunction(([x, y]) => document.getElementById(x).textContent === y, [id, text], { timeout: 5000 });
+    const sendText = await textOf("handOutText"), copyText = await textOf("handCopyText");
+    // 1 度目が終わる前に 2 回重ねる。リンクを作る時間（圧縮）も待ってから、聞いた数を見る
+    const pressTwiceMore = async (id) => { await page.locator(id).click(); await page.locator(id).press("Enter"); await page.waitForTimeout(400); };
+
+    await page.locator("#handOut").click(); await waitAsked(1, "共有を始めていない"); await pressTwiceMore("#handOut");
+    must(await askedKinds() === "share", `共有を開いているあいだに、もう 1 回走った: ${await askedKinds()}`);
+    await page.evaluate(() => globalThis.asked[0].fail("AbortError"));
+    await page.locator("#handOut").click(); await waitAsked(2, "やめたあと、また共有できない");
+    must(await askedKinds() === "share,share" && await textOf("handOutText") === sendText, `やめただけなのに、写したか、字が替わった: ${await askedKinds()}`);
+    await page.evaluate(() => globalThis.asked[1].fail("NotAllowedError")); await waitAsked(3, "共有が使えないのに、写していない");
+    await page.evaluate(() => globalThis.asked[2].resolve()); await waitText("handOutText", texts.copied); await waitText("handOutText", sendText);
+
+    await page.locator("#handCopy").click(); await waitAsked(4, "写し始めていない"); await pressTwiceMore("#handCopy");
+    must(await askedKinds() === "share,share,copy,copy", `写しているあいだに、もう 1 回走ったか、共有を開いた: ${await askedKinds()}`);
+    await page.evaluate(() => globalThis.asked[3].fail("NotAllowedError")); await waitText("handCopyText", texts.failed); await waitText("handCopyText", copyText);
+    await page.locator("#handCopy").click(); await waitAsked(5, "写せなかったあと、また押せない");
+    await page.evaluate(() => globalThis.asked[4].resolve()); await waitText("handCopyText", texts.copied);
+    return "共有も写しも、待つあいだは 1 回。やめても、失敗しても、また押せる";
+  },
+});
+
 CASES.push({
   // ⚠ **地図が主役**（`.claude/rules/domain.md`）。⚠ **その主役を、⚠ 見えていない箱に取らせない。**
   //   ⚠ **実際に踏んだ（2026-08-29・375x667）**: 板（`#bottom`）は画面いっぱいに広がるが、
@@ -3490,6 +3529,41 @@ CASES.push({
       `何を足したかを言っていない: ${JSON.stringify(r.said)}`);
     must(!r.remaining, "言ったあとも URL に数が残っている（⚠ 読み込み直しで、また同じことを言う）");
     return `${code} を小文字と区切りつきで打って ${r.path} へ ／「${r.said}」`;
+  },
+});
+
+// ---- 受け取るのは、押しても Enter でも 1 回だけ。待つあいだの 2 度目は受けず、焦点も外さない ----
+for (const [name, start, again] of [
+  ["ボタンを押したとき", (page) => page.locator("#recvGo").click(), "recvGo"],
+  ["欄で Enter を押したとき", (page) => page.locator("#recvIn").press("Enter"), "recvIn"],
+]) CASES.push({
+  name: `合言葉で受け取る: ${name}、待つあいだに重ねて押しても、聞くのは 1 回`,
+  path: "/take", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    let heard = 0, answer = null;
+    await page.route("**/api/handoff/*", (route) => { heard++; answer = () => route.fulfill({ status: 503, body: "" }); });
+    await page.locator("#recvIn").fill("01234567");
+    await start(page);
+    const look = () => page.evaluate(() => { const go = document.getElementById("recvGo"); return { text: go.textContent, cannotPress: go.getAttribute("aria-disabled"), opacity: getComputedStyle(go).opacity, target: document.activeElement.id, path: location.pathname + location.search }; });
+    await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取っています", "待つあいだの字");
+    // 焦点は、重ねて押す前に見る（重ねて押すと、焦点も移る）。外れるのは次に描くとき
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const { target } = await look();
+    must(target === again, `待つあいだに、焦点が外れた: ${target || "どこにも無い"}`);
+    await page.locator("#recvGo").press("Enter"); await page.locator("#recvGo").dispatchEvent("click"); await page.locator("#recvIn").press("Enter");
+    const waiting = await look();
+    must(waiting.cannotPress === "true" && waiting.opacity === "0.6", `待つあいだ、押せないことが見えない: ${JSON.stringify(waiting)}`);
+    must(waiting.path === "/take", `画面が移った: ${JSON.stringify(waiting)}`);
+    must(heard === 1, `聞いた回数が 1 でない: ${heard}`);
+    await answer();
+    await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取る", "戻った字");
+    const ended = await look();
+    must(ended.cannotPress === null && ended.opacity === "1", `終わったのに、押せない見た目のまま: ${JSON.stringify(ended)}`);
+    await start(page);
+    await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取っています", "もう一度押したときの字");
+    must(heard === 2, `終わったあとに、もう一度受け取れない: ${heard}`);
+    await answer();
+    return `重ねて押しても 1 回。焦点は ${target} のまま`;
   },
 });
 
@@ -4868,7 +4942,7 @@ const doesNotCome = [
     await page.locator("#recvGo").click();
     await waitFor(page, () => document.getElementById("recvSaid").checkVisibility(), "受け取れなかった知らせ");
     const r = await page.evaluate(() => ({ notice: document.getElementById("recvSaid").textContent, field: document.getElementById("recvIn").value,
-      buttons: document.getElementById("recvGo").textContent, pressable: !document.getElementById("recvGo").disabled, target: document.activeElement.id,
+      buttons: document.getElementById("recvGo").textContent, pressable: !document.getElementById("recvGo").matches(":disabled, [aria-disabled]"), target: document.activeElement.id,
       steps: document.getElementById("recvAgain").checkVisibility(), itemCount: KonjakuSaved.load(localStorage).list.length, limit: __limit, convention: KonjakuStatic.HANDOFF_CODE_TIMEOUT_MS }));
     must(/受け取れませんでした/.test(r.notice) && r.field === handoffCode && r.buttons === "受け取る" && r.pressable && r.target === "recvGo" && !r.steps && r.itemCount === 0,
       `合言葉を残していないか、押し直せない: ${JSON.stringify(r)}`);
@@ -9485,7 +9559,7 @@ for (const [name, ll, action] of [
     saidText: document.getElementById("voice").textContent,
     answer: ["gloss", "sub", "glossSrc", "glossNote"].filter((id) => document.getElementById(id).checkVisibility()).join(),
     save: document.getElementById("save").checkVisibility() }), ERA_LAYERS);
-  const newBand = (page) => waitFor(page, () => document.querySelector("#eras .era") && !document.querySelector("#eras .era[data-前]"), "動かした先の年代");
+  const newBand = (page) => waitFor(page, () => document.querySelector("#eras .era") && !document.querySelector("#eras .era[data-before]"), "動かした先の年代");
   const becomesEra = async (page, id, caseName) => { await newBand(page); await page.waitForFunction(([i, layer]) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
       && document.querySelector('[data-layer="photo"] img')?.src.includes(`/${layer}/`), [id, ERA_LAYERS[id]], { timeout: 15000 })
     .catch(async () => { throw new Error(`${caseName}: ${JSON.stringify(await current(page))}`); }); };
