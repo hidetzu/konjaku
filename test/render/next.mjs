@@ -1181,7 +1181,7 @@ CASES.push({
         見出し: a.querySelector(".hazard__k")?.textContent.trim(),
         添え: a.querySelector(".hazard__v")?.textContent.trim(),
         H: A ? { 見る: A.HAZARD.見る, 添え: A.HAZARD.添え,
-                 期待: arg.state === "ok" ? A.HAZARD.url(arg.point.lat, arg.point.lon) : null } : null,
+                 期待: arg.state === "ok" ? A.HAZARD.url(arg.point) : null } : null,
         // ⚠ **こちらから相手へ出していない**（⚠ 出していたら、⚠ 判定していることになる）
         出した: performance.getEntriesByType("resource")
           .filter((x) => x.name.includes("disaportal")).length,

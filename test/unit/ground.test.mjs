@@ -16,7 +16,7 @@ const 印 = { status: "Error", type: "FeatureCollection", features: [{ geometry:
   error: { code: "NOT_FOUND", message: "No data is found for the query" } };
 // 表 と 揺 は、返事か、投げる関数
 const 見る = async (表, 揺) => {
-  const r = await nearby(139.8, 35.65, async (u) => { const v = u.startsWith(表層) ? 表 : 揺; return typeof v === "function" ? v() : v; });
+  const r = await nearby({ lon: 139.8, lat: 35.65 }, async (u) => { const v = u.startsWith(表層) ? 表 : 揺; return typeof v === "function" ? v() : v; });
   return [r.地盤.state, r.見込み.state];
 };
 

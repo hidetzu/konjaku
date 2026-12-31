@@ -718,8 +718,8 @@
   const 近く = KonjakuNearLate.作る({
     地図: $("nearby"), 一覧: $("nearList"), 札: $("nearNote"), markLegend: legendEl,
     高さの層, 高さの説明: $("heightKey"), 標高: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), 高さが変わった: () => { showWaterLayer(); 出典を言う(); },
-    映す所: () => ({ lat: px2lat(cy), lon: px2lon(cx), 範囲: { ...画面, z: Z } }),
-    写す: (lat, lon) => [lon2px(lon) - 画面.left, lat2px(lat) - 画面.top],
+    映す所: () => ({ point: centerPoint(), 範囲: { ...画面, z: Z } }),
+    写す: (point) => [lon2px(point.lon) - 画面.left, lat2px(point.lat) - 画面.top],
     見える: () => { const m = map.getBoundingClientRect(); return !狭い ? { 上: 0, 下: m.height } : { 上: 上の端() - m.top, 下: card.getBoundingClientRect().top - m.top }; },
     選ぶ: (s) => {
       止まった所から();
@@ -730,7 +730,7 @@
     選んだ: (印) => 印を選ぶ(印),
     避ける: 印の所,
     名が出た: (目印) => 下地.印の名を除く(目印.map((s) => ({ 文: s.名前, x: lon2px(s.lon), y: lat2px(s.lat) }))),
-    境目: (lon, lat) => Konjaku.border(lon, lat).catch(() => null),
+    境目: (point) => Konjaku.border(point.lon, point.lat).catch(() => null),
     変わった: () => { 帯へ伝える(); if (見る === "near") { drawAnswer(); 近く.描き直す(); } },
   });
 
@@ -827,7 +827,7 @@
     答えの点 = point; isAnswered = true;
     空にする();
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
-    近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
+    近く.場所(point, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
       ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
     mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     tallBtn.hidden = false;   // 読めなかったときも、共有・くわしくは説明の中に在る

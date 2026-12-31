@@ -17,7 +17,7 @@ head("「近く」の見分け");
 const 読む = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、呼んだところで落ちる。
 const { KonjakuNear: N, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A }
-  = loadScript(["geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]);
+  = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]);
 
 const 碑 = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterName: "高潮<br>(1791年)",
   disasterKind: "高潮", builtYear: 1794, lat: 35, lon: 139, distM });
@@ -151,7 +151,7 @@ const 前の字 = {
   const 頼んだ = [];
   const 取る = async (p) => { 頼んだ.push(p); return { state: "ok", data: JSON.parse(読む(p)) }; };
   const 束 = await M.束を読む(取る);
-  const 深川 = N.碑を引く(束, 139.7996, 35.6719);
+  const 深川 = N.碑を引く(束, { lon: 139.7996, lat: 35.6719 });
   const r = N.見分ける({ monument: 深川, border: 境(50) });
   if (r.monument.items.length !== 3) 欠け.push(`深川の碑が ${r.monument.items.length} 件`);
   if (深川.items.some((x) => x.distM > N.碑の範囲.radiusM)) 欠け.push("範囲より遠い碑が混じっている");
@@ -159,14 +159,14 @@ const 前の字 = {
   if (字.includes("<br>")) 欠け.push("災害名の <br> がそのまま出ている");
   if (!字.includes("関東大震災 (1923年9月1日)")) 欠け.push("災害名が出典の字のままでない");
   // 近くに碑が無い豊洲。
-  const 豊洲 = N.碑を引く(束, 139.7967, 35.6553);
+  const 豊洲 = N.碑を引く(束, { lon: 139.7967, lat: 35.6553 });
   if (豊洲.state !== "ok" || 豊洲.items.length) 欠け.push("豊洲の前提が変わった（この検査が何も見ていない）");
   if (N.見分ける({ monument: 豊洲, border: 無境("見えない") }).state !== "absent") 欠け.push("0 件を「無い」にしていない");
   const 崩す = (f) => async () => { const d = JSON.parse(読む("data/monument/all.json")); f(d); return { state: "ok", data: d }; };
   for (const [名, 口] of [["取れない", async () => ({ state: "unreachable" })], ["投げた", async () => { throw new Error("x"); }],
     ["名前が 1 つ足りない", 崩す((d) => d.name.pop())], ["位置が数でない", 崩す((d) => { d.lat[9] = "x"; })], ["空", 崩す((d) => { d.count = 0; })]])
-    if (N.見分ける({ monument: N.碑を引く(await M.束を読む(口), 139.7996, 35.6719), border: 無境("見えない") }).state !== "unreachable") 欠け.push(`束が「${名}」のとき、「読めない」にならない`);
-  if (N.見分ける({ monument: N.碑を引く(undefined, 139.7996, 35.6719), border: 無境("見えない") }).state !== "pending") 欠け.push("束を読んでいるあいだが、途中にならない");
+    if (N.見分ける({ monument: N.碑を引く(await M.束を読む(口), { lon: 139.7996, lat: 35.6719 }), border: 無境("見えない") }).state !== "unreachable") 欠け.push(`束が「${名}」のとき、「読めない」にならない`);
+  if (N.見分ける({ monument: N.碑を引く(undefined, { lon: 139.7996, lat: 35.6719 }), border: 無境("見えない") }).state !== "pending") 欠け.push("束を読んでいるあいだが、途中にならない");
   if (頼んだ.join() !== "./data/monument/all.json") 欠け.push(`束を 1 回だけ読んでいない: ${頼んだ}`);
   if (/被災(した|しています|地)/.test(字.replace(/被災したとは限りません/g, ""))) 欠け.push("碑を被災の証拠として扱っている");
   // 状態の字は、verify.js と同じもの。
@@ -217,7 +217,7 @@ const 前の字 = {
   const openBorder = (statusOf) => {
     const KonjakuStatic = { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 };
     let 本 = 0;
-    const { Konjaku } = loadScript(["geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
+    const { Konjaku } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
       const status = statusOf(++本);
       return { ok: status === 200, status, json: async () => 全面 };
     } });

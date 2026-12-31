@@ -172,7 +172,7 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
 足す("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await 出た(page);
   const r = await page.evaluate(async ({ lat, lon }) => {
-    const { items } = await KonjakuMonument.nearby(lon, lat, (p) => KonjakuStatic.取る(p).then((x) => x.data));
+    const { items } = await KonjakuMonument.nearby({ lon, lat }, (p) => KonjakuStatic.取る(p).then((x) => x.data));
     const 地図 = document.getElementById("nearMap"), w = 地図.getBoundingClientRect();
     const 中 = (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
     const 絵 = 地図.querySelector("img"), 一枚 = 絵.getBoundingClientRect().width;

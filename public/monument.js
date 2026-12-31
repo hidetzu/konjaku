@@ -21,10 +21,10 @@
   const 半径M = 5000;          // 深掘りで出す範囲。5000m で 8 / 15 の地点に届く
   const 上限 = 3;              // 出す件数。深掘りでも一覧にはしない
 
-  const { 距離 } = g.KonjakuGeo;
+  const { distanceBetween } = g.KonjakuDisplacement;
 
-  const 近い順 = (碑, lon, lat, m, n) => 碑
-    .map((it) => ({ ...it, distM: 距離(lat, lon, it.lat, it.lon) }))
+  const 近い順 = (碑, point, m, n) => 碑
+    .map((it) => ({ ...it, distM: distanceBetween(point, it) }))
     .filter((it) => it.distM <= m)
     .sort((a, b) => a.distM - b.distM)
     .slice(0, n);
@@ -56,10 +56,10 @@
   //     { state: "ok", items: [...] }        碑が見つかった
   //     { state: "absent", items: [] }       その範囲に碑が 1 つも無い
   //     { state: "unreachable", items: [] }  取れなかった
-  const nearby = async (lon, lat, fetchJson, opt) => {
+  const nearby = async (point, fetchJson, opt) => {
     const 束 = await 束を読む(async (p) => ({ state: "ok", data: await fetchJson(p) }));
     if (束.state !== "ok") return 束;
-    const items = 近い順(束.items, lon, lat, opt?.radiusM ?? 半径M, opt?.limit ?? 上限);
+    const items = 近い順(束.items, point, opt?.radiusM ?? 半径M, opt?.limit ?? 上限);
     return { state: items.length ? "ok" : "absent", items };
   };
 

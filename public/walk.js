@@ -44,44 +44,41 @@
     return { state: OK, walks: d.walks, note: d.note };
   }
 
-  const 直線 = (a, b) => g.KonjakuGeo.距離(a.lat, a.lon, b.lat, b.lon);
-
   // 範囲の四角までの距離で見るので、角では本当の近さより少し広い。
   //   目印が近くに在る場所では、必ず真になる。
-  const 範囲の近く = (lat, lon) => Object.values(範囲).some(([南, 西, 北, 東]) => 直線({ lat, lon },
-    { lat: Math.min(北, Math.max(南, lat)), lon: Math.min(東, Math.max(西, lon)) }) <= 上限());
+  const 範囲の近く = (point) => Object.values(範囲).some(([南, 西, 北, 東]) => g.KonjakuDisplacement.distanceBetween(point,
+    g.KonjakuPoint.createPoint({ lon: Math.min(東, Math.max(西, point.lon)), lat: Math.min(北, Math.max(南, point.lat)) })) <= 上限());
 
   // 番号を押すと、その目印が「選んだ場所」になる。どの番号かは、場所から引き直す。
   //   別に覚えると、読み直したときや、一覧から戻ったときに食い違う。桁は URL と同じ 5 桁。
-  const 同じ所 = (a, b) => a.lat.toFixed(5) === b.lat.toFixed(5) && a.lon.toFixed(5) === b.lon.toFixed(5);
+  const 同じ所 = (a, b) => g.KonjakuPoint.formatPoint(a) === g.KonjakuPoint.formatPoint(b);
 
   // d は 読む の返り。undefined は「まだ返っていない」、null は「失敗した」。
   //   返り: { state, walk, n, m, note }。n はその場所そのものの番号（目印でなければ null）、m はいちばん近い目印まで。
   //   道の範囲から遠ければ、データを読めなくても「無い」と言える。
-  function 見分ける(d, lat, lon) {
+  function 見分ける(d, point) {
     const 無し = { walk: null, n: null, m: null, note: null };
-    if (!範囲の近く(lat, lon)) return { state: ABSENT, ...無し };
+    if (!範囲の近く(point)) return { state: ABSENT, ...無し };
     if (d === undefined) return { state: PENDING, ...無し };
     if (d?.state !== OK) return { state: UNREACHABLE, ...無し };
-    const ここ = { lat, lon };
-    const 近い = d.walks.map((walk) => ({ walk, m: Math.min(...walk.stops.map((s) => 直線(ここ, s))) }))
+    const 近い = d.walks.map((walk) => ({ walk, m: Math.min(...walk.stops.map((s) => g.KonjakuDisplacement.distanceBetween(point, s))) }))
       .sort((a, b) => a.m - b.m)[0];
     if (近い.m > 上限()) return { state: ABSENT, ...無し };
-    return { state: OK, ...近い, n: 近い.walk.stops.find((s) => 同じ所(s, ここ))?.n ?? null, note: d.note };
+    return { state: OK, ...近い, n: 近い.walk.stops.find((s) => 同じ所(s, point))?.n ?? null, note: d.note };
   }
 
   // 地図に置く印。r は 見分ける の返り、近くの列 は KonjakuNear.並べる の返り。
-  //   px(lat, lon) は、地図を持つ側が渡す（器の左上からの [x, y]）。
+  //   px(point) は、地図を持つ側が渡す（器の左上からの [x, y]）。
   //   近くに道が無ければ番号は 0 個で、碑と境目だけが残る。
   //   ここ は、選んだ場所の [x, y]。印をずらすとき、ここから見た方角を保つ。
   //   避ける は、印を重ねない所（「ここ」の印と札。器の左上からの { 左, 右, 上, 下 }。丸い印には 丸: true）。
   const 印 = (r, 近くの列, px, ここ, 避ける = []) => {
-    const 置く = (lat, lon) => { const [x, y] = px(lat, lon); return { x, y }; };
+    const 置く = (point) => { const [x, y] = px(point); return { x, y }; };
     return {
       ここ, 避ける, 選択: r?.n ?? null,
-      目印: (r?.walk?.stops ?? []).map((s) => ({ n: s.n, 名前: s.name, lat: s.lat, lon: s.lon, ...置く(s.lat, s.lon) })),
+      目印: (r?.walk?.stops ?? []).map((s) => ({ n: s.n, 名前: s.name, lat: s.lat, lon: s.lon, ...置く(s) })),
       近く: 近くの列.filter((x) => Array.isArray(x.点))
-        .map(({ id, kind, 点: [lon, lat] }) => ({ id, 種類: kind, ...置く(lat, lon) })),
+        .map(({ id, kind, 点: [lon, lat] }) => ({ id, 種類: kind, ...置く({ lon, lat }) })),
     };
   };
 

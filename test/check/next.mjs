@@ -774,6 +774,8 @@ else {
       if (/tiles\.json/.test(素(f))) 欠け.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
     {
+      await import(new URL("../../public/domain/point.js", import.meta.url).href);
+      await import(new URL("../../public/domain/displacement.js", import.meta.url).href);
       await import(new URL("../../public/geo.js", import.meta.url).href);
       await import(new URL("../../public/monument.js", import.meta.url).href);
       const { 碑にする, 束ねる } = await import("../../scripts/monument-bundle.mjs");
@@ -797,7 +799,7 @@ else {
         || 碑にする({ properties: {}, geometry: 元.geometry }) !== null) 欠け.push("取り込みが、出典の字か位置を変えている");
 
       // 読み物の引き方。無いと、取れなかったを混ぜない
-      const 引く = (lon, lat, 口) => M.nearby(lon, lat, 口).then((r) => `${r.state} ${r.items.length}`);
+      const 引く = (lon, lat, 口) => M.nearby({ lon, lat }, 口).then((r) => `${r.state} ${r.items.length}`);
       const 読める = async (p) => JSON.parse(readFileSync(join(NEXT, p), "utf8")), 拒む = async () => { throw new Error("404"); };
       const 出 = [await 引く(139.7996, 35.6719, 読める), await 引く(145, 30, 読める), await 引く(139.7996, 35.6719, 拒む), await 引く(145, 30, 拒む), await 引く(145, 30, async () => ({}))].join(" / ");
       if (出 !== "ok 3 / absent 0 / unreachable 0 / unreachable 0 / unreachable 0") 欠け.push(`在る・無い・取れないを言い分けていない: ${出}`);

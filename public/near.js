@@ -23,8 +23,8 @@
 
   // 探す範囲を 1 か所で決めるための口。画面の字も同じ範囲を言うので、別の値で引かせない。
   //   束 は monument.js の 束を読む の返り。undefined は「まだ返っていない」のまま返す。
-  const 碑を引く = (束, lon, lat) => (束?.state === OK
-    ? { state: OK, items: g.KonjakuMonument.近い順(束.items, lon, lat, 碑の範囲.radiusM, 碑の範囲.limit) }
+  const 碑を引く = (束, point) => (束?.state === OK
+    ? { state: OK, items: g.KonjakuMonument.近い順(束.items, point, 碑の範囲.radiusM, 碑の範囲.limit) }
     : 束 === undefined ? undefined : { state: UNREACHABLE, items: [] });
 
   // undefined は「まだ返っていない」、null は「失敗した」。知らない形は「読めない」にする。

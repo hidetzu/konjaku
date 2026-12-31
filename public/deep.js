@@ -141,7 +141,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
       .then((r) => (r.state === "ok" ? r.data : Promise.reject(new Error(r.why))));
     const [b, m] = await Promise.all([
       Konjaku.border(lon, lat).catch(() => null),
-      KonjakuMonument.nearby(lon, lat, 取る).catch(() => ({ state: "unreachable", items: [] })),
+      KonjakuMonument.nearby({ lon, lat }, 取る).catch(() => ({ state: "unreachable", items: [] })),
     ]);
     // どの土地で成立するかを数える（2026-09-30。hidetzu/konjaku#481）。
     //   ⚠ 出せたときだけ数えると、分母が作れない。出せなかったときも送る。
@@ -245,7 +245,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
       if (r.ok) return r.json();
       throw Object.assign(new Error(String(r.status)), { status: r.status, 中身: await r.json().catch(() => null) });
     };
-    const r = await KonjakuGround.nearby(lon, lat, 取る)
+    const r = await KonjakuGround.nearby({ lon, lat }, 取る)
       .catch(() => ({ 地盤: { state: "unreachable" }, 見込み: { state: "unreachable" } }));
     // どちらも無いなら、節ごと出さない（海の上がこれ）。黙るのではなく、
     //   そこはそもそも「この資料の対象範囲」ではない。
@@ -323,7 +323,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
       const H = KonjakuAnswer.HAZARD;
       const a = document.createElement("a");
       a.id = "hazard"; a.className = "hazard";
-      a.href = H.url(arg.point.lat, arg.point.lon);
+      a.href = H.url(arg.point);
       a.target = "_blank"; a.rel = "noopener";
       const k = document.createElement("span"); k.className = "hazard__k"; k.textContent = H.見る;
       const v = document.createElement("span"); v.className = "hazard__v"; v.textContent = H.添え;

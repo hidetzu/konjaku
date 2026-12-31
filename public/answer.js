@@ -457,7 +457,7 @@
     添え: "国土交通省の「重ねるハザードマップ」が、この場所で開きます。"
         + "想定の有無は、開いた先で確かめてください",
     // β 版が渡していた形と同じ（z=15）。座標のほかは何も渡さない。
-    url: (lat, lon) => `https://disaportal.gsi.go.jp/maps/index.html?ll=${lat},${lon}&z=15`,
+    url: ({ lat, lon }) => `https://disaportal.gsi.go.jp/maps/index.html?ll=${lat},${lon}&z=15`,
   };
 
   // ---- 区分が変わるところ（2026-09-05。v0.3.0）----

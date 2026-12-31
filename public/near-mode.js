@@ -14,15 +14,15 @@
   "use strict";
 
   // 地図   印を置く器（地図と同じ大きさ）   一覧   説明の中の器   札   答えの段の 1 行
-  // 写す(lat, lon)   地図の上の [x, y]      見える()   隠れていない範囲の { 上, 下 }
+  // 写す(point)      地図の上の [x, y]      見える()   隠れていない範囲の { 上, 下 }
   // 避ける()         「ここ」の印と札の四角 { 左, 右, 上, 下 }
   // 高さの層・高さの説明   土地の高さの色と、その説明を入れる器
   // 標高(z, x, y)    標高タイル 1 枚（verify.js の loadImage の返り）
   // 高さが変わった()   土地の高さの色が、出たか消えた
   // markLegend       いま見えている印の名を並べる器（ul）。「近く」を出しているあいだだけ、ここが書く
-  // 映す所()         地図の真ん中 { lat, lon } と、映っている { 範囲 }
+  // 映す所()         地図の真ん中の点と、映っている範囲 { point, 範囲 }
   // 名が出た(目印たち)  番号の横に名を出している目印。地図の側の同じ名を消すため
-  // 境目(lon, lat)   verify.js の border（失敗は null）
+  // 境目(point)      verify.js の border（失敗は null）
   // 選ぶ(目印)       番号が押された。  選んだ(印) 番号の中で、碑か境目の印のほうが近かった
   //                         変わった() 答えの段と帯を描き直してほしいとき
   function 作る({ 地図, 一覧, markLegend, 札, 写す, 見える, 避ける, 高さの層, 高さの説明, 標高, 高さが変わった, 映す所, 名が出た, 境目, 選ぶ, 選んだ, 変わった }) {
@@ -40,10 +40,10 @@
     let 頼んだ = false, 出ている = false;
 
     const 近い = () => {
-      if (所) 所.monument ??= N.碑を引く(束, 所.lon, 所.lat);
+      if (所) 所.monument ??= N.碑を引く(束, 所.point);
       return N.見分ける(所 ?? {});
     };
-    const 道の = () => D.見分ける(道, 所.lat, 所.lon);
+    const 道の = () => D.見分ける(道, 所.point);
 
     // 帯に席を残すか。
     const 状態 = () => {
@@ -54,7 +54,7 @@
 
     const 境目を引く = () => {
       const この = 所;
-      この.境目の約束 ??= 境目(この.lon, この.lat).then((v) => {
+      この.境目の約束 ??= 境目(この.point).then((v) => {
         この.border = v;
         if (この === 所) 変わった();
         return v;
@@ -90,13 +90,13 @@
     // 答えの段に出す、散歩道の 1 行。
     //   点線か番号が見えているときだけ、「点線は、散歩道の順番です」と言う。番号が 1 つも見えないときは、いちばん近い目印の方角と距離を言う。
     function 道の札(r) {
-      const { 上, 下 } = 見える(), 幅 = 地図.clientWidth, 点 = r.walk.stops.map((s) => 写す(s.lat, s.lon));
+      const { 上, 下 } = 見える(), 幅 = 地図.clientWidth, 点 = r.walk.stops.map((s) => 写す(s));
       const 番号が = 点.some(([x, y]) => x >= 0 && x <= 幅 && y >= 上 && y <= 下);
       const 線が = 番号が || 点.some((p, i) => i && 掛かる(点[i - 1], p, 幅, 上, 下));
       const 順番 = 線が ? [字.散歩道の字.順番] : [];
       if (番号が) return 順番;
-      const s = r.walk.stops.find((s) => g.KonjakuGeo.距離(所.lat, 所.lon, s.lat, s.lon) === r.m);
-      const [x, y] = 写す(s.lat, s.lon), [x0, y0] = 写す(所.lat, 所.lon);
+      const s = r.walk.stops.find((s) => g.KonjakuDisplacement.distanceBetween(所.point, s) === r.m);
+      const [x, y] = 写す(s), [x0, y0] = 写す(所.point);
       return [...順番, 字.散歩道の字.遠い目印({ 名: s.name, 方角: g.KonjakuBorder.方角(Math.atan2(x - x0, y0 - y) * 180 / Math.PI), m: r.m })];
     }
 
@@ -104,7 +104,7 @@
     //   選んだ場所ではなく、地図の真ん中で見る。検索や現在地で遠くへ移ると、答えが出るまで選んだ場所は前のままで、
     //   移った先の標高を読んで、金沢の段で塗ってしまう。
     function 高さを描く() {
-      const { lat, lon, 範囲 } = 映す所(), r = 出ている ? D.見分ける(道, lat, lon) : null;
+      const { point, 範囲 } = 映す所(), r = 出ている ? D.見分ける(道, point) : null;
       高さ.出す(r?.state === D.OK ? r.walk.id : null, 範囲);
     }
 
@@ -133,7 +133,7 @@
       const 順番 = r?.state === D.OK ? 道の札(r).join("。") : "";
       if (札.textContent !== 順番) 札.textContent = 順番;
       札.hidden = !順番;
-      名が出た(印.update(r && D.印(r, N.並べる(近い()), 写す, 写す(所.lat, 所.lon), 避ける())));
+      名が出た(印.update(r && D.印(r, N.並べる(近い()), 写す, 写す(所.point), 避ける())));
       drawMarkLegend();
       高さを描く();
     }
@@ -165,8 +165,8 @@
       途中か: () => [近い().monument.state, 近い().border.state].includes(N.PENDING),
       // border は、頼まなくても分かっている境目の答え。無ければ undefined（あとで 境目を引く が入れる）
       //   約束 は、もう頼んである境目の答え。在れば、頼み直さない。
-      場所: (lon, lat, border, 約束 = null) => {
-        const この = 所 = { lon, lat, border, 境目の約束: 約束 };
+      場所: (point, border, 約束 = null) => {
+        const この = 所 = { point, border, 境目の約束: 約束 };
         約束?.then((v) => { この.border = v; if (この === 所) 変わった(); });
         描き直す();
       },
