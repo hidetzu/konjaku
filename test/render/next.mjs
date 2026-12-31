@@ -6938,6 +6938,33 @@ CASES.push({
       return r.value;
     },
   }, {
+    ...start, name: "答えが出たあと別の場所を押し、答えを待つあいだに保存すると、印の在る場所が残る。区分は届いてから、その場所のものを書き足す",
+    async check(page) {
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitSettled(page);
+      const see = () => page.evaluate(() => ({ tall: document.getElementById("app").dataset.tall, gloss: document.getElementById("gloss").textContent, star: document.getElementById("save").getAttribute("aria-pressed") }));
+      const before = await see(), release = page.hold();
+      await page.evaluate(() => sessionStorage.clear());   // さっき調べた控えを使わせない
+      await page.mouse.click(80, 200); await page.waitForTimeout(700);
+      const here = await 印の下(page), waiting = await see();
+      must(page.ground.held > 0 && !isAt(here, TOYOSU) && waiting.tall === "hint" && waiting.gloss === before.gloss, `前の答えを出したまま、待っていない（この検査が何も見ていない）: ${JSON.stringify([before, waiting])}`);
+      await press(page);
+      const [first, ...rest] = await listSaved(page);
+      must(!rest.length && 同じ所(first, here), `印の在る場所でなく、前の場所が残った: ${JSON.stringify(first)}`);
+      must(!first.value && !first.gloss && !first.meiji, `前の場所の区分が付いた: ${JSON.stringify(first)}`);
+      const said = await page.locator("#did").innerText();
+      must((await see()).star === "true" && said.includes("保存しました"), `保存したのに、★ か 1 行が出ない: ${said}`);
+      await page.evaluate(() => { globalThis.stars = []; const save = document.getElementById("save");
+        new MutationObserver(() => stars.push(save.getAttribute("aria-pressed"))).observe(save, { attributes: true, attributeFilter: ["aria-pressed"] }); });
+      release();
+      await 待つ(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
+      await waitSettled(page); await page.waitForTimeout(500);
+      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.terrain(lon, lat)).value, [first.lon, first.lat]);
+      must(list.length === 1 && 同じ所(list[0], here) && list[0].value === real, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
+      const after = await see();
+      must(after.star === "true" && !await page.evaluate(() => stars.includes("false")) && await page.locator("#did").innerText() === said, "答えが届いたら、★ か 1 行が消えた");
+      return `${list[0].value}・${after.gloss}`;
+    },
+  }, {
     ...start, name: "答えを待つあいだに保存して外すと、届いても戻らない。元に戻すと、届いた区分が付いている",
     async check(page) {
       const release = await openHeld(page);

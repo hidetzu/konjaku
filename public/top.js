@@ -775,15 +775,16 @@
   for (const 何 of ["focusin", "focusout"]) $("bar").addEventListener(何, () => requestAnimationFrame(() => { layoutAim(); draw(); }));
 
   // ---- 足元を調べる ----
-  // 保存・共有・深掘りへ渡す場所。いま出ている答えが、どこのものか。
+  // 共有・深掘りへ渡す場所。いま出ている答えが、どこのものか。
   //   地図の真ん中（cx, cy）を直に渡さない。動かしてから次の答えが出るまでは、
   //   カードの答えと地図の真ん中が別の場所になる。その間に押すと、前の答えに新しい座標が付く。
   let 答えの点 = { lon: px2lon(cx), lat: px2lat(cy) };
   let isAnswered = false;   // 段に、答えの点 の答え（読めない・無いも含む）が出ているか。false のあいだは、まだ「調べています」
-  // 保存する場所。段に前の答えが残っているあいだは、その場所。まだ何も出ていなければ、地図の真ん中
-  //   「地図だけ」で動かしたあとは、前の答えも段も見えていないので、いまの真ん中
-  const isAnswerShown = () => isAnswered && !(狭い && 高さ === "map" && 未着);
-  const savePoint = () => (isAnswerShown() ? 答えの点 : { lon: px2lon(cx), lat: px2lat(cy) });
+  // 保存する場所。いつも、印の在る所（地図の真ん中）。前の場所の答えがまだ出ていても、そちらは残さない
+  const savePoint = () => ({ lon: px2lon(cx), lat: px2lat(cy) });
+  const isAtPin = (p) => { const { lon, lat } = savePoint(); return p?.lon === lon && p.lat === lat; };
+  // 出ている答えが、印の在る所のものか。違うあいだは、控えに区分を付けない
+  const isAnswerShown = () => isAnswered && isAtPin(答えの点);
   let asked = null;         // いちばん新しい調べ物 { lon, lat, terrain, meiji }。どちらも約束。先に保存した場所へ、あとから書き足す
   let askSeq = 0;
   let 調べ中 = null;   // 足元の判定を待っている場所。届いたら null
@@ -821,7 +822,7 @@
     調べ中 = null;
     const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
     答えの点 = { lon, lat }; isAnswered = true;
-    空にする(saidPoint?.lon === lon && saidPoint.lat === lat);   // 届く前に押した、この場所の 1 行は残す
+    空にする();
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
     近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
       ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
@@ -867,8 +868,7 @@
   }
 
   // 前の場所の答えを、画面から消す。共有も、次の判定が出るまで隠す。
-  function 空にする(keepsSaid = false) {
-    if (!keepsSaid) 言う(null);   // 前の場所で保存した・外した、を残さない
+  function 空にする() {
     hereName = null;
     答え.terrain = null; 答え.meiji = undefined; 答え.nearestWater = null; 答え.広い区分 = false; 答え.読んだ = false; 答え.出せない = ""; 答え.近くを読んだ = false;
     drawSave();
@@ -1260,6 +1260,7 @@
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
   function drawSave() {
     KonjakuStar.描く();   // 上の帯の件数
+    if (言った && !isAtPin(saidPoint)) 言う(null);   // 前の場所で保存した・外した、を残さない
     // 狭い幅では、場所を選んだらいつも出す。区分が無い所も、読めない所も、答えを待つあいだも、場所は残せる
     //   開いたままの地図（場所をまだ選んでいない）には出さない。広い幅は、区分が出てから
     const 出ている = 狭い ? 高さ !== "map" || 出どころ !== "default" : !!hereName;
@@ -1357,8 +1358,8 @@
     //   ⚠ **前は地名の応答を待ってから書いていた**（⚠ 待つあいだの書き込み 0 回・描き直し 0 回。
     //   ⚠ コメントだけが「先に足して、先に描く」と言っていた）。
     //   控えが壊れて読めないときと、書けないときは、印を変えない（端末の中が変わっていない）。
-    const now = savePoint(); saidPoint = { lon, lat };
-    if (結果 === "ok" && (now.lon !== lon || now.lat !== lat)) { /* 順番を待つあいだに場所が変わった。別の場所の下で「保存しました」と言わない */ }
+    saidPoint = { lon, lat };
+    if (結果 === "ok" && !isAtPin(saidPoint)) { /* 順番を待つあいだに場所が変わった。別の場所の下で「保存しました」と言わない */ }
     else if (結果 === "読めない") 言う("読めない");
     else if (!hit) 言う(結果 === "ok" ? "した" : "書けない");
     else if (結果 !== "ok") 言う("外せない");
