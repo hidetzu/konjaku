@@ -1,6 +1,6 @@
 // 整理の前と後で、画面に出た字が同じかを比べる。
 //
-//   node scripts/compare-screens.mjs <前の作業場所> <後の作業場所> [--only=字] [--pictures] [--lanes=6] [--out=置き場所]
+//   node test/compare-screens.mjs <前の作業場所> <後の作業場所> [--only=字] [--pictures] [--lanes=6] [--out=置き場所]
 //
 // コードの名前（id、class、関数、ファイル）には頼らない。使うのは、URL、画面に見えている字、押せる物の名前だけ。
 //   名前やフォルダを変えるだけの PR でも、同じ道具で比べられる。
@@ -32,7 +32,7 @@ import { FAILURES, findBlanks, findWrongScreens, kindOf, SCENES, late, made, pai
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => { const [, k, v] = /^--([^=]+)(?:=(.*))?$/.exec(a); return [k, v ?? true]; }));
 const dirs = process.argv.slice(2).filter((a) => !a.startsWith("--")).map((d) => resolve(d));
 const SHELF = process.env.KONJAKU_SHELF, OUT = resolve(String(flags.out ?? join(tmpdir(), "konjaku-compare")));
-if (dirs.length !== 2 || !SHELF) { console.error("使い方: KONJAKU_SHELF=控え node scripts/compare-screens.mjs <前> <後> [--only=字] [--pictures] [--lanes=6] [--out=置き場所]"); process.exit(2); }
+if (dirs.length !== 2 || !SHELF) { console.error("使い方: KONJAKU_SHELF=控え node test/compare-screens.mjs <前> <後> [--only=字] [--pictures] [--lanes=6] [--out=置き場所]"); process.exit(2); }
 mkdirSync(OUT, { recursive: true });
 
 // 比べた版。箱の中に git が無ければ、呼ぶ側が渡す。書きかけの変更が在れば、そう言う

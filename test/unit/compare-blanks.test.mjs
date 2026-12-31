@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { NOT_FOUND, NOT_STARTED, ORDINARY, SCENES, findBlanks, findWrongScreens, kindOf } from "../../scripts/compare-scenes.mjs";
+import { NOT_FOUND, NOT_STARTED, ORDINARY, SCENES, findBlanks, findWrongScreens, kindOf } from "../compare-scenes.mjs";
 
 const LONG = ["字".repeat(9999)];
 const look = (path, add = {}) => ({ "題と URL": ["題", path], "焦点": ["無い"], "見える字": LONG, "足した字とリンク": LONG, "読み上げ": LONG, "知らせ": [], "端末に残した物": ["タブ 訪問 = 1"], ...add });
