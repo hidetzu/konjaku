@@ -360,23 +360,6 @@
   // 「詳細版が無い」と「分類が無い」は別のこと。
   const LFC_FINE = 16, LFC_COARSE = 13;
 
-  // 水に由来する区分。地図の色を分けるためだけに使う。
-  // 判定そのものは変えない（ここで区分を作り直すと、国土地理院の分類ではなくなる）。
-  // ⚠ **この 6 語を書き写さない。** 下の isWatery を呼ぶこと。
-  //   実測（2026-08-18）: 同じ並びが share.js に 1 か所・index.html に 2 か所あり、
-  //   **同じ問いに 4 か所が答えていた**。片方だけ直すと、画面の色と文章がずれる。
-  // ⚠ 明治期の低湿地区分（swale.js の isWater）とは**別の問い**。混ぜない。
-  //   あちらは「明治期の地図で水域だったか」、こちらは「いまの地形分類が水に由来するか」。
-  // ⚠ **`旧河道` を足した**（2026-10-10）。⚠ **抜けていた。**
-  //   ⚠ **実測（本番・`ll=35.87629,139.60119`）**: ⚠ **カードは「ここは、かつて川が流れていた、
-  //     ⚠ 低い土地」と言い、⚠ 地図は `#7aab6a`（緑＝それ以外）を塗っていた。**
-  //   ⚠ **国土地理院の記述も「かつて河川の流路だった場所」**（`public/data/landform.json`）。
-  //   ⚠ **`answer.js` の `PAST_IN_TERRAIN` は、⚠ 最初から 旧河道 を「昔の姿」に数えていた。**
-  //   ⚠ **同じ主題に答える一覧が 2 つあって、⚠ 突き合わせていなかった**（掟 6）。
-  //   ⚠ **いまは検査が包含を見る**（`test/check/next.mjs` の ㉔-2）。
-  const WATERY = new Set(["水部", "旧水部", "河川敷･浜", "湖", "干拓地", "落堀", "旧河道"]);
-  const isWatery = (value) => WATERY.has(value);
-
   let tableP = null;
   function table() {
     // 相手先ではなく自分の配信物。落ちたらこちらの不備なので、失敗を覚えない。
@@ -689,7 +672,7 @@
   // 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
   const タイルの元 = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
-  global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify, isWatery,
+  global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify,
     landform, landformTiles, border, meiji, swaleArea, swaleImage, elevation, photos,
     swaleLegend, タイルの元,
     STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };
