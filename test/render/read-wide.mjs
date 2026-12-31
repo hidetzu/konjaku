@@ -279,20 +279,32 @@ add("合言葉で受け取ると、件数を言い、1 件目の読み物が開�
   // 要求の並びが場所で変わると、見ている地方が配信元へ伝わる。3 つは、東京・金沢・札幌
   const requested = [];
   add("どの地方の場所を選んでも、このサイトへ頼むものは同じ", async (page) => {
-    const pairs = [];
-    for (const [n, p] of [placeA, placeB, placeC].entries()) {
-      if (n) { requested.length = 0; await rowOf(page, n).click(); }
+    const settle = async (p) => {
       await loaded(page, p);
       await page.waitForFunction(() => document.getElementById("nearSec")?.hidden === false, null, { timeout: 20000 });
       await page.waitForTimeout(1000);
-      pairs.push([...requested].sort());
+      return [...requested].sort();
+    };
+    const data = (paths) => paths.filter((u) => u.startsWith("/data/")).join(" ");
+    // 開いて 1 か所めに読む物。碑の束は読めたら覚えるので、1 か所ずつ、いちばん上にして開き直す
+    const opened = [];
+    for (const p of [placeA, placeB, placeC]) {
+      await page.evaluate(([key, items]) => localStorage.setItem(key, items), [SAVED_KEY, JSON.stringify([p, ...[placeA, placeB, placeC].filter((other) => other !== p)])]);
+      await page.goto(`${NEXT_BASE}/terms`);   // 読み直しだと、前に読んでいた場所へ戻る
+      requested.length = 0; await page.goto(`${NEXT_BASE}/saved`);
+      opened.push(await settle(p));
     }
-    // 区分の表は、場所によらず、開いて 1 回だけ読む
-    const dataPaths = pairs.map((x) => x.filter((u) => u.startsWith("/data/") && u !== "/data/landform.json").join(" "));
-    must(dataPaths[0].includes("/data/monument/all.json"), `碑の束を読んでいない（この検査が何も見ていない）: ${dataPaths[0]}`);
-    must(dataPaths[1] === dataPaths[0] && dataPaths[2] === dataPaths[0], `場所で、読むデータが違う: ${dataPaths.join(" ／ ")}`);
-    must(pairs[1].join() === pairs[2].join(), `場所で、要求が違う: ${pairs[1]} ／ ${pairs[2]}`);
-    return `${dataPaths[1]}`;
+    must(data(opened[0]).includes("/data/monument/all.json"), `碑の束を読んでいない（この検査が何も見ていない）: ${data(opened[0])}`);
+    for (const paths of opened.slice(1)) must(paths.join() === opened[0].join(), `開いた場所で、要求が違う: ${data(opened[0])} ／ ${data(paths)}`);
+    // 開いたまま、ほかの 2 か所を押す
+    const pressed = [];
+    for (const [n, p] of [[1, placeA], [2, placeB]]) {
+      requested.length = 0; await rowOf(page, n).click();
+      pressed.push(await settle(p));
+    }
+    must(pressed[0].join() === pressed[1].join(), `押した場所で、要求が違う: ${pressed[0]} ／ ${pressed[1]}`);
+    must(!data(pressed[0]), `もう読めた物を、押すたびに頼んでいる: ${data(pressed[0])}`);
+    return data(opened[0]);
   }, { async setup(page) {
     requested.length = 0;
     page.on("request", (r) => { const u = new URL(r.url()); if (u.origin === NEXT_BASE && u.pathname !== "/api/events") requested.push(u.pathname + u.search); });
