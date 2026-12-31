@@ -146,6 +146,9 @@ const borderWithoutLandform = ({ state, errorCode }) => createAnswer(state === "
  *   だれが何度呼んでも、頼むのは 1 回。頼み直すのは isRetry のときだけ
  */
 
+/** いちばん近い昔の水面。画面が塗った地図から見つけた隔たりを、答えの形にする。 @returns {NearestWaterAnswer} */
+const createNearestWater = (/** @type {import("../../domain/point/displacement.js").Displacement} */ displacement) => createAnswer({ value: displacement, source: "landCover" });
+
 /**
  * 「答えが出た」の知らせ。場所が決まったら調べ、届くたびに（地形・明治期・写真・境目）、そこまでの答えを新しい 1 つにして知らせる。選んでいる途中は知らせない。
  *   前の場所の答えは、次が決まったあとには届かない。先に保存した場所へ書き足すときは、readLatest の約束を持っておく。
@@ -191,5 +194,5 @@ const createAnswerNotice = ({ onPlace, answerPoint, answerBorder }) => {
   };
 };
 
-export { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createAnswerNotice };
-globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createAnswerNotice };   // globalThis から引いている側（検査）のための橋
+export { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createNearestWater, createAnswerNotice };
+globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createNearestWater, createAnswerNotice };   // globalThis から引いている側（検査）のための橋

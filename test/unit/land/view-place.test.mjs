@@ -41,9 +41,9 @@ test("「近く」の見出しは、「近く」でだけ使う。調べてい�
   assert.deepEqual([false, true].map((isLoading) => view(answerOf(), { mode: "near", nearbyLead: { text: "字", isLoading } }).voiceKey), ["nearby", null]);
 });
 
-test("近くの水面が見つかると、明治期の見出しに入り、もう 1 度読む", () => {
+test("近くの水面が見つかると、明治期の見出しに入る", () => {
   const found = answerOf({ landCover: NO_CLASS, nearestWater: createAnswer({ value: WATER }) });
-  assert.deepEqual([view(found, { mode: "meiji" }).lead.nearestWater, view(found, { mode: "meiji" }).voiceKey], [WATER, "water"]);
+  assert.deepEqual([view(found, { mode: "meiji" }).lead.nearestWater, view(found, { mode: "meiji" }).voiceKey], [WATER, "place"]);
   assert.deepEqual([view(answerOf(), { mode: "meiji" }).lead.nearestWater, view(answerOf(), { mode: "meiji" }).voiceKey], [null, "place"]);
 });
 

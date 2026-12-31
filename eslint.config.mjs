@@ -68,6 +68,7 @@ const placedNames = {
   "nearby-parts": "FUKAGAWA border finalOne findNearby listItems near pressed showNearby",
   "next": "__limit band fakes image nearestFeature presses quit sentLinks stars timer",
   "search-box": "box candidates composing searchForm told",
+  "show-answer": "fakes seePanel spoken",
   "walk": "T",
 };
 

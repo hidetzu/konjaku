@@ -1,0 +1,138 @@
+// 実描画 — 答えの板。場所を移ったあとの板が、その場所を初めから開いた板と同じこと。待つあいだは、前の答えを丸ごと残すこと。
+//
+// 国土地理院には行かない。地形分類と明治期の返事は、場所（経度）ごとに決めてある。境目は、初めの場所と「区分が在る場所」にだけ在る。
+import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, fakePart, mustUseFake } from "./lib.mjs";
+
+const START = [35.6553, 139.7967];
+const PLACES = {
+  "区分が在る場所": { point: [35.6553, 139.8967], land: 200, answer: "台地" },
+  "区分の無い場所": { point: [35.6553, 139.9967], land: 404, answer: "まだ分類できていません" },
+  "地形を読めない場所": { point: [35.6553, 140.0967], land: 500, answer: "うまく読み込めませんでした" },
+  "どちらも読めない場所": { point: [35.6553, 140.1967], land: 500, cover: 500, answer: "うまく読み込めませんでした" },
+};
+const ALLOW = { "access-control-allow-origin": "*" };
+const landOf = (code) => JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { code },
+  geometry: { type: "Polygon", coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]] } }] });
+// タイルの真ん中の経度から、どの場所の返事かを決める。粗い地図のタイルは広いので、その幅の半分まで
+const placeOf = (url) => {
+  const [, z, x] = url.match(/\/(\d+)\/(\d+)\/\d+\.\w+(?:\?.*)?$/).map(Number), lon = (x + .5) / 2 ** z * 360 - 180;
+  return Object.values(PLACES).find(({ point }) => Math.abs(point[1] - lon) < Math.max(.01, 180 / 2 ** z));
+};
+const setup = async (page) => {
+  page.held = null;
+  await page.route((url) => url.hostname.endsWith("gsi.go.jp"), (route) => route.abort());
+  for (const id of [...ERA_TILE_IDS, "pale"])
+    await page.route(eraRoute(id), (route) => route.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
+  await page.route(eraRoute("swale"), (route) => route.fulfill({ status: placeOf(route.request().url())?.cover ?? 404, headers: ALLOW, body: "" }));
+  await page.route(/landformclassification.*\.geojson/, async (route) => {
+    const place = placeOf(route.request().url()), status = place?.land ?? 200;
+    if (place) await page.held;
+    await route.fulfill({ status, contentType: "application/json", headers: ALLOW, body: status === 200 ? landOf(place ? "10301" : "10501") : "" });
+  });
+  await fakePart(page, "/pages/top.js", "start", "answerBorder");
+  await page.addInitScript((borders) => {
+    const distanceAt = (lon) => borders.find((border) => Math.abs(lon - border.lon) < .001)?.distance;
+    // 境目を頼まない場所を初めから開いたときは、呼ばれない。境目の在る場所の画面にだけ入れる
+    if (distanceAt(+new URLSearchParams(location.search).get("ll").split(",")[1])) fakes.answerBorder.run = async ({ lon, lat }) => {
+      const distance = distanceAt(lon);
+      return !distance ? { state: "empty", reason: "noBorderWithin", value: null }
+        : { state: "ok", reason: null, value: { from: { key: "formerWater" }, to: { key: "waterBody" }, displacement: { distance, direction: "E" }, point: { lon: lon + distance / 90000, lat } } };
+    };
+    // 見えている字と、押せる物の行き先。名乗りは、来かたで違うので入れない
+    globalThis.seePanel = () => {
+      const isVisible = (e) => e.checkVisibility({ visibilityProperty: true }), panel = {};
+      for (const id of ["kickNote", "say", "glossSrc", "gloss", "sub", "glossNote", "edgeText", "legend", "story", "name", "meijiRow", "photoRow", "save", "share", "tall", "deepLink"]) {
+        const e = document.getElementById(id);
+        panel[id] = isVisible(e) ? `${e.innerText} ${e.getAttribute("href") ?? ""}`.trim() : null;
+      }
+      return { ...panel, isRowSelected: document.getElementById("edge").hasAttribute("aria-current"), rings: [...document.querySelectorAll(".edge-mark .near-dot")].filter(isVisible).length };
+    };
+  }, [{ lon: START[1], distance: 60 }, { lon: PLACES["区分が在る場所"].point[1], distance: 90 }]);
+};
+const waitUntil = (page, condition, label, arg) => page.waitForFunction(condition, arg, { timeout: 15000 }).catch(() => { throw new Error(`${label}にならないまま 15 秒たった`); });
+const answered = (page, text) => waitUntil(page, (text) => document.getElementById("gloss").textContent.includes(text), `「${text}」と答えた状態`, text);
+const pressHere = async (page, [lat, lon]) => {
+  await page.evaluate(([latitude, longitude]) => Object.defineProperty(navigator, "geolocation", { configurable: true,
+    value: { getCurrentPosition: (done) => done({ coords: { latitude, longitude } }) } }), [lat, lon]);
+  await page.click("#here");
+};
+// 写真の答えが、いちばんあとに届く。そこまで待ってから、狭い幅では説明を上げて見る
+const panelOf = async (page) => {
+  await waitUntil(page, () => !document.getElementById("photoRow").hidden || document.querySelector("#eras .era"), "写真の答えが届いた状態");
+  await page.waitForTimeout(300);   // 境目の輪が置かれるまで
+  await page.evaluate(() => { document.getElementById("why").open = true; if (document.getElementById("app").dataset.tall === "map") document.getElementById("pin").click(); });
+  if (await page.locator("#tall").isVisible() && await page.getAttribute("#tall", "aria-expanded") === "false") await page.click("#tall");
+  return page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(seePanel())))));
+};
+const start = async (page) => {
+  await waitUntil(page, () => document.getElementById("edgeText").textContent.includes("60m"), "初めの場所の境目が届いた状態");
+  await panelOf(page);
+  await waitUntil(page, () => seePanel().rings === 1, "境目の輪が出た状態");
+  await page.evaluate(() => document.getElementById("edge").setAttribute("aria-current", "true"));   // 輪を押して、行を選んだときと同じ
+};
+
+export const CASES = [];
+const add = (name, width, check) => CASES.push({ name: `答えの板: ${name}（${width}px）`, path: `/?ll=${START}`, origin: NEXT_BASE, viewport: { width, height: 800 }, setup,
+  check: async (page) => { const seen = await check(page); must(await mustUseFake(page, "answerBorder"), "境目の答えを、作り物に替えていない"); return seen; } });
+
+for (const width of [1280, 390]) add("移ったあとは、その場所を初めから開いた板と同じ。前の場所の物を残さない", width, async (page) => {
+  for (const [i, [name, { point, answer }]] of Object.entries(PLACES).entries()) {
+    if (i) { await page.evaluate(() => sessionStorage.clear()); await page.goto(`${NEXT_BASE}/?ll=${START}`); }
+    await start(page);
+    await pressHere(page, point); await answered(page, answer);
+    const moved = await panelOf(page);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(`${NEXT_BASE}/?ll=${point}`); await answered(page, answer);
+    const opened = await panelOf(page), rest = Object.keys(opened).filter((key) => moved[key] !== opened[key]);
+    must(!rest.length, `${name}へ移ったあとが、初めから開いた板と違う: ${rest.map((key) => `${key} は「${moved[key]}」、初めからなら「${opened[key]}」`).join(" ／ ")}`);
+  }
+  return `${Object.keys(PLACES).length} つの場所で同じ`;
+});
+
+add("次の答えを待つあいだは、名乗りも見出しも行き先も前の場所のまま。答えと一緒に替わる", 1280, async (page) => {
+  await start(page);
+  const see = () => page.evaluate(() => ({ origin: document.getElementById("kickText").textContent, answer: document.getElementById("gloss").textContent, link: document.getElementById("deepLink").href, pin: document.getElementById("pin").getAttribute("aria-label") }));
+  const before = await see(), { point, answer } = PLACES["区分が在る場所"];
+  let release; page.held = new Promise((done) => { release = done; });
+  await pressHere(page, point);
+  await waitUntil(page, () => document.getElementById("pin").getAttribute("aria-label") === "いまいる場所", "次の場所を調べ始めた状態");
+  const waiting = await see();
+  must(["origin", "answer", "link"].every((key) => waiting[key] === before[key]), `答えを待つあいだに、板の一部だけ替わった: ${JSON.stringify([before, waiting])}`);
+  release(); await answered(page, answer);
+  const after = await see();
+  must(after.origin === "いまいる場所" && after.link !== before.link, `答えが出たのに、名乗りか行き先が前のまま: ${JSON.stringify(after)}`);
+  return `「${before.origin}」→「${after.origin}」`;
+});
+
+add("答えを待つあいだに、板の高さを替えるボタンへ移した焦点は、答えが届いても外れない", 390, async (page) => {
+  await start(page);
+  const { point, answer } = PLACES["区分が在る場所"];
+  let release; page.held = new Promise((done) => { release = done; });
+  await pressHere(page, point);
+  await waitUntil(page, () => document.getElementById("pin").getAttribute("aria-label") === "いまいる場所", "次の場所を調べ始めた状態");
+  await page.focus("#tall");
+  must(await page.evaluate(() => document.activeElement.id) === "tall", "待つあいだに、ボタンへ焦点を移せていない");
+  release(); await answered(page, answer);
+  const focused = await page.evaluate(() => document.activeElement.id);
+  must(focused === "tall", `答えが届いたら、焦点が ${focused || "どこにも無い所"} へ移った`);
+  return "焦点はボタンのまま";
+});
+
+add("「近く」の見出しは、場所が替わるたびに 1 度ずつ読み上げる。地形を読めない場所では、断りが最後に残る", 1280, async (page) => {
+  await start(page);
+  await page.evaluate(() => { globalThis.spoken = []; new MutationObserver(() => spoken.push(document.getElementById("voice").textContent)).observe(document.getElementById("voice"), { childList: true }); });
+  // 帯は、席が入れ替わってから 0.3 秒、押しを受けない
+  await page.waitForTimeout(400); await page.click("#modes [data-mode=near]");
+  await answered(page, "東へ 60m 先");
+  const first = await page.textContent("#gloss");
+  await pressHere(page, PLACES["区分が在る場所"].point);
+  await answered(page, "東へ 90m 先");
+  const heads = [first, await page.textContent("#gloss")], counts = await page.evaluate((heads) => heads.map((head) => spoken.filter((text) => text === head).length), heads);
+  must(counts.every((count) => count === 1), `読み上げた数が 1 度ずつでない: ${counts}`);
+  await pressHere(page, PLACES["地形を読めない場所"].point);
+  await waitUntil(page, () => spoken.some((text) => text.endsWith("もう一度お試しください")), "断りを読み上げた状態");
+  await answered(page, "うまく読み込めませんでした"); await page.waitForTimeout(300);   // あとから上書きする物が無いか
+  const last = await page.evaluate(() => spoken.at(-1));
+  must(last.endsWith("もう一度お試しください"), `最後に残ったのが断りでない: ${last}`);
+  return [...heads, last].join(" → ");
+});

@@ -659,7 +659,7 @@ else {
       for (const text of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE, COARSE_AFTER_NOTE])
         if (TOP.includes(text)) fails.push(`top.js が answer.js の字を書き写している: ${text}`);
       // ⚠ **断りを画面へ出しているか**（⚠ 返しても描かなければ、⚠ 限界が消える）
-      if (!/glossNoteEl\.textContent\s*=\s*note/.test(TOP))
+      if (!/putText\(glossNoteEl, text\.note\)/.test(TOP))
         fails.push("top.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
       if (!readFileSync(join(NEXT, "index.html"), "utf8").includes('id="glossNote"'))
         fails.push("index.html に断りの置き場が無い");
@@ -674,7 +674,7 @@ else {
       //   ⚠ **同じ場所で、⚠ トップは「ここは 田 でした」、⚠ 深掘りは「ここは、川や海が…」だった。**
       //   ⚠ **2 つの画面が、⚠ 別の答えを見出しにしていた。**
       const DEEP = readFileSync(join(NEXT, "pages/deep.js"), "utf8");
-      for (const [name, code] of [["top.js", TOP], ["deep.js", DEEP]]) if (!/KonjakuHeadline\.composeHeadline\(/.test(code))
+      for (const [name, code, use] of [["top.js", TOP, "toPlaceText"], ["deep.js", DEEP, "composeHeadline"]]) if (!code.includes(`KonjakuHeadline.${use}(`))
         fails.push(name + " が headline.js の規則を通っていない（⚠ 2 つの画面が、別の見出しになる）");
       if (!/glossSrcEl\.textContent\s*=\s*label/.test(DEEP))
         fails.push("deep.js が出典ラベルを描いていない");
@@ -696,7 +696,7 @@ else {
       //   ⚠ **語の有無で見てはいけない**（2026-08-31 に踏んだ）。⚠ **`glossSrcEl` は
       //     宣言と後始末にも出るので、⚠ 描く行だけ消しても素通りした。**
       //   ⚠ **代入そのものを見る。**⚠ **画面に出ているかは実描画が見る**（⚠ ここは配線だけ）。
-      if (!/glossSrcEl\.textContent\s*=\s*label/.test(TOP))
+      if (!/putText\(glossSrcEl, text\.label\)/.test(TOP))
         fails.push("top.js が、answer.js の返す label を出典ラベルへ入れていない");
       if (!readFileSync(join(NEXT, "index.html"), "utf8").includes('id="glossSrc"'))
         fails.push("index.html に出典ラベルの置き場が無い");
@@ -1188,7 +1188,7 @@ else {
       const assignment = [...TOP.matchAll(/kickText\.textContent\s*=\s*([^;\n]+)/g)].map((m) => m[1].trim());
       if (assignment.length !== 1)
         failures.push(`名乗りの行への代入が ${assignment.length} か所ある（⚠ 1 か所だけにする）: ${assignment.join(" ／ ")}`);
-      else if (!/KonjakuAnswer\.WHERE\[/.test(assignment[0]))
+      else if (assignment[0] !== "placeText().origin")
         failures.push(`名乗りの行に、⚠ 名乗り以外を書いている: ${assignment[0]}`);
       // ⚠ **断りの行が在ること**（⚠ 器が別なら、⚠ 折り返せる）。
       if (!/id="kickNote"/.test(TOP_HTML))
@@ -1662,16 +1662,6 @@ else {
       const strippedTop = stripComments("pages/top.js");
       if (!/answerBorder: parts\.answerBorder\b/.test(strippedTop))
         failures.push("top.js が find-border.js の判定を使っていない（⚠ 判定を 2 か所に持たない）");
-      // ⚠ **古い結果で、いまの画面を上書きしない**（`.claude/rules/javascript.md`）。
-      //   ⚠ **名前が在るだけでは足りない**（⚠ わざと壊しても素通りした）。
-      //   ⚠ **増やす行と、⚠ 比べる行の両方を見る。**
-      //   ⚠ **これは字の検査で、⚠ 挙動の証明ではない。**⚠ **そう分かるように書く。**
-      for (const [caseName, mark] of [
-        ["番号を増やす行", /\+\+\s*borderSequence/],
-        ["いまの番号と比べる行", /!==\s*borderSequence/],
-      ]) if (!mark.test(strippedTop))
-        failures.push(`top.js の「古い結果を捨てる」に${caseName}が無い（⚠ 名前だけでは効かない）`);
-
       // ⚠ **地図の上の印**（2026-10-10。⚠ **1 行が指している場所を、⚠ 地図でも示す**）。
       //
       // ⚠ **なぜ要るか**: ⚠ **36 区分を 7 色（土地の種類）にまとめて塗る。**
@@ -1690,31 +1680,11 @@ else {
           failures.push("/ の境目の印に字を入れている（⚠ #edge と 2 か所で言うことになる）");
         if (!/\.edge-mark\{[^}]*pointer-events:\s*none/.test(stripComments("pages/top-later.css").replace(/\s+/g, (m) => m.includes("\n") ? "\n" : " ")))
           failures.push("/ の境目の印が pointer-events:none になっていない（⚠ ここは行き先ではない）");
-        // ⚠ **描くのは 1 か所**（⚠ `drawEdge` は点を控えるだけ。⚠ `draw()` が置く）
+        // ⚠ **描くのは 1 か所**
         const put = [...strippedTop.matchAll(/function placeBorder\(/g)].length;
         if (put !== 1) failures.push(`placeBorder が ${put} 個ある（⚠ 描くのは 1 か所）`);
-        // ⚠ **前の場所の点を持ち越さない。**⚠ **投げる前に消していること。**
-        //
-        // ⚠ **`drawEdge` の中だけを見る**（2026-10-10 に直した）。
-        //   ⚠ **実際に素通りした**: ⚠ **消す行を丸ごと消しても、⚠ 宣言（`let 境目の点 = null`）が
-        //     ⚠ `await` より前に在るので、⚠ 行番号の比べ方では通ってしまった。**
-        //   ⚠ **`CLAUDE.md` §9「足した検査が、⚠ わざと壊しても素通りした」と同じ形。**
-        const mainPart = strippedTop.match(/async function drawEdge\([\s\S]*?\n  \}/)?.[0] ?? "";
-        if (!mainPart) failures.push("drawEdge の本体を読めない（⚠ この検査が何も見ていない）");
-        else {
-          const erase = mainPart.search(/borderPoint = null/);
-          const throwError = mainPart.search(/await findBorder\(/);
-          if (erase < 0) failures.push("drawEdge が、⚠ borderPoint を消していない（⚠ 前の場所の印が残る）");
-          else if (throwError < 0) failures.push("drawEdge の中に、境目を頼む所が見つからない（消すのが先かを、見られない）");
-          else if (erase > throwError)
-            failures.push("borderPoint を消すのが、⚠ 判定を投げたあとになっている（⚠ 前の場所の印が残る）");
-          // ⚠ **消したことを画面へ反映していること**（⚠ 変数だけ消しても、⚠ 印は残ったまま）。
-          //   ⚠ **「本体のどこかに在る」では足りない**（⚠ 実際に素通りした。⚠ 末尾にも在るので）。
-          //   ⚠ **消してから投げるまでの間に在ること**を見る。
-          if (erase >= 0 && throwError > erase
-              && !/replaceBorder\(\)/.test(mainPart.slice(erase, throwError)))
-            failures.push("drawEdge が、⚠ 消したあと・投げる前に印を置き直していない（⚠ 画面に残る）");
-        }
+        // 点は、板に出ている答えから毎回読む。別に控えると、前の場所の点が残る
+        if (!/const border = shown\?\.border\?\.value;/.test(strippedTop)) failures.push("境目の印の点を、板に出ている答えから読んでいない");
         // ⚠ **点は境目の判定から借りる。**⚠ **画面で計算し直さない**（掟 6）
         for (const forbidden of ["6378137", "isInsideRing", "isInsidePolygon", "closestOnSegment", "findNearestEdge", "rings"])
           if (strippedTop.includes(forbidden))

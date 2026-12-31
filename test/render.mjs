@@ -23,6 +23,7 @@ import { CASES as BASEMAP_CASES } from "./render/basemap.mjs";
 import { CASES as ESC_CASES } from "./render/esc-missing.mjs";
 import { CASES as DELETE_CASES } from "./render/saved-delete.mjs";
 import { CASES as BORDER_MARK_CASES } from "./render/border-mark.mjs";
+import { CASES as SHOW_ANSWER_CASES } from "./render/show-answer.mjs";
 import { CASES as ORDER_CASES } from "./render/script-order.mjs";
 import { CASES as LOAD_FAILED_CASES } from "./render/load-failed.mjs";
 import { CASES as NOTICE_CASES } from "./render/notice.mjs";
@@ -44,7 +45,7 @@ if (unknownArgs.length) {
 }
 
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
-const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...CHOICE_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES, ...ORDER_CASES, ...LOAD_FAILED_CASES];
+const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...CHOICE_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...SHOW_ANSWER_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES, ...ORDER_CASES, ...LOAD_FAILED_CASES];
 const SUITES = { next: NEXT_CASES };
 NEXT_CASES.push(...NOTICE_CASES);
 NEXT_CASES.push(...DELETE_CASES);

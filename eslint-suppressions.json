@@ -34,7 +34,7 @@
   },
   "public/pages/top.js": {
     "no-warning-comments": {
-      "count": 108
+      "count": 92
     }
   },
   "public/text/words.js": {
@@ -106,7 +106,7 @@
       "count": 2
     },
     "no-warning-comments": {
-      "count": 478
+      "count": 466
     }
   },
   "test/check/roles.mjs": {

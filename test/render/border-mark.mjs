@@ -6,7 +6,7 @@ import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, fakePart, mustUseFak
 import { toPhoto, leavePhoto } from "./next.mjs";
 
 // 移る先は 270m ほど。もっと遠いと、消し忘れた前の輪が画面の外へ出て、見つけられない
-const START = [35.6553, 139.7967], EAST = [35.6553, 139.7997], WEST = [35.6553, 139.7937];
+const START = [35.6553, 139.7967], EAST = [35.6553, 139.7997], WEST = [35.6553, 139.7937], FAR_EAST = [35.6553, 139.8027];
 const waitUntil = (page, condition, label, arg = null) => page.waitForFunction(condition, arg, { timeout: 15000 })
   .catch(() => { throw new Error(`${label}にならないまま 15 秒たった`); });
 
@@ -40,13 +40,14 @@ const answerBorder = (page, index, east) => page.evaluate(async ([index, east]) 
   return seeBorder();
 }, [index, east]);
 const ringShown = (page) => waitUntil(page, () => seeBorder().rings === 1 && seeBorder().row, "境目の 1 行と輪が出た状態");
-// 現在地のボタンで移る。境目を頼むところまで待つ
-const moveTo = async (page, [lat, lon], count) => {
+// 現在地のボタンで移る
+const pressHere = async (page, [lat, lon]) => {
   await page.evaluate(([latitude, longitude]) => Object.defineProperty(navigator, "geolocation", { configurable: true,
     value: { getCurrentPosition: (done) => done({ coords: { latitude, longitude } }) } }), [lat, lon]);
   await page.click("#here");
-  await requested(page, count);
 };
+// 移って、境目を頼むところまで待つ
+const moveTo = async (page, point, count) => { await pressHere(page, point); await requested(page, count); };
 const nothing = (seen) => !seen.row && !seen.rings;
 
 export const CASES = [];
@@ -92,4 +93,20 @@ add("輪の上を押しても、押しは地図に届く", async (page) => {
   const pressed = await page.evaluate(() => globalThis.pressed);
   must(pressed?.map && !pressed.mark, `輪が押しを受けた: ${JSON.stringify(pressed)}`);
   return "地図が受ける";
+});
+
+add("区分の無い場所や読めない場所へ移ると、前の場所の 1 行も輪も残らず、境目を頼みもしない", async (page) => {
+  await requested(page, 1); await answerBorder(page, 0, 60); await ringShown(page);
+  // 2 つとも、初めの場所とは別のタイル。読めない場所の輪も、消し忘れれば画面の中に見える
+  for (const [status, point, answer] of [[404, WEST, "まだ分類できていません"], [500, FAR_EAST, "うまく読み込めませんでした"]]) {
+    await page.route("**/*.geojson", (route) => route.fulfill({ status, headers: { "access-control-allow-origin": "*" }, body: "" }));
+    const count = await page.evaluate(() => borderRequests.length);
+    await pressHere(page, point);
+    await waitUntil(page, (answer) => document.getElementById("gloss").textContent.includes(answer), `「${answer}」と答えた状態`, answer);
+    const seen = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done({ ...seeBorder(), count: borderRequests.length })))));
+    must(nothing(seen), `「${answer}」の下に、前の場所の境目が残っている: ${JSON.stringify(seen)}`);
+    must(seen.count === count, `区分が分からないのに、境目を頼んだ: ${seen.count - count} 回`);
+    await moveTo(page, START, count + 1); await answerBorder(page, count, 60); await ringShown(page);
+  }
+  return "404 でも 500 でも、答えだけが出る";
 });

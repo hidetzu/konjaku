@@ -42,7 +42,7 @@ import { selectHeadline } from "../../domain/land/select-headline.js";
  * @property {boolean} canShare
  * @property {boolean} canExpand
  * @property {{ item: "landform" | "landCover", errorCode: string | null }[]} failures  読めなかった物
- * @property {"place" | "water" | "nearby" | null} voiceKey  読み上げる物。1 つの場所で、同じ名は 1 度だけ読む
+ * @property {"place" | "nearby" | null} voiceKey  読み上げてよい見出し。もう読んだかは、画面が見る
  */
 
 const isUnread = (answer) => answer?.state === "unreachable";
@@ -58,11 +58,11 @@ const selectLead = ({ landform, landCover, nearestWater }, { mode, eraKey, avail
   return headline ? { kind: "headline", headline } : loading;
 };
 
-// 写真は、年代を出したときに、年代の列が読む。水面は、見つかったときに、もう 1 度読む
-const selectVoiceKey = ({ kind }, { nearestWater }, nearbyLead) =>
+// 写真は、年代を出したときに、年代の列が読む
+const selectVoiceKey = ({ kind }, nearbyLead) =>
   kind === "loading" || kind === "photo" ? null
     : kind === "nearby" ? (nearbyLead.isLoading ? null : "nearby")
-    : nearestWater ? "water" : "place";
+    : "place";
 
 const NOTHING = { point: null, landform: null, landCover: null, photoHistory: null, border: null, nearestWater: null };
 
@@ -89,7 +89,7 @@ export const viewPlace = ({ answer, origin, mode, eraKey, availability, nearbyLe
     canShare: hasLandform,
     canExpand: !!answer,
     failures: Object.entries({ landform, landCover }).filter(([, found]) => isUnread(found)).map(([item, { errorCode = null }]) => ({ item, errorCode })),
-    voiceKey: selectVoiceKey(lead, shown, nearbyLead),
+    voiceKey: selectVoiceKey(lead, nearbyLead),
   };
 };
 globalThis.KonjakuViewPlace = { viewPlace };   // globalThis から引いている側（検査）のための橋
