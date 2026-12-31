@@ -10,6 +10,9 @@ import { createBoundsAround } from "../../../public/domain/point/bounds.js";
 // 国土地理院の番号と色。手で書く。計算の部品から作ると、そこの間違いに気づけない
 export const LANDFORM = { terrace: 10301, floodPlain: 10701, formerWater: 10904, filledLand: 11004, coarseTerrace: 41 };
 export const LAND_COVER = { muddyGround: [254, 200, 200], openWater: [147, 200, 254], paddy: [251, 247, 176] };
+// どの取得先も、読めて、値が在る土地。くわしく画面は、これを全部読む。検査は、見たい所だけを書き替える
+export const ALL_READ = { landform: LANDFORM.formerWater, artificialLandform: LANDFORM.filledLand, landCover: LAND_COVER.openWater, photos: "ok", elevation: 2.4,
+  soil: { microLandform: "埋立地", amplification: 2.05 }, forecast: [["lower5", .9], ["upper5", .5], ["lower6", .2], ["upper6", .05]].map(([intensity, probability]) => ({ intensity, probability })) };
 const ERAS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
 const { codes: CODES } = JSON.parse(readFileSync(new URL("../../../public/data/landform.json", import.meta.url), "utf8"));
 
@@ -78,28 +81,32 @@ const made = new WeakSet(), keep = (place) => { made.add(freeze(place)); return 
  * 1 つの土地。at は "緯度,経度"。真ん中から四方へ reach（m）まで、同じ土地が続く。
  *   値の書き方は 5 つ。番号か色（読めた）／ "absent"（無い）／ { error: "timeout" }（読めない）／ { empty: "noClass" }（在るが、区分が無い）／ { unknown: 99999 }（表に無い番号か色）
  *   photos は、全部の年代に同じ 1 つか、年代ごと（書かない年代は rest）
- *   eastSide は、東へ from（m）行った先だけ替わる物。境目と、色の意味が 2 つ以上並ぶ形に使う。
+ *   eastSide・northSide は、東か北へ from（m）行った先だけ替わる物。境目と、色の意味が 2 つ以上並ぶ形に使う。書けるのは、どちらか 1 つ。
  *     地図は 1 枚ずつ届くので、「無い」と「読めない」は、1 枚の途中では替わらない。片側だけには書けない
  */
-export const createPlace = (name, at, { reach = 3000, eastSide, ...land }) => {
+export const createPlace = (name, at, { reach = 3000, eastSide, northSide, ...land }) => {
   if (!isName(name)) fail(show(name), "名が無い");
   const [lat, lon, ...rest] = String(at).split(",").map((part) => (part.trim() ? Number(part) : NaN));
   const whole = isNumber(reach) && reach > 0 && !rest.length && createBoundsAround({ lon, lat }, { eastWest: reach, northSouth: reach });
   if (!whole) fail(name, `場所が "緯度,経度" でないか、reach が長さでない: ${at}・${reach}`);
-  const west = { name, bounds: whole, ...checkFields(name, land) };
-  if (eastSide === undefined) return [keep(west)];
-  if (!isRecord(eastSide)) fail(name, "eastSide の形が違う");
-  const { from, ...changed } = eastSide, { northWest, southEast } = whole;
-  if (!isNumber(from) || from <= 0 || from >= reach) fail(name, `eastSide の from は、0 より大きく reach より小さい長さ: ${show(from)}`);
-  const east = checkFields(`${name}の東`, changed), isWhole = (value) => value === "absent" || isUnread(value);
-  for (const [field, value] of Object.entries(east)) {
+  const near = { name, bounds: whole, ...checkFields(name, land) };
+  if (eastSide === undefined && northSide === undefined) return [keep(near)];
+  if (eastSide !== undefined && northSide !== undefined) fail(name, "eastSide と northSide の両方は書けない");
+  const isEast = eastSide !== undefined, side = isEast ? eastSide : northSide, key = isEast ? "eastSide" : "northSide", beyondName = `${name}の${isEast ? "東" : "北"}`;
+  if (!isRecord(side)) fail(name, `${key} の形が違う`);
+  const { from, ...changed } = side, { northWest, southEast } = whole;
+  if (!isNumber(from) || from <= 0 || from >= reach) fail(name, `${key} の from は、0 より大きく reach より小さい長さ: ${show(from)}`);
+  const beyond = checkFields(beyondName, changed), isWhole = (value) => value === "absent" || isUnread(value);
+  for (const [field, value] of Object.entries(beyond)) {
     if (!FIELDS[field].isTile) continue;
-    const pairs = field === "photos" ? Object.keys(value).map((era) => [value[era], west.photos?.[era]]).filter(([to, before]) => !isDeepStrictEqual(to, before)) : [[value, west[field]]];
-    if (pairs.flat().some(isWhole)) fail(`${name}の東`, `${field} は、1 枚の途中で「無い」や「読めない」に替わらない`);
+    const pairs = field === "photos" ? Object.keys(value).map((era) => [value[era], near.photos?.[era]]).filter(([to, before]) => !isDeepStrictEqual(to, before)) : [[value, near[field]]];
+    if (pairs.flat().some(isWhole)) fail(beyondName, `${field} は、1 枚の途中で「無い」や「読めない」に替わらない`);
   }
-  const line = createBoundsAround({ lon, lat }, { eastWest: from, northSouth: 1 }).southEast.lon;
-  return [keep({ ...west, bounds: { northWest, southEast: { lon: line, lat: southEast.lat } } }),
-    keep({ ...west, name: `${name}の東`, ...east, bounds: { northWest: { lon: line, lat: northWest.lat }, southEast } })];
+  const line = createBoundsAround({ lon, lat }, { eastWest: from, northSouth: from }), east = line.southEast.lon, north = line.northWest.lat;
+  const [own, far] = isEast
+    ? [{ northWest, southEast: { lon: east, lat: southEast.lat } }, { northWest: { lon: east, lat: northWest.lat }, southEast }]
+    : [{ northWest: { lon: northWest.lon, lat: north }, southEast }, { northWest, southEast: { lon: southEast.lon, lat: north } }];
+  return [keep({ ...near, bounds: own }), keep({ ...near, name: beyondName, ...beyond, bounds: far })];
 };
 
 const isMonument = (value) => isShaped(value, { id: isName, point: isPoint, name: isName, disasterKind: isText, disasterName: isText, builtYear: orNull(Number.isInteger) });

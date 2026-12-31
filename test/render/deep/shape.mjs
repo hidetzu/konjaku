@@ -1,13 +1,16 @@
 // 実描画 — 読み物（/deep）の形。年代のボタン、小さい地図、畳むもの・畳まないもの。
 //
 // 外の資料は、すべてここで返す（国土地理院にも J-SHIS にも行かない）。
-import { NEXT_BASE, must, replyLandEdge } from "../lib.mjs";
+import { NEXT_BASE, must } from "../lib.mjs";
 import { metersPerPixel, tileNumber } from "../../map-math.mjs";
 import { replyOutside } from "../saved/read-wide.mjs";
+import { ALL_READ, LANDFORM, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
+import { waitUntil } from "../wait-until.mjs";
 
 const here = { lat: 35.6717, lon: 139.7965 };   // 半径 5km に碑が 3 つあり、どれも小さい地図に入る
 const openUp = { "access-control-allow-origin": "*" };
-const isPhotoMode = /\/xyz\/(ort[^/]*|gazo\d*|seamlessphoto)\//;
+const isPhoto = /\/xyz\/(fake-photo-\d+|seamlessphoto)\//;
 
 export const CASES = [];
 const addCase = (name, check, { width = 390, height = 844, setup } = {}) => CASES.push({
@@ -15,12 +18,21 @@ const addCase = (name, check, { width = 390, height = 844, setup } = {}) => CASE
   async setup(page) { await replyOutside(page); await setup?.(page); },
   check,
 });
+// 作り物の土地で見る形。外の返事を 1 つずつ書かず、土地に何が在るかだけを書く
+const HERE = `${here.lat},${here.lon}`;
+const addFakeCase = (name, check, { width = 390, height = 844, land, monuments = [], setup } = {}) => CASES.push(withFakeLand(
+  { places: [createPlace("読み物の土地", HERE, { ...ALL_READ, ...land })], monuments },
+  { name: `読み物の形: ${name}`, path: "/about", origin: NEXT_BASE, viewport: { width, height }, setup,
+    async check(page, _requests, replies) {
+      await page.goto(`${NEXT_BASE}/deep?ll=${HERE}`, { waitUntil: "domcontentloaded" });
+      await actual(page); await replies.waitForEnd();
+      return check(page, replies);
+    } }));
 const actual = (page) => page.waitForFunction(() => document.querySelector("#photoThen .frame__win")
   && !document.getElementById("nearFrom").hidden && !document.getElementById("readSec").hidden, null, { timeout: 20000 });
 
 for (const width of [390, 320])
-  addCase(`幅 ${width} で、年代の並びに続きがあると分かり、端の「現在」まで選べる`, async (page) => {
-    await actual(page);
+  addFakeCase(`幅 ${width} で、年代の並びに続きがあると分かり、端の「現在」まで選べる`, async (page, replies) => {
     const items = page.locator("#photoEras"), now = page.locator(".photo__era").last();
     const r = await items.evaluate((e) => ({ overflow: e.scrollWidth - e.clientWidth, faint: getComputedStyle(e).maskImage !== "none",
       smallOnes: [...e.children].filter((b) => b.offsetWidth < 44 || b.offsetHeight < 44).length,
@@ -29,28 +41,27 @@ for (const width of [390, 320])
     must(!r.smallOnes && r.x <= 0, `44 を割るか、横にあふれている: ${JSON.stringify(r)}`);
     must(await now.innerText() === "現在", "端が「現在」でない");
     const requested = [];
-    page.on("request", (q) => { const m = isPhotoMode.exec(q.url()); if (m) requested.push(m[1]); });
+    page.on("request", (q) => { const m = isPhoto.exec(q.url()); if (m) requested.push(m[1]); });
     // 指で端まで送る。端では、薄くならない所に全部が入る
     await items.evaluate((e) => { e.scrollLeft = e.scrollWidth; });
     const end = await items.evaluate((e) => e.getBoundingClientRect().right - e.lastElementChild.getBoundingClientRect().right);
     must(end >= 32 - 1, `端の「現在」が薄いまま: 右の空き ${end}px`);
-    await now.click(); await page.waitForTimeout(500);
-    const after = await page.evaluate(() => ({ year: document.querySelector("#photoThen .frame__y").textContent,
+    await now.click(); await replies.waitForEnd();
+    await waitUntil(() => page.evaluate(() => ({ year: document.querySelector("#photoThen .frame__y").textContent,
       selected: [...document.querySelectorAll('.photo__era[aria-pressed="true"]')].map((b) => b.textContent).join(),
-      image: [...document.querySelectorAll("#photoThen img")].some((i) => i.naturalWidth > 0) }));
-    must(after.year === "現在" && after.selected === "現在" && after.image, `選んだ年代と絵が合わない: ${JSON.stringify(after)}`);
+      image: [...document.querySelectorAll("#photoThen img")].some((i) => i.naturalWidth > 0) })),
+    (after) => after.year === "現在" && after.selected === "現在" && after.image, { label: "選んだ年代と絵が合わない" });
     must(requested.length && requested.every((x) => x === "seamlessphoto"), `選んでいない年代の絵まで読んでいる: ${[...new Set(requested)]}`);
     return `現在を選ぶと ${requested.length} 枚だけ読む`;
   }, { width });
 
-addCase("広い幅では、右がいつも「現在」で、選べる年代が 1 つならボタンを出さない", async (page) => {
-  await actual(page);
+addFakeCase("広い幅では、右がいつも「現在」で、選べる年代が 1 つならボタンを出さない", async (page) => {
   const r = await page.evaluate(() => ({ frame: [...document.querySelectorAll(".frame")].filter((e) => e.checkVisibility())
     .map((f) => f.querySelector(".frame__y").textContent), buttons: [...document.querySelectorAll(".photo__era")].filter((e) => e.checkVisibility()).length }));
   must(r.frame.length === 2 && r.frame[1] === "現在" && r.frame[0] !== "現在", `並びが違う: ${r.frame}`);
   must(r.buttons === 0, `押しても何も変わらないボタンが ${r.buttons} 個ある`);
   return r.frame.join(" と ");
-}, { width: 1280, setup: (page) => page.route(/\/xyz\/(swale|ort[^/]*|gazo[2-4])\//, (r) => r.fulfill({ status: 404, headers: openUp, body: "" })) });
+}, { width: 1280, land: { landCover: "absent", photos: { 1974: "ok", rest: "absent" } } });
 
 addCase("絵が届かないときも、いつの絵かは残り、出典は外れる", async (page) => {
   await actual(page); await page.waitForTimeout(500);
@@ -90,32 +101,31 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
 
 // 年代を続けて押したとき、前の年代の返事が、いまの枠を書き替えない。枠は 1 つを使い回している。
 for (const width of [390, 1280]) for (const reply of ["失敗", "成功"]) {
-  const hold = (ms) => new Promise((ok) => setTimeout(ok, ms));
-  addCase(`幅 ${width} で、前に選んだ年代の写真の${reply}が遅れて届いても、いまの写真の見え方が変わらない`, async (page) => {
-    await actual(page); await page.waitForTimeout(500);
-    const yearOf = (text) => page.locator(".photo__era", { hasText: text });
-    let arrived = 0;
-    for (const e of ["requestfailed", "requestfinished"]) page.on(e, (q) => { if (/\/xyz\/gazo1\//.test(q.url())) arrived++; });
-    await yearOf("1974–78").click(); await page.waitForTimeout(150);
-    await yearOf("1961–69").click(); await page.waitForTimeout(500);
-    const inspect = () => page.evaluate(() => { const f = document.getElementById("photoThen"), w = f.querySelector(".frame__win");
+  let release = () => {};
+  addFakeCase(`幅 ${width} で、前に選んだ年代の写真の${reply}が遅れて届いても、いまの写真の見え方が変わらない`, async (page) => {
+    const press = (text) => page.locator(".photo__era", { hasText: text }).click(), inspect = () => page.evaluate(() => { const f = document.getElementById("photoThen"), w = f.querySelector(".frame__win");
       return { year: f.querySelector(".frame__y").textContent, frame: f.className, image: [...f.querySelectorAll("img")].filter((i) => i.naturalWidth).length,
         point: getComputedStyle(w, "::after").content !== "none", note: !!f.querySelector(".frame__miss") }; });
-    const before = await inspect(), beforehand = arrived;
-    must(!beforehand, "前の年代の返事が、もう届いている（この検査が何も見ていない）");
-    await page.waitForTimeout(1800);
+    await press("1974–78");
+    // 前の年代の絵。画面の聞き手より後に付けるので、これが鳴ったときは、画面はもう動き終わっている
+    await page.evaluate(() => { const late = document.querySelector("#photoThen img[data-point]"); window.lateReply = null;
+      window.lateArrived = new Promise((done) => { for (const end of ["load", "error"]) late.addEventListener(end, () => done(window.lateReply = end)); }); });
+    await press("1961–69");
+    const isRight = (now) => now.year === "1961–69" && now.point && !now.note && /frame--none/.test(now.frame) === (reply === "成功") && !now.image === (reply === "成功");
+    const before = await waitUntil(inspect, isRight, { label: "選んだ年代の枠" });
+    must(await page.evaluate(() => window.lateReply) === null, "前の年代の返事が、もう届いている（この検査が何も見ていない）");
+    release();
+    const arrived = await page.evaluate(() => window.lateArrived);
+    must(arrived === (reply === "失敗" ? "error" : "load"), `前の年代の返事が、書いたとおりに届いていない（この検査が何も見ていない）: ${arrived}`);
     const after = await inspect();
-    must(arrived > 0, "前の年代の返事が届いていない（この検査が何も見ていない）");
     must(JSON.stringify(before) === JSON.stringify(after), `遅れて届いた返事で、いまの枠が変わった: ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
-    must(after.year === "1961–69" && after.point && !after.note && /frame--none/.test(after.frame) === (reply === "成功"), `いまの枠が違う: ${JSON.stringify(after)}`);
     return `${after.year}・点あり`;
   }, { width, setup: async (page) => {
-    // 写真を読めるかは fetch で確かめ、絵は <img> で読む。絵だけを遅らせる
-    await page.route(/\/xyz\/gazo1\//, async (r) => { if (r.request().resourceType() !== "image") return r.fallback();
-      await hold(1500); return (reply === "失敗" ? r.abort() : r.fallback()).catch(() => {}); });
-    // 前の写真の「届いた」で、まだ届いていない写真を、届いたことにしない
-    if (reply === "成功") await page.route(/\/xyz\/ort_old10\//, async (r) => { if (r.request().resourceType() !== "image") return r.fallback();
-      await hold(6000); return r.abort().catch(() => {}); });
+    // 写真が在るかは、もう分かっている。絵だけを止めて、放す
+    const released = new Promise((done) => { release = done; });
+    await page.route(/\/xyz\/fake-photo-1974\//, async (r) => { await released; return (reply === "失敗" ? r.abort() : r.fallback()).catch(() => {}); });
+    // 前の写真の「届いた」で、まだ届いていない写真を、届いたことにしない。こちらは最後まで放さない
+    if (reply === "成功") await page.route(/\/xyz\/fake-photo-1961\//, () => {});
   } });
 }
 
@@ -144,10 +154,11 @@ for (const [name, respondWith, text] of [["を読めない", (r) => r.abort(), "
     return r.text;
   }, { setup: (page) => page.route(/\/xyz\/dem[^/]*\//, respondWith) });
 
-// 境目が近いとき。選んだ場所の点も、番号の字も、隠れない。
+// 境目が近いとき。選んだ場所の点も、番号の字も、隠れない。碑も 3 つ、同じ小さい地図に入る
+const MONUMENTS = [[35.672053, 139.797941], [35.672006, 139.799377], [35.671586, 139.792201]].map(([lat, lon], i) => (
+  { id: `碑 ${i + 1}`, point: { lat, lon }, name: `作り物の碑 ${i + 1}`, disasterKind: "地震", disasterName: "作り物の地震", builtYear: 1930 }));
 for (const [m, width, fontScale] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280, 1]])
-  addCase(`境目が ${m}m と近くても、点と番号がどちらも見える（幅 ${width}${fontScale > 1 ? "・字 200%" : ""}）`, async (page) => {
-    await actual(page);
+  addFakeCase(`境目が ${m}m と近くても、点と番号がどちらも見える（幅 ${width}${fontScale > 1 ? "・字 200%" : ""}）`, async (page) => {
     await page.locator("#nearMap").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
     const r = await page.evaluate((northPx) => {
       const map = document.getElementById("nearMap"), w = map.getBoundingClientRect(), boxOf = (e) => e.getBoundingClientRect();
@@ -162,13 +173,13 @@ for (const [m, width, fontScale] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9,
         top: document.elementFromPoint(x, y) === point, name: document.querySelector("#nearItems .near__name").textContent };
     }, m / metersPerPixel(here.lat, 16));
     must(/との境目$/.test(r.name), `いちばん近いのが境目でない（この検査が何も見ていない）: ${r.name}`);
+    must(r.overlapping.length === 1 + MONUMENTS.length, `境目と碑 3 つの番号がそろっていない（この検査が何も見ていない）: ${r.overlapping.length}`);
     must(r.overlapping.every((n) => n >= 0) && r.top, `番号と点が重なる: ${r.overlapping.map((n) => n.toFixed(1))}`);
     must(r.textOverlap >= -4,   // 白い縁（2px ずつ）どうしが触れるまでは、字は隠れない
        `ずらした番号が、ほかの番号に重なる: ${r.textOverlap}`);
     must(!r.outside && r.offset <= 1.5, `番号が地図の外か、線の元が境目の場所でない: ${JSON.stringify(r)}`);
     return `すき間 ${Math.min(...r.overlapping).toFixed(1)}px`;
-  }, { width, height: 700, setup: async (page) => {
-    await replyLandEdge(page, here, [0, m], ["旧水部", "台地･段丘"]);
+  }, { width, height: 700, monuments: MONUMENTS, land: { northSide: { from: m, landform: LANDFORM.terrace } }, setup: async (page) => {
     if (fontScale > 1) await page.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
   } });
 
