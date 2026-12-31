@@ -189,19 +189,30 @@ export const expireTimeouts = async (page, isStuck, ms) => {
 //   配る file の返事のうち、name の export だけを替える。画面の中で fakes.<name>.run に入れた物が動く。入れるまでは、本物（fakes.<name>.real）が動く。
 //   通信の返事で同じ答えが作れるときは、そちらを使う。
 //   setup で installFake を呼び、検査の終わりに mustUseFake で、入れた物がどれも呼ばれたことを確かめる。
+const addFake = (target, name) => target.addInitScript((name) => {
+  const calls = []; let current = null;
+  (globalThis.fakes ??= {})[name] = { calls, get run() { return current ?? this.real; },
+    set run(fake) { const at = calls.push(0) - 1; current = (...args) => { calls[at]++; return fake(...args); }; } };
+}, name);
+// 配る file の返事のうち、name の export を、callFake（code に書く）に替える
+const replaceExport = (target, file, name, code) => target.route(`**${file}`, async (r) => {
+  const response = await r.fetch(), original = await response.text();
+  await r.fulfill({ response, body: `${original.replace(new RegExp(`^(export \\{[^}]*?)\\b${name}\\b(?=[,\\s}])`, "m"), `$1callFake as ${name}`)}\n${code}\n` });
+});
 export const installFake = async (target, file, name) => {
-  await target.addInitScript((name) => {
-    const calls = []; let current = null;
-    (globalThis.fakes ??= {})[name] = { calls, get run() { return current ?? this.real; },
-      set run(fake) { const at = calls.push(0) - 1; current = (...args) => { calls[at]++; return fake(...args); }; } };
-  }, name);
-  await target.route(`**${file}`, async (r) => {
-    const response = await r.fetch(), code = await response.text();
-    await r.fulfill({ response, body: `${code.replace(new RegExp(`^(export \\{[^}]*?)\\b${name}\\b(?=[,\\s}])`, "m"), `$1callFake as ${name}`)}
-fakes.${name}.real = ${name};
-function callFake(...args) { return fakes.${name}.run(...args); }
-` });
-  });
+  await addFake(target, name);
+  await replaceExport(target, file, name, `fakes.${name}.real = ${name};
+function callFake(...args) { return fakes.${name}.run(...args); }`);
+};
+// 入口（pages/*-entry.js）が画面に渡す部品は、こちらで替える。部品がどのファイルへ移っても、名が同じなら届く。
+//   file と name は、部品を受け取る関数。地図画面は pages/top.js の start。入口が渡していない名なら、画面が動かずに落ちる
+export const fakePart = async (target, file, name, part) => {
+  await addFake(target, part);
+  await replaceExport(target, file, name, `function callFake(parts) {
+  if (!parts.${part}) throw new Error("入口が渡していない部品: ${part}");
+  fakes.${part}.real = parts.${part};
+  return ${name}({ ...parts, ${part}: (...args) => fakes.${part}.run(...args) });
+}`);
 };
 export const mustUseFake = async (page, name) => {
   const calls = await page.evaluate((name) => fakes[name].calls, name);

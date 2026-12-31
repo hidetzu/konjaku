@@ -2,7 +2,7 @@
 //
 // 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、border を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
 import { crc32, deflateSync } from "node:zlib";
-import { NEXT_BASE, must, watchTime, passTime, installFake, mustUseFake } from "./lib.mjs";
+import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake } from "./lib.mjs";
 import { map, respondWith, tile, addCopyOf } from "./basemap-fake.mjs";
 import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
 
@@ -13,7 +13,7 @@ const spot = { "深川": [35.672062, 139.799647], "富岡": [35.672062, 139.7996
 const addCase = (name, setup, check, more = {}) => CASES.push({ name: `「近く」の画面: ${name}`, path: setup ? `/?ll=${spot[setup]}` : "/",
   origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more,
   check: async (page, reqs) => { const seen = await check(page, reqs); await mustUseFake(page, "border"); return seen; },
-  setup: async (page) => { await installFake(page, "/source/verify.js", "border"); await page.addInitScript(recordSeatChange); await more.setup?.(page); } });
+  setup: async (page) => { await fakePart(page, "/pages/top.js", "start", "border"); await page.addInitScript(recordSeatChange); await more.setup?.(page); } });
 // 下の帯の席が、最後に入れ替わった時刻を控える
 const recordSeatChange = () => new MutationObserver((records) => {
   if (records.some((r) => r.target.matches?.("#modes [data-mode]"))) window.seatsChangedAt = performance.now();
@@ -857,7 +857,7 @@ for (const [width, height, fontScale, emerges] of [[390, 844, 1, true], [320, 56
     const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * fontScale}`] });
     try {
       const page = await b.newPage({ viewport: { width: width, height: height }, serviceWorkers: "block" });
-      await installFake(page, "/source/verify.js", "border");
+      await fakePart(page, "/pages/top.js", "start", "border");
       // 外は、標高と、どこでも同じ地形だけを返す
       await page.route((u) => u.origin !== NEXT_BASE, (r) => r.abort());
       await serveSameLandform(page);
@@ -891,7 +891,7 @@ for (const [width, height, scale, isShown] of [[320, 480, 1, true], [320, 480, 1
     const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * scale}`] });
     try {
       const page = await b.newPage({ viewport: { width, height }, serviceWorkers: "block" });
-      await installFake(page, "/source/verify.js", "border");
+      await fakePart(page, "/pages/top.js", "start", "border");
       await watchTime(page);
       await page.route((u) => u.origin !== NEXT_BASE, (r) => r.abort());
       await serveSameLandform(page);
