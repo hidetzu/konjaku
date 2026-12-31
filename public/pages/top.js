@@ -31,8 +31,6 @@ import * as KonjakuNearLate from "../map/near-late.js";
 import * as KonjakuPhoto from "../map/photo.js";
 import * as KonjakuTap from "../map/tap.js";
 import * as KonjakuStar from "./saved-count.js";
-import * as KonjakuLand from "../source/land.js";
-import * as KonjakuTelemetry from "../source/measure/measure-send.js";
 import * as KonjakuGsiAddressSearch from "../source/place/gsi-address-search.js";
 import * as KonjakuPlaces from "../source/place/search.js";
 import * as KonjakuSaved from "../source/saved/saved-places.js";
@@ -43,7 +41,8 @@ import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuWords from "../text/words.js";
 import { createMapHint } from "../components/map-hint/map-hint.js";
 
-(() => {
+// 部品（答える関数）は、入口の index-entry.js が作って渡す
+const start = (parts) => {
   "use strict";
 
   const $ = (id) => document.getElementById(id);
@@ -758,7 +757,7 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
     selected: (mark) => selectMark(mark),
     avoid: markSpots,
     onNamesShown: (landmark) => basemap.excludeMarkNames(landmark.map((s) => ({ sentence: s.name, x: lon2px(s.lon), y: lat2px(s.lat) }))),
-    border: (point) => Konjaku.border(point).catch(() => null),
+    border: (point) => parts.border(point).catch(() => null),
     changed: () => { reportToBar(); if (currentMode === "near") { drawAnswer(); nearby.redraw(); } },
   });
 
@@ -837,9 +836,9 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
     // 見出しは明治期の答えを使うので、地形分類を待ってから投げると往復が 2 回直列になる。
     //   同時に投げる。待ち時間は max になり、いままでの最悪値（どちらも 8 秒で打ち切り）を超えない。
     //   実測 2026-08-31（手元・375×667）: 明治期は地形分類の 0〜30ms 後に届いた。
-    const landformPromise = KonjakuLand.landform(point).catch(() => null).then(insert("landform"));
+    const landformPromise = parts.landform(point).catch(() => null).then(insert("landform"));
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
-    const meijiPromise = KonjakuLand.meijiAnswer(point).then(insert("meiji"));
+    const meijiPromise = parts.meijiAnswer(point).then(insert("meiji"));
     asked = { point, landform: landformPromise, meiji: meijiPromise };
     // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
     (async () => {
@@ -851,7 +850,7 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
     const v = await landformPromise;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
     isSearching = null;
-    const photoPromise = KonjakuLand.photos(point).catch(() => null).then(insert("photos"));
+    const photoPromise = parts.photos(point).catch(() => null).then(insert("photos"));
     answerPoint = point; isAnswered = true;
     clear();
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
@@ -894,7 +893,7 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
     drawAnswer();
     drawLegend();
     // ⚠ **足元の判定が出た。**⚠ **その場所は送らない。**⚠ **出どころだけ送る。**
-    KonjakuTelemetry.track("map_opened", { entry: entrySource });
+    parts.track("map_opened", { entry: entrySource });
     drawEdge(point);
   }
 
@@ -1185,7 +1184,7 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
 
   shareBtn.addEventListener("click", async () => {
     // ⚠ **押したことだけ数える。**⚠ **どこを共有したかは送らない。**
-    KonjakuTelemetry.track("shared");
+    parts.track("shared");
     const url = shareUrl();
     if (!url) return;                       // 座標が読めない。黙る（押せる形にもしていない）
     // 端末の共有の口。無いブラウザがある
@@ -1360,7 +1359,7 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
   const meijiRecord = (m) => (m?.kind === "area" && m.value ? { meiji: m.value } : {});
   async function fillGround(point) {
     const a = asked && isSamePoint(asked.point, point) ? asked
-      : { landform: KonjakuLand.landform(point).catch(() => null), meiji: KonjakuLand.meijiAnswer(point) };
+      : { landform: parts.landform(point).catch(() => null), meiji: parts.meijiAnswer(point) };
     const [v, m] = await Promise.all([a.landform, a.meiji.catch(() => null)]);
     const more = { ...groundRecord(v?.value), ...meijiRecord(m) };
     if (Object.keys(more).length) await fillSaved(point, more);
@@ -1399,7 +1398,7 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
     drawSave();
     if (!rec || !saved.includes(rec)) return;   // 外した・足せなかった・ほかのタブで先に保存されていた
     // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
-    KonjakuTelemetry.track("save_place");
+    parts.track("save_place");
     if (!isShown || currentAnswer.meiji === undefined) fillGround(point);
     const nm = await askName(point);
     if (nm) await fillSaved(point, { name: nm });
@@ -1662,11 +1661,14 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
   // ---- 計測 ----
   //   ⚠ **何を送るかは `measure.js` が決める。**⚠ ここは「いつ起きたか」だけ。
   //   ⚠ **座標も町名も送らない**（`docs/adr/0102`）。
-  KonjakuTelemetry.track("page_load", { page: "map" });
+  parts.track("page_load", { page: "map" });
 
   if (currentMode !== "map") switchMode(currentMode);
   switchHeight(heightMode);
   restate();
   if (heightMode !== "map") showLoading();
   ask();
-})();
+};
+
+export { start };
+globalThis.KonjakuTop = { start };   // globalThis から引いている側（計算と静的の検査）のための橋

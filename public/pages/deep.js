@@ -19,7 +19,6 @@ import * as KonjakuPoint from "../domain/point.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuLand from "../source/land.js";
 import * as KonjakuGround from "../source/land/ground.js";
-import * as KonjakuTelemetry from "../source/measure/measure-send.js";
 import * as KonjakuMeasure from "../source/measure/measure.js";
 import * as KonjakuMonument from "../source/nearby/monuments.js";
 import * as KonjakuSaved from "../source/saved/saved-places.js";
@@ -29,7 +28,8 @@ import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuWords from "../text/words.js";
 
-globalThis.KonjakuDeepPage = function (root, arg, host) {
+// 読み物を描く関数を作る。部品（答える関数）は、入口の deep-entry.js が渡す
+const createDeepPage = (parts) => (root, arg, host) => {
   "use strict";
   const { backLink, countBorder } = host ?? {};
 
@@ -103,8 +103,8 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     //   同じ場所で、トップは「ここは 田 でした」、ここは「ここは、川や海が…」だった。
     //   land.js が覚えているので、取りに行く回数は増えない。
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
-    const meijiPromise = KonjakuLand.meijiAnswer(point);
-    const t = await KonjakuLand.landform(point).catch(() => null);
+    const meijiPromise = parts.meijiAnswer(point);
+    const t = await parts.landform(point).catch(() => null);
     // いまの地形を言えなくても、ほかの資料は読む。1 つ読めないだけで、画面を止めない
     const landform = t?.ok ? t.value : null;
     // 言葉は answer.js / words.js から借りる。ここで書かない（domain.md）
@@ -157,7 +157,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     const fetchFile = (p) => KonjakuStatic.fetchFile(p)
       .then((r) => (r.state === "ok" ? r.data : Promise.reject(new Error(r.why))));
     const [b, m] = await Promise.all([
-      Konjaku.border(point).catch(() => null),
+      parts.border(point).catch(() => null),
       KonjakuMonument.nearby(point, fetchFile).catch(() => ({ state: "unreachable", items: [] })),
     ]);
     // どの土地で成立するかを数える（2026-09-30。hidetzu/konjaku#481）。
@@ -704,19 +704,22 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
 // ---- /deep の画面 ----
 //   場所は URL から。読む口は domain/place/url.js の 1 か所（同じ問いに答える実装を 2 つ持たない）。
 //   器が HTML に在るのは /deep だけ。/saved では、read-wide.js が器を作って呼ぶ。
-(() => {
+const start = ({ drawDeep, track }) => {
   const root = document.getElementById("doc");
   if (!root) return;
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
-  KonjakuDeepPage(root, arg, {
+  drawDeep(root, arg, {
     backLink: (el, destination) => {
       KonjakuBack.wire(el, destination, "地図で見る");
       document.getElementById("phoneBack").href = destination;   // 狭い幅の「← 地図」（上の帯）
     },
-    countBorder: (verdict) => KonjakuTelemetry.track("border_judged", { border: verdict }),
+    countBorder: (verdict) => track("border_judged", { border: verdict }),
   });
   // ---- 計測 ----
   //   ⚠ **深掘りを開いたことだけ数える。**⚠ **どこを深掘りしたかは送らない。**
   //   ⚠ **出どころも一緒に送る**（⚠ 共有リンクから来たのか、⚠ 地図から来たのか）。
-  KonjakuTelemetry.track("page_load", { page: "deep", entry: arg.state === "ok" ? "link" : "default" });
-})();
+  track("page_load", { page: "deep", entry: arg.state === "ok" ? "link" : "default" });
+};
+
+export { createDeepPage, start };
+globalThis.KonjakuDeep = { createDeepPage, start };   // globalThis から引いている側（計算と静的の検査）のための橋

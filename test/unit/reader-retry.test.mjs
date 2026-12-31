@@ -38,7 +38,7 @@ const createStub = () => {
 //   drawPage を渡すと、読み物を描く関数を、それに替える
 const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
   const asked = [], listeners = [], reported = [], broken = new Set([brokenOnce]), cut = new Set([cutOnce]);
-  const scripts = tagsOf("saved.html", "script"), ran = new Set(ON_PAGE), failed = new Set();
+  const scripts = tagsOf("saved.html", "script"), ran = new Set(ON_PAGE), failed = new Set(), exported = {};
   const createScript = () => {
     const script = { getAttribute: () => script.src, remove: () => { const at = scripts.indexOf(script); if (at >= 0) scripts.splice(at, 1); } };
     return script;
@@ -49,8 +49,8 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
     ran.add(src);
     isRunningPart = true;
     const code = read(src);
-    try { runInContext(cut.delete(src) ? code.slice(0, code.length / 2) : asScript(code, src), page, { filename: src }); } catch (e) { if (isImport) throw e; } finally { isRunningPart = false; }
-    if (drawPage && src === "./pages/deep.js") page.KonjakuDeepPage = drawPage;
+    try { exported[src] = runInContext(cut.delete(src) ? code.slice(0, code.length / 2) : asScript(code, src), page, { filename: src }); } catch (e) { if (isImport) throw e; } finally { isRunningPart = false; }
+    if (drawPage && src === "./pages/deep.js") page.KonjakuDeep = { ...page.KonjakuDeep, createDeepPage: () => drawPage };
   };
   // module は、たどる物から順に、1 度だけ走る。届かなかったことも覚える（2 度目は、頼みもせずに失敗する）
   const runModule = (src, isImport) => {
@@ -58,6 +58,7 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
     for (const x of parts) if (broken.delete(x)) failed.add(x);
     if (parts.some((x) => failed.has(x))) throw new TypeError(`届かない: ${src}`);
     for (const x of parts) run(x, isImport);
+    return exported[src];
   };
   const deliver = (script) => {   // 並べた順に動かす
     scripts.push(script);
@@ -89,7 +90,7 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
     localStorage: store, sessionStorage: store, getComputedStyle: () => ({ fontSize: "16px" }), addEventListener: listen, reportError: (e) => { reported.push(e.message); },
     matchMedia: () => ({ matches: true, addEventListener() {} }), MutationObserver: class { observe() {} },
     DOMParser: class { parseFromString() { return { getElementById: () => ({}), querySelectorAll: (selector) => tagsOf("deep.html", selector) }; } },
-    importModule: async (url) => runModule(`./${url.slice(HOST.length)}`, true),
+    KonjakuTelemetry: { track() {} }, importModule: async (url) => runModule(`./${url.slice(HOST.length)}`, true),
     document: { scripts, baseURI: HOST, documentElement: { dataset: {} }, querySelectorAll: (selector) => tagsOf("saved.html", selector), head: { append: deliver }, body: createStub(), createElement, addEventListener: listen, importNode: createDoc, getElementById: (id) => byId[id] ?? null },
     fetch: async (url) => {
       asked.push(String(url));

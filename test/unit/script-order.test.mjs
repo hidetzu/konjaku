@@ -91,13 +91,39 @@ test("near-late.js の一覧に、あとから読む部品が import する物�
 // 1 つでも届かなければ、画面を動かさず「画面を読み込めませんでした。読み直す」と言う。形はここで、出て押せることは test/render/load-failed.mjs が見る
 const STARTS = { "index.html": "index", "deep.html": "deep", "saved.html": "saved", "take.html": "take" };
 
+// 入口に書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。try と await は書かない。途中の失敗を黙って越えると、動いた印だけが付く
+const WIRING = [/^import (?:\* as \w+ from )?"\.[^"]+\.js";$/, /^const [^;]+;$/, /^\w+\.start\(\{[^;]*\}\);$/, /^export \{ \w+(?:, \w+)* \};(?: *\/\/.*)?$/];
+const notWiring = (lines) => {
+  const starts = lines.filter((line) => WIRING[2].test(line));
+  return [...lines.filter((line) => !WIRING.some((form) => form.test(line)) || /\b(?:try|catch|await|then)\b/.test(line)), ...starts.slice(1)];
+};
+
+test("入口に書いてよい物を、見分ける", () => {
+  assert.deepEqual(notWiring(['import "./a.js";', 'import * as KonjakuA from "../source/a.js";', "const read = KonjakuA.create({ fetch });", "KonjakuTop.start({ read });", "export { read };   // わけ"]), []);
+  for (const line of ["try { KonjakuTop.start({}); } catch {}", "const a = await read();", "const a = read().catch(() => null);", "if (a) b();", "document.title = 1;", "KonjakuTop.start({}).catch(() => {});"])
+    assert.deepEqual(notWiring([line]), [line]);
+  assert.deepEqual(notWiring(["KonjakuTop.start({ a });", "KonjakuTop.start({ b });"]), ["KonjakuTop.start({ b });"], "start を 2 回呼ぶ");
+});
+
+// 渡し忘れは、その部品を呼んだ時まで分からない。余った名は、もう使わない部品を読み続ける
+const namesIn = (list) => list.split(",").map((name) => name.trim()).filter(Boolean).sort();
+const usedIn = (code) => [...new Set([...code.matchAll(/\bparts\.(\w+)/g)].map((m) => m[1]))].sort();
+test("入口が渡す部品の名と、画面が使う名が、過不足なく同じ", () => {
+  const given = (entry, call) => namesIn(read(`pages/${entry}`).match(new RegExp(`\\b${call}\\(\\{([^}]*)\\}\\);`))[1]);
+  assert.deepEqual(given("index-entry.js", "KonjakuTop\\.start"), usedIn(read("pages/top.js")), "地図画面");
+  assert.deepEqual(given("deep-entry.js", "KonjakuDeep\\.createDeepPage"), usedIn(read("pages/deep.js")), "くわしく画面");
+  assert.deepEqual(given("deep-entry.js", "KonjakuDeep\\.start"), namesIn(read("pages/deep.js").match(/^const start = \(\{([^}]*)\}\)/m)[1]), "くわしく画面の始まり");
+  for (const page of ["top", "deep"]) assert.doesNotMatch(read(`pages/${page}.js`), /\bparts\b(?!\.\w|\) =>)/, `${page}.js: parts.名 のほかの使い方は、名を比べられない`);
+});
+
 test("始まりのファイルは 1 つで、部品を全部読んだあとに、動いた印を付ける", () => {
   for (const [page, name] of Object.entries(STARTS)) {
     const scripts = [...read(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+)"/g)].map((m) => m[1]);
     assert.deepEqual(scripts, ["pages/theme.js", ...(EARLY[page] ?? []), `pages/${name}-entry.js`], `${page}: 始まりのほかに、欠けても黙っている script が在る`);
     const lines = read(`pages/${name}-entry.js`).trimEnd().split("\n").filter((l) => l && !l.startsWith("//"));
     assert.match(lines.at(-1), /^document\.documentElement\.dataset\.started = "";/, `${name}-entry.js が、動いた印を付けない（いつも知らせが出る）`);
-    assert.ok(lines.length > 2 && lines.slice(0, -1).every((l) => /^import "\.\/[\w-]+\.js";$/.test(l)), `${name}-entry.js に、import のほかの物が在る: ${lines}`);
+    assert.ok(lines.length > 2, `${name}-entry.js に、読む部品が無い`);
+    assert.deepEqual(notWiring(lines.slice(0, -1)), [], `${name}-entry.js に、書いてよい物のほかが在る`);
   }
   const marking = readdirSync(PUBLIC, { recursive: true }).map(String).filter((f) => f.endsWith(".js") && read(f).includes("dataset.started"));
   assert.deepEqual(marking.sort(), Object.values(STARTS).map((n) => `pages/${n}-entry.js`).sort(), "動いた印を、ほかのファイルも付けている（途中で止まっても、知らせが出ない）");
