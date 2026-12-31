@@ -17,11 +17,11 @@ const toWalk = ({ id, name, stops }) => ({ id, name, landmarks: stops.map((stop)
 const toWalks = ({ walks, note }) => (note && Array.isArray(walks) && walks.length && walks.every(isWalk) ? { walks: walks.map(toWalk), note } : null);
 
 /**
- * 場所は受け取らない。形が 1 か所でも崩れていれば、全部を「読めない」にする。
+ * 形が 1 か所でも崩れていれば、全部を「読めない」にする。
  * @param {{ readOutside: (url: string, options: import("../outside-reader.js").ReadOptions) => Promise<import("../../domain/answer.js").Answer<any>> }} ports
- * @returns {() => Promise<import("../../domain/answer.js").Answer<{ walks: import("../../domain/nearby/nearby.js").Walk[], note: string }>>}  note は出典の字
+ * @returns {import("../../domain/nearby/nearby.js").WalkRepository}
  */
-const createReadWalks = ({ readOutside }) => () => readOutside(walksPath, { source: "walks", parse: toWalks });
+const createWalks = ({ readOutside }) => ({ readAll: () => readOutside(walksPath, { source: "walks", parse: toWalks }) });
 
-export { createReadWalks };
-globalThis.KonjakuWalk = { createReadWalks };   // globalThis から引いている側（検査）のための橋
+export { createWalks };
+globalThis.KonjakuWalk = { createWalks };   // globalThis から引いている側（検査）のための橋

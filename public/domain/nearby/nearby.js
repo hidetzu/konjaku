@@ -46,6 +46,12 @@ const sortByDistance = (items) => [...items].sort((a, b) => a.displacement.dista
  * @property {string} disasterKind
  * @property {string} disasterName  国土地理院の字のまま
  * @property {number | null} builtYear  碑を建てた年。災害の年ではない
+ *
+ * 碑を読む口の約束。場所は受け取らない。渡すと、見ている地方が配信元へ伝わる。
+ * @typedef {object} MonumentRepository
+ * @property {() => Promise<import("../answer.js").Answer<Monument[]>>} readAll  全国の碑
+ *   unreachable: 読めない。1 つでも形が崩れていれば、全部。わけは errorCode
+ *   empty と absent は無い。近くに無いことは、選ぶ側が言う
  */
 
 /** 探す範囲（m）と、出す数。nearby は地図の「近く」、detail はくわしく画面。 */
@@ -71,6 +77,10 @@ const selectNearestMonuments = (monuments, point, { radius, limit }) =>
  * @property {Landmark} nearest
  * @property {import("../point/displacement.js").Displacement} displacement  選んだ場所から、いちばん近い目印まで
  * @property {number | null} currentNumber  選んだ場所が目印そのものなら、その番号
+ *
+ * 散歩道を読む口の約束。場所を受け取らないことも、答えの分け方も、碑と同じ。
+ * @typedef {object} WalkRepository
+ * @property {() => Promise<import("../answer.js").Answer<{ walks: Walk[], note: string }>>} readAll  note は出典の字
  */
 
 /** 道ごとの、目印の全部を囲む範囲（小数 4 桁で外側へ丸めた物）。データを読む前に「近くか」を言うために持つ。データとずれると、検査が落ちる。 */

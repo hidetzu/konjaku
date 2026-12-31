@@ -35,11 +35,10 @@ const unpackBundle = (d) => {
 };
 
 /**
- * 場所は受け取らない。渡さなければ、見ている地方が配信元へ伝わりようがない。
  * @param {{ readOutside: (url: string, options: import("../outside-reader.js").ReadOptions) => Promise<import("../../domain/answer.js").Answer<any>> }} ports
- * @returns {() => Promise<import("../../domain/answer.js").Answer<Monument[]>>}
+ * @returns {import("../../domain/nearby/nearby.js").MonumentRepository}
  */
-const createReadMonuments = ({ readOutside }) => () => readOutside(bundlePath, { source: "monuments", parse: unpackBundle });
+const createMonuments = ({ readOutside }) => ({ readAll: () => readOutside(bundlePath, { source: "monuments", parse: unpackBundle }) });
 
-export { createReadMonuments, unpackBundle };
-globalThis.KonjakuMonument = { createReadMonuments, unpackBundle };   // globalThis から引いている側（検査）のための橋
+export { createMonuments, unpackBundle };
+globalThis.KonjakuMonument = { createMonuments, unpackBundle };   // globalThis から引いている側（検査）のための橋

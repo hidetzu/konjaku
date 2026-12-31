@@ -28,15 +28,11 @@ const isNotFound = ({ status }) => status === 404;
 /**
  * tilesUrl は、地理院タイルの入口。readOutside は外から読む口で、同じ住所は 1 回だけ読む。
  * @param {{ tilesUrl: string, readOutside: (url: string, options: import("../outside-reader.js").ReadOptions) => Promise<import("../../domain/answer.js").Answer<any>> }} ports
+ * @returns {import("../../domain/land/land-repository.js").ElevationRepository}
  */
 const createGsiElevation = ({ tilesUrl, readOutside }) => {
   const answer = (fields) => createAnswer({ source: "elevation", ...fields });
 
-  /**
-   * value は高さ（m）。empty の reason は noValue（測っていない）。
-   * evidence: ok のとき、tile（読んだ住所）、pixel（[タイル x, タイル y, 画素 x, 画素 y]）、raw（書いてあった字）、meshMeters
-   * @returns {Promise<import("../../domain/answer.js").Answer<number>>}
-   */
   const findAt = async (point) => {
     let hasNoValue = false, isBroken = false;
     for (const { layer, zoom, meshMeters } of MAPS) {
