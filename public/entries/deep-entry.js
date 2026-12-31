@@ -12,10 +12,11 @@ import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
 import * as KonjakuMonument from "../infra/nearby/monuments.js";
 import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
 import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
+import * as KonjakuSaved from "../infra/saved/saved-places.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
 
-const { GSI, readImage, readPixels, landforms, readOutside } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
+const { GSI, LATEST: latest, readImage, readPixels, landforms, readOutside, swaleLegend: readLandCoverLegend } = Konjaku, tilesUrl = GSI, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
 const { createTabCache, mergeRequests } = KonjakuTabCache, keep = createTabCache(() => sessionStorage);
 const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
 const photos = KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels });
@@ -23,7 +24,8 @@ const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside
 const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ tilesUrl: GSI, readOutside }).findAt);
 const readLandArea = KonjakuLand.createReadLandArea(landCovers.readWithin);
 const { findSoilAt, findForecastAt } = KonjakuGround.createGround({ readOutside });
-const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, findElevation, findSoilAt, findForecastAt, readPlaceMemory });
+const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage);
+const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, tilesUrl, latest });
 KonjakuDeep.start({ drawDeep, track });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

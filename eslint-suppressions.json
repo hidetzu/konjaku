@@ -19,11 +19,6 @@
       "count": 9
     }
   },
-  "public/pages/deep.js": {
-    "no-warning-comments": {
-      "count": 1
-    }
-  },
   "public/pages/theme.js": {
     "no-unused-vars": {
       "count": 2

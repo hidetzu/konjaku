@@ -5,7 +5,7 @@
 //   検査（CASES）を出さないファイルが、道具の一覧に無い ／ CASES が 0 件 ／ 同じ名の検査が 2 つ在る ／ 道具の一覧に在るファイルが無い
 //   名の無い検査が在る ／ .mjs でないファイルが在る（.js や .MJS に検査を書いても、読まれない）
 //
-// 走者の終わり方（guardRun）も、ここに置く。ブラウザを立てずに確かめられるように、走者から分けてある。
+// 走者の終わり方（guardRun）と、1 件の上限（within・runLimited）も、ここに置く。ブラウザを立てずに確かめられるように、走者から分けてある。
 import { readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -61,7 +61,6 @@ export async function readCases() {
 //   集めるのをやめたあとに投げられた物と、fall に渡された物は、走者そのものが倒れたと見て、そう言って、すぐ 1 で終わる。
 //   終わりの番号は、はじめから 1 にしておく。arrive が呼ばれたとき（最後まで着いたとき）だけ 0 にする。途中で黙って終わっても、0 にならない
 export function guardRun({ host = process, say = console.log } = {}) {
-  const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
   let strays = [], isCollecting = true;
   const fall = (error) => { say(`\x1b[31m✗ 走者が倒れた（残りは流していない。通ったことにしない）: ${firstLine(error)}\x1b[0m`); host.exit(1); };
   host.exitCode = 1;
@@ -72,4 +71,55 @@ export function guardRun({ host = process, say = console.log } = {}) {
     stopCollecting: () => { isCollecting = false; },
     arrive: () => { host.exitCode = 0; },
   };
+}
+
+// ---- 1 件の上限 ----
+// 仕事 work を、上限つきで待つ。返すのは { value }（済んだ）、{ error }（投げた）、{ late: true }（上限を過ぎた）のどれか。
+//   過ぎた仕事は、止められないので、待つのをやめるだけ。あとで投げても、だれも困らないように、ここで受けておく
+export function within(work, limit) {
+  let timer;
+  const settled = Promise.resolve().then(work).then((value) => ({ value }), (error) => ({ error }));
+  const late = new Promise((done) => { timer = setTimeout(() => done({ late: true }), limit); });
+  return Promise.race([settled, late]).finally(() => clearTimeout(timer));
+}
+
+// 1 件を、上限つきで流す。body が検査の中身、shoot が落ちたときに残す絵、close が画面を閉じる所。shoot と close には、body の結果を渡す。
+//   body が上限を過ぎても、投げても、絵を残して閉じる所までは進む。絵も閉じるのも、返らないことが在る（画面が固まったとき）ので、それぞれに上限を置く。
+// 返すのは、body の結果（within と同じ形）に、閉じるのが返らなかったか（isCloseStuck）、閉じる所が投げたか（isCloseFailed）と、投げた物（closeError）を足した物。
+//   受ける側は、judgeRun に渡して、通ったかを決める。自分で value だけを見ない（閉じる所の落ちを捨てることになる）
+export async function runLimited({ body, shoot, close, limit, shootLimit, closeLimit }) {
+  const got = await within(body, limit);
+  if (!("value" in got)) await within(() => shoot(got), shootLimit);   // 絵は、残せなくても、検査の結果を替えない。返りは見ない
+  const closed = await within(() => close(got), closeLimit);
+  return { ...got, isCloseStuck: closed.late === true, isCloseFailed: "error" in closed, closeError: closed.error };
+}
+
+const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
+const seconds = (limit) => limit / 1000;
+
+// runLimited の結果から、1 件が通ったかを決める。中身が通っても、閉じるのが返らないか、閉じる所が投げたら、通ったことにしない。
+//   reasons は落ちたわけ（空なら通った）。isLate は、中身が上限を過ぎたか。needsNewBrowser は、ブラウザを立て直すか（閉じられなかった画面を残したまま、あとの検査を乗せない）。
+//   isRetry は、やり直すか。canRetry（外の相手を待つ検査の 1 回め）でも、上限を過ぎた物と、閉じられなかった物は、やり直さない
+export function judgeRun(got, { limit, closeLimit, canRetry = false }) {
+  const isDone = "value" in got, reasons = [];
+  if (got.late) reasons.push(`${seconds(limit)} 秒たっても終わらない（待ちが返らない。画面を閉じて、次へ進む）`);
+  else if (!isDone) reasons.push(firstLine(got.error));
+  const closing = got.isCloseStuck ? `画面を閉じるのが ${seconds(closeLimit)} 秒たっても返らない` : got.isCloseFailed ? `画面を閉じる所が投げた: ${firstLine(got.closeError)}` : null;
+  if (closing) reasons.push(`${isDone ? "中身は通ったが、" : ""}${closing}（ブラウザを立て直して、次へ進む）`);
+  const needsNewBrowser = closing !== null;
+  return { isPassed: reasons.length === 0, isLate: got.late === true, reasons, needsNewBrowser, isRetry: canRetry && !isDone && !got.late && !needsNewBrowser };
+}
+
+// 画面を開く所（within の結果）から、その 1 件をどうするかを決める。開けなければ、わけを返す。
+//   続けて failuresBefore 回開けなかったあとに、また開けなければ、shouldFall。立て直しても開けないブラウザで、残りを 1 件ずつ待たない
+export function judgeOpen(opened, { limit, failuresBefore = 0 }) {
+  if ("value" in opened) return { reason: null, shouldFall: false };
+  const reason = opened.late ? `ブラウザが、${seconds(limit)} 秒たっても画面を開かない` : `ブラウザが画面を開く所で投げた: ${firstLine(opened.error)}`;
+  return { reason, shouldFall: failuresBefore >= 1 };
+}
+
+// 最後にブラウザを閉じる所（within の結果）が、落ちかを決める。返らなくても、投げても、落ち。わけを返す（閉じられたら null）
+export function judgeEnd(closed, { limit }) {
+  if ("value" in closed) return null;
+  return closed.late ? `ブラウザを閉じるのが ${seconds(limit)} 秒たっても返らない` : `ブラウザを閉じる所が投げた: ${firstLine(closed.error)}`;
 }
