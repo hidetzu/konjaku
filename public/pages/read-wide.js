@@ -8,8 +8,7 @@ import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
 
-(() => {
-  "use strict";
+const start = () => {
   const $ = (id) => document.getElementById(id);
   const isWide = matchMedia("(min-width:700px)");
   const items = $("listItems"), reader = $("reader"), said = $("readerSaid");
@@ -163,4 +162,7 @@ import * as KonjakuAnswer from "../text/answer.js";
     if (p) history.replaceState({ ...history.state, "読む": { lat: p.point.lat, lon: p.point.lon } }, "");
   });
   fit();
-})();
+};
+
+export { start };
+globalThis.KonjakuReadWide = { start };   // globalThis から引いている側（検査）のための橋

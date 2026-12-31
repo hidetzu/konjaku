@@ -67,6 +67,13 @@ const MEIJI_DRAWN_AROUND = {
 const MEIJI_DRAWN_ONLY = {
   "堤防": "描かれているのは、堤防だけです。線なので、割合は出していません。" };
 const areaLineNote = (line) => line.map((name) => MEIJI_DRAWN_AROUND[name] ?? "").join("");
+// 割合を出したときの、下の断り。分母を必ず書く。数えられなかった画素も、省いた区分も隠さない。
+//   広さは、くわしく画面が数える範囲（片側 600m × 400m）。替えるときは、両方を替える。
+const areaCountNote = ({ shares, transparentPixels, omittedCount, minPercent }) =>
+  `約 1.2km × 0.8km で数えた ${shares.denominator.toLocaleString()} 画素の割合です。`
+  + (transparentPixels ? `ほかに、色の付いていない画素が ${transparentPixels.toLocaleString()} ありました。「何も無かった」という意味ではありません。` : "")
+  + (omittedCount ? `${minPercent}% 未満の ${omittedCount} 区分は、省いています。` : "")
+  + areaLineNote(shares.line);
 
 // 詳細版が整備されていない土地では、広い区分で答えている。
 //   「〜していません」で始めると、サイト全体が対応していないと読まれる。このあたりの話だと先に言い、何が在るかで終える。
@@ -345,6 +352,6 @@ const MONUMENT = {
 //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
 const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-export { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD, GROUND, formatProbability };
-globalThis.KonjakuAnswer = { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+export { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaCountNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD, GROUND, formatProbability };
+globalThis.KonjakuAnswer = { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaCountNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
   GROUND, formatProbability };   // まだ globalThis から引いている側（画面の検査）のための橋

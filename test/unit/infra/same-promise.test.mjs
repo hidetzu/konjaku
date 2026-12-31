@@ -192,12 +192,16 @@ test("作り物の土地: 書き間違いは、画面に渡す前に落ちる", 
     [place({ soil: { microLandform: "埋立地" } }), "書けない値"], [place({ soil: { ...soil, AVS30: 180 } }), "書けない値"], [place({ forecast: [{ intensity: "lower5", probability: .5 }] }), "4 段"],
     [() => createPlace("ここ", "139.7967", {}), "緯度,経度"], [() => createPlace("ここ", ",139", {}), "緯度,経度"], [() => createPlace("ここ", AT, { reach: "3000" }), "reach"], [() => createPlace("", AT, {}), "名が無い"],
     [east({ landform: "absent" }), "landform は、1 枚の途中で"], [east({ landform: "absent" }, { landform: "absent" }), "途中で"], [east({ landform: 10701 }, { landform: "absent" }), "途中で"], [east({ landCover: { error: "timeout" } }), "途中で"], [east({ photos: { 1974: "absent", rest: "ok" } }), "途中で"], [east({ from: 3000 }), "from"], [east({ from: undefined }), "from"], [east({ landfrom: 1 }), "知らない欄 landfrom"],
+    [place({ landform: 10301, northSide: { from: 100, landform: "absent" } }), "ここの北: landform は、1 枚の途中で"], [place({ northSide: { from: 3000 } }), "northSide の from"], [place({ northSide: null }), "northSide の形"], [place({ eastSide: { from: 100 }, northSide: { from: 100 } }), "両方は書けない"],
     [() => createLand(), "土地を渡していない"], [() => createLand({}), "places"], [land({ places: [{ name: "手で書いた" }] }), "createPlace で作っていない"], [land({ monument: [] }), "知らない欄 monument"], [land({ monuments: "absent" }), "碑"], [land({ monuments: undefined }), "碑"], [land({ monuments: [{ ...monument, builtYaer: 1 }] }), "碑"],
     [land({ walks: { error: "timout" } }), "timout"], [land({ walks: [walk] }), "散歩道"], [land({ walks: { walks: [{ ...walk, landmarks: walk.landmarks.toReversed() }], note: "出典" } }), "散歩道"], [land({ addresses: { "深川": [{ title: "深川", point }] } }), "住所検索「深川」"], [land({ addresses: { "深川": "absent" } }), "住所検索「深川」"],
   ]) assert.throws(write, (error) => error.message.startsWith("作り物の土地: ") && error.message.includes(why), why);
   // 書ける物は、そのまま通る
   const places = createPlace("ここ", AT, { landform: { unknown: 99999 }, coarseLandform: 41, artificialLandform: { empty: "noClass" }, landCover: { unknown: [255, 0, 0] }, photos: { 1974: { empty: "blank" }, rest: "absent" }, elevation: { empty: "noValue" }, soil, forecast: { error: "refused", status: 403 }, eastSide: { from: 100, landform: 10301, photos: { 1974: "ok", rest: "absent" }, soil: "absent" } });
   assert.equal(places.length, 2);
+  // 北で替わる土地は、すき間なく重ならず、北の側だけが替わる
+  const [own, north] = createPlace("ここ", AT, { landform: 10301, northSide: { from: 100, landform: 10701 } }), edge = own.bounds.northWest.lat, [lat] = AT.split(",").map(Number);
+  assert.deepEqual([own.landform, north.landform, north.bounds.southEast.lat], [10301, 10701, edge]); assert.ok(Math.abs((edge - lat) * 111195 - 100) < 1, "北へ 100m の所でない");
   const written = createLand({ places: [places], monuments: [monument], walks: { walks: [walk], note: "出典" }, addresses: { "深川": [{ title: "深川", type: "address", cityCode: "", point }], "無い": [] } });
   assert.throws(() => { written.places[0].landform = "abesnt"; }, TypeError, "確かめたあとで、書き替えられる");
 });

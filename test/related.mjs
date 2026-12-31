@@ -4,6 +4,8 @@
 //   node test/related.mjs --plan          選んだ物を出すだけ。流さない（--json を付けると、機械が読める形）
 //   node test/related.mjs --files=a,b     ファイルを直に渡す
 //   node test/related.mjs --base=枝       比べる相手を替える
+//   node test/related.mjs --audit=記録    選び漏れを探す。記録は、画面の検査を --reads=記録 で流すと出来る、検査ごとの「本当に読んだ物」。
+//                                         読んだのに選ばれない組が在れば、落ちる。選び方を直したときと、検査の書き方が替わったときに流す
 //
 // 流す順: 計算 → 部品だけのページ → 触った画面（選んだ件の少ない画面から）→ 画面から画面へ移る検査。
 // 選べない物、知らないファイルは、少なく流さず、全部流す。CI は、これを使わず、いつも全件を流す。
@@ -28,9 +30,10 @@ const ANY = "any";   // 移る先を字で読めない
 // ---- 選ぶ（ファイルも画面も読まない） ----
 // changed: 触ったファイル（リポジトリからの道）
 // screens: 画面の道 → その画面が読む public/ のファイル（Set）
-// cases:   { name, file, start, opens, reads, tools }  start は始まりの画面の道（部品だけのページは null）、opens は開きうる画面の道の並びか ANY、
-//          reads は検査が自分で読ませる public/ のファイル、tools は検査のファイルが import する検査の道具
-// units:   { file, reads, isAlways }  reads は読むファイル。isAlways は、フォルダごと読む検査
+// cases:   { name, file, start, opens, reads, tools, readsAny }  start は始まりの画面の道（部品だけのページは null）、opens は開きうる画面の道の並びか ANY、
+//          reads は検査が自分で読ませる public/ のファイル、tools は検査のファイルが import する検査の道具、
+//          readsAny は、読ませるファイルの名を組み立てている検査の、その拡張子の並び（"" は何でも）。public/ のその拡張子のどれを触っても選ぶ
+// units:   { file, reads, prefixes, isAlways }  reads は読むファイル。prefixes は、名を組み立てて読む先の、道の頭。isAlways は、フォルダごと読む検査
 // isOffScreen(file): 画面に届かないファイルなら true
 // runners: 走者と、集める所。触ったら全部
 export function chooseChecks({ changed, screens, cases, units, isOffScreen, runners = [] }) {
@@ -43,7 +46,7 @@ export function chooseChecks({ changed, screens, cases, units, isOffScreen, runn
 
   for (const file of changed) {
     // 計算の検査
-    const readers = units.filter((unit) => unit.file === file || unit.reads.has(file));
+    const readers = units.filter((unit) => unit.file === file || unit.reads.has(file) || (unit.prefixes ?? []).some((head) => file.startsWith(head)));
     for (const unit of readers) unitPicked.add(unit.file);
     const isKnownPlace = /^(public|test|scripts|server|migrations|docs|\.claude|\.github)\/|^[^/]+\.md$/.test(file);
     if (!isKnownPlace || /^test\/unit\/(run|lib)\.mjs$/.test(file)) { isEveryUnit = true; reasons.push(`${file}: 計算の検査を全部`); }
@@ -51,7 +54,8 @@ export function chooseChecks({ changed, screens, cases, units, isOffScreen, runn
     // 画面の検査
     if (file.startsWith("public/")) {
       const inPublic = file.slice("public/".length);
-      const hits = cases.filter((one) => filesOf(one).some((set) => set.has(inPublic)));
+      const isComposed = (one) => (one.readsAny ?? []).some((end) => end === "" || inPublic.endsWith(`.${end}`));
+      const hits = cases.filter((one) => isComposed(one) || filesOf(one).some((set) => set.has(inPublic)));
       if (hits.length) for (const one of hits) picked.add(one.name);
       else everyCase(file, "どの画面から読むか分からない");
     } else if (runners.includes(file)) everyCase(file, "検査の走者");
@@ -76,6 +80,15 @@ export function chooseChecks({ changed, screens, cases, units, isOffScreen, runn
 
   const unitFiles = units.filter((unit) => changed.length && (isEveryUnit || unit.isAlways || unitPicked.has(unit.file))).map((unit) => unit.file);
   return { unitFiles, isEveryUnit, stages, isEveryCase, caseCount: chosen.length, reasons };
+}
+
+// ---- 選び漏れを探す（ファイルも画面も読まない） ----
+// reads: 検査の名 → その検査が本当に読んだ public/ のファイルの並び。chosenFor(file): そのファイルを触ったときに選ぶ検査の名の Set
+// 返すのは、読んだのに選ばれない組 { name, file } の並び
+export function findLeaks({ reads, chosenFor }) {
+  const leaks = [];
+  for (const [name, files] of Object.entries(reads)) for (const file of files) if (!chosenFor(file).has(name)) leaks.push({ name, file });
+  return leaks;
 }
 
 // ---- 読む ----
@@ -173,6 +186,13 @@ const importsOf = (file, text) => [...text.matchAll(/(?:import|export)[^;]{0,400
 const routeMarks = (screens) => [...screens.keys()].map((route) => [route, route === "/"
   ? /["'`]\.?\/(?:[?#][^"'`]*)?["'`]|[}\w]\/\?|index\.html/
   : new RegExp(`\\/${route.slice(1)}(?:\\.html)?(?=$|[?#"'\`\\/\\s)\\\\\\]$])`)]);
+// 行き先を字で書かずに移る呼び出し。在れば、どの画面へも行きうる
+const LEAVES_UNNAMED = /waitForURL|waitForNavigation|goBack|goForward|waitForEvent\(["'`]p(?:age|opup)|history\.(?:back|go)\(/;
+// 押すと別の画面へ移る物。行き先の道が、検査の字に出ない
+const LINKS = [[/#deepLink\b/, "/deep"], [/#recvGo\b/, "/saved"]];
+// 読ませるファイルの名を、字と変数で組み立てている（src="./${名}.js" の形）
+//   組み立てた名の拡張子を取る。拡張子も読めなければ、何でも読むと見なす
+const COMPOSED_SOURCE = /(?:src|href)=\\?["'][^"'`\s>]*\$\{[^}]*\}(?:\.(\w+))?/g;
 const LEAVES = /\.goto\(|waitForURL|waitForNavigation|goBack|goForward|newPage\(|waitForEvent\(["'`]p(?:age|opup)|location\.(?:href|pathname)\s*=[^=]|location\.(?:assign|replace)\(|history\.(?:back|go)\(/;
 
 // 画面の検査を 1 件ずつ、開きうる画面と、読ませるファイルに直す
@@ -222,7 +242,7 @@ export async function readCases(graph, screens) {
         const call = callsOf(text, tokens, statement.name).filter(({ label }) => label && one.name.includes(label)).sort((a, b) => b.label.length - a.label.length)[0];
         if (!call) return text;
         pieces.push(call.text);
-      } else pieces.push(elementAround(text, tokens, statement, at));
+      } else pieces.push(/^for\b/.test(text.slice(statement.from, statement.to)) ? text.slice(statement.from, statement.to) : elementAround(text, tokens, statement, at));   // くり返しは、表ごと読む（行ごとの違いは、表の中に在る）
     }
     return pieces.join("\n");
   };
@@ -234,16 +254,19 @@ export async function readCases(graph, screens) {
     const words = wordsOf(base), used = new Set(), queue = [...sources.keys()].filter((name) => words.has(name));
     while (queue.length) { const name = queue.pop(); if (used.has(name)) continue; used.add(name); queue.push(...calls.get(name)); }
     const text = [base, ...[...used].map((name) => sources.get(name))].join("\n");
-    const named = marks.filter(([, mark]) => mark.test(text)).map(([route]) => route);
+    const named = [...new Set([...marks, ...LINKS.map(([mark, route]) => [route, mark])].filter(([, mark]) => mark.test(text)).map(([route]) => route))];
     const path = (one.path ?? "/").split(/[?#]/)[0].replace(/\.html$/, "").replace(/^\/index$/, "/");
     const isPartPage = !screens.has(path) && /<!doctype html/i.test(factsOf(file).text);
     const start = isPartPage ? null : screens.has(path) ? path : "/404";
     const others = named.filter((route) => route !== start);
-    const opens = !others.length && LEAVES.test(text) && !isPartPage ? ANY : [...(start === null ? [] : [start]), ...others];
+    const opens = !isPartPage && (LEAVES_UNNAMED.test(text) || (!others.length && LEAVES.test(text))) ? ANY : [...(start === null ? [] : [start]), ...others];
     // reads は、自分で読ませるファイル（部品だけのページが、字の中の HTML から読む物）
     const reads = graph.close([...text.matchAll(FILE_IN_TEXT)].flatMap(([name]) => [posix.normalize(name.replace(/^\.?\//, "")), posix.normalize(name.replace(/^(?:\.?\/)?public\//, ""))])
       .filter((name) => graph.known.has(name) && !name.endsWith(".html")));
-    return { name: one.name, file, start, opens, reads, tools };
+    // 名を組み立てて読ませる検査は、その拡張子のどれもが読みうる。そこから先（部品が借りるデータなど）も、読む物に入れる
+    const readsAny = isPartPage ? [...new Set([...text.matchAll(COMPOSED_SOURCE)].map((m) => m[1] ?? ""))] : [];
+    for (const to of graph.close(graph.files.filter((each) => readsAny.some((end) => end === "" || each.endsWith(`.${end}`))))) reads.add(to);
+    return { name: one.name, file, start, opens, reads, tools, readsAny };
   });
 }
 
@@ -264,7 +287,9 @@ export function readUnits(graph) {
     const text = textOf(file), folder = posix.dirname(file);
     for (const [name] of text.matchAll(/[\w@.\/-]+\.(?:js|mjs|css|json|jsonc|html|sql|yml|md)(?![\w-])/g))
       for (const to of [posix.join(folder, name), posix.normalize(name.replace(/^\.?\//, "")), posix.join("public", name)]) if (existsSync(join(ROOT, to))) for (const each of inPublic(to)) reads.add(each);
-    return { file, reads, isAlways: /readdirSync|\brecursive\b|ls-files|listPublic|walkFiles/.test(text) };
+    // `../../migrations/${名}` のように組み立てて読む先は、穴の前までを道の頭として持つ
+    const prefixes = [...text.matchAll(/`(\.{1,2}\/[^`$\s]*)\$\{/g)].map((m) => posix.join(folder, m[1]));
+    return { file, reads, prefixes, isAlways: /readdirSync|\brecursive\b|ls-files|listPublic|walkFiles/.test(text) };
   });
 }
 
@@ -287,9 +312,25 @@ export function readChanged(from, folder = ROOT) {
 // ---- 動かす ----
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
-  const unknown = args.filter((a) => !/^--(plan|json)$|^--(files|base)=./.test(a));
-  if (unknown.length) { console.error(`知らない引数: ${unknown.join(" ")}（使えるのは --plan ／ --json ／ --files=a,b ／ --base=枝）`); process.exit(1); }
+  const unknown = args.filter((a) => !/^--(plan|json)$|^--(files|base|audit)=./.test(a));
+  if (unknown.length) { console.error(`知らない引数: ${unknown.join(" ")}（使えるのは --plan ／ --json ／ --files=a,b ／ --base=枝 ／ --audit=走者が書き出した、読んだ物のファイル）`); process.exit(1); }
   const valueOf = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+  // 走者の --reads= で書き出した「本当に読んだ道」を、選ぶ所の答えと突き合わせる
+  if (valueOf("audit") !== undefined) {
+    const graph = readPublicGraph(), screens = readScreens(graph), cases = await readCases(graph, screens), units = readUnits(graph);
+    const inPublic = (path) => [path.slice(1), `${path.slice(1) || "index"}.html`].find((file) => graph.known.has(file));
+    const recorded = JSON.parse(readFileSync(valueOf("audit"), "utf8"));
+    const reads = Object.fromEntries(Object.entries(recorded).map(([name, paths]) => [name, [...new Set(paths.map(inPublic).filter(Boolean))]]));
+    const answers = new Map();
+    const chosenFor = (file) => {
+      if (!answers.has(file)) answers.set(file, new Set(chooseChecks({ changed: [`public/${file}`], screens, cases, units, isOffScreen, runners: RUNNERS }).stages.flatMap((stage) => stage.names)));
+      return answers.get(file);
+    };
+    const leaks = findLeaks({ reads, chosenFor }), missing = cases.filter((one) => !(one.name in recorded)).length;
+    console.log(`${Object.keys(reads).length} 件の検査が読んだ ${answers.size} ファイルと突き合わせた。読んだのに選ばれない組は ${leaks.length} 個${missing ? `。記録に無い検査が ${missing} 件（その分は見ていない）` : ""}`);
+    for (const { name, file } of leaks.slice(0, 40)) console.log(`  ${file} を触っても選ばれない: ${name}`);
+    process.exit(leaks.length ? 1 : 0);
+  }
   const git = (...list) => execFileSync("git", list, { cwd: ROOT, encoding: "utf8" });
   let changed;
   if (valueOf("files") !== undefined) changed = valueOf("files").split(",").filter(Boolean);

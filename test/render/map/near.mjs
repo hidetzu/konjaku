@@ -785,7 +785,7 @@ addCase("土地の高さの色が出ているあいだだけ、水を、その�
   await page.emulateMedia({ colorScheme: "dark" });
   await waitFor(page, (before) => String(copyOf(document.querySelector("[data-water]")).getImageData(40, 40, 1, 1).data) !== before, "水が暗い色に替わる", light[0].waterSpot[0]);
   matches(await water(), "暗い画面で");
-  // 「成り立ち」は、道を灰色にする代わりに水を出す（next.mjs の「成り立ち」が見る）ので、何も重ねない「地図」で見る
+  // 「成り立ち」は、道を灰色にする代わりに水を出すので、何も重ねない「地図」で見る
   await page.locator('#modes [data-mode="map"]').click();
   await isAbsent("高さの色を消しても");
   return `${light.length} 枚`;

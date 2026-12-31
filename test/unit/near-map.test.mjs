@@ -74,3 +74,42 @@ test("渡した並びを書き替えない", () => {
   placeNumbers(spots, [100, 100], size);
   assert.deepEqual(spots, [[105, 100], [105, 100]]);
 });
+
+// ---- 窓に敷くタイル
+
+const { pixelAt, centerWindow, layTiles } = loadScript("map/map-range.js", { KonjakuGeo }).KonjakuNearMap;
+const X = 58217, Y = 25808;   // タイルの番号
+const lay = (left, top, width, height) => plain(layTiles({ left, top, width, height }, zoom));
+const numbers = (tiles) => tiles.map(({ x, y }) => [x - X, y - Y]);
+
+test("点が乗っている画素を真ん中に置く", () => {
+  assert.deepEqual(plain(pixelAt(at(3, -4), zoom)), { x: hereX + 3, y: hereY - 4 });
+  assert.deepEqual(plain(centerWindow({ x: 1000, y: 900 }, { width: 320, height: 240 })), { left: 840, top: 780, width: 320, height: 240 });
+});
+
+test("窓に掛かるタイルだけを、西の列から、北から順に敷く。境にちょうど触れるだけの枚は入れない", () => {
+  const left = X * 256, top = Y * 256;
+  for (const [offset, size, expected] of [
+    [[0, 0], [256, 256], [[0, 0]]], [[10, 10], [100, 100], [[0, 0]]],
+    [[1, 0], [256, 256], [[0, 0], [1, 0]]], [[0, 1], [256, 256], [[0, 0], [0, 1]]], [[-1, -1], [256, 256], [[-1, -1], [-1, 0], [0, -1], [0, 0]]],
+    [[255, 0], [1, 1], [[0, 0]]], [[256, 0], [1, 1], [[1, 0]]], [[0, 0], [257, 256], [[0, 0], [1, 0]]],
+  ]) assert.deepEqual(numbers(lay(left + offset[0], top + offset[1], ...size)), expected, `${offset} ${size}`);
+});
+
+test("置く位置と大きさは、窓に対する %", () => {
+  assert.deepEqual(lay(X * 256 + 128, Y * 256 + 64, 256, 128), [
+    { x: X, y: Y, left: -50, top: -50, width: 100, height: 200 }, { x: X + 1, y: Y, left: 50, top: -50, width: 100, height: 200 }]);
+});
+
+test("どこに置いても、隙間も重なりも余りも無く窓を覆い、真ん中の画素は、その点のタイルに在る", () => {
+  for (const [width, height] of [[320, 240], [480, 360], [256, 256], [100, 700]]) for (let shift = 0; shift < 256; shift += 5) {
+    const center = { x: X * 256 + shift, y: Y * 256 + (shift * 7) % 256 }, window = centerWindow(center, { width, height }), tiles = plain(layTiles(window, zoom)), label = `${width}×${height} ${shift}`;
+    const inWindow = (low, size) => Math.max(0, Math.min(100, low + size) - Math.max(0, low)), shown = tiles.map((tile) => inWindow(tile.left, tile.width) * inWindow(tile.top, tile.height));
+    assert.ok(Math.abs(shown.reduce((sum, one) => sum + one, 0) - 10000) < 1e-6, `窓を覆っていない: ${label}`);
+    assert.ok(shown.every((one) => one > 1e-6), `窓の外のタイルが在る: ${label}`);
+    assert.equal(new Set(numbers(tiles).map(String)).size, tiles.length, label);
+    const middleX = 50 + 50 / width, middleY = 50 + 50 / height;   // 画素の真ん中
+    const under = tiles.filter((tile) => tile.left < middleX && middleX < tile.left + tile.width && tile.top < middleY && middleY < tile.top + tile.height);
+    assert.deepEqual(numbers(under), [[0, 0]], label);
+  }
+});

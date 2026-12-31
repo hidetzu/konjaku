@@ -9,11 +9,10 @@
 // 絵の説明（alt）と出典の字は、直さない。流した終わりに、画面が名乗った資料と並べて出すので、人が読んで直す。
 // 版が同じあいだに画面だけ変わったことは、検査では分からない。
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { serveSite } from "./local-site.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const file = (p) => join(ROOT, p);
@@ -107,23 +106,6 @@ function check() {
 }
 
 // ---- 撮る ----
-
-// 空いている口。決め打ちにすると、別の作業場所の画面が動いていたとき、それを撮ってしまう
-const freePort = () => new Promise((done, fail) => {
-  const s = createServer().once("error", fail);
-  s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => done(port)); });
-});
-
-async function serve() {
-  const port = await freePort();
-  const child = spawn(process.execPath, [file("scripts/serve.mjs")],
-    { env: { ...process.env, PORT: String(port), SERVE_ROOT: "public" }, stdio: ["ignore", "pipe", "inherit"] });
-  await new Promise((done, fail) => {
-    child.stdout.once("data", done);
-    child.once("exit", (code) => fail(new Error(`手元の画面を配れない（${code}）`)));
-  });
-  return { origin: `http://localhost:${port}`, stop: () => child.kill() };
-}
 
 // 配信元の住所から、何の資料かの名だけを取る（…/xyz/<名>/…）
 const layerOf = (url) => /\/xyz\/([^/]+)\//.exec(url)?.[1] ?? new URL(url).hostname;
@@ -238,7 +220,7 @@ async function generate(version) {
     throw new Error("版を渡してください（例: npm run about-hero -- v0.4.0）");
   if (!readVersion(readFileSync(file(ABOUT), "utf8"))) throw new Error(`${ABOUT} に、版の字（.about__ver）がありません`);
   const { chromium } = await import("playwright");
-  const site = await serve();
+  const site = await serveSite(ROOT);
   let browser = null;
   const taken = [];
   try {

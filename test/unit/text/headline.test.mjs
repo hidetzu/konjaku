@@ -269,6 +269,12 @@ test("板の字: 見出しは、出す物ごと。「でした」は、折り返
   assert.deepEqual([NO_CLASS, UNREAD].map((answer) => placeText({ lead: { kind: "landform", answer } }).isHeadUnread), [false, true]);
 });
 
+test("板の字: 「成り立ち」と「明治期」の見出しは、どの資料の答えかを名乗る。答えられないときは、名を付けない", () => {
+  const labelOf = (kind, answer) => leadText({ kind, answer, nearestWater: null })[0];
+  assert.deepEqual([labelOf("landform", landformOf("湖")), labelOf("landCover", landCoverOf("田"))], ["いまの地形", "明治期の地図"]);
+  for (const answer of [NO_CLASS, ABSENT, UNREAD]) assert.deepEqual([labelOf("landform", answer), labelOf("landCover", answer)], ["", ""]);
+});
+
 test("板の字: 近くの水面は、色が無いときの明治期の見出しに添える", () => {
   const [, title, text, note] = leadText({ kind: "landCover", answer: NO_CLASS, nearestWater: { direction: "E", distance: 300 } });
   assert.match([...title, text, note].join(), /東.*300m/);
