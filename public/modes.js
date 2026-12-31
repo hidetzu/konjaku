@@ -22,7 +22,7 @@
   // どの資料も undefined は「まだ返っていない」、null は「失敗した」。
   //   知らない形が来たら「読めない」にする。「無い」と言うのは、無いと確かめたときだけ。
 
-  // いまの地形。v は land.js の terrain。
+  // いまの地形。v は land.js の landform。
   //   地図が在れば、この点に区分が無くても「在る」（海の上など。まわりの岸には塗れる面が在る）。
   const classifyFormation = (v) => {
     if (v === undefined) return { state: PENDING };
@@ -56,10 +56,10 @@
     return { state, eras, unread };
   };
 
-  // 渡すのは { terrain, meiji, photos }。まだ返っていないものは、渡さなくてよい。
-  const classify = ({ terrain, meiji, photos } = {}) => ({
+  // 渡すのは { landform, meiji, photos }。まだ返っていないものは、渡さなくてよい。
+  const classify = ({ landform, meiji, photos } = {}) => ({
     map: { state: OK },                 // 地図は、いつも在る
-    land: classifyFormation(terrain),
+    land: classifyFormation(landform),
     meiji: classifyMeiji(meiji),
     photo: classifyPhoto(photos),
   });

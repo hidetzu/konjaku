@@ -11,9 +11,9 @@ const meiji = [null, { kind: "area", value: "田" }, { kind: "structure", value:
 
 test("答えの 結び は、いつも見出しの終わりと同じ字で、「でした」で終わる見出しには必ず付く", () => {
   const answer = [
-    ...meiji.flatMap((meiji) => [null, "旧水部", "低地"].flatMap((terrain) => [true, false].map((shouldIncludeClassName) => A.lines({ terrain, meiji }, { shouldIncludeClassName })))),
+    ...meiji.flatMap((meiji) => [null, "旧水部", "低地"].flatMap((landform) => [true, false].map((shouldIncludeClassName) => A.lines({ landform, meiji }, { shouldIncludeClassName })))),
     ...meiji.map((m) => A.meijiLines(m)),
-    ...["absent", "unread"].flatMap((gap) => [A.terrainGap(gap), ...meiji.map((m) => A.linesWithoutTerrain(gap, m))]),
+    ...["absent", "unread"].flatMap((gap) => [A.landformGap(gap), ...meiji.map((m) => A.linesWithoutLandform(gap, m))]),
     ...[0, 3].flatMap((remaining) => [null, 0, 2].map((failedCount) => KonjakuWords.photo({ remaining, failedCount }))).map((x) => ({ head: x.heading, ending: x.ending })),
   ];
   assert.ok(answer.filter((x) => x.ending).length > 10, "結び の付いた答えが無い（この検査は何も見ていない）");
@@ -36,8 +36,8 @@ const NO_LANDFORM = "この場所の地形は、まだ分類できていませ�
 const rice = { kind: "area", value: "田" }, unread = { kind: "none", reason: "unreachable" };
 // 明治期を言えないが、読めなかったのではないもの
 const known = meiji.filter((m) => m && m.kind !== "area" && m.reason !== "unreachable");
-const headAndNote = (terrain, meiji) => {
-  const r = terrain === "read" ? A.lines({ terrain: "低地", meiji }) : A.linesWithoutTerrain(terrain, meiji);
+const headAndNote = (landform, meiji) => {
+  const r = landform === "read" ? A.lines({ landform: "低地", meiji }) : A.linesWithoutLandform(landform, meiji);
   return [r.head, r.note];
 };
 test("地形（読めた・無い・読めない）と明治期（読めた・無い・読めない）の 9 とおりで、見出しと断りが合う", () => {
@@ -58,6 +58,6 @@ test("地形（読めた・無い・読めない）と明治期（読めた・�
 });
 
 test("いまの地形を言えないときの 読めない は、色の説明の断りと同じ字を見出しに出しているときだけ付く", () => {
-  for (const gap of ["absent", "unread"]) for (const r of [A.terrainGap(gap), ...meiji.map((m) => A.linesWithoutTerrain(gap, m))])
+  for (const gap of ["absent", "unread"]) for (const r of [A.landformGap(gap), ...meiji.map((m) => A.linesWithoutLandform(gap, m))])
     assert.equal(!!r.failed, r.head === A.landformUnread(false), r.head);
 });

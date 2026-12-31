@@ -24,7 +24,7 @@
   //   （利用者役 5 名中 3 名。2026-08-31。実在の利用者ではない）。
   //   ラベルに出すと、見出しから出典名が抜けて短くなる。
   //   実測（375×667）: 豊洲の見出しが 2 行 → 1 行、カード 315 → 303px。
-  const SOURCE = { meiji: "明治期の地図", terrain: "いまの地形" };
+  const SOURCE = { meiji: "明治期の地図", landform: "いまの地形" };
 
   // 文の終わりの、途中で折り返さない所。答えの 結び に入れて返し、画面は字を見て探さない。
   const ending = "でした";
@@ -130,9 +130,9 @@
 
   // 地形分類そのものが「昔の姿」を名指す区分か。明治期が無くても、見出しに使える。どの区分かは domain/land/display-keys.js。
   //   違いが出るのは、区分名を添えるとき（地図画面）だけ。添えない画面は表を読まないが、答えは同じ。
-  const namesPast = (terrain) => {
+  const namesPast = (landform) => {
     const names = g.KonjakuLandformKeys, table = g.KonjakuDisplayKeys;
-    return !!names && !!table && !!table.findLandDisplay(table.findDisplayKey(names.findLandformKey(terrain)))?.namesPast;
+    return !!names && !!table && !!table.findLandDisplay(table.findDisplayKey(names.findLandformKey(landform)))?.namesPast;
   };
 
   // 順番は「問いへの近さ」。
@@ -161,20 +161,20 @@
   //   深掘り画面は「国土地理院の区分：旧水部」を別に持っているので、
   //   ここでも添えると、あちらで同じ区分名が 2 か所になる（この Issue と同じ問題を移すだけ）。
   //   実測（2026-09-02・豊洲・375×667）: 添えた版の /deep は 旧水部 が 2 枠に出た。
-  const lines = ({ terrain, meiji, isCoarseClass = false }, { shouldIncludeClassName = false } = {}) => {
-    const gloss = g.KonjakuWords.groundGloss(terrain);
+  const lines = ({ landform, meiji, isCoarseClass = false }, { shouldIncludeClassName = false } = {}) => {
+    const gloss = g.KonjakuWords.groundGloss(landform);
     // 見出しを「…」で切ってよいのは、切ると言ったときだけ。読めない・分からないを言う字は、何も言わないので切られない。
-    const canTruncate = g.KonjakuWords.glossCuttable(terrain);
+    const canTruncate = g.KonjakuWords.glossCuttable(landform);
     const formation = !gloss ? ""
-      : shouldIncludeClassName ? `${SOURCE.terrain}は ${terrain}（${gloss}）`
-      : `${SOURCE.terrain}は、${gloss}`;
+      : shouldIncludeClassName ? `${SOURCE.landform}は ${landform}（${gloss}）`
+      : `${SOURCE.landform}は、${gloss}`;
     // ⚠ **代表回答に使えるのは「面の分類」だけ**（2026-10-03。`docs/adr/0109`）。
     //   ⚠ **線型（堤防）は、⚠ 土地が何だったかの答えではない**（⚠ 公式の凡例で「線型データ」）。
     //   ⚠ **読み取れなかったとき（unmatched）も、⚠ ここには来ない。**
     //   ⚠ **`kind` は land.js が決める。**⚠ **ここで生の返りを解釈しない。**
     if (meiji && meiji.kind === "area" && meiji.value)
       return { label: SOURCE.meiji, head: `ここは ${meiji.value} ${ending}`, ending, canTruncate: true, sub: formation, note: joinNotes("", isCoarseClass),
-               shownNames: shouldIncludeClassName && formation ? [meiji.value, terrain] : [meiji.value] };
+               shownNames: shouldIncludeClassName && formation ? [meiji.value, landform] : [meiji.value] };
     // 地形分類そのものが昔を名指す。出典は 2 行目と同じなので、ラベルはそちらに任せない。
     //   見出しが地形分類の字そのものなので、ラベルもそう名乗る。
     //   ⚠ ここは見出しが説明そのもので、区分名を字として出していない。
@@ -188,8 +188,8 @@
     //   黙ると、明治期の地図を読めているのに、何も分からなかったように見える。
     const meijiNote = meiji && meiji.kind === "structure"
       ? meijiDrawn(meiji.value, SOURCE.meiji) : meijiNone(meiji && meiji.reason, SOURCE.meiji);
-    if (namesPast(terrain))
-      return { label: SOURCE.terrain, head: `ここは、${gloss}`, canTruncate: canTruncate, sub: "",
+    if (namesPast(landform))
+      return { label: SOURCE.landform, head: `ここは、${gloss}`, canTruncate: canTruncate, sub: "",
                note: joinNotes(meijiNote, isCoarseClass), shownNames: [] };
 
     // 3 どちらも無い。
@@ -201,10 +201,10 @@
     //     順を入れ替えた案を、3 名とも 1 位に選んだ。
     //   ⚠ 無いことは消さない（CLAUDE.md §1）。主語を付けて、答えの下へ移すだけ。
     if (gloss)
-      return { label: SOURCE.terrain,
-               head: shouldIncludeClassName ? `ここは ${terrain}（${gloss}）` : `ここは、${gloss}`, canTruncate: canTruncate,
+      return { label: SOURCE.landform,
+               head: shouldIncludeClassName ? `ここは ${landform}（${gloss}）` : `ここは、${gloss}`, canTruncate: canTruncate,
                sub: "", note: joinNotes(meijiNote, isCoarseClass),
-               shownNames: shouldIncludeClassName ? [terrain] : [] };
+               shownNames: shouldIncludeClassName ? [landform] : [] };
     // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
     return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", ending: absentEnding(meiji && meiji.reason), sub: "", note: joinNotes("", isCoarseClass),
              shownNames: [] };
@@ -212,31 +212,31 @@
 
   // いまの地形を言えないわけ。gap は "absent"（区分が無い）か "unread"（読めなかった）。
   //   読めなかったときの字は、色の説明の断り（landformUnread）と同じ。読めない を true にして、重ねない。
-  const terrainGap = (gap) => gap === "unread"
+  const landformGap = (gap) => gap === "unread"
     ? { label: "", head: landformUnread(false), ending, failed: true, sub: "", note: "" }
     : { label: "", head: MAP.noLandClass, sub: "", note: "" };
   // そのときの見出し。明治期の地図の区分が在ればそれを出し、地形のことは下で言う。無ければ、読めなかった資料の名か、区分が無いこと。
   //   「この場所を調べられない」とは言わない。写真や碑は、読めて出ていることがある。
-  const linesWithoutTerrain = (gap, meiji) => {
-    const terrain = terrainGap(gap);
-    if (meiji?.kind === "area" && meiji.value) return { ...lines({ terrain: null, meiji }), note: terrain.head };
-    if (meiji && meiji.reason !== "unreachable") return terrain;
-    return gap === "unread" ? { ...terrain, head: MAP.failed, failed: false }
-      : { ...terrain, note: meijiNone("unreachable", SOURCE.meiji) };
+  const linesWithoutLandform = (gap, meiji) => {
+    const landform = landformGap(gap);
+    if (meiji?.kind === "area" && meiji.value) return { ...lines({ landform: null, meiji }), note: landform.head };
+    if (meiji && meiji.reason !== "unreachable") return landform;
+    return gap === "unread" ? { ...landform, head: MAP.failed, failed: false }
+      : { ...landform, note: meijiNone("unreachable", SOURCE.meiji) };
   };
 
   // 国土地理院の区分名の名乗り。説明を大きく出したときに、下に小さく添える。
-  const landTerm = (terrain) => `国土地理院の区分：${terrain}`;
+  const landTerm = (landform) => `国土地理院の区分：${landform}`;
 
   // 狭い幅の「成り立ち」の答え。いまの地形だけを言う（明治期の話は混ぜない）。
-  const landLines = ({ terrain, isCoarseClass = false }) => {
-    const gloss = g.KonjakuWords.groundGloss(terrain);
-    return { label: SOURCE.terrain, head: gloss ? `ここは、${gloss}` : `ここは ${terrain}`,
-             canTruncate: g.KonjakuWords.glossCuttable(terrain),
-             sub: gloss ? landTerm(terrain) : "", note: joinNotes("", isCoarseClass) };
+  const landLines = ({ landform, isCoarseClass = false }) => {
+    const gloss = g.KonjakuWords.groundGloss(landform);
+    return { label: SOURCE.landform, head: gloss ? `ここは、${gloss}` : `ここは ${landform}`,
+             canTruncate: g.KonjakuWords.glossCuttable(landform),
+             sub: gloss ? landTerm(landform) : "", note: joinNotes("", isCoarseClass) };
   };
 
-  // 区分の成り立ちと、起こりうること。t は land.js の terrain。
+  // 区分の成り立ちと、起こりうること。t は land.js の landform。
   //   文は国土地理院の記述そのもの。要約しない・言い換えない。
   //   人工地形（盛土地･埋立地など）は別の資料なので、在るときだけ足す。読めなかったときは、そう言う
   //   （自然の地形だけを出すと、手が入っていない土地に見える）。
@@ -297,7 +297,7 @@
   // 「なぜそう言える？」の表で、区分名のうしろに添える字（2026-12-30。Owner 判断）。
   //   表は、どの資料が何と言ったかの一覧なので、答えと同じ区分名でも出す。ほかの所では繰り返さない。
   const WHY = {
-    terrain:     "（国土地理院）",
+    landform:     "（国土地理院）",
     entrySource: "（この答えの出どころ）",
   };
 
@@ -529,6 +529,6 @@
   //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-  g.KonjakuAnswer = { landformUnread, terrainGap, linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaNote, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, lines, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+  g.KonjakuAnswer = { landformUnread, landformGap, linesWithoutLandform, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaNote, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, lines, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
                       GROUND, formatProbability };
 })(typeof window === "undefined" ? globalThis : window);

@@ -78,6 +78,7 @@
 
   // 取得の層のどれを呼ぶか。⚠ **ここに取り方を書かない**（verify.js が持つ）
   const SOURCE = {
+    // 鍵は terrain のまま。開いているタブの控えに残っている
     terrain:    (point) => g.Konjaku.landform(point),
     meijiPoint: (point) => g.Konjaku.meiji(point),
     elevation:  (point) => g.Konjaku.elevation(point),
@@ -106,7 +107,7 @@
     return p;
   }
 
-  const terrain    = (point) => get("terrain", point);
+  const landform    = (point) => get("terrain", point);
   const meijiPoint = (point) => get("meijiPoint", point);
 
   // ⚠ **明治期の読み取りを、⚠ 今昔の語彙へ直す**（2026-10-03。`docs/adr/0109`）。
@@ -191,6 +192,6 @@
   // 読めなかった年代。「無い」（absent）は入れない。
   const unreadableEras = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state !== "ok" && e.state !== "absent");
 
-  g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, terrain, meijiPoint, meijiAnswer,
+  g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, landform, meijiPoint, meijiAnswer,
                     toMeijiAnswer, elevation, photos, meijiArea, areaShares, remainingEras, unreadableEras };
 })(typeof window === "undefined" ? globalThis : window);

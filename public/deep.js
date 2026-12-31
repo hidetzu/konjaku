@@ -87,15 +87,15 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     //   land.js が覚えているので、取りに行く回数は増えない。
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
     const meijiPromise = KonjakuLand.meijiAnswer(point);
-    const t = await KonjakuLand.terrain(point).catch(() => null);
+    const t = await KonjakuLand.landform(point).catch(() => null);
     // いまの地形を言えなくても、ほかの資料は読む。1 つ読めないだけで、画面を止めない
-    const terrain = t?.ok ? t.value : null;
+    const landform = t?.ok ? t.value : null;
     // 言葉は answer.js / words.js から借りる。ここで書かない（domain.md）
     // ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと top.js の 2 か所にあった）
     const meiji = await meijiPromise;
     const { label, head, sub, note, ending = "" } =
-      terrain ? KonjakuAnswer.lines({ terrain, meiji, isCoarseClass: !t.fine })
-        : KonjakuAnswer.linesWithoutTerrain(t?.state === Konjaku.STATE.ABSENT ? "absent" : "unread", meiji);
+      landform ? KonjakuAnswer.lines({ landform, meiji, isCoarseClass: !t.fine })
+        : KonjakuAnswer.linesWithoutLandform(t?.state === Konjaku.STATE.ABSENT ? "absent" : "unread", meiji);
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
     glossEl.replaceChildren(head.slice(0, head.length - ending.length));
     if (ending) {   // 「でした」の途中で折らない（地図の答えと同じ）
@@ -106,7 +106,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     glossSubEl.textContent = sub; glossSubEl.hidden = !sub;
     // 答えの限界。字は answer.js が持つ（ここでは書かない）。
     glossNoteEl.textContent = note; glossNoteEl.hidden = !note;
-    termEl.textContent = terrain ? KonjakuAnswer.landTerm(terrain) : ""; termEl.hidden = !terrain;
+    termEl.textContent = landform ? KonjakuAnswer.landTerm(landform) : ""; termEl.hidden = !landform;
     drawTime(point);
     drawWhy(point, t, meiji);
     drawGround(point);

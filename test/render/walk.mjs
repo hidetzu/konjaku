@@ -221,7 +221,7 @@ const cache = JSON.parse(readFileSync(new URL("../fixtures/walk/_meta.json", imp
 add("位置を直した 2 か所は、水部ではなく、決めたときの答えのまま", async (page) => {
   const r = await page.evaluate(async () => {
     const inspect = async (lat, lon) => {
-      const t = await KonjakuLand.terrain({ lon, lat }), m = await KonjakuLand.meijiAnswer({ lon, lat });
+      const t = await KonjakuLand.landform({ lon, lat }), m = await KonjakuLand.meijiAnswer({ lon, lat });
       return [t.value, t.artificial ?? "", m.value ?? m.reason].join(" / ");
     };
     const direct = T.data.walks.flatMap((w) => w.stops).filter((s) => s.fix), out = {};

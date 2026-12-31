@@ -571,15 +571,15 @@ addCase("ほかの見かたから替えると、前の色も、写真も、年�
 for (const [caseName, respondWith, expected] of [["地形の区分が無い", (r) => r.fulfill({ status: 404, body: "" }), noMonument], ["地形を読めない", (r) => r.abort(), "土地の境目を、うまく読み込めませんでした"]])
   addCase(`${caseName}場所では、境目のために、国土地理院へ余分に頼まない`, "豊洲", async (page, reqs) => {
     await waitAnswerShown(page); await passTime(page, 2600);
-    const terrain = () => reqs.filter((u) => u.endsWith(".geojson"));
+    const landform = () => reqs.filter((u) => u.endsWith(".geojson"));
     // 地形の区分は、詳しい版と広い版の 2 枚で分かる（読めなければ 1 枚で止まる）。境目の 9 枚は頼まない
-    const initially = terrain().length;
-    must(initially >= 1 && initially <= 2, `地形に ${initially} 回頼んだ: ${terrain()}`);
+    const initially = landform().length;
+    must(initially >= 1 && initially <= 2, `地形に ${initially} 回頼んだ: ${landform()}`);
     // 豊洲は近くに碑も目印も無い。どちらも席は残る。地図が無ければ碑のことだけを、読めなければ、読めなかったと言う
     must((await slot(page)).includes("near"), `「近く」の席が違う: ${await slot(page)}`);
     await toNearby(page); must((await inspect(page)).lead === expected, `言うことが違う: ${JSON.stringify(await inspect(page))}`);
     for (const name of ["金沢", "豊洲"]) { await move(page, name); await passTime(page, 400); }
-    const after = terrain().length - initially;
+    const after = landform().length - initially;
     must(after <= 4, `2 か所へ動かして、地形に ${after} 回頼んだ`);
     return `1 か所めに ${initially} 回、あと 2 か所で ${after} 回`;
   }, { setup: async (page) => { await watchTime(page); await page.route("**/*.geojson", respondWith); } });

@@ -1083,14 +1083,14 @@ CASES.push({
     // ⚠ **3**: why の行は、⚠ どれも出典名を持つ（⚠ 消すと、何を根拠にしたか追えない）
     for (const heading of r.rowHeadings)
       must(heading.length > 0, `出典名の無い行がある: ${JSON.stringify(r.rowHeadings)}`);
-    must(r.rowHeadings.includes(r.SOURCE.terrain) && r.rowHeadings.includes(r.SOURCE.meiji),
+    must(r.rowHeadings.includes(r.SOURCE.landform) && r.rowHeadings.includes(r.SOURCE.meiji),
       `出典名が足りない: ${r.rowHeadings.join(" / ")}`);
     // ⚠ **4**: 表には、資料ごとに区分名が出る。答えに使った行は、そう名乗る
     must(r.headingCredit === r.SOURCE.meiji,
       `豊洲の答えは明治期から出るはず: ${r.headingCredit}`);
     must(r.meijiRow.endsWith(r.READ.entrySource) && r.ans.includes(meijiName),
       `答えに使った行が、答えの出どころだと言っていない: ${r.meijiRow}`);
-    must(r.currentLandRow === r.className + r.READ.terrain, `いまの地形の行に、区分名が無い: ${r.currentLandRow}`);
+    must(r.currentLandRow === r.className + r.READ.landform, `いまの地形の行に、区分名が無い: ${r.currentLandRow}`);
     // ⚠ **5**: 凡例の「（ここ）」は残す（⚠ 地図を読むために要る。Owner 決定 2）
     must(/（ここ）/.test(r.legend), `凡例から「（ここ）」が消えた: ${r.legend}`);
     return `区分名「${r.className}」は ${frame[0]} だけ・why は「${r.currentLandRow}」「${r.meijiRow}」`;
@@ -4275,9 +4275,9 @@ for (const [name, perform, needed] of [
     must(page.photo.size === 7, `写真を ${page.photo.size} 年代しか調べていない`);
     const r = await page.evaluate(async () => {
       const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
-      const [terrain, meiji, photos] = await Promise.all([KonjakuLand.terrain({ lon, lat }), KonjakuLand.meijiAnswer({ lon, lat }), KonjakuLand.photos({ lon, lat })]);
-      const m = KonjakuModes.classify({ terrain, meiji, photos });
-      return { state: terrain.state, hasMap: terrain.hasMap, formation: m.land.state, meiji: m.meiji.state, photo: m.photo.state,
+      const [landform, meiji, photos] = await Promise.all([KonjakuLand.landform({ lon, lat }), KonjakuLand.meijiAnswer({ lon, lat }), KonjakuLand.photos({ lon, lat })]);
+      const m = KonjakuModes.classify({ landform, meiji, photos });
+      return { state: landform.state, hasMap: landform.hasMap, formation: m.land.state, meiji: m.meiji.state, photo: m.photo.state,
         text: document.getElementById("gloss").textContent, noteText: document.getElementById("glossNote").textContent, note: document.getElementById("kickNote").textContent, era: document.getElementById("eras").checkVisibility() };
     });
     for (const k of Object.keys(needed)) must(r[k] === needed[k], `${k} が ${r[k]}（${needed[k]} のはず）`);
@@ -5090,7 +5090,7 @@ for (const [screen, path] of [["トップ", `/?${ll}`], ["深掘り", `/deep.htm
         // ⚠ **明治期が答えを返した土地。**
         must(r.creditLabel === r.SOURCE.meiji,
           `明治期の答えなのに、ラベルが違う: ${r.creditLabel}`);
-        must(r.secondLine.startsWith(r.SOURCE.terrain),
+        must(r.secondLine.startsWith(r.SOURCE.landform),
           `成り立ちが 2 行目に降りていない: ${JSON.stringify(r.secondLine)}`);
       } else if (Object.values(r.NONE).includes(r.heading)) {
         // ⚠ **明治期も地形分類も無い土地。**⚠ **言えるのは、⚠ なぜ無いかだけ。**
@@ -5098,7 +5098,7 @@ for (const [screen, path] of [["トップ", `/?${ll}`], ["深掘り", `/deep.htm
           `無い理由を言うのに、ラベルが違う: ${r.creditLabel}`);
       } else {
         // ⚠ **明治期は無いが、⚠ 地形分類が読めている土地。**
-        must(r.creditLabel === r.SOURCE.terrain,
+        must(r.creditLabel === r.SOURCE.landform,
           `地形分類が見出しなのに、⚠ ラベルが違う: ${r.creditLabel}`);
         // ⚠ **無いことを消していないこと**（掟 §1）。⚠ **断りが引き受ける。**
         must(r.note, "明治期が無いことを、⚠ どこにも書いていない（⚠ 限界が消えた）");
@@ -6954,7 +6954,7 @@ CASES.push({
       release();
       await waitFor(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
       await waitAnswer(page); await page.waitForTimeout(500);
-      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.terrain({ lon, lat })).value, [first[0].lon, first[0].lat]);
+      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.landform({ lon, lat })).value, [first[0].lon, first[0].lat]);
       must(JSON.stringify(list[1]) === JSON.stringify(other), `別の場所の控えに書いた: ${JSON.stringify(list[1])}`);
       must(list.length === 2 && isAt(list[0], TOYOSU) && list[0].value === real && list[0].gloss && list[0].meiji && list[0].at === first[0].at, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
       return `${list[0].value}・${list[0].meiji}`;
@@ -6964,8 +6964,8 @@ CASES.push({
     async check(page) {
       await page.goto(`${NEXT_BASE}/`, { waitUntil: "domcontentloaded" }); await waitAnswer(page);
       // このあと調べる場所の区分は、前の場所と違うものにする
-      const before = await page.evaluate(() => { const real = KonjakuLand.terrain;
-        KonjakuLand.terrain = async (...a) => ({ ...(await real(...a)), ok: true, state: "ok", value: "砂州・砂丘" }); return document.getElementById("gloss").textContent; });
+      const before = await page.evaluate(() => { const real = KonjakuLand.landform;
+        KonjakuLand.landform = async (...a) => ({ ...(await real(...a)), ok: true, state: "ok", value: "砂州・砂丘" }); return document.getElementById("gloss").textContent; });
       await page.mouse.click(80, 250); await page.evaluate(() => document.getElementById("save").click()); await waitForWrite(page);
       must((await listSaved(page)).length === 1, "押した直後に、保存できない");
       await waitFor(page, () => KonjakuSaved.load(localStorage).list[0].value, "あとから届いた区分");
@@ -6994,7 +6994,7 @@ CASES.push({
       release();
       await waitFor(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
       await waitSettled(page); await page.waitForTimeout(500);
-      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.terrain({ lon, lat })).value, [first.lon, first.lat]);
+      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.landform({ lon, lat })).value, [first.lon, first.lat]);
       must(list.length === 1 && isSamePlace(list[0], here) && list[0].value === real, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
       const after = await see();
       must(after.star === "true" && !await page.evaluate(() => stars.includes("false")) && await page.locator("#did").innerText() === said, "答えが届いたら、★ か 1 行が消えた");

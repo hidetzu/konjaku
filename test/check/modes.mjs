@@ -27,7 +27,7 @@ const arrange = (r) => `${r.map.state}/${r.land.state}/${r.meiji.state}/${r.phot
 const yearOf = (state, blank = false, id = "e") => ({ id, state, blank });
 const seven = (...s) => ({ state: "x", eras: Array.from({ length: 7 }, (_, i) => yearOf(s[i] ?? s.at(-1), false, `e${i}`)) });
 
-const terrainAnswer = {
+const landformAnswer = {
   "在る": [{ ok: true, state: "ok", value: "旧水部", fine: true }, "ok", null],
   "在る（人工地形だけ読めない）": [{ ok: true, state: "ok", value: "旧水部", artificialUnread: true }, "ok", null],
   "無い": [{ ok: false, state: "absent", value: null, hasMap: false }, "absent"],
@@ -69,11 +69,11 @@ const photo = {
 {
   const differences = [];
   let count = 0;
-  for (const [a, [terrain, ground, groundTranslation]] of Object.entries(terrainAnswer))
+  for (const [a, [landform, ground, groundTranslation]] of Object.entries(landformAnswer))
     for (const [b, [meiji, light, reasonText]] of Object.entries(meijiValue))
       for (const [c, [photos, photoItem, tileCount, unknown]] of Object.entries(photo)) {
         count++;
-        const r = M.classify({ terrain, meiji, photos });
+        const r = M.classify({ landform, meiji, photos });
         const name = `地形=${a}・明治期=${b}・写真=${c}`;
         if (arrange(r) !== `ok/${ground}/${light}/${photoItem}`) differences.push(`${name}: ${arrange(r)}`);
         else if (r.land.reason !== groundTranslation) differences.push(`${name}: 成り立ちの訳が ${r.land.reason}`);

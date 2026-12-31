@@ -489,7 +489,7 @@ else {
           ["線型",       { state: "ok", ok: true, value: "堤防", line: true }],
           ["読み取れず", { state: "ok", ok: false, value: null, unmatched: true }],
         ]) {
-          const r = A.lines({ terrain: "台地･段丘", meiji: normalized(raw) });
+          const r = A.lines({ landform: "台地･段丘", meiji: normalized(raw) });
           if (/^ここは [^、]+ でした$/.test(r.head))
             fails.push(`${name} が代表回答になっている: ${r.head}`);
         }
@@ -502,33 +502,33 @@ else {
       {
         const pastNamingClass = "旧水部";   // 昔を名指す 3 区分の 1 つ
         for (const reason of ["unmatched", "absent", "unreachable", "noClass"]) {
-          const r = A.lines({ terrain: pastNamingClass, meiji: { kind: "none", reason } });
+          const r = A.lines({ landform: pastNamingClass, meiji: { kind: "none", reason } });
           // ⚠ **ふつうの区分（下の枝）と、⚠ 同じ字であること。**⚠ **2 通りに分けない。**
           //   ⚠ **`MEIJI_NONE` と直に比べない**（⚠ あちらは主語が「この地図」。⚠ ここは「明治期の地図」）。
-          const compare = A.lines({ terrain: "台地･段丘", meiji: { kind: "none", reason } });
+          const compare = A.lines({ landform: "台地･段丘", meiji: { kind: "none", reason } });
           if (!r.note) fails.push(`昔を名指す区分のとき、${reason} の断りが出ていない`);
           else if (r.note !== compare.note)
             fails.push(`昔を名指す区分の断りが、⚠ ふつうの区分と違う字:「${r.note}」／「${compare.note}」`);
         }
         // 線（堤防）が描かれている所では、答えを変えずに、描かれていると言う（2026-12-30。Owner が決めた字）
         const drawnText = "明治期の地図では、この場所に堤防が描かれています";
-        for (const terrain of [pastNamingClass, "台地･段丘"]) for (const isCoarseClass of [false, true]) {
-          const ask = (meiji) => A.lines({ terrain: terrain, meiji, isCoarseClass });
+        for (const landform of [pastNamingClass, "台地･段丘"]) for (const isCoarseClass of [false, true]) {
+          const ask = (meiji) => A.lines({ landform: landform, meiji, isCoarseClass });
           const { note, ...answer } = ask({ kind: "structure", value: "堤防" });
           const { note: _, ...noClass } = ask({ kind: "none", reason: "noClass" });
-          if (note !== (isCoarseClass ? `${drawnText}。${A.COARSE_NOTE_NEXT}` : drawnText)) fails.push(`${terrain}: 堤防の断りが違う:「${note}」`);
-          if (JSON.stringify(answer) !== JSON.stringify(noClass)) fails.push(`${terrain}: 堤防で、答えまで変わった: ${JSON.stringify(answer)}`);
+          if (note !== (isCoarseClass ? `${drawnText}。${A.COARSE_NOTE_NEXT}` : drawnText)) fails.push(`${landform}: 堤防の断りが違う:「${note}」`);
+          if (JSON.stringify(answer) !== JSON.stringify(noClass)) fails.push(`${landform}: 堤防で、答えまで変わった: ${JSON.stringify(answer)}`);
           for (const reason of ["absent", "noClass", "unreachable", "unmatched"]) {
             const before = A.meijiNone(reason, A.SOURCE.meiji), actual = ask({ kind: "none", reason }).note;
-            if (actual !== (isCoarseClass ? `${before}。${A.COARSE_NOTE_NEXT}` : before)) fails.push(`${terrain}・${reason}: 断りの並びが違う:「${actual}」`);
+            if (actual !== (isCoarseClass ? `${before}。${A.COARSE_NOTE_NEXT}` : before)) fails.push(`${landform}・${reason}: 断りの並びが違う:「${actual}」`);
           }
-          if (ask({ kind: "area", value: "田" }).note !== (isCoarseClass ? A.COARSE_NOTE : "")) fails.push(`${terrain}: 区分のある所に、余計な断りが出ている`);
+          if (ask({ kind: "area", value: "田" }).note !== (isCoarseClass ? A.COARSE_NOTE : "")) fails.push(`${landform}: 区分のある所に、余計な断りが出ている`);
         }
       }
 
       // ⚠ **① 明治期に区分があれば、⚠ それが見出し。**
       //   ⚠ **ここが残 3 の本体。**⚠ **春日部は答えを持っていたのに、⚠ 見出しでなかった。**
-      const KASUKABE = A.lines({ terrain: "氾濫平野・海岸平野", meiji: { kind: "area", value: "田" } });
+      const KASUKABE = A.lines({ landform: "氾濫平野・海岸平野", meiji: { kind: "area", value: "田" } });
       if (!/^ここは 田 でした$/.test(KASUKABE.head))
         fails.push(`明治期の区分が見出しになっていない: ${KASUKABE.head}`);
       if (KASUKABE.head.startsWith("ここは、"))
@@ -546,17 +546,17 @@ else {
       if (KASUKABE.head.includes(A.SOURCE.meiji))
         fails.push(`見出しが出典名を抱えている（⚠ ラベルと二重）: ${KASUKABE.head}`);
       // ⚠ **2 行目は、⚠ 自分の出典を字の中に持つ**（⚠ だからラベルを付けない）
-      if (!KASUKABE.sub.startsWith(A.SOURCE.terrain))
+      if (!KASUKABE.sub.startsWith(A.SOURCE.landform))
         fails.push(`2 行目が出典を名乗っていない: ${KASUKABE.sub}`);
 
       // ⚠ **② 明治期が無くても、⚠ 地形分類が昔を名指すなら、⚠ それを見出しに使う。**
       //   ⚠ **2 行目に同じことを重ねない。**⚠ **ラベルは地形分類のほうを名乗る。**
       for (const landClass of namedPast) {
-        const r = A.lines({ terrain: landClass, meiji: { kind: "none", reason: "absent" } });
+        const r = A.lines({ landform: landClass, meiji: { kind: "none", reason: "absent" } });
         if (r.head !== `ここは、${W.groundGloss(landClass)}`)
           fails.push(`${landClass}: 地形分類が昔を名指しているのに、見出しに使っていない: ${r.head}`);
         if (r.sub !== "") fails.push(`${landClass}: 見出しと同じことを 2 行目でも言っている: ${r.sub}`);
-        if (r.label !== A.SOURCE.terrain)
+        if (r.label !== A.SOURCE.landform)
           fails.push(`${landClass}: 見出しは地形分類なのに、⚠ 明治期の出典を名乗っている: ${r.label}`);
       }
 
@@ -572,12 +572,12 @@ else {
 
       // ⚠ **③-1 地形分類が読めているなら、⚠ そちらが見出し。**
       for (const none of state) {
-        const r = A.lines({ terrain: "低地", meiji: { kind: "none", reason: none } });
+        const r = A.lines({ landform: "低地", meiji: { kind: "none", reason: none } });
         if (r.head === A.MEIJI_NONE[none])
           fails.push(`${none}: 地形分類が読めているのに、⚠ 無いことを見出しにしている: ${r.head}`);
         if (!r.head.includes(W.groundGloss("低地")))
           fails.push(`${none}: 見出しが地形分類の答えになっていない: ${r.head}`);
-        if (r.label !== A.SOURCE.terrain)
+        if (r.label !== A.SOURCE.landform)
           fails.push(`${none}: 見出しは地形分類なのに、⚠ 別の出典を名乗っている: ${JSON.stringify(r.label)}`);
         // ⚠ **無いことは、⚠ 断りへ移しただけ。**⚠ **消していないこと**（掟 §1）
         if (!r.note) fails.push(`${none}: 無いことを、⚠ どこにも書いていない`);
@@ -596,26 +596,26 @@ else {
         for (const name of untruncatable) if (!all.includes(name)) fails.push(`切らない区分に、無い名前がある: ${name}`);
         for (const name of [...all, "知らない区分"]) {
           const needed = all.includes(name) && !untruncatable.includes(name);
-          for (const r of [A.lines({ terrain: name, meiji: absent }, { shouldIncludeClassName: true }), A.lines({ terrain: name, meiji: absent }), A.landLines({ terrain: name })])
+          for (const r of [A.lines({ landform: name, meiji: absent }, { shouldIncludeClassName: true }), A.lines({ landform: name, meiji: absent }), A.landLines({ landform: name })])
             if (!!r.canTruncate !== needed) fails.push(`${r.head}: 切ってよいかが違う（${r.canTruncate}）`);
         }
-        for (const reason of state) if (A.lines({ terrain: null, meiji: { kind: "none", reason } }).canTruncate)
+        for (const reason of state) if (A.lines({ landform: null, meiji: { kind: "none", reason } }).canTruncate)
           fails.push(`${reason}: 無いことを言う見出しを、切ってよいと言っている`);
-        if (!A.lines({ terrain: "干拓地", meiji: { kind: "area", value: "田" } }).canTruncate)
+        if (!A.lines({ landform: "干拓地", meiji: { kind: "area", value: "田" } }).canTruncate)
           fails.push("「ここは 田 でした」を、切ってよいと言っていない（⚠ 2 行までに収まらない）");
       }
       // ⚠ **3 つの状態を、⚠ 断りでも言い分ける**（`docs/adr/0056`。⚠ 1 文にまとめない）
-      const notes = state.map((none) => A.lines({ terrain: "低地", meiji: { kind: "none", reason: none } }).note);
+      const notes = state.map((none) => A.lines({ landform: "低地", meiji: { kind: "none", reason: none } }).note);
       if (new Set(notes).size !== state.length)
         fails.push(`3 つの状態が同じ断りになっている: ${notes.join(" ／ ")}`);
 
       // ⚠ **③-2 地形分類も読めていないなら、⚠ 言えるのは「なぜ無いか」だけ。**
-      const actual = state.map((none) => A.lines({ terrain: null, meiji: { kind: "none", reason: none } }).head);
+      const actual = state.map((none) => A.lines({ landform: null, meiji: { kind: "none", reason: none } }).head);
       for (const [i, none] of state.entries()) {
         if (actual[i] !== A.MEIJI_NONE[none])
           fails.push(`${none}: MEIJI_NONE の字を使っていない: ${actual[i]}`);
         if (!actual[i]) fails.push(`${none}: 見出しが空（⚠ 何も言わないと、⚠ 何も起きていないように見える）`);
-        const r = A.lines({ terrain: null, meiji: { kind: "none", reason: none } });
+        const r = A.lines({ landform: null, meiji: { kind: "none", reason: none } });
         if (r.label !== A.SOURCE.meiji)
           fails.push(`${none}: 何の資料の話か名乗っていない: ${JSON.stringify(r.label)}`);
         // ⚠ **ここはラベルが主語を引き受ける**ので、⚠ 字の中で「明治期の」を繰り返さない
@@ -628,8 +628,8 @@ else {
       // ⚠ **③-3 広い区分で答えたことを言う**（hidetzu/konjaku#495）。
       //   ⚠ **詳細版が無い土地では、⚠ 判定が広域版へ落ちている。**⚠ **黙ると、⚠ 詳細版と同じ確かさに読める。**
       {
-        const coarse = A.lines({ terrain: "低地", meiji: { kind: "area", value: "田" }, isCoarseClass: true });
-        const thin = A.lines({ terrain: "低地", meiji: { kind: "area", value: "田" }, isCoarseClass: false });
+        const coarse = A.lines({ landform: "低地", meiji: { kind: "area", value: "田" }, isCoarseClass: true });
+        const thin = A.lines({ landform: "低地", meiji: { kind: "area", value: "田" }, isCoarseClass: false });
         if (!coarse.note) fails.push("広い区分で答えたことを、⚠ どこにも書いていない");
         if (thin.note) fails.push(`詳細版で答えているのに、⚠ 広い区分だと言っている: ${thin.note}`);
         // ⚠ **`⚠` を付けない**（⚠ `⚠` は災害リスク専用。`CLAUDE.md` §4-1）
