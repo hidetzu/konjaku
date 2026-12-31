@@ -278,8 +278,15 @@ export const CASES = [];
     async check(page) {
       await waitAnswer(page); if (viewport !== PC) await openPage(page);
       await waitFor(page, () => document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "境目の輪");
-      const r = await page.evaluate(() => {
-        const boxOf = (e) => e.getBoundingClientRect(), d = boxOf(document.querySelector(".edge-mark .near-dot"));
+      // 境目の 1 行で板が伸びると、輪は、同じコマの終わりに置き直される。その前は、まだ描かれていない途中の形。
+      //   続けて 2 コマ、コマの頭で板も輪も同じなら、間に置き直しは無かった。そのコマで、すぐ読む。重なったまま止まれば、下で落ちる
+      const r = await page.evaluate(async () => {
+        const boxOf = (e) => e.getBoundingClientRect(), nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+        const placeNow = () => JSON.stringify([".edge-mark .near-dot", ".me", "#card", "#attrib"].map((s) => { const e = document.querySelector(s); return e && boxOf(e); }));
+        let last = null, now = "", frames = 0;
+        for (; now !== last && frames < 600; frames++) { last = now; await nextFrame(); now = placeNow(); }
+        if (now !== last) throw new Error("板と輪が、600 コマのあいだ動き続けている（どこで測ればよいか決まらない）");
+        const d = boxOf(document.querySelector(".edge-mark .near-dot"));
         return { text: document.getElementById("edgeText").textContent, line: document.querySelector(".edge-mark .near-marks__lead").getAttribute("d"),
           distanceText: Math.hypot(d.x + d.width / 2 - boxOf(document.querySelector(".me")).x - boxOf(document.querySelector(".me")).width / 2, d.y + d.height / 2 - boxOf(document.querySelector(".me")).y - boxOf(document.querySelector(".me")).height / 2),
           overlapCount: [".me", ".me-label", "#bar", "#attrib", "#card"].filter((s) => { const k = boxOf(document.querySelector(s)); return k.width && d.left < k.right && k.left < d.right && d.top < k.bottom && k.top < d.bottom; }) };
