@@ -1582,7 +1582,7 @@ const start = (parts) => {
     mode = KonjakuModeBar.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar();
     if (landform && movedFor !== signal) {
       movedFor = signal;
-      if (KonjakuLandNames.toLandformView(landform).value) drawEdge(findBorder);   // 前の場所の行と輪を消してから頼む。「近く」も同じ 1 回を使う
+      drawEdge(findBorder);   // 区分が無くても呼ぶ。前の場所の行と輪を、ここで消す。「近く」も同じ 1 回を使う
       nearby.moveTo(point, findBorder);
     }
     if (headline) nearby.load();   // 碑と散歩道は、最初の答えのあと
