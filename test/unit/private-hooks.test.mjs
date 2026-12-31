@@ -5,7 +5,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createHomePath, findPrivateKinds, isSecretFile } from "../../scripts/private-rules.mjs";
@@ -162,11 +162,22 @@ test("有効にする: 2 回打っても同じ形。人の hook も残り、や�
     assert.match(first.said, /使えません/); assert.equal(config(), before); return;
   }
   const once = config(); run(["on"]); assert.equal(config(), once);
+  git("config", "hook.konjaku-private-commit.command", "exit 1"); git("config", "hook.konjaku-private-push.command", "exit 1");   // 前の形で有効にした写し
+  run([]); assert.equal(config(), once, "打ち直しても、新しい形にならない");
   assert.ok(!once.includes("hooksPath"));
-  const tryCommit = () => { const r = spawnSync("git", ["commit", "-qm", "chore: x"], { cwd: folder, env, encoding: "utf8" }); return { code: r.status, said: r.stderr }; };
-  put("a.txt", "1\n"); assert.match(tryCommit().said, /この枝に在りません/);   // 道具の無い枝
-  for (const file of ["private-hooks.mjs", "private-rules.mjs"]) put(`scripts/${file}`, readFileSync(join(dirname(TOOL), file)));
+  const list = join(folder, "../list"), start = (args, path = env.PATH) => { const r = spawnSync("git", args, { cwd: folder, env: { ...env, PATH: path }, encoding: "utf8" }); return { code: r.status, said: r.stderr }; };
+  const tryCommit = (path) => start(["commit", "-qm", "chore: x"], path);
+  const tryPush = (path) => { writeFileSync(list, `refs/heads/trial ${git("rev-parse", "HEAD")} refs/heads/trial ${NONE}\n`); return start(["hook", "run", `--to-stdin=${list}`, "pre-push", "--", "origin", OUTSIDE], path); };
+  const missing = "この枝には見張りの道具が在りません。調べずに通します\n";   // 道具の無い枝
+  put("a.txt", "1\n"); assert.deepEqual([tryCommit(), tryPush()], [{ code: 0, said: `${missing}人の hook\n` }, { code: 0, said: missing }]);
+  // 道具が在るのに動かない。通さない
+  const isStopped = (why, path) => { for (const result of [tryCommit(path), tryPush(path)]) { assert.notEqual(result.code, 0, why); assert.ok(result.said && !result.said.includes(missing), why); } };
+  const tool = join(folder, "scripts/private-hooks.mjs"); mkdirSync(dirname(tool)); symlinkSync("nowhere.mjs", tool); put("a.txt", "2\n"); isStopped("リンク切れ"); rmSync(tool);
+  put("scripts/private-hooks.mjs", readFileSync(TOOL)); isStopped("決まりのファイルが無い");
+  put("scripts/private-rules.mjs", readFileSync(join(dirname(TOOL), "private-rules.mjs")));
+  const bare = join(folder, "../bare"); mkdirSync(bare); symlinkSync(execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(), join(bare, "git")); isStopped("node が無い", bare);
   assert.deepEqual(tryCommit(), { code: 0, said: "人の hook\n" });
+  passes(tryPush());
   put("a.txt", SLACK); stops(tryCommit(), "a.txt:1（Slack の鍵）");
   git("config", "hook.own.event", "post-commit"); git("config", "hook.own.command", "true"); run(["off"]); run(["off"]);
   assert.deepEqual([git("config", "--local", "--get-regexp", "^hook\\."), tryCommit().code], ["hook.own.event post-commit\nhook.own.command true", 0]);

@@ -201,8 +201,9 @@ async function check(event, url) {
 // ---- 有効にする、やめる
 
 const SELF = "scripts/private-hooks.mjs";
-// このファイルの無い古い枝では、調べられない。通さずに、わけを言う
-const commandOf = (event) => `test -f ${SELF} || { echo '公開してはいけない物を調べる道具が、この枝に在りません。main を取り込むか、main の枝で npm run hooks -- off を打ってください。' >&2; exit 1; }; node ${SELF} ${event}`;
+// このファイルの無い古い枝では、1 行言って通す。止めると、確かめを飛ばして commit する癖が付くため。
+//   在るのに動かないとき（リンク切れ、読めない、node が無い）は node の失敗になり、止まる。
+const commandOf = (event) => `[ -e ${SELF} ] || [ -L ${SELF} ] || { echo 'この枝には見張りの道具が在りません。調べずに通します' >&2; exit 0; }; node ${SELF} ${event}`;
 
 function turnOn() {
   // 書く前に、この git が設定の hook を読むかを、1 回だけの設定で確かめる
