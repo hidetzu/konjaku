@@ -277,6 +277,13 @@ export async function chooseFor(changed) {
   return chooseChecks({ changed, screens, cases: await readCases(graph, screens), units: readUnits(graph), isOffScreen, runners: RUNNERS });
 }
 
+// 土台から替わったファイルと、まだ git に入れていないファイル。
+//   名を替えたファイルは、前の名も返す（前の名を読んでいた相手の検査を選ぶため）
+export function readChanged(from, folder = ROOT) {
+  const git = (...list) => execFileSync("git", list, { cwd: folder, encoding: "utf8" });
+  return [...new Set((git("diff", "--name-only", "--no-renames", "-z", from) + git("ls-files", "-z", "-o", "--exclude-standard")).split("\0").filter(Boolean))];
+}
+
 // ---- 動かす ----
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
@@ -288,7 +295,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (valueOf("files") !== undefined) changed = valueOf("files").split(",").filter(Boolean);
   else {
     const from = git("merge-base", valueOf("base") ?? "origin/main", "HEAD").trim();
-    changed = [...new Set((git("diff", "--name-only", "-z", from) + git("ls-files", "-z", "-o", "--exclude-standard")).split("\0").filter(Boolean))];
+    changed = readChanged(from);
   }
   const plan = await chooseFor(changed);
   if (args.includes("--json")) { console.log(JSON.stringify(plan)); process.exit(0); }

@@ -1,7 +1,11 @@
 // 触ったファイルから、流す検査を選ぶ所。選び漏らさないことと、小さい順に並ぶことを見る。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chooseChecks, chooseFor, readPublicGraph, readScreens } from "../related.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chooseChecks, chooseFor, readChanged, readPublicGraph, readScreens } from "../related.mjs";
 
 const one = (name, start, opens, more = {}) => ({ name, file: "test/render/a.mjs", start, opens, reads: new Set(), tools: new Set(), ...more });
 const base = {
@@ -74,4 +78,19 @@ test("外から読む口か、碑を読む所を触ったら、広い幅の保�
 
 test("サーバーと、手元で配るサーバーを触ったら、画面の検査を全部流す", async () => {
   for (const file of ["server/handoff.js", "scripts/serve.mjs", "test/handoff-fake-d1.mjs"]) assert.equal((await chooseFor([file])).isEveryCase, true, file);
+});
+
+test("名を替えたファイルは、前の名と新しい名の両方が、選ぶ所に渡る", () => {
+  const folder = mkdtempSync(join(tmpdir(), "related-"));
+  try {
+    const git = (...list) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...list], { cwd: folder, encoding: "utf8" });
+    git("init", "-q");
+    writeFileSync(join(folder, "old.js"), "const a = 1;\nconst b = 2;\nconst c = 3;\n");
+    writeFileSync(join(folder, "stay.js"), "const d = 4;\n");
+    git("add", "."); git("commit", "-q", "-m", "test: first");
+    const from = git("rev-parse", "HEAD").trim();
+    git("mv", "old.js", "new.js"); git("commit", "-q", "-m", "test: second");
+    writeFileSync(join(folder, "fresh.js"), "const e = 5;\n");
+    assert.deepEqual(readChanged(from, folder).sort(), ["fresh.js", "new.js", "old.js"]);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });
