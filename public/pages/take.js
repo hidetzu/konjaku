@@ -8,7 +8,7 @@ import { createButton } from "../components/button/button.js";
 import { createCard } from "../components/card/card.js";
 import * as KonjakuAnswer from "../text/answer.js";
 
-// 渡されるのは、入口が用意した部品。控えの読み書き、合言葉、計測
+// 渡されるのは、入口が用意した部品。控えの読み書き、受け取った件数を一覧へ渡す口、合言葉、計測
 const start = (parts) => {
   const $ = (id) => document.getElementById(id);
   const form = $("recvForm"), input = $("recvIn"), go = $("recvGo");
@@ -16,11 +16,6 @@ const start = (parts) => {
   const again = $("recvAgain"), why = $("recvWhy"), hint = $("recvHint");
   const got = $("recvGot"), notSavedCard = createCard(got);
   const S = parts.saved;
-
-  // 置き場が読めないことと、1 件も無いことは違う。読めないときだけ断る。
-  const store = (() => {
-    try { const t = globalThis.localStorage; t.getItem(S.KEY); return t; } catch { return null; }
-  })();
 
   // 打ち写しの揺れを吸収する。大文字と小文字は区別せず、区切りは落とす。
   //   これは画面がそう言っているので、ここで必ず守る。
@@ -73,11 +68,11 @@ const start = (parts) => {
 
   // 一覧から来た人は、その一覧へ戻す。置き換えて進むと、一覧が 2 つ並び、次の「戻る」が空振りする。
   //   数は、このタブの置き場で渡す（一覧が 1 回読んで消す）。使えないときと、戻れなかったときは、URL に載せて進む。
-  function proceed(stepCount) {
-    const replace = () => location.replace(`./saved?${stepCount}`);
+  function proceed(received) {
+    const replace = () => location.replace(`./saved?${parts.received.toQuery(received)}`);
     if (!cameFromList()) return replace();
-    try { sessionStorage.setItem("konjaku.received", stepCount); } catch { return replace(); }
-    const fallbackTimer = setTimeout(() => { sessionStorage.removeItem("konjaku.received"); replace(); }, 1000);
+    if (!parts.received.keep(received)) return replace();
+    const fallbackTimer = setTimeout(() => { parts.received.drop(); replace(); }, 1000);
     addEventListener("pagehide", () => clearTimeout(fallbackTimer), { once: true });
     history.back();
   }
@@ -103,7 +98,7 @@ const start = (parts) => {
     say(null);
     setReceiving(true);   // 順番を待つあいだに、もう一度受け取らない
     let r = null, result = null;
-    try { if (store) result = await S.change(store, (current) => (r = S.merge(current, list)).list); }
+    try { if (S.canUse) result = await S.change((current) => (r = S.merge(current, list)).list); }
     finally { setReceiving(false); }   // 例外が出たときも、押せないまま残さない
     cleanUrl();
 
@@ -112,7 +107,7 @@ const start = (parts) => {
       // 置き場が使えない・前の控えが壊れている・書けない（空き不足など）を分ける。
       //   書けない理由はこちらから分からないので、見出しだけにする。
       notSavedCard.render({ title: KonjakuAnswer.SAVE.cannotSave,
-        text: !store ? KonjakuAnswer.SAVE.cannotRemember : !result.list ? KonjakuAnswer.SAVE.failed : "" });
+        text: !S.canUse ? KonjakuAnswer.SAVE.cannotRemember : !result.list ? KonjakuAnswer.SAVE.failed : "" });
       form.hidden = true;
       lead.hidden = true;
       hint.hidden = true;
@@ -121,7 +116,7 @@ const start = (parts) => {
 
     // 何が起きたかは、進んだ先で言う。
     //   戻ったときにこの画面へ戻らないようにする。戻れると二重に足しうる。
-    proceed(`added=${r.added}&same=${r.duplicated}`);
+    proceed(r);
   }
 
   // リンク（#）で来た人。合言葉は要らない。荷物が URL に載っている。

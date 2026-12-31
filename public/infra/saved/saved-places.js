@@ -159,6 +159,25 @@ const createReadSavedName = (openStorage) => (point) => {
   } catch { return null; }
 };
 
-export { KEY, SAME_M, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack, toText, fromText, merge, bytes2b64, b642bytes, createReadSavedName };
+/**
+ * 置き場を結んだ控え。画面は置き場も鍵も知らずに、読む・変える・使えるかだけを見る。
+ *   置き場が使えないことと、1 件も無いことは違う。canUse が false なのは、置き場そのものに触れないときだけ
+ * @param {() => Storage} openStorage  置き場を返す関数。触れない端末では例外になる。はじめに 1 度だけ呼ぶ
+ */
+const openSavedPlaces = (openStorage) => {
+  const store = (() => {
+    try { const opened = openStorage(); opened.getItem(KEY); return opened; } catch { return null; }
+  })();
+  return {
+    canUse: store !== null,
+    load: () => load(store),
+    change: (changeList) => change(store, changeList),
+    /** ほかのタブの知らせ（storage）が、控えの物か。置き場が丸ごと消えたときは、鍵が null で来る */
+    isChangedBy: (key) => key === KEY || key === null,
+    takeOut, putBack, merge,
+  };
+};
+
+export { KEY, SAME_M, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack, toText, fromText, merge, bytes2b64, b642bytes, createReadSavedName, openSavedPlaces };
 globalThis.KonjakuSaved = { KEY, SAME_M, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack,
-  toText, fromText, merge, bytes2b64, b642bytes, createReadSavedName };   // まだ globalThis から引いている側（画面の検査）のための橋
+  toText, fromText, merge, bytes2b64, b642bytes, createReadSavedName, openSavedPlaces };   // まだ globalThis から引いている側（画面の検査）のための橋

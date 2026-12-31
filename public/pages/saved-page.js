@@ -24,7 +24,7 @@ import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuWhen from "../text/when.js";
 
-// 渡されるのは、入口が用意した部品。控えの読み書き、合言葉、計測、右の読み物の始まり
+// 渡されるのは、入口が用意した部品。控えの読み書き、受け取った件数、別の端末へ渡す手順、計測、右の読み物の始まり
 const start = (parts) => {
   const $ = (id) => document.getElementById(id);
   const S = parts.saved, N = KonjakuSavedNotice;
@@ -33,16 +33,6 @@ const start = (parts) => {
   const crossDev = $("crossDev"), codeEl = $("code"), codeNote = $("codeNote");
   const byCode = $("byCode"), handOut = $("handOut");
   for (const e of codeEl.querySelectorAll("[data-say]")) e.textContent = text[e.dataset.say];
-
-  // 置き場が読めないことと、1 件も無いことは違う。読めないときだけ断る。
-  const store = (() => {
-    try { const t = globalThis.localStorage; t.getItem(S.KEY); return t; } catch { return null; }
-  })();
-
-  const read = () => {
-    if (!store) return { ok: false, list: [] };
-    return S.load(store);
-  };
 
   const narrowQuery = KonjakuSavedPhone;
 
@@ -61,26 +51,12 @@ const start = (parts) => {
 
   // 受け取り口から来たとき、何が起きたかを言う。
   //   数は URL か、このタブの置き場（受け取り口から「戻る」で帰ってきたとき）で渡ってくる。
-  //   0 件のときも黙らない（「押したのに何も起きない」に見える）。
-  //   数えたのは受け取り口。ここでは数え直さない（2 か所で数えると食い違う）。
   function announceReceipt() {
-    const u = new URL(location.href);
-    let receiptParams = u.searchParams.has("added") ? u.searchParams : null;
-    try {
-      const t = sessionStorage.getItem("konjaku.received");
-      if (t !== null) { sessionStorage.removeItem("konjaku.received"); receiptParams ??= new URLSearchParams(t); }
-    } catch { /* 置き場が使えない端末では、URL で来る */ }
-    if (!receiptParams) return;
-    const added = Math.max(0, Number(receiptParams.get("added")) || 0);
-    const duplicated = Math.max(0, Number(receiptParams.get("same")) || 0);
+    const u = new URL(location.href), received = parts.received.take(u.search);
+    if (!received) return;
     const said = $("listSaid");
     said.hidden = false;
-    said.textContent = added
-      ? `${added} 件を足しました。`
-        + (duplicated ? `${duplicated} 件は、もう保存してありました。` : "")
-      : duplicated
-        ? `${duplicated} 件とも、もう保存してありました。`
-        : "足すものがありませんでした。";
+    said.textContent = KonjakuAnswer.SAVE.received(received);
     // 読み込み直しで、また同じことを言わないように落とす。
     if (!u.searchParams.has("added")) return;
     u.searchParams.delete("added");
@@ -96,7 +72,7 @@ const start = (parts) => {
   const emptyText = { h: document.querySelector(".list__emptyH"), p: document.querySelector(".list__emptyP") };
   emptyText.absent = [emptyText.h.textContent, emptyText.p.textContent];
   //   置き場そのものが使えないときだけ、理由を添える。控えが壊れているのは、設定のせいではない。
-  emptyText.failed = [KonjakuAnswer.SAVE.failed, store ? ""
+  emptyText.failed = [KonjakuAnswer.SAVE.failed, S.canUse ? ""
     : KonjakuAnswer.SAVE.cannotRemember];
 
   const rowContent = (r) => {
@@ -190,7 +166,7 @@ const start = (parts) => {
 
   // 控えを読み直して、画面を合わせる。読めたかを返す。
   function fit() {
-    const r = read();
+    const r = S.load();
     const previousRows = rows;
     const focus = document.activeElement;
     const focusedRow = previousRows.findIndex((x) => x.li.contains(focus));
@@ -241,7 +217,7 @@ const start = (parts) => {
   async function changeList(change) {
     if (isChanging) return null;
     isChanging = true;
-    try { return await S.change(store, change); } finally { isChanging = false; }
+    try { return await S.change(change); } finally { isChanging = false; }
   }
 
   // 続けて 2 回押しても、1 回と同じ。1 回目で並びが変わり、同じ所に「元に戻す」や、次の行が来る。
@@ -441,7 +417,7 @@ const start = (parts) => {
 
   // ほかのタブが控えを変えたとき。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
-  addEventListener("storage", (e) => { if (e.key === S.KEY || e.key === null) fit(); });
+  addEventListener("storage", (e) => { if (S.isChangedBy(e.key)) fit(); });
   addEventListener("pageshow", (e) => { if (e.persisted) { notice.removed = notice.failedAt = null; fit(); announceReceipt(); } });
 
   // ---- 計測 ----
