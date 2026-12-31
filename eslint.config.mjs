@@ -2,6 +2,8 @@
 //   いまある違反は eslint-suppressions.json に、ファイルごとの数で控えてある。増えた分だけ落ちる。
 //   減らしたときも、控えが古いと落ちる。npm run lint -- --prune-suppressions で、控えも減らす。
 
+import { readdirSync, readFileSync } from "node:fs";
+
 // 部品が触ってはいけないもの。文字列で呼ぶ形（g["location"]）も同じに見る。
 const outsideNames = "fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|location|history|indexedDB";
 const outsideParts = "getElementById|ownerDocument|innerHTML|Storage|Konjaku";
@@ -45,9 +47,10 @@ const screenNames = namesOf(`DOMParser Image ImageData MutationObserver Offscree
 const testNames = namesOf("Buffer Headers Request process queueMicrotask setImmediate structuredClone");
 const renderNames = namesOf(`CanvasRenderingContext2D DOMException DOMMatrix Event HTMLScriptElement InputEvent KeyboardEvent MouseEvent Node NodeFilter
   PageTransitionEvent Storage StorageEvent caches dispatchEvent getSelection indexedDB scheduler visualViewport`);
-// 配る JS が window に置く名。画面の中で動かす所は import できない。
-const pageNames = namesOf(`Konjaku KonjakuAnswer KonjakuDisplacement KonjakuGeo KonjakuLand KonjakuModeBar KonjakuModes KonjakuMonument
-  KonjakuNear KonjakuNearbyWords KonjakuPlaceArg KonjakuSaved KonjakuStatic KonjakuSwale KonjakuWords`);
+// 配る JS が画面に置く名（globalThis.Konjaku… = の形）。画面の中で動かす所は import できない。消えた名を許し続けないよう、配る JS から読む。
+const publicFolder = new URL("public/", import.meta.url);
+const pageNames = namesOf(readdirSync(publicFolder, { recursive: true }).filter((path) => path.endsWith(".js"))
+  .flatMap((path) => readFileSync(new URL(path, publicFolder), "utf8").match(/(?<=^globalThis\.)Konjaku\w*(?= = )/gm) ?? []).join(" "));
 // 検査が自分で画面に置いた名（window.near = … の形）。短い名が多いので、置いたファイルの中だけで許す。
 const placedNames = {
   "basemap": "copyOf heldTurns isHolding made seenTiles",
