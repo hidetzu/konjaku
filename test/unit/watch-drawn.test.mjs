@@ -23,3 +23,7 @@ test("ずれたまま、または出ていないままなら、見た時まで�
 test("多いときは 3 つだけ言い、残りは数で言う", () => {
   assert.match(tellStrays(findStrays(taken([0, 1], [1, 2], [2, 3], [3, 4], [4, 5]), isRight)), /／ ほか 2 回$/);
 });
+test("自分で書いた読み方なら、読んだ物をそのまま言う", () => {
+  const strays = findStrays({ log: [{ at: 0, seen: { isPressable: true } }, { at: 100, seen: { isPressable: false } }, { at: 350, seen: { isPressable: true } }], now: 900 }, (seen) => seen.isPressable);
+  assert.equal(tellStrays(strays), '100〜350 ミリ秒に {"isPressable":false}');
+});
