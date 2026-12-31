@@ -145,3 +145,9 @@ test("画面と同じに import で読んでも、まわりの地図を読んで
   const { state, value } = await createAnswerBorder(landforms)(POINT);
   assert.deepEqual([state, value?.from.key, value?.displacement.direction], ["ok", "formerWater", "E"]);
 });
+
+test("範囲で読む: 区分の表を読めなければ、タイルを頼まず、何も渡さずに「読めない」", async () => {
+  const { landforms, tiles } = setUp({ table: () => ({ state: "unreachable" }) }), given = [];
+  const result = await landforms.readWithin(FOUR, "detailed", { onMap: (map) => given.push(map) });
+  assert.deepEqual([plain(result), tiles, given], [{ state: "unreachable", reason: "tableUnread" }, [], []]);
+});

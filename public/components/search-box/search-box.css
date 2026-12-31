@@ -1,0 +1,32 @@
+/* 検索欄。候補と 1 行は、欄のすぐ下に重ねて出す。
+   どこに置くかと、ほかの物より前に出す順は、画面の CSS。候補の幅は、position を持つ、いちばん近い親に合わせる。
+   隣にボタンを並べる画面は、並べた親に position を付けると、候補がボタンの下まで広がる。 */
+.search-box{display:flex; min-width:0}
+.search-box__input{
+  flex:1; box-sizing:border-box; min-width:0; min-height:var(--tap);
+  padding:0 var(--pad-md); font:inherit; font-size:var(--text-sm);
+  background:var(--surface); color:var(--ink);
+  border:1px solid var(--line-strong); border-radius:.75rem;
+  box-shadow:0 1px 6px color-mix(in srgb, var(--shadow) 10%, transparent);
+}
+.search-box__input:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.search-box__drop{position:absolute; top:calc(100% + var(--pad-sm)); left:0; right:0}
+.search-box__message,.search-box__list{
+  margin:0; background:var(--surface); color:var(--ink); font-size:var(--text-sm2); overflow-wrap:anywhere;
+  border:1px solid var(--line-strong); border-radius:.75rem;
+  box-shadow:0 4px 18px color-mix(in srgb, var(--shadow) 16%, transparent);
+}
+.search-box__message{padding:var(--pad-sm) var(--pad-md)}
+/* 隠さずに、場所だけを取らない。隠すと、次の字が読み上げられないことがある。 */
+.search-box__message:empty{padding:0; border:0; box-shadow:none}
+.search-box__message:not(:empty) + .search-box__list{margin-top:var(--pad-sm)}
+.search-box__list{position:relative; padding:0; list-style:none; max-height:52vh; overflow:auto}
+.search-box__list[hidden]{display:none}
+.search-box__item{
+  display:flex; align-items:center; box-sizing:border-box; min-height:var(--tap); padding:var(--pad-sm) var(--pad-md);
+  border-bottom:1px solid var(--line); cursor:pointer;
+}
+.search-box__item:last-child{border-bottom:0}
+.search-box__item:hover,.search-box__item[aria-selected="true"]{background:var(--bg)}
+/* キーで選んでいる候補は、色だけでなく、左の線でも分かる。 */
+.search-box__item[aria-selected="true"]{box-shadow:inset 3px 0 0 var(--action)}
