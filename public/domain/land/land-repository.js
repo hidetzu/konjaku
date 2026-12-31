@@ -1,7 +1,8 @@
 // 地形と、明治期の土地の区分を読む口の約束。型だけで、画面は読み込まない。どこから、どの拡大率で読むかは書かない。
 //   同じ 1 枚は 1 回だけ読む。読めなかったことは覚えず、次に頼まれたら読み直す。
-//   画面の範囲で読む口（readWithin）と、地図に置く絵（pictureOf）は、使う所を移すときに足す。
-//   signal を渡すのは readWithin だけ。頼んだ物は止めず、まだの枚を頼まないだけ。
+//   範囲で読む口（readWithin）は、掛かる枚を 1 枚ずつ onMap に渡し、全部渡し終えたら返す。
+//   止める signal を渡すのは readWithin だけ。止めたら、まだの枚を頼まず、onMap も呼ばない。もう頼んだ物は止めない（控えに入り、次に使える）。
+//   readWithin の返りが unreachable（tableUnread）のときは、区分の表を読めず、1 枚も頼んでいない。
 
 /**
  * @typedef {"detailed" | "coarse" | "artificial"} LandformDetail  詳しい地図、広い地図、盛土や埋立だけの地図
@@ -16,6 +17,9 @@
  * @property {(landform: Landform) => Promise<Origin>} readOrigin  その区分の成り立ち
  * @typedef {{ why: string, risk: string }} Origin  成り立ちと、起こりうること。国土地理院の文のまま。risk は空のことがある
  * @property {(point: { lon: number, lat: number }) => Promise<LandformSurroundings>} readAround  その点の 1 枚と、まわりの 8 枚。詳しい地図
+ *
+ * @property {(bounds: import("../bounds.js").Bounds, detail: LandformDetail, options: { signal?: AbortSignal, onMap: (map: import("../answer.js").Answer<LandformMap>) => void }) => Promise<ReadResult>} readWithin  範囲に掛かる枚。1 枚ずつ順に頼む
+ * @typedef {{ state: "ok" | "unreachable", reason: "tableUnread" | null }} ReadResult
  *
  * @typedef {object} LandformFace  区分の面 1 つ。表に無い番号の面も消さない
  * @property {Landform | null} landform  表に無い番号か、表を読めなければ null
@@ -39,4 +43,8 @@
  *   empty の reason: noClass（色が無い）、unknownColor（色は在るが、凡例のどれでもない）。「無い」と「読み取れない」を混ぜない
  *   unreachable の reason: tileUnread
  *   evidence: ok と empty のとき、tile（読んだ住所）と pixel（[タイル x, タイル y, 画素 x, 画素 y]）。absent のときは tile だけ
+ * @property {(bounds: import("../bounds.js").Bounds, options: { signal?: AbortSignal, onMap: (map: import("../answer.js").Answer<LandCoverPicture>) => void }) => Promise<ReadResult>} readWithin  範囲に掛かる枚。並べて頼み、届いた順に渡す
+ *
+ * @typedef {{ bounds: import("../bounds.js").Bounds, image: CanvasImageSource, classes: Uint8Array }} LandCoverPicture  1 枚。色が 1 つも無くても ok
+ *   classes は、256×256 の画素ごとの番号。0 は色が無い所、255 は凡例のどれでもない色、ほかは凡例の順番に 1 を足した数
  */

@@ -1877,18 +1877,17 @@ else {
 
     // ⚠ **縮尺も口が持つ**（⚠ 画面が 16 を直に書かない）
     const top = stripComments("pages/top.js");
-    // ⚠ **口の `tile()` を実際に呼んでいること。**⚠ **名前が在るだけでは通さない**
-    //   （⚠ 実際に素通りした。⚠ `Konjaku.landformTiles.FINE` が別の行に在るだけで通った）。
-    if (!/(?:LF|Konjaku\.landformTiles)\.tile\(/.test(top))
-      failures.push("top.js が口の tile() を呼んでいない（⚠ 別の口で引いている）");
+    // 範囲で読む口を、実際に呼んでいること。名前が在るだけでは通さない
+    if (!/\breadLandforms\(/.test(top) || !/\breadLandforms = landforms\.readWithin\b/.test(stripComments("pages/index-entry.js")))
+      failures.push("top.js が、範囲で読む口（readWithin）を呼んでいない（別の口で引いている）");
     if (/const Z = 1[0-9]\b/.test(top))
-      failures.push("top.js が縮尺を直に書いている（⚠ 口の FINE から取る）");
+      failures.push("top.js が縮尺を直に書いている（地図の縮尺は basemap.js の ZOOM）");
 
-    // ⚠ **口が、⚠ 詳細版と広域版の両方を名乗ること**（⚠ 落ちる先を 1 か所で決める）
+    // 口が、詳しい・広い・人工の 3 つの地図を持つこと（落ちる先を 1 か所で決める）
     const v = stripComments(button);
-    for (const k of ["FINE", "COARSE", "NAT", "ART"])
-      if (!new RegExp(`landformTiles[\\s\\S]{0,400}${k}\\s*:`).test(v))
-        failures.push(`${button} の口が ${k} を持っていない`);
+    for (const k of ["detailed", "coarse", "artificial"])
+      if (!new RegExp(`const MAPS = \\{[^;]*\\b${k}: \\{ layer: \\w+, zoom: \\w+ \\}`).test(v))
+        failures.push(`${button} が ${k} の地図を持っていない`);
 
     failures.length
       ? bad(`地形分類のタイルを取る口が 1 か所になっていない: ${failures.join(" ／ ")}`)

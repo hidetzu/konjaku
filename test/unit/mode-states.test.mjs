@@ -59,9 +59,9 @@ test("何も届いていなければ、地図のほかは、どれも途中", ()
 // 出せない拡大率の年代が混じると、「在るのに出せない」が生まれる
 test("写真を確かめる拡大率は、地図画面の縮尺と同じ", () => {
   const read = (file) => readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8");
-  assert.ok(read("pages/top.js").includes("const Z = Konjaku.landformTiles.FINE;"), "地図画面の縮尺を読めていない（この検査が何も見ていない）");
-  const [, screen] = read("source/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/), [, photo] = read("source/past/gsi-photos.js").match(/\bconst ZOOM = (\d+)/);
-  assert.equal(photo, screen);
+  assert.ok(read("pages/top.js").includes("const Z = KonjakuBasemap.ZOOM;"), "地図画面の縮尺を読めていない（この検査が何も見ていない）");
+  const [, screen] = read("map/basemap.js").match(/\bconst ZOOM = (\d+);/), [, landform] = read("source/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/), [, photo] = read("source/past/gsi-photos.js").match(/\bconst ZOOM = (\d+)/);
+  assert.deepEqual([photo, landform], [screen, screen], "写真と、詳しい地形の地図");
 });
 
 // 動きが止まるのを待ってから知らせる部品なので、時計を使ってよい。画面の幅は、ここも見る

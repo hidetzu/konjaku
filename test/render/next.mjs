@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge, withMotion, pressTwice, ERA_LAYERS } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge, defineReadLandCoverTile, withMotion, ERA_LAYERS, pressTwice } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -4292,7 +4292,7 @@ for (const [name, perform, needed] of [
   },
 });
 
-// ---- 明治期の地図の 1 枚を、絵と、画素ごとの区分にする（verify.js の swaleImage） ----
+// ---- 明治期の地図の 1 枚を、絵と、画素ごとの区分にする（範囲で読む口） ----
 //   凡例は、映した絵と同じ画素から数える。別々に取ると、絵と凡例が食い違いうる。
 CASES.push({
   name: "明治期の地図の絵と区分は、同じ 1 枚から作り、点の答えと合い、2 回取らない", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
@@ -4300,19 +4300,20 @@ CASES.push({
   async check(page) {
     await waitAnswer(page);
     const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number), { landCover } = await askLand(page, { lon, lat });
+    await defineReadLandCoverTile(page);
     const r = await page.evaluate(async ([where, point]) => {
       const t = Konjaku.tileOf(where, 16);
-      const [a, b] = await Promise.all([Konjaku.swaleImage(t.x, t.y), Konjaku.swaleImage(t.x, t.y)]);
+      const [a, b] = (await Promise.all([globalThis.readLandCoverTile(t.x, t.y), globalThis.readLandCoverTile(t.x, t.y)])).map(({ state, value }) => ({ state, ...value }));
       const image = a.image.getContext("2d").getImageData(0, 0, 256, 256).data;
       // 絵の画素を、もう一度ふつうに読んで、区分と突き合わせる
       let differences = 0, hasColor = 0;
-      for (let i = 0; i < a.landClass.length; i++) {
+      for (let i = 0; i < a.classes.length; i++) {
         const c = image[i * 4 + 3] ? KonjakuSwale.classify(image[i * 4], image[i * 4 + 1], image[i * 4 + 2]) : null;
         const needed = !image[i * 4 + 3] ? 0 : c ? Konjaku.SWALE.indexOf(c) + 1 : 255;
         if (needed) hasColor++;
-        if (needed !== a.landClass[i]) differences++;
+        if (needed !== a.classes[i]) differences++;
       }
-      return { point: point.value, imagePoint: Konjaku.SWALE[a.landClass[t.py * 256 + t.px] - 1]?.name, differences, hasColor, sameItem: a.image === b.image, state: a.state };
+      return { point: point.value, imagePoint: Konjaku.SWALE[a.classes[t.py * 256 + t.px] - 1]?.name, differences, hasColor, sameItem: a.image === b.image, state: a.state };
     }, [{ lon, lat }, landCover]);
     must(r.state === "ok" && r.hasColor > 0 && r.hasColor < 65536 && r.differences === 0, `絵と区分が合わない: ${JSON.stringify(r)}`);
     must(r.point && r.point === r.imagePoint, `点の答えと、絵の同じ点の区分が違う: ${JSON.stringify(r)}`);
@@ -4325,7 +4326,8 @@ CASES.push({
   setup: (page) => { page.action = (r) => r.abort(); return page.route(/\/swale\/16\/1\/[12]\.png/, (r) => page.action(r)); },
   async check(page) {
     await waitAnswer(page);
-    const read = (y) => page.evaluate((y) => Konjaku.swaleImage(1, y).then((r) => r.state + (r.image ? "・絵" : "")), y);
+    await defineReadLandCoverTile(page);
+    const read = (y) => page.evaluate((y) => globalThis.readLandCoverTile(1, y).then((r) => r.state + (r.value?.image ? "・絵" : "")), y);
     const actual = [await read(1)];
     page.action = (r) => r.fulfill({ status: 403, body: "" }); actual.push(await read(1));
     page.action = (r) => r.fulfill({ status: 404, body: "" }); actual.push(await read(2));
@@ -8888,7 +8890,7 @@ CASES.push({
     const action = await open(page);
     const [lat, lon] = TOYOSU.slice(3).split(",").map(Number);
     const middle = await page.evaluate(([a, b]) => {
-      const t = Konjaku.tileOf({ lon: b, lat: a }, Konjaku.landformTiles.FINE); return `${t.x}/${t.y}`; }, [lat, lon]);
+      const t = Konjaku.tileOf({ lon: b, lat: a }, KonjakuBasemap.ZOOM); return `${t.x}/${t.y}`; }, [lat, lon]);
     const actual = [];
     for (const [i, name, willReach] of [[0, "真ん中だけ", (k) => k === middle], [1, "真ん中以外", (k) => k !== middle]]) {
       const count = { "届": 0, "欠": 0 };
@@ -9987,8 +9989,9 @@ CASES.push({
     const bundle = page.pending.splice(0), tileImages = bundle.map((r) => r.request().url().match(/swale\/16\/(\d+)\/(\d+)/).slice(1).map(Number));
     must(bundle.length > 0 && !before.sand && before.legend, `明治期の絵を止められていない（この検査が何も見ていない）: ${bundle.length} 枚 ${JSON.stringify(before)}`);
     for (const r of bundle) await page.respondWith(r);
+    await defineReadLandCoverTile(page);
     // 画面と同じ 1 枚を、同じ口で待つ。画面の続きが先に走るので、ここまで来れば、捨てたか塗ったかが決まっている
-    const arrivalItem = await page.evaluate(async (tileCount) => { const t = await Promise.all(tileCount.map(([x, y]) => Konjaku.swaleImage(x, y, 16)));
+    const arrivalItem = await page.evaluate(async (tileCount) => { const t = await Promise.all(tileCount.map(([x, y]) => globalThis.readLandCoverTile(x, y)));
       await new Promise((f) => setTimeout(f)); return t.filter((x) => x.state === Konjaku.STATE.OK).length; }, tileImages);
     must(arrivalItem === bundle.length, `止めた絵が届いていない（この検査が何も見ていない）: ${arrivalItem} / ${bundle.length} 枚`);
     const after = await inspect(), differing = [...await page.evaluate(() => globalThis.__legend), after.legend].filter((t) => t !== before.legend);

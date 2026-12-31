@@ -81,7 +81,7 @@ const isLine = (name) => {
   return c && !!c.line;
 };
 
-// 256×256 の 1 枚（画素ごとの区分の番号。verify.js の swaleImage）のうち、画面に映る所を、番号ごとに counts へ足す。
+// 256×256 の 1 枚（画素ごとの区分の番号）のうち、画面に映る所を、番号ごとに counts へ足す。
 //   x0, y0 は、画面の左上から見た 1 枚の左上。w, h は画面の広さ。
 //   地図を引くあいだ、1 コマごとに画面の全部の画素を数える。1 画素ごとに名を引くと、それだけで引っかかる。
 function countVisible(classes, { x0, y0, w, h }, counts) {

@@ -11,6 +11,7 @@ const square = (west, east) => ({ type: "Polygon", coordinates: [[[west, 35], [e
 const face = (code, geometry = square(139, 140)) => ({ properties: { code }, geometry });
 const reply = (...features) => ({ status: 200, ok: true, json: async () => ({ features }) });
 const TABLE = { state: "ok", data: { codes: { 10904: "旧水部", 11: "山地" } } };
+const around = ({ lon, lat }, degrees) => ({ northWest: { lon: lon - degrees, lat: lat + degrees }, southEast: { lon: lon + degrees, lat: lat - degrees } });
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const setUp = ({ tile = () => reply(face(10904)), table = () => TABLE } = {}) => {
   const tiles = [], statics = [], timeouts = [];
@@ -56,10 +57,10 @@ test("区分の表を読めなければ、タイルを頼まずに「読めな�
   assert.deepEqual(statics, ["./data/landform.json", "./data/landform.json"]);
 });
 
-test("同じ 1 枚は、同時に頼んでも、生のタイルを読む口から頼んでも 1 回だけ。404 も覚え、読めなかったことだけ忘れる", async () => {
+test("同じ 1 枚は、同時に頼んでも、範囲で読む口から頼んでも 1 回だけ。404 も覚え、読めなかったことだけ忘れる", async () => {
   for (const [first, count] of [[reply(face(11)), 1], [{ status: 404, ok: false }, 1], [{ status: 500, ok: false }, 2]]) {
-    const { landforms, tiles, statics } = setUp({ tile: (n) => (n === 1 ? first : reply(face(11))) }), { NAT, FINE, tile } = landforms.landformTiles;
-    await Promise.all([landforms.findAt(POINT, "detailed"), landforms.findAt(POINT, "detailed"), tile(NAT, FINE, 58217, 25812)]);
+    const { landforms, tiles, statics } = setUp({ tile: (n) => (n === 1 ? first : reply(face(11))) }), here = around(POINT, 1e-4);
+    await Promise.all([landforms.findAt(POINT, "detailed"), landforms.findAt(POINT, "detailed"), landforms.readWithin(here, "detailed", { onMap() {} })]);
     assert.equal(tiles.length, 1);
     await landforms.findAt(POINT, "detailed");
     assert.deepEqual([tiles.length, statics.length], [count, 1]);
@@ -97,9 +98,10 @@ test("まわりを読む: 1 枚ごとに、無いと読めないを分ける。�
 // 並びの中に、面でない物が 1 つでも混じれば、その枚は崩れている
 const MIXED = { "null のあとに面": [null, face(10904)], "面のあとに null": [face(10904), null], "null だけ": [null], "数": [face(10904), 1], "字": ["x", face(10904)], "真偽": [true], "並び": [face(10904), []] };
 for (const [name, features] of Object.entries(MIXED)) test(`面の並びに、面でない物が混じる: ${name}。点も、まわりも、塗る 1 枚も「読めない」で、覚えない`, async () => {
-  const { landforms, tiles } = setUp({ tile: () => reply(...features) }), { NAT, FINE, tile } = landforms.landformTiles;
-  const point = await landforms.findAt(POINT, "detailed").catch((error) => ({ state: error.name })), { here } = await landforms.readAround(POINT), painted = await tile(NAT, FINE, 58217, 25812);
-  assert.deepEqual([point.state, point.reason, here.state, here.reason, painted.state], ["unreachable", "tileUnread", "unreachable", "tileUnread", "unreachable"]);
+  const { landforms, tiles } = setUp({ tile: () => reply(...features) }), painted = [];
+  const point = await landforms.findAt(POINT, "detailed").catch((error) => ({ state: error.name })), { here } = await landforms.readAround(POINT);
+  await landforms.readWithin(around(POINT, 1e-4), "detailed", { onMap: ({ state }) => painted.push(state) });
+  assert.deepEqual([point.state, point.reason, here.state, here.reason, ...painted], ["unreachable", "tileUnread", "unreachable", "tileUnread", "unreachable"]);
   assert.equal(tiles.filter((url) => url === MAPS.detailed[0]).length, 3, "頼むたびに読み直す");
 });
 test("形が null の面は、崩れたと見ない。ほかの面で答える", async () => {
@@ -112,6 +114,27 @@ test("形が null の面は、崩れたと見ない。ほかの面で答える",
 test("まわりを読む: 区分の表を読めなくても面は渡す。区分は全部 null で、番号が残る", async () => {
   const { landforms } = setUp({ table: () => ({ state: "unreachable" }) }), { here } = await landforms.readAround(POINT);
   assert.deepEqual([here.state, plain(here.value.faces[0]).landform, here.value.faces[0].unknownCode], ["ok", null, "10904"]);
+});
+
+// POINT の枚から、東と南へ 1 枚ずつ。2 列 × 2 行
+const FOUR = { northWest: POINT, southEast: { lon: POINT.lon + .0055, lat: POINT.lat - .0045 } };
+const FOUR_URLS = ["58217/25812", "58217/25813", "58218/25812", "58218/25813"].map((tile) => `${HOST}1/16/${tile}.geojson`);
+test("範囲で読む: 掛かる枚を、西の列から、北から順に 1 枚ずつ頼み、届くたびに渡す", async () => {
+  const replies = { 2: () => ({ status: 404, ok: false }), 3: () => ({ ...reply(), status: 500, ok: false }) }, order = [];
+  const { landforms, tiles } = setUp({ tile: (n) => (replies[n] ?? (() => reply(face(10904))))() });
+  const result = await landforms.readWithin(FOUR, "detailed", { onMap: ({ state }) => order.push([state, tiles.length]) });
+  assert.deepEqual([tiles, order, plain(result)], [FOUR_URLS, [["ok", 1], ["absent", 2], ["unreachable", 3], ["ok", 4]], { state: "ok", reason: null }]);
+});
+
+test("範囲で読む: 止めたら、まだの枚を頼まず、届いた枚も渡さない。頼んだ枚は控えに残る", async () => {
+  const { landforms, tiles } = setUp(), stop = new AbortController(), given = [];
+  const reading = landforms.readWithin(FOUR, "detailed", { signal: stop.signal, onMap: (map) => given.push(map) });
+  while (!tiles.length) await new Promise(setImmediate);
+  stop.abort();
+  await reading;
+  assert.deepEqual([tiles, given.length], [FOUR_URLS.slice(0, 1), 0]);
+  await landforms.readWithin(FOUR, "detailed", { onMap: (map) => given.push(map) });
+  assert.deepEqual([tiles, given.length], [FOUR_URLS, 4], "1 枚目は頼み直さない");
 });
 
 // 上の検査の器は、import を読まずに globalThis から引く。使う部品の import を書き忘れると、画面では例外になり、境目がいつも「読めない」になる

@@ -15,7 +15,8 @@ const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { track } 
 const keep = KonjakuTabCache.createTabCache(() => sessionStorage);
 // landforms は、境目と同じ 1 つを使う。もう 1 つ作ると、同じタイルを 2 回読む
 const answerLandform = keep("landform", KonjakuAnswerPoint.createAnswerLandform({ landforms }));
-const findLandCover = keep("landCover", KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels }).findAt);
+const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
+const findLandCover = keep("landCover", landCovers.findAt);
 const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms);
 const answerPhotoHistory = KonjakuTabCache.mergeRequests(keep("photoHistory", KonjakuAnswerPoint.createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels }) })));
 // 写真は渡さない。明治期を読み直したあとに、画面が自分で頼む。読めなかった年代は、読み取りの記録でもう一度頼む

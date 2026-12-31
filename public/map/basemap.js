@@ -16,6 +16,7 @@ import * as Konjaku from "../source/verify.js";
 import * as KonjakuWords from "../text/words.js";
 
 const TILE = 256;
+const ZOOM = 16;   // 地図の縮尺。1 つだけ。どの資料も、この縮尺の画素に重ねる
 
 // タイルの絵を入れる層。名 は、画面と検査が見分けるための名前（data-layer）。
 const createLayer = (name) => {
@@ -122,5 +123,5 @@ function basemap({ changed }) {
   };
 }
 
-export { TILE, createLayer, lay, clear, basemap };
-globalThis.KonjakuBasemap = { TILE, createLayer, lay, clear, basemap };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { TILE, ZOOM, createLayer, lay, clear, basemap };
+globalThis.KonjakuBasemap = { TILE, ZOOM, createLayer, lay, clear, basemap };   // まだ globalThis から引いている側（画面の検査）のための橋

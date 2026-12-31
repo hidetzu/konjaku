@@ -25,19 +25,23 @@ const allOf = (element) => [element, ...element.children.flatMap(allOf)];
 // reply(url) が返事。返さなければ、上限が来るまで待つ。expire() で、上限が来たことにする
 const openSource = (reply) => {
   const limits = [];
-  const page = loadScript("source/verify.js", { document, createImageBitmap: async () => ({}), ImageData: class {},
+  const page = loadScript(["source/verify.js", "source/land/gsi-land-cover.js", "domain/geo.js"], { document, createImageBitmap: async () => ({}), ImageData: class {},
     AbortSignal: { timeout: (ms) => { const stop = new AbortController(); limits.push({ ms, stop }); return stop.signal; } },
     fetch: (url, { signal }) => new Promise((done, fail) => {
       signal.addEventListener("abort", () => fail(signal.reason));
       Promise.resolve().then(() => reply(url)).then((r) => { if (r) done(r); }, fail);
     }) });
-  return { page, limits, expire: () => { for (const { stop } of limits) stop.abort(Object.assign(new Error("時間切れ"), { name: "TimeoutError" })); } };
+  // 明治期の地図の 1 枚（拡大 16 の番号 1, y）を、画面が塗るときと同じ口で読む
+  const { GSI, loadImage, readPixels } = page.Konjaku, { longitude, latitude } = page.KonjakuGeo, at = (x, y) => ({ lon: longitude(x, 16), lat: latitude(y, 16) });
+  const landCovers = page.KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage: loadImage, readPixels });
+  const readTile = async (y) => { const states = []; await landCovers.readWithin({ northWest: at(1.25, y + .25), southEast: at(1.75, y + .75) }, { onMap: ({ state }) => states.push(state) }); return states.join(); };
+  return { readTile, limits, expire: () => { for (const { stop } of limits) stop.abort(Object.assign(new Error("時間切れ"), { name: "TimeoutError" })); } };
 };
 
 test("明治期の地図がいつまでも来なければ、8 秒で「読めない」になる", async () => {
-  const { page, limits, expire } = openSource(() => null);
+  const { readTile, limits, expire } = openSource(() => null);
   let answer = null;
-  page.Konjaku.swaleImage(1, 1).then((a) => { answer = a.state; });
+  readTile(1).then((state) => { answer = state; });
   await settle();
   assert.deepEqual([answer, limits.map((x) => x.ms)], [null, [8000]], "上限を付けずに頼んでいるか、待たずに答えた");
   expire(); await settle();
@@ -46,7 +50,7 @@ test("明治期の地図がいつまでも来なければ、8 秒で「読めな
 
 test("明治期の地図の 1 枚は、404 だけが「無い」。通信断と 403 と 500 は「読めない」で、覚えないので、あとで届けば読める", async () => {
   let reply = null, asked = 0;
-  const { page } = openSource(() => { asked++; return reply(); }), read = async (y) => (await page.Konjaku.swaleImage(1, y)).state;
+  const { readTile: read } = openSource(() => { asked++; return reply(); });
   const answers = [];
   for (const next of [() => { throw new TypeError("通信断"); }, () => new Response("", { status: 403 }), () => new Response("", { status: 500 }), () => new Response("絵")]) { reply = next; answers.push(await read(1)); }
   assert.deepEqual(answers, ["unreachable", "unreachable", "unreachable", "ok"]);
