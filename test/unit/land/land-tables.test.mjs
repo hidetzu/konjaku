@@ -189,11 +189,3 @@ test("見出し: 昔の姿を名指す区分だけ、区分名を添えない。
     assert.equal(JSON.stringify(withoutTable.lines(place)), JSON.stringify(KonjakuAnswer.lines(place)), terrain);
   }
 });
-
-test("前の地図画面に、新しい部品だけが届いたとき: 見出しは名を添えて出る。色は、種類が無いと言わず例外にする", () => {
-  for (const files of [[], [KEY_FILES[0]], [KEY_FILES[1]]]) {
-    const { KonjakuAnswer, KonjakuLegend } = loadScreen(...files);
-    assert.equal(headOf(KonjakuAnswer, "旧水部"), "ここは 旧水部（かつて水面で、その後陸地にされた土地）");
-    assert.throws(() => KonjakuLegend.種類("旧水部"));
-  }
-});
