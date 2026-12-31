@@ -217,7 +217,7 @@ const previousText = {
   const openBorder = (statusOf) => {
     const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 };
     let book = 0;
-    const { Konjaku } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js", "domain/nearby/border.js", "domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "source/verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
+    const { Konjaku } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js", "domain/nearby/border.js", "domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "source/verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
       const status = statusOf(++book);
       return { ok: status === 200, status, json: async () => fullArea };
     } });

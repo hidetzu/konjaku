@@ -68,44 +68,6 @@ function classify(r, g, b) {
   return Math.sqrt(bd) <= TOLERANCE ? best : null;
 }
 
-// 面で数える。RGBA の連なり（ImageData.data と同じ並び）を渡すと、
-// 区分ごとの画素数と割合を返す。
-//
-// ⚠ **分母を返り値に必ず入れる**（掟4: 数字は必ず主張範囲の分母で書く）。
-//   呼ぶ側が「85.8%」だけ取り出して、何に対する 85.8% か分からなくなるのを防ぐ。
-// ⚠ 透明な画素は分母から外す。タイルの外や、塗られていない場所を
-//   「区分が無い土地」として数えると、割合が薄まる。
-//   ⚠ ただし**外した数も返す**。黙って減らさない。
-function tally(rgba) {
-  const counts = new Map();
-  let scanned = 0, transparent = 0, unmatched = 0;
-  for (let i = 0; i < rgba.length; i += 4) {
-    scanned++;
-    if (rgba[i + 3] < 8) { transparent++; continue; }
-    const c = classify(rgba[i], rgba[i + 1], rgba[i + 2]);
-    if (!c) { unmatched++; continue; }
-    counts.set(c.name, (counts.get(c.name) ?? 0) + 1);
-  }
-  // 分母は「区分に当てはまった画素」。透明も凡例外も入れない
-  const classified = scanned - transparent - unmatched;
-  const byName = [...counts.entries()]
-    .map(([name, n]) => ({
-      name, n,
-      share: classified ? n / classified : 0,
-      water: !!isWater(name),
-    }))
-    .sort((a, b) => b.n - a.n);
-  return {
-    byName,
-    top: byName[0] ?? null,
-    water: byName.filter((x) => x.water).reduce((a, x) => a + x.n, 0),
-    waterShare: classified
-      ? byName.filter((x) => x.water).reduce((a, x) => a + x.n, 0) / classified : 0,
-    // ⚠ 分母と、外したものの内訳。呼ぶ側はこれを添えて書く
-    classified, scanned, transparent, unmatched,
-  };
-}
-
 // 区分の名前から「水域だったか」を引く、ただ 1 か所。
 // ⚠ 呼ぶ側が `SWALE.find(c => c.name === x)?.water` を書き写さない。
 //   実測（2026-08-18）: 同じ式が peel3d.js に 3 か所・ここに 1 か所あった。
@@ -131,5 +93,5 @@ function countVisible(classes, { x0, y0, w, h }, counts) {
 // 番号ごとの数を、区分の名ごとの数にする。色の無い所（0）と、凡例に無い色（255）は入れない。数が同じなら、SWALE の順
 const toNamedCounts = (counts) => new Map(SWALE.map((c, i) => [c.name, counts[i + 1]]).filter(([, n]) => n));
 
-export { SWALE, TOLERANCE, classify, tally, countVisible, toNamedCounts, isWater, isLine };
-globalThis.KonjakuSwale = { SWALE, TOLERANCE, classify, tally, countVisible, toNamedCounts, isWater, isLine };   // まだ import していない側のための橋
+export { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, isWater, isLine };
+globalThis.KonjakuSwale = { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, isWater, isLine };   // まだ import していない側のための橋

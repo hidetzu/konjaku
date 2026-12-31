@@ -19,29 +19,8 @@ import * as KonjakuLand from "../source/land.js";
 
 const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
 
-// どの資料も undefined は「まだ返っていない」、null は「失敗した」。
+// 写真の undefined は「まだ返っていない」、null は「失敗した」。
 //   知らない形が来たら「読めない」にする。「無い」と言うのは、無いと確かめたときだけ。
-
-// いまの地形。v は land.js の landform。
-//   地図が在れば、この点に区分が無くても「在る」（海の上など。まわりの岸には塗れる面が在る）。
-const classifyFormation = (v) => {
-  if (v === undefined) return { state: PENDING };
-  if (v?.ok && v.value) return { state: OK, reason: null };
-  if (v?.state === ABSENT) return v.hasMap ? { state: OK, reason: "noClass" } : { state: ABSENT };
-  return { state: UNREACHABLE };
-};
-
-// 明治期の地図。v は land.js の meijiAnswer（正規化済み）。
-//   地図が在れば、この点に区分が無くても・読み取れなくても「在る」。その訳は reason で渡す。
-const classifyMeiji = (v) => {
-  if (v === undefined) return { state: PENDING };
-  if (v?.kind === "area" || v?.kind === "structure") return { state: OK, reason: null };
-  if (v?.kind === "none") {
-    if (v.reason === "noClass" || v.reason === "unmatched") return { state: OK, reason: v.reason };
-    if (v.reason === "absent") return { state: ABSENT };
-  }
-  return { state: UNREACHABLE };
-};
 
 // 空中写真。v は land.js の photos。
 //   eras   出せる年代（残っていて、この点が白紙でないもの。古い順のまま）
@@ -56,11 +35,15 @@ const classifyPhoto = (v) => {
   return { state, eras, unread };
 };
 
-// 渡すのは { landform, meiji, photos }。まだ返っていないものは、渡さなくてよい。
-const classify = ({ landform, meiji, photos } = {}) => ({
+// 1 点の答えから見分けた字を受け取る。まだ届いていなければ null か undefined
+const stateOf = (availability) => availability == null ? PENDING : availability === OK || availability === ABSENT ? availability : UNREACHABLE;
+
+// 渡すのは { landform, landCover, photos }。まだ返っていないものは、渡さなくてよい。
+//   landform と landCover は、もう見分けた物（1 点の答えの availability）。写真も、そちらへ移したら、このファイルは消す。
+const classify = ({ landform, landCover, photos } = {}) => ({
   map: { state: OK },                 // 地図は、いつも在る
-  land: classifyFormation(landform),
-  meiji: classifyMeiji(meiji),
+  land: { state: stateOf(landform) },
+  meiji: { state: stateOf(landCover) },
   photo: classifyPhoto(photos),
 });
 

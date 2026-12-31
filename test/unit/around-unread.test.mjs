@@ -21,18 +21,18 @@ const createStub = () => {
 const POINT = { lon: 139.7967, lat: 35.6553 };
 
 // くわしく画面を、偽の器で描く。返すのは、器の中身。replies は資料を読む口の返事で、渡さない物は、どれも読めない
-const openDeep = ({ replies = {}, border, track = () => {} }) => {
+const openDeep = ({ replies = {}, landform, border, track = () => {} }) => {
   const refuse = async () => { throw new Error("読めない"); };
   const elements = {}, $ = (selector) => selector === "#hazard" ? null : (elements[selector] ??= createStub());
   const page = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "text/words.js", "domain/geo.js", "domain/land/land-cover-classes.js", "text/answer.js", "source/land.js", "domain/nearby/map-range.js", "pages/deep.js"], {
     URL, URLSearchParams, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: (id) => id === "doc" ? { querySelector: $ } : createStub() }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
     KonjakuPlaceArg: { mapUrl: () => "./", readPlace: () => ({ state: "ok", point: POINT }) }, KonjakuSaved: { load: () => ({ ok: false }) },
     KonjakuGround: { nearby: refuse }, KonjakuMonument: { nearby: refuse }, KonjakuStatic: { fetchFile: refuse },
-    Konjaku: { STATE: { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" }, landform: refuse, meiji: refuse, elevation: refuse, photos: refuse, swaleLegend: refuse,
+    Konjaku: { STATE: { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" }, elevation: refuse, photos: refuse, swaleLegend: refuse,
       swaleArea: refuse, ...replies },
   });
-  const { landform, meijiAnswer } = page.KonjakuLand;
-  const draw = page.KonjakuDeep.createDeepPage({ landform, meijiAnswer, border: border ?? refuse, readPlaceMemory: () => null });
+  const unread = async () => ({ state: "unreachable", value: null, reason: null }), answerPoint = () => ({ landform: landform ?? unread(), landCover: unread() });
+  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, findLandCover: unread, border: border ?? refuse, readPlaceMemory: () => null });
   page.KonjakuDeep.start({ drawDeep: (...given) => draw(...given).catch(() => {}), track });
   return { elements, page };
 };
@@ -56,7 +56,8 @@ test("一帯のタイルを 1 枚も見ていなければ、何も言わない�
 
 // 境目を探す計算は本物。足元の 1 枚は読めて、区分が 1 つだけ在る。まわりの 8 枚の返事を、status にする。返すのは、計測へ渡した名と、断りを出したか
 const judgeBorder = async (status) => {
-  const table = JSON.parse(readFileSync(new URL("../../public/data/landform.json", import.meta.url), "utf8")), [[code, name]] = Object.entries(table.codes);
+  const table = JSON.parse(readFileSync(new URL("../../public/data/landform.json", import.meta.url), "utf8")), [[code]] = Object.entries(table.codes);
+  const natural = { key: "mountainSlope", displayKey: "mountainSlope" }, landform = { state: "ok", value: { natural, artificial: null, isCoarse: false, origins: {} } };
   const everywhere = { features: [{ properties: { code }, geometry: { type: "Polygon", coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
   let first = null;
   const { Konjaku } = loadScript("source/verify.js", { AbortSignal, KonjakuStatic: { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 }, fetch: async (url) => {
@@ -65,7 +66,7 @@ const judgeBorder = async (status) => {
     return { ok: answered === 200, status: answered, json: async () => everywhere };
   } });
   const counted = [];
-  const { elements, page } = openDeep({ replies: { landform: async () => ({ ok: true, state: "ok", value: name }) }, border: Konjaku.border, track: (type, metadata) => { if (type === "border_judged") counted.push(metadata.border); } });
+  const { elements, page } = openDeep({ landform, border: Konjaku.border, track: (type, metadata) => { if (type === "border_judged") counted.push(metadata.border); } });
   await until(() => counted.length);
   return { counted, isSaid: elements["#borderNote"].textContent === page.KonjakuAnswer.BORDER.failed };
 };

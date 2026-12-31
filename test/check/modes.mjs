@@ -19,37 +19,12 @@ const src = read("application/modes.js"), VERIFY = read("source/verify.js");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、ここか下の呼び出しで落ちる。
 const { KonjakuModes: M } = loadScript(["source/land.js", "application/modes.js"]);   // land.js は、残っている年代の数え方
 
-// 生の読み取りから通すため、land.js の正規化も本物を使う（置き場も通信も渡さない）。
-const STATE = { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" };
-const meiji = loadScript("source/land.js", { Konjaku: { STATE } }).KonjakuLand.toMeijiAnswer;
-
 const arrange = (r) => `${r.map.state}/${r.land.state}/${r.meiji.state}/${r.photo.state}`;
 const yearOf = (state, blank = false, id = "e") => ({ id, state, blank });
 const seven = (...s) => ({ state: "x", eras: Array.from({ length: 7 }, (_, i) => yearOf(s[i] ?? s.at(-1), false, `e${i}`)) });
 
-const landformAnswer = {
-  "在る": [{ ok: true, state: "ok", value: "旧水部", fine: true }, "ok", null],
-  "在る（人工地形だけ読めない）": [{ ok: true, state: "ok", value: "旧水部", artificialUnread: true }, "ok", null],
-  "無い": [{ ok: false, state: "absent", value: null, hasMap: false }, "absent"],
-  "地図は在るが、この点に区分が無い": [{ ok: false, state: "absent", value: null, hasMap: true }, "ok", "noClass"],
-  "印の無い、前の控え": [{ ok: false, state: "absent", value: null }, "absent"],
-  "読めない": [{ ok: false, state: "unreachable", value: null }, "unreachable"],
-  "失敗": [null, "unreachable"],
-  "途中": [undefined, "pending"],
-  "読めたと言うのに値が無い": [{ ok: true, state: "ok", value: null }, "unreachable"],
-};
-const meijiValue = {
-  "面の区分": [meiji({ state: "ok", ok: true, value: "田" }), "ok", null],
-  "堤防": [meiji({ state: "ok", ok: true, value: "堤防", line: true }), "ok", null],
-  "この点に区分が無い": [meiji({ state: "ok", ok: true, value: null, none: true }), "ok", "noClass"],
-  "この点の色を読み取れない": [meiji({ state: "ok", ok: false, value: null, unmatched: true }), "ok", "unmatched"],
-  "無い": [meiji({ state: "absent", value: "データなし" }), "absent"],
-  "読めない": [meiji({ state: "unreachable", value: null }), "unreachable"],
-  "失敗": [null, "unreachable"],
-  "途中": [undefined, "pending"],
-  "知らない訳": [{ kind: "none", reason: "まだ無い訳" }, "unreachable"],
-  "知らない種類": [{ kind: "まだ無い種類" }, "unreachable"],
-};
+// 地形と明治期は、もう見分けた物を受け取る。答えからの見分けは、1 点の答えの計算の検査が見る
+const availability = { "在る": ["ok", "ok"], "無い": ["absent", "absent"], "読めない": ["unreachable", "unreachable"], "途中": [undefined, "pending"], "まだ届いていない": [null, "pending"], "知らない字": ["まだ無い字", "unreachable"] };
 const photo = {
   "7 年代とも在る": [seven("ok"), "ok", 7, 0],
   "1 年代だけ在る": [seven("ok", "absent"), "ok", 1, 0],
@@ -69,15 +44,13 @@ const photo = {
 {
   const differences = [];
   let count = 0;
-  for (const [a, [landform, ground, groundTranslation]] of Object.entries(landformAnswer))
-    for (const [b, [meiji, light, reasonText]] of Object.entries(meijiValue))
+  for (const [a, [landform, ground]] of Object.entries(availability))
+    for (const [b, [landCover, light]] of Object.entries(availability))
       for (const [c, [photos, photoItem, tileCount, unknown]] of Object.entries(photo)) {
         count++;
-        const r = M.classify({ landform, meiji, photos });
+        const r = M.classify({ landform, landCover, photos });
         const name = `地形=${a}・明治期=${b}・写真=${c}`;
         if (arrange(r) !== `ok/${ground}/${light}/${photoItem}`) differences.push(`${name}: ${arrange(r)}`);
-        else if (r.land.reason !== groundTranslation) differences.push(`${name}: 成り立ちの訳が ${r.land.reason}`);
-        else if (r.meiji.reason !== reasonText) differences.push(`${name}: 明治期の訳が ${r.meiji.reason}`);
         else if (r.photo.eras.length !== tileCount || r.photo.unread !== unknown)
           differences.push(`${name}: 出せる ${r.photo.eras.length}・読めない ${r.photo.unread}`);
       }

@@ -3,7 +3,6 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuLandNames
 
-import * as KonjakuLandCover from "../domain/land/land-cover.js";
 import * as KonjakuLandform from "../domain/land/landform.js";
 
 const LAND_COVER_NAMES = {
@@ -23,14 +22,39 @@ const LAND_COVER_NAMES = {
   levee: "堤防",
 };
 const landformNames = new Map(KonjakuLandform.LANDFORMS.map(({ key, name }) => [key, name]));
-const landCovers = new Map(KonjakuLandCover.LAND_COVERS.map(({ landCover }) => [LAND_COVER_NAMES[landCover.key], landCover]));
 
 /** 資料キーから、国土地理院の地形の区分名。知らないキーは null。 */
 const findLandformName = (key) => landformNames.get(key) ?? null;
 /** 資料キーから、明治期の区分名。知らないキーは null。 */
 const findLandCoverName = (key) => Object.hasOwn(LAND_COVER_NAMES, key) ? LAND_COVER_NAMES[key] : null;
-/** 明治期の区分名から LandCover。知らない名は null。 */
-const findLandCoverByName = (name) => landCovers.get(name) ?? null;
 
-export { findLandformName, findLandCoverName, findLandCoverByName };
-globalThis.KonjakuLandNames = { findLandformName, findLandCoverName, findLandCoverByName };   // globalThis から引いている側（検査）のための橋
+/**
+ * 地形の答えを、区分名で書いた形にする。成り立ちの文（landStory）と、保存と、読んだ資料の欄が使う。
+ * value が null のときは、state（absent か unreachable）だけが在る。地図は在って区分が無いときも absent。
+ */
+const toLandformView = ({ state, value, evidence }) => {
+  if (!value) return { state: state === "empty" || state === "absent" ? "absent" : "unreachable", value: null };
+  // 控えから、添え物（読んだ所の記録、成り立ちの文、盛土や埋立）だけが欠けていても、区分は答える
+  const { natural, artificial, isCoarse, origins } = value, made = artificial?.value;
+  return {
+    state: "ok", value: findLandformName(natural.key), ...origins?.natural, isCoarse,
+    evidence: { tile: evidence?.tile, code: evidence?.code, detail: isCoarse ? "広域版・地域版（z5〜13）" : "詳細版（z14〜16）",
+      ...(made && { artificialTile: artificial.evidence?.tile, artificialCode: artificial.evidence?.code }) },
+    ...(made && { artificial: findLandformName(made.key), artificialWhy: origins?.artificial?.why, artificialRisk: origins?.artificial?.risk }),
+    artificialUnread: artificial?.state === "unreachable",
+  };
+};
+
+/**
+ * 明治期の答えを、区分名で書いた形にする。reason は、MEIJI_NONE の名。
+ *   area: 面の区分。見出しで言い切れるのはこれだけ ／ structure: 線で描かれた物 ／ none: 言えない
+ */
+const toLandCoverView = ({ state, value, reason }) => {
+  const name = state === "ok" && value ? findLandCoverName(value.key) : null;
+  if (name) return { kind: value.isLine ? "structure" : "area", value: name };
+  // 知らない形は「読めない」。くわしく画面は、控えをそのまま渡してくることがある
+  return { kind: "none", reason: state === "absent" ? state : state !== "empty" ? "unreachable" : { unknownColor: "unmatched", noClass: "noClass" }[reason] ?? "unreachable" };
+};
+
+export { findLandformName, findLandCoverName, toLandformView, toLandCoverView };
+globalThis.KonjakuLandNames = { findLandformName, findLandCoverName, toLandformView, toLandCoverView };   // globalThis から引いている側（検査）のための橋

@@ -1,0 +1,43 @@
+// 明治期の低湿地を読む所。返事と画素 → 答えの読み替え。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadScript } from "../lib.mjs";
+
+const { KonjakuGsiLandCover } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/answer.js", "domain/land/land-cover.js", "source/land/gsi-land-cover.js"]);
+const TILE = "https://tiles.example/xyz/swale/16/58217/25812.png", PIXEL = [58217, 25812, 54, 114], POINT = { lon: 139.7967, lat: 35.6553 };
+const find = async (reply, rgba, point = POINT) => {
+  const asked = [], read = [];
+  const { findAt } = KonjakuGsiLandCover.createGsiLandCover({
+    tilesUrl: "https://tiles.example/xyz",
+    readImage: async (url) => { asked.push(url); return reply; },
+    readPixels: (image, area) => { read.push([image, { ...area }]); if (!rgba) throw new Error("画素にできない"); return new Uint8ClampedArray(rgba); },
+  });
+  return { found: JSON.parse(JSON.stringify(await findAt(point))), asked, read };
+};
+const OK = { state: "ok", image: "絵" }, levee = { key: "levee", displayKey: "levee", isLine: true }, paddy = { key: "paddy", displayKey: "paddy", isLine: false };
+const both = { tile: TILE, pixel: PIXEL };
+
+for (const [name, reply, rgba, state, value, reason, evidence] of [
+  ["ok。面で描かれた区分", OK, [251, 247, 176, 255], "ok", paddy, null, both],
+  ["ok。線で描かれた区分は、線だと言う", OK, [144, 73, 11, 255], "ok", levee, null, both],
+  ["ok。薄くても、色が在れば読む", OK, [251, 247, 176, 1], "ok", paddy, null, both],
+  ["empty。色が無い", OK, [0, 0, 0, 0], "empty", null, "noClass", both],
+  ["empty。凡例に無い色は、「色が無い」と分ける", OK, [0, 0, 0, 255], "empty", null, "unknownColor", both],
+  ["absent。地図が無い", { state: "absent", image: null }, null, "absent", null, null, { tile: TILE }],
+  ["unreachable。読めない", { state: "unreachable", image: null }, null, "unreachable", null, "tileUnread", null],
+  ["unreachable。届いた絵を画素にできない", OK, null, "unreachable", null, "tileUnread", null],
+]) test(`明治期の区分を読む: ${name}`, async () => {
+  const { found, asked, read } = await find(reply, rgba);
+  assert.deepEqual(found, { state, value, reason, source: "landCover", asOf: "meiji", basis: "measured", evidence });
+  assert.deepEqual(asked, [TILE]);
+  assert.deepEqual(read, reply === OK ? [["絵", { left: PIXEL[2], top: PIXEL[3], size: 1 }]] : []);
+});
+
+test("明治期の区分を読む: タイルの端の画素も、その 1 枚の中で読む", async () => {
+  const lonOf = (x) => x / 2 ** 16 * 360 - 180;
+  for (const [offset, left] of [[0.5 / 256, 0], [255.5 / 256, 255]]) {
+    const { found } = await find(OK, [251, 247, 176, 255], { lon: lonOf(58217 + offset), lat: POINT.lat });
+    assert.deepEqual(found.evidence.pixel, [58217, 25812, left, PIXEL[3]]);
+  }
+});

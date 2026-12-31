@@ -27,6 +27,7 @@ import * as Konjaku from "../source/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuHeadline from "../text/headline.js";
+import * as KonjakuLandNames from "../text/land-names.js";
 import * as KonjakuWords from "../text/words.js";
 
 // 読み物を描く関数を作る。部品（答える関数）は、入口が渡す
@@ -82,6 +83,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
     } catch { return null; }
   }
 
+  // 見出しのあとで、もう一度聞く。控えが在ればそれを使い、読めなかったときだけ、読み直しになる
+  const askLandCoverAgain = (point) => parts.findLandCover(point).catch(() => ({ state: Konjaku.STATE.UNREACHABLE }));
+
   async function draw() {
     if (arg.state !== "ok") {
       // 場所が無い／読めない。どちらも「その場所が存在しない」ではない（domain/place/url.js）
@@ -98,18 +102,12 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
     // 見出しは「問いへの近さ」順（docs/adr/0075）。散歩中の画面と同じ規則を使う。
     //   同じ場所で、トップは「ここは 田 でした」、ここは「ここは、川や海が…」だった。
-    //   land.js が覚えているので、取りに行く回数は増えない。
-    // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
-    const meijiPromise = parts.meijiAnswer(point);
-    const t = await parts.landform(point).catch(() => null);
+    //   タブに控えが在れば、取りに行く回数は増えない。
+    const asked = parts.answerPoint(point), landformAnswer = await asked.landform, landCover = await asked.landCover;
     // いまの地形を言えなくても、ほかの資料は読む。1 つ読めないだけで、画面を止めない
-    const landform = t?.ok ? t.value : null;
-    // 言葉は answer.js / words.js から借りる。ここで書かない（domain.md）
-    // ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと top.js の 2 か所にあった）
-    const meiji = await meijiPromise;
-    const cannotIssue = landform ? "" : t?.state === Konjaku.STATE.ABSENT ? "absent" : "unread";
-    const { label, head, sub, note, ending } =
-      KonjakuHeadline.composeHeadline(KonjakuHeadline.toHeadlineAnswers({ landform, cannotIssue, isCoarseClass: !t?.fine, meiji }));
+    const t = KonjakuLandNames.toLandformView(landformAnswer), landform = t.value, meiji = KonjakuLandNames.toLandCoverView(landCover);
+    // 言葉は、ここで書かない（domain.md）
+    const { label, head, sub, note, ending } = KonjakuHeadline.composeHeadline({ landform: landformAnswer, landCover });
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
     glossEl.replaceChildren(head.slice(0, head.length - ending.length));
     if (ending) {   // 「でした」の途中で折らない（地図の答えと同じ）
@@ -192,7 +190,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
     // 区分の境目であって、現地の見た目の境目ではない。読めなかったときは、そう言う。
     //   境目は足元の区分から測るので、足元の地形を読めなければ、境目も読めない（地図の「近く」と同じ）
-    const isLandformUnread = !landform || landform.state === Konjaku.STATE.UNREACHABLE;
+    const isLandformUnread = landform.state === Konjaku.STATE.UNREACHABLE;
     say(borderNote, border ? B.note
       : isLandformUnread || !b || b.ok || b.state === Konjaku.STATE.UNREACHABLE ? B.failed : "");
     say(monLead, m.state === "unreachable"
@@ -394,20 +392,20 @@ const createDeepPage = (parts) => (root, arg, host) => {
     // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
     const couldNotRead = (name) => { hasFailed = true; add(name, `うまく${esc(KonjakuWords.UNREAD)}`); };
 
-    const ev = t?.evidence ?? {};
-    if (!t || t.state === Konjaku.STATE.UNREACHABLE) couldNotRead("いまの地形分類");
+    const ev = t.evidence ?? {};
+    if (t.state === Konjaku.STATE.UNREACHABLE) couldNotRead("いまの地形分類");
     else if (t.value && ev.tile) add("いまの地形分類", `${link(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
       + (ev.detail ? `・${esc(ev.detail)}` : ""));
     if (ev.artificialTile) add(KonjakuAnswer.humanMadeLabel(t.artificial),
       `${link(ev.artificialTile, "国土地理院「地形分類（人工地形）」")}<br>区分コード ${esc(String(ev.artificialCode ?? "—"))}`);
-    else if (t?.artificialUnread) couldNotRead(KonjakuAnswer.humanMadeLabel());
+    else if (t.artificialUnread) couldNotRead(KonjakuAnswer.humanMadeLabel());
 
-    const m = await KonjakuLand.meijiPoint(point).catch(() => null);
-    if (m?.evidence?.tile) {
+    const m = await askLandCoverAgain(point);
+    if (m.evidence?.tile) {
       const px = m.evidence.pixel;
       add("明治期の低湿地", `${link(m.evidence.tile, "国土地理院「明治期の低湿地」")}`
         + (px ? `<br>タイル ${esc(String(px[0]))}/${esc(String(px[1]))} の画素 (${esc(String(px[2]))}, ${esc(String(px[3]))})` : ""));
-    } else if (KonjakuLand.toMeijiAnswer(m).reason === "unreachable") couldNotRead("明治期の低湿地");
+    } else if (m.state === Konjaku.STATE.UNREACHABLE) couldNotRead("明治期の低湿地");
     const e = await KonjakuLand.elevation(point).catch(() => null);
     if (e?.evidence?.tile) add("標高", `${link(e.evidence.tile, "国土地理院「標高タイル」")}`
       + (e.evidence.source ? `<br>${esc(e.evidence.source)}` : ""));
@@ -558,12 +556,11 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const frame = [];
     let absent = "";
 
-    // ① 明治期の地図。タイルの URL は verify.js が控えている
-    const m = await KonjakuLand.meijiPoint(point).catch(() => null);
-    const a = KonjakuLand.toMeijiAnswer(m);
+    // ① 明治期の地図。タイルの URL は、答えの evidence に在る
+    const m = await askLandCoverAgain(point), a = KonjakuLandNames.toLandCoverView(m);
     // 画素の位置まで控えているときだけ絵を出す。
     //   資料が作られていない地域では、タイルは控えていても画素が無い（実際に踏んだ）。
-    if (m?.evidence?.tile && Array.isArray(m.evidence.pixel) && m.evidence.pixel.length === 4) {
+    if (m.evidence?.tile && Array.isArray(m.evidence.pixel) && m.evidence.pixel.length === 4) {
       const px = m.evidence.pixel;   // [x, y, px, py]
       const base = Konjaku.tileSource(m.evidence.tile);
       const z = Number(m.evidence.tile.match(/\/(\d+)\/\d+\/\d+\.\w+$/)?.[1] ?? 16);
@@ -666,7 +663,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     // 字も、何を断るかも、地図の画面と同じ landStory（answer.js）が決める。ここは置き場所だけ。
     const shownShares = [], artificialNote = [];
     let artificialRisk = "";
-    for (const r of t?.ok && t.value ? KonjakuAnswer.landStory(t) : []) {   // 区分が無ければ、成り立ちは何も言わない
+    for (const r of t.value ? KonjakuAnswer.landStory(t) : []) {   // 区分が無ければ、成り立ちは何も言わない
       const isRisk = r.type === "risk";
       if (r.isArtificial && isRisk) artificialRisk = r.heading;
       if (!r.heading) shownShares.push(refuse(r.sentence));
@@ -681,7 +678,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     // 明治期の区分の説明と、標高。どちらも後から届く。
     //   ⚠ 凡例は自分の配信物。落ちても節は出す（解説が添わないだけ）。
     //   ⚠ 解説の字は出典のまま。見出しは出典の名称（land-cover-classes.js の字と 4 件違う）。
-    const areaClass = meiji?.kind === "area" && meiji.value;
+    const areaClass = meiji.kind === "area" && meiji.value;
     const [legend, e] = await Promise.all([
       areaClass ? Konjaku.swaleLegend().catch(() => null) : null,
       KonjakuLand.elevation(point).catch(() => null)]);
