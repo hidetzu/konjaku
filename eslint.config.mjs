@@ -41,6 +41,23 @@ const screenNames = namesOf(`DOMParser Image ImageData MutationObserver Offscree
   addEventListener cancelAnimationFrame createImageBitmap devicePixelRatio document getComputedStyle history innerHeight innerWidth
   localStorage location matchMedia navigator removeEventListener reportError requestAnimationFrame scrollBy scrollTo scrollY sessionStorage window`);
 
+// 検査（test/）は、画面の中で動かす所と、Node で動かす所が同じファイルに混ざる。そこは見分けられないので、両方の名を許す。
+const testNames = namesOf("Buffer Headers Request process queueMicrotask setImmediate structuredClone");
+const renderNames = namesOf(`CanvasRenderingContext2D DOMException DOMMatrix Event HTMLScriptElement InputEvent KeyboardEvent MouseEvent Node NodeFilter
+  PageTransitionEvent Storage StorageEvent caches dispatchEvent getSelection indexedDB scheduler visualViewport`);
+// 配る JS が window に置く名。画面の中で動かす所は import できない。
+const pageNames = namesOf(`Konjaku KonjakuAnswer KonjakuDisplacement KonjakuGeo KonjakuLand KonjakuModeBar KonjakuModes KonjakuMonument
+  KonjakuNear KonjakuNearbyWords KonjakuPlaceArg KonjakuSaved KonjakuStatic KonjakuSwale KonjakuWords`);
+// 検査が自分で画面に置いた名（window.near = … の形）。短い名が多いので、置いたファイルの中だけで許す。
+const placedNames = {
+  "basemap": "copyOf heldTurns isHolding made seenTiles",
+  "border-mark": "borderRequests fakes seeBorder",
+  "near-mode": "borderHere copyOf disappeared fakes glided held landProbe nearestFeature sendNone taken waterProbe",
+  "nearby-parts": "FUKAGAWA border finalOne near pressed showNearby",
+  "next": "__limit band fakes image nearestFeature presses quit sentLinks stars timer",
+  "walk": "T",
+};
+
 export default [
   { ignores: ["public/vendor/**", ".claude/worktrees/**"] },
   {
@@ -65,9 +82,11 @@ export default [
   // .js はモジュール。<script> で読むのは、次の 3 つだけ。
   { files: ["**/*.js"], languageOptions: { sourceType: "module" } },
   { files: ["public/pages/theme.js", "public/map/basemap-vector.js", "public/sw.js"], languageOptions: { sourceType: "script" } },
-  // 検査（test/）は見ない。
-  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js", "*.mjs"], languageOptions: { globals: everywhereNames }, rules: { "no-undef": "error" } },
+  { files: ["**/*.js", "**/*.mjs"], languageOptions: { globals: everywhereNames }, rules: { "no-undef": "error" } },
   { files: ["public/**/*.js", "scripts/**/*.mjs"], languageOptions: { globals: screenNames } },
   { files: ["scripts/**/*.mjs"], languageOptions: { globals: namesOf("Buffer process") } },
   { files: ["public/sw.js"], languageOptions: { globals: namesOf("caches self") } },
+  { files: ["test/**/*.mjs"], languageOptions: { globals: testNames } },
+  { files: ["test/render/**/*.mjs"], languageOptions: { globals: { ...screenNames, ...renderNames, ...pageNames } } },
+  ...Object.entries(placedNames).map(([file, names]) => ({ files: [`test/render/${file}.mjs`], languageOptions: { globals: namesOf(names) } })),
 ];
