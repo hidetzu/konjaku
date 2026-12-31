@@ -4,7 +4,6 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -174,27 +173,29 @@ function generate() {
   <alias><family>Konjaku OGP</family><prefer><family>Noto Sans CJK JP</family></prefer></alias>
 </fontconfig>
 `);
-    const pages = [];
-    for (const page of OGP_PAGES) {
+    const made = OGP_PAGES.map((page) => {
       const source = renderSvg(page);
-      mkdirSync(dirname(file(page.svg)), { recursive: true });
-      writeFileSync(file(page.svg), source);
-      const output = join(work, `${page.id}.png`);
-      execFileSync("rsvg-convert", ["--width", String(WIDTH), "--height", String(HEIGHT), "--output", output, file(page.svg)], {
+      const input = join(work, `${page.id}.svg`), output = join(work, `${page.id}.png`);
+      writeFileSync(input, source);
+      execFileSync("rsvg-convert", ["--width", String(WIDTH), "--height", String(HEIGHT), "--output", output, input], {
         env: { ...process.env, FONTCONFIG_FILE: fontConfig },
         stdio: "inherit",
       });
-      const png = readFileSync(output);
-      renameSync(output, file(page.png));
-      pages.push({ id: page.id, ...metadataOf(page, source, png) });
-    }
+      return { page, source, png: readFileSync(output) };
+    });
     const manifest = {
       generatedBy: "npm run ogp",
       rasterizer: execFileSync("rsvg-convert", ["--version"], { encoding: "utf8" }).split("\n")[0],
       font: FONT,
       fontSha256: sha256(readFileSync(file(FONT))),
-      pages,
+      pages: made.map(({ page, source, png }) => ({ id: page.id, ...metadataOf(page, source, png) })),
     };
+    // 全部作れてから書く。途中で落ちたら、1 つも書き替えない
+    for (const { page, source, png } of made) {
+      mkdirSync(dirname(file(page.svg)), { recursive: true });
+      writeFileSync(file(page.svg), source);
+      writeFileSync(file(page.png), png);
+    }
     writeFileSync(file(MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
     check();
   } finally {
