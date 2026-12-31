@@ -1,7 +1,7 @@
 // 2 つの版を比べる道具。移しただけを「同じ」、1 字でも違えば「違う」と言う。守る約束の検査が消えたら、見つからないと言う。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../check/lib.mjs";
 import { compareMoved, comparePromises, findTouches } from "../../scripts/review-diff.mjs";
@@ -71,17 +71,37 @@ test("守る約束の検査: 名が消えたら見つからないと言い、中
     "test/render/a.mjs": "import { must } from \"./lib.mjs\";\nexport const CASES = [\n  { name: \"ほか\", check: () => must(1) },\n  { name: \"外へ送らない\", check: (n) => {\n    must(n === 0);\n  } },\n];\n" };
   const change = (file, from, to, next = table) => comparePromises(table, next, reader(base), reader({ ...base, [file]: base[file].replace(from, to) }));
   const A = "test/render/a.mjs";
-  assert.deepEqual(change(A, "x", "x"), { changed: [], missing: [] });
-  assert.deepEqual(change(A, "must(1)", "must(2)"), { changed: [], missing: [] });
+  assert.deepEqual(change(A, "x", "x"), { changed: [], missing: [], notices: [] });
+  assert.deepEqual(change(A, "must(1)", "must(2)"), { changed: [], missing: [], notices: [] });
   assert.deepEqual(change(A, "\"外へ送らない\"", "\"外へ出ない\"").missing.map((m) => m.id), ["1"]);
   const inside = change(A, "n === 0", "n < 9").changed;
   assert.deepEqual(inside.map((c) => [c.id, c.minus, c.plus]), [["1", [{ line: 5, text: "must(n === 0);" }], [{ line: 5, text: "must(n < 9);" }]]]);
   assert.deepEqual(change("test/render/lib.mjs", "throw new Error()", "return").changed.map((c) => c.helpers), [["test/render/lib.mjs must"]]);
   assert.equal(change(A, "x", "x", []).changed.length, 1);
 });
+test("守る約束の検査: 1 つの区切りに検査が並んでいても、隣の検査の直しでは言わず、外側の行の直しは道具として言う", () => {
+  const table = [{ id: "2", promise: "出典", checks: [{ file: "test/check/a.mjs", name: "出典が在る" }] }];
+  const base = "{\n  const page = read(1);\n  {\n    page.a ? ok(\"出典が在る\") : bad(\"x\");\n  }\n  {\n    page.b ? ok(\"隣\") : bad(\"y\");\n  }\n}\n";
+  const change = (from, to) => comparePromises(table, table, () => base, () => base.replace(from, to)).changed.map((c) => c.helpers ?? c.plus.map((l) => l.text));
+  assert.deepEqual(change("page.b", "page.c"), []);
+  assert.deepEqual(change("page.a", "page.c"), [["page.c ? ok(\"出典が在る\") : bad(\"x\");"]]);
+  assert.deepEqual(change("read(1)", "read(2)"), [["test/check/a.mjs 外側の行"]]);
+});
+test("守る約束の検査: 名の形に当たる検査が替わったら、落とさずに知らせる。表に名で書いた検査は、二度言わない", () => {
+  const table = [{ id: "8", promise: "言い分ける", checks: [{ file: "test/a.mjs", name: "読めない（元）" }], watch: "読めない" }];
+  const base = 'test("読めない（元）", () => one());\ntest("読めない（次）", () => two());\nadd([["読めない（並び）", async () => three()]]);\ntest("別", () => four());\n';
+  const notice = (from, to) => { const r = comparePromises(table, table, () => base, () => base.replace(from, to), ["test/a.mjs"], ["test/a.mjs"]); assert.deepEqual(r.missing, []); return [r.notices[0].count, r.notices[0].lines]; };
+  assert.deepEqual(notice("four", "five"), [2, []]);
+  assert.deepEqual(notice("one", "five"), [2, []]);
+  assert.deepEqual(notice("two", "five"), [2, ['中が替わった: "読めない（次）"']]);
+  assert.deepEqual(notice("three", "five"), [2, ['中が替わった: "読めない（並び）"']]);
+  assert.deepEqual(notice("読めない（次）", "黙る"), [1, ['消えたか、名が替わった: "読めない（次）"']]);
+});
 test("守る約束の検査: 表に書いた検査は、どれもいまの版に在る", () => {
   const table = JSON.parse(readFileSync(join(ROOT, "test/promises.json"), "utf8"));
   assert.ok(table.length && table.every((p) => p.id && p.promise && p.checks.length));
-  const { missing } = comparePromises([], table, () => null, (f) => existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : null);
+  const tests = readdirSync(join(ROOT, "test"), { recursive: true }).filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`);
+  const { missing, notices } = comparePromises([], table, () => null, (f) => existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : null, [], tests);
   assert.deepEqual(missing.map((m) => `${m.id} ${m.what}`), []);
+  assert.deepEqual(notices.filter((n) => !n.count).map((n) => `${n.id} の名の形に、1 つも当たらない`), []);
 });

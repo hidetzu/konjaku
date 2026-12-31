@@ -227,7 +227,9 @@ const stylesOf = (file, text) => {   // 「どの部分の、どの値」を 1 �
 };
 const checkNamesOf = (file, text) => {
   const t = tokensOf(text), out = [];
-  for (let i = 2; i < t.length; i++) if (/string|template/.test(t[i].kind) && ((t[i - 2].value === "name" && t[i - 1].value === ":") || (/^(?:test|it|add|ok)$/.test(t[i - 2].value) && t[i - 1].value === "(")))
+  for (let i = 2; i < t.length; i++) if (/string|template/.test(t[i].kind) && ((t[i - 2].value === "name" && t[i - 1].value === ":")
+    || (/^(?:test|it|add|addCase|ok)$/.test(t[i - 2].value) && t[i - 1].value === "(")
+    || (t[i - 1].value === "[" && t[i + 1]?.value === "," && ["async", "("].includes(t[i + 2]?.value))))   // ["名", async () => …] の並び
     out.push({ file, line: lineAt(text, t[i].at), text: t[i].value });
   return out;
 };
@@ -250,6 +252,11 @@ export const findTouches = (before, after) => {
 
 // ---- 守る約束の検査 ----
 // 表の名を持つ検査を探し、その検査と、そこから呼ぶ道具（検査のフォルダの中だけ）の文を集める
+const partOf = (u, tokens) => {
+  const start = u.tokens[0].at, from = tokens[0].at - start, line = u.line + u.code.slice(0, from).split("\n").length - 1;
+  const code = u.code.slice(from, tokens.at(-1).at - start + tokens.at(-1).value.length);
+  return { ...u, tokens, line, end: line + code.split("\n").length - 1, code, key: tokens.map((t) => t.value).join(JOIN) };
+};
 const checkUnits = (units) => units.flatMap((u) => {
   const open = u.tokens.findIndex((t) => t.value === "[");
   if (u.name !== "CASES" || open < 0) return [u];
@@ -259,13 +266,22 @@ const checkUnits = (units) => units.flatMap((u) => {
     depth += deeper(t);
     if (depth === 1 && t.value === ",") parts.push([]); else parts.at(-1).push(t);
   }
-  const start = u.tokens[0].at;
-  return parts.filter((p) => p.length > 1).map((tokens) => {
-    const from = tokens[0].at - start, line = u.line + u.code.slice(0, from).split("\n").length - 1;
-    const code = u.code.slice(from, tokens.at(-1).at - start + tokens.at(-1).value.length);
-    return { ...u, tokens, line, end: line + code.split("\n").length - 1, code, key: tokens.map((t) => t.value).join(JOIN) };
-  });
+  return parts.filter((p) => p.length > 1).map((tokens) => partOf(u, tokens));
 });
+// 静的検査は、{ } だけの区切りを重ねて書いてある。名の在るいちばん内側の区切りを検査と見る。
+//   外側の行（隣の区切りは除く）は、検査が使う道具として扱う
+const narrow = (u, at) => {
+  const blocks = [], open = [];
+  u.tokens.forEach((t, i) => {
+    if (t.value === "{" && t.kind === "mark") open.push({ from: i, isBare: i === 0 || ["{", "}", ";"].includes(u.tokens[i - 1].value) });
+    else if (t.kind === "template" && t.value.endsWith("${") && !t.value.startsWith("}")) open.push({ from: i, isBare: false });
+    else if (t.value === "}" && t.kind === "mark" || (t.kind === "template" && t.value.startsWith("}") && !t.value.endsWith("${"))) { const b = open.pop(); if (b?.isBare) blocks.push([b.from, i]); }
+  });
+  const around = blocks.filter(([a, b]) => a <= at && at <= b).sort((x, y) => y[0] - x[0]);
+  if (!around.length || around[0][0] === 0) return { unit: u, outside: null };
+  const siblings = blocks.filter((b) => !around.slice(1).includes(b));
+  return { unit: partOf(u, u.tokens.slice(around[0][0], around[0][1] + 1)), outside: u.tokens.filter((_, i) => !siblings.some(([a, b]) => a <= i && i <= b)) };
+};
 const reader = (readFile) => {
   const memo = new Map();
   return (file) => { if (!memo.has(file)) { const text = readFile(file); memo.set(file, text === null ? null : splitJs(file, text, (s) => s)); } return memo.get(file); };
@@ -273,9 +289,9 @@ const reader = (readFile) => {
 const findCheck = (read, { file, name }) => {
   const units = read(file);
   if (!units) return null;
-  const roots = checkUnits(units).filter((u) => u.tokens.some((t) => /string|template/.test(t.kind) && t.value.includes(name)));
-  if (!roots.length) return null;
-  const helpers = new Map(), follow = (f, tokens, own) => {
+  const found = checkUnits(units).map((u) => [u, u.tokens.findIndex((t) => /string|template/.test(t.kind) && t.value.includes(name))]).filter(([, at]) => at >= 0).map(([u, at]) => narrow(u, at));
+  if (!found.length) return null;
+  const roots = found.map((x) => x.unit), helpers = new Map(), follow = (f, tokens, own) => {
     for (const t of tokens) if (t.kind === "word" && t.value !== "CASES" && t.value !== own) {
       const here = read(f)?.find((u) => u.name === t.value);
       const from = here ? null : read(f)?.find((u) => u.import?.names.some((n) => n.local === t.value))?.import;
@@ -287,17 +303,36 @@ const findCheck = (read, { file, name }) => {
       follow(target, unit.tokens, unit.name);
     }
   };
-  for (const u of roots) follow(file, u.tokens, u.name);
+  for (const { unit, outside } of found) {
+    follow(file, unit.tokens, unit.name);
+    if (!outside) continue;
+    const key = outside.map((t) => t.value).join(JOIN), name = `${file} 外側の行`;
+    helpers.set(name, { key: `${helpers.get(name)?.key ?? ""}${key}` });
+    follow(file, outside, unit.name);
+  }
   return { roots, helpers };
 };
-// promises は [{ id, promise, checks: [{ file, name }] }]。readBefore・readAfter は、道から字（無ければ null）を返す
-export const comparePromises = (promisesBefore, promises, readBefore, readAfter) => {
+// 名の形に当たる検査を全部見て、消えた・足した・中が替わった名を返す
+const watchNames = (sides, p) => {
+  const rule = new RegExp(p.watch), strict = (name) => p.checks.some((c) => name.includes(c.name));
+  const [old, now] = sides.map(({ read, names }) => new Map(names.filter((n) => rule.test(n.text) && !strict(n.text))
+    .map((n) => [n.text, findCheck(read, { file: n.file, name: n.text })?.roots.map((u) => u.key).join(JOIN)])));
+  return { count: now.size, lines: [...[...old.keys()].filter((n) => !now.has(n)).map((n) => `消えたか、名が替わった: ${n}`),
+    ...[...now].flatMap(([n, key]) => !old.has(n) ? [`足したか、名が替わった: ${n}`] : old.get(n) !== key ? [`中が替わった: ${n}`] : [])] };
+};
+// promises は [{ id, promise, checks: [{ file, name }], watch, unchecked }]。readBefore・readAfter は、道から字（無ければ null）を返す
+//   checks: 無ければ落とす。watch: 名の形（正規表現）。替わったら知らせるだけで、落とさない。unchecked: 見る検査の無い物
+//   testsBefore・testsAfter は、検査のファイルの道の並び。watch だけが使う
+export const comparePromises = (promisesBefore, promises, readBefore, readAfter, testsBefore = [], testsAfter = []) => {
   const before = reader(readBefore), after = reader(readAfter), out = [], missing = [];
+  const sides = !promises.some((p) => p.watch) ? [] : [[before, readBefore, testsBefore], [after, readAfter, testsAfter]].map(([read, text, tests]) => ({ read, names: tests.flatMap((f) => checkNamesOf(f, text(f) ?? "")) }));
   const rows = new Map(promises.map((p) => [p.id, p]));
   for (const p of promisesBefore) {
     const now = rows.get(p.id);
     if (!now) { out.push({ id: p.id, promise: p.promise, what: "表から、この番号が消えた" }); continue; }
     if (now.promise !== p.promise) out.push({ id: p.id, promise: now.promise, what: `約束の字が替わった（前: ${p.promise}）` });
+    if (now.watch !== p.watch) out.push({ id: p.id, promise: now.promise, what: `知らせる名の形が替わった（前: ${p.watch ?? "無し"}）` });
+    if (String(now.unchecked ?? "") !== String(p.unchecked ?? "")) out.push({ id: p.id, promise: now.promise, what: `「見る検査が無い」の並びが替わった（前: ${p.unchecked?.join("、") ?? "無し"}）` });
     for (const c of p.checks) if (!now.checks.some((x) => x.file === c.file && x.name === c.name)) out.push({ id: p.id, promise: p.promise, what: `表から、この検査が消えた・替わった: ${c.file}「${c.name}」` });
   }
   for (const p of promises) for (const c of p.checks) {
@@ -309,7 +344,8 @@ export const comparePromises = (promisesBefore, promises, readBefore, readAfter)
     const helpers = [...new Set([...old.helpers.keys(), ...now.helpers.keys()])].filter((k) => old.helpers.get(k)?.key !== now.helpers.get(k)?.key && old.helpers.has(k) && now.helpers.has(k));
     if (helpers.length) out.push({ id: p.id, promise: p.promise, what: `検査が呼ぶ道具が替わった: ${title}`, helpers });
   }
-  return { changed: out, missing };
+  const notices = promises.filter((p) => p.watch).map((p) => ({ id: p.id, promise: p.promise, ...watchNames(sides, p) }));
+  return { changed: out, missing, notices };
 };
 
 // ---- 動かす ----
@@ -350,12 +386,17 @@ const main = () => {
   for (const t of touches) { console.log(`  ${t.label}${t.file ? `: ${t.file}` : ""}${t.note ? `（${t.note}）` : ""}${t.minus.length || t.plus.length ? ` −${t.minus.length} ＋${t.plus.length}` : ""}`); printLines(t, t.file); }
   const table = show(b, PROMISES);
   if (table === null) { console.error(`${PROMISES} が無い`); return 1; }
-  const { changed, missing } = comparePromises(JSON.parse(show(a, PROMISES) ?? "[]"), JSON.parse(table), (f) => show(a, f), (f) => show(b, f));
+  const testsAt = (ref) => git("ls-tree", "-r", "-z", "--name-only", ref, "test/").split("\0").filter((f) => f.endsWith(".mjs"));
+  const { changed, missing, notices } = comparePromises(JSON.parse(show(a, PROMISES) ?? "[]"), JSON.parse(table), (f) => show(a, f), (f) => show(b, f), testsAt(a), testsAt(b));
   console.log(`\n守る約束の検査: ${changed.length || missing.length ? "" : "替わっていない"}`);
   for (const x of [...missing, ...changed]) {
     console.log(`  ★${x.id} ${x.promise}\n    ${x.what}`);
     if (x.helpers) console.log(`    ${x.helpers.join("、")}`);
     printLines(x);
+  }
+  for (const x of notices) {
+    console.log(`\n知らせるだけ ★${x.id} ${x.promise}: 名の形に当たる検査 ${x.count} 件${x.lines.length ? "" : "、替わっていない"}`);
+    for (const l of x.lines) console.log(`    ${cut(l)}`);
   }
   if (missing.length) console.log(`\n約束の表の検査が ${missing.length} 件見つからない。名を替えたなら、${PROMISES} も直す`);
   return missing.length ? 1 : 0;
