@@ -61,18 +61,20 @@ const pageNames = namesOf(readdirSync(publicFolder, { recursive: true }).filter(
   .flatMap((path) => readFileSync(new URL(path, publicFolder), "utf8").match(/(?<=^globalThis\.)Konjaku\w*(?= = )/gm) ?? []).join(" "));
 // 検査が自分で画面に置いた名（window.near = … の形）。短い名が多いので、置いたファイルの中だけで許す。
 const placedNames = {
-  "basemap": "copyOf heldTurns isHolding made seenTiles",
-  "border-mark": "borderRequests fakes seeBorder",
   "choice": "box keys list read settle show told",
-  "near-mode": "borderHere copyOf disappeared fakes glided held landProbe nearestFeature sendNone taken waterProbe",
   "nearby-parts": "FUKAGAWA border finalOne findNearby listItems near pressed showNearby",
   "every/no-reply": "__limit",
   "lib-saved": "__limit",
-  "next": "band fakes image nearestFeature presses quit stars timer",
+  "map/basemap": "copyOf heldTurns isHolding made seenTiles",
+  "map/border-mark": "borderRequests fakes seeBorder",
+  "map/frame": "band",
+  "map/move": "image nearestFeature presses quit timer",
+  "map/near": "borderHere copyOf disappeared fakes glided held landProbe nearestFeature sendNone taken waterProbe",
+  "map/save": "fakes stars",
+  "map/show-answer": "fakes seePanel spoken",
   "saved/list": "sentLinks",
   "saved/share": "sentLinks",
   "search-box": "box candidates composing searchForm told",
-  "show-answer": "fakes seePanel spoken",
   "walk": "T",
 };
 

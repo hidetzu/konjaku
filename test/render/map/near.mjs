@@ -2,9 +2,9 @@
 //
 // 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、answerBorder を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
 import { crc32, deflateSync } from "node:zlib";
-import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion, pressTwice } from "./lib.mjs";
-import { map, respondWith, tile, addCopyOf } from "./basemap-fake.mjs";
-import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
+import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion, pressTwice } from "../lib.mjs";
+import { map, respondWith, tile, addCopyOf } from "../basemap-fake.mjs";
+import { METERS_PER_DEGREE, metersPerPixel } from "../../map-math.mjs";
 
 export const CASES = [];
 const bundle = "/data/monument/all.json", path = "/data/walk.json";

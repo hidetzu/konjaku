@@ -2,6 +2,7 @@
 import { must } from "./lib.mjs";
 import { placeAt } from "../map-math.mjs";
 import { waitFor, waitAnswer } from "./lib-page.mjs";
+import { openPage } from "./lib-page.mjs";
 
 // 狭い幅の地図は「地図だけ」で始まる。真ん中の印を押すと、答えの板が出る。
 //   押す場所は、画面に出ている印から取る（利用者と同じ手順）。上がっていれば何もしない。
@@ -91,3 +92,15 @@ export const mapState = (page) => page.evaluate(() => {
     oneLine: show("say") ? document.getElementById("say").textContent : "", announcement: document.getElementById("voice").textContent,
     slot: [...document.querySelectorAll("#modes .tabs__item")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join() };
 });
+export const toPhoto = async (page) => {
+  await pressSeat(page, "photo", "写真");
+  await page.locator("#eras .era[aria-pressed='true']").first().waitFor({ state: "visible" });
+};
+// 写真をやめて、地図に戻す。
+export const leavePhoto = (page) => pressSeat(page, "map", "地図");
+// 「なぜそう言える？」を開く。広い幅だけに在る（狭い幅は、説明を上げるだけ）。
+export const openWhy = async (page) => {
+  await openPage(page);
+  if (!await page.locator(".why__sum").isVisible()) return;
+  if (!await page.locator(".why__sum").evaluate((e) => e.parentElement.open)) await page.locator(".why__sum").click();
+};

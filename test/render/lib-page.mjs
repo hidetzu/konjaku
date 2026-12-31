@@ -1,6 +1,9 @@
 // 画面の検査の手。画面を開く、出るまで待つ、字を大きくする、決まった場所と幅。
 import { must } from "./lib.mjs";
 import { raise } from "./lib-map.mjs";
+import { join } from "node:path";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // **`?ll=` は緯度,経度の順**。**逆に書くと、黙って既定の場所になる。**
 export const TOYOSU = "ll=35.6553,139.7967";     // 旧水部・空中写真 7 年代
@@ -173,4 +176,46 @@ export const captureTelemetry = async (page, sent = []) => {
     await route.fulfill({ status: 204, body: "" });
   });
   return sent;
+};
+export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+// **見出しは「問いへの近さ」順**（2026-08-31。Owner 判断。`public-next/answer.js`）。
+//   **前は「確実性の高い順」**で、**どの土地でも「ここは、…」で始まっていた**（`docs/adr/0030`）。
+//   **いまは 4 通りある**（4 つ目は 2026-09-06 に足した。hidetzu/konjaku#495。Owner 判断）:
+//     明治期に区分がある      ここは 田 でした（上のラベルが「明治期の地図」と名乗る）
+//     地形分類が昔を名指す    ここは、かつて水面で、その後陸地にされた土地
+//     明治期は無いが地形は在る ここは 低地（水の流れがつくった、平らな低い土地）
+//                             **無いことは、答えの下の断りへ移した**（消していない）
+//     どちらも無い            なぜ無いかを、状態ごとに言い分ける（`docs/adr/0056`）
+// **字を書き写さない。****製品（`KonjakuAnswer`）から借りる。**
+//   書き写すと、**言い直したときに製品ではなく検査が落ちる**（`.claude/rules/domain.md`）。
+export const headingShape = (page) => page.evaluate(() => {
+  const s = (document.getElementById("gloss")?.textContent ?? "").trim();
+  const A = window.KonjakuAnswer;
+  if (!A) return { s, shape: null, reason: "KonjakuAnswer が読み込まれていない（この検査が何も見ていない）" };
+  if (/^ここは .+ でした$/.test(s)) return { s, shape: "明治期" };
+  if (/^ここは、.+/.test(s)) return { s, shape: "地形" };
+  // **明治期が無く、地形分類が読めているとき**（区分名を添える形）
+  if (/^ここは .+（.+）$/.test(s)) return { s, shape: "地形" };
+  const none = Object.keys(A.MEIJI_NONE).find((k) => A.MEIJI_NONE[k] === s);
+  return none ? { s, shape: none } : { s, shape: null, reason: "どの形にも当てはまらない" };
+});
+export const isAnswerVisible = async (page, where) => {
+  const r = await headingShape(page);
+  must(r.shape !== null, `${where}で見出しが出ていない（${r.reason ?? ""}）: ${r.s}`);
+  return r;
+};
+
+// 端末の字の大きさを替えて見る。rem の幅や高さの境も、字と一緒に動く（html の fontSize を替えるだけでは動かない）。
+export const changeText = async (fontScale, viewport, inspect) => {
+  const { chromium } = await import("playwright");
+  const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * fontScale}`] });
+  try {
+    const p = await b.newPage({ viewport, serviceWorkers: "block" }), exceptions = [];
+    p.on("pageerror", (e) => exceptions.push(String(e).slice(0, 160)));
+    await p.route("**/api/**", (r) => r.fulfill({ status: 204, body: "" }));
+    const output = await inspect(p);
+    must(!exceptions.length, `画面のエラー: ${exceptions.join("・")}`);
+    return output;
+  } finally { await b.close(); }
 };
