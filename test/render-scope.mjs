@@ -43,7 +43,7 @@ const NO_RENDER = [/^docs\//, /^\.claude\//, /^[^/]+\.md$/, /^\.github\/ISSUE_TE
   //   **実測: 検査コードだけを触った PR でも、実描画が 5 本（約 9 分）走っていた。**
   /^test\/check\.mjs$/, /^test\/check\//, /^test\/unit\//,
   /^test\/search-check\.mjs$/,
-  /^test\/repository-check\.mjs$/, /^test\/search-live-check\.mjs$/,
+  /^test\/repository-check\.mjs$/, /^test\/source-live-check\.mjs$/, /^test\/png\.mjs$/,
   /^test\/vector-live-check\.mjs$/,
   // 触ったファイルから選んで流す、手元の道具。CI は使わない
   /^test\/related\.mjs$/];

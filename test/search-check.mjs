@@ -21,7 +21,7 @@
 //     **地理院がいま生きているかではない。**
 //
 // **ただし、誰も相手先を見なくなってはいけない**（CLAUDE.md §9 の裏返し）。
-//   **本物との疎通は `test/search-live-check.mjs` が、定期・手動で数語だけ確かめる。**
+//   **本物との疎通は `test/source-live-check.mjs` が、週 1 回と手動で 2 語だけ確かめる。**
 //
 // 住所検索は 10req/10秒 の制限がある。**本物を叩くときだけ** 1.5 秒あける。
 
@@ -212,7 +212,7 @@ if (!ONLINE) {
     console.log(`\n\x1b[1m検索の並び（${WORDS.length}語 / fixture）\x1b[0m`);
     console.log(`  ⚠ **外へは 1 本も出ていない。**⚠ 見ているのは「こちらの並べ替え」だけ`);
     console.log(`  fixture は ${meta.takenAt} に取った（${days} 日前）`
-      + `。⚠ **本物との疎通は test/search-live-check.mjs が別に見る**`);
+      + `。⚠ **本物との疎通は test/source-live-check.mjs が別に見る**`);
   }
 } else {
   head(`検索の並び（${WORDS.length}語 / ⚠ **本物の地理院**${UPDATE ? " ・ fixture を取り直す" : ""}）`);

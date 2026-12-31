@@ -32,6 +32,8 @@ const toNumber = (v) => {
   const n = typeof v === "number" || (typeof v === "string" && v.trim()) ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 };
+// 空白だけの名は、名が無いのと同じ。在る名は、前後の空白も含めて、届いた字のまま返す
+const toName = (v) => (typeof v === "string" && v.trim() ? v : null);
 
 // 印の付いた 404 だけが「無い」
 const isNotFound = async (response) => response.status === 404 && (await response.json())?.error?.code === "NOT_FOUND";
@@ -42,7 +44,7 @@ const propertiesOf = (reply) => {
 };
 
 const toSoil = (reply) => {
-  const { JNAME, ARV } = propertiesOf(reply), soil = { microLandform: JNAME || null, amplification: toNumber(ARV) };
+  const { JNAME, ARV } = propertiesOf(reply), soil = { microLandform: toName(JNAME), amplification: toNumber(ARV) };
   // 名も値も無ければ、出すものが無い。黙らずに、取れなかったと言う
   return soil.microLandform === null && soil.amplification === null ? null : soil;
 };
