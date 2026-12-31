@@ -1,0 +1,55 @@
+// 地図の選び方（public/application/land/answer-landform.js）。3 つの地図 × 4 つの返事の 64 通りを、頼んだ順まで見る。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadScript } from "../lib.mjs";
+
+const { KonjakuAnswerLandform, KonjakuAnswerType } = loadScript(["domain/answer.js", "application/land/answer-landform.js"]);
+const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.8, lat: 35.6 };
+const REPLIES = {
+  ok: (detail) => createAnswer({ state: "ok", value: { key: `${detail}Key`, displayKey: `${detail}Key` }, evidence: { tile: detail } }),
+  empty: (detail) => createAnswer({ state: "empty", reason: "noClass", evidence: { tile: detail } }),
+  absent: () => createAnswer({ state: "absent" }),
+  unreachable: () => createAnswer({ state: "unreachable", reason: "tileUnread" }),
+};
+const STATES = Object.keys(REPLIES);
+
+// 詳しい地図と広い地図の返事 → 答え。coarse が "*" の行は、広い地図を頼まない。natural は、区分をどちらの地図から取るか
+const NATURALS = [
+  ["ok", "*", "ok", "detailed"],
+  ["unreachable", "*", "unreachable", null],
+  ["empty", "ok", "ok", "coarse"],
+  ["empty", "empty", "empty", null],
+  ["empty", "absent", "empty", null],
+  ["empty", "unreachable", "unreachable", null],
+  ["absent", "ok", "ok", "coarse"],
+  ["absent", "empty", "empty", null],
+  ["absent", "absent", "absent", null],
+  ["absent", "unreachable", "unreachable", null],
+];
+const REASONS = { empty: "noClass", absent: null, unreachable: "tileUnread" };
+
+test("地図の選び方: 64 通りの答えと、頼んだ地図の並び", async () => {
+  let count = 0;
+  for (const detailed of STATES) for (const coarse of STATES) for (const artificial of STATES) {
+    const asked = [], replies = { detailed, coarse, artificial };
+    const findAt = async (point, detail) => { assert.equal(point, POINT); asked.push(detail); return REPLIES[replies[detail]](detail); };
+    const found = await KonjakuAnswerLandform.createAnswerLandform({ landforms: { findAt } })(POINT);
+    const rows = NATURALS.filter((row) => row[0] === detailed && ["*", coarse].includes(row[1])), label = `${detailed} ${coarse} ${artificial}`;
+    assert.equal(rows.length, 1, label);
+    const [[, wanted, state, from]] = rows;
+    const order = ["detailed", ...(wanted === "*" ? [] : ["coarse"]), ...(from ? ["artificial"] : [])];
+    assert.deepEqual(asked, order, label);
+    if (!from) assert.deepEqual([found.state, found.value, found.reason], [state, null, REASONS[state]], label);
+    else {
+      const isUnread = artificial === "unreachable";
+      assert.deepEqual([found.state, found.reason], isUnread ? ["partial", "artificialUnread"] : ["ok", null], label);
+      assert.equal(found.value.natural.key, `${from}Key`, label);
+      assert.equal(found.value.isCoarse, from === "coarse", label);
+      assert.deepEqual([found.value.artificial.state, found.value.artificial.value?.key ?? null], [artificial, artificial === "ok" ? "artificialKey" : null], label);
+      assert.equal(found.evidence.tile, from, label);
+    }
+    count++;
+  }
+  assert.equal(count, 64);
+});
