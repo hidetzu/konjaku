@@ -1,4 +1,4 @@
-// 地図画面で場所を選ぶ順（public/application/place/select-place.js）。始まりの決め方と字は、where.test.mjs が見る。
+// 地図画面で場所を選ぶ順。始まりの決め方と字は、別の検査が見る。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

@@ -1,5 +1,5 @@
 // 地図画面で、場所を選ぶ。始める、選び直す、画面がそのまま返ってくる、覚える字を作る。
-//   画面が持つのは Place 1 つ。覚えの置き場（source/place/place-memory.js）を読み書きするのは画面で、ここは字を受け取り、字を返す。
+//   画面が持つのは Place 1 つ。覚えの置き場を読み書きするのは画面で、ここは字を受け取り、字を返す。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuSelectPlace
 
@@ -7,7 +7,7 @@ import * as KonjakuPlace from "../../domain/place/place.js";
 
 /** @typedef {import("../../domain/place/place.js").Place} Place */
 
-/** 開いたとき。覚えていた場所、URL の場所、豊洲の順。渡す物と返りは、place.js の decideStart。 */
+/** 開いたとき。覚えていた場所、URL の場所、豊洲の順。渡す物と返りは、decideStart と同じ。 */
 const startPlace = (opening) => KonjakuPlace.decideStart(opening);
 
 /** 選んだとき。 @returns {Place | null} */

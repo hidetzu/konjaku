@@ -1,4 +1,4 @@
-// どこから始めるかと、選んだ場所がどこから来たか（public/domain/place/place.js）。字は answer.js、計測の入口は measure.js の本物を使う。
+// どこから始めるかと、選んだ場所がどこから来たか。字と計測の入口は、作り物でなく本物を使う。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

@@ -95,7 +95,7 @@ const start = (parts) => {
     try { const u = new URL(document.referrer); return u.origin === location.origin && /^\/saved(\.html)?$/.test(u.pathname); }
     catch { return false; }
   };
-  // どこから始めるかは application/place/select-place.js が決める。ここは、画面から読んで渡すだけ。
+  // どこから始めるかは、場所を選ぶ手順（KonjakuSelectPlace）が決める。ここは、画面から読んで渡すだけ。
   //   覚えは、どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
   const openedLl = new URLSearchParams(location.search).get("ll") ?? "";
   let remembered = parts.readPlaceMemory(), navigationType;
@@ -108,7 +108,7 @@ const start = (parts) => {
   let cx = lon2px(initial.place.point.lon);
   let cy = lat2px(initial.place.point.lat);
 
-  // 選んだ場所 { point, origin }。origin（どこから来たか）の正本は、ここ 1 つ。字は answer.js の WHERE、計測に送る入口は toEntryPoint が決める。
+  // 選んだ場所 { point, origin }。origin（どこから来たか）の正本は、ここ 1 つ。字は KonjakuAnswer.WHERE、計測に送る入口は toEntryPoint が決める。
   //   点は、地図を動かしたあとに centerPoint で作る。URL や検索の点をそのまま入れると、地図の点とごくわずかに違い、「印の在る所の答え」と見分けられない。
   const placeAt = (origin) => KonjakuSelectPlace.selectPlace(centerPoint(), origin);
   let place = placeAt(initial.place.origin);
