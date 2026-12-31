@@ -5953,6 +5953,26 @@ for (const [name, viewport, fontScale, js] of [["PC", DESKTOP_WIDTH, 1, true], [
   },
 });
 
+// 出典とメニューは、別のファイルが閉じる。両方が開いているときの焦点は、開いた順にも、読み込む順にもよらない
+for (const [name, viewport] of [["スマホ", SP], ["PC", DESKTOP_WIDTH]]) CASES.push({
+  name: `出典とメニューをキーボードで開いて Esc を押すと、両方が閉じ、焦点はメニューのボタンへ戻る（${name}）`, path: "/", origin: NEXT_BASE, viewport,
+  async check(page) {
+    const parts = { "出典": ".attrib__btn", "メニュー": ".menu__btn" };
+    const press = async (names) => {
+      for (const name of names) { await page.locator(parts[name]).focus(); await page.keyboard.press("Enter"); }
+      const opened = await page.evaluate(() => [...document.querySelectorAll(".attrib[open], .menu[open]")].length);
+      must(opened === names.length, `${names.join("→")}: 開いていない（この検査が何も見ていない）`);
+      await page.keyboard.press("Escape");
+      return page.evaluate(() => [document.querySelectorAll(".attrib[open], .menu[open]").length, document.activeElement.className].join(" "));
+    };
+    for (const [names, wanted] of [[["出典", "メニュー"], "0 menu__btn"], [["メニュー", "出典"], "0 menu__btn"], [["出典"], "0 attrib__btn"], [["メニュー"], "0 menu__btn"]]) {
+      const seen = await press(names);
+      must(seen === wanted, `${names.join("→")} のあと Esc: ${seen}（${wanted} のはず）`);
+    }
+    return "2 つの順と、片方だけ";
+  },
+});
+
 // 件数は、保存したその場と、ほかのタブで変わったときにも合う。読めないときは、件数を言わない。
 CASES.push({
   name: "上の帯の件数が、いまの控えと合う", path: "/terms", origin: NEXT_BASE, viewport: SP,

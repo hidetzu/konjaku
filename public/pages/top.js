@@ -335,11 +335,12 @@ const start = (parts) => {
     if (heightCredit.hidden === isHeightShown) heightCredit.hidden = !isHeightShown;
   }
   document.addEventListener("pointerdown", (e) => { if (!attrib.contains(e.target)) attrib.open = false; });
+  // メニューも一緒に開いていれば、焦点はメニューのボタンへ戻す。menu.js があとから動くよう、こちらは先に聞く（読み込む順に頼らない）
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !attrib.open) return;
     attrib.open = false;
     attrib.querySelector("summary").focus();
-  });
+  }, true);
 
   // 届かなかった絵は隠す。残すと、壊れた絵の印と灰色の枠が地図に重なる。読めなかったことは字で言う。
   const onArrived = () => {
