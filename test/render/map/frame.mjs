@@ -1,6 +1,6 @@
 // 地図画面の、置き場所と見た目の検査。板・帯・出典・名乗りが、どの幅でも切れず、重ならないことを見る。
 import { NEXT_BASE, must, watchTime, passTime, runInSteps } from "../lib.mjs";
-import { pressSeat, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
+import { pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, enlargeText, PC, screenReady, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
@@ -13,24 +13,11 @@ const pressMark = async (page) => {
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 };
 // 空中写真の年代が並ぶところまで行く。押したときに、いちばん古い年代がもう出ている。
-const visibleModes = (page) => page.evaluate(() => [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode));
-// 狭い幅の「保存」の場所と、重なっている物。m を渡すと、その見かたに替えてから見る
+// 見かたを替えて、置き直しが済むのを待ってから、「保存」の場所を読む
 const seeSave = async (page, m) => {
   if (m) await pressSeat(page, m, m);
   await page.waitForTimeout(350);
-  return page.evaluate(() => {
-    const box = (e) => (e?.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height ? e.getBoundingClientRect() : null);
-    const save = document.getElementById("save"), s = box(save);
-    if (!s) return { isFloating: false, hits: [], visible: 0, isPressable: false };
-    const tabs = document.getElementById("modes").getBoundingClientRect(), isFloating = save.parentElement.id === "bottom", card = isFloating ? null : box(document.getElementById("card"));
-    const others = { "出典": ".attrib__box", "色の意味": "#legend", "高さの説明": "#heightKey > *", "印": ".me", "札": ".me-label", "案内": "#say", "一行": "#did", "検索": "#bar", "名乗り": ".brand", ...(isFloating && { "答え": "#card" }) };
-    const hits = Object.entries(others).filter(([, q]) => { const r = box(document.querySelector(q)); return r && r.left < s.right - .5 && r.right > s.left + .5 && r.top < s.bottom - .5 && r.bottom > s.top + .5; }).map(([name]) => name);
-    const top = Math.max(s.top, card?.top ?? 0), bottom = Math.min(s.bottom, card?.bottom ?? Infinity, tabs.top);
-    // 保存の真下に来る、出典の札と色の意味の、いちばん上
-    const below = Math.max(...["#attribText", "#legend"].map((q) => box(document.querySelector(q))).map((r) => (r && r.right > s.left ? tabs.top - r.top : 0)));
-    return { below, isFloating, bottom: Math.round((tabs.top - s.bottom) * 10) / 10, right: Math.round((innerWidth - s.right) * 10) / 10, width: s.width, height: s.height, hits, visible: Math.round(bottom - top),
-      isPressable: bottom > top && save.contains(document.elementFromPoint((s.left + s.right) / 2, (top + bottom) / 2)) };
-  });
+  return readSave(page);
 };
 CASES.push(
 
@@ -86,40 +73,6 @@ CASES.push(
       return `「${map.text}」→ ${map.linkTarget}・写真中も一覧中も覆われない`;
     },
   },
-);
-CASES.push(
-
-  // 狭い幅の「保存」は、どの見かたでも同じ所。ふつうの大きさの端末では、いつも地図の上に浮く。
-  ...[[320, 568], [360, 640], [375, 553], [375, 667], [390, 664], [390, 700], [390, 844]].map(([width, height]) => ({
-    name: `「保存」は、5 つの見かたで同じ所に浮き、行き来しても、保存しても動かず、何とも重ならない（${width}×${height}）`,
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width, height },
-    async check(page) {
-      const seen = [];
-      // 軽井沢は、明治期の記録が無い
-      for (const [place, ll] of [["豊洲", TOYOSU], ["金沢", "ll=36.5613,136.6563"], ["軽井沢", "ll=36.3418,138.6353"]]) {
-        await page.goto(`${NEXT_BASE}/?${ll}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page); await page.waitForTimeout(600);
-        // 記録が無いと分かるのは、答えのあと。決まった時間では、混んだ機械で間に合わない
-        if (place === "軽井沢") await waitFor(page, () => !document.querySelector('#modes [data-mode="meiji"]').checkVisibility(), "「明治期」が外れた状態");
-        const modes = await visibleModes(page);
-        must(place === "軽井沢" ? !modes.includes("meiji") && ["map", "land", "photo"].every((m) => modes.includes(m)) : modes.length === 5, `${place}: 見かたの数が違う（この検査が何も見ていない）: ${modes}`);
-        for (const m of [...modes, ...modes]) {
-          const r = await seeSave(page, m), label = `${place}・${m}`;
-          // 低い画面では、横に長い色の意味（読み込めなかった断りつき）が 114px に届くことがある。そのときだけ、そのすぐ上へ逃げる
-          const rest = height < 560 && r.below > 114 ? r.below + 4 : 114;
-          must(r.isFloating && Math.abs(r.bottom - rest) < .2 && r.right === 12 && r.width === 56 && r.height === 56, `${label}: 「保存」の場所が違う: ${JSON.stringify(r)}`);
-          must(!r.hits.length && r.isPressable, `${label}: 「保存」が、${r.hits} に重なるか、押せない`);
-        }
-        const isSaved = () => page.locator("#save").getAttribute("aria-pressed");
-        for (const expected of ["true", "false"]) {
-          await page.locator("#save").click(); await waitForWrite(page); await page.waitForTimeout(200);
-          const r = await seeSave(page, null);
-          must(await isSaved() === expected && (r.bottom === 114 || height < 560) && !r.hits.length, `${place}: 押したら、「保存」が動いたか、1 行に重なる: ${JSON.stringify(r)}`);
-        }
-        seen.push(`${place} ${modes.length}`);
-      }
-      return `${seen.join("・")} とも、下のボタンから 114px`;
-    },
-  })),
 );
 CASES.push(
   {

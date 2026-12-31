@@ -21,6 +21,20 @@ export const pressSeat = async (page, m, name) => {
   for (let i = 0; i < 20 && await slot.getAttribute("aria-pressed") !== "true"; i++) { if (i) await page.waitForTimeout(100); await slot.click(); }
   must(await slot.getAttribute("aria-pressed") === "true", `「${name}」を押しても、選ばれない`);
 };
+// 狭い幅の「保存」の場所と、重なっている物
+export const readSave = (page) => page.evaluate(() => {
+  const box = (e) => (e?.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height ? e.getBoundingClientRect() : null);
+  const save = document.getElementById("save"), s = box(save);
+  if (!s) return { isFloating: false, hits: [], visible: 0, isPressable: false };
+  const tabs = document.getElementById("modes").getBoundingClientRect(), isFloating = save.parentElement.id === "bottom", card = isFloating ? null : box(document.getElementById("card"));
+  const others = { "出典": ".attrib__box", "色の意味": "#legend", "高さの説明": "#heightKey > *", "印": ".me", "札": ".me-label", "案内": "#say", "一行": "#did", "検索": "#bar", "名乗り": ".brand", ...(isFloating && { "答え": "#card" }) };
+  const hits = Object.entries(others).filter(([, q]) => { const r = box(document.querySelector(q)); return r && r.left < s.right - .5 && r.right > s.left + .5 && r.top < s.bottom - .5 && r.bottom > s.top + .5; }).map(([name]) => name);
+  const top = Math.max(s.top, card?.top ?? 0), bottom = Math.min(s.bottom, card?.bottom ?? Infinity, tabs.top);
+  // 保存の真下に来る、出典の札と色の意味の、いちばん上
+  const below = Math.max(...["#attribText", "#legend"].map((q) => box(document.querySelector(q))).map((r) => (r && r.right > s.left ? tabs.top - r.top : 0)));
+  return { below, isFloating, bottom: Math.round((tabs.top - s.bottom) * 10) / 10, right: Math.round((innerWidth - s.right) * 10) / 10, width: s.width, height: s.height, hits, visible: Math.round(bottom - top),
+    isPressable: bottom > top && save.contains(document.elementFromPoint((s.left + s.right) / 2, (top + bottom) / 2)) };
+});
 // 「成り立ち」を選んだときだけ、地図に色が付く。
 export const toFormation = async (page) => {
   await pressSeat(page, "land", "成り立ち");
