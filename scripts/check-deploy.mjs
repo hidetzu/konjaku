@@ -1,16 +1,10 @@
-// 出した v0.1.0 が、⚠ **本当にその内容で配られているか**を見る（`docs/adr/0070`）。
+// 出した物が、本当にその内容で配られているかを見る。
 //
-// ⚠ **「デプロイが成功した」は、⚠ 「出ている」ではない**（`CLAUDE.md` §1）。
-//   ⚠ **配った実体を取り直して、⚠ 手元と突き合わせる。**
+// 「デプロイが成功した」は、「出ている」ではない。配った実体を取り直して、手元と突き合わせる。
 //
-// ⚠ **`/version.json` は使えない。**⚠ あれは β 版の仕組みで、⚠ `public/` は持たない
-//   （`docs/adr/0050`「引き継がない」）。⚠ **だから中身そのものを見る。**
+// 判定は `judge()` の 1 か所。静的検査がここを直に呼ぶ。
 //
-// ⚠ **判定は `judge()` の 1 か所**。⚠ **静的検査がここを直に呼ぶ**ので、
-//   ⚠ **「robots.txt は前に足されてよい」の主張が、⚠ 実際に効いているかを機械で見られる**
-//   （⚠ ワークフローの中に bash で書いていたときは、⚠ 誰も確かめられなかった）。
-//
-// 待ち方は `nextAction()` の 1 か所（2026-12-29 に変えた。`docs/adr/0070` の追記）。
+// 待ち方は `nextAction()` の 1 か所。
 //   出した直後は、新しい版と古い版が混ざって返る。一致したファイルが、次に古いほうへ戻ることもある。
 //   だから回数で切らず、「全部のファイルが、続けて 2 回一致した」で通し、締め切りを過ぎたら落とす。
 //
@@ -25,12 +19,11 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DIR = join(ROOT, "public");
 
-// ⚠ **配られないもの。**⚠ **Cloudflare が読み取って消費するので、⚠ URL としては 404 になる**
-//   （⚠ 実測 2026-08-29: `konjaku.hidetzu.work/_headers` は 404）。
-//   ⚠ **取れないことを「届いていない」と読むと、⚠ 嘘になる**（`CLAUDE.md` §1）。
+// 配られないもの。Cloudflare が読み取って消費するので、URL としては 404 になる。
+//   取れないことを「届いていない」と読まない。
 export const NOT_SERVED = new Set(["_headers", "_redirects"]);
 
-// ⚠ **前に足されることを許すもの。**⚠ **理由を必ず添える**（⚠ 空の許可を作らない）。
+// 前に足されることを許すもの。理由を必ず添える（空の許可を作らない）。
 export const PREPENDED = new Map([
   ["robots.txt",
     "⚠ Cloudflare の Managed robots.txt が前に挿入される（zone 全体の設定で、こちらからは外せない）。"
@@ -39,8 +32,8 @@ export const PREPENDED = new Map([
 
 /**
  * 1 ファイル分の判定。
- * ⚠ **`served` が `null` は「取れなかった」。**⚠ **「無い」と区別する**（`CLAUDE.md` §1）。
- * ⚠ 中身は latin1 で持つ（⚠ 1 バイト単位で比べるため）。
+ * `served` が `null` は「取れなかった」。「無い」と区別する。
+ * 中身は latin1 で持つ（1 バイト単位で比べるため）。
  */
 export function judge(rel, local, served) {
   if (served === null) {
@@ -67,7 +60,7 @@ async function walk(dir) {
   return out.sort();
 }
 
-// 待ち方の数。5 分は測って決めた数ではない（`docs/adr/0070` の追記）。
+// 待ち方の数。5 分は測って決めた数ではない。
 export const requiredStreak = 2;                  // 全部一致した回が、続けて何回要るか
 export const intervalMs = 15_000;                 // 取り直すまでの間
 export const deadlineMs = 5 * 60_000;       // 始めてから、ここまでに通らなければ落とす
@@ -102,8 +95,7 @@ export async function fetchFile(url, { single = singleTimeoutMs, stop } = {}) {
     // `cf-ray` の終わりが、返した Cloudflare の場所（例: …-NRT）
     place = /-([A-Z]{3})$/.exec(res.headers.get("cf-ray") ?? "")?.[1] ?? "不明";
     status = res.status;
-    // ⚠ `/index.html` は `/` へ送られる。⚠ **追わないと本文が空で返る**
-    //   （⚠ 実測 2026-08-29: ⚠ 空文字を「本番の中身」として読んでいた）
+    // `/index.html` は `/` へ送られる。追わないと本文が空で返り、空文字を「本番の中身」として読んでしまう
     if (!res.ok) { await res.body?.cancel(); return { body: null, place, why: `HTTP ${status}` }; }
     return { body: Buffer.from(await res.arrayBuffer()).toString("latin1"), place };
   } catch (e) {
@@ -118,7 +110,7 @@ export async function fetchFile(url, { single = singleTimeoutMs, stop } = {}) {
 /**
  * 通るか、締め切りまで取り直す。通れば true。
  * @param files `[名前, 手元の中身（latin1）]` の並び
- * ⚠ **毎回、全部のファイルを取り直す。**一致したものも、次に古いほうへ戻ることがある。
+ * 毎回、全部のファイルを取り直す。一致したものも、次に古いほうへ戻ることがある。
  * 取り方・時計・待ち方は差し替えられる（静的検査が、外へ出ずに回すため）。
  */
 export async function compareDeploy(files, url, {
@@ -160,8 +152,7 @@ const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slic
 
 async function main() {
   const origin = (arg("origin") ?? "").replace(/\/+$/, "");
-  // 古い写しを避けるつもりで付けている。⚠ **効いているとは言えない**（2026-12-29 に見た。
-  //   初めて使う値でも `cf-cache-status: HIT` で、etag もクエリなしと同じ。`docs/adr/0070` の追記）。
+  // 古い写しを避けるつもりで付けているが、効いているとは言えない（初めて使う値でも `cf-cache-status: HIT` で、etag もクエリなしと同じ）。
   //   だから、この印には頼らない。混ざりは `nextAction()` の「続けて 2 回」で見る。
   const cb = arg("cb") ?? String(Date.now());
   if (!origin) {
@@ -172,7 +163,7 @@ async function main() {
   const all = await walk(DIR);
   const targets = all.filter((f) => !NOT_SERVED.has(f));
   const skipped = all.filter((f) => NOT_SERVED.has(f));
-  // ⚠ **走者が 1 行目で名乗る**（`CLAUDE.md` §9。⚠ 数は走者が出す）
+  // 走者が 1 行目で名乗る（数は走者が出す）
   console.log(`出したものの照合: ${targets.length} ファイル（${origin}）`
     + (skipped.length ? ` ／ 配られない ${skipped.length}: ${skipped.join(" ")}` : ""));
   if (!targets.length)
@@ -190,5 +181,5 @@ async function main() {
   process.exit(1);
 }
 
-// ⚠ **静的検査は、ここの関数を借りる。**⚠ **読み込んだだけで外へ出ないようにする。**
+// 静的検査は、ここの関数を借りる。読み込んだだけで外へ出ないようにする。
 if (process.argv[1] && process.argv[1].endsWith("check-deploy.mjs")) await main();
