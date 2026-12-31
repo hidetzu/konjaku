@@ -135,7 +135,7 @@ const 碑 = new Map();
     && N.まとめる("absent", "unreachable") === "unreachable", "散歩道だけの場所で、「近く」が消える");
 
   // 印。道が無ければ番号は 0 個で、碑と境目は残る
-  const 列 = [{ id: "a", kind: "monument", 点: [139.8, 35.67] }, { id: "border", kind: "border", 点: undefined }];
+  const 列 = [{ id: "a", kind: "monument", 点: { lon: 139.8, lat: 35.67 } }, { id: "border", kind: "border", 点: undefined }];
   const px = ({ lon, lat }) => [lon, lat], 有 = W.印(近(深.stops[2].lat, 深.stops[2].lon), 列, px, [1, 2]), 無印 = W.印(外, 列, px, [1, 2]);
   見る(有.目印.length === 8 && 有.選択 === 3 && 有.目印[2].x === 深.stops[2].lon && 有.目印[2].名前 === "新大橋", "番号の印が違う");
   見る(無印.目印.length === 0 && 無印.選択 === null && 無印.近く.length === 1 && 無印.近く[0].y === 35.67, `道が無いときの印が違う: ${JSON.stringify(無印)}`);

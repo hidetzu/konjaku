@@ -43,10 +43,10 @@ test("1 画素の広さと、m でずらした所が、文書の値と合う", (
 });
 
 test("public/geo.js も、同じ文書の例と合う", () => {
-  const { 位置, 経度, 緯度, 半径 } = loadScript("geo.js").KonjakuGeo;
+  const { 位置, 経度, 緯度, 半径 } = loadScript(["domain/displacement.js", "geo.js"]).KonjakuGeo;
   assert.equal(半径, EARTH_RADIUS_M);
   for (const [name, lon, lat, z, tile] of TILES) {
-    const p = 位置(lon, lat, z);
+    const p = 位置({ lon, lat }, z);
     assert.deepEqual([Math.floor(p.x), Math.floor(p.y)], tile, name);
     near(経度(p.x, z), lon, 1e-9, `${name} 経度`); near(緯度(p.y, z), lat, 1e-9, `${name} 緯度`);
   }

@@ -4,14 +4,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuGeo } = loadScript("geo.js");
+const { KonjakuGeo } = loadScript(["domain/displacement.js", "geo.js"]);
 const { fitPlaces, placeNumbers } = loadScript("near-map.js", { KonjakuGeo }).KonjakuNearMap;
 const plain = (value) => JSON.parse(JSON.stringify(value));   // 別の器の配列を、こちらの配列にする
 
 // 選んだ場所から、右へ dx・下へ dy 画素の点。画素の真ん中に置き、端数で隣の画素にしない
 const zoom = 16, view = { zoom, width: 480, height: 360, margin: 24 };
 const hereX = 58217 * 256 + 100, hereY = 25808 * 256 + 100;
-const at = (dx, dy) => [KonjakuGeo.経度((hereX + dx + 0.5) / 256, zoom), KonjakuGeo.緯度((hereY + dy + 0.5) / 256, zoom)];
+const at = (dx, dy) => ({ lon: KonjakuGeo.経度((hereX + dx + 0.5) / 256, zoom), lat: KonjakuGeo.緯度((hereY + dy + 0.5) / 256, zoom) });
 const fit = (...offsets) => plain(fitPlaces(at(0, 0), offsets.map((p) => p && at(...p)), view));
 const indexes = (result) => result.inside.map((x) => x.index);
 

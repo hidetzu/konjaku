@@ -24,7 +24,7 @@ const 碑 = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterNam
 // 枚数は、読めた・404・読めなかった。
 const 枚数 = ([tiles, absent, unread]) => ({ tiles, absent, unread });
 const 境 = (m, 枚 = [9, 0, 0]) => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m, 方角: 3,
-  点: [139, 35], evidence: 枚数(枚) });
+  点: { lon: 139, lat: 35 }, evidence: 枚数(枚) });
 // readableMeters は、読んだ範囲が、その場所から何 m 先まで在るか。
 const 無境 = (why, 枚 = [9, 0, 0], readableMeters = 547) => ({ ok: false, state: "absent", value: null, why, evidence: { ...枚数(枚), readableMeters } });
 
@@ -221,7 +221,7 @@ const 前の字 = {
       const status = statusOf(++本);
       return { ok: status === 200, status, json: async () => 全面 };
     } });
-    return async () => N.見分ける({ monument: { state: "ok", items: [] }, border: await Konjaku.border(139.7967, 35.6553) });
+    return async () => N.見分ける({ monument: { state: "ok", items: [] }, border: await Konjaku.border({ lon: 139.7967, lat: 35.6553 }) });
   };
   const 出た = [];
   for (const 端 of [200, 404, 500]) 出た.push((await openBorder((n) => (n === 1 ? 端 : 200))()).state);

@@ -284,8 +284,8 @@
   function 境目を置く(left, top, w, h) {
     //   狭い幅で説明を上げていないときは、1 行が出ていないので、印も出さない（意味の分からない輪を残さない）。
     const 出す = !!境目の点 && !era && !edgeEl.hidden && !(狭い && 高さ !== "more") && 見る !== "meiji" && 見る !== "near";
-    const 写す = (lon, lat) => [lon2px(lon) - left, lat2px(lat) - top], [x, y] = 出す ? 写す(...境目の点) : [];
-    輪?.update(出す ? { ここ: 写す(答えの点.lon, 答えの点.lat), 避ける: 印の所(), 浮くもの: 箱たち(浮くもの), 選択: null, 目印: [], 近く: [{ id: "border", 種類: "border", x, y }] } : null);
+    const 写す = (point) => [lon2px(point.lon) - left, lat2px(point.lat) - top], [x, y] = 出す ? 写す(境目の点) : [];
+    輪?.update(出す ? { ここ: 写す(答えの点), 避ける: 印の所(), 浮くもの: 箱たち(浮くもの), 選択: null, 目印: [], 近く: [{ id: "border", 種類: "border", x, y }] } : null);
   }
   // 「ここ」の印と札の四角。ほかの印を重ねない
   const 印の所 = () => 箱たち([me, meLabel]);
@@ -476,7 +476,7 @@
     seen = tally;
     欠け = !unreadCount ? "" : tally.size ? "一部" : "全部";
     let boundedShapes = null;   // 囲む四角は、初めて色に重ねたときに 1 度だけ求める。塗るときと、重ねることの無いスマホでは、求めない
-    paintedNameAt = (x, y) => KonjakuHint.shapeNameAt(px2lon(x), px2lat(y),
+    paintedNameAt = (x, y) => KonjakuHint.shapeNameAt({ lon: px2lon(x), lat: px2lat(y) },
       boundedShapes ??= paintedShapes.map((shape) => ({ ...shape, bounds: KonjakuHint.boundsOf(shape.geometry) })));
     塗り終えた = true;
     drawLegend();
@@ -730,7 +730,7 @@
     選んだ: (印) => 印を選ぶ(印),
     避ける: 印の所,
     名が出た: (目印) => 下地.印の名を除く(目印.map((s) => ({ 文: s.名前, x: lon2px(s.lon), y: lat2px(s.lat) }))),
-    境目: (point) => Konjaku.border(point.lon, point.lat).catch(() => null),
+    境目: (point) => Konjaku.border(point).catch(() => null),
     変わった: () => { 帯へ伝える(); if (見る === "near") { drawAnswer(); 近く.描き直す(); } },
   });
 
@@ -803,15 +803,15 @@
       if (seq === askSeq) { 読めた[名] = v; 見かた = KonjakuModes.見分ける(読めた); 帯へ伝える(); }
       return v;
     };
-    const point = centerPoint(), { lon, lat } = point;
+    const point = centerPoint();
     名乗る();
     断る("");   // 場所が変わったら、前の断りは残さない
     // 見出しは明治期の答えを使うので、地形分類を待ってから投げると往復が 2 回直列になる。
     //   同時に投げる。待ち時間は max になり、いままでの最悪値（どちらも 8 秒で打ち切り）を超えない。
     //   実測 2026-08-31（手元・375×667）: 明治期は地形分類の 0〜30ms 後に届いた。
-    const 地形の約束 = KonjakuLand.terrain(lon, lat).catch(() => null).then(入れる("terrain"));
+    const 地形の約束 = KonjakuLand.terrain(point).catch(() => null).then(入れる("terrain"));
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
-    const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat).then(入れる("meiji"));
+    const 明治期の約束 = KonjakuLand.meijiAnswer(point).then(入れる("meiji"));
     asked = { point, terrain: 地形の約束, meiji: 明治期の約束 };
     // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
     (async () => {
@@ -823,7 +823,7 @@
     const v = await 地形の約束;
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
     調べ中 = null;
-    const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
+    const 写真の約束 = KonjakuLand.photos(point).catch(() => null).then(入れる("photos"));
     答えの点 = point; isAnswered = true;
     空にする();
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
@@ -867,7 +867,7 @@
     drawLegend();
     // ⚠ **足元の判定が出た。**⚠ **その場所は送らない。**⚠ **出どころだけ送る。**
     Konjaku計測.起こす("map_opened", { 入口: 出どころ });
-    drawEdge(lon, lat);
+    drawEdge(point);
   }
 
   // 前の場所の答えを、画面から消す。共有も、次の判定が出るまで隠す。
@@ -902,10 +902,10 @@
   //   出せない土地では、行ごと出さない。出せない理由も書かない。
   //   古い結果で、いまの画面を上書きしない（.claude/rules/javascript.md）。
   let 境目の番 = 0;
-  // ⚠ **境目の最短点**（`[経度, 緯度]`）。⚠ **`border.js` が返したものを控えるだけ。**
+  // ⚠ **境目の最短点**。⚠ **`border.js` が返したものを控えるだけ。**
   //   ⚠ **こちらで計算し直さない**（掟 6）。⚠ **描くのは `境目を置く()` の 1 か所。**
   let 境目の点 = null;
-  async function drawEdge(lon, lat) {
+  async function drawEdge(point) {
     const 番 = ++境目の番;
     edgeEl.hidden = true; edgeEl.removeAttribute("aria-current");
     // ⚠ **前の場所の点を、⚠ 次の場所へ持ち越さない**（⚠ 投げる前に消す）。
@@ -915,7 +915,7 @@
     const r = await 近く.境目を引く();   // 「近く」も同じ答えを使う
     if (番 !== 境目の番) return;
     if (!r?.ok || !r.value || !r.from) return;
-    境目の点 = Array.isArray(r.点) ? r.点 : null;
+    境目の点 = r.点 ?? null;
     // 字は answer.js が持つ。ここでは何を渡すかだけ決める。
     edgeText.textContent = KonjakuAnswer.BORDER.一行({ 方角: r.方角, m: r.m, 区分: r.value });
     edgeEl.hidden = false;
@@ -1331,9 +1331,8 @@
   const groundRecord = (value) => (value ? { value, gloss: KonjakuWords.groundGloss(value) } : {});
   const meijiRecord = (m) => (m?.kind === "area" && m.value ? { meiji: m.value } : {});
   async function fillGround(point) {
-    const { lon, lat } = point;
     const a = asked && isSamePoint(asked.point, point) ? asked
-      : { terrain: KonjakuLand.terrain(lon, lat).catch(() => null), meiji: KonjakuLand.meijiAnswer(lon, lat) };
+      : { terrain: KonjakuLand.terrain(point).catch(() => null), meiji: KonjakuLand.meijiAnswer(point) };
     const [v, m] = await Promise.all([a.terrain, a.meiji.catch(() => null)]);
     const more = { ...groundRecord(v?.value), ...meijiRecord(m) };
     if (Object.keys(more).length) await fillSaved(point, more);
@@ -1603,9 +1602,9 @@
     if (!b) return;
     // places.js が返す行は ll（[lon, lat]）を持つ。応答の生の形ではない。
     const 行 = hits._list?.[+b.dataset.i];
-    const c = 行?.ll;
-    if (!c) return;
-    cx = lon2px(c[0]); cy = lat2px(c[1]);
+    const point = 行?.ll && createPoint({ lon: 行.ll[0], lat: 行.ll[1] });
+    if (!point) return;
+    cx = lon2px(point.lon); cy = lat2px(point.lat);
     // 選んだ候補の字を、窓へ戻す。
     //   前は打った字のままだった（実測 2026-09-06・本番: 「静岡市」と打って
     //   「静岡市役所」を選んでも、窓は「静岡市」のまま。地図だけが市役所へ動いた）。

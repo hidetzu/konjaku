@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuGeo } = loadScript("geo.js");
+const { KonjakuGeo } = loadScript(["domain/displacement.js", "geo.js"]);
 const { boundsOf, shapeNameAt, pixelNameAt, placeHint } = loadScript("hint.js", { KonjakuGeo }).KonjakuHint;
 const withBounds = (shape) => ({ ...shape, bounds: boundsOf(shape.geometry) });
 const ring = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
@@ -12,13 +12,13 @@ test("塗った形: 上に塗った色の名を言う。穴の中と、塗って
   const shapes = [{ name: "下", geometry: { type: "Polygon", coordinates: [ring(0, 0, 10, 10), ring(4, 4, 6, 6)] } },
     { name: "上", geometry: { type: "MultiPolygon", coordinates: [[ring(8, 0, 12, 10)], [ring(20, 0, 22, 2)]] } }].map(withBounds);
   for (const [label, x, y, expected] of [["下だけ", 1, 1, "下"], ["重なる所", 9, 1, "上"], ["離れた面", 21, 1, "上"], ["穴の中", 5, 5, ""], ["外", 15, 5, ""]])
-    assert.equal(shapeNameAt(x, y, shapes), expected, label);
-  assert.equal(shapeNameAt(1, 1, []), "", "まだ何も塗っていない");
+    assert.equal(shapeNameAt({ lon: x, lat: y }, shapes), expected, label);
+  assert.equal(shapeNameAt({ lon: 1, lat: 1 }, []), "", "まだ何も塗っていない");
 });
 
 test("形を囲む四角: 離れた面も入れて囲む。面の無い形は、どこも囲まない", () => {
   assert.deepEqual({ ...boundsOf({ type: "MultiPolygon", coordinates: [[ring(8, 1, 12, 10)], [ring(20, 0, 22, 2)]] }) }, { west: 8, south: 0, east: 22, north: 10 });
-  for (const geometry of [null, { type: "Point", coordinates: [1, 1] }, { type: "Polygon", coordinates: [] }]) assert.equal(shapeNameAt(1, 1, [withBounds({ name: "無い", geometry })]), "");
+  for (const geometry of [null, { type: "Point", coordinates: [1, 1] }, { type: "Polygon", coordinates: [] }]) assert.equal(shapeNameAt({ lon: 1, lat: 1 }, [withBounds({ name: "無い", geometry })]), "");
 });
 
 test("四角で先に外しても、全部の縁をたどったときと同じ名になる", () => {
@@ -28,12 +28,12 @@ test("四角で先に外しても、全部の縁をたどったときと同じ�
   const face = (x, y, size, hasHole) => [blob(x, y, size), ...(hasHole ? [blob(x, y, size * .25)] : [])];
   const shapes = Array.from({ length: 60 }, (_, i) => { const x = random() * 100, y = random() * 100, size = 2 + random() * 14;
     return withBounds({ name: `形${i}`, geometry: i % 5 ? { type: "Polygon", coordinates: face(x, y, size, i % 2) } : { type: "MultiPolygon", coordinates: [face(x, y, size, i % 2), face(random() * 100, random() * 100, size, false)] } }); });
-  const nameByFullSearch = (x, y) => shapes.findLast(({ geometry }) => KonjakuGeo.面の中(x, y, geometry))?.name ?? "";
+  const nameByFullSearch = (x, y) => shapes.findLast(({ geometry }) => KonjakuGeo.面の中({ lon: x, lat: y }, geometry))?.name ?? "";
   // でたらめな点と、縁の角、囲む四角の角
   const points = [...Array.from({ length: 4000 }, () => [random() * 120 - 10, random() * 120 - 10]), ...shapes.flatMap(({ geometry }) => KonjakuGeo.面たち(geometry).flat(2)),
     ...shapes.flatMap(({ bounds: b }) => [[b.west, b.south], [b.east, b.north], [b.west, b.north], [b.east, b.south]])];
   let found = 0;
-  for (const [x, y] of points) { const expected = nameByFullSearch(x, y); if (expected) found++; assert.equal(shapeNameAt(x, y, shapes), expected, `${x}, ${y}`); }
+  for (const [x, y] of points) { const expected = nameByFullSearch(x, y); if (expected) found++; assert.equal(shapeNameAt({ lon: x, lat: y }, shapes), expected, `${x}, ${y}`); }
   assert.ok(found > 500 && points.length - found > 500, `形の中と外の、両方を見ていない: ${found} / ${points.length}`);
 });
 

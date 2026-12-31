@@ -1,7 +1,7 @@
 // マウスの下に何が在るかと、その名をどこに出すか。計算だけ。画面にも、通信にも触らない。
 //
 //   boundsOf(geometry)                      形を囲む四角 { west, south, east, north }
-//   shapeNameAt(lon, lat, paintedShapes)    paintedShapes は [{ name, geometry, bounds }]。塗った順。いちばん上の色の区分の名。無ければ ""
+//   shapeNameAt(point, paintedShapes)    paintedShapes は [{ name, geometry, bounds }]。塗った順。いちばん上の色の区分の名。無ければ ""
 //     マウスが動くたびに呼ぶので、四角の外に在る形は、縁をたどらない。bounds は、呼ぶ側が 1 度だけ求めて持つ
 //   pixelNameAt(x, y, tiles, names)  x・y は地図の画素。tiles は Map（"x,y" → 画素ごとの番号 256×256。old-water.js と同じ物）。番号は 1 から、names の順
 //     どちらも、もう読んで塗ったものだけを見る。読めていない所も "" で、「無い」とは言わない
@@ -23,9 +23,9 @@
     return { west, south, east, north };
   };
 
-  const shapeNameAt = (lon, lat, paintedShapes) =>
-    paintedShapes.findLast(({ geometry, bounds: b }) => lon >= b.west && lon <= b.east && lat >= b.south && lat <= b.north
-      && g.KonjakuGeo.面の中(lon, lat, geometry))?.name ?? "";
+  const shapeNameAt = (point, paintedShapes) =>
+    paintedShapes.findLast(({ geometry, bounds: b }) => point.lon >= b.west && point.lon <= b.east && point.lat >= b.south && point.lat <= b.north
+      && g.KonjakuGeo.面の中(point, geometry))?.name ?? "";
 
   const pixelNameAt = (x, y, tiles, names) => {
     const tileX = Math.floor(x / 256), tileY = Math.floor(y / 256);

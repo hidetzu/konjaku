@@ -78,7 +78,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
       whySec.hidden = true;
       return;
     }
-    const { point } = arg, { lon, lat } = point;
+    const { point } = arg;
     const 名 = nameOf(point);
     placeEl.textContent = 名 ?? KonjakuAnswer.WHERE.map;
 
@@ -86,8 +86,8 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
     //   同じ場所で、トップは「ここは 田 でした」、ここは「ここは、川や海が…」だった。
     //   land.js が覚えているので、取りに行く回数は増えない。
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
-    const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat);
-    const t = await KonjakuLand.terrain(lon, lat).catch(() => null);
+    const 明治期の約束 = KonjakuLand.meijiAnswer(point);
+    const t = await KonjakuLand.terrain(point).catch(() => null);
     // いまの地形を言えなくても、ほかの資料は読む。1 つ読めないだけで、画面を止めない
     const terrain = t?.ok ? t.value : null;
     // 言葉は answer.js / words.js から借りる。ここで書かない（domain.md）
@@ -107,12 +107,12 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
     // 答えの限界。字は answer.js が持つ（ここでは書かない）。
     glossNoteEl.textContent = 断り; glossNoteEl.hidden = !断り;
     termEl.textContent = terrain ? KonjakuAnswer.landTerm(terrain) : ""; termEl.hidden = !terrain;
-    drawTime(lon, lat);
-    drawWhy(lon, lat, t, meiji);
-    drawGround(lon, lat);
-    drawNear(lon, lat);
-    drawAround(lon, lat);
-    drawRead(lon, lat, t);
+    drawTime(point);
+    drawWhy(point, t, meiji);
+    drawGround(point);
+    drawNear(point);
+    drawAround(point);
+    drawRead(point, t);
   }
 
   // 1 回の深掘りで 1 回だけ数える（⚠ 同じ地点を数え直さない）。
@@ -136,12 +136,12 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
   const 被災の断り = KonjakuAnswer.MONUMENT_NOTE;
   const 番号の地図 = { z: 16, 幅: 480, 高: 360, 余白: 24 };   // 東京で約 930m × 700m
 
-  async function drawNear(lon, lat) {
+  async function drawNear(point) {
     const 取る = (p) => KonjakuStatic.取る(p)
       .then((r) => (r.state === "ok" ? r.data : Promise.reject(new Error(r.why))));
     const [b, m] = await Promise.all([
-      Konjaku.border(lon, lat).catch(() => null),
-      KonjakuMonument.nearby({ lon, lat }, 取る).catch(() => ({ state: "unreachable", items: [] })),
+      Konjaku.border(point).catch(() => null),
+      KonjakuMonument.nearby(point, 取る).catch(() => ({ state: "unreachable", items: [] })),
     ]);
     // どの土地で成立するかを数える（2026-09-30。hidetzu/konjaku#481）。
     //   ⚠ 出せたときだけ数えると、分母が作れない。出せなかったときも送る。
@@ -156,12 +156,12 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
     const 境目 = b?.ok && b.value && b.from
       ? { 点: b.点, m: b.m, 名: B.名(b.value), 行: [B.的(b)] } : null;
     const 碑 = m.items.map((it) => ({
-      点: [it.lon, it.lat], m: it.distM, 名: it.name,
+      点: KonjakuPoint.createPoint(it), m: it.distM, 名: it.name,
       行: [KonjakuAnswer.MONUMENT.ここから(it.distM),
         ...KonjakuAnswer.MONUMENT.説明(it, `　［${it.disasterKind}］`)],
     }));
 
-    const { 入る, 入らない, 枠 } = 地図に入れる(lon, lat, [...(境目 ? [境目] : []), ...碑].sort((x, y) => x.m - y.m));
+    const { 入る, 入らない, 枠 } = 地図に入れる(point, [...(境目 ? [境目] : []), ...碑].sort((x, y) => x.m - y.m));
     // 境目は畳まない。地図に入らないときは、番号なしで並べる
     nearItems.replaceChildren(...入る.map((x, i) => まわりの行(x, i + 1)),
       ...入らない.filter((x) => x === 境目).map((x) => まわりの行(x)));
@@ -222,9 +222,9 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
   };
 
   // どれを地図に入れるか、地図をどこに置くかは near-map.js が決める。
-  function 地図に入れる(lon, lat, 並び) {
+  function 地図に入れる(point, 並び) {
     const { z, 幅, 高, 余白 } = 番号の地図;
-    const fit = KonjakuNearMap.fitPlaces([lon, lat], 並び.map((x) => (Array.isArray(x.点) ? x.点 : null)),
+    const fit = KonjakuNearMap.fitPlaces(point, 並び.map((x) => x.点 ?? null),
       { zoom: z, width: 幅, height: 高, margin: 余白 });
     return { 入る: fit.inside.map(({ index, left, top }) => ({ ...並び[index], 左: left, 上: top })),
       入らない: fit.outside.map((index) => 並び[index]),
@@ -235,7 +235,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
   //   微地形と揺れの見込みを、因果でつながない。別々の項目として並べるだけ。
   //   低い値を「安全」と読ませない。断りは必ず添える（削らない）。
   //   「無い」と「取れなかった」を分ける（docs/adr/0056）。
-  async function drawGround(lon, lat) {
+  async function drawGround(point) {
     groundSec.hidden = true;
     groundEl.innerHTML = ""; groundMore.replaceChildren();
     const W = KonjakuAnswer.GROUND;
@@ -245,7 +245,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
       if (r.ok) return r.json();
       throw Object.assign(new Error(String(r.status)), { status: r.status, 中身: await r.json().catch(() => null) });
     };
-    const r = await KonjakuGround.nearby({ lon, lat }, 取る)
+    const r = await KonjakuGround.nearby(point, 取る)
       .catch(() => ({ 地盤: { state: "unreachable" }, 見込み: { state: "unreachable" } }));
     // どちらも無いなら、節ごと出さない（海の上がこれ）。黙るのではなく、
     //   そこはそもそも「この資料の対象範囲」ではない。
@@ -361,7 +361,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
   //   「読んだもの」だと、何を読んだ話なのかが伝わらなかった（2026-08-29。Owner 指摘）。
   //   β 版も同じものを出していた。読み物としては重いので、いちばん下に置く。
   //   ⚠ 取れなかったものは、取れなかったと書く。空欄にしない（掟 §1）。
-  async function drawRead(lon, lat, t) {
+  async function drawRead(point, t) {
     const 行 = [];
     let 読めない = false;   // 読めなかった資料が 1 つでも在るか
     const 足す = (名, 中身) => 行.push(
@@ -386,18 +386,18 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
       `${リンク(ev.artificialTile, "国土地理院「地形分類（人工地形）」")}<br>区分コード ${esc(String(ev.artificialCode ?? "—"))}`);
     else if (t?.artificialUnread) 読めなかった(KonjakuAnswer.人の手());
 
-    const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
+    const m = await KonjakuLand.meijiPoint(point).catch(() => null);
     if (m?.evidence?.tile) {
       const px = m.evidence.pixel;
       足す("明治期の低湿地", `${リンク(m.evidence.tile, "国土地理院「明治期の低湿地」")}`
         + (px ? `<br>タイル ${esc(String(px[0]))}/${esc(String(px[1]))} の画素 (${esc(String(px[2]))}, ${esc(String(px[3]))})` : ""));
     } else if (KonjakuLand.明治期の答え(m).reason === "unreachable") 読めなかった("明治期の低湿地");
-    const e = await KonjakuLand.elevation(lon, lat).catch(() => null);
+    const e = await KonjakuLand.elevation(point).catch(() => null);
     if (e?.evidence?.tile) 足す("標高", `${リンク(e.evidence.tile, "国土地理院「標高タイル」")}`
       + (e.evidence.source ? `<br>${esc(e.evidence.source)}` : ""));
     else if (!e || e.state === Konjaku.STATE.UNREACHABLE) 読めなかった("標高");
 
-    const f = await KonjakuLand.photos(lon, lat).catch(() => null);
+    const f = await KonjakuLand.photos(point).catch(() => null);
     if (f?.eras?.length) {
       const 残る = KonjakuLand.残る年代(f);
       const 読めず = KonjakuLand.読めない年代(f);
@@ -424,7 +424,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
   //   （前の ±0.006 度は、東京で 1.08km、札幌で 0.98km だった）。
   const AROUND = { 東西m: 600, 南北m: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
 
-  async function drawAround(lon, lat) {
+  async function drawAround({ lon, lat }) {
     aroundFold.hidden = true; 言う(aroundMiss, "");
     const 度 = 180 / Math.PI / KonjakuGeo.半径;     // 1m ぶんの緯度
     const dLat = AROUND.南北m * 度, dLon = AROUND.東西m * 度 / Math.cos(lat * Math.PI / 180);
@@ -538,13 +538,13 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
     }
   }
 
-  async function drawTime(lon, lat) {
+  async function drawTime(point) {
     timeSec.hidden = true;
     const 枠 = [];
     let 無い = "";
 
     // ① 明治期の地図。タイルの URL は verify.js が控えている
-    const m = await KonjakuLand.meijiPoint(lon, lat).catch(() => null);
+    const m = await KonjakuLand.meijiPoint(point).catch(() => null);
     const a = KonjakuLand.明治期の答え(m);
     // 画素の位置まで控えているときだけ絵を出す。
     //   資料が作られていない地域では、タイルは控えていても画素が無い（実際に踏んだ）。
@@ -569,11 +569,11 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
     }
 
     // ② 空中写真。残っている年代だけ。古い順は verify.js が並べ替えている
-    const f = await KonjakuLand.photos(lon, lat).catch(() => null);
+    const f = await KonjakuLand.photos(point).catch(() => null);
     const 残る = KonjakuLand.残る年代(f);
     for (const e of 残る) {
       const base = Konjaku.タイルの元(e.tile);
-      const t = Konjaku.tileOf(lon, lat, e.z);
+      const t = Konjaku.tileOf(point, e.z);
       枠.push({ 絵: 窓(base, e.z, t.x, t.y, t.px, t.py, e.ext),
                 年: e.label, 説: e.sub || "空中写真" });
     }
@@ -582,7 +582,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
     const L = Konjaku.LATEST;
     if (L) {
       const z = Math.min(Math.max(16, L.min), L.max);
-      const t = Konjaku.tileOf(lon, lat, z);
+      const t = Konjaku.tileOf(point, z);
       枠.push({ 絵: 窓(`${Konjaku.GSI}/${L.id}`, z, t.x, t.y, t.px, t.py, L.ext),
                 年: L.label, 説: L.sub });
     }
@@ -639,7 +639,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
   //   人の手が入った地形の説明、明治期の区分の説明、標高は、押すと開く（2026-12-30。Owner 判断）。
   //   ⚠ 畳む見出しで、中に「起こりうること」が在ることを言う。
   //   ⚠ 読めなかったこと、書かれていないことは、畳まずに言う。
-  async function drawWhy(lon, lat, t, meiji) {
+  async function drawWhy(point, t, meiji) {
     const 項 = (見出し, 文, 相手, cls = "") => {
       const d = document.createElement("div"); d.className = `why__item ${cls}`.trim();
       const 行 = (c, 字) => { const p = document.createElement("p"); p.className = c; p.textContent = 字; d.append(p); };
@@ -669,7 +669,7 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
     const 面 = meiji?.kind === "area" && meiji.value;
     const [凡例, e] = await Promise.all([
       面 ? Konjaku.swaleLegend().catch(() => null) : null,
-      KonjakuLand.elevation(lon, lat).catch(() => null)]);
+      KonjakuLand.elevation(point).catch(() => null)]);
     const c = 面 ? 凡例?.classes?.[面] : null;
     const 標 = 標高の行(e);
     if (!標.在る) whyEl.append(標.p);

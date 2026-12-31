@@ -29,7 +29,7 @@
   //   どちらも toFixed(5)）。★ の keyOf は4桁だが、⚠ **あちらは「同じ場所とみなす」ための
   //   丸めで、こちらは「同じ座標か」の照合**。⚠ 別の問いなので合わせない。
   //   並びも URL と同じ lat,lon にする（読んだときに突き合わせられる）。
-  const key = (lon, lat) => Number(lat).toFixed(5) + "," + Number(lon).toFixed(5);
+  const key = (point) => g.KonjakuPoint.formatPoint(point);
 
   // sessionStorage は、使えないことがある（Safari のプライベート・容量超過・
   // 埋め込み枠での遮断）。⚠ **使えないだけで画面が壊れてはいけない**ので、
@@ -78,10 +78,10 @@
 
   // 取得の層のどれを呼ぶか。⚠ **ここに取り方を書かない**（verify.js が持つ）
   const SOURCE = {
-    terrain:    (lon, lat) => g.Konjaku.landform(lon, lat),
-    meijiPoint: (lon, lat) => g.Konjaku.meiji(lon, lat),
-    elevation:  (lon, lat) => g.Konjaku.elevation(lon, lat),
-    photos:     (lon, lat) => g.Konjaku.photos(lon, lat),
+    terrain:    (point) => g.Konjaku.landform(point),
+    meijiPoint: (point) => g.Konjaku.meiji(point),
+    elevation:  (point) => g.Konjaku.elevation(point),
+    photos:     (point) => g.Konjaku.photos(point),
   };
 
   // 同じ画面のうちに同じものを2回頼まれたら、1回にまとめる。
@@ -89,16 +89,16 @@
   //   写真をほぼ同時に頼む）。ここが無いと、控えがあっても本数が減らない。
   const inflight = new Map();
 
-  async function get(field, lon, lat) {
+  async function get(field, point) {
     if (!SOURCE[field]) throw new Error("知らない項目: " + field);
-    const k = key(lon, lat);
+    const k = key(point);
     const cached = read(k);
     if (cached && cached[field] !== undefined) return cached[field];
 
     const id = field + "@" + k;
     if (inflight.has(id)) return inflight.get(id);
     const p = (async () => {
-      const v = await SOURCE[field](lon, lat);
+      const v = await SOURCE[field](point);
       if (keepable(v)) write(k, field, v);
       return v;
     })().finally(() => inflight.delete(id));
@@ -106,8 +106,8 @@
     return p;
   }
 
-  const terrain    = (lon, lat) => get("terrain", lon, lat);
-  const meijiPoint = (lon, lat) => get("meijiPoint", lon, lat);
+  const terrain    = (point) => get("terrain", point);
+  const meijiPoint = (point) => get("meijiPoint", point);
 
   // ⚠ **明治期の読み取りを、⚠ 今昔の語彙へ直す**（2026-10-03。`docs/adr/0109`）。
   //
@@ -132,15 +132,15 @@
     if (m.line) return { kind: "structure", value: m.value };
     return { kind: "area", value: m.value };
   };
-  const meijiAnswer = (lon, lat) =>
-    meijiPoint(lon, lat).catch(() => null).then(明治期の答え);
-  const elevation  = (lon, lat) => get("elevation", lon, lat);
-  const photos     = (lon, lat) => get("photos", lon, lat);
+  const meijiAnswer = (point) =>
+    meijiPoint(point).catch(() => null).then(明治期の答え);
+  const elevation  = (point) => get("elevation", point);
+  const photos     = (point) => get("photos", point);
 
   // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
   //
   // ⚠ **「点」とは別の入口・別のキー**（ADR 0030）。⚠ **混ぜない。**
-  //   meijiPoint(lon, lat)  この地点は何だったか        キー 5 桁の lat,lon
+  //   meijiPoint(point)  この地点は何だったか        キー 5 桁の lat,lon
   //   meijiArea(bounds)     この範囲で何がどれだけか    キー bbox
   //   ⚠ **点の結果から面を推測しない。**⚠ **面を点の代用にしない。**
   //

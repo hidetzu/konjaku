@@ -92,8 +92,8 @@
 
   // ---- タイル座標 ----
   const { 横, 縦, 位置, タイル幅m, 面の中 } = global.KonjakuGeo;
-  function tileOf(lon, lat, z) {
-    const { x: xf, y: yf } = 位置(lon, lat, z);
+  function tileOf(point, z) {
+    const { x: xf, y: yf } = 位置(point, z);
     const x = Math.floor(xf), y = Math.floor(yf);
     return { x, y, px: Math.floor((xf - x) * 256), py: Math.floor((yf - y) * 256), z };
   }
@@ -147,8 +147,8 @@
   // ---- 明治期の地形 ----
   // 近傍の一致率も出す。実測ではほぼ100%になるが（掟: 確率を出さない。実測値そのものを出す）、
   // 境界付近だけは下がるので、そこを黙って断定しないために見る。
-  async function meiji(lon, lat) {
-    const z = 16, t = tileOf(lon, lat, z);
+  async function meiji(point) {
+    const z = 16, t = tileOf(point, z);
     const url = `${GSI}/swale/${z}/${t.x}/${t.y}.png`;
     const base = { key: "meiji", label: "明治期の地形", method: "read",
       caveat: "原典は三角点整備前の資料のため位置誤差を含む。街区単位の判断に留めること" };
@@ -198,7 +198,7 @@
     // ⚠ **端では、数えられた大きさをそのまま返す。** タイルの縁に近いと窓が切れる。
     //   縮んだのに「200m 四方」と書くと、分母が嘘になる（掟4）。
     //   隣のタイルまで取りに行けば埋まるが、そのぶん地理院への要求が増える。ここでは取らない。
-    const M_PER_PX = タイル幅m(lat, z) / 256;
+    const M_PER_PX = タイル幅m(point.lat, z) / 256;
     const want = Math.round(AREA.halfM / M_PER_PX);   // 中心からの半径（m）→ 画素
     const x0 = Math.max(0, t.px - want), y0 = Math.max(0, t.py - want);
     const x1 = Math.min(255, t.px + want), y1 = Math.min(255, t.py + want);
@@ -241,7 +241,7 @@
   // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
   //
   // ⚠ **「点」とは別の問い**（ADR 0030 ／ hidetzu/konjaku#121 の Owner Decision）。
-  //   meiji(lon,lat) … この地点は何だったか        ⚠ トップが使う
+  //   meiji(point)   … この地点は何だったか        ⚠ トップが使う
   //   swaleArea(bbox) … この範囲で何がどれだけか   ⚠ /deep の「この一帯は」が使う
   //   ⚠ **点の結果から面を推測しない。**⚠ **面を点の代用にしない。**
   //
@@ -437,13 +437,13 @@
     tile: (layer, z, x, y) => geojson(`${LFC}/${layer}/${z}/${x}/${y}.geojson`),
   };
 
-  async function codeAt(layer, lon, lat, z) {
-    const t = tileOf(lon, lat, z);
+  async function codeAt(layer, point, z) {
+    const t = tileOf(point, z);
     const url = `${LFC}/${layer}/${z}/${t.x}/${t.y}.geojson`;
     const res = await geojson(url);
     if (res.state !== OK) return { ...res, url };
     for (const f of res.json?.features ?? [])
-      if (面の中(lon, lat, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
+      if (面の中(point, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
     // タイルは在るが、この点に重なる面が無い。これも確定的な「無い」
     return { state: OK, url, code: null };
   }
@@ -459,14 +459,14 @@
   //   ⚠ 読んだ範囲を border.js へ渡し、あちらに言い分けさせる（掟の一行目）。
   const 境目のZ = LFC_FINE;   // z16。広域版（z13）は面が粗すぎて「歩く」に使えない
 
-  async function border(lon, lat) {
+  async function border(point) {
     const base = { key: "border", label: "区分が変わるところ", method: "readVector",
       caveat: "国土地理院の提供実験（ベクトルタイル）。予告なく止まる可能性がある" };
     const B = global.KonjakuBorder;
     if (!B) return { ...base, ok: false, state: UNREACHABLE, value: null,
       note: "境目の判定を読み込めませんでした" };
 
-    const z = 境目のZ, t = 位置(lon, lat, z);
+    const z = 境目のZ, t = 位置(point, z);
     const cx = Math.floor(t.x), cy = Math.floor(t.y);
     const features = [];
     // 9 枚を 3 つに分けて数える。404 は「そこにタイルが無い」で、読めなかったのとは違う。
@@ -481,7 +481,7 @@
     const 枚数 = { tiles: 読めた, absent: 無かった, unread: 読めない };
 
     // 見えている範囲＝点から 3×3 の外周までの最短。ここを超えたら「読んでいない」
-    const タイルm = タイル幅m(lat, z);
+    const タイルm = タイル幅m(point.lat, z);
     const 見えている範囲m = Math.min(
       (t.x - cx + 1) * タイルm, (cx + 2 - t.x) * タイルm,
       (t.y - cy + 1) * タイルm, (cy + 2 - t.y) * タイルm);
@@ -492,7 +492,7 @@
     let tbl = null;
     try { tbl = await table(); } catch { /* 対照表が無くても、距離と方角は言える */ }
 
-    const r = B.境目(features, lon, lat, { 見えている範囲m, 名前: tbl?.codes ?? null });
+    const r = B.境目(features, point, { 見えている範囲m, 名前: tbl?.codes ?? null });
     // 境目が見つからなくても、読めなかったタイルに在りうる。1 枚でも在れば「無い」と言わない。
     //   見つかったときは、そのまま返す（在ることは本当）。もっと近いものが在りうることは unread で分かる。
     if (r.state !== "ok" && 読めない)
@@ -508,7 +508,7 @@
       evidence: { zoom: z, ...枚数, code: r.code, toCode: r.toCode } };
   }
 
-  async function landform(lon, lat) {
+  async function landform(point) {
     const base = { key: "landform", label: "地形分類", method: "readVector",
       caveat: "国土地理院の提供実験（ベクトルタイル）。予告なく止まる可能性がある" };
     let tbl;
@@ -520,7 +520,7 @@
     //   hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
     let hit = null, fine = true, hasMap = false;
     for (const z of [LFC_FINE, LFC_COARSE]) {
-      const r = await codeAt(LFC_NAT, lon, lat, z);
+      const r = await codeAt(LFC_NAT, point, z);
       if (r.state === UNREACHABLE)
         return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
           note: "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
@@ -544,7 +544,7 @@
 
     // 人工地形は別レイヤ。盛土・埋立・切土は「どうやってできたか」の核心なので、
     // 取れたときだけ足す。取れなかったことを「無い」とは言わない。
-    const a = await codeAt(LFC_ART, lon, lat, LFC_FINE);
+    const a = await codeAt(LFC_ART, point, LFC_FINE);
     if (a.state === OK && a.code && tbl.codes[a.code]) {
       fact.artificial = tbl.codes[a.code];
       fact.artificialWhy = tbl.classes[fact.artificial]?.why ?? null;
@@ -582,11 +582,11 @@
     }
   }
 
-  async function elevation(lon, lat) {
+  async function elevation(point) {
     const fact = { key: "elevation", label: "標高", method: "read", evidence: {}, caveat: null };
     let unreachable = false;
     for (const [src, z, mesh] of [["dem5a", 15, "5mメッシュ"], ["dem", 14, "10mメッシュ"]]) {
-      const t = tileOf(lon, lat, z);
+      const t = tileOf(point, z);
       const { url, state, text } = await fetchDem(src, z, t.x, t.y);
       // 5m→10m の落とし方は「5mメッシュに無い」ときのためのもの。
       // 通信で落ちたなら 10m も落ちる。順に待つと待ち時間が倍になるだけなので、
@@ -620,12 +620,12 @@
   //   年代まで地図レイヤとして可視にしていたため、広島で写真タイルの 404 を
   //   **202 件**送っていた（2026-08-16 実測。長崎 出島では 491 件）。
   //   「どの年代を段に出すか」に答えるのは、ここ1か所にする。
-  async function photos(lon, lat) {
+  async function photos(point) {
     // 7年代を順番に待つと、無応答のときタイムアウト×7 まで伸びる。
     // 独立した取得なので並べる。通常時も速くなる。
     const jobs = ERAS.map(async (e) => {
       const z = Math.min(Math.max(16, e.min), e.max);
-      const t = tileOf(lon, lat, z);
+      const t = tileOf(point, z);
       const tile = `${GSI}/${e.id}/${z}/${t.x}/${t.y}.${e.ext}`;
       return { e, t, tile, res: await loadImage(tile) };
     });

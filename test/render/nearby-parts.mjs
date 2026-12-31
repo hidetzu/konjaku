@@ -15,7 +15,7 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
 <div id="near"></div>
 ${JS.map((f) => `<script src="./${f}.js"></script>`).join("")}
 <script>
-  const 境目 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: 50, 方角: 3, 点: [139.8, 35.6716], evidence: { tiles: 9, absent: 0, unread: 0 } };
+  const 境目 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: 50, 方角: 3, 点: { lon: 139.8, lat: 35.6716 }, evidence: { tiles: 9, absent: 0, unread: 0 } };
   const 押した = [];
   const 列 = createNearList(near, { onSelect: (id) => { 押した.push(id); 近く出す(最後, id); }, onRetry: () => 押した.push("retry") });
   let 最後;

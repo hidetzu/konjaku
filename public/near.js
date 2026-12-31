@@ -66,7 +66,7 @@
 
   // 近い順に 1 列へ並べる。id は、地図の印と行を結ぶのに使う。
   const 並べる = (r) => [
-    ...r.monument.items.map((it) => ({ id: it.id, kind: "monument", m: it.distM, 点: [it.lon, it.lat], 元: it })),
+    ...r.monument.items.map((it) => ({ id: it.id, kind: "monument", m: it.distM, 点: g.KonjakuPoint.createPoint(it), 元: it })),
     ...(r.border.item ? [{ id: "border", kind: "border", m: r.border.item.m, 点: r.border.item.点, 元: r.border.item }] : []),
   ].sort((a, b) => a.m - b.m);
 

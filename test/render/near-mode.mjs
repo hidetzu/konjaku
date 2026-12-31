@@ -41,9 +41,9 @@ const moveTo = async (page, 名) => {
 const 動かす = async (page, 名) => { await moveTo(page, 名); await 答え待ち(page); await page.waitForTimeout(320); };   // 短い待ちは、時計を進めるより待つほうが速い
 // 無い、のときは、本物と同じく 9 枚とも読めて、500m より先まで見た形。読めなければ null
 const 境目を渡す = (page, v) => page.evaluate(([v, perDegree]) => {
-  Konjaku.border = async (lon, lat) => (v === "無い" ? { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0, readableMeters: 600 } }
+  Konjaku.border = async ({ lon, lat }) => (v === "無い" ? { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0, readableMeters: 600 } }
     : v === null ? null : { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(...v), 方角: KonjakuBorder.方角(Math.atan2(v[0], v[1]) * 180 / Math.PI),
-      点: [lon + v[0] / (perDegree * Math.cos(lat * Math.PI / 180)), lat + v[1] / perDegree], evidence: { tiles: 9, absent: 0, unread: 0 } });
+      点: { lon: lon + v[0] / (perDegree * Math.cos(lat * Math.PI / 180)), lat: lat + v[1] / perDegree }, evidence: { tiles: 9, absent: 0, unread: 0 } });
 }, [v, METERS_PER_DEGREE]);
 // 計測（/api/events）は、場所を送らないことを別の検査が見ている
 const 自分の = (reqs) => reqs.filter((u) => u.startsWith(NEXT_BASE) && u !== `${NEXT_BASE}/api/events`).map((u) => u.slice(NEXT_BASE.length));
@@ -64,10 +64,10 @@ const watchNear = (page) => page.evaluate(() => {
     if (m.oldValue !== to) nearTrail.push(`${m.oldValue}→${to}`);
   })).observe(app, { attributes: true, attributeOldValue: true, attributeFilter: ["data-mode"] });
   addEventListener("pointerup", (e) => { if (e.target.closest('#modes [data-mode="near"]')) nearTrail.push("押す"); }, true);
-  Konjaku.border = async (lon, lat) => {
+  Konjaku.border = async ({ lon, lat }) => {
     const here = window.borderHere = { lat, state: "" };
     let v = null;
-    try { v = await ask(lon, lat); return v; } finally { here.state = v?.ok ? "在る" : v?.state === "absent" && !v.evidence.unread ? "無い" : "読めない"; nearTrail.push(`境目が${here.state}`); }
+    try { v = await ask({ lon, lat }); return v; } finally { here.state = v?.ok ? "在る" : v?.state === "absent" && !v.evidence.unread ? "無い" : "読めない"; nearTrail.push(`境目が${here.state}`); }
   };
 });
 // 落ちたときに、押す前に「地図」へ戻っていたのか、押して替わったあとに戻ったのかを言う
@@ -169,8 +169,8 @@ const placeNames = ["富岡", "東陽"];
 for (const [width, viewport] of [["狭い幅", { width: 390, height: 664 }], ["広い幅", { width: 1280, height: 800 }]])
   足す(`場所を続けて 2 回替え、前の場所の返事が遅れて届いても、出る字は後の場所のものだけ（${width}）`, "富岡", async (page) => {
     await page.evaluate(() => { window.held = [];
-      Konjaku.border = (lon, lat) => new Promise((ok) => held.push({ lat, answer: (name) => ok(name
-        ? { ok: true, state: "ok", value: `${name}の区分`, from: "手前の区分", m: 40, 方角: 2, 点: [lon + .0004, lat], evidence: { tiles: 9, absent: 0, unread: 0 } }
+      Konjaku.border = ({ lon, lat }) => new Promise((ok) => held.push({ lat, answer: (name) => ok(name
+        ? { ok: true, state: "ok", value: `${name}の区分`, from: "手前の区分", m: 40, 方角: 2, 点: { lon: lon + .0004, lat }, evidence: { tiles: 9, absent: 0, unread: 0 } }
         : { ok: false, state: "absent", why: "足元が無い", evidence: { tiles: 8, absent: 1, unread: 0 } }) })); });
     const release = async (place, name) => {
       await 待つ(page, (lat) => held.some((h) => Math.abs(h.lat - lat) < .0001), `${place}の境目を頼む`, 所[place][0]);

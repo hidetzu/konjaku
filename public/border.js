@@ -38,8 +38,8 @@
     const mx = R * k * Math.cos(lat0 * k);   // 経度 1 度ぶんの東西距離
     const my = R * k;                        // 緯度 1 度ぶんの南北距離
     return {
-      xy: (lon, lat) => [lon * mx, lat * my],
-      戻す: (x, y) => [x / mx, y / my],
+      xy: ([lon, lat]) => [lon * mx, lat * my],
+      戻す: (x, y) => g.KonjakuPoint.createPoint({ lon: x / mx, lat: y / my }),
     };
   };
 
@@ -65,7 +65,7 @@
    * 足元の区分が、どこで別の区分に変わるか。
    *
    * @param features 読み込めた面（複数タイルぶんを混ぜてよい）
-   * @param lon,lat  調べる点
+   * @param point    調べる点
    * @param opts.上限m       これより遠い境目は出さない（既定 600）
    * @param opts.見えている範囲m  読み込んだタイルが、この点から何 m 先まで在るか。
    *          ⚠ **「境目が無い」と「見えている範囲に無い」を分けるために要る。**
@@ -74,13 +74,13 @@
    *
    * @returns
    *   { state:"ok",   code, toCode, m, deg, 方角, 点 }  境目が在って、向こう側の区分も読めた
-   *          ⚠ **`点` は `[経度, 緯度]`。**⚠ **最短点そのもの**（⚠ `m` を測ったのと同じ点）。
+   *          ⚠ **`点` は、⚠ 最短点そのもの**（⚠ `m` を測ったのと同じ点）。
    *          ⚠ **向きではない。**⚠ **境界線の接線は返さない**（⚠ こちらは知らない）。
    *   { state:"遠い",  近いm }                       境目は在るが、上限より遠い
    *   { state:"見えない", 見えている範囲m }            読み込んだ範囲に別の区分が無い（⚠ 無いとは言えない）
    *   { state:"足元が無い" }                          この点に区分が無い（対象範囲の外）
    */
-  function 境目(features, lon, lat, opts = {}) {
+  function 境目(features, point, opts = {}) {
     const 上限 = Number(opts.上限m ?? 上限m);
     // ⚠ **コードが違っても、⚠ 表示名が同じなら境目ではない**（2026-09-05 に踏んだ）。
     //   ⚠ **実測: 仙台で「台地･段丘 → 台地･段丘」と出た。**⚠ **コードは違うが、⚠ 名前が同じ。**
@@ -91,13 +91,13 @@
     const 見えている = opts.見えている範囲m == null ? null : Number(opts.見えている範囲m);
     const fs = (features ?? []).filter((f) => f && f.geometry && 区分(f));
 
-    const ここ = fs.find((f) => g.KonjakuGeo.面の中(lon, lat, f.geometry));
+    const ここ = fs.find((f) => g.KonjakuGeo.面の中(point, f.geometry));
     if (!ここ) return { state: "足元が無い" };
     const 自分 = 区分(ここ);
     const 自分の名 = 見分け(自分);
 
-    const 面 = 平面(lat);
-    const [px, py] = 面.xy(lon, lat);
+    const 面 = 平面(point.lat);
+    const [px, py] = 面.xy([point.lon, point.lat]);
 
     // ⚠ **「区分が変わるまでの距離」を、⚠ そのまま測る。**
     //   ⚠ **自分の面の縁を見るだけでは足りない**（2026-09-05 に踏んだ）。
@@ -110,8 +110,8 @@
       if (見分け(区分(f)) === 自分の名) continue;
       for (const ring of 環たち(f.geometry)) {
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          const [ax, ay] = 面.xy(ring[j][0], ring[j][1]);
-          const [bx, by] = 面.xy(ring[i][0], ring[i][1]);
+          const [ax, ay] = 面.xy(ring[j]);
+          const [bx, by] = 面.xy(ring[i]);
           const [qx, qy] = 線分の最短点(px, py, ax, ay, bx, by);
           const d = Math.hypot(qx - px, qy - py);
           if (d < 最短) { 最短 = d; 当たり = [qx, qy]; 向こう = f; }
@@ -134,13 +134,12 @@
     //   ⚠ **2 回目の計算をしない**（掟 6）。⚠ **`m` を測ったのと同じ点・同じ近似。**
     //   ⚠ **返すのは点だけ。**⚠ **向き（接線）は返さない。**⚠ **面の縁の位置精度は公表されていない**
     //     （`docs/SPEC.md` の「地図の上で区分が変わる場所。現地の見た目が変わるとは限らない」）。
-    const [点lon, 点lat] = 面.戻す(当たり[0], 当たり[1]);
     const dx = 当たり[0] - px, dy = 当たり[1] - py;
     // 方角は北を 0 度、東回り。⚠ 画面に出すのは 8 方位だけ。
     const deg = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
 
     return { state: "ok", code: 自分, toCode: 区分(向こう), m, deg, 方角: 方角(deg),
-             点: [点lon, 点lat] };
+             点: 面.戻す(当たり[0], 当たり[1]) };
   }
 
   g.KonjakuBorder = { 境目, 方角, 上限m, またぐm };

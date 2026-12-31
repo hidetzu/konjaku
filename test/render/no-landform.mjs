@@ -14,7 +14,7 @@ const withoutClass = (page) => page.route("**/*.geojson", (r) => r.fulfill({ sta
 const unreadable = (page) => page.route("**/*.geojson", (r) => r.abort());
 const UNREAD = "地形分類を、うまく読み込めませんでした", AGAIN = "少し待って、もう一度お試しください";
 const meijiHead = (page) => page.evaluate(async (ll) => {
-  const [lat, lon] = ll.slice(3).split(",").map(Number), m = await KonjakuLand.meijiAnswer(lon, lat);
+  const [lat, lon] = ll.slice(3).split(",").map(Number), m = await KonjakuLand.meijiAnswer({ lon, lat });
   return m.kind === "area" ? `ここは ${m.value} でした` : null;
 }, PLACE);
 const read = (page) => page.evaluate(() => ({ head: document.getElementById("gloss").textContent,

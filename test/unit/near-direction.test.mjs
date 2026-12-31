@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 import { METERS_PER_DEGREE as 度m } from "../map-math.mjs";
 
-const { KonjakuGeo } = loadScript("geo.js");
-const { 境目, 方角 } = loadScript("border.js", { KonjakuGeo }).KonjakuBorder;
+const { KonjakuPoint, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js"]);
+const { 境目, 方角 } = loadScript("border.js", { KonjakuPoint, KonjakuGeo }).KonjakuBorder;
 const { 見分ける, 並べる } = loadScript("near.js").KonjakuNear;
 const { BORDER, 方角の名 } = loadScript("answer.js").KonjakuAnswer;
 
@@ -24,11 +24,11 @@ const 面たち = (deg) => {
 
 test("境目の 8 方角の字と、地図に置く印の場所が、同じ方角を指す", () => {
   名.forEach((字, i) => {
-    const r = 境目(面たち(i * 45), 経度, 緯度);
+    const r = 境目(面たち(i * 45), { lon: 経度, lat: 緯度 });
     assert.equal(r.state, "ok");
     assert.equal(BORDER.的({ 方角: r.方角, m: 10 }), `${字}へ 10m`);
     const [印] = 並べる(見分ける({ monument: { state: "ok", items: [] }, border: { ok: true, value: "B", from: "A", evidence: { unread: 0 }, ...r } }));
-    const 印の向き = Math.atan2((印.点[0] - 経度) * 縮み, 印.点[1] - 緯度) * 180 / Math.PI;
+    const 印の向き = Math.atan2((印.点.lon - 経度) * 縮み, 印.点.lat - 緯度) * 180 / Math.PI;
     assert.ok(開き(印の向き, i * 45) < 1, `字は「${字}へ」なのに、印は ${印の向き.toFixed()} 度に在る`);
   });
 });

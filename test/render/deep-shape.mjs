@@ -166,7 +166,7 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
     return `すき間 ${Math.min(...r.重なり).toFixed(1)}px`;
   }, { width, height: 700, setup: (page) => page.addInitScript(([m, northDegrees, 倍]) => { addEventListener("DOMContentLoaded", () => {
     if (倍 > 1) document.documentElement.style.fontSize = "200%";
-    Konjaku.border = async (lon, lat) => ({ ok: true, state: Konjaku.STATE.OK, value: "台地", from: "旧水部", m, 方角: 0, 点: [lon, lat + northDegrees] });
+    Konjaku.border = async ({ lon, lat }) => ({ ok: true, state: Konjaku.STATE.OK, value: "台地", from: "旧水部", m, 方角: 0, 点: { lon, lat: lat + northDegrees } });
   }); }, [m, m / METERS_PER_DEGREE, 倍]) });
 
 足す("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
@@ -177,7 +177,7 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
     const 中 = (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
     const 絵 = 地図.querySelector("img"), 一枚 = 絵.getBoundingClientRect().width;
     const 点 = 中(地図.querySelector(".near__here"));
-    const T = (o, a) => { const t = Konjaku.tileOf(o, a, 16); return [t.x + t.px / 256, t.y + t.py / 256]; };
+    const T = (o, a) => { const t = Konjaku.tileOf({ lon: o, lat: a }, 16); return [t.x + t.px / 256, t.y + t.py / 256]; };
     const ここ = T(lon, lat), 行 = [...document.querySelectorAll("#nearItems .near__item")];
     return { ずれ: items.map((it) => {
       const li = 行.find((e) => e.querySelector(".near__name").textContent === it.name), 番 = li?.querySelector(".near__no")?.textContent;

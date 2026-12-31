@@ -77,8 +77,8 @@
     return {
       ここ, 避ける, 選択: r?.n ?? null,
       目印: (r?.walk?.stops ?? []).map((s) => ({ n: s.n, 名前: s.name, lat: s.lat, lon: s.lon, ...置く(s) })),
-      近く: 近くの列.filter((x) => Array.isArray(x.点))
-        .map(({ id, kind, 点: [lon, lat] }) => ({ id, 種類: kind, ...置く({ lon, lat }) })),
+      近く: 近くの列.filter((x) => x.点)
+        .map(({ id, kind, 点 }) => ({ id, 種類: kind, ...置く(点) })),
     };
   };
 
