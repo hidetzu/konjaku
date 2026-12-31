@@ -225,7 +225,13 @@ const shareInBrowser = (b) => {
 shareInBrowser(browser);
 const launch = chromium.launch.bind(chromium);
 chromium.launch = async (...options) => shareInBrowser(await launch(...options));
+// 検査が画面に仕掛けた手（返事を作る関数など）が、だれも待っていない所で投げると、走者ごと止まり、落ちたと言わずに終わる。
+//   止まらずに受け取り、そのとき流していた検査を落とす
+let strays = [];
+for (const kind of ["uncaughtException", "unhandledRejection"]) process.on(kind, (error) => strays.push(String(error?.message ?? error).split("\n")[0]));
 for (const c of RUN) {
+  const failedBefore = failed;
+  strays = [];
   // **再試行するのは `dep` が付いたケースだけ。** 付いていないケースの失敗は、
   //   こちらの不具合なので隠さない。付いているものも **1 回だけ**。
   //   2 回目も落ちたら落とす。「たまに落ちる」を「落ちない」に見せかけない。
@@ -236,6 +242,10 @@ for (const c of RUN) {
     if (!again) break;
     retried++;
     console.log(`      \x1b[33m⟳ 再試行（${c.dep} が返らなかった可能性）\x1b[0m`);
+  }
+  if (strays.length) {
+    if (failed === failedBefore) failed++;
+    console.log(`  \x1b[31m✗\x1b[0m ${c.name} — 検査の仕掛けが、待たれていない所で投げた: ${strays[0]}${strays.length > 1 ? `（ほか ${strays.length - 1} 回）` : ""}`);
   }
   if (STOP && failed) { console.log(`\x1b[33m--stop: 落ちたので止めた（残り ${RUN.length - RUN.indexOf(c) - 1} 件は流していない）\x1b[0m`); break; }
 }
