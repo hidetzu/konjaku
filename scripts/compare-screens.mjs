@@ -12,10 +12,11 @@
 //   頼んだ回数は、合否に入れず、数だけを出す。同じ版どうしでも、返事の届く順で、もう 1 度頼むかが変わるため。
 //   --pictures を付けると、絵を画素でも比べる。合否には入れず、違う所の四角だけを出す。
 // NaN、日本の外の緯度と経度（順の逆も、ここで分かる）が、前か後に 1 つでも出たら、前と後が同じでも「比べ切れていない」。
+// 前と後の両方で空なら、「同じ」ではない。字・読み上げ・頼んだ住所・端末に残した物は、場面の一覧に置いた、画面ごとの線より少なければ「比べ切れていない」。
 // 終わりの番号
 //   0  全部の場面を比べて、違いが 0
 //   1  違いが在る
-//   2  違いは見つからないが、比べられなかった所が在る（控えに無い、開かない、止まらない、押せない、場面が足りない、--only、書きかけの変更が在る）
+//   2  違いは見つからないが、比べられなかった所が在る（控えに無い、開かない、止まらない、押せない、字などが少なすぎる、場面が足りない、--only、書きかけの変更が在る）
 // 終わりの 1 行は、PR の本文にそのまま貼る。
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -25,7 +26,7 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { chromium } from "playwright";
-import { FAILURES, SCENES, late, made, painted, strange } from "./compare-scenes.mjs";
+import { FAILURES, findBlanks, SCENES, late, made, painted, strange } from "./compare-scenes.mjs";
 
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => { const [, k, v] = /^--([^=]+)(?:=(.*))?$/.exec(a); return [k, v ?? true]; }));
 const dirs = process.argv.slice(2).filter((a) => !a.startsWith("--")).map((d) => resolve(d));
@@ -340,6 +341,7 @@ const pixels = (a, b) => (a.equals(b) ? null : viewer.evaluate(async ([p, q]) =>
 // --only は | で区切って何通りでも。終わりに $ を付けると、名がちょうど同じ場面だけ
 const scenes = SCENES.filter((s) => !flags.only || String(flags.only).split("|").some((x) => (x.endsWith("$") ? s.name === x.slice(0, -1) : s.name.includes(x))));
 if (!scenes.length) { console.error("比べる場面が 1 つも無い"); process.exit(2); }
+let shortest = { length: Infinity };
 const report = []; const asks = [0, 0], again = [];
 let expected = 0, stuck = 0, odd = 0, alike = 0, unsure = 0, changed = 0, differences = 0, lines = 0, pictures = 0; const missing = new Set(), pretend = new Set(), holes = new Map();
 const hole = (why, name) => holes.set(why, (holes.get(why) ?? new Set()).add(name));
@@ -369,13 +371,16 @@ const compare = async (scene) => {
   for (const [side, x] of [a, b].entries()) for (const why of x.stirring) console.log(`止まらない: ${scene.name}（${["前", "後"][side]}）: ${why}`);
   if (scene.lostPart && !(a.lost && b.lost)) { hole(`届かないはずの部品が、${a.lost ? "後" : b.lost ? "前" : "両方"}で止まっていない`, scene.name); a.stirring.push("届かないはずの部品が届いた"); }
   if (!a.opened || !b.opened) hole("開かない", scene.name);
+  const blanks = [a, b].flatMap((x, side) => findBlanks(scene, x.states).map((why) => `${["前", "後"][side]}: ${why}`));
+  for (const why of blanks) { console.log(`少なすぎる: ${scene.name}（${why}）`); hole(why.split(": ")[1], scene.name); }
+  for (const x of [a, b]) for (const [state, parts] of Object.entries(x.states)) { const length = parts["見える字"]?.join("").length; if (length < shortest.length) shortest = { length, scene: scene.name, state }; }
   for (const x of a.stuck) hole(x === "途中で止まった" ? x : `押す所が決めと違う: ${x}`, scene.name);
   // 前にも後にも在る住所の、頼んだ回数だけの違い
   const times = diff([...a.asked].sort(), [...b.asked].sort()).filter((x) => { const path = x.replace(/^.だけ: /, ""); return a.asked.includes(path) && b.asked.includes(path); });
   asks[0] += a.asked.length; asks[1] += b.asked.length;
   if (times.length) again.push({ scene: scene.name, times });
   expected += a.expected; stuck += a.stuck.length;
-  return { found, looks, count, asked: [a.asked, b.asked], states: a.states, lost: [...new Set([...a.missing, ...b.missing])], broken: a.stuck.length > 0 || a.stirring.length > 0 || b.stirring.length > 0 || !a.states["開いたとき"] || !a.opened || !b.opened };
+  return { found, looks, count, asked: [a.asked, b.asked], states: a.states, lost: [...new Set([...a.missing, ...b.missing])], broken: blanks.length > 0 || a.stuck.length > 0 || a.stirring.length > 0 || b.stirring.length > 0 || !a.states["開いたとき"] || !a.opened || !b.opened };
 };
 const finish = (scene, { found, looks, count, asked, states, lost, broken }) => {
   lines += count; differences += found.length; pictures += looks.length;
@@ -419,5 +424,5 @@ if (!lines) hole("1 行も比べていない", "");
 for (const [why, names] of holes) console.log(`比べられない所: ${why}（${names.size} 場面。${[...names].slice(0, 3).join("、")}${names.size > 3 ? " ほか" : ""}）`);
 const places = new Set(scenes.map((x) => x.at.join())), short = (x) => x?.replace(/^([0-9a-f]{12})[0-9a-f]*/, "$1") ?? "不明";
 const verdict = differences ? "違いあり" : holes.size ? "比べ切れていない" : "同じ";
-console.log(`比べた結果: ${verdict} ／ 同じ ${alike} 場面・違い ${changed} 場面（${differences} 行）・比べられない ${unsure} 場面 ／ 開いた場面 ${report.length}/${SCENES.length}・場所 ${places.size}・${lines} 行 ／ 比べられない所 ${holes.size} 種（控えに無い物 ${missing.size}） ／ 作り物で返した写真 ${pretend.size} ／ 押せなかった所 ${stuck + expected}（決めてある ${expected}・決めと違う ${stuck}） ／ おかしな場所の値 ${odd} ／ 頼んだ数 前 ${asks[0]}・後 ${asks[1]}（回数だけの違い ${again.length} 場面。合否に入れない）・住所の違い 本物 ${steady}・揺れ ${wobbly}${flags.pictures ? ` ／ 絵の違い ${pictures}` : ""} ／ 前 ${short(shas[0])} → 後 ${short(shas[1])} ／ ${Math.round((Date.now() - started) / 1000)} 秒`);
+console.log(`比べた結果: ${verdict} ／ 同じ ${alike} 場面・違い ${changed} 場面（${differences} 行）・比べられない ${unsure} 場面 ／ 開いた場面 ${report.length}/${SCENES.length}・場所 ${places.size}・${lines} 行 ／ 比べられない所 ${holes.size} 種（控えに無い物 ${missing.size}） ／ 作り物で返した写真 ${pretend.size} ／ 押せなかった所 ${stuck + expected}（決めてある ${expected}・決めと違う ${stuck}） ／ おかしな場所の値 ${odd} ／ いちばん短い字 ${shortest.length} 字（${shortest.scene}・${shortest.state}） ／ 頼んだ数 前 ${asks[0]}・後 ${asks[1]}（回数だけの違い ${again.length} 場面。合否に入れない）・住所の違い 本物 ${steady}・揺れ ${wobbly}${flags.pictures ? ` ／ 絵の違い ${pictures}` : ""} ／ 前 ${short(shas[0])} → 後 ${short(shas[1])} ／ ${Math.round((Date.now() - started) / 1000)} 秒`);
 process.exit(differences ? 1 : holes.size ? 2 : 0);

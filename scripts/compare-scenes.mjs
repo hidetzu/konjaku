@@ -268,11 +268,11 @@ for (const [size, view] of Object.entries(SIZES)) {
     seen.pressed = box ? await read().catch(async () => { await page.waitForLoadState("load", { timeout: 45000 }); return read(); }) : ["知らせのボタンが無い"];
   } }];
   for (const [screen, path] of [["地図画面", `/?ll=${at.join(",")}`], ["くわしく画面", `/deep?ll=${at.join(",")}`], ["保存一覧画面", "/saved"], ["受け取り画面", `/take#${HANDED}`]])
-    for (const [part, lostPart] of [["保存", "KonjakuSaved"], ["時刻の字", "KonjakuWhen"]]) if (part === "保存" || screen === "保存一覧画面") scenes.push({ ...toyosu, store, lostPart, name: `はじめの部品が届かない・${screen}・${size}・届かない部品=${part}`, path, steps: reload });
+    for (const [part, lostPart] of [["保存", "KonjakuSaved"], ["時刻の字", "KonjakuWhen"]]) if (part === "保存" || screen === "保存一覧画面") scenes.push({ ...toyosu, store, lostPart, isDown: true, name: `はじめの部品が届かない・${screen}・${size}・届かない部品=${part}`, path, steps: reload });
   // くわしく画面の戻る道の字と、押した先。来方で替わるので、ふだんと、読み直したあとを、それぞれ見る
   const wayBack = { name: "戻る道を押す", do: (page) => page.getByRole("link", { name: /^(← )?ひとつ前へ$|^地図で見る$|^← 地図$/ }).and(page.locator(":visible")).first().click({ timeout: 4000 }) };
   for (const [from, path, arrive] of [["直に来た", `/deep?ll=${at.join(",")}`, []], ["地図画面から来た", `/?ll=${at.join(",")}`, [...(size === "スマホ" ? [openSheet("地図")] : []), follow("くわしく画面へ", /くわしく/)]]])
-    for (const [state, lostPart, middle] of [["ふだん", null, []], ["読み直したあと", "deep.js", reload]]) scenes.push({ ...toyosu, ...(lostPart ? { lostPart } : {}), name: `くわしく画面の戻る道・${from}・${state}・${size}`, path, steps: [...arrive, ...middle, wayBack] });
+    for (const [state, lostPart, middle] of [["ふだん", null, []], ["読み直したあと", "deep.js", reload]]) scenes.push({ ...toyosu, ...(lostPart ? { lostPart, isDown: true } : {}), name: `くわしく画面の戻る道・${from}・${state}・${size}`, path, steps: [...arrive, ...middle, wayBack] });
   // 一覧の右の読み物が開けなかったあとの、開き直し。右に出るのは PC だけ
   if (size === "PC") for (const [part, lostPart] of [["位置の計算", "KonjakuGeo"], ["読み物", "deep.js"]]) scenes.push({ size: view, at: PLACES["豊洲"], store, lostPart, name: `読み物を開き直す・届かない部品=${part}`, path: "/saved",
     steps: [follow("1 件目を開く", /豊洲/), { ...as("届くようになって、もう一度開く", press("もう一度開く")), heals: true }] });
@@ -301,6 +301,56 @@ for (const [size, view] of Object.entries(SIZES)) {
   // PC では、画面は移らず、右に読み物が出る。
   scenes.push({ size: view, at: PLACES["豊洲"], store, name: `保存一覧から地図へ・${size}`, path: "/saved", steps: [follow("1 件目を開く", /豊洲/), ...(size === "スマホ" ? [back("一覧へ戻る")] : [follow("2 件目を開く", /軽井沢/)])] });
   for (const [name, path] of [["保存一覧画面・0 件", "/saved"], ["受け取り画面", "/take"], ["紹介画面", "/about"], ["プライバシー", "/privacy"], ["利用規約", "/terms"], ["東京駅", "/place/tokyo-station"], ["無い URL", "/404"], ["地図画面・場所なし", "/"]])
-    scenes.push({ size: view, at: PLACES["豊洲"], name: `${name}・${size}`, path, steps: [openAll] });
+    scenes.push({ size: view, at: PLACES["豊洲"], name: `${name}・${size}`, path, isEmptyList: name === "保存一覧画面・0 件", steps: [openAll] });
 }
 export const SCENES = scenes;
+
+// ---- 空と空を「同じ」と言わないための線 ----
+// 画面ごと・幅ごとに、626 場面を開いて数えた、いちばん短い所の [見える字の数, 読み上げの字の数, 頼んだ住所の数]（main 49a7ebdc）。
+//   この 8 割より少なければ、前と後が同じでも「比べ切れていない」。画面の字を大きく減らしたときは、数え直す
+const LEAST = {
+  "/": { "スマホ": [95, 443, 27], PC: [114, 494, 29] },
+  "/deep": { "スマホ": [307, 988, 31], PC: [348, 1185, 34] },
+  "/saved": { "スマホ": [75, 360, 1], PC: [206, 785, 35] },
+  "/take": { "スマホ": [89, 268, 1], PC: [106, 300, 1] },
+  "/about": { "スマホ": [609, 1825, 1], PC: [617, 1852, 1] },
+  "/privacy": { "スマホ": [1143, 1630, 0], PC: [1151, 1657, 0] },
+  "/terms": { "スマホ": [2719, 4099, 0], PC: [2892, 5151, 0] },
+  "/place/tokyo-station": { "スマホ": [202, 623, 0], PC: [202, 623, 0] },
+  "/404": { "スマホ": [69, 240, 0], PC: [77, 266, 0] },
+};
+const LEAST_EMPTY_LIST = { "スマホ": [80, 297, 1], PC: [104, 367, 1] };   // 保存が 0 件の一覧
+// 画面の部品が届かず、「読み込めませんでした」だけが出ている段。地図画面は、このときも上の線に届く
+const LEAST_DOWN = { "/deep": { "スマホ": [30, 222, 0], PC: [56, 294, 0] }, "/saved": { "スマホ": [37, 217, 0], PC: [61, 287, 0] } };
+const SHARE = 0.8;
+
+// もともと空でよい物。ここに無い場面で空なら、比べたことにしない
+//   頼んだ住所が 0 でよいのは、上の表で 0 の画面（プライバシー、利用規約、東京駅、無い URL）。資料も計測も頼まない。ほかの画面は、計測を必ず送る
+const MAY_KEEP_NOTHING = [
+  { scenes: /^(プライバシー|利用規約|無い URL|東京駅|地図へ移る・無い URL)・/, states: ["開いたとき", "全部開く"], why: "場所も明るさも選んでいないので、端末に残す物が無い" },
+  { scenes: /^くわしく画面の戻る道・直に来た・読み直したあと・/, states: ["開いたとき"], why: "部品が届かず、まだ何も動いていない" },
+];
+//   知らせとエラーは、何も起きなければ空なので、線を置かない
+
+const size = (rows) => rows.join("").length;
+/** 少なすぎて、比べたことにならない所。states は、片側の、段の名から写した物。返すのは、わけの字の並び */
+export const findBlanks = (scene, states) => {
+  const width = scene.size.width < 700 ? "スマホ" : "PC", heals = (scene.steps ?? []).findIndex((x) => x.heals), out = [];
+  const downStates = scene.isDown ? ["開いたとき", ...scene.steps.slice(0, heals).map((x) => x.name)] : [];
+  let asks = 0;
+  for (const [state, parts] of Object.entries(states)) {
+    if (!parts["見える字"]) continue;   // 押せなかった段と、終わりのまとめ
+    const path = new URL(parts["題と URL"][1], "http://x").pathname;
+    const usual = scene.isEmptyList ? LEAST_EMPTY_LIST : LEAST[path];
+    if (!usual) { out.push(`線を決めていない画面: ${path}`); continue; }
+    const [text, spoken, asked] = (downStates.includes(state) && LEAST_DOWN[path] || usual)[width];
+    asks = Math.max(asks, asked);
+    for (const [part, least] of [["見える字", text], ["読み上げ", spoken]]) if (size(parts[part]) < least * SHARE) out.push(`${part}が少なすぎる: ${state}（${path}）で ${size(parts[part])} 字。線は ${Math.ceil(least * SHARE)} 字`);
+    for (const part of ["題と URL", "焦点", "足した字とリンク"]) if (!size(parts[part])) out.push(`${part}が空: ${state}`);
+    if (!parts["端末に残した物"].some((x) => !["履歴 = null", "読めない"].includes(x)) && !MAY_KEEP_NOTHING.some((x) => x.scenes.test(scene.name) && x.states.includes(state))) out.push(`端末に残した物が無い: ${state}`);
+  }
+  const asked = states["全体"]["外へ頼んだ物"].length;
+  if (asks && !size(states["全体"]["送った中身"])) out.push("送った中身が空: 全体");
+  if (asked < asks * SHARE) out.push(`頼んだ住所が少なすぎる: ${asked} 個。線は ${Math.ceil(asks * SHARE)} 個`);
+  return out;
+};
