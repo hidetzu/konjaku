@@ -9,7 +9,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, ok, bad, head, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
+import { ROOT, ok, bad, head, listPublic, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
 import { findNearbyWith, loadScript, readOutsideFrom, readOutsideWith } from "../unit/lib.mjs";
 
 head("「近く」の見分け");
@@ -262,20 +262,6 @@ const previousText = {
   for (const f of ["domain/nearby/nearby.js", "application/nearby/find-nearby.js", "infra/nearby/monuments.js", "infra/nearby/walks.js", "text/nearby-words.js"])
     for (const forbidden of ["document", "fetch(", "setTimeout", "new Date", "Storage", "innerWidth"])
       if (stripComments(f).includes(forbidden)) failures.push(`${f} が ${forbidden} を触っている`);
-  for (const n of ["near-list", "near-marks", "near-height"]) {
-    const js = stripComments(`components/${n}/${n}.js`), css = stripComments(`components/${n}/${n}.css`);
-    for (const forbidden of ["getElementById", "document.query", "fetch(", "location", "innerHTML", "Storage", "Konjaku"])
-      if (js.includes(forbidden)) failures.push(`${n}.js が ${forbidden} を触っている`);
-    // 部品は字を持たない。字は渡されたものだけ。near-height は、console の字を許す screen-words.mjs が見る。
-    if (n !== "near-height" && (js.match(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g) ?? []).some((x) => /[ぁ-んァ-ヶ一-龠]/.test(x.replace(/\$\{[^}]*\}/g, "")))) failures.push(`${n}.js が画面の字を持っている`);
-    // 直下の CSS にかかる決まり（色は theme.css・字の段・余白の段）を、部品にも当てる。
-    if (/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(css)) failures.push(`${n}.css が色の値を持っている`);
-    const size = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1]);
-    const interval = [...css.matchAll(/(?<![\w-])gap:\s*([^;}]+)/g)].map((m) => m[1]);
-    if (!size.length || (n !== "near-marks" && !interval.length)) failures.push(`${n}.css を読めていない（この検査が何も見ていない）`);
-    if (size.some((x) => !/^var\(--text-/.test(x))) failures.push(`${n}.css が字の段の外の値を持っている`);
-    if (interval.some((x) => x.split(/\s+/).some((y) => !/^var\(--gap-/.test(y)))) failures.push(`${n}.css が余白の段の外の値を持っている`);
-  }
   // 部品は、最初の答えのあとに near-late.js が読む。画面に書くと、「近く」を使わない人の答えまで遅くなる。
   const components = loadScript("map/near-late.js").KonjakuNearLate.components, screen = read("index.html");
   // 碑と散歩道を読む 2 本は、住所を入口に書いて渡す。同じ時に読む
@@ -289,5 +275,42 @@ const previousText = {
   }
   failures.length
     ? bad(`「近く」と記録の部品の境界: ${failures.join(" ／ ")}`)
-    : ok("「近く」と記録の部品は、計算が画面と通信を、描く側が字と通信を持たず、地図の画面は最初の答えのあとに読む");
+    : ok("「近く」と記録の部品は、計算が画面と通信を持たず、地図の画面は最初の答えのあとに読む");
+}
+
+head("画面の部品の境目");
+{ // 「近く」だけでなく、部品の置き場に在る物を全部見る。足した部品も、名を書かずに入る
+  // 通信・URL・document から探すことは、置き場の検査が見る。ここでは、そこで拾えない書き方の在る物だけ
+  const files = listPublic(/^components\/.*\.(js|css)$/), failures = [];
+  // 段を通さずに書いてある値。いま在る分だけ。減らすだけで、増やさない
+  const knownValues = {
+    "button": ["gap .375rem", "gap normal"],
+    "choice": ["font-size .625rem"],
+    "color-legend": ["font-size .6875rem", "gap .125rem", "gap .25rem", "gap 0", "gap .5rem"],
+  };
+  const outsideValues = (css) => [...css.matchAll(/(?<![\w-])(font(?:-size)?|(?:row-|column-)?gap)\s*:\s*([^;}]+)/g)].flatMap(([, name, value]) =>
+    (name === "font" ? [value.trim()].filter((x) => x !== "inherit") : value.trim().split(/\s+(?![^(]*\))/)).filter((x) => !(name.endsWith("gap") ? /^var\(--gap-[\w-]+\)$/ : /^var\(--text-[\w-]+\)$/).test(x)).map((x) => `${name} ${x}`));
+  const sample = outsideValues("a{font:inherit; font-size:var(--text-xs); gap:var(--gap-sub) .3rem} b{font-size:1rem;column-gap:2px} c{font:700 1rem/1 serif; --x-gap:1px}");
+  if (sample.join() !== "gap .3rem,font-size 1rem,column-gap 2px,font 700 1rem/1 serif") failures.push(`段の外の値の拾い方が違う: ${sample}`);
+  const unused = new Set(Object.entries(knownValues).flatMap(([n, list]) => list.map((x) => `${n}: ${x}`)));
+  for (const f of files) {
+    const [, n, end] = f.match(/^components\/([^/]+)\/\1\.(js|css)$/) ?? [];
+    if (!n) { failures.push(`${f} の置き方が違う（components/<名>/<名>.js か .css）`); continue; }
+    const body = read(f).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+    if (end === "js") {
+      for (const forbidden of ["getElementById", "innerHTML", "Storage", "Konjaku"])
+        if (body.includes(forbidden)) failures.push(`${n}.js が ${forbidden} を触っている`);
+      // 字は渡されたものだけ。near-height は console に出す字が在るので、字の置き場の検査が見る
+      if (n !== "near-height" && (body.match(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g) ?? []).some((x) => /[ぁ-んァ-ヶ一-龠]/.test(x.replace(/\$\{[^}]*\}/g, "")))) failures.push(`${n}.js が画面の字を持っている`);
+      continue;
+    }
+    if (/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(body)) failures.push(`${n}.css が色の値を持っている`);
+    for (const value of outsideValues(body)) {
+      unused.delete(`${n}: ${value}`);
+      if (!knownValues[n]?.includes(value)) failures.push(`${n}.css が段の外の値を持っている: ${value}（字は --text-、余白は --gap- から選ぶ）`);
+    }
+  }
+  for (const x of unused) failures.push(`段の外の値「${x}」は、もう無い（この検査の表から外す）`);
+  failures.length ? bad(`画面の部品の境目: ${failures.join(" ／ ")}`)
+    : ok(`部品の ${files.length} 個のファイルは、ページ・端末の控え・Konjaku… に触らず、字と色の値を持たず、字の大きさと余白を段から選ぶ（段の外は、残り ${Object.values(knownValues).flat().length}）`);
 }
