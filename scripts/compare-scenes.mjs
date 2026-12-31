@@ -256,10 +256,15 @@ for (const [size, view] of Object.entries(SIZES)) {
     if (box) {
       await page.evaluate(() => {
         const alert = [...document.querySelectorAll("[role=alert]")].find((e) => e.checkVisibility()), rows = [];
-        const note = () => { const row = `${alert.checkVisibility() ? alert.innerText.trim().replace(/\s+/g, " ") : "見えない"}${alert.querySelector(":disabled") ? "（disabled）" : ""}${alert.querySelector("[aria-disabled=true]") ? "（aria-disabled）" : ""}${alert.contains(document.activeElement) ? "（焦点あり）" : ""}`; if (row !== rows.at(-1)) { rows.push(row); sessionStorage.setItem("compare-pressed", JSON.stringify(rows)); } globalThis.scheduler.postTask(note, { delay: 20 }); };
+        const record = () => { const row = `${alert.checkVisibility() ? alert.innerText.trim().replace(/\s+/g, " ") : "見えない"}${alert.querySelector(":disabled") ? "（disabled）" : ""}${alert.querySelector("[aria-disabled=true]") ? "（aria-disabled）" : ""}${alert.contains(document.activeElement) ? "（焦点あり）" : ""}`; if (row !== rows.at(-1)) { rows.push(row); sessionStorage.setItem("compare-pressed", JSON.stringify(rows)); } };
+        const note = () => { record(); globalThis.scheduler.postTask(note, { delay: 20 }); };
+        globalThis.compareRecord = record;
         note();
       });
-      for (let i = 0; i < 2; i++) { await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await wait(); }
+      // 押し下げると焦点が当たり、離すと字が替わる。その間は機械の速さで伸び縮みするので、間に必ず 1 回控える。2 度目は、焦点がもう在る
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down(); await page.evaluate(() => globalThis.compareRecord()); await page.mouse.up(); await wait();
+      await page.mouse.down(); await page.mouse.up(); await wait();
     } else page.reload({ timeout: 45000 }).catch(() => {});
     release();
     await moved; await page.waitForLoadState("load", { timeout: 45000 });
