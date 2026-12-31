@@ -393,6 +393,53 @@ head("1.7-2 流入元の畳み方");
               : ok("流入元は、⚠ 列挙の名前へだけ畳む（⚠ 検索の入口だけを search に。⚠ 書類や記事は other）");
 }
 
+// ---------- 計測を読む道具が、書き込まないこと ----------
+const withoutNotes = (text) => text.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+// 大文字の語は、1 語で断る。小文字とまぜた形は、変数名やふつうの文と分けるため、SQL の語の並びで断る。
+//   語の間は、空白と改行がいくつ続いてもよい。字の中の \n・\r・\t は、空白として読む。
+//   字を + でつないだ所は、そのままと、1 つにまとめた字の両方で見る。まとめるだけだと、前の字の終わりとくっついて、語の頭が見えなくなる。
+const WRITE_WORDS = /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE)\b|(?<![\w-])--file\b/g;
+const WRITE_PHRASES = [
+  "(?:insert(?: or \\w+)?|replace) into\\b",
+  "delete from\\b",
+  // 後ろに「列 =」か、差し込む字が続くときだけ。「update was set」のような文と分ける
+  "update(?: or \\w+)? (?:\\$\\{[^}]*\\}|[\\w\"'`[\\\\]\\S*)(?: as \\S+)? set (?:\\(|\\$\\{|[\"'`]|[^\\s=]+\\s*=)",
+  "drop (?:table|index|view|trigger)\\b",
+  "alter table\\b",
+  "create (?:temp |temporary |unique |virtual )?(?:table|index|view|trigger)\\b",
+].map((words) => new RegExp(`\\b${words.replaceAll(" ", "\\s+")}`, "gi"));
+const findWriteProblems = (name, text) => {
+  const plain = withoutNotes(text).replace(/\\[nrt]/g, " "), joined = plain.replace(/(["'`])\s*\+\s*(["'`])/g, "");
+  if (!/\bexecFileSync\b|\bSELECT\b/.test(plain)) return [`${name} に、SQL も叩く所も無い（⚠ この検査が何も見ていない）`];
+  return [...new Set([WRITE_WORDS, ...WRITE_PHRASES].flatMap((pattern) => [plain, joined].flatMap((form) => form.match(pattern) ?? [])))]
+    .map((found) => `${name} が ${found.replace(/\s+/g, " ")} を持っている（⚠ 読むだけの口）`);
+};
+head("計測を読む道具は、書き込まない");
+{ // 本物の 3 つに 1 行ずつ足して、断る物と断らない物を確かめる
+  const writes = ["INSERT INTO t VALUES (1)", "insert into t values (1)", "Insert Into t values (1)", "insert or ignore into t values (1)", "replace into t values (1)",
+    "DELETE FROM t", "delete from t", "Delete From t", "UPDATE t SET a = 1", "update t set a = 1", "Update t Set a = 1", "update or ignore t as x set a = 1", "update ${table} set a = 1", "update ${names[ 0 ]} set ${columns}", "update t set (a, b) = (1, 2)",
+    "drop table t", "Drop Index i", "alter table t add a", "create table t (a)", "Create Unique Index i on t (a)", "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "REPLACE", "--file"];
+  const lines = writes.map((sql) => `const sql = \`${sql}\`;`).concat(
+    "const sql = `insert\n\n      into t`;", "const sql = `delete \t from\n t`;", "const sql = `update t\n      set a = 1`;", 'const sql = "insert\\n into t";', 'const sql = "delete " + "from t";', 'const sql = "update t set " + columns;', "const sql = `insert /* 足す */ into t`;",
+    // つないだ所と、字の中の改行。前の字が、改行で終わる・英字で終わる・語の途中で切れる
+    ...["DELETE FROM t", "delete from t", "Insert Into t values (1)", "update t set a = 1", "--file"].flatMap((sql) =>
+      [`"SELECT 1;\\n" + "${sql}"`, `"SELECT a FROM t" + "${sql}"`, `"SELECT 1;\\n${sql}"`, `"\\t${sql}"`].map((made) => `const sql = ${made};`)),
+    'const sql = "DEL" + "ETE FROM t";', 'const sql = "del" + "ete from t";', 'const sql = "--fi" + "le";');
+  const ordinary = ["let updated = 0;", "deleteAt(3); insertInto(list); createTable(); dropped.push(1);", 't.replace(/a/g, "b"); map.delete(from); new Set().delete(1);',
+    "const update = set; update(settings); const created = dropTable;", 'import { a } from "./delete.mjs"; import { update } from "./set.mjs";',
+    '"the last update was set aside; insert it, delete it, create a new one";', "// insert into t と書くと断られる", "/* delete from t */"];
+  const failures = [];
+  for (const name of ["stats.mjs", "usage-db.mjs", "gate.mjs"]) {
+    const text = await readFile(join(ROOT, "scripts", name), "utf8");
+    const found = findWriteProblems(name, text);
+    if (found.length) { failures.push(...found); continue; }
+    for (const line of lines) if (!findWriteProblems(name, `${text}\n${line}\n`).length) failures.push(`${name} に足した「${line}」を断らない`);
+    for (const line of ordinary) { const [hit] = findWriteProblems(name, `${text}\n${line}\n`); if (hit) failures.push(`ふつうの「${line}」を断る: ${hit}`); }
+  }
+  if (!findWriteProblems("空", "").length) failures.push("空のファイルを、書き込まないと読む（⚠ この検査が何も見ていない）");
+  failures.length ? bad(failures.join(" ／ ")) : ok(`stats・usage-db・gate は書き込まない（足した ${lines.length} 通りを断り、ふつうの字 ${ordinary.length} 通りは断らない）`);
+}
+
 head("1.8 計測を読む口（npm run stats）");
 // **ダッシュボードは作らないと決めた**（2026-09-06。Owner 判断。`docs/adr/0102`）。
 //   **本番の Worker に読み出しの口を足すと、攻撃面と Runtime 依存が増える。**
@@ -405,8 +452,8 @@ head("1.8 計測を読む口（npm run stats）");
   if (!existsSync(P)) failures.push("scripts/stats.mjs が無い");
   else {
     // **コメントを先に落とす**（`CLAUDE.md` §5）。**落とさないと、説明の字を拾う。**
-    const src = (await readFile(P, "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-    const usageSrc = (await readFile(USAGE_DB, "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+    const src = withoutNotes(await readFile(P, "utf8"));
+    const usageSrc = withoutNotes(await readFile(USAGE_DB, "utf8"));
     const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8"));
 
     // **① `npm run stats` で呼べること**
@@ -414,9 +461,7 @@ head("1.8 計測を読む口（npm run stats）");
       failures.push(`package.json の stats が違う: ${JSON.stringify(pkg.scripts?.stats)}`);
 
     // **② 書き込まないこと**（読む口が、黙って表を変えない）。叩く所と数え方は別のファイルに在るので、そちらも見る
-    for (const [name, text] of [["stats.mjs", src], ["usage-db.mjs", usageSrc]])
-      for (const word of ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "REPLACE", "--file"])
-        if (new RegExp(`(?<![\\w-])${word}\\b`).test(text)) failures.push(`${name} が ${word} を持っている（⚠ 読むだけの口）`);
+    failures.push(...findWriteProblems("stats.mjs", src), ...findWriteProblems("usage-db.mjs", usageSrc));
 
     // **③ 測っていないものを出さないこと**（`CLAUDE.md` §1）。
     //   **訪問の印は 1 日で消えるので、リピーター率は出せない。**
@@ -751,9 +796,8 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       failures.push(`package.json の gate が "${pkg.scripts?.gate}"`);
     const src = await readFile(P, "utf8");
     // **書き込む口を持たないこと**（読むだけ）
-    for (const word of ["INSERT", "UPDATE", "DELETE", "DROP", "--local"])
-      if (new RegExp(`\\b${word}\\b`).test(src.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1")))
-        failures.push(`gate.mjs が ${word} を持っている（⚠ 読むだけの口）`);
+    failures.push(...findWriteProblems("gate.mjs", src));
+    if (/(?<![\w-])--local\b/.test(withoutNotes(src))) failures.push("gate.mjs が --local を持っている（⚠ 読むだけの口）");
     // **叩き方を、stats と同じ所から借りていること**（同じ問いに答える実装を 2 つ持たない）
     if (!/createRunner/.test(src)) failures.push("gate.mjs が、⚠ usage-db の createRunner を使っていない（⚠ やり直しが効かない）");
 
