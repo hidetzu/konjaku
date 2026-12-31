@@ -12,8 +12,7 @@
 // 初期化に失敗し、以降のスクリプトが丸ごと止まる。それに気づかず
 // 「HTTP 200 だから動いている」と誤認していた期間があった。
 //
-// 実行: node scripts/render.mjs
-//   （事前に  npm i --no-save playwright && npx playwright install chromium）
+// 実行の前に: npm i --no-save playwright && npx playwright install chromium
 
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
