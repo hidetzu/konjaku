@@ -88,7 +88,7 @@ export const remainingTexts = (js, name = "") => {
 //   いま在る分は、ファイルごとの数。減らすだけで、増やさない。
 //   見えない所: 言い回しの途中で 2 つの文字列に分けた字と、HTML に直に書いた字。
 const claims = /読み込めませんでした|ありません/g;
-const knownClaims = { "pages/deep/why.js": 1, "pages/saved-page.js": 1 };
+const knownClaims = { "pages/deep/why.js": 1 };
 const countClaims = (js, name = "") => remainingTexts(js, name).join("\n").match(claims)?.length ?? 0;
 {
   const failures = [];
