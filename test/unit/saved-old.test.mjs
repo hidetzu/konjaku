@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { gunzipSync } from "node:zlib";
 import { loadScript } from "./lib.mjs";
 
-const S = loadScript("saved.js", { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
+const S = loadScript(["domain/point.js", "domain/displacement.js", "saved.js"], { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
 const 解凍 = (字) => gunzipSync(Buffer.from(字, "base64url")).toString("utf8");
 
 const 前の版 = {
@@ -30,7 +30,7 @@ for (const [版, { 控え, 渡す字 }] of Object.entries(前の版)) {
     assert.equal(読めた.ok, true);
     assert.equal(JSON.stringify(読めた.list), 控え);
     読めた.list.forEach((r, i) => {
-      assert.equal(S.update(置き場, (l) => S.remove(l, r.lon, r.lat)).list.length, 読めた.list.length - 1);
+      assert.equal(S.update(置き場, (l) => S.remove(l, r)).list.length, 読めた.list.length - 1);
       S.update(置き場, (l) => S.putBack(l, r, 読めた.list[i + 1] ?? null));
       assert.equal(Object.values(中).join(), 控え);
     });

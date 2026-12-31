@@ -3683,7 +3683,7 @@ for (const [名, 見る, opts] of [
     return "3 件とも在り、町名も入った";
   }]),
   ["2 つのタブから同時に 300 件ずつ足しても、1 件も消えない", async ({ 開く }) => {
-    const tabs = [await 開く("/about"), await 開く("/about")];
+    const tabs = [await 開く("/take"), await 開く("/take")];
     const failed = await Promise.all(tabs.map((t, side) => t.evaluate(async (side) => {
       let count = 0;
       for (let i = 0; i < 300; i++) if (!(await KonjakuSaved.change(localStorage, (list) => KonjakuSaved.add(list, { lat: 30 + i / 100, lon: 130 + side, at: i }))).ok) count++;

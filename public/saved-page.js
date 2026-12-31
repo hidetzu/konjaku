@@ -249,7 +249,7 @@
     items.querySelector(".list__miss")?.remove();   // 続けて消せなかったときも、もう一度読まれるように
     let undo = null;
     const result = await changeList((now) => {
-      const taken = S.takeOut(now, r.lon, r.lat);
+      const taken = S.takeOut(now, r);
       undo = taken.undo;
       return taken.list;
     });

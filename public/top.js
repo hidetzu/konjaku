@@ -54,6 +54,9 @@
   const lat2px = (lat) => KonjakuGeo.縦(lat, Z) * TILE;
   const px2lon = (x) => KonjakuGeo.経度(x / TILE, Z);
   const px2lat = (y) => KonjakuGeo.緯度(y / TILE, Z);
+  const { createPoint, isSamePoint } = KonjakuPoint;
+  // 地図の真ん中の点。世界の外まで引いたときは、端の点にする
+  const centerPoint = () => createPoint({ lon: Math.max(-180, Math.min(180, px2lon(cx))), lat: px2lat(cy) });
 
   // ⚠ **いま画面の真ん中に在る座標**。⚠ **正本はここ 1 つ**（`.claude/rules/javascript.md`）。
   // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（`place-arg.js` が読む）。
@@ -778,14 +781,14 @@
   // 共有・深掘りへ渡す場所。いま出ている答えが、どこのものか。
   //   地図の真ん中（cx, cy）を直に渡さない。動かしてから次の答えが出るまでは、
   //   カードの答えと地図の真ん中が別の場所になる。その間に押すと、前の答えに新しい座標が付く。
-  let 答えの点 = { lon: px2lon(cx), lat: px2lat(cy) };
+  let 答えの点 = centerPoint();
   let isAnswered = false;   // 段に、答えの点 の答え（読めない・無いも含む）が出ているか。false のあいだは、まだ「調べています」
   // 保存する場所。いつも、印の在る所（地図の真ん中）。前の場所の答えがまだ出ていても、そちらは残さない
-  const savePoint = () => ({ lon: px2lon(cx), lat: px2lat(cy) });
-  const isAtPin = (p) => { const { lon, lat } = savePoint(); return p?.lon === lon && p.lat === lat; };
+  const savePoint = centerPoint;
+  const isAtPin = (point) => !!point && isSamePoint(point, savePoint());
   // 出ている答えが、印の在る所のものか。違うあいだは、控えに区分を付けない
   const isAnswerShown = () => isAnswered && isAtPin(答えの点);
-  let asked = null;         // いちばん新しい調べ物 { lon, lat, terrain, meiji }。どちらも約束。先に保存した場所へ、あとから書き足す
+  let asked = null;         // いちばん新しい調べ物 { point, terrain, meiji }。terrain と meiji は約束。先に保存した場所へ、あとから書き足す
   let askSeq = 0;
   let 調べ中 = null;   // 足元の判定を待っている場所。届いたら null
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。見分けるのは modes.js。
@@ -800,7 +803,7 @@
       if (seq === askSeq) { 読めた[名] = v; 見かた = KonjakuModes.見分ける(読めた); 帯へ伝える(); }
       return v;
     };
-    const lon = px2lon(cx), lat = px2lat(cy);
+    const point = centerPoint(), { lon, lat } = point;
     名乗る();
     断る("");   // 場所が変わったら、前の断りは残さない
     // 見出しは明治期の答えを使うので、地形分類を待ってから投げると往復が 2 回直列になる。
@@ -809,7 +812,7 @@
     const 地形の約束 = KonjakuLand.terrain(lon, lat).catch(() => null).then(入れる("terrain"));
     // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
     const 明治期の約束 = KonjakuLand.meijiAnswer(lon, lat).then(入れる("meiji"));
-    asked = { lon, lat, terrain: 地形の約束, meiji: 明治期の約束 };
+    asked = { point, terrain: 地形の約束, meiji: 明治期の約束 };
     // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
     (async () => {
       await 地形の約束;
@@ -821,7 +824,7 @@
     if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
     調べ中 = null;
     const 写真の約束 = KonjakuLand.photos(lon, lat).catch(() => null).then(入れる("photos"));
-    答えの点 = { lon, lat }; isAnswered = true;
+    答えの点 = point; isAnswered = true;
     空にする();
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
     近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
@@ -829,7 +832,7 @@
     mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     tallBtn.hidden = false;   // 読めなかったときも、共有・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
-    未着 = lon !== px2lon(cx) || lat !== px2lat(cy);   // 待つ間に、また動かしていることがある
+    未着 = !isSamePoint(point, centerPoint());   // 待つ間に、また動かしていることがある
     // 地形が出ない所でも、明治期と写真は出せる。
     if (!v?.value) { askMeiji(seq, 明治期の約束); askPhoto(seq, 写真の約束); }
     if (!v || v.state === Konjaku.STATE.UNREACHABLE) {
@@ -1236,7 +1239,7 @@
   //     （利用者役 3 名中 2 名が指摘。2026-08-29）。
   //   町名だけでも足りない。「猫実」が浦安だと分からない（同 1 名）。市区町村を添える。
   //   どちらか片方しか取れないこともある。取れたほうだけ返す。
-  async function askName(lon, lat) {
+  async function askName({ lon, lat }) {
     let town = null, muni = null;
     try {
       const u = `https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lon}`;
@@ -1267,12 +1270,12 @@
     saveBtn.hidden = !出ている;
     if (!出ている) return;
     placeSave();
-    const { lon, lat } = savePoint(), hit = KonjakuSaved.findAt(saved, lon, lat);
+    const hit = KonjakuSaved.findAt(saved, savePoint());
     saveBtn.setAttribute("aria-pressed", String(!!hit));
     saveMark.textContent = hit ? "★" : "☆";
     // 1 行が、いまの控えと食い違ったら消す（ほかのタブで外された・保存された・読めるようになった）
     //   外したあとは、その場所がまた在るかで見る。50m 以内にもう 1 件在ると、印は ★ のまま
-    const isGone = 外した ? !KonjakuSaved.findAt(saved, 外した.rec.lon, 外した.rec.lat) : !hit;
+    const isGone = 外した ? !KonjakuSaved.findAt(saved, 外した.rec) : !hit;
     const 合う = { した: hit, 外した: isGone, 書けない: isGone, 外せない: hit, 読めない: !storeOk };
     if (言った && !合う[言った]) 言う(null);
   }
@@ -1314,8 +1317,8 @@
 
   // 保存したあとに届いたものを、その場所の控えに書き足す。別の場所の控えには書かない。もう在るものも替えない。
   //   届かなくても保存は残る。待つあいだに、外されたり、ほかのタブで入ったりする。
-  async function fillSaved({ lon, lat }, more) {
-    const lacks = (r) => r.lon === lon && r.lat === lat && Object.keys(more).some((k) => !r[k]);
+  async function fillSaved(point, more) {
+    const lacks = (r) => isSamePoint(r, point) && Object.keys(more).some((k) => !r[k]);
     const fill = (r) => ({ ...r, ...Object.fromEntries(Object.entries(more).filter(([k]) => !r[k])) });
     await changeSaved((list) => (list.some(lacks) ? list.map((r) => (lacks(r) ? fill(r) : r)) : list));
     // 外しているあいだに届いたら、戻すほうに書き足す（捨てると、戻したときに名前が無い）
@@ -1327,28 +1330,29 @@
   //   ⚠ **線型・読めなかった・まだ来ていないは、控えない**（⚠ 「無い」とは言わない。`docs/adr/0122`）。
   const groundRecord = (value) => (value ? { value, gloss: KonjakuWords.groundGloss(value) } : {});
   const meijiRecord = (m) => (m?.kind === "area" && m.value ? { meiji: m.value } : {});
-  async function fillGround({ lon, lat }) {
-    const a = asked?.lon === lon && asked.lat === lat ? asked
+  async function fillGround(point) {
+    const { lon, lat } = point;
+    const a = asked && isSamePoint(asked.point, point) ? asked
       : { terrain: KonjakuLand.terrain(lon, lat).catch(() => null), meiji: KonjakuLand.meijiAnswer(lon, lat) };
     const [v, m] = await Promise.all([a.terrain, a.meiji.catch(() => null)]);
     const more = { ...groundRecord(v?.value), ...meijiRecord(m) };
-    if (Object.keys(more).length) await fillSaved({ lon, lat }, more);
+    if (Object.keys(more).length) await fillSaved(point, more);
   }
 
   let isSaving = false;   // 書けるまで、次の押しを受けない。印がまだ変わっていないので、2 回目も「足す」になる
   const acceptPress = () => { isSaving = false; };   // 例外が出たときも呼ぶ。押せないまま残さない
   saveBtn.addEventListener("click", async () => {
     if (isSaving) return;
-    const { lon, lat } = savePoint(), isShown = isAnswerShown();
-    const hit = KonjakuSaved.findAt(saved, lon, lat);
-    const rec = hit ? null : { lon, lat, name: null, value: null, meiji: null, gloss: "",
+    const point = savePoint(), isShown = isAnswerShown();
+    const hit = KonjakuSaved.findAt(saved, point);
+    const rec = hit ? null : { ...point, name: null, value: null, meiji: null, gloss: "",
       ...(isShown && { ...groundRecord(hereName), ...meijiRecord(答え.meiji) }), at: Date.now() };
     // 足すか外すかは、押した人が見ていた印で決める。当てる先は、いまの控え。
     let 消えた = null;   // 外したもの。手持ちではなく、いまの控えから取る（町名がほかのタブで入ることがある）
     isSaving = true;
     const 結果 = await changeSaved((list) => {
       if (!hit) return KonjakuSaved.add(list, rec);
-      const taken = KonjakuSaved.takeOut(list, lon, lat);
+      const taken = KonjakuSaved.takeOut(list, point);
       消えた = taken.undo;
       return taken.list;
     }).finally(acceptPress);
@@ -1358,7 +1362,7 @@
     //   ⚠ **前は地名の応答を待ってから書いていた**（⚠ 待つあいだの書き込み 0 回・描き直し 0 回。
     //   ⚠ コメントだけが「先に足して、先に描く」と言っていた）。
     //   控えが壊れて読めないときと、書けないときは、印を変えない（端末の中が変わっていない）。
-    saidPoint = { lon, lat };
+    saidPoint = point;
     if (結果 === "ok" && !isAtPin(saidPoint)) { /* 順番を待つあいだに場所が変わった。別の場所の下で「保存しました」と言わない */ }
     else if (結果 === "読めない") 言う("読めない");
     else if (!hit) 言う(結果 === "ok" ? "した" : "書けない");
@@ -1369,9 +1373,9 @@
     if (!rec || !saved.includes(rec)) return;   // 外した・足せなかった・ほかのタブで先に保存されていた
     // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
     Konjaku計測.起こす("save_place");
-    if (!isShown || 答え.meiji === undefined) fillGround({ lon, lat });
-    const nm = await askName(lon, lat);
-    if (nm) await fillSaved({ lon, lat }, { name: nm });
+    if (!isShown || 答え.meiji === undefined) fillGround(point);
+    const nm = await askName(point);
+    if (nm) await fillSaved(point, { name: nm });
   });
 
 

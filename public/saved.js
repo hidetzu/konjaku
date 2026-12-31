@@ -17,15 +17,6 @@
   //   ⚠ 50m は「同じ交差点なら同じ場所」と読める幅。⚠ 建物 1 棟より広く、⚠ 街区より狭い。
   const SAME_M = 50;
 
-  // 2 点の距離（m）。⚠ **緯度の差は経度より効く**ので、⚠ cos で縮める。
-  //   ⚠ 数十 m を測るだけなので、⚠ 球面の厳密解は要らない。
-  function distanceM(aLon, aLat, bLon, bLat) {
-    const R = 6378137, rad = Math.PI / 180;
-    const dLat = (bLat - aLat) * rad;
-    const dLon = (bLon - aLon) * rad * Math.cos(((aLat + bLat) / 2) * rad);
-    return Math.hypot(dLat, dLon) * R;
-  }
-
   // 置き場が読めないことがある（⚠ プライベートモード・⚠ 容量切れ）。
   //   ⚠ **読めないときは空として扱い、⚠ 画面を止めない**（`javascript.md`）。
   //   ⚠ **「空」と「読めない」は返り値で分ける。**⚠ 画面側が言い分けられるように。
@@ -97,11 +88,12 @@
   });
 
   // いまの地点に一致する記録。50m 以内で、いちばん近いもの。無ければ null。
+  //   控えの行を、つなぎとして、そのまま点の代わりに渡している。行が point を持つ形にするまで。
   //   保存した場所どうしは 50m より離れているが、その中ほどに立つと、2 件とも 50m 以内に入る。
-  function findAt(list, lon, lat) {
+  function findAt(list, point) {
     let nearest = null, nearestM = SAME_M;
     for (const r of list) {
-      const m = distanceM(lon, lat, r.lon, r.lat);
+      const m = g.KonjakuDisplacement.distanceBetween(point, r);
       if (nearest ? m < nearestM : m <= SAME_M) { nearest = r; nearestM = m; }
     }
     return nearest;
@@ -110,22 +102,22 @@
   // 足す。⚠ **同じ場所が既に在れば、⚠ 増やさずにそのまま返す。**
   //   ⚠ **新しいものが先頭。**⚠ 一覧は上から新しい順に読む。
   function add(list, rec) {
-    if (findAt(list, rec.lon, rec.lat)) return list;
+    if (findAt(list, rec)) return list;
     return [rec, ...list];
   }
 
   // 外す。⚠ **一致するものだけ 1 件。**
-  function remove(list, lon, lat) {
-    const hit = findAt(list, lon, lat);
+  function remove(list, point) {
+    const hit = findAt(list, point);
     return hit ? list.filter((r) => r !== hit) : list;
   }
 
   // 外して、元に戻すのに要る控え（undo）も返す。next は、外したもののすぐ後ろに在ったもの。
   //   無ければ list はそのまま、undo は null（ほかのタブで、先に外されていた）。
   //   地図の「★ 保存」と一覧の「削除」が使う。戻すのは putBack(list, undo.rec, undo.next)。
-  function takeOut(list, lon, lat) {
-    const rec = findAt(list, lon, lat);
-    return { list: remove(list, lon, lat), undo: rec && { rec, next: list[list.indexOf(rec) + 1] ?? null } };
+  function takeOut(list, point) {
+    const rec = findAt(list, point);
+    return { list: remove(list, point), undo: rec && { rec, next: list[list.indexOf(rec) + 1] ?? null } };
   }
 
   // 外したものを、元の並びへ戻す。次 は、外したときにすぐ後ろに在ったもの（無ければ null）。
@@ -133,7 +125,7 @@
   //   次 も外されていたら、保存した時刻の順（新しいものが先頭）で入れる。
   //   もう同じ場所が在るなら、増やさない。
   function putBack(list, rec, 次) {
-    if (findAt(list, rec.lon, rec.lat)) return list;
+    if (findAt(list, rec)) return list;
     let i = 次 ? list.findIndex((r) => r.lon === 次.lon && r.lat === 次.lat && r.at === 次.at) : -1;
     if (次 && i < 0) i = list.findIndex((r) => (r.at ?? 0) < (rec.at ?? 0));
     return i < 0 ? [...list, rec] : [...list.slice(0, i), rec, ...list.slice(i)];
@@ -160,7 +152,7 @@
   //     ⚠ 前の受け手は 6 つ目を読まずに捨て、⚠ 新しい受け手は 5 つの並びを null として読む。
   //     ⚠ **どちらの向きでも、⚠ 前からある 5 つは欠けない。**
   const 詰める = (list) => JSON.stringify(list.map((r) => [
-    Number(Number(r.lat).toFixed(5)), Number(Number(r.lon).toFixed(5)),
+    ...g.KonjakuPoint.formatPoint({ lon: Number(r.lon), lat: Number(r.lat) }).split(",").map(Number),
     r.name ?? null, r.value ?? null, r.at ?? 0, r.meiji ?? null,
   ]));
 
@@ -229,7 +221,7 @@
     const out = [...いま];
     let 足した = 0, 重なった = 0;
     for (const r of 来た) {
-      const hit = findAt(out, r.lon, r.lat);
+      const hit = findAt(out, r);
       if (!hit) { out.push({ ...r }); 足した++; continue; }
       重なった++;
       if (r.at && (!hit.at || r.at < hit.at)) hit.at = r.at;
@@ -241,6 +233,6 @@
     return { list: out, 足した, 重なった };
   }
 
-  g.KonjakuSaved = { KEY, SAME_M, distanceM, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack,
+  g.KonjakuSaved = { KEY, SAME_M, load, save, update, change, WAIT_MS, findAt, add, remove, takeOut, putBack,
                      toText, fromText, merge, bytes2b64, b642bytes };
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -60,10 +60,10 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
 
   // 保存した控えから、この地点の名前を引く。控えの形は saved.js が持つ。
   //   名前が無いこともある（地理院に聞けなかった保存）。そのときは黙る。
-  function nameOf(lon, lat) {
+  function nameOf(point) {
     try {
       const r = KonjakuSaved.load(localStorage);
-      const hit = r.ok ? KonjakuSaved.findAt(r.list, lon, lat) : null;
+      const hit = r.ok ? KonjakuSaved.findAt(r.list, point) : null;
       return hit?.name ?? null;
     } catch { return null; }
   }
@@ -79,7 +79,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       return;
     }
     const { lon, lat } = arg;
-    const 名 = nameOf(lon, lat);
+    const 名 = nameOf(arg);
     placeEl.textContent = 名 ?? KonjakuAnswer.WHERE.map;
 
     // 見出しは「問いへの近さ」順（docs/adr/0075）。散歩中の画面と同じ規則を使う。
