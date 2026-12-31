@@ -7132,6 +7132,42 @@ for (const [name, path] of [["場所なし", "/"], ["場所つきのリンク", 
   },
 });
 
+{
+  let openGate = null;
+  const sent = [];
+  CASES.push({
+    // 答えを待つあいだに地図を引くと、次を調べ始めるまでの 0.35 秒に、前の場所の答えが届くことがある。
+    //   数えるのは、そのときの出どころ（地図）。頼んだときの出どころ（リンク）ではない。
+    name: "答えを待つあいだに地図を引くと、前の場所の答えが届いても、計測の入口は「地図」になる",
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: async (page) => {
+      sent.length = 0;
+      page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/events") sent.push(JSON.parse(r.postData())); });
+      // 引いてから次を調べ始めるまでを延ばす。0.35 秒のままだと、遅い所では間に合わない
+      await page.addInitScript(() => { const real = setTimeout; globalThis.setTimeout = (fn, ms, ...rest) => real(fn, ms === 350 ? 4000 : ms, ...rest); });
+      const gate = new Promise((ok) => { openGate = ok; });
+      await page.route(/experimental_landformclassification/, async (r) => { await gate; await r.fallback(); });
+    },
+    async check(page) {
+      const entries = () => sent.filter((b) => b.event_type === "map_opened").map((b) => b.entry_point);
+      try {
+        await waitFor(page, () => document.getElementById("gloss").textContent === KonjakuAnswer.MAP.loading, "調べている途中");
+        await page.mouse.move(330, 200); await page.mouse.down();
+        await page.mouse.move(40, 200, { steps: 6 }); await page.mouse.up();
+        must(entries().length === 0, "引く前に、答えが届いている（この検査が何も見ていない）");
+      } finally { openGate(); }
+      await untilCount(page, () => entries().length, 1);
+      const first = await answerPlace(page), here = await belowMark(page);
+      must(isSamePlace(first, { lat: 35.6553, lon: 139.7967 }) && !isSamePlace(here, first) && entries().length === 1,
+        `前の場所の答えが、引いたあとに届いていない（この検査が何も見ていない）: ${JSON.stringify([first, here, entries()])}`);
+      must(entries()[0] === "map", `頼んだときの出どころを送った: ${entries().join()}`);
+      await untilCount(page, () => entries().length, 2);
+      must(entries().join() === "map,map", `引いた先の答えの入口が違う: ${entries().join()}`);
+      return `入口は ${entries().join(" → ")}`;
+    },
+  });
+}
+
 CASES.push({
   name: "覚えた場所が壊れている・置けないときは、⚠ 覚えていないのと同じに動く",
   path: "/", origin: NEXT_BASE, viewport: SP,
