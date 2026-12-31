@@ -1,5 +1,4 @@
-/* あとから出る物。top.css から、字を変えずに移した。分け方は top.css の頭。
-   ここより前に読む物に勝つ。同じ強さの規則は、ここが後。 */
+/* あとから出る物。先に読む CSS に勝つ。同じ強さの規則は、ここが後。 */
 
 /* ---- 検索の候補 ---- */
 #hits{
@@ -8,10 +7,7 @@
   margin:0; padding:0; list-style:none; max-height:52vh; overflow:auto;
   background:var(--surface); border:1px solid var(--line-strong); border-radius:.75rem;
   box-shadow:0 4px 18px color-mix(in srgb, var(--shadow) 16%, transparent);
-  /* 検索の候補は、どの柱よりも前に出す。
-     実際に踏んだ（2026-08-29）: 広い幅で保存した場所の柱（z-index 20）を立てたとき、
-     候補が柱の裏に入り、1 つ目を触ると柱の見出しが返ってきた。押せなかった。
-     ⚠ 検索は「どこを見るか」を決める操作なので、覆われると先へ進めない。 */
+  /* 検索の候補は、どの柱よりも前に出す。柱の裏に入ると、候補を押せない。 */
   z-index:30;
 }
 #hits li{border-bottom:1px solid var(--line)}
@@ -25,19 +21,12 @@
 #hits button:hover,#hits button:focus-visible{background:var(--bg);outline:none}
 
 /* 断りの行。名乗りの下に置き、折り返す（切らない）。
-   ⚠ 危険の印（⚠）は使わない。あれは災害リスクに使っている。 */
+   危険の印は使わない。あれは災害リスクに使っている。 */
 .kick__note{
   margin:0 0 var(--gap-sub); font-size:var(--text-xs2); line-height:1.6; color:var(--ink-2);
 }
 
-/* この場所を共有。
-   URL には元から座標が入る（?ll=）。読む口は在ったが、
-   書く口を呼んでいなかったので、アドレス欄を手で写すしかなかった（実測 2026-08-29:
-   地図を動かしても年代を押しても URL は開いたときのまま）。
-
-   何を共有するのかを、字で言う。
-
-   年代は送らない（2026-08-29 に決めた）。送るのは場所だけ。 */
+/* この場所を共有。何を共有するのかを、字で言う。年代は送らない。送るのは場所だけ。 */
 .share{float:left; margin:var(--gap-sub) 0 0}
 /* 押したあとに字が変わる（「写しました」）。入らない字は折り返す（切らない）。 */
 .share > span{line-height:1.4; text-align:left; word-break:auto-phrase}
@@ -68,17 +57,10 @@
 .did__go:hover{text-decoration:underline}
 .did__go:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
-/* 広い幅は、保存した場所の一覧への道を持たない（ADR 0077）。
-   幅の境は、下の帯（tabs.css）と同じ。 */
+/* 広い幅は、保存した場所の一覧への道を持たない。幅の境は、下の帯と同じ。 */
 @media (min-width:700px){ .did__go--list{display:none} }
-/* 主は、分かる言葉のほう。
-   利用者役 3 名のうち 2 名が「分かる言葉を小さいほうに置いているのが逆」
-   「かみ砕いたほうが読みにくいのは逆」と言った。
-   区分名は資料の言葉で、そのままでは読めない人がいる。
-
-   実測（375x667・豊洲・2026-08-29）: 答えの 1 文が 93px、根拠が 187px だった。
-   根拠のほうが 2 倍あり、前提（長い文章はその場では読まれない）と逆になっていた。
-   根拠を「なぜそう言える？」1 つへ送り、板 388px → 211px・地図 279px → 456px。 */
+/* 主は、分かる言葉のほう。区分名は資料の言葉で、そのままでは読めない人がいる。
+   長い文章はその場では読まれないので、根拠は「なぜそう言える？」1 つへ送る。 */
 /* 答えの出典。「なぜそう言える？」の行の見出しと同じ語を使う（言葉は 1 か所から借りる）。
    小さく、弱く。主役は下の答えのほう。 */
 .ans__src{margin:0 0 var(--gap-sub); font-size:.6875rem; letter-spacing:.06em;
@@ -87,22 +69,13 @@
    答えと同じ強さにしない。だが読めなくもしない（消すのと同じになる）。 */
 .note{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5}
 
-/* 空中写真の年代。
-   利用者役 3 名とも「見たい」と答え、3 名とも「どこで見るのか分からない」と続けた。
-   1 名は実際に押した（何も起きなかった）。四角に並べると「押せる」と読まれた。
-   古い順。左端が最初に選ばれる年代ではなく、既定は「いま」（写真を出さない状態）。 */
-/* 横に流すのをやめ、全部を 1 段に収める。
-   横に流していたときは 309px が画面の外にあり、3 名中 1 名が
-   「7 個目があるのは、指で払って初めて分かった」と言った（2026-08-29）。
-   幅を等分すると、年代が 7 つ（verify.js の ERAS）でちょうど 44px になる。
-   増えたときのために折り返しは許す。
-   狭い幅の「写真」だけは、1 本の帯を横に送る（下の「狭い幅の形」）。帯は下の段ぜんぶを使えず、
-   7 つが 44px で入らない端末があるため。7 つ目に気づかれなかった前の失敗を繰り返さないように、
+/* 空中写真の年代。古い順。はじめは「いま」（写真を出さない状態）。 */
+/* 横に流さず、全部を 1 段に収める。流すと、画面の外に在る年代に気づかれない。
+   幅を等分すると、年代が 7 つでちょうど 44px になる。増えたときのために折り返しは許す。
+   狭い幅の「写真」だけは、1 本の帯を横に送る。帯は下の段ぜんぶを使えず、7 つが 44px で入らない端末があるため。
    端の札を必ず半分ほど見せ、選んだ年代を真ん中へ送る。 */
 .eras{
-  /* grid にする。折り返しても列幅が揃う。
-     flex-wrap だと、2 段目に 2 つしか無いとき、その 2 つが伸びて不格好だった
-     （実測 2026-08-29・320px 幅で 140px ずつになった）。 */
+  /* grid にする。折り返しても列幅が揃う（flex-wrap だと、2 段目に残った札が伸びる）。 */
   display:grid; grid-template-columns:repeat(auto-fit, minmax(var(--tap), 1fr));
   gap:var(--gap-sub); margin-top:var(--gap-row);
 }
@@ -122,12 +95,10 @@
 .era:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 /* 写真を出しているあいだ、地図の意味が変わる。黙って変えない。
-   地形分類の色は消えるので、凡例も一緒に隠す（top.js）。 */
+   地形分類の色は消えるので、凡例も一緒に隠す。 */
 .era-note{margin:var(--gap-sub) 0 0; font-size:.6875rem; color:var(--ink-3); line-height:1.5}
 
-/* ---- 現在地の印 ----
-   利用者役 3 名のうち 2 名が「自分がどこにいるか 5 秒で分からなかった」と答えた。
-   地図の記号に紛れないよう、白い縁を回して、周りを暗く落とす。 */
+/* ---- 現在地の印 ---- 地図の記号に紛れないよう、白い縁を回して、周りを暗く落とす。 */
 /* 印は、地図に塗る色や地名の字より上に出す。 */
 .me,.me-label,.edge-mark{z-index:1}
 .me{
@@ -139,27 +110,19 @@
     0 0 0 .625rem color-mix(in srgb, var(--action) 22%, transparent),
     0 2px 6px color-mix(in srgb, var(--shadow) 40%, transparent);
 }
-/* ---- 境目の印（2026-10-10） ----
-   「土地の境目」の 1 行が指している場所を、地図の上でも示す。
+/* ---- 境目の印 ---- 「土地の境目」の 1 行が指している場所を、地図の上でも示す。
+   ここは、地図と同じ大きさの器だけ。輪は「近く」と同じ部品が描く。
+   「ここ」の印に重なる近さなら、外へずらして、本当の場所まで細い線で結ぶ。
 
-   ここは、地図と同じ大きさの器だけ。輪は「近く」と同じ部品（components/near-marks）が描く。
-     「ここ」の印に重なる近さなら、外へずらして、本当の場所まで細い線で結ぶ。
-     前は重ねて描いていて、「ここ」の印がずれて見えた（2026-12-30。Owner が実機で気づいた）。
-
-   ⚠ 大きさは px で決める。m で決めない。
-     ⚠ 面の縁の位置精度は公表されていない。m で決めると、知らない精度を主張することになる。
-
-   ⚠ 境界線の向きは作らない。
-     ⚠ 境目の答えの方角は足元から境目への向きで、境界線の接線ではない。
-     ⚠ 「この向きに、この形で境が走っている」と形まで主張しない（docs/SPEC.md）。 */
+   大きさは px で決める。面の縁の位置精度は公表されていないので、m で決めると、知らない精度を主張することになる。
+   境界線の向きは作らない。答えの方角は足元から境目への向きで、境界線の接線ではない。 */
 .edge-mark{
   position:absolute; inset:0; pointer-events:none;
 }
 
 /* 現在地がどれか、字でも言う。色と位置だけで区別しない。 */
 .me-label{
-  /* 印と同じ高さに置く。判定している点は縦中央ではなく、答えの板の 24px 上（top.js の layoutAim）。
-     ここを 50% のままにすると、印だけ動いて字が取り残される（2026-09-01 に踏んだ）。 */
+  /* 印と同じ高さに置く。判定している点は縦中央ではなく、答えの板の 24px 上。50% のままにすると、印だけ動いて字が取り残される。 */
   position:absolute; left:50%; top:var(--aim-y, 50%);
   transform:translate(-50%, calc(-50% - 1.5rem));
   padding:.125rem .375rem; border-radius:.25rem;
@@ -203,8 +166,7 @@
   margin:var(--gap-sub) 0 0;
   font-size:var(--text-xs); color:var(--ink-3);
 }
-/* 折り返す。⚠ 切って「…」にしない（⚠ 区分名が消えると、何に変わるか分からなくなる）。
-   ⚠ 実測（2026-09-05・320px）: いちばん長い区分名でも 2 行に収まる。 */
+/* 折り返す。切って「…」にしない（区分名が消えると、何に変わるか分からなくなる）。 */
 .edge__t{min-width:0}
 /* 地図の輪を押して選んだ。色だけでなく、太さと下線でも分かる（「近く」の行と同じ） */
 .edge[aria-current] .edge__t{color:var(--ink); font-weight:700; text-decoration:underline; text-underline-offset:.2em}
@@ -216,7 +178,7 @@
 [data-mode="near"] .nearby:not([hidden]){display:block; position:absolute; inset:0; z-index:2; isolation:isolate; pointer-events:none}
 [data-mode="near"] :is(.me,.me-label){z-index:3}
 [data-mode="near"] .near:not([hidden]){display:block}
-/* 「近く」の部品が届くまでと、届かなかったとき（near-late.js）。届いたら near-list.css の形に替わる。 */
+/* 「近く」の部品が届くまでと、届かなかったとき。届いたら一覧の部品の形に替わる。 */
 .near__said{margin:0 0 var(--gap-row); font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
 .near__again{
   min-width:var(--tap); min-height:var(--tap); margin:0 0 var(--gap-row); padding:var(--pad-sm) var(--pad-md);
@@ -240,13 +202,13 @@
 /* 明治期。いまの地図は、川も字も灰色にして、色が付いているのは昔の土地だけにする。色は、凡例の四角も同じ濃さ。 */
 [data-mode="meiji"]{--paint-tone:72%}
 [data-mode="meiji"] .layer:is([data-layer="base"],[data-layer="base-text"]){filter:grayscale(1)}
-/* 成り立ち。大きな道の黄色は、台地や扇状地の色と紛れるので、下地の色を抜く。川と海の青は、上に出し直す（top.js の showWaterLayer）。
+/* 成り立ち。大きな道の黄色は、台地や扇状地の色と紛れるので、下地の色を抜く。川と海の青は、上に出し直す。
    画像の地図には出し直す水が無いので、水の層がすぐ上に在るときだけ抜く */
 [data-mode="land"] .layer[data-layer="base"]:has(+ [data-layer="base-water"]){filter:grayscale(1)}
 /* 写真の答えは、年代だけ。土地の答えは「地図」に在る。 */
 [data-mode="photo"] :is(.edge,.why,.story){display:none}
 
-/* 狭い幅の形。data-tall と data-mode の意味は top.css。 */
+/* 狭い幅の形。 */
 @media (max-width:699.98px){
   #legend{
     pointer-events:auto; min-width:0; margin:0 auto 0 0; padding:var(--gap-sub) var(--gap-row);
@@ -272,7 +234,7 @@
     display:flex; flex-direction:column; justify-content:center;
   }
   .ans{font-size:var(--text-sm2); letter-spacing:0}
-  /* 答えは 2 行まで。切ると意味が変わる字には、この組が付かない（決めるのは words.js と answer.js）。 */
+  /* 答えは 2 行まで。切ると意味が変わる字には、この組が付かない。 */
   [data-tall="hint"] .ans--cut{
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
   }
@@ -290,7 +252,7 @@
   .head__open:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
   .save{flex-direction:column; gap:0}
   .save[aria-pressed="true"]{border-color:var(--line-strong); background:var(--surface); color:var(--action)}
-  /* 保存。地図の右下に浮かべる。どの見かたでも同じ所（高さは top.js の placeSave）。 */
+  /* 保存。地図の右下に浮かべる。どの見かたでも同じ所。 */
   .stack{--fab:clamp(56px,3.25rem,80px)}
   .stack > .save{
     position:absolute; right:var(--pad-md); bottom:var(--save-bottom,114px); pointer-events:auto;
@@ -299,7 +261,7 @@
     box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent);
   }
   .stack > .save > #saveMark{font-size:min(1.375rem,28px); line-height:1}
-  /* 浮かべる所が残らない低い画面では、答えの右（どの高さからかは top.js の seatSave） */
+  /* 浮かべる所が残らない低い画面では、答えの右 */
   .act__row > .save{
     grid-area:1/2; position:relative; z-index:1; align-self:start; margin:0; min-width:var(--tap); --button-padding:.125rem var(--pad-md) 0 0;
     border:0; border-radius:0; background:var(--surface); font-size:var(--text-xs2); line-height:1.35;
@@ -400,8 +362,8 @@
 }
 
 /* 字に比べて背の低い画面では、印の説明を出さない。「ここ」の点や、選んだ番号に掛かる。印の名は、下の一覧で読める。
-   境は、幅 320〜430px・字 100〜200% で測った。30rem あれば、3 行に折れても掛からない。 */
+   30rem あれば、3 行に折れても掛からない（幅 320〜430px・字 100〜200%）。 */
 @media (max-width:699.98px) and (max-height:29.99rem){ [data-mode="near"] #legend{display:none} }
 
-/* 「動きを減らす」設定では、押した所へすべらせない（top.js が読む） */
+/* 「動きを減らす」設定では、押した所へすべらせない（画面のコードが読む） */
 @media (prefers-reduced-motion: reduce){ #map{--slide:0} }

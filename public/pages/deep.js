@@ -1,11 +1,11 @@
-// 帰宅後の深掘り画面（/deep）。
+// くわしく画面。
 //
-// 散歩中の画面（top.js）とは、問いも時間も違う（docs/adr/0048）。
+// 地図の画面（top.js）とは、問いも時間も違う。
 //   散歩中  ここは昔なんだった？  5 秒   地図が主役
 //   帰宅後  なぜこうなった？      10 分  読み物
 //
-// ⚠ 地図を持たない。ここは読む画面。場所は URL から受け取る。
-// ⚠ 取得は land.js / verify.js の 1 か所から。作り直さない（CLAUDE.md §3）。
+// 地図を持たない。ここは読む画面。場所は URL から受け取る。
+// 取得は land.js / verify.js の 1 か所から。作り直さない。
 //
 // 1 つの読み物は、1 つの器（<article>）と 1 つの場所で決まる。
 //   使うのは 2 か所。この画面（/deep）と、広い幅の /saved の右側（read-wide.js）。
@@ -66,10 +66,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   //   地図 → ここ         地図へ戻るのが自然
   //   保存の一覧 → ここ   一覧へ戻るのが自然
   //   共有リンクで直接    どちらでもない。「もどる」は嘘になる
-  //
-  // 同じサイトから来たかは document.referrer で分かる。history.length では分からない
-  //   （実測 2026-08-30: 直接ひらいても 2 になる）。
-  // 戻る道。同じ形を保存の一覧も持つので、back.js の 1 か所に出した（2026-09-01）。
+  // 同じ形を保存の一覧も持つので、back.js の 1 か所に置く。
   const toMap = KonjakuPlaceArg.mapUrl(arg, parts.readPlaceMemory());   // 覚えが無ければ、場所つきで戻す
   backLink?.(backEl, toMap);
 
@@ -100,8 +97,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const name = nameOf(point);
     placeEl.textContent = name ?? KonjakuAnswer.WHERE.map;
 
-    // 見出しは「問いへの近さ」順（docs/adr/0075）。散歩中の画面と同じ規則を使う。
-    //   同じ場所で、トップは「ここは 田 でした」、ここは「ここは、川や海が…」だった。
+    // 見出しは「問いへの近さ」順。地図の画面と同じ規則を使い、同じ場所で違うことを言わない。
     //   タブに控えが在れば、取りに行く回数は増えない。
     const asked = parts.answerPoint(point), landformAnswer = await asked.landform, landCover = await asked.landCover;
     // いまの地形を言えなくても、ほかの資料は読む。1 つ読めないだけで、画面を止めない
@@ -127,8 +123,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     drawRead(point, t);
   }
 
-  // 1 回の深掘りで 1 回だけ数える（⚠ 同じ地点を数え直さない）。
-  //   ⚠ 画面が再描画されても、⚠ 分母が水増しされないようにする。
+  // 1 回の深掘りで 1 回だけ数える。画面が再描画されても、分母が水増しされないようにする。
   let isCounted = false;
   const tally = (verdict) => {
     if (isCounted) return;
@@ -140,11 +135,11 @@ const createDeepPage = (parts) => (root, arg, host) => {
   //   小さい地図に番号で示し、下に同じ番号で、名前と、ここからの距離を言う。
   //   地図に入らない碑は「少し遠い碑」に畳む。
   //
-  //   ⚠ 碑があることと、この場所が被災したことは別。だから断りを必ず添える。
-  //     碑が 1 つも無いときも黙らない（掟 §1）。
-  //   ⚠ 地形分類が無い土地では、境目は何も言わない（2026-09-05。できないことから書き始めない）。
-  //   ⚠ 災害の名と種別は、出典の字をそのまま出す。年を 1 つに丸めない（「(1884、他)」もある）。
-  //   ⚠ 距離は、選んだ場所から測っている。「現在地から」とは言わない。
+  //   碑があることと、この場所が被災したことは別。だから断りを必ず添える。
+  //     碑が 1 つも無いときも黙らない。
+  //   地形分類が無い土地では、境目は何も言わない（できないことから書き始めない）。
+  //   災害の名と種別は、出典の字をそのまま出す。年を 1 つに丸めない（「(1884、他)」もある）。
+  //   距離は、選んだ場所から測っている。「現在地から」とは言わない。
   const disasterNote = KonjakuAnswer.MONUMENT_NOTE;
   const numberedMap = { z: 16, width: 480, height: 360, margin: 24 };   // 東京で約 930m × 700m
 
@@ -160,9 +155,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
       parts.answerBorder(point).catch(() => null),
       KonjakuMonument.nearby(point, fetchFile).catch(() => ({ state: "unreachable", items: [] })),
     ]);
-    // どの土地で成立するかを数える（2026-09-30。hidetzu/konjaku#481）。
-    //   ⚠ 出せたときだけ数えると、分母が作れない。出せなかったときも送る。
-    //   ⚠ 送るのは 5 通りのどれか、だけ。座標も距離も区分名も送らない。
+    // どの土地で成立するかを数える。
+    //   出せたときだけ数えると、分母が作れない。出せなかったときも送る。
+    //   送るのは 5 通りのどれか、だけ。座標も距離も区分名も送らない。
     tally(b?.value ? "ok" : borderTallies[b?.reason] ?? "読めなかった");
 
     const B = KonjakuAnswer.BORDER;
@@ -248,7 +243,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   // この一帯の地盤と揺れ（J-SHIS）。
   //   微地形と揺れの見込みを、因果でつながない。別々の項目として並べるだけ。
   //   低い値を「安全」と読ませない。断りは必ず添える（削らない）。
-  //   「無い」と「取れなかった」を分ける（docs/adr/0056）。
+  //   「無い」と「取れなかった」を分ける。
   async function drawGround(point) {
     groundSec.hidden = true;
     groundEl.innerHTML = ""; groundMore.replaceChildren();
@@ -285,7 +280,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
         const d = appendTerm(W.amplification, String(r.soil.amplification), false, contents);
         // 数字の右に、同じ行のまま目盛りを置く（行が増えない）。
         //   1.0 を基準の目印にする。目盛りの端は 3.0（J-SHIS の表層地盤で見る範囲の上）。
-        //   ⚠ ここで「危険／安全」の判定はしない。値をそのまま長さにするだけ。
+        //   ここで「危険／安全」の判定はしない。値をそのまま長さにするだけ。
         const tick = document.createElement("span");
         tick.className = "scale"; tick.setAttribute("aria-hidden", "true");
         tick.style.setProperty("--p", Math.max(0, Math.min(1, r.soil.amplification / 3)));
@@ -311,8 +306,8 @@ const createDeepPage = (parts) => (root, arg, host) => {
         k.textContent = W.intensity(x.key);
         const v = document.createElement("span"); v.className = "ground__v";
         v.textContent = KonjakuAnswer.formatProbability(x.probability);
-        // 4 つの値を見くらべられるようにする。字と字のあいだの空きに置くので、行は増えない。
-        //   ⚠ 読み上げからは外す（隣に同じ値の字がある）。⚠ 長さは確率そのもの。
+        // 4 つの値を見くらべられるようにする。長さは確率そのもの。
+        //   読み上げからは外す（隣に同じ値の字がある）。
         const band = document.createElement("span");
         band.className = "ground__bar"; band.setAttribute("aria-hidden", "true");
         band.style.setProperty("--p", Math.max(0, Math.min(1, x.probability)));
@@ -329,10 +324,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
     groundNote.textContent = hasValue ? W.note : "";
     groundFrom.hidden = groundNote.hidden = !hasValue;
 
-    // 公式のハザードマップへ渡す（hidetzu/konjaku#446。docs/adr/0090）。
-    //   洪水・津波・高潮・土砂災害は、こちらでは判定しない。
-    //   ⚠ この節を出すときだけ置く（押しても何も無い導線を作らない。docs/adr/0026）。
-    //   ⚠ 座標が読めていないときは置かない（渡す場所が無い）。
+    // 公式のハザードマップへ渡す。洪水・津波・高潮・土砂災害は、こちらでは判定しない。
+    //   この節を出すときだけ置く（押しても何も無い導線を作らない）。
+    //   座標が読めていないときは置かない（渡す場所が無い）。
     if (!$("hazard") && arg.state === "ok") {
       const H = KonjakuAnswer.HAZARD;
       const a = document.createElement("a");
@@ -346,9 +340,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     }
   }
 
-  // 標高。散歩中は出さないと決めてある（docs/adr/0059）。
-  //   その 1 行に紙面を割く値打ちが、散歩中の判断には無かった。
-  //   帰宅後は前提が違う。「なぜ液状化のリスクがあるのか」に直接効く（2026-08-29。Owner 判断）。
+  // 標高。地図の画面では出さないが、ここでは「なぜ液状化のリスクがあるのか」に直接効く。
   //   3 状態を言い分ける。取れなかったことを「無い」と言わない。
   //   値は畳んだ中に置く。読めなかったこと、記録が無いことは、畳まずに言う。
   const elevationRow = (e) => {
@@ -371,25 +363,20 @@ const createDeepPage = (parts) => (root, arg, host) => {
     return { p, present: true };
   };
 
-  // この画面が読んだ資料。どこから引いたのかを、読んだ人がたどれるようにする。
-  //   「読んだもの」だと、何を読んだ話なのかが伝わらなかった（2026-08-29。Owner 指摘）。
-  //   β 版も同じものを出していた。読み物としては重いので、いちばん下に置く。
-  //   ⚠ 取れなかったものは、取れなかったと書く。空欄にしない（掟 §1）。
+  // この画面が読んだ資料。どこから引いたのかを、読んだ人がたどれるようにする。読み物としては重いので、いちばん下に置く。
+  //   取れなかったものは、取れなかったと書く。空欄にしない。
   async function drawRead(point, t) {
     const rowList = [];
     let hasFailed = false;   // 読めなかった資料が 1 つでも在るか
     const add = (name, content) => rowList.push(
       `<div><dt>${esc(name)}</dt><dd>${content}</dd></div>`);
-    // 生の URL を並べない（2026-09-01。Owner 指示）。
-    //   仮想利用者 6 名のうち 1 名が「生 URL そのものではなく、資料名を押すと
-    //   出典に行ける形だと使いやすい」と答えた。行き先は変えていないので、
-    //   出典へ直接行けること（別の 1 名が挙げた利点）は失っていない。
+    // 生の URL を並べず、資料名を押すと出典へ行けるようにする。
     //
     //   資料名は、こちらで要約しない。verify.js が実際に読んでいるタイルの
     //   名乗りをそのまま書く（LFC_NAT / LFC_ART / swale / dem）。
     const link = (u, name) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(name)}</a>`;
 
-    // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは、これまでどおり言わない（掟 §1）。
+    // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは言わない。
     const couldNotRead = (name) => { hasFailed = true; add(name, `うまく${esc(KonjakuWords.UNREAD)}`); };
 
     const ev = t.evidence ?? {};
@@ -423,14 +410,10 @@ const createDeepPage = (parts) => (root, arg, host) => {
   }
 
   // この一帯の明治期。点ではなく面で数える。
-  //   点は「ここは何だったか」、面は「まわりはどうだったか」。混ぜない（ADR 0030）。
-  //   散歩中の画面は点しか出していない。帰宅後は「一帯」まで広げる。
+  //   点は「ここは何だったか」、面は「まわりはどうだったか」。混ぜない。
   //
-  //   ⚠ 割合には、必ず分母を添える（CLAUDE.md §6）。
-  //     数えられなかった画素（透明）がある。実測（2026-08-29）: 春日部で 313,326 数えて
-  //     276,498 が透明だった。分母を書かないと、透明を「無い」と読ませてしまう。
-  //   範囲はメートルで持ち、地点を真ん中に置く。度で持つと、広さが緯度で変わる
-  //   （前の ±0.006 度は、東京で 1.08km、札幌で 0.98km だった）。
+  //   割合には、必ず分母を添える。数えられない画素（透明）が多く、書かないと、透明を「無い」と読ませてしまう。
+  //   範囲はメートルで持ち、地点を真ん中に置く。度で持つと、広さが緯度で変わる。
   const AROUND = { eastWest: 600, northSouth: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
 
   async function drawAround(point) {
@@ -446,7 +429,6 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const note = KonjakuAnswer.areaNote(a, shares);
     if (note) {
       // 字は answer.js の 1 か所から借りる。畳まずに言う。
-      //   2026-08-31 に踏んだ: トップだけ言い直したら、ここが古い字のまま残った。
       //   読めなかったときの字は、自分で「明治期の地図」と名乗る。ほかの字は名乗らないので、頭に付ける。
       say(aroundMiss, a.tiles.unreachable ? note : `明治期の一帯: ${note}`);
       nearSec.hidden = false;
@@ -480,14 +462,12 @@ const createDeepPage = (parts) => (root, arg, host) => {
   //   大きい 1 枚に、年代のボタン。幅があるときは、右に「現在」を並べて見くらべる（deep.css）。
   //   読むのは、いま見せている絵だけ。ほかの年代は、押されてから読む。
   //
-  //   ⚠ 絵の中身は読まない。「この年代に何が写っているか」はこちらでは言わない。
-  //     判定にすると、推定を実測のように見せることになる（掟 §1）。
+  //   絵の中身は読まない。「この年代に何が写っているか」はこちらでは言わない。推定を実測のように見せることになる。
   //     言うのは「いつの絵か」までで、読むのは利用者。
   const photoWindow = { width: 320, height: 240 };   // 切り取る広さ（タイルの px）。東京で約 620m × 460m
 
   // タイルを、窓に掛かるぶんだけ敷く。x0・y0 は、窓の左上（その縮尺の、世界の px）。
-  //   ⚠ 置く位置と大きさは、窓に対する割合（%）で書く。窓の幅は画面で変わる。
-  //     px で書くと、真ん中の印がこの地点からずれる（実際にずれていた）。
+  //   置く位置と大きさは、窓に対する割合（%）で書く。窓の幅は画面で変わり、px で書くと、真ん中の印がこの地点からずれる。
   function layImage({ base, ext, z, x0, y0, width, height, pointTile }) {
     const out = [];
     for (let x = Math.floor(x0 / 256); x * 256 < x0 + width; x++)
@@ -530,7 +510,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   //   見るのはその地点の 1 枚だけ。まわりの 3 枚は窓の外に出ることがあり、届いても絵は見えない。
   //   届くまでは「絵の無い枠」（破線）。届いたら外す。読めなかったら、枠は残して字で言う
   //     （枠ごと隠すと、残っている年代まで消える）。
-  //   ⚠ <img> の失敗からは、404 か通信かが分からない。「無い」とは言わない。
+  //   <img> の失敗からは、404 か通信かが分からない。「無い」とは言わない。
   function watchArrival(frame) {
     for (const img of frame.querySelectorAll("img[data-point]")) {
       const win = img.closest(".frame__win");
@@ -555,14 +535,12 @@ const createDeepPage = (parts) => (root, arg, host) => {
     // ① 明治期の地図。タイルの URL は、答えの evidence に在る
     const m = await askLandCoverAgain(point), a = KonjakuLandNames.toLandCoverView(m);
     // 画素の位置まで控えているときだけ絵を出す。
-    //   資料が作られていない地域では、タイルは控えていても画素が無い（実際に踏んだ）。
+    //   資料が作られていない地域では、タイルは控えていても画素が無い。
     if (m.evidence?.tile && Array.isArray(m.evidence.pixel) && m.evidence.pixel.length === 4) {
       const px = m.evidence.pixel;   // [x, y, px, py]
       const base = Konjaku.tileSource(m.evidence.tile);
       const z = Number(m.evidence.tile.match(/\/(\d+)\/\d+\/\d+\.\w+$/)?.[1] ?? 16);
-      // ⚠ **ここも断定していた**（2026-10-03。`docs/adr/0109`）。
-      //   ⚠ **読み取れなかったときと、⚠ 線型（堤防）のときに、⚠ 「○○ でした」と書いていた。**
-      //   ⚠ **面の分類のときだけ言い切る。**⚠ **ほかは、なぜ言えないかを字にする。**
+      // 面の分類のときだけ「○○ でした」と言い切る。ほかは、なぜ言えないかを字にする。
       //   線（堤防）は、描かれているとだけ言う（字は answer.js。字を決めていない線は、前のまま）。
       frame.push({ image: createPhotoPane(base, z, px[0], px[1], px[2], px[3], "png"),
                 year: "明治期",
@@ -571,7 +549,6 @@ const createDeepPage = (parts) => (root, arg, host) => {
                     || (KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass) });
     } else {
       // 絵を出せないときも、枠は消さない。「含んでいない（404）」と「読めなかった」は別の字で言う。
-      //   前は読めなかったときに枠ごと消えていて、明治期の資料が無い画面に見えた。
       //   絵が無いので、ボタンは作らない。なぜ無いかを、下に 1 行で言う。
       absent = KonjakuAnswer.MEIJI_NONE[a.reason] ? `明治期: ${KonjakuAnswer.MEIJI_NONE[a.reason]}` : "";
     }
@@ -628,23 +605,17 @@ const createDeepPage = (parts) => (root, arg, host) => {
       + KonjakuAnswer.PHOTO_NOTE;
   }
 
-  // 成因と、起こりうること。
-  //   どちらも国土地理院の記述そのもの。要約しない・言い換えない（CLAUDE.md §5）。
-  //   36 区分すべてに why があるが、risk は 0 字の区分がある。
-  //   そのとき「無い」と言わない。「この区分には書かれていない」と言う（掟 §1）。
+  // 成因と、起こりうること。どちらも国土地理院の記述そのもの。要約しない・言い換えない。
+  //   risk が 0 字の区分がある。「無い」と言わず、「この区分には書かれていない」と言う。
   //
-  //   人工地形（盛土地･埋立地など）は、自然の区分とは別の資料。
-  //   在るときだけ足す。混ぜない。読めなかったときは、そう言う（無いときは言わない）。
-  // ⚠ **明治期の区分の解説も、⚠ ここへ添える**（2026-10-03。`docs/adr/0110`）。
-  //   ⚠ **地形分類は 36 区分すべてが説明を持つのに、⚠ 明治期の 14 区分は 1 つも持たなかった。**
-  //   ⚠ **字は出典のまま**（`public/data/swale-legend.json`）。⚠ **こちらで短くしない**（掟 3）。
-  //   ⚠ **見出しは出典の名称そのもの。**⚠ **新しい字を作らない。**
-  //   ⚠ **面の分類が読めたときだけ**（⚠ 線型・読み取れずのときは出さない）。
+  //   人工地形（盛土地･埋立地など）は、自然の区分とは別の資料。在るときだけ足す。混ぜない。読めなかったときは、そう言う。
   //
-  // 開いたままにするのは、いまの地形の成り立ちと「起こりうること」。
-  //   人の手が入った地形の説明、明治期の区分の説明、標高は、押すと開く（2026-12-30。Owner 判断）。
-  //   ⚠ 畳む見出しで、中に「起こりうること」が在ることを言う。
-  //   ⚠ 読めなかったこと、書かれていないことは、畳まずに言う。
+  // 明治期の区分の解説も、ここへ添える。面の分類が読めたときだけ。
+  //   見出しも字も出典のまま（public/data/swale-legend.json）。こちらで短くしない。
+  //
+  // 開いたままにするのは、いまの地形の成り立ちと「起こりうること」。人の手が入った地形、明治期の区分、標高は、押すと開く。
+  //   畳む見出しで、中に「起こりうること」が在ることを言う。
+  //   読めなかったこと、書かれていないことは、畳まずに言う。
   async function drawWhy(point, t, meiji) {
     const appendTerm = (heading, sentence, provider, cls = "") => {
       const d = document.createElement("div"); d.className = `why__item ${cls}`.trim();
@@ -670,8 +641,8 @@ const createDeepPage = (parts) => (root, arg, host) => {
     whyEl.replaceChildren(...shownShares);
 
     // 明治期の区分の説明と、標高。どちらも後から届く。
-    //   ⚠ 凡例は自分の配信物。落ちても節は出す（解説が添わないだけ）。
-    //   ⚠ 解説の字は出典のまま。見出しは出典の名称（land-cover-classes.js の字と 4 件違う）。
+    //   凡例は自分の配信物。落ちても節は出す（解説が添わないだけ）。
+    //   解説の字は出典のまま。見出しは出典の名称（land-cover-classes.js の字と 4 件違う）。
     const areaClass = meiji.kind === "area" && meiji.value;
     const [legend, e] = await Promise.all([
       areaClass ? Konjaku.swaleLegend().catch(() => null) : null,
@@ -703,9 +674,8 @@ const start = ({ drawDeep, track }) => {
     },
     countBorder: (verdict) => track("border_judged", { border: verdict }),
   });
-  // ---- 計測 ----
-  //   ⚠ **深掘りを開いたことだけ数える。**⚠ **どこを深掘りしたかは送らない。**
-  //   ⚠ **出どころも一緒に送る**（⚠ 共有リンクから来たのか、⚠ 地図から来たのか）。
+  // ---- 計測 ---- 開いたことだけ数える。どこを深掘りしたかは送らない。
+  //   出どころも一緒に送る（共有リンクから来たのか、地図から来たのか）。
   track("page_load", { page: "deep", entry: arg.state === "ok" ? "link" : "default" });
 };
 

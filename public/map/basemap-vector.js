@@ -109,7 +109,7 @@
   const yieldToMain = () => new Promise((ok) => (g.scheduler?.postTask ? g.scheduler.postTask(ok, { priority: "background" }) : setTimeout(ok)));
 
   // canvas に、size 四方の絵を 1 度だけ描く。draw(p) が、裏の canvas に描く。
-  //   ふつうの canvas は、置き場所が動くだけのコマでも、中身をブラウザへ渡し直すことがある。地図を引くあいだ、それだけで重い（GPU を CPU で真似た Chromium で実測）。
+  // ふつうの canvas は、置き場所が動くだけのコマでも、中身をブラウザへ渡し直すことがある。地図を引くあいだ、それだけで重い。
   //   描き終えた 1 枚の絵として渡せば、描き直すまで渡し直さない。使えないブラウザでは、じかに描く。
   //   どちらで描くかは、初めに 1 度だけ決める。1 つの canvas に、2 つのやり方は混ぜられない
   const canHandOver = (() => {

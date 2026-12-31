@@ -3,7 +3,7 @@
 // 出典の文（災害名・種別・区分名）は、そのまま渡す。こちらで言い換えない。
 //   すでに answer.js に在る字は、そこから借りる。
 //
-// DOM は持たない。描くのは components/near-list。
+// DOM は持たない。
 
 import * as KonjakuNear from "../domain/nearby/list.js";
 import * as KonjakuAnswer from "./answer.js";

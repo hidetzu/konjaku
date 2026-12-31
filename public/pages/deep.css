@@ -41,11 +41,8 @@ body{
 
 .sec{margin-top:2rem}
 
-/* 節の見出し。7.8 画面ぶんを上から読むので、節の切れ目が目印になる必要がある。
-   実測（2026-09-02・本番・豊洲・375×667）: 見出しは 12px・--ink-3 で、
-   その中の小見出し（.why__k 13px・--ink）より小さく薄かった。階層が逆だった。
-   利用者役 5 名中 1 名が「どこまで読んだか分からなくなる」と言った。
-   線は区切りなので --line（情報を持つ枠ではない。rules/css.md）。 */
+/* 節の見出し。上から長く読むので、節の切れ目が目印になる必要がある。中の小見出しより大きく濃くして、階層を逆にしない。
+   線は区切りなので --line（情報を持つ枠ではない）。 */
 .sec > h2{
   margin:0 0 var(--gap-row); font-size:1.25rem; font-weight:700; letter-spacing:.02em;
   color:var(--ink); display:flex; align-items:center; gap:var(--gap-row);
@@ -58,8 +55,7 @@ body{
    明治期の地図 → 空中写真の年代 → いま を、時の流れの向きに並べる。
    1 枚ずつ切り替えるのではなく、並べる。切り替えると、前の絵を覚えていないと比べられない。 */
 .time__lead{margin:0 0 var(--gap-block); font-size:var(--text-body); color:var(--ink)}
-/* 大きい 1 枚と、年代のボタン。並べるかどうかは、画面ではなく読み物の幅で決める
-   （/saved では、左に一覧があるぶん狭い）。 */
+/* 大きい 1 枚と、年代のボタン。並べるかどうかは、画面ではなく読み物の幅で決める（保存一覧では、左に一覧があるぶん狭い）。 */
 #timeSec,#nearSec{container-type:inline-size}
 .photo{display:grid; gap:var(--gap-block)}
 .photo__now{display:none}
@@ -160,7 +156,7 @@ body{
 .why__v{margin:var(--gap-sub) 0 0; font-size:var(--text-body); line-height:1.9}
 .why__from{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); color:var(--ink-3)}
 .why__none{color:var(--ink-3)}
-/* 災害の話。⚠ は災害リスク専用の印なので、在庫や対応状況には使わない。 */
+/* 災害の話。警告の印は災害リスク専用なので、在庫や対応状況には使わない。 */
 .why--risk{border-left:3px solid var(--evidence); padding-left:var(--pad-md)}
 
 /* この一帯の地盤と揺れ（J-SHIS）。
@@ -176,9 +172,8 @@ body{
 .ground__list li:last-child{border-bottom:0}
 .ground__k{color:var(--ink-2); flex:none}
 .ground__v{font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; flex:none; margin-left:auto}
-/* 4 つの見込みを見くらべるための帯。字と字のあいだの空きに置くので、行は増えない。
-   利用者役 5 名中 2 名が「高いのか低いのか、比べる相手がない」と言った。
-   ⚠ 長さは確率そのもの。こちらで「危険／安全」の判定はしていない。 */
+/* 4 つの見込みを見くらべるための帯。比べる相手が無いと、高いのか低いのか分からない。字と字のあいだの空きに置くので、行は増えない。
+   長さは確率そのもの。こちらで「危険／安全」の判定はしていない。 */
 .ground__bar{
   flex:1; align-self:center; min-width:2rem; height:.375rem; margin:0 var(--gap-block);
   border-radius:999px; background:var(--surface-2); position:relative; overflow:hidden;
@@ -199,7 +194,7 @@ body{
   width:calc(var(--p) * 100%); background:var(--action);
 }
 /* 1.0 の目印。塗りの上に来るので、地の色で切って見せる（線を足すより読める）。 */
-/* 目盛りの読み方。⚠ 出典ではないので、出典の名前（.why__from）を借りない。 */
+/* 目盛りの読み方。出典ではないので、出典の名前（.why__from）を借りない。 */
 .scale__note{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); line-height:1.7; color:var(--ink-3)}
 .scale::after{
   content:""; position:absolute; top:0; bottom:0;
@@ -276,8 +271,7 @@ body{
 .near__from{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); color:var(--ink-3)}
 .near__from a{color:var(--ink-2)}
 
-/* 標高。散歩中は出さないと決めてある（ADR 0059。その 1 行に紙面を割く値打ちが
-   無かった）。帰宅後は前提が違う。「なぜ液状化のリスクがあるのか」に直接効く。 */
+/* 標高。地図の画面では出さない（その 1 行に紙面を割く値打ちが無い）。ここでは「なぜ液状化のリスクがあるのか」に直接効く。 */
 .elev{margin:var(--gap-block) 0 0; font-size:var(--text-body); color:var(--ink)}
 .elev .v{font-variant-numeric:tabular-nums; font-weight:700}
 .elev .from{display:block; margin-top:var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3)}

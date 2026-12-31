@@ -1,6 +1,5 @@
-/* 保存した場所の一覧。読み物ではなく「次に読む 1 件を選ぶ」画面。
-   色と 44px は theme.css / brand.css から借りる。ここで持ち直さない。 */
-/* 行が増えたり減ったりしたときの位置は、saved-page.js の 1 か所が保つ。
+/* 保存した場所の一覧。読み物ではなく「次に読む 1 件を選ぶ」画面。色と 44px は、共通の CSS から借りる。ここで持ち直さない。 */
+/* 行が増えたり減ったりしたときの位置は、画面のコードの 1 か所が保つ。
    ブラウザの自動の調整は、在るものと無いものがあるので、頼らない。 */
 html{overflow-anchor:none}
 .list{padding-block:calc(2.75rem + env(safe-area-inset-top) + 1.5rem) calc(2rem + env(safe-area-inset-bottom))}
@@ -8,7 +7,7 @@ html{overflow-anchor:none}
   .list{padding-block:calc(2.75rem + env(safe-area-inset-top) + 2.5rem) calc(4rem + env(safe-area-inset-bottom))}
 }
 
-/* 地図へ戻る道。深掘りと同じ見た目。字と挙動は back.js が持つ。 */
+/* 地図へ戻る道。くわしく画面と同じ見た目。 */
 .back{
   display:inline-flex; align-items:center; min-width:var(--tap); min-height:var(--tap);
   color:var(--action); font-size:var(--text-sm2); font-weight:700; text-decoration:none;
@@ -101,13 +100,12 @@ html{overflow-anchor:none}
 }
 .list__take:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
-/* 別の端末へ手渡す。2026-09-01 に、地図の画面（top.css）からここへ移した。
-   見た目は変えていない。移しただけ。 */
+/* 別の端末へ手渡す。 */
 .list__hand{width:100%; margin:var(--gap-block) 0 0}
 
 /* 板は、ページではなく画面に留める。この画面は縦に長くなるので、
    ページに留めると（absolute）、下まで動かして押した人には、上のほうに出て見えない。
-   横の幅もここで決める。地図の画面の柱（top.css の .column）は、この画面では読まない。 */
+   横の幅もここで決める。地図の画面の柱は、この画面では読まない。 */
 .code{
   position:fixed; left:0; right:0; margin-inline:auto; box-sizing:border-box;
   width:min(100% - var(--pad-sm) * 2, 38rem);

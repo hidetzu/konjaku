@@ -1,6 +1,6 @@
 /* 同じ場所の、見かたを替える並び（地図の画面だけ）。狭い幅は画面の下の帯、広い幅は左の板の頭（top-wide.css）。
    切り替えの 700px は、ほかの置き場と同じ。別の数を足さない。
-   高さでは出し分けない（2026-09-01 に決めた）。背の低い画面では、印と地図のほうを板の上へ動かす（top.js の layoutAim）。 */
+   高さでは出し分けない。背の低い画面では、印と地図のほうを板の上へ動かす（top.js の layoutAim）。 */
 :root{ --tabs-h:0px }
 @media (max-width:699.98px){ :root{ --tabs-h:3.5rem } }
 .tabs{
@@ -10,9 +10,7 @@
   padding-bottom:env(safe-area-inset-bottom);
   background:var(--surface); border-top:1px solid var(--line);
 }
-/* 柱より広い画面（608〜699px）でも、押すものは柱の中にまとめる。
-   端まで広げると、押すものの散らばりが柱（608px）を超える
-   （実測 2026-08-31: 720px。検査「押すものがスマホと同じところにまとまっている」が落ちた）。 */
+/* 柱より広い画面（608〜699px）でも、押すものは柱の中にまとめる。端まで広げると、押すものが散らばる。 */
 .tabs__inner{
   display:flex; width:100%; max-width:38rem; margin:0 auto;
 }
