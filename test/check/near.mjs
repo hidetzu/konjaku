@@ -147,7 +147,7 @@ const previousText = {
   const failures = [];
   const requested = [];
   const readOutside = readOutsideFrom(async (p) => { requested.push(p); return JSON.parse(read(p)); });
-  const openMonuments = async (readOutside) => { const source = F.createMonumentSource(M.createReadMonuments({ readOutside })); await source.find({ lon: 0, lat: 0 }, {}); return source; };
+  const openMonuments = async (readOutside) => { const source = F.createMonumentSource(M.createMonuments({ readOutside }).readAll); await source.find({ lon: 0, lat: 0 }, {}); return source; };
   const bundle = await openMonuments(readOutside);
   const FUKAGAWA = bundle.peek({ lon: 139.7996, lat: 35.6719 });
   const r = classify({ monument: FUKAGAWA, border: boundary(50) });

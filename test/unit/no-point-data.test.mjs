@@ -10,8 +10,8 @@ const read = (name) => JSON.parse(readFileSync(new URL(`../../public/data/${name
 const FUKAGAWA = { lon: 139.7996, lat: 35.6718 }, NO_NUMBERS = [undefined, null, NaN, "139.8", {}];
 const give = (data) => ({ readOutside: readOutsideFrom(async () => data) });
 const answerAt = (source) => source.find(FUKAGAWA, { isRetry: false });
-const answerWalk = (data) => answerAt(KonjakuFindNearby.createWalkSource(KonjakuWalk.createReadWalks(give(data))));
-const answerMonuments = (data) => answerAt(KonjakuFindNearby.createMonumentSource(KonjakuMonument.createReadMonuments(give(data))));
+const answerWalk = (data) => answerAt(KonjakuFindNearby.createWalkSource(KonjakuWalk.createWalks(give(data)).readAll));
+const answerMonuments = (data) => answerAt(KonjakuFindNearby.createMonumentSource(KonjakuMonument.createMonuments(give(data)).readAll));
 
 test("散歩道の目印に、点の無い物が 1 つでも在れば、読めない", async () => {
   assert.equal((await answerWalk(read("walk.json"))).state, "ok");

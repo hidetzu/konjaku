@@ -46,7 +46,7 @@ function loadOne(name, load = () => loadComponent(name)) {
 }
 
 // 渡すものと返すものは、読んだあとに組む「近く」の本体と同じ。ただし readMonuments と readWalks の代わりに、次の 2 つを渡す。
-// loadReadMonuments() loadReadWalks()   それを読んで作る関数。届かなければ投げ、もう 1 度呼べば頼み直す
+// loadReadMonuments() loadReadWalks()   それを持つ部品を読んで作る関数。届かなければ投げ、もう 1 度呼べば頼み直す
 function create({ loadReadMonuments, loadReadWalks, ...provide }) {
   const { listView, changed } = provide, text = KonjakuAnswer.MAP;
   let mainPart = null, currentPlace = null, isShown = false, hasRequested = false, hasFailed = false;
@@ -72,10 +72,10 @@ function create({ loadReadMonuments, loadReadWalks, ...provide }) {
     hasFailed = true;
     redraw(); changed();
   }
-  function build([readMonuments, readWalks]) {
+  function build([monuments, walks]) {
     if (mainPart) return;
     if (!globalThis.KonjakuNearbyView) { completed.clear(); failure(); return; }   // 届いたが、動かなかった
-    mainPart = globalThis.KonjakuNearbyView.create({ ...provide, readMonuments, readWalks });
+    mainPart = globalThis.KonjakuNearbyView.create({ ...provide, readMonuments: monuments.readAll, readWalks: walks.readAll });
     if (currentPlace) mainPart.moveTo(currentPlace.point, currentPlace.findBorder);
     mainPart.show(isShown);
     mainPart.load();
