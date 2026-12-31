@@ -1,4 +1,4 @@
-// 地球の上の 1 点（public/domain/point.js）。
+// 地球の上の 1 点。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { loadScript } from "./lib.mjs";
 const { KonjakuPoint } = loadScript("domain/point.js"), { createPoint, formatPoint, isSamePoint } = KonjakuPoint;
 const TOYOSU = createPoint({ lon: 139.7967, lat: 35.6553 }), URAYASU = createPoint({ lon: 139.902, lat: 35.654 });
 
-// 点の操作を増やす前に、点のことか、隔たり（displacement.js）か、使う側の決まりかを考える
+// 点の操作を増やす前に、点のことか、隔たりか、使う側の決まりかを考える
 test("外へ出すのは、点を作る・字にする・同じ点か、の 3 つだけ", () => {
   assert.deepEqual(Object.keys(KonjakuPoint), ["createPoint", "formatPoint", "isSamePoint"]);
 });

@@ -35,8 +35,8 @@ const DB = "konjaku";
 // ⚠ **訪問の入口**（2026-09-08。`docs/adr/0103`）。
 //
 // ⚠ **`referrer` 列が持っているのは「その画面を開いた直前の出どころ」で、⚠ 訪問の入口ではない。**
-//   ⚠ **流入元は画面ごとに読み込み時 1 回決まる**（`public/source/measure/measure-send.js`）。⚠ **判定は
-//     「その URL の `?from=`」と「`document.referrer` のホスト名」だけ**（`public/source/measure/measure.js`）。
+//   ⚠ **流入元は画面ごとに読み込み時 1 回決まる**。⚠ **判定は
+//     「その URL の `?from=`」と「`document.referrer` のホスト名」だけ**。
 //   ⚠ **サイト内リンクは `?from=` を運ばない**ので、⚠ **`about?from=app-village` から地図へ進むと、
 //     ⚠ 2 行目からは `konjaku` になる**（⚠ 実測 2026-09-08）。
 //
@@ -102,7 +102,7 @@ const entry = buildEntry(DAYS);
 //   数が変わるのは、決めた日ではなく、本番に出た日から。その日は、main から `"detail_view"` が消えた日で引ける（上に出る行）:
 //     git log --first-parent -m --format=%cs -S'"detail_view"' main -- events.js
 //
-// 日付の意味も変わった。日本時間の日付（public/domain/record-date.js）で、前は UTC（日本時間の朝 9 時に始まる 1 日）。
+// 日付の意味も変わった。日本時間の日付で、前は UTC（日本時間の朝 9 時に始まる 1 日）。
 //   前の行は時刻を持たないので、直していない。切り替えた日は、0 時から朝 9 時までの分が前の日に入っている。
 //   切り替えた日も、上と同じように引ける（下に出る行）:
 //     git log --first-parent -m --format=%cs -S'record-date.js' main -- events.js
@@ -127,7 +127,7 @@ const query = [
   {
     heading: "3. どこまで進んだか（訪問の数）",
     // ⚠ **「くわしく」は、⚠ 段に出さない**（2026-09-11。`docs/adr/0105`）。
-    //   ⚠ **`.fold` は 700px 以上だと最初から開いている**（`public/pages/top-card.css` の `@media`）。
+    //   ⚠ **`.fold` は 700px 以上だと最初から開いている**（地図画面の CSS の `@media`）。
     //   ⚠ **`detail_view` は押したときだけ飛んでいた**ので、⚠ **広い画面では 1 本も出なかった。**
     //   いまは、どの幅でも送らず、届いても受けない（2026-12-30 に決めた）。読み物へ進んだ数と読み違えるため。
     //   進んだ数は page_load（page: deep）で分かる。前の行は、13 か月たつまで残るので、問い 1 には出る。

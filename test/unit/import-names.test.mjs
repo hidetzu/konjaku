@@ -1,5 +1,5 @@
 // import で引く名が、相手の export に在ること。無ければ、画面は動き出さない（相手の名を 1 つ替えただけで、画面ごと止まる）。
-//   ほかの検査は、import と export の行を外して動かすので（test/unit/lib.mjs の asScript）、ここが合っていなくても緑になる。
+//   ほかの検査は、import と export の行を外して動かすので（asScript）、ここが合っていなくても緑になる。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -6,17 +6,18 @@ import "./saved-count.js";
 import "./menu.js";
 import * as KonjakuGsiLandCover from "../source/land/gsi-land-cover.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
+import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
 import * as KonjakuTabCache from "../source/tab-cache.js";
 import * as Konjaku from "../source/verify.js";
 
-const { GSI, loadImage: readImage, readPixels, landforms, border } = Konjaku, { track } = KonjakuTelemetry;
+const { GSI, loadImage: readImage, readPixels, landforms, border } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
 const keep = KonjakuTabCache.createTabCache(() => sessionStorage);
 // landforms は、境目と同じ 1 つを使う。もう 1 つ作ると、同じタイルを 2 回読む
 const answerLandform = keep("landform", KonjakuAnswerPoint.createAnswerLandform({ landforms }));
 const findLandCover = keep("landCover", KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels }).findAt);
 const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
-const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, border });
+const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, border, readPlaceMemory });
 KonjakuDeep.start({ drawDeep, track });
 
-export { drawDeep };   // 広い幅の保存一覧画面（read-wide.js）が受け取る
+export { drawDeep };   // 広い幅の保存一覧画面が受け取る
 document.documentElement.dataset.started = "";   // 最後まで動いた印

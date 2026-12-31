@@ -24,7 +24,7 @@ const createStore = (text = null) => ({ text, getItem() { return this.text; }, s
 
 const Saved = loadFrom("take.html", "source/saved/saved-places.js").KonjakuSaved;
 const Place = loadFrom("index.html", "domain/place/url.js").KonjakuPlaceArg;
-const Where = loadFrom("index.html", "domain/place/place.js", ["domain/place/url.js", "source/measure/measure.js"]).KonjakuWhere;
+const Start = loadFrom("index.html", "domain/place/place.js").KonjakuPlace;
 const read = (query) => Place.readPlace(new URLSearchParams(query));
 
 // 端末の控え。いまの形、負の経緯度、名前や区分の無い古い行。点は丸めていない
@@ -80,9 +80,9 @@ test("5 桁の字と同じ場所に見えても、数として書けていない
 const TAB = '{"lat":35.655285,"lon":139.796705,"from":"map","ll":"","mode":"map","open":true,"saved":false}';
 test("タブの控えは、読んで書き直しても、丸めも並べ替えもしない", () => {
   for (const text of [TAB, TAB.replace("35.655285", "-33.856785").replace("139.796705", "-151.215295"), TAB.replace("139.796705", "139.5")]) {
-    const start = Where.initial({ remembered: text, place: read(""), ll: "", navigationType: "navigate", modeNames: ["map"], wasOnList: false });
+    const start = Start.decideStart({ remembered: text, linked: read(""), ll: "", navigationType: "navigate", modeNames: ["map"], wasOnList: false });
     assert.equal(start.isFromMemory, true, text);
-    assert.equal(Where.serializeMemory({ ...start, ll: "" }), text);
+    assert.equal(Start.serializeMemory({ ...start, ll: "" }), text);
   }
 });
 

@@ -160,7 +160,7 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
 //   タブの控えは、いま 2 か所。地形と明治期は新しいほう、標高と写真と一帯の割合は前のほう。残す物は同じ（場所ごとの読んだ結果。このタブだけ）。
 //   何が残るかは、画面を動かして見る（test/render/privacy.mjs）。
 {
-  const failures = [], button = {}, keepingApi = { "source/land.js": 1, "source/measure/measure.js": 1, "source/saved/saved-places.js": 1, "source/tab-cache.js": 1, "pages/take.js": 1, "pages/theme.js": 1, "pages/top.js": 1 };
+  const failures = [], button = {}, keepingApi = { "source/land.js": 1, "source/measure/measure.js": 1, "source/place/place-memory.js": 1, "source/saved/saved-places.js": 1, "source/tab-cache.js": 1, "pages/take.js": 1, "pages/theme.js": 1 };
   const stripComments = (f) => read(`public/${f}`).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
   const all = readdirSync(join(ROOT, "public"), { recursive: true }).map(String).filter((f) => /\.(js|html)$/.test(f));
   for (const f of all) {

@@ -1,4 +1,4 @@
-// 空中写真が届いたかどうかと、帯の下の 1 行（public/map/photo.js）。字は words.js の本物を使う。
+// 空中写真が届いたかどうかと、帯の下の 1 行。字は本物を使う。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

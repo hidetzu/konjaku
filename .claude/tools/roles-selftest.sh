@@ -23,8 +23,14 @@ CASES=(
   claim-release-refused-from-another-clone
   pr-body-without-headings-is-refused
   pr-body-with-headings-is-accepted
+  pr-body-saying-no-issue-is-accepted
+  pr-body-with-a-forgotten-number-is-refused
+  pr-body-saying-nothing-of-an-issue-is-refused
   pr-open-refuses-an-existing-remote-branch
   pr-open-dry-run-pushes-nothing
+  pr-open-with-no-issue
+  pr-open-refuses-a-number-with-a-body-saying-no-issue
+  pr-open-refuses-none-with-a-body-naming-an-issue
   pr-update-refuses-a-rebased-head
   pr-update-moves-a-draft
   pr-update-refuses-a-pr-that-is-not-a-draft
@@ -223,10 +229,17 @@ expect claim-refuses-an-issue-with-the-label-and-no-lock "refuse:no local lock" 
 issue_free
 
 # ── pr body ──
-printf '## Testing\nx\n## Risk\nx\n## How to revert\nx\n## Findings\nx\n\nCloses o/r#7\n' > "$T/good.md"
-printf '## Testing\nx\n## Risk\nx\n\nCloses o/r#7\n' > "$T/bad.md"
-expect pr-body-without-headings-is-refused "refuse:heading .How to revert. is missing" "$OPEN" --check-body "$T/bad.md"
+heads='## 確かめたこと\nx\n## 心配な所\nx\n## 見つかったこと\nx\n'
+printf "$heads## 戻し方\nx\n\nCloses o/r#7\n" > "$T/good.md"
+printf "$heads\nCloses o/r#7\n" > "$T/bad.md"
+printf "$heads## 戻し方\nx\n\nIssue: なし\n" > "$T/none.md"
+printf "$heads## 戻し方\nx\n\nCloses #\n" > "$T/forgot.md"
+printf "$heads## 戻し方\nx\n" > "$T/silent.md"
+expect pr-body-without-headings-is-refused "refuse:heading .戻し方. is missing" "$OPEN" --check-body "$T/bad.md"
 expect pr-body-with-headings-is-accepted 0 "$OPEN" --check-body "$T/good.md"
+expect pr-body-saying-no-issue-is-accepted 0 "$OPEN" --check-body "$T/none.md"
+expect pr-body-with-a-forgotten-number-is-refused "refuse:the last line must be" "$OPEN" --check-body "$T/forgot.md"
+expect pr-body-saying-nothing-of-an-issue-is-refused "refuse:the last line must be" "$OPEN" --check-body "$T/silent.md"
 
 # ── pr-open ──
 echo change >> f.txt; git commit -q -am "feat: a change"; C1=$(git rev-parse HEAD)
@@ -234,6 +247,9 @@ git push -q origin "$C1:refs/heads/feat/7-x"
 expect pr-open-refuses-an-existing-remote-branch "refuse:already exists on the remote" "$OPEN" "$C1" feat/7-x 7 --body "$T/good.md" --dry-run
 git push -q origin ":refs/heads/feat/7-x"
 expect pr-open-dry-run-pushes-nothing 0 "$OPEN" "$C1" feat/7-x 7 --body "$T/good.md" --dry-run
+expect pr-open-with-no-issue 0 "$OPEN" "$C1" feat/7-x none --body "$T/none.md" --dry-run
+expect pr-open-refuses-a-number-with-a-body-saying-no-issue "refuse:says there is no issue" "$OPEN" "$C1" feat/7-x 7 --body "$T/none.md" --dry-run
+expect pr-open-refuses-none-with-a-body-naming-an-issue "refuse:<issue> is none" "$OPEN" "$C1" feat/7-x none --body "$T/good.md" --dry-run
 n=$((n+1)); if [[ -z $(git ls-remote --heads origin feat/7-x) && ! -f $FX/create.log ]]; then pass=$((pass+1)); echo "  ok   (dry-run left no remote branch and no PR)"; else fail=$((fail+1)); echo "  FAIL dry-run changed the world"; fi
 # --update with a head that was rebased (not a descendant of the remote tip)
 git push -q origin "$C1:refs/heads/feat/9-y"

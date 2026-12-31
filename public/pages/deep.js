@@ -30,7 +30,7 @@ import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuLandNames from "../text/land-names.js";
 import * as KonjakuWords from "../text/words.js";
 
-// 読み物を描く関数を作る。部品（答える関数）は、入口の deep-entry.js が渡す
+// 読み物を描く関数を作る。部品（答える関数）は、入口が渡す
 const createDeepPage = (parts) => (root, arg, host) => {
   "use strict";
   const { backLink, countBorder } = host ?? {};
@@ -70,11 +70,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   // 同じサイトから来たかは document.referrer で分かる。history.length では分からない
   //   （実測 2026-08-30: 直接ひらいても 2 になる）。
   // 戻る道。同じ形を保存の一覧も持つので、back.js の 1 か所に出した（2026-09-01）。
-  const toMap = (() => {
-    let remembered = null;
-    try { remembered = sessionStorage.getItem(KonjakuPlaceArg.MEMORY); } catch { /* 使えない端末では、場所つきで戻す */ }
-    return KonjakuPlaceArg.mapUrl(arg, remembered);
-  })();
+  const toMap = KonjakuPlaceArg.mapUrl(arg, parts.readPlaceMemory());   // 覚えが無ければ、場所つきで戻す
   backLink?.(backEl, toMap);
 
   // 保存した控えから、この地点の名前を引く。控えの形は saved-places.js が持つ。

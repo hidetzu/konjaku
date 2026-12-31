@@ -1,6 +1,6 @@
 // 計算の検査（test/unit/*.test.mjs）を node:test で流し、静的検査と同じ形で出して、同じ数に入れる。
 //
-// test/check.mjs が読み込む。画面に触らない計算は test/unit/ に、node:test と node:assert で書く。
+// 静的検査が読み込む。画面に触らない計算は test/unit/ に、node:test と node:assert で書く。
 // 足したファイルは、下の階層でも、どこにも書き足さなくても流れる。名前が *.test.mjs でないものは、落とす。
 // 検査が 1 つも無いファイル、飛ばした検査や組（describe）は、落とす。流れなかったことを、通ったことにしない。
 

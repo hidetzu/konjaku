@@ -1,4 +1,4 @@
-// いちばん近い昔の水面（public/domain/land/nearest-water.js）と、その字。どの区分を水面と数えるかは land-cover-classes.js の本物で見る。
+// いちばん近い昔の水面と、その字。どの区分を水面と数えるかは、本物の区分の決まりで見る。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

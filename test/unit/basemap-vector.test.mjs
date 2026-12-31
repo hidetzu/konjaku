@@ -1,4 +1,4 @@
-// 地図の下地に、どの字と記号を出し、どこに置くか。描いて分かること（色、重なり）は test/render/basemap.mjs が見る。
+// 地図の下地に、どの字と記号を出し、どこに置くか。描いて分かること（色、重なり）は、画面の検査が見る。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

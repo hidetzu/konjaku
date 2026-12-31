@@ -456,7 +456,7 @@ for (const f of htmlFiles) {
   if (texts.some((t) => typeof t !== "string" || t.length < 5)) failures.push(`字を読めていない: ${JSON.stringify(texts)}`);
   else for (const f of screenFiles) {
     const body = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
-    // 見出しの字は text/ja.js が持つ。noLandClass は、「成り立ち」がまだ answer.js から引くので、両方に在る
+    // 見出しの字は、言語ごとの字の表が持つ。noLandClass は、「成り立ち」がまだ共通の字のほうから引くので、両方に在る
     const moved = f === "text/ja.js" ? [bothUnread, A.MAP.noLandClass] : [];
     for (const t of moved) if (!body.includes(`"${t}"`)) failures.push(`${f} に「${t}」が無い（answer.js の字と違うか、見出しが引けない）`);
     for (const t of texts) if (!moved.includes(t) && body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);

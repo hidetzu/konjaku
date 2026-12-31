@@ -18,7 +18,8 @@
 //   ⚠ **それらは、⚠ その節と一緒に動く。**
 
 import { readFile, readdir } from "node:fs/promises";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join, extname } from "node:path";
 
 export const ROOT = new URL("../..", import.meta.url).pathname;
@@ -201,9 +202,8 @@ export const tally = report.tally;
 
 // ---------- 読む先 ----------
 // ⚠ **`public/` を 1 回だけ読む。**⚠ 節ごとに読み直さない。
-// ⚠ **下の階も見る**（2026-10-10。hidetzu/konjaku#535）。⚠ **`public/place/` に生成物を置いたため。**
+// ⚠ **下の階も見る**（2026-10-10。hidetzu/konjaku#535）。
 //   ⚠ **前は直下だけで、⚠ 下の階に置いた画面は、⚠ どの検査の網にも掛からなかった。**
-//   ⚠ **実測（2026-10-10）**: ⚠ **再帰で 34 件・直下だけで 33 件。**⚠ **増えるのは `place/` の 1 枚。**
 const pubFiles = await readdir(PUB, { recursive: true });
 export const htmlFiles = pubFiles.filter((f) => extname(f) === ".html");
 export const jsFiles = pubFiles.filter((f) => extname(f) === ".js");
@@ -375,4 +375,54 @@ export const luminance = ([r, g, b]) => {
 export const contrast = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
+};
+
+// ---------- 置き場の 2 つの検査（読む向き・コードの中身）が使う物 ----------
+/** コメントを落としたコードと、その中の字 */
+export const readCode = (code, file) => { const strings = []; return { code: stripJs(code, file, (s) => strings.push(s)), strings }; };
+
+let repoCode;
+/** 置き場の検査が見るコードの全部。外から来た部品は、中を見ず、置く名（provides）だけを持つ */
+export const readRepoCode = () => repoCode ??= Object.fromEntries([
+  ...listPublic(/\.js$/, ["sw.js"]).map((f) => `public/${f}`),
+  ...readdirSync(ROOT).filter((f) => f.endsWith(".js")),
+  ...["scripts", "server"].filter((d) => existsSync(join(ROOT, d))).flatMap((d) => readdirSync(join(ROOT, d), { recursive: true }).map(String).filter((f) => /\.m?js$/.test(f)).map((f) => `${d}/${f}`)),
+].map((f) => [f, readCode(readFileSync(join(ROOT, f), "utf8"), f)])
+  .concat(readdirSync(join(PUB, "vendor")).filter((f) => f.endsWith(".js")).map((f) => [`public/vendor/${f}`, { code: "", strings: [], provides: [...readFileSync(join(PUB, "vendor", f), "utf8").matchAll(/^var (\w+)=/gm)].map((m) => m[1]) }])));
+
+// いま反している所の控え。形は { ファイル: [読んでいる相手か、「使っている物: 字」] }。中では 1 行ずつの字で持つ。
+//   読む向きは「ファイル → 相手」、中身は「ファイル ⇒ 物」。mark でどちらかを選び、ほかの行には触れない。
+const KNOWN = "test/check/layers-known.json";
+const flatKnown = (known) => Object.entries(known).flatMap(([f, list]) => list.map((x) => `${f} ${x.includes(": ") ? "⇒" : "→"} ${x}`)).sort();
+const readKnown = () => flatKnown(JSON.parse(readFileSync(join(ROOT, KNOWN), "utf8")));
+const foldKnown = (lines) => { const out = {}; for (const [f, x] of lines.map((l) => l.split(/ → | ⇒ /))) (out[f] ??= []).push(x); return `{\n${Object.entries(out).map(([f, l]) => `  ${JSON.stringify(f)}: ${JSON.stringify(l)}`).join(",\n")}\n}\n`; };
+const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+const knownAt = (version) => git("ls-tree", "--name-only", version, KNOWN) ? flatKnown(JSON.parse(git("show", `${version}:${KNOWN}`))) : null;
+const isMarked = (mark) => (line) => line.split(" ", 2)[1] === mark;
+
+/** いまの違反を控えとくらべる。返すのは、控えの行の数と、落とす理由 */
+export const compareWithKnown = (mark, now, { command, say }) => {
+  const all = readKnown(), rest = all.filter(isMarked(mark));
+  const problems = [
+    ...now.filter((x) => !rest.includes(x)).map(say),
+    ...rest.filter((x) => !now.includes(x)).map((x) => `${x}: もう反していない。${KNOWN} から消す（${command} --write）`),
+  ];
+  // 控えへ足して通すのを防ぐ。main と分かれた所の行の数を、超えられない
+  try {
+    const before = knownAt(git("merge-base", "HEAD", "origin/main"));
+    if (before && all.length > before.length) problems.push(`${KNOWN} が ${before.length} 行から ${all.length} 行に増えた。減らすだけにする`);
+  } catch { report.warn(`${KNOWN} を main とくらべていない（origin/main が無い）`); }
+  return { rest: rest.length, problems };
+};
+
+/** 1 つの検査だけを流したときの始末。落ちたら終わりの値を 1 にする。
+ *  --write は直った行を控えから消す（増える分は書かない）。--progress [版] は main（か、渡した版）から減った線を出す */
+export const finishAlone = (mark, now, [mode, version]) => {
+  if (mode === "--write") return writeFileSync(join(ROOT, KNOWN), foldKnown(readKnown().filter((x) => !isMarked(mark)(x) || now.includes(x))));
+  if (report.tally().failed) process.exitCode = 1;
+  if (mode !== "--progress") return;
+  const at = version ?? git("merge-base", "HEAD", "origin/main"), before = knownAt(at)?.filter(isMarked(mark));
+  if (!before) { console.log(`\n${at} には、まだ ${KNOWN} が無い。くらべられない`); process.exitCode = 1; return; }
+  const gone = before.filter((x) => !now.includes(x)), come = now.filter((x) => !before.includes(x)), lines = (list) => list.map((x) => `- ${x}`).join("\n") || "- 無し";
+  console.log(`\n残り ${before.length} → ${now.length}\n\n減った線（${gone.length}）\n${lines(gone)}\n\n増えた線（${come.length}）\n${lines(come)}`);
 };

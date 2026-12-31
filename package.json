@@ -13,8 +13,7 @@
     "stats": "node scripts/stats.mjs",
     "gate": "node scripts/gate.mjs",
     "db:handoff": "npx wrangler d1 execute konjaku --remote --file migrations/0002_handoff.sql",
-    "about-hero": "node scripts/generate-about-hero.mjs",
-    "build-place": "node scripts/build-place.mjs"
+    "about-hero": "node scripts/generate-about-hero.mjs"
   },
   "devDependencies": {
     "eslint": "10.17.0"

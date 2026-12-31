@@ -1,6 +1,6 @@
 // 地図の上の四角い範囲。左上と右下の 2 つの点だけを持つ。タイルの番号も、拡大の段も、画素も知らない。
 //
-// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuBounds（point.js と displacement.js が先）
+// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuBounds（1 点と隔たりの部品が先）
 
 import * as KonjakuDisplacement from "./displacement.js";
 import * as KonjakuPoint from "./point.js";

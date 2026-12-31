@@ -8,7 +8,7 @@
 //
 // 環境: import で読む。まだ import していない側には、globalThis.KonjakuTap
 
-const area = 44;   // 押す物の広さ（theme.css の --tap）
+const area = 44;   // 押す物の広さ（CSS の --tap）
 // 間隔は、パソコンのダブルクリックの初めの設定と同じ 0.5 秒。近さは、押す物の広さと同じ。
 //   1 回目で地図が動くので、動いた先を見て押し直すには、これより長くかかる。
 const interval = 500;

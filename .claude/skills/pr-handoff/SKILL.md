@@ -53,8 +53,9 @@ nobody goes on another way**: a refusal is for the owner to lift.
 ./.claude/skills/pr-handoff/scripts/pr-open.sh <sha> <branch> <issue> --body tmp/pr-<issue>.md [--base B] [--title "..."] [--label L] [--dry-run]
 ```
 
-- `pr-open.sh --template` prints the body skeleton. ⚠ **Without the required headings (`PR_REQUIRED_HEADINGS`, `loop-controller`
-  § 6's four) and a last line `Closes #N` or `Refs #N`, it opens nothing.**
+- `pr-open.sh --template` prints the body skeleton. Without the required headings (`PR_REQUIRED_HEADINGS` in `.claude/roles.conf`:
+  what was checked, what worries us, what was found, how to revert) and a last line `Closes #N` or `Refs #N`, it opens nothing.
+- A PR with no issue: give `none` for `<issue>` and end the body with `Issue: なし`. If only one of the two says so, it opens nothing.
 - It fetches, then stops if the remote already has `<branch>` (and says `--update` or `-v2`), and runs `git merge-tree` against
   `origin/<base>` and stops on a conflict. A `--base` that is not on the remote stops it too.
 - Labels come from the issue minus `status:*`. The title is Conventional Commits; the default is the commit's subject.

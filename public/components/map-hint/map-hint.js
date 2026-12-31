@@ -7,7 +7,7 @@
 //
 // isEnabled()         いま出してよいか
 // getView()           いまの見え方（地図の位置と大きさ、見かた、年代）を表す字。どれかが替われば、違う字
-// getMarks()          見えている印（tap.js の 何を押したか に渡す形。押せる印は button を持つ）
+// getMarks()          見えている印（押した物の見分けに渡す形。押せる印は button を持つ）
 // describeMark(mark)  { name, detail }。無ければ null
 // colorNameAt(point)  その点に塗った区分の名。無ければ ""
 // getObstacles()      重ねない所 { 左, 右, 上, 下 } の並び

@@ -173,7 +173,9 @@ const fixtureFetch = async (url) => {
 
 // ⚠ **取り直しのときだけ、⚠ 本物を叩いて控える。**⚠ **`--live` では書き換えない**
 //   （⚠ 書き換えると、⚠ 落ちるはずの回帰が、⚠ 新しい応答で塗り替えられて通る）。
+let askedAt = "";   // 口が頼んだ住所（探す語の手前まで）。写しは持たない
 const recordingFetch = async (url, init) => {
+  askedAt = url.slice(0, url.lastIndexOf("=") + 1);
   const r = await fetch(url, init);
   if (!UPDATE || !r.ok) return r;
   const body = await r.json();
@@ -244,7 +246,7 @@ for (const [w, expect] of WORDS) {
 if (UPDATE) {
   await writeFile(join(FIX, "_meta.json"), JSON.stringify({
     takenAt: dateString(),
-    source: API,
+    source: askedAt,
     words: WORDS.length,
     note: "⚠ 地理院の応答をそのまま置いたもの。⚠ 相手先の正しさではなく、"
         + "⚠ こちらの並べ替えが処理すべき入力例を固定するためのもの",
