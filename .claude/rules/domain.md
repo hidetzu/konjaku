@@ -39,7 +39,7 @@ Source Data  →  Domain  →  Display  →  UI
 文・並び・強調・年代の呼び名。
 
 - MUST: **文章化はここでやる。**
-- MUST: **言葉は 1 か所から借りる**（`public/text/words.js` / `public/text/answer.js`）。
+- MUST: **言葉は 1 か所から借りる**（見出しは `public/text/ja.js`、ほかは `public/text/words.js` / `public/text/answer.js`）。
 
 **この分け方を実装へ寄せる作業は hidetzu/konjaku#181。**ここには構造の設計を書かない。
 

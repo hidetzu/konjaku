@@ -1,0 +1,206 @@
+// 見出しの字（public/text/）。画面に出す字は、ここに手で書いて持つ。ja.js から作り直さない。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadScript } from "../lib.mjs";
+
+const { KonjakuJa, KonjakuFormatMessage, KonjakuHeadline, KonjakuLandform, KonjakuLandCover } =
+  loadScript(["domain/land/landform.js", "domain/land/land-cover.js", "text/ja.js", "text/format-message.js", "text/headline.js"]);
+const { formatMessage, formatSentences, findHeadlineStyle } = KonjakuFormatMessage;
+const { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toHeadlineAnswers } = KonjakuHeadline;
+
+// 今昔キー、国土地理院の区分名、今昔の説明
+const LANDFORMS = [
+  ["mountainSlope", "山地斜面等", "尾根や谷がつくる、傾斜の急な土地"],
+  ["escarpment", "崖･段丘崖", "山地や台地の縁の、極めて急な斜面"],
+  ["landslide", "地すべり地形", "斜面が重力で滑り動いてできた土地"],
+  ["terrace", "台地･段丘", "周囲より階段状に高い、平らな土地"],
+  ["footslopeDeposit", "山麓堆積地形", "山のふもとに土砂がたまってできた土地"],
+  ["alluvialFan", "扇状地", "谷の出口に土砂が扇状に広がった土地"],
+  ["naturalLevee", "自然堤防", "川沿いに土砂がたまり少し高い土地"],
+  ["raisedBedRiver", "天井川等", "周りの土地より高い位置を流れる川"],
+  ["sandBarAndDune", "砂州・砂丘", "波や風が運んだ砂がたまった高まり"],
+  ["shallowDepression", "凹地・浅い谷", "まわりよりわずかに低い、くぼんだ土地"],
+  ["floodAndCoastalPlain", "氾濫平野・海岸平野", "川や海が運んだ土砂でできた低い平地"],
+  ["backswamp", "後背低地･湿地", "周囲よりわずかに低い、泥の土地"],
+  ["formerRiverChannel", "旧河道", "かつて川が流れていた、低い土地"],
+  ["scourHole", "落堀", "洪水の水が地面をえぐってできたくぼ地"],
+  ["riverbedAndBeach", "河川敷･浜", "川原や浜辺、岩礁にあたる土地"],
+  ["waterBody", "水部", "海や川、湖などの水面にあたる場所"],
+  ["formerWater", "旧水部", "かつて水面で、その後陸地にされた土地"],
+  ["cutLand", "切土地", "斜面を切り取って造成した土地"],
+  ["leveledFarmland", "農耕平坦化地", "山などを切り開いて整地した農地"],
+  ["polder", "干拓地", "水面を堤防で仕切り、水を抜いた土地"],
+  ["filledLand", "盛土地･埋立地", "土を盛ったり、埋め立てたりした土地"],
+  ["underConstruction", "改変工事中", "資料をつくった時点で工事中だった土地"],
+  ["mountain", "山地", "起伏の大きい尾根と谷からなる地形"],
+  ["residualHill", "残丘状地形", "周りから孤立して突き出た岩の高まり"],
+  ["karst", "カルスト地形", "雨水が石灰岩を溶かしてできた地形"],
+  ["lowReliefHill", "丘陵・小起伏地", "起伏の小さい尾根と谷からなる地形"],
+  ["distinctVolcanicLandform", "火山地形（明瞭）", "火山がつくった、比較的新しい急斜面"],
+  ["indistinctVolcanicLandform", "火山地形（やや不明瞭）", "侵食で削られた、比較的古い火山の斜面"],
+  ["volcanicHill", "火山性丘陵", "火山の土砂が侵食されてできた地形"],
+  ["volcanicFootslope", "火山麓地形", "火山の土砂がつくる、緩やかな斜面"],
+  ["coarseMapTerrace", "台地・段丘", "隆起して、まわりより高くなった平地"],
+  ["lowland", "低地", "水の流れがつくった、平らな低い土地"],
+  ["sandDune", "砂丘", "風が運んだ砂が小高く積もった地形"],
+  ["lake", "湖", "自然のはたらきでできた湖"],
+  ["mountainAndHill", "山地・丘陵", "尾根と谷が続く地形"],
+  ["volcanicLandform", "火山地形", "火山の噴出物や土砂でできた地形"],
+];
+const NAMES_PAST = ["formerRiverChannel", "formerWater", "polder"];
+const CANNOT_CUT = ["polder", "underConstruction", "landslide", "raisedBedRiver", "shallowDepression"];
+const LAND_COVERS = [
+  ["sandAndGravel", "ここは 砂礫地 でした"],
+  ["muddyGround", "ここは 泥地 でした"],
+  ["peatland", "ここは 泥炭地 でした"],
+  ["wetland", "ここは 湿地 でした"],
+  ["tidalFlatAndBeach", "ここは 干潟・砂浜 でした"],
+  ["openWater", "ここは 河川・湖沼・海面 でした"],
+  ["paddy", "ここは 田 でした"],
+  ["deepPaddy", "ここは 深田 でした"],
+  ["saltField", "ここは 塩田 でした"],
+  ["grassland", "ここは 草地 でした"],
+  ["uncultivatedLand", "ここは 荒地 でした"],
+  ["reedBed", "ここは ヨシ でした"],
+  ["thatchGrass", "ここは 茅 でした"],
+];
+const OTHERS = {
+  "label.landCover": "明治期の地図",
+  "label.landform": "いまの地形",
+  "gap.noLandform": "この場所の地形は、まだ分類できていません",
+  "gap.landformUnread": "地形分類を、うまく読み込めませんでした",
+  "gap.bothUnread": "昔の土地の資料を、うまく読み込めませんでした",
+  "gap.absent": "このあたりは、明治期の地図の範囲の外です",
+  "gap.noClass": "明治期の地図では、この場所に色が付いていません",
+  "gap.unread": "明治期の地図を、うまく読み込めませんでした",
+  "gap.unknownColor": "明治期の地図からは、この場所の区分を読み取れませんでした",
+  "gap.line.levee": "明治期の地図では、この場所に堤防が描かれています",
+  "gap.coarse": "このあたりは、まだおおまかな区分しかありません",
+  "gap.coarseAfterNote": "いまの地形は、まだおおまかな区分しかありません",
+};
+const EXPECTED = {
+  ...OTHERS,
+  ...Object.fromEntries(LAND_COVERS.map(([key, text]) => [`headline.landCover.${key}`, text])),
+  ...Object.fromEntries(LANDFORMS.flatMap(([key, , gloss]) => [
+    [`headline.landform.${key}`, `ここは、${gloss}`],
+    ...(NAMES_PAST.includes(key) ? [] : [[`headlineWithName.landform.${key}`, `ここは {name}（${gloss}）`]]),
+    [`second.landform.${key}`, `いまの地形は、${gloss}`],
+    [`secondWithName.landform.${key}`, `いまの地形は {name}（${gloss}）`],
+  ])),
+};
+
+test("字の表: 166 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 166);
+  assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
+});
+
+// ---- 選んだ見出し → 字 ----
+
+const { findLandDisplay } = KonjakuLandform, LINES = ["levee"];
+const nameByKey = new Map(LANDFORMS.map(([key, name]) => [key, name])), findName = (key) => nameByKey.get(key);
+const landform = (key) => ({ key, displayKey: key }), landCover = (key) => ({ key, displayKey: key, isLine: LINES.includes(key) });
+const write = (headline, options) => {
+  const texts = [toLabelMessage(headline), toHeadlineMessage(headline, options), toSecondMessage(headline, options)].map((m) => m && formatMessage(m, "ja"));
+  return [...texts, formatSentences(toNoteMessages(headline), "ja")];
+};
+
+test("どの今昔キーにも、字が在る", () => {
+  for (const displayKey of new Set([...KonjakuLandform.LANDFORMS.map((row) => row.displayKey ?? row.key), ...KonjakuLandCover.LAND_COVERS.map(({ landCover }) => landCover.displayKey)])) {
+    if (LINES.includes(displayKey)) assert.ok(EXPECTED[`gap.line.${displayKey}`]);
+    else if (!findLandDisplay(displayKey)) assert.ok(EXPECTED[`headline.landCover.${displayKey}`], displayKey);
+    else for (const role of ["headline", "second", "secondWithName", ...(findLandDisplay(displayKey).namesPast ? [] : ["headlineWithName"])])
+      assert.ok(EXPECTED[`${role}.landform.${displayKey}`], `${role} ${displayKey}`);
+  }
+});
+
+test("いまの地形の見出し: 36 種。名を添える画面でも、昔の姿を名指す 3 つには添えない", () => {
+  for (const [key, name, gloss] of LANDFORMS) {
+    const headline = { from: "landform", value: landform(key), other: null, gaps: ["absent"] }, note = OTHERS["gap.absent"];
+    assert.deepEqual(write(headline), ["いまの地形", `ここは、${gloss}`, null, note]);
+    assert.deepEqual(write(headline, { findName }), ["いまの地形", NAMES_PAST.includes(key) ? `ここは、${gloss}` : `ここは ${name}（${gloss}）`, null, note]);
+  }
+});
+
+test("明治期の見出し: 13 種。2 行目に、いまの地形の 36 種", () => {
+  for (const [key, text] of LAND_COVERS)
+    assert.deepEqual(write({ from: "landCover", value: landCover(key), other: null, gaps: ["noLandform"] }, { findName }), ["明治期の地図", text, null, OTHERS["gap.noLandform"]]);
+  for (const [key, name, gloss] of LANDFORMS) {
+    const headline = { from: "landCover", value: landCover("paddy"), other: landform(key), gaps: [] };
+    assert.deepEqual(write(headline), ["明治期の地図", "ここは 田 でした", `いまの地形は、${gloss}`, ""]);
+    assert.deepEqual(write(headline, { findName }), ["明治期の地図", "ここは 田 でした", `いまの地形は ${name}（${gloss}）`, ""]);
+  }
+});
+
+test("見出しの下の断り: 広い地図のことは、ほかの断りの後ろに並ぶときだけ主語を替える", () => {
+  const notesOf = (other, ...gaps) => formatSentences(toNoteMessages({ from: "landform", value: landform("lake"), other, gaps }), "ja");
+  assert.equal(notesOf(null), "");
+  assert.equal(notesOf(null, "coarse"), "このあたりは、まだおおまかな区分しかありません");
+  assert.equal(notesOf(null, "absent", "coarse"), "このあたりは、明治期の地図の範囲の外です。いまの地形は、まだおおまかな区分しかありません");
+  assert.equal(notesOf(landCover("levee"), "line", "coarse"), "明治期の地図では、この場所に堤防が描かれています。いまの地形は、まだおおまかな区分しかありません");
+});
+
+test("堤防が描かれている所: 見出しはいまの地形。堤防は下で言い、2 行目は出さない", () => {
+  assert.deepEqual(write({ from: "landform", value: landform("lake"), other: landCover("levee"), gaps: ["line"] }),
+    ["いまの地形", "ここは、自然のはたらきでできた湖", null, "明治期の地図では、この場所に堤防が描かれています"]);
+});
+
+test("どちらの資料からも言えないとき: 先頭のわけが見出しになり、残りを下で言う。資料の名は出さない", () => {
+  const writeGaps = (...gaps) => write({ from: null, value: null, other: null, gaps }, { findName });
+  assert.deepEqual(writeGaps("noLandform", "unread"), [null, OTHERS["gap.noLandform"], null, OTHERS["gap.unread"]]);
+  for (const gap of ["noLandform", "landformUnread", "bothUnread"]) assert.deepEqual(writeGaps(gap), [null, OTHERS[`gap.${gap}`], null, ""]);
+});
+
+test("見出しの置き方: 「でした」の途中で折らず、わけと、切ると意味が変わる 5 つの地形は切らない", () => {
+  let ending = 0, whole = 0;
+  for (const [key, text] of Object.entries(EXPECTED).filter(([key]) => /^(headline|headlineWithName|gap)\./.test(key))) {
+    const style = { ...findHeadlineStyle({ key, values: text.includes("{name}") ? { name: "名" } : {} }, "ja") };
+    const canCut = !key.startsWith("gap.") && !CANNOT_CUT.some((k) => key.endsWith(`.landform.${k}`));
+    assert.deepEqual(style, { ending: text.endsWith("でした") ? "でした" : "", canCut }, key);
+    if (style.ending) ending++; if (!canCut) whole++;
+  }
+  assert.deepEqual([ending, whole], [17, 19]);
+});
+
+test("作り物の表: 説明は今昔キー、国土地理院の名は資料キーから引く", () => {
+  const lake = { key: "lake", displayKey: "waterBody" }, asHead = { from: "landform", value: lake, other: null, gaps: ["absent"] };
+  const asSecond = { from: "landCover", value: landCover("paddy"), other: lake, gaps: [] };
+  assert.deepEqual([write(asHead)[1], write(asHead, { findName })[1]], ["ここは、海や川、湖などの水面にあたる場所", "ここは 湖（海や川、湖などの水面にあたる場所）"]);
+  assert.deepEqual([write(asSecond)[2], write(asSecond, { findName })[2]], ["いまの地形は、海や川、湖などの水面にあたる場所", "いまの地形は 湖（海や川、湖などの水面にあたる場所）"]);
+});
+
+test("穴の空いた字を出さない: 知らない言語・キー、足りない値、余った値は例外", () => {
+  const key = "headlineWithName.landform.lake";
+  assert.equal(formatMessage({ key, values: { name: "湖" } }, "ja"), "ここは 湖（自然のはたらきでできた湖）");
+  for (const message of [{ key }, { key, values: { name: "" } }, { key, values: { name: "湖", extra: "x" } }, { key: "gap.absent", values: { name: "湖" } }])
+    assert.throws(() => formatMessage(message, "ja"), { name: "TypeError" }, JSON.stringify(message));
+  for (const unknown of ["gap.none", "toString"]) assert.throws(() => formatMessage({ key: unknown }, "ja"), { name: "RangeError" });
+  for (const code of ["en", undefined]) assert.throws(() => formatMessage({ key: "gap.absent" }, code), { name: "RangeError" });
+});
+
+// ---- 画面へ渡す形 ----
+
+const compose = (given, options) => ({ ...composeHeadline(toHeadlineAnswers(given), options) });
+const RICE = { kind: "area", value: "田" }, LEVEE = { kind: "structure", value: "堤防" }, noneOf = (reason) => ({ kind: "none", reason });
+
+test("画面へ渡す形: 明治期の見出し。名を添える画面では、2 行目の区分名も、字に出した名に入る", () => {
+  const common = { label: "明治期の地図", head: "ここは 田 でした", ending: "でした", canTruncate: true, note: "", failed: false };
+  const named = compose({ landform: "湖", meiji: RICE }, { shouldIncludeClassName: true }), plain = compose({ landform: "湖", meiji: RICE });
+  assert.deepEqual({ ...named, shownNames: [...named.shownNames] }, { ...common, sub: "いまの地形は 湖（自然のはたらきでできた湖）", shownNames: ["田", "湖"] });
+  assert.deepEqual({ ...plain, shownNames: [...plain.shownNames] }, { ...common, sub: "いまの地形は、自然のはたらきでできた湖", shownNames: ["田"] });
+});
+
+test("画面へ渡す形: 地形の見出し。区分名を字に出さないときは、出した名に入れない", () => {
+  const namesOf = (landform, options) => [...compose({ landform, meiji: LEVEE }, options).shownNames];
+  assert.deepEqual([namesOf("湖", { shouldIncludeClassName: true }), namesOf("湖"), namesOf("旧水部", { shouldIncludeClassName: true })], [["湖"], [], []]);
+  const { label, head, note, canTruncate, ending } = compose({ landform: "干拓地", isCoarseClass: true, meiji: LEVEE });
+  assert.deepEqual([label, head, canTruncate, ending], ["いまの地形", "ここは、水面を堤防で仕切り、水を抜いた土地", false, ""]);
+  assert.equal(note, "明治期の地図では、この場所に堤防が描かれています。いまの地形は、まだおおまかな区分しかありません");
+});
+
+test("画面が持つ、明治期を言えないわけの名は、それぞれ別の断りになる。表に無い名を、無いとも、届かなかったとも言わない", () => {
+  const noteOf = (meiji) => compose({ landform: "湖", meiji }).note;
+  for (const [reason, gap] of [["noClass", "noClass"], ["absent", "absent"], ["unreachable", "unread"], ["unmatched", "unknownColor"], ["知らない", "unknownColor"]]) assert.equal(noteOf(noneOf(reason)), OTHERS[`gap.${gap}`], reason);
+  assert.equal(noteOf({ kind: "area", value: "知らない区分" }), OTHERS["gap.unknownColor"]);
+  assert.equal(compose({ landform: "知らない区分", meiji: noneOf("absent") }).head, OTHERS["gap.noLandform"]);
+});

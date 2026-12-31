@@ -26,6 +26,7 @@ import * as KonjakuStatic from "../source/static-json.js";
 import * as Konjaku from "../source/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
+import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuWords from "../text/words.js";
 
 // 読み物を描く関数を作る。部品（答える関数）は、入口の deep-entry.js が渡す
@@ -110,9 +111,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
     // 言葉は answer.js / words.js から借りる。ここで書かない（domain.md）
     // ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと top.js の 2 か所にあった）
     const meiji = await meijiPromise;
-    const { label, head, sub, note, ending = "" } =
-      landform ? KonjakuAnswer.lines({ landform, meiji, isCoarseClass: !t.fine })
-        : KonjakuAnswer.linesWithoutLandform(t?.state === Konjaku.STATE.ABSENT ? "absent" : "unread", meiji);
+    const cannotIssue = landform ? "" : t?.state === Konjaku.STATE.ABSENT ? "absent" : "unread";
+    const { label, head, sub, note, ending } =
+      KonjakuHeadline.composeHeadline(KonjakuHeadline.toHeadlineAnswers({ landform, cannotIssue, isCoarseClass: !t?.fine, meiji }));
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
     glossEl.replaceChildren(head.slice(0, head.length - ending.length));
     if (ending) {   // 「でした」の途中で折らない（地図の答えと同じ）

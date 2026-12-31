@@ -448,16 +448,20 @@ for (const f of htmlFiles) {
 // 2 つ以上の画面が使う字は、answer.js の 1 か所。ほかの JS に同じ字を書くと、片方だけ直って言い方が割れる。
 //   あわせて、「無い」と「読めなかった」が同じ字にならないことを見る（掟 §1）。
 {
-  const failures = [], { KonjakuAnswer: A, KonjakuWords: W } = loadScript(["text/words.js", "text/answer.js"]);
+  const failures = [], { KonjakuAnswer: A, KonjakuWords: W, KonjakuJa } = loadScript(["text/words.js", "text/answer.js", "text/ja.js"]);
+  const bothUnread = KonjakuJa.MESSAGES["gap.bothUnread"];   // 地形分類も、明治期の地図も
   const screenFiles = listPublic(/\.js$/, ["text/answer.js"]);
-  const texts = [A.MAP.failed, A.MAP.tryLater, A.MAP.noLandClass, A.MAP.monumentsUnreadable, A.WHERE.map, A.SAVE.cannotSave, A.SAVE.cannotRemember,
+  const texts = [bothUnread, A.MAP.tryLater, A.MAP.noLandClass, A.MAP.monumentsUnreadable, A.WHERE.map, A.SAVE.cannotSave, A.SAVE.cannotRemember,
     A.SAVE.asIs, A.COPY.done, A.COPY.failed, A.MONUMENT.credit, A.MONUMENT.builtYear(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.humanMadeLabel()];
   if (texts.some((t) => typeof t !== "string" || t.length < 5)) failures.push(`字を読めていない: ${JSON.stringify(texts)}`);
   else for (const f of screenFiles) {
     const body = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
-    for (const t of texts) if (body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
+    // 見出しの字は text/ja.js が持つ。noLandClass は、「成り立ち」がまだ answer.js から引くので、両方に在る
+    const moved = f === "text/ja.js" ? [bothUnread, A.MAP.noLandClass] : [];
+    for (const t of moved) if (!body.includes(`"${t}"`)) failures.push(`${f} に「${t}」が無い（answer.js の字と違うか、見出しが引けない）`);
+    for (const t of texts) if (!moved.includes(t) && body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
   }
-  for (const [absent, hasFailed] of [[A.MAP.noLandClass, A.MAP.failed], [A.MAP.noLandClass, A.landformUnread(false)], [A.MAP.nothingNearby, A.MAP.monumentsUnreadable], [A.GROUND.absent.soil, A.GROUND.failed.soil],
+  for (const [absent, hasFailed] of [[A.MAP.noLandClass, bothUnread], [A.MAP.noLandClass, A.landformUnread(false)], [A.MAP.nothingNearby, A.MAP.monumentsUnreadable], [A.GROUND.absent.soil, A.GROUND.failed.soil],
     [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.photo({ remaining: 0, failedCount: 0 }).heading, W.photo({ failedCount: null }).heading]])
     if (!absent || !hasFailed || absent === hasFailed || /ありません|残っていません|範囲の外/.test(hasFailed)) failures.push(`「無い」と「読めなかった」が混ざっている: 「${absent}」「${hasFailed}」`);
   failures.length ? bad(`画面をまたぐ字が、answer.js の 1 か所に無い: ${failures.join(" ／ ")}`)

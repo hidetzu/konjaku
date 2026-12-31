@@ -1,18 +1,5 @@
-// 見出しと 2 行目の字を決める。v0.1.0 だけのもの。
-//
-// なぜ words.js に置かないか:
-//   words.js は β 版から運んできたもので、36 区分の言い換え（GROUND_GLOSS）を持つ。
-//   そこへ v0.1.0 だけの都合を書くと、区分の言い換えと画面の都合が同じ器に混ざる。
-//   区分の言い換えは words.js から借りる。ここでは作らない。
-//
-// 何を決めるか:
-//   名乗り「この土地は、昔なんだったのか？」に、いちばん大きい字で答える。
-//   前は「確実性の高い順」だった（docs/adr/0030）。常に取れる地形分類が見出しで、
-//   明治期はその下の小さい行だった。
-//   実測（2026-08-30・利用者役 5 名中 3 名。実在の利用者ではない）:
-//     春日部と軽井沢で「これは昔の答えではない」と読まれた。
-//     春日部は「明治期は 田」を既に出していた。見出しでなかっただけ。
-//   順を変えても、出典と確かさの扱いは弱めない。名乗りも変えない。
+// 画面が共通で使う字。資料の名、言えないわけ、成り立ちと明治期の見かたの答え、保存、共有など。
+//   地図画面とくわしく画面の見出しは headline.js、地形の区分の説明と空中写真の字は words.js が持つ。
 //
 // DOM も地図も持たない。Node から呼べるので、検査がブラウザ抜きで回せる。
 
@@ -22,7 +9,6 @@
 //   （利用者役 5 名中 3 名。2026-08-31。実在の利用者ではない）。
 //   ラベルに出すと、見出しから出典名が抜けて短くなる。
 //   実測（375×667）: 豊洲の見出しが 2 行 → 1 行、カード 315 → 303px。
-import * as KonjakuLandform from "../domain/land/landform.js";
 import * as KonjakuGround from "../source/land/ground.js";
 import * as KonjakuWords from "./words.js";
 
@@ -33,9 +19,7 @@ const ending = "でした";
 
 // 明治期が答えを出せない 3 つの状態。混ぜない（docs/adr/0056）。
 //   1 文にまとめない。「取れなかった」と「無い」は別のこと。
-//   主語は上のラベル（明治期の地図）が補う。だから字の中で繰り返さない。
-//   同じ字を、見出しと「なぜそう言える？」の両方で使う。
-//   2 か所に別の字を持つと、片方だけ古くなる。
+//   主語は、「なぜそう言える？」の行の見出し（明治期の地図）が補う。だから字の中で繰り返さない。
 //
 //   「作られていません」をやめた（2026-08-31。Owner 指示）。
 //   否定された動作は「まだ作っていない」「壊れている」に読まれる
@@ -123,109 +107,15 @@ const areaLineNote = (line) => line.map((name) => MEIJI_DRAWN_AROUND[name] ?? ""
 //   3/3 が「〜していません」で始まる見出しを「サイト全体が対応していない」と読んだ。
 //   だから、このあたりの話だと先に言い、何が在るか（おおまかな区分）で終える。
 const COARSE_NOTE = "このあたりは、まだおおまかな区分しかありません";
-//   明治期の断りの後ろに並ぶときは、主語を替える。「このあたりは」が続くと、同じ話の繰り返しに読める。
-const COARSE_NOTE_NEXT = "いまの地形は、まだおおまかな区分しかありません";
-const joinNotes = (before, isCoarseClass) => !isCoarseClass ? before : before ? `${before}。${COARSE_NOTE_NEXT}` : COARSE_NOTE;
 
 // 並べた写真の下の断り。何が写っているかは、見る人が読む。
 const PHOTO_NOTE = "何が写っているかは、調べていません。";
-
-// 地形分類そのものが「昔の姿」を名指す区分か。明治期が無くても、見出しに使える。どの区分かは domain/land/landform.js。
-//   違いが出るのは、区分名を添えるとき（地図画面）だけ。添えない画面は表を読まないが、答えは同じ。
-const namesPast = (landform) => {
-  const table = KonjakuLandform;
-  return !!table?.findLandDisplay(table.findLandform(landform)?.displayKey)?.namesPast;
-};
-
-// 順番は「問いへの近さ」。
-//   1 明治期に区分がある      「明治期、ここは 田 でした」
-//   2 地形分類が昔を名指す    その字をそのまま（新しく書かない）
-//   3 どちらも無い            なぜ無いかを、状態ごとに言い分ける
-//
-// meiji は { value } か { none }。null / undefined は「まだ来ていない」。
-//   来ていないうちは呼ばない（呼ぶ側が待つ）。ここで「取れなかった」に倒さない。
-// 2 行目は地形分類の成り立ち。見出しが地形分類そのもののときは重ねない。
-// 返すのは label / head / sub の 3 つ。label は出典の名前で、見出しの上に置く。
-//   2 行目は自分の出典を字の中に持つ（いまの地形は、…）ので、ラベルは付けない。
-//   両方にラベルを付ける版も測ったが、カードが 春日部で 337 → 372px になった。
-//   ラベル 1 つなら 豊洲 315 → 303px・軽井沢 280 → 268px で、むしろ縮む。
-// 区分名と、その説明は 1 対。割って置かない（hidetzu/konjaku#362。Owner 決定 1）。
-//   前は 2 行目が説明だけを言い、区分名（旧水部）は「なぜそう言える？」の中と凡例にしか無かった。
-//   実測（2026-09-02・main = 97df702・豊洲・375×667）: 説明が y413、区分名が y572。
-//   間に別の出典の答えが挟まり、7 名中 7 名が「同じことを何度も読んだ」と言った。
-//   添えると 2 行目が 1 行 → 2 行になり、カードが 19px 高くなる（375・320 の実測）。
-//   768 と 1280 では 1 行のまま。4 幅とも横スクロールは 0。
-//
-// 返す 出した は、カードが字として出した区分名。呼ぶ側が「なぜそう言える？」で
-//   繰り返さないために使う（Owner 決定 3）。ここで DOM は触らない。
-//
-// 区分名を添えるかは、呼ぶ側が決める（既定は添えない）。
-//   深掘り画面は「国土地理院の区分：旧水部」を別に持っているので、
-//   ここでも添えると、あちらで同じ区分名が 2 か所になる（この Issue と同じ問題を移すだけ）。
-//   実測（2026-09-02・豊洲・375×667）: 添えた版の /deep は 旧水部 が 2 枠に出た。
-const lines = ({ landform, meiji, isCoarseClass = false }, { shouldIncludeClassName = false } = {}) => {
-  const gloss = KonjakuWords.groundGloss(landform);
-  // 見出しを「…」で切ってよいのは、切ると言ったときだけ。読めない・分からないを言う字は、何も言わないので切られない。
-  const canTruncate = KonjakuWords.glossCuttable(landform);
-  const formation = !gloss ? ""
-    : shouldIncludeClassName ? `${SOURCE.landform}は ${landform}（${gloss}）`
-    : `${SOURCE.landform}は、${gloss}`;
-  // ⚠ **代表回答に使えるのは「面の分類」だけ**（2026-10-03。`docs/adr/0109`）。
-  //   ⚠ **線型（堤防）は、⚠ 土地が何だったかの答えではない**（⚠ 公式の凡例で「線型データ」）。
-  //   ⚠ **読み取れなかったとき（unmatched）も、⚠ ここには来ない。**
-  //   ⚠ **`kind` は land.js が決める。**⚠ **ここで生の返りを解釈しない。**
-  if (meiji && meiji.kind === "area" && meiji.value)
-    return { label: SOURCE.meiji, head: `ここは ${meiji.value} ${ending}`, ending, canTruncate: true, sub: formation, note: joinNotes("", isCoarseClass),
-             shownNames: shouldIncludeClassName && formation ? [meiji.value, landform] : [meiji.value] };
-  // 地形分類そのものが昔を名指す。出典は 2 行目と同じなので、ラベルはそちらに任せない。
-  //   見出しが地形分類の字そのものなので、ラベルもそう名乗る。
-  //   ⚠ ここは見出しが説明そのもので、区分名を字として出していない。
-  //     だから 出した は空。区分名は「なぜそう言える？」が名乗る（消さない）。
-  // ⚠ **明治期の限界は、⚠ どの見出しでも同じところに置く**（2026-10-03。`docs/adr/0109` の残件）。
-  //   ⚠ **前は、⚠ ここ（昔を名指す区分）だけ断りを出していなかった。**
-  //   ⚠ **読み取れなかったことが、⚠ 画面のどこにも出なかった**（掟 §1）。
-  //   ⚠ **理由はどこにも書かれていなかった**（⚠ `docs/adr/0101` は「変えていない」とだけ）。
-  //   ⚠ **下の枝と同じ字・同じ場所にする。**⚠ **同じ事実を答える判断を 2 通りに分けない。**
-  // 線（堤防）が描かれている所でも、同じ所で言う（2026-12-30。Owner が決めた字）。
-  //   黙ると、明治期の地図を読めているのに、何も分からなかったように見える。
-  const meijiNote = meiji && meiji.kind === "structure"
-    ? meijiDrawn(meiji.value, SOURCE.meiji) : meijiNone(meiji && meiji.reason, SOURCE.meiji);
-  if (namesPast(landform))
-    return { label: SOURCE.landform, head: `ここは、${gloss}`, canTruncate: canTruncate, sub: "",
-             note: joinNotes(meijiNote, isCoarseClass), shownNames: [] };
-
-  // 3 どちらも無い。
-  //   2026-09-06 に、ここだけ順番を入れ替えた（Owner 判断。hidetzu/konjaku#495）。
-  //   前は「なぜ無いか」を見出しにしていた。地形分類は読めていて 2 行目に出ているのに、
-  //   いちばん大きい字が「含んでいません」だった。
-  //   実測（2026-09-06・利用者役 3 名。実在の利用者ではない）:
-  //     3/3 が「サイト全体がこの場所に対応していない」と読み、2 名が「閉じそうになった」。
-  //     順を入れ替えた案を、3 名とも 1 位に選んだ。
-  //   ⚠ 無いことは消さない（CLAUDE.md §1）。主語を付けて、答えの下へ移すだけ。
-  if (gloss)
-    return { label: SOURCE.landform,
-             head: shouldIncludeClassName ? `ここは ${landform}（${gloss}）` : `ここは、${gloss}`, canTruncate: canTruncate,
-             sub: "", note: joinNotes(meijiNote, isCoarseClass),
-             shownNames: shouldIncludeClassName ? [landform] : [] };
-  // 地形分類も読めていない。言えるのは、なぜ無いかだけ。
-  return { label: SOURCE.meiji, head: MEIJI_NONE[meiji && meiji.reason] ?? "", ending: absentEnding(meiji && meiji.reason), sub: "", note: joinNotes("", isCoarseClass),
-           shownNames: [] };
-};
 
 // いまの地形を言えないわけ。gap は "absent"（区分が無い）か "unread"（読めなかった）。
 //   読めなかったときの字は、色の説明の断り（landformUnread）と同じ。読めない を true にして、重ねない。
 const landformGap = (gap) => gap === "unread"
   ? { label: "", head: landformUnread(false), ending, failed: true, sub: "", note: "" }
   : { label: "", head: MAP.noLandClass, sub: "", note: "" };
-// そのときの見出し。明治期の地図の区分が在ればそれを出し、地形のことは下で言う。無ければ、読めなかった資料の名か、区分が無いこと。
-//   「この場所を調べられない」とは言わない。写真や碑は、読めて出ていることがある。
-const linesWithoutLandform = (gap, meiji) => {
-  const landform = landformGap(gap);
-  if (meiji?.kind === "area" && meiji.value) return { ...lines({ landform: null, meiji }), note: landform.head };
-  if (meiji && meiji.reason !== "unreachable") return landform;
-  return gap === "unread" ? { ...landform, head: MAP.failed, failed: false }
-    : { ...landform, note: meijiNone("unreachable", SOURCE.meiji) };
-};
 
 // 国土地理院の区分名の名乗り。説明を大きく出したときに、下に小さく添える。
 const landTerm = (landform) => `国土地理院の区分：${landform}`;
@@ -235,7 +125,7 @@ const landLines = ({ landform, isCoarseClass = false }) => {
   const gloss = KonjakuWords.groundGloss(landform);
   return { label: SOURCE.landform, head: gloss ? `ここは、${gloss}` : `ここは ${landform}`,
            canTruncate: KonjakuWords.glossCuttable(landform),
-           sub: gloss ? landTerm(landform) : "", note: joinNotes("", isCoarseClass) };
+           sub: gloss ? landTerm(landform) : "", note: isCoarseClass ? COARSE_NOTE : "" };
 };
 
 // 区分の成り立ちと、起こりうること。t は land.js の landform。
@@ -287,7 +177,6 @@ const landformUnread = (isPartial) => isPartial ? "地形分類の一部を、�
 const MAP = {
   guidance:   "地図を動かすと、その場所を調べます",
   loading:   "この場所を調べています",
-  failed: `昔の土地の資料を、うまく読み込めません${ending}`,   // 地形分類も、明治期の地図も
   tryLater: "少し待って、もう一度お試しください",
   noLandClass: "この場所の地形は、まだ分類できていません",
   nothingNearby: "この近くに、災害の碑も土地の境目もありません",
@@ -531,6 +420,6 @@ const MONUMENT = {
 //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
 const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-export { landformUnread, landformGap, linesWithoutLandform, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaNote, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, lines, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD, GROUND, formatProbability };
-globalThis.KonjakuAnswer = { landformUnread, landformGap, linesWithoutLandform, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaNote, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, lines, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+export { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD, GROUND, formatProbability };
+globalThis.KonjakuAnswer = { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
   GROUND, formatProbability };   // まだ globalThis から引いている側（画面の検査）のための橋

@@ -37,5 +37,5 @@ const findLandCover = (red, green, blue) => {
   return Math.sqrt(shortest) <= TOLERANCE ? nearest : null;
 };
 
-export { findLandCover };
-globalThis.KonjakuLandCover = { findLandCover };   // まだ import していない側のための橋
+export { LAND_COVERS, findLandCover };
+globalThis.KonjakuLandCover = { LAND_COVERS, findLandCover };   // まだ import していない側のための橋
