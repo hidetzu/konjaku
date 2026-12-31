@@ -4770,8 +4770,8 @@ const 受け取れない = {
   } },
   // ⚠ **預けていない合言葉**（⚠ 形は正しい）
   404: { 仕込む: async () => "0123456789".slice(0, 8) },
-  // ⚠ **試行の上限を 2 回にして、⚠ 3 回目を打つ**
-  429: { env: { HANDOFF_ATTEMPT_LIMIT: "2" }, 仕込む: async (page) => {
+  // ⚠ **試行の上限を 2 回にして、⚠ 3 回目を打つ**。窓は長くする。既定の 60 秒だと、分の変わり目をまたいだときに数え直しになる
+  429: { env: { HANDOFF_ATTEMPT_LIMIT: "2", HANDOFF_ATTEMPT_WINDOW_SEC: "86400" }, 仕込む: async (page) => {
     await page.evaluate(async () => {
       for (let i = 0; i < 3; i++) await fetch("/api/handoff/22222222");
     });
