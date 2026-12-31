@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPoint, KonjakuPlaceArg } = loadScript(["domain/point/point.js", "application/place/url.js"]), { KonjakuMeasure } = loadScript("source/measure/measure.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
+const { KonjakuPoint, KonjakuPlaceArg } = loadScript(["domain/point/point.js", "application/place/url.js"]), { KonjakuMeasure } = loadScript("infra/measure/measure.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
 const read = loadScript("application/place/place.js", { KonjakuPoint, KonjakuPlaceArg }).KonjakuPlace;
 const copyTo = ({ place: { point, origin }, ...o }) => ({ ...o, place: { point: { ...point }, origin } });
 const entrySource = [...KonjakuMeasure.ENTRIES], modeNames = ["map", "land", "meiji", "photo", "near"], navigationTypes = ["navigate", "reload", "back_forward", "prerender", undefined];

@@ -76,7 +76,7 @@ test("near-late.js があとから読む部品は、どれも module（ふつう
   assert.deepEqual(files.filter((f) => !isModule(read(f))), []);
 });
 
-// 抜けると、その部品が届かなかったときに、「もう一度」で戻れない（source/static-json.js の loadModule）
+// 抜けると、その部品が届かなかったときに、「もう一度」で戻れない（infra/static-json.js の loadModule）
 test("near-late.js の一覧に、あとから読む部品が import する物が、全部在る", () => {
   const importsOf = (file) => [...read(file).matchAll(/^(?:import|export)\b[^;"']*["'](\.[^"']+)["']/gm)].map((m) => posix.join(posix.dirname(file), m[1]));
   const reach = (from) => { const seen = new Set(from), todo = [...from]; while (todo.length) for (const to of importsOf(todo.pop())) if (!seen.has(to)) { seen.add(to); todo.push(to); } return seen; };
@@ -86,7 +86,7 @@ test("near-late.js の一覧に、あとから読む部品が import する物�
   assert.deepEqual([...reach(late)].filter((f) => !early.has(f) && !late.includes(f)), [], "一覧に足す");
   // 入口が住所を書いて渡す 2 本は、1 本ずつ届いたのを確かめて読む。だから、まだ読んでいない物を import しない
   const readers = [...read("entries/index-entry.js").matchAll(/createLateSource\("\.\/([^"]+\.js)"/g)].map((m) => m[1]);
-  assert.deepEqual(readers, ["source/nearby/monuments.js", "source/nearby/walks.js"]);
+  assert.deepEqual(readers, ["infra/nearby/monuments.js", "infra/nearby/walks.js"]);
   for (const file of readers) assert.deepEqual([early.has(file), [...reach([file])].filter((f) => f !== file && !early.has(f))], [false, []], `${file} を先に読んでいるか、まだ読んでいない物を import している`);
   for (const file of late.filter((f) => f.startsWith("components/")))
     assert.deepEqual([...reach([file])].filter((f) => f !== file && !early.has(f)), [], `${file} が、ほかの部品を import している（near-late.js の needsOf を直す）`);
@@ -103,7 +103,7 @@ const notWiring = (lines) => {
 };
 
 test("入口に書いてよい物を、見分ける", () => {
-  assert.deepEqual(notWiring(['import "./a.js";', 'import * as KonjakuA from "../source/a.js";', "const read = KonjakuA.create({ fetch });", "KonjakuTop.start({ read });", "export { read };   // わけ"]), []);
+  assert.deepEqual(notWiring(['import "./a.js";', 'import * as KonjakuA from "../infra/a.js";', "const read = KonjakuA.create({ fetch });", "KonjakuTop.start({ read });", "export { read };   // わけ"]), []);
   for (const line of ["try { KonjakuTop.start({}); } catch {}", "const a = await read();", "const a = read().catch(() => null);", "if (a) b();", "document.title = 1;", "KonjakuTop.start({}).catch(() => {});", "const page = KonjakuTop.start({ a });", "const { start } = KonjakuTop;", "const begin = KonjakuTop.start;"])
     assert.deepEqual(notWiring([line]), [line]);
   assert.deepEqual(notWiring(["KonjakuTop.start({ a });", "KonjakuTop.start({ b });"]), ["KonjakuTop.start({ b });"], "start を 2 回呼ぶ");

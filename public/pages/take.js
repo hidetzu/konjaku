@@ -6,9 +6,9 @@
 //   何を足したかは、進んだ先の一覧で字にする。押したあとに何が起きたかは必ず言う。
 import { createButton } from "../components/button/button.js";
 import { createCard } from "../components/card/card.js";
-import * as KonjakuTelemetry from "../source/measure/measure-send.js";
-import * as KonjakuSaved from "../source/saved/saved-places.js";
-import * as KonjakuStatic from "../source/static-json.js";
+import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
+import * as KonjakuSaved from "../infra/saved/saved-places.js";
+import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
 
 (() => {

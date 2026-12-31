@@ -49,7 +49,7 @@ export const pngOf = (size, fill, speckle = false) => {
   const raw = Buffer.alloc(stride * size);
   for (let y = 0; y < size; y++) raw.fill(fill, y * stride + 1, (y + 1) * stride);
   // ⚠ **むらを入れる**（`speckle`）。⚠ 画面は「平ら＆真っ白」を撮影範囲外と読むので、
-  //   ⚠ **写真のつもりの絵には、⚠ ばらつきが要る**（判定の規則は `public/source/verify.js`）。
+  //   ⚠ **写真のつもりの絵には、⚠ ばらつきが要る**（判定の規則は `public/infra/verify.js`）。
   if (speckle) for (let y = 0; y < size; y++)
     for (let x = (y % 3); x < size; x += 3) raw[y * stride + 1 + x * 3] = fill ^ 0x30;
   const T = (() => { const t = []; for (let n = 0; n < 256; n++) {
@@ -70,7 +70,7 @@ export const pngOf = (size, fill, speckle = false) => {
     chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 };
 // ⚠ **「写真がある」と読まれる絵**（2026-08-22。hidetzu/konjaku#191）。
-//   ⚠ **画面は `mean > 250 かつ ばらつき < 1` を撮影範囲外と読む**（`public/source/verify.js`）。
+//   ⚠ **画面は `mean > 250 かつ ばらつき < 1` を撮影範囲外と読む**（`public/infra/verify.js`）。
 //   ⚠ **白を返すと、⚠ アプリ自身がその年代を段から落とす。**
 //   ⚠ **実際に踏んだ（2026-08-22）**: 白で塞いだら、⚠ 豊洲の帯が **9 段 → 3 段**になり、
 //     ⚠ **検査は落ちずに通った**（⚠ 3 段の帯で「押せる」を見ていた）。

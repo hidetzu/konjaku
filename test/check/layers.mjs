@@ -38,7 +38,7 @@ const inspect = (files) => {
 
 const say = (x) => {
   const [from, what] = x.split(" ⇒ "), layer = layerOf(from);
-  if (what.startsWith("同じ資料")) return `${from}: ${what} を、ほかのファイルも書いている。移す先: source/ の 1 つに寄せる`;
+  if (what.startsWith("同じ資料")) return `${from}: ${what} を、ほかのファイルも書いている。移す先: infra/ の 1 つに寄せる`;
   return `${from}: ${layer.name} は 「${what}」を使わない。移す先: ${layer.move}`;
 };
 
@@ -53,7 +53,7 @@ head("置き場ごとの、コードの中身");
     const file = ["public/domain/x.js", "public/domain/land/landform.js", "public/domain/place/address-candidates.js", "public/domain/usage/usage-lists.js"].find((f) => new RegExp(a.files).test(f));
     if (!a.why || flags({ [file]: a.sample }).broken.length || !flags({ [file]: `${a.sample} f(${a.sample.match(/"[^"]+"/)[0]});` }).broken.length) silent.push(`名指しで許した字「${a.why}」`);
   }
-  const twice = flags({ "public/source/b.js": 'f("./data/x.json");', "public/source/c.js": 'f("./data/x.json")', "public/new/d.js": "" });
+  const twice = flags({ "public/infra/b.js": 'f("./data/x.json");', "public/infra/c.js": 'f("./data/x.json")', "public/new/d.js": "" });
   if (twice.broken.filter((x) => x.includes("同じ資料")).length !== 2) silent.push("同じ資料");
   if (twice.homeless.join() !== "public/new/d.js") silent.push("表に無い置き場");
   const count = LAYERS.reduce((n, l) => n + l.never.length, 2 + ALLOWED_STRINGS.length);

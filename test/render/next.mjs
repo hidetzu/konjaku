@@ -4202,7 +4202,7 @@ for (const [name, inspect, opts] of [
     await B.locator("#recvGo").click(); await B.waitForURL(/\/saved/);
     await sameItem(B, ["浦安", "春日部", "豊洲"], "もう一度、受け取った");
     return "3 つとも、もう一度押せばできる";
-  }, { setup: (sandbox) => installFake(sandbox, "/source/saved/saved-places.js", "change") }],
+  }, { setup: (sandbox) => installFake(sandbox, "/infra/saved/saved-places.js", "change") }],
 ]) CASES.push({
   name: `${name}（保存の 1 行）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => viewInTab(page, inspect, opts),
@@ -6596,7 +6596,7 @@ for (const [name, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TO
       }
       must(rowList.length === telemetry.length, `受け口が数えたのは ${rowList.length} / ${telemetry.length} 本`);
 
-      const others = requests.find((r) => new URL(r.url()).pathname === "/source/measure/measure-send.js");
+      const others = requests.find((r) => new URL(r.url()).pathname === "/infra/measure/measure-send.js");
       must(others, "measure-send.js の要求が見つからない（⚠ 対で見るものが無い）");
       const against = (await others.allHeaders()).referer ?? "";
       must(/ll=35\.65/.test(against),

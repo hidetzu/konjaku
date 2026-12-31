@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuWalk, KonjakuMonument, KonjakuFindNearby } = loadScript(["source/nearby/monuments.js", "source/nearby/walks.js", "application/nearby/find-nearby.js"]);
+const { KonjakuWalk, KonjakuMonument, KonjakuFindNearby } = loadScript(["infra/nearby/monuments.js", "infra/nearby/walks.js", "application/nearby/find-nearby.js"]);
 const read = (name) => JSON.parse(readFileSync(new URL(`../../public/data/${name}`, import.meta.url), "utf8"));
 const FUKAGAWA = { lon: 139.7996, lat: 35.6718 }, NO_NUMBERS = [undefined, null, NaN, "139.8", {}];
 const give = (data) => ({ fetchFile: async () => ({ state: "ok", data }) });

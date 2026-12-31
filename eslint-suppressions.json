@@ -9,6 +9,16 @@
       "count": 1
     }
   },
+  "public/infra/nearby/monuments.js": {
+    "no-warning-comments": {
+      "count": 1
+    }
+  },
+  "public/infra/verify.js": {
+    "no-warning-comments": {
+      "count": 23
+    }
+  },
   "public/pages/deep.js": {
     "no-warning-comments": {
       "count": 1
@@ -25,16 +35,6 @@
   "public/pages/top.js": {
     "no-warning-comments": {
       "count": 108
-    }
-  },
-  "public/source/nearby/monuments.js": {
-    "no-warning-comments": {
-      "count": 1
-    }
-  },
-  "public/source/verify.js": {
-    "no-warning-comments": {
-      "count": 23
     }
   },
   "public/text/words.js": {

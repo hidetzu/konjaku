@@ -22,7 +22,7 @@ const loadFrom = (page, target, needs = [], globals = TEXT) => {
 };
 const createStore = (text = null) => ({ text, getItem() { return this.text; }, setItem(_, value) { this.text = value; } });
 
-const Saved = loadFrom("take.html", "source/saved/saved-places.js").KonjakuSaved;
+const Saved = loadFrom("take.html", "infra/saved/saved-places.js").KonjakuSaved;
 const Place = loadFrom("index.html", "application/place/url.js").KonjakuPlaceArg;
 const Start = loadFrom("index.html", "application/place/place.js").KonjakuPlace;
 const read = (query) => Place.readPlace(new URLSearchParams(query));
@@ -113,7 +113,7 @@ const openDeep = async (query, isDone, kept = {}, reply = () => null) => {
   };
   const tab = { getItem: (key) => kept[key] ?? null, setItem: (key, text) => { keys.push(key); fields.push(...Object.keys(JSON.parse(text)).map((field) => `${key} ${field}`)); }, removeItem: () => {} };
   // 入口の形のまま動かす。まわりの画面の部品だけは読まない
-  const screens = ["pages/theme.js", "pages/back.js", "pages/menu.js", "pages/saved-count.js", "entries/deep-entry.js", "source/measure/measure-send.js"];
+  const screens = ["pages/theme.js", "pages/back.js", "pages/menu.js", "pages/saved-count.js", "entries/deep-entry.js", "infra/measure/measure-send.js"];
   const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), {
     ...TEXT, URL, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
@@ -168,7 +168,7 @@ test("くわしく画面は、明治期を読めなければ読み直し、そ�
 // 地図画面の入口の部品を 1 つ、画面なしで作る。reply が何も返さなければ「無い」
 const createIndexPart = (name, reply = () => null) => {
   const lines = readFileSync(new URL("../../public/entries/index-entry.js", import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("const ")), asked = [];
-  const page = loadScript(filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("source/")) && f !== "source/measure/measure-send.js"), { ...TEXT, URL, AbortSignal, console, setTimeout, clearTimeout,
+  const page = loadScript(filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("infra/")) && f !== "infra/measure/measure-send.js"), { ...TEXT, URL, AbortSignal, console, setTimeout, clearTimeout,
     sessionStorage: createStore(), localStorage: createStore(), location: { search: "" }, fetch: async (url) => { asked.push(String(url)); return await reply(String(url)) ?? new Response("{}", { status: 404 }); } });
   return { asked, ask: runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")}\nreturn ${name}; })()`, page) };
 };

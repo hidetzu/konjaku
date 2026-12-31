@@ -138,7 +138,7 @@ const LINE = {
 };
 
 // ---- 出荷するコードをそのまま読む ----
-const { createGsiAddressSearch } = loadScript("source/place/gsi-address-search.js", { AbortSignal }).KonjakuGsiAddressSearch;
+const { createGsiAddressSearch } = loadScript("infra/place/gsi-address-search.js", { AbortSignal }).KonjakuGsiAddressSearch;
 
 let failed = 0, unverified = 0;
 const ok   = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`);
@@ -149,7 +149,7 @@ const bad  = (m) => { failed++; console.log(`  \x1b[31m✗\x1b[0m ${m}`); };
 const skip = (m) => { unverified++; console.log(`  \x1b[33m?\x1b[0m ${m}`); };
 const head = (m) => console.log(`\n\x1b[1m${m}\x1b[0m`);
 
-// ⚠ **取ってくるのは、⚠ 本番の口**（`public/source/place/gsi-address-search.js`）。
+// ⚠ **取ってくるのは、⚠ 本番の口**（`public/infra/place/gsi-address-search.js`）。
 //   ⚠ **fixture は「fetch の応答」として渡す。**⚠ **口は差し替えない。**
 //   ⚠ **こうすると、⚠ 42 語を回すたびに ⚠ 本番の URL 組み立て・状態判定・
 //     応答の形の検査・再試行が通る**（⚠ 外へは 1 本も出ない）。

@@ -39,7 +39,7 @@ add("メニューの部品だけが届かなくても、地図画面を動かさ
 add("JS も CSS も 1 つも届かなくても、くわしく画面で知らせが読めて、「読み直す」で戻る", "/deep?ll=35.6717,139.7996", (p) => /\.(js|css)$/.test(p), { hasCss: false }, answered);
 // 荷物は URL の # から後ろに載っている。読み込み直しで消えると、受け取れない
 const parcel = "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url");
-add("受け取り画面を読み込めなくても、「読み直す」で、リンクの荷物をそのまま受け取れる", `/take#${parcel}`, (p) => p === "/source/saved/saved-places.js", {}, async (page) => {
+add("受け取り画面を読み込めなくても、「読み直す」で、リンクの荷物をそのまま受け取れる", `/take#${parcel}`, (p) => p === "/infra/saved/saved-places.js", {}, async (page) => {
   await page.waitForURL((u) => u.pathname === "/saved", { timeout: 20000 }).catch(() => { throw new Error("「読み直す」を押すと、荷物が消えた"); });
   const name = page.locator("#listItems .list__name").first();
   await name.waitFor({ timeout: 20000 });

@@ -17,13 +17,13 @@ import { loadScript } from "../unit/lib.mjs";
 head("保存した場所");
 
 const NEXT = join(ROOT, "public");
-const src = readFileSync(join(NEXT, "source/saved/saved-places.js"), "utf8");
+const src = readFileSync(join(NEXT, "infra/saved/saved-places.js"), "utf8");
 
 // ⚠ **実際に動かす。**⚠ **classic script なので、⚠ 別の器を作って評価する。**
 // ⚠ **器に、⚠ ブラウザにも Node にも在るものだけを渡す。**
 //   ⚠ **端末の控えが使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
 //   ⚠ **DOM も `localStorage` も渡さない。**⚠ 渡すと、⚠ 依っていても気づけない。
-const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "source/saved/saved-places.js"], {
+const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "infra/saved/saved-places.js"], {
   TextEncoder, TextDecoder,
   btoa: (s) => Buffer.from(s, "binary").toString("base64"),
   atob: (s) => Buffer.from(s, "base64").toString("binary"),
@@ -61,9 +61,9 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
 {
   // ---- 控えに書く口は 1 つだけ（順番を待ち、読めたかを見てから書く change） ----
   const stripComments = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  const whole = listPublic(/\.(js|html)$/, ["source/saved/saved-places.js"]);
+  const whole = listPublic(/\.(js|html)$/, ["infra/saved/saved-places.js"]);
   const offenders = [];
-  const mainPart = stripComments("source/saved/saved-places.js");
+  const mainPart = stripComments("infra/saved/saved-places.js");
   if ((mainPart.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) offenders.push("saved-places.js に、置き場を触る所が 2 つ以上ある");
   if ((mainPart.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.canWrite\) return[\s\S]*?\bsave\(/.test(mainPart))
     offenders.push("saved-places.js の save を、update の外で呼んでいる");

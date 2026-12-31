@@ -12,7 +12,7 @@
 //
 // 環境: ブラウザだけ。描き方の部品のあとに読む。import で読む。橋は globalThis.KonjakuBasemap
 
-import * as Konjaku from "../source/verify.js";
+import * as Konjaku from "../infra/verify.js";
 import * as KonjakuWords from "../text/words.js";
 
 const TILE = 256;

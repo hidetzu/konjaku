@@ -10,7 +10,7 @@ import * as server from "../../../server/events.js";
 import { loadScript } from "../lib.mjs";
 
 // いまの画面が使う計算
-const { KonjakuMeasure: current } = loadScript("source/measure/measure.js", { URL });
+const { KonjakuMeasure: current } = loadScript("infra/measure/measure.js", { URL });
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // 手で書いた一覧。製品の一覧から作らない。製品だけを間違えて足したとき、ここで落ちる

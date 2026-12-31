@@ -1,17 +1,17 @@
 // index.html の始まり。部品を作り、画面へ渡して、動かす。1 つでも届かなければ、どれも動かない（HTML に書いた知らせが出る）。
-//   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。source を読んでよいのも、入口だけ
+//   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。infra を読んでよいのも、入口だけ
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import "../pages/saved-count.js";
 import * as KonjakuTop from "../pages/top.js";
 import "../pages/menu.js";
-import * as KonjakuGsiLandCover from "../source/land/gsi-land-cover.js";
-import * as KonjakuTelemetry from "../source/measure/measure-send.js";
-import * as KonjakuGsiPhotos from "../source/past/gsi-photos.js";
-import * as KonjakuGsiAddressSearch from "../source/place/gsi-address-search.js";
-import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
-import * as KonjakuStatic from "../source/static-json.js";
-import * as KonjakuTabCache from "../source/tab-cache.js";
-import * as Konjaku from "../source/verify.js";
+import * as KonjakuGsiLandCover from "../infra/land/gsi-land-cover.js";
+import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
+import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
+import * as KonjakuGsiAddressSearch from "../infra/place/gsi-address-search.js";
+import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
+import * as KonjakuStatic from "../infra/static-json.js";
+import * as KonjakuTabCache from "../infra/tab-cache.js";
+import * as Konjaku from "../infra/verify.js";
 
 const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { track } = KonjakuTelemetry;
 const { readPlaceMemory, writePlaceMemory } = KonjakuPlaceMemory;
@@ -28,8 +28,8 @@ const answerLand = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLa
 const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover, answerPhotoHistory, photosAfter: "landform" });
 // 碑と散歩道は、最初の答えのあとに読む。読む部品も、そのときまで読まない
 const { createLateSource, fetchFile } = KonjakuStatic;
-const loadReadMonuments = createLateSource("./source/nearby/monuments.js", "createReadMonuments", { fetchFile });
-const loadReadWalks = createLateSource("./source/nearby/walks.js", "createReadWalks", { fetchFile });
+const loadReadMonuments = createLateSource("./infra/nearby/monuments.js", "createReadMonuments", { fetchFile });
+const loadReadWalks = createLateSource("./infra/nearby/walks.js", "createReadWalks", { fetchFile });
 const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ timeoutMs: KonjakuStatic.TIMEOUT_MS });
 KonjakuTop.start({ answerPoint, answerLand, answerBorder, readLandforms, readLandCovers, loadReadMonuments, loadReadWalks, track, searchAddress, readPlaceMemory, writePlaceMemory });
 

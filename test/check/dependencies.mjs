@@ -78,8 +78,8 @@ head("置き場の、読む向き");
     for (const code of [`import "${up.startsWith(".") ? up : `./${up}`}";`, "g.KonjakuX.y;"].slice(0, callsOf(place)))
       if (!flags({ [file]: code, [wrong]: "g.KonjakuX = {};" }).broken.includes(`${file} → ${wrong}`)) silent.push(`${place.name} が ${wrong} を読む`);
   }
-  const loop = flags({ "public/source/a.js": 'import "./b.js";', "public/source/b.js": 'import "./a.js";', "public/new/d.js": "" });
-  if (loop.cycles.join() !== "public/source/a.js と public/source/b.js") silent.push("輪");
+  const loop = flags({ "public/infra/a.js": 'import "./b.js";', "public/infra/b.js": 'import "./a.js";', "public/new/d.js": "" });
+  if (loop.cycles.join() !== "public/infra/a.js と public/infra/b.js") silent.push("輪");
   if (loop.homeless.join() !== "public/new/d.js") silent.push("表に無い置き場");
   silent.length ? bad(`悪い例を置いても落ちない決まりが在る: ${silent.join("、")}`) : ok(`どの決まりも、悪い例で落ちる（${PLACES.reduce((n, p) => n + callsOf(p) * [p.bad].flat().length, 2)} 例）`);
 }

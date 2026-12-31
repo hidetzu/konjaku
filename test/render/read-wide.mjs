@@ -118,7 +118,7 @@ add("続けて押したときは、途中の場所を読みに行かない", asy
 });
 
 // 読み物そのものと、読み物の部品が import する先の 1 つ。import は届かなかったことを覚えるので、先のほうは、確かめてから読まないと戻れない
-for (const [what, file] of [["", "/deep"], ["（その先の部品が届かない）", "/source/land.js"]]) {
+for (const [what, file] of [["", "/deep"], ["（その先の部品が届かない）", "/infra/land.js"]]) {
   let refuse = true;
   add(`読み物を開けないとき、「無い」と言わず、もう一度開ける${what}`, async (page) => {
     await page.waitForFunction(() => document.querySelector(".reader__miss")?.checkVisibility(), null, { timeout: 15000 });

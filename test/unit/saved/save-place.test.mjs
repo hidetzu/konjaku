@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createSavePlace } from "../../../public/application/saved/save-place.js";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuSaved: S } = loadScript("source/saved/saved-places.js", { TextEncoder, TextDecoder, atob, btoa });
+const { KonjakuSaved: S } = loadScript("infra/saved/saved-places.js", { TextEncoder, TextDecoder, atob, btoa });
 const HERE = { lon: 139.7967, lat: 35.6553 }, THERE = { lon: 139.9021, lat: 35.6536 };
 const LAND = { landform: "埋立地", landCover: "海" };
 const settle = () => new Promise((resolve) => setImmediate(resolve));

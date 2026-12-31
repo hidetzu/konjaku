@@ -83,7 +83,7 @@ test("写真の知らない形（並びが無い、0 件、欠けた年代）: �
 });
 
 test("控えのどの 1 か所が欠けても、例外で止まらず、7 年代のまま、その年代だけ「読めなかった」。読んだ所の記録だけが欠けたときは、写真を出す", async () => {
-  const { KonjakuTabCache } = loadScript(["domain/point/point.js", "domain/answer.js", "source/tab-cache.js"]), evidence = { tile: "https://tiles.example/1.png", zoom: 16 };
+  const { KonjakuTabCache } = loadScript(["domain/point/point.js", "domain/answer.js", "infra/tab-cache.js"]), evidence = { tile: "https://tiles.example/1.png", zoom: 16 };
   const whole = { eras: KEYS.map((key, i) => ({ key, answer: { ...answerOf(["ok", "empty", "absent", "unreachable"][i % 4]), evidence: i % 4 < 2 ? evidence : null } })) };
   // 欠けても困らない物。無い年代と読めない年代は、状態の名だけを見る
   const isExtra = (path, era) => /^eras\.\d+\.answer\.(source|asOf|basis|evidence(\..+)?)$/.test(path) || (/\.value$/.test(path) && era.answer.state !== "ok") || (/\.reason$/.test(path) && era.answer.state !== "empty");

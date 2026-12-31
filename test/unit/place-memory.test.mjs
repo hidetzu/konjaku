@@ -48,7 +48,7 @@ test("覚えの from に読めるのは、計測の入口の 5 つだけ。画�
 });
 
 test("置き場が使えなければ、覚えていないのと同じ。いっぱいで置けなければ、前の場所も残さない", () => {
-  const KEY = "konjaku-place-v1", from = (sessionStorage) => loadScript("source/place/place-memory.js", { sessionStorage }).KonjakuPlaceMemory;
+  const KEY = "konjaku-place-v1", from = (sessionStorage) => loadScript("infra/place/place-memory.js", { sessionStorage }).KonjakuPlaceMemory;
   const store = (kept, setItem = (k, v) => kept.set(k, v)) => ({ getItem: (k) => kept.get(k) ?? null, removeItem: (k) => kept.delete(k), setItem });
   const refuse = () => { throw new Error("使えない"); }, broken = from({ getItem: refuse, removeItem: refuse, setItem: refuse });
   assert.equal(broken.readPlaceMemory(), null);

@@ -1,7 +1,7 @@
 // 上の帯の ☆ と件数。どの画面も、ここだけが描く。
 // 数えるのは、この端末の控え。どこにも送らない。控えを読めないときは、件数を言わない。
 
-import * as KonjakuSaved from "../source/saved/saved-places.js";
+import * as KonjakuSaved from "../infra/saved/saved-places.js";
 
 const render = () => {
   const el = document.getElementById("star");

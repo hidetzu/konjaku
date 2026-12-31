@@ -12,7 +12,7 @@ const numbered = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 const open = ({ stored = null, canWrite = true, search = "", referrer = "" } = {}) => {
   const shelf = new Map(stored === null ? [] : [[KEY, stored]]), sent = [];
   let count = 0;
-  const page = loadScript(["source/measure/measure.js", "source/measure/measure-send.js"], {
+  const page = loadScript(["infra/measure/measure.js", "infra/measure/measure-send.js"], {
     URL, crypto: { randomUUID: () => numbered(++count) },
     location: { href: `https://example.test/${search}` }, document: { referrer },
     localStorage: { getItem: (k) => shelf.get(k) ?? null, setItem: (k, v) => { if (!canWrite) throw new Error("置けない"); shelf.set(k, v); } },

@@ -8,7 +8,7 @@
 // 実行: node test/repository-check.mjs
 import { loadScript } from "./unit/lib.mjs";
 
-const { createGsiAddressSearch } = loadScript("source/place/gsi-address-search.js", { AbortSignal }).KonjakuGsiAddressSearch;
+const { createGsiAddressSearch } = loadScript("infra/place/gsi-address-search.js", { AbortSignal }).KonjakuGsiAddressSearch;
 const { addressNote } = loadScript("text/words.js").KonjakuWords;
 
 let failed = 0, count = 0;

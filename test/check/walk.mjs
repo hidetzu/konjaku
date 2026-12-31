@@ -12,7 +12,7 @@ import { ARCHIVE, README, oneSentence, compare, diff, gather, makeGet, tileId } 
 
 head("散歩道");
 
-const page = loadScript(["source/nearby/monuments.js", "source/nearby/walks.js", "application/nearby/find-nearby.js", "map/near-mode.js"]);
+const page = loadScript(["infra/nearby/monuments.js", "infra/nearby/walks.js", "application/nearby/find-nearby.js", "map/near-mode.js"]);
 const { KonjakuWalk: W, KonjakuNearby: N, KonjakuFindNearby: F, KonjakuNearbyView: { placeMarks }, KonjakuNearbyWords: text, KonjakuDisplacement, KonjakuMonument } = page, { distanceBetween } = KonjakuDisplacement;
 // 資料を 1 度読ませてから、点を渡して答えを見る。読む前の答えは、読ませずに見る
 const open = async (source) => { await source.find({ lon: 0, lat: 0 }, {}); await new Promise((done) => setImmediate(done)); return source; };

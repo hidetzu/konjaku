@@ -17,7 +17,7 @@
 //   ⚠ **そうしないと、⚠ 「本番のコードで話せるか」を確かめたことにならない**
 //   （⚠ 検査が自分で書いた通信で話せても、⚠ 出荷するコードが話せる保証にはならない）。
 import { loadScript } from "./unit/lib.mjs";
-const win = loadScript("source/place/gsi-address-search.js", { fetch, AbortSignal });
+const win = loadScript("infra/place/gsi-address-search.js", { fetch, AbortSignal });
 const { createGsiAddressSearch } = win.KonjakuGsiAddressSearch;
 const { searchAddress } = createGsiAddressSearch({ timeoutMs: 8000 });
 const GAP_MS = 1500;

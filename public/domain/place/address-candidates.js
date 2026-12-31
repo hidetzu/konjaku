@@ -5,7 +5,7 @@
 
 /** @typedef {{ readonly title: string, readonly point: import("../point/point.js").Point }} AddressCandidate */
 /**
- * 住所を探す口の約束。どこに、どう聞くかは、実装（source/place/）だけが知る。
+ * 住所を探す口の約束。どこに、どう聞くかは、実装（infra/place/）だけが知る。
  * @typedef {object} AddressRepository
  * @property {(query: string) => Promise<import("../answer.js").Answer<AddressCandidate[]>>} searchAddress
  *   empty: 見つからない ／ unreachable の reason: serverError（evidence の status に番号）、badResponse、timeout、noConnection

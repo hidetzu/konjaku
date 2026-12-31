@@ -1,18 +1,18 @@
 // くわしく画面の始まり。部品を作り、画面へ渡して、動かす。1 つでも届かなければ、どれも動かない（HTML に書いた知らせが出る）。
-//   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。source を読んでよいのも、入口だけ
+//   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。infra を読んでよいのも、入口だけ
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuFindNearby from "../application/nearby/find-nearby.js";
 import * as KonjakuDeep from "../pages/deep.js";
 import "../pages/saved-count.js";
 import "../pages/menu.js";
-import * as KonjakuGsiLandCover from "../source/land/gsi-land-cover.js";
-import * as KonjakuTelemetry from "../source/measure/measure-send.js";
-import * as KonjakuMonument from "../source/nearby/monuments.js";
-import * as KonjakuGsiPhotos from "../source/past/gsi-photos.js";
-import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
-import * as KonjakuStatic from "../source/static-json.js";
-import * as KonjakuTabCache from "../source/tab-cache.js";
-import * as Konjaku from "../source/verify.js";
+import * as KonjakuGsiLandCover from "../infra/land/gsi-land-cover.js";
+import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
+import * as KonjakuMonument from "../infra/nearby/monuments.js";
+import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
+import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
+import * as KonjakuStatic from "../infra/static-json.js";
+import * as KonjakuTabCache from "../infra/tab-cache.js";
+import * as Konjaku from "../infra/verify.js";
 
 const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
 const keep = KonjakuTabCache.createTabCache(() => sessionStorage);

@@ -1,4 +1,4 @@
-// 答えの形。資料を読む所（source/）と、答えを組み立てる所（application/）が、これで返す。
+// 答えの形。資料を読む所（infra/）と、答えを組み立てる所（application/）が、これで返す。
 //
 // 環境: ブラウザと Node。import で読む。まだ import していない側には、globalThis.KonjakuAnswerType
 

@@ -4,7 +4,7 @@
 
 // 出典の名前。見出しの上に小さく置き、「なぜそう言える？」の行の見出しと同じ語を使う。
 //   2 つの資料が独立に同じことを言っているのが価値なので、出典を名乗らないと、見出しと 2 行目が同じことの繰り返しに読まれる。
-import * as KonjakuGround from "../source/land/ground.js";
+import * as KonjakuGround from "../infra/land/ground.js";
 import * as KonjakuWords from "./words.js";
 
 const SOURCE = { meiji: "明治期の地図", landform: "いまの地形" };

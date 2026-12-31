@@ -351,7 +351,7 @@ else {
       const repeated = named.filter((tag, i) => named.indexOf(tag) !== i);
       if (repeated.length) failures.push(`${f}: 2 つ在る: ${repeated.join(" ")}`);
       if (/class="foot|foot\.css/.test(src)) failures.push(`${f}: ページの下の案内が戻っている`);
-      const order = ["source/saved/saved-places.js", "pages/saved-count.js", "pages/menu.js"].map((js) => scriptsOf(src).indexOf(js));
+      const order = ["infra/saved/saved-places.js", "pages/saved-count.js", "pages/menu.js"].map((js) => scriptsOf(src).indexOf(js));
       if (order.some((i) => i < 0) || order[0] > order[1]) failures.push(`${f}: saved-places.js・saved-count.js・menu.js の読み込みが欠けているか、順が違う`);
     }
     failures.length
@@ -451,7 +451,7 @@ else {
       //   ⚠ **そのせいで「ここは 区分を特定できず でした」「ここは 堤防 でした」が出ていた。**
       {
         // ⚠ **「この一帯は」の割合から、⚠ 線で描かれたもの（堤防）を分母ごと外す**（2026-12-30。`docs/adr/0109`）
-        const w = loadScript(["source/land.js", "domain/land/land-cover-classes.js"], {
+        const w = loadScript(["infra/land.js", "domain/land/land-cover-classes.js"], {
           Konjaku: { STATE: { UNREACHABLE: "unreachable", ABSENT: "absent", OK: "ok" } },
           localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
         const tallied = { classCounts: { "田": 10, "堤防": 90, "茅": 30, "泥地": 0 }, classifiedPixels: 130 };
@@ -771,14 +771,14 @@ else {
     const monumentFiles = listPublic(/\.js$/);
     for (const f of monumentFiles) {
       const button = stripComments(f).match(/[^"'`\s]*data\/monument[^"'`\s]*/g) ?? [];
-      if (button.join() !== (f === "source/nearby/monuments.js" ? "./data/monument/all.json" : "")) failures.push(`${f} が、束のほかを読もうとしている: ${button}`);
+      if (button.join() !== (f === "infra/nearby/monuments.js" ? "./data/monument/all.json" : "")) failures.push(`${f} が、束のほかを読もうとしている: ${button}`);
       if (/tiles\.json/.test(stripComments(f))) failures.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
     {
       await import(new URL("../../public/domain/point/point.js", import.meta.url).href);
       await import(new URL("../../public/domain/point/displacement.js", import.meta.url).href);
       await import(new URL("../../public/domain/point/geo.js", import.meta.url).href);
-      await import(new URL("../../public/source/nearby/monuments.js", import.meta.url).href);
+      await import(new URL("../../public/infra/nearby/monuments.js", import.meta.url).href);
       await import(new URL("../../public/application/nearby/find-nearby.js", import.meta.url).href);
       const { toMonument, createBundle } = await import("../../scripts/monument-bundle.mjs");
       const M = globalThis.KonjakuMonument, raw = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(raw), bundle = M.unpackBundle(d) ?? [];
@@ -821,7 +821,7 @@ else {
     if (!DEEP.includes("KonjakuAnswer.MONUMENT.credit") || !/credit: "出典 国土地理院「自然災害伝承碑」"/.test(stripComments("text/answer.js"))) failures.push("出典を名乗っていない");
     // ⚠ **3 状態を言い分けること**（`docs/adr/0056`）。
     //   読む側が言うのは「読めた」と「読めない」。「無い」は、読めた中から選ぶ側だけが言う
-    for (const [f, states, notHere] of [["source/nearby/monuments.js", ['"ok"', '"unreachable"'], ['"empty"', '"absent"']], ["application/nearby/find-nearby.js", ['"ok"', '"empty"', '"unreachable"'], []]]) {
+    for (const [f, states, notHere] of [["infra/nearby/monuments.js", ['"ok"', '"unreachable"'], ['"empty"', '"absent"']], ["application/nearby/find-nearby.js", ['"ok"', '"empty"', '"unreachable"'], []]]) {
       const code = stripComments(f);
       for (const st of states) if (!code.includes(st)) failures.push(`${f} が ${st} を返していない（⚠ 無いと取れないを混ぜている）`);
       for (const st of notHere) if (code.includes(st)) failures.push(`${f} が、読んだだけで ${st} と言っている`);
@@ -1079,7 +1079,7 @@ else {
   {
     const failures = [];
     let win = null;
-    try { win = loadScript(["text/words.js", "source/land/ground.js", "text/answer.js"]); } catch (e) { failures.push(`ground.js / answer.js を読めない: ${e.message}`); }
+    try { win = loadScript(["text/words.js", "infra/land/ground.js", "text/answer.js"]); } catch (e) { failures.push(`ground.js / answer.js を読めない: ${e.message}`); }
     const G = win?.KonjakuGround, W = win?.KonjakuAnswer?.GROUND, text = win?.KonjakuAnswer?.formatProbability;
 
     if (!G || !W || !text) {
@@ -1487,7 +1487,7 @@ else {
     for (const f of ["entries/index-entry.js", "entries/deep-entry.js"]) if (!/createAnswerBorder\(landforms\)/.test(stripComments(f)) || !/\{[^}]*\blandforms\b[^}]*\} = Konjaku[,;]/.test(stripComments(f)))
       failures.push(`${f} が、find-border.js の判定を画面へ渡していない（⚠ 判定を 2 か所に持たない）`);
     // 出せなかったわけを直した字は、どれも計測の側が受け取る 5 つの中に在る。違うと、数えずに捨てられる
-    const tallies = [...(stripComments("pages/deep.js").match(/const borderTallies = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+): "([^"]+)"/g)], { BORDERS } = loadScript("source/measure/measure.js").KonjakuMeasure;
+    const tallies = [...(stripComments("pages/deep.js").match(/const borderTallies = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+): "([^"]+)"/g)], { BORDERS } = loadScript("infra/measure/measure.js").KonjakuMeasure;
     if (tallies.map(([, reason, text]) => `${reason} ${text}`).join() !== "borderBeyondLimit 遠い,noBorderWithin 見えない,notFullySeen 見えない,noLandformHere 足元が無い" || tallies.some(([, , text]) => !BORDERS.has(text)))
       failures.push(`deep.js が計測へ送る、境目を出せなかったわけの字が違う: ${tallies.map(([all]) => all)}`);
     for (const bannedText of ["document.", "window.", "fetch("])
@@ -1788,7 +1788,7 @@ else {
   // ⚠ **外へ出る取得は、⚠ ここでは見ない**（⚠ 地理院・J-SHIS・受け渡しの API は別のスライス）。
   {
     const failures = [];
-    const button = "source/static-json.js";
+    const button = "infra/static-json.js";
     if (!existsSync(join(NEXT, button))) failures.push(`${button} が無い（⚠ この検査が何も見ていない）`);
 
     // ⚠ **配り物へ `fetch(` を直に向けている場所が無いこと。**
@@ -1804,8 +1804,8 @@ else {
 
     // ⚠ **口を読み込んでいる画面が、⚠ 口を使う相手より先に読んでいること。**
     //   ⚠ **classic script は上から順に走る。**⚠ **後ろだと、⚠ 使う側から見えない。**
-    for (const [html, active] of [["index.html", ["source/verify.js", "pages/top.js"]],
-                                ["deep.html", ["source/verify.js", "pages/deep.js"]]]) {
+    for (const [html, active] of [["index.html", ["infra/verify.js", "pages/top.js"]],
+                                ["deep.html", ["infra/verify.js", "pages/deep.js"]]]) {
       const src = readFileSync(join(NEXT, html), "utf8");
       const order = scriptsOf(src.replace(/<!--[\s\S]*?-->/g, "")), position = (n) => order.indexOf(n);   // 走る順。先読みの行の並びは、名前の順でしかない
       if (position(button) < 0) { failures.push(`${html} が ${button} を読み込んでいない`); continue; }
@@ -1830,7 +1830,7 @@ else {
 
     // 返事を待つ所は、どこにも上限を付ける。無いと、来ない返事を黙って待ち続ける。数は口の 1 か所だけが持つ。
     //   計測を送る 2 つのファイル（下で外す物）は、送るだけで返事を待たないので、上限が要らない。下地の地図（basemap-vector.js）は、画像へ戻すまでの別の秒を持つ。
-    const waitFiles = listPublic(/\.js$/, ["source/measure/measure-send.js", "source/usage/usage-sender.js"]);
+    const waitFiles = listPublic(/\.js$/, ["infra/measure/measure-send.js", "infra/usage/usage-sender.js"]);
     for (const f of waitFiles) {
       const src = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       for (const m of src.matchAll(/\b(?:fetch|doFetch)\((?!\.\.\.)/g))
@@ -1856,7 +1856,7 @@ else {
   //   ⚠ 文章は「いまの地形は 低地」と答えるのに、⚠ 地図は 0 画素だった。**
   {
     const failures = [];
-    const button = "source/land/gsi-landform.js";
+    const button = "infra/land/gsi-landform.js";
     // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。⚠ **落とさないと、⚠ 説明の字を拾う。**
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, "");
@@ -1895,7 +1895,7 @@ else {
 
     failures.length
       ? bad(`地形分類のタイルを取る口が 1 か所になっていない: ${failures.join(" ／ ")}`)
-      : ok("地形分類のベクトルタイルを取る口は source/land/gsi-landform.js の 1 か所"
+      : ok("地形分類のベクトルタイルを取る口は infra/land/gsi-landform.js の 1 か所"
           + `（⚠ 縮尺とレイヤ名も、⚠ そこが持つ。ほかの JS をレイヤ名で ${layerFiles.length} 本、配信元で ${hostFiles.length} 本見た）`);
   }
 

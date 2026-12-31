@@ -56,7 +56,7 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
 //   実際に送る・受け取る項目を、動かして集める。文に並べた項目と、過不足なく合うこと。
 {
   const failures = [], sentence = section(/記録/);
-  const M = loadScript("source/measure/measure.js", { URL, crypto }).KonjakuMeasure, EV = await import(join(ROOT, "server/events.js"));
+  const M = loadScript("infra/measure/measure.js", { URL, crypto }).KonjakuMeasure, EV = await import(join(ROOT, "server/events.js"));
   const itemNames = new Set(), dateString = [];
   const accept = async (body) => {
     const sentText = JSON.stringify(body);
@@ -161,7 +161,7 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
 //   使われ方の印を置く口は、いまの画面の物と、つなぐ前の新しい部品の 2 つ。置く物は同じ。つないだら、前のほうを消す。
 //   何が残るかは、画面を動かして見る（test/render/privacy.mjs）。
 {
-  const failures = [], button = {}, keepingApi = { "source/land.js": 1, "source/measure/measure.js": 1, "source/place/place-memory.js": 1, "source/saved/saved-places.js": 1, "source/tab-cache.js": 1, "source/usage/usage-sender.js": 1, "pages/take.js": 1, "pages/theme.js": 1 };
+  const failures = [], button = {}, keepingApi = { "infra/land.js": 1, "infra/measure/measure.js": 1, "infra/place/place-memory.js": 1, "infra/saved/saved-places.js": 1, "infra/tab-cache.js": 1, "infra/usage/usage-sender.js": 1, "pages/take.js": 1, "pages/theme.js": 1 };
   const stripComments = (f) => read(`public/${f}`).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
   const all = readdirSync(join(ROOT, "public"), { recursive: true }).map(String).filter((f) => /\.(js|html)$/.test(f));
   for (const f of all) {

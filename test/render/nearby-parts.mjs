@@ -6,7 +6,7 @@ import { NEXT_BASE } from "./lib.mjs";
 
 const must = (c, m) => { if (!c) throw new Error(m); };
 const path = "/__nearby-parts";
-const JS = ["source/static-json", "source/nearby/monuments", "text/answer", "application/nearby/find-nearby", "text/nearby-words",
+const JS = ["infra/static-json", "infra/nearby/monuments", "text/answer", "application/nearby/find-nearby", "text/nearby-words",
   "components/near-list/near-list"];
 const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>部品</title><link rel="stylesheet" href="./pages/theme.css">

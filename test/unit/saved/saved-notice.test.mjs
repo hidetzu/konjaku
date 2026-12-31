@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { QUIET, toOutcome, afterSave, afterRemove, undoToRestore, afterRestore, dropIfStale, fillRecord, fillUndo } from "../../../public/application/saved/saved-notice.js";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuSaved: S } = loadScript("source/saved/saved-places.js", { TextEncoder, TextDecoder, atob, btoa });
+const { KonjakuSaved: S } = loadScript("infra/saved/saved-places.js", { TextEncoder, TextDecoder, atob, btoa });
 const HERE = { lon: 139.7967, lat: 35.6553 }, REC = { ...HERE, name: null, value: "埋立地", at: 2 };
 const NEWER = { lon: 139.9021, lat: 35.6536, name: "浦安", at: 3 }, OLDER = { lon: 139.752, lat: 35.975, name: "春日部", at: 1 };
 const UNDO = { rec: REC, next: OLDER }, REMOVED = afterRemove({ outcome: "written", point: HERE, undo: UNDO });

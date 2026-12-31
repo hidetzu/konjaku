@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 import { createRecordUsage } from "../../../public/application/usage/record-usage.js";
-import { createVisitStore, createUsageApi } from "../../../public/source/usage/usage-sender.js";
+import { createVisitStore, createUsageApi } from "../../../public/infra/usage/usage-sender.js";
 
 const KEY = "konjaku-visit-v1", at = (time) => Date.parse(`${time}+09:00`), NOON = at("2026-12-30T12:00:00");
 const BORDERS = { found: "ok", tooFar: "遠い", outOfView: "見えない", noLandform: "足元が無い", unread: "読めなかった" };
@@ -30,7 +30,7 @@ const createDevice = ({ items = {}, broken = null, url = "https://example.test/"
   return device;
 };
 const openNow = (device) => {
-  const { KonjakuTelemetry } = loadScript(["source/measure/measure.js", "source/measure/measure-send.js"], { URL, setTimeout: device.wait, requestIdleCallback: device.wait, queueMicrotask: device.wait, fetch: device.fetch, localStorage: device.storage, crypto: { randomUUID: device.createId },
+  const { KonjakuTelemetry } = loadScript(["infra/measure/measure.js", "infra/measure/measure-send.js"], { URL, setTimeout: device.wait, requestIdleCallback: device.wait, queueMicrotask: device.wait, fetch: device.fetch, localStorage: device.storage, crypto: { randomUUID: device.createId },
     location: { href: device.url }, document: { referrer: device.referrer }, Date: class extends Date { static now() { return device.now; } } });
   return ({ name, page, entryPoint, border }) => { KonjakuTelemetry.track(name, { page, entry: entryPoint, border: BORDERS[border] }); };
 };

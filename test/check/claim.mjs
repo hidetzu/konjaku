@@ -255,7 +255,7 @@ head("名乗り");
 // ── 計測に何を付け、何を付けないかを、⚠ SECURITY.md と SPEC が言っているか ──────────
 // ⚠ **「Cookie は使わない」「Referer を送らない」だけだと、⚠ 計測に何も付いていないと読める**
 //   （2026-12-22。hidetzu/konjaku#562 のレビュー）。⚠ 付けるもの（訪問の印）と、⚠ 付けないもの（Referer）を 1 対で見る。
-// ⚠ **動きは `public/source/measure/measure-send.js` と `test/check/safety.mjs` が見ている。**⚠ ここは文書が黙っていないかだけ。
+// ⚠ **動きは `public/infra/measure/measure-send.js` と `test/check/safety.mjs` が見ている。**⚠ ここは文書が黙っていないかだけ。
 {
   head("計測に付けるもの・付けないものを、文書が言っている");
   for (const [f, message, caseName] of [
