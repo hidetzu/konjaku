@@ -1,0 +1,25 @@
+/* 横に並べて、1 つを選ぶ列。つながった枠で、入らなければ横に送る。どこに置くかは、画面の CSS。
+   1 つの幅は、--choice-item-min と --choice-item-max（どちらも px）の間。画面は、値だけを替える。 */
+.choice{
+  --choice-item-min:44px; --choice-item-max:56px;
+  display:flex; position:relative; box-sizing:border-box; width:max-content; max-width:100%;
+  overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none;
+  border:1px solid var(--line-strong); border-radius:.5rem;
+}
+.choice__item{
+  flex:0 0 var(--choice-item-width, var(--choice-item-min)); min-width:0; min-height:var(--tap); padding:0; border:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:var(--surface); color:var(--ink);
+  font:inherit; font-size:var(--text-xs); line-height:1.15; font-variant-numeric:tabular-nums; white-space:nowrap; cursor:pointer;
+}
+/* 隠れたボタンの次が先頭になったとき、左端に線を出さない。 */
+.choice__item:not([hidden]) ~ .choice__item{box-shadow:inset 1px 0 0 var(--line-strong)}
+.choice__sub{font-size:.625rem; color:var(--ink-3)}
+/* 選んだ物は、色だけでなく、太さと下線でも分かる。 */
+.choice__item[aria-pressed="true"]{
+  background:var(--action); color:var(--action-ink);
+  font-weight:700; text-decoration:underline; text-underline-offset:.2em;
+}
+.choice__item[aria-pressed="true"] .choice__sub{color:inherit}
+.choice__item:focus-visible{outline:2px solid currentColor; outline-offset:-4px}
+.choice[hidden],.choice__item[hidden],.choice__sub[hidden]{display:none}
