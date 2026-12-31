@@ -10,91 +10,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { READABLE, commentsOf } from "../../scripts/code-text.mjs";
 import { ROOT, ok, bad, warn, head } from "./lib.mjs";
 
 const KNOWN = "test/check/comment-files-known.json";
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-
-// ---- コメントを取り出す。返すのは [始まり, 終わり] の並び ----
-// 引用符の中を飛ばしながら、始まりの印を探す。marks は [始まり, 終わり] の組。終わりが改行なら行コメント
-const scanPlain = (text, quotes, marks) => {
-  const out = [];
-  for (let i = 0; i < text.length;) {
-    if (quotes.includes(text[i])) {
-      const quote = text[i++];
-      while (i < text.length && text[i] !== quote) i += text[i] === "\\" ? 2 : 1;
-      i++;
-      continue;
-    }
-    const mark = marks.find(([open]) => text.startsWith(open, i));
-    if (!mark) { i++; continue; }
-    const at = text.indexOf(mark[1], i + mark[0].length), end = at < 0 ? text.length : at + (mark[1] === "\n" ? 0 : mark[1].length);
-    out.push([i, end]);
-    i = end;
-  }
-  return out;
-};
-// `/` が割り算でなく正規表現の始まりになる、1 つ前の字と語
-const BEFORE_REGEX = /(?:^|[(,=:[!&|?{};+\-*%~^<>]|\b(?:return|typeof|case|in|of|delete|void|throw|new|else|do|await|yield))$/;
-const scanJs = (text) => {
-  const out = [], holes = [];   // holes: テンプレートの ${ } の中の、開いた波かっこの数
-  let i = 0, before = "";       // before: コメントと空白を除いた、直前の字
-  const add = (end) => { before = (before + text.slice(i, end)).slice(-12); i = end; };
-  const template = () => {      // ` か } のあとから、閉じる ` か ${ まで
-    while (i < text.length) {
-      if (text[i] === "\\") i += 2;
-      else if (text[i] === "`") { i++; before = "`"; return; }
-      else if (text.startsWith("${", i)) { i += 2; before = "{"; holes.push(0); return; }
-      else i++;
-    }
-  };
-  while (i < text.length) {
-    const c = text[i];
-    if (/\s/.test(c)) { before += /\w$/.test(before) ? " " : ""; i++; continue; }
-    if (text.startsWith("//", i) || text.startsWith("/*", i)) {
-      const close = text[i + 1] === "/" ? "\n" : "*/", at = text.indexOf(close, i + 2);
-      const end = at < 0 ? text.length : at + (close === "\n" ? 0 : 2);
-      out.push([i, end]);
-      i = end;
-    } else if (c === '"' || c === "'") {
-      let end = i + 1;
-      while (end < text.length && text[end] !== c) end += text[end] === "\\" ? 2 : 1;
-      add(end + 1);
-    } else if (c === "`") { i++; template(); }
-    else if (c === "}" && holes.length && holes.at(-1) === 0) { holes.pop(); i++; template(); }
-    else if (c === "/" && BEFORE_REGEX.test(before.trimEnd())) {
-      let end = i + 1;
-      for (let inClass = false; end < text.length && (inClass || text[end] !== "/"); end++) {
-        if (text[end] === "\\") end++;
-        else if (text[end] === "[") inClass = true;
-        else if (text[end] === "]") inClass = false;
-      }
-      add(end + 1);
-    } else {
-      if (holes.length && c === "{") holes[holes.length - 1]++;
-      if (holes.length && c === "}") holes[holes.length - 1]--;
-      add(i + 1);
-    }
-  }
-  return out;
-};
-const scanCss = (text) => scanPlain(text, `"'`, [["/*", "*/"]]);
-// <script> と <style> の中は、それぞれの読み方で見る
-const scanHtml = (text) => {
-  const out = [], block = /<!--[\s\S]*?-->|<(script|style)\b[^>]*>([\s\S]*?)<\/\1>/gi;
-  for (const m of text.matchAll(block)) {
-    if (!m[1]) { out.push([m.index, m.index + m[0].length]); continue; }
-    const from = m.index + m[0].indexOf(">") + 1, scan = m[1].toLowerCase() === "script" ? scanJs : scanCss;
-    out.push(...scan(m[2]).map(([a, b]) => [from + a, from + b]));
-  }
-  return out;
-};
-const SCANNERS = {
-  js: scanJs, mjs: scanJs, css: scanCss, html: scanHtml,
-  jsonc: (text) => scanPlain(text, '"', [["//", "\n"], ["/*", "*/"]]),
-  sql: (text) => scanPlain(text, `'"`, [["--", "\n"], ["/*", "*/"]]),
-};
-export const commentsOf = (file, text) => SCANNERS[file.split(".").at(-1)](text);
 
 // ---- コメントの中の、ファイル名 ----
 // *.js や <名>.css のような名の決まっていない書き方、/take.html のような画面の番地、--out=a.json のような引数の例、response.json() のような呼び出しは数えない
@@ -106,7 +26,7 @@ export const namesIn = (file, text) => commentsOf(file, text).flatMap(([a, b]) =
     .map((m) => ({ name: m[0], line: text.slice(0, a + m.index).split("\n").length })));
 
 const readRepo = () => git("ls-files", "-z").split("\0")
-  .filter((f) => Object.hasOwn(SCANNERS, f.split(".").at(-1)) && !f.startsWith("public/vendor/") && existsSync(join(ROOT, f)))
+  .filter((f) => READABLE.test(f) && !f.startsWith("public/vendor/") && existsSync(join(ROOT, f)))
   .map((f) => [f, namesIn(f, readFileSync(join(ROOT, f), "utf8"))]);
 const sum = (table) => Object.values(table).reduce((a, b) => a + b, 0);
 

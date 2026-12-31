@@ -1,0 +1,63 @@
+[
+  { "id": "1", "promise": "外へ送るのは、仕様書に書いた相手だけ。計測に、場所・町名・検索した語を入れない", "checks": [
+    { "file": "test/render/privacy.mjs", "name": "/privacy の言う相手と、実際に話す相手が合う" },
+    { "file": "test/render/next.mjs", "name": "計測に、⚠ 座標も町名も user-agent も入らない" },
+    { "file": "test/render/next.mjs", "name": "から送る計測の Referer に、⚠ 座標も URL も載らない" },
+    { "file": "test/check/safety.mjs", "name": "公開物が名指ししている外部の相手は" },
+    { "file": "test/check/safety.mjs", "name": "座標・都道府県・user-agent を送りつけても、⚠ 表に入らない" },
+    { "file": "test/check/measure.mjs", "name": "計測で送って残すのは、決めた項目だけ" } ] },
+  { "id": "2", "promise": "出典が見えて、押せて、何にも隠れない", "checks": [
+    { "file": "test/render/next.mjs", "name": "出典が見えていて、板にも一覧にも覆われない" },
+    { "file": "test/render/read-wide.mjs", "name": "で、絵の出典が隠れず、横にあふれず" },
+    { "file": "test/render/deep-shape.mjs", "name": "どの絵の出典からも、地理院タイル一覧を新しい窓で開ける" },
+    { "file": "test/check/credit.mjs", "name": "地図の上の帰属表示は" } ] },
+  { "id": "10", "promise": "その場所をどう選んだか（いまいる場所、共有、保存）を、正しく名乗る", "checks": [
+    { "file": "test/render/next.mjs", "name": "板の名乗りが、いま出している場所の出どころを言う" },
+    { "file": "test/render/next.mjs", "name": "共有リンクで開いたら、いる場所だとは名乗らない" },
+    { "file": "test/render/next.mjs", "name": "現在地で選んだ場所を、⚠ あとから開いたときは" },
+    { "file": "test/render/next.mjs", "name": "一覧から開いた場所は「保存した場所」と名乗り" },
+    { "file": "test/unit/where.test.mjs", "name": "現在地で選んだ場所を、あとから「いまいる場所」と言わない" } ] },
+  { "id": "16", "promise": "昔の写真の上の名は「いまのもの」と言う", "checks": [
+    { "file": "test/render/basemap.mjs", "name": "昔の写真には、いまの町の名だけを重ね、「いまのもの」と言う" } ] },
+  { "id": "18", "promise": "共有の URL に、場所のほかは入れない", "checks": [
+    { "file": "test/unit/place-arg.test.mjs", "name": "名前や年代は、入っていても載せない" } ] },
+  { "id": "21", "promise": "地盤と揺れは、限りの言葉と出典と一緒に出す", "checks": [
+    { "file": "test/render/next.mjs", "name": "の地盤と揺れは、⚠ 0% と書かず、⚠ 断りを添える" },
+    { "file": "test/render/deep-shape.mjs", "name": "とき、値の断りと出典は" } ] },
+  { "id": "22", "promise": "ハザードマップへのリンクが、いつも在る", "checks": [
+    { "file": "test/render/next.mjs", "name": "公式のハザードマップへ渡す" } ] },
+  { "id": "24", "promise": "保存は、町名を待たず、押した瞬間に残る", "checks": [
+    { "file": "test/render/next.mjs", "name": "保存は町名を待たずに、押した瞬間に端末へ書く" } ] },
+  { "id": "25", "promise": "端末に書けないとき、できなかったと言い、印を変えない", "checks": [
+    { "file": "test/render/next.mjs", "name": "端末に書けないとき、保存したと言わない" },
+    { "file": "test/render/saved-delete.mjs", "name": "端末に書けないときは、行を消さずに、外せないと言う" },
+    { "file": "test/render/next.mjs", "name": "受け取り口は、置けなかったときに一覧へ進まず" } ] },
+  { "id": "26", "promise": "控えが読めないとき「0 件」と言わず、控えを消さない", "checks": [
+    { "file": "test/render/next.mjs", "name": "控えが読めないときは、保存でも受け取りでも上書きしない" },
+    { "file": "test/render/next.mjs", "name": "壊れた控えに、どの画面も書かず、「無い」と言わない" },
+    { "file": "test/unit/saved.test.mjs", "name": "壊れた控えは、どの壊れ方でも書き換えず、読めないと返す" } ] },
+  { "id": "28", "promise": "多すぎる・合言葉を出せないときに、使えない渡し方を勧めない", "checks": [
+    { "file": "test/render/next.mjs", "name": "保存した場所が多すぎて渡せないとき、使えない渡し方を勧めず" },
+    { "file": "test/render/next.mjs", "name": "合言葉を出せず、リンクも長すぎるとき、使えないリンクを勧めない" } ] },
+  { "id": "30", "promise": "保存した場所を送るのは「合言葉で共有」を押したときだけ。端末に置くのは、約束した物だけ", "checks": [
+    { "file": "test/render/privacy.mjs", "name": "「合言葉で共有」を押したときだけ、保存した場所を全部" },
+    { "file": "test/render/privacy.mjs", "name": "端末に残す物は、文に並べた物で全部" },
+    { "file": "test/render/next.mjs", "name": "選ぶまで何も送らない" },
+    { "file": "test/render/next.mjs", "name": "タブの中に置くのは、⚠ 選んだ場所と調べた結果だけ" } ] },
+  { "id": "31", "promise": "問い合わせのメールに、場所と URL を入れない", "checks": [
+    { "file": "test/render/next.mjs", "name": "窓口のメールは、件名と見出しだけが入り、場所も URL も入らない" },
+    { "file": "test/check/next.mjs", "name": "利用者からの窓口はメールの 1 つ" } ] },
+  { "id": "サーバー", "promise": "古い計測の記録を消す", "checks": [
+    { "file": "test/unit/events-expiry.test.mjs", "name": "13 か月前より前の日だけが消え、ちょうど 13 か月前の日は残る" },
+    { "file": "test/unit/events-expiry.test.mjs", "name": "が、共有データと計測の両方を消す" } ] },
+  { "id": "静的: 出典", "promise": "地理院タイルを使う画面に、出典の字が在る", "checks": [
+    { "file": "test/check/credit.mjs", "name": "地理院タイルを読んでいるのに、⚠ 出典表記が無い" } ] },
+  { "id": "静的: ライセンス", "promise": "配るデータは、全部 LICENSES.md に条件つきで載せる", "checks": [
+    { "file": "test/check/credit.mjs", "name": "件は、全部 LICENSES.md に条件つきで載っている" } ] },
+  { "id": "静的: タグ", "promise": "外から来た字が、タグにならない", "checks": [
+    { "file": "test/check/safety.mjs", "name": "箇所で、外部の受け皿" },
+    { "file": "test/render/esc-missing.mjs", "name": "タグにならずに読める" } ] },
+  { "id": "静的: 本番", "promise": "配る物が、本番と同じ", "checks": [
+    { "file": "test/check/deliver.mjs", "name": "出したあと、配った実体を取り直して手元と突き合わせている" },
+    { "file": "test/check/deliver.mjs", "name": "照合は、全部そろった回が続けて 2 回で通り" } ] }
+]
