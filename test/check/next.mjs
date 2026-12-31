@@ -1042,7 +1042,7 @@ else {
     };
 
     for (const h of 画面) {
-      const 順 = [...素(h).matchAll(/<script[^>]+src="\.\/([\w.-]+\.js)"/g)].map((m) => m[1]);
+      const 順 = [...素(h).matchAll(/<script[^>]+src="\.\/((?:domain\/)?[\w.-]+\.js)"/g)].map((m) => m[1]);
       if (!順.length) continue;
       // ⚠ **画面ごとに、⚠ まっさらな入れ物から始める**（⚠ 前の画面の名前を引き継がない）。
       const win = 入れ物();
