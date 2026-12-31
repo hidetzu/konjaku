@@ -3777,7 +3777,7 @@ for (const [name, inspect, opts] of [
     await waitFor(A, () => document.getElementById("did").textContent === "この端末に保存できませんでした", "保存できなかったと言う");
     must(!await mark(A), "書けていないのに「保存ずみ」と出ている");
     await B.locator("#recvIn").fill(code); await B.locator("#recvGo").click();
-    await waitFor(B, () => document.getElementById("gotTitle").textContent === "この端末に保存できませんでした" && document.getElementById("gotTitle").checkVisibility(), "受け取りも、保存できなかったと言う");
+    await waitFor(B, () => document.querySelector("#recvGot .card__title").textContent === "この端末に保存できませんでした" && document.querySelector("#recvGot .card__title").checkVisibility(), "受け取りも、保存できなかったと言う");
     await holder.evaluate(() => window.releaseTurn());
     // 順番が空いたあと、同じ列に並んで自分の番が来るまで待つ。前の分が残っていれば、先に書かれている
     await holder.evaluate((k) => navigator.locks.request(k, () => {}), SAVED_KEY);
@@ -3818,7 +3818,7 @@ for (const [name, inspect, opts] of [
     const B = await open("/take#" + "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url"));
     await Promise.race([B.waitForURL(/\/saved/), B.locator("#recvGot").waitFor({ state: "visible" })]);
     must(await raw(B) === original, `読めない控えを、受け取りが上書きした: ${(await raw(B)).slice(0, 80)}`);
-    must(/保存できませんでした/.test(await B.locator("#gotTitle").textContent()), "残せなかったことを言っていない");
+    must(/保存できませんでした/.test(await B.locator("#recvGot .card__title").textContent()), "残せなかったことを言っていない");
     return "どちらも元の字のまま";
   }, { cached: "読めない控え" }],
 ]) CASES.push({
@@ -4285,8 +4285,8 @@ CASES.push({
     const payload = "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url");
     const T = await open("/take#" + payload);
     await T.locator("#recvGot").waitFor({ state: "visible" });
-    must(await T.locator("#gotTitle").textContent() === "この端末に保存できませんでした"
-      && await T.locator("#gotBody").textContent() === text, `受け取り口の理由が違う: ${await T.locator("#gotBody").textContent()}`);
+    must(await T.locator("#recvGot .card__title").textContent() === "この端末に保存できませんでした"
+      && await T.locator("#recvGot .card__text").textContent() === text, `受け取り口の理由が違う: ${await T.locator("#recvGot .card__text").textContent()}`);
     await asIs(T, "受け取り口");
     const D = await open(`/deep?${TOYOSU}`); await waitAnswer(D); await asIs(D, "読み物");
     return "地図・一覧・受け取り口・読み物の 4 つとも、元の字のまま";
@@ -5009,7 +5009,7 @@ CASES.push({
     const r = await page.evaluate(() => ({
       reason: document.getElementById("recvWhy").textContent.trim(),
       sandbox: !document.getElementById("recvGot").hidden,
-      heading: document.getElementById("gotTitle").textContent.trim(),
+      heading: document.querySelector("#recvGot .card__title").textContent.trim(),
       cached: JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]").length,
     }));
     must(!r.sandbox, "読めなかったのに、受け取った中身の器を出している");
@@ -5786,8 +5786,8 @@ for (const [name, reason, setUp] of [
     await waitFor(page, () => !document.getElementById("recvGot").hidden, "置けなかったときの断り");
     const r = await page.evaluate(() => ({
       path: location.pathname,
-      heading: document.getElementById("gotTitle")?.textContent.trim() ?? "",
-      body: document.getElementById("gotBody").textContent.trim(),
+      heading: document.querySelector("#recvGot .card__title")?.textContent.trim() ?? "",
+      body: document.querySelector("#recvGot .card__text").textContent.trim(),
       // 見えていて、字の無い段落（読み上げにも残る）
       emptyParagraphs: [...document.querySelectorAll("#recv p, #recv h2")].filter((e) => e.checkVisibility() && !e.textContent.trim()).length,
       inputField: document.getElementById("recvIn")?.checkVisibility() ?? false,

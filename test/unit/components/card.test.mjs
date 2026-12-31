@@ -1,7 +1,7 @@
 // カードの段に字を入れる所。要素は作り物を使う。
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createCard } from "../../../public/components/card/card.js";
 
 const ALL = ["label", "title", "text", "detail", "note"];
@@ -78,4 +78,24 @@ test("部品が付ける class は、部品の CSS に在る", () => {
   const names = [...read("js").matchAll(/className = "([^"]+)"/g)].map(([, name]) => name);
   assert.ok(names.length, "class を読めていない（この検査は何も見ていない）");
   for (const name of names) assert.ok(read("css").includes(`.${name}{`), name);
+});
+
+// 箱の見た目は、部品の CSS の 1 か所。画面の CSS が、部品の名を選んで上書きし始めていないこと
+const PUBLIC = new URL("../../../public/", import.meta.url), CARD_CSS = "components/card/card.css";
+const readPublic = (f) => readFileSync(new URL(f, PUBLIC), "utf8").replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, "");
+const listPublic = (end) => readdirSync(PUBLIC, { recursive: true }).filter((f) => f.endsWith(end) && !f.startsWith("vendor/"));
+
+test("画面の CSS は、部品の名（.card）を選ばない", () => {
+  assert.match(readPublic(CARD_CSS), /\.card\{/, "部品の CSS を読めていない（この検査は何も見ていない）");
+  assert.deepEqual(listPublic(".css").filter((f) => f !== CARD_CSS && /\.card(?![\w-])|\.card(--|__)/.test(readPublic(f))), []);
+});
+
+test("カードを使う画面は、card.css を 1 回だけ、画面の CSS より先に読む", () => {
+  const pages = listPublic(".html").filter((f) => [...readPublic(f).matchAll(/\bclass="([^"]*)"/g)].some(([, names]) => names.split(/\s+/).includes("card")));
+  assert.ok(pages.length >= 2, "カードを使う画面を見つけられていない（この検査は何も見ていない）");
+  for (const f of pages) {
+    const links = [...readPublic(f).matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(links.filter((x) => x === CARD_CSS).length, 1, f);
+    assert.ok(links.indexOf(CARD_CSS) < links.findIndex((x) => x.startsWith("pages/") && x !== "pages/theme.css"), `${f}: ${links}`);
+  }
 });
