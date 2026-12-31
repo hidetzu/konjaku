@@ -265,7 +265,7 @@
   //   nearestWater は、「ここ」に色が無いときの、いちばん近い昔の水面 { 方角, m }。言えないときは渡さない。
   const oldWaterLine = ({ 方角, m }) => 近すぎる(m)
     ? "すぐそばに、明治期の水面があります"
-    : `${方角の名[方角]}へ ${距離の数(m)}に、明治期の水面があります`;
+    : `${toward(方角)}${距離の数(m)}に、明治期の水面があります`;
   const meijiLines = (m, nearestWater = null) => m?.kind === "area" && m.value
     ? { label: SOURCE.meiji, head: `ここは ${m.value} ${結び}`, 結び, 切ってよい: true, sub: "", 断り: "" }
     : m?.kind === "structure" ? { label: "", head: meijiDrawn(m.value, SOURCE.meiji), sub: "", 断り: "" }
@@ -474,7 +474,7 @@
     //   ⚠ 「変わる」ではなく「境目がある」と言う。散歩中の画面（/）と同じ形にそろえた。
     // ⚠ **「確かめられる」までにする。** 何が見えるかは言えない（現地を見ていない）。
     文: (from, to) => `${from}と${to}の境目です`,
-    的: ({ 方角, m }) => 近すぎる(m) ? すぐそば : `${方角の名[方角]}へ ${距離の数(m)}`,
+    的: ({ 方角, m }) => 近すぎる(m) ? すぐそば : `${toward(方角)}${距離の数(m)}`,
     // 読み物の「近くにあるもの」で、番号のとなりに出す短い名。
     名: (to) => `${to}との境目`,
     読めない: "土地の境目を、うまく読み込めませんでした",
@@ -488,7 +488,7 @@
     //   ⚠ **「変わる」ではなく「境目がある」と言う。**⚠ **主語を土地にしない。**
     一行: ({ 方角, m, 区分 }) => 近すぎる(m)
       ? `すぐそばに、${区分}との境目があります`
-      : `${方角の名[方角]}へ ${距離の数(m)}に、${区分}との境目があります`,
+      : `${toward(方角)}${距離の数(m)}に、${区分}との境目があります`,
     // ⚠ **地図の上の区分の境目**であって、現地の見た目の境目ではない。
     //   ⚠ ここを落とすと「行けば何か見える」と読まれる。
     断り: "地図の上で区分が変わる場所です。現地の見た目が変わるとは限りません。",
@@ -508,6 +508,8 @@
   const 距離の字 = (m) => 近すぎる(m) ? すぐそば : 距離の数(m);
   // キーは、domain/displacement.js の directionBetween が返す物
   const 方角の名 = { N: "北", NE: "北東", E: "東", SE: "南東", S: "南", SW: "南西", W: "西", NW: "北西" };
+  // 「東へ 」。距離の前に置く。知らないキーなら空にして、距離だけを言う（版を戻した直後は、開いたままの画面に前の部品が届き、番号が来る）
+  const toward = (direction) => Object.hasOwn(方角の名, direction) ? `${方角の名[direction]}へ ` : "";
 
   // 災害の碑を出すとき、必ず添える断り。地図の「近く」と読み物が、同じ字を使う。
   const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限りません。";
@@ -528,6 +530,6 @@
   //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-  g.KonjakuAnswer = { landformUnread, terrainGap, linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+  g.KonjakuAnswer = { landformUnread, terrainGap, linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

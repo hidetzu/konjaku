@@ -34,3 +34,15 @@ test("距離の字: 「○以内」の範囲は、ちょうどの km なら小�
   assert.deepEqual([500, 1000, 1500, 5000].map((m) => MONUMENT.無い(m).split("以内")[0]), ["500m", "1km", "1.5km", "5km"]);
   assert.equal(MONUMENT.ここから(5000), "ここから 5.0km");
 });
+
+// 版を戻した直後は、開いたままの画面に前の部品が届き、方角が番号で来る
+test("方角の字: 知らない方角（番号・無し・知らない字）なら、どの文も方角を言わず、距離だけを言う", () => {
+  const { KonjakuAnswer } = loadScript("answer.js"), { 近くの字: W, 散歩道の字 } = loadScript("nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords;
+  const lines = [(at) => KonjakuAnswer.BORDER.一行({ ...at, 区分: "水部" }), KonjakuAnswer.BORDER.的, KonjakuAnswer.oldWaterLine,
+    W.いちばん.border, W.読めた中で.border, (at) => 散歩道の字.遠い目印({ ...at, 名: "木場公園" })];
+  for (const line of lines) {
+    const known = line({ 方角: "E", m: 110 });
+    assert.match(known, /東へ 110m/);
+    for (const direction of [2, null, undefined, "東", "toString"]) assert.equal(line({ 方角: direction, m: 110 }), known.replace("東へ ", ""), `${direction}`);
+  }
+});
