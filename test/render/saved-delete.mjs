@@ -45,7 +45,7 @@ const add = (name, places, check, viewport = PHONE) => CASES.push({
   name: `保存した場所の削除: ${name}`, path: "/saved", origin: NEXT_BASE, viewport,
   async setup(page) {
     await page.clock.install(); await 外を返す(page); await 置く(page, places);
-    page.sent = []; await page.route("**/api/**", (r) => { page.sent.push(r.request().url()); return r.fulfill({ status: 204, body: "" }); });
+    page.sent = []; await page.route((u) => u.origin === new URL(NEXT_BASE).origin && u.pathname.startsWith("/api/"), (r) => { page.sent.push(r.request().url()); return r.fulfill({ status: 204, body: "" }); });
     page.asked = 0; page.on("dialog", (d) => { page.asked++; return d.accept(); });
   },
   async check(page, reqs) {
@@ -125,9 +125,11 @@ for (const [label, width, height, scale] of [["390px", 390, 664, 1], ["390px・�
     await page.keyboard.down("Enter"); await written(); await page.clock.runFor(600);
     await page.keyboard.down("Enter"); await written(); await page.keyboard.up("Enter");
     await expect(page, { rows: removed }, "Enter を押したまま");
-    // 別の行へ移ってから押すのは、続けて押したのではない
+    // 消した直後に、別の行へ移って押す。時計を進めなくても、続けて押したのとは見ない
+    await page.locator(".list__remove").nth(0).focus(); await page.keyboard.press("Enter"); await written();
+    await expect(page, { rows: ["外した", 丙.name], focus: "元に戻す" }, "1 件目を消した");
     await page.keyboard.press("Tab"); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await written();
-    await expect(page, { rows: [甲.name, "外した"] }, "すぐ次の行へ移って消した");
+    await expect(page, { rows: ["外した"] }, "すぐ次の行へ移って消した");
     return "0〜450 ミリ秒は 1 回と同じ。600 ミリ秒あとは効く";
   }, { width, height });
 
