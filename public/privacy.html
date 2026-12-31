@@ -1,17 +1,8 @@
 <!doctype html>
-<!-- ⚠ **日本語だと名乗る**（2026-10-10。⚠ 理由は `test/check/claim.mjs` の「名乗る言語」）。
-     ⚠ **閉じ札は要らない。**⚠ **検査が 7 画面すべてで見ている。** -->
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<!-- URL に地名と座標が載る。押した先へ Referer で渡さない。
-     _headers と二重にしてある。片方が効かない配信経路があっても漏らさないため。
-
-     no-referrer ではなく same-origin。外へは一切送らないのは同じだが、
-     こちらは同じサイトの中では残る。/deep が「どこから来たか」を読み、
-     「← ひとつ前へ」を出すのに要る（back.js）。
-     no-referrer にしたら、同じサイトから来ても直前へ返せなくなった。 -->
 <meta name="referrer" content="same-origin">
 <title>プライバシーポリシー — 今昔</title>
 <meta name="description" content="調べた場所と保存した場所を、どう扱っているかを書いています。ここに書いていないことは、していません。">
@@ -20,7 +11,6 @@
 <meta property="og:title" content="プライバシーポリシー — 今昔">
 <meta property="og:description" content="調べた場所と保存した場所を、どう扱っているかを書いています。ここに書いていないことは、していません。">
 <meta property="og:url" content="https://konjaku.hidetzu.work/privacy">
-<!-- 索引に載せるときの正本（index.html に理由を書いた）。 -->
 <link rel="canonical" href="https://konjaku.hidetzu.work/privacy">
 <meta property="og:image" content="https://konjaku.hidetzu.work/ogp.png">
 <meta property="og:image:alt" content="この土地は、昔なんだったのか？ — 土地の成り立ちを、根拠とともに見る">

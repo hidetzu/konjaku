@@ -1,17 +1,8 @@
 <!doctype html>
-<!-- ⚠ **日本語だと名乗る**（2026-10-10。⚠ 理由は `test/check/claim.mjs` の「名乗る言語」）。
-     ⚠ **閉じ札は要らない。**⚠ **検査が 7 画面すべてで見ている。** -->
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<!-- URL に地名と座標が載る。押した先へ Referer で渡さない。
-     _headers と二重にしてある。片方が効かない配信経路があっても漏らさないため。
-
-     no-referrer ではなく same-origin。外へは一切送らないのは同じだが、
-     こちらは同じサイトの中では残る。/deep が「どこから来たか」を読み、
-     「← ひとつ前へ」を出すのに要る（back.js）。
-     no-referrer にしたら、同じサイトから来ても直前へ返せなくなった。 -->
 <meta name="referrer" content="same-origin">
 <title>保存した場所 — 今昔</title>
 <meta name="description" content="気になった場所を保存して、あとでゆっくり読めます。保存した場所は、使っているスマホやパソコンに残ります。">
@@ -30,8 +21,6 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <script src="./pages/theme.js"></script>
-<!-- 始まりのファイル（pages/*-entry.js）が最後まで動かなかったら、そう言う。ほかのファイルが何も届かなくても出るように、HTML に直に書く。4 つの画面で同じ字にする。
-     CSP を足すときは、この script を許す（hash か nonce）。止めると、読み込めなかったことを誰も言わなくなる -->
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   if ("started" in document.documentElement.dataset) return;
