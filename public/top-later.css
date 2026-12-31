@@ -462,8 +462,9 @@
   #app:has(.did:not(:empty)) #bar:not(:focus-within){visibility:hidden}
 }
 
-/* 字がとても大きい小さな画面では、印の説明を出さない。答えと、点線の断りを押し出す。印の名は、下の一覧で読める。 */
-@media (max-width:699.98px) and (max-height:21.99rem){ [data-mode="near"] #legend{display:none} }
+/* 字に比べて背の低い画面では、印の説明を出さない。「ここ」の点や、選んだ番号に掛かる。印の名は、下の一覧で読める。
+   境は、幅 320〜430px・字 100〜200% で測った。30rem あれば、3 行に折れても掛からない。 */
+@media (max-width:699.98px) and (max-height:29.99rem){ [data-mode="near"] #legend{display:none} }
 
 /* 「動きを減らす」設定では、押した所へすべらせない（top.js が読む） */
 @media (prefers-reduced-motion: reduce){ #map{--slide:0} }

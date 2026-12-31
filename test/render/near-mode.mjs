@@ -797,6 +797,8 @@ for (const color of ["light", "dark"]) addCase(`土地の高さの上でも、�
   return "番号・境目・ここ";
 }, { setup: (page) => replyElevation(page) });
 
+// どこでも同じ地形を返す
+const serveSameLandform = (page) => page.route("**/*.geojson", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: allow, body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { code: "10701" }, geometry: { type: "Polygon", coordinates: [[[120, 20], [150, 20], [150, 50], [120, 50], [120, 20]]] } }] }) }));
 // 端末の字の大きさを替えて見る（rem の境も一緒に動く。html の fontSize では動かない）
 for (const [width, height, fontScale, emerges] of [[390, 844, 1, true], [320, 568, 1, true], [667, 375, 1, true], [390, 664, 2, true], [390, 844, 2, true], [320, 568, 2, false], [360, 640, 2, false]])
   CASES.push({ name: `「近く」の画面: 土地の高さの説明は、画面の中で、出典にも印にも答えの段にも重ならない（${width}×${height}・字 ${fontScale * 100}%）`, path: "/about", origin: NEXT_BASE, viewport: { width: 390, height: 664 }, check: async () => {
@@ -806,7 +808,7 @@ for (const [width, height, fontScale, emerges] of [[390, 844, 1, true], [320, 56
       const page = await b.newPage({ viewport: { width: width, height: height }, serviceWorkers: "block" });
       // 外は、標高と、どこでも同じ地形だけを返す
       await page.route((u) => u.origin !== NEXT_BASE, (r) => r.abort());
-      await page.route("**/*.geojson", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: allow, body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { code: "10701" }, geometry: { type: "Polygon", coordinates: [[[120, 20], [150, 20], [150, 50], [120, 50], [120, 20]]] } }] }) }));
+      await serveSameLandform(page);
       await page.route("**/api/**", (r) => r.fulfill({ status: 204, body: "" }));
       await replyElevation(page);
       await page.goto(`${NEXT_BASE}/?ll=${spot["金沢"]}`, { waitUntil: "domcontentloaded" });
@@ -828,6 +830,59 @@ for (const [width, height, fontScale, emerges] of [[390, 844, 1, true], [320, 56
       return emerges ? "色と説明が出る" : "置けないので、色も出さない";
     } finally { await b.close(); }
   } });
+
+// 印の説明は、「ここ」の点と選んだ番号を隠さない。隠す大きさでは出さない（端末の字の大きさを替えて見る）
+for (const [width, height, scale, isShown] of [[320, 480, 1, true], [320, 480, 1.3, false], [390, 750, 2, false]])
+  CASES.push({ name: `「近く」の画面: 印の説明は、「ここ」の点にも選んだ番号にも重ならない（${width}×${height}・字 ${scale * 100}%）`, path: "/about", origin: NEXT_BASE, viewport: { width: 390, height: 664 }, check: async () => {
+    const { chromium } = await import("playwright");
+    const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * scale}`] });
+    try {
+      const page = await b.newPage({ viewport: { width, height }, serviceWorkers: "block" });
+      await watchTime(page);
+      await page.route((u) => u.origin !== NEXT_BASE, (r) => r.abort());
+      await serveSameLandform(page);
+      await page.route("**/api/**", (r) => r.fulfill({ status: 204, body: "" }));
+      await replyElevation(page);
+      await page.goto(`${NEXT_BASE}/?ll=${spot["富岡"]}`, { waitUntil: "domcontentloaded" });
+      await waitAnswerShown(page); await provideBorder(page, [-60, -20]); await move(page, "帯広");
+      const seen = [];
+      for (const [placeName, selected, minKinds] of [["富岡", ".near-mark[aria-current] .near-mark__n", 3], ["金沢", null, 1]]) {
+        await move(page, placeName); await toNearby(page);
+        await waitFor(page, (n) => document.querySelectorAll("#legend li").length >= n, `${placeName}: 印の説明に、${minKinds} 種以上が並ぶ`, minKinds);
+        await passTime(page, 600);
+        const r = await page.evaluate((selected) => {
+          const legend = document.getElementById("legend"), L = legend.getBoundingClientRect();
+          const covers = (s) => { const e = document.querySelector(s), q = e?.getBoundingClientRect(); return !e?.checkVisibility() ? "無い" : q.left < L.right && L.left < q.right && q.top < L.bottom && L.top < q.bottom; };
+          return { shown: legend.checkVisibility(), kinds: legend.children.length, dot: covers(".me"), label: covers(".me-label"), stop: selected && covers(selected) };
+        }, selected);
+        must(r.dot !== "無い" && r.stop !== "無い", `${placeName}: 点か番号が見えない（この検査が何も見ていない）: ${JSON.stringify(r)}`);
+        must(r.shown === isShown, `${placeName}: 印の説明を出す・出さないが違う: ${JSON.stringify(r)}`);
+        must(!isShown || !(r.dot || r.label || r.stop), `${placeName}: 印の説明が、選んだ所を隠す: ${JSON.stringify(r)}`);
+        seen.push(`${placeName} ${r.kinds} 種`);
+      }
+      return `${isShown ? "重ならない" : "出さない"}（${seen.join("、")}）`;
+    } finally { await b.close(); }
+  } });
+
+addCase("印の説明は、「近く」をもう 1 度押しても残り、見える印が 1 つも無くなると消える。「成り立ち」へ移ると、読み上げの名も色の説明のものに戻る", "富岡", async (page) => {
+  await waitAnswerShown(page);
+  const readName = () => page.locator("#legend").getAttribute("aria-label"), colorName = await readName();
+  await toNearby(page);
+  await waitFor(page, () => document.querySelectorAll("#legend li").length === 3, "印の説明が 3 つ出る");
+  must(await readName() === "近くにあるもの", `「近く」の説明の、読み上げの名が違う: ${await readName()}`);
+  await page.locator('#modes [data-mode="near"]').click();
+  must(await page.locator("#legend li").count() === 3, "「近く」をもう 1 度押すと、印の説明が消える");
+  // 印の無い所が真ん中に来るまで引く。離さないので、選んだ場所は替わらない
+  const x = 195, y = 300;
+  await page.mouse.move(x, y); await page.mouse.down();
+  for (let i = 1; i <= 40 && await page.locator("#legend li").count(); i++) await page.mouse.move(x, y + i * 100);
+  must(!await page.locator("#legend li").count(), "見える印が 1 つも無いのに、印の説明が残っている");
+  await page.mouse.move(x, y, { steps: 4 }); await page.mouse.up();
+  await waitFor(page, () => document.querySelectorAll("#legend li").length === 3, "戻すと、印の説明がまた出る");
+  await page.locator('#modes [data-mode="land"]').click();
+  must(await readName() === colorName, `「成り立ち」の色の説明が、「${await readName()}」と読まれる`);
+  return "消えて、また出る。名も戻る";
+});
 
 // ---- 部品は、最初の答えのあとに読む（near-late.js） ----
 {

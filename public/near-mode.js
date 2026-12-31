@@ -115,7 +115,8 @@
       if (!isShown) { if (shownKey !== null) markLegend.setAttribute("aria-label", defaultLabel); shownKey = null; return; }
       const { top, bottom } = isVisible(), visibleKinds = new Set(mark.marks().filter((s) => s.y >= top && s.y <= bottom).map((s) => s.kind));
       const shown = kindLabels.filter(([kind]) => visibleKinds.has(kind)), key = shown.join();
-      if (key === shownKey) return;   // 地図を引くたびに呼ばれる
+      // 地図を引くたびに呼ばれる。「近く」をもう 1 度押すと、器だけ空になるので、中身の数も見る
+      if (key === shownKey && markLegend.childElementCount === shown.length) return;
       shownKey = key;
       markLegend.setAttribute("aria-label", text.nearbyText.heading);
       markLegend.replaceChildren(...shown.map(([kind, label]) => {
