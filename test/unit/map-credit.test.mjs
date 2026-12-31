@@ -7,23 +7,23 @@ const PLAIN = "出典 国土地理院", PROCESSED = "出典 国土地理院（�
 const VECTOR = "国土地理院最適化ベクトルタイルを加工して作成", RASTER = "国土地理院の淡色地図", PHOTO = "国土地理院の空中写真";
 const HEIGHT = "国土地理院の標高タイルを加工して作成";
 
-// 下地、写真、重ねた名 → 札、1 行目、土地の高さの色が見えているときの札
+// 下地、写真、重ねた名 → 札、資料、土地の高さの色が見えているときの札
 const ROWS = [
-  ["vector", false, false, PROCESSED, VECTOR, PROCESSED],
-  ["vector", true, false, PROCESSED, `${VECTOR}。${PHOTO}`, PROCESSED],
-  ["vector", true, true, NOTE + PROCESSED, `${VECTOR}。${PHOTO}`, NOTE + PROCESSED],
-  ["raster", false, false, PLAIN, RASTER, PROCESSED],
-  ["raster", true, false, PLAIN, `${RASTER}。${PHOTO}`, PROCESSED],
-  [null, true, false, PLAIN, PHOTO, PROCESSED],
+  ["vector", false, false, PROCESSED, [VECTOR], PROCESSED],
+  ["vector", true, false, PROCESSED, [VECTOR, PHOTO], PROCESSED],
+  ["vector", true, true, NOTE + PROCESSED, [VECTOR, PHOTO], NOTE + PROCESSED],
+  ["raster", false, false, PLAIN, [RASTER], PROCESSED],
+  ["raster", true, false, PLAIN, [RASTER, PHOTO], PROCESSED],
+  [null, true, false, PLAIN, [PHOTO], PROCESSED],
 ];
 for (const [basemap, showsPhoto, showsPhotoLabels, label, materials, withHeight] of ROWS) {
   const name = `下地 ${basemap ?? "無し"}・写真 ${showsPhoto ? "在り" : "無し"}・重ねた名 ${showsPhotoLabels ? "在り" : "無し"}`;
   test(`${name}: 見えている物の出典を、全部言う`, () => {
-    assert.deepEqual(describeMapCredit({ basemap, showsPhoto, showsPhotoLabels, showsHeight: false }), { label, details: [materials] });
+    assert.deepEqual(describeMapCredit({ basemap, showsPhoto, showsPhotoLabels, showsHeight: false }), { label, details: materials });
   });
   test(`${name}: 土地の高さの色が見えているあいだは、加工したことと、標高の行を足す`, () => {
     assert.deepEqual(describeMapCredit({ basemap, showsPhoto, showsPhotoLabels, showsHeight: true }),
-      { label: withHeight, details: [materials, HEIGHT] });
+      { label: withHeight, details: [...materials, HEIGHT] });
   });
 }
 

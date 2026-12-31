@@ -82,15 +82,14 @@ const photoLabelNote = "名前は、いまのもの";
  * @param {boolean} shown.showsPhoto  空中写真を敷いている。まだ届いていないあいだも
  * @param {boolean} shown.showsPhotoLabels  写真の上に、いまの名を重ねている
  * @param {boolean} shown.showsHeight  土地の高さの色が見えている
- * @returns {{ label: string, details: string[] }}  details は、1 つが 1 行
+ * @returns {{ label: string, details: string[] }}  details は、1 つの資料が 1 つ。下地、写真、標高の順
  */
 const describeMapCredit = ({ basemap, showsPhoto, showsPhotoLabels, showsHeight }) => {
   if (basemap !== null && !Object.hasOwn(basemapCredits, basemap)) throw new RangeError(`知らない下地: ${basemap}`);
   const isProcessed = basemap === "vector" || showsHeight;
-  const materials = [...(basemap ? [basemapCredits[basemap]] : []), ...(showsPhoto ? ["国土地理院の空中写真"] : [])].join("。");
   return {
     label: `${showsPhotoLabels ? `${photoLabelNote}　` : ""}出典 国土地理院${isProcessed ? "（加工）" : ""}`,
-    details: [materials, showsHeight ? "国土地理院の標高タイルを加工して作成" : ""].filter(Boolean),
+    details: [basemap ? basemapCredits[basemap] : "", showsPhoto ? "国土地理院の空中写真" : "", showsHeight ? "国土地理院の標高タイルを加工して作成" : ""].filter(Boolean),
   };
 };
 
