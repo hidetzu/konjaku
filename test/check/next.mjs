@@ -328,8 +328,7 @@ else {
   // どの画面からも、地図・保存した場所・サイトの案内へ行ける。ページの下には案内を置かない。
   {
     const failures = align({ dir: NEXT }).map((f) => `${f}: <head> か帯か先読みの行が、1 か所の形とずれている（node scripts/build-band.mjs で書き直す）`);
-    // 場所のページ（place/）だけは、帯を持たない（作るのは scripts/build-place.mjs）
-    const present = htmlFiles.filter((f) => !f.startsWith("place/")).sort().join(" ");
+    const present = [...htmlFiles].sort().join(" ");
     const write = bandPages.map((p) => p.file).sort().join(" ");
     if (present !== write) failures.push(`帯を書き込む画面（${write}）と、在る画面（${present}）が違う`);
     for (const { file: f, here = "", back, root } of bandPages) {
@@ -727,8 +726,7 @@ else {
     for (const f of screen) {
       const H = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
       const button = [...H.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter((m) => /ご意見|不具合/.test(m[2]));
-      const requiredCount = f.startsWith("place/") ? 0 : 1;   // 場所のページは、帯を持たない
-      if (button.length !== requiredCount) failures.push(`${f}: 窓口のリンクが ${button.length} 本（${requiredCount} 本のはず）`);
+      if (button.length !== 1) failures.push(`${f}: 窓口のリンクが ${button.length} 本（1 本のはず）`);
       for (const [, label, text] of button) {
         count++;
         if (text !== "ご意見・不具合報告") failures.push(`${f}: 字が違う: ${text}`);
@@ -1893,82 +1891,5 @@ else {
       : ok("地形分類のベクトルタイルを取る口は source/land/gsi-landform.js の 1 か所"
           + `（⚠ 縮尺とレイヤ名も、⚠ そこが持つ。ほかの JS をレイヤ名で ${layerFiles.length} 本、配信元で ${hostFiles.length} 本見た）`);
   }
-
-
-// ---------- 場所ごとのページ（⚠ 事前に作る 1 枚） ----------
-head("場所ごとのページ");
-// ⚠ **2026-10-10 に足した**（hidetzu/konjaku#535。`docs/adr/0115`）。
-//
-// ⚠ **検索での表示回数が 0 だった**（⚠ Search Console・2026-10-10・Owner 確認）。
-//   ⚠ **索引の下地は生きている**（robots.txt 200 ／ sitemap.xml 200 ／ X-Robots-Tag 無し）。
-//   ⚠ **足りないのは「検索される語」**。⚠ **索引にある 4 ページに地名が 1 つも無かった。**
-//
-// ⚠ **ここが見るのは「配っているものの形」だけ。**
-//   ⚠ **答えが合っているかは、⚠ 実描画が見る**（⚠ 本番の判定を走らせないと出ない）。
-//   ⚠ **`npm run build-place -- --check` は CI から呼ばない**
-//     （⚠ 地理院を叩く。⚠ **検査が相手先の答えに依存してはいけない**。`CLAUDE.md` §9）。
-{
-  const failures = [];
-  const creator = join(ROOT, "scripts", "build-place.mjs");
-  if (!existsSync(creator)) failures.push("scripts/build-place.mjs が無い");
-  else {
-    // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ **落とさないと、⚠ 説明の字を拾う**）。
-    const codeText = [creator, join(ROOT, "scripts", "place-page.mjs")].map((f) => readFileSync(f, "utf8")).join("\n").replace(BLOCK_COMMENT, " ")
-      .split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
-    // ⚠ **取れなかったら作らない**（⚠ 古い答えを配らない。`CLAUDE.md` §1）。
-    //   ⚠ **「字があるか」では足りない**（2026-10-10。⚠ **実際に素通りさせた**）。
-    //   ⚠ **`if (false)` に変えても、⚠ 関数の定義が残っていれば字は見つかる。**
-    //   ⚠ **見るのは、⚠ 出すところで呼んでいるかどうか**（⚠ hidetzu/konjaku#505 と同じ型）。
-    const used = (codeText.match(/isAnswerComplete\s*\(/g) ?? []).length;
-    if (used < 1)
-      failures.push("「答えが揃っているか」を、⚠ 定義しただけで使っていない（⚠ 取れなかったときに作ってしまう）");
-    // ⚠ **判定を書いていないこと**（⚠ 本番の画面から写すだけ。`CLAUDE.md` §3）
-    for (const word of ["classify", "SWALE", "GROUND_GLOSS", "inRing"])
-      if (new RegExp(`\\b${word}\\b`).test(codeText))
-        failures.push(`作る口が判定を持っている（${word}）。⚠ 本番の画面から写すだけにする`);
-    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-    if (pkg.scripts?.["build-place"] !== "node scripts/build-place.mjs")
-      failures.push(`package.json の build-place が違う: ${JSON.stringify(pkg.scripts?.["build-place"])}`);
-  }
-
-  // ⚠ **配っている 1 枚**（⚠ 顔ぶれと sitemap の一致は「索引の正本」の節が見ている）
-  const PLACE = join(NEXT, "place");
-  const tileCount = existsSync(PLACE) ? readdirSync(PLACE).filter((f) => f.endsWith(".html")) : [];
-  if (!tileCount.length) failures.push("public/place/ に配るものが無い");
-  for (const f of tileCount) {
-    const h = readFileSync(join(PLACE, f), "utf8");
-    if (!/これは生成物。手で直さない/.test(h))
-      failures.push(`${f} に「生成物」の印が無い（⚠ 手で直されても気づけない）`);
-    if (!/測った日: \d{4}-\d{2}-\d{2}/.test(h))
-      failures.push(`${f} に測った日が無い（⚠ いつの答えか言えない。CLAUDE.md §6）`);
-    // ⚠ **題に地名が入っていること**（⚠ これが無いと、⚠ 検索される語を持たない）
-    const title = h.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
-    if (!/は昔なんだったのか？/.test(title)) failures.push(`${f} の題が決めた形でない: ${title}`);
-    if (/^は昔/.test(title)) failures.push(`${f} の題に地名が入っていない: ${title}`);
-    // 出典の行に、国土地理院の名と、地理院タイル一覧へのリンクが在ること。別の行の字では数えない。
-    const source = [...h.matchAll(/<p class="about__note">([\s\S]*?)<\/p>/g)].map((m) => m[1]).find((t) => t.startsWith("出典")) ?? "";
-    if (!/^出典: 国土地理院「/.test(source) || !/<a href="https:\/\/maps\.gsi\.go\.jp\/development\/ichiran\.html"/.test(source))
-      failures.push(`${f} の出典の行に、国土地理院の名か、地理院タイル一覧へのリンクが無い: ${source || "行が無い"}`);
-    // 答えの 2 行は、別の資料から出ている。言っている分だけ、資料の名が要る。
-    for (const [said, name] of [[/data-ans="head"><strong>[^<]*でした</, "「明治期の低湿地」"], [/data-ans="sub">いまの地形は/, "「地形分類（自然地形）」"]])
-      if (said.test(h) && !source.includes(name)) failures.push(`${f} の出典の行に、${name} が無い: ${source || "行が無い"}`);
-  }
-
-  // ⚠ **どこかからリンクされていること**（2026-10-11。hidetzu/konjaku#535）。
-  //   ⚠ **`sitemap.xml` にしか載っていないと、⚠ 孤立ページになる**（⚠ 実際にそうなっていた）。
-  //   ⚠ **索引に入らない理由を 1 つ減らす。**⚠ **入るかどうかは相手が決める**（`CLAUDE.md` §9）。
-  for (const f of tileCount) {
-    const path = `place/${f.replace(/\.html$/, "")}`;
-    const pasteOwner = readdirSync(NEXT).filter((g) => g.endsWith(".html"))
-      .filter((g) => readFileSync(join(NEXT, g), "utf8").includes(`./${path}`));
-    if (!pasteOwner.length)
-      failures.push(`${f} が孤立している（⚠ sitemap だけ。⚠ どの画面からもリンクされていない）`);
-  }
-
-  failures.length
-    ? bad(`場所ごとのページが決めたとおりでない: ${failures.join(" ／ ")}`)
-    : ok(`場所ごとのページは ${tileCount.length} 枚（⚠ 生成物の印・測った日・題に地名。`
-        + "⚠ 答えが合っているかは実描画が見る）");
-}
 
 }

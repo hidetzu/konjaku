@@ -6378,81 +6378,6 @@ for (const [name, path, waitingOnes, needed, cache = null] of [
   });
 }
 
-// ⚠ **場所のページの答えが、⚠ 地図の答えと食い違わないこと**（2026-10-10。hidetzu/konjaku#535）。
-//
-// ⚠ **これがこの機能の条件。**⚠ **事前に作った答えと、⚠ いま出る答えが違えば、⚠ 嘘を配る。**
-//   ⚠ **判定そのものは 1 か所**（⚠ 生成も本番の画面を開いて写している）。
-//   ⚠ **それでも、⚠ 写したのは作った時点の答え。**⚠ **資料が変われば食い違う。**
-//   ⚠ **静的検査では捕まえられない**（⚠ 片方は本番の判定を走らせないと出ない）。
-CASES.push({
-  name: "場所のページの答えが、⚠ 地図で同じ座標を開いた答えと一致する",
-  path: "/place/tokyo-station", origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    const still = await page.evaluate(() => {
-      const t = (s) => document.querySelector(s)?.textContent?.replace(/\s+/g, " ").trim() ?? null;
-      return {
-        title: document.title,
-        answer: t('[data-ans="head"]'),
-        secondLine: t('[data-ans="sub"]'),
-        lang: document.documentElement.lang,
-        canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null,
-        toMap: document.querySelector('a[href^="/?ll="]')?.getAttribute("href") ?? null,
-        toDeep: document.querySelector('a[href^="/deep?ll="]')?.getAttribute("href") ?? null,
-        // ⚠ **画面に ⚠ を出していないこと**（⚠ あれは災害リスクの印。`CLAUDE.md` §4-1）
-        riskMark: (document.querySelector("main")?.textContent ?? "").includes("⚠"),
-      };
-    });
-    must(still.lang === "ja", `日本語だと名乗っていない: ${still.lang}`);
-    must(/東京駅/.test(still.title), `題に地名が入っていない: ${still.title}`);
-    must(still.answer && still.secondLine, `答えが載っていない: ${JSON.stringify(still)}`);
-    must(still.canonical === "https://konjaku.hidetzu.work/place/tokyo-station",
-      `索引の正本が違う: ${still.canonical}`);
-    must(still.toMap && still.toDeep, "地図・深掘りへの導線が無い");
-    must(!still.riskMark, "画面に ⚠ を出している（⚠ あれは災害リスクの印。CLAUDE.md §4-1）");
-
-    // ⚠ **同じ座標を、⚠ 地図で開く**（⚠ 別の道で得た答えと突き合わせる。`CLAUDE.md` §9）
-    await page.goto(`${NEXT_BASE}${still.toMap}`, { waitUntil: "domcontentloaded" });
-    await waitAnswer(page);
-    const movingState = await page.evaluate(() => {
-      const t = (s) => document.querySelector(s)?.textContent?.replace(/\s+/g, " ").trim() ?? null;
-      return { answer: t("#gloss"), secondLine: t("#sub") };
-    });
-    must(still.answer === movingState.answer,
-      `答えが食い違う（場所のページ「${still.answer}」／ 地図「${movingState.answer}」）`
-      + "⚠ 事前に作った答えが古い。⚠ npm run build-place で作り直す");
-    must(still.secondLine === movingState.secondLine,
-      `2 行目が食い違う（場所のページ「${still.secondLine}」／ 地図「${movingState.secondLine}」）`);
-    return `「${still.answer}」／ 2 行目も一致 ／ 題「${still.title.slice(0, 14)}…」`;
-  },
-});
-
-for (const [label, width] of [["狭い幅", 390], ["広い幅", 1280]]) CASES.push({
-  name: `場所のページは、左右に余白が在り、リンクはサイトの色（${label}）`,
-  path: "/place/tokyo-station", origin: NEXT_BASE, viewport: { width, height: 800 },
-  goto: { waitUntil: "load" },   // script の無いページなので、DOMContentLoaded は、見た目のファイルが届く前に来る
-  async check(page) {
-    const { pagePad, sides, links } = await page.evaluate(() => {
-      const probe = document.body.appendChild(document.createElement("i"));
-      probe.style.cssText = "display:block; width:var(--page-pad); color:var(--action)";
-      const actionColor = getComputedStyle(probe).color, pagePad = probe.getBoundingClientRect().width;
-      probe.remove();
-      return {
-        pagePad,
-        sides: [...document.querySelectorAll("main > *")].map((el) => {
-          const box = el.getBoundingClientRect();
-          return Math.min(box.left, document.documentElement.clientWidth - box.right);
-        }),
-        links: [...document.querySelectorAll("main a:not(.entry__cta)")]
-          .map((a) => ({ text: a.textContent, isActionColor: getComputedStyle(a).color === actionColor })),
-      };
-    });
-    must(pagePad > 0 && sides.length && Math.min(...sides) >= pagePad, `左右の余白が、ほかの画面の ${pagePad}px に足りない: ${Math.min(...sides)}px`);
-    const wrong = links.filter((link) => !link.isActionColor).map((link) => link.text);
-    must(links.length && !wrong.length, `サイトの色でないリンク: ${wrong.join("／") || "リンクが無い"}`);
-    return `余白 ${Math.min(...sides)}px ／ リンク ${links.length} 件`;
-  },
-});
-
 CASES.push({
   // ⚠ **案A の本体**（2026-09-06。Owner 判断）。⚠ **座標は 1 つも送らない。**
   //   ⚠ **画面は座標を持っているので、⚠ 「送っていない」は検査でしか守れない。**
@@ -7605,7 +7530,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
             && Math.abs(imageList[0].getBoundingClientRect().top - imageList[1].getBoundingClientRect().top) < 2,
           noteVisible: !!note && note.checkVisibility(),
           note: (() => { const q = note.getBoundingClientRect(), path = document.querySelector(".entry__cta").getBoundingClientRect();
-            return { linkTarget: q.top < path.top, text: parseFloat(getComputedStyle(note).fontSize), body: parseFloat(getComputedStyle(document.querySelector(".entry > .about__p")).fontSize) }; })(),
+            return { linkTarget: q.top < path.top, text: parseFloat(getComputedStyle(note).fontSize), body: parseFloat(getComputedStyle(document.querySelector(".about__sec .about__p")).fontSize) }; })(),
           screen: innerHeight,
           onPath: (() => { const a = document.querySelector(".entry__cta");
             return a ? Math.round(a.getBoundingClientRect().top + scrollY) : null; })(),
