@@ -7,9 +7,10 @@
 //
 // moved の見方: コメント・空白・import の道を除き、いちばん外側の文ごとに比べる。消えたファイルと足したファイルは、中身の近さで組にする。
 //   import の道は、行き先が「移った先」か「その名が移った先」と確かめられた物だけを除く。動いたファイルの道を書いた字も、移った先へ読み替える。
+//   除いた物は、「同じ」のファイルでも、本数と 前 → 後 を出す。
 // moved で見つけられない物:
 //   ・ファイルをまたぐ文の順、読み込む順、CSS がどちらを上書きするか。移した先で、同じ名が別の物を指すこと
-//   ・export の付け外し（知らせるだけで、違うとは言わない）、名を引く import が消えたこと。import の文は、名と行き先だけを見る
+//   ・export の付け外し（知らせるだけで、違うとは言わない）、名を引く import が消えたこと（除いた物の一覧には出る）。import の文は、名と行き先だけを見る
 //   ・文の中の改行の移し方で意味が替わること（return のすぐあとだけは見る）
 //   ・フォルダの場所から組み立てる道（import.meta.url から数える ".." など）が、移した先で別の所を指すこと
 // touches で見つけられない物:
@@ -61,7 +62,7 @@ const importOf = (file, tokens) => {
     names.push({ imported: list[i].value === "*" ? "*" : inBraces ? list[i].value : "default", local });
     if (list[i + 1]?.value === "as") i += 2;
   }
-  return { target, names, isExport: first.value === "export" };
+  return { source, target, names, isExport: first.value === "export" };
 };
 const nameOf = (tokens) => {
   const words = tokens.map((t) => t.value).filter((v, i) => i > 6 || !["export", "default", "async", "*"].includes(v));
@@ -168,6 +169,28 @@ export const compareMoved = (before, after) => {
     return out;
   };
 
+  // 比べるときに除いた物。import は名ごとに前と後の道を、ほかは読み替えた字を並べる
+  const setAside = (f, g) => {
+    const paths = (units) => new Map(units.filter((u) => u.import).flatMap((u) => (u.import.names.length ? u.import.names.map((n) => n.local) : [`（読むだけ）${movedTo(u.import.target)}`]).map((n) => [n, { line: u.line, source: u.import.source }])));
+    const old = paths(A.get(f) ?? []), now = paths(B.get(g) ?? []), rows = new Map();
+    for (const name of new Set([...old.keys(), ...now.keys()])) {
+      const from = old.get(name)?.source, to = now.get(name)?.source;
+      if (from === to) continue;
+      const key = `${from ?? "（無し）"} → ${to ?? "（無し）"}`;
+      (rows.get(key) ?? rows.set(key, { line: (now.get(name) ?? old.get(name)).line, key, names: [] }).get(key)).names.push(name);
+    }
+    const strings = [];
+    for (const u of A.get(f) ?? []) {
+      const other = usedA.get(u);
+      if (!other) continue;
+      // JS は字を 1 つずつ、ほかは文ごとに見る。CSS と HTML の空白だけの違いは言わない
+      const pick = (x) => x.tokens ? x.tokens.filter((t) => t.kind === "string" || t.kind === "template").map((t) => ({ text: t.value, line: x.line + lineAt(x.code, t.at - x.tokens[0].at) - 1 })) : [{ text: x.code.trim(), line: x.line }];
+      const [x, y] = [pick(u), pick(other)];
+      x.forEach(({ text }, i) => { if (u.tokens ? text !== y[i].text : tight(text) !== tight(y[i].text)) strings.push({ line: y[i].line, key: `${text} → ${y[i].text}` }); });
+    }
+    return { imports: [...rows.values()], strings };
+  };
+
   for (const g of new Set([...[...before.keys()].map((f) => partner(f) ?? f), ...after.keys()])) {
     const f = before.has(g) ? g : [...pairs].find(([, b]) => b === g)?.[0], unitsA = A.get(f) ?? [], unitsB = B.get(g) ?? [];
     const leftA = unitsA.filter((u) => !u.import && !usedA.has(u)), leftB = unitsB.filter((u) => !u.import && !usedB.has(u));
@@ -176,7 +199,7 @@ export const compareMoved = (before, after) => {
     if (stayed.some((u, i) => i && unitsB.indexOf(u) < unitsB.indexOf(stayed[i - 1]))) problems.push("文の順が替わった");
     const minus = linesLeft(leftA, leftB), plus = linesLeft(leftB, leftA);
     if ((leftA.length || leftB.length) && !minus.length && !plus.length) problems.push(`同じ行が残るのに、合わない: ${[...leftB, ...leftA][0].line} 行目から（行の順、切り方、動いたファイルの前の道のまま、のどれか）`);
-    files.push({ from: f, to: after.has(g) ? g : undefined, minus, plus, problems, isSame: !minus.length && !plus.length && !problems.length,
+    files.push({ from: f, to: after.has(g) ? g : undefined, ...(f && after.has(g) ? setAside(f, g) : { imports: [], strings: [] }), minus, plus, problems, isSame: !minus.length && !plus.length && !problems.length,
       out: unitsA.filter((u) => usedA.has(u) && usedA.get(u).file !== g).map((u) => ({ from: `${u.file}:${u.line}-${u.end}`, to: `${usedA.get(u).file}:${usedA.get(u).line}-${usedA.get(u).end}`, name: u.name })),
       exports: unitsA.filter((u) => usedA.has(u) && u.isExported !== usedA.get(u).isExported).map((u) => `${u.name ?? `${u.line} 行目`} ${u.isExported ? "から外れた" : "に付いた"}`) });
   }
@@ -373,6 +396,10 @@ const main = () => {
     for (const r of files) {
       console.log(`${r.isSame ? "同じ" : "違う"}  ${r.from === r.to ? r.to : `${r.from ?? "（足した）"} → ${r.to ?? "（消えた）"}`}`);
       for (const m of r.out) console.log(`    移った ${m.name ?? ""} ${m.from} → ${m.to}`);
+      if (r.imports.length) console.log(`    除いた import の道 ${r.imports.length} 本`);
+      for (const p of r.imports) console.log(`      ${p.line} 行目 ${p.key}（${p.names.join("、")}）`);
+      if (r.strings.length) console.log(`    移った先へ読み替えた字 ${r.strings.length} か所`);
+      for (const p of r.strings) console.log(`      ${p.line} 行目 ${cut(p.key)}`);
       if (r.exports.length) console.log(`    export: ${r.exports.join("、")}`);
       for (const p of r.problems) console.log(`    ${p}`);
       printLines({ minus: r.minus }, r.from);

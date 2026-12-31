@@ -21,6 +21,9 @@ const moved = {
 };
 test("移しただけの道具: ファイルを移し、コメントと空白と import の道だけを替えたら、同じ", () => {
   assert.deepEqual(judge(old, moved).map((r) => [r.from, r.to, r.isSame]), [["a.js", "x/a.js", true], ["use.js", "use.js", true]]);
+  // 「同じ」でも、除いた import の道は、前と後を言う
+  assert.deepEqual(judge(old, moved).map((r) => r.imports), [[{ line: 1, key: "./half.js → ../half.js", names: ["half"] }], [{ line: 1, key: "./a.js → ./x/a.js", names: ["sum"] }]]);
+  assert.deepEqual(judge(old, { ...old, "use.js": `// 説明\n${old["use.js"]}` }).map((r) => r.imports), [[], []]);
 });
 test("移しただけの道具: 1 字でも替われば、違う（数、字、演算子、名、足した文、消した文、文の順）", () => {
   const changes = [["n * 2", "n * 3"], ["a + b", "a - b"], ["half(a", "Half(a"], ["sum(1, 2)", "sum(1, 2, 3)"], ["export const twice = (n) => n * 2;\n", ""], ["export const twice", "run();\nexport const twice"]];
@@ -47,7 +50,9 @@ test("移しただけの道具: 2 つのファイルへ分けても文ごとに�
 });
 test("移しただけの道具: 動いたファイルの道を書いた字は、移った先なら同じ、前のままなら違う", () => {
   const page = (path) => `<p>あ</p>\n<script type="module" src="./${path}"></script>\n`, js = "export const a = 1;\nexport const b = 2;\n";
-  assert.equal(isMoved({ "public/a.js": js, "public/index.html": page("a.js") }, { "public/x/a.js": js, "public/index.html": page("x/a.js") }), true);
+  const result = judge({ "public/a.js": js, "public/index.html": page("a.js") }, { "public/x/a.js": js, "public/index.html": page("x/a.js") });
+  assert.ok(result.every((r) => r.isSame));
+  assert.deepEqual(result.find((r) => r.to === "public/index.html").strings, [{ line: 2, key: `${page("a.js").split("\n")[1]} → ${page("x/a.js").split("\n")[1]}` }]);
   assert.equal(isMoved({ "public/a.js": js, "public/index.html": page("a.js") }, { "public/x/a.js": js, "public/index.html": page("y/a.js") }), false);
 });
 
