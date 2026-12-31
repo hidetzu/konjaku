@@ -17,7 +17,7 @@ head("「近く」の見分け");
 const 読む = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、呼んだところで落ちる。
 const { KonjakuNear: N, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A }
-  = loadScript(["geo.js", "monument.js", "answer.js", "near.js", "walk.js", "era-record.js", "nearby-words.js"]);
+  = loadScript(["geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]);
 
 const 碑 = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterName: "高潮<br>(1791年)",
   disasterKind: "高潮", builtYear: 1794, lat: 35, lon: 139, distM });
@@ -216,10 +216,10 @@ const 前の字 = {
 {
   const 欠け = [];
   const 素 = (f) => 読む(f).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  for (const f of ["near.js", "walk.js", "era-record.js", "nearby-words.js"])
+  for (const f of ["near.js", "walk.js", "nearby-words.js"])
     for (const 禁 of ["document", "fetch(", "setTimeout", "new Date", "Storage", "innerWidth"])
       if (素(f).includes(禁)) 欠け.push(`${f} が ${禁} を触っている`);
-  for (const n of ["near-list", "near-marks", "near-height", "era-record"]) {
+  for (const n of ["near-list", "near-marks", "near-height"]) {
     const js = 素(`components/${n}/${n}.js`), css = 素(`components/${n}/${n}.css`);
     for (const 禁 of ["getElementById", "document.query", "fetch(", "location", "innerHTML", "Storage", "Konjaku"])
       if (js.includes(禁)) 欠け.push(`${n}.js が ${禁} を触っている`);

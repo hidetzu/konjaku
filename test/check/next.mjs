@@ -869,7 +869,7 @@ else {
     if (!/<h2>[\s\S]*?<span>近くにあるもの<\/span>/.test(まわり))
       欠け.push("碑の節の見出しが、⚠ まわりの話だと言っていない");
     const 外 = まわり.replace(/<details[\s\S]*?<\/details>/g, "");
-    for (const id of ["nearItems", "borderNote", "monLead", "aroundMiss", "yearsMiss"])
+    for (const id of ["nearItems", "borderNote", "monLead", "aroundMiss"])
       if (!外.includes(`id="${id}"`)) 欠け.push(`「近くにあるもの」の ${id} が無いか、畳んだ中に在る（⚠ 断りと、読めなかったことは隠さない）`);
 
     // ⚠ 3. ⚠ **読んだ資料が、⚠ 生の URL のまま並んでいた。**⚠ **資料名を押す形にすること。**
@@ -1191,11 +1191,11 @@ else {
         欠け.push("断りの行に、⚠ hidden の打ち消しが無い（⚠ display を持つ規則には要る）");
     }
 
-    // 6. 「資料とお問い合わせ」。読んでいる資料 4 つは押すと開き、連絡先はメールの 1 つ。
+    // 6. 「資料とお問い合わせ」。読んでいる資料 3 つは押すと開き、連絡先はメールの 1 つ。
     {
       const 節 = 節を切る("資料とお問い合わせ");
       const 資料 = [...(節.match(/<details class="fold">[\s\S]*?<\/details>/)?.[0] ?? "").matchAll(/<dt class="about__k">([^<]*)<\/dt>/g)].map((m) => m[1]);
-      if (資料.join(" ") !== "いまの地形 明治期の地図 空中写真 地域の記録") 欠け.push(`/about の読んでいる資料が違う: ${資料.join(" ") || "無い"}`);
+      if (資料.join(" ") !== "いまの地形 明治期の地図 空中写真") 欠け.push(`/about の読んでいる資料が違う: ${資料.join(" ") || "無い"}`);
       for (const [何, 印] of [
         ["字で見えるアドレス", />contact@konjaku\.hidetzu\.work<\/a>/],   // メールのアプリが開かない人のため
         ["プライバシーポリシーへの道", /href="\.\/privacy"/], ["利用規約への道", /href="\.\/terms"/],
