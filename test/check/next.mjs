@@ -404,7 +404,7 @@ else {
   // ⚠ **ブラウザを立てずに見る**（`public/answer.js` は DOM も地図も持たない）。
   //   ⚠ **実描画は「画面にそう出ているか」を見る。**⚠ **ここは「規則そのもの」を見る。**
   {
-    const files = ["domain/land/landform-keys.js", "domain/land/display-keys.js", "words.js", "answer.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
+    const files = ["domain/land/landform.js", "words.js", "answer.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
     if (missing) bad(`v0.1.0 に ${missing} が無い（⚠ この検査が何も見ていない）`);
     const { KonjakuAnswer: A, KonjakuWords: W } = missing ? {} : loadScript(files);
     if (!A?.lines || !W?.groundGloss) {
