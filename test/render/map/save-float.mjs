@@ -1,5 +1,5 @@
 // 狭い幅の「保存」は、どの見かたでも同じ所。土地は作り物、置き方は本物。
-import { NEXT_BASE, must } from "../lib.mjs";
+import { NEXT_BASE, must, passTime, watchTime } from "../lib.mjs";
 import { isSaveFloating, lookSave, orHidden, pressSeat } from "../lib-map.mjs";
 import { waitAnswer, waitEras } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
@@ -90,3 +90,27 @@ CASES.push(withFakeLand(land, { name: "「保存」が 1 回描かれる間だ�
     must(/^ずらしたあと: 途中で、違う姿が出た: .*"bottom":54,/.test(said), `見張りが見つけていない: ${said}`);
     return said.slice(0, 40);
   } }));
+
+// 時計を自分で進める検査でも、見張りが見えていること。土地は要らないので、紹介画面に、目印を 1 つ置いて見る
+CASES.push({ name: "時計を進めている間だけ、250 ミリ秒、60px 下に出て戻っても、途中の見張りが見つける。時計を先に入れ替えた画面では、見張りを始めない", path, origin, viewport: { width: 390, height: 844 },
+  async check(page) {
+    await page.evaluate(() => { document.body.append(Object.assign(document.createElement("p"), { id: "clockMark", textContent: "目印", style: "position:fixed;left:10px;top:100px;width:56px;height:56px;margin:0" })); });
+    const isInPlace = ({ mark }) => mark?.top === 100;
+    // 見張りが先、時計はあと
+    const drawn = await watchDrawn(page, { mark: "#clockMark" });
+    await watchTime(page);
+    await passTime(page, 600);
+    await drawn.check("何も起きない間", isInPlace);
+    // 画面の時計で 300 ミリ秒後から 250 ミリ秒だけ、ずらす
+    await page.evaluate(() => { const mark = document.getElementById("clockMark"); setTimeout(() => { mark.style.top = "160px"; }, 300); setTimeout(() => { mark.style.top = "100px"; }, 550); });
+    await passTime(page, 1500);
+    const said = await drawn.check("ずらしたあと", isInPlace).then(() => "落ちなかった", (error) => error.message);
+    must(/^ずらしたあと: 途中で、違う姿が出た: \d+〜\d+ ミリ秒に mark 左 10・上 160・/.test(said), `見張りが見つけていない: ${said}`);
+    // あとで開くタブは、時計が先になる。見逃したまま緑にせず、始める所で落ちる
+    const [other] = await Promise.all([page.waitForEvent("popup"), page.evaluate(() => { window.open("/about"); })]);
+    await other.waitForLoadState("domcontentloaded");
+    const refused = await watchDrawn(other, { mark: "#clockMark" }).then(() => "始まった", (error) => error.message);
+    await other.close();
+    must(/^見張り: 時計を入れ替えた（watchTime）あとで、見張りを始めている/.test(refused), `時計が先の画面で、見張りが始まった: ${refused}`);
+    return said.slice(0, 60);
+  } });

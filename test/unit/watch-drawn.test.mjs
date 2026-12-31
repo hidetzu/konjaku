@@ -1,7 +1,8 @@
 // 待っている間に出た姿のうち、許さない物を、いつからいつまで出ていたかと一緒に言うこと。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findStrays, tellStrays } from "../render/watch-drawn.mjs";
+import { passTime } from "../render/lib.mjs";
+import { findStrays, recordDrawn, tellStrays } from "../render/watch-drawn.mjs";
 
 const at = (top) => ({ save: top === null ? null : { left: 10, top, width: 56, height: 56, text: "☆保存", image: null } });
 const isRight = ({ save }) => save?.top === 100;
@@ -26,4 +27,82 @@ test("多いときは 3 つだけ言い、残りは数で言う", () => {
 test("自分で書いた読み方なら、読んだ物をそのまま言う", () => {
   const strays = findStrays({ log: [{ at: 0, seen: { isPressable: true } }, { at: 100, seen: { isPressable: false } }, { at: 350, seen: { isPressable: true } }], now: 900 }, (seen) => seen.isPressable);
   assert.equal(tellStrays(strays), '100〜350 ミリ秒に {"isPressable":false}');
+});
+
+// 時計を自分で進める検査で、途中の姿を読むこと。本物の描画を待てるかは、ブラウザでしか見られない。ここで見るのは、いつ、何回読むか
+// 作り物の画面。時計を進めた分だけ、画面の時刻が進む。stray は、間違った姿が出ている間 [from, to)。looks は、描かせて読んだ時刻
+const clockPage = ({ isWatched = true, stray = [0, 0] } = {}) => {
+  let now = 0;
+  const looks = [], runs = [], page = { flying: new Set(), looks, runs, clock: { runFor: async (ms) => { now += ms; runs.push(ms); } } };
+  if (isWatched) page.lookDrawn = async () => { looks.push(now); };
+  page.wrongLooks = () => looks.filter((at) => stray[0] <= at && at < stray[1]).length;
+  return page;
+};
+test("見張りの付いた画面では、進める前に 1 回と、100 ミリ秒進めるたびに 1 回、描かせて読む。端数の刻みでも読む", async () => {
+  const page = clockPage();
+  await passTime(page, 350);
+  assert.deepEqual(page.looks, [0, 100, 200, 300, 350]);
+});
+test("250 ミリ秒だけ出た姿は、出始めがどこでも 2 回は読む。100 ミリ秒なら 1 回は読む", async () => {
+  for (const [length, least] of [[250, 2], [100, 1]]) for (const from of [0, 1, 50, 99, 100, 149]) {
+    const page = clockPage({ stray: [from, from + length] });
+    await passTime(page, 400);
+    assert.ok(page.wrongLooks() >= least, `${from} ミリ秒から ${length} ミリ秒: ${page.wrongLooks()} 回`);
+  }
+});
+test("100 ミリ秒より短い姿は、1 回も読まないことが在る（言えるのは、100 ミリ秒より長く続いた姿まで）", async () => {
+  const page = clockPage({ stray: [101, 200] });
+  await passTime(page, 400);
+  assert.equal(page.wrongLooks(), 0);
+});
+test("見張りの付いていない画面では、時計の進め方は同じで、ほかに何も呼ばない", async () => {
+  const watched = clockPage(), plain = clockPage({ isWatched: false });
+  await passTime(watched, 350); await passTime(plain, 350);
+  assert.deepEqual(plain.runs, [100, 100, 100, 50]);
+  assert.deepEqual(watched.runs, plain.runs);
+  assert.deepEqual(plain.looks, []);
+});
+test("描かせて読む口が落ちたら、時計を進め続けずに、そのわけで落ちる", async () => {
+  const page = clockPage();
+  page.lookDrawn = async () => { throw new Error("見張り: 時計を入れ替えたあとで…"); };
+  await assert.rejects(passTime(page, 350), /^Error: 見張り: 時計を入れ替えたあとで/);
+  assert.deepEqual(page.runs, []);
+});
+
+// 画面の中で動く部品を、作り物の窓で動かす。合図は、手で 1 回ずつ鳴らす。isDrawing が偽なら、合図が鳴っても描かれない
+const withWindow = async ({ isFakeDate = false, hasRealFrame, isDrawing = true }, run) => {
+  const waiting = [], names = ["window", "document", "ResizeObserver"], before = names.map((name) => globalThis[name]);
+  const nextFrame = (job) => { waiting.push(job); };
+  // 合図を鳴らす。見張られていれば、そのあとで描かれる。本物と同じに、合図で待っていた続きが先に動き、描かれるのはそのあと
+  const ring = async () => { for (const job of waiting.splice(0)) job(); for (let i = 0; i < 3; i++) await null; for (const observer of observers.splice(0)) if (isDrawing && observer.isOn) observer.drawn(); await new Promise((done) => setImmediate(done)); };
+  const observers = [];
+  globalThis.window = { Date: { isFake: isFakeDate }, requestAnimationFrame: nextFrame, ...(hasRealFrame === undefined ? {} : { fakePending: { nextFrame, hasRealFrame } }) };
+  globalThis.document = { body: {}, documentElement: {} };
+  globalThis.ResizeObserver = class { constructor(drawn) { this.drawn = drawn; } observe() { this.isOn = true; observers.push(this); } disconnect() { this.isOn = false; } };
+  try { return await run({ ring, ringUntil: async (work) => { let got = null; work.then((value) => { got = { value }; }); for (let i = 0; i < 20 && !got; i++) await ring(); return got?.value; } }); }
+  finally { names.forEach((name, i) => { globalThis[name] = before[i]; }); }
+};
+test("時計を先に入れ替えた画面で始めたら、作り物の合図を握ったと返す。先に始めたら、返さない", async () => {
+  const startAt = (given) => withWindow(given, () => recordDrawn(() => ({})));
+  assert.equal(await startAt({}), false);
+  assert.equal(await startAt({ isFakeDate: true }), true);
+  // 返事を数える部品が先に合図を握っているときは、その部品が握ったときで決まる
+  assert.equal(await startAt({ isFakeDate: true, hasRealFrame: true }), false);
+  assert.equal(await startAt({ hasRealFrame: false }), true);
+});
+test("描かせる口は、描かれてから返る。合図を 5 回待っても描かれなければ、描かれなかったと返す", async () => {
+  await withWindow({}, async ({ ringUntil }) => {
+    recordDrawn(() => ({}));
+    assert.deepEqual(await ringUntil(globalThis.window.lookDrawn()), { isDrawn: true, isClockFirst: false });
+  });
+  await withWindow({ isDrawing: false }, async ({ ringUntil }) => {
+    recordDrawn(() => ({}));
+    assert.deepEqual(await ringUntil(globalThis.window.lookDrawn()), { isDrawn: false, isClockFirst: false });
+  });
+});
+test("時計を先に入れ替えた画面の控えには、その印が付く（見るときに落とせる）", async () => {
+  await withWindow({ isFakeDate: true }, async ({ ringUntil }) => {
+    recordDrawn(() => ({ isShown: true }));
+    assert.equal((await ringUntil(globalThis.window.takeDrawn())).isClockFirst, true);
+  });
 });
