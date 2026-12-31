@@ -40,38 +40,27 @@ jobs:
       #   取れないときは、ここで赤になる。npm ci が通ること自体も、デプロイの前提条件。
       - run: npm ci --ignore-scripts
 
-      # ⚠ ここでは外へ1本も出ない。外部リンクは「何本あるか」を数えるだけで、
-      #   生死は下の2つが見る。数えるだけでも、走査そのものが壊れたら止まる
-      #   （2026-08-14 に readdir で落ちたのを、マージ後まで見逃した）。
-      - name: 構文・デプロイ設定・出典・OGP・外部から来た文字列
-        run: node test/check.mjs
+      # いつもの検査と、このブランチで足したリンクの確かめを、1 回で流す。どちらで落ちたかは、最後の行に出る。
+      #   リンクを見るのは、このリポジトリの枝からの PR だけ。ほかでは、何本あるかを数えるだけで、外へは出ない。
+      # ⚠ **PR ごとに外部サイトを叩かない**方針は変えていない。
+      #   叩くのは「このブランチで新しく足した URL」だけで、ほとんどの PR は外へ1本も出ない。
+      #   ⚠ ここは落ちてよい。足したばかりの URL に一度も到達できないのは、
+      #     ほぼこちらの打ち間違いだから（既知の TLS の件だけは警告のまま／1回再試行する）。
+      # ⚠ fork の PR では見ない。新しい URL を足されると、その URL へ実際に出る。
+      #   見知らぬ人が書いた宛先へ、こちらの CI から通信させない。
+      # ⚠ ここで `git fetch` しない。persist-credentials: false にしてあるので、
+      #   private リポジトリでは認証できずに落ちる。上の checkout が fetch-depth: 0 で
+      #   全ブランチを取っているので、origin/<base> はもう手元にある。
+      # ⚠ 万一取れていなければ check.mjs が「比べる相手を読めなかったので全部叩く」と言って全部叩く
+      #   （掟: 取れなかったを「無い」と言わない）。**ログにその警告が出ていないこと**で、比較できていることを確かめる。
+      - name: 構文・デプロイ設定・出典・OGP・外部から来た文字列・足したリンク
+        env:
+          LINKS: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && format('--links-new=origin/{0}', github.event.pull_request.base.ref) || '' }}
+        run: node test/check.mjs ${LINKS:+"$LINKS"}
 
       # 決まりは eslint.config.mjs。いまある違反は eslint-suppressions.json に控えてあり、増えた分だけ落ちる。
       - name: 名前の決まりと、使っていない変数
         run: npm run lint
-
-      # ⚠ **PR ごとに外部サイトを叩かない**方針は変えていない。
-      #   叩くのは「このブランチで新しく足した URL」だけで、実測（直近12コミット）で
-      #   平均 0.00 本／PR・最大 0 本。ほとんどの PR は外へ1本も出ない。
-      #   ⚠ ここは落ちてよい。足したばかりの URL に一度も到達できないのは、
-      #     ほぼこちらの打ち間違いだから（既知の TLS の件だけは警告のまま／1回再試行する）。
-      # ⚠ fork の PR では skip する。新しい URL を足されると、その URL へ実際に出る。
-      #   見知らぬ人が書いた宛先へ、こちらの CI から通信させない。
-      - name: 外部リンク（このブランチで足した分）
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          BASE: ${{ github.event.pull_request.base.ref }}
-        # ⚠ ここで `git fetch` しない。persist-credentials: false にしてあるので、
-        #   private リポジトリでは認証できずに落ちる（実際に落ちた: 2026-08-15
-        #   "could not read Username for 'https://github.com'"）。
-        #   上の checkout が fetch-depth: 0 で全ブランチを取っているので、
-        #   origin/<base> はもう手元にある。
-        # ⚠ 万一取れていなければ check.mjs が「比べる相手を読めなかったので全部叩く」と
-        #   言って 8 本叩く（掟: 取れなかったを「無い」と言わない）。
-        #   **ログにその警告が出ていないこと**で、比較できていることを確かめる。
-        run: node test/check.mjs --links-new=origin/"$BASE"
 
       # PR ごとに外部サイトを叩くのは迷惑なので、main と定期実行のときだけ。
       # ⚠ ここは既存のリンクも含めて 8 本すべてを見るので、相手先の一時的な不調が混ざる。

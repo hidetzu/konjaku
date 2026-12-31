@@ -506,5 +506,8 @@ head("数の名乗り");
 
 const { failed, warned } = tally();
 console.log(`\n${"─".repeat(52)}`);
-if (failed) { console.log(`\x1b[31m${failed} 件の問題\x1b[0m${warned ? ` / ${warned} 件の警告` : ""}`); process.exit(1); }
+// リンクも見た回は、どちらで落ちたかを言う
+const { deadLinks } = await import("./check/links.mjs");
+const which = process.argv.length > 2 ? `（いつもの検査 ${failed - deadLinks.length} 件 ／ リンク ${deadLinks.length} 件）` : "";
+if (failed) { console.log(`\x1b[31m${failed} 件の問題${which}\x1b[0m${warned ? ` / ${warned} 件の警告` : ""}`); process.exit(1); }
 console.log(`\x1b[32m問題なし\x1b[0m${warned ? ` / ${warned} 件の警告` : ""}`);
