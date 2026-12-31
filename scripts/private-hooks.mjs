@@ -42,6 +42,13 @@ async function readLines(args, input, onLine) {
 
 const toText = (bytes) => Buffer.from(bytes, "latin1").toString("utf8");
 
+// 差分の 1 行（1 バイト 1 字）に在る物の種類。2 バイトで書く字（UTF-16）は、間の 0 を抜くと読める。
+//   日本語の名は、字に戻さないと当たらない。UTF-8 でないファイルのために、戻す前の形も見る。
+const findKindsInBytes = (bytes) => {
+  const packed = bytes.replaceAll("\0", ""), kinds = findPrivateKinds(packed);
+  return /[^\0-\x7f]/.test(packed) ? [...new Set([...kinds, ...findPrivateKinds(toText(packed))])] : kinds;
+};
+
 // 差分から、足した行だけを拾う。hunk の行数を数えて読むので、足した行が差分の見出しに似ていても、取り違えない。
 //   マージの差分は、親の数だけ印が並ぶ。どの親にも無い行だけを、足した行とする（親に在る行は、その commit の側で見る）。
 const createDiffReader = (onAdded) => {
@@ -94,8 +101,7 @@ const createReport = () => {
   return {
     found,
     addLine: ({ commit, file, line, text }) => {
-      // 2 バイトで書く字（UTF-16）のファイルは、間の 0 を抜くと読める
-      for (const kind of findPrivateKinds(text.replaceAll("\0", ""))) found.add(`${placeOf(commit, file)}:${line}（${kind}）`);
+      for (const kind of findKindsInBytes(text)) found.add(`${placeOf(commit, file)}:${line}（${kind}）`);
     },
     addName: ({ commit, file }) => {
       if (isSecretFile(file)) found.add(`${placeOf(commit, file)}（秘密を書くファイル）`);
@@ -121,7 +127,7 @@ async function checkCommit(report) {
     await readLines([...plain, "diff-index", "--cached", ...PATCH, parent, "--"], "", createDiffReader((added) => {
       const key = `${added.line}:${added.file}`;
       // 当たらない行は持たない
-      if ((!lines || lines.has(key)) && findPrivateKinds(added.text.replaceAll("\0", "")).length) addedLines.set(key, added);
+      if ((!lines || lines.has(key)) && findKindsInBytes(added.text).length) addedLines.set(key, added);
     }));
     lines = addedLines;
     const changed = readNames(git(["diff-index", "--cached", ...NAMES, parent, "--"])), known = names && new Set(names.map(({ file }) => file));
@@ -173,7 +179,7 @@ async function checkPush(report, url, refs) {
   // -c は、マージの commit では、どの親とも違う所だけを出す
   await readLines([...plain, "diff-tree", "--stdin", "--root", "-c", ...PATCH], commits, createDiffReader(report.addLine));
   readNames(git(["diff-tree", "--stdin", "--root", "-c", ...NAMES], { input: commits })).forEach(report.addName);
-  for (const part of git(["rev-list", "--stdin", "--no-commit-header", "--format=%H%n%B%x00"], { input: range }).split("\0")) {
+  for (const part of git(["rev-list", "--stdin", "--no-commit-header", "--encoding=UTF-8", "--format=%H%n%B%x00"], { input: range }).split("\0")) {
     const [commit, ...message] = part.trimStart().split("\n");
     if (commit) report.addMessage(`${commit.slice(0, 8)} のコミット文`, message.join("\n"));
   }
