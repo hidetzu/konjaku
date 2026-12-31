@@ -28,8 +28,10 @@ const read = (page) => page.evaluate((key) => {
 }, 控えの鍵);
 const settle = (page) => page.evaluate(() => navigator.locks.request(KonjakuSaved.KEY, () => {})
   .then(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))));
-const removeAt = async (page, n) => { await page.locator(".list__remove").nth(n).click(); await settle(page); };
-const pressUndo = async (page) => { await page.locator(".list__undo").click(); await settle(page); };
+// 続けて押した 2 回目は受けないので、押すたびに、画面の時計をその間より先へ進める
+const passGap = (page) => page.clock.fastForward(600);
+const removeAt = async (page, n) => { await page.locator(".list__remove").nth(n).click(); await settle(page); await passGap(page); };
+const pressUndo = async (page) => { await page.locator(".list__undo").click(); await settle(page); await passGap(page); };
 const expect = async (page, wanted, when) => {
   const now = await read(page);
   must(now.isEmptyShown === !now.rows.length, `${when}: ${now.rows.length ? "行が在るのに、0 件の案内も出ている" : "行も、0 件の案内も無い"}`);
@@ -42,7 +44,7 @@ const mendStore = (page) => page.evaluate(() => { Storage.prototype.setItem = gl
 const add = (name, places, check, viewport = PHONE) => CASES.push({
   name: `保存した場所の削除: ${name}`, path: "/saved", origin: NEXT_BASE, viewport,
   async setup(page) {
-    await 外を返す(page); await 置く(page, places);
+    await page.clock.install(); await 外を返す(page); await 置く(page, places);
     page.sent = []; await page.route("**/api/**", (r) => { page.sent.push(r.request().url()); return r.fulfill({ status: 204, body: "" }); });
     page.asked = 0; page.on("dialog", (d) => { page.asked++; return d.accept(); });
   },
@@ -61,10 +63,10 @@ add("押すとすぐ消え、同じ所の「元に戻す」で、並びも名前
   for (const [n, name] of [乙.name, "地図から選んだ場所", MARKED].map((x, i) => [[1, 2, 0][i], x])) {
     const rows = [MARKED, 乙.name, "地図から選んだ場所"].map((x) => (x === name ? "外した" : x));
     // キーボードで押す。消したあとは「元に戻す」、戻したあとはその行へ
-    await page.locator(".list__a").nth(n).focus(); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await settle(page);
+    await page.locator(".list__a").nth(n).focus(); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await settle(page); await passGap(page);
     const now = await expect(page, { rows, canUndo: true, count: "2 件", star: "★2", focus: "元に戻す", isEmptyShown: false, marks: 0 }, `${n + 1} 件目を消した`);
     must(JSON.parse(now.stored).length === 2, "端末の控えから消えていない");
-    await page.keyboard.press("Enter"); await settle(page);
+    await page.keyboard.press("Enter"); await settle(page); await passGap(page);
     await expect(page, { ...first, focus: name }, `${n + 1} 件目を戻した`);
   }
   must(page.asked === 0, "確かめの窓が出た");
@@ -87,7 +89,7 @@ add("次の 1 件を消すか、画面を離れると、前の「元に戻す」
 add("押してもボタンにフォーカスが来ないブラウザで、消したあとは「元に戻す」、戻したあとはその行へ移る", [甲, 乙, 丙], async (page) => {
   // e.click() は、フォーカスを移さずに押す
   const press = async (selector) => {
-    await page.evaluate((s) => { document.activeElement.blur(); document.querySelector(s).click(); }, selector); await settle(page);
+    await page.evaluate((s) => { document.activeElement.blur(); document.querySelector(s).click(); }, selector); await settle(page); await passGap(page);
   };
   await press("#listItems > li:nth-child(2) .list__remove");
   await expect(page, { rows: [甲.name, "外した", 丙.name], focus: "元に戻す" }, "消した");
@@ -95,6 +97,39 @@ add("押してもボタンにフォーカスが来ないブラウザで、消し
   await expect(page, { rows: [甲.name, 乙.name, 丙.name], focus: 乙.name }, "戻した");
   return "どちらも、押した所に残る";
 });
+
+for (const [label, width, height, scale] of [["390px", 390, 664, 1], ["390px・字 200%", 390, 664, 2], ["1280px", 1280, 800, 1]])
+  add(`続けて 2 回押しても 1 回と同じ。間を空けた「元に戻す」は効く（${label}）`, [甲, 乙, 丙], async (page) => {
+    await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
+    await page.locator(".list__remove").nth(1).scrollIntoViewIfNeeded();
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
+    const url = page.url(), sent = page.sent.length, all = [甲.name, 乙.name, 丙.name], removed = [甲.name, "外した", 丙.name];
+    const written = () => page.evaluate(() => navigator.locks.request(KonjakuSaved.KEY, () => {}));
+    const pressTwice = async (press, gap) => { await press(); await written(); await page.clock.runFor(gap); await press(); await written(); };
+    for (const gap of [0, 80, 200, 450]) for (const [selector, rows] of [[".list__row:nth-child(2) .list__remove", removed], [".list__undo", all]]) {
+      const box = await page.locator(selector).boundingBox();
+      await pressTwice(() => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2), gap);
+      await expect(page, { rows }, `間 ${gap} ミリ秒で 2 回`);
+      must(page.url() === url && page.sent.length === sent, `2 回目が、ほかの物を押した: ${page.url()}・${page.sent.slice(sent)}`);
+      await page.clock.runFor(600);
+    }
+    await page.locator(".list__remove").nth(1).focus();
+    for (const rows of [removed, all]) {
+      if (rows === all) await page.locator(".list__undo").focus();
+      await pressTwice(() => page.keyboard.press("Enter"), 80);
+      await expect(page, { rows }, "Enter を 2 回");
+      await page.clock.runFor(600);
+    }
+    // 押したまま。2 回目からの「押した」が、間を空けて続けて来る
+    await page.locator(".list__remove").nth(1).focus();
+    await page.keyboard.down("Enter"); await written(); await page.clock.runFor(600);
+    await page.keyboard.down("Enter"); await written(); await page.keyboard.up("Enter");
+    await expect(page, { rows: removed }, "Enter を押したまま");
+    // 別の行へ移ってから押すのは、続けて押したのではない
+    await page.keyboard.press("Tab"); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await written();
+    await expect(page, { rows: [甲.name, "外した"] }, "すぐ次の行へ移って消した");
+    return "0〜450 ミリ秒は 1 回と同じ。600 ミリ秒あとは効く";
+  }, { width, height });
 
 add("最後の 1 件を消しても「元に戻す」が見えて押せる。その行が消えたら、0 件の案内が出る", [甲], async (page) => {
   const first = await read(page);

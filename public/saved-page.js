@@ -231,6 +231,19 @@
     try { return await S.change(store, change); } finally { isChanging = false; }
   }
 
+  // 続けて 2 回押しても、1 回と同じ。1 回目で並びが変わり、同じ所に「元に戻す」や、次の行が来る。
+  //   2 回目かどうかは、地図と同じ決まり（tap.js）。キーボードは、フォーカスが移っても同じ所を押したと見る。
+  let lastPress = null;
+  document.addEventListener("click", (e) => {
+    const press = { x: e.detail ? e.clientX : 0, y: e.detail ? e.clientY : 0, t: e.timeStamp };
+    if (KonjakuTap.続けてか(lastPress, press)) { e.preventDefault(); e.stopPropagation(); return; }
+    lastPress = e.target.closest?.("#listItems button") ? press : null;
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") lastPress = null;   // ほかの行へ移ってから押すのは、続けて押したのではない
+    else if (e.repeat && e.target.closest?.("#listItems button")) e.preventDefault();   // 押したまま
+  });
+
   async function removePlace(r) {
     if (isChanging) return;
     items.querySelector(".list__miss")?.remove();   // 続けて消せなかったときも、もう一度読まれるように
