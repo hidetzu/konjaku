@@ -21,7 +21,6 @@
 
 import * as KonjakuGeo from "../domain/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
-import * as KonjakuBorder from "../domain/nearby/border.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
 import * as KonjakuStatic from "./static-json.js";
 import * as KonjakuWords from "../text/words.js";
@@ -78,7 +77,7 @@ const LATEST = { id: "seamlessphoto", label: "現在", sub: "最新の空中写�
   ext: "jpg", min: 2, max: 18 };
 
 // ---- タイル座標 ----
-const { x, y, position, tileWidthM } = KonjakuGeo;
+const { x, y, position } = KonjakuGeo;
 function tileOf(point, z) {
   const { x: xf, y: yf } = position(point, z);
   const x = Math.floor(xf), y = Math.floor(yf);
@@ -252,16 +251,10 @@ async function swaleArea({ northWest, southEast }, z = 16) {
 //
 // ⚠ 国土地理院自身が「ベクトルタイル提供実験」と呼んでいる（レイヤ名が experimental_）。
 //   住所検索と同じで、止まりうる依存として扱う（掟: 外部APIは「止まりうる依存」として扱う）。
-//   読む所は source/land/gsi-landform.js の 1 か所。境目と地図の塗りも、同じ物を使う。
+//   読む所は 1 か所だけ。境目（入口で作る）と地図の塗りも、同じ物を使う。
 const landforms = KonjakuGsiLandform.createGsiLandform({
   readStatic: (path) => KonjakuStatic.fetchFile(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
 const { landformTiles } = landforms;
-const { NAT: LFC_NAT, FINE: LFC_FINE } = landformTiles;
-async function table() {
-  const r = await landforms.readLandformTable();
-  if (r.state !== "ok") throw new Error(`landform.json ${r.why}`);
-  return r.data;
-}
 
 // ⚠ **明治期の凡例**（2026-10-03。`docs/adr/0110`）。⚠ **landform.json と同じ作法。**
 //   ⚠ **出典の字をそのまま持つ**（`public/data/swale-legend.json`）。⚠ **要約しない**（掟 3）。
@@ -274,64 +267,6 @@ function swaleLegend() {
   return swaleLegendP;
 }
 
-// ---- 区分が変わるところ（境目）----
-// 「この土地は昔なんだったか」を読んだ人が、次に足で確かめられる唯一の場所
-//   （2026-09-05。v0.3.0）。
-//
-// ⚠ **ここは取ってくるだけ。** どこが境目かは public/domain/nearby/border.js が決める。
-//   ⚠ **新しいデータを作らない。** 地形分類は既にベクトル（面）なので、縁がそのまま境目。
-//
-// ⚠ **3×3 タイルまでしか読まない。** その外は「読んでいない」であって「無い」ではない。
-//   ⚠ 読んだ範囲を border.js へ渡し、あちらに言い分けさせる（掟の一行目）。
-const BORDER_Z = LFC_FINE;   // z16。広域版（z13）は面が粗すぎて「歩く」に使えない
-
-async function border(point) {
-  const base = { key: "border", label: "区分が変わるところ", method: "readVector",
-    caveat: "国土地理院の提供実験（ベクトルタイル）。予告なく止まる可能性がある" };
-  const B = KonjakuBorder;
-  if (!B) return { ...base, ok: false, state: UNREACHABLE, value: null,
-    note: "境目の判定を読み込めませんでした" };
-
-  const z = BORDER_Z, t = position(point, z);
-  const cx = Math.floor(t.x), cy = Math.floor(t.y);
-  const features = [];
-  // 9 枚を 3 つに分けて数える。404 は「そこにタイルが無い」で、読めなかったのとは違う。
-  let loadedCount = 0, absentCount = 0, failedCount = 0;
-  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-    const res = await landformTiles.tile(LFC_NAT, z, cx + dx, cy + dy);
-    if (res.state === OK) { loadedCount++; features.push(...(res.json?.features ?? [])); }
-    else if (res.state === ABSENT) absentCount++;
-    else failedCount++;
-  }
-  const totalTiles = { tiles: loadedCount, absent: absentCount, unread: failedCount };
-
-  // 見えている範囲＝点から 3×3 の外周までの最短。ここを超えたら「読んでいない」
-  const tileM = tileWidthM(point.lat, z);
-  const visibleRangeM = Math.min(
-    (t.x - cx + 1) * tileM, (cx + 2 - t.x) * tileM,
-    (t.y - cy + 1) * tileM, (cy + 2 - t.y) * tileM);
-
-  // ⚠ **対照表を先に読む。**⚠ **名前が同じものを境目にしないため**（2026-09-05）。
-  //   ⚠ **読めなければ、⚠ コードだけで見分ける**（⚠ 前と同じ挙動に落ちる）。
-  //   ⚠ **その場合「同じ名前との境目」が出うるので、⚠ 黙って落とさない。**
-  let tbl = null;
-  try { tbl = await table(); } catch { /* 対照表が無くても、距離と方角は言える */ }
-
-  const r = B.border(features, point, { visibleRangeM, classNames: tbl?.codes ?? null });
-  // 境目が見つからなくても、読めなかったタイルに在りうる。1 枚でも在れば「無い」と言わない。
-  //   見つかったときは、そのまま返す（在ることは本当）。もっと近いものが在りうることは unread で分かる。
-  if (r.state !== "ok" && failedCount)
-    return { ...base, ok: false, state: UNREACHABLE, value: null,
-      note: "この土地の区分を、うまく読み込めませんでした", evidence: { zoom: z, ...totalTiles } };
-  if (r.state !== "ok")
-    return { ...base, ok: false, state: ABSENT, value: null, why: r.state,
-      evidence: { zoom: z, ...totalTiles, readableMeters: Math.floor(visibleRangeM) } };
-  return { ...base, ok: true, state: OK,
-    value: tbl?.codes?.[r.toCode] ?? null,
-    from: tbl?.codes?.[r.code] ?? null,
-    m: r.m, bearing: r.bearing, point: r.point,
-    evidence: { zoom: z, ...totalTiles, code: r.code, toCode: r.toCode } };
-}
 
 // ---- 標高 ----
 // dem5a（5mメッシュ）を優先し、無ければ dem（10mメッシュ）に落とす。
@@ -463,8 +398,8 @@ async function photos(point) {
 const tileSource = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, ERAS, LATEST, tileOf, loadImage, readPixels, classify, landforms, landformTiles, border, swaleArea, swaleImage, elevation, photos, swaleLegend, tileSource, STATE, TIMEOUT_MS };
+export { GSI, SWALE, ERAS, LATEST, tileOf, loadImage, readPixels, classify, landforms, landformTiles, swaleArea, swaleImage, elevation, photos, swaleLegend, tileSource, STATE, TIMEOUT_MS };
 globalThis.Konjaku = { GSI, SWALE, ERAS, LATEST, tileOf, loadImage, readPixels, classify,
-  landforms, landformTiles, border, swaleArea, swaleImage, elevation, photos,
+  landforms, landformTiles, swaleArea, swaleImage, elevation, photos,
   swaleLegend, tileSource,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋

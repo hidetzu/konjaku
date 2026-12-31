@@ -19,22 +19,22 @@ const holdBorders = async (page) => {
   for (const id of [...ERA_TILE_IDS, "pale"])
     await page.route(eraRoute(id), (route) => route.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
   await page.route("**/*.geojson", (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: WHOLE }));
-  await fakePart(page, "/pages/top.js", "start", "border");
+  await fakePart(page, "/pages/top.js", "start", "answerBorder");
   await page.addInitScript(() => {
     const requests = globalThis.borderRequests = [];
     globalThis.seeBorder = () => ({
       row: document.getElementById("edge").checkVisibility() ? document.getElementById("edgeText").textContent : "",
       rings: [...document.querySelectorAll(".edge-mark .near-dot")].filter((e) => e.checkVisibility()).length,
     });
-    fakes.border.run = ({ lon, lat }) => new Promise((resolve) => requests.push({ lon, lat, resolve, before: seeBorder() }));
+    fakes.answerBorder.run = ({ lon, lat }) => new Promise((resolve) => requests.push({ lon, lat, resolve, before: seeBorder() }));
   });
 };
 const requested = (page, count) => waitUntil(page, (n) => borderRequests.length >= n, `境目を ${count} 回頼んだ状態`, count);
 // east は、東へ何 m か。null なら、読めて、境目が無い。渡したあと、続きの処理が済むのを待つ
 const answerBorder = (page, index, east) => page.evaluate(async ([index, east]) => {
-  const { lon, lat, resolve } = borderRequests[index], evidence = { tiles: 9, absent: 0, unread: 0 };
-  resolve(east === null ? { ok: false, state: "absent", why: "遠い", evidence }
-    : { ok: true, state: "ok", value: "水部", from: "旧水部", m: east, bearing: "E", evidence, point: { lon: lon + east / (111195 * Math.cos(lat * Math.PI / 180)), lat } });
+  const { lon, lat, resolve } = borderRequests[index];
+  resolve(east === null ? { state: "empty", reason: "borderBeyondLimit", value: null }
+    : { state: "ok", reason: null, value: { from: { key: "formerWater" }, to: { key: "waterBody" }, displacement: { distance: east, direction: "E" }, point: { lon: lon + east / (111195 * Math.cos(lat * Math.PI / 180)), lat } } });
   await new Promise((done) => setTimeout(done));
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   return seeBorder();
@@ -53,7 +53,7 @@ export const CASES = [];
 // 広い幅で見る。狭い幅は、説明を上げていないと輪が出ないので、消し忘れても見えない
 const add = (name, check) => CASES.push({ name: `境目の輪: ${name}`, path: `/?ll=${START}`, origin: NEXT_BASE,
   viewport: { width: 1280, height: 800 }, setup: holdBorders,
-  check: async (page) => { const seen = await check(page); must(await mustUseFake(page, "border"), "境目の答えを、作り物に替えていない"); return seen; } });
+  check: async (page) => { const seen = await check(page); must(await mustUseFake(page, "answerBorder"), "境目の答えを、作り物に替えていない"); return seen; } });
 
 add("場所を移ると、1 行も輪もすぐ消え、前の場所の答えが遅れて届いても出さない", async (page) => {
   await requested(page, 1); await answerBorder(page, 0, 60); await ringShown(page);

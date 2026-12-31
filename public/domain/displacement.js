@@ -2,6 +2,9 @@
 //
 // 環境: ブラウザと Node。import で読む。まだ import していない側には、globalThis.KonjakuDisplacement
 
+/** @typedef {{ readonly distance: number, readonly direction: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW" | null }} Displacement
+ *  2 つの点の隔たり。distance は m。direction は、同じ点なら null */
+
 /** 地球の半径（m）。地図のタイルと同じ。地図の位置の計算（geo.js）も、ここから読む。 */
 const EARTH_RADIUS = 6378137;
 const toRadians = (degrees) => degrees * Math.PI / 180;

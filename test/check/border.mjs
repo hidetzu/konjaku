@@ -1,6 +1,6 @@
 // 静的検査 — 境目を探すときの、読めなかったタイル
 //
-// public/source/verify.js の border を、本物の border.js と配っている対照表につなぎ、
+// 画面の入口と同じ組み立てを、配っている対照表につなぎ、
 //   地理院の返事だけを差し替えて動かす。守っているのは 2 つ:
 //     読めなかったタイルが 1 枚でも在れば、境目が「無い」と言わない
 //     404（そこにタイルが無い）を、読めなかったことにしない
@@ -38,36 +38,40 @@ const createContainer = (reply, requested = []) => {
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
-  return loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js", "domain/nearby/border.js", "domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "source/verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
+  const { Konjaku, KonjakuAnswerPoint } = loadScript(["source/verify.js", "application/land/answer-point.js"], { KonjakuStatic, fetch, AbortSignal, console });
+  return KonjakuAnswerPoint.createAnswerBorder(Konjaku.landforms);
 };
 const neighborBorder = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
+const { findLandformName } = loadScript("text/land-names.js").KonjakuLandNames, nameOf = (landform) => findLandformName(landform?.key);
+// 番号は違うが、名は足元と同じ区分
+const sameName = Object.keys(table.codes).find((c) => c !== own && table.codes[c] === table.codes[own]);
 
 {
   const failures = [];
-  // 名: [返事, 状態, why, 読めた / 404 / 読めなかった]
+  // 名: [返事, 状態, わけ]。「無い」と言うのは、empty で noBorderWithin か borderBeyondLimit のときだけ
   const intoTable = {
-    "全部読めて、境目が在る": [{ "1,0": neighborBorder }, "ok", undefined, "9/0/0"],
-    "全部読めて、範囲に無い": [{}, "absent", "見えない", "9/0/0"],
-    "一部が 404 で、範囲に無い": [{ "-1,-1": 404, "0,-1": 404 }, "absent", "見えない", "7/2/0"],
-    "一部が 404 で、境目が在る": [{ "1,0": neighborBorder, "-1,0": 404 }, "ok", undefined, "8/1/0"],
-    "9 枚とも 404": [{ others: 404 }, "absent", "足元が無い", "0/9/0"],
-    "足元に面が無い": [{ "0,0": [] }, "absent", "足元が無い", "9/0/0"],
-    "1 枚だけ 500": [{ "1,1": 500 }, "unreachable", undefined, "8/0/1"],
-    "1 枚だけ断られた（403）": [{ "1,1": 403 }, "unreachable", undefined, "8/0/1"],
-    "1 枚だけ切れた": [{ "1,1": "切れた" }, "unreachable", undefined, "8/0/1"],
-    "404 と 500 が混じる": [{ "-1,-1": 404, "1,1": 500 }, "unreachable", undefined, "7/1/1"],
-    "足元のタイルを読めない": [{ "0,0": 500 }, "unreachable", undefined, "8/0/1"],
-    "1 枚だけ読めず、残りは 404": [{ others: 404, "0,0": 500 }, "unreachable", undefined, "0/8/1"],
-    "9 枚とも切れた": [{ others: "切れた" }, "unreachable", undefined, "0/0/9"],
-    "一部を読めなくても、境目が在る": [{ "1,0": neighborBorder, "-1,0": 500 }, "ok", undefined, "8/0/1"],
+    "全部読めて、境目が在る": [{ "1,0": neighborBorder }, "ok", null],
+    "全部読めて、範囲に無い": [{}, "empty", "noBorderWithin"],
+    "一部が 404 で、範囲に無い": [{ "-1,-1": 404, "0,-1": 404 }, "partial", "notFullySeen"],
+    "一部が 404 で、境目が在る": [{ "1,0": neighborBorder, "-1,0": 404 }, "ok", null],
+    "9 枚とも 404": [{ others: 404 }, "absent", "noLandformHere"],
+    "足元に面が無い": [{ "0,0": [] }, "empty", "noLandformHere"],
+    "1 枚だけ 500": [{ "1,1": 500 }, "unreachable", "tileUnread"],
+    "1 枚だけ断られた（403）": [{ "1,1": 403 }, "unreachable", "tileUnread"],
+    "1 枚だけ切れた": [{ "1,1": "切れた" }, "unreachable", "tileUnread"],
+    "404 と 500 が混じる": [{ "-1,-1": 404, "1,1": 500 }, "unreachable", "tileUnread"],
+    "足元のタイルを読めない": [{ "0,0": 500 }, "unreachable", "tileUnread"],
+    "1 枚だけ読めず、残りは 404": [{ others: 404, "0,0": 500 }, "unreachable", "tileUnread"],
+    "9 枚とも切れた": [{ others: "切れた" }, "unreachable", "tileUnread"],
+    "一部を読めなくても、境目が在る": [{ "1,0": neighborBorder, "-1,0": 500 }, "partial", "tileUnread"],
+    "番号が違っても、名が同じなら境目ではない": [{ "1,0": [polygon(sameName, X + 1, Y, X + 2, Y + 1)] }, "empty", "noBorderWithin"],
   };
-  for (const [name, [reply, state, why, tileCount]] of Object.entries(intoTable)) {
-    const requested = [], r = await createContainer(reply, requested).border(point), e = r.evidence ?? {};
-    if (r.state !== state || r.ok !== (state === "ok")) failures.push(`${name}: ${r.state}（${state} のはず）`);
-    if (r.why !== why) failures.push(`${name}: why が ${r.why}`);
-    if (`${e.tiles}/${e.absent}/${e.unread}` !== tileCount) failures.push(`${name}: 枚数が ${e.tiles}/${e.absent}/${e.unread}（${tileCount} のはず）`);
+  for (const [name, [reply, state, reason]] of Object.entries(intoTable)) {
+    const requested = [], r = await createContainer(reply, requested)(point), { value } = r, hasBorder = reply["1,0"] === neighborBorder;
+    if (r.state !== state || !!value !== hasBorder) failures.push(`${name}: ${r.state}（${state} のはず）`);
+    if (r.reason !== reason) failures.push(`${name}: わけが ${r.reason}`);
     if (new Set(requested).size !== 9 || requested.length !== 9) failures.push(`${name}: ${requested.length} 本頼んでいる`);
-    if (state === "ok" && (r.value !== table.codes[otherSide] || r.from !== table.codes[own] || r.bearing !== "E")) failures.push(`${name}: ${r.from} → ${r.value}・${r.bearing}`);
+    if (hasBorder && (nameOf(value?.to) !== table.codes[otherSide] || nameOf(value?.from) !== table.codes[own] || value?.displacement.direction !== "E")) failures.push(`${name}: ${JSON.stringify(value)}`);
   }
   failures.length
     ? bad(`境目の答えが、読めたタイルと合わない: ${failures.slice(0, 4).join(" ／ ")}`)
@@ -76,11 +80,11 @@ const neighborBorder = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
 
 {
   // 読めなかった 1 枚は控えに残らず、もう一度調べれば答えが変わる。読めた 8 枚は取り直さない。
-  const reply = { "1,1": 500 }, requested = [], K = createContainer(reply, requested);
-  const before = await K.border(point);
+  const reply = { "1,1": 500 }, requested = [], answerBorder = createContainer(reply, requested);
+  const before = await answerBorder(point);
   delete reply["1,1"];
-  const after = await K.border(point);
-  before.state === "unreachable" && after.state === "absent" && requested.length === 10
+  const after = await answerBorder(point);
+  before.state === "unreachable" && after.state === "empty" && after.reason === "noBorderWithin" && requested.length === 10
     ? ok("調べ直すと、読めなかったタイルだけを取り直し、読めれば「範囲に無い」と言う")
     : bad(`境目の調べ直し: ${before.state} → ${after.state}・${requested.length} 本`);
 }

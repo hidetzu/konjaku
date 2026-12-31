@@ -4,13 +4,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuGsiLandform } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/answer.js", "domain/land/landform.js",
+const { KonjakuGsiLandform } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/bounds.js", "domain/answer.js", "domain/land/landform.js",
   "source/land/gsi-landform.js"], { AbortSignal });
 const POINT = { lon: 139.7967, lat: 35.6553 };
 const square = (west, east) => ({ type: "Polygon", coordinates: [[[west, 35], [east, 35], [east, 36], [west, 36], [west, 35]]] });
 const face = (code, geometry = square(139, 140)) => ({ properties: { code }, geometry });
 const reply = (...features) => ({ status: 200, ok: true, json: async () => ({ features }) });
 const TABLE = { state: "ok", data: { codes: { 10904: "旧水部", 11: "山地" } } };
+const plain = (value) => JSON.parse(JSON.stringify(value));
 const setUp = ({ tile = () => reply(face(10904)), table = () => TABLE } = {}) => {
   const tiles = [], statics = [], timeouts = [];
   const landforms = KonjakuGsiLandform.createGsiLandform({
@@ -61,4 +62,46 @@ test("同じ 1 枚は、同時に頼んでも、生のタイルを読む口か�
     await landforms.findAt(POINT, "detailed");
     assert.deepEqual([tiles.length, statics.length], [count, 1]);
   }
+});
+
+test("まわりを読む: その点の 1 枚と、まわりの 8 枚を、詳しい地図から 1 枚ずつ、同じ順で頼む。もう読んだ枚は頼まない", async () => {
+  const { landforms, tiles } = setUp();
+  await landforms.findAt(POINT, "detailed");
+  const before = tiles.length, reading = landforms.readAround(POINT);
+  assert.equal(tiles.length - before, 1, "同時に 2 枚頼まない");
+  const { maps, here, bounds } = await reading;
+  const around = [58216, 58217, 58218].flatMap((x) => [25811, 25812, 25813].map((y) => `${HOST}1/16/${x}/${y}.geojson`));
+  assert.deepEqual(tiles.slice(before), around.filter((url) => url !== MAPS.detailed[0]));
+  assert.deepEqual([maps.length, maps.indexOf(here)], [9, 4]);
+  const { northWest, southEast } = here.value.bounds;
+  assert.ok(northWest.lon < POINT.lon && POINT.lon < southEast.lon && southEast.lat < POINT.lat && POINT.lat < northWest.lat, "here は、点の在る枚");
+  assert.deepEqual(plain(bounds), plain({ northWest: maps[0].value.bounds.northWest, southEast: maps[8].value.bounds.southEast }));
+});
+
+test("まわりを読む: 1 枚ごとに、無いと読めないを分ける。面は番号の無い物だけ外し、表に無い番号は残す", async () => {
+  const replies = { 1: () => ({ status: 404, ok: false }), 2: () => ({ ...reply(), status: 403, ok: false }), 3: () => { throw new TypeError("cut"); },
+    4: () => reply(face(10904), face(99999), face(""), { geometry: square(139, 140) }, { properties: { code: 11 } }, null) };
+  const { landforms, tiles } = setUp({ tile: (n) => (replies[n] ?? reply)() }), { maps } = await landforms.readAround(POINT);
+  assert.deepEqual(plain(maps.map(({ state, reason, value, source }) => [state, reason, value?.faces.length ?? null, source])), [
+    ["absent", null, null, "landform"], ["unreachable", "tileUnread", null, "landform"], ["unreachable", "tileUnread", null, "landform"],
+    ["ok", null, 2, "landform"], ...Array(5).fill(["ok", null, 0, "landform"])]);
+  assert.deepEqual(plain(maps[3].value.faces), [
+    { landform: { key: "formerWater", displayKey: "formerWater" }, unknownCode: null, shape: square(139, 140) },
+    { landform: null, unknownCode: "99999", shape: square(139, 140) }]);
+  await landforms.readAround(POINT);
+  assert.equal(tiles.length, 11, "読めなかった 2 枚だけ、読み直す");
+});
+
+test("まわりを読む: 区分の表を読めなくても面は渡す。区分は全部 null で、番号が残る", async () => {
+  const { landforms } = setUp({ table: () => ({ state: "unreachable" }) }), { here } = await landforms.readAround(POINT);
+  assert.deepEqual([here.state, plain(here.value.faces[0]).landform, here.value.faces[0].unknownCode], ["ok", null, "10904"]);
+});
+
+// 上の検査の器は、import を読まずに globalThis から引く。使う部品の import を書き忘れると、画面では例外になり、境目がいつも「読めない」になる
+test("画面と同じに import で読んでも、まわりの地図を読んで、境目を答える", async () => {
+  const { createGsiLandform } = await import("../../../public/source/land/gsi-landform.js"), { createAnswerBorder } = await import("../../../public/application/land/answer-point.js");
+  const east = { properties: { code: 11 }, geometry: square(POINT.lon + 0.001, 140) }, west = { properties: { code: 10904 }, geometry: square(139, POINT.lon + 0.001) };
+  const landforms = createGsiLandform({ readStatic: async () => ({ state: "ok", data: { codes: { 10904: "旧水部", 11: "台地･段丘" } } }), fetch: async () => reply(west, east), timeoutMs: 1000 });
+  const { state, value } = await createAnswerBorder(landforms)(POINT);
+  assert.deepEqual([state, value?.from.key, value?.displacement.direction], ["ok", "formerWater", "E"]);
 });

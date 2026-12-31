@@ -10,13 +10,14 @@ import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
 import * as KonjakuTabCache from "../source/tab-cache.js";
 import * as Konjaku from "../source/verify.js";
 
-const { GSI, loadImage: readImage, readPixels, landforms, border } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
+const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
 const keep = KonjakuTabCache.createTabCache(() => sessionStorage);
 // landforms は、境目と同じ 1 つを使う。もう 1 つ作ると、同じタイルを 2 回読む
 const answerLandform = keep("landform", KonjakuAnswerPoint.createAnswerLandform({ landforms }));
 const findLandCover = keep("landCover", KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels }).findAt);
+const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms);
 const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
-const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, border, readPlaceMemory });
+const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, answerBorder, readPlaceMemory });
 KonjakuDeep.start({ drawDeep, track });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

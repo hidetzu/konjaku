@@ -22,7 +22,7 @@ const collectedFiles = {
     "下地を読めない（", "）", "下地のファイルの版が分からない", "地図のファイルが差し替わった",
     "下地のタイルに、知っている層が無い",              // 投げるエラー。行き先は console だけ
   ],
-  "domain/nearby/border.js": ["遠い", "見えない", "足元が無い"],     // 境目が出ない理由の名。計測に送る
+  "domain/land/find-border.js": [],
   "components/near-height/near-height.js": [],
 };
 
@@ -88,7 +88,7 @@ export const remainingTexts = (js, name = "") => {
 //   いま在る分は、ファイルごとの数。減らすだけで、増やさない。
 //   見えない所: 言い回しの途中で 2 つの文字列に分けた字と、HTML に直に書いた字。
 const claims = /読み込めませんでした|ありません/g;
-const knownClaims = { "pages/deep.js": 2, "pages/saved-page.js": 1, "source/verify.js": 3 };
+const knownClaims = { "pages/deep.js": 2, "pages/saved-page.js": 1, "source/verify.js": 1 };
 const countClaims = (js, name = "") => remainingTexts(js, name).join("\n").match(claims)?.length ?? 0;
 {
   const failures = [];

@@ -18,7 +18,7 @@ import * as KonjakuAnswer from "../text/answer.js";
 
 const components = [
   "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
-  "./domain/bounds.js", "./source/nearby/monuments.js", "./domain/nearby/list.js", "./source/nearby/walks.js", "./text/nearby-words.js",
+  "./source/nearby/monuments.js", "./domain/nearby/list.js", "./source/nearby/walks.js", "./text/nearby-words.js",
   "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./map/near-mode.js",
 ];
 

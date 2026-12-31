@@ -1478,83 +1478,91 @@ else {
 
     // ⚠ **ここもコメントを落としてから見る**（⚠ 落とさずに 1 本素通りさせた。
     //   ⚠ 説明の JSDoc に `{ state:"足元が無い" }` と書いてあり、⚠ それを拾っていた）。
-    const bor = stripComments("domain/nearby/border.js");
-    // ⚠ **判定は `border.js` の 1 か所**（⚠ 同じ問いに答える実装を 2 つ持たない）。
-    if (!/KonjakuBorder/.test(stripComments("source/verify.js")))
-      failures.push("verify.js が border.js を使っていない（⚠ 判定を 2 か所に持たない）");
-    // ⚠ **対照表を渡していること**（⚠ 渡さないと、⚠ 名前が同じものを境目にしてしまう）
-    if (!/classNames:\s*tbl\?\.codes/.test(stripComments("source/verify.js")))
-      failures.push("verify.js が border.js へ対照表を渡していない（⚠ 名前が同じものを弾けない）");
+    const bor = stripComments("domain/land/find-border.js");
+    // 判定は 1 か所。同じ問いに答える実装を 2 つ持たない。名が同じ区分を境目にしないことは、境目の答えの検査が実際に通して見る
+    for (const f of ["pages/index-entry.js", "pages/deep-entry.js"]) if (!/createAnswerBorder\(landforms\)/.test(stripComments(f)) || !/\{[^}]*\blandforms\b[^}]*\} = Konjaku[,;]/.test(stripComments(f)))
+      failures.push(`${f} が、find-border.js の判定を画面へ渡していない（⚠ 判定を 2 か所に持たない）`);
+    // 出せなかったわけを直した字は、どれも計測の側が受け取る 5 つの中に在る。違うと、数えずに捨てられる
+    const tallies = [...(stripComments("pages/deep.js").match(/const borderTallies = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+): "([^"]+)"/g)], { BORDERS } = loadScript("source/measure/measure.js").KonjakuMeasure;
+    if (tallies.map(([, reason, text]) => `${reason} ${text}`).join() !== "borderBeyondLimit 遠い,noBorderWithin 見えない,notFullySeen 見えない,noLandformHere 足元が無い" || tallies.some(([, , text]) => !BORDERS.has(text)))
+      failures.push(`deep.js が計測へ送る、境目を出せなかったわけの字が違う: ${tallies.map(([all]) => all)}`);
     for (const bannedText of ["document.", "window.", "fetch("])
       if (bor.includes(bannedText))
-        failures.push(`border.js が ${bannedText} を触っている（⚠ DOM も地図も fetch も持たない）`);
+        failures.push(`find-border.js が ${bannedText} を触っている（⚠ DOM も地図も fetch も持たない）`);
     // ⚠ **「無い」と「読めなかった」と「見えている範囲に無い」を分ける**（掟の一行目）。
-    for (const st of ["足元が無い", "見えない", "遠い"])
-      if (!bor.includes(`"${st}"`)) failures.push(`border.js が「${st}」を言い分けていない`);
+    for (const st of ["noLandformHere", "notFullySeen", "noBorderWithin", "borderBeyondLimit", "tileUnread"])
+      if (!bor.includes(`"${st}"`)) failures.push(`find-border.js が「${st}」を言い分けていない`);
 
     // ⚠ **字を読むだけでは足りない。**⚠ **実際に走らせて、⚠ 言い分けを確かめる。**
     //   ⚠ **ここでしか見つからないものがある**（⚠ 実描画は、⚠ 見えている範囲の外を作れない）。
     //   ⚠ **`ground.js` と同じ作法で借りる**（⚠ ブラウザ抜きで回る形にしてある）。
     {
       let win = {};
-      try { win = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/nearby/border.js"]); }
-      catch (e) { failures.push(`border.js を読めない: ${e.message}`); }
-      const B = win.KonjakuBorder;
-      if (!B) failures.push("border.js の口を読めていない（⚠ この検査が何も見ていない）");
+      try { win = loadScript(["domain/bounds.js", "domain/land/find-border.js"]); }
+      catch (e) { failures.push(`find-border.js を読めない: ${e.message}`); }
+      const B = win.KonjakuFindBorder;
+      if (!B) failures.push("find-border.js の口を読めていない（⚠ この検査が何も見ていない）");
       else {
         // ⚠ **東西に並べた 2 つの面。**⚠ **境目は経度 0。**⚠ **点は西側。**
+        //   names は、番号 → 区分のキー。無い番号は、表に無い番号として渡す。見えた広さ（m）は、読んだ範囲の四角にする。
+        const NAMES = { A: "terrace", B: "waterBody" };
+        const border = (features, point, visible, names = NAMES) => {
+          const landformOf = (code) => names[code] ? { key: names[code] } : null;
+          const here = { state: "ok", value: { faces: features.map(({ properties: { code }, geometry }) => ({ landform: landformOf(code), unknownCode: landformOf(code) ? null : code, shape: geometry })) } };
+          return B.findBorder({ here, maps: [here], bounds: win.KonjakuBounds.createBoundsAround(point, { eastWest: visible * 2, northSouth: visible * 2 }) }, point);
+        };
         const polygon = (code, x0, x1) => ({ properties: { code }, geometry: { type: "Polygon",
           coordinates: [[[x0, -0.02], [x1, -0.02], [x1, 0.02], [x0, 0.02], [x0, -0.02]]] } });
         const west = polygon("A", -0.02, 0), east = polygon("B", 0, 0.02);
 
         // ⚠ 1. ⚠ **別の区分が在れば、⚠ 距離と方角を出す**
-        const a = B.border([west, east], { lon: -0.0005, lat: 0 }, { visibleRangeM: 900 });
-        if (a.state !== "ok" || a.toCode !== "B" || a.bearing !== "E")
+        const a = border([west, east], { lon: -0.0005, lat: 0 }, 900);
+        if (a.state !== "ok" || a.value.to.key !== "waterBody" || a.value.displacement.direction !== "E")
           failures.push(`境目を出せていない: ${JSON.stringify(a)}`);
 
         // ⚠ 2. ⚠ **同じ区分の継ぎ目は、⚠ 境目ではない**（2026-09-05 に踏んだ）
-        const b = B.border([west, polygon("A", 0, 0.005), polygon("B", 0.005, 0.02)], { lon: -0.0005, lat: 0 },
-          { visibleRangeM: 900 });
-        if (b.state === "ok" && b.m < 100)
+        const b = border([west, polygon("A", 0, 0.005), polygon("B", 0.005, 0.02)], { lon: -0.0005, lat: 0 },
+          900);
+        if (b.value?.displacement.distance < 100)
           failures.push(`同じ区分の継ぎ目を境目と数えている: ${JSON.stringify(b)}`);
 
         // ⚠ 3. ⚠ **見えている範囲の外を、⚠ 「在る」と言わない**（掟の一行目）。
         //   ⚠ **実描画では作れない形**（⚠ あちらは世界を 1 色に塗るしかない）。
-        const c = B.border([polygon("A", -0.02, 0.004), polygon("B", 0.004, 0.02)], { lon: -0.0005, lat: 0 },
-          { visibleRangeM: 100 });
-        if (c.state !== "見えない")
+        const c = border([polygon("A", -0.02, 0.004), polygon("B", 0.004, 0.02)], { lon: -0.0005, lat: 0 },
+          100);
+        if (c.value || c.reason !== "notFullySeen")
           failures.push(`見えている範囲の外を「在る」と言っている: ${JSON.stringify(c)}`);
 
         // ⚠ 4. ⚠ **足元に区分が無いとき、⚠ 「境目が無い」と言わない**
-        const d = B.border([east], { lon: -0.01, lat: 0 }, { visibleRangeM: 900 });
-        if (d.state !== "足元が無い")
+        const d = border([east], { lon: -0.01, lat: 0 }, 900);
+        if (d.value || d.reason !== "noLandformHere")
           failures.push(`足元が無いのに、別のことを言っている: ${JSON.stringify(d)}`);
 
         // ⚠ 5. ⚠ **上限より遠い境目は出さない**（⚠ 歩いて確かめられる範囲まで）
-        const e = B.border([polygon("A", -0.02, 0.01), polygon("B", 0.01, 0.02)], { lon: -0.0005, lat: 0 },
-          { visibleRangeM: 5000 });
-        if (e.state !== "遠い") failures.push(`上限より遠い境目を出している: ${JSON.stringify(e)}`);
+        const e = border([polygon("A", -0.02, 0.01), polygon("B", 0.01, 0.02)], { lon: -0.0005, lat: 0 },
+          5000);
+        if (e.value || e.reason !== "borderBeyondLimit") failures.push(`上限より遠い境目を出している: ${JSON.stringify(e)}`);
 
         // ⚠ 6. ⚠ **コードが違っても、⚠ 表示名が同じなら境目にしない**（2026-09-05 に踏んだ）。
         //   ⚠ **実測: 仙台で「台地･段丘 → 台地･段丘」と出た。**
         //   ⚠ **画面に出るのは名前なので、⚠ 「同じものとの境目」に見える。**
-        const sameName = B.border([west, east], { lon: -0.0005, lat: 0 },
-          { visibleRangeM: 900, classNames: { A: "台地･段丘", B: "台地･段丘" } });
-        if (sameName.state === "ok")
+        const sameName = border([west, east], { lon: -0.0005, lat: 0 },
+          900, { A: "terrace", B: "terrace" });
+        if (sameName.value)
           failures.push(`表示名が同じものを境目にしている: ${JSON.stringify(sameName)}`);
         // ⚠ **名前が違えば、⚠ ちゃんと出す**（⚠ 何でも弾く形になっていないか）
-        const alias = B.border([west, east], { lon: -0.0005, lat: 0 },
-          { visibleRangeM: 900, classNames: { A: "台地･段丘", B: "水部" } });
-        if (alias.state !== "ok" || alias.toCode !== "B")
+        const alias = border([west, east], { lon: -0.0005, lat: 0 },
+          900);
+        if (alias.state !== "ok" || alias.value.to.key !== "waterBody")
           failures.push(`名前が違うのに境目を出していない: ${JSON.stringify(alias)}`);
-        // ⚠ **対照表を渡さないときは、⚠ コードだけで見分ける**（⚠ 前と同じ挙動に落ちる）
-        const withoutTable = B.border([west, east], { lon: -0.0005, lat: 0 }, { visibleRangeM: 900 });
-        if (withoutTable.state !== "ok")
-          failures.push(`対照表が無いときに、⚠ 境目を出さなくなっている: ${JSON.stringify(withoutTable)}`);
+        // 対照表を読めないときは、番号だけで見分ける。別の番号との境目は見つかるが、名を言えないので「読めない」。同じ番号の継ぎ目は、境目にしない
+        const withoutTable = border([west, east], { lon: -0.0005, lat: 0 }, 900, {}), sameCode = border([west, polygon("A", 0, 0.02)], { lon: -0.0005, lat: 0 }, 900, {});
+        if (withoutTable.state !== "unreachable" || withoutTable.reason !== "unknownCode" || sameCode.reason !== "noBorderWithin")
+          failures.push(`対照表が無いときの答えが違う: ${JSON.stringify([withoutTable, sameCode])}`);
 
         // ⚠ **⑦ 最短点を返し、⚠ それが境目の上にあること**（2026-10-10 に足した）。
         //
-        // ⚠ **`m` を測ったのと同じ点を返すだけ**（`border.js` の `nearestFeature` を `restore()` へ通す）。
+        // ⚠ **`m` を測ったのと同じ点を返すだけ**（境目の判定の `findNearestEdge`）。
         //   ⚠ **2 回目の計算をしない**（掟 6）。⚠ **地図に印を置く側は、⚠ この点を読むだけ。**
         // ⚠ **突き合わせる相手は、⚠ 別の道で得たものにする**（`CLAUDE.md` §9）:
         //   ⚠ **境目の経度は作り物の側が知っている。**⚠ **距離は返りの `m` と、⚠ ここで測り直す。**
@@ -1563,13 +1571,13 @@ else {
           const boundary = 139.7533;
           const frame = (code, x0, x1) => ({ properties: { code }, geometry: { type: "Polygon",
             coordinates: [[[x0, 35.96], [x1, 35.96], [x1, 35.98], [x0, 35.98], [x0, 35.96]]] } });
-          const r = B.border([frame("A", 139.74, boundary), frame("B", boundary, 139.77)], { lon: 139.7523, lat: 35.97 },
-            { visibleRangeM: 900 });
+          const r = border([frame("A", 139.74, boundary), frame("B", boundary, 139.77)], { lon: 139.7523, lat: 35.97 },
+            900);
           if (r.state !== "ok") failures.push(`⑦ の作り物で境目が出ていない: ${JSON.stringify(r)}`);
-          else if (![r.point?.lon, r.point?.lat].every(Number.isFinite))
-            failures.push(`境目の点を返していない: ${JSON.stringify(r.point)}`);
+          else if (![r.value.point?.lon, r.value.point?.lat].every(Number.isFinite))
+            failures.push(`境目の点を返していない: ${JSON.stringify(r.value.point)}`);
           else {
-            const { lon, lat } = r.point;
+            const { lon, lat } = r.value.point, { distance } = r.value.displacement;
             // ⚠ **境目は経線なので、⚠ 点の経度は境目の経度・点の緯度は入力の緯度**
             if (Math.abs(lon - boundary) > 1e-6)
               failures.push(`境目の点が境目の上に無い（経度 ${lon} ／ 境目 ${boundary}）`);
@@ -1578,14 +1586,14 @@ else {
             // ⚠ **ここで測り直して、⚠ 返りの `m` と合うこと**（⚠ 別の道で突き合わせる）
             const remeasured = Math.hypot((lon - 139.7523) * METERS_PER_DEGREE * Math.cos(35.97 * Math.PI / 180),
                                          (lat - 35.97) * METERS_PER_DEGREE);
-            if (Math.abs(remeasured - r.m) > 1.5)
-              failures.push(`点までの距離が m と合わない（測り直し ${remeasured.toFixed(1)}m ／ 返り ${r.m}m）`);
+            if (Math.abs(remeasured - distance) > 1.5)
+              failures.push(`点までの距離が m と合わない（測り直し ${remeasured.toFixed(1)}m ／ 返り ${distance}m）`);
           }
           // ⚠ **出せないときは点も返さない**（⚠ 画面が「無い境目」に印を置かないため）
           for (const cannotIssue of [
-            B.border([frame("B", boundary, 139.77)], { lon: 139.74, lat: 35.97 }, { visibleRangeM: 900 }),
-            B.border([frame("A", 139.74, 139.77)], { lon: 139.7523, lat: 35.97 }, { visibleRangeM: 900 }),
-          ]) if ("point" in cannotIssue) failures.push(`出せないのに点を返している: ${JSON.stringify(cannotIssue)}`);
+            border([frame("B", boundary, 139.77)], { lon: 139.74, lat: 35.97 }, 900),
+            border([frame("A", 139.74, 139.77)], { lon: 139.7523, lat: 35.97 }, 900),
+          ]) if (cannotIssue.value) failures.push(`出せないのに点を返している: ${JSON.stringify(cannotIssue)}`);
         }
       }
     }
@@ -1646,10 +1654,10 @@ else {
           if (oneLine.includes(isNarrow))
             failures.push(`/ の 1 行が「${isNarrow}」と言っている（⚠ 向こうが水部のことがある）: 「${oneLine}」`);
       }
-      // ⚠ **判定は border.js の 1 か所**（⚠ / も /deep も同じものを使う）
+      // ⚠ **判定は 1 か所**（⚠ / も /deep も同じものを使う）
       const strippedTop = stripComments("pages/top.js");
-      if (!/parts\.border\(/.test(strippedTop) || !/\{[^}]*\bborder\b[^}]*\} = Konjaku[,;]/.test(stripComments("pages/index-entry.js")))
-        failures.push("top.js が border.js の判定を使っていない（⚠ 判定を 2 か所に持たない）");
+      if (!/parts\.answerBorder\(/.test(strippedTop))
+        failures.push("top.js が find-border.js の判定を使っていない（⚠ 判定を 2 か所に持たない）");
       // ⚠ **古い結果で、いまの画面を上書きしない**（`.claude/rules/javascript.md`）。
       //   ⚠ **名前が在るだけでは足りない**（⚠ わざと壊しても素通りした）。
       //   ⚠ **増やす行と、⚠ 比べる行の両方を見る。**
@@ -1691,7 +1699,7 @@ else {
         if (!mainPart) failures.push("drawEdge の本体を読めない（⚠ この検査が何も見ていない）");
         else {
           const erase = mainPart.search(/borderPoint = null/);
-          const throwError = mainPart.search(/await (?:nearby\.findBorder|parts\.border)\(/);
+          const throwError = mainPart.search(/await (?:nearby\.findBorder|parts\.answerBorder)\(/);
           if (erase < 0) failures.push("drawEdge が、⚠ borderPoint を消していない（⚠ 前の場所の印が残る）");
           else if (throwError < 0) failures.push("drawEdge の中に、境目を頼む所が見つからない（消すのが先かを、見られない）");
           else if (erase > throwError)
@@ -1703,10 +1711,10 @@ else {
               && !/replaceBorder\(\)/.test(mainPart.slice(erase, throwError)))
             failures.push("drawEdge が、⚠ 消したあと・投げる前に印を置き直していない（⚠ 画面に残る）");
         }
-        // ⚠ **点は border.js から借りる。**⚠ **top.js で計算し直さない**（掟 6）
-        for (const forbidden of ["6378137", "isInsideRing", "isInsidePolygon", "nearestOnSegment", "rings"])
+        // ⚠ **点は境目の判定から借りる。**⚠ **画面で計算し直さない**（掟 6）
+        for (const forbidden of ["6378137", "isInsideRing", "isInsidePolygon", "closestOnSegment", "findNearestEdge", "rings"])
           if (strippedTop.includes(forbidden))
-            failures.push(`top.js に border.js の計算が写っている（${forbidden}）`);
+            failures.push(`top.js に find-border.js の計算が写っている（${forbidden}）`);
         // ⚠ **写真の上に出さない**（⚠ その年代にこの境目があった、と読める）
         if (!/const isShown = [^;]*!era/.test(strippedTop))
           failures.push("境目の印が、⚠ 写真を出している間を見ていない");
@@ -1722,7 +1730,7 @@ else {
     failures.length
       ? bad(`土地の境目の作りが壊れている: ${failures.join(" ／ ")}`)
       : ok("土地の境目は、⚠ 1 地点だけ・⚠ 押せる導線なし・⚠ 所要時間なしで、"
-          + "⚠ 字は answer.js が持ち、⚠ 判定は border.js の 1 か所（⚠ 3 通りを言い分ける）");
+          + "⚠ 字は answer.js が持ち、⚠ 判定は find-border.js の 1 か所（⚠ 3 通りを言い分ける）");
   }
 
   // ---- ⚠ ㉕ 文字の大きさが、⚠ 段の外へ散っていないか ----

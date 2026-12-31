@@ -1,4 +1,4 @@
-// 選んだ点の、資料ごとの答えを取る順。届くたびに、その時点の答えを全部渡す。
+// 選んだ点の、資料ごとの答えを取る順と、土地の境目。届くたびに、その時点の答えを全部渡す。
 //   地形と明治期を同時に → 写真。順に頼むと往復が 2 回になり、全部を同時に頼むと、見出しが遅れる。
 //   地形は、詳しい地図 → 無ければ広い地図 → 区分が在れば、盛土や埋立の地図。
 //   写真は、まだ画面が自分で頼んでいる。境目と近くの物も、使う所を移すときに、見出しのあとへ足す。
@@ -6,9 +6,10 @@
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuAnswerPoint
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
+import * as KonjakuFindBorder from "../../domain/land/find-border.js";
 import * as KonjakuSelectHeadline from "../../domain/land/select-headline.js";
 
-const { createAnswer } = KonjakuAnswerType, { selectHeadline } = KonjakuSelectHeadline;
+const { createAnswer } = KonjakuAnswerType, { selectHeadline } = KonjakuSelectHeadline, { findBorder } = KonjakuFindBorder;
 
 /**
  * @param {{ landforms: import("../../domain/land/land-repository.js").LandformRepository }} ports
@@ -103,5 +104,16 @@ const createAnswerPoint = ({ answerLandform, findLandCover, answerPhotoHistory, 
   return { landform, landCover, done: Promise.all([landform, landCover, readPhotos()]).then(() => {}) };
 };
 
-export { createAnswerLandform, createAnswerPoint };
-globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPoint };   // globalThis から引いている側（検査）のための橋
+/**
+ * 土地の境目。地図を 9 枚読むので、見出しのあとに頼む。
+ * @param {Pick<import("../../domain/land/land-repository.js").LandformRepository, "readAround">} landforms
+ * @returns {(point: { lon: number, lat: number }) => Promise<import("../../domain/answer.js").Answer<import("../../domain/land/find-border.js").LandBorder>>}
+ */
+const createAnswerBorder = ({ readAround }) => async (point) => {
+  // 届いた面の形が崩れていて計算できないときは、読めなかったことにする
+  try { return findBorder(await readAround(point), point); }
+  catch { return createAnswer({ state: "unreachable", reason: "tileUnread", source: "landform" }); }
+};
+
+export { createAnswerLandform, createAnswerPoint, createAnswerBorder };
+globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPoint, createAnswerBorder };   // globalThis から引いている側（検査）のための橋

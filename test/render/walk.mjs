@@ -13,7 +13,7 @@ const pageNumber = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>
 <style>body{margin:0;background:var(--bg);font-family:sans-serif} #m{position:relative;height:420px;overflow:hidden;background:#dfe3dc}
 #n,#w{padding:12px;background:var(--surface)}</style>
 <div id="m"></div><div id="n"></div><div id="w"></div>
-${["domain/point", "domain/displacement", "domain/bounds", "text/words", "domain/land/land-cover-classes", "domain/geo", "domain/nearby/border", "source/static-json", "domain/land/landform", "domain/answer",
+${["domain/point", "domain/displacement", "domain/bounds", "text/words", "domain/land/land-cover-classes", "domain/geo", "source/static-json", "domain/land/landform", "domain/answer",
   "source/land/gsi-landform", "source/land/gsi-land-cover", "domain/land/select-headline", "application/land/answer-point", "text/land-names", "source/verify", "source/land", "text/answer", "source/nearby/monuments", "domain/nearby/list", "source/nearby/walks", "text/nearby-words",
     "components/near-list/near-list", "components/near-marks/near-marks"]
     .map((n) => `<script type="module" src="./${n}.js"></script>`).join("")}
@@ -64,8 +64,8 @@ const add = (name, check, more = {}) => CASES.push({ name: `「近く」の地�
 // 境目の点は、選んだ場所から東へ・南へずらした m で渡す
 const provideBorder = (page, lat, lon, east, south) => { const [toLon, toLat] = shiftPlace(lon, lat, east, -south);
   return page.evaluate(([here, point, east, south]) => {
-    T.boundary = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(east, south), bearing: KonjakuDisplacement.directionBetween(here, point),
-      point, evidence: { tiles: 9, absent: 0, unread: 0 } };
+    T.boundary = { state: "ok", reason: null, value: { from: { key: "formerWater" }, to: { key: "waterBody" },
+      displacement: { distance: Math.hypot(east, south), direction: KonjakuDisplacement.directionBetween(here, point) }, point } };
   }, [{ lon, lat }, { lon: toLon, lat: toLat }, east, south]);
 };
 const hitItem = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
