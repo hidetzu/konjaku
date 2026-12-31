@@ -153,11 +153,6 @@
       "count": 85
     }
   },
-  "scripts/generate-about-hero.mjs": {
-    "no-warning-comments": {
-      "count": 19
-    }
-  },
   "scripts/generate-ogp.mjs": {
     "no-warning-comments": {
       "count": 10
