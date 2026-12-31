@@ -166,7 +166,7 @@ for (const [m, width, 倍] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280,
     return `すき間 ${Math.min(...r.重なり).toFixed(1)}px`;
   }, { width, height: 700, setup: (page) => page.addInitScript(([m, northDegrees, 倍]) => { addEventListener("DOMContentLoaded", () => {
     if (倍 > 1) document.documentElement.style.fontSize = "200%";
-    Konjaku.border = async ({ lon, lat }) => ({ ok: true, state: Konjaku.STATE.OK, value: "台地", from: "旧水部", m, 方角: 0, 点: { lon, lat: lat + northDegrees } });
+    Konjaku.border = async ({ lon, lat }) => ({ ok: true, state: Konjaku.STATE.OK, value: "台地", from: "旧水部", m, 方角: "N", 点: { lon, lat: lat + northDegrees } });
   }); }, [m, m / METERS_PER_DEGREE, 倍]) });
 
 足す("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {

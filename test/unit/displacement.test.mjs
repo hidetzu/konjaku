@@ -4,12 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuDisplacement } = loadScript("domain/displacement.js"), { distanceBetween } = KonjakuDisplacement;
+const { KonjakuDisplacement } = loadScript("domain/displacement.js"), { distanceBetween, directionBetween } = KonjakuDisplacement;
 const TOYOSU = { lon: 139.7967, lat: 35.6553 }, URAYASU = { lon: 139.902, lat: 35.654 };
 const isNear = (actual, expected, tolerance) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} と ${expected}`);
 
-test("外へ出すのは、地球の半径と、距離だけ", () => {
-  assert.deepEqual(Object.keys(KonjakuDisplacement), ["EARTH_RADIUS", "distanceBetween"]);
+test("外へ出すのは、地球の半径と、距離と、方角だけ。角度は出さない", () => {
+  assert.deepEqual(Object.keys(KonjakuDisplacement), ["EARTH_RADIUS", "distanceBetween", "directionBetween"]);
 });
 
 test("距離: 同じ点は 0。向きによらない。豊洲から浦安まで約 9.5km", () => {
@@ -43,4 +43,25 @@ test("距離: 端末の控えが読める行とみなす、字の数や null の
 
 test("距離: 桁の外れた数では、例外にせず、近いとも言わない", () => {
   assert.equal(distanceBetween({ lon: 1e308, lat: 1e308 }, TOYOSU) <= 50, false);
+});
+
+// 地図の画素（拡大の段 16）で、deg の向きへ px だけ離れた点。北が 0、東回り。画面で見える向きそのもの
+const SCALE = 2 ** 16 * 256 / (2 * Math.PI), RADIAN = Math.PI / 180;
+const seenAt = ({ lon, lat }, deg, px) => ({ lon: lon + px * Math.sin(deg * RADIAN) / SCALE / RADIAN,
+  lat: Math.atan(Math.sinh(Math.asinh(Math.tan(lat * RADIAN)) + px * Math.cos(deg * RADIAN) / SCALE)) / RADIAN });
+
+test("方角: 8 つの境のどちら側でも、地図で見える向きのほうを答える（沖縄・豊洲・稚内。50m ほどから 5km ほどまで）", () => {
+  const keys = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  for (const from of [{ lon: 127.68, lat: 26.21 }, TOYOSU, { lon: 141.67, lat: 45.42 }]) for (const px of [30, 300, 3000]) keys.forEach((key, i) => {
+    const edge = i * 45 + 22.5;
+    assert.equal(directionBetween(from, seenAt(from, i * 45, px)), key);
+    assert.equal(directionBetween(from, seenAt(from, edge - 1e-4, px)), key, `${edge} 度の手前`);
+    assert.equal(directionBetween(from, seenAt(from, edge + 1e-4, px)), keys[(i + 1) % 8], `${edge} 度の先`);
+  });
+});
+
+test("方角: 同じ点は null。点でない物は例外", () => {
+  assert.equal(directionBetween(TOYOSU, { ...TOYOSU }), null);
+  for (const [a, b] of [[139.7967, 35.6553], [TOYOSU, 139.902], [139.7967, URAYASU], [{}, URAYASU], [{ lon: 139 }, URAYASU]])
+    assert.throws(() => directionBetween(a, b), { name: "TypeError" });
 });

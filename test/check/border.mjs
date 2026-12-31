@@ -67,7 +67,7 @@ const 隣の境目 = [面(向こう, X + 1, Y, X + 2, Y + 1)];
     if (r.why !== why) 欠け.push(`${名}: why が ${r.why}`);
     if (`${e.tiles}/${e.absent}/${e.unread}` !== 枚) 欠け.push(`${名}: 枚数が ${e.tiles}/${e.absent}/${e.unread}（${枚} のはず）`);
     if (new Set(頼んだ).size !== 9 || 頼んだ.length !== 9) 欠け.push(`${名}: ${頼んだ.length} 本頼んでいる`);
-    if (state === "ok" && (r.value !== 表.codes[向こう] || r.from !== 表.codes[自分] || r.方角 !== 2)) 欠け.push(`${名}: ${r.from} → ${r.value}・${r.方角}`);
+    if (state === "ok" && (r.value !== 表.codes[向こう] || r.from !== 表.codes[自分] || r.方角 !== "E")) 欠け.push(`${名}: ${r.from} → ${r.value}・${r.方角}`);
   }
   欠け.length
     ? bad(`境目の答えが、読めたタイルと合わない: ${欠け.slice(0, 4).join(" ／ ")}`)

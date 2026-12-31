@@ -1569,7 +1569,7 @@ else {
 
         // ⚠ 1. ⚠ **別の区分が在れば、⚠ 距離と方角を出す**
         const a = B.境目([西, 東], { lon: -0.0005, lat: 0 }, { 見えている範囲m: 900 });
-        if (a.state !== "ok" || a.toCode !== "B" || a.方角 !== 2)
+        if (a.state !== "ok" || a.toCode !== "B" || a.方角 !== "E")
           欠け.push(`境目を出せていない: ${JSON.stringify(a)}`);
 
         // ⚠ 2. ⚠ **同じ区分の継ぎ目は、⚠ 境目ではない**（2026-09-05 に踏んだ）
@@ -1689,7 +1689,7 @@ else {
       }
       // ⚠ **字は answer.js が持つ**（⚠ `/` 用の 1 行）
       if (!/一行:\s*\(/.test(ans)) 欠け.push("answer.js が、/ 用の 1 行を持っていない");
-      const 一行 = loadScript(["words.js", "answer.js"]).KonjakuAnswer.BORDER.一行({ 方角: 1, m: 230, 区分: "水部" });
+      const 一行 = loadScript(["words.js", "answer.js"]).KonjakuAnswer.BORDER.一行({ 方角: "NE", m: 230, 区分: "水部" });
       if (!一行) 欠け.push("answer.js の 1 行を読めない（⚠ この検査が何も見ていない）");
       else {
         // ⚠ **1 行だけで意味が通ること**（⚠ 見出しが無い。⚠ 何が変わるのかを、⚠ その行が言う）
