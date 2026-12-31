@@ -1,10 +1,7 @@
 // 静的に配っているものを取る、ただ 1 つの口。返事を待つ上限の秒も、ここだけが持つ。
 //
 // なぜ 1 つにするか（hidetzu/konjaku#99）。
-//   実測（2026-09-05・172a680）: 7 か所 / 4 ファイルで取っていた。
-//     top.js       landform.json / area-record.json / muni.json
-//     verify.js    landform.json
-//     deep.js      area-record.json / monument の 2 本
+//   実測（2026-09-05・172a680）: 7 か所 / 4 ファイルで、別々に取っていた。
 //   時間切れを持っていたのは 2 本だけ。
 //   失敗したときの返し方も null / 例外 / {ok:false,data:null} とばらばらだった。
 //
@@ -20,8 +17,7 @@
   // 外への口と同じ 8 秒にする。
   //   別の値にする根拠が、こちらで測れていない。
   //   実測（2026-09-05・本番・10 回ずつ・回線 1 本）は
-  //     landform.json 0.36〜0.44 秒 / area-record.json 0.33〜0.44 /
-  //     muni.json 0.35〜0.58 / （いまは無い）monument/tiles.json 0.31〜0.43。
+  //     landform.json 0.36〜0.44 秒 / muni.json 0.35〜0.58 / （いまは無い）monument/tiles.json 0.31〜0.43。
   //   これは速い回線 1 本の話で、遅い回線でどこまで伸びるかは測っていない。
   //   測っていない値で短く切ると、読めるはずのものを「読めなかった」にする。
   const TIMEOUT_MS = 8000;

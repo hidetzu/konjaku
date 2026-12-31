@@ -31,7 +31,7 @@ CASES.push({
   },
   async check(page) {
     await checkStopped(page);
-    await page.waitForFunction(() => !document.getElementById("save").hidden, null, { timeout: 20000 });   // 答えは、いつもどおり出る
+    await page.waitForFunction(() => !document.getElementById("share").hidden, null, { timeout: 20000 });   // 答えは、いつもどおり出る
     await page.fill("#q", readable);
     await page.press("#q", "Enter");
     await page.locator("#hits button").first().waitFor({ timeout: 20000 });
@@ -61,6 +61,35 @@ CASES.push({
     must(marks === 0, `碑の字が、要素や属性になっている: ${marks} つ`);
     must(said.includes(readable), `碑の字が読めない: ${said}`);
     return said;
+  },
+});
+
+// 碑の名は textContent で出るので、deep.js の esc を通らない。区分コードは esc を通って innerHTML に入る。
+//   コードは国土地理院のタイルの字だが、手元の表（landform.json）に在るものだけが画面へ進む。表にも同じ字を足して、画面まで通す。
+CASES.push({
+  name: "字を無害にする部品が届かなくても、深掘りの「読んだ資料」の区分コードは、タグにならずに読める",
+  path: `/deep?ll=${甲.lat},${甲.lon}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
+  async setup(page) {
+    await withoutEsc(page);
+    await page.route("**/data/landform.json", async (r) => {
+      const res = await r.fetch(), data = await res.json();
+      data.codes[MARKED] = Object.values(data.codes)[0];
+      await r.fulfill({ response: res, json: data });
+    });
+    await page.route(/experimental_landformclassification[12]\//, (r) => r.fulfill({
+      status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { code: MARKED },
+        geometry: { type: "Polygon", coordinates: [[[120, 20], [150, 20], [150, 50], [120, 50], [120, 20]]] } }] }),
+    }));
+  },
+  async check(page) {
+    await checkStopped(page);
+    await page.waitForFunction(() => document.getElementById("readSec")?.hidden === false, null, { timeout: 20000 });
+    const said = await page.locator("#readSec dd").evaluateAll((all) => all.map((e) => e.textContent).filter((t) => t.includes("区分コード")));
+    const marks = await countMarks(page);
+    must(marks === 0, `区分コードが、要素や属性になっている: ${marks} つ`);
+    must(said.length === 2 && said.every((t) => t.includes(readable)), `自然と人工の、2 つの区分コードが読めない: ${JSON.stringify(said)}`);
+    return said.join(" ／ ");
   },
 });
 

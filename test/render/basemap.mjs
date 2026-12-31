@@ -289,7 +289,7 @@ export const CASES = [
     }, async (page, reqs) => {
       must(stopped > 0 && await page.evaluate(() => !globalThis.VTRead), "読む部品が届いている（この検査は何も見ていない）");
       await 画像に戻った(page);
-      await page.waitForFunction(() => !document.getElementById("save").hidden, null, { timeout: 20000 });
+      await page.waitForFunction(() => !document.getElementById("share").hidden, null, { timeout: 20000 });
       must((await page.locator("#gloss").textContent()).trim().length > 2, "答えの字が出ていない");
       must(!reqs.some((u) => u.includes("optimal_bvmap")), "読む部品が無いのに、ベクトルのデータを読みに行っている");
       await 出典は(page, ...画像の);

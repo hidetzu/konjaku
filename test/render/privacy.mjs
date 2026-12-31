@@ -11,7 +11,7 @@ const 相手の名 = ["国土地理院", "防災科学技術研究所", "Cloudfl
 const 言葉 = "北砂三丁目";
 const 広い = { width: 1280, height: 800 }, 狭い = { width: 390, height: 844 };
 // 足元の答えが出て、保存できるようになったところ
-const 答えが出た = (page) => page.waitForFunction(() => !document.getElementById("save").hidden, null, { timeout: 20000 });
+const 答えが出た = (page) => page.waitForFunction(() => !document.getElementById("share").hidden, null, { timeout: 20000 });
 const 並べる = (s) => [...s].sort().join("・") || "（なし）";
 
 // 文から、「いつ」と「だれに」を読む。

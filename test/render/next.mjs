@@ -97,6 +97,25 @@ export const 成り立ちへ = async (page) => {
   await 席を押す(page, "land", "成り立ち");
 };
 // 空中写真の年代が並ぶところまで行く。押したときに、いちばん古い年代がもう出ている。
+const visibleModes = (page) => page.evaluate(() => [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode));
+// 狭い幅の「保存」の場所と、重なっている物。m を渡すと、その見かたに替えてから見る
+const seeSave = async (page, m) => {
+  if (m) await 席を押す(page, m, m);
+  await page.waitForTimeout(350);
+  return page.evaluate(() => {
+    const box = (e) => (e?.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height ? e.getBoundingClientRect() : null);
+    const save = document.getElementById("save"), s = box(save);
+    if (!s) return { isFloating: false, hits: [], visible: 0, isPressable: false };
+    const tabs = document.getElementById("modes").getBoundingClientRect(), isFloating = save.parentElement.id === "bottom", card = isFloating ? null : box(document.getElementById("card"));
+    const others = { 出典: ".attrib__box", 色の意味: "#legend", 高さの説明: "#heightKey > *", 印: ".me", 札: ".me-label", 案内: "#say", 一行: "#did", 検索: "#bar", 名乗り: ".brand", ...(isFloating && { 答え: "#card" }) };
+    const hits = Object.entries(others).filter(([, q]) => { const r = box(document.querySelector(q)); return r && r.left < s.right - .5 && r.right > s.left + .5 && r.top < s.bottom - .5 && r.bottom > s.top + .5; }).map(([name]) => name);
+    const top = Math.max(s.top, card?.top ?? 0), bottom = Math.min(s.bottom, card?.bottom ?? Infinity, tabs.top);
+    // 保存の真下に来る、出典の札と色の意味の、いちばん上
+    const below = Math.max(...["#attribText", "#legend"].map((q) => box(document.querySelector(q))).map((r) => (r && r.right > s.left ? tabs.top - r.top : 0)));
+    return { below, isFloating, bottom: Math.round((tabs.top - s.bottom) * 10) / 10, right: Math.round((innerWidth - s.right) * 10) / 10, width: s.width, height: s.height, hits, visible: Math.round(bottom - top),
+      isPressable: bottom > top && save.contains(document.elementFromPoint((s.left + s.right) / 2, (top + bottom) / 2)) };
+  });
+};
 export const 写真へ = async (page) => {
   await 席を押す(page, "photo", "写真");
   await page.locator("#eras .era[aria-pressed='true']").first().waitFor({ state: "visible" });
@@ -301,17 +320,83 @@ export const CASES = [
     },
   },
 
-  {
-    // 「写真」だけ、保存の場所が違う。見かたを替えてすぐ、前に保存が在った所を押すことがある。
-    name: "「写真」に出入りしてすぐ、前に保存が在った所を押しても、年代も場所も変わらない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  // 狭い幅の「保存」は、どの見かたでも同じ所。ふつうの大きさの端末では、いつも地図の上に浮く。
+  ...[[320, 568], [360, 640], [375, 553], [375, 667], [390, 664], [390, 700], [390, 844]].map(([width, height]) => ({
+    name: `「保存」は、5 つの見かたで同じ所に浮き、行き来しても、保存しても動かず、何とも重ならない（${width}×${height}）`,
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width, height },
     async check(page) {
-      await waitAnswer(page); await waitEras(page); await 上げる(page);
+      const seen = [];
+      // 軽井沢は、明治期の記録が無い
+      for (const [place, ll] of [["豊洲", TOYOSU], ["金沢", "ll=36.5613,136.6563"], ["軽井沢", "ll=36.3418,138.6353"]]) {
+        await page.goto(`${NEXT_BASE}/?${ll}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page); await page.waitForTimeout(600);
+        // 記録が無いと分かるのは、答えのあと。決まった時間では、混んだ機械で間に合わない
+        if (place === "軽井沢") await 待つ(page, () => !document.querySelector('#modes [data-mode="meiji"]').checkVisibility(), "「明治期」が外れた状態");
+        const modes = await visibleModes(page);
+        must(place === "軽井沢" ? !modes.includes("meiji") && ["map", "land", "photo"].every((m) => modes.includes(m)) : modes.length === 5, `${place}: 見かたの数が違う（この検査が何も見ていない）: ${modes}`);
+        for (const m of [...modes, ...modes]) {
+          const r = await seeSave(page, m), label = `${place}・${m}`;
+          // 低い画面では、横に長い色の意味（読み込めなかった断りつき）が 114px に届くことがある。そのときだけ、そのすぐ上へ逃げる
+          const rest = height < 560 && r.below > 114 ? r.below + 4 : 114;
+          must(r.isFloating && Math.abs(r.bottom - rest) < .2 && r.right === 12 && r.width === 56 && r.height === 56, `${label}: 「保存」の場所が違う: ${JSON.stringify(r)}`);
+          must(!r.hits.length && r.isPressable, `${label}: 「保存」が、${r.hits} に重なるか、押せない`);
+        }
+        const isSaved = () => page.locator("#save").getAttribute("aria-pressed");
+        for (const expected of ["true", "false"]) {
+          await page.locator("#save").click(); await waitForWrite(page); await page.waitForTimeout(200);
+          const r = await seeSave(page, null);
+          must(await isSaved() === expected && (r.bottom === 114 || height < 560) && !r.hits.length, `${place}: 押したら、「保存」が動いたか、1 行に重なる: ${JSON.stringify(r)}`);
+        }
+        seen.push(`${place} ${modes.length}`);
+      }
+      return `${seen.join("・")} とも、下のボタンから 114px`;
+    },
+  })),
+  {
+    name: "説明を上げると「保存」は板と出典の上へ逃げ、下ろすと戻る。場所を選ぶまでは、どの見かたでも出さない", path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 700 },
+    async check(page) {
+      await waitAnswer(page); await waitEras(page);
+      for (const m of ["map", "land", "photo", "map"]) { await 席を押す(page, m, m); await page.waitForTimeout(300); must(!await page.locator("#save").isVisible(), `場所を選んでいないのに、「保存」が出ている（${m}）`); }
+      await page.mouse.click(195, 300); await page.waitForTimeout(1200); await waitAnswer(page);
+      const rest = await seeSave(page, "map");
+      must(rest.isFloating && rest.bottom === 114, `場所を選んでも、「保存」が決まった所に出ない: ${JSON.stringify(rest)}`);
+      await page.locator("#tall").click(); await page.waitForTimeout(400);
+      const raised = await seeSave(page, null);
+      must(raised.bottom > 180 && !raised.hits.length && raised.isPressable, `説明を上げたら、「保存」が板か出典に隠れる: ${JSON.stringify(raised)}`);
+      await page.locator("#close").click(); await page.waitForTimeout(400);
+      must((await seeSave(page, null)).bottom === 114, "説明を下ろしても、「保存」が戻らない");
+      return `上げると、下のボタンから ${raised.bottom}px`;
+    },
+  },
+  // 浮かべる所が残らない低い画面では、答えの右。境のすぐ前とすぐ後を見る（top.js の seatSave。字の大きさの 20.5 個分）
+  ...[[390, 656, 2, true], [390, 655, 2, false], [320, 568, 2, false], [667, 375, 1, true], [667, 328, 1, true], [667, 327, 1, false], [667, 375, 1.5, false]].map(([width, height, scale, isFloating]) => ({
+    name: `低い画面の「保存」は、${isFloating ? "浮いたまま" : "答えの右"}で、5 つの見かたとも見えて押せる（${width}×${height}・字 ${scale * 100}%）`,
+    path: "/about", origin: NEXT_BASE, viewport: SP,
+    check: () => 字を替えて(scale, { width, height }, async (page) => {
+      await page.goto(`${NEXT_BASE}/?ll=36.5613,136.6563`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page); await page.waitForTimeout(600);
+      const seen = [];
+      for (const m of ["map", "land", "meiji", "photo", "near"]) {
+        const r = await seeSave(page, m), floats = isFloating || (m === "photo" && width < 480);   // 縦長の「写真」は、中の切り替えに幅が要るので浮いたまま
+        must(r.isFloating === floats, `${m}: 「保存」が${floats ? "浮いていない" : "答えの板に無い"}: ${JSON.stringify(r)}`);
+        must(r.isPressable && r.visible >= 24 && !r.hits.length, `${m}: 「保存」が見えないか、押せないか、重なる: ${JSON.stringify(r)}`);
+        seen.push(`${m} ${r.visible}px`);
+      }
+      return seen.join("・");
+    }),
+  })),
+  {
+    // 低い画面では、「写真」だけ保存の場所が違う。見かたを替えてすぐ、前に保存が在った所を押すことがある。
+    name: "低い画面で「写真」に出入りしてすぐ、前に保存が在った所を押しても、年代も場所も変わらない", path: "/about", origin: NEXT_BASE, viewport: SP,
+    check: () => 字を替えて(2, { width: 320, height: 568 }, async (page) => {
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page);
       const saveCenter = async () => { const b = await page.locator("#save").boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
       const selectedEra = () => page.evaluate(() => document.querySelector('#eras [aria-pressed="true"]')?.dataset.era);
       const pressMode = (mode) => page.evaluate((m) => document.querySelector(`#modes [data-mode="${m}"]`).click(), mode);
+      // 答えの板の保存の所には、替えたあと、年代の札が来る
       await 写真へ(page); const firstEra = await selectedEra(), floatingPoint = await saveCenter();
+      const eraRow = await page.locator("#eras").boundingBox();
       await pressMode("map"); await page.waitForTimeout(600);
-      const dockedPoint = await saveCenter(), before = await 印の下(page);
+      const [dockedX] = await saveCenter(), dockedPoint = [dockedX, eraRow.y + eraRow.height / 2], before = await 印の下(page);
+      must(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest("#save"), dockedPoint), "答えの右の保存と、中の切り替えが、同じ高さに無い（この検査が何も見ていない）");
       await pressMode("photo"); await page.mouse.click(...dockedPoint); await page.waitForTimeout(100);
       must(await selectedEra() === firstEra, "替えてすぐ、保存のつもりで押したら、年代が替わった");
       await page.waitForTimeout(600); await page.mouse.click(...dockedPoint);
@@ -320,7 +405,7 @@ export const CASES = [
       const after = await 印の下(page);
       must(Math.hypot(after.px - before.px, after.py - before.py) < 1, "「写真」から替えてすぐ、保存が浮いていた所を押したら、場所が変わった");
       return "0.5 秒のあいだは、どちらも変わらない";
-    },
+    }),
   },
 
   {
@@ -330,7 +415,7 @@ export const CASES = [
     name: "保存すると一覧に残り、押すとその地点へ戻る", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
       await waitAnswer(page);
-      await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+      await 待つ(page, () => !document.getElementById("share").hidden, "判定");
       const 的 = await page.evaluate(() => {
         const b = document.getElementById("save").getBoundingClientRect();
         return { w: Math.round(b.width), h: Math.round(b.height) };
@@ -485,7 +570,7 @@ CASES.push(
     setup: (page) => page.route("**://mreversegeocoder.gsi.go.jp/**", (r) => r.abort()),
     async check(page) {
       await waitAnswer(page);
-      await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+      await 待つ(page, () => !document.getElementById("share").hidden, "判定");
       const 落ちた = page.waitForEvent("requestfailed", { predicate: (r) => /mreversegeocoder/.test(r.url()) }).catch(() => null);
       await page.locator("#save").click();
       await 待つ(page,
@@ -526,7 +611,7 @@ CASES.push(
     async check(page) {
       const 保存する = async () => {
         await waitAnswer(page);
-        await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+        await 待つ(page, () => !document.getElementById("share").hidden, "判定");
         await page.locator("#save").click();
         await 待つ(page,
           () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
@@ -580,7 +665,7 @@ CASES.push(
     },
     async check(page) {
       await waitAnswer(page);
-      await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+      await 待つ(page, () => !document.getElementById("share").hidden, "判定");
       await page.locator("#save").click();
       const 控えの数 = () => page.evaluate(() =>
         JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]").length);
@@ -667,7 +752,7 @@ CASES.push({
   },
   async check(page) {
     await waitAnswer(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     const 落ちた = page.waitForEvent("requestfailed", { predicate: (r) => /muni\.json/.test(r.url()) }).catch(() => null);
     await page.locator("#save").click();
     await 待つ(page,
@@ -1485,7 +1570,7 @@ CASES.push({
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click();
     await 出たら(page, () => document.getElementById("save").getAttribute("aria-pressed") === "true");
     const 出 = [];
@@ -2652,7 +2737,7 @@ CASES.push({
     { origin: NEXT_BASE }),
   async check(page) {
     await waitAnswer(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click();
     await 待つ(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
@@ -2737,7 +2822,7 @@ CASES.push({
   }),
   async check(page) {
     await waitAnswer(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click();
     await 待つ(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
@@ -3010,7 +3095,7 @@ CASES.push({
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     // ⚠ **地図の側で、⚠ 柱の幅を控える**（⚠ 検索窓と答えの板）
     await page.locator("#save").click();
     await 待つ(page,
@@ -3056,7 +3141,7 @@ CASES.push({
   setup: (page) => 合言葉の口(page, { env: { HANDOFF_TTL_SEC: "600" } }),
   async check(page) {
     await waitAnswer(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click();
     await 待つ(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
@@ -3122,7 +3207,7 @@ CASES.push({
   setup: (page) => 合言葉の口(page, { 落とす: 503 }),
   async check(page) {
     await waitAnswer(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click();
     await 待つ(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
@@ -3466,7 +3551,7 @@ const タブで見る = async (page, 見る, { 控え = JSON.stringify([点に�
     const 地図 = async (名, opts) => {
       const t = await 開く(`/?ll=${点の名[名]}`, opts);
       await waitAnswer(t);
-      await 待つ(t, () => !document.getElementById("save").hidden, "保存");
+      await 待つ(t, () => !document.getElementById("share").hidden, "判定");
       return t;
     };
     const 印 = (t) => t.evaluate(() => document.getElementById("save").getAttribute("aria-pressed") === "true");
@@ -4020,7 +4105,9 @@ for (const [幅, 高, 倍] of [[320, 640, 1], [390, 844, 1], [1280, 800, 1], [32
       const 帯 = document.querySelector(".tabs"), 狭い = getComputedStyle(帯).position === "fixed", 下 = 狭い ? 帯.getBoundingClientRect().top : innerHeight;
       if (道 !== null && (一行.top < 0 || 一行.bottom > 下 + 1 || 一行.height < 10)) 悪い.push(`1 行が画面に見えていない（${一行.top | 0}〜${一行.bottom | 0} ／ ${下 | 0}）`);
       if (道 !== null && 狭い && 一行.bottom > 板.top + 1) 悪い.push("1 行が、答えの段に重なる");
-      if (倍 === 1 && 一行.height > 45) 悪い.push(`1 行が 2 段になっている（${一行.height}px）`);
+      // 狭い幅では浮いた保存の左に並ぶので、320px では「した」と「見る」で 2 段になる。それぞれの字の途中では折らない
+      const lines = (e) => { const q = document.createRange(); q.selectNodeContents(e); return new Set([...q.getClientRects()].map((r) => Math.round(r.top))).size; };
+      if (倍 === 1 && (一行.height > (innerWidth < 360 ? 64 : 45) || [...document.getElementById("did").children].some((e) => lines(e) > 1))) 悪い.push(`1 行が折れている（${一行.height}px）`);
       const 口 = document.querySelector(".did__go");
       if (道 !== null && !!見える(口) !== 道) 悪い.push(`1 行の口が${道 ? "出ていない" : "出ている"}`);
       return 悪い.length ? `${何}: ${悪い.join("・")}` : "";
@@ -5171,7 +5258,7 @@ CASES.push({
   ]),
   async check(page) {
     await waitAnswer(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click();
     await 待つ(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
@@ -6325,7 +6412,7 @@ CASES.push({
     await waitAnswer(page);
     // ⚠ **押せるものを一通り押す**（⚠ 送る口を全部通す）
     await ひらく(page);
-    await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+    await 待つ(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click(); await waitForWrite(page);
     await 数まで(page, () => 送った.filter((b) => b?.event_type === "save_place").length, 1);
     await page.waitForTimeout(300);
@@ -6722,7 +6809,7 @@ CASES.push({
     },
     async check(page) {
       await waitAnswer(page);
-      await 待つ(page, () => !document.getElementById("save").hidden, "保存");
+      await 待つ(page, () => !document.getElementById("share").hidden, "判定");
       const 前 = await 答えの場所(page);
       let 放す; 待たせる = new Promise((ok) => { 放す = ok; });
       try {
@@ -6757,7 +6844,7 @@ const 地図で選ぶ = async (page) => {
 };
 const 開き直す = async (page, 操作) => {
   await 操作();
-  await 待つ(page, () => !!document.getElementById("deepLink") && !document.getElementById("save").hidden, "判定");
+  await 待つ(page, () => !!document.getElementById("deepLink") && !document.getElementById("share").hidden, "判定");
   return 答えが追いつく(page);
 };
 const 名乗り = (page) => page.evaluate(() =>
@@ -6888,7 +6975,7 @@ CASES.push({
       // ⚠ `名` は、⚠ その場面で飛ぶはずの計測の入口。⚠ 判定し直さない場面では渡さない
       const 確かめる = async (何, 鍵, 名 = null) => {
         await page.waitForFunction((字) => document.getElementById("kickText").textContent === 字
-          && !document.getElementById("save").hidden, 表.W[鍵], { timeout: 15000 }).catch(() => {});
+          && !document.getElementById("share").hidden, 表.W[鍵], { timeout: 15000 }).catch(() => {});
         await ひらく(page);
         const r = await page.evaluate(() => ({
           字: document.getElementById("kickText").textContent,
@@ -6961,7 +7048,7 @@ CASES.push({
   path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     const 見る = async (何, 出どころ, 点) => {
-      await 待つ(page, () => !document.getElementById("save").hidden, "判定");
+      await 待つ(page, () => !document.getElementById("share").hidden, "判定");
       await 答えが追いつく(page);
       const 置 = await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)));
       const 場所 = JSON.parse(置[覚え] ?? "null");
@@ -9044,7 +9131,7 @@ for (const [名, ll, 手] of [
     async check(page) {
       await waitAnswer(page); await waitEras(page); await 写真へ(page);   // 「地図だけ」のまま選んでも、年代は出る
       const 初 = await いま(page);
-      must(初.押 === 初.並[0] && 初.絵 === 初.並[0] && 初.保存 && !初.答え, `いちばん古い年代と保存だけになっていない: ${JSON.stringify(初)}`);
+      must(初.押 === 初.並[0] && 初.絵 === 初.並[0] && !初.保存 && !初.答え, `場所を選ぶ前の「写真」が、いちばん古い年代だけになっていない: ${JSON.stringify(初)}`);
       // 撮った所の名は画面に出さない。読み上げには残す
       const 言う = [];
       for (const [i, 字] of [[1, "空中写真 1945–50（米軍撮影）"], [2, "空中写真 1961–69"], [0, "空中写真 1936–42（陸軍撮影）"], [2, "空中写真 1961–69"]]) {
@@ -9054,6 +9141,7 @@ for (const [名, ll, 手] of [
       }
       const 三 = 初.並[2];
       await 移る(page); await 年代になる(page, 三, "場所を替えたら、年代が変わった");
+      const chosen = await いま(page); must(chosen.保存 && !chosen.答え, `場所を選んだ「写真」が、年代と保存だけになっていない: ${JSON.stringify(chosen)}`);
       must((await 地図の状態(page)).見る === "photo", "場所を替えたら、「写真」でなくなった");
       page.無い = [初.並[0], 三];
       await page.mouse.click(100, 250);   // 同じ一帯の別の点。確かめ直しで、その年代が無くなる
