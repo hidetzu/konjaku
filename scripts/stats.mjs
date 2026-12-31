@@ -12,10 +12,10 @@
 //   npm run stats -- --sql           打つ SQL を出すだけ（叩かない）
 //
 // リピーター率は出さない。訪問の印は 1 日で消えるので、測れない。
-import { execFileSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { dateString, daysAgo } from "../public/domain/record-date.js";
+import { DEEP_OPENED, buildEntry, createRunner, loginGuidance, needsLogin, readFailureReason, runOnce } from "./usage-db.mjs";
 
 const arg = (k, d = null) => {
   const a = process.argv.find((x) => x.startsWith(`--${k}=`));
@@ -24,45 +24,7 @@ const arg = (k, d = null) => {
 const DAYS = Number(arg("days", 14));
 const OUT = arg("out", null);
 const SQL_ONLY = arg("sql", false);
-const DB = "konjaku";
 
-// 訪問の入口。訪問（`session_id`）の最初の行の `referrer` を、その訪問の入口とする。
-//
-// `referrer` 列は「その画面を開いた直前の出どころ」で、訪問の入口ではない。サイト内のリンクは `?from=` を運ばないので、
-//   `about?from=app-village` から地図へ進むと、2 行目からは `konjaku` になる。
-//   行のまま束ねると、同じ訪問が 2 つに割れて、「app-village から来た人は誰も地図を使っていない」と読めてしまう。
-// 記録の側では畳まない。同じ列に 2 つの意味が混ざる期間ができる。
-//
-// 印を置けなかった行（`session_id` が無い）は結べない。黙って落とすと全体が小さく見えるので、問い 6 が本数を名乗る。
-//   下の `IS NOT NULL` は、消しても答えは変わらない（`NULL` は `JOIN` で結ばれない）。意図を書いてあるだけ。
-//
-// SQL の中に `--` のコメントを書かない。`run()` が 1 行に潰すので、`--` から後ろが全部消える。
-//
-// 日数を渡さなければ全期間。判定の道具（`npm run gate`）が全期間で読む。
-const dayCondition = (days) => (days === null ? "" : `created_at >= '${daysAgo(days)}' AND `);
-
-const entryCte = (days) => `訪問の入口 AS (
-                 SELECT session_id, referrer FROM (
-                   SELECT session_id, referrer,
-                          ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY id) AS 番
-                   FROM events_simple
-                   WHERE ${dayCondition(days)}session_id IS NOT NULL
-                 ) WHERE 番 = 1
-               )`;
-
-// 訪問の最初の入口。見るのは、先頭の行ではなく、最初に入口を名乗った行。
-//   `entry_point` を持つのは、地図を開いた行と深掘りの行だけ。先頭の行を見ると、ほぼ全部が「入口なし」になる。
-const firstEntryCte = (days) => `訪問の最初の入口 AS (
-                 SELECT session_id, entry_point FROM (
-                   SELECT session_id, entry_point,
-                          ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY id) AS 番
-                   FROM events_simple
-                   WHERE ${dayCondition(days)}session_id IS NOT NULL AND entry_point IS NOT NULL
-                 ) WHERE 番 = 1
-               )`;
-
-const buildEntry = (days = null, { shouldIncludeFirstEntry = false } = {}) =>
-  `WITH ${[entryCte(days), ...(shouldIncludeFirstEntry ? [firstEntryCte(days)] : [])].join(",\n               ")}`;
 const entry = buildEntry(DAYS);
 
 // 問いごとに 1 本。1 つの SQL に詰め込まない（何を見ているか読めなくなる）。
@@ -99,17 +61,12 @@ const query = [
     heading: "3. どこまで進んだか（訪問の数）",
     // 「くわしく」は、段に出さない。`detail_view` は狭い画面で押したときだけ飛んでいたので、ほかの段と並べると「読まれなかった」に読める。
     //   いまは送らず、届いても受けない。進んだ数は page_load（page: deep）で分かる。前の行は、13 か月たつまで残るので、問い 1 には出る。
-    // 深掘りは 2 通りの記録から数える。いまは `page_load`（page: deep）、2026-09-08 より前は `deep_accessed`。
-    //   片方だけにすると、その日を境に深掘りが 0 になる。
     description: "⚠ 流入元は訪問の入口。⚠ 端末をまたぐと別の訪問になる。⚠ スマホで調べて PC で深掘りは、2 つに割れる。⚠ くわしくは段に出さない（下の「出していないもの」）",
     sql: `${entry}
           SELECT i.referrer AS 流入元,
                  COUNT(DISTINCT e.session_id) AS 訪問,
                  COUNT(DISTINCT CASE WHEN e.event_type='map_opened'    THEN e.session_id END) AS 調べた,
-                 COUNT(DISTINCT CASE WHEN e.event_type='deep_accessed'
-                                       OR (e.event_type='page_load'
-                                           AND json_extract(e.metadata, '$.page')='deep')
-                                     THEN e.session_id END) AS 深掘り,
+                 COUNT(DISTINCT CASE WHEN ${DEEP_OPENED} THEN e.session_id END) AS 深掘り,
                  COUNT(DISTINCT CASE WHEN e.event_type='save_place'    THEN e.session_id END) AS 保存,
                  COUNT(DISTINCT CASE WHEN e.event_type='shared'        THEN e.session_id END) AS 共有
           FROM events_simple e JOIN 訪問の入口 i ON i.session_id = e.session_id
@@ -182,74 +139,11 @@ const formatTable = (rows) => {
           ...rows.map(rowOf)].join("\n");
 };
 
-// 読めなかったときは、理由を先に出す。
-//
-// `execFileSync` の `e.message` は `Command failed: <コマンド全文>` の 1 行で、ほとんどを SQL が占める。切っても末尾を取っても、理由は出ない。
-// 理由は 3 か所に散るので、全部見る。
-//
-//   stderr                  wrangler が書く。いつも書くとは限らない
-//   stdout                  JSON ではなく字を返すことがある
-//   status / signal / code  走らせた側しか持っていない。こちらの不具合か、走らせ方かを分けられる
-//
-// 「読めなかった」と「理由が返っていない」を混ぜない。
-const readFailureReason = (e, limit = 300) => {
-  const textOf = (x) => String(x ?? "").split("\n").map((t) => t.trim())
-    .filter((t) => t && !/^Command failed:/.test(t));
-  const statedLines = [...new Set([...textOf(e?.stderr), ...textOf(e?.stdout), ...textOf(e?.message)])];
-  // 走らせた側しか持っていない印。相手が黙っていても、これは残る。
-  const failureMarks = [
-    e?.code && `code=${e.code}`,
-    Number.isInteger(e?.status) && `終了コード=${e.status}`,
-    e?.signal && `signal=${e.signal}`,
-  ].filter(Boolean);
-  const sentence = [...statedLines, ...failureMarks].join(" ／ ");
-  return sentence ? sentence.slice(0, limit)
-    : "理由が返っていない（⚠ stderr も stdout も終了コードも空。⚠ 走らせ方のほうを疑う）";
-};
-
-// ログインが要る、と wrangler が言っているか。言い方は版で違うので、いくつか見る。
-//   認証のサーバに届かなかっただけのときは、ログインし直しても直らないので、含めない。
-const needsLogin = (e) => {
-  const statedLines = [e?.stderr, e?.stdout, e?.message].map((x) => String(x ?? "")).join("\n")
-    .split("\n").filter((t) => !/^Command failed:/.test(t.trim())).join("\n");
-  return /necessary to set a CLOUDFLARE_API_TOKEN|Not logged in|Did not login|No credentials (were )?found|auth token has expired/i.test(statedLines)
-    && !/could not be reached/i.test(statedLines);
-};
-const loginGuidance = "Cloudflare へのログインが要る。`npx wrangler login` のあとに、もう一度流す";
-
-const runOnce = (sql) => {
-  const out = execFileSync("npx", ["--yes", "wrangler", "d1", "execute", DB, "--remote", "--json",
-    "--command", sql.replace(/\s+/g, " ")],
-    // stderr を画面へ流さない。流すと、同じ理由が何度も出る（理由は、readFailureReason() が 1 回だけ出す）。
-    { encoding: "utf8", maxBuffer: 1 << 24, stdio: ["pipe", "pipe", "pipe"] });
-  // `--json` でも前後に飾りが混じることがある。`[` から後ろだけ読む。
-  const i = out.indexOf("[");
-  if (i < 0) throw new Error(`wrangler の返りを読めない: ${out.slice(0, 200)}`);
-  // results が無い返りを空の表にしない。読めなかったものが「0 件」になる。
-  const row = JSON.parse(out.slice(i))[0]?.results;
-  if (!Array.isArray(row)) throw new Error(`wrangler の返りに結果が無い: ${out.slice(i, i + 200)}`);
-  return row;
-};
-
-// 1 回だけやり直す。1 本目だけが落ちることがあり、同じ SQL を叩き直すと通る。なぜかは分かっていない。
-//   何度も叩くと、相手が落ちているときに迷惑をかける。
-// 黙ってやり直さない。名乗らないと、どれくらい起きているかが見えなくなる。
-const retries = [];
-// 叩く側と理由の作り手は差せる。検査が、本番の D1 抜きで回数を数えるため。
-const createRunner = (execute, reason, cache = retries) => (sql, heading = "") => {
-  try { return execute(sql); }
-  catch (e) {
-    if (needsLogin(e)) throw e;   // やり直しても通らない
-    const answer = execute(sql);   // ここで落ちたら、呼ぶ側が「読めなかった」を出す
-    cache.push({ heading, reason: reason(e) });   // 通ってから控える。先に控えると、落ちた分まで「通った」になる
-    return answer;
-  }
-};
-const run = createRunner(runOnce, (e) => readFailureReason(e, 120));
+const retries = [];   // やり直して通った分
+const run = createRunner(runOnce, (e) => readFailureReason(e, 120), retries);
 
 // 検査が、幅の計算だけを呼ぶ。叩く側（wrangler）は呼ばない。
-export const __test = { displayWidth, pack, formatTable, entry, buildEntry, query, readFailureReason, createRunner,
-  runOnce, needsLogin, loginGuidance };
+export const __test = { displayWidth, formatTable, query };
 
 // 直に走らせたときだけ、実際に叩く。`import` しただけで、検査が本番の DB を触りに行かないように。
 const isMainScript = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop());

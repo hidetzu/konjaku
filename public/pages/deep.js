@@ -14,6 +14,8 @@
 //   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuNearMap from "../map/map-range.js";
+import * as KonjakuArrangePhotos from "../application/land/arrange-photos.js";
+import * as KonjakuArrangeNearby from "../application/nearby/arrange-nearby.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
@@ -136,12 +138,14 @@ const createDeepPage = (parts) => (root, arg, host) => {
   //   災害の名と種別は、出典の字をそのまま出す。年を 1 つに丸めない（「(1884、他)」もある）。
   //   距離は、選んだ場所から測っている。「現在地から」とは言わない。
   const disasterNote = KonjakuAnswer.MONUMENT_NOTE;
-  const numberedMap = { z: 16, width: 480, height: 360, margin: 24 };   // 東京で約 930m × 700m
+  const numberedMap = { zoom: 16, width: 480, height: 360, margin: 24 };   // 東京で約 930m × 700m
 
   // 境目を出せなかったわけを、計測で送る字にする。ここに無いわけは「読めなかった」
   const borderTallies = { borderBeyondLimit: "遠い", borderBeyondView: "遠い", noBorderWithin: "見えない", notFullySeen: "見えない", noLandformHere: "足元が無い" };
-  const borderRow = ({ point, displacement: { distance: m, direction: bearing }, to }) => ({
-    point, m, name: KonjakuAnswer.BORDER.name(KonjakuLandNames.findLandformName(to.key)), rows: [KonjakuAnswer.BORDER.directionText({ bearing, m })] });
+  // 1 つの物の、名と、その下の行
+  const toRows = ({ kind, displacement: { distance: m, direction: bearing }, subject }) => kind === "border"
+    ? { name: KonjakuAnswer.BORDER.name(KonjakuLandNames.findLandformName(subject.to.key)), rows: [KonjakuAnswer.BORDER.directionText({ bearing, m })] }
+    : { name: subject.name, rows: [KonjakuAnswer.MONUMENT.fromHere(m), ...KonjakuAnswer.MONUMENT.description(subject, `　［${subject.disasterKind}］`)] };
 
   async function drawNear(point, landform) {
     const [b, { monuments, radius }] = await Promise.all([
@@ -154,27 +158,21 @@ const createDeepPage = (parts) => (root, arg, host) => {
     tally(b?.value ? "ok" : borderTallies[b?.reason] ?? "読めなかった");
 
     const B = KonjakuAnswer.BORDER;
-    const border = b?.value ? borderRow(b.value) : null;
-    const monumentList = (monuments.value ?? []).map(({ point, displacement: { distance: m }, subject }) => ({
-      point, m, name: subject.name,
-      rows: [KonjakuAnswer.MONUMENT.fromHere(m),
-        ...KonjakuAnswer.MONUMENT.description(subject, `　［${subject.disasterKind}］`)],
-    }));
-
-    const { fits, doesNotFit, frame } = fitToMap(point, [...(border ? [border] : []), ...monumentList].sort((x, y) => x.m - y.m));
-    // 境目は畳まない。地図に入らないときは、番号なしで並べる
-    nearItems.replaceChildren(...fits.map((x, i) => surroundingRows(x, i + 1)),
-      ...doesNotFit.filter((x) => x === border).map((x) => surroundingRows(x)));
-    const farMonuments = doesNotFit.filter((x) => x !== border);
+    const border = b?.value ?? null, monumentList = monuments.value ?? [];
+    const { numbered, unnumbered, far, fit } = KonjakuArrangeNearby.arrangeNearby({ border, monuments: monumentList,
+      fitPoints: (points) => KonjakuNearMap.fitPlaces(point, points, numberedMap) });
+    nearItems.replaceChildren(...numbered.map(({ item }, i) => surroundingRows(toRows(item), i + 1)),
+      ...unnumbered.map((item) => surroundingRows(toRows(item))));
     nearEl.hidden = !nearItems.children.length;
-    nearMap.hidden = !fits.length;
-    if (fits.length) nearMap.innerHTML = layImage({ base: `${Konjaku.GSI}/pale`, ext: "png", ...frame })
-      + placeNumbers(fits, frame.point)
-      + `<span class="near__here" style="left:${frame.point.left}%;top:${frame.point.top}%"></span>`
+    nearMap.hidden = !numbered.length;
+    const { zoom, width, height } = numberedMap;
+    if (numbered.length) nearMap.innerHTML = layImage({ base: `${Konjaku.GSI}/pale`, ext: "png", zoom, frame: { left: fit.x0, top: fit.y0, width, height } })
+      + placeNumbers(numbered, fit.here)
+      + `<span class="near__here" style="left:${fit.here.left}%;top:${fit.here.top}%"></span>`
       + creditTag;
-    farFold.hidden = !farMonuments.length;
-    farLead.textContent = `少し遠い碑（${farMonuments.length} つ）`;
-    farItems.replaceChildren(...farMonuments.map((x) => surroundingRows(x)));
+    farFold.hidden = !far.length;
+    farLead.textContent = `少し遠い碑（${far.length} つ）`;
+    farItems.replaceChildren(...far.map((item) => surroundingRows(toRows(item))));
 
     // 区分の境目であって、現地の見た目の境目ではない。読めなかったときは、そう言う。
     //   境目は足元の区分から測るので、足元の地形を読めなければ、境目も読めない（地図の「近く」と同じ）
@@ -184,9 +182,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
     say(monLead, monuments.state === "unreachable"
       ? KonjakuAnswer.MAP.monumentsUnreadable
       : !monumentList.length ? KonjakuAnswer.MONUMENT.absent(radius)
-      : monumentList.length > farMonuments.length ? disasterNote : "");
+      : monumentList.length > far.length ? disasterNote : "");
     // 断りは、碑の在る所に置く。碑が「少し遠い碑」にだけ在るときは、その中で言う
-    say(farNote, monumentList.length && monumentList.length === farMonuments.length ? disasterNote : "");
+    say(farNote, monumentList.length && monumentList.length === far.length ? disasterNote : "");
     say(nearFrom, [border ? B.credit : "",
       monuments.state === "unreachable" ? "" : KonjakuAnswer.MONUMENT.credit].filter(Boolean).join("　"));
     nearSec.hidden = false;
@@ -222,16 +220,6 @@ const createDeepPage = (parts) => (root, arg, host) => {
     li.append(bodyEl);
     return li;
   };
-
-  // どれを地図に入れるか、地図をどこに置くかは map-range.js が決める。
-  function fitToMap(point, items) {
-    const { z, width, height, margin } = numberedMap;
-    const fit = KonjakuNearMap.fitPlaces(point, items.map((x) => x.point ?? null),
-      { zoom: z, width: width, height: height, margin: margin });
-    return { fits: fit.inside.map(({ index, left, top }) => ({ ...items[index], left: left, top: top })),
-      doesNotFit: fit.outside.map((index) => items[index]),
-      frame: { z, x0: fit.x0, y0: fit.y0, width, height, point: { left: fit.here.left, top: fit.here.top } } };
-  }
 
   // この一帯の地盤と揺れ（J-SHIS）。
   //   微地形と揺れの見込みを、因果でつながない。別々の項目として並べるだけ。
@@ -411,7 +399,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     // 1 枚も見ていなければ、「色が付いていません」と言わない
     if (!Object.values(a.tiles).some(Boolean)) return;
     // 土地の区分だけの割合。堤防は線なので入っていない
-    const { shares, shown, omittedCount, minPercent } = a;
+    const { shares, shown } = a;
     // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い
     const note = KonjakuAnswer.areaNote(a, shares);
     if (note) {
@@ -426,15 +414,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     aroundLead.textContent = "明治期、この一帯はどうだったか";
     sharesEl.innerHTML = shown.map(({ name, percent }) => `<li><span class="bar"><i style="width:${percent}%"></i></span>`
       + `<span class="pc">${percent}%</span><span class="nm">${esc(name)}</span></li>`).join("");
-    // 分母を必ず書く。数えられなかったぶんも隠さない
-    aroundNote.textContent =
-      `約 1.2km × 0.8km で数えた ${shares.denominator.toLocaleString()} 画素の割合です。`
-      + (a.transparentPixels
-        ? `ほかに、色の付いていない画素が ${a.transparentPixels.toLocaleString()} ありました。`
-          + `「何も無かった」という意味ではありません。`
-        : "")
-      + (omittedCount ? `${minPercent}% 未満の ${omittedCount} 区分は、省いています。` : "")
-      + KonjakuAnswer.areaLineNote(shares.line);
+    aroundNote.textContent = KonjakuAnswer.areaCountNote(a);
   }
 
   // どう変わったか。この画面の主役。
@@ -445,23 +425,16 @@ const createDeepPage = (parts) => (root, arg, host) => {
   //     言うのは「いつの絵か」までで、読むのは利用者。
   const photoWindow = { width: 320, height: 240 };   // 切り取る広さ（タイルの px）。東京で約 620m × 460m
 
-  // タイルを、窓に掛かるぶんだけ敷く。x0・y0 は、窓の左上（その縮尺の、世界の px）。
-  //   置く位置と大きさは、窓に対する割合（%）で書く。窓の幅は画面で変わり、px で書くと、真ん中の印がこの地点からずれる。
-  function layImage({ base, ext, z, x0, y0, width, height, pointTile }) {
-    const out = [];
-    for (let x = Math.floor(x0 / 256); x * 256 < x0 + width; x++)
-      for (let y = Math.floor(y0 / 256); y * 256 < y0 + height; y++) {
-        // その地点が乗っている 1 枚に印を付ける。絵が届いたかは、この 1 枚で見る（届きを見る）
-        const site = pointTile && x === pointTile.x && y === pointTile.y ? " data-point" : "";
-        out.push(`<img src="${esc(`${base}/${z}/${x}/${y}.${ext}`)}" alt="" loading="lazy"${site}`
-          + ` style="left:${(x * 256 - x0) / width * 100}%;top:${(y * 256 - y0) / height * 100}%;`
-          + `width:${256 / width * 100}%;height:${256 / height * 100}%">`);
-      }
-    return out.join("");
-  }
-  // この地点を真ん中に置いた、写真の窓
-  const createPhotoPane = (base, z, x, y, px, py, ext) => layImage({ base, ext, z, ...photoWindow, pointTile: { x, y },
-    x0: x * 256 + px - photoWindow.width / 2, y0: y * 256 + py - photoWindow.height / 2 });
+  // タイルを、窓に掛かるぶんだけ敷く。
+  const layImage = ({ base, ext, zoom, frame, pointTile }) => KonjakuNearMap.layTiles(frame, zoom).map(({ x, y, left, top, width, height }) => {
+    // その地点が乗っている 1 枚に印を付ける。絵が届いたかは、この 1 枚で見る（届きを見る）
+    const site = pointTile && x === pointTile.x && y === pointTile.y ? " data-point" : "";
+    return `<img src="${esc(`${base}/${zoom}/${x}/${y}.${ext}`)}" alt="" loading="lazy"${site}`
+      + ` style="left:${left}%;top:${top}%;width:${width}%;height:${height}%">`;
+  }).join("");
+  // この地点を真ん中に置いた、写真の窓。center は、地図の画素
+  const createPhotoPane = ({ base, zoom, ext }, center) => layImage({ base, ext, zoom, frame: KonjakuNearMap.centerWindow(center, photoWindow),
+    pointTile: { x: Math.floor(center.x / 256), y: Math.floor(center.y / 256) } });
 
   // 空中写真の年代。例外が出た年代も、並びが無いときの 7 年代も、「読めなかった」に入っている
   const askPhotos = async (point) => KonjakuEraNames.toPhotosView(await parts.answerPhotoHistory(point));
@@ -508,51 +481,39 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
   async function drawTime(point) {
     timeSec.hidden = true;
-    const frame = [];
-    let absent = "";
-
-    // ① 明治期の地図。タイルの URL は、答えの evidence に在る
+    // 明治期を先に頼み、届いてから写真を頼む
     const m = await askLandCoverAgain(point), a = KonjakuLandNames.toLandCoverView(m);
-    // 画素の位置まで控えているときだけ絵を出す。
-    //   資料が作られていない地域では、タイルは控えていても画素が無い。
-    if (m.evidence?.tile && Array.isArray(m.evidence.pixel) && m.evidence.pixel.length === 4) {
-      const px = m.evidence.pixel;   // [x, y, px, py]
-      const base = Konjaku.tileSource(m.evidence.tile);
-      const z = Number(m.evidence.tile.match(/\/(\d+)\/\d+\/\d+\.\w+$/)?.[1] ?? 16);
+    const photoHistory = await parts.answerPhotoHistory(point), latest = Konjaku.LATEST;
+    const { pictures, first } = KonjakuArrangePhotos.arrangePhotos({ landCover: m, photoHistory, latest });
+    if (!first) return;
+
+    const describePicture = (picture) => {
       // 面の分類のときだけ「○○ でした」と言い切る。ほかは、なぜ言えないかを字にする。
-      //   線（堤防）は、描かれているとだけ言う（字は answer.js。字を決めていない線は、前のまま）。
-      frame.push({ image: createPhotoPane(base, z, px[0], px[1], px[2], px[3], "png"),
-                year: "明治期",
-                explanation: a.kind === "area" ? `${a.value} でした`
-                  : (a.kind === "structure" && KonjakuAnswer.MEIJI_DRAWN[a.value])
-                    || (KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass) });
-    } else {
-      // 絵を出せないときも、枠は消さない。「含んでいない（404）」と「読めなかった」は別の字で言う。
-      //   絵が無いので、ボタンは作らない。なぜ無いかを、下に 1 行で言う。
-      absent = KonjakuAnswer.MEIJI_NONE[a.reason] ? `明治期: ${KonjakuAnswer.MEIJI_NONE[a.reason]}` : "";
-    }
+      //   線（堤防）は、描かれているとだけ言う。
+      if (picture.key === "landCover") return { year: "明治期",
+        explanation: a.kind === "area" ? `${a.value} でした`
+          : (a.kind === "structure" && KonjakuAnswer.MEIJI_DRAWN[a.value])
+            || (KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass) };
+      if (picture.key === "latest") return { year: latest.label, explanation: latest.sub };
+      const { label, sub } = KonjakuEraNames.findEraName(picture.key);
+      return { year: label, explanation: sub || "空中写真" };
+    };
+    const createImage = (picture) => {
+      if (picture.key === "landCover") {
+        const { tile, tilePixel: [x, y, px, py] } = picture;
+        return createPhotoPane({ base: Konjaku.tileSource(tile), ext: "png", zoom: Number(tile.match(/\/(\d+)\/\d+\/\d+\.\w+$/)?.[1] ?? 16) }, { x: x * 256 + px, y: y * 256 + py });
+      }
+      const { zoom } = picture, from = picture.key === "latest" ? { base: `${Konjaku.GSI}/${latest.id}`, ext: latest.ext } : { base: picture.baseUrl, ext: picture.ext };
+      return createPhotoPane({ ...from, zoom }, KonjakuNearMap.pixelAt(point, zoom));
+    };
+    const frame = pictures.map((picture) => ({ key: picture.key, image: createImage(picture), ...describePicture(picture) }));
 
-    // ② 空中写真。残っている年代だけ。古い順
-    const photos = await askPhotos(point);
-    for (const e of photos.remaining) {
-      const t = Konjaku.tileOf(point, e.zoom);
-      frame.push({ image: createPhotoPane(e.baseUrl, e.zoom, t.x, t.y, t.px, t.py, e.ext),
-                year: e.label, explanation: e.sub || "空中写真" });
-    }
-
-    // ③ いま。最新の空中写真（verify.js の LATEST）
-    const L = Konjaku.LATEST;
-    if (L) {
-      const z = Math.min(Math.max(16, L.min), L.max);
-      const t = Konjaku.tileOf(point, z);
-      frame.push({ image: createPhotoPane(`${Konjaku.GSI}/${L.id}`, z, t.x, t.y, t.px, t.py, L.ext),
-                year: L.label, explanation: L.sub });
-    }
-
-    if (!frame.length) return;
     timeSec.hidden = false;
-    timeLead.textContent = photoHeading(photos, a.reason);
-    say(timeMiss, absent);
+    timeLead.textContent = photoHeading(KonjakuEraNames.toPhotosView(photoHistory), a.reason);
+    // 明治期の絵を出せないときは、なぜ無いかを、下に 1 行で言う。絵が無いので、ボタンは作らない。
+    //   「含んでいない（404）」と「読めなかった」は別の字で言う。
+    const hasLandCover = frame.some(({ key }) => key === "landCover");
+    say(timeMiss, !hasLandCover && KonjakuAnswer.MEIJI_NONE[a.reason] ? `明治期: ${KonjakuAnswer.MEIJI_NONE[a.reason]}` : "");
 
     const toImage = (frame, k) => {
       frame.className = "frame frame--none" + (frame === photoNow ? " photo__now" : "");
@@ -560,7 +521,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
         + `<figcaption class="frame__t">${esc(k.explanation)}</figcaption>`;
       watchArrival(frame);
     };
-    const current = L ? frame.at(-1) : null;
+    const current = frame.find(({ key }) => key === "latest") ?? null;
     const select = (k) => {
       toImage(photoThen, k);
       photo.classList.toggle("photo--now", k === current);   // 幅があるとき、同じ絵を 2 枚並べない
@@ -577,7 +538,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     photoEras.replaceChildren(...(frame.length > 1 ? buttons.map(([b]) => b) : []));
     photoEras.hidden = frame.length < 2;
     if (current) toImage(photoNow, current);
-    select(frame[0]);
+    select(frame[pictures.indexOf(first)]);
     // 絵の読み方は、こちらでは言わない。何が写っているかは利用者が読む
     timeNote.textContent =
       "どれも同じ場所、同じ広さです。真ん中の点が、この地点です。"

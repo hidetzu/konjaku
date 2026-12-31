@@ -99,6 +99,7 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
     },
   });
   runInContext(asScript(read("pages/read-wide.js"), "pages/read-wide.js"), page, { filename: "pages/read-wide.js" });
+  page.KonjakuReadWide.start();
   return { page, asked, listeners, reported, reader, choose: (i) => press({ target: { closest: () => rows[i] }, preventDefault() {} }) };
 };
 const isMissing = (reader) => reader.shown?.className === "reader__miss";

@@ -20,6 +20,11 @@ CASES.push(withFakeLand({ places: [place], townName: "偽物町" }, { name: "作
     await pressSeat(page, "land", "land"); await replies.waitForEnd();
     return await waitUntil(() => page.locator("#card").innerText(), (text) => text.includes("階段状に高い、平らな土地"), { label: "成り立ち" }).then(() => "田・階段状に高い、平らな土地");
   } }));
+CASES.push(withFakeLand({ places: [place], townName: "偽物町" }, { name: "作り物の土地: 地図画面で保存すると、書いた町名が控えに入る", path: `/?ll=${AT}`, origin, viewport,
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await page.locator("#save").click(); await replies.waitForEnd();
+    return waitUntil(() => page.evaluate(() => JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]")[0]?.name), (name) => name === "偽物町", { label: "町名" });
+  } }));
 CASES.push(withFakeLand({ places: [place], townName: "偽物町" }, { name: "作り物の土地: くわしく画面は、標高・地盤・明治期も、書いた値から出す", path: `/deep?ll=${AT}`, origin, viewport,
   async check(page, _requests, replies) {
     await deepReady(page); await replies.waitForEnd();

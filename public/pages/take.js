@@ -6,18 +6,16 @@
 //   何を足したかは、進んだ先の一覧で字にする。押したあとに何が起きたかは必ず言う。
 import { createButton } from "../components/button/button.js";
 import { createCard } from "../components/card/card.js";
-import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
-import * as KonjakuSaved from "../infra/saved/saved-places.js";
-import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
 
-(() => {
+// 渡されるのは、入口が用意した部品。控えの読み書き、合言葉、計測
+const start = (parts) => {
   const $ = (id) => document.getElementById(id);
   const form = $("recvForm"), input = $("recvIn"), go = $("recvGo");
   const lead = $("recvLead"), said = $("recvSaid");
   const again = $("recvAgain"), why = $("recvWhy"), hint = $("recvHint");
   const got = $("recvGot"), notSavedCard = createCard(got);
-  const S = KonjakuSaved;
+  const S = parts.saved;
 
   // 置き場が読めないことと、1 件も無いことは違う。読めないときだけ断る。
   const store = (() => {
@@ -158,36 +156,32 @@ import * as KonjakuAnswer from "../text/answer.js";
     if (!code) { input.focus(); return; }
     setReceiving(true);
     button.update({ text: "受け取っています" });
-    let result = null;
-    try {
-      const res = await fetch(`/api/handoff/${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(KonjakuStatic.HANDOFF_CODE_TIMEOUT_MS) });
-      result = { status: res.status, body: res.ok ? await res.json() : null };
-    } catch { result = { status: 0, body: null }; }
+    const result = await parts.handoff.receive(code);
     setReceiving(false);
     button.update({ text: "受け取る" });
 
     // 読めなかったことを、「無い」と言わない。
-    if (result.status === 410) {
+    if (result.state === "expired") {
       toReissue("この合言葉は、時間を過ぎたので使えません。");
       return;
     }
-    if (result.status === 404) {
+    if (result.state === "unknownCode") {
       // 打ち間違いと、期限切れの 2 回目が、同じところへ来る。言い切らない。
       toReissue("この合言葉は使えません。"
         + "時間を過ぎたか、打ち間違いかもしれません。");
       return;
     }
-    if (result.status === 429) {
+    if (result.state === "tooManyAttempts") {
       toReissue("続けて試したので、しばらく受け取れません。少し待ってから、もう一度お試しください。", { canRetry: true });
       return;
     }
-    if (result.status !== 200 || !result.body?.payload) {
+    if (result.state !== "received") {
       // 返事が来なかっただけなら、合言葉はまだ使える。押し直すだけで受け取れる。
       //   サーバは受け取られても消さない。途中まで届いていても、もう一度受け取れる。
-      toReissue(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.asIs}`, { canRetry: true, steps: !!result.status });
+      toReissue(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.asIs}`, { canRetry: true, steps: result.state !== "noReply" });
       return;
     }
-    const list = await S.fromText(result.body.payload, decompress).catch(() => null);
+    const list = await S.fromText(result.payload, decompress).catch(() => null);
     if (!list) {
       // 字は届いたが読めなかった。「0 件だった」と言わない。
       toReissue("受け取った中身を読み取れませんでした。"
@@ -202,5 +196,8 @@ import * as KonjakuAnswer from "../text/answer.js";
 
   // 起動時。リンクで来ていれば、合言葉を待たずに受ける。
   receiveByLink();
-  KonjakuTelemetry.track("page_load", { page: "take" });
-})();
+  parts.track("page_load", { page: "take" });
+};
+
+export { start };
+globalThis.KonjakuTake = { start };   // globalThis から引いている側（検査）のための橋

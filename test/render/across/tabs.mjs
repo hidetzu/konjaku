@@ -61,18 +61,39 @@ for (const [name, inspect, opts] of [
     const A = await map("豊洲", { stopNotice: true }), B = await map("春日部");
     stopped.stop(); await click(A); await stopped.asked;
     stopped.pending = null; await click(B); await B.waitForFunction(() => window.townNameLoaded);
-    stopped.letGo(); await A.waitForFunction(() => window.townNameLoaded);
+    stopped.letGo(); await A.waitForFunction(() => window.townNameLoaded); await waitForWrite(A);
     await sameItem(A, ["浦安", "春日部", "豊洲"], "待つあいだに、ほかのタブで足した");
     must((await read(A)).filter((r) => r.name === "届いた町名").length === 2, "町名が書き足されていない");
-    // 待つあいだに、ほかのタブで外された
-    await A.evaluate(() => { window.townNameLoaded = false; });
-    await click(A);   // 外す
-    stopped.stop(); await click(A); await stopped.asked;
-    const C = await map("豊洲"); await click(C);
-    await sameItem(C, ["浦安", "春日部"], "ほかのタブで外した");
-    stopped.letGo(); await A.waitForFunction(() => window.townNameLoaded);
-    await sameItem(A, ["浦安", "春日部"], "外したあとに町名が届いた");
+    // 待つあいだに、ほかのタブで外された。同じタブでは、読めた町名を覚えていて、もう聞かない。まだ聞いていない場所を、新しいタブで開く
+    const C = await map("東雲", { stopNotice: true });
+    stopped.stop(); await click(C); await stopped.asked;
+    const D = await map("東雲"); await click(D);
+    await sameItem(D, ["浦安", "春日部", "豊洲"], "ほかのタブで外した");
+    stopped.letGo(); await C.waitForFunction(() => window.townNameLoaded); await waitForWrite(C);
+    await sameItem(C, ["浦安", "春日部", "豊洲"], "外したあとに町名が届いた");
     return "足されたものは残り、町名は入り、外されたものは戻らない";
+  }],
+  ["覚えている町名を、聞かずに書き足すときも、ほかのタブの変わりを巻き戻さない", async ({ open, map, click, sameItem, load: read, stopped }) => {
+    const A = await map("豊洲", { stopNotice: true }), B = await open("/about");
+    for (const t of [A, B]) await t.evaluate(() => { const real = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...rest) => (ms === 2000 ? 0 : real(f, ms, ...rest)); });   // 2 秒であきらめる時計を止める
+    await click(A); await A.waitForFunction(() => window.townNameLoaded); await waitForWrite(A);
+    let askedCount = 0; stopped.arrived = () => { askedCount++; };
+    const waitQueue = (count) => B.waitForFunction(async ([key, n]) => (await navigator.locks.query()).pending.filter(({ name }) => name === key).length === n, [SAVED_KEY, count]);
+    // 外してから、保存し直す。書く順は、保存、ほかのタブの変わり、町名
+    const saveAgain = async (change) => {
+      await click(A); await holdTurn(B);
+      await A.evaluate(() => document.getElementById("save").click()); await waitQueue(1);
+      await B.evaluate(({ add, removed }) => { window.changing = KonjakuSaved.change(localStorage, (list) => [...list.filter((r) => r.lat !== removed?.lat), ...(add ? [add] : [])]); }, change); await waitQueue(2);
+      await B.evaluate(() => { window.releaseTurn(); return window.changing; }); await waitForWrite(A);
+    };
+    await saveAgain({ add: toPoint("春日部") });
+    await sameItem(A, ["浦安", "春日部", "豊洲"], "保存し直すあいだに、ほかのタブで足した");
+    const saved = (await read(A)).find((r) => r.name === "届いた町名");
+    must(saved, "覚えている町名が、書き足されていない");
+    await saveAgain({ removed: saved });
+    await sameItem(A, ["浦安", "春日部"], "保存し直すあいだに、ほかのタブで外した");
+    must(askedCount === 0, `町名を ${askedCount} 回聞き直した（覚えている形を見ていない）`);
+    return "聞かずに町名が入り、足されたものは残り、外されたものは戻らない";
   }],
   ["受け取りの返事を待つあいだに、ほかのタブで保存しても消えない", async ({ open, map, click, sameItem, deposit }) => {
     const B = await open("/take"), A = await map("豊洲");

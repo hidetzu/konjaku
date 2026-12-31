@@ -4,7 +4,6 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -32,8 +31,6 @@ export const OGP_PAGES = [
     headline: "この土地は、昔なんだったのか？",
     lines: ["この土地は、", "昔なんだったのか？"],
     subtitle: "土地の成り立ちを、根拠とともに見る",
-    // `kind` は残す（2 枚目を足すとき、ここで絵を選び分ける）。
-    kind: "index",
   },
 ];
 
@@ -72,7 +69,7 @@ const indexArt = `
 
 
 export function renderSvg(page) {
-  const lineY = page.lines.length === 1 ? [286] : [248, 326];
+  const lineY = [248, 326];
   const headline = page.lines.map((line, index) =>
     `<text x="86" y="${lineY[index]}" class="headline">${esc(line)}</text>`).join("\n  ");
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -82,7 +79,7 @@ export function renderSvg(page) {
   <style>
     text{font-family:"Konjaku OGP",sans-serif;font-weight:700}
     .brand{font-size:28px;letter-spacing:.18em;fill:#7ee0a5}
-    .headline{font-size:${page.lines.length === 1 ? 72 : 62}px;letter-spacing:.01em;fill:#eaeef3}
+    .headline{font-size:62px;letter-spacing:.01em;fill:#eaeef3}
     .subtitle{font-size:25px;letter-spacing:.04em;fill:#8b96a3}
     .url{font-size:18px;letter-spacing:.05em;fill:#6b7683}
   </style>
@@ -92,7 +89,7 @@ export function renderSvg(page) {
   <rect x="54" y="54" width="1092" height="522" rx="30" fill="none" stroke="#eaeef3" stroke-opacity=".10"/>
   <text x="86" y="126" class="brand">今昔</text>
   ${headline}
-  <text x="88" y="${page.lines.length === 1 ? 350 : 394}" class="subtitle">${esc(page.subtitle)}</text>
+  <text x="88" y="394" class="subtitle">${esc(page.subtitle)}</text>
   <text x="88" y="528" class="url">${new URL(SITE_ORIGIN).host}</text>
   ${indexArt}
 </svg>
@@ -174,27 +171,29 @@ function generate() {
   <alias><family>Konjaku OGP</family><prefer><family>Noto Sans CJK JP</family></prefer></alias>
 </fontconfig>
 `);
-    const pages = [];
-    for (const page of OGP_PAGES) {
+    const made = OGP_PAGES.map((page) => {
       const source = renderSvg(page);
-      mkdirSync(dirname(file(page.svg)), { recursive: true });
-      writeFileSync(file(page.svg), source);
-      const output = join(work, `${page.id}.png`);
-      execFileSync("rsvg-convert", ["--width", String(WIDTH), "--height", String(HEIGHT), "--output", output, file(page.svg)], {
+      const input = join(work, `${page.id}.svg`), output = join(work, `${page.id}.png`);
+      writeFileSync(input, source);
+      execFileSync("rsvg-convert", ["--width", String(WIDTH), "--height", String(HEIGHT), "--output", output, input], {
         env: { ...process.env, FONTCONFIG_FILE: fontConfig },
         stdio: "inherit",
       });
-      const png = readFileSync(output);
-      renameSync(output, file(page.png));
-      pages.push({ id: page.id, ...metadataOf(page, source, png) });
-    }
+      return { page, source, png: readFileSync(output) };
+    });
     const manifest = {
       generatedBy: "npm run ogp",
       rasterizer: execFileSync("rsvg-convert", ["--version"], { encoding: "utf8" }).split("\n")[0],
       font: FONT,
       fontSha256: sha256(readFileSync(file(FONT))),
-      pages,
+      pages: made.map(({ page, source, png }) => ({ id: page.id, ...metadataOf(page, source, png) })),
     };
+    // 全部作れてから書く。途中で落ちたら、1 つも書き替えない
+    for (const { page, source, png } of made) {
+      mkdirSync(dirname(file(page.svg)), { recursive: true });
+      writeFileSync(file(page.svg), source);
+      writeFileSync(file(page.png), png);
+    }
     writeFileSync(file(MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
     check();
   } finally {

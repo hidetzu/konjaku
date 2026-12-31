@@ -393,6 +393,53 @@ head("1.7-2 流入元の畳み方");
               : ok("流入元は、⚠ 列挙の名前へだけ畳む（⚠ 検索の入口だけを search に。⚠ 書類や記事は other）");
 }
 
+// ---------- 計測を読む道具が、書き込まないこと ----------
+const withoutNotes = (text) => text.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+// 大文字の語は、1 語で断る。小文字とまぜた形は、変数名やふつうの文と分けるため、SQL の語の並びで断る。
+//   語の間は、空白と改行がいくつ続いてもよい。字の中の \n・\r・\t は、空白として読む。
+//   字を + でつないだ所は、そのままと、1 つにまとめた字の両方で見る。まとめるだけだと、前の字の終わりとくっついて、語の頭が見えなくなる。
+const WRITE_WORDS = /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE)\b|(?<![\w-])--file\b/g;
+const WRITE_PHRASES = [
+  "(?:insert(?: or \\w+)?|replace) into\\b",
+  "delete from\\b",
+  // 後ろに「列 =」か、差し込む字が続くときだけ。「update was set」のような文と分ける
+  "update(?: or \\w+)? (?:\\$\\{[^}]*\\}|[\\w\"'`[\\\\]\\S*)(?: as \\S+)? set (?:\\(|\\$\\{|[\"'`]|[^\\s=]+\\s*=)",
+  "drop (?:table|index|view|trigger)\\b",
+  "alter table\\b",
+  "create (?:temp |temporary |unique |virtual )?(?:table|index|view|trigger)\\b",
+].map((words) => new RegExp(`\\b${words.replaceAll(" ", "\\s+")}`, "gi"));
+const findWriteProblems = (name, text) => {
+  const plain = withoutNotes(text).replace(/\\[nrt]/g, " "), joined = plain.replace(/(["'`])\s*\+\s*(["'`])/g, "");
+  if (!/\bexecFileSync\b|\bSELECT\b/.test(plain)) return [`${name} に、SQL も叩く所も無い（⚠ この検査が何も見ていない）`];
+  return [...new Set([WRITE_WORDS, ...WRITE_PHRASES].flatMap((pattern) => [plain, joined].flatMap((form) => form.match(pattern) ?? [])))]
+    .map((found) => `${name} が ${found.replace(/\s+/g, " ")} を持っている（⚠ 読むだけの口）`);
+};
+head("計測を読む道具は、書き込まない");
+{ // 本物の 3 つに 1 行ずつ足して、断る物と断らない物を確かめる
+  const writes = ["INSERT INTO t VALUES (1)", "insert into t values (1)", "Insert Into t values (1)", "insert or ignore into t values (1)", "replace into t values (1)",
+    "DELETE FROM t", "delete from t", "Delete From t", "UPDATE t SET a = 1", "update t set a = 1", "Update t Set a = 1", "update or ignore t as x set a = 1", "update ${table} set a = 1", "update ${names[ 0 ]} set ${columns}", "update t set (a, b) = (1, 2)",
+    "drop table t", "Drop Index i", "alter table t add a", "create table t (a)", "Create Unique Index i on t (a)", "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "REPLACE", "--file"];
+  const lines = writes.map((sql) => `const sql = \`${sql}\`;`).concat(
+    "const sql = `insert\n\n      into t`;", "const sql = `delete \t from\n t`;", "const sql = `update t\n      set a = 1`;", 'const sql = "insert\\n into t";', 'const sql = "delete " + "from t";', 'const sql = "update t set " + columns;', "const sql = `insert /* 足す */ into t`;",
+    // つないだ所と、字の中の改行。前の字が、改行で終わる・英字で終わる・語の途中で切れる
+    ...["DELETE FROM t", "delete from t", "Insert Into t values (1)", "update t set a = 1", "--file"].flatMap((sql) =>
+      [`"SELECT 1;\\n" + "${sql}"`, `"SELECT a FROM t" + "${sql}"`, `"SELECT 1;\\n${sql}"`, `"\\t${sql}"`].map((made) => `const sql = ${made};`)),
+    'const sql = "DEL" + "ETE FROM t";', 'const sql = "del" + "ete from t";', 'const sql = "--fi" + "le";');
+  const ordinary = ["let updated = 0;", "deleteAt(3); insertInto(list); createTable(); dropped.push(1);", 't.replace(/a/g, "b"); map.delete(from); new Set().delete(1);',
+    "const update = set; update(settings); const created = dropTable;", 'import { a } from "./delete.mjs"; import { update } from "./set.mjs";',
+    '"the last update was set aside; insert it, delete it, create a new one";', "// insert into t と書くと断られる", "/* delete from t */"];
+  const failures = [];
+  for (const name of ["stats.mjs", "usage-db.mjs", "gate.mjs"]) {
+    const text = await readFile(join(ROOT, "scripts", name), "utf8");
+    const found = findWriteProblems(name, text);
+    if (found.length) { failures.push(...found); continue; }
+    for (const line of lines) if (!findWriteProblems(name, `${text}\n${line}\n`).length) failures.push(`${name} に足した「${line}」を断らない`);
+    for (const line of ordinary) { const [hit] = findWriteProblems(name, `${text}\n${line}\n`); if (hit) failures.push(`ふつうの「${line}」を断る: ${hit}`); }
+  }
+  if (!findWriteProblems("空", "").length) failures.push("空のファイルを、書き込まないと読む（⚠ この検査が何も見ていない）");
+  failures.length ? bad(failures.join(" ／ ")) : ok(`stats・usage-db・gate は書き込まない（足した ${lines.length} 通りを断り、ふつうの字 ${ordinary.length} 通りは断らない）`);
+}
+
 head("1.8 計測を読む口（npm run stats）");
 // **ダッシュボードは作らないと決めた**（2026-09-06。Owner 判断。`docs/adr/0102`）。
 //   **本番の Worker に読み出しの口を足すと、攻撃面と Runtime 依存が増える。**
@@ -401,20 +448,20 @@ head("1.8 計測を読む口（npm run stats）");
 // **ここが見るのは 3 つ。****叩いた結果は見ない**（認証が要るし、本番の DB を検査が触らない）。
 {
   const failures = [];
-  const P = join(ROOT, "scripts", "stats.mjs");
+  const P = join(ROOT, "scripts", "stats.mjs"), USAGE_DB = join(ROOT, "scripts", "usage-db.mjs");
   if (!existsSync(P)) failures.push("scripts/stats.mjs が無い");
   else {
     // **コメントを先に落とす**（`CLAUDE.md` §5）。**落とさないと、説明の字を拾う。**
-    const src = (await readFile(P, "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+    const src = withoutNotes(await readFile(P, "utf8"));
+    const usageSrc = withoutNotes(await readFile(USAGE_DB, "utf8"));
     const pkg = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8"));
 
     // **① `npm run stats` で呼べること**
     if (pkg.scripts?.stats !== "node scripts/stats.mjs")
       failures.push(`package.json の stats が違う: ${JSON.stringify(pkg.scripts?.stats)}`);
 
-    // **② 書き込まないこと**（読む口が、黙って表を変えない）
-    for (const word of ["INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE"])
-      if (new RegExp(`\\b${word}\\b`).test(src)) failures.push(`stats.mjs が ${word} を持っている（⚠ 読むだけの口）`);
+    // **② 書き込まないこと**（読む口が、黙って表を変えない）。叩く所と数え方は別のファイルに在るので、そちらも見る
+    failures.push(...findWriteProblems("stats.mjs", src), ...findWriteProblems("usage-db.mjs", usageSrc));
 
     // **③ 測っていないものを出さないこと**（`CLAUDE.md` §1）。
     //   **訪問の印は 1 日で消えるので、リピーター率は出せない。**
@@ -427,6 +474,7 @@ head("1.8 計測を読む口（npm run stats）");
     // **④ git に数字を残さないこと**（既定の書き出し先を持たない）
     if (/writeFileSync\([^)]*(docs|public|test)\//.test(src))
       failures.push("stats.mjs が、⚠ 追跡される場所へ書き出している");
+    if (/\b(?:write|append)File|node:fs/.test(usageSrc)) failures.push("usage-db.mjs が、ファイルに触っている（⚠ 読むだけの所）");
   }
     // **⑤ 表の幅が、見た目で揃うこと**（2026-09-06。実際にずれた）。
     //   **字数で数えると、日本語の見出しだけ短く見積もる。**
@@ -445,8 +493,9 @@ head("1.8 計測を読む口（npm run stats）");
     console.log = original;
     if (actual.length)
       failures.push(`import しただけで本体が走った（⚠ ${actual.length} 行出した。⚠ 本番の D1 を叩きに行く）`);
+    const D = await import(USAGE_DB).catch((e) => { failures.push(`usage-db.mjs を読めない: ${e.message}`); return null; });
     if (M && !M.__test) failures.push("stats.mjs が __test を出していない（⚠ 幅を確かめられない）");
-    else if (M) {
+    else if (M && D) {
       const { displayWidth, formatTable } = M.__test;
       if (displayWidth("出来事") !== 6) failures.push(`日本語を 2 幅で数えていない: 出来事 → ${displayWidth("出来事")}`);
       if (displayWidth("page_load") !== 9) failures.push(`半角を 1 幅で数えていない: page_load → ${displayWidth("page_load")}`);
@@ -465,8 +514,8 @@ head("1.8 計測を読む口（npm run stats）");
       //   **前から切ると、SQL が字数を食い、理由が押し出される。**
       //   **「読めなかった」とだけ出ると、こちらの不具合か相手の都合かを分けられない**
       //     （`CLAUDE.md` §9。**落ちた ≠ 狙った理由で落ちた**）。
-      const reason = M.__test.readFailureReason;
-      if (typeof reason !== "function") failures.push("stats.mjs が 読めなかった理由 を出していない");
+      const reason = D.readFailureReason;
+      if (typeof reason !== "function") failures.push("usage-db.mjs が 読めなかった理由 を出していない");
       else {
         const longSql = "SELECT " + "created_at AS 日, ".repeat(30) + "1";
         const header = `Command failed: npx --yes wrangler d1 execute konjaku --remote --json --command ${longSql}`;
@@ -506,8 +555,8 @@ head("1.8 計測を読む口（npm run stats）");
               return ["ok"]; };
           };
           // **`run` と同じ形を、ここで組み立て直さない。****本体から借りる。**
-          const run = M.__test.createRunner?.(create(1), () => "code=1");
-          if (typeof run !== "function") failures.push("stats.mjs が createRunner を出していない（⚠ やり直しを確かめられない）");
+          const run = D.createRunner?.(create(1), () => "code=1");
+          if (typeof run !== "function") failures.push("usage-db.mjs が createRunner を出していない（⚠ やり直しを確かめられない）");
           else {
             runState.length = 0;
             // **投げてきたら、それ自体が「やり直していない」**（検査ごと止めない）。
@@ -519,7 +568,7 @@ head("1.8 計測を読む口（npm run stats）");
             if (!thrown && runState.length !== 2) failures.push(`叩いた回数が ${runState.length}（⚠ 2 のはず。⚠ 1 回だけやり直す）`);
           }
           // **2 回とも落ちたら、投げること**（握りつぶさない）
-          const run2 = M.__test.createRunner?.(create(9), () => "code=1");
+          const run2 = D.createRunner?.(create(9), () => "code=1");
           if (typeof run2 === "function") {
             runState.length = 0;
             let thrown = false;
@@ -544,7 +593,7 @@ head("1.8 計測を読む口（npm run stats）");
         const codeText = (await readFile(P, "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
         const used = (codeText.match(/readFailureReason\s*\(/g) ?? []).length;
         if (used < 1) failures.push("readFailureReason を、⚠ 定義しただけで、⚠ 出すところで使っていない");
-        if (/String\(\s*e\.message\s*\)\s*\.slice|e\.message\s*\)\s*\.slice\(\s*0/.test(codeText))
+        if (/String\(\s*e\.message\s*\)\s*\.slice|e\.message\s*\)\s*\.slice\(\s*0/.test(codeText + await readFile(USAGE_DB, "utf8")))
           failures.push("エラーの本文を、⚠ 前から切っている（⚠ コマンド行に理由が押し出される）");
       }
     }
@@ -747,11 +796,10 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       failures.push(`package.json の gate が "${pkg.scripts?.gate}"`);
     const src = await readFile(P, "utf8");
     // **書き込む口を持たないこと**（読むだけ）
-    for (const word of ["INSERT", "UPDATE", "DELETE", "DROP", "--local"])
-      if (new RegExp(`\\b${word}\\b`).test(src.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1")))
-        failures.push(`gate.mjs が ${word} を持っている（⚠ 読むだけの口）`);
-    // **叩き方を stats から借りていること**（同じ問いに答える実装を 2 つ持たない）
-    if (!/createRunner/.test(src)) failures.push("gate.mjs が、⚠ stats の createRunner を使っていない（⚠ やり直しが効かない）");
+    failures.push(...findWriteProblems("gate.mjs", src));
+    if (/(?<![\w-])--local\b/.test(withoutNotes(src))) failures.push("gate.mjs が --local を持っている（⚠ 読むだけの口）");
+    // **叩き方を、stats と同じ所から借りていること**（同じ問いに答える実装を 2 つ持たない）
+    if (!/createRunner/.test(src)) failures.push("gate.mjs が、⚠ usage-db の createRunner を使っていない（⚠ やり直しが効かない）");
 
     const M = await import(P).catch((e) => { failures.push(`gate.mjs を読めない: ${e.message}`); return null; });
     const G = M?.__gate;
@@ -890,9 +938,9 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       //   **行の `entry_point` をそのまま数えると、訪問の中で何度も数える**（23 本の正体）。
       if (!/訪問の最初の入口/.test(G.SQL ?? ""))
         failures.push("gate.mjs の SQL が 訪問の最初の入口 で結んでいない（⚠ 行のまま数えると本数になる）");
-      // **`stats` から借りていること**（定義を 2 つ持たない）
+      // **`stats` と同じ所から借りていること**（定義を 2 つ持たない）
       if (!/buildEntry/.test(src))
-        failures.push("gate.mjs が、⚠ stats の buildEntry を使っていない（⚠ 定義が 2 つになる）");
+        failures.push("gate.mjs が、⚠ usage-db の buildEntry を使っていない（⚠ 定義が 2 つになる）");
       // **窓（`--since`）を、黙って既定に落とさないこと**（2026-10-10 に足した）。
       //   **渡し方を間違えたまま既定の 14 日で数えると、違う窓の数字を出す**（`CLAUDE.md` §6）。
       //   **線は窓の長さに合わせて伸びること**（固定の 7 件だと、短い窓で必ず「届かない」）。

@@ -210,7 +210,10 @@ const photoRecord = ({ remaining, failedCount, all }) => failedCount === all ? [
   : [`${remaining} 年代が残っていました（${all - failedCount} 年代を確かめました）`,
     ...(failedCount ? [`ほかの ${failedCount} 年代は、${PHOTO_UNREADABLE}`] : [])];
 
-export { photo, photoRecord, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, describeMapCredit, addressNote,
+// 市区町村と町名を、住所の順につなぐ。片方だけなら、在るほう。どちらも無ければ空
+const joinPlaceName = (placeName) => [placeName?.municipality, placeName?.town].filter(Boolean).join(" ");
+
+export { joinPlaceName, photo, photoRecord, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, describeMapCredit, addressNote,
   ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };
-globalThis.KonjakuWords = { photo, photoRecord, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, describeMapCredit, addressNote,
+globalThis.KonjakuWords = { joinPlaceName, photo, photoRecord, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, describeMapCredit, addressNote,
   ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };   // まだ import していない側のための橋

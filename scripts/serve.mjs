@@ -35,7 +35,7 @@ const respond = async (req, res) => {
   // 先頭の `/` を落としたもので判定する。`rel` は `/vendor/…` の形なので、`rel.startsWith("vendor")` は常に false になる。
   const relPath = rel.replace(/^[/\\]+/, "");
   try {
-    // Workers Assets は /peel に、同じ名の HTML を返す（既定の html_handling）。
+    // Workers Assets は /about に、同じ名の HTML を返す（既定の html_handling）。
     // ローカルでも同じ挙動にしておかないと、本番だけ動く／壊れるが起きる。
     let target = join(ROOT, rel);
     if (!extname(rel)) {
@@ -45,7 +45,7 @@ const respond = async (req, res) => {
     const body = await readFile(target);
     res.writeHead(200, {
       "content-type": TYPES[extname(rel) || ".html"] ?? "application/octet-stream",
-      // MapLibre は 1MB あるのでキャッシュさせる
+      // vendor/ は控えさせ、使う前に毎回確かめさせる
       "cache-control": relPath.startsWith("vendor/") ? CACHE_REVALIDATE : CACHE_NONE,
     });
     res.end(body);

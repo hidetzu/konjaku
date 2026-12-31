@@ -1,40 +1,35 @@
-// 見て決めるための材料を作る。検査ではないので、落ちない。
+// 見て決めるための材料を作る。検査ではないので、見た目の良し悪しでは落ちない。1 枚も撮れなければ落ちる。
 //   画面の検査は「主張が守られているか」を見る。こちらは「どう見えるか」を見せる。
 //
 // ## 使い方
 //
 //   # いまの main と、手元の変更を、同じ切り取りで並べる
-//   node scripts/visual-decision.mjs --url=/ --sel="#ev .ev-note" --label=before --out=tmp/vd
-//   node scripts/visual-decision.mjs --url=/ --sel="#ev .ev-note" --label=after  --out=tmp/vd
+//   node scripts/visual-decision.mjs --url="/?ll=…" --sel="#gloss" --wait="#gloss" --label=before --out=tmp/vd
+//   node scripts/visual-decision.mjs --url="/?ll=…" --sel="#gloss" --wait="#gloss" --label=after  --out=tmp/vd
 //   node scripts/visual-decision.mjs --compose --out=tmp/vd --title="…" --note="…"
 //
 //   # 4 幅で撮る（`.claude/skills/ui-ux-review` §0 の 4 つ）
 //   node scripts/visual-decision.mjs --url=/ --sel=footer --label=after --widths=all
 //
 //   # 一覧に無い幅（横向きなど）
-//   node scripts/visual-decision.mjs --url=/ --sel="#ovRow" --label=横 --size=667x375
+//   node scripts/visual-decision.mjs --url=/ --sel="#modes" --label=横 --size=667x375
 //
 //   # 案を見せる（製品は書き換えない。撮るときだけ効く）
-//   node scripts/visual-decision.mjs --url=/ --sel="#ovRow" --label=案A --css="#strip{display:none}"
+//   node scripts/visual-decision.mjs --url=/ --sel="#modes" --label=案A --css="#modes{opacity:.8}"
 //
 // ## 決めていること
 //
 //   撮るのは要素（`--sel`）。`fullPage` で撮ると版面が組み直され、座標がずれる。全画面が要るときは `--sel=body`。
-//   ポートは既定 8701（画面の検査の 8099 とぶつけない。`VD_PORT` で変えられる）。
+//   配るのは、いま居る作業場所の画面。空いている口を使い、配れなければ撮らずに止まる。
 //   出力先は追跡しない（`tmp/` は `.gitignore` に入っている）。
 //   色みは両方撮る（片方だけ見て決めると、もう片方で割れる）。
 
 // `playwright` は、撮るときにだけ読み込む。静的検査のジョブには入っていないので、
 //   上に `import` を書くと、`--selftest` へ届く前に読み込みで落ちる。
-import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { serveSite } from "./local-site.mjs";
 import "../public/text/escape-html.js";
-
-const arg = (k, d = null) => {
-  const a = process.argv.find((x) => x.startsWith(`--${k}=`));
-  return a ? a.slice(k.length + 3) : (process.argv.includes(`--${k}`) ? true : d);
-};
 
 // 4 幅は `.claude/skills/ui-ux-review` §0 が決めたもの（ここで増やさない）
 const WIDTHS = [
@@ -43,51 +38,56 @@ const WIDTHS = [
   { w: 320, h: 640, name: "320×640", why: "いちばん狭い" },
   { w: 1280, h: 800, name: "1280×800", why: "PC" },
 ];
-const PORT = Number(process.env.VD_PORT ?? 8701);
-const OUT = arg("out", "tmp/visual-decision");
+
+/** 引数を読む。自己検査も、撮る所も、ここだけを通る。 */
+const readOptions = (argv) => {
+  const arg = (k, d = null) => {
+    const a = argv.find((x) => x.startsWith(`--${k}=`));
+    return a ? a.slice(k.length + 3) : (argv.includes(`--${k}`) ? true : d);
+  };
+  const size = arg("size");
+  return {
+    isSelftest: !!arg("selftest"), isCompose: !!arg("compose"), out: arg("out", "tmp/visual-decision"),
+    title: arg("title", "見て決める"), cond: arg("cond", ""), note: arg("note", ""),
+    url: arg("url"), sel: arg("sel", "body"), css: arg("css"), waitSel: arg("wait"), fold: !!arg("fold"),
+    // ラベルはファイル名になる。`/` を入れると階層と読まれ、別の名前で保存される
+    label: String(arg("label", "shot")).replace(/[\/\\:*?"<>|]/g, "_"),
+    // `--size=667x375` で、一覧に無い幅も撮れる（横向きなど。一覧は増やさない）
+    sizes: size
+      ? [{ w: Number(size.split("x")[0]), h: Number(size.split("x")[1]), name: size.replace("x", "×"), why: "指定" }]
+      : (arg("widths") === "all" ? WIDTHS : WIDTHS.slice(0, 1)),
+    themes: arg("theme") ? [arg("theme")] : ["light", "dark"],
+    pad: Number(arg("pad", 12)), settle: Number(arg("settle", 4000)),
+  };
+};
+const options = readOptions(process.argv.slice(2));
+const OUT = options.out;
 
 // ---------- 自己検査（ブラウザを立てない）----------
 // 引数の読み方を見る。静的検査から呼ばれる。落ちたら赤くする。
-if (arg("selftest")) {
+if (options.isSelftest) {
   const bad = [];
-  const eq = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want))
+  let count = 0;
+  const eq = (got, want, what) => { count++; if (JSON.stringify(got) !== JSON.stringify(want))
     bad.push(`${what}: ${JSON.stringify(got)} ／ 期待 ${JSON.stringify(want)}`); };
-  const parse = (argv) => {
-    const save = process.argv; process.argv = ["node", "x", ...argv];
-    const get = (k, d = null) => {
-      const a2 = process.argv.find((x) => x.startsWith(`--${k}=`));
-      return a2 ? a2.slice(k.length + 3) : (process.argv.includes(`--${k}`) ? true : d);
-    };
-    const size = get("size");
-    const out = {
-      url: get("url"), sel: get("sel", "body"), label: get("label", "shot"),
-      fold: !!get("fold"), css: get("css"),
-      sizes: size ? [{ w: Number(size.split("x")[0]), h: Number(size.split("x")[1]) }]
-                  : (get("widths") === "all" ? WIDTHS.map((v) => ({ w: v.w, h: v.h }))
-                                             : [{ w: WIDTHS[0].w, h: WIDTHS[0].h }]),
-    };
-    process.argv = save; return out;
-  };
-  const a1 = parse(["--url=/", "--sel=#x", "--label=いま"]);
-  eq(a1.sizes, [{ w: 375, h: 667 }], "既定は 375×667 の 1 つ");
-  eq(a1.fold, false, "--fold は既定で off");
-  const a2 = parse(["--url=/", "--size=667x375", "--fold"]);
-  eq(a2.sizes, [{ w: 667, h: 375 }], "--size で一覧に無い幅を撮れる");
-  eq(a2.fold, true, "--fold が立つ");
-  const a3 = parse(["--url=/", "--widths=all"]);
-  eq(a3.sizes.length, 4, "--widths=all は 4 幅");
-  const a4 = parse(["--url=/", "--css=#a{display:none}"]);
-  eq(a4.css, "#a{display:none}", "--css は = を含む値も取れる");
-  eq(parse(["--url=/"]).sel, "body", "--sel の既定は body");
-  // 4 幅は `ui-ux-review` §0 が決めたもの（ここで増やしていないこと）
-  eq(WIDTHS.map((v) => v.name), ["375×667", "344×882", "320×640", "1280×800"], "4 幅は増やしていない");
+  const sizesOf = (...argv) => readOptions(argv).sizes.map(({ w, h }) => [w, h]);
+  const usual = readOptions(["--url=/"]);
+  eq(sizesOf("--url=/"), [[375, 667]], "既定は 375×667 の 1 つ");
+  eq([usual.url, usual.sel, usual.label, usual.fold, usual.css, usual.waitSel], ["/", "body", "shot", false, null, null], "書かなかったときの値");
+  eq([usual.themes, usual.pad, usual.settle, usual.out, usual.isCompose], [["light", "dark"], 12, 4000, "tmp/visual-decision", false], "書かなかったときの値（続き）");
+  eq(sizesOf("--size=667x375"), [[667, 375]], "--size で一覧に無い幅を撮れる");
+  eq(readOptions(["--fold"]).fold, true, "--fold が立つ");
+  eq(readOptions(["--widths=all"]).sizes.map((v) => v.name), ["375×667", "344×882", "320×640", "1280×800"], "--widths=all は、ui-ux-review の 4 幅。増やしていない");
+  eq(readOptions(["--css=#a[b=c]{display:none}"]).css, "#a[b=c]{display:none}", "--css は = を含む値も取れる");
+  eq(readOptions(["--label=案/A"]).label, "案_A", "ラベルの / は、階層にしない");
+  eq(readOptions(["--theme=dark"]).themes, ["dark"], "--theme で片方だけ撮れる");
   if (bad.length) { console.log("✗ " + bad.join(" ／ ")); process.exit(1); }
-  console.log(`✓ 引数の読み方 6 件（⚠ 4 幅は ui-ux-review §0 のまま）`);
+  console.log(`✓ 引数の読み方 ${count} 件`);
   process.exit(0);
 }
 
 // ---------- 並べる ----------
-if (arg("compose")) {
+if (options.isCompose) {
   const files = (await readdir(OUT)).filter((f) => f.endsWith(".png")).sort();
   const shots = new Map();          // ラベル → [{名, data}]
   for (const f of files) {
@@ -103,7 +103,7 @@ if (arg("compose")) {
   // Artifact に載せられる形で出す（`<title>` を持ち、`<!doctype>` `<html>` を書かない）。
   //   手元でそのまま開いても読める（ブラウザは断片を受け取る）。
   //   色みは 1 つに決めている（見せたい色みは画像の側が持つ。台紙まで反転すると比べにくい）。
-  const html = `<title>${esc(arg("title", "見て決める"))}</title><style>
+  const html = `<title>${esc(options.title)}</title><style>
     body{margin:0;background:#eceff3;color:#1b2028;padding:22px;
       font:14px/1.75 system-ui,-apple-system,sans-serif}
     h1{font-size:17px;margin:0 0 4px} .sub{font-size:13px;color:#525c6b;margin:0 0 18px}
@@ -114,8 +114,8 @@ if (arg("compose")) {
     img{max-width:100%;display:block;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
     .note{margin:18px 0 0;font-size:13px;color:#525c6b} b{color:#1b2028}
   </style>
-  <h1>${esc(arg("title", "見て決める"))}</h1>
-  <p class="sub">${esc(arg("cond", ""))}</p>
+  <h1>${esc(options.title)}</h1>
+  <p class="sub">${esc(options.cond)}</p>
   <table><tr><th class="lab"></th>${cols.map((c, i) =>
     `<th class="col ${i === 0 ? "b" : "a"}">${esc(c)}</th>`).join("")}</tr>
   ${rows.map((r) => `<tr><th class="lab">${esc(r)}</th>${cols.map((c) => {
@@ -123,7 +123,7 @@ if (arg("compose")) {
     return `<td>${s ? `<img src="${s.data}" alt="${esc(c)} ${esc(r)}">` : "—"}</td>`;
   }).join("")}</tr>`).join("")}
   </table>
-  <p class="note">${esc(arg("note", ""))}</p>`;
+  <p class="note">${esc(options.note)}</p>`;
   await writeFile(`${OUT}/compare.html`, html);
   const kb = Math.round(html.length / 1024);
   console.log(`⚠ 並べた: ${OUT}/compare.html（⚠ 列 ${cols.join(" / ")} ／ 行 ${rows.length} ／ ${kb}KB）`);
@@ -133,44 +133,30 @@ if (arg("compose")) {
 }
 
 // ---------- 撮る ----------
-const url = arg("url"), sel = arg("sel", "body");
-// ラベルはファイル名になる。`/` を入れると階層と読まれ、別の名前で保存される
-const label = String(arg("label", "shot")).replace(/[\/\\:*?"<>|]/g, "_");
-if (!url) { console.log("⚠ --url が要る（例 --url=/ ／ --url=/peel?ll=…）"); process.exit(1); }
+const { url, sel, label, css, waitSel, pad } = options;
+if (!url) { console.log("⚠ --url が要る（例 --url=/ ／ --url=/?ll=…）"); process.exit(1); }
 if (!existsSync("scripts/serve.mjs")) { console.log("⚠ repo の根で回すこと"); process.exit(1); }
-
-// `--size=667x375` で、一覧に無い幅も撮れる（横向きなど。一覧は増やさない）
-const size = arg("size");
-const only = size
-  ? [{ w: Number(size.split("x")[0]), h: Number(size.split("x")[1]),
-       name: size.replace("x", "×"), why: "指定" }]
-  : (arg("widths") === "all" ? WIDTHS : WIDTHS.slice(0, 1));
-const themes = arg("theme") ? [arg("theme")] : ["light", "dark"];
-const pad = Number(arg("pad", 12));
-const waitSel = arg("wait", null);
 
 await mkdir(OUT, { recursive: true });
 const { chromium } = await import("playwright");
-const srv = spawn("node", ["scripts/serve.mjs"],
-  { env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 1500));
-const br = await chromium.launch();
+const site = await serveSite(process.cwd());
+let br = null;
 const done = [];
 try {
-  for (const v of only) for (const theme of themes) {
+  br = await chromium.launch();
+  for (const v of options.sizes) for (const theme of options.themes) {
     const ctx = await br.newContext({ viewport: { width: v.w, height: v.h }, hasTouch: v.w < 1000,
       // 折り返し全体は 1 倍で撮る（2 倍だと 1 枚 400KB を超え、並べると Artifact の上限に当たる）。
       //   一部を切り取るときは 2 倍（字の細部を見て決めることがある）。
-      colorScheme: theme, serviceWorkers: "block", deviceScaleFactor: arg("fold") ? 1 : 2 });
+      colorScheme: theme, serviceWorkers: "block", deviceScaleFactor: options.fold ? 1 : 2 });
     const p = await ctx.newPage();
-    await p.goto(`http://127.0.0.1:${PORT}${url}`, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await p.goto(site.origin + url, { waitUntil: "domcontentloaded", timeout: 45000 });
     // 器ではなく、落ち着いたこと（結果の字）を待つ
     // 案を見せるのに、製品を書き換えない（`--css` は撮るときだけ効く）。
     //   これで撮った絵は「案」であって、実装ではない。そう明記して渡すこと。
-    const css = arg("css");
     if (waitSel) await p.waitForFunction((s) =>
-      (document.querySelector(s)?.textContent ?? "").trim().length > 0, waitSel, { timeout: 60000 }).catch(() => {});
-    await p.waitForTimeout(Number(arg("settle", 4000)));
+      (document.querySelector(s)?.textContent ?? "").trim().length > 0, waitSel, { timeout: 60000 }).catch(() => console.log(`  ⚠ ${v.name}/${theme}: 「${waitSel}」の字が、待っても出ない。そのまま撮る`));
+    await p.waitForTimeout(options.settle);
     // 案は撮るときだけ当てる。効いたかは、自動で判定しない。
     //   当てる前後で画面自体が動き続ける（地図・写真が遅れて入る）ので、色が変わった要素を数えても分からない。
     //   効いたかは人が数字で確かめる（`.claude/skills/ui-ux-review` §7）。`--fold` の「N px 出ている」や、`getComputedStyle` で読む。
@@ -188,7 +174,7 @@ try {
       return { x: Math.max(0, r.left - pad), y: Math.max(0, r.top + scrollY - pad),
                w: Math.min(innerWidth, r.width + pad * 2), h: r.height + pad * 2,
                t, inFold, over: Math.round(r.bottom - innerHeight) };
-    }, { s: sel, pad, fold: !!arg("fold") });
+    }, { s: sel, pad, fold: options.fold });
     if (!box || box.w < 2 || box.h < 2) { console.log(`  ⚠ ${v.name}/${theme}: 「${sel}」が見つからない`); await ctx.close(); continue; }
     const file = `${OUT}/${label}__${v.name}__${theme}.png`;
     await p.screenshot({ path: file, fullPage: true, clip: { x: box.x, y: box.y, width: box.w, height: box.h } });
@@ -198,5 +184,6 @@ try {
       + `  「${box.t}」`);
     await ctx.close();
   }
-} finally { await br.close(); srv.kill(); }
+} finally { await br?.close(); site.stop(); }
 console.log(`⚠ ${label} を ${done.length} 枚撮った → ${OUT}/`);
+if (!done.length) process.exitCode = 1;
