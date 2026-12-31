@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { loadScript } from "../lib.mjs";
+import { loadScript, scriptsOf } from "../lib.mjs";
 
 const LANDFORM_FILE = "domain/land/landform.js";
 const { KonjakuLandform, KonjakuLandCover, KonjakuSwale } = loadScript([LANDFORM_FILE, "domain/land/land-cover.js", "domain/land/land-cover-classes.js"]);
@@ -166,7 +166,7 @@ test("返る物に、日本語が無い", () => {
 // ---- 画面につないだ所 ----
 
 test("地図画面は、使う表を、凡例と見出しの部品より先に読む", () => {
-  const order = [...readPublic("index.html").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1]);
+  const order = scriptsOf(readPublic("index.html"));
   for (const user of ["domain/land/legend.js", "text/answer.js", "pages/top.js"])
     assert.ok(order.includes(LANDFORM_FILE) && order.indexOf(LANDFORM_FILE) < order.indexOf(user), user);
 });
@@ -203,8 +203,8 @@ test("資料キーで場合分けをするのは、domain/land/ の中だけ", (
   assert.match(readPublic(LANDFORM_FILE), quoted);
 });
 
-test("見出し: 昔の姿を名指す区分だけ、区分名を添えない。添えない画面は、表が無くても同じ答え", () => {
-  const { KonjakuAnswer, KonjakuWords } = loadScreen(LANDFORM_FILE), withoutTable = loadScreen().KonjakuAnswer;
+test("見出し: 昔の姿を名指す区分だけ、区分名を添えない。添えない画面は、表を引かずに同じ答え", () => {
+  const { KonjakuAnswer, KonjakuWords } = loadScreen(LANDFORM_FILE), withoutTable = loadScript(["text/words.js", "text/answer.js"], { KonjakuLandform: undefined }).KonjakuAnswer;
   for (const [landform, , , namesPast] of LANDFORMS) {
     const place = { landform, meiji: { kind: "none", reason: "absent" } }, gloss = KonjakuWords.groundGloss(landform);
     assert.equal(headOf(KonjakuAnswer, landform), namesPast ? `ここは、${gloss}` : `ここは ${landform}（${gloss}）`);

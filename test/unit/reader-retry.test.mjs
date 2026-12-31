@@ -8,13 +8,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInContext } from "node:vm";
-import { loadScript } from "./lib.mjs";
+import { asScript, loadScript, scriptsOf } from "./lib.mjs";
 
 const read = (path) => readFileSync(new URL(`../../public/${path}`, import.meta.url), "utf8");
-const scriptsOf = (page) => [...read(page).matchAll(/<script src="(\.\/[^"]+)"/g)].map((m) => m[1]);
-const ON_PAGE = scriptsOf("saved.html"), BORROWED = scriptsOf("deep.html").filter((src) => !ON_PAGE.includes(src));
+const HOST = "http://localhost/";
+// HTML に書いた物と、import でたどる物の全部。走る順
+const allOf = (page) => scriptsOf(read(page)).map((file) => `./${file}`);
+const ON_PAGE = allOf("saved.html"), BORROWED = allOf("deep.html").filter((src) => !ON_PAGE.includes(src));
 // 一覧の画面だけで使い、読み物は使わない物
-const SCREEN_ONLY = ["pages/theme", "pages/back", "source/measure/measure-send", "pages/saved-phone", "pages/saved-page", "pages/read-wide", "pages/saved-count", "pages/menu"].map((name) => `./${name}.js`);
+const isScreenOnly = (src) => /^\.\/pages\/|\/measure-send\.js$/.test(src);
+// HTML の要素。src か href と、type だけを持つ
+const tagsOf = (page, selector) => [...read(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(selector.startsWith("script") ? /<script\b([^>]*)\bsrc="([^"]+)"/g : /<link rel="modulepreload"([^>]*)\bhref="([^"]+)"/g)]
+  .map(([, rest, file]) => ({ getAttribute: () => file, type: rest.match(/\btype="([^"]+)"/)?.[1] ?? "" }));
 const SWALE_TILE = "https://cyberjapandata.gsi.go.jp/xyz/swale/16/58217/25812.png";
 
 const until = async (isDone) => { for (let i = 0; i < 300 && !isDone(); i++) await new Promise((done) => setTimeout(done, 10)); return isDone(); };
@@ -33,23 +38,34 @@ const createStub = () => {
 //   drawPage を渡すと、読み物を描く関数を、それに替える
 const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
   const asked = [], listeners = [], reported = [], broken = new Set([brokenOnce]), cut = new Set([cutOnce]);
-  const scripts = ON_PAGE.map((src) => ({ getAttribute: () => src }));
+  const scripts = tagsOf("saved.html", "script"), ran = new Set(ON_PAGE), failed = new Set();
   const createScript = () => {
     const script = { getAttribute: () => script.src, remove: () => { const at = scripts.indexOf(script); if (at >= 0) scripts.splice(at, 1); } };
     return script;
   };
-  // 並べた順に動かす。動いて例外になっても、届いたことになる（ブラウザと同じ）
+  // 動いて例外になっても、届いたことになる（ブラウザと同じ）。import で読むときだけ、読んだ側へ投げる
   let queue = Promise.resolve(), isRunningPart = false;
-  const deliver = (script) => {
+  const run = (src, isImport) => {
+    ran.add(src);
+    isRunningPart = true;
+    const code = read(src);
+    try { runInContext(cut.delete(src) ? code.slice(0, code.length / 2) : asScript(code, src), page, { filename: src }); } catch (e) { if (isImport) throw e; } finally { isRunningPart = false; }
+    if (drawPage && src === "./pages/deep.js") page.KonjakuDeepPage = drawPage;
+  };
+  // module は、たどる物から順に、1 度だけ走る。届かなかったことも覚える（2 度目は、頼みもせずに失敗する）
+  const runModule = (src, isImport) => {
+    const parts = scriptsOf(`<script src="${src}"></script>`).map((file) => `./${file}`).filter((x) => !ran.has(x));
+    for (const x of parts) if (broken.delete(x)) failed.add(x);
+    if (parts.some((x) => failed.has(x))) throw new TypeError(`届かない: ${src}`);
+    for (const x of parts) run(x, isImport);
+  };
+  const deliver = (script) => {   // 並べた順に動かす
     scripts.push(script);
     queue = queue.then(async () => {
       await null;
-      if (broken.delete(script.src)) { script.onerror(); return; }
-      isRunningPart = true;
-      const code = read(script.src);
-      try { runInContext(cut.delete(script.src) ? code.slice(0, code.length / 2) : code, page, { filename: script.src }); } catch { /* 画面は続く */ }
-      isRunningPart = false;
-      if (drawPage && script.src === "./pages/deep.js") page.KonjakuDeepPage = drawPage;
+      if (script.type === "module") { try { runModule(script.src); } catch { script.onerror(); return; } }
+      else if (broken.delete(script.src)) { script.onerror(); return; }
+      else run(script.src);
       script.onload();
     });
   };
@@ -67,19 +83,21 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
   let press;
   const byId = { listItems: { querySelectorAll: () => rows, addEventListener(_, act) { press = act; } }, reader, readerSaid: {} };
   const store = { getItem: () => null, setItem() {}, removeItem() {} };
-  const page = loadScript(ON_PAGE.filter((src) => !SCREEN_ONLY.includes(src)), {
+  const page = loadScript(ON_PAGE.filter((src) => !isScreenOnly(src)), {
     TextEncoder, TextDecoder, atob, btoa, URL, URLSearchParams, AbortSignal, setTimeout, clearTimeout, scrollTo() {},
     console: { ...console, warn() {} }, location: { search: "", href: "http://localhost/saved" }, history: { state: null, replaceState() {} },
     localStorage: store, sessionStorage: store, getComputedStyle: () => ({ fontSize: "16px" }), addEventListener: listen, reportError: (e) => { reported.push(e.message); },
     matchMedia: () => ({ matches: true, addEventListener() {} }), MutationObserver: class { observe() {} },
-    DOMParser: class { parseFromString() { return { getElementById: () => ({}), querySelectorAll: () => scriptsOf("deep.html").map((src) => ({ getAttribute: () => src })) }; } },
-    document: { scripts, head: { append: deliver }, body: createStub(), createElement, addEventListener: listen, importNode: createDoc, getElementById: (id) => byId[id] ?? null },
+    DOMParser: class { parseFromString() { return { getElementById: () => ({}), querySelectorAll: (selector) => tagsOf("deep.html", selector) }; } },
+    importModule: async (url) => runModule(`./${url.slice(HOST.length)}`, true),
+    document: { scripts, baseURI: HOST, documentElement: { dataset: {} }, querySelectorAll: (selector) => tagsOf("saved.html", selector), head: { append: deliver }, body: createStub(), createElement, addEventListener: listen, importNode: createDoc, getElementById: (id) => byId[id] ?? null },
     fetch: async (url) => {
       asked.push(String(url));
+      if (String(url).endsWith(".js")) { if (broken.delete(url)) throw new TypeError("届かない"); return new Response(read(url)); }
       return url === "./deep" ? new Response("") : String(url).startsWith("./data/") ? new Response(read(url)) : new Response("{}", { status: 404 });
     },
   });
-  runInContext(read("pages/read-wide.js"), page, { filename: "pages/read-wide.js" });
+  runInContext(asScript(read("pages/read-wide.js"), "pages/read-wide.js"), page, { filename: "pages/read-wide.js" });
   return { page, asked, listeners, reported, reader, choose: (i) => press({ target: { closest: () => rows[i] }, preventDefault() {} }) };
 };
 const isMissing = (reader) => reader.shown?.className === "reader__miss";
@@ -94,11 +112,20 @@ for (const src of BORROWED) test(`読み物の部品が 1 つ読めなくても�
   assert.deepEqual(listeners, [], "2 度動くと、押したときの動きが 2 重になる");
 });
 
-test("部品の中身が途中で切れていても、黙って空にせず、もう一度押すと読み物が出る", async () => {
-  const { asked, reader } = await openList({ cutOnce: "./domain/geo.js" });
+// もう一度押しても開かない。ブラウザが、読めなかった中身を覚えるため。画面を開き直せば直る。
+//   途中で切れた返事は、ブラウザが「届かない」と数える（上の検査）。ここは、切れた中身が正しい返事として届いたとき
+test("部品の中身が途中で切れていても、黙って空にせず、読めなかったと言う", async () => {
+  const { reader } = await openList({ cutOnce: "./domain/geo.js" });
+  assert.ok(await until(() => isMissing(reader)), "読み物が空のまま、読めなかったと言わない");
+});
+
+test("答えの見出しが出る前に例外になったら、読めなかったと言い、もう一度押すと、もう一度読みに行って開く", async () => {
+  let drawn = 0;
+  const { asked, reader, reported } = await openList({ drawPage: async (root) => { drawn++; await null; if (drawn === 1) throw new Error("描く途中"); root.querySelector("#gloss").textContent = "ここは 田 でした"; } });
   assert.ok(await until(() => isMissing(reader)), "読み物が空のまま、読めなかったと言わない");
   pressAgain(reader);
-  assert.ok(await until(() => reader.shown?.isDoc && asked.includes(SWALE_TILE)), "もう一度押しても、読み物が資料を読みに行かない");
+  assert.ok(await until(() => drawn === 2), "もう一度押しても、読み物を開かない");
+  assert.deepEqual([reader.shown.isDoc, asked.filter((url) => url === "./deep").length, reported], [true, 2, []]);
 });
 
 test("答えの見出しが出たあとに例外になっても、出ている読み物を消さない", async () => {

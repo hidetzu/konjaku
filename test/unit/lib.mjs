@@ -1,10 +1,11 @@
 // 計算の部品を、画面なしで読む口。検査が public/ の部品を動かすときは、ここを通す。
 //
-// public/ のファイルはブラウザの classic script なので、別の器で動かして、globalThis に置いた物を受け取る。
+// public/ のファイルは、import に替えた物と、まだ <script> で読む物が混ざっている。どちらも別の器で動かして、globalThis に置いた物を受け取る。
 //   器には、渡した物と JavaScript そのものしか無い。DOM や通信に頼っていれば、読み込みか呼び出しで落ちる。
 //   document と通信の口だけは、触ると落ちる物を置く。無いままだと、「在れば使う」と書かれたときに気づけない。
 
 import { readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { createContext, runInContext } from "node:vm";
 
 const FORBIDDEN = ["document", "fetch", "XMLHttpRequest"];
@@ -13,11 +14,49 @@ const throwOnUse = (name) => {
   return new Proxy(function () {}, { get: fail, set: fail, has: fail, apply: fail, construct: fail });
 };
 
-// files は 1 つか、読む順の並び。globals は、部品が使ってよい物。
+// import に替えたファイルを、<script> と同じに動かせる字にする。外へ出す行を外し、囲いに入れる。橋（globalThis.KonjakuXxx = …）は残る。
+//   import の行も外す。「import * as KonjakuGeo」の名は、橋の名と同じなので、呼んだ時に globalThis から引ける。要る部品は、loadScript が先に読む。
+export const asScript = (code, file) => {
+  if (!/^(?:export|import) /m.test(code)) return code;
+  const bad = code.match(/^import (?!"\.[^"]+";$|(?:\* as (?:Konjaku[\p{L}\p{N}_]*)|\{ \w+(?:, \w+)* \}) from "\.[^"]+";$).*$/mu);
+  if (bad) throw new Error(`${file} の、この import は、検査では引けない: ${bad[0]}`);
+  // 名指しで受け取る「import { placeHint }」は、相手の橋（globalThis.KonjakuHint）から同じ名を引く。create… の部品は、その名のまま globalThis に在る
+  code = code.replace(/^import (\{ (?!create[A-Z]).*? \}) from "(\.[^"]+)";$/gm, (_, names, from) => {
+    const to = posix.join(posix.dirname(file), from), bridge = readFileSync(new URL(`../../public/${to}`, import.meta.url), "utf8").match(/^globalThis\.(Konjaku[\p{L}\p{N}_]*) = /mu);
+    if (!bridge) throw new Error(`${file}: ${to} の橋が無い`);
+    return `const ${names} = globalThis.${bridge[1]};`;
+  }).replace(/^import .*$/gm, "").replace(/\bimport\(/g, "importModule(");   // あとから読む口は、検査が渡す importModule を呼ぶ
+  return `(() => { "use strict"; ${code.replace(/^export \{[^}]*\};$/gm, (all) => all.replace(/[^\n]/g, "")).replace(/^export (?=const |function |async |class )/gm, "")}\n})();`;
+};
+
+const importsOf = (code, file) => [...code.matchAll(/^import\b[^;"']*["'](\.[^"']+)["']/gm)].map((m) => posix.join(posix.dirname(file), m[1]));
+// 画面が読む、自分の JS（public/ からの道筋。走る順）。HTML に書いた物と、そこから import でたどれる物。どちらに書いてあっても同じ並びになる。
+//   「./名前.js」だけを拾うと、フォルダの中の部品を見ないまま緑になる。外から来た物（vendor/）は並べない。
+export const scriptsOf = (html) => {
+  const out = new Set(), visit = (file, path = []) => {
+    if (out.has(file) || path.includes(file)) return;
+    const code = readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8");
+    for (const next of importsOf(code, file)) visit(next, [...path, file]);
+    out.add(file);
+  };
+  for (const [, file] of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script\b[^>]*\bsrc="\.?\/([^"?#]+)"/g)) if (!file.startsWith("vendor/")) visit(file);
+  return [...out];
+};
+
+// files は 1 つか、読む順の並び。import でたどれる物は、先に読む。globals は、部品が使ってよい物。偽物を渡した名の部品は、たどっても読まない。
 export const loadScript = (files, globals = {}) => {
   const context = createContext({ ...Object.fromEntries(FORBIDDEN.map((name) => [name, throwOnUse(name)])), ...globals });
   context.window = context;
-  for (const file of [files].flat())
-    runInContext(readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8"), context, { filename: file });
+  const loaded = new Set(), load = (file) => {
+    if (loaded.has(file)) return;
+    loaded.add(file);
+    const code = readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8");
+    for (const next of importsOf(code, file)) {
+      const [, name] = readFileSync(new URL(`../../public/${next}`, import.meta.url), "utf8").match(/^(?:export const \w+ = )?globalThis\.([\p{L}\p{N}_]+) = /mu) ?? [];
+      if (!(name in globals)) load(next);
+    }
+    runInContext(asScript(code, file), context, { filename: file });
+  };
+  [files].flat().forEach(load);
   return context;
 };

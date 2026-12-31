@@ -3,11 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadScript } from "../lib.mjs";
+import { loadScript, scriptsOf } from "../lib.mjs";
 
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
-const scriptsOf = (page) => [...readPublic(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1]);
 const USED = ["domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js"];
 const NATURAL = 10904, ARTIFICIAL = 11004, POINT = { lon: 139.7967, lat: 35.6553 };
 const HOST = "https://maps.gsi.go.jp/xyz/experimental_landformclassification";
@@ -64,7 +63,7 @@ test("読めない: 表か、タイルかで、わけの字を分ける。どち
 
 test("地図画面とくわしく画面は、使う部品を verify.js より先に読む", () => {
   for (const page of ["index.html", "deep.html"]) {
-    const order = scriptsOf(page);
+    const order = scriptsOf(readPublic(page));
     assert.deepEqual([...USED, "source/verify.js"].filter((f) => order.includes(f)).length, USED.length + 1, page);
     for (const file of USED) assert.ok(order.indexOf(file) < order.indexOf("source/verify.js"), `${page}: ${file}`);
   }

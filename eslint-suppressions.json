@@ -1,9 +1,4 @@
 {
-  "public/components/map-hint/map-hint.js": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "public/components/near-height/near-height.js": {
     "no-restricted-syntax": {
       "count": 1

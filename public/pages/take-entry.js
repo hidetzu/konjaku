@@ -1,0 +1,6 @@
+// take.html の始まり。画面の部品を、この順に読む。1 つでも届かなければ、どれも動かない（HTML に書いた知らせが出る）。
+import "./take.js";
+import "./saved-count.js";
+import "./menu.js";
+
+document.documentElement.dataset.started = "";   // 最後まで動いた印

@@ -9,13 +9,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadScript } from "./lib.mjs";
+import { loadScript, scriptsOf } from "./lib.mjs";
 
 const TEXT = { TextEncoder, TextDecoder, atob, btoa };
-const scriptsOf = (page) => [...readFileSync(new URL(`../../public/${page}`, import.meta.url), "utf8").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1]);
+const filesOf = (page) => scriptsOf(readFileSync(new URL(`../../public/${page}`, import.meta.url), "utf8"));
 // 画面が target までに読む物のうち、target が使いうる計算の部品だけ
 const loadFrom = (page, target, needs = [], globals = TEXT) => {
-  const all = scriptsOf(page), end = all.indexOf(target);
+  const all = filesOf(page), end = all.indexOf(target);
   assert.ok(end >= 0, `${page} が ${target} を読んでいない`);
   return loadScript([...all.slice(0, end).filter((f) => f.startsWith("domain/") || needs.includes(f)), target], globals);
 };
@@ -104,9 +104,9 @@ const openDeep = async (query, isDone) => {
     });
   };
   const tab = { getItem: () => null, setItem: (key) => { keys.push(key); }, removeItem: () => {} };
-  const all = scriptsOf("deep.html"), screens = ["pages/theme.js", "pages/back.js", "source/measure/measure-send.js"];
+  const all = filesOf("deep.html"), screens = ["pages/theme.js", "pages/back.js", "source/measure/measure-send.js"];
   const page = loadScript(all.slice(0, all.indexOf("pages/deep.js") + 1).filter((f) => !screens.includes(f)), {
-    ...TEXT, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
+    ...TEXT, URL, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
     sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),
     fetch: async (url) => {

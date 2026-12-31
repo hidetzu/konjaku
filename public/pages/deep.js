@@ -12,12 +12,29 @@
 //   場所を替えるときは、器ごと新しくする。遅れて届いた前の場所の答えは、
 //   外した器にしか書けないので、いまの場所に混ざらない。
 //   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
+import * as KonjakuBounds from "../domain/bounds.js";
+import * as KonjakuNearMap from "../domain/nearby/map-range.js";
+import * as KonjakuPlaceArg from "../domain/place/url.js";
+import * as KonjakuPoint from "../domain/point.js";
+import * as KonjakuBack from "./back.js";
+import * as KonjakuLand from "../source/land.js";
+import * as KonjakuGround from "../source/land/ground.js";
+import * as KonjakuTelemetry from "../source/measure/measure-send.js";
+import * as KonjakuMeasure from "../source/measure/measure.js";
+import * as KonjakuMonument from "../source/nearby/monuments.js";
+import * as KonjakuSaved from "../source/saved/saved-places.js";
+import * as KonjakuStatic from "../source/static-json.js";
+import * as Konjaku from "../source/verify.js";
+import * as KonjakuAnswer from "../text/answer.js";
+import * as KonjakuEsc from "../text/escape-html.js";
+import * as KonjakuWords from "../text/words.js";
+
 globalThis.KonjakuDeepPage = function (root, arg, host) {
   "use strict";
   const { backLink, countBorder } = host ?? {};
 
   const $ = (id) => root.querySelector(`#${id}`);
-  const { esc } = window.KonjakuEsc ?? { esc: KonjakuAnswer.withoutMarkup };
+  const { esc } = KonjakuEsc;
   const backEl = $("back"), placeEl = $("place"), glossEl = $("gloss"), termEl = $("term");
   const glossSrcEl = $("glossSrc"), glossSubEl = $("glossSub"), glossNoteEl = $("glossNote");
   const whySec = $("whySec"), whyEl = $("why");
@@ -149,7 +166,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     //   ⚠ 判定は ok でも区分名が引けないことがある（対照表が読めなかったとき）。
     tally(!b ? "読めなかった"
       : b.ok ? (b.value && b.from ? "ok" : "読めなかった")
-      : (b.why && globalThis.KonjakuMeasure?.BORDERS?.has(b.why)) ? b.why
+      : (b.why && KonjakuMeasure.BORDERS?.has(b.why)) ? b.why
       : "読めなかった");
 
     const B = KonjakuAnswer.BORDER;
@@ -696,7 +713,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
       KonjakuBack.wire(el, destination, "地図で見る");
       document.getElementById("phoneBack").href = destination;   // 狭い幅の「← 地図」（上の帯）
     },
-    countBorder: (verdict) => globalThis.KonjakuTelemetry?.track("border_judged", { border: verdict }),
+    countBorder: (verdict) => KonjakuTelemetry.track("border_judged", { border: verdict }),
   });
   // ---- 計測 ----
   //   ⚠ **深掘りを開いたことだけ数える。**⚠ **どこを深掘りしたかは送らない。**

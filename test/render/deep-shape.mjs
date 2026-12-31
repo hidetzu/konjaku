@@ -1,8 +1,8 @@
 // 実描画 — 読み物（/deep）の形。年代のボタン、小さい地図、畳むもの・畳まないもの。
 //
 // 外の資料は、すべてここで返す（国土地理院にも J-SHIS にも行かない）。
-import { NEXT_BASE, must } from "./lib.mjs";
-import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
+import { NEXT_BASE, must, replyLandEdge } from "./lib.mjs";
+import { metersPerPixel, tileNumber } from "../map-math.mjs";
 import { replyOutside } from "./read-wide.mjs";
 
 const here = { lat: 35.6717, lon: 139.7965 };   // 半径 5km に碑が 3 つあり、どれも小さい地図に入る
@@ -126,7 +126,10 @@ addCase("土地の境目を読めないとき、黙らず、畳まずに言う",
   must(r.isVisible && r.text === r.convention && /うまく読み込めませんでした$/.test(r.text), `読めなかったことを言っていない: ${JSON.stringify(r)}`);
   must(!/との境目/.test(r.items), `読めないのに、境目を並べている: ${r.items}`);
   return r.text;
-}, { setup: (page) => page.addInitScript(() => { addEventListener("DOMContentLoaded", () => { Konjaku.border = async () => ({ ok: false, state: Konjaku.STATE.UNREACHABLE, value: null }); }); }) });
+}, { setup: (page) => {   // 答えの出る足元の 1 枚だけを読めて、まわりの 8 枚は読めない
+  const [x, y] = tileNumber(here.lon, here.lat, 16);
+  return page.route(/\/experimental_landformclassification1\/16\//, (r) => (r.request().url().includes(`/16/${x}/${y}.geojson`) ? r.fallback() : r.abort()));
+} });
 
 for (const [name, respondWith, text] of [["を読めない", (r) => r.abort(), "標高は、うまく読み込めませんでした"],
   ["の記録が無い", (r) => r.fulfill({ status: 404, headers: openUp, body: "" }), "この場所の標高は、記録されていません"]])
@@ -164,10 +167,10 @@ for (const [m, width, fontScale] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9,
        `ずらした番号が、ほかの番号に重なる: ${r.textOverlap}`);
     must(!r.outside && r.offset <= 1.5, `番号が地図の外か、線の元が境目の場所でない: ${JSON.stringify(r)}`);
     return `すき間 ${Math.min(...r.overlapping).toFixed(1)}px`;
-  }, { width, height: 700, setup: (page) => page.addInitScript(([m, northDegrees, fontScale]) => { addEventListener("DOMContentLoaded", () => {
-    if (fontScale > 1) document.documentElement.style.fontSize = "200%";
-    Konjaku.border = async ({ lon, lat }) => ({ ok: true, state: Konjaku.STATE.OK, value: "台地", from: "旧水部", m, bearing: "N", point: { lon, lat: lat + northDegrees } });
-  }); }, [m, m / METERS_PER_DEGREE, fontScale]) });
+  }, { width, height: 700, setup: async (page) => {
+    await replyLandEdge(page, here, [0, m], ["旧水部", "台地･段丘"]);
+    if (fontScale > 1) await page.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
+  } });
 
 addCase("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await actual(page);

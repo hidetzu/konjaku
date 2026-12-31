@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, replyLandEdge } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -3507,11 +3507,12 @@ const waitForWrite = (t) => t.evaluate((k) => navigator.locks.request(k, () => {
 const holdTurn = (t) => t.evaluate((k) => new Promise((held) => {
   navigator.locks.request(k, () => new Promise((release) => { window.releaseTurn = release; held(); }));
 }), SAVED_KEY);
-const viewInTab = async (page, inspect, { cached: cache = JSON.stringify([toPoint("浦安")]) } = {}) => {
+const viewInTab = async (page, inspect, { cached: cache = JSON.stringify([toPoint("浦安")]), setup } = {}) => {
   const sandbox = await page.context().browser().newContext({ viewport: SP, serviceWorkers: "block",
     storageState: { cookies: [], origins: [{ origin: NEXT_BASE, localStorage: [{ name: SAVED_KEY, value: cache }] }] } });
   const exceptions = [];
   try {
+    await setup?.(sandbox);
     await handoffEndpoint(sandbox);
     await sandbox.route("**/api/events", (r) => r.fulfill({ status: 204, body: "" }));
     await sandbox.route((u) => /\.(png|jpg)$/.test(u.pathname), (r) => r.abort());   // 絵は見ない
@@ -4057,10 +4058,10 @@ for (const [name, inspect, opts] of [
   ["控えを変えるときに例外が出ても、押せないまま残らない（保存・元に戻す・受け取り）", async ({ open, map, sameItem, deposit }) => {
     // 次の 1 回だけ、変えるときに投げる。投げたことは、受け手の無い失敗として届く
     const throwOnce = (t) => t.evaluate(() => {
-      const real = KonjakuSaved.change;
       window.threw = false;
       addEventListener("unhandledrejection", (e) => { if (e.reason?.message === "わざと") { e.preventDefault(); window.threw = true; } }, { once: true });
-      KonjakuSaved.change = (store) => { KonjakuSaved.change = real; return real(store, () => { throw new Error("わざと"); }); };
+      const { real } = fakes.change; let hasThrown = false;
+      fakes.change.run = (store, change) => { if (hasThrown) return real(store, change); hasThrown = true; return real(store, () => { throw new Error("わざと"); }); };
     });
     const threw = (t) => waitFor(t, () => window.threw, "わざと投げた例外");
     const A = await map("豊洲"), B = await open("/take"), code = await deposit(B, [toPoint("春日部")]);
@@ -4076,7 +4077,7 @@ for (const [name, inspect, opts] of [
     await B.locator("#recvGo").click(); await B.waitForURL(/\/saved/);
     await sameItem(B, ["浦安", "春日部", "豊洲"], "もう一度、受け取った");
     return "3 つとも、もう一度押せばできる";
-  }],
+  }, { setup: (sandbox) => installFake(sandbox, "/source/saved/saved-places.js", "change") }],
 ]) CASES.push({
   name: `${name}（保存の 1 行）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => viewInTab(page, inspect, opts),
@@ -6994,10 +6995,11 @@ CASES.push({
   }, {
     ...start, name: "答えを待つあいだに、押した場所を調べ始めるより先に保存しても、前の場所の区分を書かない",
     async check(page) {
+      // このあと調べる場所（約 220m 西）の区分は、前の場所と違うものにする。はじめの場所は豊洲
+      await replyLandEdge(page, { lat: 35.6553, lon: 139.7967 }, [-100, 0], ["旧水部", "砂州・砂丘"]);
       await page.goto(`${NEXT_BASE}/`, { waitUntil: "domcontentloaded" }); await waitAnswer(page);
-      // このあと調べる場所の区分は、前の場所と違うものにする
-      const before = await page.evaluate(() => { const real = KonjakuLand.landform;
-        KonjakuLand.landform = async (...a) => ({ ...(await real(...a)), ok: true, state: "ok", value: "砂州・砂丘" }); return document.getElementById("gloss").textContent; });
+      must(isAt(await belowMark(page), TOYOSU), "はじめの場所が、豊洲でない（この検査が何も見ていない）");
+      const before = await page.evaluate(() => document.getElementById("gloss").textContent);
       await page.mouse.click(80, 250); await page.evaluate(() => document.getElementById("save").click()); await waitForWrite(page);
       must((await listSaved(page)).length === 1, "押した直後に、保存できない");
       await waitFor(page, () => KonjakuSaved.load(localStorage).list[0].value, "あとから届いた区分");
@@ -8479,12 +8481,10 @@ for (const [name, viewport] of [
 
   // 「ここ」の印とほぼ同じ所に輪を重ねると、「ここ」の印がずれて見える（2026-12-30。Owner が実機で気づいた）。
   //   字を大きくした 320px では、「ここ」のすぐ上が検索欄、すぐ右下が出典。そこを避けないと、北と南東の輪が裏に隠れる。
-  const NARROW = { width: 320, height: 640 }, fakeEdge = async (page, eastDeg, northDeg, direction) => { await enlargeText(page);
-    await page.addInitScript(([lon, lat, direction]) => addEventListener("DOMContentLoaded", () => {
-      Konjaku.border = async () => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m: 20, bearing: direction, point: { lon, lat }, evidence: { tiles: 9, absent: 0, unread: 0 } }); }), [139.7523 + eastDeg, 35.9756 + northDeg, direction]); };
+  const NARROW = { width: 320, height: 640 }, fakeEdge = async (page, toEdge) => { await enlargeText(page); await replyLandEdge(page, { lon: 139.7523, lat: 35.9756 }, toEdge, [west3, "水部"]); };   // 長い区分名は 1 行増え、地図が縮んで空きが無くなる（輪は検索欄の裏に入る）
   const edgeJustEast = (page) => replyPolygon3(page, 139.7523 + 0.00004);   // 約 3.6m（1.9px）
   for (const [label, viewport, setup, edgeText] of [["320", NARROW, edgeJustEast, /すぐそば/], ["広い幅", PC, edgeJustEast, /すぐそば/],
-    ["320・字を大きく・北", NARROW, (page) => fakeEdge(page, 0, 0.00009, "N"), /^北へ 20m/], ["320・字を大きく・南東", NARROW, (page) => fakeEdge(page, 0.00016, -0.00012, "SE"), /^南東へ 20m/]]) CASES.push({
+    ["320・字を大きく・北", NARROW, (page) => fakeEdge(page, [0, 10]), /^北へ 10m/], ["320・字を大きく・南東", NARROW, (page) => fakeEdge(page, [14.4, -13.4]), /^南東へ 20m/]]) CASES.push({
     name: `境目が近くても、輪は「ここ」の印にも札にも重ならず、検索欄と出典にも掛からない（${label}）`,
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport, setup,
     async check(page) {

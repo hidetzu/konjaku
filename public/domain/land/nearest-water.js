@@ -10,27 +10,25 @@
 // null は「無い」ではない。次のどれかで、いちばん近いと言えない。
 //   読んだ中に水面が無い。読めなかったタイルがある。見つけた所より近くに、まだ読んでいない所がある。
 //
-// 環境: <script src="./domain/land/nearest-water.js"></script> → globalThis.KonjakuOldWater
-(function (g) {
-  "use strict";
+// 環境: import で読む。まだ import していない側には、globalThis.KonjakuOldWater
 
-  const TILE = 256;
-  const findNearestWater = (point, { x0, y0, x1, y1, tiles, hasUnread }, isWater) => {
-    if (hasUnread) return null;
-    const edge = Math.min(point.x - x0 * TILE, (x1 + 1) * TILE - point.x, point.y - y0 * TILE, (y1 + 1) * TILE - point.y);
-    if (!(edge > 0)) return null;
-    const waterTable = Array.from({ length: 256 }, (_, i) => !!isWater(i));   // 画素ごとに名を引かない
-    let nearest = edge * edge, found = null;
-    for (const [key, classes] of tiles) {
-      const [tx, ty] = key.split(",").map(Number);
-      for (let i = 0; i < classes.length; i++) {
-        if (!waterTable[classes[i]]) continue;
-        const x = tx * TILE + i % TILE + .5, y = ty * TILE + Math.floor(i / TILE) + .5, d = (x - point.x) ** 2 + (y - point.y) ** 2;
-        if (d <= nearest) { nearest = d; found = { x, y }; }
-      }
+const TILE = 256;
+const findNearestWater = (point, { x0, y0, x1, y1, tiles, hasUnread }, isWater) => {
+  if (hasUnread) return null;
+  const edge = Math.min(point.x - x0 * TILE, (x1 + 1) * TILE - point.x, point.y - y0 * TILE, (y1 + 1) * TILE - point.y);
+  if (!(edge > 0)) return null;
+  const waterTable = Array.from({ length: 256 }, (_, i) => !!isWater(i));   // 画素ごとに名を引かない
+  let nearest = edge * edge, found = null;
+  for (const [key, classes] of tiles) {
+    const [tx, ty] = key.split(",").map(Number);
+    for (let i = 0; i < classes.length; i++) {
+      if (!waterTable[classes[i]]) continue;
+      const x = tx * TILE + i % TILE + .5, y = ty * TILE + Math.floor(i / TILE) + .5, d = (x - point.x) ** 2 + (y - point.y) ** 2;
+      if (d <= nearest) { nearest = d; found = { x, y }; }
     }
-    return found && { px: Math.sqrt(nearest), ...found };
-  };
+  }
+  return found && { px: Math.sqrt(nearest), ...found };
+};
 
-  g.KonjakuOldWater = { findNearestWater };
-})(typeof window === "undefined" ? globalThis : window);
+export { findNearestWater };
+globalThis.KonjakuOldWater = { findNearestWater };   // まだ import していない側のための橋

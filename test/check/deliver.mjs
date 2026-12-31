@@ -265,7 +265,7 @@ head("8. CI の固定");
 {
   const eras = await readFile(join(ROOT, "public/source/verify.js"), "utf8");
   const lib  = await readFile(join(ROOT, "test/render/lib.mjs"), "utf8");
-  const block = /const ERAS = \[([\s\S]*?)\n  \];/.exec(eras);
+  const block = /const ERAS = \[([\s\S]*?)\n\];/.exec(eras);
   const ids = block ? [...block[1].matchAll(/\bid:\s*"([^"]+)"/g)].map((m) => m[1]) : [];
   // ⚠ **塞いでいる本体だけを見る**（⚠ `ERA_TILE_IDS` は数える物差しなので、⚠ 宣言はあってよい）
   const fn = /export const stubMapPictures = async \(page\) => \{([\s\S]*?)\n\};/.exec(lib);

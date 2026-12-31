@@ -16,8 +16,8 @@ const pageNumber = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>
 ${["domain/point", "domain/displacement", "domain/bounds", "text/words", "domain/land/land-cover-classes", "domain/geo", "domain/nearby/border", "source/static-json", "domain/land/landform", "domain/answer",
   "source/land/gsi-landform", "application/land/answer-landform", "source/verify", "source/land", "text/answer", "source/nearby/monuments", "domain/nearby/list", "source/nearby/walks", "text/nearby-words",
     "components/near-list/near-list", "components/near-marks/near-marks"]
-    .map((n) => `<script src="./${n}.js"></script>`).join("")}
-<script>
+    .map((n) => `<script type="module" src="./${n}.js"></script>`).join("")}
+<script type="module">
   // 地図の代わり。z16 の画素で、選んだ場所を器の真ん中に置く
   const tilePosition = ${tilePosition}, stripComments = (lat, lon) => tilePosition(lon, lat, 16 + 8);
   const M = document.getElementById("m"), text = KonjakuNearbyWords;

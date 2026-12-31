@@ -52,7 +52,7 @@ export default [
     files: ["public/components/**/*.js"],
     rules: { "no-restricted-syntax": ["error", ...onePoint, ...componentBoundary] },
   },
-  // 画面と検査の .js は、<script> で読む形。直下の .js（Worker）だけがモジュール。
-  { files: ["**/*.js"], languageOptions: { sourceType: "script" } },
-  { files: ["*.js"], languageOptions: { sourceType: "module" } },
+  // .js はモジュール。<script> で読むのは、次の 3 つだけ。
+  { files: ["**/*.js"], languageOptions: { sourceType: "module" } },
+  { files: ["public/pages/theme.js", "public/map/basemap-vector.js", "public/sw.js"], languageOptions: { sourceType: "script" } },
 ];

@@ -1,8 +1,8 @@
 // 実描画 — 地図の下の帯の「近く」。画面につないだ全体を見る（印だけは walk.mjs、一覧だけは nearby-parts.mjs）。
 //
-// 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、border の返りを差し替える。
+// 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、border を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
 import { crc32, deflateSync } from "node:zlib";
-import { NEXT_BASE, must, watchTime, passTime } from "./lib.mjs";
+import { NEXT_BASE, must, watchTime, passTime, installFake, mustUseFake } from "./lib.mjs";
 import { map, respondWith, tile, addCopyOf } from "./basemap-fake.mjs";
 import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
 
@@ -11,8 +11,9 @@ const bundle = "/data/monument/all.json", path = "/data/walk.json";
 const spot = { "深川": [35.672062, 139.799647], "富岡": [35.672062, 139.799647], "豊洲": [35.6553, 139.7967], besideStop: [35.6730, 139.7985], "東陽": [35.67355, 139.81303], "点線だけ": [35.67281, 139.80396],   // 番号 7 と 8 のまん中。320px では、どちらも画面の外
   "金沢": [36.5613, 136.6563], "帯広": [42.924, 143.196], "山": [43.45, 142.95] };
 const addCase = (name, setup, check, more = {}) => CASES.push({ name: `「近く」の画面: ${name}`, path: setup ? `/?ll=${spot[setup]}` : "/",
-  origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more, check,
-  setup: async (page) => { await page.addInitScript(recordSeatChange); await more.setup?.(page); } });
+  origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more,
+  check: async (page, reqs) => { const seen = await check(page, reqs); await mustUseFake(page, "border"); return seen; },
+  setup: async (page) => { await installFake(page, "/source/verify.js", "border"); await page.addInitScript(recordSeatChange); await more.setup?.(page); } });
 // 下の帯の席が、最後に入れ替わった時刻を控える
 const recordSeatChange = () => new MutationObserver((records) => {
   if (records.some((r) => r.target.matches?.("#modes [data-mode]"))) window.seatsChangedAt = performance.now();
@@ -41,7 +42,7 @@ const moveTo = async (page, name) => {
 const move = async (page, name) => { await moveTo(page, name); await waitAnswerShown(page); await page.waitForTimeout(320); };   // 短い待ちは、時計を進めるより待つほうが速い
 // 無い、のときは、本物と同じく 9 枚とも読めて、500m より先まで見た形。読めなければ null
 const provideBorder = (page, v) => page.evaluate(([v, perDegree]) => {
-  Konjaku.border = async (point) => {
+  fakes.border.run = async (point) => {
     const evidence = { tiles: 9, absent: 0, unread: 0 };
     if (v === null) return null;
     if (v === "無い") return { ok: false, state: "absent", why: "遠い", evidence: { ...evidence, readableMeters: 600 } };
@@ -61,14 +62,14 @@ const noMonument = "500m以内に、この資料の碑はありません";
 const emptyMountain = (page) => page.route(/\/experimental_landformclassification1\/16\/5879[0-2]\/2396[7-9]\.geojson/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));
 // 「近く」の押し、見かたの変わり、境目の答えの届きを、起きた順に控える。境目の答えは変えない（差し替えるなら、これより先に）
 const watchNear = (page) => page.evaluate(() => {
-  const app = document.getElementById("app"), ask = Konjaku.border;
+  const app = document.getElementById("app"), ask = fakes.border.run;
   window.nearTrail = [];
   new MutationObserver((list) => list.forEach((m, i) => {
     const to = list[i + 1]?.oldValue ?? app.dataset.mode;
     if (m.oldValue !== to) nearTrail.push(`${m.oldValue}→${to}`);
   })).observe(app, { attributes: true, attributeOldValue: true, attributeFilter: ["data-mode"] });
   addEventListener("pointerup", (e) => { if (e.target.closest('#modes [data-mode="near"]')) nearTrail.push("押す"); }, true);
-  Konjaku.border = async ({ lon, lat }) => {
+  fakes.border.run = async ({ lon, lat }) => {
     const here = window.borderHere = { lat, state: "" };
     let v = null;
     try { v = await ask({ lon, lat }); return v; } finally { here.state = v?.ok ? "在る" : v?.state === "absent" && !v.evidence.unread ? "無い" : "読めない"; nearTrail.push(`境目が${here.state}`); }
@@ -123,7 +124,7 @@ for (const before of [true, false])
     const had = await left();
     must(had.mark && had.rows && had.markLegend && had.heightMode.color && had.heightMode.description, `金沢で、印・一覧・印の説明・高さの色が出ていない（この検査が何も見ていない）: ${JSON.stringify(had)}`);
     if (!before) await page.locator('#modes [data-mode="map"]').click();
-    await page.evaluate(() => { Konjaku.border = () => new Promise((ok) => { window.sendNone = () => ok({ ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0, readableMeters: 600 } }); }); });
+    await page.evaluate(() => { fakes.border.run = () => new Promise((ok) => { window.sendNone = () => ok({ ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0, readableMeters: 600 } }); }); });
     await watchNear(page);
     await moveTo(page, "豊洲"); await passTime(page, before ? 2400 : 320);
     if (!before) await toNearby(page);
@@ -173,7 +174,7 @@ const placeNames = ["富岡", "東陽"];
 for (const [width, viewport] of [["狭い幅", { width: 390, height: 664 }], ["広い幅", { width: 1280, height: 800 }]])
   addCase(`場所を続けて 2 回替え、前の場所の返事が遅れて届いても、出る字は後の場所のものだけ（${width}）`, "富岡", async (page) => {
     await page.evaluate(() => { window.held = [];
-      Konjaku.border = ({ lon, lat }) => new Promise((ok) => held.push({ lat, answer: (name) => ok(name
+      fakes.border.run = ({ lon, lat }) => new Promise((ok) => held.push({ lat, answer: (name) => ok(name
         ? { ok: true, state: "ok", value: `${name}の区分`, from: "手前の区分", m: 40, bearing: "E", point: { lon: lon + .0004, lat }, evidence: { tiles: 9, absent: 0, unread: 0 } }
         : { ok: false, state: "absent", why: "足元が無い", evidence: { tiles: 8, absent: 1, unread: 0 } }) })); });
     const release = async (place, name) => {
@@ -210,12 +211,12 @@ for (const [width, viewport] of [["狭い幅", { width: 390, height: 664 }], ["�
     return `豊洲は「${noMonument}」だけ・富岡は自分の碑と境目だけ`;
   }, { viewport, setup: async (page) => {
     await watchTime(page);
-    const places = placeNames.map((name) => [name, ...spot[name]]);
-    await page.route("**/source/nearby/monuments.js", async (r) => {
-      const a = await r.fetch();
-      await r.fulfill({ response: a, body: `${await a.text()}
-;(() => { const read = KonjakuMonument.loadBundle;
-KonjakuMonument.loadBundle = async (...a) => { const r = await read(...a); return { ...r, items: ${JSON.stringify(places)}.map(([name, lat, lon]) => ({ ...r.items[0], id: name, name: name + "の碑", lat: lat + .0005, lon })) }; }; })();` });
+    // 碑の束を、2 か所に 1 つずつの作り物にする。位置は、前の碑からの差（100 万分の 1 度）で入っている
+    await page.route(`**${bundle}`, async (r) => {
+      const response = await r.fetch(), whole = await response.json(), micro = (list) => list.map((v) => Math.round(v * 1e6)).map((v, i, all) => v - (all[i - 1] ?? 0));
+      const columns = Object.entries(whole).map(([key, list]) => [key, Array.isArray(list) ? placeNames.map(() => list[0]) : list]);
+      await r.fulfill({ response, json: { ...Object.fromEntries(columns), count: placeNames.length, id: placeNames, name: placeNames.map((name) => `${name}の碑`),
+        lat: micro(placeNames.map((name) => spot[name][0] + .0005)), lon: micro(placeNames.map((name) => spot[name][1])) } });
     });
     await page.route("**/*.geojson", (r) => (page.holdsLand ? void page.heldLand.push(r) : r.fallback()));
   } });
@@ -856,6 +857,7 @@ for (const [width, height, fontScale, emerges] of [[390, 844, 1, true], [320, 56
     const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * fontScale}`] });
     try {
       const page = await b.newPage({ viewport: { width: width, height: height }, serviceWorkers: "block" });
+      await installFake(page, "/source/verify.js", "border");
       // 外は、標高と、どこでも同じ地形だけを返す
       await page.route((u) => u.origin !== NEXT_BASE, (r) => r.abort());
       await serveSameLandform(page);
@@ -877,6 +879,7 @@ for (const [width, height, fontScale, emerges] of [[390, 844, 1, true], [320, 56
       must(r.color === emerges, `出す・出さないが違う: ${JSON.stringify(r)}`);
       must(!emerges || (r.inside && !r.overlapCount.length && !r.protruding), `説明が画面の外か、ほかに重なる: ${JSON.stringify(r)}`);
       must(r.note && !r.x, `点線の断りが読めないか、横にあふれる: ${JSON.stringify(r)}`);
+      await mustUseFake(page, "border");
       return emerges ? "色と説明が出る" : "置けないので、色も出さない";
     } finally { await b.close(); }
   } });
@@ -888,6 +891,7 @@ for (const [width, height, scale, isShown] of [[320, 480, 1, true], [320, 480, 1
     const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * scale}`] });
     try {
       const page = await b.newPage({ viewport: { width, height }, serviceWorkers: "block" });
+      await installFake(page, "/source/verify.js", "border");
       await watchTime(page);
       await page.route((u) => u.origin !== NEXT_BASE, (r) => r.abort());
       await serveSameLandform(page);
@@ -910,6 +914,7 @@ for (const [width, height, scale, isShown] of [[320, 480, 1, true], [320, 480, 1
         must(!isShown || !(r.dot || r.label || r.stop), `${placeName}: 印の説明が、選んだ所を隠す: ${JSON.stringify(r)}`);
         seen.push(`${placeName} ${r.kinds} 種`);
       }
+      await mustUseFake(page, "border");
       return `${isShown ? "重ならない" : "出さない"}（${seen.join("、")}）`;
     } finally { await b.close(); }
   } });
@@ -969,11 +974,16 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
     for (let i = 0; i < 50 && !page.pending.length; i++) await page.waitForTimeout(100);
     must(page.pending.length, "地形を止められていない（この検査が何も見ていない）");
     await page.waitForTimeout(800);
-    const requested = () => reqs.filter((u) => components(new URL(u)));
+    const all = () => reqs.filter((u) => components(new URL(u))), requested = () => [...new Set(all())];
     must(!requested().length, `答えが出る前に、部品を頼んでいる: ${requested()}`);
     page.stop = false; for (const r of page.pending.splice(0)) await r.abort().catch(() => {});
     for (let i = 0; i < 100 && requested().length < 12; i++) await page.waitForTimeout(100);
     must(requested().length === 12, `答えを読めなかった場所で、部品を頼んでいない: ${requested().length}`);
+    // JS は、届いたのを確かめてから読むので 2 回。CSS は 1 回。それより多くは頼まない
+    const counts = () => requested().map((u) => [new URL(u).pathname, all().filter((x) => x === u).length]), isOnce = ([file, n]) => n === (file.endsWith(".js") ? 2 : 1);
+    for (let i = 0; i < 50 && !counts().every(isOnce); i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(500);
+    must(counts().every(isOnce), `同じ部品を頼む回数が違う: ${JSON.stringify(counts().filter((c) => !isOnce(c)))}`);
     return "答えのあとに 12";
   }, { setup: async (page) => { page.stop = true; page.pending = [];
     await page.route("**/*.geojson", (r) => (page.stop ? void page.pending.push(r) : r.abort())); } });

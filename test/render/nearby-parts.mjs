@@ -13,8 +13,8 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
 <link rel="stylesheet" href="./components/near-list/near-list.css">
 <style>body{margin:0;padding:12px;background:var(--surface);font-family:sans-serif}</style>
 <div id="near"></div>
-${JS.map((f) => `<script src="./${f}.js"></script>`).join("")}
-<script>
+${JS.map((f) => `<script type="module" src="./${f}.js"></script>`).join("")}
+<script type="module">
   const border = { ok: true, state: "ok", value: "水部", from: "旧水部", m: 50, bearing: "SE", point: { lon: 139.8, lat: 35.6716 }, evidence: { tiles: 9, absent: 0, unread: 0 } };
   const pressed = [];
   const listItems = createNearList(near, { onSelect: (id) => { pressed.push(id); showNearby(finalOne, id); }, onRetry: () => pressed.push("retry") });
@@ -22,6 +22,8 @@ ${JS.map((f) => `<script src="./${f}.js"></script>`).join("")}
   // 境目が「遠い」の返事には、本物と同じく、読んだ広さ（500m より先まで）を持たせる。無いと「分からない」になる
   const showNearby = (r, id) => { if (r.border?.why === "遠い") r.border.evidence.readableMeters = 600; finalOne = r; listItems.update(KonjakuNearbyWords.nearby(KonjakuNear.classify(r)), id); };
   const FUKAGAWA = async () => KonjakuNear.findMonuments(await KonjakuMonument.loadBundle(KonjakuStatic.fetchFile), { lon: 139.7996, lat: 35.6719 });
+  Object.assign(globalThis, { border, pressed, showNearby, FUKAGAWA });   // 検査の側から使う
+  Object.defineProperty(globalThis, "finalOne", { get: () => finalOne });
 </script></html>`;
 
 export const CASES = [];

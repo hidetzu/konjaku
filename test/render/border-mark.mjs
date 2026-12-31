@@ -2,7 +2,7 @@
 //
 // 国土地理院には行かない。地形分類は、どこでも同じ 1 つの区分を返す。
 // 境目の答えは、こちらが渡すまで届かない。だから、時間を待たずに、届く順番を決められる。
-import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
+import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, installFake, mustUseFake } from "./lib.mjs";
 import { toPhoto, leavePhoto } from "./next.mjs";
 
 // 移る先は 270m ほど。もっと遠いと、消し忘れた前の輪が画面の外へ出て、見つけられない
@@ -19,15 +19,14 @@ const holdBorders = async (page) => {
   for (const id of [...ERA_TILE_IDS, "pale"])
     await page.route(eraRoute(id), (route) => route.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
   await page.route("**/*.geojson", (route) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: WHOLE }));
+  await installFake(page, "/source/verify.js", "border");
   await page.addInitScript(() => {
     const requests = globalThis.borderRequests = [];
     globalThis.seeBorder = () => ({
       row: document.getElementById("edge").checkVisibility() ? document.getElementById("edgeText").textContent : "",
       rings: [...document.querySelectorAll(".edge-mark .near-dot")].filter((e) => e.checkVisibility()).length,
     });
-    addEventListener("DOMContentLoaded", () => {
-      Konjaku.border = ({ lon, lat }) => new Promise((resolve) => requests.push({ lon, lat, resolve, before: seeBorder() }));
-    });
+    fakes.border.run = ({ lon, lat }) => new Promise((resolve) => requests.push({ lon, lat, resolve, before: seeBorder() }));
   });
 };
 const requested = (page, count) => waitUntil(page, (n) => borderRequests.length >= n, `境目を ${count} 回頼んだ状態`, count);
@@ -53,7 +52,8 @@ const nothing = (seen) => !seen.row && !seen.rings;
 export const CASES = [];
 // 広い幅で見る。狭い幅は、説明を上げていないと輪が出ないので、消し忘れても見えない
 const add = (name, check) => CASES.push({ name: `境目の輪: ${name}`, path: `/?ll=${START}`, origin: NEXT_BASE,
-  viewport: { width: 1280, height: 800 }, setup: holdBorders, check });
+  viewport: { width: 1280, height: 800 }, setup: holdBorders,
+  check: async (page) => { const seen = await check(page); must(await mustUseFake(page, "border"), "境目の答えを、作り物に替えていない"); return seen; } });
 
 add("場所を移ると、1 行も輪もすぐ消え、前の場所の答えが遅れて届いても出さない", async (page) => {
   await requested(page, 1); await answerBorder(page, 0, 60); await ringShown(page);

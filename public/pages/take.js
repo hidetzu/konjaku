@@ -9,13 +9,18 @@
 // 見せてから押してもらう一歩は置かない（2026-08-30。Owner 判断。ADR 0069 / 0072 を直した）。
 //   合言葉は自分で 8 文字を打つし、リンクも自分で押している。
 //   何を足したかは、進んだ先（/saved）で字にする。押したあとに何が起きたかは必ず言う。
+import * as KonjakuTelemetry from "../source/measure/measure-send.js";
+import * as KonjakuSaved from "../source/saved/saved-places.js";
+import * as KonjakuStatic from "../source/static-json.js";
+import * as KonjakuAnswer from "../text/answer.js";
+
 (() => {
   const $ = (id) => document.getElementById(id);
   const form = $("recvForm"), input = $("recvIn"), go = $("recvGo");
   const lead = $("recvLead"), said = $("recvSaid");
   const again = $("recvAgain"), why = $("recvWhy"), hint = $("recvHint");
   const got = $("recvGot"), gotTitle = $("gotTitle"), gotBody = $("gotBody");
-  const S = globalThis.KonjakuSaved;
+  const S = KonjakuSaved;
 
   // 置き場が読めないことと、1 件も無いことは違う。読めないときだけ断る。
   const store = (() => {
