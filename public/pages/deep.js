@@ -14,7 +14,9 @@
 //   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuNearMap from "../map/map-range.js";
+import * as KonjakuArrangeReadRecord from "../application/land/arrange-read-record.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
+import * as KonjakuBorderTally from "../application/usage/border-tally.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuGroundSection from "./deep/ground.js";
 import * as KonjakuNearSection from "./deep/near.js";
@@ -115,29 +117,23 @@ const createDeepPage = (parts) => (root, arg, host) => {
     drawGround(point);
     drawNear(point, t);
     drawAround(point);
-    drawRead(point, t);
+    drawRead(point, landformAnswer, t);
   }
 
-  // 1 回の深掘りで 1 回だけ数える。画面が再描画されても、分母が水増しされないようにする。
+  // 1 回の深掘りで 1 回だけ数える
   let isCounted = false;
-  const tally = (verdict) => {
-    if (isCounted) return;
+  const tally = (border) => {
+    const verdict = KonjakuBorderTally.selectBorderTally(border, { isCounted });
     isCounted = true;
-    countBorder?.(verdict);
+    if (verdict) countBorder?.(verdict);
   };
-
-  // 境目を出せなかったわけを、計測で送る字にする。ここに無いわけは「読めなかった」
-  const borderTallies = { borderBeyondLimit: "遠い", borderBeyondView: "遠い", noBorderWithin: "見えない", notFullySeen: "見えない", noLandformHere: "足元が無い" };
 
   async function drawNear(point, landform) {
     const [border, { monuments, radius }] = await Promise.all([
       parts.answerBorder(point).catch(() => null),
       parts.findNearbyMonuments(point),
     ]);
-    // どの土地で成立するかを数える。
-    //   出せたときだけ数えると、分母が作れない。出せなかったときも送る。
-    //   送るのは 5 通りのどれか、だけ。座標も距離も区分名も送らない。
-    tally(border?.value ? "ok" : borderTallies[border?.reason] ?? "読めなかった");
+    tally(border);
     nearSection.renderPlaces({ point, border, monuments, radius, isLandformUnread: landform.state === UNREACHABLE });
   }
 
@@ -149,48 +145,33 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
   // この画面が読んだ資料。どこから引いたのかを、読んだ人がたどれるようにする。読み物としては重いので、いちばん下に置く。
   //   取れなかったものは、取れなかったと書く。空欄にしない。
-  async function drawRead(point, t) {
-    const rowList = [];
-    let hasFailed = false;   // 読めなかった資料が 1 つでも在るか
-    const add = (name, content) => rowList.push(
-      `<div><dt>${esc(name)}</dt><dd>${content}</dd></div>`);
-    // 生の URL を並べず、資料名を押すと出典へ行けるようにする。
-    //
-    //   資料名は、こちらで要約しない。verify.js が実際に読んでいるタイルの
-    //   名乗りをそのまま書く（LFC_NAT / LFC_ART / swale / dem）。
-    const link = (u, name) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(name)}</a>`;
+  //   どの行を出すかは、計算の側が決める。ここは、行の名と中身の字だけ。生の URL を並べず、資料名を押すと出典へ行けるようにする。
+  //   資料名は、要約しない。実際に読んでいるタイルの名乗りをそのまま書く（LFC_NAT / LFC_ART / swale / dem）。
+  const link = (u, name) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(name)}</a>`;
+  const classCode = (code) => `<br>区分コード ${esc(String(code ?? "—"))}`;
+  const pixelText = ([x, y, px, py]) => `<br>タイル ${esc(String(x))}/${esc(String(y))} の画素 (${esc(String(px))}, ${esc(String(py))})`;
+  const recordRows = {
+    landform: { name: () => "いまの地形分類", content: ({ evidence }, { landform }) => link(evidence.tile, "国土地理院「地形分類（自然地形）」") + classCode(evidence.code) + `・${esc(landform.evidence.detail)}` },
+    artificial: { name: ({ landform }) => KonjakuAnswer.humanMadeLabel(landform.artificial), content: ({ evidence }) => link(evidence.tile, "国土地理院「地形分類（人工地形）」") + classCode(evidence.code) },
+    landCover: { name: () => "明治期の低湿地", content: ({ evidence }) => link(evidence.tile, "国土地理院「明治期の低湿地」") + (evidence.pixel ? pixelText(evidence.pixel) : "") },
+    elevation: { name: () => "標高", content: ({ evidence }) => link(evidence.tile, "国土地理院「標高タイル」") + (evidence.source ? `<br>${esc(evidence.source)}` : "") },
+    photos: { name: () => "空中写真", content: (_, { photos }) => KonjakuWords.photoRecord({ ...photos, remaining: photos.remaining.length }).map(esc).join("<br>") },
+  };
 
-    // 読めなかった行は、消さずにそう言う。資料が無い（404）ときは言わない。
-    const couldNotRead = (name) => { hasFailed = true; add(name, `うまく${esc(KonjakuWords.UNREAD)}`); };
-
-    const ev = t.evidence ?? {};
-    if (t.state === UNREACHABLE) couldNotRead("いまの地形分類");
-    else if (t.value && ev.tile) add("いまの地形分類", `${link(ev.tile, "国土地理院「地形分類（自然地形）」")}<br>区分コード ${esc(String(ev.code ?? "—"))}`
-      + (ev.detail ? `・${esc(ev.detail)}` : ""));
-    if (ev.artificialTile) add(KonjakuAnswer.humanMadeLabel(t.artificial),
-      `${link(ev.artificialTile, "国土地理院「地形分類（人工地形）」")}<br>区分コード ${esc(String(ev.artificialCode ?? "—"))}`);
-    else if (t.artificialUnread) couldNotRead(KonjakuAnswer.humanMadeLabel());
-
-    const m = await askLandCoverAgain(point);
-    if (m.evidence?.tile) {
-      const px = m.evidence.pixel;
-      add("明治期の低湿地", `${link(m.evidence.tile, "国土地理院「明治期の低湿地」")}`
-        + (px ? `<br>タイル ${esc(String(px[0]))}/${esc(String(px[1]))} の画素 (${esc(String(px[2]))}, ${esc(String(px[3]))})` : ""));
-    } else if (m.state === UNREACHABLE) couldNotRead("明治期の低湿地");
-    const e = await parts.findElevation(point).catch(() => null);
-    if (e?.evidence?.tile) add("標高", `${link(e.evidence.tile, "国土地理院「標高タイル」")}`
-      + (e.evidence.source ? `<br>${esc(e.evidence.source)}` : ""));
-    else if (!e || e.state === UNREACHABLE) couldNotRead("標高");
-
-    const photos = await askPhotos(point);
-    if (photos.failedCount) hasFailed = true;
-    add("空中写真", KonjakuWords.photoRecord({ ...photos, remaining: photos.remaining.length }).map(esc).join("<br>"));
-    if (!rowList.length) return;
+  async function drawRead(point, landformAnswer, landform) {
+    const landCover = await askLandCoverAgain(point);
+    const elevation = await parts.findElevation(point).catch(() => null);
+    const photoHistory = await parts.answerPhotoHistory(point);   // 例外が出た年代も、読めなかった年代に入っている
+    const { rows, hasUnread } = KonjakuArrangeReadRecord.arrangeReadRecord({ landform: landformAnswer, landCover, elevation, photoHistory });
+    const shown = { landform, photos: KonjakuEraNames.toPhotosView(photoHistory) };
     // 読めなかった資料が在ることは、畳んだままでも分かるようにする。
     //   数は言わない。ここに並ぶのは画面が読む資料の一部で、碑や揺れの値は入っていない。
-    say(readMiss, hasFailed ? "うまく読み込めなかったものがあります" : "");
+    say(readMiss, hasUnread ? "うまく読み込めなかったものがあります" : "");
     readSec.hidden = false;
-    readEl.innerHTML = rowList.join("");
+    readEl.innerHTML = rows.filter(({ state }) => state !== "omitted").map((row) => {
+      const { name, content } = recordRows[row.source];
+      return `<div><dt>${esc(name(shown))}</dt><dd>${row.state === "unread" ? `うまく${esc(KonjakuWords.UNREAD)}` : content(row, shown)}</dd></div>`;
+    }).join("");
   }
 
   // この一帯の明治期を数える範囲。メートルで持ち、地点を真ん中に置く。度で持つと、広さが緯度で変わる。
@@ -200,9 +181,6 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const bounds = KonjakuBounds.createBoundsAround(point, AROUND);
     nearSection.renderArea(bounds && await parts.answerLandArea(bounds).catch(() => null));
   }
-
-  // 空中写真の年代。例外が出た年代も、並びが無いときの 7 年代も、「読めなかった」に入っている
-  const askPhotos = async (point) => KonjakuEraNames.toPhotosView(await parts.answerPhotoHistory(point));
 
   async function drawTime(point) {
     // 明治期を先に頼み、届いてから写真を頼む
