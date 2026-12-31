@@ -1569,11 +1569,20 @@
 
   // ---- 住所検索 ----
   const finder = KonjakuGsiAddressSearch.createGsiAddressSearch();
+  // 返事は、頼んだ順に届くとは限らない。返すのは「まだ、いまの検索か」。次を頼むか、欄の字が変わったら、違う
+  let searchSeq = 0;
+  const startSearch = () => { const seq = ++searchSeq; return () => seq === searchSeq; };
+  q.addEventListener("input", () => { searchSeq++; });
+  // 検索が最後に出した断り。次の検索で消すのは、これだけ。現在地や地形を読めなかった断りは残す
+  let searchNote = "";
+  const refuseSearch = (text) => { refuse(text); searchNote = text; };
   $("find").addEventListener("submit", async (e) => {
     e.preventDefault();
     const s = q.value.trim();
     if (!s) return;
+    const isCurrent = startSearch();
     hits.hidden = true;
+    if (kickNote.textContent === searchNote) refuse("");
     // 取りに行くところだけを包む。
     //   前は描くところまで同じ try の中にあり、こちらのコードが落ちても
     //   「通信できません」と出ていた。押し直しても直らないのに、待てば直るように読める。
@@ -1583,11 +1592,12 @@
     try {
       list = await finder.search(s);
     } catch (err) {
-      refuse(KonjakuGsiAddressSearch.whyOf(err));
+      if (isCurrent()) refuseSearch(KonjakuGsiAddressSearch.whyOf(err));
       return;
     }
+    if (!isCurrent()) return;
     if (!list.length) {
-      refuse("その名前では見つかりませんでした");
+      refuseSearch("その名前では見つかりませんでした");
       return;
     }
     // 地理院の住所検索は関連度で返さない。都道府県コードの昇順（北→南）で返る。

@@ -7407,6 +7407,62 @@ CASES.push({
   },
 });
 
+// 前の検索の返事が遅れて届いても、いまの検索の候補と断りだけが出ること。返事はこちらで作り、合図まで止めておく。
+CASES.push({
+  name: "前の検索の返事が遅れて届いても、いまの検索の候補と断りだけが出る",
+  path: "/", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    const place = (title) => [{ geometry: { type: "Point", coordinates: [139.7016, 35.6580] }, properties: { title, addressCode: "13113" } }];
+    const [oldPlace, newPlace] = ["東京都古区古町", "東京都新区新町"], found = (title) => ({ status: 200, body: place(title) }), none = { status: 200, body: [] }, broken = { status: 503, body: [] };
+    let replies = {}, release = null, isHeld = null, answered = {};
+    await page.route("**/address-search/AddressSearch**", async (route) => {
+      const word = new URL(route.request().url()).searchParams.get("q"), { status, body } = replies[word];
+      if (word === "古町") await isHeld;
+      await route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+      answered[word] = (answered[word] ?? 0) + 1;
+    });
+    const hold = () => { isHeld = new Promise((ok) => { release = ok; }); };
+    // 503 は 1 回だけ頼み直すので、2 回返る
+    const settle = async (word) => { const count = replies[word].status === 503 ? 2 : 1;
+      for (let i = 0; i < 200 && (answered[word] ?? 0) < count; i++) await page.waitForTimeout(25);
+      must(answered[word] === count, `「${word}」の返事が ${count} 回でない: ${answered[word] ?? 0} 回`); await page.waitForTimeout(150); };
+    const search = async (word) => { await page.fill("#q", word); await page.press("#q", "Enter"); };
+    const look = () => page.evaluate(() => { const hits = document.getElementById("hits"), note = document.getElementById("kickNote");
+      return `候補「${hits.hidden ? "" : [...hits.querySelectorAll("button")].map((b) => b.textContent.trim()).join("、")}」断り「${note.hidden ? "" : note.textContent}」`; });
+    const shown = (candidates, note = "") => `候補「${candidates}」断り「${note}」`;
+    const unread = "サーバが 503 を返しました", notFound = "その名前では見つかりませんでした";
+    const reopen = async () => { await page.evaluate(() => sessionStorage.clear()); await page.goto(`${NEXT_BASE}/`); await waitAnswer(page); };
+    const wrong = [];
+    // [形, 前の返事（止めておく）, いまの返事（無ければ、欄の字を 2 つ目の字へ替えるだけ）, 出る物]
+    const table = [["どちらも候補が在る", found(oldPlace), found(newPlace), shown(newPlace)], ["いまの検索が読めない", found(oldPlace), broken, shown("", unread)], ["いまの検索が 0 件", found(oldPlace), none, shown("", notFound)],
+      ["前の検索が読めない", broken, found(newPlace), shown(newPlace)], ["前の検索が 0 件", none, found(newPlace), shown(newPlace)],
+      ["検索のあと、欄を空にした", found(oldPlace), "", shown("")], ["検索のあと、欄を書き替えた", found(oldPlace), "別の字", shown("")]];
+    for (const [name, before, now, expected] of table) {
+      await reopen();
+      answered = {}; replies = { "古町": before, "新町": now }; hold();
+      await search("古町");
+      if (typeof now === "string") await page.fill("#q", now); else { await search("新町"); await settle("新町"); must(await look() === expected, `${name}: 前の返事が届く前から違う: ${await look()}`); }
+      release(); await settle("古町");
+      const seen = await look(); if (seen !== expected) wrong.push(`${name}: ${seen}（${expected} のはず）`);
+    }
+    // 遅れなしで続けて検索する。前の断りは残らない。候補が出ることも、ここで見る
+    answered = {}; replies = { "古町": broken, "新町": found(newPlace) }; isHeld = null;
+    await search("古町"); await settle("古町"); must(await look() === shown("", unread), `読めないと言わない: ${await look()}`);
+    await search("新町"); await settle("新町"); if (await look() !== shown(newPlace)) wrong.push(`前の断りが残った: ${await look()}`);
+    // 消すのは、検索の断りだけ。現在地を使えない断りは残る
+    await reopen();
+    await page.evaluate(() => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (_, fail) => fail({ code: 1 }) } }));
+    await page.click("#here"); const locationNote = await page.textContent("#kickNote"); must(locationNote, "現在地を使えない断りが出ない（この検査が何も見ていない）");
+    answered = {}; await search("新町"); await settle("新町"); if (await look() !== shown(newPlace, locationNote)) wrong.push(`現在地の断りが消えた: ${await look()}`);
+    // いまの検索の候補を選んだあとに、前の返事が届く
+    answered = {}; replies = { "古町": found(oldPlace), "新町": found(newPlace) }; hold();
+    await search("古町"); await search("新町"); await settle("新町"); await page.click("#hits button");
+    release(); await settle("古町"); if (await page.isVisible("#hits")) wrong.push(`候補を選んだあとに、また開いた: ${await look()}`);
+    must(!wrong.length, wrong.join(" ／ "));
+    return `${table.length + 3} とおり`;
+  },
+});
+
 // ⚠ **どの名乗りも、⚠ 器に入ること。**⚠ **いちばん狭い幅で見る。**
 //
 // ⚠ **実際に踏んだ（2026-09-02）**: ⚠ **既定の名乗りを 16 字にしたら、
