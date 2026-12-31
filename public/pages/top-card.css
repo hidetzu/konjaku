@@ -3,7 +3,7 @@
 /* 続き。狭い幅では「もう少し読む」を押すまで出さない。広い幅は、いつも出す。
    どちらかは、ここで決める。幅の数を JavaScript に持たせない。
    top.js は、この印を読むだけ（getComputedStyle の content）。
-   [hidden] を打ち消さないこと。class と属性は詳細度が同じで、あとに書いたほうが勝つ。 */
+   :not([hidden]) は、ほかの規則との強さを変えないために残す。隠すのは theme.css の 1 行。 */
 .fold:not([hidden]){display:block}
 .fold::before{content:"fold"; display:none}
 @media (min-width:700px){ .fold::before{content:"open"} }
@@ -68,7 +68,6 @@
    無いものは書かない。取れなかったものも書かない（それは中で言う）。 */
 .sub{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); line-height:1.5; color:var(--ink-2)}
 .sub b{color:var(--ink); font-weight:700}
-.sub[hidden]{display:none}
 
 /* 根拠は 1 つにまとめる。
    利用者役 1 名が「前は 3 つに分かれていて、どれが根拠か分からなかった」と言った。
@@ -83,7 +82,6 @@
 .why[open] .why__sum::after{content:"▴"}
 .why__rows{margin:var(--gap-row) 0 0; display:flex; flex-direction:column; gap:var(--gap-row)}
 .why__row{display:flex; gap:var(--gap-row); font-size:var(--text-xs); line-height:1.5}
-.why__row[hidden]{display:none}
 .why__k{flex:0 0 5.5rem; color:var(--ink-3)}
 .why__v{flex:1; min-width:0; margin:0; color:var(--ink-2)}
 .why__v b{color:var(--ink); font-weight:700}
@@ -100,7 +98,7 @@
   border-top:1px solid var(--line);
   list-style:none;
 }
-#legend:empty,#legend[hidden]{display:none}
+#legend:empty{display:none}
 #legend li{display:flex;align-items:flex-start;gap:.25rem;line-height:1.5;font-size:.6875rem;color:var(--ink-3)}
 #legend b{color:var(--action);font-weight:700}
 /* 地図に塗った色と同じ濃さ。塗る前の色のままだと、暗い画面で地図の色と合わない。 */

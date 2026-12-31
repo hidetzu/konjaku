@@ -26,7 +26,6 @@
 
 /* 合言葉の板は、一覧の上に重ねる。後ろは押せず、動かない（saved-phone.js）。 */
 .phoneVeil{position:fixed; inset:0; z-index:75; background:var(--shadow); opacity:.5; touch-action:none}
-.phoneVeil[hidden]{display:none}
 html.is-over{overflow:hidden}
 .code{
   bottom:0; z-index:80; width:min(100%, 38rem);

@@ -14,7 +14,6 @@
      ⚠ 検索は「どこを見るか」を決める操作なので、覆われると先へ進めない。 */
   z-index:30;
 }
-#hits[hidden]{display:none}
 #hits li{border-bottom:1px solid var(--line)}
 #hits li:last-child{border-bottom:0}
 #hits button{
@@ -30,7 +29,6 @@
 .kick__note{
   margin:0 0 var(--gap-sub); font-size:var(--text-xs2); line-height:1.6; color:var(--ink-2);
 }
-.kick__note[hidden]{display:none}
 
 /* この場所を共有。
    URL には元から座標が入る（?ll=）。読む口は在ったが、
@@ -50,7 +48,6 @@
   min-width:var(--tap); min-height:var(--tap); display:flex; align-items:center; white-space:nowrap;
   font-size:var(--text-xs); font-weight:700; color:var(--action); text-decoration:none;
 }
-.act__deep[hidden]{display:none}
 .act__deep:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 /* 「くわしく」は塗り、「この場所を共有」は枠だけ。 */
 .acts > :not([hidden]){
@@ -86,11 +83,9 @@
    小さく、弱く。主役は下の答えのほう。 */
 .ans__src{margin:0 0 var(--gap-sub); font-size:.6875rem; letter-spacing:.06em;
           line-height:1.5; color:var(--ink-3)}
-.ans__src[hidden]{display:none}
 /* 答えの限界。答えのすぐ下に、注記の濃さで置く。
    答えと同じ強さにしない。だが読めなくもしない（消すのと同じになる）。 */
 .note{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5}
-.note[hidden]{display:none}
 
 /* 空中写真の年代。
    利用者役 3 名とも「見たい」と答え、3 名とも「どこで見るのか分からない」と続けた。
@@ -111,9 +106,7 @@
   display:grid; grid-template-columns:repeat(auto-fit, minmax(var(--tap), 1fr));
   gap:var(--gap-sub); margin-top:var(--gap-row);
 }
-.eras[hidden]{display:none}
 .eras__miss{margin:0 0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3)}
-.eras__miss[hidden]{display:none}
 .era{
   min-width:var(--tap); min-height:var(--tap); padding:0 .125rem;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -131,7 +124,6 @@
 /* 写真を出しているあいだ、地図の意味が変わる。黙って変えない。
    地形分類の色は消えるので、凡例も一緒に隠す（top.js）。 */
 .era-note{margin:var(--gap-sub) 0 0; font-size:.6875rem; color:var(--ink-3); line-height:1.5}
-.era-note[hidden]{display:none}
 
 /* ---- 現在地の印 ----
    利用者役 3 名のうち 2 名が「自分がどこにいるか 5 秒で分からなかった」と答えた。
@@ -184,7 +176,6 @@
   background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
   box-shadow:0 -4px 22px color-mix(in srgb, var(--shadow) 18%, transparent);
 }
-#sheet[hidden]{display:none}
 #sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--gap-row)}
 #sheet h2{margin:0;font-size:var(--text-sm)}
 #sheet .close{
@@ -206,7 +197,7 @@
 
 /* 土地の境目（1 行）。
    押せる見た目にしない。ここは「行き先」ではなく「そこに在るという事実」。
-   [hidden] を打ち消さないこと。class と属性は詳細度が同じで、あとに書いたほうが勝つ。 */
+   :not([hidden]) は、ほかの規則との強さを変えないために残す。隠すのは theme.css の 1 行。 */
 .edge:not([hidden]){
   display:flex; align-items:center; gap:var(--gap-sub);
   margin:var(--gap-sub) 0 0;
@@ -369,7 +360,6 @@
     font-size:var(--text-xs); line-height:1.5;
   }
   .say{display:block; text-align:center; text-wrap:balance}   /* 押すものではないので、地図への押しは通す */
-  .say[hidden]{display:none}
   .did:not(:empty){pointer-events:auto; justify-content:center; padding-left:var(--gap-row); padding-right:var(--gap-row); text-align:center; padding-top:var(--gap-sub); padding-bottom:var(--gap-sub); min-height:var(--tap)}
   .did__go{margin:calc(var(--gap-sub) * -1) 0; color:inherit; text-decoration:underline; text-underline-offset:.2em}
   .did__go:focus-visible{outline-color:currentColor}

@@ -147,3 +147,9 @@
 :root{ color-scheme: light dark }
 :root[data-theme="light"]{ color-scheme: light }
 :root[data-theme="dark"] { color-scheme: dark }
+
+/* hidden の付いた物は、どの画面でも出さない。
+   !important が要るわけ: ブラウザの既定の [hidden] は、display を書いた規則なら何にでも負ける。
+   負けると、消したはずのボタンが見えたまま押せる。hidden は「いまは無い」の印なので、勝ってよい規則は無い。
+   部品（components/）は外に頼らず単体で開けるように、自分の分を持つ。 */
+[hidden]{display:none !important}
