@@ -25,11 +25,11 @@ const sayAround = async (tiles) => {
     URL, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: () => null }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
     KonjakuPlaceArg: { MEMORY: "", mapUrl: () => "./" }, KonjakuSaved: { load: () => ({ ok: false }) },
     KonjakuGround: { nearby: refuse }, KonjakuMonument: { nearby: refuse }, KonjakuStatic: { fetchFile: refuse },
-    Konjaku: { STATE: { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" }, landform: refuse, meiji: refuse, elevation: refuse, photos: refuse, swaleLegend: refuse,
+    Konjaku: { STATE: { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" }, elevation: refuse, photos: refuse, swaleLegend: refuse,
       swaleArea: async () => { asked++; return { tiles, classCounts: {}, classifiedPixels: 0, transparentPixels: 0, unknownPixels: 0 }; } },
   });
-  const { landform, meijiAnswer } = page.KonjakuLand;
-  page.KonjakuDeep.createDeepPage({ landform, meijiAnswer, border: refuse })({ querySelector: $ }, { state: "ok", point: { lon: 139.7967, lat: 35.6553 } }, {}).catch(() => {});
+  const unread = async () => ({ state: "unreachable", value: null, reason: null }), answerPoint = () => ({ landform: unread(), landCover: unread() });
+  page.KonjakuDeep.createDeepPage({ answerPoint, findLandCover: unread, border: refuse })({ querySelector: $ }, { state: "ok", point: { lon: 139.7967, lat: 35.6553 } }, {}).catch(() => {});
   for (let i = 0; i < 100 && !asked; i++) await new Promise((done) => setTimeout(done, 5));
   await new Promise((done) => setTimeout(done, 5));
   assert.equal(asked, 1, "一帯を数えていない（この検査が何も見ていない）");

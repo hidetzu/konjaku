@@ -82,7 +82,7 @@ const areaNote = (a, shares) => {
   return a.unknownPixels ? MEIJI_NONE.unmatched : MEIJI_NONE.noClass;
 };
 
-// 線で描かれたもの（land.js の kind: "structure"）を、描かれていると言う字
+// 線で描かれたもの（kind: "structure"）を、描かれていると言う字
 //   （2026-12-30。Owner が決めた字。docs/adr/0109 の追記）。
 //   地図は読めていて、そこに描かれている。「色が付いていません」とも「○○ でした」とも言わない。
 //   ⚠ 土地の区分は推定しない。線の種類ごとに持つ（凡例で線型なのは、いまは堤防だけ）。
@@ -128,7 +128,7 @@ const landLines = ({ landform, isCoarseClass = false }) => {
            sub: gloss ? landTerm(landform) : "", note: isCoarseClass ? COARSE_NOTE : "" };
 };
 
-// 区分の成り立ちと、起こりうること。t は land.js の landform。
+// 区分の成り立ちと、起こりうること。t は toLandformView の返り。
 //   文は国土地理院の記述そのもの。要約しない・言い換えない。
 //   人工地形（盛土地･埋立地など）は別の資料なので、在るときだけ足す。読めなかったときは、そう言う
 //   （自然の地形だけを出すと、手が入っていない土地に見える）。
@@ -150,7 +150,7 @@ const landStory = (t) => {
   ].filter((r) => r.sentence);
 };
 
-// 狭い幅の「明治期」の答え。m は land.js の meijiAnswer。
+// 狭い幅の「明治期」の答え。m は toLandCoverView の返り。
 //   言い切れないときは、文が資料の名前を持つので、上の出典の行は出さない（同じ字が 2 回並ぶ）。
 //   資料を読めなかったときは、読めない を true にする。凡例が、同じ断りを重ねないために使う。
 //   nearestWater は、「ここ」に色が無いときの、いちばん近い昔の水面 { 方角, m }。言えないときは渡さない。

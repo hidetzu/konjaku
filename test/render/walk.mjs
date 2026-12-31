@@ -3,7 +3,7 @@
 // 画面へはまだつないでいない。だから、部品を置いただけの試しのページを、ここで作って開く。
 //   碑は配っているデータを、いまの計算で引く。境目は地理院のタイルが要るので、border の返りの形を渡す。
 import { readFileSync } from "node:fs";
-import { NEXT_BASE, must } from "./lib.mjs";
+import { NEXT_BASE, must, askLand } from "./lib.mjs";
 import { shiftPlace, tilePosition } from "../map-math.mjs";
 
 const pageNumber = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>「近く」の印</title>
@@ -14,7 +14,7 @@ const pageNumber = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>
 #n,#w{padding:12px;background:var(--surface)}</style>
 <div id="m"></div><div id="n"></div><div id="w"></div>
 ${["domain/point", "domain/displacement", "domain/bounds", "text/words", "domain/land/land-cover-classes", "domain/geo", "domain/nearby/border", "source/static-json", "domain/land/landform", "domain/answer",
-  "source/land/gsi-landform", "application/land/answer-landform", "source/verify", "source/land", "text/answer", "source/nearby/monuments", "domain/nearby/list", "source/nearby/walks", "text/nearby-words",
+  "source/land/gsi-landform", "source/land/gsi-land-cover", "domain/land/select-headline", "application/land/answer-point", "text/land-names", "source/verify", "source/land", "text/answer", "source/nearby/monuments", "domain/nearby/list", "source/nearby/walks", "text/nearby-words",
     "components/near-list/near-list", "components/near-marks/near-marks"]
     .map((n) => `<script type="module" src="./${n}.js"></script>`).join("")}
 <script type="module">
@@ -219,17 +219,14 @@ add("データが読めないとき、近くでだけそう言い、碑は出し
 //   判定は、いまの部品（verify.js / land.js）をそのまま動かす。元のタイルは手元に控えたもので、外へは出ない。
 const cache = JSON.parse(readFileSync(new URL("../fixtures/walk/_meta.json", import.meta.url), "utf8")).files;
 add("位置を直した 2 か所は、水部ではなく、決めたときの答えのまま", async (page) => {
-  const r = await page.evaluate(async () => {
-    const inspect = async (lat, lon) => {
-      const t = await KonjakuLand.landform({ lon, lat }), m = await KonjakuLand.meijiAnswer({ lon, lat });
-      return [t.value, t.artificial ?? "", m.value ?? m.reason].join(" / ");
-    };
-    const direct = T.data.walks.flatMap((w) => w.stops).filter((s) => s.fix), out = {};
-    for (const s of direct) out[s.name] = await inspect(s.lat, s.lon);
-    // 池の側へ少しずらすと、答えが変わること。変わらなければ、この検査は位置を見ていない
-    const [a, b] = direct;
-    return { out, pond: [await inspect(a.lat - .0001, a.lon), await inspect(b.lat, b.lon - .0002)] };
-  });
+  const inspect = async (lat, lon) => {
+    const { landform, landCover } = await askLand(page, { lon, lat });
+    return [landform.value, landform.artificial ?? "", landCover.value ?? landCover.reason].join(" / ");
+  };
+  const direct = await page.evaluate(() => T.data.walks.flatMap((w) => w.stops).filter((s) => s.fix).map(({ name, lat, lon }) => ({ name, lat, lon }))), out = {};
+  for (const s of direct) out[s.name] = await inspect(s.lat, s.lon);
+  // 池の側へ少しずらすと、答えが変わること。変わらなければ、この検査は位置を見ていない
+  const [a, b] = direct, r = { out, pond: [await inspect(a.lat - .0001, a.lon), await inspect(b.lat, b.lon - .0002)] };
   const decision = { "旧安田庭園": "旧水部 / 盛土地･埋立地 / noClass", "兼六園": "台地･段丘 /  / noClass" };
   must(JSON.stringify(r.out) === JSON.stringify(decision), `直した点の答えが変わった: ${JSON.stringify(r.out)}`);
   must(r.pond.every((v) => v.startsWith("水部")), `池へずらしても水部にならない（この検査が何も見ていない）: ${r.pond}`);

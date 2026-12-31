@@ -13,8 +13,10 @@
  *   empty の reason: noClass（区分が付いていない）、unknownCode（表に無い番号）
  *   unreachable の reason: tableUnread、tileUnread
  *   evidence: ok と empty のとき、tile（読んだ住所）、zoom、code（区分の番号。無ければ null）
+ * @property {(landform: Landform) => Promise<Origin>} readOrigin  その区分の成り立ち
+ * @typedef {{ why: string, risk: string }} Origin  成り立ちと、起こりうること。国土地理院の文のまま。risk は空のことがある
  *
- * @typedef {{ natural: Landform, artificial: LandformAnswer, isCoarse: boolean }} LandformReading
+ * @typedef {{ natural: Landform, artificial: LandformAnswer, isCoarse: boolean, origins: { natural: Origin, artificial: Origin | null } }} LandformReading
  *   artificial は、無い（empty・absent）と読めない（unreachable）を分けて持つ
  */
 

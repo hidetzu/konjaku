@@ -17,7 +17,7 @@ import { join, relative } from "node:path";
 import { asScript } from "../unit/lib.mjs";
 import { align, screen as bandPages, recipient, mailSubject, body } from "../../scripts/build-band.mjs";
 import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic, scriptsOf, htmlFiles } from "./lib.mjs";
-import { loadScript } from "../unit/lib.mjs";
+import { createHeadlineAnswers, loadScript } from "../unit/lib.mjs";
 import { METERS_PER_DEGREE } from "../map-math.mjs";
 
 head("本番が配っているもの");
@@ -410,14 +410,14 @@ else {
   // ⚠ **ブラウザを立てずに見る**（`public/text/headline.js` は DOM も地図も持たない）。
   //   ⚠ **実描画は「画面にそう出ているか」を見る。**⚠ **ここは「規則そのもの」を見る。**
   {
-    const files = ["domain/land/landform.js", "text/words.js", "text/answer.js", "text/headline.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
+    const files = ["domain/land/landform.js", "domain/land/land-cover.js", "domain/answer.js", "text/words.js", "text/answer.js", "text/headline.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
     if (missing) bad(`v0.1.0 に ${missing} が無い（⚠ この検査が何も見ていない）`);
-    const { KonjakuAnswer: A, KonjakuWords: W, KonjakuHeadline: H, KonjakuJa: J } = missing ? {} : loadScript(files);
+    const loaded = missing ? {} : loadScript(files), { KonjakuAnswer: A, KonjakuWords: W, KonjakuHeadline: H, KonjakuJa: J } = loaded;
     if (!H?.composeHeadline || !A?.landLines || !W?.groundGloss) {
       bad("KonjakuHeadline.composeHeadline か KonjakuAnswer.landLines か KonjakuWords.groundGloss を読めていない（⚠ この検査が何も見ていない）");
     } else {
       const fails = [], namedPast = ["旧水部", "旧河道", "干拓地"];
-      const headlineOf = (given, options) => H.composeHeadline(H.toHeadlineAnswers(given), options), COARSE_AFTER_NOTE = J.MESSAGES["gap.coarseAfterNote"];
+      const toHeadlineAnswers = createHeadlineAnswers(loaded), headlineOf = (given, options) => H.composeHeadline(toHeadlineAnswers(given), options), COARSE_AFTER_NOTE = J.MESSAGES["gap.coarseAfterNote"];
 
       // ⚠ **⓪-0 明治期の 14 区分が、⚠ 出典の解説を持っていること**
       //   （2026-10-03。`docs/adr/0110`）。
@@ -446,7 +446,7 @@ else {
         if (!/gsi\.go\.jp/.test(legend.source ?? "")) fails.push("凡例が出典の URL を持っていない");
       }
 
-      // ⚠ **⓪ 生の読み取りを、⚠ land.js が 1 か所で正規化していること**
+      // ⚠ **⓪ 読み取りの答えを、⚠ 1 か所で画面の名に直していること**
       //   （2026-10-03。`docs/adr/0109`）。⚠ **5 経路を固定する。**
       //   ⚠ **前は `/deep` と `/` が、⚠ それぞれ生の返りを解釈していた**（掟 6）。
       //   ⚠ **そのせいで「ここは 区分を特定できず でした」「ここは 堤防 でした」が出ていた。**
@@ -477,26 +477,23 @@ else {
         for (const c of w.KonjakuSwale.SWALE.filter((c) => c.line))
           if (!A.MEIJI_DRAWN_AROUND[c.name] || !A.MEIJI_DRAWN_ONLY?.[c.name] || !A.MEIJI_DRAWN[c.name])
             fails.push(`線の区分 ${c.name} を答えや割合から外すのに、そう言う字が無い`);
-        const normalized = w.KonjakuLand?.toMeijiAnswer;
-        if (typeof normalized !== "function") fails.push("land.js が 明治期の答え を出していない（⚠ この検査が何も見ていない）");
-        else for (const [name, raw, expected] of [
-          ["面の分類",   { state: "ok", ok: true, value: "泥地" },                  { kind: "area", value: "泥地" }],
-          ["線型",       { state: "ok", ok: true, value: "堤防", line: true },      { kind: "structure", value: "堤防" }],
-          ["読み取れず", { state: "ok", ok: false, value: null, unmatched: true },  { kind: "none", reason: "unmatched" }],
-          ["該当なし",   { state: "ok", ok: true, value: null, none: true },        { kind: "none", reason: "noClass" }],
-          ["資料の外",   { state: "absent", value: "データなし" },                  { kind: "none", reason: "absent" }],
-          ["読み込めず", { state: "unreachable" },                                  { kind: "none", reason: "unreachable" }],
+        const { KonjakuLandNames: { toLandCoverView }, KonjakuLandCover, KonjakuAnswerType: { createAnswer } } = loaded;
+        const drawn = (key) => ({ state: "ok", value: KonjakuLandCover.LAND_COVERS.map((x) => x.landCover).find((x) => x.key === key) });
+        for (const [name, given, expected] of [
+          ["面の分類",   drawn("muddyGround"),                          { kind: "area", value: "泥地" }],
+          ["線型",       drawn("levee"),                                { kind: "structure", value: "堤防" }],
+          ["読み取れず", { state: "empty", reason: "unknownColor" },    { kind: "none", reason: "unmatched" }],
+          ["該当なし",   { state: "empty", reason: "noClass" },         { kind: "none", reason: "noClass" }],
+          ["資料の外",   { state: "absent" },                           { kind: "none", reason: "absent" }],
+          ["読み込めず", { state: "unreachable", reason: "tileUnread" }, { kind: "none", reason: "unreachable" }],
         ]) {
-          const r = normalized(raw);
+          const r = toLandCoverView(createAnswer(given));
           if (JSON.stringify(r) !== JSON.stringify(expected))
             fails.push(`正規化（${name}）が ${JSON.stringify(r)}（⚠ ${JSON.stringify(expected)} のはず）`);
         }
         // ⚠ **線型と「読み取れず」は、⚠ 代表回答にしない**（⚠ ここが本体）。
-        if (normalized) for (const [name, raw] of [
-          ["線型",       { state: "ok", ok: true, value: "堤防", line: true }],
-          ["読み取れず", { state: "ok", ok: false, value: null, unmatched: true }],
-        ]) {
-          const r = headlineOf({ landform: "台地･段丘", meiji: normalized(raw) });
+        for (const [name, given] of [["線型", drawn("levee")], ["読み取れず", { state: "empty", reason: "unknownColor" }]]) {
+          const r = H.composeHeadline({ landform: toHeadlineAnswers({ landform: "台地･段丘" }).landform, landCover: createAnswer(given) });
           if (/^ここは [^、]+ でした$/.test(r.head))
             fails.push(`${name} が代表回答になっている: ${r.head}`);
         }
@@ -667,14 +664,12 @@ else {
         fails.push("top.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
       if (!readFileSync(join(NEXT, "index.html"), "utf8").includes('id="glossNote"'))
         fails.push("index.html に断りの置き場が無い");
-      // ⚠ **状態を作るのは land.js の 1 か所**（2026-10-03。`docs/adr/0109`）。
+      // ⚠ **状態を作るのは、区分名に直す 1 か所**（2026-10-03。`docs/adr/0109`。どれも作ることは、上の ⓪ が見る）。
       //   ⚠ **前は top.js と deep.js が、⚠ それぞれ生の返りを解釈していた**（掟 6）。
       //   ⚠ **だから「画面が作っていること」ではなく、⚠ 「画面が作っていないこと」を見る。**
-      const LAND = readFileSync(join(NEXT, "source/land.js"), "utf8");
       for (const none of [...state, "unmatched"]) {
-        if (!LAND.includes(`"${none}"`)) fails.push(`land.js が ${none} の状態を作っていない`);
         if (new RegExp(`(none|reason):\\s*"${none}"`).test(TOP))
-          fails.push(`top.js が ${none} を自分で作っている（⚠ land.js が決める）`);
+          fails.push(`top.js が ${none} を自分で作っている（⚠ land-names.js が決める）`);
       }
       // ⚠ **深掘り画面も、⚠ 同じ規則で見出しを決める**（2026-08-31。Owner 指示）。
       //   ⚠ **同じ場所で、⚠ トップは「ここは 田 でした」、⚠ 深掘りは「ここは、川や海が…」だった。**
@@ -1655,7 +1650,7 @@ else {
       }
       // ⚠ **判定は border.js の 1 か所**（⚠ / も /deep も同じものを使う）
       const strippedTop = stripComments("pages/top.js");
-      if (!/parts\.border\(/.test(strippedTop) || !/\{ border \} = Konjaku[,;]/.test(stripComments("pages/index-entry.js")))
+      if (!/parts\.border\(/.test(strippedTop) || !/\{[^}]*\bborder\b[^}]*\} = Konjaku[,;]/.test(stripComments("pages/index-entry.js")))
         failures.push("top.js が border.js の判定を使っていない（⚠ 判定を 2 か所に持たない）");
       // ⚠ **古い結果で、いまの画面を上書きしない**（`.claude/rules/javascript.md`）。
       //   ⚠ **名前が在るだけでは足りない**（⚠ わざと壊しても素通りした）。

@@ -274,7 +274,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <!-- あとから出る物の CSS。ここに置くと、最初の絵を待たせず、下のスクリプトより先に効く（top.css の頭） -->
 <link rel="stylesheet" href="./pages/top-later.css">
 <!-- 地図の目次を早く読み始めるため、先に置く -->
-<link rel="modulepreload" fetchpriority="low" href="./application/land/answer-landform.js">
+<link rel="modulepreload" fetchpriority="low" href="./application/land/answer-point.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/modes.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/map-hint/map-hint.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/answer.js">
@@ -302,12 +302,14 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./pages/top.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/land.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/land/ground.js">
+<link rel="modulepreload" fetchpriority="low" href="./source/land/gsi-land-cover.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/land/gsi-landform.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/measure/measure-send.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/measure/measure.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/place/gsi-address-search.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/saved/saved-places.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/static-json.js">
+<link rel="modulepreload" fetchpriority="low" href="./source/tab-cache.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/verify.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/escape-html.js">

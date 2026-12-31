@@ -1,4 +1,4 @@
-// 明治期の低湿地を読む所（public/source/land/gsi-land-cover.js）。返事と画素 → 答えの読み替え。
+// 明治期の低湿地を読む所。返事と画素 → 答えの読み替え。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

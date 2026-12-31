@@ -38,7 +38,7 @@ const createContainer = (reply, requested = []) => {
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
-  return loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js", "domain/nearby/border.js", "domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "source/verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
+  return loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js", "domain/nearby/border.js", "domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "source/verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
 };
 const neighborBorder = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
 

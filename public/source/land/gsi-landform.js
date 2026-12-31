@@ -7,7 +7,7 @@ import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuGeo from "../../domain/geo.js";
 import * as KonjakuLandform from "../../domain/land/landform.js";
 
-const { createAnswer } = KonjakuAnswerType, { createLandformTable } = KonjakuLandform;
+const { createAnswer } = KonjakuAnswerType, { createLandformTable, findLandform } = KonjakuLandform;
 const { position: positionOf, isInsidePolygon: isInside } = KonjakuGeo;
 
 const TILES = "https://maps.gsi.go.jp/xyz";
@@ -79,7 +79,13 @@ const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
     return value ? answer({ state: "ok", value, evidence }) : answer({ state: "empty", reason: code ? "unknownCode" : "noClass", evidence });
   };
 
-  return { findAt, landformTiles, readLandformTable };
+  const readOrigin = async ({ key }) => {
+    const { data } = await readLandformTable();
+    const [, { why, risk }] = Object.entries(data.classes).find(([name]) => findLandform(name)?.key === key);
+    return { why, risk };
+  };
+
+  return { findAt, readOrigin, landformTiles, readLandformTable };
 };
 
 export { createGsiLandform };

@@ -1,4 +1,4 @@
-// 1 点の答えを取る順（public/application/land/answer-point.js）。頼む順、届くたびに渡す物、止めたあと。
+// 1 点の答えを取る順。頼む順、届くたびに渡す物、止めたあと。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,9 +16,9 @@ const setUp = (photosAfter = "landform") => {
   const asked = [], updates = [], replies = {}, stop = new AbortController();
   const port = (name) => (point) => { assert.equal(point, POINT); asked.push(name); return new Promise((resolve, reject) => { replies[name] = { resolve, reject }; }); };
   const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform: port("landform"), findLandCover: port("landCover"), answerPhotoHistory: port("photoHistory"), photosAfter });
-  const done = answerPoint(POINT, { onUpdate: (found) => updates.push(found), signal: stop.signal });
+  const asking = answerPoint(POINT, { onUpdate: (found) => updates.push(found), signal: stop.signal }), { done } = asking;
   const reply = async (name, answer) => { replies[name].resolve(answer); await new Promise(setImmediate); };
-  return { asked, updates, reply, replies, stop, done };
+  return { asked, asking, updates, reply, replies, stop, done };
 };
 const answersOf = async ({ landform = LANDFORM, landCover = LAND_COVER, photoHistory = PHOTOS }) => {
   const { updates, reply, done } = setUp();
@@ -106,4 +106,28 @@ test("場所が替わって止めたら、まだの写真を頼まず、届い�
   later.stop.abort();
   await later.reply("photoHistory", PHOTOS); await later.reply("landCover", LAND_COVER); await later.done;
   assert.equal(later.updates.length, 1, "頼んだあとに止めたとき");
+});
+
+test("止めても、もう頼んだ地形と明治期の答えは、返した約束に届く。先に保存した場所へ、あとから書き足せる", async () => {
+  const { asking, updates, reply, stop } = setUp();
+  stop.abort();
+  await reply("landform", LANDFORM); await reply("landCover", LAND_COVER);
+  assert.deepEqual([await asking.landform, await asking.landCover, updates.length], [LANDFORM, LAND_COVER, 0]);
+});
+
+test("読む所が例外を投げたら、読めなかったことにして、もう 1 つの答えは待たせない", async () => {
+  for (const [name, other, answer] of [["landform", "landCover", LAND_COVER], ["landCover", "landform", LANDFORM]]) {
+    const { asking, updates, reply, replies } = setUp();
+    replies[name].reject(new Error("形が違う")); await reply(other, answer);
+    assert.equal((await asking[name]).state, "unreachable", name);
+    assert.deepEqual([updates.at(-1)[other], updates.at(-1).availability[name]], [answer, "unreachable"]);
+  }
+});
+
+test("写真の口を渡さなければ、写真は頼まず、選べるかは決まらないまま。受け取る関数を渡さなくても動く", async () => {
+  const read = (answer) => async () => answer, updates = [];
+  const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform: read(LANDFORM), findLandCover: read(LAND_COVER) });
+  await answerPoint(POINT, { onUpdate: (found) => updates.push(found) }).done;
+  assert.deepEqual([updates.length, updates.at(-1).photoHistory, updates.at(-1).availability.photo, updates.at(-1).headline.from], [2, null, null, "landCover"]);
+  assert.equal(await answerPoint(POINT).landform, LANDFORM);
 });

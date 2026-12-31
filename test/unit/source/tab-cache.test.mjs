@@ -1,4 +1,4 @@
-// タブの控え（public/source/tab-cache.js）。控える物、控えない物、使えない端末、前の版の控え。
+// タブの控え。控える物、控えない物、使えない端末、前の版の控え。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
