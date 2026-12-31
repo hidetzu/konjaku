@@ -52,6 +52,23 @@ for (const [why, setup, note] of [["区分が無い", withoutClass, NO_CLASS], [
   },
 });
 
+// 詳しい地図に載っていない所で、広い地図を読めなければ、足元の区分が分からない。境目も「読めなかった」と言う（地図の「近く」と同じ）
+CASES.push({
+  name: "詳しい地図が無く、広い地図を読めない所の読み物: 土地の境目を読めないと言い、黙らない",
+  path: `/deep?${PLACE}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
+  setup: (page) => page.route("**/*.geojson", (r) => /\/16\/\d+\/\d+\.geojson$/.test(r.request().url())
+    ? r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }) : r.abort()),
+  async check(page) {
+    // 節は、明治期の一帯の答えだけでも先に出る。碑の出典は、境目の字と同時に出る
+    await waitUntil(page, () => document.getElementById("nearFrom").checkVisibility(), "碑と境目の答えが出る");
+    const r = await page.evaluate(() => { const e = document.getElementById("borderNote");
+      return { text: e.textContent, isVisible: e.checkVisibility(), list: document.getElementById("nearItems").innerText }; });
+    must(r.isVisible && r.text === "土地の境目を、うまく読み込めませんでした", `読めなかったことを言っていない: ${JSON.stringify(r)}`);
+    must(!r.list.includes("との境目"), `読めないのに、境目を並べている: ${r.list}`);
+    return r.text;
+  },
+});
+
 // 前は「いま、この場所を調べられません」と言いながら、下に写真や碑が出ていた。組み合わせの全部は test/unit/answer-end.test.mjs
 CASES.push({
   name: "地形も明治期も読めない所の読み物: 見出しは読めなかった資料のことだけを言い、近くにあるものは出る",

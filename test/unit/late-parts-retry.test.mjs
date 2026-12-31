@@ -48,7 +48,7 @@ const openNearby = async (missing) => {
   await settle();
   const before = nearby.state().state, first = asked.length;
   if (before === "unreachable") { buttons.at(-1)(); await settle(); }
-  return { before, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first), stopped, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
+  return { nearby, page, before, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first), stopped, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
 };
 
 const whole = await openNearby(null);
@@ -62,4 +62,10 @@ for (const part of whole.parts) test(`${part} が 1 回だけ届かないとき�
   const { before, after, isOnWalk, again, stopped } = await openNearby(part);
   assert.equal(before, "unreachable", "届いていないのに、読めないと言わない（この検査が何も見ていない）");
   assert.deepEqual({ after, isOnWalk, again, stopped }, { after: "ok", isOnWalk: true, again: [part], stopped: [] });
+});
+
+test("散歩道の番号に重ねると、目印の名とひとことを返す", () => {
+  const { nearby, page } = whole, stop = { n: 6, name: "深川不動尊", ...TOMIOKA };
+  const { landmark: [landmark] } = page.KonjakuWalk.mark({ walk: { stops: [stop] } }, [], () => [0, 0]);
+  assert.deepEqual({ ...nearby.describeMark({ kind: "stop", landmark }) }, { name: "深川不動尊", detail: "散歩道の目印" });
 });

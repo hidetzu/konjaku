@@ -4100,14 +4100,19 @@ for (const [width, height, fontScale] of [[320, 640, 1], [390, 844, 1], [1280, 8
         for (const [m, , q] of target) if (m > n && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) offenders.push(`${n}と${m}が重なる`);
       }
       if (document.documentElement.scrollWidth > innerWidth) offenders.push("横にはみ出す");
-      const oneLine = document.getElementById("did").getBoundingClientRect();
+      const didLine = document.getElementById("did"), oneLine = didLine.getBoundingClientRect();
       // 押した結果が見えないと、保存できたか分からない。答えの段と、下の帯の外に出す
       const band = document.querySelector(".tabs"), isNarrow = getComputedStyle(band).position === "fixed", bottom = isNarrow ? band.getBoundingClientRect().top : innerHeight;
       if (path !== null && (oneLine.top < 0 || oneLine.bottom > bottom + 1 || oneLine.height < 10)) offenders.push(`1 行が画面に見えていない（${oneLine.top | 0}〜${oneLine.bottom | 0} ／ ${bottom | 0}）`);
       if (path !== null && isNarrow && oneLine.bottom > sheet.top + 1) offenders.push("1 行が、答えの段に重なる");
-      // 狭い幅では浮いた保存の左に並ぶので、320px では「した」と「見る」で 2 段になる。それぞれの字の途中では折らない
-      const lines = (e) => { const q = document.createRange(); q.selectNodeContents(e); return new Set([...q.getClientRects()].map((r) => Math.round(r.top))).size; };
-      if (fontScale === 1 && (oneLine.height > (innerWidth < 360 ? 64 : 45) || [...document.getElementById("did").children].some((e) => lines(e) > 1))) offenders.push(`1 行が折れている（${oneLine.height}px）`);
+      // 狭い幅では浮いた保存の左に並ぶので、画面の幅と書体によって「した」と「見る」で 2 段になる。それぞれの字の途中では折らない
+      const textBoxes = (e) => { const q = document.createRange(); q.selectNodeContents(e); return [...q.getClientRects()]; };
+      const lines = (e) => new Set(textBoxes(e).map((r) => Math.round(r.top))).size;
+      if (fontScale === 1 && ((!isNarrow && oneLine.height > 45) || [...didLine.children].some((e) => lines(e) > 1))) offenders.push(`1 行が折れている（${oneLine.height}px）`);
+      const frame = { left: Math.max(oneLine.left, 0), right: Math.min(oneLine.right, innerWidth), top: oneLine.top, bottom: oneLine.bottom };
+      if (textBoxes(didLine).some((r) => r.left < frame.left - 1 || r.right > frame.right + 1 || r.top < frame.top - 1 || r.bottom > frame.bottom + 1)) offenders.push("1 行の字が切れる");
+      const save = document.getElementById("save").getBoundingClientRect();
+      if (path !== null && oneLine.left < save.right - 1 && save.left < oneLine.right - 1 && oneLine.top < save.bottom - 1 && save.top < oneLine.bottom - 1) offenders.push("1 行が、保存に重なる");
       const button = document.querySelector(".did__go");
       if (path !== null && !!isVisible(button) !== path) offenders.push(`1 行の口が${path ? "出ていない" : "出ている"}`);
       return offenders.length ? `${caseName}: ${offenders.join("・")}` : "";
@@ -6397,6 +6402,33 @@ CASES.push({
     must(still.secondLine === movingState.secondLine,
       `2 行目が食い違う（場所のページ「${still.secondLine}」／ 地図「${movingState.secondLine}」）`);
     return `「${still.answer}」／ 2 行目も一致 ／ 題「${still.title.slice(0, 14)}…」`;
+  },
+});
+
+for (const [label, width] of [["狭い幅", 390], ["広い幅", 1280]]) CASES.push({
+  name: `場所のページは、左右に余白が在り、リンクはサイトの色（${label}）`,
+  path: "/place/tokyo-station", origin: NEXT_BASE, viewport: { width, height: 800 },
+  goto: { waitUntil: "load" },   // script の無いページなので、DOMContentLoaded は、見た目のファイルが届く前に来る
+  async check(page) {
+    const { pagePad, sides, links } = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.cssText = "display:block; width:var(--page-pad); color:var(--action)";
+      const actionColor = getComputedStyle(probe).color, pagePad = probe.getBoundingClientRect().width;
+      probe.remove();
+      return {
+        pagePad,
+        sides: [...document.querySelectorAll("main > *")].map((el) => {
+          const box = el.getBoundingClientRect();
+          return Math.min(box.left, document.documentElement.clientWidth - box.right);
+        }),
+        links: [...document.querySelectorAll("main a:not(.entry__cta)")]
+          .map((a) => ({ text: a.textContent, isActionColor: getComputedStyle(a).color === actionColor })),
+      };
+    });
+    must(pagePad > 0 && sides.length && Math.min(...sides) >= pagePad, `左右の余白が、ほかの画面の ${pagePad}px に足りない: ${Math.min(...sides)}px`);
+    const wrong = links.filter((link) => !link.isActionColor).map((link) => link.text);
+    must(links.length && !wrong.length, `サイトの色でないリンク: ${wrong.join("／") || "リンクが無い"}`);
+    return `余白 ${Math.min(...sides)}px ／ リンク ${links.length} 件`;
   },
 });
 

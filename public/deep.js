@@ -110,7 +110,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     drawTime(point);
     drawWhy(point, t, meiji);
     drawGround(point);
-    drawNear(point);
+    drawNear(point, t);
     drawAround(point);
     drawRead(point, t);
   }
@@ -136,7 +136,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
   const disasterNote = KonjakuAnswer.MONUMENT_NOTE;
   const numberedMap = { z: 16, width: 480, height: 360, margin: 24 };   // 東京で約 930m × 700m
 
-  async function drawNear(point) {
+  async function drawNear(point, landform) {
     const fetchFile = (p) => KonjakuStatic.fetchFile(p)
       .then((r) => (r.state === "ok" ? r.data : Promise.reject(new Error(r.why))));
     const [b, m] = await Promise.all([
@@ -176,9 +176,11 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     farLead.textContent = `少し遠い碑（${farMonuments.length} つ）`;
     farItems.replaceChildren(...farMonuments.map((x) => surroundingRows(x)));
 
-    // 区分の境目であって、現地の見た目の境目ではない。読めなかったときは、そう言う
+    // 区分の境目であって、現地の見た目の境目ではない。読めなかったときは、そう言う。
+    //   境目は足元の区分から測るので、足元の地形を読めなければ、境目も読めない（地図の「近く」と同じ）
+    const isLandformUnread = !landform || landform.state === Konjaku.STATE.UNREACHABLE;
     say(borderNote, border ? B.note
-      : !b || b.ok || b.state === Konjaku.STATE.UNREACHABLE ? B.failed : "");
+      : isLandformUnread || !b || b.ok || b.state === Konjaku.STATE.UNREACHABLE ? B.failed : "");
     say(monLead, m.state === "unreachable"
       ? KonjakuAnswer.MAP.monumentsUnreadable
       : !monumentList.length ? KonjakuAnswer.MONUMENT.absent(KonjakuMonument.RADIUS_M)

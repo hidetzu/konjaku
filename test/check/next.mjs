@@ -1904,7 +1904,7 @@ head("場所ごとのページ");
   if (!existsSync(creator)) failures.push("scripts/build-place.mjs が無い");
   else {
     // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ **落とさないと、⚠ 説明の字を拾う**）。
-    const codeText = readFileSync(creator, "utf8").replace(BLOCK_COMMENT, " ")
+    const codeText = [creator, join(ROOT, "scripts", "place-page.mjs")].map((f) => readFileSync(f, "utf8")).join("\n").replace(BLOCK_COMMENT, " ")
       .split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
     // ⚠ **取れなかったら作らない**（⚠ 古い答えを配らない。`CLAUDE.md` §1）。
     //   ⚠ **「字があるか」では足りない**（2026-10-10。⚠ **実際に素通りさせた**）。

@@ -26,7 +26,13 @@
   const listRows = () => [...items.querySelectorAll("a[href]")];
 
   // ---- 借りるもの ----
-  let borrowed = null;
+  let borrowed = null, added = [];
+  // 次に押したとき、もう一度、全部読みに行く。届いた物も、読めなかった物を使っていれば壊れている。
+  //   どれも、口を 1 つ置くだけなので、2 度動いてよい。
+  const forget = () => {
+    for (const script of added) script.remove();
+    added = []; borrowed = null;
+  };
   const borrow = () => {
     borrowed ??= (async () => {
       const res = await fetch("./deep", { signal: AbortSignal.timeout(KonjakuStatic.TIMEOUT_MS) });
@@ -38,19 +44,18 @@
       // 借りるのは、自分のサイトのもの（「./」で始まる）だけ。配信元が HTML に足す集計の script まで借りると、
       //   止められていれば読み物が開かず、止められていなければ集計が 2 回動く。
       const isAvailable = (src) => [...document.scripts].some((s) => s.getAttribute("src") === src);
-      await Promise.all([...d.querySelectorAll("script[src]")]
+      added = [...d.querySelectorAll("script[src]")]
         .map((s) => s.getAttribute("src")).filter((src) => src.startsWith("./") && !isAvailable(src))
-        .map((src) => new Promise((ok, ng) => {
-          const s = document.createElement("script");
-          s.async = false; s.src = src;
-          s.onload = ok;
-          s.onerror = () => { s.remove(); ng(new Error(src)); };
-          document.head.append(s);
-        })));
+        .map((src) => Object.assign(document.createElement("script"), { async: false, src }));
+      await Promise.all(added.map((script) => new Promise((ok, ng) => {
+        script.onload = ok;
+        script.onerror = () => ng(new Error(script.src));
+        document.head.append(script);
+      })));
       if (typeof globalThis.KonjakuDeepPage !== "function") throw new Error("deep.js が動いていない");
       return docContainer;
     })();
-    borrowed.catch(() => { borrowed = null; });   // 次に押したとき、もう一度読みに行く
+    borrowed.catch(forget);
     return borrowed;
   };
 
@@ -108,14 +113,21 @@
     const root = document.importNode(template, true);
     root.removeAttribute("id");
     root.classList.add("reader__doc");
-    const rendered = KonjakuDeepPage(root, p, {
-      backLink: (el, destination) => {
-        el.href = destination; el.textContent = "地図で見る";
-        el.removeAttribute("id");   // 一覧の側にも #back がある
-      },
-    });
     reader.replaceChildren(root);
-    await rendered;
+    try {
+      await KonjakuDeepPage(root, p, {
+        backLink: (el, destination) => {
+          el.href = destination; el.textContent = "地図で見る";
+          el.removeAttribute("id");   // 一覧の側にも #back がある
+        },
+      });
+    } catch (e) {
+      // 答えがまだ空なら、開けなかったと言う。答えが出ているか、もう別の読み物なら、画面は触らず、例外だけ残す。
+      if (!root.isConnected || root.querySelector("#gloss").textContent.trim()) { reportError(e); return; }
+      console.warn("読み物を描けない:", e);
+      forget(); cannotOpen(p);
+      return;
+    }
     // 読み上げの人に、右が替わったことを伝える。字は読み物から借りる。
     if (current === token)
       said.textContent = [root.querySelector("#place"), root.querySelector("#gloss")]
