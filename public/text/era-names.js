@@ -19,6 +19,9 @@ const ERA_NAMES = {
 
 /** @typedef {{ key: string, label: string, sub: string, baseUrl: string, ext: string, zoom: number }} EraView  残っている年代 1 つ */
 
+/** 年代 1 つの呼び名と撮影者。撮影者が分からなければ、sub は ""。 */
+const findEraName = (key) => ERA_NAMES[key];
+
 /** @returns {EraView} */
 const toEraView = ({ key, answer }) => ({ key, ...ERA_NAMES[key], ...answer.value });
 
@@ -38,5 +41,5 @@ const findEraToShow = (photoHistory, selectedKey) => {
   return era && toEraView(era);
 };
 
-export { toPhotosView, findEraToShow };
-globalThis.KonjakuEraNames = { toPhotosView, findEraToShow };   // globalThis から引いている側（検査）のための橋
+export { toPhotosView, findEraToShow, findEraName };
+globalThis.KonjakuEraNames = { toPhotosView, findEraToShow, findEraName };   // globalThis から引いている側（検査）のための橋
