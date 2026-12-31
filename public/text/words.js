@@ -75,22 +75,24 @@ const basemapCredits = { vector: "国土地理院最適化ベクトルタイル�
 const photoLabelNote = "名前は、いまのもの";
 
 /**
- * 地図の右下の出典。札の字と、押すと開く板の行。見えている物で替わる字の全部で、替わらない一覧へのリンクは、画面の HTML が持つ。
- *   出典を出すことと、加工したと言うことは、利用の条件。だから、返した物はどれも省かない。
+ * 地図の右下の出典を押すと開く板の行。いま見えている物を渡すと、書くべきことを上から順に全部返す。
+ *   札の字と、一覧へのリンクは、いつも同じなので、画面の HTML が持つ。
+ *   加工したと言うことは、利用の条件。札は言わないので、返した行を省かない。
  * @param {object} shown
  * @param {"vector" | "raster" | null} shown.basemap  見えている下地か、写真に重ねた名の元。どちらも無ければ null
  * @param {boolean} shown.showsPhoto  空中写真を敷いている。まだ届いていないあいだも
  * @param {boolean} shown.showsPhotoLabels  写真の上に、いまの名を重ねている
  * @param {boolean} shown.showsHeight  土地の高さの色が見えている
- * @returns {{ label: string, details: string[] }}  details は、1 つの資料が 1 つ。下地、写真、標高の順
+ * @returns {string[]}  名の断り、下地、写真、標高の順。1 つの資料が 1 行
  */
 const describeMapCredit = ({ basemap, showsPhoto, showsPhotoLabels, showsHeight }) => {
   if (basemap !== null && !Object.hasOwn(basemapCredits, basemap)) throw new RangeError(`知らない下地: ${basemap}`);
-  const isProcessed = basemap === "vector" || showsHeight;
-  return {
-    label: `${showsPhotoLabels ? `${photoLabelNote}　` : ""}出典 国土地理院${isProcessed ? "（加工）" : ""}`,
-    details: [basemap ? basemapCredits[basemap] : "", showsPhoto ? "国土地理院の空中写真" : "", showsHeight ? "国土地理院の標高タイルを加工して作成" : ""].filter(Boolean),
-  };
+  return [
+    showsPhotoLabels ? photoLabelNote : "",
+    basemap ? basemapCredits[basemap] : "",
+    showsPhoto ? "国土地理院の空中写真" : "",
+    showsHeight ? "国土地理院の標高タイルを加工して作成" : "",
+  ].filter(Boolean);
 };
 
 // 住所検索の候補を出せないときの断り。わけの名は、住所を探す口の約束。相手が返した字は、画面に出さない。
