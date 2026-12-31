@@ -73,9 +73,9 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
   if (!/locks\.request\(/.test(changeBody) || countCalls(changeBody) !== 2 || countCalls(mainPart) !== 2) offenders.push("saved-places.js の update を、change の外で呼んでいる");
   for (const f of whole) {
     const text = stripComments(f);
-    if (/\b(KonjakuSaved|S)\??\.update\b/.test(text) || /\{[^}]*\b(update|save)\b[^}]*\}\s*=\s*[\w.]*(KonjakuSaved|\bS\b)/.test(text)) offenders.push(`${f} が、順番を待たずに書く update を使う`);
-    if (/\b(KonjakuSaved|S)\.save\(/.test(text)) offenders.push(`${f} が save を直に呼ぶ`);
-    if (/konjaku-next-saved/.test(text) || /(setItem|removeItem)\(\s*(KonjakuSaved|S)\.KEY/.test(text)) offenders.push(`${f} が控えの鍵を直に触る`);
+    if (/\b(KonjakuSaved|S|saved)\??\.update\b/.test(text) || /\{[^}]*\b(update|save)\b[^}]*\}\s*=\s*[\w.]*(KonjakuSaved|\bS\b|\bsaved\b)/.test(text)) offenders.push(`${f} が、順番を待たずに書く update を使う`);
+    if (/\b(KonjakuSaved|S|saved)\.save\(/.test(text)) offenders.push(`${f} が save を直に呼ぶ`);
+    if (/konjaku-next-saved/.test(text) || /(setItem|removeItem)\(\s*(KonjakuSaved|S|(?:parts\.)?saved)\.KEY/.test(text)) offenders.push(`${f} が控えの鍵を直に触る`);
     if (/localStorage\.clear\(/.test(text)) offenders.push(`${f} が置き場を丸ごと消す`);
   }
   offenders.length ? bad(`壊れた控えを上書きしうる口がある: ${offenders.join(" ／ ")}`)

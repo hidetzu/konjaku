@@ -20,16 +20,14 @@ import * as KonjakuTap from "../map/tap.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuStar from "./saved-count.js";
 import * as KonjakuSavedPhone from "./saved-phone.js";
-import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
-import * as KonjakuSaved from "../infra/saved/saved-places.js";
-import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuWhen from "../text/when.js";
 
-(() => {
+// 渡されるのは、入口が用意した部品。控えの読み書き、合言葉、計測、右の読み物の始まり
+const start = (parts) => {
   const $ = (id) => document.getElementById(id);
-  const S = KonjakuSaved, N = KonjakuSavedNotice;
+  const S = parts.saved, N = KonjakuSavedNotice;
   const { esc } = KonjakuEsc;
   const text = KonjakuAnswer.SHARE, C = KonjakuShareCode;
   const crossDev = $("crossDev"), codeEl = $("code"), codeNote = $("codeNote");
@@ -429,15 +427,11 @@ import * as KonjakuWhen from "../text/when.js";
     try {
       payload = await S.toText(list,
         globalThis.CompressionStream ? compressed : null);
-      const res = await fetch("/api/handoff", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ payload }), signal: AbortSignal.timeout(KonjakuStatic.HANDOFF_CODE_TIMEOUT_MS),
-      });
-      if (res.status === 413) refusedLength = Math.min(refusedLength, payload.length);
-      if (res.ok) result = await res.json();
+      result = await parts.handoff.deposit(payload);
+      if (result.state === "tooLarge") refusedLength = Math.min(refusedLength, payload.length);
     } catch (e) { console.warn("合言葉を出せない:", e); }
     issueButton.update({ text: text.byHandoffCode });
-    if (result?.code) issued = C.remember({ word: result.code, ttlSeconds: result.ttl_sec ?? 300, pressed, content });
+    if (result?.code) issued = C.remember({ word: result.code, ttlSeconds: result.lifetimeSeconds, pressed, content });
     // 待つあいだに閉じた人の前へ、板を出し直さない。次に押したとき、出した合言葉が出る
     if (codeEl.hidden || $("codeWays").hidden) return;
     if (result?.code) showHandoffCode(status === "changed" ? text.reissued : "");
@@ -487,5 +481,10 @@ import * as KonjakuWhen from "../text/when.js";
   // ---- 計測 ----
   //   開いたことだけを数える。何件あるか・どこを保存したかは送らない。
   //   1 件以上でも、0 件でも、読めなくても、必ずここを 1 回だけ通す（合わせる の中に置かない）。
-  KonjakuTelemetry.track("page_load", { page: "saved" });
-})();
+  parts.track("page_load", { page: "saved" });
+
+  parts.readWide.start();   // 並べたあとに始める。はじめに読む 1 件を、並んだ行から選ぶ
+};
+
+export { start };
+globalThis.KonjakuSavedPage = { start };   // globalThis から引いている側（検査）のための橋
