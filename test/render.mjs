@@ -16,12 +16,12 @@ import {
 import { createShelf } from "./render/shelf.mjs";
 import { MARK, createMistakes, judgeMistakes } from "./render/fake/mistakes.mjs";
 import { spawn } from "node:child_process";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 // 知らない引数なら、流さずに止まる。黙って無視すると、--help や打ち間違いで全件が流れる
-const unknownArgs = process.argv.slice(2).filter((a) => a !== "--count" && a !== "--stop" && !/^--(suite|only|group|shard|names)=./.test(a));
+const unknownArgs = process.argv.slice(2).filter((a) => a !== "--count" && a !== "--stop" && !/^--(suite|only|group|shard|names|reads)=./.test(a));
 if (unknownArgs.length) {
-  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --names=名前の一覧のファイル ／ --stop ／ --group=core か search ／ --shard=1/2 ／ --count）\x1b[0m`);
+  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --names=名前の一覧のファイル ／ --stop ／ --reads=読んだ物を書き出すファイル ／ --group=core か search ／ --shard=1/2 ／ --count）\x1b[0m`);
   process.exit(1);
 }
 
@@ -83,6 +83,10 @@ if (SHARD) {
 // --stop は、1 件落ちたら、そこで止まる。早く知るための口で、CI では使わない。
 const NAMES_FILE = process.argv.find((a) => a.startsWith("--names="))?.slice(8);
 const STOP = process.argv.includes("--stop");
+// 検査ごとに、このサーバーから本当に読んだ道を書き出す口。選んで流す道具の答えと突き合わせるために使う。ふだんは使わない
+const READS_FILE = process.argv.find((a) => a.startsWith("--reads="))?.slice(8);
+const readsByCase = {};
+let reading = null;   // いま流している検査が読んだ道
 let listed = CASES;
 if (NAMES_FILE) {
   const names = JSON.parse(await readFile(NAMES_FILE, "utf8"));
@@ -209,7 +213,13 @@ let running = null;   // いま流している検査
 const shareInBrowser = (b) => {
   const newContext = b.newContext.bind(b);   // newPage も、中でこれを呼ぶ
   // 「動きを減らす」設定で開く。途中の姿が出ないので、着くのを待たずに見られる。動きに関わる検査だけ、setup で withMotion を呼んで外す
-  b.newContext = async (options) => { const context = await newContext({ reducedMotion: "reduce", ...options }); mistakes.watch(context, running); await shareReplies(context); return context; };
+  b.newContext = async (options) => { const context = await newContext({ reducedMotion: "reduce", ...options });
+    mistakes.watch(context, running);
+    // 検査が自分で開いた別のタブや別の器の分も数える
+    if (READS_FILE) context.on("request", (r) => { const u = new URL(r.url()); if (reading && (u.origin === BASE || u.origin === NEXT_BASE)) reading.add(u.pathname); });
+    await shareReplies(context);
+    return context;
+  };
   return b;
 };
 shareInBrowser(browser);
@@ -220,7 +230,9 @@ for (const c of RUN) {
   //   こちらの不具合なので隠さない。付いているものも **1 回だけ**。
   //   2 回目も落ちたら落とす。「たまに落ちる」を「落ちない」に見せかけない。
   for (let attempt = 1; attempt <= (c.dep ? 2 : 1); attempt++) {
+    reading = new Set();
     const again = await runCase(c, attempt);
+    if (READS_FILE) readsByCase[c.name] = [...reading].sort();
     if (!again) break;
     retried++;
     console.log(`      \x1b[33m⟳ 再試行（${c.dep} が返らなかった可能性）\x1b[0m`);
@@ -352,6 +364,7 @@ async function runCase(c, attempt) {
 await browser.close();
 for (const { owner, text } of mistakes.takeRest()) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${owner?.name} — 終わったあとに: ${text}`); }
 stop();
+if (READS_FILE) await writeFile(READS_FILE, `${JSON.stringify(readsByCase, null, 1)}\n`);
 
 console.log(`\n${"─".repeat(52)}`);
 // **再試行を黙って飲み込まない。** 増えていくなら、外部が落ちているか検査が悪い
