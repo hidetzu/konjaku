@@ -35,7 +35,7 @@ const requested = (page, count) => waitUntil(page, (n) => borderRequests.length 
 const answerBorder = (page, index, east) => page.evaluate(async ([index, east]) => {
   const { lon, lat, resolve } = borderRequests[index], evidence = { tiles: 9, absent: 0, unread: 0 };
   resolve(east === null ? { ok: false, state: "absent", why: "遠い", evidence }
-    : { ok: true, state: "ok", value: "水部", from: "旧水部", m: east, 方角: KonjakuBorder.方角(90), evidence, 点: { lon: lon + east / (111195 * Math.cos(lat * Math.PI / 180)), lat } });
+    : { ok: true, state: "ok", value: "水部", from: "旧水部", m: east, 方角: "E", evidence, 点: { lon: lon + east / (111195 * Math.cos(lat * Math.PI / 180)), lat } });
   await new Promise((done) => setTimeout(done));
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   return seeBorder();

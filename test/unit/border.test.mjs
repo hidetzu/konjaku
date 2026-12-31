@@ -4,15 +4,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPoint, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js"]);
-const { 境目 } = loadScript("border.js", { KonjakuPoint, KonjakuGeo }).KonjakuBorder;
+const { KonjakuPoint, KonjakuDisplacement, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js"]);
+const { 境目 } = loadScript("border.js", { KonjakuPoint, KonjakuDisplacement, KonjakuGeo }).KonjakuBorder;
 
 // 赤道の上に、東西に並ぶ面。経度 0.001 度が 111m
 const 面 = (code, 西, 東) => ({ properties: { code }, geometry: { type: "Polygon", coordinates: [[[西, -1], [東, -1], [東, 1], [西, 1], [西, -1]]] } });
 
 test("境目までの距離と、向きと、向こうの区分を返す", () => {
   const r = 境目([面("A", -1, 0.001), 面("B", 0.001, 1)], { lon: 0, lat: 0 });
-  assert.deepEqual([r.state, r.m, r.方角, r.code, r.toCode], ["ok", 111, 2, "A", "B"]);
+  assert.deepEqual([r.state, r.m, r.方角, r.code, r.toCode], ["ok", 111, "E", "A", "B"]);
 });
 
 test("同じ区分の継ぎ目と、名前が同じ区分は、境目にしない", () => {

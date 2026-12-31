@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 import { METERS_PER_DEGREE as 度m } from "../map-math.mjs";
 
-const { KonjakuPoint, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js"]);
-const { 境目, 方角 } = loadScript("border.js", { KonjakuPoint, KonjakuGeo }).KonjakuBorder;
+const { KonjakuPoint, KonjakuDisplacement, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js"]);
+const { directionBetween } = KonjakuDisplacement, { 境目 } = loadScript("border.js", { KonjakuPoint, KonjakuDisplacement, KonjakuGeo }).KonjakuBorder;
 const { 見分ける, 並べる } = loadScript("near.js").KonjakuNear;
 const { BORDER, 方角の名 } = loadScript("answer.js").KonjakuAnswer;
 
@@ -34,5 +34,8 @@ test("境目の 8 方角の字と、地図に置く印の場所が、同じ方�
 });
 
 test("方角の字は、どの向きでも 22.5 度より狂わない", () => {
-  for (let 度 = -360; 度 <= 720; 度++) assert.ok(開き(名.indexOf(方角の名[方角(度)]) * 45, 度) <= 22.5, `${度} 度を「${方角の名[方角(度)]}」と言う`);
+  for (let 度 = 0; 度 < 360; 度++) {
+    const t = 度 * Math.PI / 180, 字 = 方角の名[directionBetween({ lon: 経度, lat: 緯度 }, { lon: 経度 + 10 * Math.sin(t) / 度m / 縮み, lat: 緯度 + 10 * Math.cos(t) / 度m })];
+    assert.ok(開き(名.indexOf(字) * 45, 度) <= 22.5, `${度} 度を「${字}」と言う`);
+  }
 });

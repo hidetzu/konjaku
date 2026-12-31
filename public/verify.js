@@ -504,7 +504,7 @@
     return { ...base, ok: true, state: OK,
       value: tbl?.codes?.[r.toCode] ?? null,
       from: tbl?.codes?.[r.code] ?? null,
-      m: r.m, deg: r.deg, 方角: r.方角, 点: r.点,
+      m: r.m, 方角: r.方角, 点: r.点,
       evidence: { zoom: z, ...枚数, code: r.code, toCode: r.toCode } };
   }
 

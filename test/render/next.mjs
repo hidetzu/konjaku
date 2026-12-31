@@ -8216,7 +8216,7 @@ for (const [名, viewport] of [
           const 表 = await fetch("./data/landform.json").then((r) => r.json());
           const 名 = [...new Set(Object.values(表.codes))].sort((a, b) => b.length - a.length)[0];
           const t = document.getElementById("edgeText");
-          t.textContent = globalThis.KonjakuAnswer.BORDER.一行({ 方角: 3, m: 1200, 区分: 名 });
+          t.textContent = globalThis.KonjakuAnswer.BORDER.一行({ 方角: "SE", m: 1200, 区分: 名 });
           return { 名, 字: t.textContent,
             切れ: t.scrollWidth > t.clientWidth + 1,
             行: Math.round(document.getElementById("edge").getBoundingClientRect().height),
@@ -8392,7 +8392,7 @@ for (const [名, viewport] of [
       Konjaku.border = async () => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m: 20, 方角: direction, 点: { lon, lat }, evidence: { tiles: 9, absent: 0, unread: 0 } }); }), [139.7523 + eastDeg, 35.9756 + northDeg, direction]); };
   const edgeJustEast = (page) => 面を返す3(page, 139.7523 + 0.00004);   // 約 3.6m（1.9px）
   for (const [label, viewport, setup, edgeText] of [["320", NARROW, edgeJustEast, /すぐそば/], ["広い幅", PC, edgeJustEast, /すぐそば/],
-    ["320・字を大きく・北", NARROW, (page) => fakeEdge(page, 0, 0.00009, 0), /^北へ 20m/], ["320・字を大きく・南東", NARROW, (page) => fakeEdge(page, 0.00016, -0.00012, 3), /^南東へ 20m/]]) CASES.push({
+    ["320・字を大きく・北", NARROW, (page) => fakeEdge(page, 0, 0.00009, "N"), /^北へ 20m/], ["320・字を大きく・南東", NARROW, (page) => fakeEdge(page, 0.00016, -0.00012, "SE"), /^南東へ 20m/]]) CASES.push({
     name: `境目が近くても、輪は「ここ」の印にも札にも重ならず、検索欄と出典にも掛からない（${label}）`,
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport, setup,
     async check(page) {
@@ -9163,6 +9163,37 @@ CASES.push({
     return `「${r.字}」のまま`;
   },
 });
+// 上と同じあいだに、「地図だけ」のまま引いて動かしたとき。引いただけでは段が出ないので、前の場所の答えはそのまま届く。
+CASES.push({
+  name: "引いて動かした直後に前の場所の答えが届いても、「ここ」の印を押したときに、いまの場所の答えとして出さない",
+  path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 664 },
+  setup: async (page) => {
+    page.held = 0;
+    const gate = new Promise((open) => { page.release = open; });
+    await page.route("**/*.geojson", async (r) => { page.held++; await gate; await r.fallback(); });
+    // 調べ始める時計（350ms）は、検査が startAsking を呼ぶまで鳴らない
+    await page.addInitScript(() => { const original = globalThis.setTimeout;
+      globalThis.setTimeout = (f, ms, ...rest) => { if (ms !== 350) return original(f, ms, ...rest); globalThis.startAsking = f; return 0; }; });
+  },
+  async check(page) {
+    await 数まで(page, () => page.held, 1);
+    must(page.held > 0, "前の場所の返事を止められていない（この検査が何も見ていない）");
+    await page.mouse.move(280, 220); await page.mouse.down();
+    await page.mouse.move(130, 170, { steps: 6 }); await page.mouse.up();
+    must(await page.evaluate(() => !!globalThis.startAsking), "引いても、場所が替わっていない（この検査が何も見ていない）");
+    page.release();
+    await 待つ(page, () => !document.getElementById("tall").hidden, "前の場所の答え");
+    const read = () => page.evaluate(() => ({ tall: document.getElementById("app").dataset.tall, gloss: document.getElementById("gloss").textContent, waiting: KonjakuAnswer.MAP.途中 }));
+    const before = await read();
+    must(before.tall === "map" && before.gloss !== before.waiting, `前の場所の答えが届いた「地図だけ」になっていない（この検査が何も見ていない）: ${JSON.stringify(before)}`);
+    await 上げる(page);
+    const raised = await read();
+    must(raised.gloss === raised.waiting, `前の場所の答えが、いまの場所のものとして出た: ${JSON.stringify(raised)}`);
+    await page.evaluate(() => globalThis.startAsking());
+    await waitAnswer(page); await 答えが追いつく(page);
+    return `「${raised.gloss}」のあと「${(await read()).gloss}」`;
+  },
+});
 CASES.push({
   name: "答えが出たあと「地図だけ」のまま別の場所を押すと、前の場所の答えが段に出ず、保存は押した場所のもの",
   path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 664 },
@@ -9521,7 +9552,7 @@ for (const [名, ll, 手] of [
       }
       const r = await page.evaluate((ll) => { const [lat, lon] = ll.split("=")[1].split(",").map(Number), x = KonjakuGeo.横(lon, 16) * 256 % 256, styleOf = (s) => getComputedStyle(document.querySelector(s));
         const eastPx = x < 40 ? 40.5 - x : 296.5 - x, westPx = x > 43 ? x - 43.5 : x + 212.5, isEast = eastPx < westPx, m = Math.min(eastPx, westPx) * KonjakuGeo.タイル幅m(lat, 16) / 256;
-        return { expected: KonjakuAnswer.oldWaterLine({ 方角: isEast ? 2 : 6, m }), text: document.getElementById("sub").textContent, visible: document.getElementById("sub").checkVisibility(), missNote: !!document.querySelector(".legend__miss"),
+        return { expected: KonjakuAnswer.oldWaterLine({ 方角: isEast ? "E" : "W", m }), text: document.getElementById("sub").textContent, visible: document.getElementById("sub").checkVisibility(), missNote: !!document.querySelector(".legend__miss"),
           baseFilter: styleOf('[data-layer="base"]').filter, textFilter: styleOf('[data-layer="base-text"]').filter, paintFilter: styleOf('[data-layer="paint"]').filter }; }, KASUKABE);
       must(r.missNote === hasGap, `読めない所の有り無しが、ねらいと違う（この検査が何も見ていない）: ${JSON.stringify(r)}`);
       must(hasGap ? !r.text && !r.visible : r.text === r.expected && r.visible, `近い水面の言い方が違う: ${JSON.stringify(r)}`);
@@ -9546,7 +9577,7 @@ for (const [名, ll, 手] of [
       const read = async (label, { hasWater, isEast }) => {
         const { lat, lon } = await 答えが追いつく(page);
         const expected = await page.evaluate(([la, lo, east]) => { const x = KonjakuGeo.横(lo, 16) * 256 % 256;
-          return KonjakuAnswer.oldWaterLine({ 方角: east ? 2 : 6, m: (east ? 100.5 - x : x - 119.5) * KonjakuGeo.タイル幅m(la, 16) / 256 }); }, [lat, lon, isEast]);
+          return KonjakuAnswer.oldWaterLine({ 方角: east ? "E" : "W", m: (east ? 100.5 - x : x - 119.5) * KonjakuGeo.タイル幅m(la, 16) / 256 }); }, [lat, lon, isEast]);
         const look = () => page.evaluate(() => { const s = document.getElementById("sub"); return { head: document.getElementById("gloss").textContent, sub: s.checkVisibility() ? s.textContent : "" }; });
         const isRight = (r) => hasWater ? /河川・湖沼・海面/.test(r.head) && r.sub === "" : r.sub === expected;
         let r = await look();

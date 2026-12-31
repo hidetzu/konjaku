@@ -404,7 +404,7 @@
   function updateNearestWater() {
     if (!meijiArea || 答え.nearestWater || 答え.meiji?.reason !== "noClass") return false;
     const v = KonjakuOldWater.findNearestWater({ x: lon2px(答えの点.lon), y: lat2px(答えの点.lat) }, meijiArea, (n) => Konjaku.SWALE[n - 1]?.openWater);
-    if (v) 答え.nearestWater = { 方角: KonjakuBorder.方角(v.deg), m: v.px * KonjakuGeo.タイル幅m(答えの点.lat, Z) / TILE };
+    if (v) 答え.nearestWater = { 方角: KonjakuDisplacement.directionBetween(答えの点, { lon: px2lon(v.x), lat: px2lat(v.y) }), m: v.px * KonjakuGeo.タイル幅m(答えの点.lat, Z) / TILE };
     return !!v;
   }
   async function drawFace(left, top, w, h) {

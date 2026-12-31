@@ -61,10 +61,12 @@ const 足す = (name, check, more = {}) => CASES.push({ name: `「近く」の�
     return r;
   } });
 // 境目の点は、選んだ場所から東へ・南へずらした m で渡す
-const 境目を渡す = (page, lat, lon, 東, 南) => page.evaluate(([点, 東, 南]) => {
-  T.境 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(東, 南), 方角: KonjakuBorder.方角(Math.atan2(東, -南) * 180 / Math.PI),
-    点: { lon: 点[0], lat: 点[1] }, evidence: { tiles: 9, absent: 0, unread: 0 } };
-}, [shiftPlace(lon, lat, 東, -南), 東, 南]);
+const 境目を渡す = (page, lat, lon, 東, 南) => { const [toLon, toLat] = shiftPlace(lon, lat, 東, -南);
+  return page.evaluate(([ここ, 点, 東, 南]) => {
+    T.境 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(東, 南), 方角: KonjakuDisplacement.directionBetween(ここ, 点),
+      点, evidence: { tiles: 9, absent: 0, unread: 0 } };
+  }, [{ lon, lat }, { lon: toLon, lat: toLat }, 東, 南]);
+};
 const 当 = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
 const 富岡 = [35.672062, 139.799647];
 

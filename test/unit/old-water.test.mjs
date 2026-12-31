@@ -17,14 +17,21 @@ const makeArea = (points, more = {}) => {
     tiles.get(`${Math.floor(X / 256)},${Math.floor(Y / 256)}`)[(Y % 256) * 256 + X % 256] = classIndex(className); }
   return { x0: 10, y0: 10, x1: 12, y1: 12, tiles, hasUnread: false, ...more };
 };
+const { KonjakuGeo, KonjakuDisplacement } = loadScript(["domain/displacement.js", "geo.js"]);
+const pointAt = ({ x, y }) => ({ lon: KonjakuGeo.経度(x / 256, 16), lat: KonjakuGeo.緯度(y / 256, 16) });
 const OPEN_WATER = "河川・湖沼・海面";
-const findRounded = (r) => { const v = findNearestWater(here, r, isWater); return v && { px: Math.round(v.px), deg: Math.round(v.deg) }; };
+const findRounded = (r) => { const v = findNearestWater(here, r, isWater); return v && { px: Math.round(v.px), east: v.x - here.x, south: v.y - here.y }; };
 
-test("昔の水面: いちばん近い画素までの距離と向き", () => {
-  assert.deepEqual(findRounded(makeArea([[50, 0, OPEN_WATER], [0, 60, OPEN_WATER]])), { px: 50, deg: 90 });
-  assert.deepEqual(findRounded(makeArea([[0, -40, OPEN_WATER]])), { px: 40, deg: 0 });
-  assert.deepEqual(findRounded(makeArea([[-30, 30, OPEN_WATER]])), { px: 42, deg: 225 });
-  assert.deepEqual(findRounded(makeArea([[-200, 0, OPEN_WATER]])), { px: 200, deg: 270 });   // となりの 1 枚
+test("昔の水面: いちばん近い画素までの距離と、その画素の場所", () => {
+  assert.deepEqual(findRounded(makeArea([[50, 0, OPEN_WATER], [0, 60, OPEN_WATER]])), { px: 50, east: 50, south: 0 });
+  assert.deepEqual(findRounded(makeArea([[0, -40, OPEN_WATER]])), { px: 40, east: 0, south: -40 });
+  assert.deepEqual(findRounded(makeArea([[-30, 30, OPEN_WATER]])), { px: 42, east: -30, south: 30 });
+  assert.deepEqual(findRounded(makeArea([[-200, 0, OPEN_WATER]])), { px: 200, east: -200, south: 0 });   // となりの 1 枚
+});
+
+test("昔の水面: 見つけた画素を経緯度に戻すと、方角は、地図で見える向きになる", () => {
+  for (const [east, south, key] of [[0, -40, "N"], [40, -40, "NE"], [50, 0, "E"], [0, 60, "S"], [-30, 30, "SW"], [-200, 0, "W"]])
+    assert.equal(KonjakuDisplacement.directionBetween(pointAt(here), pointAt(findNearestWater(here, makeArea([[east, south, OPEN_WATER]]), isWater))), key);
 });
 
 test("昔の水面: 水面と数えるのは「河川・湖沼・海面」だけ", () => {
@@ -36,17 +43,17 @@ test("昔の水面: 言えないときは黙る（無い、読めないタイル
   assert.equal(findRounded(makeArea([])), null);
   assert.equal(findRounded(makeArea([[5, 0, OPEN_WATER]], { hasUnread: true })), null);
   // 端までは 384px。斜めの隅は、範囲の中でも端より遠い。その間に、読んでいない所が在る
-  assert.deepEqual(findRounded(makeArea([[380, 0, OPEN_WATER]])), { px: 380, deg: 90 });
+  assert.deepEqual(findRounded(makeArea([[380, 0, OPEN_WATER]])), { px: 380, east: 380, south: 0 });
   assert.equal(findRounded(makeArea([[300, 300, OPEN_WATER]])), null);
   assert.equal(findNearestWater({ x: 5, y: 5 }, makeArea([[0, 0, OPEN_WATER]]), isWater), null);
 });
 
 test("昔の水面: 資料に無いタイルは、水面が無いのと同じに飛ばす", () => {
   const r = makeArea([[50, 0, OPEN_WATER]]); r.tiles.delete("10,11");
-  assert.deepEqual(findRounded(r), { px: 50, deg: 90 });
+  assert.deepEqual(findRounded(r), { px: 50, east: 50, south: 0 });
 });
 
 test("昔の水面の字: すぐそばと、10m ごとの距離", () => {
-  assert.equal(oldWaterLine({ 方角: 2, m: 4 }), "すぐそばに、明治期の水面があります");
-  assert.equal(oldWaterLine({ 方角: 2, m: 118 }), "東へ 120mに、明治期の水面があります");
+  assert.equal(oldWaterLine({ 方角: "E", m: 4 }), "すぐそばに、明治期の水面があります");
+  assert.equal(oldWaterLine({ 方角: "E", m: 118 }), "東へ 120mに、明治期の水面があります");
 });

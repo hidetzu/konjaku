@@ -9,7 +9,7 @@
 //
 // 見分けるのは near.js と walk.js、字は nearby-words.js、描くのは components/ の 3 つ。
 //
-// 環境: ブラウザだけ。読み込むのは near-late.js（最初の答えのあと） → globalThis.KonjakuNearby
+// 環境: ブラウザだけ。読み込むのは near-late.js（最初の答えのあと） → globalThis.KonjakuNearbyView
 (function (g) {
   "use strict";
 
@@ -96,8 +96,7 @@
       const 順番 = 線が ? [字.散歩道の字.順番] : [];
       if (番号が) return 順番;
       const s = r.walk.stops.find((s) => g.KonjakuDisplacement.distanceBetween(所.point, s) === r.m);
-      const [x, y] = 写す(s), [x0, y0] = 写す(所.point);
-      return [...順番, 字.散歩道の字.遠い目印({ 名: s.name, 方角: g.KonjakuBorder.方角(Math.atan2(x - x0, y0 - y) * 180 / Math.PI), m: r.m })];
+      return [...順番, 字.散歩道の字.遠い目印({ 名: s.name, 方角: g.KonjakuDisplacement.directionBetween(所.point, s), m: r.m })];
     }
 
     // 散歩道が近くに在るあいだだけ、土地の高さを重ねる。どの散歩道で出すかは near-height.js が決める。
@@ -175,5 +174,5 @@
     };
   }
 
-  g.KonjakuNearby = { 作る };
+  g.KonjakuNearbyView = { 作る };
 })(window);
