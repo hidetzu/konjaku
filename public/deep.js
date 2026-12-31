@@ -429,6 +429,8 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
     const bounds = KonjakuBounds.createBoundsAround(point, AROUND);
     const a = bounds && await KonjakuLand.meijiArea(bounds).catch(() => null);
     if (!a) return;                                  // 取れなかったか、地球の端で範囲を作れない。黙る
+    // 1 枚も見ていない。前の verify.js は範囲の形が違い、何も頼まずに返す。「色が付いていません」と言わない
+    if (!Object.values(a.tiles).some(Boolean)) return;
     // 土地の区分だけの割合。堤防は線なので入っていない（land.js）
     const 割 = KonjakuLand.一帯の割合(a);
     // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い
