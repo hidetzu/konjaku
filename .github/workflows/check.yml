@@ -58,6 +58,12 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/static.yml
 
+  # 計算の検査も同じ形。
+  unit:
+    name: 計算の検査を呼ぶ
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/unit.yml
+
   # ⚠ **本物の地理院と話せるか**だけを見る（2026-08-22。hidetzu/konjaku#204）。
   #   ⚠ **PR では走らせない。**⚠ 定期（週 1）と手動のときだけ。
   #   ⚠ **ここが落ちても、⚠ こちらのコードが壊れたわけではない**（出力にもそう書く）。
@@ -474,7 +480,7 @@ jobs:
   #
   # ⚠ **なぜ Workers Builds ではなく、⚠ ここから出すか**（`docs/adr/0070` の続き）:
   #   ⚠ **Cloudflare 側は、⚠ GitHub の検査の緑を待てない。**⚠ **赤のまま出る。**
-  #   ⚠ **ここなら `needs:` で、⚠ 門番の後ろに置ける**（⚠ 静的検査・検索の並び・実描画が全部緑のときだけ走る）。
+  #   ⚠ **ここなら `needs:` で、⚠ 門番の後ろに置ける**（⚠ 静的検査・検索の並び・計算・実描画が全部緑のときだけ走る）。
   #
   # ⚠ **Cloudflare 側の Workers Builds は、⚠ こちらからは止められない**（⚠ ダッシュボードの設定）。
   #   ⚠ **切っていないと、⚠ 検査を待たずに出る経路が残る。**⚠ **これは人が確かめること。**
@@ -494,11 +500,11 @@ jobs:
   #   ⚠ `pull_request` には、⚠ そもそも secrets が渡らないが、⚠ 条件でも閉じておく。
   deploy:
     name: 本番を出す（konjaku）
-    # ⚠ **静的と検索（static.yml の 2 つ）と、門番の後ろ。**⚠ **`render` は `always()` の門番なので、⚠ 必ず結果を返す**
+    # ⚠ **静的と検索（static.yml の 2 つ）と、計算と、門番の後ろ。**⚠ **`render` は `always()` の門番なので、⚠ 必ず結果を返す**
     #   （⚠ 返さない者を `needs` に置くと、⚠ ここが永久に待ちになる）。
-    needs: [static, render]
-    # 実描画を飛ばすと、GitHub は、その後ろのジョブまで飛ばす。だから、2 つとも緑であることを、ここに書く
-    if: ${{ !cancelled() && needs.static.result == 'success' && needs.render.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [static, unit, render]
+    # 実描画を飛ばすと、GitHub は、その後ろのジョブまで飛ばす。だから、3 つとも緑であることを、ここに書く
+    if: ${{ !cancelled() && needs.static.result == 'success' && needs.unit.result == 'success' && needs.render.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     # ⚠ **この段だけ、⚠ 印を作れる**（⚠ 全体の既定は `contents: read`）。
     #   ⚠ **広げるのはここ 1 つ。**⚠ **他の段は読むだけのまま。**
     permissions:
