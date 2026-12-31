@@ -84,20 +84,23 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const NEEDLE = "address-" + "search/Address" + "Search";
   const OWNER = "public/gsi-address-search.js";
   const { readdirSync: rdj } = await import("node:fs");
-  const ownJs = listPublic(/\.js$/, ["gsi-address-search.js"]);
-  const cand = [...ownJs.map((f) => `public/${f}`),
+  const ownFiles = listPublic(/\.(m?js|html)$/, ["gsi-address-search.js"]);
+  const cand = [...ownFiles.map((f) => `public/${f}`),
+    ...rdj(ROOT).filter((f) => f.endsWith(".js")),
     ...rdj(join(ROOT, "test")).filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
     ...rdj(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`)];
+  // コメントを落とし、+ でつないだ字を 1 つにする
+  const joined = (t) => t.replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1").replace(/(["'`])\s*\+\s*(["'`])/g, "");
+  // 住所をまるごと書いた所は、落とす前の字で見る（"//" で始まる住所は、コメントとして落ちるため）。名前だけなら、コメントに書いてよい
+  const holds = (t) => new RegExp(`["'\`][^"'\`\\n]*${NEEDLE}`).test(t) || /\bAddressSearch\b|AddressSearch\?q=/.test(joined(t));
   const holders = [];
-  for (const f of cand) {
-    const t = await readFile(join(ROOT, f), "utf8").catch(() => "");
-    // ⚠ **文字列として書いているものだけを見る**（⚠ コメントで名前を出すのは構わない）
-    if (new RegExp(`["'\`][^"'\`]*${NEEDLE}`).test(t)) holders.push(f);
-  }
-  holders.length
-    ? bad(`住所検索の口を書き写している: ${holders.join("、")}`
-        + `。⚠ **口は ${OWNER} の1か所。**⚠ 写すと、⚠ **検査が本番の経路を通らなくなる**`)
-    : ok(`住所検索の口は ${OWNER} の1か所（⚠ ${cand.length} ファイルを見た。public の JS は ${ownJs.length} 本）`);
+  for (const f of cand) if (holds(await readFile(join(ROOT, f), "utf8"))) holders.push(f);
+  const lost = !joined(await readFile(join(ROOT, OWNER), "utf8")).includes(`${NEEDLE}?q=`);
+  holders.length || lost
+    ? bad(holders.length
+      ? `住所検索の口を書き写している: ${holders.join("、")}。⚠ **口は ${OWNER} の1か所。**⚠ 写すと、⚠ **検査が本番の経路を通らなくなる**`
+      : `${OWNER} に、住所検索の住所が無い（移したなら、この検査の置き場所も直す）`)
+    : ok(`住所検索の口は ${OWNER} の1か所（⚠ ${cand.length} ファイルを見た。public は HTML も入れて ${ownFiles.length} 本）`);
 }
 
 // ============================================================
