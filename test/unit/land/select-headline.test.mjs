@@ -1,4 +1,4 @@
-// 見出しに使う資料の選び方（public/domain/land/select-headline.js）。地形 7 × 明治期 6 の 42 通りと、まだ届かない 14 通り。
+// 見出しに使う資料の選び方。地形 7 × 明治期 6 の 42 通りと、まだ届かない 14 通り。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

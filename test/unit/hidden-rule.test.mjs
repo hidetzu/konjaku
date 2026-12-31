@@ -1,4 +1,4 @@
-// hidden の付いた物を隠すのは、theme.css の 1 行だけ。どの画面もそれを読み、同じ指定が散らばり直していないこと。
+// hidden の付いた物を隠すのは、共通の CSS の 1 行だけ。どの画面もそれを読み、同じ指定が散らばり直していないこと。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

@@ -1,4 +1,4 @@
-// 点の無い行が混ざった資料では、距離を測るところまで行かず、「読めない」になる（public/source/nearby/walks.js・source/nearby/monuments.js）。
+// 点の無い行が混ざった資料では、距離を測るところまで行かず、「読めない」になる（散歩道と碑）。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

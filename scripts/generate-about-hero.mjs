@@ -2,10 +2,10 @@
 //   同じ地点・同じ倍率で、1936–42 の空中写真と、いまの画面を 1 枚ずつ。
 //   作り置きなのは、読み物の /about から、読む人の接続元を配信元へ出さないため。
 //
-//   npm run about-hero -- v0.4.0   2 枚を撮り、about.html の版の字と hero.json を書き替える（Playwright と通信が要る）
+//   npm run about-hero -- v0.4.0   2 枚を撮り、紹介画面の版の字と、絵の記録を書き替える（Playwright と通信が要る）
 //   npm run about-hero -- --check  撮らずに、版・絵・記録が合うかだけ見る（通信もブラウザも要らない）
 //
-// 版を上げるときは、about.html の字を手で直さず、これを流す。字だけ上げると、検査で落ちる。
+// 版を上げるときは、紹介画面の字を手で直さず、これを流す。字だけ上げると、検査で落ちる。
 // 絵の説明（alt）と出典の字は、直さない。流した終わりに、画面が名乗った資料と並べて出すので、人が読んで直す。
 // 版が同じあいだに画面だけ変わったことは、検査では分からない。
 import { createHash } from "node:crypto";
@@ -222,7 +222,7 @@ function record(version, taken, browser) {
   writeFileSync(file(ABOUT), rewriteVersion(readFileSync(file(ABOUT), "utf8"), version));
   writeFileSync(file(MANIFEST), JSON.stringify({
     generatedBy: "npm run about-hero",
-    // どの版の画面を撮ったか（いつ撮ったかは、このファイルの commit の日）。検査は、この版と about.html の版を突き合わせる
+    // どの版の画面を撮ったか（いつ撮ったかは、このファイルの commit の日）。検査は、この版と紹介画面の版を突き合わせる
     version,
     source: `手元の public/（/?ll=${place.ll}）`,
     place: place.name, ll: place.ll,

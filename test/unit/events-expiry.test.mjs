@@ -1,4 +1,4 @@
-// 13 か月より古い計測の記録を、1 時間ごとに消す（server/worker.js の scheduled → server/events.js の deleteOldEvents）。
+// 13 か月より古い計測の記録を、1 時間ごとに消す（scheduled → deleteOldEvents）。
 //
 // 消した行は戻せないので、境の日を手で書いて確かめる。式から作ると、式の間違いに気づけない。
 // 相手は、手元のメモリに作った本物の SQLite。D1 そのものではないので、本番で動くことまでは言えない。

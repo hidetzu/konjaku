@@ -1,4 +1,4 @@
-// 地図を押したことの見分けと、すべり（public/map/tap.js）。
+// 地図を押したことの見分けと、すべり。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

@@ -38,7 +38,7 @@ const parseWindow = (argv, today = new Date()) => {
   const days = dayNumber(a, today.getTime());
   // ⚠ **今日が何日かを添える**（2026-10-10 に足した。⚠ **自分で躓いた**）。
   //   ⚠ **出した日を `--since` に渡したら「先の日」と言われて、⚠ 理由が分からなかった。**
-  //   ⚠ 記録の日付が UTC で、日本時間の朝 9 時より前は前の日だったため。いまは日本時間（public/domain/record-date.js）。
+  //   ⚠ 記録の日付が UTC で、日本時間の朝 9 時より前は前の日だったため。いまは日本時間。
   if (days < 1)
     return { error: `--since が先の日（${a}）。⚠ 記録は日本時間の日付で、⚠ 今日は ${dateString(today.getTime())}` };
   return { kind: "から", days, name: `${a} から ${days} 日`, SQL: `'${a}'` };
@@ -46,7 +46,7 @@ const parseWindow = (argv, today = new Date()) => {
 const period = parseWindow(process.argv);
 
 // ⚠ **1 本で足りる。**⚠ **問いごとに叩くと、⚠ 1 本目が落ちる癖に何度も当たる**
-//   （⚠ `docs/adr` には無いが、⚠ 5 回続けて踏んでいる。`scripts/stats.mjs` の `run`）。
+//   （⚠ `docs/adr` には無いが、⚠ 5 回続けて踏んでいる。集計の道具の `run`）。
 //
 // ⚠ **1 日あたりの分母は「経過した日数」**（2026-10-10 に直した）。
 //   ⚠ **前は `COUNT(DISTINCT created_at)`（＝記録がある日）を分母にしていた。**
@@ -134,7 +134,7 @@ const judgeGrowth = ({ externalVisits, elapsedDays, recentCount, recentDays = 14
 //
 // ⚠ **直す前はこう出していた**: ⚠ **「共有された 10 件 ／ 共有リンクで開かれた 23 件（2.3 倍）」。**
 //   ⚠ **23 は `entry_point='link'` の本数で、⚠ 「共有リンクが開かれた数」ではない。**
-//   ⚠ **`link` は「URL に場所が入っていた」だけ**（`public/pages/top.js` の `arg.state === "ok"`）。
+//   ⚠ **`link` は「URL に場所が入っていた」だけ**（地図画面の `arg.state === "ok"`）。
 //   ⚠ **実測（2026-10-10・全期間 80 訪問）**: ⚠ **`link` で始まった訪問は 2 件だけ。**
 //     ⚠ **残りは `default` 60 件（⚠ URL に場所が無い）と、⚠ 入口の記録なし 18 件。**
 //     ⚠ **23 本という数は、⚠ 訪問の中で何度も数えた本数**（⚠ サイト内で深掘りへ進むたび付く）。
@@ -178,7 +178,7 @@ const judge = (r) => {
 // ⚠ **自分で場所を選んだと数える入口**（2026-10-10）。
 //   ⚠ **`default` と `link` は数えない。**⚠ **どちらも人が選んでいない**
 //     （`default` は読み込んだだけ、`link` は URL に場所が入っていた）。
-//   ⚠ **一覧は `public/source/measure/measure.js` の `ENTRIES` の部分集合。**⚠ **検査が突き合わせる。**
+//   ⚠ **一覧は、画面の計測の `ENTRIES` の部分集合。**⚠ **検査が突き合わせる。**
 const SELF_CHOSEN_ENTRIES = ["map", "search", "here"];
 
 // 入口の値は「この訪問で選んだ」ことを表さない。前に選んだ場所を思い出しただけでも、
@@ -190,7 +190,7 @@ const entryNote = "※ 入口の値から数える。⚠ 前に選んだ場所�
 export const __gate = { SQL, MIN_DENOMINATOR, stalledLines, rate, judge, judgeGrowth, readShares, parseWindow,
                         SELF_CHOSEN_ENTRIES };
 
-// ⚠ **直に走らせたときだけ叩く**（⚠ `import` しただけで本番の D1 を触らない。`stats.mjs` と同じ形）
+// ⚠ **直に走らせたときだけ叩く**（⚠ `import` しただけで本番の D1 を触らない。集計の道具と同じ形）
 const isMainScript = process.argv[1]
   && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop());
 if (isMainScript) {
@@ -198,7 +198,7 @@ if (isMainScript) {
   if (period.error) { write(`⚠ ${period.error}`); process.exit(1); }
   if (SQL_ONLY) { write(SQL.replace(/\s+/g, " ")); process.exit(0); }
 
-  // 叩き方も、やり直しも、stats.mjs が持つ。ここで組み立て直さない。
+  // 叩き方も、やり直しも、集計の道具が持つ。ここで組み立て直さない。
   const retries = [];
   const run = __test.createRunner(__test.runOnce, (e) => __test.readFailureReason(e, 120), retries);
 
@@ -236,7 +236,7 @@ if (isMainScript) {
   write("■ 健康（⚠ 分母が足りなければ、⚠ 言わない）");
   // ⚠ **「調べた率」は、⚠ 人が調べた率ではない**（2026-10-10 に気づいた）。
   //   ⚠ **地図は読み込んだだけで既定の地点の答えを出し、⚠ そこで `map_opened` が飛ぶ**
-  //     （`public/pages/top.js:75` の `出どころ = "default"`）。⚠ **つまり、⚠ ほぼ全員が数えられる。**
+  //     （地図画面の `出どころ = "default"`）。⚠ **つまり、⚠ ほぼ全員が数えられる。**
   //   ⚠ **自分で場所を選んだ訪問は別に数える**（⚠ 地図を動かした・検索した・いまここ）。
   //   ⚠ **こちらが「次の場所を見に行ったか」を表す。**⚠ **混ぜない。**
   write("  ⚠ 調べた率は、⚠ 既定の地点の答えも数える（⚠ 読み込むだけで出る）");

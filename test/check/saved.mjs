@@ -1,6 +1,6 @@
 // 静的検査 — 保存した場所の控え（⚠ **何を保存し、⚠ どこに置き、⚠ 何を送らないか**）
 //
-// ⚠ **`public/source/saved/saved-places.js` は DOM も地図も持たない**（`.claude/rules/javascript.md`）。
+// ⚠ **端末の控えは DOM も地図も持たない**（`.claude/rules/javascript.md`）。
 //   ⚠ **だからここで、⚠ ブラウザ抜きで実際に動かして確かめられる。**
 //   ⚠ **字面を見るだけの検査にしない**（⚠ 字面は、⚠ 中身を消しても残る）。
 //
@@ -21,7 +21,7 @@ const src = readFileSync(join(NEXT, "source/saved/saved-places.js"), "utf8");
 
 // ⚠ **実際に動かす。**⚠ **classic script なので、⚠ 別の器を作って評価する。**
 // ⚠ **器に、⚠ ブラウザにも Node にも在るものだけを渡す。**
-//   ⚠ **`saved-places.js` が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
+//   ⚠ **端末の控えが使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
 //   ⚠ **DOM も `localStorage` も渡さない。**⚠ 渡すと、⚠ 依っていても気づけない。
 const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", "domain/displacement.js", "source/saved/saved-places.js"], {
   TextEncoder, TextDecoder,
@@ -152,7 +152,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
 
 {
   // ---- ⚠ ④ 控えを、⚠ こちらへ送らない ----
-  // ⚠ **このサービスは「地名も座標も送らない」を設計にしている**（`server/worker.js`）。
+  // ⚠ **このサービスは「地名も座標も送らない」を設計にしている**。
   //   ⚠ **保存の控えは、⚠ 地名と座標そのもの。**⚠ **送る仕掛けを持たせない。**
   const send = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|navigator\.connection/;
   send.test(src)
@@ -164,7 +164,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   // ---- ⚠ ⑤ 市区町村の表 ----
   // ⚠ **町名だけでは、⚠ どこの町か分からない**（⚠ 利用者役 3 名中 1 名: 「猫実」が浦安だと分からない）。
   // ⚠ **市区町村名だけでも足りない。**⚠ **1,919 件のうち 27 件が重なる**（⚠ 府中市・伊達市 ほか）。
-  //   ⚠ **重なるものにだけ都道府県を足す**（⚠ 判定は `scripts/build-muni.mjs` の事前処理）。
+  //   ⚠ **重なるものにだけ都道府県を足す**（⚠ 判定は、市区町村の表を作るときの事前処理）。
   //
   // ⚠ **ここで見るのは、⚠ 表そのものの主張が守られているか。**
   //   ⚠ **件数は書かない**（⚠ 走者が名乗る。`CLAUDE.md` §6）。⚠ **表から数える。**
@@ -194,7 +194,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
 {
   // ---- ⚠ ⑥ 別の端末へ手渡す ----
   // ⚠ **サーバに置かない**（`docs/adr/0048` の 3）。⚠ **URL に載せて渡す。**
-  // ⚠ **`saved-places.js` は DOM も圧縮も持たない。**⚠ **圧縮は渡してもらう**
+  // ⚠ **端末の控えは DOM も圧縮も持たない。**⚠ **圧縮は渡してもらう**
   //   （⚠ ブラウザは `CompressionStream`、⚠ ここは `node:zlib`）。
   //   ⚠ **持たせると、⚠ 検査がブラウザ抜きで回せなくなる。**
   const { gzipSync, gunzipSync } = await import("node:zlib");

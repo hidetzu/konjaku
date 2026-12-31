@@ -23,7 +23,7 @@ const landCoverGapOf = ({ state, reason, value }) =>
     : state === "absent" ? "absent" : "noClass";
 
 /**
- * どちらも答えの形（domain/answer.js）で受け取る。まだ届いていなければ null を渡す。1 つでも届いていなければ、返りも null。
+ * どちらも共通の答えの形で受け取る。まだ届いていなければ null を渡す。1 つでも届いていなければ、返りも null。
  * @returns {Headline | null}
  */
 const selectHeadline = (landform, landCover) => {

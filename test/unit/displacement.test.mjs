@@ -1,4 +1,4 @@
-// 点 A から点 B への隔たり（public/domain/displacement.js）。
+// 点 A から点 B への隔たり。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-// 位置の計算（public/domain/geo.js）。緯度経度と地図の上の位置。
+// 位置の計算。緯度経度と地図の上の位置。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

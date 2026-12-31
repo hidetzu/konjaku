@@ -197,7 +197,7 @@
 
 /* 土地の境目（1 行）。
    押せる見た目にしない。ここは「行き先」ではなく「そこに在るという事実」。
-   :not([hidden]) は、ほかの規則との強さを変えないために残す。隠すのは theme.css の 1 行。 */
+   :not([hidden]) は、ほかの規則との強さを変えないために残す。隠すのは、どの画面も読む共通の 1 行。 */
 .edge:not([hidden]){
   display:flex; align-items:center; gap:var(--gap-sub);
   margin:var(--gap-sub) 0 0;

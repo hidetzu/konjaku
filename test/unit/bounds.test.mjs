@@ -1,4 +1,4 @@
-// 地図の上の四角い範囲（public/domain/bounds.js）。
+// 地図の上の四角い範囲。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

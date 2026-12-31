@@ -7,10 +7,10 @@
 // どこを映すか（中心・左上・倍率）は、ここでは決めない。頼まれた範囲に敷くだけ。
 //   下地が座標を持つと、同じ計算が 2 つになり、印とずれる。
 //
-// 押しは受けない。受けるのは #map だけ（top.js の「動かす」）。
+// 押しは受けない。受けるのは #map だけ（画面の「動かす」）。
 //   絵が受けると、マウスで引いたとき、ブラウザが画像のドラッグとして取り上げ、地図が途中で止まる。
 //
-// 環境: ブラウザだけ。描き方（basemap-vector.js）のあとに読む。import で読む。橋は globalThis.KonjakuBasemap
+// 環境: ブラウザだけ。描き方の部品のあとに読む。import で読む。橋は globalThis.KonjakuBasemap
 
 import * as Konjaku from "../source/verify.js";
 import * as KonjakuWords from "../text/words.js";

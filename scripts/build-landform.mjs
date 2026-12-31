@@ -9,7 +9,7 @@
 //
 //   node scripts/build-landform.mjs
 //
-// 出力: public/data/landform.json
+// 出力: 配っている区分の表
 // 相手の都合で表が変わりうるので、生成物をリポジトリに置いて差分を見られるようにする。
 import { writeFileSync } from "node:fs";
 

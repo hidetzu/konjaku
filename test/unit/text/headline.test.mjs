@@ -1,4 +1,4 @@
-// 見出しの字（public/text/）。画面に出す字は、ここに手で書いて持つ。ja.js から作り直さない。
+// 見出しの字（public/text/）。画面に出す字は、ここに手で書いて持つ。字の表から作り直さない。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
