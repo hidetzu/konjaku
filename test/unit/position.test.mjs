@@ -1,6 +1,7 @@
 // 位置の知らせ。いつ、何回、どの場所が届くか。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createPosition, createLayerSwitch, toScreen, toGround, SETTLE_MS } from "../../public/application/position.js";
 
 // 時計は手で進める。場所は、比べやすい字にする
@@ -179,4 +180,16 @@ test("地面の位置と画面の位置を行き来できる", () => {
   const view = { left: 1000, top: 2000, w: 390, h: 844, z: 16, coveredTop: 60 };
   assert.deepEqual(toScreen(view, [1010, 1980]), [10, -20]);
   assert.deepEqual(toGround(view, [10, -20]), [1010, 1980]);
+});
+
+// 地図画面の「地図を描く物」の並びを切り出し、範囲を 1 回知らせて、呼ばれた順を見る。
+//   「近く」が後ろへ回ると、重ねた所の名が、動く前の印の所に残る。出典が前へ回ると、消えた物の出典を言う
+test("地図画面: 範囲が替わると「近く」の印を置き直してから、重ねた所の名と出典を合わせる", () => {
+  const code = readFileSync(new URL("../../public/pages/top.js", import.meta.url), "utf8"), lines = code.split("\n").filter((line) => line.includes("position.onView(listener)"));
+  assert.equal(lines.length, 1, "地図を描く物の並びを切り出せない（この検査は何も見ていない）");
+  const { position } = setUp(), called = [], record = (name) => () => { called.push(name); };
+  const parts = { basemap: { render: record("下地") }, placeBorder: record("輪"), nearby: { render: record("近く") }, mapHint: { sync: record("重ねた所の名") }, announceCredit: record("出典"), era: null, position };
+  new Function(...Object.keys(parts), lines[0])(...Object.values(parts));
+  position.showView({});
+  assert.deepEqual(called, ["下地", "輪", "近く", "重ねた所の名", "出典"]);
 });

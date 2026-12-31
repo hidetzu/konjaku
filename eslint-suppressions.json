@@ -23,11 +23,8 @@
     }
   },
   "public/pages/top.js": {
-    "no-unused-vars": {
-      "count": 2
-    },
     "no-warning-comments": {
-      "count": 117
+      "count": 108
     }
   },
   "public/source/nearby/monuments.js": {
