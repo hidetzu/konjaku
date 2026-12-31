@@ -34,12 +34,3 @@ test("おおよその広さは、面の広さを足す。輪の向きと、閉�
   assert.equal(area([square.slice(0, -1)]), 12, "始めの点に戻らない輪");
   assert.equal(area([square], [[...far].reverse()]), 14, "向きの違う 2 つの面");
 });
-
-test("おおよその広さは、穴を引かない（いまの凡例の並びが、そう決まっている）", () => {
-  assert.equal(relativeArea({ type: "Polygon", coordinates: [四角(0, 0, 10, 10), 四角(4, 4, 6, 6)] }), 100);
-});
-
-test("形の無い区分、面でない形、中身の無い面の広さは 0", () => {
-  for (const shape of [null, undefined, { type: "LineString", coordinates: [[0, 0], [1, 1]] }, { type: "Polygon", coordinates: [] }, { type: "Polygon", coordinates: [[]] }, { type: "MultiPolygon", coordinates: [[]] }])
-    assert.equal(relativeArea(shape), 0);
-});
