@@ -132,6 +132,8 @@ const referralSource = ({ from = null, referrer = "" } = {}) => {
 const KEY = "konjaku-visit-v1";
 // 日の境目は、日本時間の 0 時。端末の時刻帯では決めない（旅先でも、同じ時に替わる）。
 const japanDate = (now) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10);   // YYYY-MM-DD
+// 置き場の字は、この画面の外でも書き換えられる。自分で作る印の形（UUID）でなければ使わない。知らない字を、印として送らないため。
+const MARK_FORM = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 // 送るたびに呼ぶ。タブを開いたまま日をまたいでも、前の日の印を使わない。
 //   控え は、前に呼んだときの返り。置けなかった印は置き場に無いので、同じ日のあいだはこれを使う
 //   （使わないと、1 件ごとに別の訪問になる）。
@@ -140,7 +142,7 @@ const visit = (store, { now = Date.now(), createId = () => crypto.randomUUID(), 
   if (!store) return { id: null, day, isNew: false, isStored: false };
   let previousVisit = null;
   try { previousVisit = JSON.parse(store.getItem(KEY) ?? "null"); } catch { previousVisit = null; }
-  if (previousVisit && previousVisit.day === day && typeof previousVisit.id === "string" && previousVisit.id)
+  if (previousVisit && previousVisit.day === day && typeof previousVisit.id === "string" && MARK_FORM.test(previousVisit.id))
     return { id: previousVisit.id, day, isNew: false, isStored: true };
   if (cache && cache.id && !cache.isStored && cache.day === day) return { ...cache, isNew: false };
   const id = createId();
