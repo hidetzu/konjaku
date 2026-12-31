@@ -28,6 +28,7 @@ public/components/<name>/<name>.css
 
 - MUST: 最初の答えのあとに要る部品は、`public/map/near-late.js` の一覧に足す。画面の HTML に書かない（最初の答えが遅くなる）。
 - MUST: 外の最上位の宣言や、外の reset（`box-sizing` など）に頼らない。実物の画面では動いてしまい、単体で開いて初めて落ちる（2 つとも踏んだ）。
+- MAY: 見た目だけの部品は、CSS だけでよい。字と動きは、いままでどおり画面が持つ。
 
 ## 検査
 
