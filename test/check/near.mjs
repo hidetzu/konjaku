@@ -10,17 +10,21 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
-import { loadScript } from "../unit/lib.mjs";
+import { findNearbyWith, loadScript } from "../unit/lib.mjs";
 
 head("「近く」の見分け");
 
 const read = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、呼んだところで落ちる。
-const { KonjakuNear: N, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A }
-  = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "domain/geo.js", "source/nearby/monuments.js", "text/answer.js", "domain/nearby/list.js", "source/nearby/walks.js", "text/nearby-words.js"]);
+const page = loadScript(["source/nearby/monuments.js", "application/nearby/find-nearby.js", "map/near-mode.js"]);
+const { KonjakuNearby: N, KonjakuFindNearby: F, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A } = page;
+// 碑と境目の答えから、「近く」の知らせを作る。まとめる計算は本物
+const classify = ({ monument, border, walk = { state: "empty", value: null } } = {}) => findNearbyWith(page, { monuments: monument, border, walk });
+const nearbyState = ({ states }) => N.combineStates(states.monuments, states.border);
 
-const monument = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterName: "高潮<br>(1791年)",
-  disasterKind: "高潮", builtYear: 1794, lat: 35, lon: 139, distM });
+const monument = (distance, id = `m${distance}`) => ({ kind: "monument", id, point: { lon: 139, lat: 35 }, displacement: { distance, direction: "N" },
+  subject: { id, name: `碑${distance}`, disasterName: "高潮<br>(1791年)", disasterKind: "高潮", builtYear: 1794, point: { lon: 139, lat: 35 } } });
+const monumentsAt = (...distances) => ({ state: "ok", value: distances.map((distance) => monument(distance)) }), noMonuments = { state: "empty", value: null };
 // 境目の答え。partial は、読めない枚に、もっと近い物が在りうる
 const TO = { key: "waterBody" }, FROM = { key: "formerWater" };
 const boundary = (distance, state = "ok") => ({ state, reason: state === "partial" ? "tileUnread" : null, value: { point: { lon: 139, lat: 35 }, displacement: { distance, direction: "SE" }, from: FROM, to: TO } });
@@ -29,20 +33,20 @@ const far = noBorder("empty", "borderBeyondLimit"), outOfView = noBorder("empty"
 const farPartly = noBorder("partial", "borderBeyondLimit"), outOfViewPartly = noBorder("partial", "notFullySeen"), noMapHere = noBorder("absent", "noLandformHere");
 
 const monuments = {
-  "在る": [{ state: "ok", items: [monument(23)] }, "ok"],
-  "範囲に 1 つも無い": [{ state: "ok", items: [] }, "absent"],
-  "表に無い": [{ state: "absent", items: [] }, "absent"],
-  "読めない": [{ state: "unreachable", items: [] }, "unreachable"],
+  "在る": [monumentsAt(23), "found"],
+  "範囲に 1 つも無い": [noMonuments, "none"],
+  "表に無い": [{ state: "absent", value: null }, "none"],
+  "読めない": [{ state: "unreachable", value: null }, "unreachable"],
   "失敗": [null, "unreachable"],
   "途中": [undefined, "pending"],
   "知らない形": [{ state: "ok" }, "unreachable"],
-  "知らない状態": [{ state: "まだ無い状態", items: [] }, "unreachable"],
+  "知らない状態": [{ state: "まだ無い状態", value: null }, "unreachable"],
 };
 const borders = {
-  "在る": [boundary(50), "ok"],
-  "一部のタイルを読めずに在る": [boundary(50, "partial"), "ok"],
-  "遠い": [far, "absent"],
-  "読んだ範囲に無い": [outOfView, "absent"],
+  "在る": [boundary(50), "found"],
+  "一部のタイルを読めずに在る": [boundary(50, "partial"), "found"],
+  "遠い": [far, "none"],
+  "読んだ範囲に無い": [outOfView, "none"],
   "途中までしか見えず、見えた範囲に無い": [outOfViewPartly, "unknown"],
   "途中までしか見えず、見つけたものは遠い": [farPartly, "unknown"],
   "足元に区分が無い": [noBorder("empty", "noLandformHere"), "unknown"],
@@ -59,11 +63,11 @@ const borders = {
 };
 // まとめた答えの表。式ではなく、決めたことをそのまま並べる。
 const answer = {
-  "ok ok": "ok", "ok absent": "ok", "ok unreachable": "ok", "ok pending": "ok",
-  "absent ok": "ok", "absent absent": "absent", "absent unreachable": "unreachable", "absent pending": "pending",
-  "unreachable ok": "ok", "unreachable absent": "unreachable", "unreachable unreachable": "unreachable", "unreachable pending": "pending",
-  "ok unknown": "ok", "absent unknown": "unknown", "unreachable unknown": "unreachable", "pending unknown": "pending",
-  "pending ok": "ok", "pending absent": "pending", "pending unreachable": "pending", "pending pending": "pending",
+  "found found": "found", "found none": "found", "found unreachable": "found", "found pending": "found",
+  "none found": "found", "none none": "none", "none unreachable": "unreachable", "none pending": "pending",
+  "unreachable found": "found", "unreachable none": "unreachable", "unreachable unreachable": "unreachable", "unreachable pending": "pending",
+  "found unknown": "found", "none unknown": "unknown", "unreachable unknown": "unreachable", "pending unknown": "pending",
+  "pending found": "found", "pending none": "pending", "pending unreachable": "pending", "pending pending": "pending",
 };
 const noMonument = "500m以内に、この資料の碑はありません";
 // 一覧の前の字（碑が在る、境目が在る）。
@@ -81,17 +85,17 @@ const previousText = {
     for (const [b, [border, borderOf]] of Object.entries(borders)) {
       count++;
       const before = JSON.stringify([monument, border]);
-      const r = N.classify({ monument, border }), output = W.nearby(r), name = `碑=${a}・境目=${b}`;
+      const r = classify({ monument, border }), output = W.nearby(r), name = `碑=${a}・境目=${b}`;
       passed.add(`${monumentOf} ${borderOf}`);
-      if (r.monument.state !== monumentOf || r.border.state !== borderOf || r.state !== answer[`${monumentOf} ${borderOf}`])
-        differences.push(`${name}: ${r.monument.state}/${r.border.state} → ${r.state}`);
+      if (r.states.monuments !== monumentOf || r.states.border !== borderOf || nearbyState(r) !== answer[`${monumentOf} ${borderOf}`])
+        differences.push(`${name}: ${r.states.monuments}/${r.states.border} → ${nearbyState(r)}`);
       if (JSON.stringify([monument, border]) !== before) differences.push(`${name}: 渡した結果を書き換えている`);
       // 画面の字。何も出さないのは両方とも無いときだけ。読めなかったものは、ほかが在っても言う。
-      if ((output === null) !== (r.state === "absent")) differences.push(`${name}: 何も出さない条件が違う: ${JSON.stringify(output)}`);
+      if ((output === null) !== (nearbyState(r) === "none")) differences.push(`${name}: 何も出さない条件が違う: ${JSON.stringify(output)}`);
       const v = output ?? { note: [], items: [], remark: null, notice: [], credit: [], retry: null, shortNote: null };
       const text = v.notice.join("\n");
       // 境目が分からない所では、分かっている碑のことだけを言う。境目には触れない
-      const onlyNoMonument = monumentOf === "absent" && borderOf === "unknown";
+      const onlyNoMonument = monumentOf === "none" && borderOf === "unknown";
       // 言うのは答えの段で 1 回だけ。一覧では繰り返さない
       if ((v.shortNote === noMonument) !== onlyNoMonument || text.includes(noMonument)) differences.push(`${name}: 碑だけが無いことの言い方が違う: ${v.shortNote} ／ ${text}`);
       if (/ありません/.test(JSON.stringify(v).replaceAll(noMonument, ""))) differences.push(`${name}: 「無い」と言っている: ${JSON.stringify(v)}`);
@@ -100,15 +104,15 @@ const previousText = {
       if (text.includes("土地の境目を、うまく読み込めませんでした") !== (borderOf === "unreachable")) differences.push(`${name}: 境目を読めないことを言っていない`);
       if (text.includes("調べています") !== [monumentOf, borderOf].includes("pending")) differences.push(`${name}: 途中であることを言っていない`);
       if (!!v.retry !== [monumentOf, borderOf].includes("unreachable")) differences.push(`${name}: 調べ直す口の有無が違う`);
-      if (v.items.length !== (monumentOf === "ok") + (borderOf === "ok")) differences.push(`${name}: 項目が ${v.items.length} 件`);
-      if (v.note.join("｜") !== (previousText[`${monumentOf === "ok"} ${borderOf === "ok"}`])) differences.push(`${name}: 一覧の前の字: ${v.note.join("｜")}`);
-      if (v.remark !== (monumentOf === "ok" ? "500m以内の碑を、近い順に 3 つまで" : null)) differences.push(`${name}: 一覧の下の字: ${v.remark}`);
+      if (v.items.length !== (monumentOf === "found") + (borderOf === "found")) differences.push(`${name}: 項目が ${v.items.length} 件`);
+      if (v.note.join("｜") !== (previousText[`${monumentOf === "found"} ${borderOf === "found"}`])) differences.push(`${name}: 一覧の前の字: ${v.note.join("｜")}`);
+      if (v.remark !== (monumentOf === "found" ? "500m以内の碑を、近い順に 3 つまで" : null)) differences.push(`${name}: 一覧の下の字: ${v.remark}`);
       if (!!v.shortNote !== (!!v.items.length || onlyNoMonument)) differences.push(`${name}: ひとことの有無が違う`);
-      if (v.credit.some((t) => t.includes("自然災害伝承碑")) !== (monumentOf === "ok" || onlyNoMonument)) differences.push(`${name}: 碑の出典の有無が違う`);
-      if (borderOf === "ok" && !v.credit.includes(A.BORDER.credit)) differences.push(`${name}: 境目の出典が無い`);
+      if (v.credit.some((t) => t.includes("自然災害伝承碑")) !== (monumentOf === "found" || onlyNoMonument)) differences.push(`${name}: 碑の出典の有無が違う`);
+      if (borderOf === "found" && !v.credit.includes(A.BORDER.credit)) differences.push(`${name}: 境目の出典が無い`);
     }
   if (passed.size !== 20) differences.push(`状態の組み合わせを ${passed.size}/20 しか通していない`);
-  if (N.classify().state !== "pending") differences.push("何も渡さないのに、途中と言わない");
+  if (findNearbyWith(page, {}).summary !== "pending") differences.push("何も渡さないのに、途中と言わない");
   differences.length
     ? bad(`「近く」の見分けが違う（${differences.length} 件 / ${count} 通り）: ${differences.slice(0, 3).join(" ／ ")}`)
     : ok(`「近く」は、両方とも無いと確かめたときだけ何も出さず、読めなかったものを黙らない（${count} 通り）`);
@@ -116,12 +120,12 @@ const previousText = {
 
 {
   const failures = [];
-  const say = (monument, border) => W.nearby(N.classify({ monument, border })).shortNote ?? "";
-  const existing = (...d) => ({ state: "ok", items: d.map((x) => monument(x)) });
+  const say = (monument, border) => W.nearby(classify({ monument, border })).shortNote ?? "";
+  const existing = monumentsAt;
   for (const [name, m, b, expected] of [
     ["両方読めた", existing(23, 151), boundary(50), "いちばん近い災害の碑は、20m 先"],
     ["境目のほうが近い", existing(151), boundary(50), "いちばん近い土地の境目は、南東へ 50m 先"],
-    ["碑が無く境目だけ", { state: "ok", items: [] }, boundary(50), "いちばん近い土地の境目は、南東へ 50m 先"],
+    ["碑が無く境目だけ", noMonuments, boundary(50), "いちばん近い土地の境目は、南東へ 50m 先"],
     ["境目は遠い", existing(151), far, "いちばん近い災害の碑は、150m 先"],
     ["境目は遠く、一部が 404", existing(151), farPartly, "読めた中で近い災害の碑は、150m 先"],
     ["境目は読んだ範囲に無い", existing(151), outOfView, "読めた中で近い災害の碑は、150m 先"],
@@ -129,9 +133,9 @@ const previousText = {
     ["境目が途中", existing(151), undefined, "読めた中で近い災害の碑は、150m 先"],
     ["碑を読めない", null, boundary(50), "読めた中で近い土地の境目は、南東へ 50m 先"],
     ["境目のタイルを一部読めない", existing(23), boundary(50, "partial"), "読めた中で近い災害の碑は、20m 先"],
-    ["碑を探した範囲より遠い境目", { state: "ok", items: [] }, boundary(580), "読めた中で近い土地の境目は、南東へ 580m 先"],
+    ["碑を探した範囲より遠い境目", noMonuments, boundary(580), "読めた中で近い土地の境目は、南東へ 580m 先"],
   ]) if (say(m, b) !== expected) failures.push(`${name}: 「${say(m, b)}」`);
-  const items = N.arrange(N.classify({ monument: existing(23, 151, 426), border: boundary(50) })).map((x) => x.id).join();
+  const items = classify({ monument: existing(23, 151, 426), border: boundary(50) }).items.map((x) => x.id).join();
   if (items !== "m23,border,m151,m426") failures.push(`近い順になっていない: ${items}`);
   failures.length
     ? bad(`「近く」の並びと言い切り方: ${failures.join(" ／ ")}`)
@@ -143,28 +147,30 @@ const previousText = {
   const failures = [];
   const requested = [];
   const fetchFile = async (p) => { requested.push(p); return { state: "ok", data: JSON.parse(read(p)) }; };
-  const bundle = await M.loadBundle(fetchFile);
-  const FUKAGAWA = N.findMonuments(bundle, { lon: 139.7996, lat: 35.6719 });
-  const r = N.classify({ monument: FUKAGAWA, border: boundary(50) });
-  if (r.monument.items.length !== 3) failures.push(`深川の碑が ${r.monument.items.length} 件`);
-  if (FUKAGAWA.items.some((x) => x.distM > N.monumentRange.radiusM)) failures.push("範囲より遠い碑が混じっている");
+  const openMonuments = async (fetchFile) => { const source = F.createMonumentSource(M.createReadMonuments({ fetchFile })); await source.find({ lon: 0, lat: 0 }, {}); return source; };
+  const bundle = await openMonuments(fetchFile);
+  const FUKAGAWA = bundle.peek({ lon: 139.7996, lat: 35.6719 });
+  const r = classify({ monument: FUKAGAWA, border: boundary(50) });
+  if (r.answers.monuments.value.length !== 3) failures.push(`深川の碑が ${r.answers.monuments.value.length} 件`);
+  if (FUKAGAWA.value.some((x) => x.displacement.distance > N.MONUMENT_RANGES.nearby.radius)) failures.push("範囲より遠い碑が混じっている");
   const v = W.nearby(r), text = JSON.stringify(v);
   if (text.includes("<br>")) failures.push("災害名の <br> がそのまま出ている");
   if (!text.includes("関東大震災 (1923年9月1日)")) failures.push("災害名が出典の字のままでない");
   // 近くに碑が無い豊洲。
-  const TOYOSU = N.findMonuments(bundle, { lon: 139.7967, lat: 35.6553 });
-  if (TOYOSU.state !== "ok" || TOYOSU.items.length) failures.push("豊洲の前提が変わった（この検査が何も見ていない）");
-  if (N.classify({ monument: TOYOSU, border: outOfView }).state !== "absent") failures.push("0 件を「無い」にしていない");
+  const TOYOSU = bundle.peek({ lon: 139.7967, lat: 35.6553 });
+  if (TOYOSU.state !== "empty") failures.push("豊洲の前提が変わった（この検査が何も見ていない）");
+  if (classify({ monument: TOYOSU, border: outOfView }).summary !== "none") failures.push("0 件を「無い」にしていない");
   const corrupt = (f) => async () => { const d = JSON.parse(read("data/monument/all.json")); f(d); return { state: "ok", data: d }; };
   for (const [name, loader] of [["取れない", async () => ({ state: "unreachable" })], ["投げた", async () => { throw new Error("x"); }],
     ["名前が 1 つ足りない", corrupt((d) => d.name.pop())], ["位置が数でない", corrupt((d) => { d.lat[9] = "x"; })], ["空", corrupt((d) => { d.count = 0; })]])
-    if (N.classify({ monument: N.findMonuments(await M.loadBundle(loader), { lon: 139.7996, lat: 35.6719 }), border: outOfView }).state !== "unreachable") failures.push(`束が「${name}」のとき、「読めない」にならない`);
-  if (N.classify({ monument: N.findMonuments(undefined, { lon: 139.7996, lat: 35.6719 }), border: outOfView }).state !== "pending") failures.push("束を読んでいるあいだが、途中にならない");
+    if (classify({ monument: (await openMonuments(loader)).peek({ lon: 139.7996, lat: 35.6719 }), border: outOfView }).summary !== "unreachable") failures.push(`束が「${name}」のとき、「読めない」にならない`);
+  if (F.createMonumentSource(null).peek({ lon: 139.7996, lat: 35.6719 }) !== null || classify({ monument: undefined, border: outOfView }).summary !== "pending") failures.push("束を読んでいるあいだが、途中にならない");
   if (requested.join() !== "./data/monument/all.json") failures.push(`束を 1 回だけ読んでいない: ${requested}`);
   if (/被災(した|しています|地)/.test(text.replace(/被災したとは限りません/g, ""))) failures.push("碑を被災の証拠として扱っている");
-  // 状態の字は、verify.js と同じもの。
-  const V = read("source/verify.js");
-  if (!V.includes(`const OK = "${N.OK}", ABSENT = "${N.ABSENT}", UNREACHABLE = "${N.UNREACHABLE}";`)) failures.push("状態の字が verify.js と違う");
+  // まとめた 5 つを、下の帯の字に直す。知らない字だと、帯が席を外したり、選べなくなったりする
+  const source = read("map/near-mode.js");
+  if (!source.includes('{ found: "ok", none: "absent" }')) failures.push("下の帯へ渡す字の直し方が違う");
+  if (!read("map/mode-bar.js").includes('const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";')) failures.push("下の帯の状態の字が違う");
   failures.length
     ? bad(`「近く」と、配っているデータ: ${failures.join(" ／ ")}`)
     : ok("「近く」は、配っている碑をいまの計算で引き、出典の字のまま、被災と結びつけずに出す");
@@ -173,24 +179,24 @@ const previousText = {
 {
   // 散歩道を足した、画面に出す 1 つ。「ほかは無い」と読める字は、碑も境目も無いと確かめたときだけ。
   const failures = [], landmarksOnly = W.walkText.landmarksOnly, absent = A.MAP.nothingNearby;
-  const path = { ok: { state: "ok", note: "出典" }, absent: { state: "absent" }, unreachable: { state: "unreachable" }, pending: { state: "pending" } };
+  const path = { found: { state: "ok", value: { walk: { landmarks: [] }, currentNumber: null, note: "出典" } }, none: { state: "empty", value: null }, unreachable: { state: "unreachable", value: null }, pending: undefined };
   let actual = 0;
-  for (const [monumentName, [m, monumentOf]] of Object.entries(monuments)) for (const [borderName, b, borderOf] of [["遠い", far, "absent"], ["分からない", noMapHere, "unknown"], ["在る", boundary(50), "ok"], ["読めない", null, "unreachable"], ["途中", undefined, "pending"]])
+  for (const [monumentName, [m, monumentOf]] of Object.entries(monuments)) for (const [borderName, b, borderOf] of [["遠い", far, "none"], ["分からない", noMapHere, "unknown"], ["在る", boundary(50), "found"], ["読めない", null, "unreachable"], ["途中", undefined, "pending"]])
     for (const [ofPath, d] of Object.entries(path)) {
-      const r = N.classify({ monument: m, border: b }), v = W.fit(r, d), name = `碑 ${monumentName}・境目 ${borderName}・散歩道 ${ofPath}`;
-      const bothAbsent = monumentOf === "absent" && borderOf === "absent";
+      const r = findNearbyWith(page, { monuments: m, border: b, walk: d }), v = W.fit(r), name = `碑 ${monumentName}・境目 ${borderName}・散歩道 ${ofPath}`;
+      const bothAbsent = monumentOf === "none" && borderOf === "none";
       // 境目が分からなくても、散歩道の目印が在れば、在るもののほうを言う
-      if ((v?.lead === landmarksOnly) !== (monumentOf === "absent" && ["absent", "unknown"].includes(borderOf) && ofPath === "ok")) failures.push(`${name}: 頭が「${v?.lead}」`);
+      if ((v?.lead === landmarksOnly) !== (monumentOf === "none" && ["none", "unknown"].includes(borderOf) && ofPath === "found")) failures.push(`${name}: 頭が「${v?.lead}」`);
       if (v?.lead === landmarksOnly) actual++;
       // 帯が「無い」と言うのは、3 つとも無いと確かめたとき（mode-bar.js は absent のときだけ言う）
-      if ((N.combine(r.monument.state, r.border.state, ofPath) === "absent") !== (bothAbsent && ofPath === "absent")) failures.push(`${name}: 「${absent}」の条件が違う`);
+      if ((r.summary === "none") !== (bothAbsent && ofPath === "none")) failures.push(`${name}: 「${absent}」の条件が違う`);
       if (JSON.stringify(v ?? "").includes(absent)) failures.push(`${name}: 一覧に「${absent}」が出ている`);
       if ([monumentOf, borderOf, ofPath].includes("unreachable") && !(v?.notice.length && v.retry)) failures.push(`${name}: 読めなかったのに、黙っているか、調べ直せない`);
     }
   if (landmarksOnly !== "この近くに、散歩道の目印があります" || absent !== "この近くに、災害の碑も土地の境目もありません" || !actual) failures.push(`決めた字と違うか、1 度も出ていない: ${landmarksOnly} ／ ${absent}`);
   // 0m 先と言わない。4.9m までは「すぐそば」、5m からは数
   for (const [m, expected] of [[0, "いちばん近い災害の碑は、すぐそば"], [4.9, "いちばん近い災害の碑は、すぐそば"], [5, "いちばん近い災害の碑は、10m 先"]]) {
-    const text = W.nearby(N.classify({ monument: { state: "ok", items: [monument(m)] }, border: far })).shortNote;
+    const text = W.nearby(classify({ monument: monumentsAt(m), border: far })).shortNote;
     if (text !== expected) failures.push(`${m}m: ${text}`);
   }
   const farItem = [430, 0].map((m) => W.walkText.farLandmark({ name: "木場公園", bearing: "W", m })).join();
@@ -215,11 +221,11 @@ const previousText = {
       return { ok: status === 200, status, json: async () => fullArea };
     } });
     const answerBorder = KonjakuAnswerPoint.createAnswerBorder(Konjaku.landforms);
-    return async () => N.classify({ monument: { state: "ok", items: [] }, border: await answerBorder({ lon: 139.7967, lat: 35.6553 }) });
+    return async () => classify({ monument: noMonuments, border: await answerBorder({ lon: 139.7967, lat: 35.6553 }) });
   };
   const actual = [];
-  for (const end of [200, 404, 500]) actual.push((await openBorder((n) => (n === 1 ? end : 200))()).state);
-  actual.join() === "absent,unknown,unreachable"
+  for (const end of [200, 404, 500]) actual.push(nearbyState(await openBorder((n) => (n === 1 ? end : 200))()));
+  actual.join() === "none,unknown,unreachable"
     ? ok("「近く」は、境目のタイルが全部在って読めたときだけ「無い」とし、1 枚でも 404 なら「分からない」、読めなければ「読めない」にする")
     : bad(`本物の境目の答えを通した「近く」（全部読めた・1 枚 404・1 枚 500）: ${actual.join("・")}`);
 
@@ -227,14 +233,14 @@ const previousText = {
   const { findBorder } = loadScript("domain/land/find-border.js").KonjakuFindBorder, degrees = (m) => m / (6378137 * Math.PI / 180);
   const mapOf = (...faces) => ({ state: "ok", value: { faces: faces.map(([landform, west, east]) => ({ landform, unknownCode: landform ? null : "99",
     shape: { type: "Polygon", coordinates: [[[west, -1], [east, -1], [east, 1], [west, 1], [west, -1]]] } })) } });
-  const stateWith = (visible, ...maps) => N.classify({ monument: { state: "ok", items: [] }, border: findBorder({ here: maps[0], maps,
-    bounds: { northWest: { lon: -0.05, lat: 0.05 }, southEast: { lon: degrees(visible), lat: -0.05 } } }, { lon: 0, lat: 0 }) }).state;
+  const stateWith = (visible, ...maps) => nearbyState(classify({ monument: noMonuments, border: findBorder({ here: maps[0], maps,
+    bounds: { northWest: { lon: -0.05, lat: 0.05 }, southEast: { lon: degrees(visible), lat: -0.05 } } }, { lon: 0, lat: 0 }) }));
   const same = mapOf([FROM, -1, 1]), farAway = mapOf([FROM, -1, degrees(700)], [TO, degrees(700), 1]), unnamed = mapOf([FROM, -1, degrees(50)], [null, degrees(50), 1]), beside = mapOf([FROM, -1, degrees(50)], [TO, degrees(50), 1]);
   const noMap = { state: "absent", value: null }, unread = { state: "unreachable", value: null }, failures = [];
   for (const [name, state, expected] of [
-    ["ちょうど 500m 先まで読めて、無い", stateWith(500.001, same), "absent"], ["499m 先までしか読めない", stateWith(499.9, same), "unknown"],
-    ["ちょうど 500m 先まで読めて、見つけたものは遠い", stateWith(500.001, farAway), "absent"], ["499m 先までしか読めず、見つけたものは遠い", stateWith(499.9, farAway), "unknown"],
-    ["地図の無い枚が在る", stateWith(800, same, noMap), "unknown"], ["地図の無い枚が在って、境目は在る", stateWith(800, beside, noMap), "ok"],
+    ["ちょうど 500m 先まで読めて、無い", stateWith(500.001, same), "none"], ["499m 先までしか読めない", stateWith(499.9, same), "unknown"],
+    ["ちょうど 500m 先まで読めて、見つけたものは遠い", stateWith(500.001, farAway), "none"], ["499m 先までしか読めず、見つけたものは遠い", stateWith(499.9, farAway), "unknown"],
+    ["地図の無い枚が在る", stateWith(800, same, noMap), "unknown"], ["地図の無い枚が在って、境目は在る", stateWith(800, beside, noMap), "found"],
     ["読めない枚が在る", stateWith(800, same, unread), "unreachable"], ["向こうの区分の名が無い", stateWith(800, unnamed), "unreachable"],
   ]) if (state !== expected) failures.push(`${name}: ${state}（${expected} のはず）`);
   failures.length
@@ -244,7 +250,7 @@ const previousText = {
   // 軽井沢のように 9 枚とも配られていない所。読めない 1 枚が混ざれば「読めない」。もう一度調べて読めたら、その答えに替わる
   const none = await openBorder(() => 404)();
   const ask = openBorder((n) => (n === 9 ? 500 : n < 9 ? 404 : 200)), mixed = await ask(), again = await ask();
-  const words = [none, mixed, again].map((r) => W.fit(r, { state: "absent" })).map((v) => `${v?.lead}${v?.retry ? "［調べ直す］" : ""}`);
+  const words = [none, mixed, again].map((r) => W.fit(r)).map((v) => `${v?.lead}${v?.retry ? "［調べ直す］" : ""}`);
   words.join("｜") === [noMonument, "土地の境目を、うまく読み込めませんでした［調べ直す］", noMonument].join("｜")
     ? ok("詳しい地形の地図が配られていない土地では碑のことだけを言い、1 枚でも読めなければ「読めない」と言って調べ直せる")
     : bad(`地図が無い・混ざる・調べ直した の字: ${words.join("｜")}`);
@@ -253,7 +259,7 @@ const previousText = {
 {
   const failures = [];
   const stripComments = (f) => read(f).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  for (const f of ["domain/nearby/list.js", "source/nearby/walks.js", "text/nearby-words.js"])
+  for (const f of ["domain/nearby/nearby.js", "application/nearby/find-nearby.js", "source/nearby/monuments.js", "source/nearby/walks.js", "text/nearby-words.js"])
     for (const forbidden of ["document", "fetch(", "setTimeout", "new Date", "Storage", "innerWidth"])
       if (stripComments(f).includes(forbidden)) failures.push(`${f} が ${forbidden} を触っている`);
   for (const n of ["near-list", "near-marks", "near-height"]) {
@@ -272,9 +278,12 @@ const previousText = {
   }
   // 部品は、最初の答えのあとに near-late.js が読む。画面に書くと、「近く」を使わない人の答えまで遅くなる。
   const components = loadScript("map/near-late.js").KonjakuNearLate.components, screen = read("index.html");
-  for (const f of ["source/nearby/monuments.js", "domain/nearby/list.js", "source/nearby/walks.js", "text/nearby-words.js", "map/near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
-    if (components.filter((x) => x.endsWith(`/${f}`)).length !== 1) failures.push(`near-late.js が ${f} を 1 回だけ読む形でない`);
-  for (const x of components) {
+  // 碑と散歩道を読む 2 本は、住所を入口に書いて渡す。同じ時に読む
+  const readers = [...read("pages/index-entry.js").matchAll(/createLateSource\("(\.\/[^"]+)"/g)].map((m) => m[1]), lateFiles = [...components, ...readers];
+  if (readers.join() !== "./source/nearby/monuments.js,./source/nearby/walks.js") failures.push(`入口に書いた、あとから読む部品が違う: ${readers}`);
+  for (const f of ["source/nearby/monuments.js", "domain/nearby/nearby.js", "application/nearby/find-nearby.js", "source/nearby/walks.js", "text/nearby-words.js", "map/near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
+    if (lateFiles.filter((x) => x.endsWith(`/${f}`)).length !== 1) failures.push(`near-late.js と入口が、${f} を 1 回だけ読む形でない`);
+  for (const x of lateFiles) {
     if (!existsSync(join(ROOT, "public", x))) failures.push(`near-late.js の ${x} が無い`);
     if (screen.includes(`"${x}"`)) failures.push(`index.html が ${x} を先に読んでいる`);
   }

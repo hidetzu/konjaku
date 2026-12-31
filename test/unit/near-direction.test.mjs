@@ -2,12 +2,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import { findNearbyWith, loadScript } from "./lib.mjs";
 import { METERS_PER_DEGREE as degreesToM } from "../map-math.mjs";
 
 const { KonjakuDisplacement } = loadScript("domain/displacement.js");
 const { directionBetween } = KonjakuDisplacement, { findBorder } = loadScript("domain/land/find-border.js").KonjakuFindBorder;
-const { classify, arrange } = loadScript("domain/nearby/list.js").KonjakuNear;
+const page = loadScript("application/nearby/find-nearby.js");
 const { BORDER, bearingNames } = loadScript("text/answer.js").KonjakuAnswer;
 
 const nameEntries = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
@@ -28,7 +28,7 @@ test("境目の 8 方角の字と、地図に置く印の場所が、同じ方�
     const border = findBorder(surroundingsOf(i * 45), { lon: longitude, lat: latitude });
     assert.equal(border.state, "ok");
     assert.equal(BORDER.directionText({ bearing: border.value.displacement.direction, m: 10 }), `${text}へ 10m`);
-    const [mark] = arrange(classify({ monument: { state: "ok", items: [] }, border }));
+    const [mark] = findNearbyWith(page, { monuments: { state: "empty", value: null }, border }).items;
     const markDirectionOf = Math.atan2((mark.point.lon - longitude) * shrink, mark.point.lat - latitude) * 180 / Math.PI;
     assert.ok(spread(markDirectionOf, i * 45) < 1, `字は「${text}へ」なのに、印は ${markDirectionOf.toFixed()} 度に在る`);
   });

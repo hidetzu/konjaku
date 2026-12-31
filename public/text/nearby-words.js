@@ -5,11 +5,12 @@
 //
 // DOM は持たない。
 
-import * as KonjakuNear from "../domain/nearby/list.js";
+import * as KonjakuNearby from "../domain/nearby/nearby.js";
 import * as KonjakuAnswer from "./answer.js";
 import * as KonjakuLandNames from "./land-names.js";
 
 const readingText = "この場所を調べています";
+const { MONUMENT_RANGES: { nearby: monumentRange }, combineStates } = KonjakuNearby;
 const { retry, monumentsUnreadable } = KonjakuAnswer.MAP;   // 部品を読めなかったとき（near-late.js）と同じ字
 
 const { findLandformName } = KonjakuLandNames;
@@ -17,7 +18,7 @@ const { isTooClose, roundDistance, roundRange, toward } = KonjakuAnswer;
 
 const nearbyText = {
   heading: "近くにあるもの",
-  // 何が近いのかまで言う。鍵は domain/nearby/list.js の kind。渡すのは、方角（キー）と距離（m）
+  // 何が近いのかまで言う。鍵は、並べる物の kind。渡すのは、方角（キー）と距離（m）
   closest: {
     border: ({ bearing, m }) => isTooClose(m)
       ? "いちばん近い土地の境目は、すぐそば"
@@ -39,36 +40,34 @@ const nearbyText = {
   howToShow: ({ rangeM, count }) => `${roundRange(rangeM)}以内の碑を、近い順に ${count} つまで`,
 };
 
-// r は domain/nearby/list.js の 見分ける。両方とも無いときは null（帯から「近く」を外すので、無いとも言わない）。
-const nearby = (r) => {
-  const N = KonjakuNear, A = KonjakuAnswer, W = nearbyText;
-  if (r.state === N.ABSENT) return null;
-  const monument = r.monument.state, boundary = r.border.state;
-  const listItems = N.arrange(r);
-  const items = listItems.map(({ id, kind, m, original }) => kind === "border"
-    ? { id, mark: kind, kind: W.border, name: A.BORDER.sentence(findLandformName(original.from.key), findLandformName(original.to.key)),
-        distanceText: A.BORDER.directionText({ bearing: original.displacement.direction, m }), explanation: [A.BORDER.note] }
-    : { id, mark: kind, kind: `${W.monument} ［${original.disasterKind}］`, name: original.name, distanceText: A.formatDistance(m),
-        explanation: A.MONUMENT.description(original) });
+// found は「近く」の知らせ（NearbyFound）。碑も境目も無いときは null（帯から「近く」を外すので、無いとも言わない）。
+const nearby = ({ states: { monuments, border }, items: found, isNearestCertain }) => {
+  const A = KonjakuAnswer, W = nearbyText, state = combineStates(monuments, border);
+  if (state === "none") return null;
+  const items = found.map(({ id, kind, displacement: { distance: m, direction: bearing }, subject }) => kind === "border"
+    ? { id, mark: kind, kind: W.border, name: A.BORDER.sentence(findLandformName(subject.from.key), findLandformName(subject.to.key)),
+        distanceText: A.BORDER.directionText({ bearing, m }), explanation: [A.BORDER.note] }
+    : { id, mark: kind, kind: `${W.monument} ［${subject.disasterKind}］`, name: subject.name, distanceText: A.formatDistance(m),
+        explanation: A.MONUMENT.description(subject) });
 
   // 読めなかったものは、ほかが在っても黙らない。
   const notice = [];
-  if (monument === N.PENDING || boundary === N.PENDING) notice.push(readingText);
-  if (monument === N.UNREACHABLE) notice.push(monumentsUnreadable);
+  if (monuments === "pending" || border === "pending") notice.push(readingText);
+  if (monuments === "unreachable") notice.push(monumentsUnreadable);
   // 境目が分からない土地では、分かっている碑のことだけを、答えの段で言う。境目には触れない
-  const saysNoMonument = r.state === N.UNKNOWN;
-  if (boundary === N.UNREACHABLE) notice.push(A.BORDER.failed);
+  const saysNoMonument = state === "unknown", [nearest] = found;
+  if (border === "unreachable") notice.push(A.BORDER.failed);
   return {
     heading: W.heading,
-    shortNote: listItems.length ? (N.isConclusive(r) ? W.closest : W.closestLoaded)[listItems[0].kind]({ bearing: listItems[0].original.displacement?.direction, m: listItems[0].m })
-      : saysNoMonument ? A.MONUMENT.absent(N.monumentRange.radiusM) : null,
-    note: monument === N.OK ? [A.MONUMENT_NOTE] : [],
+    shortNote: nearest ? (isNearestCertain ? W.closest : W.closestLoaded)[nearest.kind]({ bearing: nearest.displacement.direction, m: nearest.displacement.distance })
+      : saysNoMonument ? A.MONUMENT.absent(monumentRange.radius) : null,
+    note: monuments === "found" ? [A.MONUMENT_NOTE] : [],
     items,
-    remark: monument === N.OK ? W.howToShow({ rangeM: N.monumentRange.radiusM, count: N.monumentRange.limit }) : null,
+    remark: monuments === "found" ? W.howToShow({ rangeM: monumentRange.radius, count: monumentRange.limit }) : null,
     notice,
-    retry: monument === N.UNREACHABLE || boundary === N.UNREACHABLE ? retry : null,
-    credit: [...(monument === N.OK || saysNoMonument ? [A.MONUMENT.credit] : []),
-      ...(boundary === N.OK ? [A.BORDER.credit] : [])],
+    retry: monuments === "unreachable" || border === "unreachable" ? retry : null,
+    credit: [...(monuments === "found" || saysNoMonument ? [A.MONUMENT.credit] : []),
+      ...(border === "found" ? [A.BORDER.credit] : [])],
   };
 };
 
@@ -85,27 +84,27 @@ const walkText = {
   landmarksOnly: "この近くに、散歩道の目印があります",
 };
 
-// r は source/nearby/walks.js の 見分ける。近くに無いときと、まだ返っていないときは null。
+// 散歩道の分。近くに無いときと、まだ返っていないときは null。
 //   返す形は 近く と同じ。描くのも同じ components/near-list。
-const walk = (r) => {
-  const { OK, UNREACHABLE } = KonjakuNear, W = walkText;
-  if (r.state !== OK && r.state !== UNREACHABLE) return null;
-  const isAvailable = r.state === OK;
+const walk = ({ states, answers }) => {
+  const W = walkText, isAvailable = states.walk === "found";
+  if (!isAvailable && states.walk !== "unreachable") return null;
   return {
     heading: W.landmarks, shortNote: null, items: [], remark: null,
     note: isAvailable ? [W.notWalkable] : [],
     notice: isAvailable ? [] : [W.failed],
     retry: isAvailable ? null : retry,
-    credit: isAvailable ? [r.note] : [],
+    credit: isAvailable ? [answers.walk.value.note] : [],
   };
 };
 
 // 「近く」の画面に出す 1 つ。碑と境目に、散歩道を足す。何も無ければ null。
 //   頭 は答えの段の字。「点線は、散歩道の順番です」は、点線と同じ時に出し消しするので、ここには入れない（near-mode.js）。
 //   調べ直す口は 1 つにまとめる。目印の出典は、いちばん最後。
-const fit = (r, walkPath) => {
+const fit = (found) => {
+  const { monuments, border, walk: walkState } = found.states;
   // 目印が在れば、「碑は無い」より、在るもののほうを言う
-  const a = r.state === KonjakuNear.UNKNOWN && walkPath.state === KonjakuNear.OK ? null : nearby(r), b = walk(walkPath);
+  const a = combineStates(monuments, border) === "unknown" && walkState === "found" ? null : nearby(found), b = walk(found);
   if (!a && !b) return null;
   const notice = [...(a?.notice ?? []), ...(b?.notice ?? [])];
   return {

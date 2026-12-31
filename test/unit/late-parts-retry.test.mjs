@@ -1,6 +1,6 @@
 // 「近く」の部品が 1 つだけ、1 回だけ届かなくても、「調べ直す」を 1 回押せば直ること。
 //   あとから読む側は、届かなかった物だけを頼み直す。import は、届かなかったことを覚えて頼み直さないので、全部届いたのを確かめてから読む（loadModule）。
-//   見る部品は、あとから読む物の一覧から取る。足した部品も、ここで見る。
+//   見る部品は、あとから読む一覧と、入口に書いた読む部品の住所から取る。足した部品も、ここで見る。
 // 部品はどれも本物。偽物は、画面の器と、届けるところだけ。
 
 import { test } from "node:test";
@@ -14,7 +14,10 @@ const HOST = "http://localhost/";
 const TOMIOKA = { lon: 139.7996, lat: 35.6719 };   // 碑と散歩道が、どちらも近くに在る
 // 近くの部品より先に、地図画面の HTML が読む計算の部品
 const BEFORE = scriptsOf(readPublic("index.html"))
-  .filter((file) => /^(domain\/(point|displacement|land\/landform)|text\/words|text\/answer|source\/static-json|map\/near-late)\.js$/.test(file));
+  .filter((file) => /^(domain\/(point|displacement|answer|bounds|land\/landform)|text\/words|text\/answer|text\/land-names|source\/static-json|application\/position|map\/near-late)\.js$/.test(file));
+
+// 碑と散歩道を読む部品。入口に書いた住所と名で、本物を作る
+const READERS = [...readPublic("pages/index-entry.js").matchAll(/^const (loadRead\w+) = createLateSource\("(\.\/[^"]+)", "(\w+)", \{ fetchFile \}\);$/gm)].map(([, name, file, create]) => ({ name, file, create }));
 
 // どう触っても落ちない物。入れた値は覚える
 const createStub = (kept = {}) => new Proxy(function () {}, {
@@ -36,13 +39,14 @@ const openNearby = async (missing) => {
   };
   const createButton = () => { const button = { addEventListener: (type, press) => { if (type === "click") buttons.push({ button, press }); } }; return button; };
   // import でたどる物を、まだの分だけ、先に走らせる。届いたのを確かめる前に読めば、ブラウザは届かなかったことを覚える
-  const ran = new Set(BEFORE);
+  const ran = new Set(BEFORE), modules = new Map();
   const importModule = async (url) => {
     for (const file of scriptsOf(`<script src="./${url.slice(HOST.length)}"></script>`)) if (!ran.has(file)) {
       if (whole && whole.parts.includes(file) && !arrived.has(file)) stopped.push(`${file}: 届いたのを確かめずに読んだ`);
       ran.add(file);
-      runInContext(asScript(readPublic(file), file), page, { filename: file });
+      modules.set(file, runInContext(asScript(readPublic(file), file), page, { filename: file }));
     }
+    return modules.get(url.slice(HOST.length));   // export した物
   };
   const page = loadScript(BEFORE, {
     document: createStub({
@@ -58,19 +62,23 @@ const openNearby = async (missing) => {
     },
     URL, importModule, AbortSignal, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => createStub(), MutationObserver: class { observe() {} }, getComputedStyle: () => createStub(),
   });
-  const nearby = page.KonjakuNearLate.create(createStub({ border: async () => null, copyTo: () => [0, 0], viewportEl: () => ({ point: TOMIOKA, range: 300 }), changed: () => nearby.redraw(), onNamesShown() {}, onHeightChange() {} }));
-  nearby.show(true); nearby.place(TOMIOKA); nearby.load();
+  const { createLateSource, fetchFile } = page.KonjakuStatic;
+  const nearby = page.KonjakuNearLate.create({ ...Object.fromEntries(READERS.map(({ name, file, create }) => [name, createLateSource(file, create, { fetchFile })])),
+    ...Object.fromEntries(["map", "listView", "markLegend", "label", "heightLayer", "heightDescription"].map((name) => [name, createStub()])),
+    isVisible: () => ({ top: 0, bottom: 0 }), avoid: () => [], copyTo: () => [0, 0], viewportEl: () => ({ point: TOMIOKA, range: 300 }), changed: () => nearby.redraw(), onNamesShown() {}, onHeightChange() {} });
+  nearby.show(true); nearby.moveTo(TOMIOKA, async () => null); nearby.load();
   await settle();
   const before = nearby.state().state, saidBefore = nearby.answer(), first = asked.length;
   if (before === "unreachable" || missing?.endsWith(".json")) { buttons.findLast(({ button }) => button.textContent === "もう一度調べる").press(); await settle(); }
-  return { nearby, page, before, saidBefore, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first).filter((file) => file.endsWith(".json") === !!missing?.endsWith(".json")), stopped, caches, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
+  return { nearby, page, before, saidBefore, after: nearby.state().state, isOnWalk: page.KonjakuNearby?.isNearAnyWalk(TOMIOKA), again: asked.slice(first).filter((file) => file.endsWith(".json") === !!missing?.endsWith(".json")), stopped, caches, parts: [...page.KonjakuNearLate.components, ...READERS.map(({ file }) => file)].map((x) => x.slice(2)) };
 };
 
 let whole = null;
 whole = await openNearby(null);
 
 test("全部届けば、押さなくても出る", () => {
-  assert.ok(whole.parts.length >= 10, `一覧を読めていない: ${whole.parts}`);
+  assert.equal(READERS.length, 2, "入口に書いた、読む部品の行を読めていない");
+  assert.ok(whole.parts.length >= 12, `一覧を読めていない: ${whole.parts}`);
   assert.deepEqual([whole.before, whole.isOnWalk, whole.stopped], ["ok", true, []]);
 });
 
@@ -88,7 +96,7 @@ for (const data of ["data/monument/all.json", "data/walk.json"]) test(`${data} �
 });
 
 test("散歩道の番号に重ねると、目印の名とひとことを返す", () => {
-  const { nearby, page } = whole, stop = { n: 6, name: "深川不動尊", ...TOMIOKA };
-  const { landmark: [landmark] } = page.KonjakuWalk.mark({ walk: { stops: [stop] } }, [], () => [0, 0]);
+  const { nearby, page } = whole, fudo = { number: 6, name: "深川不動尊", point: TOMIOKA };
+  const { landmark: [landmark] } = page.KonjakuNearbyView.placeMarks({ walk: { landmarks: [fudo] }, currentNumber: null }, [], () => [0, 0]);
   assert.deepEqual({ ...nearby.describeMark({ kind: "stop", landmark }) }, { name: "深川不動尊", detail: "散歩道の目印" });
 });

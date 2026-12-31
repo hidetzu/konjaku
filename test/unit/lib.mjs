@@ -92,3 +92,15 @@ export const damage = (whole) => {
     return { path: path.join("."), copy };
   }));
 };
+
+// 資料ごとの答えを直に渡して、「近く」の知らせを受け取る。まとめる計算は本物。
+//   answers は { monuments, walk, border }。渡さない物は「まだ」、null は「失敗した」。
+export const findNearbyWith = ({ KonjakuFindNearby: F }, answers, point = { lon: 139.7996, lat: 35.6719 }) => {
+  const nearby = F.createNearby();
+  for (const source of [F.createMonumentSource(null), F.createWalkSource(null), F.createBorderSource(null)])
+    nearby.register({ kind: source.kind, toItems: source.toItems, find: () => (answers[source.kind] === undefined ? new Promise(() => {}) : answers[source.kind]) });
+  let found;
+  nearby.subscribe((latest) => { found = latest; });
+  nearby.moveTo(point);
+  return found;
+};

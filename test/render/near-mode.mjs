@@ -940,7 +940,7 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
 
 // ---- 部品は、最初の答えのあとに読む（near-late.js） ----
 {
-  const components = (u) => /\/(monuments|list|walks|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
+  const components = (u) => /\/(monuments|nearby|find-nearby|walks|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
   const stop = async (page) => { page.stop = true; page.pending = [];
     await page.route(components, (r) => (page.stop ? void page.pending.push(r) : r.fallback())); };
   const letGo = async (page, perform = (r) => r.fallback()) => { page.stop = false; for (const r of page.pending.splice(0)) await perform(r); };
@@ -952,7 +952,7 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
     const answer = await inspect(page);
     await toNearby(page);
     const r = await inspect(page);
-    must(page.pending.length === 11, `部品を止められていない（この検査が何も見ていない）: ${page.pending.length}`);
+    must(page.pending.length === 12, `部品を止められていない（この検査が何も見ていない）: ${page.pending.length}`);
     must(r.shownMarks === "near" && r.lead === "この場所を調べています" && !/ありません/.test(r.oneLine), `押したことが消えたか、待つあいだの字が違う: ${JSON.stringify(r)}`);
     await passTime(page, 2600, (url) => components(new URL(url)));   // 席を外すかを決めるのは 2 秒後
     must((await slot(page)).includes("near"), "部品を待つあいだに、「近く」の席を外した");
@@ -976,14 +976,14 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
     const all = () => reqs.filter((u) => components(new URL(u))), requested = () => [...new Set(all())];
     must(!requested().length, `答えが出る前に、部品を頼んでいる: ${requested()}`);
     page.stop = false; for (const r of page.pending.splice(0)) await r.abort().catch(() => {});
-    for (let i = 0; i < 100 && requested().length < 11; i++) await page.waitForTimeout(100);
-    must(requested().length === 11, `答えを読めなかった場所で、部品を頼んでいない: ${requested().length}`);
+    for (let i = 0; i < 100 && requested().length < 12; i++) await page.waitForTimeout(100);
+    must(requested().length === 12, `答えを読めなかった場所で、部品を頼んでいない: ${requested().length}`);
     // JS は、届いたのを確かめてから読むので 2 回。CSS は 1 回。それより多くは頼まない
     const counts = () => requested().map((u) => [new URL(u).pathname, all().filter((x) => x === u).length]), isOnce = ([file, n]) => n === (file.endsWith(".js") ? 2 : 1);
     for (let i = 0; i < 50 && !counts().every(isOnce); i++) await page.waitForTimeout(100);
     await page.waitForTimeout(500);
     must(counts().every(isOnce), `同じ部品を頼む回数が違う: ${JSON.stringify(counts().filter((c) => !isOnce(c)))}`);
-    return "答えのあとに 11";
+    return "答えのあとに 12";
   }, { setup: async (page) => { page.stop = true; page.pending = [];
     await page.route("**/*.geojson", (r) => (page.stop ? void page.pending.push(r) : r.abort())); } });
 
@@ -1005,9 +1005,9 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
   addCase("「近く」で終わったタブを開き直すと、部品が遅れても「近く」のまま始まる", "富岡", async (page) => {
     await waitAnswerShown(page); await toNearby(page); await numbersShown(page);
     await stop(page); await page.reload({ waitUntil: "domcontentloaded" }); await waitFor(page, () => document.getElementById("app").dataset.mode === "near", "「近く」で始まる");
-    for (let i = 0; i < 100 && page.pending.length < 11; i++) await page.waitForTimeout(100);
+    for (let i = 0; i < 100 && page.pending.length < 12; i++) await page.waitForTimeout(100);
     const r = await inspect(page);
-    must(page.pending.length === 11 && r.shownMarks === "near" && r.lead === "この場所を調べています", `待つあいだの形が違う: ${page.pending.length} ${JSON.stringify(r)}`);
+    must(page.pending.length === 12 && r.shownMarks === "near" && r.lead === "この場所を調べています", `待つあいだの形が違う: ${page.pending.length} ${JSON.stringify(r)}`);
     await letGo(page); await numbersShown(page);
     return (await inspect(page)).lead;
   });

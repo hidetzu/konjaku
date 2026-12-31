@@ -1,16 +1,17 @@
 // 選んだ点の、資料ごとの答えを取る順と、土地の境目。届くたびに、その時点の答えを全部渡す。
 //   地形と明治期を同時に → 写真。順に頼むと往復が 2 回になり、全部を同時に頼むと、見出しが遅れる。
 //   地形は、詳しい地図 → 無ければ広い地図 → 区分が在れば、盛土や埋立の地図。
-//   境目と近くの物は、使う所を移すときに、見出しのあとへ足す。
+//   画面の部品は「答えが出た」の知らせを聞いて描く。境目と近くの物も、それを聞いて頼む。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuAnswerPoint
 
+import * as KonjakuPosition from "../position.js";
 import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuFindBorder from "../../domain/land/find-border.js";
 import * as KonjakuSelectHeadline from "../../domain/land/select-headline.js";
 import * as KonjakuPhotoHistory from "../../domain/past/photo-history.js";
 
-const { createAnswer } = KonjakuAnswerType, { selectHeadline } = KonjakuSelectHeadline, { ERA_KEYS, remainingEras, unreadEras } = KonjakuPhotoHistory, { findBorder } = KonjakuFindBorder;
+const { createAnswer } = KonjakuAnswerType, { selectHeadline } = KonjakuSelectHeadline, { ERA_KEYS, remainingEras, unreadEras } = KonjakuPhotoHistory, { findBorder } = KonjakuFindBorder, { createChannel } = KonjakuPosition;
 const createUnread = () => createAnswer({ state: "unreachable" });
 
 /**
@@ -128,5 +129,47 @@ const createAnswerBorder = ({ readAround }) => async (point) => {
   catch { return createAnswer({ state: "unreachable", reason: "tileUnread", source: "landform" }); }
 };
 
-export { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder };
-globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder };   // globalThis から引いている側（検査）のための橋
+// 足元の区分が無ければ境目も無く、読めなければ境目も読めない
+const borderWithoutLandform = ({ state }) => createAnswer(state === "unreachable"
+  ? { state: "unreachable", reason: "tileUnread", source: "landform" } : { state: "absent", reason: "noLandformHere", source: "landform" });
+
+/**
+ * @typedef {PointAnswer & { point: Point, signal: AbortSignal, findBorder: FindBorder | null }} AnswerNotice
+ *   signal は、同じ場所の知らせで同じ物。次の場所が決まると止まる。findBorder は、地形が届くまで null
+ * @typedef {(options?: { isRetry?: boolean }) => Promise<import("../../domain/answer.js").Answer<import("../../domain/land/find-border.js").LandBorder>>} FindBorder
+ *   だれが何度呼んでも、頼むのは 1 回。頼み直すのは isRetry のときだけ
+ */
+
+/**
+ * 「答えが出た」の知らせ。場所が決まったら調べ、届くたびに（地形・明治期・写真）知らせる。選んでいる途中は知らせない。
+ *   前の場所の答えは、次が決まったあとには届かない。先に保存した場所へ書き足すときは、readLatest の約束を持っておく。
+ * @param {object} ports
+ * @param {(listener: (place: import("../position.js").SelectedPlace) => void) => void} ports.onPlace
+ * @param {ReturnType<typeof createAnswerPoint>} ports.answerPoint
+ * @param {ReturnType<typeof createAnswerBorder>} ports.answerBorder
+ */
+const createAnswerNotice = ({ onPlace, answerPoint, answerBorder }) => {
+  const channel = createChannel();
+  let latest = null;
+  onPlace(({ state, point, signal }) => {
+    if (state !== "selected") return;
+    let border = null, answers = null;
+    const findBorderFrom = (landform) => ({ isRetry = false } = {}) => {
+      if (isRetry) return border = answerBorder(point);
+      // 頼む順は、写真 → 境目。写真も、この約束を待って頼まれる
+      return border ??= landform.value ? answers.landform.then(() => answerBorder(point)) : Promise.resolve(borderWithoutLandform(landform));
+    };
+    answers = answerPoint(point, { signal,
+      onUpdate: (found) => channel.publish({ ...found, point, signal, findBorder: found.landform && findBorderFrom(found.landform) }) });
+    latest = { point, landform: answers.landform, landCover: answers.landCover, photoHistory: answers.photoHistory };
+  });
+  return {
+    /** @type {(listener: (answer: AnswerNotice) => void) => (() => void)}  返すのは、解除する関数 */
+    onAnswer: channel.subscribe,
+    /** いちばん新しい調べ物。landform・landCover・photoHistory は約束で、次の場所が決まっても届く。まだ無ければ null。 */
+    readLatest: () => latest,
+  };
+};
+
+export { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createAnswerNotice };
+globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createAnswerNotice };   // globalThis から引いている側（検査）のための橋

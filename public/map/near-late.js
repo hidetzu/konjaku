@@ -4,7 +4,7 @@
 //
 // 読めるまでは、選んだ場所と、「近く」が選ばれているかを覚えておき、読めたら near-mode.js へ渡す。
 //   途中と、読めなかったときは「無い」と扱わない。帯の席も残す。
-// 土地の境目は、どの見かたでも使うので、部品を待たせずにここで引き、同じ答えを渡す。
+// 碑と散歩道を読む部品（readers）も、ここで一緒に待つ。読んだあとに 1 つずつ待つと、資料が届くのが 1 往復おそくなる。
 //
 // 環境: ブラウザだけ。import で読む。橋は globalThis.KonjakuNearLate
 
@@ -18,7 +18,7 @@ const PENDING = "pending", UNREACHABLE = "unreachable";
 
 const components = [
   "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
-  "./source/nearby/monuments.js", "./domain/nearby/list.js", "./source/nearby/walks.js", "./text/nearby-words.js",
+  "./domain/nearby/nearby.js", "./application/nearby/find-nearby.js", "./text/nearby-words.js",
   "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./map/near-mode.js",
 ];
 
@@ -33,19 +33,22 @@ const loadStyle = (file) => new Promise((resolve, reject) => {
 const MODULES = components.filter((file) => file.endsWith(".js"));
 const needsOf = (file) => (file.startsWith("./components/") ? [file] : MODULES);
 
+const loadComponent = (file) => (file.endsWith(".css") ? loadStyle(file) : KonjakuStatic.loadModule(file, needsOf(file)));
+
 const completed = new Map();
-function loadOne(name) {
+function loadOne(name, load = () => loadComponent(name)) {
   if (!completed.has(name)) {
-    const loading = name.endsWith(".css") ? loadStyle(name) : KonjakuStatic.loadModule(name, needsOf(name));
+    const loading = load();
     completed.set(name, loading);
     loading.catch(() => { if (completed.get(name) === loading) completed.delete(name); });
   }
   return completed.get(name);
 }
 
-// 渡すものと返すものは、near-mode.js の 作る と同じ。
-function create(provide) {
-  const { listView, border, changed } = provide, text = KonjakuAnswer.MAP;
+// 渡すものと返すものは、読んだあとに組む「近く」の本体と同じ。ただし readMonuments と readWalks の代わりに、次の 2 つを渡す。
+// loadReadMonuments() loadReadWalks()   それを読んで作る関数。届かなければ投げ、もう 1 度呼べば頼み直す
+function create({ loadReadMonuments, loadReadWalks, ...provide }) {
+  const { listView, changed } = provide, text = KonjakuAnswer.MAP;
   let mainPart = null, currentPlace = null, isShown = false, hasRequested = false, hasFailed = false;
 
   const message = () => (hasFailed ? text.monumentsUnreadable : text.loading);
@@ -69,11 +72,11 @@ function create(provide) {
     hasFailed = true;
     redraw(); changed();
   }
-  function build() {
+  function build([readMonuments, readWalks]) {
     if (mainPart) return;
     if (!globalThis.KonjakuNearbyView) { completed.clear(); failure(); return; }   // 届いたが、動かなかった
-    mainPart = globalThis.KonjakuNearbyView.create(provide);
-    if (currentPlace) mainPart.place(currentPlace.point, currentPlace.border, currentPlace.promise);
+    mainPart = globalThis.KonjakuNearbyView.create({ ...provide, readMonuments, readWalks });
+    if (currentPlace) mainPart.moveTo(currentPlace.point, currentPlace.findBorder);
     mainPart.show(isShown);
     mainPart.load();
     changed();
@@ -82,28 +85,17 @@ function create(provide) {
   function loadComponents() {
     hasFailed = false;
     const timer = setTimeout(failure, KonjakuStatic.TIMEOUT_MS);
-    let rest = components.length;
-    for (const name of components) loadOne(name).then(() => { if (!--rest) { clearTimeout(timer); build(); } }, () => { clearTimeout(timer); failure(); });
+    Promise.all([loadOne("readMonuments", loadReadMonuments), loadOne("readWalks", loadReadWalks), ...components.map((name) => loadOne(name))])
+      .then((loaded) => { clearTimeout(timer); build(loaded); }, () => { clearTimeout(timer); failure(); });
   }
 
   // 土地の境目の輪を、「近く」のほかの見かたと広い幅でも、「近く」と同じ印で描く。読むのは印の部品だけ。
   let ringMark = null;
-  const loadRingMark = (markHost) => Promise.all(components.filter((x) => x.includes("/near-marks/")).map(loadOne))
+  const loadRingMark = (markHost) => Promise.all(components.filter((x) => x.includes("/near-marks/")).map((name) => loadOne(name)))
     .then(() => ringMark ??= globalThis.createNearMarks(markHost, { label: "" }));
-
-  const findBorder = () => {
-    const requestedPlace = currentPlace;
-    requestedPlace.promise ??= border(requestedPlace.point).then((v) => {
-      requestedPlace.border = v;
-      if (requestedPlace === currentPlace && !mainPart) changed();
-      return v;
-    });
-    return requestedPlace.promise;
-  };
 
   return {
     state: () => mainPart?.state() ?? { state: hasFailed ? UNREACHABLE : PENDING },
-    findBorder: () => (mainPart ? mainPart.findBorder() : findBorder()),
     loadRingMark,
     marks: () => mainPart?.marks() ?? [],
     describeMark: (mark) => mainPart.describeMark(mark),
@@ -114,8 +106,8 @@ function create(provide) {
     // 最初の答えが出たあとに呼ばれる。部品も、碑と散歩道のデータも、ここから先で読む。
     load() { if (!hasRequested) { hasRequested = true; loadComponents(); } },
     isLoading: () => (mainPart ? mainPart.isLoading() : !hasFailed),
-    place(point, border) { if (mainPart) mainPart.place(point, border); else { currentPlace = { point, border }; redraw(); } },
-    hideAway() { if (mainPart) mainPart.hideAway(); else { currentPlace = null; redraw(); } },
+    // point が null なら、しまう
+    moveTo(point, findBorder) { if (mainPart) mainPart.moveTo(point, findBorder); else { currentPlace = point && { point, findBorder }; redraw(); } },
     show(v) { if (mainPart) mainPart.show(v); else { isShown = v; redraw(); } },
   };
 }

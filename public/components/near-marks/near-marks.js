@@ -1,7 +1,7 @@
 // 「近く」の印を、地図の上に描く。渡された器の中だけを触る。
 //
 //   const 印 = createNearMarks(root, { label, onSelect });   root は地図と同じ大きさの器
-//   印.update(KonjakuWalk.mark(…));                             // null なら、しまう。返りは、名を出している目印
+//   印.update(placeMarks(…));   // 地図の側が、画面の上の位置に直して渡す。 null なら、しまう。返りは、名を出している目印
 //
 // 「地図」と広い幅で出す、土地の境目の輪もこれで描く（目印を 0 個で渡す）。
 //

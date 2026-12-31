@@ -9351,7 +9351,7 @@ CASES.push({
       .catch(() => { throw new Error("地形の地図が無いのに、「成り立ち」の席が残っている"); });
     const r = await mapState(page);
     const text = await page.evaluate(() => KonjakuAnswer.MAP.noLandClass);
-    // 境目が無いとは言えないので、「近く」は残る（domain/nearby/list.js）
+    // 境目が無いとは言えないので、「近く」は残る
     must(r.slot === "map,meiji,photo,near" && r.viewLink === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
     must(r.oneLine === text && r.announcement === text, `無いことを 1 行で言っていない: ${JSON.stringify(r)}`);
     return `席 ${r.slot}・「${r.oneLine}」`;

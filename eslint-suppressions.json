@@ -24,7 +24,7 @@
   },
   "public/pages/top.js": {
     "no-unused-vars": {
-      "count": 4
+      "count": 2
     },
     "no-warning-comments": {
       "count": 117

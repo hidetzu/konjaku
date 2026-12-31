@@ -15,6 +15,7 @@
 //
 // ⚠ **`public/` は 1 バイトも変えていない**（`docs/adr/0050`）。
 
+import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuPosition from "../application/position.js";
 import * as KonjakuBounds from "../domain/bounds.js";
@@ -114,6 +115,7 @@ const start = (parts) => {
   const placeAt = (origin) => KonjakuSelectPlace.selectPlace(centerPoint(), origin);
   let place = placeAt(initial.place.origin);
   const position = KonjakuPosition.createPosition({ readPoint: centerPoint });   // 場所が変わったことを知らせる口
+  const answerNotice = KonjakuAnswerPoint.createAnswerNotice({ onPlace: position.onPlace, answerPoint: parts.answerPoint, answerBorder: parts.answerBorder });   // 場所が決まると調べ、答えを知らせる口
   const introduce = () => {
     kickText.textContent = KonjakuAnswer.WHERE[place.origin];
     pin.setAttribute("aria-label", kickText.textContent);
@@ -594,7 +596,6 @@ const start = (parts) => {
   const isNarrowWidth = () => !getComputedStyle(fold, "::before").content.includes("open");
   let isNarrow = isNarrowWidth();         // 板が、下から上がる形か
   let isPending = true;   // いまの場所の答えが、まだ出ていない
-  let hasAnswered = false;   // 開いてから、1 回でも
   const paintTarget = () => currentMode === "land" || currentMode === "meiji" ? currentMode : "";
 
   function switchHeight(h) {
@@ -614,7 +615,7 @@ const start = (parts) => {
   // 前の場所の答えを、いまの場所のものに見せない。
   function showLoading() {
     if (!isNarrow) return;
-    nearby.hideAway();
+    nearby.moveTo(null);
     // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
     if (!(isSearching && isSearching.cx === cx && isSearching.cy === cy)) { position.discard(); borderSequence++; }
     isAnswered = false; clear();
@@ -714,7 +715,7 @@ const start = (parts) => {
     selected: (mark) => selectMark(mark),
     avoid: markSpots,
     onNamesShown: (landmark) => basemap.excludeMarkNames(landmark.map((s) => ({ sentence: s.name, x: lon2px(s.lon), y: lat2px(s.lat) }))),
-    border: (point) => parts.answerBorder(point).catch(() => null),
+    loadReadMonuments: parts.loadReadMonuments, loadReadWalks: parts.loadReadWalks,
     changed: () => { reportToBar(); if (currentMode === "near") { drawAnswer(); nearby.redraw(); } },
   });
 
@@ -772,7 +773,6 @@ const start = (parts) => {
   const isAtPin = (point) => !!point && isSamePoint(point, savePoint());
   // 出ている答えが、印の在る所のものか。違うあいだは、控えに区分を付けない
   const isAnswerShown = () => isAnswered && isAtPin(answerPoint);
-  let asked = null;         // いちばん新しい調べ物 { point, landform, landCover }。landform と landCover は約束。先に保存した場所へ、あとから書き足す
   let isSearching = null;   // 足元の判定を待っている場所。届いたら null
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
@@ -787,26 +787,14 @@ const start = (parts) => {
     // 見出しは明治期の答えを使うので、地形分類を待ってから投げると往復が 2 回直列になる。
     //   同時に投げる。待ち時間は max になり、いままでの最悪値（どちらも 8 秒で打ち切り）を超えない。
     //   実測 2026-08-31（手元・375×667）: 明治期は地形分類の 0〜30ms 後に届いた。
-    //   写真は、地形が届いたら頼む。
-    const { landform: landformPromise, landCover: landCoverPromise, photoHistory: photoPromise } = parts.answerPoint(point, { signal,
-      onUpdate: (found) => { mode = KonjakuModeBar.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar(); } });
-    asked = { point, landform: landformPromise, landCover: landCoverPromise };
-    // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
-    (async () => {
-      await landformPromise;
-      await landCoverPromise;
-      hasAnswered = true;
-      nearby.load();
-    })();
+    //   投げるのは「答えが出た」の知らせ。写真は、地形が届いたら頼む。ここは、その約束を待って描く。
+    const { landform: landformPromise, landCover: landCoverPromise, photoHistory: photoPromise } = answerNotice.readLatest();
     const landform = await landformPromise, v = KonjakuLandNames.toLandformView(landform);
     if (signal.aborted) return;   // ⚠ **古い結果で上書きしない**
     isSearching = null;
     answerPoint = point; isAnswered = true;
     clear();
     currentAnswer.found.landform = landform;
-    // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
-    nearby.place(point, landform.value ? undefined : landform.state === "unreachable"
-      ? { state: "unreachable", reason: "tileUnread", value: null } : { state: "absent", reason: "noLandformHere", value: null });
     mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     tallBtn.hidden = false;   // 読めなかったときも、共有・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
@@ -845,7 +833,6 @@ const start = (parts) => {
     drawLegend();
     // ⚠ **足元の判定が出た。**⚠ **その場所は送らない。**⚠ **出どころだけ送る。**
     parts.track("map_opened", { entry: KonjakuSelectPlace.toEntryPoint(place.origin) });
-    drawEdge(point);
   }
 
   // 前の場所の答えを、画面から消す。共有も、次の判定が出るまで隠す。
@@ -883,14 +870,14 @@ const start = (parts) => {
   // ⚠ **境目の最短点**。⚠ **境目の判定が返したものを控えるだけ。**
   //   ⚠ **こちらで計算し直さない**（掟 6）。⚠ **描くのは `placeBorder()` の 1 か所。**
   let borderPoint = null;
-  async function drawEdge(point) {
+  async function drawEdge(findBorder) {
     const number = ++borderSequence;
     edgeEl.hidden = true; edgeEl.removeAttribute("aria-current");
     // ⚠ **前の場所の点を、⚠ 次の場所へ持ち越さない**（⚠ 投げる前に消す）。
     //   ⚠ **消しておけば、⚠ 返ってくるまでのあいだ印は出ない**（⚠ 字も出ていない）。
     borderPoint = null;
     replaceBorder();
-    const border = (await nearby.findBorder())?.value;   // 「近く」も同じ答えを使う
+    const border = (await findBorder())?.value;   // 「近く」も同じ答えを使う
     if (number !== borderSequence) return;
     if (!border) return;
     borderPoint = border.point;
@@ -1307,7 +1294,8 @@ const start = (parts) => {
   const groundRecord = (value) => (value ? { value, gloss: KonjakuWords.groundGloss(value) } : {});
   const meijiRecord = (m) => (m?.kind === "area" && m.value ? { meiji: m.value } : {});
   async function fillGround(point) {
-    const a = asked && isSamePoint(asked.point, point) ? asked : parts.answerLand(point);
+    const latest = answerNotice.readLatest();   // 先に保存した場所へ、あとから書き足す
+    const a = latest && isSamePoint(latest.point, point) ? latest : parts.answerLand(point);
     const [landform, landCover] = await Promise.all([a.landform, a.landCover]);
     const more = { ...groundRecord(KonjakuLandNames.toLandformView(landform).value), ...meijiRecord(KonjakuLandNames.toLandCoverView(landCover)) };
     if (Object.keys(more).length) await fillSaved(point, more);
@@ -1595,6 +1583,17 @@ const start = (parts) => {
   switchHeight(heightMode);
   restate();
   if (heightMode !== "map") showLoading();
+  let movedFor = null;   // 地形が、もう届いた場所。同じ場所の 2 回目からの知らせでは、出し直さない
+  answerNotice.onAnswer((found) => {
+    const { point, signal, landform, headline, findBorder } = found;
+    mode = KonjakuModeBar.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar();
+    if (landform && movedFor !== signal) {
+      movedFor = signal;
+      if (KonjakuLandNames.toLandformView(landform).value) drawEdge(findBorder);   // 前の場所の行と輪を消してから頼む。「近く」も同じ 1 回を使う
+      nearby.moveTo(point, findBorder);
+    }
+    if (headline) nearby.load();   // 碑と散歩道は、最初の答えのあと
+  });
   position.onPlace((change) => (change.state === "moving" ? showMoving() : ask(change)));
   position.settleNow();
 };

@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import { findNearbyWith, loadScript } from "./lib.mjs";
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
 
@@ -79,11 +79,11 @@ test("選んでいた「写真」が、無いと分かれば知らせて席を�
 });
 
 test("「近く」の一覧は、読めなかったことを全部出し、押せば調べ直しを頼む", () => {
-  const { KonjakuNearbyWords: words, createNearList } = loadScript(["text/nearby-words.js", "components/near-list/near-list.js"], { document });
-  const unread = { state: "unreachable" };
+  const page = loadScript(["application/nearby/find-nearby.js", "text/nearby-words.js", "components/near-list/near-list.js"], { document });
+  const { KonjakuNearbyWords: words, createNearList } = page, unread = { state: "unreachable", value: null }, none = { state: "empty", value: null };
   for (const [name, shown, wanted] of [
-    ["碑と境目", words.nearby({ state: "unreachable", monument: { ...unread, items: [] }, border: { ...unread, item: null } }), ["災害の碑を、うまく読み込めませんでした", "土地の境目を、うまく読み込めませんでした"]],
-    ["散歩道", words.walk(unread), ["散歩道を、うまく読み込めませんでした"]],
+    ["碑と境目", words.nearby(findNearbyWith(page, { monuments: unread, border: unread, walk: none })), ["災害の碑を、うまく読み込めませんでした", "土地の境目を、うまく読み込めませんでした"]],
+    ["散歩道", words.walk(findNearbyWith(page, { monuments: none, border: none, walk: unread })), ["散歩道を、うまく読み込めませんでした"]],
   ]) {
     const root = createElement(); let retried = 0;
     createNearList(root, { onRetry: () => { retried++; } }).update(shown);
