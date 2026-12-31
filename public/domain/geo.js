@@ -24,6 +24,15 @@ const latitude = (y, z) => {
   return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
 };
 
+// 範囲（左上 northWest と右下 southEast）に掛かるタイルの番号。西の列から、1 列ごとに北から。端が触れるだけの枚も入る。
+//   緯度経度を通すと、ごくわずかに（1 枚の 10 億分の 1 より小さく）ずれる。境に重なった端が、手前の枚に落ちないように足す。
+const tilesWithin = ({ northWest, southEast }, z) => {
+  const numbersOf = ({ lon, lat }) => { const p = position({ lon, lat }, z); return [Math.floor(p.x + 1e-9), Math.floor(p.y + 1e-9)]; };
+  const [west, north] = numbersOf(northWest), [east, south] = numbersOf(southEast), tiles = [];
+  for (let x = west; x <= east; x++) for (let y = north; y <= south; y++) tiles.push({ x, y });
+  return tiles;
+};
+
 // 地球の半径（m）。地図のタイルと同じもの。数は、距離と同じ domain/displacement.js の 1 つを使う。
 const radius = KonjakuDisplacement.EARTH_RADIUS;
 // タイル 1 枚が、その緯度で何 m か。
@@ -61,5 +70,5 @@ const relativeArea = (shape) => {
   return total;
 };
 
-export { x, y, position, longitude, latitude, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };
-globalThis.KonjakuGeo = { x, y, position, longitude, latitude, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { x, y, position, longitude, latitude, tilesWithin, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };
+globalThis.KonjakuGeo = { x, y, position, longitude, latitude, tilesWithin, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };   // まだ globalThis から引いている側（画面の検査）のための橋

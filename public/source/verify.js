@@ -158,29 +158,6 @@ async function readSwaleTile(x, y, z, k) {
   return { state: OK, data: g.getImageData(0, 0, 256, 256).data };
 }
 
-// 1 枚を、映すための絵と、画素ごとの区分にする。凡例は、映した絵と同じ画素から数える。
-//   区分 は 0 が色の無い所、255 が凡例に当てはまらない色、ほかは SWALE の順番に 1 を足したもの。
-//   返すのは { state, 絵, 区分 }。読めなかったものは覚えない（swaleTile と同じ）。
-const renderedImages = new WeakMap();
-async function swaleImage(x, y, z = 16) {
-  const { state, data } = await swaleTile(x, y, z);
-  if (state !== OK) return { state };
-  if (!renderedImages.has(data)) {
-    const image = document.createElement("canvas"); image.width = image.height = 256;
-    image.getContext("2d").putImageData(new ImageData(data, 256, 256), 0, 0);
-    const classIndexes = new Uint8Array(256 * 256), indexByColor = new Map();
-    for (let i = 0; i < classIndexes.length; i++) {
-      const [r, g, b, a] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]];
-      if (a === 0) continue;
-      const k = (r << 16) | (g << 8) | b;
-      if (!indexByColor.has(k)) { const c = classify(r, g, b); indexByColor.set(k, c ? SWALE.indexOf(c) + 1 : 255); }
-      classIndexes[i] = indexByColor.get(k);
-    }
-    renderedImages.set(data, { image, landClass: classIndexes });
-  }
-  return { state, ...renderedImages.get(data) };
-}
-
 // bounds（domain/bounds.js）の範囲を、z のタイル群から読んで数える。
 //   数えるのは範囲の中の画素だけ。タイルの端まで数えない（2026-12-30。docs/adr/0030 の追記）。
 //     端まで数えると、広さが地点ごとに変わり（東京で 1.5〜2.0km × 1.0〜1.5km）、
@@ -242,7 +219,6 @@ async function swaleArea({ northWest, southEast }, z = 16) {
 //   読む所は 1 か所だけ。境目（入口で作る）と地図の塗りも、同じ物を使う。
 const landforms = KonjakuGsiLandform.createGsiLandform({
   readStatic: (path) => KonjakuStatic.fetchFile(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
-const { landformTiles } = landforms;
 
 // ⚠ **明治期の凡例**（2026-10-03。`docs/adr/0110`）。⚠ **landform.json と同じ作法。**
 //   ⚠ **出典の字をそのまま持つ**（`public/data/swale-legend.json`）。⚠ **要約しない**（掟 3）。
@@ -307,8 +283,8 @@ async function elevation(point) {
 const tileSource = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, LATEST, tileOf, loadImage, readPixels, classify, landforms, landformTiles, swaleArea, swaleImage, elevation, swaleLegend, tileSource, STATE, TIMEOUT_MS };
+export { GSI, SWALE, LATEST, tileOf, loadImage, readPixels, classify, landforms, swaleArea, elevation, swaleLegend, tileSource, STATE, TIMEOUT_MS };
 globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, loadImage, readPixels, classify,
-  landforms, landformTiles, swaleArea, swaleImage, elevation,
+  landforms, swaleArea, elevation,
   swaleLegend, tileSource,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋

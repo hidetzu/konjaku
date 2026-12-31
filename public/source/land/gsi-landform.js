@@ -9,7 +9,7 @@ import * as KonjakuGeo from "../../domain/geo.js";
 import * as KonjakuLandform from "../../domain/land/landform.js";
 
 const { createAnswer } = KonjakuAnswerType, { createLandformTable, findLandform } = KonjakuLandform;
-const { position: positionOf, longitude: lonAt, latitude: latAt, isInsidePolygon: isInside } = KonjakuGeo;
+const { position: positionOf, longitude: lonAt, latitude: latAt, tilesWithin, isInsidePolygon: isInside } = KonjakuGeo;
 
 const TILES = "https://maps.gsi.go.jp/xyz";
 // 詳しい地図（z14〜16）は主な平野だけ。広い地図（z5〜13）は全国
@@ -61,13 +61,6 @@ const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
   });
   const urlOf = (layer, z, x, y) => `${TILES}/${layer}/${z}/${x}/${y}.geojson`;
 
-  // 地図の塗りが、生のタイルを読む口。範囲で読む口に移したら消す
-  const landformTiles = {
-    NAT: NATURAL, ART: ARTIFICIAL, FINE: DETAILED_ZOOM, COARSE: COARSE_ZOOM,
-    url: urlOf,
-    tile: (layer, z, x, y) => readTile(urlOf(layer, z, x, y)),
-  };
-
   /** 区分の表（data/landform.json）。 */
   const readLandformTable = () => readTable("./data/landform.json");
 
@@ -95,29 +88,42 @@ const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
   const boundsOf = (zoom, fromX, fromY, toX, toY) =>
     KonjakuBounds.createBounds({ lon: lonAt(fromX, zoom), lat: latAt(fromY, zoom) }, { lon: lonAt(toX, zoom), lat: latAt(toY, zoom) });
 
+  // 1 枚の返事を、約束した答えの形にする。表を読めていないときは、どの面も区分が null
+  const toMap = ({ findLandform = () => null }, zoom, { x, y, state, json }) => createAnswer({
+    state, source: "landform", reason: state === "unreachable" ? "tileUnread" : null,
+    value: state !== "ok" ? null : {
+      bounds: boundsOf(zoom, x, y, x + 1, y + 1),
+      faces: json.features.filter((feature) => feature.geometry && String(feature.properties?.code ?? "")).map(({ properties, geometry }) => {
+        const code = String(properties.code), landform = findLandform(code);
+        return { landform, unknownCode: landform ? null : code, shape: geometry };
+      }),
+    },
+  });
+
   const readAround = async (point) => {
     const { layer, zoom } = MAPS.detailed, position = positionOf(point, zoom);
     const centerX = Math.floor(position.x), centerY = Math.floor(position.y), tiles = [];
     // 1 枚ずつ頼む。面の並びも、この順で決まる
     for (const x of [centerX - 1, centerX, centerX + 1]) for (const y of [centerY - 1, centerY, centerY + 1])
       tiles.push({ x, y, ...await readTile(urlOf(layer, zoom, x, y)) });
-    const { findLandform = () => null } = await readLandformTable();
-
-    const faceOf = ({ properties, geometry }) => {
-      const code = String(properties.code), landform = findLandform(code);
-      return { landform, unknownCode: landform ? null : code, shape: geometry };
-    };
-    const maps = tiles.map(({ x, y, state, json }) => createAnswer({
-      state, source: "landform", reason: state === "unreachable" ? "tileUnread" : null,
-      value: state !== "ok" ? null : {
-        bounds: boundsOf(zoom, x, y, x + 1, y + 1),
-        faces: json.features.filter((feature) => feature.geometry && String(feature.properties?.code ?? "")).map(faceOf),
-      },
-    }));
+    const table = await readLandformTable(), maps = tiles.map((tile) => toMap(table, zoom, tile));
     return { bounds: boundsOf(zoom, centerX - 1, centerY - 1, centerX + 2, centerY + 2), maps, here: maps[4] };
   };
 
-  return { findAt, readOrigin, readAround, landformTiles };
+  const readWithin = async (bounds, detail, { signal, onMap }) => {
+    const table = await readLandformTable();
+    if (table.state !== "ok") return { state: "unreachable", reason: "tableUnread" };
+    const { layer, zoom } = MAPS[detail];
+    // 1 枚ずつ頼み、届いた順に渡す。重なる面は、この順で上に来る
+    for (const { x, y } of tilesWithin(bounds, zoom)) {
+      if (signal?.aborted) break;
+      const tile = await readTile(urlOf(layer, zoom, x, y));
+      if (!signal?.aborted) onMap(toMap(table, zoom, { x, y, ...tile }));
+    }
+    return { state: "ok", reason: null };
+  };
+
+  return { findAt, readOrigin, readAround, readWithin };
 };
 
 export { createGsiLandform };

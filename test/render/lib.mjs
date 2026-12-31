@@ -242,6 +242,17 @@ export const askLand = (page, { lon, lat }, { withPhotos = false } = {}) => page
   const modes = withPhotos ? Object.fromEntries(Object.entries(KonjakuModeBar.toModeStates(found.availability)).map(([mode, { state }]) => [mode, state])) : null;
   return { landform: toLandformView(found.landform), landCover: toLandCoverView(found.landCover), modes };
 }, [{ lon, lat }, withPhotos]);
+// 明治期の地図の 1 枚（拡大 16 の番号）を、画面が塗るときと同じ口で読む。絵の控えは、画面と同じ物
+export const defineReadLandCoverTile = (page) => page.evaluate(() => {
+  const { GSI, loadImage: readImage, readPixels } = Konjaku, { longitude, latitude } = KonjakuGeo;
+  const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
+  globalThis.readLandCoverTile = async (x, y) => {
+    const at = (part) => ({ lon: longitude(x + part, 16), lat: latitude(y + part, 16) }), maps = [];
+    await landCovers.readWithin({ northWest: at(.25), southEast: at(.75) }, { onMap: (map) => maps.push(map) });
+    if (maps.length !== 1) throw new Error(`1 枚のはずが ${maps.length} 枚`);
+    return maps[0];
+  };
+});
 export const mustUseFake = async (page, name) => {
   await page.evaluate(() => {});   // 画面が知らせた数が、全部届くのを待つ
   const calls = [...page.fakeCalls[name].values()];

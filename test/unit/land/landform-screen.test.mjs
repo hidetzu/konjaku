@@ -88,8 +88,10 @@ for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ
   assert.deepEqual(await read(open()), again, "画面を開き直す");
 
   // 地図に塗る 1 枚
-  const { landformTiles: { NAT, FINE, tile } } = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000, fetch: async () => oddReply });
-  assert.equal((await tile(NAT, FINE, 58217, 25812)).state, isUnread ? "unreachable" : "ok", "塗る 1 枚");
+  const painted = [], here = { northWest: { lon: POINT.lon - 1e-4, lat: POINT.lat + 1e-4 }, southEast: { lon: POINT.lon + 1e-4, lat: POINT.lat - 1e-4 } };
+  await KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000, fetch: async () => oddReply })
+    .readWithin(here, "detailed", { onMap: ({ state }) => painted.push(state) });
+  assert.deepEqual(painted, [isUnread ? "unreachable" : "ok"], "塗る 1 枚");
 
   // まわりの 1 枚だけが、この中身。ほかの 8 枚は、足元と同じ区分
   const isEast = (url) => url.includes("/58218/25812."), sent = [];
@@ -99,3 +101,23 @@ for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ
   assert.deepEqual([first.state, first.reason], isUnread ? ["unreachable", "tileUnread"] : ["empty", "noBorderWithin"], "境目");
   assert.deepEqual([second.state, second.reason, sent.length], ["empty", "noBorderWithin", isUnread ? 10 : 9], "境目をもう一度調べると、読めなかった 1 枚だけ頼み直す");
 });
+
+// 地図の色を塗る所を、画面のコードから切り出して動かす。広い地図は無い所。返りは、塗った面の数と、凡例が言う「読めなかった」
+const paintLandform = async (features) => {
+  const { KonjakuGsiLandform, KonjakuLandNames, KonjakuGeo, KonjakuBounds } = loadScript(USED, { AbortSignal }), code = readPublic("pages/top.js");
+  const from = code.indexOf("  async function drawFace("), to = code.indexOf("  // 塗れていない画素があれば、一覧に書く。");
+  assert.ok(from > 0 && to > from, "塗る所を切り出せない（この検査は何も見ていない）");
+  const landforms = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000,
+    fetch: async (url) => (url.includes("/16/") ? { status: 200, ok: true, json: async () => ({ features }) } : NONE) });
+  let fills = 0;
+  const canvas = new Proxy({}, { get: (_, key) => (key === "getTransform" ? () => ({ a: 1 }) : key === "fill" ? () => { fills++; } : () => {}), set: () => true });
+  const globals = { parts: { readLandforms: landforms.readWithin }, KonjakuLandNames, KonjakuGeo, startPainting: () => new AbortController().signal, paintSurface: () => canvas, table: async () => LANDFORM_JSON,
+    boundsOf: () => KonjakuBounds.createBounds({ lon: POINT.lon - 1e-4, lat: POINT.lat + 1e-4 }, { lon: POINT.lon + 1e-4, lat: POINT.lat - 1e-4 }), lon2px: (lon) => lon, lat2px: (lat) => lat, paint: (name) => name, drawLegend() {} };
+  const run = new Function(...Object.keys(globals), `let seen, missing, isPainted, paintedNameAt;\n${code.slice(from, to)}\nreturn drawFace(0, 0, 1, 1).then(() => ({ missing, isPainted, seen: [...seen.keys()] }));`);
+  return { ...await run(...Object.values(globals)), fills };
+};
+const FACE = { properties: { code: NATURAL }, geometry: WHOLE };
+for (const [name, features, missing, seen] of [["空のあとに面", [null, FACE], "全部", []], ["面のあとに空", [FACE, null], "全部", []], ["空だけ", [null], "全部", []], ["物でない値", [FACE, 1], "全部", []], ["1 つも無い", [], "", []], ["面だけ", [FACE], "", ["旧水部"]]])
+  test(`地図の色: 面の並びが、${name} → ${missing ? "1 面も塗らず、読めなかったに数える" : "読めなかったとは言わない"}`, async () => {
+    assert.deepEqual(await paintLandform(features), { missing, isPainted: true, seen, fills: seen.length });
+  });
