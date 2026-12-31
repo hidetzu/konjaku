@@ -2,12 +2,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
-
-const { KonjakuNearby, KonjakuFindBorder, KonjakuAnswerType, KonjakuBounds } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js",
-  "domain/point/bounds.js", "domain/answer.js", "domain/land/find-border.js", "domain/nearby/nearby.js"]);
-const { NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, summarizeNearby, isNearestCertain } = KonjakuNearby;
-const { findBorder, REQUIRED_VIEW } = KonjakuFindBorder, { createAnswer } = KonjakuAnswerType;
+import { createAnswer } from "../../../public/domain/answer.js";
+import { findBorder, REQUIRED_VIEW } from "../../../public/domain/land/find-border.js";
+import { createBorderItem, createNearbyItem, isNearestCertain, NEARBY_RADIUS, sortByDistance, summarizeNearby } from "../../../public/domain/nearby/nearby.js";
+import { createBounds } from "../../../public/domain/point/bounds.js";
 
 // 赤道の上。0.001 度が 111m
 const HERE = { lon: 0, lat: 0 }, MONUMENT = { id: "碑", point: { lon: 0, lat: 0.002 } };
@@ -36,7 +34,7 @@ const CASES = [
 test("境目の答えの 10 通りを、そのまま「近く」に渡せる。範囲の広さも同じ", () => {
   assert.equal(NEARBY_RADIUS, REQUIRED_VIEW);
   for (const [name, maps, answer, summary, ids, isCertain] of CASES) {
-    const border = findBorder({ here: maps[0], maps, bounds: KonjakuBounds.createBounds({ lon: -0.05, lat: 0.05 }, { lon: 0.006, lat: -0.05 }) }, HERE);
+    const border = findBorder({ here: maps[0], maps, bounds: createBounds({ lon: -0.05, lat: 0.05 }, { lon: 0.006, lat: -0.05 }) }, HERE);
     assert.equal([border.state, border.reason, border.errorCode].filter(Boolean).join(" "), answer, name);
     assert.equal(summarizeNearby({ monuments: EMPTY, border, walk: EMPTY }), summary, name);
     const items = sortByDistance([createNearbyItem("monument", MONUMENT, HERE), ...(border.value ? [createBorderItem(border.value)] : [])]);

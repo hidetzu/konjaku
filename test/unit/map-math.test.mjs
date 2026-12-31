@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EARTH_RADIUS_M, METERS_PER_DEGREE, tilePosition, tileNumber, placeAt, metersPerPixel, shiftPlace } from "../map-math.mjs";
-import { loadScript } from "./lib.mjs";
+import { latitude, longitude, position, radius } from "../../public/domain/point/geo.js";
 
 const near = (a, b, tolerance, label) => assert.ok(Math.abs(a - b) <= tolerance, `${label}: ${a} と ${b}`);
 
@@ -43,7 +43,6 @@ test("1 画素の広さと、m でずらした所が、文書の値と合う", (
 });
 
 test("public/domain/point/geo.js も、同じ文書の例と合う", () => {
-  const { position, longitude, latitude, radius } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]).KonjakuGeo;
   assert.equal(radius, EARTH_RADIUS_M);
   for (const [name, lon, lat, z, tile] of TILES) {
     const p = position({ lon, lat }, z);

@@ -2,14 +2,14 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import * as KonjakuDisplacement from "../../public/domain/point/displacement.js";
 
-const { KonjakuDisplacement } = loadScript("domain/point/displacement.js"), { distanceBetween, directionBetween } = KonjakuDisplacement;
+const { distanceBetween, directionBetween } = KonjakuDisplacement;
 const TOYOSU = { lon: 139.7967, lat: 35.6553 }, URAYASU = { lon: 139.902, lat: 35.654 };
 const isNear = (actual, expected, tolerance) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} と ${expected}`);
 
 test("外へ出すのは、地球の半径と、距離と、方角だけ。角度は出さない", () => {
-  assert.deepEqual(Object.keys(KonjakuDisplacement), ["EARTH_RADIUS", "distanceBetween", "directionBetween"]);
+  assert.deepEqual(Object.keys(KonjakuDisplacement), ["EARTH_RADIUS", "directionBetween", "distanceBetween"]);
 });
 
 test("距離: 同じ点は 0。向きによらない。豊洲から浦安まで約 9.5km", () => {

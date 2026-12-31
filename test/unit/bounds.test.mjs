@@ -2,10 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import * as KonjakuBounds from "../../public/domain/point/bounds.js";
 import { METERS_PER_DEGREE, shiftPlace } from "../map-math.mjs";
 
-const { KonjakuBounds } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js"]);
 const { createBounds, createBoundsAround, containsPoint, clampPoint, distanceToEdge } = KonjakuBounds;
 const at = (lon, lat) => ({ lon, lat }), plain = (value) => JSON.parse(JSON.stringify(value));
 const BOX = createBounds(at(139, 36), at(140, 35));
@@ -18,7 +17,7 @@ const random = (from, to) => { seed = seed * 48271 % 2147483647; return from + (
 const JAPAN = () => at(random(122, 154), random(20, 46));
 
 test("外へ出すのは、作る 2 つと、点と比べる 3 つだけ", () => {
-  assert.deepEqual(Object.keys(KonjakuBounds), ["createBounds", "createBoundsAround", "containsPoint", "clampPoint", "distanceToEdge"]);
+  assert.deepEqual(Object.keys(KonjakuBounds), ["clampPoint", "containsPoint", "createBounds", "createBoundsAround", "distanceToEdge"]);
 });
 
 test("作る: 2 つの点だけを持ち、書き替えられず、もとの物にも、ほかの欄にもつながっていない", () => {

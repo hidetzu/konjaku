@@ -5,9 +5,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHeadlineAnswers, loadScript, scriptsOf } from "../lib.mjs";
+import * as KonjakuSwale from "../../../public/domain/land/land-cover-classes.js";
+import * as KonjakuLandCover from "../../../public/domain/land/land-cover.js";
+import * as KonjakuLandform from "../../../public/domain/land/landform.js";
 
 const LANDFORM_FILE = "domain/land/landform.js";
-const { KonjakuLandform, KonjakuLandCover, KonjakuSwale } = loadScript([LANDFORM_FILE, "domain/land/land-cover.js", "domain/land/land-cover-classes.js"]);
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
 const { LANDFORMS: ROWS, createLandformFinder, findLandform, findLandDisplay } = KonjakuLandform, { findLandCover } = KonjakuLandCover;
