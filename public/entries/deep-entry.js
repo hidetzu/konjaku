@@ -30,8 +30,8 @@ const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside
 const findNearbyMonuments = KonjakuFindNearby.createFindNearbyMonuments({ readMonuments });
 const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ tilesUrl: GSI, readOutside }).findAt);
 const answerLandArea = KonjakuAnswerPoint.createAnswerLandArea({ readLandArea: KonjakuLand.createReadLandArea(landCovers.readWithin) });
-const readGround = KonjakuGround.createReadGround({ readOutside });
-const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, answerPhotoHistory, answerBorder, findNearbyMonuments, findElevation, answerLandArea, readGround, readPlaceMemory });
+const { findSoilAt, findForecastAt } = KonjakuGround.createGround({ readOutside });
+const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, answerPhotoHistory, answerBorder, findNearbyMonuments, findElevation, answerLandArea, findSoilAt, findForecastAt, readPlaceMemory });
 KonjakuDeep.start({ drawDeep, track });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

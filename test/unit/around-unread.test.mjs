@@ -32,7 +32,7 @@ const openDeep = ({ replies = {}, landform, answerBorder, track = () => {} } = {
     Konjaku: { STATE: { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" }, swaleLegend: refuse },
   });
   const unread = async () => ({ state: "unreachable", value: null, reason: null }), answerPoint = () => ({ landform: landform ?? unread(), landCover: unread() });
-  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, findLandCover: unread, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: page.KonjakuAnswerPoint.createAnswerLandArea({ readLandArea: refuse, ...replies }), answerBorder: answerBorder ?? refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, readGround: refuse, readPlaceMemory: () => null });
+  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, findLandCover: unread, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: page.KonjakuAnswerPoint.createAnswerLandArea({ readLandArea: refuse, ...replies }), answerBorder: answerBorder ?? refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, findSoilAt: refuse, findForecastAt: refuse, readPlaceMemory: () => null });
   page.KonjakuDeep.start({ drawDeep: (...given) => draw(...given).catch(() => {}), track });
   return { elements, page };
 };

@@ -151,6 +151,17 @@ for (const [query, { position, hazard, key, tiles }] of Object.entries({
   assert.deepEqual([...new Set(keys)].sort(), [`konjaku:land:v2:${key}`, `konjaku:land:v3:${key}`]);
 });
 
+test("くわしく画面は、地盤と揺れの 2 つを、並べて頼む", async () => {
+  const isJshis = (url) => url.includes("j-shis"), seen = [];
+  await openDeep("?ll=35.655285,139.796705", () => seen.length === 2, {}, async (url, all) => {
+    if (!isJshis(url)) return null;
+    await new Promise((done) => setTimeout(done, 50));
+    seen.push(all.filter(isJshis).length);   // 返すまでに、いくつ頼まれていたか
+    return null;
+  });
+  assert.deepEqual(seen, [2, 2], "片方の返事を待ってから、もう片方を頼んでいる");
+});
+
 const isPhoto = (url) => /\/xyz\/(ort_|gazo)/.test(url), isLandCover = (url) => url.includes("/xyz/swale/16/");
 test("くわしく画面は、明治期を読めなければ読み直し、それが終わってから写真を頼む", async () => {
   const log = [];

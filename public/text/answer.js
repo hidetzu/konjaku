@@ -4,7 +4,7 @@
 
 // 出典の名前。見出しの上に小さく置き、「なぜそう言える？」の行の見出しと同じ語を使う。
 //   2 つの資料が独立に同じことを言っているのが価値なので、出典を名乗らないと、見出しと 2 行目が同じことの繰り返しに読まれる。
-import * as KonjakuGround from "../infra/land/ground.js";
+import { NEARLY_CERTAIN, NEGLIGIBLE } from "../domain/land/ground.js";
 import * as KonjakuWords from "./words.js";
 
 const SOURCE = { meiji: "明治期の地図", landform: "いまの地形" };
@@ -240,18 +240,14 @@ const WHERE_STILL = {
 // 現在地が取れなかったとき。断りと、いま出ているものを続ける。
 const whereFailed = (from) => `現在地を取得できませんでした。${WHERE_STILL[from]}`;
 
-// この一帯の地盤と揺れ（J-SHIS）。数と意味は ground.js が持ち、ここは字だけ。
-//
-//   丸めると 0% になる値がある。「0%」は「起きない」と読まれるので、数にしない。同じ理由で 99.5% 以上も「100%」にしない。
-//   境目は ground.js が持つ（ここで持ち直さない）。
+// この一帯の地盤と揺れ（J-SHIS）。ここは字だけ。数で言わない境目は、借りる（ここで持ち直さない）。
 const formatProbability = (v) => {
-  const G = KonjakuGround;
-  if (v >= G.nearlyCertain) return "ほぼ確実";
-  if (v < G.negligible) return "ごくわずか";   // 「無い」とは書かない
+  if (v >= NEARLY_CERTAIN) return "ほぼ確実";
+  if (v < NEGLIGIBLE) return "ごくわずか";   // 「無い」とは書かない
   return `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
 };
 
-const intensityLevels = { T30_I45_PS: "5弱", T30_I50_PS: "5強", T30_I55_PS: "6弱", T30_I60_PS: "6強" };
+const intensityLevels = { lower5: "5弱", upper5: "5強", lower6: "6弱", upper6: "6強" };
 const GROUND = {
   heading: "地盤と揺れ",
   // 範囲を字の中に入れる。240m 動くと区分の名前が変わる所がある。
@@ -264,7 +260,7 @@ const GROUND = {
   valueWithReading: "揺れやすさの値と、読み方",
   // 期間と、何の確率かを見出しの中に入れる。「今後30年間に」だけでは何の話か分からない。
   forecast: "今後 30 年に、この強さの揺れが起きる見込み",
-  intensity: (key) => `震度${intensityLevels[key]}以上`,   // key は ground.js の 段
+  intensity: (name) => `震度${intensityLevels[name]}以上`,
   // 低い値を「安全」と読ませない。この 2 文は削らない（一帯の値であることは、上の 範囲 が言う）。
   note: "少し離れると、別の区分になることがあります。"
       + "低い値も「揺れない」という意味ではありません。",
