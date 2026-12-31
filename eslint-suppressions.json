@@ -1,0 +1,342 @@
+{
+  "public/about.js": {
+    "no-warning-comments": {
+      "count": 2
+    }
+  },
+  "public/answer.js": {
+    "no-warning-comments": {
+      "count": 52
+    }
+  },
+  "public/border.js": {
+    "no-warning-comments": {
+      "count": 27
+    }
+  },
+  "public/components/map-hint/map-hint.js": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "public/components/near-height/near-height.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "public/components/near-marks/near-marks.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "public/deep.js": {
+    "no-warning-comments": {
+      "count": 46
+    }
+  },
+  "public/esc.js": {
+    "no-warning-comments": {
+      "count": 7
+    }
+  },
+  "public/ground.js": {
+    "no-warning-comments": {
+      "count": 2
+    }
+  },
+  "public/gsi-address-search.js": {
+    "no-warning-comments": {
+      "count": 25
+    }
+  },
+  "public/land.js": {
+    "no-warning-comments": {
+      "count": 44
+    }
+  },
+  "public/measure-send.js": {
+    "no-warning-comments": {
+      "count": 21
+    }
+  },
+  "public/measure.js": {
+    "no-warning-comments": {
+      "count": 60
+    }
+  },
+  "public/monument.js": {
+    "no-warning-comments": {
+      "count": 1
+    }
+  },
+  "public/place-arg.js": {
+    "no-warning-comments": {
+      "count": 17
+    }
+  },
+  "public/places.js": {
+    "no-warning-comments": {
+      "count": 13
+    }
+  },
+  "public/saved-page.js": {
+    "no-warning-comments": {
+      "count": 10
+    }
+  },
+  "public/saved.js": {
+    "no-warning-comments": {
+      "count": 43
+    }
+  },
+  "public/sw.js": {
+    "no-warning-comments": {
+      "count": 22
+    }
+  },
+  "public/swale.js": {
+    "no-warning-comments": {
+      "count": 21
+    }
+  },
+  "public/take.js": {
+    "no-warning-comments": {
+      "count": 1
+    }
+  },
+  "public/theme.js": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "no-var": {
+      "count": 5
+    },
+    "no-warning-comments": {
+      "count": 2
+    }
+  },
+  "public/top.js": {
+    "no-unused-vars": {
+      "count": 4
+    },
+    "no-warning-comments": {
+      "count": 133
+    }
+  },
+  "public/verify.js": {
+    "no-warning-comments": {
+      "count": 48
+    }
+  },
+  "public/words.js": {
+    "no-warning-comments": {
+      "count": 45
+    }
+  },
+  "scripts/build-muni.mjs": {
+    "no-warning-comments": {
+      "count": 12
+    }
+  },
+  "scripts/build-place.mjs": {
+    "no-warning-comments": {
+      "count": 27
+    }
+  },
+  "scripts/check-deploy.mjs": {
+    "no-warning-comments": {
+      "count": 24
+    }
+  },
+  "scripts/gate.mjs": {
+    "no-warning-comments": {
+      "count": 85
+    }
+  },
+  "scripts/generate-about-hero.mjs": {
+    "no-warning-comments": {
+      "count": 19
+    }
+  },
+  "scripts/generate-ogp.mjs": {
+    "no-warning-comments": {
+      "count": 10
+    }
+  },
+  "scripts/place-page.mjs": {
+    "no-warning-comments": {
+      "count": 3
+    }
+  },
+  "scripts/serve.mjs": {
+    "no-warning-comments": {
+      "count": 13
+    }
+  },
+  "scripts/stats.mjs": {
+    "no-warning-comments": {
+      "count": 112
+    }
+  },
+  "scripts/visual-decision.mjs": {
+    "no-warning-comments": {
+      "count": 46
+    }
+  },
+  "test/check.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-warning-comments": {
+      "count": 162
+    }
+  },
+  "test/check/claim.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-warning-comments": {
+      "count": 101
+    }
+  },
+  "test/check/credit.mjs": {
+    "no-warning-comments": {
+      "count": 45
+    }
+  },
+  "test/check/deliver.mjs": {
+    "no-unused-vars": {
+      "count": 3
+    },
+    "no-warning-comments": {
+      "count": 233
+    }
+  },
+  "test/check/docs.mjs": {
+    "no-warning-comments": {
+      "count": 114
+    }
+  },
+  "test/check/guard.mjs": {
+    "no-warning-comments": {
+      "count": 83
+    }
+  },
+  "test/check/handoff-server.mjs": {
+    "no-warning-comments": {
+      "count": 60
+    }
+  },
+  "test/check/imports.mjs": {
+    "no-warning-comments": {
+      "count": 20
+    }
+  },
+  "test/check/lib.mjs": {
+    "no-warning-comments": {
+      "count": 142
+    }
+  },
+  "test/check/links.mjs": {
+    "no-warning-comments": {
+      "count": 100
+    }
+  },
+  "test/check/next.mjs": {
+    "no-unused-vars": {
+      "count": 3
+    },
+    "no-warning-comments": {
+      "count": 508
+    }
+  },
+  "test/check/roles.mjs": {
+    "no-warning-comments": {
+      "count": 14
+    }
+  },
+  "test/check/safety.mjs": {
+    "no-warning-comments": {
+      "count": 313
+    }
+  },
+  "test/check/saved.mjs": {
+    "no-warning-comments": {
+      "count": 56
+    }
+  },
+  "test/check/syntax.mjs": {
+    "no-warning-comments": {
+      "count": 44
+    }
+  },
+  "test/handoff-fake-d1.mjs": {
+    "no-warning-comments": {
+      "count": 11
+    }
+  },
+  "test/render-scope.mjs": {
+    "no-warning-comments": {
+      "count": 74
+    }
+  },
+  "test/render.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-warning-comments": {
+      "count": 104
+    }
+  },
+  "test/render/lib.mjs": {
+    "no-warning-comments": {
+      "count": 54
+    }
+  },
+  "test/render/next.mjs": {
+    "no-unused-vars": {
+      "count": 4
+    },
+    "no-warning-comments": {
+      "count": 1135
+    }
+  },
+  "test/render/shelf.mjs": {
+    "no-warning-comments": {
+      "count": 15
+    }
+  },
+  "test/repository-check.mjs": {
+    "no-warning-comments": {
+      "count": 17
+    }
+  },
+  "test/search-check.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-warning-comments": {
+      "count": 69
+    }
+  },
+  "test/search-live-check.mjs": {
+    "no-warning-comments": {
+      "count": 16
+    }
+  },
+  "test/unit/ground.test.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "test/unit/land/land-tables.test.mjs": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "test/unit/run.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  }
+}

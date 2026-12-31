@@ -18,6 +18,7 @@ Node.js 22 以上で動きます。[mise](https://mise.jdx.dev/) なら `mise in
 ```
 npm run serve         # http://localhost:8081
 npm run check         # 静的な検査。速い
+npm run lint          # 名前と書き方の決まり。先に npm ci --ignore-scripts
 npm run check-search  # 検索の並び。外へは出ない
 npm run render        # 実際に描いて確かめる。数分かかる
 ```
