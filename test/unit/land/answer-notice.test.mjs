@@ -50,11 +50,70 @@ test("いちばん新しい調べ物は、選び直したその時から新し�
   assert.deepEqual(told.sort(), ["landCover,B の明治期", "landform,B の地形", "photoHistory,B の写真"]);
 });
 
-test("地形が届いたら、写真 → 境目の順に頼む", async () => {
-  const { calls, sent, position, notice } = setUp({ withPhotos: true });
-  notice.onAnswer(({ findBorder }) => { findBorder?.(); });
+test("地形が届いたら、写真 → 境目の順に頼む。境目を聞く受け手が居ても居なくても、同じ", async () => {
+  for (const isAsked of [true, false]) {
+    const { calls, sent, position, notice } = setUp({ withPhotos: true });
+    if (isAsked) notice.onAnswer(({ findBorder }) => { findBorder?.(); });
+    position.settleNow(); await wait(); assert.deepEqual(calls, ["地形 A", "明治期 A"], "地形を待たずに頼んでいる");
+    sent["地形 A"].done(LAND); await wait();
+    assert.deepEqual(calls, ["地形 A", "明治期 A", "写真 A", "境目 A"]);
+  }
+});
+
+const BORDER = { state: "ok", value: { point: "境目" } }, LATER_BORDER = { state: "ok", value: { point: "頼み直した境目" } }, WATER = { state: "ok", value: { direction: "E", distance: 120 } };
+
+test("境目は、届いたら同じ知らせに入る。ほかの物が先でも後でも、新しい 1 つに全部そろう", async () => {
+  for (const order of [["境目", "明治期", "写真"], ["明治期", "写真", "境目"], ["写真", "境目", "明治期"]]) {
+    const { seen, sent, position } = setUp({ withPhotos: true }), answers = { "境目": BORDER, "明治期": COVER, "写真": { eras: [] } }, keys = { "境目": "border", "明治期": "landCover", "写真": "photoHistory" };
+    position.settleNow(); sent["地形 A"].done(LAND); await wait(); assert.deepEqual([seen.length, seen[0].border], [1, null]);
+    for (const [i, name] of order.entries()) {
+      sent[`${name} A`].done(answers[name]); await wait();
+      assert.equal(seen.length, i + 2, `${name} が届いて、知らせが 1 回でない`);
+      assert.deepEqual(order.map((x) => !!seen.at(-1)[keys[x]]), order.map((_, k) => k <= i), `${name} が届いたとき、そろい方が違う`);
+    }
+    assert.deepEqual([seen.at(-1).border, seen[0].border, new Set(seen).size, !!seen.at(-1).headline], [BORDER, null, 4, true], "前の知らせを書き替えたか、境目が違う");
+  }
+});
+
+test("前の場所の境目は、次が決まったあとには知らせに出ない。次の場所は、境目が空の答えから始まる", async () => {
+  const { map, seen, sent, position } = setUp();
   position.settleNow(); sent["地形 A"].done(LAND); await wait();
-  assert.deepEqual(calls, ["地形 A", "明治期 A", "写真 A", "境目 A"]);
+  map.center = "B"; position.settleLater(); map.pass(); sent["境目 A"].done(BORDER); await wait(); assert.equal(seen.length, 1, "遅れた境目が出た");
+  sent["地形 B"].done(LAND); await wait(); assert.deepEqual([seen.at(-1).point, seen.at(-1).border], ["B", null]);
+});
+
+test("境目を頼み直したら、前の頼みの答えは、あとから届いても先に届いても、頼み直した答えを消さない", async () => {
+  for (const isOldFirst of [true, false]) {
+    const s = setUp(); s.position.settleNow(); s.sent["地形 A"].done(LAND); await wait();
+    const old = s.sent["境目 A"], retried = s.seen.at(-1).findBorder({ isRetry: true }), renewed = s.sent["境目 A"], told = s.seen.length;
+    if (isOldFirst) { old.done(BORDER); await wait(); assert.equal(s.seen.length, told, "前の頼みの答えを知らせた"); }
+    renewed.done(LATER_BORDER); await wait(); old.done(BORDER); await wait();
+    assert.deepEqual([s.seen.length, s.seen.at(-1).border, await retried], [told + 1, LATER_BORDER, LATER_BORDER]);
+  }
+});
+
+test("答えのあとに境目を頼み直しているあいだは、前の境目を残す。読めたら替わる", async () => {
+  const s = setUp(), unread = { state: "unreachable", value: null }; s.position.settleNow(); s.sent["地形 A"].done(LAND); await wait(); s.sent["境目 A"].done(unread); await wait();
+  s.seen.at(-1).findBorder({ isRetry: true }); s.sent["明治期 A"].done(COVER); await wait(); assert.equal(s.seen.at(-1).border, unread);
+  s.sent["境目 A"].done(LATER_BORDER); await wait(); assert.deepEqual([s.seen.at(-1).border, borderCalls(s)], [LATER_BORDER, 2]);
+});
+
+test("画面が見つけた水面は、その場所の答えに入る。場所が替わっていたら入れない。次の場所へも残らない", async () => {
+  const { map, seen, sent, position, notice } = setUp();
+  notice.put(new AbortController().signal, { nearestWater: WATER }); assert.equal(seen.length, 0, "場所が決まる前に知らせた");
+  position.settleNow(); sent["地形 A"].done(LAND); await wait(); const { signal } = seen.at(-1);
+  notice.put(signal, { nearestWater: WATER, landform: null }); assert.deepEqual([seen.length, seen.at(-1).nearestWater, seen.at(-1).landform, seen[0].nearestWater], [2, WATER, LAND, null]);
+  sent["境目 A"].done(BORDER); await wait(); assert.deepEqual([seen.at(-1).nearestWater, seen.at(-1).border], [WATER, BORDER]);
+  map.center = "B"; position.settleLater(); map.pass(); notice.put(signal, { nearestWater: WATER }); assert.equal(seen.length, 3, "前の場所の水面を知らせた");
+  sent["地形 B"].done(LAND); await wait(); assert.deepEqual([seen.length, seen.at(-1).point, seen.at(-1).nearestWater], [4, "B", null]);
+  notice.put(signal, { nearestWater: WATER }); assert.equal(seen.length, 4, "前の場所の水面が、次の場所の答えに入った");
+});
+
+test("地形の知らせを受けた所で次の場所が決まったら、前の場所の境目は頼まない", async () => {
+  const { map, calls, sent, position, notice } = setUp(); let isMoved = false;
+  notice.onAnswer(() => { if (!isMoved) { isMoved = true; map.center = "B"; position.settleNow(); } });
+  position.settleNow(); sent["地形 A"].done(LAND); await wait();
+  assert.deepEqual(calls, ["地形 A", "明治期 A", "地形 B", "明治期 B"]);
 });
 
 test("待つあいだに何度選び直しても、最後の場所の見出しは出る", async () => {
@@ -74,7 +133,7 @@ test("読めなくても知らせる。明治期だけ読めなくても、地�
 
 test("境目は、だれが何度聞いても 1 回。もう一度のときだけ頼み直す", async () => {
   const s = setUp();
-  s.position.settleNow(); s.sent["地形 A"].done(LAND); await wait(); assert.equal(borderCalls(s), 0, "聞かれる前に頼んでいる");
+  s.position.settleNow(); s.sent["地形 A"].done(LAND); await wait(); assert.equal(borderCalls(s), 1, "地形が届いたのに、頼んでいない");
   const first = s.seen.at(-1).findBorder(); s.sent["明治期 A"].done(COVER); await wait();
   assert.equal(s.seen.at(-1).findBorder(), first); assert.equal(borderCalls(s), 1);
   const second = s.seen.at(-1).findBorder({ isRetry: true }); assert.equal(borderCalls(s), 2); assert.equal(s.seen.at(-1).findBorder(), second);
@@ -84,6 +143,7 @@ test("足元の区分が無い・読めないときは、境目を頼まずに�
   for (const [state, border] of [["empty", ["absent", "noLandformHere"]], ["absent", ["absent", "noLandformHere"]], ["unreachable", ["unreachable", "tileUnread"]]]) {
     const s = setUp(); s.position.settleNow(); s.sent["地形 A"].done({ state, value: null, reason: "noClass" }); await wait();
     const { state: actual, reason } = await s.seen.at(-1).findBorder(); assert.deepEqual([actual, reason, borderCalls(s)], [...border, 0]);
+    const told = s.seen.at(-1).border; assert.deepEqual([s.seen.length, told.state, told.reason], [2, ...border]);
     s.seen.at(-1).findBorder({ isRetry: true }); assert.equal(borderCalls(s), 1);
   }
 });

@@ -1,7 +1,7 @@
 // 選んだ点の、資料ごとの答えを取る順と、土地の境目。届くたびに、その時点の答えを全部渡す。
 //   地形と明治期を同時に → 写真。順に頼むと往復が 2 回になり、全部を同時に頼むと、見出しが遅れる。
 //   地形は、詳しい地図 → 無ければ広い地図 → 区分が在れば、盛土や埋立の地図。
-//   画面の部品は「答えが出た」の知らせを聞いて描く。境目と近くの物も、それを聞いて頼む。
+//   画面の部品は「答えが出た」の知らせを聞いて描く。境目も、届いたら同じ知らせに入る。近くの物は、知らせを聞いて頼む。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuAnswerPoint
 
@@ -134,14 +134,18 @@ const borderWithoutLandform = ({ state }) => createAnswer(state === "unreachable
   ? { state: "unreachable", reason: "tileUnread", source: "landform" } : { state: "absent", reason: "noLandformHere", source: "landform" });
 
 /**
- * @typedef {PointAnswer & { point: Point, signal: AbortSignal, findBorder: FindBorder | null }} AnswerNotice
- *   signal は、同じ場所の知らせで同じ物。次の場所が決まると止まる。findBorder は、地形が届くまで null
- * @typedef {(options?: { isRetry?: boolean }) => Promise<import("../../domain/answer.js").Answer<import("../../domain/land/find-border.js").LandBorder>>} FindBorder
+ * @typedef {import("../../domain/answer.js").Answer<import("../../domain/land/find-border.js").LandBorder>} BorderAnswer
+ * @typedef {import("../../domain/answer.js").Answer<import("../../domain/displacement.js").Displacement>} NearestWaterAnswer
+ *
+ * @typedef {PointAnswer & { point: Point, signal: AbortSignal, border: BorderAnswer | null, nearestWater: NearestWaterAnswer | null, findBorder: FindBorder | null }} AnswerNotice
+ *   signal は、同じ場所の知らせで同じ物。次の場所が決まると止まる。findBorder は、地形が届くまで null。
+ *   border と nearestWater（いちばん近い昔の水面）は、まだ届いていなければ null
+ * @typedef {(options?: { isRetry?: boolean }) => Promise<BorderAnswer>} FindBorder
  *   だれが何度呼んでも、頼むのは 1 回。頼み直すのは isRetry のときだけ
  */
 
 /**
- * 「答えが出た」の知らせ。場所が決まったら調べ、届くたびに（地形・明治期・写真）知らせる。選んでいる途中は知らせない。
+ * 「答えが出た」の知らせ。場所が決まったら調べ、届くたびに（地形・明治期・写真・境目）、そこまでの答えを新しい 1 つにして知らせる。選んでいる途中は知らせない。
  *   前の場所の答えは、次が決まったあとには届かない。先に保存した場所へ書き足すときは、readLatest の約束を持っておく。
  * @param {object} ports
  * @param {(listener: (place: import("../position.js").SelectedPlace) => void) => void} ports.onPlace
@@ -150,22 +154,36 @@ const borderWithoutLandform = ({ state }) => createAnswer(state === "unreachable
  */
 const createAnswerNotice = ({ onPlace, answerPoint, answerBorder }) => {
   const channel = createChannel();
-  let latest = null;
+  let latest = null, putLatest = () => {};
   onPlace(({ state, point, signal }) => {
     if (state !== "selected") return;
     let border = null, answers = null;
-    const findBorderFrom = (landform) => ({ isRetry = false } = {}) => {
-      if (isRetry) return border = answerBorder(point);
+    let found = { point, signal, landform: null, landCover: null, photoHistory: null, border: null, nearestWater: null,
+      availability: { landform: null, landCover: null, photo: null }, headline: null, findBorder: null };
+    const put = (more) => { if (!signal.aborted) channel.publish(found = { ...found, ...more }); };
+    const askBorder = (isRetry) => {
+      if (isRetry) return answerBorder(point);
       // 頼む順は、写真 → 境目。写真も、この約束を待って頼まれる
-      return border ??= landform.value ? answers.landform.then(() => answerBorder(point)) : Promise.resolve(borderWithoutLandform(landform));
+      return found.landform.value ? answers.landform.then(() => answerBorder(point)) : Promise.resolve(borderWithoutLandform(found.landform));
     };
-    answers = answerPoint(point, { signal,
-      onUpdate: (found) => channel.publish({ ...found, point, signal, findBorder: found.landform && findBorderFrom(found.landform) }) });
+    const findBorder = ({ isRetry = false } = {}) => {
+      if (border && !isRetry) return border;
+      const asked = border = askBorder(isRetry);
+      asked.then((answer) => { if (asked === border) put({ border: answer }); });   // 頼み直したあとに届いた、前の頼みの答えは入れない
+      return asked;
+    };
+    putLatest = (target, more) => { if (target === signal) put(more); };
+    answers = answerPoint(point, { signal, onUpdate: (more) => {
+      put({ ...more, findBorder: more.landform && findBorder });
+      if (more.landform && !signal.aborted) findBorder();   // 受け手の中で、次の場所が決まっていることがある
+    } });
     latest = { point, landform: answers.landform, landCover: answers.landCover, photoHistory: answers.photoHistory };
   });
   return {
     /** @type {(listener: (answer: AnswerNotice) => void) => (() => void)}  返すのは、解除する関数 */
     onAnswer: channel.subscribe,
+    /** 画面が見つけた物を、答えに入れて知らせる。signal は、どの場所の物か。その場所がもう替わっていれば、入れない。 */
+    put: (/** @type {AbortSignal} */ signal, /** @type {{ nearestWater: NearestWaterAnswer }} */ { nearestWater }) => putLatest(signal, { nearestWater }),
     /** いちばん新しい調べ物。landform・landCover・photoHistory は約束で、次の場所が決まっても届く。まだ無ければ null。 */
     readLatest: () => latest,
   };
