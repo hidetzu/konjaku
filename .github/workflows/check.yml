@@ -52,101 +52,11 @@ concurrency:
 #   ⚠ 束ねても実時間は伸びない。重い実描画（約 240 秒）と並列のままなので、
 #     待ち時間は実描画で決まる。
 jobs:
-  # 外へ出ない検査と、出る検査をまとめて1ジョブにする。
-  # 実測: 静的 8s ＋ 外部リンク 12s ＋ 検索 86s ＝ 106 秒 → 2 分（束ねる前は 4 分）。
-  # ⚠ 落ちたときに早く分かるよう、**速いものから**並べる。
-  checks:
-    # ⚠ **既定は 360 分（6 時間）。**気づかないとその間ずっと枠を食う。
-    #   実測（2026-08-18・成功した 12 回）: 1分33秒 〜 1分48秒。
-    #   ⚠ `main` では外部リンクを全部（8 本）叩くので、そのぶんの余裕を見て 10 分。
-    timeout-minutes: 10
-    name: 静的検査・外部リンク
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          # ⚠ 外部リンク（足した分）が、比べる相手（base）を要る
-          fetch-depth: 0
-          # ⚠ 認証情報を .git/config に残さない。fork の PR で走るコードに拾わせない
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: "22"
-      # 入れるのは ESLint とその依存だけ（package-lock.json の版のまま）。入れるときに走るスクリプトは動かさない。
-      #   取れないときは、ここで赤になる。npm ci が通ること自体も、デプロイの前提条件。
-      - run: npm ci --ignore-scripts
-
-      # ⚠ ここでは外へ1本も出ない。外部リンクは「何本あるか」を数えるだけで、
-      #   生死は下の2つが見る。数えるだけでも、走査そのものが壊れたら止まる
-      #   （2026-08-14 に readdir で落ちたのを、マージ後まで見逃した）。
-      - name: 構文・デプロイ設定・出典・OGP・外部から来た文字列
-        run: node test/check.mjs
-
-      # 決まりは eslint.config.mjs。いまある違反は eslint-suppressions.json に控えてあり、増えた分だけ落ちる。
-      - name: 名前の決まりと、使っていない変数
-        run: npm run lint
-
-      # ⚠ **PR ごとに外部サイトを叩かない**方針は変えていない。
-      #   叩くのは「このブランチで新しく足した URL」だけで、実測（直近12コミット）で
-      #   平均 0.00 本／PR・最大 0 本。ほとんどの PR は外へ1本も出ない。
-      #   ⚠ ここは落ちてよい。足したばかりの URL に一度も到達できないのは、
-      #     ほぼこちらの打ち間違いだから（既知の TLS の件だけは警告のまま／1回再試行する）。
-      # ⚠ fork の PR では skip する。新しい URL を足されると、その URL へ実際に出る。
-      #   見知らぬ人が書いた宛先へ、こちらの CI から通信させない。
-      - name: 外部リンク（このブランチで足した分）
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          BASE: ${{ github.event.pull_request.base.ref }}
-        # ⚠ ここで `git fetch` しない。persist-credentials: false にしてあるので、
-        #   private リポジトリでは認証できずに落ちる（実際に落ちた: 2026-08-15
-        #   "could not read Username for 'https://github.com'"）。
-        #   上の checkout が fetch-depth: 0 で全ブランチを取っているので、
-        #   origin/<base> はもう手元にある。
-        # ⚠ 万一取れていなければ check.mjs が「比べる相手を読めなかったので全部叩く」と
-        #   言って 8 本叩く（掟: 取れなかったを「無い」と言わない）。
-        #   **ログにその警告が出ていないこと**で、比較できていることを確かめる。
-        run: node test/check.mjs --links-new=origin/"$BASE"
-
-      # PR ごとに外部サイトを叩くのは迷惑なので、main と定期実行のときだけ。
-      # ⚠ ここは既存のリンクも含めて 8 本すべてを見るので、相手先の一時的な不調が混ざる。
-      #   だから**この段だけ**落ちても止めない（continue-on-error は step にも書ける）。
-      - name: 外部リンク（全部）
-        if: github.event_name != 'pull_request'
-        continue-on-error: true
-        run: node test/check.mjs --links
-
-
-  # ⚠ **検索を独立したジョブにした**（2026-08-22。Owner 判断）。
-  #   ⚠ **理由は速さではない。**⚠ **検索の実装（Repository の切り出し・hidetzu/konjaku#181）を
-  #     進めながら、⚠ そこだけを見て回せるようにする。**
-  #   ⚠ **落ちたときに、⚠ 何が壊れたのかがジョブ名で分かる**（⚠ 静的検査に埋もれない）。
-  # ⚠ **fixture で回す**（hidetzu/konjaku#204）。⚠ **外へは 1 本も出ない。**
-  #   ⚠ **前は 42 語を地理院へ投げ、⚠ 73 秒（静的ジョブ 85 秒の 86%）を使っていた。**
-  #   ⚠ **その大半は待ち**（10req/10秒 の制限に合わせた 1.5 秒 × 42 語）。
-  # ⚠ **fork の skip をやめられた。**⚠ **前は fork の PR で検索の並びを検証していなかった**
-  #   （⚠ 地理院へ通信が飛ぶため skip していた）。⚠ **外へ出ないので、⚠ もう skip しない。**
-  # ⚠ **相手先が生きているかは、⚠ 下の別ジョブが定期・手動で見る。**
-  #   ⚠ **fixture にしたことで、⚠ 誰も相手先を見なくなる**のが、⚠ この変更のいちばんの危険。
-  search:
-    name: 検索の並び（42語・fixture）
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: "22"
-      # ⚠ **口の作り**（1検索1リクエスト・再試行・時間切れ・形）。⚠ **外へは出ない。**
-      #   ⚠ **本番の口をそのまま動かす**（2026-08-22。hidetzu/konjaku#181）。
-      - name: 住所検索の口（1検索1リクエスト / 再試行の上限 / 時間切れ / 形）
-        run: node test/repository-check.mjs
-      # ⚠ **並べ替えの回帰。**⚠ **こちらも本番の口を通す**（⚠ fixture は fetch の応答として渡す）。
-      - name: 42語の回帰（1位27以上 / 3位内34以上 / 圏外0 / 誤発火0 / 決められない語で発火0）
-        run: node test/search-check.mjs
+  # 静的検査と検索の並びは static.yml に在る。PR では、あちらがじかに動く。ここで呼ぶのは、main への push・週 1 回・手動のときだけ。
+  static:
+    name: 静的と検索を呼ぶ
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/static.yml
 
   # ⚠ **本物の地理院と話せるか**だけを見る（2026-08-22。hidetzu/konjaku#204）。
   #   ⚠ **PR では走らせない。**⚠ 定期（週 1）と手動のときだけ。
@@ -564,7 +474,7 @@ jobs:
   #
   # ⚠ **なぜ Workers Builds ではなく、⚠ ここから出すか**（`docs/adr/0070` の続き）:
   #   ⚠ **Cloudflare 側は、⚠ GitHub の検査の緑を待てない。**⚠ **赤のまま出る。**
-  #   ⚠ **ここなら `needs:` で、⚠ 門番の後ろに置ける**（⚠ 下の 3 つが全部緑のときだけ走る）。
+  #   ⚠ **ここなら `needs:` で、⚠ 門番の後ろに置ける**（⚠ 静的検査・検索の並び・実描画が全部緑のときだけ走る）。
   #
   # ⚠ **Cloudflare 側の Workers Builds は、⚠ こちらからは止められない**（⚠ ダッシュボードの設定）。
   #   ⚠ **切っていないと、⚠ 検査を待たずに出る経路が残る。**⚠ **これは人が確かめること。**
@@ -584,11 +494,11 @@ jobs:
   #   ⚠ `pull_request` には、⚠ そもそも secrets が渡らないが、⚠ 条件でも閉じておく。
   deploy:
     name: 本番を出す（konjaku）
-    # ⚠ **門番 3 つの後ろ。**⚠ **`render` は `always()` の門番なので、⚠ 必ず結果を返す**
+    # ⚠ **静的と検索（static.yml の 2 つ）と、門番の後ろ。**⚠ **`render` は `always()` の門番なので、⚠ 必ず結果を返す**
     #   （⚠ 返さない者を `needs` に置くと、⚠ ここが永久に待ちになる）。
-    needs: [checks, search, render]
-    # 実描画を飛ばすと、GitHub は、その後ろのジョブまで飛ばす。だから、3 つとも緑であることを、ここに書く
-    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.search.result == 'success' && needs.render.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [static, render]
+    # 実描画を飛ばすと、GitHub は、その後ろのジョブまで飛ばす。だから、2 つとも緑であることを、ここに書く
+    if: ${{ !cancelled() && needs.static.result == 'success' && needs.render.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     # ⚠ **この段だけ、⚠ 印を作れる**（⚠ 全体の既定は `contents: read`）。
     #   ⚠ **広げるのはここ 1 つ。**⚠ **他の段は読むだけのまま。**
     permissions:

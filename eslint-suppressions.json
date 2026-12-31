@@ -171,7 +171,7 @@
   },
   "test/check/deliver.mjs": {
     "no-unused-vars": {
-      "count": 3
+      "count": 2
     },
     "no-warning-comments": {
       "count": 233
