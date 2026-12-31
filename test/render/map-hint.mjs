@@ -13,7 +13,7 @@ const selectMode = (page, m) => page.locator(`#modes [data-mode="${m}"]`).click(
 const readHint = (page) => page.evaluate(() => { const e = document.getElementById("mapHint"); return e?.checkVisibility() ? e.innerText.replace(/\s+/g, " ").trim() : ""; });
 const mapBox = (page) => page.locator("#map").boundingBox();
 const centerOf = (page, s) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, s);
-const readPlace = (page) => page.evaluate(() => sessionStorage.getItem(KonjakuPlaceArg.MEMORY));
+const readPlace = (page) => page.evaluate(() => sessionStorage.getItem("konjaku-place-v1"));
 
 // 碑を通る横の線で、区分が替わる。本物の資料に頼らない。選ぶ場所は、碑の 100m ほど南
 const landformTable = JSON.parse(readFileSync(new URL("../../public/data/landform.json", import.meta.url), "utf8"));
@@ -33,7 +33,7 @@ const serveShapes = async (page) => {
 };
 const placeChanged = async (page, start) => {
   await passTime(page, 700);   // 止まったと見なす 350ms を越える
-  await waitUntil(page, (start) => sessionStorage.getItem(KonjakuPlaceArg.MEMORY) !== start, "離すと、場所が替わる", start);
+  await waitUntil(page, (start) => sessionStorage.getItem("konjaku-place-v1") !== start, "離すと、場所が替わる", start);
   await waitForAnswer(page);
 };
 

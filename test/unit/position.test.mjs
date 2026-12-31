@@ -1,0 +1,143 @@
+// 位置の知らせ。いつ、何回、どの場所が届くか。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createPosition, SETTLE_MS } from "../../public/application/position.js";
+
+// 時計は手で進める。場所は、比べやすい字にする
+const setUp = () => {
+  const errors = [], waits = [];
+  const map = { center: "A" };
+  const position = createPosition({
+    readPoint: () => map.center, report: (error) => errors.push(error.message),
+    startWait: (run, ms) => { const wait = { run, ms }; waits.push(wait); return () => { const i = waits.indexOf(wait); if (i >= 0) waits.splice(i, 1); }; },
+  });
+  const pass = () => { for (const { run } of waits.splice(0)) run(); };
+  const record = () => { const seen = []; position.onPlace(({ state, point }) => { seen.push(`${state} ${point}`); }); return seen; };
+  return { position, map, errors, waits, pass, record };
+};
+const later = () => new Promise((resolve) => setTimeout(resolve));
+
+test("範囲は描くたびに届き、選んだ場所は止まってから 1 回だけ届く", () => {
+  const { position, map, waits, pass, record } = setUp(), views = [], places = record();
+  position.onView((view) => { views.push(view); });
+  for (let i = 0; i < 10; i++) position.showView(i);
+  assert.deepEqual([views.length, places], [10, []]);
+  for (const center of ["B", "C"]) { map.center = center; position.settleLater(); }
+  assert.deepEqual(waits.map(({ ms }) => ms), [SETTLE_MS], "待つのは、あとの 1 つだけ");
+  pass();
+  assert.deepEqual(places, ["moving null", "moving null", "selected C"]);
+});
+
+test("待つ時間は 350 ミリ秒", () => { assert.equal(SETTLE_MS, 350); });
+
+test("場所は、決まった時に読む。待つあいだに地図が動けば、動いた先になる", () => {
+  const { position, map, pass, record } = setUp(), places = record();
+  position.settleLater(); map.center = "B"; pass();
+  assert.equal(places.at(-1), "selected B");
+});
+
+test("開いたときは待たずに届き、「途中」を挟まない", () => {
+  const { position, waits, record } = setUp(), places = record();
+  position.settleNow();
+  assert.deepEqual([places, waits.length], [["selected A"], 0]);
+});
+
+test("触って止めると届かず、離すと待ち直して届く。「途中」は増えない", () => {
+  const { position, waits, pass, record } = setUp(), places = record();
+  position.settleLater(); position.hold(); pass();
+  assert.deepEqual(places, ["moving null"]);
+  position.resume();
+  assert.deepEqual(waits.map(({ ms }) => ms), [SETTLE_MS]);
+  position.resume(); pass();
+  assert.deepEqual(places, ["moving null", "selected A"], "続けて離しても 1 回");
+});
+
+test("途中のあいだも前の場所は残り、その答えは捨てない。次が決まると止める", () => {
+  const { position, map, pass } = setUp(), places = [];
+  position.onPlace((place) => { places.push(place); });
+  position.settleNow(); map.center = "B"; position.settleLater();
+  const [first, moving] = places;
+  assert.deepEqual([moving.state, moving.point, moving.signal === first.signal, first.signal.aborted], ["moving", "A", true, false]);
+  pass();
+  assert.deepEqual([first.signal.aborted, places.at(-1).point, places.at(-1).signal.aborted], [true, "B", false]);
+});
+
+test("同じ場所を選び直しても、もう一度届く。読めなかった答えを、引き直せる", () => {
+  const { position, pass, record } = setUp(), places = record();
+  position.settleNow(); position.settleLater(); pass();
+  assert.deepEqual(places, ["selected A", "moving A", "selected A"]);
+});
+
+test("discard は、いまの場所の答えだけを止める。待っている次の場所は届く", () => {
+  const { position, map, pass } = setUp(), places = [];
+  position.discard();
+  position.onPlace((place) => { places.push(place); });
+  position.settleNow(); map.center = "B"; position.settleLater(); position.discard();
+  assert.equal(places[0].signal.aborted, true);
+  pass();
+  assert.deepEqual([places.at(-1).point, places.at(-1).signal.aborted], ["B", false]);
+});
+
+test("あとから登録しても、いまの場所がすぐ届く。まだ何も無ければ届かない", () => {
+  const { position, record } = setUp(), early = record();
+  assert.deepEqual(early, []);
+  position.settleNow();
+  assert.deepEqual(record(), ["selected A"]);
+  position.settleLater();
+  assert.deepEqual(record(), ["moving A"], "途中でも、前の場所が分かる");
+});
+
+test("登録した順に届き、解除すると届かない。知らせの途中で解除しても", () => {
+  const { position } = setUp(), seen = [];
+  position.onView(() => { seen.push("1"); stop(); });
+  const stop = position.onView(() => { seen.push("2"); });
+  position.onView(() => { seen.push("3"); });
+  position.showView("範囲"); position.showView("範囲");
+  assert.deepEqual(seen, ["1", "3", "1", "3"]);
+});
+
+test("1 つが落ちても、ほかへ届く。あとから落ちた物も外に出る", async () => {
+  const { position, errors, pass } = setUp();
+  let count = 0;
+  position.onPlace(() => { throw new Error("すぐ"); });
+  position.onPlace(async () => { await null; throw new Error("あとで"); });
+  position.onPlace(() => { count++; });
+  position.settleLater(); pass(); await later();
+  assert.equal(count, 2, "落ちても、待つのは止まらない");
+  assert.deepEqual(errors, ["すぐ", "すぐ", "あとで", "あとで"]);
+});
+
+test("report を渡さないときと、report が落ちたときも、後ろへ届き、間違いは外へ出る", async () => {
+  const caught = [], before = process.listeners("uncaughtException");
+  process.removeAllListeners("uncaughtException");
+  process.on("uncaughtException", (error) => caught.push(error.message));
+  let count = 0;
+  try {
+    for (const report of [undefined, () => { throw new Error("report"); }]) {
+      const position = createPosition({ readPoint: () => "A", report });
+      position.onPlace(() => { throw new Error("受け手"); });
+      position.onPlace(() => { count++; });
+      position.settleNow(); await later();
+    }
+  } finally {
+    process.removeAllListeners("uncaughtException");
+    for (const listener of before) process.on("uncaughtException", listener);
+  }
+  assert.deepEqual([count, caught], [2, ["受け手", "受け手", "report"]]);
+});
+
+test("受け手の中で次の知らせを出しても、古い値はあとから届かない", () => {
+  const { position, map, waits, pass } = setUp(), views = [], places = [];
+  position.onView((view) => { if (view === 1) position.showView(2); });
+  position.onView((view) => { views.push(view); });
+  position.showView(1);
+  assert.deepEqual(views, [2]);
+
+  let hasSelected = false;
+  position.onPlace(() => { if (!hasSelected) { hasSelected = true; map.center = "B"; position.settleNow(); } });
+  position.onPlace(({ state, point }) => { places.push(`${state} ${point}`); });
+  position.settleLater();
+  assert.deepEqual([places, waits.length], [["selected B"], 0], "選び直したあとに、前の分の時計を始めない");
+  pass();
+  assert.deepEqual(places, ["selected B"]);
+});
