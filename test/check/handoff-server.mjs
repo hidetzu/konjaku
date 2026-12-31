@@ -1,20 +1,20 @@
-// 静的検査 — ⚠ **合言葉の口（サーバ側）**。
+// 静的検査 — **合言葉の口（サーバ側）**。
 //
-// ⚠ **本物のサーバの入口を、⚠ そのまま動かす**（⚠ 字面を写さない。`CLAUDE.md` §3）。
-//   ⚠ **D1 だけを偽にする。**⚠ **外へは 1 本も出ない。**⚠ ブラウザも要らない。
+// **本物のサーバの入口を、そのまま動かす**（字面を写さない。`CLAUDE.md` §3）。
+//   **D1 だけを偽にする。****外へは 1 本も出ない。**ブラウザも要らない。
 //
-// ⚠ **見るのは「利用者から見た契約」**（`.claude/rules/testing.md`）。
-//   ⚠ **返す形・状態番号・「無い」と「切れた」の区別。**
-//   ⚠ **中の変数や SQL の字面は見ない**（⚠ それは実装の手順を固定するだけ）。
+// **見るのは「利用者から見た契約」**（`.claude/rules/testing.md`）。
+//   **返す形・状態番号・「無い」と「切れた」の区別。**
+//   **中の変数や SQL の字面は見ない**（それは実装の手順を固定するだけ）。
 //
-// ⚠ **偽の D1 は、⚠ 本物の代わりではない。**⚠ **本物と話せるかは、⚠ 出したあとにしか分からない。**
-//   ⚠ **ここで言えるのは「この振る舞いを実装している」までで、⚠ 「動いている」ではない**
+// **偽の D1 は、本物の代わりではない。****本物と話せるかは、出したあとにしか分からない。**
+//   **ここで言えるのは「この振る舞いを実装している」までで、「動いている」ではない**
 //   （`CLAUDE.md` §1）。
 
 import { join } from "node:path";
 import { readFileSync, existsSync } from "node:fs";
 import { ROOT, ok, bad, warn, head, HEAD_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
-// ⚠ **偽の D1 は、⚠ 実描画からも使う。**⚠ **だから 1 か所に置いた**（2026-08-29）。
+// **偽の D1 は、実描画からも使う。****だから 1 か所に置いた**（2026-08-29）。
 import { fakeDb } from "../handoff-fake-d1.mjs";
 
 head("合言葉の口（サーバ）");
@@ -25,7 +25,7 @@ if (!existsSync(WORKER) || !existsSync(CORE)) {
   bad("server/worker.js か server/handoff.js が無い（⚠ サーバ側の置き場。入口は server/worker.js、中身は server/handoff.js）");
 } else {
 
-// ⚠ **動かすのは中身のほう。**⚠ **サーバの入口は、渡すだけ**（2026-08-30）。
+// **動かすのは中身のほう。****サーバの入口は、渡すだけ**（2026-08-30）。
 const W = await import("../../server/handoff.js");
 
 const req = (url, init = {}) => new Request(`https://example.invalid${url}`, {
@@ -38,14 +38,14 @@ const post = (payload, headers) => req("/api/handoff", {
 
 const NOW = 1_756_400_000_000;
 
-// ---- ⚠ ⓪ 入口のかたち ----
-// ⚠ **workerd は、⚠ 入口の名前つき `export` を「入口か class」として検査する**（2026-08-30 に踏んだ）。
-//   ⚠ **`export const ALPHABET = "…"` を置いていたら、⚠ `wrangler dev --local` が起動しなかった。**
-//   ⚠ **本番は受け付けていたし、⚠ `deploy --dry-run` も通った。**⚠ **落ちるのは手元だけ。**
-//   ⚠ **だから、⚠ 検査で見張る**（⚠ 戻すと、⚠ また手元で本物を動かせなくなる）。
+// ---- ⓪ 入口のかたち ----
+// **workerd は、入口の名前つき `export` を「入口か class」として検査する**（2026-08-30 に踏んだ）。
+//   **`export const ALPHABET = "…"` を置いていたら、`wrangler dev --local` が起動しなかった。**
+//   **本番は受け付けていたし、`deploy --dry-run` も通った。****落ちるのは手元だけ。**
+//   **だから、検査で見張る**（戻すと、また手元で本物を動かせなくなる）。
 {
   const src = readFileSync(WORKER, "utf8");
-  // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ 説明の字面を自分で拾わないため）
+  // **コメントを先に落とす**（`CLAUDE.md` §5。説明の字面を自分で拾わないため）
   const entity = src.replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
   const named = [...entity.matchAll(/^export\s+(?!default\b)(\S+)\s*([A-Za-z0-9_$]*)/gm)]
     .map((m) => `${m[1]} ${m[2]}`.trim());
@@ -54,16 +54,16 @@ const NOW = 1_756_400_000_000;
     : bad(`Worker の入口に名前つき export がある: ${named.join(" / ")}`
         + "。⚠ **`wrangler dev --local` が起動しなくなる**（⚠ 本番と `--dry-run` は通るので気づけない）");
 
-  // ⚠ **名前は問わない**（2026-09-01。⚠ 入口が 1 つになり、⚠ `route as handoff` で借りている）。
-  //   ⚠ **見るのは「中身を、合言葉の側から借りていること」**。⚠ **入口へ書き戻していないこと。**
+  // **名前は問わない**（2026-09-01。入口が 1 つになり、`route as handoff` で借りている）。
+  //   **見るのは「中身を、合言葉の側から借りていること」**。**入口へ書き戻していないこと。**
   /^\s*import\s+\{[^}]*\broute\b[^}]*\}\s+from\s+"\.\/handoff\.js"/m.test(entity)
     ? ok("Worker の入口は、⚠ 中身を server/handoff.js から借りている")
     : bad("Worker の入口が server/handoff.js の route を読んでいない（⚠ 中身が入口へ戻っている可能性）");
 }
 
-// ---- ⚠ ① 合言葉の字 ----
-// ⚠ **`docs/adr/0072` の数字が、⚠ 字の数を決めている**（⚠ 1,099,511,627,776 ＝ 32⁸）。
-//   ⚠ **30 文字だと 30⁸ ＝ 656,100,000,000 で合わない。**
+// ---- ① 合言葉の字 ----
+// **`docs/adr/0072` の数字が、字の数を決めている**（1,099,511,627,776 ＝ 32⁸）。
+//   **30 文字だと 30⁸ ＝ 656,100,000,000 で合わない。**
 {
   const n = W.ALPHABET.length;
   const ways = BigInt(n) ** BigInt(W.CODE_LENGTH);
@@ -72,7 +72,7 @@ const NOW = 1_756_400_000_000;
     : bad(`合言葉の組み合わせが、決めた数と違う: ${ways}（決めたのは 1,099,511,627,776）`
         + "。⚠ **ADR の確率の数字が、⚠ そのまま意味を失う**");
 
-  // ⚠ **読み違える字を、⚠ 出す側に入れない**（⚠ 打つ側で寄せる）
+  // **読み違える字を、出す側に入れない**（打つ側で寄せる）
   const confusing = [..."ILOU"].filter((c) => W.ALPHABET.includes(c));
   confusing.length
     ? bad(`合言葉に読み違えやすい字が入っている: ${confusing.join(" ")}`)
@@ -83,8 +83,8 @@ const NOW = 1_756_400_000_000;
     : bad("合言葉の字が重複している（⚠ 出る確率が偏る）");
 }
 
-// ---- ⚠ ② 打たれた字の寄せ方 ----
-// ⚠ **画面が「大文字と小文字は区別しません」と言っている**。
+// ---- ② 打たれた字の寄せ方 ----
+// **画面が「大文字と小文字は区別しません」と言っている**。
 {
   const cases = [
     ["小文字", "k7qm3xvr", "K7QM3XVR"],
@@ -100,7 +100,7 @@ const NOW = 1_756_400_000_000;
     : ok(`打たれた字は、⚠ 照合できる形に寄る（${cases.length} 通り）`);
 }
 
-// ---- ⚠ ③ 預けて、取り出す ----
+// ---- ③ 預けて、取り出す ----
 {
   const env = { DB: fakeDb() };
   const res = await W.postHandoff(post("2H4sIAAAA"), env, NOW);
@@ -113,13 +113,13 @@ const NOW = 1_756_400_000_000;
     ? ok(`預けると、合言葉と期限と長さが返る（${body.code.length} 文字 ／ ttl_sec=${body.ttl_sec}）`)
     : bad(`預けたときの返しが契約と違う: ${res.status} ${JSON.stringify(body)}`);
 
-  // ⚠ **合言葉そのものを置いていないこと**
+  // **合言葉そのものを置いていないこと**
   const stored = [...env.DB.rows.keys()];
   stored.some((k) => k.includes(body.code))
     ? bad("合言葉そのものが D1 に置かれている（⚠ ハッシュを置くと決めてある）")
     : ok("D1 に置いているのは合言葉のハッシュだけ（⚠ 合言葉そのものではない）");
 
-  // ⚠ **取り出しても消さない。**⚠ **期限内なら何度でも**（`docs/adr/0072`）
+  // **取り出しても消さない。****期限内なら何度でも**（`docs/adr/0072`）
   const one = await W.getHandoff(req(`/api/handoff/${body.code}`), env, body.code, NOW + 1000);
   const two = await W.getHandoff(req(`/api/handoff/${body.code}`), env,
     body.code.toLowerCase(), NOW + 2000);
@@ -130,8 +130,8 @@ const NOW = 1_756_400_000_000;
     : bad(`取り出しが契約と違う: 1 回目 ${one.status} ／ 2 回目 ${two.status}`);
 }
 
-// ---- ⚠ ④ 「無い」と「切れた」を分ける ----
-// ⚠ **ここが掟に直接触る**（`CLAUDE.md` §1）。⚠ **同じ形で返すと、⚠ 画面が言い分けられない。**
+// ---- ④ 「無い」と「切れた」を分ける ----
+// **ここが掟に直接触る**（`CLAUDE.md` §1）。**同じ形で返すと、画面が言い分けられない。**
 {
   const env = { DB: fakeDb() };
   const made = await (await W.postHandoff(post("x"), env, NOW)).json();
@@ -150,13 +150,13 @@ const NOW = 1_756_400_000_000;
   (never.status === 404 && n.error === "not_found")
     ? ok("知らない合言葉は 404 not_found")
     : bad(`知らない合言葉が 404 にならない: ${never.status}`);
-  // ⚠ **同じ字で返していないこと**（⚠ 同じにすると、⚠ 出し直すのか打ち直すのか分からない）
+  // **同じ字で返していないこと**（同じにすると、出し直すのか打ち直すのか分からない）
   e.error !== a.error
     ? ok("「切れた」と「無い」を、⚠ 別の字で返している")
     : bad("「切れた」と「無い」が同じ字で返っている（⚠ 画面が言い分けられない）");
 }
 
-// ---- ⚠ ⑤ 失敗の返し方 ----
+// ---- ⑤ 失敗の返し方 ----
 {
   const env = { DB: fakeDb(), HANDOFF_MAX_PAYLOAD: "10" };
   const big = await W.postHandoff(post("12345678901"), env, NOW);
@@ -177,9 +177,9 @@ const NOW = 1_756_400_000_000;
     : bad(`預かれなかったときが 503 store_unavailable にならない: ${down.status}`);
 }
 
-// ---- ⚠ ⑥ 試行回数の制限 ----
-// ⚠ **`docs/adr/0072` の確率は、⚠ ここが在ることを前提にしている。**
-//   ⚠ **無いと、⚠ ADR の数字がそのまま意味を失う。**
+// ---- ⑥ 試行回数の制限 ----
+// **`docs/adr/0072` の確率は、ここが在ることを前提にしている。**
+//   **無いと、ADR の数字がそのまま意味を失う。**
 {
   const env = { DB: fakeDb(), HANDOFF_ATTEMPT_LIMIT: "5", HANDOFF_ATTEMPT_WINDOW_SEC: "60" };
   let last;
@@ -193,7 +193,7 @@ const NOW = 1_756_400_000_000;
     : bad(`試行回数を制限していない: ${last.status} ${JSON.stringify(body)}`
         + "（⚠ **当てられにくさの計算が、⚠ そのまま意味を失う**）");
 
-  // ⚠ **形が違うものも数えていること**（⚠ 数えないと、⚠ 形だけ整えて素通りできる）
+  // **形が違うものも数えていること**（数えないと、形だけ整えて素通りできる）
   const env2 = { DB: fakeDb(), HANDOFF_ATTEMPT_LIMIT: "2" };
   await W.getHandoff(req("/api/handoff/!"), env2, "!", NOW);
   await W.getHandoff(req("/api/handoff/!"), env2, "!", NOW);
@@ -204,9 +204,9 @@ const NOW = 1_756_400_000_000;
         + "（⚠ **形だけ整えずに総当たりできてしまう**）");
 }
 
-// ---- ⚠ ⑥の2 `%` の表記が壊れた合言葉 ----
-// ⚠ **`decodeURIComponent` が投げて、⚠ 500 になっていた**（2026-12-29）。
-//   ⚠ **住所を戻すのは `route` なので、⚠ `getHandoff` ではなく `route` から見る。**
+// ---- ⑥の2 `%` の表記が壊れた合言葉 ----
+// **`decodeURIComponent` が投げて、500 になっていた**（2026-12-29）。
+//   **住所を戻すのは `route` なので、`getHandoff` ではなく `route` から見る。**
 {
   const callApi = (text, env, init) => W.route(req(`/api/handoff/${text}`, init), env, NOW)
     .catch((e) => ({ status: `例外（${e.name}）`, headers: new Headers(), json: async () => ({}) }));
@@ -224,14 +224,14 @@ const NOW = 1_756_400_000_000;
     ? bad(`% の表記が壊れた合言葉が 404 not_found にならない: ${differing.join(" ／ ")}`)
     : ok(`% の表記が壊れた合言葉は 404 not_found（⚠ 500 にしない。${broken.length} 通り）`);
 
-  // ⚠ **正しい表記は、⚠ これまでどおり通ること**
+  // **正しい表記は、これまでどおり通ること**
   const notation = [...code].map((c) => `%${c.charCodeAt(0).toString(16)}`).join("");
   const correct = await callApi(notation, env);
   correct.status === 200
     ? ok("正しい % 表記の合言葉は、⚠ そのまま取り出せる")
     : bad(`正しい % 表記の合言葉で取り出せない: ${correct.status}`);
 
-  // ⚠ **壊れたものも、⚠ 試した回数に入ること**（⚠ 先に返す形にすると、⚠ ここが落ちる）
+  // **壊れたものも、試した回数に入ること**（先に返す形にすると、ここが落ちる）
   const env2 = { DB: fakeDb(), HANDOFF_ATTEMPT_LIMIT: "2" };
   await callApi("%", env2);
   await callApi("%zz", env2);
@@ -241,7 +241,7 @@ const NOW = 1_756_400_000_000;
     : bad(`% の表記が壊れた合言葉が、⚠ 試行に数えられていない: ${thirdTime.status}`);
 }
 
-// ---- ⚠ ⑦ 振り分け ----
+// ---- ⑦ 振り分け ----
 {
   const env = { DB: fakeDb() };
   const wrongMethod = await W.route(req("/api/handoff", { method: "GET" }), env, NOW);
@@ -251,8 +251,8 @@ const NOW = 1_756_400_000_000;
     : bad(`振り分けが契約と違う: GET /api/handoff=${wrongMethod.status} ／ /api/nope=${unknown.status}`);
 }
 
-// ---- ⚠ ⑧ 設定の出どころ ----
-// ⚠ **画面は `ttl_sec` から文を作る。**⚠ **数字を 2 か所に持たない**（`docs/adr/0072`）。
+// ---- ⑧ 設定の出どころ ----
+// **画面は `ttl_sec` から文を作る。****数字を 2 か所に持たない**（`docs/adr/0072`）。
 {
   const env = { DB: fakeDb(), HANDOFF_TTL_SEC: "60" };
   const b = await (await W.postHandoff(post("x"), env, NOW)).json();
@@ -261,10 +261,10 @@ const NOW = 1_756_400_000_000;
     : bad(`期限を環境変数で変えられない: ttl_sec=${b.ttl_sec} expires_at=${b.expires_at - NOW}`);
 }
 
-// ---- ⚠ ⑨ 中身を読んでいないこと ----
-// ⚠ **`docs/adr/0071` の核心。**⚠ **サーバに「50m」も「どう混ぜるか」も書かない。**
-//   ⚠ **書くと、⚠ 同じ問いに答える実装が 2 つになる**（`CLAUDE.md` §3）。
-// ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ この注記自身を拾わないため）。
+// ---- ⑨ 中身を読んでいないこと ----
+// **`docs/adr/0071` の核心。****サーバに「50m」も「どう混ぜるか」も書かない。**
+//   **書くと、同じ問いに答える実装が 2 つになる**（`CLAUDE.md` §3）。
+// **コメントを先に落とす**（`CLAUDE.md` §5。この注記自身を拾わないため）。
 {
   const code = readFileSync(WORKER, "utf8").replace(HEAD_COMMENT, "");
   const forbiddenWays = [
@@ -275,8 +275,8 @@ const NOW = 1_756_400_000_000;
     ["latitude", "⚠ 座標を見ている"],
     ["merge", "⚠ 混ぜ方を持っている（⚠ 端末の仕事）"],
   ];
-  // ⚠ **`request.json()` は口の形を読むためのもの**（⚠ `payload` の中身ではない）。
-  //   ⚠ **そこだけ外してから見る。**⚠ 外し方を広げない。
+  // **`request.json()` は口の形を読むためのもの**（`payload` の中身ではない）。
+  //   **そこだけ外してから見る。**外し方を広げない。
   const body = code.replace(/await request\.json\(\)/g, "");
   const hit = forbiddenWays.filter(([w]) => body.includes(w)).map(([w, why]) => `${w} ${why}`);
   hit.length
@@ -284,12 +284,12 @@ const NOW = 1_756_400_000_000;
     : ok(`サーバは荷物の中身を読んでいない（⚠ ${forbiddenWays.length} 通りで見た）`);
 }
 
-// ---- ⚠ ⑩ まだ配信につながっていないことを、⚠ 黙って進めない ----
-// ⚠ **ここを緑にしない。**⚠ **口が在っても、⚠ 配信の設定が `main` と D1 を
-//   ⚠ 持たなければ、⚠ 本番では 1 度も動かない**。
-// ⚠ **落とさない理由**: ⚠ **D1 を作るのは、⚠ アカウントに実体を作る操作。**
-//   ⚠ **できるまでのあいだ、⚠ 検査ごと赤にすると、⚠ 他の作業まで止まる。**
-// ⚠ **黙らせない理由**: ⚠ **「実装した」と「動いている」は別**（`CLAUDE.md` §1）。
+// ---- ⑩ まだ配信につながっていないことを、黙って進めない ----
+// **ここを緑にしない。****口が在っても、配信の設定が `main` と D1 を
+//   持たなければ、本番では 1 度も動かない**。
+// **落とさない理由**: **D1 を作るのは、アカウントに実体を作る操作。**
+//   **できるまでのあいだ、検査ごと赤にすると、他の作業まで止まる。**
+// **黙らせない理由**: **「実装した」と「動いている」は別**（`CLAUDE.md` §1）。
 {
   const cfg = JSON.parse(readFileSync(join(ROOT, "wrangler.jsonc"), "utf8")
     .replace(HEAD_COMMENT, "").replace(/,(\s*[}\]])/g, "$1"));

@@ -1,18 +1,18 @@
 // 実描画 — v0.1.0（`public-next/`）。
 //
-// ⚠ **この suite だけを回せる**: `node test/render.mjs --suite=next`
-// ⚠ **β とは別の Worker なので、⚠ 別のサーバに立てている**（`origin: NEXT_BASE`）。
+// **この suite だけを回せる**: `node test/render.mjs --suite=next`
+// **β とは別の Worker なので、別のサーバに立てている**（`origin: NEXT_BASE`）。
 //
-// ⚠ **なぜ要るか**（2026-08-29）。⚠ **1 日で 2 件、⚠ 静的検査が緑のまま通した**:
+// **なぜ要るか**（2026-08-29）。**1 日で 2 件、静的検査が緑のまま通した**:
 //
-//     ⚠ **写真の全面に、⚠ 前に塗った地形分類の青が乗っていた**
-//       ⚠ 描くのをやめただけで、⚠ canvas が前の絵を持ったままだった
-//     ⚠ **地理院タイルの出典が、⚠ 1 つも出ていなかった**
-//       ⚠ 地図を手で組んでいるので、⚠ MapLibre の帰属表示が付いてこない
+//     **写真の全面に、前に塗った地形分類の青が乗っていた**
+//       描くのをやめただけで、canvas が前の絵を持ったままだった
+//     **地理院タイルの出典が、1 つも出ていなかった**
+//       地図を手で組んでいるので、MapLibre の帰属表示が付いてこない
 //
-//   ⚠ **どちらも字を見る検査では見つからない。**⚠ **絵か、⚠ 実際の寸法でしか出ない。**
+//   **どちらも字を見る検査では見つからない。****絵か、実際の寸法でしか出ない。**
 //
-// ⚠ **道具は `test/render/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
+// **道具は `test/render/lib.mjs` の 1 か所**（ここで持ち直さない）。
 
 import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
@@ -20,19 +20,19 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge, defineReadLandCoverTile, withMotion, ERA_LAYERS, pressTwice } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-// ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
-//   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
-//   ⚠ この 2 つを触っても実描画が回らない**（2026-08-30 に踏んだ）。
+// **合言葉の口は、本物を呼ぶ**（偽なのは D1 だけ）。
+//   **静的に読む。****動的に読むと、`render-scope` が「読んでいない」と見なし、
+//   この 2 つを触っても実描画が回らない**（2026-08-30 に踏んだ）。
 import { fakeDb } from "../handoff-fake-d1.mjs";
 import { metersPerPixel, placeAt, shiftPlace, tileNumber, tilePosition } from "../map-math.mjs";
 import WORKER_NEXT from "../../server/worker.js";
-// ⚠ **判定の一覧は受け側が正本**（⚠ ここで持ち直すと、⚠ 片方だけ古くなる）。
+// **判定の一覧は受け側が正本**（ここで持ち直すと、片方だけ古くなる）。
 import { BORDERS } from "../../server/events.js";
 
-// ⚠ **`?ll=` は緯度,経度の順**。⚠ **逆に書くと、⚠ 黙って既定の場所になる。**
-const TOYOSU = "ll=35.6553,139.7967";     // ⚠ 旧水部・空中写真 7 年代
-const URAYASU = "ll=35.6536,139.9021";   // ⚠ 明治期が「泥地」・地形分類が「旧水部」
-const KASUKABE = "ll=35.9756,139.7523";   // ⚠ 氾濫平野
+// **`?ll=` は緯度,経度の順**。**逆に書くと、黙って既定の場所になる。**
+const TOYOSU = "ll=35.6553,139.7967";     // 旧水部・空中写真 7 年代
+const URAYASU = "ll=35.6536,139.9021";   // 明治期が「泥地」・地形分類が「旧水部」
+const KASUKABE = "ll=35.9756,139.7523";   // 氾濫平野
 // 「この一帯は」が数える範囲（地点を真ん中に、東西 600m・南北 400m ずつ）。経緯度と、段 16 の画素で
 const areaAround = (lon, lat) => {
   const [w, s] = shiftPlace(lon, lat, -600, -400), [e, n] = shiftPlace(lon, lat, 600, 400);
@@ -44,13 +44,13 @@ const areaPixels = (lon, lat) => {
   return { left, top, width: right - left, height: bottom - top };
 };
 
-// ⚠ **v0.1.0 は散歩中のスマホが相手**（`docs/adr/0064`）。⚠ **既定の 1200px では測る意味が薄い。**
-//   ⚠ **実際に踏んだ**（2026-08-29）: ⚠ **年代が横に流れる不具合を、⚠ 1200px では捕まえられなかった**
-//     （⚠ 幅があるので 7 つとも収まってしまう）。⚠ **狭い幅で回す。**
+// **v0.1.0 は散歩中のスマホが相手**（`docs/adr/0064`）。**既定の 1200px では測る意味が薄い。**
+//   **実際に踏んだ**（2026-08-29）: **年代が横に流れる不具合を、1200px では捕まえられなかった**
+//     （幅があるので 7 つとも収まってしまう）。**狭い幅で回す。**
 const SP = { width: 375, height: 667 };
 
-// ⚠ **器ではなく、⚠ 結果の字を待つ**（`CLAUDE.md` §9）。
-//   ⚠ **「器がある」を待つと、⚠ 速い環境では偶然中身も間に合い、⚠ CI でだけ落ちる。**
+// **器ではなく、結果の字を待つ**（`CLAUDE.md` §9）。
+//   **「器がある」を待つと、速い環境では偶然中身も間に合い、CI でだけ落ちる。**
 const waitFor = (page, fn, label) =>
   page.waitForFunction(fn, null, { timeout: 30000 })
     .catch(() => { throw new Error(`${label}が出ないまま 30 秒たった`); });
@@ -129,14 +129,14 @@ const openWhy = async (page) => {
   if (!await page.locator(".why__sum").evaluate((e) => e.parentElement.open)) await page.locator(".why__sum").click();
 };
 
-// ⚠ **狭い幅では、⚠ 写真の年代・根拠・凡例が畳まれている**（`docs/adr/0091`）。
-//   ⚠ **押して開ける**。⚠ **開いていれば何もしない**（⚠ 広い幅・畳む器が無い画面）。
-//   ⚠ **`fold.open = true` と直に書かない。**⚠ **利用者と同じ手順で開く**
-//     （⚠ 押しても開かない形になったら、⚠ ここで落ちてほしい）。
+// **狭い幅では、写真の年代・根拠・凡例が畳まれている**（`docs/adr/0091`）。
+//   **押して開ける**。**開いていれば何もしない**（広い幅・畳む器が無い画面）。
+//   **`fold.open = true` と直に書かない。****利用者と同じ手順で開く**
+//     （押しても開かない形になったら、ここで落ちてほしい）。
 const openPage = async (page) => {
   await raise(page);
   const button = page.locator("#tall");   // 答えの段。狭い幅だけに在る
-  if (await button.count() === 0 || !await button.isVisible()) return false;           // ⚠ 広い幅（畳んでいない）
+  if (await button.count() === 0 || !await button.isVisible()) return false;           // 広い幅（畳んでいない）
   if (await button.getAttribute("aria-expanded") === "true") return false;
   await button.click();
   await page.waitForFunction(() => document.getElementById("app").dataset.tall === "more", null, { timeout: 5000 })
@@ -144,23 +144,23 @@ const openPage = async (page) => {
   return true;
 };
 
-// ⚠ **見出しは「問いへの近さ」順**（2026-08-31。Owner 判断。`public-next/answer.js`）。
-//   ⚠ **前は「確実性の高い順」**で、⚠ **どの土地でも「ここは、…」で始まっていた**（`docs/adr/0030`）。
-//   ⚠ **いまは 4 通りある**（⚠ 4 つ目は 2026-09-06 に足した。hidetzu/konjaku#495。Owner 判断）:
-//     明治期に区分がある      ここは 田 でした（⚠ 上のラベルが「明治期の地図」と名乗る）
+// **見出しは「問いへの近さ」順**（2026-08-31。Owner 判断。`public-next/answer.js`）。
+//   **前は「確実性の高い順」**で、**どの土地でも「ここは、…」で始まっていた**（`docs/adr/0030`）。
+//   **いまは 4 通りある**（4 つ目は 2026-09-06 に足した。hidetzu/konjaku#495。Owner 判断）:
+//     明治期に区分がある      ここは 田 でした（上のラベルが「明治期の地図」と名乗る）
 //     地形分類が昔を名指す    ここは、かつて水面で、その後陸地にされた土地
 //     明治期は無いが地形は在る ここは 低地（水の流れがつくった、平らな低い土地）
-//                             ⚠ **無いことは、⚠ 答えの下の断りへ移した**（⚠ 消していない）
-//     どちらも無い            なぜ無いかを、⚠ 状態ごとに言い分ける（`docs/adr/0056`）
-// ⚠ **字を書き写さない。**⚠ **製品（`KonjakuAnswer`）から借りる。**
-//   ⚠ 書き写すと、⚠ **言い直したときに製品ではなく検査が落ちる**（`.claude/rules/domain.md`）。
+//                             **無いことは、答えの下の断りへ移した**（消していない）
+//     どちらも無い            なぜ無いかを、状態ごとに言い分ける（`docs/adr/0056`）
+// **字を書き写さない。****製品（`KonjakuAnswer`）から借りる。**
+//   書き写すと、**言い直したときに製品ではなく検査が落ちる**（`.claude/rules/domain.md`）。
 const headingShape = (page) => page.evaluate(() => {
   const s = (document.getElementById("gloss")?.textContent ?? "").trim();
   const A = window.KonjakuAnswer;
   if (!A) return { s, shape: null, reason: "KonjakuAnswer が読み込まれていない（この検査が何も見ていない）" };
   if (/^ここは .+ でした$/.test(s)) return { s, shape: "明治期" };
   if (/^ここは、.+/.test(s)) return { s, shape: "地形" };
-  // ⚠ **明治期が無く、⚠ 地形分類が読めているとき**（⚠ 区分名を添える形）
+  // **明治期が無く、地形分類が読めているとき**（区分名を添える形）
   if (/^ここは .+（.+）$/.test(s)) return { s, shape: "地形" };
   const none = Object.keys(A.MEIJI_NONE).find((k) => A.MEIJI_NONE[k] === s);
   return none ? { s, shape: none } : { s, shape: null, reason: "どの形にも当てはまらない" };
@@ -173,9 +173,9 @@ const isAnswerVisible = async (page, where) => {
 
 export const CASES = [
   {
-    // ⚠ **実際に踏んだ**（2026-08-29）: ⚠ 1936–42 の写真の全面に、⚠ 旧水部の青が乗っていた。
-    //   ⚠ **描くのをやめるだけでは足りない。**⚠ **canvas は前に塗った絵を持ったまま。**
-    //   ⚠ **見るのは「塗っていない」ではなく、⚠ 「画素が残っていない」ほう。**
+    // **実際に踏んだ**（2026-08-29）: 1936–42 の写真の全面に、旧水部の青が乗っていた。
+    //   **描くのをやめるだけでは足りない。****canvas は前に塗った絵を持ったまま。**
+    //   **見るのは「塗っていない」ではなく、「画素が残っていない」ほう。**
     name: "写真を出したら、地形分類の色が残っていない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async setup(page) {
       // 足元の 1 枚だけ先に返す。答えはそれで出て、塗りは残りを待つ
@@ -242,10 +242,10 @@ export const CASES = [
   },
 
   {
-    // ⚠ **実際に踏んだ**（2026-08-29）: ⚠ 出典が 1 つも出ていない状態で `develop` に入っていた。
-    //   ⚠ **出典明示は地理院タイルの利用の条件。**
-    //   ⚠ **静的検査は「配信物に書いてある」までしか言えない**（`test/check/next.mjs`）。
-    //   ⚠ **見えていること・覆われていないことは、⚠ ここでしか言えない。**
+    // **実際に踏んだ**（2026-08-29）: 出典が 1 つも出ていない状態で `develop` に入っていた。
+    //   **出典明示は地理院タイルの利用の条件。**
+    //   **静的検査は「配信物に書いてある」までしか言えない**（`test/check/next.mjs`）。
+    //   **見えていること・覆われていないことは、ここでしか言えない。**
     name: "出典が見えていて、板にも一覧にも覆われない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
       await waitAnswer(page); await waitEras(page);
@@ -433,9 +433,9 @@ export const CASES = [
   },
 
   {
-    // ⚠ **保存は「散歩を中断せずに残し、⚠ 家で続きを見る」の要**（`docs/adr/0064`）。
-    //   ⚠ **β では 18 日間 0 件だった。**⚠ **押せる形になっていなかった。**
-    // ⚠ **ここで見るのは、⚠ 押した結果が本当に残り、⚠ 本当に戻れること。**
+    // **保存は「散歩を中断せずに残し、家で続きを見る」の要**（`docs/adr/0064`）。
+    //   **β では 18 日間 0 件だった。****押せる形になっていなかった。**
+    // **ここで見るのは、押した結果が本当に残り、本当に戻れること。**
     name: "保存すると一覧に残り、押すとその地点へ戻る", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
       await waitAnswer(page);
@@ -447,8 +447,8 @@ export const CASES = [
       must(target.w >= 44 && target.h >= 44, `保存の的が 44×44 を割っている: ${target.w}x${target.h}`);
       // いつも出ている入口は、上の帯の ★ 1 本だけ。下の帯は、地図の見かたを替える席になった。
       //   保存した直後の 1 行にも道が出る（2026-12-30）。押すまでは出ない。
-      //   ⚠ **前はカードの中に `#savedOpen` があり、⚠ 地図の上に板が開いた。**
-      //   ⚠ **入口が幅によって 1 本だったり 2 本だったりしたので、⚠ 帯に寄せた。**
+      //   **前はカードの中に `#savedOpen` があり、地図の上に板が開いた。**
+      //   **入口が幅によって 1 本だったり 2 本だったりしたので、帯に寄せた。**
       must(await page.evaluate(() => !document.getElementById("savedOpen")),
         "⚠ カードの中の入口（#savedOpen）が残っている（⚠ ★ 1 本に寄せたはず）");
       const star = () => page.locator('.star[href="./saved"]').evaluate((e) => ({ isVisible: e.checkVisibility(),
@@ -472,7 +472,7 @@ export const CASES = [
       await waitAnswer(page);
       must(await page.evaluate(() => document.getElementById("save").getAttribute("aria-pressed")) === "false",
         "別の場所なのに「保存ずみ」になっている");
-      // ⚠ **一覧は画面になった**（`/saved`）。⚠ **地図の上の板は無い。**
+      // **一覧は画面になった**（`/saved`）。**地図の上の板は無い。**
       await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
       await waitFor(page, () => document.querySelectorAll("#listItems li").length > 0, "一覧の行");
       const row = await page.evaluate(() =>
@@ -492,17 +492,17 @@ export const CASES = [
   },
 ];
 
-// ---- ⚠ ここから下は 2026-08-29 に足したぶん（`docs/adr/0066` の「決めていないこと」）----
+// ---- ここから下は 2026-08-29 に足したぶん（`docs/adr/0066` の「決めていないこと」）----
 //
-// ⚠ **上の 4 件は「実際に踏んだ」ものを的にしている。**
-// ⚠ **こちらは「まだ踏んでいないが、⚠ 踏むと痛い」ところ。**
-//   ⚠ **観点は `ui-ux-review` §3 から借りる。**⚠ **新しい下限を発明しない。**
+// **上の 4 件は「実際に踏んだ」ものを的にしている。**
+// **こちらは「まだ踏んでいないが、踏むと痛い」ところ。**
+//   **観点は `ui-ux-review` §3 から借りる。****新しい下限を発明しない。**
 
 CASES.push(
   {
-    // ⚠ **暗い色みは、⚠ 明るい色みを直したときに黙って壊れる**（⚠ β で実際に起きている）。
-    //   ⚠ **色は `theme.css` の 1 か所**という決めがあるが、⚠ v0.1.0 は自前で持っている。
-    //   ⚠ **見るのは「値が書いてあるか」ではなく、⚠ 「実際に読めるか」。**
+    // **暗い色みは、明るい色みを直したときに黙って壊れる**（β で実際に起きている）。
+    //   **色は `theme.css` の 1 か所**という決めがあるが、v0.1.0 は自前で持っている。
+    //   **見るのは「値が書いてあるか」ではなく、「実際に読めるか」。**
     name: "暗い色みでも、答えと出典が読める", path: `/?${TOYOSU}`, origin: NEXT_BASE,
     viewport: SP, colorScheme: "dark",
     async check(page) {
@@ -517,7 +517,7 @@ CASES.push(
           const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
           return Number(((x + 0.05) / (y + 0.05)).toFixed(2));
         };
-        // ⚠ **地を辿る。**⚠ 透明な親を持つ要素は、⚠ その上の地で測らないと嘘になる
+        // **地を辿る。**透明な親を持つ要素は、その上の地で測らないと嘘になる
         const groundColor = (el) => {
           for (let e = el; e; e = e.parentElement) {
             const c = getComputedStyle(e).backgroundColor;
@@ -533,10 +533,10 @@ CASES.push(
         return { answer: measure(answer), credit: measure(credit), sheetGround: sheet,
                  isDark: luminance(colorOf(sheet)) < 0.2 };
       });
-      // ⚠ **色みが本当に暗いほうになっているかを、⚠ 先に確かめる。**
-      //   ⚠ **これが無いと、⚠ 明るいまま測って「通った」ことになる。**
+      // **色みが本当に暗いほうになっているかを、先に確かめる。**
+      //   **これが無いと、明るいまま測って「通った」ことになる。**
       must(r.isDark, `暗い色みになっていない（板の地が ${r.sheetGround}）`);
-      // ⚠ **4.5 は本文の下限**（WCAG AA）。⚠ **こちらで決めた値ではない。**
+      // **4.5 は本文の下限**（WCAG AA）。**こちらで決めた値ではない。**
       must(r.answer >= 4.5, `暗い色みで、答えの文が読みにくい（${r.answer}）`);
       must(r.credit >= 4.5, `暗い色みで、出典が読みにくい（${r.credit}）`);
       return `板 ${r.sheetGround}・答え ${r.answer}・出典 ${r.credit}`;
@@ -544,12 +544,12 @@ CASES.push(
   },
 
   {
-    // ⚠ **掟 §1 そのもの**: ⚠ **取れなかった ≠ 無い ／ データにない ≠ 現実にない。**
-    //   ⚠ **松江は明治期の低湿地の資料が作られていない地域。**
-    //   ⚠ **「この場所は水はけがよい」と言ってはいけない。**⚠ **「資料が作られていない」と言う。**
-    // ⚠ **字を見る検査でも書けるが、⚠ 実際にその場所で出るかは実描画でしか言えない。**
+    // **掟 §1 そのもの**: **取れなかった ≠ 無い ／ データにない ≠ 現実にない。**
+    //   **松江は明治期の低湿地の資料が作られていない地域。**
+    //   **「この場所は水はけがよい」と言ってはいけない。****「資料が作られていない」と言う。**
+    // **字を見る検査でも書けるが、実際にその場所で出るかは実描画でしか言えない。**
     name: "資料が無い地域で、「無い」と「作られていない」を言い分ける",
-    path: "/?ll=35.4700,133.0500", origin: NEXT_BASE, viewport: { width: 1440, height: 950 },   // ⚠ 松江
+    path: "/?ll=35.4700,133.0500", origin: NEXT_BASE, viewport: { width: 1440, height: 950 },   // 松江
     async check(page) {
       await waitAnswer(page);
       await whenShown(page, () => !document.getElementById("meiji").closest(".why__row").hidden);
@@ -567,29 +567,29 @@ CASES.push(
       });
       await isAnswerVisible(page, "足元");
       must(r.meiji !== null, "明治期の行ごと消えている（⚠ 資料が作られていないことを言えていない）");
-      // ⚠ **字を書き写さない。**⚠ **製品（`KonjakuAnswer`）から借りる**（`.claude/rules/domain.md`）。
-      //   ⚠ **2026-08-31 に踏んだ**: ⚠ **ここが `/作られていません/` を書き写しており、
-      //     ⚠ 言い直したら製品ではなく検査が落ちた。**
+      // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（`.claude/rules/domain.md`）。
+      //   **2026-08-31 に踏んだ**: **ここが `/作られていません/` を書き写しており、
+      //     言い直したら製品ではなく検査が落ちた。**
       must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
       must(r.meiji === r.NONE.absent,
         `資料が作られていない地域なのに、その状態の字を出していない: ${r.meiji}`);
-      // ⚠ **3 つの状態が、⚠ 互いに違う字であること**（`docs/adr/0056`。⚠ これが主張の本体）
+      // **3 つの状態が、互いに違う字であること**（`docs/adr/0056`。これが主張の本体）
       must(r.NONE.absent !== r.NONE.noClass && r.NONE.absent !== r.NONE.unreachable,
         `「資料が無い」が、他の状態と同じ字になっている: ${JSON.stringify(r.NONE)}`);
-      // ⚠ **「無い」と言っていないこと。**⚠ **言い換えの取りこぼしを見る。**
+      // **「無い」と言っていないこと。****言い換えの取りこぼしを見る。**
       must(!/ありません$|無いです|存在しません/.test(r.meiji),
         `資料の話を「無い」と言っている: ${r.meiji}`);
-      // ⚠ **まとめの 1 行に、⚠ 明治期を書かない**（⚠ 取れていないものを、まとめに混ぜない）
+      // **まとめの 1 行に、明治期を書かない**（取れていないものを、まとめに混ぜない）
       must(!/明治期/.test(r.summary), `まとめに、取れていない明治期が出ている: ${r.summary}`);
       return `「${r.meiji}」・まとめは「${r.summary}」`;
     },
   },
 
   {
-    // ⚠ **補助データが 1 つ取れないだけで、⚠ 画面全体を止めない**（`.claude/rules/javascript.md`）。
-    //   ⚠ **町名は保存の瞬間に地理院へ聞く。**⚠ **届かないことがある。**
-    //   ⚠ **そのとき保存が失敗したら、⚠ 散歩中に残せない。**
-    // ⚠ **塞いで確かめる。**⚠ **「起きにくいから」で通さない**（`change-review` §4）。
+    // **補助データが 1 つ取れないだけで、画面全体を止めない**（`.claude/rules/javascript.md`）。
+    //   **町名は保存の瞬間に地理院へ聞く。****届かないことがある。**
+    //   **そのとき保存が失敗したら、散歩中に残せない。**
+    // **塞いで確かめる。****「起きにくいから」で通さない**（`change-review` §4）。
     name: "町名が取れなくても、保存は止まらない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     setup: (page) => page.route("**://mreversegeocoder.gsi.go.jp/**", (r) => r.abort()),
     async check(page) {
@@ -611,12 +611,12 @@ CASES.push(
       must(r.coordinates, "控えに座標が無い（⚠ 戻れない）");
       must(r.name === null, `町名が取れていないのに、名前が入っている: ${r.name}`);
       must(r.description, "説明文まで落ちている（⚠ 町名とは別の出典なのに）");
-      // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
+      // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
       await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
       await page.waitForTimeout(400);
       const row = await page.evaluate(() =>
         document.querySelector("#listItems li").textContent.trim());
-      // ⚠ **「取れませんでした」と書かない。**⚠ **こちらの都合を、相手の都合のように言わない**（掟 §4-1）
+      // **「取れませんでした」と書かない。****こちらの都合を、相手の都合のように言わない**（掟 §4-1）
       must(/地図から選んだ場所/.test(row), `名前が無いときの言い方が違う: ${row}`);
       must(!/取得|失敗|エラー|できません/.test(row), `一覧に、こちらの都合を書いている: ${row}`);
       return `控え 1 件・名前は null・座標は在る・一覧は「地図から選んだ場所」`;
@@ -624,12 +624,12 @@ CASES.push(
   },
 
   {
-    // ⚠ **一覧に、⚠ 保存したときの明治期の区分を残す**（2026-11-21。Owner 判断。`docs/adr/0122`）。
-    //   ⚠ **保存したくなったのは地図の見出しを読んだから。**⚠ 一覧で同じものを思い出せること。
-    //   ⚠ **明治期の地図に区分が無い場所（品川・港南）には、⚠ 何も足さない**（⚠ 「無かった」と言わない）。
-    // ⚠ **いちばん狭い 320px で見る。**⚠ 一番長い区分（河川・湖沼・海面）は 1 行に収まらない
+    // **一覧に、保存したときの明治期の区分を残す**（2026-11-21。Owner 判断。`docs/adr/0122`）。
+    //   **保存したくなったのは地図の見出しを読んだから。**一覧で同じものを思い出せること。
+    //   **明治期の地図に区分が無い場所（品川・港南）には、何も足さない**（「無かった」と言わない）。
+    // **いちばん狭い 320px で見る。**一番長い区分（河川・湖沼・海面）は 1 行に収まらない
     //   （実測 2026-11-21: 使える幅 178px ／ 13px で 211px・12px でも 195px）。
-    //   ⚠ **省略（…）にしない。**⚠ 区分名が欠ける。⚠ **名乗りのあとで折り、⚠ 区分名は割らない。**
+    //   **省略（…）にしない。**区分名が欠ける。**名乗りのあとで折り、区分名は割らない。**
     name: "一覧に、保存したときの明治期の区分が出典つきで 1 行出る", path: `/?${TOYOSU}`, origin: NEXT_BASE,
     viewport: { width: 320, height: 640 },
     async check(page) {
@@ -646,7 +646,7 @@ CASES.push(
       const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]")
         .map((r) => r.meiji ?? null));
       must(cache.length === 2, `控えが ${cache.length} 件（⚠ 2 件のはず）`);
-      // ⚠ 新しいものが先頭。⚠ [品川, 豊洲]
+      // 新しいものが先頭。[品川, 豊洲]
       must(cache[0] === null && cache[1] === "河川・湖沼・海面",
         `控えの明治期が違う: ${JSON.stringify(cache)}（⚠ 品川は null、豊洲は 河川・湖沼・海面 のはず）`);
       await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
@@ -654,7 +654,7 @@ CASES.push(
       const row = await page.evaluate(() => [...document.querySelectorAll("#listItems li")].map((li) => {
         const p = li.querySelector(".list__past");
         if (!p) return null;
-        // ⚠ 行数は字の矩形で数える（⚠ line-height が normal だと高さからは割れない）
+        // 行数は字の矩形で数える（line-height が normal だと高さからは割れない）
         const lineCount = (el) => { const r = document.createRange(); r.selectNodeContents(el);
           return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; };
         const v = p.querySelector(".list__past-v");
@@ -670,13 +670,13 @@ CASES.push(
   },
 
   {
-    // ⚠ **押した瞬間に、⚠ 端末へ書く。**⚠ **町名を待たない。**
-    //   ⚠ **散歩中は、⚠ 押してすぐ画面を閉じる**（`docs/adr/0064`）。
-    //   ⚠ **前は町名の応答を待ってから書いていた。**⚠ 待つあいだ、⚠ 書き込みも描き直しも 0 回。
-    //   ⚠ **上の「町名が取れなくても」は ⚠ すぐ断るので、⚠ これを見逃していた**
-    //     （⚠ 断られると待ちが一瞬で終わる。⚠ **黙って待たされる**ときだけ起きる）。
-    // ⚠ **町名は返さずに止めておき、⚠ 見終わってから返す。**
-    //   ⚠ **待つのは 2 秒だけ**（⚠ 町名の打ち切りは 8 秒。⚠ 30 秒待つと、⚠ 打ち切りのあとの書き込みで通ってしまう）。
+    // **押した瞬間に、端末へ書く。****町名を待たない。**
+    //   **散歩中は、押してすぐ画面を閉じる**（`docs/adr/0064`）。
+    //   **前は町名の応答を待ってから書いていた。**待つあいだ、書き込みも描き直しも 0 回。
+    //   **上の「町名が取れなくても」は すぐ断るので、これを見逃していた**
+    //     （断られると待ちが一瞬で終わる。**黙って待たされる**ときだけ起きる）。
+    // **町名は返さずに止めておき、見終わってから返す。**
+    //   **待つのは 2 秒だけ**（町名の打ち切りは 8 秒。30 秒待つと、打ち切りのあとの書き込みで通ってしまう）。
     name: "保存は町名を待たずに、押した瞬間に端末へ書く", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     setup: (page) => {
       page.__replyTownName = null;
@@ -698,7 +698,7 @@ CASES.push(
         .catch(() => { throw new Error("⚠ 町名を待つあいだ「保存ずみ」にならない（⚠ 押してすぐ閉じると、⚠ 残ったか分からない）"); });
       const whileWaiting = await cacheCount();
       must(whileWaiting === 1, `⚠ 町名を待つあいだ、⚠ 端末に書かれていない（控え ${whileWaiting} 件）`);
-      // ⚠ **町名を返す。**⚠ **あとから名前が埋まること**まで見る（⚠ 書く順を変えて、⚠ 埋める側を落とさない）
+      // **町名を返す。****あとから名前が埋まること**まで見る（書く順を変えて、埋める側を落とさない）
       page.__replyTownName();
       await waitFor(page, () =>
         JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]")[0]?.name === "検査の町", "あとから埋まる町名");
@@ -708,15 +708,15 @@ CASES.push(
   },
 );
 
-// ⚠ **配り物を 1 つずつ落として、⚠ 「無い」と言わないこと**（hidetzu/konjaku#99）。
+// **配り物を 1 つずつ落として、「無い」と言わないこと**（hidetzu/konjaku#99）。
 //
-// ⚠ **口を 1 つにしたので、⚠ 落ちたときの言い方も 1 か所で決まる。**
-//   ⚠ **決まったこと自体は、⚠ 静的検査が見る**（`test/check/next.mjs` ㉖）。
-//   ⚠ **ここが見るのは、⚠ 画面が何と言うか。**
+// **口を 1 つにしたので、落ちたときの言い方も 1 か所で決まる。**
+//   **決まったこと自体は、静的検査が見る**（`test/check/next.mjs` ㉖）。
+//   **ここが見るのは、画面が何と言うか。**
 //
-// ⚠ **掟 §1 そのもの**: ⚠ **取得できなかった ≠ 存在しなかった。**
-//   ⚠ **実際に踏んでいる**（2026-08-29。⚠ 周辺の資料を読めなくしても、
-//   ⚠ 画面は資料が無い場所とまったく同じだった）。
+// **掟 §1 そのもの**: **取得できなかった ≠ 存在しなかった。**
+//   **実際に踏んでいる**（2026-08-29。周辺の資料を読めなくしても、
+//   画面は資料が無い場所とまったく同じだった）。
 for (const [name, path, block, sel, say] of [
   ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", /^災害の碑を、うまく読み込めませんでした$/],
 ]) {
@@ -725,7 +725,7 @@ for (const [name, path, block, sel, say] of [
     path, origin: NEXT_BASE, viewport: SP,
     setup: (page) => page.route(block, (r) => r.abort()),
     async check(page) {
-      // ⚠ **器ではなく、⚠ 結果の字を待つ**（`CLAUDE.md` §9）
+      // **器ではなく、結果の字を待つ**（`CLAUDE.md` §9）
       await page.waitForFunction((s) => {
         const e = document.querySelector(s);
         return e && !e.hidden && e.innerText.trim();
@@ -735,7 +735,7 @@ for (const [name, path, block, sel, say] of [
       const text = await page.evaluate((s) => document.querySelector(s).innerText.trim(), sel);
       must(/読み込めませんでした/.test(text), `読めなかったことを言っていない: ${text.slice(0, 80)}`);
       must(say.test(text), `読めなかったことの言い方が違う: ${text.slice(0, 80)}`);
-      // ⚠ **「無い」と言わない**（掟 §1）
+      // **「無い」と言わない**（掟 §1）
       must(!/ありません。|は無い|残っていません|見つかりませんでした/.test(text),
         `読めなかったのに「無い」と言っている: ${text.slice(0, 120)}`);
       return `「${text.split("\n").pop().trim().slice(0, 40)}…」`;
@@ -744,9 +744,9 @@ for (const [name, path, block, sel, say] of [
 }
 
 CASES.push({
-  // ⚠ **対照表（`landform.json`）が読めないと、⚠ 区分の名前を引けない。**
-  //   ⚠ **そのとき「分類できていません」と言うと、⚠ 分類が無い土地と見分けられない**
-  //     （⚠ 実際に、⚠ 出しているのは別の字。⚠ ここで固定する）。
+  // **対照表（`landform.json`）が読めないと、区分の名前を引けない。**
+  //   **そのとき「分類できていません」と言うと、分類が無い土地と見分けられない**
+  //     （実際に、出しているのは別の字。ここで固定する）。
   name: "区分の対照表を読めないとき、⚠ 「分類が無い」と言わない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.route("**/data/landform.json", (r) => r.abort()),
@@ -756,16 +756,16 @@ CASES.push({
     await waitFor(page, () => document.getElementById("glossNote").checkVisibility(), "地形のことを言う");
     const text = await page.evaluate(() => ["gloss", "glossNote"].map((id) => document.getElementById(id).textContent.trim()).join("／"));
     must(/地形分類を、うまく読み込めませんでした/.test(text), `読めなかったことを言っていない: ${text}`);
-    // ⚠ **「分類できていません」は、⚠ 資料に区分が無い土地の字**（`docs/adr/0056`）。
-    //   ⚠ **読めなかったときに、⚠ その字を出さない。**
+    // **「分類できていません」は、資料に区分が無い土地の字**（`docs/adr/0056`）。
+    //   **読めなかったときに、その字を出さない。**
     must(!/分類できていません/.test(text), `読めなかったのに「分類が無い」と言っている: ${text}`);
     return `「${text}」`;
   },
 });
 
 CASES.push({
-  // ⚠ **市区町村の表は、⚠ 保存の瞬間に 1 回だけ読む。**
-  //   ⚠ **補助データが 1 つ取れないだけで、⚠ 保存を止めない**（`.claude/rules/javascript.md`）。
+  // **市区町村の表は、保存の瞬間に 1 回だけ読む。**
+  //   **補助データが 1 つ取れないだけで、保存を止めない**（`.claude/rules/javascript.md`）。
   name: "市区町村の表を読めなくても、⚠ 保存は止まらない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   // 町名の返事は手元で返す。返事が無いと、表を読みに行く所まで進まない
@@ -794,24 +794,24 @@ CASES.push({
   },
 });
 
-// ⚠ **文字を大きくしても、⚠ 押せるもの同士が重ならないこと**（`ui-ux-review` §3）。
-//   ⚠ **4 画面で使い回す**（2026-09-05。hidetzu/konjaku#313）。
-//   ⚠ **前は最初の画面にしか無かった。**⚠ **深掘り・このサイトについて・控えは 1 度も見ていなかった。**
-//   ⚠ **hidetzu/konjaku#313 は「隣が伸びたら重なる形を画面から無くす」。**
-//     ⚠ **実測（2026-09-05）: 位置を固定値で決める規則は 12 → 2 に減っていた**（⚠ どちらも 1px）。
-//     ⚠ **対象は消えたが、⚠ 見張りが 1 画面にしか無い。**
-//     ⚠ **次に固定値を足したとき、⚠ 他の画面では誰も気づけない。**
+// **文字を大きくしても、押せるもの同士が重ならないこと**（`ui-ux-review` §3）。
+//   **4 画面で使い回す**（2026-09-05。hidetzu/konjaku#313）。
+//   **前は最初の画面にしか無かった。****深掘り・このサイトについて・控えは 1 度も見ていなかった。**
+//   **hidetzu/konjaku#313 は「隣が伸びたら重なる形を画面から無くす」。**
+//     **実測（2026-09-05）: 位置を固定値で決める規則は 12 → 2 に減っていた**（どちらも 1px）。
+//     **対象は消えたが、見張りが 1 画面にしか無い。**
+//     **次に固定値を足したとき、他の画面では誰も気づけない。**
 //
-// ⚠ **これはページの中で走る**（⚠ 外の変数に頼らない。⚠ 頼ると渡した先で落ちる）。
+// **これはページの中で走る**（外の変数に頼らない。頼ると渡した先で落ちる）。
 function measureCrowding() {
-    // ⚠ **`checkVisibility()` は `overflow` の切り取りを見ない**（2026-09-03 に踏んだ）。
-    //   ⚠ **板は中で送るので、⚠ 送られて外へ出たものが「見えている」ままになる。**
-    //   ⚠ **実測: 板 238–560 のとき、⚠ `.kick` が 68–112 と読め、⚠ 検索窓と重なって見えた。**
-    //   ⚠ **実際には板に切り取られていて、⚠ 画面には出ていない。**
-    // ⚠ **なので、⚠ 送る器の矩形で切ってから測る。**⚠ **切ったら消えるものは、⚠ 数えない。**
-    // ⚠ **切り取られない置き方がある**（⚠ わざと重ねたら素通りして、⚠ ここで気づいた）。
-    //   ⚠ **`fixed` は、⚠ 送る器に切り取られない。**⚠ **`absolute` は、⚠ 基準になった祖先までしか切られない。**
-    //   ⚠ **全部を切ると、⚠ 本当に重なっているものまで「切り取られている」ことにしてしまう。**
+    // **`checkVisibility()` は `overflow` の切り取りを見ない**（2026-09-03 に踏んだ）。
+    //   **板は中で送るので、送られて外へ出たものが「見えている」ままになる。**
+    //   **実測: 板 238–560 のとき、`.kick` が 68–112 と読め、検索窓と重なって見えた。**
+    //   **実際には板に切り取られていて、画面には出ていない。**
+    // **なので、送る器の矩形で切ってから測る。****切ったら消えるものは、数えない。**
+    // **切り取られない置き方がある**（わざと重ねたら素通りして、ここで気づいた）。
+    //   **`fixed` は、送る器に切り取られない。****`absolute` は、基準になった祖先までしか切られない。**
+    //   **全部を切ると、本当に重なっているものまで「切り取られている」ことにしてしまう。**
     const clippedRect = (e) => {
       const placement = getComputedStyle(e).position;
       const q = e.getBoundingClientRect();
@@ -820,7 +820,7 @@ function measureCrowding() {
       if (placement === "fixed") return b.width > 0 && b.height > 0 ? b : null;
       for (let a = e.parentElement; a; a = a.parentElement) {
         const o = getComputedStyle(a);
-        // ⚠ **`absolute` は、⚠ 位置の基準にならない祖先には切り取られない**
+        // **`absolute` は、位置の基準にならない祖先には切り取られない**
         const canBeReference = o.position !== "static";
         if (placement === "absolute" && !canBeReference) continue;
         if (o.overflowX !== "visible" || o.overflowY !== "visible") {
@@ -830,7 +830,7 @@ function measureCrowding() {
           b.width = b.right - b.left; b.height = b.bottom - b.top;
           if (b.width <= 0 || b.height <= 0) return null;
         }
-        // ⚠ **基準を 1 つ越えたら、⚠ そこから先は通常の流れと同じに切られる**
+        // **基準を 1 つ越えたら、そこから先は通常の流れと同じに切られる**
         if (placement === "fixed" || (placement === "absolute" && canBeReference)) break;
       }
       return b;
@@ -842,7 +842,7 @@ function measureCrowding() {
       return { text: (e.textContent || e.id || e.tagName).trim().slice(0, 10),
                w: Math.round(b.width), h: Math.round(b.height) };
     }).filter((t) => t.w > 0 && (t.w < 44 || t.h < 44));
-    // ⚠ **重なりも、⚠ 切ったあとの矩形で見る**（⚠ 切り取られた部分は、⚠ 誰とも重ならない）
+    // **重なりも、切ったあとの矩形で見る**（切り取られた部分は、誰とも重ならない）
     const boxList = pressable.map((e) => ({ e, r: clippedRect(e) })).filter((x) => x.r.width > 0);
     const overlapping = [];
     for (let i = 0; i < boxList.length; i++) for (let j = i + 1; j < boxList.length; j++) {
@@ -855,7 +855,7 @@ function measureCrowding() {
            horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
 }
 
-// ⚠ **文字を大きくする**（⚠ 端末の文字サイズ設定に相当）。⚠ **4 画面で同じ手で当てる。**
+// **文字を大きくする**（端末の文字サイズ設定に相当）。**4 画面で同じ手で当てる。**
 const enlargeText = (page) => page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
   const s = document.createElement("style");
   s.textContent = "html{font-size:20px}";
@@ -863,21 +863,21 @@ const enlargeText = (page) => page.addInitScript(() => addEventListener("DOMCont
 }));
 
 CASES.push({
-  // ⚠ **文字を大きくして壊れない**（`ui-ux-review` §3）。⚠ **v0.1.0 では 1 度も見ていなかった。**
-  //   ⚠ **実際に踏んだ**（2026-08-29。⚠ この検査を書いていて見つけた）:
-  //     ⚠ **「なぜそう言える？」を開いて文字を 20px にすると、⚠ 板が 888px になり、
-  //       ⚠ 320px 幅で検索窓と年代が 5 組重なった。**⚠ **答えの 1 文も画面の外へ出ていた。**
-  //     ⚠ **出典のリンクが、⚠ 折り返すと 41px になっていた**（⚠ 擬似要素では届かない）。
+  // **文字を大きくして壊れない**（`ui-ux-review` §3）。**v0.1.0 では 1 度も見ていなかった。**
+  //   **実際に踏んだ**（2026-08-29。この検査を書いていて見つけた）:
+  //     **「なぜそう言える？」を開いて文字を 20px にすると、板が 888px になり、
+  //       320px 幅で検索窓と年代が 5 組重なった。****答えの 1 文も画面の外へ出ていた。**
+  //     **出典のリンクが、折り返すと 41px になっていた**（擬似要素では届かない）。
   //
-  // ⚠ **見えているかは `checkVisibility()` で見る**（`CLAUDE.md` §9）。
-  //   ⚠ **閉じた `<details>` の中では、⚠ `getBoundingClientRect()` が直前の寸法を返し続ける。**
-  //   ⚠ **これも同じ日に踏んだ**（⚠ 無い不具合を「在る」と報告しかけた）。
+  // **見えているかは `checkVisibility()` で見る**（`CLAUDE.md` §9）。
+  //   **閉じた `<details>` の中では、`getBoundingClientRect()` が直前の寸法を返し続ける。**
+  //   **これも同じ日に踏んだ**（無い不具合を「在る」と報告しかけた）。
   name: "文字を大きくしても、重ならず・はみ出さず・44×44 を割らない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
   setup: enlargeText,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    // ⚠ **いちばん高くなる状態で測る。**⚠ 畳んだままだと、⚠ 伸びたときの重なりを見られない
+    // **いちばん高くなる状態で測る。**畳んだままだと、伸びたときの重なりを見られない
     await openPage(page);
     await openWhy(page);
     await page.waitForTimeout(500);
@@ -898,17 +898,17 @@ CASES.push({
   },
 });
 
-// ⚠ **同じことを、⚠ 残りの画面でも見る**（2026-09-05。hidetzu/konjaku#313）。
+// **同じことを、残りの画面でも見る**（2026-09-05。hidetzu/konjaku#313）。
 //
-// ⚠ **測ったこと（2026-09-05・本番・`bccaa7f`）**: ⚠ **4 画面 × 3 幅（320 / 375 / 1280）で
-//   ⚠ 文字を 20px にして、⚠ 重なり 0・横あふれ 0。**⚠ **いまは壊れていない。**
-// ⚠ **壊れていなくても残す**（`CLAUDE.md` §2）。⚠ **次に固定値を足したら、⚠ ここで止まる。**
+// **測ったこと（2026-09-05・本番・`bccaa7f`）**: **4 画面 × 3 幅（320 / 375 / 1280）で
+//   文字を 20px にして、重なり 0・横あふれ 0。****いまは壊れていない。**
+// **壊れていなくても残す**（`CLAUDE.md` §2）。**次に固定値を足したら、ここで止まる。**
 //
-// ⚠ **44×44 は、⚠ ここでは主張しない。**
-//   ⚠ **深掘りと このサイトについて には、⚠ 本文の中に混ざったリンクが在る**
-//     （⚠ 実測 375×667・文字 16px: 深掘り 5 本・このサイトについて 4 本）。
-//   ⚠ **これは文字を大きくしたから起きたのではない。**⚠ **前から在る。**
-//   ⚠ **この変更の責任にしない**（`ui-ux-review` §3）。⚠ **数は返す字に出す。**
+// **44×44 は、ここでは主張しない。**
+//   **深掘りと このサイトについて には、本文の中に混ざったリンクが在る**
+//     （実測 375×667・文字 16px: 深掘り 5 本・このサイトについて 4 本）。
+//   **これは文字を大きくしたから起きたのではない。****前から在る。**
+//   **この変更の責任にしない**（`ui-ux-review` §3）。**数は返す字に出す。**
 for (const [name, path, viewport, pending] of [
   ["深掘り・広い幅", `/deep?${TOYOSU}`, { width: 1280, height: 800 }, "節"],
   ["深掘り・いちばん狭い幅", `/deep?${TOYOSU}`, { width: 320, height: 640 }, "節"],
@@ -921,7 +921,7 @@ for (const [name, path, viewport, pending] of [
     setup: enlargeText,
     async check(page) {
       if (pending === "節") {
-        // ⚠ **器ではなく、⚠ 節が出そろうのを待つ**（⚠ 増えなくなったら落ち着いたとみなす）
+        // **器ではなく、節が出そろうのを待つ**（増えなくなったら落ち着いたとみなす）
         await page.waitForFunction(() => {
           const n = document.querySelectorAll("article > section.sec:not([hidden])").length;
           const before = globalThis.__sections ?? -1;
@@ -933,11 +933,11 @@ for (const [name, path, viewport, pending] of [
         await waitFor(page, () => document.querySelectorAll("a").length >= 3, "行き先");
       }
       const r = await page.evaluate(measureCrowding);
-      // ⚠ **名乗りの帯が、⚠ 中身にかぶっていないこと。**
-      //   ⚠ **押せるもの同士の重なりだけでは、⚠ これは見えない**（2026-09-05 に実際に素通りした）。
-      //   ⚠ **帯の高さは `2.75rem`。**⚠ **中身の上端を px で決めると、⚠ 文字を大きくしたとき帯が下りてくる。**
-      //   ⚠ **これが hidetzu/konjaku#313 の言う事故そのもの**（⚠ 「隣が伸びたら重なる」）。
-      //   ⚠ **葉だけ見る**（⚠ 親は子を含んで大きいので、⚠ どの器も帯に触れてしまう）。
+      // **名乗りの帯が、中身にかぶっていないこと。**
+      //   **押せるもの同士の重なりだけでは、これは見えない**（2026-09-05 に実際に素通りした）。
+      //   **帯の高さは `2.75rem`。****中身の上端を px で決めると、文字を大きくしたとき帯が下りてくる。**
+      //   **これが hidetzu/konjaku#313 の言う事故そのもの**（「隣が伸びたら重なる」）。
+      //   **葉だけ見る**（親は子を含んで大きいので、どの器も帯に触れてしまう）。
       const band = await page.evaluate(() => {
         const b = document.querySelector(".brand").getBoundingClientRect();
         const covering = [...document.querySelectorAll("body *")].filter((e) => {
@@ -960,17 +960,17 @@ for (const [name, path, viewport, pending] of [
 
 CASES.push(
   {
-    // ⚠ **押せるものにフォーカスが行く／目で分かる**（`ui-ux-review` §3）。
-    //   ⚠ **v0.1.0 では 1 度も見ていなかった**（2026-08-29 に測ったら、⚠ 壊れてはいなかった）。
-    // ⚠ **壊れていなくても残す。**⚠ **次に壊れたら止まる形にする**（`CLAUDE.md` §2）。
+    // **押せるものにフォーカスが行く／目で分かる**（`ui-ux-review` §3）。
+    //   **v0.1.0 では 1 度も見ていなかった**（2026-08-29 に測ったら、壊れてはいなかった）。
+    // **壊れていなくても残す。****次に壊れたら止まる形にする**（`CLAUDE.md` §2）。
     //
-    // ⚠ **一周は要素そのもので見る。**⚠ **名前で見ると、⚠ 同じ字のものがあるだけで止まる**
-    //   （2026-08-29 に踏んだ。⚠ 13 個あるのに「1 個」と出た）。
+    // **一周は要素そのもので見る。****名前で見ると、同じ字のものがあるだけで止まる**
+    //   （2026-08-29 に踏んだ。13 個あるのに「1 個」と出た）。
     name: "Tab で押せるもの全部に行けて、フォーカスが目で分かる",
     path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
       await waitAnswer(page); await waitEras(page);
-      // ⚠ **いちばん押せるものが多い状態で見る**（⚠ 畳んだままだと、⚠ 中の 1 つを見られない）
+      // **いちばん押せるものが多い状態で見る**（畳んだままだと、中の 1 つを見られない）
       await openPage(page);
       await openWhy(page);
       await page.waitForTimeout(400);
@@ -993,7 +993,7 @@ CASES.push(
           return { name: (e.textContent || e.id || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 14),
                    mark: !(cs.outlineStyle === "none" && cs.boxShadow === "none") };
         });
-        if (!cur) continue;          // ⚠ ブラウザの枠へ抜けただけ。⚠ まだ回る
+        if (!cur) continue;          // ブラウザの枠へ抜けただけ。まだ回る
         if (cur.fullCircle) break;
         route.push(cur.name);
         if (!cur.mark) withoutToken.push(cur.name);
@@ -1006,10 +1006,10 @@ CASES.push(
   },
 
   {
-    // ⚠ **明治期が取れなかったときも黙らない**（2026-08-29。Owner 判断）。
-    //   ⚠ **空中写真と挙動を揃える。**
-    //   ⚠ **実際に踏んだ**: ⚠ **タイルを塞ぐと、⚠ 行もまとめの 1 行も静かに消え、
-    //     ⚠ 利用者には何も起きなかったように見えた。**
+    // **明治期が取れなかったときも黙らない**（2026-08-29。Owner 判断）。
+    //   **空中写真と挙動を揃える。**
+    //   **実際に踏んだ**: **タイルを塞ぐと、行もまとめの 1 行も静かに消え、
+    //     利用者には何も起きなかったように見えた。**
     name: "明治期を読めないときも、黙らない",
     path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
     setup: (page) => page.route("**://cyberjapandata.gsi.go.jp/xyz/swale/**", (r) => r.abort()),
@@ -1028,38 +1028,38 @@ CASES.push(
                  NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null };
       });
       must(r.emerges, "明治期を読めないのに、行ごと黙っている（⚠ 周辺と空中写真は言う。⚠ 揃っていない）");
-      // ⚠ **字を書き写さない。**⚠ **製品（`KonjakuAnswer`）から借りる**（`.claude/rules/domain.md`）。
-      //   ⚠ **写すと、⚠ 字を直したときに製品ではなく検査が落ちる**（⚠ 実際に踏んだ）。
+      // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（`.claude/rules/domain.md`）。
+      //   **写すと、字を直したときに製品ではなく検査が落ちる**（実際に踏んだ）。
       must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
       must(r.meiji === r.NONE.unreachable,
         `読めなかったことを言っていない: ${r.meiji}（⚠ 出るべきは「${r.NONE?.unreachable}」）`);
-      // ⚠ **「無い」と混ぜない**（掟 §1）。⚠ **読めなかったのに、⚠ 無いときの字を出さない。**
+      // **「無い」と混ぜない**（掟 §1）。**読めなかったのに、無いときの字を出さない。**
       for (const k of ["absent", "noClass"])
         must(r.meiji !== r.NONE[k], `読めなかったのに、⚠ 無いときの字（${k}）を出している: ${r.meiji}`);
-      // ⚠ **まとめの 1 行には出さない**（⚠ 取れていないものを、⚠ 言えることの行に混ぜない）
+      // **まとめの 1 行には出さない**（取れていないものを、言えることの行に混ぜない）
       must(!/明治期/.test(r.summary), `まとめに、取れていない明治期が出ている: ${r.summary}`);
-      // ⚠ **「足元と同じ字を使わない」は、⚠ ここでは確かめられない。**
-      //   ⚠ **豊洲は足元に区分が在るので、⚠ 比べる相手が答えの文になる**（⚠ 必ず違う）。
-      //   ⚠ **足元が「言えないとき」の字になるのは、⚠ 区分が無い場所だけ。**
-      //   ⚠ **わざと同じ字に戻しても素通りした**（2026-08-29。⚠ 実際に踏んだ）。
-      //   ⚠ **字の重複は `test/check/next.mjs` が見る。**⚠ **ここは挙動だけを見る。**
+      // **「足元と同じ字を使わない」は、ここでは確かめられない。**
+      //   **豊洲は足元に区分が在るので、比べる相手が答えの文になる**（必ず違う）。
+      //   **足元が「言えないとき」の字になるのは、区分が無い場所だけ。**
+      //   **わざと同じ字に戻しても素通りした**（2026-08-29。実際に踏んだ）。
+      //   **字の重複は `test/check/next.mjs` が見る。****ここは挙動だけを見る。**
       return `「${r.meiji}」・まとめは「${r.summary}」`;
     },
   },
 );
 
 CASES.push({
-  // ⚠ **同じ区分名を、⚠ 画面で 2 度言わない**（hidetzu/konjaku#362。Owner 決定 1・3）。
+  // **同じ区分名を、画面で 2 度言わない**（hidetzu/konjaku#362。Owner 決定 1・3）。
   //
-  // ⚠ **前はこうだった**（実測 2026-09-02・`main` = `97df702`・豊洲・375×667）:
-  //   ⚠ 説明が `.sub`（y413）、⚠ 区分名が `#legend`（y572）と `#why`（開くと y456）に分かれ、
-  //   ⚠ **間に別の出典の答えが挟まっていた。**⚠ 利用者役 7 名中 7 名が「同じことを何度も読んだ」。
+  // **前はこうだった**（実測 2026-09-02・`main` = `97df702`・豊洲・375×667）:
+  //   説明が `.sub`（y413）、区分名が `#legend`（y572）と `#why`（開くと y456）に分かれ、
+  //   **間に別の出典の答えが挟まっていた。**利用者役 7 名中 7 名が「同じことを何度も読んだ」。
   //
-  // ⚠ **数えるのは「水」の字ではない**（⚠ 字で数えると `旧水部` と `水面` を消す方向へ後押しする。
-  //   `CLAUDE.md` §9）。⚠ **見るのは「同じ区分名が 2 つの枠に出ていないか」。**
+  // **数えるのは「水」の字ではない**（字で数えると `旧水部` と `水面` を消す方向へ後押しする。
+  //   `CLAUDE.md` §9）。**見るのは「同じ区分名が 2 つの枠に出ていないか」。**
   //
-  // ⚠ **区分名は、⚠ カードとは別の道から取る**（⚠ 凡例。⚠ `drawLegend` は別の関数）。
-  //   ⚠ **カードの字をカードから取って比べると、⚠ 何も確かめていないことになる**（`CLAUDE.md` §9）。
+  // **区分名は、カードとは別の道から取る**（凡例。`drawLegend` は別の関数）。
+  //   **カードの字をカードから取って比べると、何も確かめていないことになる**（`CLAUDE.md` §9）。
   // 「なぜそう言える？」の表だけは別（2026-12-30。Owner 判断）。どの資料が何と言ったかの一覧なので、名を出す。
   name: "区分名は、「なぜそう言える？」の表に出て、ほかではくり返さない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
@@ -1075,7 +1075,7 @@ CASES.push({
     await page.waitForTimeout(400);
     const r = await page.evaluate((legend) => {
       const t = (sel) => (document.querySelector(sel)?.textContent ?? "").trim();
-      // ⚠ 凡例の「ここ」から区分名を取る（⚠ カードとは別の道）
+      // 凡例の「ここ」から区分名を取る（カードとは別の道）
       return {
         className: legend.replace(/（ここ）\s*$/, "").trim(),
         legend, ans: t(".ans"), sub: t(".sub"),
@@ -1092,7 +1092,7 @@ CASES.push({
     must(r.READ !== null && r.SOURCE !== null,
       "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
     must(r.className.length > 0, `凡例から区分名を取れない: ${r.legend}`);
-    // ⚠ **1**: 表のほかで、同じ区分名をくり返さない。見出しの区分名も同じ
+    // **1**: 表のほかで、同じ区分名をくり返さない。見出しの区分名も同じ
     const countOf = (text, name) => text.split(name).length - 1, meijiName = r.meijiRow.split("（")[0];
     must(meijiName && countOf(r.ans + r.sub, meijiName) === 1 && countOf(r.why, meijiName) === 1 && countOf(r.why, r.className) === 1,
       `区分名をくり返している: ${JSON.stringify([r.ans, r.sub, r.why])}`);
@@ -1100,34 +1100,34 @@ CASES.push({
       .filter(([, text]) => text.includes(r.className)).map(([name]) => name);
     must(frame.length === 1,
       `区分名「${r.className}」が ${frame.length} か所に出ている: ${frame.join(" / ") || "どこにも出ていない"}`);
-    // ⚠ **2**: 区分名と、その説明が同じ枠にある（⚠ 割って置かない）
+    // **2**: 区分名と、その説明が同じ枠にある（割って置かない）
     const description = await page.evaluate((nm) => window.KonjakuWords.groundGloss(nm), r.className);
     must(description && r.sub.includes(r.className) && r.sub.includes(description),
       `区分名と説明が同じ枠にない: 2 行目「${r.sub}」／説明「${description}」`);
-    // ⚠ **3**: why の行は、⚠ どれも出典名を持つ（⚠ 消すと、何を根拠にしたか追えない）
+    // **3**: why の行は、どれも出典名を持つ（消すと、何を根拠にしたか追えない）
     for (const heading of r.rowHeadings)
       must(heading.length > 0, `出典名の無い行がある: ${JSON.stringify(r.rowHeadings)}`);
     must(r.rowHeadings.includes(r.SOURCE.landform) && r.rowHeadings.includes(r.SOURCE.meiji),
       `出典名が足りない: ${r.rowHeadings.join(" / ")}`);
-    // ⚠ **4**: 表には、資料ごとに区分名が出る。答えに使った行は、そう名乗る
+    // **4**: 表には、資料ごとに区分名が出る。答えに使った行は、そう名乗る
     must(r.headingCredit === r.SOURCE.meiji,
       `豊洲の答えは明治期から出るはず: ${r.headingCredit}`);
     must(r.meijiRow.endsWith(r.READ.entrySource) && r.ans.includes(meijiName),
       `答えに使った行が、答えの出どころだと言っていない: ${r.meijiRow}`);
     must(r.currentLandRow === r.className + r.READ.landform, `いまの地形の行に、区分名が無い: ${r.currentLandRow}`);
-    // ⚠ **5**: 凡例の「（ここ）」は残す（⚠ 地図を読むために要る。Owner 決定 2）
+    // **5**: 凡例の「（ここ）」は残す（地図を読むために要る。Owner 決定 2）
     must(/（ここ）/.test(r.legend), `凡例から「（ここ）」が消えた: ${r.legend}`);
     return `区分名「${r.className}」は ${frame[0]} だけ・why は「${r.currentLandRow}」「${r.meijiRow}」`;
   },
 });
 
 CASES.push({
-  // ⚠ **深掘り画面は、⚠ 文章だけで 7.8 画面続いていた**（実測 2026-09-02・本番・豊洲・375×667）。
-  //   ⚠ **利用者役 5 名中 3 名が「目的の情報にたどり着けない」、⚠ 2 名が「数字が読めない」と言った。**
-  //   ⚠ **足したのは、⚠ 節の印・数字の目盛り・行き先。**⚠ **どれも行の中に置くので、縦は増えない。**
+  // **深掘り画面は、文章だけで 7.8 画面続いていた**（実測 2026-09-02・本番・豊洲・375×667）。
+  //   **利用者役 5 名中 3 名が「目的の情報にたどり着けない」、2 名が「数字が読めない」と言った。**
+  //   **足したのは、節の印・数字の目盛り・行き先。****どれも行の中に置くので、縦は増えない。**
   //
-  // ⚠ **見るのは「在ること」だけではない。**⚠ **印は節ごとに形が違うこと**（同じ形なら識別に効かない）、
-  //   ⚠ **目盛りと帯の長さが値と合っていること**（合っていない図は、嘘をつく図）。
+  // **見るのは「在ること」だけではない。****印は節ごとに形が違うこと**（同じ形なら識別に効かない）、
+  //   **目盛りと帯の長さが値と合っていること**（合っていない図は、嘘をつく図）。
   name: "節の印・数字の目盛りが、深掘り画面に出ている",
   path: `/deep.html?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
@@ -1154,22 +1154,22 @@ CASES.push({
       };
     });
     must(r.W !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
-    // ⚠ **印は、⚠ 見えている節すべてに在る**
+    // **印は、見えている節すべてに在る**
     const withoutToken = r.mark.filter((x) => !x.shape).map((x) => x.id);
     must(withoutToken.length === 0, `印の無い節がある: ${withoutToken.join(" / ")}`);
-    // ⚠ **形が節ごとに違う。**⚠ **同じ形を配ると、⚠ 節の識別には効かない**（在るだけになる）
+    // **形が節ごとに違う。****同じ形を配ると、節の識別には効かない**（在るだけになる）
     const shape = r.mark.map((x) => x.shape);
     must(new Set(shape).size === shape.length,
       `印の形が重なっている（${shape.length} 節に ${new Set(shape).size} 種類）`);
-    // ⚠ **目盛りの長さが、⚠ 値と合っている**（端は 3.0・基準は 1.0）
+    // **目盛りの長さが、値と合っている**（端は 3.0・基準は 1.0）
     must(Number.isFinite(r.amplification), "増幅率の数字が画面に出ていない");
     must(Math.abs(r.tick - r.amplification / 3) < 0.001,
       `目盛りの長さが値と合っていない: --p=${r.tick} ／ 増幅率 ${r.amplification}`);
     must(Math.abs(r.baseline - 1 / 3) < 0.001, `基準（1.0）の位置がずれている: --base=${r.baseline}`);
-    // ⚠ **物差しの字は製品から借りる**（⚠ 検査に書き写さない）
+    // **物差しの字は製品から借りる**（検査に書き写さない）
     must(r.scale.includes(r.W.amplificationScale),
       `増幅率の物差しが出ていない: ${JSON.stringify(r.scale)}`);
-    // ⚠ **帯の長さは確率そのもの。**⚠ **震度が上がるほど下がる**（逆なら、図が嘘をついている）
+    // **帯の長さは確率そのもの。****震度が上がるほど下がる**（逆なら、図が嘘をついている）
     must(r.band.length === r.value.length && r.band.length >= 2,
       `帯と値の数が合わない: 帯 ${r.band.length} ／ 値 ${r.value.length}`);
     for (let i = 1; i < r.band.length; i++)
@@ -1181,13 +1181,13 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **洪水・津波・高潮・土砂災害は、⚠ 今昔では判定しない**（hidetzu/konjaku#446。`docs/adr/0090`）。
-  //   ⚠ **公式のほうが凡例も断りも整っている。**⚠ **渡すのは、⚠ いま見ている場所だけ。**
+  // **洪水・津波・高潮・土砂災害は、今昔では判定しない**（hidetzu/konjaku#446。`docs/adr/0090`）。
+  //   **公式のほうが凡例も断りも整っている。****渡すのは、いま見ている場所だけ。**
   //
-  // ⚠ **見るのは 3 つ**:
-  //   ⚠ **渡す場所が、⚠ いま見ている場所と同じか**（⚠ 別の場所を開いたら、⚠ 嘘になる）
-  //   ⚠ **こちらが判定していないこと**（⚠ 実行時に相手へ 1 本も出していない）
-  //   ⚠ **押せること**（⚠ 44px を割らない。⚠ 新しい窓で開く）
+  // **見るのは 3 つ**:
+  //   **渡す場所が、いま見ている場所と同じか**（別の場所を開いたら、嘘になる）
+  //   **こちらが判定していないこと**（実行時に相手へ 1 本も出していない）
+  //   **押せること**（44px を割らない。新しい窓で開く）
   name: "洪水・津波・高潮・土砂災害は、公式のハザードマップへ渡す",
   path: `/deep.html?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
@@ -1206,24 +1206,24 @@ CASES.push({
         suffix: a.querySelector(".hazard__v")?.textContent.trim(),
         H: A ? { viewLink: A.HAZARD.viewLink, suffix: A.HAZARD.suffix,
                  expected: arg.state === "ok" ? A.HAZARD.url(arg.point) : null } : null,
-        // ⚠ **こちらから相手へ出していない**（⚠ 出していたら、⚠ 判定していることになる）
+        // **こちらから相手へ出していない**（出していたら、判定していることになる）
         shownNames: performance.getEntriesByType("resource")
           .filter((x) => x.name.includes("disaportal")).length,
       };
     });
     must(r.H !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
     must(r.insideSection && r.tail, "地盤と揺れの節の末尾に置かれていない");
-    // ⚠ **渡す先は、⚠ 製品が組み立てたものと同じ**（⚠ 検査に URL を書き写さない）
+    // **渡す先は、製品が組み立てたものと同じ**（検査に URL を書き写さない）
     must(r.H.expected !== null, "場所が読めていない（⚠ この検査が何も見ていない）");
     must(r.href === r.H.expected, `渡す先が、いま見ている場所と違う: ${r.href}`);
     must(/^https:\/\/disaportal\.gsi\.go\.jp\//.test(r.href), `相手が公式ではない: ${r.href}`);
-    // ⚠ **こちらでは判定しない**（⚠ 実行時に 1 本も出さない）
+    // **こちらでは判定しない**（実行時に 1 本も出さない）
     must(r.shownNames === 0, `ハザードマップへ ${r.shownNames} 本出している（⚠ 判定していることになる）`);
-    // ⚠ **押せる**（⚠ 新しい窓で開く。⚠ 44px を割らない）
+    // **押せる**（新しい窓で開く。44px を割らない）
     must(r.target === "_blank" && /noopener/.test(r.rel),
       `新しい窓の開き方が違う: target=${r.target} rel=${r.rel}`);
     must(r.w >= 44 && r.h >= 44, `導線が 44px を割っている: ${r.w}x${r.h}`);
-    // ⚠ **字は製品から借りる**（⚠ 書き写さない）
+    // **字は製品から借りる**（書き写さない）
     must(r.heading === r.H.viewLink, `字が違う: ${r.heading}`);
     must(r.suffix === r.H.suffix, `断りが出ていない: ${r.suffix}`);
     return `${r.w}x${r.h}・${r.href}・外へ ${r.shownNames} 本`;
@@ -1231,18 +1231,18 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **動きを止めている人の設定を無視しない**（`ui-ux-review` §3）。
-  //   ⚠ **v0.1.0 は、⚠ いま動くものを 1 つも持っていない**（⚠ 実測 2026-08-29: 見えている 83 要素で 0）。
-  // ⚠ **壊れていなくても残す。**⚠ **次に動きを足した人が、⚠ この設定を忘れたら止まる。**
+  // **動きを止めている人の設定を無視しない**（`ui-ux-review` §3）。
+  //   **v0.1.0 は、いま動くものを 1 つも持っていない**（実測 2026-08-29: 見えている 83 要素で 0）。
+  // **壊れていなくても残す。****次に動きを足した人が、この設定を忘れたら止まる。**
   //
-  // ⚠ **見るのは `reduce` のときだけ。**⚠ **動きそのものを禁じない**
-  //   （⚠ 止めていない人には動いてよい。⚠ そこまで縛ると、⚠ 間違った主張を固定する）。
+  // **見るのは `reduce` のときだけ。****動きそのものを禁じない**
+  //   （止めていない人には動いてよい。そこまで縛ると、間違った主張を固定する）。
   name: "動きを止めている人には、動かさない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.emulateMedia({ reducedMotion: "reduce" }),
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    // ⚠ **いちばん要素が多い状態で見る**
+    // **いちばん要素が多い状態で見る**
     await openPage(page);
     await openWhy(page);
     await page.waitForTimeout(400);
@@ -1268,20 +1268,20 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **状態を色と位置だけで言わない**（`ui-ux-review` §3）。
-  //   ⚠ **色が見分けにくい人に、⚠ どれを選んでいるかが伝わらない。**
-  // ⚠ **見るのは「字か `aria-*` も変わるか」。**⚠ **色を変えるなと言っているのではない。**
+  // **状態を色と位置だけで言わない**（`ui-ux-review` §3）。
+  //   **色が見分けにくい人に、どれを選んでいるかが伝わらない。**
+  // **見るのは「字か `aria-*` も変わるか」。****色を変えるなと言っているのではない。**
   //
-  // ⚠ **実測（2026-08-29）**:
-  //     保存    ⚠ 星の形が変わる（☆ → ★。字は「保存」のまま）＋ aria-pressed
-  //     年代    ⚠ **字は変わらない。**⚠ aria-pressed だけ（⚠ 目には出ない）
-  //     なぜ    ⚠ 印が変わる（▾ → ▴）
+  // **実測（2026-08-29）**:
+  //     保存    星の形が変わる（☆ → ★。字は「保存」のまま）＋ aria-pressed
+  //     年代    **字は変わらない。**aria-pressed だけ（目には出ない）
+  //     なぜ    印が変わる（▾ → ▴）
   name: "状態を、色と位置だけで言わない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    // ⚠ **色以外に何が変わるかも見る。**⚠ **色を落としても残るのは、⚠ 字の太さのほう。**
-    //   ⚠ **実際に絵で確かめた**（2026-08-29。⚠ 色を全部落とした絵・1 型の絵）。
+    // **色以外に何が変わるかも見る。****色を落としても残るのは、字の太さのほう。**
+    //   **実際に絵で確かめた**（2026-08-29。色を全部落とした絵・1 型の絵）。
     const capture = (sel) => page.evaluate((s) => {
       const e = document.querySelector(s);
       const inside = e.querySelector(".era__y") ?? e;
@@ -1304,14 +1304,14 @@ CASES.push({
     await page.locator(".era").nth(1).click();
     await whenShown(page, () => document.querySelector(".era:nth-child(2)").getAttribute("aria-pressed") === "true");
     const eraAfter = await capture(".era:nth-child(2)");
-    // ⚠ **年代は、⚠ いま aria-pressed だけで表している。**⚠ **字は変わらない。**
-    //   ⚠ **`ui-ux-review` §3 は「字か aria-* も」なので、⚠ これは満たしている。**
-    //   ⚠ **満たしているところで止める。**⚠ **ここで「字も変えろ」と足すと、
-    //     ⚠ 決めていない主張を検査が固定する**（`CLAUDE.md` §9）。
+    // **年代は、いま aria-pressed だけで表している。****字は変わらない。**
+    //   **`ui-ux-review` §3 は「字か aria-* も」なので、これは満たしている。**
+    //   **満たしているところで止める。****ここで「字も変えろ」と足すと、
+    //     決めていない主張を検査が固定する**（`CLAUDE.md` §9）。
     must(eraBefore.pressed !== eraAfter.pressed,
       `年代の状態が、色と位置だけで表されている（aria-pressed が変わらない）`);
-    // ⚠ **目でも、⚠ 色を落として残るものが要る。**⚠ **字の太さがそれ**（⚠ 400 → 700）。
-    //   ⚠ **枠の太さは変わらない**（⚠ 1px のまま。⚠ 変わるのは枠の色）。
+    // **目でも、色を落として残るものが要る。****字の太さがそれ**（400 → 700）。
+    //   **枠の太さは変わらない**（1px のまま。変わるのは枠の色）。
     must(eraBefore.roadWidths !== eraAfter.roadWidths,
       `年代の状態が、色でしか変わらない（字の太さが ${eraBefore.roadWidths} のまま）`);
 
@@ -1330,16 +1330,16 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **`docs/adr/0048` の 3（⚠ URL で手渡す）の、⚠ いちばん小さいぶん。**
-  //   ⚠ **URL には元から座標が入る**（`?ll=`）。⚠ **読む口も書く口も 1 か所。**
-  //   ⚠ **実測（2026-08-29）**: ⚠ **地図を動かしても年代を押しても URL は開いたときのまま。**
-  //     ⚠ **共有のボタンも無く、⚠ アドレス欄を手で写すしかなかった。**
+  // **`docs/adr/0048` の 3（URL で手渡す）の、いちばん小さいぶん。**
+  //   **URL には元から座標が入る**（`?ll=`）。**読む口も書く口も 1 か所。**
+  //   **実測（2026-08-29）**: **地図を動かしても年代を押しても URL は開いたときのまま。**
+  //     **共有のボタンも無く、アドレス欄を手で写すしかなかった。**
   //
-  // ⚠ **年代は送らない**（2026-08-29。Owner 判断）。⚠ **送るのは場所だけ。**
-  // ⚠ **押したあとに何が起きたかを、⚠ 必ず字で言う**（`docs/adr/0026`）。
+  // **年代は送らない**（2026-08-29。Owner 判断）。**送るのは場所だけ。**
+  // **押したあとに何が起きたかを、必ず字で言う**（`docs/adr/0026`）。
   name: "いまの場所のリンクを送れて、開くと同じ場所に戻る",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-  // ⚠ **写す口は、⚠ 許可が要る。**⚠ **実物のブラウザでは利用者の操作で許可される。**
+  // **写す口は、許可が要る。****実物のブラウザでは利用者の操作で許可される。**
   setup: (page) => page.context().grantPermissions(["clipboard-read", "clipboard-write"],
     { origin: NEXT_BASE }),
   async check(page) {
@@ -1351,7 +1351,7 @@ CASES.push({
     });
     must(target.w >= 44 && target.h >= 44, `送るの的が 44×44 を割っている: ${target.w}x${target.h}`);
 
-    // ⚠ **いま見ている場所が入ること。**⚠ **開いたときの URL をそのまま返さない**
+    // **いま見ている場所が入ること。****開いたときの URL をそのまま返さない**
     const previousTarget = await page.locator("#deepLink").getAttribute("href");
     await page.locator("#tall").click();   // 説明を下ろして、地図を引く
     await page.mouse.move(180, 300);
@@ -1361,7 +1361,7 @@ CASES.push({
     await whenShown(page, (before) => { const a = document.getElementById("deepLink"); return !a.hidden && a.getAttribute("href") !== before; }, previousTarget);
     await waitAnswer(page);
     await openPage(page);
-    // ⚠ **中身は写した字で見る**（⚠ 端末の共有の口はブラウザでは開かない）
+    // **中身は写した字で見る**（端末の共有の口はブラウザでは開かない）
     await page.evaluate(() => navigator.clipboard.writeText("x"));
     await page.locator("#share").click();
     await page.waitForTimeout(600);
@@ -1371,21 +1371,21 @@ CASES.push({
     }));
     must(after.didCopy, "リンクを写せなかった（⚠ 検査の権限か、⚠ 実装の不具合）");
     must(/[?&]ll=/.test(after.didCopy), `リンクに場所が入っていない: ${after.didCopy}`);
-    // ⚠ **いま見ている場所が入ること。**⚠ **開いたときの URL をそのまま返していないか。**
-    //   ⚠ **実際に踏んだ**（2026-08-29）: ⚠ **`location.search` をそのまま返す形に壊しても
-    //     ⚠ 素通りした。**⚠ **「ll= が在る」だけでは、⚠ 動かした結果が入っているとは言えない。**
+    // **いま見ている場所が入ること。****開いたときの URL をそのまま返していないか。**
+    //   **実際に踏んだ**（2026-08-29）: **`location.search` をそのまま返す形に壊しても
+    //     素通りした。****「ll= が在る」だけでは、動かした結果が入っているとは言えない。**
     const whenOpened = new URLSearchParams(TOYOSU).get("ll");
     const sentTo = new URLSearchParams(after.didCopy.split("?")[1] ?? "").get("ll");
     must(sentTo && sentTo !== whenOpened,
       `地図を動かしたのに、⚠ 開いたときの場所を送っている（${whenOpened} → ${sentTo}）`);
-    // ⚠ **年代は送らない**
+    // **年代は送らない**
     must(!/[?&]era=/.test(after.didCopy), `リンクに年代が入っている（⚠ 送るのは場所だけ）: ${after.didCopy}`);
-    // ⚠ **空の指定を配らない**（⚠ 受け取った人に壊れた URL に見える）
+    // **空の指定を配らない**（受け取った人に壊れた URL に見える）
     must(!/[?&]q=(&|$)/.test(after.didCopy), `リンクに空の指定が入っている: ${after.didCopy}`);
-    // ⚠ **押したあとに何が起きたかを字で言う**
+    // **押したあとに何が起きたかを字で言う**
     must(after.text !== "この場所を共有", `押したのに、字が変わらない（⚠ 何が起きたか分からない）: ${after.text}`);
 
-    // ⚠ **開くと、⚠ 同じ場所に戻ること**（⚠ ここまで見ないと「送れた」と言えない）
+    // **開くと、同じ場所に戻ること**（ここまで見ないと「送れた」と言えない）
     const sent = after.didCopy.replace(/^https?:\/\/[^/]+/, "");
     await page.goto(NEXT_BASE + sent, { waitUntil: "domcontentloaded" });
     await waitAnswer(page);
@@ -1530,16 +1530,16 @@ for (const [width, fontScale] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES
 });
 
 CASES.push({
-  // ⚠ **場所のリンクも、⚠ 共有シートへ URL だけを渡す**（2026-10-10 に足した）。
-  //   ⚠ **手渡し（`/saved` → `/take#…`）には、⚠ 同じ主張の検査が既にある**
+  // **場所のリンクも、共有シートへ URL だけを渡す**（2026-10-10 に足した）。
+  //   **手渡し（`/saved` → `/take#…`）には、同じ主張の検査が既にある**
   //     （「手渡しのリンクは、共有シートへ URL だけを渡す」）。
-  //   ⚠ **こちら（トップの「この場所を共有」）には無かった。**⚠ **だから、⚠ 字を添えても何も落ちない。**
-  // ⚠ **なぜ添えてはいけないか**（⚠ Owner が実機で 2 度踏んだ。2026-08-31 に主張を入れ替えた）:
-  //   ⚠ **受け取ったアプリが、⚠ 題・説明・URL をつなげて 1 本の字にする。**
-  //   ⚠ **つなぎ方は向こうが決めるので、⚠ こちらでは前にも後ろにも置けない。**
-  //   ⚠ **2 度目は URL の末尾に字が付いていて、⚠ 貼っても開けなかった。**
-  // ⚠ **手元の Chromium に `navigator.share` は無い。**⚠ **上のケースは写す道しか通っていない。**
-  //   ⚠ **持っているふりをして、⚠ 渡す荷物を見る。**
+  //   **こちら（トップの「この場所を共有」）には無かった。****だから、字を添えても何も落ちない。**
+  // **なぜ添えてはいけないか**（Owner が実機で 2 度踏んだ。2026-08-31 に主張を入れ替えた）:
+  //   **受け取ったアプリが、題・説明・URL をつなげて 1 本の字にする。**
+  //   **つなぎ方は向こうが決めるので、こちらでは前にも後ろにも置けない。**
+  //   **2 度目は URL の末尾に字が付いていて、貼っても開けなかった。**
+  // **手元の Chromium に `navigator.share` は無い。****上のケースは写す道しか通っていない。**
+  //   **持っているふりをして、渡す荷物を見る。**
   name: "場所のリンクも、共有シートへ URL だけを渡す",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.addInitScript(() => {
@@ -1551,9 +1551,9 @@ CASES.push({
   }),
   async check(page) {
     await waitAnswer(page);
-    // ⚠ **答えが出てから押す**（⚠ 判定が出ていない場所では、⚠ そもそも押せる形にしていない）。
+    // **答えが出てから押す**（判定が出ていない場所では、そもそも押せる形にしていない）。
     await waitFor(page, () => !document.getElementById("share").hidden, "この場所を共有");
-    // ⚠ **板が落ち着くまで待つ**（⚠ 明治期の往復が残っているうちは、⚠ 見出しが差し替わる）。
+    // **板が落ち着くまで待つ**（明治期の往復が残っているうちは、見出しが差し替わる）。
     await waitEras(page); await openPage(page);
     await page.locator("#share").click();
     await waitFor(page, () => globalThis.__provided, "共有シートへ渡すもの");
@@ -1562,21 +1562,21 @@ CASES.push({
     must(keyName === "url", `URL 以外も渡している（${keyName}）。⚠ 貼ったときに 1 本につながる`);
     must(/[?&]ll=/.test(provided.url ?? ""),
       `渡したものに場所が入っていない: ${String(provided.url).slice(0, 60)}`);
-    // ⚠ **地名を入れない**（⚠ 共有シートの先に地名が残る。⚠ `docs/adr/0008` の主旨）
+    // **地名を入れない**（共有シートの先に地名が残る。`docs/adr/0008` の主旨）
     must(!/豊洲/.test(provided.url), `渡した URL に地名が入っている: ${provided.url.slice(0, 60)}`);
-    // ⚠ **共有から来たことが読めるように、⚠ 印が付いていること**（2026-10-10。`docs/adr/0116`）。
-    //   ⚠ **実測（2026-10-09）**: ⚠ **共有を押した 10 件に対し、⚠ 場所つき URL で始まった訪問 13 件のうち
-    //     ⚠ 12 件が `direct`。**⚠ **印が無いと、⚠ 共有が効いたかを読めない。**
-    //   ⚠ **自分の別の端末へ渡す handoff には付けない**（⚠ あれは共有ではない。`public/pages/saved-page.js`）。
+    // **共有から来たことが読めるように、印が付いていること**（2026-10-10。`docs/adr/0116`）。
+    //   **実測（2026-10-09）**: **共有を押した 10 件に対し、場所つき URL で始まった訪問 13 件のうち
+    //     12 件が `direct`。****印が無いと、共有が効いたかを読めない。**
+    //   **自分の別の端末へ渡す handoff には付けない**（あれは共有ではない。`public/pages/saved-page.js`）。
     must(/[?&]from=share\b/.test(provided.url ?? ""),
       `渡した URL に共有の印が無い: ${String(provided.url).slice(0, 80)}`);
     return `渡したのは ${keyName} だけ（${provided.url.length} 文字・共有の印つき）`;
   },
 });
 
-// ⚠ **広い幅（帰宅後）**。⚠ **`docs/adr/0048` は「散歩＝スマホ、⚠ 家＝PC＝掘る」と分けている。**
-//   ⚠ **実測（2026-08-29・1280×950）**: ⚠ **スマホの形が横に伸びているだけだった。**
-//     ⚠ 答えの 1 文が 1238px 幅の 1 行 ／ ⚠ 年代が 1 つ 173px ／ ⚠ 右側の空きが 8px。
+// **広い幅（帰宅後）**。**`docs/adr/0048` は「散歩＝スマホ、家＝PC＝掘る」と分けている。**
+//   **実測（2026-08-29・1280×950）**: **スマホの形が横に伸びているだけだった。**
+//     答えの 1 文が 1238px 幅の 1 行 ／ 年代が 1 つ 173px ／ 右側の空きが 8px。
 const PC = { width: 1440, height: 950 };
 
 // リンクで渡す道は、「別の端末に共有」を押すと出る板に、合言葉と並んでいる。
@@ -1784,13 +1784,13 @@ for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1]
   },
 });
 
-// ⚠ **帰宅後の深掘り画面**（`/deep.html`）。⚠ **散歩中の画面とは別の作り。**
-//   ⚠ **問いも時間も違う**（⚠ 散歩中「ここは昔なんだった？」5 秒 ／ ⚠ 帰宅後「なぜこうなった？」10 分）。
+// **帰宅後の深掘り画面**（`/deep.html`）。**散歩中の画面とは別の作り。**
+//   **問いも時間も違う**（散歩中「ここは昔なんだった？」5 秒 ／ 帰宅後「なぜこうなった？」10 分）。
 CASES.push(
   {
-    // ⚠ **`landform.json` は 36 区分すべてに成因と災害リスクを持っていた。**
-    //   ⚠ **国土地理院の記述そのもの。**⚠ **いままで 1 文字も画面に出していなかった。**
-    // ⚠ **要約しない・言い換えない。**⚠ **そのまま出す**（`CLAUDE.md` §5）。
+    // **`landform.json` は 36 区分すべてに成因と災害リスクを持っていた。**
+    //   **国土地理院の記述そのもの。****いままで 1 文字も画面に出していなかった。**
+    // **要約しない・言い換えない。****そのまま出す**（`CLAUDE.md` §5）。
     name: "深掘り画面は、成り立ちと起こりうることを、そのまま出す",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
@@ -1804,45 +1804,45 @@ CASES.push(
         section: [...document.querySelectorAll("#whySec .why__k")].map((e) => e.textContent.trim()),
         description: document.querySelectorAll("#whySec .why__item").length,
         sentence: [...document.querySelectorAll("#whySec .why__v")].map((e) => e.textContent.trim()),
-        // ⚠ **「なぜこうなった」の節だけを見る**（2026-09-02）。
-        //   ⚠ **地盤と揺れの節も `.why__from` を使う**ので、⚠ 全体から拾うと混ざる。
-        //   ⚠ **この検査が主張しているのは、⚠ 成り立ちと起こりうることの出どころ。**
+        // **「なぜこうなった」の節だけを見る**（2026-09-02）。
+        //   **地盤と揺れの節も `.why__from` を使う**ので、全体から拾うと混ざる。
+        //   **この検査が主張しているのは、成り立ちと起こりうることの出どころ。**
         entrySource: [...document.querySelectorAll("#whySec .why__from")].map((e) => e.textContent.trim()),
         readingWidth: Math.round(Math.max(...[...document.querySelectorAll("#doc p")].filter((e) => e.checkVisibility() && e.textContent.length > 60)
           .map((e) => e.getBoundingClientRect().width))),
         returnFocus: document.getElementById("back").getAttribute("href"),
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       }));
-      // ⚠ **深掘り画面も、⚠ トップと同じ規則**（2026-08-31。Owner 指示。`docs/adr/0075`）。
-      //   ⚠ **前は、⚠ 同じ場所で 2 つの画面が別の答えを見出しにしていた。**
+      // **深掘り画面も、トップと同じ規則**（2026-08-31。Owner 指示。`docs/adr/0075`）。
+      //   **前は、同じ場所で 2 つの画面が別の答えを見出しにしていた。**
       await isAnswerVisible(page, "深掘り");
       must(/旧水部/.test(r.landClass), `区分名を名乗っていない: ${r.landClass}`);
       must(r.section.length >= 2, `成り立ちと起こりうることが出ていない: ${r.section.join(" / ")}`);
-      // ⚠ **原典の字がそのまま出ていること**（⚠ 要約していないこと）
+      // **原典の字がそのまま出ていること**（要約していないこと）
       must(r.sentence.some((t) => t.includes("かつて海や湖")),
         `成り立ちが原典の字で出ていない: ${r.sentence[0]?.slice(0, 30)}`);
       must(r.sentence.some((t) => t.includes("液状化")),
         `起こりうることが原典の字で出ていない: ${r.sentence[1]?.slice(0, 30)}`);
-      // ⚠ **誰の記述かを、⚠ 節ごとに名乗る**
+      // **誰の記述かを、節ごとに名乗る**
       must(r.description >= 2 && r.entrySource.length === r.description && r.entrySource.every((t) => /国土地理院/.test(t)),
         `出どころを名乗っていない節がある: ${r.entrySource.join(" / ")}`);
-      // ⚠ **節の下にあった 1 文（`#cite`）は消した**（2026-09-01。Owner 指示）。
-      //   ⚠ **「成り立ちと、起こりうることは、国土地理院の記述をそのまま出しています」。**
-      //   ⚠ **節ごとの `— 国土地理院` と同じことを、⚠ もう一度言っていた**（⚠ 責務の重複）。
-      //   ⚠ **名乗りは消えていない。**⚠ **上の `entrySource` が節ごとに見ている。**
-      //   ⚠ **「この画面が読んだ資料」の資料名も国土地理院を名乗る**（⚠ 静的検査 ⑯ が見ている）。
-      // ⚠ **読む行の幅**（⚠ 読み物なので、⚠ 横いっぱいに伸ばさない）
+      // **節の下にあった 1 文（`#cite`）は消した**（2026-09-01。Owner 指示）。
+      //   **「成り立ちと、起こりうることは、国土地理院の記述をそのまま出しています」。**
+      //   **節ごとの `— 国土地理院` と同じことを、もう一度言っていた**（責務の重複）。
+      //   **名乗りは消えていない。****上の `entrySource` が節ごとに見ている。**
+      //   **「この画面が読んだ資料」の資料名も国土地理院を名乗る**（静的検査 ⑯ が見ている）。
+      // **読む行の幅**（読み物なので、横いっぱいに伸ばさない）
       must(r.readingWidth < 700, `読む行が広すぎる（${r.readingWidth}px）`);
       must(!r.horizontalOverflow, "画面が横にあふれている");
-      // ⚠ **戻る先に、⚠ いまの場所が入っていること**（⚠ 戻ったら別の場所、では困る）
+      // **戻る先に、いまの場所が入っていること**（戻ったら別の場所、では困る）
       must(/[?&]ll=/.test(r.returnFocus ?? ""), `戻る先に場所が入っていない: ${r.returnFocus}`);
       return `${r.section.length} 節・${r.sentence.map((t) => t.length).join("/")} 字・読む幅 ${r.readingWidth}px`;
     },
   },
 
   {
-    // ⚠ **場所が無いときと、⚠ 読み取れないときを分ける**（URL を読む部品の 3 状態）。
-    //   ⚠ **どちらも「その場所が存在しない」ではない。**
+    // **場所が無いときと、読み取れないときを分ける**（URL を読む部品の 3 状態）。
+    //   **どちらも「その場所が存在しない」ではない。**
     name: "深掘り画面は、場所が無いときと読み取れないときを分ける",
     path: "/deep", origin: NEXT_BASE, viewport: PC,
     async check(page) {
@@ -1865,8 +1865,8 @@ CASES.push(
   },
 
   {
-    // ⚠ **押しても何も起きない導線を置かない**（`docs/adr/0026`）。
-    //   ⚠ **深掘り画面へ行く道が無ければ、⚠ 作った意味が無い。**
+    // **押しても何も起きない導線を置かない**（`docs/adr/0026`）。
+    //   **深掘り画面へ行く道が無ければ、作った意味が無い。**
     name: "散歩中の画面から、深掘り画面へ行ける",
     path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
@@ -1880,7 +1880,7 @@ CASES.push(
       must(r.isVisible, "深掘りへの入口が見えない");
       must(r.h >= 44, `深掘りへの入口が 44 を割っている: ${r.w}x${r.h}`);
       must(/[?&]ll=/.test(r.linkTarget ?? ""), `入口に場所が入っていない: ${r.linkTarget}`);
-      // ⚠ **押して、⚠ 本当に読めること**（⚠ 行き先が 404 では意味が無い）
+      // **押して、本当に読めること**（行き先が 404 では意味が無い）
       await page.locator("#deepLink").click();
       await waitFor(page,
         () => (document.getElementById("gloss")?.textContent ?? "").trim().length > 2, "深掘りの答え");
@@ -1888,7 +1888,7 @@ CASES.push(
         answer: document.getElementById("gloss").textContent.trim(),
         section: document.querySelectorAll(".why__k").length,
       }));
-      // ⚠ **深掘り画面も、⚠ トップと同じ規則**（上と同じ）。
+      // **深掘り画面も、トップと同じ規則**（上と同じ）。
       await isAnswerVisible(page, "深掘り画面");
       must(linkTarget.section >= 2, `深掘り画面で成り立ちが出ない（${linkTarget.section} 節）`);
       return `「${r.text}」${r.w}x${r.h} → ${linkTarget.section} 節`;
@@ -1898,10 +1898,10 @@ CASES.push(
 
 CASES.push(
   {
-    // ⚠ **点ではなく面で数える。**⚠ **点は「ここは何だったか」、⚠ 面は「まわりはどうだったか」。**
-    //   ⚠ **混ぜない**（`docs/adr/0030`）。
-    // ⚠ **割合には、⚠ 必ず分母を添える**（`CLAUDE.md` §6）。
-    //   ⚠ **数えられなかった画素（透明）を隠さない。**⚠ **「無かった」と読ませない。**
+    // **点ではなく面で数える。****点は「ここは何だったか」、面は「まわりはどうだったか」。**
+    //   **混ぜない**（`docs/adr/0030`）。
+    // **割合には、必ず分母を添える**（`CLAUDE.md` §6）。
+    //   **数えられなかった画素（透明）を隠さない。****「無かった」と読ませない。**
     name: "深掘り画面は、一帯の明治期を分母つきで出す",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
@@ -1913,22 +1913,22 @@ CASES.push(
         denominator: document.getElementById("aroundNote").textContent.trim(),
       }));
       must(r.fraction.length > 0, "一帯の割合が出ていない");
-      // ⚠ **分母（範囲の広さと、⚠ 数えた画素）が必ず在る**
+      // **分母（範囲の広さと、数えた画素）が必ず在る**
       must(/km/.test(r.denominator), `分母に範囲の広さが無い: ${r.denominator}`);
       must(/で数えた [\d,]+ 画素の割合/.test(r.denominator), `分母に数えた画素が無い: ${r.denominator}`);
-      // ⚠ **0% に丸まるものを出さない**（⚠ 「在るのに 0」に見える）
+      // **0% に丸まるものを出さない**（「在るのに 0」に見える）
       must(!r.fraction.some((t) => t.startsWith("0%")), `0% の行が出ている: ${r.fraction.join(" / ")}`);
-      // ⚠ **出していないものが在るなら、⚠ 何件かを言う**
+      // **出していないものが在るなら、何件かを言う**
       must(!/未満の\s*0 区分/.test(r.denominator), `0 件を「出していない」と言っている: ${r.denominator}`);
       return `${r.fraction.join(" / ")}・分母 ${r.denominator.length} 字`;
     },
   },
 
   {
-    // ⚠ **資料が作られていない地域で、⚠ 「無い」と言わない**（掟 §1）。
-    //   ⚠ **軽井沢は明治期の低湿地の資料が作られていない**（⚠ 実測: タイル 9 枚とも absent）。
+    // **資料が作られていない地域で、「無い」と言わない**（掟 §1）。
+    //   **軽井沢は明治期の低湿地の資料が作られていない**（実測: タイル 9 枚とも absent）。
     name: "深掘り画面は、一帯の資料が無い地域で「無い」と言わない",
-    path: "/deep?ll=36.3428,138.6350", origin: NEXT_BASE, viewport: PC,   // ⚠ 軽井沢
+    path: "/deep?ll=36.3428,138.6350", origin: NEXT_BASE, viewport: PC,   // 軽井沢
     async check(page) {
       await waitFor(page,
         () => (document.getElementById("gloss").textContent ?? "").trim().length > 2, "答え");
@@ -1942,10 +1942,10 @@ CASES.push(
         NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null,
       }));
       must(!r.section, "資料が作られていない地域で、まわりの節ごと黙っている");
-      // ⚠ **字を書き写さない。**⚠ **製品（`KonjakuAnswer`）から借りる**（`.claude/rules/domain.md`）。
-      //   ⚠ **2026-08-31 に踏んだ**: ⚠ **ここが `/作られていません/` を書き写しており、
-      //     ⚠ 言い直したら製品ではなく検査が落ちた。**
-      //   ⚠ **主張の本体は「資料そのものが無い、と言えていること」**であって、字面ではない。
+      // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（`.claude/rules/domain.md`）。
+      //   **2026-08-31 に踏んだ**: **ここが `/作られていません/` を書き写しており、
+      //     言い直したら製品ではなく検査が落ちた。**
+      //   **主張の本体は「資料そのものが無い、と言えていること」**であって、字面ではない。
       must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
       must(r.surroundingArea === `明治期の一帯: ${r.NONE.absent}`,
         `資料そのものが無い、と言えていない: ${r.surroundingArea}`);
@@ -1960,9 +1960,9 @@ CASES.push(
 
 CASES.push(
   {
-    // ⚠ **標高は、⚠ 散歩中は出さないと決めてある**（`docs/adr/0059`）。
-    //   ⚠ **帰宅後は前提が違う**（2026-08-29。Owner 判断）。⚠ **「なぜ液状化のリスクがあるのか」に直接効く。**
-    // ⚠ **1 点の値であることを、⚠ 必ず言う**（⚠ まわりの高さではない）。
+    // **標高は、散歩中は出さないと決めてある**（`docs/adr/0059`）。
+    //   **帰宅後は前提が違う**（2026-08-29。Owner 判断）。**「なぜ液状化のリスクがあるのか」に直接効く。**
+    // **1 点の値であることを、必ず言う**（まわりの高さではない）。
     name: "深掘り画面は、標高を 1 点の値として出す",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
@@ -1977,20 +1977,20 @@ CASES.push(
       });
       must(r.value, `標高の値が出ていない: ${r.text}`);
       must(/m$/.test(r.value), `単位が無い: ${r.value}`);
-      // ⚠ **1 点の値だと、⚠ 必ず言う**（⚠ 面の話と混ぜない）
+      // **1 点の値だと、必ず言う**（面の話と混ぜない）
       must(/この 1 点だけの値/.test(r.text), `1 点の値だと言っていない: ${r.text}`);
-      // ⚠ **どこから読んだかを名乗る**
+      // **どこから読んだかを名乗る**
       must(/メッシュ|国土地理院/.test(r.text), `どこから読んだかを名乗っていない: ${r.text}`);
-      // ⚠ **起こりうることの下に置く**（⚠ risk の文と噛み合わせる）
+      // **起こりうることの下に置く**（risk の文と噛み合わせる）
       must(r.riskBottom !== false, "標高が、起こりうることより上に出ている");
       return `${r.value}・「${r.text.slice(0, 30)}…」`;
     },
   },
 
   {
-    // ⚠ **本当に読んだのかを、⚠ 読んだ人が確かめられるようにする**（⚠ β 版は出していた）。
-    //   ⚠ **読み物としては重いので、⚠ いちばん下に置く。**
-    // ⚠ **取れなかったものは、⚠ 取れなかったと書く。**⚠ **空欄にしない**（掟 §1）。
+    // **本当に読んだのかを、読んだ人が確かめられるようにする**（β 版は出していた）。
+    //   **読み物としては重いので、いちばん下に置く。**
+    // **取れなかったものは、取れなかったと書く。****空欄にしない**（掟 §1）。
     name: "深掘り画面は、読んだタイルと画素を出す",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
@@ -2007,17 +2007,17 @@ CASES.push(
         })(),
       }));
       must(r.rows.length >= 4, `読んだものが足りない（${r.rows.length} 件）`);
-      // ⚠ **タイルの URL が、⚠ 本当に地理院を指していること**
+      // **タイルの URL が、本当に地理院を指していること**
       const link = r.rows.filter((x) => x.linkTarget);
       must(link.length >= 3, `タイルの行き先が足りない（${link.length} 件）`);
       must(link.every((x) => /gsi\.go\.jp/.test(x.linkTarget)),
         `地理院でない行き先がある: ${link.map((x) => x.linkTarget).join(" / ")}`);
-      // ⚠ **画素の位置まで出す**（⚠ 「どこを読んだか」が分かる）
+      // **画素の位置まで出す**（「どこを読んだか」が分かる）
       must(r.rows.some((x) => /画素/.test(x.text)), `読んだ画素が出ていない: ${r.rows.map((x) => x.name).join("/")}`);
-      // ⚠ **空中写真は、⚠ 確かめた数と残っていた数を分ける**
+      // **空中写真は、確かめた数と残っていた数を分ける**
       const photo = r.rows.find((x) => x.name === "空中写真");
       must(photo && /確かめ/.test(photo.text), `空中写真の分母が無い: ${photo?.text}`);
-      // ⚠ **読み物としては重いので、⚠ いちばん下**
+      // **読み物としては重いので、いちばん下**
       must(r.lowest, "読んだものが、いちばん下に無い");
       return `${r.rows.length} 件（${r.rows.map((x) => x.name).join("・")}）`;
     },
@@ -2025,40 +2025,40 @@ CASES.push(
 );
 
 CASES.push({
-  // ⚠ **検索の候補は、⚠ どの柱よりも前に出る。**
-  //   ⚠ **実際に踏んだ**（2026-08-29。⚠ Owner が実機で見つけた）:
-  //   ⚠ **広い幅で保存した場所の柱（z-index 20）を立てたとき、⚠ 候補が柱の裏に入った。**
-  //   ⚠ **1 つ目を触ると柱の見出しが返ってきて、⚠ 押せなかった。**
-  // ⚠ **検索は「どこを見るか」を決める操作。**⚠ **覆われると先へ進めない。**
+  // **検索の候補は、どの柱よりも前に出る。**
+  //   **実際に踏んだ**（2026-08-29。Owner が実機で見つけた）:
+  //   **広い幅で保存した場所の柱（z-index 20）を立てたとき、候補が柱の裏に入った。**
+  //   **1 つ目を触ると柱の見出しが返ってきて、押せなかった。**
+  // **検索は「どこを見るか」を決める操作。****覆われると先へ進めない。**
   //
-  // ⚠ **重なりを見るだけでは足りない。**⚠ **重なってよい**（⚠ 前に出ていれば押せる）。
-  //   ⚠ **実際に触って、⚠ 候補が返ってくるかを見る。**
+  // **重なりを見るだけでは足りない。****重なってよい**（前に出ていれば押せる）。
+  //   **実際に触って、候補が返ってくるかを見る。**
   name: "検索の候補が、下の帯に覆われない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-  // ⚠ **外へ出る**（⚠ 地理院の住所検索）。⚠ **`--group=search` の側に置く**
+  // **外へ出る**（地理院の住所検索）。**`--group=search` の側に置く**
   dep: "search",
   async check(page) {
     await waitAnswer(page);
-    // ⚠ **相手が変わった**（2026-09-01）。⚠ **前は「保存した場所の柱」**（地図の上の板）。
-    //   ⚠ **板は廃止した。**⚠ **代わりに、⚠ 下の帯を高さに関係なく常設した。**
-    //   ⚠ **帯は `z-index:70` で、⚠ 候補（`#hits`）より前に出る。**⚠ **覆えば押せない。**
-    // ⚠ **重なりを見るだけでは足りない。**⚠ **重なってよい**（⚠ 前に出ていれば押せる）。
-    //   ⚠ **実際に触って、⚠ 候補が返ってくるかを見る。**
+    // **相手が変わった**（2026-09-01）。**前は「保存した場所の柱」**（地図の上の板）。
+    //   **板は廃止した。****代わりに、下の帯を高さに関係なく常設した。**
+    //   **帯は `z-index:70` で、候補（`#hits`）より前に出る。****覆えば押せない。**
+    // **重なりを見るだけでは足りない。****重なってよい**（前に出ていれば押せる）。
+    //   **実際に触って、候補が返ってくるかを見る。**
     await waitFor(page, () => { const t = document.querySelector(".tabs"); return t && t.checkVisibility(); },
       "下の帯");
     await page.locator("#q").fill("豊洲");
     await page.locator("#q").press("Enter");
     await waitFor(page, () => document.querySelectorAll("#hits li").length > 0, "検索の候補");
 
-    // ⚠ **候補が並べ替えられていること**（2026-09-01。`docs/adr/0080`）。
-    //   ⚠ **地理院の住所検索は関連度で返さない。**⚠ **都道府県コードの昇順（北→南）で返る。**
-    //   ⚠ **実測（2026-09-01）**: ⚠ 「豊洲」の先頭は **青森県八戸市豊洲**。
-    //     ⚠ 「新宿」は東京都新宿区が **12 番目**で、⚠ **先頭 8 件に入らない**（⚠ 画面に出ない）。
-    //   ⚠ **β 版が実測で直した不具合が、⚠ v0.1.0 で戻っていた。**
+    // **候補が並べ替えられていること**（2026-09-01。`docs/adr/0080`）。
+    //   **地理院の住所検索は関連度で返さない。****都道府県コードの昇順（北→南）で返る。**
+    //   **実測（2026-09-01）**: 「豊洲」の先頭は **青森県八戸市豊洲**。
+    //     「新宿」は東京都新宿区が **12 番目**で、**先頭 8 件に入らない**（画面に出ない）。
+    //   **β 版が実測で直した不具合が、v0.1.0 で戻っていた。**
     //
-    // ⚠ **並びの規則そのものは静的検査が見る**（`test/search-check.mjs` の 42 語）。
-    //   ⚠ **ここが見るのは、⚠ その規則が本番の画面まで届いているか。**
-    //   ⚠ **字を書き写さない。**⚠ **「打った語と同じ市区町村が、⚠ 1 番目に来ること」で見る。**
+    // **並びの規則そのものは静的検査が見る**（`test/search-check.mjs` の 42 語）。
+    //   **ここが見るのは、その規則が本番の画面まで届いているか。**
+    //   **字を書き写さない。****「打った語と同じ市区町村が、1 番目に来ること」で見る。**
     {
       const head = await page.evaluate(() =>
         document.querySelector("#hits button")?.textContent.trim() ?? "");
@@ -2082,18 +2082,18 @@ CASES.push({
       };
     });
     must(r.total > 0, "候補が出ていない（⚠ この検査が何も見ていない）");
-    // ⚠ **いちばん下の候補が押せること。**⚠ **帯に覆われると、⚠ ここが返ってこない。**
+    // **いちばん下の候補が押せること。****帯に覆われると、ここが返ってこない。**
     must(r.pressable, `いちばん下の候補が押せない（⚠ ${r.isCovering ?? "別のもの"}が前に出ている）`);
     return `候補 ${r.total} 件・いちばん下も押せる・候補の下端 ${r.candidatesBottom} ／ 帯の上端 ${r.bandTop}`;
   },
 });
 
 CASES.push({
-  // ⚠ **深掘り画面の主役は「どう変わったか」**（2026-08-29。Owner 判断）。
-  //   ⚠ **時間の流れが、⚠ いちばん先に理解できること。**
-  //   ⚠ **明治期 → 空中写真の年代 → いま を、⚠ 並べる**（⚠ 切り替えない）。
-  //     ⚠ **切り替えると、⚠ 前の絵を覚えていないと比べられない。**
-  // ⚠ **絵の中身は読まない。**⚠ **「この年代に何が写っているか」はこちらでは言わない**（掟 §1）。
+  // **深掘り画面の主役は「どう変わったか」**（2026-08-29。Owner 判断）。
+  //   **時間の流れが、いちばん先に理解できること。**
+  //   **明治期 → 空中写真の年代 → いま を、並べる**（切り替えない）。
+  //     **切り替えると、前の絵を覚えていないと比べられない。**
+  // **絵の中身は読まない。****「この年代に何が写っているか」はこちらでは言わない**（掟 §1）。
   name: "深掘り画面は、どう変わったかを先に見せる",
   path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
@@ -2109,27 +2109,27 @@ CASES.push({
       note: document.getElementById("timeNote").textContent.trim(),
       mark: !!document.querySelector(".frame__win"),
     }));
-    // ⚠ **順**: ⚠ どう変わったか → なぜこうなった → まわり → 資料
+    // **順**: どう変わったか → なぜこうなった → まわり → 資料
     must(r.section[0] === "どう変わったか", `主役が先頭に無い: ${r.section.join(" → ")}`);
     must(r.section.indexOf("なぜこうなった") === 1, `2 番目が「なぜこうなった」でない: ${r.section.join(" → ")}`);
     must(r.section[r.section.length - 1].includes("資料"), `最後が資料でない: ${r.section.join(" → ")}`);
-    // ⚠ **明治期から今まで、⚠ 時の流れの向きに並ぶ**
+    // **明治期から今まで、時の流れの向きに並ぶ**
     //   大きい 1 枚と「現在」を並べ、ほかの年代はボタンで選ぶ（2026-12-30。Owner 判断）
     must(r.frame.join() === "明治期,現在", `明治期と現在が並んでいない: ${r.frame}`);
     must(r.era[0] === "明治期" && r.era.at(-1) === "現在", `年代が、明治期から現在へ並んでいない: ${r.era}`);
     must(r.era.length >= 5, `選べる年代が少ない（${r.era.length}）`);
     must(r.image >= r.frame.length, `絵が読み込まれていない（枠 ${r.frame.length} / 絵 ${r.image}）`);
-    // ⚠ **こちらでは判定していない、と断る**
+    // **こちらでは判定していない、と断る**
     must(/何が写っているかは、調べていません。/.test(r.note), `絵の中身を調べていないと断っていない: ${r.note}`);
     must(/同じ広さ/.test(r.note), `同じ広さで切り取っていると言っていない: ${r.note}`);
     return `${r.section.join(" → ")}・${r.frame.length} 枚と年代 ${r.era.length}`;
   },
 });
 
-// ⚠ **深掘りの空中写真を読めないとき、⚠ 「残っていません」と言わない**（掟 §1）。
-//   ⚠ **実際に踏んだ**（2026-12-27）: ⚠ 写真を全部塞いでも「この場所の空中写真は、残っていません」と出ていた。
-//   ⚠ **年代の確認（fetch）は通り、⚠ 並べる絵（<img>）だけ届かないときは、⚠ 空の枠が並んでいた。**
-// ⚠ **豊洲は 7 年代とも在る**ので、⚠ 塞いだ数がそのまま読めない数になる。
+// **深掘りの空中写真を読めないとき、「残っていません」と言わない**（掟 §1）。
+//   **実際に踏んだ**（2026-12-27）: 写真を全部塞いでも「この場所の空中写真は、残っていません」と出ていた。
+//   **年代の確認（fetch）は通り、並べる絵（<img>）だけ届かないときは、空の枠が並んでいた。**
+// **豊洲は 7 年代とも在る**ので、塞いだ数がそのまま読めない数になる。
 {
   const photo = /\/xyz\/(ort[^/]*|gazo\d*|seamlessphoto)\//;
   const era = (route) => route.request().url().match(photo)[1];
@@ -2162,7 +2162,7 @@ CASES.push({
     return {
       year: f.querySelector(".frame__y").textContent.trim(),
       explanation: f.querySelector(".frame__t").textContent.trim(),
-      // ⚠ **その地点（窓の真ん中）が乗っている 1 枚を、⚠ 置き場所から選ぶ**
+      // **その地点（窓の真ん中）が乗っている 1 枚を、置き場所から選ぶ**
       image: [...f.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth > 0
         && ((w, r) => r.left <= w.left + w.width / 2 && w.left + w.width / 2 < r.right
           && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
@@ -2200,7 +2200,7 @@ CASES.push({
         must(r.heading.includes(hasFailed), `読めなかったことを言っていない: ${r.heading}`);
         must(!assertion.test(r.heading), `読めない年代があるのに「無い」と言い切っている: ${r.heading}`);
       }],
-    // ⚠ **逆側も見る。**⚠ **全部 404 なら、⚠ これまでどおり「残っていません」**
+    // **逆側も見る。****全部 404 なら、これまでどおり「残っていません」**
     ["どの年代も本当に無い", (id) => id === "seamlessphoto" ? null : isAbsent, (r) => {
       must(r.heading === "この場所には、昔の空中写真が残っていません", `無いと確かめたのに、そう言っていない: ${r.heading}`);
     }],
@@ -2224,10 +2224,10 @@ CASES.push({
     },
   });
 
-  // ⚠ **明治期の地図を読めないとき、⚠ 枠を黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
-  //   ⚠ **「読めなかった」と「この地域を含んでいない（404）」を、⚠ 混ぜない**（掟 §1）。
+  // **明治期の地図を読めないとき、枠を黙って消さない**（2026-12-29。実際に消えていた）。
+  //   **「読めなかった」と「この地域を含んでいない（404）」を、混ぜない**（掟 §1）。
   const meiji = /\/xyz\/swale\//;
-  // ⚠ **見出しの「明治期の地図と、」は、⚠ 明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
+  // **見出しの「明治期の地図と、」は、明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
   //   付けない: 作られていない地域（404）・読めない ／ 付ける: 地図は在る（この点に区分が無くても）
   // 1 色で塗ったタイル（256×256）。この点の色だけを変えて、読み取りの結果を選ぶ。
   const singleColor = (...rgba) => paint(() => rgba);
@@ -2332,8 +2332,8 @@ CASES.push({
     },
   });
 
-  // ⚠ **読み取りの記録で、⚠ 読めなかった年代を「確かめました」に数えない**（2026-12-29）。
-  //   ⚠ **実際に、⚠ 1 年代も読めなくても「7 年代を確かめました」と出ていた。**
+  // **読み取りの記録で、読めなかった年代を「確かめました」に数えない**（2026-12-29）。
+  //   **実際に、1 年代も読めなくても「7 年代を確かめました」と出ていた。**
   for (const [name, decide, text] of [
     ["全部読めた", () => null, "7 年代が残っていました（7 年代を確かめました）"],
     ["2 年代だけ読めない", (id) => ["ort_USA10", "gazo1"].includes(id) && drop,
@@ -2382,8 +2382,8 @@ CASES.push({
     },
   });
 
-  // ⚠ **読めなかった資料の行を、⚠ 記録から黙って消さない**（2026-12-29。⚠ 実際に消えていた）。
-  //   ⚠ **資料が無い（404）ときは、⚠ 「読み込めませんでした」と言わない**（掟 §1）。
+  // **読めなかった資料の行を、記録から黙って消さない**（2026-12-29。実際に消えていた）。
+  //   **資料が無い（404）ときは、「読み込めませんでした」と言わない**（掟 §1）。
   for (const [row, button] of [
     ["人の手が入った土地", /\/xyz\/experimental_landformclassification2\//],
     ["明治期の低湿地", meiji],
@@ -2406,7 +2406,7 @@ CASES.push({
       const actual = lines[row] ?? null;
       if (expected) must(actual === expected, `${row}を読めないのに、そう言っていない: ${actual ?? "（行が無い）"}`);
       else must(!/読み込めませんでした|読み取れませんでした/.test(actual ?? ""), `${row}の資料が無いのに、読めなかったと言っている: ${actual}`);
-      // ⚠ **ほかの行を巻き込まない**
+      // **ほかの行を巻き込まない**
       const collateral = Object.entries(lines).filter(([k, v]) => k !== row && /読み込めませんでした/.test(v));
       must(Object.keys(lines).filter((k) => k !== row).length === 4 && !collateral.length,
         `ほかの行が変わった: ${JSON.stringify(lines)}`);
@@ -2414,9 +2414,9 @@ CASES.push({
     },
   });
 
-  // ⚠ **「この一帯は」で、⚠ 読めなかったことを「範囲の外です」と言わない**（2026-12-30。⚠ 実際に言っていた）。
-  //   ⚠ **1 枚でも読めなければ、⚠ 割合を出さない**（Owner 判断。`docs/adr/0001` の追記）。
-  //   ⚠ **欠けたまま数えると、⚠ 1 位が入れ替わる**（⚠ まん中と、⚠ ほかの 8 枚で、⚠ 色を変えてある）。
+  // **「この一帯は」で、読めなかったことを「範囲の外です」と言わない**（2026-12-30。実際に言っていた）。
+  //   **1 枚でも読めなければ、割合を出さない**（Owner 判断。`docs/adr/0001` の追記）。
+  //   **欠けたまま数えると、1 位が入れ替わる**（まん中と、ほかの 8 枚で、色を変えてある）。
   {
     const part = "明治期の地図の一部を、うまく読み込めませんでした。割合は出していません";
     const failedCount = "明治期の地図を、うまく読み込めませんでした";
@@ -2442,7 +2442,7 @@ CASES.push({
       ["全部読めたが、色が無い", () => transparent, "この地図では、この場所に色が付いていません", [9, 0, 0]],
       ["全部読めたが、凡例に無い色", () => singleColor(255, 0, 255, 255),
         "この地図からは、この場所の区分を読み取れませんでした", [9, 0, 0]],
-      // ⚠ **この混ざり方の字は、⚠ まだ決めていない。**⚠ 決まるまで、⚠ 前の字から変えない
+      // **この混ざり方の字は、まだ決めていない。**決まるまで、前の字から変えない
       ["3 枚が 404 で、ほかは色が無い", (dx) => dx ? transparent : refuse(404), outOfRange, [6, 3, 0]],
     ]) CASES.push({
       name: `深掘りの一帯の明治期: ${name}`,
@@ -2476,9 +2476,9 @@ CASES.push({
       },
     });
 
-    // ⚠ **数えるのは、⚠ 画面の字（約 1.2km × 0.8km）の範囲の画素だけ**（2026-12-30。`docs/adr/0030` の追記）。
-    //   ⚠ **前はタイルの端まで数えていて、⚠ 範囲の外だけを見て割合を出す地点があった。**
-    //   範囲の中と外で色を変えて塗り、⚠ **画面に出た画素数と割合だけ**で見る。1 画素ずれても落ちる。
+    // **数えるのは、画面の字（約 1.2km × 0.8km）の範囲の画素だけ**（2026-12-30。`docs/adr/0030` の追記）。
+    //   **前はタイルの端まで数えていて、範囲の外だけを見て割合を出す地点があった。**
+    //   範囲の中と外で色を変えて塗り、**画面に出た画素数と割合だけ**で見る。1 画素ずれても落ちる。
     const measure = (lat, lon) => {
       const { left, top, width, height } = areaPixels(lon, lat), count = width * height;
       const frame = { left: left, right: left + width, top: top, bottom: top + height };
@@ -2547,9 +2547,9 @@ CASES.push({
     }
   }
 
-  // ⚠ **「この一帯は」の割合に、⚠ 堤防を入れない**（2026-12-30。Owner 判断。`docs/adr/0109` の追記）。
-  //   ⚠ **線の画素の数は、⚠ 線の太さで決まる。**⚠ 土地の広さではない。
-  //   範囲の中の、上から何画素めかで色を変えて塗り、⚠ **画面に出た割合・分母・字**を見る。
+  // **「この一帯は」の割合に、堤防を入れない**（2026-12-30。Owner 判断。`docs/adr/0109` の追記）。
+  //   **線の画素の数は、線の太さで決まる。**土地の広さではない。
+  //   範囲の中の、上から何画素めかで色を変えて塗り、**画面に出た割合・分母・字**を見る。
   {
     const [lat, lon] = [35.6553, 139.7967], area = areaAround(lon, lat);
     const { left: left, top: top, width: width, height: height } = areaPixels(lon, lat), count = width * height;
@@ -2576,10 +2576,10 @@ CASES.push({
         ["99%田", "1%河川・湖沼・海面"], denominator(count)],
       ["0.5% に 1 画素足りなければ出さず、0.5% と言う", (i) => i < Math.ceil(count * 0.005) - 1 ? water : riceField, riceField, null, likeThis,
         ["100%田"], denominator(count) + "0.5% 未満の 1 区分は、省いています。"],
-      // ⚠ **地図は読めている。**⚠ 「範囲の外です」「色が付いていません」と言わない
+      // **地図は読めている。**「範囲の外です」「色が付いていません」と言わない
       ["堤防だけで、ほかに色が無い", (i) => i < width * 3 ? leveeItem : noColor, noColor, null, onlyText, [], ""],
       ["堤防だけで、404 のタイルが混じる", (i) => i % width > width - 9 ? leveeItem : noColor, noColor, 404, onlyText, [], ""],
-      // ⚠ **ほかの何かが描かれている。**⚠ 「だけです」と言わない
+      // **ほかの何かが描かれている。**「だけです」と言わない
       ["堤防と、凡例に無い色があれば、「だけ」と言わない", (i) => i < width * 3 ? leveeItem : i < width * 4 ? colorNotInLegend : noColor, noColor, null,
         leveeText, [], ""],
       ["堤防だけでも、読めないタイルがあれば、先にそう言う", (i) => i % width > width - 9 ? leveeItem : noColor, noColor, 503,
@@ -2649,12 +2649,12 @@ CASES.push({
     },
   });
 
-  // ⚠ **真ん中の印が、⚠ その地点の画素に重なること**（2026-12-29）。
-  //   ⚠ **絵を px で置いていたので、⚠ 窓が 160px でない幅では印がずれていた**
-  //     （⚠ 実測: 幅 320 で縦横とも 37.5px）。⚠ **文は「真ん中の点がこの地点です」と言っていた。**
-  // ⚠ **地点の画素は、⚠ 住所の緯度・経度と絵の URL から、⚠ ここで計算する**（⚠ 画面の印付けを借りない）。
-  // ⚠ **1 度ひらいて、⚠ 幅だけを変えていく**（⚠ 回転や窓の大きさを変えたときも合うこと）。
-  // ⚠ **写真を読めないと枠が 2 つに減り、⚠ 窓は 160px より大きくなる。**⚠ そちらも見る。
+  // **真ん中の印が、その地点の画素に重なること**（2026-12-29）。
+  //   **絵を px で置いていたので、窓が 160px でない幅では印がずれていた**
+  //     （実測: 幅 320 で縦横とも 37.5px）。**文は「真ん中の点がこの地点です」と言っていた。**
+  // **地点の画素は、住所の緯度・経度と絵の URL から、ここで計算する**（画面の印付けを借りない）。
+  // **1 度ひらいて、幅だけを変えていく**（回転や窓の大きさを変えたときも合うこと）。
+  // **写真を読めないと枠が 2 つに減り、窓は 160px より大きくなる。**そちらも見る。
   const markOffset = ([worldX, worldY]) => {   // 段 0 のタイルの位置。段 z では 2 の z 乗倍
     return [...document.querySelectorAll(".frame")].filter((f) => f.checkVisibility() && f.querySelector("img")).map((f) => {
       const win = f.querySelector(".frame__win"), w = win.getBoundingClientRect();
@@ -2669,7 +2669,7 @@ CASES.push({
       const point = imageList.find((e) => e.u >= 0 && e.u < 1 && e.v >= 0 && e.v < 1);
       return { year: f.querySelector(".frame__y").textContent.trim(),
         x: markX - (point.r.left + point.u * point.r.width), y: markY - (point.r.top + point.v * point.r.height),
-        // ⚠ 窓に写っている広さ（⚠ 縮尺が違っても比べられるよう、⚠ 地球 1 周に対する割合）
+        // 窓に写っている広さ（縮尺が違っても比べられるよう、地球 1 周に対する割合）
         area: win.clientWidth / point.r.width / 2 ** point.z,
         marking: f.querySelectorAll("img[data-point]").length === 1 && point.i.hasAttribute("data-point"),
         fillsUp: Math.min(...imageList.map((e) => e.r.left)) <= w.left + 1 && Math.max(...imageList.map((e) => e.r.right)) >= w.right - 1
@@ -2716,7 +2716,7 @@ CASES.push({
 
 // 「なぜこうなった」で、人の手が入った地形を読めないとき、自然の地形だけを黙って出さない（掟 §1）。
 //   実際に黙っていた（2026-12-29）。盛土の説明が消えるだけで、手が入っていない土地と見分けられなかった。
-//   ⚠ 「無い」（404・その点に面が無い）ときは、読めなかったと言わない。
+//   「無い」（404・その点に面が無い）ときは、読めなかったと言わない。
 {
   const isArtificial = /\/xyz\/experimental_landformclassification2\//;
   const couldNotRead = /盛土・埋立・切土のデータは、うまく読み込めませんでした。/;
@@ -2751,10 +2751,10 @@ CASES.push({
 }
 
 CASES.push({
-  // ⚠ **端末をまたぐ流れ**（`docs/adr/0048` の 3）。⚠ **サーバに置かない。**
-  //   ⚠ **スマホで保存 → リンクを作る → 別の端末で開く → 足す**、を通しで見る。
-  // ⚠ **別の端末は、⚠ 別の器で作る**（⚠ `localStorage` も別）。
-  //   ⚠ **同じ器で見ると、⚠ 渡さなくても在るので、⚠ 何も確かめていないことになる。**
+  // **端末をまたぐ流れ**（`docs/adr/0048` の 3）。**サーバに置かない。**
+  //   **スマホで保存 → リンクを作る → 別の端末で開く → 足す**、を通しで見る。
+  // **別の端末は、別の器で作る**（`localStorage` も別）。
+  //   **同じ器で見ると、渡さなくても在るので、何も確かめていないことになる。**
   name: "スマホで保存したものを、別の端末で受け取れる",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.context().grantPermissions(["clipboard-read", "clipboard-write"],
@@ -2766,11 +2766,11 @@ CASES.push({
     await waitFor(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
     await townNameFilled(page);   // リンクには町名も載る
-    // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
+    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
     await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(400);
-    // ⚠ **リンクの道は、⚠ 合言葉の板の中に畳んである**（2026-08-29。`docs/adr/0072`）。
-    //   ⚠ **入口を押して板を開き、⚠ 畳みを開いてから触る。**
+    // **リンクの道は、合言葉の板の中に畳んである**（2026-08-29。`docs/adr/0072`）。
+    //   **入口を押して板を開き、畳みを開いてから触る。**
     await openLinkRoute(page);
     const target = await page.evaluate(() => {
       const h = document.getElementById("handOut");
@@ -2786,23 +2786,23 @@ CASES.push({
     await page.waitForTimeout(800);
     const url = await page.evaluate(() => navigator.clipboard.readText());
     must(url && /#\S/.test(url), `渡すリンクに中身が入っていない: ${url}`);
-    // ⚠ **長すぎる URL は、⚠ 開いた先で切れる**（⚠ 実用上 2000 文字）
+    // **長すぎる URL は、開いた先で切れる**（実用上 2000 文字）
     must(url.length <= 2000, `渡すリンクが長すぎる（${url.length} 文字）`);
 
-    // ⚠ **リンクの行き先は受け取り口**（2026-08-30）。⚠ **地図の上では受けない。**
-    //   ⚠ **前はトップ（`/?take=`）で受けていて、⚠ 受け取る画面が 2 つあった。**
-    //   ⚠ **同じ問いに答える画面が 2 つあると、⚠ 片方だけ直る**（⚠ 実際にそうなった）。
+    // **リンクの行き先は受け取り口**（2026-08-30）。**地図の上では受けない。**
+    //   **前はトップ（`/?take=`）で受けていて、受け取る画面が 2 つあった。**
+    //   **同じ問いに答える画面が 2 つあると、片方だけ直る**（実際にそうなった）。
     must(/\/take#/.test(url), `リンクが受け取り口を指していない: ${url.slice(0, 60)}`);
-    // ⚠ **荷物を `?` に載せない**（2026-08-30 に直した）。
-    //   ⚠ **クエリは HTTP のリクエスト行に載る。**⚠ **開いた瞬間に配信元へ届く。**
-    //   ⚠ **画面は「サーバを通さずに渡す」と言っている。**⚠ **`#` にして初めて字義どおりになる。**
+    // **荷物を `?` に載せない**（2026-08-30 に直した）。
+    //   **クエリは HTTP のリクエスト行に載る。****開いた瞬間に配信元へ届く。**
+    //   **画面は「サーバを通さずに渡す」と言っている。****`#` にして初めて字義どおりになる。**
     must(!/[?&]take=/.test(url), `荷物がクエリに載っている（配信元へ届く）: ${url.slice(0, 60)}`);
 
-    // ⚠ **別の端末で開く**（⚠ 器を分ける。⚠ localStorage も別）
+    // **別の端末で開く**（器を分ける。localStorage も別）
     const another = await page.context().browser().newContext({ viewport: { width: 1440, height: 950 } });
     const p2 = await another.newPage();
     await p2.goto(url.replace(/^https?:\/\/[^/]+/, NEXT_BASE), { waitUntil: "domcontentloaded" });
-    // ⚠ **見せてから押してもらう一歩は無い**（2026-08-30）。⚠ **そのまま一覧へ進む。**
+    // **見せてから押してもらう一歩は無い**（2026-08-30）。**そのまま一覧へ進む。**
     await p2.waitForFunction(() => location.pathname.endsWith("/saved")
       && document.querySelectorAll("#listItems li").length > 0, null, { timeout: 20000 });
     const after = await p2.evaluate(() => ({
@@ -2815,11 +2815,11 @@ CASES.push({
     }));
     must(/件を足しました/.test(after.said), `何を足したかを言っていない: ${after.said}`);
     must(after.cached > 0, `足したのに、控えが増えていない（${after.cached} 件）`);
-    // ⚠ **足したあとに `?take=` を残さない**（2026-08-30 に踏んだ）。
-    //   ⚠ **残ると、⚠ 読み込み直しでまた同じ問いが出る。**
-    //   ⚠ **履歴とアドレス欄に荷物が残り、⚠ そのまま共有すると場所を配る。**
+    // **足したあとに `?take=` を残さない**（2026-08-30 に踏んだ）。
+    //   **残ると、読み込み直しでまた同じ問いが出る。**
+    //   **履歴とアドレス欄に荷物が残り、そのまま共有すると場所を配る。**
     must(!after.staysInUrl, "足したのに、URL に take= が残っている");
-    // ⚠ **受け取ったあと、⚠ 深掘りへ行ける**（`docs/adr/0049`「PC は深掘りする場所」）
+    // **受け取ったあと、深掘りへ行ける**（`docs/adr/0049`「PC は深掘りする場所」）
     must(after.deep.length > 0 && after.deep.every((h) => /deep\?ll=/.test(h)),
       `受け取った場所から深掘りへ行けない: ${JSON.stringify(after.deep)}`);
     must(/保存した場所/.test(after.heading), `一覧へ進んでいない: ${after.heading}`);
@@ -2830,11 +2830,11 @@ CASES.push({
 },
 
 {
-  // ⚠ **共有シートを持つ端末でしか出ない不具合**（⚠ Owner が実機で 2 度踏んだ）。
-  //   ⚠ **手元の Chromium に `navigator.share` は無いので、⚠ 上のケースは
-  //     写す側の道しか通っていない。**⚠ **持っているふりをして、⚠ 渡す荷物を見る。**
-  // ⚠ **題や説明を付けると、⚠ 受け取ったアプリが URL とつなげて 1 本の字にする。**
-  //   ⚠ **貼っても開けない。**⚠ **つなぎ方は向こうが決めるので、⚠ 前にも後ろにも置けない。**
+  // **共有シートを持つ端末でしか出ない不具合**（Owner が実機で 2 度踏んだ）。
+  //   **手元の Chromium に `navigator.share` は無いので、上のケースは
+  //     写す側の道しか通っていない。****持っているふりをして、渡す荷物を見る。**
+  // **題や説明を付けると、受け取ったアプリが URL とつなげて 1 本の字にする。**
+  //   **貼っても開けない。****つなぎ方は向こうが決めるので、前にも後ろにも置けない。**
   name: "手渡しのリンクは、共有シートへ URL だけを渡す",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.addInitScript(() => {
@@ -2851,7 +2851,7 @@ CASES.push({
     await waitFor(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
     await townNameFilled(page);   // リンクには町名も載る
-    // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
+    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
     await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(400);
     await openLinkRoute(page);
@@ -2910,19 +2910,19 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **地図が主役**（`.claude/rules/domain.md`）。⚠ **その主役を、⚠ 見えていない箱に取らせない。**
-  //   ⚠ **実際に踏んだ（2026-08-29・375x667）**: 板（`#bottom`）は画面いっぱいに広がるが、
-  //   ⚠ **出典の段は右端の箱しか見えていない。**⚠ **残りは透けているのに押しどまりになっていた。**
-  //   ⚠ **「ここ」の印がちょうどその段に入り、⚠ 印から引いても 1px も動かなかった。**
-  // ⚠ **同じ操作が 1024x768 と 1440x950 では動いていた。**⚠ **狭い幅だけの話。**
-  //   ⚠ **だから、⚠ 比べる相手（PC）も一緒に見る。**⚠ **片方だけだと「元から動かない」と区別できない。**
+  // **地図が主役**（`.claude/rules/domain.md`）。**その主役を、見えていない箱に取らせない。**
+  //   **実際に踏んだ（2026-08-29・375x667）**: 板（`#bottom`）は画面いっぱいに広がるが、
+  //   **出典の段は右端の箱しか見えていない。****残りは透けているのに押しどまりになっていた。**
+  //   **「ここ」の印がちょうどその段に入り、印から引いても 1px も動かなかった。**
+  // **同じ操作が 1024x768 と 1440x950 では動いていた。****狭い幅だけの話。**
+  //   **だから、比べる相手（PC）も一緒に見る。****片方だけだと「元から動かない」と区別できない。**
   name: "地点の印のところから、地図を動かせる",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { ...SP, height: 600 },   // 板が低くても、印が出典の横の透けた段に来る高さ
   async check(page) {
     await waitAnswer(page);
-    // ⚠ **板が伸びきってから測る**（`CLAUDE.md` §9「器ではなく、落ち着いたことを待つ」）。
-    //   ⚠ **答えの字だけで測ると、⚠ 年代のボタンが出る前なので板が短く、
-    //   ⚠ 印が板の外に居る。**⚠ **そのままだと、⚠ 壊しても素通りする**（⚠ 実際にそうなった）。
+    // **板が伸びきってから測る**（`CLAUDE.md` §9「器ではなく、落ち着いたことを待つ」）。
+    //   **答えの字だけで測ると、年代のボタンが出る前なので板が短く、
+    //   印が板の外に居る。****そのままだと、壊しても素通りする**（実際にそうなった）。
     await waitFor(page, () => document.querySelectorAll("#eras .era").length > 0, "年代のボタン");
     await waitFor(page, () => {
       const a = document.querySelector(".attrib__btn");
@@ -2930,8 +2930,8 @@ CASES.push({
     }, "出典");
     await openPage(page);   // 説明を上げると、積み上げの上の端が、印の高さまで来る
     await page.waitForTimeout(600);
-    // ⚠ **印が板の段に入っていることを、⚠ 先に確かめる。**
-    //   ⚠ **入っていなければ、⚠ この検査は何も見ていない**（⚠ 幅や板の高さが変われば外れる）。
+    // **印が板の段に入っていることを、先に確かめる。**
+    //   **入っていなければ、この検査は何も見ていない**（幅や板の高さが変われば外れる）。
     const isInLevel = await page.evaluate(() => {
       const q = document.querySelector(".me").getBoundingClientRect();
       const b = document.getElementById("bottom").getBoundingClientRect();
@@ -2942,7 +2942,7 @@ CASES.push({
     must(isInLevel.isInside,
       `地点の印が板の範囲に入っていない（印 y=${isInLevel.markY} ／ 板 ${isInLevel.sheetY}〜${isInLevel.sheetBottom}）`
       + "。⚠ このままでは、⚠ この検査は何も見ていない");
-    // ⚠ **地図が動いたかは、⚠ タイルの絵の位置で見る**（⚠ URL は引いただけでは変わらない）
+    // **地図が動いたかは、タイルの絵の位置で見る**（URL は引いただけでは変わらない）
     const image = () => page.evaluate(() => {
       const im = document.querySelector('[data-layer="base"] :is([data-tile], img)');
       if (!im) return null;
@@ -2970,14 +2970,14 @@ CASES.push({
     const r = await lookUp(mark.x, mark.y);
     must(r.moved, `地点の印から地図を引いても動かない（${r.before} のまま）`);
 
-    // ⚠ **札の上では動かないこと**（⚠ 打ち消しすぎると、⚠ 今度は札を読めなくなる）
+    // **札の上では動かないこと**（打ち消しすぎると、今度は札を読めなくなる）
     const label = await page.evaluate(() => {
       const q = document.getElementById("gloss").getBoundingClientRect();
       return { x: Math.round(q.x + q.width / 2), y: Math.round(q.y + q.height / 2) };
     });
     const s = await lookUp(label.x, label.y);
     must(!s.moved, `答えの字を引いたら、⚠ 背面の地図が動いた（${s.before} → ${s.after}）`);
-    // ⚠ **出典は押せたままであること**
+    // **出典は押せたままであること**
     const credit = await page.evaluate(() => {
       const a = document.querySelector(".attrib__btn");
       const q = a.getBoundingClientRect();
@@ -2989,11 +2989,11 @@ CASES.push({
   },
 });
 
-// ⚠ **タブレットの幅**（2026-08-29。⚠ Owner 判断で「このままでよい」）。
-//   ⚠ **実測して、⚠ 壊れているところは無かった**（⚠ 横あふれ 0・⚠ 押せるものは 44 以上・
-//   ⚠ **700px 以上はすでに PC と同じ扱い**）。
-//   ⚠ **だから直さない。**⚠ **かわりに、⚠ 壊れたときに気づけるようにする。**
-// ⚠ **横向きは縦が短い**（768〜820px）。⚠ **そこが最初に窮屈になる**ので、⚠ 縦も測る。
+// **タブレットの幅**（2026-08-29。Owner 判断で「このままでよい」）。
+//   **実測して、壊れているところは無かった**（横あふれ 0・押せるものは 44 以上・
+//   **700px 以上はすでに PC と同じ扱い**）。
+//   **だから直さない。****かわりに、壊れたときに気づけるようにする。**
+// **横向きは縦が短い**（768〜820px）。**そこが最初に窮屈になる**ので、縦も測る。
 const TABLET = [
   { name: "iPad mini 縦", viewport: { width: 768, height: 1024 } },
   { name: "iPad mini 横", viewport: { width: 1024, height: 768 } },
@@ -3003,10 +3003,10 @@ for (const t of TABLET) {
   CASES.push({
     name: `タブレット（${t.name}）でも、散歩中の画面が壊れない`,
     path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: t.viewport,
-    // ⚠ **文字を大きくした状態で測る**（⚠ 端末の文字サイズ設定に相当）。
-    //   ⚠ **既定の文字だと、⚠ 板は上限に届かない。**⚠ **届かないと、⚠ 上限の主張は何も見ていない**
-    //   （⚠ 実際に、⚠ 上限を 3 倍にしても素通りした）。
-    //   ⚠ **横向きは縦が 768px しかない。**⚠ **そこで初めて、⚠ 板が検索窓へ迫る。**
+    // **文字を大きくした状態で測る**（端末の文字サイズ設定に相当）。
+    //   **既定の文字だと、板は上限に届かない。****届かないと、上限の主張は何も見ていない**
+    //   （実際に、上限を 3 倍にしても素通りした）。
+    //   **横向きは縦が 768px しかない。****そこで初めて、板が検索窓へ迫る。**
     setup: (page) => page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
       const st = document.createElement("style");
       st.textContent = "html{font-size:20px}";
@@ -3015,7 +3015,7 @@ for (const t of TABLET) {
     async check(page) {
       await waitAnswer(page);
       await waitFor(page, () => document.querySelectorAll("#eras .era").length > 0, "年代のボタン");
-      // ⚠ **いちばん高くなる状態で測る**（⚠ 畳んだままでは、⚠ 伸びたときを見られない）
+      // **いちばん高くなる状態で測る**（畳んだままでは、伸びたときを見られない）
       await openPage(page);
       await openWhy(page);
       await page.waitForTimeout(500);
@@ -3026,7 +3026,7 @@ for (const t of TABLET) {
           return e && e.checkVisibility() ? e.getBoundingClientRect() : null;
         };
         const bar = isVisible("bar"), bottom = isVisible("bottom"), gloss = isVisible("gloss");
-        // ⚠ **押せるものは 44 を割らない**（⚠ 幅が変わっても同じ）
+        // **押せるものは 44 を割らない**（幅が変わっても同じ）
         const smallOnes = [...document.querySelectorAll("button, a[href], input")]
           .filter((e) => e.checkVisibility())
           .map((e) => ({ e, q: e.getBoundingClientRect() }))
@@ -3041,17 +3041,17 @@ for (const t of TABLET) {
           smallOnes,
         };
       });
-      // ⚠ **横へあふれない**（⚠ 本文が横に流れると、⚠ 読む順が崩れる）
+      // **横へあふれない**（本文が横に流れると、読む順が崩れる）
       must(r.horizontalOverflow === 0, `横へ ${r.horizontalOverflow}px あふれている`);
-      // ⚠ **柱と検索窓は同じ幅**（⚠ 片方だけ伸びると、⚠ 目の動きが揃わない）
+      // **柱と検索窓は同じ幅**（片方だけ伸びると、目の動きが揃わない）
       must(r.columnWidth === r.searchWidth, `柱 ${r.columnWidth}px と検索窓 ${r.searchWidth}px の幅が違う`);
-      // ⚠ **板が検索窓を押し出さないことは、⚠ ここでは見ない。**
-      //   ⚠ **タブレットでは、⚠ 板が上限に届かない**（⚠ 実測: 文字 20px ＋「なぜそう言える？」を
-      //   ⚠ 開いても、⚠ 1024x768 で板の上端 444px ／ 検索窓の下端 72px）。
-      //   ⚠ **柱が 760px 広いので、⚠ 中身が縦に伸びない。**
-      //   ⚠ **届かない主張を置くと、⚠ 「見ている」ように読めて、⚠ 何も見ていない**
-      //   （⚠ 実際に、⚠ 上限を 3 倍にしても素通りした）。
-      //   ⚠ **上限が効くのは狭い幅。**⚠ **それは 320px の検査が見ている。**
+      // **板が検索窓を押し出さないことは、ここでは見ない。**
+      //   **タブレットでは、板が上限に届かない**（実測: 文字 20px ＋「なぜそう言える？」を
+      //   開いても、1024x768 で板の上端 444px ／ 検索窓の下端 72px）。
+      //   **柱が 760px 広いので、中身が縦に伸びない。**
+      //   **届かない主張を置くと、「見ている」ように読めて、何も見ていない**
+      //   （実際に、上限を 3 倍にしても素通りした）。
+      //   **上限が効くのは狭い幅。****それは 320px の検査が見ている。**
       must(r.answerVisible && r.answerLength > 10,
         `答えの 1 文が画面に収まっていない（${r.answerLength} 字）`);
       must(r.smallOnes.length === 0, `44 を割る操作要素がある: ${r.smallOnes.join(" / ")}`);
@@ -3061,16 +3061,16 @@ for (const t of TABLET) {
 }
 
 CASES.push({
-  // ⚠ **渡せる長さは、⚠ 実測で決めている**（2026-08-29・`tmp/measure-urllen.mjs`）。
-  //   ⚠ **50 件 1168 文字 / 100 件 2033 / 500 件 9172 / 700 件 12829 まで開けた。**
-  //   ⚠ **1000 件 18172 文字で 431**（⚠ 配信側のヘッダ上限）。
-  //   ⚠ **以前は 2000 文字で止めていた。**⚠ **実測の 6 分の 1 で、⚠ 100 件の手前で止まっていた。**
-  // ⚠ **だから、⚠ 100 件が渡せることを検査で押さえる**（⚠ 戻したら落ちる）。
+  // **渡せる長さは、実測で決めている**（2026-08-29・`tmp/measure-urllen.mjs`）。
+  //   **50 件 1168 文字 / 100 件 2033 / 500 件 9172 / 700 件 12829 まで開けた。**
+  //   **1000 件 18172 文字で 431**（配信側のヘッダ上限）。
+  //   **以前は 2000 文字で止めていた。****実測の 6 分の 1 で、100 件の手前で止まっていた。**
+  // **だから、100 件が渡せることを検査で押さえる**（戻したら落ちる）。
   name: "保存が 100 件でも渡せて、多すぎるときは渡さないと言う",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.addInitScript(() => {
-    // ⚠ **控えを先に置いてから画面を開く**（⚠ 100 件を手で保存させない）。
-    //   ⚠ **形は `saved-places.js` が読むものと同じ。**⚠ 食い違うと、⚠ 画面が 0 件から始まって気づける。
+    // **控えを先に置いてから画面を開く**（100 件を手で保存させない）。
+    //   **形は `saved-places.js` が読むものと同じ。**食い違うと、画面が 0 件から始まって気づける。
     const list = Array.from({ length: 100 }, (_, i) => ({
       lat: 35.65531 + i * 0.01234, lon: 139.79672 + i * 0.01234,
       name: `東京都江東区豊洲${"一二三四五六七八九十"[i % 10]}丁目`,
@@ -3078,13 +3078,13 @@ CASES.push({
       gloss: "かつて水面で、その後陸地にされた土地",
       at: 1756400000000 + i * 86400000,
     }));
-    // ⚠ **`addInitScript` は読み込み直しでも走る。**⚠ **無条件に書くと、⚠ 控えを戻してしまう**
-    //   （⚠ 実際に踏んだ: ⚠ 多すぎる控えに入れ替えて読み込み直したら、⚠ 100 件へ戻っていた）。
+    // **`addInitScript` は読み込み直しでも走る。****無条件に書くと、控えを戻してしまう**
+    //   （実際に踏んだ: 多すぎる控えに入れ替えて読み込み直したら、100 件へ戻っていた）。
     if (!localStorage.getItem("konjaku-next-saved-v1"))
       localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(list));
-    // ⚠ **共有シートを差し替えて、⚠ 何を渡したかを控える。**
-    //   ⚠ **ここが無いと、⚠ 題と説明を落としても気づけない**（⚠ 書き写しに来ない）。
-    // ⚠ **控えは読み込み直しで消える**ので、⚠ **数は `sessionStorage` に持ち越す**
+    // **共有シートを差し替えて、何を渡したかを控える。**
+    //   **ここが無いと、題と説明を落としても気づけない**（書き写しに来ない）。
+    // **控えは読み込み直しで消える**ので、**数は `sessionStorage` に持ち越す**
     globalThis.__shared = [];
     navigator.share = (d) => {
       globalThis.__shared.push(d);
@@ -3094,30 +3094,30 @@ CASES.push({
   }),
   async check(page) {
     await waitAnswer(page);
-    // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
+    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
     await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(400);
     await openLinkRoute(page);
     await page.locator("#handOut").click();
     await waitFor(page, () => globalThis.__shared.length > 0, "共有シートへ渡すもの");
     const provided = await page.evaluate(() => globalThis.__shared[0]);
-    // ⚠ **荷物は `#` に載る**（2026-08-30）。⚠ **`?` だと配信元へ届く。**
+    // **荷物は `#` に載る**（2026-08-30）。**`?` だと配信元へ届く。**
     must(provided.url && /\/take#\S/.test(provided.url), `リンクに中身が入っていない: ${provided.url}`);
     must(!/[?&]take=/.test(provided.url), `荷物がクエリに載っている: ${provided.url.slice(0, 60)}`);
-    // ⚠ **以前の上限（2000）なら、⚠ ここで「渡せません」になっていた**
+    // **以前の上限（2000）なら、ここで「渡せません」になっていた**
     must(provided.url.length > 2000,
       `100 件のリンクが 2000 文字以下（${provided.url.length} 文字）。⚠ この検査は何も見ていない`);
     must(provided.url.length <= 12000, `渡す上限を超えている（${provided.url.length} 文字）`);
-    // ⚠ **渡すのは URL だけ**（2026-08-31 に主張を入れ替えた）。
-    //   ⚠ **前はここで「題と説明が要る」を守っていた。**⚠ **それが不具合のほうだった。**
-    //   ⚠ **受け取ったアプリが 1 本の字につなげるので、⚠ 貼っても開けない**
-    //     （⚠ Owner が実機で 2 度踏んだ）。⚠ **件数は、⚠ 渡す前の画面で見えている。**
+    // **渡すのは URL だけ**（2026-08-31 に主張を入れ替えた）。
+    //   **前はここで「題と説明が要る」を守っていた。****それが不具合のほうだった。**
+    //   **受け取ったアプリが 1 本の字につなげるので、貼っても開けない**
+    //     （Owner が実機で 2 度踏んだ）。**件数は、渡す前の画面で見えている。**
     must(Object.keys(provided).sort().join(",") === "url",
       `共有に URL 以外が混ざっている: ${Object.keys(provided).join(",")}`);
-    // ⚠ **地名を入れない**（⚠ 共有シートの先に地名が残る。⚠ `docs/adr/0008` の主旨）
+    // **地名を入れない**（共有シートの先に地名が残る。`docs/adr/0008` の主旨）
     must(!/豊洲/.test(provided.url), `共有の URL に地名が入っている: ${provided.url.slice(0, 60)}`);
 
-    // ⚠ **多すぎるときは、⚠ 渡さないと言う**（⚠ 黙って切らない）
+    // **多すぎるときは、渡さないと言う**（黙って切らない）
     await page.evaluate(() => {
       const big = Array.from({ length: 1500 }, (_, i) => ({
         lat: 35 + i * 0.001, lon: 139 + i * 0.001,
@@ -3126,10 +3126,10 @@ CASES.push({
       }));
       localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(big));
     });
-    // ⚠ **手渡しは `/saved` が持つ**（2026-09-01）。⚠ **地図へ戻る必要が無い。**
-    //   ⚠ **前はここで地図を読み込み直して待っていた。**⚠ **いる場所が `/saved` に変わった。**
-    //   ⚠ **直さないと、⚠ 地図の答えを `/saved` で待って止まる。**
-    // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
+    // **手渡しは `/saved` が持つ**（2026-09-01）。**地図へ戻る必要が無い。**
+    //   **前はここで地図を読み込み直して待っていた。****いる場所が `/saved` に変わった。**
+    //   **直さないと、地図の答えを `/saved` で待って止まる。**
+    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
     await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
     await waitFor(page, () => !document.getElementById("crossDev")?.hidden, "別の端末への入口");
     await openLinkRoute(page);
@@ -3147,19 +3147,19 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **広い幅では、⚠ 柱 1 本にまとめる**（`docs/adr/0068` を取り消したあとの形）。
-  //   ⚠ **実際に踏んだ（2026-08-29・1440x950）**: ⚠ `@media (min-width:700px)` に
-  //   ⚠ **`#savedSheet` を入れ忘れ、⚠ 保存の板だけ 1424px のまま残っていた**
-  //   （⚠ 検索窓と答えの板は 608px）。⚠ **行の幅が 1398px になり、
-  //   ⚠ 町名は左端・日付は右端で、⚠ 目が 1400px 動いていた。**
-  // ⚠ **幅の値そのものを主張しない**（⚠ 38rem は変わりうる）。
-  //   ⚠ **「他の柱とそろっているか」を見る。**⚠ そろえることが決めたこと。
+  // **広い幅では、柱 1 本にまとめる**（`docs/adr/0068` を取り消したあとの形）。
+  //   **実際に踏んだ（2026-08-29・1440x950）**: `@media (min-width:700px)` に
+  //   **`#savedSheet` を入れ忘れ、保存の板だけ 1424px のまま残っていた**
+  //   （検索窓と答えの板は 608px）。**行の幅が 1398px になり、
+  //   町名は左端・日付は右端で、目が 1400px 動いていた。**
+  // **幅の値そのものを主張しない**（38rem は変わりうる）。
+  //   **「他の柱とそろっているか」を見る。**そろえることが決めたこと。
   name: "広い幅では、保存の一覧も他の柱と同じ幅になる",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page);
     await waitFor(page, () => !document.getElementById("share").hidden, "判定");
-    // ⚠ **地図の側で、⚠ 柱の幅を控える**（⚠ 検索窓と答えの板）
+    // **地図の側で、柱の幅を控える**（検索窓と答えの板）
     await page.locator("#save").click();
     await waitFor(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
@@ -3167,8 +3167,8 @@ CASES.push({
       const w = (id) => Math.round(document.getElementById(id).getBoundingClientRect().width);
       return { search: w("bar"), answer: w("bottom"), screen: innerWidth };
     });
-    // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
-    //   ⚠ **相手が変わっても、⚠ 主張は同じ**: ⚠ **柱の幅がそろっていること。**
+    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
+    //   **相手が変わっても、主張は同じ**: **柱の幅がそろっていること。**
     await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
     await waitFor(page, () => document.querySelectorAll("#listItems li").length > 0, "一覧の行");
     const r = await page.evaluate(() => {
@@ -3176,14 +3176,14 @@ CASES.push({
       const row = document.querySelector("#listItems a").getBoundingClientRect();
       return { listView: Math.round(listView.width), rows: Math.round(row.width), screen: innerWidth };
     });
-    // ⚠ **踏んだのは「行が画面の端まで伸びる」形**（⚠ 1398px。⚠ 目が 1400px 動いた）。
-    //   ⚠ **そこを見る。**⚠ **地図側の柱と 1px までそろえることは、⚠ いまの製品は満たしていない**
-    //   （⚠ 実測 2026-09-01・1280px: ⚠ 一覧 311px ／ 地図側の柱 608px）。
-    //   ⚠ **これは今回の変更で起きたのではない。**⚠ **develop でも 311px。**
-    //   ⚠ **そろえるかどうかは Owner 判断**なので、⚠ ここでは主張しない。
+    // **踏んだのは「行が画面の端まで伸びる」形**（1398px。目が 1400px 動いた）。
+    //   **そこを見る。****地図側の柱と 1px までそろえることは、いまの製品は満たしていない**
+    //   （実測 2026-09-01・1280px: 一覧 311px ／ 地図側の柱 608px）。
+    //   **これは今回の変更で起きたのではない。****develop でも 311px。**
+    //   **そろえるかどうかは Owner 判断**なので、ここでは主張しない。
     must(r.listView < r.screen * 0.7,
       `柱が画面いっぱいに広がっている（${r.listView}px ／ 画面 ${r.screen}px）`);
-    // ⚠ **行も柱の中に収まること**（⚠ 実際に踏んだのは、⚠ 行の幅が 1398px になった形）
+    // **行も柱の中に収まること**（実際に踏んだのは、行の幅が 1398px になった形）
     must(r.rows <= r.listView, `行が柱からはみ出している（行 ${r.rows}px ／ 柱 ${r.listView}px）`);
     return `一覧 ${r.listView}px ／ 地図側の柱 ${map.search}px（⚠ そろっていない。⚠ 元から）`
       + `／ 画面 ${r.screen}px ／ 行 ${r.rows}px`;
@@ -3191,16 +3191,16 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **合言葉の板**（`docs/adr/0072`）。⚠ **サーバはまだ無い**ので、⚠ **契約どおり返す偽物を置く。**
-  //   ⚠ **偽物は `docs/sync-api.md` の形に合わせる。**⚠ **ずれたら、⚠ 本物で動かない。**
-  // ⚠ **残り時間の字は、⚠ 返ってきた `ttl_sec` から作られること**を見る。
-  //   ⚠ **直書きだと、⚠ 設定を変えたとき画面だけ前の数字のまま残る。**
-  //   ⚠ **だから 300 ではなく 600 を返して、⚠ 「10 分」に変わることを確かめる。**
+  // **合言葉の板**（`docs/adr/0072`）。**サーバはまだ無い**ので、**契約どおり返す偽物を置く。**
+  //   **偽物は `docs/sync-api.md` の形に合わせる。****ずれたら、本物で動かない。**
+  // **残り時間の字は、返ってきた `ttl_sec` から作られること**を見る。
+  //   **直書きだと、設定を変えたとき画面だけ前の数字のまま残る。**
+  //   **だから 300 ではなく 600 を返して、「10 分」に変わることを確かめる。**
   name: "合言葉を出すと、住所と合言葉と残り時間が出る",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-  // ⚠ **本物の口を呼ぶ。**⚠ **期限は環境変数で 600 秒にする**（⚠ 既定は 300）。
-  //   ⚠ **画面が `ttl_sec` から文を作っているなら「10 分」になる。**
-  //   ⚠ **既定のままだと、⚠ 直書きと区別がつかない。**
+  // **本物の口を呼ぶ。****期限は環境変数で 600 秒にする**（既定は 300）。
+  //   **画面が `ttl_sec` から文を作っているなら「10 分」になる。**
+  //   **既定のままだと、直書きと区別がつかない。**
   setup: (page) => handoffEndpoint(page, { env: { HANDOFF_TTL_SEC: "600" } }),
   async check(page) {
     await waitAnswer(page);
@@ -3208,12 +3208,12 @@ CASES.push({
     await page.locator("#save").click();
     await waitFor(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
-    // ⚠ **答えの字の大きさは、⚠ 地図の画面で先に控える**（2026-09-01）。
-    //   ⚠ **合言葉は `/saved` へ移したので、⚠ そこに `#gloss` は無い。**
-    //   ⚠ **主張は「合言葉が答えより大きい」。**⚠ **比べる相手は変えていない。**
+    // **答えの字の大きさは、地図の画面で先に控える**（2026-09-01）。
+    //   **合言葉は `/saved` へ移したので、そこに `#gloss` は無い。**
+    //   **主張は「合言葉が答えより大きい」。****比べる相手は変えていない。**
     const answerText = await page.evaluate(() =>
       Math.round(parseFloat(getComputedStyle(document.getElementById("gloss")).fontSize)));
-    // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
+    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
     await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(400);
     await page.locator("#crossDev").click();
@@ -3230,16 +3230,16 @@ CASES.push({
                textSize: Math.round(parseFloat(getComputedStyle(word).fontSize)),
                insideSheet: q.bottom <= innerHeight && q.top >= 0 };
     });
-    // ⚠ **合言葉は本物が作る**ので、⚠ 字そのものは決め打ちしない。⚠ **形だけ見る**
+    // **合言葉は本物が作る**ので、字そのものは決め打ちしない。**形だけ見る**
     must(/^[0-9A-HJKMNP-TV-Z]{8}$/.test(r.handoffCode), `合言葉の形が違う: ${r.handoffCode}`);
-    // ⚠ **画面が出した住所を、⚠ そのまま開く**（⚠ 字を突き合わせない）。
-    //   ⚠ **本番では `/take.html` が `/take` へ 307 で寄せられる**（⚠ 実測 2026-08-30）。
-    //   ⚠ **手元の配信は寄せないので、⚠ 字で見ていると、⚠ 本番と 1 手ずれても気づけない。**
-    //   ⚠ **だから「出した住所が本当に開くか」を見る。**
+    // **画面が出した住所を、そのまま開く**（字を突き合わせない）。
+    //   **本番では `/take.html` が `/take` へ 307 で寄せられる**（実測 2026-08-30）。
+    //   **手元の配信は寄せないので、字で見ていると、本番と 1 手ずれても気づけない。**
+    //   **だから「出した住所が本当に開くか」を見る。**
     must(/\/take$/.test(r.address), `受け取り口の住所が出ていない: ${r.address}`);
     const opened = await page.evaluate(async (u) => {
-      // ⚠ **開けないことを、⚠ 例外のまま投げない。**⚠ **何が起きたかを字で返す**
-      //   （⚠ 「Failed to fetch」だけだと、⚠ 住所が悪いのか配信が落ちたのか分からない）。
+      // **開けないことを、例外のまま投げない。****何が起きたかを字で返す**
+      //   （「Failed to fetch」だけだと、住所が悪いのか配信が落ちたのか分からない）。
       try {
         const res = await fetch(`${location.protocol}//${u}`, { redirect: "follow" });
         return { status: res.status, text: (await res.text()) };
@@ -3249,10 +3249,10 @@ CASES.push({
       `画面が出した住所が開かない（${r.address} → ${opened.failure ?? opened.status}）`);
     must(/<h1[^>]*>合言葉で受け取る</.test(opened.text),
       `画面が出した住所が、受け取り口ではない（${r.address}）`);
-    // ⚠ **ttl_sec から作っていること**（⚠ 600 秒 → 10 分。⚠ 直書きなら 5 分のまま）
+    // **ttl_sec から作っていること**（600 秒 → 10 分。直書きなら 5 分のまま）
     must(/^あと (10 分 0|9 分 5\d) 秒使えます$/.test(r.note), `残り時間が ttl_sec から作られていない: ${r.note}`);
     must(!/消えます/.test(r.note), `「消えます」と言っている: ${r.note}`);
-    // ⚠ **合言葉が主役。**⚠ **答えの字より大きい**（⚠ 打ち写すもの）
+    // **合言葉が主役。****答えの字より大きい**（打ち写すもの）
     must(r.textSize > answerText,
       `合言葉が主役になっていない（合言葉 ${r.textSize}px ／ 答え ${answerText}px）`);
     must(!r.shareMethod, "合言葉が出たのに、渡し方のボタンも残っている");
@@ -3262,9 +3262,9 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **預けられなかったとき**（`CLAUDE.md` §4-1）。⚠ **できないことから書き始めない。**
-  //   ⚠ **代わりにできること（リンク）を、⚠ 開いて見せる。**
-  // ⚠ **こちらの都合を、⚠ 相手や回線の都合のように言わない**（⚠ 「取得できませんでした」と書かない）。
+  // **預けられなかったとき**（`CLAUDE.md` §4-1）。**できないことから書き始めない。**
+  //   **代わりにできること（リンク）を、開いて見せる。**
+  // **こちらの都合を、相手や回線の都合のように言わない**（「取得できませんでした」と書かない）。
   name: "合言葉を出せなかったとき、リンクの道は使えると言う",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => handoffEndpoint(page, { drop: 503 }),
@@ -3274,7 +3274,7 @@ CASES.push({
     await page.locator("#save").click();
     await waitFor(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
-    // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
+    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
     await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(400);
     await page.locator("#crossDev").click();
@@ -3292,7 +3292,7 @@ CASES.push({
     must(r.linkVisible, "代わりの道（リンク）が開いていない");
     must(!r.mainShown && !r.handoffCode,
       `合言葉が出せていないのに、器だけ出している（${JSON.stringify(r.handoffCode)}）`);
-    // ⚠ **「取得できませんでした」と書かない**（⚠ 利用者の回線の話に読める）
+    // **「取得できませんでした」と書かない**（利用者の回線の話に読める）
     must(!/取得できません|通信できません|届いていません/.test(r.note),
       `こちらの都合を、相手や回線の都合のように言っている: ${r.note}`);
     must(r.note === "合言葉を出せませんでした。「リンクを送る」は使えます。", `代わりにできることを言っていない: ${r.note}`);
@@ -3301,14 +3301,14 @@ CASES.push({
   },
 });
 
-// ⚠ **合言葉の口は、⚠ 本物の `server/worker.js` を呼ぶ。**⚠ **偽なのは D1 だけ。**
+// **合言葉の口は、本物の `server/worker.js` を呼ぶ。****偽なのは D1 だけ。**
 //
-// ⚠ **前は「契約どおり返す偽物」を手で書いていた**（2026-08-29 にやめた）。
-//   ⚠ **手で書くと、⚠ 本物が返す形を変えたときに、⚠ 画面側の検査だけ古いまま通る**
+// **前は「契約どおり返す偽物」を手で書いていた**（2026-08-29 にやめた）。
+//   **手で書くと、本物が返す形を変えたときに、画面側の検査だけ古いまま通る**
 //   （`CLAUDE.md` §3「同じ問いに答える実装を 2 つ持たない」）。
-//   ⚠ **突き合わせるのではなく、⚠ 1 つにした。**
-// ⚠ **これで確かめられるのは「画面と口が噛み合っている」まで。**
-//   ⚠ **本物の D1 と話せるかは、⚠ 出したあとにしか分からない**（`CLAUDE.md` §1）。
+//   **突き合わせるのではなく、1 つにした。**
+// **これで確かめられるのは「画面と口が噛み合っている」まで。**
+//   **本物の D1 と話せるかは、出したあとにしか分からない**（`CLAUDE.md` §1）。
 export const handoffEndpoint = async (page, opts = {}) => {
   const W = { default: WORKER_NEXT };
   const db = fakeDb();
@@ -3322,7 +3322,7 @@ const send = async (route, W, env, opts) => {
                                           body: JSON.stringify({ error: "x" }) });
   const r = route.request();
   const u = new URL(r.url());
-  // ⚠ **接続元は、⚠ 本物と同じ見出しで渡す**（⚠ 試行回数を数えるのに使っている）
+  // **接続元は、本物と同じ見出しで渡す**（試行回数を数えるのに使っている）
   const req = new Request(`https://example.invalid${u.pathname}${u.search}`, {
     method: r.method(),
     headers: { ...r.headers(), "cf-connecting-ip": "203.0.113.7" },
@@ -3511,7 +3511,7 @@ CASES.push({
   path: "/take", origin: NEXT_BASE, viewport: PC,
   setup: (page) => handoffEndpoint(page),
   async check(page) {
-    // ⚠ **預けるところから、⚠ 本物の口を通す**（⚠ 合言葉を手で決めない）。
+    // **預けるところから、本物の口を通す**（合言葉を手で決めない）。
     const code = await page.evaluate(async () => {
       const compressed = async (t) => {
         const s = new Blob([t]).stream().pipeThrough(new CompressionStream("gzip"));
@@ -3527,16 +3527,16 @@ CASES.push({
       return (await res.json()).code;
     });
     must(/^[0-9A-HJKMNP-TV-Z]{8}$/.test(code ?? ""), `合言葉を預けられていない: ${code}`);
-    // ⚠ **打ち写しの揺れを、⚠ 実際に入れて確かめる**（⚠ 小文字と区切り）
+    // **打ち写しの揺れを、実際に入れて確かめる**（小文字と区切り）
     await page.locator("#recvIn").fill(
       code.toLowerCase().replace(/^(.{4})(.{4})$/, "$1-$2"));
     await page.locator("#recvGo").click();
-    // ⚠ **見せてから押してもらう一歩は無い**（2026-08-30。⚠ Owner 判断）。
-    //   ⚠ **そのまま一覧へ進む。**⚠ **何が起きたかは、⚠ 進んだ先で字にする**（`docs/adr/0026`）。
+    // **見せてから押してもらう一歩は無い**（2026-08-30。Owner 判断）。
+    //   **そのまま一覧へ進む。****何が起きたかは、進んだ先で字にする**（`docs/adr/0026`）。
     await waitFor(page, () => document.querySelectorAll("#listItems li").length > 0, "一覧の行");
     const r = await page.evaluate(() => ({
       path: location.pathname,
-      // ⚠ **言ったあと、⚠ URL から数を落とす**（⚠ 読み込み直しで、⚠ また同じことを言わない）
+      // **言ったあと、URL から数を落とす**（読み込み直しで、また同じことを言わない）
       remaining: new URL(location.href).searchParams.has("added"),
       said: document.getElementById("listSaid").textContent.trim(),
       isVisible: document.getElementById("listSaid").checkVisibility(),
@@ -3548,7 +3548,7 @@ CASES.push({
     must(r.cached === 2, `足したのに控えが 2 件でない（${r.cached} 件）`);
     must(r.rows === 2, `一覧に並んでいない（${r.rows} 行）`);
     must(r.classNames === "東京都江東区豊洲三丁目", `名前が欠けている: ${JSON.stringify(r.classNames)}`);
-    // ⚠ **押したのに無言にしない**（`docs/adr/0026`）
+    // **押したのに無言にしない**（`docs/adr/0026`）
     must(r.isVisible && /2 件を足しました/.test(r.said),
       `何を足したかを言っていない: ${JSON.stringify(r.said)}`);
     must(!r.remaining, "言ったあとも URL に数が残っている（⚠ 読み込み直しで、また同じことを言う）");
@@ -4886,10 +4886,10 @@ for (const [width, height, fontScale] of [[390, 664, 1], [320, 568, 1], [320, 56
   },
 });
 
-// ⚠ **受け取れない 4 とおり。**⚠ **どれも本物の口に、⚠ 本当にその状態を作らせる**
-//   （⚠ 状態番号を手で返さない。⚠ **返し方を変えたときに、⚠ ここだけ古いまま通るのを避ける**）。
+// **受け取れない 4 とおり。****どれも本物の口に、本当にその状態を作らせる**
+//   （状態番号を手で返さない。**返し方を変えたときに、ここだけ古いまま通るのを避ける**）。
 const cannotReceive = {
-  // ⚠ **期限を 1 秒にして預け、⚠ 過ぎてから取りに行く**
+  // **期限を 1 秒にして預け、過ぎてから取りに行く**
   410: { env: { HANDOFF_TTL_SEC: "1" }, setUp: async (page) => {
     const code = await page.evaluate(async () => {
       const res = await fetch("/api/handoff", { method: "POST",
@@ -4900,16 +4900,16 @@ const cannotReceive = {
     await page.waitForTimeout(1400);
     return code;
   } },
-  // ⚠ **預けていない合言葉**（⚠ 形は正しい）
+  // **預けていない合言葉**（形は正しい）
   404: { setUp: async () => "0123456789".slice(0, 8) },
-  // ⚠ **試行の上限を 2 回にして、⚠ 3 回目を打つ**。窓は長くする。既定の 60 秒だと、分の変わり目をまたいだときに数え直しになる
+  // **試行の上限を 2 回にして、3 回目を打つ**。窓は長くする。既定の 60 秒だと、分の変わり目をまたいだときに数え直しになる
   429: { env: { HANDOFF_ATTEMPT_LIMIT: "2", HANDOFF_ATTEMPT_WINDOW_SEC: "86400" }, setUp: async (page) => {
     await page.evaluate(async () => {
       for (let i = 0; i < 3; i++) await fetch("/api/handoff/22222222");
     });
     return "22222222";
   } },
-  // ⚠ **口そのものが答えないとき**
+  // **口そのものが答えないとき**
   503: { drop: 503, setUp: async () => "33333333" },
 };
 
@@ -4920,8 +4920,8 @@ for (const [status, name, needed] of [
   [503, "預かり先が答えないとき", /そのまま/],
 ]) {
   CASES.push({
-    // ⚠ **できないことから書き始めない**（`CLAUDE.md` §4-1）。
-    //   ⚠ **先に出すのは手順。**⚠ **手順は 410 も 404 も同じ。**⚠ **違うのは理由だけ。**
+    // **できないことから書き始めない**（`CLAUDE.md` §4-1）。
+    //   **先に出すのは手順。****手順は 410 も 404 も同じ。****違うのは理由だけ。**
     name: `受け取り口は、${name}も次にすることを先に出す`,
     path: "/take", origin: NEXT_BASE, viewport: PC,
     setup: (page) => handoffEndpoint(page, cannotReceive[status]),
@@ -4953,7 +4953,7 @@ for (const [status, name, needed] of [
         `渡す側の端末を決めつけている: ${r.guidance} ／ ${r.steps.join(" ／ ")}`);
       must(r.shownFirst, "理由が、手順より先に出ている");
       must(needed.test(r.reason), `理由が ${status} に合っていない: ${r.reason}`);
-      // ⚠ **こちらの都合を、⚠ 相手や回線の都合のように言わない**
+      // **こちらの都合を、相手や回線の都合のように言わない**
       must(!/取得できません|届いていません|通信できません/.test(r.reason),
         `相手や回線の都合のように言っている: ${r.reason}`);
       must(!r.receivedStore, "受け取れていないのに、中身の器を出している");
@@ -5041,16 +5041,16 @@ for (const [name, path, check, viewport = SP] of doesNotCome) CASES.push({
 });
 
 CASES.push({
-  // ⚠ **字は届いたが、⚠ 読めなかったとき**（`CLAUDE.md` §1）。
-  //   ⚠ **「0 件を受け取りました」と言わない。**⚠ **読めなかったことと、⚠ 0 件は違う。**
-  // ⚠ **これは他の検査では見えない**（⚠ 実際に、⚠ この道を消しても素通りした）。
+  // **字は届いたが、読めなかったとき**（`CLAUDE.md` §1）。
+  //   **「0 件を受け取りました」と言わない。****読めなかったことと、0 件は違う。**
+  // **これは他の検査では見えない**（実際に、この道を消しても素通りした）。
   name: "受け取り口は、読めない字を「0 件」と言わない",
   path: "/take", origin: NEXT_BASE, viewport: PC,
   setup: (page) => handoffEndpoint(page),
   async check(page) {
-    // ⚠ **知らない版を、⚠ 本物の口に預ける**（⚠ 先頭が `9`）。
-    //   ⚠ **口は中身を読まないので、⚠ そのまま預かって、⚠ そのまま返す。**
-    //   ⚠ **読めないと分かるのは画面側**（`docs/sync-api.md` §1）。
+    // **知らない版を、本物の口に預ける**（先頭が `9`）。
+    //   **口は中身を読まないので、そのまま預かって、そのまま返す。**
+    //   **読めないと分かるのは画面側**（`docs/sync-api.md` §1）。
     const code = await page.evaluate(async () => {
       const res = await fetch("/api/handoff", { method: "POST",
         headers: { "content-type": "application/json" },
@@ -5076,16 +5076,16 @@ CASES.push({
 });
 
 
-// ⚠ **`hidden` にしたら、⚠ 本当に消えるか**（2026-08-30。⚠ 実際に踏んだ）。
+// **`hidden` にしたら、本当に消えるか**（2026-08-30。実際に踏んだ）。
 //
-// ⚠ **このファイル群は、⚠ 規則ごとに `[hidden]{display:none}` を書く作り。**
-//   ⚠ **書き忘れると、⚠ `hidden` が効かない。**⚠ **属性は付くので、⚠ 属性で見ていると素通りする。**
-//   ⚠ **受け取り口で踏んだ**: ⚠ 「足しました」と出したあとも「この端末に足す」が押せた。
+// **このファイル群は、規則ごとに `[hidden]{display:none}` を書く作り。**
+//   **書き忘れると、`hidden` が効かない。****属性は付くので、属性で見ていると素通りする。**
+//   **受け取り口で踏んだ**: 「足しました」と出したあとも「この端末に足す」が押せた。
 //
-// ⚠ **一覧を書き写さない。**⚠ **画面に在る `id` を全部見る**
-//   （⚠ 書き写す形にすると、⚠ **足し忘れたものが黙って通る**）。
-// ⚠ **親が隠れていると判定できない**ので、⚠ **先に親を開く。**
-//   ⚠ **閉じた `<details>` の中も描かれない**ので、⚠ **開いてから測る**（`CLAUDE.md` §9）。
+// **一覧を書き写さない。****画面に在る `id` を全部見る**
+//   （書き写す形にすると、**足し忘れたものが黙って通る**）。
+// **親が隠れていると判定できない**ので、**先に親を開く。**
+//   **閉じた `<details>` の中も描かれない**ので、**開いてから測る**（`CLAUDE.md` §9）。
 const screenReady = async (page, path) => {
   await page.waitForLoadState("load");
   if (path.startsWith("/?")) { await waitAnswer(page); await waitEras(page); }
@@ -5146,7 +5146,7 @@ for (const [name, path, viewport, shape = [null]] of [
       must(!r.persists.length,
         `hidden にしても消えないものがある: ${r.persists.join(" / ")}`
         + "。⚠ **その規則に `[hidden]{display:none}` を足す**");
-      // ⚠ **判定できなかったものを黙って通さない。**⚠ **数が増えたら、⚠ 見えていない範囲が広がっている**
+      // **判定できなかったものを黙って通さない。****数が増えたら、見えていない範囲が広がっている**
       // 「← 地図」は、狭い幅だけに出る（広い幅では「地図」が在る）
       if (viewport === PC) r.cannotJudge = r.cannotJudge.filter((id) => id !== "phoneBack");
       must(!r.cannotJudge.length,
@@ -5157,22 +5157,22 @@ for (const [name, path, viewport, shape = [null]] of [
   });
 }
 
-// ⚠ **年代のチップに見出しを付けた**（2026-08-30。⚠ Owner が絵で決めた）。
-//   ⚠ **押す前に「いつ変わったか」と読まれていた**（⚠ 利用者役 5 名中 3 名。⚠ 実在の利用者ではない）。
-//   ⚠ **`docs/adr/0006` は「いつ変わったか」を言わないと決めている。**
-//   ⚠ **言わないと決めているのに、⚠ チップが言っているように見えていた。**
-// ⚠ **見出しは「問いへの近さ」順**（2026-08-31。Owner 判断）。
-//   ⚠ **名乗り「この土地は、昔なんだったのか？」に、⚠ いちばん大きい字で答える。**
-//   ⚠ **前は「確実性の高い順」**（`docs/adr/0030`）で、⚠ **どの土地でも見出しは地形分類だった。**
-//   ⚠ **実測（2026-08-30・利用者役 5 名中 3 名。⚠ 実在の利用者ではない）**:
-//     ⚠ **春日部と軽井沢で「これは昔の答えではない」と読まれた。**
-//     ⚠ **春日部は「明治期は 田」を既に出していた。**⚠ **見出しでなかっただけ。**
+// **年代のチップに見出しを付けた**（2026-08-30。Owner が絵で決めた）。
+//   **押す前に「いつ変わったか」と読まれていた**（利用者役 5 名中 3 名。実在の利用者ではない）。
+//   **`docs/adr/0006` は「いつ変わったか」を言わないと決めている。**
+//   **言わないと決めているのに、チップが言っているように見えていた。**
+// **見出しは「問いへの近さ」順**（2026-08-31。Owner 判断）。
+//   **名乗り「この土地は、昔なんだったのか？」に、いちばん大きい字で答える。**
+//   **前は「確実性の高い順」**（`docs/adr/0030`）で、**どの土地でも見出しは地形分類だった。**
+//   **実測（2026-08-30・利用者役 5 名中 3 名。実在の利用者ではない）**:
+//     **春日部と軽井沢で「これは昔の答えではない」と読まれた。**
+//     **春日部は「明治期は 田」を既に出していた。****見出しでなかっただけ。**
 //
-// ⚠ **相手先が何を返すかは主張しない**（`CLAUDE.md` §9）。
-//   ⚠ **返ってきた明治期の値を控えてから、⚠ 見出しがそれと合っているかを見る。**
-//   ⚠ **規則そのものは `test/check/next.mjs` ⑨ がブラウザ抜きで見る。**⚠ **ここは画面を見る。**
-// ⚠ **トップと深掘りを、⚠ 同じ主張で見る**（2026-08-31。Owner 指示）。
-//   ⚠ **同じ場所で、⚠ 2 つの画面が別の答えを見出しにしていた。**
+// **相手先が何を返すかは主張しない**（`CLAUDE.md` §9）。
+//   **返ってきた明治期の値を控えてから、見出しがそれと合っているかを見る。**
+//   **規則そのものは `test/check/next.mjs` ⑨ がブラウザ抜きで見る。****ここは画面を見る。**
+// **トップと深掘りを、同じ主張で見る**（2026-08-31。Owner 指示）。
+//   **同じ場所で、2 つの画面が別の答えを見出しにしていた。**
 for (const [name, ll] of [["豊洲", TOYOSU], ["春日部", KASUKABE], ["軽井沢", "ll=36.3418,138.6353"]])
 for (const [screen, path] of [["トップ", `/?${ll}`], ["深掘り", `/deep.html?${ll}`]]) {
   CASES.push({
@@ -5180,8 +5180,8 @@ for (const [screen, path] of [["トップ", `/?${ll}`], ["深掘り", `/deep.htm
     path, origin: NEXT_BASE, viewport: SP,
     async check(page) {
       await waitAnswer(page); await openPage(page);   // 狭い幅の出典の名は、説明を上げた先に在る
-      // ⚠ **器ではなく、⚠ 落ち着いたこと（出典ラベルの字）を待つ**（`CLAUDE.md` §9）。
-      //   ⚠ **ラベルは明治期が返ってきてはじめて入る**ので、⚠ 両方の画面でこれが使える。
+      // **器ではなく、落ち着いたこと（出典ラベルの字）を待つ**（`CLAUDE.md` §9）。
+      //   **ラベルは明治期が返ってきてはじめて入る**ので、両方の画面でこれが使える。
       await waitFor(page, () => {
         const e = document.getElementById("glossSrc");
         return e && !e.hidden && (e.textContent ?? "").trim().length > 0;
@@ -5191,7 +5191,7 @@ for (const [screen, path] of [["トップ", `/?${ll}`], ["深掘り", `/deep.htm
         const t = (s) => (document.querySelector(s)?.textContent ?? "").trim();
         const meijiText = t("#meiji");
         const src = document.getElementById("glossSrc");
-        // ⚠ **器の名前が画面ごとに違う。**⚠ トップは `#sub`／`#name`、⚠ 深掘りは `#glossSub`／`#term`。
+        // **器の名前が画面ごとに違う。**トップは `#sub`／`#name`、深掘りは `#glossSub`／`#term`。
         const secondLine = document.getElementById("sub") ? t("#sub") : t("#glossSub");
         const landClass = document.getElementById("name") ? t("#name") : t("#term");
         const note = document.getElementById("glossNote");
@@ -5208,31 +5208,31 @@ for (const [screen, path] of [["トップ", `/?${ll}`], ["深掘り", `/deep.htm
       must(r.A, "KonjakuAnswer が画面に読み込まれていない（⚠ この検査が何も見ていない）");
       must(r.heading.length > 2, `見出しが出ていない: ${JSON.stringify(r.heading)}`);
 
-      // ⚠ **見出しは、⚠ どの資料の話かを名乗る**（2026-08-31。Owner 指示）。
-      //   ⚠ **名乗らないと、⚠ 見出しと 2 行目が繰り返しに読まれた**（⚠ 利用者役 5 名中 3 名）。
+      // **見出しは、どの資料の話かを名乗る**（2026-08-31。Owner 指示）。
+      //   **名乗らないと、見出しと 2 行目が繰り返しに読まれた**（利用者役 5 名中 3 名）。
       must(r.creditLabel !== null && r.creditLabel.length > 0,
         `出典のラベルが画面に出ていない: ${JSON.stringify(r.creditLabel)}`);
       must(!r.heading.includes(r.creditLabel),
         `見出しが出典名を抱えている（⚠ ラベルと二重）: 「${r.creditLabel}」／「${r.heading}」`);
 
-      // ⚠ **明治期が答えたかどうかで、⚠ 見るところが変わる。**
-      //   ⚠ **明治期が答えなかったときは、⚠ 2026-09-06 から地形分類が見出しに来る**
-      //     （Owner 判断。hidetzu/konjaku#495）。⚠ **無いことは、⚠ 答えの下の断りへ移した。**
+      // **明治期が答えたかどうかで、見るところが変わる。**
+      //   **明治期が答えなかったときは、2026-09-06 から地形分類が見出しに来る**
+      //     （Owner 判断。hidetzu/konjaku#495）。**無いことは、答えの下の断りへ移した。**
       if (/^ここは .+ でした$/.test(r.heading)) {
-        // ⚠ **明治期が答えを返した土地。**
+        // **明治期が答えを返した土地。**
         must(r.creditLabel === r.SOURCE.meiji,
           `明治期の答えなのに、ラベルが違う: ${r.creditLabel}`);
         must(r.secondLine.startsWith(r.SOURCE.landform),
           `成り立ちが 2 行目に降りていない: ${JSON.stringify(r.secondLine)}`);
       } else if (Object.values(r.NONE).includes(r.heading)) {
-        // ⚠ **明治期も地形分類も無い土地。**⚠ **言えるのは、⚠ なぜ無いかだけ。**
+        // **明治期も地形分類も無い土地。****言えるのは、なぜ無いかだけ。**
         must(r.creditLabel === r.SOURCE.meiji,
           `無い理由を言うのに、ラベルが違う: ${r.creditLabel}`);
       } else {
-        // ⚠ **明治期は無いが、⚠ 地形分類が読めている土地。**
+        // **明治期は無いが、地形分類が読めている土地。**
         must(r.creditLabel === r.SOURCE.landform,
           `地形分類が見出しなのに、⚠ ラベルが違う: ${r.creditLabel}`);
-        // ⚠ **無いことを消していないこと**（掟 §1）。⚠ **断りが引き受ける。**
+        // **無いことを消していないこと**（掟 §1）。**断りが引き受ける。**
         must(r.note, "明治期が無いことを、⚠ どこにも書いていない（⚠ 限界が消えた）");
         must(r.note.includes(r.SOURCE.meiji),
           `断りが、⚠ 何の資料の話か名乗っていない: ${JSON.stringify(r.note)}`);
@@ -5266,17 +5266,17 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
   },
 });
 
-// ⚠ **災害の碑**（2026-08-31。Owner 判断）。
-//   ⚠ **自然災害伝承碑は全国に存在するが、⚠ 散歩中の現在地点に対して提示できるほど
-//     ⚠ 高密度ではなかった。**⚠ **だからスマホの 1 画面目には載せず、⚠ 深掘りで扱う。**
-//   ⚠ **実測（分母 15 地点。⚠ 全国の話ではない）**: ⚠ 半径 1000m で **0 / 15**。
+// **災害の碑**（2026-08-31。Owner 判断）。
+//   **自然災害伝承碑は全国に存在するが、散歩中の現在地点に対して提示できるほど
+//     高密度ではなかった。****だからスマホの 1 画面目には載せず、深掘りで扱う。**
+//   **実測（分母 15 地点。全国の話ではない）**: 半径 1000m で **0 / 15**。
 //
-// ⚠ **相手先の答えに寄りかからない**（`CLAUDE.md` §9）。⚠ **配っている静的 JSON だけを読む。**
-//   ⚠ **3 地点は、⚠ 3 つの状態を代表する**（⚠ 近い ／ 遠い ／ 5km 以内に無い）。
+// **相手先の答えに寄りかからない**（`CLAUDE.md` §9）。**配っている静的 JSON だけを読む。**
+//   **3 地点は、3 つの状態を代表する**（近い ／ 遠い ／ 5km 以内に無い）。
 for (const [name, ll, emerges] of [
-  ["春日部", KASUKABE, true],                  // ⚠ 1.1km
-  ["軽井沢", "ll=36.3418,138.6353", true],     // ⚠ 4.8km（⚠ 5km にぎりぎり入る）
-  ["関宿",   "ll=34.8556,136.3960", false],    // ⚠ 24.7km（⚠ 5km 以内に無い）
+  ["春日部", KASUKABE, true],                  // 1.1km
+  ["軽井沢", "ll=36.3418,138.6353", true],     // 4.8km（5km にぎりぎり入る）
+  ["関宿",   "ll=34.8556,136.3960", false],    // 24.7km（5km 以内に無い）
 ]) {
   CASES.push({
     name: `深掘りの${name}で、災害の碑を出す`,
@@ -5299,15 +5299,15 @@ for (const [name, ll, emerges] of [
       if (emerges) {
         must(r.folding && r.farMonuments.length > 0, "碑が在るはずなのに出ていない");
         must(r.heading === `少し遠い碑（${r.farMonuments.length} つ）`, `数が合わない: ${r.heading}`);
-        // ⚠ **碑があること ≠ その地点が被災したこと。**断りは、碑の在る所で言う（2026-12-30）
+        // **碑があること ≠ その地点が被災したこと。**断りは、碑の在る所で言う（2026-12-30）
         must(r.inside === note && !r.outside, `断りの置き場所が違う: 外「${r.outside}」中「${r.inside}」`);
-        // ⚠ **距離を必ず言う**（⚠ 4.8km を「この近く」と読ませない）
+        // **距離を必ず言う**（4.8km を「この近く」と読ませない）
         must(r.farMonuments.every((x) => x.some((t) => /^ここから \d/.test(t))), `距離を言っていない: ${r.farMonuments[0]}`);
-        // ⚠ **碑の建立年を、⚠ 災害の年と混ぜない**
+        // **碑の建立年を、災害の年と混ぜない**
         must(r.farMonuments.some((x) => x.some((t) => /^碑が建てられたのは \d{4} 年$/.test(t))), `碑の建立年を、そうと分かる形で言っていない: ${r.farMonuments[0]}`);
       } else {
         must(!r.folding && !r.farMonuments.length && !r.inside, "5km 以内に碑が無いはずなのに出ている");
-        // ⚠ **「無い」と言い切る**（⚠ ここは実際に読めて 0 件。⚠ 取れなかったのではない）
+        // **「無い」と言い切る**（ここは実際に読めて 0 件。取れなかったのではない）
         must(/以内に、この資料の碑はありません$/.test(r.outside), `碑が無いことを言えていない: ${r.outside}`);
       }
       return `${r.outside || r.heading} ／ ${r.credit}`;
@@ -5315,10 +5315,10 @@ for (const [name, ll, emerges] of [
   });
 }
 
-// ⚠ **トップに名乗りを足した**（2026-08-30。⚠ Owner が絵で決めた）。
-//   ⚠ **何のサイトかを、⚠ 画面のどこにも書いていなかった**（⚠ 9 幅で数えて 0 件）。
-//   ⚠ **利用者役**: 「地図の部品を貼り付けたページに見える」。
-//   ⚠ **β 版が同じ問題を実測で踏んで、⚠ 同じ形で解いている。**
+// **トップに名乗りを足した**（2026-08-30。Owner が絵で決めた）。
+//   **何のサイトかを、画面のどこにも書いていなかった**（9 幅で数えて 0 件）。
+//   **利用者役**: 「地図の部品を貼り付けたページに見える」。
+//   **β 版が同じ問題を実測で踏んで、同じ形で解いている。**
 for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
   CASES.push({
     name: `${name}のトップに、この道具の名乗りが出る`,
@@ -5331,7 +5331,7 @@ for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
         const q = b.getBoundingClientRect();
         const bar = document.getElementById("bar").getBoundingClientRect();
         const mark = b.querySelector(".brand__mark");
-        // ⚠ **飾りの絵に、⚠ 読み上げの字を付けない**（⚠ 名乗りは字のほうが持つ）
+        // **飾りの絵に、読み上げの字を付けない**（名乗りは字のほうが持つ）
         return {
           text: b.textContent.trim(),
           y: Math.round(q.y), heightMode: Math.round(q.height),
@@ -5339,9 +5339,9 @@ for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
           searchY: Math.round(bar.y),
           mark: !!mark, markAlternative: mark?.getAttribute("alt"),
           markShown: !!mark && mark.checkVisibility() && mark.naturalWidth > 0,
-          // ⚠ **地図が透けないこと**（⚠ 透けると、⚠ 地図の上で字が読めない）。
-          //   ⚠ **書き方が 2 つある**: `rgba(r, g, b, a)` と `color(srgb r g b / a)`。
-          //   ⚠ **両方から透明度を取り出す。**⚠ **無ければ 1（不透明）。**
+          // **地図が透けないこと**（透けると、地図の上で字が読めない）。
+          //   **書き方が 2 つある**: `rgba(r, g, b, a)` と `color(srgb r g b / a)`。
+          //   **両方から透明度を取り出す。****無ければ 1（不透明）。**
           ground: getComputedStyle(b).backgroundColor,
           alpha: (() => {
             const t = getComputedStyle(b).backgroundColor;
@@ -5351,21 +5351,21 @@ for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
         };
       });
       must(!r.absent, "トップに名乗りが無い");
-      // ⚠ **何のサイトかが分かる字**（⚠ 道具の名前だけでは、⚠ 何をするか分からない）
+      // **何のサイトかが分かる字**（道具の名前だけでは、何をするか分からない）
       must(/今昔/.test(r.text), `名乗りに道具の名前が無い: ${r.text}`);
       must(/昔/.test(r.text) && r.text.length >= 8,
         `名乗りが、何をする道具かを言っていない: ${r.text}`);
-      // ⚠ **いちばん上。**⚠ **検索窓より上**（⚠ 下に置くと、⚠ 読む前に地図が始まる）
+      // **いちばん上。****検索窓より上**（下に置くと、読む前に地図が始まる）
       must(r.y === 0, `名乗りが画面のいちばん上に無い（y=${r.y}）`);
       must(r.y < r.searchY, `名乗りが検索窓より下にある（名乗り ${r.y} ／ 検索 ${r.searchY}）`);
       must(r.width === r.viewportWidth, `名乗りが画面の幅いっぱいでない（${r.width} / ${r.viewportWidth}）`);
-      // ⚠ **不透明**（⚠ 半透明だと、⚠ 地図の絵の上で字が読めなくなる）。
-      //   ⚠ **字面で `rgba(` を探さない**（2026-08-30 に踏んだ）。
-      //   ⚠ **`color-mix` は `color(srgb … / 0.4)` の形で返る。**⚠ **`rgba(` では引っかからない。**
-      //   ⚠ **透明度そのものを見る**（⚠ どの書き方でも、⚠ 末尾の `/ 数` か 4 つ目の数に出る）。
+      // **不透明**（半透明だと、地図の絵の上で字が読めなくなる）。
+      //   **字面で `rgba(` を探さない**（2026-08-30 に踏んだ）。
+      //   **`color-mix` は `color(srgb … / 0.4)` の形で返る。****`rgba(` では引っかからない。**
+      //   **透明度そのものを見る**（どの書き方でも、末尾の `/ 数` か 4 つ目の数に出る）。
       must(r.alpha === 1,
         `名乗りの地が透けている（透明度 ${r.alpha} ／ ${r.ground}）`);
-      // ⚠ **印は飾り**（⚠ `alt=""`）。⚠ **出ていること**（⚠ 404 だと絵が出ない）
+      // **印は飾り**（`alt=""`）。**出ていること**（404 だと絵が出ない）
       must(r.mark, "名乗りに印が無い");
       must(r.markAlternative === "", `印に読み上げの字が付いている（alt=${JSON.stringify(r.markAlternative)}）`);
       must(r.markShown, "名乗りの印が出ていない（⚠ favicon.svg を配れていない）");
@@ -5375,10 +5375,10 @@ for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
 }
 
 CASES.push({
-  // ⚠ **写す口と送る口を分けた**（2026-08-30。⚠ Owner が実機で踏んだ）。
-  //   ⚠ **共有シートの「コピー」は、⚠ 題と説明と URL をつなげて写す。**⚠ **貼っても開けない。**
-  //   ⚠ **消すのではなく分ける**（`docs/adr/0072` は「共有シートの先で何のリンクか字で分かる」を
-  //   ⚠ 求めている。⚠ **両方を立てる**）。
+  // **写す口と送る口を分けた**（2026-08-30。Owner が実機で踏んだ）。
+  //   **共有シートの「コピー」は、題と説明と URL をつなげて写す。****貼っても開けない。**
+  //   **消すのではなく分ける**（`docs/adr/0072` は「共有シートの先で何のリンクか字で分かる」を
+  //   求めている。**両方を立てる**）。
   name: "リンクは、送る口と写す口が分かれている",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => Promise.all([
@@ -5395,12 +5395,12 @@ CASES.push({
     await waitFor(page,
       () => document.getElementById("save").getAttribute("aria-pressed") === "true", "保存ずみ");
     await townNameFilled(page);   // リンクには町名も載る
-    // ⚠ **一覧は画面になった**（2026-09-01）。⚠ **地図の上の板は無い。**
+    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
     await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(400);
     await openLinkRoute(page);
 
-    // ⚠ **写す口。**⚠ **URL だけが写ること**（⚠ 題も説明も混ざらない）
+    // **写す口。****URL だけが写ること**（題も説明も混ざらない）
     await page.evaluate(() => navigator.clipboard.writeText(""));
     await page.locator("#handCopy").click();
     await waitFor(page, async () => (await navigator.clipboard.readText()).length > 0, "写した字");
@@ -5412,13 +5412,13 @@ CASES.push({
     must(/\/take#/.test(didCopy), `写した URL が受け取り口を指していない: ${didCopy.slice(0, 60)}`);
     must(!/[?&]take=/.test(didCopy), `写した URL の荷物がクエリに載っている: ${didCopy.slice(0, 60)}`);
 
-    // ⚠ **送る口も、⚠ URL だけを渡す**（2026-08-31 に主張を入れ替えた）。
-    //   ⚠ **前はここで「題と説明が付くこと」を守っていた。**⚠ **それが不具合のほうだった。**
-    //   ⚠ **受け取ったアプリが題・説明・URL をつなげて 1 本の字にするので、⚠ 貼っても開けない**
-    //     （⚠ Owner が実機で 2 度踏んだ。⚠ 2 度目は URL の末尾に字が付いていた）。
-    //   ⚠ **つなぎ方は向こうが決めるので、⚠ こちらでは前にも後ろにも置けない。**
-    //   ⚠ **検査は守るべきことを固定する。**⚠ **間違った主張は、⚠ 間違ったまま固定される**
-    //     （`CLAUDE.md` §9）。⚠ **だから主張ごと入れ替える。**
+    // **送る口も、URL だけを渡す**（2026-08-31 に主張を入れ替えた）。
+    //   **前はここで「題と説明が付くこと」を守っていた。****それが不具合のほうだった。**
+    //   **受け取ったアプリが題・説明・URL をつなげて 1 本の字にするので、貼っても開けない**
+    //     （Owner が実機で 2 度踏んだ。2 度目は URL の末尾に字が付いていた）。
+    //   **つなぎ方は向こうが決めるので、こちらでは前にも後ろにも置けない。**
+    //   **検査は守るべきことを固定する。****間違った主張は、間違ったまま固定される**
+    //     （`CLAUDE.md` §9）。**だから主張ごと入れ替える。**
     await page.locator("#handOut").click();
     await waitFor(page, () => globalThis.__shared.length > 0, "共有シートへ渡すもの");
     const sent = await page.evaluate(() => globalThis.__shared[0]);
@@ -5426,16 +5426,16 @@ CASES.push({
     must(providedKey === "url", `送る口が URL 以外も渡している（${providedKey}）`);
     must(sent.url === didCopy.trim() || /\/take#/.test(sent.url),
       `送る口の URL が違う: ${sent.url?.slice(0, 60)}`);
-    // ⚠ **地名を入れない**（⚠ 共有シートの先に地名が残る）
+    // **地名を入れない**（共有シートの先に地名が残る）
     must(!/豊洲/.test(sent.url), `送る口の URL に地名が入っている: ${sent.url.slice(0, 60)}`);
     return `写す ${didCopy.length} 文字（URL だけ）／ 送る url だけ`;
   },
 });
 
 CASES.push({
-  // ⚠ **受け取る画面は 1 つ**（2026-08-30。Owner 判断。`docs/adr/0072` が「2 つ作らない」）。
-  //   ⚠ **前はトップ（`/?take=`）にも板があった。**⚠ **消したことを、⚠ ここで押さえる。**
-  //   ⚠ **「板が無い」だけを見ない。**⚠ **リンクで来た人が、⚠ ちゃんと受け取れることまで見る。**
+  // **受け取る画面は 1 つ**（2026-08-30。Owner 判断。`docs/adr/0072` が「2 つ作らない」）。
+  //   **前はトップ（`/?take=`）にも板があった。****消したことを、ここで押さえる。**
+  //   **「板が無い」だけを見ない。****リンクで来た人が、ちゃんと受け取れることまで見る。**
   name: "トップは受け取らない（受け取る画面は /take だけ）",
   path: "/?take=1W1szNS42NTUzLDEzOS43OTY3LCLosYrmtLIiLCLml6fmsLTpg6giLDNdXQ",
   origin: NEXT_BASE, viewport: SP, setup: watchTime,
@@ -5449,21 +5449,21 @@ CASES.push({
     }));
     must(!r.sheet, "トップに受け取りの板が残っている（⚠ 受け取る画面は /take だけ）");
     must(r.receiptText === 0, "トップが受け取りの字を出している");
-    // ⚠ **勝手に足さない**（⚠ 見せずに混ぜるのが、⚠ いちばん悪い）
+    // **勝手に足さない**（見せずに混ぜるのが、いちばん悪い）
     must(r.cached === 0, `トップが黙って足している（控え ${r.cached} 件）`);
     return "トップは受け取らない（板 0 ／ 字 0 ／ 控え 0）";
   },
 });
 
-// ⚠ **柱の幅**（2026-08-30。⚠ Owner 判断で `#id` の列挙をやめ、⚠ 共通クラスにした）。
+// **柱の幅**（2026-08-30。Owner 判断で `#id` の列挙をやめ、共通クラスにした）。
 //
-// ⚠ **同じ形を 2 回踏んでいる**（⚠ 保存の板 2026-08-29 ／ 合言葉の板 2026-08-30）。
-//   ⚠ **どちらも `@media` の一覧に足し忘れ、⚠ その板だけ 1424px のまま残った。**
-//   ⚠ **落ちないので気づけない。**⚠ **コメントで注意しても止まらなかった。**
+// **同じ形を 2 回踏んでいる**（保存の板 2026-08-29 ／ 合言葉の板 2026-08-30）。
+//   **どちらも `@media` の一覧に足し忘れ、その板だけ 1424px のまま残った。**
+//   **落ちないので気づけない。****コメントで注意しても止まらなかった。**
 //
-// ⚠ **「class が付いているか」を見ない。**⚠ **付け忘れた新しい板を見逃す**（⚠ いまと同じ）。
-//   ⚠ **幅そのものを見る。**⚠ **板が増えても勝手に捕まる。**
-// ⚠ **狭い幅（700px 未満）では全幅が正しい。**⚠ **幅の数を見るのは広い幅だけ。**狭い幅は、帯の中身と端がそろうことを見る。
+// **「class が付いているか」を見ない。****付け忘れた新しい板を見逃す**（いまと同じ）。
+//   **幅そのものを見る。****板が増えても勝手に捕まる。**
+// **狭い幅（700px 未満）では全幅が正しい。****幅の数を見るのは広い幅だけ。**狭い幅は、帯の中身と端がそろうことを見る。
 CASES.push({
   name: "狭い幅では、検索欄・出典の段・答えの字の端が、上の帯の中身とそろう",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 375, height: 667 },
@@ -5488,16 +5488,16 @@ for (const [name, viewport] of [
       await waitAnswer(page);
       await waitEras(page);
       const r = await page.evaluate(() => {
-        // ⚠ **画面の上に重ねる面を、⚠ 全部集める**（⚠ 隠れているものも開いて測る）。
-        //   ⚠ **地図（`#map`）は柱ではない。**⚠ **名乗りの帯も柱ではない**（⚠ 画面いっぱいが意図）。
-        // ⚠ **帯は `id` ではなく `.brand` で外す**（2026-08-31）。
-        //   ⚠ **前は `id="brand"` で外していたが、⚠ その `id` はどこからも参照されておらず、
-        //     ⚠ 消したとたんに帯が柱に数えられて落ちた。**
-        //   ⚠ **外す側を class で見るのは安全な向き**（⚠ 付け忘れれば、⚠ 帯が数えられて落ちる）。
-        //   ⚠ **数える側は class で絞らない**（⚠ 下の注記のとおり、⚠ 付け忘れた板を見逃す）。
-        // ⚠ **読み上げ用の名乗り（`.sr-only`）も柱ではない**（2026-09-01）。
-        //   ⚠ **`position:absolute` で 1px に畳んであるので、⚠ 数えると幅がそろわない。**
-        //   ⚠ **目には出ないが、⚠ 読み上げと OGP の名乗りのために持っている。**
+        // **画面の上に重ねる面を、全部集める**（隠れているものも開いて測る）。
+        //   **地図（`#map`）は柱ではない。****名乗りの帯も柱ではない**（画面いっぱいが意図）。
+        // **帯は `id` ではなく `.brand` で外す**（2026-08-31）。
+        //   **前は `id="brand"` で外していたが、その `id` はどこからも参照されておらず、
+        //     消したとたんに帯が柱に数えられて落ちた。**
+        //   **外す側を class で見るのは安全な向き**（付け忘れれば、帯が数えられて落ちる）。
+        //   **数える側は class で絞らない**（下の注記のとおり、付け忘れた板を見逃す）。
+        // **読み上げ用の名乗り（`.sr-only`）も柱ではない**（2026-09-01）。
+        //   **`position:absolute` で 1px に畳んであるので、数えると幅がそろわない。**
+        //   **目には出ないが、読み上げと OGP の名乗りのために持っている。**
         // 真ん中の印を押す口（.pin）は、狭い幅だけの透明な的。柱ではない。
         const exclude = (e) => e.id === "map" || e.matches(".brand, .sr-only, .pin");
         const polygon = [...document.getElementById("app").children]
@@ -5512,16 +5512,16 @@ for (const [name, viewport] of [
         }
         return { sheet: out, screen: innerWidth };
       });
-      // ⚠ **下限は「集め方が効いていない」を捕まえるためのもの**（⚠ 幅の主張ではない）。
-      //   ⚠ **2026-09-01 に 5 → 4 へ下げた。**⚠ **保存の板（`#savedSheet`）と合言葉（`#code`）を
-      //     ⚠ `/saved` へ移したので、⚠ 地図の画面の柱が 2 枚減った。**
-      //   ⚠ **落ちたときは、⚠ 何が集まったかを字で出す**（⚠ 数だけだと直しようがない）。
+      // **下限は「集め方が効いていない」を捕まえるためのもの**（幅の主張ではない）。
+      //   **2026-09-01 に 5 → 4 へ下げた。****保存の板（`#savedSheet`）と合言葉（`#code`）を
+      //     `/saved` へ移したので、地図の画面の柱が 2 枚減った。**
+      //   **落ちたときは、何が集まったかを字で出す**（数だけだと直しようがない）。
       must(r.sheet.length >= 4,
         `柱が少なすぎる（${r.sheet.length} 枚: ${r.sheet.map((x) => x.id).join(" ")}）。⚠ 集め方が効いていない可能性`);
       const width = [...new Set(r.sheet.map((x) => x.w))];
       must(width.length === 1,
         `柱の幅がそろっていない: ${r.sheet.map((x) => `${x.id}=${x.w}`).join(" ")}`);
-      // ⚠ **「そろっている」だけだと、⚠ 全部が全幅でも通る**
+      // **「そろっている」だけだと、全部が全幅でも通る**
       must(width[0] < r.screen * 0.7,
         `柱が画面（${r.screen}px）いっぱいに広がっている（${width[0]}px）`);
       return `${r.sheet.length} 枚とも ${width[0]}px（画面 ${r.screen}px）`;
@@ -5529,14 +5529,14 @@ for (const [name, viewport] of [
   });
 }
 
-// ⚠ **3 画面に、⚠ アプリへ戻る道が在る**（2026-08-30。⚠ Owner 判断）。
+// **3 画面に、アプリへ戻る道が在る**（2026-08-30。Owner 判断）。
 //
-// ⚠ **`/take` と `/deep` は、⚠ リンクで直接ひらかれる。**
-//   ⚠ **その端末では、⚠ トップを一度も見ていない。**⚠ **履歴も無い。**
-//   ⚠ **だから `history.back()` は使えないし、⚠ 「戻る」とも言えない**（`CLAUDE.md` §4）。
-//   ⚠ **名乗りが home を兼ねる。**⚠ **どのサイトでもそうなので説明が要らない。**
+// **`/take` と `/deep` は、リンクで直接ひらかれる。**
+//   **その端末では、トップを一度も見ていない。****履歴も無い。**
+//   **だから `history.back()` は使えないし、「戻る」とも言えない**（`CLAUDE.md` §4）。
+//   **名乗りが home を兼ねる。****どのサイトでもそうなので説明が要らない。**
 //
-// ⚠ **字で探さない。**⚠ **押せる要素の行き先で見る**（⚠ 名乗りの字が在るだけで通ってしまう）。
+// **字で探さない。****押せる要素の行き先で見る**（名乗りの字が在るだけで通ってしまう）。
 for (const [name, path] of [
   ["トップ", `/?${TOYOSU}`],
   ["受け取り口", "/take"],
@@ -5566,10 +5566,10 @@ for (const [name, path] of [
       must(r.tag === "A", `名乗りが押せない（${r.tag}）`);
       must(r.href === "./", `名乗りの行き先が違う: ${r.href}`);
       must(/今昔/.test(r.text), `名乗りに道具の名前が無い: ${r.text}`);
-      // ⚠ **リンクにするだけでは 44 を割る**（⚠ 実測 2026-08-30: 中の字は 298×24 だった）
+      // **リンクにするだけでは 44 を割る**（実測 2026-08-30: 中の字は 298×24 だった）
       must(r.h >= 44, `名乗りが 44 を割っている（${r.w}x${r.h}）`);
       must(r.pressable, "名乗りが、何かに覆われて押せない");
-      // ⚠ **「戻る」と言わない**（⚠ 一度も見ていない場所には戻れない）
+      // **「戻る」と言わない**（一度も見ていない場所には戻れない）
       must(!/もどる|戻る/.test(r.text), `名乗りが「戻る」と言っている: ${r.text}`);
       return `${r.text}（${r.w}x${r.h}）→ ${r.href}`;
     },
@@ -5577,10 +5577,10 @@ for (const [name, path] of [
 }
 
 CASES.push({
-  // ⚠ **「地図をひらく」は置かない**（2026-08-30。⚠ Owner 判断）。
-  //   ⚠ **保存した場所を地図にまとめて出す仕組みが、⚠ どこにも無い。**
-  //   ⚠ **地図に出る印は「ここ」1 点だけ。**⚠ **前は受け取った 1 件目へ飛ばしていた。**
-  //   ⚠ **地図を見たい要求は、⚠ 各行の「くわしく」→ `/deep` から、⚠ 場所を選んだ状態で行ける。**
+  // **「地図をひらく」は置かない**（2026-08-30。Owner 判断）。
+  //   **保存した場所を地図にまとめて出す仕組みが、どこにも無い。**
+  //   **地図に出る印は「ここ」1 点だけ。****前は受け取った 1 件目へ飛ばしていた。**
+  //   **地図を見たい要求は、各行の「くわしく」→ `/deep` から、場所を選んだ状態で行ける。**
   name: "受け取ったあと、地図へまとめて飛ばさない",
   path: "/take", origin: NEXT_BASE, viewport: PC,
   setup: (page) => handoffEndpoint(page),
@@ -5601,16 +5601,16 @@ CASES.push({
     await page.locator("#recvGo").click();
     await waitFor(page, () => document.querySelectorAll("#listItems li").length > 0, "一覧の行");
     const r = await page.evaluate(() => ({
-      // ⚠ **「地図をひらく」は置かない**（2026-08-30。⚠ Owner 判断）。
-      //   ⚠ **保存した場所を地図にまとめて出す仕組みが、⚠ どこにも無い。**
-      //   ⚠ **地図に出る印は「ここ」1 点だけ。**⚠ **前は受け取った 1 件目へ飛ばしていた。**
+      // **「地図をひらく」は置かない**（2026-08-30。Owner 判断）。
+      //   **保存した場所を地図にまとめて出す仕組みが、どこにも無い。**
+      //   **地図に出る印は「ここ」1 点だけ。****前は受け取った 1 件目へ飛ばしていた。**
       openMap: [...document.querySelectorAll("a,button")]
         .filter((e) => e.checkVisibility() && /地図をひらく/.test(e.textContent)).length,
       exits: [...document.querySelectorAll("a[href]")].filter((e) => e.checkVisibility())
         .map((e) => e.getAttribute("href")),
     }));
     must(r.openMap === 0, "「地図をひらく」が残っている");
-    // ⚠ **出口をゼロにしない**（⚠ 消すだけだと、⚠ 行き先が無くなる）
+    // **出口をゼロにしない**（消すだけだと、行き先が無くなる）
     must(r.exits.includes("./"), `アプリへ戻る道が無い: ${JSON.stringify(r.exits)}`);
     must(r.exits.some((h) => /deep\?ll=/.test(h)), `深掘りへの道が無い: ${JSON.stringify(r.exits)}`);
     return `「地図をひらく」0 件 ／ 出口 ${r.exits.join(" ")}`;
@@ -5618,9 +5618,9 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **古いリンク（`?take=`）は読まない**（2026-08-30。⚠ Owner 判断）。
-  //   ⚠ **まだリリースしていないので、⚠ 古いリンクを持っている人がいない。**
-  //   ⚠ **残す限り、⚠ 開けば荷物が配信元へ届く**（⚠ クエリは HTTP のリクエスト行に載る）。
+  // **古いリンク（`?take=`）は読まない**（2026-08-30。Owner 判断）。
+  //   **まだリリースしていないので、古いリンクを持っている人がいない。**
+  //   **残す限り、開けば荷物が配信元へ届く**（クエリは HTTP のリクエスト行に載る）。
   name: "受け取り口は、クエリに載った荷物を読まない",
   path: "/take?take=1W1szNS42NTUzLDEzOS43OTY3LCLosYrmtLIiLCLml6fmsLTpg6giLDNdXQ",
   origin: NEXT_BASE, viewport: PC, setup: watchTime,
@@ -5633,18 +5633,18 @@ CASES.push({
     }));
     must(!r.receivedCount, "クエリの荷物を読んでいる（⚠ 開くだけで配信元へ届く形）");
     must(r.cached === 0, `クエリの荷物を黙って足している（${r.cached} 件）`);
-    // ⚠ **画面は壊さない。**⚠ **合言葉を打つ道は残る**
+    // **画面は壊さない。****合言葉を打つ道は残る**
     must(r.inputField, "合言葉の入力欄が出ていない");
     return "クエリの荷物は読まない（受け取り 0 ／ 控え 0 ／ 入力欄は出る）";
   },
 });
 
-// ⚠ **保存した場所の一覧（`/saved`）**（2026-08-30。⚠ Owner が絵を見て決めた）。
+// **保存した場所の一覧（`/saved`）**（2026-08-30。Owner が絵を見て決めた）。
 //
-// ⚠ **板（地図の上）は URL を持たない。**⚠ **リロードでも戻りでも出せない。**
-//   ⚠ **画面にすると URL を持つので、⚠ `/deep` から戻ってこられる。**
-// ⚠ **地図の入口（`#savedOpen`）は変えていない**（2026-08-30。Owner 判断）。
-//   ⚠ **地図はスマホで触るもの。**⚠ **合言葉を出す入口が板の中にあるので、⚠ 板を残す。**
+// **板（地図の上）は URL を持たない。****リロードでも戻りでも出せない。**
+//   **画面にすると URL を持つので、`/deep` から戻ってこられる。**
+// **地図の入口（`#savedOpen`）は変えていない**（2026-08-30。Owner 判断）。
+//   **地図はスマホで触るもの。****合言葉を出す入口が板の中にあるので、板を残す。**
 const savedSeed = [
   { lat: 36.3418, lon: 138.6353, name: "長野県軽井沢町", value: "低地", at: 1788000000000 },
   { lat: 35.9756, lon: 139.7527, name: "埼玉県春日部市", value: "氾濫平野", at: 1787900000000 },
@@ -5656,7 +5656,7 @@ for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
     name: `${name}の /saved が、保存した場所を並べる`,
     path: "/saved", origin: NEXT_BASE, viewport,
     setup: (page) => page.addInitScript((l) => {
-      // ⚠ **控えを先に置く**（⚠ この画面は localStorage からしか作らない）
+      // **控えを先に置く**（この画面は localStorage からしか作らない）
       localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(l));
     }, savedSeed),
     async check(page) {
@@ -5690,7 +5690,7 @@ for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
       must(r.linkTarget.join() === savedSeed.map((q) => `${lead}?ll=${q.lat.toFixed(5)},${q.lon.toFixed(5)}`).join(),
         `行の行き先が違う: ${JSON.stringify(r.linkTarget)}`);
       must(r.text.every((t) => t.endsWith(name === "スマホ" ? "地図で見る →" : "くわしく →")), `行の右端の字が、行き先と違う: ${r.text[0]}`);
-      // ⚠ **板が出していた 3 つを落とさない**（⚠ 町名・保存日・足元の区分）
+      // **板が出していた 3 つを落とさない**（町名・保存日・足元の区分）
       must(/長野県軽井沢町/.test(r.text[0]), `町名が無い: ${r.text[0]}`);
       must(/低地/.test(r.text[0]), `足元の区分が無い: ${r.text[0]}`);
       must(/きょう|きのう|日前|週間前|か月前/.test(r.text[0]), `保存日が無い: ${r.text[0]}`);
@@ -5772,8 +5772,8 @@ for (const [name, setUp] of [
 });
 
 CASES.push({
-  // ⚠ **1 件も無いとき。**⚠ **空白にしない**（`CLAUDE.md` §4-1）。
-  //   ⚠ **「無い」だけを言わない。**⚠ **何をすれば並ぶかを言う。**
+  // **1 件も無いとき。****空白にしない**（`CLAUDE.md` §4-1）。
+  //   **「無い」だけを言わない。****何をすれば並ぶかを言う。**
   name: "/saved は、1 件も無いときに次にすることを言う",
   path: "/saved", origin: NEXT_BASE, viewport: SP,
   async check(page) {
@@ -5787,10 +5787,10 @@ CASES.push({
     }));
     must(r.rows === 0, `1 件も無いはずなのに ${r.rows} 行ある`);
     must(/保存していません/.test(r.heading), `見出しが違う: ${r.heading}`);
-    // ⚠ **何をすれば並ぶか**（⚠ 保存の道と、⚠ 受け取る道の 2 つ）
+    // **何をすれば並ぶか**（保存の道と、受け取る道の 2 つ）
     must(/保存/.test(r.body) && /並びます/.test(r.body), `保存の道を言っていない: ${r.body}`);
     must(/合言葉/.test(r.body), `別の端末から受け取る道を言っていない: ${r.body}`);
-    // ⚠ **0 件のときに、残っているとは言わない**（⚠ 残っているものが無い）
+    // **0 件のときに、残っているとは言わない**（残っているものが無い）
     must(!r.note, "1 件も無いのに「この端末に残っています」を出している");
     must(r.backLink === "./", `アプリへ戻る道が無い: ${r.backLink}`);
     return `「${r.heading}」／ ${r.body.slice(0, 30)}…`;
@@ -5811,10 +5811,10 @@ for (const [name, reason, setUp] of [
     Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
   ["控えが壊れている", "この端末に保存した場所を、読めませんでした", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
 ]) CASES.push({
-  // ⚠ **置けなかったときは、⚠ 進まない**（2026-08-30）。
-  //   ⚠ **`/saved` は `localStorage` から作る。**⚠ **置けていなければ、⚠ 何も並ばない。**
-  //   ⚠ **黙って空の一覧へ送ると、⚠ 「消えた」と読める**（`CLAUDE.md` §1）。
-  // ⚠ **この道は、⚠ 検査を足すまで一度も通っていなかった**（⚠ わざと壊しても素通りした）。
+  // **置けなかったときは、進まない**（2026-08-30）。
+  //   **`/saved` は `localStorage` から作る。****置けていなければ、何も並ばない。**
+  //   **黙って空の一覧へ送ると、「消えた」と読める**（`CLAUDE.md` §1）。
+  // **この道は、検査を足すまで一度も通っていなかった**（わざと壊しても素通りした）。
   name: `受け取り口は、置けなかったときに一覧へ進まず、理由を言い分ける（${name}）`,
   path: "/take", origin: NEXT_BASE, viewport: PC,
   setup: async (page) => {
@@ -5836,7 +5836,7 @@ for (const [name, reason, setUp] of [
     });
     await page.locator("#recvIn").fill(code);
     await page.locator("#recvGo").click();
-    // ⚠ **見せてから押してもらう一歩は無い**（2026-08-30）。⚠ **押さずに足しに行く。**
+    // **見せてから押してもらう一歩は無い**（2026-08-30）。**押さずに足しに行く。**
     await waitFor(page, () => !document.getElementById("recvGot").hidden, "置けなかったときの断り");
     const r = await page.evaluate(() => ({
       path: location.pathname,
@@ -5848,27 +5848,27 @@ for (const [name, reason, setUp] of [
       cached: (() => { try { return localStorage.getItem("konjaku-next-saved-v1"); } catch { return null; } })(),
     }));
     must(!/\/saved$/.test(r.path), `置けていないのに一覧へ進んだ（${r.path}）`);
-    // ⚠ **「足しました」と言わない**（⚠ 置けていない）
+    // **「足しました」と言わない**（置けていない）
     must(!/足しました/.test(r.heading), `置けていないのに足したと言っている: ${r.heading}`);
     must(/保存できませんでした/.test(r.heading), `置けなかったと言っていない: ${r.heading}`);
     must(r.body === reason, `置けない理由が違う: ${r.body}`);
     must(!r.emptyParagraphs, `字の無い段落が ${r.emptyParagraphs} つ残っている`);
-    // ⚠ **置けていないので、⚠ 控えは変わらない**（⚠ 変わっていたら、⚠ 断りのほうが嘘）
+    // **置けていないので、控えは変わらない**（変わっていたら、断りのほうが嘘）
     must(r.cached === (name === "控えが壊れている" ? "{" : null), `置けていないのに控えが変わった: ${r.cached}`);
     must(!r.inputField, "置けなかったのに、入力欄が残っている");
     return `${r.path} に留まり「${r.heading}${r.body}」`;
   },
 });
 
-// ⚠ **`/deep` の戻る道**（2026-08-30。⚠ Owner が決めた）。
+// **`/deep` の戻る道**（2026-08-30。Owner が決めた）。
 //
-// ⚠ **入口が 3 つあるのに、⚠ 出口が 1 つしか無かった。**
-//     地図 → /deep         ⚠ 地図へ戻るのが自然
-//     保存の一覧 → /deep   ⚠ 一覧へ戻るのが自然
-//     共有リンクで直接      ⚠ どちらでもない。⚠ **「もどる」は嘘**
+// **入口が 3 つあるのに、出口が 1 つしか無かった。**
+//     地図 → /deep         地図へ戻るのが自然
+//     保存の一覧 → /deep   一覧へ戻るのが自然
+//     共有リンクで直接      どちらでもない。**「もどる」は嘘**
 //
-// ⚠ **`history.length` では分からない**（⚠ 実測 2026-08-30: ⚠ 直接ひらいても 2）。
-//   ⚠ **`document.referrer` なら分かれる。**
+// **`history.length` では分からない**（実測 2026-08-30: 直接ひらいても 2）。
+//   **`document.referrer` なら分かれる。**
 CASES.push({
   name: "深掘り画面を直接ひらいたら、行き先を言う字にする",
   path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
@@ -5880,18 +5880,18 @@ CASES.push({
                referrer: document.referrer };
     });
     must(r.referrer === "", `直接ひらいたのに referrer がある: ${r.referrer}`);
-    // ⚠ **見ていない場所に「もどる」とは言えない**（`CLAUDE.md` §4）
+    // **見ていない場所に「もどる」とは言えない**（`CLAUDE.md` §4）
     must(!/もどる|戻る|ひとつ前/.test(r.text), `直接ひらいたのに戻ると言っている: ${r.text}`);
     must(/地図で見る/.test(r.text), `行き先を言っていない: ${r.text}`);
-    // ⚠ **場所を渡す**（⚠ 既定の場所へ飛ばさない）
+    // **場所を渡す**（既定の場所へ飛ばさない）
     must(/ll=\d/.test(r.linkTarget ?? ""), `地図へ場所を渡していない: ${r.linkTarget}`);
     return `「${r.text}」→ ${r.linkTarget}`;
   },
 });
 
 CASES.push({
-  // ⚠ **同じサイトから来たとき。**⚠ **直前へ返す。**
-  //   ⚠ **本当に戻るところまで見る**（⚠ 字が変わるだけでは、⚠ 何も確かめていない）。
+  // **同じサイトから来たとき。****直前へ返す。**
+  //   **本当に戻るところまで見る**（字が変わるだけでは、何も確かめていない）。
   name: "深掘り画面から、来た画面へ戻れる",
   path: "/saved", origin: NEXT_BASE, viewport: PC,
   setup: (page) => page.addInitScript((l) => {
@@ -5910,10 +5910,10 @@ CASES.push({
     const text = await page.evaluate(() => document.getElementById("back").textContent.trim());
     must(/ひとつ前/.test(text), `同じサイトから来たのに、直前へ返す字でない: ${text}`);
     await page.locator("#back").click();
-    // ⚠ **道が変わっただけでは待てていない。**⚠ **一覧が作り直されるのを待つ。**
-    //   ⚠ **器（道）ではなく、⚠ 結果（行）を待つ**（`CLAUDE.md` §9）。
-    //   ⚠ **元は道だけ待って行数を数えており、⚠ 手元で 4 回に 2 回落ちた**
-    //     （2026-09-02。⚠ CI でも落ちた）。⚠ **作り直されないなら、⚠ ここで時間切れになる。**
+    // **道が変わっただけでは待てていない。****一覧が作り直されるのを待つ。**
+    //   **器（道）ではなく、結果（行）を待つ**（`CLAUDE.md` §9）。
+    //   **元は道だけ待って行数を数えており、手元で 4 回に 2 回落ちた**
+    //     （2026-09-02。CI でも落ちた）。**作り直されないなら、ここで時間切れになる。**
     await waitFor(page,
       () => location.pathname.endsWith("/saved")
         && document.querySelectorAll("#listItems li").length > 0,
@@ -5929,20 +5929,20 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **新しいタブで開かれた場合**（⚠ ctrl＋クリック・中クリック）。
-  //   ⚠ **referrer は同じサイトなのに、⚠ 戻る先が無い。**
-  //   ⚠ **`history.length` では見分けられない**（⚠ 文書の実測）。
-  //   ⚠ **戻れたかどうかは、⚠ 戻ってみないと分からない。**⚠ **戻らなければ地図へ送る。**
+  // **新しいタブで開かれた場合**（ctrl＋クリック・中クリック）。
+  //   **referrer は同じサイトなのに、戻る先が無い。**
+  //   **`history.length` では見分けられない**（文書の実測）。
+  //   **戻れたかどうかは、戻ってみないと分からない。****戻らなければ地図へ送る。**
   name: "新しいタブで深掘りを開いても、押して行き止まりにならない",
   path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
-  // ⚠ **同じサイトの referrer を付けて開く。**⚠ **そのうえで `back()` を効かなくする。**
-  //   ⚠ **走者は `about:blank` から始まるので、⚠ 「戻る先が無い」をそのままは作れない**
-  //   （⚠ `back()` が `about:blank` へ戻ってしまう）。⚠ **だから直接そうする。**
-  //   ⚠ **実機の中クリックは、⚠ これで確かめたことにはならない**（`CLAUDE.md` §1）。
-  //   ⚠ **ここで言えるのは「戻れなかったときに受け皿が働く」まで。**
+  // **同じサイトの referrer を付けて開く。****そのうえで `back()` を効かなくする。**
+  //   **走者は `about:blank` から始まるので、「戻る先が無い」をそのままは作れない**
+  //   （`back()` が `about:blank` へ戻ってしまう）。**だから直接そうする。**
+  //   **実機の中クリックは、これで確かめたことにはならない**（`CLAUDE.md` §1）。
+  //   **ここで言えるのは「戻れなかったときに受け皿が働く」まで。**
   goto: { referer: `${NEXT_BASE}/saved` },
   setup: (page) => page.addInitScript(() => {
-    history.back = () => {};   // ⚠ 新しいタブ（戻る先が無い）と同じ状態
+    history.back = () => {};   // 新しいタブ（戻る先が無い）と同じ状態
   }),
   async check(page) {
     await whenShown(page, () => document.getElementById("back").getAttribute("href") !== "./");
@@ -5952,7 +5952,7 @@ CASES.push({
     }));
     must(/ひとつ前/.test(before.text), `同じサイトの referrer なのに字が違う: ${before.text}`);
     await page.locator("#back").click();
-    // ⚠ **戻れないので、⚠ 受け皿が働いて地図へ出る**（⚠ 押しても何も起きない、にしない）
+    // **戻れないので、受け皿が働いて地図へ出る**（押しても何も起きない、にしない）
     await page.waitForURL((u) => !/deep/.test(u.pathname), { waitUntil: "commit", timeout: 10000 }).catch(() => {});
     const after = await page.evaluate(() => ({
       path: location.pathname, place: new URL(location.href).searchParams.get("ll"),
@@ -5964,7 +5964,7 @@ CASES.push({
 });
 
 const DESKTOP_WIDTH = { width: 1440, height: 950 };
-const PHONE_WIDTH = { width: 393, height: 830 };   // ⚠ **下の帯が出る高さ**（`tabs.css`）
+const PHONE_WIDTH = { width: 393, height: 830 };   // **下の帯が出る高さ**（`tabs.css`）
 
 // 上の帯は、どの画面でも同じ行き先（2026-12-30。Owner 判断）。
 //   狭い幅は「今昔」☆ メニュー。/saved と /deep だけ、「今昔」の代わりに「← 地図」。
@@ -6119,15 +6119,15 @@ CASES.push({
   },
 });
 
-// ⚠ **名乗りは、⚠ 印と字が縦の真ん中でそろう**（2026-09-01。⚠ Owner 指示で直した）。
+// **名乗りは、印と字が縦の真ん中でそろう**（2026-09-01。Owner 指示で直した）。
 //
-// ⚠ **実測（2026-09-01・直す前）**: ⚠ **帯の中で、⚠ 字だけが上端へ貼り付いていた。**
-//     ⚠ 印の中心 y22 ／ ⚠ 今昔 y10 ／ ⚠ 添え書き y10.5   ⚠ **12px ずれていた**
-//   ⚠ **`align-items:baseline` にしていたので、⚠ 字の塊は cross-start へ寄り、
-//     ⚠ `align-self:center` を持つ印だけが真ん中にいた。**
+// **実測（2026-09-01・直す前）**: **帯の中で、字だけが上端へ貼り付いていた。**
+//     印の中心 y22 ／ 今昔 y10 ／ 添え書き y10.5   **12px ずれていた**
+//   **`align-items:baseline` にしていたので、字の塊は cross-start へ寄り、
+//     `align-self:center` を持つ印だけが真ん中にいた。**
 //
-// ⚠ **静的検査では出ない。**⚠ **規則を読んでも、⚠ 何 px ずれるかは分からない。**
-// ⚠ **数を書き写さない。**⚠ **3 つの中心が、⚠ 互いにそろっているかで見る。**
+// **静的検査では出ない。****規則を読んでも、何 px ずれるかは分からない。**
+// **数を書き写さない。****3 つの中心が、互いにそろっているかで見る。**
 for (const [name, viewport] of [
   ["PC", DESKTOP_WIDTH],
   ["スマホ", PHONE_WIDTH],
@@ -6149,17 +6149,17 @@ for (const [name, viewport] of [
                  title: box(".brand__title"), caption: box(".brand__tag") };
       });
       for (const [k, v] of Object.entries(r)) must(v, `名乗りの ${k} が無い`);
-      // ⚠ **3 つの中心が、⚠ 互いに 2px 以内**（⚠ 直す前は 12px 離れていた）
+      // **3 つの中心が、互いに 2px 以内**（直す前は 12px 離れていた）
       const center = [r.mark.center, r.title.center, r.caption.center];
       const offset = +(Math.max(...center) - Math.min(...center)).toFixed(1);
       must(offset <= 2,
         `名乗りの印と字が縦にそろっていない（ずれ ${offset}px ／ `
         + `印 ${r.mark.center} 今昔 ${r.title.center} 添え書き ${r.caption.center}）`);
-      // ⚠ **帯の真ん中にいること**（⚠ 3 つそろって上や下へ寄っていないか）
+      // **帯の真ん中にいること**（3 つそろって上や下へ寄っていないか）
       const fromBand = +(Math.abs(center[0] - r.name.center)).toFixed(1);
       must(fromBand <= 2, `名乗りが帯の真ん中にいない（${fromBand}px ずれ）`);
-      // ⚠ **印と名前は 1 つのまとまり、⚠ 添え書きはその説明。**
-      //   ⚠ **間を同じにすると 3 つが等間隔になり、⚠ 印が名前から離れて見える。**
+      // **印と名前は 1 つのまとまり、添え書きはその説明。**
+      //   **間を同じにすると 3 つが等間隔になり、印が名前から離れて見える。**
       const markToTitle = +(r.title.x - r.mark.right).toFixed(1);
       const titleToCaption = +(r.caption.x - r.title.right).toFixed(1);
       must(markToTitle < titleToCaption,
@@ -6170,20 +6170,20 @@ for (const [name, viewport] of [
   });
 }
 
-// ⚠ **初めて開いた人への案内**（2026-09-02。Owner 判断）。
+// **初めて開いた人への案内**（2026-09-02。Owner 判断）。
 //
-// ⚠ **実測（2026-09-02・375×667・本番）で、⚠ 次の 2 つが出た**:
-//     ⚠ **最初の画面に押せるものが 14 個。**⚠ **色で塗られていたのは 2 個だけ**
-//       （⚠ 現在地と、⚠ **出典**。⚠ **出典が主な操作と同じ強さで塗られていた**）
-//     ⚠ **板の 1 行目が、⚠ 初回・共有リンク・地図を動かしたあとの 3 通りとも
-//       「いまいる場所」と出ていた。**⚠ **位置情報は 1 度も求めていない。**
+// **実測（2026-09-02・375×667・本番）で、次の 2 つが出た**:
+//     **最初の画面に押せるものが 14 個。****色で塗られていたのは 2 個だけ**
+//       （現在地と、**出典**。**出典が主な操作と同じ強さで塗られていた**）
+//     **板の 1 行目が、初回・共有リンク・地図を動かしたあとの 3 通りとも
+//       「いまいる場所」と出ていた。****位置情報は 1 度も求めていない。**
 //
-// ⚠ **静的検査（㉑）は字と構造しか見ない。**⚠ **見えているか・触れるか・
-//   出どころごとに変わるかは、⚠ ここでしか出ない。**
-// ⚠ **名乗りは、⚠ 出どころごとに別の字になること。**
-//   ⚠ **字を書き写さない。**⚠ **製品（`KonjakuAnswer.WHERE`）から借りる**
-//     （⚠ 書き写すと、⚠ 言い直したときに製品ではなく検査が落ちる）。
-//   ⚠ **1 枚の中で、⚠ 既定 → 地図を動かす → 現在地が取れない、⚠ の 3 つを通す。**
+// **静的検査（㉑）は字と構造しか見ない。****見えているか・触れるか・
+//   出どころごとに変わるかは、ここでしか出ない。**
+// **名乗りは、出どころごとに別の字になること。**
+//   **字を書き写さない。****製品（`KonjakuAnswer.WHERE`）から借りる**
+//     （書き写すと、言い直したときに製品ではなく検査が落ちる）。
+//   **1 枚の中で、既定 → 地図を動かす → 現在地が取れない、の 3 つを通す。**
 CASES.push({
   name: "板の名乗りが、いま出している場所の出どころを言う",
   path: "/", origin: NEXT_BASE, viewport: SP,
@@ -6195,24 +6195,24 @@ CASES.push({
     const table = await page.evaluate(() => window.KonjakuAnswer?.WHERE ?? null);
     must(table && Object.keys(table).length === 7,
       "KonjakuAnswer.WHERE を読めていない（⚠ この検査が何も見ていない）");
-    // ⚠ **7 通りが別の字であること**（⚠ 揃えて 1 つに潰さない）。
+    // **7 通りが別の字であること**（揃えて 1 つに潰さない）。
     must(new Set(Object.values(table)).size === 7,
       `名乗りの 7 通りに同じ字がある: ${Object.values(table).join(" / ")}`);
 
-    // ⚠ 1. ⚠ **初めて開いたとき。**⚠ **位置情報は 1 度も求めていない。**
+    // 1. **初めて開いたとき。****位置情報は 1 度も求めていない。**
     await waitAnswer(page);
     const defaults = await textOf();
     must(defaults === table.default, `初めて開いたときの名乗りが違う: 「${defaults}」`);
     must(defaults !== table.here, "初めて開いたのに、いる場所だと名乗っている");
 
-    // ⚠ 2. ⚠ **地図を引いたあと。**
-    //   ⚠ **引く場所を決め打ちしない。**⚠ **地図が受ける点を、⚠ その場で測って選ぶ。**
-    //     ⚠ **実際に踏んだ（2026-09-02）**: ⚠ **(187,300) を決め打ちしたら、⚠ 単体では緑・
-    //       ⚠ 全件で赤になった。**⚠ **豊洲は年代が 7 つあって板が高く、⚠ その点は板の上だった。**
-    //       ⚠ **控えが冷えていると板が低くなるので、⚠ 単体では偶然地図に当たっていた。**
-    //     ⚠ **「引けなかった」を「名乗りが変わらない」と読み違えていた。**
+    // 2. **地図を引いたあと。**
+    //   **引く場所を決め打ちしない。****地図が受ける点を、その場で測って選ぶ。**
+    //     **実際に踏んだ（2026-09-02）**: **(187,300) を決め打ちしたら、単体では緑・
+    //       全件で赤になった。****豊洲は年代が 7 つあって板が高く、その点は板の上だった。**
+    //       **控えが冷えていると板が低くなるので、単体では偶然地図に当たっていた。**
+    //     **「引けなかった」を「名乗りが変わらない」と読み違えていた。**
     const dragPoints = await page.evaluate(() => {
-      // ⚠ **検索欄と、下から出る物のあいだ。**⚠ **ここが、⚠ いちばん広い地図の帯域。**
+      // **検索欄と、下から出る物のあいだ。****ここが、いちばん広い地図の帯域。**
       const field = document.getElementById("bar").getBoundingClientRect();
       const band = { top: Math.min(...["card", "say"].map((i) => document.getElementById(i))
           .filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().top)) };   // 地図の下の端
@@ -6245,9 +6245,9 @@ CASES.push({
     const answerAfterDrag = await answer();
     must(answerAfterDrag.length > 2, "地図を引いたら答えが消えた");
 
-    // ⚠ 3. ⚠ **現在地が取れないとき。**⚠ **出ている答えは消さない。**
-    //   ⚠ **端末の位置情報そのものは呼ばない**（⚠ 相手の答えに依存する検査にしない）。
-    //   ⚠ **「取れなかった」側だけを、⚠ こちらで作る。**
+    // 3. **現在地が取れないとき。****出ている答えは消さない。**
+    //   **端末の位置情報そのものは呼ばない**（相手の答えに依存する検査にしない）。
+    //   **「取れなかった」側だけを、こちらで作る。**
     await page.evaluate(() => {
       Object.defineProperty(navigator, "geolocation", {
         configurable: true,
@@ -6255,7 +6255,7 @@ CASES.push({
       });
     });
     await page.click("#here");
-    // ⚠ **断りは、⚠ 名乗りとは別の行に出る**（⚠ 名乗りの行には入らない。⚠ 器が狭い）。
+    // **断りは、名乗りとは別の行に出る**（名乗りの行には入らない。器が狭い）。
     await page.waitForFunction(
       () => {
         const n = document.getElementById("say");
@@ -6264,22 +6264,22 @@ CASES.push({
       .catch(() => { throw new Error("現在地が取れなかったのに、断りが出ない") });
     const onFailure = await page.evaluate(() =>
       document.getElementById("say").textContent.trim());
-    // ⚠ **名乗りは、⚠ 断りに置き換わらない**（⚠ どこを見ているかは残る）。
+    // **名乗りは、断りに置き換わらない**（どこを見ているかは残る）。
     must(await textOf() === table.map, `断りが、名乗りを消している: 「${await textOf()}」`);
     const answerOnFailure = await answer();
-    // ⚠ **答えは残っている**（Owner 判断。⚠ 消すと画面が空になる）。
+    // **答えは残っている**（Owner 判断。消すと画面が空になる）。
     must(answerOnFailure === answerAfterDrag,
       `現在地が取れなかったら、答えが変わった: 「${answerAfterDrag}」→「${answerOnFailure}」`);
-    // ⚠ **ただし、⚠ 残っているものが何かを言い直している**（⚠ 断りだけだと嘘になる）。
+    // **ただし、残っているものが何かを言い直している**（断りだけだと嘘になる）。
     const isContinuing = await page.evaluate((f) => window.KonjakuAnswer.WHERE_STILL[f], "map");
     must(onFailure.includes(isContinuing),
       `断りが、いま出ているものを言っていない: 「${onFailure}」（⚠ 「${isContinuing}」が要る）`);
     must(!onFailure.includes("東京・豊洲"),
       `渋谷を見ている人に「東京・豊洲」と言っている: 「${onFailure}」`);
 
-    // ⚠ 4. ⚠ **現在地が取れたとき。**⚠ **ここだけが、⚠ 本当にいる場所。**
-    //   ⚠ **端末の位置情報は呼ばない**（⚠ 相手の答えに依存する検査にしない）。
-    //     ⚠ **「取れた」側を、⚠ こちらで作る。**⚠ 座標は春日部。
+    // 4. **現在地が取れたとき。****ここだけが、本当にいる場所。**
+    //   **端末の位置情報は呼ばない**（相手の答えに依存する検査にしない）。
+    //     **「取れた」側を、こちらで作る。**座標は春日部。
     await page.evaluate(() => {
       Object.defineProperty(navigator, "geolocation", {
         configurable: true,
@@ -6294,9 +6294,9 @@ CASES.push({
       .catch((e) => { throw new Error(
         `現在地が取れたのに、いる場所だと名乗らない: ${e.message.slice(0, 120)}`); });
 
-    // ⚠ 5. ⚠ **検索で選んだとき。**⚠ **住所検索の答えは、⚠ こちらで作る**
-    //   （⚠ 外の相手がいま何を返すかを、⚠ この検査は主張しない。`CLAUDE.md` §9）。
-    //   ⚠ **通るのは製品の道**（⚠ 送信 → 並べ替え → 候補を押す）。⚠ **中の変数は触らない。**
+    // 5. **検索で選んだとき。****住所検索の答えは、こちらで作る**
+    //   （外の相手がいま何を返すかを、この検査は主張しない。`CLAUDE.md` §9）。
+    //   **通るのは製品の道**（送信 → 並べ替え → 候補を押す）。**中の変数は触らない。**
     await page.route("**/address-search/AddressSearch**", (route) => route.fulfill({
       status: 200, contentType: "application/json",
       body: JSON.stringify([{
@@ -6323,14 +6323,14 @@ CASES.push({
   },
 });
 
-// ⚠ **詳細版が無い土地でも、⚠ 地図が答えと同じことを言う**（hidetzu/konjaku#494。Owner 判断）。
+// **詳細版が無い土地でも、地図が答えと同じことを言う**（hidetzu/konjaku#494。Owner 判断）。
 //
-// ⚠ **実測（2026-09-06・本番 `87a35cc`）**: ⚠ **軽井沢は詳細版（z16）が 404 で、⚠ 広域版（z13）に面が在る。**
-//   ⚠ **判定は広域版へ落ちて区分を答えるのに、⚠ 地図は 0 画素だった。**
-// ⚠ **利用者役 3 名のうち 1 名が、⚠ 文章のほうを疑った**（⚠ 実在の利用者ではない）:
-//   ⚠ 「地図に無いのに、⚠ どこから低地だと言っているんだろう」。
+// **実測（2026-09-06・本番 `87a35cc`）**: **軽井沢は詳細版（z16）が 404 で、広域版（z13）に面が在る。**
+//   **判定は広域版へ落ちて区分を答えるのに、地図は 0 画素だった。**
+// **利用者役 3 名のうち 1 名が、文章のほうを疑った**（実在の利用者ではない）:
+//   「地図に無いのに、どこから低地だと言っているんだろう」。
 //
-// ⚠ **豊洲（詳細版が在る土地）は、⚠ 変わっていないことも見る。**⚠ **落ちる先を足しただけ。**
+// **豊洲（詳細版が在る土地）は、変わっていないことも見る。****落ちる先を足しただけ。**
 for (const [name, ll, detailed] of [
   ["詳細版が無い土地（軽井沢）", "ll=36.3428,138.6350", false],
   ["詳細版が在る土地（豊洲）", TOYOSU, true],
@@ -6342,7 +6342,7 @@ for (const [name, ll, detailed] of [
       await waitAnswer(page);
       must(await page.locator("#legend li").count() === 0, "開いた直後から凡例が出ている（まだ塗っていない）");
       await toFormation(page);
-      // ⚠ **器ではなく、⚠ 塗りが落ち着くのを待つ**（`CLAUDE.md` §9）
+      // **器ではなく、塗りが落ち着くのを待つ**（`CLAUDE.md` §9）
       await page.waitForFunction(() => {
         const c = document.querySelector('[data-layer="paint"]');
         if (!c) return false;
@@ -6364,14 +6364,14 @@ for (const [name, ll, detailed] of [
                  secondLine: document.getElementById("sub").textContent.trim() };
       });
       must(r.fill > 0, "地図が 1 画素も塗られていない（⚠ 答えは区分を言っているのに）");
-      // ⚠ **凡例は初期画面に出る**（⚠ 色の意味が無いと、⚠ 3/3 が緑を「森」と読んだ）
+      // **凡例は初期画面に出る**（色の意味が無いと、3/3 が緑を「森」と読んだ）
       must(r.isInView, "凡例が初期画面に出ていない（⚠ 色の意味が分からない）");
-      // ⚠ **足元の区分が、⚠ 必ず 1 つ目**（⚠ 自分の立っているところが分からなくなる）
+      // **足元の区分が、必ず 1 つ目**（自分の立っているところが分からなくなる）
       must(/^[^、]+（ここ）/.test(r.legend[0]), `凡例の 1 つ目が足元ではない: ${r.legend[0]}`);
-      // ⚠ **答えに出ている区分が、⚠ 凡例にも在る**（⚠ 文章と地図が同じことを言う）。
-      //   ⚠ **どちらの行に出るかは土地による**（2026-09-06。hidetzu/konjaku#495）:
-      //     ⚠ 明治期が答えた土地   → 2 行目（⚠ 見出しは明治期の答え）
-      //     ⚠ 明治期が無い土地     → 見出し（⚠ 2 行目は空）
+      // **答えに出ている区分が、凡例にも在る**（文章と地図が同じことを言う）。
+      //   **どちらの行に出るかは土地による**（2026-09-06。hidetzu/konjaku#495）:
+      //     明治期が答えた土地   → 2 行目（見出しは明治期の答え）
+      //     明治期が無い土地     → 見出し（2 行目は空）
       const underfoot = r.legend[0].split("（ここ）")[0];
       must(`${r.heading}${r.secondLine}`.includes(underfoot),
         `答えと凡例が違う区分を言っている: 凡例「${underfoot}」`
@@ -6427,14 +6427,14 @@ for (const [width, height, spot, ll] of [[320, 640, "軽井沢", "ll=36.3428,138
   },
 });
 
-// ⚠ **計測**（2026-09-06。Owner 判断。`docs/adr/0102`）。
+// **計測**（2026-09-06。Owner 判断。`docs/adr/0102`）。
 //
-// ⚠ **静的検査は「受け側が何を弾くか」を見る**（`test/check/safety.mjs` 1.7）。
-//   ⚠ **ここが見るのは「画面が実際に何を送るか」。**⚠ **送っていないものは弾きようがない。**
+// **静的検査は「受け側が何を弾くか」を見る**（`test/check/safety.mjs` 1.7）。
+//   **ここが見るのは「画面が実際に何を送るか」。****送っていないものは弾きようがない。**
 //
-// ⚠ **いちばん大事なのは、⚠ 座標が 1 つも出ていないこと**（Owner 判断＝案A）。
-//   ⚠ **画面は座標を持っている。**⚠ **持っているものを送らない、というのは検査でしか守れない。**
-// ⚠ **控える先を渡せる**（2026-09-07）。⚠ **開く前に足すときは、⚠ 先に器が要る。**
+// **いちばん大事なのは、座標が 1 つも出ていないこと**（Owner 判断＝案A）。
+//   **画面は座標を持っている。****持っているものを送らない、というのは検査でしか守れない。**
+// **控える先を渡せる**（2026-09-07）。**開く前に足すときは、先に器が要る。**
 const captureTelemetry = async (page, sent = []) => {
   await page.route("**/api/events", async (route) => {
     try { sent.push(JSON.parse(route.request().postData() ?? "null")); } catch { sent.push(null); }
@@ -6453,24 +6453,24 @@ const seedCache = (page, n) => page.addInitScript((n) => {
 
 for (const [name, path, waitingOnes, needed, cache = null] of [
   ["このサイトについて", "/about", null, { event_type: "page_load", page: "about", entry_point: null }],
-  // ⚠ **深掘りも `page_load`**（2026-09-08。`docs/adr/0104`）。
-  //   ⚠ **名前は消したが、⚠ 情報は消していない。**
-  //   ⚠ **共有リンクで開かれたことは `entry_point`（link）が持つ。**⚠ **ここで固定する。**
+  // **深掘りも `page_load`**（2026-09-08。`docs/adr/0104`）。
+  //   **名前は消したが、情報は消していない。**
+  //   **共有リンクで開かれたことは `entry_point`（link）が持つ。****ここで固定する。**
   ["深掘り", `/deep?${TOYOSU}`, null, { event_type: "page_load", page: "deep", entry_point: "link" }],
   // **一覧は、0 件と 1 件以上の両方で見る。**通る道が違う。
   //   1 件以上のとき、計測の手前で抜けていて 1 本も飛んでいなかった（`docs/adr/0102` の追記）。
   ["保存 0 件の一覧", "/saved", null, { event_type: "page_load", page: "saved", entry_point: null }, 0],
   ["保存 2 件の一覧", "/saved", null, { event_type: "page_load", page: "saved", entry_point: null }, 2],
 ]) {
-  // ⚠ **開く前に控え始め、⚠ 1 回しか開かない**（2026-09-07）。
-  //   ⚠ **前は「走者が開く → 控え始める → もう一度開く」だった。**
-  //   ⚠ **1 回目に飛んだぶんは、⚠ 誰も見ていない。**
-  //   ⚠ **CI（`main` の定期実行 2026-09-07 03:53 UTC）で、⚠ `page_load` が 2 本に見えて落ちた。**
-  //     ⚠ **手元では再現しない**（⚠ 実測: 同じ流れ 88 回・`--group=core` 全 143 件・
-  //     ⚠ CPU 20 倍遅く・回線 200ms でも 0 回）。⚠ **なぜ 2 本になったかは、まだ分かっていない。**
-  //   ⚠ **分かっていないので、⚠ 「直した」とは言わない。**⚠ **2 回開くのをやめただけ。**
-  //     ⚠ **こうすると、⚠ 2 本出たときは「1 回開いて 2 本送った」以外に読めなくなる**
-  //     （⚠ 主張はむしろ強くなる）。
+  // **開く前に控え始め、1 回しか開かない**（2026-09-07）。
+  //   **前は「走者が開く → 控え始める → もう一度開く」だった。**
+  //   **1 回目に飛んだぶんは、誰も見ていない。**
+  //   **CI（`main` の定期実行 2026-09-07 03:53 UTC）で、`page_load` が 2 本に見えて落ちた。**
+  //     **手元では再現しない**（実測: 同じ流れ 88 回・`--group=core` 全 143 件・
+  //     CPU 20 倍遅く・回線 200ms でも 0 回）。**なぜ 2 本になったかは、まだ分かっていない。**
+  //   **分かっていないので、「直した」とは言わない。****2 回開くのをやめただけ。**
+  //     **こうすると、2 本出たときは「1 回開いて 2 本送った」以外に読めなくなる**
+  //     （主張はむしろ強くなる）。
   const sent = [];
   CASES.push({
     name: `${name}を開くと、⚠ 計測が 1 本だけ飛ぶ`,
@@ -6493,8 +6493,8 @@ for (const [name, path, waitingOnes, needed, cache = null] of [
       must(b.metadata?.page === needed.page, `画面の名前が違う: ${JSON.stringify(b.metadata)}`);
       // 画面の名前のほかに、何も添えていないこと（保存の件数や場所を載せない）
       must(Object.keys(b.metadata).join() === "page", `画面の名前以外も送っている: ${JSON.stringify(b.metadata)}`);
-      // ⚠ **入口は、⚠ 「共有リンクで開かれたか」を持つ唯一の記録**（`docs/adr/0104`）。
-      //   ⚠ **`deep_accessed` を落とすとき、⚠ ここが消えていないことが条件だった。**
+      // **入口は、「共有リンクで開かれたか」を持つ唯一の記録**（`docs/adr/0104`）。
+      //   **`deep_accessed` を落とすとき、ここが消えていないことが条件だった。**
       must(b.entry_point === needed.entry_point,
         `入口が違う: ${JSON.stringify(b.entry_point)}（⚠ ${JSON.stringify(needed.entry_point)} のはず）`);
       must(typeof b.session_id === "string" && b.session_id, "訪問の印が入っていない");
@@ -6505,16 +6505,16 @@ for (const [name, path, waitingOnes, needed, cache = null] of [
 }
 
 CASES.push({
-  // ⚠ **案A の本体**（2026-09-06。Owner 判断）。⚠ **座標は 1 つも送らない。**
-  //   ⚠ **画面は座標を持っているので、⚠ 「送っていない」は検査でしか守れない。**
-  //   ⚠ **一通り操作してから、⚠ 送った本文を全部見る。**
+  // **案A の本体**（2026-09-06。Owner 判断）。**座標は 1 つも送らない。**
+  //   **画面は座標を持っているので、「送っていない」は検査でしか守れない。**
+  //   **一通り操作してから、送った本文を全部見る。**
   name: "計測に、⚠ 座標も町名も user-agent も入らない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     const sent = await captureTelemetry(page);
     await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
     await waitAnswer(page);
-    // ⚠ **押せるものを一通り押す**（⚠ 送る口を全部通す）
+    // **押せるものを一通り押す**（送る口を全部通す）
     await openPage(page);
     await waitFor(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click(); await waitForWrite(page);
@@ -6523,21 +6523,21 @@ CASES.push({
     must(sent.length > 0, "計測が 1 本も飛んでいない（⚠ この検査が何も見ていない）");
     must(sent.every((b) => b !== null), "読めない本文を送っている");
 
-    // ⚠ **座標・町名・user-agent が、⚠ どこにも入っていないこと**
+    // **座標・町名・user-agent が、どこにも入っていないこと**
     const all = JSON.stringify(sent);
-    // ⚠ **豊洲の座標そのもの**（⚠ 桁を落として送るのも許さない）
+    // **豊洲の座標そのもの**（桁を落として送るのも許さない）
     for (const mark of [/35\.65/, /139\.79/, /豊洲/, /Mozilla/, /latitude/, /longitude/, /user_agent/])
       must(!mark.test(all), `計測に ${mark} が入っている: ${all.slice(0, 300)}`);
-    // ⚠ **鍵も、⚠ 決めた 5 つだけ**（⚠ 何でも入る器にしない）
+    // **鍵も、決めた 5 つだけ**（何でも入る器にしない）
     const key = new Set(sent.flatMap((b) => Object.keys(b)));
     const leftovers = [...key].filter((k) =>
       !["event_type", "session_id", "referrer", "entry_point", "metadata"].includes(k));
     must(!leftovers.length, `決めていない鍵を送っている: ${leftovers.join("、")}`);
-    // ⚠ **metadata も `page` だけ**
+    // **metadata も `page` だけ**
     const meterKey = new Set(sent.flatMap((b) => Object.keys(b.metadata ?? {})));
     const meterRemainder = [...meterKey].filter((k) => k !== "page");
     must(!meterRemainder.length, `metadata に決めていない鍵がある: ${meterRemainder.join("、")}`);
-    // ⚠ **同じ訪問なら、⚠ 印は同じ**（⚠ 1 本ごとに作り直していないこと）
+    // **同じ訪問なら、印は同じ**（1 本ごとに作り直していないこと）
     const marks = new Set(sent.map((b) => b.session_id));
     must(marks.size === 1, `訪問の印が ${marks.size} 種ある（⚠ 同じ訪問なのに）`);
     // 送ったものを、そのまま本物の受け口へ渡す。形がずれると、本番で 1 件も入らないのに、ほかの検査は緑になる
@@ -6554,16 +6554,16 @@ CASES.push({
   },
 });
 
-// ⚠ **計測の要求の Referer に、⚠ 場所つきの URL が載らないこと**（2026-12-19。Owner 判断）。
+// **計測の要求の Referer に、場所つきの URL が載らないこと**（2026-12-19。Owner 判断）。
 //
-// ⚠ **上の検査は「本文」だけを見ていた。**⚠ **座標は、⚠ 本文ではなくヘッダーに載っていた。**
-//   ⚠ **実測（2026-12-19・手元）**: ⚠ `/deep?ll=…` と `/?ll=…` のどちらでも、
-//     ⚠ `POST /api/events` の Referer が、⚠ 座標ごとの URL だった。
+// **上の検査は「本文」だけを見ていた。****座標は、本文ではなくヘッダーに載っていた。**
+//   **実測（2026-12-19・手元）**: `/deep?ll=…` と `/?ll=…` のどちらでも、
+//     `POST /api/events` の Referer が、座標ごとの URL だった。
 //
-// ⚠ **横取りしない。**⚠ **実際に送られたヘッダーを読む**（`allHeaders()`）。
-//   ⚠ 行き先は検査が立てた静的サーバで、⚠ 404 が返るだけ。⚠ **本番の数には足さない。**
-// ⚠ **対で見るもの**: ⚠ **同じ画面の、⚠ ほかの要求には Referer が載っていること。**
-//   ⚠ **載っていなければ、⚠ 読めていないか、⚠ 画面ごと止めたか**（⚠ 「← ひとつ前へ」が壊れる）。
+// **横取りしない。****実際に送られたヘッダーを読む**（`allHeaders()`）。
+//   行き先は検査が立てた静的サーバで、404 が返るだけ。**本番の数には足さない。**
+// **対で見るもの**: **同じ画面の、ほかの要求には Referer が載っていること。**
+//   **載っていなければ、読めていないか、画面ごと止めたか**（「← ひとつ前へ」が壊れる）。
 for (const [name, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TOYOSU}`]]) {
   const requests = [];
   CASES.push({
@@ -6583,12 +6583,12 @@ for (const [name, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TO
       for (const r of telemetry) {
         const h = await r.allHeaders();
         must(!("referer" in h), `計測の Referer に URL が載っている: ${h.referer}`);
-        // ⚠ **Referer 以外のどのヘッダーにも、⚠ 座標が無いこと**
+        // **Referer 以外のどのヘッダーにも、座標が無いこと**
         must(!/35\.65|139\.79/.test(decodeURIComponent(JSON.stringify(h))),
           `計測のヘッダーに座標が載っている: ${JSON.stringify(h)}`);
-        // ⚠ **Origin は残ること**（⚠ 消えると、⚠ 受け側が 1 件も数えない）
+        // **Origin は残ること**（消えると、受け側が 1 件も数えない）
         must(h.origin === NEXT_BASE, `計測の Origin が違う: ${h.origin}`);
-        // ⚠ **送ったヘッダーのまま、⚠ 本物の受け口へ渡す**
+        // **送ったヘッダーのまま、本物の受け口へ渡す**
         const body = r.postData();
         const res = await WORKER_NEXT.fetch(new Request(r.url(), { method: "POST", body,
           headers: { Origin: h.origin,
@@ -6607,19 +6607,19 @@ for (const [name, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TO
   });
 }
 
-// ⚠ **地図を、⚠ 指で動かす**（2026-12-29）。
+// **地図を、指で動かす**（2026-12-29）。
 //
-// ⚠ **前の検査は、⚠ どれもマウスで引いていた。**⚠ **マウスでは最後まで付いてくるので、⚠ 気づけなかった。**
-//   ⚠ **実測（2026-12-29・手元・375×667）**: ⚠ 指で横へ 200px 引くと、⚠ **20px で止まり、
-//     ⚠ `pointercancel` が来て、⚠ 地図だけ動いて答えは前の場所のまま**だった。
+// **前の検査は、どれもマウスで引いていた。****マウスでは最後まで付いてくるので、気づけなかった。**
+//   **実測（2026-12-29・手元・375×667）**: 指で横へ 200px 引くと、**20px で止まり、
+//     `pointercancel` が来て、地図だけ動いて答えは前の場所のまま**だった。
 //
-// ⚠ **指は CDP の `Input.dispatchTouchEvent` で送る。**⚠ **`PointerEvent` を自分で作らない。**
-//   ⚠ 作ったものはブラウザの送りの判断を通らないので、⚠ **直す前でも 200px 動いてしまう**（⚠ 実測）。
-//   ⚠ `Input.synthesizeScrollGesture` も同じで、⚠ 直す前でも取り上げられなかった（⚠ 実測）。
-// ⚠ **実機の代わりにはならない。**
+// **指は CDP の `Input.dispatchTouchEvent` で送る。****`PointerEvent` を自分で作らない。**
+//   作ったものはブラウザの送りの判断を通らないので、**直す前でも 200px 動いてしまう**（実測）。
+//   `Input.synthesizeScrollGesture` も同じで、直す前でも取り上げられなかった（実測）。
+// **実機の代わりにはならない。**
 
-// ⚠ **「ここ」の印の下に、⚠ 地図のどこが在るか。**⚠ **敷いてあるタイルの位置から読む**
-//   （⚠ 製品の変数を覗かない。⚠ 目に見えているものと、⚠ 渡す座標を突き合わせる）。
+// **「ここ」の印の下に、地図のどこが在るか。****敷いてあるタイルの位置から読む**
+//   （製品の変数を覗かない。目に見えているものと、渡す座標を突き合わせる）。
 // 押した所へすべっているあいだは、着くまで待つ
 const landed = (page) => waitFor(page, () => !document.querySelector("#map[data-sliding]"), "すべり終わり");
 const belowMark = async (page) => { await landed(page); const { px, py, z, T } = await page.evaluate(() => {
@@ -6630,12 +6630,12 @@ const belowMark = async (page) => { await landed(page); const { px, py, z, T } =
   const px = x * T + (mark.left + mark.width / 2 - image.left), py = y * T + (mark.top + mark.height / 2 - image.top);
   return { px, py, z, T };
 }), [lon, lat] = placeAt(px / T, py / T, z); return { px, py, lon, lat }; };
-// ⚠ **答えの場所。**⚠ **深掘りの行き先に入っている座標**（⚠ 保存と「この場所を共有」も同じものを使う）。
+// **答えの場所。****深掘りの行き先に入っている座標**（保存と「この場所を共有」も同じものを使う）。
 const answerPlace = (page) => page.evaluate(() => {
   const [lat, lon] = new URL(document.getElementById("deepLink").href).searchParams.get("ll").split(",").map(Number);
   return { lat, lon };
 });
-// ⚠ 1px は約 0.00002 度。⚠ **半端な px の丸めは許し、⚠ 数 px のずれは落とす**
+// 1px は約 0.00002 度。**半端な px の丸めは許し、数 px のずれは落とす**
 const isSamePlace = (a, b) => Math.abs(a.lat - b.lat) < 0.00004 && Math.abs(a.lon - b.lon) < 0.00004;
 const answerCatchesUp = async (page) => {
   const now = await belowMark(page);
@@ -6685,8 +6685,8 @@ for (const [name, finished] of [["離す", "touchEnd"], ["途中で取り上げ�
 });
 
 CASES.push({
-  // ⚠ **`touch-action` に頼らず、⚠ 取り上げられたときの道だけを見る。**
-  //   ⚠ 上の検査は、⚠ 付いてくるかどうかも見ているので、⚠ どちらが効いたかを分けられない。
+  // **`touch-action` に頼らず、取り上げられたときの道だけを見る。**
+  //   上の検査は、付いてくるかどうかも見ているので、どちらが効いたかを分けられない。
   name: "引いている途中で操作を取り上げられても、⚠ 答えが前の場所のまま残らない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP, hasTouch: true,
   async check(page) {
@@ -6740,7 +6740,7 @@ CASES.push({
     await finger.tap(60, 250); await doesNotMove("文字盤を閉じるために叩いた");
     must(await page.evaluate(() => document.activeElement.id !== "q"), "地図を叩いても検索欄から出ない");
 
-    // ⚠ **ここから、⚠ 叩いた所へ動くこと。**⚠ 指は数 px ぶれるので、⚠ ぶれも入れる
+    // **ここから、叩いた所へ動くこと。**指は数 px ぶれるので、ぶれも入れる
     const mark = await page.evaluate(() => {
       const r = document.querySelector("#map .me").getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -6758,7 +6758,7 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **`touch-action:none` にすると落ちる。**⚠ 画面を大きくする操作を奪わない。
+  // **`touch-action:none` にすると落ちる。**画面を大きくする操作を奪わない。
   name: "地図を 2 本の指でつまむと画面が大きくなり、⚠ 地点は動かない（⚠ くわしい説明の中も送れる）",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 480 }, hasTouch: true,
   async check(page) {
@@ -6880,7 +6880,7 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **見るのは「選択が無い」こと。**⚠ 青くなっていたのは、⚠ 地図の上の物が字として選ばれていたから。
+  // **見るのは「選択が無い」こと。**青くなっていたのは、地図の上の物が字として選ばれていたから。
   name: "マウスで地図を引いても、⚠ 地図が青くならない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page);
@@ -6892,7 +6892,7 @@ CASES.push({
     const after = await belowMark(page);
     must(Math.abs(after.px - before.px - 200) < 2, "地図が付いてきていない（⚠ この検査が何も見ていない）");
     must(selectedRow !== "Range", "地図の上の物が選ばれている（⚠ 地図が青くなる）");
-    // ⚠ **右のボタンは、⚠ 場所を選ぶ操作ではない**
+    // **右のボタンは、場所を選ぶ操作ではない**
     await page.mouse.click(700, 300, { button: "right" });
     const right = await belowMark(page);
     must(Math.abs(right.px - after.px) < 1 && Math.abs(right.py - after.py) < 1, "右のボタンで地点が動いた");
@@ -6917,7 +6917,7 @@ CASES.push({
       const before = await answerPlace(page);
       let letGo; hold = new Promise((ok) => { letGo = ok; });
       try {
-        // ⚠ **隣のタイルまで動かす**（⚠ 同じタイルの中だと、⚠ 取り終えたものですぐ答えが出る）
+        // **隣のタイルまで動かす**（同じタイルの中だと、取り終えたものですぐ答えが出る）
         for (let i = 0; i < 3; i++) {
           await page.mouse.move(fromX, 200); await page.mouse.down();
           await page.mouse.move(fromX - 290, 200, { steps: 6 }); await page.mouse.up();
@@ -7154,8 +7154,8 @@ CASES.push({
   });
 }
 
-// ⚠ **選んだ場所が、⚠ タブの中で残る**（2026-12-29）。
-//   ⚠ **前は、⚠ 一覧から戻る・読み直す・読み物から戻る、⚠ のどれでも豊洲（⚠ かリンクの場所）へ戻っていた。**
+// **選んだ場所が、タブの中で残る**（2026-12-29）。
+//   **前は、一覧から戻る・読み直す・読み物から戻る、のどれでも豊洲（かリンクの場所）へ戻っていた。**
 const remembered = "konjaku-place-v1";
 const chooseOnMap = async (page) => {
   await waitAnswer(page);
@@ -7195,7 +7195,7 @@ for (const [name, path] of [["場所なし", "/"], ["場所つきのリンク", 
       await page.locator("#phoneBack").click();
       await page.waitForURL((u) => u.pathname === "/");
     });
-    // ⚠ **場所つきのリンクを新しく開いたら、⚠ リンクの場所が勝つ**
+    // **場所つきのリンクを新しく開いたら、リンクの場所が勝つ**
     const link = await reopen(page, () => page.goto(`${NEXT_BASE}/?${URAYASU}`));
     must(isSamePlace(link, { lat: 35.6536, lon: 139.9021 }) && await sourceLabel(page) === "link",
       `場所つきのリンクを開いたのに、覚えていた場所が出た（${link.lat.toFixed(5)},${link.lon.toFixed(5)}）`);
@@ -7264,7 +7264,7 @@ CASES.push({
   const requests = [];
   CASES.push({
     // 地図を動かしただけでは、動かした先の場所は配信元に届かない（`public/privacy.html` も、届くときに挙げていない）。
-    //   ⚠ **覚えるようにしても、⚠ 変わらないこと。**
+    //   **覚えるようにしても、変わらないこと。**
     name: "選んだ場所を覚えても、⚠ 配信元への要求に座標が載らず、⚠ 計測の入口も変わらない",
     path: "/", origin: NEXT_BASE, viewport: SP,
     setup: (page) => { requests.length = 0; page.on("request", (r) => requests.push(r)); },
@@ -7297,10 +7297,10 @@ CASES.push({
   const entry = [];
   // 出どころ・覚え・開き方の全部の組は test/unit/where.test.mjs が見る。画面は、字が切れやすい、いちばん狭い幅で通す
   CASES.push({
-    // ⚠ **あとから開いたときに「いまいる場所」と言わない**（2026-12-30。Owner が字を決めた。`docs/adr/0125`）。
-    //   ⚠ **選んだのは前なので、⚠ いまもそこに居るとは言えない。**
-    // ⚠ **ブラウザが画面をそのまま返す「戻る」は、⚠ この検査のブラウザでは起きない**（⚠ 切ってある）。
-    //   ⚠ **だから、⚠ その知らせ（`pageshow` の `persisted`）だけをこちらで送る。**
+    // **あとから開いたときに「いまいる場所」と言わない**（2026-12-30。Owner が字を決めた。`docs/adr/0125`）。
+    //   **選んだのは前なので、いまもそこに居るとは言えない。**
+    // **ブラウザが画面をそのまま返す「戻る」は、この検査のブラウザでは起きない**（切ってある）。
+    //   **だから、その知らせ（`pageshow` の `persisted`）だけをこちらで送る。**
     name: `現在地で選んだ場所を、⚠ あとから開いたときは「いまいる場所」と言わない（幅 320）`,
     path: "/", origin: NEXT_BASE, viewport: { width: 320, height: 740 }, colorScheme: "dark",
     setup: async (page) => {
@@ -7314,11 +7314,11 @@ CASES.push({
     async check(page) {
       await waitAnswer(page);
       const table = await page.evaluate(() => ({ W: KonjakuAnswer.WHERE, S: KonjakuAnswer.WHERE_STILL }));
-      // ⚠ **その場面の判定が届いて、⚠ 計測が飛ぶまで待つ。**⚠ **字だけを待たない。**
-      //   ⚠ **字は判定より先に替わる。**⚠ 待たずに次へ進むと、⚠ 判定の前に画面を離れて 1 本減る
-      //     （⚠ 並行で流したときに、⚠ たまに落ちた）。
-      //   ⚠ **時間では待たない。**⚠ 本数がそろうのを待ち、⚠ 並びをそのつど突き合わせる
-      //     （⚠ 多く飛んでも落ちる）。
+      // **その場面の判定が届いて、計測が飛ぶまで待つ。****字だけを待たない。**
+      //   **字は判定より先に替わる。**待たずに次へ進むと、判定の前に画面を離れて 1 本減る
+      //     （並行で流したときに、たまに落ちた）。
+      //   **時間では待たない。**本数がそろうのを待ち、並びをそのつど突き合わせる
+      //     （多く飛んでも落ちる）。
       const shouldJump = [];
       const entryMatches = (caseName) => must(entry.join() === shouldJump.join(),
         `${caseName}: 計測の入口が違う: ${entry.join()}（${shouldJump.join()} のはず）`);
@@ -7329,7 +7329,7 @@ CASES.push({
         entryMatches(caseName);
       };
       await jumped("初めて開いた", "default");
-      // ⚠ `name` は、⚠ その場面で飛ぶはずの計測の入口。⚠ 判定し直さない場面では渡さない
+      // `name` は、その場面で飛ぶはずの計測の入口。判定し直さない場面では渡さない
       const verify = async (caseName, key, name = null) => {
         await page.waitForFunction((text) => document.getElementById("kickText").textContent === text
           && !document.getElementById("share").hidden, table.W[key], { timeout: 15000 }).catch(() => {});
@@ -7362,8 +7362,8 @@ CASES.push({
 
       await page.click("#here");
       await verify("その場で取った", "here", "here"); await failureNote("here");
-      // ⚠ 画面がそのまま返ってきた「戻る」。⚠ 出ている断りも一緒に替わること
-      //   ⚠ **2 回送る。**⚠ 2 回目に、⚠ 字の鍵のほうを覚えてしまうと、⚠ 次に読み直したとき既定へ戻る
+      // 画面がそのまま返ってきた「戻る」。出ている断りも一緒に替わること
+      //   **2 回送る。**2 回目に、字の鍵のほうを覚えてしまうと、次に読み直したとき既定へ戻る
       await page.evaluate(() => { for (let i = 0; i < 2; i++)
         dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
       await verify("そのまま返ってきた", "hereEarlier");
@@ -7387,8 +7387,8 @@ CASES.push({
       must(ground, "地図に、印の無い地面が無い");
       await page.mouse.click(ground.x, ground.y); await verify("地図で選んだ", "map", "map");
       await page.reload(); await verify("地図で選んで読み直した", "map", "map");
-      // ⚠ **字を替えても、⚠ 計測の入口は `here` のまま**
-      //   ⚠ **そろったあとに、⚠ 余計な 1 本が来ないことを見る**（⚠ 届くのを待つ時間ではない）
+      // **字を替えても、計測の入口は `here` のまま**
+      //   **そろったあとに、余計な 1 本が来ないことを見る**（届くのを待つ時間ではない）
       await page.waitForTimeout(1000);
       entryMatches("終わり");
       must(entry.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${entry.join()}`);
@@ -7398,9 +7398,9 @@ CASES.push({
 }
 
 CASES.push({
-  // ⚠ **タブの中に置くもの**（`docs/adr/0125`）:
-  //   ⚠ **選んだ場所**（検索・現在地・リンクも）と、⚠ **そこで調べた結果**を、⚠ タブの中に置く。
-  //   ⚠ **3 種類目を置いたら落ちる。**
+  // **タブの中に置くもの**（`docs/adr/0125`）:
+  //   **選んだ場所**（検索・現在地・リンクも）と、**そこで調べた結果**を、タブの中に置く。
+  //   **3 種類目を置いたら落ちる。**
   name: "タブの中に置くのは、⚠ 選んだ場所と調べた結果だけ（⚠ 検索・現在地・リンクでも同じ）",
   path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
@@ -7441,8 +7441,8 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **計測が落ちても、⚠ 画面は止まらない**（`.claude/rules/javascript.md`）。
-  //   ⚠ **計測のために利用者を待たせない。**⚠ **数えられなかっただけ。**
+  // **計測が落ちても、画面は止まらない**（`.claude/rules/javascript.md`）。
+  //   **計測のために利用者を待たせない。****数えられなかっただけ。**
   name: "計測が落ちても、⚠ 画面は動く",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.route("**/api/events", (r) => r.abort()),
@@ -7460,14 +7460,14 @@ CASES.push({
   },
 });
 
-// ⚠ **同じタイルを 2 回引かない**（hidetzu/konjaku#494）。
+// **同じタイルを 2 回引かない**（hidetzu/konjaku#494）。
 //
-// ⚠ **実測（2026-09-06・本番 `87a35cc`）**: ⚠ **点の判定と地図の面の塗りが、⚠ 別々のキャッシュで
-//   ⚠ 同じタイルを引いていた。**⚠ **/ 豊洲 6 / 30 本・軽井沢 9 / 43 本が同じ URL だった。**
-//   ⚠ **0〜356ms 差で 2 回。**⚠ **相手先は国土地理院。**⚠ **こちらの都合で 2 割よけいに叩いていた。**
+// **実測（2026-09-06・本番 `87a35cc`）**: **点の判定と地図の面の塗りが、別々のキャッシュで
+//   同じタイルを引いていた。****/ 豊洲 6 / 30 本・軽井沢 9 / 43 本が同じ URL だった。**
+//   **0〜356ms 差で 2 回。****相手先は国土地理院。****こちらの都合で 2 割よけいに叩いていた。**
 //
-// ⚠ **静的検査は「口が 1 つか」を見る。**⚠ **ここが見るのは「本当に減ったか」。**
-//   ⚠ **口をまとめてもキャッシュを共有しなければ、⚠ 重複は残る**（⚠ 静的検査では見えない）。
+// **静的検査は「口が 1 つか」を見る。****ここが見るのは「本当に減ったか」。**
+//   **口をまとめてもキャッシュを共有しなければ、重複は残る**（静的検査では見えない）。
 CASES.push({
   name: "地形分類のタイルを、⚠ 同じ URL で 2 回引かない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -7477,7 +7477,7 @@ CASES.push({
       if (/experimental_landformclassification/.test(r.url())) book.push(r.url());
     });
     await waitAnswer(page); await waitEras(page);
-    // ⚠ **塗りが落ち着くのを待つ**（⚠ 器ではなく、⚠ 本数が増えなくなること）
+    // **塗りが落ち着くのを待つ**（器ではなく、本数が増えなくなること）
     let before = -1;
     for (let i = 0; i < 20 && book.length !== before; i++) { before = book.length; await page.waitForTimeout(700); }
     const overlapCount = book.length - new Set(book).size;
@@ -7489,15 +7489,15 @@ CASES.push({
   },
 });
 
-// ⚠ **検索の候補を押したら、⚠ 窓の字も、⚠ 選んだ場所になること**（2026-09-06。Owner が見つけた）。
+// **検索の候補を押したら、窓の字も、選んだ場所になること**（2026-09-06。Owner が見つけた）。
 //
-// ⚠ **実測（2026-09-06・本番 `4a2188c`）**: ⚠ **「静岡市」と打って「静岡市役所」を選んでも、
-//   ⚠ 窓は「静岡市」のままだった。**⚠ **地図だけが市役所へ動いていた。**
-// ⚠ **何が困るか**: ⚠ **もう一度 Enter を押すと、⚠ 窓の字は打った字なので、
-//   ⚠ 選んだはずの場所ではなく、⚠ 8 件の一覧へ戻る。**
+// **実測（2026-09-06・本番 `4a2188c`）**: **「静岡市」と打って「静岡市役所」を選んでも、
+//   窓は「静岡市」のままだった。****地図だけが市役所へ動いていた。**
+// **何が困るか**: **もう一度 Enter を押すと、窓の字は打った字なので、
+//   選んだはずの場所ではなく、8 件の一覧へ戻る。**
 //
-// ⚠ **住所検索の答えは、⚠ こちらで作る**（⚠ 外の相手がいま何を返すかを主張しない。`CLAUDE.md` §9）。
-//   ⚠ **通るのは製品の道**（⚠ 送信 → 並べ替え → 候補を押す）。⚠ **中の変数は触らない。**
+// **住所検索の答えは、こちらで作る**（外の相手がいま何を返すかを主張しない。`CLAUDE.md` §9）。
+//   **通るのは製品の道**（送信 → 並べ替え → 候補を押す）。**中の変数は触らない。**
 CASES.push({
   name: "検索の候補を押したら、⚠ 窓の字も選んだ場所になる",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -7517,7 +7517,7 @@ CASES.push({
     await page.waitForFunction(() => document.querySelectorAll("#hits button").length > 1,
       null, { timeout: 30000 })
       .catch(() => { throw new Error("検索の候補が 2 件出ない"); });
-    // ⚠ **打った字と違う候補を選ぶ**（⚠ 同じ字だと、⚠ 直っていなくても通る）
+    // **打った字と違う候補を選ぶ**（同じ字だと、直っていなくても通る）
     const candidates = await page.evaluate(() =>
       [...document.querySelectorAll("#hits button")].map((b) => b.textContent.trim()));
     const typed = await page.inputValue("#q");
@@ -7639,13 +7639,13 @@ CASES.push({
   },
 });
 
-// ⚠ **どの名乗りも、⚠ 器に入ること。**⚠ **いちばん狭い幅で見る。**
+// **どの名乗りも、器に入ること。****いちばん狭い幅で見る。**
 //
-// ⚠ **実際に踏んだ（2026-09-02）**: ⚠ **既定の名乗りを 16 字にしたら、
-//   ⚠ 375 / 344 / 320 の 3 幅とも切れた**（⚠ 「まずは東京・豊洲を表示して…」）。
-//   ⚠ **名乗りは送る・保存と同じ行に置くので、⚠ 器は 375px で 177px・320px で 131px しかない。**
-// ⚠ **6 通りを 1 つずつ入れて測る。**⚠ **画面の操作では 6 通りを 1 枚で出せない。**
-//   ⚠ **見ているのは「その字が器に入るか」なので、⚠ 入れて測ってよい。**
+// **実際に踏んだ（2026-09-02）**: **既定の名乗りを 16 字にしたら、
+//   375 / 344 / 320 の 3 幅とも切れた**（「まずは東京・豊洲を表示して…」）。
+//   **名乗りは送る・保存と同じ行に置くので、器は 375px で 177px・320px で 131px しかない。**
+// **6 通りを 1 つずつ入れて測る。****画面の操作では 6 通りを 1 枚で出せない。**
+//   **見ているのは「その字が器に入るか」なので、入れて測ってよい。**
 CASES.push({
   name: "いちばん狭い幅でも、どの名乗りも切れず、出典が板や検索欄と重ならない",
   path: "/", origin: NEXT_BASE, viewport: { width: 320, height: 640 },
@@ -7658,9 +7658,9 @@ CASES.push({
       if (!A) return { failed: true };
       const original = k.textContent;
       const row = document.querySelector(".kick");
-      // ⚠ **名乗りだけでなく、⚠ 押すものが潰れていないかも見る。**
-      //   ⚠ **実際に踏んだ（2026-09-02）**: ⚠ **名乗りが 1px あふれたとき、
-      //     ⚠ 「送る」まで一緒に「送…」になった。**⚠ **名乗りだけ見ていると気づけない。**
+      // **名乗りだけでなく、押すものが潰れていないかも見る。**
+      //   **実際に踏んだ（2026-09-02）**: **名乗りが 1px あふれたとき、
+      //     「送る」まで一緒に「送…」になった。****名乗りだけ見ていると気づけない。**
       const measure = (text) => {
         k.textContent = text;
         const click = [...row.querySelectorAll("button span:not([aria-hidden])")]
@@ -7675,10 +7675,10 @@ CASES.push({
         a.bottom > b.top && b.bottom > a.top && a.right > b.left && b.right > a.left;
       return {
         name: nameEntries,
-        // ⚠ **帯は、⚠ 出典・板・検索欄の 3 つと重ならないこと。**
-        //   ⚠ **実際に踏んだ（2026-09-02）**: ⚠ **上端から固定値で置いたら、
-        //     ⚠ 320x640 で出典と 35px 重なった**（⚠ 板の高さは土地と幅で変わる）。
-        //   ⚠ **板とだけ突き合わせていて、⚠ 出典を見ていなかった。**
+        // **帯は、出典・板・検索欄の 3 つと重ならないこと。**
+        //   **実際に踏んだ（2026-09-02）**: **上端から固定値で置いたら、
+        //     320x640 で出典と 35px 重なった**（板の高さは土地と幅で変わる）。
+        //   **板とだけ突き合わせていて、出典を見ていなかった。**
         withSheet: overlapsElement(credit, sheet), withSearchField: overlapsElement(credit, field), withBand: overlapsElement(credit, R(".tabs")),
         horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
@@ -7686,15 +7686,15 @@ CASES.push({
     must(!r.failed, "KonjakuAnswer を読めていない（⚠ この検査が何も見ていない）");
     must(r.name.length === 7, `名乗りが 7 通りない（${r.name.length}）`);
     for (const n of r.name) {
-      // ⚠ **許容を置かない。**⚠ **器は中身に合わせて縮むので、⚠ 余りは測れない。**
-      //   ⚠ **見るのは「切れているか」そのもの。**
-      //   ⚠ **前は +1px を許していて、⚠ 120/119 を通した**（⚠ 実際は切れていた）。
+      // **許容を置かない。****器は中身に合わせて縮むので、余りは測れない。**
+      //   **見るのは「切れているか」そのもの。**
+      //   **前は +1px を許していて、120/119 を通した**（実際は切れていた）。
       must(n.content <= n.sandbox,
         `名乗りが器に収まっていない: 「${n.text}」（${n.content}px 要るが、器は ${n.sandbox}px）`);
       for (const b of n.click)
         must(!b.clipped, `名乗り「${n.text}」のとき、押すもの「${b.text}」が潰れている`);
     }
-    // ⚠ **重ならない**（⚠ 固定値で避けない。⚠ 同じ積み上げに入れる。`CLAUDE.md` §9）
+    // **重ならない**（固定値で避けない。同じ積み上げに入れる。`CLAUDE.md` §9）
     must(!r.withSheet, "出典（国土地理院）が、答えの板と重なっている（⚠ 出典は隠さない）");
     must(!r.withSearchField && !r.withBand, "出典（国土地理院）が、検索欄か下の帯と重なっている");
     must(!r.horizontalOverflow, "いちばん狭い幅で、画面が横にあふれている");
@@ -7702,7 +7702,7 @@ CASES.push({
   },
 });
 
-// ⚠ **共有リンクで開いた人は、⚠ 別の名乗りになること。**
+// **共有リンクで開いた人は、別の名乗りになること。**
 CASES.push({
   name: "共有リンクで開いたら、いる場所だとは名乗らない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -7720,11 +7720,11 @@ CASES.push({
   },
 });
 
-// ⚠ **/about の冒頭に置いた、⚠ 今昔の実画面 2 枚**（2026-09-02。Owner 判断。`docs/adr/0084`）。
+// **/about の冒頭に置いた、今昔の実画面 2 枚**（2026-09-02。Owner 判断。`docs/adr/0084`）。
 //
-// ⚠ **静的検査は、⚠ 字と、⚠ ファイルが在ることしか見ない。**
-//   ⚠ **本当に絵が出たか（`naturalWidth`）と、⚠ 外へ出ていないかは、⚠ ここでしか出ない。**
-// ⚠ **読み物から、⚠ 読者の接続元を配信元へ出さないと決めた。**⚠ **だから 0 本を主張する。**
+// **静的検査は、字と、ファイルが在ることしか見ない。**
+//   **本当に絵が出たか（`naturalWidth`）と、外へ出ていないかは、ここでしか出ない。**
+// **読み物から、読者の接続元を配信元へ出さないと決めた。****だから 0 本を主張する。**
 for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["いちばん狭い幅", { width: 320, height: 640 }]]) {
   CASES.push({
     name: `${name}の /about は、実画面 2 枚を出し、外へ 1 本も出さない`,
@@ -7740,13 +7740,13 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
           .find((e) => e.textContent.includes("言えないこと"));
         return {
           tileCount: imageList.length,
-          // ⚠ **`complete` だけでは足りない**（⚠ 404 でも true になる）。⚠ **中身の幅を見る。**
+          // **`complete` だけでは足りない**（404 でも true になる）。**中身の幅を見る。**
           loaded: imageList.map((i) => i.naturalWidth),
           dimensions: imageList.map((i) => {
             const q = i.getBoundingClientRect();
             return { w: Math.round(q.width), h: Math.round(q.height) };
           }),
-          // ⚠ **2 枚は横に並ぶ**（⚠ 縦に積むと「昔 → いま」に読めない）
+          // **2 枚は横に並ぶ**（縦に積むと「昔 → いま」に読めない）
           sideBySide: imageList.length === 2
             && Math.abs(imageList[0].getBoundingClientRect().top - imageList[1].getBoundingClientRect().top) < 2,
           noteVisible: !!note && note.checkVisibility(),
@@ -7763,14 +7763,14 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
       must(r.tileCount === 2, `冒頭の絵が 2 枚ではない（${r.tileCount} 枚）`);
       for (const [i, w] of r.loaded.entries())
         must(w > 0, `冒頭の ${i + 1} 枚目が読めていない（naturalWidth=${w}）`);
-      // ⚠ **2026-09-02 に、⚠ 幅で並べ方を変えた**（`docs/adr/0087`）。
-      //   ⚠ **狭い幅は縦**（⚠ 「昔 → ↓ おなじ場所 → いま」を上から下へ読ませる）。
-      //   ⚠ **広い幅は横**（⚠ 縦に積むと 1 枚 382px になり、⚠ 道が最初の画面から出た）。
+      // **2026-09-02 に、幅で並べ方を変えた**（`docs/adr/0087`）。
+      //   **狭い幅は縦**（「昔 → ↓ おなじ場所 → いま」を上から下へ読ませる）。
+      //   **広い幅は横**（縦に積むと 1 枚 382px になり、道が最初の画面から出た）。
       const isWide = viewport.width >= 700;
       must(r.sideBySide === isWide,
         isWide ? "広い幅なのに、⚠ 冒頭の 2 枚が縦に積まれている"
              : "狭い幅なのに、⚠ 冒頭の 2 枚が横に並んでいる");
-      // ⚠ **地図へ行く道が、⚠ 最初の画面に入っていること**（⚠ これが入口の目的）
+      // **地図へ行く道が、最初の画面に入っていること**（これが入口の目的）
       must(r.onPath !== null, "/about の入口に、⚠ 地図へ行く道が無い");
       must(r.onPath < r.screen,
         `地図へ行く道が最初の画面から出ている（上端 y${r.onPath} ／ 画面 ${r.screen}px）`);
@@ -7778,7 +7778,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
       must(r.note.linkTarget === isWide && r.note.text < r.note.body, `断りの場所か字の大きさが違う（広い幅は絵のすぐ下、狭い幅は道の下。字は本文より小さい）: ${JSON.stringify(r.note)}`);
       must(r.hasUnsayable, "「言えないこと」の節が消えている");
       must(!r.horizontalOverflow, "/about が横にあふれている");
-      // ⚠ **読み物のまま。**⚠ **外へ 1 本も出さない**（⚠ これが作り置きにした理由）。
+      // **読み物のまま。****外へ 1 本も出さない**（これが作り置きにした理由）。
       const outside = reqs.filter((u) => !u.startsWith(NEXT_BASE));
       must(outside.length === 0,
         `/about が外へ ${outside.length} 本出している: ${outside.slice(0, 2).join(" ／ ")}`);
@@ -7817,16 +7817,16 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
   },
 });
 
-// ⚠ **土地の境目**（2026-09-05。`docs/adr/0092`）。
+// **土地の境目**（2026-09-05。`docs/adr/0092`）。
 //
-// ⚠ **相手（地理院）がいま何を返すかは主張しない**（`CLAUDE.md` §9）。
-//   ⚠ **面はこちらで作る。**⚠ **見るのは「その面から、⚠ 何をどう書くか」。**
+// **相手（地理院）がいま何を返すかは主張しない**（`CLAUDE.md` §9）。
+//   **面はこちらで作る。****見るのは「その面から、何をどう書くか」。**
 //
-// ⚠ **実測（2026-09-04・24 地点）**: ⚠ **出せる 17 地点（71%）／ 足元が無い 7 地点（29%）。**
-//   ⚠ **距離は 9〜283m・中央値 100m。**⚠ **「歩いて向かう場所」ではない。**
+// **実測（2026-09-04・24 地点）**: **出せる 17 地点（71%）／ 足元が無い 7 地点（29%）。**
+//   **距離は 9〜283m・中央値 100m。****「歩いて向かう場所」ではない。**
 {
-  // ⚠ **z16 のタイルを、⚠ 3×3 ぶん同じ中身で返す。**⚠ **面は経緯度でそのまま持つ。**
-  //   ⚠ **西半分が「氾濫平野」、⚠ 東半分が「台地」。**⚠ **境目は経度 lon0。**
+  // **z16 のタイルを、3×3 ぶん同じ中身で返す。****面は経緯度でそのまま持つ。**
+  //   **西半分が「氾濫平野」、東半分が「台地」。****境目は経度 lon0。**
   const replyPolygon = (page, lon0, west, east) => page.route(
     (u) => u.hostname === "maps.gsi.go.jp" && /landformclassification1/.test(u.pathname),
     (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
@@ -7839,11 +7839,11 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
       })),
     }) }));
 
-  // ⚠ **`landform.json` の実物から借りる**（⚠ 区分名をここに書き写さない）。
+  // **`landform.json` の実物から借りる**（区分名をここに書き写さない）。
   const table = JSON.parse(readFileSync(join(ROOT, "public/data/landform.json"), "utf8"));
-  // ⚠ **無い名前を渡したら、⚠ その場で落とす。**⚠ **黙って undefined を面へ入れない**
-  //   （⚠ 実際に踏んだ: ⚠ 「氾濫平野」は無く、⚠ 実物は「氾濫平野・海岸平野」だった。
-  //    ⚠ code が undefined になり、⚠ 面が 1 つも立たず、⚠ 30 秒待って落ちた）。
+  // **無い名前を渡したら、その場で落とす。****黙って undefined を面へ入れない**
+  //   （実際に踏んだ: 「氾濫平野」は無く、実物は「氾濫平野・海岸平野」だった。
+  //    code が undefined になり、面が 1 つも立たず、30 秒待って落ちた）。
   const codeText = (name) => {
     const c = Object.entries(table.codes).find(([, v]) => v === name)?.[0];
     if (!c) throw new Error(`landform.json に「${name}」という区分が無い（⚠ 名前を書き写さない）`);
@@ -7851,9 +7851,9 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
   };
   const westName = "氾濫平野・海岸平野", eastName = "台地･段丘";
 
-  // ⚠ **どの土地で成立したかを数える**（2026-09-30。hidetzu/konjaku#481）。
-  //   ⚠ **静的検査は「受け側が何を弾くか」を見るだけ。**⚠ **画面が送っていなければ、⚠ 弾きようがない。**
-  //   ⚠ **`page` が混ざっていないことも、⚠ ここで見る**（⚠ 混ざると画面を開いた数に数え込まれる）。
+  // **どの土地で成立したかを数える**（2026-09-30。hidetzu/konjaku#481）。
+  //   **静的検査は「受け側が何を弾くか」を見るだけ。****画面が送っていなければ、弾きようがない。**
+  //   **`page` が混ざっていないことも、ここで見る**（混ざると画面を開いた数に数え込まれる）。
   {
     const sent = [];
     CASES.push({
@@ -7872,9 +7872,9 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
           `判定が ${applicable.length} 本（⚠ 1 本のはず）: ${JSON.stringify(sent.map((b) => b?.event_type))}`);
         const b = applicable[0];
         must(b.metadata?.border === "ok", `判定が ok でない: ${JSON.stringify(b.metadata)}`);
-        // ⚠ **画面を開いた数に混ざらないこと**（`docs/adr/0104` で踏んだ形）。
+        // **画面を開いた数に混ざらないこと**（`docs/adr/0104` で踏んだ形）。
         must(!("page" in (b.metadata ?? {})), `page が混ざっている: ${JSON.stringify(b.metadata)}`);
-        // ⚠ **場所そのものは、⚠ 1 つも出ていないこと。**
+        // **場所そのものは、1 つも出ていないこと。**
         const all = JSON.stringify(b);
         for (const mark of [/35\.\d{3}/, /139\.\d{3}/, /台地/, /氾濫/, /\b90\b/])
           must(!mark.test(all), `判定に ${mark} が入っている: ${all}`);
@@ -7888,7 +7888,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
       name: `${name}の「土地の境目」は、⚠ 1 地点だけを出す`,
       path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport,
       async setup(page) {
-        // ⚠ **調べる点より 0.001 度（約 90m）東に境目を置く**
+        // **調べる点より 0.001 度（約 90m）東に境目を置く**
         await replyPolygon(page, 139.7523 + 0.001, codeText(westName), codeText(eastName));
       },
       async check(page) {
@@ -7905,14 +7905,14 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
             listNumbers: [...document.querySelectorAll("#nearItems .near__no")].map((e) => e.textContent).join(),
             horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
         });
-        // ⚠ **字は製品から借りる**（⚠ ここに書き写さない）
+        // **字は製品から借りる**（ここに書き写さない）
         const W = await page.evaluate((east) => ({ note: KonjakuAnswer.BORDER.note, name: KonjakuAnswer.BORDER.name(east) }), eastName);
-        // ⚠ **ガードレール**（2026-09-05。Owner 判断）: 1 地点だけ・押せない
+        // **ガードレール**（2026-09-05。Owner 判断）: 1 地点だけ・押せない
         must(r.count === 1, `境目が ${r.count} 個ある（⚠ 1 地点だけ）`);
         must(r.creditLinks === 1, `出典のリンクが ${r.creditLinks} 個ある（1 個のはず）`);
         must(r.otherControls === 0, `出典のほかに、押せるものが ${r.otherControls} 個ある（ここは行き先ではない）`);
         must(r.name === W.name, `どことの境目かが違う: 「${r.name}」`);
-        // ⚠ **距離と方角は出す。**⚠ **所要時間は出さない**（⚠ 実測していない）
+        // **距離と方角は出す。****所要時間は出さない**（実測していない）
         must(/^東へ \d+m$/.test(r.distance), `距離と方角の形が違う: 「${r.distance}」`);
         must(r.note === W.note, `断りが違う: 「${r.note}」`);
         must(/国土地理院「地形分類/.test(r.credit), `出典を名乗っていない: 「${r.credit}」`);
@@ -7923,20 +7923,20 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
     });
   }
 
-  // ⚠ **出せないときは、⚠ 節ごと出さない**（2026-09-05。Owner 判断）。
-  //   ⚠ **出せない理由を書くと、⚠ できないことから書き始めることになる**（掟 §4-1）。
+  // **出せないときは、節ごと出さない**（2026-09-05。Owner 判断）。
+  //   **出せない理由を書くと、できないことから書き始めることになる**（掟 §4-1）。
   //
-  // ⚠ **404 / 500 では測れない**（2026-09-05 に踏んだ）。
-  //   ⚠ **地形分類そのものが読めないので、⚠ `/deep` は判定の前で止まる。**
-  //   ⚠ **`drawBorder` に届かない。**⚠ **わざと「境目はありません」と書かせても素通りした。**
-  //   ⚠ **だから、⚠ 判定は出るが境目だけ出せない形で突く。**
+  // **404 / 500 では測れない**（2026-09-05 に踏んだ）。
+  //   **地形分類そのものが読めないので、`/deep` は判定の前で止まる。**
+  //   **`drawBorder` に届かない。****わざと「境目はありません」と書かせても素通りした。**
+  //   **だから、判定は出るが境目だけ出せない形で突く。**
   {
     const table2 = JSON.parse(readFileSync(join(ROOT, "public/data/landform.json"), "utf8"));
     const singleColor = (name) => Object.entries(table2.codes).find(([, v]) => v === name)?.[0];
 
-    // ⚠ **出せなかったときも数える**（2026-09-30。hidetzu/konjaku#481）。
-    //   ⚠ **ここが分母。**⚠ **出せたときだけ数えると、⚠ 「何回中の何回か」が言えない。**
-    //   ⚠ **節は出ないが、⚠ 判定は飛ぶ。**⚠ **画面に出ないものを数えている、という形。**
+    // **出せなかったときも数える**（2026-09-30。hidetzu/konjaku#481）。
+    //   **ここが分母。****出せたときだけ数えると、「何回中の何回か」が言えない。**
+    //   **節は出ないが、判定は飛ぶ。****画面に出ないものを数えている、という形。**
     {
       const sent2 = [];
       CASES.push({
@@ -8004,7 +8004,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
       name: "見えている範囲に別の区分が無いとき、⚠ 節ごと出さない",
       path: `/deep?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
       async setup(page) {
-        // ⚠ **どのタイルも、⚠ 同じ区分 1 つで埋める。**⚠ **足元は読めるが、⚠ 境目は無い。**
+        // **どのタイルも、同じ区分 1 つで埋める。****足元は読めるが、境目は無い。**
         await page.route(
           (u) => u.hostname === "maps.gsi.go.jp" && /landformclassification1/.test(u.pathname),
           (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
@@ -8015,7 +8015,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
           }) }));
       },
       async check(page) {
-        // ⚠ **判定が出ていること。**⚠ **ここが出ないなら、⚠ この検査は境目を見ていない。**
+        // **判定が出ていること。****ここが出ないなら、この検査は境目を見ていない。**
         await waitFor(page, () => { const t = (document.getElementById("gloss")?.textContent ?? "").trim(); return t.length > 2 && !t.endsWith("調べています"); }, "判定");
         await surroundingsReady(page);
         const r = await page.evaluate(() => ({
@@ -8027,7 +8027,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
         must(r.landClass.includes("氾濫平野・海岸平野"),
           `足元の区分が読めていない（⚠ この検査が境目を見ていない）: 「${r.landClass}」`);
         must(!r.isShown, "別の区分が無いのに、⚠ 節が出ている");
-        // ⚠ **「無い」と言わない**（掟の一行目）。⚠ **見えている範囲の外は読んでいない。**
+        // **「無い」と言わない**（掟の一行目）。**見えている範囲の外は読んでいない。**
         for (const bannedText of ["境目はありません", "変わる場所はありません", "見つかりませんでした",
                           "変わりません"])
           must(!r.allText.includes(bannedText), `「${bannedText}」と書いている（⚠ 読んでいないだけ）`);
@@ -8072,18 +8072,18 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
   }
 }
 
-// ⚠ **この一帯の地盤と揺れ**（2026-09-02。`docs/adr/0088`）。
+// **この一帯の地盤と揺れ**（2026-09-02。`docs/adr/0088`）。
 //
-// ⚠ **相手（J-SHIS）がいま何を返すかは主張しない**（`CLAUDE.md` §9）。
-//   ⚠ **応答はこちらで作る。**⚠ **見るのは「その値を、⚠ どう書くか」。**
-// ⚠ **20 地点で見つけた危険（hidetzu/konjaku#442）に、⚠ 1 つずつ当てる。**
+// **相手（J-SHIS）がいま何を返すかは主張しない**（`CLAUDE.md` §9）。
+//   **応答はこちらで作る。****見るのは「その値を、どう書くか」。**
+// **20 地点で見つけた危険（hidetzu/konjaku#442）に、1 つずつ当てる。**
 for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["いちばん狭い幅", { width: 320, height: 640 }]]) {
   CASES.push({
     name: `${name}の地盤と揺れは、⚠ 0% と書かず、⚠ 断りを添える`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport,
     async setup(page) {
-      // ⚠ **軽井沢の実測値**（2026-09-02）。⚠ **震度6強以上 0.000261 が要点。**
-      //   ⚠ **丸めると 0.0% になる。**⚠ **「起きない」と読まれる値。**
+      // **軽井沢の実測値**（2026-09-02）。**震度6強以上 0.000261 が要点。**
+      //   **丸めると 0.0% になる。****「起きない」と読まれる値。**
       const polygon = (props) => ({
         type: "FeatureCollection",
         features: [{ type: "Feature", properties: props,
@@ -8120,8 +8120,8 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
           credit: document.getElementById("groundFrom").textContent.trim(),
           note: document.getElementById("groundNote").textContent.trim(),
           noteVisible: document.getElementById("groundNote").checkVisibility(),
-          // ⚠ **座標で比べない。**⚠ **隠れている節は top が 0 になり、⚠ 逆に見える**
-          //   （⚠ 2026-09-02 に実際に踏んだ）。⚠ **DOM の並びで見る。**
+          // **座標で比べない。****隠れている節は top が 0 になり、逆に見える**
+          //   （2026-09-02 に実際に踏んだ）。**DOM の並びで見る。**
           aboveLine: mon
             ? !!(s.compareDocumentPosition(mon) & Node.DOCUMENT_POSITION_FOLLOWING) : null,
           horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -8129,35 +8129,35 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
         };
       });
       must(r.heading === "地盤と揺れ", `見出しが違う: ${r.heading}`);
-      // ⚠ **4 段とも出す**（⚠ 1 つだけ出すと切り取り）
+      // **4 段とも出す**（1 つだけ出すと切り取り）
       must(r.level.length === 4, `揺れの段が 4 つではない（${r.level.length}）`);
       must(r.level.map((x) => x.k).join(" ") === "震度5弱以上 震度5強以上 震度6弱以上 震度6強以上",
         `段の字が違う: ${r.level.map((x) => x.k).join(" ")}`);
-      // ⚠ **0.000261 を「0%」と書かない**（⚠ これがこの検査の要点）
+      // **0.000261 を「0%」と書かない**（これがこの検査の要点）
       const sixUpper = r.level[3];
       must(sixUpper.v === "ごくわずか", `0.000261 が「ごくわずか」になっていない: ${sixUpper.v}`);
-      // ⚠ **単独の 0% だけを見る。**⚠ **「20%」「70%」の中の「0%」を拾わない**
-      //   （⚠ 2026-09-02 に、⚠ 本番の豊洲 20% で自分の判定が誤爆した。
-      //    ⚠ 実描画は軽井沢の値に固定していたので、⚠ ここでは出ていなかった）。
+      // **単独の 0% だけを見る。****「20%」「70%」の中の「0%」を拾わない**
+      //   （2026-09-02 に、本番の豊洲 20% で自分の判定が誤爆した。
+      //    実描画は軽井沢の値に固定していたので、ここでは出ていなかった）。
       must(!/(^|[^\d.])0(\.0+)?%/.test(r.allText),
         `⚠ 画面に 0% と書いている: ${(/(^|[^\d.])0(\.0+)?%/.exec(r.allText) ?? [])[0]}`);
-      // ⚠ **「無い」とも書かない**
+      // **「無い」とも書かない**
       for (const bannedText of ["起きません", "ありません", "揺れません"])
         must(!sixUpper.v.includes(bannedText), `震度6強に「${bannedText}」と書いている`);
-      // ⚠ **「安全」「危険」を 1 度も使わない**
+      // **「安全」「危険」を 1 度も使わない**
       for (const bannedText of ["安全", "危険"])
         must(!r.allText.includes(bannedText), `画面に「${bannedText}」がある`);
-      // ⚠ **断りが見えていること**（⚠ 低い値を「安全」と読ませないため）
+      // **断りが見えていること**（低い値を「安全」と読ませないため）
       must(r.noteVisible, "低い値についての断りが見えていない");
       must(/揺れない/.test(r.note) && /意味ではありません/.test(r.note),
         `断りが決めた字ではない: ${r.note}`);
-      // ⚠ **範囲を字の中に持つ**（⚠ 240m で区分名が変わる）
+      // **範囲を字の中に持つ**（240m で区分名が変わる）
       must(/250m/.test(r.range), `範囲の字に 250m が無い: ${r.range}`);
-      // ⚠ **出典と版**
+      // **出典と版**
       must(/J-SHIS/.test(r.credit) && /2024/.test(r.credit), `出典に版が無い: ${r.credit}`);
-      // ⚠ **この地点そのものの話。**⚠ **まわりの記録より上。**
+      // **この地点そのものの話。****まわりの記録より上。**
       must(r.aboveLine !== false, "地盤と揺れが、⚠ まわりの記録より下にある");
-      // ⚠ **押すものではないが、⚠ 行が潰れていないこと**
+      // **押すものではないが、行が潰れていないこと**
       for (const x of r.level) must(x.h >= 24, `「${x.k}」の行が低い（${x.h}px）`);
       must(!r.horizontalOverflow, "地盤と揺れを置いたら、画面が横にあふれた");
       return `${r.value.join(" | ")} ／ ${r.level.map((x) => `${x.k}${x.v}`).join(" ")}`;
@@ -8165,7 +8165,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
   });
 }
 
-// ⚠ **取れなかったときと、⚠ 無いとき。**⚠ **「無い」と言わない**（`docs/adr/0056` と同じ 3 状態）。
+// **取れなかったときと、無いとき。****「無い」と言わない**（`docs/adr/0056` と同じ 3 状態）。
 for (const [name, state, expected] of [
   ["読めなかった", 500, "うまく読み込めませんでした"],
   ["この資料の外", 404, "含んでいません"],
@@ -8176,8 +8176,8 @@ for (const [name, state, expected] of [
     async setup(page) {
       page.shakingReply = 0;
       page.on("response", (r) => { if (/j-shis/.test(r.url())) page.shakingReply++; });
-      // ⚠ **`**/j-shis…/**` は当たらない**（⚠ ホストは `www.j-shis…` で、⚠ 手前は `.` であって `/` ではない）。
-      //   ⚠ **2026-09-02 に実際に踏んだ。**⚠ **述語で書く**（`CLAUDE.md` §9 と同じ轍）。
+      // **`**/j-shis…/**` は当たらない**（ホストは `www.j-shis…` で、手前は `.` であって `/` ではない）。
+      //   **2026-09-02 に実際に踏んだ。****述語で書く**（`CLAUDE.md` §9 と同じ轍）。
       await page.route((u) => /j-shis\.bosai\.go\.jp/.test(u.href), (r) =>
         r.fulfill(state === 404
           // 資料の外で、相手が本当に返す形（2026-12-30 に見た）
@@ -8200,7 +8200,7 @@ for (const [name, state, expected] of [
                  allText: s.textContent.replace(/\s+/g, "") };
       });
       if (state === 404) {
-        // ⚠ **どちらも無いなら、⚠ 節ごと出さない**（⚠ 海の上がこれ）。
+        // **どちらも無いなら、節ごと出さない**（海の上がこれ）。
         must(r.notShown, "この資料の外なのに、⚠ 節を出している");
         return "節を出さない（⚠ この資料の対象範囲の外）";
       }
@@ -8209,7 +8209,7 @@ for (const [name, state, expected] of [
       must(r.value.length >= 2 && r.value.every((v) => v.weak),
         `読めなかった字が、⚠ 弱い見た目になっていない: ${r.value.map((v) => v.text).join(" ")}`);
       for (const v of r.value) must(v.text.includes(expected), `字が違う: ${v.text}`);
-      // ⚠ **「無い」と言わない**
+      // **「無い」と言わない**
       for (const bannedText of ["ありません", "無い", "存在しません"])
         must(!r.allText.includes(bannedText) || r.allText.includes("意味ではありません"),
           `読めなかったのに「${bannedText}」と書いている`);
@@ -8218,12 +8218,12 @@ for (const [name, state, expected] of [
   });
 }
 
-// ⚠ **散歩中は、⚠ 答えと保存だけあれば足りる**（2026-09-03。Owner 判断。`docs/adr/0091`）。
+// **散歩中は、答えと保存だけあれば足りる**（2026-09-03。Owner 判断。`docs/adr/0091`）。
 //
-// ⚠ **実測（2026-09-03・375×667・春日部）**: ⚠ **板が画面の 57%、⚠ 見える地図は 130px。**
-//   ⚠ **「どこの話か」を地図から読み取るには狭すぎた。**
-// ⚠ **写真・根拠・凡例を畳んだ。**⚠ **答え・出典・2 行目・名乗り・保存は畳まない。**
-// ⚠ **広い幅は畳まない**（⚠ 圧迫していない）。⚠ **覚えない**（⚠ 場所が変わったら閉じる）。
+// **実測（2026-09-03・375×667・春日部）**: **板が画面の 57%、見える地図は 130px。**
+//   **「どこの話か」を地図から読み取るには狭すぎた。**
+// **写真・根拠・凡例を畳んだ。****答え・出典・2 行目・名乗り・保存は畳まない。**
+// **広い幅は畳まない**（圧迫していない）。**覚えない**（場所が変わったら閉じる）。
 for (const [name, viewport, fold] of [
   ["スマホ", SP, true],
   ["いちばん狭い幅", { width: 320, height: 640 }, true],
@@ -8234,9 +8234,9 @@ for (const [name, viewport, fold] of [
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
     async check(page) {
       await waitAnswer(page);
-      // ⚠ **器ではなく、⚠ 結果を待つ**（`CLAUDE.md` §9）。
-      //   ⚠ **1200ms の固定待ちにしていて、⚠ 手元で通り CI で落ちた**（2026-09-03）。
-      //   ⚠ **PC は画面が広く、⚠ 読む枚数が多い。**⚠ **遅い側で間に合わなかった。**
+      // **器ではなく、結果を待つ**（`CLAUDE.md` §9）。
+      //   **1200ms の固定待ちにしていて、手元で通り CI で落ちた**（2026-09-03）。
+      //   **PC は画面が広く、読む枚数が多い。****遅い側で間に合わなかった。**
       await waitEras(page);
       const inspect = () => page.evaluate(() => {
         const R = (s) => {
@@ -8249,13 +8249,13 @@ for (const [name, viewport, fold] of [
         const show = (id) => !!document.getElementById(id)?.checkVisibility();
         return {
           sheet: sheet?.height ?? 0, fraction: Math.round((sheet?.height ?? 0) / innerHeight * 100),
-          // ⚠ **見える地図 ＝ 検索欄の下から板の上まで**（⚠ ここが 130px しかなかった）
+          // **見える地図 ＝ 検索欄の下から板の上まで**（ここが 130px しかなかった）
           map: (sheet?.top ?? innerHeight) - (field?.bottom ?? 0),
           isOpen: innerWidth < 700
             ? document.getElementById("app").dataset.tall === "more" : !!f?.checkVisibility(),
           pressButton: !!document.getElementById("tall")?.checkVisibility(),
           era: show("eras"), legend: show("legend"), why: show("why"),
-          // ⚠ **これは畳まない**（⚠ 散歩中に要るぶん）
+          // **これは畳まない**（散歩中に要るぶん）
           answer: (document.getElementById("gloss")?.textContent ?? "").trim(),
           credit: show("glossSrc"), secondLine: show("sub"),
           save: show("save"), sourceLabel: show("kickText"),
@@ -8263,7 +8263,7 @@ for (const [name, viewport, fold] of [
         };
       });
       const r = await inspect();
-      // ⚠ **どの幅でも、⚠ 答えと保存と名乗りと出典は初期表示にある**
+      // **どの幅でも、答えと保存と名乗りと出典は初期表示にある**
       must(r.answer.length > 2, `答えが出ていない: 「${r.answer}」`);
       must(r.save, "保存が初期表示から消えている");
       // 狭い幅の答えの段は、答えの字と、その限界と、保存だけ。出典の名・2 行目・名乗りは、説明を上げた先に在る（下で見る）
@@ -8271,7 +8271,7 @@ for (const [name, viewport, fold] of [
       must(!r.horizontalOverflow, "板を畳んだら、画面が横にあふれた");
 
       if (!fold) {
-        // ⚠ **広い幅は畳まない。**⚠ **押す口も出さない**（⚠ 押しても何も起きない導線を置かない）
+        // **広い幅は畳まない。****押す口も出さない**（押しても何も起きない導線を置かない）
         must(r.isOpen, "広い幅なのに、⚠ 板が畳まれている");
         must(!r.pressButton, "広い幅なのに、⚠ 開く口が出ている");
         // 中身は、選んだ見かたのものだけ。「地図」は根拠、「成り立ち」は色の意味、「写真」は年代
@@ -8285,22 +8285,22 @@ for (const [name, viewport, fold] of [
         return `畳まない（板 ${r.sheet}px・${r.fraction}% ／ 地図 ${r.map}px）`;
       }
 
-      // ⚠ **狭い幅は畳む**
+      // **狭い幅は畳む**
       must(!r.isOpen, "狭い幅なのに、⚠ 板が開いている");
       must(r.pressButton, "畳んだのに、⚠ 開く口が無い");
-      // ⚠ **凡例は、⚠ 2026-09-06 に畳む側から外した**（Owner 判断。hidetzu/konjaku#494）。
-      //   ⚠ **地図を色で塗るのに、⚠ 色の意味が初期画面に無かった。**
-      //   ⚠ **利用者役 3 名（実在の利用者ではない）の 3/3 が、⚠ 緑を「森・公園・緑地」と読んだ。**
-      //   ⚠ **だから、⚠ ここでは「出ていること」を求める**（⚠ 前は「出ていないこと」を求めていた）。
+      // **凡例は、2026-09-06 に畳む側から外した**（Owner 判断。hidetzu/konjaku#494）。
+      //   **地図を色で塗るのに、色の意味が初期画面に無かった。**
+      //   **利用者役 3 名（実在の利用者ではない）の 3/3 が、緑を「森・公園・緑地」と読んだ。**
+      //   **だから、ここでは「出ていること」を求める**（前は「出ていないこと」を求めていた）。
       must(!r.era && !r.why,
         `畳んだのに中身が出ている（年代 ${r.era} なぜ ${r.why}）`);
       // 塗っていないあいだは、凡例を出さない。塗ったら必ず出す（下で「成り立ち」を押して見る）
       must(!r.legend, "地図に色が無いのに、凡例が出ている");
-      // ⚠ **畳んだ意味があること。**⚠ **板が画面の半分を超えない。**
+      // **畳んだ意味があること。****板が画面の半分を超えない。**
       must(r.fraction <= 45, `畳んでも板が画面の ${r.fraction}% を占めている`);
       const closedState = r.sheet;
 
-      // ⚠ **押すと開く**
+      // **押すと開く**
       await page.click("#tall");
       await page.waitForTimeout(400);
       const openState = await inspect();
@@ -8339,15 +8339,15 @@ for (const [name, viewport, fold] of [
   });
 }
 
-// ⚠ **調べている点の印が、⚠ 答えの板に隠れないこと**（2026-09-05。hidetzu/konjaku#456）。
+// **調べている点の印が、答えの板に隠れないこと**（2026-09-05。hidetzu/konjaku#456）。
 //
-// ⚠ **once 隠れていた**（⚠ 2026-09-01・360×640 で -47px）。
-//   ⚠ **`docs/adr/0091` で板を畳んで、⚠ +27px まで戻った。**⚠ **測って Close した。**
-// ⚠ **だが余裕は縮んでいる。**⚠ **実測（2026-09-05・本番）**:
-//     ⚠ **板 240〜270px ／ 地図の半分 320px。**⚠ **差は 50〜80px。**
-//   ⚠ **`layoutAim()` は「地図の半分」を上限にしている。**
-//   ⚠ **板がそれを超えると、⚠ 印は縦中央で止まり、⚠ そこから先は隠れる。**
-// ⚠ **板をあと 50px 伸ばしたら止まる形にする**（⚠ 規則だけでは約束にしかならない）。
+// **once 隠れていた**（2026-09-01・360×640 で -47px）。
+//   **`docs/adr/0091` で板を畳んで、+27px まで戻った。****測って Close した。**
+// **だが余裕は縮んでいる。****実測（2026-09-05・本番）**:
+//     **板 240〜270px ／ 地図の半分 320px。****差は 50〜80px。**
+//   **`layoutAim()` は「地図の半分」を上限にしている。**
+//   **板がそれを超えると、印は縦中央で止まり、そこから先は隠れる。**
+// **板をあと 50px 伸ばしたら止まる形にする**（規則だけでは約束にしかならない）。
 for (const [name, viewport] of [
   ["いちばん背の低い幅", { width: 360, height: 640 }],
   ["いちばん狭い幅", { width: 320, height: 640 }],
@@ -8358,7 +8358,7 @@ for (const [name, viewport] of [
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
     async check(page) {
       await waitAnswer(page);
-      // ⚠ **板が落ち着くのを待つ**（⚠ 年代・凡例・境目が後から来て高さが変わる）
+      // **板が落ち着くのを待つ**（年代・凡例・境目が後から来て高さが変わる）
       await page.waitForFunction(() => {
         const h = Math.round(document.getElementById("card").getBoundingClientRect().height);
         const before = globalThis.__sheet ?? -1;
@@ -8378,11 +8378,11 @@ for (const [name, viewport] of [
       });
       must(r.mark, "調べている点の印が出ていない（⚠ この検査が何も見ていない）");
       must(r.text, "現在地の字が出ていない（⚠ 色と位置だけで言わない）");
-      // ⚠ **印も字も、⚠ 板より上に居ること**
+      // **印も字も、板より上に居ること**
       must(r.mark.bottom <= r.sheetTop, `印が板に隠れている（印の下端 ${r.mark.bottom} ／ 板の上端 ${r.sheetTop}）`);
       must(r.text.top <= r.sheetTop, `現在地の字が板に隠れている（字の上端 ${r.text.top} ／ 板の上端 ${r.sheetTop}）`);
-      // ⚠ **板が「地図の半分」を超えたら、⚠ 印は追いてこられない**（`layoutAim` の上限）。
-      //   ⚠ **超える前に止める。**⚠ **超えてからでは、⚠ 隠れた状態で気づくことになる。**
+      // **板が「地図の半分」を超えたら、印は追いてこられない**（`layoutAim` の上限）。
+      //   **超える前に止める。****超えてからでは、隠れた状態で気づくことになる。**
       must(r.sheetHeight < r.halfOfMap,
         `板が地図の半分を超えている（板 ${r.sheetHeight}px ／ 半分 ${r.halfOfMap}px）`
         + "。⚠ これを超えると、⚠ 印は縦中央で止まり、⚠ 板に隠れる");
@@ -8391,12 +8391,12 @@ for (const [name, viewport] of [
   });
 }
 
-// ⚠ **散歩中の画面（`/`）にも、⚠ 1 行だけ出す**（2026-09-05。Owner 判断）。
+// **散歩中の画面（`/`）にも、1 行だけ出す**（2026-09-05。Owner 判断）。
 //
-// ⚠ **`/deep` は詳しい提示、⚠ `/` は気づきだけ。**⚠ **見出しは足さない。**
-// ⚠ **実測（2026-09-05）**: ⚠ **板 +25px ／ 見える地図 -25px。**
-//   ⚠ **出せない土地では ±0px**（⚠ 行ごと出さない）。
-//   ⚠ **面はこちらで作る**（⚠ 相手がいま何を返すかは主張しない。`CLAUDE.md` §9）。
+// **`/deep` は詳しい提示、`/` は気づきだけ。****見出しは足さない。**
+// **実測（2026-09-05）**: **板 +25px ／ 見える地図 -25px。**
+//   **出せない土地では ±0px**（行ごと出さない）。
+//   **面はこちらで作る**（相手がいま何を返すかは主張しない。`CLAUDE.md` §9）。
 {
   const table3 = JSON.parse(readFileSync(join(ROOT, "public/data/landform.json"), "utf8"));
   const code3 = (name) => {
@@ -8436,16 +8436,16 @@ for (const [name, viewport] of [
             text: t.textContent.trim(),
             rows: Math.round(e.getBoundingClientRect().height),
             sheet: Math.round(c.height), map: Math.round(c.top - field.bottom),
-            // ⚠ **押せる導線を持たない**（⚠ ここは「行き先」ではない）
+            // **押せる導線を持たない**（ここは「行き先」ではない）
             pressable: e.querySelectorAll("a, button, input").length,
-            // ⚠ **見出しを足さない**（⚠ 板は畳んだばかり。⚠ 段を増やさない）
+            // **見出しを足さない**（板は畳んだばかり。段を増やさない）
             heading: e.querySelectorAll("h1, h2, h3, h4, h5, h6").length,
-            // ⚠ **切って「…」にしない**（⚠ 区分名が消えると、何に変わるか分からない）
+            // **切って「…」にしない**（区分名が消えると、何に変わるか分からない）
             clipped: t.scrollWidth > t.clientWidth + 1,
             horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-            // ⚠ **1 行が指している場所を、⚠ 地図の上でも示す**（2026-10-10）。
-            //   ⚠ **同じ 1 回の判定から出る 2 つの表示なので、⚠ 同じケースで一緒に見る**
-            //     （⚠ 別のケースにすると、⚠ 片方だけ出る形が通る）。
+            // **1 行が指している場所を、地図の上でも示す**（2026-10-10）。
+            //   **同じ 1 回の判定から出る 2 つの表示なので、同じケースで一緒に見る**
+            //     （別のケースにすると、片方だけ出る形が通る）。
             mark: (() => {
               const m = document.querySelector(".edge-mark .near-dot");
               if (!m || m.hidden || !m.checkVisibility()) return null;
@@ -8460,22 +8460,22 @@ for (const [name, viewport] of [
           };
         });
         const W = await page.evaluate(() => globalThis.KonjakuAnswer.BORDER);
-        // ⚠ **1 行だけで意味が通ること**（⚠ 見出しが無い）
+        // **1 行だけで意味が通ること**（見出しが無い）
         must(r.text.includes(east3), `変わった先を言っていない: 「${r.text}」`);
-        // ⚠ **「土地が … に変わります」はやめた**（2026-09-05。Owner 指示）。
-        //   ⚠ **向こうが「水部」のことがある。**⚠ **水部は土地ではない。**
+        // **「土地が … に変わります」はやめた**（2026-09-05。Owner 指示）。
+        //   **向こうが「水部」のことがある。****水部は土地ではない。**
         must(/境目/.test(r.text), `何の話かを言っていない: 「${r.text}」`);
         for (const isNarrow of ["土地が", "地面が"])
           must(!r.text.includes(isNarrow), `「${isNarrow}」と言っている（⚠ 向こうが水部のことがある）: 「${r.text}」`);
         must(/[東西南北]/.test(r.text), `方角が無い: 「${r.text}」`);
         must(/\d/.test(r.text), `距離が無い: 「${r.text}」`);
-        // ⚠ **所要時間は出さない**（⚠ 実測していない）
+        // **所要時間は出さない**（実測していない）
         for (const bannedText of [/徒歩/, /\d+\s*分/]) must(!bannedText.test(r.text), `所要時間を出している: 「${r.text}」`);
         must(r.pressable === 0, `押せるものが ${r.pressable} 個ある（⚠ ここは行き先ではない）`);
         must(r.heading === 0, `見出しが ${r.heading} 個ある（⚠ 足さないと決めてある）`);
         must(!r.clipped, `1 行が切れている: 「${r.text}」`);
-        // ⚠ **いちばん長い区分名でも切れないこと。**⚠ **短い標本だけだと素通りする**
-        //   （⚠ 実際に素通りした。⚠ `landform.json` から、⚠ いちばん長い名前を借りる）。
+        // **いちばん長い区分名でも切れないこと。****短い標本だけだと素通りする**
+        //   （実際に素通りした。`landform.json` から、いちばん長い名前を借りる）。
         const long = await page.evaluate(async () => {
           const table = await fetch("./data/landform.json").then((r) => r.json());
           const name = [...new Set(Object.values(table.codes))].sort((a, b) => b.length - a.length)[0];
@@ -8489,15 +8489,15 @@ for (const [name, viewport] of [
         must(!long.clipped, `いちばん長い区分名で切れる: 「${long.text}」`);
         must(!long.horizontalOverflow, `いちばん長い区分名で横にあふれる: 「${long.text}」`);
         must(!r.horizontalOverflow, "画面が横にあふれている");
-        // ⚠ **印が、⚠ 境目の上に在ること**（⚠ 字と絵を突き合わせる）。
-        //   ⚠ **作り物の境目は経度 +0.001 の経線。**⚠ **z16 では 0.001 × 2^16 × 256 / 360 = 46.6px 東。**
-        //   ⚠ **経線への最短点なので、⚠ 南北はずれない。**
+        // **印が、境目の上に在ること**（字と絵を突き合わせる）。
+        //   **作り物の境目は経度 +0.001 の経線。****z16 では 0.001 × 2^16 × 256 / 360 = 46.6px 東。**
+        //   **経線への最短点なので、南北はずれない。**
         must(r.mark, "1 行は出ているのに、⚠ 地図に印が出ていない");
         must(r.mark.count === 1, `印が ${r.mark.count} 個ある（⚠ 1 地点だけと決めてある）`);
         must(Math.abs(r.mark.x - 46.6) <= 2,
           `印が境目の上に無い（東へ ${r.mark.x.toFixed(1)}px ／ 期待 46.6px）`);
         must(Math.abs(r.mark.y) <= 2, `印が南北にずれている（${r.mark.y.toFixed(1)}px ／ 期待 0px）`);
-        // ⚠ **押せない・読み上げない・字を持たない**（⚠ 字は 1 行が全部言っている）
+        // **押せない・読み上げない・字を持たない**（字は 1 行が全部言っている）
         must(!r.mark.pressable, "印が押せるものになっている（⚠ ここは行き先ではない）");
         must(r.mark.announcement === "true", `印に aria-hidden が無い（${r.mark.announcement}）`);
         must(r.mark.text === "", `印が字を持っている（「${r.mark.text}」。⚠ 1 行と 2 か所で言うことになる）`);
@@ -8508,8 +8508,8 @@ for (const [name, viewport] of [
     });
   }
 
-  // ⚠ **出せない土地では、⚠ 行ごと出さない**（⚠ 板を伸ばさない）。
-  //   ⚠ **判定は出るが境目だけ出せない形で突く**（⚠ 404 では判定の前で止まる）。
+  // **出せない土地では、行ごと出さない**（板を伸ばさない）。
+  //   **判定は出るが境目だけ出せない形で突く**（404 では判定の前で止まる）。
   CASES.push({
     name: "散歩中の画面で、⚠ 別の区分が無いときは 1 行ごと出さない",
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
@@ -8528,7 +8528,7 @@ for (const [name, viewport] of [
       await waitAnswer(page);
       await passTime(page, 3000);
       const r = await page.evaluate(() => ({
-        // ⚠ **1 行が出ないときは、⚠ 印も出さない**（⚠ 「無い境目」に印を置かない）
+        // **1 行が出ないときは、印も出さない**（「無い境目」に印を置かない）
         mark: [...document.querySelectorAll(".edge-mark .near-dot")].filter((m) => !m.hidden).length,
         isShown: !document.getElementById("edge")?.hidden,
         landClass: (document.getElementById("gloss")?.textContent ?? "").trim(),
@@ -8538,19 +8538,19 @@ for (const [name, viewport] of [
       must(r.landClass.length > 2, "判定が出ていない（⚠ この検査が 1 行を見ていない）");
       must(!r.isShown, "別の区分が無いのに、⚠ 1 行が出ている");
       must(r.mark === 0, `1 行が出ていないのに、⚠ 地図に印が ${r.mark} 個ある`);
-      // ⚠ **「無い」と言わない**（掟の一行目）
+      // **「無い」と言わない**（掟の一行目）
       for (const bannedText of ["境目はありません", "変わりません", "見つかりませんでした"])
         must(!r.allText.includes(bannedText), `「${bannedText}」と書いている`);
       return `判定は出る ／ 1 行は出ない（板 ${r.sheet}px）／ 印も 0 個`;
     },
   });
 
-  // ⚠ **印が、⚠ 地図に貼りついていること**（2026-10-10）。
+  // **印が、地図に貼りついていること**（2026-10-10）。
   //
-  // ⚠ **印は DOM で置いている。**⚠ **`draw()` が毎回置き直す**（⚠ canvas には描かない）。
-  //   ⚠ **`drawFace` と 境目の印は別の時計を持っているので、⚠ canvas を 2 人で書かない。**
-  // ⚠ **ここで見るのは、⚠ 字の検査では見えない 4 つ**:
-  //   ⚠ 地図を動かしたら追いてくる ／ ⚠ 増えない ／ ⚠ 写真の上に出ない ／ ⚠ 画面の外へ置かない
+  // **印は DOM で置いている。****`draw()` が毎回置き直す**（canvas には描かない）。
+  //   **`drawFace` と 境目の印は別の時計を持っているので、canvas を 2 人で書かない。**
+  // **ここで見るのは、字の検査では見えない 4 つ**:
+  //   地図を動かしたら追いてくる ／ 増えない ／ 写真の上に出ない ／ 画面の外へ置かない
   CASES.push({
     name: "境目の印は、⚠ 地図に貼りつき、⚠ 増えず、⚠ 写真の上に出ない",
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
@@ -8558,9 +8558,9 @@ for (const [name, viewport] of [
     async check(page) {
       await waitAnswer(page); await openPage(page);
       await waitFor(page, () => !document.getElementById("edge")?.hidden, "土地の境目の 1 行");
-      // ⚠ **位置は「ここ」の印からの差で測る**（⚠ 画面の絶対座標で測らない）。
-      //   ⚠ **実際に踏んだ**: ⚠ 畳みを開け閉めすると板の高さが変わり、⚠ 狙点（`--aim-y`）が動く。
-      //   ⚠ **「ここ」も印も同じだけ動くので、⚠ 差を見れば打ち消える**（⚠ 絶対座標だと 15px ずれた）。
+      // **位置は「ここ」の印からの差で測る**（画面の絶対座標で測らない）。
+      //   **実際に踏んだ**: 畳みを開け閉めすると板の高さが変わり、狙点（`--aim-y`）が動く。
+      //   **「ここ」も印も同じだけ動くので、差を見れば打ち消える**（絶対座標だと 15px ずれた）。
       const read = () => page.evaluate(() => {
         const m = document.querySelector(".edge-mark .near-dot");
         const output = m && !m.hidden && m.checkVisibility();
@@ -8580,17 +8580,17 @@ for (const [name, viewport] of [
       must(before.count === 1, `印が ${before.count} 個ある（⚠ 1 地点だけと決めてある）`);
       void before;
 
-      // ⚠ **① 写真の上には出さない**（⚠ その年代にこの境目があった、と読める）。
-      //   ⚠ **実際に踏んだ形**（`public/pages/top.js` の「1936–42 の写真の全面に旧水部の青が乗っていた」）。
-      //   ⚠ **先にこれを見る。**⚠ **地図を動かしたあとは年代が入れ替わるので、⚠ 落ち着いた形で測る。**
-      // ⚠ **狭い幅では、⚠ 年代は畳みの中**（`docs/adr/0091`）。⚠ **利用者と同じ手順で開く。**
-      //   ⚠ **開かずに押そうとすると、⚠ `checkVisibility()` が false のまま時間切れになる**
-      //     （⚠ 実測 375×667・春日部: ⚠ 年代のボタンは y=617・63x44 で、⚠ 畳みの中）。
+      // **① 写真の上には出さない**（その年代にこの境目があった、と読める）。
+      //   **実際に踏んだ形**（`public/pages/top.js` の「1936–42 の写真の全面に旧水部の青が乗っていた」）。
+      //   **先にこれを見る。****地図を動かしたあとは年代が入れ替わるので、落ち着いた形で測る。**
+      // **狭い幅では、年代は畳みの中**（`docs/adr/0091`）。**利用者と同じ手順で開く。**
+      //   **開かずに押そうとすると、`checkVisibility()` が false のまま時間切れになる**
+      //     （実測 375×667・春日部: 年代のボタンは y=617・63x44 で、畳みの中）。
       await toPhoto(page);
       await page.locator("#eras .era").first().click();
       const photo = await read();
       must(!photo.output, "空中写真を出しているのに、⚠ 印が出ている");
-      // ⚠ **地図に戻したら、⚠ 戻ること**（⚠ 消したきりにしない）
+      // **地図に戻したら、戻ること**（消したきりにしない）
       await leavePhoto(page);
       await openPage(page);   // 狭い幅は、境目を言葉と一緒に、説明の中で出す
       await waitFor(page, () => {
@@ -8600,11 +8600,11 @@ for (const [name, viewport] of [
       const returned = await read();
       must(returned.count === 1, `地図に戻したら印が ${returned.count} 個になった`);
 
-      // ⚠ **② 地図を動かしたら、⚠ 同じだけ動く**（⚠ `.me` は画面に固定なので動かない）。
-      //   ⚠ **判定が返る前に測る**（⚠ 350ms 止まってから投げるので、⚠ 指を離す前なら前の点のまま）。
-      // ⚠ **板にかからない高さで引く**（⚠ 畳みを開いたぶん板が伸びている）。
-      //   ⚠ **実際に踏んだ**: ⚠ y=300 で引いたら、⚠ 板の上だったので地図が 1px も動かなかった
-      //     （⚠ `#card` は `pointer-events:auto`。`public/pages/top.css`）。
+      // **② 地図を動かしたら、同じだけ動く**（`.me` は画面に固定なので動かない）。
+      //   **判定が返る前に測る**（350ms 止まってから投げるので、指を離す前なら前の点のまま）。
+      // **板にかからない高さで引く**（畳みを開いたぶん板が伸びている）。
+      //   **実際に踏んだ**: y=300 で引いたら、板の上だったので地図が 1px も動かなかった
+      //     （`#card` は `pointer-events:auto`。`public/pages/top.css`）。
       const dragY = await page.evaluate(() => {
         const c = document.getElementById("card").getBoundingClientRect();
         const b = document.getElementById("bar").getBoundingClientRect();
@@ -8619,7 +8619,7 @@ for (const [name, viewport] of [
       must(Math.abs((loading.x - returned.x) - 60) <= 3,
         `印が地図に追いていない（${(loading.x - returned.x).toFixed(1)}px ／ 期待 60px）`);
       must(Math.abs(loading.y - returned.y) <= 3, `印が縦にずれた（${(loading.y - returned.y).toFixed(1)}px）`);
-      // ⚠ **増えない**（⚠ `draw()` ごとに作っていたら、⚠ ここで 2 個目が出る）
+      // **増えない**（`draw()` ごとに作っていたら、ここで 2 個目が出る）
       must(loading.count === 1, `地図を動かしたら印が ${loading.count} 個になった`);
       must(loading.overflowing === 0, `印で画面が横にあふれた（${loading.overflowing}px）`);
 
@@ -8673,16 +8673,16 @@ for (const [name, viewport] of [
     },
   });
 
-  // ⚠ **画面の外の境目には、⚠ 印を置かない**（2026-10-10）。
+  // **画面の外の境目には、印を置かない**（2026-10-10）。
   //
-  // ⚠ **`#map` は `overflow:hidden` を持っていない**（`public/pages/top.css`。⚠ `.layer` が各自で持つ）。
-  //   ⚠ **外に子を置くと、⚠ `documentElement.scrollWidth` が伸びて横にあふれる。**
-  // ⚠ **上限 600m は z16 で 309px。**⚠ **375px 幅の半分（187.5px）を超えうる。**
-  //   ⚠ **実測の 20/20 地点（9〜283m）は入るが、⚠ 入らない形を作って確かめる。**
+  // **`#map` は `overflow:hidden` を持っていない**（`public/pages/top.css`。`.layer` が各自で持つ）。
+  //   **外に子を置くと、`documentElement.scrollWidth` が伸びて横にあふれる。**
+  // **上限 600m は z16 で 309px。****375px 幅の半分（187.5px）を超えうる。**
+  //   **実測の 20/20 地点（9〜283m）は入るが、入らない形を作って確かめる。**
   CASES.push({
     name: "画面の外の境目には、⚠ 印を置かない（⚠ 字は出す）",
     path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
-    // ⚠ **約 500m 東に境目を置く**（⚠ 0.0055° ≒ 497m。⚠ 375px の半分は約 364m）
+    // **約 500m 東に境目を置く**（0.0055° ≒ 497m。375px の半分は約 364m）
     async setup(page) { await replyPolygon3(page, 139.7523 + 0.0055); },
     async check(page) {
       await waitAnswer(page);
@@ -8697,7 +8697,7 @@ for (const [name, viewport] of [
           overflowing: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
-      // ⚠ **字は出す。**⚠ **「読めなかった」ではない**（⚠ 境目は在る。⚠ 画面に入らないだけ）
+      // **字は出す。****「読めなかった」ではない**（境目は在る。画面に入らないだけ）
       must(/境目/.test(r.text), `1 行が出ていない: 「${r.text}」`);
       must(!r.mark, "画面の外の境目に、⚠ 印を置いている");
       must(r.overflowing === 0, `画面が横にあふれた（${r.overflowing}px）`);
@@ -8706,10 +8706,10 @@ for (const [name, viewport] of [
   });
 }
 
-// ⚠ **明治期の区分にも、⚠ 出典の解説が添う**（2026-10-03。`docs/adr/0110`）。
+// **明治期の区分にも、出典の解説が添う**（2026-10-03。`docs/adr/0110`）。
 //
-// ⚠ **地形分類 36 区分は全部持っていたのに、⚠ 明治期の 14 区分は 1 つも持っていなかった。**
-// ⚠ **字は出典のまま**（⚠ こちらで短くしない。掟 3）。⚠ **見出しは出典の名称そのもの。**
+// **地形分類 36 区分は全部持っていたのに、明治期の 14 区分は 1 つも持っていなかった。**
+// **字は出典のまま**（こちらで短くしない。掟 3）。**見出しは出典の名称そのもの。**
 CASES.push({
   name: "明治期の区分に、⚠ 出典の解説が添う",
   path: `/deep?${URAYASU}`, origin: NEXT_BASE, viewport: SP,
@@ -8731,7 +8731,7 @@ CASES.push({
         heading: (document.getElementById("gloss")?.textContent ?? "").trim() };
     });
     const before = await inspect();
-    // ⚠ **明治期が代表回答のとき**だけを見る（⚠ ほかの土地では出なくてよい）
+    // **明治期が代表回答のとき**だけを見る（ほかの土地では出なくてよい）
     const landClass = before.heading.match(/^ここは (.+) でした$/)?.[1];
     must(landClass, `明治期が代表回答でない（⚠ この検査が何も見ていない）: ${before.heading}`);
     must(before.count === 1 && before.button.match(/明治期の区分「(.+?)」の説明/)?.[1] === landClass, `畳んだ見出しの区分が、答え（${landClass}）と違う: ${before.count} つ・「${before.button}」`);
@@ -8739,21 +8739,21 @@ CASES.push({
     await button.click();
     const r = await inspect();
     must(r.open && r.isVisible, "押しても、解説が開かない");
-    // ⚠ **要約していない**（⚠ 出典の字と、全文が同じ）
+    // **要約していない**（出典の字と、全文が同じ）
     const original = r.legend.find(([name]) => name === landClass)?.[1]?.trim();
     must(original && original.length >= 20, `出典の解説を引けない（この検査が何も見ていない）: ${original}`);
     must(r.commentary === original, `解説が、出典の全文と違う: 「${r.commentary}」`);
-    // ⚠ **出典を名乗る**
+    // **出典を名乗る**
     must(/国土地理院/.test(r.credit), `解説が出典を名乗っていない: 「${r.credit}」`);
     return `${r.button}「${r.commentary.slice(0, 24)}…」${r.credit}`;
   },
 });
 
-// ⚠ **明治期を読み取れなかったとき、⚠ 断定しない**（2026-10-03。`docs/adr/0109`）。
+// **明治期を読み取れなかったとき、断定しない**（2026-10-03。`docs/adr/0109`）。
 //
-// ⚠ **前は「ここは 区分を特定できず でした」と見出しに出ていた**（⚠ 実測で再現した）。
-//   ⚠ **内部語が出るうえ、⚠ 読み取れなかったことを「でした」と言い切っていた**（掟 §1・§4）。
-// ⚠ **凡例のどの色とも一致しない画素**を返して突く（⚠ 不透明。⚠ 透明は別の経路＝該当なし）。
+// **前は「ここは 区分を特定できず でした」と見出しに出ていた**（実測で再現した）。
+//   **内部語が出るうえ、読み取れなかったことを「でした」と言い切っていた**（掟 §1・§4）。
+// **凡例のどの色とも一致しない画素**を返して突く（不透明。透明は別の経路＝該当なし）。
 {
   const colorNotInLegend = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAADG0lEQVR4nO3UoQEAAAiAMP9/Ws8wsLBOYnZ2gab5DgD+GACEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEGQCEHSWaLNR8PerJAAAAAElFTkSuQmCC", "base64");
   CASES.push({
@@ -8774,14 +8774,14 @@ CASES.push({
         return { heading: shownMarks("gloss"), labelText: shownMarks("glossSrc"), note: shownMarks("glossNote"),
                  fullText: document.body.innerText };
       });
-      // ⚠ **内部語を出さない**
+      // **内部語を出さない**
       must(!/区分を特定できず/.test(r.fullText), `内部語が画面に出ている: ${r.heading}`);
-      // ⚠ **読み取れなかったものを「でした」と言い切らない**
+      // **読み取れなかったものを「でした」と言い切らない**
       must(!/^ここは [^、]+ でした$/.test(r.heading),
         `読み取れなかったのに断定している: ${r.heading}`);
-      // ⚠ **読み取れなかったことを、⚠ 黙らない**（2026-10-03。`docs/adr/0109` の残件）。
-      //   ⚠ **前は「昔を名指す区分」のとき、⚠ 画面のどこにも出なかった**（⚠ 豊洲が実際にそう）。
-      //   ⚠ **「無い」と混ぜない。**⚠ **「読み取れませんでした」が出ること。**
+      // **読み取れなかったことを、黙らない**（2026-10-03。`docs/adr/0109` の残件）。
+      //   **前は「昔を名指す区分」のとき、画面のどこにも出なかった**（豊洲が実際にそう）。
+      //   **「無い」と混ぜない。****「読み取れませんでした」が出ること。**
       must(/読み取れませんでした/.test(r.fullText),
         `読み取れなかったことが、⚠ 画面のどこにも出ていない（⚠ 断り「${r.note}」）`);
       must(!/色が付いていません|範囲の外です/.test(r.fullText),
@@ -8844,7 +8844,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
       must(!r.absent, "/about に連絡先の節が無い");
       must(r.label === 1 && r.emailAddress === "contact@konjaku.hidetzu.work" && r.right <= r.width, `アドレスが字で見えない: ${JSON.stringify(r)}`);
       must(!/GitHub|Issue/.test(r.text) && !r.destination.some((h) => /github/.test(h)), "連絡先に GitHub の案内が残っている");
-      // ⚠ **扱いは `/privacy` が持つ**（⚠ ここで約束を増やさない）
+      // **扱いは `/privacy` が持つ**（ここで約束を増やさない）
       must(r.destination.some((h) => /privacy/.test(h)), "メールの扱いの行き先が無い");
       must(r.band === 4, `名乗りのメニューが ${r.band} 本ある（⚠ 4 本のまま、と決めてある）`);
       must(!r.horizontalOverflow, "画面が横にあふれている");
@@ -8901,25 +8901,25 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **どの言語の文書かを、⚠ ブラウザが読めること**（2026-10-10 に足した）。
+  // **どの言語の文書かを、ブラウザが読めること**（2026-10-10 に足した）。
   //
-  // ⚠ **静的検査は「配信物に `lang="ja"` の字が在る」を見ている。**
-  //   ⚠ **ここが見るのは、⚠ 解釈された結果**（⚠ `document.documentElement.lang`）。
-  //   ⚠ **同じ主張を 2 か所でしているのではない。**⚠ **字が在ることと、⚠ 根の要素に
-  //     属性として付くことは別**（⚠ `<html>` を省いた文書では、⚠ 字を足す場所が無い）。
+  // **静的検査は「配信物に `lang="ja"` の字が在る」を見ている。**
+  //   **ここが見るのは、解釈された結果**（`document.documentElement.lang`）。
+  //   **同じ主張を 2 か所でしているのではない。****字が在ることと、根の要素に
+  //     属性として付くことは別**（`<html>` を省いた文書では、字を足す場所が無い）。
   //
-  // ⚠ **実際に踏んだ（2026-10-10・本番）**: ⚠ **7 画面すべてで空だった。**
-  //   ⚠ **根の要素に属性が 1 つも無かった**（⚠ `<html>` を書いていなかったので）。
-  //   ⚠ **読み上げの声の言語は `lang` で決まる。**⚠ **日本語を日本語として読まない。**
+  // **実際に踏んだ（2026-10-10・本番）**: **7 画面すべてで空だった。**
+  //   **根の要素に属性が 1 つも無かった**（`<html>` を書いていなかったので）。
+  //   **読み上げの声の言語は `lang` で決まる。****日本語を日本語として読まない。**
   //
-  // ⚠ **1 ケースで 7 画面を回る**（⚠ 画面ごとに分けると、⚠ 地図を 7 回立ち上げることになる）。
+  // **1 ケースで 7 画面を回る**（画面ごとに分けると、地図を 7 回立ち上げることになる）。
   name: "どの画面も、日本語だと名乗っている",
   path: "/", origin: NEXT_BASE, viewport: SP,
   async check(page) {
     const screen = ["/", "/about", "/privacy", "/terms", "/deep", "/saved", "/take"];
     const loaded = [];
     for (const u of screen) {
-      // ⚠ **答えは待たない**（⚠ 見るのは根の要素だけ。⚠ 地図の往復に付き合わない）
+      // **答えは待たない**（見るのは根の要素だけ。地図の往復に付き合わない）
       await page.goto(NEXT_BASE + u, { waitUntil: "domcontentloaded" });
       const r = await page.evaluate(() => ({
         lang: document.documentElement.lang,
@@ -8935,18 +8935,18 @@ CASES.push({
   },
 });
 
-// ⚠ **年代を押したあと、⚠ 写真が届いたかどうかで言うことを変える**（2026-12-27）。
+// **年代を押したあと、写真が届いたかどうかで言うことを変える**（2026-12-27）。
 //
-// ⚠ **実際に踏んだ**: ⚠ **年代が並んだあとに写真を塞いで押すと、⚠ 画像が全部空でも
-//   ⚠ 「空中写真を出しています」と出た。**⚠ **押した時点で書いていて、⚠ 成否を見ていなかった。**
+// **実際に踏んだ**: **年代が並んだあとに写真を塞いで押すと、画像が全部空でも
+//   「空中写真を出しています」と出た。****押した時点で書いていて、成否を見ていなかった。**
 //
-// ⚠ **年代は、⚠ その地点の写真を読めたときだけ並ぶ。**⚠ **だから、⚠ 並ぶまでは本物を通し、
-//   ⚠ 押す直前に手を切り替える**（⚠ 最初から塞ぐと、⚠ 押すものが出ない）。
-// ⚠ **字を書き写さない。**⚠ **製品（`KonjakuWords.photoSay`）から借りる。**
+// **年代は、その地点の写真を読めたときだけ並ぶ。****だから、並ぶまでは本物を通し、
+//   押す直前に手を切り替える**（最初から塞ぐと、押すものが出ない）。
+// **字を書き写さない。****製品（`KonjakuWords.photoSay`）から借りる。**
 {
   const isPhotoMode = (u) => /\/xyz\/(ort_|gazo)/.test(u.href);
   const blockNumber = (u) => u.match(/xyz\/([^/]+)\/\d+\/(\d+)\/(\d+)\./).slice(1);
-  // ⚠ 1×1 の絵。⚠ **届いたことだけを作る**（⚠ 何が写っているかは見ない）
+  // 1×1 の絵。**届いたことだけを作る**（何が写っているかは見ない）
   const image = { status: 200, contentType: "image/png", body: Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
   const arrives = (route) => route.fulfill(image);
@@ -8954,11 +8954,11 @@ CASES.push({
   const open = async (page) => {
     const action = { current: (route) => route.fallback() };
     await page.route(isPhotoMode, (route) => action.current(route, blockNumber(route.request().url())));
-    // ⚠ **手を入れてから開き直す**（⚠ `setup` に置くと、⚠ ここから切り替えられない）
+    // **手を入れてから開き直す**（`setup` に置くと、ここから切り替えられない）
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitAnswer(page); await waitEras(page);
     await toPhoto(page); page.offset = 1;   // 1 つめの年代はもう届いている。まだ取っていない年代から押す
-    // ⚠ **出た字を全部控える。**⚠ **最後の字だけ見ると、⚠ 一瞬の嘘を見逃す。**
+    // **出た字を全部控える。****最後の字だけ見ると、一瞬の嘘を見逃す。**
     await page.evaluate(() => {
       const n = document.getElementById("eraNote");
       globalThis.__texts = [];
@@ -8999,7 +8999,7 @@ CASES.push({
     await click(page, 0);
     const failure = (await read(page)).failure;
     await waitForText(page, failure, "1 枚も届かないのに、読み込めなかったと言わない");
-    // ⚠ **猶予（1.2 秒）を過ぎても、⚠ 「まだ」に戻らない**
+    // **猶予（1.2 秒）を過ぎても、「まだ」に戻らない**
     await page.waitForTimeout(1600);
     const r = await read(page);
     must(!r.all.some((t) => t.includes(show)), `1 枚も届いていないのに「出しています」と言った: ${r.all.join(" → ")}`);
@@ -9056,7 +9056,7 @@ CASES.push({
     const action = await open(page);
     const ids = (await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era))).map((key) => ERA_LAYERS[key]);
     let pending = [];
-    // ⚠ **止める年代は、⚠ 毎回変える**（⚠ 一度届いた絵はブラウザが持っていて、⚠ 取りに行かない）
+    // **止める年代は、毎回変える**（一度届いた絵はブラウザが持っていて、取りに行かない）
     const holdPrevious = (i, next) => { pending = []; action.current = (route, [id]) => id === ids[i + page.offset] ? void pending.push(route) : next(route); };
     const letGo = async (how) => {
       must(pending.length > 0, "前の年代を 1 枚も止めていない（⚠ この検査が何も見ていない）");
@@ -9078,7 +9078,7 @@ CASES.push({
     await letGo(doesNotArrive);
     r = await read(page);
     must(isShown(r), `前の年代の失敗で、いまの字が変わった: ${r.text}`);
-    // ③ 地図に戻したあとに届く（⚠ 猶予の時計も一緒に止まること）
+    // ③ 地図に戻したあとに届く（猶予の時計も一緒に止まること）
     holdPrevious(4, arrives);
     await click(page, 4);
     await leavePhoto(page);
@@ -9089,8 +9089,8 @@ CASES.push({
     return "届く・失敗・地図に戻す の 3 通りとも、いまの表示のまま";   // 動かしても写真のまま（別の検査が見る）
   });
 
-  // ⚠ **一部の年代だけ読めないことを、⚠ 年代の並びのすぐ隣で言う**（2026-12-29）。
-  //   ⚠ **前は、⚠ 読めた年代だけを黙って並べていた**（⚠ 残っていないのと見分けられない。掟 §1）。
+  // **一部の年代だけ読めないことを、年代の並びのすぐ隣で言う**（2026-12-29）。
+  //   **前は、読めた年代だけを黙って並べていた**（残っていないのと見分けられない。掟 §1）。
   const unreadableEras = ["ort_USA10", "gazo1"];
   const isConfirmation = (route) => route.request().resourceType() === "fetch";
   const readNote = (page) => page.evaluate(() => {
@@ -9109,7 +9109,7 @@ CASES.push({
       for (const width of [320, 360, 390, 430, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         await page.waitForTimeout(150);
-        await toPhoto(page);                 // ⚠ 幅を変えると、⚠ 畳み直される
+        await toPhoto(page);                 // 幅を変えると、畳み直される
         const r = await readNote(page);
         must(r.emerges && r.text === "ほかの 2 年代は、うまく読み込めませんでした", `幅 ${width}: 読めない年代があると言っていない: ${JSON.stringify(r)}`);
         must(r.chip === 5, `幅 ${width}: 読めた年代の数が合わない: ${r.heading}・${r.chip}`);
@@ -9132,7 +9132,7 @@ CASES.push({
     } });
 
   add("地図の空中写真: 場所を変えたら、前の場所の断りが残らず、遅れても戻らない", async (page) => {
-    // ⚠ **隣のタイルまで動かす**（⚠ 同じタイルだと、⚠ 前の場所の取得と 1 本にまとまる）。
+    // **隣のタイルまで動かす**（同じタイルだと、前の場所の取得と 1 本にまとまる）。
     const original = await page.evaluate(([lat, lon]) => String(Konjaku.tileOf({ lon, lat }, 16).x),
       TOYOSU.slice(3).split(",").map(Number));
     const pending = [];
@@ -9162,7 +9162,7 @@ CASES.push({
     must((await readNote(page)).emerges, "前の場所で断りが出ていない（⚠ この検査が何も見ていない）");
     await move();
     await withoutNote("動かしたあとに");
-    // ② 前の場所の確認が、⚠ 動かしたあとに失敗する
+    // ② 前の場所の確認が、動かしたあとに失敗する
     stop = true;
     await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
     await waitAnswer(page);

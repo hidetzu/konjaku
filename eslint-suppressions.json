@@ -47,7 +47,7 @@
       "count": 1
     },
     "no-warning-comments": {
-      "count": 162
+      "count": 1
     }
   },
   "test/check/claim.mjs": {
@@ -55,12 +55,12 @@
       "count": 1
     },
     "no-warning-comments": {
-      "count": 87
+      "count": 4
     }
   },
   "test/check/credit.mjs": {
     "no-warning-comments": {
-      "count": 44
+      "count": 2
     }
   },
   "test/check/deliver.mjs": {
@@ -68,37 +68,27 @@
       "count": 2
     },
     "no-warning-comments": {
-      "count": 233
+      "count": 14
     }
   },
   "test/check/docs.mjs": {
     "no-warning-comments": {
-      "count": 114
+      "count": 2
     }
   },
   "test/check/guard.mjs": {
     "no-warning-comments": {
-      "count": 79
+      "count": 4
     }
   },
   "test/check/handoff-server.mjs": {
     "no-warning-comments": {
-      "count": 60
-    }
-  },
-  "test/check/imports.mjs": {
-    "no-warning-comments": {
-      "count": 20
-    }
-  },
-  "test/check/lib.mjs": {
-    "no-warning-comments": {
-      "count": 141
+      "count": 5
     }
   },
   "test/check/links.mjs": {
     "no-warning-comments": {
-      "count": 99
+      "count": 2
     }
   },
   "test/check/next.mjs": {
@@ -106,37 +96,27 @@
       "count": 2
     },
     "no-warning-comments": {
-      "count": 466
-    }
-  },
-  "test/check/roles.mjs": {
-    "no-warning-comments": {
-      "count": 14
+      "count": 25
     }
   },
   "test/check/safety.mjs": {
     "no-warning-comments": {
-      "count": 312
+      "count": 19
     }
   },
   "test/check/saved.mjs": {
     "no-warning-comments": {
-      "count": 56
+      "count": 5
     }
   },
   "test/check/syntax.mjs": {
     "no-warning-comments": {
-      "count": 44
-    }
-  },
-  "test/handoff-fake-d1.mjs": {
-    "no-warning-comments": {
-      "count": 11
+      "count": 1
     }
   },
   "test/render-scope.mjs": {
     "no-warning-comments": {
-      "count": 74
+      "count": 3
     }
   },
   "test/render.mjs": {
@@ -144,12 +124,7 @@
       "count": 1
     },
     "no-warning-comments": {
-      "count": 104
-    }
-  },
-  "test/render/lib.mjs": {
-    "no-warning-comments": {
-      "count": 52
+      "count": 3
     }
   },
   "test/render/next.mjs": {
@@ -157,22 +132,7 @@
       "count": 4
     },
     "no-warning-comments": {
-      "count": 1128
-    }
-  },
-  "test/render/shelf.mjs": {
-    "no-warning-comments": {
-      "count": 15
-    }
-  },
-  "test/search-check.mjs": {
-    "no-warning-comments": {
-      "count": 56
-    }
-  },
-  "test/search-live-check.mjs": {
-    "no-warning-comments": {
-      "count": 14
+      "count": 57
     }
   },
   "test/unit/ground.test.mjs": {

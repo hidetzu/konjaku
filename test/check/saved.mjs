@@ -1,13 +1,13 @@
-// 静的検査 — 保存した場所の控え（⚠ **何を保存し、⚠ どこに置き、⚠ 何を送らないか**）
+// 静的検査 — 保存した場所の控え（**何を保存し、どこに置き、何を送らないか**）
 //
-// ⚠ **端末の控えは DOM も地図も持たない**（`.claude/rules/javascript.md`）。
-//   ⚠ **だからここで、⚠ ブラウザ抜きで実際に動かして確かめられる。**
-//   ⚠ **字面を見るだけの検査にしない**（⚠ 字面は、⚠ 中身を消しても残る）。
+// **端末の控えは DOM も地図も持たない**（`.claude/rules/javascript.md`）。
+//   **だからここで、ブラウザ抜きで実際に動かして確かめられる。**
+//   **字面を見るだけの検査にしない**（字面は、中身を消しても残る）。
 //
-// ⚠ **守っているのは 3 つ**:
-//     ⚠ 同じ場所を二重に持たない（⚠ 地図の中心は指で動くので、⚠ 厳密一致では防げない）
-//     ⚠ 置き場が読めないことと、⚠ 1 件も無いことを分ける（`CLAUDE.md` §1）
-//     ⚠ 控えに、⚠ こちらへ送る仕掛けが無い
+// **守っているのは 3 つ**:
+//     同じ場所を二重に持たない（地図の中心は指で動くので、厳密一致では防げない）
+//     置き場が読めないことと、1 件も無いことを分ける（`CLAUDE.md` §1）
+//     控えに、こちらへ送る仕掛けが無い
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,10 +19,10 @@ head("保存した場所");
 const NEXT = join(ROOT, "public");
 const src = readFileSync(join(NEXT, "infra/saved/saved-places.js"), "utf8");
 
-// ⚠ **実際に動かす。**⚠ **classic script なので、⚠ 別の器を作って評価する。**
-// ⚠ **器に、⚠ ブラウザにも Node にも在るものだけを渡す。**
-//   ⚠ **端末の控えが使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
-//   ⚠ **DOM も `localStorage` も渡さない。**⚠ 渡すと、⚠ 依っていても気づけない。
+// **実際に動かす。****classic script なので、別の器を作って評価する。**
+// **器に、ブラウザにも Node にも在るものだけを渡す。**
+//   **端末の控えが使ってよいのは、ここに書いたものだけ**という宣言でもある。
+//   **DOM も `localStorage` も渡さない。**渡すと、依っていても気づけない。
 const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "infra/saved/saved-places.js"], {
   TextEncoder, TextDecoder,
   btoa: (s) => Buffer.from(s, "binary").toString("base64"),
@@ -106,10 +106,10 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
 }
 
 {
-  // ---- ⚠ ① 同じ場所を二重に持たない ----
-  // ⚠ **地図の中心は指で少し動く。**⚠ **厳密一致では、⚠ 同じ交差点が何件も溜まる。**
+  // ---- ① 同じ場所を二重に持たない ----
+  // **地図の中心は指で少し動く。****厳密一致では、同じ交差点が何件も溜まる。**
   const TOYOSU = { lon: 139.7967, lat: 35.6553, at: 1 };
-  const adjacent = { lon: 139.7968, lat: 35.6553, at: 2 };   // ⚠ 約 9m
+  const adjacent = { lon: 139.7968, lat: 35.6553, at: 2 };   // 約 9m
   const URAYASU = { lon: 139.9020, lat: 35.6540, at: 3 };
   let l = S.add(S.add([], TOYOSU), adjacent);
   const duplicate = l.length;
@@ -124,8 +124,8 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
 }
 
 {
-  // ---- ⚠ ② 「読めなかった」と「1 件も無い」を分ける ----
-  // ⚠ **混ぜると、⚠ 保存したのに消えたのか、⚠ まだ保存していないのかが分からなくなる。**
+  // ---- ② 「読めなかった」と「1 件も無い」を分ける ----
+  // **混ぜると、保存したのに消えたのか、まだ保存していないのかが分からなくなる。**
   const empty = S.load({ getItem: () => null });
   const broken = S.load({ getItem: () => "{" });
   const notArray = S.load({ getItem: () => '{"a":1}' });
@@ -140,8 +140,8 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
 }
 
 {
-  // ---- ⚠ ③ 置き場に書けなかったら、⚠ 失敗を返す ----
-  // ⚠ **握りつぶすと、⚠ 保存できていないのに「保存ずみ」と出る。**
+  // ---- ③ 置き場に書けなかったら、失敗を返す ----
+  // **握りつぶすと、保存できていないのに「保存ずみ」と出る。**
   const box = {}, wrote = S.save({ setItem: (k, v) => { box[k] = v; }, getItem: (k) => box[k] ?? null }, []);
   const isSilent = S.save({ setItem: () => {}, getItem: () => null }, []);   // 投げずに、書いてもいない
   const cannotSave = S.save({ setItem: () => { throw new Error("満杯"); } }, []);
@@ -151,9 +151,9 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
 }
 
 {
-  // ---- ⚠ ④ 控えを、⚠ こちらへ送らない ----
-  // ⚠ **このサービスは「地名も座標も送らない」を設計にしている**。
-  //   ⚠ **保存の控えは、⚠ 地名と座標そのもの。**⚠ **送る仕掛けを持たせない。**
+  // ---- ④ 控えを、こちらへ送らない ----
+  // **このサービスは「地名も座標も送らない」を設計にしている**。
+  //   **保存の控えは、地名と座標そのもの。****送る仕掛けを持たせない。**
   const send = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|navigator\.connection/;
   send.test(src)
     ? bad("保存の控えに、⚠ 外へ送る仕掛けが入っている（⚠ 地名と座標そのものなので、⚠ 送らない）")
@@ -161,13 +161,13 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
 }
 
 {
-  // ---- ⚠ ⑤ 市区町村の表 ----
-  // ⚠ **町名だけでは、⚠ どこの町か分からない**（⚠ 利用者役 3 名中 1 名: 「猫実」が浦安だと分からない）。
-  // ⚠ **市区町村名だけでも足りない。**⚠ **1,919 件のうち 27 件が重なる**（⚠ 府中市・伊達市 ほか）。
-  //   ⚠ **重なるものにだけ都道府県を足す**（⚠ 判定は、市区町村の表を作るときの事前処理）。
+  // ---- ⑤ 市区町村の表 ----
+  // **町名だけでは、どこの町か分からない**（利用者役 3 名中 1 名: 「猫実」が浦安だと分からない）。
+  // **市区町村名だけでも足りない。****1,919 件のうち 27 件が重なる**（府中市・伊達市 ほか）。
+  //   **重なるものにだけ都道府県を足す**（判定は、市区町村の表を作るときの事前処理）。
   //
-  // ⚠ **ここで見るのは、⚠ 表そのものの主張が守られているか。**
-  //   ⚠ **件数は書かない**（⚠ 走者が名乗る。`CLAUDE.md` §6）。⚠ **表から数える。**
+  // **ここで見るのは、表そのものの主張が守られているか。**
+  //   **件数は書かない**（走者が名乗る。`CLAUDE.md` §6）。**表から数える。**
   let t = null;
   try { t = JSON.parse(readFileSync(join(NEXT, "data", "muni.json"), "utf8")); } catch { /* 下で落とす */ }
   if (!t?.muni) {
@@ -178,13 +178,13 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
     for (const v of name) count.set(v, (count.get(v) ?? 0) + 1);
     const overlapping = [...count].filter(([, n]) => n > 1).map(([k]) => k).sort();
     const declared = [...(t.unresolved ?? [])].sort();
-    // ⚠ **残っている重なりを、⚠ 表が自分で申告しているか。**⚠ **黙って持たない。**
+    // **残っている重なりを、表が自分で申告しているか。****黙って持たない。**
     const isSame = overlapping.length === declared.length && overlapping.every((v, i) => v === declared[i]);
     isSame
       ? ok(`市区町村の表は、⚠ 残っている同名を自分で申告している（⚠ ${name.length} 件中 ${overlapping.length} 件 ／ ⚠ ${overlapping.join("・") || "無し"}）`)
       : bad(`市区町村の表の同名が、⚠ 申告と合っていない（⚠ 実際 ${overlapping.join("・") || "無し"} ／ ⚠ 申告 ${declared.join("・") || "無し"}）`);
 
-    // ⚠ **出典が無い表を配らない**（⚠ 確かめようがない）
+    // **出典が無い表を配らない**（確かめようがない）
     t.source?.url && t.source?.name && t.source?.retrieved_at
       ? ok(`市区町村の表は、⚠ 出典と取得日を名乗る（${t.source.name} ／ ${t.source.retrieved_at}）`)
       : bad("市区町村の表に、⚠ 出典か取得日が無い（⚠ どこから来た表か確かめられない）");
@@ -192,18 +192,18 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
 }
 
 {
-  // ---- ⚠ ⑥ 別の端末へ手渡す ----
-  // ⚠ **サーバに置かない**（`docs/adr/0048` の 3）。⚠ **URL に載せて渡す。**
-  // ⚠ **端末の控えは DOM も圧縮も持たない。**⚠ **圧縮は渡してもらう**
-  //   （⚠ ブラウザは `CompressionStream`、⚠ ここは `node:zlib`）。
-  //   ⚠ **持たせると、⚠ 検査がブラウザ抜きで回せなくなる。**
+  // ---- ⑥ 別の端末へ手渡す ----
+  // **サーバに置かない**（`docs/adr/0048` の 3）。**URL に載せて渡す。**
+  // **端末の控えは DOM も圧縮も持たない。****圧縮は渡してもらう**
+  //   （ブラウザは `CompressionStream`、ここは `node:zlib`）。
+  //   **持たせると、検査がブラウザ抜きで回せなくなる。**
   const { gzipSync, gunzipSync } = await import("node:zlib");
   const gz = (t) => gzipSync(Buffer.from(t, "utf8"), { level: 9 }).toString("base64url");
   const ungz = (t) => gunzipSync(Buffer.from(t, "base64url")).toString("utf8");
-  // ⚠ **座標は、⚠ 細かい桁まで入れる。**⚠ **キリのよい値だと、⚠ 桁を落としても気づけない**
-  //   （⚠ 実際に踏んだ: ⚠ 0.01 刻みだと 2 桁に丸めても同じ値になり、⚠ 素通りした）。
-  //   ⚠ **桁は 50m の判定（`SAME_M`）に効く。**⚠ **2 桁だとおよそ 1km で、⚠ 別の場所が同じになる。**
-  // ⚠ **明治期は半分だけ持たせる**（⚠ 控えていない行が null のまま戻ることも見る。`docs/adr/0122`）。
+  // **座標は、細かい桁まで入れる。****キリのよい値だと、桁を落としても気づけない**
+  //   （実際に踏んだ: 0.01 刻みだと 2 桁に丸めても同じ値になり、素通りした）。
+  //   **桁は 50m の判定（`SAME_M`）に効く。****2 桁だとおよそ 1km で、別の場所が同じになる。**
+  // **明治期は半分だけ持たせる**（控えていない行が null のまま戻ることも見る。`docs/adr/0122`）。
   const create = (n) => Array.from({ length: n }, (_, i) => ({
     lat: 35.65531 + i * 0.01234, lon: 139.79672 + i * 0.01234,
     name: "東京都江東区豊洲三丁目", value: "旧水部", at: 1756400000000 + i * 86400000,
@@ -213,9 +213,9 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
   const packedText = await S.toText(create(50), gz);
   const restoredRaw = await S.fromText(raw, null);
   const restoredPacked = await S.fromText(packedText, ungz);
-  // ⚠ **件数だけを見ない。**⚠ **中身も戻っているかを見る**
-  //   （⚠ 実際に踏んだ: ⚠ **名前を捨てても件数は 50 のままで、⚠ 素通りした**）。
-  //   ⚠ **座標は 5 桁で丸めて渡している**（⚠ おおよそ 1m）ので、⚠ **こちらも丸めて比べる。**
+  // **件数だけを見ない。****中身も戻っているかを見る**
+  //   （実際に踏んだ: **名前を捨てても件数は 50 のままで、素通りした**）。
+  //   **座標は 5 桁で丸めて渡している**（おおよそ 1m）ので、**こちらも丸めて比べる。**
   const original = create(50);
   const isIntact = (returned) => Array.isArray(returned) && returned.length === original.length &&
     original.every((r, i) => {
@@ -239,10 +239,10 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
   lengthOf < 2000 ? ok(`保存した場所 50 件は、URL で渡せる 2,000 文字に収まる（${lengthOf} 文字）`)
     : bad(`保存した場所 50 件が、URL で渡せる 2,000 文字を超えた（${lengthOf} 文字）`);
 
-  // ⚠ **明治期は末尾に足しただけで、⚠ 版は上げていない**（2026-11-21。`docs/adr/0122`）。
-  //   ⚠ **両向きを見る。**
-  //   ⚠ 前の端末が出した 5 つの並びを、⚠ いまの受け手が読める（明治期は null）。
-  //   ⚠ いまの並びの先頭 5 つが、⚠ 前の受け手の読む順のまま（⚠ 前の受け手は 6 つ目を捨てる）。
+  // **明治期は末尾に足しただけで、版は上げていない**（2026-11-21。`docs/adr/0122`）。
+  //   **両向きを見る。**
+  //   前の端末が出した 5 つの並びを、いまの受け手が読める（明治期は null）。
+  //   いまの並びの先頭 5 つが、前の受け手の読む順のまま（前の受け手は 6 つ目を捨てる）。
   {
     const previousText = "1" + Buffer.from(JSON.stringify([[35.65531, 139.79672, "豊洲", "旧水部", 100]]), "utf8")
       .toString("base64url");
@@ -256,14 +256,14 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
       : bad(`明治期を足した手渡しが、⚠ 前の形と食い違う（前から ${JSON.stringify(fromFront)} / いまの 2 件目 ${JSON.stringify(currentOrder[1])}）`);
   }
 
-  // ⚠ **知らない版を、⚠ 黙って空にしない**（⚠ 「0 件だった」と読ませない）
+  // **知らない版を、黙って空にしない**（「0 件だった」と読ませない）
   const unknownArgs = await S.fromText("9abc", ungz);
   const broken = await S.fromText("1***", ungz);
   unknownArgs === null && broken === null
     ? ok("手渡しの字が読めないときは、⚠ 空ではなく「読めない」を返す")
     : bad(`読めない字を、⚠ 空として返している（知らない版 ${JSON.stringify(unknownArgs)} / 壊れ ${JSON.stringify(broken)}）`);
 
-  // ⚠ **混ぜるのは足すだけ。**⚠ **消さない。**⚠ **先に見つけたほうを残す。**
+  // **混ぜるのは足すだけ。****消さない。****先に見つけたほうを残す。**
   const current = [{ lat: 35, lon: 139, name: null, value: "旧水部", at: 200, meiji: null }];
   const received = [{ lat: 35.0001, lon: 139.0001, name: "豊洲", value: "旧水部", at: 100, meiji: "泥地" },
                 { lat: 36, lon: 140, name: "別", value: "低地", at: 300 }];
@@ -274,8 +274,8 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
     ? ok("手渡しを混ぜると、⚠ 足すだけで消さない（⚠ 先に見つけた時刻を残し、⚠ 名前と明治期の区分は在るほうを採る）")
     : bad(`手渡しの混ぜ方が違う（${m.list.length} 件・足した ${m.added}・重なった ${m.duplicated}・at ${sameItem?.at}・name ${sameItem?.name}・meiji ${sameItem?.meiji}）`);
 
-  // ⚠ **一覧の 1 行は、⚠ 出典を名乗る**（2026-11-21。Owner 判断。`docs/adr/0122`）。
-  //   ⚠ **控えていない行には何も出さない**（⚠ 「無かった」と言わない）。
+  // **一覧の 1 行は、出典を名乗る**（2026-11-21。Owner 判断。`docs/adr/0122`）。
+  //   **控えていない行には何も出さない**（「無かった」と言わない）。
   {
     const A = loadScript("text/answer.js").KonjakuAnswer;
     const returnedValue = A?.savedPast?.("田");
@@ -287,7 +287,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point
       : bad(`一覧の明治期の行が違う（「${text}」／ 空のとき ${JSON.stringify(empty)}）`);
   }
 
-  // ⚠ **座標が無いものは渡さない**（⚠ 戻れない記録を混ぜない）
+  // **座標が無いものは渡さない**（戻れない記録を混ぜない）
   const withoutCoordinates = await S.fromText(await S.toText(
     [{ lat: NaN, lon: 139, name: "x", value: "y", at: 1 }, ...create(1)], null), null);
   withoutCoordinates?.length === 1

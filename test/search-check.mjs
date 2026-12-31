@@ -10,20 +10,20 @@
 // 検査用に写しを作ると、直したつもりで本番が直っていない状態が作れてしまう。
 //
 // 実行: node test/search-check.mjs
-//   （既定）           … ⚠ **fixture で回す。⚠ 外へは 1 本も出ない**
-//   --live             … ⚠ **本物の地理院を叩く**（⚠ 1.5 秒あけて 1 語ずつ。⚠ 42 語で 63 秒以上）
-//   --update-fixtures  … ⚠ **本物を叩いて fixture を取り直す**（⚠ 明示的な操作。⚠ CI では走らせない）
+//   （既定）           … **fixture で回す。外へは 1 本も出ない**
+//   --live             … **本物の地理院を叩く**（1.5 秒あけて 1 語ずつ。42 語で 63 秒以上）
+//   --update-fixtures  … **本物を叩いて fixture を取り直す**（明示的な操作。CI では走らせない）
 //
-// ⚠ **既定を fixture にした理由**（2026-08-22。hidetzu/konjaku#204）:
-//   ⚠ **実測（CI）**: 42 語の回帰が **73 秒**で、⚠ **静的ジョブ 85 秒の 86%** を占めていた。
-//   ⚠ **その大半は待ち**（10req/10秒 の制限に合わせた 1.5 秒 × 42 語 ＝ 最低 63 秒）。
-//   ⚠ **ここで見たいのは「こちらの並べ替えが正しいか」**であって、
-//     ⚠ **地理院がいま生きているかではない。**
+// **既定を fixture にした理由**（2026-08-22。hidetzu/konjaku#204）:
+//   **実測（CI）**: 42 語の回帰が **73 秒**で、**静的ジョブ 85 秒の 86%** を占めていた。
+//   **その大半は待ち**（10req/10秒 の制限に合わせた 1.5 秒 × 42 語 ＝ 最低 63 秒）。
+//   **ここで見たいのは「こちらの並べ替えが正しいか」**であって、
+//     **地理院がいま生きているかではない。**
 //
-// ⚠ **ただし、⚠ 誰も相手先を見なくなってはいけない**（CLAUDE.md §9 の裏返し）。
-//   ⚠ **本物との疎通は `test/search-live-check.mjs` が、⚠ 定期・手動で数語だけ確かめる。**
+// **ただし、誰も相手先を見なくなってはいけない**（CLAUDE.md §9 の裏返し）。
+//   **本物との疎通は `test/search-live-check.mjs` が、定期・手動で数語だけ確かめる。**
 //
-// ⚠ 住所検索は 10req/10秒 の制限がある。⚠ **本物を叩くときだけ** 1.5 秒あける。
+// 住所検索は 10req/10秒 の制限がある。**本物を叩くときだけ** 1.5 秒あける。
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -31,17 +31,17 @@ import { dateString } from "../public/domain/record-date.js";
 import { loadScript, readOutsideWith } from "./unit/lib.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-// ⚠ **fixture は `git` に載せる**（2026-08-22。hidetzu/konjaku#204）。
-//   ⚠ **`.artifacts/` は捨てる場所**なので、⚠ **CI には存在しなかった。**
+// **fixture は `git` に載せる**（2026-08-22。hidetzu/konjaku#204）。
+//   **`.artifacts/` は捨てる場所**なので、**CI には存在しなかった。**
 const FIX = join(ROOT, "test", "fixtures", "search");
 const LIVE = process.argv.includes("--live");
 const UPDATE = process.argv.includes("--update-fixtures");
-// ⚠ **`--offline` は、⚠ もう既定。**⚠ **古い呼び方を落とさない**（受けるが何もしない）。
+// **`--offline` は、もう既定。****古い呼び方を落とさない**（受けるが何もしない）。
 const ONLINE = LIVE || UPDATE;
-// ⚠ **口はここに書かない**（2026-08-22。hidetzu/konjaku#181）。
-//   ⚠ **前は画面の部品と同じ URL を写していた。**⚠ 掟: 同じ問いに答える実装を2つ持たない。
-//   ⚠ **写していたせいで、⚠ 42 語は本番の取得経路を 1 度も通っていなかった。**
-//   ⚠ **確かめていたのは「検査自身が書いた通信」**で、⚠ 出荷するコードではなかった。
+// **口はここに書かない**（2026-08-22。hidetzu/konjaku#181）。
+//   **前は画面の部品と同じ URL を写していた。**掟: 同じ問いに答える実装を2つ持たない。
+//   **写していたせいで、42 語は本番の取得経路を 1 度も通っていなかった。**
+//   **確かめていたのは「検査自身が書いた通信」**で、出荷するコードではなかった。
 const GAP_MS = 1500;
 
 // ---- 回帰リスト（42語）----
@@ -123,7 +123,7 @@ const POI_WORDS = [
   ["幕張", /^幕張/],
   ["東京スカイツリー", /^東京スカイツリー/],
   ["横浜スタジアム", /^横浜スタジアム/],
-  // ⚠ 「梅田」は CITY_WORDS に既にある（足立区梅田と大阪市北区梅田で決められない語）。
+  // 「梅田」は CITY_WORDS に既にある（足立区梅田と大阪市北区梅田で決められない語）。
   //   駅の規則を入れても行政地名を追い越さないことは、そちらの期待値がそのまま検査する。
   //   同じ語を2回入れると、片方だけ通ったときに気づけない。
 ];
@@ -143,25 +143,25 @@ const { createGsiAddressSearch } = loadScript("infra/place/gsi-address-search.js
 let failed = 0, unverified = 0;
 const ok   = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`);
 const bad  = (m) => { failed++; console.log(`  \x1b[31m✗\x1b[0m ${m}`); };
-// ⚠ **相手が返さなかったことを、こちらの不具合として落とさない**（CLAUDE.md §9）。
-//   ⚠ 「並びが悪い」と「その場所を返してこなかった」は別のこと。
-//   ⚠ **黙って通さない。**保留として数え、最後に必ず件数を出す。
+// **相手が返さなかったことを、こちらの不具合として落とさない**（CLAUDE.md §9）。
+//   「並びが悪い」と「その場所を返してこなかった」は別のこと。
+//   **黙って通さない。**保留として数え、最後に必ず件数を出す。
 const skip = (m) => { unverified++; console.log(`  \x1b[33m?\x1b[0m ${m}`); };
 const head = (m) => console.log(`\n\x1b[1m${m}\x1b[0m`);
 
-// ⚠ **取ってくるのは、⚠ 本番の口**（`public/infra/place/gsi-address-search.js`）。
-//   ⚠ **fixture は「fetch の応答」として渡す。**⚠ **口は差し替えない。**
-//   ⚠ **こうすると、⚠ 42 語を回すたびに ⚠ 本番の URL 組み立て・状態判定・
-//     応答の形の検査・再試行が通る**（⚠ 外へは 1 本も出ない）。
-//   ⚠ **前は fixture を直接読んでいたので、⚠ そこが 1 度も検査されていなかった。**
-// ⚠ **fixture を HTTP の応答のふりで返す。**⚠ 口から見ると、⚠ 本物と同じ形
+// **取ってくるのは、本番の口**（`public/infra/place/gsi-address-search.js`）。
+//   **fixture は「fetch の応答」として渡す。****口は差し替えない。**
+//   **こうすると、42 語を回すたびに 本番の URL 組み立て・状態判定・
+//     応答の形の検査・再試行が通る**（外へは 1 本も出ない）。
+//   **前は fixture を直接読んでいたので、そこが 1 度も検査されていなかった。**
+// **fixture を HTTP の応答のふりで返す。**口から見ると、本物と同じ形
 let missingFixture = "";
 const fixtureFetch = async (url) => {
   const w = decodeURIComponent(new URL(url).searchParams.get("q") ?? "");
   const file = join(FIX, encodeURIComponent(w) + ".json");
   let body;
-  // ⚠ **fixture の欠けは、⚠ こちらの落ち度**（2026-08-22 に踏んだ）。
-  //   ⚠ **「取れなかった」と混ぜない。**⚠ 相手の話ではないので、⚠ **保留にせず落とす。**
+  // **fixture の欠けは、こちらの落ち度**（2026-08-22 に踏んだ）。
+  //   **「取れなかった」と混ぜない。**相手の話ではないので、**保留にせず落とす。**
   try { body = JSON.parse(await readFile(file, "utf8")); }
   catch {
     // 投げた物は、口が「届かない」に替える。こちらの落ち度だと分かるように、別に控える
@@ -171,8 +171,8 @@ const fixtureFetch = async (url) => {
   return { ok: true, status: 200, json: async () => body };
 };
 
-// ⚠ **取り直しのときだけ、⚠ 本物を叩いて控える。**⚠ **`--live` では書き換えない**
-//   （⚠ 書き換えると、⚠ 落ちるはずの回帰が、⚠ 新しい応答で塗り替えられて通る）。
+// **取り直しのときだけ、本物を叩いて控える。****`--live` では書き換えない**
+//   （書き換えると、落ちるはずの回帰が、新しい応答で塗り替えられて通る）。
 let askedAt = "";   // 口が頼んだ住所（探す語の手前まで）。写しは持たない
 const recordingFetch = async (url, init) => {
   askedAt = url.slice(0, url.lastIndexOf("=") + 1);
@@ -198,9 +198,9 @@ const listeningFetch = async (url, init) => {
 const { searchAddress } = createGsiAddressSearch({ readOutside: readOutsideWith(listeningFetch) });
 const SHOWN = 8;   // 画面に出す件数
 
-// ⚠ **何で回したかを、⚠ 必ず名乗る**（2026-08-22。hidetzu/konjaku#204）。
-//   ⚠ **fixture で回したのに「42 語を確かめた」とだけ出すと、
-//     ⚠ 相手先を見た検査だと読まれる。**
+// **何で回したかを、必ず名乗る**（2026-08-22。hidetzu/konjaku#204）。
+//   **fixture で回したのに「42 語を確かめた」とだけ出すと、
+//     相手先を見た検査だと読まれる。**
 const meta = ONLINE ? null : await readFile(join(FIX, "_meta.json"), "utf8")
   .then(JSON.parse).catch(() => null);
 if (!ONLINE) {
@@ -218,9 +218,9 @@ if (!ONLINE) {
   head(`検索の並び（${WORDS.length}語 / ⚠ **本物の地理院**${UPDATE ? " ・ fixture を取り直す" : ""}）`);
 }
 const rows = [];
-// ⚠ 応答そのものが取れなかった語。⚠ **相手の側の話**なので、rows とは別に持つ
+// 応答そのものが取れなかった語。**相手の側の話**なので、rows とは別に持つ
 const unfetched = [];
-// ⚠ 応答は返ったが 0 件だった語。⚠ **これも相手の側**（こちらは並べ替える材料が無い）
+// 応答は返ったが 0 件だった語。**これも相手の側**（こちらは並べ替える材料が無い）
 const empty = [];
 for (const [w, expect] of WORDS) {
   missingFixture = ""; receivedTitles = [];
@@ -241,8 +241,8 @@ for (const [w, expect] of WORDS) {
   rows.push({ w, at, top: value[0].title });
 }
 
-// ⚠ **取り直したら、⚠ いつ取ったかを刻む**（2026-08-22。hidetzu/konjaku#204）。
-//   ⚠ **刻まないと、⚠ 「いつの応答で回したか」を誰も言えなくなる。**
+// **取り直したら、いつ取ったかを刻む**（2026-08-22。hidetzu/konjaku#204）。
+//   **刻まないと、「いつの応答で回したか」を誰も言えなくなる。**
 if (UPDATE) {
   await writeFile(join(FIX, "_meta.json"), JSON.stringify({
     takenAt: dateString(),
@@ -254,9 +254,9 @@ if (UPDATE) {
   console.log(`\n  fixture を取り直した（${WORDS.length} 語 ／ test/fixtures/search/）`);
 }
 
-// ⚠ **1 語も測れていないときだけ落とす。**
-//   ⚠ 「何語か測れなかった」で落とすのは、⚠ **相手がいま何を返すかを主張している**のと同じ
-//   （CLAUDE.md §9）。⚠ ただし **0 件で緑にはしない**（1 語も確かめていない）。
+// **1 語も測れていないときだけ落とす。**
+//   「何語か測れなかった」で落とすのは、**相手がいま何を返すかを主張している**のと同じ
+//   （CLAUDE.md §9）。ただし **0 件で緑にはしない**（1 語も確かめていない）。
 if (!rows.length) {
   bad(`${WORDS.length} 語とも判定できませんでした`
     + `（取得できず ${unfetched.length} 語 ／ 応答が 0 件 ${empty.length} 語）`
@@ -272,8 +272,8 @@ for (const r of rows)
     + ` ${r.w.padEnd(7)} ${r.top}`);
 
 const hit = (list, i) => list.filter(([w]) => rows.find((r) => r.w === w)?.at === i).length;
-// ⚠ **分母は「主張できる語」だけ**（CLAUDE.md §6: 主張範囲の分母で書く）。
-//   ⚠ `at < 0` は「応答のどこにも期待地が入っていなかった」＝ ⚠ **相手が返さなかった**。
+// **分母は「主張できる語」だけ**（CLAUDE.md §6: 主張範囲の分母で書く）。
+//   `at < 0` は「応答のどこにも期待地が入っていなかった」＝ **相手が返さなかった**。
 const GROUP = { city: CITY_WORDS, landfill: LANDFILL_WORDS };
 const wordsOf = (k) => GROUP[k] ?? WORDS;
 const seenIn = (k) => wordsOf(k).filter(([w]) => (rows.find((r) => r.w === w)?.at ?? -1) >= 0).length;
@@ -285,10 +285,10 @@ const got = {
 };
 
 head("指標");
-// ⚠ **こちらの正しさだけを主張する。**
-//   ⚠ 届かなかったときに、⚠ **欠けた語が全部当たっていたとしても届かない**なら、
-//     それは並べ替えの問題＝ ⚠ **こちらの不具合**なので落とす。
-//   ⚠ 欠けた語しだいで届きうるなら、⚠ **判定できない**（相手の返事に依存する）。
+// **こちらの正しさだけを主張する。**
+//   届かなかったときに、**欠けた語が全部当たっていたとしても届かない**なら、
+//     それは並べ替えの問題＝ **こちらの不具合**なので落とす。
+//   欠けた語しだいで届きうるなら、**判定できない**（相手の返事に依存する）。
 for (const [k, v] of Object.entries(LINE)) {
   const n = got[k], d = seenIn(k), miss = wordsOf(k).length - d;
   const m = `${v.label}: ${n}/${d}（合格 ${v.min} 以上・修正前 ${v.base}）`;
@@ -299,20 +299,20 @@ for (const [k, v] of Object.entries(LINE)) {
     bad(`${m}。⚠ 応答に無かった ${miss} 語が全部 1 位でも届かない＝並べ替えの問題`);
 }
 {
-  // ⚠ **応答に入っているのに画面に出せない**のは、⚠ こちらの並べ替えの責任。
-  //   ⚠ 応答に入っていない語（`at < 0`）は、⚠ **ここでは数えない。**
+  // **応答に入っているのに画面に出せない**のは、こちらの並べ替えの責任。
+  //   応答に入っていない語（`at < 0`）は、**ここでは数えない。**
   const out = rows.filter((r) => r.at >= SHOWN);
   const miss = rows.filter((r) => r.at < 0);
   out.length ? bad(`上位${SHOWN}件に出ない語: ${out.map((r) => r.w).join("、")}（合格 0）`)
              : ok(`上位${SHOWN}件に出ない語: 0（合格 0）`
                  + (miss.length ? `。⚠ 応答に無かった ${miss.length} 語は数えていない` : ""));
 }
-// ⚠ **取得の検査は `test/repository-check.mjs` へ出した**（2026-08-22。hidetzu/konjaku#181）。
-//   ⚠ **ここが見るのは「こちらの並べ替え」だけ。**⚠ 通信の作りは、⚠ 向こうが見る。
+// **取得の検査は `test/repository-check.mjs` へ出した**（2026-08-22。hidetzu/konjaku#181）。
+//   **ここが見るのは「こちらの並べ替え」だけ。**通信の作りは、向こうが見る。
 
-// ---- ⚠ 判定できなかったぶんを、必ず出す ----
-// ⚠ **黙って減らさない。**⚠ 保留が増えていることに気づけないと、
-//   ⚠ **「落ちない検査」になったのに緑で通る**（掟: 検査が測っていないことを確認済みと言わない）。
+// ---- 判定できなかったぶんを、必ず出す ----
+// **黙って減らさない。**保留が増えていることに気づけないと、
+//   **「落ちない検査」になったのに緑で通る**（掟: 検査が測っていないことを確認済みと言わない）。
 head("判定できなかったぶん");
 {
   const miss = rows.filter((r) => r.at < 0);
@@ -324,7 +324,7 @@ head("判定できなかったぶん");
   if (miss.length)
     console.log(`  応答に期待した場所が入っていなかった: ${miss.length} 語（${miss.map((r) => r.w).join("、")}）`);
   if (!all) console.log(`  0 語（${WORDS.length} 語すべて判定できた）`);
-  // ⚠ **全語が判定できないなら落とす。**⚠ 1 語も確かめていないのに緑にしない
+  // **全語が判定できないなら落とす。**1 語も確かめていないのに緑にしない
   //   （既存の「0 件で緑にしない」と同じ考え）。
   if (all >= WORDS.length)
     bad(`${WORDS.length} 語すべてを判定できていない（⚠ 1 語も確かめていないので緑にしない）`);

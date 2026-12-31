@@ -1,15 +1,15 @@
-// 今昔 — ⚠ **本番（`public/`）が配っているものを見る。**
+// 今昔 — **本番（`public/`）が配っているものを見る。**
 //
-// ⚠ **2026-09-01 に、⚠ v0.1.0 を本番へ上げた**（`docs/adr/0080`）。
-//   ⚠ **それまでは `public/` を見ていた**（⚠ β 版と混ざっていないことを見る検査だった）。
-//   ⚠ **β 版が消え、⚠ 器が 1 つになったので、⚠ 境界を見る節は落とした**:
-//     ⚠ ① 別の Worker として立っているか      ← ⚠ Worker は 1 つになった
-//     ⚠ ② β 版のファイルを引き込んでいないか  ← ⚠ 引き込む相手が無い
-//     ⚠ ③ 中身が無いとき β 版へ戻れるか        ← ⚠ 戻る先が無い
-//     ⚠ ⑤ 運んだファイルが β 版とずれていないか ← ⚠ 突き合わせる相手が無い
-//   ⚠ **番号は詰めない。**⚠ **落とした番号を再利用しない**（⚠ 過去の記録が別のものを指す）。
+// **2026-09-01 に、v0.1.0 を本番へ上げた**（`docs/adr/0080`）。
+//   **それまでは `public/` を見ていた**（β 版と混ざっていないことを見る検査だった）。
+//   **β 版が消え、器が 1 つになったので、境界を見る節は落とした**:
+//     ① 別の Worker として立っているか      ← Worker は 1 つになった
+//     ② β 版のファイルを引き込んでいないか  ← 引き込む相手が無い
+//     ③ 中身が無いとき β 版へ戻れるか        ← 戻る先が無い
+//     ⑤ 運んだファイルが β 版とずれていないか ← 突き合わせる相手が無い
+//   **番号は詰めない。****落とした番号を再利用しない**（過去の記録が別のものを指す）。
 //
-// ⚠ **ここが見るのは、⚠ 利用者に届くもの。**⚠ **作りの好みは見ない。**
+// **ここが見るのは、利用者に届くもの。****作りの好みは見ない。**
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
@@ -26,28 +26,28 @@ const NEXT = join(ROOT, "public");
 if (!existsSync(NEXT)) bad("public/ が無い（⚠ 本番が配る先）");
 else {
 
-  // ⚠ **配っているものを、⚠ 1 本ずつ数える。**⚠ **拡張子で絞らない**（⚠ `_headers` も配信物）。
-  //   ⚠ **前は「β 版のファイルを引き込んでいないか」の節が作っていた。**
-  //   ⚠ **その節は落としたが、⚠ この一覧は下の節が使う。**
+  // **配っているものを、1 本ずつ数える。****拡張子で絞らない**（`_headers` も配信物）。
+  //   **前は「β 版のファイルを引き込んでいないか」の節が作っていた。**
+  //   **その節は落としたが、この一覧は下の節が使う。**
   const files = [];
   const walk = (d) => { for (const e of readdirSync(d)) {
     const q = join(d, e);
     statSync(q).isDirectory() ? walk(q) : files.push(q); } };
   walk(NEXT);
 
-  // ---- ⚠ ④ 配信物に、⚠ こちらの作業メモを載せていないか ----
-  // ⚠ **2026-08-28 に実際に出した。**⚠ **HTML のコメントは、⚠ そのまま配信される。**
-  //   ⚠ **`dev.konjaku.hidetzu.work` を開いたら、⚠ ADR の番号と、
-  //   ⚠ 中で何を迷っているかが、⚠ 誰でも読める状態だった。**
-  // ⚠ **ADR 自体は公開リポジトリにあるので秘密ではない。**
-  //   ⚠ **問題は、⚠ 配信物にこちらの作業メモを載せていること**（`.claude/rules/git.md` の筋）。
-  // ⚠ **なぜそう書いたかは、⚠ 配らない場所（`docs/` か PR の本文）に置く。**
+  // ---- ④ 配信物に、こちらの作業メモを載せていないか ----
+  // **2026-08-28 に実際に出した。****HTML のコメントは、そのまま配信される。**
+  //   **`dev.konjaku.hidetzu.work` を開いたら、ADR の番号と、
+  //   中で何を迷っているかが、誰でも読める状態だった。**
+  // **ADR 自体は公開リポジトリにあるので秘密ではない。**
+  //   **問題は、配信物にこちらの作業メモを載せていること**（`.claude/rules/git.md` の筋）。
+  // **なぜそう書いたかは、配らない場所（`docs/` か PR の本文）に置く。**
   const workNoteMark = /docs\/adr\/|Owner 判断|⚠ \*\*まだ何も決まっていない|CLAUDE\.md|\.claude\//;
   const omissions = [];
   for (const f of files) {
     if (!/\.(html|js|css)$/.test(f)) continue;
     const src = readFileSync(f, "utf8");
-    // ⚠ **コメントの中だけを見る**（⚠ 本文に出す語とは別の話）
+    // **コメントの中だけを見る**（本文に出す語とは別の話）
     for (const m of src.matchAll(/<!--([\s\S]*?)-->/g))
       if (workNoteMark.test(m[1])) omissions.push(`${relative(ROOT, f)}（HTML コメント）`);
     for (const m of src.matchAll(/\/\*([\s\S]*?)\*\//g))
@@ -68,42 +68,42 @@ else {
     : ok(`配る場所に、文書などの画面が使わない種類のファイルは無い（${files.length} 個を見た）`);
 
 
-  // ---- ⚠ ⑥ 出典明示が、⚠ 配信物に在るか ----
-  // ⚠ **地理院タイルは、⚠ 出典明示が利用の条件**（`public/peel.html` にも同じことが書いてある）。
-  // ⚠ **v0.1.0 は地図を手で組んでいるので、⚠ MapLibre の帰属表示が付いてこない。**
-  //   ⚠ **2026-08-29 に、⚠ 出典が 1 つも出ていない状態で `develop` に入っていた。**
+  // ---- ⑥ 出典明示が、配信物に在るか ----
+  // **地理院タイルは、出典明示が利用の条件**（`public/peel.html` にも同じことが書いてある）。
+  // **v0.1.0 は地図を手で組んでいるので、MapLibre の帰属表示が付いてこない。**
+  //   **2026-08-29 に、出典が 1 つも出ていない状態で `develop` に入っていた。**
   //
-  // ⚠ **ここが言えるのは「配信物に書かれている」まで。**
-  //   ⚠ **「画面に見えている」は、⚠ 実描画が見ている**（`test/render/next.mjs`。2026-08-29 に足した）。
-  //   ⚠ **こちらは、⚠ 実描画が回らない変更でも落ちる**（⚠ 文書だけを触ったときなど）。
-  //   ⚠ **2 つで違うことを言っている。**⚠ **どちらも要る。**
+  // **ここが言えるのは「配信物に書かれている」まで。**
+  //   **「画面に見えている」は、実描画が見ている**（`test/render/next.mjs`。2026-08-29 に足した）。
+  //   **こちらは、実描画が回らない変更でも落ちる**（文書だけを触ったときなど）。
+  //   **2 つで違うことを言っている。****どちらも要る。**
   const creditUrl = "maps.gsi.go.jp/development/ichiran.html";
   const creditText = "国土地理院";
   const hasCredit = files.filter((f) => f.endsWith(".html")).filter((f) => {
     const t = readFileSync(f, "utf8");
-    // ⚠ **リンクと字の両方を求める。**⚠ **URL だけだと、⚠ 何の出典か読めない。**
+    // **リンクと字の両方を求める。****URL だけだと、何の出典か読めない。**
     return t.includes(creditUrl) && t.includes(creditText);
   });
   hasCredit.length
     ? ok(`v0.1.0 の配信物に、地理院タイルの出典明示が書かれている（⚠ ${hasCredit.length} ファイル。⚠ 見えていることは実描画が見ている）`)
     : bad(`v0.1.0 の配信物に、地理院タイルの出典明示が無い（⚠ 出典明示は利用の条件。⚠ ${creditUrl} へのリンクと「${creditText}」の字を、⚠ 覆われない場所に置く）`);
 
-  // ---- ⚠ ⑦ 「言えないとき」の字を、⚠ 2 か所で使い回していないか ----
-  // ⚠ **出典が違えば、⚠ 言えない理由も違う**（2026-08-29。Owner 判断）。
-  //   ⚠ **足元と明治期が、⚠ どちらも「この場所は、まだ分類されていません」だった。**
-  //   ⚠ **「なぜそう言える？」を開くと、⚠ 同じ文が 2 行並ぶ。**
+  // ---- ⑦ 「言えないとき」の字を、2 か所で使い回していないか ----
+  // **出典が違えば、言えない理由も違う**（2026-08-29。Owner 判断）。
+  //   **足元と明治期が、どちらも「この場所は、まだ分類されていません」だった。**
+  //   **「なぜそう言える？」を開くと、同じ文が 2 行並ぶ。**
   //
-  // ⚠ **実描画では確かめられない**（2026-08-29 に踏んだ）。
-  //   ⚠ **足元が「言えないとき」の字になるのは、⚠ 区分が無い場所だけ**で、
-  //   ⚠ **ふつうの地点では、⚠ 比べる相手が答えの文になる**（⚠ 必ず違うので素通りする）。
-  //   ⚠ **字そのものを見るほうが強い。**
+  // **実描画では確かめられない**（2026-08-29 に踏んだ）。
+  //   **足元が「言えないとき」の字になるのは、区分が無い場所だけ**で、
+  //   **ふつうの地点では、比べる相手が答えの文になる**（必ず違うので素通りする）。
+  //   **字そのものを見るほうが強い。**
   {
     const top = readFileSync(join(NEXT, "pages/top.js"), "utf8");
-    // ⚠ **「言えないとき」の字は 2 つの形で書かれている。**⚠ 両方を拾う
+    // **「言えないとき」の字は 2 つの形で書かれている。**両方を拾う
     const textList = [
       ...[...top.matchAll(/<span class="none">([^<]+)<\/span>/g)].map((m) => m[1]),
       ...[...top.matchAll(/glossEl\.textContent\s*=\s*"([^"]+)"/g)].map((m) => m[1]),
-    ].filter((t) => !/\$\{/.test(t));   // ⚠ 差し込みのあるものは、⚠ 中身が場所ごとに変わる
+    ].filter((t) => !/\$\{/.test(t));   // 差し込みのあるものは、中身が場所ごとに変わる
     const count = new Map();
     for (const t of textList) count.set(t, (count.get(t) ?? 0) + 1);
     const overlapping = [...count].filter(([, n]) => n > 1).map(([t]) => t);
@@ -112,15 +112,15 @@ else {
       : ok(`v0.1.0 の「言えないとき」の字は、⚠ どれも 1 か所だけ（⚠ ${textList.length} 通り）`);
   }
 
-  // ---- ⚠ ⑧ 広い幅で、⚠ JavaScript が幅を見ていないか ----
-  // ⚠ **一度、⚠ CSS と JavaScript の両方に切り替え点を書いた**（2026-08-29。⚠ 3 列にしたとき）。
-  //   ⚠ **一覧を出したままにするか・根拠を開くかが、⚠ JavaScript の持つ状態だったため。**
-  //   ⚠ **機械で突き合わせる検査も置いた**（`CLAUDE.md` §3）。
+  // ---- ⑧ 広い幅で、JavaScript が幅を見ていないか ----
+  // **一度、CSS と JavaScript の両方に切り替え点を書いた**（2026-08-29。3 列にしたとき）。
+  //   **一覧を出したままにするか・根拠を開くかが、JavaScript の持つ状態だったため。**
+  //   **機械で突き合わせる検査も置いた**（`CLAUDE.md` §3）。
   //
-  // ⚠ **3 列をやめた。**⚠ **スマホと同じ形を、⚠ そのまま中央に立てるだけにした。**
-  //   ⚠ **JavaScript が幅を知る必要が無くなった。**⚠ **突き合わせるものが無くなった。**
-  //   ⚠ **だから「同じか」ではなく「持たないか」を見る。**
-  //   ⚠ **持たせると、⚠ また 2 か所に同じ数が生まれる。**
+  // **3 列をやめた。****スマホと同じ形を、そのまま中央に立てるだけにした。**
+  //   **JavaScript が幅を知る必要が無くなった。****突き合わせるものが無くなった。**
+  //   **だから「同じか」ではなく「持たないか」を見る。**
+  //   **持たせると、また 2 か所に同じ数が生まれる。**
   {
     const js = readFileSync(join(NEXT, "pages/top.js"), "utf8");
     const width = [...js.matchAll(/matchMedia\(\s*"\(m(?:in|ax)-width:\s*(\d+)px\)"\s*\)/g)]
@@ -130,25 +130,25 @@ else {
       : ok("v0.1.0 の JavaScript は、⚠ 幅を見ていない（⚠ 見せ方は CSS の 1 か所）");
   }
 
-  // ---- ⚠ ⑩ 色は 1 か所か。⚠ どの色みでも読めるか ----
+  // ---- ⑩ 色は 1 か所か。どの色みでも読めるか ----
   //
-  // ⚠ **2026-08-30 に集めた**（⚠ `public/pages/theme.css`）。⚠ **それまでは誰も測っていなかった。**
-  //   ⚠ **`test/check/color.mjs` は `public/css/theme.css` しか読まない。**
-  //   ⚠ **v0.1.0 の色は、⚠ コントラストの検査を 1 つも受けていなかった。**
-  //   ⚠ **集めた結果、⚠ 3 つが下限を割っていた**（⚠ `--ink-3` 明 3.95 ／ `--line-strong` 明暗 2.1 台）。
+  // **2026-08-30 に集めた**（`public/pages/theme.css`）。**それまでは誰も測っていなかった。**
+  //   **`test/check/color.mjs` は `public/css/theme.css` しか読まない。**
+  //   **v0.1.0 の色は、コントラストの検査を 1 つも受けていなかった。**
+  //   **集めた結果、3 つが下限を割っていた**（`--ink-3` 明 3.95 ／ `--line-strong` 明暗 2.1 台）。
   //
-  // ⚠ **色の計算は `lib.mjs` が持つ。**⚠ **ここで持ち直さない。**
+  // **色の計算は `lib.mjs` が持つ。****ここで持ち直さない。**
   {
     const THEME = join(NEXT, "pages/theme.css");
     if (!existsSync(THEME)) bad("public/pages/theme.css が無い（⚠ 色を 1 か所に集める先）");
     else {
       const css = readFileSync(THEME, "utf8").replace(BLOCK_COMMENT, " ");
 
-      // ⚠ **色みごとに、⚠ 名前 → 値の表を作る。**
-      //   ⚠ **2026-09-02 に形が変わった**（`docs/adr/0086`）。⚠ **`@media` の 2 段ではなく、
-      //   ⚠ 1 つの token が `light-dark(明, 暗)` で両方を持つ。**⚠ **値は 1 か所のまま。**
-      //   ⚠ **読めないと、⚠ この節の色が表から落ち、⚠ コントラストの検査が黙って何も測らなくなる。**
-      //     ⚠ **緑のまま何も見ない**ので、⚠ **落ちない不具合になる。**⚠ **だから読める形にする。**
+      // **色みごとに、名前 → 値の表を作る。**
+      //   **2026-09-02 に形が変わった**（`docs/adr/0086`）。**`@media` の 2 段ではなく、
+      //   1 つの token が `light-dark(明, 暗)` で両方を持つ。****値は 1 か所のまま。**
+      //   **読めないと、この節の色が表から落ち、コントラストの検査が黙って何も測らなくなる。**
+      //     **緑のまま何も見ない**ので、**落ちない不具合になる。****だから読める形にする。**
       const light = {}, dark = {}, sameInBoth = [];
       {
         const LD = /^light-dark\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$/;
@@ -159,7 +159,7 @@ else {
             if (!parseColor(ld[1]) || !parseColor(ld[2])) continue;
             light[name] = ld[1]; dark[name] = ld[2];
           } else if (parseColor(v)) {
-            light[name] = v; dark[name] = v; sameInBoth.push(name);   // ⚠ 色みで変えないもの
+            light[name] = v; dark[name] = v; sameInBoth.push(name);   // 色みで変えないもの
           }
         }
       }
@@ -167,14 +167,14 @@ else {
         bad(`theme.css から色を ${Object.keys(light).length} 個しか読めていない`
           + "（⚠ **この節が何も見ていない**）");
 
-      // ⚠ **色みで変えない色は、⚠ 決めたものだけ。**⚠ **書き忘れと区別がつかなくなる。**
-      //   ⚠ **前は「暗い側の節に宣言があるか」で見ていた。**⚠ **節が無くなったので、
-      //   ⚠ 「`light-dark()` で書かれているか」で見る。**⚠ **主張は同じ**（⚠ 片方の値がそこだけ残る）。
+      // **色みで変えない色は、決めたものだけ。****書き忘れと区別がつかなくなる。**
+      //   **前は「暗い側の節に宣言があるか」で見ていた。****節が無くなったので、
+      //   「`light-dark()` で書かれているか」で見る。****主張は同じ**（片方の値がそこだけ残る）。
       const fixedColors = {
         "map-number-ink": "国道の番号の字と縁。どちらの色みでも、青い標識の地に乗る",
-        // ⚠ **地図の上に置く印の縁。**⚠ **乗る相手は地図で、⚠ こちらの面ではない。**
+        // **地図の上に置く印の縁。****乗る相手は地図で、こちらの面ではない。**
         "pin-ring": "空中写真の上で、印が地図の記号に紛れないため",
-        // ⚠ **影は、⚠ 明るい色みでも暗い。**
+        // **影は、明るい色みでも暗い。**
         "shadow": "影とスクリムは色みで反転しない",
         // 薄めて地図に重ねる前の色。薄まった色は、下の地（--map-land）と一緒に明暗で替わる
         ...Object.fromEntries(["terrace", "fan", "sand", "mountain", "low", "water", "past-water"].map((k) => [`land-${k}`, "土地の種類の色。どちらの色みでも、同じ種類は同じ色"])),
@@ -186,9 +186,9 @@ else {
         : ok(`色は ${Object.keys(light).length} 個。⚠ うち ${sameInBoth.length} 個は`
             + `色みで変えないと決めたもの（${sameInBoth.map((k) => `${k}=${fixedColors[k]}`).join(" ／ ")}）`);
 
-      // ⚠ **色みを選ぶ口が、⚠ 色を 1 つも持たないこと**（2026-09-02。`docs/adr/0086`）。
-      //   ⚠ **`[data-theme]` に色を書くと、⚠ 同じ値が 2 か所になる**（`.claude/rules/css.md`）。
-      //   ⚠ **切り替えるのは `color-scheme` だけ。**⚠ **値は `light-dark()` が両方持つ。**
+      // **色みを選ぶ口が、色を 1 つも持たないこと**（2026-09-02。`docs/adr/0086`）。
+      //   **`[data-theme]` に色を書くと、同じ値が 2 か所になる**（`.claude/rules/css.md`）。
+      //   **切り替えるのは `color-scheme` だけ。****値は `light-dark()` が両方持つ。**
       {
         const failures = [];
         for (const m of css.matchAll(/:root\[data-theme="(\w+)"\]\s*\{([^}]*)\}/g)) {
@@ -201,10 +201,10 @@ else {
         const levels = [...css.matchAll(/:root\[data-theme="(\w+)"\]/g)].map((m) => m[1]).sort();
         if (levels.join(",") !== "dark,light")
           failures.push(`色みの固定が light と dark の 2 つになっていない: ${levels.join(",") || "（0 個）"}`);
-        // ⚠ **既定は端末の設定に従う**（`docs/adr/0040` は変えていない）。
+        // **既定は端末の設定に従う**（`docs/adr/0040` は変えていない）。
         if (!/:root\s*\{\s*color-scheme:\s*light dark\s*\}/.test(css))
           failures.push("既定が「端末の設定に従う」になっていない（:root の color-scheme: light dark）");
-        // ⚠ **切り替える口も、⚠ 色を持たない。**
+        // **切り替える口も、色を持たない。**
         const JS = existsSync(join(NEXT, "pages/theme.js"))
           ? readFileSync(join(NEXT, "pages/theme.js"), "utf8").replace(BLOCK_COMMENT, " ")
               .split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n")
@@ -212,14 +212,14 @@ else {
         if (JS === null) failures.push("色みを切り替える theme.js が無い");
         else {
           if (/#[0-9a-fA-F]{3,8}|rgba?\(/.test(JS)) failures.push("theme.js が色の値を持っている");
-          // ⚠ **押しても何も起きない導線を置かない**（ADR 0026）。⚠ **動くまで出さない。**
+          // **押しても何も起きない導線を置かない**（ADR 0026）。**動くまで出さない。**
           if (!/\.hidden\s*=\s*false/.test(JS))
             failures.push("theme.js が、⚠ 動くまで隠しておく形になっていない");
-          // ⚠ **保存領域を触れない端末で落ちない**（⚠ プライベート窓）。
+          // **保存領域を触れない端末で落ちない**（プライベート窓）。
           if ((JS.match(/try\s*\{/g) ?? []).length < 2)
             failures.push("theme.js が、⚠ 保存領域を触れない端末を想定していない");
         }
-        // ⚠ **最初の描画より前に当てる**（⚠ でないと、⚠ 一瞬だけ前の色みで描かれる）。
+        // **最初の描画より前に当てる**（でないと、一瞬だけ前の色みで描かれる）。
         for (const f of ["index.html", "about.html", "deep.html", "privacy.html",
                          "terms.html", "saved.html", "take.html", "404.html"]) {
           if (!existsSync(join(NEXT, f))) continue;
@@ -237,8 +237,8 @@ else {
               + "⚠ その口は色を 1 つも持たない（⚠ どの画面も、⚠ 描く前に当てている）");
       }
 
-      // ⚠ **色の値が theme.css の外に無いか**（`.claude/rules/css.md` の MUST）
-      //   ⚠ **`mask-image` の中は見ない**（⚠ 色ではなく「隠す／出す」の指定）。
+      // **色の値が theme.css の外に無いか**（`.claude/rules/css.md` の MUST）
+      //   **`mask-image` の中は見ない**（色ではなく「隠す／出す」の指定）。
       const outside = [], colorFiles = listPublic(/\.css$/, ["pages/theme.css"]);
       for (const f of colorFiles) {
         const t = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ");
@@ -252,9 +252,9 @@ else {
             + "。⚠ **2 か所に持つと、⚠ 色みを足したとき片方だけ切り替わる**")
         : ok("色の値は theme.css にしかない（⚠ 画面の CSS には 1 つも無い。" + `${colorFiles.length} 本を見た）`);
 
-      // ⚠ **読めるか。**⚠ **地は 3 つ**（`--bg` `--surface` `--surface-2`）。
-      //   ⚠ **いちばん厳しい地に対して測る。**⚠ **面の上のほうが厳しいことがある**
-      //   （⚠ β で実際に踏んでいる: ⚠ 地だけで測ると惜しいだけに見えた）。
+      // **読めるか。****地は 3 つ**（`--bg` `--surface` `--surface-2`）。
+      //   **いちばん厳しい地に対して測る。****面の上のほうが厳しいことがある**
+      //   （β で実際に踏んでいる: 地だけで測ると惜しいだけに見えた）。
       const ground = ["bg", "surface", "surface-2"];
       const AA = 4.5, frame = 3.0;
       const offenders = [], sourceLabel = [];
@@ -267,7 +267,7 @@ else {
           sourceLabel.push(`${colorScheme} --${name} ${min.toFixed(2)}`);
           if (min < needed) offenders.push(`${colorScheme}の --${name} が ${min.toFixed(2)}（${needed} 未満）`);
         }
-        // ⚠ **押せる色の上の文字は、⚠ 乗る相手に対して測る**（⚠ 地に対して測っても意味がない）
+        // **押せる色の上の文字は、乗る相手に対して測る**（地に対して測っても意味がない）
         if (t["action"] && t["action-ink"]) {
           const r = contrast(parseColor(t["action-ink"]), parseColor(t["action"]));
           sourceLabel.push(`${colorScheme} --action-ink ${r.toFixed(2)}`);
@@ -278,7 +278,7 @@ else {
         ? bad(`v0.1.0 の色が下限に届いていない: ${offenders.join(" ／ ")}`)
         : ok(`v0.1.0 の色は、⚠ 3 つの地すべてで下限を満たす（${sourceLabel.join(" ／ ")}）`);
 
-      // ⚠ **3 つの画面が theme.css を読んでいるか**（⚠ 読まないと、⚠ 色が 1 つも効かない）
+      // **3 つの画面が theme.css を読んでいるか**（読まないと、色が 1 つも効かない）
       const notRead = ["index.html", "take.html", "deep.html"]
         .filter((f) => existsSync(join(NEXT, f)))
         .filter((f) => !/href="\.\/pages\/theme\.css"/.test(readFileSync(join(NEXT, f), "utf8")));
@@ -288,19 +288,19 @@ else {
     }
   }
 
-  // ---- ⚠ ⑪ 画面に、⚠ 誰も出さない部品が残っていないか ----
+  // ---- ⑪ 画面に、誰も出さない部品が残っていないか ----
   //
-  // ⚠ **`take.html` に「地図をひらく」が残っていた**（2026-08-31。⚠ 実際に踏んだ）。
-  //   ⚠ **`hidden` を外す経路が 1 つも無く、⚠ 画面には一生出ない。**
-  //   ⚠ **消し忘れは、⚠ 古いコメントと同じで、⚠ コードより強く誤誘導する**（`CLAUDE.md` §5）。
-  //   ⚠ **読む側には「まだ使う予定のもの」に見える。**
+  // **`take.html` に「地図をひらく」が残っていた**（2026-08-31。実際に踏んだ）。
+  //   **`hidden` を外す経路が 1 つも無く、画面には一生出ない。**
+  //   **消し忘れは、古いコメントと同じで、コードより強く誤誘導する**（`CLAUDE.md` §5）。
+  //   **読む側には「まだ使う予定のもの」に見える。**
   //
-  // ⚠ **見るのは `id` だけ。**⚠ **class は見ない**（⚠ 当たっていない規則と区別できない）。
-  // ⚠ **コメントは先に落とす**（`CLAUDE.md` §5。⚠ 落とさないと、⚠ 注記の字面を参照に数える）。
-  // ⚠ **検査は参照元に数えない。**⚠ **検査しか見ていない `id` は、⚠ 画面では死んでいる。**
+  // **見るのは `id` だけ。****class は見ない**（当たっていない規則と区別できない）。
+  // **コメントは先に落とす**（`CLAUDE.md` §5。落とさないと、注記の字面を参照に数える）。
+  // **検査は参照元に数えない。****検査しか見ていない `id` は、画面では死んでいる。**
   {
-    // ⚠ **参照する側**: ⚠ 同じ画面の中（`aria-labelledby` / `for` / `href="#…"`）と、
-    //   ⚠ **その器が読む JavaScript・CSS。**
+    // **参照する側**: 同じ画面の中（`aria-labelledby` / `for` / `href="#…"`）と、
+    //   **その器が読む JavaScript・CSS。**
     const codeFiles = listPublic(/\.(js|css)$/), codeText = codeFiles
       .map((f) => readFileSync(join(NEXT, f), "utf8")
         .replace(BLOCK_COMMENT, "").replace(HEAD_COMMENT, ""))
@@ -311,7 +311,7 @@ else {
       const src = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
       for (const m of src.matchAll(/\sid="([^"]+)"/g)) {
         const id = m[1];
-        const samePage = src.split(id).length - 1 > 1;   // ⚠ 自分の宣言を 1 つ差し引く
+        const samePage = src.split(id).length - 1 > 1;   // 自分の宣言を 1 つ差し引く
         if (!samePage && !codeText.includes(id)) dead.push(`${f}: #${id}`);
       }
     }
@@ -382,11 +382,11 @@ else {
       : ok("無い URL は 404.html を出す設定で、計測を読まず、検索に載せず、地図へ戻れる");
   }
 
-  // ---- ⚠ ⑬ 埋まっていない差し込みを、⚠ 配っていないか ----
+  // ---- ⑬ 埋まっていない差し込みを、配っていないか ----
   //
-  // ⚠ **利用規約の原稿には `[運営者名]` `[メールアドレス…]` が空いたまま在った**（2026-08-31）。
-  //   ⚠ **そのまま配ると、⚠ 画面に角括弧が出る。**⚠ **法的な文書でそれは効かない。**
-  // ⚠ **落ちるのが正しい。**⚠ **埋まるまで配らない、を機械で止める。**
+  // **利用規約の原稿には `[運営者名]` `[メールアドレス…]` が空いたまま在った**（2026-08-31）。
+  //   **そのまま配ると、画面に角括弧が出る。****法的な文書でそれは効かない。**
+  // **落ちるのが正しい。****埋まるまで配らない、を機械で止める。**
   {
     const gap = [];
     for (const f of htmlFiles) {
@@ -399,15 +399,15 @@ else {
       : ok("v0.1.0 の画面に、⚠ 埋まっていない差し込みは無い");
   }
 
-  // ---- ⚠ ⑨ 見出しは「問いへの近さ」順で決まっているか ----
-  // ⚠ **2026-08-31。Owner 判断。**⚠ **前は「確実性の高い順」だった**（`docs/adr/0030`）。
-  //   ⚠ **常に取れる地形分類が見出しで、⚠ 明治期はその下の小さい行**だった。
-  //   ⚠ **実測（2026-08-30・利用者役 5 名中 3 名。⚠ 実在の利用者ではない）**:
-  //     ⚠ **春日部と軽井沢で「これは昔の答えではない」と読まれた。**
-  //     ⚠ **春日部は「明治期は 田」を既に出していた。**⚠ **見出しでなかっただけ。**
+  // ---- ⑨ 見出しは「問いへの近さ」順で決まっているか ----
+  // **2026-08-31。Owner 判断。****前は「確実性の高い順」だった**（`docs/adr/0030`）。
+  //   **常に取れる地形分類が見出しで、明治期はその下の小さい行**だった。
+  //   **実測（2026-08-30・利用者役 5 名中 3 名。実在の利用者ではない）**:
+  //     **春日部と軽井沢で「これは昔の答えではない」と読まれた。**
+  //     **春日部は「明治期は 田」を既に出していた。****見出しでなかっただけ。**
   //
-  // ⚠ **ブラウザを立てずに見る**（`public/text/headline.js` は DOM も地図も持たない）。
-  //   ⚠ **実描画は「画面にそう出ているか」を見る。**⚠ **ここは「規則そのもの」を見る。**
+  // **ブラウザを立てずに見る**（`public/text/headline.js` は DOM も地図も持たない）。
+  //   **実描画は「画面にそう出ているか」を見る。****ここは「規則そのもの」を見る。**
   {
     const files = ["domain/land/landform.js", "domain/land/land-cover.js", "domain/answer.js", "text/words.js", "text/answer.js", "text/headline.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
     if (missing) bad(`v0.1.0 に ${missing} が無い（⚠ この検査が何も見ていない）`);
@@ -418,12 +418,12 @@ else {
       const fails = [], namedPast = ["旧水部", "旧河道", "干拓地"];
       const toHeadlineAnswers = createHeadlineAnswers(loaded), headlineOf = (given, options) => H.composeHeadline(toHeadlineAnswers(given), options), COARSE_AFTER_NOTE = J.MESSAGES["gap.coarseAfterNote"];
 
-      // ⚠ **⓪-0 明治期の 14 区分が、⚠ 出典の解説を持っていること**
+      // **⓪-0 明治期の 14 区分が、出典の解説を持っていること**
       //   （2026-10-03。`docs/adr/0110`）。
-      //   ⚠ **地形分類 36 区分は全部持っていたのに、⚠ 明治期は 1 つも持っていなかった。**
-      //   ⚠ **`words.js` の Owner 決定 4「例外を作らない。答えに出うる区分は全部持つ」。**
-      //   ⚠ **ここは「こちらの正しさ」だけを見る**（⚠ 相手先がいま何を返すかは主張しない。
-      //     `CLAUDE.md` §9）。⚠ **出典の字と突き合わせる検査は作らない。**
+      //   **地形分類 36 区分は全部持っていたのに、明治期は 1 つも持っていなかった。**
+      //   **`words.js` の Owner 決定 4「例外を作らない。答えに出うる区分は全部持つ」。**
+      //   **ここは「こちらの正しさ」だけを見る**（相手先がいま何を返すかは主張しない。
+      //     `CLAUDE.md` §9）。**出典の字と突き合わせる検査は作らない。**
       {
         const legend = JSON.parse(readFileSync(join(NEXT, "data/swale-legend.json"), "utf8"));
         const SW = readFileSync(join(NEXT, "domain/land/land-cover-classes.js"), "utf8").replace(BLOCK_COMMENT, " ");
@@ -437,20 +437,20 @@ else {
         }
         const leftovers = Object.keys(legend.classes ?? {}).filter((k) => !landClass.includes(k));
         if (leftovers.length) fails.push(`凡例に、land-cover-classes.js に無い区分がある: ${leftovers.join("、")}`);
-        // ⚠ **要約していないこと。**⚠ **字数で切っていたら、⚠ それは要約**（掟 3）。
-        //   ⚠ **出典のいちばん長い解説は 60 字を超える**（⚠ 18 字の独自要約は作らないと決めた）。
+        // **要約していないこと。****字数で切っていたら、それは要約**（掟 3）。
+        //   **出典のいちばん長い解説は 60 字を超える**（18 字の独自要約は作らないと決めた）。
         const longest = Math.max(...Object.values(legend.classes ?? {}).map((c) => (c.gloss ?? "").length));
         if (longest < 40) fails.push(`解説が短すぎる（最長 ${longest} 字）＝⚠ 要約している疑い`);
-        // ⚠ **出典を名乗っていること**
+        // **出典を名乗っていること**
         if (!/gsi\.go\.jp/.test(legend.source ?? "")) fails.push("凡例が出典の URL を持っていない");
       }
 
-      // ⚠ **⓪ 読み取りの答えを、⚠ 1 か所で画面の名に直していること**
-      //   （2026-10-03。`docs/adr/0109`）。⚠ **5 経路を固定する。**
-      //   ⚠ **前は `/deep` と `/` が、⚠ それぞれ生の返りを解釈していた**（掟 6）。
-      //   ⚠ **そのせいで「ここは 区分を特定できず でした」「ここは 堤防 でした」が出ていた。**
+      // **⓪ 読み取りの答えを、1 か所で画面の名に直していること**
+      //   （2026-10-03。`docs/adr/0109`）。**5 経路を固定する。**
+      //   **前は `/deep` と `/` が、それぞれ生の返りを解釈していた**（掟 6）。
+      //   **そのせいで「ここは 区分を特定できず でした」「ここは 堤防 でした」が出ていた。**
       {
-        // ⚠ **「この一帯は」の割合から、⚠ 線で描かれたもの（堤防）を分母ごと外す**（2026-12-30。`docs/adr/0109`）
+        // **「この一帯は」の割合から、線で描かれたもの（堤防）を分母ごと外す**（2026-12-30。`docs/adr/0109`）
         const w = loadScript(["infra/land.js", "domain/land/land-cover-classes.js"], {
           Konjaku: { STATE: { UNREACHABLE: "unreachable", ABSENT: "absent", OK: "ok" } },
           localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
@@ -460,7 +460,7 @@ else {
           fails.push(`一帯の割合に、線で描かれたものが混じっている: ${shares}`);
         if (A.areaLineNote(["堤防"]) !== "堤防も描かれています。線なので、割合に入れていません。")
           fails.push(`一帯の堤防の字が、Owner の決めた字と違う: ${A.areaLineNote(["堤防"])}`);
-        // ⚠ **堤防だけの範囲。**⚠ 色の無い所・404 が混じっても「だけです」、⚠ 凡例に無い色が在れば言わない
+        // **堤防だけの範囲。**色の無い所・404 が混じっても「だけです」、凡例に無い色が在れば言わない
         const leveeOnly = (add) => A.areaNote({ tiles: { ok: 1, absent: 0, unreachable: 0 },
           transparentPixels: 0, unknownPixels: 0, ...add }, { items: [], denominator: 0, line: ["堤防"] });
         const onlyText = "描かれているのは、堤防だけです。線なので、割合は出していません。";
@@ -472,7 +472,7 @@ else {
           ["読めないタイルが混じる", { tiles: { ok: 1, absent: 1, unreachable: 1 } },
             "明治期の地図の一部を、うまく読み込めませんでした。割合は出していません"],
         ]) if (leveeOnly(add) !== text) fails.push(`堤防だけの範囲（${caseName}）の字が違う: ${leveeOnly(add)}`);
-        // ⚠ 線の区分が増えたのに字が無いと、⚠ 分母から黙って外れる
+        // 線の区分が増えたのに字が無いと、分母から黙って外れる
         for (const c of w.KonjakuSwale.SWALE.filter((c) => c.line))
           if (!A.MEIJI_DRAWN_AROUND[c.name] || !A.MEIJI_DRAWN_ONLY?.[c.name] || !A.MEIJI_DRAWN[c.name])
             fails.push(`線の区分 ${c.name} を答えや割合から外すのに、そう言う字が無い`);
@@ -490,7 +490,7 @@ else {
           if (JSON.stringify(r) !== JSON.stringify(expected))
             fails.push(`正規化（${name}）が ${JSON.stringify(r)}（⚠ ${JSON.stringify(expected)} のはず）`);
         }
-        // ⚠ **線型と「読み取れず」は、⚠ 代表回答にしない**（⚠ ここが本体）。
+        // **線型と「読み取れず」は、代表回答にしない**（ここが本体）。
         for (const [name, given] of [["線型", drawn("levee")], ["読み取れず", { reason: "unknownColor" }]]) {
           const r = H.composeHeadline({ landform: toHeadlineAnswers({ landform: "台地･段丘" }).landform, landCover: createAnswer(given) });
           if (/^ここは [^、]+ でした$/.test(r.head))
@@ -498,16 +498,16 @@ else {
         }
       }
 
-      // ⚠ **⓪-2 どの見出しでも、⚠ 明治期の限界を同じところに出す**
+      // **⓪-2 どの見出しでも、明治期の限界を同じところに出す**
       //   （2026-10-03。`docs/adr/0109` の残件）。
-      //   ⚠ **前は「昔を名指す区分」のときだけ、⚠ 断りを出していなかった。**
-      //   ⚠ **読み取れなかったことが、⚠ 画面のどこにも出なかった**（掟 §1）。
+      //   **前は「昔を名指す区分」のときだけ、断りを出していなかった。**
+      //   **読み取れなかったことが、画面のどこにも出なかった**（掟 §1）。
       {
         const pastNamingClass = "旧水部";   // 昔を名指す 3 区分の 1 つ
         for (const reason of ["unmatched", "absent", "unreachable", "noClass"]) {
           const r = headlineOf({ landform: pastNamingClass, meiji: { kind: "none", reason } });
-          // ⚠ **ふつうの区分（下の枝）と、⚠ 同じ字であること。**⚠ **2 通りに分けない。**
-          //   ⚠ **`MEIJI_NONE` と直に比べない**（⚠ あちらは主語が「この地図」。⚠ ここは「明治期の地図」）。
+          // **ふつうの区分（下の枝）と、同じ字であること。****2 通りに分けない。**
+          //   **`MEIJI_NONE` と直に比べない**（あちらは主語が「この地図」。ここは「明治期の地図」）。
           const compare = headlineOf({ landform: "台地･段丘", meiji: { kind: "none", reason } });
           if (!r.note) fails.push(`昔を名指す区分のとき、${reason} の断りが出ていない`);
           else if (r.note !== compare.note)
@@ -529,8 +529,8 @@ else {
         }
       }
 
-      // ⚠ **① 明治期に区分があれば、⚠ それが見出し。**
-      //   ⚠ **ここが残 3 の本体。**⚠ **春日部は答えを持っていたのに、⚠ 見出しでなかった。**
+      // **① 明治期に区分があれば、それが見出し。**
+      //   **ここが残 3 の本体。****春日部は答えを持っていたのに、見出しでなかった。**
       const KASUKABE = headlineOf({ landform: "氾濫平野・海岸平野", meiji: { kind: "area", value: "田" } });
       if (!/^ここは 田 でした$/.test(KASUKABE.head))
         fails.push(`明治期の区分が見出しになっていない: ${KASUKABE.head}`);
@@ -539,21 +539,21 @@ else {
       if (!KASUKABE.sub.includes(W.groundGloss("氾濫平野・海岸平野")))
         fails.push(`成り立ちが 2 行目に降りていない: ${KASUKABE.sub}`);
 
-      // ⚠ **①-2 見出しは、⚠ どの出典の話かを名乗る**（2026-08-31。Owner 指示）。
-      //   ⚠ **名乗らないと、⚠ 見出しと 2 行目が「同じことの繰り返し」に読まれた**
-      //     （⚠ 利用者役 5 名中 3 名。⚠ 実在の利用者ではない）。
-      //   ⚠ **2 つの資料が独立に同じことを言っているのが価値**（`docs/adr/0004`）。
-      //   ⚠ **ラベルの語は「なぜそう言える？」の行の見出しと同じ**（⚠ 言葉は 1 か所から借りる）。
+      // **①-2 見出しは、どの出典の話かを名乗る**（2026-08-31。Owner 指示）。
+      //   **名乗らないと、見出しと 2 行目が「同じことの繰り返し」に読まれた**
+      //     （利用者役 5 名中 3 名。実在の利用者ではない）。
+      //   **2 つの資料が独立に同じことを言っているのが価値**（`docs/adr/0004`）。
+      //   **ラベルの語は「なぜそう言える？」の行の見出しと同じ**（言葉は 1 か所から借りる）。
       if (KASUKABE.label !== A.SOURCE.meiji)
         fails.push(`明治期の答えなのに、出典を名乗っていない: ${JSON.stringify(KASUKABE.label)}`);
       if (KASUKABE.head.includes(A.SOURCE.meiji))
         fails.push(`見出しが出典名を抱えている（⚠ ラベルと二重）: ${KASUKABE.head}`);
-      // ⚠ **2 行目は、⚠ 自分の出典を字の中に持つ**（⚠ だからラベルを付けない）
+      // **2 行目は、自分の出典を字の中に持つ**（だからラベルを付けない）
       if (!KASUKABE.sub.startsWith(A.SOURCE.landform))
         fails.push(`2 行目が出典を名乗っていない: ${KASUKABE.sub}`);
 
-      // ⚠ **② 明治期が無くても、⚠ 地形分類が昔を名指すなら、⚠ それを見出しに使う。**
-      //   ⚠ **2 行目に同じことを重ねない。**⚠ **ラベルは地形分類のほうを名乗る。**
+      // **② 明治期が無くても、地形分類が昔を名指すなら、それを見出しに使う。**
+      //   **2 行目に同じことを重ねない。****ラベルは地形分類のほうを名乗る。**
       for (const landClass of namedPast) {
         const r = headlineOf({ landform: landClass, meiji: { kind: "none", reason: "absent" } });
         if (r.head !== `ここは、${W.groundGloss(landClass)}`)
@@ -563,17 +563,17 @@ else {
           fails.push(`${landClass}: 見出しは地形分類なのに、⚠ 明治期の出典を名乗っている: ${r.label}`);
       }
 
-      // ⚠ **③ 昔の根拠が無いとき。**
-      //   ⚠ **2026-09-06 に順番を入れ替えた**（Owner 判断。hidetzu/konjaku#495）。
-      //   ⚠ **前は「なぜ無いか」を見出しにしていた。**⚠ **地形分類は読めていて 2 行目に出ていたのに、
-      //     ⚠ いちばん大きい字が「含んでいません」だった。**
-      //   ⚠ **実測（2026-09-06・利用者役 3 名。⚠ 実在の利用者ではない）**:
-      //     ⚠ **3/3 が「サイト全体がこの場所に対応していない」と読み、⚠ 2 名が「閉じそうになった」。**
-      //     ⚠ **順を入れ替えた案を、⚠ 3 名とも 1 位に選んだ。**
-      //   ⚠ **無いことは消していない**（`CLAUDE.md` §1）。⚠ **主語を付けて、⚠ 答えの下へ移した。**
+      // **③ 昔の根拠が無いとき。**
+      //   **2026-09-06 に順番を入れ替えた**（Owner 判断。hidetzu/konjaku#495）。
+      //   **前は「なぜ無いか」を見出しにしていた。****地形分類は読めていて 2 行目に出ていたのに、
+      //     いちばん大きい字が「含んでいません」だった。**
+      //   **実測（2026-09-06・利用者役 3 名。実在の利用者ではない）**:
+      //     **3/3 が「サイト全体がこの場所に対応していない」と読み、2 名が「閉じそうになった」。**
+      //     **順を入れ替えた案を、3 名とも 1 位に選んだ。**
+      //   **無いことは消していない**（`CLAUDE.md` §1）。**主語を付けて、答えの下へ移した。**
       const state = ["absent", "noClass", "unreachable"];
 
-      // ⚠ **③-1 地形分類が読めているなら、⚠ そちらが見出し。**
+      // **③-1 地形分類が読めているなら、そちらが見出し。**
       for (const none of state) {
         const r = headlineOf({ landform: "低地", meiji: { kind: "none", reason: none } });
         if (r.head === A.MEIJI_NONE[none])
@@ -582,11 +582,11 @@ else {
           fails.push(`${none}: 見出しが地形分類の答えになっていない: ${r.head}`);
         if (r.label !== A.SOURCE.landform)
           fails.push(`${none}: 見出しは地形分類なのに、⚠ 別の出典を名乗っている: ${JSON.stringify(r.label)}`);
-        // ⚠ **無いことは、⚠ 断りへ移しただけ。**⚠ **消していないこと**（掟 §1）
+        // **無いことは、断りへ移しただけ。****消していないこと**（掟 §1）
         if (!r.note) fails.push(`${none}: 無いことを、⚠ どこにも書いていない`);
-        // ⚠ **主語を書く。**⚠ **ラベルが「いまの地形」に変わるので、
-        //   ⚠ 「この地図」のままだと、⚠ 背景に見えている地図のことだと読まれる**
-        //   （⚠ 実測 2026-09-06: 利用者役 3/3 が、⚠ サイト全体のことだと最初に読んだ）。
+        // **主語を書く。****ラベルが「いまの地形」に変わるので、
+        //   「この地図」のままだと、背景に見えている地図のことだと読まれる**
+        //   （実測 2026-09-06: 利用者役 3/3 が、サイト全体のことだと最初に読んだ）。
         if (!r.note.includes(A.SOURCE.meiji))
           fails.push(`${none}: 断りが、⚠ 何の資料の話か名乗っていない: ${r.note}`);
       }
@@ -607,7 +607,7 @@ else {
         if (!headlineOf({ landform: "干拓地", meiji: { kind: "area", value: "田" } }).canTruncate)
           fails.push("「ここは 田 でした」を、切ってよいと言っていない（⚠ 2 行までに収まらない）");
       }
-      // ⚠ **3 つの状態を、⚠ 断りでも言い分ける**（`docs/adr/0056`。⚠ 1 文にまとめない）
+      // **3 つの状態を、断りでも言い分ける**（`docs/adr/0056`。1 文にまとめない）
       const notes = state.map((none) => headlineOf({ landform: "低地", meiji: { kind: "none", reason: none } }).note);
       if (new Set(notes).size !== state.length)
         fails.push(`3 つの状態が同じ断りになっている: ${notes.join(" ／ ")}`);
@@ -632,54 +632,54 @@ else {
       if (new Set(actual).size !== state.length)
         fails.push(`3 つの状態が同じ字になっている: ${actual.join(" ／ ")}`);
 
-      // ⚠ **③-3 広い区分で答えたことを言う**（hidetzu/konjaku#495）。
-      //   ⚠ **詳細版が無い土地では、⚠ 判定が広域版へ落ちている。**⚠ **黙ると、⚠ 詳細版と同じ確かさに読める。**
+      // **③-3 広い区分で答えたことを言う**（hidetzu/konjaku#495）。
+      //   **詳細版が無い土地では、判定が広域版へ落ちている。****黙ると、詳細版と同じ確かさに読める。**
       {
         const coarse = headlineOf({ landform: "低地", meiji: { kind: "area", value: "田" }, isCoarseClass: true });
         const thin = headlineOf({ landform: "低地", meiji: { kind: "area", value: "田" }, isCoarseClass: false });
         if (!coarse.note) fails.push("広い区分で答えたことを、⚠ どこにも書いていない");
         if (thin.note) fails.push(`詳細版で答えているのに、⚠ 広い区分だと言っている: ${thin.note}`);
-        // ⚠ **`⚠` を付けない**（⚠ `⚠` は災害リスク専用。`CLAUDE.md` §4-1）
+        // **`` を付けない**（`` は災害リスク専用。`CLAUDE.md` §4-1）
         if (/⚠/.test(coarse.note)) fails.push(`断りに ⚠ が入っている（⚠ 災害リスク専用）: ${coarse.note}`);
-        // ⚠ **できないことから書き始めない**（`CLAUDE.md` §4-1）
+        // **できないことから書き始めない**（`CLAUDE.md` §4-1）
         if (/^(まだ|整備|対応)/.test(A.COARSE_NOTE))
           fails.push(`広い区分の断りが、⚠ できないことから始まっている: ${A.COARSE_NOTE}`);
       }
-      // ⚠ **否定された動作で言わない**（2026-08-31。Owner 指示）。
-      //   ⚠ **「作られていません」は「まだ作っていない」「壊れている」に読まれた**
-      //     （⚠ 利用者役 5 名中 2 名が「アプリが壊れているか、自分の通信のせいかと思った」）。
-      //   ⚠ **限界は消していない。**⚠ 資料が どこを対象にしているか の事実として言う。
+      // **否定された動作で言わない**（2026-08-31。Owner 指示）。
+      //   **「作られていません」は「まだ作っていない」「壊れている」に読まれた**
+      //     （利用者役 5 名中 2 名が「アプリが壊れているか、自分の通信のせいかと思った」）。
+      //   **限界は消していない。**資料が どこを対象にしているか の事実として言う。
       if (/作られていません|ありません$/.test(A.MEIJI_NONE.absent))
         fails.push(`資料そのものが無いことを、⚠ 否定された動作で言っている: ${A.MEIJI_NONE.absent}`);
 
       // ④ 昔を名指す区分の綴りが、原典とずれていないかは、test/unit/land/land-tables.test.mjs が見る
 
-      // ⚠ **⑤ `top.js` が字を書いていないこと。**⚠ **3 状態すべてを `answer.js` から引く。**
+      // **⑤ `top.js` が字を書いていないこと。****3 状態すべてを `answer.js` から引く。**
       const TOP = readFileSync(join(NEXT, "pages/top.js"), "utf8");
       for (const text of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE, COARSE_AFTER_NOTE])
         if (TOP.includes(text)) fails.push(`top.js が answer.js の字を書き写している: ${text}`);
-      // ⚠ **断りを画面へ出しているか**（⚠ 返しても描かなければ、⚠ 限界が消える）
+      // **断りを画面へ出しているか**（返しても描かなければ、限界が消える）
       if (!/putText\(glossNoteEl, text\.note\)/.test(TOP))
         fails.push("top.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
       if (!readFileSync(join(NEXT, "index.html"), "utf8").includes('id="glossNote"'))
         fails.push("index.html に断りの置き場が無い");
-      // ⚠ **状態を作るのは、区分名に直す 1 か所**（2026-10-03。`docs/adr/0109`。どれも作ることは、上の ⓪ が見る）。
-      //   ⚠ **前は top.js と deep.js が、⚠ それぞれ生の返りを解釈していた**（掟 6）。
-      //   ⚠ **だから「画面が作っていること」ではなく、⚠ 「画面が作っていないこと」を見る。**
+      // **状態を作るのは、区分名に直す 1 か所**（2026-10-03。`docs/adr/0109`。どれも作ることは、上の ⓪ が見る）。
+      //   **前は top.js と deep.js が、それぞれ生の返りを解釈していた**（掟 6）。
+      //   **だから「画面が作っていること」ではなく、「画面が作っていないこと」を見る。**
       for (const none of [...state, "unmatched"]) {
         if (new RegExp(`(none|reason):\\s*"${none}"`).test(TOP))
           fails.push(`top.js が ${none} を自分で作っている（⚠ land-names.js が決める）`);
       }
-      // ⚠ **深掘り画面も、⚠ 同じ規則で見出しを決める**（2026-08-31。Owner 指示）。
-      //   ⚠ **同じ場所で、⚠ トップは「ここは 田 でした」、⚠ 深掘りは「ここは、川や海が…」だった。**
-      //   ⚠ **2 つの画面が、⚠ 別の答えを見出しにしていた。**
+      // **深掘り画面も、同じ規則で見出しを決める**（2026-08-31。Owner 指示）。
+      //   **同じ場所で、トップは「ここは 田 でした」、深掘りは「ここは、川や海が…」だった。**
+      //   **2 つの画面が、別の答えを見出しにしていた。**
       const DEEP = readFileSync(join(NEXT, "pages/deep.js"), "utf8");
       for (const [name, code, use] of [["top.js", TOP, "toPlaceText"], ["deep.js", DEEP, "composeHeadline"]]) if (!code.includes(`KonjakuHeadline.${use}(`))
         fails.push(name + " が headline.js の規則を通っていない（⚠ 2 つの画面が、別の見出しになる）");
       if (!/glossSrcEl\.textContent\s*=\s*label/.test(DEEP))
         fails.push("deep.js が出典ラベルを描いていない");
-      // ⚠ **「言えないとき」の字を、⚠ 自前で持たない。**
-      //   ⚠ **2026-08-31 に踏んだ**: ⚠ **トップだけ言い直したら、⚠ deep.js が古い字のまま残った。**
+      // **「言えないとき」の字を、自前で持たない。**
+      //   **2026-08-31 に踏んだ**: **トップだけ言い直したら、deep.js が古い字のまま残った。**
       for (const text of [...Object.values(A.MEIJI_NONE), ...Object.values(A.MEIJI_DRAWN),
                         ...Object.values(A.MEIJI_DRAWN_AROUND), A.COARSE_NOTE, COARSE_AFTER_NOTE, A.PHOTO_NOTE])
         if (DEEP.includes(text)) fails.push(`deep.js が answer.js の字を書き写している: ${text}`);
@@ -692,10 +692,10 @@ else {
       if (!readFileSync(join(NEXT, "deep.html"), "utf8").includes('id="glossSrc"'))
         fails.push("deep.html に出典ラベルの置き場が無い");
 
-      // ⚠ **ラベルを画面へ出しているか**（⚠ 返しても描かなければ、⚠ 何も変わらない）。
-      //   ⚠ **語の有無で見てはいけない**（2026-08-31 に踏んだ）。⚠ **`glossSrcEl` は
-      //     宣言と後始末にも出るので、⚠ 描く行だけ消しても素通りした。**
-      //   ⚠ **代入そのものを見る。**⚠ **画面に出ているかは実描画が見る**（⚠ ここは配線だけ）。
+      // **ラベルを画面へ出しているか**（返しても描かなければ、何も変わらない）。
+      //   **語の有無で見てはいけない**（2026-08-31 に踏んだ）。**`glossSrcEl` は
+      //     宣言と後始末にも出るので、描く行だけ消しても素通りした。**
+      //   **代入そのものを見る。****画面に出ているかは実描画が見る**（ここは配線だけ）。
       if (!/putText\(glossSrcEl, text\.label\)/.test(TOP))
         fails.push("top.js が、answer.js の返す label を出典ラベルへ入れていない");
       if (!readFileSync(join(NEXT, "index.html"), "utf8").includes('id="glossSrc"'))
@@ -709,7 +709,7 @@ else {
     }
   }
 
-  // ---- ⚠ ⑭ 利用者からの窓口は、どの画面でもメールの 1 つで、同じ中身か ----
+  // ---- ⑭ 利用者からの窓口は、どの画面でもメールの 1 つで、同じ中身か ----
   //
   // 窓口はメールだけ（Owner 判断。SPEC 7 節）。場所・URL・端末の情報は、自動で入れない。
   //   静的な字だけで作るので、JavaScript がこのリンクを触っていないことも見る。
@@ -748,18 +748,18 @@ else {
       : ok(`利用者からの窓口はメールの 1 つ（${screen.length} 画面・${count} 本とも同じ件名と見出しだけで、場所も URL も入れない。JS ${contactFiles.length} 本は触らない）`);
   }
 
-  // ---- ⚠ ⑮ 災害の碑が、⚠ 言えないことを言っていないか ----
+  // ---- ⑮ 災害の碑が、言えないことを言っていないか ----
   //
-  // ⚠ **決めたこと**（2026-08-31。Owner 判断）: ⚠ **自然災害伝承碑は全国に存在するが、
-  //   ⚠ 散歩中の現在地点に対して提示できるほど高密度ではなかった。**
-  //   ⚠ **だからスマホの 1 画面目には載せず、⚠ PC / Deep の「周辺に残る歴史資料」として扱う。**
-  //   ⚠ **実測（分母 15 地点。⚠ 全国の話ではない）**: ⚠ 半径 1000m で **0 / 15**、2000m で 3 / 15。
+  // **決めたこと**（2026-08-31。Owner 判断）: **自然災害伝承碑は全国に存在するが、
+  //   散歩中の現在地点に対して提示できるほど高密度ではなかった。**
+  //   **だからスマホの 1 画面目には載せず、PC / Deep の「周辺に残る歴史資料」として扱う。**
+  //   **実測（分母 15 地点。全国の話ではない）**: 半径 1000m で **0 / 15**、2000m で 3 / 15。
   //
-  // ⚠ **碑があることと、⚠ その地点が被災したことは別。**⚠ **混ぜたら落とす。**
+  // **碑があることと、その地点が被災したことは別。****混ぜたら落とす。**
   {
-    // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。⚠ **落とさないと、⚠ 説明コメントに書いた
-    //   ⚠ 字面を検査自身が拾う。**⚠ **2026-08-31 に踏んだ**: ⚠ **出典の字を消しても、
-    //   ⚠ コメントに「自然災害伝承碑」と書いてあるだけで素通りした。**
+    // **コメントを先に落とす**（`CLAUDE.md` §5）。**落とさないと、説明コメントに書いた
+    //   字面を検査自身が拾う。****2026-08-31 に踏んだ**: **出典の字を消しても、
+    //   コメントに「自然災害伝承碑」と書いてあるだけで素通りした。**
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
     const failures = [];
@@ -807,19 +807,19 @@ else {
       if (output !== "ok 3 / empty 0 / unreachable 0 / unreachable 0 / unreachable 0") failures.push(`在る・無い・取れないを言い分けていない: ${output}`);
     }
 
-    // ⚠ **碑があること ≠ 被災したこと。**⚠ **断りを、⚠ 画面が必ず言うこと。**
+    // **碑があること ≠ 被災したこと。****断りを、画面が必ず言うこと。**
     const DEEP = stripComments("pages/deep.js");
     if (!DEEP.includes("KonjakuAnswer.MONUMENT_NOTE") || !/碑があっても、この場所が被災したとは限りません/.test(stripComments("text/answer.js")))
       failures.push("「碑があっても、この場所が被災したとは限りません」を言っていない");
-    // ⚠ **この場所が被災した、と読める言い方をしていないか**（⚠ 掟 §1）。
+    // **この場所が被災した、と読める言い方をしていないか**（掟 §1）。
     for (const bannedText of ["この場所は被災", "ここで被害", "この地点が浸水"])
       if (DEEP.includes(bannedText)) failures.push(`碑を被災の証拠として扱っている: ${bannedText}`);
-    // ⚠ **取り出した年（derived）を画面に出していないこと**（⚠ 検索・並び替え用）。
+    // **取り出した年（derived）を画面に出していないこと**（検索・並び替え用）。
     if (/derived\.years/.test(DEEP))
       failures.push("取り出した年（derived.years）を画面に出している（⚠ 検索・並び替え用と決めてある）");
-    // ⚠ **出典を名乗ること**（⚠ 地理院の資料を出す条件）。
+    // **出典を名乗ること**（地理院の資料を出す条件）。
     if (!DEEP.includes("KonjakuAnswer.MONUMENT.credit") || !/credit: "出典 国土地理院「自然災害伝承碑」"/.test(stripComments("text/answer.js"))) failures.push("出典を名乗っていない");
-    // ⚠ **3 状態を言い分けること**（`docs/adr/0056`）。
+    // **3 状態を言い分けること**（`docs/adr/0056`）。
     //   読む側が言うのは「読めた」と「読めない」。外から読む口に任せ、「無い」と読む 404 の約束は渡さない。「無い」は、読めた中から選ぶ側だけが言う
     for (const [f, states, notHere] of [["infra/nearby/monuments.js", ["readOutside(bundlePath"], ['"empty"', '"absent"', "isNotFound", "notFound"]], ["application/nearby/find-nearby.js", ['"ok"', '"noMatch"', '"unreachable"'], []]]) {
       const code = stripComments(f);
@@ -833,40 +833,40 @@ else {
           + "（全国で 1 つの束だけを配り、重さは上限内、3 状態を言い分ける）");
   }
 
-  // ---- ⚠ ⑯ 仮想利用者レビューで出た 3 つの読み違いが、⚠ 戻っていないか ----
-  //   ⚠ **2026-09-01。**⚠ **利用者役 6 名に画面だけを見せた**（⚠ 実在の利用者ではない）。
-  //   ⚠ **直した不具合は検査として残す**（`CLAUDE.md` §2）。
+  // ---- ⑯ 仮想利用者レビューで出た 3 つの読み違いが、戻っていないか ----
+  //   **2026-09-01。****利用者役 6 名に画面だけを見せた**（実在の利用者ではない）。
+  //   **直した不具合は検査として残す**（`CLAUDE.md` §2）。
   {
     const failures = [];
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
     const DEEP = stripComments("pages/deep.js");
-    // ⚠ **HTML のコメントを先に落とす。**⚠ **落とさないと、⚠ この検査を説明する
-    //   コメントの字を、⚠ 検査自身が拾う**（`CLAUDE.md` §5。⚠ 何度も踏んでいる）。
+    // **HTML のコメントを先に落とす。****落とさないと、この検査を説明する
+    //   コメントの字を、検査自身が拾う**（`CLAUDE.md` §5。何度も踏んでいる）。
     const HTML = readFileSync(join(NEXT, "deep.html"), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
 
-    // ⚠ 1. ⚠ **資料が無いときの字が、⚠ アプリ全体の話に読まれた**（⚠ 6 名中 3 名）。
-    //   ⚠ **「対象」の持ち主が字の中に無かった。**⚠ **主語を字の中で名乗ること。**
-    //   ⚠ **借りて見る。**⚠ **字を写すと、⚠ 製品ではなく検査が落ちる。**
+    // 1. **資料が無いときの字が、アプリ全体の話に読まれた**（6 名中 3 名）。
+    //   **「対象」の持ち主が字の中に無かった。****主語を字の中で名乗ること。**
+    //   **借りて見る。****字を写すと、製品ではなく検査が落ちる。**
     const win = loadScript(["text/words.js", "text/answer.js"]);
-    // ⚠ **4 状態になった**（2026-10-03。`docs/adr/0109`）。
-    //   ⚠ **`unmatched`（読み取れなかった）を足した。**⚠ **`noClass`（区分が無い）と別。**
+    // **4 状態になった**（2026-10-03。`docs/adr/0109`）。
+    //   **`unmatched`（読み取れなかった）を足した。****`noClass`（区分が無い）と別。**
     const stateTexts = win.KonjakuAnswer?.MEIJI_NONE ?? {};
     if (Object.keys(stateTexts).length !== 4)
       failures.push(`KonjakuAnswer.MEIJI_NONE を読めていない（⚠ この検査が何も見ていない。⚠ ${Object.keys(stateTexts).length} 件）`);
     for (const [k, text] of Object.entries(stateTexts)) {
       if (!text.includes("この地図"))
         failures.push(`資料が無いときの字（${k}）が、⚠ 何の話かを名乗っていない: 「${text}」`);
-      // ⚠ **アプリ全体の話に読める語を、⚠ 主語なしで置かない。**
+      // **アプリ全体の話に読める語を、主語なしで置かない。**
       for (const bannedText of ["対象の範囲の外", "対象外", "使えません", "調べられません"])
         if (text.includes(bannedText)) failures.push(`資料が無いときの字（${k}）に、⚠ アプリ全体に読める語がある: ${bannedText}`);
     }
-    // ⚠ **3 つが別の字であること**（`docs/adr/0056`）。⚠ **主語を揃えて 1 つに潰さない。**
+    // **3 つが別の字であること**（`docs/adr/0056`）。**主語を揃えて 1 つに潰さない。**
     if (new Set(Object.values(stateTexts)).size !== Object.keys(stateTexts).length)
       failures.push("資料が無いときの状態が、⚠ 同じ字になっている（⚠ 無い・区分が無い・読み取れなかった・読み込めなかったは別）");
 
-    // ⚠ 2. ⚠ **近くの碑が、⚠ その地点そのものの履歴に読まれた**（⚠ 6 名中 2 名）。
-    //   ⚠ **一段分離して、⚠ 重要な情報より下に置くこと。**
+    // 2. **近くの碑が、その地点そのものの履歴に読まれた**（6 名中 2 名）。
+    //   **一段分離して、重要な情報より下に置くこと。**
     //   碑は「近くにあるもの」の節に入れ、断りは畳んだ中に置かない（2026-12-30。Owner 判断）。
     const position = (id) => HTML.indexOf(`id="${id}"`);
     for (const top of ["timeSec", "whySec", "groundSec"])
@@ -879,8 +879,8 @@ else {
     for (const id of ["nearItems", "borderNote", "monLead", "aroundMiss"])
       if (!outside.includes(`id="${id}"`)) failures.push(`「近くにあるもの」の ${id} が無いか、畳んだ中に在る（⚠ 断りと、読めなかったことは隠さない）`);
 
-    // ⚠ 3. ⚠ **読んだ資料が、⚠ 生の URL のまま並んでいた。**⚠ **資料名を押す形にすること。**
-    //   ⚠ **行き先は変えない**（⚠ 出典へ直接行けることは、⚠ 別の 1 名が挙げた利点）。
+    // 3. **読んだ資料が、生の URL のまま並んでいた。****資料名を押す形にすること。**
+    //   **行き先は変えない**（出典へ直接行けることは、別の 1 名が挙げた利点）。
     if (/>\$\{esc\(u\)\}</.test(DEEP) || /<a[^>]*>\$\{esc\(u\)\}/.test(DEEP))
       failures.push("読んだ資料が、⚠ URL そのものを字にしている（⚠ 資料名を出すと決めてある）");
     const name = DEEP.match(/link\([^,)]+, *"([^"]+)"\)/g) ?? [];
@@ -902,14 +902,14 @@ else {
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
 
-    // ⚠ **受け取りの道は残っていること。**⚠ **合言葉が案内する住所は /take。**
-    //   ⚠ **ここが切れると、⚠ 「スマホで保存 → PC で読む」が成立しない。**
+    // **受け取りの道は残っていること。****合言葉が案内する住所は /take。**
+    //   **ここが切れると、「スマホで保存 → PC で読む」が成立しない。**
     if (!existsSync(join(NEXT, "take.html")))
       failures.push("受け取り口（take.html）が無い");
-    // ⚠ **本文全体に `/take` が在るか、では見ない**（⚠ 実際に素通りした）。
-    //   ⚠ **住所を組み立てているところが 2 か所ある**（⚠ リンクで渡す道と、⚠ 合言葉で見せる住所）。
-    //   ⚠ **片方だけ壊しても、⚠ もう片方の字を拾って通ってしまった**（`CLAUDE.md` §9）。
-    //   ⚠ **組み立てているところを全部取り出して、⚠ 1 つずつ見る。**
+    // **本文全体に `/take` が在るか、では見ない**（実際に素通りした）。
+    //   **住所を組み立てているところが 2 か所ある**（リンクで渡す道と、合言葉で見せる住所）。
+    //   **片方だけ壊しても、もう片方の字を拾って通ってしまった**（`CLAUDE.md` §9）。
+    //   **組み立てているところを全部取り出して、1 つずつ見る。**
     const address = [...stripComments("pages/saved-page.js").matchAll(/\$\{location\.(?:origin|host)\}(\/[\w-]*)/g)]
       .map((m) => m[1]);
     if (address.length < 2)
@@ -927,20 +927,20 @@ else {
   }
 
 
-  // ---- ⚠ ⑱ バージョンは 1 か所だけが出し、⚠ 「作りかけ」と言わないか ----
-  //   ⚠ **2026-09-01。Owner 指示。**⚠ **前は about / privacy / terms の 3 枚と、
-  //   ⚠ 全 7 画面の `<title>` に出ていた。**
+  // ---- ⑱ バージョンは 1 か所だけが出し、「作りかけ」と言わないか ----
+  //   **2026-09-01。Owner 指示。****前は about / privacy / terms の 3 枚と、
+  //   全 7 画面の `<title>` に出ていた。**
   //
-  //   ⚠ **「（作りかけ）」は、⚠ 出している答えの信用を下げていた。**
-  //   ⚠ **実測（2026-08-29。⚠ 利用者役 3 名。⚠ 実在の利用者ではない）**: ⚠ **3 名が全員、
-  //   ⚠ 同じ形の断りを問題にした**（⚠ 上の ③ に、⚠ そのときの言葉が残っている）。
-  //   ⚠ **限界を消したのではない。**⚠ **何が言えて何が言えないかは、⚠ 各画面が言う**（掟 §1）。
+  //   **「（作りかけ）」は、出している答えの信用を下げていた。**
+  //   **実測（2026-08-29。利用者役 3 名。実在の利用者ではない）**: **3 名が全員、
+  //   同じ形の断りを問題にした**（上の ③ に、そのときの言葉が残っている）。
+  //   **限界を消したのではない。****何が言えて何が言えないかは、各画面が言う**（掟 §1）。
   {
     const failures = [];
     const screen = htmlFiles;
-    // ⚠ **`_headers` は配信されない**（⚠ Cloudflare の設定）。⚠ **それでも同じ語を置かない。**
-    //   ⚠ **1 か所でも残ると、⚠ 次に触る人が「まだ作りかけなんだ」と読む。**
-    //   ⚠ **`data/` は取り込んだ JSON**（⚠ 出典の字がそのまま入る）。⚠ **ここでは見ない。**
+    // **`_headers` は配信されない**（Cloudflare の設定）。**それでも同じ語を置かない。**
+    //   **1 か所でも残ると、次に触る人が「まだ作りかけなんだ」と読む。**
+    //   **`data/` は取り込んだ JSON**（出典の字がそのまま入る）。**ここでは見ない。**
     const served = [];
     const collect = (d) => { for (const e of readdirSync(d)) {
       if (e === "data") continue;
@@ -948,20 +948,20 @@ else {
       statSync(q).isDirectory() ? collect(q) : served.push(q); } };
     collect(NEXT);
 
-    // ⚠ **「作りかけ」は、⚠ 配るもの全部から探す**（2026-09-01。⚠ Owner の指摘で直した）。
-    //   ⚠ **前は `*.html` だけを、⚠ コメントを落としてから見ていた。**⚠ **2 つ漏れていた。**
-    //     ⚠ **`robots.txt`** — ⚠ **配信される。**⚠ **誰でも取得できる。**
-    //     ⚠ **`about.html` の HTML コメント** — ⚠ **コメントも配信物。**
-    //       ⚠ **この決めごとを説明する字が、⚠ 消したはずの語を配っていた。**
-    //   ⚠ **だからここではコメントを落とさない。**⚠ **落とすと、⚠ 同じ穴がもう一度開く。**
-    //   ⚠ **経緯は配信物に書かない**（⚠ `docs/adr/0079`）。⚠ **書くとこの検査が落ちる。**
+    // **「作りかけ」は、配るもの全部から探す**（2026-09-01。Owner の指摘で直した）。
+    //   **前は `*.html` だけを、コメントを落としてから見ていた。****2 つ漏れていた。**
+    //     **`robots.txt`** — **配信される。****誰でも取得できる。**
+    //     **`about.html` の HTML コメント** — **コメントも配信物。**
+    //       **この決めごとを説明する字が、消したはずの語を配っていた。**
+    //   **だからここではコメントを落とさない。****落とすと、同じ穴がもう一度開く。**
+    //   **経緯は配信物に書かない**（`docs/adr/0079`）。**書くとこの検査が落ちる。**
     for (const f of served) {
       if (/作りかけ/.test(readFileSync(f, "utf8")))
         failures.push(`${relative(NEXT, f)} が「作りかけ」と言っている（⚠ 答えの信用を下げる）`);
     }
 
-    // ⚠ **版の数は、⚠ 利用者に見える字だけを見る。**⚠ **ここはコメントを落とす。**
-    //   ⚠ **落とさないと、⚠ 上のコメントに書いた `v0.1.0` を、⚠ 検査自身が拾う**（`CLAUDE.md` §5）。
+    // **版の数は、利用者に見える字だけを見る。****ここはコメントを落とす。**
+    //   **落とさないと、上のコメントに書いた `v0.1.0` を、検査自身が拾う**（`CLAUDE.md` §5）。
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
     const isShowing = [];
     for (const f of screen)
@@ -969,7 +969,7 @@ else {
     if (isShowing.length !== 1)
       failures.push(`バージョンを出している画面が ${isShowing.length} か所ある: ${isShowing.join(" ")}`
         + "（⚠ 1 か所に寄せると決めてある）");
-    // ⚠ **その 1 か所は、⚠ 規約系のページ**（⚠ 地図の画面には出さない）。
+    // **その 1 か所は、規約系のページ**（地図の画面には出さない）。
     else if (!/^(about|privacy|terms)\.html:/.test(isShowing[0]))
       failures.push(`バージョンが規約系のページに無い: ${isShowing[0]}`);
 
@@ -979,27 +979,27 @@ else {
   }
 
 
-  // ---- ⚠ ⑳ 読み込みの順が、⚠ 依存より後になっていないか ----
-  //   ⚠ **2026-09-01 に実際に踏んだ**（`docs/adr/0080`）。
-  //   ⚠ **読み込んだ時点でほかの部品の数を読む部品を、⚠ その部品より先に置いた。**⚠ 数が `undefined` になり、
-  //     ⚠ **ページのスクリプトが丸ごと止まった**（⚠ 実描画 83 件中 46 件が同じ 1 行で落ちた）。
-  //   ⚠ **静的検査は緑のままだった。**⚠ **順は、⚠ 誰も見ていなかった。**
+  // ---- ⑳ 読み込みの順が、依存より後になっていないか ----
+  //   **2026-09-01 に実際に踏んだ**（`docs/adr/0080`）。
+  //   **読み込んだ時点でほかの部品の数を読む部品を、その部品より先に置いた。**数が `undefined` になり、
+  //     **ページのスクリプトが丸ごと止まった**（実描画 83 件中 46 件が同じ 1 行で落ちた）。
+  //   **静的検査は緑のままだった。****順は、誰も見ていなかった。**
   //
-  // ⚠ **字面では見分けられない**（⚠ 一度そう書いて、⚠ わざと壊しても素通りした）。
-  //   ⚠ **依存を読む行は関数の中にあり、⚠ 呼ぶのが最上位**だった。
-  //   ⚠ **字下げで「最上位か」を判定しても当たらない。**
-  // ⚠ **だから、⚠ 実際に順に読み込んで、⚠ 落ちるかを見る**（⚠ ブラウザは要らない）。
-  //   ⚠ **DOM は当たり障りのない作りもので埋める**（⚠ 見たいのは読み込みの順だけ）。
+  // **字面では見分けられない**（一度そう書いて、わざと壊しても素通りした）。
+  //   **依存を読む行は関数の中にあり、呼ぶのが最上位**だった。
+  //   **字下げで「最上位か」を判定しても当たらない。**
+  // **だから、実際に順に読み込んで、落ちるかを見る**（ブラウザは要らない）。
+  //   **DOM は当たり障りのない作りもので埋める**（見たいのは読み込みの順だけ）。
   {
     const failures = [];
     const screen = htmlFiles;
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
 
-    // ⚠ **触られたら、⚠ 何にでも化ける作りもの**（⚠ DOM も地図も、⚠ ここでは中身に興味が無い）。
-    // ⚠ **文字にも数にも化ける**（⚠ `${…}` に入れられても落ちない）。
-    //   ⚠ **`then` は undefined**（⚠ 返さないと await で永久に待つ）。
-    //   ⚠ **`Symbol.unscopables` も undefined**（⚠ `with` が名前を外へ逃がす）。
+    // **触られたら、何にでも化ける作りもの**（DOM も地図も、ここでは中身に興味が無い）。
+    // **文字にも数にも化ける**（`${…}` に入れられても落ちない）。
+    //   **`then` は undefined**（返さないと await で永久に待つ）。
+    //   **`Symbol.unscopables` も undefined**（`with` が名前を外へ逃がす）。
     const anything = () => new Proxy(function () {}, {
       get: (t, k) => {
         if (k === "then" || k === Symbol.unscopables) return undefined;
@@ -1013,31 +1013,31 @@ else {
       construct: () => anything(),
     });
 
-    // ⚠ **裸の名前も、⚠ この入れ物から引かせる**（⚠ `with`）。
-    //   ⚠ **`verify.js` は `KonjakuSwale` を裸で読む**（⚠ `window.` を付けない）。
-    //   ⚠ **`with` を使わないと、⚠ 本物の globalThis を見に行って、⚠ 順に関係なく落ちる。**
-    // ⚠ **入っていない名前だけ作りものを返す**（⚠ 入っているものは、⚠ そのまま返す）。
-    //   ⚠ **`has` は常に true**（⚠ そうしないと `with` が外へ抜ける）。
+    // **裸の名前も、この入れ物から引かせる**（`with`）。
+    //   **`verify.js` は `KonjakuSwale` を裸で読む**（`window.` を付けない）。
+    //   **`with` を使わないと、本物の globalThis を見に行って、順に関係なく落ちる。**
+    // **入っていない名前だけ作りものを返す**（入っているものは、そのまま返す）。
+    //   **`has` は常に true**（そうしないと `with` が外へ抜ける）。
     const holder = () => {
       const content = {};
-      // ⚠ **`window` / `globalThis` / `self` は、⚠ 入れ物そのものを指す。**
-      //   ⚠ **どのファイルも `(function(global){…})(window)` の形で名前を置く。**
-      //   ⚠ **ここを作りものにすると、⚠ 置いた名前がどこにも残らない**
-      //     （⚠ 実際にそうなって、⚠ 順が正しいのに落ちた）。
+      // **`window` / `globalThis` / `self` は、入れ物そのものを指す。**
+      //   **どのファイルも `(function(global){…})(window)` の形で名前を置く。**
+      //   **ここを作りものにすると、置いた名前がどこにも残らない**
+      //     （実際にそうなって、順が正しいのに落ちた）。
       const own = new Proxy(content, {
         has: () => true,
-        // ⚠ **`Konjaku*` は埋めない。**⚠ **まだ置かれていなければ undefined を返す。**
-        //   ⚠ **ここを作りもので埋めると、⚠ 捕まえたい不具合をこの検査自身が隠す**
-        //     （⚠ 実際にそう書いて、⚠ わざと壊しても素通りした）。
-        //   ⚠ **埋めてよいのは、⚠ ブラウザが最初から持っているもの**（⚠ DOM・fetch など）。
+        // **`Konjaku*` は埋めない。****まだ置かれていなければ undefined を返す。**
+        //   **ここを作りもので埋めると、捕まえたい不具合をこの検査自身が隠す**
+        //     （実際にそう書いて、わざと壊しても素通りした）。
+        //   **埋めてよいのは、ブラウザが最初から持っているもの**（DOM・fetch など）。
         get: (t, k) => (k in t ? t[k]
           : (k === Symbol.unscopables || k === "undefined") ? undefined   // undefined も名前なので、ここへ来る
           : (typeof k === "string" && k.startsWith("Konjaku")) ? undefined
           : (k === "window" || k === "globalThis" || k === "self") ? own
-          // ⚠ **`fetch` だけは本物の Promise を返す。**⚠ **作りものだと `.then` が無い。**
-          //   ⚠ **手元（Node 25）では通り、⚠ CI（Node 22）で落ちた**（2026-09-01。⚠ 実際に踏んだ）。
-          //   ⚠ **`fetch(…).then(…)` を最上位で書いている画面がある。**
-          //   ⚠ **外へは出ない**（⚠ 返すのは作りもの。⚠ 通信はしない）。
+          // **`fetch` だけは本物の Promise を返す。****作りものだと `.then` が無い。**
+          //   **手元（Node 25）では通り、CI（Node 22）で落ちた**（2026-09-01。実際に踏んだ）。
+          //   **`fetch(…).then(…)` を最上位で書いている画面がある。**
+          //   **外へは出ない**（返すのは作りもの。通信はしない）。
           : k === "fetch" ? (() => Promise.resolve(anything()))
           : k === "Promise" ? Promise : k === "Map" ? Map   // 同じ理由。約束と、それを覚える所
           : k === "Object" ? Object : k === "Set" ? Set   // 見出しの字を作る所が、足りない値と余った値を数える。作りものだと、いつも余って例外になる
@@ -1050,7 +1050,7 @@ else {
     for (const h of screen) {
       const order = scriptsOf(stripComments(h));
       if (!order.length) continue;
-      // ⚠ **画面ごとに、⚠ まっさらな入れ物から始める**（⚠ 前の画面の名前を引き継がない）。
+      // **画面ごとに、まっさらな入れ物から始める**（前の画面の名前を引き継がない）。
       const win = holder();
       let dropouts = null;
       for (const f of order) {
@@ -1064,7 +1064,7 @@ else {
       if (dropouts) failures.push(`${h}: ${dropouts}（⚠ 読み込みの順を見直す）`);
     }
 
-    // ⚠ **1 枚も読めていないなら、⚠ この検査は何も見ていない。**
+    // **1 枚も読めていないなら、この検査は何も見ていない。**
     screen.length === 0 && failures.push("画面が 1 枚も無い（⚠ この検査が何も見ていない）");
 
     failures.length
@@ -1073,9 +1073,9 @@ else {
   }
 
 
-  // ---- ⚠ ㉒ この一帯の地盤と揺れが、⚠ 「安全」と読ませない形になっているか ----
-  //   ⚠ **2026-09-02。Owner 判断。`docs/adr/0088`。**
-  //   ⚠ **20 地点で見つけた危険（hidetzu/konjaku#442）に、⚠ 1 つずつ対応する。**
+  // ---- ㉒ この一帯の地盤と揺れが、「安全」と読ませない形になっているか ----
+  //   **2026-09-02。Owner 判断。`docs/adr/0088`。**
+  //   **20 地点で見つけた危険（hidetzu/konjaku#442）に、1 つずつ対応する。**
   {
     const failures = [];
     let win = null;
@@ -1085,52 +1085,52 @@ else {
     if (!G || !W || !text) {
       failures.push("地盤と揺れの口を読めていない（⚠ この検査が何も見ていない）");
     } else {
-      // ⚠ 1. ⚠ **丸めると 0% になる値を、⚠ 数にしない**（⚠ 軽井沢 0.000261）。
+      // 1. **丸めると 0% になる値を、数にしない**（軽井沢 0.000261）。
       if (text(0.000261) !== "ごくわずか")
         failures.push(`0.000261 が「ごくわずか」にならない: ${text(0.000261)}`);
       if (/^0(\.0)?%$/.test(text(0.000261)))
         failures.push("⚠ 丸めて 0% と書いている（⚠ 「起きない」と読まれる）");
-      // ⚠ **境目は決めたとおり**（0.5% 未満 ／ 99.5% 以上）
+      // **境目は決めたとおり**（0.5% 未満 ／ 99.5% 以上）
       if (G.negligible !== 0.005) failures.push(`「ごくわずか」の境目が 0.5% ではない: ${G.negligible}`);
       if (G.nearlyCertain !== 0.995) failures.push(`「ほぼ確実」の境目が 99.5% ではない: ${G.nearlyCertain}`);
       if (text(1.0) !== "ほぼ確実") failures.push(`1.0 が「ほぼ確実」にならない: ${text(1.0)}`);
       if (/100%/.test(text(1.0))) failures.push("⚠ 100% と書いている");
-      // ⚠ **「無い」と書かない**（⚠ ごくわずか ≠ 起きない）
+      // **「無い」と書かない**（ごくわずか ≠ 起きない）
       for (const v of [0, 0.000261, 0.004])
         if (/無い|ありません|ゼロ/.test(text(v))) failures.push(`${v} に「無い」と書いている: ${text(v)}`);
 
-      // ⚠ 2. ⚠ **低い値を「安全」と読ませない断り**（⚠ 削らない）。
+      // 2. **低い値を「安全」と読ませない断り**（削らない）。
       if (!/揺れない/.test(W.note) || !/意味ではありません/.test(W.note))
         failures.push(`断りに「低い値も『揺れない』という意味ではありません」が無い: ${W.note}`);
-      // ⚠ **「安全」「危険」を使わない**（⚠ 文書 §7）
+      // **「安全」「危険」を使わない**（文書 §7）
       for (const [name, t] of Object.entries(W))
         for (const bannedText of ["安全", "危険"])
           if (typeof t === "string" && t.includes(bannedText)) failures.push(`${name} に「${bannedText}」がある`);
 
-      // ⚠ 3. ⚠ **範囲を字の中に入れる**（⚠ 240m で区分名が変わる）。
+      // 3. **範囲を字の中に入れる**（240m で区分名が変わる）。
       if (!/250m/.test(W.range)) failures.push(`範囲の字に「250m 四方」が無い: ${W.range}`);
       if (!/少し離れると/.test(W.note)) failures.push("断りに「少し離れると別の区分になる」が無い");
 
-      // ⚠ 4. ⚠ **4 段とも出す**（⚠ 1 つだけ出すと切り取り）。
+      // 4. **4 段とも出す**（1 つだけ出すと切り取り）。
       if (G.level.length !== 4) failures.push(`揺れの段が 4 つではない（${G.level.length}）`);
       if (W.heading !== "地盤と揺れ") failures.push(`見出しが決めた字ではない: ${W.heading}`);
-      // ⚠ **期間と、⚠ 何の確率かを、⚠ 見出しの中に持つ**
+      // **期間と、何の確率かを、見出しの中に持つ**
       if (!/30 年/.test(W.forecast) || !/見込み/.test(W.forecast))
         failures.push(`見込みの見出しに期間が無い: ${W.forecast}`);
 
-      // ⚠ 5. ⚠ **「無い」と「取れなかった」を分ける**（`docs/adr/0056` と同じ）。
+      // 5. **「無い」と「取れなかった」を分ける**（`docs/adr/0056` と同じ）。
       if (W.absent.soil === W.failed.soil) failures.push("「無い」と「読めなかった」が同じ字");
       for (const t of [W.absent.soil, W.absent.forecast])
         if (!/含んでいません/.test(t)) failures.push(`「無い」の字が資料の話になっていない: ${t}`);
     }
 
-    // ⚠ **画面が、⚠ 因果でつないでいないか**（⚠ 矢印も接続詞も置かない）。
+    // **画面が、因果でつないでいないか**（矢印も接続詞も置かない）。
     {
       const HTML = readFileSync(join(NEXT, "deep.html"), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
       const JS = readFileSync(join(NEXT, "pages/deep.js"), "utf8")
         .replace(BLOCK_COMMENT, " ").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
       if (!/id="groundSec"/.test(HTML)) failures.push("deep.html に地盤と揺れの節が無い");
-      // ⚠ **分離の線より上**（⚠ この地点そのものの話。⚠ まわりの記録ではない）
+      // **分離の線より上**（この地点そのものの話。まわりの記録ではない）
       const g = HTML.indexOf('id="groundSec"'), m = HTML.indexOf('id="nearSec"');
       if (g < 0 || m < 0 || g > m) failures.push("地盤と揺れが、⚠ まわりの記録より下にある");
       for (const bannedText of ["だから", "ため揺れ", "なので", "→"])
@@ -1147,7 +1147,7 @@ else {
   // ---- ㉑ /about が「できること」と「言えないこと」を必ず持つか（2026-09-02。Owner 判断） ----
   {
     const failures = [];
-    // ⚠ **HTML のコメントを先に落とす**（`CLAUDE.md` §5。⚠ 何度も踏んでいる）。
+    // **HTML のコメントを先に落とす**（`CLAUDE.md` §5。何度も踏んでいる）。
     const HTML = (f) => readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
     const TOP_HTML = HTML("index.html"), ABOUT = HTML("about.html");
 
@@ -1177,10 +1177,10 @@ else {
       ]) if (!splitSentences(four.find((m) => m[1] === name)?.[2] ?? "").some(inspect)) failures.push(`/about の「言えないこと」の「${name}」に、中身が無い`);
     }
 
-    // ⚠ 5. ⚠ **名乗りの行には、⚠ 名乗りしか書かない。**
-    //   ⚠ **名乗りは送る・保存と同じ行なので、⚠ 器が狭い**（⚠ 実測 320px で 122px）。
-    //   ⚠ **断りを同じ行に書くと、⚠ 必ず切れる**（⚠ 実際に踏んだ。⚠ 通信 28 字・現在地 33 字）。
-    //   ⚠ **代入が 1 か所であることを見る。**⚠ **増えたら、⚠ また切れる字が入る道ができる。**
+    // 5. **名乗りの行には、名乗りしか書かない。**
+    //   **名乗りは送る・保存と同じ行なので、器が狭い**（実測 320px で 122px）。
+    //   **断りを同じ行に書くと、必ず切れる**（実際に踏んだ。通信 28 字・現在地 33 字）。
+    //   **代入が 1 か所であることを見る。****増えたら、また切れる字が入る道ができる。**
     {
       const TOP = readFileSync(join(NEXT, "pages/top.js"), "utf8")
         .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ")
@@ -1190,7 +1190,7 @@ else {
         failures.push(`名乗りの行への代入が ${assignment.length} か所ある（⚠ 1 か所だけにする）: ${assignment.join(" ／ ")}`);
       else if (assignment[0] !== "placeText().origin")
         failures.push(`名乗りの行に、⚠ 名乗り以外を書いている: ${assignment[0]}`);
-      // ⚠ **断りの行が在ること**（⚠ 器が別なら、⚠ 折り返せる）。
+      // **断りの行が在ること**（器が別なら、折り返せる）。
       if (!/id="kickNote"/.test(TOP_HTML))
         failures.push("断りの行（#kickNote）が無い（⚠ 断りは名乗りの行に入らない）");
     }
@@ -1231,15 +1231,15 @@ else {
       if (!js || !readFileSync(join(NEXT, "pages/about.css"), "utf8").includes(`(min-width:${js})`)) failures.push("目次を出す幅が、fold.js と about.css で違う");
     }
 
-    // 8. **冒頭の 1 組。**⚠ **今昔の実画面から作った、⚠ 作り置きの画像**
+    // 8. **冒頭の 1 組。****今昔の実画面から作った、作り置きの画像**
     //   （2026-09-02。Owner 判断。`docs/adr/0084`）。
-    //   ⚠ **実行時にタイルを読まない。**⚠ **読み物から、⚠ 読者の接続元を配信元へ出さないため。**
-    //     ⚠ **/about は、⚠ いま外へ 1 本も出していない**（⚠ 実描画が見ている）。
-    //   ⚠ **出典と、⚠ こちらで加工したことを、⚠ 必ず添える。**
+    //   **実行時にタイルを読まない。****読み物から、読者の接続元を配信元へ出さないため。**
+    //     **/about は、いま外へ 1 本も出していない**（実描画が見ている）。
+    //   **出典と、こちらで加工したことを、必ず添える。**
     {
-      // ⚠ **2026-09-02 に、⚠ 冒頭を「入口」に作り替えた**（`docs/adr/0087`）。
-      //   ⚠ **問い → 昔 → いま → 地図へ の 4 つを、⚠ 最初の画面に入れる。**
-      //   ⚠ **見るものは変わっていない**（⚠ 2 枚・寸法・alt・出典と加工の断り）。
+      // **2026-09-02 に、冒頭を「入口」に作り替えた**（`docs/adr/0087`）。
+      //   **問い → 昔 → いま → 地図へ の 4 つを、最初の画面に入れる。**
+      //   **見るものは変わっていない**（2 枚・寸法・alt・出典と加工の断り）。
       const entry = ABOUT.match(/<div class="entry">([\s\S]*?)<\/div>/);
       const figure = ABOUT.match(/<figure class="entry__pair">([\s\S]*?)<\/figure>/);
       if (!entry || !figure) {
@@ -1247,35 +1247,35 @@ else {
       } else {
         const inside = figure[1];
         const imageList = [...inside.matchAll(/<img[^>]*class="entry__img"[^>]*>/g)].map((m) => m[0]);
-        // ⚠ **問いが、⚠ 見出しであること**（⚠ 「このサイトについて」ではなく、⚠ 価値を先に言う）
+        // **問いが、見出しであること**（「このサイトについて」ではなく、価値を先に言う）
         if (!/<h1 class="entry__q">[^<]*なんだった[^<]*<\/h1>/.test(entry[1]))
           failures.push("/about の見出しが、⚠ 問いになっていない");
-        // ⚠ **地図へ行く道が、⚠ 入口の中にあること**（⚠ 読み終える前に行ける）
+        // **地図へ行く道が、入口の中にあること**（読み終える前に行ける）
         const path = entry[1].match(/<a class="entry__cta" href="([^"]*)"[^>]*>([^<]*)<\/a>/);
         if (!path) failures.push("/about の入口に、⚠ 地図へ行く道（.entry__cta）が無い");
         else if (path[1] !== "./") failures.push(`/about の入口の道が、⚠ 地図を指していない: ${path[1]}`);
-        // ⚠ **絵の名前は、⚠ 絵の上に重ねる**（⚠ 下に置くと、⚠ 道が最初の画面から出る）
+        // **絵の名前は、絵の上に重ねる**（下に置くと、道が最初の画面から出る）
         const label = [...inside.matchAll(/<span class="entry__tag">([^<]*)<\/span>/g)].map((m) => m[1].trim());
         if (label.length !== 2) failures.push(`冒頭の絵の名前が 2 つではない（${label.length} 個）`);
         if (new Set(label).size !== label.length) failures.push(`冒頭の絵の名前が重なっている: ${label.join(" ／ ")}`);
-        // ⚠ **増やさない。**⚠ **増やすと、⚠ 下の「言えないこと」まで届く人が減る。**
-        //   ⚠ **実測（2026-09-02・375px）: 3 か所に足すと 2511 → 4469px になった。**
+        // **増やさない。****増やすと、下の「言えないこと」まで届く人が減る。**
+        //   **実測（2026-09-02・375px）: 3 か所に足すと 2511 → 4469px になった。**
         if (imageList.length !== 2) failures.push(`冒頭の絵が 2 枚ではない（${imageList.length} 枚）`);
         for (const g of imageList) {
-          // ⚠ **寸法を属性で持つ**（⚠ 無いと、⚠ 読み込む前に行が飛ぶ）。
+          // **寸法を属性で持つ**（無いと、読み込む前に行が飛ぶ）。
           if (!/width="\d+"/.test(g) || !/height="\d+"/.test(g))
             failures.push(`冒頭の絵が寸法を持っていない: ${g.slice(0, 70)}`);
           const alt = g.match(/alt="([^"]*)"/)?.[1] ?? "";
           if (alt.length < 8) failures.push(`冒頭の絵の alt が短い: 「${alt}」`);
-          // ⚠ **実行時に外から読まない**（⚠ 相対の道だけ）。
+          // **実行時に外から読まない**（相対の道だけ）。
           const src = g.match(/src="([^"]*)"/)?.[1] ?? "";
           if (!/^\.\/[\w.-]+\.webp$/.test(src))
             failures.push(`冒頭の絵が、⚠ 手元の画像を指していない: ${src}`);
           else if (!existsSync(join(NEXT, src.slice(2))))
             failures.push(`冒頭の絵の実ファイルが無い: ${src}`);
         }
-        // ⚠ **出典と加工の断り。**⚠ **文で切ってから、⚠ 主語と述語が結びついているかまで見る**
-        //   （⚠ 本文全体の test() は、⚠ どこかに似た語があれば通る。2026-08-23 に踏んでいる）。
+        // **出典と加工の断り。****文で切ってから、主語と述語が結びついているかまで見る**
+        //   （本文全体の test() は、どこかに似た語があれば通る。2026-08-23 に踏んでいる）。
         const note = entry[1].match(/<p class="about__figSrc">([\s\S]*?)<\/p>/);
         if (!note) {
           failures.push("冒頭の 1 組に、出典と加工の断り（.about__figSrc）が無い");
@@ -1283,9 +1283,9 @@ else {
           const sentence = note[1].replace(/<[^>]+>/g, " ").split("。")
             .map((t) => t.replace(/\s+/g, "").trim()).filter(Boolean);
           const needed = [
-            // ⚠ **「出典」と「国土地理院」が、⚠ 同じ文で結びついていること。**
-            //   ⚠ **国土地理院という語があるだけでは通さない**（⚠ 実際に素通りした。
-            //     ⚠ 「国土地理院が公開している地理院タイル…」という別の文が残っていた）。
+            // **「出典」と「国土地理院」が、同じ文で結びついていること。**
+            //   **国土地理院という語があるだけでは通さない**（実際に素通りした。
+            //     「国土地理院が公開している地理院タイル…」という別の文が残っていた）。
             ["出典として国土地理院を名乗る文", (t) => /出典/.test(t) && /国土地理院/.test(t)],
             ["こちらで加工したこと", (t) => /今昔/.test(t) && /(切り取|加工|表示)/.test(t)],
             ["原図そのままではないこと", (t) => /原図/.test(t) && /ではありません/.test(t)],
@@ -1296,8 +1296,8 @@ else {
             failures.push("冒頭の断りに、地理院タイル一覧へのリンクが無い");
         }
       }
-      // ⚠ **作り方が再現できること**（`CLAUDE.md` §6）。⚠ **manifest と実ファイルを突き合わせる。**
-      //   ⚠ **ここでは撮り直さない**（⚠ 通信もブラウザも要らない口を呼ぶ）。
+      // **作り方が再現できること**（`CLAUDE.md` §6）。**manifest と実ファイルを突き合わせる。**
+      //   **ここでは撮り直さない**（通信もブラウザも要らない口を呼ぶ）。
       try {
         execFileSync(process.execPath, ["scripts/generate-about-hero.mjs", "--check"],
           { cwd: ROOT, encoding: "utf8" });
@@ -1312,13 +1312,13 @@ else {
           + "⚠ 冒頭は今昔の実画面 2 枚・出典と加工の断りつき。利用規約は、目次と見出しが合う");
   }
 
-  // ---- ⚠ ㉓ 狭い幅で畳むとき、⚠ 散歩中に要るものまで畳んでいないか ----
-  // ⚠ **実測（2026-09-03・375×667・春日部）**: ⚠ **板が画面の 57%、⚠ 見える地図は 130px しかなかった。**
-  //   ⚠ **「どこの話か」を地図から読み取れない**（`docs/adr/0091`。Owner 判断）。
-  // ⚠ **畳んだのは、⚠ 写真の年代・根拠・凡例。**
-  //   ⚠ **答え・出典・2 行目・名乗り・保存は畳まない**（⚠ ADR 0083 は維持）。
-  // ⚠ **実際に畳めているか・開くか・場所を変えると閉じるかは実描画が見る。**
-  //   ⚠ **ここが見るのは、⚠ 器の中身の割り振りと、⚠ 幅の数を 2 か所に持っていないこと。**
+  // ---- ㉓ 狭い幅で畳むとき、散歩中に要るものまで畳んでいないか ----
+  // **実測（2026-09-03・375×667・春日部）**: **板が画面の 57%、見える地図は 130px しかなかった。**
+  //   **「どこの話か」を地図から読み取れない**（`docs/adr/0091`。Owner 判断）。
+  // **畳んだのは、写真の年代・根拠・凡例。**
+  //   **答え・出典・2 行目・名乗り・保存は畳まない**（ADR 0083 は維持）。
+  // **実際に畳めているか・開くか・場所を変えると閉じるかは実描画が見る。**
+  //   **ここが見るのは、器の中身の割り振りと、幅の数を 2 か所に持っていないこと。**
   {
     const failures = [];
     const html = readFileSync(join(NEXT, "index.html"), "utf8");
@@ -1326,8 +1326,8 @@ else {
     const js = readFileSync(join(NEXT, "pages/top.js"), "utf8");
 
     // 器そのもの。上げ下げするので `<div>`。開くのは外の button（aria-controls で結ぶ）。
-    // ⚠ **入れ子を数えて切り出す**（⚠ 中にも `<div>` が入っている。
-    //   ⚠ **非貪欲な正規表現だと、⚠ そこで閉じたことにして、⚠ 凡例が「外にある」と誤報した**）。
+    // **入れ子を数えて切り出す**（中にも `<div>` が入っている。
+    //   **非貪欲な正規表現だと、そこで閉じたことにして、凡例が「外にある」と誤報した**）。
     const cut = () => {
       const i = html.search(/<div[^>]*id="fold"[^>]*>/);
       if (i < 0) return null;
@@ -1348,23 +1348,23 @@ else {
       if (!button || inside.includes(button)) failures.push("開く口（答えの段に重ねた #tall）が、器の外に無い");
       if (!/aria-controls="card"/.test(button) || !/aria-expanded="false"/.test(button) || !/aria-labelledby="gloss"/.test(button))
         failures.push("開く口が、何を開くか・開いているかを名乗っていない");
-      // ⚠ **開いた状態を覚えない**（Owner 判断）。初めは「地図だけ」。
+      // **開いた状態を覚えない**（Owner 判断）。初めは「地図だけ」。
       if (!/data-tall="map"/.test(html))
         failures.push("初めの高さが「地図だけ」でない（⚠ 開いた状態は覚えないと決めてある）");
       if (/localStorage[^\n]*(fold|heightMode|tall)/.test(js))
         failures.push("開いた状態を localStorage に覚えている（⚠ 覚えないと決めてある）");
 
-      // ⚠ **畳む側**（⚠ 立ち止まって読むもの）
-      // ⚠ **`legend` は、⚠ 2026-09-06 に畳む側から外した**（Owner 判断。⚠ 絵を並べて決めた）。
-      //   ⚠ **地図を色で塗るのに、⚠ 色の意味が初期画面に無かった。**
-      //   ⚠ **利用者役 3 名（実在の利用者ではない）に色だけの画面を見せたら、
-      //     ⚠ 3/3 が緑を「森・公園・緑地」と読んだ。**⚠ **1 名は「間違って覚えるくらいなら
-      //     ⚠ 色がないほうがまし」と言った。**
-      //   ⚠ **払う分は測ってある**（⚠ 320×640・軽井沢: 板 38% → 44%、見える地図 235 → 201px）。
+      // **畳む側**（立ち止まって読むもの）
+      // **`legend` は、2026-09-06 に畳む側から外した**（Owner 判断。絵を並べて決めた）。
+      //   **地図を色で塗るのに、色の意味が初期画面に無かった。**
+      //   **利用者役 3 名（実在の利用者ではない）に色だけの画面を見せたら、
+      //     3/3 が緑を「森・公園・緑地」と読んだ。****1 名は「間違って覚えるくらいなら
+      //     色がないほうがまし」と言った。**
+      //   **払う分は測ってある**（320×640・軽井沢: 板 38% → 44%、見える地図 235 → 201px）。
       for (const id of ["erasMiss", "eras", "eraNote", "why"])
         if (!new RegExp(`id="${id}"`).test(inside))
           failures.push(`${id} が畳む器の外にある（⚠ 初期表示で地図を圧迫する）`);
-      // ⚠ **畳まない側**（⚠ 散歩中に、⚠ 数秒で要るもの）
+      // **畳まない側**（散歩中に、数秒で要るもの）
       for (const [id, whatKind] of [
         ["gloss", "答え"], ["glossSrc", "出典"], ["sub", "2 行目（成り立ち）"],
         ["kickText", "名乗り（どこの話か）"], ["save", "保存"],
@@ -1384,13 +1384,13 @@ else {
       }
     }
 
-    // ⚠ **幅の数を 2 か所に持たない**（`CLAUDE.md` §3）。
-    //   ⚠ **畳むかどうかは CSS の 1 か所が決め、⚠ JavaScript はそれを読むだけ。**
-    //   ⚠ **実際に一度 `matchMedia("(min-width:700px)")` と書いて、⚠ ここで落ちている。**
+    // **幅の数を 2 か所に持たない**（`CLAUDE.md` §3）。
+    //   **畳むかどうかは CSS の 1 か所が決め、JavaScript はそれを読むだけ。**
+    //   **実際に一度 `matchMedia("(min-width:700px)")` と書いて、ここで落ちている。**
     if (!/\.fold::before\s*\{[^}]*content\s*:/.test(css))
       failures.push("畳むかどうかを CSS（.fold::before）が決めていない");
-    // ⚠ **凡例に出す数も同じ形**（2026-09-06。hidetzu/konjaku#494）。
-    //   ⚠ **一度 `innerWidth < 344` と JavaScript に書いて、⚠ 幅の数が 2 か所になった。**
+    // **凡例に出す数も同じ形**（2026-09-06。hidetzu/konjaku#494）。
+    //   **一度 `innerWidth < 344` と JavaScript に書いて、幅の数が 2 か所になった。**
     if (!/#legend::before\s*\{[^}]*content\s*:/.test(css))
       failures.push("凡例に出す数を CSS（#legend::before）が決めていない");
     if (!/@media\s*\(min-width:\s*\d+px\)[\s\S]{0,200}#legend::before\s*\{[^}]*content\s*:/.test(css))
@@ -1399,8 +1399,8 @@ else {
       failures.push("JavaScript が #legend::before を読んでいない（⚠ 数を自分で決めている）");
     if (!/@media\s*\(min-width:\s*700px\)[\s\S]{0,200}\.fold::before\s*\{[^}]*content\s*:\s*"open"/.test(css))
       failures.push("広い幅で畳まない指定（.fold::before の content:\"open\"）が無い");
-    // ⚠ **`clientWidth` は見ない**（⚠ 地図の器の寸法に使っており、⚠ 幅の分岐ではない）。
-    //   ⚠ **見るのは「幅で分岐する道具」と「幅の数そのもの」。**
+    // **`clientWidth` は見ない**（地図の器の寸法に使っており、幅の分岐ではない）。
+    //   **見るのは「幅で分岐する道具」と「幅の数そのもの」。**
     const stripped = js.replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
     if (/matchMedia/.test(stripped))
       failures.push("JavaScript が matchMedia で幅を見ている（⚠ 幅の数は CSS の 1 か所だけが持つ）");
@@ -1409,7 +1409,7 @@ else {
     if (!/getComputedStyle\([^)]*fold[^)]*,\s*"::before"\)/.test(js))
       failures.push("JavaScript が、CSS の決めた畳み方を読んでいない");
 
-    // ⚠ **広い幅では、⚠ 押す口を出さない**（⚠ 押しても何も起きない導線を置かない。ADR 0026）。
+    // **広い幅では、押す口を出さない**（押しても何も起きない導線を置かない。ADR 0026）。
     if (!/^[^@{}]*\.head__open[^{}]*\{display:none\}/m.test(css))
       failures.push("広い幅で、開く口を隠していない（⚠ 畳まないのに押す口だけ出る）");
 
@@ -1419,47 +1419,47 @@ else {
           + "（⚠ 幅の数は CSS の 1 か所。⚠ 開いた状態は覚えない）");
   }
 
-// ---- ⚠ ㉔ 土地の境目が 1 地点だけで、⚠ 探索画面になっていないか ----
-  // ⚠ **v0.3.0 のテーマ**（2026-09-05。Owner 判断。`docs/adr/0092`）。
-  //   ⚠ **`/peel` の「別の場所を探す導線を足さない」を、⚠ このテーマのために動かした。**
-  //   ⚠ **動かしたぶん、⚠ ガードレールを検査で固定する**（⚠ 規則だけでは約束にしかならない）。
+// ---- ㉔ 土地の境目が 1 地点だけで、探索画面になっていないか ----
+  // **v0.3.0 のテーマ**（2026-09-05。Owner 判断。`docs/adr/0092`）。
+  //   **`/peel` の「別の場所を探す導線を足さない」を、このテーマのために動かした。**
+  //   **動かしたぶん、ガードレールを検査で固定する**（規則だけでは約束にしかならない）。
   //
-  // ⚠ **実測（2026-09-04・24 地点・z16・3×3 タイル・上限 600m）**:
-  //   ⚠ **出せる 17 地点（71%）／ 足元が無い 7 地点（29%）。**
-  //   ⚠ **距離は 9〜283m・中央値 100m。**⚠ **「歩いて向かう場所」ではない。**
+  // **実測（2026-09-04・24 地点・z16・3×3 タイル・上限 600m）**:
+  //   **出せる 17 地点（71%）／ 足元が無い 7 地点（29%）。**
+  //   **距離は 9〜283m・中央値 100m。****「歩いて向かう場所」ではない。**
   {
     const failures = [];
     const html = readFileSync(join(NEXT, "deep.html"), "utf8");
-    // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。⚠ **落とさないと、
-    //   ⚠ この節を説明したコメントの字を、⚠ 検査自身が拾う**（⚠ 実際に 2 件拾った）。
+    // **コメントを先に落とす**（`CLAUDE.md` §5）。**落とさないと、
+    //   この節を説明したコメントの字を、検査自身が拾う**（実際に 2 件拾った）。
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
     const js = stripComments("pages/deep.js");
     const ans = readFileSync(join(NEXT, "text/answer.js"), "utf8");
 
     // 境目は「近くにあるもの」の中の 1 行（2026-12-30）。一覧にも、行き先にもしない。
-    //   ⚠ **押せる導線を持たない。**⚠ **押しても何も起きない導線を置かない**（ADR 0026）。
-    //   ⚠ **ここは「そこに在るという事実」であって、⚠ 行き先ではない。**
+    //   **押せる導線を持たない。****押しても何も起きない導線を置かない**（ADR 0026）。
+    //   **ここは「そこに在るという事実」であって、行き先ではない。**
     if (!/id="near"[^>]*\shidden/.test(html)) failures.push("まわりの一覧（near）が既定で hidden ではない（⚠ 出せない土地でも出てしまう）");
     const build = js.match(/const surroundingRows = [\s\S]*?\n  \};/)?.[0] ?? "";
     if (!build) failures.push("deep.js の「surroundingRows」を読めない（⚠ この検査が何も見ていない）");
     if (/"(a|button|input)"/.test(build)) failures.push("まわりの行に押せるものがある（⚠ ここは行き先ではない）");
 
-    // ⚠ **字は `answer.js` が持つ**（`domain.md`）。⚠ **画面のコードが字を決めない。**
-    //   ⚠ **字を書き写さない。**⚠ **製品から借りて、⚠ 画面のコードに無いことを見る。**
+    // **字は `answer.js` が持つ**（`domain.md`）。**画面のコードが字を決めない。**
+    //   **字を書き写さない。****製品から借りて、画面のコードに無いことを見る。**
     const band = ans.match(/const BORDER = \{[\s\S]*?\n\};/)?.[0] ?? "";
     if (!band) failures.push("answer.js の BORDER を読めない（⚠ この検査が何も見ていない）");
     else {
       const name = band.match(/name:\s*\([^)]*\)\s*=>\s*`([^`]*)`/)?.[1];
       if (!name) failures.push("answer.js が、境目の名を持っていない");
       else if (/との境目/.test(js)) failures.push("deep.js が境目の名の字を決めている");
-      // ⚠ **「地面」とも「土地が変わる」とも言わない**（2026-09-05。Owner 指摘）。
-      //   ⚠ **向こうが「水部」のことがある。**⚠ **水部は土地ではない。**
-      //   ⚠ **`/` と同じく「境目」で言う**（⚠ 2 画面で言い方をそろえた）。
+      // **「地面」とも「土地が変わる」とも言わない**（2026-09-05。Owner 指摘）。
+      //   **向こうが「水部」のことがある。****水部は土地ではない。**
+      //   **`/` と同じく「境目」で言う**（2 画面で言い方をそろえた）。
       for (const [caseName, mark] of [["地面", /地面/], ["土地が変わる", /土地が.*変わ/]])
         if (mark.test(name ?? "")) failures.push(`名が「${caseName}」と言っている: 「${name}」`);
       if (!/境目/.test(name ?? "")) failures.push(`名が「境目」と言っていない: 「${name}」`);
-      // ⚠ **文も同じ。**⚠ **「A から B に変わります」は、⚠ B が水部のとき矛盾する。**
+      // **文も同じ。****「A から B に変わります」は、B が水部のとき矛盾する。**
       const sentence = band.match(/sentence:\s*\([^)]*\)\s*=>\s*`([^`]*)`/)?.[1] ?? "";
       if (!sentence) failures.push("answer.js の文を読めない");
       else {
@@ -1471,17 +1471,17 @@ else {
     }
     for (const text of ["現地の見た目が変わるとは限りません"])
       if (js.includes(text)) failures.push(`deep.js が字を決めている: 「${text}」`);
-    // ⚠ **現地の見た目の話にしない**（⚠ 地図の上の区分の境目でしかない）。
+    // **現地の見た目の話にしない**（地図の上の区分の境目でしかない）。
     if (!/現地の見た目が変わるとは限りません/.test(band))
       failures.push("断り（現地の見た目が変わるとは限らない）が無い");
     if (!/出典[^\n]*国土地理院/.test(band)) failures.push("出典（国土地理院）を名乗っていない");
 
-    // ⚠ **所要時間を出さない**（⚠ 実測していない。⚠ 歩く速さも道のりも知らない）。
+    // **所要時間を出さない**（実測していない。歩く速さも道のりも知らない）。
     for (const bannedText of [/徒歩\s*約?\s*\d/, /\d+\s*分(で|ほど|くらい|程度)/, /所要/])
       if (bannedText.test(band) || bannedText.test(js)) failures.push("所要時間を出している（⚠ 実測していない）");
 
-    // ⚠ **ここもコメントを落としてから見る**（⚠ 落とさずに 1 本素通りさせた。
-    //   ⚠ 説明の JSDoc に `{ state:"足元が無い" }` と書いてあり、⚠ それを拾っていた）。
+    // **ここもコメントを落としてから見る**（落とさずに 1 本素通りさせた。
+    //   説明の JSDoc に `{ state:"足元が無い" }` と書いてあり、それを拾っていた）。
     const bor = stripComments("domain/land/find-border.js");
     // 判定は 1 か所。同じ問いに答える実装を 2 つ持たない。名が同じ区分を境目にしないことは、境目の答えの検査が実際に通して見る
     for (const f of ["entries/index-entry.js", "entries/deep-entry.js"]) if (!/createAnswerBorder\(landforms\)/.test(stripComments(f)) || !/\{[^}]*\blandforms\b[^}]*\} = Konjaku[,;]/.test(stripComments(f)))
@@ -1493,13 +1493,13 @@ else {
     for (const bannedText of ["document.", "window.", "fetch("])
       if (bor.includes(bannedText))
         failures.push(`find-border.js が ${bannedText} を触っている（⚠ DOM も地図も fetch も持たない）`);
-    // ⚠ **「無い」と「読めなかった」と「見えている範囲に無い」を分ける**（掟の一行目）。
+    // **「無い」と「読めなかった」と「見えている範囲に無い」を分ける**（掟の一行目）。
     for (const st of ["noLandformHere", "notFullySeen", "noBorderWithin", "borderBeyondLimit", "borderBeyondView", "badResponse"])
       if (!bor.includes(st === "badResponse" ? `ERROR_CODE.${st}` : `"${st}"`)) failures.push(`find-border.js が「${st}」を言い分けていない`);
 
-    // ⚠ **字を読むだけでは足りない。**⚠ **実際に走らせて、⚠ 言い分けを確かめる。**
-    //   ⚠ **ここでしか見つからないものがある**（⚠ 実描画は、⚠ 見えている範囲の外を作れない）。
-    //   ⚠ **`ground.js` と同じ作法で借りる**（⚠ ブラウザ抜きで回る形にしてある）。
+    // **字を読むだけでは足りない。****実際に走らせて、言い分けを確かめる。**
+    //   **ここでしか見つからないものがある**（実描画は、見えている範囲の外を作れない）。
+    //   **`ground.js` と同じ作法で借りる**（ブラウザ抜きで回る形にしてある）。
     {
       let win = {};
       try { win = loadScript(["domain/point/bounds.js", "domain/land/find-border.js"]); }
@@ -1507,7 +1507,7 @@ else {
       const B = win.KonjakuFindBorder;
       if (!B) failures.push("find-border.js の口を読めていない（⚠ この検査が何も見ていない）");
       else {
-        // ⚠ **東西に並べた 2 つの面。**⚠ **境目は経度 0。**⚠ **点は西側。**
+        // **東西に並べた 2 つの面。****境目は経度 0。****点は西側。**
         //   names は、番号 → 区分のキー。無い番号は、表に無い番号として渡す。見えた広さ（m）は、読んだ範囲の四角にする。
         const NAMES = { A: "terrace", B: "waterBody" };
         const border = (features, point, visible, names = NAMES) => {
@@ -1519,42 +1519,42 @@ else {
           coordinates: [[[x0, -0.02], [x1, -0.02], [x1, 0.02], [x0, 0.02], [x0, -0.02]]] } });
         const west = polygon("A", -0.02, 0), east = polygon("B", 0, 0.02);
 
-        // ⚠ 1. ⚠ **別の区分が在れば、⚠ 距離と方角を出す**
+        // 1. **別の区分が在れば、距離と方角を出す**
         const a = border([west, east], { lon: -0.0005, lat: 0 }, 900);
         if (a.state !== "ok" || a.value.to.key !== "waterBody" || a.value.displacement.direction !== "E")
           failures.push(`境目を出せていない: ${JSON.stringify(a)}`);
 
-        // ⚠ 2. ⚠ **同じ区分の継ぎ目は、⚠ 境目ではない**（2026-09-05 に踏んだ）
+        // 2. **同じ区分の継ぎ目は、境目ではない**（2026-09-05 に踏んだ）
         const b = border([west, polygon("A", 0, 0.005), polygon("B", 0.005, 0.02)], { lon: -0.0005, lat: 0 },
           900);
         if (b.value?.displacement.distance < 100)
           failures.push(`同じ区分の継ぎ目を境目と数えている: ${JSON.stringify(b)}`);
 
-        // ⚠ 3. ⚠ **見えている範囲の外を、⚠ 「在る」と言わない**（掟の一行目）。
-        //   ⚠ **実描画では作れない形**（⚠ あちらは世界を 1 色に塗るしかない）。
+        // 3. **見えている範囲の外を、「在る」と言わない**（掟の一行目）。
+        //   **実描画では作れない形**（あちらは世界を 1 色に塗るしかない）。
         const c = border([polygon("A", -0.02, 0.004), polygon("B", 0.004, 0.02)], { lon: -0.0005, lat: 0 },
           100);
         if (c.value || c.reason !== "notFullySeen")
           failures.push(`見えている範囲の外を「在る」と言っている: ${JSON.stringify(c)}`);
 
-        // ⚠ 4. ⚠ **足元に区分が無いとき、⚠ 「境目が無い」と言わない**
+        // 4. **足元に区分が無いとき、「境目が無い」と言わない**
         const d = border([east], { lon: -0.01, lat: 0 }, 900);
         if (d.value || d.reason !== "noLandformHere")
           failures.push(`足元が無いのに、別のことを言っている: ${JSON.stringify(d)}`);
 
-        // ⚠ 5. ⚠ **上限より遠い境目は出さない**（⚠ 歩いて確かめられる範囲まで）
+        // 5. **上限より遠い境目は出さない**（歩いて確かめられる範囲まで）
         const e = border([polygon("A", -0.02, 0.01), polygon("B", 0.01, 0.02)], { lon: -0.0005, lat: 0 },
           5000);
         if (e.value || e.reason !== "borderBeyondLimit") failures.push(`上限より遠い境目を出している: ${JSON.stringify(e)}`);
 
-        // ⚠ 6. ⚠ **コードが違っても、⚠ 表示名が同じなら境目にしない**（2026-09-05 に踏んだ）。
-        //   ⚠ **実測: 仙台で「台地･段丘 → 台地･段丘」と出た。**
-        //   ⚠ **画面に出るのは名前なので、⚠ 「同じものとの境目」に見える。**
+        // 6. **コードが違っても、表示名が同じなら境目にしない**（2026-09-05 に踏んだ）。
+        //   **実測: 仙台で「台地･段丘 → 台地･段丘」と出た。**
+        //   **画面に出るのは名前なので、「同じものとの境目」に見える。**
         const sameName = border([west, east], { lon: -0.0005, lat: 0 },
           900, { A: "terrace", B: "terrace" });
         if (sameName.value)
           failures.push(`表示名が同じものを境目にしている: ${JSON.stringify(sameName)}`);
-        // ⚠ **名前が違えば、⚠ ちゃんと出す**（⚠ 何でも弾く形になっていないか）
+        // **名前が違えば、ちゃんと出す**（何でも弾く形になっていないか）
         const alias = border([west, east], { lon: -0.0005, lat: 0 },
           900);
         if (alias.state !== "ok" || alias.value.to.key !== "waterBody")
@@ -1564,13 +1564,13 @@ else {
         if (withoutTable.state !== "unreachable" || withoutTable.errorCode !== "badResponse" || sameCode.reason !== "noBorderWithin")
           failures.push(`対照表が無いときの答えが違う: ${JSON.stringify([withoutTable, sameCode])}`);
 
-        // ⚠ **⑦ 最短点を返し、⚠ それが境目の上にあること**（2026-10-10 に足した）。
+        // **⑦ 最短点を返し、それが境目の上にあること**（2026-10-10 に足した）。
         //
-        // ⚠ **`m` を測ったのと同じ点を返すだけ**（境目の判定の `findNearestEdge`）。
-        //   ⚠ **2 回目の計算をしない**（掟 6）。⚠ **地図に印を置く側は、⚠ この点を読むだけ。**
-        // ⚠ **突き合わせる相手は、⚠ 別の道で得たものにする**（`CLAUDE.md` §9）:
-        //   ⚠ **境目の経度は作り物の側が知っている。**⚠ **距離は返りの `m` と、⚠ ここで測り直す。**
-        // ⚠ **赤道だけで確かめない。**⚠ **経度 1 度の距離が緯度で変わるので、⚠ 日本の緯度でも見る。**
+        // **`m` を測ったのと同じ点を返すだけ**（境目の判定の `findNearestEdge`）。
+        //   **2 回目の計算をしない**（掟 6）。**地図に印を置く側は、この点を読むだけ。**
+        // **突き合わせる相手は、別の道で得たものにする**（`CLAUDE.md` §9）:
+        //   **境目の経度は作り物の側が知っている。****距離は返りの `m` と、ここで測り直す。**
+        // **赤道だけで確かめない。****経度 1 度の距離が緯度で変わるので、日本の緯度でも見る。**
         {
           const boundary = 139.7533;
           const frame = (code, x0, x1) => ({ properties: { code }, geometry: { type: "Polygon",
@@ -1582,18 +1582,18 @@ else {
             failures.push(`境目の点を返していない: ${JSON.stringify(r.value.point)}`);
           else {
             const { lon, lat } = r.value.point, { distance } = r.value.displacement;
-            // ⚠ **境目は経線なので、⚠ 点の経度は境目の経度・点の緯度は入力の緯度**
+            // **境目は経線なので、点の経度は境目の経度・点の緯度は入力の緯度**
             if (Math.abs(lon - boundary) > 1e-6)
               failures.push(`境目の点が境目の上に無い（経度 ${lon} ／ 境目 ${boundary}）`);
             if (Math.abs(lat - 35.97) > 1e-6)
               failures.push(`境目の点の緯度が入力とずれている（${lat} ／ 入力 35.97）`);
-            // ⚠ **ここで測り直して、⚠ 返りの `m` と合うこと**（⚠ 別の道で突き合わせる）
+            // **ここで測り直して、返りの `m` と合うこと**（別の道で突き合わせる）
             const remeasured = Math.hypot((lon - 139.7523) * METERS_PER_DEGREE * Math.cos(35.97 * Math.PI / 180),
                                          (lat - 35.97) * METERS_PER_DEGREE);
             if (Math.abs(remeasured - distance) > 1.5)
               failures.push(`点までの距離が m と合わない（測り直し ${remeasured.toFixed(1)}m ／ 返り ${distance}m）`);
           }
-          // ⚠ **出せないときは点も返さない**（⚠ 画面が「無い境目」に印を置かないため）
+          // **出せないときは点も返さない**（画面が「無い境目」に印を置かないため）
           for (const cannotIssue of [
             border([frame("B", boundary, 139.77)], { lon: 139.74, lat: 35.97 }, 900),
             border([frame("A", 139.74, 139.77)], { lon: 139.7523, lat: 35.97 }, 900),
@@ -1602,17 +1602,17 @@ else {
       }
     }
 
-    // ⚠ **`docs/SPEC.md` が言っていることと、⚠ 画面が食い違っていないか**（2026-09-05）。
-    //   ⚠ **SPEC は「何が言えるか」の正本。**⚠ **画面のガードレールと、⚠ 別々に古くならないようにする。**
-    //   ⚠ **数はここに書かない。**⚠ **SPEC の字と、⚠ 画面の実物を突き合わせる。**
+    // **`docs/SPEC.md` が言っていることと、画面が食い違っていないか**（2026-09-05）。
+    //   **SPEC は「何が言えるか」の正本。****画面のガードレールと、別々に古くならないようにする。**
+    //   **数はここに書かない。****SPEC の字と、画面の実物を突き合わせる。**
     {
       const SPEC = readFileSync(join(ROOT, "docs/SPEC.md"), "utf8");
       const row = SPEC.split("\n").find((l) => /\| 土地の境目 \|/.test(l));
       if (!row) failures.push("docs/SPEC.md が「土地の境目」を知らない");
       else {
-        // ⚠ **1 地点だけ、と言っていること**（⚠ 画面もそうなっている）
+        // **1 地点だけ、と言っていること**（画面もそうなっている）
         if (!/1 地点/.test(row)) failures.push(`SPEC が「1 地点だけ」と言っていない: ${row.slice(0, 60)}`);
-        // ⚠ **限界を書いていること**（⚠ 現地の見た目・読んだ範囲・出せない土地）
+        // **限界を書いていること**（現地の見た目・読んだ範囲・出せない土地）
         for (const [caseName, mark] of [
           ["現地の見た目とは別だという断り", /現地の見た目/],
           ["読んだ範囲の外は「無い」ではないこと", /読んでいない/],
@@ -1621,81 +1621,81 @@ else {
       }
     }
 
-    // ⚠ **散歩中の画面（`/`）にも 1 行だけ出す**（2026-09-05。Owner 判断）。
-    //   ⚠ **`/deep` は詳しい提示、⚠ `/` は気づきだけ**（⚠ 役割を分ける）。
-    //   ⚠ **見出しを足さない。**⚠ **1 行だけで意味が通ること。**
-    //   ⚠ **押せる導線にしない**（⚠ `/deep` と同じ）。
+    // **散歩中の画面（`/`）にも 1 行だけ出す**（2026-09-05。Owner 判断）。
+    //   **`/deep` は詳しい提示、`/` は気づきだけ**（役割を分ける）。
+    //   **見出しを足さない。****1 行だけで意味が通ること。**
+    //   **押せる導線にしない**（`/deep` と同じ）。
     {
       const TOP = readFileSync(join(NEXT, "index.html"), "utf8");
       const row = TOP.match(/<p class="edge" id="edge"[^>]*>([\s\S]*?)<\/p>/);
       if (!row) failures.push("/ に「土地の境目」の 1 行が無い");
       else {
-        // ⚠ **既定で出さない**（⚠ 出せない土地では行ごと出さない）
+        // **既定で出さない**（出せない土地では行ごと出さない）
         if (!/<p class="edge" id="edge"[^>]*\shidden/.test(TOP))
           failures.push("/ の 1 行が既定で hidden ではない（⚠ 出せない土地でも出てしまう）");
-        // ⚠ **押せる導線を持たない**
+        // **押せる導線を持たない**
         for (const bannedText of [/<a\b/, /<button\b/])
           if (bannedText.test(row[1])) failures.push("/ の 1 行に押せるものがある（⚠ ここは行き先ではない）");
-        // ⚠ **見出しを足さない**（⚠ 板は畳んだばかり。⚠ 段を増やさない）
+        // **見出しを足さない**（板は畳んだばかり。段を増やさない）
         if (/<h[1-6]\b/.test(row[1])) failures.push("/ の 1 行に見出しが足されている");
       }
-      // ⚠ **字は answer.js が持つ**（⚠ `/` 用の 1 行）
+      // **字は answer.js が持つ**（`/` 用の 1 行）
       if (!/oneLine:\s*\(/.test(ans)) failures.push("answer.js が、/ 用の 1 行を持っていない");
       const oneLine = loadScript(["text/words.js", "text/answer.js"]).KonjakuAnswer.BORDER.oneLine({ bearing: "NE", m: 230, landClass: "水部" });
       if (!oneLine) failures.push("answer.js の 1 行を読めない（⚠ この検査が何も見ていない）");
       else {
-        // ⚠ **1 行だけで意味が通ること**（⚠ 見出しが無い。⚠ 何が変わるのかを、⚠ その行が言う）
+        // **1 行だけで意味が通ること**（見出しが無い。何が変わるのかを、その行が言う）
         for (const [caseName, mark] of [["方角", /北東/], ["距離", /230m/],
                                 ["向こう側の区分", /水部/],
-                                // ⚠ **何の話かを、⚠ その行が言う**（2026-09-05。Owner 指示）。
-                                //   ⚠ **前は「土地が … に変わります」だった。**
-                                //   ⚠ **向こうが「水部」のとき、⚠ 土地が水になると読めた。**
-                                //   ⚠ **水部は土地ではない。**⚠ **「境目がある」と言う形にした。**
+                                // **何の話かを、その行が言う**（2026-09-05。Owner 指示）。
+                                //   **前は「土地が … に変わります」だった。**
+                                //   **向こうが「水部」のとき、土地が水になると読めた。**
+                                //   **水部は土地ではない。****「境目がある」と言う形にした。**
                                 ["何の話か", /境目/]])
           if (!mark.test(oneLine)) failures.push(`/ の 1 行に「${caseName}」が無い: 「${oneLine}」`);
-        // ⚠ **土地が別のものに「変わる」とは言わない**（⚠ 向こうが水部のことがある）
+        // **土地が別のものに「変わる」とは言わない**（向こうが水部のことがある）
         for (const isNarrow of ["土地が", "地面が"])
           if (oneLine.includes(isNarrow))
             failures.push(`/ の 1 行が「${isNarrow}」と言っている（⚠ 向こうが水部のことがある）: 「${oneLine}」`);
       }
-      // ⚠ **判定は 1 か所**（⚠ / も /deep も同じものを使う）
+      // **判定は 1 か所**（/ も /deep も同じものを使う）
       const strippedTop = stripComments("pages/top.js");
       if (!/answerBorder: parts\.answerBorder\b/.test(strippedTop))
         failures.push("top.js が find-border.js の判定を使っていない（⚠ 判定を 2 か所に持たない）");
-      // ⚠ **地図の上の印**（2026-10-10。⚠ **1 行が指している場所を、⚠ 地図でも示す**）。
+      // **地図の上の印**（2026-10-10。**1 行が指している場所を、地図でも示す**）。
       //
-      // ⚠ **なぜ要るか**: ⚠ **36 区分を 7 色（土地の種類）にまとめて塗る。**
-      //   ⚠ **同じ種類どうしの境目は、⚠ 面の色では 1 画素も見えない。**
-      //   ⚠ **`docs/adr/0052` が「面の色に任せる」と委託した先が、⚠ そこだけ果たせていない。**
+      // **なぜ要るか**: **36 区分を 7 色（土地の種類）にまとめて塗る。**
+      //   **同じ種類どうしの境目は、面の色では 1 画素も見えない。**
+      //   **`docs/adr/0052` が「面の色に任せる」と委託した先が、そこだけ果たせていない。**
       //
-      // ⚠ **ここは字の検査。**⚠ **実際に出るか・どこに出るかは実描画が見る。**
+      // **ここは字の検査。****実際に出るか・どこに出るかは実描画が見る。**
       {
-        // ⚠ **印は 1 つだけ**（`docs/adr/0092`「2 地点以上を出さない」）
+        // **印は 1 つだけ**（`docs/adr/0092`「2 地点以上を出さない」）
         const sandbox = [...strippedTop.matchAll(/className\s*=\s*"edge-mark"/g)].length;
         if (sandbox !== 1) failures.push(`/ の境目の印の器が ${sandbox} 個ある（⚠ 1 つだけと決めてある）`);
-        // ⚠ **押せない・字を持たない**（⚠ 字は `#edge` が全部言っている。⚠ 2 か所で言わない）
+        // **押せない・字を持たない**（字は `#edge` が全部言っている。2 か所で言わない）
         if (!/edgeMark\.setAttribute\("aria-hidden", "true"\)/.test(strippedTop))
           failures.push("/ の境目の印に aria-hidden が無い（⚠ 字は #edge が言っている）");
         if (/edgeMark\.textContent/.test(strippedTop))
           failures.push("/ の境目の印に字を入れている（⚠ #edge と 2 か所で言うことになる）");
         if (!/\.edge-mark\{[^}]*pointer-events:\s*none/.test(stripComments("pages/top-later.css").replace(/\s+/g, (m) => m.includes("\n") ? "\n" : " ")))
           failures.push("/ の境目の印が pointer-events:none になっていない（⚠ ここは行き先ではない）");
-        // ⚠ **描くのは 1 か所**
+        // **描くのは 1 か所**
         const put = [...strippedTop.matchAll(/function placeBorder\(/g)].length;
         if (put !== 1) failures.push(`placeBorder が ${put} 個ある（⚠ 描くのは 1 か所）`);
         // 点は、板に出ている答えから毎回読む。別に控えると、前の場所の点が残る
         if (!/const border = shown\?\.border\?\.value;/.test(strippedTop)) failures.push("境目の印の点を、板に出ている答えから読んでいない");
-        // ⚠ **点は境目の判定から借りる。**⚠ **画面で計算し直さない**（掟 6）
+        // **点は境目の判定から借りる。****画面で計算し直さない**（掟 6）
         for (const forbidden of ["6378137", "isInsideRing", "isInsidePolygon", "closestOnSegment", "findNearestEdge", "rings"])
           if (strippedTop.includes(forbidden))
             failures.push(`top.js に find-border.js の計算が写っている（${forbidden}）`);
-        // ⚠ **写真の上に出さない**（⚠ その年代にこの境目があった、と読める）
+        // **写真の上に出さない**（その年代にこの境目があった、と読める）
         if (!/const isShown = [^;]*!era/.test(strippedTop))
           failures.push("境目の印が、⚠ 写真を出している間を見ていない");
-        // ⚠ **`#edge` が出ているときだけ**（⚠ 正本を 2 つ持たない）
+        // **`#edge` が出ているときだけ**（正本を 2 つ持たない）
         if (!/const isShown = [^;]*edgeEl\.hidden/.test(strippedTop))
           failures.push("境目の印が、⚠ #edge の出す／出さないに従っていない");
-        // ⚠ **色は css に置く**（⚠ `top.js` の色は、⚠ どの検査も見ていない）
+        // **色は css に置く**（`top.js` の色は、どの検査も見ていない）
         if (/edgeMark\.style\.(background|border|boxShadow)/.test(strippedTop))
           failures.push("境目の印の色を top.js で決めている（⚠ 色の検査が見ていない場所）");
       }
@@ -1707,26 +1707,26 @@ else {
           + "⚠ 字は answer.js が持ち、⚠ 判定は find-border.js の 1 か所（⚠ 3 通りを言い分ける）");
   }
 
-  // ---- ⚠ ㉕ 文字の大きさが、⚠ 段の外へ散っていないか ----
-  // ⚠ **色は `theme.css` の 1 か所に集まったが、⚠ 文字は直書きのままだった**
-  //   （hidetzu/konjaku#455）。⚠ **実測（2026-09-05）**: ⚠ **15 種・143 か所。**
-  //   ⚠ **4 日で上位 4 つが +23 か所増えていた**（⚠ 放っておくと増え続ける）。
+  // ---- ㉕ 文字の大きさが、段の外へ散っていないか ----
+  // **色は `theme.css` の 1 か所に集まったが、文字は直書きのままだった**
+  //   （hidetzu/konjaku#455）。**実測（2026-09-05）**: **15 種・143 か所。**
+  //   **4 日で上位 4 つが +23 か所増えていた**（放っておくと増え続ける）。
   //
-  // ⚠ **上位 5 つだけを段にした**（2026-09-05。Owner 判断）。⚠ **117 か所を寄せた。**
-  //   ⚠ **残りの 26 か所は直書きのまま。**⚠ **そこは落とさない**（⚠ 決めた範囲の外）。
-  //   ⚠ **見た目は 1px も変えていない**（⚠ 14 画面・1829 要素を前後で突き合わせた）。
+  // **上位 5 つだけを段にした**（2026-09-05。Owner 判断）。**117 か所を寄せた。**
+  //   **残りの 26 か所は直書きのまま。****そこは落とさない**（決めた範囲の外）。
+  //   **見た目は 1px も変えていない**（14 画面・1829 要素を前後で突き合わせた）。
   //
-  // ⚠ **見るのは 2 つ。**⚠ **段が在ること。**⚠ **段に在る値を、⚠ 直書きで書かないこと。**
+  // **見るのは 2 つ。****段が在ること。****段に在る値を、直書きで書かないこと。**
   {
     const failures = [];
     const theme = readFileSync(join(NEXT, "pages/theme.css"), "utf8");
-    // ⚠ **段は `theme.css` の 1 か所**（⚠ 色と同じ形）
+    // **段は `theme.css` の 1 か所**（色と同じ形）
     const level = {};
     for (const m of theme.matchAll(/--text-([\w-]+)\s*:\s*([^;]+);/g)) level[`--text-${m[1]}`] = m[2].trim();
     if (Object.keys(level).length < 5)
       failures.push(`文字の段が ${Object.keys(level).length} 個しかない（⚠ 5 段と決めてある）`);
 
-    // ⚠ **段に在る値を、⚠ 直書きで書かない**（⚠ 段の外に同じ値が生えたら落とす）
+    // **段に在る値を、直書きで書かない**（段の外に同じ値が生えたら落とす）
     const valueName = new Map(Object.entries(level).map(([k, v]) => [v, k]));
     const hardcoded = [], sizeFiles = listPublic(/\.css$/);
     for (const f of sizeFiles) {
@@ -1745,24 +1745,24 @@ else {
           + "⚠ 段に在る値を直書きしていない（⚠ 段の外の値は、⚠ まだ直書きのまま。" + `${sizeFiles.length} 本を見た）`);
   }
 
-  // ⚠ **㉖ 静的に配っているものを取る口は 1 か所**（hidetzu/konjaku#99）。
+  // **㉖ 静的に配っているものを取る口は 1 か所**（hidetzu/konjaku#99）。
   //
-  // ⚠ **実測（2026-09-05・`172a680`）**: ⚠ **7 か所 / 4 ファイルで取っていた。**
-  //   ⚠ **時間切れを持っていたのは 2 本だけ。**
-  //   ⚠ **失敗したときの返し方も `null` / 例外 / `{ok:false}` とばらばらだった。**
+  // **実測（2026-09-05・`172a680`）**: **7 か所 / 4 ファイルで取っていた。**
+  //   **時間切れを持っていたのは 2 本だけ。**
+  //   **失敗したときの返し方も `null` / 例外 / `{ok:false}` とばらばらだった。**
   //
-  // ⚠ **ばらばらだと、⚠ 「取れなかった」を「無い」に化けさせる経路が口の数だけ増える**
-  //   （掟 §1）。⚠ **実際に踏んでいる**（2026-08-29。⚠ 資料を読めなくしても、
-  //   ⚠ 画面は資料が無い場所とまったく同じだった）。
+  // **ばらばらだと、「取れなかった」を「無い」に化けさせる経路が口の数だけ増える**
+  //   （掟 §1）。**実際に踏んでいる**（2026-08-29。資料を読めなくしても、
+  //   画面は資料が無い場所とまったく同じだった）。
   //
-  // ⚠ **外へ出る取得は、⚠ ここでは見ない**（⚠ 地理院・J-SHIS・受け渡しの API は別のスライス）。
+  // **外へ出る取得は、ここでは見ない**（地理院・J-SHIS・受け渡しの API は別のスライス）。
   {
     const failures = [];
     const button = "infra/static-json.js";
     if (!existsSync(join(NEXT, button))) failures.push(`${button} が無い（⚠ この検査が何も見ていない）`);
 
-    // ⚠ **配り物へ `fetch(` を直に向けている場所が無いこと。**
-    //   ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ 落とさないと、⚠ 説明の字を拾う）。
+    // **配り物へ `fetch(` を直に向けている場所が無いこと。**
+    //   **コメントを先に落とす**（`CLAUDE.md` §5。落とさないと、説明の字を拾う）。
     const direct = [], fetchFiles = listPublic(/\.(js|html)$/, [button]);
     for (const f of fetchFiles) {
       const src = readFileSync(join(NEXT, f), "utf8")
@@ -1772,8 +1772,8 @@ else {
     }
     if (direct.length) failures.push(`配り物を直に取りに行っている: ${direct.join(" ／ ")}`);
 
-    // ⚠ **口を読み込んでいる画面が、⚠ 口を使う相手より先に読んでいること。**
-    //   ⚠ **classic script は上から順に走る。**⚠ **後ろだと、⚠ 使う側から見えない。**
+    // **口を読み込んでいる画面が、口を使う相手より先に読んでいること。**
+    //   **classic script は上から順に走る。****後ろだと、使う側から見えない。**
     for (const [html, active] of [["index.html", ["infra/verify.js", "pages/top.js"]],
                                 ["deep.html", ["infra/verify.js", "pages/deep.js"]]]) {
       const src = readFileSync(join(NEXT, html), "utf8");
@@ -1784,8 +1784,8 @@ else {
           failures.push(`${html} が ${n} を ${button} より先に読んでいる（⚠ 使う側から見えない）`);
     }
 
-    // ⚠ **口が、⚠ 「無い」を返さないこと**（⚠ 返す形は 2 つだけ）。
-    //   ⚠ **`absent` を返せるようにすると、⚠ 配信の失敗が「無い」に化ける道ができる。**
+    // **口が、「無い」を返さないこと**（返す形は 2 つだけ）。
+    //   **`absent` を返せるようにすると、配信の失敗が「無い」に化ける道ができる。**
     if (existsSync(join(NEXT, button))) {
       const src = readFileSync(join(NEXT, button), "utf8")
         .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, "");
@@ -1814,24 +1814,24 @@ else {
           + "（⚠ 時間切れと失敗の返し方も、⚠ そこが持つ。" + `直に取っていないかを ${fetchFiles.length} 本、待つ上限を ${waitFiles.length} 本で見た）`);
   }
 
-  // ⚠ **㉗ 地形分類のベクトルタイルを取る口も 1 か所**（hidetzu/konjaku#494）。
+  // **㉗ 地形分類のベクトルタイルを取る口も 1 か所**（hidetzu/konjaku#494）。
   //
-  // ⚠ **実測（2026-09-06・`87a35cc`）**: ⚠ **入口が 2 か所あった。**
-  //   ⚠ **`verify.js` は点の判定、⚠ `top.js` は地図の面の塗り。**⚠ **キャッシュも別だった。**
-  //   ⚠ **同じ URL が 2 回ずつ外へ出ていた**（⚠ / 豊洲 6/30 本・軽井沢 9/43 本）。
-  //   ⚠ **`top.js` のコメントが「`verify.js` の LFC_FINE と揃える」と書いていた**
-  //     （⚠ **揃わなくなりうる、という印そのもの**）。
+  // **実測（2026-09-06・`87a35cc`）**: **入口が 2 か所あった。**
+  //   **`verify.js` は点の判定、`top.js` は地図の面の塗り。****キャッシュも別だった。**
+  //   **同じ URL が 2 回ずつ外へ出ていた**（/ 豊洲 6/30 本・軽井沢 9/43 本）。
+  //   **`top.js` のコメントが「`verify.js` の LFC_FINE と揃える」と書いていた**
+  //     （**揃わなくなりうる、という印そのもの**）。
   //
-  // ⚠ **実際に食い違っていた**: ⚠ **軽井沢は詳細版が無く広域版へ落ちるので、
-  //   ⚠ 文章は「いまの地形は 低地」と答えるのに、⚠ 地図は 0 画素だった。**
+  // **実際に食い違っていた**: **軽井沢は詳細版が無く広域版へ落ちるので、
+  //   文章は「いまの地形は 低地」と答えるのに、地図は 0 画素だった。**
   {
     const failures = [];
     const button = "infra/land/gsi-landform.js";
-    // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。⚠ **落とさないと、⚠ 説明の字を拾う。**
+    // **コメントを先に落とす**（`CLAUDE.md` §5）。**落とさないと、説明の字を拾う。**
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, "");
 
-    // ⚠ **タイルの URL を組み立てているのは、⚠ 口だけ**
+    // **タイルの URL を組み立てているのは、口だけ**
     const build = [], layerFiles = listPublic(/\.js$/, [button]);
     for (const f of layerFiles) {
       for (const m of stripComments(f).matchAll(/experimental_landformclassification\d?/g))
@@ -1840,8 +1840,8 @@ else {
     if (build.length)
       failures.push(`レイヤ名を、⚠ 口の外に書いている: ${[...new Set(build)].join(" ／ ")}`);
 
-    // ⚠ **配信元を組み立てているのも、⚠ 口だけ**
-    //   ⚠ **レイヤ名を消しただけでは足りない**（⚠ ホストと縮尺だけでも URL は作れる）。
+    // **配信元を組み立てているのも、口だけ**
+    //   **レイヤ名を消しただけでは足りない**（ホストと縮尺だけでも URL は作れる）。
     const recipient = [], hostFiles = listPublic(/\.js$/, [button]);
     for (const f of hostFiles) {
       if (/maps\.gsi\.go\.jp\/xyz/.test(stripComments(f))) recipient.push(f);
@@ -1849,7 +1849,7 @@ else {
     if (recipient.length)
       failures.push(`タイルの配信元を、⚠ 口の外で組み立てている: ${recipient.join(" ／ ")}`);
 
-    // ⚠ **縮尺も口が持つ**（⚠ 画面が 16 を直に書かない）
+    // **縮尺も口が持つ**（画面が 16 を直に書かない）
     const top = stripComments("pages/top.js");
     // 範囲で読む口を、実際に呼んでいること。名前が在るだけでは通さない
     if (!/\breadLandforms\(/.test(top) || !/\breadLandforms = landforms\.readWithin\b/.test(stripComments("entries/index-entry.js")))
