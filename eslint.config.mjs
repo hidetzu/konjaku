@@ -57,7 +57,7 @@ export default [
     },
   },
   // 検査（test/）は見ない。答えを別の計算で出すために、数を 2 つのまま扱う。
-  { files: ["public/**/*.js", "scripts/**/*.mjs", "*.js"], rules: { "no-restricted-syntax": ["error", ...onePoint] } },
+  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js"], rules: { "no-restricted-syntax": ["error", ...onePoint] } },
   {
     files: ["public/components/**/*.js"],
     rules: { "no-restricted-syntax": ["error", ...onePoint, ...componentBoundary] },
@@ -66,7 +66,7 @@ export default [
   { files: ["**/*.js"], languageOptions: { sourceType: "module" } },
   { files: ["public/pages/theme.js", "public/map/basemap-vector.js", "public/sw.js"], languageOptions: { sourceType: "script" } },
   // 検査（test/）は見ない。
-  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js", "*.js", "*.mjs"], languageOptions: { globals: everywhereNames }, rules: { "no-undef": "error" } },
+  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js", "*.mjs"], languageOptions: { globals: everywhereNames }, rules: { "no-undef": "error" } },
   { files: ["public/**/*.js", "scripts/**/*.mjs"], languageOptions: { globals: screenNames } },
   { files: ["scripts/**/*.mjs"], languageOptions: { globals: namesOf("Buffer process") } },
   { files: ["public/sw.js"], languageOptions: { globals: namesOf("caches self") } },

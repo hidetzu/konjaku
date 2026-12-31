@@ -86,7 +86,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const { readdirSync: rdj } = await import("node:fs");
   const ownFiles = listPublic(/\.(m?js|html)$/, ["source/place/gsi-address-search.js"]);
   const cand = [...ownFiles.map((f) => `public/${f}`),
-    ...rdj(ROOT).filter((f) => f.endsWith(".js")),
+    ...rdj(join(ROOT, "server")).filter((f) => f.endsWith(".js")).map((f) => `server/${f}`),
     ...rdj(join(ROOT, "test")).filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
     ...rdj(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`)];
   // コメントを落とし、+ でつないだ字を 1 つにする
@@ -314,7 +314,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     ...rdk("scripts").filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`),
     // ⚠ **検査は `test/` にある**（2026-08-22）。⚠ **ここを落とすと、⚠ 検査の中の §番号を見なくなる。**
     ...rdk("test").filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
-    ...rdk("test/render").filter((f) => f.endsWith(".mjs")).map((f) => `test/render/${f}`), "worker.js"];
+    ...rdk("test/render").filter((f) => f.endsWith(".mjs")).map((f) => `test/render/${f}`), "server/worker.js"];
   const hit = [];
   for (const f of files) {
     let t = ""; try { t = rfk(f, "utf8"); } catch { continue; }

@@ -1,4 +1,4 @@
-// 静的検査 — 計測の印と、送って残す項目（public/source/measure/measure.js・measure-send.js・events.js を実際に動かす）
+// 静的検査 — 計測の印と、送って残す項目（public/source/measure/measure.js・measure-send.js・server/events.js を実際に動かす）
 //
 // ここが守っているもの:
 //   印      日本時間の 0 時で替わる。開いたままのタブでも、時刻帯が違っても同じ
@@ -11,7 +11,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, LINE_COMMENT } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
-import { route } from "../../events.js";
+import { route } from "../../server/events.js";
 
 // 画面 1 つぶん。置き場を渡すと、同じ端末の別のタブになる。
 const open = (timer, { storage = new Map(), canWrite = true } = {}) => {
@@ -89,7 +89,7 @@ head("記録の日付と、読む側の「今日」は、日本時間の 0 時�
   //   資料を作る道具と、検索の検査も同じ。UTC で作ると、朝 9 時までに動かしたとき、前の日の日付が付く。
   for (const name of [...(await readdir(join(ROOT, "scripts"))).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`), "test/search-check.mjs"])
     if (/toISOString\(|toLocaleDateString\(/.test((await readFile(join(ROOT, name), "utf8")).replace(LINE_COMMENT, "$1")))
-      failures.push(`${name} が、record-date.js を通さずに日付を作っている`);
+      failures.push(`${name} が、public/domain/record-date.js を通さずに日付を作っている`);
   for (const [t, today, before] of hour) {
     const now = Date.parse(`${t}+09:00`);
     let written = null;

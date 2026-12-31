@@ -130,9 +130,9 @@ head("名乗り");
   const path = (await read("public/take.html")).split(`「${entry}」の「${name}」`).length - 1;
   if (path !== 2) failures.push(`/take に、入口からの道が ${path} か所（2 か所のはず）`);
   // 「5 分だけ」は、サーバの既定とも、本番の設定（既定に勝つ。書いていなければ既定のまま）とも同じ
-  const defaults = /ttlSec:\s*(\d+)/.exec((await read("handoff.js")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"))?.[1], isAbout = loaded("handoffCodeHelp").toString();
+  const defaults = /ttlSec:\s*(\d+)/.exec((await read("server/handoff.js")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"))?.[1], isAbout = loaded("handoffCodeHelp").toString();
   const production = /^\s*"HANDOFF_TTL_SEC":\s*"?([^",\s]*)/m.exec(await read("wrangler.jsonc"))?.[1] ?? defaults;
-  for (const [original, seconds] of [["handoff.js の既定", defaults], ["wrangler.jsonc の HANDOFF_TTL_SEC", production]])
+  for (const [original, seconds] of [["server/handoff.js の既定", defaults], ["wrangler.jsonc の HANDOFF_TTL_SEC", production]])
     if (/(\d+) 分だけ/.exec(isAbout)?.[1] !== String(Number(seconds) / 60)) failures.push(`使える時間が、${original}（${seconds} 秒）と合わない`);
   failures.length ? bad(`別の端末へ渡すボタンの名前がそろっていない: ${failures.join(" ／ ")}`)
     : ok(`別の端末へ渡すボタンの名前は、案内している所でも同じ字（${name}）`);
@@ -242,13 +242,13 @@ head("名乗り");
 }
 
 // ── IP から作った値を、⚠ SECURITY.md と SPEC も黙っていないか ──────────
-// ⚠ **`handoff.js` は、⚠ 試した回数を数えるために、⚠ 接続元 IP から作った値を D1 に置く。**
+// ⚠ **`server/handoff.js` は、⚠ 試した回数を数えるために、⚠ 接続元 IP から作った値を D1 に置く。**
 //   ⚠ **「IP を保存しない」とだけ書くと、⚠ 読む人は何も置いていないと思う。**
 // ⚠ **コードが置かなくなったら、⚠ この検査も直す**（⚠ 片方だけ古くしない）。
 {
   head("IP から作った値を置いていることを、文書が言っている");
-  const put = /cf-connecting-ip/.test((await readFile(join(ROOT, "handoff.js"), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"));
-  if (!put) bad("handoff.js が接続元を読んでいない（⚠ 文書とこの検査を直す）");
+  const put = /cf-connecting-ip/.test((await readFile(join(ROOT, "server/handoff.js"), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"));
+  if (!put) bad("server/handoff.js が接続元を読んでいない（⚠ 文書とこの検査を直す）");
   // ⚠ **置くことは、⚠ 言い回しが文書ごとに違う**ので、⚠ 1 つずつ持つ（⚠ 「SHA-256」の字が在るだけでは足りない）。
   for (const [f, mustPlace] of [
     ["SECURITY.md", /接続元IPと時刻から作った値（SHA-256）を、回数と一緒にD1に置く。/],

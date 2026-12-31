@@ -1,4 +1,4 @@
-// 13 か月より古い計測の記録を、1 時間ごとに消す（worker.js の scheduled → events.js の deleteOldEvents）。
+// 13 か月より古い計測の記録を、1 時間ごとに消す（server/worker.js の scheduled → server/events.js の deleteOldEvents）。
 //
 // 消した行は戻せないので、境の日を手で書いて確かめる。式から作ると、式の間違いに気づけない。
 // 相手は、手元のメモリに作った本物の SQLite。D1 そのものではないので、本番で動くことまでは言えない。
@@ -6,9 +6,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import worker from "../../worker.js";
-import { monthsBefore } from "../../record-date.js";
-import { deleteOldEvents, EVENTS_DELETE_ROWS } from "../../events.js";
+import worker from "../../server/worker.js";
+import { monthsBefore } from "../../public/domain/record-date.js";
+import { deleteOldEvents, EVENTS_DELETE_ROWS } from "../../server/events.js";
 
 const jst = (text) => Date.parse(`${text}+09:00`);
 const migration = (name) => readFileSync(new URL(`../../migrations/${name}`, import.meta.url), "utf8");
@@ -129,7 +129,7 @@ test("計測の掃除は、共有の表に触らない", async () => {
   assert.deepEqual(box.counts(), [2, 2, 1]);
 });
 
-test("worker.js の scheduled が、共有データと計測の両方を消す", async () => {
+test("server/worker.js の scheduled が、共有データと計測の両方を消す", async () => {
   const box = openBoth();
   assert.deepEqual(await runScheduled(box), []);
   assert.deepEqual(box.counts(), [1, 1, 1]);

@@ -18,7 +18,7 @@
 //   npm run gate -- --since=2026-10-11 ⚠ その日からを窓にする（⚠ 掲載を更新した日など）
 //   npm run gate -- --sql              ⚠ 打つ SQL を出すだけ（⚠ 叩かない）
 import { __test } from "./stats.mjs";
-import { dateString, daysAgo, dayNumber } from "../record-date.js";
+import { dateString, daysAgo, dayNumber } from "../public/domain/record-date.js";
 
 const SQL_ONLY = process.argv.includes("--sql");
 
@@ -38,7 +38,7 @@ const parseWindow = (argv, today = new Date()) => {
   const days = dayNumber(a, today.getTime());
   // ⚠ **今日が何日かを添える**（2026-10-10 に足した。⚠ **自分で躓いた**）。
   //   ⚠ **出した日を `--since` に渡したら「先の日」と言われて、⚠ 理由が分からなかった。**
-  //   ⚠ 記録の日付が UTC で、日本時間の朝 9 時より前は前の日だったため。いまは日本時間（record-date.js）。
+  //   ⚠ 記録の日付が UTC で、日本時間の朝 9 時より前は前の日だったため。いまは日本時間（public/domain/record-date.js）。
   if (days < 1)
     return { error: `--since が先の日（${a}）。⚠ 記録は日本時間の日付で、⚠ 今日は ${dateString(today.getTime())}` };
   return { kind: "から", days, name: `${a} から ${days} 日`, SQL: `'${a}'` };

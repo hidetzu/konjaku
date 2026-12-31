@@ -56,7 +56,7 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
 //   実際に送る・受け取る項目を、動かして集める。文に並べた項目と、過不足なく合うこと。
 {
   const failures = [], sentence = section(/記録/);
-  const M = loadScript("source/measure/measure.js", { URL, crypto }).KonjakuMeasure, EV = await import(join(ROOT, "events.js"));
+  const M = loadScript("source/measure/measure.js", { URL, crypto }).KonjakuMeasure, EV = await import(join(ROOT, "server/events.js"));
   const itemNames = new Set(), dateString = [];
   const accept = async (body) => {
     const sentText = JSON.stringify(body);
@@ -111,7 +111,7 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
   if (!everyDay || !say(sentence, /^目印は毎日変わります$/)) failures.push("目印が毎日変わることが、文と合わない");
 
   // 期限: 文に書いた月の数のとおりに、1 時間ごとの掃除が消すこと
-  //   作りの字ではなく、本物の worker.js を手元の SQLite で動かして、残った日を見る。境の日は、文の数から別に数える。
+  //   作りの字ではなく、本物の server/worker.js を手元の SQLite で動かして、残った日を見る。境の日は、文の数から別に数える。
   const monthCounts = sentence.sentence.map((x) => x.match(/^記録は、(\d+)か月を過ぎたものから消します$/)?.[1]).filter(Boolean).map(Number);
   if (monthCounts.length !== 1) failures.push("記録を何か月で消すかを、1 回だけ言っていない");
   else {
@@ -121,7 +121,7 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
     for (const d of [`${boundary}-14`, `${boundary}-15`, "2028-06-15"]) table.prepare("INSERT INTO events_simple (created_at, event_type) VALUES (?, 'page_load')").run(d);
     const DB = { prepare: (sql) => ({ bind: (...value) => ({ run: async () => ({ meta: { changes: Number(table.prepare(sql).run(...value).changes) } }) }) }) };
     Date.now = () => Date.parse("2028-06-15T00:00:00+09:00");
-    try { await (await import(join(ROOT, "worker.js"))).default.scheduled({}, { DB }); } finally { Date.now = originalNow; }
+    try { await (await import(join(ROOT, "server/worker.js"))).default.scheduled({}, { DB }); } finally { Date.now = originalNow; }
     const rest = table.prepare("SELECT created_at AS d FROM events_simple ORDER BY d").all().map((x) => x.d).join("・");
     if (rest !== `${boundary}-15・2028-06-15`) failures.push(`記録を残す期限が、文（${monthCounts[0]} か月）と合わない（2028-06-15 に残ったのは ${rest || "無し"}）`);
   }

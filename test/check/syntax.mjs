@@ -10,14 +10,14 @@
 //
 // ⚠ **ここが守っているもの**:
 //     画面の中の script    ⚠ インラインが構文として通るか
-//     `worker.js` ほか     ⚠ **public/ の外にも、⚠ 壊れると本番が止まるコードがある**
+//     `server/worker.js` ほか     ⚠ **public/ の外にも、⚠ 壊れると本番が止まるコードがある**
 //     外出しした `.js`     ⚠ 壊れると HTML 側が丸ごと止まる
 //     読み込み忘れ         ⚠ `<script src>` が実在するか
 //     テンプレートリテラル ⚠ **中の HTML コメントにバッククォートを入れない**
 //                          （⚠ **画面が丸ごと消える**。⚠ 3 回踏んでいる）
 //
 // ⚠ **どれも「落ちない不具合」ではない。**⚠ **落ちるほうの不具合。**
-//   ⚠ **それでも素通りしていた**（⚠ `worker.js` は丸ごと無検査だった）。
+//   ⚠ **それでも素通りしていた**（⚠ `server/worker.js` は丸ごと無検査だった）。
 //
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
@@ -49,10 +49,10 @@ for (const f of htmlFiles) {
   if (!bads) ok(`${f}（${blocks.length} ブロック）`);
 }
 // ⚠ public/ の外にも、壊れると本番が止まるコードがある。
-//   worker.js（計測の受け口）に構文エラーを入れても「問題なし」で通っていた。
+//   server/worker.js（計測の受け口）に構文エラーを入れても「問題なし」で通っていた。
 //   あとから足したサーバ側が、丸ごと無検査だった。
 // ⚠ **`serve.js` は `scripts/serve.mjs` へ移した**（2026-08-22。Owner 判断）。
-for (const f of ["worker.js", "scripts/serve.mjs"]) {
+for (const f of ["server/worker.js", "scripts/serve.mjs"]) {
   // ESM も import も含むので、Function で包むのではなく node 自身に読ませる
   try { execFileSync(process.execPath, ["--check", join(ROOT, f)], { stdio: "pipe" }); ok(f); }
   catch (e) { bad(`${f}: ${String(e.stderr ?? e.message).split("\n").slice(0, 3).join(" ")}`); }
