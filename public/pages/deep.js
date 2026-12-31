@@ -24,6 +24,7 @@ import * as KonjakuSaved from "../source/saved/saved-places.js";
 import * as KonjakuStatic from "../source/static-json.js";
 import * as Konjaku from "../source/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
+import * as KonjakuEraNames from "../text/era-names.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuLandNames from "../text/land-names.js";
@@ -410,14 +411,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
       + (e.evidence.source ? `<br>${esc(e.evidence.source)}` : ""));
     else if (!e || e.state === Konjaku.STATE.UNREACHABLE) couldNotRead("標高");
 
-    const f = await KonjakuLand.photos(point).catch(() => null);
-    if (f?.eras?.length) {
-      const remaining = KonjakuLand.remainingEras(f);
-      const failedCount = KonjakuLand.unreadableEras(f);
-      if (failedCount.length) hasFailed = true;
-      add("空中写真", KonjakuWords.photoRecord({ remaining: remaining.length, failedCount: failedCount.length, all: f.eras.length })
-        .map(esc).join("<br>"));
-    }
+    const photos = await askPhotos(point);
+    if (photos.failedCount) hasFailed = true;
+    add("空中写真", KonjakuWords.photoRecord({ ...photos, remaining: photos.remaining.length }).map(esc).join("<br>"));
     if (!rowList.length) return;
     // 読めなかった資料が在ることは、畳んだままでも分かるようにする。
     //   数は言わない。ここに並ぶのは画面が読む資料の一部で、碑や揺れの値は入っていない。
@@ -508,14 +504,15 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const createPhotoPane = (base, z, x, y, px, py, ext) => layImage({ base, ext, z, ...photoWindow, pointTile: { x, y },
     x0: x * 256 + px - photoWindow.width / 2, y0: y * 256 + py - photoWindow.height / 2 });
 
-  // 空中写真の見出し。数えるだけ。字は words.js の 写真。
+  // 空中写真の年代。例外が出た年代も、並びが無いときの 7 年代も、「読めなかった」に入っている
+  const askPhotos = async (point) => KonjakuEraNames.toPhotosView(await parts.answerPhotoHistory(point));
+  // 空中写真の見出し。数えるだけ。
   //   ⚠ 明治期の地図が作られていない地域（absent）と、読めなかったとき（unreachable）は、
   //     明治期を見せていない。地図は在るが、この点に区分が無い・読み取れない・線（堤防）のときは、見せている。
-  function photoHeading(f, meijiReason) {
-    const eras = f?.eras ?? [];
+  function photoHeading(photos, meijiReason) {
     return KonjakuWords.photo({
-      remaining: KonjakuLand.remainingEras(f).length,
-      failedCount: eras.length ? KonjakuLand.unreadableEras(f).length : null,
+      remaining: photos.remaining.length,
+      failedCount: photos.failedCount,
       meiji: meijiReason !== "absent" && meijiReason !== "unreachable",
     }).heading;
   }
@@ -579,13 +576,11 @@ const createDeepPage = (parts) => (root, arg, host) => {
       absent = KonjakuAnswer.MEIJI_NONE[a.reason] ? `明治期: ${KonjakuAnswer.MEIJI_NONE[a.reason]}` : "";
     }
 
-    // ② 空中写真。残っている年代だけ。古い順は verify.js が並べ替えている
-    const f = await KonjakuLand.photos(point).catch(() => null);
-    const remaining = KonjakuLand.remainingEras(f);
-    for (const e of remaining) {
-      const base = Konjaku.tileSource(e.tile);
-      const t = Konjaku.tileOf(point, e.z);
-      frame.push({ image: createPhotoPane(base, e.z, t.x, t.y, t.px, t.py, e.ext),
+    // ② 空中写真。残っている年代だけ。古い順
+    const photos = await askPhotos(point);
+    for (const e of photos.remaining) {
+      const t = Konjaku.tileOf(point, e.zoom);
+      frame.push({ image: createPhotoPane(e.baseUrl, e.zoom, t.x, t.y, t.px, t.py, e.ext),
                 year: e.label, explanation: e.sub || "空中写真" });
     }
 
@@ -600,7 +595,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
     if (!frame.length) return;
     timeSec.hidden = false;
-    timeLead.textContent = photoHeading(f, a.reason);
+    timeLead.textContent = photoHeading(photos, a.reason);
     say(timeMiss, absent);
 
     const toImage = (frame, k) => {

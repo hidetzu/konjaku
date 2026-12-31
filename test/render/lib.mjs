@@ -88,10 +88,9 @@ export const eraRoute = (id) => `**://cyberjapandata.gsi.go.jp/xyz/${id}/**`;
 //   ⚠ **外へ出た本数 81 → 26 本（−68%）**。⚠ **絵は 55 → 0 本。**
 //   ⚠ **判定の材料 20 本と住所検索 6 本は、⚠ 本物のまま変えていない。**
 //   ⚠ **時間は 58.4s → 58.7s で変わらない**（⚠ **待ちが理由で、⚠ 通信ではない**）。
-// ⚠ **年代のタイル。**⚠ **`public/source/verify.js` の ERAS と揃える**（2026-08-22 に取りこぼした）。
-//   ⚠ **`ort_USA10`（1945–50・米軍撮影）が抜けていて、⚠ 3 本が外へ出ていた。**
-export const ERA_TILE_IDS = ["gazo1", "gazo2", "gazo3", "gazo4",
-  "ort_riku10", "ort_USA10", "ort_old10"];
+// 年代のキー（撮り始めの年）→ 写真のタイルの名。1 つでも抜けると、その年代の写真を、分からない物として数える
+export const ERA_LAYERS = { 1936: "ort_riku10", 1945: "ort_USA10", 1961: "ort_old10", 1974: "gazo1", 1979: "gazo2", 1984: "gazo3", 1987: "gazo4" };
+export const ERA_TILE_IDS = Object.values(ERA_LAYERS);
 // ⚠ **下地の地図**（⚠ 絵であって、⚠ 判定の材料ではない）。⚠ **差し替えてよい。**
 export const BASEMAP_IDS = ["pale", "std", "blank", "optimal_bvmap-v1"];
 // ⚠ **空中写真**（⚠ `PHOTO_ROUTE` が塞ぐもの）。
@@ -117,7 +116,7 @@ export const kindOfRequest = (url) => {
 };
 
 // ⚠ **年代のタイルは塞がない**（2026-08-22 に踏んで直した。hidetzu/konjaku#191）。
-//   ⚠ **「その年代の写真があるか」は、⚠ タイルが返るかどうかで決まる**（`public/source/verify.js` の `photos()`）。
+//   ⚠ **「その年代の写真があるか」は、⚠ タイルが返るかどうかで決まる**。
 //   ⚠ **塞ぐと、⚠ 実在しない年代まで「撮影されている」ことになる。**
 //   ⚠ **実測（2026-08-22）**: 48 件に当てたら、⚠ **軽井沢のバッジが
 //     ⚠ 「1974–78年から見られる（1年代）」→「1936–42年から見られる（7年代）」に化けた。**
@@ -232,14 +231,17 @@ export const fakePart = async (target, file, name, part) => {
   return ${name}({ ...parts, ${part}: (...args) => fakes.${part}.run(...args) });
 }`);
 };
-// 画面が出しているはずの、地形と明治期の答えを聞く。部品は入口と同じに作り、タブの控えは通さない
-export const askLand = (page, { lon, lat }) => page.evaluate(async (point) => {
-  const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { toLandformView, toLandCoverView } = KonjakuLandNames;
+// 画面が出しているはずの、地形と明治期の答えを聞く。部品は入口と同じに作り、タブの控えは通さない。
+//   withPhotos は地図画面だけ。写真も調べ、見かたごとの状態を modes に入れる
+export const askLand = (page, { lon, lat }, { withPhotos = false } = {}) => page.evaluate(async ([point, withPhotos]) => {
+  const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { toLandformView, toLandCoverView } = KonjakuLandNames, port = { tilesUrl: GSI, readImage, readPixels };
+  const { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint } = KonjakuAnswerPoint;
   let found;
-  await KonjakuAnswerPoint.createAnswerPoint({ answerLandform: KonjakuAnswerPoint.createAnswerLandform({ landforms }),
-    findLandCover: KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels }).findAt })(point, { onUpdate: (update) => { found = update; } }).done;
-  return { landform: toLandformView(found.landform), landCover: toLandCoverView(found.landCover), availability: found.availability };
-}, { lon, lat });
+  await createAnswerPoint({ answerLandform: createAnswerLandform({ landforms }), findLandCover: KonjakuGsiLandCover.createGsiLandCover(port).findAt,
+    ...(withPhotos && { answerPhotoHistory: createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos(port) }), photosAfter: "landform" }) })(point, { onUpdate: (update) => { found = update; } }).done;
+  const modes = withPhotos ? Object.fromEntries(Object.entries(KonjakuModeBar.toModeStates(found.availability)).map(([mode, { state }]) => [mode, state])) : null;
+  return { landform: toLandformView(found.landform), landCover: toLandCoverView(found.landCover), modes };
+}, [{ lon, lat }, withPhotos]);
 export const mustUseFake = async (page, name) => {
   await page.evaluate(() => {});   // 画面が知らせた数が、全部届くのを待つ
   const calls = [...page.fakeCalls[name].values()];

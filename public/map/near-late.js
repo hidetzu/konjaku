@@ -12,9 +12,10 @@
 // 届かなかった物だけを頼み直す。だから、この一覧の部品どうしは、読み込んだ時点では使い合わず、呼ばれてから使う。
 //   使うと、相手が届かなかったときに止まったまま「届いた」と数えられ、「調べ直す」を 2 回押すまで直らない（test/unit/late-parts-retry.test.mjs が見る）。
 //   画面の HTML が先に読む部品（point.js・answer.js など）は、読み込んだ時点で使ってよい。
-import * as KonjakuModes from "../application/modes.js";
 import * as KonjakuStatic from "../source/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
+
+const PENDING = "pending", UNREACHABLE = "unreachable";
 
 const components = [
   "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
@@ -45,7 +46,7 @@ function loadOne(name) {
 
 // 渡すものと返すものは、near-mode.js の 作る と同じ。
 function create(provide) {
-  const { listView, border, changed } = provide, text = KonjakuAnswer.MAP, { PENDING, UNREACHABLE } = KonjakuModes;
+  const { listView, border, changed } = provide, text = KonjakuAnswer.MAP;
   let mainPart = null, currentPlace = null, isShown = false, hasRequested = false, hasFailed = false;
 
   const message = () => (hasFailed ? text.monumentsUnreadable : text.loading);

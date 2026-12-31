@@ -4,24 +4,27 @@ import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import "./saved-count.js";
 import * as KonjakuTop from "./top.js";
 import "./menu.js";
-import * as KonjakuLand from "../source/land.js";
 import * as KonjakuGsiLandCover from "../source/land/gsi-land-cover.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
+import * as KonjakuGsiPhotos from "../source/past/gsi-photos.js";
 import * as KonjakuGsiAddressSearch from "../source/place/gsi-address-search.js";
 import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
 import * as KonjakuStatic from "../source/static-json.js";
 import * as KonjakuTabCache from "../source/tab-cache.js";
 import * as Konjaku from "../source/verify.js";
 
-const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { photos } = KonjakuLand, { track } = KonjakuTelemetry;
+const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { track } = KonjakuTelemetry;
 const { readPlaceMemory, writePlaceMemory } = KonjakuPlaceMemory;
 const keep = KonjakuTabCache.createTabCache(() => sessionStorage);
 // landforms は、境目と同じ 1 つを使う。もう 1 つ作ると、同じタイルを 2 回読む
 const answerLandform = keep("landform", KonjakuAnswerPoint.createAnswerLandform({ landforms }));
 const findLandCover = keep("landCover", KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels }).findAt);
 const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms);
-const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
+const answerPhotoHistory = KonjakuTabCache.mergeRequests(keep("photoHistory", KonjakuAnswerPoint.createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels }) })));
+// 保存に書き足すとき。写真は使わないので、頼まない
+const answerLand = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
+const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover, answerPhotoHistory, photosAfter: "landform" });
 const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ timeoutMs: KonjakuStatic.TIMEOUT_MS });
-KonjakuTop.start({ answerPoint, photos, answerBorder, track, searchAddress, readPlaceMemory, writePlaceMemory });
+KonjakuTop.start({ answerPoint, answerLand, answerBorder, track, searchAddress, readPlaceMemory, writePlaceMemory });
 
 document.documentElement.dataset.started = "";   // 最後まで動いた印

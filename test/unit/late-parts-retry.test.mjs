@@ -14,7 +14,7 @@ const HOST = "http://localhost/";
 const TOMIOKA = { lon: 139.7996, lat: 35.6719 };   // 碑と散歩道が、どちらも近くに在る
 // 近くの部品より先に、地図画面の HTML が読む計算の部品
 const BEFORE = scriptsOf(readPublic("index.html"))
-  .filter((file) => /^(domain\/(point|displacement|land\/landform)|text\/words|text\/answer|source\/static-json|application\/modes|map\/near-late)\.js$/.test(file));
+  .filter((file) => /^(domain\/(point|displacement|land\/landform)|text\/words|text\/answer|source\/static-json|map\/near-late)\.js$/.test(file));
 
 // どう触っても落ちない物。入れた値は覚える
 const createStub = (kept = {}) => new Proxy(function () {}, {

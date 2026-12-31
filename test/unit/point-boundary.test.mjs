@@ -99,7 +99,7 @@ const createDeepOf = (page) => {
 };
 
 // くわしく画面を、偽物の画面で動かして、よそへ頼む住所と、タブの控えの鍵を集める。よその返事は、どれも「無い」
-const openDeep = async (query, isDone, kept = {}) => {
+const openDeep = async (query, isDone, kept = {}, reply = () => null) => {
   const asked = [], keys = [], links = [], fields = [];
   // どう触っても落ちない物。href に入れた字だけ覚える
   const createStub = () => {
@@ -120,6 +120,8 @@ const openDeep = async (query, isDone, kept = {}) => {
     sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),
     fetch: async (url) => {
       asked.push(String(url));
+      const given = await reply(String(url), asked);
+      if (given) return given;
       return String(url).startsWith("./data/") ? new Response(readFileSync(new URL(`../../public/${url}`, import.meta.url))) : new Response("{}", { status: 404 });
     },
   });
@@ -145,14 +147,57 @@ for (const [query, { position, hazard, key, tiles }] of Object.entries({
   assert.deepEqual(asked.filter(isJshis).map((url) => url.slice(url.indexOf("?"))), Array(2).fill(`?position=${position}&epsg=4612`));
   assert.ok(links.includes(link), `ハザードマップの行き先が違う: ${links.join(" ")}`);
   assert.deepEqual(asked.filter((url) => !url.startsWith("https://") && !url.startsWith("./data/")), [], "住所の形でない物を頼んでいる");
-  assert.deepEqual([...new Set(fields)].filter((field) => field.includes(":v3:")).sort(), ["landCover", "landform"].map((field) => `konjaku:land:v3:${key} ${field}`));
+  assert.deepEqual([...new Set(fields)].filter((field) => field.includes(":v3:")).sort(), ["landCover", "landform", "photoHistory"].map((field) => `konjaku:land:v3:${key} ${field}`));
   assert.deepEqual([...new Set(keys)].sort(), [`konjaku:land:v2:${key}`, `konjaku:land:v3:${key}`]);
 });
 
+const isPhoto = (url) => /\/xyz\/(ort_|gazo)/.test(url), isLandCover = (url) => url.includes("/xyz/swale/16/");
+test("くわしく画面は、明治期を読めなければ読み直し、それが終わってから写真を頼む", async () => {
+  const log = [];
+  const { asked } = await openDeep("?ll=35.655285,139.796705", (got) => got.asked.filter(isPhoto).length >= 7, {}, async (url, all) => {
+    if (isPhoto(url)) log.push("写真");
+    if (!isLandCover(url)) return null;
+    if (all.filter(isLandCover).length === 1) throw new Error("切れた");
+    await new Promise((done) => setTimeout(done, 60));
+    log.push("読み直しが終わった");
+    return null;
+  });
+  assert.deepEqual([log[0], log.filter((line) => line === "写真").length, asked.filter(isPhoto).length], ["読み直しが終わった", 7, 7]);
+});
+
+// 地図画面の入口の部品を 1 つ、画面なしで作る。reply が何も返さなければ「無い」
+const createIndexPart = (name, reply = () => null) => {
+  const lines = readFileSync(new URL("../../public/pages/index-entry.js", import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("const ")), asked = [];
+  const page = loadScript(filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("source/")) && f !== "source/measure/measure-send.js"), { ...TEXT, URL, AbortSignal, console, setTimeout, clearTimeout,
+    sessionStorage: createStore(), localStorage: createStore(), location: { search: "" }, fetch: async (url) => { asked.push(String(url)); return await reply(String(url)) ?? new Response("{}", { status: 404 }); } });
+  return { asked, ask: runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")}\nreturn ${name}; })()`, page) };
+};
+
+test("保存に書き足すための部品は、写真を頼まない。答えを出す部品は、同じ場所で 7 年代を頼む", async () => {
+  const countPhotos = async (name) => {
+    const { asked, ask } = createIndexPart(name);
+    await ask({ lon: 139.796705, lat: 35.655285 }).done;
+    assert.ok(asked.some(isLandCover), `${name}: 明治期を頼んでいない（この検査が何も見ていない）`);
+    return asked.filter(isPhoto).length;
+  };
+  assert.deepEqual([await countPhotos("answerLand"), await countPhotos("answerPoint")], [0, 7]);
+});
+
+test("地図画面は、明治期がいつまでも届かなくても、写真を頼み、選べるかを言う", async () => {
+  const { asked, ask } = createIndexPart("answerPoint", (url) => (isLandCover(url) ? new Promise(() => {}) : null)), updates = [];
+  ask({ lon: 139.796705, lat: 35.655285 }, { onUpdate: ({ availability }) => { updates.push({ ...availability }); } });
+  for (let i = 0; i < 100 && !updates.at(-1)?.photo; i++) await new Promise((done) => setTimeout(done, 5));
+  assert.ok(asked.some(isLandCover), "明治期を頼んでいない（この検査が何も見ていない）");
+  assert.deepEqual([asked.filter(isPhoto).length, updates.at(-1)?.landCover, updates.at(-1)?.photo], [7, null, "absent"]);
+});
+
 test("地図画面とくわしく画面は、1 点の答えを同じ部品で作る（控えも同じ所を使う）", () => {
-  const partsOf = (page) => readFileSync(new URL(`../../public/pages/${page}`, import.meta.url), "utf8").split("\n").filter((line) => /^const (keep|answerLandform|findLandCover|answerPoint) = /.test(line));
+  const partsOf = (page) => readFileSync(new URL(`../../public/pages/${page}`, import.meta.url), "utf8").split("\n").filter((line) => /^const (keep|answerLandform|findLandCover|answerPhotoHistory) = /.test(line));
   assert.equal(partsOf("index-entry.js").length, 4);
   assert.deepEqual(partsOf("index-entry.js"), partsOf("deep-entry.js"));
+  // 写真を頼まない口は、2 つの画面で同じ。くわしく画面の写真は、画面が自分で頼む
+  const partOf = (page, name) => readFileSync(new URL(`../../public/pages/${page}`, import.meta.url), "utf8").split("\n").find((line) => line.startsWith(`const ${name} = `)).slice(`const ${name} = `.length);
+  assert.equal(partOf("deep-entry.js", "answerPoint"), partOf("index-entry.js", "answerLand"));
 });
 
 test("くわしく画面は、控えの明治期から、読んだ所の記録が欠けていても、写真まで読み進む", async () => {

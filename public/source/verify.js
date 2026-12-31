@@ -23,7 +23,6 @@ import * as KonjakuGeo from "../domain/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
 import * as KonjakuStatic from "./static-json.js";
-import * as KonjakuWords from "../text/words.js";
 
 const GSI = "https://cyberjapandata.gsi.go.jp/xyz";
 
@@ -58,20 +57,9 @@ const { TIMEOUT_MS } = KonjakuStatic;
 //   ⚠ build-water.js は 2026-10-10 に消した（hidetzu/konjaku#538）。
 const SWALE = KonjakuSwale.SWALE;
 
-const ERAS = [
-  { id: "ort_riku10", label: "1936–42", sub: "陸軍撮影", ext: "png", min: 13, max: 18 },
-  { id: "ort_USA10", label: "1945–50", sub: "米軍撮影", ext: "png", min: 10, max: 17 },
-  { id: "ort_old10", label: "1961–69", sub: "", ext: "png", min: 10, max: 17 },
-  { id: "gazo1", label: "1974–78", sub: "", ext: "jpg", min: 10, max: 17 },
-  { id: "gazo2", label: "1979–83", sub: "", ext: "jpg", min: 10, max: 17 },
-  { id: "gazo3", label: "1984–86", sub: "", ext: "jpg", min: 10, max: 17 },
-  { id: "gazo4", label: "1987–90", sub: "", ext: "jpg", min: 10, max: 17 },
-];
-
 // 最新の空中写真。
 //
-// ⚠ ERAS には入れない。photos() が答えるのは「**残っている**空中写真」＝過去の話で、
-//   そこに現在を混ぜると年代数（「7年代を確認」）の意味が変わる。
+// 昔の写真の年代には混ぜない。昔の写真が答えるのは「残っているか」で、混ぜると年代の数の意味が変わる。
 //   現在の写真は判定の材料ではなく、並べて見せるときの右端でしかない。
 const LATEST = { id: "seamlessphoto", label: "現在", sub: "最新の空中写真",
   ext: "jpg", min: 2, max: 18 };
@@ -315,91 +303,12 @@ async function elevation(point) {
   return { ...fact, ok: false, state: ABSENT, value: null, note: "この地点の標高データが無い" };
 }
 
-// ---- 残っている空中写真 ----
-// タイルが存在しても、その地点が真っ白（撮影範囲外）のことがある。
-// タイルの有無だけでは見抜けないので、画素まで見る（掟: 確率を出さない。実測値そのものを出す）。
-//
-// 返り値は2段になっている。
-//   value … 「この地点に**残っている**写真」だけ。帯（トップ）と年代の数はこれで数える
-//   eras  … 7年代**全部**の結末（ok / absent / unreachable と、白紙だったか）
-//
-// ⚠ eras を足したのは、`/peel` が年代の段を自前の固定表で組んでいたから
-//   （掟: 同じ問いに答える実装を2つ持たない）。固定 8 段のうち、この地点に存在しない
-//   年代まで地図レイヤとして可視にしていたため、広島で写真タイルの 404 を
-//   **202 件**送っていた（2026-08-16 実測。長崎 出島では 491 件）。
-//   「どの年代を段に出すか」に答えるのは、ここ1か所にする。
-async function photos(point) {
-  // 7年代を順番に待つと、無応答のときタイムアウト×7 まで伸びる。
-  // 独立した取得なので並べる。通常時も速くなる。
-  const jobs = ERAS.map(async (e) => {
-    const z = Math.min(Math.max(16, e.min), e.max);
-    const t = tileOf(point, z);
-    const tile = `${GSI}/${e.id}/${z}/${t.x}/${t.y}.${e.ext}`;
-    return { e, t, tile, res: await loadImage(tile) };
-  });
-
-  const found = [], unread = [], eras = [];
-  // canvas は1枚を使い回すので、画素の判定は同期のループでまとめてやる
-  for (const { e, t, tile, res } of await Promise.all(jobs)) {
-    // 年代ごとの結末は、どの枝を通っても必ず1件残す。
-    // ⚠ ここで push を落とすと、`/peel` の段からその年代が黙って消える
-    //   （「取れなかった」が「無い」になる経路がもう1本できる）。
-    const era = { id: e.id, label: e.label, sub: e.sub, ext: e.ext,
-      min: e.min, max: e.max, tile, px: t.px, py: t.py, z: t.z,
-      state: res.state, status: res.status ?? null, blank: false };
-    eras.push(era);
-    if (res.state === UNREACHABLE) { unread.push(e); continue; }
-    if (res.state === ABSENT) continue;      // その年代の写真は存在しない
-    let blank = false;
-    try {
-      const g = ctx();
-      g.clearRect(0, 0, 256, 256); g.drawImage(res.image, 0, 0);
-      const half = 7;
-      const d = g.getImageData(Math.max(0, t.px - half), Math.max(0, t.py - half), 15, 15).data;
-      let sum = 0, n = 0;
-      for (let i = 0; i < d.length; i += 4) { sum += 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; n++; }
-      const mean = sum / n;
-      let vv = 0;
-      for (let i = 0; i < d.length; i += 4) vv += ((0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]) - mean) ** 2;
-      blank = mean > 250 && Math.sqrt(vv / n) < 1;
-    } catch { /* 読めない場合は残す */ }
-    // ⚠ ERAS の要素をそのまま push してはいけない。
-    //   ERAS はモジュール全体で共有している定数で、ここに座標を書き足すと
-    //   前に調べた場所のタイルURLが次の場所に残る。必ず複製に持たせる。
-    //
-    // tile / px / py は「この年代の写真を、実際にどこの画素で確かめたか」。
-    // 判定のためにもう取得してある画像なので、これを画面に出すのに再取得は要らない
-    // （同じURLなのでブラウザのキャッシュから出る）。
-    era.blank = blank;
-    if (!blank) found.push({ ...e, tile, px: t.px, py: t.py, z: t.z });
-  }
-  // ⚠ 並べて取ったので、返る順は取得の速さで変わる。時系列（古い順）に直す。
-  //   ここを揃えないと、同じ地点でも読むたびに段の並びが入れ替わる
-  const order = new Map(ERAS.map((e, i) => [e.id, i]));
-  eras.sort((a, b) => order.get(a.id) - order.get(b.id));
-  found.sort((a, b) => order.get(a.id) - order.get(b.id));
-  // 「1本も取れていないのに 7年代を確認」と書いていたのがここ。
-  // 確認できた年代の数しか evidence に載せず、読めなかった分は隠さず数える。
-  const checked = ERAS.length - unread.length;
-  const fact = { key: "photos", label: "残っている空中写真", method: "read",
-    value: found, eras, unread: unread.length, caveat: null,
-    evidence: checked ? { checked } : {} };
-  if (unread.length && !found.length)
-    return { ...fact, ok: false, state: UNREACHABLE,
-      note: KonjakuWords.photo({ remaining: 0, failedCount: null }).heading };
-  if (unread.length)
-    return { ...fact, ok: true, state: "partial",
-      note: KonjakuWords.partialPhotos(unread.length, checked) };
-  return { ...fact, ok: found.length > 0, state: OK,
-    note: found.length ? null : KonjakuWords.photo({ remaining: 0, failedCount: 0 }).heading };
-}
-
 // 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
 const tileSource = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, ERAS, LATEST, tileOf, loadImage, readPixels, classify, landforms, landformTiles, swaleArea, swaleImage, elevation, photos, swaleLegend, tileSource, STATE, TIMEOUT_MS };
-globalThis.Konjaku = { GSI, SWALE, ERAS, LATEST, tileOf, loadImage, readPixels, classify,
-  landforms, landformTiles, swaleArea, swaleImage, elevation, photos,
+export { GSI, SWALE, LATEST, tileOf, loadImage, readPixels, classify, landforms, landformTiles, swaleArea, swaleImage, elevation, swaleLegend, tileSource, STATE, TIMEOUT_MS };
+globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, loadImage, readPixels, classify,
+  landforms, landformTiles, swaleArea, swaleImage, elevation,
   swaleLegend, tileSource,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋

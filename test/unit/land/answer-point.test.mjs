@@ -2,14 +2,16 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
+import { damage, loadScript } from "../lib.mjs";
 
 const { KonjakuAnswerPoint, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js"]);
 const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.8, lat: 35.6 };
 const natural = { key: "lowland", displayKey: "lowland" }, paddy = { key: "paddy", displayKey: "paddy", isLine: false };
 const LANDFORM = createAnswer({ state: "ok", value: { natural, artificial: createAnswer({ state: "absent" }), isCoarse: false, origins: { natural: { why: "", risk: "" }, artificial: null } } });
 const LAND_COVER = createAnswer({ state: "ok", value: paddy });
-const historyOf = (...states) => ({ eras: states.map((state, i) => ({ key: String(i), answer: createAnswer({ state }) })) });
+const ERA_KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
+// 7 年代。足りない分は、最後の状態で埋める
+const historyOf = (...states) => ({ eras: ERA_KEYS.map((key, i) => { const state = states[i] ?? states.at(-1); return { key, answer: createAnswer({ state, reason: state === "empty" ? "blank" : null, value: state === "ok" ? { baseUrl: "b", ext: "png", zoom: 16 } : null }) }; }) });
 const PHOTOS = historyOf("absent", "ok");
 
 const setUp = (photosAfter = "landform") => {
@@ -96,6 +98,26 @@ test("地形を読めなくても、写真を頼む。1 つの資料で、ほか
   assert.equal(asked.at(-1), "photoHistory");
 });
 
+test("写真の答えは、明治期を待たずに、返した約束に届く。頼まなかったときは null", async () => {
+  const { asking, reply } = setUp();
+  await reply("landform", LANDFORM); await reply("photoHistory", PHOTOS);
+  assert.equal(await asking.photoHistory, PHOTOS);
+
+  const stopped = setUp();
+  stopped.stop.abort(); await stopped.reply("landform", LANDFORM);
+  assert.equal(await stopped.asking.photoHistory, null);
+});
+
+test("写真を読む所が例外を投げたら、7 年代とも読めなかったことにする。「無い」とは言わない", async () => {
+  const { asking, updates, reply, replies } = setUp();
+  await reply("landform", LANDFORM); await reply("landCover", LAND_COVER);
+  replies.photoHistory.reject(new Error("形が違う"));
+  const { eras } = await asking.photoHistory; await asking.done;
+  assert.equal([...eras].map(({ key }) => key).join(), "1936,1945,1961,1974,1979,1984,1987");
+  assert.ok(eras.every(({ answer }) => answer.state === "unreachable"));
+  assert.equal(updates.at(-1).availability.photo, "unreachable");
+});
+
 test("場所が替わって止めたら、まだの写真を頼まず、届いた物も渡さない", async () => {
   const { asked, updates, reply, stop, done } = setUp();
   await reply("landCover", LAND_COVER);
@@ -148,30 +170,20 @@ test("知らない形の答えは、どれも「読めない」。「無い」�
 });
 
 test("壊れた控えがタブに在っても、「無い」と言わず「読めない」と言う。見かたの状態も、画面へ渡す字も", async () => {
-  const loaded = loadScript(["domain/point.js", "domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "application/modes.js", "text/land-names.js"]);
+  const loaded = loadScript(["domain/point.js", "domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "map/mode-bar.js", "text/land-names.js"]);
   const refuse = async () => { throw new Error("控えが在るのに読みに行った"); };
   for (const [name, answer] of Object.entries(STRANGE)) {
     const kept = JSON.stringify({ landform: answer, landCover: answer }), keep = loaded.KonjakuTabCache.createTabCache(() => ({ getItem: () => kept, setItem: refuse }));
     let found;
     await loaded.KonjakuAnswerPoint.createAnswerPoint({ answerLandform: keep("landform", refuse), findLandCover: keep("landCover", refuse) })(POINT, { onUpdate: (update) => { found = update; } }).done;
-    const { land, meiji } = loaded.KonjakuModes.classify(found.availability), { toLandformView, toLandCoverView } = loaded.KonjakuLandNames;
+    const { land, meiji } = loaded.KonjakuModeBar.toModeStates(found.availability), { toLandformView, toLandCoverView } = loaded.KonjakuLandNames;
     assert.deepEqual([land.state, meiji.state, toLandformView(found.landform).state, toLandCoverView(found.landCover).reason], Array(4).fill("unreachable"), name);
     assert.deepEqual({ ...toLandCoverView(await keep("landCover", refuse)(POINT)) }, { kind: "none", reason: "unreachable" }, `${name}。くわしく画面が、もう一度聞いたとき`);
   }
 });
 
-// 控えの 1 か所を、消した物と、null にした物を、全部作る
-const damage = (whole) => {
-  const pathsOf = (value, path = []) => (value && typeof value === "object" ? Object.keys(value).flatMap((key) => [[...path, key], ...pathsOf(value[key], [...path, key])]) : []);
-  return pathsOf(whole).flatMap((path) => [false, true].map((isNull) => {
-    const copy = JSON.parse(JSON.stringify(whole)), parent = path.slice(0, -1).reduce((at, key) => at[key], copy);
-    if (isNull) parent[path.at(-1)] = null; else delete parent[path.at(-1)];
-    return { path: path.join("."), copy };
-  }));
-};
-
 test("控えのどの 1 か所が欠けても、例外で止まらず、在った区分を「無い」と言わない。添え物だけが欠けたときは、区分を答える", () => {
-  const loaded = loadScript(["domain/point.js", "domain/answer.js", "domain/land/landform.js", "domain/land/land-cover.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "application/modes.js", "text/words.js", "text/answer.js", "text/headline.js"]);
+  const loaded = loadScript(["domain/point.js", "domain/answer.js", "domain/land/landform.js", "domain/land/land-cover.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "map/mode-bar.js", "text/words.js", "text/answer.js", "text/headline.js"]);
   const { toLandformView, toLandCoverView } = loaded.KonjakuLandNames, tile = "https://tiles.example/1.geojson", why = { why: "成り立ち", risk: "起こりうること" };
   const made = createAnswer({ state: "ok", value: { key: "filledLand", displayKey: "filledLand" }, evidence: { tile, code: "11004" } });
   const landform = createAnswer({ state: "ok", value: { natural, artificial: made, isCoarse: false, origins: { natural: why, artificial: why } }, evidence: { tile, zoom: 16, code: "10904" } });
@@ -185,7 +197,7 @@ test("控えのどの 1 か所が欠けても、例外で止まらず、在っ�
     await loaded.KonjakuAnswerPoint.createAnswerPoint({ answerLandform: keep("landform"), findLandCover: keep("landCover") })(POINT, { onUpdate: (update) => { found = update; } }).done;
     const view = toLandformView(found.landform), lines = view.value ? loaded.KonjakuAnswer.landStory(view) : [], head = loaded.KonjakuHeadline.composeHeadline(found, { shouldIncludeClassName: true });
     assert.ok(head.head && lines.every(({ sentence }) => typeof sentence === "string"), `${field}.${path}`);
-    assert.equal(loaded.KonjakuModes.classify(found.availability)[field === "landform" ? "land" : "meiji"].state, NEEDED.test(path) ? "unreachable" : "ok", `${field}.${path}`);
+    assert.equal(loaded.KonjakuModeBar.toModeStates(found.availability)[field === "landform" ? "land" : "meiji"].state, NEEDED.test(path) ? "unreachable" : "ok", `${field}.${path}`);
     assert.notEqual(toLandCoverView(copy).reason, "absent", `${field}.${path}`);
     count++;
   }))).then(() => assert.ok(count > 90, `${count} 通りしか見ていない`));

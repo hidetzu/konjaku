@@ -80,7 +80,6 @@ const keepable = (v) => {
 // 取得の層のどれを呼ぶか。⚠ **ここに取り方を書かない**（verify.js が持つ）
 const SOURCE = {
   elevation:  (point) => Konjaku.elevation(point),
-  photos:     (point) => Konjaku.photos(point),
 };
 
 // 同じ画面のうちに同じものを2回頼まれたら、1回にまとめる。
@@ -106,7 +105,6 @@ async function get(field, point) {
 }
 
 const elevation  = (point) => get("elevation", point);
-const photos     = (point) => get("photos", point);
 
 // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
 //
@@ -156,11 +154,5 @@ const areaShares = (a) => {
     line: present.filter(isLine).map(([name]) => name) };
 };
 
-// 写真の残っている年代。読めて、この点が白紙でないもの。古い順のまま。f は photos の返り。
-//   地図の帯も、読み物の見出しと絵も、これで数える。
-const remainingEras = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state === "ok" && !e.blank);
-// 読めなかった年代。「無い」（absent）は入れない。
-const unreadableEras = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state !== "ok" && e.state !== "absent");
-
-export { V, PREFIX, key, areaKey, keepable, elevation, photos, meijiArea, areaShares, remainingEras, unreadableEras };
-globalThis.KonjakuLand = { V, PREFIX, key, areaKey, keepable, elevation, photos, meijiArea, areaShares, remainingEras, unreadableEras };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { V, PREFIX, key, areaKey, keepable, elevation, meijiArea, areaShares };
+globalThis.KonjakuLand = { V, PREFIX, key, areaKey, keepable, elevation, meijiArea, areaShares };   // まだ globalThis から引いている側（画面の検査）のための橋
