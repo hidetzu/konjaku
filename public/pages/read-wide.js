@@ -3,6 +3,7 @@
 //
 // 読み物の骨組みと、要る script は、くわしく画面の HTML から借りる。
 //   ここに写すと 2 つになり、片方だけ直る。広い幅で要るときに 1 回だけ読む。
+import { createButton } from "../components/button/button.js";
 import * as KonjakuPlaceArg from "../domain/place/url.js";
 import * as KonjakuStatic from "../source/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -66,7 +67,7 @@ import * as KonjakuAnswer from "../text/answer.js";
     text.textContent = `いま、読み物を開けませんでした。${KonjakuAnswer.SAVE.asIs}`;
     const canRetry = document.createElement("button");
     canRetry.type = "button"; canRetry.className = "reader__again"; canRetry.textContent = "もう一度開く";
-    canRetry.addEventListener("click", () => { current = null; open(p); });
+    createButton(canRetry, { onPress: () => { current = null; open(p); } });
     box.append(text, canRetry);
     reader.replaceChildren(box);
     said.textContent = text.textContent;
