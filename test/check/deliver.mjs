@@ -719,6 +719,18 @@ async function writtenCount() {
   if (!problems.length) ok(`画面の検査は、フォルダを読んで全部集まる（${cases.length} 件。出していないファイル、0 件のファイル、同じ名は無い）`);
 }
 
+// ── lint の控えに、もう無いファイルが残っていないか ───────────────────
+// ESLint は、無いファイルの行に気づかない。移したり消したりしたあとに、行だけが残る。
+{
+  const KNOWN = "eslint-suppressions.json";
+  const files = Object.keys(JSON.parse(readFileSync(join(ROOT, KNOWN), "utf8")));
+  const gone = files.filter((f) => !existsSync(join(ROOT, f)));
+  if (!files.length) bad(`${KNOWN} を読めなかった（この検査が何も見ていない）`);
+  else gone.length
+    ? bad(`${KNOWN} に、もう無いファイルの行が残っている（${gone.length} 件）: ${gone.join("、")}`)
+    : ok(`lint の控えに在るファイルは、全部在る（${files.length} ファイル）`);
+}
+
 // ── ベクトルの地図の見張り（週 1 回）が、壊れ方を見分けるか ──────────
 // 外へは出ない。偽の返事で、緑 1 通りと赤 3 通りを見る。本番の描き方が変わって見張りが動かなくなったときも、ここで分かる。
 {
