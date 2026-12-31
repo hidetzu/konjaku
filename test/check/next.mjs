@@ -323,11 +323,11 @@ else {
 
   // ---- ⑫ 上の帯とメニューが、どの画面でも同じか ----
   //
-  // 帯は scripts/build-band.mjs の 1 か所から、全部の HTML へ書き込む。
+  // 帯と <head> の共通の行は、scripts/build-band.mjs の 1 か所から、全部の HTML へ書き込む。
   //   JS で差し込まないのは、JS が落ちたときに案内が消えるから。写しなので、ずれを機械で見る。
   // どの画面からも、地図・保存した場所・サイトの案内へ行ける。ページの下には案内を置かない。
   {
-    const failures = align({ dir: NEXT }).map((f) => `${f}: 帯が 1 か所の形とずれている（node scripts/build-band.mjs で書き直す）`);
+    const failures = align({ dir: NEXT }).map((f) => `${f}: <head> か帯が、1 か所の形とずれている（node scripts/build-band.mjs で書き直す）`);
     // 場所のページ（place/）だけは、帯を持たない（作るのは scripts/build-place.mjs）
     const present = htmlFiles.filter((f) => !f.startsWith("place/")).sort().join(" ");
     const write = bandPages.map((p) => p.file).sort().join(" ");
@@ -347,12 +347,16 @@ else {
       const band = src.match(/<header class="brand">[\s\S]*?<\/header>/)?.[0] ?? "";
       const current = [...band.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]).join(" ");
       if (current !== here) failures.push(`${f}: 現在地の印が違う: 「${current}」（「${here}」のはず）`);
+      // 書き込む範囲の外にもう 1 つ書くと、どちらが使われるか分からない
+      const named = [...original.matchAll(/<title>|<link rel="canonical"|<link rel="stylesheet" href="[^"]+"|<meta (?:name|property)="(?:description|og:[^"]+|twitter:[^"]+)"/g)].map(([tag]) => tag);
+      const repeated = named.filter((tag, i) => named.indexOf(tag) !== i);
+      if (repeated.length) failures.push(`${f}: 2 つ在る: ${repeated.join(" ")}`);
       if (/class="foot|foot\.css/.test(src)) failures.push(`${f}: ページの下の案内が戻っている`);
       const order = ["source/saved/saved-places.js", "pages/saved-count.js", "pages/menu.js"].map((js) => scriptsOf(src).indexOf(js));
       if (order.some((i) => i < 0) || order[0] > order[1]) failures.push(`${f}: saved-places.js・saved-count.js・menu.js の読み込みが欠けているか、順が違う`);
     }
     failures.length
-      ? bad(`上の帯がそろっていない: ${failures.join(" ／ ")}`)
+      ? bad(`上の帯か <head> がそろっていない: ${failures.join(" ／ ")}`)
       : ok(`上の帯は ${bandPages.length} 枚とも 1 か所から作った同じもので、地図・保存した場所・案内の 4 つへ行ける`);
   }
 
