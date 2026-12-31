@@ -1,5 +1,6 @@
 // 選んだ場所。地球の上の 1 点と、どこから来たか。開いたときの最初の場所と、このタブが覚えておく字も、ここで決める。
 //   町名は持たない（保存した場所だけが持つ）。画面の字は answer.js の WHERE。覚えの置き場は触らない。
+//   使うのは application/place/select-place.js だけ。画面は、そちらを通す。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuPlace
 

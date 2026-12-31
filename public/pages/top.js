@@ -16,12 +16,12 @@
 // ⚠ **`public/` は 1 バイトも変えていない**（`docs/adr/0050`）。
 
 import * as KonjakuModes from "../application/modes.js";
+import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuDisplacement from "../domain/displacement.js";
 import * as KonjakuGeo from "../domain/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
 import * as KonjakuLegend from "../domain/land/legend.js";
 import * as KonjakuOldWater from "../domain/land/nearest-water.js";
-import * as KonjakuPlace from "../domain/place/place.js";
 import * as KonjakuPlaceArg from "../domain/place/url.js";
 import * as KonjakuPoint from "../domain/point.js";
 import * as KonjakuBasemap from "../map/basemap.js";
@@ -95,7 +95,7 @@ const start = (parts) => {
     try { const u = new URL(document.referrer); return u.origin === location.origin && /^\/saved(\.html)?$/.test(u.pathname); }
     catch { return false; }
   };
-  // どこから始めるかは domain/place/place.js が決める。ここは、画面から読んで渡すだけ。
+  // どこから始めるかは application/place/select-place.js が決める。ここは、画面から読んで渡すだけ。
   //   覚えの置き場は sessionStorage。どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
   //   使えないときは、覚えていないのと同じ。
   const MEMORY_KEY = KonjakuPlaceArg.MEMORY;
@@ -105,7 +105,7 @@ const start = (parts) => {
     remembered = sessionStorage.getItem(MEMORY_KEY);
     navigationType = performance.getEntriesByType("navigation")[0]?.type;
   } catch { remembered = null; }
-  const initial = KonjakuPlace.decideStart({ remembered, linked: arg, ll: openedLl, navigationType,
+  const initial = KonjakuSelectPlace.startPlace({ remembered, linked: arg, ll: openedLl, navigationType,
     modeNames: [...document.querySelectorAll("#modes [data-mode]")].map((b) => b.dataset.mode), wasOnList: wasOnList() });
   // 狭い幅の、板の高さと見かた（下の「狭い幅の板」）。
   let heightMode = initial.isAnswerOpen ? "hint" : "map";
@@ -115,7 +115,7 @@ const start = (parts) => {
 
   // 選んだ場所 { point, origin }。origin（どこから来たか）の正本は、ここ 1 つ。字は answer.js の WHERE、計測に送る入口は toEntryPoint が決める。
   //   点は、地図を動かしたあとに centerPoint で作る。URL や検索の点をそのまま入れると、地図の点とごくわずかに違い、「印の在る所の答え」と見分けられない。
-  const placeAt = (origin) => KonjakuPlace.createPlace({ point: centerPoint(), origin });
+  const placeAt = (origin) => KonjakuSelectPlace.selectPlace(centerPoint(), origin);
   let place = placeAt(initial.place.origin);
   const introduce = () => {
     kickText.textContent = KonjakuAnswer.WHERE[place.origin];
@@ -123,12 +123,12 @@ const start = (parts) => {
   };
 
   function memorize() {
-    if (place.origin === "default" && heightMode === "map" && currentMode === "map" && !initial.isFromMemory) return;   // まだ何も選んでいない
+    const text = KonjakuSelectPlace.describeMemory({ place: placeAt(place.origin), ll: openedLl, mode: currentMode, isAnswerOpen: heightMode !== "map", isFromMemory: initial.isFromMemory });
+    if (text === null) return;
     try {
       // 先に消す。置けなかったときに、前の場所を残さない
       sessionStorage.removeItem(MEMORY_KEY);
-      sessionStorage.setItem(MEMORY_KEY, KonjakuPlace.serializeMemory(
-        { place: placeAt(place.origin), ll: openedLl, mode: currentMode, isAnswerOpen: heightMode !== "map" }));
+      sessionStorage.setItem(MEMORY_KEY, text);
     } catch { /* 置けなくても、この画面は動く */ }
   }
   if (!initial.isFromMemory) memorize();
@@ -138,7 +138,7 @@ const start = (parts) => {
   addEventListener("pageshow", (e) => {
     if (!e.persisted) return;
     memorize();
-    place = placeAt(KonjakuPlace.toEarlierOrigin(place.origin));
+    place = KonjakuSelectPlace.resumePlace(place);
     introduce();
     if (hasLocationNote) refuseLocation();
   });
@@ -888,7 +888,7 @@ const start = (parts) => {
     drawAnswer();
     drawLegend();
     // ⚠ **足元の判定が出た。**⚠ **その場所は送らない。**⚠ **出どころだけ送る。**
-    parts.track("map_opened", { entry: KonjakuPlace.toEntryPoint(place.origin) });
+    parts.track("map_opened", { entry: KonjakuSelectPlace.toEntryPoint(place.origin) });
     drawEdge(point);
   }
 

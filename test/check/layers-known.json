@@ -17,7 +17,7 @@
   "public/pages/saved-count.js": ["public/source/saved/saved-places.js","端末の控え: localStorage"],
   "public/pages/saved-page.js": ["public/domain/saved/share-code.js","public/source/measure/measure-send.js","public/source/saved/saved-places.js","public/source/static-json.js","端末の控え: localStorage","端末の控え: sessionStorage","通信: fetch"],
   "public/pages/take.js": ["public/source/measure/measure-send.js","public/source/saved/saved-places.js","public/source/static-json.js","端末の控え: localStorage","端末の控え: sessionStorage","通信: fetch"],
-  "public/pages/top.js": ["public/domain/land/land-cover-classes.js","public/domain/land/legend.js","public/domain/land/nearest-water.js","public/domain/place/place.js","public/source/saved/saved-places.js","public/source/static-json.js","public/source/verify.js","同じ資料: ./data/landform.json","端末の控え: localStorage","端末の控え: sessionStorage","通信: fetch"],
+  "public/pages/top.js": ["public/domain/land/land-cover-classes.js","public/domain/land/legend.js","public/domain/land/nearest-water.js","public/source/saved/saved-places.js","public/source/static-json.js","public/source/verify.js","同じ資料: ./data/landform.json","端末の控え: localStorage","端末の控え: sessionStorage","通信: fetch"],
   "public/source/land.js": ["日本語の文: 在る"],
   "public/source/land/gsi-landform.js": ["同じ資料: ./data/landform.json"],
   "public/source/measure/measure.js": ["日本語の文: 在る"],
