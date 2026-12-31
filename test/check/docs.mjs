@@ -189,7 +189,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   // コメントは先に落とす（落とさないと、説明に書いた字を拾う）。
   const strip = (t) => (t ?? "").split("\n").map(dropComment).join("\n").replace(HTML_COMMENT, " ");
   const BAN = [{ w: "この場所は", why: "場所は「この土地は」と指す" }];
-  for (const f of ["index.html", "pages/top.js", "pages/deep.js"])
+  for (const f of ["index.html", "pages/top.js", "pages/deep.js", "pages/deep/near.js", "pages/deep/ground.js", "pages/deep/photos.js"])
     for (const g of BAN) {
       const n = [...strip(src[f]).matchAll(new RegExp(g.w, "g"))].length;
       if (n) fails.push(`${f} に「${g.w}」が ${n} 箇所（${g.why}）`);

@@ -1252,12 +1252,9 @@ head("7. 外部から来た文字列");
   //   **微地形区分（J-SHIS の JNAME）を画面に描く。****`textContent` でしか描かない。**
   //   **`esc()` を通すより強い**（そもそも解釈させない）。**崩したら落ちる。**
   {
-    const t = src["pages/deep.js"] ?? "";
-    const i = t.indexOf("async function drawGround");
-    const j = t.indexOf("\n  }", i);
-    const inside = i < 0 ? "" : t.slice(i, j);
-    i < 0
-      ? bad("drawGround が無い（⚠ この検査が何も見ていない）")
+    const inside = src["pages/deep/ground.js"] ?? "";
+    !inside.includes("microLandform")
+      ? bad("地盤と揺れを描くファイルに、微地形区分が無い（⚠ この検査が何も見ていない）")
       // **空にするだけ（`= ""`）は許す。****止めたいのは、字を HTML として入れること。**
       : [...inside.matchAll(/\.innerHTML\s*=\s*([^;\n]+)/g)].some((m) => m[1].trim() !== '""')
         ? bad("地盤と揺れの描画が innerHTML を使っている（⚠ textContent で描くこと）")

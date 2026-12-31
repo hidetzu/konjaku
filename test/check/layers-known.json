@@ -13,7 +13,6 @@
   "public/map/basemap.js": ["public/infra/verify.js"],
   "public/map/near-late.js": ["public/infra/static-json.js"],
   "public/pages/about.js": ["public/infra/measure/measure-send.js"],
-  "public/pages/deep.js": ["public/infra/saved/saved-places.js","public/infra/verify.js","端末の控え: localStorage"],
   "public/pages/read-wide.js": ["public/infra/static-json.js","通信: fetch"],
   "public/pages/saved-count.js": ["public/infra/saved/saved-places.js","端末の控え: localStorage"],
   "public/pages/saved-page.js": ["public/domain/saved/share-code.js","端末の控え: localStorage","端末の控え: sessionStorage"],

@@ -135,13 +135,9 @@ function swaleLegend() {
   return swaleLegendP;
 }
 
-
-// 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
-const tileSource = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
-
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify, landforms, readOutside, swaleLegend, tileSource, STATE, TIMEOUT_MS };
+export { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
 globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify,
   landforms, readOutside,
-  swaleLegend, tileSource,
+  swaleLegend,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋
