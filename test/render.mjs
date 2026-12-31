@@ -11,6 +11,7 @@
 // ⚠ **2026-09-01 に、⚠ β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
 import { CASES as PAGE_CASES } from "./render/next.mjs";
 import { CASES as PARTS_CASES } from "./render/nearby-parts.mjs";
+import { CASES as CHOICE_CASES } from "./render/choice.mjs";
 import { CASES as READ_CASES } from "./render/read-wide.mjs";
 import { CASES as PRIVACY_CASES } from "./render/privacy.mjs";
 import { CASES as SHAPE_CASES } from "./render/deep-shape.mjs";
@@ -40,7 +41,7 @@ if (unknownArgs.length) {
 }
 
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
-const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES, ...ORDER_CASES, ...LOAD_FAILED_CASES];
+const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...CHOICE_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES, ...ORDER_CASES, ...LOAD_FAILED_CASES];
 const SUITES = { next: NEXT_CASES };
 NEXT_CASES.push(...DELETE_CASES);
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
