@@ -17,7 +17,6 @@ import * as KonjakuNearMap from "../map/map-range.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuLand from "../infra/land.js";
-import * as KonjakuGround from "../infra/land/ground.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
 import * as Konjaku from "../infra/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -243,13 +242,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     groundSec.hidden = true;
     groundEl.innerHTML = ""; groundMore.replaceChildren();
     const W = KonjakuAnswer.GROUND;
-    // 失敗は、番号と中身を付けて投げる。ground.js が「無い」と「取れなかった」を分けるのに要る。
-    const fetchFile = async (u) => {
-      const r = await fetch(u, { signal: AbortSignal.timeout(Konjaku.TIMEOUT_MS) });
-      if (r.ok) return r.json();
-      throw Object.assign(new Error(String(r.status)), { status: r.status, content: await r.json().catch(() => null) });
-    };
-    const r = await KonjakuGround.nearby(point, fetchFile)
+    const r = await parts.readGround(point)
       .catch(() => ({ soil: { state: "unreachable" }, forecast: { state: "unreachable" } }));
     // どちらも無いなら、節ごと出さない（海の上がこれ）。黙るのではなく、
     //   そこはそもそも「この資料の対象範囲」ではない。
@@ -270,15 +263,15 @@ const createDeepPage = (parts) => (root, arg, host) => {
     // 揺れやすさの値は、押すと開く。読めなかった・資料が無いときは、畳まずに言う。
     if (r.soil.state === "ok") {
       const contents = document.createElement("div"); contents.className = "why";
-      if (r.soil.microLandform) appendTerm(W.microLandform, r.soil.microLandform, false, contents);
-      if (r.soil.amplification !== null) {
-        const d = appendTerm(W.amplification, String(r.soil.amplification), false, contents);
+      if (r.soil.value.microLandform) appendTerm(W.microLandform, r.soil.value.microLandform, false, contents);
+      if (r.soil.value.amplification !== null) {
+        const d = appendTerm(W.amplification, String(r.soil.value.amplification), false, contents);
         // 数字の右に、同じ行のまま目盛りを置く（行が増えない）。
         //   1.0 を基準の目印にする。目盛りの端は 3.0（J-SHIS の表層地盤で見る範囲の上）。
         //   ここで「危険／安全」の判定はしない。値をそのまま長さにするだけ。
         const tick = document.createElement("span");
         tick.className = "scale"; tick.setAttribute("aria-hidden", "true");
-        tick.style.setProperty("--p", Math.max(0, Math.min(1, r.soil.amplification / 3)));
+        tick.style.setProperty("--p", Math.max(0, Math.min(1, r.soil.value.amplification / 3)));
         tick.style.setProperty("--base", 1 / 3);
         d.querySelector(".why__v").append(tick);
         // 何に対する比かを、出典の定義の言葉で言う（読み方の足場）。
@@ -295,7 +288,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
       const d = appendTerm(W.forecast, "");
       d.querySelector(".why__v").remove();
       const ul = document.createElement("ul"); ul.className = "ground__list";
-      for (const x of r.forecast.level) {
+      for (const x of r.forecast.value) {
         const li = document.createElement("li");
         const k = document.createElement("span"); k.className = "ground__k";
         k.textContent = W.intensity(x.key);
@@ -388,7 +381,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
       add("明治期の低湿地", `${link(m.evidence.tile, "国土地理院「明治期の低湿地」")}`
         + (px ? `<br>タイル ${esc(String(px[0]))}/${esc(String(px[1]))} の画素 (${esc(String(px[2]))}, ${esc(String(px[3]))})` : ""));
     } else if (m.state === Konjaku.STATE.UNREACHABLE) couldNotRead("明治期の低湿地");
-    const e = await KonjakuLand.elevation(point).catch(() => null);
+    const e = await parts.findElevation(point).catch(() => null);
     if (e?.evidence?.tile) add("標高", `${link(e.evidence.tile, "国土地理院「標高タイル」")}`
       + (e.evidence.source ? `<br>${esc(e.evidence.source)}` : ""));
     else if (!e || e.state === Konjaku.STATE.UNREACHABLE) couldNotRead("標高");
@@ -641,7 +634,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const areaClass = meiji.kind === "area" && meiji.value;
     const [legend, e] = await Promise.all([
       areaClass ? Konjaku.swaleLegend().catch(() => null) : null,
-      KonjakuLand.elevation(point).catch(() => null)]);
+      parts.findElevation(point).catch(() => null)]);
     const c = areaClass ? legend?.classes?.[areaClass] : null;
     const elevationText = elevationRow(e);
     if (!elevationText.present) whyEl.append(elevationText.p);

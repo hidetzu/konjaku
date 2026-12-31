@@ -14,7 +14,7 @@ const pageNumber = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>
 #n,#w{padding:12px;background:var(--surface)}</style>
 <div id="m"></div><div id="n"></div><div id="w"></div>
 ${["domain/point/point", "domain/point/displacement", "domain/point/bounds", "text/words", "domain/land/land-cover-classes", "domain/point/geo", "infra/static-json", "domain/land/landform", "domain/answer",
-  "infra/land/gsi-landform", "infra/land/gsi-land-cover", "domain/land/select-headline", "application/land/answer-point", "text/land-names", "infra/verify", "infra/land", "text/answer", "infra/nearby/monuments", "infra/nearby/walks", "application/nearby/find-nearby", "map/near-mode", "text/nearby-words",
+  "infra/land/gsi-landform", "infra/land/gsi-land-cover", "domain/land/select-headline", "application/land/answer-point", "text/land-names", "infra/outside-reader", "infra/verify", "infra/land", "text/answer", "infra/nearby/monuments", "infra/nearby/walks", "application/nearby/find-nearby", "map/near-mode", "text/nearby-words",
     "components/near-list/near-list", "components/near-marks/near-marks"]
     .map((n) => `<script type="module" src="./${n}.js"></script>`).join("")}
 <script type="module">
@@ -25,8 +25,8 @@ ${["domain/point/point", "domain/point/displacement", "domain/point/bounds", "te
   M.addEventListener("click", (e) => { if (!e.target.closest(".near-mark")) T.map++; });
   const mark = createNearMarks(M, { label: text.walkText.landmarks, onSelect: (s) => { T.pressItem.push(s); return T.select(s.lat, s.lon); } });
   const listView = createNearList(document.getElementById("n")), 道の字 = createNearList(document.getElementById("w"), { onRetry: () => T.pressItem.push("retry") });
-  const F = KonjakuFindNearby, { fetchFile } = KonjakuStatic, nearby = F.createNearby();
-  nearby.register(F.createMonumentSource(KonjakuMonument.createReadMonuments({ fetchFile }))); nearby.register(F.createWalkSource(KonjakuWalk.createReadWalks({ fetchFile })));
+  const F = KonjakuFindNearby, { readOutside } = Konjaku, nearby = F.createNearby();
+  nearby.register(F.createMonumentSource(KonjakuMonument.createReadMonuments({ readOutside }))); nearby.register(F.createWalkSource(KonjakuWalk.createReadWalks({ readOutside })));
   nearby.register(F.createBorderSource(() => T.boundary ?? new Promise(() => {})));
   // 碑と散歩道の両方が届いてからの知らせ
   const findAt = (point) => new Promise((done) => { const off = nearby.subscribe((found) => { if (found.point === point && found.states.monuments !== "pending" && found.states.walk !== "pending") { done(found); queueMicrotask(() => off()); } }); nearby.moveTo(point); });
@@ -48,7 +48,7 @@ ${["domain/point/point", "domain/point/displacement", "domain/point/bounds", "te
     const b = [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility());
     return { number: b.map((e) => [e.innerText, boxOf(e.children[0])]), name: b.filter((e) => getComputedStyle(e.children[1]).opacity !== "0").map((e) => [e.innerText, boxOf(e.children[1])]),
       small: [...document.querySelectorAll(".near-dot")].map((e) => [e.dataset.id, boxOf(e)]) }; };
-  fetchFile("./data/walk.json").then((r) => { T.data = r.data ?? { state: r.state }; });   // 目印の場所を引くため
+  KonjakuStatic.fetchFile("./data/walk.json").then((r) => { T.data = r.data ?? { state: r.state }; });   // 目印の場所を引くため
 </script></html>`;
 
 export const CASES = [];

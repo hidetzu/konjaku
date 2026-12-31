@@ -7613,24 +7613,24 @@ CASES.push({
       const seen = await look(); if (seen !== expected) wrong.push(`${name}: ${seen}（${expected} のはず）`);
     }
     // 遅れなしで続けて検索する。前の断りは残らない。候補が出ることも、ここで見る
-    answered = {}; replies = { "古町": broken, "新町": found(newPlace) }; isHeld = null;
+    await reopen(); answered = {}; replies = { "古町": broken, "新町": found(newPlace) }; isHeld = null;
     await search("古町"); await settle("古町"); must(await look() === shown("", unread), `読めないと言わない: ${await look()}`);
     await search("新町"); await settle("新町"); if (await look() !== shown(newPlace)) wrong.push(`前の断りが残った: ${await look()}`);
     // 変換を確定した合図が、頼んだあとに、同じ字のまま届く。返事は捨てない
     await reopen(); answered = {}; replies = { "古町": found(oldPlace) }; hold();
     await search("古町"); await page.evaluate(() => document.getElementById("q").dispatchEvent(new InputEvent("input", { bubbles: true })));
     release(); await settle("古町"); if (await look() !== shown(oldPlace)) wrong.push(`同じ字の合図のあと、候補が出ない: ${await look()}`);
-    // 同じ字を 2 回探し、先のほうが遅れて 503 になる。頼んだ順に、先の 1 回目（止めておく）、あとの検索、先の頼み直し
-    await reopen(); answered = {}; inOrder = [{ ...broken, isLate: true }, found(newPlace), broken]; hold();
-    await search("新町"); await search("新町"); await settle("新町", 1); must(await look() === shown(newPlace), `同じ字の 2 回目の候補が出ない: ${await look()}`);
-    release(); await settle("新町", 3); if (await look() !== shown(newPlace)) wrong.push(`同じ字の先の検索が 503 で、あとの答えが消えた: ${await look()}`);
+    // 返事を待つあいだに同じ字をもう一度探しても、頼むのは 1 つ。それが 503 でも、頼み直した答えが出る。読めた字は、もう頼まない
+    await reopen(); answered = {}; inOrder = [{ ...broken, isLate: true }, found(newPlace)]; hold();
+    await search("新町"); await search("新町"); release(); await settle("新町", 2); if (await look() !== shown(newPlace)) wrong.push(`同じ字を続けて探すと、候補が出ない: ${await look()}`);
+    await search("新町"); await settle("新町", 2); if (await look() !== shown(newPlace)) wrong.push(`読めた字をもう一度探すと、候補が出ない: ${await look()}`);
     // 消すのは、検索の断りだけ。現在地を使えない断りは残る
     await reopen(); replies = { "新町": found(newPlace) };
     await page.evaluate(() => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (_, fail) => fail({ code: 1 }) } }));
     await page.click("#here"); const locationNote = await page.textContent("#kickNote"); must(locationNote, "現在地を使えない断りが出ない（この検査が何も見ていない）");
     answered = {}; await search("新町"); await settle("新町"); if (await look() !== shown(newPlace, locationNote)) wrong.push(`現在地の断りが消えた: ${await look()}`);
     // いまの検索の候補を選んだあとに、前の返事が届く
-    answered = {}; replies = { "古町": found(oldPlace), "新町": found(newPlace) }; hold();
+    await reopen(); answered = {}; replies = { "古町": found(oldPlace), "新町": found(newPlace) }; hold();
     await search("古町"); await search("新町"); await settle("新町"); await page.click("#hits button");
     release(); await settle("古町"); if (await page.isVisible("#hits")) wrong.push(`候補を選んだあとに、また開いた: ${await look()}`);
     must(!wrong.length, wrong.join(" ／ "));

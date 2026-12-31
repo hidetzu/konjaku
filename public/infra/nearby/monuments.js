@@ -12,10 +12,9 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuMonument
 
-import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuPoint from "../../domain/point/point.js";
 
-const { createAnswer } = KonjakuAnswerType, { createPoint } = KonjakuPoint;
+const { createPoint } = KonjakuPoint;
 
 /** @typedef {import("../../domain/nearby/nearby.js").Monument} Monument */
 
@@ -37,14 +36,10 @@ const unpackBundle = (d) => {
 
 /**
  * 場所は受け取らない。渡さなければ、見ている地方が配信元へ伝わりようがない。
- * @param {{ fetchFile: (path: string) => Promise<{ state: string, data?: unknown }> }} ports
+ * @param {{ readOutside: (url: string, options: import("../outside-reader.js").ReadOptions) => Promise<import("../../domain/answer.js").Answer<any>> }} ports
  * @returns {() => Promise<import("../../domain/answer.js").Answer<Monument[]>>}
  */
-const createReadMonuments = ({ fetchFile }) => async () => {
-  const file = await fetchFile(bundlePath).catch(() => null);
-  const value = file?.state === "ok" ? unpackBundle(file.data) : null;
-  return createAnswer(value ? { state: "ok", value } : { state: "unreachable" });
-};
+const createReadMonuments = ({ readOutside }) => () => readOutside(bundlePath, { source: "monuments", parse: unpackBundle });
 
 export { createReadMonuments, unpackBundle };
 globalThis.KonjakuMonument = { createReadMonuments, unpackBundle };   // globalThis から引いている側（検査）のための橋

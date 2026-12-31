@@ -79,8 +79,9 @@ function tileOf(point, z) {
 //
 // 読む口は、画面に 1 つだけ。同じ住所は 1 回だけ読み、読めなかったことは覚えない。覚えると再試行が何もしなくなる。
 const outside = KonjakuOutsideReader.createOutsideReader({ fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
+const readOutside = outside.read;
 /** 絵の答え。404 だけが「無い」。403 は入れない（拒否が解けたら読める）。 */
-const readImage = (url, source) => outside.read(url, { source, as: "blob", parse: decodeImage, isNotFound: ({ status }) => status === 404 });
+const readImage = (url, source) => readOutside(url, { source, as: "blob", parse: decodeImage, isNotFound: ({ status }) => status === 404 });
 // 近くの高さの色だけが、まだこの形で受け取る
 const loadImage = async (url) => { const { state, value } = await readImage(url, "elevation"); return { state, image: value }; };
 // canvas を汚さずに読むため blob から起こす（GSI は ACAO:* を返すが、
@@ -192,7 +193,7 @@ async function swaleArea({ northWest, southEast }, z = 16) {
 // ⚠ 国土地理院自身が「ベクトルタイル提供実験」と呼んでいる（レイヤ名が experimental_）。
 //   住所検索と同じで、止まりうる依存として扱う（掟: 外部APIは「止まりうる依存」として扱う）。
 //   読む所は 1 か所だけ。境目（入口で作る）と地図の塗りも、同じ物を使う。
-const landforms = KonjakuGsiLandform.createGsiLandform({ readOutside: outside.read });
+const landforms = KonjakuGsiLandform.createGsiLandform({ readOutside });
 
 // ⚠ **明治期の凡例**（2026-10-03。`docs/adr/0110`）。⚠ **landform.json と同じ作法。**
 //   ⚠ **出典の字をそのまま持つ**（`public/data/swale-legend.json`）。⚠ **要約しない**（掟 3）。
@@ -206,59 +207,12 @@ function swaleLegend() {
 }
 
 
-// ---- 標高 ----
-// dem5a（5mメッシュ）を優先し、無ければ dem（10mメッシュ）に落とす。
-// 画像タイルと同じ3状態。素の fetch は 404 も通信断も同じ null にしていた。
-const demCache = new Map();
-async function fetchDem(src, z, x, y) {
-  const url = `${GSI}/${src}/${z}/${x}/${y}.txt`;
-  if (!demCache.has(url)) demCache.set(url, readDem(url));
-  return { url, ...(await demCache.get(url)) };
-}
-async function readDem(url) {
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    // 不在と読んでよいのは 404 だけ（403 は下の !r.ok で unreachable になる）
-    if (r.status === 404) return { state: ABSENT, text: null, status: r.status };
-    if (!r.ok) { demCache.delete(url); return { state: UNREACHABLE, text: null, status: r.status }; }
-    return { state: OK, text: await r.text(), status: r.status };
-  } catch (e) {
-    demCache.delete(url);   // 失敗を覚えると再試行が空振りする
-    return { state: UNREACHABLE, text: null, error: e.name };
-  }
-}
-
-async function elevation(point) {
-  const fact = { key: "elevation", label: "標高", method: "read", evidence: {}, caveat: null };
-  let unreachable = false;
-  for (const [src, z, mesh] of [["dem5a", 15, "5mメッシュ"], ["dem", 14, "10mメッシュ"]]) {
-    const t = tileOf(point, z);
-    const { url, state, text } = await fetchDem(src, z, t.x, t.y);
-    // 5m→10m の落とし方は「5mメッシュに無い」ときのためのもの。
-    // 通信で落ちたなら 10m も落ちる。順に待つと待ち時間が倍になるだけなので、
-    // ここで打ち切って「取れなかった」に倒す。
-    if (state === UNREACHABLE) { unreachable = true; break; }
-    if (!text) continue;
-    const v = text.trim().split("\n")[t.py]?.split(",")[t.px];
-    if (!v || v === "e") continue;          // e = 欠測
-    const m = Number(v);
-    if (!Number.isFinite(m)) continue;
-    return { ...fact, ok: true, state: OK, value: m,
-      evidence: { tile: url, pixel: [t.x, t.y, t.px, t.py], raw: v, source: mesh } };
-  }
-  // 1枚でも読めなかったなら「無い」とは言えない。読めなかった、とだけ言う。
-  if (unreachable)
-    return { ...fact, ok: false, state: UNREACHABLE, value: null, evidence: {},
-      note: "標高データを、うまく読み込めませんでした" };
-  return { ...fact, ok: false, state: ABSENT, value: null, note: "この地点の標高データが無い" };
-}
-
 // 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
 const tileSource = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify, landforms, swaleArea, elevation, swaleLegend, tileSource, STATE, TIMEOUT_MS };
+export { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify, landforms, swaleArea, readOutside, swaleLegend, tileSource, STATE, TIMEOUT_MS };
 globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify,
-  landforms, swaleArea, elevation,
+  landforms, swaleArea, readOutside,
   swaleLegend, tileSource,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋

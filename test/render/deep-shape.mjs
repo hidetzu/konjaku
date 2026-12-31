@@ -175,7 +175,7 @@ for (const [m, width, fontScale] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9,
 addCase("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await actual(page);
   const r = await page.evaluate(async ({ lat, lon }) => {
-    const { monuments: { value: items } } = await KonjakuFindNearby.createFindNearbyMonuments({ readMonuments: KonjakuMonument.createReadMonuments({ fetchFile: KonjakuStatic.fetchFile }) })({ lon, lat });
+    const { monuments: { value: items } } = await KonjakuFindNearby.createFindNearbyMonuments({ readMonuments: KonjakuMonument.createReadMonuments({ readOutside: Konjaku.readOutside }) })({ lon, lat });
     const map = document.getElementById("nearMap"), w = map.getBoundingClientRect();
     const inside = (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
     const image = map.querySelector("img"), oneTile = image.getBoundingClientRect().width;

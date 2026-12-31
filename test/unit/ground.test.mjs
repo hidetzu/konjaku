@@ -2,21 +2,23 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import { loadScript, readOutsideWith } from "./lib.mjs";
 
-const { nearby, surfaceGround, shaking, level } = loadScript("infra/land/ground.js").KonjakuGround;
+const { createReadGround, surfaceGround, shaking, level } = loadScript("infra/land/ground.js").KonjakuGround;
 const { GROUND } = loadScript("text/answer.js").KonjakuAnswer;
 
 const soilValues = { JNAME: "埋立地", ARV: "2.1", AVS: "150" };
 const shakingValues = { T30_I45_PS: "0.9", T30_I50_PS: "0.8", T30_I55_PS: "0.4", T30_I60_PS: "0.05" };
 const reply = (p) => ({ status: "Success", features: [{ properties: p }] });
-const throwError = (status, content = null) => () => { throw Object.assign(new Error(String(status)), { status, content }); };
+// 番号が無ければ、つながらない
+const throwError = (status, content = null) => () => { if (!status) throw new TypeError("failed"); return new Response(JSON.stringify(content), { status }); };
 // 資料の外で、相手が返す中身（2026-12-30 に、海の上 2 か所と国の外 1 か所で見た）
 const mark = { status: "Error", type: "FeatureCollection", features: [{ geometry: { coordinates: [[]] } }],
   error: { code: "NOT_FOUND", message: "No data is found for the query" } };
 // 表 と 揺 は、返事か、投げる関数
 const inspect = async (table, shakingItem) => {
-  const r = await nearby({ lon: 139.8, lat: 35.65 }, async (u) => { const v = u.startsWith(surfaceGround) ? table : shakingItem; return typeof v === "function" ? v() : v; });
+  const readGround = createReadGround({ readOutside: readOutsideWith(async (u) => { const v = u.startsWith(surfaceGround) ? table : shakingItem; return typeof v === "function" ? v() : new Response(JSON.stringify(v)); }) });
+  const r = await readGround({ lon: 139.8, lat: 35.65 });
   return [r.soil.state, r.forecast.state];
 };
 

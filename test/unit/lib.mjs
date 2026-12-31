@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { createContext, runInContext } from "node:vm";
+import { createOutsideReader } from "../../public/infra/outside-reader.js";
 
 const FORBIDDEN = ["document", "fetch", "XMLHttpRequest"];
 const throwOnUse = (name) => {
@@ -111,3 +112,8 @@ export const findNearbyWith = ({ KonjakuFindNearby: F }, answers, point = { lon:
   nearby.moveTo(point);
   return found;
 };
+
+// 外から読む口を、偽の返事で作る。口は本物。fetch は、住所 → 返事。投げれば「つながらない」
+export const readOutsideWith = (fetch) => createOutsideReader({ fetch, timeoutMs: 8000 }).read;
+// 住所 → 中身。いつも 200 で返す。JSON に書けない値も、そのまま渡す
+export const readOutsideFrom = (load) => readOutsideWith(async (url) => { const body = await load(url); return { ok: true, status: 200, json: async () => body }; });

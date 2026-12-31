@@ -6,7 +6,7 @@ import { NEXT_BASE } from "./lib.mjs";
 
 const must = (c, m) => { if (!c) throw new Error(m); };
 const path = "/__nearby-parts";
-const JS = ["infra/static-json", "infra/nearby/monuments", "text/answer", "application/nearby/find-nearby", "text/nearby-words",
+const JS = ["infra/static-json", "infra/outside-reader", "infra/nearby/monuments", "text/answer", "application/nearby/find-nearby", "text/nearby-words",
   "components/near-list/near-list"];
 const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>部品</title><link rel="stylesheet" href="./pages/theme.css">
@@ -28,7 +28,7 @@ ${JS.map((f) => `<script type="module" src="./${f}.js"></script>`).join("")}
     return found;
   };
   const showNearby = (r, id) => { finalOne = r; listItems.update(KonjakuNearbyWords.nearby(findNearby({ monuments: r.monument, border: r.border, walk: { state: "empty", value: null } })), id); };
-  const FUKAGAWA = async () => KonjakuFindNearby.createMonumentSource(KonjakuMonument.createReadMonuments({ fetchFile: KonjakuStatic.fetchFile })).find({ lon: 139.7996, lat: 35.6719 }, {});
+  const FUKAGAWA = async () => KonjakuFindNearby.createMonumentSource(KonjakuMonument.createReadMonuments({ readOutside: KonjakuOutsideReader.createOutsideReader({ fetch: (...given) => fetch(...given), timeoutMs: KonjakuStatic.TIMEOUT_MS }).read })).find({ lon: 139.7996, lat: 35.6719 }, {});
   Object.assign(globalThis, { border, pressed, listItems, showNearby, findNearby, FUKAGAWA });   // 検査の側から使う
   Object.defineProperty(globalThis, "finalOne", { get: () => finalOne });
 </script></html>`;

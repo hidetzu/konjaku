@@ -57,33 +57,34 @@ const keepable = (v) => {
   return true;
 };
 
-// 取得の層のどれを呼ぶか。ここに取り方を書かない
-const SOURCE = {
-  elevation:  (point) => Konjaku.elevation(point),
-};
-
 // 同じ画面のうちに同じものを 2 回頼まれたら、1 回にまとめる。
 // 控えに入る前（取得中）にもう一度呼ばれることがある。ここが無いと、控えがあっても本数が減らない。
 const inflight = new Map();
 
-async function get(field, point) {
-  if (!SOURCE[field]) throw new Error("知らない項目: " + field);
-  const k = key(point);
-  const cached = read(k);
-  if (cached && cached[field] !== undefined) return cached[field];
+// 控える形。いま控えて在る物と同じ。くわしく画面が、標高を決まった形の答えで読むようになったら、版を上げて消す
+const toKeptElevation = ({ state, value, evidence }) => {
+  const fact = { key: "elevation", label: "標高", method: "read", evidence: {}, caveat: null };
+  if (state === "unreachable") return { ...fact, ok: false, state, value: null };
+  if (state !== "ok") return { ...fact, ok: false, state: "absent", value: null, note: "この地点の標高データが無い" };
+  const { tile, pixel, raw, meshMeters } = evidence;
+  return { ...fact, ok: true, state, value, evidence: { tile, pixel, raw, source: `${meshMeters}mメッシュ` } };
+};
 
-  const id = field + "@" + k;
+/** 標高を読む口を、控えの在る口に包む。 */
+const createFindElevation = (findAt) => async (point) => {
+  const k = key(point), cached = read(k);
+  if (cached && cached.elevation !== undefined) return cached.elevation;
+
+  const id = "elevation@" + k;
   if (inflight.has(id)) return inflight.get(id);
   const p = (async () => {
-    const v = await SOURCE[field](point);
-    if (keepable(v)) write(k, field, v);
+    const v = toKeptElevation(await findAt(point));
+    if (keepable(v)) write(k, "elevation", v);
     return v;
   })().finally(() => inflight.delete(id));
   inflight.set(id, p);
   return p;
-}
-
-const elevation  = (point) => get("elevation", point);
+};
 
 // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
 //
@@ -129,5 +130,5 @@ const areaShares = (a) => {
     line: present.filter(isLine).map(([name]) => name) };
 };
 
-export { V, PREFIX, key, areaKey, keepable, elevation, meijiArea, areaShares };
-globalThis.KonjakuLand = { V, PREFIX, key, areaKey, keepable, elevation, meijiArea, areaShares };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { V, PREFIX, key, areaKey, keepable, createFindElevation, meijiArea, areaShares };
+globalThis.KonjakuLand = { V, PREFIX, key, areaKey, keepable, createFindElevation, meijiArea, areaShares };   // まだ globalThis から引いている側（画面の検査）のための橋

@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
-import { findNearbyWith, loadScript } from "../unit/lib.mjs";
+import { findNearbyWith, loadScript, readOutsideFrom, readOutsideWith } from "../unit/lib.mjs";
 
 head("「近く」の見分け");
 
@@ -146,9 +146,9 @@ const previousText = {
   // 配っている束を、本物の計算に通す。
   const failures = [];
   const requested = [];
-  const fetchFile = async (p) => { requested.push(p); return { state: "ok", data: JSON.parse(read(p)) }; };
-  const openMonuments = async (fetchFile) => { const source = F.createMonumentSource(M.createReadMonuments({ fetchFile })); await source.find({ lon: 0, lat: 0 }, {}); return source; };
-  const bundle = await openMonuments(fetchFile);
+  const readOutside = readOutsideFrom(async (p) => { requested.push(p); return JSON.parse(read(p)); });
+  const openMonuments = async (readOutside) => { const source = F.createMonumentSource(M.createReadMonuments({ readOutside })); await source.find({ lon: 0, lat: 0 }, {}); return source; };
+  const bundle = await openMonuments(readOutside);
   const FUKAGAWA = bundle.peek({ lon: 139.7996, lat: 35.6719 });
   const r = classify({ monument: FUKAGAWA, border: boundary(50) });
   if (r.answers.monuments.value.length !== 3) failures.push(`深川の碑が ${r.answers.monuments.value.length} 件`);
@@ -160,8 +160,8 @@ const previousText = {
   const TOYOSU = bundle.peek({ lon: 139.7967, lat: 35.6553 });
   if (TOYOSU.state !== "empty") failures.push("豊洲の前提が変わった（この検査が何も見ていない）");
   if (classify({ monument: TOYOSU, border: outOfView }).summary !== "none") failures.push("0 件を「無い」にしていない");
-  const corrupt = (f) => async () => { const d = JSON.parse(read("data/monument/all.json")); f(d); return { state: "ok", data: d }; };
-  for (const [name, loader] of [["取れない", async () => ({ state: "unreachable" })], ["投げた", async () => { throw new Error("x"); }],
+  const corrupt = (f) => readOutsideFrom(async () => { const d = JSON.parse(read("data/monument/all.json")); f(d); return d; });
+  for (const [name, loader] of [["取れない", readOutsideWith(async () => new Response("", { status: 500 }))], ["投げた", readOutsideWith(async () => { throw new TypeError("failed"); })],
     ["名前が 1 つ足りない", corrupt((d) => d.name.pop())], ["位置が数でない", corrupt((d) => { d.lat[9] = "x"; })], ["空", corrupt((d) => { d.count = 0; })]])
     if (classify({ monument: (await openMonuments(loader)).peek({ lon: 139.7996, lat: 35.6719 }), border: outOfView }).summary !== "unreachable") failures.push(`束が「${name}」のとき、「読めない」にならない`);
   if (F.createMonumentSource(null).peek({ lon: 139.7996, lat: 35.6719 }) !== null || classify({ monument: undefined, border: outOfView }).summary !== "pending") failures.push("束を読んでいるあいだが、途中にならない");

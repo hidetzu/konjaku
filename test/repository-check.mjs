@@ -6,9 +6,10 @@
 //   前の検索の返事が遅れて届いたとき（画面の検査が見る）
 //
 // 実行: node test/repository-check.mjs
-import { loadScript } from "./unit/lib.mjs";
+import { createOutsideReader } from "../public/infra/outside-reader.js";
+import { loadScript, readOutsideWith } from "./unit/lib.mjs";
 
-const { createGsiAddressSearch } = loadScript("infra/place/gsi-address-search.js", { AbortSignal }).KonjakuGsiAddressSearch;
+const { createGsiAddressSearch } = loadScript("infra/place/gsi-address-search.js").KonjakuGsiAddressSearch;
 const { addressNote } = loadScript("text/words.js").KonjakuWords;
 
 let failed = 0, count = 0;
@@ -27,7 +28,7 @@ const failOnce = (then) => { let isFirst = true; return async () => { if (isFirs
 // 画面が出す物と、頼んだ回数
 const search = async (fetch) => {
   const urls = [];
-  const { searchAddress } = createGsiAddressSearch({ timeoutMs: 8000, fetch: (url) => { urls.push(url); return fetch(); } });
+  const { searchAddress } = createGsiAddressSearch({ readOutside: readOutsideWith((url) => { urls.push(url); return fetch(); }) });
   const answer = await searchAddress("渋谷");
   return { urls, seen: [answer.state, answer.state === "ok" ? answer.value.map(({ title }) => title).join("、") : addressNote(answer), urls.length] };
 };
@@ -49,7 +50,7 @@ for (const [name, fetch, expected] of TABLE) check(name, (await search(fetch)).s
 
 check("URL に、検索の字が入っている", (await search(reply([]))).urls.map((url) => new URL(url).searchParams.get("q")), ["渋谷"]);
 let thrown = null;
-try { createGsiAddressSearch({ fetch: reply([]) }); } catch (error) { thrown = error.message; }
+try { createOutsideReader({ fetch: reply([]) }); } catch (error) { thrown = error.message; }
 check("待つ時間を渡さなければ、作る時点で落ちる", thrown, "timeoutMs is required");
 
 console.log(`\n${"─".repeat(52)}`);

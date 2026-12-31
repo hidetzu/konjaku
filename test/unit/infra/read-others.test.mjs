@@ -1,0 +1,131 @@
+// 標高、地盤と揺れ、碑、散歩道、住所を読む所。取れなかったときの答えと、頼む数を見る。待たない。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadScript, readOutsideWith } from "../lib.mjs";
+
+const page = loadScript(["infra/land.js", "infra/land/ground.js", "infra/land/gsi-elevation.js", "infra/nearby/monuments.js", "infra/nearby/walks.js", "infra/place/gsi-address-search.js"], { sessionStorage: null });
+const POINT = { lon: 139.7996, lat: 35.6719 }, WORD = "深川", GSI = "https://example.test/xyz";
+const readData = (path) => JSON.parse(readFileSync(new URL(`../../../public/data/${path}`, import.meta.url), "utf8"));
+
+const reply = (body, status = 200) => async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+const fail = (error) => async () => { throw error; };
+const failBody = (error) => async () => ({ ok: true, status: 200, json: fail(error), text: fail(error) });
+const LATE = Object.assign(new Error("late"), { name: "TimeoutError" }), CUT = new TypeError("cut");
+const NOT_FOUND = reply({ error: { code: "NOT_FOUND" } }, 404);
+const mapOf = (cell) => reply(Array(256).fill(Array(256).fill(cell).join(",")).join("\n"));
+
+// reply は、住所と、その住所を頼まれた回数 → 返事
+const openWith = (respond) => {
+  const asked = [], readOutside = readOutsideWith((url) => { asked.push(url); return respond(url, asked.filter((x) => x === url).length)(); });
+  return { asked, readOutside };
+};
+const openElevation = (readOutside) => page.KonjakuGsiElevation.createGsiElevation({ tilesUrl: GSI, readOutside }).findAt;
+const readGroundPart = (name) => (readOutside) => async () => (await page.KonjakuGround.createReadGround({ readOutside })(POINT))[name];
+
+// 地盤と揺れは、2 つの口へ並べて頼む。どちらにも足りる返事
+const GROUND = reply({ features: [{ properties: { JNAME: "埋立地", ARV: "2.1", AVS: "150", T30_I45_PS: "0.9", T30_I50_PS: "0.8", T30_I55_PS: "0.4", T30_I60_PS: "0.05" } }] });
+
+// 取得先ごとの、作り方・答えを引くこと・「無い」と約束した 404 の答え・頼む数（だめだったとき）
+const SOURCES = {
+  elevation: { open: (readOutside) => () => openElevation(readOutside)(POINT), on404: ["absent", "notFound"], good: mapOf("3.25"), value: 3.25,
+    // 届かなければ、粗い地図は頼まない
+    count: (errorCode) => (["badResponse", "notFound"].includes(errorCode) ? 2 : 1) },
+  soil: { open: readGroundPart("soil"), on404: ["unreachable", "badResponse"], good: GROUND, value: { microLandform: "埋立地", amplification: 2.1, AVS30: 150 }, count: () => 2 },
+  forecast: { open: readGroundPart("forecast"), on404: ["unreachable", "badResponse"], good: GROUND,
+    value: [["T30_I45_PS", 0.9], ["T30_I50_PS", 0.8], ["T30_I55_PS", 0.4], ["T30_I60_PS", 0.05]].map(([key, probability]) => ({ key, probability })), count: () => 2 },
+  monuments: { open: (readOutside) => page.KonjakuMonument.createReadMonuments({ readOutside }), on404: ["unreachable", "badResponse"], good: reply(readData("monument/all.json")), count: () => 1 },
+  walks: { open: (readOutside) => page.KonjakuWalk.createReadWalks({ readOutside }), on404: ["unreachable", "badResponse"], good: reply(readData("walk.json")), count: () => 1 },
+  addressSearch: { open: (readOutside) => () => page.KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside }).searchAddress(WORD), on404: ["unreachable", "badResponse"],
+    good: reply([{ properties: { title: "東京都江東区深川" }, geometry: { coordinates: [139.8, 35.67] } }]), value: [{ title: "東京都江東区深川", point: { lon: 139.8, lat: 35.67 } }],
+    // 時間切れのほかは、もう 1 回だけ頼む
+    count: (errorCode) => (errorCode === "timeout" ? 1 : 2) },
+};
+const REPLIES = [
+  ["404", reply("{}", 404), null],
+  ["400", reply("{}", 400), "refused"],
+  ["403", reply("{}", 403), "refused"],
+  ["429", reply("{}", 429), "tooManyRequests"],
+  ["500", reply("{}", 500), "serverError"],
+  ["503", reply("{}", 503), "serverError"],
+  ["500 で「無い」の印", reply({ error: { code: "NOT_FOUND" } }, 500), "serverError"],
+  ["つながらない", fail(CUT), "noConnection"],
+  ["本文の途中で切れた", failBody(CUT), "noConnection"],
+  ["時間切れ", fail(LATE), "timeout"],
+  ["本文を待つあいだに時間切れ", failBody(LATE), "timeout"],
+  ["決まった書き方でない", reply("<p>"), "badResponse"],
+  ["空", reply(""), "badResponse"],
+  ["中身が null", reply("null"), "badResponse"],
+  ["中身の形が違う", reply({}), "badResponse"],
+];
+
+for (const [source, { open, on404, good, value, count }] of Object.entries(SOURCES)) {
+  for (const [name, answer, code] of REPLIES) test(`${source}: ${name}`, async () => {
+    const [state, errorCode] = code ? ["unreachable", code] : on404, { asked, readOutside } = openWith(() => answer), found = await open(readOutside)();
+    assert.deepEqual([found.state, found.errorCode, found.value, found.reason, found.source], [state, errorCode, null, null, source]);
+    assert.equal(asked.length, count(errorCode), "頼む数");
+    assert.doesNotMatch(JSON.stringify(found), /139\.|35\.|深川|example|%E/, "答えに、場所か探した字か住所が入っている");
+  });
+  for (const [name, bad] of [["断られた", reply("", 500)], ["崩れていた", reply("<p>")]]) test(`${source}: ${name}あとに読めれば、答えが出る。読めた物は覚えて、もう頼まない`, async () => {
+    let isBroken = true;
+    const { asked, readOutside } = openWith(() => (isBroken ? bad : good)), read = open(readOutside);
+    assert.equal((await read()).state, "unreachable");
+    isBroken = false; asked.length = 0;
+    const found = await read(), first = asked.length;
+    assert.deepEqual([found.state, found.errorCode, found.source], ["ok", null, source]);
+    if (value) assert.deepEqual(JSON.parse(JSON.stringify(found.value)), value);
+    assert.deepEqual([first > 0, (await read()).state, asked.length], [true, "ok", first]);
+  });
+}
+
+test("地盤と揺れ: 印の付いた 404 だけが「無い」。片方だけでも決まる", async () => {
+  const { readOutside } = openWith((url) => (url.includes("sstrct") ? NOT_FOUND : reply("", 500))), { soil, forecast } = await page.KonjakuGround.createReadGround({ readOutside })(POINT);
+  assert.deepEqual([soil.state, soil.errorCode, forecast.state, forecast.errorCode], ["absent", "notFound", "unreachable", "serverError"]);
+});
+
+const GONE = reply("", 404), SHORT = reply("1,2\n3,4");
+for (const [name, fine, rough, expected, count] of [
+  ["細かい地図に無ければ、粗い地図の値", GONE, mapOf("3.25"), ["ok", null, null, 3.25], 2],
+  ["測っていない印なら、粗い地図の値", mapOf("e"), mapOf("-1.5"), ["ok", null, null, -1.5], 2],
+  ["どちらにも、測っていない印", mapOf("e"), mapOf("e"), ["empty", "noValue", null, null], 2],
+  ["印と、地図が無いのと", mapOf("e"), GONE, ["empty", "noValue", null, null], 2],
+  ["細かい地図が崩れていても、粗い地図の値", reply("<p>"), mapOf("3.25"), ["ok", null, null, 3.25], 2],
+  ["崩れたのと、測っていない印とでは、「無い」と言わない", reply("<p>"), mapOf("e"), ["unreachable", null, "badResponse", null], 2],
+  ["この点の行が無ければ、「無い」と言わない", SHORT, GONE, ["unreachable", null, "badResponse", null], 2],
+  ["この点が数でなければ、「無い」と言わない", GONE, mapOf("?"), ["unreachable", null, "badResponse", null], 2],
+  ["粗い地図に届かなければ、「無い」と言わない", mapOf("e"), reply("", 503), ["unreachable", null, "serverError", null], 2],
+]) test(`標高: ${name}`, async () => {
+  const { asked, readOutside } = openWith((url) => (url.includes("/dem5a/") ? fine : rough)), { state, reason, errorCode, value } = await openElevation(readOutside)(POINT);
+  assert.deepEqual([state, reason, errorCode, value], expected);
+  assert.equal(asked.length, count);
+});
+
+test("標高の控え: 形は前と同じ。読めなかった物は控えない", async () => {
+  const keep = async (answer) => {
+    const kept = {};
+    const { KonjakuLand } = loadScript("infra/land.js", { sessionStorage: { getItem: (key) => kept[key] ?? null, setItem: (key, text) => { kept[key] = text; } } });
+    let asked = 0;
+    const find = KonjakuLand.createFindElevation(async () => { asked++; return answer; });
+    await Promise.all([find(POINT), find(POINT)]); await find(POINT);
+    return { kept, asked };
+  };
+  const key = "konjaku:land:v2:35.67190,139.79960", head = '{"elevation":{"key":"elevation","label":"標高","method":"read",';
+  const none = `${head}"evidence":{},"caveat":null,"ok":false,"state":"absent","value":null,"note":"この地点の標高データが無い"}}`;
+  assert.deepEqual(await keep({ state: "ok", value: 3.25, evidence: { tile: "t", pixel: [1, 2, 3, 4], raw: "3.25", meshMeters: 5 } }),
+    { kept: { [key]: `${head}"evidence":{"tile":"t","pixel":[1,2,3,4],"raw":"3.25","source":"5mメッシュ"},"caveat":null,"ok":true,"state":"ok","value":3.25}}` }, asked: 1 });
+  for (const state of ["empty", "absent"]) assert.deepEqual(await keep({ state, value: null, evidence: null }), { kept: { [key]: none }, asked: 1 }, state);
+  assert.deepEqual(await keep({ state: "unreachable", value: null, evidence: null }), { kept: {}, asked: 2 });
+});
+
+test("住所: 0 件は「当てはまる物が無い」。頼み直さない", async () => {
+  const { asked, readOutside } = openWith(() => reply([])), { state, reason, errorCode } = await SOURCES.addressSearch.open(readOutside)();
+  assert.deepEqual([state, reason, errorCode, asked.length], ["empty", "noMatch", null, 1]);
+});
+
+test("住所: 断られたら番号を、形が違えば形のことを言う", async () => {
+  const { addressNote } = loadScript("text/words.js").KonjakuWords;
+  for (const [answer, text] of [[reply("", 404), "サーバが 404 を返しました"], [reply("", 403), "サーバが 403 を返しました"], [reply("", 429), "サーバが 429 を返しました"], [reply("", 500), "サーバが 500 を返しました"],
+    [fail(CUT), "通信できません"], [failBody(CUT), "通信できません"], [fail(LATE), "時間切れ"], [failBody(LATE), "時間切れ"], [reply("<p>"), "応答が一覧の形をしていません"], [reply({}), "応答が一覧の形をしていません"]])
+    assert.equal(addressNote(await SOURCES.addressSearch.open(openWith(() => answer).readOutside)()), text);
+});
