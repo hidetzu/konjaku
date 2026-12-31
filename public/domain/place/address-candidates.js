@@ -54,11 +54,23 @@ const rankOf = ({ title, type }, query) => {
   return [isNamed ? MATCH.landmark : MATCH.partial, NO_GRADE];
 };
 
-// 同じ物が、駅の出入口などで何度も返る。番号の無い物は、約 5km より近ければ同じと見る
+// 番号の無い物は、約 5km より近い、いちばん近い物と同じ区域と見る。近くに無ければ、名前ごとに 1 つの区域にする
 const NEAR_DEGREES = 0.045;
-const isNear = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(b.lat * Math.PI / 180)) < NEAR_DEGREES;
-const isSamePlace = (a, b) => a.title === b.title
-  && (a.cityCode === b.cityCode || ((!a.cityCode || !b.cityCode) && isNear(a.point, b.point)));
+const distance = (from, to) => Math.hypot(from.lat - to.lat, (from.lon - to.lon) * Math.cos(from.lat * Math.PI / 180));
+const groupByArea = (places) => {
+  const areas = new Map(), put = (area, place) => { areas.set(area, [...areas.get(area) ?? [], place]); };
+  for (const place of places) if (place.cityCode) put(place.cityCode, place);
+  for (const place of places) {
+    if (place.cityCode) continue;
+    let nearest = `title:${place.title}`, shortest = NEAR_DEGREES;
+    for (const [area, members] of areas) for (const { point } of members) {
+      const length = distance(place.point, point);
+      if (length < shortest) { shortest = length; nearest = area; }
+    }
+    put(nearest, place);
+  }
+  return new Map([...areas].flatMap(([area, members]) => members.map((place) => [place, area])));
+};
 
 /**
  * @param {{ title: string, type: PlaceType, cityCode: string, point: import("../point.js").Point }[]} places  届いた順
@@ -68,12 +80,13 @@ const selectAddressCandidates = (places, query, limit = 8) => {
   // 同じ順なら、届いた順のまま（sort は順を保つ）
   const ranked = places.map((place) => ({ place, rank: rankOf(place, query) }))
     .sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1]);
-  const kept = [];
+  // 同じ物が、駅の出入口などで何度も返る。同じ区域の同じ名前は、先の 1 つだけにする
+  const areas = groupByArea(places), kept = new Map();
   for (const { place } of ranked) {
-    if (!kept.some((other) => isSamePlace(other, place))) kept.push(place);
-    if (kept.length === limit) break;
+    const key = JSON.stringify([place.title, areas.get(place)]);
+    if (!kept.has(key)) kept.set(key, place);
   }
-  return kept.map(({ title, point }) => ({ title, point }));
+  return [...kept.values()].slice(0, limit).map(({ title, point }) => ({ title, point }));
 };
 
 export { selectAddressCandidates };
