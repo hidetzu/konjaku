@@ -91,7 +91,7 @@
     ext: "jpg", min: 2, max: 18 };
 
   // ---- タイル座標 ----
-  const { 横, 縦, 位置, タイル幅m, 面の中 } = global.KonjakuGeo;
+  const { 横, 縦, 位置, タイル幅m } = global.KonjakuGeo;
   function tileOf(point, z) {
     const { x: xf, y: yf } = 位置(point, z);
     const x = Math.floor(xf), y = Math.floor(yf);
@@ -356,7 +356,8 @@
   const landforms = global.KonjakuGsiLandform.createGsiLandform({
     readStatic: (path) => global.KonjakuStatic.取る(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
   const { landformTiles } = landforms;
-  const { NAT: LFC_NAT, ART: LFC_ART, FINE: LFC_FINE, COARSE: LFC_COARSE } = landformTiles;
+  const { NAT: LFC_NAT, FINE: LFC_FINE } = landformTiles;
+  const answerLandform = global.KonjakuAnswerLandform.createAnswerLandform({ landforms });
   async function table() {
     const r = await landforms.readLandformTable();
     if (r.state !== "ok") throw new Error(`landform.json ${r.why}`);
@@ -372,17 +373,6 @@
       return r.data;
     });
     return swaleLegendP;
-  }
-
-  async function codeAt(layer, point, z) {
-    const t = tileOf(point, z);
-    const url = landformTiles.url(layer, z, t.x, t.y);
-    const res = await landformTiles.tile(layer, z, t.x, t.y);
-    if (res.state !== OK) return { ...res, url };
-    for (const f of res.json?.features ?? [])
-      if (面の中(point, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
-    // タイルは在るが、この点に重なる面が無い。これも確定的な「無い」
-    return { state: OK, url, code: null };
   }
 
   // ---- 区分が変わるところ（境目）----
@@ -444,53 +434,42 @@
       evidence: { zoom: z, ...枚数, code: r.code, toCode: r.toCode } };
   }
 
+  // 新しい答え（キー）を、いまの画面と控えが読む形（区分名）に戻す。選び方は application/land/answer-landform.js。
+  //   使う所がみな新しい形を読むようになったら消す。
   async function landform(point) {
     const base = { key: "landform", label: "地形分類", method: "readVector",
       caveat: "国土地理院の提供実験（ベクトルタイル）。予告なく止まる可能性がある" };
-    let tbl;
-    try { tbl = await table(); }
-    catch { return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-      note: "地形分類の対照表を読み込めませんでした" }; }
-
-    // 詳細版（z16）→ 無ければ広域版（z13）。粗くなったことは fine で持ち回る
-    //   hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
-    let hit = null, fine = true, hasMap = false;
-    for (const z of [LFC_FINE, LFC_COARSE]) {
-      const r = await codeAt(LFC_NAT, point, z);
-      if (r.state === UNREACHABLE)
-        return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-          note: "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
-      if (r.state === OK) hasMap = true;
-      if (r.state === OK && r.code && tbl.codes[r.code]) { hit = { ...r, z }; break; }
-      fine = false;
-    }
-    if (!hit)
-      return { ...base, ok: false, state: ABSENT, value: null, hasMap,
+    const { state, value, reason, evidence } = await answerLandform(point);
+    if (state === UNREACHABLE)
+      return { ...base, ok: false, state, value: null, evidence: {}, caveat: null,
+        note: reason === "tableUnread" ? "地形分類の対照表を読み込めませんでした"
+          : "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
+    // hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
+    if (!value)
+      return { ...base, ok: false, state: ABSENT, value: null, hasMap: state === "empty",
         note: "この地点には地形分類のデータが無い" };
 
-    const name = tbl.codes[hit.code];
-    const cls = tbl.classes[name] ?? {};
-    const fact = { ...base, ok: true, state: OK, value: name,
-      why: cls.why ?? null, risk: cls.risk ?? null, fine,
-      evidence: { tile: hit.url, code: hit.code, zoom: hit.z,
-                  detail: fine ? "詳細版（z14〜16）" : "広域版・地域版（z5〜13）" },
+    const { classes } = await table();
+    const textOf = ({ key }) => {
+      const name = Object.keys(classes).find((n) => global.KonjakuLandformKeys.findLandformKey(n) === key);
+      return { name, why: classes[name].why, risk: classes[name].risk };
+    };
+    const { natural, artificial, isCoarse } = value, { name, why, risk } = textOf(natural);
+    const fact = { ...base, ok: true, state: OK, value: name, why, risk, fine: !isCoarse,
+      evidence: { tile: evidence.tile, code: evidence.code, zoom: evidence.zoom,
+                  detail: isCoarse ? "広域版・地域版（z5〜13）" : "詳細版（z14〜16）" },
       // 粗いほうに落ちたことを黙らない。「詳細版が無い」と「分類が無い」は別のこと
-      note: fine ? null
-        : "この範囲には詳細版が整備されていないため、広い区分で答えています（より細かい分類は分かっていません）" };
+      note: isCoarse
+        ? "この範囲には詳細版が整備されていないため、広い区分で答えています（より細かい分類は分かっていません）" : null };
 
-    // 人工地形は別レイヤ。盛土・埋立・切土は「どうやってできたか」の核心なので、
-    // 取れたときだけ足す。取れなかったことを「無い」とは言わない。
-    const a = await codeAt(LFC_ART, point, LFC_FINE);
-    if (a.state === OK && a.code && tbl.codes[a.code]) {
-      fact.artificial = tbl.codes[a.code];
-      fact.artificialWhy = tbl.classes[fact.artificial]?.why ?? null;
-      fact.artificialRisk = tbl.classes[fact.artificial]?.risk ?? null;
-      fact.evidence.artificialTile = a.url;
-      fact.evidence.artificialCode = a.code;
-    } else if (a.state === UNREACHABLE) {
+    // 人工地形は、在るときだけ足す。読めなかったことを「無い」とは言わない。
+    if (artificial.value) {
+      const made = textOf(artificial.value);
+      Object.assign(fact, { artificial: made.name, artificialWhy: made.why, artificialRisk: made.risk });
+      Object.assign(fact.evidence, { artificialTile: artificial.evidence.tile, artificialCode: artificial.evidence.code });
+    } else if (artificial.state === UNREACHABLE) {
       fact.artificialUnread = true;
-      // 落ちたのは人工地形レイヤだけ。「地形分類を読み込めませんでした」と出すと、
-      // 成功している自然地形まで失敗したように読める
+      // 読めなかったのは人工地形だけ。自然の地形まで失敗したように読ませない
       fact.unreadLabel = "盛土・埋立のデータ";
     }
     return fact;

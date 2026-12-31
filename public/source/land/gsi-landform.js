@@ -1,14 +1,22 @@
 // 国土地理院の地形分類を読む、ただ 1 か所。住所、拡大率、タイルと区分の表の使い回しは、ここだけが持つ。
 //   「ベクトルタイル提供実験」なので、予告なく止まりうる。
 //
-// 環境: ブラウザと Node。<script src="./source/land/gsi-landform.js"></script> → globalThis.KonjakuGsiLandform
+// 環境: ブラウザと Node。<script src="./source/land/gsi-landform.js"></script> → globalThis.KonjakuGsiLandform（geo.js、domain/answer.js、domain/land/landform-table.js が先）
 (function (g) {
   "use strict";
+
+  const { createAnswer } = g.KonjakuAnswerType, { createLandformTable } = g.KonjakuLandformTable;
+  const { 位置: positionOf, 面の中: isInside } = g.KonjakuGeo;
 
   const TILES = "https://maps.gsi.go.jp/xyz";
   // 詳しい地図（z14〜16）は主な平野だけ。広い地図（z5〜13）は全国
   const NATURAL = "experimental_landformclassification1", ARTIFICIAL = "experimental_landformclassification2";
   const DETAILED_ZOOM = 16, COARSE_ZOOM = 13;
+  const MAPS = {
+    detailed: { layer: NATURAL, zoom: DETAILED_ZOOM },
+    coarse: { layer: NATURAL, zoom: COARSE_ZOOM },
+    artificial: { layer: ARTIFICIAL, zoom: DETAILED_ZOOM },
+  };
 
   // 同じ住所は 1 回だけ読む。読めなかったことは覚えない
   const readOnce = (read) => {
@@ -25,9 +33,13 @@
   /**
    * 画面に 1 つだけ作る。2 つ作ると、同じタイルを 2 回読む。
    * readStatic は自分のサイトの物を読む口（static-json.js）。
+   * @returns {import("../../domain/land/landform-repository.js").LandformRepository}
    */
   const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
-    const readTable = readOnce(readStatic);
+    const readTable = readOnce(async (url) => {
+      const result = await readStatic(url);
+      return result.state === "ok" ? { ...result, findLandform: createLandformTable(result.data.codes) } : result;
+    });
     const readTile = readOnce(async (url) => {
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
@@ -51,7 +63,21 @@
     /** 区分の表（data/landform.json）。 */
     const readLandformTable = () => readTable("./data/landform.json");
 
-    return { landformTiles, readLandformTable };
+    const findAt = async (point, detail) => {
+      const answer = (fields) => createAnswer({ source: "landform", ...fields });
+      const table = await readLandformTable();
+      if (table.state !== "ok") return answer({ state: "unreachable", reason: "tableUnread" });
+      const { layer, zoom } = MAPS[detail], { x, y } = positionOf(point, zoom);
+      const url = urlOf(layer, zoom, Math.floor(x), Math.floor(y)), tile = await readTile(url);
+      if (tile.state !== "ok") return answer({ state: tile.state, reason: tile.state === "unreachable" ? "tileUnread" : null });
+
+      const face = (tile.json?.features ?? []).find(({ geometry }) => isInside(point, geometry));
+      const code = String(face?.properties?.code ?? ""), evidence = { tile: url, zoom, code: code || null };
+      const value = table.findLandform(code);
+      return value ? answer({ state: "ok", value, evidence }) : answer({ state: "empty", reason: code ? "unknownCode" : "noClass", evidence });
+    };
+
+    return { findAt, landformTiles, readLandformTable };
   };
 
   g.KonjakuGsiLandform = { createGsiLandform };

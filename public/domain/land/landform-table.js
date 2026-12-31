@@ -1,5 +1,4 @@
 // 国土地理院の番号から、地形の区分を引く。番号 → 区分名は data/landform.json、区分名 → 資料キーは landform-keys.js。
-//   いまの画面は、まだ使っていない。
 //
 // 環境: ブラウザと Node。<script src="./domain/land/landform-table.js"></script> → globalThis.KonjakuLandformTable（landform-keys.js と display-keys.js が先）
 (function (g) {
