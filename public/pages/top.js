@@ -840,7 +840,7 @@ const start = (parts) => {
       isPending = !isSamePoint(found.point, centerPoint());   // 待つ間に、また動かしていることがある
     }
     if (found.photoHistory && !before?.photoHistory) drawPhotos();
-    const { retry } = placeText(), sayRetry = () => { if (retry && !prevRetry && shown?.signal === found.signal) refuse(retry); };
+    const { retry } = placeText(), sayRetry = () => { if (retry && !prevRetry && !found.signal.aborted && shown?.signal === found.signal) refuse(retry); };
     // 読み上げは、あとに書いた物が残る。「成り立ち」と「近く」では断りが、ほかでは見出しが残る
     //   「近く」の見出しは、頼まずに決まるときも、この処理のすぐあとに出る。断りは、それを待ってから
     if (currentMode === "near") { drawPlace(); setTimeout(sayRetry); } else if (currentMode === "land") { drawPlace(); sayRetry(); } else { sayRetry(); drawPlace(); }
