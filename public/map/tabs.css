@@ -30,7 +30,6 @@
 button.tabs__item{
   position:relative; padding:0; border:0; background:none; font-family:inherit; font-weight:700; cursor:pointer;
 }
-.tabs[hidden],.tabs__item[hidden]{display:none}
 .tabs__item[aria-pressed="true"]{color:var(--action)}
 .tabs__item[aria-pressed="true"]::before{
   content:""; position:absolute; left:0; right:0; top:0; height:3px; background:var(--action);

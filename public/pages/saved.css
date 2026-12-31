@@ -24,7 +24,6 @@ html{overflow-anchor:none}
   margin:0 0 var(--gap-block); font-size:var(--text-sm2); color:var(--ink);
   border-left:3px solid var(--action); padding-left:var(--pad-sm); line-height:1.7;
 }
-.list__said[hidden]{display:none}
 
 .list__items{margin:0; padding:0; list-style:none; container-type:inline-size;
   display:flex; flex-direction:column; gap:var(--gap-row)}
@@ -87,12 +86,10 @@ html{overflow-anchor:none}
   padding:var(--pad-md); background:var(--surface);
   border:1px solid var(--line-strong); border-radius:.75rem;
 }
-.list__empty[hidden]{display:none}
 .list__emptyH{margin:0 0 var(--gap-sub); font-size:var(--text-body); color:var(--ink)}
 .list__emptyP{margin:0; font-size:var(--text-sm2); color:var(--ink-2); line-height:1.8}
 
 .list__note{margin:var(--gap-block) 0 0; font-size:var(--text-xs2); color:var(--ink-3)}
-.list__note[hidden]{display:none}
 
 /* 1 件も無いときに、次にすること。地図へは 1 押しで行ける。 */
 .list__find{margin-top:var(--gap-block)}
@@ -102,7 +99,6 @@ html{overflow-anchor:none}
   min-height:var(--tap); margin:var(--gap-row) auto 0; padding:0 var(--pad-md);
   color:var(--action); font-size:var(--text-sm2); font-weight:700;
 }
-.list__take[hidden]{display:none}
 .list__take:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 /* 別の端末へ手渡す。2026-09-01 に、地図の画面（top.css）からここへ移した。
@@ -123,7 +119,6 @@ html{overflow-anchor:none}
                   - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y:auto; overscroll-behavior:contain;
 }
-.code[hidden]{display:none}
 .code h2{margin:0 0 var(--gap-sub); font-size:var(--text-body)}
 .code__label{margin:0 0 .125rem; font-size:.6875rem; color:var(--ink-3)}
 /* 住所と合言葉は等幅。打ち写すものなので、字の形が紛れないほうがよい。 */
@@ -152,7 +147,6 @@ html{overflow-anchor:none}
 }
 .code__copy{display:block; margin:0 auto; padding:0 var(--pad-md); font-size:var(--text-xs)}
 .code__back{font-size:var(--text-body)}
-.code__back[hidden],.code h2[hidden]{display:none}
 .code__said{margin:0; font-size:var(--text-xs); color:var(--ink); line-height:1.5}
 .code__said:not(:empty){margin-bottom:var(--gap-row)}
 .code button:focus-visible{outline:2px solid var(--action); outline-offset:2px}

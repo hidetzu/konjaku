@@ -51,13 +51,10 @@ body{
 
 /* 押したあとに何が起きたかを言う 1 行。 */
 .recv__said{margin:var(--gap-row) 0 0; font-size:var(--text-sm2); color:var(--ink-2); line-height:1.7}
-.recv__said[hidden]{display:none}
 /* 受け取り終わったら、入力の口を畳む。1 つのことをする画面なので、
    終わったあとに「まだ何か入れるのか」と読ませない。 */
-.recv__form[hidden]{display:none}
 
 /* 受け取れなかったとき。次にすること（手順）を先に。理由はそのあと。 */
-.recv__again[hidden]{display:none}
 .recv__steps{margin:var(--gap-block) 0 0; padding:0; list-style:none}
 .recv__steps li{
   display:flex; gap:var(--gap-row); padding:var(--gap-sub) 0;
@@ -79,6 +76,5 @@ body{
   margin-top:var(--gap-block); padding:var(--pad-md);
   background:var(--surface); border:1px solid var(--line-strong); border-radius:.875rem;
 }
-.recv__card[hidden]{display:none}
 .recv__got{margin:0; font-size:var(--text-body); color:var(--ink)}
 .recv__hint{margin:var(--gap-block) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.6}

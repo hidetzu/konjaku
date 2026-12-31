@@ -34,14 +34,10 @@ body{
 /* 答えの出典と、いまの地形。散歩中の画面と同じ並びにする。 */
 .ans__src{margin:var(--gap-sub) 0 0; font-size:.6875rem; letter-spacing:.06em;
           line-height:1.5; color:var(--ink-3)}
-.ans__src[hidden]{display:none}
 .ans__sub{margin:var(--gap-sub) 0 0; font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
-.ans__sub[hidden]{display:none}
 /* 答えの限界。答えのすぐ下に、注記の濃さで置く。 */
 .note{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); line-height:1.6; color:var(--ink-3)}
-.note[hidden]{display:none}
 .term{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); color:var(--ink-3)}
-.term[hidden]{display:none}
 
 .sec{margin-top:2rem}
 
@@ -66,7 +62,6 @@ body{
    （/saved では、左に一覧があるぶん狭い）。 */
 #timeSec,#nearSec{container-type:inline-size}
 .photo{display:grid; gap:var(--gap-block)}
-.photo[hidden],.photo__now[hidden]{display:none}
 .photo__now{display:none}
 .photo__eras:not([hidden]){
   display:flex; gap:var(--gap-row); margin:var(--gap-row) 0 0; padding:.125rem;
@@ -92,7 +87,6 @@ body{
   .photo__eras:not([hidden]){flex-wrap:wrap; overflow-x:visible; padding-right:.125rem; mask-image:none}
 }
 .time__miss{margin:var(--gap-block) 0 0; font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
-.time__miss[hidden]{display:none}
 
 /* 成り立ちと、地盤と揺れ。2 列に入る幅があるときだけ並べる。片方しか無ければ 1 列。 */
 .cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:0 2.5rem}
@@ -100,7 +94,6 @@ body{
 
 /* 押すと開く 1 段。印は、開いているかどうかで替わる。 */
 .fold{border-top:1px solid var(--line)}
-.fold[hidden]{display:none}
 .why .fold,#groundMore .fold{margin-top:var(--gap-block)}
 .fold > summary{
   display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--gap-row); position:relative;
@@ -108,7 +101,6 @@ body{
   font-size:var(--text-sm); font-weight:700; line-height:1.6; color:var(--ink);
   cursor:pointer; list-style:none;
 }
-.fold > summary[hidden]{display:none}
 .fold > summary::-webkit-details-marker{display:none}
 .fold > summary::after{
   content:"+"; position:absolute; right:.25rem; top:50%; transform:translateY(-50%);
@@ -120,11 +112,7 @@ body{
 .fold > summary h2{margin:0; font-size:var(--text-sm); display:flex; align-items:center; gap:var(--gap-row); color:inherit}
 .fold[open]{padding-bottom:var(--gap-block)}
 .fold__more{font-size:var(--text-xs); font-weight:400; color:var(--ink-2)}
-.fold__more[hidden]{display:none}
 
-/* display を持つ規則には、[hidden] の打ち消しが要る（top.css と同じ話）。
-   書き忘れると hidden が効かず、属性で見ている検査は素通りする。 */
-.back[hidden]{display:none}
 .frame{margin:0}
 /* 絵の窓。真ん中がその地点。まわりは同じ縮尺で切り取っている */
 .frame__win{
@@ -230,7 +218,6 @@ body{
 }
 .hazard__k{color:var(--action); font-weight:700; font-size:var(--text-sm)}
 .hazard__v{color:var(--ink-3); font-size:var(--text-xs2); line-height:1.7}
-.hazard[hidden]{display:none}
 
 /* 小さい地図と、同じ番号の並び。幅があるときは横に並べる。 */
 .near:not([hidden]){display:grid; gap:var(--gap-block); margin:0 0 var(--gap-block)}
@@ -275,7 +262,6 @@ body{
 /* 断りと、読めなかったこと。畳んだ中には置かない。 */
 .near__say{margin:0 0 var(--gap-row); max-width:var(--read); font-size:var(--text-sm2); line-height:1.7; color:var(--ink-2)}
 .near__from:has(+ .fold){margin-bottom:var(--gap-block)}
-.near__say[hidden],.near__from[hidden]{display:none}
 /* この一帯の明治期。点ではなく面で数える。
    点は「ここは何だったか」、面は「まわりはどうだったか」。混ぜない。
    割合には、必ず分母（範囲の広さと、数えた画素）を添える。 */

@@ -62,7 +62,6 @@ html{scroll-padding-top:calc(2.75rem + env(safe-area-inset-top) + var(--gap-row)
 }
 a.brand__name:hover{color:var(--action)}
 .brand__name:focus-visible{outline:2px solid var(--action); outline-offset:2px}
-.brand[hidden]{display:none}
 /* align-self は要らない（親が align-items:center で真ん中にそろえる）。 */
 .brand__mark{width:1.125rem; height:1.125rem; border-radius:.25rem;
   flex:none; display:block}
@@ -131,7 +130,6 @@ a.brand__name:hover{color:var(--action)}
   display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--gap-row); min-height:var(--tap);
   padding:0 var(--pad-md); font-size:var(--text-sm2); color:var(--ink); border-bottom:1px solid var(--line);
 }
-.menu__theme[hidden]{display:none}
 .menu__select{
   min-height:var(--tap); max-width:100%; border:0; background:var(--surface); color:var(--action);
   font:inherit; font-weight:700; cursor:pointer;
@@ -144,7 +142,6 @@ a.brand__name:hover{color:var(--action)}
   font-size:var(--text-sm2); font-weight:700; color:var(--action); text-decoration:none; white-space:nowrap;
 }
 .star{justify-content:center; gap:.125rem; margin-left:auto}
-.star[hidden],.brand__map[hidden],.phoneBack[hidden]{display:none}
 .star:focus-visible,.brand__map:focus-visible,.phoneBack:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 .star ~ .menu{margin-left:0}
 @media (min-width:700px){

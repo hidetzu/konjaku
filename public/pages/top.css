@@ -18,7 +18,6 @@ body{
   font:1rem/1.6 system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
   overscroll-behavior:none;
 }
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 #app{position:fixed;inset:0}
 
@@ -38,7 +37,6 @@ body{
 /* タイルの絵の層（下地と空中写真）。押しは受けない。絵が受けると、マウスで引いたときに
    ブラウザが画像のドラッグとして取り上げ、地図が途中で止まる。 */
 .layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.layer[hidden]{display:none}
 .layer img{position:absolute;width:256px;height:256px}
 
 /* ---- 上の帯 ---- */
@@ -116,7 +114,7 @@ body{
   text-wrap:balance; padding:0 var(--gap-sub); background:var(--surface); border:1px solid var(--line); border-radius:.25rem;
   font-size:.6875rem; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere;   /* 折るときは「（加工）」の前で */
 }
-.attrib__btn::-webkit-details-marker,.attrib__btn[hidden]{display:none}
+.attrib__btn::-webkit-details-marker{display:none}
 .attrib__btn:hover,.attrib__btn:focus-visible{color:var(--action)}
 .attrib :focus-visible{outline:2px solid var(--action); outline-offset:2px}
 /* 上へ開く。積み上げの外に浮かせ、開いても板と出典を動かさない。 */
@@ -137,12 +135,6 @@ body{
   left:var(--pad-md); right:var(--pad-md);   /* 上の帯の中身（brand.css）と、端をそろえる */
 }
 
-/* display を持つ規則には、[hidden] の打ち消しが要る。
-   このファイルは規則ごとに書く作りなので、書き忘れると hidden が効かない。
-   hidden 属性は付くので、属性で見ている検査は素通りする。
-   実際に踏んだ（2026-08-30・受け取り口）。実描画が全部の要素で見ている。 */
-#bar[hidden],#find[hidden],.stack[hidden]{display:none}
-
 /* ---- 狭い幅の形 ----
    下の帯で見かたを替え、地図の見える広さを確保する。帯のすぐ上に、答えを 1 段だけ出す。
      data-tall  map 地図だけ（開いた直後） ／ hint 答えの段 ／ more くわしい説明まで
@@ -160,7 +152,6 @@ body{
     width:var(--tap); height:var(--tap); padding:0; border:0; border-radius:50%; background:none; pointer-events:none;
   }
   .pin:focus-visible{outline:3px solid var(--action); outline-offset:2px}
-  .pin[hidden],.head__open[hidden],.corner[hidden],.panel[hidden],.panel__close[hidden]{display:none}
 
   .stack{left:0; right:0; bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom)); gap:0}
   .stack > *{flex:none}

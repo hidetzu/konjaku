@@ -1197,8 +1197,6 @@ else {
       // ⚠ **断りの行が在ること**（⚠ 器が別なら、⚠ 折り返せる）。
       if (!/id="kickNote"/.test(TOP_HTML))
         failures.push("断りの行（#kickNote）が無い（⚠ 断りは名乗りの行に入らない）");
-      if (!/\.kick__note\[hidden\]\{display:none\}/.test(readFileSync(join(NEXT, "pages/top-later.css"), "utf8")))
-        failures.push("断りの行に、⚠ hidden の打ち消しが無い（⚠ display を持つ規則には要る）");
     }
 
     // 6. 「資料とお問い合わせ」。読んでいる資料 5 つは押すと開き、連絡先はメールの 1 つ。

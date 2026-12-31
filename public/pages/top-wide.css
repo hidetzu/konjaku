@@ -26,7 +26,6 @@
   padding:var(--gap-sub) var(--gap-row); border:1px solid var(--line-strong); border-radius:.375rem;
   background:var(--surface); color:var(--ink); font-size:var(--text-xs); line-height:1.5; overflow-wrap:anywhere;
 }
-.map-hint[hidden],.map-hint [hidden]{display:none}
 .map-hint > *{display:block}
 .map-hint > span{color:var(--ink-2)}
 .map-hint--color{pointer-events:none}
@@ -54,14 +53,12 @@
 #app .tabs__item[aria-pressed="true"]::before{top:auto; bottom:0}
 
 #app .say{display:block; margin:var(--gap-row) 0 0; font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
-#app .say[hidden]{display:none}
 #app .panel{
   /* 送りの棒と、押すものの輪が、字に掛からないように、余白ごと外へ広げる */
   margin-inline:calc(var(--pad-md) * -1); padding:var(--gap-sub) var(--pad-md) var(--pad-md);
   border:0; border-radius:0; box-shadow:none;
   display:flex; flex-direction:column; flex:1 1 0; container-type:inline-size;
 }
-#app .panel[hidden]{display:none}
 #app .panel > *,#app .act > *{flex:none}
 #app .act{display:contents}
 
@@ -73,7 +70,6 @@
 }
 #app .acts{display:contents}
 #app .act__row > .save,#app .acts > :not([hidden]){margin:0; --button-padding:var(--gap-sub); justify-content:center; font-size:var(--text-xs)}
-#app .act__row > .save[hidden]{display:none}
 #app .share,#app .did{grid-column:1/-1; margin:0}
 #app .did:not(:empty){width:0; min-width:100%}   /* 1 行の長さで、下のボタンの幅の分け方を変えない。変わると「くわしく」が切れる */
 #app .did:empty{display:none}
