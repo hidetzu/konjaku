@@ -245,4 +245,7 @@ export const replyLandEdge = (page, here, [east, north], [own, beyond]) => {
   return page.route(/experimental_landformclassification1/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body }));
 };
 
+// どの画面も「動きを減らす」設定で開く。すべる途中に押すか、すべったことを見る検査だけ、setup でこれを呼ぶ
+export const withMotion = (page) => page.emulateMedia({ reducedMotion: "no-preference" });
+
 export function must(cond, msg) { if (!cond) throw new Error(msg); }

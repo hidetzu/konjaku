@@ -200,7 +200,8 @@ const shareReplies = async (context) => {
 };
 const shareInBrowser = (b) => {
   const newContext = b.newContext.bind(b);   // newPage も、中でこれを呼ぶ
-  b.newContext = async (...options) => { const context = await newContext(...options); await shareReplies(context); return context; };
+  // 「動きを減らす」設定で開く。途中の姿が出ないので、着くのを待たずに見られる。動きに関わる検査だけ、setup で withMotion を呼んで外す
+  b.newContext = async (options) => { const context = await newContext({ reducedMotion: "reduce", ...options }); await shareReplies(context); return context; };
   return b;
 };
 shareInBrowser(browser);

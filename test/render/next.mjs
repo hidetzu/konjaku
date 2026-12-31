@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge, withMotion } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -6581,7 +6581,7 @@ CASES.push({
 
 CASES.push({
   name: "地図を叩くと、⚠ 叩いた所が選ばれる（⚠ 印・メニュー・検索欄では動かない）",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP, hasTouch: true,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP, hasTouch: true, setup: withMotion,   // すべる途中で板の高さが変わっても、叩いた所に着くこと
   async check(page) {
     await waitAnswer(page);
     await waitEras(page);
@@ -6939,6 +6939,7 @@ CASES.push({
     },
   }, {
     ...start, name: "答えを待つあいだに、押した場所を調べ始めるより先に保存しても、前の場所の区分を書かない",
+    setup: async (page) => { await withMotion(page); await controlGround(page); },   // すべる途中で保存しても、着く先の場所が残ること
     async check(page) {
       // このあと調べる場所（約 220m 西）の区分は、前の場所と違うものにする。はじめの場所は豊洲
       await replyLandEdge(page, { lat: 35.6553, lon: 139.7967 }, [-100, 0], ["旧水部", "砂州・砂丘"]);
@@ -10069,6 +10070,7 @@ for (const viewport of [SP, PC]) for (const finger of viewport === SP ? [true, f
   name: `地図を続けて 2 回押しても、1 回と同じ所へ行き、調べるのも 1 回（幅 ${viewport.width}・${finger ? "指" : "マウス"}）`,
   path: "/", origin: NEXT_BASE, viewport, hasTouch: finger,
   async setup(page) { page.searched = 0;
+    if (finger) await withMotion(page);   // 2 回目が、すべる途中に当たる形も見る
     page.on("request", (q) => { if (/\/api\/events$/.test(q.url()) && JSON.parse(q.postData() ?? "{}").event_type === "map_opened") page.searched++; }); },
   async check(page) {
     await waitAnswer(page);
