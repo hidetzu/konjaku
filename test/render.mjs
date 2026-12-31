@@ -1,14 +1,14 @@
 // 実描画を走らせる（2026-08-22 に suite へ割った。hidetzu/konjaku#187）。
 //
-//   node test/render.mjs                     ⚠ 全部
-//   node test/render.mjs --suite=next        ⚠ v0.1.0 の画面だけ（⚠ いまは これしかない）
+//   node test/render.mjs                     全部
+//   node test/render.mjs --suite=next        v0.1.0 の画面だけ（いまは これしかない）
 //
-// ⚠ **ケースはここに書かない**（⚠ 問いごとの `render/top-*.mjs` / `render/peel-*.mjs`。
-//   ⚠ **suite の名のファイルは、それを束ねるだけ**）。
-// ⚠ **道具もここに書かない。**
-// ⚠ **走った suite と件数は、⚠ 出力の1行目で名乗る**（⚠ 黙って絞らない）。
+// **ケースはここに書かない**（問いごとの `render/top-*.mjs` / `render/peel-*.mjs`。
+//   **suite の名のファイルは、それを束ねるだけ**）。
+// **道具もここに書かない。**
+// **走った suite と件数は、出力の1行目で名乗る**（黙って絞らない）。
 
-// ⚠ **2026-09-01 に、⚠ β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
+// **2026-09-01 に、β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
 import { readCases } from "./render-cases.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
@@ -30,7 +30,7 @@ if (problems.length) {
   console.error(`\x1b[31m画面の検査を集められない（${problems.length} 件）: ${problems.join(" ／ ")}\x1b[0m`);
   process.exit(1);
 }
-// ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
+// **知らない suite を黙って無視しない**（無視すると 0 件で緑になる）。
 const SUITES = { next: NEXT_CASES };
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
 if (SUITE && !SUITES[SUITE]) {
@@ -39,13 +39,13 @@ if (SUITE && !SUITES[SUITE]) {
 }
 const CASES = SUITE ? SUITES[SUITE] : [...NEXT_CASES];
 
-// ⚠ **1件だけ回せるようにする。**
+// **1件だけ回せるようにする。**
 //   79 件を全部回すと 5 分近くかかる。検査を1つ足すたび、あるいは
 //   「わざと壊して落ちることを確かめる」たびに全件を回していては、確認が高くつき、
 //   **確かめずに済ませる誘惑が生まれる**（実際、確認1つに 5 分かけていた）。
-//   ⚠ **CI と main では必ず全件を回す。** ここは手元で1件を見るためだけのもの。
+//   **CI と main では必ず全件を回す。** ここは手元で1件を見るためだけのもの。
 const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
-// ⚠ **外部に寄りかかるケースだけを切り出せるようにする。**
+// **外部に寄りかかるケースだけを切り出せるようにする。**
 //   `dep:"search"` は、地理院の住所検索（msearch）の応答が返ってこないと成立しない検査。
 //   実測（2026-08-17）で、住所検索は速いとき 0.4 秒・遅いとき 8.2 秒だった。
 //   アプリは 8 秒で中断する（掟のタイムアウト）ので、遅い回はアプリが正しく中断し、
@@ -56,14 +56,14 @@ const GROUP = process.argv.find((a) => a.startsWith("--group="))?.slice(8);
 if (GROUP && !["core", "search"].includes(GROUP)) {
   console.log(`\x1b[31m--group は core か search（来たのは ${GROUP}）\x1b[0m`); process.exit(1);
 }
-// ⚠ **同じ群を、⚠ 何本かに分けて同時に回すための口**（2026-08-22。hidetzu/konjaku#190）。
-//   ⚠ **`--shard=1/2` のように書く**（1 本目 / 全部で 2 本）。
-// ⚠ **交互に配る**（`i % n`）。⚠ **前半・後半で切らない。**
-//   ⚠ **実測（2026-08-22・手元）**: peel の 67 件は 0.9〜20.6 秒とばらつきが大きい。
-//     ⚠ 前半・後半で切ると偏るが、⚠ 交互なら 87s / 101s に収まる。
-// ⚠ **並び順に依存する。**⚠ ケースを足すと、⚠ どちらへ行くかは変わる。
-//   ⚠ **それでよい。**⚠ ケースどうしは独立していて、⚠ 順番に意味は無い
-//     （⚠ 意味があるなら、⚠ それは 1 つのケースにまとめるべきもの）。
+// **同じ群を、何本かに分けて同時に回すための口**（2026-08-22。hidetzu/konjaku#190）。
+//   **`--shard=1/2` のように書く**（1 本目 / 全部で 2 本）。
+// **交互に配る**（`i % n`）。**前半・後半で切らない。**
+//   **実測（2026-08-22・手元）**: peel の 67 件は 0.9〜20.6 秒とばらつきが大きい。
+//     前半・後半で切ると偏るが、交互なら 87s / 101s に収まる。
+// **並び順に依存する。**ケースを足すと、どちらへ行くかは変わる。
+//   **それでよい。**ケースどうしは独立していて、順番に意味は無い
+//     （意味があるなら、それは 1 つのケースにまとめるべきもの）。
 const SHARD = process.argv.find((a) => a.startsWith("--shard="))?.slice(8);
 let shardAt = 0, shardOf = 1;
 if (SHARD) {
@@ -97,19 +97,19 @@ const RUN = listed
   .filter((c) => !GROUP || (GROUP === "search" ? c.dep === "search" : c.dep !== "search"))
   .filter((c, i) => i % shardOf === shardAt);
 
-// ⚠ **走らせずに数だけ見る口**（`--count`）。⚠ **配線を確かめるために要る。**
-//   ⚠ **数えるのは「本当に回るもの」**（⚠ 別の数え方を持たない）。
-//   ⚠ **2026-08-22 まで、⚠ ここだけ別に数えていた**（`--shard` を見ておらず、
-//     ⚠ **1/2 でも 67 と名乗った**）。⚠ **いまは `RUN` をそのまま数える。**
+// **走らせずに数だけ見る口**（`--count`）。**配線を確かめるために要る。**
+//   **数えるのは「本当に回るもの」**（別の数え方を持たない）。
+//   **2026-08-22 まで、ここだけ別に数えていた**（`--shard` を見ておらず、
+//     **1/2 でも 67 と名乗った**）。**いまは `RUN` をそのまま数える。**
 if (process.argv.includes("--count")) {
   console.log(`${SUITE ?? "全部"} ${GROUP ?? "全部"}${SHARD ? ` ${SHARD}` : ""} ${RUN.length}`);
   process.exit(0);
 }
 // ---- ローカルサーバ ----
-// ⚠ **2026-09-01 に 1 本へまとめた**（`docs/adr/0080`）。
-//   ⚠ **前は 2 本立てていた**（⚠ β の `public/` と、⚠ v0.1.0 の `public-next/`）。
-//   ⚠ **器が 1 つになったので、⚠ 立てるのも 1 つ。**
-//   ⚠ **`NEXT_PORT` / `NEXT_BASE` はケースが使うので残す**（⚠ 名前だけ据え置き）。
+// **2026-09-01 に 1 本へまとめた**（`docs/adr/0080`）。
+//   **前は 2 本立てていた**（β の `public/` と、v0.1.0 の `public-next/`）。
+//   **器が 1 つになったので、立てるのも 1 つ。**
+//   **`NEXT_PORT` / `NEXT_BASE` はケースが使うので残す**（名前だけ据え置き）。
 const wantNext = RUN.some((c) => c.origin === NEXT_BASE);
 const nextServer = wantNext ? spawn(process.execPath, ["scripts/serve.mjs"], {
   env: { ...process.env, PORT: String(NEXT_PORT), SERVE_ROOT: "public" }, stdio: "ignore",
@@ -119,12 +119,12 @@ process.on("exit", stop);
 
 await new Promise((r) => setTimeout(r, 1200));
 
-// ⚠ **自分が立てたサーバに当たっているかを、⚠ 測る前に確かめる。**
-//   ⚠ **ポートを他人に取られていると、⚠ 相手の画面を黙って測ることになる。**
-//   ⚠ **配られた地図画面の HTML を手元と突き合わせる**
-//     （⚠ **1 バイトでも違えば、⚠ 別のワークツリーが配っている**）。
-//   ⚠ **2026-09-01 に、⚠ β の Service Worker の `VERSION` で見分けるのをやめた**（`docs/adr/0080`）。
-//     ⚠ **移行用の Service Worker は `VERSION` を持たない**（⚠ 控えないので、⚠ 版を数える意味が無い）。
+// **自分が立てたサーバに当たっているかを、測る前に確かめる。**
+//   **ポートを他人に取られていると、相手の画面を黙って測ることになる。**
+//   **配られた地図画面の HTML を手元と突き合わせる**
+//     （**1 バイトでも違えば、別のワークツリーが配っている**）。
+//   **2026-09-01 に、β の Service Worker の `VERSION` で見分けるのをやめた**（`docs/adr/0080`）。
+//     **移行用の Service Worker は `VERSION` を持たない**（控えないので、版を数える意味が無い）。
 if (wantNext) {
   const local = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   let got = null, err = null;
@@ -141,10 +141,10 @@ if (wantNext) {
 }
 await mkdir(OUT, { recursive: true });
 
-// ⚠ **ブラウザは、⚠ 本当に回すときになってから読み込む**（2026-08-22。hidetzu/konjaku#190）。
-//   ⚠ **`--count` は数えるだけなので、⚠ Playwright を要らない。**
-//   ⚠ **最上位で読み込んでいたせいで、⚠ 静的検査のジョブが落ちた**
-//     （⚠ **そこには Playwright を入れていない。**⚠ **手元には入っているので通っていた**）。
+// **ブラウザは、本当に回すときになってから読み込む**（2026-08-22。hidetzu/konjaku#190）。
+//   **`--count` は数えるだけなので、Playwright を要らない。**
+//   **最上位で読み込んでいたせいで、静的検査のジョブが落ちた**
+//     （**そこには Playwright を入れていない。****手元には入っているので通っていた**）。
 const { chromium } = await import("playwright");
 const browser = await chromium.launch();
 let failed = 0;
@@ -158,17 +158,17 @@ if (ONLY || GROUP || SHARD || NAMES_FILE) {
 }
 
 let retried = 0;      // 何回やり直したか。**必ず最後に出す**（黙って再試行しない）
-// ⚠ **ケースごとに「どれだけかかったか」と「外へ何本出たか」を控える**
+// **ケースごとに「どれだけかかったか」と「外へ何本出たか」を控える**
 //   （2026-08-22。hidetzu/konjaku#189）。
-//   ⚠ **どこが遅いかも、⚠ どれが外部に出るかも、⚠ いままで推測でしか語れなかった。**
-//   ⚠ **これは hidetzu/konjaku#190（並列化）と hidetzu/konjaku#191（外部を最小限に）の前提。**
-// ⚠ **ケースの中身は 1 つも変えていない。**⚠ **外側で数えるだけ。**
+//   **どこが遅いかも、どれが外部に出るかも、いままで推測でしか語れなかった。**
+//   **これは hidetzu/konjaku#190（並列化）と hidetzu/konjaku#191（外部を最小限に）の前提。**
+// **ケースの中身は 1 つも変えていない。****外側で数えるだけ。**
 const measured = [];
-// ⚠ **同じものを外へ 2 回取りに行かない**（2026-08-22。hidetzu/konjaku#191）。
-//   ⚠ **1 回目は必ず実物。**⚠ **返ってきたものをそのまま再生する**。
+// **同じものを外へ 2 回取りに行かない**（2026-08-22。hidetzu/konjaku#191）。
+//   **1 回目は必ず実物。****返ってきたものをそのまま再生する**。
 const shelf = createShelf();
-// ⚠ **外部とは「この検査が立てたサーバ以外」**。⚠ localhost は数えない
-// ⚠ **口が 2 つある**（β と v0.1.0）。⚠ **どちらも「外」ではない**（2026-08-29）。
+// **外部とは「この検査が立てたサーバ以外」**。localhost は数えない
+// **口が 2 つある**（β と v0.1.0）。**どちらも「外」ではない**（2026-08-29）。
 const OUTSIDE = (u) => /^https?:\/\//.test(u) && !u.startsWith(BASE) && !u.startsWith(NEXT_BASE);
 
 // 使い回しは、画面を開く前に、器（context）へ付ける。検査が自分で開く器とブラウザ（別のタブ、字の大きさ、別の端末）にも付く。
@@ -212,9 +212,9 @@ shareInBrowser(browser);
 const launch = chromium.launch.bind(chromium);
 chromium.launch = async (...options) => shareInBrowser(await launch(...options));
 for (const c of RUN) {
-  // ⚠ **再試行するのは `dep` が付いたケースだけ。** 付いていないケースの失敗は、
+  // **再試行するのは `dep` が付いたケースだけ。** 付いていないケースの失敗は、
   //   こちらの不具合なので隠さない。付いているものも **1 回だけ**。
-  //   ⚠ 2 回目も落ちたら落とす。「たまに落ちる」を「落ちない」に見せかけない。
+  //   2 回目も落ちたら落とす。「たまに落ちる」を「落ちない」に見せかけない。
   for (let attempt = 1; attempt <= (c.dep ? 2 : 1); attempt++) {
     const again = await runCase(c, attempt);
     if (!again) break;
@@ -229,16 +229,16 @@ async function runCase(c, attempt) {
   // スマホ幅でしか出ない壊れ方（タップ判定）を見るケースがあるので、画面はケースごとに指定できる
   // スマホ幅でしか出ない壊れ方を見るケースは、指（hasTouch）も一緒に再現する。
   // これが無いと @media (hover:none) が効かず、タッチ端末での見え方を測れない。
-  // ⚠ Service Worker を止める。
+  // Service Worker を止める。
   //   SW を localhost でも登録するようにした結果、**SW が出す通信は page.route を
   //   通らない**ため、落としたはずの経路が素通りして検査が不安定になった
   //   （落ちたり通ったりする＝いずれ無視される検査になる）。
   //   ここで見たいのは画面の振る舞いで、SW の振る舞いは別に見るべきもの。
-  // ⚠ **色みを明示する**（2026-08-26・hidetzu/konjaku#96）。
-  //   ⚠ **`prefers-color-scheme` を見るようにしたので、⚠ 既定に任せると
-  //     ⚠ ブラウザの既定（明るい）で全部が走る。**
-  //   ⚠ **いまあるケースは、⚠ 暗い色みの画面に対して書かれている。**⚠ だから ⚠ **暗いに固定する。**
-  //   ⚠ **明るい色みは、⚠ `colorScheme: "light"` を指定したケースが見る**（⚠ 混ぜない）。
+  // **色みを明示する**（2026-08-26・hidetzu/konjaku#96）。
+  //   **`prefers-color-scheme` を見るようにしたので、既定に任せると
+  //     ブラウザの既定（明るい）で全部が走る。**
+  //   **いまあるケースは、暗い色みの画面に対して書かれている。**だから **暗いに固定する。**
+  //   **明るい色みは、`colorScheme: "light"` を指定したケースが見る**（混ぜない）。
   sharing = !c.noShelf;
   const page = await browser.newPage({
     viewport: c.viewport ?? { width: 1200, height: 780 }, hasTouch: !!c.hasTouch,
@@ -246,7 +246,7 @@ async function runCase(c, attempt) {
     serviceWorkers: "block" });
   const errors = [], reqs = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
-  // ⚠ **外部が遅いときに何が起きたかを、あとから読めるようにしておく。**
+  // **外部が遅いときに何が起きたかを、あとから読めるようにしておく。**
   //   `LOG_SEARCH=1 npm run render` で、住所検索の要求・応答・失敗を時刻つきで出す。
   //   これで「アプリが 8 秒で中断した（掟どおり）」と「検査の書き方が悪い」を切り分けられた
   //   （2026-08-17: 実測で遅いとき 8.2 秒 → ERR_ABORTED → 候補が出ず時間切れ）。
@@ -260,57 +260,57 @@ async function runCase(c, attempt) {
       console.log(`      [FAIL] +${((Date.now()-t0)/1000).toFixed(1)}s ${r.failure()?.errorText} ${c.name}`); });
   }
   // 「実行時に外部へ出ていないこと」を検査できるように、出た先を全部控える
-  // ⚠ **これは「出そうとした先」。**⚠ **`page.route` で手元で返したものも 1 本と数える。**
-  //   ⚠ **検査の主張はこれでよい**（「アプリが叩こうとしたか」を見ているため）。
+  // **これは「出そうとした先」。****`page.route` で手元で返したものも 1 本と数える。**
+  //   **検査の主張はこれでよい**（「アプリが叩こうとしたか」を見ているため）。
   page.on("request", (r) => reqs.push(r.url()));
-  // ⚠ **本当に外へ出た本数は、⚠ 別に数える**（2026-08-22。hidetzu/konjaku#191）。
-  //   ⚠ **実際に踏んだ**: 塞いだケースの「外へ」が減って見えたが、⚠ **減っていたのは
-  //     「出そうとした数」**で、⚠ **手元で返した分まで数えていた。**
-  //   ⚠ **差し替えた応答には接続先が無い**（`serverAddr()` が `null`）。⚠ ここで分ける。
-  //   ⚠ **中断した要求は応答が来ない**ので、⚠ そもそも数に入らない。
+  // **本当に外へ出た本数は、別に数える**（2026-08-22。hidetzu/konjaku#191）。
+  //   **実際に踏んだ**: 塞いだケースの「外へ」が減って見えたが、**減っていたのは
+  //     「出そうとした数」**で、**手元で返した分まで数えていた。**
+  //   **差し替えた応答には接続先が無い**（`serverAddr()` が `null`）。ここで分ける。
+  //   **中断した要求は応答が来ない**ので、そもそも数に入らない。
   const sentOut = [];
   page.on("response", (res) => {
     const u = res.url();
     if (!OUTSIDE(u)) return;
     sentOut.push(res.serverAddr().then((a) => (a ? u : null)).catch(() => null));
   });
-  // ⚠ **ここから測る**（⚠ ページを開く前。⚠ 仕込みの時間も込みで見る）
+  // **ここから測る**（ページを開く前。仕込みの時間も込みで見る）
   const tCase = Date.now();
 
   try {
     // 通信断・無応答を作るケースは、ページを開く前に仕込む
     await c.setup?.(page);
-    // ⚠ **`goto` を渡せる**（2026-08-30）。⚠ **`referer` を付けて開く形が要る**
-    //   （⚠ 「新しいタブで開いた」＝ ⚠ 同じサイトの referrer なのに履歴が無い、を作る）。
+    // **`goto` を渡せる**（2026-08-30）。**`referer` を付けて開く形が要る**
+    //   （「新しいタブで開いた」＝ 同じサイトの referrer なのに履歴が無い、を作る）。
     await page.goto((c.origin ?? BASE) + c.path,
       { waitUntil: "domcontentloaded", timeout: 45000, ...(c.goto ?? {}) });
-    // ⚠ **開いた時点で例外が出ていたら、⚠ `check` より先に言う**（2026-10-10。hidetzu/konjaku#501）。
-    //   ⚠ **前は `check` のあとだけ見ていた。**⚠ **`check` が先に落ちると、⚠ 例外が報告されない。**
-    //   ⚠ **実際に踏んだ**: ⚠ 層を 1 枚にすると `layers[1].el` で例外が出て初期化が止まるのに、
-    //     ⚠ 落ちた理由は「場所が変わっても開いたまま」としか出ず、⚠ **原因が 1 か月分からなかった。**
-    //   ⚠ **両方で見る**（⚠ 開いた時点と、⚠ `check` のあと）。⚠ **`check` 中に出る例外もある。**
+    // **開いた時点で例外が出ていたら、`check` より先に言う**（2026-10-10。hidetzu/konjaku#501）。
+    //   **前は `check` のあとだけ見ていた。****`check` が先に落ちると、例外が報告されない。**
+    //   **実際に踏んだ**: 層を 1 枚にすると `layers[1].el` で例外が出て初期化が止まるのに、
+    //     落ちた理由は「場所が変わっても開いたまま」としか出ず、**原因が 1 か月分からなかった。**
+    //   **両方で見る**（開いた時点と、`check` のあと）。**`check` 中に出る例外もある。**
     if (errors.length) throw new Error(`JSエラー（開いた時点）: ${errors[0]}`);
     const detail = await c.check(page, reqs);
     // 描画自体は通っても、裏でエラーが出ていれば見逃さない
     if (errors.length) throw new Error(`JSエラー: ${errors[0]}`);
     console.log(`  \x1b[32m✓\x1b[0m ${c.name} — ${detail}${attempt > 1 ? " \x1b[33m（再試行で通過）\x1b[0m" : ""}`);
-    // ⚠ **通ったケースだけ数える**（⚠ 落ちたものは時間の意味が違う）
-    // ⚠ **「出そうとした数」と「本当に出た数」を、⚠ 分けて持つ。**
+    // **通ったケースだけ数える**（落ちたものは時間の意味が違う）
+    // **「出そうとした数」と「本当に出た数」を、分けて持つ。**
     const sent = (await Promise.all(sentOut)).filter(Boolean);
     measured.push({ name: c.name, ms: Date.now() - tCase,
       tried: reqs.filter(OUTSIDE).length, out: sent.length,
       hosts: [...new Set(sent.map((u) => { try { return new URL(u).host; } catch { return "?"; } }))],
-      // ⚠ **相手先ごと・種類ごとの本数**（2026-08-22。hidetzu/konjaku#191）。
-      //   ⚠ **名前だけでは、⚠ どこを減らせばよいか決められない。**
-      //   ⚠ **同じ相手でも、⚠ 絵と判定の材料は別もの。**⚠ **絵は差し替えてよいが、
-      //     ⚠ 材料を偽ると答えが変わる**（⚠ 分け方は `kindOfRequest` が正本）。
+      // **相手先ごと・種類ごとの本数**（2026-08-22。hidetzu/konjaku#191）。
+      //   **名前だけでは、どこを減らせばよいか決められない。**
+      //   **同じ相手でも、絵と判定の材料は別もの。****絵は差し替えてよいが、
+      //     材料を偽ると答えが変わる**（分け方は `kindOfRequest` が正本）。
       byHost: sent.reduce((m, u) => {
         let h = "?"; try { h = new URL(u).host; } catch { /* そのまま */ }
         const key = h + kindOfRequest(u);
         m[key] = (m[key] ?? 0) + 1; return m;
       }, {}) });
-    // ⚠ **印と実際の通信を突き合わせる。** 印が古くなると、再試行も切り分けも効かなくなる。
-    //   ⚠ 応答を差し替えているケースでも request は出るので、これは
+    // **印と実際の通信を突き合わせる。** 印が古くなると、再試行も切り分けも効かなくなる。
+    //   応答を差し替えているケースでも request は出るので、これは
     //     「印が付いているのに一度も検索しない」ほうだけを見る（片方向）。
     if (c.dep === "search" && !reqs.some((u) => /address-search/.test(u))) {
       failed++;
@@ -321,12 +321,12 @@ async function runCase(c, attempt) {
     failed++;
     console.log(`  \x1b[31m✗\x1b[0m ${c.name} — ${e.message.split("\n")[0]}`);
     if (errors.length) console.log(`      JSエラー: ${errors.join(" / ")}`);
-    // ⚠ **落ちたときだけ撮る。**
+    // **落ちたときだけ撮る。**
     //   以前は 75 件すべて撮っていたが、置き先の `.artifacts/` が隠しディレクトリで
     //   upload-artifact に既定で除外され、**1枚も保存されていなかった**（2026-08-15 に実測）。
     //   `if-no-files-found: ignore` だったので警告すら出ず、
     //   **撮影のコスト（実測 5.9 秒）だけ払って、見るものは何も残っていなかった。**
-    //   ⚠ スクリーンショットは assert に使っていない。落ちた画面を人が見るためだけのもの。
+    //   スクリーンショットは assert に使っていない。落ちた画面を人が見るためだけのもの。
     //   名前に使えない字（":" など）があると、成果物として残せない。
     await page.screenshot({ path: `${OUT}/${c.name.replace(/[（）\\/:*?"<>|\r\n]/g, "_")}.png` })
       .catch(() => {});
@@ -339,24 +339,24 @@ await browser.close();
 stop();
 
 console.log(`\n${"─".repeat(52)}`);
-// ⚠ **再試行を黙って飲み込まない。** 増えていくなら、外部が落ちているか検査が悪い
+// **再試行を黙って飲み込まない。** 増えていくなら、外部が落ちているか検査が悪い
 if (retried) console.log(`\x1b[33m⟳ 外部（住所検索）待ちで ${retried} 回やり直した\x1b[0m`);
 if (failed) { console.log(`\x1b[31m${failed} / ${RUN.length} 件が失敗\x1b[0m`); process.exit(1); }
-// ⚠ **SPEC の件数が、本当にこの数か。**
-//   ⚠ 静的検査からは実描画のケース数を数えられないので、**自分で名乗る**。
+// **SPEC の件数が、本当にこの数か。**
+//   静的検査からは実描画のケース数を数えられないので、**自分で名乗る**。
 //   実測（2026-08-19）: 検査を足したのに SPEC が古いまま緑で出た。
-// ⚠ `--only` のときは見ない（回した数と全件が違うのは、そう指示したから）。
+// `--only` のときは見ない（回した数と全件が違うのは、そう指示したから）。
 if (!ONLY && !NAMES_FILE) {
   const core = CASES.filter((c) => c.dep !== "search").length;
   const search = CASES.filter((c) => c.dep === "search").length;
-  // ⚠ **`docs/SPEC.md` に件数を書かない**（2026-08-22。hidetzu/konjaku#184。Owner 判断）。
-  //   ⚠ **前は「SPEC の件数 == 実際の数」を見ていた。**⚠ 主張は正しかったが、
-  //     ⚠ **検査を 1 件足すたびに人が同じ行を書き換える**ことになり、
-  //     ⚠ **良い変更を並行して 2 本走らせると必ず競合した**（2026-08-22 に同じ日で 3 回）。
-  //   ⚠ **競合中は CI が走らない**ので、⚠ 「CI が出ない」という形で詰まる。
-  // ⚠ **数が読めなくなったわけではない。**⚠ **ここで必ず名乗る。**⚠ この出力が正。
-  // ⚠ **書き戻されていないこと**は静的検査が見る（⚠ 書くと落ちる）。
-  // ⚠ **0 件で緑にしない**（⚠ 1 件も走っていないのに「描画できた」と言わない）。
+  // **`docs/SPEC.md` に件数を書かない**（2026-08-22。hidetzu/konjaku#184。Owner 判断）。
+  //   **前は「SPEC の件数 == 実際の数」を見ていた。**主張は正しかったが、
+  //     **検査を 1 件足すたびに人が同じ行を書き換える**ことになり、
+  //     **良い変更を並行して 2 本走らせると必ず競合した**（2026-08-22 に同じ日で 3 回）。
+  //   **競合中は CI が走らない**ので、「CI が出ない」という形で詰まる。
+  // **数が読めなくなったわけではない。****ここで必ず名乗る。**この出力が正。
+  // **書き戻されていないこと**は静的検査が見る（書くと落ちる）。
+  // **0 件で緑にしない**（1 件も走っていないのに「描画できた」と言わない）。
   if (!CASES.length) {
     console.log(`\x1b[31m✗ 実描画のケースが 1 件も無い（この検査が何も見ていない）\x1b[0m`);
     process.exit(1);
@@ -364,10 +364,10 @@ if (!ONLY && !NAMES_FILE) {
   console.log(`\x1b[32m✓ 数えた（実描画 ${CASES.length} / core ${core} / search ${search}）`
     + `。⚠ この数が正。⚠ docs/SPEC.md には書かない\x1b[0m`);
 }
-// ---- ⚠ どこに時間が要ったか・どれが外へ出たか ----
-// ⚠ **推測で最適化しない。**⚠ **測った値を、⚠ その場で出す**（2026-08-22。hidetzu/konjaku#189）。
-// ⚠ **これは hidetzu/konjaku#190（外部に出ないものだけ並列）と
-//   hidetzu/konjaku#191（外部を最小限に）が、⚠ 何を対象にできるかを決める材料。**
+// ---- どこに時間が要ったか・どれが外へ出たか ----
+// **推測で最適化しない。****測った値を、その場で出す**（2026-08-22。hidetzu/konjaku#189）。
+// **これは hidetzu/konjaku#190（外部に出ないものだけ並列）と
+//   hidetzu/konjaku#191（外部を最小限に）が、何を対象にできるかを決める材料。**
 if (measured.length) {
   const tot = measured.reduce((a, m) => a + m.ms, 0);
   const outside = measured.filter((m) => m.out > 0);
@@ -375,20 +375,20 @@ if (measured.length) {
   console.log(`\n\x1b[1m遅い順（上位 10）\x1b[0m`);
   for (const m of [...measured].sort((a, b) => b.ms - a.ms).slice(0, 10))
     console.log(`  ${(m.ms / 1000).toFixed(1).padStart(6)}s  外へ ${String(m.out).padStart(3)} 本  ${m.name.slice(0, 46)}`);
-  // ⚠ **本数の順でも出す**（2026-08-22）。⚠ **時間の順だけでは、⚠ 外への出方が見えない。**
-  //   ⚠ **時間と本数は比例しない**（実測: 699 本で 9.1s ／ 0 本で 10.1s）。
-  //   ⚠ **減らす先を選ぶには、⚠ 本数の物差しが要る。**
+  // **本数の順でも出す**（2026-08-22）。**時間の順だけでは、外への出方が見えない。**
+  //   **時間と本数は比例しない**（実測: 699 本で 9.1s ／ 0 本で 10.1s）。
+  //   **減らす先を選ぶには、本数の物差しが要る。**
   console.log(`\n\x1b[1m外へ多い順（上位 10）\x1b[0m`);
   console.log(`  ⚠ **本当に外へ出た本数**（⚠ かっこ内は「出そうとした数」。⚠ 差し替えた分を含む）`);
   for (const m of [...measured].sort((a, b) => b.out - a.out).slice(0, 10)) {
     console.log(`  ${String(m.out).padStart(5)} 本（試み ${String(m.tried).padStart(4)}）`
       + `  ${(m.ms / 1000).toFixed(1).padStart(6)}s  ${m.name.slice(0, 40)}`);
-    // ⚠ **相手先ごとに出す**（⚠ どこを減らせばよいかは、⚠ これが無いと決められない）
+    // **相手先ごとに出す**（どこを減らせばよいかは、これが無いと決められない）
     const per = Object.entries(m.byHost ?? {}).sort((a, b) => b[1] - a[1])
       .map(([h, n]) => `${h} ${n}`).join(" ／ ");
     if (per) console.log(`         ${per}`);
   }
-  // ⚠ **控えの効き目を名乗る。**⚠ **黙って減らさない**（⚠ 減った理由が読めなくなる）
+  // **控えの効き目を名乗る。****黙って減らさない**（減った理由が読めなくなる）
 {
   const t = shelf.stats();
   console.log(`\n\x1b[1m控え（同じものを 2 回取りに行かない）\x1b[0m`);
@@ -410,7 +410,7 @@ console.log(`\n\x1b[1m外部への出方\x1b[0m`);
     + `（⚠ **ジョブ全体ではない**。⚠ ブラウザの用意などは含まない）`);
 }
 
-// ⚠ 回していないケースを「描画できた」と言わない（--only のとき）
+// 回していないケースを「描画できた」と言わない（--only のとき）
 console.log(ONLY || NAMES_FILE
   ? `\x1b[33m${RUN.length} 件は描画できた（⚠ 全 ${CASES.length} 件のうち、選んだぶんだけ）\x1b[0m`
   : `\x1b[32m${RUN.length} 件すべて描画できた\x1b[0m`);
