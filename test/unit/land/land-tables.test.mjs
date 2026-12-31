@@ -1,0 +1,143 @@
+// 地形と明治期の区分の表（public/domain/land/）。資料の番号と色 → 資料キー → 今昔キー → 色の種類。
+//   答えは、ここに字で持つ。表のほうから作り直さない。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadScript } from "../lib.mjs";
+
+const KEY_FILES = ["domain/land/landform-keys.js", "domain/land/display-keys.js"];
+const { KonjakuLandformKeys, KonjakuDisplayKeys, KonjakuLandformTable, KonjakuLandCoverTable, KonjakuSwale } =
+  loadScript([...KEY_FILES, "domain/land/landform-table.js", "domain/land/land-cover-table.js", "swale.js"]);
+const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
+const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
+const { findLandformKey } = KonjakuLandformKeys, { DISPLAY_KEYS, LAND_DISPLAYS, createDisplayTable, findDisplayKey, findLandDisplay } = KonjakuDisplayKeys;
+const { findLandCover } = KonjakuLandCoverTable, findLandform = KonjakuLandformTable.createLandformTable(LANDFORM_JSON.codes);
+
+// 区分名、資料キー、色の種類、名が昔の姿を名指すか、国土地理院の番号
+const LANDFORMS = [
+  ["山地斜面等", "mountainSlope", "mountain", false, "10101 11201 11202 11203 11204 1010101"],
+  ["崖･段丘崖", "escarpment", "mountain", false, "10202 10204 2010201"],
+  ["地すべり地形", "landslide", "mountain", false, "10205 10206"],
+  ["台地･段丘", "terrace", "terrace", false, "10301 10302 10303 10304 10305 10306 10307 10308 10310 10312 10314 10508 2010101"],
+  ["山麓堆積地形", "footslopeDeposit", "fan", false, "10401 10402 10403 10404 10406 10407 3010101"],
+  ["扇状地", "alluvialFan", "fan", false, "10501 10502 3020101"],
+  ["自然堤防", "naturalLevee", "sand", false, "10503 3040101"],
+  ["天井川等", "raisedBedRiver", "sand", false, "10506 10507 10801"],
+  ["砂州・砂丘", "sandBarAndDune", "sand", false, "10504 10505 10512 3050101"],
+  ["凹地・浅い谷", "shallowDepression", "low", false, "10601 2010301"],
+  ["氾濫平野・海岸平野", "floodAndCoastalPlain", "low", false, "10701 10702 10705 3030101"],
+  ["後背低地･湿地", "backswamp", "low", false, "10703 10804 3030201"],
+  ["旧河道", "formerRiverChannel", "past-water", true, "10704 3040201 3040202"],
+  ["落堀", "scourHole", "past-water", false, "3040301"],
+  ["河川敷･浜", "riverbedAndBeach", "water", false, "10802 10803 10807 10808"],
+  ["水部", "waterBody", "water", false, "10805 10806 10901 10903 5010201"],
+  ["旧水部", "formerWater", "past-water", true, "10904 5010301"],
+  ["切土地", "cutLand", "low", false, "11001 11003 11009 11011 4010301"],
+  ["農耕平坦化地", "leveledFarmland", "low", false, "11002"],
+  ["干拓地", "polder", "past-water", true, "11008 4010101"],
+  ["盛土地･埋立地", "filledLand", "low", false, "11004 11005 11006 11007 11014 4010201"],
+  ["改変工事中", "underConstruction", "low", false, "11010"],
+  ["山地", "mountain", "mountain", false, "11"],
+  ["残丘状地形", "residualHill", "mountain", false, "12"],
+  ["カルスト地形", "karst", "mountain", false, "13"],
+  ["丘陵・小起伏地", "lowReliefHill", "mountain", false, "21"],
+  ["火山地形（明瞭）", "distinctVolcanicLandform", "mountain", false, "31"],
+  ["火山地形（やや不明瞭）", "indistinctVolcanicLandform", "mountain", false, "32"],
+  ["火山性丘陵", "volcanicHill", "mountain", false, "33"],
+  ["火山麓地形", "volcanicFootslope", "fan", false, "34"],
+  ["台地・段丘", "coarseMapTerrace", "terrace", false, "4 41"],
+  ["低地", "lowland", "low", false, "5 51"],
+  ["砂丘", "sandDune", "sand", false, "6 61"],
+  ["湖", "lake", "water", false, "7 71"],
+  ["山地・丘陵", "mountainAndHill", "mountain", false, "1"],
+  ["火山地形", "volcanicLandform", "mountain", false, "3"],
+];
+// 区分名、資料キー、凡例の色、線で描かれた物か
+const LAND_COVERS = [
+  ["砂礫地", "sandAndGravel", [254, 227, 200], false],
+  ["泥地", "muddyGround", [254, 200, 200], false],
+  ["泥炭地", "peatland", [228, 172, 123], false],
+  ["湿地", "wetland", [200, 200, 228], false],
+  ["干潟・砂浜", "tidalFlatAndBeach", [209, 234, 255], false],
+  ["河川・湖沼・海面", "openWater", [147, 200, 254], false],
+  ["田", "paddy", [251, 247, 176], false],
+  ["深田", "deepPaddy", [225, 227, 118], false],
+  ["塩田", "saltField", [227, 227, 200], false],
+  ["草地", "grassland", [162, 222, 162], false],
+  ["荒地", "uncultivatedLand", [173, 200, 147], false],
+  ["ヨシ", "reedBed", [119, 227, 201], false],
+  ["茅", "thatchGrass", [173, 255, 173], false],
+  ["堤防", "levee", [144, 73, 11], true],
+];
+const SOURCE_KEYS = [...LANDFORMS, ...LAND_COVERS].map(([, key]) => key);
+const NOT_LISTED = ["知らない区分", "", null, undefined, "constructor", "台地"];
+
+test("番号 → 資料キー: 100 の番号が、どれも決まった区分になる", () => {
+  const keyByCode = new Map(LANDFORMS.flatMap(([, key, , , codes]) => codes.split(" ").map((code) => [code, key])));
+  assert.equal(keyByCode.size, 100);
+  assert.deepEqual(Object.keys(LANDFORM_JSON.codes).sort(), [...keyByCode.keys()].sort(), "配っている表の番号と過不足が無い");
+  for (const [code, key] of keyByCode) {
+    assert.deepEqual({ ...findLandform(code) }, { key, displayKey: key }, code);
+    assert.equal(findLandform(Number(code)), findLandform(code), "数で渡しても同じ");
+  }
+});
+
+test("番号 → 資料キー: 表に無い番号は、区分にしない", () => {
+  for (const code of ["0", "2", "10100", "99999999", "旧水部", ...NOT_LISTED]) assert.equal(findLandform(code), null, String(code));
+});
+
+test("区分名 → 資料キー: 36 種。点の字だけが違う 2 つの台地も、別のキーになる", () => {
+  assert.equal(LANDFORMS.length, 36);
+  assert.deepEqual(Object.keys(LANDFORM_JSON.classes).sort(), LANDFORMS.map(([name]) => name).sort(), "配っている表の区分と過不足が無い");
+  for (const [name, key] of LANDFORMS) assert.equal(findLandformKey(name), key);
+  assert.notEqual(findLandformKey("台地･段丘"), findLandformKey("台地・段丘"));
+  for (const name of NOT_LISTED) assert.equal(findLandformKey(name), null, String(name));
+});
+
+test("今昔キー → 色の種類と、昔の姿を名指すか: 36 種とも決まったとおり。昔を名指す物は、昔の水の色", () => {
+  for (const [name, key, landType, namesPast] of LANDFORMS) assert.deepEqual({ ...findLandDisplay(findDisplayKey(key)) }, { landType, namesPast }, name);
+  for (const [key, { landType, namesPast }] of Object.entries(LAND_DISPLAYS)) if (namesPast) assert.equal(landType, "past-water", key);
+  for (const [, key] of LAND_COVERS) assert.equal(findLandDisplay(findDisplayKey(key)), null, "明治期の色は、資料の絵のまま");
+});
+
+test("色 → 資料キー: 14 色が決まった区分になり、swale.js と同じ答え", () => {
+  assert.equal(LAND_COVERS.length, 14);
+  assert.deepEqual(LAND_COVERS.map(([name]) => name), [...KonjakuSwale.SWALE].map((c) => c.name));
+  for (const [name, key, rgb, isLine] of LAND_COVERS) {
+    assert.deepEqual({ ...findLandCover(...rgb) }, { key, displayKey: key, isLine }, name);
+    assert.equal(KonjakuSwale.isLine(name), isLine, name);
+  }
+  // 色を 9 刻みで全部。凡例からずれた色も、当てはまらない色も入る
+  const nameByKey = new Map(LAND_COVERS.map(([name, key]) => [key, name]));
+  let matched = 0, unmatched = 0;
+  for (let r = 0; r < 256; r += 9) for (let g = 0; g < 256; g += 9) for (let b = 0; b < 256; b += 9) {
+    const landCover = findLandCover(r, g, b);
+    landCover ? matched++ : unmatched++;
+    if ((nameByKey.get(landCover?.key) ?? null) !== (KonjakuSwale.classify(r, g, b)?.name ?? null)) assert.fail(`${r},${g},${b} の答えが swale.js と違う`);
+  }
+  assert.ok(matched > 1000 && unmatched > 1000);
+});
+
+test("資料キー → 今昔キー: 50 が全部どれかに行き、使われない今昔キーが無い", () => {
+  assert.equal(new Set(SOURCE_KEYS).size, 50);
+  assert.deepEqual(Object.keys(DISPLAY_KEYS).sort(), [...SOURCE_KEYS].sort());
+  const used = new Set(LANDFORMS.map(([, key]) => findDisplayKey(key)));
+  assert.deepEqual(Object.keys(LAND_DISPLAYS).sort(), [...used].sort(), "地形の今昔キーに、色の種類が過不足なく在る");
+  for (const [, key] of LAND_COVERS) assert.ok(!used.has(findDisplayKey(key)), "地形と明治期を、1 つにまとめない");
+  for (const key of NOT_LISTED) assert.deepEqual([findDisplayKey(key), findLandDisplay(key)], [null, null], String(key));
+});
+
+test("どの色の種類も、theme.css に色が在る", () => {
+  const css = readPublic("theme.css");
+  for (const { landType } of Object.values(LAND_DISPLAYS)) assert.match(css, new RegExp(`--land-${landType}:#[0-9a-f]{6};`));
+});
+
+test("返る物に、日本語が無い", () => {
+  const returned = JSON.stringify([
+    Object.keys(LANDFORM_JSON.codes).map(findLandform), LANDFORMS.map(([name]) => findLandformKey(name)),
+    LAND_COVERS.map(([, , rgb]) => findLandCover(...rgb)), SOURCE_KEYS.map((key) => [findDisplayKey(key), findLandDisplay(key)]),
+  ]);
+  assert.ok(returned.length > 3000);
+  assert.match(returned, /^[\x20-\x7e]+$/);
+});
