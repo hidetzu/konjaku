@@ -4,6 +4,8 @@
 // 流れないまま緑にしない。次のときは、集めずに、わけを返す:
 //   検査（CASES）を出さないファイルが、道具の一覧に無い ／ CASES が 0 件 ／ 同じ名の検査が 2 つ在る ／ 道具の一覧に在るファイルが無い
 //   名の無い検査が在る ／ .mjs でないファイルが在る（.js や .MJS に検査を書いても、読まれない）
+//
+// 走者の終わり方（guardRun）も、ここに置く。ブラウザを立てずに確かめられるように、走者から分けてある。
 import { readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -51,4 +53,23 @@ export async function readCases() {
   const loaded = [];
   for (const file of listFiles()) loaded.push([file, await import(pathToFileURL(join(ROOT, CASE_FOLDER, file)).href)]);
   return gatherCases(loaded, { others: listOthers() });
+}
+
+// ---- 走者の終わり方 ----
+// 検査が画面に仕掛けた手（返事を作る関数など）が、だれも待っていない所で投げると、走者ごと止まり、落ちたと言わずに終わる。
+//   集めている間（検査を流している間と、ブラウザを閉じる間）は、止まらずに受け取る。走者が take で取り出して、そのとき流していた検査を落とす。
+//   集めるのをやめたあとに投げられた物と、fall に渡された物は、走者そのものが倒れたと見て、そう言って、すぐ 1 で終わる。
+//   終わりの番号は、はじめから 1 にしておく。arrive が呼ばれたとき（最後まで着いたとき）だけ 0 にする。途中で黙って終わっても、0 にならない
+export function guardRun({ host = process, say = console.log } = {}) {
+  const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
+  let strays = [], isCollecting = true;
+  const fall = (error) => { say(`\x1b[31m✗ 走者が倒れた（残りは流していない。通ったことにしない）: ${firstLine(error)}\x1b[0m`); host.exit(1); };
+  host.exitCode = 1;
+  for (const kind of ["uncaughtException", "unhandledRejection"]) host.on(kind, (error) => (isCollecting ? strays.push(firstLine(error)) : fall(error)));
+  return {
+    fall,
+    take: () => { const got = strays; strays = []; return got; },
+    stopCollecting: () => { isCollecting = false; },
+    arrive: () => { host.exitCode = 0; },
+  };
 }

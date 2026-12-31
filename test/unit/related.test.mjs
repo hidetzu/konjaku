@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chooseChecks, chooseFor, readChanged, readPublicGraph, readScreens } from "../related.mjs";
+import { chooseChecks, chooseFor, findLeaks, readChanged, readPublicGraph, readScreens } from "../related.mjs";
 
 const one = (name, start, opens, more = {}) => ({ name, file: "test/render/a.mjs", start, opens, reads: new Set(), tools: new Set(), ...more });
 const base = {
@@ -93,4 +93,44 @@ test("名を替えたファイルは、前の名と新しい名の両方が、�
     writeFileSync(join(folder, "fresh.js"), "const e = 5;\n");
     assert.deepEqual(readChanged(from, folder).sort(), ["fresh.js", "new.js", "old.js"]);
   } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test("読ませるファイルの名を組み立てている部品のページは、その拡張子のどれを触っても選ぶ", () => {
+  const composed = one("組み立てる部品", null, [], { file: "test/render/part2.mjs", readsAny: ["js"] });
+  const pick = (file) => chooseChecks({ ...base, cases: [...base.cases, composed], changed: [file] });
+  assert.equal(pick("public/pages/deep.js").stages[0].names.includes("組み立てる部品"), true);
+  assert.equal(pick("public/index.html").stages.flatMap((stage) => stage.names).includes("組み立てる部品"), false);
+});
+
+test("名を組み立てて読む計算の検査は、その道の頭で始まるファイルを触ったら選ぶ", () => {
+  const units = [...base.units, { file: "test/unit/sql.test.mjs", reads: new Set(), prefixes: ["migrations/"], isAlways: false }];
+  const pick = (file) => chooseChecks({ ...base, units, changed: [file], isOffScreen: () => true }).unitFiles;
+  assert.equal(pick("migrations/0001_first.sql").includes("test/unit/sql.test.mjs"), true);
+  assert.equal(pick("docs/SPEC.md").includes("test/unit/sql.test.mjs"), false);
+});
+
+test("読んだのに選ばれない組を、漏れとして返す", () => {
+  const chosenFor = (file) => new Set(file === "a.js" ? ["検査 1", "検査 2"] : ["検査 1"]);
+  assert.deepEqual(findLeaks({ reads: { "検査 1": ["a.js", "b.js"], "検査 2": ["a.js", "b.js"] }, chosenFor }), [{ name: "検査 2", file: "b.js" }]);
+  assert.deepEqual(findLeaks({ reads: { "検査 1": ["a.js", "b.js"] }, chosenFor }), []);
+});
+
+test("見つかった選び漏れが、いまは選ばれる", async () => {
+  const namesFor = async (file) => (await chooseFor([file])).stages.flatMap((stage) => stage.names);
+  const count = (names, part) => names.filter((name) => name.includes(part)).length;
+  // 部品だけのページが、名を組み立てて読むファイル
+  const answer = await namesFor("public/text/answer.js");
+  assert.equal(count(answer, "「近く」の地図の印") > 0 && count(answer, "「近く」の部品") > 0, true);
+  // 押した先で移る画面
+  assert.equal(count(await namesFor("public/pages/top.js"), "スマホで、保存した 1 件を開く"), 1);
+  assert.equal(count(await namesFor("public/pages/deep.css"), "散歩中の画面から、深掘り画面へ行ける"), 1);
+  // 組み立てた名で読む部品が、さらに借りるデータ
+  assert.equal(count(await namesFor("public/data/monument/all.json"), "「近く」の部品") > 0, true);
+  // 押すと、保存一覧画面へ移る
+  assert.equal(count(await namesFor("public/pages/saved.css"), "受け取ったあと、地図へまとめて飛ばさない"), 1);
+  // 名を組み立てて読む、計算の検査
+  const unitsFor = async (file) => (await chooseFor([file])).unitFiles;
+  assert.equal((await unitsFor("migrations/0002_handoff.sql")).filter((file) => /events-expiry|handoff-cleanup/.test(file)).length, 2);
+  assert.equal((await unitsFor("public/components/notice/notice.css")).includes("test/unit/components/notice.test.mjs"), true);
+  assert.equal((await unitsFor("public/components/search-box/search-box.css")).includes("test/unit/components/search-box.test.mjs"), true);
 });
