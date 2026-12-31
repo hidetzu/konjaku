@@ -14,6 +14,7 @@ import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
 import { createShelf } from "./render/shelf.mjs";
+import { MARK, createMistakes, judgeMistakes } from "./render/fake/mistakes.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
 
@@ -202,10 +203,13 @@ const shareReplies = async (context) => {
     return route.fulfill(rec);
   });
 };
+// 作り物のリポジトリが気づいた、検査の書き忘れ。器を開くたびに聞き始めるので、検査が自分で開いた物も、書き足さずに見る
+const mistakes = createMistakes();
+let running = null;   // いま流している検査
 const shareInBrowser = (b) => {
   const newContext = b.newContext.bind(b);   // newPage も、中でこれを呼ぶ
   // 「動きを減らす」設定で開く。途中の姿が出ないので、着くのを待たずに見られる。動きに関わる検査だけ、setup で withMotion を呼んで外す
-  b.newContext = async (options) => { const context = await newContext({ reducedMotion: "reduce", ...options }); await shareReplies(context); return context; };
+  b.newContext = async (options) => { const context = await newContext({ reducedMotion: "reduce", ...options }); mistakes.watch(context, running); await shareReplies(context); return context; };
   return b;
 };
 shareInBrowser(browser);
@@ -239,13 +243,14 @@ async function runCase(c, attempt) {
   //     ブラウザの既定（明るい）で全部が走る。**
   //   **いまあるケースは、暗い色みの画面に対して書かれている。**だから **暗いに固定する。**
   //   **明るい色みは、`colorScheme: "light"` を指定したケースが見る**（混ぜない）。
-  sharing = !c.noShelf;
+  sharing = !c.noShelf; running = c;
   const page = await browser.newPage({
     viewport: c.viewport ?? { width: 1200, height: 780 }, hasTouch: !!c.hasTouch,
     colorScheme: c.colorScheme ?? "dark",
     serviceWorkers: "block" });
   const errors = [], reqs = [];
-  page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
+  // わざとまちがえる検査（mistakes を書いた物）だけは、作り物の知らせを、画面のエラーに数えない。控えのほうで見る
+  page.on("pageerror", (e) => { if (!c.mistakes || !e.message.startsWith(MARK)) errors.push(String(e).slice(0, 160)); });
   // **外部が遅いときに何が起きたかを、あとから読めるようにしておく。**
   //   `LOG_SEARCH=1 npm run render` で、住所検索の要求・応答・失敗を時刻つきで出す。
   //   これで「アプリが 8 秒で中断した（掟どおり）」と「検査の書き方が悪い」を切り分けられた
@@ -276,6 +281,7 @@ async function runCase(c, attempt) {
   });
   // **ここから測る**（ページを開く前。仕込みの時間も込みで見る）
   const tCase = Date.now();
+  let passed = false, mistake = null;
 
   try {
     // 通信断・無応答を作るケースは、ページを開く前に仕込む
@@ -293,6 +299,9 @@ async function runCase(c, attempt) {
     const detail = await c.check(page, reqs);
     // 描画自体は通っても、裏でエラーが出ていれば見逃さない
     if (errors.length) throw new Error(`JSエラー: ${errors[0]}`);
+    mistake = judgeMistakes(mistakes.take(c), c.mistakes);
+    if (mistake) throw new Error(mistake);
+    passed = true;
     console.log(`  \x1b[32m✓\x1b[0m ${c.name} — ${detail}${attempt > 1 ? " \x1b[33m（再試行で通過）\x1b[0m" : ""}`);
     // **通ったケースだけ数える**（落ちたものは時間の意味が違う）
     // **「出そうとした数」と「本当に出た数」を、分けて持つ。**
@@ -317,10 +326,12 @@ async function runCase(c, attempt) {
       console.log(`  \x1b[31m✗\x1b[0m ${c.name} — dep:"search" の印が付いているのに、住所検索を1度も叩いていない（印が古い）`);
     }
   } catch (e) {
-    if (c.dep && attempt === 1) { await page.close(); return true; }   // やり直す
+    const found = passed ? [] : mistakes.take(c);
+    if (c.dep && attempt === 1 && !mistake && !found.length) { await page.close(); return true; }   // やり直す
     failed++;
     console.log(`  \x1b[31m✗\x1b[0m ${c.name} — ${e.message.split("\n")[0]}`);
     if (errors.length) console.log(`      JSエラー: ${errors.join(" / ")}`);
+    if (found.length) console.log(`      ${found.join(" / ")}`);
     // **落ちたときだけ撮る。**
     //   以前は 75 件すべて撮っていたが、置き先の `.artifacts/` が隠しディレクトリで
     //   upload-artifact に既定で除外され、**1枚も保存されていなかった**（2026-08-15 に実測）。
@@ -332,10 +343,14 @@ async function runCase(c, attempt) {
       .catch(() => {});
   }
   await page.close();
+  // 閉じる間ぎわに届いた分
+  const late = mistakes.take(c);
+  if (passed && late.length) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${c.name} — ${late.join(" ／ ")}`); }
   return false;
 }
 
 await browser.close();
+for (const { owner, text } of mistakes.takeRest()) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${owner?.name} — 終わったあとに: ${text}`); }
 stop();
 
 console.log(`\n${"─".repeat(52)}`);

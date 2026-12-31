@@ -12,7 +12,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const CASE_FOLDER = "test/render";
 
 // 検査を持たない道具。ここに無いファイルは、検査を出さなければ落ちる
-export const TOOLS = ["basemap-fake.mjs", "lib-map.mjs", "lib-page.mjs", "lib-saved.mjs", "lib.mjs", "shelf.mjs"];
+export const TOOLS = ["basemap-fake.mjs", "fake/land.mjs", "fake/mistakes.mjs", "fake/replies.mjs", "fake/repositories.mjs", "lib-map.mjs", "lib-page.mjs", "lib-saved.mjs", "lib.mjs", "shelf.mjs", "wait-until.mjs"];
 
 // フォルダの下のファイルを、下のフォルダも含めて、名の順で返す（フォルダからの道。区切りは /）
 const listAll = (folder) => readdirSync(folder, { recursive: true, withFileTypes: true })
