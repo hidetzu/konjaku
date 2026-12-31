@@ -84,8 +84,8 @@
   // 狭い幅の、板の高さと見かた（下の「狭い幅の板」）。
   let 高さ = 始まり.答え ? "hint" : "map";
   let 見る = 始まり.見方;
-  let cx = lon2px(始まり.lon);
-  let cy = lat2px(始まり.lat);
+  let cx = lon2px(始まり.point.lon);
+  let cy = lat2px(始まり.point.lat);
 
   // ⚠ **いま出している場所が、どこから来たか。**⚠ **正本はここ 1 つ。**
   //   前は ask() が、どの場合でも「いまいる場所」と書いていた。
@@ -106,7 +106,7 @@
       // 先に消す。置けなかったときに、前の場所を残さない
       sessionStorage.removeItem(覚えの鍵);
       sessionStorage.setItem(覚えの鍵, KonjakuWhere.覚える字(
-        { lat: px2lat(cy), lon: px2lon(cx), from: 出どころ, ll: 開いたll,
+        { point: centerPoint(), from: 出どころ, ll: 開いたll,
           見方: 見る, 答え: 高さ !== "map", 一覧から: 始まり.一覧から }));
     } catch { /* 置けなくても、この画面は動く */ }
   }

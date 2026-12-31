@@ -3,19 +3,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPlaceArg } = loadScript("place-arg.js"), { KonjakuMeasure } = loadScript("measure.js"), { WHERE } = loadScript("answer.js").KonjakuAnswer;
-const 読む = loadScript("where.js", { KonjakuPlaceArg, KonjakuMeasure }).KonjakuWhere;
-const 写す = (o) => ({ ...o });
+const { KonjakuPoint, KonjakuPlaceArg } = loadScript(["domain/point.js", "place-arg.js"]), { KonjakuMeasure } = loadScript("measure.js"), { WHERE } = loadScript("answer.js").KonjakuAnswer;
+const 読む = loadScript("where.js", { KonjakuPoint, KonjakuPlaceArg, KonjakuMeasure }).KonjakuWhere;
+const 写す = ({ point, ...o }) => ({ ...o, point: { ...point } });
 const 出どころ = [...KonjakuMeasure.ENTRIES], 見かたたち = ["map", "land", "meiji", "photo", "near"], 開き方たち = ["navigate", "reload", "back_forward", "prerender", undefined];
 const 行徳 = { lat: 35.6536, lon: 139.9021 }, 豊洲 = { lat: 35.6553, lon: 139.7967 }, URLの = "35.70000,139.60000";
 // ll は、開いた URL の場所の字。無ければ ""
 const 開く = ({ ll = "", ...ほか } = {}) => 写す(読む.始まり({ 覚え: null, 場所: KonjakuPlaceArg.readPlace({ ll }), ll, 開き方: "navigate", 見かたたち, 直前は一覧: false, ...ほか }));
-const 覚えた = (足す = {}) => 読む.覚える字({ ...行徳, from: "map", ll: "", 見方: "map", 答え: false, 一覧から: false, ...足す });
+const 覚えた = (足す = {}) => 読む.覚える字({ point: 行徳, from: "map", ll: "", 見方: "map", 答え: false, 一覧から: false, ...足す });
 const 言う = (始) => WHERE[読む.名乗り(始)];
 
 test("覚えが無いとき: URL の場所。無いか、読めなければ豊洲", () => {
-  assert.deepEqual(開く({ ll: URLの }), { lat: 35.7, lon: 139.6, from: "link", 見方: "map", 答え: true, 一覧から: false, 覚えから: false });
-  for (const ll of ["", "999,0", "駅"]) assert.deepEqual(開く({ ll, 直前は一覧: true }), { ...豊洲, from: "default", 見方: "map", 答え: false, 一覧から: false, 覚えから: false });
+  assert.deepEqual(開く({ ll: URLの }), { point: { lat: 35.7, lon: 139.6 }, from: "link", 見方: "map", 答え: true, 一覧から: false, 覚えから: false });
+  for (const ll of ["", "999,0", "駅"]) assert.deepEqual(開く({ ll, 直前は一覧: true }), { point: 豊洲, from: "default", 見方: "map", 答え: false, 一覧から: false, 覚えから: false });
 });
 
 test("出どころ、覚え、開き方のどの組でも、現在地で選んだ場所を、あとから「いまいる場所」と言わない", () => {
@@ -36,7 +36,7 @@ test("出どころ、覚え、開き方のどの組でも、現在地で選ん�
 
 test("覚えて思い出すと、場所・見かた・答えの段・名乗りが同じ。何度くり返しても変わらない", () => {
   const 元 = [
-    ["地図で選んだ場所", { ...開く(), ...行徳, from: "map" }],
+    ["地図で選んだ場所", { ...開く(), point: 行徳, from: "map" }],
     ["保存の一覧から開いた場所", 開く({ ll: URLの, 直前は一覧: true })],
     ["共有リンクの場所", 開く({ ll: URLの })],
     ["はじめの場所", 開く()],
@@ -49,14 +49,14 @@ test("覚えて思い出すと、場所・見かた・答えの段・名乗り�
       いま = 開く({ 覚え: 読む.覚える字({ ...いま, ll }) });   // 読み物や一覧から、場所の付かない URL へ戻る
       assert.deepEqual(いま, { ...前, 覚えから: true }, 何);
       assert.equal(言う(いま), 言う(前), 何);
-      assert.equal(KonjakuPlaceArg.場所のリンク(いま), KonjakuPlaceArg.場所のリンク(前), 何);
+      assert.equal(KonjakuPlaceArg.場所のリンク(いま.point), KonjakuPlaceArg.場所のリンク(前.point), 何);
     }
   }
 });
 
 test("新しく開いたリンクは、覚えていた場所に勝つ。別のリンクの覚えは、読み直しても使わない", () => {
-  for (const 開き方 of 開き方たち) assert.equal(開く({ 覚え: 覚えた({ ll: "35.10000,139.10000" }), ll: URLの, 開き方 }).lat, 35.7);
-  assert.equal(開く({ 覚え: 覚えた({ ll: URLの }), ll: URLの }).lat, 35.7);
+  for (const 開き方 of 開き方たち) assert.equal(開く({ 覚え: 覚えた({ ll: "35.10000,139.10000" }), ll: URLの, 開き方 }).point.lat, 35.7);
+  assert.equal(開く({ 覚え: 覚えた({ ll: URLの }), ll: URLの }).point.lat, 35.7);
   // 読めない URL でも、黙って前の場所を出さない
   assert.equal(開く({ 覚え: 覚えた(), ll: "駅" }).from, "default");
 });

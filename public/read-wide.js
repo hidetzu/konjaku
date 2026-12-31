@@ -22,7 +22,7 @@
     const p = KonjakuPlaceArg.readPlace(new URL(a.href).searchParams);
     return p.state === "ok" ? p : null;
   };
-  const 鍵 = (p) => `${p.lat},${p.lon}`;
+  const 鍵 = ({ lat, lon }) => `${lat},${lon}`;
   const 行 = () => [...items.querySelectorAll("a[href]")];
 
   // ---- 借りるもの ----
@@ -58,7 +58,7 @@
   const 選んだ印 = () => {
     for (const a of 行()) {
       const p = 場所(a);
-      if (p && 鍵(p) === いま) a.setAttribute("aria-current", "true");
+      if (p && 鍵(p.point) === いま) a.setAttribute("aria-current", "true");
       else a.removeAttribute("aria-current");
     }
   };
@@ -80,8 +80,8 @@
   //   前の場所の読み物は、押した時に外す。残すと、選んだ行と違う場所の答えが見える。
   const 間 = 200;
   function 開く(p, { すぐ = false } = {}) {
-    if (鍵(p) === いま) return;
-    いま = 鍵(p);
+    if (鍵(p.point) === いま) return;
+    いま = 鍵(p.point);
     document.body.classList.add("is-reading");
     reader.hidden = false;
     reader.replaceChildren();
@@ -90,13 +90,13 @@
     scrollTo({ top: 0, behavior: "instant" });
     // 読み込み直しと、地図から戻ったときに、同じ場所を開く。
     //   URL には載せない（載せると、保存した場所の座標が配信元へ届く）。
-    history.replaceState({ ...history.state, 読む: { lat: p.lat, lon: p.lon } }, "");
+    history.replaceState({ ...history.state, 読む: { lat: p.point.lat, lon: p.point.lon } }, "");
     clearTimeout(待ち);
     待ち = setTimeout(() => 描く(p), すぐ ? 0 : 間);
   }
 
   async function 描く(p) {
-    const 私 = 鍵(p);
+    const 私 = 鍵(p.point);
     let 型;
     try { 型 = await 借りる(); }
     catch (e) {
@@ -146,7 +146,7 @@
     } else if (いま === null) {
       const 並び = 行().map(場所).filter(Boolean);
       const 前 = history.state?.読む;
-      const p = (前 && 並び.find((x) => 鍵(x) === 鍵(前))) ?? 並び[0];
+      const p = (前 && 並び.find((x) => 鍵(x.point) === 鍵(前))) ?? 並び[0];
       if (p) 開く(p, { すぐ: true });
     }
     選んだ印();
@@ -155,8 +155,8 @@
   広い.addEventListener("change", 合わせる);
   // 共有の板を閉じると、履歴が 1 つ戻る（saved-page.js）。板を出しているあいだに選んだ場所を、戻った所にも書く。
   addEventListener("popstate", () => {
-    const p = いま && 行().map(場所).find((x) => x && 鍵(x) === いま);
-    if (p) history.replaceState({ ...history.state, 読む: { lat: p.lat, lon: p.lon } }, "");
+    const p = いま && 行().map(場所).find((x) => x && 鍵(x.point) === いま);
+    if (p) history.replaceState({ ...history.state, 読む: { lat: p.point.lat, lon: p.point.lon } }, "");
   });
   合わせる();
 })();

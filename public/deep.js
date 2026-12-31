@@ -78,8 +78,8 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       whySec.hidden = true;
       return;
     }
-    const { lon, lat } = arg;
-    const 名 = nameOf(arg);
+    const { point } = arg, { lon, lat } = point;
+    const 名 = nameOf(point);
     placeEl.textContent = 名 ?? KonjakuAnswer.WHERE.map;
 
     // 見出しは「問いへの近さ」順（docs/adr/0075）。散歩中の画面と同じ規則を使う。
@@ -323,7 +323,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
       const H = KonjakuAnswer.HAZARD;
       const a = document.createElement("a");
       a.id = "hazard"; a.className = "hazard";
-      a.href = H.url(arg.lat, arg.lon);
+      a.href = H.url(arg.point.lat, arg.point.lon);
       a.target = "_blank"; a.rel = "noopener";
       const k = document.createElement("span"); k.className = "hazard__k"; k.textContent = H.見る;
       const v = document.createElement("span"); v.className = "hazard__v"; v.textContent = H.添え;
