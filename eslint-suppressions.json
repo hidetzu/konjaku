@@ -329,11 +329,6 @@
       "count": 1
     }
   },
-  "test/unit/land/land-tables.test.mjs": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "test/unit/run.mjs": {
     "no-unused-vars": {
       "count": 1
