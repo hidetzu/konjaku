@@ -11,13 +11,14 @@ const openMap = ({ Fake, table, wiring, send, memory, cache, placeName, outside 
   searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt, track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
 });
 
-const openDeep = ({ Fake, table, wiring, deep, land, send, memory, cache }) => {
+const openDeep = ({ Fake, table, wiring, deep, land, send, memory, cache, saved, outside }) => {
   const landCovers = Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size));
   const drawDeep = wiring.createDeepPage({
     landforms: Fake.createFakeLandforms(table), landCovers, photos: Fake.createFakePhotos(),
     keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
     readMonuments: Fake.createFakeList("monuments").readAll, readLandArea: land.createReadLandArea(landCovers.readWithin),
     findElevation: land.createFindElevation(Fake.createFakeElevation().findAt), ...Fake.createFakeGround(), readPlaceMemory: memory.readPlaceMemory,
+    readSavedName: saved.createReadSavedName(() => localStorage), readLandCoverLegend: outside.swaleLegend, tilesUrl: outside.GSI, latest: outside.LATEST,
   });
   deep.start({ drawDeep, track: send.track });
   return drawDeep;
@@ -31,7 +32,7 @@ const createEntry = (open, parts, others, result = "") => [
   `${result}(${open})({ table, ${Object.keys(parts).join(", ")} });`,
   'document.documentElement.dataset.started = "";',   // 最後まで動いた印
 ].join("\n");
-const SHARED = { Fake: "/entries/fake-repositories.js", send: "/infra/measure/measure-send.js", memory: "/infra/place/place-memory.js", cache: "/infra/tab-cache.js" };
+const SHARED = { Fake: "/entries/fake-repositories.js", send: "/infra/measure/measure-send.js", memory: "/infra/place/place-memory.js", cache: "/infra/tab-cache.js", saved: "/infra/saved/saved-places.js", outside: "/infra/verify.js" };
 /** 本番の入口の住所 → 代わりに配る字。くわしく画面の入口は、広い幅の保存一覧画面が drawDeep を受け取る */
 export const FAKE_ENTRIES = {
   "/entries/index-entry.js": createEntry(openMap, { wiring: "/pages/map-wiring.js", placeName: "/infra/place/gsi-place-name.js", outside: "/infra/verify.js", ...SHARED }, ["/pages/menu.js"]),

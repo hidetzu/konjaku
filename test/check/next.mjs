@@ -25,6 +25,8 @@ head("本番が配っているもの");
 const NEXT = join(ROOT, "public");
 if (!existsSync(NEXT)) bad("public/ が無い（⚠ 本番が配る先）");
 else {
+  // くわしく画面の字を直に読む検査は、画面と、節に分けた 3 つを、つなげて見る
+  const DEEP_FILES = ["pages/deep.js", "pages/deep/near.js", "pages/deep/ground.js", "pages/deep/photos.js"];
 
   // **配っているものを、1 本ずつ数える。****拡張子で絞らない**（`_headers` も配信物）。
   //   **前は「β 版のファイルを引き込んでいないか」の節が作っていた。**
@@ -673,7 +675,7 @@ else {
       // **深掘り画面も、同じ規則で見出しを決める**（2026-08-31。Owner 指示）。
       //   **同じ場所で、トップは「ここは 田 でした」、深掘りは「ここは、川や海が…」だった。**
       //   **2 つの画面が、別の答えを見出しにしていた。**
-      const DEEP = readFileSync(join(NEXT, "pages/deep.js"), "utf8");
+      const DEEP = DEEP_FILES.map((f) => readFileSync(join(NEXT, f), "utf8")).join("\n");
       for (const [name, code, use] of [["top.js", TOP, "toPlaceText"], ["deep.js", DEEP, "composeHeadline"]]) if (!code.includes(`KonjakuHeadline.${use}(`))
         fails.push(name + " が headline.js の規則を通っていない（⚠ 2 つの画面が、別の見出しになる）");
       if (!/glossSrcEl\.textContent\s*=\s*label/.test(DEEP))
@@ -808,7 +810,7 @@ else {
     }
 
     // **碑があること ≠ 被災したこと。****断りを、画面が必ず言うこと。**
-    const DEEP = stripComments("pages/deep.js");
+    const DEEP = DEEP_FILES.map(stripComments).join("\n");
     if (!DEEP.includes("KonjakuAnswer.MONUMENT_NOTE") || !/碑があっても、この場所が被災したとは限りません/.test(stripComments("text/answer.js")))
       failures.push("「碑があっても、この場所が被災したとは限りません」を言っていない");
     // **この場所が被災した、と読める言い方をしていないか**（掟 §1）。
@@ -840,7 +842,7 @@ else {
     const failures = [];
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-    const DEEP = stripComments("pages/deep.js");
+    const DEEP = DEEP_FILES.map(stripComments).join("\n");
     // **HTML のコメントを先に落とす。****落とさないと、この検査を説明する
     //   コメントの字を、検査自身が拾う**（`CLAUDE.md` §5。何度も踏んでいる）。
     const HTML = readFileSync(join(NEXT, "deep.html"), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
@@ -1127,7 +1129,7 @@ else {
     // **画面が、因果でつないでいないか**（矢印も接続詞も置かない）。
     {
       const HTML = readFileSync(join(NEXT, "deep.html"), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
-      const JS = readFileSync(join(NEXT, "pages/deep.js"), "utf8")
+      const JS = DEEP_FILES.map((f) => readFileSync(join(NEXT, f), "utf8")).join("\n")
         .replace(BLOCK_COMMENT, " ").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
       if (!/id="groundSec"/.test(HTML)) failures.push("deep.html に地盤と揺れの節が無い");
       // **分離の線より上**（この地点そのものの話。まわりの記録ではない）
@@ -1434,7 +1436,7 @@ else {
     //   この節を説明したコメントの字を、検査自身が拾う**（実際に 2 件拾った）。
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-    const js = stripComments("pages/deep.js");
+    const js = DEEP_FILES.map(stripComments).join("\n");
     const ans = readFileSync(join(NEXT, "text/answer.js"), "utf8");
 
     // 境目は「近くにあるもの」の中の 1 行（2026-12-30）。一覧にも、行き先にもしない。
@@ -1442,7 +1444,7 @@ else {
     //   **ここは「そこに在るという事実」であって、行き先ではない。**
     if (!/id="near"[^>]*\shidden/.test(html)) failures.push("まわりの一覧（near）が既定で hidden ではない（⚠ 出せない土地でも出てしまう）");
     const build = js.match(/const surroundingRows = [\s\S]*?\n  \};/)?.[0] ?? "";
-    if (!build) failures.push("deep.js の「surroundingRows」を読めない（⚠ この検査が何も見ていない）");
+    if (!build) failures.push("くわしく画面の「surroundingRows」を読めない（⚠ この検査が何も見ていない）");
     if (/"(a|button|input)"/.test(build)) failures.push("まわりの行に押せるものがある（⚠ ここは行き先ではない）");
 
     // **字は `answer.js` が持つ**（`domain.md`）。**画面のコードが字を決めない。**
@@ -1777,7 +1779,7 @@ else {
     // **口を読み込んでいる画面が、口を使う相手より先に読んでいること。**
     //   **classic script は上から順に走る。****後ろだと、使う側から見えない。**
     for (const [html, active] of [["index.html", ["infra/verify.js", "pages/top.js"]],
-                                ["deep.html", ["infra/verify.js", "pages/deep.js"]]]) {
+                                ["deep.html", ["infra/verify.js", "entries/deep-entry.js"]]]) {
       const src = readFileSync(join(NEXT, html), "utf8");
       const order = scriptsOf(src.replace(/<!--[\s\S]*?-->/g, "")), position = (n) => order.indexOf(n);   // 走る順。先読みの行の並びは、名前の順でしかない
       if (position(button) < 0) { failures.push(`${html} が ${button} を読み込んでいない`); continue; }
