@@ -27,6 +27,25 @@ export const whenShown = (page, fn, arg = null) => page.waitForFunction(fn, arg,
 // 画面の外の数え（届いた返事、飛んだ計測）が 数 に届くまで
 export const untilCount = async (page, read, count) => { for (let i = 0; i < 200 && read() < count; i++) await page.waitForTimeout(50); };
 export const townNameFilled = (page) => whenShown(page, () => JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]")[0]?.name);
+// 途中の姿を、終わりと同じ確かめに通す（watchDrawn の check に渡す）。verify は、違えば落とす関数。isBlank は、読む物がまだ画面に無い姿
+export const sameAsEnd = (verify) => (now) => {
+  try { must(!now.isBlank, "出ていた物が消えた"); verify(now); } catch (error) { throw new Error(`待っている途中に出た姿: ${error.message}`); }
+  return true;
+};
+// 同じ。ただ、初めて出るまでは、まだ無くてよい。1 度出たあとに消えたら落とす
+export const sameOnceShown = (verify, isYet = () => false) => {
+  let isShown = false;
+  return (now) => {
+    if (!isShown && (now.isBlank || isYet(now))) return true;
+    isShown = true;
+    return sameAsEnd((seen) => { must(!isYet(seen), "出ていた物が消えた"); verify(seen); })(now);
+  };
+};
+// 進むだけで、戻らないことを見る。step は、いくつ目の姿か
+export const createForward = () => {
+  let reached = 0;
+  return (step, what) => { must(step >= reached, `前の姿に戻った: ${what}`); reached = step; };
+};
 export const deepReady = (page) => whenShown(page, () => !document.getElementById("readSec").hidden);
 
 export const waitAnswer = (page) => waitFor(page,

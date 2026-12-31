@@ -2,10 +2,11 @@
 import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must } from "../lib.mjs";
 import { metersPerPixel, shiftPlace, tileNumber, tilePosition } from "../../map-math.mjs";
-import { TOYOSU, KASUKABE, SP, waitFor, waitAnswer, openPage, PC } from "../lib-page.mjs";
+import { sameOnceShown, TOYOSU, KASUKABE, SP, waitFor, waitAnswer, openPage, PC } from "../lib-page.mjs";
 import { ALL_READ, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
 import { waitUntil } from "../wait-until.mjs";
+import { watchDrawn } from "../watch-drawn.mjs";
 
 export const CASES = [];
 // 「この一帯は」が数える範囲（地点を真ん中に、東西 600m・南北 400m ずつ）。経緯度と、段 16 の画素で
@@ -527,6 +528,17 @@ const areaPixels = (lon, lat) => {
     await waitFor(page, () => document.querySelector("#photoThen .frame__win"), "写真の枠");
     await replies.waitForEnd(); await page.locator("#photoThen").scrollIntoViewIfNeeded();
   };
+  // 途中の枠を読む。arrived は、その地点の絵が届いて、画面の聞き手も済んだか（setup で付ける印）
+  const readFrameDrawn = () => {
+    const f = document.getElementById("photoThen"), win = f?.querySelector(".frame__win");
+    if (!win) return { isBlank: true };
+    const w = win.getBoundingClientRect(), x = w.left + w.width / 2, y = w.top + w.height / 2;
+    return { year: f.querySelector(".frame__y").textContent.trim(), pressed: document.querySelector('.photo__era[aria-pressed="true"]')?.textContent, buttons: document.querySelectorAll(".photo__era").length,
+      image: [...f.querySelectorAll("img")].some((i) => { const r = i.getBoundingClientRect(); return i.complete && i.naturalWidth > 0 && r.left <= x && x < r.right && r.top <= y && y < r.bottom; }),
+      arrived: !!f.querySelector("img[data-point][data-arrived]"), dashed: getComputedStyle(win).borderTopStyle === "dashed",
+      windowText: [...win.children].filter((e) => !e.matches(".frame__cite, .frame__y")).map((e) => e.innerText ?? "").join("").trim(),
+      horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  };
   // 年代のボタンを端から押して、1 つずつ見る。heldYear は、絵を止めてある年代
   const inspectYears = async (page, heldYear = null) => {
     const frame = [];
@@ -541,11 +553,13 @@ const areaPixels = (lon, lat) => {
   CASES.push(withFakeLand(createToyosu(), {
     name: "深掘りの空中写真: 遅れて届いた絵は、届いてから写真の枠になる",
     path: "/about", origin: NEXT_BASE, viewport: SP,
-    setup: (page) => {
+    setup: async (page) => {
+      await page.addInitScript(() => document.addEventListener("load", ({ target }) => { if (target.tagName === "IMG") target.dataset.arrived = ""; }, true));
       const signal = new Promise((ok) => { letThrough = ok; });
       return page.route(/\/xyz\/fake-photo-1974\//, async (route) => { await signal; await route.fallback(); });
     },
     async check(page, _requests, replies) {
+      const drawn = await watchDrawn(page, readFrameDrawn);
       await openDeep(page, replies);
       const before = (await inspectYears(page, "1974–78")).frame.filter((w) => !w.image);
       must(before.length === 1 && before[0].dashed && !before[0].windowText,
@@ -557,6 +571,15 @@ const areaPixels = (lon, lat) => {
       const after = await inspectYears(page);
       must(after.frame.length === 9, `枠が 9（明治期・7 年代・現在）でない: ${after.frame.length}`);
       verifyFrame(after);
+      const years = after.frame.map(({ year }) => year);
+      await drawn.check("年代を替える間の枠", sameOnceShown((now) => {
+        must(years.includes(now.year), `年代に無い年: ${now.year}`);
+        must(now.year === now.pressed, `押した年代と、枠の年が違う: ${now.pressed} ／ ${now.year}`);
+        must(now.buttons === 9, `年代のボタンが 9 つでない: ${now.buttons}`);
+        // 絵が届くまでは、絵の無い枠で、字も無い。届いたら、終わりと同じ
+        if (!(now.dashed && !now.windowText && !now.arrived)) verifyFrame({ frame: [now], horizontalOverflow: now.horizontalOverflow });
+        else must(now.horizontalOverflow <= 0, `横に ${now.horizontalOverflow}px あふれている`);
+      }));
       return `${before[0].year}: 待つあいだは破線、届いたら写真の枠`;
     },
   }));
@@ -568,7 +591,8 @@ const areaPixels = (lon, lat) => {
   // **1 度ひらいて、幅だけを変えていく**（回転や窓の大きさを変えたときも合うこと）。
   // **写真を読めないと枠が 2 つに減り、窓は 160px より大きくなる。**そちらも見る。
   const markOffset = ([worldX, worldY]) => {   // 段 0 のタイルの位置。段 z では 2 の z 乗倍
-    return [...document.querySelectorAll(".frame")].filter((f) => f.checkVisibility() && f.querySelector("img")).map((f) => {
+    const pressed = document.querySelector('.photo__era[aria-pressed="true"]')?.textContent, buttons = document.querySelectorAll(".photo__era").length;
+    return { pressed, buttons, frame: [...document.querySelectorAll(".frame")].filter((f) => f.checkVisibility() && f.querySelector("img")).map((f) => {
       const win = f.querySelector(".frame__win"), w = win.getBoundingClientRect();
       const mark = getComputedStyle(win, "::after"), motion = new DOMMatrix(mark.transform);
       const edge = mark.boxSizing === "border-box" ? 0 : 2 * parseFloat(mark.borderLeftWidth);
@@ -586,7 +610,7 @@ const areaPixels = (lon, lat) => {
         marking: f.querySelectorAll("img[data-point]").length === 1 && point.i.hasAttribute("data-point"),
         fillsUp: Math.min(...imageList.map((e) => e.r.left)) <= w.left + 1 && Math.max(...imageList.map((e) => e.r.right)) >= w.right - 1
           && Math.min(...imageList.map((e) => e.r.top)) <= w.top + 1 && Math.max(...imageList.map((e) => e.r.bottom)) >= w.bottom - 1 };
-    });
+    }) };
   };
   for (const [name, frameCount, photos] of [
     ["9 つの枠", 9, "ok"],
@@ -595,29 +619,42 @@ const areaPixels = (lon, lat) => {
     name: `深掘りの空中写真: 真ん中の印が、どの幅でもその地点に重なる（${name}）`,
     path: "/about", origin: NEXT_BASE, viewport: { width: 320, height: 667 },
     async check(page, _requests, replies) {
-      await openDeep(page, replies);
       const [lat, lon] = TOYOSU.slice(3).split(",").map(Number), worldPosition = tilePosition(lon, lat, 0);
+      const drawn = await watchDrawn(page, markOffset, worldPosition);
+      await openDeep(page, replies);
       const max = [];
-      let previousArea = null;
+      let previousArea = null, previousCount = null;
+      const verifyMark = (width, w) => {
+        must(Math.abs(w.x) <= 2 && Math.abs(w.y) <= 2,
+          `幅 ${width}: ${w.year}の印が、その地点から横 ${w.x.toFixed(1)}px・縦 ${w.y.toFixed(1)}px ずれている`);
+        must(w.marking, `幅 ${width}: ${w.year}で、その地点の 1 枚に data-point が付いていない`);
+        must(w.fillsUp, `幅 ${width}: ${w.year}の窓に、絵の無い端がある`);
+        previousArea ??= w.area;
+        must(Math.abs(w.area / previousArea - 1) < 0.02, `幅 ${width}: ${w.year}だけ、写っている広さが違う`);
+      };
       for (const width of [320, 360, 390, 430, 667, 1280]) {
         await page.setViewportSize({ width, height: 667 });
         await replies.waitForEnd();
         const perYear = new Map();
         const click = await page.locator(".photo__era:visible").all();
+        let count = 0;   // 同時に見えている枠の数
         for (const b of click.length ? click : [null]) {
           await b?.click();
-          for (const w of await page.evaluate(markOffset, worldPosition)) perYear.set(w.year, w);
+          const { frame } = await page.evaluate(markOffset, worldPosition);
+          count = frame.length;
+          for (const w of frame) perYear.set(w.year, w);
         }
         const r = [...perYear.values()];
         must(r.length === frameCount, `幅 ${width}: 絵の枠が ${frameCount} でない: ${r.length}`);
-        for (const w of r) {
-          must(Math.abs(w.x) <= 2 && Math.abs(w.y) <= 2,
-            `幅 ${width}: ${w.year}の印が、その地点から横 ${w.x.toFixed(1)}px・縦 ${w.y.toFixed(1)}px ずれている`);
-          must(w.marking, `幅 ${width}: ${w.year}で、その地点の 1 枚に data-point が付いていない`);
-          must(w.fillsUp, `幅 ${width}: ${w.year}の窓に、絵の無い端がある`);
-          previousArea ??= w.area;
-          must(Math.abs(w.area / previousArea - 1) < 0.02, `幅 ${width}: ${w.year}だけ、写っている広さが違う`);
-        }
+        for (const w of r) verifyMark(width, w);
+        const isRightCount = (now) => now.frame.length === count || now.frame.length === previousCount;   // 幅を替える前の姿も入る
+        await drawn.check(`幅 ${width}`, sameOnceShown((now) => {
+          must(isRightCount(now), `見えている枠の数が違う: ${now.frame.length}`);
+          for (const w of now.frame) verifyMark(width, w);
+          // 枠は、年代を押しきってから数える。途中は、ボタンの数で見る。左の枠は、押した年代
+          must(now.buttons === frameCount && now.frame[0].year === now.pressed, `ボタンの数か、左の枠の年が違う: ${JSON.stringify(now)}`);
+        }, (now) => previousCount === null && !now.frame.length));
+        previousCount = count;
         max.push(`${width}: ${Math.max(...r.flatMap((w) => [Math.abs(w.x), Math.abs(w.y)])).toFixed(1)}px`);
       }
       return `いちばん大きいずれ ${max.join(" ／ ")}`;
