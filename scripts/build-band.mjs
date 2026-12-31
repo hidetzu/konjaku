@@ -1,13 +1,13 @@
-// <head> の共通の行と、上の帯とメニューを、1 か所（ここ）から全部の画面へ書き込む。
+// <head> の共通の行、上の帯とメニュー、先読みの行を、1 か所（ここ）から全部の画面へ書き込む。
 //
 //   node scripts/build-band.mjs           書き込む
 //   node scripts/build-band.mjs --check   書き込まずに、ずれている画面を言う（検査が使う）
 //
 // JS で差し込まない。差し込むと、JS が落ちたときに、規約やプライバシーポリシーへの道が消える。
-// 画面の HTML は、頭から最後の CSS の行までと、<header class="brand"> から </header> までを丸ごと置き換える。手で直さない。
+// 画面の HTML は、頭から最後の CSS の行まで、<header class="brand"> から </header> まで、modulepreload の行を丸ごと置き換える。手で直さない。
 // 件名の付いたメールのリンクは、本文の中（about の連絡先）のものも、ここの字にそろえる。
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SITE_ORIGIN } from "./site.mjs";
 
@@ -141,6 +141,17 @@ export const band = ({ here, back, root: isRoot }) => {
   return isRoot ? text.replaceAll('="./', '="/') : text;
 };
 
+// 先読み: HTML に書いた script から、import でたどる物の全部。script や import を替えたら、この道具を流す。
+//   合っているかは test/unit/script-order.test.mjs が、別にたどって見る。
+const preloads = (html, { root: isRoot }, dir) => {
+  const written = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script\b[^>]*\bsrc="\.?\/([^"]+)"/g)].map((m) => m[1]);
+  const files = new Set(written);
+  for (const from of files)   // たどりながら足す
+    for (const [, path] of readFileSync(join(dir, from), "utf8").matchAll(/^(?:import|export)\b[^;"']*["'](\.[^"']+)["']/gm)) files.add(posix.join(posix.dirname(from), path));
+  return [...files].filter((file) => !written.includes(file)).sort().map((file) => `<link rel="modulepreload" fetchpriority="low" href="${isRoot ? "/" : "./"}${file}">\n`).join("");
+};
+
+const currentPreloads = /(?:<link rel="modulepreload"[^>]*>\n)+/g;
 const currentHead = /^<!doctype html>[\s\S]*?<link rel="stylesheet"[^>]*>(?:\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)?<link rel="stylesheet"[^>]*>)*/;
 const currentBar = /<header class="brand">[\s\S]*?<\/header>/g;
 const withSubject = /href="mailto:[^"?]*\?[^"]*"/g;
@@ -153,7 +164,8 @@ export function align({ write: shouldWrite = false, dir = PUBLIC } = {}) {
     const count = (originalHtml.match(currentBar) ?? []).length;
     if (count !== 1) throw new Error(`${p.file} の帯が ${count} 個ある（1 個のはず）`);
     if (p.title && !currentHead.test(originalHtml)) throw new Error(`${p.file} の <head> が、<!doctype html> で始まり CSS の行で終わる形でない`);
-    const after = originalHtml.replace(currentHead, (current) => (p.title ? head(p) : current)).replace(currentBar, () => band(p)).replace(withSubject, () => `href="${mail}"`);
+    if (originalHtml.match(currentPreloads)?.length !== 1) throw new Error(`${p.file} の先読みの行が、1 つのまとまりでない`);
+    const after = originalHtml.replace(currentHead, (current) => (p.title ? head(p) : current)).replace(currentBar, () => band(p)).replace(currentPreloads, () => preloads(originalHtml, p, dir)).replace(withSubject, () => `href="${mail}"`);
     if (after === originalHtml) continue;
     mismatches.push(p.file);
     if (shouldWrite) writeFileSync(path, after);

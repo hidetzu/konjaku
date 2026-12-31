@@ -323,11 +323,11 @@ else {
 
   // ---- ⑫ 上の帯とメニューが、どの画面でも同じか ----
   //
-  // 帯と <head> の共通の行は、scripts/build-band.mjs の 1 か所から、全部の HTML へ書き込む。
+  // 帯と、<head> の共通の行と、先読みの行は、scripts/build-band.mjs の 1 か所から、全部の HTML へ書き込む。
   //   JS で差し込まないのは、JS が落ちたときに案内が消えるから。写しなので、ずれを機械で見る。
   // どの画面からも、地図・保存した場所・サイトの案内へ行ける。ページの下には案内を置かない。
   {
-    const failures = align({ dir: NEXT }).map((f) => `${f}: <head> か帯が、1 か所の形とずれている（node scripts/build-band.mjs で書き直す）`);
+    const failures = align({ dir: NEXT }).map((f) => `${f}: <head> か帯か先読みの行が、1 か所の形とずれている（node scripts/build-band.mjs で書き直す）`);
     // 場所のページ（place/）だけは、帯を持たない（作るのは scripts/build-place.mjs）
     const present = htmlFiles.filter((f) => !f.startsWith("place/")).sort().join(" ");
     const write = bandPages.map((p) => p.file).sort().join(" ");
@@ -356,7 +356,7 @@ else {
       if (order.some((i) => i < 0) || order[0] > order[1]) failures.push(`${f}: saved-places.js・saved-count.js・menu.js の読み込みが欠けているか、順が違う`);
     }
     failures.length
-      ? bad(`上の帯か <head> がそろっていない: ${failures.join(" ／ ")}`)
+      ? bad(`上の帯か <head> か先読みの行がそろっていない: ${failures.join(" ／ ")}`)
       : ok(`上の帯は ${bandPages.length} 枚とも 1 か所から作った同じもので、地図・保存した場所・案内の 4 つへ行ける`);
   }
 
