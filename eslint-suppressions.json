@@ -9,32 +9,7 @@
       "count": 1
     }
   },
-  "public/domain/land/land-cover-classes.js": {
-    "no-warning-comments": {
-      "count": 17
-    }
-  },
-  "public/domain/place/url.js": {
-    "no-warning-comments": {
-      "count": 17
-    }
-  },
-  "public/pages/about.js": {
-    "no-warning-comments": {
-      "count": 2
-    }
-  },
   "public/pages/deep.js": {
-    "no-warning-comments": {
-      "count": 42
-    }
-  },
-  "public/pages/saved-page.js": {
-    "no-warning-comments": {
-      "count": 10
-    }
-  },
-  "public/pages/take.js": {
     "no-warning-comments": {
       "count": 1
     }
@@ -45,9 +20,6 @@
     },
     "no-var": {
       "count": 5
-    },
-    "no-warning-comments": {
-      "count": 2
     }
   },
   "public/pages/top.js": {
@@ -58,34 +30,9 @@
       "count": 127
     }
   },
-  "public/source/land.js": {
-    "no-warning-comments": {
-      "count": 32
-    }
-  },
-  "public/source/land/ground.js": {
-    "no-warning-comments": {
-      "count": 2
-    }
-  },
-  "public/source/measure/measure-send.js": {
-    "no-warning-comments": {
-      "count": 21
-    }
-  },
-  "public/source/measure/measure.js": {
-    "no-warning-comments": {
-      "count": 59
-    }
-  },
   "public/source/nearby/monuments.js": {
     "no-warning-comments": {
       "count": 1
-    }
-  },
-  "public/source/saved/saved-places.js": {
-    "no-warning-comments": {
-      "count": 43
     }
   },
   "public/source/verify.js": {
@@ -93,24 +40,9 @@
       "count": 28
     }
   },
-  "public/sw.js": {
-    "no-warning-comments": {
-      "count": 22
-    }
-  },
-  "public/text/answer.js": {
-    "no-warning-comments": {
-      "count": 37
-    }
-  },
-  "public/text/escape-html.js": {
-    "no-warning-comments": {
-      "count": 7
-    }
-  },
   "public/text/words.js": {
     "no-warning-comments": {
-      "count": 45
+      "count": 1
     }
   },
   "scripts/build-muni.mjs": {

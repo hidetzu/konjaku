@@ -1,4 +1,4 @@
-/* 「近く」の印。色と段は theme.css から借りる。 */
+/* 「近く」の印。色と段は、共通の CSS から借りる。 */
 .near-marks, .near-marks *{box-sizing:border-box}
 .near-marks[hidden], .near-mark[hidden], .near-marks__list[hidden]{display:none}
 

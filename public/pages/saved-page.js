@@ -1,8 +1,8 @@
-// 保存した場所の一覧（/saved）。
+// 保存した場所の一覧。
 //
-// ここでやること: 控えを読む → 並べる → 1 件を選んだら渡す（広い幅は深掘り、狭い幅は地図のその場所）
+// ここでやること: 控えを読む → 並べる → 1 件を選んだら渡す（広い幅はくわしく画面、狭い幅は地図のその場所）
 //   1 件を消す・元に戻す
-//   別の端末へ手渡す（2026-09-01 にここへ移した。前は地図の画面の板にあった）
+//   別の端末へ手渡す
 // ここでやらないこと:
 //   保存する（地図の画面が持つ）
 //   同じ場所かの判定・外し方と戻し方・混ぜ方（saved-places.js が持つ）
@@ -58,10 +58,10 @@ import * as KonjakuWhen from "../text/when.js";
   const items = $("listItems");
   let list = [];   // いま並べている控え。正本は置き場にある（ほかのタブも書く）
 
-  // 受け取り口から来たとき、何が起きたかを言う（docs/adr/0026）。
+  // 受け取り口から来たとき、何が起きたかを言う。
   //   数は URL か、このタブの置き場（受け取り口から「戻る」で帰ってきたとき）で渡ってくる。
   //   0 件のときも黙らない（「押したのに何も起きない」に見える）。
-  //   ⚠ 数えたのは受け取り口。ここでは数え直さない（2 か所で数えると食い違う）。
+  //   数えたのは受け取り口。ここでは数え直さない（2 か所で数えると食い違う）。
   function announceReceipt() {
     const u = new URL(location.href);
     let receiptParams = u.searchParams.has("added") ? u.searchParams : null;
@@ -90,7 +90,7 @@ import * as KonjakuWhen from "../text/when.js";
 
   // ---- 並べる ----
   //
-  // ほかのタブが控えを変えたら、並べ直す（docs/adr/0065 の追記）。
+  // ほかのタブが控えを変えたら、並べ直す。
   //   変わっていない行には触らない。作り直すと、読んでいる所とフォーカスが飛ぶ。
   const emptyText = { h: document.querySelector(".list__emptyH"), p: document.querySelector(".list__emptyP") };
   emptyText.absent = [emptyText.h.textContent, emptyText.p.textContent];
@@ -290,12 +290,11 @@ import * as KonjakuWhen from "../text/when.js";
 
   // ---- 別の端末へ手渡す ----
   //
-  // サーバに置かない（docs/adr/0048）。URL に載せて渡す。
-  //   要るものが何も無く、言えなくなることが 1 つも無い。そこが 5 段目（同期）との違い。
+  // サーバに置かず、URL に載せて渡す。
   // 詰め方と混ぜ方は saved-places.js の 1 か所。ここは口を呼ぶだけ。
   //
   // 圧縮はブラウザの CompressionStream。無い環境では生で渡す（件数は減るが渡せる）。
-  //   実測（2026-08-29・test/check/saved.mjs）: 名前つき 50 件で 生 5521 文字 → 圧縮 941 文字。
+  //   名前つき 50 件で、生 5521 文字 → 圧縮 941 文字（test/check/saved.mjs）。
   //   字への直し方（base64url）は saved-places.js が持つ。ここで書き直さない。
   //     渡す側と受け取る側で食い違うと、例外にならず「読めない」だけが返る。
   const compressed = async (text) => {
@@ -304,14 +303,8 @@ import * as KonjakuWhen from "../text/when.js";
     return S.bytes2b64(new Uint8Array(await new Response(s).arrayBuffer()));
   };
 
-  // 受け取るのは /take（2026-08-30）。地図の上では受けない。
-  //   前は location.pathname に戻していたので、トップで受けていた。
-  //
-  // 荷物は # に載せる。? だと配信元へ届く（2026-08-30 に直した）。
-  //   クエリは HTTP のリクエスト行に載るので、開いた瞬間に保存した場所ぜんぶが
-  //   配信元（Cloudflare）へ届いていた。画面は「サーバを通さずに渡す」と言っている。
-  //   フラグメントはリクエストに含まれない。ブラウザの中だけに残る。
-  //   これで、画面の字が字義どおりになる（ADR 0069 の意図）。
+  // 荷物は # に載せる。? だと、開いた瞬間に、保存した場所ぜんぶが配信元へ届く。
+  //   # から後ろはリクエストに含まれない。画面は「サーバを通さずに渡す」と言っている。
   async function handUrl() {
     // 渡すのは、いまの控え。知らせが届いていないこともあるので、作る直前に読み直す。
     //   読めない・1 件も無いときは渡さない（null）。何が起きたかは、合わせた画面が言う。
@@ -322,13 +315,8 @@ import * as KonjakuWhen from "../text/when.js";
   }
   const linkFor = (payload) => `${location.origin}/take#${payload}`;
 
-  // 渡せる長さの上限。実測で決めている（2026-08-29・Chromium・tmp/measure-urllen.mjs）。
-  //   50 件 1168 文字 / 100 件 2033 / 500 件 9172 / 700 件 12829 まで開けた。
-  //   1000 件 18172 文字で 431（配信側のヘッダ上限。16KB）。
-  //   ⚠ 以前は 2000 文字で止めていた。実測の 6 分の 1 で、100 件の手前で止まっていた。
-  //     止めていたのは受け取る側ではなく、こちらの自主規制だった。
-  //   ⚠ 12000 にするのは、配信の 16KB より手前で止めるため。
-  //     受け取る側（LINE やメール）が折り返すかどうかは測っていない。だから余白を残す。
+  // 渡せる長さの上限（tmp/measure-urllen.mjs で測った）。18172 文字で、配信側のヘッダ上限（16KB）に当たって 431 になる。その手前で止める。
+  //   受け取る側（LINE やメール）が折り返すかどうかは測っていない。だから余白を残す。
   const MAX_LINK_LENGTH = 12000;
 
   // ---- 合言葉（引換券）----
@@ -489,11 +477,8 @@ import * as KonjakuWhen from "../text/when.js";
   handOut.addEventListener("click", async () => {
     const url = await makeLink();
     if (!url) return;
-    // 送る口。⚠ URL だけを渡す。題も説明も付けない（2026-08-31 に外した）。
-    //   付けていたときは、共有シートの先で題・説明・URL がつながり、
-    //   貼っても開けなかった（Owner が実機で 2 度踏んだ。2 度目は URL の末尾に字が付いていた）。
-    //   つなぎ方は受け取ったアプリが決めるので、こちらでは前にも後ろにも置けない。
-    //   場所を送る口（#share）も、前から URL だけを渡している。そちらに揃えた。
+    // 送る口。URL だけを渡す。題も説明も付けない。
+    //   付けると、共有シートの先で題・説明・URL がつながり、貼っても開けないことがある。つなぎ方は受け取ったアプリが決める。
     if (navigator.share) {
       try { await navigator.share({ url }); return; }
       catch (e) { if (e?.name === "AbortError") return; }
@@ -502,8 +487,7 @@ import * as KonjakuWhen from "../text/when.js";
     await copyTo(url, sendButtonSays);
   });
 
-  // 写す口。⚠ URL だけを写す。題も説明も付けない。
-  //   共有シートの「コピー」で貼っても開けない、という報告から分けた（2026-08-30）。
+  // 写す口。URL だけを写す。共有シートの「コピー」は、貼っても開けないことがある。
   $("handCopy").addEventListener("click", async () => {
     const url = await makeLink();
     if (!url) return;
@@ -514,11 +498,7 @@ import * as KonjakuWhen from "../text/when.js";
   narrowQuery.onWidthChange(fit);   // 行き先と字が幅で違う
   if (hasSheetHistory()) openSheet();
 
-  // 受け取るのは /take だけ（2026-08-30。Owner 判断）。
-  //   前はここにも板があり、リンクで来た人を地図の上で受けていた。
-  //   同じ問いに答える画面が 2 つあると、片方だけ直る。実際にそうなった
-  //   （URL の掃除が「いまはしない」にしか無かった）。
-  //   だから手渡しのリンクも /take へ向ける（下の handUrl）。
+  // 受け取るのは受け取り画面だけ。同じ問いに答える画面が 2 つあると、片方だけ直る。
 
   // ほかのタブが控えを変えたとき。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
@@ -527,7 +507,6 @@ import * as KonjakuWhen from "../text/when.js";
 
   // ---- 計測 ----
   //   開いたことだけを数える。何件あるか・どこを保存したかは送らない。
-  //   ⚠ 1 件以上でも、0 件でも、読めなくても、必ずここを 1 回だけ通す（合わせる の中に置かない）。
-  //     前は 1 件以上のとき手前で抜けていて、その人の分が届いていなかった（docs/adr/0102 の追記）。
+  //   1 件以上でも、0 件でも、読めなくても、必ずここを 1 回だけ通す（合わせる の中に置かない）。
   KonjakuTelemetry.track("page_load", { page: "saved" });
 })();

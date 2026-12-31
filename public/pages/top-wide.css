@@ -1,9 +1,9 @@
 /* 地図の画面の、広い幅の置き場。左に板、残りは全部地図。
-   index.html が media="(min-width:700px)" で読む。だから狭い幅の最初の絵は、これを待たない。
+   HTML が media="(min-width:700px)" で読む。だから狭い幅の最初の絵は、これを待たない。
    置き場だけを持つ。部品の見た目は、狭い幅と同じ物を使う。
-   top-later.css があとに来て、同じ強さなら勝つので、#app を付けて書く。
+   あとから読む CSS は、同じ強さなら勝つので、#app を付けて書く。
 
-   答えを地図に重ねない。前は真ん中の柱に重ねていて、選んだ場所のすぐ南が隠れた（2026-12-30。オーナーが形を決めた）。
+   答えを地図に重ねない。重ねると、選んだ場所のすぐ近くが隠れる。
    地図の箱を板の右から始める。印も地図も箱の真ん中に置くので、板の分をずらす計算は要らない。 */
 :root{
   --side:calc(320px + env(safe-area-inset-left));
@@ -20,7 +20,7 @@
   content:""; position:absolute; inset:0; z-index:5; pointer-events:none;
   border:3px solid var(--action); box-shadow:inset 0 0 0 2px var(--pin-ring);
 }
-/* 印や色の名（components/map-hint）。印の名は、上へマウスを移して読める */
+/* 印や色の名。印の名は、上へマウスを移して読める */
 .map-hint{
   position:absolute; z-index:4; box-sizing:border-box; width:max-content; max-width:min(20rem, calc(100% - var(--pad-sm)));
   padding:var(--gap-sub) var(--gap-row); border:1px solid var(--line-strong); border-radius:.375rem;
@@ -41,7 +41,7 @@
   max-height:none; gap:0;
 }
 
-/* 5 つの見かた。狭い幅の下の帯と同じ物を、板の頭に置く。並びの順は、top.js が Tab の順もそろえる。
+/* 5 つの見かた。狭い幅の下の帯と同じ物を、板の頭に置く。並びに合わせて、Tab の順も画面のコードがそろえる。
    字を大きくして並ばないときは、2 段に折る。 */
 #app .tabs{
   order:-1; position:static; flex:none; height:auto; padding:0; margin-inline:calc(var(--pad-md) * -1); z-index:auto;
