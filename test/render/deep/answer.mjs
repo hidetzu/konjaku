@@ -3,8 +3,12 @@ import { NEXT_BASE, must } from "../lib.mjs";
 import { TOYOSU, URAYASU, KASUKABE, SP, waitFor, whenShown, deepReady, waitAnswer, openPage, PC } from "../lib-page.mjs";
 import { isAnswerVisible } from "../lib-page.mjs";
 import { surroundingsReady } from "../lib-page.mjs";
+import { ALL_READ, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
 
 export const CASES = [];
+// 作り物の土地。どの取得先も読めて、値が在る
+const land = { places: [createPlace("豊洲", TOYOSU.slice(3), ALL_READ)], townName: "偽物町" };
 
 CASES.push({
   // **深掘り画面は、文章だけで 7.8 画面続いていた**（実測 2026-09-02・本番・豊洲・375×667）。
@@ -195,13 +199,14 @@ CASES.push(
     },
   },
 
-  {
+  withFakeLand(land, {
     // **押しても何も起きない導線を置かない**（`docs/adr/0026`）。
     //   **深掘り画面へ行く道が無ければ、作った意味が無い。**
     name: "散歩中の画面から、深掘り画面へ行ける",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-    async check(page) {
-      await waitAnswer(page); await openPage(page);
+    path: "/about", origin: NEXT_BASE, viewport: SP,
+    async check(page, _requests, replies) {
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+      await waitAnswer(page); await openPage(page); await replies.waitForEnd();
       const r = await page.evaluate(() => {
         const a = document.getElementById("deepLink");
         const b = a.getBoundingClientRect();
@@ -215,6 +220,7 @@ CASES.push(
       await page.locator("#deepLink").click();
       await waitFor(page,
         () => (document.getElementById("gloss")?.textContent ?? "").trim().length > 2, "深掘りの答え");
+      await deepReady(page); await replies.waitForEnd();
       const linkTarget = await page.evaluate(() => ({
         answer: document.getElementById("gloss").textContent.trim(),
         section: document.querySelectorAll(".why__k").length,
@@ -224,7 +230,7 @@ CASES.push(
       must(linkTarget.section >= 2, `深掘り画面で成り立ちが出ない（${linkTarget.section} 節）`);
       return `「${r.text}」${r.w}x${r.h} → ${linkTarget.section} 節`;
     },
-  },
+  }),
 );
 
 CASES.push(
@@ -355,18 +361,18 @@ CASES.push(
   },
 );
 
-CASES.push({
+CASES.push(withFakeLand(land, {
   // **深掘り画面の主役は「どう変わったか」**（2026-08-29。Owner 判断）。
   //   **時間の流れが、いちばん先に理解できること。**
   //   **明治期 → 空中写真の年代 → いま を、並べる**（切り替えない）。
   //     **切り替えると、前の絵を覚えていないと比べられない。**
   // **絵の中身は読まない。****「この年代に何が写っているか」はこちらでは言わない**（掟 §1）。
   name: "深掘り画面は、どう変わったかを先に見せる",
-  path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
-  async check(page) {
+  path: "/about", origin: NEXT_BASE, viewport: PC,
+  async check(page, _requests, replies) {
+    await page.goto(`${NEXT_BASE}/deep?${TOYOSU}`, { waitUntil: "domcontentloaded" });
     await waitFor(page, () => document.querySelectorAll(".frame").length > 0, "並べた絵");
-    await deepReady(page);
-    await whenShown(page, () => document.querySelectorAll(".photo__era").length >= 5 && document.querySelectorAll(".frame__win img").length >= 2);
+    await deepReady(page); await replies.waitForEnd();
     const r = await page.evaluate(() => ({
       section: [...document.querySelectorAll(".sec")].filter((e) => !e.hidden)
         .map((e) => e.querySelector("h2").textContent.trim()),
@@ -391,7 +397,7 @@ CASES.push({
     must(/同じ広さ/.test(r.note), `同じ広さで切り取っていると言っていない: ${r.note}`);
     return `${r.section.join(" → ")}・${r.frame.length} 枚と年代 ${r.era.length}`;
   },
-});
+}));
 
 // 「なぜこうなった」で、人の手が入った地形を読めないとき、自然の地形だけを黙って出さない（掟 §1）。
 //   実際に黙っていた（2026-12-29）。盛土の説明が消えるだけで、手が入っていない土地と見分けられなかった。
@@ -487,11 +493,12 @@ for (const [name, ll, emerges] of [
 //
 // **`history.length` では分からない**（実測 2026-08-30: 直接ひらいても 2）。
 //   **`document.referrer` なら分かれる。**
-CASES.push({
+CASES.push(withFakeLand(land, {
   name: "深掘り画面を直接ひらいたら、行き先を言う字にする",
-  path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
-  async check(page) {
-    await whenShown(page, () => document.getElementById("back").getAttribute("href") !== "./");
+  path: "/about", origin: NEXT_BASE, viewport: PC,
+  async check(page, _requests, replies) {
+    await page.goto(`${NEXT_BASE}/deep?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+    await deepReady(page); await replies.waitForEnd();
     const r = await page.evaluate(() => {
       const a = document.getElementById("back");
       return { text: a.textContent.trim(), linkTarget: a.getAttribute("href"),
@@ -505,7 +512,7 @@ CASES.push({
     must(/ll=\d/.test(r.linkTarget ?? ""), `地図へ場所を渡していない: ${r.linkTarget}`);
     return `「${r.text}」→ ${r.linkTarget}`;
   },
-});
+}));
 
 // **明治期の区分にも、出典の解説が添う**（2026-10-03。`docs/adr/0110`）。
 //

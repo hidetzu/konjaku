@@ -3,6 +3,9 @@ import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must } from "../lib.mjs";
 import { metersPerPixel, shiftPlace, tileNumber, tilePosition } from "../../map-math.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, waitAnswer, openPage, PC } from "../lib-page.mjs";
+import { ALL_READ, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
+import { waitUntil } from "../wait-until.mjs";
 
 export const CASES = [];
 // 「この一帯は」が数える範囲（地点を真ん中に、東西 600m・南北 400m ずつ）。経緯度と、段 16 の画素で
@@ -517,27 +520,46 @@ const areaPixels = (lon, lat) => {
     }
   }
 
+  // ここから下は、作り物の土地で見る
+  const createToyosu = (land) => ({ places: [createPlace("豊洲", TOYOSU.slice(3), { ...ALL_READ, ...land })] });
+  const openDeep = async (page, replies) => {
+    await page.goto(`${NEXT_BASE}/deep?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+    await waitFor(page, () => document.querySelector("#photoThen .frame__win"), "写真の枠");
+    await replies.waitForEnd(); await page.locator("#photoThen").scrollIntoViewIfNeeded();
+  };
+  // 年代のボタンを端から押して、1 つずつ見る。heldYear は、絵を止めてある年代
+  const inspectYears = async (page, heldYear = null) => {
+    const frame = [];
+    for (const button of await page.locator(".photo__era:visible").all()) {
+      const year = await button.innerText();
+      await button.click();
+      frame.push(await waitUntil(() => page.evaluate(visibleFrame), (w) => w.year === year && w.image === (year !== heldYear) && w.dashed === !w.image, { label: `${year}の枠` }));
+    }
+    return { frame, horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) };
+  };
   let letThrough = () => {};
-  CASES.push({
+  CASES.push(withFakeLand(createToyosu(), {
     name: "深掘りの空中写真: 遅れて届いた絵は、届いてから写真の枠になる",
-    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    path: "/about", origin: NEXT_BASE, viewport: SP,
     setup: (page) => {
       const signal = new Promise((ok) => { letThrough = ok; });
-      return stop((id, confirmation) => !confirmation && id === "gazo1"
-        && (async (route) => { await signal; await route.fallback(); }))(page);
+      return page.route(/\/xyz\/fake-photo-1974\//, async (route) => { await signal; await route.fallback(); });
     },
-    async check(page) {
-      const before = (await inspect(page)).frame.filter((w) => !w.image);
+    async check(page, _requests, replies) {
+      await openDeep(page, replies);
+      const before = (await inspectYears(page, "1974–78")).frame.filter((w) => !w.image);
       must(before.length === 1 && before[0].dashed && !before[0].windowText,
         `待つあいだの枠が「絵の無い枠」1 つでない: ${JSON.stringify(before)}`);
       await page.locator(".photo__era", { hasText: before[0].year }).click();
       must(await page.locator("#photoThen.frame--none").count() === 1, "待つあいだに、写真の枠になっている");
       letThrough();
       await waitFor(page, () => !document.querySelector("#photoThen.frame--none"), "遅れて届く絵の枠");
-      verifyFrame(await inspect(page));
+      const after = await inspectYears(page);
+      must(after.frame.length === 9, `枠が 9（明治期・7 年代・現在）でない: ${after.frame.length}`);
+      verifyFrame(after);
       return `${before[0].year}: 待つあいだは破線、届いたら写真の枠`;
     },
-  });
+  }));
 
   // **真ん中の印が、その地点の画素に重なること**（2026-12-29）。
   //   **絵を px で置いていたので、窓が 160px でない幅では印がずれていた**
@@ -566,21 +588,20 @@ const areaPixels = (lon, lat) => {
           && Math.min(...imageList.map((e) => e.r.top)) <= w.top + 1 && Math.max(...imageList.map((e) => e.r.bottom)) >= w.bottom - 1 };
     });
   };
-  for (const [name, frameCount, decide] of [
-    ["9 つの枠", 9, () => null],
-    ["写真を読めず 2 つに減った枠", 2, (id) => id !== "seamlessphoto" && drop],
-  ]) CASES.push({
+  for (const [name, frameCount, photos] of [
+    ["9 つの枠", 9, "ok"],
+    ["写真を読めず 2 つに減った枠", 2, { error: "noConnection" }],
+  ]) CASES.push(withFakeLand(createToyosu({ photos }), {
     name: `深掘りの空中写真: 真ん中の印が、どの幅でもその地点に重なる（${name}）`,
-    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 667 },
-    setup: stop(decide),
-    async check(page) {
-      await inspect(page);
+    path: "/about", origin: NEXT_BASE, viewport: { width: 320, height: 667 },
+    async check(page, _requests, replies) {
+      await openDeep(page, replies);
       const [lat, lon] = TOYOSU.slice(3).split(",").map(Number), worldPosition = tilePosition(lon, lat, 0);
       const max = [];
       let previousArea = null;
       for (const width of [320, 360, 390, 430, 667, 1280]) {
         await page.setViewportSize({ width, height: 667 });
-        await page.waitForTimeout(150);
+        await replies.waitForEnd();
         const perYear = new Map();
         const click = await page.locator(".photo__era:visible").all();
         for (const b of click.length ? click : [null]) {
@@ -601,5 +622,5 @@ const areaPixels = (lon, lat) => {
       }
       return `いちばん大きいずれ ${max.join(" ／ ")}`;
     },
-  });
+  }));
 }
