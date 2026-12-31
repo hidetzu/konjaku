@@ -8,7 +8,7 @@ import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
 
 export const CASES = [];
 const 束 = "/data/monument/all.json", 道 = "/data/walk.json";
-const 所 = { 深川: [35.672062, 139.799647], 富岡: [35.672062, 139.799647], 豊洲: [35.6553, 139.7967], 東陽: [35.67355, 139.81303], 点線だけ: [35.67281, 139.80396],   // 番号 7 と 8 のまん中。320px では、どちらも画面の外
+const 所 = { 深川: [35.672062, 139.799647], 富岡: [35.672062, 139.799647], 豊洲: [35.6553, 139.7967], besideStop: [35.6730, 139.7985], 東陽: [35.67355, 139.81303], 点線だけ: [35.67281, 139.80396],   // 番号 7 と 8 のまん中。320px では、どちらも画面の外
   金沢: [36.5613, 136.6563], 帯広: [42.924, 143.196], 山: [43.45, 142.95] };
 const 足す = (name, 始め, check, more = {}) => CASES.push({ name: `「近く」の画面: ${name}`, path: 始め ? `/?ll=${所[始め]}` : "/",
   origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more, check,
@@ -107,16 +107,16 @@ const nearTrail = async (page) => {
 // 境目の答えを止めておき、無いと分かる時を、押しの前と後に決めて作る
 for (const before of [true, false])
   足す(`何も無いと分かるのが、${before ? "押す前（席が決まったあと）" : "押したすぐあと"}でも、「地図」へ戻って「ありません」と言い、前の印も一覧も高さの色も残らない`, "金沢", async (page) => {
-    const left = async () => ({ 高さ: await 高さを見る(page), ...await page.evaluate(() => ({ 印: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).length, 行: document.querySelectorAll("#nearList li").length })) });
+    const left = async () => ({ 高さ: await 高さを見る(page), ...await page.evaluate(() => ({ 印: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).length, 行: document.querySelectorAll("#nearList li").length, markLegend: document.querySelectorAll("#legend li").length })) });
     const back = async (when) => {
       const r = await 見る(page), l = await left();
       must(r.見 === "map" && r.一行 === nothingNear, `${when}、「地図」へ戻らないか、無いと言わない: ${await nearTrail(page)} ${JSON.stringify(r)}`);
-      must(!l.印 && !l.行 && !l.高さ.色 && !l.高さ.説明 && l.高さ.出典 === "ふつう" && !r.札, `${when}、前の印か一覧か高さの色が残っている: ${await nearTrail(page)} ${JSON.stringify([l, r.札])}`);
+      must(!l.印 && !l.行 && !l.markLegend && !l.高さ.色 && !l.高さ.説明 && l.高さ.出典 === "ふつう" && !r.札, `${when}、前の印・一覧・印の説明・高さの色のどれかが残っている: ${await nearTrail(page)} ${JSON.stringify([l, r.札])}`);
     };
     await 答え待ち(page); await 近くへ(page); await 色が(page, "ok");
     await 待つ(page, () => document.querySelector("#nearList li"), "金沢の一覧が出る");   // 境目の答えが届くまで、行は出ない
     const had = await left();
-    must(had.印 && had.行 && had.高さ.色 && had.高さ.説明, `金沢で、印・一覧・高さの色が出ていない（この検査が何も見ていない）: ${JSON.stringify(had)}`);
+    must(had.印 && had.行 && had.markLegend && had.高さ.色 && had.高さ.説明, `金沢で、印・一覧・印の説明・高さの色が出ていない（この検査が何も見ていない）: ${JSON.stringify(had)}`);
     if (!before) await page.locator('#modes [data-mode="map"]').click();
     await page.evaluate(() => { Konjaku.border = () => new Promise((ok) => { window.sendNone = () => ok({ ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } }); }); });
     await watchNear(page);
@@ -308,6 +308,50 @@ for (const [width, height, scale] of [[844, 390, 1], [1280, 360, 1], [1280, 600,
   return "境目";
 });
 
+for (const [placeName, width, height] of [["富岡", 390, 664], ["豊洲", 390, 664], ["金沢", 320, 568], ["金沢", 390, 664], ["富岡", 1280, 800], ["金沢", 1280, 800]])
+足す(`印の説明は、見えている印の種類だけを並べ、ほかの物と重ならず、「地図」へ戻すと消える（${placeName}・幅 ${width}）`, placeName, async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "印の説明が出る");
+  if (placeName === "金沢") await 待つ(page, () => document.querySelector(".near-height-key")?.checkVisibility(), "土地の高さの説明が出る");
+  await passTime(page, 1500);   // 碑・境目・目印は、別々に届く
+  const r = await page.evaluate(() => {
+    const rectOf = (e) => e.getBoundingClientRect(), L = rectOf(document.getElementById("legend")), isNarrow = innerWidth < 700, cardRect = rectOf(document.getElementById("card")), searchRect = rectOf(document.getElementById("bar"));
+    // 真ん中が、板と検索欄に隠れていない印
+    const isSeen = (s) => [...document.querySelectorAll(`#nearby ${s}`)].some((e) => { const q = rectOf(e), x = q.x + q.width / 2, y = q.y + q.height / 2;
+      return e.checkVisibility() && x >= 0 && x <= innerWidth && y <= innerHeight && (isNarrow ? y > searchRect.bottom && y < cardRect.top : x > cardRect.right); });
+    const overlaps = ["#heightKey > *", "#attrib", ".me", ".me-label", "#bar"].filter((s) => { const e = document.querySelector(s), q = e?.checkVisibility() ? rectOf(e) : null; return q && q.left < L.right && L.left < q.right && q.top < L.bottom && L.top < q.bottom; });
+    return { names: [...document.querySelectorAll("#legend li")].map((e) => e.innerText.trim()), expected: [[".near-dot--monument", "災害の碑"], [".near-dot--border", "土地の境目"], [".near-mark", "散歩道の目印"]].filter(([s]) => isSeen(s)).map(([, n]) => n),
+      visible: document.getElementById("legend").checkVisibility(), overlaps, sampleColors: [...document.querySelectorAll("#legend .near-mark__n")].map((e) => getComputedStyle(e).backgroundColor), markColor: getComputedStyle(document.querySelector("#nearby .near-mark__n") ?? document.body).backgroundColor };
+  });
+  must(r.visible && r.names.length && r.names.join() === r.expected.join(), `見えている印と、説明が違う: ${JSON.stringify(r)}`);
+  must(!r.overlaps.length, `印の説明が ${r.overlaps} に重なる`);
+  must(r.sampleColors.every((c) => c === r.markColor), "説明の色が、地図の印と違う");
+  await page.locator('#modes [data-mode="map"]').click();
+  must(!await page.locator("#legend").isVisible() && !await page.locator("#legend li").count(), "「地図」へ戻しても、印の説明が残っている");
+  return r.names.join("、");
+}, { viewport: { width, height }, setup: async (page) => { await watchTime(page); await 標高を返す(page); } });
+
+足す("番号とごく近い所では「ここ」の点が上に出て、番号を押して真上へ移ると、番号が読める", "besideStop", async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
+  const r = await page.evaluate(() => { const me = document.querySelector(".me"), b = me.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    const disc = [...document.querySelectorAll(".near-mark__n")].map((e) => e.getBoundingClientRect()).some((d) => d.left < b.right && b.left < d.right && d.top < b.bottom && b.top < d.bottom);
+    const pressed = document.elementFromPoint(x, y)?.closest(".near-mark")?.innerText ?? "";
+    me.style.pointerEvents = "auto"; const top = document.elementFromPoint(x, y) === me; me.style.pointerEvents = "none";
+    return { x, y, disc, pressed, top }; });
+  must(r.disc, "「ここ」と番号が重なっていない（この検査が何も見ていない）");
+  must(r.top, "「ここ」の点が、番号の下に隠れている");
+  must(r.pressed.startsWith("6"), `押しが番号に届かない: ${JSON.stringify(r)}`);
+  await page.mouse.click(r.x, r.y);
+  await 待つ(page, () => document.querySelector(".near-mark[aria-current]")?.innerText.startsWith("6") && !document.getElementById("map").hasAttribute("data-sliding"), "押した番号の真上へ移る");
+  await passTime(page, 300);
+  const onStop = await page.evaluate(() => { const rectOf = (s) => document.querySelector(s).getBoundingClientRect(), disc = rectOf(".near-mark[aria-current] .near-mark__n"), label = rectOf(".me-label"), me = document.querySelector(".me");
+    me.style.pointerEvents = "auto"; const covered = document.elementFromPoint(disc.left + disc.width / 2, disc.top + disc.height / 2) === me; me.style.pointerEvents = "none";
+    return { covered, labelAbove: label.bottom <= disc.top + 1 && document.querySelector(".me-label").checkVisibility() }; });
+  must(!onStop.covered && onStop.labelAbove, `番号の真上で、数字か「ここ」の札が読めない: ${JSON.stringify(onStop)}`);
+  return "少しずれていれば点が上、真上なら番号が上";
+}, { setup: watchTime });
+
 // 出典の押せる広さ（44px）は、見えている札より上へ広い。そこへ印を持ってくる。答えの段の高さで札が動くので、掛かるまで置き直す。
 const underAttrib = (page, sel) => page.evaluate((sel) => { const box = document.getElementById("attribText").getBoundingClientRect(), me = document.querySelector(".me").getBoundingClientRect(), to = { x: box.right - 30, y: box.top - 10 };
   const marks = [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, el = document.elementFromPoint(x, y);
@@ -402,7 +446,7 @@ for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y
   const 形 = () => page.evaluate(() => { const c = document.querySelector('[data-layer="paint"]'), d = c.width && c.height ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
     let 塗 = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) 塗++;
     const 見える = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
-    return { 塗, 凡例: document.getElementById("legend").innerText.trim(), 写真: 見える('[data-layer="photo"] img'), 年代: 見える("#eras, #eraNote:not(:empty)"), 番: 見える(".near-mark"), 一覧: 見える(".near-list"), 札: 見える("#nearNote") }; });
+    return { 塗, 凡例: [...document.querySelectorAll("#legend li:has(i), #legend .legend__miss")].map((e) => e.innerText.trim()).join("、"), 写真: 見える('[data-layer="photo"] img'), 年代: 見える("#eras, #eraNote:not(:empty)"), 番: 見える(".near-mark"), 一覧: 見える(".near-list"), 札: 見える("#nearNote") }; });
   const 選ぶ = (m) => page.locator(`#modes [data-mode="${m}"]`).click();
   for (const [m, 前] of [["land", (r) => r.塗 > 0 && r.凡例], ["meiji", (r) => r.塗 > 0 && r.凡例], ["photo", (r) => r.写真 > 0 && r.年代 > 0]]) {
     await 選ぶ(m);
@@ -442,9 +486,9 @@ for (const [何, 返す, 期待] of [["地形の区分が無い", (r) => r.fulfi
   for (const [名, 度] of [["北", 0], ["北東", 45], ["東", 90], ["南東", 135], ["南", 180], ["南西", 225], ["西", 270], ["北西", 315]]) {
     await 境目を渡す(page, [10 * Math.sin(度 * Math.PI / 180), 10 * Math.cos(度 * Math.PI / 180)]);
     await 動かす(page, "帯広"); await 動かす(page, "東陽");
-    await 待つ(page, (n) => document.getElementById("gloss").textContent === `いちばん近い土地の境目は、${n}へ 10m 先` && document.querySelectorAll(".near-dot").length === 1, `${名}: 字と印が出る`, 名);
+    await 待つ(page, (n) => document.getElementById("gloss").textContent === `いちばん近い土地の境目は、${n}へ 10m 先` && document.querySelectorAll("#nearby .near-dot").length === 1, `${名}: 字と印が出る`, 名);
     const r = await page.evaluate(() => { const 箱 = (s) => document.querySelector(s).getBoundingClientRect(), 中 = (q) => [q.x + q.width / 2, q.y + q.height / 2];
-      const d = 箱(".near-dot"), [x, y] = 中(d), [a, b] = 中(箱(".me")), 当 = (k) => d.left < k.right - 1 && k.left < d.right - 1 && d.top < k.bottom - 1 && k.top < d.bottom - 1;
+      const d = 箱("#nearby .near-dot"), [x, y] = 中(d), [a, b] = 中(箱(".me")), 当 = (k) => d.left < k.right - 1 && k.left < d.right - 1 && d.top < k.bottom - 1 && k.top < d.bottom - 1;
       return { 向: (Math.atan2(x - a, b - y) * 180 / Math.PI + 360) % 360, px: Math.hypot(x - a, y - b), 重: 当(箱(".me")) || 当(箱(".me-label")) }; });
     const 狂 = Math.abs((r.向 - 度 + 540) % 360 - 180);
     must(狂 <= 46, `字は「${名}へ」なのに、印は ${r.向.toFixed()} 度に見える`);

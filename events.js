@@ -6,13 +6,13 @@
 //   /privacy が「ここに書いていないことは、していません」と言っている。
 // 残しても、捨てても、失敗しても、同じ 204 を返す（POST でないものだけ 405）。受け取らなかったことを教えると、探る手がかりになる。
 
-import { 日付 } from "./record-date.js";
+import { 日付, monthsBefore } from "./record-date.js";
 
 // 画面（public/measure.js）と同じ一覧を、こちらでも持つ。画面のコードは書き換えられるので、片方だけに頼らない。
 //   ずれたら検査が落とす（test/check/safety.mjs）。
 export const EVENTS = new Set([
   // detail_view は受け取らない（理由は scripts/stats.mjs の問い 3）。前の版の画面が開いたまま送ってきても数えない。
-  //   混ざると、やめた 2026-12-30 の後にも本数が出て、いつやめたのか読めなくなる。前の行は消さない。
+  //   混ざると、やめた 2026-12-30 の後にも本数が出て、いつやめたのか読めなくなる。前の行は、13 か月たつまで残る。
   "page_load", "map_opened", "save_place", "shared",
   // 土地の境目の判定。出せなかったときも受け取る。出せたときだけだと、何回のうちの何回かが言えない
   "border_judged",
@@ -81,4 +81,29 @@ export async function route(req, env, now = Date.now()) {
     console.log(JSON.stringify({ eventError: String(e).slice(0, 200) }));
   }
   return 黙って終わる();
+}
+
+// ---- 古い記録を消す ----
+//
+// 残すのは 13 か月。日付が、日本時間の今日の 13 か月前より前の行だけを消す。ちょうど 13 か月前の日は、まだ残す。
+//   消した行は戻せない。境で迷う日は、残す側に倒す（同じ日が無い月の扱いは record-date.js の monthsBefore）。
+//   この月の数は /privacy も言っている。ずれたら検査が落とす（test/check/privacy.mjs）。
+export const EVENTS_KEEP_MONTHS = 13;
+// 1 回に消す行の上限。残りは、1 時間後の次の回が消す。
+//   1 行消すと、表と索引 4 本で 5 行の書き込みになる。毎時 500 行で 1 日 6 万行になり、
+//   無料枠（1 日 10 万行。計測を書く分も同じ枠）に収まる。
+//   https://developers.cloudflare.com/d1/platform/pricing/（2026-12-31 に確認）
+export const EVENTS_DELETE_ROWS = 500;
+
+// 呼ぶのは worker.js の scheduled（1 時間に 1 回）。
+export async function deleteOldEvents(env, now = Date.now()) {
+  try {
+    await env.DB.prepare(
+      "DELETE FROM events_simple WHERE id IN"
+      + " (SELECT id FROM events_simple WHERE created_at < ?1 ORDER BY created_at LIMIT ?2)",
+    ).bind(monthsBefore(EVENTS_KEEP_MONTHS, now), EVENTS_DELETE_ROWS).run();
+  } catch {
+    // 失敗したことだけを書く。DB が返した字は書かない（中身が混ざりうる）
+    console.error(JSON.stringify({ eventsCleanup: "failed" }));
+  }
 }

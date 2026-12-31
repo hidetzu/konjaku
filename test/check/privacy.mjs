@@ -7,6 +7,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { ROOT, ok, bad, head, HTML_COMMENT, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
 
@@ -109,9 +110,23 @@ const 報告 = (欠け, 良い) => 欠け.length ? bad(`/privacy: ${欠け.join(
   if (!項目.has("session_id") || 棚.size !== 1 || !言う(文, /端末に目印を置き/, /記録と一緒に送ります/)) 欠け.push("目印を端末に置いて送ることが、文と合わない");
   if (!毎日 || !言う(文, /^目印は毎日変わります$/)) 欠け.push("目印が毎日変わることが、文と合わない");
 
-  // 期限: 記録を消す作りが在るかどうかと、「期限を決めずに」が合うこと
-  const 作り = ["events.js", "worker.js", "handoff.js"].map(読む).join("\n").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  if (/DELETE\s+FROM\s+events_simple/i.test(作り) === 言う(文, /期限を決めずに残しています/)) 欠け.push("記録を残す期限が、文と合わない");
+  // 期限: 文に書いた月の数のとおりに、1 時間ごとの掃除が消すこと
+  //   作りの字ではなく、本物の worker.js を手元の SQLite で動かして、残った日を見る。境の日は、文の数から別に数える。
+  const 月数 = 文.文.map((x) => x.match(/^記録は、(\d+)か月を過ぎたものから消します$/)?.[1]).filter(Boolean).map(Number);
+  if (月数.length !== 1) 欠け.push("記録を何か月で消すかを、1 回だけ言っていない");
+  else {
+    const 月 = 2028 * 12 + 5 - 月数[0], 境 = `${Math.floor(月 / 12)}-${String(月 % 12 + 1).padStart(2, "0")}`;
+    const 表 = new DatabaseSync(":memory:"), 元の時計 = Date.now;
+    for (const f of ["0002_handoff.sql", "0003_events.sql"]) 表.exec(読む(`migrations/${f}`));
+    for (const d of [`${境}-14`, `${境}-15`, "2028-06-15"]) 表.prepare("INSERT INTO events_simple (created_at, event_type) VALUES (?, 'page_load')").run(d);
+    const DB = { prepare: (sql) => ({ bind: (...値) => ({ run: async () => ({ meta: { changes: Number(表.prepare(sql).run(...値).changes) } }) }) }) };
+    Date.now = () => Date.parse("2028-06-15T00:00:00+09:00");
+    try { await (await import(join(ROOT, "worker.js"))).default.scheduled({}, { DB }); } finally { Date.now = 元の時計; }
+    const 残り = 表.prepare("SELECT created_at AS d FROM events_simple ORDER BY d").all().map((x) => x.d).join("・");
+    if (残り !== `${境}-15・2028-06-15`) 欠け.push(`記録を残す期限が、文（${月数[0]} か月）と合わない（2028-06-15 に残ったのは ${残り || "無し"}）`);
+  }
+  if (!言う(文, /消せないと/, /長く残ります/)) 欠け.push("消すのに失敗すると、記録が残ることを言っていない");
+  if (/期限を決めず|無期限|ずっと残/.test(文.文.join("。"))) 欠け.push("記録を消すのに、期限なしで残すとも言っている");
 
   if (!言う(文, /Cloudflare/, /見られたページ/, /国/, /ブラウザや端末の種類/, /表示の速さ/, /集計しています/)) 欠け.push("Cloudflare の集計を言っていない");
   if (!言う(文, /広告/, /ほかのサイトでの動き/, /していません/)) 欠け.push("広告と、ほかのサイトでの動きのことを言っていない");

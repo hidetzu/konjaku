@@ -44,8 +44,6 @@
 #   `CLAUDE.md` §9）。⚠ **だから規則が重ならないように分ける。**⚠ **`/data/*` は書かない。**
 /data/monument/*
   Cache-Control: public, max-age=0, must-revalidate
-/data/area-record.json
-  Cache-Control: public, max-age=0, must-revalidate
 /data/walk.json
   Cache-Control: public, max-age=0, must-revalidate
 

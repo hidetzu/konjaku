@@ -27,8 +27,6 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   const nearSec = $("nearSec"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems");
   const borderNote = $("borderNote"), monLead = $("monLead"), nearFrom = $("nearFrom");
   const farFold = $("farFold"), farLead = $("farLead"), farItems = $("farItems"), farNote = $("farNote");
-  const yearsFold = $("yearsFold"), yearsLead = $("yearsLead"), yearsEl = $("years");
-  const yearsMiss = $("yearsMiss"), yearsFrom = $("yearsFrom"), nearNote = $("nearNote");
   const readSec = $("readSec"), readEl = $("read"), readMiss = $("readMiss");
   const timeSec = $("timeSec"), timeLead = $("timeLead"), timeNote = $("timeNote"), timeMiss = $("timeMiss");
   const photo = $("photo"), photoThen = $("photoThen"), photoNow = $("photoNow"), photoEras = $("photoEras");
@@ -121,7 +119,6 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     drawGround(lon, lat);
     drawNear(lon, lat);
     drawAround(lon, lat);
-    drawYears(lon, lat);
     drawRead(lon, lat, t);
   }
 
@@ -440,7 +437,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const a = await KonjakuLand.meijiArea({
       w: lon - dLon, s: lat - dLat, e: lon + dLon, n: lat + dLat,
     }).catch(() => null);
-    if (!a) return;                                  // 取れなかった。黙る（年表のほうは出る）
+    if (!a) return;                                  // 取れなかった。黙る
     // 土地の区分だけの割合。堤防は線なので入っていない（land.js）
     const 割 = KonjakuLand.一帯の割合(a);
     // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い
@@ -475,72 +472,6 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
         : "")
       + (残り ? `${出す下限 * 100}% 未満の ${残り} 区分は、省いています。` : "")
       + KonjakuAnswer.一帯の線(割.線);
-  }
-
-  // まわり ── この一帯について、公式資料から言えること。
-  //   散歩中は 1 件だけ出している（3 件並べると、どれもこの場所の話ではないので
-  //   なぜその 3 件なのかを説明できなかった。docs/adr/0062）。
-  //   帰宅後は全部出す。読み物として、年表で読める。
-  //   ⚠ この地点の記録ではないことは、散歩中と同じくいちばん先に言う。
-  //     利用者役 3 名中 1 名が、1 件でも年をこの地点のものとして読んだ。
-
-  // 記録の印。⚠ 種類ごとに形を変える（飾りではない）。⚠ 字は answer.js が持つ。
-  //   線だけの小さな形にする。色は文字の色を継ぐので、色みが変わっても一緒に動く。
-  const 印 = (d) => `<svg viewBox="0 0 16 16" width="14" height="14" fill="none"`
-    + ` stroke="currentColor" stroke-width="1.4" stroke-linecap="round"`
-    + ` stroke-linejoin="round">${d}</svg>`;
-  const RECORD_ICON = {
-    開港:   印('<path d="M8 3v10M4.5 5.5h7"/><path d="M2.5 9c1.5 3 9.5 3 11 0"/>'),
-    完成:   印('<path d="M2.5 13h11"/><path d="M4.5 13V6l3.5-3 3.5 3v7"/><path d="M7 13v-3h2v3"/>'),
-    工事:   印('<path d="M3 13.5h10"/><path d="M4.5 13.5V3.5h7"/><path d="M11.5 3.5v3"/><path d="M4.5 6l4-2.5"/>'),
-    接収:   印('<path d="M4 14V2"/><path d="M4 3h8l-2 2.5L12 8H4"/>'),
-    制度:   印('<path d="M3.5 2.5h6l3 3v8h-9z"/><path d="M9.2 2.5v3.3h3.3"/><path d="M5.5 9h5M5.5 11h5"/>'),
-    計画:   印('<path d="M2.5 4.5h11v7h-11z"/><path d="M2.5 7h11"/><path d="M5.5 9.5h5"/>'),
-    その他: 印('<circle cx="8" cy="8" r="2.5"/>'),
-  };
-  async function drawYears(lon, lat) {
-    yearsFold.hidden = true; 言う(yearsMiss, "");
-    // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
-    const got = await KonjakuStatic.取る("./data/area-record.json");
-    // どの地域の記録かは era-record.js が決める（地図の「この周辺の記録」と同じ口）
-    const R = KonjakuEraRecord, { state, area: a } = R.地域を引く(got, lon, lat);
-    if (state === R.UNREACHABLE) {
-      // 読めなかった。黙ると、その地域の資料が無い場所と見分けられない（掟 §1）
-      nearSec.hidden = false;
-      言う(yearsMiss, "地域の記録を、うまく読み込めませんでした");
-      return;
-    }
-    if (!a) return;   // その地域の資料が無い。黙る（空の節を出すと「無い」の主張に読まれる）
-
-    nearSec.hidden = false;
-    yearsFold.hidden = false;
-    yearsLead.textContent = `${a.label}の、公式の記録（${a.records.length} 件）`;
-    // 古い順。年表として読むので、時の流れの向きに並べる。
-    //   散歩中は新しい順に 1 件だけ出しているが、あちらは「1 件を選ぶ」話で、
-    //   ここは「並べて読む」話。目的が違うので並びも違ってよい。
-    const 並び = [...a.records].sort((x, y) => x.year - y.year);
-    // 出来事の種類を、記録の文から見分ける（字と語は answer.js が持つ）。
-    //   ⚠ 当たらない記録には何も付けない。⚠ 付けたことは、下の読み方に書く。
-    //   印は年の左の細い列に置く。年と同じ行なので、縦は増えない。
-    yearsEl.innerHTML = 並び.map((r) => {
-      const k = KonjakuAnswer.recordKind(r.text);
-      return `<li class="rec ${r.year === a.shown ? "shown" : ""}">`
-        + `<span class="rec__mark" aria-hidden="true">${RECORD_ICON[k ? k.kind : "その他"]}</span>`
-        + `<p class="rec__t"><b class="rec__y">${esc(String(r.year))}年</b>`
-        + (k ? `<span class="rec__kind">${esc(k.label)}</span>` : "")
-        + `${esc(r.text)}</p></li>`;
-    }).join("");
-    // 断りは本文に埋めず、まとめて 1 か所に出す（字は answer.js）。
-    const N = KonjakuAnswer.RECORD_NOTE;
-    nearNote.innerHTML =
-      `<b class="note__k">${esc(N.見出し)}</b>`
-      + `<span class="note__list">`
-      + [...N.行, ...(a.place_note ? [a.place_note] : [])]
-          .map((t) => `<span class="note__row">${esc(t)}</span>`).join("")
-      + `</span>`;
-    yearsFrom.innerHTML =
-      `${KonjakuAnswer.RECORD_NOTE.出典.前}<a href="${esc(a.source.url)}" target="_blank" rel="noopener">`
-      + `${esc(a.source.name)}</a>${esc(KonjakuAnswer.RECORD_NOTE.出典.後(a.source.retrieved_at))}`;
   }
 
   // どう変わったか。この画面の主役。
@@ -584,7 +515,9 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   }
 
   // 絵の出典。どの絵の右下にも、いつも出す（地図の画面と同じ置き場所）。
-  const 出典の札 = `<span class="frame__cite">出典 国土地理院</span>`;
+  //   その場で読み込む地理院タイルは、出典の字と、一覧へのリンクの両方が利用の条件。
+  const 出典の札 = `<a class="frame__cite" href="https://maps.gsi.go.jp/development/ichiran.html"`
+    + ` target="_blank" rel="noopener"><span class="frame__citeText">出典 国土地理院</span></a>`;
 
   // 絵を読めなかった枠の、窓の中身。
   const 読めない窓 = () => `<p class="frame__miss">${esc(KonjakuWords.UNREAD)}</p>`;

@@ -84,20 +84,23 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const NEEDLE = "address-" + "search/Address" + "Search";
   const OWNER = "public/gsi-address-search.js";
   const { readdirSync: rdj } = await import("node:fs");
-  const ownJs = listPublic(/\.js$/, ["gsi-address-search.js"]);
-  const cand = [...ownJs.map((f) => `public/${f}`),
+  const ownFiles = listPublic(/\.(m?js|html)$/, ["gsi-address-search.js"]);
+  const cand = [...ownFiles.map((f) => `public/${f}`),
+    ...rdj(ROOT).filter((f) => f.endsWith(".js")),
     ...rdj(join(ROOT, "test")).filter((f) => f.endsWith(".mjs")).map((f) => `test/${f}`),
     ...rdj(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`)];
+  // コメントを落とし、+ でつないだ字を 1 つにする
+  const joined = (t) => t.replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1").replace(/(["'`])\s*\+\s*(["'`])/g, "");
+  // 住所をまるごと書いた所は、落とす前の字で見る（"//" で始まる住所は、コメントとして落ちるため）。名前だけなら、コメントに書いてよい
+  const holds = (t) => new RegExp(`["'\`][^"'\`\\n]*${NEEDLE}`).test(t) || /\bAddressSearch\b|AddressSearch\?q=/.test(joined(t));
   const holders = [];
-  for (const f of cand) {
-    const t = await readFile(join(ROOT, f), "utf8").catch(() => "");
-    // ⚠ **文字列として書いているものだけを見る**（⚠ コメントで名前を出すのは構わない）
-    if (new RegExp(`["'\`][^"'\`]*${NEEDLE}`).test(t)) holders.push(f);
-  }
-  holders.length
-    ? bad(`住所検索の口を書き写している: ${holders.join("、")}`
-        + `。⚠ **口は ${OWNER} の1か所。**⚠ 写すと、⚠ **検査が本番の経路を通らなくなる**`)
-    : ok(`住所検索の口は ${OWNER} の1か所（⚠ ${cand.length} ファイルを見た。public の JS は ${ownJs.length} 本）`);
+  for (const f of cand) if (holds(await readFile(join(ROOT, f), "utf8"))) holders.push(f);
+  const lost = !joined(await readFile(join(ROOT, OWNER), "utf8")).includes(`${NEEDLE}?q=`);
+  holders.length || lost
+    ? bad(holders.length
+      ? `住所検索の口を書き写している: ${holders.join("、")}。⚠ **口は ${OWNER} の1か所。**⚠ 写すと、⚠ **検査が本番の経路を通らなくなる**`
+      : `${OWNER} に、住所検索の住所が無い（移したなら、この検査の置き場所も直す）`)
+    : ok(`住所検索の口は ${OWNER} の1か所（⚠ ${cand.length} ファイルを見た。public は HTML も入れて ${ownFiles.length} 本）`);
 }
 
 // ============================================================
@@ -205,7 +208,6 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
   const 読む = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
   const 碑の数 = (await 読む("monument/all.json")).id.length;
-  const 地域 = (await 読む("area-record.json")).areas;
   const 数 = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
   const 年代 = /const ERAS = \[([\s\S]*?)\n\s*\];/.exec(src["verify.js"])?.[1] ?? "";
   const 比べる = [
@@ -215,8 +217,6 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     ["災害の碑", /([\d,]+) 件を配っている/, 碑の数],
     ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, 数(/半径M = (\d+)/, src["monument.js"]) / 1000],
     ["碑を出す件数", /近い順に ([\d,]+) 件/, 数(/上限 = (\d+)/, src["monument.js"])],
-    ["地域の記録の範囲", /([\d,]+) 範囲・/, 地域.length],
-    ["地域の記録", /範囲・([\d,]+) 件/, 地域.reduce((s, a) => s + a.records.length, 0)],
     ["境目を探す距離（m）", /([\d,]+)m より先は/, 数(/上限m = (\d+)/, src["border.js"])],
   ];
   const ずれ = 比べる.map(([名, re, 現物]) => [名, 数(re, spec), 現物]).filter(([, 書, 現]) => !(書 === 現 && 現 > 0));

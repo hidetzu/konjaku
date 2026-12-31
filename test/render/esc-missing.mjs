@@ -43,26 +43,23 @@ CASES.push({
 });
 
 CASES.push({
-  name: "字を無害にする部品が届かなくても、深掘りの記録の字は、タグや属性にならずに読める",
+  name: "字を無害にする部品が届かなくても、深掘りの災害の碑の字は、タグにならずに読める",
   path: `/deep?ll=${甲.lat},${甲.lon}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
   async setup(page) {
     await withoutEsc(page);
-    await page.route("**/data/area-record.json", async (r) => {
+    await page.route("**/data/monument/all.json", async (r) => {
       const res = await r.fetch(), data = await res.json();
-      for (const area of data.areas) {
-        area.source.url += '"data-mark="3';
-        for (const record of area.records) record.text = MARKED;
-      }
+      data.name = data.name.map(() => MARKED);
       await r.fulfill({ response: res, json: data });
     });
   },
   async check(page) {
     await checkStopped(page);
-    await page.locator("#years .rec").first().waitFor({ state: "attached", timeout: 20000 });
-    await page.locator("#yearsFrom a").waitFor({ state: "attached", timeout: 20000 });
-    const said = await page.locator("#years .rec__t").first().textContent(), marks = await countMarks(page);
-    must(marks === 0, `記録の字が、要素や属性になっている: ${marks} つ`);
-    must(said.includes(readable), `記録の字が読めない: ${said}`);
+    const name = page.locator("#nearItems .near__name", { hasText: readable }).first();
+    await name.waitFor({ timeout: 20000 });
+    const said = await name.textContent(), marks = await countMarks(page);
+    must(marks === 0, `碑の字が、要素や属性になっている: ${marks} つ`);
+    must(said.includes(readable), `碑の字が読めない: ${said}`);
     return said;
   },
 });

@@ -22,7 +22,7 @@ Source Data  →  Domain  →  Display  →  UI
 **混ぜない。**
 
 ### Source Data（外から取れたもの）
-国土地理院（土地条件・低湿地・空中写真・災害の碑）／J-SHIS／公式の資料に書かれた記録／将来の Open Data。
+国土地理院（土地条件・低湿地・空中写真・災害の碑）／J-SHIS／将来の Open Data。
 
 - MUST: **出典固有の形をそのまま UI へ流さない。**
 - MUST NOT: **表示の文言を持たせない。**

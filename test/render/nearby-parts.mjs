@@ -1,34 +1,31 @@
-// 実描画 — 「近く」と、写真の年代に入る公式の記録。部品だけを、地図も外の通信も無しで開く。
+// 実描画 — 「近く」。部品だけを、地図も外の通信も無しで開く。
 //
-// 碑と記録は配っているデータを、いまの計算で引く。境目は地理院のタイルが要るので、
+// 碑は配っているデータを、いまの計算で引く。境目は地理院のタイルが要るので、
 //   verify.js の border が返す形をここで渡す。
 import { NEXT_BASE } from "./lib.mjs";
 
 const must = (c, m) => { if (!c) throw new Error(m); };
 const 道 = "/__nearby-parts";
-const JS = ["geo", "static-json", "monument", "answer", "near", "era-record", "nearby-words",
-  "components/near-list/near-list", "components/era-record/era-record"];
+const JS = ["geo", "static-json", "monument", "answer", "near", "nearby-words",
+  "components/near-list/near-list"];
 const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>部品</title><link rel="stylesheet" href="./theme.css">
-<link rel="stylesheet" href="./components/near-list/near-list.css"><link rel="stylesheet" href="./components/era-record/era-record.css">
+<link rel="stylesheet" href="./components/near-list/near-list.css">
 <style>body{margin:0;padding:12px;background:var(--surface);font-family:sans-serif}</style>
-<div id="near"></div><div id="record"></div>
+<div id="near"></div>
 ${JS.map((f) => `<script src="./${f}.js"></script>`).join("")}
 <script>
   const 境目 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: 50, 方角: 3, 点: [139.8, 35.6716], evidence: { tiles: 9, absent: 0, unread: 0 } };
   const 押した = [];
   const 列 = createNearList(near, { onSelect: (id) => { 押した.push(id); 近く出す(最後, id); }, onRetry: () => 押した.push("retry") });
-  const 欄 = createEraRecord(record, { onRetry: () => 押した.push("retry") });
   let 最後;
   const 近く出す = (r, id) => { 最後 = r; 列.update(KonjakuNearbyWords.近く(KonjakuNear.見分ける(r)), id); };
   const 深川 = async () => KonjakuNear.碑を引く(await KonjakuMonument.束を読む(KonjakuStatic.取る), 139.7996, 35.6719);
-  const 記録出す = async (lon, lat, label, got) => 欄.update(KonjakuNearbyWords.記録(KonjakuEraRecord.選ぶ(
-    got === undefined ? await KonjakuStatic.取る("./data/area-record.json") : got, lon, lat, { label })));
 </script></html>`;
 
 export const CASES = [];
 const 足す = (name, check, more = {}) => CASES.push({
-  name: `「近く」と記録の部品: ${name}`, path: 道, origin: NEXT_BASE, viewport: { width: 390, height: 844 }, ...more,
+  name: `「近く」の部品: ${name}`, path: 道, origin: NEXT_BASE, viewport: { width: 390, height: 844 }, ...more,
   async setup(page) {
     await page.route(NEXT_BASE + 道, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML }));
     await more.setup?.(page);
@@ -40,26 +37,18 @@ const 足す = (name, check, more = {}) => CASES.push({
     return 字;
   },
 });
-const 両方 = (page) => page.evaluate(async () => {
-  近く出す({ monument: await 深川(), border: 境目 }, "border");
-  await 記録出す(139.7967, 35.6553, "1945–50");
-});
+const 両方 = (page) => page.evaluate(async () => 近く出す({ monument: await 深川(), border: 境目 }, "border"));
 
-足す("碑と境目を近い順に出し、断りが記録より先に読まれる", async (page) => {
+足す("碑と境目を近い順に出し、断りが先に読まれる", async (page) => {
   await 両方(page);
   const r = await page.evaluate(() => ({
     名: [...near.querySelectorAll(".near-list__name")].map((e) => e.textContent),
-    近: near.innerText, 記: record.innerText,
-    断り: document.getElementById(record.firstChild.getAttribute("aria-describedby"))?.textContent,
-    題: document.getElementById(record.firstChild.getAttribute("aria-labelledby"))?.textContent,
+    近: near.innerText,
   }));
   must(r.名.join() === "復興記念碑,旧水部と水部の境目です,地蔵菩薩大慈大悲碑,波除碑", `並びが違う: ${r.名}`);
   must(r.近.startsWith("碑があっても、この場所が被災したとは限りません。"), `一覧の前の字が違う: ${r.近.slice(0, 60)}`);
   must(r.近.indexOf("500m以内の碑を、近い順に 3 つまで") > r.近.indexOf("波除碑"), "探した範囲を、一覧の下で言っていない");
-  must(r.記.startsWith("この地点の記録ではありません"), `断りが先頭に無い: ${r.記.slice(0, 40)}`);
-  must(r.断り?.startsWith("この地点の記録ではありません") && r.題 === "1945–50 年ごろの、東京港一帯の公式の記録", "欄の名前か説明が結ばれていない");
-  must(r.記.includes("豊洲石炭ふ頭の一部が完成し、操業開始"), "年代の記録が出ていない");
-  return `${r.名.length} 行・記録は断りから`;
+  return `${r.名.length} 行・断りから`;
 });
 
 足す("キーボードで選べ、選んだことが色のほかでも分かり、読み直しても居場所を失わない", async (page) => {
@@ -82,15 +71,12 @@ const 両方 = (page) => page.evaluate(async () => {
 });
 
 足す("読めないときは「無い」と言わず、押せば調べ直しを頼む", async (page) => {
-  await page.evaluate(async () => {
-    近く出す({ monument: null, border: null });
-    await 記録出す(139.7967, 35.6553, "1945–50", { state: "unreachable" });
-  });
-  const 字 = await page.evaluate(() => near.innerText + record.innerText);
+  await page.evaluate(() => 近く出す({ monument: null, border: null }));
+  const 字 = await page.evaluate(() => near.innerText);
   must(!字.includes("ありません"), `読めないのに「無い」と言う: ${字}`);
-  must(字.includes("災害の碑を、うまく読み込めませんでした") && 字.includes("土地の境目を、うまく読み込めませんでした") && 字.split("うまく読み込めませんでした").length === 4, `読めなかったと言わない: ${字}`);
+  must(字.includes("災害の碑を、うまく読み込めませんでした") && 字.includes("土地の境目を、うまく読み込めませんでした") && 字.split("うまく読み込めませんでした").length === 3, `読めなかったと言わない: ${字}`);
   for (const b of await page.getByRole("button", { name: "もう一度調べる" }).all()) await b.click();
-  must(await page.evaluate(() => 押した.join()) === "retry,retry", "調べ直しを頼めない");
+  must(await page.evaluate(() => 押した.join()) === "retry", "調べ直しを頼めない");
   // 押した口が消えても、フォーカスは器の中に残る
   const 残る = await page.evaluate(() => {
     near.querySelector("button").focus(); 近く出す({});
@@ -102,18 +88,14 @@ const 両方 = (page) => page.evaluate(async () => {
 
 足す("出すものが無いときは、前の場所の字を残さない", async (page) => {
   await 両方(page);
-  const 前 = await page.evaluate(() => record.childElementCount);
-  const 後 = await page.evaluate(async () => { await 記録出す(136.6625, 36.5641, "1945–50"); return record.childNodes.length; });
-  must(前 === 1 && 後 === 0, `前 ${前}・範囲の外 ${後}`);
-  // 記録が無い年代と、碑も境目も無い場所。どちらも器を空にする。
-  const 残り = await page.evaluate(async () => {
-    await 記録出す(139.7967, 35.6553, "1945–50"); const 在 = record.childElementCount;
-    await 記録出す(139.7967, 35.6553, "1979–83"); const 前 = near.childElementCount;
+  // 碑も境目も無い場所。器を空にする。
+  const 残り = await page.evaluate(() => {
+    const 前 = near.childElementCount;
     近く出す({ monument: { state: "ok", items: [] }, border: { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } } });
-    return { 在, 記録: record.childNodes.length, 前, 近く: near.childNodes.length };
+    return { 前, 近く: near.childNodes.length };
   });
-  must(残り.在 === 1 && 残り.記録 === 0 && 残り.前 === 1 && 残り.近く === 0, JSON.stringify(残り));
-  return "範囲の外・記録が無い年代・碑も境目も無い場所";
+  must(残り.前 === 1 && 残り.近く === 0, JSON.stringify(残り));
+  return "碑も境目も無い場所";
 });
 
 足す("出典の字を HTML として読まない", async (page) => {
@@ -122,12 +104,9 @@ const 両方 = (page) => page.evaluate(async () => {
     const m = await 深川();
     m.items[0].name = m.items[0].disasterName = 悪;
     近く出す({ monument: m, border: { ...境目, value: 悪 } });
-    const got = await KonjakuStatic.取る("./data/area-record.json");
-    got.data.areas[0].records[4].text = got.data.areas[0].label = 悪;
-    await 記録出す(139.7967, 35.6553, "1945–50", got);
     return { 絵: document.querySelectorAll("img").length, 字: document.body.innerText.split("<img").length - 1 };
   });
-  must(n.絵 === 0 && n.字 >= 4, `HTML として読まれている: ${JSON.stringify(n)}`);
+  must(n.絵 === 0 && n.字 >= 3, `HTML として読まれている: ${JSON.stringify(n)}`);
   return `字のまま ${n.字} か所`;
 });
 
@@ -136,7 +115,7 @@ for (const [名, width, 根] of [["幅 320", 320, 16], ["幅 320・字 200%", 32
   足す(`${名}で切れず、押せるものが 44×44 を割らない`, async (page) => {
     await page.evaluate((n) => { document.documentElement.style.fontSize = `${n}px`; }, 根);
     const 測る = () => page.evaluate(() => {
-      const 全 = [...document.querySelectorAll("#near *, #record *")];
+      const 全 = [...document.querySelectorAll("#near *")];
       return {
         横: document.documentElement.scrollWidth - innerWidth,
         切れ: 全.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => e.className),
@@ -148,9 +127,9 @@ for (const [名, width, 根] of [["幅 320", 320, 16], ["幅 320・字 200%", 32
     });
     await 両方(page);
     const a = await 測る();
-    await page.evaluate(async () => { 近く出す({ monument: null, border: null }); await 記録出す(139.7967, 35.6553, "1945–50", null); });
+    await page.evaluate(() => 近く出す({ monument: null, border: null }));
     const b = await 測る();
     for (const r of [a, b]) must(r.横 <= 0 && !r.切れ.length && !r.外.length && !r.小.length, JSON.stringify(r));
-    must(a.押せる === 5 && b.押せる === 2, `押せるものの数が違う: ${a.押せる} / ${b.押せる}`);
+    must(a.押せる === 4 && b.押せる === 1, `押せるものの数が違う: ${a.押せる} / ${b.押せる}`);
     return `押せるもの ${a.押せる} + ${b.押せる} とも 44×44 以上`;
   }, { viewport: { width, height: 700 } });

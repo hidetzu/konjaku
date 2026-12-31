@@ -440,44 +440,6 @@
     url: (lat, lon) => `https://disaportal.gsi.go.jp/maps/index.html?ll=${lat},${lon}&z=15`,
   };
 
-  // 一帯の記録を、記録の文から見分ける（hidetzu/konjaku の /deep 読み直し）。
-  //   年表が「文の塊」に見えて、出来事の種類が読み取れなかった（利用者役 5 名中 2 名）。
-  //
-  //   ⚠ これは原典の分類ではない。こちらが記録の文から当てているだけ。
-  //     だから当たらない記録には何も付けない（無理に分けない）。
-  //     付けたことは、年表の読み方の断りに書く。
-  //   ⚠ 語は原典の文にそのまま在るものだけを見る。言い換えて当てにいかない。
-  const RECORD_KINDS = [
-    { kind: "開港",  label: "開港", 語: ["開港"] },
-    { kind: "完成",  label: "完成", 語: ["完成", "供用開始", "操業開始"] },
-    { kind: "工事",  label: "工事", 語: ["工事", "浚渫", "改良"] },
-    { kind: "接収",  label: "接収", 語: ["接収", "終戦"] },
-    { kind: "制度",  label: "制度", 語: ["要綱", "施行", "条例", "法"] },
-    { kind: "計画",  label: "計画", 語: ["提案", "計画", "論"] },
-  ];
-  // 当たらなければ null。⚠ null を「その他」という分類にしない（分けていないだけ）。
-  const recordKind = (text) => {
-    if (typeof text !== "string") return null;
-    for (const k of RECORD_KINDS) if (k.語.some((w) => text.includes(w))) return k;
-    return null;
-  };
-  // 年表の読み方。⚠ 本文に混ぜず、まとめて 1 か所に出す。
-  //   ⚠ 「この地点の記録ではない」「いつ陸になったかは分からない」は削らない（掟 §1）。
-  const 地点でない = "この地点の記録ではありません";
-  // 地図の「地域の記録」で、記録より先に出す 2 文。年表の読み方も、同じ字を使う。
-  const 陸は不明 = "いつ陸になったかは、この資料では分かりません";
-  const RECORD_LEAD = `${地点でない}。${陸は不明}。`;
-  const RECORD_NOTE = {
-    見出し: "この年表の読み方",
-    // 資料の名の前と後に置く。地図の「この周辺の記録」も、同じ字を使う。
-    出典: { 前: "出典：", 後: (日) => `（${日} に読んだもの）` },
-    行: [
-      `${地点でない}。まわりに残っている記録です`,
-      陸は不明,
-      "印と短い言葉は、こちらで付けたものです。原典の分類ではありません",
-    ],
-  };
-
   // ---- 区分が変わるところ（2026-09-05。v0.3.0）----
   // ⚠ **「次に歩く」とは言わない。** 実測（2026-09-04・17 地点）で 9〜283m・中央値 100m。
   //   ⚠ 多くの土地で、境目はすぐそこにある。「歩いて向かう場所」ではない。
@@ -546,6 +508,6 @@
   //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-  g.KonjakuAnswer = { withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, RECORD_KINDS, recordKind, RECORD_LEAD, RECORD_NOTE, HAZARD,
+  g.KonjakuAnswer = { withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
