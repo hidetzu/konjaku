@@ -1484,7 +1484,9 @@ else {
     //   説明の JSDoc に `{ state:"足元が無い" }` と書いてあり、それを拾っていた）。
     const bor = stripComments("domain/land/find-border.js");
     // 判定は 1 か所。同じ問いに答える実装を 2 つ持たない。名が同じ区分を境目にしないことは、境目の答えの検査が実際に通して見る
-    for (const f of ["entries/index-entry.js", "entries/deep-entry.js"]) if (!/createAnswerBorder\(landforms\)/.test(stripComments(f)) || !/\{[^}]*\blandforms\b[^}]*\} = Konjaku[,;]/.test(stripComments(f)))
+    //   つなぐ所は 1 つの関数で、入口は読む口を、画面をつなぐ所は判定を、そのまま渡す
+    if (!/answerBorder: createAnswerBorder\(landforms\)/.test(stripComments("application/land/answer-point.js"))) failures.push("答えを作る部品が、find-border.js の判定を、読む口につないでいない");
+    for (const [f, wiring] of [["entries/index-entry.js", "pages/map-wiring.js"], ["entries/deep-entry.js", "pages/deep-wiring.js"]]) if (!/\{[^}]*\banswerBorder\b[^}]*\} = KonjakuAnswerPoint\.createLandAnswers\(\{[^}]*\blandforms\b/.test(stripComments(wiring)) || !/^ {4}answerBorder,$/m.test(stripComments(wiring)) || !/\{[^}]*\blandforms\b[^}]*\} = Konjaku[,;]/.test(stripComments(f)))
       failures.push(`${f} が、find-border.js の判定を画面へ渡していない（⚠ 判定を 2 か所に持たない）`);
     // 出せなかったわけを直した字は、どれも計測の側が受け取る 5 つの中に在る。違うと、数えずに捨てられる
     const tallies = [...(stripComments("pages/deep.js").match(/const borderTallies = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+): "([^"]+)"/g)], { BORDERS } = loadScript("infra/measure/measure.js").KonjakuMeasure;
@@ -1852,7 +1854,7 @@ else {
     // **縮尺も口が持つ**（画面が 16 を直に書かない）
     const top = stripComments("pages/top.js");
     // 範囲で読む口を、実際に呼んでいること。名前が在るだけでは通さない
-    if (!/\breadLandforms\(/.test(top) || !/\breadLandforms = landforms\.readWithin\b/.test(stripComments("entries/index-entry.js")))
+    if (!/\breadLandforms\(/.test(top) || !/\breadLandforms: landforms\.readWithin\b/.test(stripComments("pages/map-wiring.js")))
       failures.push("top.js が、範囲で読む口（readWithin）を呼んでいない（別の口で引いている）");
     if (/const Z = 1[0-9]\b/.test(top))
       failures.push("top.js が縮尺を直に書いている（地図の縮尺は basemap.js の ZOOM）");

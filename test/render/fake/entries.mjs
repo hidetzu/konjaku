@@ -1,0 +1,38 @@
+// 検査だけが使う、画面の入口。つなぐ所は本番と同じ物を呼び、外から読む物だけを作り物にして渡す。
+//   関数は、字のまま画面へ配られて、画面の中で動く。使えるのは、受け取った物だけ。
+//   入口の中では待たない。待つと、画面が「読み込めませんでした」と言い、部品を頼み直す
+import { readFileSync } from "node:fs";
+
+const openMap = ({ Fake, table, wiring, send, memory, cache }) => wiring.start({
+  landforms: Fake.createFakeLandforms(table), landCovers: Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), photos: Fake.createFakePhotos(),
+  keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
+  loadReadMonuments: async () => Fake.createFakeList("monuments"), loadReadWalks: async () => Fake.createFakeList("walks"),
+  searchAddress: Fake.createFakeAddresses().searchAddress, track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
+});
+
+const openDeep = ({ Fake, table, wiring, deep, land, send, memory, cache }) => {
+  const landCovers = Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size));
+  const drawDeep = wiring.createDeepPage({
+    landforms: Fake.createFakeLandforms(table), landCovers, photos: Fake.createFakePhotos(),
+    keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
+    readMonuments: Fake.createFakeList("monuments").readAll, readLandArea: land.createReadLandArea(landCovers.readWithin),
+    findElevation: land.createFindElevation(Fake.createFakeElevation().findAt), ...Fake.createFakeGround(), readPlaceMemory: memory.readPlaceMemory,
+  });
+  deep.start({ drawDeep, track: send.track });
+  return drawDeep;
+};
+
+const TABLE = readFileSync(new URL("../../../public/data/landform.json", import.meta.url), "utf8");
+// 名を付けて受け取る部品と、読むだけの部品
+const createEntry = (open, parts, others, result = "") => [
+  ...Object.entries(parts).map(([name, path]) => `import * as ${name} from "${path}";`), ...others.map((path) => `import "${path}";`),
+  `const table = ${TABLE};`,
+  `${result}(${open})({ table, ${Object.keys(parts).join(", ")} });`,
+  'document.documentElement.dataset.started = "";',   // 最後まで動いた印
+].join("\n");
+const SHARED = { Fake: "/entries/fake-repositories.js", send: "/infra/measure/measure-send.js", memory: "/infra/place/place-memory.js", cache: "/infra/tab-cache.js" };
+/** 本番の入口の住所 → 代わりに配る字。くわしく画面の入口は、広い幅の保存一覧画面が drawDeep を受け取る */
+export const FAKE_ENTRIES = {
+  "/entries/index-entry.js": createEntry(openMap, { wiring: "/pages/map-wiring.js", ...SHARED }, ["/pages/menu.js"]),
+  "/entries/deep-entry.js": createEntry(openDeep, { wiring: "/pages/deep-wiring.js", deep: "/pages/deep.js", land: "/infra/land.js", ...SHARED }, ["/pages/saved-count.js", "/pages/menu.js"], "export const drawDeep = "),
+};

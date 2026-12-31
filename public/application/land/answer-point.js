@@ -132,6 +132,23 @@ const createAnswerBorder = ({ readAround }) => async (point) => {
   catch { return createAnswer({ errorCode: ERROR_CODE.badResponse, source: "landform" }); }
 };
 
+/**
+ * 1 点の答えを作る部品。地図画面とくわしく画面が、同じ物を使う（控えも同じ所）。写真をいつ頼むかは、画面ごとに違うので、ここでは決めない。
+ *   landforms は、境目と同じ 1 つを使う。もう 1 つ作ると、同じタイルを 2 回読む。
+ *   answerLand は、写真を頼まない。
+ * @param {object} ports
+ * @param {import("../../domain/land/land-repository.js").LandformRepository} ports.landforms
+ * @param {import("../../domain/land/land-repository.js").LandCoverRepository} ports.landCovers
+ * @param {import("../../domain/past/photo-history.js").PhotoRepository} ports.photos
+ * @param {(name: string, read: Function) => Function} ports.keep  答えを、控えの在る口に包む
+ * @param {(read: Function) => Function} ports.mergeRequests  同じ頼みを、1 回にまとめる
+ */
+const createLandAnswers = ({ landforms, landCovers, photos, keep, mergeRequests }) => {
+  const answerLandform = keep("landform", createAnswerLandform({ landforms })), findLandCover = keep("landCover", landCovers.findAt);
+  const answerPhotoHistory = mergeRequests(keep("photoHistory", createAnswerPhotoHistory({ photos })));
+  return { answerLandform, findLandCover, answerPhotoHistory, answerBorder: createAnswerBorder(landforms), answerLand: createAnswerPoint({ answerLandform, findLandCover }) };
+};
+
 // 足元の区分が無ければ境目も無く、読めなければ境目も読めない
 const borderWithoutLandform = ({ state, errorCode }) => createAnswer(state === "unreachable"
   ? { errorCode: errorCode ?? ERROR_CODE.badResponse, source: "landform" } : { reason: "noLandformHere", source: "landform" });
@@ -204,5 +221,5 @@ const createAnswerLandArea = ({ readLandArea }) => async (bounds) => {
   return { ...area, shares, ...roundShares(shares) };
 };
 
-export { createAnswerLandArea, createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createNearestWater, createAnswerNotice };
-globalThis.KonjakuAnswerPoint = { createAnswerLandArea, createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createNearestWater, createAnswerNotice };   // globalThis から引いている側（検査）のための橋
+export { createAnswerLandArea, createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createLandAnswers, createNearestWater, createAnswerNotice };
+globalThis.KonjakuAnswerPoint = { createAnswerLandArea, createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createLandAnswers, createNearestWater, createAnswerNotice };   // globalThis から引いている側（検査）のための橋
