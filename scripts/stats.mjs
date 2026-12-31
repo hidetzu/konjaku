@@ -21,7 +21,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { dateString, daysAgo } from "../record-date.js";
+import { dateString, daysAgo } from "../public/domain/record-date.js";
 
 const arg = (k, d = null) => {
   const a = process.argv.find((x) => x.startsWith(`--${k}=`));
@@ -102,7 +102,7 @@ const entry = buildEntry(DAYS);
 //   数が変わるのは、決めた日ではなく、本番に出た日から。その日は、main から `"detail_view"` が消えた日で引ける（上に出る行）:
 //     git log --first-parent -m --format=%cs -S'"detail_view"' main -- events.js
 //
-// 日付の意味も変わった。日本時間の日付（record-date.js）で、前は UTC（日本時間の朝 9 時に始まる 1 日）。
+// 日付の意味も変わった。日本時間の日付（public/domain/record-date.js）で、前は UTC（日本時間の朝 9 時に始まる 1 日）。
 //   前の行は時刻を持たないので、直していない。切り替えた日は、0 時から朝 9 時までの分が前の日に入っている。
 //   切り替えた日も、上と同じように引ける（下に出る行）:
 //     git log --first-parent -m --format=%cs -S'record-date.js' main -- events.js

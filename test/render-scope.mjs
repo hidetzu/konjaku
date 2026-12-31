@@ -57,8 +57,7 @@ const TO_SUITE = [
   //     ⚠ 落ちないので気づけない。⚠ この repo で 2 回踏んでいる）。
   [/^public\//,                       "next"],
   [/^test\/render\/next\.mjs$/,        "next"],
-  [/^worker\.js$/,                    "next"],
-  [/^handoff\.js$/,                   "next"],
+  [/^server\/(worker|handoff)\.js$/,  "next"],
   [/^test\/handoff-fake-d1\.mjs$/,    "next"],
 ];
 

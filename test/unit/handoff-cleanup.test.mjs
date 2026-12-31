@@ -1,4 +1,4 @@
-// 期限の切れた共有データを、1 時間ごとに消す（worker.js の scheduled → handoff.js の cleanUpExpired）。
+// 期限の切れた共有データを、1 時間ごとに消す（server/worker.js の scheduled → server/handoff.js の cleanUpExpired）。
 //
 // 相手は、手元のメモリに作った本物の SQLite。表は migrations/ の SQL で作る。外へは出ない。
 //   D1 そのものではないので、本番で動くことまでは言えない。
@@ -6,8 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import worker from "../../worker.js";
-import { cleanUpExpired, postHandoff, getHandoff, hashCode, DEFAULTS, CLEANUP_ROUNDS } from "../../handoff.js";
+import worker from "../../server/worker.js";
+import { cleanUpExpired, postHandoff, getHandoff, hashCode, DEFAULTS, CLEANUP_ROUNDS } from "../../server/handoff.js";
 
 const NOW = 1_800_000_000_000;
 const migration = (name) => readFileSync(new URL(`../../migrations/${name}`, import.meta.url), "utf8");
@@ -115,7 +115,7 @@ test("DB が落ちたら、失敗したことだけを 1 行書く。行数も�
   assert.deepEqual(await captureLogs(() => cleanUpExpired({}, NOW)), ['{"handoffCleanup":"failed"}'], "DB が無いとき");
 });
 
-test("worker.js の scheduled が、いまの時刻で消す", async () => {
+test("server/worker.js の scheduled が、いまの時刻で消す", async () => {
   const box = openDatabase();
   for (const table of TABLES) { box.add(table, 1, Date.now() - 1000); box.add(table, 1, Date.now() + 600_000); }
   await worker.scheduled({ cron: "0 * * * *", scheduledTime: 0 }, { DB: box.db });

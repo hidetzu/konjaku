@@ -1,8 +1,8 @@
-// 画面が作る計測の本文を、受け口が 1 件ずつ、そのまま書く（public/source/measure/measure.js・events.js）。
+// 画面が作る計測の本文を、受け口が 1 件ずつ、そのまま書く（public/source/measure/measure.js・server/events.js）。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { route } from "../../events.js";
+import { route } from "../../server/events.js";
 import { loadScript } from "./lib.mjs";
 
 const M = loadScript("source/measure/measure.js", { URL }).KonjakuMeasure;

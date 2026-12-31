@@ -180,7 +180,7 @@ import * as KonjakuAnswer from "../text/answer.js";
     }
     if (result.status !== 200 || !result.body?.payload) {
       // 返事が来なかっただけなら、合言葉はまだ使える。押し直すだけで受け取れる。
-      //   サーバは受け取られても消さない（handoff.js）。途中まで届いていても、もう一度受け取れる。
+      //   サーバは受け取られても消さない（server/handoff.js）。途中まで届いていても、もう一度受け取れる。
       toReissue(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.asIs}`, { canRetry: true, steps: !!result.status });
       return;
     }

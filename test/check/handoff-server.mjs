@@ -1,6 +1,6 @@
-// 静的検査 — ⚠ **合言葉の口（サーバ側）**（`handoff.js`）。
+// 静的検査 — ⚠ **合言葉の口（サーバ側）**（`server/handoff.js`）。
 //
-// ⚠ **本物の `worker.js` を、⚠ そのまま動かす**（⚠ 字面を写さない。`CLAUDE.md` §3）。
+// ⚠ **本物の `server/worker.js` を、⚠ そのまま動かす**（⚠ 字面を写さない。`CLAUDE.md` §3）。
 //   ⚠ **D1 だけを偽にする。**⚠ **外へは 1 本も出ない。**⚠ ブラウザも要らない。
 //
 // ⚠ **見るのは「利用者から見た契約」**（`.claude/rules/testing.md`）。
@@ -19,14 +19,14 @@ import { fakeDb } from "../handoff-fake-d1.mjs";
 
 head("合言葉の口（サーバ）");
 
-const WORKER = join(ROOT, "worker.js");
-const CORE = join(ROOT, "handoff.js");
+const WORKER = join(ROOT, "server/worker.js");
+const CORE = join(ROOT, "server/handoff.js");
 if (!existsSync(WORKER) || !existsSync(CORE)) {
-  bad("worker.js か handoff.js が無い（⚠ サーバ側の置き場。入口は worker.js、中身は handoff.js）");
+  bad("server/worker.js か server/handoff.js が無い（⚠ サーバ側の置き場。入口は server/worker.js、中身は server/handoff.js）");
 } else {
 
-// ⚠ **中身は `handoff.js`。**⚠ **`worker.js` は入口だけ**（2026-08-30）。
-const W = await import("../../handoff.js");
+// ⚠ **中身は `server/handoff.js`。**⚠ **`server/worker.js` は入口だけ**（2026-08-30）。
+const W = await import("../../server/handoff.js");
 
 const req = (url, init = {}) => new Request(`https://example.invalid${url}`, {
   headers: { "cf-connecting-ip": "203.0.113.7", ...(init.headers ?? {}) },
@@ -55,10 +55,10 @@ const NOW = 1_756_400_000_000;
         + "。⚠ **`wrangler dev --local` が起動しなくなる**（⚠ 本番と `--dry-run` は通るので気づけない）");
 
   // ⚠ **名前は問わない**（2026-09-01。⚠ 入口が 1 つになり、⚠ `route as handoff` で借りている）。
-  //   ⚠ **見るのは「中身を `handoff.js` から借りていること」**。⚠ **入口へ書き戻していないこと。**
+  //   ⚠ **見るのは「中身を `server/handoff.js` から借りていること」**。⚠ **入口へ書き戻していないこと。**
   /^\s*import\s+\{[^}]*\broute\b[^}]*\}\s+from\s+"\.\/handoff\.js"/m.test(entity)
-    ? ok("Worker の入口は、⚠ 中身を handoff.js から借りている")
-    : bad("Worker の入口が handoff.js の route を読んでいない（⚠ 中身が入口へ戻っている可能性）");
+    ? ok("Worker の入口は、⚠ 中身を server/handoff.js から借りている")
+    : bad("Worker の入口が server/handoff.js の route を読んでいない（⚠ 中身が入口へ戻っている可能性）");
 }
 
 // ---- ⚠ ① 合言葉の字 ----
@@ -295,7 +295,9 @@ const NOW = 1_756_400_000_000;
     .replace(HEAD_COMMENT, "").replace(/,(\s*[}\]])/g, "$1"));
   const hasMain = typeof cfg.main === "string" && cfg.main.length > 0;
   const hasDb = (cfg.d1_databases ?? []).some((d) => d.binding === "DB" && d.database_id);
-  (hasMain && hasDb)
+  // main が、この検査で動かした入口と違うファイルなら、上の確かめは本番の物を見ていない
+  if (hasMain && join(ROOT, cfg.main) !== WORKER) bad(`wrangler.jsonc の main が、サーバの入口と違う: ${cfg.main}`);
+  else (hasMain && hasDb)
     ? ok(`合言葉の口は配信につながっている（main=${cfg.main} ／ D1=${cfg.d1_databases[0].database_name}）`)
     : warn("合言葉の口は、⚠ **まだ配信につながっていない**"
         + `（main=${hasMain ? "有り" : "無し"} ／ D1=${hasDb ? "有り" : "無し"}）。`

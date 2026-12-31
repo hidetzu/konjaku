@@ -10,7 +10,7 @@ import { writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { toMonument, createBundle } from "./monument-bundle.mjs";
-import { dateString } from "../record-date.js";
+import { dateString } from "../public/domain/record-date.js";
 
 const OUT = new URL("../public/data/monument/all.json", import.meta.url);
 const Z = 7, X = [107, 119], Y = [46, 58];

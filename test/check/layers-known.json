@@ -6,6 +6,7 @@
   "public/domain/nearby/border.js": ["日本語: 見えない","日本語: 足元が無い","日本語: 遠い"],
   "public/domain/nearby/list.js": ["public/source/nearby/monuments.js","日本語: 足元が無い","日本語: 遠い"],
   "public/domain/place/place.js": ["public/source/measure/measure.js"],
+  "public/domain/record-date.js": ["時計: Date.now"],
   "public/domain/saved/share-code.js": ["日本語:  分 ","日本語:  秒使えます","日本語: あと ","日本語: 使える","日本語: 切れた","日本語: 変わった","日本語: 無い"],
   "public/map/basemap-vector.js": ["通信: fetch"],
   "public/map/basemap.js": ["public/source/verify.js"],
@@ -27,13 +28,8 @@
   "public/source/verify.js": ["public/application/land/answer-landform.js","public/text/words.js","日本語の文: 在る"],
   "public/text/answer.js": ["public/source/land/ground.js"],
   "public/text/escape-html.js": ["画面: document"],
-  "scripts/build-muni.mjs": ["record-date.js"],
-  "scripts/build-place.mjs": ["record-date.js"],
-  "scripts/gate.mjs": ["record-date.js"],
   "scripts/generate-ogp.mjs": ["public/text/escape-html.js"],
-  "scripts/ingest-monuments.mjs": ["record-date.js"],
   "scripts/place-page.mjs": ["public/text/escape-html.js"],
-  "scripts/stats.mjs": ["record-date.js"],
   "scripts/visual-decision.mjs": ["public/text/escape-html.js"],
-  "scripts/walk-landmarks.mjs": ["public/map/basemap-vector.js","record-date.js"]
+  "scripts/walk-landmarks.mjs": ["public/map/basemap-vector.js"]
 }

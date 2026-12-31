@@ -25,9 +25,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 //   ⚠ この 2 つを触っても実描画が回らない**（2026-08-30 に踏んだ）。
 import { fakeDb } from "../handoff-fake-d1.mjs";
 import { metersPerPixel, placeAt, shiftPlace, tileNumber, tilePosition } from "../map-math.mjs";
-import WORKER_NEXT from "../../worker.js";
+import WORKER_NEXT from "../../server/worker.js";
 // ⚠ **判定の一覧は受け側が正本**（⚠ ここで持ち直すと、⚠ 片方だけ古くなる）。
-import { BORDERS } from "../../events.js";
+import { BORDERS } from "../../server/events.js";
 
 // ⚠ **`?ll=` は緯度,経度の順**（`domain/place/url.js`）。⚠ **逆に書くと、⚠ 黙って既定の場所になる。**
 const TOYOSU = "ll=35.6553,139.7967";     // ⚠ 旧水部・空中写真 7 年代
@@ -3238,7 +3238,7 @@ CASES.push({
   },
 });
 
-// ⚠ **合言葉の口は、⚠ 本物の `worker.js` を呼ぶ。**⚠ **偽なのは D1 だけ。**
+// ⚠ **合言葉の口は、⚠ 本物の `server/worker.js` を呼ぶ。**⚠ **偽なのは D1 だけ。**
 //
 // ⚠ **前は「契約どおり返す偽物」を手で書いていた**（2026-08-29 にやめた）。
 //   ⚠ **手で書くと、⚠ 本物が返す形を変えたときに、⚠ 画面側の検査だけ古いまま通る**

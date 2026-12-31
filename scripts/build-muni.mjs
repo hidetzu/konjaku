@@ -17,7 +17,7 @@
 import { writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dateString } from "../record-date.js";
+import { dateString } from "../public/domain/record-date.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = "https://maps.gsi.go.jp/js/muni.js";

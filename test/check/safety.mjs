@@ -25,7 +25,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT, scriptsOf } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
-import { dateString } from "../../record-date.js";
+import { dateString } from "../../public/domain/record-date.js";
 
 
 // ⚠ URL に地名と座標を載せているので、Referer で外へ出さないこと。
@@ -117,13 +117,13 @@ head("1.6-2 実行ごとのログ");
   }
 }
 
-// ⚠ ここまで worker.js は **構文しか見ていなかった**。
+// ⚠ ここまで server/worker.js は **構文しか見ていなかった**。
 //   `npm run render` は `/t` を page.route で横取りするので、本物の Worker を
 //   一度も通っていない（ブラウザが何を送るかは見ているが、受け側は見ていない）。
 //   つまり「何を数えるか」の判定は、**どの検査からも実行されていなかった**。
 //   読む前に落とす処理を入れたので、ここで実際に呼ぶ。
 head("1.7 計測の受け口（/api/events を実際に呼ぶ）");
-// ⚠ **ここまで `worker.js` は構文しか見ていなかった。**
+// ⚠ **ここまで `server/worker.js` は構文しか見ていなかった。**
 //   ⚠ **実描画は計測の口を横取りするので、⚠ 本物の Worker を一度も通らない。**
 //   ⚠ **つまり「何を数えるか」の判定は、⚠ どの検査からも実行されていなかった**（2026-08-15）。
 //
@@ -132,9 +132,9 @@ head("1.7 計測の受け口（/api/events を実際に呼ぶ）");
 //   ⚠ **足したのは 2 つ**: ⚠ **座標を送りつけても入らないこと**と、
 //     ⚠ **画面側と受け側の一覧がずれていないこと。**
 {
-  const mod = await import(join(ROOT, "worker.js")).catch((e) => { bad(`worker.js を読めない: ${e.message}`); return null; });
-  const EV = await import(join(ROOT, "events.js")).catch(() => null);
-  if (!EV) bad("events.js を読めない（⚠ この検査が何も見ていない）");
+  const mod = await import(join(ROOT, "server/worker.js")).catch((e) => { bad(`server/worker.js を読めない: ${e.message}`); return null; });
+  const EV = await import(join(ROOT, "server/events.js")).catch(() => null);
+  if (!EV) bad("server/events.js を読めない（⚠ この検査が何も見ていない）");
   if (mod?.default?.fetch && EV) {
     const ORIGIN = "https://konjaku.hidetzu.work";
     // ⚠ **D1 の代わり。**⚠ **書き込もうとした中身をそのまま溜める。**
@@ -170,7 +170,7 @@ head("1.7 計測の受け口（/api/events を実際に呼ぶ）");
       }
       mismatches.length
         ? bad(`画面と受け側で、⚠ 一覧がずれている: ${mismatches.join(" ／ ")}`)
-        : ok(`画面（measure.js）と受け側（events.js）の一覧が同じ（⚠ ${pairs.map(([n, v]) => `${n} ${v.size}`).join(" / ")}）`);
+        : ok(`画面（measure.js）と受け側（server/events.js）の一覧が同じ（⚠ ${pairs.map(([n, v]) => `${n} ${v.size}`).join(" / ")}）`);
     }
 
     // ⚠ **② 列挙にある本文が、⚠ 全部数えられること。**
@@ -297,7 +297,7 @@ head("1.7 計測の受け口（/api/events を実際に呼ぶ）");
     r4.wrote === 0 && r4.status === 204 ? ok("よそのオリジンからは数えない（204）") : bad("よそのオリジンから数えてしまう");
     r5.status === 405 ? ok("POST 以外は 405") : bad(`POST 以外が ${r5.status}`);
     r6.wrote === 0 ? ok("列挙に無い本文は数えない") : bad("列挙に無い本文を数えてしまう");
-  } else if (mod) bad("worker.js が default.fetch を出していない");
+  } else if (mod) bad("server/worker.js が default.fetch を出していない");
 }
 
 // ---------- 1.8 計測を読む口（npm run stats） ----------
@@ -570,7 +570,7 @@ head("1.9 計測の集計（訪問の入口）");
 // ⚠ **子プロセスで走らせる。**⚠ **`node:sqlite` は Node 22 ではフラグ越しだから**
 //   （⚠ CI は Node 22・⚠ 手元は 25。⚠ **「手元に入っているものを、⚠ CI にもあると思わない」**）。
 {
-  const day = dateString();   // 表と同じ日付（record-date.js）
+  const day = dateString();   // 表と同じ日付（public/domain/record-date.js）
   const P = join(ROOT, "scripts", "stats.mjs");
   const journey = [
     // ⚠ **1 人が about（app-village）→ 地図 → 深掘り と進んだ形。**⚠ **2 行目から konjaku になる。**
@@ -712,7 +712,7 @@ head("1.9 計測の集計（訪問の入口）");
 
     // ⑨ detail_view は、送らない・受けない。前の行は出し、0 を「使われなくなった」と読ませない（2026-12-30）
     {
-      const { EVENTS } = await import(join(ROOT, "events.js"));
+      const { EVENTS } = await import(join(ROOT, "server/events.js"));
       const stripComments = async (...p) => (await readFile(join(ROOT, ...p), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       const failures = [];
       if (EVENTS.has("detail_view")) failures.push("受け側がまだ数える");
@@ -793,9 +793,9 @@ head("1.9 成長と健康を判定する口（npm run gate）");
             if (!entry.includes(needed)) failures.push(`自分で選んだ入口に ${needed} が無い`);
           for (const malformedTokens of ["default", "link"])
             if (entry.includes(malformedTokens)) failures.push(`自分で選んだ入口に ${malformedTokens} が入っている（⚠ 人が選んでいない）`);
-          // ⚠ **列挙は受け側（`events.js`）から借りる**（⚠ ここで書き写さない）
-          const enumeration = await import(join(ROOT, "events.js")).catch(() => null);
-          if (!enumeration?.ENTRIES) failures.push("events.js の ENTRIES を読めない（⚠ 突き合わせられない）");
+          // ⚠ **列挙は受け側（`server/events.js`）から借りる**（⚠ ここで書き写さない）
+          const enumeration = await import(join(ROOT, "server/events.js")).catch(() => null);
+          if (!enumeration?.ENTRIES) failures.push("server/events.js の ENTRIES を読めない（⚠ 突き合わせられない）");
           else {
             const outside = entry.filter((x) => !enumeration.ENTRIES.has(x));
             if (outside.length) failures.push(`自分で選んだ入口が列挙の外を含む: ${outside.join("、")}`);

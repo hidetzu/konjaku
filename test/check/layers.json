@@ -11,7 +11,7 @@
     {"name": "pages", "files": "^public/pages/", "sample": "public/pages/x.js", "badRead": "public/source/x.js", "reads": ["^public/(application|text|components|map|pages)/", "^public/domain/(geo|place/url|point|displacement|bounds)\\.js$"], "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。source は、画面の入口（pages/*-entry.js）が渡す"},
     {"name": "map", "files": "^public/map/", "sample": "public/map/x.js", "badRead": "public/pages/x.js", "reads": ["^public/(application|text|components|map|vendor)/", "^public/domain/(geo|place/url|point|displacement|bounds)\\.js$"], "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。source は、画面の入口（pages/*-entry.js）が渡す"},
     {"name": "vendor", "files": "^public/vendor/", "sample": "public/vendor/x.js", "badRead": "public/map/x.js", "reads": ["^public/vendor/"], "never": [], "move": "外から来た物は、中を変えない"},
-    {"name": "サーバー", "files": "^(worker|events|handoff|record-date)\\.js$|^server/", "sample": "server/x.js", "badRead": "public/text/x.js", "reads": ["^public/domain/", "^(worker|events|handoff|record-date)\\.js$|^server/"], "never": [], "move": "画面と同じ計算は domain/ から借りる"},
+    {"name": "サーバー", "files": "^server/", "sample": "server/x.js", "badRead": "public/text/x.js", "reads": ["^public/domain/", "^server/"], "never": [], "move": "画面と同じ計算は domain/ から借りる"},
     {"name": "scripts", "files": "^scripts/", "sample": "scripts/x.mjs", "badRead": "public/text/x.js", "reads": ["^public/domain/", "^scripts/"], "never": [], "move": "画面やサーバーと同じ計算は domain/ から借りる"}
   ],
   "kinds": {

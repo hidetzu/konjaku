@@ -28,7 +28,7 @@ import "../public/domain/point.js";
 import "../public/domain/displacement.js";
 import "../public/domain/geo.js";
 import "../public/map/basemap-vector.js";
-import { dateString } from "../record-date.js";
+import { dateString } from "../public/domain/record-date.js";
 
 const DATA = new URL("../public/data/walk.json", import.meta.url);
 export const ARCHIVE = globalThis.KonjakuBasemapVector.ARCHIVE_URL;

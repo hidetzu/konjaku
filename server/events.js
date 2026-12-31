@@ -6,7 +6,7 @@
 //   /privacy が「ここに書いていないことは、していません」と言っている。
 // 残しても、捨てても、失敗しても、同じ 204 を返す（POST でないものだけ 405）。受け取らなかったことを教えると、探る手がかりになる。
 
-import { dateString, monthsBefore } from "./record-date.js";
+import { dateString, monthsBefore } from "../public/domain/record-date.js";
 
 // 画面（public/source/measure/measure.js）と同じ一覧を、こちらでも持つ。画面のコードは書き換えられるので、片方だけに頼らない。
 //   ずれたら検査が落とす（test/check/safety.mjs）。
@@ -86,7 +86,7 @@ export async function route(req, env, now = Date.now()) {
 // ---- 古い記録を消す ----
 //
 // 残すのは 13 か月。日付が、日本時間の今日の 13 か月前より前の行だけを消す。ちょうど 13 か月前の日は、まだ残す。
-//   消した行は戻せない。境で迷う日は、残す側に倒す（同じ日が無い月の扱いは record-date.js の monthsBefore）。
+//   消した行は戻せない。境で迷う日は、残す側に倒す（同じ日が無い月の扱いは public/domain/record-date.js の monthsBefore）。
 //   この月の数は /privacy も言っている。ずれたら検査が落とす（test/check/privacy.mjs）。
 export const EVENTS_KEEP_MONTHS = 13;
 // 1 回に消す行の上限。残りは、1 時間後の次の回が消す。

@@ -16,7 +16,7 @@
 	//   ⚠ **`worker-next.js` は畳んで `worker.js` へ入れた。**
 	// 静的アセットに一致するリクエストでは起動しないので、ページの表示は素の配信のまま
 	// （/t と /api/handoff* を叩いたときだけ動く）。
-	"main": "worker.js",
+	"main": "server/worker.js",
 	// 1 時間に 1 回、期限の切れた共有データと、13 か月より古い計測の記録を消す（worker.js の scheduled）。
 	// ⚠ やめるときは、行を消さずに "crons": [] にして出す。行を消しただけでは、本番の cron は残る
 	//   （https://developers.cloudflare.com/workers/configuration/cron-triggers/ 2026-12-30 に確認）。

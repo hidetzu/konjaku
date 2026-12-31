@@ -27,7 +27,7 @@
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { dateString } from "../record-date.js";
+import { dateString } from "../public/domain/record-date.js";
 import { loadScript } from "./unit/lib.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;

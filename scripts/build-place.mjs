@@ -25,7 +25,7 @@ import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { writeFile, readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { dateString } from "../record-date.js";
+import { dateString } from "../public/domain/record-date.js";
 import { buildPage, hasSourceName, isSamePage } from "./place-page.mjs";
 
 // ⚠ **1 地点だけ**（hidetzu/konjaku#535 の Out of Scope）。
@@ -38,7 +38,7 @@ const site = [
 const ROOT = join(import.meta.dirname, "..");
 const PORT = Number(process.env.BUILD_PLACE_PORT ?? 8124);
 const CHECK = process.argv.includes("--check");
-// ⚠ **人が読む日付なので JST**（計測の日も日本時間。決めるのは `record-date.js`）。
+// ⚠ **人が読む日付なので JST**（計測の日も日本時間。決めるのは `public/domain/record-date.js`）。
 const today = dateString();
 
 // ⚠ **答えを待つ。**⚠ **器ではなく、⚠ 結果の字を待つ**（`CLAUDE.md` §9）。

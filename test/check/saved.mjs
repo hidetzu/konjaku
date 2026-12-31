@@ -152,7 +152,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
 
 {
   // ---- ⚠ ④ 控えを、⚠ こちらへ送らない ----
-  // ⚠ **このサービスは「地名も座標も送らない」を設計にしている**（`worker.js`）。
+  // ⚠ **このサービスは「地名も座標も送らない」を設計にしている**（`server/worker.js`）。
   //   ⚠ **保存の控えは、⚠ 地名と座標そのもの。**⚠ **送る仕掛けを持たせない。**
   const send = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|navigator\.connection/;
   send.test(src)
