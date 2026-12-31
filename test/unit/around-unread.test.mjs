@@ -26,13 +26,13 @@ const openDeep = ({ replies = {}, border, track = () => {} }) => {
   const elements = {}, $ = (selector) => selector === "#hazard" ? null : (elements[selector] ??= createStub());
   const page = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "text/words.js", "domain/geo.js", "domain/land/land-cover-classes.js", "text/answer.js", "source/land.js", "domain/nearby/map-range.js", "pages/deep.js"], {
     URL, URLSearchParams, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: (id) => id === "doc" ? { querySelector: $ } : createStub() }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
-    KonjakuPlaceArg: { MEMORY: "", mapUrl: () => "./", readPlace: () => ({ state: "ok", point: POINT }) }, KonjakuSaved: { load: () => ({ ok: false }) },
+    KonjakuPlaceArg: { mapUrl: () => "./", readPlace: () => ({ state: "ok", point: POINT }) }, KonjakuSaved: { load: () => ({ ok: false }) },
     KonjakuGround: { nearby: refuse }, KonjakuMonument: { nearby: refuse }, KonjakuStatic: { fetchFile: refuse },
     Konjaku: { STATE: { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" }, landform: refuse, meiji: refuse, elevation: refuse, photos: refuse, swaleLegend: refuse,
       swaleArea: refuse, ...replies },
   });
   const { landform, meijiAnswer } = page.KonjakuLand;
-  const draw = page.KonjakuDeep.createDeepPage({ landform, meijiAnswer, border: border ?? refuse });
+  const draw = page.KonjakuDeep.createDeepPage({ landform, meijiAnswer, border: border ?? refuse, readPlaceMemory: () => null });
   page.KonjakuDeep.start({ drawDeep: (...given) => draw(...given).catch(() => {}), track });
   return { elements, page };
 };
