@@ -1,4 +1,4 @@
-// 控えを変える順番待ち（saved-places.js の change）。タブどうしの本物の順番は、画面の検査（2 つのタブ）が見る。
+// 控えを変える順番待ち（change）。タブどうしの本物の順番は、画面の検査（2 つのタブ）が見る。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

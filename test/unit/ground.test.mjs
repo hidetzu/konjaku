@@ -1,4 +1,4 @@
-// 地盤と揺れ（J-SHIS）の返事を、「在る」「無い」「取れなかった」に分ける（public/source/land/ground.js）。
+// 地盤と揺れ（J-SHIS）の返事を、「在る」「無い」「取れなかった」に分ける。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

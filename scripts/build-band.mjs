@@ -15,7 +15,7 @@ const PUBLIC = join(import.meta.dirname, "..", "public");
 
 // 根: 404.html は、どの深さの URL でも出る。行き先と絵を / から書く（./ だと、深い URL で切れる）。
 // 戻る: 狭い幅で、「今昔」の代わりに出す戻る道（行き先と字）。
-// css: theme.css のあとに読む順。空白のあとは、効く幅。
+// css: 色と字の共通の CSS のあとに読む順。空白のあとは、効く幅。
 // canonical: 場所が無いと成り立たない画面（くわしく・保存した場所・受け取り）には置かない。素の URL を正本と名乗れないため。
 // title の無い画面（404）は、<head> を書き込まない。
 export const screen = [
@@ -142,7 +142,7 @@ export const band = ({ here, back, root: isRoot }) => {
 };
 
 // 先読み: HTML に書いた script から、import でたどる物の全部。script や import を替えたら、この道具を流す。
-//   合っているかは test/unit/script-order.test.mjs が、別にたどって見る。
+//   合っているかは、検査が別にたどって見る。
 const preloads = (html, { root: isRoot }, dir) => {
   const written = [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script\b[^>]*\bsrc="\.?\/([^"]+)"/g)].map((m) => m[1]);
   const files = new Set(written);

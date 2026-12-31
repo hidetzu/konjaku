@@ -1,4 +1,4 @@
-// 小さい地図に入れる場所と、番号をずらす向き（public/domain/nearby/map-range.js）。
+// 小さい地図に入れる場所と、番号をずらす向き。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

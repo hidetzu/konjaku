@@ -18,7 +18,7 @@ const items = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>|<script\b[
   lead: m.index < content, type: m[0].startsWith("<link") ? "css" : "js", f: m[0].match(/(?:href|src)="\.\/([^"]+)"/)?.[1], media: m[0].match(/\bmedia="([^"]*)"/)?.[1] }));
 const headCss = items.filter((x) => x.lead && x.type === "css" && hold(x.media)).map((x) => x.f);
 
-// 上限は決めた値。超えたら、開いた直後に見えない物を top-later.css へ移す
+// 上限は決めた値。超えたら、開いた直後に見えない物を、あとから読む CSS へ移す
 test("描く前に待つ CSS は、1 枚 8KB、合わせて 22KB まで（gzip）", () => {
   assert.ok(content > 0 && headCss.includes("pages/top.css"), "頭の CSS を読めていない（この検査は何も見ていない）");
   const weight = headCss.map((f) => [f, gzipSync(read(f)).length]);
@@ -34,7 +34,7 @@ test("広い幅だけの CSS は数えない。狭い幅にも効く物と、読
 });
 
 test("描く前に待つスクリプトは、色みを当てる 1 本だけ", () => {
-  // 直に書いた script（読み込めなかったときの知らせ）は、取りに行く物が無いので数えない。CSS より前に在ることは script-order.test.mjs が見る
+  // 直に書いた script（読み込めなかったときの知らせ）は、取りに行く物が無いので数えない。CSS より前に在ることは、読む順の検査が見る
   assert.deepEqual(items.filter((x) => x.lead && x.type === "js" && x.f).map((x) => x.f), ["pages/theme.js"]);
 });
 

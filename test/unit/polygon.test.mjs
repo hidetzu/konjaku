@@ -1,4 +1,4 @@
-// 区分の形（public/domain/geo.js の 面たち・面の中・relativeArea）。点がどの区分に在るかは、答えと境目の両方が使う。
+// 区分の形（面たち・面の中・relativeArea）。点がどの区分に在るかは、答えと境目の両方が使う。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

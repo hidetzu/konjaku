@@ -7,7 +7,7 @@ import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuGeo from "../../domain/geo.js";
 import * as KonjakuLandform from "../../domain/land/landform.js";
 
-const { createAnswer } = KonjakuAnswerType, { createLandformTable } = KonjakuLandform;
+const { createAnswer } = KonjakuAnswerType, { createLandformTable, findLandform } = KonjakuLandform;
 const { position: positionOf, isInsidePolygon: isInside } = KonjakuGeo;
 
 const TILES = "https://maps.gsi.go.jp/xyz";
@@ -35,7 +35,7 @@ const readOnce = (read) => {
 /**
  * 画面に 1 つだけ作る。2 つ作ると、同じタイルを 2 回読む。
  * readStatic は自分のサイトの物を読む口（static-json.js）。
- * @returns {import("../../domain/land/landform-repository.js").LandformRepository}
+ * @returns {import("../../domain/land/land-repository.js").LandformRepository}
  */
 const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
   const readTable = readOnce(async (url) => {
@@ -79,7 +79,13 @@ const createGsiLandform = ({ readStatic, fetch, timeoutMs }) => {
     return value ? answer({ state: "ok", value, evidence }) : answer({ state: "empty", reason: code ? "unknownCode" : "noClass", evidence });
   };
 
-  return { findAt, landformTiles, readLandformTable };
+  const readOrigin = async ({ key }) => {
+    const { data } = await readLandformTable();
+    const [, { why, risk }] = Object.entries(data.classes).find(([name]) => findLandform(name)?.key === key);
+    return { why, risk };
+  };
+
+  return { findAt, readOrigin, landformTiles, readLandformTable };
 };
 
 export { createGsiLandform };

@@ -1,4 +1,4 @@
-// 紹介画面の版の字と、冒頭の絵を撮った版が合うか（scripts/generate-about-hero.mjs）。撮る所は見ない。
+// 紹介画面の版の字と、冒頭の絵を撮った版が合うか。撮る所は見ない。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readVersion, rewriteVersion, versionProblem } from "../../scripts/generate-about-hero.mjs";

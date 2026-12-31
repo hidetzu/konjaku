@@ -51,8 +51,6 @@ body{
 
 /* 押したあとに何が起きたかを言う 1 行。 */
 .recv__said{margin:var(--gap-row) 0 0; font-size:var(--text-sm2); color:var(--ink-2); line-height:1.7}
-/* 受け取り終わったら、入力の口を畳む。1 つのことをする画面なので、
-   終わったあとに「まだ何か入れるのか」と読ませない。 */
 
 /* 受け取れなかったとき。次にすること（手順）を先に。理由はそのあと。 */
 .recv__steps{margin:var(--gap-block) 0 0; padding:0; list-style:none}

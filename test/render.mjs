@@ -1,11 +1,11 @@
 // 実描画を走らせる（2026-08-22 に suite へ割った。hidetzu/konjaku#187）。
 //
-//   node scripts/render.mjs                     ⚠ 全部
-//   node scripts/render.mjs --suite=next        ⚠ v0.1.0 の画面だけ（⚠ いまは これしかない）
+//   node test/render.mjs                     ⚠ 全部
+//   node test/render.mjs --suite=next        ⚠ v0.1.0 の画面だけ（⚠ いまは これしかない）
 //
 // ⚠ **ケースはここに書かない**（⚠ 問いごとの `render/top-*.mjs` / `render/peel-*.mjs`。
-//   ⚠ **`render/top.mjs` / `render/peel.mjs` はそれを束ねるだけ**）。
-// ⚠ **道具もここに書かない**（`render/lib.mjs`）。
+//   ⚠ **suite の名のファイルは、それを束ねるだけ**）。
+// ⚠ **道具もここに書かない。**
 // ⚠ **走った suite と件数は、⚠ 出力の1行目で名乗る**（⚠ 黙って絞らない）。
 
 // ⚠ **2026-09-01 に、⚠ β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
@@ -117,10 +117,10 @@ await new Promise((r) => setTimeout(r, 1200));
 
 // ⚠ **自分が立てたサーバに当たっているかを、⚠ 測る前に確かめる。**
 //   ⚠ **ポートを他人に取られていると、⚠ 相手の画面を黙って測ることになる。**
-//   ⚠ **配られた `index.html` を手元と突き合わせる**
+//   ⚠ **配られた地図画面の HTML を手元と突き合わせる**
 //     （⚠ **1 バイトでも違えば、⚠ 別のワークツリーが配っている**）。
-//   ⚠ **2026-09-01 に、⚠ β の `sw.js` の `VERSION` で見分けるのをやめた**（`docs/adr/0080`）。
-//     ⚠ **移行用の `sw.js` は `VERSION` を持たない**（⚠ 控えないので、⚠ 版を数える意味が無い）。
+//   ⚠ **2026-09-01 に、⚠ β の Service Worker の `VERSION` で見分けるのをやめた**（`docs/adr/0080`）。
+//     ⚠ **移行用の Service Worker は `VERSION` を持たない**（⚠ 控えないので、⚠ 版を数える意味が無い）。
 if (wantNext) {
   const local = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   let got = null, err = null;
@@ -161,7 +161,7 @@ let retried = 0;      // 何回やり直したか。**必ず最後に出す**（
 // ⚠ **ケースの中身は 1 つも変えていない。**⚠ **外側で数えるだけ。**
 const measured = [];
 // ⚠ **同じものを外へ 2 回取りに行かない**（2026-08-22。hidetzu/konjaku#191）。
-//   ⚠ **1 回目は必ず実物。**⚠ **返ってきたものをそのまま再生する**（`test/render/shelf.mjs`）。
+//   ⚠ **1 回目は必ず実物。**⚠ **返ってきたものをそのまま再生する**。
 const shelf = createShelf();
 // ⚠ **外部とは「この検査が立てたサーバ以外」**。⚠ localhost は数えない
 // ⚠ **口が 2 つある**（β と v0.1.0）。⚠ **どちらも「外」ではない**（2026-08-29）。
@@ -169,7 +169,7 @@ const OUTSIDE = (u) => /^https?:\/\//.test(u) && !u.startsWith(BASE) && !u.start
 
 // 使い回しは、画面を開く前に、器（context）へ付ける。検査が自分で開く器とブラウザ（別のタブ、字の大きさ、別の端末）にも付く。
 //   検査が仕込む返事のほうが、必ず勝つ。Playwright は、あとから足した経路と、画面に足した経路を先に聞くため。
-//   検査へ渡る器には、もう付いているので、検査がこれより先に仕込むことはできない（render/extra-pages.mjs が確かめる）。
+//   検査へ渡る器には、もう付いているので、検査がこれより先に仕込むことはできない（検査が確かめる）。
 // GET だけ。送るもの（計測など）は控えない。
 // `noShelf` の検査では使わない（hidetzu/konjaku#191）。主題が「待っているあいだの見え方」だと、控えから返すと意味が変わる。
 // `KONJAKU_NO_SHELF=1` で切れる。控えのせいかを、手元で切り分けるためのもの。CI では切らない。

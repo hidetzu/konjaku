@@ -1,4 +1,4 @@
-// 期限の切れた共有データを、1 時間ごとに消す（server/worker.js の scheduled → server/handoff.js の cleanUpExpired）。
+// 期限の切れた共有データを、1 時間ごとに消す（scheduled → cleanUpExpired）。
 //
 // 相手は、手元のメモリに作った本物の SQLite。表は migrations/ の SQL で作る。外へは出ない。
 //   D1 そのものではないので、本番で動くことまでは言えない。

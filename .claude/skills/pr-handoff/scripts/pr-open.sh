@@ -8,7 +8,7 @@
 #
 #   <sha>     the commit to open as a PR
 #   <branch>  the branch to create on the remote. ⚠ Stops if it already exists: this never force-pushes
-#   <issue>   the issue whose labels carry over (`status:*` does not)
+#   <issue>   the issue whose labels carry over (`status:*` does not), or `none` for a PR with no issue
 #   --base    the branch the PR targets. Without it, only the default branch. ⚠ It must exist on the remote, and with
 #             --update it must be what the open PR targets
 #   --body    the PR body file. ⚠ Nothing happens unless the headings and the last line are right
@@ -31,7 +31,9 @@ top=$(git rev-parse --show-toplevel)
 conf=$top/.claude/roles.conf
 [[ -f $conf ]] && . "$conf"
 MAIN=${DEFAULT_BRANCH:-main}
-HEADINGS=${PR_REQUIRED_HEADINGS:-Testing,Risk,How to revert,Findings}
+HEADINGS=${PR_REQUIRED_HEADINGS:-確かめたこと,心配な所,見つかったこと,戻し方}
+
+NO_ISSUE='Issue: なし'   # the last line of a PR that belongs to no issue
 
 # check_body <file>: print what is missing, one line each; return 1 if anything is.
 check_body() {
@@ -57,11 +59,21 @@ check_body() {
   done
   last=$(awk 'NF { l = $0 } END { print l }' "$f")
   local re='^(Closes|Refs) ([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[1-9][0-9]*([[:space:]].*)?$'
-  if [[ ! $last =~ $re ]]; then
-    echo "body: the last line must be \"Closes #N\" or \"Refs #N\" (it is \"$last\")"
+  if [[ $last != "$NO_ISSUE" && ! $last =~ $re ]]; then
+    echo "body: the last line must be \"Closes #N\", \"Refs #N\" or, with no issue, \"$NO_ISSUE\" (it is \"$last\")"
     err=1
   fi
   return $err
+}
+
+# check_issue <file> <issue>: a number and "no issue" must not be mixed, so a forgotten number is not read as "none".
+check_issue() {
+  local last; last=$(awk 'NF { l = $0 } END { print l }' "$1")
+  if [[ $2 == none && $last != "$NO_ISSUE" ]]; then
+    echo "body: <issue> is none, so the last line must be \"$NO_ISSUE\" (it is \"$last\")"; return 1
+  elif [[ $2 != none && $last == "$NO_ISSUE" ]]; then
+    echo "body: the last line says there is no issue, but <issue> is $2"; return 1
+  fi
 }
 
 cmd_template() {
@@ -95,13 +107,13 @@ while (($#)); do
 done
 [[ ${#pos[@]} -eq 3 ]] || usage
 sha=${pos[0]} branch=${pos[1]} issue=${pos[2]}
-[[ $issue =~ ^[1-9][0-9]*$ ]] || die "give an issue number: $issue"
+[[ $issue == none || $issue =~ ^[1-9][0-9]*$ ]] || die "give an issue number, or none: $issue"
 if ((update)); then
   [[ -z $body && -z $title && ${#labels_extra[@]} -eq 0 ]] || die "--update opens no PR, so --body, --title and --label are not allowed"
 else
   [[ -n $body ]] || die "--body <file> is required"
   [[ -f $body ]] || die "no such body file: $body"
-  if ! out=$(check_body "$body"); then
+  if ! out=$(check_body "$body" && check_issue "$body" "$issue"); then
     echo "$out" >&2
     die "the body is not in the required shape, so no PR (pr-open.sh --template prints a skeleton)"
   fi
@@ -120,7 +132,7 @@ cd "$top"
 
 full=$(git rev-parse --verify --quiet "$sha^{commit}") || die "no such commit: $sha"
 
-((update)) || grep -q "#$issue\b" "$body" || echo "pr-open: note: the body does not mention #$issue (fine for an earlier stage of a staged issue)" >&2
+((update)) || [[ $issue == none ]] || grep -q "#$issue\b" "$body" || echo "pr-open: note: the body does not mention #$issue (fine for an earlier stage of a staged issue)" >&2
 
 git fetch --prune origin
 
@@ -163,7 +175,8 @@ if ((update)); then
 fi
 
 # Carry the issue's labels over, minus status:*.
-mapfile -t labels < <(gh issue view "$issue" --json labels --jq '.labels[].name | select(startswith("status:") | not)')
+labels=()
+[[ $issue == none ]] || mapfile -t labels < <(gh issue view "$issue" --json labels --jq '.labels[].name | select(startswith("status:") | not)')
 labels+=("${labels_extra[@]}")
 label_args=()
 for l in "${labels[@]}"; do label_args+=(--label "$l"); done

@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { runInContext } from "node:vm";
 import { loadScript, scriptsOf } from "./lib.mjs";
 
 const TEXT = { TextEncoder, TextDecoder, atob, btoa };
@@ -23,7 +24,7 @@ const createStore = (text = null) => ({ text, getItem() { return this.text; }, s
 
 const Saved = loadFrom("take.html", "source/saved/saved-places.js").KonjakuSaved;
 const Place = loadFrom("index.html", "domain/place/url.js").KonjakuPlaceArg;
-const Where = loadFrom("index.html", "domain/place/place.js", ["domain/place/url.js", "source/measure/measure.js"]).KonjakuWhere;
+const Start = loadFrom("index.html", "domain/place/place.js").KonjakuPlace;
 const read = (query) => Place.readPlace(new URLSearchParams(query));
 
 // 端末の控え。いまの形、負の経緯度、名前や区分の無い古い行。点は丸めていない
@@ -79,9 +80,9 @@ test("5 桁の字と同じ場所に見えても、数として書けていない
 const TAB = '{"lat":35.655285,"lon":139.796705,"from":"map","ll":"","mode":"map","open":true,"saved":false}';
 test("タブの控えは、読んで書き直しても、丸めも並べ替えもしない", () => {
   for (const text of [TAB, TAB.replace("35.655285", "-33.856785").replace("139.796705", "-151.215295"), TAB.replace("139.796705", "139.5")]) {
-    const start = Where.initial({ remembered: text, place: read(""), ll: "", navigationType: "navigate", modeNames: ["map"], wasOnList: false });
+    const start = Start.decideStart({ remembered: text, linked: read(""), ll: "", navigationType: "navigate", modeNames: ["map"], wasOnList: false });
     assert.equal(start.isFromMemory, true, text);
-    assert.equal(Where.serializeMemory({ ...start, ll: "" }), text);
+    assert.equal(Start.serializeMemory({ ...start, ll: "" }), text);
   }
 });
 
@@ -90,9 +91,16 @@ test("くわしく画面から戻るとき、丸めていないタブの控え�
   assert.equal(Place.mapUrl(read("?ll=35.65529,139.79671"), TAB), "./?ll=35.65529,139.79671");
 });
 
+// くわしく画面の入口の「部品を作る行」だけを動かして、くわしく画面を描く関数を受け取る
+const createDeepOf = (page) => {
+  const lines = readFileSync(new URL("../../public/pages/deep-entry.js", import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("const "));
+  assert.ok(lines.some((line) => line.startsWith("const drawDeep = ")), "入口の行を読めていない");
+  return runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")}\nreturn drawDeep; })()`, page);
+};
+
 // くわしく画面を、偽物の画面で動かして、よそへ頼む住所と、タブの控えの鍵を集める。よその返事は、どれも「無い」
-const openDeep = async (query, isDone) => {
-  const asked = [], keys = [], links = [];
+const openDeep = async (query, isDone, kept = {}) => {
+  const asked = [], keys = [], links = [], fields = [];
   // どう触っても落ちない物。href に入れた字だけ覚える
   const createStub = () => {
     const kept = {};
@@ -103,9 +111,10 @@ const openDeep = async (query, isDone) => {
       apply: () => createStub(),
     });
   };
-  const tab = { getItem: () => null, setItem: (key) => { keys.push(key); }, removeItem: () => {} };
-  const all = filesOf("deep.html"), screens = ["pages/theme.js", "pages/back.js", "source/measure/measure-send.js"];
-  const page = loadScript(all.slice(0, all.indexOf("pages/deep.js") + 1).filter((f) => !screens.includes(f)), {
+  const tab = { getItem: (key) => kept[key] ?? null, setItem: (key, text) => { keys.push(key); fields.push(...Object.keys(JSON.parse(text)).map((field) => `${key} ${field}`)); }, removeItem: () => {} };
+  // 入口の形のまま動かす。まわりの画面の部品だけは読まない
+  const screens = ["pages/theme.js", "pages/back.js", "pages/menu.js", "pages/saved-count.js", "pages/deep-entry.js", "source/measure/measure-send.js"];
+  const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), {
     ...TEXT, URL, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
     sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -116,11 +125,10 @@ const openDeep = async (query, isDone) => {
   });
   // querySelector("#hazard") は「まだ無い」。ほかは在る
   const hidden = createStub(), root = new Proxy(hidden, { get: (t, key) => key === "querySelector" ? (q) => (q === "#hazard" ? null : createStub()) : hidden[key] });
-  const { landform, meijiAnswer } = page.KonjakuLand, { border } = page.Konjaku;
-  await page.KonjakuDeep.createDeepPage({ landform, meijiAnswer, border })(root, page.KonjakuPlaceArg.readPlace(new URLSearchParams(query)), {});
+  await createDeepOf(page)(root, page.KonjakuPlaceArg.readPlace(new URLSearchParams(query)), {});
   // そろうまで待つ。そろわなければ、3 秒で、集まった分を返す
   for (let i = 0; i < 300 && !isDone({ asked, keys, links }); i++) await new Promise((done) => setTimeout(done, 10));
-  return { asked, keys, links };
+  return { asked, keys, links, fields };
 };
 
 const GSI = "https://cyberjapandata.gsi.go.jp/xyz", LANDFORM = "https://maps.gsi.go.jp/xyz/experimental_landformclassification1";
@@ -131,10 +139,26 @@ for (const [query, { position, hazard, key, tiles }] of Object.entries({
   const wanted = [`${GSI}/swale/16/${tiles[16]}.png`, `${LANDFORM}/16/${tiles[16]}.geojson`, `${LANDFORM}/13/${tiles[13]}.geojson`,
     `${GSI}/dem5a/15/${tiles[15]}.txt`, `${GSI}/dem/14/${tiles[14]}.txt`, `${GSI}/ort_old10/16/${tiles[16]}.png`, `${GSI}/gazo1/16/${tiles[16]}.jpg`];
   const link = `https://disaportal.gsi.go.jp/maps/index.html?ll=${hazard}&z=15`, isJshis = (url) => url.includes("j-shis");
-  const { asked, keys, links } = await openDeep(query, (got) =>
+  const { asked, keys, links, fields } = await openDeep(query, (got) =>
     wanted.every((url) => got.asked.includes(url)) && got.asked.filter(isJshis).length === 2 && got.keys.length >= 4 && got.links.includes(link));
   assert.deepEqual(wanted.filter((url) => !asked.includes(url)), [], `頼んでいない住所が在る。頼んだのは ${asked.join(" ")}`);
   assert.deepEqual(asked.filter(isJshis).map((url) => url.slice(url.indexOf("?"))), Array(2).fill(`?position=${position}&epsg=4612`));
   assert.ok(links.includes(link), `ハザードマップの行き先が違う: ${links.join(" ")}`);
-  assert.deepEqual([...new Set(keys)], [`konjaku:land:v2:${key}`]);
+  assert.deepEqual(asked.filter((url) => !url.startsWith("https://") && !url.startsWith("./data/")), [], "住所の形でない物を頼んでいる");
+  assert.deepEqual([...new Set(fields)].filter((field) => field.includes(":v3:")).sort(), ["landCover", "landform"].map((field) => `konjaku:land:v3:${key} ${field}`));
+  assert.deepEqual([...new Set(keys)].sort(), [`konjaku:land:v2:${key}`, `konjaku:land:v3:${key}`]);
+});
+
+test("地図画面とくわしく画面は、1 点の答えを同じ部品で作る（控えも同じ所を使う）", () => {
+  const partsOf = (page) => readFileSync(new URL(`../../public/pages/${page}`, import.meta.url), "utf8").split("\n").filter((line) => /^const (keep|answerLandform|findLandCover|answerPoint) = /.test(line));
+  assert.equal(partsOf("index-entry.js").length, 4);
+  assert.deepEqual(partsOf("index-entry.js"), partsOf("deep-entry.js"));
+});
+
+test("くわしく画面は、控えの明治期から、読んだ所の記録が欠けていても、写真まで読み進む", async () => {
+  const landCover = { state: "ok", value: { key: "paddy", displayKey: "paddy", isLine: false } }, tile = `${GSI}/swale/16/58217/25812.png`;
+  for (const evidence of [undefined, null, {}, { pixel: [58217, 25812, 54, 114] }, { tile }, { tile, pixel: null }, { tile, pixel: [58217] }]) {
+    const { asked } = await openDeep("?ll=35.655285,139.796705", (got) => got.asked.some((url) => url.includes("/gazo1/")), { "konjaku:land:v3:35.65528,139.79671": JSON.stringify({ landCover: { ...landCover, evidence } }) });
+    assert.ok(asked.some((url) => url.includes("/gazo1/")), JSON.stringify(evidence));
+  }
 });

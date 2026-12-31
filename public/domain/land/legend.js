@@ -7,7 +7,7 @@
 //
 // 画面も通信も持たない。出せる数は、幅で決まるので渡してもらう。
 //
-// import で読む。橋は globalThis.KonjakuLegend（種類 を呼ぶ画面は、domain/land/landform.js も読む）
+// import で読む。橋は globalThis.KonjakuLegend（種類 を呼ぶ画面は、区分の表も読む）
 
 // 広さ は [区分, 広さ] の並び（Map でもよい）。足元 は、いまいる場所の区分。無ければ null。
 //   返り: { 出す: [区分], 残り: 数 }。広さが同じなら、渡された順。出せる数を省けば、全部。
@@ -21,7 +21,7 @@ const select = (area, underfoot, capacity = Infinity) => {
   return { show, rest: order.length - show.length };
 };
 
-// 区分 → 土地の種類。色を選ぶためだけに使う。画面に出す名前は、区分のまま。どの区分がどの種類かは domain/land/landform.js。
+// 区分 → 土地の種類。色を選ぶためだけに使う。画面に出す名前は、区分のまま。どの区分がどの種類かは、区分の表が持つ。
 //   表が届いていなければ例外。null にすると、「種類が無い」と読み違える。
 const kind = (landClass) => {
   const { findLandform, findLandDisplay } = KonjakuLandform;

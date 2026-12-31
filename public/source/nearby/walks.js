@@ -2,10 +2,10 @@
 //
 // 「近く」を押したときだけ、番号と点線を出すために使う。どこに出すかは、画面が決める。
 //
-// データは data/walk.json。土地の答え（地形・明治期・境目）は入っていない。
+// データは散歩道の束。土地の答え（地形・明治期・境目）は入っていない。
 //   入れると、地図の答えと食い違う日が来る。番号を押したら、ふつうの場所と同じように調べる。
 //
-// DOM・通信・画面の字は持たない（字は nearby-words.js、描くのは components/near-marks）。
+// DOM・通信・画面の字は持たない（字は「近く」の字の部品、描くのは印の部品）。
 
 import * as KonjakuBounds from "../../domain/bounds.js";
 import * as KonjakuDisplacement from "../../domain/displacement.js";
@@ -14,7 +14,7 @@ import * as KonjakuPoint from "../../domain/point.js";
 
 const storage = "./data/walk.json";
 
-// 状態の字は domain/nearby/list.js と同じもの。
+// 状態の字は、「近く」の一覧の計算と同じもの。
 const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
 
 // 近さは碑と同じ値を使う。選んだ場所から、どれか 1 つの目印までの直線で測る。
@@ -23,8 +23,8 @@ const limit = () => KonjakuNear.monumentRange.radiusM;
 
 // 道の範囲（目印の全部を囲む四角。小数 4 桁で外側へ丸めたもの）。データを読む前に「近くか」を言うために持つ。
 //   読めなかったと言うのは近くでだけ。遠くの土地で、関係のない断りを出さない。
-//   data/walk.json とずれると、静的検査が落ちる。
-//   作るのは、呼ばれてから。読み込んだ時点で bounds.js を使うと、それが届かなかったとき、ここも止まったまま残る（near-late.js）。
+//   散歩道の束とずれると、静的検査が落ちる。
+//   作るのは、呼ばれてから。読み込んだ時点で範囲の部品を使うと、それが届かなかったとき、ここも止まったまま残る。
 let boundsByWalk = null;
 const getBoundsByWalk = () => boundsByWalk ??= {
   fukagawa: KonjakuBounds.createBounds({ lon: 139.7919, lat: 35.6986 }, { lon: 139.8083, lat: 35.672 }),

@@ -287,7 +287,7 @@ add("合言葉で受け取ると、件数を言い、1 件目の読み物が開�
       await page.waitForTimeout(1000);
       pairs.push([...requested].sort());
     }
-    // 区分の表（landform.json）は、場所によらず、開いて 1 回だけ読む
+    // 区分の表は、場所によらず、開いて 1 回だけ読む
     const dataPaths = pairs.map((x) => x.filter((u) => u.startsWith("/data/") && u !== "/data/landform.json").join(" "));
     must(dataPaths[0].includes("/data/monument/all.json"), `碑の束を読んでいない（この検査が何も見ていない）: ${dataPaths[0]}`);
     must(dataPaths[1] === dataPaths[0] && dataPaths[2] === dataPaths[0], `場所で、読むデータが違う: ${dataPaths.join(" ／ ")}`);
@@ -299,7 +299,7 @@ add("合言葉で受け取ると、件数を言い、1 件目の読み物が開�
   } });
 }
 
-// 場所が、どこへ届くか。/privacy の文と合うことは privacy.mjs が見る。
+// 場所が、どこへ届くか。/privacy の文と合うことは、ほかの検査が見る。
 {
   const J = "www.j-shis.bosai.go.jp", gsi = ["cyberjapandata.gsi.go.jp", "maps.gsi.go.jp"];
   const linkTarget = [];   // { 段, 宛先, 字, 本文 }

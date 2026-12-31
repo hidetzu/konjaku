@@ -16,7 +16,7 @@ const SHA = /^[0-9a-f]{40}$/;
 export const GATE = "実描画";
 
 // 返すのは { ok: true, pr, head, tree, runId } か { ok: false, why }。
-//   get(path) は GitHub の返事（JSON）。取れなければ投げる。plan は render-scope.mjs --all --json の中身。
+//   get(path) は GitHub の返事（JSON）。取れなければ投げる。plan は、流す検査を選ぶ道具の --all --json の中身。
 export async function findTestedRun({ get, repo, event, ref, sha, before, attempt, plan }) {
   const no = (why) => ({ ok: false, why });
   if (event !== "push" || ref !== "refs/heads/main") return no(`main への push でない（${event} ${ref}）`);

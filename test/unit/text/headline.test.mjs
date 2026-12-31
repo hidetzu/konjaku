@@ -1,13 +1,13 @@
-// 見出しの字（public/text/）。画面に出す字は、ここに手で書いて持つ。ja.js から作り直さない。
+// 見出しの字（public/text/）。画面に出す字は、ここに手で書いて持つ。字の表から作り直さない。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
+import { createHeadlineAnswers, loadScript } from "../lib.mjs";
 
-const { KonjakuJa, KonjakuFormatMessage, KonjakuHeadline, KonjakuLandform, KonjakuLandCover } =
-  loadScript(["domain/land/landform.js", "domain/land/land-cover.js", "text/ja.js", "text/format-message.js", "text/headline.js"]);
+const loaded = loadScript(["domain/land/landform.js", "domain/answer.js", "domain/land/land-cover.js", "text/ja.js", "text/format-message.js", "text/headline.js"]);
+const { KonjakuJa, KonjakuFormatMessage, KonjakuHeadline, KonjakuLandform, KonjakuLandCover, KonjakuLandNames, KonjakuAnswerType: { createAnswer } } = loaded, toHeadlineAnswers = createHeadlineAnswers(loaded);
 const { formatMessage, formatSentences, findHeadlineStyle } = KonjakuFormatMessage;
-const { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toHeadlineAnswers } = KonjakuHeadline;
+const { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline } = KonjakuHeadline;
 
 // 今昔キー、国土地理院の区分名、今昔の説明
 const LANDFORMS = [
@@ -181,7 +181,7 @@ test("穴の空いた字を出さない: 知らない言語・キー、足りな
 // ---- 画面へ渡す形 ----
 
 const compose = (given, options) => ({ ...composeHeadline(toHeadlineAnswers(given), options) });
-const RICE = { kind: "area", value: "田" }, LEVEE = { kind: "structure", value: "堤防" }, noneOf = (reason) => ({ kind: "none", reason });
+const RICE = { kind: "area", value: "田" }, LEVEE = { kind: "structure", value: "堤防" };
 
 test("画面へ渡す形: 明治期の見出し。名を添える画面では、2 行目の区分名も、字に出した名に入る", () => {
   const common = { label: "明治期の地図", head: "ここは 田 でした", ending: "でした", canTruncate: true, note: "", failed: false };
@@ -198,9 +198,19 @@ test("画面へ渡す形: 地形の見出し。区分名を字に出さないと
   assert.equal(note, "明治期の地図では、この場所に堤防が描かれています。いまの地形は、まだおおまかな区分しかありません");
 });
 
-test("画面が持つ、明治期を言えないわけの名は、それぞれ別の断りになる。表に無い名を、無いとも、届かなかったとも言わない", () => {
-  const noteOf = (meiji) => compose({ landform: "湖", meiji }).note;
-  for (const [reason, gap] of [["noClass", "noClass"], ["absent", "absent"], ["unreachable", "unread"], ["unmatched", "unknownColor"], ["知らない", "unknownColor"]]) assert.equal(noteOf(noneOf(reason)), OTHERS[`gap.${gap}`], reason);
-  assert.equal(noteOf({ kind: "area", value: "知らない区分" }), OTHERS["gap.unknownColor"]);
-  assert.equal(compose({ landform: "知らない区分", meiji: noneOf("absent") }).head, OTHERS["gap.noLandform"]);
+test("明治期を言えないわけは、答えの形から、それぞれ別の断りと、別の名になる。読み取れないことを、無いとも、届かなかったとも言わない", () => {
+  const landform = toHeadlineAnswers({ landform: "湖" }).landform;
+  for (const [given, gap, reason] of [[{ state: "empty", reason: "noClass" }, "noClass", "noClass"], [{ state: "absent" }, "absent", "absent"],
+    [{ state: "unreachable", reason: "tileUnread" }, "unread", "unreachable"], [{ state: "unreachable" }, "unread", "unreachable"], [{ state: "empty", reason: "unknownColor" }, "unknownColor", "unmatched"]]) {
+    const landCover = createAnswer(given);
+    assert.equal(composeHeadline({ landform, landCover }).note, OTHERS[`gap.${gap}`], reason);
+    assert.deepEqual({ ...KonjakuLandNames.toLandCoverView(landCover) }, { kind: "none", reason });
+  }
+});
+
+test("明治期の区分は、面なら area、線なら structure。名は表のまま", () => {
+  const kinds = [...KonjakuLandCover.LAND_COVERS].map(({ landCover }) => KonjakuLandNames.toLandCoverView(createAnswer({ state: "ok", value: landCover })));
+  assert.equal(kinds.length, 14);
+  assert.deepEqual(kinds.filter(({ kind }) => kind !== "area").map((view) => ({ ...view })), [{ kind: "structure", value: "堤防" }]);
+  assert.ok(kinds.every(({ value }) => value));
 });

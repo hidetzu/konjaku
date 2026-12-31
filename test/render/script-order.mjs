@@ -19,7 +19,7 @@ for (const file of readdirSync(PUBLIC).filter((f) => f.endsWith(".html"))) {
     path: file === "index.html" ? "/" : `/${file.replace(/\.html$/, "")}`, origin: NEXT_BASE, viewport: { width: 390, height: 664 },
     async setup(page) {
       page.errors = []; page.arrived = [];
-      const waiting = new Map();   // 0 番めの theme.js は止めない。止めると、あとの頼みが出ない
+      const waiting = new Map();   // 0 番めの、明るさを決める部品は止めない。止めると、あとの頼みが出ない
       const releaseAll = async () => { for (const path of written.toReversed()) if (waiting.has(path)) await waiting.get(path)(); };
       page.on("pageerror", (e) => page.errors.push(e.message));
       // script の load は、その script が走り終えた直後に出る

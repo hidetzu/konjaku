@@ -2,7 +2,7 @@
 //
 //   const 高さ = createNearHeight(層の器, 説明の器, 言葉, 読む, 変わった);
 //     言葉 は、説明に出す { 名, 低い, 高い }
-//     読む(z, x, y) は標高タイル 1 枚。verify.js の loadImage の返り（{ state, image }）をそのまま渡す
+//     読む(z, x, y) は標高タイル 1 枚。画像を読む口の返り（{ state, image }）をそのまま渡す
 //     changed() は、色が出たか消えたときに呼ぶ（出典の字を合わせるため）
 //   高さ.出す("kanazawa", { left, top, w, h, z });   地図を動かすたびに、同じ形で呼ぶ
 //     段の無い道と null では、消す

@@ -1,4 +1,4 @@
-// 場所のリンクの字（public/domain/place/url.js）。すでに渡されたリンクが開けなくなるので、形を変えない。
+// 場所のリンクの字。すでに渡されたリンクが開けなくなるので、形を変えない。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

@@ -1,4 +1,4 @@
-// マウスの下に在るものの名と、その置き場（public/map/hint.js）。
+// マウスの下に在るものの名と、その置き場。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

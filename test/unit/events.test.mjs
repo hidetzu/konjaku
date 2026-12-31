@@ -1,4 +1,4 @@
-// 画面が作る計測の本文を、受け口が 1 件ずつ、そのまま書く（public/source/measure/measure.js・server/events.js）。
+// 画面が作る計測の本文を、受け口が 1 件ずつ、そのまま書く。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

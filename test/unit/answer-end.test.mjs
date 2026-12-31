@@ -1,12 +1,12 @@
-// 答えの見出しと、それに付ける名（public/text/headline.js・answer.js・words.js）がそろっている。
+// 答えの見出しと、それに付ける名がそろっている。
 //   結び は、画面が見出しの終わりから切り離して折らずに置く。見出しの終わりと違うと、出る字が壊れる。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import { createHeadlineAnswers, loadScript } from "./lib.mjs";
 
-const { KonjakuWords } = loadScript("text/words.js"), { KonjakuAnswer: A } = loadScript("text/answer.js", { KonjakuWords }), { KonjakuHeadline: H } = loadScript("text/headline.js");
-const headlineOf = (given, options) => H.composeHeadline(H.toHeadlineAnswers(given), options);
+const { KonjakuWords } = loadScript("text/words.js"), { KonjakuAnswer: A } = loadScript("text/answer.js", { KonjakuWords }), loaded = loadScript(["domain/answer.js", "domain/land/land-cover.js", "text/headline.js"]), H = loaded.KonjakuHeadline, toHeadlineAnswers = createHeadlineAnswers(loaded);
+const headlineOf = (given, options) => H.composeHeadline(toHeadlineAnswers(given), options);
 const arrived = [{ kind: "area", value: "田" }, { kind: "structure", value: "堤防" },
   ...[...Object.keys(A.MEIJI_NONE), "知らない"].map((reason) => ({ kind: "none", reason }))];
 const meiji = [null, ...arrived];   // null は、まだ届いていない

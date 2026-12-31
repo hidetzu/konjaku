@@ -3,7 +3,7 @@
 /* 続き。狭い幅では「もう少し読む」を押すまで出さない。広い幅は、いつも出す。
    どちらかは、ここで決める。幅の数を JavaScript に持たせない。
    top.js は、この印を読むだけ（getComputedStyle の content）。
-   :not([hidden]) は、ほかの規則との強さを変えないために残す。隠すのは theme.css の 1 行。 */
+   :not([hidden]) は、ほかの規則との強さを変えないために残す。隠すのは、どの画面も読む共通の 1 行。 */
 .fold:not([hidden]){display:block}
 .fold::before{content:"fold"; display:none}
 @media (min-width:700px){ .fold::before{content:"open"} }

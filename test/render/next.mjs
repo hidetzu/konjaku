@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, replyLandEdge, withMotion } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge, withMotion } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -4262,10 +4262,10 @@ function pointOrder(text, needed) {
 // ---- 見かたが在るかは、資料ごとに決まる ----
 //   前は、地形が出ないと、写真を調べもしなかった。いまは、地形が無くても・読めなくても、写真と明治期を読む。
 for (const [name, perform, needed] of [
-  ["地形の地図が無い", (r) => r.fulfill({ status: 404, body: "" }), { state: "absent", hasMap: false, formation: "absent" }],
+  ["地形の地図が無い", (r) => r.fulfill({ status: 404, body: "" }), { state: "absent", formation: "absent" }],
   ["地形の地図は在るが、この点に区分が無い", (r) => r.fulfill({ status: 200, contentType: "application/json",
-    headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }), { state: "absent", hasMap: true, formation: "ok" }],
-  ["地形を読めない", (r) => r.abort(), { state: "unreachable", hasMap: undefined, formation: "unreachable" }],
+    headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }), { state: "absent", formation: "ok" }],
+  ["地形を読めない", (r) => r.abort(), { state: "unreachable", formation: "unreachable" }],
 ]) CASES.push({
   name: `${name}ときも、写真と明治期を調べる（明治期の答えを見出しに出し、地形が無いことと読めないことを下で言い分ける）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -4279,13 +4279,13 @@ for (const [name, perform, needed] of [
     // 画面が自分で調べた分。下で同じ口を呼ぶ前に数える
     for (let i = 0; i < 40 && page.photo.size < 7; i++) await page.waitForTimeout(100);
     must(page.photo.size === 7, `写真を ${page.photo.size} 年代しか調べていない`);
-    const r = await page.evaluate(async () => {
-      const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
-      const [landform, meiji, photos] = await Promise.all([KonjakuLand.landform({ lon, lat }), KonjakuLand.meijiAnswer({ lon, lat }), KonjakuLand.photos({ lon, lat })]);
-      const m = KonjakuModes.classify({ landform, meiji, photos });
-      return { state: landform.state, hasMap: landform.hasMap, formation: m.land.state, meiji: m.meiji.state, photo: m.photo.state,
+    const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number), { landform, availability } = await askLand(page, { lon, lat });
+    const r = await page.evaluate(async ([point, landform, availability]) => {
+      const photos = await KonjakuLand.photos(point);
+      const m = KonjakuModes.classify({ ...availability, photos });
+      return { state: landform.state, formation: m.land.state, meiji: m.meiji.state, photo: m.photo.state,
         text: document.getElementById("gloss").textContent, noteText: document.getElementById("glossNote").textContent, note: document.getElementById("kickNote").textContent, era: document.getElementById("eras").checkVisibility() };
-    });
+    }, [{ lon, lat }, landform, availability]);
     for (const k of Object.keys(needed)) must(r[k] === needed[k], `${k} が ${r[k]}（${needed[k]} のはず）`);
     must(r.meiji === "ok" && r.photo === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
     must(/^ここは .+ でした$/.test(r.text) && r.noteText === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "地形分類を、うまく読み込めませんでした") && !r.era, `画面が前と違う: ${JSON.stringify(r)}`);
@@ -4301,9 +4301,9 @@ CASES.push({
   setup: (page) => { page.taken = []; page.on("request", (q) => { if (/\/swale\//.test(q.url())) page.taken.push(q.url()); }); },
   async check(page) {
     await waitAnswer(page);
-    const r = await page.evaluate(async () => {
-      const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
-      const t = Konjaku.tileOf({ lon, lat }, 16), point = await KonjakuLand.meijiAnswer({ lon, lat });
+    const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number), { landCover } = await askLand(page, { lon, lat });
+    const r = await page.evaluate(async ([where, point]) => {
+      const t = Konjaku.tileOf(where, 16);
       const [a, b] = await Promise.all([Konjaku.swaleImage(t.x, t.y), Konjaku.swaleImage(t.x, t.y)]);
       const image = a.image.getContext("2d").getImageData(0, 0, 256, 256).data;
       // 絵の画素を、もう一度ふつうに読んで、区分と突き合わせる
@@ -4315,7 +4315,7 @@ CASES.push({
         if (needed !== a.landClass[i]) differences++;
       }
       return { point: point.value, imagePoint: Konjaku.SWALE[a.landClass[t.py * 256 + t.px] - 1]?.name, differences, hasColor, sameItem: a.image === b.image, state: a.state };
-    });
+    }, [{ lon, lat }, landCover]);
     must(r.state === "ok" && r.hasColor > 0 && r.hasColor < 65536 && r.differences === 0, `絵と区分が合わない: ${JSON.stringify(r)}`);
     must(r.point && r.point === r.imagePoint, `点の答えと、絵の同じ点の区分が違う: ${JSON.stringify(r)}`);
     must(r.sameItem && page.taken.length > 0 && new Set(page.taken).size === page.taken.length, `同じ画像を 2 回取っている: ${page.taken.length} 回`);
@@ -6378,81 +6378,6 @@ for (const [name, path, waitingOnes, needed, cache = null] of [
   });
 }
 
-// ⚠ **場所のページの答えが、⚠ 地図の答えと食い違わないこと**（2026-10-10。hidetzu/konjaku#535）。
-//
-// ⚠ **これがこの機能の条件。**⚠ **事前に作った答えと、⚠ いま出る答えが違えば、⚠ 嘘を配る。**
-//   ⚠ **判定そのものは 1 か所**（⚠ 生成も本番の画面を開いて写している）。
-//   ⚠ **それでも、⚠ 写したのは作った時点の答え。**⚠ **資料が変われば食い違う。**
-//   ⚠ **静的検査では捕まえられない**（⚠ 片方は本番の判定を走らせないと出ない）。
-CASES.push({
-  name: "場所のページの答えが、⚠ 地図で同じ座標を開いた答えと一致する",
-  path: "/place/tokyo-station", origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    const still = await page.evaluate(() => {
-      const t = (s) => document.querySelector(s)?.textContent?.replace(/\s+/g, " ").trim() ?? null;
-      return {
-        title: document.title,
-        answer: t('[data-ans="head"]'),
-        secondLine: t('[data-ans="sub"]'),
-        lang: document.documentElement.lang,
-        canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null,
-        toMap: document.querySelector('a[href^="/?ll="]')?.getAttribute("href") ?? null,
-        toDeep: document.querySelector('a[href^="/deep?ll="]')?.getAttribute("href") ?? null,
-        // ⚠ **画面に ⚠ を出していないこと**（⚠ あれは災害リスクの印。`CLAUDE.md` §4-1）
-        riskMark: (document.querySelector("main")?.textContent ?? "").includes("⚠"),
-      };
-    });
-    must(still.lang === "ja", `日本語だと名乗っていない: ${still.lang}`);
-    must(/東京駅/.test(still.title), `題に地名が入っていない: ${still.title}`);
-    must(still.answer && still.secondLine, `答えが載っていない: ${JSON.stringify(still)}`);
-    must(still.canonical === "https://konjaku.hidetzu.work/place/tokyo-station",
-      `索引の正本が違う: ${still.canonical}`);
-    must(still.toMap && still.toDeep, "地図・深掘りへの導線が無い");
-    must(!still.riskMark, "画面に ⚠ を出している（⚠ あれは災害リスクの印。CLAUDE.md §4-1）");
-
-    // ⚠ **同じ座標を、⚠ 地図で開く**（⚠ 別の道で得た答えと突き合わせる。`CLAUDE.md` §9）
-    await page.goto(`${NEXT_BASE}${still.toMap}`, { waitUntil: "domcontentloaded" });
-    await waitAnswer(page);
-    const movingState = await page.evaluate(() => {
-      const t = (s) => document.querySelector(s)?.textContent?.replace(/\s+/g, " ").trim() ?? null;
-      return { answer: t("#gloss"), secondLine: t("#sub") };
-    });
-    must(still.answer === movingState.answer,
-      `答えが食い違う（場所のページ「${still.answer}」／ 地図「${movingState.answer}」）`
-      + "⚠ 事前に作った答えが古い。⚠ npm run build-place で作り直す");
-    must(still.secondLine === movingState.secondLine,
-      `2 行目が食い違う（場所のページ「${still.secondLine}」／ 地図「${movingState.secondLine}」）`);
-    return `「${still.answer}」／ 2 行目も一致 ／ 題「${still.title.slice(0, 14)}…」`;
-  },
-});
-
-for (const [label, width] of [["狭い幅", 390], ["広い幅", 1280]]) CASES.push({
-  name: `場所のページは、左右に余白が在り、リンクはサイトの色（${label}）`,
-  path: "/place/tokyo-station", origin: NEXT_BASE, viewport: { width, height: 800 },
-  goto: { waitUntil: "load" },   // script の無いページなので、DOMContentLoaded は、見た目のファイルが届く前に来る
-  async check(page) {
-    const { pagePad, sides, links } = await page.evaluate(() => {
-      const probe = document.body.appendChild(document.createElement("i"));
-      probe.style.cssText = "display:block; width:var(--page-pad); color:var(--action)";
-      const actionColor = getComputedStyle(probe).color, pagePad = probe.getBoundingClientRect().width;
-      probe.remove();
-      return {
-        pagePad,
-        sides: [...document.querySelectorAll("main > *")].map((el) => {
-          const box = el.getBoundingClientRect();
-          return Math.min(box.left, document.documentElement.clientWidth - box.right);
-        }),
-        links: [...document.querySelectorAll("main a:not(.entry__cta)")]
-          .map((a) => ({ text: a.textContent, isActionColor: getComputedStyle(a).color === actionColor })),
-      };
-    });
-    must(pagePad > 0 && sides.length && Math.min(...sides) >= pagePad, `左右の余白が、ほかの画面の ${pagePad}px に足りない: ${Math.min(...sides)}px`);
-    const wrong = links.filter((link) => !link.isActionColor).map((link) => link.text);
-    must(links.length && !wrong.length, `サイトの色でないリンク: ${wrong.join("／") || "リンクが無い"}`);
-    return `余白 ${Math.min(...sides)}px ／ リンク ${links.length} 件`;
-  },
-});
-
 CASES.push({
   // ⚠ **案A の本体**（2026-09-06。Owner 判断）。⚠ **座標は 1 つも送らない。**
   //   ⚠ **画面は座標を持っているので、⚠ 「送っていない」は検査でしか守れない。**
@@ -7007,7 +6932,7 @@ CASES.push({
       release();
       await waitFor(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
       await waitAnswer(page); await page.waitForTimeout(500);
-      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.landform({ lon, lat })).value, [first[0].lon, first[0].lat]);
+      const list = await listSaved(page), real = (await askLand(page, first[0])).landform.value;
       must(JSON.stringify(list[1]) === JSON.stringify(other), `別の場所の控えに書いた: ${JSON.stringify(list[1])}`);
       must(list.length === 2 && isAt(list[0], TOYOSU) && list[0].value === real && list[0].gloss && list[0].meiji && list[0].at === first[0].at, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
       return `${list[0].value}・${list[0].meiji}`;
@@ -7049,7 +6974,7 @@ CASES.push({
       release();
       await waitFor(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
       await waitSettled(page); await page.waitForTimeout(500);
-      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.landform({ lon, lat })).value, [first.lon, first.lat]);
+      const list = await listSaved(page), real = (await askLand(page, first)).landform.value;
       must(list.length === 1 && isSamePlace(list[0], here) && list[0].value === real, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
       const after = await see();
       must(after.star === "true" && !await page.evaluate(() => stars.includes("false")) && await page.locator("#did").innerText() === said, "答えが届いたら、★ か 1 行が消えた");
@@ -7132,6 +7057,42 @@ for (const [name, path] of [["場所なし", "/"], ["場所つきのリンク", 
     return "3 通りとも同じ場所・リンクを開くとリンクの場所";
   },
 });
+
+{
+  let openGate = null;
+  const sent = [];
+  CASES.push({
+    // 答えを待つあいだに地図を引くと、次を調べ始めるまでの 0.35 秒に、前の場所の答えが届くことがある。
+    //   数えるのは、そのときの出どころ（地図）。頼んだときの出どころ（リンク）ではない。
+    name: "答えを待つあいだに地図を引くと、前の場所の答えが届いても、計測の入口は「地図」になる",
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: async (page) => {
+      sent.length = 0;
+      page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/events") sent.push(JSON.parse(r.postData())); });
+      // 引いてから次を調べ始めるまでを延ばす。0.35 秒のままだと、遅い所では間に合わない
+      await page.addInitScript(() => { const real = setTimeout; globalThis.setTimeout = (fn, ms, ...rest) => real(fn, ms === 350 ? 4000 : ms, ...rest); });
+      const gate = new Promise((ok) => { openGate = ok; });
+      await page.route(/experimental_landformclassification/, async (r) => { await gate; await r.fallback(); });
+    },
+    async check(page) {
+      const entries = () => sent.filter((b) => b.event_type === "map_opened").map((b) => b.entry_point);
+      try {
+        await waitFor(page, () => document.getElementById("gloss").textContent === KonjakuAnswer.MAP.loading, "調べている途中");
+        await page.mouse.move(330, 200); await page.mouse.down();
+        await page.mouse.move(40, 200, { steps: 6 }); await page.mouse.up();
+        must(entries().length === 0, "引く前に、答えが届いている（この検査が何も見ていない）");
+      } finally { openGate(); }
+      await untilCount(page, () => entries().length, 1);
+      const first = await answerPlace(page), here = await belowMark(page);
+      must(isSamePlace(first, { lat: 35.6553, lon: 139.7967 }) && !isSamePlace(here, first) && entries().length === 1,
+        `前の場所の答えが、引いたあとに届いていない（この検査が何も見ていない）: ${JSON.stringify([first, here, entries()])}`);
+      must(entries()[0] === "map", `頼んだときの出どころを送った: ${entries().join()}`);
+      await untilCount(page, () => entries().length, 2);
+      must(entries().join() === "map,map", `引いた先の答えの入口が違う: ${entries().join()}`);
+      return `入口は ${entries().join(" → ")}`;
+    },
+  });
+}
 
 CASES.push({
   name: "覚えた場所が壊れている・置けないときは、⚠ 覚えていないのと同じに動く",
@@ -7260,18 +7221,18 @@ CASES.push({
       //   ⚠ **2 回送る。**⚠ 2 回目に、⚠ 字の鍵のほうを覚えてしまうと、⚠ 次に読み直したとき既定へ戻る
       await page.evaluate(() => { for (let i = 0; i < 2; i++)
         dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
-      await verify("そのまま返ってきた", "kept");
-      must((await page.locator("#kickNote").textContent()).endsWith(table.S.kept), "そのまま返ってきたのに、断りの字が前のまま");
+      await verify("そのまま返ってきた", "hereEarlier");
+      must((await page.locator("#kickNote").textContent()).endsWith(table.S.hereEarlier), "そのまま返ってきたのに、断りの字が前のまま");
 
-      await page.reload(); await verify("読み直した", "kept", "here"); await failureNote("kept");
-      await toList(); await page.goBack(); await toMap(); await verify("「戻る」", "kept", "here");
-      await toList(); await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("一覧から進んだ", "kept", "here");
+      await page.reload(); await verify("読み直した", "hereEarlier", "here"); await failureNote("hereEarlier");
+      await toList(); await page.goBack(); await toMap(); await verify("「戻る」", "hereEarlier", "here");
+      await toList(); await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("一覧から進んだ", "hereEarlier", "here");
       await page.evaluate(() => document.getElementById("deepLink").click());
       await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
-      await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("読み物から戻った", "kept", "here");
+      await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("読み物から戻った", "hereEarlier", "here");
 
       await page.click("#here"); await verify("取り直した", "here", "here"); await failureNote("here");
-      await page.reload(); await verify("もう一度読み直した", "kept", "here");
+      await page.reload(); await verify("もう一度読み直した", "hereEarlier", "here");
       // 印の無い地面を選んで押す。説明が上がっていると、境目の輪があとから届いて、選んだ所に掛かりうる。下ろせば、輪は出ない
       await page.click("#tall"); await waitFor(page, () => document.getElementById("app").dataset.tall === "hint" && !document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "輪の無い地図");
       const ground = await page.evaluate(() => { const marks = [...document.querySelectorAll(".me, .me-label, .near-dot, .near-mark")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
@@ -7286,7 +7247,7 @@ CASES.push({
       await page.waitForTimeout(1000);
       entryMatches("終わり");
       must(entry.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${entry.join()}`);
-      return `「${table.W.here}」と「${table.W.kept}」が場面ごとに替わり、入口は here のまま`;
+      return `「${table.W.here}」と「${table.W.hereEarlier}」が場面ごとに替わり、入口は here のまま`;
     },
   });
 }
@@ -7427,6 +7388,45 @@ CASES.push({
       `候補を押したのに、窓の字が変わっていない: 窓「${r.frameBox}」／ 押したのは「${candidates[i]}」`);
     must(r.candidatesClosed, "候補の一覧が開いたまま");
     return `「${typed}」→ 候補 ${candidates.length} 件 →「${candidates[i]}」を押す → 窓も「${r.frameBox}」`;
+  },
+});
+
+// 候補を開いたまま地図を押すと、候補が閉じること。残ると、押した先の答えの上に、前の検索の候補がかぶさる。
+//   検索のすぐあとは、欄に入力の印が残っている。指の 1 回目は、文字盤を閉じるための押しなので、場所は動かない。マウスには文字盤が無い
+for (const [name, viewport, hasTouch, isFocused] of [["指。検索のすぐあとは、1 回目で候補と文字盤が閉じ、2 回目で動く", SP, true, true], ["指。文字盤を閉じたあとは、1 回目で動く", SP, true, false], ["マウス。検索のすぐあとも、1 回目で動く", PC, false, true]]) CASES.push({
+  name: `検索の候補が開いているときに地図を押すと、候補が閉じる（${name}）`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport, hasTouch,
+  async setup(page) { page.searched = 0; page.addressAsked = 0;
+    page.on("request", (q) => { if (/\/api\/events$/.test(q.url()) && JSON.parse(q.postData() ?? "{}").event_type === "map_opened") page.searched++; });
+    await page.route("**/address-search/AddressSearch**", (route) => { page.addressAsked++; return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify([{ geometry: { type: "Point", coordinates: [138.3831, 34.9756] }, properties: { title: "静岡県静岡市", addressCode: "22100" } }]) }); }); },
+  async check(page) {
+    await waitAnswer(page);
+    // 候補にも、印にも、ボタンにも当たらない地図の上。dx, dy は「ここ」から
+    const findSpot = () => page.evaluate(() => { const me = document.querySelector("#map .me").getBoundingClientRect(), x = me.x + me.width / 2, y = me.y + me.height / 2;
+      const isGround = (x, y) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button,details,a"); };
+      for (const dx of [-90, 90, -120, 120]) for (let dy = 60; dy > -140; dy -= 10) if ([[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].every(([a, b]) => isGround(x + dx + a, y + dy + b))) return { x: x + dx, y: y + dy, dx, dy };
+      return null; });
+    const pressMap = async (caseName, isMoving) => {
+      const spot = await findSpot(), before = await belowMark(page), count = page.searched;
+      must(spot, "押せる地図が無い（この検査が何も見ていない）");
+      await (hasTouch ? page.touchscreen.tap(spot.x, spot.y) : page.mouse.click(spot.x, spot.y));
+      must(!await page.isVisible("#hits"), `${caseName}: 地図を押しても、候補が開いたまま`);
+      if (isMoving) await answerCatchesUp(page);
+      await page.waitForTimeout(700);
+      const after = await belowMark(page), moved = [after.px - before.px, after.py - before.py], wanted = isMoving ? [spot.dx, spot.dy] : [0, 0];
+      must(moved.every((v, i) => Math.abs(v - wanted[i]) < 2), `${caseName}: ${moved.map((v) => v.toFixed(0))}px 動いた（${wanted.map((v) => v.toFixed(0))}px のはず）`);
+      must(page.searched - count === (isMoving ? 1 : 0), `${caseName}: ${page.searched - count} 回調べた`);
+      must(!await page.isVisible("#hits"), `${caseName}: 候補がまた開いた`);
+    };
+    await page.fill("#q", "静岡市"); await page.press("#q", "Enter");
+    await waitFor(page, () => !document.getElementById("hits").hidden && document.querySelector("#hits button"), "検索の候補");
+    if (!isFocused) await page.evaluate(() => document.getElementById("q").blur());
+    must(await page.evaluate(() => document.activeElement.id === "q") === isFocused, "入力の印の形が、見たい形でない（この検査が何も見ていない）");
+    if (hasTouch && isFocused) await pressMap("1 回目", false);
+    await pressMap(hasTouch && isFocused ? "2 回目" : "1 回目", true);
+    must(page.addressAsked === 1, `住所検索を頼み直した: ${page.addressAsked} 回`);
+    return "候補が閉じ、押した所へ動き、調べるのは 1 回";
   },
 });
 
@@ -7606,7 +7606,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
             && Math.abs(imageList[0].getBoundingClientRect().top - imageList[1].getBoundingClientRect().top) < 2,
           noteVisible: !!note && note.checkVisibility(),
           note: (() => { const q = note.getBoundingClientRect(), path = document.querySelector(".entry__cta").getBoundingClientRect();
-            return { linkTarget: q.top < path.top, text: parseFloat(getComputedStyle(note).fontSize), body: parseFloat(getComputedStyle(document.querySelector(".entry > .about__p")).fontSize) }; })(),
+            return { linkTarget: q.top < path.top, text: parseFloat(getComputedStyle(note).fontSize), body: parseFloat(getComputedStyle(document.querySelector(".about__sec .about__p")).fontSize) }; })(),
           screen: innerHeight,
           onPath: (() => { const a = document.querySelector(".entry__cta");
             return a ? Math.round(a.getBoundingClientRect().top + scrollY) : null; })(),
@@ -10083,6 +10083,12 @@ for (const viewport of [SP, PC]) for (const finger of viewport === SP ? [true, f
     const point = viewport === PC ? await gap(-60, 120) : await gap(-120, -260);
     must(point, "地図に、押せる所が無い（この検査が何も見ていない）");
     const click = (x, y) => (finger ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    // 続けて 2 回押す。画面は、押しが持つ時刻で「続けて」を見分ける。その時刻をここで渡すので、機械が遅くても、間は 300ms のまま
+    const input = await page.context().newCDPSession(page);
+    const press = async ([x, y], timestamp) => { if (!finger) await page.mouse.move(x, y);
+      for (const isDown of [true, false]) await (finger ? input.send("Input.dispatchTouchEvent", { type: isDown ? "touchStart" : "touchEnd", touchPoints: isDown ? [{ x, y }] : [], timestamp })
+        : input.send("Input.dispatchMouseEvent", { type: isDown ? "mousePressed" : "mouseReleased", x, y, button: "left", clickCount: 1, timestamp })); };
+    const pressTwice = async (first, second, waitBetween = () => {}) => { const start = Date.now() / 1000; await press(first, start); await waitBetween(); await press(second, start + 0.3); };
     const settle = async (n, caseName) => { await answerCatchesUp(page); await waitAnswer(page);
       for (const lastPoints = Date.now() + 10000; page.searched < n && Date.now() < lastPoints;) await page.waitForTimeout(50);
       must(page.searched === n, `${caseName}: ${page.searched} 回調べた（${n} 回のはず）`); return spot(); };
@@ -10096,16 +10102,16 @@ for (const viewport of [SP, PC]) for (const finger of viewport === SP ? [true, f
     const levelAfterOne = await sheetLevel(), button = await page.evaluate(() => { const r = document.getElementById("tall").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     // 元の所へ戻し、同じ所を続けて 2 回。どちらも同じ所に着く
     await reopen();
-    await click(point.x, point.y); await click(point.x + 4, point.y + 3);
+    await pressTwice([point.x, point.y], [point.x + 4, point.y + 3]);
     const twice = await settle(2, "続けて 2 回押した");
     must(twice === once, `続けて 2 回押すと、1 回と違う所へ行く: ${once} → ${twice}`);
     if (viewport !== PC) {
       await reopen();
       const { x, y } = button;
       must(await isMapAt(x, y), "板が上がる前の、ボタンの所が、地図でない（この検査が何も見ていない）");
-      // ボタンが指の下へ来るのを待って、続けて押す。間が空いて「続けて」でなくなったら、この検査は何も見ない
+      // ボタンが指の下へ来るのを待って、続けて押す
       await page.evaluate(() => { window.presses = []; addEventListener("pointerdown", (e) => presses.push({ t: e.timeStamp, onButton: !!e.target.closest("#tall") }), true); });
-      await click(x, y); await page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest("#tall"), [x, y], { timeout: 3000 }).catch(() => {}); await click(x, y);
+      await pressTwice([x, y], [x, y], () => page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest("#tall"), [x, y], { timeout: 3000 }).catch(() => {}));
       const [first, second] = await page.evaluate(() => presses);
       must(second.onButton && second.t - first.t < 500, `2 回目が、続けてボタンに当たっていない（この検査が何も見ていない）: ${Math.round(second.t - first.t)}ms`);
       await settle(2, "上がってくるボタンの所を続けて 2 回押した");

@@ -1,8 +1,8 @@
 // 「近くにあるもの」の小さい地図の計算。どれを地図に入れるか、番号をどこに置くか。
 //
-// 画面・通信・字は持たない。入れた数だけで答えが決まる。描くのは deep.js。
+// 画面・通信・字は持たない。入れた数だけで答えが決まる。描くのは画面。
 //
-// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuNearMap（geo.js が先）
+// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuNearMap（位置の計算の部品が先）
 
 import * as KonjakuGeo from "../geo.js";
 

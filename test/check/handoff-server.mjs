@@ -1,6 +1,6 @@
-// 静的検査 — ⚠ **合言葉の口（サーバ側）**（`server/handoff.js`）。
+// 静的検査 — ⚠ **合言葉の口（サーバ側）**。
 //
-// ⚠ **本物の `server/worker.js` を、⚠ そのまま動かす**（⚠ 字面を写さない。`CLAUDE.md` §3）。
+// ⚠ **本物のサーバの入口を、⚠ そのまま動かす**（⚠ 字面を写さない。`CLAUDE.md` §3）。
 //   ⚠ **D1 だけを偽にする。**⚠ **外へは 1 本も出ない。**⚠ ブラウザも要らない。
 //
 // ⚠ **見るのは「利用者から見た契約」**（`.claude/rules/testing.md`）。
@@ -25,7 +25,7 @@ if (!existsSync(WORKER) || !existsSync(CORE)) {
   bad("server/worker.js か server/handoff.js が無い（⚠ サーバ側の置き場。入口は server/worker.js、中身は server/handoff.js）");
 } else {
 
-// ⚠ **中身は `server/handoff.js`。**⚠ **`server/worker.js` は入口だけ**（2026-08-30）。
+// ⚠ **動かすのは中身のほう。**⚠ **サーバの入口は、渡すだけ**（2026-08-30）。
 const W = await import("../../server/handoff.js");
 
 const req = (url, init = {}) => new Request(`https://example.invalid${url}`, {
@@ -55,7 +55,7 @@ const NOW = 1_756_400_000_000;
         + "。⚠ **`wrangler dev --local` が起動しなくなる**（⚠ 本番と `--dry-run` は通るので気づけない）");
 
   // ⚠ **名前は問わない**（2026-09-01。⚠ 入口が 1 つになり、⚠ `route as handoff` で借りている）。
-  //   ⚠ **見るのは「中身を `server/handoff.js` から借りていること」**。⚠ **入口へ書き戻していないこと。**
+  //   ⚠ **見るのは「中身を、合言葉の側から借りていること」**。⚠ **入口へ書き戻していないこと。**
   /^\s*import\s+\{[^}]*\broute\b[^}]*\}\s+from\s+"\.\/handoff\.js"/m.test(entity)
     ? ok("Worker の入口は、⚠ 中身を server/handoff.js から借りている")
     : bad("Worker の入口が server/handoff.js の route を読んでいない（⚠ 中身が入口へ戻っている可能性）");
@@ -285,7 +285,7 @@ const NOW = 1_756_400_000_000;
 }
 
 // ---- ⚠ ⑩ まだ配信につながっていないことを、⚠ 黙って進めない ----
-// ⚠ **ここを緑にしない。**⚠ **口が在っても、⚠ `wrangler.jsonc` が `main` と D1 を
+// ⚠ **ここを緑にしない。**⚠ **口が在っても、⚠ 配信の設定が `main` と D1 を
 //   ⚠ 持たなければ、⚠ 本番では 1 度も動かない**。
 // ⚠ **落とさない理由**: ⚠ **D1 を作るのは、⚠ アカウントに実体を作る操作。**
 //   ⚠ **できるまでのあいだ、⚠ 検査ごと赤にすると、⚠ 他の作業まで止まる。**

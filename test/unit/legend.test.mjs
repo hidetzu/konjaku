@@ -1,4 +1,4 @@
-// 凡例にどの区分を出すか（public/domain/land/legend.js）。
+// 凡例にどの区分を出すか。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";

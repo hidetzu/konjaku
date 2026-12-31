@@ -1,13 +1,13 @@
-// いまの画面と控えが読む形（verify.js の landform）。新しい答えを、区分名と国土地理院の文に戻すところ。
+// 地形の答えを、区分名と国土地理院の文で書いた形（toLandformView）。読む所から通して見る。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadScript, scriptsOf } from "../lib.mjs";
+import { loadScript } from "../lib.mjs";
 
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
-const USED = ["domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js"];
+const USED = ["domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-point.js", "text/land-names.js"];
 const NATURAL = 10904, ARTIFICIAL = 11004, POINT = { lon: 139.7967, lat: 35.6553 };
 const HOST = "https://maps.gsi.go.jp/xyz/experimental_landformclassification";
 const WHOLE = { type: "Polygon", coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] };
@@ -16,19 +16,18 @@ const NONE = { status: 404, ok: false }, BROKEN = { status: 500, ok: false };
 
 const landformOf = async ({ detailed = NONE, coarse = NONE, artificial = NONE, table = { state: "ok", data: LANDFORM_JSON } }) => {
   const fetch = async (url) => (url.includes("classification2") ? artificial : url.includes("/16/") ? detailed : coarse);
-  const { Konjaku, KonjakuLand } = loadScript([...["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js"], ...USED, "source/verify.js", "source/land.js"],
-    { KonjakuStatic: { fetchFile: async () => table, TIMEOUT_MS: 8000 }, fetch, AbortSignal });
-  const fact = await Konjaku.landform(POINT);
-  return { ...JSON.parse(JSON.stringify(fact)), isKept: KonjakuLand.keepable(fact) };
+  const { KonjakuGsiLandform, KonjakuAnswerPoint, KonjakuLandNames, KonjakuAnswerType } = loadScript(USED, { AbortSignal });
+  const landforms = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => table, fetch, timeoutMs: 8000 });
+  const answer = await KonjakuAnswerPoint.createAnswerLandform({ landforms })(POINT);
+  return { ...JSON.parse(JSON.stringify(KonjakuLandNames.toLandformView(answer))), isKept: !KonjakuAnswerType.canRetry(answer) };
 };
 const textOf = (name) => LANDFORM_JSON.classes[name];
-const BASE = { key: "landform", label: "地形分類", method: "readVector", caveat: "国土地理院の提供実験（ベクトルタイル）。予告なく止まる可能性がある" };
 
 test("詳しい地図の区分と、盛土や埋立: 名も文も国土地理院の字のまま", async () => {
   assert.deepEqual(await landformOf({ detailed: face(NATURAL), artificial: face(ARTIFICIAL) }), {
-    ...BASE, ok: true, state: "ok", value: "旧水部", ...textOf("旧水部"), fine: true, note: null,
+    state: "ok", value: "旧水部", ...textOf("旧水部"), isCoarse: false, artificialUnread: false,
     artificial: "盛土地･埋立地", artificialWhy: textOf("盛土地･埋立地").why, artificialRisk: textOf("盛土地･埋立地").risk,
-    evidence: { tile: `${HOST}1/16/58217/25812.geojson`, code: "10904", zoom: 16, detail: "詳細版（z14〜16）",
+    evidence: { tile: `${HOST}1/16/58217/25812.geojson`, code: "10904", detail: "詳細版（z14〜16）",
       artificialTile: `${HOST}2/16/58217/25812.geojson`, artificialCode: "11004" },
     isKept: true,
   });
@@ -36,35 +35,35 @@ test("詳しい地図の区分と、盛土や埋立: 名も文も国土地理院
 
 test("広い地図の区分: 粗いことを言う。盛土や埋立が無ければ、何も足さない", async () => {
   assert.deepEqual(await landformOf({ coarse: face(5), artificial: face(null) }), {
-    ...BASE, ok: true, state: "ok", value: "低地", ...textOf("低地"), fine: false,
-    note: "この範囲には詳細版が整備されていないため、広い区分で答えています（より細かい分類は分かっていません）",
-    evidence: { tile: `${HOST}1/13/7277/3226.geojson`, code: "5", zoom: 13, detail: "広域版・地域版（z5〜13）" },
+    state: "ok", value: "低地", ...textOf("低地"), isCoarse: true, artificialUnread: false,
+    evidence: { tile: `${HOST}1/13/7277/3226.geojson`, code: "5", detail: "広域版・地域版（z5〜13）" },
     isKept: true,
   });
 });
 
 test("盛土や埋立だけを読めないとき: もとの地形は答え、読めなかったと言い、タブに控えない", async () => {
   const fact = await landformOf({ detailed: face(NATURAL), artificial: BROKEN });
-  assert.deepEqual([fact.state, fact.value, fact.artificialUnread, fact.unreadLabel, fact.isKept], ["ok", "旧水部", true, "盛土・埋立のデータ", false]);
+  assert.deepEqual([fact.state, fact.value, fact.artificialUnread, fact.isKept], ["ok", "旧水部", true, false]);
   assert.ok(!("artificial" in fact));
 });
 
-test("区分が無い: 地図は在るのか、地図も無いのかを分けて持ち、どちらも控える", async () => {
-  for (const [replies, hasMap] of [[{ detailed: face(null) }, true], [{ coarse: face(null) }, true], [{ detailed: face(99999) }, true], [{}, false]])
-    assert.deepEqual(await landformOf(replies), { ...BASE, ok: false, state: "absent", value: null, hasMap, note: "この地点には地形分類のデータが無い", isKept: true });
+test("区分が無い: 地図が在っても無くても、画面の名は同じ「無い」で、どちらも控える", async () => {
+  for (const replies of [{ detailed: face(null) }, { coarse: face(null) }, { detailed: face(99999) }, {}])
+    assert.deepEqual(await landformOf(replies), { state: "absent", value: null, isKept: true });
 });
 
-test("読めない: 表か、タイルかで、わけの字を分ける。どちらも控えない", async () => {
-  const unread = { ...BASE, ok: false, state: "unreachable", value: null, evidence: {}, caveat: null, isKept: false };
-  assert.deepEqual(await landformOf({ table: { state: "unreachable", why: "503" } }), { ...unread, note: "地形分類の対照表を読み込めませんでした" });
-  assert.deepEqual(await landformOf({ detailed: BROKEN, coarse: face(5) }),
-    { ...unread, note: "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" });
+test("読めない: 表も、タイルも、「無い」と言わず、控えない", async () => {
+  for (const replies of [{ table: { state: "unreachable", why: "503" } }, { detailed: BROKEN, coarse: face(5) }])
+    assert.deepEqual(await landformOf(replies), { state: "unreachable", value: null, isKept: false });
 });
 
-test("地図画面とくわしく画面は、使う部品を verify.js より先に読む", () => {
-  for (const page of ["index.html", "deep.html"]) {
-    const order = scriptsOf(readPublic(page));
-    assert.deepEqual([...USED, "source/verify.js"].filter((f) => order.includes(f)).length, USED.length + 1, page);
-    for (const file of USED) assert.ok(order.indexOf(file) < order.indexOf("source/verify.js"), `${page}: ${file}`);
+test("36 の区分のどれにも、配っている表の、その区分の成り立ちの文が付く", async () => {
+  const seen = new Set();
+  for (const [code, name] of Object.entries(LANDFORM_JSON.codes)) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const { value, why, risk } = await landformOf({ detailed: face(code) });
+    assert.deepEqual({ value, why, risk }, { value: name, ...textOf(name) });
   }
+  assert.equal(seen.size, 36);
 });
