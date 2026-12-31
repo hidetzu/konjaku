@@ -24,15 +24,16 @@ const toLandCoverPicture = ({ evidence }) => evidence?.tile && Array.isArray(evi
  * @param {import("../../domain/answer.js").Answer<object>} given.landCover  その点の明治期の答え
  * @param {import("../../domain/past/photo-history.js").PhotoHistory} given.photoHistory
  * @param {{ min: number, max: number } | null} given.latest  いまの写真が在る拡大率の幅。使わないなら null
- * @returns {{ pictures: Picture[], first: Picture | null }}  first は、はじめに選ぶ 1 枚。1 枚も無ければ null
+ * @param {Picture["key"] | null} [given.selectedKey]  もう選んである絵。描き直しても、並びに在ればそのまま選ぶ
+ * @returns {{ pictures: Picture[], first: Picture | null }}  first は、はじめに見せる 1 枚。1 枚も無ければ null
  */
-const arrangePhotos = ({ landCover, photoHistory, latest }) => {
+const arrangePhotos = ({ landCover, photoHistory, latest, selectedKey = null }) => {
   const pictures = [
     ...toLandCoverPicture(landCover),
     ...remainingEras(photoHistory).map(({ key, answer: { value: { baseUrl, ext, zoom } } }) => ({ key, baseUrl, ext, zoom })),
     ...(latest ? [{ key: "latest", zoom: Math.min(Math.max(LATEST_ZOOM, latest.min), latest.max) }] : []),
   ];
-  return { pictures, first: pictures[0] ?? null };
+  return { pictures, first: pictures.find(({ key }) => key === selectedKey) ?? pictures[0] ?? null };
 };
 
 export { arrangePhotos };

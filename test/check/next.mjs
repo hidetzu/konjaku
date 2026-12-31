@@ -25,8 +25,8 @@ head("本番が配っているもの");
 const NEXT = join(ROOT, "public");
 if (!existsSync(NEXT)) bad("public/ が無い（⚠ 本番が配る先）");
 else {
-  // くわしく画面の字を直に読む検査は、画面と、節に分けた 3 つを、つなげて見る
-  const DEEP_FILES = ["pages/deep.js", "pages/deep/near.js", "pages/deep/ground.js", "pages/deep/photos.js"];
+  // くわしく画面の字を直に読む検査は、画面と、節に分けた 4 つを、つなげて見る
+  const DEEP_FILES = ["pages/deep.js", "pages/deep/near.js", "pages/deep/ground.js", "pages/deep/photos.js", "pages/deep/why.js"];
 
   // **配っているものを、1 本ずつ数える。****拡張子で絞らない**（`_headers` も配信物）。
   //   **前は「β 版のファイルを引き込んでいないか」の節が作っていた。**

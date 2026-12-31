@@ -5,7 +5,7 @@
 //   帰宅後  なぜこうなった？      10 分  読み物
 //
 // 地図を持たない。ここは読む画面。場所は URL から受け取る。
-// 頼むのは、ここ。どこから読むかは知らず、部品として受け取る。近く・地盤・写真の節は、届いた答えを渡されて描くだけ。
+// 頼むのは、ここ。どこから読むかは知らず、部品として受け取る。近く・地盤・写真・成り立ちの節は、届いた答えを渡されて描くだけ。
 //
 // 1 つの読み物は、1 つの器（<article>）と 1 つの場所で決まる。
 //   使うのは 2 か所。この画面（/deep）と、広い幅の /saved の右側（read-wide.js）。
@@ -19,6 +19,7 @@ import * as KonjakuBack from "./back.js";
 import * as KonjakuGroundSection from "./deep/ground.js";
 import * as KonjakuNearSection from "./deep/near.js";
 import * as KonjakuPhotosSection from "./deep/photos.js";
+import * as KonjakuWhySection from "./deep/why.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEraNames from "../text/era-names.js";
 import * as KonjakuEsc from "../text/escape-html.js";
@@ -37,7 +38,6 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const { esc } = KonjakuEsc;
   const backEl = $("back"), placeEl = $("place"), glossEl = $("gloss"), termEl = $("term");
   const glossSrcEl = $("glossSrc"), glossSubEl = $("glossSub"), glossNoteEl = $("glossNote");
-  const whySec = $("whySec"), whyEl = $("why");
   const readSec = $("readSec"), readEl = $("read"), readMiss = $("readMiss");
 
   // 1 行を出す。空なら、行ごと隠す（中身の無い枠を残さない）。
@@ -65,6 +65,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const nearSection = KonjakuNearSection.createNearSection(root, { tilesUrl: parts.tilesUrl, say, layImage, creditTag });
   const groundSection = KonjakuGroundSection.createGroundSection(root, { fold });
   const photosSection = KonjakuPhotosSection.createPhotosSection(root, { tilesUrl: parts.tilesUrl, latest: parts.latest, say, layImage, creditTag });
+  const whySection = KonjakuWhySection.createWhySection(root, { fold });
 
   // 戻る道。入口が 3 つあるので、行き先を名指しできない。
   //   地図 → ここ         地図へ戻るのが自然
@@ -84,7 +85,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
         ? "この住所は読み取れませんでした"
         : "場所が選ばれていません";
       placeEl.textContent = "";
-      whySec.hidden = true;
+      $("whySec").hidden = true;
       return;
     }
     const { point } = arg;
@@ -145,29 +146,6 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const [soil, forecast] = await Promise.all([parts.findSoilAt(point).catch(toUnread), parts.findForecastAt(point).catch(toUnread)]);
     groundSection.render({ point, soil, forecast });
   }
-
-  // 標高。地図の画面では出さないが、ここでは「なぜ液状化のリスクがあるのか」に直接効く。
-  //   3 状態を言い分ける。取れなかったことを「無い」と言わない。
-  //   値は畳んだ中に置く。読めなかったこと、記録が無いことは、畳まずに言う。
-  const elevationRow = (e) => {
-    const p = document.createElement("p");
-    p.className = "elev";
-    if (!e || e.state === UNREACHABLE) {
-      p.innerHTML = `<span class="why__none">標高は、うまく読み込めませんでした</span>`;
-      return { p, present: false };
-    }
-    if (!e.ok || !Number.isFinite(e.value)) {
-      p.innerHTML = `<span class="why__none">この場所の標高は、記録されていません</span>`;
-      return { p, present: false };
-    }
-    // 海面より低いかどうかは、そのまま言う。言い換えない
-    const isBelowSea = e.value < 0;
-    p.innerHTML =
-      `標高 <span class="v">${esc(e.value.toFixed(2))}m</span>`
-      + (isBelowSea ? "（海面より低い）" : "")
-      + `<span class="from">${esc(e.evidence?.source ?? "国土地理院")}から読んだ、この 1 点だけの値です</span>`;
-    return { p, present: true };
-  };
 
   // この画面が読んだ資料。どこから引いたのかを、読んだ人がたどれるようにする。読み物としては重いので、いちばん下に置く。
   //   取れなかったものは、取れなかったと書く。空欄にしない。
@@ -232,55 +210,15 @@ const createDeepPage = (parts) => (root, arg, host) => {
     photosSection.render({ point, landCover, photoHistory: await parts.answerPhotoHistory(point) });
   }
 
-  // 成因と、起こりうること。どちらも国土地理院の記述そのもの。要約しない・言い換えない。
-  //   risk が 0 字の区分がある。「無い」と言わず、「この区分には書かれていない」と言う。
-  //
-  //   人工地形（盛土地･埋立地など）は、自然の区分とは別の資料。在るときだけ足す。混ぜない。読めなかったときは、そう言う。
-  //
-  // 明治期の区分の解説も、ここへ添える。面の分類が読めたときだけ。
-  //   見出しも字も出典のまま（public/data/swale-legend.json）。こちらで短くしない。
-  //
-  // 開いたままにするのは、いまの地形の成り立ちと「起こりうること」。人の手が入った地形、明治期の区分、標高は、押すと開く。
-  //   畳む見出しで、中に「起こりうること」が在ることを言う。
-  //   読めなかったこと、書かれていないことは、畳まずに言う。
-  async function drawWhy(point, t, meiji) {
-    const appendTerm = (heading, sentence, provider, cls = "") => {
-      const d = document.createElement("div"); d.className = `why__item ${cls}`.trim();
-      const rowOf = (c, text) => { const p = document.createElement("p"); p.className = c; p.textContent = text; d.append(p); };
-      if (heading) rowOf("why__k", heading);
-      rowOf("why__v", sentence); rowOf("why__from", `— ${provider}`);
-      return d;
-    };
-    const refuse = (sentence) => { const p = document.createElement("p"); p.className = "why__v why__none"; p.textContent = sentence; return p; };
-    // 字も、何を断るかも、地図の画面と同じ landStory（answer.js）が決める。ここは置き場所だけ。
-    const shownShares = [], artificialNote = [];
-    let artificialRisk = "";
-    for (const r of t.value ? KonjakuAnswer.landStory(t) : []) {   // 区分が無ければ、成り立ちは何も言わない
-      const isRisk = r.type === "risk";
-      if (r.isArtificial && isRisk) artificialRisk = r.heading;
-      if (!r.heading) shownShares.push(refuse(r.sentence));
-      // 人工地形の名は、畳んだ見出しが言う。中でもう一度は言わない
-      else (r.isArtificial ? artificialNote : shownShares).push(appendTerm(r.isArtificial && !isRisk ? "" : r.heading, r.sentence, r.provider, isRisk ? "why--risk" : ""));
-    }
-    if (artificialNote.length) shownShares.push(fold(KonjakuAnswer.humanMadeLabel(t.artificial)
-      + (artificialRisk && `と、${artificialRisk}`), artificialNote));
-    whySec.hidden = !shownShares.length;
-    whyEl.replaceChildren(...shownShares);
-
-    // 明治期の区分の説明と、標高。どちらも後から届く。
-    //   凡例は自分の配信物。落ちても節は出す（解説が添わないだけ）。
-    //   解説の字は出典のまま。見出しは出典の名称（land-cover-classes.js の字と 4 件違う）。
-    const areaClass = meiji.kind === "area" && meiji.value;
-    const [legend, e] = await Promise.all([
-      areaClass ? parts.readLandCoverLegend().catch(() => null) : null,
+  // 成り立ちは先に、明治期の区分の説明と標高は、届いてから。
+  //   凡例は自分の配信物。落ちても節は出す（解説が添わないだけ）。
+  async function drawWhy(point, landform, meiji) {
+    whySection.renderStory(landform);
+    const isArea = meiji.kind === "area" && meiji.value;
+    const [legend, elevation] = await Promise.all([
+      isArea ? parts.readLandCoverLegend().catch(() => null) : null,
       parts.findElevation(point).catch(() => null)]);
-    const c = areaClass ? legend?.classes?.[areaClass] : null;
-    const elevationText = elevationRow(e);
-    if (!elevationText.present) whyEl.append(elevationText.p);
-    const contents = [...(c?.gloss ? [appendTerm("", c.gloss, "国土地理院")] : []), ...(elevationText.present ? [elevationText.p] : [])];
-    if (contents.length) whyEl.append(fold([...(c?.gloss ? [`明治期の区分「${c.name}」の説明`] : []),
-      ...(elevationText.present ? ["この地点の標高"] : [])].join("と、"), contents));
-    whySec.hidden = !whyEl.children.length;
+    whySection.renderDetails({ landCoverClass: isArea ? legend?.classes?.[meiji.value] : null, elevation });
   }
 
   // 答えまで描けたら終わる約束を返す。続く節は、届いた順にあとから出る。
