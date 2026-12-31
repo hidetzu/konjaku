@@ -67,8 +67,12 @@ const createRepository = () => {
   const run = (args, input = "") => { const r = spawnSync(process.execPath, [TOOL, ...args], { cwd: folder, env, input, encoding: "utf8" }); return { code: r.status, said: r.stdout + r.stderr }; };
   const put = (file, content) => { mkdirSync(dirname(join(folder, file)), { recursive: true }); writeFileSync(join(folder, file), content); git("add", "-f", "--", file); };
   const commit = (message = "chore: x", ...options) => { git("commit", "-q", "--no-verify", "--allow-empty", "-m", message, ...options); return git("rev-parse", "HEAD"); };
+  // git に hook を動かさせる。push は、送らずに、push の前の hook だけを git に動かさせる
+  const start = (args, path = env.PATH) => { const r = spawnSync("git", args, { cwd: folder, env: { ...env, PATH: path }, encoding: "utf8" }); return { code: r.status, said: r.stderr }; };
+  const tryCommit = (path) => start(["commit", "-qm", "chore: x"], path);
+  const tryPush = (path, there = NONE) => { const list = join(top, "list"); writeFileSync(list, `refs/heads/trial ${git("rev-parse", "HEAD")} refs/heads/trial ${there}\n`); return start(["hook", "run", `--to-stdin=${list}`, "pre-push", "--", "origin", OUTSIDE], path); };
   git("init", "-q", "-b", "trial");
-  return { folder, env, git, run, put, commit, beforeCommit: () => run(["pre-commit"]),
+  return { folder, env, git, run, put, commit, tryCommit, tryPush, beforeCommit: () => run(["pre-commit"]),
     beforePush: ({ id = git("rev-parse", "HEAD"), there = NONE, url = OUTSIDE } = {}) => run(["pre-push", "origin", url], `refs/heads/trial ${id} refs/heads/trial ${there}\n`) };
 };
 const passes = (result, why) => assert.deepEqual([result.code, result.said], [0, ""], why);
@@ -97,6 +101,25 @@ test("commit の前: 消す・名を替える・となりを直すでは止め�
   put("image.png", Buffer.concat([Buffer.from([0x89, 0, 0xff]), Buffer.from(`${HOME}/x`), Buffer.from([0])])); put("wide.txt", Buffer.from(SLACK, "utf16le")); put(".gitattributes", "*.txt -diff\n");
   git("mv", "plain", ".env.local");
   stops(beforeCommit(), "image.png:1（手元のパス）", "wide.txt:1（Slack の鍵）", ".env.local（秘密を書くファイル）");
+});
+
+test("日本語の名のホームも、git が動かす hook が、差分・名・文から見つける。UTF-8 でないファイルも見る", () => {
+  const { put, git, run, commit, tryCommit, tryPush, ...direct } = createRepository(), isOn = run([]).code === 0;   // CI の git が古いときは、道具を直に動かす
+  for (const file of ["private-hooks.mjs", "private-rules.mjs"]) put(`scripts/${file}`, readFileSync(join(dirname(TOOL), file)));
+  const beforeCommit = isOn ? tryCommit : direct.beforeCommit, beforePush = ({ there }) => isOn ? tryPush(undefined, there) : direct.beforePush({ there });
+  put("a.txt", "1\n"); let there = commit();
+  const names = ["太郎", "佐々木", "ﾀﾛｳ", "ガク".normalize("NFD"), "山田.太郎"], paths = names.flatMap((name) => [["", "home", name, "x"].join("/"), ["C:", "Users", name, "x"].join("\\")]);
+  put("a.txt", paths.map((path) => `前の字 ${path} 後の字\n`).join(""));
+  const isAllFound = (result, head) => { stops(result, ...paths.map((_, i) => `${head}a.txt:${i + 1}（手元のパス）`)); assert.ok(!names.some((name) => result.said.includes(name)), "見つけた中身を出している"); };
+  isAllFound(beforeCommit(), ""); const id = commit(); isAllFound(beforePush({ there }), `${id.slice(0, 8)} `);
+  put("a.txt", "1\n"); there = commit();
+  const path = ["", "home", "太郎", "x"].join("/");
+  git("config", "i18n.logOutputEncoding", "Shift_JIS"); const said = commit("chore: x", "-m", path); stops(beforePush({ there }), `${said.slice(0, 8)} のコミット文 3 行目（手元のパス）`);
+  put(`a${["C:", "Users", "太郎", "x"].join("\\")}`, "1\n"); stops(beforeCommit(), "（名は伏せる）（ファイルの名に、手元のパス）"); commit();
+  // 崩れた並びのとなりの鍵と、Shift_JIS の半角カナの名
+  put("sjis.txt", Buffer.concat([Buffer.from([0x91, 0xbe, 0xe3, 0x81]), Buffer.from(SLACK), Buffer.from([0xe3]), Buffer.from("\n/home/"), Buffer.from([0xc0, 0xdb, 0xb3]), Buffer.from("/x\n")]));
+  stops(beforeCommit(), "sjis.txt:1（Slack の鍵）", "sjis.txt:2（手元のパス）");
+  put("sjis.txt", ["", "home", "名前", "x"].join("/")); passes(beforeCommit(), "説明の例の名");
 });
 
 test("commit の前: 差分の見出しに似た行のあとも、人の差分の設定の下でも、見落とさない", () => {
@@ -163,7 +186,7 @@ test("とても大きい差分でも、終わりまで見る", () => {
 });
 
 test("有効にする: 2 回打っても同じ形。人の hook も残り、やめると元に戻る。使えない git では、何も変えずに失敗にする", () => {
-  const { folder, env, git, run, put } = createRepository(), config = () => readFileSync(join(folder, ".git/config"), "utf8"), before = config();
+  const { folder, env, git, run, put, tryCommit, tryPush } = createRepository(), config = () => readFileSync(join(folder, ".git/config"), "utf8"), before = config();
   const own = join(folder, ".git/hooks/pre-commit"); mkdirSync(dirname(own), { recursive: true }); writeFileSync(own, "#!/bin/sh\necho 人の hook >&2\n", { mode: 0o755 });
   const first = run([]);
   if (first.code !== 0) {   // CI の git が古いとき。黙って飛ばさず、失敗の形を見る
@@ -173,9 +196,6 @@ test("有効にする: 2 回打っても同じ形。人の hook も残り、や�
   git("config", "hook.konjaku-private-commit.command", "exit 1"); git("config", "hook.konjaku-private-push.command", "exit 1");   // 前の形で有効にした写し
   run([]); assert.equal(config(), once, "打ち直しても、新しい形にならない");
   assert.ok(!once.includes("hooksPath"));
-  const list = join(folder, "../list"), start = (args, path = env.PATH) => { const r = spawnSync("git", args, { cwd: folder, env: { ...env, PATH: path }, encoding: "utf8" }); return { code: r.status, said: r.stderr }; };
-  const tryCommit = (path) => start(["commit", "-qm", "chore: x"], path);
-  const tryPush = (path) => { writeFileSync(list, `refs/heads/trial ${git("rev-parse", "HEAD")} refs/heads/trial ${NONE}\n`); return start(["hook", "run", `--to-stdin=${list}`, "pre-push", "--", "origin", OUTSIDE], path); };
   const missing = "この枝には見張りの道具が在りません。調べずに通します\n";   // 道具の無い枝
   put("a.txt", "1\n"); assert.deepEqual([tryCommit(), tryPush()], [{ code: 0, said: `${missing}人の hook\n` }, { code: 0, said: missing }]);
   // 道具が在るのに動かない。通さない
