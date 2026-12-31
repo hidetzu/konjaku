@@ -524,7 +524,7 @@
     credit: "出典 国土地理院「自然災害伝承碑」",
   };
 
-  // esc.js が届かなかったときの代わり。タグや属性になる字を取り除く（esc.js のように書き替えはしない）。
+  // escape-html.js が届かなかったときの代わり。タグや属性になる字を取り除く（escape-html.js のように書き替えはしない）。
   //   ここに置くのは、answer.js が無ければ、使う画面（top.js・deep.js・saved-page.js）も動かないから。
   //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");

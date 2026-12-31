@@ -1,4 +1,4 @@
-// くわしく画面の「明治期の一帯」は、タイルを 1 枚も見ていないとき、「色が付いていません」と言わない（public/deep.js）。
+// くわしく画面の「明治期の一帯」は、タイルを 1 枚も見ていないとき、「色が付いていません」と言わない（public/pages/deep.js）。
 //   前の verify.js と新しい deep.js が混ざると、何も頼まずに 0 枚の答えが返る。
 
 import { test } from "node:test";
@@ -21,7 +21,7 @@ const sayAround = async (tiles) => {
   let asked = 0;
   const refuse = async () => { throw new Error("読めない"); };
   const elements = {}, $ = (selector) => selector === "#hazard" ? null : (elements[selector] ??= createStub());
-  const page = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "words.js", "geo.js", "swale.js", "answer.js", "land.js", "near-map.js", "deep.js"], {
+  const page = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "text/words.js", "domain/geo.js", "domain/land/land-cover-classes.js", "text/answer.js", "source/land.js", "domain/nearby/map-range.js", "pages/deep.js"], {
     document: Object.assign(createStub(), { getElementById: () => null }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
     KonjakuPlaceArg: { MEMORY: "", mapUrl: () => "./" }, KonjakuSaved: { load: () => ({ ok: false }) },
     KonjakuGround: { nearby: refuse }, KonjakuMonument: { nearby: refuse }, KonjakuStatic: { fetchFile: refuse },

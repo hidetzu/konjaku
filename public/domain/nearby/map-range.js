@@ -2,7 +2,7 @@
 //
 // 画面・通信・字は持たない。入れた数だけで答えが決まる。描くのは deep.js。
 //
-// 環境: ブラウザと Node。<script src="./near-map.js"></script> → globalThis.KonjakuNearMap（geo.js が先）
+// 環境: ブラウザと Node。<script src="./domain/nearby/map-range.js"></script> → globalThis.KonjakuNearMap（geo.js が先）
 (function (g) {
   "use strict";
 

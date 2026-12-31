@@ -1,6 +1,6 @@
 // 静的検査 — 境目を探すときの、読めなかったタイル
 //
-// public/verify.js の border を、本物の border.js と配っている対照表につなぎ、
+// public/source/verify.js の border を、本物の border.js と配っている対照表につなぎ、
 //   地理院の返事だけを差し替えて動かす。守っているのは 2 つ:
 //     読めなかったタイルが 1 枚でも在れば、境目が「無い」と言わない
 //     404（そこにタイルが無い）を、読めなかったことにしない
@@ -38,7 +38,7 @@ const createContainer = (reply, requested = []) => {
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
-  return loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
+  return loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js", "domain/nearby/border.js", "domain/land/landform.js", "domain/answer.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "source/verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
 };
 const neighborBorder = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
 

@@ -9,11 +9,11 @@
 //
 // ⚠ **ここは DOM も地図も fetch も持たない。** 面を渡されて、距離と方角を返すだけ。
 //   だから Node からそのまま呼べて、検査がブラウザ抜きで回せる
-//   （swale.js / ground.js / land.js と同じ作り）。取りに行くのは verify.js の仕事。
+//   （land-cover-classes.js / ground.js / land.js と同じ作り）。取りに行くのは verify.js の仕事。
 //
 // 環境:
-//   ブラウザ  <script src="./border.js"></script> → globalThis.KonjakuBorder
-//   Node      await import("../public/border.js") → globalThis.KonjakuBorder
+//   ブラウザ  <script src="./domain/nearby/border.js"></script> → globalThis.KonjakuBorder
+//   Node      await import("../public/domain/nearby/border.js") → globalThis.KonjakuBorder
 (function (g) {
   "use strict";
 

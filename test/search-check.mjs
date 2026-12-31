@@ -6,7 +6,7 @@
 //   この並びは API 側の都合で変わりうるし、こちらの並べ替えも壊れうる。
 //   初見が必ず失敗する状態には二度と戻さない、という線をここで引く。
 //
-// 出荷するコードそのもの（public/places.js）を読んで測る。
+// 出荷するコードそのもの（public/source/place/search.js）を読んで測る。
 // 検査用に写しを作ると、直したつもりで本番が直っていない状態が作れてしまう。
 //
 // 実行: node test/search-check.mjs
@@ -39,7 +39,7 @@ const UPDATE = process.argv.includes("--update-fixtures");
 // ⚠ **`--offline` は、⚠ もう既定。**⚠ **古い呼び方を落とさない**（受けるが何もしない）。
 const ONLINE = LIVE || UPDATE;
 // ⚠ **口はここに書かない**（2026-08-22。hidetzu/konjaku#181）。
-//   ⚠ **前は `places.js` と同じ URL を写していた。**⚠ 掟: 同じ問いに答える実装を2つ持たない。
+//   ⚠ **前は `source/place/search.js` と同じ URL を写していた。**⚠ 掟: 同じ問いに答える実装を2つ持たない。
 //   ⚠ **写していたせいで、⚠ 42 語は本番の取得経路を 1 度も通っていなかった。**
 //   ⚠ **確かめていたのは「検査自身が書いた通信」**で、⚠ 出荷するコードではなかった。
 const GAP_MS = 1500;
@@ -156,8 +156,8 @@ const LINE = {
 
 // ---- 出荷するコードをそのまま読む ----
 // ⚠ **画面と同じ順で載せる**（⚠ `peel.html` / `index.html` が `<script>` を並べるのと同じ）。
-//   ⚠ **口（gsi-address-search.js）を先に載せる。**⚠ `places.js` はそれを使う。
-const win = loadScript(["words.js", "static-json.js", "gsi-address-search.js", "places.js"], { AbortSignal });
+//   ⚠ **口（gsi-address-search.js）を先に載せる。**⚠ `source/place/search.js` はそれを使う。
+const win = loadScript(["text/words.js", "source/static-json.js", "source/place/gsi-address-search.js", "source/place/search.js"], { AbortSignal });
 const { places, createSearch } = win.KonjakuPlaces;
 const { createGsiAddressSearch } = win.KonjakuGsiAddressSearch;
 
@@ -170,7 +170,7 @@ const bad  = (m) => { failed++; console.log(`  \x1b[31m✗\x1b[0m ${m}`); };
 const skip = (m) => { unverified++; console.log(`  \x1b[33m?\x1b[0m ${m}`); };
 const head = (m) => console.log(`\n\x1b[1m${m}\x1b[0m`);
 
-// ⚠ **取ってくるのは、⚠ 本番の口**（`public/gsi-address-search.js`）。
+// ⚠ **取ってくるのは、⚠ 本番の口**（`public/source/place/gsi-address-search.js`）。
 //   ⚠ **fixture は「fetch の応答」として渡す。**⚠ **口は差し替えない。**
 //   ⚠ **こうすると、⚠ 42 語を回すたびに ⚠ 本番の URL 組み立て・状態判定・
 //     応答の形の検査・再試行が通る**（⚠ 外へは 1 本も出ない）。

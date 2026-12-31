@@ -10,7 +10,7 @@
 // 押しは受けない。受けるのは #map だけ（top.js の「動かす」）。
 //   絵が受けると、マウスで引いたとき、ブラウザが画像のドラッグとして取り上げ、地図が途中で止まる。
 //
-// 環境: ブラウザだけ。描き方（basemap-vector.js）のあとに読む。<script src="./basemap.js"></script> → globalThis.KonjakuBasemap
+// 環境: ブラウザだけ。描き方（basemap-vector.js）のあとに読む。<script src="./map/basemap.js"></script> → globalThis.KonjakuBasemap
 (function (g) {
   "use strict";
 

@@ -3,7 +3,7 @@
 // ここでやること:
 //   合言葉を送る → 返ってきた字を解く → 足す → /saved へ進む
 // ここでやらないこと:
-//   同じ場所かどうかの判定、混ぜ方（saved.js が持つ）
+//   同じ場所かどうかの判定、混ぜ方（saved-places.js が持つ）
 //   地図、年代、判定（この画面は 1 つのことだけする）
 //
 // 見せてから押してもらう一歩は置かない（2026-08-30。Owner 判断。ADR 0069 / 0072 を直した）。
@@ -22,7 +22,7 @@
     try { const t = globalThis.localStorage; t.getItem(S.KEY); return t; } catch { return null; }
   })();
 
-  // 解凍はブラウザが持つ。saved.js には持たせない（持たせると検査がブラウザ抜きで回せない）。
+  // 解凍はブラウザが持つ。saved-places.js には持たせない（持たせると検査がブラウザ抜きで回せない）。
   const decompress = async (text) => {
     const bytes = S.b642bytes(text);
     const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));

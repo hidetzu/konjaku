@@ -13,17 +13,17 @@ import { ok, bad, head, src, stripJs } from "./lib.mjs";
 head("画面の字の置き場");
 
 const collectedFiles = {
-  "photo.js": [],
-  "ground.js": [],
-  "basemap.js": ["読めない"],                         // console へ渡す理由
-  "basemap-vector.js": [
+  "map/photo.js": [],
+  "source/land/ground.js": [],
+  "map/basemap.js": ["読めない"],                         // console へ渡す理由
+  "map/basemap-vector.js": [
     "高速自動車国道等",                                // 資料の道の種類
     "国道の番号", "寺", "神社", "郵便局", "学校",      // 描く物の種類と、記号の絵の名
     "下地を読めない（", "）", "下地のファイルの版が分からない", "地図のファイルが差し替わった",
     "下地のタイルに、知っている層が無い",              // 投げるエラー。行き先は console だけ
   ],
-  "places.js": ["市区町村", "区", "駅"],               // 住所の区切り
-  "border.js": ["遠い", "見えない", "足元が無い"],     // 境目が出ない理由の名。計測に送る
+  "source/place/search.js": ["市区町村", "区", "駅"],               // 住所の区切り
+  "domain/nearby/border.js": ["遠い", "見えない", "足元が無い"],     // 境目が出ない理由の名。計測に送る
   "components/near-height/near-height.js": [],
 };
 

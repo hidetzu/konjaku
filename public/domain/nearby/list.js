@@ -5,12 +5,12 @@
 //   「無い」と言うのは、両方とも無いと確かめたときだけ。
 //   詳しい地形の地図が配られていない土地では、境目が在るか無いかは「分からない」。無いとも、読めなかったとも言わない。
 //
-// ここで計算し直さない。碑は monument.js の束、境目は verify.js の border が
+// ここで計算し直さない。碑は source/nearby/monuments.js の束、境目は verify.js の border が
 //   返したものを渡してもらう。DOM・通信・画面の字は持たない（字は nearby-words.js）。
 //
 // 環境:
-//   ブラウザ  <script src="./near.js"></script> → globalThis.KonjakuNear
-//   Node      await import("../public/near.js") → globalThis.KonjakuNear
+//   ブラウザ  <script src="./domain/nearby/list.js"></script> → globalThis.KonjakuNear
+//   Node      await import("../public/domain/nearby/list.js") → globalThis.KonjakuNear
 (function (g) {
   "use strict";
 
@@ -22,7 +22,7 @@
   const monumentRange = Object.freeze({ radiusM: 500, limit: 3 });
 
   // 探す範囲を 1 か所で決めるための口。画面の字も同じ範囲を言うので、別の値で引かせない。
-  //   束 は monument.js の 束を読む の返り。undefined は「まだ返っていない」のまま返す。
+  //   束 は source/nearby/monuments.js の 束を読む の返り。undefined は「まだ返っていない」のまま返す。
   const findMonuments = (bundle, point) => (bundle?.state === OK
     ? { state: OK, items: g.KonjakuMonument.byDistance(bundle.items, point, monumentRange.radiusM, monumentRange.limit) }
     : bundle === undefined ? undefined : { state: UNREACHABLE, items: [] });

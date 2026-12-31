@@ -6,7 +6,7 @@
 //     点 { x, y }、印 { x, y, 幅?, 高? }。x・y は印の真ん中。幅・高は押せる広さで、書かなければ 44px。印は、渡したものがそのまま返る
 //   arrowStep(key)     矢印キー 1 回で動く分 { x, y }（px）。矢印でなければ null
 //
-// 環境: classic script。<script src="./tap.js"></script> → globalThis.KonjakuTap
+// 環境: classic script。<script src="./map/tap.js"></script> → globalThis.KonjakuTap
 (function (g) {
   "use strict";
 

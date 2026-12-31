@@ -116,7 +116,7 @@ head("名乗り");
 {
   const read = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
   //   サーバに送るのは「合言葉で共有」だけ。/privacy の「押さないかぎり」も、このボタンの名で言う。
-  const answer = await read("public/answer.js"), sandbox = await read("public/saved.html");
+  const answer = await read("public/text/answer.js"), sandbox = await read("public/saved.html");
   const failures = [], loaded = (k) => new RegExp(`const SHARE = \\{[\\s\\S]*?\\s${k}:\\s*"([^"]+)"`).exec(answer)?.[1] ?? failures.push(`answer.js の SHARE に ${k} が無い`);
   const entry = loaded("name"), name = loaded("byHandoffCode");
   if (!sandbox.includes(`<span>${entry}</span>`)) failures.push(`/saved の入口のボタンが「${entry}」でない`);
@@ -269,7 +269,7 @@ head("名乗り");
 // ── 計測に何を付け、何を付けないかを、⚠ SECURITY.md と SPEC が言っているか ──────────
 // ⚠ **「Cookie は使わない」「Referer を送らない」だけだと、⚠ 計測に何も付いていないと読める**
 //   （2026-12-22。hidetzu/konjaku#562 のレビュー）。⚠ 付けるもの（訪問の印）と、⚠ 付けないもの（Referer）を 1 対で見る。
-// ⚠ **動きは `public/measure-send.js` と `test/check/safety.mjs` が見ている。**⚠ ここは文書が黙っていないかだけ。
+// ⚠ **動きは `public/source/measure/measure-send.js` と `test/check/safety.mjs` が見ている。**⚠ ここは文書が黙っていないかだけ。
 {
   head("計測に付けるもの・付けないものを、文書が言っている");
   for (const [f, message, caseName] of [
@@ -448,8 +448,8 @@ for (const f of htmlFiles) {
 // 2 つ以上の画面が使う字は、answer.js の 1 か所。ほかの JS に同じ字を書くと、片方だけ直って言い方が割れる。
 //   あわせて、「無い」と「読めなかった」が同じ字にならないことを見る（掟 §1）。
 {
-  const failures = [], { KonjakuAnswer: A, KonjakuWords: W } = loadScript(["words.js", "answer.js"]);
-  const screenFiles = listPublic(/\.js$/, ["answer.js"]);
+  const failures = [], { KonjakuAnswer: A, KonjakuWords: W } = loadScript(["text/words.js", "text/answer.js"]);
+  const screenFiles = listPublic(/\.js$/, ["text/answer.js"]);
   const texts = [A.MAP.failed, A.MAP.tryLater, A.MAP.noLandClass, A.MAP.monumentsUnreadable, A.WHERE.map, A.SAVE.cannotSave, A.SAVE.cannotRemember,
     A.SAVE.asIs, A.COPY.done, A.COPY.failed, A.MONUMENT.credit, A.MONUMENT.builtYear(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.humanMadeLabel()];
   if (texts.some((t) => typeof t !== "string" || t.length < 5)) failures.push(`字を読めていない: ${JSON.stringify(texts)}`);
@@ -468,7 +468,7 @@ for (const f of htmlFiles) {
 //   ほかのファイルに直に書くと、画面ごとに言い方が割れる（実際に 3 通りあった）。
 {
   const failures = [];
-  const { photo, photoRecord } = loadScript("words.js").KonjakuWords;
+  const { photo, photoRecord } = loadScript("text/words.js").KonjakuWords;
   const cannotDetermine = "うまく読み込めませんでした";
   const absent = "この場所には、昔の空中写真が残っていません", hasFailed = `昔の空中写真を、${cannotDetermine}`;
   for (const [provide, heading, others = ""] of [
@@ -499,12 +499,12 @@ for (const f of htmlFiles) {
   ];
   let seen = 0;
   for (const f of await readdir(PUB, { recursive: true })) {
-    if (!/\.(js|html)$/.test(f) || /^(vendor|data)\//.test(f) || f === "words.js") continue;
+    if (!/\.(js|html)$/.test(f) || /^(vendor|data)\//.test(f) || f === "text/words.js") continue;
     seen++;
     const text = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
     for (const re of hardcoded) { const m = text.match(re); if (m) failures.push(`${f} に直に書いてある: 「${m[0]}」`); }
   }
-  for (const [f, apiName] of [["top.js", "photo"], ["deep.js", "photo"], ["deep.js", "photoRecord"], ["verify.js", "photo"], ["verify.js", "partialPhotos"]])
+  for (const [f, apiName] of [["pages/top.js", "photo"], ["pages/deep.js", "photo"], ["pages/deep.js", "photoRecord"], ["source/verify.js", "photo"], ["source/verify.js", "partialPhotos"]])
     if (!(await readFile(join(PUB, f), "utf8")).includes(`KonjakuWords.${apiName}(`)) failures.push(`${f} が words.js の ${apiName} を使っていない`);
   if (seen < 20) failures.push(`${seen} 個しか見ていない（この検査が何も見ていない）`);
   failures.length ? bad(`空中写真の字が、words.js の 1 か所に無い・形が違う: ${failures.join(" ／ ")}`)

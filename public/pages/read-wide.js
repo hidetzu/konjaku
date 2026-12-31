@@ -17,7 +17,7 @@
   let current = null;
   let pending = null;
 
-  // 行の行き先から、場所を取り出す。字の形は place-arg.js が読む。
+  // 行の行き先から、場所を取り出す。字の形は domain/place/url.js が読む。
   const place = (a) => {
     const p = KonjakuPlaceArg.readPlace(new URL(a.href).searchParams);
     return p.state === "ok" ? p : null;

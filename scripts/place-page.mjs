@@ -1,6 +1,6 @@
 // 場所のページの HTML を組む。計算だけ。画面、通信、ファイルには触らない（答えを読むのと、書くのは build-place.mjs）。
 import { SITE_ORIGIN } from "./site.mjs";
-import "../public/esc.js";
+import "../public/text/escape-html.js";
 
 // ⚠ **HTML の中の字は、⚠ ここで作らない。**⚠ **画面から写したものだけを入れる。**
 //   ⚠ **例外は、⚠ この画面そのものの説明と導線**（⚠ 新しい語を作らない形で書く）。
@@ -23,7 +23,7 @@ const description = (name, answerTexts) =>
 const buildPage = ({ name, slug, lat, lon }, answerTexts, measuredOn) => `<!doctype html>
 <!-- ⚠ これは生成物。手で直さない。
      ⚠ 作るのは scripts/build-place.mjs（npm run build-place）。
-     ⚠ 答えの字は public/words.js / public/answer.js が持つ。ここでは作らない。
+     ⚠ 答えの字は public/text/words.js / public/text/answer.js が持つ。ここでは作らない。
      ⚠ 測った日: ${measuredOn} -->
 <html lang="ja">
 <meta charset="utf-8">
@@ -47,9 +47,9 @@ const buildPage = ({ name, slug, lat, lon }, answerTexts, measuredOn) => `<!doct
 <link rel="canonical" href="${SITE_ORIGIN}/place/${esc(slug)}">
 <link rel="icon" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/brand.css">
-<link rel="stylesheet" href="/theme.css">
-<link rel="stylesheet" href="/about.css">
+<link rel="stylesheet" href="/pages/brand.css">
+<link rel="stylesheet" href="/pages/theme.css">
+<link rel="stylesheet" href="/pages/about.css">
 <main class="about page">
   <h1 class="entry__q">${esc(name)}は昔なんだったのか？</h1>
   <p class="about__p" data-ans="head"><strong>${esc(answerTexts.answer)}</strong></p>

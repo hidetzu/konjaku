@@ -5,11 +5,11 @@
 //   別の端末へ手渡す（2026-09-01 にここへ移した。前は地図の画面の板にあった）
 // ここでやらないこと:
 //   保存する（地図の画面が持つ）
-//   同じ場所かの判定・外し方と戻し方・混ぜ方（saved.js が持つ）
+//   同じ場所かの判定・外し方と戻し方・混ぜ方（saved-places.js が持つ）
 //   何日前かの言葉（when.js が持つ）
 //   狭い幅で板を重ねる動き（saved-phone.js が持つ）
 //
-// ファイル名が saved-page.js なのは、saved.js が控えの置き場として先にあるから。
+// ファイル名が saved-page.js なのは、saved-places.js が控えの置き場として先にあるから。
 //   同じ名前にすると、どちらを読んでいるか分からなくなる。
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -32,7 +32,7 @@
 
   const narrowQuery = globalThis.KonjakuSavedPhone;
 
-  // 1 件の行き先。狭い幅は地図のその場所、広い幅は深掘り。座標の桁は place-arg.js の 1 か所が持つ。
+  // 1 件の行き先。狭い幅は地図のその場所、広い幅は深掘り。座標の桁は domain/place/url.js の 1 か所が持つ。
   //   見方や年代は足さない（URL は配信元へ届く。増やさない）。
   const destination = (r) => (narrowQuery.isNarrow() ? "./" : "./deep") + KonjakuPlaceArg.placeLink(r);
 
@@ -148,7 +148,7 @@
   })();
 
   // 消した直後の 1 件。戻せるのは、最後に消したものだけ。次を消すか、画面を離れるまで持つ。
-  let removed = null;       // { rec, next }（saved.js の takeOut が返す）
+  let removed = null;       // { rec, next }（saved-places.js の takeOut が返す）
   let undoState = "removed"; // SAVE の "removed" ／ 戻せなかったときの "cannotSave"
   let failedHref = null;    // 消せなかった行
   const rowKey = (r) => (r === removed?.rec ? UNDO : destination(r));
@@ -279,11 +279,11 @@
   //
   // サーバに置かない（docs/adr/0048）。URL に載せて渡す。
   //   要るものが何も無く、言えなくなることが 1 つも無い。そこが 5 段目（同期）との違い。
-  // 詰め方と混ぜ方は saved.js の 1 か所。ここは口を呼ぶだけ。
+  // 詰め方と混ぜ方は saved-places.js の 1 か所。ここは口を呼ぶだけ。
   //
   // 圧縮はブラウザの CompressionStream。無い環境では生で渡す（件数は減るが渡せる）。
   //   実測（2026-08-29・test/check/saved.mjs）: 名前つき 50 件で 生 5521 文字 → 圧縮 941 文字。
-  //   字への直し方（base64url）は saved.js が持つ。ここで書き直さない。
+  //   字への直し方（base64url）は saved-places.js が持つ。ここで書き直さない。
   //     渡す側と受け取る側で食い違うと、例外にならず「読めない」だけが返る。
   const compressed = async (text) => {
     if (!globalThis.CompressionStream) throw new Error("圧縮できない");
@@ -321,7 +321,7 @@
   // ---- 合言葉（引換券）----
   //
   // 渡す側の端末が出して、受け取る側で打つ。本人確認ではない。荷物の引換券。
-  //   預けるのは saved.js が詰めた 1 本の字。サーバは中を読まない（docs/sync-api.md）。
+  //   預けるのは saved-places.js が詰めた 1 本の字。サーバは中を読まない（docs/sync-api.md）。
   //
   // 出した合言葉は、この変数だけが覚える。端末には残さないので、読み込み直すと忘れる。
   //   使える間に、中身が同じまま押し直されたら、送らずに同じものを出す（決め方は share-code.js）。

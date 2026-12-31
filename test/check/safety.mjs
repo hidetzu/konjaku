@@ -155,7 +155,7 @@ head("1.7 計測の受け口（/api/events を実際に呼ぶ）");
     // ⚠ **① 画面側と受け側の一覧が、⚠ 同じであること。**
     //   ⚠ **ずれると、⚠ 画面が送っているのに 1 件も入らない**（⚠ β で実際に踏んだ形）。
     {
-      const screen = (await readFile(join(ROOT, "public", "measure.js"), "utf8"))
+      const screen = (await readFile(join(ROOT, "public", "source/measure/measure.js"), "utf8"))
         .replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       const setOf = (name) => new Set([...(new RegExp(`const ${name} = new Set\\(\\[([\\s\\S]*?)\\]\\)`)
         .exec(screen)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]));
@@ -303,7 +303,7 @@ head("1.7 計測の受け口（/api/events を実際に呼ぶ）");
 // ---------- 1.8 計測を読む口（npm run stats） ----------
 // ---------- 1.7-2 流入元の畳み方（⚠ **実際に動かす**） ----------
 head("1.7-2 流入元の畳み方");
-// ⚠ **`referralSource` は、⚠ 来た相手のホスト名を列挙の名前へ畳む**（`public/measure.js`）。
+// ⚠ **`referralSource` は、⚠ 来た相手のホスト名を列挙の名前へ畳む**（`public/source/measure/measure.js`）。
 //   ⚠ **返すのは必ず列挙の中の 1 つ。**⚠ **生の字は返さない**（`docs/adr/0008`）。
 //
 // ⚠ **ここまで、⚠ この関数を動かす検査が 1 つも無かった**（2026-10-10 に気づいた）。
@@ -318,7 +318,7 @@ head("1.7-2 流入元の畳み方");
   // ⚠ **classic script なので、⚠ 別の器を作って評価する**（`test/check/saved.mjs` と同じ形）。
   //   ⚠ **器に渡すのは、⚠ ブラウザにも Node にも在るものだけ。**
   //   ⚠ **`measure.js` が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
-  const M = loadScript("measure.js", { URL, crypto }).KonjakuMeasure;
+  const M = loadScript("source/measure/measure.js", { URL, crypto }).KonjakuMeasure;
   if (!M?.referralSource) failures.push("measure.js から 流入元 を取り出せない（⚠ この検査が何も見ていない）");
   else {
     const f = (referrer, from = null) => M.referralSource({ from, referrer });
@@ -696,7 +696,7 @@ head("1.9 計測の集計（訪問の入口）");
     //   ⚠ **見るのは実際に返った列**（⚠ 字面ではない。⚠ コメントに書いた語を拾わないため）。
     //   ⚠ **CSS が幅で既定を変えなくなったら、⚠ 根拠のほうが消える。**⚠ **そのときは落ちる。**
     {
-      const css = (await readFile(join(PUB, "top-card.css"), "utf8")).replace(BLOCK_COMMENT, " ");
+      const css = (await readFile(join(PUB, "pages/top-card.css"), "utf8")).replace(BLOCK_COMMENT, " ");
       const defaultsByWidth = css.split("\n").map((x) => x.trim()).some((l) =>
         /^@media/.test(l) && /min-width/.test(l) && /\.fold::before/.test(l) && /content\s*:/.test(l));
       const level = Object.keys(lookUp(3)?.[0] ?? {});
@@ -716,7 +716,7 @@ head("1.9 計測の集計（訪問の入口）");
       const stripComments = async (...p) => (await readFile(join(ROOT, ...p), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       const failures = [];
       if (EVENTS.has("detail_view")) failures.push("受け側がまだ数える");
-      for (const f of ["top.js", "measure.js"])
+      for (const f of ["pages/top.js", "source/measure/measure.js"])
         if (/detail_view/.test(await stripComments("public", f))) failures.push(`public/${f} がまだ持っている`);
       if (!requestCount?.some((x) => x["出来事"] === "detail_view" && x.n === 1)) failures.push("やめる前の行が、日ごとの本数に出ない");
       const aggregate = await stripComments("scripts", "stats.mjs");
@@ -770,7 +770,7 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       //
       // ⚠ **実際に取り違えた**: ⚠ **「調べた率 73.8%」を「人が調べた率」として読んでいた。**
       //   ⚠ **地図は読み込んだだけで既定の地点の答えを出し、⚠ そこで `map_opened` が飛ぶ**
-      //     （`public/top.js:75` の `出どころ = "default"`）。⚠ **ほぼ全員が数えられる。**
+      //     （`public/pages/top.js:75` の `出どころ = "default"`）。⚠ **ほぼ全員が数えられる。**
       //   ⚠ **実測（2026-09-06〜10-08・79 訪問）**: ⚠ **調べた 59（74.7%）／自分で選んだ 32（40.5%）。**
       //   ⚠ **1.8 倍ちがう。**⚠ **混ぜると「次の場所を見に行ったか」が読めない。**
       {
@@ -1113,11 +1113,11 @@ head("7. 外部から来た文字列");
   //     （⚠ 碑の名・災害名・種別。⚠ HTML を組み立てていないので、⚠ esc() の対象外）。
   //     ⚠ **`innerHTML` へ移したら、⚠ ここに足すこと。**
   const DOORS = {
-    "top.js": {
+    "pages/top.js": {
       nm: "地形分類の区分名（地理院の応答）",
       v:  "町名（地理院の逆ジオコーディングの応答）",
     },
-    "saved-page.js": {
+    "pages/saved-page.js": {
       r: "保存した記録（地名が入る。⚠ 別の端末から受け取ったものも通る）",
     },
   };
@@ -1177,13 +1177,13 @@ head("7. 外部から来た文字列");
   {
     const needed = htmlFiles.filter((f) => {
       const js = scriptsOf(src[f]);
-      return js.some((n) => n !== "esc.js" && /\besc\s*\(/.test(src[n] ?? ""));
+      return js.some((n) => n !== "text/escape-html.js" && /\besc\s*\(/.test(src[n] ?? ""));
     });
     needed.length === 0 && bad("esc() を使う画面が 1 枚も見つからない（⚠ この検査が何も見ていない）");
     for (const f of needed)
-      src[f].includes(`src="./esc.js"`)
-        ? ok(`${f} → esc.js`)
-        : bad(`${f}: esc() を使う JavaScript を読むのに、⚠ esc.js を読み込んでいない`);
+      src[f].includes(`src="./text/escape-html.js"`)
+        ? ok(`${f} → escape-html.js`)
+        : bad(`${f}: esc() を使う JavaScript を読むのに、⚠ escape-html.js を読み込んでいない`);
   }
   {
     // ⚠ 手で書いた部分的なエスケープを増やさない。
@@ -1193,17 +1193,17 @@ head("7. 外部から来た文字列");
     const written = { ...src, ...Object.fromEntries(readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs"))
       .map((f) => [`scripts/${f}`, readFileSync(join(ROOT, "scripts", f), "utf8")])) };
     const hand = Object.keys(written)
-      .filter((f) => f !== "esc.js" && /replace(?:All)?\([^)]{0,40}&(?:[a-z]+|\#\d+);|["'][<>&"]["']\s*:\s*["']&/.test(written[f]));
+      .filter((f) => f !== "text/escape-html.js" && /replace(?:All)?\([^)]{0,40}&(?:[a-z]+|\#\d+);|["'][<>&"]["']\s*:\s*["']&/.test(written[f]));
     hand.length
-      ? bad(`手書きのエスケープが残っている: ${hand.join(", ")}（esc.js の esc() に寄せること）`)
-      : ok("エスケープの実装は esc.js の1か所だけ");
+      ? bad(`手書きのエスケープが残っている: ${hand.join(", ")}（escape-html.js の esc() に寄せること）`)
+      : ok("エスケープの実装は escape-html.js の1か所だけ");
   }
 
   // ⚠ **外から来た字を、⚠ HTML として解釈させていないか**（2026-09-02）。
   //   ⚠ **微地形区分（J-SHIS の JNAME）を画面に描く。**⚠ **`textContent` でしか描かない。**
   //   ⚠ **`esc()` を通すより強い**（⚠ そもそも解釈させない）。⚠ **崩したら落ちる。**
   {
-    const t = src["deep.js"] ?? "";
+    const t = src["pages/deep.js"] ?? "";
     const i = t.indexOf("async function drawGround");
     const j = t.indexOf("\n  }", i);
     const inside = i < 0 ? "" : t.slice(i, j);

@@ -1,6 +1,6 @@
 // 静的検査 — 保存した場所の控え（⚠ **何を保存し、⚠ どこに置き、⚠ 何を送らないか**）
 //
-// ⚠ **`public/saved.js` は DOM も地図も持たない**（`.claude/rules/javascript.md`）。
+// ⚠ **`public/source/saved/saved-places.js` は DOM も地図も持たない**（`.claude/rules/javascript.md`）。
 //   ⚠ **だからここで、⚠ ブラウザ抜きで実際に動かして確かめられる。**
 //   ⚠ **字面を見るだけの検査にしない**（⚠ 字面は、⚠ 中身を消しても残る）。
 //
@@ -17,13 +17,13 @@ import { loadScript } from "../unit/lib.mjs";
 head("保存した場所");
 
 const NEXT = join(ROOT, "public");
-const src = readFileSync(join(NEXT, "saved.js"), "utf8");
+const src = readFileSync(join(NEXT, "source/saved/saved-places.js"), "utf8");
 
 // ⚠ **実際に動かす。**⚠ **classic script なので、⚠ 別の器を作って評価する。**
 // ⚠ **器に、⚠ ブラウザにも Node にも在るものだけを渡す。**
-//   ⚠ **`saved.js` が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
+//   ⚠ **`saved-places.js` が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
 //   ⚠ **DOM も `localStorage` も渡さない。**⚠ 渡すと、⚠ 依っていても気づけない。
-const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", "domain/displacement.js", "saved.js"], {
+const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", "domain/displacement.js", "source/saved/saved-places.js"], {
   TextEncoder, TextDecoder,
   btoa: (s) => Buffer.from(s, "binary").toString("base64"),
   atob: (s) => Buffer.from(s, "base64").toString("binary"),
@@ -61,16 +61,16 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
 {
   // ---- 控えに書く口は 1 つだけ（順番を待ち、読めたかを見てから書く change） ----
   const stripComments = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  const whole = listPublic(/\.(js|html)$/, ["saved.js"]);
+  const whole = listPublic(/\.(js|html)$/, ["source/saved/saved-places.js"]);
   const offenders = [];
-  const mainPart = stripComments("saved.js");
-  if ((mainPart.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) offenders.push("saved.js に、置き場を触る所が 2 つ以上ある");
+  const mainPart = stripComments("source/saved/saved-places.js");
+  if ((mainPart.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) offenders.push("saved-places.js に、置き場を触る所が 2 つ以上ある");
   if ((mainPart.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.canWrite\) return[\s\S]*?\bsave\(/.test(mainPart))
-    offenders.push("saved.js の save を、update の外で呼んでいる");
+    offenders.push("saved-places.js の save を、update の外で呼んでいる");
   // 順番を待たずに書くと、ほかのタブの変更を消す。update を呼ぶのは change の中だけ
   const changeBody = mainPart.match(/const change = [\s\S]*?\n  \}\);/)?.[0] ?? "";
   const countCalls = (t) => (t.match(/(?<!function )\bupdate\(/g) ?? []).length;
-  if (!/locks\.request\(/.test(changeBody) || countCalls(changeBody) !== 2 || countCalls(mainPart) !== 2) offenders.push("saved.js の update を、change の外で呼んでいる");
+  if (!/locks\.request\(/.test(changeBody) || countCalls(changeBody) !== 2 || countCalls(mainPart) !== 2) offenders.push("saved-places.js の update を、change の外で呼んでいる");
   for (const f of whole) {
     const text = stripComments(f);
     if (/\b(KonjakuSaved|S)\??\.update\b/.test(text) || /\{[^}]*\b(update|save)\b[^}]*\}\s*=\s*[\w.]*(KonjakuSaved|\bS\b)/.test(text)) offenders.push(`${f} が、順番を待たずに書く update を使う`);
@@ -79,7 +79,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
     if (/localStorage\.clear\(/.test(text)) offenders.push(`${f} が置き場を丸ごと消す`);
   }
   offenders.length ? bad(`壊れた控えを上書きしうる口がある: ${offenders.join(" ／ ")}`)
-    : ok(`控えに書く口は saved.js の change 1 つだけ（ほかの ${whole.length} ファイルを見た。順番を待ち、読めなければ書かない）`);
+    : ok(`控えに書く口は saved-places.js の change 1 つだけ（ほかの ${whole.length} ファイルを見た。順番を待ち、読めなければ書かない）`);
 }
 
 {
@@ -96,7 +96,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
 {
   // ---- 保存のボタンの字は、どの画面でも同じ ----
   const sentence = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
-  const name = loadScript("answer.js").KonjakuAnswer.SAVE.name;
+  const name = loadScript("text/answer.js").KonjakuAnswer.SAVE.name;
   const differing = [["index.html", `id="saveMark">☆</span><span>${name}<`], ["saved.html", `「☆ ${name}」を押すと`], ["privacy.html", `「${name}」と「`]]
     .filter(([f, text]) => !sentence(f).includes(text)).map(([f]) => f);
   const old = htmlFiles.filter((f) => sentence(f).includes("あとで読む"));
@@ -194,7 +194,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
 {
   // ---- ⚠ ⑥ 別の端末へ手渡す ----
   // ⚠ **サーバに置かない**（`docs/adr/0048` の 3）。⚠ **URL に載せて渡す。**
-  // ⚠ **`saved.js` は DOM も圧縮も持たない。**⚠ **圧縮は渡してもらう**
+  // ⚠ **`saved-places.js` は DOM も圧縮も持たない。**⚠ **圧縮は渡してもらう**
   //   （⚠ ブラウザは `CompressionStream`、⚠ ここは `node:zlib`）。
   //   ⚠ **持たせると、⚠ 検査がブラウザ抜きで回せなくなる。**
   const { gzipSync, gunzipSync } = await import("node:zlib");
@@ -277,7 +277,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   // ⚠ **一覧の 1 行は、⚠ 出典を名乗る**（2026-11-21。Owner 判断。`docs/adr/0122`）。
   //   ⚠ **控えていない行には何も出さない**（⚠ 「無かった」と言わない）。
   {
-    const A = loadScript("answer.js").KonjakuAnswer;
+    const A = loadScript("text/answer.js").KonjakuAnswer;
     const returnedValue = A?.savedPast?.("田");
     const text = returnedValue ? returnedValue.sourceLabel + returnedValue.landClass : null;
     const empty = [null, undefined, ""].map((v) => A?.savedPast?.(v));

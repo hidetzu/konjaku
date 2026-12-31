@@ -97,7 +97,7 @@ else {
   //   ⚠ **ふつうの地点では、⚠ 比べる相手が答えの文になる**（⚠ 必ず違うので素通りする）。
   //   ⚠ **字そのものを見るほうが強い。**
   {
-    const top = readFileSync(join(NEXT, "top.js"), "utf8");
+    const top = readFileSync(join(NEXT, "pages/top.js"), "utf8");
     // ⚠ **「言えないとき」の字は 2 つの形で書かれている。**⚠ 両方を拾う
     const textList = [
       ...[...top.matchAll(/<span class="none">([^<]+)<\/span>/g)].map((m) => m[1]),
@@ -121,7 +121,7 @@ else {
   //   ⚠ **だから「同じか」ではなく「持たないか」を見る。**
   //   ⚠ **持たせると、⚠ また 2 か所に同じ数が生まれる。**
   {
-    const js = readFileSync(join(NEXT, "top.js"), "utf8");
+    const js = readFileSync(join(NEXT, "pages/top.js"), "utf8");
     const width = [...js.matchAll(/matchMedia\(\s*"\(m(?:in|ax)-width:\s*(\d+)px\)"\s*\)/g)]
       .map((m) => m[1]);
     width.length
@@ -131,15 +131,15 @@ else {
 
   // ---- ⚠ ⑩ 色は 1 か所か。⚠ どの色みでも読めるか ----
   //
-  // ⚠ **2026-08-30 に集めた**（⚠ `public/theme.css`）。⚠ **それまでは誰も測っていなかった。**
+  // ⚠ **2026-08-30 に集めた**（⚠ `public/pages/theme.css`）。⚠ **それまでは誰も測っていなかった。**
   //   ⚠ **`test/check/color.mjs` は `public/css/theme.css` しか読まない。**
   //   ⚠ **v0.1.0 の色は、⚠ コントラストの検査を 1 つも受けていなかった。**
   //   ⚠ **集めた結果、⚠ 3 つが下限を割っていた**（⚠ `--ink-3` 明 3.95 ／ `--line-strong` 明暗 2.1 台）。
   //
   // ⚠ **色の計算は `lib.mjs` が持つ。**⚠ **ここで持ち直さない。**
   {
-    const THEME = join(NEXT, "theme.css");
-    if (!existsSync(THEME)) bad("public/theme.css が無い（⚠ 色を 1 か所に集める先）");
+    const THEME = join(NEXT, "pages/theme.css");
+    if (!existsSync(THEME)) bad("public/pages/theme.css が無い（⚠ 色を 1 か所に集める先）");
     else {
       const css = readFileSync(THEME, "utf8").replace(BLOCK_COMMENT, " ");
 
@@ -204,8 +204,8 @@ else {
         if (!/:root\s*\{\s*color-scheme:\s*light dark\s*\}/.test(css))
           failures.push("既定が「端末の設定に従う」になっていない（:root の color-scheme: light dark）");
         // ⚠ **切り替える口も、⚠ 色を持たない。**
-        const JS = existsSync(join(NEXT, "theme.js"))
-          ? readFileSync(join(NEXT, "theme.js"), "utf8").replace(BLOCK_COMMENT, " ")
+        const JS = existsSync(join(NEXT, "pages/theme.js"))
+          ? readFileSync(join(NEXT, "pages/theme.js"), "utf8").replace(BLOCK_COMMENT, " ")
               .split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n")
           : null;
         if (JS === null) failures.push("色みを切り替える theme.js が無い");
@@ -223,7 +223,7 @@ else {
                          "terms.html", "saved.html", "take.html", "404.html"]) {
           if (!existsSync(join(NEXT, f))) continue;
           const h = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
-          const js = h.search(/src="\.?\/theme\.js"/);
+          const js = h.search(/src="\.?\/pages\/theme\.js"/);
           const body = h.search(/<(header|main|div id="app")/);
           if (js < 0) failures.push(`${f} が theme.js を読んでいない`);
           else if (body >= 0 && js > body)
@@ -238,7 +238,7 @@ else {
 
       // ⚠ **色の値が theme.css の外に無いか**（`.claude/rules/css.md` の MUST）
       //   ⚠ **`mask-image` の中は見ない**（⚠ 色ではなく「隠す／出す」の指定）。
-      const outside = [], colorFiles = listPublic(/\.css$/, ["theme.css"]);
+      const outside = [], colorFiles = listPublic(/\.css$/, ["pages/theme.css"]);
       for (const f of colorFiles) {
         const t = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ");
         for (const line of t.split("\n")) {
@@ -280,7 +280,7 @@ else {
       // ⚠ **3 つの画面が theme.css を読んでいるか**（⚠ 読まないと、⚠ 色が 1 つも効かない）
       const notRead = ["index.html", "take.html", "deep.html"]
         .filter((f) => existsSync(join(NEXT, f)))
-        .filter((f) => !/href="\.\/theme\.css"/.test(readFileSync(join(NEXT, f), "utf8")));
+        .filter((f) => !/href="\.\/pages\/theme\.css"/.test(readFileSync(join(NEXT, f), "utf8")));
       notRead.length
         ? bad(`theme.css を読んでいない画面がある: ${notRead.join(" ")}`)
         : ok("v0.1.0 の 3 つの画面が theme.css を読んでいる");
@@ -347,8 +347,8 @@ else {
       const current = [...band.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]).join(" ");
       if (current !== here) failures.push(`${f}: 現在地の印が違う: 「${current}」（「${here}」のはず）`);
       if (/class="foot|foot\.css/.test(src)) failures.push(`${f}: ページの下の案内が戻っている`);
-      const order = ["saved.js", "star.js", "menu.js"].map((js) => src.indexOf(`src="./${js}"`));
-      if (order.some((i) => i < 0) || order[0] > order[1]) failures.push(`${f}: saved.js・star.js・menu.js の読み込みが欠けているか、順が違う`);
+      const order = ["source/saved/saved-places.js", "pages/saved-count.js", "pages/menu.js"].map((js) => src.indexOf(`src="./${js}"`));
+      if (order.some((i) => i < 0) || order[0] > order[1]) failures.push(`${f}: saved-places.js・saved-count.js・menu.js の読み込みが欠けているか、順が違う`);
     }
     failures.length
       ? bad(`上の帯がそろっていない: ${failures.join(" ／ ")}`)
@@ -370,7 +370,7 @@ else {
     if (noIndex.join() !== "404.html") failures.push(`noindex は 404.html だけのはず: ${noIndex.join(" ") || "無い"}`);
     const body = existsSync(join(NEXT, "404.html")) ? readFileSync(join(NEXT, "404.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "") : "";
     const js = [...body.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).join(" ");
-    if (js !== "/theme.js /saved.js /star.js /menu.js" || (body.match(/<script/g) ?? []).length !== 4) failures.push(`404.html が読むものが違う: ${js}`);
+    if (js !== "/pages/theme.js /source/saved/saved-places.js /pages/saved-count.js /pages/menu.js" || (body.match(/<script/g) ?? []).length !== 4) failures.push(`404.html が読むものが違う: ${js}`);
     if (!body.includes("リンクが古いか、URL が違うのかもしれません。地図から場所を選べます。")) failures.push("404.html に、次にできることの文が無い");
     if (!/<a class="entry__cta" href="\/">地図へ<\/a>/.test(body)) failures.push("404.html から地図へ行けない");
     failures.length
@@ -402,10 +402,10 @@ else {
   //     ⚠ **春日部と軽井沢で「これは昔の答えではない」と読まれた。**
   //     ⚠ **春日部は「明治期は 田」を既に出していた。**⚠ **見出しでなかっただけ。**
   //
-  // ⚠ **ブラウザを立てずに見る**（`public/answer.js` は DOM も地図も持たない）。
+  // ⚠ **ブラウザを立てずに見る**（`public/text/answer.js` は DOM も地図も持たない）。
   //   ⚠ **実描画は「画面にそう出ているか」を見る。**⚠ **ここは「規則そのもの」を見る。**
   {
-    const files = ["domain/land/landform.js", "words.js", "answer.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
+    const files = ["domain/land/landform.js", "text/words.js", "text/answer.js"], missing = files.find((f) => !existsSync(join(NEXT, f)));
     if (missing) bad(`v0.1.0 に ${missing} が無い（⚠ この検査が何も見ていない）`);
     const { KonjakuAnswer: A, KonjakuWords: W } = missing ? {} : loadScript(files);
     if (!A?.lines || !W?.groundGloss) {
@@ -421,9 +421,9 @@ else {
       //     `CLAUDE.md` §9）。⚠ **出典の字と突き合わせる検査は作らない。**
       {
         const legend = JSON.parse(readFileSync(join(NEXT, "data/swale-legend.json"), "utf8"));
-        const SW = readFileSync(join(NEXT, "swale.js"), "utf8").replace(BLOCK_COMMENT, " ");
+        const SW = readFileSync(join(NEXT, "domain/land/land-cover-classes.js"), "utf8").replace(BLOCK_COMMENT, " ");
         const landClass = [...SW.matchAll(/name:\s*"([^"]+)"/g)].map((m) => m[1]);
-        if (landClass.length !== 14) fails.push(`swale.js の区分が 14 件でない（${landClass.length} 件）`);
+        if (landClass.length !== 14) fails.push(`land-cover-classes.js の区分が 14 件でない（${landClass.length} 件）`);
         for (const n of landClass) {
           const c = legend.classes?.[n];
           if (!c) { fails.push(`凡例に ${n} が無い（⚠ 例外を作らない）`); continue; }
@@ -431,7 +431,7 @@ else {
           if (!c.name) fails.push(`${n} の出典名が空`);
         }
         const leftovers = Object.keys(legend.classes ?? {}).filter((k) => !landClass.includes(k));
-        if (leftovers.length) fails.push(`凡例に、swale.js に無い区分がある: ${leftovers.join("、")}`);
+        if (leftovers.length) fails.push(`凡例に、land-cover-classes.js に無い区分がある: ${leftovers.join("、")}`);
         // ⚠ **要約していないこと。**⚠ **字数で切っていたら、⚠ それは要約**（掟 3）。
         //   ⚠ **出典のいちばん長い解説は 60 字を超える**（⚠ 18 字の独自要約は作らないと決めた）。
         const longest = Math.max(...Object.values(legend.classes ?? {}).map((c) => (c.gloss ?? "").length));
@@ -446,7 +446,7 @@ else {
       //   ⚠ **そのせいで「ここは 区分を特定できず でした」「ここは 堤防 でした」が出ていた。**
       {
         // ⚠ **「この一帯は」の割合から、⚠ 線で描かれたもの（堤防）を分母ごと外す**（2026-12-30。`docs/adr/0109`）
-        const w = loadScript(["land.js", "swale.js"], {
+        const w = loadScript(["source/land.js", "domain/land/land-cover-classes.js"], {
           Konjaku: { STATE: { UNREACHABLE: "unreachable", ABSENT: "absent", OK: "ok" } },
           localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
         const tallied = { classCounts: { "田": 10, "堤防": 90, "茅": 30, "泥地": 0 }, classifiedPixels: 130 };
@@ -649,7 +649,7 @@ else {
       // ④ 昔を名指す区分の綴りが、原典とずれていないかは、test/unit/land/land-tables.test.mjs が見る
 
       // ⚠ **⑤ `top.js` が字を書いていないこと。**⚠ **3 状態すべてを `answer.js` から引く。**
-      const TOP = readFileSync(join(NEXT, "top.js"), "utf8");
+      const TOP = readFileSync(join(NEXT, "pages/top.js"), "utf8");
       for (const text of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE, A.COARSE_NOTE_NEXT])
         if (TOP.includes(text)) fails.push(`top.js が answer.js の字を書き写している: ${text}`);
       // ⚠ **断りを画面へ出しているか**（⚠ 返しても描かなければ、⚠ 限界が消える）
@@ -660,7 +660,7 @@ else {
       // ⚠ **状態を作るのは land.js の 1 か所**（2026-10-03。`docs/adr/0109`）。
       //   ⚠ **前は top.js と deep.js が、⚠ それぞれ生の返りを解釈していた**（掟 6）。
       //   ⚠ **だから「画面が作っていること」ではなく、⚠ 「画面が作っていないこと」を見る。**
-      const LAND = readFileSync(join(NEXT, "land.js"), "utf8");
+      const LAND = readFileSync(join(NEXT, "source/land.js"), "utf8");
       for (const none of [...state, "unmatched"]) {
         if (!LAND.includes(`"${none}"`)) fails.push(`land.js が ${none} の状態を作っていない`);
         if (new RegExp(`(none|reason):\\s*"${none}"`).test(TOP))
@@ -669,7 +669,7 @@ else {
       // ⚠ **深掘り画面も、⚠ 同じ規則で見出しを決める**（2026-08-31。Owner 指示）。
       //   ⚠ **同じ場所で、⚠ トップは「ここは 田 でした」、⚠ 深掘りは「ここは、川や海が…」だった。**
       //   ⚠ **2 つの画面が、⚠ 別の答えを見出しにしていた。**
-      const DEEP = readFileSync(join(NEXT, "deep.js"), "utf8");
+      const DEEP = readFileSync(join(NEXT, "pages/deep.js"), "utf8");
       if (!/KonjakuAnswer\.lines\(/.test(DEEP))
         fails.push("deep.js が answer.js の規則を通っていない（⚠ トップと別の見出しになる）");
       if (!/glossSrcEl\.textContent\s*=\s*label/.test(DEEP))
@@ -768,14 +768,14 @@ else {
     const monumentFiles = listPublic(/\.js$/);
     for (const f of monumentFiles) {
       const button = stripComments(f).match(/[^"'`\s]*data\/monument[^"'`\s]*/g) ?? [];
-      if (button.join() !== (f === "monument.js" ? "./data/monument/all.json" : "")) failures.push(`${f} が、束のほかを読もうとしている: ${button}`);
+      if (button.join() !== (f === "source/nearby/monuments.js" ? "./data/monument/all.json" : "")) failures.push(`${f} が、束のほかを読もうとしている: ${button}`);
       if (/tiles\.json/.test(stripComments(f))) failures.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
     {
       await import(new URL("../../public/domain/point.js", import.meta.url).href);
       await import(new URL("../../public/domain/displacement.js", import.meta.url).href);
-      await import(new URL("../../public/geo.js", import.meta.url).href);
-      await import(new URL("../../public/monument.js", import.meta.url).href);
+      await import(new URL("../../public/domain/geo.js", import.meta.url).href);
+      await import(new URL("../../public/source/nearby/monuments.js", import.meta.url).href);
       const { toMonument, createBundle } = await import("../../scripts/monument-bundle.mjs");
       const M = globalThis.KonjakuMonument, raw = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(raw), bundle = M.unpackBundle(d) ?? [];
       // 解いて、束ね直すと、1 字も違わない。道具か、解き方か、配っているものの、どれかだけが変わると落ちる
@@ -804,8 +804,8 @@ else {
     }
 
     // ⚠ **碑があること ≠ 被災したこと。**⚠ **断りを、⚠ 画面が必ず言うこと。**
-    const DEEP = stripComments("deep.js");
-    if (!DEEP.includes("KonjakuAnswer.MONUMENT_NOTE") || !/碑があっても、この場所が被災したとは限りません/.test(stripComments("answer.js")))
+    const DEEP = stripComments("pages/deep.js");
+    if (!DEEP.includes("KonjakuAnswer.MONUMENT_NOTE") || !/碑があっても、この場所が被災したとは限りません/.test(stripComments("text/answer.js")))
       failures.push("「碑があっても、この場所が被災したとは限りません」を言っていない");
     // ⚠ **この場所が被災した、と読める言い方をしていないか**（⚠ 掟 §1）。
     for (const bannedText of ["この場所は被災", "ここで被害", "この地点が浸水"])
@@ -814,11 +814,11 @@ else {
     if (/derived\.years/.test(DEEP))
       failures.push("取り出した年（derived.years）を画面に出している（⚠ 検索・並び替え用と決めてある）");
     // ⚠ **出典を名乗ること**（⚠ 地理院の資料を出す条件）。
-    if (!DEEP.includes("KonjakuAnswer.MONUMENT.credit") || !/credit: "出典 国土地理院「自然災害伝承碑」"/.test(stripComments("answer.js"))) failures.push("出典を名乗っていない");
+    if (!DEEP.includes("KonjakuAnswer.MONUMENT.credit") || !/credit: "出典 国土地理院「自然災害伝承碑」"/.test(stripComments("text/answer.js"))) failures.push("出典を名乗っていない");
     // ⚠ **3 状態を言い分けること**（`docs/adr/0056`）。
-    const MON = stripComments("monument.js");
+    const MON = stripComments("source/nearby/monuments.js");
     for (const st of ['"ok"', '"absent"', '"unreachable"'])
-      if (!MON.includes(st)) failures.push(`monument.js が ${st} を返していない（⚠ 無いと取れないを混ぜている）`);
+      if (!MON.includes(st)) failures.push(`source/nearby/monuments.js が ${st} を返していない（⚠ 無いと取れないを混ぜている）`);
 
     failures.length
       ? bad(`災害の碑が整っていない: ${failures.join(" ／ ")}`)
@@ -833,7 +833,7 @@ else {
     const failures = [];
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-    const DEEP = stripComments("deep.js");
+    const DEEP = stripComments("pages/deep.js");
     // ⚠ **HTML のコメントを先に落とす。**⚠ **落とさないと、⚠ この検査を説明する
     //   コメントの字を、⚠ 検査自身が拾う**（`CLAUDE.md` §5。⚠ 何度も踏んでいる）。
     const HTML = readFileSync(join(NEXT, "deep.html"), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
@@ -841,7 +841,7 @@ else {
     // ⚠ 1. ⚠ **資料が無いときの字が、⚠ アプリ全体の話に読まれた**（⚠ 6 名中 3 名）。
     //   ⚠ **「対象」の持ち主が字の中に無かった。**⚠ **主語を字の中で名乗ること。**
     //   ⚠ **借りて見る。**⚠ **字を写すと、⚠ 製品ではなく検査が落ちる。**
-    const win = loadScript(["words.js", "answer.js"]);
+    const win = loadScript(["text/words.js", "text/answer.js"]);
     // ⚠ **4 状態になった**（2026-10-03。`docs/adr/0109`）。
     //   ⚠ **`unmatched`（読み取れなかった）を足した。**⚠ **`noClass`（区分が無い）と別。**
     const stateTexts = win.KonjakuAnswer?.MEIJI_NONE ?? {};
@@ -903,7 +903,7 @@ else {
     //   ⚠ **住所を組み立てているところが 2 か所ある**（⚠ リンクで渡す道と、⚠ 合言葉で見せる住所）。
     //   ⚠ **片方だけ壊しても、⚠ もう片方の字を拾って通ってしまった**（`CLAUDE.md` §9）。
     //   ⚠ **組み立てているところを全部取り出して、⚠ 1 つずつ見る。**
-    const address = [...stripComments("saved-page.js").matchAll(/\$\{location\.(?:origin|host)\}(\/[\w-]*)/g)]
+    const address = [...stripComments("pages/saved-page.js").matchAll(/\$\{location\.(?:origin|host)\}(\/[\w-]*)/g)]
       .map((m) => m[1]);
     if (address.length < 2)
       failures.push(`受け取り口の住所を組み立てているところが ${address.length} か所しかない（⚠ リンクと合言葉で 2 か所）`);
@@ -911,7 +911,7 @@ else {
       if (path !== "/take")
         failures.push(`合言葉が案内する住所が /take でない: ${path}（⚠ PC 側の受け取り口が分からなくなる）`);
     // 受け取ったら一覧へ進むこと
-    if (!/location\.replace\(`\.\/saved/.test(stripComments("take.js")))
+    if (!/location\.replace\(`\.\/saved/.test(stripComments("pages/take.js")))
       failures.push("受け取ったあと、⚠ 一覧へ進んでいない（足した件数を言えなくなる）");
 
     failures.length
@@ -974,8 +974,8 @@ else {
 
   // ---- ⚠ ⑳ 読み込みの順が、⚠ 依存より後になっていないか ----
   //   ⚠ **2026-09-01 に実際に踏んだ**（`docs/adr/0080`）。
-  //   ⚠ **`places.js` を `gsi-address-search.js` より先に置いた。**
-  //   ⚠ **`places.js` は読み込んだ時点で `TIMEOUT_MS` を読む**ので、⚠ `undefined` になり、
+  //   ⚠ **`source/place/search.js` を `gsi-address-search.js` より先に置いた。**
+  //   ⚠ **`source/place/search.js` は読み込んだ時点で `TIMEOUT_MS` を読む**ので、⚠ `undefined` になり、
   //     ⚠ **ページのスクリプトが丸ごと止まった**（⚠ 実描画 83 件中 46 件が同じ 1 行で落ちた）。
   //   ⚠ **静的検査は緑のままだった。**⚠ **順は、⚠ 誰も見ていなかった。**
   //
@@ -1072,7 +1072,7 @@ else {
   {
     const failures = [];
     let win = null;
-    try { win = loadScript(["words.js", "ground.js", "answer.js"]); } catch (e) { failures.push(`ground.js / answer.js を読めない: ${e.message}`); }
+    try { win = loadScript(["text/words.js", "source/land/ground.js", "text/answer.js"]); } catch (e) { failures.push(`ground.js / answer.js を読めない: ${e.message}`); }
     const G = win?.KonjakuGround, W = win?.KonjakuAnswer?.GROUND, text = win?.KonjakuAnswer?.formatProbability;
 
     if (!G || !W || !text) {
@@ -1120,7 +1120,7 @@ else {
     // ⚠ **画面が、⚠ 因果でつないでいないか**（⚠ 矢印も接続詞も置かない）。
     {
       const HTML = readFileSync(join(NEXT, "deep.html"), "utf8").replace(/<!--[\s\S]*?-->/g, " ");
-      const JS = readFileSync(join(NEXT, "deep.js"), "utf8")
+      const JS = readFileSync(join(NEXT, "pages/deep.js"), "utf8")
         .replace(BLOCK_COMMENT, " ").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
       if (!/id="groundSec"/.test(HTML)) failures.push("deep.html に地盤と揺れの節が無い");
       // ⚠ **分離の線より上**（⚠ この地点そのものの話。⚠ まわりの記録ではない）
@@ -1175,7 +1175,7 @@ else {
     //   ⚠ **断りを同じ行に書くと、⚠ 必ず切れる**（⚠ 実際に踏んだ。⚠ 通信 28 字・現在地 33 字）。
     //   ⚠ **代入が 1 か所であることを見る。**⚠ **増えたら、⚠ また切れる字が入る道ができる。**
     {
-      const TOP = readFileSync(join(NEXT, "top.js"), "utf8")
+      const TOP = readFileSync(join(NEXT, "pages/top.js"), "utf8")
         .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ")
         .split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
       const assignment = [...TOP.matchAll(/kickText\.textContent\s*=\s*([^;\n]+)/g)].map((m) => m[1].trim());
@@ -1186,7 +1186,7 @@ else {
       // ⚠ **断りの行が在ること**（⚠ 器が別なら、⚠ 折り返せる）。
       if (!/id="kickNote"/.test(TOP_HTML))
         failures.push("断りの行（#kickNote）が無い（⚠ 断りは名乗りの行に入らない）");
-      if (!/\.kick__note\[hidden\]\{display:none\}/.test(readFileSync(join(NEXT, "top-later.css"), "utf8")))
+      if (!/\.kick__note\[hidden\]\{display:none\}/.test(readFileSync(join(NEXT, "pages/top-later.css"), "utf8")))
         failures.push("断りの行に、⚠ hidden の打ち消しが無い（⚠ display を持つ規則には要る）");
     }
 
@@ -1218,12 +1218,12 @@ else {
       if (section.length !== 13 || items(directory) !== items(section)) failures.push("利用規約の目次が、見出しと合っていない");
       const foldedPart = [...h.matchAll(/<details class="fold"([^>]*)>/g)].map((m) => m[1]);
       if (foldedPart.join() !== " open") failures.push(`利用規約の畳む所が、開いた形の目次 1 つではない（${foldedPart.length} 個）`);
-      if (!/src="\.\/fold\.js"/.test(h)) failures.push("利用規約が fold.js を読んでいない");
+      if (!/src="\.\/pages\/fold\.js"/.test(h)) failures.push("利用規約が fold.js を読んでいない");
     }
     if (!/制定日：2026年8月31日<br>改定日：2026年12月30日/.test(HTML("terms.html"))) failures.push("利用規約に、制定日と改定日が無い");
     {
-      const js = readFileSync(join(NEXT, "fold.js"), "utf8").match(/\(min-width:([\d.]+rem)\)/)?.[1];
-      if (!js || !readFileSync(join(NEXT, "about.css"), "utf8").includes(`(min-width:${js})`)) failures.push("目次を出す幅が、fold.js と about.css で違う");
+      const js = readFileSync(join(NEXT, "pages/fold.js"), "utf8").match(/\(min-width:([\d.]+rem)\)/)?.[1];
+      if (!js || !readFileSync(join(NEXT, "pages/about.css"), "utf8").includes(`(min-width:${js})`)) failures.push("目次を出す幅が、fold.js と about.css で違う");
     }
 
     // 8. **冒頭の 1 組。**⚠ **今昔の実画面から作った、⚠ 作り置きの画像**
@@ -1317,8 +1317,8 @@ else {
   {
     const failures = [];
     const html = readFileSync(join(NEXT, "index.html"), "utf8");
-    const css = ["top.css", "top-card.css", "top-later.css"].map((f) => readFileSync(join(NEXT, f), "utf8")).join("\n");
-    const js = readFileSync(join(NEXT, "top.js"), "utf8");
+    const css = ["pages/top.css", "pages/top-card.css", "pages/top-later.css"].map((f) => readFileSync(join(NEXT, f), "utf8")).join("\n");
+    const js = readFileSync(join(NEXT, "pages/top.js"), "utf8");
 
     // 器そのもの。上げ下げするので `<div>`。開くのは外の button（aria-controls で結ぶ）。
     // ⚠ **入れ子を数えて切り出す**（⚠ 中にも `<div>` が入っている。
@@ -1429,8 +1429,8 @@ else {
     //   ⚠ この節を説明したコメントの字を、⚠ 検査自身が拾う**（⚠ 実際に 2 件拾った）。
     const stripComments = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-    const js = stripComments("deep.js");
-    const ans = readFileSync(join(NEXT, "answer.js"), "utf8");
+    const js = stripComments("pages/deep.js");
+    const ans = readFileSync(join(NEXT, "text/answer.js"), "utf8");
 
     // 境目は「近くにあるもの」の中の 1 行（2026-12-30）。一覧にも、行き先にもしない。
     //   ⚠ **押せる導線を持たない。**⚠ **押しても何も起きない導線を置かない**（ADR 0026）。
@@ -1477,12 +1477,12 @@ else {
 
     // ⚠ **ここもコメントを落としてから見る**（⚠ 落とさずに 1 本素通りさせた。
     //   ⚠ 説明の JSDoc に `{ state:"足元が無い" }` と書いてあり、⚠ それを拾っていた）。
-    const bor = stripComments("border.js");
+    const bor = stripComments("domain/nearby/border.js");
     // ⚠ **判定は `border.js` の 1 か所**（⚠ 同じ問いに答える実装を 2 つ持たない）。
-    if (!/KonjakuBorder/.test(stripComments("verify.js")))
+    if (!/KonjakuBorder/.test(stripComments("source/verify.js")))
       failures.push("verify.js が border.js を使っていない（⚠ 判定を 2 か所に持たない）");
     // ⚠ **対照表を渡していること**（⚠ 渡さないと、⚠ 名前が同じものを境目にしてしまう）
-    if (!/classNames:\s*tbl\?\.codes/.test(stripComments("verify.js")))
+    if (!/classNames:\s*tbl\?\.codes/.test(stripComments("source/verify.js")))
       failures.push("verify.js が border.js へ対照表を渡していない（⚠ 名前が同じものを弾けない）");
     for (const bannedText of ["document.", "window.", "fetch("])
       if (bor.includes(bannedText))
@@ -1496,7 +1496,7 @@ else {
     //   ⚠ **`ground.js` と同じ作法で借りる**（⚠ ブラウザ抜きで回る形にしてある）。
     {
       let win = {};
-      try { win = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "border.js"]); }
+      try { win = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/nearby/border.js"]); }
       catch (e) { failures.push(`border.js を読めない: ${e.message}`); }
       const B = win.KonjakuBorder;
       if (!B) failures.push("border.js の口を読めていない（⚠ この検査が何も見ていない）");
@@ -1628,7 +1628,7 @@ else {
       }
       // ⚠ **字は answer.js が持つ**（⚠ `/` 用の 1 行）
       if (!/oneLine:\s*\(/.test(ans)) failures.push("answer.js が、/ 用の 1 行を持っていない");
-      const oneLine = loadScript(["words.js", "answer.js"]).KonjakuAnswer.BORDER.oneLine({ bearing: "NE", m: 230, landClass: "水部" });
+      const oneLine = loadScript(["text/words.js", "text/answer.js"]).KonjakuAnswer.BORDER.oneLine({ bearing: "NE", m: 230, landClass: "水部" });
       if (!oneLine) failures.push("answer.js の 1 行を読めない（⚠ この検査が何も見ていない）");
       else {
         // ⚠ **1 行だけで意味が通ること**（⚠ 見出しが無い。⚠ 何が変わるのかを、⚠ その行が言う）
@@ -1646,7 +1646,7 @@ else {
             failures.push(`/ の 1 行が「${isNarrow}」と言っている（⚠ 向こうが水部のことがある）: 「${oneLine}」`);
       }
       // ⚠ **判定は border.js の 1 か所**（⚠ / も /deep も同じものを使う）
-      const strippedTop = stripComments("top.js");
+      const strippedTop = stripComments("pages/top.js");
       if (!/Konjaku\.border\(/.test(strippedTop))
         failures.push("top.js が border.js の判定を使っていない（⚠ 判定を 2 か所に持たない）");
       // ⚠ **古い結果で、いまの画面を上書きしない**（`.claude/rules/javascript.md`）。
@@ -1675,7 +1675,7 @@ else {
           failures.push("/ の境目の印に aria-hidden が無い（⚠ 字は #edge が言っている）");
         if (/edgeMark\.textContent/.test(strippedTop))
           failures.push("/ の境目の印に字を入れている（⚠ #edge と 2 か所で言うことになる）");
-        if (!/\.edge-mark\{[^}]*pointer-events:\s*none/.test(stripComments("top-later.css").replace(/\s+/g, (m) => m.includes("\n") ? "\n" : " ")))
+        if (!/\.edge-mark\{[^}]*pointer-events:\s*none/.test(stripComments("pages/top-later.css").replace(/\s+/g, (m) => m.includes("\n") ? "\n" : " ")))
           failures.push("/ の境目の印が pointer-events:none になっていない（⚠ ここは行き先ではない）");
         // ⚠ **描くのは 1 か所**（⚠ `drawEdge` は点を控えるだけ。⚠ `draw()` が置く）
         const put = [...strippedTop.matchAll(/function placeBorder\(/g)].length;
@@ -1735,7 +1735,7 @@ else {
   // ⚠ **見るのは 2 つ。**⚠ **段が在ること。**⚠ **段に在る値を、⚠ 直書きで書かないこと。**
   {
     const failures = [];
-    const theme = readFileSync(join(NEXT, "theme.css"), "utf8");
+    const theme = readFileSync(join(NEXT, "pages/theme.css"), "utf8");
     // ⚠ **段は `theme.css` の 1 か所**（⚠ 色と同じ形）
     const level = {};
     for (const m of theme.matchAll(/--text-([\w-]+)\s*:\s*([^;]+);/g)) level[`--text-${m[1]}`] = m[2].trim();
@@ -1774,7 +1774,7 @@ else {
   // ⚠ **外へ出る取得は、⚠ ここでは見ない**（⚠ 地理院・J-SHIS・受け渡しの API は別のスライス）。
   {
     const failures = [];
-    const button = "static-json.js";
+    const button = "source/static-json.js";
     if (!existsSync(join(NEXT, button))) failures.push(`${button} が無い（⚠ この検査が何も見ていない）`);
 
     // ⚠ **配り物へ `fetch(` を直に向けている場所が無いこと。**
@@ -1790,8 +1790,8 @@ else {
 
     // ⚠ **口を読み込んでいる画面が、⚠ 口を使う相手より先に読んでいること。**
     //   ⚠ **classic script は上から順に走る。**⚠ **後ろだと、⚠ 使う側から見えない。**
-    for (const [html, active] of [["index.html", ["verify.js", "top.js"]],
-                                ["deep.html", ["verify.js", "deep.js"]]]) {
+    for (const [html, active] of [["index.html", ["source/verify.js", "pages/top.js"]],
+                                ["deep.html", ["source/verify.js", "pages/deep.js"]]]) {
       const src = readFileSync(join(NEXT, html), "utf8");
       const position = (n) => src.indexOf(`./${n}"`);
       if (position(button) < 0) { failures.push(`${html} が ${button} を読み込んでいない`); continue; }
@@ -1816,7 +1816,7 @@ else {
 
     // 返事を待つ所は、どこにも上限を付ける。無いと、来ない返事を黙って待ち続ける。数は口の 1 か所だけが持つ。
     //   計測を送る所は返事を待たない。下地の地図（basemap-vector.js）は、画像へ戻すまでの別の秒を持つ。
-    const waitFiles = listPublic(/\.js$/, ["measure-send.js"]);
+    const waitFiles = listPublic(/\.js$/, ["source/measure/measure-send.js"]);
     for (const f of waitFiles) {
       const src = readFileSync(join(NEXT, f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
       for (const m of src.matchAll(/\b(?:fetch|doFetch)\((?!\.\.\.)/g))
@@ -1866,7 +1866,7 @@ else {
       failures.push(`タイルの配信元を、⚠ 口の外で組み立てている: ${recipient.join(" ／ ")}`);
 
     // ⚠ **縮尺も口が持つ**（⚠ 画面が 16 を直に書かない）
-    const top = stripComments("top.js");
+    const top = stripComments("pages/top.js");
     // ⚠ **口の `tile()` を実際に呼んでいること。**⚠ **名前が在るだけでは通さない**
     //   （⚠ 実際に素通りした。⚠ `Konjaku.landformTiles.FINE` が別の行に在るだけで通った）。
     if (!/(?:LF|Konjaku\.landformTiles)\.tile\(/.test(top))

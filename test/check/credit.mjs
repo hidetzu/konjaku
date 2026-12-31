@@ -109,7 +109,7 @@ head("出典");
   // ⚠ **画面のコードが問い合わせる J-SHIS が、⚠ SPEC の依存の表と LICENSES.md に載っているか**
   //   （2026-12-19）。⚠ **SPEC は「実行時の相手は国土地理院だけ」と書いたままだった。**
   //   ⚠ **相手の名は `ground.js` から取る**（⚠ ここに写さない）。
-  const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "ground.js"), "utf8"))?.[1];
+  const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "source/land/ground.js"), "utf8"))?.[1];
   const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8");
   const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
   const failures = [];
@@ -147,11 +147,11 @@ head("出典");
           ? bad(`帰属表示から出典の一覧へ行けない（${listView} が無い）`)
           // 下地を加工して描いているので、データの名前と、加工したことを出すのが利用の条件。
           //   いま見えている物に合わせて替わることは、実描画（basemap.mjs）が見る。
-          : !src["words.js"]?.includes(`vector: "国土地理院最適化ベクトルタイルを加工して作成"`) || !src["basemap-vector.js"]?.includes("basemapCredits.vector")
+          : !src["text/words.js"]?.includes(`vector: "国土地理院最適化ベクトルタイルを加工して作成"`) || !src["map/basemap-vector.js"]?.includes("basemapCredits.vector")
             || !/出典[\s\S]{0,400}国土地理院最適化ベクトルタイルを加工して/.test(src["about.html"] ?? "")
             ? bad("地図か /about の出典に、下地の「国土地理院最適化ベクトルタイル」と加工したことが無い")
           // 色分けは加工なので、そう言うのが利用の条件。出し入れは実描画（near-mode.mjs）が見る。
-          : !band.includes("国土地理院の標高タイルを加工して作成") || !src["top.js"]?.includes("（加工）")
+          : !band.includes("国土地理院の標高タイルを加工して作成") || !src["pages/top.js"]?.includes("（加工）")
             ? bad("土地の高さの色について、国土地理院の標高タイルを加工したことを言っていない")
           : !/出典[\s\S]{0,200}金沢の土地の高さの色は、国土地理院の標高タイルを加工して作成しています。/.test((src["about.html"] ?? "").replace(/<[^>]*>/g, ""))
             ? bad("/about の出典が、土地の高さの色は標高タイルを加工したものだと言っていない")
@@ -162,9 +162,9 @@ head("出典");
 {
   // 束ねた部品は、中身を読んでも何が入っているか分からない。名乗っている版と条文が、置いてある物のものかを指紋で見る
   const { createHash } = await import("node:crypto");
-  const fingerprint = createHash("sha256").update(await readFile(join(PUB, "vendor", "vtread.js"))).digest("hex");
+  const fingerprint = createHash("sha256").update(await readFile(join(PUB, "vendor", "vector-tile-reader.js"))).digest("hex");
   const articles = await readFile(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8"), table = await readFile(join(ROOT, "LICENSES.md"), "utf8");
-  articles.includes(fingerprint) && table.includes("public/vendor/vtread.js")
-    ? ok("下地を読む部品（vtread.js）は、条文に書いた中身と同じで、LICENSES.md に載っている")
-    : bad("public/vendor/vtread.js の中身が、THIRD_PARTY_NOTICES.md に書いた指紋と違うか、LICENSES.md に載っていない");
+  articles.includes(fingerprint) && table.includes("public/vendor/vector-tile-reader.js")
+    ? ok("下地を読む部品（vector-tile-reader.js）は、条文に書いた中身と同じで、LICENSES.md に載っている")
+    : bad("public/vendor/vector-tile-reader.js の中身が、THIRD_PARTY_NOTICES.md に書いた指紋と違うか、LICENSES.md に載っていない");
 }

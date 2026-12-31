@@ -1,11 +1,11 @@
-// いちばん近い昔の水面（public/old-water.js）と、その字。どの区分を水面と数えるかは swale.js の本物で見る。
+// いちばん近い昔の水面（public/domain/land/nearest-water.js）と、その字。どの区分を水面と数えるかは land-cover-classes.js の本物で見る。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { findNearestWater } = loadScript("old-water.js").KonjakuOldWater;
-const { SWALE } = loadScript("swale.js").KonjakuSwale;
-const { oldWaterLine } = loadScript("answer.js").KonjakuAnswer;
+const { findNearestWater } = loadScript("domain/land/nearest-water.js").KonjakuOldWater;
+const { SWALE } = loadScript("domain/land/land-cover-classes.js").KonjakuSwale;
+const { oldWaterLine } = loadScript("text/answer.js").KonjakuAnswer;
 const classIndex = (className) => SWALE.findIndex((c) => c.name === className) + 1;
 const isWater = (n) => !!SWALE[n - 1]?.openWater;
 // 3 × 3 枚（番号 10〜12）。真ん中の 1 枚の真ん中に居る。points は [東へ, 南へ, 区分の名]
@@ -17,7 +17,7 @@ const makeArea = (points, more = {}) => {
     tiles.get(`${Math.floor(X / 256)},${Math.floor(Y / 256)}`)[(Y % 256) * 256 + X % 256] = classIndex(className); }
   return { x0: 10, y0: 10, x1: 12, y1: 12, tiles, hasUnread: false, ...more };
 };
-const { KonjakuGeo, KonjakuDisplacement } = loadScript(["domain/displacement.js", "geo.js"]);
+const { KonjakuGeo, KonjakuDisplacement } = loadScript(["domain/displacement.js", "domain/geo.js"]);
 const pointAt = ({ x, y }) => ({ lon: KonjakuGeo.longitude(x / 256, 16), lat: KonjakuGeo.latitude(y / 256, 16) });
 const OPEN_WATER = "河川・湖沼・海面";
 const findRounded = (r) => { const v = findNearestWater(here, r, isWater); return v && { px: Math.round(v.px), east: v.x - here.x, south: v.y - here.y }; };

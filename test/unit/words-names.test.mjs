@@ -13,11 +13,11 @@ const assertSameNames = (active, text, count) => {
 };
 
 test("下地の出典の字は、2 つの描き方のどちらにも在る", () => {
-  const active = ["basemap.js", "basemap-vector.js"].flatMap((f) => nameList(f, "g\\.KonjakuWords\\.basemapCredits"));
-  assertSameNames(active, loadScript("words.js").KonjakuWords.basemapCredits, 2);
+  const active = ["map/basemap.js", "map/basemap-vector.js"].flatMap((f) => nameList(f, "g\\.KonjakuWords\\.basemapCredits"));
+  assertSameNames(active, loadScript("text/words.js").KonjakuWords.basemapCredits, 2);
 });
 
 test("土地の高さの説明の字は、部品が引く名とそろっている", () => {
-  const { KonjakuAnswer } = loadScript("answer.js");
-  assertSameNames(nameList("components/near-height/near-height.js", "words"), loadScript("nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords.heightText, 3);
+  const { KonjakuAnswer } = loadScript("text/answer.js");
+  assertSameNames(nameList("components/near-height/near-height.js", "words"), loadScript("text/nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords.heightText, 3);
 });

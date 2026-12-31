@@ -271,7 +271,7 @@ const NOW = 1_756_400_000_000;
     ["JSON.parse(", "⚠ payload を解こうとしている"],
     ["atob(", "⚠ payload を解こうとしている"],
     ["DecompressionStream", "⚠ payload を解こうとしている"],
-    ["Math.hypot", "⚠ 距離を測っている（⚠ 50m は端末の saved.js が持つ）"],
+    ["Math.hypot", "⚠ 距離を測っている（⚠ 50m は端末の saved-places.js が持つ）"],
     ["latitude", "⚠ 座標を見ている"],
     ["merge", "⚠ 混ぜ方を持っている（⚠ 端末の仕事）"],
   ];

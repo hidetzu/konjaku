@@ -3,7 +3,7 @@
 // ⚠ **ここに DOM も地図も無い。** 場所を渡すと、取得済みなら即返し、
 //   無ければ verify.js（取得の層）へ頼んで、取れたものを控えるだけ。
 //   だから Node からそのまま呼べて、検査がブラウザを立てずに回せる
-//   （words.js / photos.js / prov.js / swale.js と同じ作り）。
+//   （words.js / photos.js / prov.js / land-cover-classes.js と同じ作り）。
 //
 // なぜ切り出したか（実測 2026-08-20・main = d410455・豊洲・375x667・Service Worker 無効）:
 //   トップ              地形分類 2本 ／ 明治期ラスタ  5本 ／ 標高 1本 ／ 建物 1本

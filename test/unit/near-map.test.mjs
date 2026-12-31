@@ -1,11 +1,11 @@
-// 小さい地図に入れる場所と、番号をずらす向き（public/near-map.js）。
+// 小さい地図に入れる場所と、番号をずらす向き（public/domain/nearby/map-range.js）。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuGeo } = loadScript(["domain/displacement.js", "geo.js"]);
-const { fitPlaces, placeNumbers } = loadScript("near-map.js", { KonjakuGeo }).KonjakuNearMap;
+const { KonjakuGeo } = loadScript(["domain/displacement.js", "domain/geo.js"]);
+const { fitPlaces, placeNumbers } = loadScript("domain/nearby/map-range.js", { KonjakuGeo }).KonjakuNearMap;
 const plain = (value) => JSON.parse(JSON.stringify(value));   // 別の器の配列を、こちらの配列にする
 
 // 選んだ場所から、右へ dx・下へ dy 画素の点。画素の真ん中に置き、端数で隣の画素にしない

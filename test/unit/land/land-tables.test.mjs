@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { loadScript } from "../lib.mjs";
 
 const LANDFORM_FILE = "domain/land/landform.js";
-const { KonjakuLandform, KonjakuLandCover, KonjakuSwale } = loadScript([LANDFORM_FILE, "domain/land/land-cover.js", "swale.js"]);
+const { KonjakuLandform, KonjakuLandCover, KonjakuSwale } = loadScript([LANDFORM_FILE, "domain/land/land-cover.js", "domain/land/land-cover-classes.js"]);
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
 const { LANDFORMS: ROWS, createLandformFinder, findLandform, findLandDisplay } = KonjakuLandform, { findLandCover } = KonjakuLandCover;
@@ -101,7 +101,7 @@ test("今昔キー → 色の種類と、昔の姿を名指すか: 36 種とも�
   for (const [, , rgb] of LAND_COVERS) assert.equal(findLandDisplay(findLandCover(...rgb).displayKey), null, "明治期の色は、資料の絵のまま");
 });
 
-test("色 → 資料キー: 14 色が決まった区分になり、swale.js と同じ答え", () => {
+test("色 → 資料キー: 14 色が決まった区分になり、land-cover-classes.js と同じ答え", () => {
   assert.equal(LAND_COVERS.length, 14);
   assert.deepEqual(LAND_COVERS.map(([name]) => name), [...KonjakuSwale.SWALE].map((c) => c.name));
   for (const [name, key, rgb, isLine] of LAND_COVERS) {
@@ -114,7 +114,7 @@ test("色 → 資料キー: 14 色が決まった区分になり、swale.js と�
   for (let r = 0; r < 256; r += 9) for (let g = 0; g < 256; g += 9) for (let b = 0; b < 256; b += 9) {
     const landCover = findLandCover(r, g, b);
     landCover ? matched++ : unmatched++;
-    if ((nameByKey.get(landCover?.key) ?? null) !== (KonjakuSwale.classify(r, g, b)?.name ?? null)) assert.fail(`${r},${g},${b} の答えが swale.js と違う`);
+    if ((nameByKey.get(landCover?.key) ?? null) !== (KonjakuSwale.classify(r, g, b)?.name ?? null)) assert.fail(`${r},${g},${b} の答えが land-cover-classes.js と違う`);
   }
   assert.ok(matched > 1000 && unmatched > 1000);
 });
@@ -144,13 +144,13 @@ test("今昔キーを書くのは資料キーと違う行だけで、まとめ�
 test("domain/land/ のコードに在る日本語は、地形の行の name だけ", () => {
   const folder = new URL("../../../public/domain/land/", import.meta.url), japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
   const readCode = (file) => readFileSync(new URL(file, folder), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-  const lines = readdirSync(folder).filter((file) => file.endsWith(".js")).flatMap((file) => readCode(file).split("\n")).filter((line) => japanese.test(line));
+  const lines = readdirSync(folder).filter((file) => file.endsWith(".js") && file !== "land-cover-classes.js").flatMap((file) => readCode(file).split("\n")).filter((line) => japanese.test(line));
   assert.deepEqual(lines.map((line) => line.match(/^ *\{ name: "([^"]+)", key: /)?.[1]), LANDFORMS.map(([name]) => name));
   for (const line of lines) assert.doesNotMatch(line.replace(/name: "[^"]+"/, ""), japanese);
 });
 
 test("どの色の種類も、theme.css に色が在る", () => {
-  const css = readPublic("theme.css");
+  const css = readPublic("pages/theme.css");
   for (const { landType } of ROWS) assert.match(css, new RegExp(`--land-${landType}:#[0-9a-f]{6};`));
 });
 
@@ -167,11 +167,11 @@ test("返る物に、日本語が無い", () => {
 
 test("地図画面は、使う表を、凡例と見出しの部品より先に読む", () => {
   const order = [...readPublic("index.html").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1]);
-  for (const user of ["legend.js", "answer.js", "top.js"])
+  for (const user of ["domain/land/legend.js", "text/answer.js", "pages/top.js"])
     assert.ok(order.includes(LANDFORM_FILE) && order.indexOf(LANDFORM_FILE) < order.indexOf(user), user);
 });
 
-const loadScreen = (...files) => loadScript([...files, "words.js", "answer.js", "legend.js"]);
+const loadScreen = (...files) => loadScript([...files, "text/words.js", "text/answer.js", "domain/land/legend.js"]);
 const headOf = (answer, landform) => answer.lines({ landform, meiji: { kind: "none", reason: "absent" } }, { shouldIncludeClassName: true }).head;
 
 test("作り物の表で 2 つをまとめると、色だけがまとまり、国土地理院の名は元のまま", () => {

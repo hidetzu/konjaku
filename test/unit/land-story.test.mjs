@@ -1,4 +1,4 @@
-// 区分の成り立ちと、起こりうることの文（public/answer.js の landStory）。
+// 区分の成り立ちと、起こりうることの文（public/text/answer.js の landStory）。
 //   文の無い区分で黙ると、「起こりうることは無い」と読める。
 
 import { test } from "node:test";
@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuWords } = loadScript("words.js"), { KonjakuAnswer } = loadScript("answer.js", { KonjakuWords });
+const { KonjakuWords } = loadScript("text/words.js"), { KonjakuAnswer } = loadScript("text/answer.js", { KonjakuWords });
 const NO_RISK = "この区分には、起こりうることが書かれていません", NO_STORY = "この区分には、成り立ちの説明が書かれていません";
 // 画面に出る順の文と、そのうち国土地理院の名を付けた文
 const read = (land) => {

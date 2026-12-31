@@ -8,7 +8,7 @@
 
 import { dateString, monthsBefore } from "./record-date.js";
 
-// 画面（public/measure.js）と同じ一覧を、こちらでも持つ。画面のコードは書き換えられるので、片方だけに頼らない。
+// 画面（public/source/measure/measure.js）と同じ一覧を、こちらでも持つ。画面のコードは書き換えられるので、片方だけに頼らない。
 //   ずれたら検査が落とす（test/check/safety.mjs）。
 export const EVENTS = new Set([
   // detail_view は受け取らない（理由は scripts/stats.mjs の問い 3）。前の版の画面が開いたまま送ってきても数えない。
@@ -20,7 +20,7 @@ export const EVENTS = new Set([
 export const SOURCES = new Set(["app-village", "tsukutta.app", "konjaku", "search", "share", "other", "direct"]);
 export const ENTRIES = new Set(["default", "link", "map", "search", "here"]);
 export const PAGES = new Set(["about", "map", "deep", "saved", "take", "privacy", "terms"]);
-// 境目の判定の結果。public/border.js の state をそのまま。
+// 境目の判定の結果。public/domain/nearby/border.js の state をそのまま。
 //   場所の性質だが、残るのは 5 通りのどれか、だけ。座標も、境目までの距離も、区分の名前も受け取らない。
 export const BORDERS = new Set(["ok", "遠い", "見えない", "足元が無い", "読めなかった"]);
 

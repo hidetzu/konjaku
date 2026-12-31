@@ -5,7 +5,7 @@
 **ここは「画面に出る言葉」を持つ。**
 
 **言葉を変えるのは Owner の判断**（[`owner-decisions.md`](owner-decisions.md)）。
-**文言の置き場は `public/words.js` / `public/answer.js`**（[`domain.md`](domain.md)）。
+**文言の置き場は `public/text/words.js` / `public/text/answer.js`**（[`domain.md`](domain.md)）。
 **測り方は [`ui-ux-review`](../skills/ui-ux-review/SKILL.md)。**ここには書かない。
 
 ---

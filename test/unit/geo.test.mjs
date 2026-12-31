@@ -1,10 +1,10 @@
-// 位置の計算（public/geo.js）。緯度経度と地図の上の位置。
+// 位置の計算（public/domain/geo.js）。緯度経度と地図の上の位置。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { position, longitude, latitude, tileWidthM } = loadScript(["domain/displacement.js", "geo.js"]).KonjakuGeo, { distanceBetween } = loadScript("domain/displacement.js").KonjakuDisplacement;
+const { position, longitude, latitude, tileWidthM } = loadScript(["domain/displacement.js", "domain/geo.js"]).KonjakuGeo, { distanceBetween } = loadScript("domain/displacement.js").KonjakuDisplacement;
 const isNear = (a, b, difference, reasonText) => assert.ok(Math.abs(a - b) <= difference, `${reasonText ?? ""} ${a} と ${b}`);
 
 test("門前仲町は、いつも同じタイルに入る", () => {

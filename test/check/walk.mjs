@@ -13,7 +13,7 @@ import { ARCHIVE, README, oneSentence, compare, diff, gather, makeGet, tileId } 
 head("散歩道");
 
 const { KonjakuWalk: W, KonjakuNear: N, KonjakuNearbyWords: text, KonjakuDisplacement, KonjakuMonument }
-  = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]), { distanceBetween } = KonjakuDisplacement;
+  = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "domain/geo.js", "source/nearby/monuments.js", "text/answer.js", "domain/nearby/list.js", "source/nearby/walks.js", "text/nearby-words.js"]), { distanceBetween } = KonjakuDisplacement;
 const toMonuments = 150;   // 「目印の碑」と言ってよい距離。決めた値
 const read = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const verdict = (caseName, missing) => missing.length ? bad(`${caseName}: ${missing.join(" ／ ")}`) : ok(caseName);
@@ -116,11 +116,11 @@ const monument = new Map();
     const la = w.stops.map((s) => s.lat), lo = w.stops.map((s) => s.lon), bottom = (v) => Math.floor(v * 1e4) / 1e4, top = (v) => Math.ceil(v * 1e4) / 1e4;
     const positive = [bottom(Math.min(...la)), bottom(Math.min(...lo)), top(Math.max(...la)), top(Math.max(...lo))];
     const { northWest, southEast } = W.getBoundsByWalk()[w.id] ?? {}, current = [southEast?.lat, northWest?.lon, northWest?.lat, southEast?.lon];
-    expectThat(current.join() === positive.join(), `walk.js の範囲が walk.json とずれた: ${w.id} は、南・西・北・東の順に [${positive.join(", ")}]`);
+    expectThat(current.join() === positive.join(), `source/nearby/walks.js の範囲が walk.json とずれた: ${w.id} は、南・西・北・東の順に [${positive.join(", ")}]`);
     for (let a = positive[0] - .006; a < positive[2] + .006; a += .0005) for (let b = positive[1] - .007; b < positive[3] + .007; b += .0005)
       if (w.stops.some((s) => distanceBetween({ lon: b, lat: a }, s) <= 500) && !W.isNearWalk({ lon: b, lat: a })) { expectThat(false, `目印の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
   }
-  expectThat(Object.keys(W.getBoundsByWalk()).length === D.walks.length, "walk.js の範囲に、データに無い道がある");
+  expectThat(Object.keys(W.getBoundsByWalk()).length === D.walks.length, "source/nearby/walks.js の範囲に、データに無い道がある");
 
   // 読めない・途中。遠くでは、どちらでも「無い」と言える
   for (const [caseName, d, state] of [["読めない", { state: "unreachable" }, "unreachable"], ["失敗", null, "unreachable"], ["途中", undefined, "pending"]]) {

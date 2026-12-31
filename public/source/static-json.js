@@ -36,7 +36,7 @@
   //   配っていないものを取りに行くのは、こちらの不具合であって、
   //   利用者に「無い」と言ってよいことではない（掟 §1）。
   //   何が無いかの判断は、呼ぶ側の Domain が、読めた中身を見て決める
-  //   （monument.js は、束を読めたかどうかで absent と unreachable を分けている）。
+  //   （source/nearby/monuments.js は、束を読めたかどうかで absent と unreachable を分けている）。
   async function fetchFile(path, opt) {
     const f = opt?.fetch ?? g.fetch;
     if (typeof f !== "function") return { state: "unreachable", why: "取りに行けない" };

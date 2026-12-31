@@ -1,10 +1,10 @@
-// マウスの下に在るものの名と、その置き場（public/hint.js）。
+// マウスの下に在るものの名と、その置き場（public/map/hint.js）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuGeo } = loadScript(["domain/displacement.js", "geo.js"]);
-const { boundsOf, shapeNameAt, pixelNameAt, placeHint } = loadScript("hint.js", { KonjakuGeo }).KonjakuHint;
+const { KonjakuGeo } = loadScript(["domain/displacement.js", "domain/geo.js"]);
+const { boundsOf, shapeNameAt, pixelNameAt, placeHint } = loadScript("map/hint.js", { KonjakuGeo }).KonjakuHint;
 const withBounds = (shape) => ({ ...shape, bounds: boundsOf(shape.geometry) });
 const ring = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 
@@ -45,7 +45,7 @@ test("塗った絵: その画素の名を言う。色の無い所、凡例に無
 });
 
 test("明治期の色: どの色に重ねても、凡例と同じ名を言う", () => {
-  const { SWALE, classify, toNamedCounts } = loadScript("swale.js").KonjakuSwale, names = SWALE.map((c) => c.name);
+  const { SWALE, classify, toNamedCounts } = loadScript("domain/land/land-cover-classes.js").KonjakuSwale, names = SWALE.map((c) => c.name);
   SWALE.forEach((c, i) => {
     const pixels = new Uint8Array(256 * 256), counts = new Uint32Array(256); pixels[0] = i + 1; counts[i + 1] = 1;
     const name = pixelNameAt(0, 0, new Map([["0,0", pixels]]), names);

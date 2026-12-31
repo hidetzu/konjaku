@@ -2,7 +2,7 @@
 //
 // なぜ要るか（2026-08-17 に実測）:
 //   同じ 14 区分表と同じ分類の計算が **4 か所**に散っていた。
-//     public/verify.js        点の判定（トップの判定文・バッジ）
+//     public/source/verify.js        点の判定（トップの判定文・バッジ）
 //     public/peel3d.js        建物の足元の判定（/peel）
 //     手元の測る道具          サンプリング
 //     build-water.js          面の集計と、水域の二値マスク → GeoJSON
@@ -16,9 +16,9 @@
 //   ここでは決めない。決めると、また画面ごとに枝が生える。
 //
 // 環境:
-//   ブラウザ  <script src="./swale.js"></script> → globalThis.KonjakuSwale
-//   Node      await import("../public/swale.js") → globalThis.KonjakuSwale
-//   ⚠ esc.js と同じ作法（副作用で globalThis に生やす）。ESM の export にすると
+//   ブラウザ  <script src="./domain/land/land-cover-classes.js"></script> → globalThis.KonjakuSwale
+//   Node      await import("../public/domain/land/land-cover-classes.js") → globalThis.KonjakuSwale
+//   ⚠ escape-html.js と同じ作法（副作用で globalThis に生やす）。ESM の export にすると
 //     ブラウザ側が module 読み込みになり、既存の <script> の順番が壊れる。
 (function (g) {
   "use strict";
@@ -27,7 +27,7 @@
   // https://cyberjapandata.gsi.go.jp/legend/lw_legend.pdf
   // ⚠ **水域は 2 つだけ**（干潟・砂浜 / 河川・湖沼・海面）。残り 12 は水ではない。
   //   「水域を重ねる」と名乗っていたのは、見せているものより狭い名前だった（2026-08-17 に直した）。
-  // openWater は、「昔の水面」と言ってよい区分（old-water.js）。干潟・砂浜は水域だが、水面とは言わない。
+  // openWater は、「昔の水面」と言ってよい区分（nearest-water.js）。干潟・砂浜は水域だが、水面とは言わない。
   const SWALE = [
     { rgb: [254, 227, 200], name: "砂礫地" },
     { rgb: [254, 200, 200], name: "泥地" },

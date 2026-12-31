@@ -58,7 +58,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
   })();
   backLink?.(backEl, toMap);
 
-  // 保存した控えから、この地点の名前を引く。控えの形は saved.js が持つ。
+  // 保存した控えから、この地点の名前を引く。控えの形は saved-places.js が持つ。
   //   名前が無いこともある（地理院に聞けなかった保存）。そのときは黙る。
   function nameOf(point) {
     try {
@@ -70,7 +70,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
 
   async function draw() {
     if (arg.state !== "ok") {
-      // 場所が無い／読めない。どちらも「その場所が存在しない」ではない（place-arg.js）
+      // 場所が無い／読めない。どちらも「その場所が存在しない」ではない（domain/place/url.js）
       glossEl.textContent = arg.state === "bad"
         ? "この住所は読み取れませんでした"
         : "場所が選ばれていません";
@@ -192,7 +192,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     nearSec.hidden = false;
   }
 
-  // 番号と、ずらしたときに元の場所と結ぶ線。どちらへずらすかは near-map.js が決める。
+  // 番号と、ずらしたときに元の場所と結ぶ線。どちらへずらすかは map-range.js が決める。
   function placeNumbers(items, here) {
     const { width, height } = numberedMap;
     // 地図の px で測る。地図がいちばん狭い（約 296px）ときの大きさで見れば、広いときも重ならない
@@ -223,7 +223,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
     return li;
   };
 
-  // どれを地図に入れるか、地図をどこに置くかは near-map.js が決める。
+  // どれを地図に入れるか、地図をどこに置くかは map-range.js が決める。
   function fitToMap(point, items) {
     const { z, width, height, margin } = numberedMap;
     const fit = KonjakuNearMap.fitPlaces(point, items.map((x) => x.point ?? null),
@@ -666,7 +666,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
 
     // 明治期の区分の説明と、標高。どちらも後から届く。
     //   ⚠ 凡例は自分の配信物。落ちても節は出す（解説が添わないだけ）。
-    //   ⚠ 解説の字は出典のまま。見出しは出典の名称（swale.js の字と 4 件違う）。
+    //   ⚠ 解説の字は出典のまま。見出しは出典の名称（land-cover-classes.js の字と 4 件違う）。
     const areaClass = meiji?.kind === "area" && meiji.value;
     const [legend, e] = await Promise.all([
       areaClass ? Konjaku.swaleLegend().catch(() => null) : null,
@@ -685,7 +685,7 @@ globalThis.KonjakuDeepPage = function (root, arg, host) {
 };
 
 // ---- /deep の画面 ----
-//   場所は URL から。読む口は place-arg.js の 1 か所（同じ問いに答える実装を 2 つ持たない）。
+//   場所は URL から。読む口は domain/place/url.js の 1 か所（同じ問いに答える実装を 2 つ持たない）。
 //   器が HTML に在るのは /deep だけ。/saved では、read-wide.js が器を作って呼ぶ。
 (() => {
   const root = document.getElementById("doc");

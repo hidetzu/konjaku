@@ -9,7 +9,7 @@
 //
 // どの見かたが在るかは modes.js、選んだあとに何を出すかは top.js が決める。字も地図も持たない。
 //
-// 環境: ブラウザだけ。<script src="./mode-bar.js"></script> → globalThis.KonjakuModeBar
+// 環境: ブラウザだけ。<script src="./map/mode-bar.js"></script> → globalThis.KonjakuModeBar
 (function (g) {
   "use strict";
 

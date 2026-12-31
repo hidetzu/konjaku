@@ -1,10 +1,10 @@
-// 保存した場所の控え（public/saved.js）。壊れた控え、2 つのタブ、受け取り、元に戻す。
+// 保存した場所の控え（public/source/saved/saved-places.js）。壊れた控え、2 つのタブ、受け取り、元に戻す。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const S = loadScript(["domain/point.js", "domain/displacement.js", "saved.js"], { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
+const S = loadScript(["domain/point.js", "domain/displacement.js", "source/saved/saved-places.js"], { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
 const URAYASU = { lon: 139.9, lat: 35.65, name: "浦安", at: 1 }, TOYOSU = { lon: 139.79, lat: 35.65, name: "豊洲", at: 2 }, KASUKABE = { lon: 139.75, lat: 35.98, name: "春日部", at: 3 };
 const unreadableRows = { name: "座標の無い行" };
 

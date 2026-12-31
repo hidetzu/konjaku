@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITE_ORIGIN } from "./site.mjs";
-import "../public/esc.js";
+import "../public/text/escape-html.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WIDTH = 1200;

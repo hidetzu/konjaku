@@ -2,11 +2,11 @@
 //
 // 返す口は basemap.js の「描き方の口」のとおり。画像へ戻すのは basemap.js の仕事で、ここは「読めない」と言うだけ。
 //
-// 配信元は、全国が入った約 17GB の 1 ファイル。要る所だけを Range で読む（public/vendor/vtread.js）。
+// 配信元は、全国が入った約 17GB の 1 ファイル。要る所だけを Range で読む（public/vendor/vector-tile-reader.js）。
 //   試験公開なので、置き場・層・属性の名前が変わりうる。知っている層が 1 つも無いタイルは「読めない」に数える。
 //   数えないと、名前が変わった日から、何も無い土地の絵を黙って出し続ける。
 //
-// 環境: 描くのはブラウザだけ。vendor/vtread.js のあとに読む → globalThis.KonjakuBasemapVector
+// 環境: 描くのはブラウザだけ。vendor/vector-tile-reader.js のあとに読む → globalThis.KonjakuBasemapVector
 //   scripts/walk-landmarks.mjs が、同じ地図データの住所（ARCHIVE_URL）を Node から借りる。読み込んだだけでは、何も始めない。
 (function (g) {
   "use strict";
@@ -352,6 +352,6 @@
     };
   }
 
-  // vendor/vtread.js が届かなければ、描く口を出さない。basemap.js が、はじめから画像の地図を選ぶ
+  // vendor/vector-tile-reader.js が届かなければ、描く口を出さない。basemap.js が、はじめから画像の地図を選ぶ
   g.KonjakuBasemapVector = { ARCHIVE_URL, ...(archive && { create, preload }), pickLabels, isPhotoLabel, placeLabels, isUnderMarks };
 })(typeof window === "undefined" ? globalThis : window);

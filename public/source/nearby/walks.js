@@ -11,7 +11,7 @@
 
   const storage = "./data/walk.json";
 
-  // 状態の字は near.js と同じもの。
+  // 状態の字は domain/nearby/list.js と同じもの。
   const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
 
   // 近さは碑と同じ値を使う。選んだ場所から、どれか 1 つの目印までの直線で測る。

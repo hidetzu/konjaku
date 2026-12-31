@@ -3,7 +3,7 @@
 // 地図の上の位置は、拡大の段 z でのタイルの番号で、端数まで持つ。画素で要るときは、使う側が 256 を掛ける。
 // 画面・通信・字は持たない。入れた数だけで答えが決まる。
 //
-// 環境: ブラウザと Node。<script src="./geo.js"></script> → globalThis.KonjakuGeo（domain/displacement.js が先）
+// 環境: ブラウザと Node。<script src="./domain/geo.js"></script> → globalThis.KonjakuGeo（domain/displacement.js が先）
 (function (g) {
   "use strict";
 

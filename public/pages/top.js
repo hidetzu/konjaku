@@ -11,7 +11,7 @@
 //   確かめられる状態にすること**（Owner・2026-08-29）。
 //
 // ⚠ **β 版から運んだもの**（⚠ 理由は `test/check/next.mjs` の一覧）:
-//   `esc.js` / `words.js` / `verify.js` / `land.js` / `gsi-address-search.js`
+//   `escape-html.js` / `words.js` / `verify.js` / `land.js` / `gsi-address-search.js`
 //
 // ⚠ **`public/` は 1 バイトも変えていない**（`docs/adr/0050`）。
 
@@ -59,7 +59,7 @@
   const centerPoint = () => createPoint({ lon: Math.max(-180, Math.min(180, px2lon(cx))), lat: px2lat(cy) });
 
   // ⚠ **いま画面の真ん中に在る座標**。⚠ **正本はここ 1 つ**（`.claude/rules/javascript.md`）。
-  // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（`place-arg.js` が読む）。
+  // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（`domain/place/url.js` が読む）。
   //   ⚠ **無ければ豊洲。**⚠ **位置情報は、⚠ 押されるまで求めない。**
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
 
@@ -69,7 +69,7 @@
     try { const u = new URL(document.referrer); return u.origin === location.origin && /^\/saved(\.html)?$/.test(u.pathname); }
     catch { return false; }
   };
-  // どこから始めるかは where.js が決める。ここは、画面から読んで渡すだけ。
+  // どこから始めるかは domain/place/place.js が決める。ここは、画面から読んで渡すだけ。
   //   覚えの置き場は sessionStorage。どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
   //   使えないときは、覚えていないのと同じ。
   const MEMORY_KEY = KonjakuPlaceArg.MEMORY;
@@ -1116,7 +1116,7 @@
 
   // ---- この場所を共有 ----
   //
-  // URL には元から座標が入る（?ll=）。読む口も書く口も place-arg.js の 1 か所にある。
+  // URL には元から座標が入る（?ll=）。読む口も書く口も domain/place/url.js の 1 か所にある。
   //   ここは呼ぶだけ。同じ問いに答える実装を 2 つ持たない（CLAUDE.md §3）。
   //
   // 年代は送らない（2026-08-29。Owner 判断）。送るのは場所だけ。
@@ -1138,7 +1138,7 @@
   function drawShare() {
     // 判定が出ていない場所は送らせない（開いた人が何も読めない）
     shareBtn.hidden = !hereName;
-    // 深掘りの行き先にも、いまの場所を入れる。URL の組み立ては place-arg.js の 1 か所
+    // 深掘りの行き先にも、いまの場所を入れる。URL の組み立ては domain/place/url.js の 1 か所
     const q = KonjakuPlaceArg.placeLink(answerPoint);
     //   判定が読めなくても出す（読み物の側が、読めた資料だけで答える）。隠すのは、場所がまだ無いときだけ。
     deepLink.href = "./deep" + q;
@@ -1181,7 +1181,7 @@
   // ---- 保存 ----
   //
   // 散歩を中断せずに興味を残し、家に帰ってから続きを見る（docs/adr/0064）。
-  //   ここが持つのは置き方だけ。控えの形と距離の判定は saved.js の 1 か所にある。
+  //   ここが持つのは置き方だけ。控えの形と距離の判定は saved-places.js の 1 か所にある。
   //
   // 置き場は端末の中だけ。どこにも送らない。別の端末では見られない。
   const store = (() => {
@@ -1200,7 +1200,7 @@
   }
   loadSaved();
 
-  // 控えを変える。置き場を読み直して、変える分だけを当てる（saved.js の change。タブどうしで順番を待つ）。
+  // 控えを変える。置き場を読み直して、変える分だけを当てる（saved-places.js の change。タブどうしで順番を待つ）。
   //   書けなかったら、手持ちも変えない。変えると、残っていないのに ★ と出る。
   //   返すのは "ok" ／ "cannotSave"（置き場が使えない・いっぱい・順番が来ない）／ "failed"（在る控えが壊れている）。
   async function changeSaved(change) {
@@ -1593,7 +1593,7 @@
     // 地理院の住所検索は関連度で返さない。都道府県コードの昇順（北→南）で返る。
     //   実測（2026-09-01）: 「新宿」は東京都新宿区が 12 番目で、先頭 8 件に入らない。
     //   「渋谷」は 3 番目、「銀座」「梅田」は 4 番目。先頭を選ぶと必ず別の土地に着く。
-    // 並べ替えは places.js が持つ。応答の 4 フィールドだけで決める。
+    // 並べ替えは source/place/search.js が持つ。応答の 4 フィールドだけで決める。
     //   外へのリクエストは増やさない（1 検索 1 リクエストのまま）。
     // places() は { rows, pick } を返す。配列ではない。
     const items = KonjakuPlaces.places(list, s, 8).rows;
@@ -1605,7 +1605,7 @@
   hits.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-i]");
     if (!b) return;
-    // places.js が返す行は ll（[lon, lat]）を持つ。応答の生の形ではない。
+    // source/place/search.js が返す行は ll（[lon, lat]）を持つ。応答の生の形ではない。
     const row = hits._list?.[+b.dataset.i];
     const point = row?.ll && createPoint({ lon: row.ll[0], lat: row.ll[1] });
     if (!point) return;

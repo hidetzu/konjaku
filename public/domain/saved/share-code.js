@@ -6,7 +6,7 @@
 //
 // 時刻はどれもミリ秒。中身は、いまの保存を 1 本にした字。同じかどうかしか見ない。
 //
-// 環境: classic script。<script src="./share-code.js"></script> → globalThis.KonjakuShareCode
+// 環境: classic script。<script src="./domain/saved/share-code.js"></script> → globalThis.KonjakuShareCode
 (function (g) {
   "use strict";
 

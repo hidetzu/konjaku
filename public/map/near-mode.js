@@ -7,7 +7,7 @@
 //   土地の境目は、どの見かたでも使う（板の 1 行）。ここで 1 回だけ引き、板にも渡す。
 //   点線が見えているあいだは、「点線は、散歩道の順番です」を答えの段に出す。出すのも消すのも、点線と同じ時。
 //
-// 見分けるのは near.js と walk.js、字は nearby-words.js、描くのは components/ の 3 つ。
+// 見分けるのは domain/nearby/list.js と source/nearby/walks.js、字は nearby-words.js、描くのは components/ の 3 つ。
 //
 // 環境: ブラウザだけ。読み込むのは near-late.js（最初の答えのあと） → globalThis.KonjakuNearbyView
 (function (g) {

@@ -10,7 +10,7 @@
 // null は「無い」ではない。次のどれかで、いちばん近いと言えない。
 //   読んだ中に水面が無い。読めなかったタイルがある。見つけた所より近くに、まだ読んでいない所がある。
 //
-// 環境: <script src="./old-water.js"></script> → globalThis.KonjakuOldWater
+// 環境: <script src="./domain/land/nearest-water.js"></script> → globalThis.KonjakuOldWater
 (function (g) {
   "use strict";
 

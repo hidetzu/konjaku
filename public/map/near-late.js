@@ -7,7 +7,7 @@
 //   途中と、読めなかったときは「無い」と扱わない。帯の席も残す。
 // 土地の境目は、どの見かたでも使うので、部品を待たせずにここで引き、同じ答えを渡す。
 //
-// 環境: ブラウザだけ。<script src="./near-late.js"></script> → globalThis.KonjakuNearLate
+// 環境: ブラウザだけ。<script src="./map/near-late.js"></script> → globalThis.KonjakuNearLate
 (function (g) {
   "use strict";
 
@@ -16,8 +16,8 @@
   //   画面の HTML が先に読む部品（point.js・answer.js など）は、読み込んだ時点で使ってよい。
   const components = [
     "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
-    "./domain/bounds.js", "./monument.js", "./near.js", "./walk.js", "./nearby-words.js",
-    "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./near-mode.js",
+    "./domain/bounds.js", "./source/nearby/monuments.js", "./domain/nearby/list.js", "./source/nearby/walks.js", "./text/nearby-words.js",
+    "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./map/near-mode.js",
   ];
 
   const completed = new Map();

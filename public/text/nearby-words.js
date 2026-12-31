@@ -14,7 +14,7 @@
 
   const nearbyText = {
     heading: "近くにあるもの",
-    // 何が近いのかまで言う。鍵は near.js の kind。渡すのは、方角（キー）と距離（m）
+    // 何が近いのかまで言う。鍵は domain/nearby/list.js の kind。渡すのは、方角（キー）と距離（m）
     closest: {
       border: ({ bearing, m }) => isTooClose(m)
         ? "いちばん近い土地の境目は、すぐそば"
@@ -36,7 +36,7 @@
     howToShow: ({ rangeM, count }) => `${roundRange(rangeM)}以内の碑を、近い順に ${count} つまで`,
   };
 
-  // r は near.js の 見分ける。両方とも無いときは null（帯から「近く」を外すので、無いとも言わない）。
+  // r は domain/nearby/list.js の 見分ける。両方とも無いときは null（帯から「近く」を外すので、無いとも言わない）。
   const nearby = (r) => {
     const N = g.KonjakuNear, A = g.KonjakuAnswer, W = nearbyText;
     if (r.state === N.ABSENT) return null;
@@ -82,7 +82,7 @@
     landmarksOnly: "この近くに、散歩道の目印があります",
   };
 
-  // r は walk.js の 見分ける。近くに無いときと、まだ返っていないときは null。
+  // r は source/nearby/walks.js の 見分ける。近くに無いときと、まだ返っていないときは null。
   //   返す形は 近く と同じ。描くのも同じ components/near-list。
   const walk = (r) => {
     const { OK, UNREACHABLE } = g.KonjakuNear, W = walkText;

@@ -7,7 +7,7 @@
 //
 // 画面も通信も持たない。出せる数は、幅で決まるので渡してもらう。
 //
-// <script src="./legend.js"></script> → globalThis.KonjakuLegend（種類 を呼ぶ画面は、domain/land/landform.js も読む）
+// <script src="./domain/land/legend.js"></script> → globalThis.KonjakuLegend（種類 を呼ぶ画面は、domain/land/landform.js も読む）
 (function (g) {
   "use strict";
 

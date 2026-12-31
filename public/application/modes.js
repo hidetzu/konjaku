@@ -11,8 +11,8 @@
 //   帯の並べ方・待つ時間・画面の字も持たない（置き方と字は、使う側と answer.js）。
 //
 // 環境:
-//   ブラウザ  <script src="./modes.js"></script> → globalThis.KonjakuModes
-//   Node      await import("../public/modes.js") → globalThis.KonjakuModes
+//   ブラウザ  <script src="./application/modes.js"></script> → globalThis.KonjakuModes
+//   Node      await import("../public/application/modes.js") → globalThis.KonjakuModes
 (function (g) {
   "use strict";
 

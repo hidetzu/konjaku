@@ -236,13 +236,13 @@ for (const f of [...htmlFiles, ...jsFiles]) src[f] = await readFile(join(PUB, f)
 // ⚠ **`TOP` は 2 つを繋いだもの。**⚠ 利用者から見れば 1 つの画面なので、
 //   ⚠ 「トップがこの言葉を使っているか」は、⚠ **どちらにあっても同じ意味。**
 // ⚠ **繋ぎ目に印を入れる**（⚠ 跨いだ一致が起きたとき、⚠ 気づけるように）。
-export const TOP = `${src["index.html"] ?? ""}\n/* ==== top.js ==== */\n${src["top.js"] ?? ""}`;
+export const TOP = `${src["index.html"] ?? ""}\n/* ==== top.js ==== */\n${src["pages/top.js"] ?? ""}`;
 
 // ⚠ **画面 = HTML ＋ その画面の JS**（2026-08-24。⚠ **実際に踏んだ**）。
 //   ⚠ トップの JS を `top.js` へ出したとき、⚠ **`index.html` から `KonjakuPlaces.` が消えた。**
-//   ⚠ **`src="./places.js"` は残っているのに、⚠ 検査が何も確かめなくなった**
+//   ⚠ **`src="./source/place/search.js"` は残っているのに、⚠ 検査が何も確かめなくなった**
 //     （⚠ 落ちない。⚠ **確かめる相手が居なくなるだけなので気づけない**）。
-export const PAGE_JS = { "index.html": "top.js", "peel.html": "peel3d.js" };
+export const PAGE_JS = { "index.html": "pages/top.js", "peel.html": "peel3d.js" };
 export const pageSrc = (f) => `${src[f] ?? ""}\n${src[PAGE_JS[f]] ?? ""}`;
 
 // ---------- コメントを落とした本文（`seen`） ----------

@@ -4,7 +4,7 @@
 // 画面も、覚えの置き場も触らない。覚えの字を受け取り、覚える字を返す。置いて読むのは top.js。
 //   名乗りの字は answer.js の WHERE。ここは、その鍵まで。
 //
-// <script src="./where.js"></script> → globalThis.KonjakuWhere（place-arg.js と measure.js のあとに読む）
+// <script src="./domain/place/place.js"></script> → globalThis.KonjakuWhere（domain/place/url.js と measure.js のあとに読む）
 (function (g) {
   "use strict";
 
@@ -27,7 +27,7 @@
 
   // 始まりの場所。覚えていた場所、URL の場所、豊洲の順。
   //   覚え       覚えの字。無ければ null
-  //   場所       URL の場所（place-arg.js の readPlace の答え）。ll は、その字のまま
+  //   場所       URL の場所（domain/place/url.js の readPlace の答え）。ll は、その字のまま
   //   開き方     ブラウザの言う navigate / reload / back_forward
   //   見かたたち  いま選べる見かたの名
   //   直前は一覧  保存の一覧から来たか

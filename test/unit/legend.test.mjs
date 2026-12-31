@@ -1,9 +1,9 @@
-// 凡例にどの区分を出すか（public/legend.js）。
+// 凡例にどの区分を出すか（public/domain/land/legend.js）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const legend = loadScript("legend.js").KonjakuLegend;
+const legend = loadScript("domain/land/legend.js").KonjakuLegend;
 const select = (...provide) => { const r = legend.select(...provide); return { show: [...r.show], rest: r.rest }; };
 const area = new Map([["台地", 5], ["氾濫平野", 9], ["旧河道", 1], ["砂州", 7]]);
 

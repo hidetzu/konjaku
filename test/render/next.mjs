@@ -29,7 +29,7 @@ import WORKER_NEXT from "../../worker.js";
 // ⚠ **判定の一覧は受け側が正本**（⚠ ここで持ち直すと、⚠ 片方だけ古くなる）。
 import { BORDERS } from "../../events.js";
 
-// ⚠ **`?ll=` は緯度,経度の順**（`place-arg.js`）。⚠ **逆に書くと、⚠ 黙って既定の場所になる。**
+// ⚠ **`?ll=` は緯度,経度の順**（`domain/place/url.js`）。⚠ **逆に書くと、⚠ 黙って既定の場所になる。**
 const TOYOSU = "ll=35.6553,139.7967";     // ⚠ 旧水部・空中写真 7 年代
 const URAYASU = "ll=35.6536,139.9021";   // ⚠ 明治期が「泥地」・地形分類が「旧水部」
 const KASUKABE = "ll=35.9756,139.7523";   // ⚠ 氾濫平野
@@ -1307,7 +1307,7 @@ CASES.push({
 
 CASES.push({
   // ⚠ **`docs/adr/0048` の 3（⚠ URL で手渡す）の、⚠ いちばん小さいぶん。**
-  //   ⚠ **URL には元から座標が入る**（`?ll=`）。⚠ **読む口も書く口も `place-arg.js` の 1 か所。**
+  //   ⚠ **URL には元から座標が入る**（`?ll=`）。⚠ **読む口も書く口も `domain/place/url.js` の 1 か所。**
   //   ⚠ **実測（2026-08-29）**: ⚠ **地図を動かしても年代を押しても URL は開いたときのまま。**
   //     ⚠ **共有のボタンも無く、⚠ アドレス欄を手で写すしかなかった。**
   //
@@ -1543,7 +1543,7 @@ CASES.push({
     // ⚠ **共有から来たことが読めるように、⚠ 印が付いていること**（2026-10-10。`docs/adr/0116`）。
     //   ⚠ **実測（2026-10-09）**: ⚠ **共有を押した 10 件に対し、⚠ 場所つき URL で始まった訪問 13 件のうち
     //     ⚠ 12 件が `direct`。**⚠ **印が無いと、⚠ 共有が効いたかを読めない。**
-    //   ⚠ **自分の別の端末へ渡す handoff には付けない**（⚠ あれは共有ではない。`public/saved-page.js`）。
+    //   ⚠ **自分の別の端末へ渡す handoff には付けない**（⚠ あれは共有ではない。`public/pages/saved-page.js`）。
     must(/[?&]from=share\b/.test(provided.url ?? ""),
       `渡した URL に共有の印が無い: ${String(provided.url).slice(0, 80)}`);
     return `渡したのは ${keyName} だけ（${provided.url.length} 文字・共有の印つき）`;
@@ -1817,7 +1817,7 @@ CASES.push(
   },
 
   {
-    // ⚠ **場所が無いときと、⚠ 読み取れないときを分ける**（`place-arg.js` の 3 状態）。
+    // ⚠ **場所が無いときと、⚠ 読み取れないときを分ける**（`domain/place/url.js` の 3 状態）。
     //   ⚠ **どちらも「その場所が存在しない」ではない。**
     name: "深掘り画面は、場所が無いときと読み取れないときを分ける",
     path: "/deep", origin: NEXT_BASE, viewport: PC,
@@ -3007,7 +3007,7 @@ CASES.push({
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.addInitScript(() => {
     // ⚠ **控えを先に置いてから画面を開く**（⚠ 100 件を手で保存させない）。
-    //   ⚠ **形は `saved.js` が読むものと同じ。**⚠ 食い違うと、⚠ 画面が 0 件から始まって気づける。
+    //   ⚠ **形は `saved-places.js` が読むものと同じ。**⚠ 食い違うと、⚠ 画面が 0 件から始まって気づける。
     const list = Array.from({ length: 100 }, (_, i) => ({
       lat: 35.65531 + i * 0.01234, lon: 139.79672 + i * 0.01234,
       name: `東京都江東区豊洲${"一二三四五六七八九十"[i % 10]}丁目`,
@@ -6296,7 +6296,7 @@ const captureTelemetry = async (page, sent = []) => {
   return sent;
 };
 
-// 保存した場所を n 件置いてから開く（形は `saved.js` が読むものと同じ）。
+// 保存した場所を n 件置いてから開く（形は `saved-places.js` が読むものと同じ）。
 const seedCache = (page, n) => page.addInitScript((n) => {
   localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(Array.from({ length: n }, (_, i) => ({
     lat: 35.65531 + i * 0.01234, lon: 139.79672 + i * 0.01234,
@@ -6525,7 +6525,7 @@ for (const [name, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TO
       }
       must(rowList.length === telemetry.length, `受け口が数えたのは ${rowList.length} / ${telemetry.length} 本`);
 
-      const others = requests.find((r) => new URL(r.url()).pathname === "/measure-send.js");
+      const others = requests.find((r) => new URL(r.url()).pathname === "/source/measure/measure-send.js");
       must(others, "measure-send.js の要求が見つからない（⚠ 対で見るものが無い）");
       const against = (await others.allHeaders()).referer ?? "";
       must(/ll=35\.65/.test(against),
@@ -8349,7 +8349,7 @@ for (const [name, viewport] of [
       void before;
 
       // ⚠ **① 写真の上には出さない**（⚠ その年代にこの境目があった、と読める）。
-      //   ⚠ **実際に踏んだ形**（`public/top.js` の「1936–42 の写真の全面に旧水部の青が乗っていた」）。
+      //   ⚠ **実際に踏んだ形**（`public/pages/top.js` の「1936–42 の写真の全面に旧水部の青が乗っていた」）。
       //   ⚠ **先にこれを見る。**⚠ **地図を動かしたあとは年代が入れ替わるので、⚠ 落ち着いた形で測る。**
       // ⚠ **狭い幅では、⚠ 年代は畳みの中**（`docs/adr/0091`）。⚠ **利用者と同じ手順で開く。**
       //   ⚠ **開かずに押そうとすると、⚠ `checkVisibility()` が false のまま時間切れになる**
@@ -8372,7 +8372,7 @@ for (const [name, viewport] of [
       //   ⚠ **判定が返る前に測る**（⚠ 350ms 止まってから投げるので、⚠ 指を離す前なら前の点のまま）。
       // ⚠ **板にかからない高さで引く**（⚠ 畳みを開いたぶん板が伸びている）。
       //   ⚠ **実際に踏んだ**: ⚠ y=300 で引いたら、⚠ 板の上だったので地図が 1px も動かなかった
-      //     （⚠ `#card` は `pointer-events:auto`。`public/top.css`）。
+      //     （⚠ `#card` は `pointer-events:auto`。`public/pages/top.css`）。
       const dragY = await page.evaluate(() => {
         const c = document.getElementById("card").getBoundingClientRect();
         const b = document.getElementById("bar").getBoundingClientRect();
@@ -8445,7 +8445,7 @@ for (const [name, viewport] of [
 
   // ⚠ **画面の外の境目には、⚠ 印を置かない**（2026-10-10）。
   //
-  // ⚠ **`#map` は `overflow:hidden` を持っていない**（`public/top.css`。⚠ `.layer` が各自で持つ）。
+  // ⚠ **`#map` は `overflow:hidden` を持っていない**（`public/pages/top.css`。⚠ `.layer` が各自で持つ）。
   //   ⚠ **外に子を置くと、⚠ `documentElement.scrollWidth` が伸びて横にあふれる。**
   // ⚠ **上限 600m は z16 で 309px。**⚠ **375px 幅の半分（187.5px）を超えうる。**
   //   ⚠ **実測の 20/20 地点（9〜283m）は入るが、⚠ 入らない形を作って確かめる。**
@@ -8946,7 +8946,7 @@ CASES.push({
   });
 }
 
-// ---- 下の帯の席を出し入れする決まり（public/mode-bar.js） ----
+// ---- 下の帯の席を出し入れする決まり（public/map/mode-bar.js） ----
 //   席はまだ 2 つなので、4 つ並べた作りもので見る。押しは本物（指の位置で押す）。
 //   時計は止めて、こちらで進める。本物の時計だと、混んだ機械で 2 秒や 300ms の境目をまたいでしまう。
 {
@@ -9122,7 +9122,7 @@ CASES.push({
       .catch(() => { throw new Error("地形の地図が無いのに、「成り立ち」の席が残っている"); });
     const r = await mapState(page);
     const text = await page.evaluate(() => KonjakuAnswer.MAP.noLandClass);
-    // 境目が無いとは言えないので、「近く」は残る（near.js）
+    // 境目が無いとは言えないので、「近く」は残る（domain/nearby/list.js）
     must(r.slot === "map,meiji,photo,near" && r.viewLink === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
     must(r.oneLine === text && r.announcement === text, `無いことを 1 行で言っていない: ${JSON.stringify(r)}`);
     return `席 ${r.slot}・「${r.oneLine}」`;
