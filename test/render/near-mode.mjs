@@ -2,7 +2,7 @@
 //
 // 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、border を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
 import { crc32, deflateSync } from "node:zlib";
-import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake } from "./lib.mjs";
+import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion } from "./lib.mjs";
 import { map, respondWith, tile, addCopyOf } from "./basemap-fake.mjs";
 import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
 
@@ -318,7 +318,7 @@ addCase("番号を押すと、そこがふつうの答えになり、番号は�
   const r = await inspect(page);
   must(/^ここは/.test(r.lead) && r.shownMarks === "near" && r.label === "点線は、散歩道の順番です", `ふつうの答えになっていないか、断りが消えた: ${JSON.stringify(r)}`);
   return r.lead;
-});
+}, { setup: withMotion });
 
 // 「ここ」から [東, 南] px の所に、境目の印が来るまで待つ（前の場所の印を拾わない）
 const onePx = metersPerPixel(35.672, 16);   // 富岡で、地図の 1px が何 m か
@@ -391,7 +391,7 @@ addCase("番号の押せる広さの中でも、碑か境目の印のほうが�
   await page.mouse.click(point.x, point.y);
   must(await page.evaluate(() => document.querySelector(".near-list [aria-current] .near-list__mark--border") && !document.getElementById("map").hasAttribute("data-sliding")), "近い境目ではなく、番号を選んだ");
   return "境目";
-});
+}, { setup: withMotion });   // 番号も選んだなら、地図がすべり出す
 
 for (const [placeName, width, height] of [["富岡", 390, 664], ["豊洲", 390, 664], ["金沢", 320, 568], ["金沢", 390, 664]])
 addCase(`印の説明は、見えている印の種類だけを並べ、ほかの物と重ならず、「地図」へ戻すと消える（${placeName}・幅 ${width}）`, placeName, async (page) => {
