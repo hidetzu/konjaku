@@ -1,4 +1,5 @@
 // 地図を押したことの見分けと、押した所までのすべり。計算だけ。画面には触らない。
+//   押しの状態と、押している矢印キーは、いまの値と出来事を渡すと、次の値が返る。することも一緒に返し、するのは画面。
 //
 //   続けてか(前, 今)   続けて 2 回押した、2 回目か。前・今 は { x, y, t }（px、px、ミリ秒）。前が無ければ null
 //   残り(経過)         押した所まで、あとどれだけ残っているか。1（押したとき）から 0（着いた）まで。経過はミリ秒
@@ -33,5 +34,58 @@ const STEP_PX = 32;
 const DIRECTIONS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const arrowStep = (key) => (Object.hasOwn(DIRECTIONS, key) ? { x: DIRECTIONS[key][0] * STEP_PX, y: DIRECTIONS[key][1] * STEP_PX } : null);
 
-export { isRepeat, rest, identifyPress, arrowStep };
-globalThis.KonjakuTap = { isRepeat, rest, identifyPress, arrowStep };   // まだ import していない側のための橋
+// ---- 押しの状態 ----
+
+/**
+ * @typedef {{ x: number, y: number, t: number }} Spot  押した所（画面の px）と時刻（ミリ秒）
+ * @typedef {object} Press
+ * @property {{ id: number, isToClose: boolean } | null} touch  地図に触れている 1 本。isToClose は、メニューか文字盤を閉じるための押し
+ * @property {Spot | null} previous  続けて 2 回押したかを見るための、前の押し
+ * @property {boolean} isSecond  いまの押しが、続けた 2 回目か
+ * @property {boolean} isTaken  いまの押しを、地図が受け終えたか
+ */
+
+/** @type {Press} */
+const NO_PRESS = Object.freeze({ touch: null, previous: null, isSecond: false, isTaken: false });
+
+/** 画面のどこかに触れた。2 本目なら、つまむ操作なので、地図の 1 本も離れたことにする。 @returns {Press} */
+const startPress = (press, { isPrimary, isOnMap, spot }) => {
+  if (!isPrimary) return { ...press, touch: null };
+  const isSecond = isRepeat(press.previous, spot);
+  return { touch: null, previous: isSecond ? press.previous : isOnMap ? spot : null, isSecond, isTaken: false };
+};
+/** 地図に触れた。 @returns {Press} */
+const touchMap = (press, touch) => ({ ...press, touch });
+/** 地図から離れた。isTap は、引かずに押したか。 @returns {{ press: Press, action: "none" | "close" | "select" }} */
+const releaseMap = (press, { id, isTap }) => {
+  if (press.touch?.id !== id) return { press, action: "none" };
+  const released = { ...press, touch: null };
+  if (!isTap || press.isSecond) return { press: released, action: "none" };
+  return { press: { ...released, isTaken: true }, action: press.touch.isToClose ? "close" : "select" };
+};
+/** 途中で取り上げられた。地図の 1 本でなければ、同じ物を返す。 @returns {Press} */
+const cancelTouch = (press, id) => (press.touch?.id === id ? { ...press, touch: null } : press);
+/** 次の押しと比べる所を替える。引いたあとは null。次の押しは 2 回目にならない。 @returns {Press} */
+const rememberSpot = (press, previous) => ({ ...press, previous });
+/** 離したあとに届く click を、下に在る物へ渡さないか。キーボードの押しは、いつも渡す。 */
+const isClickTaken = ({ isSecond, isTaken }, { isByKeyboard }) => (isSecond || isTaken) && !isByKeyboard;
+
+/** 出典の札を押した。札の押せる広さは印に重なるので、見えている印が在れば、そちらを押したことにする。 @returns {"credit" | "number" | "mark"} */
+const decideCreditPress = ({ isByKeyboard, isOpen, isInBox, mark }) => (isByKeyboard || isOpen || isInBox || !mark ? "credit" : mark.kind === "stop" ? "number" : "mark");
+
+// ---- 押している矢印キー ----
+
+/** 押した。地図を動かさないキーなら step は null。 @param {readonly string[]} held */
+const holdArrow = (held, key, { isOnMap, isNarrow, hasModifier }) => {
+  const step = isOnMap && !isNarrow && !hasModifier ? arrowStep(key) : null;
+  return { held: step && !held.includes(key) ? [...held, key] : held, step };
+};
+/** 離した。isEnd は、最後の 1 つを離したか。 @param {readonly string[]} held */
+const releaseArrow = (held, key) => {
+  if (!held.includes(key)) return { held, isEnd: false };
+  const next = held.filter((one) => one !== key);
+  return { held: next, isEnd: !next.length };
+};
+
+export { isRepeat, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };
+globalThis.KonjakuTap = { isRepeat, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };   // まだ import していない側のための橋
