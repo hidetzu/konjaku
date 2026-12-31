@@ -215,3 +215,74 @@ test("明治期の区分は、面なら area、線なら structure。名は表�
   assert.deepEqual(kinds.filter(({ kind }) => kind !== "area").map((view) => ({ ...view })), [{ kind: "structure", value: "堤防" }]);
   assert.ok(kinds.every(({ value }) => value));
 });
+
+// ---- 地図画面の板に出す字。何を出すかは、決まった物を渡す ----
+const VIEW = { origin: "map", lead: { kind: "loading" }, border: null, story: null, sources: { landform: null, landCover: null, photoHistory: null }, here: null, failures: [], voiceKey: null };
+const placeText = (more) => KonjakuHeadline.toPlaceText({ ...VIEW, ...more });
+const plain = (value) => JSON.parse(JSON.stringify(value));   // 器の中の並びは、外の並びと型が違う
+const leadText = (lead) => { const { label, title, text, note } = placeText({ lead }); return plain([label, title, text, note]); };
+const landformOf = (name, more = {}) => createAnswer({ state: "ok", value: { natural: KonjakuLandform.findLandform(name), artificial: null, isCoarse: false, ...more } });
+const landCoverOf = (name) => toHeadlineAnswers({ meiji: { kind: "area", value: name } }).landCover;
+const historyOf = (...answers) => ({ eras: ["1936", "1945", "1961", "1974", "1979", "1984", "1987"].map((key, i) => ({ key, answer: createAnswer(answers[i % answers.length]) })) });
+const UNREAD = createAnswer({ state: "unreachable" }), NO_CLASS = createAnswer({ state: "empty", reason: "noClass" }), ABSENT = createAnswer({ state: "absent" });
+
+test("板の字: まだのときは、調べていることと、名乗りだけ", () => {
+  assert.deepEqual(plain(placeText({ origin: "here" })), { origin: "いまいる場所", label: "", title: ["この場所を調べています"], text: "", note: "", canTruncate: false, isHeadUnread: false,
+    detail: "", story: [], sources: { landform: null, landCover: null, photo: null }, here: null, retry: "", voice: "" });
+});
+
+test("板の字: 見出しは、出す物ごと。「でした」は、折り返さない区切りに分ける", () => {
+  const headline = loaded.KonjakuSelectHeadline.selectHeadline(landformOf("湖"), landCoverOf("田"));
+  assert.deepEqual(leadText({ kind: "headline", headline }), ["明治期の地図", ["ここは 田 ", "でした"], "いまの地形は 湖（自然のはたらきでできた湖）", ""]);
+  assert.deepEqual(leadText({ kind: "landform", answer: NO_CLASS })[1], ["この場所の地形は、まだ分類できていません"]);
+  assert.deepEqual(leadText({ kind: "landform", answer: UNREAD })[1], ["地形分類を、うまく読み込めません", "でした"]);
+  assert.deepEqual(leadText({ kind: "landCover", answer: ABSENT, nearestWater: null })[1], ["このあたりは、明治期の地図の範囲の外です"]);
+  assert.deepEqual(leadText({ kind: "photo", eraKey: "1945" })[2], "米軍撮影");
+  assert.match(leadText({ kind: "photo", eraKey: "1945" })[1][0], /1945–50/);
+  assert.deepEqual(leadText({ kind: "photoUnread" })[1], ["昔の空中写真を、うまく読み込めません", "でした"]);
+  assert.deepEqual(leadText({ kind: "nearby", text: "字" }), ["", ["字"], "", ""]);
+  assert.deepEqual([NO_CLASS, UNREAD].map((answer) => placeText({ lead: { kind: "landform", answer } }).isHeadUnread), [false, true]);
+});
+
+test("板の字: 近くの水面は、色が無いときの明治期の見出しに添える", () => {
+  const [, title, text, note] = leadText({ kind: "landCover", answer: NO_CLASS, nearestWater: { direction: "E", distance: 300 } });
+  assert.match([...title, text, note].join(), /東.*300m/);
+});
+
+test("板の字: 境目の 1 行。境目が無ければ空", () => {
+  const border = { displacement: { direction: "N", distance: 120 }, to: KonjakuLandform.findLandform("湖") };
+  assert.match(placeText({ border }).detail, /^北.*120m.*に、湖との境目があります$/);
+  assert.match(placeText({ border: { ...border, displacement: { direction: null, distance: 3 } } }).detail, /^すぐそばに、湖との境目があります$/);
+});
+
+test("板の字: 表は、取得先ごとに 1 行。言えない物は、わけを言う", () => {
+  const rows = (landCover) => plain(placeText({ sources: { landform: landformOf("湖"), landCover, photoHistory: null } }).sources);
+  assert.deepEqual(rows(landCoverOf("田")), { landform: { name: "湖", text: "（国土地理院）", isMissing: false }, landCover: { name: "田", text: "（この答えの出どころ）", isMissing: false }, photo: null });
+  assert.deepEqual(rows(landCoverOf("堤防")).landCover, { name: "", text: "この地図では、この場所に堤防が描かれています", isMissing: false });
+  assert.deepEqual([NO_CLASS, ABSENT, UNREAD].map((answer) => rows(answer).landCover), ["この地図では、この場所に色が付いていません", "このあたりは、この地図の範囲の外です", "この地図を、うまく読み込めませんでした"].map((text) => ({ name: "", text, isMissing: true })));
+});
+
+test("板の字: 写真の行は、1 つも残っていないときだけ。読めなかった年代が在れば、残っていないとは言わない", () => {
+  const photo = (...answers) => placeText({ sources: { ...VIEW.sources, photoHistory: historyOf(...answers) } }).sources.photo?.text ?? null;
+  assert.equal(photo({ state: "absent" }), "この場所には、昔の空中写真が残っていません");
+  for (const answers of [[{ state: "unreachable" }], [{ state: "absent" }, { state: "unreachable" }]]) assert.equal(photo(...answers), "昔の空中写真を、うまく読み込めませんでした");
+  assert.equal(photo({ state: "ok", value: { baseUrl: "https://example.test", ext: "png", zoom: 16 } }, { state: "unreachable" }), null);
+});
+
+test("板の字: 「少し待って」は、地形を読めないか、地形が無くて明治期を読めないとき。地形が在れば言わない", () => {
+  const RETRY = "少し待って、もう一度お試しください", landform = { item: "landform", errorCode: null }, landCover = { item: "landCover", errorCode: null };
+  assert.deepEqual([[landform], [landCover], [landform, landCover], []].map((failures) => placeText({ failures }).retry), [RETRY, RETRY, RETRY, ""]);
+  assert.equal(placeText({ story: landformOf("湖"), failures: [landCover] }).retry, "");
+});
+
+test("板の字: 読み上げは、見出しと 2 行目。読む物が無ければ空", () => {
+  const lead = { kind: "photo", eraKey: "1945" };
+  assert.match(placeText({ lead, voiceKey: "place" }).voice, /1945–50.*。米軍撮影$/);
+  assert.equal(placeText({ lead }).voice, "");
+});
+
+test("板の字: 「ここ」は区分名、続きは地形の答えから", () => {
+  assert.deepEqual([{ landform: landformOf("湖") }, { landCover: landCoverOf("田") }, { landCover: NO_CLASS }].map((here) => placeText({ here }).here), ["湖", "田", null]);
+  const story = placeText({ story: landformOf("湖", { origins: { natural: { why: "わけの文", risk: "" } } }) }).story;
+  assert.ok(story.some(({ sentence }) => sentence === "わけの文"));
+});
