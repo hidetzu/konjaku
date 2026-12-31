@@ -487,7 +487,7 @@ const start = (parts) => {
     // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
     if (!tableP) tableP = KonjakuStatic.fetchFile("./data/landform.json")
       .then((r) => {
-        if (r.state !== "ok") { tableP = null; return null; }
+        if (!r.data?.codes) { tableP = null; return null; }   // 届いても、区分の並びが無ければ読めていない
         const j = r.data;
         const rootStyle = getComputedStyle(document.documentElement);
         for (const nm of new Set(Object.values(j.codes)))

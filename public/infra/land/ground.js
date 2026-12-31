@@ -37,43 +37,35 @@ const toNumber = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-// 1 つの口を叩く。印の付いた 404 だけが「無い」、それ以外の失敗は「取れなかった」。
-async function fetchPoint(url, { lon, lat }, fetchFile) {
-  let r;
-  try {
-    r = await fetchFile(`${url}?position=${lon},${lat}&epsg=4612`);
-  } catch (e) {
-    // 投げ分けてもらう。呼ぶ側が status と、中身（JSON で読めたとき）を載せる。
-    return e?.status === 404 && e.content?.error?.code === "NOT_FOUND" ? { state: "absent" } : { state: "unreachable" };
-  }
-  const f = r && Array.isArray(r.features) ? r.features[0] : null;
-  if (!f || !f.properties) return { state: "unreachable" };
-  return { state: "ok", p: f.properties };
-}
+// 印の付いた 404 だけが「無い」
+const isNotFound = async (response) => response.status === 404 && (await response.json())?.error?.code === "NOT_FOUND";
+const propertiesOf = (reply) => {
+  const properties = Array.isArray(reply.features) ? reply.features[0]?.properties : null;
+  if (!properties) throw new TypeError("no properties");
+  return properties;
+};
 
-// この一帯の地盤と、揺れの見込みを引く。
-//   2 つは別の口。片方だけ取れることがあるので、まとめて 1 つの状態に潰さない。
-async function nearby(point, fetchFile) {
-  const [s, p] = await Promise.all([fetchPoint(surfaceGround, point, fetchFile), fetchPoint(shaking, point, fetchFile)]);
-
-  const soil = s.state === "ok"
-    ? { state: "ok", microLandform: s.p.JNAME ?? null, amplification: toNumber(s.p.ARV), AVS30: toNumber(s.p.AVS) }
-    : { state: s.state };
-
+const toSoil = (reply) => {
+  const { JNAME, ARV, AVS } = propertiesOf(reply), soil = { microLandform: JNAME ?? null, amplification: toNumber(ARV), AVS30: toNumber(AVS) };
   // 名も値も無ければ、出すものが無い。黙らずに、取れなかったと言う
-  if (soil.state === "ok" && soil.microLandform === null && soil.amplification === null) soil.state = "unreachable";
-
-  const forecast = p.state === "ok"
-    ? { state: "ok", level: levels.map((x) => ({ key: x.key, probability: toNumber(p.p[x.key]) }))
-          .filter((x) => x.probability !== null) }
-    : { state: p.state };
-
+  return soil.microLandform === null && soil.amplification === null ? null : soil;
+};
+const toForecast = (reply) => {
+  const properties = propertiesOf(reply), forecast = levels.map(({ key }) => ({ key, probability: toNumber(properties[key]) }));
   // 4 段そろわないなら出さない。切り取りになる。
-  if (forecast.state === "ok" && forecast.level.length !== levels.length)
-    forecast.state = "unreachable", forecast.level = [];
+  return forecast.some(({ probability }) => probability === null) ? null : forecast;
+};
 
+/**
+ * この一帯の地盤と、揺れの見込みを引く。2 つは別の口。片方だけ取れることがあるので、まとめて 1 つの状態に潰さない。
+ * 場所は住所に入るので、答えの evidence には入れない。
+ * @param {{ readOutside: (url: string, options: import("../outside-reader.js").ReadOptions) => Promise<import("../../domain/answer.js").Answer<any>> }} ports
+ */
+const createReadGround = ({ readOutside }) => async (point) => {
+  const read = (url, source, parse) => readOutside(`${url}?position=${point.lon},${point.lat}&epsg=4612`, { source, parse, isNotFound });
+  const [soil, forecast] = await Promise.all([read(surfaceGround, "soil", toSoil), read(shaking, "forecast", toForecast)]);
   return { soil, forecast };
-}
+};
 
-export { surfaceGround, shaking, levels as level, negligible, nearlyCertain, nearby };
-globalThis.KonjakuGround = { surfaceGround, shaking, level: levels, negligible, nearlyCertain, nearby };   // まだ import していない側のための橋
+export { surfaceGround, shaking, levels as level, negligible, nearlyCertain, createReadGround };
+globalThis.KonjakuGround = { surfaceGround, shaking, level: levels, negligible, nearlyCertain, createReadGround };   // まだ import していない側のための橋

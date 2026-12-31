@@ -83,3 +83,20 @@ test("終わったら忘れるので、読めなかったあとも、例外の�
   await read(POINT);
   assert.equal(count, 3, "読めた答えは控えに在るので、もう頼まない");
 });
+
+// 控えの版は上げない。わけの欄（errorCode）が足されただけで、前の控えも同じ字になるため
+test("わけの欄が無い前の控えも、いまの答えと同じに読める。読みに行かない", async () => {
+  const page = loadScript(["domain/answer.js", "infra/tab-cache.js", "text/land-names.js", "application/land/answer-point.js"]), { toLandformView, toLandCoverView } = page.KonjakuLandNames;
+  const NATURAL = { key: "lowland", displayKey: "lowland" }, evidence = { tile: "t/16/1/1.geojson", zoom: 16, code: "5" };
+  const landformOf = (create) => create({ value: { natural: NATURAL, artificial: create({ errorCode: "notFound" }, "absent"), isCoarse: false, origins: { natural: { why: "文", risk: "" }, artificial: null } }, evidence }, "ok");
+  const createNow = (fields) => page.KonjakuAnswerType.createAnswer(fields), createOld = ({ value, reason, evidence }, state) => page.KonjakuAnswerType.createAnswer({ state, value, reason, evidence });
+  const photosOf = (create) => ({ eras: [...page.KonjakuPhotoHistory.ERA_KEYS].map((key, i) => ({ key, answer: i ? create({ errorCode: "notFound" }, "absent") : create({ value: { baseUrl: "b", ext: "png", zoom: 16 } }, "ok") })) });
+  const CASES = [["landform", landformOf, toLandformView], ["landform", (create) => create({ errorCode: "notFound" }, "absent"), toLandformView], ["landCover", (create) => create({ value: { key: "paddy", displayKey: "paddy" } }, "ok"), toLandCoverView],
+    ["landCover", (create) => create({ reason: "noClass" }, "empty"), toLandCoverView], ["landCover", (create) => create({ errorCode: "notFound" }, "absent"), toLandCoverView], ["photos", photosOf, plain]];
+  for (const [name, build, toView] of CASES) {
+    const old = build(createOld), now = build(createNow), storage = createStorage({ [KEY]: JSON.stringify({ [name]: old }) });
+    assert.ok(!JSON.stringify(old).includes("errorCode") && JSON.stringify(now).includes("errorCode"), "前と今の形が分かれていない（この検査が何も見ていない）");
+    const kept = await page.KonjakuTabCache.createTabCache(() => storage)(name, async () => { throw new Error("読みに行った"); })(POINT), withoutCode = (value) => JSON.parse(JSON.stringify(value, (key, field) => (key === "errorCode" ? undefined : field)));
+    assert.deepEqual(withoutCode(toView(kept)), withoutCode(toView(now)), name);
+  }
+});

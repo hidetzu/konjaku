@@ -3,41 +3,41 @@
 // 環境: ブラウザと Node。範囲で読む口だけは、絵を作るのでブラウザ。import で読む。橋は globalThis.KonjakuGsiLandCover
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
+import * as KonjakuErrorCode from "../../domain/error-code.js";
 import * as KonjakuBounds from "../../domain/point/bounds.js";
 import * as KonjakuGeo from "../../domain/point/geo.js";
 import * as KonjakuSwale from "../../domain/land/land-cover-classes.js";
 import * as KonjakuLandCover from "../../domain/land/land-cover.js";
 
-const { createAnswer } = KonjakuAnswerType, { findLandCover } = KonjakuLandCover, { SWALE, classify } = KonjakuSwale;
+const { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode, { findLandCover } = KonjakuLandCover, { SWALE, classify } = KonjakuSwale;
 const { position: positionOf, longitude: lonAt, latitude: latAt, tilesWithin } = KonjakuGeo;
 
 const ZOOM = 16, TILE_SIZE = 256;
 
 /**
  * tilesUrl は、地理院タイルの入口。写真や標高も使うので、ここには書かない。
- * readImage は、住所 → { state: "ok" | "absent" | "unreachable", image }。同じ住所は 1 回だけ読み、読めなかったことは覚えない。
+ * readImage は、(住所, 取得先の名) → 絵の答え。同じ住所は 1 回だけ読み、読めなかったことは覚えない。
  * readPixels は、(絵, { left, top, size }) → その四角の画素。1 つにつき 赤・緑・青・透明度 の 4 つ。
  * @returns {import("../../domain/land/land-repository.js").LandCoverRepository}
  */
 const createGsiLandCover = ({ tilesUrl, readImage, readPixels }) => {
   const answer = (fields) => createAnswer({ source: "landCover", asOf: "meiji", ...fields });
   const urlOf = (x, y) => `${tilesUrl}/swale/${ZOOM}/${x}/${y}.png`;
-  const unread = () => answer({ state: "unreachable", reason: "tileUnread" });
+  // 届いた絵を画素にできなければ、読めなかったことにする
+  const unreadable = () => answer({ errorCode: ERROR_CODE.badResponse });
 
   const findAt = async (point) => {
     const { x, y } = positionOf(point, ZOOM), tileX = Math.floor(x), tileY = Math.floor(y);
-    const tile = urlOf(tileX, tileY), { state, image } = await readImage(tile);
-    if (state === "absent") return answer({ state, evidence: { tile } });
-    if (state !== "ok") return unread();
+    const tile = urlOf(tileX, tileY), found = await readImage(tile, "landCover");
+    if (found.state !== "ok") return answer({ errorCode: found.errorCode, evidence: found.state === "absent" ? { tile } : found.evidence });
 
     const left = Math.floor((x - tileX) * TILE_SIZE), top = Math.floor((y - tileY) * TILE_SIZE);
     let pixel;
-    // 届いた絵を画素にできなければ、読めなかったことにする
-    try { pixel = readPixels(image, { left, top, size: 1 }); } catch { return unread(); }
+    try { pixel = readPixels(found.value, { left, top, size: 1 }); } catch { return unreadable(); }
     const [red, green, blue, alpha] = pixel, evidence = { tile, pixel: [tileX, tileY, left, top] };
-    if (alpha === 0) return answer({ state: "empty", reason: "noClass", evidence });
+    if (alpha === 0) return answer({ reason: "noClass", evidence });
     const value = findLandCover(red, green, blue);
-    return value ? answer({ state: "ok", value, evidence }) : answer({ state: "empty", reason: "unknownColor", evidence });
+    return value ? answer({ value, evidence }) : answer({ reason: "unknownColor", evidence });
   };
 
   // 1 枚を、映すための絵と、画素ごとの区分にする。どちらも同じ画素から作る。同じ 1 枚は 1 回だけ作る
@@ -64,15 +64,15 @@ const createGsiLandCover = ({ tilesUrl, readImage, readPixels }) => {
     // 並べて頼み、届いた順に渡す
     await Promise.all(tilesWithin(bounds, ZOOM).map(async ({ x, y }) => {
       if (signal?.aborted) return;
-      const { state, image } = await readImage(urlOf(x, y));
+      const found = await readImage(urlOf(x, y), "landCover");
       if (signal?.aborted) return;
-      if (state !== "ok") return onMap(state === "absent" ? answer({ state }) : unread());
+      if (found.state !== "ok") return onMap(answer({ errorCode: found.errorCode, evidence: found.evidence }));
       let picture;
-      try { picture = pictureOf(image); } catch { return onMap(unread()); }
-      onMap(answer({ state: "ok", value: { ...picture,
+      try { picture = pictureOf(found.value); } catch { return onMap(unreadable()); }
+      onMap(answer({ value: { ...picture,
         bounds: KonjakuBounds.createBounds({ lon: lonAt(x, ZOOM), lat: latAt(y, ZOOM) }, { lon: lonAt(x + 1, ZOOM), lat: latAt(y + 1, ZOOM) }) } }));
     }));
-    return { state: "ok", reason: null };
+    return { state: "ok", errorCode: null };
   };
 
   return { findAt, readWithin };

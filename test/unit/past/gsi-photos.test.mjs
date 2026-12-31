@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuGsiPhotos, KonjakuAnswerType } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/answer.js", "domain/past/photo-history.js", "infra/past/gsi-photos.js"]);
+const { KonjakuGsiPhotos, KonjakuAnswerType } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/answer.js", "domain/past/photo-history.js", "infra/past/gsi-photos.js"]), { createAnswer } = KonjakuAnswerType;
 const POINT = { lon: 139.7967, lat: 35.6553 }, HOST = "https://cyberjapandata.gsi.go.jp/xyz";
 const LAYERS = { 1936: ["ort_riku10", "png"], 1945: ["ort_USA10", "png"], 1961: ["ort_old10", "png"], 1974: ["gazo1", "jpg"], 1979: ["gazo2", "jpg"], 1984: ["gazo3", "jpg"], 1987: ["gazo4", "jpg"] };
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -19,14 +19,14 @@ const setUp = (reply, pixels = readPixels) => {
   const asked = [];
   return { asked, photos: KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: HOST, readImage: async (...args) => { asked.push(args); return reply(...args); }, readPixels: pixels }) };
 };
-const REPLIES = { ok: { state: "ok", image: picture }, empty: { state: "ok", image: white }, absent: { state: "absent", image: null }, unreachable: { state: "unreachable", image: null } };
-const REASONS = { ok: null, empty: "blank", absent: null, unreachable: "tileUnread" };
+const REPLIES = { ok: createAnswer({ value: picture }), empty: createAnswer({ value: white }), absent: createAnswer({ errorCode: "notFound", evidence: { status: 404 } }), unreachable: createAnswer({ errorCode: "refused", evidence: { status: 403 } }) };
+const WHYS = { ok: {}, empty: { reason: "blank" }, absent: { errorCode: "notFound" }, unreachable: { errorCode: "refused", evidence: { status: 403 } } };
 
 const createMemoryPhotos = (states) => ({
   findAt: async (_, eraKey) => {
     const state = states[eraKey], isRead = state === "ok" || state === "empty";
-    return KonjakuAnswerType.createAnswer({ state, source: "photos", reason: REASONS[state], value: state === "ok" ? { baseUrl: `memory/${eraKey}`, ext: "png", zoom: 16 } : null,
-      evidence: isRead ? { tile: `memory/${eraKey}/16/0/0.png`, zoom: 16 } : null });
+    return createAnswer({ source: "photos", value: state === "ok" ? { baseUrl: `memory/${eraKey}`, ext: "png", zoom: 16 } : null,
+      evidence: isRead ? { tile: `memory/${eraKey}/16/0/0.png`, zoom: 16 } : null, ...WHYS[state] });
   },
 });
 const createGsi = (states) => setUp((url) => REPLIES[states[Object.keys(LAYERS).find((key) => url.includes(`/${LAYERS[key][0]}/`))]]).photos;
@@ -36,9 +36,9 @@ for (const [name, create] of [["国土地理院", createGsi], ["メモリ", crea
     for (const eraKey of Object.keys(LAYERS)) for (const state of Object.keys(REPLIES)) {
       const others = Object.fromEntries(Object.keys(LAYERS).map((key) => [key, state === "ok" ? "absent" : "ok"]));
       const found = plain(await create({ ...others, [eraKey]: state }).findAt(POINT, eraKey)), label = `${eraKey} ${state}`, isRead = state === "ok" || state === "empty";
-      assert.deepEqual([found.state, found.reason, found.source, found.basis, found.asOf], [state, REASONS[state], "photos", "measured", null], label);
+      assert.deepEqual([found.state, found.reason, found.errorCode, found.source, found.basis, found.asOf], [state, WHYS[state].reason ?? null, WHYS[state].errorCode ?? null, "photos", "measured", null], label);
       assert.deepEqual(found.value && Object.keys(found.value), state === "ok" ? ["baseUrl", "ext", "zoom"] : null, label);
-      assert.deepEqual(found.evidence && Object.keys(found.evidence), isRead ? ["tile", "zoom"] : null, label);
+      assert.deepEqual(found.evidence && Object.keys(found.evidence), isRead ? ["tile", "zoom"] : state === "unreachable" ? ["status"] : null, label);
       assert.doesNotMatch(JSON.stringify(found), /[^\x00-\x7f]/, label);   // 画面の字を持たない
     }
   });
@@ -47,7 +47,7 @@ test("国土地理院の写真: 年代ごとの住所。頼むのは 1 枚だけ
   for (const [eraKey, [layer, ext]] of Object.entries(LAYERS)) {
     const { asked, photos } = setUp(() => REPLIES.ok), found = plain(await photos.findAt(POINT, eraKey, { signal: AbortSignal.abort() }));
     const tile = `${HOST}/${layer}/16/58217/25812.${ext}`;
-    assert.deepEqual(asked, [[tile]]);
+    assert.deepEqual(asked, [[tile, "photos"]]);
     assert.deepEqual([found.value, found.evidence], [{ baseUrl: `${HOST}/${layer}`, ext, zoom: 16 }, { tile, zoom: 16 }]);
   }
 });
@@ -62,7 +62,7 @@ const pointAt = (column, row) => {
   const x = 58217 + (column + 0.5) / 256, y = 25812 + (row + 0.5) / 256;
   return { lon: x / 2 ** 16 * 360 - 180, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** 16))) * 180 / Math.PI };
 };
-const stateAt = async (image, column, row) => (await setUp(() => ({ state: "ok", image })).photos.findAt(pointAt(column, row), "1936")).state;
+const stateAt = async (image, column, row) => (await setUp(() => createAnswer({ value: image })).photos.findAt(pointAt(column, row), "1936")).state;
 
 test("写真の白紙: 見るのは、選んだ画素のまわり 15×15 だけ", async () => {
   const dotAt = (dotColumn, dotRow) => (column, row) => (column === dotColumn && row === dotRow ? 0 : 255);

@@ -95,14 +95,16 @@ const describeMapCredit = ({ basemap, showsPhoto, showsPhotoLabels, showsHeight 
   ].filter(Boolean);
 };
 
-// 住所検索の候補を出せないときの断り。わけの名は、住所を探す口の約束。相手が返した字は、画面に出さない。
+// 住所検索の候補を出せないときの断り。相手が返した字は、画面に出さない。断られたときだけ、番号を言う。
 const ADDRESS_UNREAD = {
-  serverError: ({ status }) => `サーバが ${status} を返しました`,
-  badResponse: () => "応答が一覧の形をしていません",
-  timeout: () => "時間切れ",
-  noConnection: () => "通信できません",
+  badResponse: "応答が一覧の形をしていません",
+  timeout: "時間切れ",
+  noConnection: "通信できません",
 };
-const addressNote = ({ state, reason, evidence }) => state === "empty" ? "その名前では見つかりませんでした" : ADDRESS_UNREAD[reason](evidence);
+const addressNote = ({ state, errorCode, evidence }) => {
+  if (state === "empty") return "その名前では見つかりませんでした";
+  return evidence?.status >= 300 ? `サーバが ${evidence.status} を返しました` : ADDRESS_UNREAD[errorCode];
+};
 
 // ---- 土地の答えの文 ----
 //

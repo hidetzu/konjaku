@@ -3,24 +3,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadScript } from "../lib.mjs";
+import { createFakeOutside, createReply, loadScript } from "../lib.mjs";
 
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
-const USED = ["domain/land/landform.js", "domain/answer.js", "infra/land/gsi-landform.js", "application/land/answer-point.js", "text/land-names.js"];
+const USED = ["domain/land/landform.js", "domain/answer.js", "infra/outside-reader.js", "infra/land/gsi-landform.js", "application/land/answer-point.js", "text/land-names.js"];
 const NATURAL = 10904, ARTIFICIAL = 11004, POINT = { lon: 139.7967, lat: 35.6553 };
 const HOST = "https://maps.gsi.go.jp/xyz/experimental_landformclassification";
 const WHOLE = { type: "Polygon", coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] };
 const face = (code) => ({ status: 200, ok: true, json: async () => ({ features: code ? [{ properties: { code }, geometry: WHOLE }] : [] }) });
 const NONE = { status: 404, ok: false }, BROKEN = { status: 500, ok: false };
 
-const landformOf = async ({ detailed = NONE, coarse = NONE, artificial = NONE, table = { state: "ok", data: LANDFORM_JSON } }) => {
+const landformOf = async ({ detailed = NONE, coarse = NONE, artificial = NONE, table = createReply(LANDFORM_JSON) }) => {
   const fetch = async (url) => (url.includes("classification2") ? artificial : url.includes("/16/") ? detailed : coarse);
-  const { KonjakuGsiLandform, KonjakuAnswerPoint, KonjakuLandNames, KonjakuAnswerType } = loadScript(USED, { AbortSignal });
-  const landforms = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => table, fetch, timeoutMs: 8000 });
+  const page = loadScript(USED, { AbortSignal }), { KonjakuGsiLandform, KonjakuAnswerPoint, KonjakuLandNames, KonjakuAnswerType } = page;
+  const landforms = KonjakuGsiLandform.createGsiLandform({ readOutside: createFakeOutside(page, { table: async () => table, fetch }) });
   const answer = await KonjakuAnswerPoint.createAnswerLandform({ landforms })(POINT);
   return { ...JSON.parse(JSON.stringify(KonjakuLandNames.toLandformView(answer))), isKept: !KonjakuAnswerType.canRetry(answer) };
 };
+const openLandforms = (page, fetch) => page.KonjakuGsiLandform.createGsiLandform({ readOutside: createFakeOutside(page, { table: async () => createReply(LANDFORM_JSON), fetch }) });
 const textOf = (name) => LANDFORM_JSON.classes[name];
 
 test("詳しい地図の区分と、盛土や埋立: 名も文も国土地理院の字のまま", async () => {
@@ -53,7 +54,7 @@ test("区分が無い: 地図が在っても無くても、画面の名は同じ
 });
 
 test("読めない: 表も、タイルも、「無い」と言わず、控えない", async () => {
-  for (const replies of [{ table: { state: "unreachable", why: "503" } }, { detailed: BROKEN, coarse: face(5) }])
+  for (const replies of [{ table: createReply(null, 503) }, { detailed: BROKEN, coarse: face(5) }])
     assert.deepEqual(await landformOf(replies), { state: "unreachable", value: null, isKept: false });
 });
 
@@ -70,14 +71,13 @@ test("36 の区分のどれにも、配っている表の、その区分の成�
 
 // 200 で届いた返事の中身。1 度目がこの中身、2 度目からは地図が届く。面の並びが空なら、地図は在って、区分が無い
 for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ", "メンテナンス中", "読めない"], ["面の並びが空", { features: [] }, "無い"]]) test(`返事の中身: ${name} → ${says}`, async () => {
-  const { KonjakuGsiLandform, KonjakuAnswerPoint, KonjakuLandNames, KonjakuTabCache } = loadScript([...USED, "infra/tab-cache.js"], { AbortSignal });
+  const page = loadScript([...USED, "infra/tab-cache.js"], { AbortSignal }), { KonjakuAnswerPoint, KonjakuLandNames, KonjakuTabCache } = page;
   const isUnread = says === "読めない", kept = new Map(), asked = [], storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, text) => kept.set(key, text) };
   const oddReply = { status: 200, ok: true, json: async () => json };
 
   // 足元の 1 枚。広い地図は無い所
   const open = () => {
-    const landforms = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000,
-      fetch: async (url) => { asked.push(url); return !url.includes("classification1/16/") ? NONE : asked.length === 1 ? oddReply : face(NATURAL); } });
+    const landforms = openLandforms(page, async (url) => { asked.push(url); return !url.includes("classification1/16/") ? NONE : asked.length === 1 ? oddReply : face(NATURAL); });
     return KonjakuTabCache.createTabCache(() => storage)("landform", KonjakuAnswerPoint.createAnswerLandform({ landforms }));
   };
   const answerLandform = open(), read = async (ask) => { const { state, value } = KonjakuLandNames.toLandformView(await ask(POINT)); return [state, value]; };
@@ -89,14 +89,12 @@ for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ
 
   // 地図に塗る 1 枚
   const painted = [], here = { northWest: { lon: POINT.lon - 1e-4, lat: POINT.lat + 1e-4 }, southEast: { lon: POINT.lon + 1e-4, lat: POINT.lat - 1e-4 } };
-  await KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000, fetch: async () => oddReply })
-    .readWithin(here, "detailed", { onMap: ({ state }) => painted.push(state) });
+  await openLandforms(page, async () => oddReply).readWithin(here, "detailed", { onMap: ({ state }) => painted.push(state) });
   assert.deepEqual(painted, [isUnread ? "unreachable" : "ok"], "塗る 1 枚");
 
   // まわりの 1 枚だけが、この中身。ほかの 8 枚は、足元と同じ区分
   const isEast = (url) => url.includes("/58218/25812."), sent = [];
-  const landforms = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000,
-    fetch: async (url) => { sent.push(url); return isEast(url) && sent.filter(isEast).length === 1 ? oddReply : face(NATURAL); } });
+  const landforms = openLandforms(page, async (url) => { sent.push(url); return isEast(url) && sent.filter(isEast).length === 1 ? oddReply : face(NATURAL); });
   const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms), first = await answerBorder(POINT), second = await answerBorder(POINT);
   assert.deepEqual([first.state, first.reason], isUnread ? ["unreachable", "tileUnread"] : ["empty", "noBorderWithin"], "境目");
   assert.deepEqual([second.state, second.reason, sent.length], ["empty", "noBorderWithin", isUnread ? 10 : 9], "境目をもう一度調べると、読めなかった 1 枚だけ頼み直す");
@@ -104,11 +102,10 @@ for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ
 
 // 地図の色を塗る所を、画面のコードから切り出して動かす。広い地図は無い所。返りは、塗った面の数と、凡例が言う「読めなかった」
 const paintLandform = async (features) => {
-  const { KonjakuGsiLandform, KonjakuLandNames, KonjakuGeo, KonjakuBounds } = loadScript(USED, { AbortSignal }), code = readPublic("pages/top.js");
+  const page = loadScript(USED, { AbortSignal }), { KonjakuLandNames, KonjakuGeo, KonjakuBounds } = page, code = readPublic("pages/top.js");
   const from = code.indexOf("  async function drawFace("), to = code.indexOf("  // 塗れていない画素があれば、一覧に書く。");
   assert.ok(from > 0 && to > from, "塗る所を切り出せない（この検査は何も見ていない）");
-  const landforms = KonjakuGsiLandform.createGsiLandform({ readStatic: async () => ({ state: "ok", data: LANDFORM_JSON }), timeoutMs: 8000,
-    fetch: async (url) => (url.includes("/16/") ? { status: 200, ok: true, json: async () => ({ features }) } : NONE) });
+  const landforms = openLandforms(page, async (url) => (url.includes("/16/") ? createReply({ features }) : NONE));
   let fills = 0;
   const canvas = new Proxy({}, { get: (_, key) => (key === "getTransform" ? () => ({ a: 1 }) : key === "fill" ? () => { fills++; } : () => {}), set: () => true });
   const globals = { parts: { readLandforms: landforms.readWithin }, KonjakuLandNames, KonjakuGeo, startPainting: () => new AbortController().signal, paintSurface: () => canvas, table: async () => LANDFORM_JSON,

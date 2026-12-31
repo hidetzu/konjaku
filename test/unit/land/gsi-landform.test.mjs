@@ -2,24 +2,23 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
+import { createFakeOutside, createReply, loadScript } from "../lib.mjs";
 
-const { KonjakuGsiLandform } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/point/bounds.js", "domain/answer.js", "domain/land/landform.js",
-  "infra/land/gsi-landform.js"], { AbortSignal });
+const page = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js", "domain/point/bounds.js", "domain/answer.js", "domain/land/landform.js",
+  "infra/outside-reader.js", "infra/land/gsi-landform.js"], { AbortSignal }), { KonjakuGsiLandform } = page;
 const POINT = { lon: 139.7967, lat: 35.6553 };
 const square = (west, east) => ({ type: "Polygon", coordinates: [[[west, 35], [east, 35], [east, 36], [west, 36], [west, 35]]] });
 const face = (code, geometry = square(139, 140)) => ({ properties: { code }, geometry });
-const reply = (...features) => ({ status: 200, ok: true, json: async () => ({ features }) });
-const TABLE = { state: "ok", data: { codes: { 10904: "旧水部", 11: "山地" } } };
+const reply = (...features) => createReply({ features });
+const TABLE = createReply({ codes: { 10904: "旧水部", 11: "山地" }, classes: {} });
 const around = ({ lon, lat }, degrees) => ({ northWest: { lon: lon - degrees, lat: lat + degrees }, southEast: { lon: lon + degrees, lat: lat - degrees } });
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const setUp = ({ tile = () => reply(face(10904)), table = () => TABLE } = {}) => {
   const tiles = [], statics = [], timeouts = [];
-  const landforms = KonjakuGsiLandform.createGsiLandform({
-    readStatic: async (path) => { statics.push(path); return table(statics.length); },
+  const landforms = KonjakuGsiLandform.createGsiLandform({ readOutside: createFakeOutside(page, {
+    table: async (path) => { statics.push(path); return table(statics.length); },
     fetch: async (url, { signal }) => { tiles.push(url); timeouts.push(signal instanceof AbortSignal); const { length } = tiles; await new Promise(setImmediate); return tile(length); },
-    timeoutMs: 8000,
-  });
+  }) });
   return { landforms, tiles, statics, timeouts };
 };
 const HOST = "https://maps.gsi.go.jp/xyz/experimental_landformclassification";
@@ -32,29 +31,49 @@ const CASES = [
   ["empty。面が 1 つも無い", () => reply(), "empty", "noClass", null],
   ["empty。番号の無い面", () => reply({ geometry: square(139, 140) }), "empty", "noClass", null],
   ["empty。表に無い番号", () => reply(face(99999)), "empty", "unknownCode", "99999"],
-  ["absent。404", () => ({ status: 404, ok: false }), "absent", null],
-  ["unreachable。403 は「無い」にしない", () => ({ ...reply(), status: 403, ok: false }), "unreachable", "tileUnread"],
-  ["unreachable。500。中身が読める形でも「無い」にしない", () => ({ ...reply(), status: 500, ok: false }), "unreachable", "tileUnread"],
-  ["unreachable。つながらない", () => { throw new TypeError("cut"); }, "unreachable", "tileUnread"],
-  ["unreachable。200 でも、面の並びが無い", () => ({ status: 200, ok: true, json: async () => ({}) }), "unreachable", "tileUnread"],
-  ["unreachable。200 でも、字だけ", () => ({ status: 200, ok: true, json: async () => "メンテナンス中" }), "unreachable", "tileUnread"],
-  ["unreachable。読めない形", () => ({ status: 200, ok: true, json: async () => { throw new SyntaxError("x"); } }), "unreachable", "tileUnread"],
 ];
 for (const [name, tile, state, reason, code] of CASES) test(`地形を読む: ${name}。どの地図でも同じ`, async () => {
   for (const [detail, [url, zoom]] of Object.entries(MAPS)) {
-    const { landforms, tiles, timeouts } = setUp({ tile }), found = JSON.parse(JSON.stringify(await landforms.findAt(POINT, detail)));
-    assert.deepEqual(found, { state, value: state === "ok" ? { key: "formerWater", displayKey: "formerWater" } : null, reason, source: "landform",
-      asOf: null, basis: "measured", evidence: code === undefined ? null : { tile: url, zoom, code } });
+    const { landforms, tiles, timeouts } = setUp({ tile }), found = plain(await landforms.findAt(POINT, detail));
+    assert.deepEqual(found, { state, value: state === "ok" ? { key: "formerWater", displayKey: "formerWater" } : null, reason, errorCode: null, source: "landform",
+      asOf: null, basis: "measured", evidence: { tile: url, zoom, code } });
     assert.deepEqual([tiles, timeouts], [[url], [true]]);
   }
 });
 
-test("区分の表を読めなければ、タイルを頼まずに「読めない」。次に頼まれたら読み直す", async () => {
-  const { landforms, tiles, statics } = setUp({ table: (count) => (count === 1 ? { state: "unreachable", why: "503" } : TABLE) });
-  const first = await landforms.findAt(POINT, "detailed");
-  assert.deepEqual([first.state, first.reason, first.value, tiles.length], ["unreachable", "tableUnread", null, 0]);
+const throwError = (name) => () => { throw Object.assign(new Error("x"), { name }); };
+// 読めない返事 → わけと、返事の番号。中身が読める形でも、番号が断りなら「無い」にも「読めた」にもしない
+const FAILURES = [
+  ["403", () => createReply({ features: [] }, 403), "refused", 403],
+  ["429", () => createReply({ features: [] }, 429), "tooManyRequests", 429],
+  ["500", () => createReply({ features: [] }, 500), "serverError", 500],
+  ["つながらない", throwError("TypeError"), "noConnection", null],
+  ["時間切れ", throwError("TimeoutError"), "timeout", null],
+  ["200 でも、並びが無い", () => createReply({}), "badResponse", 200],
+  ["200 でも、字だけ", () => createReply("メンテナンス中"), "badResponse", 200],
+  ["200 でも、null", () => createReply(null), "badResponse", 200],
+  ["読めない形", () => ({ status: 200, ok: true, json: async () => { throw new SyntaxError("x"); } }), "badResponse", 200],
+];
+for (const [name, tile, errorCode, status] of [["404 だけが「無い」", () => createReply(null, 404), "notFound", null], ...FAILURES]) test(`地形を読めない: タイルが ${name}。どの地図でも同じ`, async () => {
+  const state = errorCode === "notFound" ? "absent" : "unreachable";
+  for (const [detail, [url]] of Object.entries(MAPS)) {
+    const { landforms, tiles } = setUp({ tile }), found = plain(await landforms.findAt(POINT, detail));
+    assert.deepEqual(found, { state, value: null, reason: null, errorCode, source: "landform", asOf: null, basis: "measured", evidence: state === "absent" ? null : { status } });
+    assert.deepEqual(tiles, [url]);
+  }
+});
+
+// 自分のサイトに置いてある物なので、404 も「無い」ではない
+const BROKEN_TABLES = [["404", () => createReply(null, 404), "badResponse", 404], ...FAILURES,
+  ["200 でも、番号と区分名の対が無い", () => createReply({ classes: {} }), "badResponse", 200],
+  ["200 でも、区分の説明が無い", () => createReply({ codes: { 11: "山地" } }), "badResponse", 200]];
+for (const [name, broken, errorCode, status] of BROKEN_TABLES) test(`区分の表を読めない: ${name}。タイルを頼まずに「読めない」。次に頼まれたら読み直す`, async () => {
+  const { landforms, tiles, statics } = setUp({ table: (count) => (count <= 2 ? broken() : TABLE) }), given = [];
+  const { state, value, errorCode: code, evidence } = plain(await landforms.findAt(POINT, "detailed"));
+  assert.deepEqual([state, value, code, evidence, tiles.length], ["unreachable", null, errorCode, { status }, 0]);
+  assert.deepEqual([plain(await landforms.readWithin(FOUR, "detailed", { onMap: (map) => given.push(map) })), tiles, given], [{ state: "unreachable", errorCode }, [], []]);
   assert.equal((await landforms.findAt(POINT, "detailed")).state, "ok");
-  assert.deepEqual(statics, ["./data/landform.json", "./data/landform.json"]);
+  assert.deepEqual(statics, Array(3).fill("./data/landform.json"));
 });
 
 test("同じ 1 枚は、同時に頼んでも、範囲で読む口から頼んでも 1 回だけ。404 も覚え、読めなかったことだけ忘れる", async () => {
@@ -85,8 +104,8 @@ test("まわりを読む: 1 枚ごとに、無いと読めないを分ける。�
   const replies = { 1: () => ({ status: 404, ok: false }), 2: () => ({ ...reply(), status: 403, ok: false }), 3: () => { throw new TypeError("cut"); },
     4: () => reply(face(10904), face(99999), face(""), { geometry: square(139, 140) }, { properties: { code: 11 } }, { properties: { code: 11 }, geometry: null }) };
   const { landforms, tiles } = setUp({ tile: (n) => (replies[n] ?? reply)() }), { maps } = await landforms.readAround(POINT);
-  assert.deepEqual(plain(maps.map(({ state, reason, value, source }) => [state, reason, value?.faces.length ?? null, source])), [
-    ["absent", null, null, "landform"], ["unreachable", "tileUnread", null, "landform"], ["unreachable", "tileUnread", null, "landform"],
+  assert.deepEqual(plain(maps.map(({ state, errorCode, value, source }) => [state, errorCode, value?.faces.length ?? null, source])), [
+    ["absent", "notFound", null, "landform"], ["unreachable", "refused", null, "landform"], ["unreachable", "noConnection", null, "landform"],
     ["ok", null, 2, "landform"], ...Array(5).fill(["ok", null, 0, "landform"])]);
   assert.deepEqual(plain(maps[3].value.faces), [
     { landform: { key: "formerWater", displayKey: "formerWater" }, unknownCode: null, shape: square(139, 140) },
@@ -101,7 +120,7 @@ for (const [name, features] of Object.entries(MIXED)) test(`面の並びに、�
   const { landforms, tiles } = setUp({ tile: () => reply(...features) }), painted = [];
   const point = await landforms.findAt(POINT, "detailed").catch((error) => ({ state: error.name })), { here } = await landforms.readAround(POINT);
   await landforms.readWithin(around(POINT, 1e-4), "detailed", { onMap: ({ state }) => painted.push(state) });
-  assert.deepEqual([point.state, point.reason, here.state, here.reason, ...painted], ["unreachable", "tileUnread", "unreachable", "tileUnread", "unreachable"]);
+  assert.deepEqual([point.state, point.errorCode, here.state, here.errorCode, ...painted], ["unreachable", "badResponse", "unreachable", "badResponse", "unreachable"]);
   assert.equal(tiles.filter((url) => url === MAPS.detailed[0]).length, 3, "頼むたびに読み直す");
 });
 test("形が null の面は、崩れたと見ない。ほかの面で答える", async () => {
@@ -112,7 +131,7 @@ test("形が null の面は、崩れたと見ない。ほかの面で答える",
 });
 
 test("まわりを読む: 区分の表を読めなくても面は渡す。区分は全部 null で、番号が残る", async () => {
-  const { landforms } = setUp({ table: () => ({ state: "unreachable" }) }), { here } = await landforms.readAround(POINT);
+  const { landforms } = setUp({ table: () => createReply(null, 503) }), { here } = await landforms.readAround(POINT);
   assert.deepEqual([here.state, plain(here.value.faces[0]).landform, here.value.faces[0].unknownCode], ["ok", null, "10904"]);
 });
 
@@ -123,7 +142,7 @@ test("範囲で読む: 掛かる枚を、西の列から、北から順に 1 枚
   const replies = { 2: () => ({ status: 404, ok: false }), 3: () => ({ ...reply(), status: 500, ok: false }) }, order = [];
   const { landforms, tiles } = setUp({ tile: (n) => (replies[n] ?? (() => reply(face(10904))))() });
   const result = await landforms.readWithin(FOUR, "detailed", { onMap: ({ state }) => order.push([state, tiles.length]) });
-  assert.deepEqual([tiles, order, plain(result)], [FOUR_URLS, [["ok", 1], ["absent", 2], ["unreachable", 3], ["ok", 4]], { state: "ok", reason: null }]);
+  assert.deepEqual([tiles, order, plain(result)], [FOUR_URLS, [["ok", 1], ["absent", 2], ["unreachable", 3], ["ok", 4]], { state: "ok", errorCode: null }]);
 });
 
 test("範囲で読む: 止めたら、まだの枚を頼まず、届いた枚も渡さない。頼んだ枚は控えに残る", async () => {
@@ -141,13 +160,7 @@ test("範囲で読む: 止めたら、まだの枚を頼まず、届いた枚も
 test("画面と同じに import で読んでも、まわりの地図を読んで、境目を答える", async () => {
   const { createGsiLandform } = await import("../../../public/infra/land/gsi-landform.js"), { createAnswerBorder } = await import("../../../public/application/land/answer-point.js");
   const east = { properties: { code: 11 }, geometry: square(POINT.lon + 0.001, 140) }, west = { properties: { code: 10904 }, geometry: square(139, POINT.lon + 0.001) };
-  const landforms = createGsiLandform({ readStatic: async () => ({ state: "ok", data: { codes: { 10904: "旧水部", 11: "台地･段丘" } } }), fetch: async () => reply(west, east), timeoutMs: 1000 });
+  const landforms = createGsiLandform({ readOutside: createFakeOutside(page, { table: async () => TABLE, fetch: async () => reply(west, east) }) });
   const { state, value } = await createAnswerBorder(landforms)(POINT);
   assert.deepEqual([state, value?.from.key, value?.displacement.direction], ["ok", "formerWater", "E"]);
-});
-
-test("範囲で読む: 区分の表を読めなければ、タイルを頼まず、何も渡さずに「読めない」", async () => {
-  const { landforms, tiles } = setUp({ table: () => ({ state: "unreachable" }) }), given = [];
-  const result = await landforms.readWithin(FOUR, "detailed", { onMap: (map) => given.push(map) });
-  assert.deepEqual([plain(result), tiles, given], [{ state: "unreachable", reason: "tableUnread" }, [], []]);
 });

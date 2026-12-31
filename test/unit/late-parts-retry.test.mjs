@@ -14,10 +14,10 @@ const HOST = "http://localhost/";
 const TOMIOKA = { lon: 139.7996, lat: 35.6719 };   // 碑と散歩道が、どちらも近くに在る
 // 近くの部品より先に、地図画面の HTML が読む計算の部品
 const BEFORE = scriptsOf(readPublic("index.html"))
-  .filter((file) => /^(domain\/(point\/(?:point|displacement|bounds)|answer|land\/landform)|text\/words|text\/answer|text\/land-names|infra\/static-json|application\/position|map\/near-late)\.js$/.test(file));
+  .filter((file) => /^(domain\/(point\/(?:point|displacement|bounds)|answer|error-code|land\/landform)|text\/words|text\/answer|text\/land-names|infra\/(?:static-json|outside-reader)|application\/position|map\/near-late)\.js$/.test(file));
 
 // 碑と散歩道を読む部品。入口に書いた住所と名で、本物を作る
-const READERS = [...readPublic("entries/index-entry.js").matchAll(/^const (loadRead\w+) = createLateSource\("(\.\/[^"]+)", "(\w+)", \{ fetchFile \}\);$/gm)].map(([, name, file, create]) => ({ name, file, create }));
+const READERS = [...readPublic("entries/index-entry.js").matchAll(/^const (loadRead\w+) = createLateSource\("(\.\/[^"]+)", "(\w+)", \{ readOutside \}\);$/gm)].map(([, name, file, create]) => ({ name, file, create }));
 
 // どう触っても落ちない物。入れた値は覚える
 const createStub = (kept = {}) => new Proxy(function () {}, {
@@ -62,8 +62,8 @@ const openNearby = async (missing) => {
     },
     URL, importModule, AbortSignal, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => createStub(), MutationObserver: class { observe() {} }, getComputedStyle: () => createStub(),
   });
-  const { createLateSource, fetchFile } = page.KonjakuStatic;
-  const nearby = page.KonjakuNearLate.create({ ...Object.fromEntries(READERS.map(({ name, file, create }) => [name, createLateSource(file, create, { fetchFile })])),
+  const { createLateSource } = page.KonjakuStatic, readOutside = page.KonjakuOutsideReader.createOutsideReader({ fetch: page.fetch, timeoutMs: 8000 }).read;
+  const nearby = page.KonjakuNearLate.create({ ...Object.fromEntries(READERS.map(({ name, file, create }) => [name, createLateSource(file, create, { readOutside })])),
     ...Object.fromEntries(["map", "listView", "markLegend", "label", "heightLayer", "heightDescription"].map((name) => [name, createStub()])),
     isVisible: () => ({ top: 0, bottom: 0 }), avoid: () => [], copyTo: () => [0, 0], viewportEl: () => ({ point: TOMIOKA, range: 300 }), changed: () => nearby.redraw(), onNamesShown() {}, onHeightChange() {} });
   nearby.show(true); nearby.moveTo(TOMIOKA, async () => null); nearby.load();

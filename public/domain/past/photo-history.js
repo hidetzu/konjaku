@@ -26,7 +26,7 @@ const { createAnswer } = KonjakuAnswerType;
  *   ok: 写っている。白紙かを調べられなかったときも ok
  *   empty の reason: blank（1 枚は在るが、この点は白紙）
  *   absent: その年代の写真が無い
- *   unreachable の reason: tileUnread
+ *   unreachable: その 1 枚を読めない。わけは errorCode
  *   evidence: ok と empty のとき、tile（読んだ住所）、zoom
  */
 

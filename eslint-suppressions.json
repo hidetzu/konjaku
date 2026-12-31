@@ -16,7 +16,7 @@
   },
   "public/infra/verify.js": {
     "no-warning-comments": {
-      "count": 23
+      "count": 22
     }
   },
   "public/pages/deep.js": {

@@ -234,7 +234,7 @@ export const fakePart = async (target, file, name, part) => {
 // 画面が出しているはずの、地形と明治期の答えを聞く。部品は入口と同じに作り、タブの控えは通さない。
 //   withPhotos は地図画面だけ。写真も調べ、見かたごとの状態を modes に入れる
 export const askLand = (page, { lon, lat }, { withPhotos = false } = {}) => page.evaluate(async ([point, withPhotos]) => {
-  const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { toLandformView, toLandCoverView } = KonjakuLandNames, port = { tilesUrl: GSI, readImage, readPixels };
+  const { GSI, readImage, readPixels, landforms } = Konjaku, { toLandformView, toLandCoverView } = KonjakuLandNames, port = { tilesUrl: GSI, readImage, readPixels };
   const { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint } = KonjakuAnswerPoint;
   let found;
   await createAnswerPoint({ answerLandform: createAnswerLandform({ landforms }), findLandCover: KonjakuGsiLandCover.createGsiLandCover(port).findAt,
@@ -244,7 +244,7 @@ export const askLand = (page, { lon, lat }, { withPhotos = false } = {}) => page
 }, [{ lon, lat }, withPhotos]);
 // 明治期の地図の 1 枚（拡大 16 の番号）を、画面が塗るときと同じ口で読む。絵の控えは、画面と同じ物
 export const defineReadLandCoverTile = (page) => page.evaluate(() => {
-  const { GSI, loadImage: readImage, readPixels } = Konjaku, { longitude, latitude } = KonjakuGeo;
+  const { GSI, readImage, readPixels } = Konjaku, { longitude, latitude } = KonjakuGeo;
   const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
   globalThis.readLandCoverTile = async (x, y) => {
     const at = (part) => ({ lon: longitude(x + part, 16), lat: latitude(y + part, 16) }), maps = [];

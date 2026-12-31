@@ -22,7 +22,7 @@ const TILE_SIZE = 256, RADIUS = 7;   // 白紙かは、選んだ画素のまわ�
 
 /**
  * tilesUrl は、地理院タイルの入口。明治期や標高も使うので、ここには書かない。
- * readImage は、住所 → { state: "ok" | "absent" | "unreachable", image }。同じ住所は 1 回だけ読み、読めなかったことは覚えない。
+ * readImage は、(住所, 取得先の名) → 絵の答え。同じ住所は 1 回だけ読み、読めなかったことは覚えない。
  * readPixels は、(絵, { left, top, size }) → その四角の画素。絵の外は、黒くて透明な画素で埋める。
  * @returns {import("../../domain/past/photo-history.js").PhotoRepository}
  */
@@ -37,13 +37,13 @@ const createGsiPhotos = ({ tilesUrl, readImage, readPixels }) => {
     const answer = (fields) => createAnswer({ source: "photos", ...fields });
     const { layer, ext } = LAYERS[eraKey], { x, y } = positionOf(point, ZOOM), baseUrl = `${tilesUrl}/${layer}`;
     const tileX = Math.floor(x), tileY = Math.floor(y), url = `${baseUrl}/${ZOOM}/${tileX}/${tileY}.${ext}`;
-    const { state, image } = await readImage(url);
-    if (state !== "ok") return answer({ state, reason: state === "unreachable" ? "tileUnread" : null });
+    const found = await readImage(url, "photos");
+    if (found.state !== "ok") return answer({ errorCode: found.errorCode, evidence: found.state === "unreachable" ? found.evidence : null });
 
     const evidence = { tile: url, zoom: ZOOM };
-    return looksBlank(image, Math.floor((x - tileX) * TILE_SIZE), Math.floor((y - tileY) * TILE_SIZE))
-      ? answer({ state: "empty", reason: "blank", evidence })
-      : answer({ state: "ok", value: { baseUrl, ext, zoom: ZOOM }, evidence });
+    return looksBlank(found.value, Math.floor((x - tileX) * TILE_SIZE), Math.floor((y - tileY) * TILE_SIZE))
+      ? answer({ reason: "blank", evidence })
+      : answer({ value: { baseUrl, ext, zoom: ZOOM }, evidence });
   };
 
   return { findAt };

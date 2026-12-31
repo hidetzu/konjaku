@@ -34,7 +34,7 @@ const createAnswerLandform = ({ landforms }) => async (point) => {
   return {
     ...natural,
     state: isPartial ? "partial" : "ok",
-    reason: isPartial ? "artificialUnread" : null,
+    errorCode: isPartial ? artificial.errorCode : null,
     value: { natural: natural.value, artificial, isCoarse: natural === coarse, origins },
   };
 };

@@ -25,17 +25,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, PUB, ok, bad, head, seen, BLOCK_COMMENT, HEAD_COMMENT } from "./lib.mjs";
-import { loadScript } from "../unit/lib.mjs";
+import { loadScript, readOutsideWith } from "../unit/lib.mjs";
 
 // ⚠ **`test/check.mjs` から一緒に持ってきた道具**（2026-08-25。hidetzu/konjaku#232 の 29 本目）。
 //   ⚠ **この 1 塊しか使わない。**⚠ **`../../` になった**（⚠ 1 階層深くなった）。
 // ⚠ **住所検索の口は `public/infra/place/gsi-address-search.js` の1か所**（hidetzu/konjaku#181）。
 //   ⚠ **この検査も写さない。**⚠ 本番の口に URL を組み立てさせて借りる。
 const gsiSearchUrl = (q) => {
-  const win = loadScript("infra/place/gsi-address-search.js", { AbortSignal });
+  const win = loadScript("infra/place/gsi-address-search.js");
   let seen = "";
-  win.KonjakuGsiAddressSearch.createGsiAddressSearch({ timeoutMs: 8000,
-    fetch: (u) => { seen = u; return Promise.resolve({ ok: true, json: async () => [] }); },
+  win.KonjakuGsiAddressSearch.createGsiAddressSearch({
+    readOutside: readOutsideWith((u) => { seen = u; return Promise.resolve({ ok: true, json: async () => [] }); }),
   }).searchAddress(q);
   return seen;
 };

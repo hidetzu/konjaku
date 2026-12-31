@@ -13,7 +13,7 @@ import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
 
-const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { track } = KonjakuTelemetry;
+const { GSI, readImage, readPixels, landforms, readOutside } = Konjaku, { track } = KonjakuTelemetry;
 const { readPlaceMemory, writePlaceMemory } = KonjakuPlaceMemory;
 const keep = KonjakuTabCache.createTabCache(() => sessionStorage);
 // landforms は、境目と同じ 1 つを使う。もう 1 つ作ると、同じタイルを 2 回読む
@@ -27,10 +27,10 @@ const answerPhotoHistory = KonjakuTabCache.mergeRequests(keep("photoHistory", Ko
 const answerLand = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
 const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover, answerPhotoHistory, photosAfter: "landform" });
 // 碑と散歩道は、最初の答えのあとに読む。読む部品も、そのときまで読まない
-const { createLateSource, fetchFile } = KonjakuStatic;
-const loadReadMonuments = createLateSource("./infra/nearby/monuments.js", "createReadMonuments", { fetchFile });
-const loadReadWalks = createLateSource("./infra/nearby/walks.js", "createReadWalks", { fetchFile });
-const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ timeoutMs: KonjakuStatic.TIMEOUT_MS });
+const { createLateSource } = KonjakuStatic;
+const loadReadMonuments = createLateSource("./infra/nearby/monuments.js", "createReadMonuments", { readOutside });
+const loadReadWalks = createLateSource("./infra/nearby/walks.js", "createReadWalks", { readOutside });
+const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside });
 KonjakuTop.start({ answerPoint, answerLand, answerBorder, readLandforms, readLandCovers, loadReadMonuments, loadReadWalks, track, searchAddress, readPlaceMemory, writePlaceMemory });
 
 document.documentElement.dataset.started = "";   // 最後まで動いた印

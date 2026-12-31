@@ -28,7 +28,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { dateString } from "../public/domain/record-date.js";
-import { loadScript } from "./unit/lib.mjs";
+import { loadScript, readOutsideWith } from "./unit/lib.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 // ⚠ **fixture は `git` に載せる**（2026-08-22。hidetzu/konjaku#204）。
@@ -138,7 +138,7 @@ const LINE = {
 };
 
 // ---- 出荷するコードをそのまま読む ----
-const { createGsiAddressSearch } = loadScript("infra/place/gsi-address-search.js", { AbortSignal }).KonjakuGsiAddressSearch;
+const { createGsiAddressSearch } = loadScript("infra/place/gsi-address-search.js").KonjakuGsiAddressSearch;
 
 let failed = 0, unverified = 0;
 const ok   = (m) => console.log(`  \x1b[32m✓\x1b[0m ${m}`);
@@ -195,7 +195,7 @@ const listeningFetch = async (url, init) => {
     return body;
   } };
 };
-const { searchAddress } = createGsiAddressSearch({ fetch: listeningFetch, timeoutMs: 8000 });
+const { searchAddress } = createGsiAddressSearch({ readOutside: readOutsideWith(listeningFetch) });
 const SHOWN = 8;   // 画面に出す件数
 
 // ⚠ **何で回したかを、⚠ 必ず名乗る**（2026-08-22。hidetzu/konjaku#204）。
@@ -224,13 +224,13 @@ const unfetched = [];
 const empty = [];
 for (const [w, expect] of WORDS) {
   missingFixture = ""; receivedTitles = [];
-  const { state, value, reason } = await searchAddress(w);
+  const { state, value, errorCode } = await searchAddress(w);
   if (ONLINE) await new Promise((s) => setTimeout(s, GAP_MS));
   if (missingFixture) { bad(`${w}: ${missingFixture}`); continue; }
   // 取れなかったことを「並びが悪い」と言い換えない。こちらの並べ替えは、この語について何も主張していない
   if (state === "unreachable") {
-    unfetched.push({ w, why: reason });
-    skip(`${w}: 応答を取得できませんでした（${reason}）。⚠ 判定できません`);
+    unfetched.push({ w, why: errorCode });
+    skip(`${w}: 応答を取得できませんでした（${errorCode}）。⚠ 判定できません`);
     continue;
   }
   if (state === "empty") { empty.push(w); skip(`${w}: 応答が 0 件でした。⚠ 判定できません`); continue; }

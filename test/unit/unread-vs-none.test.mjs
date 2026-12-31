@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findNearbyWith, loadScript } from "./lib.mjs";
+import { createReply, findNearbyWith, loadScript } from "./lib.mjs";
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
 
@@ -15,7 +15,7 @@ const createElement = () => {
     replaceChildren(...added) { this.children = []; this.append(...added); },
     remove() { if (this.parent) this.parent.children = this.parent.children.filter((x) => x !== this); this.parent = null; },
     addEventListener(type, act) { if (type === "click") this.press = act; }, setAttribute() {}, contains: () => false,
-    getContext: () => ({ clearRect() {}, drawImage() {}, putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    getContext: () => ({ clearRect() {}, drawImage(image) { if (!image) throw new TypeError("絵ではない"); }, putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
       getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }) }) };
   return element;
 };
@@ -32,8 +32,8 @@ const openSource = (reply) => {
       Promise.resolve().then(() => reply(url)).then((r) => { if (r) done(r); }, fail);
     }) });
   // 明治期の地図の 1 枚（拡大 16 の番号 1, y）を、画面が塗るときと同じ口で読む
-  const { GSI, loadImage, readPixels } = page.Konjaku, { longitude, latitude } = page.KonjakuGeo, at = (x, y) => ({ lon: longitude(x, 16), lat: latitude(y, 16) });
-  const landCovers = page.KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage: loadImage, readPixels });
+  const { GSI, readImage, readPixels } = page.Konjaku, { longitude, latitude } = page.KonjakuGeo, at = (x, y) => ({ lon: longitude(x, 16), lat: latitude(y, 16) });
+  const landCovers = page.KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
   const readTile = async (y) => { const states = []; await landCovers.readWithin({ northWest: at(1.25, y + .25), southEast: at(1.75, y + .75) }, { onMap: ({ state }) => states.push(state) }); return states.join(); };
   return { readTile, limits, expire: () => { for (const { stop } of limits) stop.abort(Object.assign(new Error("時間切れ"), { name: "TimeoutError" })); } };
 };
@@ -56,6 +56,37 @@ test("明治期の地図の 1 枚は、404 だけが「無い」。通信断と 
   assert.deepEqual(answers, ["unreachable", "unreachable", "unreachable", "ok"]);
   reply = () => new Response("", { status: 404 });
   assert.deepEqual([await read(2), await read(1), asked], ["absent", "ok", 5], "404 を「無い」と言わないか、読めた物を頼み直した");
+});
+
+// 明治期の 1 点と一帯、写真の 7 年代を、画面と同じ読む口につなぐ。reply(url) が返事。絵の中身が "壊れた" なら、絵に起こせない
+const openPictures = (reply) => {
+  const asked = [], page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "infra/past/gsi-photos.js", "domain/past/photo-history.js", "domain/point/bounds.js"], { document, ImageData: class {}, AbortSignal,
+    createImageBitmap: async (blob) => { if (blob === "壊れた") throw new Error("絵に起こせない"); return {}; }, fetch: async (url) => { asked.push(url); return reply(url); } });
+  const { GSI, readImage, readPixels, swaleArea } = page.Konjaku, ports = { tilesUrl: GSI, readImage, readPixels };
+  return { page, asked, swaleArea, landCovers: page.KonjakuGsiLandCover.createGsiLandCover(ports), photos: page.KonjakuGsiPhotos.createGsiPhotos(ports) };
+};
+const throwError = (name) => () => { throw Object.assign(new Error("x"), { name }); };
+const PICTURE_FAILURES = [["404", () => createReply("絵", 404), "absent", "notFound"], ["403", () => createReply("絵", 403), "unreachable", "refused"], ["429", () => createReply("絵", 429), "unreachable", "tooManyRequests"],
+  ["500", () => createReply("絵", 500), "unreachable", "serverError"], ["切れた", throwError("TypeError"), "unreachable", "noConnection"], ["時間切れ", throwError("TimeoutError"), "unreachable", "timeout"],
+  ["絵が壊れている", () => createReply("壊れた"), "unreachable", "badResponse"]];
+const HERE = { lon: 139.7967, lat: 35.6553 };
+for (const [name, fail, state, errorCode] of PICTURE_FAILURES) test(`明治期の 1 点と一帯、写真の 7 年代: ${name} は ${state}（${errorCode}）。読めなかったことは覚えず、次は読める`, async () => {
+  let reply = fail;
+  const { page, asked, swaleArea, landCovers, photos } = openPictures(() => reply()), { ERA_KEYS } = page.KonjakuPhotoHistory;
+  const around = { northWest: { lon: HERE.lon - .001, lat: HERE.lat + .001 }, southEast: { lon: HERE.lon + .001, lat: HERE.lat - .001 } };
+  const isRead = state === "absent" ? "absent" : "ok", readAll = async () => {
+    const found = [await landCovers.findAt(HERE), ...await Promise.all([...ERA_KEYS].map((key) => photos.findAt(HERE, key)))];
+    return { found: found.map((answer) => [answer.state, answer.errorCode]), tiles: { ...(await swaleArea(around)).tiles } };
+  };
+  const { found, tiles } = await readAll(), count = asked.length, all = tiles.ok + tiles.absent + tiles.unreachable;
+  assert.deepEqual(found, Array(8).fill([state, errorCode]));
+  assert.deepEqual([tiles[state], all > 0], [all, true], "一帯の枚数");
+  reply = () => createReply("絵");
+  const again = await readAll(), after = asked.length;
+  assert.deepEqual([again.tiles[isRead], after > count], [all, state !== "absent"], "無いことだけ、覚えている");
+  await readAll();
+  assert.equal(asked.length, after, "読めた物は、頼み直さない");
+  assert.equal(new Set(asked).size, 8 + all - 1, "一帯のうち 1 枚は、足元の 1 枚と同じ物");
 });
 
 test("選んでいた「写真」が、無いと分かれば知らせて席を外す。1 枚でも読めなければ、知らせず席も残す", async () => {

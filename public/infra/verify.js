@@ -22,6 +22,7 @@
 import * as KonjakuGeo from "../domain/point/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
+import * as KonjakuOutsideReader from "./outside-reader.js";
 import * as KonjakuStatic from "./static-json.js";
 
 const GSI = "https://cyberjapandata.gsi.go.jp/xyz";
@@ -74,29 +75,15 @@ function tileOf(point, z) {
 
 // ---- 画像タイル ----
 // Image の onerror では 404 と通信失敗を区別できない。だから fetch で取り、
-// HTTP のステータスを見てから画像に起こす。返すのは { state, image, status }。
+// HTTP のステータスを見てから画像に起こす。
 //
-// 失敗（unreachable）はキャッシュに残さない。残すと再試行が何もしなくなる。
-const imgCache = new Map();
-function loadImage(url) {
-  if (!imgCache.has(url)) imgCache.set(url, readImage(url));
-  return imgCache.get(url);
-}
-async function readImage(url) {
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    // 404 はサーバが「無い」と答えた確定的な不在。これは事実として使える。
-    // 403 はここに入れない。下の !r.ok に落ちて unreachable になり、
-    // キャッシュにも残らないので、拒否が解けたら再試行で取れる。
-    if (r.status === 404)
-      return { state: ABSENT, image: null, status: r.status };
-    if (!r.ok) { imgCache.delete(url); return { state: UNREACHABLE, image: null, status: r.status }; }
-    return { state: OK, image: await decodeImage(await r.blob()), status: r.status };
-  } catch (e) {
-    imgCache.delete(url);
-    return { state: UNREACHABLE, image: null, error: e.name };
-  }
-}
+// 読む口は、画面に 1 つだけ。同じ住所は 1 回だけ読み、読めなかったことは覚えない。覚えると再試行が何もしなくなる。
+const outside = KonjakuOutsideReader.createOutsideReader({ fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
+const readOutside = outside.read;
+/** 絵の答え。404 だけが「無い」。403 は入れない（拒否が解けたら読める）。 */
+const readImage = (url, source) => readOutside(url, { source, as: "blob", parse: decodeImage, isNotFound: ({ status }) => status === 404 });
+// 近くの高さの色だけが、まだこの形で受け取る
+const loadImage = async (url) => { const { state, value } = await readImage(url, "elevation"); return { state, image: value }; };
 // canvas を汚さずに読むため blob から起こす（GSI は ACAO:* を返すが、
 // blob 経由なら crossOrigin 属性の付け忘れで汚染される事故も起きない）。
 function decodeImage(blob) {
@@ -142,20 +129,9 @@ function readPixels(image, { left, top, size }) {
 //
 // ⚠ **tiles を ok / absent / unreachable に分けて返す。**⚠ **ここを潰すと掟の一行目に反する**
 //   （1 枚も読めていないのに「データがありません」と書くことになる）。
-const swaleTiles = new Map();
-function swaleTile(x, y, z) {
-  const k = `${z}/${x}/${y}`;
-  if (!swaleTiles.has(k)) swaleTiles.set(k, readSwaleTile(x, y, z, k));
-  return swaleTiles.get(k);
-}
-async function readSwaleTile(x, y, z, k) {
-  const res = await loadImage(`${GSI}/swale/${z}/${x}/${y}.png`);
-  // ⚠ **失敗は覚えない。**覚えると再試行が空振りする
-  if (res.state === UNREACHABLE) { swaleTiles.delete(k); return { state: UNREACHABLE, data: null }; }
-  if (res.state === ABSENT) return { state: ABSENT, data: null };
-  const g = ctx();
-  g.clearRect(0, 0, 256, 256); g.drawImage(res.image, 0, 0);
-  return { state: OK, data: g.getImageData(0, 0, 256, 256).data };
+async function readSwaleTile(x, y, z) {
+  const { state, value } = await readImage(`${GSI}/swale/${z}/${x}/${y}.png`, "landCover");
+  return { state, data: state === OK ? readPixels(value, { left: 0, top: 0, size: 256 }) : null };
 }
 
 // bounds の範囲を、z のタイル群から読んで数える。
@@ -186,7 +162,7 @@ async function swaleArea({ northWest, southEast }, z = 16) {
 
   const jobs = [];
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++)
-    jobs.push(swaleTile(tx, ty, z).then((r) => ({ tx, ty, ...r })));
+    jobs.push(readSwaleTile(tx, ty, z).then((r) => ({ tx, ty, ...r })));
   for (const { tx, ty, state, data: d } of await Promise.all(jobs)) {
     if (state !== OK) { tiles[state]++; continue; }
     tiles.ok++;
@@ -217,8 +193,7 @@ async function swaleArea({ northWest, southEast }, z = 16) {
 // ⚠ 国土地理院自身が「ベクトルタイル提供実験」と呼んでいる（レイヤ名が experimental_）。
 //   住所検索と同じで、止まりうる依存として扱う（掟: 外部APIは「止まりうる依存」として扱う）。
 //   読む所は 1 か所だけ。境目（入口で作る）と地図の塗りも、同じ物を使う。
-const landforms = KonjakuGsiLandform.createGsiLandform({
-  readStatic: (path) => KonjakuStatic.fetchFile(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
+const landforms = KonjakuGsiLandform.createGsiLandform({ readOutside });
 
 // ⚠ **明治期の凡例**（2026-10-03。`docs/adr/0110`）。⚠ **landform.json と同じ作法。**
 //   ⚠ **出典の字をそのまま持つ**（`public/data/swale-legend.json`）。⚠ **要約しない**（掟 3）。
@@ -232,59 +207,12 @@ function swaleLegend() {
 }
 
 
-// ---- 標高 ----
-// dem5a（5mメッシュ）を優先し、無ければ dem（10mメッシュ）に落とす。
-// 画像タイルと同じ3状態。素の fetch は 404 も通信断も同じ null にしていた。
-const demCache = new Map();
-async function fetchDem(src, z, x, y) {
-  const url = `${GSI}/${src}/${z}/${x}/${y}.txt`;
-  if (!demCache.has(url)) demCache.set(url, readDem(url));
-  return { url, ...(await demCache.get(url)) };
-}
-async function readDem(url) {
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    // 不在と読んでよいのは 404 だけ（403 は下の !r.ok で unreachable になる）
-    if (r.status === 404) return { state: ABSENT, text: null, status: r.status };
-    if (!r.ok) { demCache.delete(url); return { state: UNREACHABLE, text: null, status: r.status }; }
-    return { state: OK, text: await r.text(), status: r.status };
-  } catch (e) {
-    demCache.delete(url);   // 失敗を覚えると再試行が空振りする
-    return { state: UNREACHABLE, text: null, error: e.name };
-  }
-}
-
-async function elevation(point) {
-  const fact = { key: "elevation", label: "標高", method: "read", evidence: {}, caveat: null };
-  let unreachable = false;
-  for (const [src, z, mesh] of [["dem5a", 15, "5mメッシュ"], ["dem", 14, "10mメッシュ"]]) {
-    const t = tileOf(point, z);
-    const { url, state, text } = await fetchDem(src, z, t.x, t.y);
-    // 5m→10m の落とし方は「5mメッシュに無い」ときのためのもの。
-    // 通信で落ちたなら 10m も落ちる。順に待つと待ち時間が倍になるだけなので、
-    // ここで打ち切って「取れなかった」に倒す。
-    if (state === UNREACHABLE) { unreachable = true; break; }
-    if (!text) continue;
-    const v = text.trim().split("\n")[t.py]?.split(",")[t.px];
-    if (!v || v === "e") continue;          // e = 欠測
-    const m = Number(v);
-    if (!Number.isFinite(m)) continue;
-    return { ...fact, ok: true, state: OK, value: m,
-      evidence: { tile: url, pixel: [t.x, t.y, t.px, t.py], raw: v, source: mesh } };
-  }
-  // 1枚でも読めなかったなら「無い」とは言えない。読めなかった、とだけ言う。
-  if (unreachable)
-    return { ...fact, ok: false, state: UNREACHABLE, value: null, evidence: {},
-      note: "標高データを、うまく読み込めませんでした" };
-  return { ...fact, ok: false, state: ABSENT, value: null, note: "この地点の標高データが無い" };
-}
-
 // 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
 const tileSource = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, LATEST, tileOf, loadImage, readPixels, classify, landforms, swaleArea, elevation, swaleLegend, tileSource, STATE, TIMEOUT_MS };
-globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, loadImage, readPixels, classify,
-  landforms, swaleArea, elevation,
+export { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify, landforms, swaleArea, readOutside, swaleLegend, tileSource, STATE, TIMEOUT_MS };
+globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify,
+  landforms, swaleArea, readOutside,
   swaleLegend, tileSource,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋
