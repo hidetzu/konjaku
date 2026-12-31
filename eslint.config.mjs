@@ -18,6 +18,19 @@ const componentBoundary = [
   `TemplateElement[value.raw=${outside}]`,
 ].map((selector) => ({ selector, message: componentMessage }));
 
+// 地点は { lon, lat } の 1 つの値で渡す。順が lon, lat と lat, lon で混ざると、逆に渡しても落ちず、別の場所の答えが出る。
+const lonName = "(?!d[A-Z])(?:.*(?:[a-z0-9]Lon|[a-z0-9]Lng|[a-z0-9]Longitude)(?![a-z]).*|(?:.*[0-9_$])?(?:lon|lng|longitude|lo)(?![a-z]).*|.*経度.*)$";
+const latName = `(?!${lonName})(?!d[A-Z])(?:.*[a-z0-9](?:Lat|Latitude)(?![a-z]).*|(?:.*[0-9_$])?(?:lat|latitude|la)(?![a-z]).*|.*緯度.*)$`;
+const parameterNamed = (name) => `:matches(Identifier.params[name=/^${name}/], AssignmentPattern.params[left.name=/^${name}/])`;
+// 渡す側で見えるのは、lon、p.lon、+lon、Number(lon)、toLon(x) まで。配列で渡す所は見えない。
+const argumentPaths = ["name", "property.name", "argument.name", "argument.property.name", "callee.name", "callee.property.name", "arguments.0.name", "arguments.0.property.name"];
+const argumentNamed = (name) => `:matches(${argumentPaths.map((path) => `.arguments[${path}=/^${name}/]`).join(", ")})`;
+const pairOf = (node, named) => `${node}:has(> ${named(lonName)}):has(> ${named(latName)})`;
+const onePoint = [
+  { selector: pairOf(":function", parameterNamed), message: "地点は point を 1 つ受け取る（public/domain/point.js）。" },
+  { selector: pairOf(":matches(CallExpression, NewExpression)", argumentNamed), message: "地点は point を 1 つ渡す（public/domain/point.js）。" },
+];
+
 export default [
   { ignores: ["public/vendor/**", ".claude/worktrees/**"] },
   {
@@ -33,9 +46,11 @@ export default [
       "no-warning-comments": ["error", { terms: ["⚠", "docs/adr"], location: "anywhere" }],
     },
   },
+  // 検査（test/）は見ない。答えを別の計算で出すために、数を 2 つのまま扱う。
+  { files: ["public/**/*.js", "scripts/**/*.mjs", "*.js"], rules: { "no-restricted-syntax": ["error", ...onePoint] } },
   {
     files: ["public/components/**/*.js"],
-    rules: { "no-restricted-syntax": ["error", ...componentBoundary] },
+    rules: { "no-restricted-syntax": ["error", ...onePoint, ...componentBoundary] },
   },
   // 画面と検査の .js は、<script> で読む形。直下の .js（Worker）だけがモジュール。
   { files: ["**/*.js"], languageOptions: { sourceType: "script" } },
