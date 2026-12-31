@@ -96,15 +96,10 @@ const start = (parts) => {
     catch { return false; }
   };
   // どこから始めるかは application/place/select-place.js が決める。ここは、画面から読んで渡すだけ。
-  //   覚えの置き場は sessionStorage。どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
-  //   使えないときは、覚えていないのと同じ。
-  const MEMORY_KEY = KonjakuPlaceArg.MEMORY;
+  //   覚えは、どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
   const openedLl = new URLSearchParams(location.search).get("ll") ?? "";
-  let remembered = null, navigationType;
-  try {
-    remembered = sessionStorage.getItem(MEMORY_KEY);
-    navigationType = performance.getEntriesByType("navigation")[0]?.type;
-  } catch { remembered = null; }
+  let remembered = parts.readPlaceMemory(), navigationType;
+  try { navigationType = performance.getEntriesByType("navigation")[0]?.type; } catch { remembered = null; }
   const initial = KonjakuSelectPlace.startPlace({ remembered, linked: arg, ll: openedLl, navigationType,
     modeNames: [...document.querySelectorAll("#modes [data-mode]")].map((b) => b.dataset.mode), wasOnList: wasOnList() });
   // 狭い幅の、板の高さと見かた（下の「狭い幅の板」）。
@@ -124,12 +119,7 @@ const start = (parts) => {
 
   function memorize() {
     const text = KonjakuSelectPlace.describeMemory({ place: placeAt(place.origin), ll: openedLl, mode: currentMode, isAnswerOpen: heightMode !== "map", isFromMemory: initial.isFromMemory });
-    if (text === null) return;
-    try {
-      // 先に消す。置けなかったときに、前の場所を残さない
-      sessionStorage.removeItem(MEMORY_KEY);
-      sessionStorage.setItem(MEMORY_KEY, text);
-    } catch { /* 置けなくても、この画面は動く */ }
+    if (text !== null) parts.writePlaceMemory(text);
   }
   if (!initial.isFromMemory) memorize();
   // 「戻る」で画面がそのまま返ってきたら、いま出ている場所を覚え直す。

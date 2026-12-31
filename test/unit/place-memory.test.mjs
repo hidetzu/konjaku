@@ -46,3 +46,17 @@ test("覚えの from に読めるのは、計測の入口の 5 つだけ。画�
   for (const from of ["saved", "hereEarlier", "kept", "toString", "", null, 1])
     assert.equal(seen(open(JSON.stringify({ lat: 35.7, lon: 139.6, from, ll: "", mode: "map", open: true, saved: false }))).entry, "default", String(from));
 });
+
+test("置き場が使えなければ、覚えていないのと同じ。いっぱいで置けなければ、前の場所も残さない", () => {
+  const KEY = "konjaku-place-v1", from = (sessionStorage) => loadScript("source/place/place-memory.js", { sessionStorage }).KonjakuPlaceMemory;
+  const store = (kept, setItem = (k, v) => kept.set(k, v)) => ({ getItem: (k) => kept.get(k) ?? null, removeItem: (k) => kept.delete(k), setItem });
+  const refuse = () => { throw new Error("使えない"); }, broken = from({ getItem: refuse, removeItem: refuse, setItem: refuse });
+  assert.equal(broken.readPlaceMemory(), null);
+  broken.writePlaceMemory("字");
+
+  const kept = new Map(), usual = from(store(kept));
+  usual.writePlaceMemory("前の字"); usual.writePlaceMemory("字");
+  assert.deepEqual([[...kept], usual.readPlaceMemory()], [[[KEY, "字"]], "字"]);
+  from(store(kept, refuse)).writePlaceMemory("次の字");
+  assert.equal(usual.readPlaceMemory(), null);
+});
