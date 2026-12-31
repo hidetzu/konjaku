@@ -794,6 +794,7 @@
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
     近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
       ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
+    mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     tallBtn.hidden = false;   // 読めなかったときも、共有・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
     未着 = lon !== px2lon(cx) || lat !== px2lat(cy);   // 待つ間に、また動かしていることがある
@@ -1537,7 +1538,8 @@
 
   // 重ねると名が出る。大事なことは、板と一覧が言う。ここは、同じ字をもう 1 度見せるだけ。
   mapHint = createMapHint(map, {
-    isEnabled: () => !狭い, getMarks: 見えている印, getObstacles: () => [...印の所(), ...箱たち(浮くもの)],
+    isEnabled: () => !狭い, getView: () => [画面.left, 画面.top, 画面.w, 画面.h, 見る, era?.id].join(),
+    getMarks: 見えている印, getObstacles: () => [...印の所(), ...箱たち(浮くもの)],
     describeMark: (mark) => (mark.種類 === "ここ" ? null : 見る === "near" ? 近く.describeMark(mark) : { name: edgeText.textContent }),
     colorNameAt: ({ x, y }) => (塗り終えた && 塗るもの() && !era ? paintedNameAt(画面.left + x, 画面.top + y) : ""),
   });

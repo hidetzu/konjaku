@@ -44,6 +44,15 @@ test("塗った絵: その画素の名を言う。色の無い所、凡例に無
     ["凡例に無い", 1, 0, ""], ["隣の、読めていないタイル", 256, 0, ""]]) assert.equal(pixelNameAt(left + x, top + y, tiles, ["田", "湿地"]), expected, label);
 });
 
+test("明治期の色: どの色に重ねても、凡例と同じ名を言う", () => {
+  const { SWALE, classify, toNamedCounts } = loadScript("swale.js").KonjakuSwale, names = SWALE.map((c) => c.name);
+  SWALE.forEach((c, i) => {
+    const pixels = new Uint8Array(256 * 256), counts = new Uint32Array(256); pixels[0] = i + 1; counts[i + 1] = 1;
+    const name = pixelNameAt(0, 0, new Map([["0,0", pixels]]), names);
+    assert.equal(name, classify(...c.rgb).name); assert.deepEqual([...toNamedCounts(counts).keys()], [name]);
+  });
+});
+
 const place = (x, y, obstacles) => { const r = placeHint({ point: { x, y }, gap: 20, width: 100, height: 40, bounds: { width: 400, height: 300 }, obstacles }); return [r.x, r.y]; };
 
 test("置く所: 印のすぐ上。入らないか、ほかのものに掛かるときは、下、右、左", () => {
