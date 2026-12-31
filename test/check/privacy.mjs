@@ -157,9 +157,10 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
 // ---- 端末に残す物 ----
 //   残す口を、コードから数える。増えたら、文を直してから、ここに足す。
 //   take.js の 1 つは、受け取った件数。一覧がすぐ読んで消すので、残る物ではない（消えることは test/render/next.mjs が見る）。
+//   source/tab-cache.js は、source/land.js の控えの移す先。残す物は同じ（場所ごとの読んだ結果。このタブだけ）で、つないだら source/land.js の 1 つを外す。
 //   何が残るかは、画面を動かして見る（test/render/privacy.mjs）。
 {
-  const failures = [], button = {}, keepingApi = { "source/land.js": 1, "source/measure/measure.js": 1, "source/saved/saved-places.js": 1, "pages/take.js": 1, "pages/theme.js": 1, "pages/top.js": 1 };
+  const failures = [], button = {}, keepingApi = { "source/land.js": 1, "source/measure/measure.js": 1, "source/saved/saved-places.js": 1, "source/tab-cache.js": 1, "pages/take.js": 1, "pages/theme.js": 1, "pages/top.js": 1 };
   const stripComments = (f) => read(`public/${f}`).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
   const all = readdirSync(join(ROOT, "public"), { recursive: true }).map(String).filter((f) => /\.(js|html)$/.test(f));
   for (const f of all) {

@@ -1,0 +1,65 @@
+// タブの控え（public/source/tab-cache.js）。控える物、控えない物、使えない端末、前の版の控え。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadScript } from "../lib.mjs";
+
+const { KonjakuTabCache, KonjakuAnswerType } = loadScript(["domain/point.js", "domain/answer.js", "source/tab-cache.js"]);
+const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.7967, lat: 35.6553 }, KEY = "konjaku:land:v3:35.65530,139.79670";
+const createStorage = (entries = {}) => {
+  const kept = new Map(Object.entries(entries));
+  return { kept, getItem: (key) => kept.get(key) ?? null, setItem: (key, text) => { kept.set(key, text); } };
+};
+const plain = (value) => JSON.parse(JSON.stringify(value));
+// 2 回頼み、読みに行った回数と、2 回目の答えを返す
+const askTwice = async (getStorage, found) => {
+  let count = 0;
+  const read = KonjakuTabCache.createTabCache(getStorage)("landCover", async (point) => { assert.equal(point, POINT); count++; return found; });
+  assert.deepEqual(plain(await read(POINT)), plain(found));
+  return { second: plain(await read(POINT)), count };
+};
+const answer = (state, fields = {}) => createAnswer({ state, ...fields });
+const eras = (...states) => ({ eras: states.map((state) => ({ key: "1936", answer: answer(state) })) });
+
+test("決まった答えは控え、次からは読みに行かない。「無い」も答えなので控える", async () => {
+  for (const found of [answer("ok", { value: { key: "paddy" }, evidence: { tile: "t" } }), answer("empty", { reason: "unknownColor" }), answer("absent"), eras("ok", "empty", "absent")]) {
+    const storage = createStorage(), { second, count } = await askTwice(() => storage, found);
+    assert.deepEqual([second, count], [plain(found), 1]);
+    assert.deepEqual([...storage.kept].map(([key, text]) => [key, JSON.parse(text)]), [[KEY, { landCover: plain(found) }]]);
+  }
+});
+
+test("読めなかった答えと、一部だけの答えは控えない。年代は、1 つでも読めなければ控えない", async () => {
+  for (const found of [answer("unreachable"), answer("partial", { value: {} }), eras("ok", "unreachable")]) {
+    const storage = createStorage(), { count } = await askTwice(() => storage, found);
+    assert.deepEqual([count, storage.kept.size], [2, 0]);
+  }
+});
+
+test("同じ場所のほかの答えを消さない。待つあいだに控えられた物も残す", async () => {
+  const storage = createStorage(), cache = KonjakuTabCache.createTabCache(() => storage);
+  const [landform, landCover] = [answer("absent", { source: "landform" }), answer("absent", { source: "landCover" })];
+  let finish;
+  const slow = cache("landform", () => new Promise((resolve) => { finish = () => resolve(landform); }))(POINT);
+  await cache("landCover", async () => landCover)(POINT);
+  finish(); await slow;
+  assert.deepEqual(JSON.parse(storage.kept.get(KEY)), { landform: plain(landform), landCover: plain(landCover) });
+});
+
+test("使えない・いっぱい・壊れた控えでも、答えは出る", async () => {
+  const found = answer("absent"), full = { getItem: () => null, setItem: () => { throw new Error("QuotaExceeded"); } };
+  for (const getStorage of [() => { throw new Error("SecurityError"); }, () => null, () => full]) assert.deepEqual(await askTwice(getStorage, found), { second: plain(found), count: 2 });
+  for (const broken of ["{", "null", "[]", "3", "\"字\""]) {
+    const storage = createStorage({ [KEY]: broken });
+    assert.equal((await askTwice(() => storage, found)).count, 1, broken);
+    assert.deepEqual(JSON.parse(storage.kept.get(KEY)), { landCover: plain(found) }, broken);
+  }
+});
+
+test("前の版の控えは、読まず、消さず、書き替えない。版を戻せば、そのまま読める", async () => {
+  const oldKey = KEY.replace("v3", "v2"), oldText = JSON.stringify({ meijiPoint: { value: "田" }, landCover: { value: "田" } });
+  const storage = createStorage({ [oldKey]: oldText }), { count } = await askTwice(() => storage, answer("absent"));
+  assert.equal(count, 1);
+  assert.equal(storage.kept.get(oldKey), oldText);
+  assert.deepEqual([...storage.kept.keys()], [oldKey, KEY]);
+});
