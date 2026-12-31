@@ -15,19 +15,20 @@ const recordDrawn = (parts) => {
     return { left, top, right, bottom, width, height, parent: element.parentElement?.id ?? "", text: element.textContent.replace(/\s+/g, " ").trim(), image };
   };
   const record = () => {
-    observer.disconnect(); frames++;
     const seen = Object.fromEntries(Object.entries(parts).map(([name, selector]) => [name, read(selector)])), text = JSON.stringify(seen);
     if (text !== last) log.push({ at: since(), seen });
     last = text;
   };
+  const drawn = () => { observer.disconnect(); frames++; record(); };
   const tick = () => {
-    observer?.disconnect(); observer = new ResizeObserver(record);   // 毎回作ると、画面の見張りのあとに呼ばれる
+    observer?.disconnect(); observer = new ResizeObserver(drawn);   // 毎回作ると、画面の見張りのあとに呼ばれる
     if (document.documentElement) observer.observe(document.documentElement);
     next(tick);
   };
   next(tick);
   window.takeDrawn = async () => {
-    for (let i = 0; i < 2; i++) await new Promise((done) => next(done));   // いまの姿も、控えてから渡す
+    if (!frames) for (let i = 0; i < 2; i++) await new Promise((done) => next(done));   // 前に渡してから、まだ 1 度も描かれていない
+    record();   // いまの姿も渡す
     const taken = { log, frames, now: since() };
     log = []; frames = 0;
     return taken;
