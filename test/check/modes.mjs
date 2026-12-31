@@ -24,7 +24,7 @@ const yearOf = (state, blank = false, id = "e") => ({ id, state, blank });
 const seven = (...s) => ({ state: "x", eras: Array.from({ length: 7 }, (_, i) => yearOf(s[i] ?? s.at(-1), false, `e${i}`)) });
 
 // 地形と明治期は、もう見分けた物を受け取る。答えからの見分けは、1 点の答えの計算の検査が見る
-const availability = { "在る": ["ok", "ok"], "無い": ["absent", "absent"], "読めない": ["unreachable", "unreachable"], "途中": [undefined, "pending"], "まだ届いていない": [null, "pending"] };
+const availability = { "在る": ["ok", "ok"], "無い": ["absent", "absent"], "読めない": ["unreachable", "unreachable"], "途中": [undefined, "pending"], "まだ届いていない": [null, "pending"], "知らない字": ["まだ無い字", "unreachable"] };
 const photo = {
   "7 年代とも在る": [seven("ok"), "ok", 7, 0],
   "1 年代だけ在る": [seven("ok", "absent"), "ok", 1, 0],

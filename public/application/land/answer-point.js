@@ -47,6 +47,15 @@ const createAnswerLandform = ({ landforms }) => async (point) => {
  * @property {import("../../domain/land/select-headline.js").Headline | null} headline  地形と明治期の両方が届いてから
  */
 
+// 約束した形か。控えが壊れていたり、知らない形が来たら「読めない」にする。「無い」と言うのは、無いと確かめたときだけ
+const EMPTY_REASONS = ["noClass", "unknownCode", "unknownColor"];
+const HAS_VALUE = {
+  landform: (value) => !!(value?.natural?.key && value.artificial?.state && value.origins?.natural && (!value.artificial.value || value.origins.artificial)),
+  landCover: (value) => !!value?.key,
+};
+const isKnown = (name, answer) => answer?.state === "ok" || answer?.state === "partial" ? HAS_VALUE[name](answer.value)
+  : answer?.state === "empty" ? EMPTY_REASONS.includes(answer.reason) : answer?.state === "absent" || answer?.state === "unreachable";
+
 // 地図が在れば、この点に区分が無くても選べる。まわりには在る
 const availabilityOf = (answer) => !answer ? null
   : answer.state === "absent" || answer.state === "unreachable" ? answer.state : "ok";
@@ -82,7 +91,8 @@ const createAnswerPoint = ({ answerLandform, findLandCover, answerPhotoHistory, 
     });
     return answer;
   };
-  const ask = (name, read) => read(point).catch(() => createAnswer({ state: "unreachable" })).then((answer) => receive(name, answer));
+  const unread = () => createAnswer({ state: "unreachable" });
+  const ask = (name, read) => read(point).then((answer) => isKnown(name, answer) ? answer : unread(), unread).then((answer) => receive(name, answer));
 
   const landform = ask("landform", answerLandform), landCover = ask("landCover", findLandCover);
   const readPhotos = async () => {

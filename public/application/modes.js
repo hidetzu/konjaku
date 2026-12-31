@@ -35,12 +35,15 @@ const classifyPhoto = (v) => {
   return { state, eras, unread };
 };
 
+// 1 点の答えから見分けた字を受け取る。まだ届いていなければ null か undefined
+const stateOf = (availability) => availability == null ? PENDING : availability === OK || availability === ABSENT ? availability : UNREACHABLE;
+
 // 渡すのは { landform, landCover, photos }。まだ返っていないものは、渡さなくてよい。
 //   landform と landCover は、もう見分けた物（1 点の答えの availability）。写真も、そちらへ移したら、このファイルは消す。
 const classify = ({ landform, landCover, photos } = {}) => ({
   map: { state: OK },                 // 地図は、いつも在る
-  land: { state: landform ?? PENDING },
-  meiji: { state: landCover ?? PENDING },
+  land: { state: stateOf(landform) },
+  meiji: { state: stateOf(landCover) },
   photo: classifyPhoto(photos),
 });
 

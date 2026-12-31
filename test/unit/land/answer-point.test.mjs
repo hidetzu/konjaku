@@ -7,7 +7,7 @@ import { loadScript } from "../lib.mjs";
 const { KonjakuAnswerPoint, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js"]);
 const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.8, lat: 35.6 };
 const natural = { key: "lowland", displayKey: "lowland" }, paddy = { key: "paddy", displayKey: "paddy", isLine: false };
-const LANDFORM = createAnswer({ state: "ok", value: { natural, artificial: createAnswer({ state: "absent" }), isCoarse: false } });
+const LANDFORM = createAnswer({ state: "ok", value: { natural, artificial: createAnswer({ state: "absent" }), isCoarse: false, origins: { natural: { why: "", risk: "" }, artificial: null } } });
 const LAND_COVER = createAnswer({ state: "ok", value: paddy });
 const historyOf = (...states) => ({ eras: states.map((state, i) => ({ key: String(i), answer: createAnswer({ state }) })) });
 const PHOTOS = historyOf("absent", "ok");
@@ -76,10 +76,12 @@ test("届くたびに、その時点の答えを渡す。見出しは、地形�
 test("その見かたを選べるか: 地図が在れば、この点に区分が無くても選べる。読めないと、無いを分ける", async () => {
   for (const [state, expected] of [["ok", "ok"], ["partial", "ok"], ["empty", "ok"], ["absent", "absent"], ["unreachable", "unreachable"]]) {
     const value = ["ok", "partial"].includes(state) ? LANDFORM.value : null;
-    assert.equal((await answersOf({ landform: createAnswer({ state, value }) })).availability.landform, expected, state);
-    if (state !== "partial") assert.equal((await answersOf({ landCover: createAnswer({ state, value: value && paddy }) })).availability.landCover, expected, state);
+    const reason = state === "empty" ? "noClass" : null;
+    assert.equal((await answersOf({ landform: createAnswer({ state, value, reason }) })).availability.landform, expected, state);
+    if (state !== "partial") assert.equal((await answersOf({ landCover: createAnswer({ state, value: value && paddy, reason }) })).availability.landCover, expected, state);
   }
   assert.equal((await answersOf({ landCover: createAnswer({ state: "empty", reason: "unknownColor" }) })).availability.landCover, "ok");
+  assert.equal((await answersOf({ landform: createAnswer({ state: "empty", reason: "unknownCode" }) })).availability.landform, "ok");
 });
 
 test("写真を選べるか: 1 つでも残っていれば選べる。無ければ、読めない年代が在るうちは「無い」と言わない", async () => {
@@ -130,4 +132,30 @@ test("写真の口を渡さなければ、写真は頼まず、選べるかは�
   await answerPoint(POINT, { onUpdate: (found) => updates.push(found) }).done;
   assert.deepEqual([updates.length, updates.at(-1).photoHistory, updates.at(-1).availability.photo, updates.at(-1).headline.from], [2, null, null, "landCover"]);
   assert.equal(await answerPoint(POINT).landform, LANDFORM);
+});
+
+// 前の版の控え、壊れた控え、まだ知らない形。どれも、読む部品は返さない
+const STRANGE = { "読めたと言うのに値が無い": createAnswer({ state: "ok" }), "一部だけ読めたと言うのに値が無い": createAnswer({ state: "partial" }), "値の中身が別の形": createAnswer({ state: "ok", value: { value: "田" } }),
+  "知らない訳": createAnswer({ state: "empty", reason: "まだ無い訳" }), "訳が無い": createAnswer({ state: "empty" }), "知らない種類": createAnswer({ state: "まだ無い種類", value: paddy }),
+  "印の無い、前の形": { ok: false, value: null }, "答えでない物": 3 };
+
+test("知らない形の答えは、どれも「読めない」。「無い」とも、選べるとも言わない", async () => {
+  for (const [name, answer] of Object.entries({ ...STRANGE, "何も返らない": null })) {
+    const both = await answersOf({ landform: answer, landCover: answer });
+    assert.deepEqual([both.availability.landform, both.availability.landCover, both.landform.state, both.landCover.state], Array(4).fill("unreachable"), name);
+    assert.deepEqual([...both.headline.gaps], ["bothUnread"], name);
+  }
+});
+
+test("壊れた控えがタブに在っても、「無い」と言わず「読めない」と言う。見かたの状態も、画面へ渡す字も", async () => {
+  const loaded = loadScript(["domain/point.js", "domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "application/modes.js", "text/land-names.js"]);
+  const refuse = async () => { throw new Error("控えが在るのに読みに行った"); };
+  for (const [name, answer] of Object.entries(STRANGE)) {
+    const kept = JSON.stringify({ landform: answer, landCover: answer }), keep = loaded.KonjakuTabCache.createTabCache(() => ({ getItem: () => kept, setItem: refuse }));
+    let found;
+    await loaded.KonjakuAnswerPoint.createAnswerPoint({ answerLandform: keep("landform", refuse), findLandCover: keep("landCover", refuse) })(POINT, { onUpdate: (update) => { found = update; } }).done;
+    const { land, meiji } = loaded.KonjakuModes.classify(found.availability), { toLandformView, toLandCoverView } = loaded.KonjakuLandNames;
+    assert.deepEqual([land.state, meiji.state, toLandformView(found.landform).state, toLandCoverView(found.landCover).reason], Array(4).fill("unreachable"), name);
+    assert.deepEqual({ ...toLandCoverView(await keep("landCover", refuse)(POINT)) }, { kind: "none", reason: "unreachable" }, `${name}。くわしく画面が、もう一度聞いたとき`);
+  }
 });
