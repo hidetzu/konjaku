@@ -1487,13 +1487,17 @@
   addEventListener("pointerdown", () => { if (drag) finish(); }, true);
   // 続けて 2 回押しても、1 回と同じ（見分けは tap.js）。1 回目で地図が動き、板も出るので、同じ所の 2 回目は、別の場所や板のボタンに当たる。
   let previousPress = null, isSecond = false;
+  // 指の押しでは、離したあとに、そのとき指の下に在る物へ click が届く。地図の印を押して板が上がると、同じ押しが板のボタンに当たる。
+  //   地図が受け終えた押しの click は、どこにも渡さない。次の押しが始まったら、忘れる。
+  let isTakenByMap = false;
   addEventListener("pointerdown", (e) => {
     if (!e.isPrimary) return;
+    isTakenByMap = false;
     const press = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     isSecond = KonjakuTap.isRepeat(previousPress, press);
     if (!isSecond) previousPress = map.contains(e.target) ? press : null;
   }, true);
-  addEventListener("click", (e) => { if (isSecond && e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);   // detail 0 は、キーボードの押し
+  addEventListener("click", (e) => { if ((isSecond || isTakenByMap) && e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);   // detail 0 は、キーボードの押し
   map.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
     if (!e.isPrimary) return;
@@ -1511,6 +1515,7 @@
     onDrag(e);
     const { isToClose } = drag;
     if (finish() || isSecond) return;
+    isTakenByMap = true;
     if (isToClose) q.blur(); else tap(e);
   });
   map.addEventListener("pointercancel", (e) => { if (e.pointerId === drag?.id) finish(); });

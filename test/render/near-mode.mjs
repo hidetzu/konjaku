@@ -458,6 +458,56 @@ addCase("番号とごく近い所では「ここ」の点が上に出て、番�
   return "少しずれていれば点が上、真上なら番号が上";
 }, { setup: watchTime });
 
+// 指の押しの click は、離したあとに、そのとき指の下に在る物へ届く。地図を押すと板が上がるので、板のボタンが来る所を押す。
+//   マウスの click は、押し始めた地図へ届く。ボタンの来る所は、マウスで押して測る
+addCase("地図を指で 1 回押して上がった板のボタンに、同じ押しが当たらない。自分で押せば効く", null, async (page) => {
+  const app = () => page.evaluate(() => ({ tall: document.getElementById("app").dataset.tall, saved: document.getElementById("save").getAttribute("aria-pressed") }));
+  const middle = (sel) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
+  const reopen = async (path) => { await page.evaluate(() => sessionStorage.clear()); await page.goto(NEXT_BASE + path); await waitAnswerShown(page); };
+  // at を指で 1 回押す。click が id のボタンへ届いたのに、何も起きないこと
+  const tapOnce = async (id, at, before, after) => {
+    await page.waitForTimeout(600);   // 続けて 2 回押したことにしない
+    const isMap = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button, a"); }, [at.x, at.y]);
+    must(isMap && (await app()).tall === before, `${id}: 押す前の所が、地図でない（この検査が何も見ていない）`);
+    await page.evaluate(() => { window.clicked = null; addEventListener("click", (e) => { window.clicked = e.target.closest("button, a")?.id ?? ""; }, true); });
+    await page.touchscreen.tap(at.x, at.y);
+    await page.waitForTimeout(500);   // 当たっていれば、このあいだに画面が移るか、保存される
+    const pathname = new URL(page.url()).pathname;
+    must(pathname === "/", `${id}: 地図を 1 回押しただけで、${pathname} へ移った`);
+    const now = await app(), clicked = await page.evaluate(() => window.clicked);
+    must(now.saved === "false", `${id}: 地図を 1 回押しただけで、保存された`);
+    must(clicked === id, `${id}: 同じ押しの click が、ボタンに届いていない（この検査が何も見ていない）: ${clicked}`);
+    must(now.tall === after, `${id}: 地図を押したのに、板が ${after} まで上がらない: ${now.tall}`);
+  };
+  const tapButton = async (id) => { await page.waitForTimeout(600); const at = await middle(`#${id}`); await page.touchscreen.tap(at.x, at.y); };
+
+  // 地面を押すと、答えの段が上がる
+  await waitAnswerShown(page);
+  await page.mouse.click(60, 200); const ground = await middle("#save");
+  await reopen("/"); await tapOnce("save", ground, "map", "hint");
+  await tapButton("save"); await waitFor(page, () => document.getElementById("save").getAttribute("aria-pressed") === "true", "「保存」を自分で押すと、保存される", null, 5000);
+  await tapButton("save"); await waitFor(page, () => document.getElementById("save").getAttribute("aria-pressed") === "false", "もう一度押すと、外れる", null, 5000);
+
+  // 「近く」の境目の印を押すと、くわしい説明まで上がる
+  //   碑も散歩道も無い金沢で見る。一覧が長いと、行を見せるために板が送られ、ボタンが上へ逃げる
+  await reopen(`/?ll=${spot["金沢"]}`); await toNearby(page);
+  let at = { x: 100, y: 400 }, isUnder = false;
+  for (let i = 0; i < 5 && !isUnder; i++) {   // 境目の行の長さで板の高さが変わるので、合うまで置き直す
+    const me = await middle(".me");
+    await provideBorder(page, [(at.x - me.x) * onePx, -(at.y - me.y) * onePx]); await move(page, "豊洲"); await move(page, "金沢");
+    await waitFor(page, ({ x, y }) => { const r = document.querySelector("#nearby .near-dot--border")?.getBoundingClientRect(); return r && Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y) < 18; }, "境目の印が来る", at);
+    const ring = await middle("#nearby .near-dot--border");
+    await page.waitForTimeout(600); await page.mouse.click(ring.x, ring.y); at = await middle("#deepLink");
+    isUnder = Math.abs(ring.x - at.x) < 20 && Math.abs(ring.y - at.y) < 20;   // ボタンの真ん中が、印の押せる広さ（44px）に入る
+    await page.evaluate(() => document.getElementById("tall").click());
+  }
+  must(isUnder, "「くわしく」の来る所に、印を置けない（この検査が何も見ていない）");
+  await tapOnce("deepLink", at, "hint", "more");
+  must(await page.evaluate(() => !!document.querySelector(".near-list [aria-current] .near-list__mark--border")), "印を押したのに、境目の行が選ばれない");
+  await tapButton("deepLink"); await page.waitForURL((u) => u.pathname === "/deep", { timeout: 5000 });
+  return "地面と「保存」・境目の印と「くわしく」";
+}, { viewport: { width: 390, height: 844 }, hasTouch: true });
+
 // 出典の押せる広さ（44px）は、見えている札より上へ広い。そこへ印を持ってくる。答えの段の高さで札が動くので、掛かるまで置き直す。
 const underAttrib = (page, sel) => page.evaluate((sel) => { const box = document.getElementById("attribText").getBoundingClientRect(), me = document.querySelector(".me").getBoundingClientRect(), to = { x: box.right - 30, y: box.top - 10 };
   const marks = [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, el = document.elementFromPoint(x, y);
