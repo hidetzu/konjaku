@@ -53,6 +53,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
+<link rel="stylesheet" href="./components/button/button.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/saved.css">
 <link rel="stylesheet" href="./pages/read-wide.css">
@@ -112,7 +113,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <h2 class="list__emptyH">まだ 1 件も保存していません</h2>
     <p class="list__emptyP">地図で「☆ 保存」を押すと、ここに並びます。
       別の端末の分は、合言葉で受け取れます。</p>
-    <a class="list__find" href="./">地図へ</a>
+    <a class="button button--page button--main list__find" href="./">地図へ</a>
   </section>
 
   <p class="list__note" id="listNote" hidden>保存した場所は、この端末に残っています。</p>
@@ -123,7 +124,7 @@ document.addEventListener("DOMContentLoaded", function () {
        保存にまつわる管理は、この画面 1 か所に集める。
        1 件も保存していないうちは出さない（渡すものが無い）。 -->
   <div class="list__give">
-  <button class="list__hand" id="crossDev" type="button" hidden>
+  <button class="button button--page button--wide list__hand" id="crossDev" type="button" hidden>
     <svg class="share__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg><span>別の端末に共有</span>
   </button>
   </div>
@@ -160,7 +161,7 @@ document.addEventListener("DOMContentLoaded", function () {
       <p class="code__word" id="codeWord"></p>
       <p class="code__note" id="codeLeft"></p>
   </div>
-  <button class="code__close" id="codeClose" type="button" data-say="close"></button>
+  <button class="button button--wide button--dismiss code__close" id="codeClose" type="button" data-say="close"></button>
 </section>
 
 

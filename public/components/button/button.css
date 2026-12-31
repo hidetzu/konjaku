@@ -1,0 +1,22 @@
+/* ボタン。見た目だけの部品で、字と動きは画面が持つ。どこに置くかと、いつ出すかは、画面の CSS。
+   値は、画面の CSS に在ったときのまま（印と字の間の .375rem も）。
+   中の余白を変えたい画面は、--button-padding に値だけを渡す。 */
+.button{
+  display:flex; align-items:center; justify-content:center; gap:.375rem;
+  min-height:var(--tap); padding:var(--button-padding, 0 var(--pad-md));
+  border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
+  font:inherit; font-size:var(--text-xs); font-weight:700; color:var(--action);
+  text-decoration:none; cursor:pointer;
+}
+.button[hidden]{display:none}
+.button:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+/* 板の中でなく、ページにじかに置く物。字が 1 段大きい。 */
+.button--page{font-size:var(--text-sm2)}
+/* 幅いっぱいに置く物。中の余白は、ブラウザの既定のまま。幅は、置く画面が決める。 */
+.button--wide{padding:revert}
+/* 閉じるだけの物。字は青にせず、ブラウザの既定の色のまま。 */
+.button--dismiss{color:revert}
+/* いちばん押してほしい物。塗りだけで、枠も印も無い。 */
+.button--main{gap:normal; border:0}
+.button--main,.button[aria-pressed="true"]{background:var(--action); color:var(--action-ink)}
+.button[aria-pressed="true"]{border-color:var(--action)}
