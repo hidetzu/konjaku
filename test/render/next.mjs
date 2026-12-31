@@ -6833,6 +6833,139 @@ CASES.push({
   });
 }
 
+// スマホでは、土地の区分が無い所も、読めない所も、答えを待つあいだも保存できる。
+//   区分が無い・読めない・届かないときは、何も付けない。
+{
+  const listSaved = (page) => page.evaluate(() => KonjakuSaved.load(localStorage).list);
+  const isAt = (r, ll) => 同じ所(r, { lat: Number(ll.slice(3).split(",")[0]), lon: Number(ll.split(",")[1]) });
+  const press = async (page) => { await page.locator("#save").click(); await waitForWrite(page); };
+  // 区分の返事を、この検査が決める。answer は "none"（404）・"unread"（切れる）・"real"。gate が在るあいだは待たせる
+  const controlGround = async (page) => {
+    page.ground = { answer: "real", gate: null, held: 0 };
+    await page.route(/experimental_landformclassification/, async (r) => {
+      if (page.ground.gate) { page.ground.held++; await page.ground.gate.promise; }
+      if (page.ground.answer === "none") return r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" });
+      return page.ground.answer === "unread" ? r.abort() : r.fallback();
+    });
+    await page.route(/LonLatToAddress/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" }));   // 町の名前は取れない
+    page.hold = () => { let open; const promise = new Promise((ok) => { open = ok; }); page.ground.gate = { promise }; return () => { page.ground.gate = null; open(); }; };
+  };
+  // 土地の区分の返事が済んだ。見出しの字は見ない（明治期の答えが出ることがある）。説明を開くボタンは、済むと出る
+  const waitSettled = (page) => 待つ(page, () => !document.getElementById("tall").hidden && document.getElementById("gloss").textContent !== KonjakuAnswer.MAP.途中, "区分の返事");
+  const openHeld = async (page) => {
+    const release = page.hold();
+    await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+    await 待つ(page, () => document.getElementById("save").checkVisibility() && document.getElementById("gloss").textContent === KonjakuAnswer.MAP.途中, "答えを待つあいだの保存");
+    must(page.ground.held > 0, "区分の返事を待たせていない（この検査が何も見ていない）");
+    return release;
+  };
+  const start = { path: "/about", origin: NEXT_BASE, viewport: { width: 390, height: 700 }, setup: controlGround };
+  for (const [answer, label] of [["none", "無い"], ["unread", "読めない"]]) CASES.push({
+    ...start, name: `土地の区分が${label}場所も保存でき、一覧から地図で開ける`,
+    async check(page) {
+      page.ground.answer = answer;
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+      await waitSettled(page);
+      must(!await page.locator("#share").isVisible(), "区分が読めているか、共有のボタンの出し方が変わった");
+      await press(page); await page.waitForTimeout(800);
+      const list = await listSaved(page);
+      must(list.length === 1 && isAt(list[0], TOYOSU) && !list[0].value && !list[0].gloss, `控えが違う: ${JSON.stringify(list)}`);
+      await page.goto(`${NEXT_BASE}/saved`, { waitUntil: "domcontentloaded" });
+      const row = page.locator(".list__a"); await row.waitFor();
+      must(await row.locator(".list__name").textContent() === await page.evaluate(() => KonjakuAnswer.WHERE.map), "町の名前が取れない行の字が違う");
+      await row.click(); await page.waitForURL((u) => u.pathname === "/"); await waitAnswer(page);
+      must(isAt(await 印の下(page), TOYOSU) && await page.locator("#save").getAttribute("aria-pressed") === "true", "一覧から、保存した場所が開かない");
+      return JSON.stringify(list[0]);
+    },
+  });
+  CASES.push({
+    ...start, name: "90m 離れた 2 件の中ほどで ★ を押すと、近いほうだけ外れ、「外しました」の行が残り、元に戻せる",
+    async check(page) {
+      const [lat, lon] = TOYOSU.slice(3).split(",").map(Number), north = (m) => lat + m / 111320;
+      // 遠いほうを先に並べる。先に見つけたほうを外すと、落ちる
+      const places = [{ lon, lat: north(-46), name: "遠いほう", value: "台地", at: 2 }, { lon, lat: north(44), name: "近いほう", value: "台地", at: 1 }];
+      await page.goto(`${NEXT_BASE}/about`, { waitUntil: "domcontentloaded" });
+      await page.evaluate((list) => localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(list)), places);
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page);
+      const names = async () => (await listSaved(page)).map((r) => r.name).join();
+      const isSaved = async () => await page.locator("#save").getAttribute("aria-pressed") === "true";
+      must(await isSaved() && await names() === "遠いほう,近いほう", "2 件の中ほどに立っていない（この検査が何も見ていない）");
+      await press(page); await page.waitForTimeout(500);
+      must(await names() === "遠いほう", `近いほうだけが外れていない: ${await names()}`);
+      const said = await page.locator("#did").innerText();
+      must(said.includes("外しました"), `もう 1 件が近くに在ると、外した知らせがすぐ消える: 「${said}」`);
+      must(await isSaved(), "まだ 1 件が近くに在るのに、★ が消えた");
+      await page.locator("#did button").click(); await waitForWrite(page); await page.waitForTimeout(300);
+      must(await names() === "遠いほう,近いほう" && await page.locator("#did").innerText() === "", `元に戻らない: ${await names()}`);
+      return "外して、戻して、2 件";
+    },
+  });
+  CASES.push({
+    ...start, name: "答えを待つあいだに保存し、見かたと場所を替えても、区分は保存した場所にだけ書き足す",
+    async check(page) {
+      // 前から在る、区分の付いていない控え。ここへは書かない
+      const other = { lon: 139.7523, lat: 35.9756, name: null, value: null, at: 1 };
+      await page.goto(`${NEXT_BASE}/about`, { waitUntil: "domcontentloaded" });
+      await page.evaluate((r) => localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([r])), other);
+      const release = await openHeld(page);
+      await press(page);
+      const first = await listSaved(page);
+      must(first.length === 2 && isAt(first[0], TOYOSU) && !first[0].value, `先に残した控えが違う: ${JSON.stringify(first)}`);
+      await page.evaluate(() => document.querySelector('#modes [data-mode="land"]').click());
+      await page.mouse.click(80, 200); await page.waitForTimeout(700);
+      must(!isAt(await 印の下(page), TOYOSU), "場所が替わっていない（この検査が何も見ていない）");
+      must(await page.locator("#save").getAttribute("aria-pressed") === "false", "替えた先の場所が、保存ずみに見える");
+      release();
+      await 待つ(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
+      await waitAnswer(page); await page.waitForTimeout(500);
+      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.terrain(lon, lat)).value, [first[0].lon, first[0].lat]);
+      must(JSON.stringify(list[1]) === JSON.stringify(other), `別の場所の控えに書いた: ${JSON.stringify(list[1])}`);
+      must(list.length === 2 && isAt(list[0], TOYOSU) && list[0].value === real && list[0].gloss && list[0].meiji && list[0].at === first[0].at, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
+      return `${list[0].value}・${list[0].meiji}`;
+    },
+  }, {
+    ...start, name: "答えを待つあいだに、押した場所を調べ始めるより先に保存しても、前の場所の区分を書かない",
+    async check(page) {
+      await page.goto(`${NEXT_BASE}/`, { waitUntil: "domcontentloaded" }); await waitAnswer(page);
+      // このあと調べる場所の区分は、前の場所と違うものにする
+      const before = await page.evaluate(() => { const real = KonjakuLand.terrain;
+        KonjakuLand.terrain = async (...a) => ({ ...(await real(...a)), ok: true, state: "ok", value: "砂州・砂丘" }); return document.getElementById("gloss").textContent; });
+      await page.mouse.click(80, 250); await page.evaluate(() => document.getElementById("save").click()); await waitForWrite(page);
+      must((await listSaved(page)).length === 1, "押した直後に、保存できない");
+      await 待つ(page, () => KonjakuSaved.load(localStorage).list[0].value, "あとから届いた区分");
+      const [r] = await listSaved(page), here = await 印の下(page);
+      must(r.value === "砂州・砂丘" && 同じ所(r, here), `前の場所の区分か座標が残った（${before}）: ${JSON.stringify(r)}`);
+      return r.value;
+    },
+  }, {
+    ...start, name: "答えを待つあいだに保存して外すと、届いても戻らない。元に戻すと、届いた区分が付いている",
+    async check(page) {
+      const release = await openHeld(page);
+      await press(page); await press(page);
+      must((await listSaved(page)).length === 0, "外れていない");
+      release(); await waitAnswer(page); await page.waitForTimeout(800);
+      must((await listSaved(page)).length === 0, "外したのに、届いた区分で戻った");
+      await page.locator("#did button").click(); await waitForWrite(page);
+      const list = await listSaved(page);
+      must(list.length === 1 && isAt(list[0], TOYOSU) && list[0].value, `元に戻した控えに、区分が無い: ${JSON.stringify(list)}`);
+      return list[0].value;
+    },
+  }, {
+    ...start, name: "答えを待つあいだに保存し、区分が読めずに終わっても、保存は残り、保存した 1 行も消えない",
+    async check(page) {
+      const release = await openHeld(page);
+      await press(page); page.ground.answer = "unread"; release();
+      await waitSettled(page);
+      must(!await page.locator("#share").isVisible(), "区分が読めている（この検査が何も見ていない）");
+      await page.waitForTimeout(800);
+      const list = await listSaved(page), said = await page.locator("#did").innerText();
+      must(list.length === 1 && !list[0].value && !list[0].gloss, `読めなかったのに、分かったように残した: ${JSON.stringify(list)}`);
+      must(said.includes("保存しました"), `保存した 1 行が、答えが届いたら消えた: ${said}`);
+      return said.split("\n")[0];
+    },
+  });
+}
+
 // ⚠ **選んだ場所が、⚠ タブの中で残る**（2026-12-29）。
 //   ⚠ **前は、⚠ 一覧から戻る・読み直す・読み物から戻る、⚠ のどれでも豊洲（⚠ かリンクの場所）へ戻っていた。**
 const 覚え = "konjaku-place-v1";
@@ -8958,12 +9091,17 @@ CASES.push({
     must(段 === 2, `前の場所の 2 段を、返せていない（${段} 段。この検査が何も見ていない）`);
     await page.waitForTimeout(300);
     const r = await page.evaluate(() => ({ 字: document.getElementById("gloss").textContent, 途中: KonjakuAnswer.MAP.途中, 保存: document.getElementById("save").checkVisibility() }));
-    must(r.字 === r.途中 && !r.保存, `選び直したのに、前の場所の答えか保存が出た: ${JSON.stringify(r)}`);
+    must(r.字 === r.途中, `選び直したのに、前の場所の答えが出た: ${JSON.stringify(r)}`);
+    // 待つあいだも保存できる。残るのは、選び直した場所
+    must(r.保存, "答えを待つあいだに、保存が出ない");
+    await page.locator("#save").click(); await waitForWrite(page);
+    const [kept] = await page.evaluate(() => KonjakuSaved.load(localStorage).list), here = await 印の下(page);
+    must(同じ所(kept, here) && !kept.value, `選び直した場所でなく、前の場所か前の答えが残った: ${JSON.stringify(kept)}`);
     return `「${r.字}」のまま`;
   },
 });
 CASES.push({
-  name: "答えが出たあと「地図だけ」のまま別の場所を押すと、前の場所の答えも保存も段に出ない",
+  name: "答えが出たあと「地図だけ」のまま別の場所を押すと、前の場所の答えが段に出ず、保存は押した場所のもの",
   path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 664 },
   setup: async (page) => { page.止める = false; page.待ち = [];
     await page.route("**/*.geojson", (r) => (page.止める ? void page.待ち.push(r) : r.fallback())); },
@@ -8982,8 +9120,8 @@ CASES.push({
     await page.mouse.click(100, 250);
     const 後 = await 見る(), 控 = await page.evaluate(() => globalThis.__控);
     must(後.高さ === "hint" && 控.length > 0, `段が出ていない（この検査が何も見ていない）: ${JSON.stringify(後)}`);
-    must(後.字 === 後.途中 && !後.保存 && !後.段.includes(前.字), `押した直後の段に、前の場所の答えか保存が出た: ${JSON.stringify(後)}`);
-    must(控.every(([, 字, 保]) => 字 === 後.途中 && !保), `一度、前の場所の答えが出た: ${JSON.stringify(控)}`);
+    must(後.字 === 後.途中 && 後.保存 && !後.段.includes(前.字), `押した直後の段に、前の場所の答えが出たか、保存が出ない: ${JSON.stringify(後)}`);
+    must(控.every(([, 字]) => 字 === 後.途中), `一度、前の場所の答えが出た: ${JSON.stringify(控)}`);
     return `「${前.字}」のあと、別の場所を押すと「${後.字}」`;
   },
 });
