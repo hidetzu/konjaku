@@ -2,8 +2,8 @@
 //
 // 国土地理院には行かない。地形分類は、どこでも同じ 1 つの区分を返す。
 // 境目の答えは、こちらが渡すまで届かない。だから、時間を待たずに、届く順番を決められる。
-import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, fakePart, mustUseFake } from "./lib.mjs";
-import { toPhoto, leavePhoto } from "./next.mjs";
+import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, fakePart, mustUseFake } from "../lib.mjs";
+import { toPhoto, leavePhoto } from "../lib-map.mjs";
 
 // 移る先は 270m ほど。もっと遠いと、消し忘れた前の輪が画面の外へ出て、見つけられない
 const START = [35.6553, 139.7967], EAST = [35.6553, 139.7997], WEST = [35.6553, 139.7937], FAR_EAST = [35.6553, 139.8027];
