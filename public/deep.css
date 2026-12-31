@@ -108,7 +108,7 @@ body{
   font-size:var(--text-sm); font-weight:700; line-height:1.6; color:var(--ink);
   cursor:pointer; list-style:none;
 }
-.fold > summary[hidden],.near__note[hidden]{display:none}
+.fold > summary[hidden]{display:none}
 .fold > summary::-webkit-details-marker{display:none}
 .fold > summary::after{
   content:"+"; position:absolute; right:.25rem; top:50%; transform:translateY(-50%);
@@ -150,12 +150,19 @@ body{
 /* 絵を読めなかった枠。字を窓の中に置き、地点の印は出さない（印の下に絵が無い）。 */
 .frame--unread .frame__win{display:grid; place-items:center}
 .frame--unread .frame__win::after{content:none}
-/* 絵の出典。右下に、絵の上へ重ねる。地の色を敷き、どの写真の上でも読めるようにする。 */
+/* 絵の出典。右下に、絵の上へ重ねる。地の色を敷き、どの写真の上でも読めるようにする。
+   押せるのは 44 の箱で、見えるのは字の大きさの札だけ（地図の .attrib と同じ）。箱まで塗ると、絵が隠れる。 */
 .frame__cite{
-  position:absolute; right:0; bottom:0; z-index:1; padding:0 .125rem;
-  background:var(--surface); color:var(--ink-2);
+  position:absolute; right:0; bottom:0; z-index:1;
+  display:flex; align-items:flex-end; justify-content:flex-end; min-width:var(--tap); min-height:var(--tap);
+  color:var(--action);
+}
+.frame__citeText{
+  padding:0 .125rem; background:var(--surface);
   font-size:.625rem; line-height:1.5; white-space:nowrap;
 }
+/* 枠の外は切れるので、印は内側に出す */
+.frame__cite:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
 .frame__miss{margin:0; padding:0 var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5; text-align:center}
 .time__note{margin:var(--gap-block) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.7}
 
@@ -225,9 +232,6 @@ body{
 .hazard__v{color:var(--ink-3); font-size:var(--text-xs2); line-height:1.7}
 .hazard[hidden]{display:none}
 
-/* まわり ── この一帯について、公式資料から言えること。
-   散歩中は 1 件だけ出している。帰宅後は全部出す。読み物なので年表として読める。
-   ⚠ この地点の記録ではない。そこは散歩中と同じく、いちばん先に言う。 */
 /* 小さい地図と、同じ番号の並び。幅があるときは横に並べる。 */
 .near:not([hidden]){display:grid; gap:var(--gap-block); margin:0 0 var(--gap-block)}
 @container (min-width:36rem){
@@ -283,55 +287,6 @@ body{
 .shares .nm{flex:1; min-width:0; color:var(--ink-2)}
 .around__note{margin:var(--gap-row) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.7}
 
-.years{margin:var(--gap-block) 0 0; padding:0; list-style:none}
-/* 出来事の種類が読み取れるようにする。印は年の左の細い列（年と同じ行なので縦は増えない）。
-   年・種別・本文を 1 つの段落に流すと、狭い幅で折り返しが減る。
-   実測（2026-09-03・375×667・豊洲・記録 10 件）は Issue に書く。 */
-.rec{
-  display:flex; gap:var(--gap-row); padding:var(--gap-row) 0;
-  border-bottom:1px solid var(--line); font-size:var(--text-sm); line-height:1.7;
-}
-.rec:last-child{border-bottom:0}
-/* 印の列。縦の線でつないで、年表であることを見せる */
-.rec__mark{
-  flex:none; width:1.25rem; position:relative;
-  display:flex; justify-content:center; align-items:flex-start;
-  padding-top:.35rem; color:var(--ink-3);
-}
-.rec__mark::before{
-  content:""; position:absolute; top:1.5rem; bottom:calc(var(--gap-row) * -1 - 1px);
-  left:50%; width:1px; background:var(--line);
-}
-.rec:last-child .rec__mark::before{display:none}
-.rec__t{margin:0; flex:1; min-width:0}
-/* 年は揃える。並べて読むので、桁がずれると年表に見えない */
-.rec__y{
-  font-variant-numeric:tabular-nums; color:var(--ink); font-weight:700;
-  margin-right:var(--gap-row);
-}
-/* 出来事の種類。⚠ こちらで付けた言葉なので、原典の字より弱く置く */
-.rec__kind{
-  display:inline-block; margin-right:var(--gap-row); padding:0 var(--pad-sm);
-  border:1px solid var(--line); border-radius:999px;
-  font-size:var(--text-xs2); color:var(--ink-3); vertical-align:.05em;
-}
-/* 散歩中に出している 1 件。どれを最初に見たかが分かるようにする */
-.rec.shown .rec__t::after{
-  content:"　散歩中に出した 1 件"; font-size:var(--text-xs2); color:var(--ink-3); font-weight:400;
-}
-/* 年表の読み方。⚠ 本文に埋めず、囲って分ける。
-   ⚠ の印は災害リスクに使っているので、この箱では使わない。
-   枠は情報を持つので --line-strong（rules/css.md）。 */
-.near__note{
-  margin:0; padding:var(--pad-md);
-  border:1px solid var(--line-strong); background:var(--surface-2);
-  font-size:var(--text-xs); color:var(--ink-2); line-height:1.7;
-  display:flex; flex-direction:column; gap:var(--gap-sub);
-}
-.note__k{color:var(--ink); font-size:var(--text-sm2)}
-.note__list{display:flex; flex-direction:column; gap:var(--gap-sub)}
-.note__row{display:flex; gap:var(--gap-row)}
-.note__row::before{content:"・"; flex:none; color:var(--ink-3)}
 .near__from{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); color:var(--ink-3)}
 .near__from a{color:var(--ink-2)}
 

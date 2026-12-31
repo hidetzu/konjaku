@@ -1,9 +1,9 @@
-// 「近く」と「散歩道」と「写真の年代の記録」の、画面に出す字。状態を渡すと、描くものが返る。
+// 「近く」と「散歩道」の、画面に出す字。状態を渡すと、描くものが返る。
 //
-// 出典の文（災害名・種別・区分名・記録の文）は、そのまま渡す。こちらで言い換えない。
+// 出典の文（災害名・種別・区分名）は、そのまま渡す。こちらで言い換えない。
 //   すでに answer.js に在る字は、そこから借りる。
 //
-// DOM は持たない。描くのは components/near-list と components/era-record。
+// DOM は持たない。描くのは components/near-list。
 (function (g) {
   "use strict";
 
@@ -52,16 +52,19 @@
     const 知らせ = [];
     if (碑 === N.PENDING || 境 === N.PENDING) 知らせ.push(読んでいる);
     if (碑 === N.UNREACHABLE) 知らせ.push(碑を読めない);
+    // 境目が分からない土地では、分かっている碑のことだけを、答えの段で言う。境目には触れない
+    const saysNoMonument = r.state === N.UNKNOWN;
     if (境 === N.UNREACHABLE) 知らせ.push(A.BORDER.読めない);
     return {
       見出し: W.見出し,
-      ひとこと: 列.length ? (N.言い切れる(r) ? W.いちばん : W.読めた中で)[列[0].kind]({ 方角: 列[0].元.方角, m: 列[0].m }) : null,
+      ひとこと: 列.length ? (N.言い切れる(r) ? W.いちばん : W.読めた中で)[列[0].kind]({ 方角: 列[0].元.方角, m: 列[0].m })
+        : saysNoMonument ? A.MONUMENT.無い(N.碑の範囲.radiusM) : null,
       断り: 碑 === N.OK ? [A.MONUMENT_NOTE] : [],
       項目,
       注: 碑 === N.OK ? W.出し方({ 範囲m: N.碑の範囲.radiusM, 数: N.碑の範囲.limit }) : null,
       知らせ,
       調べ直す: 碑 === N.UNREACHABLE || 境 === N.UNREACHABLE ? 調べ直す : null,
-      出典: [...(碑 === N.OK ? [A.MONUMENT.出典] : []),
+      出典: [...(碑 === N.OK || saysNoMonument ? [A.MONUMENT.出典] : []),
         ...(境 === N.OK ? [A.BORDER.出典] : [])],
     };
   };
@@ -98,7 +101,8 @@
   //   頭 は答えの段の字。「点線は、散歩道の順番です」は、点線と同じ時に出し消しするので、ここには入れない（near-mode.js）。
   //   調べ直す口は 1 つにまとめる。目印の出典は、いちばん最後。
   const 合わせる = (r, 道) => {
-    const a = 近く(r), b = 散歩道(道);
+    // 目印が在れば、「碑は無い」より、在るもののほうを言う
+    const a = r.state === g.KonjakuNear.UNKNOWN && 道.state === g.KonjakuNear.OK ? null : 近く(r), b = 散歩道(道);
     if (!a && !b) return null;
     const 知らせ = [...(a?.知らせ ?? []), ...(b?.知らせ ?? [])];
     return {
@@ -112,30 +116,5 @@
   // 土地の高さの色の説明。色を出す部品（components/near-height）へ渡す
   const 高さの字 = { 名: "土地の高さ", 低い: "低い", 高い: "高い" };
 
-  const 記録の字 = {
-    見出し: (年代, 地域) => `${年代} 年ごろの、${地域}の公式の記録`,
-    読めない: "うまく読み込めませんでした",
-    年: (y) => `${y}年`,
-  };
-
-  // r は era-record.js の 選ぶ。出すものが無いときは null（範囲の外・年代に入る記録が無い・年の無い写真・途中）。
-  const 記録 = (r) => {
-    const R = g.KonjakuEraRecord, W = 記録の字;
-    if (r.state === R.UNREACHABLE)
-      return { 断り: [], 見出し: null, 項目: [], 知らせ: W.読めない, 調べ直す, 出典: null };
-    if (!r.records.length) return null;
-    // 「この地点の記録ではない」「いつ陸になったかは分からない」。読み物の年表と同じ字。
-    const [地点でない, 陸になった年] = g.KonjakuAnswer.RECORD_NOTE.行;
-    const s = r.area.source, 源 = g.KonjakuAnswer.RECORD_NOTE.出典;
-    return {
-      断り: [地点でない, 陸になった年],
-      見出し: W.見出し(r.era.label, r.area.label),
-      項目: r.records.map((x) => ({ 年: W.年(x.year), 文: x.text })),
-      知らせ: null,
-      調べ直す: null,
-      出典: { 前: 源.前, 名: s.name, url: s.url, 後: 源.後(s.retrieved_at) },
-    };
-  };
-
-  g.KonjakuNearbyWords = { 近く, 近くの字, 散歩道, 散歩道の字, 高さの字, 合わせる, 記録 };
+  g.KonjakuNearbyWords = { 近く, 近くの字, 散歩道, 散歩道の字, 高さの字, 合わせる };
 })(typeof window === "undefined" ? globalThis : window);

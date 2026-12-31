@@ -20,7 +20,7 @@
 
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { ROOT, PUB, ok, bad, head, src, htmlFiles } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, head, src, htmlFiles, stripJs } from "./lib.mjs";
 
 head("出典");
 
@@ -50,6 +50,11 @@ head("出典");
     名乗り
       ? ok(`${f}（地理院）`)
       : bad(`${f}: 地理院タイルを読んでいるのに、⚠ 出典表記が無い（⚠ 出典明示は利用の条件）`);
+    // その場で読み込んで使うときは、字に加えて、地理院タイル一覧へのリンクも条件。
+    //   見えていることと押せることは、実描画（deep-shape.mjs、read-wide.mjs、next.mjs）が見る。
+    /<a\b[^>]*href="https:\/\/maps\.gsi\.go\.jp\/development\/ichiran\.html"/.test(s + js.map((n) => stripJs(src[n] ?? "", n)).join("\n"))
+      ? ok(`${f} は、地理院タイル一覧へ行ける`)
+      : bad(`${f}: 地理院タイルを読んでいるのに、地理院タイル一覧へのリンクが無い（利用の条件）`);
   }
 }
 
@@ -147,7 +152,7 @@ head("出典");
           // 色分けは加工なので、そう言うのが利用の条件。出し入れは実描画（near-mode.mjs）が見る。
           : !帯.includes("国土地理院の標高タイルを加工して作成") || !src["top.js"]?.includes("（加工）")
             ? bad("土地の高さの色について、国土地理院の標高タイルを加工したことを言っていない")
-          : !/出典[\s\S]{0,200}金沢の土地の高さの色は、国土地理院の標高タイルを加工して作成しています。/.test(src["about.html"] ?? "")
+          : !/出典[\s\S]{0,200}金沢の土地の高さの色は、国土地理院の標高タイルを加工して作成しています。/.test((src["about.html"] ?? "").replace(/<[^>]*>/g, ""))
             ? bad("/about の出典が、土地の高さの色は標高タイルを加工したものだと言っていない")
           : ok("地図の上の帰属表示は、⚠ 国土地理院を名乗り、⚠ 出典の一覧へ行ける"
              + "（⚠ 覆われていないことは実描画が見る）");

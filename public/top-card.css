@@ -88,28 +88,6 @@
 .why__v{flex:1; min-width:0; margin:0; color:var(--ink-2)}
 .why__v b{color:var(--ink); font-weight:700}
 .why__v .none{color:var(--ink-3)}
-/* 断り → 記録 → 出典 の 3 段。断りが先に来る（実測で誤認 1/3 → 0/3）。 */
-.why__note,.why__body,.why__cite{display:block}
-.why__note{color:var(--ink-3)}
-.why__cite{margin-top:var(--gap-sub); font-size:.6875rem; color:var(--ink-3)}
-/* 押せるものは 44×44 を割らない。
-   字を 44px にすると出典が主役になるので、箱の高さだけを 44 にする。
-
-   ⚠ 擬似要素で当たり判定を広げる手は、ここでは効かない（2026-08-29 に踏んだ）。
-     文字を大きくすると出典が 2 行に折り返す。折り返した行の外側は、
-     擬似要素を 50px にしても触れなかった（実測: 触れるのは 41px のまま）。
-     inline は行ごとに分かれるので、外から高さを足しても届かない。
-   ⚠ inline-block にすると、箱そのものが 1 つになり、高さの指定が効く。
-     中の字はそのまま折り返す（max-width:100% で幅に収める）。 */
-.why__cite a{
-  color:var(--ink-2);
-  display:inline-block; max-width:100%;
-  min-height:var(--tap); line-height:1.5;
-  /* 箱の下の余りは、行の高さに数えない。数えると、折り返した「…に読んだもの」が離れて見える。
-     余りのぶんは、出典の段の下に取る（下の行と、押せる所が重ならない）。 */
-  margin-bottom:calc(1.5em - var(--tap));
-}
-.why__cite:not(:empty){padding-bottom:calc(var(--tap) - 1.5em)}
 /* 見出しの結び（でした）を、途中で折り返さない。 */
 .ans__end,.here__mark{white-space:nowrap}
 
@@ -132,4 +110,3 @@
   border:1px solid color-mix(in srgb, var(--shadow) 16%, transparent); flex:none;
 }
 #legend li.here i{border:2px solid var(--action)}
-.why__note[hidden],.why__body[hidden],.why__cite[hidden]{display:none}

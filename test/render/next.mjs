@@ -32,7 +32,7 @@ import { BORDERS } from "../../events.js";
 // ⚠ **`?ll=` は緯度,経度の順**（`place-arg.js`）。⚠ **逆に書くと、⚠ 黙って既定の場所になる。**
 const TOYOSU = "ll=35.6553,139.7967";     // ⚠ 旧水部・空中写真 7 年代
 const URAYASU = "ll=35.6536,139.9021";   // ⚠ 明治期が「泥地」・地形分類が「旧水部」
-const KASUKABE = "ll=35.9756,139.7523";   // ⚠ 氾濫平野・⚠ **周辺の記録が無い場所**
+const KASUKABE = "ll=35.9756,139.7523";   // ⚠ 氾濫平野
 // 「この一帯は」が数える範囲（地点を真ん中に、東西 600m・南北 400m ずつ）。経緯度と、段 16 の画素で
 const areaAround = (lon, lat) => {
   const [w, s] = shiftPlace(lon, lat, -600, -400), [e, n] = shiftPlace(lon, lat, 600, 400);
@@ -443,9 +443,7 @@ CASES.push(
     path: "/?ll=35.4700,133.0500", origin: NEXT_BASE, viewport: { width: 1440, height: 950 },   // ⚠ 松江
     async check(page) {
       await waitAnswer(page);
-      // 周辺の行は「出ない」を見る。記録の表が届くまで待つ
-      await 出たら(page, () => !document.getElementById("meiji").closest(".why__row").hidden
-        && performance.getEntriesByType("resource").some((e) => /area-record/.test(e.name) && e.responseEnd > 0));
+      await 出たら(page, () => !document.getElementById("meiji").closest(".why__row").hidden);
       await ひらく(page);
       await なぜを開く(page);
       await page.waitForTimeout(400);
@@ -454,7 +452,6 @@ CASES.push(
         return {
           答え: document.getElementById("gloss").textContent.trim(),
           明治期: 見える("meiji") ? document.getElementById("meiji").textContent.trim() : null,
-          周辺: 見える("area") ? document.getElementById("area").textContent.trim() : null,
           まとめ: document.getElementById("sub").textContent.trim(),
           NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null,
         };
@@ -473,97 +470,9 @@ CASES.push(
       // ⚠ **「無い」と言っていないこと。**⚠ **言い換えの取りこぼしを見る。**
       must(!/ありません$|無いです|存在しません/.test(r.明治期),
         `資料の話を「無い」と言っている: ${r.明治期}`);
-      // ⚠ **周辺の記録が無い地域では、⚠ 行ごと出ない**（⚠ 空の箱を出すと「無い」の主張に読まれる）
-      must(r.周辺 === null, `資料が無いのに、周辺の記録の行が出ている: ${r.周辺}`);
       // ⚠ **まとめの 1 行に、⚠ 明治期を書かない**（⚠ 取れていないものを、まとめに混ぜない）
       must(!/明治期/.test(r.まとめ), `まとめに、取れていない明治期が出ている: ${r.まとめ}`);
-      return `「${r.明治期}」・周辺の行は出ない・まとめは「${r.まとめ}」`;
-    },
-  },
-
-  {
-    // ⚠ **掟 §1 そのもの**: ⚠ **取得できなかった ≠ 存在しなかった。**
-    //   ⚠ **実際に踏んだ**（2026-08-29。⚠ この検査を書いていて見つけた）:
-    //   ⚠ **周辺の資料そのものを読めなくしても、⚠ 画面は資料が無い場所とまったく同じだった。**
-    //   ⚠ **「読み込めなかった」と「その地域の資料が無い」が、⚠ 見分けられなかった。**
-    // ⚠ **塞いで確かめる。**⚠ **「起きにくいから」で通さない**（`change-review` §4）。
-    name: "周辺の資料を読めないときと、資料が無いときを、言い分ける",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
-    setup: (page) => page.route("**/data/area-record.json", (r) => r.abort()),
-    async check(page) {
-      await waitAnswer(page);
-      await 出たら(page, () => !document.getElementById("area").closest(".why__row").hidden);
-      await ひらく(page);
-      await なぜを開く(page);
-      await page.waitForTimeout(400);
-      const r = await page.evaluate(() => {
-        const row = document.getElementById("area").closest(".why__row");
-        return { 出る: !row.hidden, 字: document.getElementById("area").textContent.trim(),
-                 出典: document.getElementById("areaCite").textContent.trim() };
-      });
-      // ⚠ **黙ってはいけない。**⚠ 黙ると、⚠ その地域の資料が無い場所と見分けられない
-      must(r.出る, "周辺の資料を読めないのに、行ごと黙っている（⚠ 資料が無い場所と見分けられない）");
-      must(r.字 === "うまく読み込めませんでした", `読めなかったことを言っていない: ${r.字}`);
-      // ⚠ **「無い」と言わない**（掟 §1）
-      must(!/ありません$|記録はありません|無いです/.test(r.字), `読めなかったのに「無い」と言っている: ${r.字}`);
-      // ⚠ **読めていないのに出典を名乗らない**（⚠ どの資料かも分かっていない）
-      must(r.出典 === "", `読めていないのに出典を出している: ${r.出典}`);
-      return `「${r.字}」・出典は出さない`;
-    },
-  },
-
-  {
-    // 記録の資料は、場所によらず 1 回だけ読む。届く前に、記録の無い場所へ移ると、前の場所の分を書いたあと、消す人が居ない。
-    name: "地域の記録が遅れて届いても、もう居ない前の場所の記録を出さない",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
-    async setup(page) { page.heldRoutes = []; await page.route("**/data/area-record.json", (r) => void page.heldRoutes.push(r)); },
-    async check(page) {
-      const areaRow = () => page.evaluate(() => ({ shown: !document.getElementById("area").closest(".why__row").hidden, text: document.getElementById("area").textContent.trim() }));
-      const moveTo = async (ll) => {
-        const [latitude, longitude] = ll.replace("ll=", "").split(",").map(Number);
-        await page.evaluate((coords) => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok({ coords }) } }), { latitude, longitude });
-        await page.click("#here"); await 答えが追いつく(page); await waitAnswer(page);
-      };
-      await waitAnswer(page);
-      for (let i = 0; i < 100 && !page.heldRoutes.length; i++) await page.waitForTimeout(50);
-      must(page.heldRoutes.length === 1, `記録の資料を止められていない（この検査が何も見ていない）: ${page.heldRoutes.length} 本`);
-      await moveTo(KASUKABE);
-      must(!(await areaRow()).shown, "資料が届く前に、記録の行が出ている");
-      await page.heldRoutes[0].continue();
-      await 待つ(page, () => performance.getEntriesByType("resource").some((e) => /area-record/.test(e.name) && e.responseEnd > 0), "記録の資料が届く");
-      await page.waitForTimeout(300);
-      const late = await areaRow();
-      must(!late.shown, `前の場所の記録が、いまの場所に出ている: ${late.text}`);
-      // 届いた資料で、元の場所なら出る
-      await moveTo(TOYOSU);
-      await 待つ(page, () => !document.getElementById("area").closest(".why__row").hidden, "元の場所の記録");
-      must(page.heldRoutes.length === 1, `記録の資料を読み直している: ${page.heldRoutes.length} 本`);
-      return `戻ると「${(await areaRow()).text.slice(0, 20)}…」`;
-    },
-  },
-
-  {
-    // 出典には、いつ読んだものかを添える。読み物の年表と同じ字（RECORD_NOTE の出典）。
-    name: "地図の周辺の記録の出典に、読んだ日があり、いちばん狭い PC の板でもはみ出さない",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 700, height: 800 },
-    async check(page) {
-      await waitAnswer(page);
-      await 出たら(page, () => !document.getElementById("area").closest(".why__row").hidden);
-      await ひらく(page);
-      await なぜを開く(page);
-      await 出たら(page, () => document.getElementById("areaCite").checkVisibility());
-      const r = await page.evaluate(async () => {
-        const e = document.getElementById("areaCite"), 日 = (await (await fetch("./data/area-record.json")).json()).areas.map((a) => a.source.retrieved_at);
-        e.scrollIntoView({ block: "center" });
-        const 口 = e.querySelector("a").getBoundingClientRect(), 後 = document.createRange(); 後.selectNodeContents(e.lastChild);
-        return { 離れ: 後.getBoundingClientRect().top - 口.top, 行: parseFloat(getComputedStyle(e.querySelector("a")).lineHeight), 高: 口.height, 余り: e.getBoundingClientRect().bottom - 口.bottom,
-          字: e.textContent, 決まり: 日.map(KonjakuAnswer.RECORD_NOTE.出典.後), 横: document.documentElement.scrollWidth - innerWidth, はみ出し: e.scrollWidth - e.parentElement.clientWidth };
-      });
-      must(/^出典：./.test(r.字) && r.決まり.some((t) => r.字.endsWith(t)), `読んだ日が無い: ${r.字}`);
-      must(r.横 <= 0 && r.はみ出し <= 0, `はみ出している: ${JSON.stringify(r)}`);
-      must(r.高 >= 44 && r.余り >= -1, `押せる所が 44px を割るか、下の行にかかる: ${JSON.stringify(r)}`);
-      must(r.離れ <= r.行 * 1.5, `折り返した日付が、出典から離れている: ${JSON.stringify(r)}`);
-      return r.字;
+      return `「${r.明治期}」・まとめは「${r.まとめ}」`;
     },
   },
 
@@ -701,7 +610,6 @@ CASES.push(
 //   ⚠ 画面は資料が無い場所とまったく同じだった）。
 for (const [名, path, 塞ぐ, sel, 言う] of [
   ["災害の碑", `/deep?${TOYOSU}`, "**/data/monument/**", "#monLead", /^災害の碑を、うまく読み込めませんでした$/],
-  ["地域の記録", `/deep?${TOYOSU}`, "**/data/area-record.json", "#yearsMiss", /^地域の記録を、うまく読み込めませんでした$/],
 ]) {
   CASES.push({
     name: `${名}を読めないとき、⚠ 「無い」と言わない`,
@@ -735,8 +643,10 @@ CASES.push({
   setup: (page) => page.route("**/data/landform.json", (r) => r.abort()),
   async check(page) {
     await waitAnswer(page);
-    const 字 = await page.evaluate(() => document.getElementById("gloss").textContent.trim());
-    must(/調べられません/.test(字), `読めなかったことを言っていない: ${字}`);
+    // 見出しは明治期の答え。地形を読めなかったことは、その下で言う
+    await 待つ(page, () => document.getElementById("glossNote").checkVisibility(), "地形のことを言う");
+    const 字 = await page.evaluate(() => ["gloss", "glossNote"].map((id) => document.getElementById(id).textContent.trim()).join("／"));
+    must(/地形分類を、うまく読み込めませんでした/.test(字), `読めなかったことを言っていない: ${字}`);
     // ⚠ **「分類できていません」は、⚠ 資料に区分が無い土地の字**（`docs/adr/0056`）。
     //   ⚠ **読めなかったときに、⚠ その字を出さない。**
     must(!/分類できていません/.test(字), `読めなかったのに「分類が無い」と言っている: ${字}`);
@@ -988,7 +898,7 @@ CASES.push(
 
   {
     // ⚠ **明治期が取れなかったときも黙らない**（2026-08-29。Owner 判断）。
-    //   ⚠ **周辺の記録・空中写真と挙動を揃える。**
+    //   ⚠ **空中写真と挙動を揃える。**
     //   ⚠ **実際に踏んだ**: ⚠ **タイルを塞ぐと、⚠ 行もまとめの 1 行も静かに消え、
     //     ⚠ 利用者には何も起きなかったように見えた。**
     name: "明治期を読めないときも、黙らない",
@@ -1212,69 +1122,6 @@ CASES.push({
 });
 
 CASES.push({
-  // ⚠ **一帯の記録が、⚠ 文の塊に見えていた**（利用者役 5 名中 2 名）。
-  //   ⚠ **出来事の種類を、⚠ 記録の文から見分けて印と短い言葉を付けた。**
-  //   ⚠ **これは原典の分類ではない**ので、⚠ **そのことを断りに書いている。**
-  //   ⚠ **断りは本文に埋めず、⚠ 箱に分けた**（「この地点の記録ではない」は消さない。掟 §1）。
-  //
-  // ⚠ **記録の件数は、⚠ 配っている資料そのものから数えて突き合わせる**（画面に数えさせない）。
-  name: "一帯の年表は、出来事の種類が分かる形で出て、断りが本文と分かれている",
-  path: `/deep.html?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    await 待つ(page, () => document.querySelectorAll("#years li").length > 0, "一帯の年表");
-    const r = await page.evaluate(async () => {
-      const A = window.KonjakuAnswer;
-      const j = await fetch("./data/area-record.json").then((x) => x.json());
-      const a = (j.areas ?? []).find((x) => {
-        const b = x.bbox;
-        return b && 139.7967 >= b.w && 139.7967 <= b.e && 35.6553 >= b.s && 35.6553 <= b.n;
-      });
-      const 行 = [...document.querySelectorAll("#years li")].map((li) => ({
-        印: !!li.querySelector(".rec__mark svg"),
-        形: li.querySelector(".rec__mark svg")?.innerHTML.replace(/\s+/g, "") ?? null,
-        種別: li.querySelector(".rec__kind")?.textContent.trim() ?? null,
-        字: li.querySelector(".rec__t")?.textContent.trim() ?? "",
-      }));
-      const note = document.getElementById("nearNote");
-      return {
-        行, 資料の件数: (a?.records ?? []).length,
-        資料の種別: (a?.records ?? []).map((x) => A?.recordKind(x.text)?.label ?? null),
-        ラベル一覧: A ? A.RECORD_KINDS.map((k) => k.label) : null,
-        断り: note ? note.textContent : null,
-        断りの行: A ? A.RECORD_NOTE.行 : null,
-        断りは年表の外: note ? !document.getElementById("years").contains(note) : null,
-      };
-    });
-    must(r.ラベル一覧 !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
-    // ⚠ **画面の件数を、⚠ 配っている資料と突き合わせる**（⚠ 別の道で得たもの）
-    must(r.行.length === r.資料の件数,
-      `年表の件数が資料と合わない: 画面 ${r.行.length} ／ 資料 ${r.資料の件数}`);
-    must(r.行.every((x) => x.印), `印の無い行がある: ${r.行.filter((x) => !x.印).length} 件`);
-    // ⚠ **種別が違えば、⚠ 印の形も違う。**⚠ **同じ形を配ると、⚠ ひと目で区別できない**
-    //   （⚠ 在るだけになる。⚠ 実際に、⚠ わざと同じ形にして確かめた）。
-    const 形の対応 = new Map();
-    for (const x of r.行) {
-      if (!x.種別) continue;
-      const 先 = [...形の対応].find(([k, v]) => v === x.形 && k !== x.種別);
-      must(!先, `種別「${x.種別}」と「${先?.[0]}」の印が同じ形`);
-      形の対応.set(x.種別, x.形);
-    }
-    // ⚠ **付けた種別は、⚠ 決めた一覧のどれか**（⚠ 画面が勝手な言葉を作っていない）
-    for (const x of r.行)
-      must(x.種別 === null || r.ラベル一覧.includes(x.種別), `知らない種別が出ている: ${x.種別}`);
-    // ⚠ **当たらない記録には付けない**（⚠ 無理に分けると、⚠ こちらの解釈が事実に見える）
-    const 並び = r.行.map((x) => x.種別);
-    must(JSON.stringify(並び) === JSON.stringify(r.資料の種別),
-      `種別が資料から出したものと違う: 画面 ${JSON.stringify(並び)} ／ 資料 ${JSON.stringify(r.資料の種別)}`);
-    // ⚠ **断りは、⚠ 本文ではなく箱に在る。**⚠ **3 つとも、⚠ そのまま出ている**
-    must(r.断りは年表の外, "断りが年表の中に埋まっている（⚠ 本文と分かれていない）");
-    for (const 行 of r.断りの行)
-      must(r.断り.includes(行), `断りが出ていない: ${行}`);
-    return `${r.行.length} 件・種別 ${並び.filter(Boolean).length} 件に付いた・断り ${r.断りの行.length} 行`;
-  },
-});
-
-CASES.push({
   // ⚠ **動きを止めている人の設定を無視しない**（`ui-ux-review` §3）。
   //   ⚠ **v0.1.0 は、⚠ いま動くものを 1 つも持っていない**（⚠ 実測 2026-08-29: 見えている 83 要素で 0）。
   // ⚠ **壊れていなくても残す。**⚠ **次に動きを足した人が、⚠ この設定を忘れたら止まる。**
@@ -1490,7 +1337,6 @@ for (const [名, ll, 手, 理由, isStuck] of [
   name: `スマホの地図は、根拠の表を出さず、答えの下で言う（${名}）`,
   path: `/?${ll}`, origin: NEXT_BASE, viewport: SP,
   async setup(page) {
-    page.記録 = 0; page.on("request", (q) => { if (/area-record\.json/.test(q.url())) page.記録++; });
     if (isStuck) await holdTimeouts(page);
     if (手) await page.route("**://cyberjapandata.gsi.go.jp/xyz/swale/**", 手);
   },
@@ -1501,13 +1347,12 @@ for (const [名, ll, 手, 理由, isStuck] of [
     await 待つ(page, () => document.getElementById("glossNote").checkVisibility(), "答えの下の断り");
     const r = await page.evaluate(() => ({ 断り: document.getElementById("glossNote").textContent, なぜ: document.getElementById("why").checkVisibility(), 字: document.getElementById("app").innerText }));
     must(要る && r.断り === 要る, `答えの下で「${要る}」と言わない: ${r.断り}`);
-    must(!r.なぜ && !/なぜそう言える|地域の記録/.test(r.字) && page.記録 === 0, `スマホの地図に、根拠の表か地域の記録が残っている（読んだ数 ${page.記録}）`);
-    // 広げて PC の形になったら、表が出て、地域の記録も読む
+    must(!r.なぜ && !/なぜそう言える/.test(r.字), "スマホの地図に、根拠の表が残っている");
+    // 広げて PC の形になったら、表が出る
     await page.setViewportSize({ width: 1440, height: 950 });
     await 待つ(page, () => document.querySelector(".why__sum").checkVisibility(), "広げたあとの「なぜそう言える？」");
     await なぜを開く(page);
-    await 待つ(page, () => document.getElementById("area").checkVisibility(), "広げたあとの地域の記録");
-    must(page.記録 === 1, `地域の記録を読んだ数が違う: ${page.記録}`);
+    await 待つ(page, () => document.getElementById("name").checkVisibility(), "広げたあとの、いまの地形");
     return `「${r.断り}」`;
   },
 });
@@ -1942,64 +1787,7 @@ CASES.push(
   },
 );
 
-CASES.push({
-  // 浦安だけ、下に 7 件並べながら「1 件だけ出す」と言っていた（2026-12-30）
-  name: "浦安の年表の読み方は、決まった断りだけを言う",
-  path: `/deep?${URAYASU}`, origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    await 待つ(page, () => document.querySelectorAll("#years li").length > 0, "年表");
-    const r = await page.evaluate(() => ({ 件: document.querySelectorAll("#years li").length,
-      行: [...document.querySelectorAll("#nearNote .note__row")].map((e) => e.textContent), 決まり: KonjakuAnswer.RECORD_NOTE.行 }));
-    must(r.件 === 7, `浦安の年表が ${r.件} 件（7 件のはず）`);
-    must(r.行.join("｜") === r.決まり.join("｜") && /^この地点の記録ではありません/.test(r.行[0]), `断りが違う: ${r.行.join("｜")}`);
-    return `${r.件} 件・断り ${r.行.length} 行`;
-  },
-});
-
 CASES.push(
-  {
-    // ⚠ **散歩中は 1 件だけ。**⚠ **帰宅後は全部。**⚠ **読み物として年表で読める。**
-    //   ⚠ **並びも違ってよい**（⚠ 散歩中は「1 件を選ぶ」話、⚠ ここは「並べて読む」話）。
-    // ⚠ **この地点の記録ではないことは、⚠ どちらでも先に言う**（⚠ 1 名が年を地点のものとして読んだ）。
-    name: "深掘り画面は、この一帯の記録を年表で全部出す",
-    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
-    async check(page) {
-      await 待つ(page, () => document.querySelectorAll("#years li").length > 0, "年表");
-      await page.waitForTimeout(1000);
-      const r = await page.evaluate(() => ({
-        見出し: document.getElementById("yearsLead").textContent.trim(),
-        件数: document.querySelectorAll("#years li").length,
-        年: [...document.querySelectorAll("#years .rec__y")].map((e) => Number(e.textContent.replace(/\D/g, ""))),
-        印: document.querySelectorAll("#years li.shown").length,
-        断り: document.getElementById("nearNote").textContent.trim(),
-        断りの行: window.KonjakuAnswer ? window.KonjakuAnswer.RECORD_NOTE.行 : null,
-        出典: document.getElementById("yearsFrom").textContent.trim(),
-      }));
-      must(r.件数 >= 5, `年表が全部出ていない（${r.件数} 件）`);
-      // ⚠ **年を 1 件も拾えていないのに通す形にしない。**
-      //   ⚠ 実際に踏んだ（2026-09-03）: ⚠ 年の class を変えたら空配列になり、
-      //     ⚠ **`every` が真のまま通って、⚠ 並び順を何も見ていなかった。**
-      must(r.年.length === r.件数,
-        `年を ${r.年.length} 件しか拾えていない（行は ${r.件数} 件）`);
-      must(r.年.every((v) => Number.isFinite(v) && v > 1000), `年が数として読めない: ${r.年.join(" ")}`);
-      // ⚠ **古い順**（⚠ 年表として読むので、⚠ 時の流れの向き）
-      must(r.年.every((v, i) => i === 0 || r.年[i - 1] <= v),
-        `年表が古い順に並んでいない: ${r.年.join(" ")}`);
-      // ⚠ **散歩中に出している 1 件が、⚠ どれか分かる**
-      must(r.印 === 1, `散歩中に出した 1 件の印が ${r.印} 個（1 個のはず）`);
-      // ⚠ **この地点の記録ではないと、⚠ 先に言う**
-      //   ⚠ **字は製品から借りる**（`KonjakuAnswer.RECORD_NOTE`）。⚠ **書き写さない。**
-      //   ⚠ 実際に踏んだ（2026-09-03）: ⚠ ここに字を書き写していたので、
-      //     ⚠ **画面の言い直し（「に関する」を外した）だけで、⚠ 製品ではなく検査が落ちた。**
-      must(r.断りの行 && r.断りの行.length >= 1,
-        "KonjakuAnswer.RECORD_NOTE が読み込まれていない（⚠ この検査が何も見ていない）");
-      must(r.断り.includes(r.断りの行[0]), `断りが無い: ${r.断り}`);
-      must(!/^\d/.test(r.断り), "断りより先に年が来ている");
-      must(/出典/.test(r.出典) && /読んだもの/.test(r.出典), `出典と読んだ日が無い: ${r.出典}`);
-      return `${r.件数} 件・${r.年[0]}〜${r.年[r.年.length - 1]}・印 1 個`;
-    },
-  },
-
   {
     // ⚠ **点ではなく面で数える。**⚠ **点は「ここは何だったか」、⚠ 面は「まわりはどうだったか」。**
     //   ⚠ **混ぜない**（`docs/adr/0030`）。
@@ -2042,7 +1830,6 @@ CASES.push(
         一帯: document.getElementById("aroundMiss").hidden
           ? "出ない" : document.getElementById("aroundMiss").textContent.trim(),
         割合: document.querySelectorAll("#shares li").length,
-        年表: document.querySelectorAll("#years li").length,
         NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null,
       }));
       must(!r.節, "資料が作られていない地域で、まわりの節ごと黙っている");
@@ -2057,8 +1844,7 @@ CASES.push(
         `「資料が無い」が、他の状態と同じ字になっている: ${JSON.stringify(r.NONE)}`);
       must(!/ありません$|無いです|存在しません/.test(r.一帯), `「無い」と言っている: ${r.一帯}`);
       must(r.割合 === 0, `資料が無いのに割合が出ている（${r.割合} 行）`);
-      must(r.年表 === 0, `この地域の記録が無いのに年表が出ている（${r.年表} 件）`);
-      return `「${r.一帯}」・割合 0 行・年表 0 件`;
+      return `「${r.一帯}」・割合 0 行`;
     },
   },
 );
@@ -4388,7 +4174,7 @@ for (const [名, する, 要る] of [
     headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }), { state: "absent", hasMap: true, 成り立ち: "ok" }],
   ["地形を読めない", (r) => r.abort(), { state: "unreachable", hasMap: undefined, 成り立ち: "unreachable" }],
 ]) CASES.push({
-  name: `${名}ときも、写真と明治期を調べる（答えの字は前と同じ）`,
+  name: `${名}ときも、写真と明治期を調べる（明治期の答えを見出しに出し、地形が無いことと読めないことを下で言い分ける）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: async (page) => {
     page.写真 = new Set();
@@ -4396,7 +4182,7 @@ for (const [名, する, 要る] of [
     await page.route("**/*.geojson", する);
   },
   async check(page) {
-    await 待つ(page, () => /調べられません|分類できていません/.test(document.getElementById("gloss").textContent), "地形が出ないと言うこと");
+    await 待つ(page, () => /でした$/.test(document.getElementById("gloss").textContent), "地形が無くても答えが出ること");
     // 画面が自分で調べた分。下で同じ口を呼ぶ前に数える
     for (let i = 0; i < 40 && page.写真.size < 7; i++) await page.waitForTimeout(100);
     must(page.写真.size === 7, `写真を ${page.写真.size} 年代しか調べていない`);
@@ -4405,11 +4191,11 @@ for (const [名, する, 要る] of [
       const [terrain, meiji, photos] = await Promise.all([KonjakuLand.terrain(lon, lat), KonjakuLand.meijiAnswer(lon, lat), KonjakuLand.photos(lon, lat)]);
       const m = KonjakuModes.見分ける({ terrain, meiji, photos });
       return { state: terrain.state, hasMap: terrain.hasMap, 成り立ち: m.land.state, 明治期: m.meiji.state, 写真: m.photo.state,
-        字: document.getElementById("gloss").textContent, 断り: document.getElementById("kickNote").textContent, 年代: document.getElementById("eras").checkVisibility() };
+        字: document.getElementById("gloss").textContent, 下の字: document.getElementById("glossNote").textContent, 断り: document.getElementById("kickNote").textContent, 年代: document.getElementById("eras").checkVisibility() };
     });
     for (const k of Object.keys(要る)) must(r[k] === 要る[k], `${k} が ${r[k]}（${要る[k]} のはず）`);
     must(r.明治期 === "ok" && r.写真 === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
-    must(r.字 === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "いま、この場所を調べられません") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
+    must(/^ここは .+ でした$/.test(r.字) && r.下の字 === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "地形分類を、うまく読み込めませんでした") && !r.年代, `画面が前と違う: ${JSON.stringify(r)}`);
     must(r.断り === (r.state === "absent" ? "" : "少し待って、もう一度お試しください"), `読めないときと無いときで、次にすることが違う: 「${r.断り}」`);
     return `成り立ち ${r.成り立ち}・明治期 ok・写真 ok・写真 7 年代を調べた`;
   },
@@ -4502,7 +4288,7 @@ CASES.push({
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   setup: (page) => page.route("**/*.geojson", (r) => r.abort()),
   async check(page) {
-    await 待つ(page, () => /調べられません/.test(document.getElementById("gloss").textContent), "読めないと言うこと");
+    await 待つ(page, () => /地形分類を、うまく読み込めませんでした/.test(document.getElementById("glossNote").textContent), "読めないと言うこと");
     await ひらく(page);
     must(await page.locator("#deepLink").isVisible(), "読み物への口が消えた（⚠ 前は「なぜそう言える？」の中から行けた）");
     const 先 = await page.locator("#deepLink").getAttribute("href");
@@ -7566,7 +7352,10 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
           const 行 = [...document.querySelectorAll("#nearItems .near__item")].filter((e) => /との境目/.test(e.textContent));
           return { 数: 行.length, 名: 行[0].querySelector(".near__name").textContent, 距離: 行[0].querySelector(".near__line").textContent,
             断り: document.getElementById("borderNote").textContent, 出典: document.getElementById("nearFrom").textContent,
-            押せる: document.querySelectorAll("#near a, #near button, #near input").length,
+            // 出典の札は、地理院タイルの利用の条件なので、ちょうど 1 つ在る。押せるものは、それだけ
+            creditLinks: document.querySelectorAll('#nearMap > a.frame__cite[href="https://maps.gsi.go.jp/development/ichiran.html"]').length,
+            otherControls: [...document.querySelectorAll("#near a, #near button, #near input")]
+              .filter((e) => !e.matches('#nearMap > a.frame__cite[href="https://maps.gsi.go.jp/development/ichiran.html"]')).length,
             地図の番号: [...document.querySelectorAll("#nearMap .near__no")].map((e) => e.textContent).join(),
             一覧の番号: [...document.querySelectorAll("#nearItems .near__no")].map((e) => e.textContent).join(),
             横あふれ: document.documentElement.scrollWidth > document.documentElement.clientWidth };
@@ -7575,7 +7364,8 @@ for (const [名, viewport] of [["PC", PCな幅], ["スマホ", SP], ["いちば�
         const W = await page.evaluate((東) => ({ 断り: KonjakuAnswer.BORDER.断り, 名: KonjakuAnswer.BORDER.名(東) }), 東の名);
         // ⚠ **ガードレール**（2026-09-05。Owner 判断）: 1 地点だけ・押せない
         must(r.数 === 1, `境目が ${r.数} 個ある（⚠ 1 地点だけ）`);
-        must(r.押せる === 0, `押せるものが ${r.押せる} 個ある（⚠ ここは行き先ではない）`);
+        must(r.creditLinks === 1, `出典のリンクが ${r.creditLinks} 個ある（1 個のはず）`);
+        must(r.otherControls === 0, `出典のほかに、押せるものが ${r.otherControls} 個ある（ここは行き先ではない）`);
         must(r.名 === W.名, `どことの境目かが違う: 「${r.名}」`);
         // ⚠ **距離と方角は出す。**⚠ **所要時間は出さない**（⚠ 実測していない）
         must(/^東へ \d+m$/.test(r.距離), `距離と方角の形が違う: 「${r.距離}」`);
@@ -9019,7 +8809,8 @@ CASES.push({
       .catch(() => { throw new Error("地形の地図が無いのに、「成り立ち」の席が残っている"); });
     const r = await 地図の状態(page);
     const 字 = await page.evaluate(() => KonjakuAnswer.MAP.地形が無い);
-    must(r.席 === "map,meiji,photo" && r.見る === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
+    // 境目が無いとは言えないので、「近く」は残る（near.js）
+    must(r.席 === "map,meiji,photo,near" && r.見る === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
     must(r.一行 === 字 && r.読み上げ === 字, `無いことを 1 行で言っていない: ${JSON.stringify(r)}`);
     return `席 ${r.席}・「${r.一行}」`;
   },

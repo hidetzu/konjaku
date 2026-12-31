@@ -869,7 +869,7 @@ else {
     if (!/<h2>[\s\S]*?<span>近くにあるもの<\/span>/.test(まわり))
       欠け.push("碑の節の見出しが、⚠ まわりの話だと言っていない");
     const 外 = まわり.replace(/<details[\s\S]*?<\/details>/g, "");
-    for (const id of ["nearItems", "borderNote", "monLead", "aroundMiss", "yearsMiss"])
+    for (const id of ["nearItems", "borderNote", "monLead", "aroundMiss"])
       if (!外.includes(`id="${id}"`)) 欠け.push(`「近くにあるもの」の ${id} が無いか、畳んだ中に在る（⚠ 断りと、読めなかったことは隠さない）`);
 
     // ⚠ 3. ⚠ **読んだ資料が、⚠ 生の URL のまま並んでいた。**⚠ **資料名を押す形にすること。**
@@ -1191,11 +1191,11 @@ else {
         欠け.push("断りの行に、⚠ hidden の打ち消しが無い（⚠ display を持つ規則には要る）");
     }
 
-    // 6. 「資料とお問い合わせ」。読んでいる資料 4 つは押すと開き、連絡先はメールの 1 つ。
+    // 6. 「資料とお問い合わせ」。読んでいる資料 5 つは押すと開き、連絡先はメールの 1 つ。
     {
       const 節 = 節を切る("資料とお問い合わせ");
       const 資料 = [...(節.match(/<details class="fold">[\s\S]*?<\/details>/)?.[0] ?? "").matchAll(/<dt class="about__k">([^<]*)<\/dt>/g)].map((m) => m[1]);
-      if (資料.join(" ") !== "いまの地形 明治期の地図 空中写真 地域の記録") 欠け.push(`/about の読んでいる資料が違う: ${資料.join(" ") || "無い"}`);
+      if (資料.join(" ") !== "いまの地形 明治期の地図 空中写真 地盤と揺れ 災害の碑") 欠け.push(`/about の読んでいる資料が違う: ${資料.join(" ") || "無い"}`);
       for (const [何, 印] of [
         ["字で見えるアドレス", />contact@konjaku\.hidetzu\.work<\/a>/],   // メールのアプリが開かない人のため
         ["プライバシーポリシーへの道", /href="\.\/privacy"/], ["利用規約への道", /href="\.\/terms"/],
@@ -1996,6 +1996,13 @@ head("場所ごとのページ");
     const 題 = h.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
     if (!/は昔なんだったのか？/.test(題)) 欠け.push(`${f} の題が決めた形でない: ${題}`);
     if (/^は昔/.test(題)) 欠け.push(`${f} の題に地名が入っていない: ${題}`);
+    // 出典の行に、国土地理院の名と、地理院タイル一覧へのリンクが在ること。別の行の字では数えない。
+    const source = [...h.matchAll(/<p class="about__note">([\s\S]*?)<\/p>/g)].map((m) => m[1]).find((t) => t.startsWith("出典")) ?? "";
+    if (!/^出典: 国土地理院「/.test(source) || !/<a href="https:\/\/maps\.gsi\.go\.jp\/development\/ichiran\.html"/.test(source))
+      欠け.push(`${f} の出典の行に、国土地理院の名か、地理院タイル一覧へのリンクが無い: ${source || "行が無い"}`);
+    // 答えの 2 行は、別の資料から出ている。言っている分だけ、資料の名が要る。
+    for (const [said, name] of [[/data-ans="head"><strong>[^<]*でした</, "「明治期の低湿地」"], [/data-ans="sub">いまの地形は/, "「地形分類（自然地形）」"]])
+      if (said.test(h) && !source.includes(name)) 欠け.push(`${f} の出典の行に、${name} が無い: ${source || "行が無い"}`);
   }
 
   // ⚠ **どこかからリンクされていること**（2026-10-11。hidetzu/konjaku#535）。
