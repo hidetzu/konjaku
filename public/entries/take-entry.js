@@ -5,11 +5,12 @@ import "../pages/saved-count.js";
 import "../pages/menu.js";
 import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
 import * as KonjakuHandoffApi from "../infra/saved/handoff-api.js";
+import * as KonjakuPlacesText from "../infra/saved/places-text.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 
-const saved = KonjakuSaved, { track } = KonjakuTelemetry;
+const saved = KonjakuSaved, { track } = KonjakuTelemetry, { unpackPlaces } = KonjakuPlacesText;
 const handoff = KonjakuHandoffApi.createHandoffApi({ timeoutMs: KonjakuStatic.HANDOFF_CODE_TIMEOUT_MS });
-KonjakuTake.start({ saved, handoff, track });
+KonjakuTake.start({ saved, handoff, unpackPlaces, track });
 
 document.documentElement.dataset.started = "";   // 最後まで動いた印
