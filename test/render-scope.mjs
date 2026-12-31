@@ -44,7 +44,9 @@ const NO_RENDER = [/^docs\//, /^\.claude\//, /^[^/]+\.md$/, /^\.github\/ISSUE_TE
   /^test\/check\.mjs$/, /^test\/check\//, /^test\/unit\//,
   /^test\/search-check\.mjs$/,
   /^test\/repository-check\.mjs$/, /^test\/search-live-check\.mjs$/,
-  /^test\/vector-live-check\.mjs$/];
+  /^test\/vector-live-check\.mjs$/,
+  // 触ったファイルから選んで流す、手元の道具。CI は使わない
+  /^test\/related\.mjs$/];
 
 // ⚠ **suite を名指しできるもの。**⚠ ここに無いものは全部に倒す。
 // ⚠ **どちらの画面が読むかは、⚠ HTML を数えて決めた**（2026-08-22。hidetzu/konjaku#190）。
