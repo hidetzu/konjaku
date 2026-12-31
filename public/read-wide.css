@@ -20,7 +20,7 @@
     padding:calc(2.75rem + env(safe-area-inset-top) + var(--gap-block)) var(--pad-md) 2rem 0;
     border-right:1px solid var(--line);
   }
-  .is-reading .list__a[aria-current]{
+  .is-reading .list__row:has([aria-current]){
     border-color:var(--action); box-shadow:inset 3px 0 0 var(--action);
   }
   /* 地図への道は、右の「地図で見る」と名乗りが持つ。似た字を左右に並べない。 */

@@ -7,10 +7,10 @@ import { NEXT_BASE, must } from "./lib.mjs";
 import { tileNumber } from "../map-math.mjs";
 import { 合言葉の口 } from "./next.mjs";
 
-const 控えの鍵 = "konjaku-next-saved-v1";
+export const 控えの鍵 = "konjaku-next-saved-v1";
 export const 甲 = { lat: 35.67170, lon: 139.79650, name: "甲の町", value: "旧水部", at: 1788000000000 };
 export const 乙 = { lat: 36.56200, lon: 136.66250, name: "乙の町", value: "台地", at: 1787900000000 };
-const 丙 = { lat: 43.06210, lon: 141.35440, name: "丙の町", value: "扇状地", at: 1787800000000 };
+export const 丙 = { lat: 43.06210, lon: 141.35440, name: "丙の町", value: "扇状地", at: 1787800000000 };
 const 地図の = (p) => `./?ll=${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 
 // 場所ごとに違う区分を返す。混ざったときに、答えの字で分かる。
@@ -33,7 +33,7 @@ export const 置く = (page, 並び) => page.addInitScript(([鍵, 値]) => {
   if (localStorage.getItem(鍵) === null) localStorage.setItem(鍵, 値);   // 読み直しで書き戻さない
 }, [控えの鍵, JSON.stringify(並び)]);
 
-const 見る = (page) => page.evaluate(() => {
+export const 見る = (page) => page.evaluate(() => {
   const r = document.getElementById("reader"), t = (s) => r.querySelector(s)?.textContent.trim() ?? null;
   return {
     出る: r.checkVisibility(), 数: r.querySelectorAll("article").length,
@@ -45,7 +45,7 @@ const 見る = (page) => page.evaluate(() => {
   };
 });
 // 答えと写真の節まで出たところを、読めたとする
-const 読めた = (page, p) => page.waitForFunction((名) => {
+export const 読めた = (page, p) => page.waitForFunction((名) => {
   const r = document.getElementById("reader");
   return r.querySelector("#place")?.textContent === 名 && r.querySelector("#term")?.textContent
     && r.querySelector("#timeSec")?.hidden === false;
@@ -56,7 +56,7 @@ const 揃う = (r, p, いつ, 地図へ = 地図の(p)) => must(r.数 === 1 && r
 const 行 = (page, n) => page.locator("#listItems a").nth(n);
 
 // ほかのタブの代わり。同じ置き場を持つ別の文書から書くと、画面へ知らせ（storage）が届く。
-const 別のタブで = (page, 並び) => page.evaluate(async ([k, v]) => {
+export const 別のタブで = (page, 並び) => page.evaluate(async ([k, v]) => {
   let 別 = document.getElementById("別のタブ");
   if (!別) {
     別 = document.createElement("iframe"); 別.id = "別のタブ"; 別.hidden = true; 別.srcdoc = "<!doctype html>";

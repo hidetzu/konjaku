@@ -66,3 +66,45 @@ test("外してから元に戻すと、控えの字が 1 字も変わらない",
     assert.equal(s.字, 前);
   }
 });
+
+test("外す口は、戻すのに要る控えも返す。戻すと、どの場所でも元の並びになる", () => {
+  const list = [春日部, 豊洲, 浦安];
+  for (const [i, rec] of list.entries()) {
+    const taken = S.takeOut(list, rec.lon, rec.lat);
+    assert.deepEqual([...taken.list], list.filter((r) => r !== rec));
+    assert.deepEqual({ ...taken.undo }, { rec, next: list[i + 1] ?? null });
+    assert.deepEqual([...S.putBack(taken.list, taken.undo.rec, taken.undo.next)], list);
+  }
+});
+
+test("もう無い場所を外しても、一覧は変わらず、戻すものも無い", () => {
+  const list = [春日部, 浦安], taken = S.takeOut(list, 豊洲.lon, 豊洲.lat);
+  assert.equal(taken.list, list);
+  assert.equal(taken.undo, null);
+});
+
+// 緯度を北へずらした場所。半径 6,378,137m の球では、緯度 1 度が 111,319.49m
+const north = (m) => ({ ...豊洲, lat: 豊洲.lat + m / 111319.49, name: `${m}m 北` });
+const names = (list) => [...list].map((r) => r.name);
+
+test("足しても、受け取っても、元に戻しても、50m 以内に 2 件は並ばない", () => {
+  assert.deepEqual(names(S.add([豊洲], north(49))), ["豊洲"]);
+  assert.deepEqual(names(S.add([豊洲], north(51))), ["51m 北", "豊洲"]);
+  assert.deepEqual(names(S.merge([豊洲], [north(49), north(51), north(60)]).list), ["豊洲", "51m 北"]);   // 受け取った中どうしも見る
+  assert.deepEqual(names(S.putBack([north(49)], 豊洲, null)), ["49m 北"]);   // 外しているあいだに、隣が保存された
+});
+
+test("2 件のあいだに立つと、近いほうが選ばれ、外れるのもその 1 件だけ", () => {
+  const list = [豊洲, north(90)];
+  for (const [m, near] of [[42, "豊洲"], [48, "90m 北"]]) for (const order of [list, [...list].reverse()]) {
+    const { lon, lat } = north(m), { list: rest, undo } = S.takeOut(order, lon, lat);
+    assert.equal(undo.rec.name, near);
+    assert.deepEqual(names(rest), names(order).filter((name) => name !== near));
+    assert.deepEqual(names(S.putBack(rest, undo.rec, undo.next)), names(order));
+  }
+});
+
+test("隣が 30m の控えでも、行の場所で消すと、上の行も下の行も、その行だけが消える", () => {
+  const list = [豊洲, north(30)];   // いまの画面では作れない並び
+  for (const row of list) assert.deepEqual([...S.takeOut(list, row.lon, row.lat).list], list.filter((r) => r !== row));
+});
