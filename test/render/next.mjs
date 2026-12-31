@@ -7429,6 +7429,45 @@ CASES.push({
   },
 });
 
+// 候補を開いたまま地図を押すと、候補が閉じること。残ると、押した先の答えの上に、前の検索の候補がかぶさる。
+//   検索のすぐあとは、欄に入力の印が残っている。指の 1 回目は、文字盤を閉じるための押しなので、場所は動かない。マウスには文字盤が無い
+for (const [name, viewport, hasTouch, isFocused] of [["指。検索のすぐあとは、1 回目で候補と文字盤が閉じ、2 回目で動く", SP, true, true], ["指。文字盤を閉じたあとは、1 回目で動く", SP, true, false], ["マウス。検索のすぐあとも、1 回目で動く", PC, false, true]]) CASES.push({
+  name: `検索の候補が開いているときに地図を押すと、候補が閉じる（${name}）`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport, hasTouch,
+  async setup(page) { page.searched = 0; page.addressAsked = 0;
+    page.on("request", (q) => { if (/\/api\/events$/.test(q.url()) && JSON.parse(q.postData() ?? "{}").event_type === "map_opened") page.searched++; });
+    await page.route("**/address-search/AddressSearch**", (route) => { page.addressAsked++; return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify([{ geometry: { type: "Point", coordinates: [138.3831, 34.9756] }, properties: { title: "静岡県静岡市", addressCode: "22100" } }]) }); }); },
+  async check(page) {
+    await waitAnswer(page);
+    // 候補にも、印にも、ボタンにも当たらない地図の上。dx, dy は「ここ」から
+    const findSpot = () => page.evaluate(() => { const me = document.querySelector("#map .me").getBoundingClientRect(), x = me.x + me.width / 2, y = me.y + me.height / 2;
+      const isGround = (x, y) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button,details,a"); };
+      for (const dx of [-90, 90, -120, 120]) for (let dy = 60; dy > -140; dy -= 10) if ([[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].every(([a, b]) => isGround(x + dx + a, y + dy + b))) return { x: x + dx, y: y + dy, dx, dy };
+      return null; });
+    const pressMap = async (caseName, isMoving) => {
+      const spot = await findSpot(), before = await belowMark(page), count = page.searched;
+      must(spot, "押せる地図が無い（この検査が何も見ていない）");
+      await (hasTouch ? page.touchscreen.tap(spot.x, spot.y) : page.mouse.click(spot.x, spot.y));
+      must(!await page.isVisible("#hits"), `${caseName}: 地図を押しても、候補が開いたまま`);
+      if (isMoving) await answerCatchesUp(page);
+      await page.waitForTimeout(700);
+      const after = await belowMark(page), moved = [after.px - before.px, after.py - before.py], wanted = isMoving ? [spot.dx, spot.dy] : [0, 0];
+      must(moved.every((v, i) => Math.abs(v - wanted[i]) < 2), `${caseName}: ${moved.map((v) => v.toFixed(0))}px 動いた（${wanted.map((v) => v.toFixed(0))}px のはず）`);
+      must(page.searched - count === (isMoving ? 1 : 0), `${caseName}: ${page.searched - count} 回調べた`);
+      must(!await page.isVisible("#hits"), `${caseName}: 候補がまた開いた`);
+    };
+    await page.fill("#q", "静岡市"); await page.press("#q", "Enter");
+    await waitFor(page, () => !document.getElementById("hits").hidden && document.querySelector("#hits button"), "検索の候補");
+    if (!isFocused) await page.evaluate(() => document.getElementById("q").blur());
+    must(await page.evaluate(() => document.activeElement.id === "q") === isFocused, "入力の印の形が、見たい形でない（この検査が何も見ていない）");
+    if (hasTouch && isFocused) await pressMap("1 回目", false);
+    await pressMap(hasTouch && isFocused ? "2 回目" : "1 回目", true);
+    must(page.addressAsked === 1, `住所検索を頼み直した: ${page.addressAsked} 回`);
+    return "候補が閉じ、押した所へ動き、調べるのは 1 回";
+  },
+});
+
 // 前の検索の返事が遅れて届いても、いまの検索の候補と断りだけが出ること。返事はこちらで作り、合図まで止めておく。
 CASES.push({
   name: "前の検索の返事が遅れて届いても、いまの検索の候補と断りだけが出る",
