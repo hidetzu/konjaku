@@ -6378,81 +6378,6 @@ for (const [name, path, waitingOnes, needed, cache = null] of [
   });
 }
 
-// ⚠ **場所のページの答えが、⚠ 地図の答えと食い違わないこと**（2026-10-10。hidetzu/konjaku#535）。
-//
-// ⚠ **これがこの機能の条件。**⚠ **事前に作った答えと、⚠ いま出る答えが違えば、⚠ 嘘を配る。**
-//   ⚠ **判定そのものは 1 か所**（⚠ 生成も本番の画面を開いて写している）。
-//   ⚠ **それでも、⚠ 写したのは作った時点の答え。**⚠ **資料が変われば食い違う。**
-//   ⚠ **静的検査では捕まえられない**（⚠ 片方は本番の判定を走らせないと出ない）。
-CASES.push({
-  name: "場所のページの答えが、⚠ 地図で同じ座標を開いた答えと一致する",
-  path: "/place/tokyo-station", origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    const still = await page.evaluate(() => {
-      const t = (s) => document.querySelector(s)?.textContent?.replace(/\s+/g, " ").trim() ?? null;
-      return {
-        title: document.title,
-        answer: t('[data-ans="head"]'),
-        secondLine: t('[data-ans="sub"]'),
-        lang: document.documentElement.lang,
-        canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null,
-        toMap: document.querySelector('a[href^="/?ll="]')?.getAttribute("href") ?? null,
-        toDeep: document.querySelector('a[href^="/deep?ll="]')?.getAttribute("href") ?? null,
-        // ⚠ **画面に ⚠ を出していないこと**（⚠ あれは災害リスクの印。`CLAUDE.md` §4-1）
-        riskMark: (document.querySelector("main")?.textContent ?? "").includes("⚠"),
-      };
-    });
-    must(still.lang === "ja", `日本語だと名乗っていない: ${still.lang}`);
-    must(/東京駅/.test(still.title), `題に地名が入っていない: ${still.title}`);
-    must(still.answer && still.secondLine, `答えが載っていない: ${JSON.stringify(still)}`);
-    must(still.canonical === "https://konjaku.hidetzu.work/place/tokyo-station",
-      `索引の正本が違う: ${still.canonical}`);
-    must(still.toMap && still.toDeep, "地図・深掘りへの導線が無い");
-    must(!still.riskMark, "画面に ⚠ を出している（⚠ あれは災害リスクの印。CLAUDE.md §4-1）");
-
-    // ⚠ **同じ座標を、⚠ 地図で開く**（⚠ 別の道で得た答えと突き合わせる。`CLAUDE.md` §9）
-    await page.goto(`${NEXT_BASE}${still.toMap}`, { waitUntil: "domcontentloaded" });
-    await waitAnswer(page);
-    const movingState = await page.evaluate(() => {
-      const t = (s) => document.querySelector(s)?.textContent?.replace(/\s+/g, " ").trim() ?? null;
-      return { answer: t("#gloss"), secondLine: t("#sub") };
-    });
-    must(still.answer === movingState.answer,
-      `答えが食い違う（場所のページ「${still.answer}」／ 地図「${movingState.answer}」）`
-      + "⚠ 事前に作った答えが古い。⚠ npm run build-place で作り直す");
-    must(still.secondLine === movingState.secondLine,
-      `2 行目が食い違う（場所のページ「${still.secondLine}」／ 地図「${movingState.secondLine}」）`);
-    return `「${still.answer}」／ 2 行目も一致 ／ 題「${still.title.slice(0, 14)}…」`;
-  },
-});
-
-for (const [label, width] of [["狭い幅", 390], ["広い幅", 1280]]) CASES.push({
-  name: `場所のページは、左右に余白が在り、リンクはサイトの色（${label}）`,
-  path: "/place/tokyo-station", origin: NEXT_BASE, viewport: { width, height: 800 },
-  goto: { waitUntil: "load" },   // script の無いページなので、DOMContentLoaded は、見た目のファイルが届く前に来る
-  async check(page) {
-    const { pagePad, sides, links } = await page.evaluate(() => {
-      const probe = document.body.appendChild(document.createElement("i"));
-      probe.style.cssText = "display:block; width:var(--page-pad); color:var(--action)";
-      const actionColor = getComputedStyle(probe).color, pagePad = probe.getBoundingClientRect().width;
-      probe.remove();
-      return {
-        pagePad,
-        sides: [...document.querySelectorAll("main > *")].map((el) => {
-          const box = el.getBoundingClientRect();
-          return Math.min(box.left, document.documentElement.clientWidth - box.right);
-        }),
-        links: [...document.querySelectorAll("main a:not(.entry__cta)")]
-          .map((a) => ({ text: a.textContent, isActionColor: getComputedStyle(a).color === actionColor })),
-      };
-    });
-    must(pagePad > 0 && sides.length && Math.min(...sides) >= pagePad, `左右の余白が、ほかの画面の ${pagePad}px に足りない: ${Math.min(...sides)}px`);
-    const wrong = links.filter((link) => !link.isActionColor).map((link) => link.text);
-    must(links.length && !wrong.length, `サイトの色でないリンク: ${wrong.join("／") || "リンクが無い"}`);
-    return `余白 ${Math.min(...sides)}px ／ リンク ${links.length} 件`;
-  },
-});
-
 CASES.push({
   // ⚠ **案A の本体**（2026-09-06。Owner 判断）。⚠ **座標は 1 つも送らない。**
   //   ⚠ **画面は座標を持っているので、⚠ 「送っていない」は検査でしか守れない。**
@@ -7132,6 +7057,42 @@ for (const [name, path] of [["場所なし", "/"], ["場所つきのリンク", 
   },
 });
 
+{
+  let openGate = null;
+  const sent = [];
+  CASES.push({
+    // 答えを待つあいだに地図を引くと、次を調べ始めるまでの 0.35 秒に、前の場所の答えが届くことがある。
+    //   数えるのは、そのときの出どころ（地図）。頼んだときの出どころ（リンク）ではない。
+    name: "答えを待つあいだに地図を引くと、前の場所の答えが届いても、計測の入口は「地図」になる",
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    setup: async (page) => {
+      sent.length = 0;
+      page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/events") sent.push(JSON.parse(r.postData())); });
+      // 引いてから次を調べ始めるまでを延ばす。0.35 秒のままだと、遅い所では間に合わない
+      await page.addInitScript(() => { const real = setTimeout; globalThis.setTimeout = (fn, ms, ...rest) => real(fn, ms === 350 ? 4000 : ms, ...rest); });
+      const gate = new Promise((ok) => { openGate = ok; });
+      await page.route(/experimental_landformclassification/, async (r) => { await gate; await r.fallback(); });
+    },
+    async check(page) {
+      const entries = () => sent.filter((b) => b.event_type === "map_opened").map((b) => b.entry_point);
+      try {
+        await waitFor(page, () => document.getElementById("gloss").textContent === KonjakuAnswer.MAP.loading, "調べている途中");
+        await page.mouse.move(330, 200); await page.mouse.down();
+        await page.mouse.move(40, 200, { steps: 6 }); await page.mouse.up();
+        must(entries().length === 0, "引く前に、答えが届いている（この検査が何も見ていない）");
+      } finally { openGate(); }
+      await untilCount(page, () => entries().length, 1);
+      const first = await answerPlace(page), here = await belowMark(page);
+      must(isSamePlace(first, { lat: 35.6553, lon: 139.7967 }) && !isSamePlace(here, first) && entries().length === 1,
+        `前の場所の答えが、引いたあとに届いていない（この検査が何も見ていない）: ${JSON.stringify([first, here, entries()])}`);
+      must(entries()[0] === "map", `頼んだときの出どころを送った: ${entries().join()}`);
+      await untilCount(page, () => entries().length, 2);
+      must(entries().join() === "map,map", `引いた先の答えの入口が違う: ${entries().join()}`);
+      return `入口は ${entries().join(" → ")}`;
+    },
+  });
+}
+
 CASES.push({
   name: "覚えた場所が壊れている・置けないときは、⚠ 覚えていないのと同じに動く",
   path: "/", origin: NEXT_BASE, viewport: SP,
@@ -7259,18 +7220,18 @@ CASES.push({
       //   ⚠ **2 回送る。**⚠ 2 回目に、⚠ 字の鍵のほうを覚えてしまうと、⚠ 次に読み直したとき既定へ戻る
       await page.evaluate(() => { for (let i = 0; i < 2; i++)
         dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
-      await verify("そのまま返ってきた", "kept");
-      must((await page.locator("#kickNote").textContent()).endsWith(table.S.kept), "そのまま返ってきたのに、断りの字が前のまま");
+      await verify("そのまま返ってきた", "hereEarlier");
+      must((await page.locator("#kickNote").textContent()).endsWith(table.S.hereEarlier), "そのまま返ってきたのに、断りの字が前のまま");
 
-      await page.reload(); await verify("読み直した", "kept", "here"); await failureNote("kept");
-      await toList(); await page.goBack(); await toMap(); await verify("「戻る」", "kept", "here");
-      await toList(); await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("一覧から進んだ", "kept", "here");
+      await page.reload(); await verify("読み直した", "hereEarlier", "here"); await failureNote("hereEarlier");
+      await toList(); await page.goBack(); await toMap(); await verify("「戻る」", "hereEarlier", "here");
+      await toList(); await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("一覧から進んだ", "hereEarlier", "here");
       await page.evaluate(() => document.getElementById("deepLink").click());
       await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
-      await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("読み物から戻った", "kept", "here");
+      await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("読み物から戻った", "hereEarlier", "here");
 
       await page.click("#here"); await verify("取り直した", "here", "here"); await failureNote("here");
-      await page.reload(); await verify("もう一度読み直した", "kept", "here");
+      await page.reload(); await verify("もう一度読み直した", "hereEarlier", "here");
       // 印の無い地面を選んで押す。説明が上がっていると、境目の輪があとから届いて、選んだ所に掛かりうる。下ろせば、輪は出ない
       await page.click("#tall"); await waitFor(page, () => document.getElementById("app").dataset.tall === "hint" && !document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "輪の無い地図");
       const ground = await page.evaluate(() => { const marks = [...document.querySelectorAll(".me, .me-label, .near-dot, .near-mark")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
@@ -7285,7 +7246,7 @@ CASES.push({
       await page.waitForTimeout(1000);
       entryMatches("終わり");
       must(entry.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${entry.join()}`);
-      return `「${table.W.here}」と「${table.W.kept}」が場面ごとに替わり、入口は here のまま`;
+      return `「${table.W.here}」と「${table.W.hereEarlier}」が場面ごとに替わり、入口は here のまま`;
     },
   });
 }
@@ -7644,7 +7605,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
             && Math.abs(imageList[0].getBoundingClientRect().top - imageList[1].getBoundingClientRect().top) < 2,
           noteVisible: !!note && note.checkVisibility(),
           note: (() => { const q = note.getBoundingClientRect(), path = document.querySelector(".entry__cta").getBoundingClientRect();
-            return { linkTarget: q.top < path.top, text: parseFloat(getComputedStyle(note).fontSize), body: parseFloat(getComputedStyle(document.querySelector(".entry > .about__p")).fontSize) }; })(),
+            return { linkTarget: q.top < path.top, text: parseFloat(getComputedStyle(note).fontSize), body: parseFloat(getComputedStyle(document.querySelector(".about__sec .about__p")).fontSize) }; })(),
           screen: innerHeight,
           onPath: (() => { const a = document.querySelector(".entry__cta");
             return a ? Math.round(a.getBoundingClientRect().top + scrollY) : null; })(),

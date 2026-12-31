@@ -5,10 +5,11 @@ import "./saved-count.js";
 import "./menu.js";
 import * as KonjakuLand from "../source/land.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
+import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
 import * as Konjaku from "../source/verify.js";
 
-const { landform, meijiAnswer } = KonjakuLand, { border } = Konjaku, { track } = KonjakuTelemetry;
-const drawDeep = KonjakuDeep.createDeepPage({ landform, meijiAnswer, border });
+const { landform, meijiAnswer } = KonjakuLand, { border } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
+const drawDeep = KonjakuDeep.createDeepPage({ landform, meijiAnswer, border, readPlaceMemory });
 KonjakuDeep.start({ drawDeep, track });
 
 export { drawDeep };   // 広い幅の保存一覧画面（read-wide.js）が受け取る
