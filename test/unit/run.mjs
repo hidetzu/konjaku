@@ -1,13 +1,14 @@
 // 計算の検査（test/unit/*.test.mjs）を node:test で流し、静的検査と同じ形で出して、同じ数に入れる。
 //
-// 静的検査が読み込む。画面に触らない計算は test/unit/ に、node:test と node:assert で書く。
+// 静的検査が読み込む。これだけを流すときは node test/unit/run.mjs（1 つでも落ちたら、終わりの値が 1）。画面に触らない計算は test/unit/ に、node:test と node:assert で書く。
 // 足したファイルは、下の階層でも、どこにも書き足さなくても流れる。名前が *.test.mjs でないものは、落とす。
 // 検査が 1 つも無いファイル、飛ばした検査や組（describe）は、落とす。流れなかったことを、通ったことにしない。
 
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { run } from "node:test";
-import { ROOT, ok, bad, head } from "../check/lib.mjs";
+import { fileURLToPath } from "node:url";
+import { ROOT, ok, bad, head, tally } from "../check/lib.mjs";
 
 const result = async (files) => {
   const output = [], complaints = {};   // 文句: ファイルごとの、標準エラーに出た字
@@ -42,4 +43,10 @@ head("計算（node:test）");
   for (const f of doesNotRun) bad(`${relative(ROOT, f)} は流れない。検査なら、名前を *.test.mjs にする`);
   if (!files.length) bad("test/unit/ に検査が 1 つも無い");
   for (const f of files) if (!output.some((r) => r.file === f)) bad(`${relative(ROOT, f)} の検査が 1 つも流れていない`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { passed, failed } = tally();
+  console.log(failed ? `\n計算の検査: ${failed} 件の問題` : `\n計算の検査: ${passed} 件が通った`);
+  if (failed || !passed) process.exitCode = 1;
 }
