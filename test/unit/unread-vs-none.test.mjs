@@ -89,6 +89,19 @@ for (const [name, fail, state, errorCode] of PICTURE_FAILURES) test(`明治期�
   assert.equal(new Set(asked).size, 8 + all - 1, "一帯のうち 1 枚は、足元の 1 枚と同じ物");
 });
 
+test("読む口が覚える数を超える広さを塗っても、全部の枚が渡り、渡した番号と絵は、忘れたあとも使える", async () => {
+  let closed = 0; const asked = [];
+  const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js", "domain/point/bounds.js"], { document, ImageData: class {}, AbortSignal,
+    createImageBitmap: async () => ({ close() { closed++; } }), fetch: async (url) => { asked.push(url); return createReply("絵"); } });
+  const { GSI, readImage, readPixels } = page.Konjaku, { longitude, latitude } = page.KonjakuGeo, { readWithin } = page.KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
+  const paint = async () => { const maps = []; await readWithin({ northWest: { lon: longitude(100.25, 16), lat: latitude(200.25, 16) }, southEast: { lon: longitude(114.75, 16), lat: latitude(209.75, 16) } }, { onMap: (map) => maps.push(map) }); return maps; };
+  const first = await paint(), second = await paint();
+  assert.deepEqual([first.length, second.length, new Set(asked).size], [150, 150, 150]);
+  assert.ok(asked.length > 150, "忘れていない（この検査は何も見ていない）");
+  for (const { state, value } of [...first, ...second]) assert.deepEqual([state, value.image.width, value.classes.length, value.classes[0] > 0 && value.classes.every((n) => n === value.classes[0])], ["ok", 256, 65536, true]);
+  assert.equal(closed, 0, "画面が使っている絵を閉じた");
+});
+
 test("選んでいた「写真」が、無いと分かれば知らせて席を外す。1 枚でも読めなければ、知らせず席も残す", async () => {
   // 7 年代。足りない分は、最後の状態で埋める
   const openBar = async (states) => {
