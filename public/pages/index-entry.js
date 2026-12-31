@@ -6,11 +6,13 @@ import "./menu.js";
 import * as KonjakuLand from "../source/land.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
 import * as KonjakuGsiAddressSearch from "../source/place/gsi-address-search.js";
+import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
 import * as KonjakuStatic from "../source/static-json.js";
 import * as Konjaku from "../source/verify.js";
 
 const { landform, meijiAnswer, photos } = KonjakuLand, { border } = Konjaku, { track } = KonjakuTelemetry;
+const { readPlaceMemory, writePlaceMemory } = KonjakuPlaceMemory;
 const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ timeoutMs: KonjakuStatic.TIMEOUT_MS });
-KonjakuTop.start({ landform, meijiAnswer, photos, border, track, searchAddress });
+KonjakuTop.start({ landform, meijiAnswer, photos, border, track, searchAddress, readPlaceMemory, writePlaceMemory });
 
 document.documentElement.dataset.started = "";   // 最後まで動いた印

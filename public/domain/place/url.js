@@ -48,10 +48,7 @@ const placeLink = (place, isShare = false) => {
   return point ? `?ll=${formatPoint(point)}${isShare ? "&from=share" : ""}` : "";
 };
 
-// 地図が、選んだ場所をこのタブに覚えておく鍵（sessionStorage）。書いて読むのは top.js。
-const MEMORY = "konjaku-place-v1";
-
-// 読み物から地図へ戻る URL。覚えは、MEMORY の中身の字（無ければ null）。
+// 読み物から地図へ戻る URL。remembered は、このタブが覚えている場所の字（無ければ null）。
 //   地図が同じ場所を覚えているなら、場所を付けない。付けると、選んだ場所が「共有リンクの場所」に変わる。
 //   共有リンクで読み物を直に開いた人は覚えが無いので、場所を付ける。
 const mapUrl = (place, remembered) => {
@@ -64,5 +61,5 @@ const mapUrl = (place, remembered) => {
   return "./" + q;
 };
 
-export { readPlace, placeLink, MEMORY, mapUrl };
-globalThis.KonjakuPlaceArg = { readPlace, placeLink, MEMORY, mapUrl };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { readPlace, placeLink, mapUrl };
+globalThis.KonjakuPlaceArg = { readPlace, placeLink, mapUrl };   // まだ globalThis から引いている側（画面の検査）のための橋

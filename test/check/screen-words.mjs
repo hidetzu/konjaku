@@ -83,3 +83,24 @@ export const remainingTexts = (js, name = "") => {
   failures.length ? bad(`画面の字が、字のファイルの外に在る: ${failures.join("、")}。画面に出すなら words.js などへ、資料の鍵や内側の名なら、この検査の一覧へ`)
              : ok(`集め終わった ${Object.keys(collectedFiles).length} 個のファイルに、画面の字は無い`);
 }
+
+// 「読めない」と「無い」の言い分けは、字のファイルの 1 か所で読めるようにする。ほかのファイルに書くと、片方だけが古くなる。
+//   いま在る分は、ファイルごとの数。減らすだけで、増やさない。
+//   見えない所: 言い回しの途中で 2 つの文字列に分けた字と、HTML に直に書いた字。
+const claims = /読み込めませんでした|ありません/g;
+const knownClaims = { "pages/deep.js": 2, "pages/saved-page.js": 1, "source/verify.js": 6 };
+const countClaims = (js, name = "") => remainingTexts(js, name).join("\n").match(claims)?.length ?? 0;
+{
+  const failures = [];
+  const sample = countClaims("// ありません\nsay(`<b>${name}</b>を、うまく読み込めませんでした`, a ? \"ありません\" : ''); /* 読み込めませんでした */");
+  if (sample !== 2) failures.push(`数え方が違う: ${sample}（2 のはず）`);
+  const files = Object.keys(src).filter((f) => f.endsWith(".js") && !/^(text|vendor)\//.test(f));
+  if (files.length < 50) failures.push(`${files.length} ファイルしか見ていない（この検査が何も見ていない）`);
+  for (const f of new Set([...files, ...Object.keys(knownClaims)])) {
+    const now = src[f] ? countClaims(src[f], f) : 0, known = knownClaims[f] ?? 0;
+    if (now > known) failures.push(`${f} で ${known} から ${now} に増えた。字のファイルに書いて、そこから借りる`);
+    if (now < known) failures.push(`${f} で ${known} から ${now} に減った。この検査の数も減らす`);
+  }
+  failures.length ? bad(`「読み込めませんでした」「ありません」が、字のファイルの外に在る: ${failures.join("、")}`)
+    : ok(`「読み込めませんでした」「ありません」は、字のファイルの外で増えていない（残り ${Object.values(knownClaims).reduce((a, b) => a + b, 0)}、${files.length} ファイルを見た）`);
+}

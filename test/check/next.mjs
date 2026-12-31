@@ -1698,7 +1698,8 @@ else {
           const erase = mainPart.search(/borderPoint = null/);
           const throwError = mainPart.search(/await (?:nearby\.findBorder|parts\.border)\(/);
           if (erase < 0) failures.push("drawEdge が、⚠ borderPoint を消していない（⚠ 前の場所の印が残る）");
-          else if (throwError >= 0 && erase > throwError)
+          else if (throwError < 0) failures.push("drawEdge の中に、境目を頼む所が見つからない（消すのが先かを、見られない）");
+          else if (erase > throwError)
             failures.push("borderPoint を消すのが、⚠ 判定を投げたあとになっている（⚠ 前の場所の印が残る）");
           // ⚠ **消したことを画面へ反映していること**（⚠ 変数だけ消しても、⚠ 印は残ったまま）。
           //   ⚠ **「本体のどこかに在る」では足りない**（⚠ 実際に素通りした。⚠ 末尾にも在るので）。
