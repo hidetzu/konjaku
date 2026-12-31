@@ -5,6 +5,7 @@
   "scripts": {
     "serve": "node scripts/serve.mjs",
     "ogp": "node scripts/generate-ogp.mjs",
+    "hooks": "node scripts/private-hooks.mjs",
     "check": "node test/check.mjs",
     "lint": "eslint .",
     "check-search": "node test/search-check.mjs",

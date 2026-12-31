@@ -26,6 +26,7 @@ import { join } from "node:path";
 import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT, scriptsOf } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
 import { dateString } from "../../public/domain/record-date.js";
+import { SESSION_URL } from "../../scripts/private-rules.mjs";
 
 
 // ⚠ URL に地名と座標を載せているので、Referer で外へ出さないこと。
@@ -1264,11 +1265,10 @@ head("7. 外部から来た文字列");
 //
 // ⚠ **`CLAUDE.md` の規則そのものを拾わない。**⚠ あちらは伏せ字で書いてある。
 //   ⚠ **ここが見るのは、⚠ 本物の ID が続いている形だけ**（⚠ `session_` ＋ 英数 8 文字以上）。
-//   ⚠ **字として組み立てる**（⚠ そのまま書くと、⚠ この検査が自分の行を拾う。⚠ この repo で 4 回以上）。
+//   形の決まりは、commit と push の前に止める道具と同じ物を読む。ここは、すり抜けた物の警報。
 head("外に出す文");
 {
   const { execFileSync: exS } = await import("node:child_process");
-  const RE = new RegExp("claude\\.ai/code/" + "session_[A-Za-z0-9]{8,}");
   const git = (args) => exS("git", args, { encoding: "utf8", cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
 
   // ---- 追跡ファイルの中身 ----
@@ -1280,7 +1280,7 @@ head("外に出す文");
     for (const f of files) {
       let buf; try { buf = await readFile(join(ROOT, f)); } catch { continue; }
       if (buf.includes(0)) continue;                       // ⚠ バイナリは読まない
-      if (RE.test(buf.toString("utf8"))) hit.push(f);
+      if (SESSION_URL.test(buf.toString("utf8"))) hit.push(f);
     }
     if (!files.length) bad("追跡ファイルが 1 つも無い（⚠ この検査が何も見ていない）");
     else if (hit.length)
@@ -1300,7 +1300,7 @@ head("外に出す文");
     try { msgs = git(["log", "--all", "--format=%B%x00"]); } catch { /* 下で出る */ }
     // ⚠ **件名だけでは足りない。**⚠ **URL は本文の末尾に付いていた**ので、⚠ 本文ごと見る
     const bodies = msgs === null ? [] : msgs.split("\0").filter((m) => m.trim());
-    const leaked = bodies.filter((m) => RE.test(m)).length;
+    const leaked = bodies.filter((m) => SESSION_URL.test(m)).length;
     if (msgs === null) bad("git log が使えない（⚠ コミット本文を 1 つも見ていない）");
     else if (leaked)
       bad(`作業セッションの URL が、コミット本文に残っている（${leaked} 件 / ${bodies.length} 件中）`

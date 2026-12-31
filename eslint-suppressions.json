@@ -78,7 +78,7 @@
   },
   "test/check/guard.mjs": {
     "no-warning-comments": {
-      "count": 83
+      "count": 79
     }
   },
   "test/check/handoff-server.mjs": {
@@ -116,7 +116,7 @@
   },
   "test/check/safety.mjs": {
     "no-warning-comments": {
-      "count": 313
+      "count": 312
     }
   },
   "test/check/saved.mjs": {
