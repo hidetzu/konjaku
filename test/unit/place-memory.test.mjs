@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPlaceArg, KonjakuWhere } = loadScript("domain/place/place.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
+const { KonjakuPlaceArg, KonjakuPlace } = loadScript("domain/place/place.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
 
 const MODES = ["map", "land", "meiji", "photo", "near"], LINK = "35.65360,139.90210";
 // 名: [覚えた字, 計測の入口, 見かた, 答えを出していたか, 開いた URL の場所, 画面の字]
@@ -20,9 +20,9 @@ const WRITTEN = {
   "共有リンクから開いた": [`{"lat":35.6536,"lon":139.9021,"from":"link","ll":"${LINK}","mode":"photo","open":true,"saved":false}`, "link", "photo", true, LINK, "共有リンクの場所"],
   "保存の一覧から開いた": [`{"lat":35.6536,"lon":139.9021,"from":"link","ll":"${LINK}","mode":"map","open":true,"saved":true}`, "link", "map", true, LINK, "保存した場所"],
 };
-const open = (remembered, ll = "", navigationType = "navigate") => KonjakuWhere.initial({ remembered, place: KonjakuPlaceArg.readPlace({ ll }), ll, navigationType, modeNames: MODES, wasOnList: false });
-const seen = (start) => ({ lat: start.point.lat, lon: start.point.lon, entry: start.from, mode: start.mode, open: start.isAnswerOpen, says: WHERE[KonjakuWhere.sourceLabel(start)] });
-const write = (start, ll) => KonjakuWhere.serializeMemory({ ...start, ll });
+const open = (remembered, ll = "", navigationType = "navigate") => KonjakuPlace.decideStart({ remembered, linked: KonjakuPlaceArg.readPlace({ ll }), ll, navigationType, modeNames: MODES, wasOnList: false });
+const seen = (start) => ({ ...start.place.point, entry: KonjakuPlace.toEntryPoint(start.place.origin), mode: start.mode, open: start.isAnswerOpen, says: WHERE[start.place.origin] });
+const write = (start, ll) => KonjakuPlace.serializeMemory({ ...start, ll });
 
 for (const [name, [written, entry, mode, isOpen, ll, says]] of Object.entries(WRITTEN)) test(`タブの覚え「${name}」は、前の版の字を読めて、同じ字を書く`, () => {
   const { lat, lon } = JSON.parse(written), wanted = { lat, lon, entry, mode, open: isOpen, says };
@@ -38,6 +38,8 @@ test("保存の一覧から開いて、別の場所へ動いたあとの覚え�
   const written = (from, saved) => JSON.stringify({ lat: 35.7, lon: 139.6, from, ll: LINK, mode: "map", open: true, saved });
   for (const from of ["map", "search", "here"]) for (const [url, navigationType] of [["", "navigate"], [LINK, "reload"]])
     assert.deepEqual(seen(open(written(from, true), url, navigationType)), seen(open(written(from, false), url, navigationType)), from);
+  // 書くときは、動いたあとは false
+  assert.equal(write(open(written("map", true)), LINK), written("map", false));
 });
 
 test("覚えの from に読めるのは、計測の入口の 5 つだけ。画面の字のための名は、読まない", () => {

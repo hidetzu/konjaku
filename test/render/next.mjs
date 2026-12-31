@@ -7295,18 +7295,18 @@ CASES.push({
       //   ⚠ **2 回送る。**⚠ 2 回目に、⚠ 字の鍵のほうを覚えてしまうと、⚠ 次に読み直したとき既定へ戻る
       await page.evaluate(() => { for (let i = 0; i < 2; i++)
         dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
-      await verify("そのまま返ってきた", "kept");
-      must((await page.locator("#kickNote").textContent()).endsWith(table.S.kept), "そのまま返ってきたのに、断りの字が前のまま");
+      await verify("そのまま返ってきた", "hereEarlier");
+      must((await page.locator("#kickNote").textContent()).endsWith(table.S.hereEarlier), "そのまま返ってきたのに、断りの字が前のまま");
 
-      await page.reload(); await verify("読み直した", "kept", "here"); await failureNote("kept");
-      await toList(); await page.goBack(); await toMap(); await verify("「戻る」", "kept", "here");
-      await toList(); await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("一覧から進んだ", "kept", "here");
+      await page.reload(); await verify("読み直した", "hereEarlier", "here"); await failureNote("hereEarlier");
+      await toList(); await page.goBack(); await toMap(); await verify("「戻る」", "hereEarlier", "here");
+      await toList(); await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("一覧から進んだ", "hereEarlier", "here");
       await page.evaluate(() => document.getElementById("deepLink").click());
       await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
-      await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("読み物から戻った", "kept", "here");
+      await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("読み物から戻った", "hereEarlier", "here");
 
       await page.click("#here"); await verify("取り直した", "here", "here"); await failureNote("here");
-      await page.reload(); await verify("もう一度読み直した", "kept", "here");
+      await page.reload(); await verify("もう一度読み直した", "hereEarlier", "here");
       // 印の無い地面を選んで押す。説明が上がっていると、境目の輪があとから届いて、選んだ所に掛かりうる。下ろせば、輪は出ない
       await page.click("#tall"); await waitFor(page, () => document.getElementById("app").dataset.tall === "hint" && !document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "輪の無い地図");
       const ground = await page.evaluate(() => { const marks = [...document.querySelectorAll(".me, .me-label, .near-dot, .near-mark")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
@@ -7321,7 +7321,7 @@ CASES.push({
       await page.waitForTimeout(1000);
       entryMatches("終わり");
       must(entry.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${entry.join()}`);
-      return `「${table.W.here}」と「${table.W.kept}」が場面ごとに替わり、入口は here のまま`;
+      return `「${table.W.here}」と「${table.W.hereEarlier}」が場面ごとに替わり、入口は here のまま`;
     },
   });
 }
