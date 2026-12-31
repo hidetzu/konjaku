@@ -92,3 +92,4 @@ const selectLine = (finding, { isNarrow, absentMode, isGuiding }) => {
 };
 
 export { createFinding, askAddress, askHere, isWaitingFor, receiveAddress, receiveHere, failHere, choosePlace, chooseMark, pressMap, chooseCandidate, startPlaceAnswer, failLand, selectNote, selectLine };
+globalThis.KonjakuFind = { createFinding, askAddress, askHere, isWaitingFor, receiveAddress, receiveHere, failHere, choosePlace, chooseMark, pressMap, chooseCandidate, startPlaceAnswer, failLand, selectNote, selectLine };   // 検査が、import を外して読むための橋

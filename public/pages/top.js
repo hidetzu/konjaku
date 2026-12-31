@@ -18,6 +18,7 @@
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuViewPlace from "../application/land/view-place.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
+import * as KonjakuFind from "../application/place/find-place.js";
 import * as KonjakuPosition from "../application/position.js";
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuDisplacement from "../domain/point/displacement.js";
@@ -40,6 +41,7 @@ import * as Konjaku from "../infra/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEraNames from "../text/era-names.js";
 import * as KonjakuEsc from "../text/escape-html.js";
+import * as KonjakuFindNotes from "../text/find-notes.js";
 import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuLandNames from "../text/land-names.js";
 import * as KonjakuWords from "../text/words.js";
@@ -133,7 +135,7 @@ const start = (parts) => {
     askedOrigin = resume(askedOrigin); shown = shown && { ...shown, origin: resume(shown.origin) };
     place = KonjakuSelectPlace.resumePlace(place);
     namePin(); introduce();
-    if (hasLocationNote) refuseLocation();
+    if (KonjakuFind.selectNote(finding)?.kind === "hereFailed") writeNote({ isNews: true });
   });
 
   // ---- 描く ----
@@ -716,12 +718,21 @@ const start = (parts) => {
     sayEl.textContent = isNarrow ? kickNote.textContent || absentMessage || guidance : absentMessage;
     sayEl.hidden = !sayEl.textContent;
   }
-  let hasLocationNote = false;   // いま出している断りが、現在地を取れなかったことか
-  const refuseLocation = () => { refuse(KonjakuAnswer.whereFailed(place.origin)); hasLocationNote = true; };
-  function refuse(text) {
-    hasLocationNote = false;
+  // 検索と現在地の、いまの状態。替えるのは showFinding だけ。次にどうなるかは、部品が決める
+  let finding = KonjakuFind.createFinding();
+  function writeNote({ isNews }) {
+    const text = KonjakuFindNotes.describeFindNote(KonjakuFind.selectNote(finding), place.origin);
     kickNote.textContent = text; kickNote.hidden = !text;
-    restate(); if (text) announce(text);
+    restate(); if (text && isNews) announce(text);
+  }
+  function showFinding(next) {
+    if (next === finding) return;
+    const before = finding, note = KonjakuFind.selectNote(next);
+    finding = next;
+    hits.hidden = next.state.kind !== "choosing";
+    if (!hits.hidden && next.state !== before.state)
+      hits.innerHTML = next.state.items.map(({ title }, i) => `<li role="option"><button type="button" data-i="${i}">${esc(title)}</button></li>`).join("");
+    if (note !== KonjakuFind.selectNote(before)) writeNote({ isNews: note !== before.notice });   // 前からの断りに戻っただけなら、もう読み上げない
   }
   // 読み上げは、この 1 行だけ。板ごと読ませると、高さや見かたを替えるたびに全部読まれる。
   const announce = (text) => { voice.textContent = text; };
@@ -769,7 +780,7 @@ const start = (parts) => {
     absentMessage = ""; bar.start();
     askedOrigin = place.origin; namePin();
     if (!shown) introduce();   // 前の答えが出ているあいだは、名乗りも前のまま
-    refuse("");   // 場所が変わったら、前の断りは残さない
+    showFinding(KonjakuFind.startPlaceAnswer(finding)); restate();   // 場所が変わったら、前の断りは残さない
   }
 
   function hideBar() {
@@ -836,7 +847,7 @@ const start = (parts) => {
       isPending = !isSamePoint(found.point, camera.point());   // 待つ間に、また動かしていることがある
     }
     if (found.photoHistory && !before?.photoHistory) drawPhotos();
-    const { retry } = placeText(), sayRetry = () => { if (retry && !prevRetry && !found.signal.aborted && shown?.signal === found.signal) refuse(retry); };
+    const { retry } = placeText(), sayRetry = () => { if (retry && !prevRetry && !found.signal.aborted && shown?.signal === found.signal) showFinding(KonjakuFind.failLand(KonjakuFind.startPlaceAnswer(finding))); };
     // 読み上げは、あとに書いた物が残る。「成り立ち」と「近く」では断りが、ほかでは見出しが残る
     //   「近く」の見出しは、頼まずに決まるときも、この処理のすぐあとに出る。断りは、それを待ってから
     if (currentMode === "near") { drawPlace(); setTimeout(sayRetry); } else if (currentMode === "land") { drawPlace(); sayRetry(); } else { sayRetry(); drawPlace(); }
@@ -1140,6 +1151,7 @@ const start = (parts) => {
   //   glideTo = 押した所まで、すべらせる距離 { x, y }。無ければ、すぐ移す。「動きを減らす」設定のときも（--slide が 0）
   function choosePlace(origin, glideTo = null) {
     place = placeAt(origin);
+    showFinding(KonjakuFind.choosePlace(finding));
     cancelGlide();
     if (glideTo && getComputedStyle(map).getPropertyValue("--slide").trim() !== "0") { glide = { ...glideTo, begin: performance.now(), number: 0, fraction: 1 }; startGlide(); }
     memorize();
@@ -1208,6 +1220,7 @@ const start = (parts) => {
     ...nearby.marks(), ...(ringMark?.marks() ?? [])];
   // 碑か境目なら、板のその行を選んで見せる。「ここ」は動かさない。
   function selectMark(mark) {
+    showFinding(KonjakuFind.chooseMark(finding));
     if (mark.kind === "ここ") { raise(); return; }
     if (isNarrow && heightMode !== "more") switchHeight("more");
     const isNearMode = currentMode === "near", row = isNearMode ? nearby.selectRow(mark.id) : edgeEl;
@@ -1273,7 +1286,7 @@ const start = (parts) => {
     const { isToClose } = drag;
     if (finish() || isSecond) return;
     isTakenByMap = true;
-    hits.hidden = true;   // 検索の候補を、押した先の答えにかぶせたままにしない
+    showFinding(KonjakuFind.pressMap(finding));   // 検索の候補を、押した先の答えにかぶせたままにしない
     if (isToClose) q.blur(); else tap(e);
   });
   map.addEventListener("pointercancel", (e) => { if (e.pointerId === drag?.id) finish(); });
@@ -1307,52 +1320,39 @@ const start = (parts) => {
   // ---- 現在地 ----
   // ⚠ **起動直後に求めない。**⚠ **押したときに求める**（`docs/adr/0046`）。
   $("here").addEventListener("click", () => {
-    if (!navigator.geolocation) {
-      refuse("この端末では現在地を使えません");
-      return;
-    }
-    refuse("いまいる場所を調べています");
+    const next = KonjakuFind.askHere(finding), asked = next.state;
+    if (!navigator.geolocation) { showFinding(KonjakuFind.failHere(next, asked, "hereUnavailable")); return; }
+    showFinding(next);
     navigator.geolocation.getCurrentPosition(
-      (p) => {
-        camera.moveTo({ lon: p.coords.longitude, lat: p.coords.latitude });
+      ({ coords }) => {
+        if (!KonjakuFind.isWaitingFor(finding, asked)) return;
+        showFinding(KonjakuFind.receiveHere(finding, asked));
+        camera.moveTo({ lon: coords.longitude, lat: coords.latitude });
         choosePlace("here"); raise();
       },
       // ⚠ 出ている答えは消さない（Owner 判断）。消すと画面が空になる。
       //   かわりに、いま出ているのがどこかを、その場で言い直す。
       //   前は「現在地を使えませんでした」とだけ出て、豊洲の答えが残っていた。
       //   断りだけ読むと、残っている答えが現在地のものに読める。
-      refuseLocation,
+      () => showFinding(KonjakuFind.failHere(finding, asked)),
       { enableHighAccuracy: true, timeout: 10000 });
   });
 
   // ---- 住所検索 ----
-  // 返事は、頼んだ順に届くとは限らない。返すのは「まだ、いまの検索か」。次を頼んだか、欄の字が送った字と違えば、違う
-  //   字が入った合図（input）では見分けない。変換を確定した合図が、同じ字のまま、頼んだあとに届くことがある
-  let searchSeq = 0;
-  const startSearch = (query) => { const seq = ++searchSeq; return () => seq === searchSeq && q.value.trim() === query; };
-  // 検索が最後に出した断り。次の検索で消すのは、これだけ。現在地や地形を読めなかった断りは残す
-  let searchNote = "";
-  const refuseSearch = (text) => { refuse(text); searchNote = text; };
   $("find").addEventListener("submit", async (e) => {
     e.preventDefault();
     const s = q.value.trim();
     if (!s) return;
-    const isCurrent = startSearch(s);
-    hits.hidden = true;
-    if (kickNote.textContent === searchNote) refuse("");
+    const next = KonjakuFind.askAddress(finding, s), asked = next.state;
+    showFinding(next);
     const answer = await parts.searchAddress(s);
-    if (!isCurrent()) return;
-    if (answer.state !== "ok") { refuseSearch(KonjakuWords.addressNote(answer)); return; }
-    const items = answer.value;
-    hits.innerHTML = items.map((r, i) =>
-      `<li role="option"><button type="button" data-i="${i}">${esc(r.title)}</button></li>`).join("");
-    hits._list = items;
-    hits.hidden = false;
+    // 字が入った合図（input）では見分けない。変換を確定した合図が、同じ字のまま、頼んだあとに届くことがある
+    showFinding(KonjakuFind.receiveAddress(finding, asked, answer, q.value.trim()));
   });
   hits.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-i]");
     if (!b) return;
-    const row = hits._list?.[+b.dataset.i];
+    const row = finding.state.items?.[+b.dataset.i];
     if (!row) return;
     camera.moveTo(row.point);
     // 選んだ候補の字を、窓へ戻す。
@@ -1362,7 +1362,7 @@ const start = (parts) => {
     //   選んだはずの場所ではなく、8 件の一覧へ戻る。
     //   字はここで作らない。候補に出ていたものを、そのまま入れる。
     if (row.title) q.value = row.title;
-    hits.hidden = true; q.blur(); choosePlace("search"); raise();
+    showFinding(KonjakuFind.chooseCandidate(finding)); q.blur(); choosePlace("search"); raise();
   });
 
   // ---- 計測 ----
