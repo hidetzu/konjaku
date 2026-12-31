@@ -115,12 +115,12 @@ const 碑 = new Map();
   for (const w of D.walks) {
     const la = w.stops.map((s) => s.lat), lo = w.stops.map((s) => s.lon), 下 = (v) => Math.floor(v * 1e4) / 1e4, 上 = (v) => Math.ceil(v * 1e4) / 1e4;
     const 正 = [下(Math.min(...la)), 下(Math.min(...lo)), 上(Math.max(...la)), 上(Math.max(...lo))];
-    const { northWest, southEast } = W.boundsByWalk[w.id] ?? {}, いま = [southEast?.lat, northWest?.lon, northWest?.lat, southEast?.lon];
+    const { northWest, southEast } = W.getBoundsByWalk()[w.id] ?? {}, いま = [southEast?.lat, northWest?.lon, northWest?.lat, southEast?.lon];
     見る(いま.join() === 正.join(), `walk.js の範囲が walk.json とずれた: ${w.id} は、南・西・北・東の順に [${正.join(", ")}]`);
     for (let a = 正[0] - .006; a < 正[2] + .006; a += .0005) for (let b = 正[1] - .007; b < 正[3] + .007; b += .0005)
       if (w.stops.some((s) => distanceBetween({ lon: b, lat: a }, s) <= 500) && !W.isNearWalk({ lon: b, lat: a })) { 見る(false, `目印の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
   }
-  見る(Object.keys(W.boundsByWalk).length === D.walks.length, "walk.js の範囲に、データに無い道がある");
+  見る(Object.keys(W.getBoundsByWalk()).length === D.walks.length, "walk.js の範囲に、データに無い道がある");
 
   // 読めない・途中。遠くでは、どちらでも「無い」と言える
   for (const [何, d, 状態] of [["読めない", { state: "unreachable" }, "unreachable"], ["失敗", null, "unreachable"], ["途中", undefined, "pending"]]) {

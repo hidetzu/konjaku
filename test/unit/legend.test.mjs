@@ -1,7 +1,6 @@
 // 凡例にどの区分を出すか（public/legend.js）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { loadScript } from "./lib.mjs";
 
 const 凡例 = loadScript("legend.js").KonjakuLegend;
@@ -39,23 +38,4 @@ test("区分の数、足元、出せる数をどう替えても、足元が先�
     const 量 = 出す.slice(足元 < 0 ? 0 : 1).map((名) => 元.find(([k]) => k === 名)[1]);
     assert.deepEqual(量, [...量].sort((a, b) => b - a));
   }
-});
-
-const publicDir = new URL("../../public/", import.meta.url), readPublic = (f) => readFileSync(new URL(f, publicDir), "utf8");
-const classNames = [...new Set(Object.values(JSON.parse(readPublic("data/landform.json")).codes))];
-
-test("どの区分にも土地の種類が在り、その色が theme.css に在る", () => {
-  const css = readPublic("theme.css");
-  for (const className of classNames) {
-    const kind = 凡例.種類(className);
-    assert.ok(kind, `${className} の種類が無い`);
-    assert.match(css, new RegExp(`--land-${kind}:#[0-9a-f]{6};`));
-  }
-  assert.equal(凡例.種類("無い区分"), null);
-});
-
-test("水に関わる区分は、判定（verify.js の WATERY）と同じ", () => {
-  const wateryNames = [...readPublic("verify.js").match(/const WATERY = new Set\(\[([^\]]*)\]\)/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(wateryNames.length > 5);
-  for (const className of classNames) assert.equal(/water$/.test(凡例.種類(className)), wateryNames.includes(className), className);
 });

@@ -7,7 +7,7 @@
 //
 // 画面も通信も持たない。出せる数は、幅で決まるので渡してもらう。
 //
-// <script src="./legend.js"></script> → globalThis.KonjakuLegend
+// <script src="./legend.js"></script> → globalThis.KonjakuLegend（種類 を呼ぶ画面は、domain/land/ の landform-keys.js と display-keys.js も読む）
 (function (g) {
   "use strict";
 
@@ -21,20 +21,12 @@
     return { 出す, 残り: 順.length - 出す.length };
   };
 
-  // 区分 → 土地の種類。色は theme.css の --land-<種類>。名前の綴りは data/landform.json が正本。
-  //   種類は色を選ぶためだけに使う。画面に出す名前は、区分のまま。
-  const 種類の区分 = {
-    terrace: ["台地･段丘", "台地・段丘"],
-    fan: ["扇状地", "山麓堆積地形", "火山麓地形"],
-    sand: ["砂州・砂丘", "砂丘", "自然堤防", "天井川等"],
-    mountain: ["山地斜面等", "山地", "山地・丘陵", "丘陵・小起伏地", "残丘状地形", "カルスト地形", "地すべり地形", "崖･段丘崖",
-      "火山地形", "火山地形（明瞭）", "火山地形（やや不明瞭）", "火山性丘陵"],
-    low: ["低地", "氾濫平野・海岸平野", "後背低地･湿地", "凹地・浅い谷",
-      "切土地", "盛土地･埋立地", "農耕平坦化地", "改変工事中"],   // この行は人工の地形。いまの地図は塗らない
-    water: ["水部", "湖", "河川敷･浜"],
-    "past-water": ["旧水部", "旧河道", "落堀", "干拓地"],
+  // 区分 → 土地の種類。色を選ぶためだけに使う。画面に出す名前は、区分のまま。どの区分がどの種類かは domain/land/display-keys.js。
+  //   表が届いていなければ例外。null にすると、「種類が無い」と読み違える。
+  const 種類 = (区分) => {
+    const { findDisplayKey, findLandDisplay } = g.KonjakuDisplayKeys;
+    return findLandDisplay(findDisplayKey(g.KonjakuLandformKeys.findLandformKey(区分)))?.landType ?? null;
   };
-  const 種類 = (区分) => Object.keys(種類の区分).find((k) => 種類の区分[k].includes(区分)) ?? null;
 
   g.KonjakuLegend = { 選ぶ, 種類 };
 })(typeof window === "undefined" ? globalThis : window);

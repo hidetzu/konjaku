@@ -11,7 +11,9 @@
 (function (g) {
   "use strict";
 
-  // 読み込むときに、ほかの部品を使うものは無い（使うのは、呼ばれてから）。読めなかったものだけを読み直してよい。
+  // 届かなかった物だけを頼み直す。だから、この一覧の部品どうしは、読み込んだ時点では使い合わず、呼ばれてから使う。
+  //   使うと、相手が届かなかったときに止まったまま「届いた」と数えられ、「調べ直す」を 2 回押すまで直らない（test/unit/late-parts-retry.test.mjs が見る）。
+  //   画面の HTML が先に読む部品（point.js・answer.js など）は、読み込んだ時点で使ってよい。
   const 部品 = [
     "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
     "./domain/bounds.js", "./monument.js", "./near.js", "./walk.js", "./nearby-words.js",

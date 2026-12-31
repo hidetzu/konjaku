@@ -91,7 +91,7 @@
     ext: "jpg", min: 2, max: 18 };
 
   // ---- タイル座標 ----
-  const { 横, 縦, 位置, タイル幅m, 面の中 } = global.KonjakuGeo;
+  const { 横, 縦, 位置, タイル幅m } = global.KonjakuGeo;
   function tileOf(point, z) {
     const { x: xf, y: yf } = 位置(point, z);
     const x = Math.floor(xf), y = Math.floor(yf);
@@ -352,40 +352,16 @@
   //
   // ⚠ 国土地理院自身が「ベクトルタイル提供実験」と呼んでいる（レイヤ名が experimental_）。
   //   住所検索と同じで、止まりうる依存として扱う（掟: 外部APIは「止まりうる依存」として扱う）。
-  const LFC = "https://maps.gsi.go.jp/xyz";
-  const LFC_NAT = "experimental_landformclassification1";
-  const LFC_ART = "experimental_landformclassification2";
-  // z14〜16 が詳細版（主要平野部のみ）、z5〜13 が広域版・地域版（全国）。
-  // 詳細版が無いところで広域版に落ちるが、粗くなったことは必ず言う。
-  // 「詳細版が無い」と「分類が無い」は別のこと。
-  const LFC_FINE = 16, LFC_COARSE = 13;
-
-  // 水に由来する区分。地図の色を分けるためだけに使う。
-  // 判定そのものは変えない（ここで区分を作り直すと、国土地理院の分類ではなくなる）。
-  // ⚠ **この 6 語を書き写さない。** 下の isWatery を呼ぶこと。
-  //   実測（2026-08-18）: 同じ並びが share.js に 1 か所・index.html に 2 か所あり、
-  //   **同じ問いに 4 か所が答えていた**。片方だけ直すと、画面の色と文章がずれる。
-  // ⚠ 明治期の低湿地区分（swale.js の isWater）とは**別の問い**。混ぜない。
-  //   あちらは「明治期の地図で水域だったか」、こちらは「いまの地形分類が水に由来するか」。
-  // ⚠ **`旧河道` を足した**（2026-10-10）。⚠ **抜けていた。**
-  //   ⚠ **実測（本番・`ll=35.87629,139.60119`）**: ⚠ **カードは「ここは、かつて川が流れていた、
-  //     ⚠ 低い土地」と言い、⚠ 地図は `#7aab6a`（緑＝それ以外）を塗っていた。**
-  //   ⚠ **国土地理院の記述も「かつて河川の流路だった場所」**（`public/data/landform.json`）。
-  //   ⚠ **`answer.js` の `PAST_IN_TERRAIN` は、⚠ 最初から 旧河道 を「昔の姿」に数えていた。**
-  //   ⚠ **同じ主題に答える一覧が 2 つあって、⚠ 突き合わせていなかった**（掟 6）。
-  //   ⚠ **いまは検査が包含を見る**（`test/check/next.mjs` の ㉔-2）。
-  const WATERY = new Set(["水部", "旧水部", "河川敷･浜", "湖", "干拓地", "落堀", "旧河道"]);
-  const isWatery = (value) => WATERY.has(value);
-
-  let tableP = null;
-  function table() {
-    // 相手先ではなく自分の配信物。落ちたらこちらの不備なので、失敗を覚えない。
-    // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
-    if (!tableP) tableP = global.KonjakuStatic.取る("./data/landform.json").then((r) => {
-      if (r.state !== "ok") { tableP = null; throw new Error(`landform.json ${r.why}`); }
-      return r.data;
-    });
-    return tableP;
+  //   読む所は source/land/gsi-landform.js の 1 か所。境目と地図の塗りも、同じ物を使う。
+  const landforms = global.KonjakuGsiLandform.createGsiLandform({
+    readStatic: (path) => global.KonjakuStatic.取る(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
+  const { landformTiles } = landforms;
+  const { NAT: LFC_NAT, FINE: LFC_FINE } = landformTiles;
+  const answerLandform = global.KonjakuAnswerLandform.createAnswerLandform({ landforms });
+  async function table() {
+    const r = await landforms.readLandformTable();
+    if (r.state !== "ok") throw new Error(`landform.json ${r.why}`);
+    return r.data;
   }
 
   // ⚠ **明治期の凡例**（2026-10-03。`docs/adr/0110`）。⚠ **landform.json と同じ作法。**
@@ -397,55 +373,6 @@
       return r.data;
     });
     return swaleLegendP;
-  }
-
-  const geoCache = new Map();
-  async function geojson(url) {
-    if (!geoCache.has(url)) geoCache.set(url, readGeo(url));
-    return geoCache.get(url);
-  }
-  async function readGeo(url) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-      // 不在と読んでよいのは 404 だけ（403 は下の !r.ok で unreachable になる）
-      if (r.status === 404) return { state: ABSENT, json: null, status: r.status };
-      if (!r.ok) { geoCache.delete(url); return { state: UNREACHABLE, json: null, status: r.status }; }
-      return { state: OK, json: await r.json(), status: r.status };
-    } catch (e) {
-      geoCache.delete(url);
-      return { state: UNREACHABLE, json: null, error: e.name };
-    }
-  }
-
-  // ⚠ 地形分類のベクトルタイルを読む口は、ここ 1 か所（hidetzu/konjaku#494）。
-  //
-  // なぜ要るか（実測 2026-09-06・`87a35cc`）:
-  //   点の判定（ここ）と、地図の面の塗り（top.js）が、別々に同じタイルを引いていた。
-  //   キャッシュも別だったので、同じ URL が 2 回ずつ外へ出ていた
-  //   （/ 豊洲 6/30 本・軽井沢 9/43 本）。
-  //   縮尺とレイヤ名も 2 か所にあり、top.js のコメントが
-  //   「verify.js の LFC_FINE と揃える」と書いていた（＝揃わなくなりうる印）。
-  //
-  // 実際に食い違っていた: 軽井沢は詳細版（z16）が無く広域版（z13）に落ちるので、
-  //   文章は「いまの地形は 低地」と答えるのに、地図は 0 画素だった。
-  //
-  // 返す形は geojson() と同じ（{ state, json, status }）。
-  //   404 は ABSENT。「そこに区分が無い」であって「読めなかった」ではない。
-  const landformTiles = {
-    NAT: LFC_NAT, ART: LFC_ART, FINE: LFC_FINE, COARSE: LFC_COARSE,
-    url: (layer, z, x, y) => `${LFC}/${layer}/${z}/${x}/${y}.geojson`,
-    tile: (layer, z, x, y) => geojson(`${LFC}/${layer}/${z}/${x}/${y}.geojson`),
-  };
-
-  async function codeAt(layer, point, z) {
-    const t = tileOf(point, z);
-    const url = `${LFC}/${layer}/${z}/${t.x}/${t.y}.geojson`;
-    const res = await geojson(url);
-    if (res.state !== OK) return { ...res, url };
-    for (const f of res.json?.features ?? [])
-      if (面の中(point, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
-    // タイルは在るが、この点に重なる面が無い。これも確定的な「無い」
-    return { state: OK, url, code: null };
   }
 
   // ---- 区分が変わるところ（境目）----
@@ -472,8 +399,7 @@
     // 9 枚を 3 つに分けて数える。404 は「そこにタイルが無い」で、読めなかったのとは違う。
     let 読めた = 0, 無かった = 0, 読めない = 0;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const url = `${LFC}/${LFC_NAT}/${z}/${cx + dx}/${cy + dy}.geojson`;
-      const res = await geojson(url);
+      const res = await landformTiles.tile(LFC_NAT, z, cx + dx, cy + dy);
       if (res.state === OK) { 読めた++; features.push(...(res.json?.features ?? [])); }
       else if (res.state === ABSENT) 無かった++;
       else 読めない++;
@@ -508,53 +434,42 @@
       evidence: { zoom: z, ...枚数, code: r.code, toCode: r.toCode } };
   }
 
+  // 新しい答え（キー）を、いまの画面と控えが読む形（区分名）に戻す。選び方は application/land/answer-landform.js。
+  //   使う所がみな新しい形を読むようになったら消す。
   async function landform(point) {
     const base = { key: "landform", label: "地形分類", method: "readVector",
       caveat: "国土地理院の提供実験（ベクトルタイル）。予告なく止まる可能性がある" };
-    let tbl;
-    try { tbl = await table(); }
-    catch { return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-      note: "地形分類の対照表を読み込めませんでした" }; }
-
-    // 詳細版（z16）→ 無ければ広域版（z13）。粗くなったことは fine で持ち回る
-    //   hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
-    let hit = null, fine = true, hasMap = false;
-    for (const z of [LFC_FINE, LFC_COARSE]) {
-      const r = await codeAt(LFC_NAT, point, z);
-      if (r.state === UNREACHABLE)
-        return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-          note: "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
-      if (r.state === OK) hasMap = true;
-      if (r.state === OK && r.code && tbl.codes[r.code]) { hit = { ...r, z }; break; }
-      fine = false;
-    }
-    if (!hit)
-      return { ...base, ok: false, state: ABSENT, value: null, hasMap,
+    const { state, value, reason, evidence } = await answerLandform(point);
+    if (state === UNREACHABLE)
+      return { ...base, ok: false, state, value: null, evidence: {}, caveat: null,
+        note: reason === "tableUnread" ? "地形分類の対照表を読み込めませんでした"
+          : "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
+    // hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
+    if (!value)
+      return { ...base, ok: false, state: ABSENT, value: null, hasMap: state === "empty",
         note: "この地点には地形分類のデータが無い" };
 
-    const name = tbl.codes[hit.code];
-    const cls = tbl.classes[name] ?? {};
-    const fact = { ...base, ok: true, state: OK, value: name,
-      why: cls.why ?? null, risk: cls.risk ?? null, fine,
-      evidence: { tile: hit.url, code: hit.code, zoom: hit.z,
-                  detail: fine ? "詳細版（z14〜16）" : "広域版・地域版（z5〜13）" },
+    const { classes } = await table();
+    const textOf = ({ key }) => {
+      const name = Object.keys(classes).find((n) => global.KonjakuLandformKeys.findLandformKey(n) === key);
+      return { name, why: classes[name].why, risk: classes[name].risk };
+    };
+    const { natural, artificial, isCoarse } = value, { name, why, risk } = textOf(natural);
+    const fact = { ...base, ok: true, state: OK, value: name, why, risk, fine: !isCoarse,
+      evidence: { tile: evidence.tile, code: evidence.code, zoom: evidence.zoom,
+                  detail: isCoarse ? "広域版・地域版（z5〜13）" : "詳細版（z14〜16）" },
       // 粗いほうに落ちたことを黙らない。「詳細版が無い」と「分類が無い」は別のこと
-      note: fine ? null
-        : "この範囲には詳細版が整備されていないため、広い区分で答えています（より細かい分類は分かっていません）" };
+      note: isCoarse
+        ? "この範囲には詳細版が整備されていないため、広い区分で答えています（より細かい分類は分かっていません）" : null };
 
-    // 人工地形は別レイヤ。盛土・埋立・切土は「どうやってできたか」の核心なので、
-    // 取れたときだけ足す。取れなかったことを「無い」とは言わない。
-    const a = await codeAt(LFC_ART, point, LFC_FINE);
-    if (a.state === OK && a.code && tbl.codes[a.code]) {
-      fact.artificial = tbl.codes[a.code];
-      fact.artificialWhy = tbl.classes[fact.artificial]?.why ?? null;
-      fact.artificialRisk = tbl.classes[fact.artificial]?.risk ?? null;
-      fact.evidence.artificialTile = a.url;
-      fact.evidence.artificialCode = a.code;
-    } else if (a.state === UNREACHABLE) {
+    // 人工地形は、在るときだけ足す。読めなかったことを「無い」とは言わない。
+    if (artificial.value) {
+      const made = textOf(artificial.value);
+      Object.assign(fact, { artificial: made.name, artificialWhy: made.why, artificialRisk: made.risk });
+      Object.assign(fact.evidence, { artificialTile: artificial.evidence.tile, artificialCode: artificial.evidence.code });
+    } else if (artificial.state === UNREACHABLE) {
       fact.artificialUnread = true;
-      // 落ちたのは人工地形レイヤだけ。「地形分類を読み込めませんでした」と出すと、
-      // 成功している自然地形まで失敗したように読める
+      // 読めなかったのは人工地形だけ。自然の地形まで失敗したように読ませない
       fact.unreadLabel = "盛土・埋立のデータ";
     }
     return fact;
@@ -689,7 +604,7 @@
   // 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
   const タイルの元 = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
-  global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify, isWatery,
+  global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify,
     landform, landformTiles, border, meiji, swaleArea, swaleImage, elevation, photos,
     swaleLegend, タイルの元,
     STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };

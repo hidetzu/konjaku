@@ -174,6 +174,5 @@
     };
   }
 
-  // 前の画面を開いたままの人には、walk.js が使う bounds.js が届かない。口を出さず、near-late.js に「読めない」と言わせる。
-  if (g.KonjakuBounds) g.KonjakuNearbyView = { 作る };
+  g.KonjakuNearbyView = { 作る };
 })(window);

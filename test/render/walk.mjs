@@ -13,7 +13,8 @@ const 頁 = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>「近�
 <style>body{margin:0;background:var(--bg);font-family:sans-serif} #m{position:relative;height:420px;overflow:hidden;background:#dfe3dc}
 #n,#w{padding:12px;background:var(--surface)}</style>
 <div id="m"></div><div id="n"></div><div id="w"></div>
-${["domain/point", "domain/displacement", "domain/bounds", "words", "swale", "geo", "border", "static-json", "verify", "land", "answer", "monument", "near", "walk", "nearby-words",
+${["domain/point", "domain/displacement", "domain/bounds", "words", "swale", "geo", "border", "static-json", "domain/land/landform-keys", "domain/land/display-keys", "domain/answer", "domain/land/landform-table",
+  "source/land/gsi-landform", "application/land/answer-landform", "verify", "land", "answer", "monument", "near", "walk", "nearby-words",
     "components/near-list/near-list", "components/near-marks/near-marks"]
     .map((n) => `<script src="./${n}.js"></script>`).join("")}
 <script>

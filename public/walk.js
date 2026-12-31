@@ -21,10 +21,11 @@
   // 道の範囲（目印の全部を囲む四角。小数 4 桁で外側へ丸めたもの）。データを読む前に「近くか」を言うために持つ。
   //   読めなかったと言うのは近くでだけ。遠くの土地で、関係のない断りを出さない。
   //   data/walk.json とずれると、静的検査が落ちる。
-  const { createBounds, clampPoint } = g.KonjakuBounds;
-  const boundsByWalk = {
-    fukagawa: createBounds({ lon: 139.7919, lat: 35.6986 }, { lon: 139.8083, lat: 35.672 }),
-    kanazawa: createBounds({ lon: 136.6478, lat: 36.5781 }, { lon: 136.6633, lat: 36.5554 }),
+  //   作るのは、呼ばれてから。読み込んだ時点で bounds.js を使うと、それが届かなかったとき、ここも止まったまま残る（near-late.js）。
+  let boundsByWalk = null;
+  const getBoundsByWalk = () => boundsByWalk ??= {
+    fukagawa: g.KonjakuBounds.createBounds({ lon: 139.7919, lat: 35.6986 }, { lon: 139.8083, lat: 35.672 }),
+    kanazawa: g.KonjakuBounds.createBounds({ lon: 136.6478, lat: 36.5781 }, { lon: 136.6633, lat: 36.5554 }),
   };
 
   const 数か = (v) => typeof v === "number" && Number.isFinite(v);
@@ -47,8 +48,8 @@
 
   // 範囲の四角までの距離で見るので、角では本当の近さより少し広い。
   //   目印が近くに在る場所では、必ず真になる。
-  const isNearWalk = (point) => Object.values(boundsByWalk)
-    .some((bounds) => g.KonjakuDisplacement.distanceBetween(point, clampPoint(bounds, point)) <= 上限());
+  const isNearWalk = (point) => Object.values(getBoundsByWalk())
+    .some((bounds) => g.KonjakuDisplacement.distanceBetween(point, g.KonjakuBounds.clampPoint(bounds, point)) <= 上限());
 
   // 番号を押すと、その目印が「選んだ場所」になる。どの番号かは、場所から引き直す。
   //   別に覚えると、読み直したときや、一覧から戻ったときに食い違う。桁は URL と同じ 5 桁。
@@ -83,5 +84,5 @@
     };
   };
 
-  g.KonjakuWalk = { OK, ABSENT, UNREACHABLE, PENDING, 置き場, boundsByWalk, 読む, isNearWalk, 見分ける, 印 };
+  g.KonjakuWalk = { OK, ABSENT, UNREACHABLE, PENDING, 置き場, getBoundsByWalk, 読む, isNearWalk, 見分ける, 印 };
 })(typeof window === "undefined" ? globalThis : window);

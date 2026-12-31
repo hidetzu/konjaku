@@ -217,7 +217,7 @@ const 前の字 = {
   const openBorder = (statusOf) => {
     const KonjakuStatic = { 取る: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 };
     let 本 = 0;
-    const { Konjaku } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
+    const { Konjaku } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "domain/land/landform-keys.js", "domain/land/display-keys.js", "domain/answer.js", "domain/land/landform-table.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
       const status = statusOf(++本);
       return { ok: status === 200, status, json: async () => 全面 };
     } });

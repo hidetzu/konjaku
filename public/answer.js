@@ -128,13 +128,12 @@
   // 並べた写真の下の断り。何が写っているかは、見る人が読む。
   const PHOTO_NOTE = "何が写っているかは、調べていません。";
 
-  // 地形分類そのものが「昔の姿」を名指す区分。
-  //   明治期が無くても、ここに在る区分なら見出しに使える。
-  //   3 つだけ（2026-08-31 に 36 区分を読んで数えた）。
-  //   「切土地（前は斜面）」「農耕平坦化地（前は山）」は入れない。
-  //   前の姿を名詞で名指しておらず、何になったかしか言っていない。
-  //   綴りは landform.json が正本。ずれたら検査が落とす。
-  const PAST_IN_TERRAIN = ["旧水部", "旧河道", "干拓地"];
+  // 地形分類そのものが「昔の姿」を名指す区分か。明治期が無くても、見出しに使える。どの区分かは domain/land/display-keys.js。
+  //   違いが出るのは、区分名を添えるとき（地図画面）だけ。添えない画面は表を読まないが、答えは同じ。
+  const namesPast = (terrain) => {
+    const names = g.KonjakuLandformKeys, table = g.KonjakuDisplayKeys;
+    return !!names && !!table && !!table.findLandDisplay(table.findDisplayKey(names.findLandformKey(terrain)))?.namesPast;
+  };
 
   // 順番は「問いへの近さ」。
   //   1 明治期に区分がある      「明治期、ここは 田 でした」
@@ -189,7 +188,7 @@
     //   黙ると、明治期の地図を読めているのに、何も分からなかったように見える。
     const 明治期のこと = meiji && meiji.kind === "structure"
       ? meijiDrawn(meiji.value, SOURCE.meiji) : meijiNone(meiji && meiji.reason, SOURCE.meiji);
-    if (PAST_IN_TERRAIN.includes(terrain))
+    if (namesPast(terrain))
       return { label: SOURCE.terrain, head: `ここは、${gloss}`, 切ってよい: 切れる, sub: "",
                断り: 断りを並べる(明治期のこと, 広い区分), 出した: [] };
 
@@ -530,6 +529,6 @@
   //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-  g.KonjakuAnswer = { landformUnread, terrainGap, linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+  g.KonjakuAnswer = { landformUnread, terrainGap, linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);
