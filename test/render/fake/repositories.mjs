@@ -155,7 +155,10 @@ export const createFakePhotos = () => deliver("photos", {
   },
 });
 
-/** 標高。土地には、高さ（m）を書く。 */
+/**
+ * 標高。土地には、高さ（m）を書く。
+ * @returns {import("../../../public/domain/land/land-repository.js").ElevationRepository}
+ */
 export const createFakeElevation = () => deliver("elevation", {
   findAt: async (plan, point) => {
     const place = placeAt(point), given = readField(place, "elevation", place.name), { path, pixel } = tileOf(point, 15);
@@ -171,8 +174,11 @@ export const createFakeGround = () => deliver("ground", {
   },
 }).read;
 
-/** 碑と散歩道。場所は受け取らない。 */
-export const createFakeList = (name) => deliver(name, { read: async (plan) => answerOf(orBroken(plan, readField(globalThis.fakeLand, name, "検査")), (value) => value, { source: name, evidence: READ }) }).read;
+/**
+ * 碑と散歩道。場所は受け取らない。
+ * @returns {import("../../../public/domain/nearby/nearby.js").MonumentRepository | import("../../../public/domain/nearby/nearby.js").WalkRepository}
+ */
+export const createFakeList = (name) => deliver(name, { readAll: async (plan) => answerOf(orBroken(plan, readField(globalThis.fakeLand, name, "検査")), (value) => value, { source: name, evidence: READ }) });
 
 /** @returns {import("../../../public/domain/place/address-candidates.js").AddressRepository} */
 export const createFakeAddresses = () => deliver("addresses", {

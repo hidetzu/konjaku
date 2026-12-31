@@ -8,8 +8,8 @@ import { createReadGround } from "../../../public/infra/land/ground.js";
 import { createGsiElevation } from "../../../public/infra/land/gsi-elevation.js";
 import { createGsiLandCover } from "../../../public/infra/land/gsi-land-cover.js";
 import { createGsiLandform } from "../../../public/infra/land/gsi-landform.js";
-import { createReadMonuments } from "../../../public/infra/nearby/monuments.js";
-import { createReadWalks } from "../../../public/infra/nearby/walks.js";
+import { createMonuments } from "../../../public/infra/nearby/monuments.js";
+import { createWalks } from "../../../public/infra/nearby/walks.js";
 import { createGsiPhotos } from "../../../public/infra/past/gsi-photos.js";
 import { createGsiAddressSearch } from "../../../public/infra/place/gsi-address-search.js";
 import { createFakeAddresses, createFakeElevation, createFakeGround, createFakeLandCovers, createFakeLandforms, createFakeList, createFakePhotos } from "../../render/fake/repositories.mjs";
@@ -33,7 +33,7 @@ const openReal = (respond) => {
   const readPixels = (color, { size }) => Array.from({ length: size * size }, (_, i) => (color === "むら" ? [i % 200, 90, 90, 255] : color)).flat();
   const images = { tilesUrl: "https://cyberjapandata.gsi.go.jp/xyz", readImage, readPixels };
   return { landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ tilesUrl: images.tilesUrl, readOutside }), readGround: createReadGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }),
-    monuments: createReadMonuments({ readOutside }), walks: createReadWalks({ readOutside }) };
+    monuments: createMonuments({ readOutside }), walks: createWalks({ readOutside }) };
 };
 const openFake = (land) => {
   const { list, ...fields } = land;
@@ -135,12 +135,12 @@ test("範囲で読む口: 止めたら、もう渡さない", async () => {
 test("碑・散歩道・住所: 読めたときの形と、読めないとき", async () => {
   const readData = (path) => JSON.parse(readFileSync(new URL(`../../../public/data/${path}`, import.meta.url), "utf8")), feature = { properties: { title: "東京都江東区深川" }, geometry: { coordinates: [139.8, 35.67] } };
   const real = openReal((url) => reply(url.includes("monument") ? readData("monument/all.json") : url.includes("walk") ? readData("walk.json") : [feature])());
-  const list = { monuments: (await real.monuments()).value.slice(0, 2), walks: (await real.walks()).value, "深川": [{ title: "東京都江東区深川", type: "address", cityCode: "", point: { lon: 139.8, lat: 35.67 } }] };
+  const list = { monuments: (await real.monuments.readAll()).value.slice(0, 2), walks: (await real.walks.readAll()).value, "深川": [{ title: "東京都江東区深川", type: "address", cityCode: "", point: { lon: 139.8, lat: 35.67 } }] };
   globalThis.fakeLand = createLand({ places: [], monuments: list.monuments, walks: list.walks, addresses: { "深川": list["深川"], "まぼろし": [] } });
-  assert.deepEqual(plain(await createFakeList("monuments")()), { ...plain(await real.monuments()), value: plain(list.monuments) }); assert.deepEqual(plain(await createFakeList("walks")()), plain(await real.walks()));
+  assert.deepEqual(plain(await createFakeList("monuments").readAll()), { ...plain(await real.monuments.readAll()), value: plain(list.monuments) }); assert.deepEqual(plain(await createFakeList("walks").readAll()), plain(await real.walks.readAll()));
   assert.deepEqual(plain(await createFakeAddresses().searchAddress("深川")), plain(await real.addresses.searchAddress("深川")));
   assert.deepEqual(plain(await createFakeAddresses().searchAddress("まぼろし")), plain(await openReal(reply([])).addresses.searchAddress("まぼろし")));
-  for (const [who, { monuments, walks, addresses }] of both(reply({}, 500), { list: { error: "serverError" } })) for (const answer of [await monuments(), await walks(), await addresses.searchAddress("深川")])
+  for (const [who, { monuments, walks, addresses }] of both(reply({}, 500), { list: { error: "serverError" } })) for (const answer of [await monuments.readAll(), await walks.readAll(), await addresses.searchAddress("深川")])
     assert.deepEqual([answer.state, answer.errorCode], ["unreachable", "serverError"], who);
 });
 
@@ -157,10 +157,10 @@ test("作り物: 書いていない土地や欄を頼まれたら、「無い」
   const { landforms, landCovers, photos, addresses, monuments, readGround } = openFake({ landform: 10301, photos: "ok" }), far = { lon: 135, lat: 35 }, page = { onMap() {} };
   const around = createPlace("となり", "35.6553,139.8640", { landform: "absent" });   // 「ここ」と、地図の 1 枚を分け合う
   for (const [read, why] of [[() => landforms.findAt(far, "detailed"), "landform.findAt: 35,135 の土地を書いていない"], [() => landCovers.findAt(POINT), "ここ の landCover を書いていない"], [() => landforms.findAt(POINT, "coarse"), "ここ の coarseLandform を書いていない"],
-    [() => addresses.searchAddress("まぼろし"), "検査 の addresses を書いていない"], [() => monuments(), "検査 の monuments を書いていない"], [() => readGround(POINT), "ここ の soil を書いていない"],
+    [() => addresses.searchAddress("まぼろし"), "検査 の addresses を書いていない"], [() => monuments.readAll(), "検査 の monuments を書いていない"], [() => readGround(POINT), "ここ の soil を書いていない"],
     [() => landforms.readWithin({ northWest: { lon: 135, lat: 35.01 }, southEast: { lon: 135.01, lat: 35 } }, "detailed", page), "の土地を書いていない"],
     [async () => { globalThis.fakeLand = createLand({ places: [], addresses: { "深川": [] } }); await addresses.searchAddress("まぼろし"); }, "住所検索 の まぼろし を書いていない"],
-    [async () => { globalThis.fakeLand = undefined; await photos.findAt(POINT, ERA); }, "土地を渡していない"], [() => monuments(), "を書いていない"],
+    [async () => { globalThis.fakeLand = undefined; await photos.findAt(POINT, ERA); }, "土地を渡していない"], [() => monuments.readAll(), "を書いていない"],
     // 土地の形を確かめずに渡した、わけの名の書き間違い。どんな例外でも残る
     [async () => { globalThis.fakeLand = { places: [{ name: "ここ", bounds: createPlace("ここ", AT, {})[0].bounds, photos: { [ERA]: { error: "timout" } } }] }; await photos.findAt(POINT, ERA); }, "timout"],
     [async () => { globalThis.fakeLand = createLand({ places: [...createPlace("ここ", AT, { landform: 10301 }), ...around] }); await landforms.readWithin({ northWest: { lon: 139.829, lat: 35.656 }, southEast: { lon: 139.832, lat: 35.655 } }, "detailed", page); }, "割れている"]]) {

@@ -16,7 +16,7 @@ const page = loadScript(["infra/nearby/monuments.js", "infra/nearby/walks.js", "
 const { KonjakuWalk: W, KonjakuNearby: N, KonjakuFindNearby: F, KonjakuNearbyView: { placeMarks }, KonjakuNearbyWords: text, KonjakuDisplacement, KonjakuMonument } = page, { distanceBetween } = KonjakuDisplacement;
 // 資料を 1 度読ませてから、点を渡して答えを見る。読む前の答えは、読ませずに見る
 const open = async (source) => { await source.find({ lon: 0, lat: 0 }, {}); await new Promise((done) => setImmediate(done)); return source; };
-const openWalks = (readOutside) => open(F.createWalkSource(W.createReadWalks({ readOutside })));
+const openWalks = (readOutside) => open(F.createWalkSource(W.createWalks({ readOutside }).readAll));
 const toMonuments = 150;   // 「目印の碑」と言ってよい距離。決めた値
 const read = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const verdict = (caseName, missing) => missing.length ? bad(`${caseName}: ${missing.join(" ／ ")}`) : ok(caseName);
@@ -50,7 +50,7 @@ const monument = new Map();
     } else if (s.one.from !== "border") failures.push(`${name} のならではの出どころが分からない: ${s.one.from}`);
   }
   // ならではの碑は、番号を押したあとの一覧に出る。3 つまでに入らなくなったら、出す所が無い
-  const bundle = await open(F.createMonumentSource(KonjakuMonument.createReadMonuments({ readOutside: readOutsideFrom(async (p) => JSON.parse(read("public", p.replace("./", "")))) })));
+  const bundle = await open(F.createMonumentSource(KonjakuMonument.createMonuments({ readOutside: readOutsideFrom(async (p) => JSON.parse(read("public", p.replace("./", "")))) }).readAll));
   for (const s of all.filter((s) => s.one?.from === "monument")) {
     const r = bundle.peek(s);
     if (!r.value?.some((x) => x.id === s.one.id)) failures.push(`${s.name} の碑が、「近く」の一覧に入らない`);
@@ -79,13 +79,13 @@ const monument = new Map();
 
 { // 計算
   const failures = [], expectThat = (c, t) => { if (!c) failures.push(t); };
-  const readD = readOutsideFrom(async (p) => (p === "./data/walk.json" ? D : null)), read2 = await W.createReadWalks({ readOutside: readD })(), loaded = await openWalks(readD);
+  const readD = readOutsideFrom(async (p) => (p === "./data/walk.json" ? D : null)), read2 = await W.createWalks({ readOutside: readD }).readAll(), loaded = await openWalks(readD);
   expectThat(read2.state === "ok" && read2.value.walks.length === 2, "読めたデータを読めない");
   const broken = (f) => readOutsideFrom(async () => { const c = structuredClone(D); f(c); return c; });
   for (const [caseName, readOutside] of [["つながらない", readOutsideWith(async () => new Response("", { status: 500 }))], ["投げた", readOutsideWith(async () => { throw new TypeError("failed"); })],
     ["空の道", broken((c) => { c.walks = []; })], ["番号の抜け", broken((c) => { c.walks[0].stops.splice(2, 1); })],
     ["出典なし", broken((c) => { delete c.note; })]])
-    expectThat((await W.createReadWalks({ readOutside })()).state === "unreachable", `${caseName}のとき、読めなかったと返さない`);
+    expectThat((await W.createWalks({ readOutside }).readAll()).state === "unreachable", `${caseName}のとき、読めなかったと返さない`);
 
   const [depthCount, kanazawaPart] = D.walks, nearItem = (la, lo, d = loaded) => d.peek({ lon: lo, lat: la }), absentItem = (r) => r.state === "empty" && r.value === null;
   const isOf = (r, walk) => r.value?.walk.id === walk.id;

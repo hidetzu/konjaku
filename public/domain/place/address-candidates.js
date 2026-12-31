@@ -8,7 +8,7 @@
  * 住所を探す口の約束。どこに、どう聞くかは、実装（infra/place/）だけが知る。
  * @typedef {object} AddressRepository
  * @property {(query: string) => Promise<import("../answer.js").Answer<AddressCandidate[]>>} searchAddress
- *   empty: 見つからない ／ unreachable の reason: serverError（evidence の status に番号）、badResponse、timeout、noConnection
+ *   empty の reason: noMatch（見つからない） ／ unreachable: 聞けなかった。わけは errorCode（返事の番号は evidence の status）
  */
 /** @typedef {"address" | "transport" | "facility" | "nature" | "block" | "other"} PlaceType  block は「渋谷二丁目」のような町字 */
 

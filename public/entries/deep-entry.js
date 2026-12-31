@@ -26,7 +26,7 @@ const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms);
 const answerPhotoHistory = KonjakuTabCache.mergeRequests(keep("photoHistory", KonjakuAnswerPoint.createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels }) })));
 // 写真は渡さない。明治期を読み直したあとに、画面が自分で頼む。読めなかった年代は、読み取りの記録でもう一度頼む
 const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
-const readMonuments = KonjakuMonument.createReadMonuments({ readOutside });
+const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside });
 const findNearbyMonuments = KonjakuFindNearby.createFindNearbyMonuments({ readMonuments });
 const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ tilesUrl: GSI, readOutside }).findAt);
 const answerLandArea = KonjakuAnswerPoint.createAnswerLandArea({ readLandArea: KonjakuLand.createReadLandArea(landCovers.readWithin) });

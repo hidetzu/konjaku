@@ -28,7 +28,7 @@ ${JS.map((f) => `<script type="module" src="./${f}.js"></script>`).join("")}
     return found;
   };
   const showNearby = (r, id) => { finalOne = r; listItems.update(KonjakuNearbyWords.nearby(findNearby({ monuments: r.monument, border: r.border, walk: { state: "empty", value: null } })), id); };
-  const FUKAGAWA = async () => KonjakuFindNearby.createMonumentSource(KonjakuMonument.createReadMonuments({ readOutside: KonjakuOutsideReader.createOutsideReader({ fetch: (...given) => fetch(...given), timeoutMs: KonjakuStatic.TIMEOUT_MS }).read })).find({ lon: 139.7996, lat: 35.6719 }, {});
+  const FUKAGAWA = async () => KonjakuFindNearby.createMonumentSource(KonjakuMonument.createMonuments({ readOutside: KonjakuOutsideReader.createOutsideReader({ fetch: (...given) => fetch(...given), timeoutMs: KonjakuStatic.TIMEOUT_MS }).read }).readAll).find({ lon: 139.7996, lat: 35.6719 }, {});
   Object.assign(globalThis, { border, pressed, listItems, showNearby, findNearby, FUKAGAWA });   // 検査の側から使う
   Object.defineProperty(globalThis, "finalOne", { get: () => finalOne });
 </script></html>`;
