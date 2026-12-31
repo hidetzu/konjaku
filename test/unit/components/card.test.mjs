@@ -90,12 +90,19 @@ test("画面の CSS は、部品の名（.card）を選ばない", () => {
   assert.deepEqual(listPublic(".css").filter((f) => f !== CARD_CSS && /\.card(?![\w-])|\.card(--|__)/.test(readPublic(f))), []);
 });
 
-test("カードを使う画面は、card.css を 1 回だけ、画面の CSS より先に読む", () => {
+// 角は、あとで 1 か所を替えて試せるように、名で持つ。共通の CSS を読まない画面では、角が無くなる
+test("カードの角は、theme.css の --radius-card を使う", () => {
+  assert.match(readPublic("pages/theme.css"), /:root\{[^}]*--radius-card:[\d.]+rem;/);
+  assert.deepEqual([...readPublic(CARD_CSS).matchAll(/border(?:-\w+)*-radius:\s*([^;}]+)/g)].map((m) => m[1]), ["var(--radius-card)"]);
+});
+
+test("カードを使う画面は、theme.css のあと、画面の CSS より先に、card.css を 1 回だけ読む", () => {
   const pages = listPublic(".html").filter((f) => [...readPublic(f).matchAll(/\bclass="([^"]*)"/g)].some(([, names]) => names.split(/\s+/).includes("card")));
   assert.ok(pages.length >= 2, "カードを使う画面を見つけられていない（この検査は何も見ていない）");
   for (const f of pages) {
     const links = [...readPublic(f).matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/([^"]+)"/g)].map((m) => m[1]);
     assert.equal(links.filter((x) => x === CARD_CSS).length, 1, f);
+    assert.equal(links[0], "pages/theme.css", `${f}: ${links}`);
     assert.ok(links.indexOf(CARD_CSS) < links.findIndex((x) => x.startsWith("pages/") && x !== "pages/theme.css"), `${f}: ${links}`);
   }
 });
