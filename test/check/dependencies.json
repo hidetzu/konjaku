@@ -14,7 +14,5 @@
     "server/": {"reads": ["public/domain/", "server/"], "bad": "public/text/x.js", "move": "画面と同じ計算は domain/ から借りる"},
     "scripts/": {"reads": ["public/domain/", "scripts/"], "bad": "public/text/x.js", "move": "画面やサーバーと同じ計算は domain/ から借りる"}
   },
-  "exceptions": [
-    {"file": "public/application/modes.js", "to": "public/source/land.js", "why": "年代の 2 つの計算を source から借りている", "until": "昔の整理の PR"}
-  ]
+  "exceptions": []
 }

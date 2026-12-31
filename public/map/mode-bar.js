@@ -7,21 +7,29 @@
 //   並びが変わってから 300ms は、押しを受けない。変わる前に決めた押しで、別の席が開かないように。
 //   押しは、触れたときの席で決める。指が触れている間は詰めない。
 //
-// どの見かたが在るかは modes.js、選んだあとに何を出すかは top.js が決める。字も地図も持たない。
+// どの見かたが在るかと、選んだあとに何を出すかは、画面が決める。字も地図も持たない。
 //
 // 環境: ブラウザだけ。import で読む。橋は globalThis.KonjakuModeBar
 
 // どちらも案の長さ。実機で決める。
 // 並びが変わった直後に押しを受けないのは、動いて入れ替わった別の席を押させないため。
-import * as KonjakuModes from "../application/modes.js";
-
 const WAIT_MS = 2000, UNRESPONSIVE_MS = 300;
+const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
+
+// 選んだ点の答えの availability を、席ごとの状態にする。「近く」は、画面が別に足す。
+//   まだ届いていない物（null）は「途中」、知らない字は「読めない」。どちらも「無い」とは言わない
+const stateOf = (availability) => availability == null ? PENDING : availability === OK || availability === ABSENT ? availability : UNREACHABLE;
+const toModeStates = ({ landform, landCover, photo } = {}) => ({
+  map: { state: OK },   // 地図は、いつも在る
+  land: { state: stateOf(landform) },
+  meiji: { state: stateOf(landCover) },
+  photo: { state: stateOf(photo) },
+});
 
 // el      席（data-mode を持つ button）の入れ物
 // 押した   (見かた, 状態) を受ける
 // 無かった (見かた) を受ける。いま選んでいる見かたが「無い」と分かり、席を詰め終えたとき
 function create(el, { pressed, wasAbsent }) {
-  const { ABSENT, PENDING } = KonjakuModes;
   const slotButtons = [...el.querySelectorAll("[data-mode]")];
   const nameFor = (b) => b.dataset.mode;
   const current = () => performance.now();
@@ -60,7 +68,7 @@ function create(el, { pressed, wasAbsent }) {
     deadline = setTimeout(pack, WAIT_MS + 1);
   }
 
-  // 見かたの状態（modes.js の返り）を受ける。前の場所の結果を渡さないのは、呼ぶ側の役目。
+  // 見かたの状態（toModeStates の返りに、「近く」を足した物）を受ける。前の場所の結果を渡さないのは、呼ぶ側の役目。
   function report(s) {
     state = s;
     if (!isPacked) pack();
@@ -94,5 +102,5 @@ function create(el, { pressed, wasAbsent }) {
   return { start, report, select };
 }
 
-export { create, WAIT_MS as waitFor, UNRESPONSIVE_MS as unresponsive };
-globalThis.KonjakuModeBar = { create, waitFor: WAIT_MS, unresponsive: UNRESPONSIVE_MS };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { create, toModeStates, WAIT_MS as waitFor, UNRESPONSIVE_MS as unresponsive };
+globalThis.KonjakuModeBar = { create, toModeStates, waitFor: WAIT_MS, unresponsive: UNRESPONSIVE_MS };   // まだ globalThis から引いている側（画面の検査）のための橋

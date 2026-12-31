@@ -30,7 +30,7 @@ const W = 800, H = 500, SCALE = 2, OUT_W = 720, QUALITY = 0.76;
 const WEST = 40, NORTH = 70;
 
 const SHOTS = [
-  { id: "mukashi", era: "ort_riku10", out: "public/about-1936.webp",
+  { id: "mukashi", era: "1936", out: "public/about-1936.webp",
     label: "1936–42 の空中写真", note: "一面が水面",
     alt: "1936〜42年の空中写真。お台場のあたりは一面が水面" },
   { id: "ima", era: null, out: "public/about-ima.webp",

@@ -15,7 +15,6 @@
 //
 // ⚠ **`public/` は 1 バイトも変えていない**（`docs/adr/0050`）。
 
-import * as KonjakuModes from "../application/modes.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuDisplacement from "../domain/displacement.js";
 import * as KonjakuGeo from "../domain/geo.js";
@@ -35,6 +34,7 @@ import * as KonjakuSaved from "../source/saved/saved-places.js";
 import * as KonjakuStatic from "../source/static-json.js";
 import * as Konjaku from "../source/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
+import * as KonjakuEraNames from "../text/era-names.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuLandNames from "../text/land-names.js";
@@ -336,9 +336,9 @@ const start = (parts) => {
   function drawPhoto(left, top, w, h) {
     photoLayer.el.hidden = !era;
     if (!era) { KonjakuBasemap.clear(photoLayer); announceCredit(); return; }
-    const base = Konjaku.tileSource(era.tile), extension = era.ext;
+    const { baseUrl, ext } = era;
     KonjakuBasemap.lay(photoLayer, { left, top, w, h, z: Z },
-      { mark: era.id, url: (z, x, y) => `${base}/${z}/${x}/${y}.${extension}`, changed: onArrived });
+      { mark: era.key, url: (z, x, y) => `${baseUrl}/${z}/${x}/${y}.${ext}`, changed: onArrived });
     onArrived();
   }
 
@@ -692,10 +692,10 @@ const start = (parts) => {
   let selectedEra = null;
   const isPhotoMode = () => currentMode === "photo";
   function syncPhoto() {
-    const { state, eras } = mode?.photo ?? {};
-    if (!isPhotoMode() || !state || state === KonjakuModes.PENDING) return;
-    const next = KonjakuModes.selectEra(eras, selectedEra);
-    if (next?.id !== era?.id) setEra(next);
+    const state = mode?.photo.state;
+    if (!isPhotoMode() || !state || state === "pending") return;
+    const next = KonjakuEraNames.findEraToShow(photoHistory, selectedEra);
+    if (next?.key !== era?.key) setEra(next);
     if (next) { fitBar(); announce(KonjakuAnswer.photoNow(next)); }
   }
   // 年代 1 つの幅。7 つ並ぶなら 7 等分。並ばなければ 44px を割らずに横へ送り、
@@ -721,12 +721,12 @@ const start = (parts) => {
   const absentTexts = { land: KonjakuAnswer.MAP.noLandClass, meiji: KonjakuAnswer.meijiNone("absent", KonjakuAnswer.SOURCE.meiji), photo: KonjakuWords.photo({ remaining: 0, failedCount: 0 }).heading, near: KonjakuAnswer.MAP.nothingNearby };
   const sayAbsent = (m) => { absentMessage = absentTexts[m]; restate(); announce(absentMessage); };
   const bar = KonjakuModeBar.create($("modes"), {
-    pressed: (m, state) => { state?.state === KonjakuModes.ABSENT ? sayAbsent(m) : switchMode(m); },
+    pressed: (m, state) => { state?.state === Konjaku.STATE.ABSENT ? sayAbsent(m) : switchMode(m); },
     wasAbsent: (m) => { switchMode("map"); sayAbsent(m); },
   });
 
   // 場所を動かしてから次の答えが出るまで、「近く」の持っている状態は前の場所のもの。帯には渡さない。
-  const reportToBar = () => bar.report({ ...mode, near: isPending ? { state: KonjakuModes.PENDING } : nearby.state() });
+  const reportToBar = () => bar.report({ ...mode, near: isPending ? { state: "pending" } : nearby.state() });
   // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const nearby = KonjakuNearLate.create({
     map: $("nearby"), listView: $("nearList"), label: $("nearNote"), markLegend: legendEl,
@@ -804,24 +804,24 @@ const start = (parts) => {
   let asked = null;         // いちばん新しい調べ物 { point, landform, landCover }。landform と landCover は約束。先に保存した場所へ、あとから書き足す
   let asking = null;        // いちばん新しい調べ物を、止める口。場所が替わったら止める
   let isSearching = null;   // 足元の判定を待っている場所。届いたら null
-  // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。見分けるのは modes.js。
+  // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
-  let loaded = {}, mode = null;
+  let mode = null, photoHistory = null;   // photoHistory は、年代ごとの答え。まだ届いていなければ null
   async function ask() {
     asking?.abort(); asking = new AbortController();
     const { signal } = asking;
     isSearching = { cx, cy };
-    loaded = {}; mode = KonjakuModes.classify();
+    mode = KonjakuModeBar.toModeStates(); photoHistory = null;
     absentMessage = ""; bar.start();
-    const insert = (found) => { Object.assign(loaded, found); mode = KonjakuModes.classify(loaded); reportToBar(); };
     const point = centerPoint();
     introduce();
     refuse("");   // 場所が変わったら、前の断りは残さない
     // 見出しは明治期の答えを使うので、地形分類を待ってから投げると往復が 2 回直列になる。
     //   同時に投げる。待ち時間は max になり、いままでの最悪値（どちらも 8 秒で打ち切り）を超えない。
     //   実測 2026-08-31（手元・375×667）: 明治期は地形分類の 0〜30ms 後に届いた。
-    const { landform: landformPromise, landCover: landCoverPromise } = parts.answerPoint(point, { signal,
-      onUpdate: ({ availability: { landform, landCover } }) => insert({ landform, landCover }) });
+    //   写真は、地形が届いたら頼む。
+    const { landform: landformPromise, landCover: landCoverPromise, photoHistory: photoPromise } = parts.answerPoint(point, { signal,
+      onUpdate: (found) => { mode = KonjakuModeBar.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar(); } });
     asked = { point, landform: landformPromise, landCover: landCoverPromise };
     // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
     (async () => {
@@ -833,7 +833,6 @@ const start = (parts) => {
     const landform = await landformPromise, v = KonjakuLandNames.toLandformView(landform);
     if (signal.aborted) return;   // ⚠ **古い結果で上書きしない**
     isSearching = null;
-    const photoPromise = parts.photos(point).catch(() => null).then((photos) => { if (!signal.aborted) insert({ photos }); });
     answerPoint = point; isAnswered = true;
     clear();
     currentAnswer.found.landform = landform;
@@ -950,7 +949,7 @@ const start = (parts) => {
     const m = currentMode, say = (head, ending = "") => ({ label: "", head, ending, sub: "", note: "" });
     const photo = KonjakuWords.photo({ failedCount: null });
     if (m === "photo" && era) return { ...say(KonjakuAnswer.photoNow({ label: era.label })), sub: era.sub || "" };   // 狭い幅では、年代の帯が言うので出さない（top-later.css）
-    if (m === "photo") return mode.photo.state === KonjakuModes.UNREACHABLE ? say(photo.heading, photo.ending) : null;
+    if (m === "photo") return mode.photo.state === Konjaku.STATE.UNREACHABLE ? say(photo.heading, photo.ending) : null;
     if (m === "meiji") return currentAnswer.meiji === undefined ? null : KonjakuAnswer.meijiLines(currentAnswer.meiji, currentAnswer.nearestWater);
     if (m === "land") return currentAnswer.cannotIssue ? KonjakuAnswer.landformGap(currentAnswer.cannotIssue) : currentAnswer.landform ? KonjakuAnswer.landLines(currentAnswer) : null;
     return KonjakuHeadline.composeHeadline(currentAnswer.found, { shouldIncludeClassName: true });
@@ -1055,11 +1054,11 @@ const start = (parts) => {
     await promise;
     if (signal.aborted) return;
     hideBar();
-    // 残っていて、白紙でないものだけを押せるようにする（modes.js が選ぶ）。
-    const { state, eras: remaining, unread: failedCount } = mode.photo;
-    if (state !== KonjakuModes.OK) { syncPhoto(); if (isPhotoMode()) drawAnswer(); }
+    // 残っていて、白紙でないものだけを押せるようにする。
+    const { state } = mode.photo, { remaining, failedCount } = KonjakuEraNames.toPhotosView(photoHistory);
+    if (state !== Konjaku.STATE.OK) { syncPhoto(); if (isPhotoMode()) drawAnswer(); }
     // 字は words.js の 写真。読めなかったのか、無いのかも、渡した数でそこが言い分ける
-    const text = KonjakuWords.photo({ remaining: remaining.length, failedCount: state === KonjakuModes.UNREACHABLE ? null : failedCount });
+    const text = KonjakuWords.photo({ remaining: remaining.length, failedCount: state === Konjaku.STATE.UNREACHABLE ? null : failedCount });
     if (!remaining.length) {
       photoRow.hidden = false;
       photoEl.innerHTML = `<span class="none">${esc(text.heading)}</span>`;
@@ -1070,13 +1069,13 @@ const start = (parts) => {
     erasMiss.textContent = text.others;
     erasMiss.hidden = !text.others;
     // 既定は地図。押されるまで写真は出さない。
-    //   古い順。verify.js が時系列に並べ替えて返している。
+    //   古い順。
     //   年は 2 行に割る（「1936」「–42」）。1 行だと 7 つが画面に収まらない。
     erasEl.hidden = false;
     erasEl.innerHTML = remaining.map((e) => {
       const m = String(e.label).match(/^(\d{4})(.*)$/);
       const top = m ? m[1] : e.label, lowerBound = m ? m[2] : "";
-      return `<button type="button" class="era" data-era="${esc(e.id)}" aria-pressed="${e.id === era?.id}">`
+      return `<button type="button" class="era" data-era="${esc(e.key)}" aria-pressed="${e.key === era?.key}">`
         + `<span class="era__y">${esc(top)}</span>`
         + (lowerBound ? `<span class="era__t">${esc(lowerBound)}</span>` : "")
         + `</button>`;
@@ -1084,7 +1083,7 @@ const start = (parts) => {
     for (const b of erasEl.querySelectorAll(".era"))
       b.addEventListener("click", () => {
         selectedEra = b.dataset.era;
-        setEra(remaining.find((e) => e.id === selectedEra));
+        setEra(remaining.find((e) => e.key === selectedEra));
         guidance = ""; restate(); fitBar(); announce(KonjakuAnswer.photoNow(era));
       });
     syncPhoto();
@@ -1102,7 +1101,7 @@ const start = (parts) => {
     for (const [k, img] of photoLayer.image)
       if (KonjakuPhoto.failed(img)) { img.remove(); photoLayer.image.delete(k); }
     for (const b of erasEl.querySelectorAll(".era"))
-      b.setAttribute("aria-pressed", String(b.dataset.era === era?.id));
+      b.setAttribute("aria-pressed", String(b.dataset.era === era?.key));
     eraNote.hidden = !era;
     legendEl.hidden = !!era;
     if (!era) drawLegend(); else drawAnswer();
@@ -1340,7 +1339,7 @@ const start = (parts) => {
   const groundRecord = (value) => (value ? { value, gloss: KonjakuWords.groundGloss(value) } : {});
   const meijiRecord = (m) => (m?.kind === "area" && m.value ? { meiji: m.value } : {});
   async function fillGround(point) {
-    const a = asked && isSamePoint(asked.point, point) ? asked : parts.answerPoint(point);
+    const a = asked && isSamePoint(asked.point, point) ? asked : parts.answerLand(point);
     const [landform, landCover] = await Promise.all([a.landform, a.landCover]);
     const more = { ...groundRecord(KonjakuLandNames.toLandformView(landform).value), ...meijiRecord(KonjakuLandNames.toLandCoverView(landCover)) };
     if (Object.keys(more).length) await fillSaved(point, more);
@@ -1532,7 +1531,7 @@ const start = (parts) => {
 
   // 重ねると名が出る。大事なことは、板と一覧が言う。ここは、同じ字をもう 1 度見せるだけ。
   mapHint = createMapHint(map, {
-    isEnabled: () => !isNarrow, getView: () => [viewport.left, viewport.top, viewport.w, viewport.h, currentMode, era?.id].join(),
+    isEnabled: () => !isNarrow, getView: () => [viewport.left, viewport.top, viewport.w, viewport.h, currentMode, era?.key].join(),
     getMarks: visibleMarks, getObstacles: () => [...markSpots(), ...boxes(floating)],
     describeMark: (mark) => (mark.kind === "ここ" ? null : currentMode === "near" ? nearby.describeMark(mark) : { name: edgeText.textContent }),
     colorNameAt: ({ x, y }) => (isPainted && paintTarget() && !era ? paintedNameAt(viewport.left + x, viewport.top + y) : ""),

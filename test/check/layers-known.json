@@ -21,7 +21,7 @@
   "public/source/land/gsi-landform.js": ["同じ資料: ./data/landform.json"],
   "public/source/measure/measure.js": ["日本語の文: 在る"],
   "public/source/static-json.js": ["日本語の文: 在る"],
-  "public/source/verify.js": ["public/text/words.js","日本語の文: 在る"],
+  "public/source/verify.js": ["日本語の文: 在る"],
   "public/text/answer.js": ["public/source/land/ground.js"],
   "public/text/escape-html.js": ["画面: document"],
   "scripts/generate-ogp.mjs": ["public/text/escape-html.js"],

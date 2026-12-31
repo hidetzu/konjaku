@@ -82,3 +82,13 @@ export const createHeadlineAnswers = ({ KonjakuAnswerType: { createAnswer }, Kon
     landCover: meiji ? toLandCover(meiji) : null,
   });
 };
+
+/** 控えの 1 か所を、消した物と、null にした物を、全部作る */
+export const damage = (whole) => {
+  const pathsOf = (value, path = []) => (value && typeof value === "object" ? Object.keys(value).flatMap((key) => [[...path, key], ...pathsOf(value[key], [...path, key])]) : []);
+  return pathsOf(whole).flatMap((path) => [false, true].map((isNull) => {
+    const copy = JSON.parse(JSON.stringify(whole)), parent = path.slice(0, -1).reduce((at, key) => at[key], copy);
+    if (isNull) parent[path.at(-1)] = null; else delete parent[path.at(-1)];
+    return { path: path.join("."), copy };
+  }));
+};

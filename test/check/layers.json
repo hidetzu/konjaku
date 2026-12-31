@@ -16,7 +16,7 @@
   ],
   "kinds": {
     "通信": {"pattern": "\\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\\b", "sample": "fetch(u)"},
-    "画面": {"pattern": "\\b(?:document|location|history|matchMedia|getComputedStyle|createImageBitmap|requestAnimationFrame|addEventListener|HTMLElement|DOMParser)\\b", "sample": "document.body"},
+    "画面": {"pattern": "\\b(?:document|location|history(?!\\.js[\"'])|matchMedia|getComputedStyle|createImageBitmap|requestAnimationFrame|addEventListener|HTMLElement|DOMParser)\\b", "sample": "document.body"},
     "端末の控え": {"pattern": "\\b(?:localStorage|sessionStorage|indexedDB|cookieStore|caches)\\b|\\bdocument\\.cookie\\b", "sample": "localStorage.x"},
     "時計": {"pattern": "\\bDate\\.now\\b|\\bnew Date\\(\\s*\\)|\\bperformance\\.now\\b", "sample": "Date.now()"},
     "待つこと": {"pattern": "\\b(?:async|await|Promise|setTimeout|setInterval)\\b|\\.then\\b", "sample": "async () => {}"},

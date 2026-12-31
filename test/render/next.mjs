@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge, withMotion, pressTwice } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge, withMotion, pressTwice, ERA_LAYERS } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -4279,13 +4279,11 @@ for (const [name, perform, needed] of [
     // 画面が自分で調べた分。下で同じ口を呼ぶ前に数える
     for (let i = 0; i < 40 && page.photo.size < 7; i++) await page.waitForTimeout(100);
     must(page.photo.size === 7, `写真を ${page.photo.size} 年代しか調べていない`);
-    const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number), { landform, availability } = await askLand(page, { lon, lat });
-    const r = await page.evaluate(async ([point, landform, availability]) => {
-      const photos = await KonjakuLand.photos(point);
-      const m = KonjakuModes.classify({ ...availability, photos });
-      return { state: landform.state, formation: m.land.state, meiji: m.meiji.state, photo: m.photo.state,
+    const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number), { landform, modes } = await askLand(page, { lon, lat }, { withPhotos: true });
+    const r = await page.evaluate(([landform, modes]) => {
+      return { state: landform.state, formation: modes.land, meiji: modes.meiji, photo: modes.photo,
         text: document.getElementById("gloss").textContent, noteText: document.getElementById("glossNote").textContent, note: document.getElementById("kickNote").textContent, era: document.getElementById("eras").checkVisibility() };
-    }, [{ lon, lat }, landform, availability]);
+    }, [landform, modes]);
     for (const k of Object.keys(needed)) must(r[k] === needed[k], `${k} が ${r[k]}（${needed[k]} のはず）`);
     must(r.meiji === "ok" && r.photo === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
     must(/^ここは .+ でした$/.test(r.text) && r.noteText === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "地形分類を、うまく読み込めませんでした") && !r.era, `画面が前と違う: ${JSON.stringify(r)}`);
@@ -6915,6 +6913,25 @@ CASES.push({
     },
   });
   CASES.push({
+    ...start, name: "動かしてすぐ保存し、すぐまた動かすと、保存した場所の区分は書き足すが、その場所の写真は頼まない",
+    async check(page) {
+      const asked = [];
+      page.on("request", (q) => { const m = q.resourceType() === "fetch" && q.url().match(/\/xyz\/(?:ort_\w+|gazo\d)\/16\/(\d+)\/(\d+)\./); if (m) asked.push(`${m[1]}/${m[2]}`); });
+      const tileOf = (point) => page.evaluate((p) => { const { x, y } = Konjaku.tileOf(p, 16); return `${x}/${y}`; }, { lon: point.lon, lat: point.lat });
+      // タイル 1 枚（256px）より長く引く。通る 3 か所が、どれも別のタイルになる
+      const pull = async () => { await page.mouse.move(340, 200); await page.mouse.down(); await page.mouse.move(50, 200, { steps: 2 }); await page.mouse.up(); };
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page);
+      await pull(); await page.evaluate(() => document.getElementById("save").click()); await pull();
+      await waitFor(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
+      await waitAnswer(page);
+      const last = await tileOf(await belowMark(page)), [saved] = await listSaved(page), savedTile = await tileOf(saved);
+      for (let i = 0; i < 50 && !asked.includes(last); i++) await page.waitForTimeout(100);
+      must(asked.includes(last) && savedTile !== last, `動かした先の写真を頼んでいない（この検査が何も見ていない）: ${asked}`);
+      must(!asked.includes(savedTile), `保存しただけの場所の写真を頼んだ: ${asked}`);
+      return `${saved.value}・頼んだ写真 ${asked.length} 枚`;
+    },
+  });
+  CASES.push({
     ...start, name: "答えを待つあいだに保存し、見かたと場所を替えても、区分は保存した場所にだけ書き足す",
     async check(page) {
       // 前から在る、区分の付いていない控え。ここへは書かない
@@ -8909,7 +8926,7 @@ CASES.push({
 
   add("前の年代の遅れた成否が、いまの表示を変えない", async (page) => {
     const action = await open(page);
-    const ids = await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era));
+    const ids = (await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era))).map((key) => ERA_LAYERS[key]);
     let pending = [];
     // ⚠ **止める年代は、⚠ 毎回変える**（⚠ 一度届いた絵はブラウザが持っていて、⚠ 取りに行かない）
     const holdPrevious = (i, next) => { pending = []; action.current = (route, [id]) => id === ids[i + page.offset] ? void pending.push(route) : next(route); };
@@ -9458,16 +9475,17 @@ for (const [name, ll, action] of [
   const isPhotoMode = (u) => /\/xyz\/(ort_|gazo)/.test(u.href), isConfirmation = (r) => r.request().resourceType() === "fetch";
   //   新しい場所の年代が並び直すのは、答えのあと。前の帯に印を付け、並び直したことを 新しい帯 で待つ
   const transition = async (page) => { await page.evaluate(() => { sessionStorage.clear(); for (const b of document.querySelectorAll("#eras .era")) b.dataset.before = "1"; }); await page.click("#here"); await answerCatchesUp(page); };
-  const current = (page) => page.evaluate(() => ({
+  //   image は、敷いた写真のタイルの名を、年代のキーに直した物
+  const current = (page) => page.evaluate((layers) => ({
     pressItem: [...document.querySelectorAll('#eras .era[aria-pressed="true"]')].map((b) => b.dataset.era).join(),
     inOrder: [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era),
-    image: [...new Set([...document.querySelectorAll('[data-layer="photo"] img')].map((i) => i.src.match(/xyz\/([^/]+)/)[1]))].join(),
+    image: [...new Set([...document.querySelectorAll('[data-layer="photo"] img')].map((i) => { const layer = i.src.match(/xyz\/([^/]+)/)[1]; return Object.keys(layers).find((key) => layers[key] === layer) ?? layer; }))].join(),
     saidText: document.getElementById("voice").textContent,
     answer: ["gloss", "sub", "glossSrc", "glossNote"].filter((id) => document.getElementById(id).checkVisibility()).join(),
-    save: document.getElementById("save").checkVisibility() }));
+    save: document.getElementById("save").checkVisibility() }), ERA_LAYERS);
   const newBand = (page) => waitFor(page, () => document.querySelector("#eras .era") && !document.querySelector("#eras .era[data-前]"), "動かした先の年代");
-  const becomesEra = async (page, id, caseName) => { await newBand(page); await page.waitForFunction((i) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
-      && document.querySelector('[data-layer="photo"] img')?.src.includes(`/${i}/`), id, { timeout: 15000 })
+  const becomesEra = async (page, id, caseName) => { await newBand(page); await page.waitForFunction(([i, layer]) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
+      && document.querySelector('[data-layer="photo"] img')?.src.includes(`/${layer}/`), [id, ERA_LAYERS[id]], { timeout: 15000 })
     .catch(async () => { throw new Error(`${caseName}: ${JSON.stringify(await current(page))}`); }); };
 
   CASES.push({
@@ -9475,7 +9493,7 @@ for (const [name, ll, action] of [
     path: "/", origin: NEXT_BASE, viewport: SP,
     async setup(page) {
       page.absent = []; await moves(page);
-      await page.route(isPhotoMode, (r) => isConfirmation(r) && page.absent.some((id) => r.request().url().includes(`/${id}/`)) ? r.fulfill({ status: 404, body: "" }) : r.fallback());
+      await page.route(isPhotoMode, (r) => isConfirmation(r) && page.absent.some((key) => r.request().url().includes(`/${ERA_LAYERS[key]}/`)) ? r.fulfill({ status: 404, body: "" }) : r.fallback());
     },
     async check(page) {
       await waitAnswer(page); await waitEras(page); await toPhoto(page);   // 「地図だけ」のまま選んでも、年代は出る

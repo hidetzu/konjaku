@@ -90,7 +90,7 @@
   },
   "public/source/verify.js": {
     "no-warning-comments": {
-      "count": 28
+      "count": 23
     }
   },
   "public/sw.js": {
@@ -255,7 +255,7 @@
   },
   "test/render/lib.mjs": {
     "no-warning-comments": {
-      "count": 54
+      "count": 52
     }
   },
   "test/render/next.mjs": {

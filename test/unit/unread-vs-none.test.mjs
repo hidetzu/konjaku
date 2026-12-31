@@ -54,18 +54,24 @@ test("明治期の地図の 1 枚は、404 だけが「無い」。通信断と 
   assert.deepEqual([await read(2), await read(1), asked], ["absent", "ok", 5], "404 を「無い」と言わないか、読めた物を頼み直した");
 });
 
-test("選んでいた「写真」が、無いと分かれば知らせて席を外す。1 枚でも読めなければ、知らせず席も残す", () => {
-  const openBar = (states) => {
+test("選んでいた「写真」が、無いと分かれば知らせて席を外す。1 枚でも読めなければ、知らせず席も残す", async () => {
+  // 7 年代。足りない分は、最後の状態で埋める
+  const openBar = async (states) => {
     const buttons = ["map", "land", "meiji", "photo", "near"].map((mode) => Object.assign(createElement(), { dataset: { mode } })), told = [];
-    const page = loadScript("map/mode-bar.js", { document, performance: { now: () => 0 }, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} });
+    const page = loadScript(["application/land/answer-point.js", "map/mode-bar.js"], { document, performance: { now: () => 0 }, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} });
     const bar = page.KonjakuModeBar.create({ querySelectorAll: () => buttons, addEventListener() {} }, { pressed() {}, wasAbsent: (mode) => told.push(mode) });
     bar.select("photo"); bar.start();
-    const { photo } = page.KonjakuModes.classify({ photos: { eras: states.map((state, i) => ({ id: `era${i}`, state })) } }), ok = { state: "ok" };
+    const answer = (state) => page.KonjakuAnswerType.createAnswer({ state }), eras = [...page.KonjakuPhotoHistory.ERA_KEYS].map((key, i) => ({ key, answer: answer(states[i] ?? states.at(-1)) }));
+    let availability;
+    await page.KonjakuAnswerPoint.createAnswerPoint({ answerLandform: async () => answer("absent"), findLandCover: async () => answer("absent"), answerPhotoHistory: async () => ({ eras }) })(
+      { lon: 139.8, lat: 35.6 }, { onUpdate: (found) => { availability = found.availability; } }).done;
+    const { photo } = page.KonjakuModeBar.toModeStates(availability), ok = { state: "ok" };
     bar.report({ map: ok, land: ok, meiji: ok, photo, near: ok });
     return { told, left: buttons.filter((b) => !b.hidden).map((b) => b.dataset.mode).join() };
   };
-  assert.deepEqual(openBar(["absent", "absent"]), { told: ["photo"], left: "map,land,meiji,near" });
-  for (const states of [["unreachable", "unreachable"], ["absent", "unreachable"]]) assert.deepEqual(openBar(states), { told: [], left: "map,land,meiji,photo,near" }, states.join());
+  const oneUnread = [0, 3, 6].map((unread) => Array.from({ length: 7 }, (_, i) => (i === unread ? "unreachable" : "absent")));
+  assert.deepEqual(await openBar(["absent", "absent"]), { told: ["photo"], left: "map,land,meiji,near" });
+  for (const states of [["unreachable", "unreachable"], ["absent", "unreachable"], ...oneUnread]) assert.deepEqual(await openBar(states), { told: [], left: "map,land,meiji,photo,near" }, states.join());
 });
 
 test("「近く」の一覧は、読めなかったことを全部出し、押せば調べ直しを頼む", () => {

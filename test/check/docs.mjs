@@ -179,7 +179,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 {
   const fails = [];
   const OWNERS = [["public/text/answer.js", "MEIJI_NONE"], ["public/text/words.js", "GROUND_GLOSS"],
-                  ["public/domain/land/land-cover-classes.js", "SWALE"], ["public/source/verify.js", "ERAS"],
+                  ["public/domain/land/land-cover-classes.js", "SWALE"], ["public/text/era-names.js", "ERA_NAMES"],
                   ["public/source/nearby/monuments.js", "nearby"], ["public/source/saved/saved-places.js", "merge"]];
   for (const [f, sym] of OWNERS) {
     const inside = src[f.slice(7)];
@@ -209,7 +209,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const read = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
   const monumentCount = (await read("monument/all.json")).id.length;
   const countOf = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
-  const era = /const ERAS = \[([\s\S]*?)\n\s*\];/.exec(src["source/verify.js"])?.[1] ?? "";
+  const era = /const ERA_NAMES = \{([\s\S]*?)\n\};/.exec(src["text/era-names.js"])?.[1] ?? "";
   const compare = [
     ["明治期の区分", /明治期の低湿地」。([\d,]+) 区分/, Object.keys((await read("swale-legend.json")).classes).length],
     ["地形分類の区分", /地形分類。([\d,]+) 区分/, Object.keys((await read("landform.json")).classes).length],

@@ -6,6 +6,7 @@ import "./saved-count.js";
 import "./menu.js";
 import * as KonjakuGsiLandCover from "../source/land/gsi-land-cover.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
+import * as KonjakuGsiPhotos from "../source/past/gsi-photos.js";
 import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
 import * as KonjakuTabCache from "../source/tab-cache.js";
 import * as Konjaku from "../source/verify.js";
@@ -16,8 +17,10 @@ const keep = KonjakuTabCache.createTabCache(() => sessionStorage);
 const answerLandform = keep("landform", KonjakuAnswerPoint.createAnswerLandform({ landforms }));
 const findLandCover = keep("landCover", KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels }).findAt);
 const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms);
+const answerPhotoHistory = KonjakuTabCache.mergeRequests(keep("photoHistory", KonjakuAnswerPoint.createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels }) })));
+// 写真は渡さない。明治期を読み直したあとに、画面が自分で頼む。読めなかった年代は、読み取りの記録でもう一度頼む
 const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
-const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, answerBorder, readPlaceMemory });
+const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, answerPhotoHistory, answerBorder, readPlaceMemory });
 KonjakuDeep.start({ drawDeep, track });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

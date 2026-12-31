@@ -272,22 +272,22 @@ head("8. CI の固定");
 // ── 年代のタイルを、⚠ 実描画が塞いでいないか ────────────────────
 // ⚠ **2026-08-22 に踏んで、⚠ 主張ごと入れ替えた**（hidetzu/konjaku#191）。
 // ⚠ **前はここで「アプリが読む年代 ⊆ 塞ぐ一覧」を見ていた**（＝全部塞げ、という主張）。
-//   ⚠ **それが間違いだった。**⚠ **「その年代の写真があるか」は、⚠ タイルが返るかで決まる**
-//     （`public/source/verify.js` の `photos()`）。⚠ **塞ぐと、⚠ 実在しない年代まで「ある」ことになる。**
+//   ⚠ **それが間違いだった。**⚠ **「その年代の写真があるか」は、⚠ タイルが返るかで決まる**。
+//     ⚠ **塞ぐと、⚠ 実在しない年代まで「ある」ことになる。**
 //   ⚠ **実測（2026-08-22・48 件に当てた）**: 軽井沢のバッジが
 //     ⚠ **「1974–78年から見られる（1年代）」→「1936–42年から見られる（7年代）」**に化けた。
 //     ⚠ **夢の島は 6年代 → 7年代。**⚠ **どちらも検査は緑のまま通った。**
 //     ⚠ **「年代を動かす操作パネル」は、⚠ 帯が変わって待ちが成立せず落ちた。**
 // ⚠ **いまの主張は逆。**⚠ **年代のタイルを、⚠ 1 つも塞いでいないこと。**
 {
-  const eras = await readFile(join(ROOT, "public/source/verify.js"), "utf8");
+  const eras = await readFile(join(ROOT, "public/source/past/gsi-photos.js"), "utf8");
   const lib  = await readFile(join(ROOT, "test/render/lib.mjs"), "utf8");
-  const block = /const ERAS = \[([\s\S]*?)\n\];/.exec(eras);
-  const ids = block ? [...block[1].matchAll(/\bid:\s*"([^"]+)"/g)].map((m) => m[1]) : [];
+  const block = /const LAYERS = \{([\s\S]*?)\n\};/.exec(eras);
+  const ids = block ? [...block[1].matchAll(/\blayer:\s*"([^"]+)"/g)].map((m) => m[1]) : [];
   // ⚠ **塞いでいる本体だけを見る**（⚠ `ERA_TILE_IDS` は数える物差しなので、⚠ 宣言はあってよい）
   const fn = /export const stubMapPictures = async \(page\) => \{([\s\S]*?)\n\};/.exec(lib);
   if (!ids.length) {
-    bad("public/source/verify.js から年代の id を 1 つも拾えなかった（⚠ この検査は何も見ていない）");
+    bad("public/source/past/gsi-photos.js から年代の写真の名を 1 つも拾えなかった（⚠ この検査は何も見ていない）");
   } else if (!fn) {
     bad("test/render/lib.mjs の stubMapPictures を読めなかった（⚠ この検査は何も見ていない）");
   } else if (/ERA_TILE_IDS/.test(fn[1])) {

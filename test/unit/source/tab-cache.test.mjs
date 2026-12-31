@@ -1,4 +1,4 @@
-// タブの控え。控える物、控えない物、使えない端末、前の版の控え。
+// タブの控え。控える物、控えない物、使えない端末、前の版の控え。同じ場所を続けて頼まれたとき。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -62,4 +62,24 @@ test("前の版の控えは、読まず、消さず、書き替えない。版�
   assert.equal(count, 1);
   assert.equal(storage.kept.get(oldKey), oldText);
   assert.deepEqual([...storage.kept.keys()], [oldKey, KEY]);
+});
+
+test("頼んでいる最中の 2 回目は、1 回にまとめる。場所が違えば、まとめない", async () => {
+  const asked = [], finish = [], other = { lon: 139.8, lat: 35.6 };
+  const read = KonjakuTabCache.mergeRequests((point) => { asked.push(point); return new Promise((resolve) => finish.push(resolve)); });
+  const [first, second, elsewhere] = [read(POINT), read({ ...POINT }), read(other)];
+  assert.deepEqual(asked, [POINT, other]);
+  finish[0](1); finish[1](2);
+  assert.deepEqual(await Promise.all([first, second, elsewhere]), [1, 1, 2]);
+});
+
+test("終わったら忘れるので、読めなかったあとも、例外のあとも、もう一度頼むと頼み直す", async () => {
+  const replies = [async () => eras("unreachable"), async () => { throw new Error("形が違う"); }, async () => eras("ok")];
+  const storage = createStorage(); let count = 0;
+  const read = KonjakuTabCache.mergeRequests(KonjakuTabCache.createTabCache(() => storage)("photoHistory", () => replies[count++]()));
+  assert.equal((await read(POINT)).eras[0].answer.state, "unreachable");
+  await assert.rejects(read(POINT));
+  assert.equal((await read(POINT)).eras[0].answer.state, "ok");
+  await read(POINT);
+  assert.equal(count, 3, "読めた答えは控えに在るので、もう頼まない");
 });
