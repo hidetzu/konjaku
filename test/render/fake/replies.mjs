@@ -1,11 +1,66 @@
-// 作り物の返事が、いつ、どう届くか。土地の書き方（何が在るか）とは別に、検査が書く。秒では遅らせない。止めて、放す。
+// 作り物の土地を画面に渡し、返事が、いつ、どう届くかを決める。土地の書き方（何が在るか）とは別に、検査が書く。秒では遅らせない。止めて、放す。
 //   name は「photos」のように 1 つの読む口か、「landCover.readWithin」のように、その中の 1 つ（範囲の絵だけ）。
 import { must } from "../lib.mjs";
+import { checkError, createLand } from "./land.mjs";
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+// 読む口の名。中に 2 つ以上在る口だけ、その中も選べる。書き間違えると、何も止まらないまま緑になるので、知らない名は落とす
+const PARTS = { landform: ["findAt", "readOrigin", "readAround", "readWithin"], landCover: ["findAt", "readWithin"], photos: [], elevation: [], ground: [], monuments: [], walks: [], addresses: [] };
+const NAMES = Object.entries(PARTS).flatMap(([name, parts]) => [name, ...parts.map((part) => `${name}.${part}`)]);
+const checkName = (name, names = NAMES) => must(names.includes(name), `作り物の返事: 知らない口 ${name}（在るのは ${names.join("・")}）`);
+const RANGES = ["landCover", "landCover.readWithin", "landform", "landform.readWithin"], TILED = [...RANGES, "landform.readAround"];
 
-/** 画面を開く前に作る。画面を開き直しても、書いた届き方は残る。 */
-export const createReplies = async (page) => {
+// 画面の中で動く。終わったかを見るために、待っている物を数える。待つ長さも順も、替えない
+const watchPending = () => {
+  const LONG = 1000, { setTimeout: set, clearTimeout: clear } = window, next = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window);
+  const pending = window.fakePending = { timers: new Map(), frames: new Map(), jobs: new Map(), nextFrame: next }, { timers, frames, jobs } = pending, nameOf = (run) => String(run).replace(/\s+/g, " ").slice(0, 80);
+  // 1 秒より長い時計は、時間切れや、知らせを消すための物なので、数えない。繰り返す時計（setInterval）も、終わりが無いので数えない。合言葉の残り秒だけが使う
+  window.setTimeout = (run, ms = 0, ...given) => { const id = set(() => { timers.delete(id); run(...given); }, ms); if (ms <= LONG) timers.set(id, nameOf(run)); return id; };
+  window.clearTimeout = (id) => { timers.delete(id); clear(id); };
+  // 地図のすべりと、下地の字。すべっている印（data-sliding）は使わない。指で止めているあいだも付いたままなので、終わらない
+  window.requestAnimationFrame = (run) => { const id = next((at) => { frames.delete(id); run(at); }); frames.set(id, nameOf(run)); return id; };
+  window.cancelAnimationFrame = (id) => { frames.delete(id); cancel(id); };
+  // 返りを待つ物。通信が終わってから、中身を読んで絵にするまでのあいだも、終わったと見ない
+  let last = 0;
+  const watch = (owner, name, isCounted = () => true) => {
+    const original = owner?.[name];
+    if (typeof original !== "function") return;
+    owner[name] = function (...given) {
+      const result = original.apply(this, given);
+      if (!isCounted(given)) return result;
+      const id = ++last; jobs.set(id, name);
+      return result.finally(() => jobs.delete(id));
+    };
+  };
+  // 計測の送信は待たない。返りを画面が使わない
+  watch(window, "fetch", ([to]) => new URL(to.url ?? to, location.href).pathname !== "/api/events");
+  for (const name of ["arrayBuffer", "blob", "json", "text"]) watch(Response.prototype, name);
+  watch(window, "createImageBitmap"); watch(window.scheduler, "postTask"); watch(navigator.clipboard, "writeText");
+  const locate = navigator.geolocation?.getCurrentPosition.bind(navigator.geolocation);
+  if (locate) navigator.geolocation.getCurrentPosition = (done, fail, options) => {
+    const id = ++last, finish = (run) => (value) => { jobs.delete(id); run?.(value); };
+    jobs.set(id, "getCurrentPosition"); locate(finish(done), finish(fail), options);
+  };
+};
+// 画面の中で動く。残っている物を返す。何も残っていなければ null。held は、検査が止めている返事の数
+const lookPending = async (held) => {
+  const leftNow = () => {
+    const { timers, frames, jobs } = window.fakePending;
+    const left = { replies: (window.fakeReplies?.flying ?? 0) - held, timers: [...timers.values()], frames: [...frames.values()], jobs: [...jobs.values()],
+      moving: document.getAnimations().filter((one) => one.playState === "running").map((one) => `${one.effect.target?.id || one.effect.target?.className || "?"} の ${one.animationName ?? one.transitionProperty ?? "動き"}`),
+      images: [...document.images].filter((one) => one.loading !== "lazy" && !one.complete).map((one) => one.src), fonts: document.fonts.status === "loading" ? 1 : 0 };
+    const kept = Object.entries(left).filter(([, value]) => (Array.isArray(value) ? value.length : value > 0));
+    return kept.length ? Object.fromEntries(kept) : null;
+  };
+  const left = leftNow(), before = [window.scrollX, window.scrollY].join();
+  if (left) return left;
+  await new Promise((done) => window.fakePending.nextFrame(() => window.fakePending.nextFrame(done)));   // 大きさの見張り（ResizeObserver）は、この間に来る
+  return leftNow() ?? (before === [window.scrollX, window.scrollY].join() ? null : { scrolling: true });
+};
+
+/** 画面を開く前に作る。画面を開き直しても、書いた届き方は残る。land は createLand に渡す形。土地は、検査があとから開くタブにも渡る。届き方と待つ口は、page だけ。 */
+export const createReplies = async (page, land) => {
+  await page.context().addInitScript((given) => { globalThis.fakeLand = given; }, createLand(land));
   const gates = new Map(), plans = new Map(), failed = new Set(), flying = new Set(), isAbout = (name) => ([key]) => name === key || name.startsWith(`${key}.`);
   const gateOf = (name) => [...gates].find(isAbout(name))?.[1];
   await page.exposeFunction("askDelivery", (name, given) => {
@@ -14,65 +69,68 @@ export const createReplies = async (page) => {
     if (isFirst) failed.add(request);
     return { ...rest, ...(isFirst && { error: onceError }), ...(gate && (gate.after ? { holdAfter: gate.after } : { isHeld: true })) };
   });
-  await page.exposeFunction("waitRelease", (name) => gateOf(name)?.opened);
-  // 計測の送信は待たない。返りを画面が使わず、終わりも知らされない
+  await page.exposeFunction("waitRelease", (name) => { const gate = gateOf(name); if (gate) gate.waiting++; return gate?.opened; });
   page.on("request", (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) flying.clear();   // 前のページの頼みは、終わりを知らされないまま消える
-    if (new URL(request.url()).pathname !== "/api/events") flying.add(request);
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {   // 前のページの頼みは、終わりを知らされないまま消える
+      flying.clear();
+      for (const gate of gates.values()) gate.waiting = 0;
+    }
+    if (new URL(request.url()).pathname !== "/api/events") flying.add(request);   // 計測の送信は待たない。終わりも知らされない
   });
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (request) => flying.delete(request));
-  // 画面が仕掛けた短い時計を数える。長い物は、時間切れや、知らせを消すための物なので、待たない
-  await page.addInitScript(() => {
-    const { setTimeout: set, clearTimeout: clear } = window, timers = window.shortTimers = new Set(), LONG = 1000;
-    window.setTimeout = (run, ms = 0, ...given) => { const id = set(() => { timers.delete(id); run(...given); }, ms); if (ms <= LONG) timers.add(id); return id; };
-    window.clearTimeout = (id) => { timers.delete(id); clear(id); };
-  });
+  await page.addInitScript(watchPending);
   const plan = (name, more) => { plans.set(name, { ...plans.get(name), ...more }); };
 
   return {
     /** 止めておく。after なら、範囲の絵を何枚か届けてから止める。返りの release() で放す。 */
     hold: (name, { after = 0 } = {}) => {
+      checkName(name, after ? RANGES : NAMES);
       let open;
       const opened = new Promise((done) => { open = done; });
-      gates.set(name, { opened, after });
+      gates.set(name, { opened, after, waiting: 0 });
       return { release: () => { gates.delete(name); open(); } };
     },
     /** 範囲の絵が count 枚届いて、残りは読めない。返りの restore() で、また全部読める。 */
     breakAfter: (name, count, error) => {
+      checkName(name, TILED); checkError(name, error);
       plan(name, { breakAfter: count, breakError: error });
       return { restore: () => plan(name, { breakAfter: undefined }) };
     },
+    /** 地形の区分の表を読めない。範囲の絵は 1 枚も届かず、読めないと返る。画面を開く前に書く。返りの restore() で読める。 */
+    breakTable: (error) => {
+      checkError("地形の区分の表", error);
+      plan("landform", { tableError: error });
+      return { restore: () => plan("landform", { tableError: undefined }) };
+    },
     /**
-     * 同じ頼みの、1 回目だけ読めない。2 回目は読める。画面の「もう一度調べる」で頼み直す場面に使う。
+     * 同じ頼みの、1 回目だけ読めない。2 回目は読める。画面の「もう一度調べる」で頼み直す場面に使う。1 回目が返る前に重なった同じ頼みは、一緒に読めない。
      *   自動の頼み直しには使わない。それは外から読む共通の口の中の仕事で、作り物のリポジトリは通らない。
      */
-    failOnce: (name, error) => plan(name, { onceError: error }),
+    failOnce: (name, error) => { checkName(name); checkError(name, error); plan(name, { onceError: error }); },
     /** 範囲の絵が、逆の順で届く。 */
-    reverse: (name) => plan(name, { isReversed: true }),
+    reverse: (name) => { checkName(name, RANGES); plan(name, { isReversed: true }); },
     /**
-     * 1 秒より長い時計で動く物は待たない。それで起きる不具合は、ここでは見つからない。
-     * 全部終わるまで待つ。返事（作り物と通信）が全部返り、短い時計が鳴り終わり、動きが 1 つも残らず、そのあと描き直しが 1 回済むまで。
+     * 全部終わるまで待つ。返事（作り物と通信）が返って読み終わり、短い時計と描く番が済み、動きと送りが止まり、そのあと描き直しが 1 回済むまで。
      *   止めたままの返事が在れば、終わらないので、すぐ落とす。止めたまま見るときは isHeldFine を渡す（止めた物のほかが、終わるまで待つ）。
+     *   待たない物: 1 秒より長い時計と、繰り返す時計。ほかのタブからの知らせ（storage）と、「戻る」で移る先（popstate）。そこは、出るはずの値を waitUntil で見る。
+     *   時計を自分で進める検査では使えない。短い時計が、自分では鳴らない。
      */
     waitForEnd: async ({ isHeldFine = false, limit = 5000 } = {}) => {
       must(isHeldFine || !gates.size, `止めたままの返事が在るので、終わらない: ${[...gates.keys()].join("・")}`);
-      const start = Date.now(), look = () => page.evaluate(async () => {
-        const leftNow = () => {
-          const left = { replies: (window.fakeReplies?.flying ?? 0) - (window.fakeReplies?.held ?? 0), timers: window.shortTimers.size,
-            moving: document.getAnimations().filter((one) => one.playState === "running").map((one) => `${one.effect.target?.id || one.effect.target?.className || "?"} の ${one.animationName ?? one.transitionProperty ?? "動き"}`) };
-          return left.replies > 0 || left.timers > 0 || left.moving.length ? left : null;
-        };
-        const left = leftNow();
-        if (left) return left;
-        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-        return leftNow();
-      });
-      for (;;) {
-        const left = flying.size ? { requests: [...flying].map((request) => request.url()) } : await look();
-        if (!left && !flying.size) return;
-        must(Date.now() - start < limit, `${limit / 1000} 秒たっても終わらない: ${JSON.stringify(left)}`);
-        await sleep(10);
-      }
+      const countHeld = () => (isHeldFine ? [...gates.values()].reduce((sum, { waiting }) => sum + waiting, 0) : 0);
+      // 見ている間に画面が移ったら、移った先で見直す
+      const look = () => page.evaluate(lookPending, countHeld()).catch((error) => { if (/context was destroyed|navigation/i.test(error.message)) return { moving: ["ほかの画面へ移る途中"] }; throw error; });
+      let timer, isLate = false, seen = { frames: ["画面が描き直されない"] };
+      const late = new Promise((done) => { timer = setTimeout(() => { isLate = true; done(seen); }, limit); });
+      try {
+        for (;;) {
+          const left = flying.size ? { requests: [...flying].map((request) => request.url()) } : await Promise.race([look(), late]);
+          if (!left && !flying.size) return;
+          seen = left ?? seen;
+          must(!isLate, `${limit / 1000} 秒たっても終わらない: ${JSON.stringify(left)}`);
+          await sleep(10);
+        }
+      } finally { clearTimeout(timer); }
     },
   };
 };

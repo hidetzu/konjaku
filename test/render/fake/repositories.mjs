@@ -1,6 +1,6 @@
 // 外から読むリポジトリの作り物。検査が書いた土地（globalThis.fakeLand）を、本物の口と同じ形で返す。
 //   持つのは、区分の番号、色、「無い」、取れなかったわけだけ。答えの文・見出し・割合は持たない。それを作る所は、本物が動く。
-//   書いていない所を頼まれたら、「無い」にせず、わけを言って落とす。画面は例外を受け止めて「読めない」と描くので、reportError でも知らせる。
+//   書いていない所を頼まれたら、「無い」にせず、わけを言って落とす。画面は例外を受け止めて「読めない」と描くので、投げた物は全部、走者が必ず見る控えへも出す。
 import { createAnswer } from "../../../public/domain/answer.js";
 import { ERROR_CODE } from "../../../public/domain/error-code.js";
 import { LAND_COVERS, findLandCover } from "../../../public/domain/land/land-cover.js";
@@ -13,33 +13,36 @@ const TILES = "https://cyberjapandata.gsi.go.jp/xyz", SIZE = 256;
 const READ = { status: 200 };   // 読めたときに、本物が添える記録
 const ZOOM = { detailed: 16, artificial: 16, coarse: 13 };
 
-const stop = (message) => {
+const stop = (message) => { throw new Error(message); };
+// 走者の控え（印の付いた console）と、画面のエラーの両方へ。片方が聞かれていなくても残る
+const tell = (message) => {
   const error = new Error(`作り物: ${message}`);
+  console.error(error.message);
   globalThis.reportError?.(error);
-  throw error;
+  return error;
 };
 // いつ、どう届くか。決めるのは検査の側で、頼まれるたびに askDelivery へ聞く。検査が何も言わなければ、すぐ届く。
-//   返りは { isHeld（放すまで返さない）, error（この 1 回は読めない）, holdAfter・breakAfter（範囲の絵の、何枚目から）, isReversed }
-// flying は、頼まれて、まだ返していない数。held は、そのうち、検査が止めている数
-const replies = globalThis.fakeReplies = { flying: 0, held: 0 };
-const askDelivery = async (name, given) => await globalThis.askDelivery?.(name, JSON.stringify(given)) ?? {};
-const waitRelease = async (name) => {
-  replies.held++;
-  try { await globalThis.waitRelease(name); } finally { replies.held--; }
-};
+//   返りは { isHeld（放すまで返さない）, error（この 1 回は読めない）, tableError（地形の区分の表を読めない）, holdAfter・breakAfter（範囲の絵の、何枚目から）, isReversed }
+// flying は、頼まれて、まだ返していない数。同じ頼みが重なったら、本物は 1 回にまとめるので、届き方も 1 回だけ聞いて分け合う
+const replies = globalThis.fakeReplies = { flying: 0 }, asking = new Map();
+const askDelivery = async (name, text) => await globalThis.askDelivery?.(name, text) ?? {};
+const waitRelease = (name) => globalThis.waitRelease(name);
 const deliver = (source, methods) => Object.fromEntries(Object.entries(methods).map(([method, read]) => [method, async (...given) => {
-  const name = `${source}.${method}`;
-  replies.flying++;
+  const name = `${source}.${method}`, text = JSON.stringify(given), key = `${name} ${text}`, shared = asking.get(key) ?? { plan: askDelivery(name, text), count: 0 };
+  asking.set(key, shared); shared.count++; replies.flying++;
   try {
-    const plan = await askDelivery(name, given);
+    const plan = await shared.plan;
     if (plan.isHeld) await waitRelease(name);
     return await read(plan, ...given);
-  } finally { replies.flying--; }
+  } catch (error) { throw tell(`${name}: ${error.message}`); } finally { replies.flying--; if (!--shared.count) asking.delete(key); }
 }]));
-const placeAt = (point) => globalThis.fakeLand.places.find(({ bounds }) => containsPoint(bounds, point)) ?? stop(`${point.lat},${point.lon} の土地を書いていない`);
-const readField = (owner, name, where) => owner[name] ?? stop(`${where} の ${name} を書いていない`);
+const placesNow = () => globalThis.fakeLand?.places ?? stop("土地を渡していない");
+const placeAt = (point) => placesNow().find(({ bounds }) => containsPoint(bounds, point)) ?? stop(`${point.lat},${point.lon} の土地を書いていない`);
+const readField = (owner, name, where) => owner?.[name] ?? stop(`${where} の ${name} を書いていない`);
 
-// 書き方は 4 つ。"absent"（無い）／ { error: わけの名 }（読めない。番号を画面に出す所だけ、status も書く）／ { empty: わけ }（在るが、区分が無い）／ ほか（読めた値）
+// 書き方は 5 つ。"absent"（無い）／ { error: わけの名 }（読めない。番号を画面に出す所だけ、status も書く）／ { empty: わけ }（在るが、区分が無い）／ { unknown: 番号か色 }（在るが、表に無い）／ ほか（読めた値）
+//   書き間違いは、検査が土地を書いたときに落ちている
+const rawOf = (given) => given?.unknown ?? given;
 const answerOf = (given, toValue, { evidence, absentEvidence = null, ...fields }) => {
   if (given === "absent") return createAnswer({ ...fields, errorCode: ERROR_CODE.notFound, evidence: absentEvidence });
   if (given.error) return createAnswer({ ...fields, errorCode: given.error, evidence: { status: given.status ?? null } });
@@ -56,17 +59,17 @@ const boundsOf = ({ x, y }, zoom, width = 1) => createBounds({ lon: longitude(x,
 const placesIn = (tile, name) => {
   const { northWest: a, southEast: b } = tile, near = 1e-7;
   for (const lon of [a.lon + near, b.lon - near]) for (const lat of [a.lat - near, b.lat + near]) placeAt({ lon, lat });
-  return globalThis.fakeLand.places.map((place) => {
+  return placesNow().map((place) => {
     const from = { lon: Math.max(a.lon, place.bounds.northWest.lon), lat: Math.min(a.lat, place.bounds.northWest.lat) };
     const to = { lon: Math.min(b.lon, place.bounds.southEast.lon), lat: Math.max(b.lat, place.bounds.southEast.lat) };
     return { area: from.lon < to.lon && from.lat > to.lat ? createBounds(from, to) : null, place };
   }).filter(({ area }) => area).map(({ area, place }) => ({ area, given: readField(place, name, place.name) }));
 };
-// 1 枚の答え。読めない土地が掛かれば読めず、掛かる土地が全部「無い」なら無い
+// 1 枚の答え。1 枚は、丸ごと届くか、丸ごと無いか、丸ごと読めない。掛かる土地で割れたら、本物で起きない組なので落とす
 const mapOf = (tile, name, fields, toMap) => {
-  const parts = placesIn(tile, name), unread = parts.find(({ given }) => given.error);
-  const given = unread?.given ?? (parts.every(({ given }) => given === "absent") ? "absent" : parts);
-  return answerOf(given, () => ({ bounds: tile, ...toMap(parts.filter(({ given }) => given !== "absent" && !given.empty)) }), fields);
+  const parts = placesIn(tile, name), whole = parts.find(({ given }) => given === "absent" || given.error)?.given;
+  if (whole && parts.some(({ given }) => JSON.stringify(given) !== JSON.stringify(whole))) stop(`1 枚の中で、${name} の「無い」か「読めない」が割れている`);
+  return answerOf(whole ?? parts, () => ({ bounds: tile, ...toMap(parts.filter(({ given }) => !given.empty).map(({ area, given }) => ({ area, given: rawOf(given) }))) }), fields);
 };
 const readTiles = async (name, plan, tiles, { signal, onMap }, fields, read) => {
   for (const [i, tile] of (plan.isReversed ? tiles.toReversed() : tiles).entries()) {
@@ -78,20 +81,25 @@ const readTiles = async (name, plan, tiles, { signal, onMap }, fields, read) => 
   return { state: "ok", errorCode: null };
 };
 // 1 点の答え。この 1 回だけ読めないと決まっていれば、土地に書いた値は使わない
-const orBroken = (plan, given) => (plan.error ? { error: plan.error } : given);
+const orBroken = (plan, given) => { const error = plan.tableError ?? plan.error; return error ? { error } : given; };
 
 /** @returns {import("../../../public/domain/land/land-repository.js").LandformRepository} */
 export const createFakeLandforms = (table) => {
   const FIELD = { detailed: "landform", coarse: "coarseLandform", artificial: "artificialLandform" }, find = createLandformTable(table.codes), source = "landform";
-  const toMap = (parts) => ({ faces: parts.map(({ area: { northWest: a, southEast: b }, given }) => {
-    const landform = find(given);
+  // 区分の表を読めないときも、面は届く。どの面も、番号だけになる
+  const toMap = (isTableRead) => (parts) => ({ faces: parts.map(({ area: { northWest: a, southEast: b }, given }) => {
+    const landform = isTableRead ? find(given) : null;
     return { landform, unknownCode: landform ? null : String(given),
       shape: { type: "Polygon", coordinates: [[[a.lon, a.lat], [b.lon, a.lat], [b.lon, b.lat], [a.lon, b.lat], [a.lon, a.lat]]] } };
   }) });
-  const readMap = (tile, detail) => mapOf(tile, FIELD[detail], { source }, toMap);
+  const readMap = (tile, detail, plan) => mapOf(tile, FIELD[detail], { source }, toMap(!plan.tableError));
+  // 読めた表は、本物が覚えている。あとから読めなくはならない
+  let hasTable = false;
+  const checkTable = (plan) => { if (plan.tableError && hasTable) stop("区分の表は、もう読めている。読めない形は、画面を開く前に書く"); hasTable ||= !plan.tableError; };
   return deliver("landform", {
     findAt: async (plan, point, detail) => {
-      const place = placeAt(point), given = readField(place, FIELD[detail], place.name), code = typeof given === "number" ? String(given) : null;
+      checkTable(plan);
+      const place = placeAt(point), given = readField(place, FIELD[detail], place.name), raw = rawOf(given), code = typeof raw === "number" ? String(raw) : null;
       return answerOf(orBroken(plan, code && !find(code) ? { empty: "unknownCode" } : given), find, { source, evidence: { tile: `${TILES}/fake-${FIELD[detail]}/${tileOf(point, ZOOM[detail]).path}.geojson`, zoom: ZOOM[detail], code } });
     },
     readOrigin: async (plan, { key }) => {
@@ -99,11 +107,16 @@ export const createFakeLandforms = (table) => {
       return { why, risk };
     },
     readAround: async (plan, point) => {
+      checkTable(plan);
       const { x, y } = position(point, 16), left = Math.floor(x) - 1, top = Math.floor(y) - 1, steps = [0, 1, 2];
-      const maps = steps.flatMap((right) => steps.map((down) => (plan.error || right * 3 + down >= plan.breakAfter ? answerOf({ error: plan.error ?? plan.breakError }, null, { source }) : readMap(boundsOf({ x: left + right, y: top + down }, 16), "detailed"))));
+      const maps = steps.flatMap((right) => steps.map((down) => (plan.error || right * 3 + down >= plan.breakAfter ? answerOf({ error: plan.error ?? plan.breakError }, null, { source }) : readMap(boundsOf({ x: left + right, y: top + down }, 16), "detailed", plan))));
       return { bounds: boundsOf({ x: left, y: top }, 16, 3), maps, here: maps[4] };
     },
-    readWithin: (plan, bounds, detail, options) => readTiles("landform.readWithin", plan, tilesWithin(bounds, ZOOM[detail]).map((tile) => boundsOf(tile, ZOOM[detail])), options, { source }, (tile) => readMap(tile, detail)),
+    readWithin: async (plan, bounds, detail, options) => {
+      checkTable(plan);
+      if (plan.tableError) return { state: "unreachable", errorCode: plan.tableError };   // 1 枚も渡さない
+      return readTiles("landform.readWithin", plan, tilesWithin(bounds, ZOOM[detail]).map((tile) => boundsOf(tile, ZOOM[detail])), options, { source }, (tile) => readMap(tile, detail, plan));
+    },
   });
 };
 
@@ -127,7 +140,7 @@ export const createFakeLandCovers = (createCanvas) => {
   return deliver("landCover", {
     findAt: async (plan, point) => {
       const place = placeAt(point), given = readField(place, "landCover", place.name), { path, pixel } = tileOf(point, 16), tile = `${TILES}/fake-landCover/${path}.png`;
-      const isUnknown = Array.isArray(given) && !findLandCover(...given);
+      const color = rawOf(given), isUnknown = Array.isArray(color) && !findLandCover(...color);
       return answerOf(orBroken(plan, isUnknown ? { empty: "unknownColor" } : given), (color) => findLandCover(...color), { ...fields, evidence: { tile, pixel }, absentEvidence: { tile } });
     },
     readWithin: (plan, bounds, options) => readTiles("landCover.readWithin", plan, tilesWithin(bounds, 16).map((tile) => boundsOf(tile, 16)), options, fields, (tile) => mapOf(tile, "landCover", fields, toPicture(tile))),

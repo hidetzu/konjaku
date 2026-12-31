@@ -13,7 +13,8 @@ import { createReadWalks } from "../../../public/infra/nearby/walks.js";
 import { createGsiPhotos } from "../../../public/infra/past/gsi-photos.js";
 import { createGsiAddressSearch } from "../../../public/infra/place/gsi-address-search.js";
 import { createFakeAddresses, createFakeElevation, createFakeGround, createFakeLandCovers, createFakeLandforms, createFakeList, createFakePhotos } from "../../render/fake/repositories.mjs";
-import { LAND_COVER, LANDFORM, createPlace } from "../../render/fake/land.mjs";
+import { LAND_COVER, LANDFORM, createLand, createPlace } from "../../render/fake/land.mjs";
+import { createMistakes, judgeMistakes } from "../../render/fake/mistakes.mjs";
 import { createReplies } from "../../render/fake/replies.mjs";
 import { readOutsideWith } from "../lib.mjs";
 
@@ -35,7 +36,8 @@ const openReal = (respond) => {
     monuments: createReadMonuments({ readOutside }), walks: createReadWalks({ readOutside }) };
 };
 const openFake = (land) => {
-  globalThis.fakeLand = { places: createPlace("ここ", AT, land), monuments: land.list, walks: land.list, addresses: { "深川": land.list } };
+  const { list, ...fields } = land;
+  globalThis.fakeLand = createLand({ places: createPlace("ここ", AT, fields), ...(list && { monuments: list, walks: list, addresses: { "深川": list } }) });
   return { landforms: createFakeLandforms(TABLE), landCovers: createFakeLandCovers(createCanvas), photos: createFakePhotos(), elevation: createFakeElevation(), readGround: createFakeGround(), addresses: createFakeAddresses(), monuments: createFakeList("monuments"), walks: createFakeList("walks") };
 };
 const reply = (body, status = 200) => () => new Response(JSON.stringify(body), { status });
@@ -72,7 +74,7 @@ for (const [name, respond, given, state, errorCode] of GONE) {
 }
 
 test("地形: 読めた・区分が付いていない・表に無い番号。わけと記録の形も同じ", async () => {
-  for (const [code, given, state, reason, value, kept] of [["10301", 10301, "ok", null, { key: "terrace", displayKey: "terrace" }, "10301"], ["", { empty: "noClass" }, "empty", "noClass", null, null], ["99999", 99999, "empty", "unknownCode", null, "99999"]]) {
+  for (const [code, given, state, reason, value, kept] of [["10301", 10301, "ok", null, { key: "terrace", displayKey: "terrace" }, "10301"], ["", { empty: "noClass" }, "empty", "noClass", null, null], ["99999", { unknown: 99999 }, "empty", "unknownCode", null, "99999"]]) {
     for (const [who, { landforms }] of both(facesOf(code), { landform: given })) {
       const answer = await landforms.findAt(POINT, "detailed");
       assert.deepEqual([answer.state, answer.reason, answer.value, answer.source, answer.errorCode], [state, reason, value, "landform", null], `${who}・${code}`);
@@ -99,7 +101,7 @@ test("地形の範囲: 枚の範囲と順、面の形、まわりの 9 枚が同
 });
 
 test("明治期: 読めた・色が無い・凡例に無い色。1 枚の番号も同じ", async () => {
-  for (const [color, given, state, reason, key, number] of [[[...PADDY, 255], PADDY, "ok", null, "paddy", 7], [[0, 0, 0, 0], { empty: "noClass" }, "empty", "noClass", undefined, 0], [[255, 0, 0, 255], [255, 0, 0], "empty", "unknownColor", undefined, 255]]) {
+  for (const [color, given, state, reason, key, number] of [[[...PADDY, 255], PADDY, "ok", null, "paddy", 7], [[0, 0, 0, 0], { empty: "noClass" }, "empty", "noClass", undefined, 0], [[255, 0, 0, 255], { unknown: [255, 0, 0] }, "empty", "unknownColor", undefined, 255]]) {
     const bounds = [];
     for (const [who, { landCovers }] of both(reply(color), { landCover: given })) {
       const answer = await landCovers.findAt(POINT), { maps } = await collect((onMap) => landCovers.readWithin(NEAR, { signal: NEVER, onMap }));
@@ -134,7 +136,7 @@ test("碑・散歩道・住所: 読めたときの形と、読めないとき", 
   const readData = (path) => JSON.parse(readFileSync(new URL(`../../../public/data/${path}`, import.meta.url), "utf8")), feature = { properties: { title: "東京都江東区深川" }, geometry: { coordinates: [139.8, 35.67] } };
   const real = openReal((url) => reply(url.includes("monument") ? readData("monument/all.json") : url.includes("walk") ? readData("walk.json") : [feature])());
   const list = { monuments: (await real.monuments()).value.slice(0, 2), walks: (await real.walks()).value, "深川": [{ title: "東京都江東区深川", type: "address", cityCode: "", point: { lon: 139.8, lat: 35.67 } }] };
-  openFake({}); globalThis.fakeLand = { places: [], ...list, addresses: { "深川": list["深川"], "まぼろし": [] } };
+  globalThis.fakeLand = createLand({ places: [], monuments: list.monuments, walks: list.walks, addresses: { "深川": list["深川"], "まぼろし": [] } });
   assert.deepEqual(plain(await createFakeList("monuments")()), { ...plain(await real.monuments()), value: plain(list.monuments) }); assert.deepEqual(plain(await createFakeList("walks")()), plain(await real.walks()));
   assert.deepEqual(plain(await createFakeAddresses().searchAddress("深川")), plain(await real.addresses.searchAddress("深川")));
   assert.deepEqual(plain(await createFakeAddresses().searchAddress("まぼろし")), plain(await openReal(reply([])).addresses.searchAddress("まぼろし")));
@@ -142,21 +144,83 @@ test("碑・散歩道・住所: 読めたときの形と、読めないとき", 
     assert.deepEqual([answer.state, answer.errorCode], ["unreachable", "serverError"], who);
 });
 
-test("作り物: 書いていない土地・欄・値を頼まれたら、「無い」と言わず、わけを知らせて落ちる", async () => {
-  const told = []; globalThis.reportError = (error) => told.push(error.message);
+// 画面が例外を受け止めても、走者の控えと、画面のエラーに 1 回ずつ残る
+const listen = async (run) => {
+  const told = [], errors = [], mistakes = createMistakes(), { error } = console;
+  mistakes.watch({ on: (name, hear) => { assert.equal(name, "console"); console.error = (text) => { told.push(text); hear({ text: () => text }); }; } }, "この検査");
+  globalThis.reportError = (one) => errors.push(one.message);
+  try { await run(); } finally { console.error = error; delete globalThis.reportError; }
+  assert.deepEqual(errors, told); assert.deepEqual(mistakes.take("ほかの検査"), []);
+  return { told, found: mistakes.take("この検査"), rest: mistakes.takeRest() };
+};
+test("作り物: 書いていない土地や欄を頼まれたら、「無い」と言わず、投げた物を全部、1 回ずつ知らせて落ちる", async () => {
+  const { landforms, landCovers, photos, addresses, monuments, readGround } = openFake({ landform: 10301, photos: "ok" }), far = { lon: 135, lat: 35 }, page = { onMap() {} };
+  const around = createPlace("となり", "35.6553,139.8640", { landform: "absent" });   // 「ここ」と、地図の 1 枚を分け合う
+  for (const [read, why] of [[() => landforms.findAt(far, "detailed"), "landform.findAt: 35,135 の土地を書いていない"], [() => landCovers.findAt(POINT), "ここ の landCover を書いていない"], [() => landforms.findAt(POINT, "coarse"), "ここ の coarseLandform を書いていない"],
+    [() => addresses.searchAddress("まぼろし"), "検査 の addresses を書いていない"], [() => monuments(), "検査 の monuments を書いていない"], [() => readGround(POINT), "ここ の soil を書いていない"],
+    [() => landforms.readWithin({ northWest: { lon: 135, lat: 35.01 }, southEast: { lon: 135.01, lat: 35 } }, "detailed", page), "の土地を書いていない"],
+    [async () => { globalThis.fakeLand = createLand({ places: [], addresses: { "深川": [] } }); await addresses.searchAddress("まぼろし"); }, "住所検索 の まぼろし を書いていない"],
+    [async () => { globalThis.fakeLand = undefined; await photos.findAt(POINT, ERA); }, "土地を渡していない"], [() => monuments(), "を書いていない"],
+    // 土地の形を確かめずに渡した、わけの名の書き間違い。どんな例外でも残る
+    [async () => { globalThis.fakeLand = { places: [{ name: "ここ", bounds: createPlace("ここ", AT, {})[0].bounds, photos: { [ERA]: { error: "timout" } } }] }; await photos.findAt(POINT, ERA); }, "timout"],
+    [async () => { globalThis.fakeLand = createLand({ places: [...createPlace("ここ", AT, { landform: 10301 }), ...around] }); await landforms.readWithin({ northWest: { lon: 139.829, lat: 35.656 }, southEast: { lon: 139.832, lat: 35.655 } }, "detailed", page); }, "割れている"]]) {
+    const { told, found, rest } = await listen(() => assert.rejects(read(), (error) => error.message.includes(why)));
+    assert.equal(told.length, 1, why); assert.deepEqual(found, told); assert.deepEqual(rest, []);
+    assert.ok(judgeMistakes(found).includes(why)); assert.equal(judgeMistakes(found, [why]), null);
+  }
+});
+test("走者の控え: わざとまちがえる検査は、書いた物が出なくても、ほかの物が出ても落ちる。終わったあとの分も残る", () => {
+  assert.equal(judgeMistakes([]), null);
+  assert.match(judgeMistakes([], ["土地"]), /言わない: 土地/); assert.equal(judgeMistakes(["作り物: 土地", "作り物: 欄"], ["土地"]), "作り物: 欄");
+  const mistakes = createMistakes(); let hear;
+  mistakes.watch({ on: (_, run) => { hear = run; } }, "前の検査");
+  for (const text of ["作り物: あ", "作り物: あ", "ほかの字"]) hear({ text: () => text });
+  assert.deepEqual(mistakes.take("前の検査"), ["作り物: あ"]); assert.deepEqual(mistakes.take("前の検査"), []);
+  hear({ text: () => "作り物: い" }); assert.deepEqual(mistakes.takeRest().map(({ owner, text }) => [owner, text]), [["前の検査", "作り物: い"]]);
+});
+
+test("作り物の土地: 書き間違いは、画面に渡す前に落ちる", () => {
+  const point = { lon: 139.8, lat: 35.6 }, place = (fields) => () => createPlace("ここ", AT, fields), east = (fields, more = {}) => place({ landform: 10301, landCover: PADDY, photos: "ok", ...more, eastSide: { from: 100, ...fields } }), land = (fields) => () => createLand({ places: [], ...fields });
+  const walk = { id: "a", name: "道", landmarks: [{ id: "a-1", number: 1, name: "橋", point }, { id: "a-2", number: 2, name: "寺", point }] }, soil = { microLandform: "埋立地", amplification: 2, AVS30: null };
+  const monument = { id: "1", point, name: "碑", disasterKind: "津波", disasterName: "", builtYear: null };
+  for (const [write, why] of [
+    [place({ photos: { error: "timout" } }), "timout"], [place({ landform: { error: "notFound" } }), "notFound"], [place({ landform: { eror: "timeout" } }), "書けない値"], [place({ landform: { error: undefined } }), "知らないわけの名"], [place({ landform: { error: "timeout", empty: "noClass" } }), "知らない欄 empty"],
+    [place({ landform: { error: "serverError", status: 404 } }), "番号 404"], [place({ landform: "abesnt" }), "abesnt"], [place({ landform: { empty: "noClas" } }), "noClas"], [place({ landform: { empty: "blank" } }), "blank"], [place({ landform: { empty: "unknownCode" } }), "unknownCode"], [place({ photos: { empty: "noClass" } }), "noClass"], [place({ soil: { empty: "noValue" } }), "noValue"],
+    [place({ landform: LANDFORM.terace }), "undefined"], [place({ landform: 99999 }), "99999"], [place({ landform: "10301" }), "10301"], [place({ landform: { unknown: 10301 } }), "10301"], [place({ landCover: [251, 247, 175] }), "175"], [place({ landCover: [251, 247] }), "書けない値"], [place({ landCover: { unknown: PADDY } }), "書けない値"],
+    [place({ landfrom: 10301 }), "知らない欄 landfrom"], [place({ photos: { 1975: "ok", rest: "absent" } }), "知らない年代 1975"], [place({ photos: { 1974: "ok" } }), "1936 年の写真"], [place({ photos: "はい" }), "はい"], [place({ photos: undefined }), "undefined"], [place({ elevation: "3.2" }), "3.2"], [place({ elevation: NaN }), "書けない値"],
+    [place({ soil: { microLandform: "埋立地", amplification: 2 } }), "書けない値"], [place({ forecast: [{ key: "T30_I45_PS", probability: .5 }] }), "4 段"],
+    [() => createPlace("ここ", "139.7967", {}), "緯度,経度"], [() => createPlace("ここ", ",139", {}), "緯度,経度"], [() => createPlace("ここ", AT, { reach: "3000" }), "reach"], [() => createPlace("", AT, {}), "名が無い"],
+    [east({ landform: "absent" }), "landform は、1 枚の途中で"], [east({ landform: "absent" }, { landform: "absent" }), "途中で"], [east({ landform: 10701 }, { landform: "absent" }), "途中で"], [east({ landCover: { error: "timeout" } }), "途中で"], [east({ photos: { 1974: "absent", rest: "ok" } }), "途中で"], [east({ from: 3000 }), "from"], [east({ from: undefined }), "from"], [east({ landfrom: 1 }), "知らない欄 landfrom"],
+    [() => createLand(), "土地を渡していない"], [() => createLand({}), "places"], [land({ places: [{ name: "手で書いた" }] }), "createPlace で作っていない"], [land({ monument: [] }), "知らない欄 monument"], [land({ monuments: "absent" }), "碑"], [land({ monuments: undefined }), "碑"], [land({ monuments: [{ ...monument, builtYaer: 1 }] }), "碑"],
+    [land({ walks: { error: "timout" } }), "timout"], [land({ walks: [walk] }), "散歩道"], [land({ walks: { walks: [{ ...walk, landmarks: walk.landmarks.toReversed() }], note: "出典" } }), "散歩道"], [land({ addresses: { "深川": [{ title: "深川", point }] } }), "住所検索「深川」"], [land({ addresses: { "深川": "absent" } }), "住所検索「深川」"],
+  ]) assert.throws(write, (error) => error.message.startsWith("作り物の土地: ") && error.message.includes(why), why);
+  // 書ける物は、そのまま通る
+  const places = createPlace("ここ", AT, { landform: { unknown: 99999 }, coarseLandform: 41, artificialLandform: { empty: "noClass" }, landCover: { unknown: [255, 0, 0] }, photos: { 1974: { empty: "blank" }, rest: "absent" }, elevation: { empty: "noValue" }, soil, forecast: { error: "refused", status: 403 }, eastSide: { from: 100, landform: 10301, photos: { 1974: "ok", rest: "absent" }, soil: "absent" } });
+  assert.equal(places.length, 2);
+  const written = createLand({ places: [places], monuments: [monument], walks: { walks: [walk], note: "出典" }, addresses: { "深川": [{ title: "深川", type: "address", cityCode: "", point }], "無い": [] } });
+  assert.throws(() => { written.places[0].landform = "abesnt"; }, TypeError, "確かめたあとで、書き替えられる");
+});
+
+test("地形の区分の表を読めないとき: 本物と同じく、範囲は 1 枚も渡さず、まわりの面は番号だけになる", async () => {
+  const noTable = createGsiLandform({ readOutside: readOutsideWith(async (url) => (url === "./data/landform.json" ? new Response("", { status: 500 }) : facesOf("10301")())) });
+  const { landforms } = openFake({ landform: 10301 });
+  globalThis.askDelivery = () => ({ tableError: "serverError" });
   try {
-    const { landforms, landCovers, photos, addresses } = openFake({ landform: 10301, photos: "はい" }), far = { lon: 135, lat: 35 };
-    for (const [read, why] of [[() => landforms.findAt(far, "detailed"), "35,135 の土地を書いていない"], [() => landCovers.findAt(POINT), "ここ の landCover を書いていない"], [() => photos.findAt(POINT, ERA), "知らない値"],
-      [() => addresses.searchAddress("まぼろし"), "住所検索 の まぼろし を書いていない"], [() => landforms.readWithin({ northWest: { lon: 135, lat: 35.01 }, southEast: { lon: 135.01, lat: 35 } }, "detailed", { onMap() {} }), "の土地を書いていない"]]) {
-      await assert.rejects(read(), (error) => error.message.includes(why)); assert.ok(told.pop().includes(why));
+    const seen = [];
+    for (const one of [noTable, landforms]) {
+      const { maps, result } = await collect((onMap) => one.readWithin(NEAR, "detailed", { signal: NEVER, onMap })), found = await one.findAt(POINT, "detailed"), { here } = await one.readAround(POINT);
+      seen.push([maps.length, result, found.state, found.errorCode, here.state, here.value.faces.map(({ landform, unknownCode }) => [landform, unknownCode])]);
     }
-  } finally { delete globalThis.reportError; }
+    assert.deepEqual(seen[0], [0, { state: "unreachable", errorCode: "serverError" }, "unreachable", "serverError", "ok", [[null, "10301"]]]); assert.deepEqual(seen[1], seen[0]);
+    globalThis.askDelivery = () => ({}); assert.equal((await landforms.findAt(POINT, "detailed")).state, "ok");
+    globalThis.askDelivery = () => ({ tableError: "serverError" }); await listen(() => assert.rejects(landforms.findAt(POINT, "detailed"), /もう読めている/));
+  } finally { delete globalThis.askDelivery; }
 });
 
 // 届き方は、土地の書き方とは別に書く。画面の代わりに、口を受け取るだけの物を渡す
 test("作り物の届き方: 止めて放す・途中から読めない・1 回目だけ読めない・逆の順", async () => {
-  const names = ["askDelivery", "waitRelease"], page = { exposeFunction: async (name, run) => { globalThis[name] = run; }, addInitScript: async () => {}, on() {} };
-  const open = async () => ({ ...openFake({ landform: 10301, landCover: PADDY, photos: "ok" }), replies: await createReplies(page) }), tick = () => new Promise((done) => setTimeout(done, 5));
+  const names = ["askDelivery", "waitRelease"], page = { exposeFunction: async (name, run) => { globalThis[name] = run; }, addInitScript: async () => {}, on() {}, context: () => ({ addInitScript: async (run, land) => run(land) }) };
+  const land = { landform: 10301, landCover: PADDY, photos: "ok" }, open = async () => ({ ...openFake(land), replies: await createReplies(page, { places: createPlace("ここ", AT, land) }) }), tick = () => new Promise((done) => setTimeout(done, 5));
   const errorsOf = ({ maps }) => maps.map(({ errorCode }) => errorCode);
   try {
     { const { photos, landCovers, replies } = await open(), held = replies.hold("photos"); let answer = null;
@@ -173,6 +237,14 @@ test("作り物の届き方: 止めて放す・途中から読めない・1 回�
       assert.ok(errors.length > 1); assert.deepEqual(errors, errors.map((_, i) => (i < 1 ? null : "timeout"))); }
     { const { photos, replies } = await open(); replies.failOnce("photos", "serverError");
       assert.deepEqual([(await photos.findAt(POINT, ERA)).errorCode, (await photos.findAt(POINT, "1974")).errorCode, (await photos.findAt(POINT, ERA)).errorCode], ["serverError", "serverError", null], "同じ頼みの 1 回目だけ"); }
+    { const { photos, replies } = await open(); replies.failOnce("photos", "serverError");
+      const both = await Promise.all([photos.findAt(POINT, ERA), photos.findAt(POINT, ERA)]);
+      assert.deepEqual([...both, await photos.findAt(POINT, ERA)].map(({ errorCode }) => errorCode), ["serverError", "serverError", null], "重なった同じ頼みは、本物と同じく 1 回にまとまる"); }
+    { const { landforms, replies } = await open(), table = replies.breakTable("timeout"); assert.equal((await landforms.findAt(POINT, "detailed")).errorCode, "timeout"); table.restore(); assert.equal((await landforms.findAt(POINT, "detailed")).state, "ok"); }
+    { const { replies } = await open();
+      for (const [write, why] of [[() => replies.hold("photo"), "知らない口 photo"], [() => replies.hold("photos", { after: 1 }), "知らない口"], [() => replies.failOnce("photos", "timout"), "timout"], [() => replies.breakAfter("landCover.findAt", 1, "timeout"), "知らない口"],
+        [() => replies.breakAfter("landCover", 1), "知らないわけの名"], [() => replies.breakTable("notFound"), "notFound"], [() => replies.reverse("photos"), "知らない口"]]) assert.throws(write, (error) => error.message.includes(why), why);
+      await assert.rejects(createReplies(page), /土地を渡していない/); }
     { const { landCovers, replies } = await open(), read = (onMap) => landCovers.readWithin(NEAR, { signal: NEVER, onMap }), boundsOf = ({ maps }) => plain(maps.map(({ value }) => value.bounds));
       const before = boundsOf(await collect(read)); replies.reverse("landCover.readWithin");
       assert.deepEqual(boundsOf(await collect(read)), before.toReversed()); }
@@ -209,7 +281,7 @@ const SAVED_PLACES = [
 ];
 for (const [name, at, land] of SAVED_PLACES) test(`保存した本物の返事と、手で書いた作り物の答えが同じ: ${name}`, async () => {
   const [lat, lon] = at.split(",").map(Number), answers = [], { landforms, landCovers } = openFake(land);
-  globalThis.fakeLand.places = createPlace(name, at, land);
+  globalThis.fakeLand = createLand({ places: createPlace(name, at, land) });
   for (const real of [openSaved(), { landforms, landCovers }]) {
     const found = [await real.landforms.findAt({ lon, lat }, "detailed"), await real.landforms.findAt({ lon, lat }, "artificial"), await real.landCovers.findAt({ lon, lat })];
     // 読んだ住所は、作り物では偽の名。枚の番号より後ろだけを比べる
