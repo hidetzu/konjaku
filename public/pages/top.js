@@ -1320,7 +1320,7 @@ const start = (parts) => {
   // ---- 現在地 ----
   // ⚠ **起動直後に求めない。**⚠ **押したときに求める**（`docs/adr/0046`）。
   $("here").addEventListener("click", () => {
-    const next = KonjakuFind.askHere(finding), asked = next.state;
+    const next = KonjakuFind.askHere(), asked = next.state;
     if (!navigator.geolocation) { showFinding(KonjakuFind.failHere(next, asked, "hereUnavailable")); return; }
     showFinding(next);
     navigator.geolocation.getCurrentPosition(

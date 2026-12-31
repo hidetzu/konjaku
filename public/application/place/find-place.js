@@ -1,6 +1,6 @@
 // 場所を探している途中の状態。住所検索と現在地で 1 つ。
 //   待っている頼みは、いつも 1 つだけ。遅れて届いた返事は、頼んだときの状態がまだ続いているときだけ受ける。
-//   場所についての断り（notice）は、状態とは別に持つ。次に検索しても消えず、次の場所を調べ始めると消える。
+//   場所についての断り（notice）は、状態とは別に持つ。次の場所を調べ始めると消える。
 //   頼むこと、地図を動かすこと、字にすることは、画面がする。
 //
 // 環境: ブラウザと Node。import で読む
@@ -13,8 +13,8 @@
  *   | { kind: "asking", by: "here" }
  *   | { kind: "choosing", items: AddressCandidate[] }
  *   | { kind: "refused", answer: import("../../domain/answer.js").Answer }} FindState  answer は、住所検索の返りのまま
- * @typedef {{ kind: "hereFailed" | "hereUnavailable" | "landUnread" }} Notice
- *   現在地を取れなかった、この端末では現在地を使えない、地形を読めなかった
+ * @typedef {{ kind: "hereFailed" | "hereUnavailable" | "landUnread" } | { kind: "asking", by: "here" }} Notice
+ *   現在地を取れなかった、この端末では現在地を使えない、地形を読めなかった、現在地を待ち終えたが次の場所をまだ調べ始めていない
  * @typedef {{ state: FindState, notice: Notice | null }} Finding
  */
 
@@ -31,11 +31,14 @@ const stop = (finding) => ({ ...finding, state: IDLE });
 /** 検索する。同じ字でも、新しい頼みになる。 @returns {Finding} */
 const askAddress = (finding, query) => ({ ...finding, state: { kind: "asking", by: "address", query } });
 
-/** 現在地を押す。 @returns {Finding} */
-const askHere = (finding) => ({ ...finding, state: { kind: "asking", by: "here" } });
+/** 現在地を押す。前の断りは、これに替わる。 @returns {Finding} */
+const askHere = () => ({ state: { kind: "asking", by: "here" }, notice: null });
 
 /** その頼みを、まだ待っているか。 */
 const isWaitingFor = (finding, asked) => asked.kind === "asking" && finding.state === asked;
+
+// 現在地を待ち終えても、次の場所を調べ始めるまでは、待っていた字を出しておく
+const stopHere = ({ state }) => ({ state: IDLE, notice: state });
 
 // ---- 返事 ----
 
@@ -43,11 +46,13 @@ const isWaitingFor = (finding, asked) => asked.kind === "asking" && finding.stat
 const receiveAddress = (finding, asked, answer, typed) => {
   if (!isWaitingFor(finding, asked)) return finding;
   if (typed !== asked.query) return stop(finding);
-  return { ...finding, state: answer.state === "ok" ? { kind: "choosing", items: answer.value } : { kind: "refused", answer } };
+  if (answer.state === "ok") return { ...finding, state: { kind: "choosing", items: answer.value } };
+  // 検索の断りが消えたあとにまた出すのは、現在地を取れなかったことだけ。まだ現在地ではないと分かるように。地形を読めなかったことは、1 度言えば足りる
+  return { state: { kind: "refused", answer }, notice: finding.notice?.kind === "hereFailed" ? finding.notice : null };
 };
 
 /** 現在地が届いた。地図を動かしてよいかは、呼ぶ前に isWaitingFor で見る。 @returns {Finding} */
-const receiveHere = (finding, asked) => (isWaitingFor(finding, asked) ? stop(finding) : finding);
+const receiveHere = (finding, asked) => (isWaitingFor(finding, asked) ? stopHere(finding) : finding);
 
 /** 現在地がだめだった。前の断りは、これに替わる。 @returns {Finding} */
 const failHere = (finding, asked, kind = "hereFailed") => (isWaitingFor(finding, asked) ? { state: IDLE, notice: { kind } } : finding);
@@ -55,7 +60,7 @@ const failHere = (finding, asked, kind = "hereFailed") => (isWaitingFor(finding,
 // ---- 待つあいだと、出しているあいだに起きること ----
 
 /** 場所が決まった。待っている頼みは捨てる。 @returns {Finding} */
-const choosePlace = (finding) => (finding.state.kind === "asking" ? stop(finding) : finding);
+const choosePlace = (finding) => (finding.state.by === "here" ? stopHere(finding) : finding.state.by === "address" ? stop(finding) : finding);
 
 /** 印を選んだ。場所を選び直したのではないので、現在地は待ち続ける。 @returns {Finding} */
 const chooseMark = (finding) => (finding.state.by === "address" ? stop(finding) : finding);

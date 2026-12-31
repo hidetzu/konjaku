@@ -7,12 +7,12 @@ const ITEMS = [{ title: "金沢市", point: { lat: 36.56, lon: 136.65 } }], OK =
 const NOTICE = { kind: "hereFailed" };
 const start = { ...find.createFinding(), notice: NOTICE };
 const reply = (finding, answer) => find.receiveAddress(finding, finding.state, answer, "金沢");
-const byAddress = find.askAddress(start, "金沢"), byHere = find.askHere(start);
+const byAddress = find.askAddress(start, "金沢"), byHere = { ...find.askHere(), notice: NOTICE };   // 待つあいだに、断りが入ることもある（地形を読めなかった）
 const STATES = { idle: start, address: byAddress, here: byHere, choosing: reply(byAddress, OK), refused: reply(byAddress, EMPTY) };
 const nameOf = ({ state }) => (state.kind === "asking" ? state.by : state.kind);
 
 // 前の頼み。どの状態にいても、もう待っていない
-const oldAddress = find.askAddress(start, "金沢").state, oldHere = find.askHere(start).state;
+const oldAddress = find.askAddress(start, "金沢").state, oldHere = find.askHere().state;
 // 「同じ」は、同じ物がそのまま返ること。「新しい」は、同じ種類でも別の頼みになること
 const TABLE = [
   ["検索する", (f) => find.askAddress(f, "金沢"), { idle: "address", address: "新しい address", here: "address", choosing: "address", refused: "address" }],
@@ -28,12 +28,13 @@ const TABLE = [
   ["候補を選ぶ", find.chooseCandidate, { idle: "同じ", address: "同じ", here: "同じ", choosing: "idle", refused: "同じ" }],
 ];
 
-test("状態と合図の組ごとに、次の状態が決まる。場所の断りは、どれでも消えない", () => {
+test("状態と合図の組ごとに、次の状態が決まる。場所の断りは、現在地を押すか、待つのをやめたときだけ替わる", () => {
   for (const [signal, send, expected] of TABLE) for (const [name, before] of Object.entries(STATES)) {
     const after = send(before), want = expected[name] ?? expected, where = `${name} で、${signal}`;
     assert.equal(nameOf(before), name);
     assert.equal(after === before ? "同じ" : `${nameOf(after) === name && after.state !== before.state ? "新しい " : ""}${nameOf(after)}`, want, where);
-    assert.equal(after.notice, NOTICE, `${where}: 断り`);
+    const notice = send === find.askHere ? null : send === find.choosePlace && name === "here" ? before.state : NOTICE;
+    assert.equal(after.notice, notice, `${where}: 断り`);
   }
 });
 
@@ -55,17 +56,34 @@ test("待っていた検索の返事は、候補か、答えのままの断り�
   for (const answer of [OK, EMPTY, UNREAD]) assert.deepEqual(find.receiveAddress(byAddress, byAddress.state, answer, "金沢市"), start);
 });
 
-test("待っていた現在地が届けば終わり、だめなら断りが残る", () => {
-  assert.ok(find.isWaitingFor(byHere, byHere.state));
-  assert.deepEqual(find.receiveHere(byHere, byHere.state), start);
-  const quiet = find.askHere(find.createFinding());
+test("検索の断りのあとにまた出るのは、現在地を取れなかったことだけ", () => {
+  for (const [notice, isBack] of [[NOTICE, true], [{ kind: "landUnread" }, false], [{ kind: "hereUnavailable" }, false]]) {
+    const refused = reply(find.askAddress({ ...start, notice }, "金沢"), EMPTY);
+    assert.equal(find.selectNote(find.askAddress(refused, "豊洲")), isBack ? notice : null, notice.kind);
+  }
+});
+
+test("現在地が届くか、別の場所を選んでも、待っていた字は次の場所を調べ始めるまで出ている。前の断りは戻らない", () => {
+  const asked = byHere.state;
+  assert.ok(find.isWaitingFor(byHere, asked));
+  for (const after of [find.receiveHere(byHere, asked), find.choosePlace(byHere)]) {
+    assert.equal(find.selectNote(after), asked);
+    assert.equal(find.isWaitingFor(after, asked), false);
+    assert.equal(find.selectNote(find.choosePlace(after)), asked, "続けて別の場所を選んでも");
+    assert.deepEqual(find.startPlaceAnswer(after), find.createFinding());
+  }
+  assert.equal(find.askAddress(find.askHere(), "金沢").notice, null, "押し直したあとに検索しても、前の断りは戻らない");
+});
+
+test("現在地がだめなら、断りが残る", () => {
+  const quiet = find.askHere();
   assert.deepEqual(find.failHere(quiet, quiet.state), { state: { kind: "idle" }, notice: { kind: "hereFailed" } });
   assert.deepEqual(find.failHere(quiet, quiet.state, "hereUnavailable").notice, { kind: "hereUnavailable" });
 });
 
 test("現在地を待つあいだに別の場所を選ぶか検索したら、遅れて届いた現在地で動かず、断りも出ない", () => {
-  const waiting = find.askHere(find.createFinding()), asked = waiting.state;
-  for (const next of [find.choosePlace(waiting), find.askAddress(waiting, "金沢"), find.askHere(waiting)]) {
+  const waiting = find.askHere(), asked = waiting.state;
+  for (const next of [find.choosePlace(waiting), find.askAddress(waiting, "金沢"), find.askHere()]) {
     assert.equal(find.isWaitingFor(next, asked), false);
     assert.equal(find.receiveHere(next, asked), next);
     assert.equal(find.failHere(next, asked), next);
@@ -81,7 +99,7 @@ test("1 行で言うのは、現在地を待つことか検索の断りが先。
   for (const name of ["here", "refused"]) assert.equal(find.selectNote(STATES[name]), STATES[name].state, name);
   for (const name of ["idle", "address", "choosing"]) assert.equal(find.selectNote(STATES[name]), NOTICE, name);
   assert.equal(find.selectNote(find.createFinding()), null);
-  assert.equal(find.selectNote(find.choosePlace(byHere)), NOTICE);
+  assert.equal(find.selectNote(find.choosePlace(byAddress)), NOTICE);
 });
 
 test("地形を読めなかった断りは、探している途中の状態を替えない", () => {
