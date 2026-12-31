@@ -31,6 +31,12 @@ npm i --no-save playwright@1.62.1 && npx playwright install chromium
 
 不具合の多くは `render` が見つけます。ただし、国土地理院のタイルを実際に読むので、くり返し回さないでください。
 
+公開してはいけない物（鍵、`.env`、手元のパス、AI の作業セッションの URL）を、commit と push の前に止められます。clone ごとに 1 回打ちます。
+
+```
+npm run hooks           # やめるときは npm run hooks -- off
+```
+
 どの検査が何を見るかは `test/check/` の各ファイルの先頭に、配るデータの作り直し方は `scripts/` の `build-*.mjs` と `ingest-monuments.mjs` の先頭にあります。CI の Action を更新するときに見る所は、`test/check/deliver.mjs` にあります。
 
 ## 変えるとき

@@ -6,7 +6,6 @@
 // ⚠ **元は「6. 外部リンク」という節名の下にあった**（⚠ 名前と中身が合っていなかった）。
 //
 // ⚠ **ここが守っているもの**:
-//     Slack の秘密がリポジトリに無い   ⚠ **送り先とトークンを、⚠ コードに焼き付けない**
 //     .envrc と .env を追跡していない  ⚠ **秘密が、⚠ 履歴に残らないこと**
 //     Skill と Hook が判断を飛ばさない  ⚠ **AI が人の代わりに決められる書き方**になっていないか
 //
@@ -22,11 +21,12 @@
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { HOME_PATH, isSecretFile } from "../../scripts/private-rules.mjs";
 import { ROOT, ok, bad, head, dropCommentOrHash, walkFiles, BLOCK_COMMENT, HEAD_COMMENT, TELEMETRY_DIR_NAME } from "./lib.mjs";
 
 head("人の判断を飛ばさない");
 
-// 秘密がリポジトリに入っていないこと。Slack で聞く口は 2026-12-30 に外したが、前の鍵が紛れ込むのは、いまも止める。
+// 秘密を書くファイルが入っていないこと。commit と push の前に npm run hooks の道具が止める。ここは、すり抜けた物の警報。鍵の形は、道具と GitHub の見張りが見る。
 {
   const { execFileSync: exH } = await import("node:child_process");
   let tracked = [];
@@ -34,36 +34,13 @@ head("人の判断を飛ばさない");
     tracked = exH("git", ["ls-files"], { encoding: "utf8", cwd: ROOT }).split("\n").filter(Boolean);
   } catch { bad("git ls-files が使えない（秘密の検査が何も見ていない）"); }
 
-  // ---- 1. 送り先をリポジトリに置かない ----
-  // ⚠ 一度でも入ると、履歴に残る。入る前に落とす。
-  // ⚠ ここに実物の形を書かない。書くと、この検査が自分のコメントを拾う（CLAUDE.md §5。4 回目に踏んだ）。
-  {
-    const host = ["hooks", "slack", "com"].join(".");
-    const tok = ["xoxb", "xapp", "xoxp"];
-    const hits = [];
-    for (const f of tracked) {
-      let buf; try { buf = await readFile(join(ROOT, f)); } catch { continue; }
-      if (buf.includes(0)) continue;
-      buf.toString("utf8").split("\n").forEach((line, i) => {
-        // ホスト名だけなら説明。**その先に道が付いていたら**送り先そのもの
-        if (new RegExp(`${host.replace(/\./g, "\\.")}/\\S`).test(line)) hits.push(`${f}:${i + 1} 送り先`);
-        // ⚠ トークンは、印のあとに中身が続いていたら本物とみなす
-        for (const t of tok) if (new RegExp(`${t}-[A-Za-z0-9]{8}`).test(line)) hits.push(`${f}:${i + 1} ${t}`);
-      });
-    }
-    hits.length
-      ? bad(`Slack の秘密がリポジトリに入っている: ${hits.join("、")}`
-          + `（一度入ると履歴に残る）`)
-      : ok(`Slack の秘密はリポジトリに入っていない（${tracked.length} ファイル・送り先とトークン 3 種を走査）`);
-  }
-
-  // ---- 2. 秘密を書いたファイルが、追跡されていないこと ----
+  // ---- 秘密を書いたファイルが、追跡されていないこと ----
   // ⚠ .gitignore を読んで確かめない。**git が実際にどう扱っているか**で見る
   {
-    const entered = [".envrc", ".env"].filter((f) => tracked.includes(f));
+    const entered = tracked.filter(isSecretFile);
     entered.length
       ? bad(`秘密を書くファイルが git に入っている: ${entered.join("、")}（履歴に残る）`)
-      : ok(".envrc と .env は git に入っていない");
+      : ok(".envrc と .env（.env.local なども）は git に入っていない");
   }
 }
 
@@ -208,7 +185,6 @@ head("手元の作業の記録が、git に入らない");
   //   ⚠ **こちらは「どこで作業しているか」。**⚠ **中身が守られていても、⚠ 道筋は読める。**
   {
     const { readFileSync: rfG } = await import("node:fs");
-    const bannedText = /\/(home|Users)\/[A-Za-z0-9_.-]+\//;
     const omissions = [], failedCount = [];
     for (const f of tracked) {
       const realFile = join(ROOT, f);
@@ -220,7 +196,7 @@ head("手元の作業の記録が、git に入らない");
       let t = null;
       try { t = rfG(realFile, "utf8"); } catch { failedCount.push(f); continue; }
       if (t.length > 2_000_000) continue;
-      const m = bannedText.exec(t);
+      const m = HOME_PATH.exec(t);
       if (!m) continue;
       // ⚠ **「こう書くな」と言っている行は除く**（⚠ 検査が自分の説明を拾う。`CLAUDE.md` §5）
       const surroundings = t.slice(Math.max(0, m.index - 90), m.index + 60).replace(/\n/g, " ");
