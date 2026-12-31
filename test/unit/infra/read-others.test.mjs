@@ -22,9 +22,9 @@ const openWith = (respond) => {
   return { asked, readOutside };
 };
 const openElevation = (readOutside) => page.KonjakuGsiElevation.createGsiElevation({ tilesUrl: GSI, readOutside }).findAt;
-const readGroundPart = (name) => (readOutside) => async () => (await page.KonjakuGround.createReadGround({ readOutside })(POINT))[name];
+const readGroundPart = (name) => (readOutside) => () => page.KonjakuGround.createGround({ readOutside })[name](POINT);
 
-// 地盤と揺れは、2 つの口へ並べて頼む。どちらにも足りる返事
+// 地盤と揺れの、どちらにも足りる返事
 const GROUND = reply({ features: [{ properties: { JNAME: "埋立地", ARV: "2.1", AVS: "150", T30_I45_PS: "0.9", T30_I50_PS: "0.8", T30_I55_PS: "0.4", T30_I60_PS: "0.05" } }] });
 
 // 取得先ごとの、作り方・答えを引くこと・「無い」と約束した 404 の答え・頼む数（だめだったとき）
@@ -32,9 +32,9 @@ const SOURCES = {
   elevation: { open: (readOutside) => () => openElevation(readOutside)(POINT), on404: ["absent", "notFound"], good: mapOf("3.25"), value: 3.25,
     // 届かなければ、粗い地図は頼まない
     count: (errorCode) => (["badResponse", "notFound"].includes(errorCode) ? 2 : 1) },
-  soil: { open: readGroundPart("soil"), on404: ["unreachable", "badResponse"], good: GROUND, value: { microLandform: "埋立地", amplification: 2.1, AVS30: 150 }, count: () => 2 },
-  forecast: { open: readGroundPart("forecast"), on404: ["unreachable", "badResponse"], good: GROUND,
-    value: [["T30_I45_PS", 0.9], ["T30_I50_PS", 0.8], ["T30_I55_PS", 0.4], ["T30_I60_PS", 0.05]].map(([key, probability]) => ({ key, probability })), count: () => 2 },
+  soil: { open: readGroundPart("findSoilAt"), on404: ["unreachable", "badResponse"], good: GROUND, value: { microLandform: "埋立地", amplification: 2.1, AVS30: 150 }, count: () => 1 },
+  forecast: { open: readGroundPart("findForecastAt"), on404: ["unreachable", "badResponse"], good: GROUND,
+    value: [["T30_I45_PS", 0.9], ["T30_I50_PS", 0.8], ["T30_I55_PS", 0.4], ["T30_I60_PS", 0.05]].map(([key, probability]) => ({ key, probability })), count: () => 1 },
   monuments: { open: (readOutside) => page.KonjakuMonument.createMonuments({ readOutside }).readAll, on404: ["unreachable", "badResponse"], good: reply(readData("monument/all.json")), count: () => 1 },
   walks: { open: (readOutside) => page.KonjakuWalk.createWalks({ readOutside }).readAll, on404: ["unreachable", "badResponse"], good: reply(readData("walk.json")), count: () => 1 },
   addressSearch: { open: (readOutside) => () => page.KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside }).searchAddress(WORD), on404: ["unreachable", "badResponse"],
@@ -82,11 +82,11 @@ for (const [source, { open, on404, good, value, count }] of Object.entries(SOURC
 // 地盤の住所には場所が、住所検索の住所には探した字が入る。答えは計測や控えへ渡りうるので、読めたときも、どの欄にも入れない
 const HIDDEN = ["139.7996", "35.6719", "position=", "まぼろし", encodeURIComponent("まぼろし"), "https://"];
 test("読めた答えと「無い」の、どの欄にも、頼んだ場所・探した字・住所が入らない", async () => {
-  const soilOf = (readOutside) => page.KonjakuGround.createReadGround({ readOutside })(POINT), searchOf = (readOutside) => page.KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside }).searchAddress("まぼろし");
+  const groundOf = async (readOutside) => { const ground = page.KonjakuGround.createGround({ readOutside }); return [await ground.findSoilAt(POINT), await ground.findForecastAt(POINT)]; }, searchOf = (readOutside) => page.KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside }).searchAddress("まぼろし");
   const rawOf = (readOutside) => readOutside(`https://example.test/?position=139.7996,35.6719&q=${encodeURIComponent("まぼろし")}`, { source: "soil", isNotFound: ({ status }) => status === 404 });
   for (const [name, read, answer, states] of [
     ["読む口・読めた", rawOf, reply({ a: 1 }), ["ok"]], ["読む口・無い", rawOf, reply("", 404), ["absent"]],
-    ["地盤と揺れ・読めた", soilOf, GROUND, ["ok", "ok"]], ["地盤と揺れ・無い", soilOf, NOT_FOUND, ["absent", "absent"]],
+    ["地盤と揺れ・読めた", groundOf, GROUND, ["ok", "ok"]], ["地盤と揺れ・無い", groundOf, NOT_FOUND, ["absent", "absent"]],
     ["住所・読めた", searchOf, SOURCES.addressSearch.good, ["ok"]], ["住所・0 件", searchOf, reply([]), ["empty"]],
   ]) {
     const { asked, readOutside } = openWith(() => answer), found = await read(readOutside), text = JSON.stringify(found);
@@ -96,9 +96,12 @@ test("読めた答えと「無い」の、どの欄にも、頼んだ場所・�
   }
 });
 
-test("地盤と揺れ: 印の付いた 404 だけが「無い」。片方だけでも決まる", async () => {
-  const { readOutside } = openWith((url) => (url.includes("sstrct") ? NOT_FOUND : reply("", 500))), { soil, forecast } = await page.KonjakuGround.createReadGround({ readOutside })(POINT);
+test("地盤と揺れ: 印の付いた 404 だけが「無い」。片方だけでも決まり、片方だけ頼み直せる", async () => {
+  const { asked, readOutside } = openWith((url) => (url.includes("sstrct") ? NOT_FOUND : reply("", 500))), ground = page.KonjakuGround.createGround({ readOutside }), soil = await ground.findSoilAt(POINT), forecast = await ground.findForecastAt(POINT);
   assert.deepEqual([soil.state, soil.errorCode, forecast.state, forecast.errorCode], ["absent", "notFound", "unreachable", "serverError"]);
+  asked.length = 0;
+  await ground.findForecastAt(POINT);
+  assert.deepEqual(asked.map((url) => url.includes("sstrct")), [false], "読めなかったほうだけを、頼み直していない");
 });
 
 const GONE = reply("", 404), SHORT = reply("1,2\n3,4");

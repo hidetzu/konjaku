@@ -241,8 +241,8 @@ const createDeepPage = (parts) => (root, arg, host) => {
     groundSec.hidden = true;
     groundEl.innerHTML = ""; groundMore.replaceChildren();
     const W = KonjakuAnswer.GROUND;
-    const r = await parts.readGround(point)
-      .catch(() => ({ soil: { state: "unreachable" }, forecast: { state: "unreachable" } }));
+    const toUnread = () => ({ state: "unreachable" });
+    const [soil, forecast] = await Promise.all([parts.findSoilAt(point).catch(toUnread), parts.findForecastAt(point).catch(toUnread)]), r = { soil, forecast };
     // どちらも無いなら、節ごと出さない（海の上がこれ）。黙るのではなく、
     //   そこはそもそも「この資料の対象範囲」ではない。
     if (r.soil.state === "absent" && r.forecast.state === "absent") return;

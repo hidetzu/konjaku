@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript, readOutsideWith } from "./lib.mjs";
 
-const { createReadGround, surfaceGround, shaking, level } = loadScript("infra/land/ground.js").KonjakuGround;
+const { createGround, surfaceGround, shaking, level } = loadScript("infra/land/ground.js").KonjakuGround;
 const { GROUND } = loadScript("text/answer.js").KonjakuAnswer;
 
 const soilValues = { JNAME: "埋立地", ARV: "2.1", AVS: "150" };
@@ -17,9 +17,9 @@ const mark = { status: "Error", type: "FeatureCollection", features: [{ geometry
   error: { code: "NOT_FOUND", message: "No data is found for the query" } };
 // 表 と 揺 は、返事か、投げる関数
 const inspect = async (table, shakingItem) => {
-  const readGround = createReadGround({ readOutside: readOutsideWith(async (u) => { const v = u.startsWith(surfaceGround) ? table : shakingItem; return typeof v === "function" ? v() : new Response(JSON.stringify(v)); }) });
-  const r = await readGround({ lon: 139.8, lat: 35.65 });
-  return [r.soil.state, r.forecast.state];
+  const { findSoilAt, findForecastAt } = createGround({ readOutside: readOutsideWith(async (u) => { const v = u.startsWith(surfaceGround) ? table : shakingItem; return typeof v === "function" ? v() : new Response(JSON.stringify(v)); }) });
+  const point = { lon: 139.8, lat: 35.65 };
+  return [(await findSoilAt(point)).state, (await findForecastAt(point)).state];
 };
 
 test("読めた", async () => {

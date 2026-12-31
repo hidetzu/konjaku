@@ -1080,9 +1080,9 @@ else {
     const failures = [];
     let win = null;
     try { win = loadScript(["text/words.js", "infra/land/ground.js", "text/answer.js"]); } catch (e) { failures.push(`ground.js / answer.js を読めない: ${e.message}`); }
-    const G = win?.KonjakuGround, W = win?.KonjakuAnswer?.GROUND, text = win?.KonjakuAnswer?.formatProbability;
+    const G = win?.KonjakuGroundValue, L = win?.KonjakuGround?.level, W = win?.KonjakuAnswer?.GROUND, text = win?.KonjakuAnswer?.formatProbability;
 
-    if (!G || !W || !text) {
+    if (!G || !L || !W || !text) {
       failures.push("地盤と揺れの口を読めていない（⚠ この検査が何も見ていない）");
     } else {
       // 1. **丸めると 0% になる値を、数にしない**（軽井沢 0.000261）。
@@ -1091,8 +1091,8 @@ else {
       if (/^0(\.0)?%$/.test(text(0.000261)))
         failures.push("⚠ 丸めて 0% と書いている（⚠ 「起きない」と読まれる）");
       // **境目は決めたとおり**（0.5% 未満 ／ 99.5% 以上）
-      if (G.negligible !== 0.005) failures.push(`「ごくわずか」の境目が 0.5% ではない: ${G.negligible}`);
-      if (G.nearlyCertain !== 0.995) failures.push(`「ほぼ確実」の境目が 99.5% ではない: ${G.nearlyCertain}`);
+      if (G.NEGLIGIBLE !== 0.005) failures.push(`「ごくわずか」の境目が 0.5% ではない: ${G.NEGLIGIBLE}`);
+      if (G.NEARLY_CERTAIN !== 0.995) failures.push(`「ほぼ確実」の境目が 99.5% ではない: ${G.NEARLY_CERTAIN}`);
       if (text(1.0) !== "ほぼ確実") failures.push(`1.0 が「ほぼ確実」にならない: ${text(1.0)}`);
       if (/100%/.test(text(1.0))) failures.push("⚠ 100% と書いている");
       // **「無い」と書かない**（ごくわずか ≠ 起きない）
@@ -1112,7 +1112,7 @@ else {
       if (!/少し離れると/.test(W.note)) failures.push("断りに「少し離れると別の区分になる」が無い");
 
       // 4. **4 段とも出す**（1 つだけ出すと切り取り）。
-      if (G.level.length !== 4) failures.push(`揺れの段が 4 つではない（${G.level.length}）`);
+      if (L.length !== 4) failures.push(`揺れの段が 4 つではない（${L.length}）`);
       if (W.heading !== "地盤と揺れ") failures.push(`見出しが決めた字ではない: ${W.heading}`);
       // **期間と、何の確率かを、見出しの中に持つ**
       if (!/30 年/.test(W.forecast) || !/見込み/.test(W.forecast))

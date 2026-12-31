@@ -27,11 +27,6 @@ const shaking = `${BASE}/pshm/Y2024/AVR/TTL_MTTL/meshinfo.geojson`;
 //   キーは J-SHIS の項目名。画面に出す字は GROUND.intensity が、キーから決める。
 const levels = ["T30_I45_PS", "T30_I50_PS", "T30_I55_PS", "T30_I60_PS"].map((key) => ({ key }));
 
-// 丸めると 0% になる値がある（例: 0.000261 は、小数第 1 位で丸めると 0.0%）。
-//   「0%」は「起きない」と読まれる。だから数にしない。同じ理由で、99.5% 以上も「100%」にしない。
-const negligible = 0.005;
-const nearlyCertain = 0.995;
-
 const toNumber = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
@@ -57,15 +52,17 @@ const toForecast = (reply) => {
 };
 
 /**
- * この一帯の地盤と、揺れの見込みを引く。2 つは別の口。片方だけ取れることがあるので、まとめて 1 つの状態に潰さない。
  * 場所は住所に入るので、答えの evidence には入れない。
  * @param {{ readOutside: (url: string, options: import("../outside-reader.js").ReadOptions) => Promise<import("../../domain/answer.js").Answer<any>> }} ports
+ * @returns {import("../../domain/land/ground.js").GroundRepository}
  */
-const createReadGround = ({ readOutside }) => async (point) => {
-  const read = (url, source, parse) => readOutside(`${url}?position=${point.lon},${point.lat}&epsg=4612`, { source, parse, isNotFound });
-  const [soil, forecast] = await Promise.all([read(surfaceGround, "soil", toSoil), read(shaking, "forecast", toForecast)]);
-  return { soil, forecast };
+const createGround = ({ readOutside }) => {
+  const read = (url, { lon, lat }, source, parse) => readOutside(`${url}?position=${lon},${lat}&epsg=4612`, { source, parse, isNotFound });
+  return {
+    findSoilAt: (point) => read(surfaceGround, point, "soil", toSoil),
+    findForecastAt: (point) => read(shaking, point, "forecast", toForecast),
+  };
 };
 
-export { surfaceGround, shaking, levels as level, negligible, nearlyCertain, createReadGround };
-globalThis.KonjakuGround = { surfaceGround, shaking, level: levels, negligible, nearlyCertain, createReadGround };   // まだ import していない側のための橋
+export { surfaceGround, shaking, levels as level, createGround };
+globalThis.KonjakuGround = { surfaceGround, shaking, level: levels, createGround };   // まだ import していない側のための橋
