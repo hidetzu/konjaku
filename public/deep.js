@@ -95,7 +95,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
     const meiji = await 明治期の約束;
     const { label, head, sub, 断り, 結び = "" } =
       terrain ? KonjakuAnswer.lines({ terrain, meiji, 広い区分: !t.fine })
-        : KonjakuAnswer.linesWithoutTerrain(t?.state === Konjaku.STATE.ABSENT ? KonjakuAnswer.MAP.地形が無い : KonjakuAnswer.MAP.読めない, meiji);
+        : KonjakuAnswer.linesWithoutTerrain(t?.state === Konjaku.STATE.ABSENT ? "absent" : "unread", meiji);
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
     glossEl.replaceChildren(head.slice(0, head.length - 結び.length));
     if (結び) {   // 「でした」の途中で折らない（地図の答えと同じ）

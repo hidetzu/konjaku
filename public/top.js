@@ -332,7 +332,7 @@
   let 塗り終えた = false;
   // 塗っている資料（地形分類か、明治期）で、映る範囲に読めなかった所があるか。"一部" か "全部"。無ければ空。
   let 欠け = "";
-  let 明治期を読めない = false;   // 答えの見出しが、明治期の資料を読めないと言っているか
+  let isUnreadInHead = false;   // 答えの見出しが、塗っている資料を読めないと言っているか
   const 数えを消す = () => { seen = new Map(); 塗り終えた = false; 欠け = ""; };
 
   let drawSeq = 0;
@@ -518,7 +518,7 @@
   const unreadNote = () => (見る === "meiji" ? KonjakuAnswer.明治期の欠け : KonjakuAnswer.landformUnread)(欠け === "一部");
   function drawLegend() {
     // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
-    const 断り = 欠け && !(!(狭い && 高さ === "map") && 欠け === "全部" && 明治期を読めない) ? `<li class="legend__miss">${esc(unreadNote())}</li>` : "";
+    const 断り = 欠け && !(!(狭い && 高さ === "map") && 欠け === "全部" && isUnreadInHead) ? `<li class="legend__miss">${esc(unreadNote())}</li>` : "";
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (見る === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
@@ -605,7 +605,7 @@
     if (!(調べ中 && 調べ中.cx === cx && 調べ中.cy === cy)) { askSeq++; 境目の番++; }
     空にする();
     deepLink.hidden = true; edgeEl.hidden = true; 境目の点 = null;
-    glossEl.textContent = KonjakuAnswer.MAP.途中; 明治期を読めない = false;
+    glossEl.textContent = KonjakuAnswer.MAP.途中; isUnreadInHead = false;
   }
   // 説明を下ろす。答えの段は残る。押したものが消えるので、行き先を失わせない。
   function 閉じる() { 高さを替える("hint"); tallBtn.focus({ preventScroll: true }); }
@@ -791,9 +791,9 @@
     // 地形が出ない所でも、明治期と写真は出せる。
     if (!v?.value) { askMeiji(seq, 明治期の約束); askPhoto(seq, 写真の約束); }
     if (!v || v.state === Konjaku.STATE.UNREACHABLE) {
-      答え.出せない = KonjakuAnswer.MAP.読めない; drawAnswer();
+      答え.出せない = "unread"; drawAnswer();
       nameEl.textContent = "";
-      断る("少し待って、もう一度お試しください");
+      断る(KonjakuAnswer.MAP.tryLater);
       drawLegend();
       return;
     }
@@ -801,7 +801,7 @@
       // ⚠ **「取れなかった」と「無い」を分ける**（`docs/adr/0056`）
       // 明治期と同じ字を使わない（2026-08-29。Owner 判断）。別の出典の別の話なので、
       //   同じ字だと「なぜそう言える？」を開いたとき同じ文が 2 行並ぶ。
-      答え.出せない = KonjakuAnswer.MAP.地形が無い; drawAnswer();
+      答え.出せない = "absent"; drawAnswer();
       nameEl.textContent = "";
       drawLegend();
       return;
@@ -896,7 +896,7 @@
     if (m === "photo" && era) return { ...言う(KonjakuAnswer.photoNow({ label: era.label })), sub: era.sub || "" };   // 狭い幅では、年代の帯が言うので出さない（top-later.css）
     if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(写真.見出し, 写真.結び) : null;
     if (m === "meiji") return 答え.meiji === undefined ? null : KonjakuAnswer.meijiLines(答え.meiji, 答え.nearestWater);
-    if (答え.出せない) return m === "land" ? 言う(答え.出せない) : 答え.meiji === undefined ? null : KonjakuAnswer.linesWithoutTerrain(答え.出せない, 答え.meiji);
+    if (答え.出せない) return m === "land" ? KonjakuAnswer.terrainGap(答え.出せない) : 答え.meiji === undefined ? null : KonjakuAnswer.linesWithoutTerrain(答え.出せない, 答え.meiji);
     if (!答え.terrain) return null;
     if (m === "land") return KonjakuAnswer.landLines(答え);
     return 答え.meiji === undefined ? null : KonjakuAnswer.lines(答え, { 区分名を添える: true });
@@ -905,7 +905,7 @@
   function 近くの答えを出す() {
     const 字 = 見る === "near" ? 近く.答え() : null;
     if (字 === null) return false;
-    glossEl.replaceChildren(字); 明治期を読めない = false; glossEl.classList.remove("ans--cut");
+    glossEl.replaceChildren(字); isUnreadInHead = false; glossEl.classList.remove("ans--cut");
     glossSrcEl.hidden = subEl.hidden = glossNoteEl.hidden = true;
     if (!近く.途中か() && !答え.近くを読んだ) { 答え.近くを読んだ = true; 読み上げる(字); }
     return true;
@@ -918,7 +918,7 @@
     glossSrcEl.textContent = label;
     glossSrcEl.hidden = !label;
     // 「でした」の途中で折り返さない。字の並びは変わらない。
-    glossEl.replaceChildren(head.slice(0, head.length - 結び.length)); 明治期を読めない = 読めない;
+    glossEl.replaceChildren(head.slice(0, head.length - 結び.length)); isUnreadInHead = 読めない;
     if (結び) {
       const b = document.createElement("span");
       b.className = "ans__end"; b.textContent = 結び;
@@ -987,6 +987,7 @@
     //   ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと deep.js の 2 か所にあった）
     答え.meiji = m;
     updateNearestWater();
+    if (答え.出せない === "absent" && m.reason === "unreachable") 断る(KonjakuAnswer.MAP.tryLater);   // 地形を読めないときは、もう言ってある
     drawAnswer();
     if (見る === "meiji") drawLegend();   // どれが「ここ」か
   }

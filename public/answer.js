@@ -211,13 +211,20 @@
              出した: [] };
   };
 
-  // いまの地形を言えない所の答え。reason は MAP.地形が無い か MAP.読めない。
-  //   見出しは、明治期の地図の区分。それも無ければ、なぜ言えないか。地形の区分が無いことは、見出しにしないときも下で言う。
-  //   読めなかったときは「調べられません」と言わない。明治期の答えは出ているので、読めなかった資料の名を言う。
-  const linesWithoutTerrain = (reason, meiji) =>
-    meiji?.kind === "area" && meiji.value
-      ? { ...lines({ terrain: null, meiji }), 断り: reason === MAP.読めない ? landformUnread(false) : reason }
-      : { label: "", head: reason, sub: "", 断り: "" };
+  // いまの地形を言えないわけ。gap は "absent"（区分が無い）か "unread"（読めなかった）。
+  //   読めなかったときの字は、色の説明の断り（landformUnread）と同じ。読めない を true にして、重ねない。
+  const terrainGap = (gap) => gap === "unread"
+    ? { label: "", head: landformUnread(false), 結び, 読めない: true, sub: "", 断り: "" }
+    : { label: "", head: MAP.地形が無い, sub: "", 断り: "" };
+  // そのときの見出し。明治期の地図の区分が在ればそれを出し、地形のことは下で言う。無ければ、読めなかった資料の名か、区分が無いこと。
+  //   「この場所を調べられない」とは言わない。写真や碑は、読めて出ていることがある。
+  const linesWithoutTerrain = (gap, meiji) => {
+    const terrain = terrainGap(gap);
+    if (meiji?.kind === "area" && meiji.value) return { ...lines({ terrain: null, meiji }), 断り: terrain.head };
+    if (meiji && meiji.reason !== "unreachable") return terrain;
+    return gap === "unread" ? { ...terrain, head: MAP.読めない, 読めない: false }
+      : { ...terrain, 断り: meijiNone("unreachable", SOURCE.meiji) };
+  };
 
   // 国土地理院の区分名の名乗り。説明を大きく出したときに、下に小さく添える。
   const landTerm = (terrain) => `国土地理院の区分：${terrain}`;
@@ -279,7 +286,8 @@
   const MAP = {
     案内:   "地図を動かすと、その場所を調べます",
     途中:   "この場所を調べています",
-    読めない: "いま、この場所を調べられません",
+    読めない: `昔の土地の資料を、うまく読み込めません${結び}`,   // 地形分類も、明治期の地図も
+    tryLater: "少し待って、もう一度お試しください",
     地形が無い: "この場所の地形は、まだ分類できていません",
     近くに無い: "この近くに、災害の碑も土地の境目もありません",
     碑を読めない: "災害の碑を、うまく読み込めませんでした",
@@ -518,6 +526,6 @@
   //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
   const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-  g.KonjakuAnswer = { landformUnread, linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+  g.KonjakuAnswer = { landformUnread, terrainGap, linesWithoutTerrain, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, 近すぎる, 距離の数, 範囲の数, 距離の字, 方角の名, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, 一帯の線, 一帯の断り, COARSE_NOTE, COARSE_NOTE_NEXT, PHOTO_NOTE, PAST_IN_TERRAIN, lines, landTerm, landLines, 人の手, landStory, meijiLines, oldWaterLine, 明治期の欠け, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
                       GROUND, 確率の字 };
 })(typeof window === "undefined" ? globalThis : window);

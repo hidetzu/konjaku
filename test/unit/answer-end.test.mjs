@@ -12,7 +12,8 @@ const 明治期 = [null, { kind: "area", value: "田" }, { kind: "structure", va
 test("答えの 結び は、いつも見出しの終わりと同じ字で、「でした」で終わる見出しには必ず付く", () => {
   const 答え = [
     ...明治期.flatMap((meiji) => [null, "旧水部", "低地"].flatMap((terrain) => [true, false].map((区分名を添える) => A.lines({ terrain, meiji }, { 区分名を添える })))),
-    ...明治期.map(A.meijiLines),
+    ...明治期.map((m) => A.meijiLines(m)),
+    ...["absent", "unread"].flatMap((gap) => [A.terrainGap(gap), ...明治期.map((m) => A.linesWithoutTerrain(gap, m))]),
     ...[0, 3].flatMap((残る) => [null, 0, 2].map((読めず) => KonjakuWords.写真({ 残る, 読めず }))).map((x) => ({ head: x.見出し, 結び: x.結び })),
   ];
   assert.ok(答え.filter((x) => x.結び).length > 10, "結び の付いた答えが無い（この検査は何も見ていない）");
@@ -29,13 +30,34 @@ test("明治期の答えの 読めない は、凡例の断りと同じ字を見
   }
 });
 
-test("地形の区分が無い所の見出しは、明治期の区分。言い切れないときは、地形が無いと言う", () => {
-  const none = A.MAP.地形が無い, unread = A.MAP.読めない;
-  const found = A.linesWithoutTerrain(none, { kind: "area", value: "田" });
-  assert.deepEqual([found.head, found.sub, found.断り, found.label], ["ここは 田 でした", "", none, A.SOURCE.meiji]);
-  assert.deepEqual([A.linesWithoutTerrain(unread, { kind: "area", value: "田" })].map((x) => [x.head, x.断り]), [["ここは 田 でした", "地形分類を、うまく読み込めませんでした"]]);
-  for (const meiji of 明治期.filter((m) => m?.kind !== "area")) {
-    assert.equal(A.linesWithoutTerrain(none, meiji).head, none);
-    assert.equal(A.linesWithoutTerrain(unread, meiji).head, unread);
+// 地形 3 × 明治期 3。明治期を言えないときは、読めなかった資料の名だけを言う
+const NO_LANDFORM = "この場所の地形は、まだ分類できていません", LANDFORM_UNREAD = "地形分類を、うまく読み込めませんでした",
+  MEIJI_UNREAD = "明治期の地図を、うまく読み込めませんでした", BOTH_UNREAD = "昔の土地の資料を、うまく読み込めませんでした", RICE = "ここは 田 でした";
+const rice = { kind: "area", value: "田" }, unread = { kind: "none", reason: "unreachable" };
+// 明治期を言えないが、読めなかったのではないもの
+const known = 明治期.filter((m) => m && m.kind !== "area" && m.reason !== "unreachable");
+const headAndNote = (terrain, meiji) => {
+  const r = terrain === "read" ? A.lines({ terrain: "低地", meiji }) : A.linesWithoutTerrain(terrain, meiji);
+  return [r.head, r.断り];
+};
+test("地形（読めた・無い・読めない）と明治期（読めた・無い・読めない）の 9 とおりで、見出しと断りが合う", () => {
+  const groundHead = `ここは、${KonjakuWords.groundGloss("低地")}`;
+  assert.deepEqual(headAndNote("read", rice), [RICE, ""]);
+  assert.deepEqual(headAndNote("read", unread), [groundHead, MEIJI_UNREAD]);
+  assert.deepEqual(headAndNote("absent", rice), [RICE, NO_LANDFORM]);
+  assert.deepEqual(headAndNote("absent", unread), [NO_LANDFORM, MEIJI_UNREAD]);
+  assert.deepEqual(headAndNote("unread", rice), [RICE, LANDFORM_UNREAD]);
+  assert.deepEqual(headAndNote("unread", unread), [BOTH_UNREAD, ""]);
+  assert.ok(known.length >= 4, "明治期の「無い」が足りない（この検査は何も見ていない）");
+  for (const meiji of known) {
+    const [head, note] = headAndNote("read", meiji);
+    assert.equal(head, groundHead); assert.ok(!note.includes("読み込めません"), note);
+    assert.deepEqual(headAndNote("absent", meiji), [NO_LANDFORM, ""]);
+    assert.deepEqual(headAndNote("unread", meiji), [LANDFORM_UNREAD, ""]);
   }
+});
+
+test("いまの地形を言えないときの 読めない は、色の説明の断りと同じ字を見出しに出しているときだけ付く", () => {
+  for (const gap of ["absent", "unread"]) for (const r of [A.terrainGap(gap), ...明治期.map((m) => A.linesWithoutTerrain(gap, m))])
+    assert.equal(!!r.読めない, r.head === A.landformUnread(false), r.head);
 });
