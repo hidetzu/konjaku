@@ -9,6 +9,7 @@
 // ⚠ **走った suite と件数は、⚠ 出力の1行目で名乗る**（⚠ 黙って絞らない）。
 
 // ⚠ **2026-09-01 に、⚠ β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
+import { CASES as COLOR_LEGEND_CASES } from "./render/color-legend.mjs";
 import { CASES as PAGE_CASES } from "./render/next.mjs";
 import { CASES as PARTS_CASES } from "./render/nearby-parts.mjs";
 import { CASES as READ_CASES } from "./render/read-wide.mjs";
@@ -48,6 +49,7 @@ if (SUITE && !SUITES[SUITE]) {
   console.log(`\x1b[31m--suite=${SUITE} は無い（ある: ${Object.keys(SUITES).join(" / ")}）\x1b[0m`);
   process.exit(1);
 }
+NEXT_CASES.push(...COLOR_LEGEND_CASES);
 const CASES = SUITE ? SUITES[SUITE] : [...NEXT_CASES];
 
 // ⚠ **1件だけ回せるようにする。**
