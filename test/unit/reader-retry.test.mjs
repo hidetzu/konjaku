@@ -119,6 +119,15 @@ test("部品の中身が途中で切れていても、黙って空にせず、�
   assert.ok(await until(() => isMissing(reader)), "読み物が空のまま、読めなかったと言わない");
 });
 
+test("答えの見出しが出る前に例外になったら、読めなかったと言い、もう一度押すと、もう一度読みに行って開く", async () => {
+  let drawn = 0;
+  const { asked, reader, reported } = await openList({ drawPage: async (root) => { drawn++; await null; if (drawn === 1) throw new Error("描く途中"); root.querySelector("#gloss").textContent = "ここは 田 でした"; } });
+  assert.ok(await until(() => isMissing(reader)), "読み物が空のまま、読めなかったと言わない");
+  pressAgain(reader);
+  assert.ok(await until(() => drawn === 2), "もう一度押しても、読み物を開かない");
+  assert.deepEqual([reader.shown.isDoc, asked.filter((url) => url === "./deep").length, reported], [true, 2, []]);
+});
+
 test("答えの見出しが出たあとに例外になっても、出ている読み物を消さない", async () => {
   const { reader, reported } = await openList({ drawPage: async (root) => { root.querySelector("#gloss").textContent = "ここは 田 でした"; await null; throw new Error("描く途中"); } });
   assert.ok(await until(() => reported.length), "例外が、どこにも残らない");

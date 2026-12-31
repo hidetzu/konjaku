@@ -119,7 +119,7 @@ import * as KonjakuAnswer from "../text/answer.js";
       // 答えがまだ空なら、開けなかったと言う。答えが出ているか、もう別の読み物なら、画面は触らず、例外だけ残す。
       if (!root.isConnected || root.querySelector("#gloss").textContent.trim()) { reportError(e); return; }
       console.warn("読み物を描けない:", e);
-      forget(); cannotOpen(p);
+      borrowed = null; cannotOpen(p);
       return;
     }
     // 読み上げの人に、右が替わったことを伝える。字は読み物から借りる。
