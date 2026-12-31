@@ -3,11 +3,12 @@
 //   入口の中では待たない。待つと、画面が「読み込めませんでした」と言い、部品を頼み直す
 import { readFileSync } from "node:fs";
 
-const openMap = ({ Fake, table, wiring, send, memory, cache }) => wiring.start({
+// 町名だけは本物の部品が読む。返事は、検査が書いた町名（townName）を、外へ出る手前で返す
+const openMap = ({ Fake, table, wiring, send, memory, cache, placeName, outside }) => wiring.start({
   landforms: Fake.createFakeLandforms(table), landCovers: Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), photos: Fake.createFakePhotos(),
   keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
   loadReadMonuments: async () => Fake.createFakeList("monuments"), loadReadWalks: async () => Fake.createFakeList("walks"),
-  searchAddress: Fake.createFakeAddresses().searchAddress, track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
+  searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt, track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
 });
 
 const openDeep = ({ Fake, table, wiring, deep, land, send, memory, cache }) => {
@@ -33,6 +34,6 @@ const createEntry = (open, parts, others, result = "") => [
 const SHARED = { Fake: "/entries/fake-repositories.js", send: "/infra/measure/measure-send.js", memory: "/infra/place/place-memory.js", cache: "/infra/tab-cache.js" };
 /** 本番の入口の住所 → 代わりに配る字。くわしく画面の入口は、広い幅の保存一覧画面が drawDeep を受け取る */
 export const FAKE_ENTRIES = {
-  "/entries/index-entry.js": createEntry(openMap, { wiring: "/pages/map-wiring.js", ...SHARED }, ["/pages/menu.js"]),
+  "/entries/index-entry.js": createEntry(openMap, { wiring: "/pages/map-wiring.js", placeName: "/infra/place/gsi-place-name.js", outside: "/infra/verify.js", ...SHARED }, ["/pages/menu.js"]),
   "/entries/deep-entry.js": createEntry(openDeep, { wiring: "/pages/deep-wiring.js", deep: "/pages/deep.js", land: "/infra/land.js", ...SHARED }, ["/pages/saved-count.js", "/pages/menu.js"], "export const drawDeep = "),
 };

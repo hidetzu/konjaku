@@ -21,3 +21,8 @@ test("土地の高さの説明の字は、部品が引く名とそろってい�
   const { KonjakuAnswer } = loadScript("text/answer.js");
   assertSameNames(nameList("components/near-height/near-height.js", "words"), loadScript("text/nearby-words.js", { KonjakuAnswer }).KonjakuNearbyWords.heightText, 3);
 });
+
+test("市区町村と町名は、住所の順につなぐ。片方だけなら、在るほう。無ければ空", () => {
+  const { joinPlaceName } = loadScript("text/words.js").KonjakuWords, municipality = "江東区", town = "豊洲三丁目";
+  assert.deepEqual([{ municipality, town }, { municipality, town: null }, { municipality: null, town }, null].map(joinPlaceName), ["江東区 豊洲三丁目", "江東区", "豊洲三丁目", ""]);
+});

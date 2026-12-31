@@ -18,7 +18,7 @@ const setUp = (rows = []) => {
   const screen = { at: HERE, said: [] };
   const savePlace = createSavePlace({
     savedPlaces: { ...S, load: () => S.load(store), change }, now: () => 5,
-    findPlaceName: (point) => { const name = defer(); names.push({ point, arrive: (value) => name.resolve({ state: value ? "ok" : "unreachable", value }) }); return name.promise; },
+    findPlaceName: (point) => { const name = defer(); names.push({ point, arrive: (value) => name.resolve({ state: value ? "ok" : "unreachable", value }) }); return name.promise; }, toSavedName: (placeName) => (placeName ? `${placeName.municipality} ${placeName.town}` : ""),
     readLand: (point) => { const landform = defer(), landCover = defer(); lands.push({ point, arrive: (a, b) => { landform.resolve(a); landCover.resolve(b); } }); return { landform: landform.promise, landCover: landCover.promise }; },
     toSavedLand: ({ landform, landCover }) => ({ ...(landform && { value: landform, gloss: `${landform}の説明` }), ...(landCover && { meiji: landCover }) }),
     onChange: () => { events.push("描く"); screen.said.push(savePlace.update(screen.at)); }, onSaved: () => { events.push("数える"); },
@@ -29,6 +29,7 @@ const setUp = (rows = []) => {
   return { store, screen, savePlace, turns, names, lands, events, pass, look, rows: () => JSON.parse(store.text) };
 };
 const isDone = async (promise) => { let done = false; promise.then(() => { done = true; }); await settle(); return done; };
+const NAMED = { municipality: "江東区", town: "豊洲三丁目" };
 const REC = { ...HERE, name: "江東区 豊洲三丁目", value: "埋立地", meiji: "海", gloss: "埋立地の説明", at: 5 };
 
 test("残す: 書き終えたら終わり、町名を待たない。町名は、あとから書き足す", async () => {
@@ -39,7 +40,7 @@ test("残す: 書き終えたら終わり、町名を待たない。町名は、
   assert.equal(await isDone(pressed), true);
   assert.deepEqual([look(), rows(), events], [[true, "saved"], [{ ...REC, name: null }], ["描く", "数える"]]);
   assert.deepEqual([names.map(({ point }) => point), lands.length, turns.length], [[HERE], 0, 0], "区分は、出ている答えで足りる");
-  names[0].arrive(REC.name); await settle(); await pass();
+  names[0].arrive(NAMED); await settle(); await pass();
   assert.deepEqual([rows(), events.length], [[REC], 2]);
 });
 
@@ -68,7 +69,7 @@ test("あとから届いた物は、押した場所の 1 件にだけ足す。�
   screen.at = THERE;
   assert.deepEqual(look(), [true, "quiet"], "前の場所の 1 行は残さない");
   store.text = JSON.stringify(rows().map((rec) => (rec.lat === HERE.lat ? { ...rec, name: "ほかのタブの名" } : rec)));
-  names[0].arrive(REC.name); await settle(); await pass();
+  names[0].arrive(NAMED); await settle(); await pass();
   assert.deepEqual(rows().map(({ name }) => name), ["ほかのタブの名", null]);
 });
 
@@ -83,7 +84,7 @@ test("外して、元に戻す: 時刻も名前もそのまま。外している
   savePlace.toggle({ point: HERE, land: { point: HERE, ...LAND } }); await pass();
   savePlace.toggle({ point: HERE, land: null }); await pass();
   assert.deepEqual([look(), rows()], [[false, "removed"], []]);
-  names[0].arrive(REC.name); await settle(); await pass();
+  names[0].arrive(NAMED); await settle(); await pass();
   savePlace.restore(); await pass();
   assert.deepEqual([look(), rows()], [[true, "quiet"], [REC]]);
   assert.equal(events.filter((x) => x === "数える").length, 1, "戻すのは、新しい保存ではない");
@@ -95,7 +96,7 @@ test("戻す番を待つあいだに町名が届き、場所も替わったと�
   savePlace.toggle({ point: HERE, land: { point: HERE, ...LAND } }); await pass();
   savePlace.toggle({ point: HERE, land: null }); await pass();
   savePlace.restore(); screen.at = THERE; look();
-  names[0].arrive(REC.name); await settle();
+  names[0].arrive(NAMED); await settle();
   turns.reverse(); await pass(); await pass();
   assert.deepEqual([look(), rows()], [[false, "quiet"], [REC]]);
 });

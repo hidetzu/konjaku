@@ -13,6 +13,7 @@ import { QUIET, toOutcome, afterSave, afterRemove, undoToRestore, afterRestore, 
  */
 /**
  * @typedef {import("../../domain/point/point.js").Point} Point
+ * @typedef {import("../../domain/place/place-name.js").PlaceName} PlaceName
  * @typedef {import("./saved-notice.js").SavedNotice} SavedNotice
  * @typedef {{ point: Point, landform: Answer<any> | null, landCover: Answer<any> | null }} ShownLand  画面に出ている答えと、その場所。届いていない資料は null
  * @typedef {{ value?: string, gloss?: string, meiji?: string }} SavedLand  控えに残す区分。言い切れない物は、欄ごと入れない
@@ -21,14 +22,15 @@ import { QUIET, toOutcome, afterSave, afterRemove, undoToRestore, afterRestore, 
 /**
  * @param {object} ports
  * @param {object} ports.savedPlaces  { load, change, findAt, add, takeOut, putBack }。load と change は、置き場を結んでおく
- * @param {(point: Point) => Promise<Answer<string>>} ports.findPlaceName
+ * @param {(point: Point) => Promise<Answer<PlaceName>>} ports.findPlaceName
+ * @param {(placeName: PlaceName | null) => string} ports.toSavedName  控えに残す 1 つの字。無ければ空
  * @param {(point: Point) => { landform: Promise<Answer<any>>, landCover: Promise<Answer<any>> }} ports.readLand
  * @param {(land: { landform: Answer<any> | null, landCover: Answer<any> | null }) => SavedLand} ports.toSavedLand
  * @param {() => number} ports.now
  * @param {() => void} ports.onChange  押した物を書き終えた。書けなかったときも呼ぶ
  * @param {() => void} ports.onSaved  足せた。外したときと、もう在ったときは呼ばない
  */
-const createSavePlace = ({ savedPlaces, findPlaceName, readLand, toSavedLand, now, onChange, onSaved }) => {
+const createSavePlace = ({ savedPlaces, findPlaceName, toSavedName, readLand, toSavedLand, now, onChange, onSaved }) => {
   /** @type {SavedNotice} */
   let notice = QUIET;
   let restoring = null;   // 戻しているあいだの、押したときの 1 行。場所が替わって notice が消えても、届いた物を足せるように持つ
@@ -70,7 +72,7 @@ const createSavePlace = ({ savedPlaces, findPlaceName, readLand, toSavedLand, no
     if (Object.keys(more).length) await fill(point, more);
   };
   const fillName = async (point) => {
-    const { value: name } = await findPlaceName(point);
+    const name = toSavedName((await findPlaceName(point)).value);
     if (name) await fill(point, { name });
   };
 

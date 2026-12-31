@@ -83,7 +83,9 @@ export const viewInTab = async (page, inspect, { cached: cache = JSON.stringify(
     const stopped = { pending: null, letGo: () => {}, arrived: () => {} };
     stopped.stop = () => {
       stopped.pending = new Promise((f) => { stopped.letGo = f; });
-      stopped.asked = new Promise((f) => { stopped.arrived = f; });
+      // 聞かれなければ、10 秒で落とす。上限が無いと、検査の全部が止まる
+      stopped.asked = new Promise((f, fail) => { const timer = setTimeout(() => fail(new Error("10 秒たっても、町名を聞きに来ない")), 10000); stopped.arrived = () => { clearTimeout(timer); f(); }; });
+      stopped.asked.catch(() => {});   // 落とすのは、待っている検査
     };
     await sandbox.route("**://mreversegeocoder.gsi.go.jp/**", async (r) => {
       const pending = stopped.pending;
