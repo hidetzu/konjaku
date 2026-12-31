@@ -154,6 +154,12 @@
     return {
       状態, 境目を引く, 答え, 描く, 描き直す, 読む,
       印たち: () => 印.印たち(),
+      // 印の名と、ひとこと。一覧と同じ字
+      describeMark: (mark) => {
+        if (mark.目印) return { name: mark.目印.名前, detail: 字.散歩道の字.目印たち };
+        const item = 字.近く(近い())?.項目.find(({ id }) => id === mark.id);
+        return item ? { name: item.名, detail: `${item.種類} ${item.遠さ}` } : null;
+      },
       // 碑か境目の印が押された。一覧のその行を選び、行を返す。場所か見かたを替えるまで、選んだまま
       行を選ぶ: (id) => { 所.行 = id; 描き直す(); return 一覧.querySelector("[aria-current]"); },
       途中か: () => [近い().monument.state, 近い().border.state].includes(N.PENDING),

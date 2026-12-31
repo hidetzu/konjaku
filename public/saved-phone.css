@@ -2,8 +2,8 @@
    一覧の見た目は saved.css が持つ。ここは、下に留める並び・重ねる板だけ。上の帯は brand.css。 */
 
 .list{padding-block:calc(2.75rem + env(safe-area-inset-top) + 1rem) 0}
-/* 1 件も無いときは、下に留まるボタンが無い。終わりの字を画面の端に付けない。 */
-.list__empty:not([hidden]) ~ .list__take{margin-bottom:calc(2rem + env(safe-area-inset-bottom))}
+/* 1 件も無いとき（「元に戻す」の行だけのときも）は、下に留まるボタンが無い。終わりの字を画面の端に付けない。 */
+.list__items:not(:has(.list__a)) ~ .list__take{margin-bottom:calc(2rem + env(safe-area-inset-bottom))}
 .list__empty{margin-bottom:1rem}
 
 /* 1 件の中身。字を大きくして並ばなくなったら、「地図で見る →」を下の段へ送る。町名は切らずに折る。 */

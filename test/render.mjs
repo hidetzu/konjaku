@@ -16,8 +16,10 @@ import { CASES as PRIVACY_CASES } from "./render/privacy.mjs";
 import { CASES as SHAPE_CASES } from "./render/deep-shape.mjs";
 import { CASES as WALK_CASES } from "./render/walk.mjs";
 import { CASES as NEAR_CASES } from "./render/near-mode.mjs";
+import { CASES as HINT_CASES } from "./render/map-hint.mjs";
 import { CASES as BASEMAP_CASES } from "./render/basemap.mjs";
 import { CASES as ESC_CASES } from "./render/esc-missing.mjs";
+import { CASES as DELETE_CASES } from "./render/saved-delete.mjs";
 import { CASES as BORDER_MARK_CASES } from "./render/border-mark.mjs";
 import { CASES as NO_LANDFORM_CASES } from "./render/no-landform.mjs";
 import {
@@ -35,8 +37,9 @@ if (知らない.length) {
 }
 
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
-const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES];
+const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES];
 const SUITES = { next: NEXT_CASES };
+NEXT_CASES.push(...DELETE_CASES);
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
 if (SUITE && !SUITES[SUITE]) {
   console.log(`\x1b[31m--suite=${SUITE} は無い（ある: ${Object.keys(SUITES).join(" / ")}）\x1b[0m`);

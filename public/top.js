@@ -177,7 +177,7 @@
   };
   // 押した所へすべっているあいだだけ在る。cx・cy はもう着く所で、描くときだけ、残っている分をずらす。
   //   x・y は初めの残り（px）、始は始めた時刻。触られて止まっているあいだは、番が 0。
-  let すべり = null;
+  let すべり = null, mapHint = null;   // mapHint は、印や色の名（下の「動かす」で作る）
   const 残る割合 = () => (すべり.番 ? KonjakuTap.残り(performance.now() - すべり.始) : すべり.割合);
   // 板が出て印の高さが変わっても、地面はとばさない
   const すべりを継ぐ = (dy) => { const 割合 = すべり && 残る割合(); if (割合) すべり.y += dy / 割合; };
@@ -230,6 +230,7 @@
     //     ⚠ 実際に踏んだ（2026-08-29）: ⚠ 1936–42 の写真の全面に、⚠ 旧水部の青が乗っていた。
     境目を置く(left, top, w, h);
     近く.描く();
+    mapHint?.sync();
     出典を言う();
     //   塗るのは「成り立ち」と「明治期」のときだけ。
     const 塗る = era ? "" : 塗るもの();
@@ -333,6 +334,7 @@
   // 塗っている資料（地形分類か、明治期）で、映る範囲に読めなかった所があるか。"一部" か "全部"。無ければ空。
   let 欠け = "";
   let isUnreadInHead = false;   // 答えの見出しが、塗っている資料を読めないと言っているか
+  let paintedNameAt = null;   // 塗り終えた色の区分の名。地図の画素 (x, y) を渡す。塗り終えた のときだけ信じる
   const 数えを消す = () => { seen = new Map(); 塗り終えた = false; 欠け = ""; };
 
   let drawSeq = 0;
@@ -367,6 +369,7 @@
     数えを消す();
     seen = KonjakuSwale.toNamedCounts(counts);
     欠け = !落 ? "" : 読 ? "一部" : "全部";
+    paintedNameAt = (x, y) => KonjakuHint.pixelNameAt(x, y, tiles, Konjaku.SWALE.map((c) => c.name));
     塗り終えた = true;
     drawLegend();
     meijiArea = { x0, y0, x1, y1, tiles, hasUnread: 落 > 0 };
@@ -392,13 +395,13 @@
     //   ⚠ 先に走っていた塗りが返ってきて、⚠ 写真の上へ 805394 画素を描いた。**
     //   ⚠ **手元では出なかった。**⚠ **取得が終わってから押していたから。**
     if (!tbl || seq !== drawSeq || era) return;
-    const tally = new Map(); let unreadCount = 0;
+    const tally = new Map(), paintedShapes = []; let unreadCount = 0;
     // 1 枚ぶんの面を塗り、区分ごとの広さを足す。細かい段も、広い段も、同じ塗り方。
     const 面を塗る = (j) => {
       for (const f of j.features ?? []) {
         const nm = tbl.codes[String(f.properties?.code ?? "")];
         if (!nm || !f.geometry) continue;
-        g.fillStyle = paint(nm);
+        g.fillStyle = paint(nm); paintedShapes.push({ name: nm, geometry: f.geometry });
         tally.set(nm, (tally.get(nm) ?? 0) + KonjakuGeo.relativeArea(f.geometry));
         for (const 面 of KonjakuGeo.面たち(f.geometry)) {
           g.beginPath();
@@ -448,6 +451,9 @@
     if (seq !== drawSeq) return;
     seen = tally;
     欠け = !unreadCount ? "" : tally.size ? "一部" : "全部";
+    let boundedShapes = null;   // 囲む四角は、初めて色に重ねたときに 1 度だけ求める。塗るときと、重ねることの無いスマホでは、求めない
+    paintedNameAt = (x, y) => KonjakuHint.shapeNameAt(px2lon(x), px2lat(y),
+      boundedShapes ??= paintedShapes.map((shape) => ({ ...shape, bounds: KonjakuHint.boundsOf(shape.geometry) })));
     塗り終えた = true;
     drawLegend();
   }
@@ -721,9 +727,13 @@
   // 読み上げは、この 1 行だけ。板ごと読ませると、高さや見かたを替えるたびに全部読まれる。
   const 読み上げる = (字) => { voice.textContent = 字; };
   const 席たち = $("modes"), 積み = $("bottom");
+  const mapLabel = map.getAttribute("aria-label");
   const 幅に合わせる = () => {
     const 前 = 狭い;
     狭い = 幅を読む();
+    // 矢印キーで動かすのは、広い幅だけ。読み上げの名も、そのときだけ言う
+    狭い ? map.removeAttribute("tabindex") : map.tabIndex = 0;
+    map.setAttribute("aria-label", 狭い ? mapLabel : `${mapLabel}。${KonjakuAnswer.MAP.arrowKeys}`);
     // 狭い幅では、色の意味は地図の左下、保存したあとの 1 行は地図の上。
     //   どちらも説明の外に在るので、説明が伸びても動かない（板の中に在ったときは、下へ押し出された）。
     if (狭い && legendEl.parentNode === card) { corner.append(legendEl); corner.before(did); }
@@ -785,6 +795,7 @@
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
     近く.場所(lon, lat, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
       ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
+    mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     tallBtn.hidden = false;   // 読めなかったときも、共有・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
     未着 = lon !== px2lon(cx) || lat !== px2lat(cy);   // 待つ間に、また動かしていることがある
@@ -1234,7 +1245,7 @@
   // 押した直後の 1 行。何が起きたかと、次にできることを 1 つだけ言う。
   //   場所を変えるか、次に押すまで出しておく（時間では消さない。読み終わる前に消える人がいる）。
   let 言った = null;     // null ／ KonjakuAnswer.SAVE の "した" "外した" "書けない" "外せない" "読めない"
-  let 外した = null;     // 戻すための控え { rec, 次 }。この画面が開いている間だけ持つ
+  let 外した = null;     // 戻すための控え { rec, next }。この画面が開いている間だけ持つ
   //   控え は、「元に戻す」で戻すもの。渡したときだけ、その口が出る。
   function 言う(何, 控え = null) {
     const S = KonjakuAnswer.SAVE;
@@ -1260,7 +1271,7 @@
     if (isSaving) return;
     const 控え = 外した;
     isSaving = true;
-    const r = await changeSaved((list) => KonjakuSaved.putBack(list, 控え.rec, 控え.次)).finally(acceptPress);
+    const r = await changeSaved((list) => KonjakuSaved.putBack(list, 控え.rec, 控え.next)).finally(acceptPress);
     if (r === "ok") 言う(null); else 言う(r, 控え);
     drawSave();
   }
@@ -1282,9 +1293,9 @@
     isSaving = true;
     const 結果 = await changeSaved((list) => {
       if (!hit) return KonjakuSaved.add(list, rec);
-      const 在る = KonjakuSaved.findAt(list, lon, lat);
-      if (在る) 消えた = { rec: 在る, 次: list[list.indexOf(在る) + 1] ?? null };
-      return KonjakuSaved.remove(list, lon, lat);
+      const taken = KonjakuSaved.takeOut(list, lon, lat);
+      消えた = taken.undo;
+      return taken.list;
     }).finally(acceptPress);
     // 言うのは、書けたと分かってから。
     // ⚠ **先に書いて、先に描く。**⚠ **名前を待たない。**
@@ -1452,6 +1463,31 @@
   });
   map.addEventListener("pointercancel", (e) => { if (e.pointerId === drag?.id) 終える(); });
   addEventListener("resize", draw);
+
+  // 重ねると名が出る。大事なことは、板と一覧が言う。ここは、同じ字をもう 1 度見せるだけ。
+  mapHint = createMapHint(map, {
+    isEnabled: () => !狭い, getView: () => [画面.left, 画面.top, 画面.w, 画面.h, 見る, era?.id].join(),
+    getMarks: 見えている印, getObstacles: () => [...印の所(), ...箱たち(浮くもの)],
+    describeMark: (mark) => (mark.種類 === "ここ" ? null : 見る === "near" ? 近く.describeMark(mark) : { name: edgeText.textContent }),
+    colorNameAt: ({ x, y }) => (塗り終えた && 塗るもの() && !era ? paintedNameAt(画面.left + x, 画面.top + y) : ""),
+  });
+
+  // 矢印キー。地図そのものを選んでいるときだけ（板のボタンや、地図の番号の上では動かさない）。
+  //   押しているあいだは地図だけを動かし、離したら、引き終わりと同じ道を通る。調べるのは止まってから 1 回。
+  const heldArrows = new Set();
+  map.addEventListener("keydown", (e) => {
+    const step = e.target === map && !狭い && !e.ctrlKey && !e.altKey && !e.metaKey && KonjakuTap.arrowStep(e.key);
+    if (!step) return;
+    e.preventDefault();
+    heldArrows.add(e.key); map.dataset.keys = "";
+    clearTimeout(idle); 止まった所から();
+    cx += step.x; cy += step.y;
+    draw();
+  });
+  const releaseArrow = (key) => { if (heldArrows.delete(key) && !heldArrows.size) { 出どころ = "map"; moved(); } };
+  addEventListener("keyup", (e) => releaseArrow(e.key));
+  map.addEventListener("blur", () => { delete map.dataset.keys; for (const key of heldArrows) releaseArrow(key); });
+  map.addEventListener("pointerdown", () => { delete map.dataset.keys; });
 
   // ---- 現在地 ----
   // ⚠ **起動直後に求めない。**⚠ **押したときに求める**（`docs/adr/0046`）。

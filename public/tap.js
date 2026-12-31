@@ -4,6 +4,7 @@
 //   残り(経過)         押した所まで、あとどれだけ残っているか。1（押したとき）から 0（着いた）まで。経過はミリ秒
 //   何を押したか(点, 印たち)   その点に在る印のうち、いちばん近いもの。無ければ null（ふつうの地面）
 //     点 { x, y }、印 { x, y, 幅?, 高? }。x・y は印の真ん中。幅・高は押せる広さで、書かなければ 44px。印は、渡したものがそのまま返る
+//   arrowStep(key)     矢印キー 1 回で動く分 { x, y }（px）。矢印でなければ null
 //
 // 環境: classic script。<script src="./tap.js"></script> → globalThis.KonjakuTap
 (function (g) {
@@ -29,5 +30,10 @@
     return 近い;
   };
 
-  g.KonjakuTap = { 続けてか, 残り, 何を押したか };
+  // キーボードで動く分。z16 の地図で、およそ 60m
+  const STEP_PX = 32;
+  const DIRECTIONS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const arrowStep = (key) => (Object.hasOwn(DIRECTIONS, key) ? { x: DIRECTIONS[key][0] * STEP_PX, y: DIRECTIONS[key][1] * STEP_PX } : null);
+
+  g.KonjakuTap = { 続けてか, 残り, 何を押したか, arrowStep };
 })(typeof window === "undefined" ? globalThis : window);

@@ -5447,10 +5447,10 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
         return {
           件数: 行.length,
           見出し: document.querySelector(".list__h").textContent.trim(),
-          // ⚠ **1 行に押し先を 2 つ並べない**（`docs/adr/0072`）
-          押し先: [...new Set(行.map((li) => li.querySelectorAll("a[href],button").length))],
+          // 1 行に押し先は 2 つだけ。場所を開くリンクと、その隣の「削除」。リンクの中にボタンは無い
+          押し先: [...new Set(行.map((li) => [...li.querySelectorAll("a[href],button")].map((e) => `${e.parentElement === li ? "" : "中の"}${e.className}`).join()))],
           先: 行.map((li) => li.querySelector("a")?.getAttribute("href")),
-          字: 行.map((li) => li.textContent.replace(/\s+/g, " ").trim()),
+          字: 行.map((li) => li.querySelector("a").textContent.replace(/\s+/g, " ").trim()),
           空: document.getElementById("listEmpty").checkVisibility(),
           断り: document.getElementById("listNote").textContent.trim(),
           小さい: [...document.querySelectorAll("a[href],button")]
@@ -5465,9 +5465,7 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
       must(r.件数 === 3, `一覧の件数が違う（${r.件数}）`);
       must(/3 件/.test(r.見出し), `件数を言っていない: ${r.見出し}`);
       must(!r.空, "一覧が出ているのに「1 件も無い」が出ている");
-      // ⚠ **1 行 = 1 つの押し先**
-      must(r.押し先.length === 1 && r.押し先[0] === 1,
-        `1 行の押し先が 1 つでない: ${JSON.stringify(r.押し先)}`);
+      must(r.押し先.join(" ／ ") === "list__a,list__remove", `1 行の押し先が、リンクと「削除」の 2 つでない: ${JSON.stringify(r.押し先)}`);
       // 狭い幅は地図のその場所、広い幅は深掘り。URL に足すのは場所だけ
       const 頭 = 名 === "スマホ" ? "./" : "./deep";
       must(r.先.join() === 保存の種.map((q) => `${頭}?ll=${q.lat.toFixed(5)},${q.lon.toFixed(5)}`).join(),
@@ -5480,7 +5478,7 @@ for (const [名, viewport] of [["スマホ", SP], ["PC", PC]]) {
       must(r.断り === "保存した場所は、この端末に残っています。", `この端末に残っていると言っていない: ${r.断り}`);
       must(!r.小さい.length, `44 を割る操作要素がある: ${r.小さい.map((x) => `${x.t}=${x.w}x${x.h}`).join(" ")}`);
       must(r.あふれ === 0, `横へ ${r.あふれ}px あふれている`);
-      return `${r.件数} 件・1 行 1 押し先・${r.先[0]}`;
+      return `${r.件数} 件・1 行に、開くと削除・${r.先[0]}`;
     },
   });
 }
@@ -8809,7 +8807,8 @@ CASES.push({
       .catch(() => { throw new Error("地形の地図が無いのに、「成り立ち」の席が残っている"); });
     const r = await 地図の状態(page);
     const 字 = await page.evaluate(() => KonjakuAnswer.MAP.地形が無い);
-    must(r.席 === "map,meiji,photo" && r.見る === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
+    // 境目が無いとは言えないので、「近く」は残る（near.js）
+    must(r.席 === "map,meiji,photo,near" && r.見る === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
     must(r.一行 === 字 && r.読み上げ === 字, `無いことを 1 行で言っていない: ${JSON.stringify(r)}`);
     return `席 ${r.席}・「${r.一行}」`;
   },
