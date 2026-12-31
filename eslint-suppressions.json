@@ -14,6 +14,21 @@
       "count": 27
     }
   },
+  "public/components/map-hint/map-hint.js": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "public/components/near-height/near-height.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "public/components/near-marks/near-marks.js": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "public/deep.js": {
     "no-warning-comments": {
       "count": 46
@@ -92,6 +107,9 @@
   "public/theme.js": {
     "no-unused-vars": {
       "count": 2
+    },
+    "no-var": {
+      "count": 5
     },
     "no-warning-comments": {
       "count": 2
