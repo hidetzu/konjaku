@@ -164,6 +164,58 @@ for (const before of [true, false])
   await page.route(/\/experimental_landformclassification1\/16\/58792\/23969\.geojson/, (r) => (page.isBroken ? (page.brokenCount++, r.abort()) : r.fallback()));
 } });
 
+// 場所ごとに名の違う碑と境目を出し、出ている字がどの場所のものかを見る。豊洲には碑が無く、境目は分からない
+const placeNames = ["富岡", "東陽"];
+for (const [width, viewport] of [["狭い幅", { width: 390, height: 664 }], ["広い幅", { width: 1280, height: 800 }]])
+  足す(`場所を続けて 2 回替え、前の場所の返事が遅れて届いても、出る字は後の場所のものだけ（${width}）`, "富岡", async (page) => {
+    await page.evaluate(() => { window.held = [];
+      Konjaku.border = (lon, lat) => new Promise((ok) => held.push({ lat, answer: (name) => ok(name
+        ? { ok: true, state: "ok", value: `${name}の区分`, from: "手前の区分", m: 40, 方角: 2, 点: [lon + .0004, lat], evidence: { tiles: 9, absent: 0, unread: 0 } }
+        : { ok: false, state: "absent", why: "足元が無い", evidence: { tiles: 8, absent: 1, unread: 0 } }) })); });
+    const release = async (place, name) => {
+      await 待つ(page, (lat) => held.some((h) => Math.abs(h.lat - lat) < .0001), `${place}の境目を頼む`, 所[place][0]);
+      await page.evaluate(([lat, name]) => { const isHere = (h) => Math.abs(h.lat - lat) < .0001; for (const h of held.filter(isHere)) h.answer(name); held = held.filter((h) => !isHere(h)); }, [所[place][0], name]);
+    };
+    const onlyFrom = async (place, when) => {
+      const text = await page.evaluate(() => ["gloss", "nearNote", "nearList", "say"].map((id) => document.getElementById(id)).filter((e) => !e.hidden).map((e) => e.textContent).join("｜"));
+      for (const name of placeNames) for (const kind of ["碑", "区分"]) must(text.includes(`${name}の${kind}`) === (name === place), `${when}: ${name}の${kind}が${name === place ? "無い" : "残っている"}: ${text}`);
+      return text;
+    };
+    const settled = () => 待つ(page, () => /富岡の区分/.test(document.getElementById("nearList").textContent), "富岡の碑と境目が出る");
+    // 初めの場所の境目は、差し替える前に頼んでいる。いちど離れて戻り、作りものの返事にそろえる
+    await 答え待ち(page); await moveTo(page, "東陽"); await moveTo(page, "富岡"); await release("富岡", "富岡");
+    await 近くへ(page); await settled(); await onlyFrom("富岡", "はじめ");
+    // 境目の返事が、後の場所、前の場所の順に届く
+    await release("東陽", "東陽"); await moveTo(page, "東陽"); await moveTo(page, "豊洲"); await release("豊洲", null);
+    await 待つ(page, (t) => document.getElementById("gloss").textContent === t, "豊洲の答えが出る", noMonument);
+    const first = await onlyFrom("豊洲", "後の場所の返事が届いたとき");
+    await release("東陽", "東陽"); await passTime(page, 600);
+    must(await onlyFrom("豊洲", "前の境目が遅れて届いたとき") === first, "前の場所の境目の返事で、字が替わった");
+    // 地形の返事が遅れ、前の場所の答えが出ないうちに、次へ動く
+    page.holdsLand = true; page.heldLand = [];
+    await page.evaluate(([la, lo]) => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok({ coords: { latitude: la, longitude: lo } }) } }), 所.帯広);
+    await page.click("#here");
+    for (let i = 0; i < 50 && !page.heldLand.length; i++) await page.waitForTimeout(100);
+    must(page.heldLand.length, "帯広の地形を止められていない（この検査が何も見ていない）");
+    page.holdsLand = false;
+    await moveTo(page, "富岡"); await release("富岡", "富岡"); await settled();
+    const again = await onlyFrom("富岡", "戻ったとき");
+    for (const r of page.heldLand.splice(0)) await r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" });
+    await passTime(page, 600);
+    must(await onlyFrom("富岡", "前の地形が遅れて届いたとき") === again, "前の場所の地形の返事で、字が替わった");
+    return `豊洲は「${noMonument}」だけ・富岡は自分の碑と境目だけ`;
+  }, { viewport, setup: async (page) => {
+    await watchTime(page);
+    const places = placeNames.map((name) => [name, ...所[name]]);
+    await page.route("**/monument.js", async (r) => {
+      const a = await r.fetch();
+      await r.fulfill({ response: a, body: `${await a.text()}
+;(() => { const read = KonjakuMonument.束を読む;
+KonjakuMonument.束を読む = async (...a) => { const r = await read(...a); return { ...r, items: ${JSON.stringify(places)}.map(([name, lat, lon]) => ({ ...r.items[0], id: name, name: name + "の碑", lat: lat + .0005, lon })) }; }; })();` });
+    });
+    await page.route("**/*.geojson", (r) => (page.holdsLand ? void page.heldLand.push(r) : r.fallback()));
+  } });
+
 足す("碑の束は、最初の答えより先に頼まない。答えが読めない場所でも、同じように頼む", null, async (page, reqs) => {
   for (let i = 0; i < 50 && !page.待ち.length; i++) await page.waitForTimeout(100);
   must(page.待ち.length, "地形を止められていない（この検査が何も見ていない）");

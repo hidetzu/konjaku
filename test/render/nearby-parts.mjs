@@ -20,7 +20,8 @@ ${JS.map((f) => `<script src="./${f}.js"></script>`).join("")}
   const 列 = createNearList(near, { onSelect: (id) => { 押した.push(id); 近く出す(最後, id); }, onRetry: () => 押した.push("retry") });
   const 欄 = createEraRecord(record, { onRetry: () => 押した.push("retry") });
   let 最後;
-  const 近く出す = (r, id) => { 最後 = r; 列.update(KonjakuNearbyWords.近く(KonjakuNear.見分ける(r)), id); };
+  // 境目が「遠い」の返事には、本物と同じく、読んだ広さ（500m より先まで）を持たせる。無いと「分からない」になる
+  const 近く出す = (r, id) => { if (r.border?.why === "遠い") r.border.evidence.readableMeters = 600; 最後 = r; 列.update(KonjakuNearbyWords.近く(KonjakuNear.見分ける(r)), id); };
   const 深川 = async () => KonjakuNear.碑を引く(await KonjakuMonument.束を読む(KonjakuStatic.取る), 139.7996, 35.6719);
   const 記録出す = async (lon, lat, label, got) => 欄.update(KonjakuNearbyWords.記録(KonjakuEraRecord.選ぶ(
     got === undefined ? await KonjakuStatic.取る("./data/area-record.json") : got, lon, lat, { label })));
@@ -98,6 +99,19 @@ const 両方 = (page) => page.evaluate(async () => {
   });
   must(残る, "調べ直しを押したあと、フォーカスが外へ飛ぶ");
   return "2 つとも、分かっていないと言う";
+});
+
+足す("碑が無く、境目が分からないときは、碑の 1 文と出典だけになり、前の場所の字も「無い」も出さない", async (page) => {
+  await 両方(page);
+  const r = await page.evaluate(() => {
+    const before = near.innerText, answer = { monument: { state: "ok", items: [] }, border: { ok: false, state: "absent", why: "足元が無い", evidence: { tiles: 0, absent: 9, unread: 0 } } };
+    近く出す(answer);
+    return { before, headline: KonjakuNearbyWords.合わせる(KonjakuNear.見分ける(answer), { state: "absent" })?.頭, list: near.innerText.trim(), buttons: near.querySelectorAll("button").length };
+  });
+  must(r.before.includes("復興記念碑"), "前の場所の字が出ていない（この検査が何も見ていない）");
+  must(r.headline === "500m以内に、この資料の碑はありません", `答えの段の字が違う: ${r.headline}`);
+  must(r.list === "出典 国土地理院「自然災害伝承碑」" && !r.buttons, `一覧に、出典のほかのものが在る: ${JSON.stringify(r)}`);
+  return `${r.headline}・${r.list}`;
 });
 
 足す("出すものが無いときは、前の場所の字を残さない", async (page) => {
