@@ -161,7 +161,7 @@
       "count": 1
     },
     "no-warning-comments": {
-      "count": 101
+      "count": 87
     }
   },
   "test/check/credit.mjs": {
