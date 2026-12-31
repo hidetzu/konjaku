@@ -14,6 +14,22 @@
 @media (min-width:1024px){ :root{--side:calc(400px + env(safe-area-inset-left))} }
 
 #app #map{left:var(--side); top:var(--head)}
+/* 矢印キーで動かせるとき。上に重なる層より手前に描く */
+#map:focus-visible,#map:focus{outline:none}
+#app #map:focus-visible::after,#app #map[data-keys]::after{
+  content:""; position:absolute; inset:0; z-index:5; pointer-events:none;
+  border:3px solid var(--action); box-shadow:inset 0 0 0 2px var(--pin-ring);
+}
+/* 印や色の名（components/map-hint）。印の名は、上へマウスを移して読める */
+.map-hint{
+  position:absolute; z-index:4; box-sizing:border-box; width:max-content; max-width:min(20rem, calc(100% - var(--pad-sm)));
+  padding:var(--gap-sub) var(--gap-row); border:1px solid var(--line-strong); border-radius:.375rem;
+  background:var(--surface); color:var(--ink); font-size:var(--text-xs); line-height:1.5; overflow-wrap:anywhere;
+}
+.map-hint[hidden],.map-hint [hidden]{display:none}
+.map-hint > *{display:block}
+.map-hint > span{color:var(--ink-2)}
+.map-hint--color{pointer-events:none}
 #app::before{
   content:""; position:absolute; left:0; top:var(--head); bottom:0; width:var(--side);
   background:var(--surface); border-right:1px solid var(--line-strong);
@@ -103,6 +119,8 @@
 #app #legend::before{content:"6"}
 #app #legend li{font-size:var(--text-xs)}
 #app .legend__more button{margin:0}
+/* 「近く」の印の意味は、すぐ下の一覧と、印に重ねた名が言う */
+#app[data-mode="near"] #legend{display:none}
 
 
 /* 年代は、時代の順に横へ並べる。幅 400 の板なら 7 つが 1 行。大きい字でも、年がボタンからはみ出さない幅を取る */

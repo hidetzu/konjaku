@@ -388,17 +388,17 @@ for (const [width, height, scale] of [[844, 390, 1], [1280, 360, 1], [1280, 600,
   return "境目";
 });
 
-for (const [placeName, width, height] of [["富岡", 390, 664], ["豊洲", 390, 664], ["金沢", 320, 568], ["金沢", 390, 664], ["富岡", 1280, 800], ["金沢", 1280, 800]])
+for (const [placeName, width, height] of [["富岡", 390, 664], ["豊洲", 390, 664], ["金沢", 320, 568], ["金沢", 390, 664]])
 足す(`印の説明は、見えている印の種類だけを並べ、ほかの物と重ならず、「地図」へ戻すと消える（${placeName}・幅 ${width}）`, placeName, async (page) => {
   await 答え待ち(page); await 近くへ(page);
   await 待つ(page, () => document.querySelectorAll("#legend li").length > 0, "印の説明が出る");
   if (placeName === "金沢") await 待つ(page, () => document.querySelector(".near-height-key")?.checkVisibility(), "土地の高さの説明が出る");
   await passTime(page, 1500);   // 碑・境目・目印は、別々に届く
   const r = await page.evaluate(() => {
-    const rectOf = (e) => e.getBoundingClientRect(), L = rectOf(document.getElementById("legend")), isNarrow = innerWidth < 700, cardRect = rectOf(document.getElementById("card")), searchRect = rectOf(document.getElementById("bar"));
+    const rectOf = (e) => e.getBoundingClientRect(), L = rectOf(document.getElementById("legend")), cardRect = rectOf(document.getElementById("card")), searchRect = rectOf(document.getElementById("bar"));
     // 真ん中が、板と検索欄に隠れていない印
     const isSeen = (s) => [...document.querySelectorAll(`#nearby ${s}`)].some((e) => { const q = rectOf(e), x = q.x + q.width / 2, y = q.y + q.height / 2;
-      return e.checkVisibility() && x >= 0 && x <= innerWidth && y <= innerHeight && (isNarrow ? y > searchRect.bottom && y < cardRect.top : x > cardRect.right); });
+      return e.checkVisibility() && x >= 0 && x <= innerWidth && y <= innerHeight && y > searchRect.bottom && y < cardRect.top; });
     const overlaps = ["#heightKey > *", "#attrib", ".me", ".me-label", "#bar"].filter((s) => { const e = document.querySelector(s), q = e?.checkVisibility() ? rectOf(e) : null; return q && q.left < L.right && L.left < q.right && q.top < L.bottom && L.top < q.bottom; });
     return { names: [...document.querySelectorAll("#legend li")].map((e) => e.innerText.trim()), expected: [[".near-dot--monument", "災害の碑"], [".near-dot--border", "土地の境目"], [".near-mark", "散歩道の目印"]].filter(([s]) => isSeen(s)).map(([, n]) => n),
       visible: document.getElementById("legend").checkVisibility(), overlaps, sampleColors: [...document.querySelectorAll("#legend .near-mark__n")].map((e) => getComputedStyle(e).backgroundColor), markColor: getComputedStyle(document.querySelector("#nearby .near-mark__n") ?? document.body).backgroundColor };
@@ -410,6 +410,28 @@ for (const [placeName, width, height] of [["富岡", 390, 664], ["豊洲", 390, 
   must(!await page.locator("#legend").isVisible() && !await page.locator("#legend li").count(), "「地図」へ戻しても、印の説明が残っている");
   return r.names.join("、");
 }, { viewport: { width, height }, setup: async (page) => { await watchTime(page); await 標高を返す(page); } });
+
+足す("印の説明は、広い幅では出ない。幅を狭めると出て、広げると消える。一覧は、どちらでも出る", "富岡", async (page) => {
+  await 答え待ち(page); await 近くへ(page);
+  const listed = () => page.evaluate(() => document.getElementById("nearList").checkVisibility() && ["災害の碑", "土地の境目"].every((label) => document.getElementById("nearList").innerText.includes(label)));
+  await 待つ(page, () => document.querySelectorAll(".near-mark").length === 8 && document.querySelectorAll("#nearby .near-dot--monument").length && document.querySelectorAll("#nearby .near-dot--border").length, "3 種の印が出る");
+  must(!await page.locator("#legend").isVisible() && await listed(), "広い幅で、印の説明が出ているか、印の意味の分かる一覧が無い");
+  // 番号に重ねると名が出るのは、広い幅だけ
+  const showsHint = async () => {
+    const point = await page.evaluate(() => [...document.querySelectorAll(".near-mark:not([aria-current]):not([hidden])")].map((e) => e.getBoundingClientRect()).map((r) => [r.x + r.width / 2, r.y + r.height / 2]).find(([x, y]) => document.elementFromPoint(x, y)?.closest(".near-mark")));
+    must(point, "重ねられる番号が無い（この検査が何も見ていない）");
+    await page.mouse.move(...point); return page.locator("#mapHint").isVisible();
+  };
+  must(await showsHint(), "広い幅で、番号に重ねても名が出ない");
+  await page.setViewportSize({ width: 390, height: 664 });
+  await 待つ(page, () => document.getElementById("legend").checkVisibility() && document.querySelectorAll("#legend li").length === 3, "狭めると、印の説明が 3 つ出る");
+  await page.waitForTimeout(400);   // 幅を替えたあとの描き直しが済んでから重ねる。途中だと、出ても、すぐしまわれる
+  must(!await showsHint(), "スマホの幅で、重ねると名が出る");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await 待つ(page, () => !document.getElementById("legend").checkVisibility(), "広げると、印の説明が消える");
+  must(await listed(), "広げたあと、一覧が無い");
+  return "広い幅では一覧だけ、狭い幅では説明が出る";
+}, { viewport: { width: 1280, height: 800 } });
 
 足す("番号とごく近い所では「ここ」の点が上に出て、番号を押して真上へ移ると、番号が読める", "besideStop", async (page) => {
   await 答え待ち(page); await 近くへ(page);
