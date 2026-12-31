@@ -16,12 +16,11 @@
 // 「無い」と「取れなかった」を分ける（docs/adr/0056）:
 //   束は全国の全部なので、読めて範囲に 1 つも無ければ「無い」。読めなければ「取れなかった」
 
+import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuDisplacement from "../../domain/displacement.js";
+import * as KonjakuPoint from "../../domain/point.js";
 
-const RADIUS_M = 5000;          // 深掘りで出す範囲。5000m で 8 / 15 の地点に届く
-const limit = 3;              // 出す件数。深掘りでも一覧にはしない
-
-const { distanceBetween } = KonjakuDisplacement;
+const { createAnswer } = KonjakuAnswerType, { distanceBetween } = KonjakuDisplacement, { createPoint } = KonjakuPoint;
 
 const byDistance = (monument, point, m, n) => monument
   .map((it) => ({ ...it, distM: distanceBetween(point, it) }))
@@ -50,18 +49,17 @@ const loadBundle = async (fetchFile) => {
   return items ? { state: "ok", items } : { state: "unreachable", items: [] };
 };
 
-// 近い順に返す（読み物）。
-//   fetchJson は呼ぶ側が渡し、読めなければ拒む（検査がブラウザ抜きで回せる）。
-//   返す形:
-//     { state: "ok", items: [...] }        碑が見つかった
-//     { state: "absent", items: [] }       その範囲に碑が 1 つも無い
-//     { state: "unreachable", items: [] }  取れなかった
-const nearby = async (point, fetchJson, opt) => {
-  const bundle = await loadBundle(async (p) => ({ state: "ok", data: await fetchJson(p) }));
-  if (bundle.state !== "ok") return bundle;
-  const items = byDistance(bundle.items, point, opt?.radiusM ?? RADIUS_M, opt?.limit ?? limit);
-  return { state: items.length ? "ok" : "absent", items };
+/** @typedef {import("../../domain/nearby/nearby.js").Monument} Monument */
+
+/**
+ * 場所は受け取らない。渡さなければ、見ている地方が配信元へ伝わりようがない。いまはくわしく画面だけが使う。
+ * @param {{ fetchFile: (path: string) => Promise<{ state: string, data?: unknown }> }} ports
+ * @returns {() => Promise<import("../../domain/answer.js").Answer<Monument[]>>}
+ */
+const createReadMonuments = ({ fetchFile }) => async () => {
+  const { state, items } = await loadBundle(fetchFile), value = items.map(({ lon, lat, ...rest }) => ({ ...rest, point: createPoint({ lon, lat }) }));
+  return createAnswer(state === "ok" && value.every(({ point }) => point) ? { state: "ok", value } : { state: "unreachable" });
 };
 
-export { RADIUS_M, limit, nearby, byDistance, unpackBundle, loadBundle };
-globalThis.KonjakuMonument = { RADIUS_M, limit, nearby, byDistance, unpackBundle, loadBundle };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { createReadMonuments, byDistance, unpackBundle, loadBundle };
+globalThis.KonjakuMonument = { createReadMonuments, byDistance, unpackBundle, loadBundle };   // まだ globalThis から引いている側（画面の検査）のための橋

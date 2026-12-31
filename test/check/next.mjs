@@ -779,6 +779,7 @@ else {
       await import(new URL("../../public/domain/displacement.js", import.meta.url).href);
       await import(new URL("../../public/domain/geo.js", import.meta.url).href);
       await import(new URL("../../public/source/nearby/monuments.js", import.meta.url).href);
+      await import(new URL("../../public/application/nearby/find-nearby.js", import.meta.url).href);
       const { toMonument, createBundle } = await import("../../scripts/monument-bundle.mjs");
       const M = globalThis.KonjakuMonument, raw = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(raw), bundle = M.unpackBundle(d) ?? [];
       // 解いて、束ね直すと、1 字も違わない。道具か、解き方か、配っているものの、どれかだけが変わると落ちる
@@ -800,10 +801,10 @@ else {
         || toMonument({ properties: {}, geometry: original.geometry }) !== null) failures.push("取り込みが、出典の字か位置を変えている");
 
       // 読み物の引き方。無いと、取れなかったを混ぜない
-      const lookUp = (lon, lat, button) => M.nearby({ lon, lat }, button).then((r) => `${r.state} ${r.items.length}`);
-      const isReadable = async (p) => JSON.parse(readFileSync(join(NEXT, p), "utf8")), deny = async () => { throw new Error("404"); };
-      const output = [await lookUp(139.7996, 35.6719, isReadable), await lookUp(145, 30, isReadable), await lookUp(139.7996, 35.6719, deny), await lookUp(145, 30, deny), await lookUp(145, 30, async () => ({}))].join(" / ");
-      if (output !== "ok 3 / absent 0 / unreachable 0 / unreachable 0 / unreachable 0") failures.push(`在る・無い・取れないを言い分けていない: ${output}`);
+      const lookUp = (lon, lat, fetchFile) => globalThis.KonjakuFindNearby.createFindNearbyMonuments({ readMonuments: M.createReadMonuments({ fetchFile }) })({ lon, lat }).then(({ monuments: r }) => `${r.state} ${r.value?.length ?? 0}`);
+      const isReadable = async (p) => ({ state: "ok", data: JSON.parse(readFileSync(join(NEXT, p), "utf8")) }), deny = async () => { throw new Error("404"); };
+      const output = [await lookUp(139.7996, 35.6719, isReadable), await lookUp(145, 30, isReadable), await lookUp(139.7996, 35.6719, deny), await lookUp(145, 30, deny), await lookUp(145, 30, async () => ({ state: "ok", data: {} }))].join(" / ");
+      if (output !== "ok 3 / empty 0 / unreachable 0 / unreachable 0 / unreachable 0") failures.push(`在る・無い・取れないを言い分けていない: ${output}`);
     }
 
     // ⚠ **碑があること ≠ 被災したこと。**⚠ **断りを、⚠ 画面が必ず言うこと。**
@@ -819,9 +820,12 @@ else {
     // ⚠ **出典を名乗ること**（⚠ 地理院の資料を出す条件）。
     if (!DEEP.includes("KonjakuAnswer.MONUMENT.credit") || !/credit: "出典 国土地理院「自然災害伝承碑」"/.test(stripComments("text/answer.js"))) failures.push("出典を名乗っていない");
     // ⚠ **3 状態を言い分けること**（`docs/adr/0056`）。
-    const MON = stripComments("source/nearby/monuments.js");
-    for (const st of ['"ok"', '"absent"', '"unreachable"'])
-      if (!MON.includes(st)) failures.push(`source/nearby/monuments.js が ${st} を返していない（⚠ 無いと取れないを混ぜている）`);
+    //   読む側が言うのは「読めた」と「読めない」。「無い」は、読めた中から選ぶ側だけが言う
+    for (const [f, states, notHere] of [["source/nearby/monuments.js", ['"ok"', '"unreachable"'], ['"empty"', '"absent"']], ["application/nearby/find-nearby.js", ['"ok"', '"empty"', '"unreachable"'], []]]) {
+      const code = stripComments(f);
+      for (const st of states) if (!code.includes(st)) failures.push(`${f} が ${st} を返していない（⚠ 無いと取れないを混ぜている）`);
+      for (const st of notHere) if (code.includes(st)) failures.push(`${f} が、読んだだけで ${st} と言っている`);
+    }
 
     failures.length
       ? bad(`災害の碑が整っていない: ${failures.join(" ／ ")}`)
