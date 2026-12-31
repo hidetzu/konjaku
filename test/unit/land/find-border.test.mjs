@@ -83,8 +83,8 @@ test("どの向きの端も見る。いちばん近い端で決まる", () => {
 });
 
 test("「無い」と言うのに要る近さは、災害の碑を探す範囲と同じ。出す遠さは 600m まで", () => {
-  const { KonjakuNear } = loadScript(["domain/nearby/list.js"]);
-  assert.deepEqual([REQUIRED_VIEW, BORDER_LIMIT], [KonjakuNear.monumentRange.radiusM, 600]);
+  const { KonjakuNearby } = loadScript("domain/nearby/nearby.js");
+  assert.deepEqual([REQUIRED_VIEW, BORDER_LIMIT], [KonjakuNearby.MONUMENT_RANGES.nearby.radius, 600]);
 });
 
 test("まわりの地図を読んで答える。面の形が崩れていたら「読めない」", async () => {

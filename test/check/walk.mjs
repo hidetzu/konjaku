@@ -6,14 +6,17 @@ import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
-import { loadScript } from "../unit/lib.mjs";
+import { findNearbyWith, loadScript } from "../unit/lib.mjs";
 import { placeAt, tilePosition } from "../map-math.mjs";
 import { ARCHIVE, README, oneSentence, compare, diff, gather, makeGet, tileId } from "../../scripts/walk-landmarks.mjs";
 
 head("散歩道");
 
-const { KonjakuWalk: W, KonjakuNear: N, KonjakuNearbyWords: text, KonjakuDisplacement, KonjakuMonument }
-  = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "domain/geo.js", "source/nearby/monuments.js", "text/answer.js", "domain/nearby/list.js", "source/nearby/walks.js", "text/nearby-words.js"]), { distanceBetween } = KonjakuDisplacement;
+const page = loadScript(["source/nearby/monuments.js", "source/nearby/walks.js", "application/nearby/find-nearby.js", "map/near-mode.js"]);
+const { KonjakuWalk: W, KonjakuNearby: N, KonjakuFindNearby: F, KonjakuNearbyView: { placeMarks }, KonjakuNearbyWords: text, KonjakuDisplacement, KonjakuMonument } = page, { distanceBetween } = KonjakuDisplacement;
+// 資料を 1 度読ませてから、点を渡して答えを見る。読む前の答えは、読ませずに見る
+const open = async (source) => { await source.find({ lon: 0, lat: 0 }, {}); await new Promise((done) => setImmediate(done)); return source; };
+const openWalks = (fetchFile) => open(F.createWalkSource(W.createReadWalks({ fetchFile })));
 const toMonuments = 150;   // 「目印の碑」と言ってよい距離。決めた値
 const read = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const verdict = (caseName, missing) => missing.length ? bad(`${caseName}: ${missing.join(" ／ ")}`) : ok(caseName);
@@ -43,14 +46,14 @@ const monument = new Map();
     if (s.one.from === "monument") {
       const m = monument.get(s.one.id);
       if (!m) failures.push(`${name} の碑 ${s.one.id} が、配っている碑のデータに無い`);
-      else if (distanceBetween(s, m) > toMonuments) failures.push(`${name} の碑が ${toMonuments}m より遠い`);
+      else if (distanceBetween(s, m.point) > toMonuments) failures.push(`${name} の碑が ${toMonuments}m より遠い`);
     } else if (s.one.from !== "border") failures.push(`${name} のならではの出どころが分からない: ${s.one.from}`);
   }
   // ならではの碑は、番号を押したあとの一覧に出る。3 つまでに入らなくなったら、出す所が無い
-  const bundle = await KonjakuMonument.loadBundle(async (p) => ({ state: "ok", data: JSON.parse(read("public", p.replace("./", ""))) }));
+  const bundle = await open(F.createMonumentSource(KonjakuMonument.createReadMonuments({ fetchFile: async (p) => ({ state: "ok", data: JSON.parse(read("public", p.replace("./", ""))) }) })));
   for (const s of all.filter((s) => s.one?.from === "monument")) {
-    const r = N.findMonuments(bundle, s);
-    if (!r.items.some((x) => x.id === s.one.id)) failures.push(`${s.name} の碑が、「近く」の一覧に入らない`);
+    const r = bundle.peek(s);
+    if (!r.value?.some((x) => x.id === s.one.id)) failures.push(`${s.name} の碑が、「近く」の一覧に入らない`);
   }
   verdict(`散歩道のデータは ${D.walks.length} 本・${all.length} か所で、形が決まりどおり（土地の答えも碑の文も写していない）`, failures);
 }
@@ -58,7 +61,7 @@ const monument = new Map();
 { // 出典。3 か所のどれが抜けても落ちる
   const failures = [], name = "国土地理院最適化ベクトルタイル";
   const row = read("LICENSES.md").split("\n").find((l) => l.startsWith("| `data/walk.json`")) ?? "";
-  const provide = text.walk(W.classify(await W.load(async () => ({ state: "ok", data: D })), { lon: 139.7996, lat: 35.6718 })).credit.join("");
+  const provide = text.walk(findNearbyWith(page, { walk: (await openWalks(async () => ({ state: "ok", data: D }))).peek({ lon: 139.7996, lat: 35.6718 }) })).credit.join("");
   for (const [spot, text] of [["LICENSES.md の表", row], ["データの note", D.note], ["画面に渡す中身", provide]]) {
     if (!text.includes(name)) failures.push(`${spot}に「${name}」が無い`);
     if (!text.includes(D.fetched)) failures.push(`${spot}に、取った日 ${D.fetched} が無い`);
@@ -76,24 +79,25 @@ const monument = new Map();
 
 { // 計算
   const failures = [], expectThat = (c, t) => { if (!c) failures.push(t); };
-  const loaded = await W.load(async (p) => (p === W.storage ? { state: "ok", data: D } : null));
-  expectThat(loaded.state === "ok" && loaded.walks.length === 2, "読めたデータを読めない");
+  const readD = async (p) => (p === "./data/walk.json" ? { state: "ok", data: D } : null), read2 = await W.createReadWalks({ fetchFile: readD })(), loaded = await openWalks(readD);
+  expectThat(read2.state === "ok" && read2.value.walks.length === 2, "読めたデータを読めない");
   const broken = (f) => async () => { const c = structuredClone(D); f(c); return { state: "ok", data: c }; };
   for (const [caseName, fetchFile] of [["つながらない", async () => ({ state: "unreachable" })], ["投げた", async () => { throw 1; }],
     ["空の道", broken((c) => { c.walks = []; })], ["番号の抜け", broken((c) => { c.walks[0].stops.splice(2, 1); })],
     ["出典なし", broken((c) => { delete c.note; })]])
-    expectThat((await W.load(fetchFile)).state === "unreachable", `${caseName}のとき、読めなかったと返さない`);
+    expectThat((await W.createReadWalks({ fetchFile })()).state === "unreachable", `${caseName}のとき、読めなかったと返さない`);
 
-  const [depthCount, kanazawaPart] = D.walks, nearItem = (la, lo, d = loaded) => W.classify(d, { lon: lo, lat: la }), absentItem = (r) => r.state === "absent" && r.walk === null && r.note === null;
+  const [depthCount, kanazawaPart] = D.walks, nearItem = (la, lo, d = loaded) => d.peek({ lon: lo, lat: la }), absentItem = (r) => r.state === "empty" && r.value === null;
+  const isOf = (r, walk) => r.value?.walk.id === walk.id;
   // 500m は、選んだ場所から、どれか 1 つの目印まで。目印の真北へ動かして境を見る
-  expectThat(N.monumentRange.radiusM === 500, "近さが 500m でない");
+  expectThat(N.NEARBY_RADIUS === 500 && N.MONUMENT_RANGES.nearby.radius === 500, "近さが 500m でない");
   const oldValue = depthCount.stops[0], northward = (m) => nearItem(oldValue.lat + m / KonjakuDisplacement.EARTH_RADIUS * 180 / Math.PI, oldValue.lon);
   const [insideRing, outside] = [northward(499), northward(501)];
-  expectThat(insideRing.state === "ok" && insideRing.walk === depthCount && Math.abs(insideRing.m - 499) < .5 && insideRing.n === null && insideRing.note === D.note, `499m で出ない: ${JSON.stringify([insideRing.state, insideRing.m])}`);
+  expectThat(insideRing.state === "ok" && isOf(insideRing, depthCount) && Math.abs(insideRing.value.displacement.distance - 499) < .5 && insideRing.value.currentNumber === null && insideRing.value.note === D.note, `499m で出ない: ${JSON.stringify([insideRing.state, insideRing.value?.displacement])}`);
   expectThat(absentItem(outside), "501m で出ている");
   // 1 つ近ければ、道の全部を出す
-  expectThat(nearItem(35.6718, 139.7996).walk?.stops.length === 8, "1 つが近いときに、道の全部を返さない");
-  expectThat(nearItem(36.566, 136.656).walk === kanazawaPart, "金沢の町なかが金沢にならない");
+  expectThat(nearItem(35.6718, 139.7996).value?.walk.landmarks.length === 8, "1 つが近いときに、道の全部を返さない");
+  expectThat(isOf(nearItem(36.566, 136.656), kanazawaPart), "金沢の町なかが金沢にならない");
   expectThat(absentItem(nearItem(35.6337, 139.7898)), "お台場で道を出している");
   // 点線までの距離では測っていない。点線の上でも、どの目印からも 500m より遠ければ出さない
   let onLine = 0;
@@ -107,37 +111,39 @@ const monument = new Map();
   // 番号を押した場所は、その番号になる。URL の 5 桁を通っても同じ
   for (const w of D.walks) for (const s of w.stops) {
     const r = [nearItem(s.lat, s.lon), nearItem(+s.lat.toFixed(5), +s.lon.toFixed(5))];
-    expectThat(r.every((x) => x.walk === w && x.n === s.n), `${s.name} を選んでも、${s.n} 番にならない`);
-    expectThat(nearItem(s.lat + .00003, s.lon).n === null, `${s.name} の 3m となりが、番号の場所になっている`);
+    expectThat(r.every((x) => isOf(x, w) && x.value.currentNumber === s.n), `${s.name} を選んでも、${s.n} 番にならない`);
+    expectThat(nearItem(s.lat + .00003, s.lon).value.currentNumber === null, `${s.name} の 3m となりが、番号の場所になっている`);
   }
 
   // 先に持っている道の範囲。データから出し直したものと同じで、目印の近くを取りこぼさない
   for (const w of D.walks) {
     const la = w.stops.map((s) => s.lat), lo = w.stops.map((s) => s.lon), bottom = (v) => Math.floor(v * 1e4) / 1e4, top = (v) => Math.ceil(v * 1e4) / 1e4;
     const positive = [bottom(Math.min(...la)), bottom(Math.min(...lo)), top(Math.max(...la)), top(Math.max(...lo))];
-    const { northWest, southEast } = W.getBoundsByWalk()[w.id] ?? {}, current = [southEast?.lat, northWest?.lon, northWest?.lat, southEast?.lon];
-    expectThat(current.join() === positive.join(), `source/nearby/walks.js の範囲が walk.json とずれた: ${w.id} は、南・西・北・東の順に [${positive.join(", ")}]`);
+    const { northWest, southEast } = N.WALK_BOUNDS[w.id] ?? {}, current = [southEast?.lat, northWest?.lon, northWest?.lat, southEast?.lon];
+    expectThat(current.join() === positive.join(), `domain/nearby/nearby.js の範囲が walk.json とずれた: ${w.id} は、南・西・北・東の順に [${positive.join(", ")}]`);
     for (let a = positive[0] - .006; a < positive[2] + .006; a += .0005) for (let b = positive[1] - .007; b < positive[3] + .007; b += .0005)
-      if (w.stops.some((s) => distanceBetween({ lon: b, lat: a }, s) <= 500) && !W.isNearWalk({ lon: b, lat: a })) { expectThat(false, `目印の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
+      if (w.stops.some((s) => distanceBetween({ lon: b, lat: a }, s) <= 500) && !N.isNearAnyWalk({ lon: b, lat: a })) { expectThat(false, `目印の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
   }
-  expectThat(Object.keys(W.getBoundsByWalk()).length === D.walks.length, "source/nearby/walks.js の範囲に、データに無い道がある");
+  expectThat(Object.keys(N.WALK_BOUNDS).length === D.walks.length, "domain/nearby/nearby.js の範囲に、データに無い道がある");
 
+  const unread = await openWalks(async () => ({ state: "unreachable" })), failed = await openWalks(async () => { throw 1; }), reading = F.createWalkSource(null);
   // 読めない・途中。遠くでは、どちらでも「無い」と言える
-  for (const [caseName, d, state] of [["読めない", { state: "unreachable" }, "unreachable"], ["失敗", null, "unreachable"], ["途中", undefined, "pending"]]) {
-    expectThat(W.classify(d, { lon: 139.7996, lat: 35.6718 }).state === state, `${caseName}のとき、近くで ${state} にならない`);
-    expectThat(absentItem(W.classify(d, { lon: 139.7898, lat: 35.6337 })), `${caseName}のとき、遠くの土地で「無い」にならない`);
+  for (const [caseName, d, state] of [["読めない", unread, "unreachable"], ["失敗", failed, "unreachable"], ["途中", reading, "pending"]]) {
+    expectThat((nearItem(35.6718, 139.7996, d)?.state ?? "pending") === state, `${caseName}のとき、近くで ${state} にならない`);
+    expectThat(absentItem(nearItem(35.6337, 139.7898, d)), `${caseName}のとき、遠くの土地で「無い」にならない`);
   }
-  const say = (d, la = 35.6718, lo = 139.7996) => { const r = text.walk(W.classify(d, { lon: lo, lat: la })); return r && [r.note, r.notice, r.retry ?? [], r.credit].flat().join("｜"); };
+  const say = (d, la = 35.6718, lo = 139.7996) => { const r = text.walk(findNearbyWith(page, { walk: nearItem(la, lo, d) ?? undefined })); return r && [r.note, r.notice, r.retry ?? [], r.credit].flat().join("｜"); };
   expectThat(say(loaded) === `点線は、歩く道を示すものではありません。｜${D.note}`, `番号を出すときの字が違う: ${say(loaded)}`);
-  expectThat(say(null) === "散歩道を、うまく読み込めませんでした｜もう一度調べる", `読めないときの字が違う: ${say(null)}`);
-  expectThat(say(undefined) === null && say(loaded, 35.6337, 139.7898) === null && say(null, 35.6337, 139.7898) === null, "近くに無いか途中なのに、何か言っている");
+  expectThat(say(failed) === "散歩道を、うまく読み込めませんでした｜もう一度調べる", `読めないときの字が違う: ${say(failed)}`);
+  expectThat(say(reading) === null && say(loaded, 35.6337, 139.7898) === null && say(failed, 35.6337, 139.7898) === null, "近くに無いか途中なのに、何か言っている");
+  const summaryWith = (walk) => findNearbyWith(page, { monuments: { state: "empty", value: null }, border: { state: "empty", reason: "noBorderWithin", value: null }, walk }).summary;
   // 帯に「近く」を残すか。碑と境目が無くても、番号が在れば残る
-  expectThat(N.combine("absent", nearItem(36.578, 136.6478).state) === "ok" && N.combine("absent", "absent") === "absent"
-    && N.combine("absent", "unreachable") === "unreachable", "散歩道だけの場所で、「近く」が消える");
+  expectThat(summaryWith(nearItem(36.578, 136.6478)) === "found" && summaryWith({ state: "empty", value: null }) === "none"
+    && summaryWith({ state: "unreachable", value: null }) === "unreachable", "散歩道だけの場所で、「近く」が消える");
 
   // 印。道が無ければ番号は 0 個で、碑と境目は残る
   const listItems = [{ id: "a", kind: "monument", point: { lon: 139.8, lat: 35.67 } }, { id: "border", kind: "border", point: undefined }];
-  const px = ({ lon, lat }) => [lon, lat], presentItem = W.mark(nearItem(depthCount.stops[2].lat, depthCount.stops[2].lon), listItems, px, [1, 2]), unmarked = W.mark(outside, listItems, px, [1, 2]);
+  const px = ({ lon, lat }) => [lon, lat], presentItem = placeMarks(nearItem(depthCount.stops[2].lat, depthCount.stops[2].lon).value, listItems, px, [1, 2]), unmarked = placeMarks(outside.value, listItems, px, [1, 2]);
   expectThat(presentItem.landmark.length === 8 && presentItem.selection === 3 && presentItem.landmark[2].x === depthCount.stops[2].lon && presentItem.landmark[2].name === "新大橋", "番号の印が違う");
   expectThat(unmarked.landmark.length === 0 && unmarked.selection === null && unmarked.nearby.length === 1 && unmarked.nearby[0].y === 35.67, `道が無いときの印が違う: ${JSON.stringify(unmarked)}`);
 

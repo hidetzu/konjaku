@@ -783,13 +783,13 @@ else {
       const { toMonument, createBundle } = await import("../../scripts/monument-bundle.mjs");
       const M = globalThis.KonjakuMonument, raw = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(raw), bundle = M.unpackBundle(d) ?? [];
       // 解いて、束ね直すと、1 字も違わない。道具か、解き方か、配っているものの、どれかだけが変わると落ちる
-      if (!bundle.length || JSON.stringify(createBundle(d.at, bundle)) !== raw) failures.push("束を解いて束ね直すと、配っているものと違う");
+      if (!bundle.length || JSON.stringify(createBundle(d.at, bundle.map(({ point, ...rest }) => ({ ...rest, ...point })))) !== raw) failures.push("束を解いて束ね直すと、配っているものと違う");
       // 突き合わせる元が手元に無いので、中身の印を持つ。取り込み直したら、道具が出す新しい値に替える
       const mark = (await import("node:crypto")).createHash("sha256").update(raw).digest("hex");
       if (mark !== "3ed8b4622b28193cfb20903e078515ca25faf98ccb46edec727aeec92d694af4") failures.push(`束の中身が、取り込んだときと違う（いまの SHA-256 は ${mark}）。取り込み直したのでなければ、手で書き替わっている`);
       if (!/^\d{4}-\d\d-\d\d$/.test(d.at) || !/国土地理院/.test(d.note)) failures.push("束に、取り込んだ日か出典が無い");
       if (new Set(bundle.map((m) => m.id)).size !== bundle.length) failures.push("同じ番号の碑が 2 つある");
-      const changedValue = bundle.filter((m) => !(m.lon > 122 && m.lon < 154 && m.lat > 20 && m.lat < 46) || !m.name || !m.disasterName || !m.disasterKind
+      const changedValue = bundle.filter((m) => !(m.point.lon > 122 && m.point.lon < 154 && m.point.lat > 20 && m.point.lat < 46) || !m.name || !m.disasterName || !m.disasterKind
         || !(m.builtYear === null || Number.isInteger(m.builtYear)));
       if (changedValue.length) failures.push(`位置か字のおかしい碑が ${changedValue.length} 件: ${changedValue[0].id}`);
       const gz = (await import("node:zlib")).gzipSync(raw).length;   // 実測 2026-12-30: 58KB
@@ -1660,7 +1660,7 @@ else {
       }
       // ⚠ **判定は 1 か所**（⚠ / も /deep も同じものを使う）
       const strippedTop = stripComments("pages/top.js");
-      if (!/parts\.answerBorder\(/.test(strippedTop))
+      if (!/answerBorder: parts\.answerBorder\b/.test(strippedTop))
         failures.push("top.js が find-border.js の判定を使っていない（⚠ 判定を 2 か所に持たない）");
       // ⚠ **古い結果で、いまの画面を上書きしない**（`.claude/rules/javascript.md`）。
       //   ⚠ **名前が在るだけでは足りない**（⚠ わざと壊しても素通りした）。
@@ -1703,7 +1703,7 @@ else {
         if (!mainPart) failures.push("drawEdge の本体を読めない（⚠ この検査が何も見ていない）");
         else {
           const erase = mainPart.search(/borderPoint = null/);
-          const throwError = mainPart.search(/await (?:nearby\.findBorder|parts\.answerBorder)\(/);
+          const throwError = mainPart.search(/await findBorder\(/);
           if (erase < 0) failures.push("drawEdge が、⚠ borderPoint を消していない（⚠ 前の場所の印が残る）");
           else if (throwError < 0) failures.push("drawEdge の中に、境目を頼む所が見つからない（消すのが先かを、見られない）");
           else if (erase > throwError)

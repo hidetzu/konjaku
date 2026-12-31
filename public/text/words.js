@@ -18,7 +18,7 @@
 //     answer.js       そのほかの、画面が共通で使う字
 //     land-cover-classes.js        明治期の 14 区分
 //     verify.js       年代の定義
-//     source/nearby/monuments.js     災害の碑
+//     application/nearby/find-nearby.js     災害の碑
 //     saved-places.js        保存した場所の控え
 //     when.js         時刻の言い方
 //     land.js         同じ土地について「もう取ってあるもの」

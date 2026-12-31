@@ -4,8 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const page = loadScript("application/nearby/find-nearby.js", { setTimeout });
-const { KonjakuFindNearby, KonjakuAnswerType: { createAnswer } } = page;
+const page = loadScript(["application/nearby/find-nearby.js", "text/nearby-words.js", "map/near-mode.js"], { setTimeout });
+const { KonjakuFindNearby, KonjakuAnswerType: { createAnswer }, KonjakuNearbyWords, KonjakuNearbyView: { placeMarks } } = page;
 const { createNearby, createMonumentSource, createWalkSource, createBorderSource, createFindNearbyMonuments } = KonjakuFindNearby;
 
 const ON_WALK = { lon: 139.7996, lat: 35.6719 }, FAR = { lon: 138.6, lat: 36.3 };   // 深川の散歩道の上と、どの道からも遠い所
@@ -192,6 +192,17 @@ test("聞く側が 1 つ落ちても、ほかに届き、間違いは外に出�
   nearby.subscribe(() => { throw new Error("落ちた"); }); nearby.subscribe(() => { told++; });
   nearby.moveTo(ON_WALK); await settle();
   assert.deepEqual([told, errors], [1, ["落ちた"]]);
+});
+
+test("境目が無いときは、わけが何でも、一覧の行も地図の印も作らない。在れば、どちらも 1 つ", async () => {
+  const none = createAnswer({ state: "ok", value: [] }), LOWLAND = { key: "waterBody" }, border = createAnswer({ state: "ok", value: { ...BORDER.value, from: { key: "formerWater" }, to: LOWLAND } });
+  const show = async (answer) => {
+    const { nearby, last } = setUp([none], undefined, [answer]); nearby.moveTo(FAR); await settle();
+    return [KonjakuNearbyWords.nearby(last())?.items.map(({ name }) => name) ?? [], placeMarks(null, last().items, () => [1, 2], [0, 0]).nearby.map(({ kind, x, y }) => [kind, x, y])].map((x) => JSON.stringify(x));
+  };
+  for (const [state, reason] of [["empty", "noBorderWithin"], ["empty", "borderBeyondLimit"], ["partial", "notFullySeen"], ["absent", "noLandformHere"], ["unreachable", "tileUnread"]])
+    assert.deepEqual(await show(createAnswer({ state, reason })), ["[]", "[]"], `${state} ${reason}`);
+  assert.deepEqual(await show(border), [JSON.stringify(["旧水部と水部の境目です"]), JSON.stringify([["border", 1, 2]])]);
 });
 
 test("くわしく画面は 5km まで。1 つも無ければ「無い」で、探した広さを返す", async () => {
