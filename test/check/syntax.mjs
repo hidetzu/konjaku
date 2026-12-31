@@ -27,7 +27,7 @@ import { request } from "node:http";
 import { createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { ROOT, ok, bad, head, src, TOP, pageSrc, htmlFiles, jsFiles } from "./lib.mjs";
+import { ROOT, ok, bad, head, src, TOP, pageSrc, scriptsOf, htmlFiles, jsFiles } from "./lib.mjs";
 import { asScript } from "../unit/lib.mjs";
 
 // ---------- 1. スクリプトの構文 ----------
@@ -68,7 +68,7 @@ for (const f of htmlFiles) {
   const needs = [...pageSrc(f).matchAll(/\b(KonjakuPlaces|Konjaku)\./g)].map((m) => m[1]);
   const wants = new Set(needs.map((n) => (n === "KonjakuPlaces" ? "source/place/search.js" : "source/verify.js")));
   for (const w of wants)
-    src[f].includes(`src="./${w}"`) ? ok(`${f} → ${w}`) : bad(`${f}: ${w} を読み込んでいない`);
+    scriptsOf(src[f]).includes(w) ? ok(`${f} → ${w}`) : bad(`${f}: ${w} を読み込んでいない`);
 }
 
 {

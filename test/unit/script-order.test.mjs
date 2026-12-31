@@ -68,8 +68,8 @@ test("合っていなければ、どれも言う", () => {
   assert.deepEqual(of('<script type="module" src="./e.js"></script>'), ["e.js: import する none.js が無い"]);
 });
 
-test("near-late.js があとから読む部品に、module は混ざっていない（ふつうの script として読むため）", () => {
+test("near-late.js があとから読む部品は、どれも module（ふつうの script では、読めずに落ちる）", () => {
   const files = [...read("map/near-late.js").matchAll(/^(?!\s*\/\/).*$/gm)].flatMap(([line]) => [...line.matchAll(/"\.\/([\w/-]+\.js)"/g)].map((m) => m[1]));
   assert.ok(files.length >= 5, `一覧を読めていない: ${files}`);
-  assert.deepEqual(files.filter((f) => isModule(read(f))), []);
+  assert.deepEqual(files.filter((f) => !isModule(read(f))), []);
 });

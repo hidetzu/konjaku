@@ -1181,7 +1181,7 @@ head("7. 外部から来た文字列");
     });
     needed.length === 0 && bad("esc() を使う画面が 1 枚も見つからない（⚠ この検査が何も見ていない）");
     for (const f of needed)
-      src[f].includes(`src="./text/escape-html.js"`)
+      scriptsOf(src[f]).includes("text/escape-html.js")
         ? ok(`${f} → escape-html.js`)
         : bad(`${f}: esc() を使う JavaScript を読むのに、⚠ escape-html.js を読み込んでいない`);
   }

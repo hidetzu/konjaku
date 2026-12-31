@@ -22,7 +22,7 @@ const sayAround = async (tiles) => {
   const refuse = async () => { throw new Error("読めない"); };
   const elements = {}, $ = (selector) => selector === "#hazard" ? null : (elements[selector] ??= createStub());
   const page = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "text/words.js", "domain/geo.js", "domain/land/land-cover-classes.js", "text/answer.js", "source/land.js", "domain/nearby/map-range.js", "pages/deep.js"], {
-    document: Object.assign(createStub(), { getElementById: () => null }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
+    URL, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: () => null }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
     KonjakuPlaceArg: { MEMORY: "", mapUrl: () => "./" }, KonjakuSaved: { load: () => ({ ok: false }) },
     KonjakuGround: { nearby: refuse }, KonjakuMonument: { nearby: refuse }, KonjakuStatic: { fetchFile: refuse },
     Konjaku: { STATE: { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" }, landform: refuse, meiji: refuse, elevation: refuse, photos: refuse, border: refuse, swaleLegend: refuse,

@@ -7,6 +7,10 @@
 //
 // 読み物の骨組みと、要る script は、deep.html から借りる。
 //   ここに写すと、/deep と 2 つになり、片方だけ直る。広い幅で要るときに 1 回だけ読む。
+import * as KonjakuPlaceArg from "../domain/place/url.js";
+import * as KonjakuStatic from "../source/static-json.js";
+import * as KonjakuAnswer from "../text/answer.js";
+
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);

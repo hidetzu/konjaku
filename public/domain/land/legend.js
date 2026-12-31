@@ -7,26 +7,26 @@
 //
 // 画面も通信も持たない。出せる数は、幅で決まるので渡してもらう。
 //
-// <script src="./domain/land/legend.js"></script> → globalThis.KonjakuLegend（種類 を呼ぶ画面は、domain/land/landform.js も読む）
-(function (g) {
-  "use strict";
+// import で読む。橋は globalThis.KonjakuLegend（種類 を呼ぶ画面は、domain/land/landform.js も読む）
 
-  // 広さ は [区分, 広さ] の並び（Map でもよい）。足元 は、いまいる場所の区分。無ければ null。
-  //   返り: { 出す: [区分], 残り: 数 }。広さが同じなら、渡された順。出せる数を省けば、全部。
-  //   足元の区分が地図に映っていなければ、足さない（色の無い説明になる）。
-  const select = (area, underfoot, capacity = Infinity) => {
-    const order = [...area].sort((a, b) => b[1] - a[1]).map(([landClass]) => landClass);
-    const head = order.filter((landClass) => landClass === underfoot), others = order.filter((landClass) => landClass !== underfoot);
-    const show = [...head, ...others].slice(0, capacity);
-    return { show, rest: order.length - show.length };
-  };
+// 広さ は [区分, 広さ] の並び（Map でもよい）。足元 は、いまいる場所の区分。無ければ null。
+//   返り: { 出す: [区分], 残り: 数 }。広さが同じなら、渡された順。出せる数を省けば、全部。
+//   足元の区分が地図に映っていなければ、足さない（色の無い説明になる）。
+import * as KonjakuLandform from "./landform.js";
 
-  // 区分 → 土地の種類。色を選ぶためだけに使う。画面に出す名前は、区分のまま。どの区分がどの種類かは domain/land/landform.js。
-  //   表が届いていなければ例外。null にすると、「種類が無い」と読み違える。
-  const kind = (landClass) => {
-    const { findLandform, findLandDisplay } = g.KonjakuLandform;
-    return findLandDisplay(findLandform(landClass)?.displayKey)?.landType ?? null;
-  };
+const select = (area, underfoot, capacity = Infinity) => {
+  const order = [...area].sort((a, b) => b[1] - a[1]).map(([landClass]) => landClass);
+  const head = order.filter((landClass) => landClass === underfoot), others = order.filter((landClass) => landClass !== underfoot);
+  const show = [...head, ...others].slice(0, capacity);
+  return { show, rest: order.length - show.length };
+};
 
-  g.KonjakuLegend = { select, kind };
-})(typeof window === "undefined" ? globalThis : window);
+// 区分 → 土地の種類。色を選ぶためだけに使う。画面に出す名前は、区分のまま。どの区分がどの種類かは domain/land/landform.js。
+//   表が届いていなければ例外。null にすると、「種類が無い」と読み違える。
+const kind = (landClass) => {
+  const { findLandform, findLandDisplay } = KonjakuLandform;
+  return findLandDisplay(findLandform(landClass)?.displayKey)?.landType ?? null;
+};
+
+export { select, kind };
+globalThis.KonjakuLegend = { select, kind };   // まだ globalThis から引いている側（画面の検査）のための橋

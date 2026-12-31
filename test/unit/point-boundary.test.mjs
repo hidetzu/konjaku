@@ -106,7 +106,7 @@ const openDeep = async (query, isDone) => {
   const tab = { getItem: () => null, setItem: (key) => { keys.push(key); }, removeItem: () => {} };
   const all = filesOf("deep.html"), screens = ["pages/theme.js", "pages/back.js", "source/measure/measure-send.js"];
   const page = loadScript(all.slice(0, all.indexOf("pages/deep.js") + 1).filter((f) => !screens.includes(f)), {
-    ...TEXT, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
+    ...TEXT, URL, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
     sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),
     fetch: async (url) => {

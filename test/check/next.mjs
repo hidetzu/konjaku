@@ -348,7 +348,7 @@ else {
       const current = [...band.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]).join(" ");
       if (current !== here) failures.push(`${f}: 現在地の印が違う: 「${current}」（「${here}」のはず）`);
       if (/class="foot|foot\.css/.test(src)) failures.push(`${f}: ページの下の案内が戻っている`);
-      const order = ["source/saved/saved-places.js", "pages/saved-count.js", "pages/menu.js"].map((js) => src.indexOf(`src="./${js}"`));
+      const order = ["source/saved/saved-places.js", "pages/saved-count.js", "pages/menu.js"].map((js) => scriptsOf(src).indexOf(js));
       if (order.some((i) => i < 0) || order[0] > order[1]) failures.push(`${f}: saved-places.js・saved-count.js・menu.js の読み込みが欠けているか、順が違う`);
     }
     failures.length
@@ -371,7 +371,7 @@ else {
     if (noIndex.join() !== "404.html") failures.push(`noindex は 404.html だけのはず: ${noIndex.join(" ") || "無い"}`);
     const body = existsSync(join(NEXT, "404.html")) ? readFileSync(join(NEXT, "404.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "") : "";
     const js = [...body.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).join(" ");
-    if (js !== "/pages/theme.js /source/saved/saved-places.js /pages/saved-count.js /pages/menu.js" || (body.match(/<script/g) ?? []).length !== 4) failures.push(`404.html が読むものが違う: ${js}`);
+    if (js !== "/pages/theme.js /pages/saved-count.js /pages/menu.js" || (body.match(/<script/g) ?? []).length !== 3) failures.push(`404.html が読むものが違う: ${js}`);
     if (!body.includes("リンクが古いか、URL が違うのかもしれません。地図から場所を選べます。")) failures.push("404.html に、次にできることの文が無い");
     if (!/<a class="entry__cta" href="\/">地図へ<\/a>/.test(body)) failures.push("404.html から地図へ行けない");
     failures.length
@@ -1443,7 +1443,7 @@ else {
 
     // ⚠ **字は `answer.js` が持つ**（`domain.md`）。⚠ **画面のコードが字を決めない。**
     //   ⚠ **字を書き写さない。**⚠ **製品から借りて、⚠ 画面のコードに無いことを見る。**
-    const band = ans.match(/const BORDER = \{[\s\S]*?\n  \};/)?.[0] ?? "";
+    const band = ans.match(/const BORDER = \{[\s\S]*?\n\};/)?.[0] ?? "";
     if (!band) failures.push("answer.js の BORDER を読めない（⚠ この検査が何も見ていない）");
     else {
       const name = band.match(/name:\s*\([^)]*\)\s*=>\s*`([^`]*)`/)?.[1];

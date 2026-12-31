@@ -68,7 +68,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   if ((mainPart.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.canWrite\) return[\s\S]*?\bsave\(/.test(mainPart))
     offenders.push("saved-places.js の save を、update の外で呼んでいる");
   // 順番を待たずに書くと、ほかのタブの変更を消す。update を呼ぶのは change の中だけ
-  const changeBody = mainPart.match(/const change = [\s\S]*?\n  \}\);/)?.[0] ?? "";
+  const changeBody = mainPart.match(/const change = [\s\S]*?\n\}\);/)?.[0] ?? "";
   const countCalls = (t) => (t.match(/(?<!function )\bupdate\(/g) ?? []).length;
   if (!/locks\.request\(/.test(changeBody) || countCalls(changeBody) !== 2 || countCalls(mainPart) !== 2) offenders.push("saved-places.js の update を、change の外で呼んでいる");
   for (const f of whole) {

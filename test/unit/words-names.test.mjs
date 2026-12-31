@@ -13,7 +13,7 @@ const assertSameNames = (active, text, count) => {
 };
 
 test("下地の出典の字は、2 つの描き方のどちらにも在る", () => {
-  const active = ["map/basemap.js", "map/basemap-vector.js"].flatMap((f) => nameList(f, "g\\.KonjakuWords\\.basemapCredits"));
+  const active = ["map/basemap.js", "map/basemap-vector.js"].flatMap((f) => nameList(f, "(?:g\\.)?KonjakuWords\\.basemapCredits"));
   assertSameNames(active, loadScript("text/words.js").KonjakuWords.basemapCredits, 2);
 });
 

@@ -112,11 +112,11 @@ for (const src of BORROWED) test(`読み物の部品が 1 つ読めなくても�
   assert.deepEqual(listeners, [], "2 度動くと、押したときの動きが 2 重になる");
 });
 
-test("部品の中身が途中で切れていても、黙って空にせず、もう一度押すと読み物が出る", async () => {
-  const { asked, reader } = await openList({ cutOnce: "./domain/geo.js" });
+// もう一度押しても開かない。ブラウザが、読めなかった中身を覚えるため。画面を開き直せば直る。
+//   途中で切れた返事は、ブラウザが「届かない」と数える（上の検査）。ここは、切れた中身が正しい返事として届いたとき
+test("部品の中身が途中で切れていても、黙って空にせず、読めなかったと言う", async () => {
+  const { reader } = await openList({ cutOnce: "./domain/geo.js" });
   assert.ok(await until(() => isMissing(reader)), "読み物が空のまま、読めなかったと言わない");
-  pressAgain(reader);
-  assert.ok(await until(() => reader.shown?.isDoc && asked.includes(SWALE_TILE)), "もう一度押しても、読み物が資料を読みに行かない");
 });
 
 test("答えの見出しが出たあとに例外になっても、出ている読み物を消さない", async () => {

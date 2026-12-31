@@ -3,63 +3,63 @@
 // 地図の上の位置は、拡大の段 z でのタイルの番号で、端数まで持つ。画素で要るときは、使う側が 256 を掛ける。
 // 画面・通信・字は持たない。入れた数だけで答えが決まる。
 //
-// 環境: ブラウザと Node。<script src="./domain/geo.js"></script> → globalThis.KonjakuGeo（domain/displacement.js が先）
-(function (g) {
-  "use strict";
+// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuGeo（domain/displacement.js が先）
 
-  const x = (lon, z) => (lon + 180) / 360 * 2 ** z;
-  const y = (lat, z) => {
-    const r = lat * Math.PI / 180;
-    return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z;
-  };
-  // 点でない物を渡したら例外。住所が NaN のタイルを頼むと、404 を「資料が無い」と読んでしまう。
-  const position = ({ lon, lat }, z) => {
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) throw new TypeError("点ではない物の位置は出せない");
-    return { x: x(lon, z), y: y(lat, z) };
-  };
+import * as KonjakuDisplacement from "./displacement.js";
 
-  const longitude = (x, z) => x / 2 ** z * 360 - 180;
-  const latitude = (y, z) => {
-    const n = Math.PI - 2 * Math.PI * y / 2 ** z;
-    return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-  };
+const x = (lon, z) => (lon + 180) / 360 * 2 ** z;
+const y = (lat, z) => {
+  const r = lat * Math.PI / 180;
+  return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z;
+};
+// 点でない物を渡したら例外。住所が NaN のタイルを頼むと、404 を「資料が無い」と読んでしまう。
+const position = ({ lon, lat }, z) => {
+  if (!Number.isFinite(lon) || !Number.isFinite(lat)) throw new TypeError("点ではない物の位置は出せない");
+  return { x: x(lon, z), y: y(lat, z) };
+};
 
-  // 地球の半径（m）。地図のタイルと同じもの。数は、距離と同じ domain/displacement.js の 1 つを使う。
-  const radius = g.KonjakuDisplacement.EARTH_RADIUS;
-  // タイル 1 枚が、その緯度で何 m か。
-  const tileWidthM = (lat, z) => 2 * Math.PI * radius * Math.cos(lat * Math.PI / 180) / 2 ** z;
+const longitude = (x, z) => x / 2 ** z * 360 - 180;
+const latitude = (y, z) => {
+  const n = Math.PI - 2 * Math.PI * y / 2 ** z;
+  return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+};
 
-  // 区分の形（GeoJSON の geometry）から、面を 1 つずつ取り出す。面は環の並びで、始めが外の縁、残りは穴。
-  const polygons = (shape) => shape?.type === "Polygon" ? [shape.coordinates] : shape?.type === "MultiPolygon" ? shape.coordinates : [];
+// 地球の半径（m）。地図のタイルと同じもの。数は、距離と同じ domain/displacement.js の 1 つを使う。
+const radius = KonjakuDisplacement.EARTH_RADIUS;
+// タイル 1 枚が、その緯度で何 m か。
+const tileWidthM = (lat, z) => 2 * Math.PI * radius * Math.cos(lat * Math.PI / 180) / 2 ** z;
 
-  // 点が、区分の中に在るか。経緯度のまま解く。外の縁の中に在り、どの穴の中にも無いとき、中とする。
-  //   地図の答え（verify.js）と、境目（border.js）が、同じ場所で別の区分を答えないように、ここだけで決める。
-  const isInsideRing = ({ lon: x, lat: y }, ring) => {
-    let isInside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) isInside = !isInside;
+// 区分の形（GeoJSON の geometry）から、面を 1 つずつ取り出す。面は環の並びで、始めが外の縁、残りは穴。
+const polygons = (shape) => shape?.type === "Polygon" ? [shape.coordinates] : shape?.type === "MultiPolygon" ? shape.coordinates : [];
+
+// 点が、区分の中に在るか。経緯度のまま解く。外の縁の中に在り、どの穴の中にも無いとき、中とする。
+//   地図の答え（verify.js）と、境目（border.js）が、同じ場所で別の区分を答えないように、ここだけで決める。
+const isInsideRing = ({ lon: x, lat: y }, ring) => {
+  let isInside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) isInside = !isInside;
+  }
+  return isInside;
+};
+const isInsidePolygon = (point, shape) => polygons(shape).some(([edge, ...hole]) =>
+  edge !== undefined && isInsideRing(point, edge) && !hole.some((ring) => isInsideRing(point, ring)));
+
+// 区分の、おおよその広さ。どれが広いかを決めるためだけに使う。
+//   経緯度のまま計算するので実面積ではない。穴も引かない。順位が出れば足りる。
+const relativeArea = (shape) => {
+  let total = 0;
+  for (const face of polygons(shape)) {
+    const outline = face[0] ?? [];
+    let doubled = 0;
+    for (let i = 0; i < outline.length; i++) {
+      const [x1, y1] = outline[i], [x2, y2] = outline[(i + 1) % outline.length];
+      doubled += x1 * y2 - x2 * y1;
     }
-    return isInside;
-  };
-  const isInsidePolygon = (point, shape) => polygons(shape).some(([edge, ...hole]) =>
-    edge !== undefined && isInsideRing(point, edge) && !hole.some((ring) => isInsideRing(point, ring)));
+    total += Math.abs(doubled) / 2;
+  }
+  return total;
+};
 
-  // 区分の、おおよその広さ。どれが広いかを決めるためだけに使う。
-  //   経緯度のまま計算するので実面積ではない。穴も引かない。順位が出れば足りる。
-  const relativeArea = (shape) => {
-    let total = 0;
-    for (const face of polygons(shape)) {
-      const outline = face[0] ?? [];
-      let doubled = 0;
-      for (let i = 0; i < outline.length; i++) {
-        const [x1, y1] = outline[i], [x2, y2] = outline[(i + 1) % outline.length];
-        doubled += x1 * y2 - x2 * y1;
-      }
-      total += Math.abs(doubled) / 2;
-    }
-    return total;
-  };
-
-  g.KonjakuGeo = { x, y, position, longitude, latitude, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };
-})(typeof window === "undefined" ? globalThis : window);
+export { x, y, position, longitude, latitude, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };
+globalThis.KonjakuGeo = { x, y, position, longitude, latitude, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };   // まだ globalThis から引いている側（画面の検査）のための橋

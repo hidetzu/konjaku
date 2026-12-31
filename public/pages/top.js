@@ -15,12 +15,40 @@
 //
 // ⚠ **`public/` は 1 バイトも変えていない**（`docs/adr/0050`）。
 
+import * as KonjakuModes from "../application/modes.js";
+import * as KonjakuDisplacement from "../domain/displacement.js";
+import * as KonjakuGeo from "../domain/geo.js";
+import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
+import * as KonjakuLegend from "../domain/land/legend.js";
+import * as KonjakuOldWater from "../domain/land/nearest-water.js";
+import * as KonjakuWhere from "../domain/place/place.js";
+import * as KonjakuPlaceArg from "../domain/place/url.js";
+import * as KonjakuPoint from "../domain/point.js";
+import * as KonjakuBasemap from "../map/basemap.js";
+import * as KonjakuHint from "../map/hint.js";
+import * as KonjakuModeBar from "../map/mode-bar.js";
+import * as KonjakuNearLate from "../map/near-late.js";
+import * as KonjakuPhoto from "../map/photo.js";
+import * as KonjakuTap from "../map/tap.js";
+import * as KonjakuStar from "./saved-count.js";
+import * as KonjakuLand from "../source/land.js";
+import * as KonjakuTelemetry from "../source/measure/measure-send.js";
+import * as KonjakuGsiAddressSearch from "../source/place/gsi-address-search.js";
+import * as KonjakuPlaces from "../source/place/search.js";
+import * as KonjakuSaved from "../source/saved/saved-places.js";
+import * as KonjakuStatic from "../source/static-json.js";
+import * as Konjaku from "../source/verify.js";
+import * as KonjakuAnswer from "../text/answer.js";
+import * as KonjakuEsc from "../text/escape-html.js";
+import * as KonjakuWords from "../text/words.js";
+import { createMapHint } from "../components/map-hint/map-hint.js";
+
 (() => {
   "use strict";
 
   const $ = (id) => document.getElementById(id);
   // 外から来た字を画面に出す前に通す。地名も区分名も、こちらが中身を保証できない。
-  const { esc } = window.KonjakuEsc ?? { esc: KonjakuAnswer.withoutMarkup };
+  const { esc } = KonjakuEsc;
   const map = $("map"), q = $("q"), hits = $("hits"), card = $("card");
   // 断りの行。名乗りの行には、名乗りしか書かない。
   //   名乗りは送る・保存と同じ行なので器が狭く（320px で 122px）、断りは必ず切れる。
