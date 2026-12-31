@@ -16,27 +16,27 @@ const PUBLIC = join(import.meta.dirname, "..", "public");
 // 戻る: 狭い幅で、「今昔」の代わりに出す戻る道（行き先と字）。
 export const screen = [
   { file: "index.html", here: "./" },
-  { file: "saved.html", here: "./saved", 戻る: ["./", "地図"] },
-  { file: "deep.html", 戻る: ["./", "地図"] },
-  { file: "take.html", 戻る: ["./saved", "保存した場所"] },
+  { file: "saved.html", here: "./saved", back: ["./", "地図"] },
+  { file: "deep.html", back: ["./", "地図"] },
+  { file: "take.html", back: ["./saved", "保存した場所"] },
   { file: "about.html", here: "./about" },
   { file: "privacy.html", here: "./privacy" },
   { file: "terms.html", here: "./terms" },
-  { file: "404.html", 根: true },
+  { file: "404.html", root: true },
 ];
 
-export const 宛先 = "contact@konjaku.hidetzu.work";
-export const 件名 = "今昔へのご意見・不具合報告";
+export const recipient = "contact@konjaku.hidetzu.work";
+export const mailSubject = "今昔へのご意見・不具合報告";
 export const body = "見ていた場所：\r\n\r\n起きたこと：\r\n";
-export const メール = `mailto:${宛先}?subject=${encodeURIComponent(件名)}&amp;body=${encodeURIComponent(body)}`;
+export const mail = `mailto:${recipient}?subject=${encodeURIComponent(mailSubject)}&amp;body=${encodeURIComponent(body)}`;
 
-export const band = ({ here, 戻る, 根 }) => {
+export const band = ({ here, back, root: isRoot }) => {
   const rowOf = (href, name) =>
     `<a class="menu__item" href="${href}"${href === here ? ' aria-current="page"' : ""}>${name}</a>`;
   const current = (href) => (href === here ? ' aria-current="page"' : "");
   const text = `<header class="brand">
-  <div class="brand__inner page">${戻る ? `
-    <a class="phoneBack" id="phoneBack" href="${戻る[0]}">← ${戻る[1]}</a>` : ""}
+  <div class="brand__inner page">${back ? `
+    <a class="phoneBack" id="phoneBack" href="${back[0]}">← ${back[1]}</a>` : ""}
     <a class="brand__name" href="./">
       <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
       <span class="brand__words"><span class="brand__title">今昔</span><span class="brand__tag">この土地は、昔なんだったのか？</span></span>
@@ -60,35 +60,35 @@ export const band = ({ here, 戻る, 根 }) => {
         </label>
         ${rowOf("./privacy", "プライバシーポリシー")}
         ${rowOf("./terms", "利用規約")}
-        ${rowOf(メール, "ご意見・不具合報告")}
+        ${rowOf(mail, "ご意見・不具合報告")}
       </nav>
     </details>
   </div>
 </header>`;
-  return 根 ? text.replaceAll('="./', '="/') : text;
+  return isRoot ? text.replaceAll('="./', '="/') : text;
 };
 
-const いまの帯 = /<header class="brand">[\s\S]*?<\/header>/g;
-const 件名つき = /href="mailto:[^"?]*\?[^"]*"/g;
+const currentBar = /<header class="brand">[\s\S]*?<\/header>/g;
+const withSubject = /href="mailto:[^"?]*\?[^"]*"/g;
 
 // ずれている画面の名前を返す。書く なら、そろえてから返す。
-export function align({ 書く = false, dir = PUBLIC } = {}) {
+export function align({ write: shouldWrite = false, dir = PUBLIC } = {}) {
   const mismatches = [];
   for (const p of screen) {
     const path = join(dir, p.file), originalHtml = readFileSync(path, "utf8");
-    const count = (originalHtml.match(いまの帯) ?? []).length;
+    const count = (originalHtml.match(currentBar) ?? []).length;
     if (count !== 1) throw new Error(`${p.file} の帯が ${count} 個ある（1 個のはず）`);
-    const after = originalHtml.replace(いまの帯, () => band(p)).replace(件名つき, () => `href="${メール}"`);
+    const after = originalHtml.replace(currentBar, () => band(p)).replace(withSubject, () => `href="${mail}"`);
     if (after === originalHtml) continue;
     mismatches.push(p.file);
-    if (書く) writeFileSync(path, after);
+    if (shouldWrite) writeFileSync(path, after);
   }
   return mismatches;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const 書く = !process.argv.includes("--check");
-  const offset = align({ 書く });
-  console.log(offset.length ? `${書く ? "書き直した" : "帯がずれている"}: ${offset.join(" ")}` : "帯は全部そろっている");
-  if (!書く && offset.length) process.exit(1);
+  const shouldWrite = !process.argv.includes("--check");
+  const offset = align({ write: shouldWrite });
+  console.log(offset.length ? `${shouldWrite ? "書き直した" : "帯がずれている"}: ${offset.join(" ")}` : "帯は全部そろっている");
+  if (!shouldWrite && offset.length) process.exit(1);
 }

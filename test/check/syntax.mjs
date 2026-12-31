@@ -154,7 +154,7 @@ for (const f of htmlFiles) {
     env: { ...process.env, PORT: String(port), SERVE_ROOT: relative(ROOT, join(仮, "public")) },
     stdio: "ignore",
   });
-  const 終わり = new Promise((done) => server.once("close", done));
+  const finished = new Promise((done) => server.once("close", done));
   try {
     let 起きた = "";
     for (let i = 0; i < 100 && 起きた !== "200 入口" && server.exitCode === null; i++) {
@@ -208,7 +208,7 @@ for (const f of htmlFiles) {
     }
   } finally {
     server.kill();
-    await 終わり;
+    await finished;
     rmSync(仮, { recursive: true, force: true });
   }
 }

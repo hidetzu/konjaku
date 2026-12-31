@@ -35,7 +35,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   const a = { lon: 139.7967, lat: 35.6553, at: 1 }, b = { lon: 139.9020, lat: 35.6540, at: 2 };
   const storage = (text, 壊す = {}) => ({ text, 書いた: 0,
     getItem() { if (壊す.load) throw new Error("読めない"); return this.text; },
-    setItem(k, v) { if (壊す.書く) throw new Error("容量切れ"); this.text = v; this.書いた++; } });
+    setItem(k, v) { if (壊す.write) throw new Error("容量切れ"); this.text = v; this.書いた++; } });
   const add = (l) => S.add(l, b);
   const 普通 = storage(JSON.stringify([a])), r1 = S.update(普通, add);
   const isSecond = S.update(普通, add);
@@ -49,7 +49,7 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   外す.ok && restore.ok && rest === JSON.stringify([名だけ]) && 戻り === 半端の前
     ? ok("一部の行だけ読めない控えは、読める行が 0 件になっても書けて、読めない行を残す")
     : bad(`一部の行だけ読めない控えの変え方が違う（${JSON.stringify([外す, rest, restore, 戻り])}）`);
-  const 満杯 = storage(JSON.stringify([a]), { 書く: true }), r3 = S.update(満杯, add);
+  const 満杯 = storage(JSON.stringify([a]), { write: true }), r3 = S.update(満杯, add);
   r1.ok && JSON.parse(普通.text).length === 2 && isSecond.ok && 普通.書いた === 1
     && まだ無い.text && JSON.parse(まだ無い.text).length === 1
     && r2.every((r) => !r.ok && r.list === null) && hasFailed.every((s, i) => s.text === before[i] && !s.書いた)
@@ -179,8 +179,8 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
     const 重なり = [...count].filter(([, n]) => n > 1).map(([k]) => k).sort();
     const 申告 = [...(t.unresolved ?? [])].sort();
     // ⚠ **残っている重なりを、⚠ 表が自分で申告しているか。**⚠ **黙って持たない。**
-    const 一致 = 重なり.length === 申告.length && 重なり.every((v, i) => v === 申告[i]);
-    一致
+    const isSame = 重なり.length === 申告.length && 重なり.every((v, i) => v === 申告[i]);
+    isSame
       ? ok(`市区町村の表は、⚠ 残っている同名を自分で申告している（⚠ ${name.length} 件中 ${重なり.length} 件 ／ ⚠ ${重なり.join("・") || "無し"}）`)
       : bad(`市区町村の表の同名が、⚠ 申告と合っていない（⚠ 実際 ${重なり.join("・") || "無し"} ／ ⚠ 申告 ${申告.join("・") || "無し"}）`);
 

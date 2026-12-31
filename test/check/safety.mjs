@@ -446,25 +446,25 @@ head("1.8 計測を読む口（npm run stats）");
       failures.push(`import しただけで本体が走った（⚠ ${actual.length} 行出した。⚠ 本番の D1 を叩きに行く）`);
     if (M && !M.__test) failures.push("stats.mjs が __test を出していない（⚠ 幅を確かめられない）");
     else if (M) {
-      const { 見た目の幅, 表にする } = M.__test;
-      if (見た目の幅("出来事") !== 6) failures.push(`日本語を 2 幅で数えていない: 出来事 → ${見た目の幅("出来事")}`);
-      if (見た目の幅("page_load") !== 9) failures.push(`半角を 1 幅で数えていない: page_load → ${見た目の幅("page_load")}`);
+      const { displayWidth, formatTable } = M.__test;
+      if (displayWidth("出来事") !== 6) failures.push(`日本語を 2 幅で数えていない: 出来事 → ${displayWidth("出来事")}`);
+      if (displayWidth("page_load") !== 9) failures.push(`半角を 1 幅で数えていない: page_load → ${displayWidth("page_load")}`);
       // ⚠ **見出しと罫線と中身の 3 行が、⚠ 同じ見た目の幅であること**
       // ⚠ **末尾の余白は落とさない。**⚠ **落とすと、⚠ 最後の列だけ短く見える**
       //   （⚠ 見出し `n` が 1 幅・中身 `14` が 2 幅。⚠ 見た目はずれていない）。
       //   ⚠ **一度そう書いて、⚠ この検査が嘘の不具合を報告した**（2026-09-06）。
-      const rowList = 表にする([{ day: "2026-09-06", 出来事: "page_load", n: 14 }]).split("\n");
-      const 幅たち = [...new Set(rowList.map(見た目の幅))];
+      const rowList = formatTable([{ day: "2026-09-06", 出来事: "page_load", n: 14 }]).split("\n");
+      const 幅たち = [...new Set(rowList.map(displayWidth))];
       if (rowList.length !== 3) failures.push(`表が 3 行になっていない（${rowList.length} 行）`);
-      else if (幅たち.length !== 1) failures.push(`表の幅が揃っていない: ${rowList.map(見た目の幅).join(" / ")}`);
-      if (!/（0 件）/.test(表にする([]))) failures.push("0 件のときに、⚠ そう言っていない");
+      else if (幅たち.length !== 1) failures.push(`表の幅が揃っていない: ${rowList.map(displayWidth).join(" / ")}`);
+      if (!/（0 件）/.test(formatTable([]))) failures.push("0 件のときに、⚠ そう言っていない");
 
       // ⚠ **⑥ 読めなかったときに、⚠ 理由が出ること**（2026-09-08。⚠ 実際に踏んだ）。
       //   ⚠ **`e.message` は `Command failed: … --command <SQL 全文>` で始まる。**
       //   ⚠ **前から切ると、⚠ SQL が字数を食い、⚠ 理由が押し出される。**
       //   ⚠ **「読めなかった」とだけ出ると、⚠ こちらの不具合か相手の都合かを分けられない**
       //     （`CLAUDE.md` §9。⚠ **落ちた ≠ 狙った理由で落ちた**）。
-      const reason = M.__test.読めなかった理由;
+      const reason = M.__test.readFailureReason;
       if (typeof reason !== "function") failures.push("stats.mjs が 読めなかった理由 を出していない");
       else {
         const 長いSQL = "SELECT " + "created_at AS 日, ".repeat(30) + "1";
@@ -504,21 +504,21 @@ head("1.8 計測を読む口（npm run stats）");
               if (n <= 落ちる回数) { const e = new Error("Command failed: npx"); e.status = 1; throw e; }
               return ["ok"]; };
           };
-          // ⚠ **`打つ` と同じ形を、⚠ ここで組み立て直さない。**⚠ **本体から借りる。**
-          const 打つ = M.__test.打つを作る?.(create(1), () => "code=1");
-          if (typeof 打つ !== "function") failures.push("stats.mjs が 打つを作る を出していない（⚠ やり直しを確かめられない）");
+          // ⚠ **`run` と同じ形を、⚠ ここで組み立て直さない。**⚠ **本体から借りる。**
+          const run = M.__test.createRunner?.(create(1), () => "code=1");
+          if (typeof run !== "function") failures.push("stats.mjs が createRunner を出していない（⚠ やり直しを確かめられない）");
           else {
             走り.length = 0;
             // ⚠ **投げてきたら、⚠ それ自体が「やり直していない」**（⚠ 検査ごと止めない）。
             //   ⚠ **try で受けないと、⚠ 節が丸ごと落ちて、⚠ 素通りに見える**（`CLAUDE.md` §9）。
             let r = null, 投げた = null;
-            try { r = 打つ("SELECT 1", "1. 日ごとの本数"); } catch (e) { 投げた = String(e?.message ?? e).slice(0, 60); }
+            try { r = run("SELECT 1", "1. 日ごとの本数"); } catch (e) { 投げた = String(e?.message ?? e).slice(0, 60); }
             if (投げた) failures.push(`1 回落ちただけで投げている（⚠ やり直していない）: ${投げた}`);
             else if (JSON.stringify(r) !== JSON.stringify(["ok"])) failures.push(`やり直しても通っていない: ${JSON.stringify(r)}`);
             if (!投げた && 走り.length !== 2) failures.push(`叩いた回数が ${走り.length}（⚠ 2 のはず。⚠ 1 回だけやり直す）`);
           }
           // ⚠ **2 回とも落ちたら、⚠ 投げること**（⚠ 握りつぶさない）
-          const 打つ2 = M.__test.打つを作る?.(create(9), () => "code=1");
+          const 打つ2 = M.__test.createRunner?.(create(9), () => "code=1");
           if (typeof 打つ2 === "function") {
             走り.length = 0;
             let 投げた = false;
@@ -541,8 +541,8 @@ head("1.8 計測を読む口（npm run stats）");
         //     ⚠ 上の 3 つは緑のままだった。**⚠ **切り出しただけでは、⚠ 何も直っていない。**
         // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5。⚠ **落とさないと、⚠ 説明の字を拾う**）。
         const コード = (await readFile(P, "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-        const 使った = (コード.match(/読めなかった理由\s*\(/g) ?? []).length;
-        if (使った < 1) failures.push("読めなかった理由 を、⚠ 定義しただけで、⚠ 出すところで使っていない");
+        const 使った = (コード.match(/readFailureReason\s*\(/g) ?? []).length;
+        if (使った < 1) failures.push("readFailureReason を、⚠ 定義しただけで、⚠ 出すところで使っていない");
         if (/String\(\s*e\.message\s*\)\s*\.slice|e\.message\s*\)\s*\.slice\(\s*0/.test(コード))
           failures.push("エラーの本文を、⚠ 前から切っている（⚠ コマンド行に理由が押し出される）");
       }
@@ -604,7 +604,7 @@ head("1.9 計測の集計（訪問の入口）");
         + " VALUES (?, ?, ?, ?, ?, ?)");
       for (const r of JSON.parse(row)) ins.run(...r);
       const 出 = [];
-      for (const q of __test.問い) 出.push({ heading: q.heading, rows: d.prepare(q.sql.replace(/\\s+/g, " ")).all() });
+      for (const q of __test.query) 出.push({ heading: q.heading, rows: d.prepare(q.sql.replace(/\\s+/g, " ")).all() });
       process.stdout.write(JSON.stringify(出));
     })().catch((e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); });
   `;
@@ -750,20 +750,20 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       if (new RegExp(`\\b${語}\\b`).test(src.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1")))
         failures.push(`gate.mjs が ${語} を持っている（⚠ 読むだけの口）`);
     // ⚠ **叩き方を stats から借りていること**（⚠ 同じ問いに答える実装を 2 つ持たない）
-    if (!/打つを作る/.test(src)) failures.push("gate.mjs が、⚠ stats の 打つを作る を使っていない（⚠ やり直しが効かない）");
+    if (!/createRunner/.test(src)) failures.push("gate.mjs が、⚠ stats の createRunner を使っていない（⚠ やり直しが効かない）");
 
     const M = await import(P).catch((e) => { failures.push(`gate.mjs を読めない: ${e.message}`); return null; });
     const G = M?.__gate;
     if (!G) failures.push("gate.mjs が __gate を出していない（⚠ この検査が何も見ていない）");
     else {
       // ⚠ **分母が足りないときは「まだ言えない」**（⚠ ここが本体）
-      const 少ない = G.判定する({ visit: 3, 調べた訪問: 2, 自分で選んだ訪問: 1, verdict: 5,
-                                  深掘り訪問: 1, share: 0, 保存: 0 });
+      const 少ない = G.judge({ visit: 3, searchedVisits: 2, selfChosenVisits: 1, verdict: 5,
+                                  deepVisits: 1, share: 0, save: 0 });
       if (少ない.some((x) => x.verdict !== "まだ言えない"))
         failures.push(`分母が足りないのに読んでいる: ${少ない.filter((x) => x.verdict !== "まだ言えない").map((x) => x.name).join("、")}`);
       // ⚠ **足りていれば読める**
-      const 多い = G.判定する({ visit: 79, 調べた訪問: 59, 自分で選んだ訪問: 32, verdict: 455,
-                                深掘り訪問: 14, share: 10, 保存: 3 });
+      const 多い = G.judge({ visit: 79, searchedVisits: 59, selfChosenVisits: 32, verdict: 455,
+                                deepVisits: 14, share: 10, save: 3 });
       if (多い.some((x) => x.verdict !== "読める"))
         failures.push(`分母が足りているのに読めていない: ${多い.filter((x) => x.verdict !== "読める").map((x) => x.name).join("、")}`);
       // ⚠ **「調べた率」と「自分で選んだ率」を、⚠ 別の率として出すこと**（2026-10-10 に足した）。
@@ -780,13 +780,13 @@ head("1.9 成長と健康を判定する口（npm run gate）");
         // ⚠ **同じ分子を 2 つの率に使っていないこと**（⚠ 名前だけ変えても意味が無い）
         const 調 = 多い.find((x) => x.name === "調べた率");
         const 自 = 多い.find((x) => x.name === "自分で選んだ率");
-        if (調 && 自 && 調.分子 === 自.分子)
-          failures.push(`調べた率と自分で選んだ率が同じ分子（${調.分子}）を使っている`);
+        if (調 && 自 && 調.numerator === 自.numerator)
+          failures.push(`調べた率と自分で選んだ率が同じ分子（${調.numerator}）を使っている`);
       }
       // ⚠ **数える入口が 3 つであること**（⚠ `default` と `link` は人が選んでいない）。
       //   ⚠ **`measure.js` の `ENTRIES` の部分集合であること**（⚠ 列挙の外の字を数えない）。
       {
-        const entry = G.自分で選んだ入口;
+        const entry = G.SELF_CHOSEN_ENTRIES;
         if (!Array.isArray(entry)) failures.push("gate.mjs が 自分で選んだ入口 を出していない");
         else {
           for (const needed of ["map", "search", "here"])
@@ -807,9 +807,9 @@ head("1.9 成長と健康を判定する口（npm run gate）");
         }
       }
       // ⚠ **`docs/adr/0010` の 100 を踏襲していること**（⚠ 勝手に緩めない）
-      if (G.最小の分母?.["判定"] !== 100) failures.push(`判定の最小の分母が ${G.最小の分母?.["判定"]}（⚠ 決めたのは 100）`);
+      if (G.MIN_DENOMINATOR?.["判定"] !== 100) failures.push(`判定の最小の分母が ${G.MIN_DENOMINATOR?.["判定"]}（⚠ 決めたのは 100）`);
       // ⚠ **成長の線を持っていること**
-      if (typeof G.止まっている線 !== "number") failures.push("成長の線（止まっている線）を持っていない");
+      if (typeof G.stalledLines !== "number") failures.push("成長の線（止まっている線）を持っていない");
       // ⚠ **成長の判定にも、⚠ 最小の分子が在ること**（2026-10-10 に足した）。
       //
       // ⚠ **実際に踏んだ**: ⚠ **直近 14 日の外からの訪問が 1 件のとき、
@@ -818,43 +818,43 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       // ⚠ **健康側には最小の分母があるのに、⚠ 成長側には無かった。**
       //   ⚠ **`docs/adr/0010` が「小さい分母で次の判断を決めない」と書いている。**
       // ⚠ **見るのは、⚠ 分子を動かしたときに判定が変わる形**（⚠ 字の有無だけでは見えない）。
-      if (typeof G.成長を判定する !== "function")
+      if (typeof G.judgeGrowth !== "function")
         failures.push("gate.mjs が 成長を判定する を出していない（⚠ 成長の判定を外から試せない）");
       else {
-        const 試す = (直近の件数) =>
-          G.成長を判定する({ 外からの訪問: 33, 経過日数: 34, 直近の件数, 直近の日数: 14 });
+        const 試す = (recentCount) =>
+          G.judgeGrowth({ externalVisits: 33, elapsedDays: 34, recentCount, recentDays: 14 });
         // ⚠ **線の件数は、⚠ 線から出していること**（⚠ 書き写した定数だと、⚠ 線を変えてもずれる）
-        const 線の件数 = Math.ceil(G.止まっている線 * 14);
-        if (試す(0).線の件数 !== 線の件数)
-          failures.push(`成長の最小の分子が線から出ていない（線 ${G.止まっている線} × 14 = ${線の件数} ／ 出たのは ${試す(0).線の件数}）`);
-        if (線の件数 < 2)
-          failures.push(`成長の最小の分子が ${線の件数} 件（⚠ 1 件で向きを決めることになる）`);
+        const countOnLine = Math.ceil(G.stalledLines * 14);
+        if (試す(0).countOnLine !== countOnLine)
+          failures.push(`成長の最小の分子が線から出ていない（線 ${G.stalledLines} × 14 = ${countOnLine} ／ 出たのは ${試す(0).countOnLine}）`);
+        if (countOnLine < 2)
+          failures.push(`成長の最小の分子が ${countOnLine} 件（⚠ 1 件で向きを決めることになる）`);
         // ⚠ **0 件は観測なので言える**
         if (!/1 件も無い/.test(試す(0).verdict))
           failures.push(`外から 0 件のときに、⚠ そう言っていない: ${試す(0).verdict}`);
         // ⚠ **ここが本体。**⚠ **線に届かない分子で、⚠ 向きを断じないこと**
-        for (const n of [1, 線の件数 - 1]) {
+        for (const n of [1, countOnLine - 1]) {
           const t = 試す(n);
           if (t.verdict === "動いている")
-            failures.push(`外から ${n} 件（線 ${線の件数} 件の下）なのに「動いている」と言っている`);
+            failures.push(`外から ${n} 件（線 ${countOnLine} 件の下）なのに「動いている」と言っている`);
           if (/止まって/.test(t.verdict))
             failures.push(`外から ${n} 件で「⚠ 止まっている」と断じている（⚠ 小さい分子で向きを決めない）: ${t.verdict}`);
           if (!/読めない/.test(t.verdict))
             failures.push(`外から ${n} 件なのに、⚠ 読めないと言っていない: ${t.verdict}`);
-          if (t.読むのに足りない !== 線の件数 - n)
-            failures.push(`あと何件かが合わない（${n} 件 → あと ${t.読むのに足りない} ／ 正は ${線の件数 - n}）`);
+          if (t.insufficient !== countOnLine - n)
+            failures.push(`あと何件かが合わない（${n} 件 → あと ${t.insufficient} ／ 正は ${countOnLine - n}）`);
         }
         // ⚠ **届いたら動いていると言うこと**（⚠ でないと、⚠ 何件でも読めないになる）
-        if (試す(線の件数).verdict !== "動いている")
-          failures.push(`線（${線の件数} 件）に届いたのに「動いている」と言わない: ${試す(線の件数).verdict}`);
-        if (試す(線の件数).読むのに足りない !== 0)
+        if (試す(countOnLine).verdict !== "動いている")
+          failures.push(`線（${countOnLine} 件）に届いたのに「動いている」と言わない: ${試す(countOnLine).verdict}`);
+        if (試す(countOnLine).insufficient !== 0)
           failures.push("線に届いたのに、⚠ まだ足りないと言っている");
       }
       // ⚠ **1 日あたりの分母が「経過した日数」であること**（2026-10-10 に直した）。
       //   ⚠ **記録がある日だけを分母にすると、⚠ 1 日あたりが過大に出る**
       //     （⚠ 実測 2026-10-09: 33 ÷ 26 = 1.27 と出ていたが、⚠ 経過は 34 日で 0.97）。
-      if (!/経過日数/.test(G.SQL ?? ""))
-        failures.push("gate.mjs の SQL が 経過日数 を取っていない（⚠ 1 日あたりの分母が、記録のある日になる）");
+      if (!/elapsedDays/.test(G.SQL ?? ""))
+        failures.push("gate.mjs の SQL が elapsedDays を取っていない（⚠ 1 日あたりの分母が、記録のある日になる）");
       // ⚠ **共有のループを、⚠ 倍率で出さないこと**（2026-10-10 に足した）。
       //
       // ⚠ **実際に踏んだ**: ⚠ **「共有された 10 件 ／ 共有リンクで開かれた 23 件（2.3 倍）」と
@@ -862,12 +862,12 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       //   ⚠ **`link` は「URL に場所が入っていた」だけ**（⚠ サイト内で深掘りへ進むたび付く）。
       //   ⚠ **実測（2026-10-10・全期間 80 訪問）**: ⚠ **`link` で始まった訪問は 2 件。**
       //   ⚠ **この「2.3 倍」を根拠に「共有のループは回っている」と、⚠ 実際に判断していた。**
-      if (typeof G.共有を読む !== "function")
+      if (typeof G.readShares !== "function")
         failures.push("gate.mjs が 共有を読む を出していない（⚠ 共有の読み方を外から試せない）");
       else {
         // ⚠ **倍率を返さないこと**（⚠ 鍵の名前で見る。⚠ 割った数を 1 つも持たない）
-        const r = G.共有を読む({ share: 10, 場所つき_サイト内: 1, 場所つき_direct: 1, 場所つき_外から: 0 });
-        const 倍 = Object.keys(r).filter((k) => /倍|率/.test(k));
+        const r = G.readShares({ share: 10, withPlaceInternal: 1, withPlaceDirect: 1, withPlaceExternal: 0 });
+        const 倍 = Object.keys(r).filter((k) => /倍|率|ratio|times|multiple|rate$/i.test(k));
         if (倍.length) failures.push(`共有を読む が倍率を返している（${倍.join("、")}）`);
         // ⚠ **外から 0 件で direct が在るときは、⚠ 「読めない」と言うこと**
         if (!/読めない/.test(r.verdict))
@@ -875,14 +875,14 @@ head("1.9 成長と健康を判定する口（npm run gate）");
         if (/回っている|届いている/.test(r.verdict))
           failures.push(`共有のループが回っていると言っている: ${r.verdict}`);
         // ⚠ **どちらも 0 件なら、⚠ 1 件も無いと言うこと**（⚠ これは観測なので言える）
-        const 皆無 = G.共有を読む({ share: 10, 場所つき_サイト内: 5, 場所つき_direct: 0, 場所つき_外から: 0 });
+        const 皆無 = G.readShares({ share: 10, withPlaceInternal: 5, withPlaceDirect: 0, withPlaceExternal: 0 });
         if (!/1 件も無い/.test(皆無.verdict))
           failures.push(`外から 0 件・direct 0 件のときに、⚠ そう言っていない: ${皆無.verdict}`);
         // ⚠ **外から在るときは、⚠ 件数を言うこと**
-        const present = G.共有を読む({ share: 10, 場所つき_サイト内: 1, 場所つき_direct: 2, 場所つき_外から: 3 });
+        const present = G.readShares({ share: 10, withPlaceInternal: 1, withPlaceDirect: 2, withPlaceExternal: 3 });
         if (!/3 件/.test(present.verdict)) failures.push(`外から 3 件なのに、⚠ 件数を言っていない: ${present.verdict}`);
         // ⚠ **サイト内の移動を、⚠ 外から開かれた件数に混ぜていないこと**
-        if (present.外から開かれた !== 3 || present.サイト内の移動 !== 1)
+        if (present.openedExternally !== 3 || present.internalMoves !== 1)
           failures.push(`サイト内の移動と、⚠ 外から開かれた件数が混ざっている（${JSON.stringify(present)}）`);
       }
       // ⚠ **「場所つき URL で始まった訪問」は、⚠ 訪問の最初の入口で見ること。**
@@ -890,38 +890,38 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       if (!/訪問の最初の入口/.test(G.SQL ?? ""))
         failures.push("gate.mjs の SQL が 訪問の最初の入口 で結んでいない（⚠ 行のまま数えると本数になる）");
       // ⚠ **`stats` から借りていること**（⚠ 定義を 2 つ持たない）
-      if (!/入口を作る/.test(src))
-        failures.push("gate.mjs が、⚠ stats の 入口を作る を使っていない（⚠ 定義が 2 つになる）");
+      if (!/buildEntry/.test(src))
+        failures.push("gate.mjs が、⚠ stats の buildEntry を使っていない（⚠ 定義が 2 つになる）");
       // ⚠ **窓（`--since`）を、⚠ 黙って既定に落とさないこと**（2026-10-10 に足した）。
       //   ⚠ **渡し方を間違えたまま既定の 14 日で数えると、⚠ 違う窓の数字を出す**（`CLAUDE.md` §6）。
       //   ⚠ **線は窓の長さに合わせて伸びること**（⚠ 固定の 7 件だと、⚠ 短い窓で必ず「届かない」）。
-      if (typeof G.窓を読む !== "function")
+      if (typeof G.parseWindow !== "function")
         failures.push("gate.mjs が 窓を読む を出していない（⚠ 窓の決め方を外から試せない）");
       else {
         const today = new Date("2026-10-10T00:00:00Z");
-        const 既定 = G.窓を読む([], today);
+        const 既定 = G.parseWindow([], today);
         if (既定.days !== 14) failures.push(`窓の既定が ${既定.days} 日（⚠ 14 日のはず）`);
-        if (既定.誤り) failures.push(`何も渡していないのに誤りと言う: ${既定.誤り}`);
+        if (既定.error) failures.push(`何も渡していないのに誤りと言う: ${既定.error}`);
         // ⚠ **始めの日も入れて数えること**（⚠ 当日に打ったなら 1 日）
-        const 当日 = G.窓を読む(["--since=2026-10-10"], today);
+        const 当日 = G.parseWindow(["--since=2026-10-10"], today);
         if (当日.days !== 1) failures.push(`当日の窓が ${当日.days} 日（⚠ 1 日のはず）`);
-        const 十日 = G.窓を読む(["--since=2026-10-01"], today);
+        const 十日 = G.parseWindow(["--since=2026-10-01"], today);
         if (十日.days !== 10) failures.push(`2026-10-01 からの窓が ${十日.days} 日（⚠ 10 日のはず）`);
         if (!/2026-10-01/.test(十日.SQL ?? "")) failures.push(`窓の SQL がその日を指していない: ${十日.SQL}`);
         // ⚠ **渡し方が違うものは、⚠ 誤りと言うこと**（⚠ 既定に落とさない）
         for (const 悪い of ["--since=2026/10/01", "--since=10-01", "--since=2026-13-45", "--since=2099-01-01"]) {
-          const w = G.窓を読む([悪い], today);
-          if (!w.誤り) failures.push(`${悪い} を受け入れている（⚠ 窓 ${w.name}）`);
+          const w = G.parseWindow([悪い], today);
+          if (!w.error) failures.push(`${悪い} を受け入れている（⚠ 窓 ${w.name}）`);
         }
         // ⚠ **先の日と言うときは、⚠ 今日が何日かを添えること**（2026-10-10 に足した）。
         //   ⚠ **自分で躓いた**: ⚠ **出した日を渡して「先の日」と言われ、⚠ 理由が分からなかった。**
-        const linkTarget = G.窓を読む(["--since=2026-10-11"], today);
-        if (!/2026-10-10/.test(linkTarget.誤り ?? ""))
-          failures.push(`先の日のとき、⚠ 今日が何日かを言っていない: ${linkTarget.誤り}`);
+        const linkTarget = G.parseWindow(["--since=2026-10-11"], today);
+        if (!/2026-10-10/.test(linkTarget.error ?? ""))
+          failures.push(`先の日のとき、⚠ 今日が何日かを言っていない: ${linkTarget.error}`);
         // ⚠ **線が窓の長さに合わせて伸びること**
-        const 短い = G.成長を判定する({ 外からの訪問: 33, 経過日数: 34, 直近の件数: 0, 直近の日数: 10 });
-        if (短い.線の件数 !== Math.ceil(G.止まっている線 * 10))
-          failures.push(`10 日の窓の線が ${短い.線の件数} 件（⚠ ${Math.ceil(G.止まっている線 * 10)} 件のはず）`);
+        const short = G.judgeGrowth({ externalVisits: 33, elapsedDays: 34, recentCount: 0, recentDays: 10 });
+        if (short.countOnLine !== Math.ceil(G.stalledLines * 10))
+          failures.push(`10 日の窓の線が ${short.countOnLine} 件（⚠ ${Math.ceil(G.stalledLines * 10)} 件のはず）`);
       }
       // 入口の値から数える行のそばで、思い出しただけの訪問も入りうると断っていること。いつからかも言う（数をその日をまたいで比べないため）。
       //   本物を走らせて、出た字で見る。npx は偽物で、PATH にはそれしか無い（本番の DB へは届かない）。
@@ -930,9 +930,9 @@ head("1.9 成長と健康を判定する口（npm run gate）");
       {
         const 仮 = await mkdtemp(join(tmpdir(), "konjaku-gate-"));
         try {
-          const row = { visit: 79, 調べた訪問: 59, 自分で選んだ訪問: 32, verdict: 455, 深掘り訪問: 14, share: 10, 保存: 3,
-            場所つき訪問: 2, 場所つき_サイト内: 1, 場所つき_direct: 1, 場所つき_外から: 0, 入口の記録なし: 18,
-            外からの訪問: 33, 最初の日: "2026-09-06", 経過日数: 34, 記録のある日: 26, 窓の外から: 1 };
+          const row = { visit: 79, searchedVisits: 59, selfChosenVisits: 32, verdict: 455, deepVisits: 14, share: 10, save: 3,
+            visitsWithPlace: 2, withPlaceInternal: 1, withPlaceDirect: 1, withPlaceExternal: 0, visitsWithoutEntry: 18,
+            externalVisits: 33, firstDay: "2026-09-06", elapsedDays: 34, recordedDays: 26, recentExternalVisits: 1 };
           await writeFile(join(仮, "npx"), `#!${process.execPath}\nconsole.log(${JSON.stringify(JSON.stringify([{ results: [row] }]))});\n`, { mode: 0o755 });
           const r = spawnSync(process.execPath, [P], { env: { PATH: 仮, HOME: 仮, npm_config_offline: "true" }, encoding: "utf8", timeout: 20000 });
           const actual = (r.stdout ?? "").split("\n");
@@ -961,9 +961,9 @@ head("計測が読めなかったとき");
 //   npx は偽物で、PATH にはそれしか無い（本番の DB へは届かない）。偽物は、呼ばれるたびに控えを 1 行足し、台本の順に返す。
 {
   const failures = [];
-  const 良 = { 出: JSON.stringify([{ results: [{ visit: 79, 調べた訪問: 59, 自分で選んだ訪問: 32, verdict: 455, 深掘り訪問: 14,
-    share: 10, 保存: 3, 場所つき訪問: 2, 場所つき_サイト内: 1, 場所つき_direct: 1, 場所つき_外から: 0, 入口の記録なし: 18,
-    外からの訪問: 33, 最初の日: "2026-09-06", 経過日数: 34, 記録のある日: 26, 窓の外から: 1 }] }]) };
+  const 良 = { 出: JSON.stringify([{ results: [{ visit: 79, searchedVisits: 59, selfChosenVisits: 32, verdict: 455, deepVisits: 14,
+    share: 10, save: 3, visitsWithPlace: 2, withPlaceInternal: 1, withPlaceDirect: 1, withPlaceExternal: 0, visitsWithoutEntry: 18,
+    externalVisits: 33, firstDay: "2026-09-06", elapsedDays: 34, recordedDays: 26, recentExternalVisits: 1 }] }]) };
   const 駄目 = { 誤: "偽の通信の失敗", 終: 1 };
   const 未ログイン = { 誤: "In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN environment variable for wrangler to work.", 終: 1 };
   const 結果なし = { 出: JSON.stringify([{ success: false }]) };
@@ -989,7 +989,7 @@ process.exitCode = 返.終 ?? 0;
     } finally { await rm(仮, { recursive: true, force: true }); }
   };
 
-  const 本数 = (await import(join(ROOT, "scripts", "stats.mjs"))).__test.問い.length;
+  const 本数 = (await import(join(ROOT, "scripts", "stats.mjs"))).__test.query.length;
   // [道具, 場面, 台本, 叩く回数, 終了コード, { 字: 出る回数 }]
   const 通った = "やり直して通った", 欠けた = "本を読めなかった", needed = "ログインが要る", 零 = "（0 件）";
   const 場面 = [
@@ -1008,14 +1008,14 @@ process.exitCode = 返.終 ?? 0;
   ];
   for (const [道具, name, 台本, 回数, 終, 字たち] of 場面) {
     const r = await 走らせる(道具, 台本);
-    const 違い = [];
-    if (r.回数 !== 回数) 違い.push(`叩いた回数が ${r.回数}（${回数} のはず）`);
-    if (r.終 !== 終) 違い.push(`終了コードが ${r.終}（${終} のはず）`);
+    const differences = [];
+    if (r.回数 !== 回数) differences.push(`叩いた回数が ${r.回数}（${回数} のはず）`);
+    if (r.終 !== 終) differences.push(`終了コードが ${r.終}（${終} のはず）`);
     for (const [text, n] of Object.entries(字たち)) {
       const actual = r.text.split(text).length - 1;
-      if (actual !== n) 違い.push(`「${text}」が ${actual} 回（${n} 回のはず）`);
+      if (actual !== n) differences.push(`「${text}」が ${actual} 回（${n} 回のはず）`);
     }
-    if (違い.length) failures.push(`${道具}「${name}」: ${違い.join("、")}`);
+    if (differences.length) failures.push(`${道具}「${name}」: ${differences.join("、")}`);
   }
   failures.length ? bad(`計測が読めなかったときの言い方が違う: ${failures.join(" ／ ")}`)
     : ok(`計測が読めなかったら、読めたとも 0 件とも言わない（偽の wrangler で ${場面.length} 場面。ログインは 1 回だけ言う）`);

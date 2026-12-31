@@ -83,7 +83,7 @@ head("記録の日付と、読む側の「今日」は、日本時間の 0 時�
     const r = spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(timer)}`,
       join(ROOT, "scripts", name), "--sql", ...引数],
       { env: { PATH: "/nonexistent", HOME: "/nonexistent", npm_config_offline: "true", TZ }, encoding: "utf8", timeout: 20000 });
-    return { actual: `${r.stdout ?? ""}${r.stderr ?? ""}`, 終わり: r.status };
+    return { actual: `${r.stdout ?? ""}${r.stderr ?? ""}`, finished: r.status };
   };
   // gate の「時点」は、叩いたあとにしか出ない。日付の式を自分で持っていないことを、字で見る。
   //   資料を作る道具と、検索の検査も同じ。UTC で作ると、朝 9 時までに動かしたとき、前の日の日付が付く。
@@ -106,7 +106,7 @@ head("記録の日付と、読む側の「今日」は、日本時間の 0 時�
     for (const TZ of ["Asia/Tokyo", "America/Los_Angeles"]) {
       const s = 走らせる("stats.mjs", now, TZ), g = 走らせる("gate.mjs", now, TZ);
       const いつ = `${t}（${TZ}）`;
-      if (s.終わり !== 0 || g.終わり !== 0) { failures.push(`${いつ}: 走らない: ${(s.終わり ? s : g).actual.slice(0, 200)}`); continue; }
+      if (s.finished !== 0 || g.finished !== 0) { failures.push(`${いつ}: 走らない: ${(s.finished ? s : g).actual.slice(0, 200)}`); continue; }
       if (!s.actual.includes(`${today} 時点`)) failures.push(`${いつ}: stats が今日を ${today} と言わない`);
       for (const [name, actual, exists] of [["stats", s.actual, [before]], ["gate", g.actual, [before, today]]]) {
         const 日々 = [...new Set(actual.replace(/^.*時点.*$/m, "").match(/'\d{4}-\d\d-\d\d'/g) ?? [])].map((x) => x.slice(1, -1)).sort();
@@ -116,7 +116,7 @@ head("記録の日付と、読む側の「今日」は、日本時間の 0 時�
       // その日を --since に渡せるのは、日本時間でその日になってから
       const w = 走らせる("gate.mjs", now, TZ, ["--since=2026-12-31"]);
       const 通る = today === "2026-12-31";
-      if ((w.終わり === 0) !== 通る) failures.push(`${いつ}: --since=2026-12-31 が${通る ? "通らない" : "通る"}`);
+      if ((w.finished === 0) !== 通る) failures.push(`${いつ}: --since=2026-12-31 が${通る ? "通らない" : "通る"}`);
       if (!通る && !w.actual.includes(`今日は ${today}`)) failures.push(`${いつ}: 断るときに、今日を ${today} と言わない`);
     }
   }
@@ -146,7 +146,7 @@ head("計測で送って残すものは、決めた項目だけ");
   for (const event of M.EVENTS) for (const referralSource of M.SOURCES) for (const entry of [null, ...M.ENTRIES])
     for (const [page, border] of [[null, null], ...[...M.PAGES].map((p) => [p, null]), ...[...M.BORDERS].map((b) => [null, b])])
       pairs.push(M.body({ event, visitId: "0123456789abcdef", referralSource, entry, page, border }));
-  const insert = (linkTarget, 物) => { for (const k of Object.keys(物 ?? {})) linkTarget.add(k); };
+  const insert = (linkTarget, feature) => { for (const k of Object.keys(feature ?? {})) linkTarget.add(k); };
   for (const b of pairs) { insert(present["送る"], b); insert(present.metadata, b.metadata); }
 
   // 受け側にも全部渡す。国や端末の種類など、画面が送らなくても受け側で足せるものも持たせておく。

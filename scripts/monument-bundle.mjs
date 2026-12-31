@@ -9,7 +9,7 @@
 const difference = (v) => v.map((x, i) => x - (i ? v[i - 1] : 0));
 
 // 国土地理院の GeoJSON の 1 件を、今昔の形にする。番号か位置が無ければ null。
-export function 碑にする({ properties: p, geometry }) {
+export function toMonument({ properties: p, geometry }) {
   const c = geometry?.coordinates;
   if (!p?.ID || !Array.isArray(c) || c.length !== 2) return null;
   return {
@@ -21,13 +21,13 @@ export function 碑にする({ properties: p, geometry }) {
   };
 }
 
-export function 束ねる(at, monument) {
+export function createBundle(at, monument) {
   const listItems = [...monument].sort((a, b) => (a.id < b.id ? -1 : 1));
-  const 度 = (k) => difference(listItems.map((m) => Math.round(m[k] * 1e6)));
+  const toMicrodegreeDeltas = (k) => difference(listItems.map((m) => Math.round(m[k] * 1e6)));
   return {
     note: "国土地理院 自然災害伝承碑。タイルと同じ中身を、項目ごとに並べ直したもの。碑があることと、その地点が被災したことは別。",
     at, count: listItems.length,
-    id: listItems.map((m) => m.id), lon: 度("lon"), lat: 度("lat"),
+    id: listItems.map((m) => m.id), lon: toMicrodegreeDeltas("lon"), lat: toMicrodegreeDeltas("lat"),
     ...Object.fromEntries(["name", "disasterName", "disasterKind", "builtYear"].map((k) => [k, listItems.map((m) => m[k])])),
   };
 }

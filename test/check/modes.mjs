@@ -67,22 +67,22 @@ const photo = {
 
 // 全部の組み合わせを通す。1 つの資料が、ほかの見かたの答えを変えないことも、これで見える。
 {
-  const 違い = [];
+  const differences = [];
   let count = 0;
-  for (const [a, [terrain, 地, 地の訳]] of Object.entries(terrainAnswer))
+  for (const [a, [terrain, ground, 地の訳]] of Object.entries(terrainAnswer))
     for (const [b, [meiji, 明, 訳]] of Object.entries(明治))
       for (const [c, [photos, 写, tileCount, 不明]] of Object.entries(photo)) {
         count++;
         const r = M.classify({ terrain, meiji, photos });
         const name = `地形=${a}・明治期=${b}・写真=${c}`;
-        if (arrange(r) !== `ok/${地}/${明}/${写}`) 違い.push(`${name}: ${arrange(r)}`);
-        else if (r.land.reason !== 地の訳) 違い.push(`${name}: 成り立ちの訳が ${r.land.reason}`);
-        else if (r.meiji.reason !== 訳) 違い.push(`${name}: 明治期の訳が ${r.meiji.reason}`);
+        if (arrange(r) !== `ok/${ground}/${明}/${写}`) differences.push(`${name}: ${arrange(r)}`);
+        else if (r.land.reason !== 地の訳) differences.push(`${name}: 成り立ちの訳が ${r.land.reason}`);
+        else if (r.meiji.reason !== 訳) differences.push(`${name}: 明治期の訳が ${r.meiji.reason}`);
         else if (r.photo.eras.length !== tileCount || r.photo.unread !== 不明)
-          違い.push(`${name}: 出せる ${r.photo.eras.length}・読めない ${r.photo.unread}`);
+          differences.push(`${name}: 出せる ${r.photo.eras.length}・読めない ${r.photo.unread}`);
       }
-  違い.length
-    ? bad(`見かたの見分けが違う（${違い.length}/${count}）: ${違い.slice(0, 3).join(" ／ ")}`)
+  differences.length
+    ? bad(`見かたの見分けが違う（${differences.length}/${count}）: ${differences.slice(0, 3).join(" ／ ")}`)
     : ok(`見かたの見分けは、資料ごとに独立で、読めない・途中を「無い」と言わない（${count} 通り）`);
 }
 

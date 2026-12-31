@@ -243,12 +243,12 @@ head("6. 外部リンク");
     ]);
     const 存在しない例 = /^docs\/x\//;   // 検査が自分に食わせる作り物の名前
     const dead = [], 使った = new Set();
-    let refs = 0, from = 0, 見た = 0;
+    let refs = 0, from = 0, seen = 0;
     for (const f of tracked) {
       if (f.endsWith(".md")) continue;
       let buf; try { buf = await readFile(join(ROOT, f)); } catch { continue; }
       if (buf.includes(0)) continue;                    // バイナリは読まない
-      見た++;
+      seen++;
       let hit = 0;
       for (const [name] of buf.toString("utf8").matchAll(/docs\/[^\s)）」`'"、。・]+\.md/g)) {
         refs++; hit++;
@@ -263,7 +263,7 @@ head("6. 外部リンク");
     if (!refs) bad("コードから docs/ の文書を指している所が 1 つも無い（この検査が何も見ていない）");
     else if (dead.length) bad(`コードが、無い文書を指している: ${dead.join("、")}`);
     else if (余り.length) bad(`もう直っている所が、直し残しの一覧に在る: ${余り.join("、")}`);
-    else ok(`コードから指している docs/ の文書は実在する（${refs} 箇所 / ${from} ファイル。${見た} ファイルを走査。`
+    else ok(`コードから指している docs/ の文書は実在する（${refs} 箇所 / ${from} ファイル。${seen} ファイルを走査。`
       + `直し残し ${rest.size} ファイルは、理由つきで一覧に在る）`);
   }
 

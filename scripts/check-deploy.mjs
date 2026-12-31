@@ -10,7 +10,7 @@
 //   ⚠ **「robots.txt は前に足されてよい」の主張が、⚠ 実際に効いているかを機械で見られる**
 //   （⚠ ワークフローの中に bash で書いていたときは、⚠ 誰も確かめられなかった）。
 //
-// 待ち方は `次の手()` の 1 か所（2026-12-29 に変えた。`docs/adr/0070` の追記）。
+// 待ち方は `nextAction()` の 1 か所（2026-12-29 に変えた。`docs/adr/0070` の追記）。
 //   出した直後は、新しい版と古い版が混ざって返る。一致したファイルが、次に古いほうへ戻ることもある。
 //   だから回数で切らず、「全部のファイルが、続けて 2 回一致した」で通し、締め切りを過ぎたら落とす。
 //
@@ -68,37 +68,37 @@ async function walk(dir) {
 }
 
 // 待ち方の数。5 分は測って決めた数ではない（`docs/adr/0070` の追記）。
-export const 要る続き = 2;                  // 全部一致した回が、続けて何回要るか
-export const 間ms = 15_000;                 // 取り直すまでの間
-export const 締め切りms = 5 * 60_000;       // 始めてから、ここまでに通らなければ落とす
-export const 一件ms = 10_000;               // 1 つの取得が返らないとき、ここで切る
+export const requiredStreak = 2;                  // 全部一致した回が、続けて何回要るか
+export const intervalMs = 15_000;                 // 取り直すまでの間
+export const deadlineMs = 5 * 60_000;       // 始めてから、ここまでに通らなければ落とす
+export const singleTimeoutMs = 10_000;               // 1 つの取得が返らないとき、ここで切る
 
 /**
  * 続けるか、通すか、赤にするか。通信も時計も持たない（静的検査が直に呼ぶ）。
  * @param total   照合するファイルの数
- * @param 回     これまでの各回が「全部一致したか」（古い順の true / false）
- * @param 経過ms 始めてから、いちばん新しい回が終わるまで
+ * @param attempt     これまでの各回が「全部一致したか」（古い順の true / false）
+ * @param elapsedMs 始めてから、いちばん新しい回が終わるまで
  */
-export function 次の手({ total, 回, 経過ms }) {
+export function nextAction({ total, attempt, elapsedMs }) {
   if (!total) return "赤";                          // 何も見ていないのに通さない
-  if (経過ms >= 締め切りms) return "赤";
-  const 終わり = 回.slice(-要る続き);
-  if (終わり.length === 要る続き && 終わり.every((x) => x === true)) return "通す";
-  return 経過ms + 間ms >= 締め切りms ? "赤" : "続ける";   // 次の回を始められないなら、待たない
+  if (elapsedMs >= deadlineMs) return "赤";
+  const lastAttempts = attempt.slice(-requiredStreak);
+  if (lastAttempts.length === requiredStreak && lastAttempts.every((x) => x === true)) return "通す";
+  return elapsedMs + intervalMs >= deadlineMs ? "赤" : "続ける";   // 次の回を始められないなら、待たない
 }
 
-const 短い = (latin1) => createHash("sha256").update(Buffer.from(latin1, "latin1")).digest("hex").slice(0, 12);
+const short = (latin1) => createHash("sha256").update(Buffer.from(latin1, "latin1")).digest("hex").slice(0, 12);
 
 /**
  * 1 つ取ってくる。取れなければ `body` は `null` で、`why` に分かることを書く。
- * 本文を読み終わるまでを `一件` で切る。`止める` は全体の締め切り。
+ * 本文を読み終わるまでを `single` で切る。`stop` は全体の締め切り。
  */
-export async function fetchFile(url, { 一件 = 一件ms, 止める } = {}) {
-  const 時間切れ = AbortSignal.timeout(一件);
+export async function fetchFile(url, { single = singleTimeoutMs, stop } = {}) {
+  const timedOut = AbortSignal.timeout(single);
   let place = "不明", status = null;
   try {
     const res = await fetch(url, { redirect: "follow",
-      signal: 止める ? AbortSignal.any([時間切れ, 止める]) : 時間切れ });
+      signal: stop ? AbortSignal.any([timedOut, stop]) : timedOut });
     // `cf-ray` の終わりが、返した Cloudflare の場所（例: …-NRT）
     place = /-([A-Z]{3})$/.exec(res.headers.get("cf-ray") ?? "")?.[1] ?? "不明";
     status = res.status;
@@ -108,8 +108,8 @@ export async function fetchFile(url, { 一件 = 一件ms, 止める } = {}) {
     return { body: Buffer.from(await res.arrayBuffer()).toString("latin1"), place };
   } catch (e) {
     const partwayNote = status === null ? "" : `HTTP ${status} の本文の途中で、`;
-    const why = 止める?.aborted ? "締め切りで切った"
-      : 時間切れ.aborted ? `${一件 / 1000} 秒返らない`
+    const why = stop?.aborted ? "締め切りで切った"
+      : timedOut.aborted ? `${single / 1000} 秒返らない`
       : `通信の失敗 ${e?.cause?.code ?? e?.code ?? e?.name ?? "不明"}`;
     return { body: null, place, why: partwayNote + why };
   }
@@ -121,37 +121,37 @@ export async function fetchFile(url, { 一件 = 一件ms, 止める } = {}) {
  * ⚠ **毎回、全部のファイルを取り直す。**一致したものも、次に古いほうへ戻ることがある。
  * 取り方・時計・待ち方は差し替えられる（静的検査が、外へ出ずに回すため）。
  */
-export async function 照合する(files, url, {
-  取り方 = fetchFile, now = () => performance.now(),
-  waitFor = (ms) => new Promise((r) => setTimeout(r, ms)), 記す = console.log,
+export async function compareDeploy(files, url, {
+  fetcher = fetchFile, now = () => performance.now(),
+  waitFor = (ms) => new Promise((r) => setTimeout(r, ms)), log = console.log,
 } = {}) {
-  const startedAt = now(), 回 = [];
+  const startedAt = now(), attempt = [];
   const total = files.length;
   // 1 回の取り直しが長引いても、締め切りで切る
-  const 止め役 = new AbortController();
-  const timer = setTimeout(() => 止め役.abort(), 締め切りms);
+  const aborter = new AbortController();
+  const timer = setTimeout(() => aborter.abort(), deadlineMs);
   try {
     for (;;) {
-      const 手 = 次の手({ total, 回, 経過ms: now() - startedAt });
-      if (手 !== "続ける") return 手 === "通す";
-      if (回.length) await waitFor(間ms);
+      const action = nextAction({ total, attempt, elapsedMs: now() - startedAt });
+      if (action !== "続ける") return action === "通す";
+      if (attempt.length) await waitFor(intervalMs);
       const ng = [];
-      let 見た = 0;
+      let seen = 0;
       for (const [rel, local] of files) {
-        if (now() - startedAt >= 締め切りms) break;
-        const g = await 取り方(url(rel), { 止める: 止め役.signal });
-        見た++;
+        if (now() - startedAt >= deadlineMs) break;
+        const g = await fetcher(url(rel), { stop: aborter.signal });
+        seen++;
         const v = judge(rel, local, g.body);
         if (!v.ok) ng.push(`${rel}: ${v.why}`
-          + (g.body === null ? `（${g.why}` : `（返ってきた ${短い(g.body)} ／ 手元 ${短い(local)}`)
+          + (g.body === null ? `（${g.why}` : `（返ってきた ${short(g.body)} ／ 手元 ${short(local)}`)
           + ` ／ 場所 ${g.place}）`);
       }
-      回.push(見た === total && !ng.length);
+      attempt.push(seen === total && !ng.length);
       const seconds = Math.round((now() - startedAt) / 1000);
-      記す(回.at(-1) ? `${回.length} 回目（${seconds} 秒）: ${total} ファイルとも一致`
-        : `⚠ ${回.length} 回目（${seconds} 秒）で通らなかったもの（${ng.length} 件）:`);
-      for (const l of ng) 記す(`    ${l}`);
-      if (見た < total) 記す(`    ⚠ 締め切りで切った。残り ${total - 見た} ファイルは見ていない`);
+      log(attempt.at(-1) ? `${attempt.length} 回目（${seconds} 秒）: ${total} ファイルとも一致`
+        : `⚠ ${attempt.length} 回目（${seconds} 秒）で通らなかったもの（${ng.length} 件）:`);
+      for (const l of ng) log(`    ${l}`);
+      if (seen < total) log(`    ⚠ 締め切りで切った。残り ${total - seen} ファイルは見ていない`);
     }
   } finally { clearTimeout(timer); }
 }
@@ -162,7 +162,7 @@ async function main() {
   const origin = (arg("origin") ?? "").replace(/\/+$/, "");
   // 古い写しを避けるつもりで付けている。⚠ **効いているとは言えない**（2026-12-29 に見た。
   //   初めて使う値でも `cf-cache-status: HIT` で、etag もクエリなしと同じ。`docs/adr/0070` の追記）。
-  //   だから、この印には頼らない。混ざりは `次の手()` の「続けて 2 回」で見る。
+  //   だから、この印には頼らない。混ざりは `nextAction()` の「続けて 2 回」で見る。
   const cb = arg("cb") ?? String(Date.now());
   if (!origin) {
     console.error("⚠ --origin=https://… が要る");
@@ -180,11 +180,11 @@ async function main() {
 
   const files = [];
   for (const rel of targets) files.push([rel, (await readFile(join(DIR, rel))).toString("latin1")]);
-  if (await 照合する(files, (rel) => `${origin}/${rel}?cb=${cb}`)) {
-    console.log(`${targets.length} ファイルとも、続けて ${要る続き} 回通った（${origin} は、この commit の public/ と同じ）`);
+  if (await compareDeploy(files, (rel) => `${origin}/${rel}?cb=${cb}`)) {
+    console.log(`${targets.length} ファイルとも、続けて ${requiredStreak} 回通った（${origin} は、この commit の public/ と同じ）`);
     return;
   }
-  console.log(`⚠ ${締め切りms / 60_000} 分のうちに、続けて ${要る続き} 回はそろわなかった。⚠ **出したはずのものが、⚠ 届いていない**`);
+  console.log(`⚠ ${deadlineMs / 60_000} 分のうちに、続けて ${requiredStreak} 回はそろわなかった。⚠ **出したはずのものが、⚠ 届いていない**`);
   console.log("⚠ 返ってきた中身が前の版なら、反映の遅れ。⚠ 知らない中身なら、Cloudflare 側で中身を足す・書き換える設定が");
   console.log("⚠ 増えていないかを見る（⚠ robots.txt では実際にそれが起きた）");
   process.exit(1);

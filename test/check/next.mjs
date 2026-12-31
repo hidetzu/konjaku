@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { align, screen as 帯の画面, 宛先, 件名, body } from "../../scripts/build-band.mjs";
+import { align, screen as 帯の画面, recipient, mailSubject, body } from "../../scripts/build-band.mjs";
 import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
 import { METERS_PER_DEGREE } from "../map-math.mjs";
@@ -254,15 +254,15 @@ else {
       // ⚠ **読めるか。**⚠ **地は 3 つ**（`--bg` `--surface` `--surface-2`）。
       //   ⚠ **いちばん厳しい地に対して測る。**⚠ **面の上のほうが厳しいことがある**
       //   （⚠ β で実際に踏んでいる: ⚠ 地だけで測ると惜しいだけに見えた）。
-      const 地 = ["bg", "surface", "surface-2"];
+      const ground = ["bg", "surface", "surface-2"];
       const AA = 4.5, frame = 3.0;
       const 悪い = [], sourceLabel = [];
       for (const [colorScheme, t] of [["明るい", 明], ["暗い", 暗]]) {
         for (const [name, needed] of [["ink", AA], ["ink-2", AA], ["ink-3", AA], ["line-strong", frame]]) {
           if (!t[name]) continue;
-          const 値 = 地.filter((g) => t[g])
+          const valueList = ground.filter((g) => t[g])
             .map((g) => contrast(parseColor(t[name]), parseColor(t[g])));
-          const 最小 = Math.min(...値);
+          const 最小 = Math.min(...valueList);
           sourceLabel.push(`${colorScheme} --${name} ${最小.toFixed(2)}`);
           if (最小 < needed) 悪い.push(`${colorScheme}の --${name} が ${最小.toFixed(2)}（${needed} 未満）`);
         }
@@ -328,17 +328,17 @@ else {
   {
     const failures = align({ dir: NEXT }).map((f) => `${f}: 帯が 1 か所の形とずれている（node scripts/build-band.mjs で書き直す）`);
     const present = readdirSync(NEXT).filter((f) => f.endsWith(".html")).sort().join(" ");
-    const 書く = 帯の画面.map((p) => p.file).sort().join(" ");
-    if (present !== 書く) failures.push(`帯を書き込む画面（${書く}）と、在る画面（${present}）が違う`);
-    for (const { file: f, here = "", 戻る, 根 } of 帯の画面) {
+    const write = 帯の画面.map((p) => p.file).sort().join(" ");
+    if (present !== write) failures.push(`帯を書き込む画面（${write}）と、在る画面（${present}）が違う`);
+    for (const { file: f, here = "", back, root } of 帯の画面) {
       const original = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
       // 404.html だけは / から書く。1 つでも ./ が在ると、深い URL で開いたときに切れる
-      if (根 && /(?:href|src)="(?!\/|mailto:)/.test(original)) failures.push(`${f}: / から始まらない行き先が在る`);
-      const src = 根 ? original.replace(/(href|src)="\//g, '$1="./') : original;
+      if (root && /(?:href|src)="(?!\/|mailto:)/.test(original)) failures.push(`${f}: / から始まらない行き先が在る`);
+      const src = root ? original.replace(/(href|src)="\//g, '$1="./') : original;
       if (!src.includes('<a class="brand__name" href="./">')) failures.push(`${f}: 「今昔」が地図へ行かない`);
       if (!src.includes('<a class="star" id="star" href="./saved" aria-label="保存した場所"')) failures.push(`${f}: ☆ が保存した場所へ行かない`);
       const backLink = [...src.matchAll(/<a class="phoneBack" id="phoneBack" href="([^"]+)">← ([^<]+)<\/a>/g)].map((m) => `${m[1]} ${m[2]}`).join();
-      if (backLink !== (戻る ?? []).join(" ")) failures.push(`${f}: 狭い幅の戻る道が違う: 「${backLink}」`);
+      if (backLink !== (back ?? []).join(" ")) failures.push(`${f}: 狭い幅の戻る道が違う: 「${backLink}」`);
       const guidance = [...src.matchAll(/<a class="menu__item" href="([^"]+)"/g)].map((m) => m[1].replace(/^mailto:.*/, "メール")).join(" ");
       if (guidance !== "./about ./privacy ./terms メール") failures.push(`${f}: メニューの行き先が違う: ${guidance}`);
       // 現在地の印は、いま開いている画面にだけ付く（下の帯のものは見ない）
@@ -710,7 +710,7 @@ else {
   //   静的な字だけで作るので、JavaScript がこのリンクを触っていないことも見る。
   {
     const failures = [];
-    const 正 = { 宛先, 件名, body };   // 字は build-band.mjs の 1 か所
+    const 正 = { recipient, mailSubject, body };   // 字は build-band.mjs の 1 か所
     const screen = readdirSync(NEXT).filter((f) => f.endsWith(".html"));
     let count = 0;
     for (const f of screen) {
@@ -725,9 +725,9 @@ else {
       // 件名か本文の付いた mailto は、どこに在っても同じ中身
       for (const [, h] of H.matchAll(/href="(mailto:[^"]*)"/g)) {
         const u = new URL(h.replaceAll("&amp;", "&")), key = [...u.searchParams.keys()].join();
-        if (u.pathname !== 正.宛先) failures.push(`${f}: 宛先が違う: ${u.pathname}`);
+        if (u.pathname !== 正.recipient) failures.push(`${f}: 宛先が違う: ${u.pathname}`);
         if (!u.search) continue;                            // 連絡先としてのアドレスだけのリンク
-        if (key !== "subject,body" || u.searchParams.get("subject") !== 正.件名 || u.searchParams.get("body") !== 正.body)
+        if (key !== "subject,body" || u.searchParams.get("subject") !== 正.mailSubject || u.searchParams.get("body") !== 正.body)
           failures.push(`${f}: メールの中身が違う: ${decodeURIComponent(u.search)}`);
       }
       if (button.some(([, label]) => !/href="mailto:[^"?]+\?subject=/.test(label))) failures.push(`${f}: 窓口がメールになっていない`);
@@ -774,10 +774,10 @@ else {
       await import(new URL("../../public/domain/displacement.js", import.meta.url).href);
       await import(new URL("../../public/geo.js", import.meta.url).href);
       await import(new URL("../../public/monument.js", import.meta.url).href);
-      const { 碑にする, 束ねる } = await import("../../scripts/monument-bundle.mjs");
+      const { toMonument, createBundle } = await import("../../scripts/monument-bundle.mjs");
       const M = globalThis.KonjakuMonument, raw = readFileSync(join(D, "all.json"), "utf8"), d = JSON.parse(raw), bundle = M.unpackBundle(d) ?? [];
       // 解いて、束ね直すと、1 字も違わない。道具か、解き方か、配っているものの、どれかだけが変わると落ちる
-      if (!bundle.length || JSON.stringify(束ねる(d.at, bundle)) !== raw) failures.push("束を解いて束ね直すと、配っているものと違う");
+      if (!bundle.length || JSON.stringify(createBundle(d.at, bundle)) !== raw) failures.push("束を解いて束ね直すと、配っているものと違う");
       // 突き合わせる元が手元に無いので、中身の印を持つ。取り込み直したら、道具が出す新しい値に替える
       const mark = (await import("node:crypto")).createHash("sha256").update(raw).digest("hex");
       if (mark !== "3ed8b4622b28193cfb20903e078515ca25faf98ccb46edec727aeec92d694af4") failures.push(`束の中身が、取り込んだときと違う（いまの SHA-256 は ${mark}）。取り込み直したのでなければ、手で書き替わっている`);
@@ -791,8 +791,8 @@ else {
 
       // 取り込みは、出典の字を変えない。番号の無いものは落とす
       const original = { properties: { ID: "x-1", LoreName: "碑", DisasterName: "昭和13年洪水<br>(1938年6月ほか)", DisasterKind: "洪水・土砂災害", LoreYear: "不明" }, geometry: { coordinates: [139.12345678, 35.1] } };
-      if (JSON.stringify(碑にする(original)) !== JSON.stringify({ id: "x-1", lon: 139.123457, lat: 35.1, name: "碑", disasterName: original.properties.DisasterName, disasterKind: "洪水・土砂災害", builtYear: null })
-        || 碑にする({ properties: {}, geometry: original.geometry }) !== null) failures.push("取り込みが、出典の字か位置を変えている");
+      if (JSON.stringify(toMonument(original)) !== JSON.stringify({ id: "x-1", lon: 139.123457, lat: 35.1, name: "碑", disasterName: original.properties.DisasterName, disasterKind: "洪水・土砂災害", builtYear: null })
+        || toMonument({ properties: {}, geometry: original.geometry }) !== null) failures.push("取り込みが、出典の字か位置を変えている");
 
       // 読み物の引き方。無いと、取れなかったを混ぜない
       const lookUp = (lon, lat, button) => M.nearby({ lon, lat }, button).then((r) => `${r.state} ${r.items.length}`);
@@ -1044,16 +1044,16 @@ else {
       if (!order.length) continue;
       // ⚠ **画面ごとに、⚠ まっさらな入れ物から始める**（⚠ 前の画面の名前を引き継がない）。
       const win = 入れ物();
-      let 落ちた = null;
+      let dropouts = null;
       for (const f of order) {
         try {
           new Function("__win", `with (__win) { ${readFileSync(join(NEXT, f), "utf8")}\n }`)(win);
         } catch (e) {
-          落ちた = `${f} が読み込みで落ちた: ${String(e.message).slice(0, 90)}`;
+          dropouts = `${f} が読み込みで落ちた: ${String(e.message).slice(0, 90)}`;
           break;
         }
       }
-      if (落ちた) failures.push(`${h}: ${落ちた}（⚠ 読み込みの順を見直す）`);
+      if (dropouts) failures.push(`${h}: ${dropouts}（⚠ 読み込みの順を見直す）`);
     }
 
     // ⚠ **1 枚も読めていないなら、⚠ この検査は何も見ていない。**
@@ -1212,9 +1212,9 @@ else {
     //   JS が無くても読めるよう、利用規約の目次は開いた形で書いておく。条文は畳まない。
     {
       const h = HTML("terms.html"), items = (x) => x.map((m) => `${m[1]}:${m[2]}`).join("\n");
-      const 目次 = [...(h.match(/<nav class="toc"[\s\S]*?<\/nav>/)?.[0] ?? "").matchAll(/<a class="toc__a" href="#([^"]+)">([^<]*)<\/a>/g)];
+      const directory = [...(h.match(/<nav class="toc"[\s\S]*?<\/nav>/)?.[0] ?? "").matchAll(/<a class="toc__a" href="#([^"]+)">([^<]*)<\/a>/g)];
       const 節 = [...h.matchAll(/<section class="about__sec" id="([^"]+)">\s*<h2 class="about__h2">([^<]*)<\/h2>/g)];
-      if (節.length !== 13 || items(目次) !== items(節)) failures.push("利用規約の目次が、見出しと合っていない");
+      if (節.length !== 13 || items(directory) !== items(節)) failures.push("利用規約の目次が、見出しと合っていない");
       const 畳 = [...h.matchAll(/<details class="fold"([^>]*)>/g)].map((m) => m[1]);
       if (畳.join() !== " open") failures.push(`利用規約の畳む所が、開いた形の目次 1 つではない（${畳.length} 個）`);
       if (!/src="\.\/fold\.js"/.test(h)) failures.push("利用規約が fold.js を読んでいない");
@@ -1857,12 +1857,12 @@ else {
 
     // ⚠ **配信元を組み立てているのも、⚠ 口だけ**
     //   ⚠ **レイヤ名を消しただけでは足りない**（⚠ ホストと縮尺だけでも URL は作れる）。
-    const 宛先 = [], hostFiles = listPublic(/\.js$/, [button]);
+    const recipient = [], hostFiles = listPublic(/\.js$/, [button]);
     for (const f of hostFiles) {
-      if (/maps\.gsi\.go\.jp\/xyz/.test(素(f))) 宛先.push(f);
+      if (/maps\.gsi\.go\.jp\/xyz/.test(素(f))) recipient.push(f);
     }
-    if (宛先.length)
-      failures.push(`タイルの配信元を、⚠ 口の外で組み立てている: ${宛先.join(" ／ ")}`);
+    if (recipient.length)
+      failures.push(`タイルの配信元を、⚠ 口の外で組み立てている: ${recipient.join(" ／ ")}`);
 
     // ⚠ **縮尺も口が持つ**（⚠ 画面が 16 を直に書かない）
     const top = 素("top.js");
@@ -1910,7 +1910,7 @@ head("場所ごとのページ");
     //   ⚠ **「字があるか」では足りない**（2026-10-10。⚠ **実際に素通りさせた**）。
     //   ⚠ **`if (false)` に変えても、⚠ 関数の定義が残っていれば字は見つかる。**
     //   ⚠ **見るのは、⚠ 出すところで呼んでいるかどうか**（⚠ hidetzu/konjaku#505 と同じ型）。
-    const 使った = (コード.match(/答えが揃っている\s*\(/g) ?? []).length;
+    const 使った = (コード.match(/isAnswerComplete\s*\(/g) ?? []).length;
     if (使った < 1)
       failures.push("「答えが揃っているか」を、⚠ 定義しただけで使っていない（⚠ 取れなかったときに作ってしまう）");
     // ⚠ **判定を書いていないこと**（⚠ 本番の画面から写すだけ。`CLAUDE.md` §3）
@@ -1933,9 +1933,9 @@ head("場所ごとのページ");
     if (!/測った日: \d{4}-\d{2}-\d{2}/.test(h))
       failures.push(`${f} に測った日が無い（⚠ いつの答えか言えない。CLAUDE.md §6）`);
     // ⚠ **題に地名が入っていること**（⚠ これが無いと、⚠ 検索される語を持たない）
-    const 題 = h.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
-    if (!/は昔なんだったのか？/.test(題)) failures.push(`${f} の題が決めた形でない: ${題}`);
-    if (/^は昔/.test(題)) failures.push(`${f} の題に地名が入っていない: ${題}`);
+    const title = h.match(/<title>([^<]+)<\/title>/)?.[1] ?? "";
+    if (!/は昔なんだったのか？/.test(title)) failures.push(`${f} の題が決めた形でない: ${title}`);
+    if (/^は昔/.test(title)) failures.push(`${f} の題に地名が入っていない: ${title}`);
     // 出典の行に、国土地理院の名と、地理院タイル一覧へのリンクが在ること。別の行の字では数えない。
     const source = [...h.matchAll(/<p class="about__note">([\s\S]*?)<\/p>/g)].map((m) => m[1]).find((t) => t.startsWith("出典")) ?? "";
     if (!/^出典: 国土地理院「/.test(source) || !/<a href="https:\/\/maps\.gsi\.go\.jp\/development\/ichiran\.html"/.test(source))

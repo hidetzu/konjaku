@@ -34,8 +34,8 @@ test("境目の 8 方角の字と、地図に置く印の場所が、同じ方�
 });
 
 test("方角の字は、どの向きでも 22.5 度より狂わない", () => {
-  for (let 度 = 0; 度 < 360; 度++) {
-    const t = 度 * Math.PI / 180, text = bearingNames[directionBetween({ lon: longitude, lat: latitude }, { lon: longitude + 10 * Math.sin(t) / 度m / 縮み, lat: latitude + 10 * Math.cos(t) / 度m })];
-    assert.ok(spread(nameEntries.indexOf(text) * 45, 度) <= 22.5, `${度} 度を「${text}」と言う`);
+  for (let degrees = 0; degrees < 360; degrees++) {
+    const t = degrees * Math.PI / 180, text = bearingNames[directionBetween({ lon: longitude, lat: latitude }, { lon: longitude + 10 * Math.sin(t) / 度m / 縮み, lat: latitude + 10 * Math.cos(t) / 度m })];
+    assert.ok(spread(nameEntries.indexOf(text) * 45, degrees) <= 22.5, `${degrees} 度を「${text}」と言う`);
   }
 });

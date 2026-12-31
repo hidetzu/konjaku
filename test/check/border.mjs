@@ -14,8 +14,8 @@ import { placeAt } from "../map-math.mjs";
 head("境目を探すときの、読めなかったタイル");
 
 const read = (f) => readFileSync(join(ROOT, "public", f), "utf8");
-const 表 = JSON.parse(read("data/landform.json"));
-const [own, otherSide] = Object.keys(表.codes).filter((c, i, a) => a.findIndex((d) => 表.codes[d] === 表.codes[c]) === i);
+const table = JSON.parse(read("data/landform.json"));
+const [own, otherSide] = Object.keys(table.codes).filter((c, i, a) => a.findIndex((d) => table.codes[d] === table.codes[c]) === i);
 
 // 春日部。真ん中のタイルのほぼ中央。下の面は、真ん中のタイルを丸ごと覆う。
 const Z = 16, X = 58186, Y = 25727;
@@ -27,7 +27,7 @@ const polygon = (code, x0, y0, x1, y1) => ({ type: "Feature", properties: { code
 // 返事は "dx,dy" → 面の並び（読めた）・404・500・"切れた"。書いていないタイルは、自分の区分で埋まっている。
 //   呼ぶたびに器を作るので、タイルの控えは残らない。
 const 器を作る = (返事, requested = []) => {
-  const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 };
+  const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 };
   const fetch = async (url) => {
     requested.push(url);
     const m = /classification1\/16\/(\d+)\/(\d+)\.geojson$/.exec(url);
@@ -67,7 +67,7 @@ const 隣の境目 = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
     if (r.why !== why) failures.push(`${name}: why が ${r.why}`);
     if (`${e.tiles}/${e.absent}/${e.unread}` !== tileCount) failures.push(`${name}: 枚数が ${e.tiles}/${e.absent}/${e.unread}（${tileCount} のはず）`);
     if (new Set(requested).size !== 9 || requested.length !== 9) failures.push(`${name}: ${requested.length} 本頼んでいる`);
-    if (state === "ok" && (r.value !== 表.codes[otherSide] || r.from !== 表.codes[own] || r.bearing !== "E")) failures.push(`${name}: ${r.from} → ${r.value}・${r.bearing}`);
+    if (state === "ok" && (r.value !== table.codes[otherSide] || r.from !== table.codes[own] || r.bearing !== "E")) failures.push(`${name}: ${r.from} → ${r.value}・${r.bearing}`);
   }
   failures.length
     ? bad(`境目の答えが、読めたタイルと合わない: ${failures.slice(0, 4).join(" ／ ")}`)

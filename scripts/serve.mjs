@@ -39,7 +39,7 @@ const TYPES = {
 const CACHE_REVALIDATE = "public, max-age=0, must-revalidate";
 const CACHE_NONE = "no-cache";
 
-const 答える = async (req, res) => {
+const respond = async (req, res) => {
   // ⚠ **読めない住所（`/%` や `//`）は、⚠ ここで投げる。**⚠ **受けないと、⚠ サーバごと落ちる。**
   let path;
   try { path = decodeURIComponent(new URL(req.url, "http://x").pathname); }
@@ -77,7 +77,7 @@ const 答える = async (req, res) => {
 // この PC からだけ開ける。相手を書かずに listen すると、同じネットワークの機械からも開ける。
 //   localhost は IPv4（127.0.0.1）にも IPv6（::1）にも引かれるので、両方で待つ。
 const listenOn = (host) => new Promise((done, fail) => {
-  createServer(答える).once("error", fail).listen(PORT, host, done);
+  createServer(respond).once("error", fail).listen(PORT, host, done);
 });
 await listenOn("127.0.0.1");
 await listenOn("::1").catch((e) => {

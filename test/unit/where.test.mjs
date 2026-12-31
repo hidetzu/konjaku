@@ -45,7 +45,7 @@ test("覚えて思い出すと、場所・見かた・答えの段・名乗り�
   for (const [caseName, はじめ] of original) for (const mode of modeNames) for (const isAnswerOpen of [false, true]) for (const ll of ["", URLの]) {
     const before = { ...はじめ, mode, isAnswerOpen };
     let current = before;
-    for (let 回 = 0; 回 < 3; 回++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       current = open({ remembered: read.serializeMemory({ ...current, ll }) });   // 読み物や一覧から、場所の付かない URL へ戻る
       assert.deepEqual(current, { ...before, isFromMemory: true }, caseName);
       assert.equal(say(current), say(before), caseName);

@@ -125,9 +125,9 @@ addCase("出典の字を HTML として読まない", async (page) => {
 });
 
 // 幅 320 と、字 200%（根の字 16 → 32px）。段は rem なので、根を変えると全部が追いてくる。
-for (const [name, width, 根] of [["幅 320", 320, 16], ["幅 320・字 200%", 320, 32], ["幅 390・字 200%", 390, 32]])
+for (const [name, width, root] of [["幅 320", 320, 16], ["幅 320・字 200%", 320, 32], ["幅 390・字 200%", 390, 32]])
   addCase(`${name}で切れず、押せるものが 44×44 を割らない`, async (page) => {
-    await page.evaluate((n) => { document.documentElement.style.fontSize = `${n}px`; }, 根);
+    await page.evaluate((n) => { document.documentElement.style.fontSize = `${n}px`; }, root);
     const 測る = () => page.evaluate(() => {
       const whole = [...document.querySelectorAll("#near *")];
       return {

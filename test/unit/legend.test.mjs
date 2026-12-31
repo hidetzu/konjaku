@@ -27,8 +27,8 @@ test("1 つも無ければ、何も出さず、残りも 0", () => {
 });
 
 test("区分の数、足元、出せる数をどう替えても、足元が先頭で、消えた区分が無い", () => {
-  for (let type = 0; type <= 8; type++) for (let underfoot = -1; underfoot < type; underfoot++) for (let count = 1; count <= 9; count++) for (let 回 = 0; 回 < 5; 回++) {
-    const original = Array.from({ length: type }, (_, i) => [`区分${i}`, (i * 7 + 回 * 3) % 4]), before = JSON.stringify(original);
+  for (let type = 0; type <= 8; type++) for (let underfoot = -1; underfoot < type; underfoot++) for (let count = 1; count <= 9; count++) for (let attempt = 0; attempt < 5; attempt++) {
+    const original = Array.from({ length: type }, (_, i) => [`区分${i}`, (i * 7 + attempt * 3) % 4]), before = JSON.stringify(original);
     const { show, rest } = select(original, underfoot < 0 ? null : `区分${underfoot}`, count);
     if (underfoot >= 0) assert.equal(show[0], `区分${underfoot}`);
     assert.equal(show.length, Math.min(type, count));

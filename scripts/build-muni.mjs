@@ -28,21 +28,21 @@ if (!r.ok) { console.error(`⚠ 取れなかった: ${r.status} ${SRC}`); proces
 const raw = await r.text();
 
 // `GSI.MUNI_ARRAY["1101"] = '1,北海道,1101,札幌市　中央区';`
-const 表 = new Map();
+const table = new Map();
 for (const m of raw.matchAll(/GSI\.MUNI_ARRAY\["(\d+)"\]\s*=\s*'([^']*)'/g)) {
   const v = m[2].split(",");
   if (v.length < 4) continue;
   // ⚠ 原典は「札幌市　中央区」のように全角空白で区切る。⚠ 詰める（幅を食うだけ）
-  表.set(m[1], { pref: v[1], muni: v[3].replace(/　/g, "") });
+  table.set(m[1], { pref: v[1], muni: v[3].replace(/　/g, "") });
 }
-if (!表.size) { console.error("⚠ 1 件も読めなかった。原典の形が変わった可能性がある"); process.exit(1); }
+if (!table.size) { console.error("⚠ 1 件も読めなかった。原典の形が変わった可能性がある"); process.exit(1); }
 
 // ⚠ 市区町村名だけで重なるものを数える
 const countByName = new Map();
-for (const { muni } of 表.values()) countByName.set(muni, (countByName.get(muni) ?? 0) + 1);
+for (const { muni } of table.values()) countByName.set(muni, (countByName.get(muni) ?? 0) + 1);
 
 const muni = {};
-for (const [cd, { pref, muni: m }] of 表) muni[cd] = countByName.get(m) > 1 ? pref + m : m;
+for (const [cd, { pref, muni: m }] of table) muni[cd] = countByName.get(m) > 1 ? pref + m : m;
 
 // ⚠ **都道府県を付けても残る重なりは、⚠ 隠さずに書き出す**（`CLAUDE.md` §1）
 const after = new Map();
@@ -61,8 +61,8 @@ writeFileSync(OUT, JSON.stringify(show) + "\n");
 
 const kb = Math.round(Buffer.byteLength(JSON.stringify(show)) / 1024);
 console.log(`市区町村の表を書き出した（実測 ${show.source.retrieved_at}）`);
-console.log(`  読んだ            ${表.size} 件`);
-console.log(`  都道府県を足した   ${Object.values(muni).filter((v, i) => v !== [...表.values()][i].muni).length} 件`);
+console.log(`  読んだ            ${table.size} 件`);
+console.log(`  都道府県を足した   ${Object.values(muni).filter((v, i) => v !== [...table.values()][i].muni).length} 件`);
 console.log(`  ⚠ それでも重なる   ${rest.length} 件${rest.length ? "（" + rest.join("・") + "）" : ""}`);
 console.log(`  いちばん長い名前   ${Object.values(muni).sort((a, b) => b.length - a.length)[0]}`);
 console.log(`  大きさ            ${kb} KB`);

@@ -53,7 +53,7 @@ const だれ = (linkTarget) => new Set(linkTarget.filter((r) => r.宛 !== "自�
   r.宛 === "自分" ? "Cloudflare" : r.宛 === "disaportal.gsi.go.jp" ? "国土交通省"
     : /(^|\.)gsi\.go\.jp$/.test(r.宛) ? "国土地理院" : /(^|\.)j-shis\.bosai\.go\.jp$/.test(r.宛) ? "防災科学技術研究所" : r.宛));
 
-const 読む画面 = /「くわしく」の内容を表示/, link = /場所の入ったリンク/, 一件 = /スマホで保存した 1 件/, guidance = /「重ねるハザードマップ」/;
+const 読む画面 = /「くわしく」の内容を表示/, link = /場所の入ったリンク/, single = /スマホで保存した 1 件/, guidance = /「重ねるハザードマップ」/;
 const 読み物が出た = (page) => page.waitForFunction(() => document.querySelector("#timeSec")?.hidden === false && document.querySelector("#term")?.textContent, null, { timeout: 20000 });
 const send = async (page) => { await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" })); await page.waitForTimeout(1200); };
 
@@ -68,7 +68,7 @@ for (const { name, path, viewport = isWide, isHit, 広い一覧, 動かす } of 
   } },
   { name: "場所の入ったリンクを開く", path: `/?ll=${甲.lat},${甲.lon}`, viewport: isNarrow, isHit: [link], 動かす: hasAnswered },
   { name: "読む画面を開く", path: `/deep?ll=${甲.lat},${甲.lon}`, isHit: [読む画面], async 動かす(page) { await 読み物が出た(page); await send(page); } },
-  { name: "スマホで、保存した 1 件を開く", path: "/saved", viewport: isNarrow, isHit: [一件], async 動かす(page, linkTarget) {
+  { name: "スマホで、保存した 1 件を開く", path: "/saved", viewport: isNarrow, isHit: [single], async 動かす(page, linkTarget) {
     await page.locator("#listItems a").first().waitFor(); await page.waitForTimeout(500);
     must(!だれ(linkTarget).size, `一覧を開いただけで、場所が伝わっている: ${arrange(だれ(linkTarget))}`);
     await page.locator("#listItems a").first().click(); await page.waitForURL(/[?&]ll=/); await hasAnswered(page);
@@ -91,7 +91,7 @@ for (const { name, path, viewport = isWide, isHit, 広い一覧, 動かす } of 
     async check(page) {
       const sentence = await 文を読む(page);
       must(sentence.一緒に, "IP アドレスと端末の種類が一緒に伝わることを、言っていない");
-      for (const x of sentence.場面) must([読む画面, link, 一件, guidance].some((r) => r.test(x.いつ)), `動きで確かめていない場面が、文に在る: ${x.いつ}`);
+      for (const x of sentence.場面) must([読む画面, link, single, guidance].some((r) => r.test(x.いつ)), `動きで確かめていない場面が、文に在る: ${x.いつ}`);
       const say = new Set(name === "重ねるハザードマップを押す" ? [] : sentence.いつも);
       for (const r of isHit ?? []) {
         const x = sentence.場面.find((x) => r.test(x.いつ));
@@ -199,10 +199,10 @@ for (const [width, 倍] of [[320, 1], [390, 1], [1280, 1], [320, 2]]) CASES.push
       y: scrollY, x: document.documentElement.scrollWidth - innerWidth,
       切れ: [...document.querySelectorAll("main *")].filter((e) => { const b = e.getBoundingClientRect(); return !e.checkVisibility() || b.left < 0 || b.right > innerWidth + .5; }).map((e) => e.textContent.slice(0, 12)),
       answer: [...document.querySelectorAll("main h2 + p > b:first-child")].filter((b) => +getComputedStyle(b).fontWeight >= 600).length,
-      問い: document.querySelectorAll("main h2").length,
+      query: document.querySelectorAll("main h2").length,
     }));
     must(r.y === 0 && r.x <= 0 && !r.切れ.length, `頭が出ていないか、切れている: ${JSON.stringify(r)}`);
-    must(r.問い > 0 && r.answer === r.問い, `太字の答えが足りない: ${r.answer} / ${r.問い}`);
-    return `問い ${r.問い}`;
+    must(r.query > 0 && r.answer === r.query, `太字の答えが足りない: ${r.answer} / ${r.query}`);
+    return `問い ${r.query}`;
   },
 });

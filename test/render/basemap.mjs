@@ -5,7 +5,7 @@
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
 import { 成り立ちへ, 写真へ, 写真をやめる } from "./next.mjs";
-import { map, 返す, tile, 字だけ, 注記, 建物, addCopyOf } from "./basemap-fake.mjs";
+import { map, 返す, tile, textOnly, 注記, 建物, addCopyOf } from "./basemap-fake.mjs";
 import { placeAt, tilePosition } from "../map-math.mjs";
 
 const SP = { width: 375, height: 667 }, isWide = { width: 1280, height: 800 };
@@ -27,7 +27,7 @@ const 画像に戻った = (page) => waitFor(page, () => {
   return i.length > 0 && i.every((e) => e.complete && e.naturalWidth) && !document.querySelector("[data-tile]");
 }, "画像の地図に戻った状態");
 // 2 枚の絵の、違う画素の数・外枠・色（前 → 後）
-const 違い = (page, before, after) => page.evaluate(async (二枚) => {
+const differences = (page, before, after) => page.evaluate(async (二枚) => {
   const [a, b] = await Promise.all(二枚.map(async (s) => {
     const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
     const g = new OffscreenCanvas(i.width, i.height).getContext("2d"); g.drawImage(i, 0, 0);
@@ -45,11 +45,11 @@ const 違い = (page, before, after) => page.evaluate(async (二枚) => {
 const 塞ぐ = (page) => page.route(raster, (r) => r.fulfill({ status: 200, contentType: "image/png", body: photoPng() }));
 // タイルの真ん中から外れた 1 画素の色と、theme.css の色
 const colorOf = (page) => page.evaluate(() => {
-  const 値 = (n) => { const e = document.body.appendChild(document.createElement("i")); e.style.color = `var(--map-${n})`;
+  const readValue = (n) => { const e = document.body.appendChild(document.createElement("i")); e.style.color = `var(--map-${n})`;
     const c = getComputedStyle(e).color; e.remove(); return c; };
   const pixels = [...document.querySelectorAll("[data-tile]")].map((c) =>
     `rgb(${[...copyOf(c).getImageData(40, 40, 1, 1).data].slice(0, 3).join(", ")})`);
-  return { pixels: [...new Set(pixels)], water: 値("water"), 緑: 値("park") };
+  return { pixels: [...new Set(pixels)], water: readValue("water"), 緑: readValue("park") };
 });
 const lookUp = async (page, dx, 離す前に = async () => {}) => {
   const p = await page.evaluate((dx) => {
@@ -404,7 +404,7 @@ export const CASES = [
   // PATH の場所は、縮尺 16 の世界を 512px に区切ったマスの (310.4, 114.5) px。札は、印の 24px 上
   //   境目の輪は、器の中に黒い丸を置いて見る。印の 90px 左
   ...[["「ここ」の印", ".me", 114.5], ["「ここ」の札", ".me-label", 90.5], ["境目の印", ".edge-mark > b", 114.5, 90]].map(([name, sel, y, left = 0]) =>
-    addCase(`下地: ${name}に、地名の字を重ねない`, (page) => page.route(vector, (r) => 返す(r, map({ content: 字だけ(310.4 - left, y) }))),
+    addCase(`下地: ${name}に、地名の字を重ねない`, (page) => page.route(vector, (r) => 返す(r, map({ content: textOnly(310.4 - left, y) }))),
     async (page) => {
       await rendered(page);
       await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
@@ -430,7 +430,7 @@ export const CASES = [
         const { text, clip } = await 測る();
         const [before, absent, after] = [await 撮る(clip, true), await 撮る(clip, false), await 撮る(clip, true)];
         if (text <= 50 || !before.equals(after) || JSON.stringify((await 測る()).clip) !== JSON.stringify(clip)) { await page.waitForTimeout(250); continue; }
-        if (!before.equals(absent)) throw new Error(`地名の字が、${name}の上に描かれている: ${await 違い(page, before, absent)}`);
+        if (!before.equals(absent)) throw new Error(`地名の字が、${name}の上に描かれている: ${await differences(page, before, absent)}`);
         return "字は下に入る";
       }
       throw new Error(`${name}の所に地名の字が来て、画面が止まる回が無い（この検査は何も見ていない）`);

@@ -532,7 +532,7 @@ head("8. CI の固定");
 // ⚠ **走者の `judge()` を直に呼ぶ**（⚠ 字面を写さない。`CLAUDE.md` §3）。
 //   ⚠ **読み込んでも外へは出ない**（⚠ 走者は「自分が起動されたときだけ」動く形にしてある）。
 {
-  const { judge, NOT_SERVED, PREPENDED, 次の手, 照合する, fetchFile, 間ms, 締め切りms }
+  const { judge, NOT_SERVED, PREPENDED, nextAction, compareDeploy, fetchFile, intervalMs, deadlineMs }
     = await import("../../scripts/check-deploy.mjs");
 
   // ⚠ **配られないものを、⚠ 「届いていない」と読まない**（⚠ `_headers` は 404 になる）
@@ -569,11 +569,11 @@ head("8. CI の固定");
   //   ゆるめると「たまたま 1 回そろった」で通り、きつくすると反映の遅れだけで赤くなる。
   // 各回の結果を順に渡し、「続ける」以外が出た回と、その答えを見る。1 回の取り直しは 9 秒とみなす。
   const 回す = (一致か, total = 173) => {
-    const 回 = [];
-    for (let 経過ms = 9000; 経過ms < 締め切りms * 2; 経過ms += 間ms + 9000) {
-      回.push(一致か(回.length));
-      const 手 = 次の手({ total, 回, 経過ms });
-      if (手 !== "続ける") return `${手}@${回.length}`;
+    const attempt = [];
+    for (let elapsedMs = 9000; elapsedMs < deadlineMs * 2; elapsedMs += intervalMs + 9000) {
+      attempt.push(一致か(attempt.length));
+      const action = nextAction({ total, attempt, elapsedMs });
+      if (action !== "続ける") return `${action}@${attempt.length}`;
     }
     return "終わらない";
   };
@@ -587,8 +587,8 @@ head("8. CI の固定");
     ["締め切りの直前に 1 回だけそろっても、通さない", 回す((i) => i === 12), "赤@13"],
     ["締め切りの直前に続けて 2 回そろえば、通る", 回す((i) => i >= 11), "通す@13"],
     ["締め切りを過ぎてからそろっても、通さない",
-      次の手({ total: 173, 回: [true, true], 経過ms: 締め切りms }), "赤"],
-    ["照合するファイルが 0 件なら赤", 次の手({ total: 0, 回: [true, true], 経過ms: 0 }), "赤"],
+      nextAction({ total: 173, attempt: [true, true], elapsedMs: deadlineMs }), "赤"],
+    ["照合するファイルが 0 件なら赤", nextAction({ total: 0, attempt: [true, true], elapsedMs: 0 }), "赤"],
   ];
   const mismatches = 待ち方.filter(([, got, want]) => got !== want).map(([name, got, want]) => `${name}: ${got}（${want} のはず）`);
   mismatches.length
@@ -601,10 +601,10 @@ head("8. CI の固定");
     const version = { "a.js": ["新", "古", "新", "新"], "b.js": [null, "新", "新", "新"] }, count = { "a.js": 0, "b.js": 0 };
     const 記録 = [];
     let t = 0;
-    const 通った = await 照合する([["a.js", "新"], ["b.js", "新"]], (rel) => rel, {
-      取り方: async (rel) => { t += 4000; const body = version[rel][count[rel]++];
+    const 通った = await compareDeploy([["a.js", "新"], ["b.js", "新"]], (rel) => rel, {
+      fetcher: async (rel) => { t += 4000; const body = version[rel][count[rel]++];
         return { body, place: "NRT", why: "HTTP 500" }; },
-      now: () => t, waitFor: async (ms) => { t += ms; }, 記す: (l) => 記録.push(l) });
+      now: () => t, waitFor: async (ms) => { t += ms; }, log: (l) => 記録.push(l) });
     const text = 記録.join("\n");
     通った && count["a.js"] === 4 && count["b.js"] === 4
       ? ok("照合は、一致したファイルも毎回取り直す（戻ったことを見逃さない）")
@@ -615,10 +615,10 @@ head("8. CI の固定");
 
     // 1 回の取り直しが長引いても、締め切りで切る（10 秒かかる取得が 100 件 ＝ 1 回で 1000 秒）
     t = 0;
-    const 遅い = await 照合する(Array.from({ length: 100 }, (_, i) => [`${i}.js`, "新"]), (rel) => rel, {
-      取り方: async () => { t += 10_000; return { body: "新", place: "NRT" }; },
-      now: () => t, waitFor: async (ms) => { t += ms; }, 記す: () => {} });
-    !遅い && t <= 締め切りms + 10_000
+    const 遅い = await compareDeploy(Array.from({ length: 100 }, (_, i) => [`${i}.js`, "新"]), (rel) => rel, {
+      fetcher: async () => { t += 10_000; return { body: "新", place: "NRT" }; },
+      now: () => t, waitFor: async (ms) => { t += ms; }, log: () => {} });
+    !遅い && t <= deadlineMs + 10_000
       ? ok("1 回の取り直しが長引いても、締め切りで切って赤にする")
       : bad(`締め切りを越えて取り続けている: ${t / 1000} 秒・通った=${遅い}`);
   }
@@ -626,7 +626,7 @@ head("8. CI の固定");
   {
     const srv = createServer(() => {}).listen(0, "127.0.0.1");
     await new Promise((r) => srv.once("listening", r));
-    const answer = await Promise.race([fetchFile(`http://127.0.0.1:${srv.address().port}/`, { 一件: 200 }),
+    const answer = await Promise.race([fetchFile(`http://127.0.0.1:${srv.address().port}/`, { single: 200 }),
       new Promise((r) => { setTimeout(r, 3000, null).unref(); })]);
     srv.closeAllConnections(); srv.close();
     answer && answer.body === null && /返らない/.test(answer.why)
@@ -637,9 +637,9 @@ head("8. CI の固定");
   {
     const y = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8");
     const minutes = Number(/^  deploy:[\s\S]*?^    timeout-minutes:\s*(\d+)/m.exec(y)?.[1]);
-    minutes * 60_000 - 締め切りms >= 3 * 60_000
-      ? ok(`照合の締め切り（${締め切りms / 60_000} 分）は、出す段の上限（${minutes} 分）に収まる`)
-      : bad(`照合の締め切り（${締め切りms / 60_000} 分）が、出す段の上限（${minutes} 分）に近すぎる`
+    minutes * 60_000 - deadlineMs >= 3 * 60_000
+      ? ok(`照合の締め切り（${deadlineMs / 60_000} 分）は、出す段の上限（${minutes} 分）に収まる`)
+      : bad(`照合の締め切り（${deadlineMs / 60_000} 分）が、出す段の上限（${minutes} 分）に近すぎる`
           + "（⚠ 上限で切られると、⚠ 何が違ったかが残らない）");
   }
 }
@@ -664,7 +664,7 @@ async function 書いてある件数() {
     return new Response(全体.subarray(a, b + 1), { status: 206, headers: { etag: '"a"' } });
   };
   // 偽物に在るのは、水面と町の名だけ
-  const needed = 要るもの.filter(([name]) => ["水面", "町の名"].includes(name)), 違い = [];
+  const needed = 要るもの.filter(([name]) => ["水面", "町の名"].includes(name)), differences = [];
   for (const [caseName, fetchFile, 要, 望み] of [
     ["読める", 返事(map()), needed, "✓"],
     ["断られる", async () => new Response("", { status: 403 }), needed, "届かない"],
@@ -673,11 +673,11 @@ async function 書いてある件数() {
     ["層の名が全部違う", 返事(map({ content: tile.知らない層 })), needed, "層や項目が無い"],
     ["一部の層が無い", 返事(map()), 要るもの, "層や項目が無い"],
   ]) {
-    const textList = [], 緑 = await 見張る({ fetchFile, needed: 要, interval: 0, pending: [0], 記す: (s) => textList.push(s) });
-    if (緑 !== (望み === "✓") || !textList[0].includes(望み) || textList.length !== (緑 ? 1 : 3)) 違い.push(`${caseName}: ${textList.join(" ／ ")}`);
+    const textList = [], 緑 = await 見張る({ fetchFile, needed: 要, interval: 0, pending: [0], log: (s) => textList.push(s) });
+    if (緑 !== (望み === "✓") || !textList[0].includes(望み) || textList.length !== (緑 ? 1 : 3)) differences.push(`${caseName}: ${textList.join(" ／ ")}`);
   }
-  違い.length
-    ? bad(`ベクトルの地図の見張りが、壊れ方を見分けない: ${違い.join(" ｜ ")}`)
+  differences.length
+    ? bad(`ベクトルの地図の見張りが、壊れ方を見分けない: ${differences.join(" ｜ ")}`)
     : ok("ベクトルの地図の見張りは、読めれば緑、届かない・形が違う・層や項目が無いは、やり直しても赤にする");
 }
 
@@ -815,7 +815,7 @@ async function 書いてある件数() {
   const scope = join(ROOT, "test/render-scope.mjs"), runner = join(ROOT, "test/render.mjs");
   const run = (file, args) => execFileSync(process.execPath, [file, ...args], { encoding: "utf8" }).trim();
   const 書いてある = await 書いてある件数();
-  const 違い = [];
+  const differences = [];
   let 本数 = 0;
   for (const [どこ, args] of [["main 向け", ["--all"]], ["PR 向け", ["--files=public/top.js"]]]) {
     const 計画 = JSON.parse(run(scope, ["--json", ...args]));
@@ -825,7 +825,7 @@ async function 書いてある件数() {
     for (const p of 計画) {
       const n = Number(run(runner, ["--count", `--suite=${p.suite}`, `--group=${p.group}`,
         ...(p.shard ? [`--shard=${p.shard}`] : [])]).split(/\s+/).pop());
-      if (!n) 違い.push(`${どこ}: ${p.name} が 0 件`);
+      if (!n) differences.push(`${どこ}: ${p.name} が 0 件`);
       合計 += n;
       const k = `${p.suite}/${p.group}`;
       responders.set(k, [...(responders.get(k) ?? []), p.shard || "1/1"]);
@@ -834,14 +834,14 @@ async function 書いてある件数() {
     for (const [k, v] of responders) {
       const 全部で = Number(v[0].split("/")[1]);
       const needed = Array.from({ length: 全部で }, (_, i) => `${i + 1}/${全部で}`);
-      if ([...v].sort().join() !== needed.sort().join()) 違い.push(`${どこ}: ${k} の分け方が ${v.join("、")}`);
+      if ([...v].sort().join() !== needed.sort().join()) differences.push(`${どこ}: ${k} の分け方が ${v.join("、")}`);
     }
-    if (合計 !== 書いてある) 違い.push(`${どこ}: 計画を足すと ${合計} 件、書いてあるのは ${書いてある} 件`);
+    if (合計 !== 書いてある) differences.push(`${どこ}: 計画を足すと ${合計} 件、書いてあるのは ${書いてある} 件`);
     for (const k of ["name", "id"])
-      if (new Set(計画.map((p) => p[k])).size !== 計画.length) 違い.push(`${どこ}: ${k} が重なっている`);
+      if (new Set(計画.map((p) => p[k])).size !== 計画.length) differences.push(`${どこ}: ${k} が重なっている`);
   }
-  違い.length
-    ? bad(`CI の実描画の計画に、抜けか重なりがある: ${違い.join(" ／ ")}`)
+  differences.length
+    ? bad(`CI の実描画の計画に、抜けか重なりがある: ${differences.join(" ／ ")}`)
     : ok(`CI の実描画の計画（${本数} 本）を足すと、書いてあるケースの全部になる`);
 }
 

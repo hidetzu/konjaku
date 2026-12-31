@@ -11,13 +11,13 @@ const E = 4096;
 
 // 層 1 つに、物 1 つ。属性は字か数
 const 層に = (name, type, 物たち) => {
-  const key = [], 値 = [];
-  const 物 = 物たち.map(([shape, attributes]) => 塊(2, Buffer.concat([
-    塊(2, Buffer.concat(Object.entries(attributes).flatMap(([k, v]) => [varint(key.push(k) - 1), varint(値.push(v) - 1)]))), countOf(3, type),
+  const key = [], valueList = [];
+  const feature = 物たち.map(([shape, attributes]) => 塊(2, Buffer.concat([
+    塊(2, Buffer.concat(Object.entries(attributes).flatMap(([k, v]) => [varint(key.push(k) - 1), varint(valueList.push(v) - 1)]))), countOf(3, type),
     塊(4, Buffer.concat(shape.map(varint)))])));
-  return 塊(3, Buffer.concat([countOf(15, 2), 塊(1, Buffer.from(name)), ...物,
+  return 塊(3, Buffer.concat([countOf(15, 2), 塊(1, Buffer.from(name)), ...feature,
     ...key.map((k) => 塊(3, Buffer.from(k))),
-    ...値.map((v) => 塊(4, typeof v === "number" ? countOf(4, v) : 塊(1, Buffer.from(v)))), countOf(5, E)]));
+    ...valueList.map((v) => 塊(4, typeof v === "number" ? countOf(4, v) : 塊(1, Buffer.from(v)))), countOf(5, E)]));
 };
 const layer = (name, type, shape, attributes = {}) => 層に(name, type, [[shape, attributes]]);
 const 目 = (px) => zig(Math.round(px / 512 * E));
@@ -26,7 +26,7 @@ const 真ん中 = [9, zig(E / 2), zig(E / 2)];
 // 1 枚（512px）の左上から (x, y) px の所に、町の名だけを置く
 // 注記を並べる。[x, y, 番号, 字]。記号には字が無い
 export const 注記 = (listItems) => 層に("Anno", 1, listItems.map(([x, y, vt_code, vt_text]) => [[9, 目(x), 目(y)], { vt_code, ...(vt_text && { vt_text }) }]));
-export const 字だけ = (x, y) => 注記([[x, y, 210, 町]]);
+export const textOnly = (x, y) => 注記([[x, y, 210, 町]]);
 export const 建物 = (x, y, width) => layer("BldA", 3, [9, 目(x), 目(y), 26, 目(width), 0, 0, 目(width), 目(-width), 0, 15]);
 
 export const 町 = "偽物町";
@@ -47,15 +47,15 @@ export const tile = {
 export const map = ({ content = tile.水と字, before = Buffer.alloc(0), 縮尺 = [13, 15] } = {}) => {
   const header = (4 ** 縮尺[0] - 1) / 3;
   const numbers = 縮尺.map((z) => (4 ** z - 1) / 3);
-  const 目次 = Buffer.concat([varint(縮尺.length), ...numbers.map((n, i) => varint(i ? n - numbers[i - 1] : header)),
+  const directory = Buffer.concat([varint(縮尺.length), ...numbers.map((n, i) => varint(i ? n - numbers[i - 1] : header)),
     ...縮尺.map((z) => varint(4 ** z)), ...縮尺.map(() => varint(content.length)), ...縮尺.map(() => varint(before.length + 1))]);
   const h = Buffer.alloc(127), メタ = Buffer.from("{}");
   h.write("PMTiles"); h[7] = 3;
-  const タイル所 = 127 + 目次.length + メタ.length;
-  [127, 目次.length, 127 + 目次.length, メタ.length, タイル所, 0, タイル所, before.length + content.length, 1, 縮尺.length, 1]
+  const タイル所 = 127 + directory.length + メタ.length;
+  [127, directory.length, 127 + directory.length, メタ.length, タイル所, 0, タイル所, before.length + content.length, 1, 縮尺.length, 1]
     .forEach((v, i) => h.writeBigUInt64LE(BigInt(v), 8 + i * 8));
   h[96] = 0; h[97] = 1; h[98] = 1; h[99] = 1; h[100] = Math.min(...縮尺); h[101] = Math.max(...縮尺);
-  return Buffer.concat([h, 目次, メタ, before, content]);
+  return Buffer.concat([h, directory, メタ, before, content]);
 };
 
 // Range に答える。本物と同じ見出しを付ける。版 が null なら、版を名乗らない

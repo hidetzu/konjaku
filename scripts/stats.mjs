@@ -57,20 +57,20 @@ const DB = "konjaku";
 //     ⚠ `NULL` は結ばれない）。⚠ **書いてあるのは意図。**⚠ **わざと消して確かめた。**
 //
 // ⚠ **SQL の中に `--` のコメントを書かない**（⚠ 実際に踏んだ。2026-09-08）。
-//   ⚠ **`打つ()` が `\s+` を 1 つの空白へ潰して 1 行にするので、⚠ `--` から後ろが全部消える。**
+//   ⚠ **`run()` が `\s+` を 1 つの空白へ潰して 1 行にするので、⚠ `--` から後ろが全部消える。**
 //   ⚠ **「incomplete input」とだけ言われる。**⚠ **説明は、⚠ この JavaScript 側のコメントに書く。**
 //
 // ⚠ **日数を渡さなければ全期間**（2026-10-10 に足した）。
 //   ⚠ **`npm run gate` が全期間で読むので、⚠ あちらでも同じ定義が要る。**
 //   ⚠ **書き写すと、⚠ 片方だけ古くなる**（`CLAUDE.md` §3。⚠ 同じ問いに答える実装を 2 つ持たない）。
-const 日の縛り = (days) => (days === null ? "" : `created_at >= '${daysAgo(days)}' AND `);
+const dayCondition = (days) => (days === null ? "" : `created_at >= '${daysAgo(days)}' AND `);
 
-const 入口のCTE = (days) => `訪問の入口 AS (
+const entryCte = (days) => `訪問の入口 AS (
                  SELECT session_id, referrer FROM (
                    SELECT session_id, referrer,
                           ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY id) AS 番
                    FROM events_simple
-                   WHERE ${日の縛り(days)}session_id IS NOT NULL
+                   WHERE ${dayCondition(days)}session_id IS NOT NULL
                  ) WHERE 番 = 1
                )`;
 
@@ -81,18 +81,18 @@ const 入口のCTE = (days) => `訪問の入口 AS (
 //   ⚠ **実測（2026-10-10・全期間）**: ⚠ **80 訪問のうち 78 件は、⚠ 先頭の行の `entry_point` が NULL。**
 //   ⚠ **だから「先頭の行の入口」を見ると、⚠ ほぼ全部が「入口なし」になる。**
 // ⚠ **見るのは「最初に入口を名乗った行」。**⚠ **その訪問が、⚠ どんな URL で始まったか。**
-const 最初の入口のCTE = (days) => `訪問の最初の入口 AS (
+const firstEntryCte = (days) => `訪問の最初の入口 AS (
                  SELECT session_id, entry_point FROM (
                    SELECT session_id, entry_point,
                           ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY id) AS 番
                    FROM events_simple
-                   WHERE ${日の縛り(days)}session_id IS NOT NULL AND entry_point IS NOT NULL
+                   WHERE ${dayCondition(days)}session_id IS NOT NULL AND entry_point IS NOT NULL
                  ) WHERE 番 = 1
                )`;
 
-const 入口を作る = (days = null, { 最初の入口も = false } = {}) =>
-  `WITH ${[入口のCTE(days), ...(最初の入口も ? [最初の入口のCTE(days)] : [])].join(",\n               ")}`;
-const entry = 入口を作る(DAYS);
+const buildEntry = (days = null, { shouldIncludeFirstEntry = false } = {}) =>
+  `WITH ${[entryCte(days), ...(shouldIncludeFirstEntry ? [firstEntryCte(days)] : [])].join(",\n               ")}`;
+const entry = buildEntry(DAYS);
 
 // ⚠ **問いごとに 1 本。**⚠ **1 つの SQL に詰め込まない**（⚠ 何を見ているか読めなくなる）。
 //
@@ -106,7 +106,7 @@ const entry = 入口を作る(DAYS);
 //   前の行は時刻を持たないので、直していない。切り替えた日は、0 時から朝 9 時までの分が前の日に入っている。
 //   切り替えた日も、上と同じように引ける（下に出る行）:
 //     git log --first-parent -m --format=%cs -S'record-date.js' main -- events.js
-const 問い = [
+const query = [
   {
     heading: "1. 日ごとの本数",
     description: "その日に何が何回起きたか。⚠ 人数ではない（同じ人が 5 回でも 5 と出る）。⚠ detail_view は数えるのをやめた。途中で無くなっても、使われなくなったのではない。⚠ 日付は日本時間。前は UTC だったので、切り替えた日は最大 9 時間ぶん少ない",
@@ -214,15 +214,15 @@ const 問い = [
 
 // ⚠ **見た目の幅で数える。**⚠ **日本語は 2 幅**（⚠ 字数で数えると、⚠ 見出しと中身がずれる。
 //   ⚠ 実際にずれた: 2026-09-06。⚠ 「出来事」を 6 幅と数えて、⚠ 罫線だけ短かった）。
-const 見た目の幅 = (s) => [...String(s)]
+const displayWidth = (s) => [...String(s)]
   .reduce((n, c) => n + (/[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(c) ? 2 : 1), 0);
-const pack = (s, w) => String(s) + " ".repeat(Math.max(0, w - 見た目の幅(s)));
+const pack = (s, w) => String(s) + " ".repeat(Math.max(0, w - displayWidth(s)));
 
-const 表にする = (rows) => {
+const formatTable = (rows) => {
   if (!rows.length) return "  （0 件）";
   const listItems = Object.keys(rows[0]);
-  const width = listItems.map((k) => Math.max(見た目の幅(k),
-    ...rows.map((r) => 見た目の幅(r[k] ?? "-"))));
+  const width = listItems.map((k) => Math.max(displayWidth(k),
+    ...rows.map((r) => displayWidth(r[k] ?? "-"))));
   const rowOf = (v) => "  " + listItems.map((k, i) => pack(v[k] ?? "-", width[i])).join("  ");
   return [rowOf(Object.fromEntries(listItems.map((k) => [k, k]))),
           "  " + width.map((w) => "-".repeat(w)).join("  "),
@@ -249,35 +249,35 @@ const 表にする = (rows) => {
 // ⚠ **末尾を出すのはやめた。**⚠ **`e.message` は `Command failed: <コマンド全文>` の 1 行しか
 //   無いので、⚠ 末尾を取っても SQL が出るだけだった**（⚠ 実際にそうなった）。
 // ⚠ **「読めなかった」と「理由が返っていない」を混ぜない**（`CLAUDE.md` §1）。
-const 読めなかった理由 = (e, limit = 300) => {
+const readFailureReason = (e, limit = 300) => {
   const textOf = (x) => String(x ?? "").split("\n").map((t) => t.trim())
     .filter((t) => t && !/^Command failed:/.test(t));
-  const 言ったこと = [...new Set([...textOf(e?.stderr), ...textOf(e?.stdout), ...textOf(e?.message)])];
+  const statedLines = [...new Set([...textOf(e?.stderr), ...textOf(e?.stdout), ...textOf(e?.message)])];
   // ⚠ **走らせた側しか持っていない印。**⚠ **相手が黙っていても、⚠ これは残る。**
   const failureMarks = [
     e?.code && `code=${e.code}`,
     Number.isInteger(e?.status) && `終了コード=${e.status}`,
     e?.signal && `signal=${e.signal}`,
   ].filter(Boolean);
-  const sentence = [...言ったこと, ...failureMarks].join(" ／ ");
+  const sentence = [...statedLines, ...failureMarks].join(" ／ ");
   return sentence ? sentence.slice(0, limit)
     : "理由が返っていない（⚠ stderr も stdout も終了コードも空。⚠ 走らせ方のほうを疑う）";
 };
 
 // ログインが要る、と wrangler が言っているか。言い方は版で違うので、いくつか見る。
 //   認証のサーバに届かなかっただけのときは、ログインし直しても直らないので、含めない。
-const ログインが要る = (e) => {
-  const 言ったこと = [e?.stderr, e?.stdout, e?.message].map((x) => String(x ?? "")).join("\n")
+const needsLogin = (e) => {
+  const statedLines = [e?.stderr, e?.stdout, e?.message].map((x) => String(x ?? "")).join("\n")
     .split("\n").filter((t) => !/^Command failed:/.test(t.trim())).join("\n");
-  return /necessary to set a CLOUDFLARE_API_TOKEN|Not logged in|Did not login|No credentials (were )?found|auth token has expired/i.test(言ったこと)
-    && !/could not be reached/i.test(言ったこと);
+  return /necessary to set a CLOUDFLARE_API_TOKEN|Not logged in|Did not login|No credentials (were )?found|auth token has expired/i.test(statedLines)
+    && !/could not be reached/i.test(statedLines);
 };
-const ログインの案内 = "Cloudflare へのログインが要る。`npx wrangler login` のあとに、もう一度流す";
+const loginGuidance = "Cloudflare へのログインが要る。`npx wrangler login` のあとに、もう一度流す";
 
-const 一度だけ叩く = (sql) => {
+const runOnce = (sql) => {
   const out = execFileSync("npx", ["--yes", "wrangler", "d1", "execute", DB, "--remote", "--json",
     "--command", sql.replace(/\s+/g, " ")],
-    // stderr を画面へ流さない。流すと、同じ理由が何度も出る（理由は、読めなかった理由() が 1 回だけ出す）。
+    // stderr を画面へ流さない。流すと、同じ理由が何度も出る（理由は、readFailureReason() が 1 回だけ出す）。
     { encoding: "utf8", maxBuffer: 1 << 24, stdio: ["pipe", "pipe", "pipe"] });
   // ⚠ **`--json` でも前後に飾りが混じることがある。**⚠ **`[` から後ろだけ読む。**
   const i = out.indexOf("[");
@@ -297,43 +297,43 @@ const 一度だけ叩く = (sql) => {
 //
 // ⚠ **黙ってやり直さない。**⚠ **やり直したことを名乗る**（⚠ でないと頻度が見えなくなる）。
 //   ⚠ **1 回だけ。**⚠ **何度も叩くと、⚠ 相手が落ちているときに迷惑をかける。**
-const やり直し = [];
+const retries = [];
 // ⚠ **叩く側と理由の作り手を差せるようにする**（⚠ 検査が、⚠ 本番の D1 抜きで回数を数えるため）。
 //   ⚠ **検査が同じ形を組み立て直すと、⚠ 本体を直しても検査が気づかない**（`CLAUDE.md` §9）。
-const 打つを作る = (execute, reason, cache = やり直し) => (sql, heading = "") => {
+const createRunner = (execute, reason, cache = retries) => (sql, heading = "") => {
   try { return execute(sql); }
   catch (e) {
-    if (ログインが要る(e)) throw e;   // やり直しても通らない
+    if (needsLogin(e)) throw e;   // やり直しても通らない
     const answer = execute(sql);   // ここで落ちたら、呼ぶ側が「読めなかった」を出す
     cache.push({ heading, reason: reason(e) });   // 通ってから控える。先に控えると、落ちた分まで「通った」になる
     return answer;
   }
 };
-const 打つ = 打つを作る(一度だけ叩く, (e) => 読めなかった理由(e, 120));
+const run = createRunner(runOnce, (e) => readFailureReason(e, 120));
 
 // ⚠ **検査から呼べるようにする**（⚠ 幅の計算は、⚠ 目でしか分からないので数で固定する）。
 //   ⚠ **叩く側（wrangler）は呼ばない。**⚠ **本番の DB を検査が触らない。**
-export const __test = { 見た目の幅, pack, 表にする, entry, 入口を作る, 問い, 読めなかった理由, 打つを作る,
-  一度だけ叩く, ログインが要る, ログインの案内 };
+export const __test = { displayWidth, pack, formatTable, entry, buildEntry, query, readFailureReason, createRunner,
+  runOnce, needsLogin, loginGuidance };
 
 // ⚠ **直に走らせたときだけ、⚠ 実際に叩く。**
 //   ⚠ **`import` しただけで wrangler を呼ばない**（⚠ 検査が本番の DB を触りに行く）。
 //   ⚠ **実際に踏んだ**（2026-09-06。⚠ 検査から読もうとして、⚠ 本体が走った）。
-const 直に走らせた = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop());
-if (直に走らせた) {
+const isMainScript = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop());
+if (isMainScript) {
 
   const reportLines = [`計測（直近 ${DAYS} 日 ／ ${dateString()} 時点）`, ""];
   // ⚠ **1 本落ちても、⚠ 残りの 5 本が表になって出る。**⚠ **落ちたことに気づかない**
   //   （⚠ 実際にそうなった。2026-09-14）。⚠ **何本読めなかったかを、⚠ 終わりで名乗る。**
   let couldNotRead = 0;
-  for (const q of 問い) {
+  for (const q of query) {
     if (SQL_ONLY) { reportLines.push(`-- ${q.heading}`, q.sql.replace(/\s+/g, " "), ""); continue; }
     reportLines.push(q.heading, `  ${q.description}`, "");
-    try { reportLines.push(表にする(打つ(q.sql, q.heading))); }
+    try { reportLines.push(formatTable(run(q.sql, q.heading))); }
     catch (e) {
       // ログインが要るのは、どの問いでも同じ。1 回だけ言って、残りは叩かない。
-      if (ログインが要る(e)) { console.log(`${ログインの案内}（数字は出していない）`); process.exit(1); }
-      couldNotRead++; reportLines.push(`  ⚠ 読めなかった: ${読めなかった理由(e)}`);
+      if (needsLogin(e)) { console.log(`${loginGuidance}（数字は出していない）`); process.exit(1); }
+      couldNotRead++; reportLines.push(`  ⚠ 読めなかった: ${readFailureReason(e)}`);
     }
     reportLines.push("");
   }
@@ -341,11 +341,11 @@ if (直に走らせた) {
     // ⚠ **欠けを、⚠ 黙って通さない**（`CLAUDE.md` §1）。⚠ **出していないものより先に言う。**
     if (couldNotRead) process.exitCode = 1;
     if (couldNotRead)
-      reportLines.push(`⚠ ${問い.length} 本のうち ${couldNotRead} 本を読めなかった（⚠ 上の表は、その分だけ欠けている）`, "");
+      reportLines.push(`⚠ ${query.length} 本のうち ${couldNotRead} 本を読めなかった（⚠ 上の表は、その分だけ欠けている）`, "");
     // ⚠ **やり直して通った分も名乗る**（⚠ 黙ると、⚠ どれくらい起きているか分からなくなる）
-    for (const r of やり直し)
+    for (const r of retries)
       reportLines.push(`⚠ やり直して通った: ${r.heading || "（見出しなし）"}（1 回目: ${r.reason}）`);
-    if (やり直し.length) reportLines.push("");
+    if (retries.length) reportLines.push("");
     // ⚠ **測っていないことを、⚠ 出さない**（`CLAUDE.md` §1）。
     reportLines.push("⚠ 出していないもの",
       "  リピーター率  訪問の印は 1 日で消えるので、⚠ 「昨日も来た人」は数えられない",

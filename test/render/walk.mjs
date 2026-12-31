@@ -111,12 +111,12 @@ add("番号を押すと、その目印の名前と場所が渡り、そこが選
 
 // 印の真ん中を「ここ」から見た方角と、本当の方角・一覧が言う方角とのずれ（度）。ずらした距離（px）も
 const offset = (page) => page.evaluate(() => {
-  const 度 = (x, y) => Math.atan2(x - T.here[0], T.here[1] - y) * 180 / Math.PI, difference = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+  const degrees = (x, y) => Math.atan2(x - T.here[0], T.here[1] - y) * 180 / Math.PI, difference = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
   const 八 = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"], rowList = [...document.querySelectorAll(".near-list__item")];
   return T.box().small.map(([id, b]) => {
-    const [x, y] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], k = T.状.nearby.find((e) => e.id === id), original = 度(k.x, k.y);
+    const [x, y] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], k = T.状.nearby.find((e) => e.id === id), original = degrees(k.x, k.y);
     const say = id === "border" ? /^(.+?)へ /.exec(rowList.find((e) => e.querySelector(".near-list__mark--border"))?.querySelector(".near-list__far").textContent)?.[1] ?? null : null;
-    return { id, px: Math.hypot(x - k.x, y - k.y), 本当と: Math.hypot(k.x - T.here[0], k.y - T.here[1]) < 1 ? 0 : difference(度(x, y), original), say, 字と: say ? difference(度(x, y), 八.indexOf(say) * 45) : 0 };
+    return { id, px: Math.hypot(x - k.x, y - k.y), 本当と: Math.hypot(k.x - T.here[0], k.y - T.here[1]) < 1 ? 0 : difference(degrees(x, y), original), say, 字と: say ? difference(degrees(x, y), 八.indexOf(say) * 45) : 0 };
   });
 });
 

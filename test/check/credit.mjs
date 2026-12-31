@@ -162,8 +162,8 @@ head("出典");
   // 束ねた部品は、中身を読んでも何が入っているか分からない。名乗っている版と条文が、置いてある物のものかを指紋で見る
   const { createHash } = await import("node:crypto");
   const 指紋 = createHash("sha256").update(await readFile(join(PUB, "vendor", "vtread.js"))).digest("hex");
-  const 条文 = await readFile(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8"), 表 = await readFile(join(ROOT, "LICENSES.md"), "utf8");
-  条文.includes(指紋) && 表.includes("public/vendor/vtread.js")
+  const 条文 = await readFile(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8"), table = await readFile(join(ROOT, "LICENSES.md"), "utf8");
+  条文.includes(指紋) && table.includes("public/vendor/vtread.js")
     ? ok("下地を読む部品（vtread.js）は、条文に書いた中身と同じで、LICENSES.md に載っている")
     : bad("public/vendor/vtread.js の中身が、THIRD_PARTY_NOTICES.md に書いた指紋と違うか、LICENSES.md に載っていない");
 }

@@ -7,13 +7,13 @@ import { loadScript } from "./lib.mjs";
 let line = "";   // 引き出しの線（path の d）
 // 印を置く計算が触る分だけの、偽の要素。大きさを返すものは無い
 const 要素 = () => ({ children: [], style: {}, dataset: {}, className: "", append(...x) { this.children.push(...x); }, replaceChildren(...x) { this.children = x; },
-  insertAdjacentHTML() {}, setAttribute(name, 値) { if (name === "d") line = 値; }, removeAttribute() {}, querySelector: 要素, querySelectorAll: () => [要素(), 要素()] });
+  insertAdjacentHTML() {}, setAttribute(name, value) { if (name === "d") line = value; }, removeAttribute() {}, querySelector: 要素, querySelectorAll: () => [要素(), 要素()] });
 let 字の倍 = 1;
 const { createNearMarks } = loadScript("components/near-marks/near-marks.js", {
   document: { createElement: 要素, documentElement: {} }, getComputedStyle: () => ({ fontSize: `${16 * 字の倍}px` }),
 });
 
-const 度 = (x, y) => Math.atan2(x, -y) * 180 / Math.PI, spread = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+const degrees = (x, y) => Math.atan2(x, -y) * 180 / Math.PI, spread = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 const isOverlapping = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 // 地図の真ん中に「ここ」、その上に札（大きさは top-later.css の .me と .me-label）。s だけ離れた境目を 1 つ置いて、印の場所を返す
@@ -28,7 +28,7 @@ const put = (width, height, 倍, direction, s, floating = []) => {
   if (!mark) return null;
   const x = parseFloat(mark.style.left), y = parseFloat(mark.style.top), half = 7.5 * 倍;
   const begin = line.match(/^M(.+?),(.+?) L/)?.slice(1).map(Number);
-  return { spot: [x, y], 線の頭: begin && Math.hypot(begin[0] - here[0], begin[1] - here[1]) - point, 見える向き: 度(x - here[0], y - here[1]), 動いた: Math.hypot(x - original.x, y - original.y),
+  return { spot: [x, y], 線の頭: begin && Math.hypot(begin[0] - here[0], begin[1] - here[1]) - point, 見える向き: degrees(x - here[0], y - here[1]), 動いた: Math.hypot(x - original.x, y - original.y),
     重: avoid.some((k) => isOverlapping(k, { left: x - half, right: x + half, top: y - half, bottom: y + half })) };
 };
 

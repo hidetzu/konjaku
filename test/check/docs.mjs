@@ -234,18 +234,18 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 {
   head("文書の長さ");
   const limit = [["README.md", 1500], ["docs/SPEC.md", 6000], ["CONTRIBUTING.md", 2000], ["CLAUDE.md", 2000]];
-  const 超え = [], 見た = [];
+  const 超え = [], seen = [];
   for (const [f, 多くて] of limit) {
     const t = await readFile(join(ROOT, f), "utf8").catch(() => null);
     if (t === null) { 超え.push(`${f} を読めない`); continue; }
     const n = [...t].length;
-    見た.push(`${f} ${n}/${多くて} 字`);
+    seen.push(`${f} ${n}/${多くて} 字`);
     if (n > 多くて) 超え.push(`${f} が ${n} 字（上限 ${多くて}）`);
   }
   超え.length
     ? bad(`文書が長すぎる: ${超え.join("、")}。上限を上げるのはオーナーの判断。`
         + "まず削るか、細かい値と手順を、使うコードのすぐ横へ移す")
-    : ok(`文書は、決めた長さに収まっている（${見た.join("、")}）`);
+    : ok(`文書は、決めた長さに収まっている（${seen.join("、")}）`);
 }
 
 // ============================================================

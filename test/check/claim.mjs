@@ -497,16 +497,16 @@ for (const f of htmlFiles) {
     /(昔の|過去の)空中写真[をがは]/,
     /残っているかどうかは/,
   ];
-  let 見た = 0;
+  let seen = 0;
   for (const f of await readdir(PUB, { recursive: true })) {
     if (!/\.(js|html)$/.test(f) || /^(vendor|data)\//.test(f) || f === "words.js") continue;
-    見た++;
+    seen++;
     const text = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
     for (const re of 直書き) { const m = text.match(re); if (m) failures.push(`${f} に直に書いてある: 「${m[0]}」`); }
   }
   for (const [f, apiName] of [["top.js", "photo"], ["deep.js", "photo"], ["deep.js", "photoRecord"], ["verify.js", "photo"], ["verify.js", "partialPhotos"]])
     if (!(await readFile(join(PUB, f), "utf8")).includes(`KonjakuWords.${apiName}(`)) failures.push(`${f} が words.js の ${apiName} を使っていない`);
-  if (見た < 20) failures.push(`${見た} 個しか見ていない（この検査が何も見ていない）`);
+  if (seen < 20) failures.push(`${seen} 個しか見ていない（この検査が何も見ていない）`);
   failures.length ? bad(`空中写真の字が、words.js の 1 か所に無い・形が違う: ${failures.join(" ／ ")}`)
-              : ok(`空中写真が残っているかを言う字は、words.js の 1 か所（ほかの ${見た} 個には無い）`);
+              : ok(`空中写真が残っているかを言う字は、words.js の 1 か所（ほかの ${seen} 個には無い）`);
 }

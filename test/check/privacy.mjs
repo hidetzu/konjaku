@@ -18,11 +18,11 @@ const H = read("public/privacy.html").replace(HTML_COMMENT, " ");
 const content = H.match(/<main[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? "";
 const textOf = (h) => h.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
 const 節たち = [...content.matchAll(/<section[^>]*>([\s\S]*?)<\/section>/g)].map(([, h]) => ({
-  問い: textOf(h.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ""),
+  query: textOf(h.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ""),
   はじめ: h.match(/<\/h2>\s*<p[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "",
   sentence: textOf(h.replace(/<\/(h2|li|p)>/g, "。")).split("。").filter(Boolean),
 }));
-const 節 = (mark) => 節たち.find((s) => mark.test(s.問い)) ?? { 問い: "", はじめ: "", sentence: [] };
+const 節 = (mark) => 節たち.find((s) => mark.test(s.query)) ?? { query: "", はじめ: "", sentence: [] };
 const say = (s, ...mark) => s.sentence.some((x) => mark.every((r) => r.test(x)));
 const 報告 = (missing, 良い) => missing.length ? bad(`/privacy: ${missing.join(" ／ ")}`) : ok(良い);
 
@@ -31,8 +31,8 @@ const 報告 = (missing, 良い) => missing.length ? bad(`/privacy: ${missing.jo
   const failures = [], all = textOf(content);
   if (節たち.length < 2) failures.push("節を読めない（この検査が何も見ていない）");
   for (const s of 節たち) {
-    if (!s.問い.endsWith("？")) failures.push(`見出しが問いでない: ${s.問い}`);
-    if (!/^\s*<b>[^<]+<\/b>/.test(s.はじめ)) failures.push(`答えが先に来ていない: ${s.問い}`);
+    if (!s.query.endsWith("？")) failures.push(`見出しが問いでない: ${s.query}`);
+    if (!/^\s*<b>[^<]+<\/b>/.test(s.はじめ)) failures.push(`答えが先に来ていない: ${s.query}`);
   }
   if (/<details|<nav|about__sum/.test(content)) failures.push("畳んだ所か、目次か、要点の段がある");
   if (!all.includes("ここに書いていないことは、していません")) failures.push("「ここに書いていないことは、していません」が無い");
@@ -63,9 +63,9 @@ const 報告 = (missing, 良い) => missing.length ? bad(`/privacy: ${missing.jo
     let row = null;
     await EV.route(new Request("https://a.example/api/events", { method: "POST", body: 送る字,
       headers: { Origin: "https://a.example", "Content-Length": String(new TextEncoder().encode(送る字).length) } }),
-    { DB: { prepare: (sql) => ({ bind: (...値) => ({ run: async () => {
+    { DB: { prepare: (sql) => ({ bind: (...value) => ({ run: async () => {
       const listItems = sql.match(/\(([^)]*)\)\s*VALUES/)[1].split(",").map((x) => x.trim());
-      row = Object.fromEntries(listItems.map((c, i) => [c, 値[i]]));
+      row = Object.fromEntries(listItems.map((c, i) => [c, value[i]]));
     } }) }) } });
     return row;
   };
@@ -83,7 +83,7 @@ const 報告 = (missing, 良い) => missing.length ? bad(`/privacy: ${missing.jo
     open(row); if (row) dateString.push(row.created_at);
   }
   // 送る・受け取る項目 → 文に並べた言い方
-  const 表 = {
+  const table = {
     created_at: /^日付$/, referrer: /^どのサイトから来たか$/, page: /^開いた画面$/, "出来事 page_load": /^開いた画面$/,
     "出来事 map_opened": /^場所を調べたこと/, entry_point: /選び方$/,
     "出来事 save_place": /「保存」.*押したこと$/, "出来事 shared": /「この場所を共有」.*押したこと$/,
@@ -94,10 +94,10 @@ const 報告 = (missing, 良い) => missing.length ? bad(`/privacy: ${missing.jo
   if (itemNames.size < 8 || items.length < 3) failures.push(`項目を集められない（${itemNames.size}・${items.length}。この検査が何も見ていない）`);
   for (const k of itemNames) {
     if (k === "session_id") continue;   // 目印。下で見る
-    if (!表[k]) failures.push(`文に無いものを記録している: ${k}`);
-    else if (!items.some((x) => 表[k].test(x))) failures.push(`記録しているのに、文に無い: ${k}`);
+    if (!table[k]) failures.push(`文に無いものを記録している: ${k}`);
+    else if (!items.some((x) => table[k].test(x))) failures.push(`記録しているのに、文に無い: ${k}`);
   }
-  for (const x of items) if (![...itemNames].some((k) => 表[k]?.test(x))) failures.push(`文に在るのに、記録していない: ${x}`);
+  for (const x of items) if (![...itemNames].some((k) => table[k]?.test(x))) failures.push(`文に在るのに、記録していない: ${x}`);
   if (!dateString.length || dateString.some((d) => !/^\d{4}-\d\d-\d\d$/.test(d))) failures.push(`日付のほかに、時刻も残している: ${dateString[0]}`);
   if (!say(sentence, /調べた場所/, /検索した言葉/, /入れません/)) failures.push("場所と言葉を記録に入れないと、言っていない");
   const 送るの字 = read("public/index.html").match(/id="shareText">([^<]+)</)?.[1];
@@ -116,13 +116,13 @@ const 報告 = (missing, 良い) => missing.length ? bad(`/privacy: ${missing.jo
   if (月数.length !== 1) failures.push("記録を何か月で消すかを、1 回だけ言っていない");
   else {
     const 月 = 2028 * 12 + 5 - 月数[0], boundary = `${Math.floor(月 / 12)}-${String(月 % 12 + 1).padStart(2, "0")}`;
-    const 表 = new DatabaseSync(":memory:"), 元の時計 = Date.now;
-    for (const f of ["0002_handoff.sql", "0003_events.sql"]) 表.exec(read(`migrations/${f}`));
-    for (const d of [`${boundary}-14`, `${boundary}-15`, "2028-06-15"]) 表.prepare("INSERT INTO events_simple (created_at, event_type) VALUES (?, 'page_load')").run(d);
-    const DB = { prepare: (sql) => ({ bind: (...値) => ({ run: async () => ({ meta: { changes: Number(表.prepare(sql).run(...値).changes) } }) }) }) };
+    const table = new DatabaseSync(":memory:"), 元の時計 = Date.now;
+    for (const f of ["0002_handoff.sql", "0003_events.sql"]) table.exec(read(`migrations/${f}`));
+    for (const d of [`${boundary}-14`, `${boundary}-15`, "2028-06-15"]) table.prepare("INSERT INTO events_simple (created_at, event_type) VALUES (?, 'page_load')").run(d);
+    const DB = { prepare: (sql) => ({ bind: (...value) => ({ run: async () => ({ meta: { changes: Number(table.prepare(sql).run(...value).changes) } }) }) }) };
     Date.now = () => Date.parse("2028-06-15T00:00:00+09:00");
     try { await (await import(join(ROOT, "worker.js"))).default.scheduled({}, { DB }); } finally { Date.now = 元の時計; }
-    const rest = 表.prepare("SELECT created_at AS d FROM events_simple ORDER BY d").all().map((x) => x.d).join("・");
+    const rest = table.prepare("SELECT created_at AS d FROM events_simple ORDER BY d").all().map((x) => x.d).join("・");
     if (rest !== `${boundary}-15・2028-06-15`) failures.push(`記録を残す期限が、文（${月数[0]} か月）と合わない（2028-06-15 に残ったのは ${rest || "無し"}）`);
   }
   if (!say(sentence, /消せないと/, /長く残ります/)) failures.push("消すのに失敗すると、記録が残ることを言っていない");
@@ -135,20 +135,20 @@ const 報告 = (missing, 良い) => missing.length ? bad(`/privacy: ${missing.jo
 
 // ---- 保存・共有・メール ----
 {
-  const failures = [], 保存 = 節(/保存した場所は/), share = 節(/共有/), メール = 節(/メール/), exists = (s, caseName, ...mark) => say(s, ...mark) || failures.push(`${caseName}を言っていない`);
-  exists(保存, "端末の中に在ること", /スマホやPCの中/);
-  exists(保存, "押さないかぎり送らないこと", /「合言葉で共有」を押さないかぎり/, /一覧/, /サーバに送ることはありません/);
-  exists(保存, "ブラウザのデータと一緒に消えること", /ブラウザのデータを消すと/, /消えます/);
-  exists(保存, "最後に見ていた場所と、調べた結果と、明るさも、端末に残すこと", /最後に見ていた場所と調べた結果、選んだ明るさも/, /端末に残します/);
+  const failures = [], save = 節(/保存した場所は/), share = 節(/共有/), mail = 節(/メール/), exists = (s, caseName, ...mark) => say(s, ...mark) || failures.push(`${caseName}を言っていない`);
+  exists(save, "端末の中に在ること", /スマホやPCの中/);
+  exists(save, "押さないかぎり送らないこと", /「合言葉で共有」を押さないかぎり/, /一覧/, /サーバに送ることはありません/);
+  exists(save, "ブラウザのデータと一緒に消えること", /ブラウザのデータを消すと/, /消えます/);
+  exists(save, "最後に見ていた場所と、調べた結果と、明るさも、端末に残すこと", /最後に見ていた場所と調べた結果、選んだ明るさも/, /端末に残します/);
   exists(share, "全部を送ることと、一緒に送る物", /保存した場所を全部/, /町の名前、土地の区分、保存した時刻と一緒に/, /サーバに送ります/);
   exists(share, "期限のあとにすぐ消えるとは限らないこと", /期限が過ぎても/, /すぐに消えるとは限りません/);
   exists(share, "試した回数と、IP アドレスから作った値を残すこと", /試した回数/, /IPアドレスから作った値/, /残します/);
   exists(share, "その値を、ふだんはいつ消すか", /この値は/, /ふだんは1時間ほどで消します/);
   exists(share, "消すのに失敗すると、残ること", /消すのに失敗すると/, /もっと残ることがあります/);
-  exists(メール, "何に使うか", /お返事と、不具合を直すためだけ/);
-  exists(メール, "ほかの目的で渡さないこと", /ほかの目的で/, /渡すことはありません/);
-  exists(メール, "消してほしいときの頼み先", /消してほしいときは/, /同じアドレス/);
-  exists(メール, "受け取りに Cloudflare を使うこと", /メールの受け取りには/, /Cloudflare/);
+  exists(mail, "何に使うか", /お返事と、不具合を直すためだけ/);
+  exists(mail, "ほかの目的で渡さないこと", /ほかの目的で/, /渡すことはありません/);
+  exists(mail, "消してほしいときの頼み先", /消してほしいときは/, /同じアドレス/);
+  exists(mail, "受け取りに Cloudflare を使うこと", /メールの受け取りには/, /Cloudflare/);
   if (!/改定日：\d{4}年\d{1,2}月\d{1,2}日/.test(textOf(content))) failures.push("改定日が無い");
   if (!/href="mailto:contact@konjaku\.hidetzu\.work/.test(H)) failures.push("メールの宛先へ行けない");
   報告(failures, "/privacy は、保存・共有・メールの約束を言っている");

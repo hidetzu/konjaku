@@ -29,8 +29,8 @@ export const 外を返す = async (page) => {
       properties: { code: landClass.get(の場所(r.request().url())) }, geometry: { type: "Polygon",
         coordinates: [[[120, 20], [150, 20], [150, 50], [120, 50], [120, 20]]] } }] }) }));
 };
-export const put = (page, items) => page.addInitScript(([key, 値]) => {
-  if (localStorage.getItem(key) === null) localStorage.setItem(key, 値);   // 読み直しで書き戻さない
+export const put = (page, items) => page.addInitScript(([key, value]) => {
+  if (localStorage.getItem(key) === null) localStorage.setItem(key, value);   // 読み直しで書き戻さない
 }, [控えの鍵, JSON.stringify(items)]);
 
 export const inspect = (page) => page.evaluate(() => {
@@ -304,7 +304,7 @@ add("合言葉で受け取ると、件数を言い、1 件目の読み物が開�
   const linkTarget = [];   // { 段, 宛先, 字, 本文 }
   let level = "";
   const 座標が載る = (text, p) => [p.lat, p.lon].some((n) => text.includes(n.toFixed(2)));
-  const 宛 = (name) => [...new Set(linkTarget.filter((r) => r.level === name && r.宛先 !== "自分").map((r) => r.宛先))].sort().join(" ");
+  const 宛 = (name) => [...new Set(linkTarget.filter((r) => r.level === name && r.recipient !== "自分").map((r) => r.recipient))].sort().join(" ");
   add("開いただけで 1 件目が、押すとその場所が、国土地理院と J-SHIS にだけ届く", async (page) => {
     await loaded(page, 甲); await page.waitForTimeout(800);
     level = "押す"; await rowOf(page, 1).click(); await loaded(page, 乙);
@@ -314,11 +314,11 @@ add("合言葉で受け取ると、件数を言い、1 件目の読み物が開�
     await page.waitForTimeout(800);
     for (const [name, p] of [["開く", 甲], ["押す", 乙]]) {
       must(宛(name) === [...地理院, J].sort().join(" "), `${name}: 宛先が違う: ${宛(name)}`);
-      const 載る = new Set(linkTarget.filter((r) => r.level === name && 座標が載る(r.text, p)).map((r) => r.宛先));
+      const 載る = new Set(linkTarget.filter((r) => r.level === name && 座標が載る(r.text, p)).map((r) => r.recipient));
       must([...載る].join() === J, `${name}: 緯度・経度が届いた先が違う: ${[...載る]}`);
     }
     must(new URL(page.url()).search + new URL(page.url()).hash === "", `URL に何か載っている: ${page.url()}`);
-    const own = linkTarget.filter((r) => r.宛先 === "自分");
+    const own = linkTarget.filter((r) => r.recipient === "自分");
     must(own.length > 20, `自分のサイトへの要求を ${own.length} 本しか見ていない`);
     const 計測 = own.filter((r) => /\/api\/events/.test(r.text)).map((r) => JSON.parse(r.body));
     must(計測.length === 1 && 計測[0].event_type === "page_load" && 計測[0].metadata.page === "saved",
@@ -336,7 +336,7 @@ add("合言葉で受け取ると、件数を言い、1 件目の読み物が開�
       await page.route((u) => u.hostname === J, (r) => r.fulfill({ status: 503, headers: 開ける, body: "" }));   // 節は出る
       await page.route("**/*", async (r) => {
         const q = r.request(), u = new URL(q.url());
-        linkTarget.push({ level, 宛先: u.origin === NEXT_BASE ? "自分" : u.hostname, body: q.postData(),
+        linkTarget.push({ level, recipient: u.origin === NEXT_BASE ? "自分" : u.hostname, body: q.postData(),
           text: decodeURIComponent([q.url(), q.headers().referer ?? "", q.postData() ?? ""].join(" ")) });
         return u.pathname === "/api/events" ? r.fulfill({ status: 204, body: "" }) : r.fallback();
       });

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
 import { placeAt, tilePosition } from "../map-math.mjs";
-import { ARCHIVE, README, 一文, compare, diff, gather, makeGet, tileId } from "../../scripts/walk-landmarks.mjs";
+import { ARCHIVE, README, oneSentence, compare, diff, gather, makeGet, tileId } from "../../scripts/walk-landmarks.mjs";
 
 head("散歩道");
 
@@ -163,10 +163,10 @@ const monument = new Map();
   const layer = (name) => encodeField(3, Buffer.concat([encodeField(1, Buffer.from(name)), point, encodeField(3, Buffer.from("vt_text")), encodeField(3, Buffer.from("vt_code")),
     encodeField(4, encodeField(1, Buffer.from("試し寺"))), encodeField(4, Buffer.concat([v(40), v(662)])), v(40), v(4096)]));
   const image = gzipSync(Buffer.concat([layer("Road"), layer("Anno")]));
-  const 目次 = gzipSync(Buffer.concat([v(1), v(tileId(15, X, Y)), v(1), v(image.length), v(1)]));
+  const directory = gzipSync(Buffer.concat([v(1), v(tileId(15, X, Y)), v(1), v(image.length), v(1)]));
   const header = Buffer.alloc(127); header.write("PMTiles"); header[7] = 3; header[97] = header[98] = 2;
-  for (const [o, n] of [[8, 127], [16, 目次.length], [40, 0], [56, 20000]]) header.writeBigUInt64LE(BigInt(n), o);
-  const 書庫 = Buffer.concat([header, 目次, Buffer.alloc(20000 - 127 - 目次.length), image]);
+  for (const [o, n] of [[8, 127], [16, directory.length], [40, 0], [56, 20000]]) header.writeBigUInt64LE(BigInt(n), o);
+  const 書庫 = Buffer.concat([header, directory, Buffer.alloc(20000 - 127 - directory.length), image]);
   // タイルの左から 1/4、上から 1/2 の点
   const [経, 緯] = placeAt(X + .25, Y + .5, 15);
   const stop = { n: 1, name: "試し寺", code: 662, lat: 緯, lon: 経 };
@@ -177,7 +177,7 @@ const monument = new Map();
       actual.push(`${url} ${headers.range ?? ""}`); 重なり = Math.max(重なり, ++inside);
       if (before) nearest = Math.min(nearest, Date.now() - before);
       await new Promise((r) => setTimeout(r, 5)); inside--; before = Date.now();
-      if (url === README) return new Response(変え.sentence ?? `x${一文}が、x`);
+      if (url === README) return new Response(変え.sentence ?? `x${oneSentence}が、x`);
       if (url !== ARCHIVE) throw new Error("知らない相手");
       const [a, b] = headers.range.match(/\d+/g).map(Number);
       return new Response(書庫.subarray(a, b + 1), { status: 変え.refuse && a ? 403 : 206, headers: { etag: 変え.入替 ? String(actual.length) : "1" } });
@@ -207,12 +207,12 @@ const monument = new Map();
     expectThat(状({ lat: a.lat + .02 }).state === "見つからない", "遠い同じ名前を、同じ物とみなしている");
     expectThat(状({ code: 1 }).state === "種類が変わった", "種類の違いを言わない");
     const difference = diff([a], [{ ...a, text: "新しい寺" }]);
-    expectThat(difference.増えた[0]?.text === "新しい寺" && difference.disappeared[0]?.text === "試し寺", "増えた・消えたが違う");
+    expectThat(difference.increased[0]?.text === "新しい寺" && difference.disappeared[0]?.text === "試し寺", "増えた・消えたが違う");
   }
   // データへ書く口が無い
   const 道具 = read("scripts", "walk-landmarks.mjs");
   expectThat(!/writeFile\((DATA|new URL)/.test(道具) && (道具.match(/writeFile\(/g) ?? []).length === 2, "道具が、控えと --out のほかへ書いている");
-  const interval = Number(/間隔MS = (\d+)/.exec(道具)?.[1]);
+  const interval = Number(/INTERVAL_MS = (\d+)/.exec(道具)?.[1]);
   expectThat(interval >= 800, `要求の間が 0.8 秒より短い: ${interval}`);
   verdict("取り込みの道具は、1 度に 1 つ取りに行き、変わった所を言い、データを書き換えない（外へは出ていない）", failures);
 }

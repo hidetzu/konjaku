@@ -81,7 +81,7 @@ const 前の字 = {
 };
 
 {
-  const 違い = [], 通った = new Set();
+  const differences = [], 通った = new Set();
   let count = 0;
   for (const [a, [monument, 碑の]] of Object.entries(碑たち))
     for (const [b, [border, 境の]] of Object.entries(境目たち)) {
@@ -90,33 +90,33 @@ const 前の字 = {
       const r = N.classify({ monument, border }), 出 = W.nearby(r), name = `碑=${a}・境目=${b}`;
       通った.add(`${碑の} ${境の}`);
       if (r.monument.state !== 碑の || r.border.state !== 境の || r.state !== answer[`${碑の} ${境の}`])
-        違い.push(`${name}: ${r.monument.state}/${r.border.state} → ${r.state}`);
-      if (JSON.stringify([monument, border]) !== before) 違い.push(`${name}: 渡した結果を書き換えている`);
+        differences.push(`${name}: ${r.monument.state}/${r.border.state} → ${r.state}`);
+      if (JSON.stringify([monument, border]) !== before) differences.push(`${name}: 渡した結果を書き換えている`);
       // 画面の字。何も出さないのは両方とも無いときだけ。読めなかったものは、ほかが在っても言う。
-      if ((出 === null) !== (r.state === "absent")) 違い.push(`${name}: 何も出さない条件が違う: ${JSON.stringify(出)}`);
+      if ((出 === null) !== (r.state === "absent")) differences.push(`${name}: 何も出さない条件が違う: ${JSON.stringify(出)}`);
       const v = 出 ?? { note: [], items: [], remark: null, notice: [], credit: [], retry: null, shortNote: null };
       const text = v.notice.join("\n");
       // 境目が分からない所では、分かっている碑のことだけを言う。境目には触れない
       const onlyNoMonument = 碑の === "absent" && 境の === "unknown";
       // 言うのは答えの段で 1 回だけ。一覧では繰り返さない
-      if ((v.shortNote === noMonument) !== onlyNoMonument || text.includes(noMonument)) 違い.push(`${name}: 碑だけが無いことの言い方が違う: ${v.shortNote} ／ ${text}`);
-      if (/ありません/.test(JSON.stringify(v).replaceAll(noMonument, ""))) 違い.push(`${name}: 「無い」と言っている: ${JSON.stringify(v)}`);
-      if (境の === "unknown" && /境目/.test(JSON.stringify(v))) 違い.push(`${name}: 分からない境目のことを言っている: ${JSON.stringify(v)}`);
-      if (text.includes("災害の碑を、うまく読み込めませんでした") !== (碑の === "unreachable")) 違い.push(`${name}: 碑を読めないことを言っていない`);
-      if (text.includes("土地の境目を、うまく読み込めませんでした") !== (境の === "unreachable")) 違い.push(`${name}: 境目を読めないことを言っていない`);
-      if (text.includes("調べています") !== [碑の, 境の].includes("pending")) 違い.push(`${name}: 途中であることを言っていない`);
-      if (!!v.retry !== [碑の, 境の].includes("unreachable")) 違い.push(`${name}: 調べ直す口の有無が違う`);
-      if (v.items.length !== (碑の === "ok") + (境の === "ok")) 違い.push(`${name}: 項目が ${v.items.length} 件`);
-      if (v.note.join("｜") !== (前の字[`${碑の === "ok"} ${境の === "ok"}`])) 違い.push(`${name}: 一覧の前の字: ${v.note.join("｜")}`);
-      if (v.remark !== (碑の === "ok" ? "500m以内の碑を、近い順に 3 つまで" : null)) 違い.push(`${name}: 一覧の下の字: ${v.remark}`);
-      if (!!v.shortNote !== (!!v.items.length || onlyNoMonument)) 違い.push(`${name}: ひとことの有無が違う`);
-      if (v.credit.some((t) => t.includes("自然災害伝承碑")) !== (碑の === "ok" || onlyNoMonument)) 違い.push(`${name}: 碑の出典の有無が違う`);
-      if (境の === "ok" && !v.credit.includes(A.BORDER.credit)) 違い.push(`${name}: 境目の出典が無い`);
+      if ((v.shortNote === noMonument) !== onlyNoMonument || text.includes(noMonument)) differences.push(`${name}: 碑だけが無いことの言い方が違う: ${v.shortNote} ／ ${text}`);
+      if (/ありません/.test(JSON.stringify(v).replaceAll(noMonument, ""))) differences.push(`${name}: 「無い」と言っている: ${JSON.stringify(v)}`);
+      if (境の === "unknown" && /境目/.test(JSON.stringify(v))) differences.push(`${name}: 分からない境目のことを言っている: ${JSON.stringify(v)}`);
+      if (text.includes("災害の碑を、うまく読み込めませんでした") !== (碑の === "unreachable")) differences.push(`${name}: 碑を読めないことを言っていない`);
+      if (text.includes("土地の境目を、うまく読み込めませんでした") !== (境の === "unreachable")) differences.push(`${name}: 境目を読めないことを言っていない`);
+      if (text.includes("調べています") !== [碑の, 境の].includes("pending")) differences.push(`${name}: 途中であることを言っていない`);
+      if (!!v.retry !== [碑の, 境の].includes("unreachable")) differences.push(`${name}: 調べ直す口の有無が違う`);
+      if (v.items.length !== (碑の === "ok") + (境の === "ok")) differences.push(`${name}: 項目が ${v.items.length} 件`);
+      if (v.note.join("｜") !== (前の字[`${碑の === "ok"} ${境の === "ok"}`])) differences.push(`${name}: 一覧の前の字: ${v.note.join("｜")}`);
+      if (v.remark !== (碑の === "ok" ? "500m以内の碑を、近い順に 3 つまで" : null)) differences.push(`${name}: 一覧の下の字: ${v.remark}`);
+      if (!!v.shortNote !== (!!v.items.length || onlyNoMonument)) differences.push(`${name}: ひとことの有無が違う`);
+      if (v.credit.some((t) => t.includes("自然災害伝承碑")) !== (碑の === "ok" || onlyNoMonument)) differences.push(`${name}: 碑の出典の有無が違う`);
+      if (境の === "ok" && !v.credit.includes(A.BORDER.credit)) differences.push(`${name}: 境目の出典が無い`);
     }
-  if (通った.size !== 20) 違い.push(`状態の組み合わせを ${通った.size}/20 しか通していない`);
-  if (N.classify().state !== "pending") 違い.push("何も渡さないのに、途中と言わない");
-  違い.length
-    ? bad(`「近く」の見分けが違う（${違い.length} 件 / ${count} 通り）: ${違い.slice(0, 3).join(" ／ ")}`)
+  if (通った.size !== 20) differences.push(`状態の組み合わせを ${通った.size}/20 しか通していない`);
+  if (N.classify().state !== "pending") differences.push("何も渡さないのに、途中と言わない");
+  differences.length
+    ? bad(`「近く」の見分けが違う（${differences.length} 件 / ${count} 通り）: ${differences.slice(0, 3).join(" ／ ")}`)
     : ok(`「近く」は、両方とも無いと確かめたときだけ何も出さず、読めなかったものを黙らない（${count} 通り）`);
 }
 
@@ -210,12 +210,12 @@ const 前の字 = {
 {
   // 本物の border につなぐ。地理院の返事だけを差し替え、まわりの 1 枚だけを変える。
   //   返す数の名前が変わると、ここで「読めない」に落ちて分かる。
-  const 表 = JSON.parse(read("data/landform.json")), landClass = Object.keys(表.codes)[0];
+  const table = JSON.parse(read("data/landform.json")), landClass = Object.keys(table.codes)[0];
   const 全面 = { features: [{ properties: { code: landClass }, geometry: { type: "Polygon",
     coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
   // statusOf は、何枚目か（1 から）を受けて、その返事の番号を返す
   const openBorder = (statusOf) => {
-    const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: 表 }), TIMEOUT_MS: 8000 };
+    const KonjakuStatic = { fetchFile: async () => ({ state: "ok", data: table }), TIMEOUT_MS: 8000 };
     let 本 = 0;
     const { Konjaku } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "domain/land/landform-keys.js", "domain/land/display-keys.js", "domain/answer.js", "domain/land/landform-table.js", "source/land/gsi-landform.js", "application/land/answer-landform.js", "verify.js"], { KonjakuStatic, AbortSignal, fetch: async () => {
       const status = statusOf(++本);

@@ -38,12 +38,12 @@ export const 要るもの = [
 
 // 紙の代わり。塗った面・引いた線・書いた字を、色の名で控える
 function 紙(cache) {
-  const 値 = {};
-  const pen = new Proxy(値, { get: (_, k) => k in 値 ? 値[k]
+  const value = {};
+  const pen = new Proxy(value, { get: (_, k) => k in value ? value[k]
     : k === "measureText" ? () => ({ width: 10 })
-    : k === "fill" ? () => cache.push({ surface: 値.fillStyle })
-    : k === "stroke" ? () => cache.push({ line: 値.strokeStyle, width: 値.lineWidth })
-    : k === "fillText" ? (sentence) => cache.push({ text: 値.fillStyle, sentence })
+    : k === "fill" ? () => cache.push({ surface: value.fillStyle })
+    : k === "stroke" ? () => cache.push({ line: value.strokeStyle, width: value.lineWidth })
+    : k === "fillText" ? (sentence) => cache.push({ text: value.fillStyle, sentence })
     : () => {} });
   const 要素 = () => ({ style: {}, dataset: {}, getContext: () => pen, appendChild: (e) => e, remove() {} });
   return { createElement: 要素, body: 要素() };
@@ -98,14 +98,14 @@ const 起きる = {
 };
 
 // 揺れで赤にしない。間を置いて 2 回までやり直す
-export async function 見張る({ pending = [30_000, 60_000], 記す = console.log, ...mode } = {}) {
-  for (let 回 = 0; ; 回++) {
+export async function 見張る({ pending = [30_000, 60_000], log = console.log, ...mode } = {}) {
+  for (let attempt = 0; ; attempt++) {
     const v = await inspect(mode);
     const 量 = `通信 ${v.通信.本数} 本・${Math.round(v.通信.量 / 1000)} kB`;
-    if (v.result === "読めた") { 記す(`✓ ベクトルの地図を読めて、使っている層と項目も在る（${量}）`); return true; }
-    記す(`✗ ${回 + 1} 回目: ${v.result} — ${v.訳}（${量}）`);
-    if (回 >= pending.length) { 記す(`${say[v.result]}。\n${起きる[v.result]}。`); return false; }
-    await 眠る(pending[回]);
+    if (v.result === "読めた") { log(`✓ ベクトルの地図を読めて、使っている層と項目も在る（${量}）`); return true; }
+    log(`✗ ${attempt + 1} 回目: ${v.result} — ${v.訳}（${量}）`);
+    if (attempt >= pending.length) { log(`${say[v.result]}。\n${起きる[v.result]}。`); return false; }
+    await 眠る(pending[attempt]);
   }
 }
 
