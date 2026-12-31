@@ -116,7 +116,8 @@ const openDeep = async (query, isDone) => {
   });
   // querySelector("#hazard") は「まだ無い」。ほかは在る
   const hidden = createStub(), root = new Proxy(hidden, { get: (t, key) => key === "querySelector" ? (q) => (q === "#hazard" ? null : createStub()) : hidden[key] });
-  await page.KonjakuDeepPage(root, page.KonjakuPlaceArg.readPlace(new URLSearchParams(query)), {});
+  const { landform, meijiAnswer } = page.KonjakuLand, { border } = page.Konjaku;
+  await page.KonjakuDeep.createDeepPage({ landform, meijiAnswer, border })(root, page.KonjakuPlaceArg.readPlace(new URLSearchParams(query)), {});
   // そろうまで待つ。そろわなければ、3 秒で、集まった分を返す
   for (let i = 0; i < 300 && !isDone({ asked, keys, links }); i++) await new Promise((done) => setTimeout(done, 10));
   return { asked, keys, links };

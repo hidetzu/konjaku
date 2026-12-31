@@ -26,7 +26,8 @@ export const asScript = (code, file) => {
     if (!bridge) throw new Error(`${file}: ${to} の橋が無い`);
     return `const ${names} = globalThis.${bridge[1]};`;
   }).replace(/^import .*$/gm, "").replace(/\bimport\(/g, "importModule(");   // あとから読む口は、検査が渡す importModule を呼ぶ
-  return `(() => { "use strict"; ${code.replace(/^export \{[^}]*\};$/gm, (all) => all.replace(/[^\n]/g, "")).replace(/^export (?=const |function |async |class )/gm, "")}\n})();`;
+  const exported = [...code.matchAll(/^export \{([^}]*)\};/gm)].map((m) => m[1].replace(/(\w+) as (\w+)/g, "$2: $1")).join(",");   // import した側と同じ物を、囲いの返りで受け取れるように
+  return `(() => { "use strict"; ${code.replace(/^export \{[^}]*\};/gm, (all) => all.replace(/[^\n]/g, "")).replace(/^export (?=const |function |async |class )/gm, "")}\nreturn {${exported}};\n})();`;
 };
 
 const importsOf = (code, file) => [...code.matchAll(/^import\b[^;"']*["'](\.[^"']+)["']/gm)].map((m) => posix.join(posix.dirname(file), m[1]));

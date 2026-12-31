@@ -45,9 +45,10 @@ import * as KonjakuAnswer from "../text/answer.js";
       const present = new Set([...filesOf(document, "script[src]", "src"), ...filesOf(document, 'link[rel="modulepreload"]', "href")]);
       const isMissing = (file) => !present.has(file);
       const entries = filesOf(d, "script[src]", "src").filter(isMissing), needs = filesOf(d, 'link[rel="modulepreload"]', "href").filter(isMissing);   // 先読みの行は、import でたどる物の全部
-      await Promise.all(entries.map((file) => KonjakuStatic.loadModule(file, [...needs, file])));
-      if (typeof globalThis.KonjakuDeepPage !== "function") throw new Error("deep.js が動いていない");
-      return docContainer;
+      const modules = await Promise.all(entries.map((file) => KonjakuStatic.loadModule(file, [...needs, file])));
+      const drawDeep = modules.find((module) => module.drawDeep)?.drawDeep;   // deep-entry.js が、部品を渡して作った物
+      if (!drawDeep) throw new Error("deep.js が動いていない");
+      return { docContainer, drawDeep };
     })();
     borrowed.catch(() => { borrowed = null; });   // 次に押したとき、もう一度読みに行く
     return borrowed;
@@ -96,20 +97,20 @@ import * as KonjakuAnswer from "../text/answer.js";
 
   async function render(p) {
     const token = key(p.point);
-    let template;
-    try { template = await borrow(); }
+    let docContainer, drawDeep;
+    try { ({ docContainer, drawDeep } = await borrow()); }
     catch (e) {
       console.warn("読み物を開けない:", e);
       if (current === token) cannotOpen(p);
       return;
     }
     if (current !== token) return;   // 待つあいだに、別の場所が選ばれた
-    const root = document.importNode(template, true);
+    const root = document.importNode(docContainer, true);
     root.removeAttribute("id");
     root.classList.add("reader__doc");
     reader.replaceChildren(root);
     try {
-      await KonjakuDeepPage(root, p, {
+      await drawDeep(root, p, {
         backLink: (el, destination) => {
           el.href = destination; el.textContent = "地図で見る";
           el.removeAttribute("id");   // 一覧の側にも #back がある

@@ -189,22 +189,39 @@ export const expireTimeouts = async (page, isStuck, ms) => {
 //   配る file の返事のうち、name の export だけを替える。画面の中で fakes.<name>.run に入れた物が動く。入れるまでは、本物（fakes.<name>.real）が動く。
 //   通信の返事で同じ答えが作れるときは、そちらを使う。
 //   setup で installFake を呼び、検査の終わりに mustUseFake で、入れた物がどれも呼ばれたことを確かめる。
-export const installFake = async (target, file, name) => {
+//   呼ばれた数は、画面の外で数える。画面の中に置くと、読み込み直したときに消え、呼ばれていなくても通る。
+const addFake = async (target, name) => {
+  const calls = new Map(); (target.fakeCalls ??= {})[name] = calls;   // 入れた物ごとの番号 → 呼ばれた数
+  await target.exposeFunction(`countFake_${name}`, (id, added) => { calls.set(id, (calls.get(id) ?? 0) + added); });
   await target.addInitScript((name) => {
-    const calls = []; let current = null;
-    (globalThis.fakes ??= {})[name] = { calls, get run() { return current ?? this.real; },
-      set run(fake) { const at = calls.push(0) - 1; current = (...args) => { calls[at]++; return fake(...args); }; } };
+    const count = globalThis[`countFake_${name}`]; let current = null;
+    (globalThis.fakes ??= {})[name] = { get run() { return current ?? this.real; },
+      set run(fake) { const id = Math.random(); count(id, 0); current = (...args) => { count(id, 1); return fake(...args); }; } };
   }, name);
-  await target.route(`**${file}`, async (r) => {
-    const response = await r.fetch(), code = await response.text();
-    await r.fulfill({ response, body: `${code.replace(new RegExp(`^(export \\{[^}]*?)\\b${name}\\b(?=[,\\s}])`, "m"), `$1callFake as ${name}`)}
-fakes.${name}.real = ${name};
-function callFake(...args) { return fakes.${name}.run(...args); }
-` });
-  });
+};
+// 配る file の返事のうち、name の export を、callFake（code に書く）に替える
+const replaceExport = (target, file, name, code) => target.route(`**${file}`, async (r) => {
+  const response = await r.fetch(), original = await response.text();
+  await r.fulfill({ response, body: `${original.replace(new RegExp(`^(export \\{[^}]*?)\\b${name}\\b(?=[,\\s}])`, "m"), `$1callFake as ${name}`)}\n${code}\n` });
+});
+export const installFake = async (target, file, name) => {
+  await addFake(target, name);
+  await replaceExport(target, file, name, `fakes.${name}.real = ${name};
+function callFake(...args) { return fakes.${name}.run(...args); }`);
+};
+// 入口（pages/*-entry.js）が画面に渡す部品は、こちらで替える。部品がどのファイルへ移っても、名が同じなら届く。
+//   file と name は、部品を受け取る関数。地図画面は pages/top.js の start。入口が渡していない名なら、画面が動かずに落ちる
+export const fakePart = async (target, file, name, part) => {
+  await addFake(target, part);
+  await replaceExport(target, file, name, `function callFake(parts) {
+  if (!parts.${part}) throw new Error("入口が渡していない部品: ${part}");
+  fakes.${part}.real = parts.${part};
+  return ${name}({ ...parts, ${part}: (...args) => fakes.${part}.run(...args) });
+}`);
 };
 export const mustUseFake = async (page, name) => {
-  const calls = await page.evaluate((name) => fakes[name].calls, name);
+  await page.evaluate(() => {});   // 画面が知らせた数が、全部届くのを待つ
+  const calls = [...page.fakeCalls[name].values()];
   must(calls.every((n) => n > 0), `作り物に替えた ${name} が、呼ばれていない（この検査が何も見ていない）: ${calls} 回`);
   return calls.length;
 };

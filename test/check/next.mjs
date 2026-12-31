@@ -1648,7 +1648,7 @@ else {
       }
       // ⚠ **判定は border.js の 1 か所**（⚠ / も /deep も同じものを使う）
       const strippedTop = stripComments("pages/top.js");
-      if (!/Konjaku\.border\(/.test(strippedTop))
+      if (!/parts\.border\(/.test(strippedTop) || !/\{ border \} = Konjaku[,;]/.test(stripComments("pages/index-entry.js")))
         failures.push("top.js が border.js の判定を使っていない（⚠ 判定を 2 か所に持たない）");
       // ⚠ **古い結果で、いまの画面を上書きしない**（`.claude/rules/javascript.md`）。
       //   ⚠ **名前が在るだけでは足りない**（⚠ わざと壊しても素通りした）。
@@ -1691,7 +1691,7 @@ else {
         if (!mainPart) failures.push("drawEdge の本体を読めない（⚠ この検査が何も見ていない）");
         else {
           const erase = mainPart.search(/borderPoint = null/);
-          const throwError = mainPart.search(/await Konjaku\.border\(/);
+          const throwError = mainPart.search(/await (?:nearby\.findBorder|parts\.border)\(/);
           if (erase < 0) failures.push("drawEdge が、⚠ borderPoint を消していない（⚠ 前の場所の印が残る）");
           else if (throwError >= 0 && erase > throwError)
             failures.push("borderPoint を消すのが、⚠ 判定を投げたあとになっている（⚠ 前の場所の印が残る）");

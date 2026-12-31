@@ -54,6 +54,7 @@ async function fetchFile(path, opt) {
 //   import は、1 度届かないと、それを覚えて、同じ住所を頼み直さない（Chromium 151・Firefox 153・WebKit 26.5 で確かめた。2026-12-31）。
 //   その module が import する先でも、<script type="module"> や preload でも同じ。覚えられると、人が「もう一度」を押しても、画面を開き直すまで戻らない。
 //   fetch は覚えないので、届かなければここで止まり、次に呼ばれたときに頼み直せる。頼み直しは、端末の控えを使わない（控えが壊れていても、取り直せる）。
+// 返すのは、読んだ module（export した物）
 // file   読む module（画面から見た「./」の道筋）
 // needs  file と、file から import でたどる物のうち、まだ読んでいない物
 // 上限は長くする。呼ぶ側が 8 秒で断りを出したあとに届いた物も使うため。付けないと、途切れた頼みを「もう一度」が待ち続ける。60 秒は測った値ではない
@@ -71,7 +72,7 @@ const waitForArrival = (file) => {
 };
 const loadModule = async (file, needs) => {
   await Promise.all(needs.map(waitForArrival));
-  await import(new URL(file, document.baseURI).href);
+  return import(new URL(file, document.baseURI).href);
 };
 
 export { fetchFile, loadModule, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };
