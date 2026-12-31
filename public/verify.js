@@ -451,7 +451,7 @@
 
     const { classes } = await table();
     const textOf = ({ key }) => {
-      const name = Object.keys(classes).find((n) => global.KonjakuLandformKeys.findLandformKey(n) === key);
+      const name = Object.keys(classes).find((n) => global.KonjakuLandform.findLandform(n)?.key === key);
       return { name, why: classes[name].why, risk: classes[name].risk };
     };
     const { natural, artificial, isCoarse } = value, { name, why, risk } = textOf(natural);

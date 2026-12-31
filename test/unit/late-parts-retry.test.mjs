@@ -13,7 +13,7 @@ const readPublic = (file) => readFileSync(new URL(`../../public/${file}`, import
 const TOMIOKA = { lon: 139.7996, lat: 35.6719 };   // 碑と散歩道が、どちらも近くに在る
 // 近くの部品より先に、地図画面の HTML が読む計算の部品
 const BEFORE = [...readPublic("index.html").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1])
-  .filter((file) => /^(domain\/(point|displacement|land\/landform-keys|land\/display-keys)|words|answer|static-json|modes|near-late)\.js$/.test(file));
+  .filter((file) => /^(domain\/(point|displacement|land\/landform-keys)|words|answer|static-json|modes|near-late)\.js$/.test(file));
 
 // どう触っても落ちない物。入れた値は覚える
 const createStub = (kept = {}) => new Proxy(function () {}, {

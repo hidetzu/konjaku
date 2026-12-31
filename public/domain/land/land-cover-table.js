@@ -1,11 +1,10 @@
-// 明治期の低湿地の地図の色から、区分を引く。14 種。色は国土地理院の凡例の値。
+// 明治期の低湿地の地図の区分。14 種。1 行が 1 区分。色は国土地理院の凡例の値。
+//   見せ方をまとめるときは、その行に displayKey（今昔キー）を足す。書かなければ key と同じ。地形の区分とは、まとめない。
 //   いまの画面は、まだ swale.js の表を使う。2 つが同じ答えになることは、検査が見る。
 //
-// 環境: ブラウザと Node。<script src="./domain/land/land-cover-table.js"></script> → globalThis.KonjakuLandCoverTable（display-keys.js が先）
+// 環境: ブラウザと Node。<script src="./domain/land/land-cover-table.js"></script> → globalThis.KonjakuLandCover
 (function (g) {
   "use strict";
-
-  const { findDisplayKey } = g.KonjakuDisplayKeys;
 
   /** @typedef {{ readonly key: string, readonly displayKey: string, readonly isLine: boolean }} LandCover  isLine は、面ではなく線で描かれた物（堤防） */
 
@@ -24,7 +23,7 @@
     { rgb: [119, 227, 201], key: "reedBed", isLine: false },
     { rgb: [173, 255, 173], key: "thatchGrass", isLine: false },
     { rgb: [144, 73, 11], key: "levee", isLine: true },
-  ].map(({ rgb, key, isLine }) => ({ rgb, landCover: Object.freeze({ key, displayKey: findDisplayKey(key), isLine }) }));
+  ].map(({ rgb, key, displayKey = key, isLine }) => ({ rgb, landCover: Object.freeze({ key, displayKey, isLine }) }));
 
   // 色のずれを許す幅。上げると隣の区分に吸われ、下げるとほとんどが「区分なし」に落ちる
   const TOLERANCE = 60;
@@ -40,5 +39,5 @@
     return Math.sqrt(shortest) <= TOLERANCE ? nearest : null;
   };
 
-  g.KonjakuLandCoverTable = { findLandCover };
+  g.KonjakuLandCover = { findLandCover };
 })(typeof window === "undefined" ? globalThis : window);
