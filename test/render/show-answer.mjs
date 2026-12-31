@@ -5,7 +5,7 @@ import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, fakePart, mustUseFak
 
 const START = [35.6553, 139.7967];
 const PLACES = {
-  "区分が在る場所": { point: [35.6553, 139.8967], land: 200, answer: "台地" },
+  "区分が在る場所": { point: [35.6553, 139.8967], land: 200, answer: "台地", canShare: true },
   "区分の無い場所": { point: [35.6553, 139.9967], land: 404, answer: "まだ分類できていません" },
   "地形を読めない場所": { point: [35.6553, 140.0967], land: 500, answer: "うまく読み込めませんでした" },
   "どちらも読めない場所": { point: [35.6553, 140.1967], land: 500, cover: 500, answer: "うまく読み込めませんでした" },
@@ -35,6 +35,7 @@ const setup = async (page) => {
     // 境目を頼まない場所を初めから開いたときは、呼ばれない。境目の在る場所の画面にだけ入れる
     if (distanceAt(+new URLSearchParams(location.search).get("ll").split(",")[1])) fakes.answerBorder.run = async ({ lon, lat }) => {
       const distance = distanceAt(lon);
+      await globalThis.heldBorder;
       return !distance ? { state: "empty", reason: "noBorderWithin", value: null }
         : { state: "ok", reason: null, value: { from: { key: "formerWater" }, to: { key: "waterBody" }, displacement: { distance, direction: "E" }, point: { lon: lon + distance / 90000, lat } } };
     };
@@ -72,11 +73,11 @@ const start = async (page) => {
 };
 
 export const CASES = [];
-const add = (name, width, check) => CASES.push({ name: `答えの板: ${name}（${width}px）`, path: `/?ll=${START}`, origin: NEXT_BASE, viewport: { width, height: 800 }, setup,
+const add = (name, width, check, prepare = setup) => CASES.push({ name: `答えの板: ${name}（${width}px）`, path: `/?ll=${START}`, origin: NEXT_BASE, viewport: { width, height: 800 }, setup: prepare,
   check: async (page) => { const seen = await check(page); must(await mustUseFake(page, "answerBorder"), "境目の答えを、作り物に替えていない"); return seen; } });
 
 for (const width of [1280, 390]) add("移ったあとは、その場所を初めから開いた板と同じ。前の場所の物を残さない", width, async (page) => {
-  for (const [i, [name, { point, answer }]] of Object.entries(PLACES).entries()) {
+  for (const [i, [name, { point, answer, canShare = false }]] of Object.entries(PLACES).entries()) {
     if (i) { await page.evaluate(() => sessionStorage.clear()); await page.goto(`${NEXT_BASE}/?ll=${START}`); }
     await start(page);
     await pressHere(page, point); await answered(page, answer);
@@ -85,6 +86,7 @@ for (const width of [1280, 390]) add("移ったあとは、その場所を初め
     await page.goto(`${NEXT_BASE}/?ll=${point}`); await answered(page, answer);
     const opened = await panelOf(page), rest = Object.keys(opened).filter((key) => moved[key] !== opened[key]);
     must(!rest.length, `${name}へ移ったあとが、初めから開いた板と違う: ${rest.map((key) => `${key} は「${moved[key]}」、初めからなら「${opened[key]}」`).join(" ／ ")}`);
+    must((moved.share !== null) === canShare, `${name}で、「共有」が${canShare ? "出ない" : "出ている"}`);
   }
   return `${Object.keys(PLACES).length} つの場所で同じ`;
 });
@@ -135,4 +137,26 @@ add("「近く」の見出しは、場所が替わるたびに 1 度ずつ読み
   const last = await page.evaluate(() => spoken.at(-1));
   must(last.endsWith("もう一度お試しください"), `最後に残ったのが断りでない: ${last}`);
   return [...heads, last].join(" → ");
+});
+
+add("「明治期」で近い昔の水面が見つかると、見出しをもう 1 度読み上げ、あとから境目が届いても消えない", 1280, async (page) => {
+  await answered(page, "扇状地");
+  await page.evaluate(() => { globalThis.spoken = []; new MutationObserver(() => spoken.push(document.getElementById("voice").textContent)).observe(document.getElementById("voice"), { childList: true }); });
+  // 帯は、席が入れ替わってから少しのあいだ、押しを受けない。替わるまで押す
+  const toMode = (mode) => waitUntil(page, (mode) => document.getElementById("app").dataset.mode === mode || void document.querySelector(`#modes [data-mode=${mode}]`).click(), `見かたが ${mode} の状態`, mode);
+  await toMode("meiji");
+  await waitUntil(page, () => document.getElementById("sub").textContent.startsWith("東へ"), "近い昔の水面が出た状態");
+  const line = await page.textContent("#sub");
+  await waitUntil(page, (line) => spoken.at(-1)?.includes(line), "近い昔の水面を読み上げた状態", line);
+  await page.evaluate(() => { globalThis.releaseBorder(); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
+  const after = await page.textContent("#sub");
+  must(after === line, `境目が届いたら、「${line}」が「${after}」になった`);
+  await toMode("map"); await waitUntil(page, () => document.getElementById("edgeText").textContent.includes("60m"), "境目が届いた状態");
+  return line;
+}, async (page) => {
+  await setup(page);
+  await page.addInitScript(() => { globalThis.heldBorder = new Promise((done) => { globalThis.releaseBorder = done; }); });
+  // どの 1 枚も、「ここ」の少し東だけが水面
+  const tile = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "rgb(147,200,254)"; g.fillRect(100, 0, 20, 256); return c.toDataURL("image/png").split(",")[1]; });
+  await page.route(eraRoute("swale"), (route) => route.fulfill({ status: 200, contentType: "image/png", headers: ALLOW, body: Buffer.from(tile, "base64") }));
 });
