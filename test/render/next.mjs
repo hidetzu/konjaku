@@ -10081,6 +10081,12 @@ for (const viewport of [SP, PC]) for (const finger of viewport === SP ? [true, f
     const point = viewport === PC ? await gap(-60, 120) : await gap(-120, -260);
     must(point, "地図に、押せる所が無い（この検査が何も見ていない）");
     const click = (x, y) => (finger ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    // 続けて 2 回押す。画面は、押しが持つ時刻で「続けて」を見分ける。その時刻をここで渡すので、機械が遅くても、間は 300ms のまま
+    const input = await page.context().newCDPSession(page);
+    const press = async ([x, y], timestamp) => { if (!finger) await page.mouse.move(x, y);
+      for (const isDown of [true, false]) await (finger ? input.send("Input.dispatchTouchEvent", { type: isDown ? "touchStart" : "touchEnd", touchPoints: isDown ? [{ x, y }] : [], timestamp })
+        : input.send("Input.dispatchMouseEvent", { type: isDown ? "mousePressed" : "mouseReleased", x, y, button: "left", clickCount: 1, timestamp })); };
+    const pressTwice = async (first, second, waitBetween = () => {}) => { const start = Date.now() / 1000; await press(first, start); await waitBetween(); await press(second, start + 0.3); };
     const settle = async (n, caseName) => { await answerCatchesUp(page); await waitAnswer(page);
       for (const lastPoints = Date.now() + 10000; page.searched < n && Date.now() < lastPoints;) await page.waitForTimeout(50);
       must(page.searched === n, `${caseName}: ${page.searched} 回調べた（${n} 回のはず）`); return spot(); };
@@ -10094,16 +10100,16 @@ for (const viewport of [SP, PC]) for (const finger of viewport === SP ? [true, f
     const levelAfterOne = await sheetLevel(), button = await page.evaluate(() => { const r = document.getElementById("tall").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     // 元の所へ戻し、同じ所を続けて 2 回。どちらも同じ所に着く
     await reopen();
-    await click(point.x, point.y); await click(point.x + 4, point.y + 3);
+    await pressTwice([point.x, point.y], [point.x + 4, point.y + 3]);
     const twice = await settle(2, "続けて 2 回押した");
     must(twice === once, `続けて 2 回押すと、1 回と違う所へ行く: ${once} → ${twice}`);
     if (viewport !== PC) {
       await reopen();
       const { x, y } = button;
       must(await isMapAt(x, y), "板が上がる前の、ボタンの所が、地図でない（この検査が何も見ていない）");
-      // ボタンが指の下へ来るのを待って、続けて押す。間が空いて「続けて」でなくなったら、この検査は何も見ない
+      // ボタンが指の下へ来るのを待って、続けて押す
       await page.evaluate(() => { window.presses = []; addEventListener("pointerdown", (e) => presses.push({ t: e.timeStamp, onButton: !!e.target.closest("#tall") }), true); });
-      await click(x, y); await page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest("#tall"), [x, y], { timeout: 3000 }).catch(() => {}); await click(x, y);
+      await pressTwice([x, y], [x, y], () => page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest("#tall"), [x, y], { timeout: 3000 }).catch(() => {}));
       const [first, second] = await page.evaluate(() => presses);
       must(second.onButton && second.t - first.t < 500, `2 回目が、続けてボタンに当たっていない（この検査が何も見ていない）: ${Math.round(second.t - first.t)}ms`);
       await settle(2, "上がってくるボタンの所を続けて 2 回押した");
