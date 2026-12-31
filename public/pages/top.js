@@ -37,6 +37,7 @@ import * as Konjaku from "../source/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuHeadline from "../text/headline.js";
+import * as KonjakuLandNames from "../text/land-names.js";
 import * as KonjakuWords from "../text/words.js";
 import { createMapHint } from "../components/map-hint/map-hint.js";
 
@@ -644,7 +645,7 @@ const start = (parts) => {
     if (!isNarrow) return;
     nearby.hideAway();
     // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
-    if (!(isSearching && isSearching.cx === cx && isSearching.cy === cy)) { askSeq++; borderSequence++; }
+    if (!(isSearching && isSearching.cx === cx && isSearching.cy === cy)) { asking?.abort(); borderSequence++; }
     isAnswered = false; clear();
     deepLink.hidden = true; edgeEl.hidden = true; borderPoint = null;
     glossEl.textContent = KonjakuAnswer.MAP.loading; isUnreadInHead = false;
@@ -800,61 +801,59 @@ const start = (parts) => {
   const isAtPin = (point) => !!point && isSamePoint(point, savePoint());
   // 出ている答えが、印の在る所のものか。違うあいだは、控えに区分を付けない
   const isAnswerShown = () => isAnswered && isAtPin(answerPoint);
-  let asked = null;         // いちばん新しい調べ物 { point, landform, meiji }。landform と meiji は約束。先に保存した場所へ、あとから書き足す
-  let askSeq = 0;
+  let asked = null;         // いちばん新しい調べ物 { point, landform, landCover }。landform と landCover は約束。先に保存した場所へ、あとから書き足す
+  let asking = null;        // いちばん新しい調べ物を、止める口。場所が替わったら止める
   let isSearching = null;   // 足元の判定を待っている場所。届いたら null
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。見分けるのは modes.js。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
   let loaded = {}, mode = null;
   async function ask() {
-    const seq = ++askSeq;
+    asking?.abort(); asking = new AbortController();
+    const { signal } = asking;
     isSearching = { cx, cy };
     loaded = {}; mode = KonjakuModes.classify();
     absentMessage = ""; bar.start();
-    const insert = (name) => (v) => {
-      if (seq === askSeq) { loaded[name] = v; mode = KonjakuModes.classify(loaded); reportToBar(); }
-      return v;
-    };
+    const insert = (found) => { Object.assign(loaded, found); mode = KonjakuModes.classify(loaded); reportToBar(); };
     const point = centerPoint();
     introduce();
     refuse("");   // 場所が変わったら、前の断りは残さない
     // 見出しは明治期の答えを使うので、地形分類を待ってから投げると往復が 2 回直列になる。
     //   同時に投げる。待ち時間は max になり、いままでの最悪値（どちらも 8 秒で打ち切り）を超えない。
     //   実測 2026-08-31（手元・375×667）: 明治期は地形分類の 0〜30ms 後に届いた。
-    const landformPromise = parts.landform(point).catch(() => null).then(insert("landform"));
-    // ⚠ 正規化済みを受け取る（2026-10-03。`docs/adr/0109`）。⚠ ここで生の返りを解釈しない
-    const meijiPromise = parts.meijiAnswer(point).then(insert("meiji"));
-    asked = { point, landform: landformPromise, meiji: meijiPromise };
+    const { landform: landformPromise, landCover: landCoverPromise } = parts.answerPoint(point, { signal,
+      onUpdate: ({ availability: { landform, landCover } }) => insert({ landform, landCover }) });
+    asked = { point, landform: landformPromise, landCover: landCoverPromise };
     // 最初の答えが出たあとに、場所によらず読む。答えが無い場所でも、読めなかった場所でも同じ。
     (async () => {
       await landformPromise;
-      await meijiPromise.catch(() => null);
+      await landCoverPromise;
       hasAnswered = true;
       nearby.load();
     })();
-    const v = await landformPromise;
-    if (seq !== askSeq) return;   // ⚠ **古い結果で上書きしない**
+    const landform = await landformPromise, v = KonjakuLandNames.toLandformView(landform);
+    if (signal.aborted) return;   // ⚠ **古い結果で上書きしない**
     isSearching = null;
-    const photoPromise = parts.photos(point).catch(() => null).then(insert("photos"));
+    const photoPromise = parts.photos(point).catch(() => null).then((photos) => { if (!signal.aborted) insert({ photos }); });
     answerPoint = point; isAnswered = true;
     clear();
+    currentAnswer.found.landform = landform;
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
-    nearby.place(point, v?.value ? undefined : v?.state === Konjaku.STATE.ABSENT
+    nearby.place(point, v.value ? undefined : v.state === Konjaku.STATE.ABSENT
       ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
     mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     tallBtn.hidden = false;   // 読めなかったときも、共有・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
     isPending = !isSamePoint(point, centerPoint());   // 待つ間に、また動かしていることがある
     // 地形が出ない所でも、明治期と写真は出せる。
-    if (!v?.value) { askMeiji(seq, meijiPromise); askPhoto(seq, photoPromise); }
-    if (!v || v.state === Konjaku.STATE.UNREACHABLE) {
+    if (!v.value) { askMeiji(signal, landCoverPromise); askPhoto(signal, photoPromise); }
+    if (v.state === Konjaku.STATE.UNREACHABLE) {
       currentAnswer.cannotIssue = "unread"; drawAnswer();
       nameEl.textContent = "";
       refuse(KonjakuAnswer.MAP.tryLater);
       drawLegend();
       return;
     }
-    if (!v.ok || !v.value) {
+    if (!v.value) {
       // ⚠ **「取れなかった」と「無い」を分ける**（`docs/adr/0056`）
       // 明治期と同じ字を使わない（2026-08-29。Owner 判断）。別の出典の別の話なので、
       //   同じ字だと「なぜそう言える？」を開いたとき同じ文が 2 行並ぶ。
@@ -865,13 +864,13 @@ const start = (parts) => {
     }
     hereName = v.value;
     currentAnswer.landform = v.value;
-    // 詳細版が無い土地では、広い区分で答えている（verify.js が fine で持ち回る）。
-    currentAnswer.isCoarseClass = !v.fine;
+    // 詳細版が無い土地では、広い区分で答えている。
+    currentAnswer.isCoarseClass = v.isCoarse;
     drawStory(v);
     drawSave();
     drawShare();
-    askMeiji(seq, meijiPromise);
-    askPhoto(seq, photoPromise);
+    askMeiji(signal, landCoverPromise);
+    askPhoto(signal, photoPromise);
     // 区分名を描くのは drawWhySources の 1 か所（hidetzu/konjaku#362）。
     //   ここでも書くと、カードに出したかどうかを知らないまま先に描いてしまう。
     //   消しはしない。国土地理院の区分名を名乗れないと、何を根拠に言っているか分からなくなる。
@@ -885,7 +884,7 @@ const start = (parts) => {
   // 前の場所の答えを、画面から消す。共有も、次の判定が出るまで隠す。
   function clear() {
     hereName = null;
-    currentAnswer.landform = null; currentAnswer.meiji = undefined; currentAnswer.nearestWater = null; currentAnswer.isCoarseClass = false; currentAnswer.hasRead = false; currentAnswer.cannotIssue = ""; currentAnswer.hasReadNearby = false;
+    currentAnswer.found = { landform: null, landCover: null }; currentAnswer.landform = null; currentAnswer.meiji = undefined; currentAnswer.nearestWater = null; currentAnswer.isCoarseClass = false; currentAnswer.hasRead = false; currentAnswer.cannotIssue = ""; currentAnswer.hasReadNearby = false;
     drawSave();
     shareBtn.hidden = true;
     if (!isPhotoMode()) setEra(null);   // 前の場所の写真を残さない（「写真」では、同じ年代のまま動かす）
@@ -944,7 +943,8 @@ const start = (parts) => {
   //   ここでは字を書かない。何を渡すかだけ決める（.claude/rules/domain.md）。
   //   明治期が来ていないうちは描かない。描くと、来た瞬間に見出しが差し替わる。
   //   実測 2026-08-31: 明治期は地形分類の 0〜30ms 後。待っても、待ち時間はほぼ増えない。
-  const currentAnswer = { landform: null, meiji: undefined, nearestWater: null, isCoarseClass: false, hasRead: false, cannotIssue: "" };
+  //   found は答えの形のまま（見出しが使う）。landform と meiji は、それを区分名で書いた物
+  const currentAnswer = { found: { landform: null, landCover: null }, landform: null, meiji: undefined, nearestWater: null, isCoarseClass: false, hasRead: false, cannotIssue: "" };
   // いまの見かたの答え。まだ分からなければ null。
   function composeAnswer() {
     const m = currentMode, say = (head, ending = "") => ({ label: "", head, ending, sub: "", note: "" });
@@ -953,7 +953,7 @@ const start = (parts) => {
     if (m === "photo") return mode.photo.state === KonjakuModes.UNREACHABLE ? say(photo.heading, photo.ending) : null;
     if (m === "meiji") return currentAnswer.meiji === undefined ? null : KonjakuAnswer.meijiLines(currentAnswer.meiji, currentAnswer.nearestWater);
     if (m === "land") return currentAnswer.cannotIssue ? KonjakuAnswer.landformGap(currentAnswer.cannotIssue) : currentAnswer.landform ? KonjakuAnswer.landLines(currentAnswer) : null;
-    return KonjakuHeadline.composeHeadline(KonjakuHeadline.toHeadlineAnswers(currentAnswer), { shouldIncludeClassName: true });
+    return KonjakuHeadline.composeHeadline(currentAnswer.found, { shouldIncludeClassName: true });
   }
   // 「近く」の答え。番号を選んでいるときは、ふつうの場所と同じ答えを出す。
   function showNearbyAnswer() {
@@ -1033,13 +1033,12 @@ const start = (parts) => {
   //     利用者には何も起きなかったように見えた。
   //
   //   受け取るのは、ask() が投げた約束。ここでは取りに行かない（往復を 2 回直列にしない）。
-  async function askMeiji(seq, promise) {
+  async function askMeiji(signal, promise) {
     meijiRow.hidden = true;
-    const m = await promise;
-    if (seq !== askSeq) return;
+    const landCover = await promise, m = KonjakuLandNames.toLandCoverView(landCover);
+    if (signal.aborted) return;
     // 字を描くのは drawWhySources の 1 か所（hidetzu/konjaku#362）。ここは状態だけ持つ。
-    //   ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと deep.js の 2 か所にあった）
-    currentAnswer.meiji = m;
+    currentAnswer.found.landCover = landCover; currentAnswer.meiji = m;
     updateNearestWater();
     if (currentAnswer.cannotIssue === "absent" && m.reason === "unreachable") refuse(KonjakuAnswer.MAP.tryLater);   // 地形を読めないときは、もう言ってある
     drawAnswer();
@@ -1050,11 +1049,11 @@ const start = (parts) => {
   //   利用者役 3 名が「いつ陸になったか分からない」と言った。
   //   それには答えられない。写真の中身は見ないと決めた（見ると推定を実測のように見せる）。
   //   言えるのは「◯◯年の写真が残っている」まで。明治期の行と合わせて、挟みこむ。
-  async function askPhoto(seq, promise) {
+  async function askPhoto(signal, promise) {
     photoRow.hidden = true;
     if (!isPhotoMode()) hideBar();
     await promise;
-    if (seq !== askSeq) return;
+    if (signal.aborted) return;
     hideBar();
     // 残っていて、白紙でないものだけを押せるようにする（modes.js が選ぶ）。
     const { state, eras: remaining, unread: failedCount } = mode.photo;
@@ -1341,10 +1340,9 @@ const start = (parts) => {
   const groundRecord = (value) => (value ? { value, gloss: KonjakuWords.groundGloss(value) } : {});
   const meijiRecord = (m) => (m?.kind === "area" && m.value ? { meiji: m.value } : {});
   async function fillGround(point) {
-    const a = asked && isSamePoint(asked.point, point) ? asked
-      : { landform: parts.landform(point).catch(() => null), meiji: parts.meijiAnswer(point) };
-    const [v, m] = await Promise.all([a.landform, a.meiji.catch(() => null)]);
-    const more = { ...groundRecord(v?.value), ...meijiRecord(m) };
+    const a = asked && isSamePoint(asked.point, point) ? asked : parts.answerPoint(point);
+    const [landform, landCover] = await Promise.all([a.landform, a.landCover]);
+    const more = { ...groundRecord(KonjakuLandNames.toLandformView(landform).value), ...meijiRecord(KonjakuLandNames.toLandCoverView(landCover)) };
     if (Object.keys(more).length) await fillSaved(point, more);
   }
 

@@ -74,15 +74,11 @@ const keepable = (v) => {
   if (v.state === UNREACHABLE) return false;
   // 一部だけ読めた回も控えない。⚠ **次に開いたとき、欠けたまま固まる**
   if (v.state === "partial") return false;
-  if (v.artificialUnread) return false;
   return true;
 };
 
 // 取得の層のどれを呼ぶか。⚠ **ここに取り方を書かない**（verify.js が持つ）
 const SOURCE = {
-  // 鍵は terrain のまま。開いているタブの控えに残っている
-  terrain:    (point) => Konjaku.landform(point),
-  meijiPoint: (point) => Konjaku.meiji(point),
   elevation:  (point) => Konjaku.elevation(point),
   photos:     (point) => Konjaku.photos(point),
 };
@@ -109,41 +105,13 @@ async function get(field, point) {
   return p;
 }
 
-const landform    = (point) => get("terrain", point);
-const meijiPoint = (point) => get("meijiPoint", point);
-
-// ⚠ **明治期の読み取りを、⚠ 今昔の語彙へ直す**（2026-10-03。`docs/adr/0109`）。
-//
-// ⚠ **ここ 1 か所でやる。**⚠ **前は `/deep` と `/` が、⚠ それぞれ生の返りを解釈していた**
-//   （⚠ 同じ判断が 2 か所。掟 6）。⚠ **3 か所目もあった**（⚠ 年代を並べる節）。
-// ⚠ **`verify.js` は事実を返す**（⚠ 読めた／読めない・⚠ 何に分類した・⚠ 線型か）。
-//   ⚠ **画面は、⚠ ここが返したものを描くだけ。**⚠ **低レイヤーの状態を漏らさない。**
-//
-//   kind: "area"       ⚠ 面の分類が読めた。⚠ **代表回答に使えるのはこれだけ**
-//   kind: "structure"  ⚠ 線型地物（堤防）。⚠ **土地が何だったかの答えではない。**⚠ **捨てない**
-//   kind: "none"       ⚠ reason: unreachable / absent / unmatched / noClass
-//
-// ⚠ **`unmatched` と `noClass` を混ぜない**（掟 §1）。
-//   ⚠ `unmatched` … 凡例のどの色とも一致しない＝**読み取れなかった**
-//   ⚠ `noClass`   … その画素に色が無い＝**低湿地に該当しなかったか、取得対象外か**
-const toMeijiAnswer = (m) => {
-  const S = Konjaku.STATE ?? {};
-  if (!m || m.state === S.UNREACHABLE) return { kind: "none", reason: "unreachable" };
-  if (m.state === S.ABSENT) return { kind: "none", reason: "absent" };
-  if (m.unmatched) return { kind: "none", reason: "unmatched" };
-  if (!m.value) return { kind: "none", reason: "noClass" };
-  if (m.line) return { kind: "structure", value: m.value };
-  return { kind: "area", value: m.value };
-};
-const meijiAnswer = (point) =>
-  meijiPoint(point).catch(() => null).then(toMeijiAnswer);
 const elevation  = (point) => get("elevation", point);
 const photos     = (point) => get("photos", point);
 
 // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
 //
 // ⚠ **「点」とは別の入口・別のキー**（ADR 0030）。⚠ **混ぜない。**
-//   meijiPoint(point)  この地点は何だったか        キー 5 桁の lat,lon
+//   明治期の 1 点を読む部品  この地点は何だったか   キー 5 桁の lat,lon
 //   meijiArea(bounds)     この範囲で何がどれだけか    キー 5 桁の 西,南,東,北
 //   ⚠ **点の結果から面を推測しない。**⚠ **面を点の代用にしない。**
 //
@@ -194,6 +162,5 @@ const remainingEras = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) =
 // 読めなかった年代。「無い」（absent）は入れない。
 const unreadableEras = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state !== "ok" && e.state !== "absent");
 
-export { V, PREFIX, key, areaKey, keepable, landform, meijiPoint, meijiAnswer, toMeijiAnswer, elevation, photos, meijiArea, areaShares, remainingEras, unreadableEras };
-globalThis.KonjakuLand = { V, PREFIX, key, areaKey, keepable, landform, meijiPoint, meijiAnswer,
-  toMeijiAnswer, elevation, photos, meijiArea, areaShares, remainingEras, unreadableEras };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { V, PREFIX, key, areaKey, keepable, elevation, photos, meijiArea, areaShares, remainingEras, unreadableEras };
+globalThis.KonjakuLand = { V, PREFIX, key, areaKey, keepable, elevation, photos, meijiArea, areaShares, remainingEras, unreadableEras };   // まだ globalThis から引いている側（画面の検査）のための橋

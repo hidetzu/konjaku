@@ -219,6 +219,14 @@ export const fakePart = async (target, file, name, part) => {
   return ${name}({ ...parts, ${part}: (...args) => fakes.${part}.run(...args) });
 }`);
 };
+// 画面が出しているはずの、地形と明治期の答えを聞く。部品は入口と同じに作り、タブの控えは通さない
+export const askLand = (page, { lon, lat }) => page.evaluate(async (point) => {
+  const { GSI, loadImage: readImage, readPixels, landforms } = Konjaku, { toLandformView, toLandCoverView } = KonjakuLandNames;
+  let found;
+  await KonjakuAnswerPoint.createAnswerPoint({ answerLandform: KonjakuAnswerPoint.createAnswerLandform({ landforms }),
+    findLandCover: KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels }).findAt })(point, { onUpdate: (update) => { found = update; } }).done;
+  return { landform: toLandformView(found.landform), landCover: toLandCoverView(found.landCover), availability: found.availability };
+}, { lon, lat });
 export const mustUseFake = async (page, name) => {
   await page.evaluate(() => {});   // 画面が知らせた数が、全部届くのを待つ
   const calls = [...page.fakeCalls[name].values()];

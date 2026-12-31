@@ -1,0 +1,107 @@
+// 選んだ点の、資料ごとの答えを取る順。届くたびに、その時点の答えを全部渡す。
+//   地形と明治期を同時に → 写真。順に頼むと往復が 2 回になり、全部を同時に頼むと、見出しが遅れる。
+//   地形は、詳しい地図 → 無ければ広い地図 → 区分が在れば、盛土や埋立の地図。
+//   写真は、まだ画面が自分で頼んでいる。境目と近くの物も、使う所を移すときに、見出しのあとへ足す。
+//
+// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuAnswerPoint
+
+import * as KonjakuAnswerType from "../../domain/answer.js";
+import * as KonjakuSelectHeadline from "../../domain/land/select-headline.js";
+
+const { createAnswer } = KonjakuAnswerType, { selectHeadline } = KonjakuSelectHeadline;
+
+/**
+ * @param {{ landforms: import("../../domain/land/land-repository.js").LandformRepository }} ports
+ * @returns {(point: { lon: number, lat: number }) => Promise<import("../../domain/answer.js").Answer<import("../../domain/land/land-repository.js").LandformReading>>}
+ */
+const createAnswerLandform = ({ landforms }) => async (point) => {
+  const detailed = await landforms.findAt(point, "detailed");
+  const isMissing = detailed.state === "empty" || detailed.state === "absent";
+  const coarse = isMissing ? await landforms.findAt(point, "coarse") : null;
+  // 広い地図も無ければ、詳しい地図の答え（区分が無いのか、地図が無いのか）を返す
+  const natural = !coarse || coarse.state === "absent" ? detailed : coarse;
+  if (natural.state !== "ok") return natural;
+
+  const artificial = await landforms.findAt(point, "artificial");
+  // 盛土や埋立だけを読めなくても、もとの地形は答える
+  const isPartial = artificial.state === "unreachable";
+  // 成り立ちの文も、答えと一緒に控える。分けると、控えが在るのに、文を読めない回が出る
+  const origins = { natural: await landforms.readOrigin(natural.value), artificial: artificial.value && await landforms.readOrigin(artificial.value) };
+  return {
+    ...natural,
+    state: isPartial ? "partial" : "ok",
+    reason: isPartial ? "artificialUnread" : null,
+    value: { natural: natural.value, artificial, isCoarse: natural === coarse, origins },
+  };
+};
+
+/**
+ * @typedef {import("../../domain/point.js").Point} Point
+ * @typedef {"ok" | "absent" | "unreachable" | null} Availability  その見かたを選べるか。まだ届いていなければ null
+ *
+ * @typedef {object} PointAnswer  まだ届いていない物は null
+ * @property {import("../../domain/answer.js").Answer<import("../../domain/land/land-repository.js").LandformReading> | null} landform
+ * @property {import("../../domain/land/land-repository.js").LandCoverAnswer | null} landCover
+ * @property {{ eras: { key: string, answer: import("../../domain/answer.js").Answer<object> }[] } | null} photoHistory
+ * @property {{ landform: Availability, landCover: Availability, photo: Availability }} availability
+ * @property {import("../../domain/land/select-headline.js").Headline | null} headline  地形と明治期の両方が届いてから
+ */
+
+// 約束した形か。控えが壊れていたり、知らない形が来たら「読めない」にする。「無い」と言うのは、無いと確かめたときだけ
+const EMPTY_REASONS = ["noClass", "unknownCode", "unknownColor"];
+const HAS_VALUE = {
+  landform: (value) => !!(value?.natural?.key && value.natural.displayKey) && typeof value.isCoarse === "boolean",
+  landCover: (value) => !!(value?.key && value.displayKey) && typeof value.isLine === "boolean",
+};
+const isKnown = (name, answer) => answer?.state === "ok" || answer?.state === "partial" ? HAS_VALUE[name](answer.value)
+  : answer?.state === "empty" ? EMPTY_REASONS.includes(answer.reason) : answer?.state === "absent" || answer?.state === "unreachable";
+
+// 地図が在れば、この点に区分が無くても選べる。まわりには在る
+const availabilityOf = (answer) => !answer ? null
+  : answer.state === "absent" || answer.state === "unreachable" ? answer.state : "ok";
+// 1 つも残っていなくても、読めなかった年代が在れば「無い」とは言えない
+const photoAvailabilityOf = (photoHistory) => {
+  if (!photoHistory) return null;
+  const states = photoHistory.eras.map(({ answer }) => answer.state);
+  return states.includes("ok") ? "ok" : states.includes("unreachable") ? "unreachable" : "absent";
+};
+
+/**
+ * 3 つとも、point を受け取って答えを返す関数。例外は、読めなかったことにする。
+ * answerPhotoHistory は、渡さなければ頼まない。
+ * photosAfter は、写真を頼み始める時。画面ごとに決める。
+ *   landform: 地形が届いたら。地図画面。写真を選べるかを、明治期を待たずに出す
+ *   headline: 地形と明治期の両方のあと。くわしく画面。写真の見出しが、明治期の地図を見せたかで替わる
+ * @param {{ answerLandform: Function, findLandCover: Function, answerPhotoHistory?: Function, photosAfter?: "landform" | "headline" }} ports
+ * @returns {(point: Point, options?: { onUpdate?: (found: PointAnswer) => void, signal?: AbortSignal }) => { landform: Promise<object>, landCover: Promise<object>, done: Promise<void> }}
+ *   signal が止まったら、まだの物を頼まず、onUpdate も呼ばない。もう頼んだ物は止めない（控えに入り、次に使える）。
+ *   返す landform と landCover は、止めても答えが届く。先に保存した場所へ、あとから書き足すため
+ */
+const createAnswerPoint = ({ answerLandform, findLandCover, answerPhotoHistory, photosAfter }) => (point, { onUpdate = () => {}, signal } = {}) => {
+  const found = { landform: null, landCover: null, photoHistory: null };
+  const isStopped = () => signal?.aborted ?? false;
+  const receive = (name, answer) => {
+    if (isStopped()) return answer;
+    found[name] = answer;
+    const { landform, landCover, photoHistory } = found;
+    onUpdate({
+      ...found,
+      availability: { landform: availabilityOf(landform), landCover: availabilityOf(landCover), photo: photoAvailabilityOf(photoHistory) },
+      headline: selectHeadline(landform, landCover),
+    });
+    return answer;
+  };
+  const unread = () => createAnswer({ state: "unreachable" });
+  const ask = (name, read) => read(point).then((answer) => isKnown(name, answer) ? answer : unread(), unread).then((answer) => receive(name, answer));
+
+  const landform = ask("landform", answerLandform), landCover = ask("landCover", findLandCover);
+  const readPhotos = async () => {
+    if (!answerPhotoHistory) return;
+    await (photosAfter === "landform" ? landform : Promise.all([landform, landCover]));
+    if (!isStopped()) receive("photoHistory", await answerPhotoHistory(point));
+  };
+  return { landform, landCover, done: Promise.all([landform, landCover, readPhotos()]).then(() => {}) };
+};
+
+export { createAnswerLandform, createAnswerPoint };
+globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPoint };   // globalThis から引いている側（検査）のための橋

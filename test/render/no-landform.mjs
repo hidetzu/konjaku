@@ -1,8 +1,8 @@
 // 実描画 — いまの地形の区分が無い所。明治期の地図の区分が在れば、それを見出しに出し、ほかの資料も読む。
 //
 // 読めなかった所では、同じ場所で「読み込めませんでした」と言い、もう一度試すように言う 1 行も残す。
-// 地形分類だけを差し替える。明治期の答えは、画面と同じ口（land.js の meijiAnswer）から聞いて突き合わせる。
-import { NEXT_BASE, must } from "./lib.mjs";
+// 地形分類だけを差し替える。明治期の答えは、画面と同じ部品（askLand）から聞いて突き合わせる。
+import { NEXT_BASE, must, askLand } from "./lib.mjs";
 
 export const CASES = [];
 const PLACE = "ll=35.6553,139.7967", NO_CLASS = "この場所の地形は、まだ分類できていません";
@@ -13,10 +13,10 @@ const withoutClass = (page) => page.route("**/*.geojson", (r) => r.fulfill({ sta
   headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }));
 const unreadable = (page) => page.route("**/*.geojson", (r) => r.abort());
 const UNREAD = "地形分類を、うまく読み込めませんでした", AGAIN = "少し待って、もう一度お試しください";
-const meijiHead = (page) => page.evaluate(async (ll) => {
-  const [lat, lon] = ll.slice(3).split(",").map(Number), m = await KonjakuLand.meijiAnswer({ lon, lat });
-  return m.kind === "area" ? `ここは ${m.value} でした` : null;
-}, PLACE);
+const meijiHead = async (page) => {
+  const [lat, lon] = PLACE.slice(3).split(",").map(Number), { landCover } = await askLand(page, { lon, lat });
+  return landCover.kind === "area" ? `ここは ${landCover.value} でした` : null;
+};
 const read = (page) => page.evaluate(() => ({ head: document.getElementById("gloss").textContent,
   source: document.getElementById("glossSrc").textContent, note: document.getElementById("glossNote").textContent }));
 

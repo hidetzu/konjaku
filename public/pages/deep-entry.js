@@ -1,15 +1,22 @@
 // deep.html の始まり。部品を作り、画面へ渡して、動かす。1 つでも届かなければ、どれも動かない（HTML に書いた知らせが出る）。
 //   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。source を読んでよいのも、入口だけ
+import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuDeep from "./deep.js";
 import "./saved-count.js";
 import "./menu.js";
-import * as KonjakuLand from "../source/land.js";
+import * as KonjakuGsiLandCover from "../source/land/gsi-land-cover.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
 import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
+import * as KonjakuTabCache from "../source/tab-cache.js";
 import * as Konjaku from "../source/verify.js";
 
-const { landform, meijiAnswer } = KonjakuLand, { border } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
-const drawDeep = KonjakuDeep.createDeepPage({ landform, meijiAnswer, border, readPlaceMemory });
+const { GSI, loadImage: readImage, readPixels, landforms, border } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
+const keep = KonjakuTabCache.createTabCache(() => sessionStorage);
+// landforms は、境目と同じ 1 つを使う。もう 1 つ作ると、同じタイルを 2 回読む
+const answerLandform = keep("landform", KonjakuAnswerPoint.createAnswerLandform({ landforms }));
+const findLandCover = keep("landCover", KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels }).findAt);
+const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
+const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, border, readPlaceMemory });
 KonjakuDeep.start({ drawDeep, track });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

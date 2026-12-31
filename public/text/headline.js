@@ -3,15 +3,14 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuHeadline
 
-import * as KonjakuAnswerType from "../domain/answer.js";
 import * as KonjakuLandform from "../domain/land/landform.js";
 import * as KonjakuSelectHeadline from "../domain/land/select-headline.js";
 import * as KonjakuFormatMessage from "./format-message.js";
 import * as KonjakuLandNames from "./land-names.js";
 
-const { createAnswer } = KonjakuAnswerType, { findLandform, findLandDisplay } = KonjakuLandform;
+const { findLandDisplay } = KonjakuLandform;
 const { formatMessage, formatSentences, findHeadlineStyle } = KonjakuFormatMessage;
-const { findLandformName, findLandCoverName, findLandCoverByName } = KonjakuLandNames;
+const { findLandformName, findLandCoverName } = KonjakuLandNames;
 const LANGUAGE = "ja";
 
 /**
@@ -64,23 +63,5 @@ const composeHeadline = ({ landform, landCover }, { shouldIncludeClassName = fal
   };
 };
 
-// いまの画面が持つ形（区分名と、言えないわけの名）を、答えの形に直す。画面が application/land/ の答えをそのまま持つようになったら消す。
-//   表に無い名は、いまは来ない。来たら、明治期は「読み取れない」、地形は「まだ分類できていない」と言う。
-const LAND_COVER_GAPS = { noClass: { state: "empty", reason: "noClass" }, absent: { state: "absent" }, unreachable: { state: "unreachable" } };
-const UNKNOWN_LAND_COVER = { state: "unreachable", reason: "unknownColor" };
-const toLandCoverAnswer = ({ value, reason }) => {
-  const landCover = findLandCoverByName(value);
-  return createAnswer(landCover ? { state: "ok", value: landCover } : LAND_COVER_GAPS[reason] ?? UNKNOWN_LAND_COVER);
-};
-const toLandformAnswer = (name, isCoarse) => {
-  const natural = findLandform(name);
-  return createAnswer(natural ? { state: "ok", value: { natural, artificial: null, isCoarse } } : { state: "empty", reason: "noClass" });
-};
-/** cannotIssue は、地形を言えないわけ: "absent"（区分が無い）か "unread"（読めなかった）。まだ届いていない物は null か undefined で渡す。 */
-const toHeadlineAnswers = ({ landform, cannotIssue, isCoarseClass = false, meiji }) => ({
-  landform: cannotIssue ? createAnswer({ state: cannotIssue === "unread" ? "unreachable" : "empty" }) : landform ? toLandformAnswer(landform, isCoarseClass) : null,
-  landCover: meiji ? toLandCoverAnswer(meiji) : null,
-});
-
-export { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toHeadlineAnswers };
-globalThis.KonjakuHeadline = { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toHeadlineAnswers };   // globalThis から引いている側（検査）のための橋
+export { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline };
+globalThis.KonjakuHeadline = { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline };   // globalThis から引いている側（検査）のための橋

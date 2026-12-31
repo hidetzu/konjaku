@@ -1,10 +1,10 @@
-// 地図の選び方（public/application/land/answer-landform.js）。3 つの地図 × 4 つの返事の 64 通りを、頼んだ順まで見る。
+// 地図の選び方（createAnswerLandform）。3 つの地図 × 4 つの返事の 64 通りを、頼んだ順まで見る。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuAnswerLandform, KonjakuAnswerType } = loadScript(["domain/answer.js", "application/land/answer-landform.js"]);
+const { KonjakuAnswerPoint, KonjakuAnswerType } = loadScript(["domain/answer.js", "application/land/answer-point.js"]);
 const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.8, lat: 35.6 };
 const REPLIES = {
   ok: (detail) => createAnswer({ state: "ok", value: { key: `${detail}Key`, displayKey: `${detail}Key` }, evidence: { tile: detail } }),
@@ -34,7 +34,8 @@ test("地図の選び方: 64 通りの答えと、頼んだ地図の並び", asy
   for (const detailed of STATES) for (const coarse of STATES) for (const artificial of STATES) {
     const asked = [], replies = { detailed, coarse, artificial };
     const findAt = async (point, detail) => { assert.equal(point, POINT); asked.push(detail); return REPLIES[replies[detail]](detail); };
-    const found = await KonjakuAnswerLandform.createAnswerLandform({ landforms: { findAt } })(POINT);
+    const readOrigin = async ({ key }) => ({ why: `${key} の成り立ち`, risk: "" });
+    const found = await KonjakuAnswerPoint.createAnswerLandform({ landforms: { findAt, readOrigin } })(POINT);
     const rows = NATURALS.filter((row) => row[0] === detailed && ["*", coarse].includes(row[1])), label = `${detailed} ${coarse} ${artificial}`;
     assert.equal(rows.length, 1, label);
     const [[, wanted, state, from]] = rows;
@@ -48,6 +49,7 @@ test("地図の選び方: 64 通りの答えと、頼んだ地図の並び", asy
       assert.equal(found.value.isCoarse, from === "coarse", label);
       assert.deepEqual([found.value.artificial.state, found.value.artificial.value?.key ?? null], [artificial, artificial === "ok" ? "artificialKey" : null], label);
       assert.equal(found.evidence.tile, from, label);
+      assert.deepEqual([found.value.origins.natural.why, found.value.origins.artificial?.why ?? null], [`${from}Key の成り立ち`, artificial === "ok" ? "artificialKey の成り立ち" : null], label);
     }
     count++;
   }

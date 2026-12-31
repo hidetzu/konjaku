@@ -19,10 +19,8 @@
 //     caveat   : そのデータ固有の限界（無ければ null）
 //     state    : "ok" | "absent" | "unreachable" | "partial"
 
-import * as KonjakuAnswerLandform from "../application/land/answer-landform.js";
 import * as KonjakuGeo from "../domain/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
-import * as KonjakuLandform from "../domain/land/landform.js";
 import * as KonjakuBorder from "../domain/nearby/border.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
 import * as KonjakuStatic from "./static-json.js";
@@ -38,7 +36,7 @@ const GSI = "https://cyberjapandata.gsi.go.jp/xyz";
 // ここを区別していなかったため、GSI への通信が落ちただけの豊洲に
 // 「整備対象外」「標高データが無い」「空中写真は残っていない」と、
 // しかも根拠UI付きで書いていた。最も権威ありげな見た目で最も誤ったことを言う状態。
-// 判定の厳密さ（meiji() が a===0 で黙ること）を、通信層にも通す。
+// 判定の厳密さ（色の無い画素で黙ること）を、通信層にも通す。
 //
 // ⚠ **403 を absent に入れない。** 拒まれたのは「見せてもらえなかった」であって、
 //   「そこにデータが無い」の証拠ではない（掟: 取れなかったを「無い」と言わない）。
@@ -54,23 +52,6 @@ const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable";
 // （以前は上限が無く、25秒待っても復帰手段が無かった）。
 //   数は static-json.js が持つ。
 const { TIMEOUT_MS } = KonjakuStatic;
-
-// 明治期の土地を「面」で数えるときの、中心からの半径（m）。**変えるのはここ 1 行だけ。**
-//
-// ⚠ **見えている範囲（約 490m 四方）に合わせていない。** 合わせると、
-//   端末の画面幅で数える範囲が変わり、**同じ場所なのに割合が端末ごとに変わる**
-//   （掟4: 数字は必ず主張範囲の分母で書く。その分母が端末依存になってはいけない）。
-//   固定にしたうえで、**数えた範囲は写真に白い枠で描く**（言葉ではなく枠で示す）。
-// ⚠ SPEC §3 は明治期を「かなりの位置誤差を含むため**街区単位まで**」としている。
-//   100m（＝約 200m 四方）はその辺り。細かくすると位置誤差より小さい話をすることになる。
-// ⚠ **値を変えたら首位が入れ替わることがある。** 実測（2026-08-17 / 浦安）:
-//     100m（200m 四方） … 荒地 47.9% / 泥地 43.8%
-//     250m（500m 四方） … 泥地 47.6% が首位
-//   変えるときは、いくつかの地点を同じ半径で測り、
-//   地点ごとの答えがどう動くかを見てから決める。
-// ⚠ 実行中にも変えられる（`Konjaku.AREA.halfM = 250` → もう一度場所を選ぶ）。
-//   手元で見比べるためのもので、画面から触らせる気は無い。
-const AREA = { halfM: 100 };
 
 // 明治期の低湿地の14区分と、1画素の分類は **land-cover-classes.js の1か所**にある。
 // ⚠ ここに書き写さない。同じ表が 4 か所に散っていて、`check.mjs` の突き合わせからも
@@ -150,104 +131,17 @@ function ctx() {
 
 const classify = KonjakuSwale.classify;
 
-// ---- 明治期の地形 ----
-// 近傍の一致率も出す。実測ではほぼ100%になるが（掟: 確率を出さない。実測値そのものを出す）、
-// 境界付近だけは下がるので、そこを黙って断定しないために見る。
-async function meiji(point) {
-  const z = 16, t = tileOf(point, z);
-  const url = `${GSI}/swale/${z}/${t.x}/${t.y}.png`;
-  const base = { key: "meiji", label: "明治期の地形", method: "read",
-    caveat: "原典は三角点整備前の資料のため位置誤差を含む。街区単位の判断に留めること" };
-
-  const res = await loadImage(url);
-  // 読めなかったときは根拠を持たない。evidence を空にするのは意図的で、
-  // 参照タイルのリンクや画素座標を出すと「読んでいないのに読んだ顔」になる。
-  //
-  // ⚠ 文言で原因を名指ししない。ここには通信断・タイムアウト・403（拒否）が
-  //   まとめて来る。「通信エラー」と書くと、通信が成立している 403 のときに
-  //   測っていない原因を書くことになる（掟: 出すのは実測値そのものだけ）。
-  if (res.state === UNREACHABLE)
-    return { ...base, ok: false, state: UNREACHABLE, value: null, evidence: {}, caveat: null,
-      note: "明治期の低湿地データを、うまく読み込めませんでした。この土地が整備対象かどうかも、まだ分かっていません" };
-  // 404 は「このタイルは存在しない」という確定的な答え。読んだ画素は無いので載せない。
-  if (res.state === ABSENT)
-    return { ...base, ok: false, state: ABSENT, value: "データなし",
-      evidence: { tile: url, status: res.status },
-      note: "この範囲は明治期の低湿地データの整備対象外（全国の主要都市周辺のみ）" };
-
-  const fact = { ...base, state: OK,
-    evidence: { tile: url, pixel: [t.x, t.y, t.px, t.py] } };
+// 絵の一部を画素で読む。{ left, top, size } の四角で、絵の外は黒くて透明
+function readPixels(image, { left, top, size }) {
   const g = ctx();
-  g.clearRect(0, 0, 256, 256); g.drawImage(res.image, 0, 0);
-  const [r, gr, b, a] = g.getImageData(t.px, t.py, 1, 1).data;
-  fact.evidence.rgba = [r, gr, b, a];
-
-  // 近傍15×15の一致率
-  const half = 7;
-  const d = g.getImageData(Math.max(0, t.px - half), Math.max(0, t.py - half), 15, 15).data;
-  const cnt = {};
-  for (let i = 0; i < d.length; i += 4) {
-    const k = d[i + 3] === 0 ? "" : (classify(d[i], d[i + 1], d[i + 2])?.name ?? "?");
-    cnt[k] = (cnt[k] || 0) + 1;
-  }
-  const total = Object.values(cnt).reduce((x, y) => x + y, 0);
-  const top = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
-  fact.evidence.agreement = total ? +(top[1] / total).toFixed(3) : null;
-
-  // ---- 面（この範囲の内訳）----
-  // ⚠ **点だけでは足りない。** 浦安は 1 点では「荒地」だが、範囲で数えると
-  //   荒地 47.9% / 泥地 43.8% / 水 5.9% で**一つに言い切れない**（2026-08-17 実測）。
-  //   点だけを出していたので、初見の 3 人が「だまされた気分」「軽い嘘に見える」と答えた。
-  //   掟3「出すのは実測値そのものと、その取り方と、既知の限界だけ」。
-  // ⚠ **範囲は狭めない。** SPEC は明治期を「街区単位まで」としているので、その辺りで取る。
-  //   広げると答えが変わる（浦安は 200m 四方で荒地、500m 四方だと泥地が首位になる）。
-  // ⚠ **端では、数えられた大きさをそのまま返す。** タイルの縁に近いと窓が切れる。
-  //   縮んだのに「200m 四方」と書くと、分母が嘘になる（掟4）。
-  //   隣のタイルまで取りに行けば埋まるが、そのぶん地理院への要求が増える。ここでは取らない。
-  const M_PER_PX = tileWidthM(point.lat, z) / 256;
-  const want = Math.round(AREA.halfM / M_PER_PX);   // 中心からの半径（m）→ 画素
-  const x0 = Math.max(0, t.px - want), y0 = Math.max(0, t.py - want);
-  const x1 = Math.min(255, t.px + want), y1 = Math.min(255, t.py + want);
-  const w = x1 - x0 + 1, h = y1 - y0 + 1;
-  const box = g.getImageData(x0, y0, w, h).data;
-  const tal = KonjakuSwale.tally(box);
-  fact.area = {
-    ...tal,
-    // 実際に数えた大きさ（縮んだならそのまま小さい値）
-    meters: { w: Math.round(w * M_PER_PX), h: Math.round(h * M_PER_PX) },
-    box: [x0, y0, w, h],
-    clipped: w < 2 * want + 1 || h < 2 * want + 1,
-  };
-  fact.evidence.area = { box: fact.area.box, meters: fact.area.meters,
-    classified: tal.classified, scanned: tal.scanned };
-
-  if (a === 0) {
-    // 凡例に「草地・荒地は山地や台地上のものは取得しない」とある。
-    // つまり「該当なし」は「低湿地でなかった」とは限らない。断定しない。
-    return { ...fact, ok: true, value: null, none: true,
-      note: "低湿地に該当しなかったか、そもそも取得対象外だったかを、このデータからは区別できない" };
-  }
-  const c = classify(r, gr, b);
-  // ⚠ **読み取れなかった。**⚠ **「区分が無い」ではない**（掟 §1）。
-  //   ⚠ **以前は value に「区分を特定できず」を入れていた。**⚠ **画面が代表回答として
-  //     「ここは 区分を特定できず でした」と断定していた**（2026-10-03。`docs/adr/0109`）。
-  //   ⚠ **ここは事実だけ返す。**⚠ **今昔の語彙へ直すのは land.js。**
-  if (!c) return { ...fact, ok: false, value: null, unmatched: true,
-    note: "凡例のどの色とも一致しない（境界のにじみの可能性）" };
-  // 実測では大半が100%だが、境界付近では下がる（大阪此花で71.1%）。
-  // 下がっているときは断定を弱める。数値は作らず、実測した割合をそのまま使う。
-  const mixed = fact.evidence.agreement != null && fact.evidence.agreement < 0.9;
-  // ⚠ **線型（堤防）かどうかも、⚠ 事実として返す。**⚠ **代表回答に使うかは land.js が決める。**
-  return { ...fact, ok: true, value: c.name, water: !!c.water, line: !!c.line, mixed,
-    note: mixed
-      ? `周囲は単一の区分ではない（近傍の ${(fact.evidence.agreement*100).toFixed(0)}% がこの区分）。区分の境目にあたる可能性がある`
-      : null };
+  g.clearRect(0, 0, 256, 256); g.drawImage(image, 0, 0);
+  return g.getImageData(left, top, size, size).data;
 }
 
 // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
 //
 // ⚠ **「点」とは別の問い**（ADR 0030 ／ hidetzu/konjaku#121 の Owner Decision）。
-//   meiji(point)   … この地点は何だったか        ⚠ トップが使う
+//   明治期の 1 点を読む部品 … この地点は何だったか   ⚠ トップが使う
 //   swaleArea(bounds) … この範囲で何がどれだけか   ⚠ /deep の「この一帯は」が使う
 //   ⚠ **点の結果から面を推測しない。**⚠ **面を点の代用にしない。**
 //
@@ -363,7 +257,6 @@ const landforms = KonjakuGsiLandform.createGsiLandform({
   readStatic: (path) => KonjakuStatic.fetchFile(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
 const { landformTiles } = landforms;
 const { NAT: LFC_NAT, FINE: LFC_FINE } = landformTiles;
-const answerLandform = KonjakuAnswerLandform.createAnswerLandform({ landforms });
 async function table() {
   const r = await landforms.readLandformTable();
   if (r.state !== "ok") throw new Error(`landform.json ${r.why}`);
@@ -438,47 +331,6 @@ async function border(point) {
     from: tbl?.codes?.[r.code] ?? null,
     m: r.m, bearing: r.bearing, point: r.point,
     evidence: { zoom: z, ...totalTiles, code: r.code, toCode: r.toCode } };
-}
-
-// 新しい答え（キー）を、いまの画面と控えが読む形（区分名）に戻す。選び方は application/land/answer-landform.js。
-//   使う所がみな新しい形を読むようになったら消す。
-async function landform(point) {
-  const base = { key: "landform", label: "地形分類", method: "readVector",
-    caveat: "国土地理院の提供実験（ベクトルタイル）。予告なく止まる可能性がある" };
-  const { state, value, reason, evidence } = await answerLandform(point);
-  if (state === UNREACHABLE)
-    return { ...base, ok: false, state, value: null, evidence: {}, caveat: null,
-      note: reason === "tableUnread" ? "地形分類の対照表を読み込めませんでした"
-        : "地形分類を、うまく読み込めませんでした。この土地が対象かどうかも、まだ分かっていません" };
-  // hasMap は「この点の面は無くても、地図は在った」。区分の無い所と、地図の無い所を分ける。
-  if (!value)
-    return { ...base, ok: false, state: ABSENT, value: null, hasMap: state === "empty",
-      note: "この地点には地形分類のデータが無い" };
-
-  const { classes } = await table();
-  const textOf = ({ key }) => {
-    const name = Object.keys(classes).find((n) => KonjakuLandform.findLandform(n)?.key === key);
-    return { name, why: classes[name].why, risk: classes[name].risk };
-  };
-  const { natural, artificial, isCoarse } = value, { name, why, risk } = textOf(natural);
-  const fact = { ...base, ok: true, state: OK, value: name, why, risk, fine: !isCoarse,
-    evidence: { tile: evidence.tile, code: evidence.code, zoom: evidence.zoom,
-                detail: isCoarse ? "広域版・地域版（z5〜13）" : "詳細版（z14〜16）" },
-    // 粗いほうに落ちたことを黙らない。「詳細版が無い」と「分類が無い」は別のこと
-    note: isCoarse
-      ? "この範囲には詳細版が整備されていないため、広い区分で答えています（より細かい分類は分かっていません）" : null };
-
-  // 人工地形は、在るときだけ足す。読めなかったことを「無い」とは言わない。
-  if (artificial.value) {
-    const made = textOf(artificial.value);
-    Object.assign(fact, { artificial: made.name, artificialWhy: made.why, artificialRisk: made.risk });
-    Object.assign(fact.evidence, { artificialTile: artificial.evidence.tile, artificialCode: artificial.evidence.code });
-  } else if (artificial.state === UNREACHABLE) {
-    fact.artificialUnread = true;
-    // 読めなかったのは人工地形だけ。自然の地形まで失敗したように読ませない
-    fact.unreadLabel = "盛土・埋立のデータ";
-  }
-  return fact;
 }
 
 // ---- 標高 ----
@@ -611,8 +463,8 @@ async function photos(point) {
 const tileSource = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify, landform, landformTiles, border, meiji, swaleArea, swaleImage, elevation, photos, swaleLegend, tileSource, STATE, TIMEOUT_MS };
-globalThis.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify,
-  landform, landformTiles, border, meiji, swaleArea, swaleImage, elevation, photos,
+export { GSI, SWALE, ERAS, LATEST, tileOf, loadImage, readPixels, classify, landforms, landformTiles, border, swaleArea, swaleImage, elevation, photos, swaleLegend, tileSource, STATE, TIMEOUT_MS };
+globalThis.Konjaku = { GSI, SWALE, ERAS, LATEST, tileOf, loadImage, readPixels, classify,
+  landforms, landformTiles, border, swaleArea, swaleImage, elevation, photos,
   swaleLegend, tileSource,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋

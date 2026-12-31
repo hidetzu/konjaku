@@ -20,5 +20,8 @@
 const createAnswer = ({ state, value = null, reason = null, source = null, asOf = null, basis = "measured", evidence = null }) =>
   ({ state, value, reason, source, asOf, basis, evidence });
 
-export { createAnswer };
-globalThis.KonjakuAnswerType = { createAnswer };   // まだ import していない側のための橋
+/** もう一度読めば、変わりうるか。変わりうる答えは控えない。 */
+const canRetry = ({ state }) => state === "unreachable" || state === "partial";
+
+export { createAnswer, canRetry };
+globalThis.KonjakuAnswerType = { createAnswer, canRetry };   // まだ import していない側のための橋

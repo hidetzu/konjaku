@@ -18,7 +18,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, replyLandEdge } from "./lib.mjs";
+import { NEXT_BASE, must, holdTimeouts, expireTimeouts, watchTime, passTime, runInSteps, installFake, askLand, replyLandEdge } from "./lib.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // ⚠ **合言葉の口は、⚠ 本物を呼ぶ**（⚠ 偽なのは D1 だけ）。
 //   ⚠ **静的に読む。**⚠ **動的に読むと、⚠ `render-scope` が「読んでいない」と見なし、
@@ -4262,10 +4262,10 @@ function pointOrder(text, needed) {
 // ---- 見かたが在るかは、資料ごとに決まる ----
 //   前は、地形が出ないと、写真を調べもしなかった。いまは、地形が無くても・読めなくても、写真と明治期を読む。
 for (const [name, perform, needed] of [
-  ["地形の地図が無い", (r) => r.fulfill({ status: 404, body: "" }), { state: "absent", hasMap: false, formation: "absent" }],
+  ["地形の地図が無い", (r) => r.fulfill({ status: 404, body: "" }), { state: "absent", formation: "absent" }],
   ["地形の地図は在るが、この点に区分が無い", (r) => r.fulfill({ status: 200, contentType: "application/json",
-    headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }), { state: "absent", hasMap: true, formation: "ok" }],
-  ["地形を読めない", (r) => r.abort(), { state: "unreachable", hasMap: undefined, formation: "unreachable" }],
+    headers: { "access-control-allow-origin": "*" }, body: '{"type":"FeatureCollection","features":[]}' }), { state: "absent", formation: "ok" }],
+  ["地形を読めない", (r) => r.abort(), { state: "unreachable", formation: "unreachable" }],
 ]) CASES.push({
   name: `${name}ときも、写真と明治期を調べる（明治期の答えを見出しに出し、地形が無いことと読めないことを下で言い分ける）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -4279,13 +4279,13 @@ for (const [name, perform, needed] of [
     // 画面が自分で調べた分。下で同じ口を呼ぶ前に数える
     for (let i = 0; i < 40 && page.photo.size < 7; i++) await page.waitForTimeout(100);
     must(page.photo.size === 7, `写真を ${page.photo.size} 年代しか調べていない`);
-    const r = await page.evaluate(async () => {
-      const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
-      const [landform, meiji, photos] = await Promise.all([KonjakuLand.landform({ lon, lat }), KonjakuLand.meijiAnswer({ lon, lat }), KonjakuLand.photos({ lon, lat })]);
-      const m = KonjakuModes.classify({ landform, meiji, photos });
-      return { state: landform.state, hasMap: landform.hasMap, formation: m.land.state, meiji: m.meiji.state, photo: m.photo.state,
+    const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number), { landform, availability } = await askLand(page, { lon, lat });
+    const r = await page.evaluate(async ([point, landform, availability]) => {
+      const photos = await KonjakuLand.photos(point);
+      const m = KonjakuModes.classify({ ...availability, photos });
+      return { state: landform.state, formation: m.land.state, meiji: m.meiji.state, photo: m.photo.state,
         text: document.getElementById("gloss").textContent, noteText: document.getElementById("glossNote").textContent, note: document.getElementById("kickNote").textContent, era: document.getElementById("eras").checkVisibility() };
-    });
+    }, [{ lon, lat }, landform, availability]);
     for (const k of Object.keys(needed)) must(r[k] === needed[k], `${k} が ${r[k]}（${needed[k]} のはず）`);
     must(r.meiji === "ok" && r.photo === "ok", `地形のせいで、ほかの見かたが決まらない: ${JSON.stringify(r)}`);
     must(/^ここは .+ でした$/.test(r.text) && r.noteText === (r.state === "absent" ? "この場所の地形は、まだ分類できていません" : "地形分類を、うまく読み込めませんでした") && !r.era, `画面が前と違う: ${JSON.stringify(r)}`);
@@ -4301,9 +4301,9 @@ CASES.push({
   setup: (page) => { page.taken = []; page.on("request", (q) => { if (/\/swale\//.test(q.url())) page.taken.push(q.url()); }); },
   async check(page) {
     await waitAnswer(page);
-    const r = await page.evaluate(async () => {
-      const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
-      const t = Konjaku.tileOf({ lon, lat }, 16), point = await KonjakuLand.meijiAnswer({ lon, lat });
+    const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number), { landCover } = await askLand(page, { lon, lat });
+    const r = await page.evaluate(async ([where, point]) => {
+      const t = Konjaku.tileOf(where, 16);
       const [a, b] = await Promise.all([Konjaku.swaleImage(t.x, t.y), Konjaku.swaleImage(t.x, t.y)]);
       const image = a.image.getContext("2d").getImageData(0, 0, 256, 256).data;
       // 絵の画素を、もう一度ふつうに読んで、区分と突き合わせる
@@ -4315,7 +4315,7 @@ CASES.push({
         if (needed !== a.landClass[i]) differences++;
       }
       return { point: point.value, imagePoint: Konjaku.SWALE[a.landClass[t.py * 256 + t.px] - 1]?.name, differences, hasColor, sameItem: a.image === b.image, state: a.state };
-    });
+    }, [{ lon, lat }, landCover]);
     must(r.state === "ok" && r.hasColor > 0 && r.hasColor < 65536 && r.differences === 0, `絵と区分が合わない: ${JSON.stringify(r)}`);
     must(r.point && r.point === r.imagePoint, `点の答えと、絵の同じ点の区分が違う: ${JSON.stringify(r)}`);
     must(r.sameItem && page.taken.length > 0 && new Set(page.taken).size === page.taken.length, `同じ画像を 2 回取っている: ${page.taken.length} 回`);
@@ -6932,7 +6932,7 @@ CASES.push({
       release();
       await waitFor(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
       await waitAnswer(page); await page.waitForTimeout(500);
-      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.landform({ lon, lat })).value, [first[0].lon, first[0].lat]);
+      const list = await listSaved(page), real = (await askLand(page, first[0])).landform.value;
       must(JSON.stringify(list[1]) === JSON.stringify(other), `別の場所の控えに書いた: ${JSON.stringify(list[1])}`);
       must(list.length === 2 && isAt(list[0], TOYOSU) && list[0].value === real && list[0].gloss && list[0].meiji && list[0].at === first[0].at, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
       return `${list[0].value}・${list[0].meiji}`;
@@ -6973,7 +6973,7 @@ CASES.push({
       release();
       await waitFor(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
       await waitSettled(page); await page.waitForTimeout(500);
-      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.landform({ lon, lat })).value, [first.lon, first.lat]);
+      const list = await listSaved(page), real = (await askLand(page, first)).landform.value;
       must(list.length === 1 && isSamePlace(list[0], here) && list[0].value === real, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
       const after = await see();
       must(after.star === "true" && !await page.evaluate(() => stars.includes("false")) && await page.locator("#did").innerText() === said, "答えが届いたら、★ か 1 行が消えた");

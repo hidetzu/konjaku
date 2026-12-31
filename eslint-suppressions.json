@@ -11,7 +11,7 @@
   },
   "public/domain/land/land-cover-classes.js": {
     "no-warning-comments": {
-      "count": 21
+      "count": 17
     }
   },
   "public/domain/nearby/border.js": {
@@ -31,7 +31,7 @@
   },
   "public/pages/deep.js": {
     "no-warning-comments": {
-      "count": 46
+      "count": 43
     }
   },
   "public/pages/saved-page.js": {
@@ -60,12 +60,12 @@
       "count": 4
     },
     "no-warning-comments": {
-      "count": 130
+      "count": 127
     }
   },
   "public/source/land.js": {
     "no-warning-comments": {
-      "count": 44
+      "count": 32
     }
   },
   "public/source/land/ground.js": {
@@ -95,7 +95,7 @@
   },
   "public/source/verify.js": {
     "no-warning-comments": {
-      "count": 48
+      "count": 35
     }
   },
   "public/sw.js": {
