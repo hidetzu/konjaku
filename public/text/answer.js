@@ -32,8 +32,8 @@ const MEIJI_NONE = Object.fromEntries(
   Object.keys(MEIJI_NONE_PARTS).map((k) => [k, meijiNone(k)]));
 
 // くわしく画面の「この一帯は」で、割合を出せないときの字。割合を出せるときは ""。
-//   a は land.js の meijiArea の返り。tiles は { ok, absent, unreachable } の枚数。
-//   割 は land.js の 一帯の割合(a)。線で描かれたもの（堤防）は、分母に入っていない。
+//   a は、範囲の集計。tiles は { ok, absent, unreachable } の枚数。
+//   shares は、土地の区分だけの割合。線で描かれたもの（堤防）は、分母に入っていない。
 //   読めないタイルが 1 枚でもあれば、割合を出さない。欠けた所に何があったかは分からず、割合がどれだけずれているかを言えない。
 //   404 が混じっていても、読めないタイルがあるうちは「範囲の外です」と言わない。
 const areaNote = (a, shares) => {

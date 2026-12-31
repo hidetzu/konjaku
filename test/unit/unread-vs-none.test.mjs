@@ -60,10 +60,10 @@ test("明治期の地図の 1 枚は、404 だけが「無い」。通信断と 
 
 // 明治期の 1 点と一帯、写真の 7 年代を、画面と同じ読む口につなぐ。reply(url) が返事。絵の中身が "壊れた" なら、絵に起こせない
 const openPictures = (reply) => {
-  const asked = [], page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "infra/past/gsi-photos.js", "domain/past/photo-history.js", "domain/point/bounds.js"], { document, ImageData: class {}, AbortSignal,
+  const asked = [], page = loadScript(["infra/verify.js", "infra/land.js", "infra/land/gsi-land-cover.js", "infra/past/gsi-photos.js", "domain/past/photo-history.js", "domain/point/bounds.js"], { document, ImageData: class {}, AbortSignal,
     createImageBitmap: async (blob) => { if (blob === "壊れた") throw new Error("絵に起こせない"); return {}; }, fetch: async (url) => { asked.push(url); return reply(url); } });
-  const { GSI, readImage, readPixels, swaleArea } = page.Konjaku, ports = { tilesUrl: GSI, readImage, readPixels };
-  return { page, asked, swaleArea, landCovers: page.KonjakuGsiLandCover.createGsiLandCover(ports), photos: page.KonjakuGsiPhotos.createGsiPhotos(ports) };
+  const { GSI, readImage, readPixels } = page.Konjaku, ports = { tilesUrl: GSI, readImage, readPixels }, landCovers = page.KonjakuGsiLandCover.createGsiLandCover(ports);
+  return { page, asked, landCovers, readLandArea: page.KonjakuLand.createReadLandArea(landCovers.readWithin), photos: page.KonjakuGsiPhotos.createGsiPhotos(ports) };
 };
 const throwError = (name) => () => { throw Object.assign(new Error("x"), { name }); };
 const PICTURE_FAILURES = [["404", () => createReply("絵", 404), "absent", "notFound"], ["403", () => createReply("絵", 403), "unreachable", "refused"], ["429", () => createReply("絵", 429), "unreachable", "tooManyRequests"],
@@ -72,11 +72,11 @@ const PICTURE_FAILURES = [["404", () => createReply("絵", 404), "absent", "notF
 const HERE = { lon: 139.7967, lat: 35.6553 };
 for (const [name, fail, state, errorCode] of PICTURE_FAILURES) test(`明治期の 1 点と一帯、写真の 7 年代: ${name} は ${state}（${errorCode}）。読めなかったことは覚えず、次は読める`, async () => {
   let reply = fail;
-  const { page, asked, swaleArea, landCovers, photos } = openPictures(() => reply()), { ERA_KEYS } = page.KonjakuPhotoHistory;
+  const { page, asked, readLandArea, landCovers, photos } = openPictures(() => reply()), { ERA_KEYS } = page.KonjakuPhotoHistory;
   const around = { northWest: { lon: HERE.lon - .001, lat: HERE.lat + .001 }, southEast: { lon: HERE.lon + .001, lat: HERE.lat - .001 } };
   const isRead = state === "absent" ? "absent" : "ok", readAll = async () => {
     const found = [await landCovers.findAt(HERE), ...await Promise.all([...ERA_KEYS].map((key) => photos.findAt(HERE, key)))];
-    return { found: found.map((answer) => [answer.state, answer.errorCode]), tiles: { ...(await swaleArea(around)).tiles } };
+    return { found: found.map((answer) => [answer.state, answer.errorCode]), tiles: { ...(await readLandArea(around)).tiles } };
   };
   const { found, tiles } = await readAll(), count = asked.length, all = tiles.ok + tiles.absent + tiles.unreachable;
   assert.deepEqual(found, Array(8).fill([state, errorCode]));

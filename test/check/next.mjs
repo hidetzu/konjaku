@@ -455,7 +455,7 @@ else {
           Konjaku: { STATE: { UNREACHABLE: "unreachable", ABSENT: "absent", OK: "ok" } },
           localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
         const tallied = { classCounts: { "田": 10, "堤防": 90, "茅": 30, "泥地": 0 }, classifiedPixels: 130 };
-        const shares = JSON.stringify(w.KonjakuLand?.areaShares?.(tallied));
+        const shares = JSON.stringify(w.KonjakuSwale?.areaShares?.(tallied));
         if (shares !== JSON.stringify({ items: [["茅", 30], ["田", 10]], denominator: 40, line: ["堤防"] }))
           fails.push(`一帯の割合に、線で描かれたものが混じっている: ${shares}`);
         if (A.areaLineNote(["堤防"]) !== "堤防も描かれています。線なので、割合に入れていません。")
