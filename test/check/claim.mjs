@@ -455,7 +455,10 @@ for (const f of htmlFiles) {
   if (texts.some((t) => typeof t !== "string" || t.length < 5)) failures.push(`字を読めていない: ${JSON.stringify(texts)}`);
   else for (const f of screenFiles) {
     const body = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
-    for (const t of texts) if (body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
+    // 見出しの字の移す先（text/ja.js）には、画面がそちらを読むまで、同じ 2 つが在る
+    const moved = f === "text/ja.js" ? [A.MAP.failed, A.MAP.noLandClass] : [];
+    for (const t of moved) if (!body.includes(`"${t}"`)) failures.push(`${f} の字が answer.js と違う: 「${t}」が無い`);
+    for (const t of texts) if (!moved.includes(t) && body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
   }
   for (const [absent, hasFailed] of [[A.MAP.noLandClass, A.MAP.failed], [A.MAP.noLandClass, A.landformUnread(false)], [A.MAP.nothingNearby, A.MAP.monumentsUnreadable], [A.GROUND.absent.soil, A.GROUND.failed.soil],
     [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.photo({ remaining: 0, failedCount: 0 }).heading, W.photo({ failedCount: null }).heading]])
