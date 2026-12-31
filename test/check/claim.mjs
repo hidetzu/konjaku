@@ -450,14 +450,14 @@ for (const f of htmlFiles) {
 {
   const 欠け = [], { KonjakuAnswer: A, KonjakuWords: W } = loadScript(["words.js", "answer.js"]);
   const screenFiles = listPublic(/\.js$/, ["answer.js"]);
-  const 字たち = [A.MAP.読めない, A.MAP.地形が無い, A.MAP.碑を読めない, A.WHERE.map, A.SAVE.書けない, A.SAVE.覚えておけない,
+  const 字たち = [A.MAP.読めない, A.MAP.tryLater, A.MAP.地形が無い, A.MAP.碑を読めない, A.WHERE.map, A.SAVE.書けない, A.SAVE.覚えておけない,
     A.SAVE.そのまま, A.COPY.した, A.COPY.だめ, A.MONUMENT.出典, A.MONUMENT.建てた年(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.人の手()];
   if (字たち.some((t) => typeof t !== "string" || t.length < 5)) 欠け.push(`字を読めていない: ${JSON.stringify(字たち)}`);
   else for (const f of screenFiles) {
     const 本文 = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
     for (const t of 字たち) if (本文.includes(t.trim().replace(/ +年$/, ""))) 欠け.push(`${f} に直に書いてある: 「${t}」`);
   }
-  for (const [無い, 読めない] of [[A.MAP.地形が無い, A.MAP.読めない], [A.MAP.近くに無い, A.MAP.碑を読めない], [A.GROUND.無い.地盤, A.GROUND.読めない.地盤],
+  for (const [無い, 読めない] of [[A.MAP.地形が無い, A.MAP.読めない], [A.MAP.地形が無い, A.landformUnread(false)], [A.MAP.近くに無い, A.MAP.碑を読めない], [A.GROUND.無い.地盤, A.GROUND.読めない.地盤],
     [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.写真({ 残る: 0, 読めず: 0 }).見出し, W.写真({ 読めず: null }).見出し]])
     if (!無い || !読めない || 無い === 読めない || /ありません|残っていません|範囲の外/.test(読めない)) 欠け.push(`「無い」と「読めなかった」が混ざっている: 「${無い}」「${読めない}」`);
   欠け.length ? bad(`画面をまたぐ字が、answer.js の 1 か所に無い: ${欠け.join(" ／ ")}`)

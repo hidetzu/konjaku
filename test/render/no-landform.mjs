@@ -51,3 +51,17 @@ for (const [why, setup, note] of [["区分が無い", withoutClass, NO_CLASS], [
     return r.head;
   },
 });
+
+// 前は「いま、この場所を調べられません」と言いながら、下に写真や碑が出ていた。組み合わせの全部は test/unit/answer-end.test.mjs
+CASES.push({
+  name: "地形も明治期も読めない所の読み物: 見出しは読めなかった資料のことだけを言い、近くにあるものは出る",
+  path: `/deep?${PLACE}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
+  setup: async (page) => { await unreadable(page); await page.route("**/swale/**", (r) => r.abort()); },
+  async check(page) {
+    await waitUntil(page, () => document.getElementById("nearSec").checkVisibility(), "「近くにあるもの」の節が出る");
+    const r = await read(page), text = await page.evaluate(() => document.body.innerText);
+    must(r.head === "昔の土地の資料を、うまく読み込めませんでした" && !r.note, `見出しか、下の字が違う: ${JSON.stringify(r)}`);
+    must(!text.includes("この場所を調べられません"), "ほかの資料は出ているのに、この場所を調べられないと言っている");
+    return r.head;
+  },
+});

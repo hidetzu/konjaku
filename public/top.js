@@ -331,9 +331,9 @@
   let seen = new Map();
   // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
   let 塗り終えた = false;
-  // 明治期の資料で、映る範囲に読めなかった所があるか。"一部" か "全部"。無ければ空。
+  // 塗っている資料（地形分類か、明治期）で、映る範囲に読めなかった所があるか。"一部" か "全部"。無ければ空。
   let 欠け = "";
-  let 明治期を読めない = false;   // 答えの見出しが、明治期の資料を読めないと言っているか
+  let isUnreadInHead = false;   // 答えの見出しが、塗っている資料を読めないと言っているか
   let paintedNameAt = null;   // 塗り終えた色の区分の名。地図の画素 (x, y) を渡す。塗り終えた のときだけ信じる
   const 数えを消す = () => { seen = new Map(); 塗り終えた = false; 欠け = ""; };
 
@@ -395,7 +395,7 @@
     //   ⚠ 先に走っていた塗りが返ってきて、⚠ 写真の上へ 805394 画素を描いた。**
     //   ⚠ **手元では出なかった。**⚠ **取得が終わってから押していたから。**
     if (!tbl || seq !== drawSeq || era) return;
-    const tally = new Map(), paintedShapes = [];
+    const tally = new Map(), paintedShapes = []; let unreadCount = 0;
     // 1 枚ぶんの面を塗り、区分ごとの広さを足す。細かい段も、広い段も、同じ塗り方。
     const 面を塗る = (j) => {
       for (const f of j.features ?? []) {
@@ -426,7 +426,7 @@
       for (const src of [LF.NAT]) {
         const j = await geo(src, Z, x, y);
         if (seq !== drawSeq || era) return;   // ⚠ 待っているうちに写真へ切り替わることがある
-        if (!j) continue;
+        if (!j) { unreadCount++; continue; }
         面を塗る(j);
       }
     }
@@ -444,12 +444,13 @@
         for (let y = Math.min(ty0, ty1); y <= Math.max(ty0, ty1); y++) {
           const j = await geo(LF.NAT, LF.COARSE, x, y);
           if (seq !== drawSeq || era) return;
-          if (!j) continue;
+          if (!j) { unreadCount++; continue; }
           面を塗る(j);
         }
     }
     if (seq !== drawSeq) return;
     seen = tally;
+    欠け = !unreadCount ? "" : tally.size ? "一部" : "全部";
     let boundedShapes = null;   // 囲む四角は、初めて色に重ねたときに 1 度だけ求める。塗るときと、重ねることの無いスマホでは、求めない
     paintedNameAt = (x, y) => KonjakuHint.shapeNameAt(px2lon(x), px2lat(y),
       boundedShapes ??= paintedShapes.map((shape) => ({ ...shape, bounds: KonjakuHint.boundsOf(shape.geometry) })));
@@ -457,12 +458,13 @@
     drawLegend();
   }
 
-  // 塗れていない画素があれば、一覧に書く。取れなかったのではなく、分類が無い。
+  // 塗れていない画素があれば、一覧に書く。読めなかったタイルが在れば、そう言う。白いわけを、分類が無いこととは言い切れない。
   //   画素の読み返しは重い。塗るたびに読むと、引いたときに引っかかる。使うのは一覧だけなので、開いたときに読む。
   function 白を言う() {
     // 塗っている途中なら、塗り終えたときに呼ばれる。明治期の色の無い所は、分類の話ではない
     if (!塗り終えた) return;
     if (塗るもの() !== "land") { sheetState.hidden = true; return; }
+    if (欠け) { sheetState.hidden = false; sheetState.textContent = unreadNote(); return; }
     const px = face.getContext("2d").getImageData(0, 0, face.width, face.height).data;
     let 空 = 0;
     for (let i = 3; i < px.length; i += 4) if (px[i] < 8) 空++;
@@ -519,9 +521,10 @@
     return [...組].map(([c, 名]) => `<li class="${名.includes(ここ) ? "here" : ""}"><i style="--paint:${c}"></i><span>`
       + 名.map((nm) => (nm === ここ ? `<b>${esc(nm)}<span class="here__mark">（ここ）</span></b>` : esc(nm))).join("、") + "</span></li>").join("");
   };
+  const unreadNote = () => (見る === "meiji" ? KonjakuAnswer.明治期の欠け : KonjakuAnswer.landformUnread)(欠け === "一部");
   function drawLegend() {
     // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
-    const 断り = 欠け && !(!(狭い && 高さ === "map") && 欠け === "全部" && 明治期を読めない) ? `<li class="legend__miss">${esc(KonjakuAnswer.明治期の欠け(欠け === "一部"))}</li>` : "";
+    const 断り = 欠け && !(!(狭い && 高さ === "map") && 欠け === "全部" && isUnreadInHead) ? `<li class="legend__miss">${esc(unreadNote())}</li>` : "";
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && 塗り終えた) { 区分を並べる(); 白を言う(); }
     if (見る === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
@@ -608,7 +611,7 @@
     if (!(調べ中 && 調べ中.cx === cx && 調べ中.cy === cy)) { askSeq++; 境目の番++; }
     空にする();
     deepLink.hidden = true; edgeEl.hidden = true; 境目の点 = null;
-    glossEl.textContent = KonjakuAnswer.MAP.途中; 明治期を読めない = false;
+    glossEl.textContent = KonjakuAnswer.MAP.途中; isUnreadInHead = false;
   }
   // 説明を下ろす。答えの段は残る。押したものが消えるので、行き先を失わせない。
   function 閉じる() { 高さを替える("hint"); tallBtn.focus({ preventScroll: true }); }
@@ -799,9 +802,9 @@
     // 地形が出ない所でも、明治期と写真は出せる。
     if (!v?.value) { askMeiji(seq, 明治期の約束); askPhoto(seq, 写真の約束); }
     if (!v || v.state === Konjaku.STATE.UNREACHABLE) {
-      答え.出せない = KonjakuAnswer.MAP.読めない; drawAnswer();
+      答え.出せない = "unread"; drawAnswer();
       nameEl.textContent = "";
-      断る("少し待って、もう一度お試しください");
+      断る(KonjakuAnswer.MAP.tryLater);
       drawLegend();
       return;
     }
@@ -809,7 +812,7 @@
       // ⚠ **「取れなかった」と「無い」を分ける**（`docs/adr/0056`）
       // 明治期と同じ字を使わない（2026-08-29。Owner 判断）。別の出典の別の話なので、
       //   同じ字だと「なぜそう言える？」を開いたとき同じ文が 2 行並ぶ。
-      答え.出せない = KonjakuAnswer.MAP.地形が無い; drawAnswer();
+      答え.出せない = "absent"; drawAnswer();
       nameEl.textContent = "";
       drawLegend();
       return;
@@ -904,7 +907,7 @@
     if (m === "photo" && era) return { ...言う(KonjakuAnswer.photoNow({ label: era.label })), sub: era.sub || "" };   // 狭い幅では、年代の帯が言うので出さない（top-later.css）
     if (m === "photo") return 見かた.photo.state === KonjakuModes.UNREACHABLE ? 言う(写真.見出し, 写真.結び) : null;
     if (m === "meiji") return 答え.meiji === undefined ? null : KonjakuAnswer.meijiLines(答え.meiji, 答え.nearestWater);
-    if (答え.出せない) return m === "land" ? 言う(答え.出せない) : 答え.meiji === undefined ? null : KonjakuAnswer.linesWithoutTerrain(答え.出せない, 答え.meiji);
+    if (答え.出せない) return m === "land" ? KonjakuAnswer.terrainGap(答え.出せない) : 答え.meiji === undefined ? null : KonjakuAnswer.linesWithoutTerrain(答え.出せない, 答え.meiji);
     if (!答え.terrain) return null;
     if (m === "land") return KonjakuAnswer.landLines(答え);
     return 答え.meiji === undefined ? null : KonjakuAnswer.lines(答え, { 区分名を添える: true });
@@ -913,7 +916,7 @@
   function 近くの答えを出す() {
     const 字 = 見る === "near" ? 近く.答え() : null;
     if (字 === null) return false;
-    glossEl.replaceChildren(字); 明治期を読めない = false; glossEl.classList.remove("ans--cut");
+    glossEl.replaceChildren(字); isUnreadInHead = false; glossEl.classList.remove("ans--cut");
     glossSrcEl.hidden = subEl.hidden = glossNoteEl.hidden = true;
     if (!近く.途中か() && !答え.近くを読んだ) { 答え.近くを読んだ = true; 読み上げる(字); }
     return true;
@@ -926,7 +929,7 @@
     glossSrcEl.textContent = label;
     glossSrcEl.hidden = !label;
     // 「でした」の途中で折り返さない。字の並びは変わらない。
-    glossEl.replaceChildren(head.slice(0, head.length - 結び.length)); 明治期を読めない = 読めない;
+    glossEl.replaceChildren(head.slice(0, head.length - 結び.length)); isUnreadInHead = 読めない;
     if (結び) {
       const b = document.createElement("span");
       b.className = "ans__end"; b.textContent = 結び;
@@ -995,6 +998,7 @@
     //   ⚠ 何に落とすかは land.js が決めている（掟 6。⚠ 前はここと deep.js の 2 か所にあった）
     答え.meiji = m;
     updateNearestWater();
+    if (答え.出せない === "absent" && m.reason === "unreachable") 断る(KonjakuAnswer.MAP.tryLater);   // 地形を読めないときは、もう言ってある
     drawAnswer();
     if (見る === "meiji") drawLegend();   // どれが「ここ」か
   }

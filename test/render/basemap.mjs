@@ -483,6 +483,29 @@ export const CASES = [
       return "一緒に替わる";
     }, "自前", 広い),
 
+  // 読めなかった所も白い。「まだ分類されていません」と言うと、読めなかったことが、分類の無い土地に見える
+  ...[["読めないタイルが在る", true], ["タイルの地図が無い（404）", false]].map(([label, isUnread]) =>
+    件(`成り立ちの色: ${label}とき、白い所のわけを${isUnread ? "「読み込めませんでした」" : "「まだ分類されていません」"}と言う`, async (page) => {
+      await 帯で塗る(page, () => 八つ);
+      page.missCount = 0;
+      await page.route(/experimental_landformclassification1\/16\//, (r) => {
+        if (Number(r.request().url().match(/16\/(\d+)\//)[1]) !== 右端のタイル) return r.fallback();
+        page.missCount++;
+        return isUnread ? r.abort() : r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" });
+      });
+    }, async (page) => {
+      const UNREAD = "地形分類の一部を、うまく読み込めませんでした";
+      await 描けた(page); await 成り立ちへ(page);
+      await 待つ(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
+      must(page.missCount, "差し替えたタイルを頼んでいない（この検査が何も見ていない）");
+      const legend = await page.evaluate(() => document.getElementById("legend").textContent);
+      must(legend.includes(UNREAD) === isUnread, `色の説明が違う: ${legend}`);
+      await page.locator(".legend__more button").click();
+      const note = await page.evaluate(() => { const e = document.getElementById("sheetState"); return e.checkVisibility() ? e.textContent : ""; });
+      must(note === (isUnread ? UNREAD : "白い所は、まだ分類されていません"), `一覧の字が違う: 「${note}」`);
+      return note;
+    }, "自前", 広い)),
+
   ...[["狭い幅", SP], ["広い幅", 広い]].map(([名, 幅]) => 件(`成り立ちの一覧: ほかの見かたに替えると閉じる（${名}）`, (page) => 帯で塗る(page, () => [...八つ, null]), async (page) => {
     await 描けた(page);
     for (const m of ["map", "meiji", "photo", "near"]) {
