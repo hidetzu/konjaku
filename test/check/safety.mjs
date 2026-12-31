@@ -396,7 +396,8 @@ head("1.7-2 流入元の畳み方");
 // ---------- 計測を読む道具が、書き込まないこと ----------
 const withoutNotes = (text) => text.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
 // 大文字の語は、1 語で断る。小文字とまぜた形は、変数名やふつうの文と分けるため、SQL の語の並びで断る。
-//   語の間は、空白・改行・字の中の \n のどれでも、いくつ続いてもよい。字を + でつないだ所は、1 つの字として読む。
+//   語の間は、空白と改行がいくつ続いてもよい。字の中の \n・\r・\t は、空白として読む。
+//   字を + でつないだ所は、そのままと、1 つにまとめた字の両方で見る。まとめるだけだと、前の字の終わりとくっついて、語の頭が見えなくなる。
 const WRITE_WORDS = /\b(?:INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE)\b|(?<![\w-])--file\b/g;
 const WRITE_PHRASES = [
   "(?:insert(?: or \\w+)?|replace) into\\b",
@@ -406,11 +407,11 @@ const WRITE_PHRASES = [
   "drop (?:table|index|view|trigger)\\b",
   "alter table\\b",
   "create (?:temp |temporary |unique |virtual )?(?:table|index|view|trigger)\\b",
-].map((words) => new RegExp(`\\b${words.replaceAll(" ", "(?:\\s|\\\\[nrt])+")}`, "gi"));
+].map((words) => new RegExp(`\\b${words.replaceAll(" ", "\\s+")}`, "gi"));
 const findWriteProblems = (name, text) => {
-  const joined = withoutNotes(text).replace(/(["'`])\s*\+\s*(["'`])/g, "");
-  if (!/\bexecFileSync\b|\bSELECT\b/.test(joined)) return [`${name} に、SQL も叩く所も無い（⚠ この検査が何も見ていない）`];
-  return [...new Set([WRITE_WORDS, ...WRITE_PHRASES].flatMap((pattern) => joined.match(pattern) ?? []))]
+  const plain = withoutNotes(text).replace(/\\[nrt]/g, " "), joined = plain.replace(/(["'`])\s*\+\s*(["'`])/g, "");
+  if (!/\bexecFileSync\b|\bSELECT\b/.test(plain)) return [`${name} に、SQL も叩く所も無い（⚠ この検査が何も見ていない）`];
+  return [...new Set([WRITE_WORDS, ...WRITE_PHRASES].flatMap((pattern) => [plain, joined].flatMap((form) => form.match(pattern) ?? [])))]
     .map((found) => `${name} が ${found.replace(/\s+/g, " ")} を持っている（⚠ 読むだけの口）`);
 };
 head("計測を読む道具は、書き込まない");
@@ -419,7 +420,11 @@ head("計測を読む道具は、書き込まない");
     "DELETE FROM t", "delete from t", "Delete From t", "UPDATE t SET a = 1", "update t set a = 1", "Update t Set a = 1", "update or ignore t as x set a = 1", "update ${table} set a = 1", "update ${names[ 0 ]} set ${columns}", "update t set (a, b) = (1, 2)",
     "drop table t", "Drop Index i", "alter table t add a", "create table t (a)", "Create Unique Index i on t (a)", "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE", "REPLACE", "--file"];
   const lines = writes.map((sql) => `const sql = \`${sql}\`;`).concat(
-    "const sql = `insert\n\n      into t`;", "const sql = `delete \t from\n t`;", "const sql = `update t\n      set a = 1`;", 'const sql = "insert\\n into t";', 'const sql = "delete " + "from t";', 'const sql = "update t set " + columns;', "const sql = `insert /* 足す */ into t`;");
+    "const sql = `insert\n\n      into t`;", "const sql = `delete \t from\n t`;", "const sql = `update t\n      set a = 1`;", 'const sql = "insert\\n into t";', 'const sql = "delete " + "from t";', 'const sql = "update t set " + columns;', "const sql = `insert /* 足す */ into t`;",
+    // つないだ所と、字の中の改行。前の字が、改行で終わる・英字で終わる・語の途中で切れる
+    ...["DELETE FROM t", "delete from t", "Insert Into t values (1)", "update t set a = 1", "--file"].flatMap((sql) =>
+      [`"SELECT 1;\\n" + "${sql}"`, `"SELECT a FROM t" + "${sql}"`, `"SELECT 1;\\n${sql}"`, `"\\t${sql}"`].map((made) => `const sql = ${made};`)),
+    'const sql = "DEL" + "ETE FROM t";', 'const sql = "del" + "ete from t";', 'const sql = "--fi" + "le";');
   const ordinary = ["let updated = 0;", "deleteAt(3); insertInto(list); createTable(); dropped.push(1);", 't.replace(/a/g, "b"); map.delete(from); new Set().delete(1);',
     "const update = set; update(settings); const created = dropTable;", 'import { a } from "./delete.mjs"; import { update } from "./set.mjs";',
     '"the last update was set aside; insert it, delete it, create a new one";', "// insert into t と書くと断られる", "/* delete from t */"];
