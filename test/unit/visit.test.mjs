@@ -43,3 +43,21 @@ for (const [name, stored] of Object.entries(BROKEN)) test(`使えない印は送
   const unwritable = sendTwice({ stored, canWrite: false });
   assert.deepEqual([unwritable.ids, unwritable.shelf.get(KEY) ?? null], [[numbered(1), numbered(1)], stored], "置き場に書けないとき");
 });
+
+// 右は手で書いた答え。名の表から作ると、表の間違いに気づけない
+const FROM = { "app-village": "app-village", tsukutta: "tsukutta.app", "tsukutta.app": "tsukutta.app", share: "share", SHARE: "share", note: "other", "": "direct" };
+for (const [from, expected] of Object.entries(FROM)) test(`?from=${from} は ${expected} と数える`, () => {
+  const page = open({ search: `?from=${from}` });
+  page.send();
+  assert.deepEqual(page.sent.map((b) => b.referrer), [expected]);
+});
+
+test("?from= が、物に元から在る名でも、知らない名として数える", () => {
+  const names = Object.getOwnPropertyNames(Object.prototype);
+  assert.ok(names.includes("constructor") && names.includes("__proto__"));
+  for (const from of names) for (const [referrer, expected] of [["", "other"], ["https://www.google.com/", "search"]]) {
+    const page = open({ search: `?from=${from}`, referrer });
+    page.send();
+    assert.deepEqual(page.sent.map((b) => b.referrer), [expected], `${from}、来た相手「${referrer}」`);
+  }
+});

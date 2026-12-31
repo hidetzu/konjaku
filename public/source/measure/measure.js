@@ -104,7 +104,8 @@ const FROM = { "app-village": "app-village", tsukutta: "tsukutta.app", "tsukutta
 //   3 どちらも無ければ direct
 // ⚠ 返すのは必ず SOURCES の中の 1 つ。生の字は返さない。
 const referralSource = ({ from = null, referrer = "" } = {}) => {
-  const token = from ? FROM[String(from).toLowerCase()] : null;
+  const key = String(from ?? "").toLowerCase();
+  const token = Object.hasOwn(FROM, key) ? FROM[key] : null;   // じかに引くと、constructor のような、どの物にも在る名で、字でない物が返る
   if (token) return token;
   // ⚠ **知らない印が付いていたら、⚠ `direct` に落とさない**（2026-10-10 に直した）。
   //   ⚠ **前は、⚠ 列挙に無い `?from=` が `direct` になっていた。**
