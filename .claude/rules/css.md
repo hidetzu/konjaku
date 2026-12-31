@@ -37,6 +37,7 @@ component--modifier
 - MUST: 名前は **役割**を表す（見た目ではない）。
 - AVOID: `.box` / `.area` / `.big` / `.small` / `.left` / `.right` / `.text1` / `.panel2`。
 - SHOULD: 状態は modifier で表す。
+- MUST: `components/` に在る部品について、部品の見た目は、幅の違いも状態も `public/components/<名>/<名>.css` の 1 か所に書く。画面の CSS は、部品をどこに置くかと、いつ出すかだけ。
 
 ## セレクタ
 
