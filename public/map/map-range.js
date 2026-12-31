@@ -1,4 +1,4 @@
-// 「近くにあるもの」の小さい地図の計算。どれを地図に入れるか、番号をどこに置くか。
+// 場所を真ん中に置いた、小さい窓の計算。どのタイルをどこに敷くか、どれを地図に入れるか、番号をどこに置くか。
 //
 // 画面・通信・字は持たない。入れた数だけで答えが決まる。描くのは画面。
 //
@@ -8,21 +8,32 @@ import * as KonjakuGeo from "../domain/point/geo.js";
 
 const TILE = 256;
 
+// 点が乗っている、地図の画素。
+const pixelAt = (point, zoom) => {
+  const { x, y } = KonjakuGeo.position(point, zoom);
+  return { x: Math.floor(x * TILE), y: Math.floor(y * TILE) };
+};
+
+// 地図の画素を真ん中に置いた窓。left・top は、窓の左上（地図の画素）。
+const centerWindow = ({ x, y }, { width, height }) => ({ left: x - width / 2, top: y - height / 2, width, height });
+
+// 窓に掛かるタイルの番号と、置く位置と大きさ。西の列から、1 列ごとに北から。1 画素も掛からない枚は入れない。
+//   位置と大きさは、窓に対する %。窓の幅は画面で変わり、px で持つと、真ん中の印が場所からずれる。
+const layTiles = (window, zoom) => KonjakuGeo.tilesWithin(KonjakuGeo.pixelCenters(window, zoom), zoom).map(({ x, y }) => ({
+  x, y, left: (x * TILE - window.left) / window.width * 100, top: (y * TILE - window.top) / window.height * 100,
+  width: TILE / window.width * 100, height: TILE / window.height * 100 }));
+
 // 渡した順（近い順）に、地図へ入るだけ入れる。選んだ場所は、必ず入れる。
 //   入りきらないときは、真ん中をずらす（縮尺は変えない。字の大きさが場所ごとに変わるため）。
 //   here は選んだ点。points は点の並びで、場所の分からないものは null。
 //   返す inside・outside は、points の何番目か。left・top は、地図の幅と高さに対する %。
 function fitPlaces(here, points, { zoom, width, height, margin }) {
-  const toPixel = (point) => {
-    const p = KonjakuGeo.position(point, zoom);
-    return [Math.floor(p.x * TILE), Math.floor(p.y * TILE)];
-  };
-  const [hereX, hereY] = toPixel(here);
+  const { x: hereX, y: hereY } = pixelAt(here, zoom);
   let west = hereX, east = hereX, north = hereY, south = hereY;
   const inside = [], outside = [];
   points.forEach((point, index) => {
     if (!point) { outside.push(index); return; }
-    const [x, y] = toPixel(point);
+    const { x, y } = pixelAt(point, zoom);
     const w = Math.min(west, x), e = Math.max(east, x), n = Math.min(north, y), s = Math.max(south, y);
     if (e - w > width - margin * 2 || s - n > height - margin * 2) { outside.push(index); return; }
     west = w; east = e; north = n; south = s;
@@ -58,5 +69,5 @@ function placeNumbers(spots, here, { gap, labelSize, rem }) {
   });
 }
 
-export { fitPlaces, placeNumbers };
-globalThis.KonjakuNearMap = { fitPlaces, placeNumbers };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { pixelAt, centerWindow, layTiles, fitPlaces, placeNumbers };
+globalThis.KonjakuNearMap = { pixelAt, centerWindow, layTiles, fitPlaces, placeNumbers };   // まだ globalThis から引いている側（画面の検査）のための橋
