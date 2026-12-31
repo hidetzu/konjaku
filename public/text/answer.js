@@ -247,7 +247,7 @@ const formatProbability = (v) => {
   return `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
 };
 
-const intensityLevels = { T30_I45_PS: "5弱", T30_I50_PS: "5強", T30_I55_PS: "6弱", T30_I60_PS: "6強" };
+const intensityLevels = { lower5: "5弱", upper5: "5強", lower6: "6弱", upper6: "6強" };
 const GROUND = {
   heading: "地盤と揺れ",
   // 範囲を字の中に入れる。240m 動くと区分の名前が変わる所がある。
@@ -260,7 +260,7 @@ const GROUND = {
   valueWithReading: "揺れやすさの値と、読み方",
   // 期間と、何の確率かを見出しの中に入れる。「今後30年間に」だけでは何の話か分からない。
   forecast: "今後 30 年に、この強さの揺れが起きる見込み",
-  intensity: (key) => `震度${intensityLevels[key]}以上`,   // key は、見込みの答えの欄の名
+  intensity: (name) => `震度${intensityLevels[name]}以上`,
   // 低い値を「安全」と読ませない。この 2 文は削らない（一帯の値であることは、上の 範囲 が言う）。
   note: "少し離れると、別の区分になることがあります。"
       + "低い値も「揺れない」という意味ではありません。",

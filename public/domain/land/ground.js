@@ -11,8 +11,9 @@
  * @property {(point: { lon: number, lat: number }) => Promise<import("../answer.js").Answer<Soil>>} findSoilAt  地盤
  * @property {(point: { lon: number, lat: number }) => Promise<import("../answer.js").Answer<Forecast>>} findForecastAt  揺れの見込み
  *
- * @typedef {{ microLandform: string | null, amplification: number | null, AVS30: number | null }} Soil  名と増幅率の、両方が null にはならない
- * @typedef {{ key: string, probability: number }[]} Forecast  今後 30 年に起きる見込み。弱い揺れから順に、いつも 4 つ
+ * @typedef {{ microLandform: string | null, amplification: number | null }} Soil  名と増幅率の、両方が null にはならない
+ * @typedef {"lower5" | "upper5" | "lower6" | "upper6"} Intensity  震度 5 弱・5 強・6 弱・6 強
+ * @typedef {{ intensity: Intensity, probability: number }[]} Forecast  今後 30 年に起きる見込み。弱い揺れから順に、いつも 4 つ
  */
 
 // 丸めると 0% になる値がある（例: 0.000261 は、小数第 1 位で丸めると 0.0%）。

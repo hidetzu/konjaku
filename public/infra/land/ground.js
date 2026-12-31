@@ -1,7 +1,7 @@
 // この一帯の地盤と、揺れの見込み。DOM も地図も持たない。Node から呼べる。
 //
 // 出どころは防災科学技術研究所 J-SHIS の Web API。
-//   表層地盤     微地形区分（JNAME）／ 表層地盤増幅率（ARV）／ AVS30
+//   表層地盤     微地形区分（JNAME）／ 表層地盤増幅率（ARV）
 //   揺れの見込み 今後 30 年の震度超過確率（4 段）
 //
 // 生の応答をそのまま第三者へ配らない。この口が返すのは要る項目だけで、応答を丸ごと通す道は作らない。
@@ -24,8 +24,8 @@ const surfaceGround = `${BASE}/sstrct/V2/meshinfo.geojson`;
 const shaking = `${BASE}/pshm/Y2024/AVR/TTL_MTTL/meshinfo.geojson`;
 
 // 出す 4 段。1 つだけ出すと切り取りになる。
-//   キーは J-SHIS の項目名。画面に出す字は GROUND.intensity が、キーから決める。
-const levels = ["T30_I45_PS", "T30_I50_PS", "T30_I55_PS", "T30_I60_PS"].map((key) => ({ key }));
+//   field は J-SHIS の項目名で、ここから外へ出さない。画面に出す字は GROUND.intensity が、強さの名から決める。
+const levels = [["T30_I45_PS", "lower5"], ["T30_I50_PS", "upper5"], ["T30_I55_PS", "lower6"], ["T30_I60_PS", "upper6"]].map(([field, intensity]) => ({ field, intensity }));
 
 const toNumber = (v) => {
   const n = Number(v);
@@ -41,12 +41,12 @@ const propertiesOf = (reply) => {
 };
 
 const toSoil = (reply) => {
-  const { JNAME, ARV, AVS } = propertiesOf(reply), soil = { microLandform: JNAME ?? null, amplification: toNumber(ARV), AVS30: toNumber(AVS) };
+  const { JNAME, ARV } = propertiesOf(reply), soil = { microLandform: JNAME ?? null, amplification: toNumber(ARV) };
   // 名も値も無ければ、出すものが無い。黙らずに、取れなかったと言う
   return soil.microLandform === null && soil.amplification === null ? null : soil;
 };
 const toForecast = (reply) => {
-  const properties = propertiesOf(reply), forecast = levels.map(({ key }) => ({ key, probability: toNumber(properties[key]) }));
+  const properties = propertiesOf(reply), forecast = levels.map(({ field, intensity }) => ({ intensity, probability: toNumber(properties[field]) }));
   // 4 段そろわないなら出さない。切り取りになる。
   return forecast.some(({ probability }) => probability === null) ? null : forecast;
 };

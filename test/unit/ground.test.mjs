@@ -53,6 +53,6 @@ test("4 段そろわない揺れは、「取れなかった」", async () => {
 });
 
 test("読む 4 段と資料の版に、画面に出す字がそろっている", () => {
-  assert.deepEqual([...level].map((x) => GROUND.intensity(x.key)), ["震度5弱以上", "震度5強以上", "震度6弱以上", "震度6強以上"]);
+  assert.deepEqual([...level].map((x) => GROUND.intensity(x.intensity)), ["震度5弱以上", "震度5強以上", "震度6弱以上", "震度6強以上"]);
   assert.ok(GROUND.credit.includes(`表層地盤 ${surfaceGround.match(/sstrct\/(\w+)/)[1]}`) && GROUND.credit.includes(`${shaking.match(/pshm\/Y(\d+)/)[1]} 年版`), GROUND.credit);
 });

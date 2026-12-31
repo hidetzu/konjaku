@@ -290,7 +290,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
       for (const x of r.forecast.value) {
         const li = document.createElement("li");
         const k = document.createElement("span"); k.className = "ground__k";
-        k.textContent = W.intensity(x.key);
+        k.textContent = W.intensity(x.intensity);
         const v = document.createElement("span"); v.className = "ground__v";
         v.textContent = KonjakuAnswer.formatProbability(x.probability);
         // 4 つの値を見くらべられるようにする。長さは確率そのもの。

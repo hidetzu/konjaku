@@ -32,9 +32,9 @@ const SOURCES = {
   elevation: { open: (readOutside) => () => openElevation(readOutside)(POINT), on404: ["absent", "notFound"], good: mapOf("3.25"), value: 3.25,
     // 届かなければ、粗い地図は頼まない
     count: (errorCode) => (["badResponse", "notFound"].includes(errorCode) ? 2 : 1) },
-  soil: { open: readGroundPart("findSoilAt"), on404: ["unreachable", "badResponse"], good: GROUND, value: { microLandform: "埋立地", amplification: 2.1, AVS30: 150 }, count: () => 1 },
+  soil: { open: readGroundPart("findSoilAt"), on404: ["unreachable", "badResponse"], good: GROUND, value: { microLandform: "埋立地", amplification: 2.1 }, count: () => 1 },
   forecast: { open: readGroundPart("findForecastAt"), on404: ["unreachable", "badResponse"], good: GROUND,
-    value: [["T30_I45_PS", 0.9], ["T30_I50_PS", 0.8], ["T30_I55_PS", 0.4], ["T30_I60_PS", 0.05]].map(([key, probability]) => ({ key, probability })), count: () => 1 },
+    value: [["lower5", 0.9], ["upper5", 0.8], ["lower6", 0.4], ["upper6", 0.05]].map(([intensity, probability]) => ({ intensity, probability })), count: () => 1 },
   monuments: { open: (readOutside) => page.KonjakuMonument.createMonuments({ readOutside }).readAll, on404: ["unreachable", "badResponse"], good: reply(readData("monument/all.json")), count: () => 1 },
   walks: { open: (readOutside) => page.KonjakuWalk.createWalks({ readOutside }).readAll, on404: ["unreachable", "badResponse"], good: reply(readData("walk.json")), count: () => 1 },
   addressSearch: { open: (readOutside) => () => page.KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside }).searchAddress(WORD), on404: ["unreachable", "badResponse"],
