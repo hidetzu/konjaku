@@ -1040,7 +1040,7 @@ else {
     };
 
     for (const h of 画面) {
-      const 順 = [...素(h).matchAll(/<script[^>]+src="\.\/((?:domain\/(?:\w+\/)?)?[\w.-]+\.js)"/g)].map((m) => m[1]);
+      const 順 = [...素(h).matchAll(/<script[^>]+src="\.\/((?:(?:domain|application|source)\/(?:\w+\/)?)?[\w.-]+\.js)"/g)].map((m) => m[1]);
       if (!順.length) continue;
       // ⚠ **画面ごとに、⚠ まっさらな入れ物から始める**（⚠ 前の画面の名前を引き継がない）。
       const win = 入れ物();
@@ -1841,7 +1841,7 @@ else {
   //   ⚠ 文章は「いまの地形は 低地」と答えるのに、⚠ 地図は 0 画素だった。**
   {
     const 欠け = [];
-    const 口 = "verify.js";
+    const 口 = "source/land/gsi-landform.js";
     // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。⚠ **落とさないと、⚠ 説明の字を拾う。**
     const 素 = (f) => readFileSync(join(NEXT, f), "utf8")
       .replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, "");
@@ -1881,7 +1881,7 @@ else {
 
     欠け.length
       ? bad(`地形分類のタイルを取る口が 1 か所になっていない: ${欠け.join(" ／ ")}`)
-      : ok("地形分類のベクトルタイルを取る口は verify.js の 1 か所"
+      : ok("地形分類のベクトルタイルを取る口は source/land/gsi-landform.js の 1 か所"
           + `（⚠ 縮尺とレイヤ名も、⚠ そこが持つ。ほかの JS をレイヤ名で ${layerFiles.length} 本、配信元で ${hostFiles.length} 本見た）`);
   }
 

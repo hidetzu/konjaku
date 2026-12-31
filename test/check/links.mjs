@@ -377,7 +377,7 @@ head("6. 外部リンク");
     .replace(BLOCK_COMMENT, " ").replace(HTML_COMMENT, " ");
   const HOSTS = [
     { re: /["'`]https:\/\/cyberjapandata\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院タイル", own: "verify.js" },
-    { re: /["'`]https:\/\/maps\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院ベクトル", own: "verify.js" },
+    { re: /["'`]https:\/\/maps\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院ベクトル", own: "source/land/gsi-landform.js" },
   ];
   for (const h of HOSTS) {
     const where = [];
@@ -405,7 +405,7 @@ head("6. 外部リンク");
   fails.length
     ? bad(`外へ出る相手の住所が 1 か所になっていない: ${fails.join(" / ")}`
         + `（片方だけ直すと、同じ画面で別の相手を見る）`)
-    : ok(`外へ出る相手の住所は 1 か所（地理院タイル・ベクトルとも verify.js。peel3d.js は借りている）`);
+    : ok(`外へ出る相手の住所は 1 か所（地理院タイルは verify.js、ベクトルは source/land/gsi-landform.js）`);
 }
 
 // ============================================================

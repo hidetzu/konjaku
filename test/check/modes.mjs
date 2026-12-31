@@ -105,7 +105,7 @@ const 写真 = {
   // どの年代も、地図の縮尺（top.js の Z）で出せること。出せない年代が混じると「在るのに出せない」が生まれ、
   //   この見分けでは言い分けられない。
   const Z = 読む("top.js").includes("const Z = Konjaku.landformTiles.FINE;")
-    && Number(VERIFY.match(/\bLFC_FINE = (\d+)/)?.[1]);
+    && Number(読む("source/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/)?.[1]);
   const 縮尺 = [...VERIFY.matchAll(/id: "(?:ort_|gazo)\w+".*?min: (\d+), max: (\d+)/g)].map((m) => [+m[1], +m[2]]);
   if (!Z || 縮尺.length !== 7) 欠け.push(`縮尺を読めていない（この検査が何も見ていない）: Z=${Z}・${縮尺.length} 年代`);
   else if (縮尺.some(([min, max]) => Z < min || Z > max)) 欠け.push(`地図の縮尺 ${Z} で出せない年代がある`);

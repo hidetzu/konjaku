@@ -38,7 +38,7 @@ const 器を作る = (返事, 頼んだ = []) => {
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
-  return loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
+  return loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "source/land/gsi-landform.js", "verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
 };
 const 隣の境目 = [面(向こう, X + 1, Y, X + 2, Y + 1)];
 

@@ -352,23 +352,15 @@
   //
   // ⚠ 国土地理院自身が「ベクトルタイル提供実験」と呼んでいる（レイヤ名が experimental_）。
   //   住所検索と同じで、止まりうる依存として扱う（掟: 外部APIは「止まりうる依存」として扱う）。
-  const LFC = "https://maps.gsi.go.jp/xyz";
-  const LFC_NAT = "experimental_landformclassification1";
-  const LFC_ART = "experimental_landformclassification2";
-  // z14〜16 が詳細版（主要平野部のみ）、z5〜13 が広域版・地域版（全国）。
-  // 詳細版が無いところで広域版に落ちるが、粗くなったことは必ず言う。
-  // 「詳細版が無い」と「分類が無い」は別のこと。
-  const LFC_FINE = 16, LFC_COARSE = 13;
-
-  let tableP = null;
-  function table() {
-    // 相手先ではなく自分の配信物。落ちたらこちらの不備なので、失敗を覚えない。
-    // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
-    if (!tableP) tableP = global.KonjakuStatic.取る("./data/landform.json").then((r) => {
-      if (r.state !== "ok") { tableP = null; throw new Error(`landform.json ${r.why}`); }
-      return r.data;
-    });
-    return tableP;
+  //   読む所は source/land/gsi-landform.js の 1 か所。境目と地図の塗りも、同じ物を使う。
+  const landforms = global.KonjakuGsiLandform.createGsiLandform({
+    readStatic: (path) => global.KonjakuStatic.取る(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
+  const { landformTiles } = landforms;
+  const { NAT: LFC_NAT, ART: LFC_ART, FINE: LFC_FINE, COARSE: LFC_COARSE } = landformTiles;
+  async function table() {
+    const r = await landforms.readLandformTable();
+    if (r.state !== "ok") throw new Error(`landform.json ${r.why}`);
+    return r.data;
   }
 
   // ⚠ **明治期の凡例**（2026-10-03。`docs/adr/0110`）。⚠ **landform.json と同じ作法。**
@@ -382,48 +374,10 @@
     return swaleLegendP;
   }
 
-  const geoCache = new Map();
-  async function geojson(url) {
-    if (!geoCache.has(url)) geoCache.set(url, readGeo(url));
-    return geoCache.get(url);
-  }
-  async function readGeo(url) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-      // 不在と読んでよいのは 404 だけ（403 は下の !r.ok で unreachable になる）
-      if (r.status === 404) return { state: ABSENT, json: null, status: r.status };
-      if (!r.ok) { geoCache.delete(url); return { state: UNREACHABLE, json: null, status: r.status }; }
-      return { state: OK, json: await r.json(), status: r.status };
-    } catch (e) {
-      geoCache.delete(url);
-      return { state: UNREACHABLE, json: null, error: e.name };
-    }
-  }
-
-  // ⚠ 地形分類のベクトルタイルを読む口は、ここ 1 か所（hidetzu/konjaku#494）。
-  //
-  // なぜ要るか（実測 2026-09-06・`87a35cc`）:
-  //   点の判定（ここ）と、地図の面の塗り（top.js）が、別々に同じタイルを引いていた。
-  //   キャッシュも別だったので、同じ URL が 2 回ずつ外へ出ていた
-  //   （/ 豊洲 6/30 本・軽井沢 9/43 本）。
-  //   縮尺とレイヤ名も 2 か所にあり、top.js のコメントが
-  //   「verify.js の LFC_FINE と揃える」と書いていた（＝揃わなくなりうる印）。
-  //
-  // 実際に食い違っていた: 軽井沢は詳細版（z16）が無く広域版（z13）に落ちるので、
-  //   文章は「いまの地形は 低地」と答えるのに、地図は 0 画素だった。
-  //
-  // 返す形は geojson() と同じ（{ state, json, status }）。
-  //   404 は ABSENT。「そこに区分が無い」であって「読めなかった」ではない。
-  const landformTiles = {
-    NAT: LFC_NAT, ART: LFC_ART, FINE: LFC_FINE, COARSE: LFC_COARSE,
-    url: (layer, z, x, y) => `${LFC}/${layer}/${z}/${x}/${y}.geojson`,
-    tile: (layer, z, x, y) => geojson(`${LFC}/${layer}/${z}/${x}/${y}.geojson`),
-  };
-
   async function codeAt(layer, point, z) {
     const t = tileOf(point, z);
-    const url = `${LFC}/${layer}/${z}/${t.x}/${t.y}.geojson`;
-    const res = await geojson(url);
+    const url = landformTiles.url(layer, z, t.x, t.y);
+    const res = await landformTiles.tile(layer, z, t.x, t.y);
     if (res.state !== OK) return { ...res, url };
     for (const f of res.json?.features ?? [])
       if (面の中(point, f.geometry)) return { state: OK, url, code: String(f.properties?.code ?? "") };
@@ -455,8 +409,7 @@
     // 9 枚を 3 つに分けて数える。404 は「そこにタイルが無い」で、読めなかったのとは違う。
     let 読めた = 0, 無かった = 0, 読めない = 0;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const url = `${LFC}/${LFC_NAT}/${z}/${cx + dx}/${cy + dy}.geojson`;
-      const res = await geojson(url);
+      const res = await landformTiles.tile(LFC_NAT, z, cx + dx, cy + dy);
       if (res.state === OK) { 読めた++; features.push(...(res.json?.features ?? [])); }
       else if (res.state === ABSENT) 無かった++;
       else 読めない++;
