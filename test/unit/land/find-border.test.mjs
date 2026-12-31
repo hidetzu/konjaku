@@ -13,17 +13,18 @@ const HERE = { lon: 0, lat: 0 };
 const TERRACE = { key: "terrace", displayKey: "terrace" }, LOWLAND = { key: "lowland", displayKey: "lowland" };
 const face = (landform, west, east, unknownCode = null) => ({ landform, unknownCode,
   shape: { type: "Polygon", coordinates: [[[west, -1], [east, -1], [east, 1], [west, 1], [west, -1]]] } });
-const mapOf = (...faces) => createAnswer({ state: "ok", value: { bounds: null, faces } });
-const UNREAD = createAnswer({ state: "unreachable", reason: "tileUnread" }), ABSENT = createAnswer({ state: "absent" });
+const mapOf = (...faces) => createAnswer({ value: { bounds: null, faces } });
+const UNREAD = createAnswer({ errorCode: "serverError" }), ABSENT = createAnswer({ errorCode: "notFound" });
 // 端まで east 度。ほかの 3 つの端は、もっと遠い
 const surroundingsOf = ([here, ...others], east = 0.006) => ({ here, maps: [here, ...others],
   bounds: KonjakuBounds.createBounds({ lon: -0.05, lat: 0.05 }, { lon: east, lat: -0.05 }) });
 const find = (maps, east) => JSON.parse(JSON.stringify(findBorder(surroundingsOf(maps, east), HERE)));
-const summaryOf = ({ state, reason, value }) => [state, reason, value?.displacement.distance ?? null];
+// わけは、reason か errorCode のどちらか片方
+const summaryOf = ({ state, reason, errorCode, value }) => [state, reason ?? errorCode, value?.displacement.distance ?? null];
 
 test("境目までの距離と向き、線の上の点、足元と向こうの区分を返す", () => {
   const { value: { point, ...rest }, ...answer } = find([mapOf(face(TERRACE, -1, 0.001), face(LOWLAND, 0.001, 1))]);
-  assert.deepEqual(answer, { state: "ok", reason: null, source: "landform", asOf: null, basis: "measured", evidence: null });
+  assert.deepEqual(answer, { state: "ok", reason: null, errorCode: null, source: "landform", asOf: null, basis: "measured", evidence: null });
   assert.deepEqual(rest, { displacement: { distance: 111, direction: "E" }, from: TERRACE, to: LOWLAND });
   assert.ok(Math.abs(point.lon - 0.001) < 1e-12 && Math.abs(point.lat) < 1e-12);
 });
@@ -46,32 +47,38 @@ const near = mapOf(face(TERRACE, -1, 0.001), face(LOWLAND, 0.001, 1)), far = map
 const same = mapOf(face(TERRACE, -1, 1)), elsewhere = mapOf(face(LOWLAND, 0.001, 1));
 const unknown = (from, to) => mapOf(face(from, -1, 0.001, from ? null : "1"), face(to, 0.001, 1, to ? null : "2"));
 const CASES = [
-  ["1 見つかったが、足元の番号が表に無い", [unknown(null, LOWLAND)], "unreachable", "unknownCode"],
-  ["1 見つかったが、向こうの番号が表に無い", [unknown(TERRACE, null)], "unreachable", "unknownCode"],
-  ["1 表を読めず、どちらも番号だけ", [unknown(null, null)], "unreachable", "unknownCode"],
-  ["1 は、読めない枚が在っても同じ", [unknown(TERRACE, null), UNREAD], "unreachable", "unknownCode"],
+  ["1 見つかったが、足元の番号が表に無い", [unknown(null, LOWLAND)], "unreachable", "badResponse"],
+  ["1 見つかったが、向こうの番号が表に無い", [unknown(TERRACE, null)], "unreachable", "badResponse"],
+  ["1 表を読めず、どちらも番号だけ", [unknown(null, null)], "unreachable", "badResponse"],
+  ["1 は、読めない枚が在っても同じ", [unknown(TERRACE, null), UNREAD], "unreachable", "badResponse"],
   ["同じ番号どうしは、表に無くても境目にしない", [mapOf(face(null, -1, 0.001, "1"), face(null, 0.001, 1, "1"))], "empty", "noBorderWithin"],
-  ["2 見つかったが、読めない枚が在る", [near, UNREAD], "partial", "tileUnread", 111],
+  ["2 見つかったが、読めない枚が在る", [near, UNREAD], "partial", "serverError", 111],
   ["3 見つかった。地図の無い枚が在っても同じ", [near, ABSENT], "ok", null, 111],
-  ["4 読めない枚が在って、見つからない", [same, UNREAD], "unreachable", "tileUnread"],
-  ["4 は、遠くに在っても同じ", [far, UNREAD], "unreachable", "tileUnread"],
-  ["4 は、足元に区分が無くても同じ", [elsewhere, UNREAD], "unreachable", "tileUnread"],
-  ["4 は、足元の枚を読めないときも同じ", [UNREAD, elsewhere], "unreachable", "tileUnread"],
+  ["4 読めない枚が在って、見つからない", [same, UNREAD], "unreachable", "serverError"],
+  ["4 は、遠くに在っても同じ", [far, UNREAD], "unreachable", "serverError"],
+  ["4 は、足元に区分が無くても同じ", [elsewhere, UNREAD], "unreachable", "serverError"],
+  ["4 は、足元の枚を読めないときも同じ", [UNREAD, elsewhere], "unreachable", "serverError"],
   ["5 足元に区分が無い", [elsewhere], "empty", "noLandformHere"],
-  ["5 足元の地図が無い", [ABSENT, elsewhere], "absent", "noLandformHere"],
-  ["6 600m より遠い。地図の無い枚が在る", [far, ABSENT], "partial", "borderBeyondLimit"],
-  ["7 見えた範囲に無い。地図の無い枚が在る", [same, ABSENT], "partial", "notFullySeen"],
+  ["5 足元の地図が無い", [ABSENT, elsewhere], "empty", "noLandformHere"],
+  ["6 600m より遠い。地図の無い枚が在る", [far, ABSENT], "empty", "borderBeyondView"],
+  ["7 見えた範囲に無い。地図の無い枚が在る", [same, ABSENT], "empty", "notFullySeen"],
   ["8 500m まで見えて、600m より遠い", [far], "empty", "borderBeyondLimit"],
   ["9 500m まで見えて、無い", [same], "empty", "noBorderWithin"],
 ];
 for (const [name, maps, state, reason, distance = null] of CASES)
   test(`見つかり方と、見つからないわけ: ${name}`, () => assert.deepEqual(summaryOf(find(maps)), [state, reason, distance]));
 
+test("読めない枚のわけが混ざったら、待ってほしい物を先に上げる。地図の無い枚は、わけに入れない", () => {
+  const [refused, cut] = ["refused", "noConnection"].map((errorCode) => createAnswer({ errorCode }));
+  for (const maps of [[same, cut, refused, ABSENT], [same, ABSENT, refused, cut]]) assert.deepEqual(summaryOf(find(maps)), ["unreachable", "refused", null]);
+  assert.deepEqual(summaryOf(find([near, ABSENT, cut])), ["partial", "noConnection", 111]);
+});
+
 test("読んだ範囲の外の境目は、無いとも在るとも言わない。500m まで見えたかで分ける", () => {
   const at = (degrees) => mapOf(face(TERRACE, -1, degrees), face(LOWLAND, degrees, 1));
-  assert.deepEqual(summaryOf(find([at(0.0045)], 0.0044)), ["partial", "notFullySeen", null], "490m まで見え、501m に在る");
+  assert.deepEqual(summaryOf(find([at(0.0045)], 0.0044)), ["empty", "notFullySeen", null], "490m まで見え、501m に在る");
   assert.deepEqual(summaryOf(find([at(0.0051)], 0.005)), ["empty", "noBorderWithin", null], "557m まで見え、568m に在る");
-  assert.deepEqual(summaryOf(find([far], 0.0044)), ["partial", "borderBeyondLimit", null], "490m まで見え、612m に在る");
+  assert.deepEqual(summaryOf(find([far], 0.0044)), ["empty", "borderBeyondView", null], "490m まで見え、612m に在る");
   assert.deepEqual(summaryOf(find([at(0.0053)])), ["ok", null, 590], "600m までは出す");
 });
 
@@ -91,5 +98,5 @@ test("まわりの地図を読んで答える。面の形が崩れていたら�
   const answer = (surroundings) => KonjakuAnswerPoint.createAnswerBorder({ readAround: async (point) => { assert.equal(point, HERE); return surroundings; } })(HERE);
   assert.equal((await answer(surroundingsOf([near]))).value.displacement.distance, 111);
   const broken = await answer(surroundingsOf([mapOf({ landform: TERRACE, unknownCode: null, shape: { type: "Polygon" } })]));
-  assert.deepEqual([broken.state, broken.reason, broken.value, broken.source], ["unreachable", "tileUnread", null, "landform"]);
+  assert.deepEqual([broken.state, broken.errorCode, broken.value, broken.source], ["unreachable", "badResponse", null, "landform"]);
 });

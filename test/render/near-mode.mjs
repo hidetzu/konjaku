@@ -175,7 +175,7 @@ for (const [width, viewport] of [["狭い幅", { width: 390, height: 664 }], ["�
     await page.evaluate((placeKeys) => { window.held = [];
       fakes.answerBorder.run = ({ lon, lat }) => new Promise((ok) => held.push({ lat, answer: (name) => ok(name
         ? { state: "ok", reason: null, value: { from: { key: "terrace" }, to: { key: placeKeys[name] }, displacement: { distance: 40, direction: "E" }, point: { lon: lon + .0004, lat } } }
-        : { state: "absent", reason: "noLandformHere", value: null }) })); }, placeKeys);
+        : { state: "empty", reason: "noLandformHere", value: null }) })); }, placeKeys);
     const release = async (place, name) => {
       await waitFor(page, (lat) => held.some((h) => Math.abs(h.lat - lat) < .0001), `${place}の境目を頼む`, spot[place][0]);
       await page.evaluate(([lat, name]) => { const isHere = (h) => Math.abs(h.lat - lat) < .0001; for (const h of held.filter(isHere)) h.answer(name); held = held.filter((h) => !isHere(h)); }, [spot[place][0], name]);

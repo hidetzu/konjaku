@@ -7,12 +7,14 @@
 
 import * as KonjakuPosition from "../position.js";
 import * as KonjakuAnswerType from "../../domain/answer.js";
+import * as KonjakuErrorCode from "../../domain/error-code.js";
 import * as KonjakuFindBorder from "../../domain/land/find-border.js";
 import * as KonjakuSelectHeadline from "../../domain/land/select-headline.js";
 import * as KonjakuPhotoHistory from "../../domain/past/photo-history.js";
 
 const { createAnswer } = KonjakuAnswerType, { selectHeadline } = KonjakuSelectHeadline, { ERA_KEYS, remainingEras, unreadEras } = KonjakuPhotoHistory, { findBorder } = KonjakuFindBorder, { createChannel } = KonjakuPosition;
-const createUnread = () => createAnswer({ state: "unreachable" });
+const { ERROR_CODE } = KonjakuErrorCode;
+const createUnread = () => createAnswer({ errorCode: ERROR_CODE.badResponse });
 
 /**
  * @param {{ landforms: import("../../domain/land/land-repository.js").LandformRepository }} ports
@@ -126,12 +128,12 @@ const createAnswerPoint = ({ answerLandform, findLandCover, answerPhotoHistory, 
 const createAnswerBorder = ({ readAround }) => async (point) => {
   // 届いた面の形が崩れていて計算できないときは、読めなかったことにする
   try { return findBorder(await readAround(point), point); }
-  catch { return createAnswer({ state: "unreachable", reason: "tileUnread", source: "landform" }); }
+  catch { return createAnswer({ errorCode: ERROR_CODE.badResponse, source: "landform" }); }
 };
 
 // 足元の区分が無ければ境目も無く、読めなければ境目も読めない
-const borderWithoutLandform = ({ state }) => createAnswer(state === "unreachable"
-  ? { state: "unreachable", reason: "tileUnread", source: "landform" } : { state: "absent", reason: "noLandformHere", source: "landform" });
+const borderWithoutLandform = ({ state, errorCode }) => createAnswer(state === "unreachable"
+  ? { errorCode: errorCode ?? ERROR_CODE.badResponse, source: "landform" } : { reason: "noLandformHere", source: "landform" });
 
 /**
  * @typedef {import("../../domain/answer.js").Answer<import("../../domain/land/find-border.js").LandBorder>} BorderAnswer

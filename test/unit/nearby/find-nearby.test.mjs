@@ -11,12 +11,12 @@ const { createNearby, createMonumentSource, createWalkSource, createBorderSource
 const ON_WALK = { lon: 139.7996, lat: 35.6719 }, FAR = { lon: 138.6, lat: 36.3 };   // 深川の散歩道の上と、どの道からも遠い所
 const north = (meters, point = ON_WALK) => ({ lon: point.lon, lat: point.lat + meters / 111320 });
 const monument = (id, point) => ({ id, point, name: id, disasterKind: "洪水", disasterName: "洪水", builtYear: null });
-const MONUMENTS = createAnswer({ state: "ok", value: [monument("300m", north(300)), monument("100m", north(100)), monument("2km", north(2000)), monument("9km", north(9000))] });
+const MONUMENTS = createAnswer({ value: [monument("300m", north(300)), monument("100m", north(100)), monument("2km", north(2000)), monument("9km", north(9000))] });
 const landmark = (number, point) => ({ id: `fukagawa-${number}`, number, name: `目印 ${number}`, point });
-const WALKS = createAnswer({ state: "ok", value: { walks: [{ id: "fukagawa", name: "深川", landmarks: [landmark(1, ON_WALK), landmark(2, north(200))] }], note: "出典" } });
-const UNREAD = createAnswer({ state: "unreachable" });
-const BORDER = createAnswer({ state: "ok", value: { point: north(150), displacement: { distance: 150, direction: "N" } } });
-const NO_BORDER = createAnswer({ state: "empty", reason: "noBorderWithin" });
+const WALKS = createAnswer({ value: { walks: [{ id: "fukagawa", name: "深川", landmarks: [landmark(1, ON_WALK), landmark(2, north(200))] }], note: "出典" } });
+const UNREAD = createAnswer({ errorCode: "serverError" });
+const BORDER = createAnswer({ value: { point: north(150), displacement: { distance: 150, direction: "N" } } });
+const NO_BORDER = createAnswer({ reason: "noBorderWithin" });
 
 const settle = () => new Promise((done) => setImmediate(done));
 // answers は、頼まれるたびに 1 つずつ返す答え。関数なら呼ぶ
@@ -56,7 +56,7 @@ test("碑は 500m まで、境目と一緒に近い順。散歩道は、番号�
 });
 
 test("碑は 3 つまで。0 のときは「無い」。499.5m は入り、500.5m は入らない", async () => {
-  const at = (...meters) => createAnswer({ state: "ok", value: meters.map((m) => monument(`${m}`, { lon: 0, lat: m / 111319.4908 })) });   // 赤道の上
+  const at = (...meters) => createAnswer({ value: meters.map((m) => monument(`${m}`, { lon: 0, lat: m / 111319.4908 })) });   // 赤道の上
   for (const [all, expected] of [[at(), []], [at(501), []], [at(500.5), []], [at(499.5), ["499.5"]], [at(30, 10, 20), ["10", "20", "30"]], [at(40, 30, 10, 20), ["10", "20", "30"]]]) {
     const { nearby, ids, last } = setUp([all]);
     nearby.moveTo({ lon: 0, lat: 0 }); await settle();
@@ -65,11 +65,11 @@ test("碑は 3 つまで。0 のときは「無い」。499.5m は入り、500.5
 });
 
 test("近さが同じなら、碑が先。境目は、見つけたときに測った近さで並べる", async () => {
-  const same = createAnswer({ state: "ok", value: [monument("碑", { lon: 0, lat: 0.001 })] }), { nearby, last } = setUp([same], undefined, [BORDER]);
+  const same = createAnswer({ value: [monument("碑", { lon: 0, lat: 0.001 })] }), { nearby, last } = setUp([same], undefined, [BORDER]);
   nearby.moveTo({ lon: 0, lat: 0 }); await settle();
   const { distance } = last().items[0].displacement;
   for (const [away, expected] of [[distance, ["碑", "border"]], [distance - 1, ["border", "碑"]], [distance + 1, ["碑", "border"]]]) {
-    const next = setUp([same], undefined, [createAnswer({ state: "ok", value: { ...BORDER.value, displacement: { distance: away, direction: "N" } } })]);
+    const next = setUp([same], undefined, [createAnswer({ value: { ...BORDER.value, displacement: { distance: away, direction: "N" } } })]);
     next.nearby.moveTo({ lon: 0, lat: 0 }); await settle();
     assert.deepEqual(next.ids(), expected);
   }
@@ -125,7 +125,7 @@ test("届くまでは「まだ」。届いた分から答える", async () => {
 });
 
 test("境目は、まだと失敗を分ける。失敗を「まだ」にすると、待つ字のまま止まる", async () => {
-  const none = createAnswer({ state: "ok", value: [] });
+  const none = createAnswer({ value: [] });
   for (const [border, expected] of [[ALWAYS, ["none", "none", "pending", "pending"]], [null, ["none", "none", "unreachable", "unreachable"]], [NO_BORDER, ["none", "none", "none", "none"]]]) {
     const { nearby, last } = setUp([none], undefined, [border]);
     nearby.moveTo(FAR); await settle(); assert.deepEqual(states(last()), expected);
@@ -136,7 +136,7 @@ test("境目は、まだと失敗を分ける。失敗を「まだ」にする�
 
 test("届かない、投げる、知らない形は、どれも「読めない」。「無い」にしない", async () => {
   for (const [name, answer] of [["届かない", UNREAD], ["投げる", refuse], ["null", null], ["知らない形", {}],
-    ["値が無い", createAnswer({ state: "ok" })], ["資料が無い", createAnswer({ state: "absent" })]]) {
+    ["値が無い", { state: "ok", value: null }], ["資料が無い", createAnswer({ errorCode: "notFound" })]]) {
     const { nearby, last } = setUp([answer], [answer]);
     nearby.moveTo(ON_WALK); await settle();
     assert.deepEqual(states(last()), ["unreachable", "unreachable", "none", "unreachable"], name);
@@ -145,8 +145,16 @@ test("届かない、投げる、知らない形は、どれも「読めない�
   }
 });
 
+test("読めなかったわけの名は、そのまま残す。投げた物と、知らない形は badResponse", async () => {
+  for (const [answer, expected] of [[createAnswer({ errorCode: "refused" }), "refused"], [refuse, "badResponse"], [{}, "badResponse"], [createAnswer({ errorCode: "notFound" }), "badResponse"]]) {
+    const { nearby, last } = setUp([answer], [answer]); nearby.moveTo(ON_WALK); await settle();
+    const { monuments } = await createFindNearbyMonuments({ readMonuments: createReader(answer) })(ON_WALK);
+    assert.deepEqual([last().answers.monuments.errorCode, last().answers.walk.errorCode, monuments.errorCode], Array(3).fill(expected));
+  }
+});
+
 test("散歩道から遠い所では、読む前も、読めなくても「無い」。それでも読み、「もう一度」でも頼み直す", async () => {
-  const { nearby, last, readWalks } = setUp([createAnswer({ state: "ok", value: [] })], [UNREAD, WALKS]);
+  const { nearby, last, readWalks } = setUp([createAnswer({ value: [] })], [UNREAD, WALKS]);
   nearby.moveTo(FAR); assert.equal(last().states.walk, "none", "読む前");
   await settle(); assert.deepEqual([states(last()), readWalks.calls.length], [["none", "none", "none", "none"], 1]);
   nearby.moveTo(ON_WALK); assert.equal(last().states.walk, "unreachable");
@@ -169,8 +177,8 @@ test("もう一度読むのは、読めなかった物だけ。読んでいる�
 });
 
 test("境目の「もう一度」は、読めなかったときだけで、頼み直しだと伝える。見つかっていて一部が読めない物は、頼み直さない", async () => {
-  const partly = createAnswer({ ...BORDER, state: "partial", reason: "tileUnread" });
-  for (const [first, expected] of [[UNREAD, [false, true]], [partly, [false]], [NO_BORDER, [false]], [createAnswer({ state: "partial", reason: "notFullySeen" }), [false]]]) {
+  const partly = createAnswer({ value: BORDER.value, errorCode: "serverError" });
+  for (const [first, expected] of [[UNREAD, [false, true]], [partly, [false]], [NO_BORDER, [false]], [createAnswer({ reason: "notFullySeen" }), [false]]]) {
     const { nearby, borderCalls } = setUp(undefined, undefined, [first, BORDER]);
     nearby.moveTo(ON_WALK); await settle(); nearby.retry(); await settle();
     assert.deepEqual(borderCalls.map(({ isRetry }) => isRetry), expected);
@@ -195,13 +203,13 @@ test("聞く側が 1 つ落ちても、ほかに届き、間違いは外に出�
 });
 
 test("境目が無いときは、わけが何でも、一覧の行も地図の印も作らない。在れば、どちらも 1 つ", async () => {
-  const none = createAnswer({ state: "ok", value: [] }), LOWLAND = { key: "waterBody" }, border = createAnswer({ state: "ok", value: { ...BORDER.value, from: { key: "formerWater" }, to: LOWLAND } });
+  const none = createAnswer({ value: [] }), LOWLAND = { key: "waterBody" }, border = createAnswer({ value: { ...BORDER.value, from: { key: "formerWater" }, to: LOWLAND } });
   const show = async (answer) => {
     const { nearby, last } = setUp([none], undefined, [answer]); nearby.moveTo(FAR); await settle();
     return [KonjakuNearbyWords.nearby(last())?.items.map(({ name }) => name) ?? [], placeMarks(null, last().items, () => [1, 2], [0, 0]).nearby.map(({ kind, x, y }) => [kind, x, y])].map((x) => JSON.stringify(x));
   };
-  for (const [state, reason] of [["empty", "noBorderWithin"], ["empty", "borderBeyondLimit"], ["partial", "notFullySeen"], ["absent", "noLandformHere"], ["unreachable", "tileUnread"]])
-    assert.deepEqual(await show(createAnswer({ state, reason })), ["[]", "[]"], `${state} ${reason}`);
+  for (const given of [{ reason: "noBorderWithin" }, { reason: "borderBeyondLimit" }, { reason: "borderBeyondView" }, { reason: "notFullySeen" }, { reason: "noLandformHere" }, { errorCode: "serverError" }])
+    assert.deepEqual(await show(createAnswer(given)), ["[]", "[]"], JSON.stringify(given));
   assert.deepEqual(await show(border), [JSON.stringify(["旧水部と水部の境目です"]), JSON.stringify([["border", 1, 2]])]);
 });
 

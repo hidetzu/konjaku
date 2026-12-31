@@ -6,24 +6,24 @@ import { loadScript } from "../lib.mjs";
 
 const { KonjakuSelectHeadline, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/land/select-headline.js"]);
 const { selectHeadline } = KonjakuSelectHeadline, { createAnswer } = KonjakuAnswerType;
-const natural = { key: "terrace", displayKey: "terrace" }, artificial = createAnswer({ state: "absent" });
+const natural = { key: "terrace", displayKey: "terrace" }, artificial = createAnswer({ errorCode: "notFound" });
 const paddy = { key: "paddy", displayKey: "paddy", isLine: false }, levee = { key: "levee", displayKey: "levee", isLine: true };
 const LANDFORMS = {
-  detailed: createAnswer({ state: "ok", value: { natural, artificial, isCoarse: false } }),
-  isWide: createAnswer({ state: "ok", value: { natural, artificial, isCoarse: true } }),
-  "詳しい・人工を読めない": createAnswer({ state: "partial", reason: "artificialUnread", value: { natural, artificial, isCoarse: false } }),
-  "広い・人工を読めない": createAnswer({ state: "partial", reason: "artificialUnread", value: { natural, artificial, isCoarse: true } }),
-  noClass: createAnswer({ state: "empty", reason: "noClass" }),
-  noMap: createAnswer({ state: "absent" }),
-  failed: createAnswer({ state: "unreachable", reason: "tileUnread" }),
+  detailed: createAnswer({ value: { natural, artificial, isCoarse: false } }),
+  isWide: createAnswer({ value: { natural, artificial, isCoarse: true } }),
+  "詳しい・人工を読めない": createAnswer({ errorCode: "serverError", value: { natural, artificial, isCoarse: false } }),
+  "広い・人工を読めない": createAnswer({ errorCode: "serverError", value: { natural, artificial, isCoarse: true } }),
+  noClass: createAnswer({ reason: "noClass" }),
+  noMap: createAnswer({ errorCode: "notFound" }),
+  failed: createAnswer({ errorCode: "serverError" }),
 };
 const LAND_COVERS = {
-  surface: createAnswer({ state: "ok", value: paddy }),
-  line: createAnswer({ state: "ok", value: levee }),
-  colorless: createAnswer({ state: "empty", reason: "noClass" }),
-  noMap: createAnswer({ state: "absent" }),
-  failed: createAnswer({ state: "unreachable", reason: "tileUnread" }),
-  unknownColor: createAnswer({ state: "empty", reason: "unknownColor" }),
+  surface: createAnswer({ value: paddy }),
+  line: createAnswer({ value: levee }),
+  colorless: createAnswer({ reason: "noClass" }),
+  noMap: createAnswer({ errorCode: "notFound" }),
+  failed: createAnswer({ errorCode: "serverError" }),
+  unknownColor: createAnswer({ reason: "unknownColor" }),
 };
 const COLUMNS = Object.keys(LAND_COVERS);
 // 1 列が、明治期の 面・線・色なし・地図なし・読めない・読み取れない色。「資料: 下で言うこと」
@@ -55,7 +55,7 @@ test("どちらかがまだ届いていなければ、14 通りとも決めな�
 });
 
 test("凡例に無い色は、読めなかった答えとして届いても「どちらも読めない」にしない", () => {
-  const unknown = createAnswer({ state: "unreachable", reason: "unknownColor" });
+  const unknown = { state: "unreachable", value: null, reason: "unknownColor" };
   assert.deepEqual([...selectHeadline(LANDFORMS.detailed, unknown).gaps], ["unknownColor"]);
   assert.deepEqual([...selectHeadline(LANDFORMS.failed, unknown).gaps], ["landformUnread"]);
 });

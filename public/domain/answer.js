@@ -36,14 +36,11 @@ const stateOf = ({ value, reason, errorCode }) => {
 
 /**
  * 渡さなかった欄を埋める。value だけなら ok、reason だけなら empty、errorCode だけなら absent か unreachable、value と errorCode なら partial。
- * state を渡す前の形も、しばらく受ける。その返りには errorCode の欄を足さない（端末の控えに、そのまま入るため）。
+ * state は渡せない。
  */
 const createAnswer = (given) => {
   const { value = null, reason = null, source = null, asOf = null, basis = "measured", evidence = null } = given;
-  if ("state" in given) {
-    if ("errorCode" in given) throw new TypeError("state and errorCode cannot come together");
-    return { state: given.state, value, reason, source, asOf, basis, evidence };
-  }
+  if ("state" in given) throw new TypeError("state is decided from value, reason and errorCode");
   // 名を書き間違えると undefined が来る。渡さなかったことにしない
   const errorCode = "errorCode" in given ? given.errorCode : null;
   return { state: stateOf({ value, reason, errorCode }), value, reason, errorCode, source, asOf, basis, evidence };

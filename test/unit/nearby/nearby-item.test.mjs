@@ -12,23 +12,23 @@ const HERE = { lon: 139.8, lat: 35.6 };
 const itemAt = (distance, id = `m${distance}`) => ({ kind: "monument", id, displacement: { distance, direction: "N" } });
 
 const MONUMENTS = {
-  ok: createAnswer({ state: "ok", value: ["碑"] }), empty: createAnswer({ state: "empty" }),
-  unreachable: createAnswer({ state: "unreachable" }), pending: null,
+  ok: createAnswer({ value: ["碑"] }), empty: createAnswer({ reason: "noMatch" }),
+  unreachable: createAnswer({ errorCode: "serverError" }), pending: null,
 };
 const WALKS = {
-  ok: createAnswer({ state: "ok", value: "道" }), empty: createAnswer({ state: "empty" }),
-  unreachable: createAnswer({ state: "unreachable" }), pending: null,
+  ok: createAnswer({ value: "道" }), empty: createAnswer({ reason: "noMatch" }),
+  unreachable: createAnswer({ errorCode: "serverError" }), pending: null,
 };
 const BORDERS = {
-  ok: createAnswer({ state: "ok", value: "境目" }),
-  "partial 値あり": createAnswer({ state: "partial", reason: "tileUnread", value: "境目" }),
-  "partial notFullySeen": createAnswer({ state: "partial", reason: "notFullySeen" }),
-  "partial borderBeyondLimit": createAnswer({ state: "partial", reason: "borderBeyondLimit" }),
-  "empty noBorderWithin": createAnswer({ state: "empty", reason: "noBorderWithin" }),
-  "empty borderBeyondLimit": createAnswer({ state: "empty", reason: "borderBeyondLimit" }),
-  "empty noLandformHere": createAnswer({ state: "empty", reason: "noLandformHere" }),
-  "absent noLandformHere": createAnswer({ state: "absent", reason: "noLandformHere" }),
-  unreachable: createAnswer({ state: "unreachable", reason: "tileUnread" }),
+  ok: createAnswer({ value: "境目" }),
+  "partial 値あり": createAnswer({ errorCode: "serverError", value: "境目" }),
+  "empty notFullySeen": createAnswer({ reason: "notFullySeen" }),
+  "empty borderBeyondView": createAnswer({ reason: "borderBeyondView" }),
+  "empty noBorderWithin": createAnswer({ reason: "noBorderWithin" }),
+  "empty borderBeyondLimit": createAnswer({ reason: "borderBeyondLimit" }),
+  "empty noLandformHere": createAnswer({ reason: "noLandformHere" }),
+  absent: createAnswer({ errorCode: "notFound" }),
+  unreachable: createAnswer({ errorCode: "serverError" }),
   pending: null,
 };
 
@@ -38,12 +38,12 @@ test("在る・無い・分からない・読めない・まだを、碑 4 × �
   const EXPECTED = {
     ok: ["FFFF", "FFFF", "FFFF", "FFFF"],
     "partial 値あり": ["FFFF", "FFFF", "FFFF", "FFFF"],
-    "partial notFullySeen": ["FFFF", "FKUP", "FUUP", "FPPP"],
-    "partial borderBeyondLimit": ["FFFF", "FKUP", "FUUP", "FPPP"],
+    "empty notFullySeen": ["FFFF", "FKUP", "FUUP", "FPPP"],
+    "empty borderBeyondView": ["FFFF", "FKUP", "FUUP", "FPPP"],
     "empty noBorderWithin": ["FFFF", "FNUP", "FUUP", "FPPP"],
     "empty borderBeyondLimit": ["FFFF", "FNUP", "FUUP", "FPPP"],
     "empty noLandformHere": ["FFFF", "FKUP", "FUUP", "FPPP"],
-    "absent noLandformHere": ["FFFF", "FKUP", "FUUP", "FPPP"],
+    absent: ["FFFF", "FUUP", "FUUP", "FPPP"],
     unreachable: ["FFFF", "FUUP", "FUUP", "FPPP"],
     pending: ["FFFF", "FPPP", "FPPP", "FPPP"],
   };

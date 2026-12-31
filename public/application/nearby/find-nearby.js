@@ -6,9 +6,10 @@
 
 import * as KonjakuPosition from "../position.js";
 import * as KonjakuAnswerType from "../../domain/answer.js";
+import * as KonjakuErrorCode from "../../domain/error-code.js";
 import * as KonjakuNearby from "../../domain/nearby/nearby.js";
 
-const { createChannel } = KonjakuPosition, { createAnswer } = KonjakuAnswerType;
+const { createChannel } = KonjakuPosition, { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode;
 const { MONUMENT_RANGES, selectNearestMonuments, isNearAnyWalk, findNearbyWalk, createBorderItem, sortByDistance, statesOf, combineStates, isNearestCertain } = KonjakuNearby;
 
 /**
@@ -37,7 +38,9 @@ const { MONUMENT_RANGES, selectNearestMonuments, isNearAnyWalk, findNearbyWalk, 
  * @property {boolean} isNearestCertain  先頭を「いちばん近い」と言い切れるか
  */
 
-const createUnread = () => createAnswer({ state: "unreachable" });
+const createUnread = () => createAnswer({ errorCode: ERROR_CODE.badResponse });
+// 値の無い答えを「読めない」にする。読めなかったわけが在れば残す
+const toUnread = (answer) => (answer?.state === "unreachable" ? answer : createUnread());
 
 /** 資料ごとの答えを、画面が使う形にまとめる。
  *  @returns {NearbyFound} */
@@ -100,7 +103,7 @@ const createSourceOnce = ({ kind, read, toAnswer, answerUnread = () => null, toI
   let loaded = null, loading = null;
   // 知らない形で届いた物も「読めない」にする
   const load = () => loading ??= Promise.resolve().then(() => read()).catch(() => null)
-    .then((answer) => { loaded = hasValue(answer) ? answer : createUnread(); loading = null; });
+    .then((answer) => { loaded = hasValue(answer) ? answer : toUnread(answer); loading = null; });
   /** いま分かっている分で答える。まだなら null。通信はしない。 */
   const peek = (point) => answerUnread(point) ?? (loaded && hasValue(loaded) ? toAnswer(loaded.value, point) : loaded);
   return {
@@ -120,7 +123,7 @@ const createSourceOnce = ({ kind, read, toAnswer, answerUnread = () => null, toI
 /** 読めた碑から、範囲の中を選ぶ。1 つも無ければ empty。 */
 const answerMonuments = (monuments, point, range) => {
   const items = selectNearestMonuments(monuments, point, range);
-  return createAnswer(items.length ? { state: "ok", value: items } : { state: "empty" });
+  return createAnswer(items.length ? { value: items } : { reason: "noMatch" });
 };
 
 /** 災害の碑。 @param {ReadMonuments} read */
@@ -129,10 +132,10 @@ const createMonumentSource = (read) => createSourceOnce({ kind: "monuments", rea
 
 /** 散歩道。遠い所では、読む前でも、読めなくても「無い」。関係のない断りを出さない。 @param {ReadWalks} read */
 const createWalkSource = (read) => createSourceOnce({ kind: "walk", read,
-  answerUnread: (point) => (isNearAnyWalk(point) ? null : createAnswer({ state: "empty" })),
+  answerUnread: (point) => (isNearAnyWalk(point) ? null : createAnswer({ reason: "noMatch" })),
   toAnswer: ({ walks, note }, point) => {
     const found = findNearbyWalk(walks, point);
-    return createAnswer(found ? { state: "ok", value: { ...found, note } } : { state: "empty" });
+    return createAnswer(found ? { value: { ...found, note } } : { reason: "noMatch" });
   } });
 
 /** 土地の境目。頼むのは、板の 1 行と同じ 1 回。 @param {NearbySource["find"]} find */
@@ -145,7 +148,7 @@ const createBorderSource = (find) => ({ kind: "border", find, toItems: (border) 
  */
 const createFindNearbyMonuments = ({ readMonuments }) => async (point) => {
   const all = await Promise.resolve().then(() => readMonuments()).catch(() => null);
-  return { monuments: hasValue(all) ? answerMonuments(all.value, point, MONUMENT_RANGES.detail) : createUnread(), radius: MONUMENT_RANGES.detail.radius };
+  return { monuments: hasValue(all) ? answerMonuments(all.value, point, MONUMENT_RANGES.detail) : toUnread(all), radius: MONUMENT_RANGES.detail.radius };
 };
 
 export { createNearby, createMonumentSource, createWalkSource, createBorderSource, createFindNearbyMonuments };

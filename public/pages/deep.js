@@ -140,7 +140,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const numberedMap = { z: 16, width: 480, height: 360, margin: 24 };   // 東京で約 930m × 700m
 
   // 境目を出せなかったわけを、計測で送る字にする。ここに無いわけは「読めなかった」
-  const borderTallies = { borderBeyondLimit: "遠い", noBorderWithin: "見えない", notFullySeen: "見えない", noLandformHere: "足元が無い" };
+  const borderTallies = { borderBeyondLimit: "遠い", borderBeyondView: "遠い", noBorderWithin: "見えない", notFullySeen: "見えない", noLandformHere: "足元が無い" };
   const borderRow = ({ point, displacement: { distance: m, direction: bearing }, to }) => ({
     point, m, name: KonjakuAnswer.BORDER.name(KonjakuLandNames.findLandformName(to.key)), rows: [KonjakuAnswer.BORDER.directionText({ bearing, m })] });
 

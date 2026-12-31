@@ -2,16 +2,16 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { damage, loadScript } from "../lib.mjs";
+import { createAnswerIn, damage, loadScript } from "../lib.mjs";
 
 const { KonjakuAnswerPoint, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js"]);
 const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.8, lat: 35.6 };
 const natural = { key: "lowland", displayKey: "lowland" }, paddy = { key: "paddy", displayKey: "paddy", isLine: false };
-const LANDFORM = createAnswer({ state: "ok", value: { natural, artificial: createAnswer({ state: "absent" }), isCoarse: false, origins: { natural: { why: "", risk: "" }, artificial: null } } });
-const LAND_COVER = createAnswer({ state: "ok", value: paddy });
+const LANDFORM = createAnswer({ value: { natural, artificial: createAnswer({ errorCode: "notFound" }), isCoarse: false, origins: { natural: { why: "", risk: "" }, artificial: null } } });
+const LAND_COVER = createAnswer({ value: paddy });
 const ERA_KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
 // 7 年代。足りない分は、最後の状態で埋める
-const historyOf = (...states) => ({ eras: ERA_KEYS.map((key, i) => { const state = states[i] ?? states.at(-1); return { key, answer: createAnswer({ state, reason: state === "empty" ? "blank" : null, value: state === "ok" ? { baseUrl: "b", ext: "png", zoom: 16 } : null }) }; }) });
+const historyOf = (...states) => ({ eras: ERA_KEYS.map((key, i) => { const state = states[i] ?? states.at(-1); return { key, answer: createAnswerIn(createAnswer, state, { reason: "blank", value: { baseUrl: "b", ext: "png", zoom: 16 } }) }; }) });
 const PHOTOS = historyOf("absent", "ok");
 
 const setUp = (photosAfter = "landform") => {
@@ -77,13 +77,11 @@ test("届くたびに、その時点の答えを渡す。見出しは、地形�
 
 test("その見かたを選べるか: 地図が在れば、この点に区分が無くても選べる。読めないと、無いを分ける", async () => {
   for (const [state, expected] of [["ok", "ok"], ["partial", "ok"], ["empty", "ok"], ["absent", "absent"], ["unreachable", "unreachable"]]) {
-    const value = ["ok", "partial"].includes(state) ? LANDFORM.value : null;
-    const reason = state === "empty" ? "noClass" : null;
-    assert.equal((await answersOf({ landform: createAnswer({ state, value, reason }) })).availability.landform, expected, state);
-    if (state !== "partial") assert.equal((await answersOf({ landCover: createAnswer({ state, value: value && paddy, reason }) })).availability.landCover, expected, state);
+    assert.equal((await answersOf({ landform: createAnswerIn(createAnswer, state, { value: LANDFORM.value }) })).availability.landform, expected, state);
+    if (state !== "partial") assert.equal((await answersOf({ landCover: createAnswerIn(createAnswer, state, { value: paddy }) })).availability.landCover, expected, state);
   }
-  assert.equal((await answersOf({ landCover: createAnswer({ state: "empty", reason: "unknownColor" }) })).availability.landCover, "ok");
-  assert.equal((await answersOf({ landform: createAnswer({ state: "empty", reason: "unknownCode" }) })).availability.landform, "ok");
+  assert.equal((await answersOf({ landCover: createAnswer({ reason: "unknownColor" }) })).availability.landCover, "ok");
+  assert.equal((await answersOf({ landform: createAnswer({ reason: "unknownCode" }) })).availability.landform, "ok");
 });
 
 test("写真を選べるか: 1 つでも残っていれば選べる。無ければ、読めない年代が在るうちは「無い」と言わない", async () => {
@@ -94,7 +92,7 @@ test("写真を選べるか: 1 つでも残っていれば選べる。無けれ�
 
 test("地形を読めなくても、写真を頼む。1 つの資料で、ほかを止めない", async () => {
   const { asked, reply } = setUp();
-  await reply("landform", createAnswer({ state: "unreachable", reason: "tileUnread" }));
+  await reply("landform", createAnswer({ errorCode: "serverError" }));
   assert.equal(asked.at(-1), "photoHistory");
 });
 
@@ -157,8 +155,8 @@ test("写真の口を渡さなければ、写真は頼まず、選べるかは�
 });
 
 // 前の版の控え、壊れた控え、まだ知らない形。どれも、読む部品は返さない
-const STRANGE = { "読めたと言うのに値が無い": createAnswer({ state: "ok" }), "一部だけ読めたと言うのに値が無い": createAnswer({ state: "partial" }), "値の中身が別の形": createAnswer({ state: "ok", value: { value: "田" } }),
-  "知らない訳": createAnswer({ state: "empty", reason: "まだ無い訳" }), "訳が無い": createAnswer({ state: "empty" }), "知らない種類": createAnswer({ state: "まだ無い種類", value: paddy }),
+const STRANGE = { "読めたと言うのに値が無い": { state: "ok", value: null }, "一部だけ読めたと言うのに値が無い": { state: "partial", value: null }, "値の中身が別の形": createAnswer({ value: { value: "田" } }),
+  "知らない訳": createAnswer({ reason: "まだ無い訳" }), "訳が無い": { state: "empty", value: null, reason: null }, "知らない種類": { state: "まだ無い種類", value: paddy },
   "印の無い、前の形": { ok: false, value: null }, "答えでない物": 3 };
 
 test("知らない形の答えは、どれも「読めない」。「無い」とも、選べるとも言わない", async () => {
@@ -185,10 +183,10 @@ test("壊れた控えがタブに在っても、「無い」と言わず「読�
 test("控えのどの 1 か所が欠けても、例外で止まらず、在った区分を「無い」と言わない。添え物だけが欠けたときは、区分を答える", () => {
   const loaded = loadScript(["domain/point/point.js", "domain/answer.js", "domain/land/landform.js", "domain/land/land-cover.js", "domain/land/select-headline.js", "application/land/answer-point.js", "infra/tab-cache.js", "infra/land.js", "map/mode-bar.js", "text/words.js", "text/answer.js", "text/headline.js"]);
   const { toLandformView, toLandCoverView } = loaded.KonjakuLandNames, tile = "https://tiles.example/1.geojson", why = { why: "成り立ち", risk: "起こりうること" };
-  const made = createAnswer({ state: "ok", value: { key: "filledLand", displayKey: "filledLand" }, evidence: { tile, code: "11004" } });
-  const landform = createAnswer({ state: "ok", value: { natural, artificial: made, isCoarse: false, origins: { natural: why, artificial: why } }, evidence: { tile, zoom: 16, code: "10904" } });
+  const made = createAnswer({ value: { key: "filledLand", displayKey: "filledLand" }, evidence: { tile, code: "11004" } });
+  const landform = createAnswer({ value: { natural, artificial: made, isCoarse: false, origins: { natural: why, artificial: why } }, evidence: { tile, zoom: 16, code: "10904" } });
   const evidence = { tile, pixel: [1, 2, 3, 4] }, levee = { key: "levee", displayKey: "levee", isLine: true };
-  const wholes = { landform: [landform], landCover: [createAnswer({ state: "ok", value: paddy, evidence }), createAnswer({ state: "ok", value: levee, evidence })] };
+  const wholes = { landform: [landform], landCover: [createAnswer({ value: paddy, evidence }), createAnswer({ value: levee, evidence })] };
   const NEEDED = /^(state|value|value\.(natural(\.(key|displayKey))?|isCoarse|key|displayKey|isLine))$/;
   let count = 0;
   return Promise.all(Object.entries(wholes).flatMap(([field, answers]) => answers.flatMap(damage).map(async ({ path, copy }) => {

@@ -70,23 +70,29 @@ export const createReply = (body, status = 200) => ({ status, ok: status === 200
 export const createFakeOutside = (page, { table, fetch, timeoutMs = 8000 }) =>
   page.KonjakuOutsideReader.createOutsideReader({ timeoutMs, fetch: async (url, options) => (url === "./data/landform.json" ? table : fetch)(url, options) }).read;
 
+/** 状態の名から、答えを作る。createAnswer は state を受けないので、その状態になる物を渡す。知らない名は、知らない形のまま返す。 */
+export const createAnswerIn = (createAnswer, state, { value = null, reason = "noClass", errorCode = "serverError" } = {}) => {
+  const given = { ok: { value }, partial: { value, errorCode }, empty: { reason }, absent: { errorCode: "notFound" }, unreachable: { errorCode } }[state];
+  return given ? createAnswer(given) : { state, value, reason: null };
+};
+
 // 地形と明治期の答えを、区分名で書くための道具。見出しの部品が受け取る形にする。
 //   loaded は loadScript の返り。答えの形・地形・明治期・区分名の部品を読んだもの。
 //   表に無い名は、明治期は「読み取れない」、地形は「まだ分類できていない」になる。
 
-const LAND_COVER_GAPS = { noClass: { state: "empty", reason: "noClass" }, absent: { state: "absent" }, unreachable: { state: "unreachable" } };
+const LAND_COVER_GAPS = { noClass: { reason: "noClass" }, absent: { errorCode: "notFound" }, unreachable: { errorCode: "serverError" } };
 
 /** cannotIssue は、地形を言えないわけ: "absent"（区分が無い）か "unread"（読めなかった）。まだ届いていない物は null か undefined で渡す。 */
 export const createHeadlineAnswers = ({ KonjakuAnswerType: { createAnswer }, KonjakuLandform, KonjakuLandCover, KonjakuLandNames }) => {
   const landCovers = new Map(KonjakuLandCover.LAND_COVERS.map(({ landCover }) => [KonjakuLandNames.findLandCoverName(landCover.key), landCover]));
   const toLandform = (name, isCoarse) => {
     const natural = KonjakuLandform.findLandform(name);
-    return createAnswer(natural ? { state: "ok", value: { natural, artificial: null, isCoarse } } : { state: "empty", reason: "noClass" });
+    return createAnswer(natural ? { value: { natural, artificial: null, isCoarse } } : { reason: "noClass" });
   };
-  const toLandCover = ({ value, reason }) => createAnswer(landCovers.has(value) ? { state: "ok", value: landCovers.get(value) }
-    : LAND_COVER_GAPS[reason] ?? { state: "empty", reason: "unknownColor" });
+  const toLandCover = ({ value, reason }) => createAnswer(landCovers.has(value) ? { value: landCovers.get(value) }
+    : LAND_COVER_GAPS[reason] ?? { reason: "unknownColor" });
   return ({ landform, cannotIssue, isCoarseClass = false, meiji }) => ({
-    landform: cannotIssue ? createAnswer({ state: cannotIssue === "unread" ? "unreachable" : "empty" }) : landform ? toLandform(landform, isCoarseClass) : null,
+    landform: cannotIssue ? createAnswer(cannotIssue === "unread" ? { errorCode: "serverError" } : { reason: "noClass" }) : landform ? toLandform(landform, isCoarseClass) : null,
     landCover: meiji ? toLandCover(meiji) : null,
   });
 };

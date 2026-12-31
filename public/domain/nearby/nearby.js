@@ -113,7 +113,7 @@ const NO_BORDER_REASONS = ["noBorderWithin", "borderBeyondLimit"];
 const borderStateOf = (border) => {
   if (!border || hasValue(border)) return stateOf(border);
   if (border.state === "empty" && NO_BORDER_REASONS.includes(border.reason)) return "none";
-  return border.reason && ["empty", "absent", "partial"].includes(border.state) ? "unknown" : "unreachable";
+  return border.state === "empty" && border.reason ? "unknown" : "unreachable";
 };
 
 /**

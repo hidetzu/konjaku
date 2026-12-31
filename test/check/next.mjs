@@ -477,21 +477,21 @@ else {
           if (!A.MEIJI_DRAWN_AROUND[c.name] || !A.MEIJI_DRAWN_ONLY?.[c.name] || !A.MEIJI_DRAWN[c.name])
             fails.push(`線の区分 ${c.name} を答えや割合から外すのに、そう言う字が無い`);
         const { KonjakuLandNames: { toLandCoverView }, KonjakuLandCover, KonjakuAnswerType: { createAnswer } } = loaded;
-        const drawn = (key) => ({ state: "ok", value: KonjakuLandCover.LAND_COVERS.map((x) => x.landCover).find((x) => x.key === key) });
+        const drawn = (key) => ({ value: KonjakuLandCover.LAND_COVERS.map((x) => x.landCover).find((x) => x.key === key) });
         for (const [name, given, expected] of [
           ["面の分類",   drawn("muddyGround"),                          { kind: "area", value: "泥地" }],
           ["線型",       drawn("levee"),                                { kind: "structure", value: "堤防" }],
-          ["読み取れず", { state: "empty", reason: "unknownColor" },    { kind: "none", reason: "unmatched" }],
-          ["該当なし",   { state: "empty", reason: "noClass" },         { kind: "none", reason: "noClass" }],
-          ["資料の外",   { state: "absent" },                           { kind: "none", reason: "absent" }],
-          ["読み込めず", { state: "unreachable", reason: "tileUnread" }, { kind: "none", reason: "unreachable" }],
+          ["読み取れず", { reason: "unknownColor" },    { kind: "none", reason: "unmatched" }],
+          ["該当なし",   { reason: "noClass" },         { kind: "none", reason: "noClass" }],
+          ["資料の外",   { errorCode: "notFound" },     { kind: "none", reason: "absent" }],
+          ["読み込めず", { errorCode: "serverError" },  { kind: "none", reason: "unreachable" }],
         ]) {
           const r = toLandCoverView(createAnswer(given));
           if (JSON.stringify(r) !== JSON.stringify(expected))
             fails.push(`正規化（${name}）が ${JSON.stringify(r)}（⚠ ${JSON.stringify(expected)} のはず）`);
         }
         // ⚠ **線型と「読み取れず」は、⚠ 代表回答にしない**（⚠ ここが本体）。
-        for (const [name, given] of [["線型", drawn("levee")], ["読み取れず", { state: "empty", reason: "unknownColor" }]]) {
+        for (const [name, given] of [["線型", drawn("levee")], ["読み取れず", { reason: "unknownColor" }]]) {
           const r = H.composeHeadline({ landform: toHeadlineAnswers({ landform: "台地･段丘" }).landform, landCover: createAnswer(given) });
           if (/^ここは [^、]+ でした$/.test(r.head))
             fails.push(`${name} が代表回答になっている: ${r.head}`);
@@ -821,7 +821,7 @@ else {
     if (!DEEP.includes("KonjakuAnswer.MONUMENT.credit") || !/credit: "出典 国土地理院「自然災害伝承碑」"/.test(stripComments("text/answer.js"))) failures.push("出典を名乗っていない");
     // ⚠ **3 状態を言い分けること**（`docs/adr/0056`）。
     //   読む側が言うのは「読めた」と「読めない」。外から読む口に任せ、「無い」と読む 404 の約束は渡さない。「無い」は、読めた中から選ぶ側だけが言う
-    for (const [f, states, notHere] of [["infra/nearby/monuments.js", ["readOutside(bundlePath"], ['"empty"', '"absent"', "isNotFound", "notFound"]], ["application/nearby/find-nearby.js", ['"ok"', '"empty"', '"unreachable"'], []]]) {
+    for (const [f, states, notHere] of [["infra/nearby/monuments.js", ["readOutside(bundlePath"], ['"empty"', '"absent"', "isNotFound", "notFound"]], ["application/nearby/find-nearby.js", ['"ok"', '"noMatch"', '"unreachable"'], []]]) {
       const code = stripComments(f);
       for (const st of states) if (!code.includes(st)) failures.push(`${f} が ${st} を返していない（⚠ 無いと取れないを混ぜている）`);
       for (const st of notHere) if (code.includes(st)) failures.push(`${f} が、読んだだけで ${st} と言っている`);
@@ -1488,14 +1488,14 @@ else {
       failures.push(`${f} が、find-border.js の判定を画面へ渡していない（⚠ 判定を 2 か所に持たない）`);
     // 出せなかったわけを直した字は、どれも計測の側が受け取る 5 つの中に在る。違うと、数えずに捨てられる
     const tallies = [...(stripComments("pages/deep.js").match(/const borderTallies = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+): "([^"]+)"/g)], { BORDERS } = loadScript("infra/measure/measure.js").KonjakuMeasure;
-    if (tallies.map(([, reason, text]) => `${reason} ${text}`).join() !== "borderBeyondLimit 遠い,noBorderWithin 見えない,notFullySeen 見えない,noLandformHere 足元が無い" || tallies.some(([, , text]) => !BORDERS.has(text)))
+    if (tallies.map(([, reason, text]) => `${reason} ${text}`).join() !== "borderBeyondLimit 遠い,borderBeyondView 遠い,noBorderWithin 見えない,notFullySeen 見えない,noLandformHere 足元が無い" || tallies.some(([, , text]) => !BORDERS.has(text)))
       failures.push(`deep.js が計測へ送る、境目を出せなかったわけの字が違う: ${tallies.map(([all]) => all)}`);
     for (const bannedText of ["document.", "window.", "fetch("])
       if (bor.includes(bannedText))
         failures.push(`find-border.js が ${bannedText} を触っている（⚠ DOM も地図も fetch も持たない）`);
     // ⚠ **「無い」と「読めなかった」と「見えている範囲に無い」を分ける**（掟の一行目）。
-    for (const st of ["noLandformHere", "notFullySeen", "noBorderWithin", "borderBeyondLimit", "tileUnread"])
-      if (!bor.includes(`"${st}"`)) failures.push(`find-border.js が「${st}」を言い分けていない`);
+    for (const st of ["noLandformHere", "notFullySeen", "noBorderWithin", "borderBeyondLimit", "borderBeyondView", "badResponse"])
+      if (!bor.includes(st === "badResponse" ? `ERROR_CODE.${st}` : `"${st}"`)) failures.push(`find-border.js が「${st}」を言い分けていない`);
 
     // ⚠ **字を読むだけでは足りない。**⚠ **実際に走らせて、⚠ 言い分けを確かめる。**
     //   ⚠ **ここでしか見つからないものがある**（⚠ 実描画は、⚠ 見えている範囲の外を作れない）。
@@ -1561,7 +1561,7 @@ else {
           failures.push(`名前が違うのに境目を出していない: ${JSON.stringify(alias)}`);
         // 対照表を読めないときは、番号だけで見分ける。別の番号との境目は見つかるが、名を言えないので「読めない」。同じ番号の継ぎ目は、境目にしない
         const withoutTable = border([west, east], { lon: -0.0005, lat: 0 }, 900, {}), sameCode = border([west, polygon("A", 0, 0.02)], { lon: -0.0005, lat: 0 }, 900, {});
-        if (withoutTable.state !== "unreachable" || withoutTable.reason !== "unknownCode" || sameCode.reason !== "noBorderWithin")
+        if (withoutTable.state !== "unreachable" || withoutTable.errorCode !== "badResponse" || sameCode.reason !== "noBorderWithin")
           failures.push(`対照表が無いときの答えが違う: ${JSON.stringify([withoutTable, sameCode])}`);
 
         // ⚠ **⑦ 最短点を返し、⚠ それが境目の上にあること**（2026-10-10 に足した）。

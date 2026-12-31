@@ -36,13 +36,7 @@ test("答えの state は、渡した物から決まる", () => {
 
 test("食い違う渡し方と、書き間違えた名は、投げる", () => {
   for (const given of [{}, { value: 1, reason: "blank" }, { reason: "blank", errorCode: "timeout" }, { value: 1, errorCode: "notFound" },
-    { errorCode: ERROR_CODE.typo }, { value: 1, errorCode: ERROR_CODE.typo }, { errorCode: "typo" }, { state: "ok", value: 1, errorCode: "timeout" }]) assert.throws(() => createAnswer(given), TypeError, JSON.stringify(given));
-});
-
-test("state を渡す前の形は、前と同じ物を返す。端末の控えの中身が替わらない", () => {
-  assert.deepEqual(Object.keys(createAnswer({ state: "ok", value: 1 })), ["state", "value", "reason", "source", "asOf", "basis", "evidence"]);
-  assert.deepEqual(createAnswer({ state: "unreachable", reason: "tileUnread" }),
-    { state: "unreachable", value: null, reason: "tileUnread", source: null, asOf: null, basis: "measured", evidence: null });
+    { errorCode: ERROR_CODE.typo }, { value: 1, errorCode: ERROR_CODE.typo }, { errorCode: "typo" }, { state: "ok", value: 1 }, { state: "unreachable" }, { state: "ok", value: 1, errorCode: "timeout" }]) assert.throws(() => createAnswer(given), TypeError, JSON.stringify(given));
 });
 
 test("もう一度読めるかは、state で見ても、わけの名で見ても同じ", () => {
@@ -69,5 +63,5 @@ test("まとめる: 上げる名の順。届いた順では替わらない", () 
     for (const answers of [rest, rest.toReversed()]) assert.equal(summarizeReads(answers).errorCode, code);
   });
   assert.equal(summarizeReads([]), null);
-  assert.throws(() => summarizeReads([createAnswer({ state: "unreachable" })]), /without errorCode/);
+  assert.throws(() => summarizeReads([{ state: "unreachable" }]), /without errorCode/);
 });

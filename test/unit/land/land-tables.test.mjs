@@ -185,7 +185,7 @@ const loadScreen = (...files) => loadScript([...files, "text/words.js", "domain/
 const headOf = (screen, landform) => screen.KonjakuHeadline.composeHeadline(createHeadlineAnswers(screen)({ landform, meiji: { kind: "none", reason: "absent" } }), { shouldIncludeClassName: true }).head;
 // 作り物の表の 1 行を、そのまま渡す
 const headOfRow = ({ KonjakuHeadline, KonjakuAnswerType: { createAnswer } }, finder, name) => KonjakuHeadline.composeHeadline(
-  { landform: createAnswer({ state: "ok", value: { natural: finder.findLandform(name), artificial: null, isCoarse: false } }), landCover: createAnswer({ state: "absent" }) }, { shouldIncludeClassName: true }).head;
+  { landform: createAnswer({ value: { natural: finder.findLandform(name), artificial: null, isCoarse: false } }), landCover: createAnswer({ errorCode: "notFound" }) }, { shouldIncludeClassName: true }).head;
 
 test("作り物の表で 2 つをまとめると、色だけがまとまり、国土地理院の名は元のまま", () => {
   const screen = loadScreen(LANDFORM_FILE), { KonjakuLegend } = screen;
@@ -220,7 +220,7 @@ test("見出し: 昔の姿を名指す区分だけ、区分名を添えない。
   const withoutTable = loadScript(["domain/answer.js", "text/headline.js"], { KonjakuLandform: { LANDFORMS: [], findLandform: refuse, findLandDisplay: refuse } });
   // 区分名からキーにするのは表の役なので、キーで渡す
   const compose = ({ KonjakuHeadline: { composeHeadline }, KonjakuAnswerType: { createAnswer } }, key, options) => JSON.stringify(composeHeadline(
-    { landform: createAnswer({ state: "ok", value: { natural: { key, displayKey: key }, artificial: null, isCoarse: false } }), landCover: createAnswer({ state: "absent" }) }, options));
+    { landform: createAnswer({ value: { natural: { key, displayKey: key }, artificial: null, isCoarse: false } }), landCover: createAnswer({ errorCode: "notFound" }) }, options));
   for (const [landform, key, , namesPast] of LANDFORMS) {
     const gloss = KonjakuWords.groundGloss(landform);
     assert.equal(headOf(screen, landform), namesPast ? `ここは、${gloss}` : `ここは ${landform}（${gloss}）`);

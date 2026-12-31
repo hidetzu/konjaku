@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createReply, findNearbyWith, loadScript } from "./lib.mjs";
+import { createAnswerIn, createReply, findNearbyWith, loadScript } from "./lib.mjs";
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
 
@@ -96,7 +96,7 @@ test("選んでいた「写真」が、無いと分かれば知らせて席を�
     const page = loadScript(["application/land/answer-point.js", "map/mode-bar.js"], { document, performance: { now: () => 0 }, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} });
     const bar = page.KonjakuModeBar.create({ querySelectorAll: () => buttons, addEventListener() {} }, { pressed() {}, wasAbsent: (mode) => told.push(mode) });
     bar.select("photo"); bar.start();
-    const answer = (state) => page.KonjakuAnswerType.createAnswer({ state }), eras = [...page.KonjakuPhotoHistory.ERA_KEYS].map((key, i) => ({ key, answer: answer(states[i] ?? states.at(-1)) }));
+    const answer = (state) => createAnswerIn(page.KonjakuAnswerType.createAnswer, state), eras = [...page.KonjakuPhotoHistory.ERA_KEYS].map((key, i) => ({ key, answer: answer(states[i] ?? states.at(-1)) }));
     let availability;
     await page.KonjakuAnswerPoint.createAnswerPoint({ answerLandform: async () => answer("absent"), findLandCover: async () => answer("absent"), answerPhotoHistory: async () => ({ eras }) })(
       { lon: 139.8, lat: 35.6 }, { onUpdate: (found) => { availability = found.availability; } }).done;

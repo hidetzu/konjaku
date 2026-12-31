@@ -27,10 +27,10 @@ const monument = (distance, id = `m${distance}`) => ({ kind: "monument", id, poi
 const monumentsAt = (...distances) => ({ state: "ok", value: distances.map((distance) => monument(distance)) }), noMonuments = { state: "empty", value: null };
 // 境目の答え。partial は、読めない枚に、もっと近い物が在りうる
 const TO = { key: "waterBody" }, FROM = { key: "formerWater" };
-const boundary = (distance, state = "ok") => ({ state, reason: state === "partial" ? "tileUnread" : null, value: { point: { lon: 139, lat: 35 }, displacement: { distance, direction: "SE" }, from: FROM, to: TO } });
-const noBorder = (state, reason) => ({ state, reason, value: null });
+const boundary = (distance, state = "ok") => ({ state, reason: null, errorCode: state === "partial" ? "serverError" : null, value: { point: { lon: 139, lat: 35 }, displacement: { distance, direction: "SE" }, from: FROM, to: TO } });
+const noBorder = (state, reason, errorCode = null) => ({ state, reason, errorCode, value: null });
 const far = noBorder("empty", "borderBeyondLimit"), outOfView = noBorder("empty", "noBorderWithin");
-const farPartly = noBorder("partial", "borderBeyondLimit"), outOfViewPartly = noBorder("partial", "notFullySeen"), noMapHere = noBorder("absent", "noLandformHere");
+const farPartly = noBorder("empty", "borderBeyondView"), outOfViewPartly = noBorder("empty", "notFullySeen"), noMapHere = noBorder("empty", "noLandformHere");
 
 const monuments = {
   "在る": [monumentsAt(23), "found"],
@@ -51,8 +51,8 @@ const borders = {
   "途中までしか見えず、見つけたものは遠い": [farPartly, "unknown"],
   "足元に区分が無い": [noBorder("empty", "noLandformHere"), "unknown"],
   "足元の地図が無い": [noMapHere, "unknown"],
-  "読めないタイルが在って、見つからない": [noBorder("unreachable", "tileUnread"), "unreachable"],
-  "見つかったが、区分の名が分からない": [noBorder("unreachable", "unknownCode"), "unreachable"],
+  "読めないタイルが在って、見つからない": [noBorder("unreachable", null, "serverError"), "unreachable"],
+  "見つかったが、区分の名が分からない": [noBorder("unreachable", null, "badResponse"), "unreachable"],
   "わけを言わない empty": [noBorder("empty", null), "unreachable"],
   "わけを言わない absent": [noBorder("absent", null), "unreachable"],
   "わけを言わない partial": [noBorder("partial", null), "unreachable"],
@@ -236,7 +236,7 @@ const previousText = {
   const stateWith = (visible, ...maps) => nearbyState(classify({ monument: noMonuments, border: findBorder({ here: maps[0], maps,
     bounds: { northWest: { lon: -0.05, lat: 0.05 }, southEast: { lon: degrees(visible), lat: -0.05 } } }, { lon: 0, lat: 0 }) }));
   const same = mapOf([FROM, -1, 1]), farAway = mapOf([FROM, -1, degrees(700)], [TO, degrees(700), 1]), unnamed = mapOf([FROM, -1, degrees(50)], [null, degrees(50), 1]), beside = mapOf([FROM, -1, degrees(50)], [TO, degrees(50), 1]);
-  const noMap = { state: "absent", value: null }, unread = { state: "unreachable", value: null }, failures = [];
+  const noMap = { state: "absent", value: null }, unread = { state: "unreachable", value: null, errorCode: "serverError" }, failures = [];
   for (const [name, state, expected] of [
     ["ちょうど 500m 先まで読めて、無い", stateWith(500.001, same), "none"], ["499m 先までしか読めない", stateWith(499.9, same), "unknown"],
     ["ちょうど 500m 先まで読めて、見つけたものは遠い", stateWith(500.001, farAway), "none"], ["499m 先までしか読めず、見つけたものは遠い", stateWith(499.9, farAway), "unknown"],
