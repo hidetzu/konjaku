@@ -80,8 +80,33 @@ const OTHERS = {
   "gap.coarse": "このあたりは、まだおおまかな区分しかありません",
   "gap.coarseAfterNote": "いまの地形は、まだおおまかな区分しかありません",
 };
+// 外から取れなかったときの字
+const ERRORS = {
+  "error.absent.landform": "この場所の地形は、まだ分類できていません",
+  "error.absent.landCover": "このあたりは、明治期の地図の範囲の外です",
+  "error.absent.photos": "この場所には、昔の空中写真が残っていません",
+  "error.absent.elevation": "この場所の標高は、記録されていません",
+  "error.absent.soil": "このデータは、この場所の地盤を含んでいません",
+  "error.absent.forecast": "このデータは、この場所の揺れの見込みを含んでいません",
+  "error.unread.landform": "地形分類を、うまく読み込めませんでした",
+  "error.unread.landCover": "明治期の地図を、うまく読み込めませんでした",
+  "error.unread.photos": "昔の空中写真を、うまく読み込めませんでした",
+  "error.unread.elevation": "標高を、うまく読み込めませんでした",
+  "error.unread.addressSearch": "住所を、うまく調べられませんでした",
+  "error.unread.monuments": "災害の碑を、うまく読み込めませんでした",
+  "error.unread.walks": "散歩道を、うまく読み込めませんでした",
+  "error.unread.border": "土地の境目を、うまく読み込めませんでした",
+  "error.unread.soil": "地盤のデータを、うまく読み込めませんでした",
+  "error.unread.forecast": "揺れの見込みのデータを、うまく読み込めませんでした",
+  "error.unread.pastLand": "昔の土地のデータを、うまく読み込めませんでした",
+  "error.partial.landform": "地形分類の一部を、うまく読み込めませんでした",
+  "error.partial.landCover": "明治期の地図の一部を、うまく読み込めませんでした",
+  "error.hint.wait": "少し待って、もう一度お試しください",
+  "error.hint.offline": "電波の届く所で、もう一度お試しください",
+};
 const EXPECTED = {
   ...OTHERS,
+  ...ERRORS,
   ...Object.fromEntries(LAND_COVERS.map(([key, text]) => [`headline.landCover.${key}`, text])),
   ...Object.fromEntries(LANDFORMS.flatMap(([key, , gloss]) => [
     [`headline.landform.${key}`, `ここは、${gloss}`],
@@ -91,8 +116,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 171 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 171);
+test("字の表: 192 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 192);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 

@@ -187,6 +187,30 @@ const MESSAGES = {
   // 明治期の断りの後ろに並ぶとき。「このあたりは」が続くと、同じ話の繰り返しに読める
   "gap.coarseAfterNote": "いまの地形は、まだおおまかな区分しかありません",
 
+  // 外から取れなかったとき。absent は取得先に無い、unread は読めなかった、partial は一部だけ読めなかった。
+  //   absent は「読み込めません」と言わず、unread と partial は「無い」と言わない
+  "error.absent.landform": "この場所の地形は、まだ分類できていません",
+  "error.absent.landCover": "このあたりは、明治期の地図の範囲の外です",
+  "error.absent.photos": "この場所には、昔の空中写真が残っていません",
+  "error.absent.elevation": "この場所の標高は、記録されていません",
+  "error.absent.soil": "このデータは、この場所の地盤を含んでいません",
+  "error.absent.forecast": "このデータは、この場所の揺れの見込みを含んでいません",
+  "error.unread.landform": "地形分類を、うまく読み込めませんでした",
+  "error.unread.landCover": "明治期の地図を、うまく読み込めませんでした",
+  "error.unread.photos": "昔の空中写真を、うまく読み込めませんでした",
+  "error.unread.elevation": "標高を、うまく読み込めませんでした",
+  "error.unread.addressSearch": "住所を、うまく調べられませんでした",
+  "error.unread.monuments": "災害の碑を、うまく読み込めませんでした",
+  "error.unread.walks": "散歩道を、うまく読み込めませんでした",
+  "error.unread.border": "土地の境目を、うまく読み込めませんでした",
+  "error.unread.soil": "地盤のデータを、うまく読み込めませんでした",
+  "error.unread.forecast": "揺れの見込みのデータを、うまく読み込めませんでした",
+  "error.unread.pastLand": "昔の土地のデータを、うまく読み込めませんでした",
+  "error.partial.landform": "地形分類の一部を、うまく読み込めませんでした",
+  "error.partial.landCover": "明治期の地図の一部を、うまく読み込めませんでした",
+  "error.hint.wait": "少し待って、もう一度お試しください",
+  "error.hint.offline": "電波の届く所で、もう一度お試しください",
+
   // 地図の色の説明。1 行が 1 つの色
   "legend.current": "{name}（ここ）",
   "legend.merged": "{name}など",

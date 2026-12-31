@@ -33,6 +33,14 @@ const onePoint = [
   { selector: pairOf(":matches(CallExpression, NewExpression)", argumentNamed), message: "地点は point を 1 つ渡す（public/domain/point/point.js）。" },
 ];
 
+// 取れなかったわけの名は、ERROR_CODE から引く。字で直に書くと、書き間違えても落ちない。refused は別の意味でも使うので、errorCode のそばだけを見る。
+const errorCodeMessage = "取れなかったわけの名は、ERROR_CODE から引く（public/domain/error-code.js）。";
+const errorCodeNames = [
+  "Literal[value=/^(notFound|noConnection|timeout|serverError|tooManyRequests|badResponse)$/]",
+  "Property[key.name='errorCode'] > Literal[value='refused']",
+  "BinaryExpression:has(> MemberExpression[property.name='errorCode'], > Identifier[name='errorCode']) > Literal[value='refused']",
+].map((selector) => ({ selector, message: errorCodeMessage }));
+
 // 定義の無い名を使うと落とす（no-undef）。import を忘れた名や、消した関数の名が残ると、その所を通るまで気づけない。
 //   はじめから在る名は、いま使っている物だけを並べる。新しく使うときに足す。
 const namesOf = (text) => Object.fromEntries(text.split(/\s+/).map((name) => [name, "readonly"]));
@@ -79,10 +87,11 @@ export default [
     },
   },
   // 検査（test/）は見ない。答えを別の計算で出すために、数を 2 つのまま扱う。
-  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js"], rules: { "no-restricted-syntax": ["error", ...onePoint] } },
+  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js"], rules: { "no-restricted-syntax": ["error", ...onePoint, ...errorCodeNames] } },
+  { files: ["public/domain/error-code.js"], rules: { "no-restricted-syntax": ["error", ...onePoint] } },   // 名を決める所
   {
     files: ["public/components/**/*.js"],
-    rules: { "no-restricted-syntax": ["error", ...onePoint, ...componentBoundary] },
+    rules: { "no-restricted-syntax": ["error", ...onePoint, ...errorCodeNames, ...componentBoundary] },
   },
   // .js はモジュール。<script> で読むのは、次の 3 つだけ。
   { files: ["**/*.js"], languageOptions: { sourceType: "module" } },

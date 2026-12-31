@@ -442,8 +442,8 @@ for (const f of htmlFiles) {
   if (texts.some((t) => typeof t !== "string" || t.length < 5)) failures.push(`字を読めていない: ${JSON.stringify(texts)}`);
   else for (const f of screenFiles) {
     const body = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
-    // 見出しの字は、言語ごとの字の表が持つ。noLandClass は、「成り立ち」がまだ共通の字のほうから引くので、両方に在る
-    const moved = f === "text/ja.js" ? [bothUnread, A.MAP.noLandClass] : [];
+    // 見出しの字と、取れなかったときの字は、言語ごとの字の表が持つ。画面がまだ共通の字のほうから引く物は、両方に在り、同じ字でなければ落とす
+    const moved = f === "text/ja.js" ? [bothUnread, A.MAP.noLandClass, A.MAP.tryLater, A.MAP.monumentsUnreadable] : [];
     for (const t of moved) if (!body.includes(`"${t}"`)) failures.push(`${f} に「${t}」が無い（answer.js の字と違うか、見出しが引けない）`);
     for (const t of texts) if (!moved.includes(t) && body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
   }
@@ -491,7 +491,12 @@ for (const f of htmlFiles) {
   for (const f of await readdir(PUB, { recursive: true })) {
     if (!/\.(js|html)$/.test(f) || /^(vendor|data)\//.test(f) || f === "text/words.js") continue;
     seen++;
-    const text = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
+    let text = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
+    // 取れなかったときの字の表には、同じ 2 つが在る。画面がそちらから引くまで、字がそろっていなければ落とす
+    if (f === "text/ja.js") for (const line of [`"error.absent.photos": "${absent}"`, `"error.unread.photos": "${hasFailed}"`]) {
+      if (!text.includes(line)) failures.push(`${f} の字が、words.js と違う: ${line}`);
+      text = text.replace(line, " ");
+    }
     for (const re of hardcoded) { const m = text.match(re); if (m) failures.push(`${f} に直に書いてある: 「${m[0]}」`); }
   }
   for (const [f, apiName] of [["pages/top.js", "photo"], ["pages/deep.js", "photo"], ["pages/deep.js", "photoRecord"]])
