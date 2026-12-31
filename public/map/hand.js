@@ -78,8 +78,7 @@ export const createHand = ({ now, requestFrame, cancelFrame, moveCenter, redraw,
         return true;
       },
       stop,
-      // 触れているあいだは、すべらせない。離したら始まる
-      glideTo({ x, y }) { stopped = { x, y, fraction: 1 }; showSliding(true); },
+      glideTo: drop,   // 触れているあいだは、すべらせない。すぐ着く
       settle, drop, offset,
       shift(dy) { if (stopped?.fraction) stopped.y += dy / stopped.fraction; },
     };

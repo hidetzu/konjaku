@@ -203,12 +203,25 @@ test("settle は見えている所で、drop は着く所で終える。どち�
   assert.deepEqual([center(), calls()], [[-20, 0], []], "すべっていないのに、動いた");
 });
 
-test("触れているあいだに、ほかからすべらせる: 離すまで始めず、離すと着く。引いているあいだは、すぐ着く", () => {
-  const { hand, pass, glide, seen, waitingFrames } = setUp();
-  hand.press(at(10, 10)); glide(100, 0); pass(500);
-  assert.deepEqual([seen(), waitingFrames()], [[0, 0], 0]);
-  hand.release(at(10, 10)); pass(200); assert.deepEqual(seen(), [100, 0]);
-  hand.press(at(10, 10)); hand.move(at(30, 10)); glide(100, 0);
+test("触れているあいだに、ほかからすべらせる: すべらずに、すぐ着く。離しても、そこのまま", () => {
+  const { hand, pass, glide, center, seen, isSliding, waitingFrames, calls } = setUp();
+  hand.press(at(10, 10)); glide(100, 0);
+  assert.deepEqual([seen(), isSliding(), waitingFrames()], [[100, 0], false, 0]);
+  assert.equal(hand.release(at(10, 10)), true, "押したことは、いつもと同じく知らせる");
+  pass(500); assert.deepEqual([center(), seen(), calls()], [[100, 0], [100, 0], []]);
+});
+
+test("触って止めたすべりが在るときも、ほかからすべらせたら、新しい所へすぐ着く。止めた残りは捨てる", () => {
+  const { hand, pass, glide, seen, isSliding, waitingFrames } = setUp();
+  glide(80, 0); pass(60); hand.press(at(10, 10)); glide(100, 0);
+  assert.deepEqual([seen(), isSliding()], [[180, 0], false]);
+  hand.release(at(10, 10)); pass(500);
   assert.deepEqual([seen(), waitingFrames()], [[180, 0], 0]);
+});
+
+test("触れているあいだに着いたあとも、引けば指に付いてくる。引いているあいだに着いたときも同じ", () => {
+  const { hand, glide, seen, waitingFrames } = setUp();
+  hand.press(at(10, 10)); glide(100, 0); hand.move(at(30, 10)); assert.deepEqual(seen(), [80, 0]);
+  glide(100, 0); assert.deepEqual([seen(), waitingFrames()], [[180, 0], 0]);
   hand.move(at(40, 10)); assert.deepEqual(seen(), [170, 0]);
 });
