@@ -203,10 +203,11 @@ test("資料キーで場合分けをするのは、domain/land/ の中だけ", (
   assert.match(readPublic(LANDFORM_FILE), quoted);
 });
 
-test("見出し: 昔の姿を名指す区分だけ、区分名を添えない", () => {
-  const { KonjakuAnswer, KonjakuWords } = loadScreen(LANDFORM_FILE);
+test("見出し: 昔の姿を名指す区分だけ、区分名を添えない。添えない画面は、表を引かずに同じ答え", () => {
+  const { KonjakuAnswer, KonjakuWords } = loadScreen(LANDFORM_FILE), withoutTable = loadScript(["text/words.js", "text/answer.js"], { KonjakuLandform: undefined }).KonjakuAnswer;
   for (const [landform, , , namesPast] of LANDFORMS) {
-    const gloss = KonjakuWords.groundGloss(landform);
+    const place = { landform, meiji: { kind: "none", reason: "absent" } }, gloss = KonjakuWords.groundGloss(landform);
     assert.equal(headOf(KonjakuAnswer, landform), namesPast ? `ここは、${gloss}` : `ここは ${landform}（${gloss}）`);
+    assert.equal(JSON.stringify(withoutTable.lines(place)), JSON.stringify(KonjakuAnswer.lines(place)), landform);
   }
 });

@@ -15,7 +15,9 @@
 // 実行: node scripts/render.mjs
 //   （事前に  npm i --no-save playwright && npx playwright install chromium）
 
+import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { shiftPlace } from "../map-math.mjs";
 // ⚠ **ポートは env で変えられるようにする**（2026-08-22）。
 //   ⚠ 同じ機械で別のワークツリーが実描画を回していると、⚠ **8099 を先に取られる。**
 //   ⚠ そのとき serve.js は EADDRINUSE で死ぬが、⚠ **stdio を捨てているので気づけない。**
@@ -181,6 +183,41 @@ export const expireTimeouts = async (page, isStuck, ms) => {
     quiet = stuck() ? quiet + 1 : 0;
   }
   await page.evaluate((ms) => window.expireTimeouts(ms), ms);
+};
+
+// 画面の部品が import で受け取る関数を、作り物に替える。import した物は、あとから globalThis を書き替えても替わらない。
+//   配る file の返事のうち、name の export だけを替える。画面の中で fakes.<name>.run に入れた物が動く。入れるまでは、本物（fakes.<name>.real）が動く。
+//   通信の返事で同じ答えが作れるときは、そちらを使う。
+//   setup で installFake を呼び、検査の終わりに mustUseFake で、入れた物がどれも呼ばれたことを確かめる。
+export const installFake = async (target, file, name) => {
+  await target.addInitScript((name) => {
+    const calls = []; let current = null;
+    (globalThis.fakes ??= {})[name] = { calls, get run() { return current ?? this.real; },
+      set run(fake) { const at = calls.push(0) - 1; current = (...args) => { calls[at]++; return fake(...args); }; } };
+  }, name);
+  await target.route(`**${file}`, async (r) => {
+    const response = await r.fetch(), code = await response.text();
+    await r.fulfill({ response, body: `${code.replace(new RegExp(`^(export \\{[^}]*?)\\b${name}\\b(?=[,\\s}])`, "m"), `$1callFake as ${name}`)}
+fakes.${name}.real = ${name};
+function callFake(...args) { return fakes.${name}.run(...args); }
+` });
+  });
+};
+export const mustUseFake = async (page, name) => {
+  const calls = await page.evaluate((name) => fakes[name].calls, name);
+  must(calls.every((n) => n > 0), `作り物に替えた ${name} が、呼ばれていない（この検査が何も見ていない）: ${calls} 回`);
+  return calls.length;
+};
+
+// 地形分類の返事を、2 つの区分だけの作り物にする。here から [東へ, 北へ]（m）の所が、いちばん近い境目になる。境目は、そこを通る、向きに直角な線。
+const classCodes = Object.entries(JSON.parse(readFileSync(new URL("../../public/data/landform.json", import.meta.url), "utf8")).codes);
+export const replyLandEdge = (page, here, [east, north], [own, beyond]) => {
+  const m = Math.hypot(east, north), [e, n] = [east / m, north / m], far = 3000;
+  const corner = (along, side) => shiftPlace(here.lon, here.lat, e * along - n * side, n * along + e * side);
+  const areaOf = (name, from, to) => ({ type: "Feature", properties: { code: classCodes.find(([, v]) => v === name)[0] },
+    geometry: { type: "Polygon", coordinates: [[[from, -far], [to, -far], [to, far], [from, far], [from, -far]].map((p) => corner(...p))] } });
+  const body = JSON.stringify({ type: "FeatureCollection", features: [areaOf(own, -far, m), areaOf(beyond, m, far)] });
+  return page.route(/experimental_landformclassification1/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body }));
 };
 
 export function must(cond, msg) { if (!cond) throw new Error(msg); }
