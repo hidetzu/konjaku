@@ -5,7 +5,7 @@
 //   検査（CASES）を出さないファイルが、道具の一覧に無い ／ CASES が 0 件 ／ 同じ名の検査が 2 つ在る ／ 道具の一覧に在るファイルが無い
 //   名の無い検査が在る ／ .mjs でないファイルが在る（.js や .MJS に検査を書いても、読まれない）
 //
-// 走者の終わり方（guardRun）も、ここに置く。ブラウザを立てずに確かめられるように、走者から分けてある。
+// 走者の終わり方（guardRun）と、1 件の上限（within・runLimited）も、ここに置く。ブラウザを立てずに確かめられるように、走者から分けてある。
 import { readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -72,4 +72,24 @@ export function guardRun({ host = process, say = console.log } = {}) {
     stopCollecting: () => { isCollecting = false; },
     arrive: () => { host.exitCode = 0; },
   };
+}
+
+// ---- 1 件の上限 ----
+// 仕事 work を、上限つきで待つ。返すのは { value }（済んだ）、{ error }（投げた）、{ late: true }（上限を過ぎた）のどれか。
+//   過ぎた仕事は、止められないので、待つのをやめるだけ。あとで投げても、だれも困らないように、ここで受けておく
+export function within(work, limit) {
+  let timer;
+  const settled = Promise.resolve().then(work).then((value) => ({ value }), (error) => ({ error }));
+  const late = new Promise((done) => { timer = setTimeout(() => done({ late: true }), limit); });
+  return Promise.race([settled, late]).finally(() => clearTimeout(timer));
+}
+
+// 1 件を、上限つきで流す。body が検査の中身、shoot が落ちたときに残す絵、close が画面を閉じる所。shoot と close には、body の結果を渡す。
+//   body が上限を過ぎても、投げても、絵を残して閉じる所までは進む。絵も閉じるのも、返らないことが在る（画面が固まったとき）ので、それぞれに上限を置く。
+// 返すのは、body の結果（within と同じ形）に、閉じるのが返らなかったか（isCloseStuck）と、閉じる所が投げた物（closeError）を足した物
+export async function runLimited({ body, shoot, close, limit, shootLimit, closeLimit }) {
+  const got = await within(body, limit);
+  if (!("value" in got)) await within(() => shoot(got), shootLimit);
+  const closed = await within(() => close(got), closeLimit);
+  return { ...got, isCloseStuck: closed.late === true, closeError: closed.error };
 }
