@@ -7,7 +7,7 @@
 // none と bad を混ぜない。何も指定していない人に「読み取れませんでした」と言うのは嘘。
 
 // 形の判定を緩めない。緩めると、読めない座標で地図を初期化して別の場所が出る。
-import * as KonjakuPoint from "../point.js";
+import * as KonjakuPoint from "../../domain/point/point.js";
 
 const SHAPE = /^-?[\d.]+,-?[\d.]+$/;
 

@@ -4,7 +4,7 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuNearMap（位置の計算の部品が先）
 
-import * as KonjakuGeo from "../geo.js";
+import * as KonjakuGeo from "../domain/point/geo.js";
 
 const TILE = 256;
 

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuDisplacement } = loadScript("domain/displacement.js"), { distanceBetween, directionBetween } = KonjakuDisplacement;
+const { KonjakuDisplacement } = loadScript("domain/point/displacement.js"), { distanceBetween, directionBetween } = KonjakuDisplacement;
 const TOYOSU = { lon: 139.7967, lat: 35.6553 }, URAYASU = { lon: 139.902, lat: 35.654 };
 const isNear = (actual, expected, tolerance) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} と ${expected}`);
 

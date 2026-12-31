@@ -5,7 +5,7 @@
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuPosition
 
 /**
- * @typedef {import("../domain/point.js").Point} Point
+ * @typedef {import("../domain/point/point.js").Point} Point
  *
  * @typedef {object} SelectedPlace
  * @property {"moving" | "selected"} state  moving は、次の場所を選んでいる途中。前の答えを消してよい合図ではない

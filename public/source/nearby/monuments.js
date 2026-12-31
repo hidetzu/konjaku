@@ -13,7 +13,7 @@
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuMonument
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
-import * as KonjakuPoint from "../../domain/point.js";
+import * as KonjakuPoint from "../../domain/point/point.js";
 
 const { createAnswer } = KonjakuAnswerType, { createPoint } = KonjakuPoint;
 

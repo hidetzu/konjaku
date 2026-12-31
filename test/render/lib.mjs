@@ -221,7 +221,7 @@ export const installFake = async (target, file, name) => {
   await replaceExport(target, file, name, `fakes.${name}.real = ${name};
 function callFake(...args) { return fakes.${name}.run(...args); }`);
 };
-// 入口（pages/*-entry.js）が画面に渡す部品は、こちらで替える。部品がどのファイルへ移っても、名が同じなら届く。
+// 入口が画面に渡す部品は、こちらで替える。部品がどのファイルへ移っても、名が同じなら届く。
 //   file と name は、部品を受け取る関数。地図画面は start。入口が渡していない名なら、画面が動かずに落ちる
 export const fakePart = async (target, file, name, part) => {
   await addFake(target, part);

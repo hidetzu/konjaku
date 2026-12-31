@@ -16,7 +16,7 @@ const { MONUMENT_RANGES, selectNearestMonuments, isNearAnyWalk, findNearbyWalk, 
  * @typedef {import("../../domain/answer.js").Answer<T>} Answer
  */
 /**
- * @typedef {import("../../domain/point.js").Point} Point
+ * @typedef {import("../../domain/point/point.js").Point} Point
  * @typedef {import("../../domain/nearby/nearby.js").NearbyItem} NearbyItem
  * @typedef {import("../../domain/nearby/nearby.js").NearbyState} NearbyState
  * @typedef {() => Promise<Answer<import("../../domain/nearby/nearby.js").Monument[]>>} ReadMonuments  全国の碑

@@ -4,7 +4,7 @@
 // 読み物の骨組みと、要る script は、くわしく画面の HTML から借りる。
 //   ここに写すと 2 つになり、片方だけ直る。広い幅で要るときに 1 回だけ読む。
 import { createButton } from "../components/button/button.js";
-import * as KonjakuPlaceArg from "../domain/place/url.js";
+import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuStatic from "../source/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
 

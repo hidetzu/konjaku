@@ -4,10 +4,10 @@
 //
 // 環境: ブラウザと Node。import で読む
 
-import { isSamePoint } from "../../domain/point.js";
+import { isSamePoint } from "../../domain/point/point.js";
 
 /**
- * @typedef {import("../../domain/point.js").Point} Point
+ * @typedef {import("../../domain/point/point.js").Point} Point
  * @typedef {{ readonly rec: object, readonly next: object | null }} Undo  外した 1 件と、そのすぐ後ろに在った物
  * @typedef {"written" | "unwritable" | "unreadable"} Outcome  unreadable は、在る控えが壊れていて、書かなかった
  *

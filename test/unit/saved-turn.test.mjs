@@ -13,7 +13,7 @@ const open = ({ locks } = {}) => {
     signal.addEventListener("abort", () => reject(new Error("AbortError")));
     requests.push(() => resolve(run()));   // 取り消したあとに順番が来ることも、起こせるようにする
   }) };
-  const { KonjakuSaved: S } = loadScript(["domain/point.js", "domain/displacement.js", "source/saved/saved-places.js"], { AbortController, document: page, navigator: { locks: locks === undefined ? fake : locks },
+  const { KonjakuSaved: S } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "source/saved/saved-places.js"], { AbortController, document: page, navigator: { locks: locks === undefined ? fake : locks },
     setTimeout: (run, ms) => { const timer = { run, ms }; timers.add(timer); return timer; }, clearTimeout: (timer) => timers.delete(timer),
     addEventListener: (name, run) => { listeners[name] = run; } });
   const store = createStore();

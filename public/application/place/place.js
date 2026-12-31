@@ -5,12 +5,12 @@
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuPlace
 
 import * as KonjakuPlaceArg from "./url.js";
-import * as KonjakuPoint from "../point.js";
+import * as KonjakuPoint from "../../domain/point/point.js";
 
 /**
  * hereEarlier は、前に現在地で選んだ場所。いまもそこに居るとは言えない。
  * @typedef {"default" | "link" | "saved" | "map" | "search" | "here" | "hereEarlier"} Origin
- * @typedef {{ readonly point: import("../point.js").Point, readonly origin: Origin }} Place
+ * @typedef {{ readonly point: import("../../domain/point/point.js").Point, readonly origin: Origin }} Place
  * @typedef {"map" | "land" | "meiji" | "photo" | "near"} Mode  いま選べる見かたの名
  */
 

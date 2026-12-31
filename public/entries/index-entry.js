@@ -1,9 +1,9 @@
 // index.html の始まり。部品を作り、画面へ渡して、動かす。1 つでも届かなければ、どれも動かない（HTML に書いた知らせが出る）。
 //   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。source を読んでよいのも、入口だけ
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
-import "./saved-count.js";
-import * as KonjakuTop from "./top.js";
-import "./menu.js";
+import "../pages/saved-count.js";
+import * as KonjakuTop from "../pages/top.js";
+import "../pages/menu.js";
 import * as KonjakuGsiLandCover from "../source/land/gsi-land-cover.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
 import * as KonjakuGsiPhotos from "../source/past/gsi-photos.js";

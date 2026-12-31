@@ -4,7 +4,7 @@
 //
 // 環境: ブラウザと Node。import で読む
 
-import { isSamePoint } from "../../domain/point.js";
+import { isSamePoint } from "../../domain/point/point.js";
 import { QUIET, toOutcome, afterSave, afterRemove, undoToRestore, afterRestore, dropIfStale, fillRecord, fillUndo } from "./saved-notice.js";
 
 /**
@@ -12,7 +12,7 @@ import { QUIET, toOutcome, afterSave, afterRemove, undoToRestore, afterRestore, 
  * @typedef {import("../../domain/answer.js").Answer<T>} Answer
  */
 /**
- * @typedef {import("../../domain/point.js").Point} Point
+ * @typedef {import("../../domain/point/point.js").Point} Point
  * @typedef {import("./saved-notice.js").SavedNotice} SavedNotice
  * @typedef {{ point: Point, landform: Answer<any> | null, landCover: Answer<any> | null }} ShownLand  画面に出ている答えと、その場所。届いていない資料は null
  * @typedef {{ value?: string, gloss?: string, meiji?: string }} SavedLand  控えに残す区分。言い切れない物は、欄ごと入れない

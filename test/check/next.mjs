@@ -775,9 +775,9 @@ else {
       if (/tiles\.json/.test(stripComments(f))) failures.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
     {
-      await import(new URL("../../public/domain/point.js", import.meta.url).href);
-      await import(new URL("../../public/domain/displacement.js", import.meta.url).href);
-      await import(new URL("../../public/domain/geo.js", import.meta.url).href);
+      await import(new URL("../../public/domain/point/point.js", import.meta.url).href);
+      await import(new URL("../../public/domain/point/displacement.js", import.meta.url).href);
+      await import(new URL("../../public/domain/point/geo.js", import.meta.url).href);
       await import(new URL("../../public/source/nearby/monuments.js", import.meta.url).href);
       await import(new URL("../../public/application/nearby/find-nearby.js", import.meta.url).href);
       const { toMonument, createBundle } = await import("../../scripts/monument-bundle.mjs");
@@ -1484,7 +1484,7 @@ else {
     //   ⚠ 説明の JSDoc に `{ state:"足元が無い" }` と書いてあり、⚠ それを拾っていた）。
     const bor = stripComments("domain/land/find-border.js");
     // 判定は 1 か所。同じ問いに答える実装を 2 つ持たない。名が同じ区分を境目にしないことは、境目の答えの検査が実際に通して見る
-    for (const f of ["pages/index-entry.js", "pages/deep-entry.js"]) if (!/createAnswerBorder\(landforms\)/.test(stripComments(f)) || !/\{[^}]*\blandforms\b[^}]*\} = Konjaku[,;]/.test(stripComments(f)))
+    for (const f of ["entries/index-entry.js", "entries/deep-entry.js"]) if (!/createAnswerBorder\(landforms\)/.test(stripComments(f)) || !/\{[^}]*\blandforms\b[^}]*\} = Konjaku[,;]/.test(stripComments(f)))
       failures.push(`${f} が、find-border.js の判定を画面へ渡していない（⚠ 判定を 2 か所に持たない）`);
     // 出せなかったわけを直した字は、どれも計測の側が受け取る 5 つの中に在る。違うと、数えずに捨てられる
     const tallies = [...(stripComments("pages/deep.js").match(/const borderTallies = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+): "([^"]+)"/g)], { BORDERS } = loadScript("source/measure/measure.js").KonjakuMeasure;
@@ -1502,7 +1502,7 @@ else {
     //   ⚠ **`ground.js` と同じ作法で借りる**（⚠ ブラウザ抜きで回る形にしてある）。
     {
       let win = {};
-      try { win = loadScript(["domain/bounds.js", "domain/land/find-border.js"]); }
+      try { win = loadScript(["domain/point/bounds.js", "domain/land/find-border.js"]); }
       catch (e) { failures.push(`find-border.js を読めない: ${e.message}`); }
       const B = win.KonjakuFindBorder;
       if (!B) failures.push("find-border.js の口を読めていない（⚠ この検査が何も見ていない）");
@@ -1882,7 +1882,7 @@ else {
     // ⚠ **縮尺も口が持つ**（⚠ 画面が 16 を直に書かない）
     const top = stripComments("pages/top.js");
     // 範囲で読む口を、実際に呼んでいること。名前が在るだけでは通さない
-    if (!/\breadLandforms\(/.test(top) || !/\breadLandforms = landforms\.readWithin\b/.test(stripComments("pages/index-entry.js")))
+    if (!/\breadLandforms\(/.test(top) || !/\breadLandforms = landforms\.readWithin\b/.test(stripComments("entries/index-entry.js")))
       failures.push("top.js が、範囲で読む口（readWithin）を呼んでいない（別の口で引いている）");
     if (/const Z = 1[0-9]\b/.test(top))
       failures.push("top.js が縮尺を直に書いている（地図の縮尺は basemap.js の ZOOM）");

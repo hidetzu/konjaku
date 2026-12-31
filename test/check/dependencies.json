@@ -1,15 +1,16 @@
 {
   "places": {
-    "public/domain/*.js": {"reads": ["public/domain/*"], "bad": "public/domain/land/x.js", "move": "領域どうしを合わせるのは application/ へ、読むのは source/ へ。計算には、読んだ値を渡す"},
-    "public/domain/nearby/": {"reads": ["public/domain/*", "public/domain/nearby/", "public/domain/land/"], "bad": "public/domain/past/x.js", "move": "ほかの領域と合わせるのは application/ へ、読むのは source/ へ。計算には、読んだ値を渡す"},
-    "public/domain/{領域}/": {"reads": ["public/domain/*", "public/domain/{領域}/"], "bad": "public/domain/land/x.js", "move": "ほかの領域と合わせるのは application/ へ、読むのは source/ へ。計算には、読んだ値を渡す"},
+    "public/domain/*.js": {"reads": ["public/domain/*"], "bad": ["public/domain/land/x.js", "public/domain/point/x.js"], "move": "領域どうしを合わせるのは application/ へ、読むのは source/ へ。計算には、読んだ値を渡す"},
+    "public/domain/point/": {"reads": ["public/domain/point/"], "bad": "public/domain/land/x.js", "move": "点の計算は、ほかを読まない。領域の話は、その領域へ。計算には、読んだ値を渡す"},
+    "public/domain/nearby/": {"reads": ["public/domain/*", "public/domain/point/", "public/domain/nearby/", "public/domain/land/"], "bad": "public/domain/past/x.js", "move": "ほかの領域と合わせるのは application/ へ、読むのは source/ へ。計算には、読んだ値を渡す"},
+    "public/domain/{領域}/": {"reads": ["public/domain/*", "public/domain/point/", "public/domain/{領域}/"], "bad": "public/domain/land/x.js", "move": "ほかの領域と合わせるのは application/ へ、読むのは source/ へ。計算には、読んだ値を渡す"},
     "public/application/": {"reads": ["public/domain/", "public/application/"], "bad": "public/source/x.js", "move": "資料を読む口は、引数で受け取る"},
     "public/source/": {"reads": ["public/domain/", "public/source/"], "bad": "public/text/x.js", "move": "文は text/ へ（source は理由の名だけを返す）"},
     "public/text/": {"reads": ["public/domain/", "public/text/"], "bad": "public/source/x.js", "move": "境や計算は domain/ へ。読んだ値は、引数で受け取る"},
     "public/components/": {"reads": ["public/text/", "public/components/"], "bad": "public/map/x.js", "move": "要る物は、部品を作る側（pages/ か map/）から渡す"},
-    "public/pages/*-entry.js": {"reads": ["public/application/", "public/text/", "public/components/", "public/map/", "public/pages/", "public/source/", "public/domain/geo.js", "public/domain/place/url.js", "public/domain/point.js", "public/domain/displacement.js", "public/domain/bounds.js"], "bad": "public/domain/past/x.js", "move": "判断は application/ を通す"},
-    "public/pages/": {"reads": ["public/application/", "public/text/", "public/components/", "public/map/", "public/pages/", "public/domain/geo.js", "public/domain/place/url.js", "public/domain/point.js", "public/domain/displacement.js", "public/domain/bounds.js"], "bad": "public/source/x.js", "move": "判断は application/ を通す。source は、画面の入口（pages/*-entry.js）が渡す"},
-    "public/map/": {"reads": ["public/application/", "public/text/", "public/components/", "public/map/", "public/vendor/", "public/domain/geo.js", "public/domain/place/url.js", "public/domain/point.js", "public/domain/displacement.js", "public/domain/bounds.js"], "bad": "public/pages/x.js", "move": "判断は application/ を通す。source は、画面の入口（pages/*-entry.js）が渡す"},
+    "public/entries/": {"reads": ["public/application/", "public/text/", "public/components/", "public/map/", "public/pages/", "public/source/", "public/domain/point/"], "bad": ["public/domain/past/x.js", "public/entries/saved-entry.js"], "move": "判断は application/ を通す"},
+    "public/pages/": {"reads": ["public/application/", "public/text/", "public/components/", "public/map/", "public/pages/", "public/domain/point/"], "bad": "public/source/x.js", "move": "判断は application/ を通す。source は、画面の入口（entries/）が渡す"},
+    "public/map/": {"reads": ["public/application/", "public/text/", "public/components/", "public/map/", "public/vendor/", "public/domain/point/"], "bad": "public/pages/x.js", "move": "判断は application/ を通す。source は、画面の入口（entries/）が渡す"},
     "public/vendor/": {"reads": ["public/vendor/"], "bad": "public/map/x.js", "move": "外から来た物は、中を変えない"},
     "server/": {"reads": ["public/domain/", "server/"], "bad": "public/text/x.js", "move": "画面と同じ計算は domain/ から借りる"},
     "scripts/": {"reads": ["public/domain/", "scripts/"], "bad": "public/text/x.js", "move": "画面やサーバーと同じ計算は domain/ から借りる"}

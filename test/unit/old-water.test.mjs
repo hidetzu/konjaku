@@ -17,7 +17,7 @@ const makeArea = (points, more = {}) => {
     tiles.get(`${Math.floor(X / 256)},${Math.floor(Y / 256)}`)[(Y % 256) * 256 + X % 256] = classIndex(className); }
   return { x0: 10, y0: 10, x1: 12, y1: 12, tiles, hasUnread: false, ...more };
 };
-const { KonjakuGeo, KonjakuDisplacement } = loadScript(["domain/displacement.js", "domain/geo.js"]);
+const { KonjakuGeo, KonjakuDisplacement } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]);
 const pointAt = ({ x, y }) => ({ lon: KonjakuGeo.longitude(x / 256, 16), lat: KonjakuGeo.latitude(y / 256, 16) });
 const OPEN_WATER = "河川・湖沼・海面";
 const findRounded = (r) => { const v = findNearestWater(here, r, isWater); return v && { px: Math.round(v.px), east: v.x - here.x, south: v.y - here.y }; };

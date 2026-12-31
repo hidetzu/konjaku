@@ -14,10 +14,10 @@ const HOST = "http://localhost/";
 const TOMIOKA = { lon: 139.7996, lat: 35.6719 };   // 碑と散歩道が、どちらも近くに在る
 // 近くの部品より先に、地図画面の HTML が読む計算の部品
 const BEFORE = scriptsOf(readPublic("index.html"))
-  .filter((file) => /^(domain\/(point|displacement|answer|bounds|land\/landform)|text\/words|text\/answer|text\/land-names|source\/static-json|application\/position|map\/near-late)\.js$/.test(file));
+  .filter((file) => /^(domain\/(point\/(?:point|displacement|bounds)|answer|land\/landform)|text\/words|text\/answer|text\/land-names|source\/static-json|application\/position|map\/near-late)\.js$/.test(file));
 
 // 碑と散歩道を読む部品。入口に書いた住所と名で、本物を作る
-const READERS = [...readPublic("pages/index-entry.js").matchAll(/^const (loadRead\w+) = createLateSource\("(\.\/[^"]+)", "(\w+)", \{ fetchFile \}\);$/gm)].map(([, name, file, create]) => ({ name, file, create }));
+const READERS = [...readPublic("entries/index-entry.js").matchAll(/^const (loadRead\w+) = createLateSource\("(\.\/[^"]+)", "(\w+)", \{ fetchFile \}\);$/gm)].map(([, name, file, create]) => ({ name, file, create }));
 
 // どう触っても落ちない物。入れた値は覚える
 const createStub = (kept = {}) => new Proxy(function () {}, {

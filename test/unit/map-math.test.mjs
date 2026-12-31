@@ -42,8 +42,8 @@ test("1 画素の広さと、m でずらした所が、文書の値と合う", (
   near(lon, 2000 / METERS_PER_DEGREE, 1e-9, "東へ"); near(60 - lat, 1000 / METERS_PER_DEGREE, 1e-9, "南へ");
 });
 
-test("public/domain/geo.js も、同じ文書の例と合う", () => {
-  const { position, longitude, latitude, radius } = loadScript(["domain/displacement.js", "domain/geo.js"]).KonjakuGeo;
+test("public/domain/point/geo.js も、同じ文書の例と合う", () => {
+  const { position, longitude, latitude, radius } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]).KonjakuGeo;
   assert.equal(radius, EARTH_RADIUS_M);
   for (const [name, lon, lat, z, tile] of TILES) {
     const p = position({ lon, lat }, z);

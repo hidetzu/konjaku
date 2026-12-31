@@ -1,9 +1,9 @@
-// 位置の計算。緯度経度と地図の上の位置の行き来と、面の中か。2 点の距離と方角は domain/displacement.js。
+// 位置の計算。緯度経度と地図の上の位置の行き来と、面の中か。2 点の距離と方角は、となりの部品が持つ。
 //
 // 地図の上の位置は、拡大の段 z でのタイルの番号で、端数まで持つ。画素で要るときは、使う側が 256 を掛ける。
 // 画面・通信・字は持たない。入れた数だけで答えが決まる。
 //
-// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuGeo（domain/displacement.js が先）
+// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuGeo（距離と方角の部品が先）
 
 import * as KonjakuDisplacement from "./displacement.js";
 
@@ -33,7 +33,7 @@ const tilesWithin = ({ northWest, southEast }, z) => {
   return tiles;
 };
 
-// 地球の半径（m）。地図のタイルと同じもの。数は、距離と同じ domain/displacement.js の 1 つを使う。
+// 地球の半径（m）。地図のタイルと同じもの。数は、距離の計算と同じ 1 つを使う。
 const radius = KonjakuDisplacement.EARTH_RADIUS;
 // タイル 1 枚が、その緯度で何 m か。
 const tileWidthM = (lat, z) => 2 * Math.PI * radius * Math.cos(lat * Math.PI / 180) / 2 ** z;

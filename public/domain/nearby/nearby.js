@@ -4,9 +4,9 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuNearby
 
-import * as KonjakuBounds from "../bounds.js";
-import * as KonjakuDisplacement from "../displacement.js";
-import * as KonjakuPoint from "../point.js";
+import * as KonjakuBounds from "../point/bounds.js";
+import * as KonjakuDisplacement from "../point/displacement.js";
+import * as KonjakuPoint from "../point/point.js";
 
 const { formatPoint } = KonjakuPoint, { distanceBetween, directionBetween } = KonjakuDisplacement, { createBounds, clampPoint } = KonjakuBounds;
 
@@ -14,8 +14,8 @@ const { formatPoint } = KonjakuPoint, { distanceBetween, directionBetween } = Ko
  * @typedef {object} NearbyItem
  * @property {"monument" | "landmark" | "border"} kind
  * @property {string} id  地図の印と、一覧の行を結ぶ
- * @property {import("../point.js").Point} point
- * @property {import("../displacement.js").Displacement} displacement  選んだ場所から見た隔たり
+ * @property {import("../point/point.js").Point} point
+ * @property {import("../point/displacement.js").Displacement} displacement  選んだ場所から見た隔たり
  * @property {object} subject  元の物。字を作る所だけが、kind を見て開く
  */
 
@@ -41,7 +41,7 @@ const sortByDistance = (items) => [...items].sort((a, b) => a.displacement.dista
 /**
  * @typedef {object} Monument
  * @property {string} id
- * @property {import("../point.js").Point} point
+ * @property {import("../point/point.js").Point} point
  * @property {string} name
  * @property {string} disasterKind
  * @property {string} disasterName  国土地理院の字のまま
@@ -63,13 +63,13 @@ const selectNearestMonuments = (monuments, point, { radius, limit }) =>
 // ---- 散歩道。道の札（どの道の何番か、いちばん近い目印まで）は、これで書く
 
 /**
- * @typedef {{ readonly id: string, readonly number: number, readonly name: string, readonly point: import("../point.js").Point }} Landmark
+ * @typedef {{ readonly id: string, readonly number: number, readonly name: string, readonly point: import("../point/point.js").Point }} Landmark
  * @typedef {{ readonly id: string, readonly name: string, readonly landmarks: readonly Landmark[] }} Walk  並びは番号の順
  *
  * @typedef {object} NearbyWalk
  * @property {Walk} walk
  * @property {Landmark} nearest
- * @property {import("../displacement.js").Displacement} displacement  選んだ場所から、いちばん近い目印まで
+ * @property {import("../point/displacement.js").Displacement} displacement  選んだ場所から、いちばん近い目印まで
  * @property {number | null} currentNumber  選んだ場所が目印そのものなら、その番号
  */
 

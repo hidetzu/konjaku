@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { findNearbyWith, loadScript } from "./lib.mjs";
 import { METERS_PER_DEGREE as degreesToM } from "../map-math.mjs";
 
-const { KonjakuDisplacement } = loadScript("domain/displacement.js");
+const { KonjakuDisplacement } = loadScript("domain/point/displacement.js");
 const { directionBetween } = KonjakuDisplacement, { findBorder } = loadScript("domain/land/find-border.js").KonjakuFindBorder;
 const page = loadScript("application/nearby/find-nearby.js");
 const { BORDER, bearingNames } = loadScript("text/answer.js").KonjakuAnswer;

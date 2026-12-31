@@ -43,7 +43,7 @@ export const screen = [
   { file: "404.html", root: true },
 ];
 
-// 始まりのファイル（pages/*-entry.js）が最後まで動かなかったら、そう言う。ほかのファイルが何も届かなくても出るように、HTML に直に書く。
+// 始まりのファイルが最後まで動かなかったら、そう言う。ほかのファイルが何も届かなくても出るように、HTML に直に書く。
 //   CSP を足すときは、この script を許す（hash か nonce）。止めると、読み込めなかったことを誰も言わなくなる。
 const loadFailedScript = `<script>
 document.addEventListener("DOMContentLoaded", function () {

@@ -12,9 +12,9 @@
 //   場所を替えるときは、器ごと新しくする。遅れて届いた前の場所の答えは、
 //   外した器にしか書けないので、いまの場所に混ざらない。
 //   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
-import * as KonjakuBounds from "../domain/bounds.js";
-import * as KonjakuNearMap from "../domain/nearby/map-range.js";
-import * as KonjakuPlaceArg from "../domain/place/url.js";
+import * as KonjakuBounds from "../domain/point/bounds.js";
+import * as KonjakuNearMap from "../map/map-range.js";
+import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuLand from "../source/land.js";
 import * as KonjakuGround from "../source/land/ground.js";
@@ -82,7 +82,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
   async function draw() {
     if (arg.state !== "ok") {
-      // 場所が無い／読めない。どちらも「その場所が存在しない」ではない（domain/place/url.js）
+      // 場所が無い／読めない。どちらも「その場所が存在しない」ではない
       glossEl.textContent = arg.state === "bad"
         ? "この住所は読み取れませんでした"
         : "場所が選ばれていません";
@@ -656,7 +656,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
 };
 
 // ---- /deep の画面 ----
-//   場所は URL から。読む口は domain/place/url.js の 1 か所（同じ問いに答える実装を 2 つ持たない）。
+//   場所は URL から。読む口は 1 か所（同じ問いに答える実装を 2 つ持たない）。
 //   器が HTML に在るのは /deep だけ。/saved では、read-wide.js が器を作って呼ぶ。
 const start = ({ drawDeep, track }) => {
   const root = document.getElementById("doc");

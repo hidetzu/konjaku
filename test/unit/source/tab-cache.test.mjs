@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuTabCache, KonjakuAnswerType } = loadScript(["domain/point.js", "domain/answer.js", "source/tab-cache.js"]);
+const { KonjakuTabCache, KonjakuAnswerType } = loadScript(["domain/point/point.js", "domain/answer.js", "source/tab-cache.js"]);
 const { createAnswer } = KonjakuAnswerType, POINT = { lon: 139.7967, lat: 35.6553 }, KEY = "konjaku:land:v3:35.65530,139.79670";
 const createStorage = (entries = {}) => {
   const kept = new Map(Object.entries(entries));

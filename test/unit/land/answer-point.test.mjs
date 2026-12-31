@@ -170,7 +170,7 @@ test("知らない形の答えは、どれも「読めない」。「無い」�
 });
 
 test("壊れた控えがタブに在っても、「無い」と言わず「読めない」と言う。見かたの状態も、画面へ渡す字も", async () => {
-  const loaded = loadScript(["domain/point.js", "domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "map/mode-bar.js", "text/land-names.js"]);
+  const loaded = loadScript(["domain/point/point.js", "domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "map/mode-bar.js", "text/land-names.js"]);
   const refuse = async () => { throw new Error("控えが在るのに読みに行った"); };
   for (const [name, answer] of Object.entries(STRANGE)) {
     const kept = JSON.stringify({ landform: answer, landCover: answer }), keep = loaded.KonjakuTabCache.createTabCache(() => ({ getItem: () => kept, setItem: refuse }));
@@ -183,7 +183,7 @@ test("壊れた控えがタブに在っても、「無い」と言わず「読�
 });
 
 test("控えのどの 1 か所が欠けても、例外で止まらず、在った区分を「無い」と言わない。添え物だけが欠けたときは、区分を答える", () => {
-  const loaded = loadScript(["domain/point.js", "domain/answer.js", "domain/land/landform.js", "domain/land/land-cover.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "map/mode-bar.js", "text/words.js", "text/answer.js", "text/headline.js"]);
+  const loaded = loadScript(["domain/point/point.js", "domain/answer.js", "domain/land/landform.js", "domain/land/land-cover.js", "domain/land/select-headline.js", "application/land/answer-point.js", "source/tab-cache.js", "source/land.js", "map/mode-bar.js", "text/words.js", "text/answer.js", "text/headline.js"]);
   const { toLandformView, toLandCoverView } = loaded.KonjakuLandNames, tile = "https://tiles.example/1.geojson", why = { why: "成り立ち", risk: "起こりうること" };
   const made = createAnswer({ state: "ok", value: { key: "filledLand", displayKey: "filledLand" }, evidence: { tile, code: "11004" } });
   const landform = createAnswer({ state: "ok", value: { natural, artificial: made, isCoarse: false, origins: { natural: why, artificial: why } }, evidence: { tile, zoom: 16, code: "10904" } });

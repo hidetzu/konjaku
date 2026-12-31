@@ -10,7 +10,7 @@
 //
 // 環境: import で読む。橋は globalThis.KonjakuHint
 
-import * as KonjakuGeo from "../domain/geo.js";
+import * as KonjakuGeo from "../domain/point/geo.js";
 
 const boundsOf = (geometry) => {
   let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;

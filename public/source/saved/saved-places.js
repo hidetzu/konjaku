@@ -4,7 +4,7 @@
 // 文言を持たない。数と意味だけ。「きょう」「きのう」のような言い方は、画面側が決める。
 
 // 版。控えた形が変わったら上げる。上げると前の版は読まれない（混ざらない）
-import * as KonjakuPoint from "../../domain/point.js";
+import * as KonjakuPoint from "../../domain/point/point.js";
 import * as KonjakuSavedPlaces from "../../domain/saved/saved-places.js";
 
 const { SAME_M, findAt, add, remove, takeOut, putBack, merge } = KonjakuSavedPlaces;   // 使う画面を替えるまで、ここからも渡す

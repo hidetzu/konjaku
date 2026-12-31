@@ -1,7 +1,7 @@
 // どのページでも、script が HTML に書いた順に走ること。全部の頼みがそろってから、あとに書いた物から順に届けて、届いた順に走らないことを見る。
 //
 // 部品は globalThis に名を置き、あとの物がそれを読む。defer と module は、同じ列に並ぶ。順が入れ替わると、画面ごと止まる。
-// 始まりのファイル（pages/*-entry.js）の中の部品も、書いた順に数える。
+// 始まりのファイルの中の部品も、書いた順に数える。
 import { readFileSync, readdirSync } from "node:fs";
 import { NEXT_BASE, must } from "./lib.mjs";
 
@@ -9,7 +9,7 @@ export const CASES = [];
 const PUBLIC = new URL("../../public/", import.meta.url);
 
 const partsOf = (path) => (/\/\w+-entry\.js$/.test(path)
-  ? [...readFileSync(new URL(`.${path}`, PUBLIC), "utf8").matchAll(/^import "\.\/([^"]+)";$/gm)].map((m) => `/pages/${m[1]}`) : []);
+  ? [...readFileSync(new URL(`.${path}`, PUBLIC), "utf8").matchAll(/^import "(\.\/[^"]+|\.\.\/pages\/[^"]+)";$/gm)].map((m) => new URL(m[1], `${NEXT_BASE}${path}`).pathname) : []);
 
 for (const file of readdirSync(PUBLIC).filter((f) => f.endsWith(".html"))) {
   const tags = [...readFileSync(new URL(file, PUBLIC), "utf8").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => new URL(m[1], `${NEXT_BASE}/`).pathname);

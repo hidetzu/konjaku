@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPlaceArg, KonjakuPlace } = loadScript("domain/place/place.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
+const { KonjakuPlaceArg, KonjakuPlace } = loadScript("application/place/place.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
 
 const MODES = ["map", "land", "meiji", "photo", "near"], LINK = "35.65360,139.90210";
 // 名: [覚えた字, 計測の入口, 見かた, 答えを出していたか, 開いた URL の場所, 画面の字]

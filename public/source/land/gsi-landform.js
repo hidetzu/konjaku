@@ -4,8 +4,8 @@
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuGsiLandform
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
-import * as KonjakuBounds from "../../domain/bounds.js";
-import * as KonjakuGeo from "../../domain/geo.js";
+import * as KonjakuBounds from "../../domain/point/bounds.js";
+import * as KonjakuGeo from "../../domain/point/geo.js";
 import * as KonjakuLandform from "../../domain/land/landform.js";
 
 const { createAnswer } = KonjakuAnswerType, { createLandformTable, findLandform } = KonjakuLandform;

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuGeo } = loadScript(["domain/displacement.js", "domain/geo.js"]);
+const { KonjakuGeo } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]);
 const { boundsOf, shapeNameAt, pixelNameAt, placeHint } = loadScript("map/hint.js", { KonjakuGeo }).KonjakuHint;
 const withBounds = (shape) => ({ ...shape, bounds: boundsOf(shape.geometry) });
 const ring = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];

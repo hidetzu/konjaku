@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 import { METERS_PER_DEGREE, shiftPlace } from "../map-math.mjs";
 
-const { KonjakuBounds } = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js"]);
+const { KonjakuBounds } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js"]);
 const { createBounds, createBoundsAround, containsPoint, clampPoint, distanceToEdge } = KonjakuBounds;
 const at = (lon, lat) => ({ lon, lat }), plain = (value) => JSON.parse(JSON.stringify(value));
 const BOX = createBounds(at(139, 36), at(140, 35));

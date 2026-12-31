@@ -10,7 +10,7 @@
 
 // 届かなかった物だけを頼み直す。だから、この一覧の部品どうしは、読み込んだ時点では使い合わず、呼ばれてから使う。
 //   使うと、相手が届かなかったときに止まったまま「届いた」と数えられ、「調べ直す」を 2 回押すまで直らない（test/unit/late-parts-retry.test.mjs が見る）。
-//   画面の HTML が先に読む部品（point.js・answer.js など）は、読み込んだ時点で使ってよい。
+//   画面の HTML が先に読む部品（点の部品・answer.js など）は、読み込んだ時点で使ってよい。
 import * as KonjakuStatic from "../source/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
 

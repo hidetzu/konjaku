@@ -80,12 +80,12 @@ test("near-late.js があとから読む部品は、どれも module（ふつう
 test("near-late.js の一覧に、あとから読む部品が import する物が、全部在る", () => {
   const importsOf = (file) => [...read(file).matchAll(/^(?:import|export)\b[^;"']*["'](\.[^"']+)["']/gm)].map((m) => posix.join(posix.dirname(file), m[1]));
   const reach = (from) => { const seen = new Set(from), todo = [...from]; while (todo.length) for (const to of importsOf(todo.pop())) if (!seen.has(to)) { seen.add(to); todo.push(to); } return seen; };
-  const early = reach(["pages/index-entry.js"]);
+  const early = reach(["entries/index-entry.js"]);
   const late = [...read("map/near-late.js").match(/const components = \[([\s\S]*?)\];/)[1].matchAll(/"\.\/([^"]+\.js)"/g)].map((m) => m[1]);
   assert.ok(late.includes("map/near-mode.js") && early.has("map/near-late.js"), "一覧を読めていない（この検査は何も見ていない）");
   assert.deepEqual([...reach(late)].filter((f) => !early.has(f) && !late.includes(f)), [], "一覧に足す");
   // 入口が住所を書いて渡す 2 本は、1 本ずつ届いたのを確かめて読む。だから、まだ読んでいない物を import しない
-  const readers = [...read("pages/index-entry.js").matchAll(/createLateSource\("\.\/([^"]+\.js)"/g)].map((m) => m[1]);
+  const readers = [...read("entries/index-entry.js").matchAll(/createLateSource\("\.\/([^"]+\.js)"/g)].map((m) => m[1]);
   assert.deepEqual(readers, ["source/nearby/monuments.js", "source/nearby/walks.js"]);
   for (const file of readers) assert.deepEqual([early.has(file), [...reach([file])].filter((f) => f !== file && !early.has(f))], [false, []], `${file} を先に読んでいるか、まだ読んでいない物を import している`);
   for (const file of late.filter((f) => f.startsWith("components/")))
@@ -113,7 +113,7 @@ test("入口に書いてよい物を、見分ける", () => {
 const namesIn = (list) => list.split(",").map((name) => name.trim()).filter(Boolean).sort();
 const usedIn = (code) => [...new Set([...code.matchAll(/\bparts\.(\w+)/g)].map((m) => m[1]))].sort();
 test("入口が渡す部品の名と、画面が使う名が、過不足なく同じ", () => {
-  const given = (entry, call) => namesIn(read(`pages/${entry}`).match(new RegExp(`\\b${call}\\(\\{([^}]*)\\}\\);`))[1]);
+  const given = (entry, call) => namesIn(read(`entries/${entry}`).match(new RegExp(`\\b${call}\\(\\{([^}]*)\\}\\);`))[1]);
   assert.deepEqual(given("index-entry.js", "KonjakuTop\\.start"), usedIn(read("pages/top.js")), "地図画面");
   assert.deepEqual(given("deep-entry.js", "KonjakuDeep\\.createDeepPage"), usedIn(read("pages/deep.js")), "くわしく画面");
   assert.deepEqual(given("deep-entry.js", "KonjakuDeep\\.start"), namesIn(read("pages/deep.js").match(/^const start = \(\{([^}]*)\}\)/m)[1]), "くわしく画面の始まり");
@@ -123,14 +123,14 @@ test("入口が渡す部品の名と、画面が使う名が、過不足なく�
 test("始まりのファイルは 1 つで、部品を全部読んだあとに、動いた印を付ける", () => {
   for (const [page, name] of Object.entries(STARTS)) {
     const scripts = [...read(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ["pages/theme.js", ...(EARLY[page] ?? []), `pages/${name}-entry.js`], `${page}: 始まりのほかに、欠けても黙っている script が在る`);
-    const lines = read(`pages/${name}-entry.js`).trimEnd().split("\n").filter((l) => l && !l.startsWith("//"));
+    assert.deepEqual(scripts, ["pages/theme.js", ...(EARLY[page] ?? []), `entries/${name}-entry.js`], `${page}: 始まりのほかに、欠けても黙っている script が在る`);
+    const lines = read(`entries/${name}-entry.js`).trimEnd().split("\n").filter((l) => l && !l.startsWith("//"));
     assert.match(lines.at(-1), /^document\.documentElement\.dataset\.started = "";/, `${name}-entry.js が、動いた印を付けない（いつも知らせが出る）`);
     assert.ok(lines.length > 2, `${name}-entry.js に、読む部品が無い`);
     assert.deepEqual(notWiring(lines.slice(0, -1)), [], `${name}-entry.js に、書いてよい物のほかが在る`);
   }
   const marking = readdirSync(PUBLIC, { recursive: true }).map(String).filter((f) => f.endsWith(".js") && read(f).includes("dataset.started"));
-  assert.deepEqual(marking.sort(), Object.values(STARTS).map((n) => `pages/${n}-entry.js`).sort(), "動いた印を、ほかのファイルも付けている（途中で止まっても、知らせが出ない）");
+  assert.deepEqual(marking.sort(), Object.values(STARTS).map((n) => `entries/${n}-entry.js`).sort(), "動いた印を、ほかのファイルも付けている（途中で止まっても、知らせが出ない）");
 });
 
 test("知らせは 4 つの画面で同じ字で、出す script は HTML の中、CSS より前に在る", () => {

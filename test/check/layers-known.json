@@ -8,7 +8,7 @@
   "public/map/basemap.js": ["public/source/verify.js"],
   "public/map/near-late.js": ["public/source/static-json.js"],
   "public/pages/about.js": ["public/source/measure/measure-send.js"],
-  "public/pages/deep.js": ["public/domain/nearby/map-range.js","public/source/land.js","public/source/land/ground.js","public/source/saved/saved-places.js","public/source/verify.js","端末の控え: localStorage","通信: fetch"],
+  "public/pages/deep.js": ["public/source/land.js","public/source/land/ground.js","public/source/saved/saved-places.js","public/source/verify.js","端末の控え: localStorage","通信: fetch"],
   "public/pages/read-wide.js": ["public/source/static-json.js","通信: fetch"],
   "public/pages/saved-count.js": ["public/source/saved/saved-places.js","端末の控え: localStorage"],
   "public/pages/saved-page.js": ["public/domain/saved/share-code.js","public/source/measure/measure-send.js","public/source/saved/saved-places.js","public/source/static-json.js","端末の控え: localStorage","端末の控え: sessionStorage","通信: fetch"],

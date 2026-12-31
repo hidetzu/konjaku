@@ -4,8 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuNearby, KonjakuFindBorder, KonjakuAnswerType, KonjakuBounds } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js",
-  "domain/bounds.js", "domain/answer.js", "domain/land/find-border.js", "domain/nearby/nearby.js"]);
+const { KonjakuNearby, KonjakuFindBorder, KonjakuAnswerType, KonjakuBounds } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/geo.js",
+  "domain/point/bounds.js", "domain/answer.js", "domain/land/find-border.js", "domain/nearby/nearby.js"]);
 const { NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, summarizeNearby, isNearestCertain } = KonjakuNearby;
 const { findBorder, REQUIRED_VIEW } = KonjakuFindBorder, { createAnswer } = KonjakuAnswerType;
 

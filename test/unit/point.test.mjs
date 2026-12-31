@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPoint } = loadScript("domain/point.js"), { createPoint, formatPoint, isSamePoint } = KonjakuPoint;
+const { KonjakuPoint } = loadScript("domain/point/point.js"), { createPoint, formatPoint, isSamePoint } = KonjakuPoint;
 const TOYOSU = createPoint({ lon: 139.7967, lat: 35.6553 }), URAYASU = createPoint({ lon: 139.902, lat: 35.654 });
 
 // 点の操作を増やす前に、点のことか、隔たりか、使う側の決まりかを考える

@@ -18,14 +18,14 @@
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuPosition from "../application/position.js";
-import * as KonjakuBounds from "../domain/bounds.js";
-import * as KonjakuDisplacement from "../domain/displacement.js";
-import * as KonjakuGeo from "../domain/geo.js";
+import * as KonjakuBounds from "../domain/point/bounds.js";
+import * as KonjakuDisplacement from "../domain/point/displacement.js";
+import * as KonjakuGeo from "../domain/point/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
 import * as KonjakuLegend from "../domain/land/legend.js";
 import * as KonjakuOldWater from "../domain/land/nearest-water.js";
-import * as KonjakuPlaceArg from "../domain/place/url.js";
-import * as KonjakuPoint from "../domain/point.js";
+import * as KonjakuPlaceArg from "../application/place/url.js";
+import * as KonjakuPoint from "../domain/point/point.js";
 import * as KonjakuBasemap from "../map/basemap.js";
 import * as KonjakuHint from "../map/hint.js";
 import * as KonjakuModeBar from "../map/mode-bar.js";
@@ -87,7 +87,7 @@ const start = (parts) => {
   const centerPoint = () => createPoint({ lon: Math.max(-180, Math.min(180, px2lon(cx))), lat: px2lat(cy) });
 
   // ⚠ **いま画面の真ん中に在る座標**。⚠ **正本はここ 1 つ**（`.claude/rules/javascript.md`）。
-  // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（`domain/place/url.js` が読む）。
+  // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（URL を読む部品が読む）。
   //   ⚠ **無ければ豊洲。**⚠ **位置情報は、⚠ 押されるまで求めない。**
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
 
@@ -1068,7 +1068,7 @@ const start = (parts) => {
 
   // ---- この場所を共有 ----
   //
-  // URL には元から座標が入る（?ll=）。読む口も書く口も domain/place/url.js の 1 か所にある。
+  // URL には元から座標が入る（?ll=）。読む口も書く口も 1 か所にある。
   //   ここは呼ぶだけ。同じ問いに答える実装を 2 つ持たない（CLAUDE.md §3）。
   //
   // 年代は送らない（2026-08-29。Owner 判断）。送るのは場所だけ。
@@ -1090,7 +1090,7 @@ const start = (parts) => {
   function drawShare() {
     // 判定が出ていない場所は送らせない（開いた人が何も読めない）
     shareBtn.hidden = !hereName;
-    // 深掘りの行き先にも、いまの場所を入れる。URL の組み立ては domain/place/url.js の 1 か所
+    // 深掘りの行き先にも、いまの場所を入れる。URL の組み立ては 1 か所
     const q = KonjakuPlaceArg.placeLink(answerPoint);
     //   判定が読めなくても出す（読み物の側が、読めた資料だけで答える）。隠すのは、場所がまだ無いときだけ。
     deepLink.href = "./deep" + q;

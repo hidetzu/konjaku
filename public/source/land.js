@@ -6,7 +6,7 @@
 
 // 版。控えた形が変わったら上げる。上げると前の版は読まれない（混ざらない）
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
-import * as KonjakuPoint from "../domain/point.js";
+import * as KonjakuPoint from "../domain/point/point.js";
 import * as Konjaku from "./verify.js";
 
 const V = "v2";

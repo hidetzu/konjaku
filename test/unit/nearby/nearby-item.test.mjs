@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuNearby, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/point.js", "domain/displacement.js", "domain/bounds.js", "domain/nearby/nearby.js"]);
+const { KonjakuNearby, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "domain/nearby/nearby.js"]);
 const { createNearbyItem, createBorderItem, sortByDistance, summarizeNearby, isNearestCertain } = KonjakuNearby;
 const { createAnswer } = KonjakuAnswerType;
 

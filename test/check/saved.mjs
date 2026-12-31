@@ -23,7 +23,7 @@ const src = readFileSync(join(NEXT, "source/saved/saved-places.js"), "utf8");
 // ⚠ **器に、⚠ ブラウザにも Node にも在るものだけを渡す。**
 //   ⚠ **端末の控えが使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
 //   ⚠ **DOM も `localStorage` も渡さない。**⚠ 渡すと、⚠ 依っていても気づけない。
-const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", "domain/displacement.js", "source/saved/saved-places.js"], {
+const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "source/saved/saved-places.js"], {
   TextEncoder, TextDecoder,
   btoa: (s) => Buffer.from(s, "binary").toString("base64"),
   atob: (s) => Buffer.from(s, "base64").toString("binary"),

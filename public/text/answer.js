@@ -325,7 +325,7 @@ const roundDistance = (m) => m >= 995 ? `${(m / 1000).toFixed(1)}km` : `${Math.r
 // 「○以内」の範囲は、測った距離ではなく、こちらで決めた数。ちょうどの km なら「5km」と言い、「5.0km」と言わない。
 const roundRange = (m) => m >= 1000 && m % 1000 === 0 ? `${m / 1000}km` : roundDistance(m);
 const formatDistance = (m) => isTooClose(m) ? rightHere : roundDistance(m);
-// キーは、domain/displacement.js の directionBetween が返す物
+// キーは、directionBetween が返す物
 const bearingNames = { N: "北", NE: "北東", E: "東", SE: "南東", S: "南", SW: "南西", W: "西", NW: "北西" };
 // 「東へ 」。距離の前に置く。知らないキーなら空にして、距離だけを言う
 const toward = (direction) => Object.hasOwn(bearingNames, direction) ? `${bearingNames[direction]}へ ` : "";
