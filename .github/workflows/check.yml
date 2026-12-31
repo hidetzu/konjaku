@@ -64,15 +64,14 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/unit.yml
 
-  # ⚠ **本物の地理院と話せるか**だけを見る（2026-08-22。hidetzu/konjaku#204）。
-  #   ⚠ **PR では走らせない。**⚠ 定期（週 1）と手動のときだけ。
-  #   ⚠ **ここが落ちても、⚠ こちらのコードが壊れたわけではない**（出力にもそう書く）。
-  #   ⚠ **並べ替えの回帰は静的ジョブが fixture で見ている。**⚠ 二重に叩かない。
-  search-live:
-    name: 住所検索と話せるか（本物・数語）
+  # 外のデータ（国土地理院 18 本、J-SHIS 4 本）を、いまも読めるか。週 1 回と手動だけ。
+  #   画面は開かず、本番の読む部品をじかに呼ぶ。値は見ない。届かないか、形が替わったら赤。
+  #   赤でも、本番に出すのは止めない（deploy の needs に入れない）。
+  source-live:
+    name: 外のデータを読めるか（本物・22 本）
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -80,7 +79,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "22"
-      - run: node test/search-live-check.mjs
+      - run: node test/source-live-check.mjs
 
   # 地図の下地（国土地理院のベクトルタイル、試験公開）を、いまも読めるか。週 1 回と手動だけ。
   #   読めないと、画面は黙って前の地図に戻るので、ここで見ないと誰も気づかない。

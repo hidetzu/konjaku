@@ -163,7 +163,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     const fm = await readFile(join(fixDir, "_meta.json"), "utf8").then(JSON.parse).catch(() => null);
     fm?.takenAt
       ? ok(`検索の fixture の取得日が分かる（${fm.takenAt}）`
-          + "。⚠ **本物との疎通は test/search-live-check.mjs が別に見る**")
+          + "。⚠ **本物との疎通は test/source-live-check.mjs が別に見る**")
       : bad("検索の fixture の取得日が分からない（test/fixtures/search/_meta.json の takenAt）");
   }
 }
