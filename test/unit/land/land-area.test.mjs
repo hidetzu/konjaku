@@ -2,7 +2,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
+import { createAnswerLandArea } from "../../../public/application/land/answer-point.js";
+import { createAnswer } from "../../../public/domain/answer.js";
+import { latitude, longitude } from "../../../public/domain/point/geo.js";
+import { createReadLandArea } from "../../../public/infra/land.js";
+import { createGsiLandCover } from "../../../public/infra/land/gsi-land-cover.js";
+import { areaNote } from "../../../public/text/answer.js";
 
 const PADDY = [251, 247, 176, 255], SEA = [147, 200, 254, 255], LEVEE = [144, 73, 11, 255], NO_COLOR = [0, 0, 0, 0], NOT_IN_LEGEND = [255, 0, 255, 255];
 const LEFT = 58214 * 256 + 200, TOP = 25809 * 256 + 250, WIDTH = 400, HEIGHT = 10;   // 横に 3 枚、縦に 2 枚
@@ -11,10 +16,9 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 // 範囲の左上から見た (x, y) の画素の色を colorAt が決める。範囲の外は、いつも砂礫地。replyTo は、枚ごとの、読めなかったわけ
 const readArea = async (colorAt, { replyTo = () => null, isUnreadable = false } = {}) => {
   const asked = [], kept = {}, given = [];
-  const page = loadScript(["infra/land.js", "infra/land/gsi-land-cover.js", "application/land/answer-point.js", "text/answer.js"], { Konjaku: {}, sessionStorage: { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } } });
-  const { KonjakuGeo: { longitude, latitude }, KonjakuAnswerType: { createAnswer } } = page;
+  globalThis.sessionStorage = { getItem: (key) => kept[key] ?? null, setItem: (key, value) => { kept[key] = value; } };
   const at = (x, y) => ({ lon: longitude(x / 256, 16), lat: latitude(y / 256, 16) });
-  const { readWithin } = page.KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: "https://tiles.example/xyz",
+  const { readWithin } = createGsiLandCover({ tilesUrl: "https://tiles.example/xyz",
     readImage: async (url) => { const [x, y] = url.match(/(\d+)\/(\d+)\.png$/).slice(1).map(Number), errorCode = replyTo(x - 58214, y - 25809); asked.push(url); return createAnswer(errorCode ? { errorCode } : { value: { x, y } }); },
     readPixels: ({ x, y }) => {
       if (isUnreadable) throw new Error("画素にできない");
@@ -23,9 +27,9 @@ const readArea = async (colorAt, { replyTo = () => null, isUnreadable = false } 
         return dx >= 0 && dx < WIDTH && dy >= 0 && dy < HEIGHT ? colorAt(dy * WIDTH + dx) : [254, 227, 200, 255];
       }).flat());
     } });
-  const readLandArea = page.KonjakuLand.createReadLandArea((range, { onMap }) => readWithin(range, { onMap: (map) => { given.push(map); onMap(map); } }));
-  const area = plain(await page.KonjakuAnswerPoint.createAnswerLandArea({ readLandArea })({ northWest: at(LEFT + .5, TOP + .5), southEast: at(LEFT + WIDTH + .5, TOP + HEIGHT + .5) }));
-  return { area, asked, kept: Object.values(kept).map((text) => JSON.parse(text).summary), given, note: page.KonjakuAnswer.areaNote(area, area.shares) };
+  const readLandArea = createReadLandArea((range, { onMap }) => readWithin(range, { onMap: (map) => { given.push(map); onMap(map); } }));
+  const area = plain(await createAnswerLandArea({ readLandArea })({ northWest: at(LEFT + .5, TOP + .5), southEast: at(LEFT + WIDTH + .5, TOP + HEIGHT + .5) }));
+  return { area, asked, kept: Object.values(kept).map((text) => JSON.parse(text).summary), given, note: areaNote(area, area.shares) };
 };
 
 test("一帯: 範囲の中の画素だけを数え、色の無い画素と、凡例に無い色を、区分と分ける", async () => {
@@ -64,10 +68,9 @@ for (const [name, options, tiles, keptCount, note] of [
 });
 
 test("範囲で読む: 同じ 1 枚は、画素を 1 回だけ読み、同じ番号を渡す", async () => {
-  const { KonjakuGsiLandCover, KonjakuGeo: { longitude, latitude }, KonjakuAnswerType: { createAnswer } } = loadScript("infra/land/gsi-land-cover.js");
   const found = createAnswer({ value: {} }), at = (part) => ({ lon: longitude(58214 + part, 16), lat: latitude(25809 + part, 16) }), given = [];
   let readCount = 0;
-  const { readWithin } = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: "https://tiles.example/xyz", readImage: async () => found, readPixels: () => { readCount++; return new Uint8ClampedArray(262144); } });
+  const { readWithin } = createGsiLandCover({ tilesUrl: "https://tiles.example/xyz", readImage: async () => found, readPixels: () => { readCount++; return new Uint8ClampedArray(262144); } });
   for (let i = 0; i < 2; i++) await readWithin({ northWest: at(.25), southEast: at(.75) }, { onMap: ({ value }) => given.push(value.classes) });
   assert.deepEqual([readCount, given.length, given[0] === given[1]], [1, 2, true]);
 });

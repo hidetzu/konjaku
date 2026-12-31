@@ -3,13 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadScript } from "../lib.mjs";
-
-const { KonjakuNearby, KonjakuDisplacement } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "domain/nearby/nearby.js"]);
-const { WALK_BOUNDS, isNearAnyWalk, findNearbyWalk } = KonjakuNearby;
+import { findNearbyWalk, isNearAnyWalk, WALK_BOUNDS } from "../../../public/domain/nearby/nearby.js";
+import { EARTH_RADIUS } from "../../../public/domain/point/displacement.js";
 
 const HERE = { lon: 139.8, lat: 35.6 };
-const north = (meters) => ({ lon: HERE.lon, lat: HERE.lat + meters / KonjakuDisplacement.EARTH_RADIUS * 180 / Math.PI });
+const north = (meters) => ({ lon: HERE.lon, lat: HERE.lat + meters / EARTH_RADIUS * 180 / Math.PI });
 const walkOf = (id, ...distances) => ({ id, name: id, landmarks: distances.map((meters, i) => ({ id: `${id}${i + 1}`, number: i + 1, name: `${meters}m`, point: north(meters) })) });
 const { walks } = JSON.parse(readFileSync(new URL("../../../public/data/walk.json", import.meta.url), "utf8"));
 
@@ -25,7 +23,7 @@ test("持っている範囲は、データの目印の全部を、小数 4 桁�
 
 test("道の範囲の中と、500m までは近い。その外は遠い", () => {
   const { northWest, southEast } = WALK_BOUNDS.fukagawa, lon = (northWest.lon + southEast.lon) / 2;
-  const above = (meters) => ({ lon, lat: northWest.lat + meters / KonjakuDisplacement.EARTH_RADIUS * 180 / Math.PI });
+  const above = (meters) => ({ lon, lat: northWest.lat + meters / EARTH_RADIUS * 180 / Math.PI });
   assert.equal(isNearAnyWalk(above(-100)), true);
   assert.equal(isNearAnyWalk(above(499.9)), true);
   assert.equal(isNearAnyWalk(above(500.1)), false);

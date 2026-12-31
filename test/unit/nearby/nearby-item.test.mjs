@@ -2,11 +2,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
-
-const { KonjakuNearby, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "domain/nearby/nearby.js"]);
-const { createNearbyItem, createBorderItem, sortByDistance, summarizeNearby, isNearestCertain } = KonjakuNearby;
-const { createAnswer } = KonjakuAnswerType;
+import { createAnswer } from "../../../public/domain/answer.js";
+import { createBorderItem, createNearbyItem, isNearestCertain, sortByDistance, summarizeNearby } from "../../../public/domain/nearby/nearby.js";
 
 const HERE = { lon: 139.8, lat: 35.6 };
 const itemAt = (distance, id = `m${distance}`) => ({ kind: "monument", id, displacement: { distance, direction: "N" } });
@@ -98,4 +95,12 @@ test("選んだ場所から見た距離と向きを持つ。同じ点なら 0m �
   assert.ok(Math.abs(north.distance - 111.3) < .1, `${north.distance}`);
   assert.equal(seen({ lon: 139.799, lat: 35.6 }).direction, "W");
   assert.deepEqual({ ...seen(HERE) }, { distance: 0, direction: null });
+});
+
+test("知らない形（在ると言うのに中身が無い、知らない状態、わけの無い「無い」）は「読めない」。「在る」とも「無い」とも言わない", () => {
+  const none = { monuments: MONUMENTS.empty, border: BORDERS["empty noBorderWithin"], walk: WALKS.empty };
+  assert.equal(summarizeNearby(none), "none");
+  for (const source of Object.keys(none)) for (const odd of [{ state: "ok" }, { state: "ok", value: null }, { state: "partial" }, { state: "found", value: ["碑"] }])
+    assert.equal(summarizeNearby({ ...none, [source]: odd }), "unreachable", `${source} ${JSON.stringify(odd)}`);
+  assert.equal(summarizeNearby({ ...none, border: { state: "empty" } }), "unreachable");
 });

@@ -2,10 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "../lib.mjs";
+import { createAnswer } from "../../../public/domain/answer.js";
+import { selectHeadline } from "../../../public/domain/land/select-headline.js";
 
-const { KonjakuSelectHeadline, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/land/select-headline.js"]);
-const { selectHeadline } = KonjakuSelectHeadline, { createAnswer } = KonjakuAnswerType;
 const natural = { key: "terrace", displayKey: "terrace" }, artificial = createAnswer({ errorCode: "notFound" });
 const paddy = { key: "paddy", displayKey: "paddy", isLine: false }, levee = { key: "levee", displayKey: "levee", isLine: true };
 const LANDFORMS = {
