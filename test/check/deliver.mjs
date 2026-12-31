@@ -702,11 +702,21 @@ for (const [id, label] of [["static", "静的と検索を呼ぶ"], ["unit", "計
 
 // 実描画のケースが、書いてあるだけで何件か。走者を通さずに数える。
 //   ケースを持つファイルは、実際に歩いて集める（一覧を書き写すと、足したときに数え漏らす）。
+//   下のフォルダも歩く。歩かないと、下に置いた検査が流れなくても、数が合ってしまう。
 async function writtenCount() {
   let itemCount = 0;
-  for (const f of readdirSync(join(ROOT, "test/render")).filter((x) => x.endsWith(".mjs")))
+  for (const f of readdirSync(join(ROOT, "test/render"), { recursive: true }).map(String).filter((x) => x.endsWith(".mjs")))
     itemCount += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
   return itemCount;
+}
+
+// ── 画面の検査を、置いただけで集められるか ─────────────────────────
+// 走者は、集められないと流さずに止まる。ここでは、止まるわけを 1 つずつ出す。
+{
+  const { readCases } = await import(pathToFileURL(join(ROOT, "test/render-cases.mjs")).href);
+  const { cases, problems } = await readCases();
+  for (const p of problems) bad(`画面の検査を集められない: ${p}`);
+  if (!problems.length) ok(`画面の検査は、フォルダを読んで全部集まる（${cases.length} 件。出していないファイル、0 件のファイル、同じ名は無い）`);
 }
 
 // ── ベクトルの地図の見張り（週 1 回）が、壊れ方を見分けるか ──────────
@@ -743,8 +753,9 @@ async function writtenCount() {
 // ⚠ **走者に数えさせる**（`--count`）。⚠ **ここで別に数え直さない**（掟 §3）。
 {
   const runner = join(ROOT, "test/render.mjs");
-  const count = (args) => Number(execFileSync(process.execPath, [runner, "--count", ...args],
-    { encoding: "utf8" }).trim().split(/\s+/).pop());
+  // 走者が止まったときは 0 件と読む（止まるわけは、集める所の検査が言う）
+  const count = (args) => Number(spawnSync(process.execPath, [runner, "--count", ...args],
+    { encoding: "utf8" }).stdout.trim().split(/\s+/).pop());
   const bad3 = [];
   let seen = 0;
   // 知らない引数や、中身の無い引数では、止まる（--count を添えるので、止まらなくても画面は流れない）
@@ -868,7 +879,7 @@ async function writtenCount() {
 //   だから、CI が使う口から計画を取り、走者に数えさせて、足す。
 {
   const scope = join(ROOT, "test/render-scope.mjs"), runner = join(ROOT, "test/render.mjs");
-  const run = (file, args) => execFileSync(process.execPath, [file, ...args], { encoding: "utf8" }).trim();
+  const run = (file, args) => spawnSync(process.execPath, [file, ...args], { encoding: "utf8" }).stdout.trim();
   const isWritten = await writtenCount();
   const differences = [];
   let requestCount = 0;
@@ -946,6 +957,15 @@ async function writtenCount() {
   };
 
   const reads = readsOf("test/render.mjs");
+  // 検査のファイルは、走者がフォルダごと読む。import の字には出ないので、ここで足す
+  const { CASE_FOLDER } = await import(pathToFileURL(join(ROOT, "test/render-cases.mjs")).href);
+  const scanCases = (d) => {
+    for (const e of rdD(join(ROOT, d), { withFileTypes: true })) {
+      if (e.isDirectory()) scanCases(`${d}/${e.name}`);
+      else if (e.name.endsWith(".mjs")) for (const f of readsOf(`${d}/${e.name}`)) reads.add(f);
+    }
+  };
+  if (reads.has("test/render-cases.mjs")) scanCases(CASE_FOLDER);
   // ⚠ **`test/` の下の `.mjs` を実際に読む**（⚠ 一覧を書き写さない。⚠ 足したら自動で対象）
   const found = [];
   const scanD = (d) => {

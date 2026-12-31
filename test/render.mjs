@@ -9,27 +9,7 @@
 // ⚠ **走った suite と件数は、⚠ 出力の1行目で名乗る**（⚠ 黙って絞らない）。
 
 // ⚠ **2026-09-01 に、⚠ β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
-import { CASES as COLOR_LEGEND_CASES } from "./render/color-legend.mjs";
-import { CASES as PAGE_CASES } from "./render/next.mjs";
-import { CASES as PARTS_CASES } from "./render/nearby-parts.mjs";
-import { CASES as CHOICE_CASES } from "./render/choice.mjs";
-import { CASES as READ_CASES } from "./render/read-wide.mjs";
-import { CASES as PRIVACY_CASES } from "./render/privacy.mjs";
-import { CASES as SHAPE_CASES } from "./render/deep-shape.mjs";
-import { CASES as WALK_CASES } from "./render/walk.mjs";
-import { CASES as NEAR_CASES } from "./render/near-mode.mjs";
-import { CASES as HINT_CASES } from "./render/map-hint.mjs";
-import { CASES as BASEMAP_CASES } from "./render/basemap.mjs";
-import { CASES as ESC_CASES } from "./render/esc-missing.mjs";
-import { CASES as DELETE_CASES } from "./render/saved-delete.mjs";
-import { CASES as BORDER_MARK_CASES } from "./render/border-mark.mjs";
-import { CASES as SHOW_ANSWER_CASES } from "./render/show-answer.mjs";
-import { CASES as ORDER_CASES } from "./render/script-order.mjs";
-import { CASES as LOAD_FAILED_CASES } from "./render/load-failed.mjs";
-import { CASES as NOTICE_CASES } from "./render/notice.mjs";
-import { CASES as NO_LANDFORM_CASES } from "./render/no-landform.mjs";
-import { CASES as EXTRA_PAGE_CASES } from "./render/extra-pages.mjs";
-import { CASES as SEARCH_BOX_CASES } from "./render/search-box.mjs";
+import { readCases } from "./render-cases.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
@@ -44,18 +24,19 @@ if (unknownArgs.length) {
   process.exit(1);
 }
 
+// 検査は、フォルダを読んで集める。集められないときは、流さずに止まる（流れない検査を残したまま緑にしない）
+const { cases: NEXT_CASES, problems } = await readCases();
+if (problems.length) {
+  console.error(`\x1b[31m画面の検査を集められない（${problems.length} 件）: ${problems.join(" ／ ")}\x1b[0m`);
+  process.exit(1);
+}
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
-const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...CHOICE_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...SHOW_ANSWER_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES, ...ORDER_CASES, ...LOAD_FAILED_CASES];
 const SUITES = { next: NEXT_CASES };
-NEXT_CASES.push(...NOTICE_CASES);
-NEXT_CASES.push(...DELETE_CASES);
-NEXT_CASES.push(...SEARCH_BOX_CASES);
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
 if (SUITE && !SUITES[SUITE]) {
   console.log(`\x1b[31m--suite=${SUITE} は無い（ある: ${Object.keys(SUITES).join(" / ")}）\x1b[0m`);
   process.exit(1);
 }
-NEXT_CASES.push(...COLOR_LEGEND_CASES);
 const CASES = SUITE ? SUITES[SUITE] : [...NEXT_CASES];
 
 // ⚠ **1件だけ回せるようにする。**
