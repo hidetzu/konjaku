@@ -79,12 +79,14 @@ export function markPage(html, sha) {
 export function buildDev({ from, sha, out }) {
   if (!/^[0-9a-f]{40}$/.test(sha ?? "")) throw new Error("commit が 40 字の sha でない");
   const root = realpathSync(from);
-  const files = [...publicFiles(root), ...workerFiles(root)];
   rmSync(out, { recursive: true, force: true });
-  for (const rel of new Set(files)) {
+  // 写す前に、全部がふつうのファイルかを見る。途中で止まると、写しかけが残る
+  const files = [...publicFiles(root), ...workerFiles(root)];
+  const sources = new Map(files.map((rel) => [rel, requirePlainFile(root, rel)]));
+  for (const [rel, path] of sources) {
     const to = join(out, rel);
     mkdirSync(dirname(to), { recursive: true });
-    copyFileSync(requirePlainFile(root, rel), to);
+    copyFileSync(path, to);
   }
   const headers = join(out, "public/_headers");
   writeFileSync(headers, `${readFileSync(headers, "utf8")}

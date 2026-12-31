@@ -70,6 +70,29 @@ test("試しの版: 枝の外を指すリンクは、写さずに止まる", () 
   assert.throws(() => build(folder), /ふつうのファイルでない: linked\/a\.js/);
 });
 
+// リンクを見逃すと、鍵のある箱に在る別のファイルが、だれでも開ける所へ出る
+test("試しの版: public/ の中のリンクは、どんな形でも、何かを出す前に止まる", () => {
+  const outside = join(base, "outside");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "_headers"), "/*\n  X: 1\n");
+  writeFileSync(join(outside, "b.js"), "export const b = 1;\n");
+  const cases = {
+    "外のフォルダ": (from) => symlinkSync(outside, join(from, "public/folder")),
+    "上へ出る相対の道": (from) => symlinkSync("../.env", join(from, "public/env.txt")),
+    "枝の中の別のファイル": (from) => symlinkSync("index.html", join(from, "public/copy.txt")),
+    "先の無いリンク": (from) => symlinkSync(join(outside, "none"), join(from, "public/none.txt")),
+    "深い所": (from) => symlinkSync(outside, join(from, "public/data/deep")),
+    "public/ そのもの": (from) => { rmSync(join(from, "public"), { recursive: true }); symlinkSync(outside, join(from, "public")); },
+    "worker.js そのもの": (from) => { rmSync(join(from, "worker.js")); symlinkSync(join(from, "server/a.js"), join(from, "worker.js")); },
+  };
+  for (const [what, link] of Object.entries(cases)) {
+    const from = branchWith();
+    link(from);
+    assert.throws(() => build(from), what === "先の無いリンク" ? /ENOENT/ : /ふつうのファイルでない/, what);
+    assert.ok(!existsSync(`${from}-out`), `${what}: 止まったのに、配る物が残っている`);
+  }
+});
+
 test("試しの版: worker.js が枝の外や、たどれない物を読んでいたら、止まる", () => {
   for (const code of ['import x from "../../x.js";', 'import x from "/etc/x.js";', 'import x from "left-pad";', 'import x from "./.env";', 'const x = await import("./server/a.js");', 'const x = require("./server/a.js");'])
     assert.throws(() => build(branchWith({ "worker.js": code })), /JS でない物|たどれない/, code);
