@@ -28,9 +28,9 @@ test("四角で先に外しても、全部の縁をたどったときと同じ�
   const face = (x, y, size, hasHole) => [blob(x, y, size), ...(hasHole ? [blob(x, y, size * .25)] : [])];
   const shapes = Array.from({ length: 60 }, (_, i) => { const x = random() * 100, y = random() * 100, size = 2 + random() * 14;
     return withBounds({ name: `形${i}`, geometry: i % 5 ? { type: "Polygon", coordinates: face(x, y, size, i % 2) } : { type: "MultiPolygon", coordinates: [face(x, y, size, i % 2), face(random() * 100, random() * 100, size, false)] } }); });
-  const nameByFullSearch = (x, y) => shapes.findLast(({ geometry }) => KonjakuGeo.面の中({ lon: x, lat: y }, geometry))?.name ?? "";
+  const nameByFullSearch = (x, y) => shapes.findLast(({ geometry }) => KonjakuGeo.isInsidePolygon({ lon: x, lat: y }, geometry))?.name ?? "";
   // でたらめな点と、縁の角、囲む四角の角
-  const points = [...Array.from({ length: 4000 }, () => [random() * 120 - 10, random() * 120 - 10]), ...shapes.flatMap(({ geometry }) => KonjakuGeo.面たち(geometry).flat(2)),
+  const points = [...Array.from({ length: 4000 }, () => [random() * 120 - 10, random() * 120 - 10]), ...shapes.flatMap(({ geometry }) => KonjakuGeo.polygons(geometry).flat(2)),
     ...shapes.flatMap(({ bounds: b }) => [[b.west, b.south], [b.east, b.north], [b.west, b.north], [b.east, b.south]])];
   let found = 0;
   for (const [x, y] of points) { const expected = nameByFullSearch(x, y); if (expected) found++; assert.equal(shapeNameAt({ lon: x, lat: y }, shapes), expected, `${x}, ${y}`); }
@@ -56,7 +56,7 @@ test("明治期の色: どの色に重ねても、凡例と同じ名を言う", 
 const place = (x, y, obstacles) => { const r = placeHint({ point: { x, y }, gap: 20, width: 100, height: 40, bounds: { width: 400, height: 300 }, obstacles }); return [r.x, r.y]; };
 
 test("置く所: 印のすぐ上。入らないか、ほかのものに掛かるときは、下、右、左", () => {
-  const above = { 左: 190, 右: 210, 上: 100, 下: 120 }, below = { 左: 190, 右: 210, 上: 175, 下: 200 }, right = { 左: 225, 右: 240, 上: 140, 下: 160 }, left = { 左: 100, 右: 120, 上: 140, 下: 160 };
+  const above = { left: 190, right: 210, top: 100, bottom: 120 }, below = { left: 190, right: 210, top: 175, bottom: 200 }, right = { left: 225, right: 240, top: 140, bottom: 160 }, left = { left: 100, right: 120, top: 140, bottom: 160 };
   assert.deepEqual(place(200, 150), [150, 90]);
   assert.deepEqual(place(200, 30), [150, 50], "上に入らない");
   assert.deepEqual(place(200, 150, [above]), [150, 170], "上が塞がっている");

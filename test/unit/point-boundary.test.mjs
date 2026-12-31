@@ -39,8 +39,8 @@ const HANDED = "1" + Buffer.from(PACKED, "utf8").toString("base64url");
 test("控えの 1 件から作るリンクは、緯度が先で、5 桁の字", () => {
   const { ok, list } = Saved.load(createStore(KEPT));
   assert.equal(ok, true);
-  assert.deepEqual([...list].map((row) => Place.場所のリンク(row)), LINKS);
-  assert.equal(Place.場所のリンク(list[0], true), `${LINKS[0]}&from=share`);
+  assert.deepEqual([...list].map((row) => Place.placeLink(row)), LINKS);
+  assert.equal(Place.placeLink(list[0], true), `${LINKS[0]}&from=share`);
 });
 
 test("名前も区分も無い古い行も、丸めていない行も、読めて、書き直しても字が変わらない", () => {
@@ -55,13 +55,13 @@ test("控えを受け渡しの字にすると、緯度が先で、5 桁の数に
 
 test("前に渡した字は、いまも同じ場所として読める", async () => {
   const rows = [...await Saved.fromText(HANDED, null)];
-  assert.deepEqual(rows.map((row) => Place.場所のリンク(row)), LINKS);
+  assert.deepEqual(rows.map((row) => Place.placeLink(row)), LINKS);
   assert.deepEqual(rows.map(({ lat, lon }) => [lat, lon]), [[35.65528, 139.79671], [-33.85679, -151.21529], [35.61, 139.5]]);
 });
 
 test("5 桁に丸めて渡した場所を、丸めていない控えに足し合わせても、増えない", async () => {
   const merged = Saved.merge([...Saved.load(createStore(KEPT)).list], await Saved.fromText(HANDED, null));
-  assert.deepEqual([merged.足した, merged.重なった], [0, 3]);
+  assert.deepEqual([merged.added, merged.duplicated], [0, 3]);
   assert.equal(JSON.stringify(merged.list), KEPT);
 });
 
@@ -79,9 +79,9 @@ test("5 桁の字と同じ場所に見えても、数として書けていない
 const TAB = '{"lat":35.655285,"lon":139.796705,"from":"map","ll":"","mode":"map","open":true,"saved":false}';
 test("タブの控えは、読んで書き直しても、丸めも並べ替えもしない", () => {
   for (const text of [TAB, TAB.replace("35.655285", "-33.856785").replace("139.796705", "-151.215295"), TAB.replace("139.796705", "139.5")]) {
-    const start = Where.始まり({ 覚え: text, 場所: read(""), ll: "", 開き方: "navigate", 見かたたち: ["map"], 直前は一覧: false });
-    assert.equal(start.覚えから, true, text);
-    assert.equal(Where.覚える字({ ...start, ll: "" }), text);
+    const start = Where.initial({ remembered: text, place: read(""), ll: "", navigationType: "navigate", modeNames: ["map"], wasOnList: false });
+    assert.equal(start.isFromMemory, true, text);
+    assert.equal(Where.serializeMemory({ ...start, ll: "" }), text);
   }
 });
 

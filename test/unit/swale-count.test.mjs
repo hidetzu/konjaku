@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
 const { SWALE, countVisible, toNamedCounts } = loadScript("swale.js").KonjakuSwale;
-const { 選ぶ } = loadScript("legend.js").KonjakuLegend;
+const { select } = loadScript("legend.js").KonjakuLegend;
 // 0 は色の無い所、255 は凡例に無い色、1〜14 は区分の番号に 1 を足したもの
 const classes = Uint8Array.from({ length: 256 * 256 }, (_, i) => (i * 7 + (i >> 8)) % 15 || (i % 3 ? 0 : 255));
 // 画素を 1 つずつ見て、画面の中に始まるものだけを数える
@@ -41,7 +41,7 @@ test("明治期の数え: 1 画素ずつ区分の名を引いて数えたのと�
     assert.deepEqual(Object.fromEntries(named), Object.fromEntries(byName));
     // 数の同じ区分は、前後が決まらない。並びは、数の並びで見る
     for (const here of [null, "堤防"]) {
-      const [a, b] = [named, byName].map((m) => 選ぶ(m, here).出す);
+      const [a, b] = [named, byName].map((m) => select(m, here).show);
       assert.deepEqual([...a.map((n) => named.get(n))], [...b.map((n) => byName.get(n))]);
       if (here) assert.equal(a[0], here);
     }

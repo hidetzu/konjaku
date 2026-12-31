@@ -14,100 +14,100 @@
   // 届かなかった物だけを頼み直す。だから、この一覧の部品どうしは、読み込んだ時点では使い合わず、呼ばれてから使う。
   //   使うと、相手が届かなかったときに止まったまま「届いた」と数えられ、「調べ直す」を 2 回押すまで直らない（test/unit/late-parts-retry.test.mjs が見る）。
   //   画面の HTML が先に読む部品（point.js・answer.js など）は、読み込んだ時点で使ってよい。
-  const 部品 = [
+  const components = [
     "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
     "./domain/bounds.js", "./monument.js", "./near.js", "./walk.js", "./nearby-words.js",
     "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./near-mode.js",
   ];
 
-  const 済み = new Map();
-  function 一つ読む(名) {
-    if (!済み.has(名)) 済み.set(名, new Promise((ok, ng) => {
-      const css = 名.endsWith(".css"), e = document.createElement(css ? "link" : "script");
-      if (css) { e.rel = "stylesheet"; e.href = 名; } else { e.async = false; e.src = 名; }
+  const completed = new Map();
+  function loadOne(name) {
+    if (!completed.has(name)) completed.set(name, new Promise((ok, ng) => {
+      const css = name.endsWith(".css"), e = document.createElement(css ? "link" : "script");
+      if (css) { e.rel = "stylesheet"; e.href = name; } else { e.async = false; e.src = name; }
       e.onload = ok;
-      e.onerror = () => { e.remove(); 済み.delete(名); ng(new Error(名)); };
+      e.onerror = () => { e.remove(); completed.delete(name); ng(new Error(name)); };
       document.head.append(e);
     }));
-    return 済み.get(名);
+    return completed.get(name);
   }
 
   // 渡すものと返すものは、near-mode.js の 作る と同じ。
-  function 作る(渡す) {
-    const { 一覧, 境目, 変わった } = 渡す, 字 = g.KonjakuAnswer.MAP, { PENDING, UNREACHABLE } = g.KonjakuModes;
-    let 本体 = null, 所 = null, 出ている = false, 頼んだ = false, 読めない = false;
+  function create(provide) {
+    const { listView, border, changed } = provide, text = g.KonjakuAnswer.MAP, { PENDING, UNREACHABLE } = g.KonjakuModes;
+    let mainPart = null, currentPlace = null, isShown = false, hasRequested = false, hasFailed = false;
 
-    const 言うこと = () => (読めない ? 字.碑を読めない : 字.途中);
-    function 描き直す() {
-      if (!出ている || !所) { 一覧.replaceChildren(); return; }
+    const message = () => (hasFailed ? text.monumentsUnreadable : text.loading);
+    function redraw() {
+      if (!isShown || !currentPlace) { listView.replaceChildren(); return; }
       const p = document.createElement("p");
-      p.className = "near__said"; p.textContent = 言うこと();
-      一覧.replaceChildren(p);
-      if (!読めない) return;
+      p.className = "near__said"; p.textContent = message();
+      listView.replaceChildren(p);
+      if (!hasFailed) return;
       const b = document.createElement("button");
-      b.type = "button"; b.className = "near__again"; b.textContent = 字.調べ直す;
+      b.type = "button"; b.className = "near__again"; b.textContent = text.retry;
       b.addEventListener("click", () => {
-        部品を読む(); 描き直す(); 変わった();
-        一覧.tabIndex = -1; 一覧.focus({ preventScroll: true });   // 押したものが消えるので、居場所を残す
+        loadComponents(); redraw(); changed();
+        listView.tabIndex = -1; listView.focus({ preventScroll: true });   // 押したものが消えるので、居場所を残す
       });
-      一覧.append(b);
+      listView.append(b);
     }
 
-    function 失敗() {
-      if (本体 || 読めない) return;
-      読めない = true;
-      描き直す(); 変わった();
+    function failure() {
+      if (mainPart || hasFailed) return;
+      hasFailed = true;
+      redraw(); changed();
     }
-    function 組む() {
-      if (本体) return;
-      if (!g.KonjakuNearbyView) { 済み.clear(); 失敗(); return; }   // 届いたが、動かなかった
-      本体 = g.KonjakuNearbyView.作る(渡す);
-      if (所) 本体.場所(所.point, 所.border, 所.約束);
-      本体.出す(出ている);
-      本体.読む();
-      変わった();
+    function build() {
+      if (mainPart) return;
+      if (!g.KonjakuNearbyView) { completed.clear(); failure(); return; }   // 届いたが、動かなかった
+      mainPart = g.KonjakuNearbyView.create(provide);
+      if (currentPlace) mainPart.place(currentPlace.point, currentPlace.border, currentPlace.promise);
+      mainPart.show(isShown);
+      mainPart.load();
+      changed();
     }
     // 時間切れのあとに届いたときも、組む。
-    function 部品を読む() {
-      読めない = false;
-      const 時計 = setTimeout(失敗, g.KonjakuStatic.TIMEOUT_MS);
-      let 残り = 部品.length;
-      for (const 名 of 部品) 一つ読む(名).then(() => { if (!--残り) { clearTimeout(時計); 組む(); } }, () => { clearTimeout(時計); 失敗(); });
+    function loadComponents() {
+      hasFailed = false;
+      const timer = setTimeout(failure, g.KonjakuStatic.TIMEOUT_MS);
+      let rest = components.length;
+      for (const name of components) loadOne(name).then(() => { if (!--rest) { clearTimeout(timer); build(); } }, () => { clearTimeout(timer); failure(); });
     }
 
     // 土地の境目の輪を、「近く」のほかの見かたと広い幅でも、「近く」と同じ印で描く。読むのは印の部品だけ。
-    let 輪 = null;
-    const 輪を読む = (器) => Promise.all(部品.filter((x) => x.includes("/near-marks/")).map(一つ読む))
-      .then(() => 輪 ??= g.createNearMarks(器, { label: "" }));
+    let ringMark = null;
+    const loadRingMark = (markHost) => Promise.all(components.filter((x) => x.includes("/near-marks/")).map(loadOne))
+      .then(() => ringMark ??= g.createNearMarks(markHost, { label: "" }));
 
-    const 境目を引く = () => {
-      const この = 所;
-      この.約束 ??= 境目(この.point).then((v) => {
-        この.border = v;
-        if (この === 所 && !本体) 変わった();
+    const findBorder = () => {
+      const requestedPlace = currentPlace;
+      requestedPlace.promise ??= border(requestedPlace.point).then((v) => {
+        requestedPlace.border = v;
+        if (requestedPlace === currentPlace && !mainPart) changed();
         return v;
       });
-      return この.約束;
+      return requestedPlace.promise;
     };
 
     return {
-      状態: () => 本体?.状態() ?? { state: 読めない ? UNREACHABLE : PENDING },
-      境目を引く: () => (本体 ? 本体.境目を引く() : 境目を引く()),
-      輪を読む,
-      印たち: () => 本体?.印たち() ?? [],
-      describeMark: (mark) => 本体.describeMark(mark),
-      行を選ぶ: (id) => 本体.行を選ぶ(id),
-      答え: () => (本体 ? 本体.答え() : 所 && 言うこと()),
-      描く: () => 本体?.描く(),
-      描き直す: () => (本体 ? 本体.描き直す() : 描き直す()),
+      state: () => mainPart?.state() ?? { state: hasFailed ? UNREACHABLE : PENDING },
+      findBorder: () => (mainPart ? mainPart.findBorder() : findBorder()),
+      loadRingMark,
+      marks: () => mainPart?.marks() ?? [],
+      describeMark: (mark) => mainPart.describeMark(mark),
+      selectRow: (id) => mainPart.selectRow(id),
+      answer: () => (mainPart ? mainPart.answer() : currentPlace && message()),
+      render: () => mainPart?.render(),
+      redraw: () => (mainPart ? mainPart.redraw() : redraw()),
       // 最初の答えが出たあとに呼ばれる。部品も、碑と散歩道のデータも、ここから先で読む。
-      読む() { if (!頼んだ) { 頼んだ = true; 部品を読む(); } },
-      途中か: () => (本体 ? 本体.途中か() : !読めない),
-      場所(point, border) { if (本体) 本体.場所(point, border); else { 所 = { point, border }; 描き直す(); } },
-      しまう() { if (本体) 本体.しまう(); else { 所 = null; 描き直す(); } },
-      出す(v) { if (本体) 本体.出す(v); else { 出ている = v; 描き直す(); } },
+      load() { if (!hasRequested) { hasRequested = true; loadComponents(); } },
+      isLoading: () => (mainPart ? mainPart.isLoading() : !hasFailed),
+      place(point, border) { if (mainPart) mainPart.place(point, border); else { currentPlace = { point, border }; redraw(); } },
+      hideAway() { if (mainPart) mainPart.hideAway(); else { currentPlace = null; redraw(); } },
+      show(v) { if (mainPart) mainPart.show(v); else { isShown = v; redraw(); } },
     };
   }
 
-  g.KonjakuNearLate = { 作る, 部品 };
+  g.KonjakuNearLate = { create, components };
 })(window);

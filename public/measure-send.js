@@ -11,25 +11,25 @@
 
   // ⚠ **訪問の印。**⚠ **端末の中で作り、記録と一緒に送る**（`measure.js`）。
   //   ⚠ 触れないことがある（プライベートモードなど）。⚠ そのときは印なしで送る。
-  const 置き場 = (() => {
+  const storage = (() => {
     try { const s = g.localStorage; s.getItem(M.KEY); return s; } catch { return null; }
   })();
   //   ⚠ **送るたびに見る。**⚠ 読み込んだときの 1 回だけにすると、⚠ 日をまたいだタブが前の日の印を送り続ける。
-  let 印 = null;
-  const いまの印 = () => (印 = M.訪問(置き場, { 控え: 印 })).id;
+  let token = null;
+  const currentToken = () => (token = M.visit(storage, { cached: token })).id;
 
   // ⚠ **流入元は、⚠ 最初に読んだときの 1 回だけ決める。**
   //   ⚠ `?from=` はこちらが貼ったリンクの印。⚠ 無ければ、来た相手のホスト名を畳む。
   //   ⚠ **生の URL は送らない**（`measure.js` が列挙の名前へ直す）。
-  const 元 = M.流入元({
+  const visitSource = M.referralSource({
     from: new URL(g.location.href).searchParams.get("from"),
     referrer: g.document.referrer,
   });
 
   // ⚠ **送る。**⚠ **`keepalive` を付ける**（⚠ 画面を離れる操作でも届く）。
-  const 起こす = (event, opt = {}) => {
-    const b = M.本文({ event, 訪問ID: いまの印(), 流入元: 元,
-      入口: opt.入口 ?? null, page: opt.page ?? null, 境目: opt.境目 ?? null });
+  const track = (event, opt = {}) => {
+    const b = M.body({ event, visitId: currentToken(), referralSource: visitSource,
+      entry: opt.entry ?? null, page: opt.page ?? null, border: opt.border ?? null });
     if (!b) return false;   // ⚠ 列挙の外。⚠ 送らない
     try {
       g.fetch("/api/events", {
@@ -49,5 +49,5 @@
     return true;
   };
 
-  g.Konjaku計測 = { 起こす, 流入元: 元 };
+  g.KonjakuTelemetry = { track, referralSource: visitSource };
 })(window);

@@ -11,17 +11,17 @@
   "use strict";
 
   // 期限は、押した時刻から数える。返事が来た時刻から数えると、サーバの期限より後まで「使えます」と言う。
-  const 控える = ({ word, ttl秒, 押した, 中身 }) => ({ word, 期限: 押した + ttl秒 * 1000, 中身 });
+  const remember = ({ word, ttlSeconds, pressed, content }) => ({ word, deadline: pressed + ttlSeconds * 1000, content });
 
   // 中身が変わっていたら、期限が残っていても出さない。その合言葉で渡るのは、前の保存だから。
-  const 見分ける = (控え, 中身, 今) =>
-    !控え ? "無い" : 今 >= 控え.期限 ? "切れた" : 控え.中身 !== 中身 ? "変わった" : "使える";
+  const classify = (issued, content, now) =>
+    !issued ? "無い" : now >= issued.deadline ? "切れた" : issued.content !== content ? "変わった" : "使える";
 
   // 切り上げる。使えるあいだは「0 秒」と言わない。
-  const 残りの字 = (控え, 今) => {
-    const 秒 = Math.max(0, Math.ceil((控え.期限 - 今) / 1000)), 分 = Math.floor(秒 / 60);
-    return `あと ${分 ? `${分} 分 ` : ""}${秒 % 60} 秒使えます`;
+  const remainingText = (issued, now) => {
+    const seconds = Math.max(0, Math.ceil((issued.deadline - now) / 1000)), minutes = Math.floor(seconds / 60);
+    return `あと ${minutes ? `${minutes} 分 ` : ""}${seconds % 60} 秒使えます`;
   };
 
-  g.KonjakuShareCode = { 控える, 見分ける, 残りの字 };
+  g.KonjakuShareCode = { remember, classify, remainingText };
 })(typeof window === "undefined" ? globalThis : window);

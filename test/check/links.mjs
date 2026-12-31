@@ -233,38 +233,38 @@ head("6. 外部リンク");
       tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", cwd: ROOT }).split("\0").filter(Boolean);
     } catch { bad("git ls-files が使えない（文書の参照の検査が何も見ていない）"); }
     // 外した文書を、まだ指している所。直せるときに直し、直したらここも落とす。
-    const 外した = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
-    const 残り = new Map([
+    const removed = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
+    const rest = new Map([
       ["public/land.js", "画面の組み直しと重なるので、そのあとで直す"],
       ["public/saved-page.js", "同上"],
       ["public/verify.js", "同上"],
       ["public/words.js", "同上"],
       ["test/render/next.mjs", "同上"],
     ]);
-    const 存在しない例 = /^docs\/x\//;   // 検査が自分に食わせる作り物の名前
-    const dead = [], 使った = new Set();
-    let refs = 0, from = 0, 見た = 0;
+    const nonexistentExamples = /^docs\/x\//;   // 検査が自分に食わせる作り物の名前
+    const dead = [], used = new Set();
+    let refs = 0, from = 0, seen = 0;
     for (const f of tracked) {
       if (f.endsWith(".md")) continue;
       let buf; try { buf = await readFile(join(ROOT, f)); } catch { continue; }
       if (buf.includes(0)) continue;                    // バイナリは読まない
-      見た++;
+      seen++;
       let hit = 0;
-      for (const [名] of buf.toString("utf8").matchAll(/docs\/[^\s)）」`'"、。・]+\.md/g)) {
+      for (const [name] of buf.toString("utf8").matchAll(/docs\/[^\s)）」`'"、。・]+\.md/g)) {
         refs++; hit++;
-        if (外した.includes(名) && 残り.has(f)) { 使った.add(f); continue; }
-        if (存在しない例.test(名) || existsSync(join(ROOT, 名))) continue;
-        dead.push(`${f} → ${名}`);
+        if (removed.includes(name) && rest.has(f)) { used.add(f); continue; }
+        if (nonexistentExamples.test(name) || existsSync(join(ROOT, name))) continue;
+        dead.push(`${f} → ${name}`);
       }
       if (hit) from++;
     }
-    const 余り = [...残り.keys()].filter((k) => !使った.has(k));
+    const leftovers = [...rest.keys()].filter((k) => !used.has(k));
     // 0 件のときは、緑の行を出さない（測っていないことを緑で言わない）。
     if (!refs) bad("コードから docs/ の文書を指している所が 1 つも無い（この検査が何も見ていない）");
     else if (dead.length) bad(`コードが、無い文書を指している: ${dead.join("、")}`);
-    else if (余り.length) bad(`もう直っている所が、直し残しの一覧に在る: ${余り.join("、")}`);
-    else ok(`コードから指している docs/ の文書は実在する（${refs} 箇所 / ${from} ファイル。${見た} ファイルを走査。`
-      + `直し残し ${残り.size} ファイルは、理由つきで一覧に在る）`);
+    else if (leftovers.length) bad(`もう直っている所が、直し残しの一覧に在る: ${leftovers.join("、")}`);
+    else ok(`コードから指している docs/ の文書は実在する（${refs} 箇所 / ${from} ファイル。${seen} ファイルを走査。`
+      + `直し残し ${rest.size} ファイルは、理由つきで一覧に在る）`);
   }
 
   // ⚠ **このリポジトリの Issue 番号を、コードや文書に埋めない。**
@@ -333,7 +333,7 @@ head("6. 外部リンク");
     // ⚠ **上の走査では見つからない**（⚠ `#525c6b` は `#\d{1,4}\b` に当たらない）。
     //   ⚠ **見るのは逆向き。**⚠ **repo 名がついているのに、⚠ 中身が Issue 番号でないもの。**
     // ⚠ **Issue 番号は 1〜4 桁の数字だけ**（⚠ 0 で始まらないのは上と同じ理由）。
-    const 番号でない = [];
+    const notANumber = [];
     for (const f of files) {
       let buf; try { buf = await readFile(join(ROOT, f)); } catch { continue; }
       if (buf.includes(0)) continue;
@@ -342,16 +342,16 @@ head("6. 外部リンク");
       //   ⚠ **実際に 2 件拾った**（⚠ 前に在った道具の例示と、⚠ ここの説明そのもの）。
       // ⚠ **改行は保つ。**⚠ **空白 1 つに潰すと、⚠ 行番号がずれて、⚠ 別の行を指す**
       //   （⚠ 実際にずれた。⚠ 132 行目のことを 129 行目と言った）。
-      const 改行だけ残す = (m) => m.replace(/[^\n]/g, " ");
+      const keepNewlines = (m) => m.replace(/[^\n]/g, " ");
       buf.toString("utf8")
-        .replace(BLOCK_COMMENT, 改行だけ残す).replace(HTML_COMMENT, 改行だけ残す)
+        .replace(BLOCK_COMMENT, keepNewlines).replace(HTML_COMMENT, keepNewlines)
         .split("\n").map(dropComment).forEach((line, i) => {
           for (const m of line.matchAll(/[\w.-]+\/[\w.-]+#([0-9a-zA-Z]+)/g))
-            if (!/^[1-9]\d{0,3}$/.test(m[1])) 番号でない.push(`${f}:${i + 1} ${m[0]}`);
+            if (!/^[1-9]\d{0,3}$/.test(m[1])) notANumber.push(`${f}:${i + 1} ${m[0]}`);
         });
     }
-    番号でない.length
-      ? bad(`リポジトリ名がついているのに、⚠ Issue 番号ではない: ${番号でない.join("、")}`
+    notANumber.length
+      ? bad(`リポジトリ名がついているのに、⚠ Issue 番号ではない: ${notANumber.join("、")}`
           + `（⚠ **裸の番号を直す置換が、⚠ 色や識別子まで書き換えた可能性がある。**`
           + `⚠ Issue 番号は 1〜4 桁の数字）`)
       : ok("リポジトリ名つきの参照は、⚠ どれも Issue 番号（⚠ 色や識別子を書き換えていない）");
@@ -451,8 +451,8 @@ head("6. 外部リンク");
       //   ⚠ いまいる項目に `aria-current="page"` を付けている。**⚠ **押せば同じ所に留まる。**
       //   ⚠ **付いていない自己参照は、⚠ 押しても何も起きない導線**（ADR 0026）。
       if (target === self) {
-        const 印 = new RegExp(`href="\\./${target}"[^>]*aria-current="page"`).test(src[f]);
-        印 ? ok(`${f}: ./${r}（現在地）`)
+        const mark = new RegExp(`href="\\./${target}"[^>]*aria-current="page"`).test(src[f]);
+        mark ? ok(`${f}: ./${r}（現在地）`)
            : bad(`${f}: ./${r} は自分自身を指している（⚠ 現在地なら aria-current="page" を付ける）`);
       }
     }

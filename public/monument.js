@@ -18,12 +18,12 @@
 (function (g) {
   "use strict";
 
-  const 半径M = 5000;          // 深掘りで出す範囲。5000m で 8 / 15 の地点に届く
-  const 上限 = 3;              // 出す件数。深掘りでも一覧にはしない
+  const RADIUS_M = 5000;          // 深掘りで出す範囲。5000m で 8 / 15 の地点に届く
+  const limit = 3;              // 出す件数。深掘りでも一覧にはしない
 
   const { distanceBetween } = g.KonjakuDisplacement;
 
-  const 近い順 = (碑, point, m, n) => 碑
+  const byDistance = (monument, point, m, n) => monument
     .map((it) => ({ ...it, distM: distanceBetween(point, it) }))
     .filter((it) => it.distM <= m)
     .sort((a, b) => a.distM - b.distM)
@@ -31,22 +31,22 @@
 
   // 全国を 1 つにした束（作るのは scripts/ingest-monuments.mjs）。
   //   地方ごとに分けると、見ている地方が配信元へ伝わる。どこを見ていても、読むのはこの 1 つだけ。
-  const 束の置き場 = "./data/monument/all.json";
+  const bundlePath = "./data/monument/all.json";
   // 列の長さが 1 つでも合わなければ null。別の碑の名前が付くより、読めないほうがよい。
-  const 束を解く = (d) => {
-    const 名 = ["name", "disasterName", "disasterKind", "builtYear"];
-    if (!d?.count || !["id", "lon", "lat", ...名].every((k) => Array.isArray(d[k]) && d[k].length === d.count)) return null;
+  const unpackBundle = (d) => {
+    const nameEntries = ["name", "disasterName", "disasterKind", "builtYear"];
+    if (!d?.count || !["id", "lon", "lat", ...nameEntries].every((k) => Array.isArray(d[k]) && d[k].length === d.count)) return null;
     let lon = 0, lat = 0;
-    const 碑 = d.id.map((id, i) => {
+    const monumentList = d.id.map((id, i) => {
       lon += d.lon[i]; lat += d.lat[i];
-      return { id, lon: lon / 1e6, lat: lat / 1e6, ...Object.fromEntries(名.map((k) => [k, d[k][i]])) };
+      return { id, lon: lon / 1e6, lat: lat / 1e6, ...Object.fromEntries(nameEntries.map((k) => [k, d[k][i]])) };
     });
-    return Number.isFinite(lon) && Number.isFinite(lat) ? 碑 : null;
+    return Number.isFinite(lon) && Number.isFinite(lat) ? monumentList : null;
   };
-  // 取る は KonjakuStatic.取る。返りは { state: "ok", items } か { state: "unreachable", items: [] }。
-  const 束を読む = async (取る) => {
-    const r = await 取る(束の置き場).catch(() => null);
-    const items = r?.state === "ok" ? 束を解く(r.data) : null;
+  // 取る は KonjakuStatic.fetchFile。返りは { state: "ok", items } か { state: "unreachable", items: [] }。
+  const loadBundle = async (fetchFile) => {
+    const r = await fetchFile(bundlePath).catch(() => null);
+    const items = r?.state === "ok" ? unpackBundle(r.data) : null;
     return items ? { state: "ok", items } : { state: "unreachable", items: [] };
   };
 
@@ -57,11 +57,11 @@
   //     { state: "absent", items: [] }       その範囲に碑が 1 つも無い
   //     { state: "unreachable", items: [] }  取れなかった
   const nearby = async (point, fetchJson, opt) => {
-    const 束 = await 束を読む(async (p) => ({ state: "ok", data: await fetchJson(p) }));
-    if (束.state !== "ok") return 束;
-    const items = 近い順(束.items, point, opt?.radiusM ?? 半径M, opt?.limit ?? 上限);
+    const bundle = await loadBundle(async (p) => ({ state: "ok", data: await fetchJson(p) }));
+    if (bundle.state !== "ok") return bundle;
+    const items = byDistance(bundle.items, point, opt?.radiusM ?? RADIUS_M, opt?.limit ?? limit);
     return { state: items.length ? "ok" : "absent", items };
   };
 
-  g.KonjakuMonument = { 半径M, 上限, nearby, 近い順, 束を解く, 束を読む };
+  g.KonjakuMonument = { RADIUS_M, limit, nearby, byDistance, unpackBundle, loadBundle };
 })(typeof window === "undefined" ? globalThis : window);

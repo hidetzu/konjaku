@@ -210,8 +210,8 @@
         if (picked.length >= 3) break;
       }
     }
-    return global.KonjakuWords.候補の区域({
-      区域: row.src === ADDRESS ? "" : area.label ?? "", 件数: area.count, 例: picked });
+    return global.KonjakuWords.candidateArea({
+      district: row.src === ADDRESS ? "" : area.label ?? "", total: area.count, example: picked });
   }
 
   // ---- 同格の競合（語が複数の場所を同じ資格で指している）----

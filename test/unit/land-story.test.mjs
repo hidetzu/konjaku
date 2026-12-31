@@ -11,7 +11,7 @@ const NO_RISK = "この区分には、起こりうることが書かれていま
 // 画面に出る順の文と、そのうち国土地理院の名を付けた文
 const read = (land) => {
   const rows = [...KonjakuAnswer.landStory(land)];
-  return { texts: rows.map((row) => row["文"]), quoted: rows.filter((row) => row["相手"] === "国土地理院").map((row) => row["文"]) };
+  return { texts: rows.map((row) => row["sentence"]), quoted: rows.filter((row) => row["provider"] === "国土地理院").map((row) => row["sentence"]) };
 };
 
 test("区分の説明: 起こりうることの文が無い区分では、「書かれていません」と言う", () => {

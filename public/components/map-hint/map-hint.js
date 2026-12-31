@@ -33,10 +33,10 @@
       box.hidden = true; current = null;
       describedButton?.removeAttribute("aria-describedby"); describedButton = null;
     };
-    const keyOf = (mark) => `${mark.種類} ${mark.id}`;
+    const keyOf = (mark) => `${mark.kind} ${mark.id}`;
     const placesOf = (marks) => marks.map((m) => `${keyOf(m)} ${m.x} ${m.y}`).join();
     const isSameView = () => !!current?.mark && isEnabled() && current.view === getView();
-    const boxAround = ({ x, y }) => ({ 左: x - MARK_HALF, 右: x + MARK_HALF, 上: y - MARK_HALF, 下: y + MARK_HALF });
+    const boxAround = ({ x, y }) => ({ left: x - MARK_HALF, right: x + MARK_HALF, top: y - MARK_HALF, bottom: y + MARK_HALF });
     function show(next, point, text, gap) {
       if (dismissedKey === next.key) { hide(); return; }
       dismissedKey = null;
@@ -70,8 +70,8 @@
       const rect = map.getBoundingClientRect(), point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       const marks = getMarks();
       // 出したあとに印がずれた。出したときの印の所に居るあいだは、そのまま
-      if (isSameView() && current.places !== placesOf(marks) && g.KonjakuTap.何を押したか(point, [current.mark])) return;
-      const mark = g.KonjakuTap.何を押したか(point, marks);
+      if (isSameView() && current.places !== placesOf(marks) && g.KonjakuTap.identifyPress(point, [current.mark])) return;
+      const mark = g.KonjakuTap.identifyPress(point, marks);
       if (mark) { showMark(mark, mark.button && mark.button === focusedMark()?.button ? mark.button : undefined); return; }
       const colorName = colorNameAt(point);
       if (colorName) { show({ key: `color ${colorName}` }, point, { name: colorName }, POINTER_GAP); return; }

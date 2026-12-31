@@ -6,27 +6,27 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
 const { KonjakuWords } = loadScript("words.js"), { KonjakuAnswer: A } = loadScript("answer.js", { KonjakuWords });
-const 明治期 = [null, { kind: "area", value: "田" }, { kind: "structure", value: "堤防" },
+const meiji = [null, { kind: "area", value: "田" }, { kind: "structure", value: "堤防" },
   ...[...Object.keys(A.MEIJI_NONE), "知らない"].map((reason) => ({ kind: "none", reason }))];
 
 test("答えの 結び は、いつも見出しの終わりと同じ字で、「でした」で終わる見出しには必ず付く", () => {
-  const 答え = [
-    ...明治期.flatMap((meiji) => [null, "旧水部", "低地"].flatMap((terrain) => [true, false].map((区分名を添える) => A.lines({ terrain, meiji }, { 区分名を添える })))),
-    ...明治期.map((m) => A.meijiLines(m)),
-    ...["absent", "unread"].flatMap((gap) => [A.terrainGap(gap), ...明治期.map((m) => A.linesWithoutTerrain(gap, m))]),
-    ...[0, 3].flatMap((残る) => [null, 0, 2].map((読めず) => KonjakuWords.写真({ 残る, 読めず }))).map((x) => ({ head: x.見出し, 結び: x.結び })),
+  const answer = [
+    ...meiji.flatMap((meiji) => [null, "旧水部", "低地"].flatMap((landform) => [true, false].map((shouldIncludeClassName) => A.lines({ landform, meiji }, { shouldIncludeClassName })))),
+    ...meiji.map((m) => A.meijiLines(m)),
+    ...["absent", "unread"].flatMap((gap) => [A.landformGap(gap), ...meiji.map((m) => A.linesWithoutLandform(gap, m))]),
+    ...[0, 3].flatMap((remaining) => [null, 0, 2].map((failedCount) => KonjakuWords.photo({ remaining, failedCount }))).map((x) => ({ head: x.heading, ending: x.ending })),
   ];
-  assert.ok(答え.filter((x) => x.結び).length > 10, "結び の付いた答えが無い（この検査は何も見ていない）");
-  for (const { head, 結び = "" } of 答え) {
-    assert.ok(head.endsWith(結び), `「${head}」の終わりが「${結び}」ではない`);
-    assert.equal(!!結び, head.endsWith("でした"), head);
+  assert.ok(answer.filter((x) => x.ending).length > 10, "結び の付いた答えが無い（この検査は何も見ていない）");
+  for (const { head, ending = "" } of answer) {
+    assert.ok(head.endsWith(ending), `「${head}」の終わりが「${ending}」ではない`);
+    assert.equal(!!ending, head.endsWith("でした"), head);
   }
 });
 
 test("明治期の答えの 読めない は、凡例の断りと同じ字を見出しに出しているときだけ付く", () => {
-  for (const m of 明治期) {
+  for (const m of meiji) {
     const r = A.meijiLines(m);
-    assert.equal(!!r.読めない, r.head === A.明治期の欠け(false), r.head);
+    assert.equal(!!r.failed, r.head === A.meijiGapNote(false), r.head);
   }
 });
 
@@ -35,10 +35,10 @@ const NO_LANDFORM = "この場所の地形は、まだ分類できていませ�
   MEIJI_UNREAD = "明治期の地図を、うまく読み込めませんでした", BOTH_UNREAD = "昔の土地の資料を、うまく読み込めませんでした", RICE = "ここは 田 でした";
 const rice = { kind: "area", value: "田" }, unread = { kind: "none", reason: "unreachable" };
 // 明治期を言えないが、読めなかったのではないもの
-const known = 明治期.filter((m) => m && m.kind !== "area" && m.reason !== "unreachable");
-const headAndNote = (terrain, meiji) => {
-  const r = terrain === "read" ? A.lines({ terrain: "低地", meiji }) : A.linesWithoutTerrain(terrain, meiji);
-  return [r.head, r.断り];
+const known = meiji.filter((m) => m && m.kind !== "area" && m.reason !== "unreachable");
+const headAndNote = (landform, meiji) => {
+  const r = landform === "read" ? A.lines({ landform: "低地", meiji }) : A.linesWithoutLandform(landform, meiji);
+  return [r.head, r.note];
 };
 test("地形（読めた・無い・読めない）と明治期（読めた・無い・読めない）の 9 とおりで、見出しと断りが合う", () => {
   const groundHead = `ここは、${KonjakuWords.groundGloss("低地")}`;
@@ -58,6 +58,6 @@ test("地形（読めた・無い・読めない）と明治期（読めた・�
 });
 
 test("いまの地形を言えないときの 読めない は、色の説明の断りと同じ字を見出しに出しているときだけ付く", () => {
-  for (const gap of ["absent", "unread"]) for (const r of [A.terrainGap(gap), ...明治期.map((m) => A.linesWithoutTerrain(gap, m))])
-    assert.equal(!!r.読めない, r.head === A.landformUnread(false), r.head);
+  for (const gap of ["absent", "unread"]) for (const r of [A.landformGap(gap), ...meiji.map((m) => A.linesWithoutLandform(gap, m))])
+    assert.equal(!!r.failed, r.head === A.landformUnread(false), r.head);
 });

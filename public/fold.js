@@ -4,29 +4,29 @@
 //   はじめから閉じて書いてあるもの（/about）は、幅で変えない。
 (() => {
   "use strict";
-  const 広い = matchMedia("(min-width:68rem)");   // about.css の目次と同じ幅
-  const 幅で変える = [...document.querySelectorAll("details.fold[open]")];
+  const isWide = matchMedia("(min-width:68rem)");   // about.css の目次と同じ幅
+  const widthDependent = [...document.querySelectorAll("details.fold[open]")];
 
   // ページ内リンクの先が畳まれていたら開く。ページ内検索で開くのは、ブラウザの側がする。
-  const 行き先を開く = (送る) => {
+  const openDestination = (send) => {
     const id = decodeURIComponent(location.hash.slice(1));
-    const 先 = id && document.getElementById(id);
-    if (!先) return;
-    for (const d of [先.closest("details"), 先.querySelector("details")]) if (d) d.open = true;
-    if (送る) 先.scrollIntoView();
+    const focusTarget = id && document.getElementById(id);
+    if (!focusTarget) return;
+    for (const d of [focusTarget.closest("details"), focusTarget.querySelector("details")]) if (d) d.open = true;
+    if (send) focusTarget.scrollIntoView();
   };
-  const 合わせる = () => {
-    for (const d of 幅で変える) {
-      d.open = 広い.matches;
-      d.querySelector("summary").tabIndex = 広い.matches ? -1 : 0;   // 広い幅では閉じられない
+  const fit = () => {
+    for (const d of widthDependent) {
+      d.open = isWide.matches;
+      d.querySelector("summary").tabIndex = isWide.matches ? -1 : 0;   // 広い幅では閉じられない
     }
-    行き先を開く(true);
+    openDestination(true);
   };
-  合わせる();
-  広い.addEventListener("change", 合わせる);
-  addEventListener("hashchange", () => 行き先を開く(true));
+  fit();
+  isWide.addEventListener("change", fit);
+  addEventListener("hashchange", () => openDestination(true));
   // 同じ所へもう一度飛ぶとき、hashchange は来ない
   document.addEventListener("click", (e) => {
-    if (e.target.closest?.('a[href^="#"]')) setTimeout(() => 行き先を開く(true));
+    if (e.target.closest?.('a[href^="#"]')) setTimeout(() => openDestination(true));
   });
 })();

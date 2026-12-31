@@ -19,7 +19,7 @@ const NONE = { status: 404, ok: false }, BROKEN = { status: 500, ok: false };
 const landformOf = async ({ detailed = NONE, coarse = NONE, artificial = NONE, table = { state: "ok", data: LANDFORM_JSON } }) => {
   const fetch = async (url) => (url.includes("classification2") ? artificial : url.includes("/16/") ? detailed : coarse);
   const { Konjaku, KonjakuLand } = loadScript([...["domain/point.js", "domain/displacement.js", "geo.js", "swale.js"], ...USED, "verify.js", "land.js"],
-    { KonjakuStatic: { 取る: async () => table, TIMEOUT_MS: 8000 }, fetch, AbortSignal });
+    { KonjakuStatic: { fetchFile: async () => table, TIMEOUT_MS: 8000 }, fetch, AbortSignal });
   const fact = await Konjaku.landform(POINT);
   return { ...JSON.parse(JSON.stringify(fact)), isKept: KonjakuLand.keepable(fact) };
 };

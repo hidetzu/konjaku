@@ -78,6 +78,7 @@
 
   // 取得の層のどれを呼ぶか。⚠ **ここに取り方を書かない**（verify.js が持つ）
   const SOURCE = {
+    // 鍵は terrain のまま。開いているタブの控えに残っている
     terrain:    (point) => g.Konjaku.landform(point),
     meijiPoint: (point) => g.Konjaku.meiji(point),
     elevation:  (point) => g.Konjaku.elevation(point),
@@ -106,7 +107,7 @@
     return p;
   }
 
-  const terrain    = (point) => get("terrain", point);
+  const landform    = (point) => get("terrain", point);
   const meijiPoint = (point) => get("meijiPoint", point);
 
   // ⚠ **明治期の読み取りを、⚠ 今昔の語彙へ直す**（2026-10-03。`docs/adr/0109`）。
@@ -123,7 +124,7 @@
   // ⚠ **`unmatched` と `noClass` を混ぜない**（掟 §1）。
   //   ⚠ `unmatched` … 凡例のどの色とも一致しない＝**読み取れなかった**
   //   ⚠ `noClass`   … その画素に色が無い＝**低湿地に該当しなかったか、取得対象外か**
-  const 明治期の答え = (m) => {
+  const toMeijiAnswer = (m) => {
     const S = g.Konjaku?.STATE ?? {};
     if (!m || m.state === S.UNREACHABLE) return { kind: "none", reason: "unreachable" };
     if (m.state === S.ABSENT) return { kind: "none", reason: "absent" };
@@ -133,7 +134,7 @@
     return { kind: "area", value: m.value };
   };
   const meijiAnswer = (point) =>
-    meijiPoint(point).catch(() => null).then(明治期の答え);
+    meijiPoint(point).catch(() => null).then(toMeijiAnswer);
   const elevation  = (point) => get("elevation", point);
   const photos     = (point) => get("photos", point);
 
@@ -177,20 +178,20 @@
   //   線で描かれたもの（堤防）は、画素の数が線の太さで決まる。土地の広さではないので、分母にも入れない。
   //   集計（控えるもの）は変えず、出すときに分ける。前に控えた値からも、同じ答えになる。
   //   返り: { 並び: [[区分, 画素数], …] 多い順, 分母: 並びの画素数の和, 線: 描かれている線の名前 }
-  const 一帯の割合 = (a) => {
-    const 在る = Object.entries(a.classCounts).filter(([, n]) => n > 0);
-    const 線か = ([名]) => g.KonjakuSwale.isLine(名);
-    const 並び = 在る.filter((x) => !線か(x)).sort((x, y) => y[1] - x[1]);
-    return { 並び, 分母: 並び.reduce((s, [, n]) => s + n, 0),
-      線: 在る.filter(線か).map(([名]) => 名) };
+  const areaShares = (a) => {
+    const present = Object.entries(a.classCounts).filter(([, n]) => n > 0);
+    const isLine = ([name]) => g.KonjakuSwale.isLine(name);
+    const rankedShares = present.filter((x) => !isLine(x)).sort((x, y) => y[1] - x[1]);
+    return { items: rankedShares, denominator: rankedShares.reduce((s, [, n]) => s + n, 0),
+      line: present.filter(isLine).map(([name]) => name) };
   };
 
   // 写真の残っている年代。読めて、この点が白紙でないもの。古い順のまま。f は photos の返り。
   //   地図の帯も、読み物の見出しと絵も、これで数える。
-  const 残る年代 = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state === "ok" && !e.blank);
+  const remainingEras = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state === "ok" && !e.blank);
   // 読めなかった年代。「無い」（absent）は入れない。
-  const 読めない年代 = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state !== "ok" && e.state !== "absent");
+  const unreadableEras = (f) => (Array.isArray(f?.eras) ? f.eras : []).filter((e) => e.state !== "ok" && e.state !== "absent");
 
-  g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, terrain, meijiPoint, meijiAnswer,
-                    明治期の答え, elevation, photos, meijiArea, 一帯の割合, 残る年代, 読めない年代 };
+  g.KonjakuLand = { V, PREFIX, key, areaKey, keepable, landform, meijiPoint, meijiAnswer,
+                    toMeijiAnswer, elevation, photos, meijiArea, areaShares, remainingEras, unreadableEras };
 })(typeof window === "undefined" ? globalThis : window);

@@ -32,11 +32,11 @@ import { ROOT, ok, bad, head, src, TOP, pageSrc, htmlFiles, jsFiles } from "./li
 // ---------- 1. スクリプトの構文 ----------
 head("1. スクリプトの構文");
 { // 2 つの枝を合わせると、離れた行で二重に残ることがある。画面は動くので、読むだけでは気づかない
-  const 二重 = htmlFiles.flatMap((f) => {
-    const 全 = [...src[f].replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
-    return [...new Set(全.filter((s, i) => 全.indexOf(s) !== i))].map((s) => `${f} の ${s}`);
+  const duplicate = htmlFiles.flatMap((f) => {
+    const whole = [...src[f].replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+    return [...new Set(whole.filter((s, i) => whole.indexOf(s) !== i))].map((s) => `${f} の ${s}`);
   });
-  二重.length ? bad(`同じスクリプトを 2 回読んでいる: ${二重.join("、")}`) : ok("同じスクリプトを 2 回読んでいる画面は無い");
+  duplicate.length ? bad(`同じスクリプトを 2 回読んでいる: ${duplicate.join("、")}`) : ok("同じスクリプトを 2 回読んでいる画面は無い");
 }
 for (const f of htmlFiles) {
   const blocks = [...src[f].matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)];
@@ -128,11 +128,11 @@ for (const f of htmlFiles) {
 //   ⚠ **配る先は、⚠ その場で作った仮の場所**（⚠ `public/` の中身に左右されない）。
 //   ⚠ **外へは出ない。**⚠ **ポートは空きを取る。**⚠ **起こしたものは必ず止める。**
 {
-  const 仮 = mkdtempSync(join(tmpdir(), "konjaku-serve-"));
-  mkdirSync(join(仮, "public"));
-  writeFileSync(join(仮, "public", "index.html"), "入口");
-  writeFileSync(join(仮, "public", "場所.html"), "場所の頁");
-  writeFileSync(join(仮, "outside.html"), "外の頁");
+  const provisional = mkdtempSync(join(tmpdir(), "konjaku-serve-"));
+  mkdirSync(join(provisional, "public"));
+  writeFileSync(join(provisional, "public", "index.html"), "入口");
+  writeFileSync(join(provisional, "public", "場所.html"), "場所の頁");
+  writeFileSync(join(provisional, "outside.html"), "外の頁");
   const port = await new Promise((done) => {
     const s = createServer().listen(0, "127.0.0.1", () => {
       const n = s.address().port;
@@ -140,7 +140,7 @@ for (const f of htmlFiles) {
     });
   });
   // ⚠ **`fetch` を使わない**（⚠ 送る前に住所を直すので、⚠ `//` や `/../` がそのまま届かない）
-  const 送る = (path, host = "127.0.0.1") => new Promise((done) => {
+  const send = (path, host = "127.0.0.1") => new Promise((done) => {
     const q = request({ host, port, path, agent: false, timeout: 5000 }, (res) => {
       let body = "";
       res.setEncoding("utf8").on("data", (d) => { body += d; })
@@ -151,64 +151,64 @@ for (const f of htmlFiles) {
     q.end();
   });
   const server = spawn(process.execPath, [join(ROOT, "scripts/serve.mjs")], {
-    env: { ...process.env, PORT: String(port), SERVE_ROOT: relative(ROOT, join(仮, "public")) },
+    env: { ...process.env, PORT: String(port), SERVE_ROOT: relative(ROOT, join(provisional, "public")) },
     stdio: "ignore",
   });
-  const 終わり = new Promise((done) => server.once("close", done));
+  const finished = new Promise((done) => server.once("close", done));
   try {
-    let 起きた = "";
-    for (let i = 0; i < 100 && 起きた !== "200 入口" && server.exitCode === null; i++) {
-      起きた = await 送る("/");
-      if (起きた !== "200 入口") await new Promise((r) => setTimeout(r, 50));
+    let occurred = "";
+    for (let i = 0; i < 100 && occurred !== "200 入口" && server.exitCode === null; i++) {
+      occurred = await send("/");
+      if (occurred !== "200 入口") await new Promise((r) => setTimeout(r, 50));
     }
-    if (起きた !== "200 入口") bad(`手元のサーバが起きない: ${起きた}`);
+    if (occurred !== "200 入口") bad(`手元のサーバが起きない: ${occurred}`);
     else {
       // ⚠ **先に、⚠ 働いているものを見る**（⚠ 落ちたあとだと、⚠ 何が壊れたか分からない）
-      const 頁 = await 送る(`/${encodeURIComponent("場所")}`);
-      頁 === "200 場所の頁"
+      const pageNumber = await send(`/${encodeURIComponent("場所")}`);
+      pageNumber === "200 場所の頁"
         ? ok("手元のサーバは、⚠ 正しい % 表記（日本語の名前）を配る")
-        : bad(`手元のサーバが、⚠ 正しい % 表記の頁を配らない: ${頁}`);
+        : bad(`手元のサーバが、⚠ 正しい % 表記の頁を配らない: ${pageNumber}`);
 
-      const 外 = [];
+      const outside = [];
       for (const p of ["/../outside.html", "/..%2foutside.html", "/%2e%2e%2foutside.html"]) {
-        const r = await 送る(p);
-        if (r !== "404 not found") 外.push(`${p} → ${r}`);
+        const r = await send(p);
+        if (r !== "404 not found") outside.push(`${p} → ${r}`);
       }
-      外.length
-        ? bad(`手元のサーバが、⚠ 配る先の外へ答えている: ${外.join(" ／ ")}`)
+      outside.length
+        ? bad(`手元のサーバが、⚠ 配る先の外へ答えている: ${outside.join(" ／ ")}`)
         : ok("手元のサーバは、⚠ 配る先の外へ出ない（3 通り）");
 
-      const 違う = [], 読めない = ["/%", "/%zz", "/%E3%81", "//"];
-      for (const p of 読めない) {
-        const r = await 送る(p), 次 = await 送る("/");
-        if (r !== "404 not found" || 次 !== "200 入口") 違う.push(`${p} → ${r}・次の / → ${次}`);
+      const differing = [], hasFailed = ["/%", "/%zz", "/%E3%81", "//"];
+      for (const p of hasFailed) {
+        const r = await send(p), next = await send("/");
+        if (r !== "404 not found" || next !== "200 入口") differing.push(`${p} → ${r}・次の / → ${next}`);
       }
-      違う.length
-        ? bad(`手元のサーバが、⚠ 読めない住所で止まる: ${違う.join(" ／ ")}`)
-        : ok(`手元のサーバは、⚠ 読めない住所に 404 を返し、⚠ 次の要求にも答える（${読めない.length} 通り）`);
+      differing.length
+        ? bad(`手元のサーバが、⚠ 読めない住所で止まる: ${differing.join(" ／ ")}`)
+        : ok(`手元のサーバは、⚠ 読めない住所に 404 を返し、⚠ 次の要求にも答える（${hasFailed.length} 通り）`);
 
       // この PC からだけ開けること。自分の外向きのアドレスへ送るので、通信は機械の外へ出ない。
       //   外向きのアドレスが無い機械でも見られるように、127.0.0.2 も試す
       //   （Linux では、相手を絞らないサーバがここでも答える）。
-      const 全部 = Object.values(networkInterfaces()).flat();
-      const 外向き = 全部.filter((a) => !a.internal && !a.address.startsWith("fe80:")).map((a) => a.address);
-      const 開いた = [];
-      for (const h of [...外向き, "127.0.0.2"]) if (/^\d/.test(await 送る("/", h))) 開いた.push(h.includes(":") ? "IPv6" : "IPv4");
-      開いた.length
-        ? bad(`手元のサーバが、この PC の外から開けるアドレスで答えている（${開いた.join("・")}）`)
-        : ok(`手元のサーバは、この PC の中からだけ開ける（外向きのアドレス ${外向き.length} 個と 127.0.0.2 では答えない）`);
+      const all = Object.values(networkInterfaces()).flat();
+      const outbound = all.filter((a) => !a.internal && !a.address.startsWith("fe80:")).map((a) => a.address);
+      const opened = [];
+      for (const h of [...outbound, "127.0.0.2"]) if (/^\d/.test(await send("/", h))) opened.push(h.includes(":") ? "IPv6" : "IPv4");
+      opened.length
+        ? bad(`手元のサーバが、この PC の外から開けるアドレスで答えている（${opened.join("・")}）`)
+        : ok(`手元のサーバは、この PC の中からだけ開ける（外向きのアドレス ${outbound.length} 個と 127.0.0.2 では答えない）`);
 
       // localhost は ::1 にも引かれる。IPv6 が在る機械では、そちらでも開けること
-      if (全部.some((a) => a.address === "::1")) {
-        const 六 = await 送る("/", "::1");
-        六 === "200 入口"
+      if (all.some((a) => a.address === "::1")) {
+        const six = await send("/", "::1");
+        six === "200 入口"
           ? ok("手元のサーバは、IPv6 の localhost（::1）でも開ける")
-          : bad(`手元のサーバが、IPv6 の localhost（::1）で開けない: ${六}`);
+          : bad(`手元のサーバが、IPv6 の localhost（::1）で開けない: ${six}`);
       }
     }
   } finally {
     server.kill();
-    await 終わり;
-    rmSync(仮, { recursive: true, force: true });
+    await finished;
+    rmSync(provisional, { recursive: true, force: true });
   }
 }

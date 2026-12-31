@@ -6,7 +6,7 @@
   "use strict";
 
   const { createAnswer } = g.KonjakuAnswerType, { createLandformTable } = g.KonjakuLandformTable;
-  const { 位置: positionOf, 面の中: isInside } = g.KonjakuGeo;
+  const { position: positionOf, isInsidePolygon: isInside } = g.KonjakuGeo;
 
   const TILES = "https://maps.gsi.go.jp/xyz";
   // 詳しい地図（z14〜16）は主な平野だけ。広い地図（z5〜13）は全国

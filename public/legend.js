@@ -14,19 +14,19 @@
   // 広さ は [区分, 広さ] の並び（Map でもよい）。足元 は、いまいる場所の区分。無ければ null。
   //   返り: { 出す: [区分], 残り: 数 }。広さが同じなら、渡された順。出せる数を省けば、全部。
   //   足元の区分が地図に映っていなければ、足さない（色の無い説明になる）。
-  const 選ぶ = (広さ, 足元, 出せる数 = Infinity) => {
-    const 順 = [...広さ].sort((a, b) => b[1] - a[1]).map(([区分]) => 区分);
-    const 先頭 = 順.filter((区分) => 区分 === 足元), ほか = 順.filter((区分) => 区分 !== 足元);
-    const 出す = [...先頭, ...ほか].slice(0, 出せる数);
-    return { 出す, 残り: 順.length - 出す.length };
+  const select = (area, underfoot, capacity = Infinity) => {
+    const order = [...area].sort((a, b) => b[1] - a[1]).map(([landClass]) => landClass);
+    const head = order.filter((landClass) => landClass === underfoot), others = order.filter((landClass) => landClass !== underfoot);
+    const show = [...head, ...others].slice(0, capacity);
+    return { show, rest: order.length - show.length };
   };
 
   // 区分 → 土地の種類。色を選ぶためだけに使う。画面に出す名前は、区分のまま。どの区分がどの種類かは domain/land/display-keys.js。
   //   表が届いていなければ例外。null にすると、「種類が無い」と読み違える。
-  const 種類 = (区分) => {
+  const kind = (landClass) => {
     const { findDisplayKey, findLandDisplay } = g.KonjakuDisplayKeys;
-    return findLandDisplay(findDisplayKey(g.KonjakuLandformKeys.findLandformKey(区分)))?.landType ?? null;
+    return findLandDisplay(findDisplayKey(g.KonjakuLandformKeys.findLandformKey(landClass)))?.landType ?? null;
   };
 
-  g.KonjakuLegend = { 選ぶ, 種類 };
+  g.KonjakuLegend = { select, kind };
 })(typeof window === "undefined" ? globalThis : window);

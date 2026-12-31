@@ -32,9 +32,9 @@ import { ROOT, ok, bad, warn, head, tally, makeReport, dropComment, dropCommentO
          seen, torn, LINE_COMMENT, HEAD_COMMENT, walkFiles, TELEMETRY_DIR_NAME } from "./check/lib.mjs";
 
 // 知らない引数なら、流さずに止まる。黙って無視すると、打ち間違えた --links が「見た」ことになる
-const 知らない = process.argv.slice(2).filter((a) => !/^--links(-new(=.*)?)?$/.test(a));
-if (知らない.length) {
-  console.log(`\x1b[31m知らない引数: ${知らない.join(" ")}（使えるのは --links ／ --links-new ／ --links-new=比べる枝）\x1b[0m`);
+const unknownArgs = process.argv.slice(2).filter((a) => !/^--links(-new(=.*)?)?$/.test(a));
+if (unknownArgs.length) {
+  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --links ／ --links-new ／ --links-new=比べる枝）\x1b[0m`);
   process.exit(1);
 }
 

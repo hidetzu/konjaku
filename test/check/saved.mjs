@@ -33,129 +33,129 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   // ---- 書く直前に読み直し、自分の変更だけを当てる（docs/adr/0065 の追記） ----
   //   画面どうしの食い違いは実描画（2 つのタブ）が見る。ここは、読めないときに書かないこと。
   const a = { lon: 139.7967, lat: 35.6553, at: 1 }, b = { lon: 139.9020, lat: 35.6540, at: 2 };
-  const 置き場 = (字, 壊す = {}) => ({ 字, 書いた: 0,
-    getItem() { if (壊す.読む) throw new Error("読めない"); return this.字; },
-    setItem(k, v) { if (壊す.書く) throw new Error("容量切れ"); this.字 = v; this.書いた++; } });
-  const 足す = (l) => S.add(l, b);
-  const 普通 = 置き場(JSON.stringify([a])), r1 = S.update(普通, 足す);
-  const 二度目 = S.update(普通, 足す);
-  const 読めない = [置き場("{"), 置き場('{"a":1}'), 置き場(JSON.stringify([a]), { 読む: true })];
-  const 前 = 読めない.map((s) => s.字), r2 = 読めない.map((s) => S.update(s, 足す));
-  const まだ無い = 置き場(null); S.update(まだ無い, 足す);
+  const storage = (text, breakIt = {}) => ({ text, written: 0,
+    getItem() { if (breakIt.load) throw new Error("読めない"); return this.text; },
+    setItem(k, v) { if (breakIt.write) throw new Error("容量切れ"); this.text = v; this.written++; } });
+  const add = (l) => S.add(l, b);
+  const normal = storage(JSON.stringify([a])), r1 = S.update(normal, add);
+  const isSecond = S.update(normal, add);
+  const hasFailed = [storage("{"), storage('{"a":1}'), storage(JSON.stringify([a]), { load: true })];
+  const before = hasFailed.map((s) => s.text), r2 = hasFailed.map((s) => S.update(s, add));
+  const notYet = storage(null); S.update(notYet, add);
   // 一部の行だけ読めない。読める行が 0 件になっても、外す・足すができ、読めない行は残る
-  const 名だけ = { name: "x" }, 半端 = 置き場(JSON.stringify([a, 名だけ])), 半端の前 = 半端.字;
-  const 外す = S.update(半端, (l) => S.remove(l, a)), 残り = 半端.字;
-  const 戻す = S.update(半端, (l) => S.putBack(l, a, null)), 戻り = 半端.字;
-  外す.ok && 戻す.ok && 残り === JSON.stringify([名だけ]) && 戻り === 半端の前
+  const nameOnly = { name: "x" }, partial = storage(JSON.stringify([a, nameOnly])), beforePartial = partial.text;
+  const detach = S.update(partial, (l) => S.remove(l, a)), rest = partial.text;
+  const restore = S.update(partial, (l) => S.putBack(l, a, null)), returned = partial.text;
+  detach.ok && restore.ok && rest === JSON.stringify([nameOnly]) && returned === beforePartial
     ? ok("一部の行だけ読めない控えは、読める行が 0 件になっても書けて、読めない行を残す")
-    : bad(`一部の行だけ読めない控えの変え方が違う（${JSON.stringify([外す, 残り, 戻す, 戻り])}）`);
-  const 満杯 = 置き場(JSON.stringify([a]), { 書く: true }), r3 = S.update(満杯, 足す);
-  r1.ok && JSON.parse(普通.字).length === 2 && 二度目.ok && 普通.書いた === 1
-    && まだ無い.字 && JSON.parse(まだ無い.字).length === 1
-    && r2.every((r) => !r.ok && r.list === null) && 読めない.every((s, i) => s.字 === 前[i] && !s.書いた)
-    && !r3.ok && JSON.parse(満杯.字).length === 1
+    : bad(`一部の行だけ読めない控えの変え方が違う（${JSON.stringify([detach, rest, restore, returned])}）`);
+  const full = storage(JSON.stringify([a]), { write: true }), r3 = S.update(full, add);
+  r1.ok && JSON.parse(normal.text).length === 2 && isSecond.ok && normal.written === 1
+    && notYet.text && JSON.parse(notYet.text).length === 1
+    && r2.every((r) => !r.ok && r.list === null) && hasFailed.every((s, i) => s.text === before[i] && !s.written)
+    && !r3.ok && JSON.parse(full.text).length === 1
     ? ok("控えは、書く直前に読み直して変える（読めない 3 通りでは書かない・変わらなければ書かない・書けなければ失敗を返す）")
-    : bad(`控えの変え方が違う（${JSON.stringify([r1, 二度目, r2, r3, 普通.書いた, 読めない.map((s) => s.字)])}）`);
+    : bad(`控えの変え方が違う（${JSON.stringify([r1, isSecond, r2, r3, normal.written, hasFailed.map((s) => s.text)])}）`);
 }
 
 {
   // ---- 控えに書く口は 1 つだけ（順番を待ち、読めたかを見てから書く change） ----
-  const 素 = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  const 全 = listPublic(/\.(js|html)$/, ["saved.js"]);
-  const 悪い = [];
-  const 本体 = 素("saved.js");
-  if ((本体.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) 悪い.push("saved.js に、置き場を触る所が 2 つ以上ある");
-  if ((本体.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.書ける\) return[\s\S]*?\bsave\(/.test(本体))
-    悪い.push("saved.js の save を、update の外で呼んでいる");
+  const stripComments = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+  const whole = listPublic(/\.(js|html)$/, ["saved.js"]);
+  const offenders = [];
+  const mainPart = stripComments("saved.js");
+  if ((mainPart.match(/\.(setItem|removeItem|clear)\(/g) ?? []).length !== 1) offenders.push("saved.js に、置き場を触る所が 2 つ以上ある");
+  if ((mainPart.match(/(?<!function )\bsave\(/g) ?? []).length !== 1 || !/function update[\s\S]*?if \(!r\.canWrite\) return[\s\S]*?\bsave\(/.test(mainPart))
+    offenders.push("saved.js の save を、update の外で呼んでいる");
   // 順番を待たずに書くと、ほかのタブの変更を消す。update を呼ぶのは change の中だけ
-  const changeBody = 本体.match(/const change = [\s\S]*?\n  \}\);/)?.[0] ?? "";
+  const changeBody = mainPart.match(/const change = [\s\S]*?\n  \}\);/)?.[0] ?? "";
   const countCalls = (t) => (t.match(/(?<!function )\bupdate\(/g) ?? []).length;
-  if (!/locks\.request\(/.test(changeBody) || countCalls(changeBody) !== 2 || countCalls(本体) !== 2) 悪い.push("saved.js の update を、change の外で呼んでいる");
-  for (const f of 全) {
-    const 字 = 素(f);
-    if (/\b(KonjakuSaved|S)\??\.update\b/.test(字) || /\{[^}]*\b(update|save)\b[^}]*\}\s*=\s*[\w.]*(KonjakuSaved|\bS\b)/.test(字)) 悪い.push(`${f} が、順番を待たずに書く update を使う`);
-    if (/\b(KonjakuSaved|S)\.save\(/.test(字)) 悪い.push(`${f} が save を直に呼ぶ`);
-    if (/konjaku-next-saved/.test(字) || /(setItem|removeItem)\(\s*(KonjakuSaved|S)\.KEY/.test(字)) 悪い.push(`${f} が控えの鍵を直に触る`);
-    if (/localStorage\.clear\(/.test(字)) 悪い.push(`${f} が置き場を丸ごと消す`);
+  if (!/locks\.request\(/.test(changeBody) || countCalls(changeBody) !== 2 || countCalls(mainPart) !== 2) offenders.push("saved.js の update を、change の外で呼んでいる");
+  for (const f of whole) {
+    const text = stripComments(f);
+    if (/\b(KonjakuSaved|S)\??\.update\b/.test(text) || /\{[^}]*\b(update|save)\b[^}]*\}\s*=\s*[\w.]*(KonjakuSaved|\bS\b)/.test(text)) offenders.push(`${f} が、順番を待たずに書く update を使う`);
+    if (/\b(KonjakuSaved|S)\.save\(/.test(text)) offenders.push(`${f} が save を直に呼ぶ`);
+    if (/konjaku-next-saved/.test(text) || /(setItem|removeItem)\(\s*(KonjakuSaved|S)\.KEY/.test(text)) offenders.push(`${f} が控えの鍵を直に触る`);
+    if (/localStorage\.clear\(/.test(text)) offenders.push(`${f} が置き場を丸ごと消す`);
   }
-  悪い.length ? bad(`壊れた控えを上書きしうる口がある: ${悪い.join(" ／ ")}`)
-    : ok(`控えに書く口は saved.js の change 1 つだけ（ほかの ${全.length} ファイルを見た。順番を待ち、読めなければ書かない）`);
+  offenders.length ? bad(`壊れた控えを上書きしうる口がある: ${offenders.join(" ／ ")}`)
+    : ok(`控えに書く口は saved.js の change 1 つだけ（ほかの ${whole.length} ファイルを見た。順番を待ち、読めなければ書かない）`);
 }
 
 {
   // ---- 外したものを、元の並びへ戻す ----
   const [a, b, c, d] = [4, 3, 2, 1].map((at) => ({ lon: 139 + at / 10, lat: 35, at }));
-  const 並び = (l) => l.map((r) => r.at).join("");
-  const 出 = [S.putBack([a, c], b, c), S.putBack([a, b], c, null), S.putBack([d, a, c], b, c),
-    S.putBack([a, d], b, c), S.putBack([a, b, c], { ...b }, c)].map(並び).join(" ");
-  出 === "432 432 1432 431 432"
+  const items = (l) => l.map((r) => r.at).join("");
+  const output = [S.putBack([a, c], b, c), S.putBack([a, b], c, null), S.putBack([d, a, c], b, c),
+    S.putBack([a, d], b, c), S.putBack([a, b, c], { ...b }, c)].map(items).join(" ");
+  output === "432 432 1432 431 432"
     ? ok("外したものは、元の並びへ戻る（途中・最後・上に足されたあと・次も外されたあと・もう在るとき）")
-    : bad(`外したものの戻り方が違う: ${出}`);
+    : bad(`外したものの戻り方が違う: ${output}`);
 }
 
 {
   // ---- 保存のボタンの字は、どの画面でも同じ ----
-  const 文 = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
-  const 名 = loadScript("answer.js").KonjakuAnswer.SAVE.名;
-  const 違う = [["index.html", `id="saveMark">☆</span><span>${名}<`], ["saved.html", `「☆ ${名}」を押すと`], ["privacy.html", `「${名}」と「`]]
-    .filter(([f, 字]) => !文(f).includes(字)).map(([f]) => f);
-  const 古い = readdirSync(join(ROOT, "public")).filter((f) => f.endsWith(".html") && 文(f).includes("あとで読む"));
-  !違う.length && !古い.length
-    ? ok(`保存のボタンの字は、地図・一覧・ポリシーで同じ（☆ ${名}）`)
-    : bad(`保存のボタンの字がそろっていない: ${[...違う, ...古い].join("・")}`);
+  const sentence = (f) => readFileSync(join(ROOT, "public", f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+  const name = loadScript("answer.js").KonjakuAnswer.SAVE.name;
+  const differing = [["index.html", `id="saveMark">☆</span><span>${name}<`], ["saved.html", `「☆ ${name}」を押すと`], ["privacy.html", `「${name}」と「`]]
+    .filter(([f, text]) => !sentence(f).includes(text)).map(([f]) => f);
+  const old = readdirSync(join(ROOT, "public")).filter((f) => f.endsWith(".html") && sentence(f).includes("あとで読む"));
+  !differing.length && !old.length
+    ? ok(`保存のボタンの字は、地図・一覧・ポリシーで同じ（☆ ${name}）`)
+    : bad(`保存のボタンの字がそろっていない: ${[...differing, ...old].join("・")}`);
 }
 
 {
   // ---- ⚠ ① 同じ場所を二重に持たない ----
   // ⚠ **地図の中心は指で少し動く。**⚠ **厳密一致では、⚠ 同じ交差点が何件も溜まる。**
-  const 豊洲 = { lon: 139.7967, lat: 35.6553, at: 1 };
-  const すぐ隣 = { lon: 139.7968, lat: 35.6553, at: 2 };   // ⚠ 約 9m
-  const 浦安 = { lon: 139.9020, lat: 35.6540, at: 3 };
-  let l = S.add(S.add([], 豊洲), すぐ隣);
-  const 二重 = l.length;
-  l = S.add(l, 浦安);
-  const 別 = l.length;
-  const 先頭 = l[0] === 浦安;
-  const 隣は同じ = !!S.findAt([豊洲], すぐ隣);
-  const 遠いは別 = !S.findAt([豊洲], 浦安);
-  二重 === 1 && 別 === 2 && 先頭 && 隣は同じ && 遠いは別
-    ? ok(`同じ場所は二重に持たない（⚠ 約 9m 離れた点は同じ ／ ⚠ ${Math.round(KonjakuDisplacement.distanceBetween(豊洲, 浦安))}m は別 ／ ⚠ 新しいものが先頭）`)
-    : bad(`保存の控えが、⚠ 同じ場所を二重に持つか、⚠ 並びが違う（二重=${二重} 別=${別} 先頭=${先頭} 隣=${隣は同じ} 遠い=${遠いは別}）`);
+  const TOYOSU = { lon: 139.7967, lat: 35.6553, at: 1 };
+  const adjacent = { lon: 139.7968, lat: 35.6553, at: 2 };   // ⚠ 約 9m
+  const URAYASU = { lon: 139.9020, lat: 35.6540, at: 3 };
+  let l = S.add(S.add([], TOYOSU), adjacent);
+  const duplicate = l.length;
+  l = S.add(l, URAYASU);
+  const another = l.length;
+  const head = l[0] === URAYASU;
+  const neighborIsSame = !!S.findAt([TOYOSU], adjacent);
+  const farIsAnother = !S.findAt([TOYOSU], URAYASU);
+  duplicate === 1 && another === 2 && head && neighborIsSame && farIsAnother
+    ? ok(`同じ場所は二重に持たない（⚠ 約 9m 離れた点は同じ ／ ⚠ ${Math.round(KonjakuDisplacement.distanceBetween(TOYOSU, URAYASU))}m は別 ／ ⚠ 新しいものが先頭）`)
+    : bad(`保存の控えが、⚠ 同じ場所を二重に持つか、⚠ 並びが違う（二重=${duplicate} 別=${another} 先頭=${head} 隣=${neighborIsSame} 遠い=${farIsAnother}）`);
 }
 
 {
   // ---- ⚠ ② 「読めなかった」と「1 件も無い」を分ける ----
   // ⚠ **混ぜると、⚠ 保存したのに消えたのか、⚠ まだ保存していないのかが分からなくなる。**
-  const 空 = S.load({ getItem: () => null });
-  const 壊れ = S.load({ getItem: () => "{" });
-  const 配列でない = S.load({ getItem: () => '{"a":1}' });
-  const 座標なし = S.load({ getItem: () => '[{"name":"x"},{"lon":139,"lat":35}]' });
-  const 全部座標なし = S.load({ getItem: () => '[{"name":"x"}]' });
-  空.ok && 空.list.length === 0 && 空.書ける
-    && !壊れ.ok && !配列でない.ok && !壊れ.書ける && !配列でない.書ける
-    && !全部座標なし.ok && 全部座標なし.書ける
-    && 座標なし.ok && 座標なし.list.length === 1
+  const empty = S.load({ getItem: () => null });
+  const broken = S.load({ getItem: () => "{" });
+  const notArray = S.load({ getItem: () => '{"a":1}' });
+  const withoutCoordinates = S.load({ getItem: () => '[{"name":"x"},{"lon":139,"lat":35}]' });
+  const allWithoutCoordinates = S.load({ getItem: () => '[{"name":"x"}]' });
+  empty.ok && empty.list.length === 0 && empty.canWrite
+    && !broken.ok && !notArray.ok && !broken.canWrite && !notArray.canWrite
+    && !allWithoutCoordinates.ok && allWithoutCoordinates.canWrite
+    && withoutCoordinates.ok && withoutCoordinates.list.length === 1
     ? ok("保存の控えは、⚠ 「読めなかった」と「1 件も無い」を分ける（⚠ 座標の無い記録は捨てる）")
-    : bad(`保存の控えが、⚠ 読めなかったことと 1 件も無いことを混ぜている（空=${空.ok}/${空.list.length} 壊れ=${壊れ.ok} 配列でない=${配列でない.ok} 座標なし=${座標なし.ok}/${座標なし.list.length}）`);
+    : bad(`保存の控えが、⚠ 読めなかったことと 1 件も無いことを混ぜている（空=${empty.ok}/${empty.list.length} 壊れ=${broken.ok} 配列でない=${notArray.ok} 座標なし=${withoutCoordinates.ok}/${withoutCoordinates.list.length}）`);
 }
 
 {
   // ---- ⚠ ③ 置き場に書けなかったら、⚠ 失敗を返す ----
   // ⚠ **握りつぶすと、⚠ 保存できていないのに「保存ずみ」と出る。**
-  const box = {}, 書けた = S.save({ setItem: (k, v) => { box[k] = v; }, getItem: (k) => box[k] ?? null }, []);
+  const box = {}, wrote = S.save({ setItem: (k, v) => { box[k] = v; }, getItem: (k) => box[k] ?? null }, []);
   const isSilent = S.save({ setItem: () => {}, getItem: () => null }, []);   // 投げずに、書いてもいない
-  const 書けない = S.save({ setItem: () => { throw new Error("満杯"); } }, []);
-  書けた === true && 書けない === false && isSilent === false
+  const cannotSave = S.save({ setItem: () => { throw new Error("満杯"); } }, []);
+  wrote === true && cannotSave === false && isSilent === false
     ? ok("保存の控えは、⚠ 置き場に書けなかったことを握りつぶさない")
-    : bad(`保存の控えが、⚠ 書き込みの失敗を握りつぶしている（書けた=${書けた} 書けない=${書けない} 黙って書かない=${isSilent}）`);
+    : bad(`保存の控えが、⚠ 書き込みの失敗を握りつぶしている（書けた=${wrote} 書けない=${cannotSave} 黙って書かない=${isSilent}）`);
 }
 
 {
   // ---- ⚠ ④ 控えを、⚠ こちらへ送らない ----
   // ⚠ **このサービスは「地名も座標も送らない」を設計にしている**（`worker.js`）。
   //   ⚠ **保存の控えは、⚠ 地名と座標そのもの。**⚠ **送る仕掛けを持たせない。**
-  const 送る = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|navigator\.connection/;
-  送る.test(src)
+  const send = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|navigator\.connection/;
+  send.test(src)
     ? bad("保存の控えに、⚠ 外へ送る仕掛けが入っている（⚠ 地名と座標そのものなので、⚠ 送らない）")
     : ok("保存の控えは、⚠ 外へ送る仕掛けを持たない（⚠ 端末の中だけ）");
 }
@@ -173,16 +173,16 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   if (!t?.muni) {
     bad("市区町村の表が無いか、読めない（⚠ `node scripts/build-muni.mjs` で作る）");
   } else {
-    const 名 = Object.values(t.muni);
-    const 数 = new Map();
-    for (const v of 名) 数.set(v, (数.get(v) ?? 0) + 1);
-    const 重なり = [...数].filter(([, n]) => n > 1).map(([k]) => k).sort();
-    const 申告 = [...(t.unresolved ?? [])].sort();
+    const name = Object.values(t.muni);
+    const count = new Map();
+    for (const v of name) count.set(v, (count.get(v) ?? 0) + 1);
+    const overlapping = [...count].filter(([, n]) => n > 1).map(([k]) => k).sort();
+    const declared = [...(t.unresolved ?? [])].sort();
     // ⚠ **残っている重なりを、⚠ 表が自分で申告しているか。**⚠ **黙って持たない。**
-    const 一致 = 重なり.length === 申告.length && 重なり.every((v, i) => v === 申告[i]);
-    一致
-      ? ok(`市区町村の表は、⚠ 残っている同名を自分で申告している（⚠ ${名.length} 件中 ${重なり.length} 件 ／ ⚠ ${重なり.join("・") || "無し"}）`)
-      : bad(`市区町村の表の同名が、⚠ 申告と合っていない（⚠ 実際 ${重なり.join("・") || "無し"} ／ ⚠ 申告 ${申告.join("・") || "無し"}）`);
+    const isSame = overlapping.length === declared.length && overlapping.every((v, i) => v === declared[i]);
+    isSame
+      ? ok(`市区町村の表は、⚠ 残っている同名を自分で申告している（⚠ ${name.length} 件中 ${overlapping.length} 件 ／ ⚠ ${overlapping.join("・") || "無し"}）`)
+      : bad(`市区町村の表の同名が、⚠ 申告と合っていない（⚠ 実際 ${overlapping.join("・") || "無し"} ／ ⚠ 申告 ${declared.join("・") || "無し"}）`);
 
     // ⚠ **出典が無い表を配らない**（⚠ 確かめようがない）
     t.source?.url && t.source?.name && t.source?.retrieved_at
@@ -204,93 +204,93 @@ const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", 
   //   （⚠ 実際に踏んだ: ⚠ 0.01 刻みだと 2 桁に丸めても同じ値になり、⚠ 素通りした）。
   //   ⚠ **桁は 50m の判定（`SAME_M`）に効く。**⚠ **2 桁だとおよそ 1km で、⚠ 別の場所が同じになる。**
   // ⚠ **明治期は半分だけ持たせる**（⚠ 控えていない行が null のまま戻ることも見る。`docs/adr/0122`）。
-  const 作る = (n) => Array.from({ length: n }, (_, i) => ({
+  const create = (n) => Array.from({ length: n }, (_, i) => ({
     lat: 35.65531 + i * 0.01234, lon: 139.79672 + i * 0.01234,
     name: "東京都江東区豊洲三丁目", value: "旧水部", at: 1756400000000 + i * 86400000,
     meiji: i % 2 ? "河川・湖沼・海面" : null }));
 
-  const 生 = await S.toText(作る(50), null);
-  const 圧 = await S.toText(作る(50), gz);
-  const 戻し生 = await S.fromText(生, null);
-  const 戻し圧 = await S.fromText(圧, ungz);
+  const raw = await S.toText(create(50), null);
+  const packedText = await S.toText(create(50), gz);
+  const restoredRaw = await S.fromText(raw, null);
+  const restoredPacked = await S.fromText(packedText, ungz);
   // ⚠ **件数だけを見ない。**⚠ **中身も戻っているかを見る**
   //   （⚠ 実際に踏んだ: ⚠ **名前を捨てても件数は 50 のままで、⚠ 素通りした**）。
   //   ⚠ **座標は 5 桁で丸めて渡している**（⚠ おおよそ 1m）ので、⚠ **こちらも丸めて比べる。**
-  const 元 = 作る(50);
-  const 欠けていない = (戻り) => Array.isArray(戻り) && 戻り.length === 元.length &&
-    元.every((r, i) => {
-      const b = 戻り[i];
+  const original = create(50);
+  const isIntact = (returned) => Array.isArray(returned) && returned.length === original.length &&
+    original.every((r, i) => {
+      const b = returned[i];
       return b && Number(r.lat.toFixed(5)) === b.lat && Number(r.lon.toFixed(5)) === b.lon &&
              r.name === b.name && r.value === b.value && r.at === b.at && r.meiji === b.meiji;
     });
-  欠けていない(戻し生) && 欠けていない(戻し圧) && 圧.length < 生.length
-    ? ok(`保存した場所は、⚠ 名前も年代も明治期の区分も欠けずに URL で渡して戻せる（⚠ 50 件で 生 ${生.length} 文字 → 圧縮 ${圧.length} 文字）`)
-    : bad(`保存した場所が、⚠ URL から欠けずに戻らない（生 ${JSON.stringify(戻し生?.[0])} / 圧縮 ${JSON.stringify(戻し圧?.[0])}）`);
+  isIntact(restoredRaw) && isIntact(restoredPacked) && packedText.length < raw.length
+    ? ok(`保存した場所は、⚠ 名前も年代も明治期の区分も欠けずに URL で渡して戻せる（⚠ 50 件で 生 ${raw.length} 文字 → 圧縮 ${packedText.length} 文字）`)
+    : bad(`保存した場所が、⚠ URL から欠けずに戻らない（生 ${JSON.stringify(restoredRaw?.[0])} / 圧縮 ${JSON.stringify(restoredPacked?.[0])}）`);
 
   // サーバに置かずに URL で渡せるのは、50 件が 2,000 文字（どのブラウザでも通る長さ）に収まるから。
   //   同じ町名を並べると、圧縮が効きすぎて測れない。町名も区分も時刻もばらす。
-  const 町 = ["東京都江東区豊洲三丁目", "東京都墨田区向島二丁目", "大阪府大阪市西区川口", "神奈川県横浜市中区山下町", "福岡県福岡市博多区住吉",
+  const town = ["東京都江東区豊洲三丁目", "東京都墨田区向島二丁目", "大阪府大阪市西区川口", "神奈川県横浜市中区山下町", "福岡県福岡市博多区住吉",
     "北海道札幌市北区北七条", "愛知県名古屋市熱田区神宮", "宮城県仙台市青葉区国分町", "千葉県浦安市堀江", "石川県金沢市主計町"];
-  const 分 = ["旧水部", "氾濫平野", "台地・段丘", "盛土地・埋立地", "自然堤防", "砂州・砂丘", "後背低地"];
-  const ばらす = Array.from({ length: 50 }, (_, i) => ({
-    lat: 35 + (i * 0.13717) % 8, lon: 135 + (i * 0.91153) % 8, name: 町[i % 10], value: 分[i % 7],
+  const minutes = ["旧水部", "氾濫平野", "台地・段丘", "盛土地・埋立地", "自然堤防", "砂州・砂丘", "後背低地"];
+  const breakUp = Array.from({ length: 50 }, (_, i) => ({
+    lat: 35 + (i * 0.13717) % 8, lon: 135 + (i * 0.91153) % 8, name: town[i % 10], value: minutes[i % 7],
     at: 1756400000000 + i * 8220137, meiji: i % 2 ? "河川・湖沼・海面" : null }));
-  const 長さ = (await S.toText(ばらす, gz)).length;
-  長さ < 2000 ? ok(`保存した場所 50 件は、URL で渡せる 2,000 文字に収まる（${長さ} 文字）`)
-    : bad(`保存した場所 50 件が、URL で渡せる 2,000 文字を超えた（${長さ} 文字）`);
+  const lengthOf = (await S.toText(breakUp, gz)).length;
+  lengthOf < 2000 ? ok(`保存した場所 50 件は、URL で渡せる 2,000 文字に収まる（${lengthOf} 文字）`)
+    : bad(`保存した場所 50 件が、URL で渡せる 2,000 文字を超えた（${lengthOf} 文字）`);
 
   // ⚠ **明治期は末尾に足しただけで、⚠ 版は上げていない**（2026-11-21。`docs/adr/0122`）。
   //   ⚠ **両向きを見る。**
   //   ⚠ 前の端末が出した 5 つの並びを、⚠ いまの受け手が読める（明治期は null）。
   //   ⚠ いまの並びの先頭 5 つが、⚠ 前の受け手の読む順のまま（⚠ 前の受け手は 6 つ目を捨てる）。
   {
-    const 前の字 = "1" + Buffer.from(JSON.stringify([[35.65531, 139.79672, "豊洲", "旧水部", 100]]), "utf8")
+    const previousText = "1" + Buffer.from(JSON.stringify([[35.65531, 139.79672, "豊洲", "旧水部", 100]]), "utf8")
       .toString("base64url");
-    const 前から = await S.fromText(前の字, null);
-    const いまの並び = JSON.parse(Buffer.from(生.slice(1), "base64url").toString("utf8"));
-    const 先頭5 = いまの並び[1].slice(0, 5), 元1 = 作る(2)[1];
-    前から?.length === 1 && 前から[0].name === "豊洲" && 前から[0].at === 100 && 前から[0].meiji === null
-      && いまの並び.every((r) => r.length === 6)
-      && 先頭5[2] === 元1.name && 先頭5[3] === 元1.value && 先頭5[4] === 元1.at && いまの並び[1][5] === 元1.meiji
+    const fromFront = await S.fromText(previousText, null);
+    const currentOrder = JSON.parse(Buffer.from(raw.slice(1), "base64url").toString("utf8"));
+    const firstFive = currentOrder[1].slice(0, 5), base1 = create(2)[1];
+    fromFront?.length === 1 && fromFront[0].name === "豊洲" && fromFront[0].at === 100 && fromFront[0].meiji === null
+      && currentOrder.every((r) => r.length === 6)
+      && firstFive[2] === base1.name && firstFive[3] === base1.value && firstFive[4] === base1.at && currentOrder[1][5] === base1.meiji
       ? ok("明治期を足した手渡しは、⚠ 前の端末の字も読め、⚠ 前の受け手が読む 5 つの順も変えていない")
-      : bad(`明治期を足した手渡しが、⚠ 前の形と食い違う（前から ${JSON.stringify(前から)} / いまの 2 件目 ${JSON.stringify(いまの並び[1])}）`);
+      : bad(`明治期を足した手渡しが、⚠ 前の形と食い違う（前から ${JSON.stringify(fromFront)} / いまの 2 件目 ${JSON.stringify(currentOrder[1])}）`);
   }
 
   // ⚠ **知らない版を、⚠ 黙って空にしない**（⚠ 「0 件だった」と読ませない）
-  const 知らない = await S.fromText("9abc", ungz);
-  const 壊れ = await S.fromText("1***", ungz);
-  知らない === null && 壊れ === null
+  const unknownArgs = await S.fromText("9abc", ungz);
+  const broken = await S.fromText("1***", ungz);
+  unknownArgs === null && broken === null
     ? ok("手渡しの字が読めないときは、⚠ 空ではなく「読めない」を返す")
-    : bad(`読めない字を、⚠ 空として返している（知らない版 ${JSON.stringify(知らない)} / 壊れ ${JSON.stringify(壊れ)}）`);
+    : bad(`読めない字を、⚠ 空として返している（知らない版 ${JSON.stringify(unknownArgs)} / 壊れ ${JSON.stringify(broken)}）`);
 
   // ⚠ **混ぜるのは足すだけ。**⚠ **消さない。**⚠ **先に見つけたほうを残す。**
-  const いま = [{ lat: 35, lon: 139, name: null, value: "旧水部", at: 200, meiji: null }];
-  const 来た = [{ lat: 35.0001, lon: 139.0001, name: "豊洲", value: "旧水部", at: 100, meiji: "泥地" },
+  const current = [{ lat: 35, lon: 139, name: null, value: "旧水部", at: 200, meiji: null }];
+  const received = [{ lat: 35.0001, lon: 139.0001, name: "豊洲", value: "旧水部", at: 100, meiji: "泥地" },
                 { lat: 36, lon: 140, name: "別", value: "低地", at: 300 }];
-  const m = S.merge(いま, 来た);
-  const 同じ = m.list.find((r) => Math.abs(r.lat - 35) < 0.001);
-  m.list.length === 2 && m.足した === 1 && m.重なった === 1
-    && 同じ.at === 100 && 同じ.name === "豊洲" && 同じ.meiji === "泥地"
+  const m = S.merge(current, received);
+  const sameItem = m.list.find((r) => Math.abs(r.lat - 35) < 0.001);
+  m.list.length === 2 && m.added === 1 && m.duplicated === 1
+    && sameItem.at === 100 && sameItem.name === "豊洲" && sameItem.meiji === "泥地"
     ? ok("手渡しを混ぜると、⚠ 足すだけで消さない（⚠ 先に見つけた時刻を残し、⚠ 名前と明治期の区分は在るほうを採る）")
-    : bad(`手渡しの混ぜ方が違う（${m.list.length} 件・足した ${m.足した}・重なった ${m.重なった}・at ${同じ?.at}・name ${同じ?.name}・meiji ${同じ?.meiji}）`);
+    : bad(`手渡しの混ぜ方が違う（${m.list.length} 件・足した ${m.added}・重なった ${m.duplicated}・at ${sameItem?.at}・name ${sameItem?.name}・meiji ${sameItem?.meiji}）`);
 
   // ⚠ **一覧の 1 行は、⚠ 出典を名乗る**（2026-11-21。Owner 判断。`docs/adr/0122`）。
   //   ⚠ **控えていない行には何も出さない**（⚠ 「無かった」と言わない）。
   {
     const A = loadScript("answer.js").KonjakuAnswer;
-    const 返り = A?.savedPast?.("田");
-    const 字 = 返り ? 返り.名乗り + 返り.区分 : null;
-    const 空 = [null, undefined, ""].map((v) => A?.savedPast?.(v));
-    字 === `${A?.SOURCE?.meiji}では 田` && /^明治期の地図/.test(字) && 返り.区分 === "田"
-      && 空.every((v) => v === null)
-      ? ok(`一覧の明治期の行は出典を名乗り（「${字}」）、⚠ 控えていない行には何も出さない`)
-      : bad(`一覧の明治期の行が違う（「${字}」／ 空のとき ${JSON.stringify(空)}）`);
+    const returnedValue = A?.savedPast?.("田");
+    const text = returnedValue ? returnedValue.sourceLabel + returnedValue.landClass : null;
+    const empty = [null, undefined, ""].map((v) => A?.savedPast?.(v));
+    text === `${A?.SOURCE?.meiji}では 田` && /^明治期の地図/.test(text) && returnedValue.landClass === "田"
+      && empty.every((v) => v === null)
+      ? ok(`一覧の明治期の行は出典を名乗り（「${text}」）、⚠ 控えていない行には何も出さない`)
+      : bad(`一覧の明治期の行が違う（「${text}」／ 空のとき ${JSON.stringify(empty)}）`);
   }
 
   // ⚠ **座標が無いものは渡さない**（⚠ 戻れない記録を混ぜない）
-  const 座標なし = await S.fromText(await S.toText(
-    [{ lat: NaN, lon: 139, name: "x", value: "y", at: 1 }, ...作る(1)], null), null);
-  座標なし?.length === 1
+  const withoutCoordinates = await S.fromText(await S.toText(
+    [{ lat: NaN, lon: 139, name: "x", value: "y", at: 1 }, ...create(1)], null), null);
+  withoutCoordinates?.length === 1
     ? ok("手渡しは、⚠ 座標の無い記録を渡さない")
-    : bad(`座標の無い記録を渡している（${座標なし?.length} 件）`);
+    : bad(`座標の無い記録を渡している（${withoutCoordinates?.length} 件）`);
 }

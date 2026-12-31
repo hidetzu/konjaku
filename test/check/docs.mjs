@@ -182,9 +182,9 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
                   ["public/swale.js", "SWALE"], ["public/verify.js", "ERAS"],
                   ["public/monument.js", "nearby"], ["public/saved.js", "merge"]];
   for (const [f, sym] of OWNERS) {
-    const 中 = src[f.slice(7)];
-    if (中 == null) fails.push(`${f} を読めない`);
-    else if (!中.includes(sym)) fails.push(`${f} に ${sym} が無い（持ち主が変わったら、この表も直す）`);
+    const inside = src[f.slice(7)];
+    if (inside == null) fails.push(`${f} を読めない`);
+    else if (!inside.includes(sym)) fails.push(`${f} に ${sym} が無い（持ち主が変わったら、この表も直す）`);
   }
   // コメントは先に落とす（落とさないと、説明に書いた字を拾う）。
   const strip = (t) => (t ?? "").split("\n").map(dropComment).join("\n").replace(HTML_COMMENT, " ");
@@ -206,24 +206,24 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 {
   head("SPEC の数が、配っている現物と合っているか");
   const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
-  const 読む = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
-  const 碑の数 = (await 読む("monument/all.json")).id.length;
-  const 数 = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
-  const 年代 = /const ERAS = \[([\s\S]*?)\n\s*\];/.exec(src["verify.js"])?.[1] ?? "";
-  const 比べる = [
-    ["明治期の区分", /明治期の低湿地」。([\d,]+) 区分/, Object.keys((await 読む("swale-legend.json")).classes).length],
-    ["地形分類の区分", /地形分類。([\d,]+) 区分/, Object.keys((await 読む("landform.json")).classes).length],
-    ["空中写真の年代", /までの ([\d,]+) 年代/, [...年代.matchAll(/label:/g)].length],
-    ["災害の碑", /([\d,]+) 件を配っている/, 碑の数],
-    ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, 数(/半径M = (\d+)/, src["monument.js"]) / 1000],
-    ["碑を出す件数", /近い順に ([\d,]+) 件/, 数(/上限 = (\d+)/, src["monument.js"])],
-    ["境目を探す距離（m）", /([\d,]+)m より先は/, 数(/上限m = (\d+)/, src["border.js"])],
+  const read = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
+  const monumentCount = (await read("monument/all.json")).id.length;
+  const countOf = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
+  const era = /const ERAS = \[([\s\S]*?)\n\s*\];/.exec(src["verify.js"])?.[1] ?? "";
+  const compare = [
+    ["明治期の区分", /明治期の低湿地」。([\d,]+) 区分/, Object.keys((await read("swale-legend.json")).classes).length],
+    ["地形分類の区分", /地形分類。([\d,]+) 区分/, Object.keys((await read("landform.json")).classes).length],
+    ["空中写真の年代", /までの ([\d,]+) 年代/, [...era.matchAll(/label:/g)].length],
+    ["災害の碑", /([\d,]+) 件を配っている/, monumentCount],
+    ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, countOf(/RADIUS_M = (\d+)/, src["monument.js"]) / 1000],
+    ["碑を出す件数", /近い順に ([\d,]+) 件/, countOf(/limit = (\d+)/, src["monument.js"])],
+    ["境目を探す距離（m）", /([\d,]+)m より先は/, countOf(/maxM = (\d+)/, src["border.js"])],
   ];
-  const ずれ = 比べる.map(([名, re, 現物]) => [名, 数(re, spec), 現物]).filter(([, 書, 現]) => !(書 === 現 && 現 > 0));
-  ずれ.length
-    ? bad(`docs/SPEC.md の数が、現物と違う: ${ずれ.map(([名, 書, 現]) =>
-        `${名}（SPEC ${Number.isNaN(書) ? "に見つからない" : 書} ／ 現物 ${現}）`).join("、")}`)
-    : ok(`docs/SPEC.md の数は、配っている現物と合っている（${比べる.length} つ）`);
+  const mismatches = compare.map(([name, re, actualItem]) => [name, countOf(re, spec), actualItem]).filter(([, writtenValue, actualValue]) => !(writtenValue === actualValue && actualValue > 0));
+  mismatches.length
+    ? bad(`docs/SPEC.md の数が、現物と違う: ${mismatches.map(([name, writtenValue, actualValue]) =>
+        `${name}（SPEC ${Number.isNaN(writtenValue) ? "に見つからない" : writtenValue} ／ 現物 ${actualValue}）`).join("、")}`)
+    : ok(`docs/SPEC.md の数は、配っている現物と合っている（${compare.length} つ）`);
 }
 
 // ============================================================
@@ -233,19 +233,19 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   字は、空白と記号も含めて数える。細かい値と手順は、使うコードのすぐ横に書く。
 {
   head("文書の長さ");
-  const 上限 = [["README.md", 1500], ["docs/SPEC.md", 6000], ["CONTRIBUTING.md", 2000], ["CLAUDE.md", 2000]];
-  const 超え = [], 見た = [];
-  for (const [f, 多くて] of 上限) {
+  const limit = [["README.md", 1500], ["docs/SPEC.md", 6000], ["CONTRIBUTING.md", 2000], ["CLAUDE.md", 2000]];
+  const exceeded = [], seen = [];
+  for (const [f, atMost] of limit) {
     const t = await readFile(join(ROOT, f), "utf8").catch(() => null);
-    if (t === null) { 超え.push(`${f} を読めない`); continue; }
+    if (t === null) { exceeded.push(`${f} を読めない`); continue; }
     const n = [...t].length;
-    見た.push(`${f} ${n}/${多くて} 字`);
-    if (n > 多くて) 超え.push(`${f} が ${n} 字（上限 ${多くて}）`);
+    seen.push(`${f} ${n}/${atMost} 字`);
+    if (n > atMost) exceeded.push(`${f} が ${n} 字（上限 ${atMost}）`);
   }
-  超え.length
-    ? bad(`文書が長すぎる: ${超え.join("、")}。上限を上げるのはオーナーの判断。`
+  exceeded.length
+    ? bad(`文書が長すぎる: ${exceeded.join("、")}。上限を上げるのはオーナーの判断。`
         + "まず削るか、細かい値と手順を、使うコードのすぐ横へ移す")
-    : ok(`文書は、決めた長さに収まっている（${見た.join("、")}）`);
+    : ok(`文書は、決めた長さに収まっている（${seen.join("、")}）`);
 }
 
 // ============================================================
@@ -255,10 +255,10 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 {
   head("文書が挙げるファイルが、実在するか");
   const { execFileSync } = await import("node:child_process");
-  const 追跡 = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
-  const 全部 = new Set(追跡), 名だけ = new Set(追跡.map((f) => f.split("/").pop()));
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
+  const all = new Set(tracked), nameOnly = new Set(tracked.map((f) => f.split("/").pop()));
   // 無いと分かっていて挙げているもの。理由を添える。使われなくなったら、ここも落とす。
-  const 例外 = new Map([
+  const exceptions = new Map([
     [".claude/skills/dispatch/SKILL.md " + "tmp/" + "brief-N.md", "使うときに作るファイル"],
     [".claude/skills/issue-ready/SKILL.md public/prov.js", "書き方の例"],
     [".claude/skills/visual-decision/SKILL.md compare.html", "使うときに作るファイル"],
@@ -271,28 +271,28 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
       .map((n) => [`TRADEMARKS.md ${n}`, "権利の文書。直すのは別の変更で、Owner の判断"]),
     ["THIRD_PARTY_NOTICES.md glfx.js", "使っているライブラリの中のファイル"],
   ]);
-  const 名前 = /(?<![\w./@-])((?:\.\.?\/)*[\w.@-]+(?:\/[\w.@-]+)*\.(?:mjs|js|css|html|json|jsonc|jsonl|sql|yml|sh|toml|md|txt|xml|png|webp|webmanifest))(?![\w-])/g;
-  const 無い = [], 使った = new Set();
-  let 件 = 0;
-  for (const f of 追跡.filter((x) => x.endsWith(".md"))) {
-    const 行 = (await readFile(join(ROOT, f), "utf8").catch(() => "")).split("\n");
-    行.forEach((l, i) => {
-      for (const [, n] of l.matchAll(名前)) {
-        件++;
-        const 候補 = [n, join(f, "..", n), `public/${n}`, `docs/${n}`, `.claude/${n}`].map((x) => join(x));
+  const classNames = /(?<![\w./@-])((?:\.\.?\/)*[\w.@-]+(?:\/[\w.@-]+)*\.(?:mjs|js|css|html|json|jsonc|jsonl|sql|yml|sh|toml|md|txt|xml|png|webp|webmanifest))(?![\w-])/g;
+  const missingItems = [], used = new Set();
+  let itemCount = 0;
+  for (const f of tracked.filter((x) => x.endsWith(".md"))) {
+    const rowList = (await readFile(join(ROOT, f), "utf8").catch(() => "")).split("\n");
+    rowList.forEach((l, i) => {
+      for (const [, n] of l.matchAll(classNames)) {
+        itemCount++;
+        const candidates = [n, join(f, "..", n), `public/${n}`, `docs/${n}`, `.claude/${n}`].map((x) => join(x));
         // 道筋つきは道筋ごと、名前だけなら同じ名前が 1 つでも在ればよい
-        if (候補.some((x) => 全部.has(x)) || (!n.includes("/") && 名だけ.has(n))) continue;
-        const 鍵 = `${f} ${n}`;
-        if (例外.has(鍵)) { 使った.add(鍵); continue; }
-        無い.push(`${f}:${i + 1} ${n}`);
+        if (candidates.some((x) => all.has(x)) || (!n.includes("/") && nameOnly.has(n))) continue;
+        const key = `${f} ${n}`;
+        if (exceptions.has(key)) { used.add(key); continue; }
+        missingItems.push(`${f}:${i + 1} ${n}`);
       }
     });
   }
-  const 余り = [...例外.keys()].filter((k) => !使った.has(k));
-  if (!件) bad("文書からファイルの名前を 1 つも拾えない（この検査が何も見ていない）");
-  else if (無い.length) bad(`文書が、無いファイルを挙げている: ${無い.join("、")}`);
-  else if (余り.length) bad(`もう使っていない例外が残っている: ${余り.join("、")}`);
-  else ok(`文書が挙げるファイルは実在する（${件} か所。分かっていて挙げている ${例外.size} つは、理由つきで一覧に在る）`);
+  const leftovers = [...exceptions.keys()].filter((k) => !used.has(k));
+  if (!itemCount) bad("文書からファイルの名前を 1 つも拾えない（この検査が何も見ていない）");
+  else if (missingItems.length) bad(`文書が、無いファイルを挙げている: ${missingItems.join("、")}`);
+  else if (leftovers.length) bad(`もう使っていない例外が残っている: ${leftovers.join("、")}`);
+  else ok(`文書が挙げるファイルは実在する（${itemCount} か所。分かっていて挙げている ${exceptions.size} つは、理由つきで一覧に在る）`);
 }
 
 // ============================================================
@@ -374,41 +374,41 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const { execFileSync } = await import("node:child_process");
 
   // ⚠ **もう読めないと分かっているもの**（2026-08-31 に実測）。⚠ **増やさない。**
-  const 失われた = new Map([
+  const lost = new Map([
     ["tmp/measure-urllen.mjs", "その場で測った走り書き。⚠ 数字は、指しているコメントに控えてある"],
   ]);
 
-  const 追跡 = execFileSync("git", ["ls-files", "docs", "test", "public-next", "wrangler.next.jsonc"],
+  const tracked = execFileSync("git", ["ls-files", "docs", "test", "public-next", "wrangler.next.jsonc"],
     { cwd: ROOT, encoding: "utf8" }).split("\n").filter((f) => /\.(md|mjs|js|jsonc|html)$/.test(f));
-  const 死んでいる = new Map(), 生きている = new Set();
-  for (const f of 追跡) {
+  const dead = new Map(), alive = new Set();
+  for (const f of tracked) {
     // ⚠ **落とし方は `lib.mjs` から借りる**（⚠ コピーが増えると、⚠ どれが正か分からなくなる）。
-    const 素 = (await readFile(join(ROOT, f), "utf8").catch(() => ""))
+    const stripped = (await readFile(join(ROOT, f), "utf8").catch(() => ""))
       .replace(HTML_COMMENT, " ")
       .replace(BLOCK_COMMENT, " ")
       .replace(HEAD_COMMENT, " ");
     // ⚠ **日本語のファイル名と空白も拾う**（2026-08-31 に踏んだ。⚠ **`[A-Za-z0-9._-]` だけだと、
     //   ⚠ `tmp/今昔 利用規約.md` のようなものを一生見ない**。⚠ **その日に直した相手がそれだった**）。
     //   ⚠ **区切りになる字だけ外す**（⚠ 引用符・括弧・読点。⚠ ここで欲張ると隣の文まで飲む）。
-    for (const m of 素.matchAll(/tmp\/[^\n`"'、。（）()\[\]<>|]+?\.(?:md|mjs|json|jsonc|txt|png)/g)) {
-      const 先 = m[0];
-      if (失われた.has(先)) continue;
-      if (ex(join(ROOT, 先))) { 生きている.add(先); continue; }
-      if (!死んでいる.has(先)) 死んでいる.set(先, []);
-      死んでいる.get(先).push(f);
+    for (const m of stripped.matchAll(/tmp\/[^\n`"'、。（）()\[\]<>|]+?\.(?:md|mjs|json|jsonc|txt|png)/g)) {
+      const linkTarget = m[0];
+      if (lost.has(linkTarget)) continue;
+      if (ex(join(ROOT, linkTarget))) { alive.add(linkTarget); continue; }
+      if (!dead.has(linkTarget)) dead.set(linkTarget, []);
+      dead.get(linkTarget).push(f);
     }
   }
 
-  死んでいる.size
-    ? bad(`追跡ファイルが、⚠ 存在しない ${死んでいる.size} 件を指している: `
-        + [...死んでいる].map(([先, どこ]) => `${先}（${どこ.join("・")}）`).join(" ／ ")
+  dead.size
+    ? bad(`追跡ファイルが、⚠ 存在しない ${dead.size} 件を指している: `
+        + [...dead].map(([linkTarget, where]) => `${linkTarget}（${where.join("・")}）`).join(" ／ ")
         + "。⚠ **参照される文書は `docs/` へ移す**"
         + "（⚠ もう読めないものは、⚠ この検査の一覧に理由と一緒に書く）")
-    : 生きている.size
-      ? warn(`追跡ファイルが、⚠ 追跡外の ${生きている.size} 件をまだ指している: `
-          + `${[...生きている].join(" ／ ")}。⚠ **いま在るが、⚠ 消えても誰も気づけない**`)
+    : alive.size
+      ? warn(`追跡ファイルが、⚠ 追跡外の ${alive.size} 件をまだ指している: `
+          + `${[...alive].join(" ／ ")}。⚠ **いま在るが、⚠ 消えても誰も気づけない**`)
       : ok(`追跡ファイルは、⚠ 追跡していない場所を指していない`
-          + `（⚠ もう読めないと分かっているもの ${失われた.size} 件は、⚠ 理由つきで一覧に在る）`);
+          + `（⚠ もう読めないと分かっているもの ${lost.size} 件は、⚠ 理由つきで一覧に在る）`);
 }
 
 // ⚠ **規則が、⚠ 実在しない画面の話をしていないか**（2026-09-05 に踏んだ）。
@@ -421,27 +421,27 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   （⚠ 「`/peel` はもう無い」と書くために、⚠ その名前が要る）。
 {
   head("規則が、実在しない画面を指していないか");
-  const 画面 = new Set();
+  const screen = new Set();
   for (const f of readdirSync(join(ROOT, "public")))
-    if (f.endsWith(".html")) 画面.add(`/${f.replace(/\.html$/, "")}`);
-  画面.add("/");   // ⚠ index.html は `/` で指す
+    if (f.endsWith(".html")) screen.add(`/${f.replace(/\.html$/, "")}`);
+  screen.add("/");   // ⚠ index.html は `/` で指す
 
-  const 漏れ = [];
-  const 規則 = join(ROOT, ".claude/rules");
-  for (const f of readdirSync(規則)) {
+  const omissions = [];
+  const rules = join(ROOT, ".claude/rules");
+  for (const f of readdirSync(rules)) {
     if (!f.endsWith(".md")) continue;
-    const 行 = readFileSync(join(規則, f), "utf8").split("\n");
-    行.forEach((l, i) => {
+    const rowList = readFileSync(join(rules, f), "utf8").split("\n");
+    rowList.forEach((l, i) => {
       // ⚠ **決めごとの行だけ**（⚠ `- MUST:` `- SHOULD:` `- MAY:` `- AVOID:`）
       if (!/^\s*-\s*(MUST NOT|MUST|SHOULD NOT|SHOULD|MAY|AVOID)\s*:/.test(l)) return;
       for (const m of l.matchAll(/`(\/[a-z][\w-]*)`/g))
-        if (!画面.has(m[1])) 漏れ.push(`${f}:${i + 1} ${m[1]}`);
+        if (!screen.has(m[1])) omissions.push(`${f}:${i + 1} ${m[1]}`);
     });
   }
-  漏れ.length
-    ? bad(`規則が、⚠ 実在しない画面を決めごとにしている: ${漏れ.join(" ／ ")}`
+  omissions.length
+    ? bad(`規則が、⚠ 実在しない画面を決めごとにしている: ${omissions.join(" ／ ")}`
         + "（⚠ **古くなった規則は、⚠ コードより強く誤誘導する**。`CLAUDE.md` §5）")
-    : ok(`規則の決めごとは、⚠ いま在る画面だけを指している（⚠ ${画面.size} 枚）`);
+    : ok(`規則の決めごとは、⚠ いま在る画面だけを指している（⚠ ${screen.size} 枚）`);
 }
 
 // CLAUDE.md は、どの作業でも読む短い文書。くわしい決まりは .claude/rules/ に置き、表から案内する。

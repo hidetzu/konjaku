@@ -24,7 +24,7 @@ const sayAround = async (tiles) => {
   const page = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "words.js", "geo.js", "swale.js", "answer.js", "land.js", "near-map.js", "deep.js"], {
     document: Object.assign(createStub(), { getElementById: () => null }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
     KonjakuPlaceArg: { MEMORY: "", mapUrl: () => "./" }, KonjakuSaved: { load: () => ({ ok: false }) },
-    KonjakuGround: { nearby: refuse }, KonjakuMonument: { nearby: refuse }, KonjakuStatic: { 取る: refuse },
+    KonjakuGround: { nearby: refuse }, KonjakuMonument: { nearby: refuse }, KonjakuStatic: { fetchFile: refuse },
     Konjaku: { STATE: { OK: "ok", ABSENT: "absent", UNREACHABLE: "unreachable" }, landform: refuse, meiji: refuse, elevation: refuse, photos: refuse, border: refuse, swaleLegend: refuse,
       swaleArea: async () => { asked++; return { tiles, classCounts: {}, classifiedPixels: 0, transparentPixels: 0, unknownPixels: 0 }; } },
   });

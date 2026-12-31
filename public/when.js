@@ -8,18 +8,18 @@
 (function (g) {
   "use strict";
 
-  const 日 = 86400000;
+  const day = 86400000;
 
   // 「きょう」「きのう」までは日で言い、それより前はまとめる。
   //   何日前かを 1 日ずつ言っても、保存した場所を選ぶ役には立たない。
   const text = (at) => {
-    const 今日 = new Date(); 今日.setHours(0, 0, 0, 0);
-    const 差 = Math.floor((今日.getTime() - new Date(at).setHours(0, 0, 0, 0)) / 日);
-    if (差 <= 0) return "きょう";
-    if (差 === 1) return "きのう";
-    if (差 < 7) return `${差} 日前`;
-    if (差 < 30) return `${Math.floor(差 / 7)} 週間前`;
-    return `${Math.floor(差 / 30)} か月前`;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const difference = Math.floor((today.getTime() - new Date(at).setHours(0, 0, 0, 0)) / day);
+    if (difference <= 0) return "きょう";
+    if (difference === 1) return "きのう";
+    if (difference < 7) return `${difference} 日前`;
+    if (difference < 30) return `${Math.floor(difference / 7)} 週間前`;
+    return `${Math.floor(difference / 30)} か月前`;
   };
 
   g.KonjakuWhen = { text };

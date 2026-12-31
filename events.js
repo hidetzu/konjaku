@@ -6,7 +6,7 @@
 //   /privacy が「ここに書いていないことは、していません」と言っている。
 // 残しても、捨てても、失敗しても、同じ 204 を返す（POST でないものだけ 405）。受け取らなかったことを教えると、探る手がかりになる。
 
-import { 日付, monthsBefore } from "./record-date.js";
+import { dateString, monthsBefore } from "./record-date.js";
 
 // 画面（public/measure.js）と同じ一覧を、こちらでも持つ。画面のコードは書き換えられるので、片方だけに頼らない。
 //   ずれたら検査が落とす（test/check/safety.mjs）。
@@ -28,10 +28,10 @@ export const BORDERS = new Set(["ok", "遠い", "見えない", "足元が無い
 //   画面が送るいちばん長い本文より大きいことは、検査が数えて見る（test/check/safety.mjs）。
 export const MAX_BODY = 512;
 
-const 黙って終わる = () => new Response(null, { status: 204 });
+const endSilently = () => new Response(null, { status: 204 });
 
 // 訪問の印は、端末が作ったもの。形だけを見て、意味は問わない。形が違うか長すぎる印は残さない（表が膨らむ）。
-const 印が形になっている = (v) =>
+const isWellFormedToken = (v) =>
   typeof v === "string" && v.length > 0 && v.length <= 64 && /^[\w-]+$/.test(v);
 
 export async function route(req, env, now = Date.now()) {
@@ -40,34 +40,34 @@ export async function route(req, env, now = Date.now()) {
   // 自分のページから来たものだけを数える。Origin が無いものも落とす。
   //   Origin は偽れるので完全には防げないが、巡回や誤りの要求はこれで落ちる。
   const origin = req.headers.get("Origin");
-  if (!origin || new URL(req.url).origin !== origin) return 黙って終わる();
+  if (!origin || new URL(req.url).origin !== origin) return endSilently();
 
   // 長さが分からないもの（chunked）も、読む前に落とす。
   //   Number(null) は 0 なので、字として取れたことを先に確かめる。
   const raw = req.headers.get("Content-Length");
   const len = raw === null || raw === "" ? NaN : Number(raw);
-  if (!Number.isFinite(len) || len > MAX_BODY) return 黙って終わる();
+  if (!Number.isFinite(len) || len > MAX_BODY) return endSilently();
 
   let body = null;
-  try { body = JSON.parse(await req.text()); } catch { return 黙って終わる(); }
-  if (!body || typeof body !== "object") return 黙って終わる();
+  try { body = JSON.parse(await req.text()); } catch { return endSilently(); }
+  if (!body || typeof body !== "object") return endSilently();
 
-  if (!EVENTS.has(body.event_type)) return 黙って終わる();
-  if (!SOURCES.has(body.referrer)) return 黙って終わる();
+  if (!EVENTS.has(body.event_type)) return endSilently();
+  if (!SOURCES.has(body.referrer)) return endSilently();
   const entry = body.entry_point ?? null;
-  if (entry !== null && !ENTRIES.has(entry)) return 黙って終わる();
-  const sid = 印が形になっている(body.session_id) ? body.session_id : null;
+  if (entry !== null && !ENTRIES.has(entry)) return endSilently();
+  const sid = isWellFormedToken(body.session_id) ? body.session_id : null;
 
   // metadata は、画面の名前と境目の判定だけ。来た形のまま入れると、何でも入る器になる
   const page = body.metadata && PAGES.has(body.metadata.page) ? body.metadata.page : null;
   const border = body.metadata && BORDERS.has(body.metadata.border) ? body.metadata.border : null;
   // page と border が両方あるものは捨てる。画面を開いた数に、境目の判定が混ざる。
   //   画面の側でも弾いているが、画面のコードは書き換えられる。
-  if (page && border) return 黙って終わる();
+  if (page && border) return endSilently();
 
 
   // 残すのは日付まで。何時に見たかは残さない
-  const day = 日付(now);
+  const day = dateString(now);
 
   try {
     await env.DB.prepare(
@@ -80,7 +80,7 @@ export async function route(req, env, now = Date.now()) {
     // 残せなかったことは、サーバのログ（Workers Logs）にだけ書く。利用者には何も知らせない
     console.log(JSON.stringify({ eventError: String(e).slice(0, 200) }));
   }
-  return 黙って終わる();
+  return endSilently();
 }
 
 // ---- 古い記録を消す ----

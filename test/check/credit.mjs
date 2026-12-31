@@ -32,22 +32,22 @@ head("出典");
 // ⚠ **読み込んでいる JavaScript まで辿る。**⚠ **タイルを引くのは `land.js` / `verify.js`**
 //   （⚠ HTML 自身には URL が無い）。⚠ **辿らないと、⚠ 地図の画面まで「使っていない」に見える。**
 {
-  const 引く = new Set();
+  const lookUp = new Set();
   for (const f of htmlFiles) {
     const s = src[f];
     const js = [...s.matchAll(/<script[^>]+src="\.\/([\w.-]+)"/g)].map((m) => m[1]);
-    const 中身 = js.map((n) => src[n] ?? "").join("\n");
-    if (/cyberjapandata\.gsi\.go\.jp|maps\.gsi\.go\.jp/.test(s + 中身)) 引く.add(f);
+    const content = js.map((n) => src[n] ?? "").join("\n");
+    if (/cyberjapandata\.gsi\.go\.jp|maps\.gsi\.go\.jp/.test(s + content)) lookUp.add(f);
   }
-  引く.size === 0 && bad("地理院タイルを読む画面が 1 枚も見つからない（⚠ この検査が何も見ていない）");
+  lookUp.size === 0 && bad("地理院タイルを読む画面が 1 枚も見つからない（⚠ この検査が何も見ていない）");
   for (const f of htmlFiles) {
     const s = src[f];
     // ⚠ **実行時に差し込む画面もある**（⚠ `/deep` は読んだ資料を JS で並べる）。
     //   ⚠ **だから読み込んでいる JavaScript の中も見る。**
     const js = [...s.matchAll(/<script[^>]+src="\.\/([\w.-]+)"/g)].map((m) => m[1]);
-    const 名乗り = (s + js.map((n) => src[n] ?? "").join("\n")).includes("国土地理院");
-    if (!引く.has(f)) { ok(`${f}（⚠ 地理院タイルを読まない画面）`); continue; }
-    名乗り
+    const sourceLabel = (s + js.map((n) => src[n] ?? "").join("\n")).includes("国土地理院");
+    if (!lookUp.has(f)) { ok(`${f}（⚠ 地理院タイルを読まない画面）`); continue; }
+    sourceLabel
       ? ok(`${f}（地理院）`)
       : bad(`${f}: 地理院タイルを読んでいるのに、⚠ 出典表記が無い（⚠ 出典明示は利用の条件）`);
     // その場で読み込んで使うときは、字に加えて、地理院タイル一覧へのリンクも条件。
@@ -111,16 +111,16 @@ head("出典");
   const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "ground.js"), "utf8"))?.[1];
   const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8");
   const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
-  const 欠け = [];
-  if (!host) 欠け.push("ground.js から相手の名を読めない（⚠ この検査が何も見ていない）");
+  const failures = [];
+  if (!host) failures.push("ground.js から相手の名を読めない（⚠ この検査が何も見ていない）");
   else {
     if (!spec.split("\n").some((l) => l.startsWith("|") && l.includes(host)))
-      欠け.push(`docs/SPEC.md の依存の表に ${host} の行が無い`);
-    if (!lic.includes(host)) 欠け.push(`LICENSES.md に ${host} が無い`);
+      failures.push(`docs/SPEC.md の依存の表に ${host} の行が無い`);
+    if (!lic.includes(host)) failures.push(`LICENSES.md に ${host} が無い`);
   }
-  if (/実行時に[^。\n]*国土地理院だけ/.test(spec)) 欠け.push("docs/SPEC.md が「国土地理院だけ」と言っている");
-  欠け.length
-    ? bad(`地盤と揺れの出どころの記載が、動きと合っていない: ${欠け.join(" ／ ")}`)
+  if (/実行時に[^。\n]*国土地理院だけ/.test(spec)) failures.push("docs/SPEC.md が「国土地理院だけ」と言っている");
+  failures.length
+    ? bad(`地盤と揺れの出どころの記載が、動きと合っていない: ${failures.join(" ／ ")}`)
     : ok(`地盤と揺れの出どころ（${host}）は、SPEC の依存の表と LICENSES.md に載っている`);
 }
 
@@ -134,23 +134,23 @@ head("出典");
   //   ⚠ **覆われていないことは実描画が見る**（`test/render/next.mjs`）。⚠ ここは配信物だけ。
   // ⚠ **OSM は見ない。**⚠ **v0.1.0 は建物を使わない**（⚠ 使い始めたら、⚠ ここに足す）。
   const ix = src["index.html"] ?? "";
-  const 一覧 = "maps.gsi.go.jp/development/ichiran.html";
-  const 帯 = /<details class="attrib"[\s\S]{0,700}?<\/details>/.exec(ix)?.[0] ?? "";
+  const listView = "maps.gsi.go.jp/development/ichiran.html";
+  const band = /<details class="attrib"[\s\S]{0,700}?<\/details>/.exec(ix)?.[0] ?? "";
   !ix
     ? bad("index.html が読めない（⚠ この検査が何も見ていない）")
-    : !帯
+    : !band
       ? bad("地図の上に帰属表示（.attrib）が無い（⚠ 出典明示は地理院タイル利用の条件）")
-      : !帯.includes("国土地理院")
-        ? bad(`帰属表示に「国土地理院」の字が無い: ${帯.slice(0, 60)}`)
-        : !帯.includes(一覧)
-          ? bad(`帰属表示から出典の一覧へ行けない（${一覧} が無い）`)
+      : !band.includes("国土地理院")
+        ? bad(`帰属表示に「国土地理院」の字が無い: ${band.slice(0, 60)}`)
+        : !band.includes(listView)
+          ? bad(`帰属表示から出典の一覧へ行けない（${listView} が無い）`)
           // 下地を加工して描いているので、データの名前と、加工したことを出すのが利用の条件。
           //   いま見えている物に合わせて替わることは、実描画（basemap.mjs）が見る。
-          : !src["words.js"]?.includes(`ベクトル: "国土地理院最適化ベクトルタイルを加工して作成"`) || !src["basemap-vector.js"]?.includes("下地の出典.ベクトル")
+          : !src["words.js"]?.includes(`vector: "国土地理院最適化ベクトルタイルを加工して作成"`) || !src["basemap-vector.js"]?.includes("basemapCredits.vector")
             || !/出典[\s\S]{0,400}国土地理院最適化ベクトルタイルを加工して/.test(src["about.html"] ?? "")
             ? bad("地図か /about の出典に、下地の「国土地理院最適化ベクトルタイル」と加工したことが無い")
           // 色分けは加工なので、そう言うのが利用の条件。出し入れは実描画（near-mode.mjs）が見る。
-          : !帯.includes("国土地理院の標高タイルを加工して作成") || !src["top.js"]?.includes("（加工）")
+          : !band.includes("国土地理院の標高タイルを加工して作成") || !src["top.js"]?.includes("（加工）")
             ? bad("土地の高さの色について、国土地理院の標高タイルを加工したことを言っていない")
           : !/出典[\s\S]{0,200}金沢の土地の高さの色は、国土地理院の標高タイルを加工して作成しています。/.test((src["about.html"] ?? "").replace(/<[^>]*>/g, ""))
             ? bad("/about の出典が、土地の高さの色は標高タイルを加工したものだと言っていない")
@@ -161,9 +161,9 @@ head("出典");
 {
   // 束ねた部品は、中身を読んでも何が入っているか分からない。名乗っている版と条文が、置いてある物のものかを指紋で見る
   const { createHash } = await import("node:crypto");
-  const 指紋 = createHash("sha256").update(await readFile(join(PUB, "vendor", "vtread.js"))).digest("hex");
-  const 条文 = await readFile(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8"), 表 = await readFile(join(ROOT, "LICENSES.md"), "utf8");
-  条文.includes(指紋) && 表.includes("public/vendor/vtread.js")
+  const fingerprint = createHash("sha256").update(await readFile(join(PUB, "vendor", "vtread.js"))).digest("hex");
+  const articles = await readFile(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8"), table = await readFile(join(ROOT, "LICENSES.md"), "utf8");
+  articles.includes(fingerprint) && table.includes("public/vendor/vtread.js")
     ? ok("下地を読む部品（vtread.js）は、条文に書いた中身と同じで、LICENSES.md に載っている")
     : bad("public/vendor/vtread.js の中身が、THIRD_PARTY_NOTICES.md に書いた指紋と違うか、LICENSES.md に載っていない");
 }

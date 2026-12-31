@@ -26,7 +26,7 @@
   //   人が打って待っている 1 回で、切れると押し直しになる。荷物は最大 2 万字で、1 秒に 1,000 字しか
   //   進まない回線でも届く。合言葉は 5 分使えるので、待ちきれなくても、使えるうちに押し直せる。
   //   速さは測っていない。
-  const 合言葉MS = 20000;
+  const HANDOFF_CODE_TIMEOUT_MS = 20000;
 
   // 返す形は 2 つだけ。
   //   { state: "ok", data }               読めた
@@ -37,7 +37,7 @@
   //   利用者に「無い」と言ってよいことではない（掟 §1）。
   //   何が無いかの判断は、呼ぶ側の Domain が、読めた中身を見て決める
   //   （monument.js は、束を読めたかどうかで absent と unreachable を分けている）。
-  async function 取る(path, opt) {
+  async function fetchFile(path, opt) {
     const f = opt?.fetch ?? g.fetch;
     if (typeof f !== "function") return { state: "unreachable", why: "取りに行けない" };
     let r;
@@ -52,5 +52,5 @@
     catch { return { state: "unreachable", why: "読めない形" }; }
   }
 
-  g.KonjakuStatic = { 取る, TIMEOUT_MS, 合言葉MS };
+  g.KonjakuStatic = { fetchFile, TIMEOUT_MS, HANDOFF_CODE_TIMEOUT_MS };
 })(typeof window === "undefined" ? globalThis : window);
