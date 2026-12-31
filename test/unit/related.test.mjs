@@ -65,7 +65,7 @@ test("保存一覧画面は、fetch で借りるくわしく画面のファイ�
 });
 
 test("外から読む口か、碑を読む所を触ったら、広い幅の保存一覧の検査が全部選ばれる。計算の検査も選ばれる", async () => {
-  const { CASES } = await import("../render/read-wide.mjs");
+  const { CASES } = await import("../render/saved/read-wide.mjs");
   assert.equal(CASES.length > 0, true);
   // 1 つずつ見る。まとめると、片方が効いているだけで通る
   for (const file of ["public/infra/outside-reader.js", "public/infra/nearby/monuments.js"]) {

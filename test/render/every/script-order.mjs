@@ -3,10 +3,10 @@
 // 部品は globalThis に名を置き、あとの物がそれを読む。defer と module は、同じ列に並ぶ。順が入れ替わると、画面ごと止まる。
 // 始まりのファイルの中の部品も、書いた順に数える。
 import { readFileSync, readdirSync } from "node:fs";
-import { NEXT_BASE, must } from "./lib.mjs";
+import { NEXT_BASE, must } from "../lib.mjs";
 
 export const CASES = [];
-const PUBLIC = new URL("../../public/", import.meta.url);
+const PUBLIC = new URL("../../../public/", import.meta.url);
 
 const partsOf = (path) => (/\/\w+-entry\.js$/.test(path)
   ? [...readFileSync(new URL(`.${path}`, PUBLIC), "utf8").matchAll(/^import "(\.\/[^"]+|\.\.\/pages\/[^"]+)";$/gm)].map((m) => new URL(m[1], `${NEXT_BASE}${path}`).pathname) : []);

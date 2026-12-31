@@ -3,8 +3,8 @@
 // 文は、画面から読む。相手は、画面を動かして、出ていった要求から集める。
 //   文だけ・動きだけを変えると落ちる。外の資料は、すべてここで返す。
 import { NEXT_BASE, must } from "./lib.mjs";
-import { handoffEndpoint } from "./next.mjs";
-import { placeA, placeB, replyOutside, put } from "./read-wide.mjs";
+import { handoffEndpoint } from "./lib-saved.mjs";
+import { placeA, placeB, replyOutside, put } from "./saved/read-wide.mjs";
 
 export const CASES = [];
 const counterpartName = ["国土地理院", "防災科学技術研究所", "Cloudflare", "国土交通省"];

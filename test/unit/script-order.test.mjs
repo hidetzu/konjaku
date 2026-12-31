@@ -4,7 +4,7 @@
 //   地図の画面の先頭の 2 本だけは、何も付けない。地図の目次を早く読み始めるため。先頭なので、書いた順は変わらない。
 // import の先は、HTML に書かないと、読み込みが何段もの順番待ちになる（答えが 0.3 秒おそくなった。2026-12-30）。
 //   fetchpriority="low" が無いと、絵を描く CSS と回線を取り合う（最初の絵が 0.4 秒おそくなった）。
-// 走る順そのものは、ブラウザで test/render/script-order.mjs が見る。
+// 走る順そのものは、ブラウザで test/render/every/script-order.mjs が見る。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -92,7 +92,7 @@ test("near-late.js の一覧に、あとから読む部品が import する物�
     assert.deepEqual([...reach([file])].filter((f) => f !== file && !early.has(f)), [], `${file} が、ほかの部品を import している（near-late.js の needsOf を直す）`);
 });
 
-// 1 つでも届かなければ、画面を動かさず「画面を読み込めませんでした。読み直す」と言う。形はここで、出て押せることは test/render/load-failed.mjs が見る
+// 1 つでも届かなければ、画面を動かさず「画面を読み込めませんでした。読み直す」と言う。形はここで、出て押せることは test/render/every/load-failed.mjs が見る
 const STARTS = { "index.html": "index", "deep.html": "deep", "saved.html": "saved", "take.html": "take" };
 
 // 入口に書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。部品を作る行に start の名が在ると、返りを受けたり取り出したりして、何度でも呼べる。try と await は書かない。途中の失敗を黙って越えると、動いた印だけが付く

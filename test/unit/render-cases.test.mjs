@@ -7,10 +7,10 @@ import { test } from "node:test";
 import { gatherCases, listFiles, listOthers, readCases } from "../render-cases.mjs";
 
 const one = (name) => ({ name });
-const rules = { tools: ["lib.mjs"], earlierOrder: ["old.mjs"] };
+const rules = { tools: ["lib.mjs"] };
 const names = (result) => result.cases.map((c) => c.name);
 
-test("前からの順のファイルが先、ほかは名の順で続く。下のフォルダの物も入る", () => {
+test("ファイルは名の順で続く。ファイルの中は、書いた順。下のフォルダの物も入る", () => {
   const result = gatherCases([
     ["b.mjs", { CASES: [one("b1"), one("b2")] }],
     ["lib.mjs", {}],
@@ -18,7 +18,7 @@ test("前からの順のファイルが先、ほかは名の順で続く。下�
     ["a.mjs", { CASES: [one("a1")] }],
     ["old.mjs", { CASES: [one("o1")] }],
   ], rules);
-  assert.deepEqual(names(result), ["o1", "a1", "b1", "b2", "m1"]);
+  assert.deepEqual(names(result), ["a1", "b1", "b2", "m1", "o1"]);
   assert.deepEqual(result.problems, []);
 });
 
@@ -35,14 +35,14 @@ test("0 件のファイルは落ちる", () => {
 
 test("同じ名の検査が 2 つ在れば落ちる。別のファイルでも、同じファイルでも", () => {
   const apart = gatherCases([["old.mjs", { CASES: [one("同じ")] }], ["lib.mjs", {}], ["map/a.mjs", { CASES: [one("同じ")] }]], rules);
-  assert.match(apart.problems.join(), /同じ名の検査が 2 つ在る: 「同じ」（old\.mjs と map\/a\.mjs）/);
+  assert.match(apart.problems.join(), /同じ名の検査が 2 つ在る: 「同じ」（map\/a\.mjs と old\.mjs）/);
   const together = gatherCases([["old.mjs", { CASES: [one("同じ"), one("同じ")] }], ["lib.mjs", {}]], rules);
   assert.equal(together.problems.length, 1);
 });
 
-test("一覧に在るファイルが無ければ落ちる。道具が検査を出していても落ちる", () => {
+test("道具の一覧に在るファイルが無ければ落ちる。道具が検査を出していても落ちる", () => {
   const { problems } = gatherCases([["a.mjs", { CASES: [one("a1")] }]], rules);
-  assert.deepEqual(problems, ["道具の一覧に在る lib.mjs が無い", "前からの順に在る old.mjs が無い"]);
+  assert.deepEqual(problems, ["道具の一覧に在る lib.mjs が無い"]);
   const tool = gatherCases([["old.mjs", { CASES: [one("o1")] }], ["lib.mjs", { CASES: [one("x")] }]], rules);
   assert.match(tool.problems.join(), /lib\.mjs は道具の一覧に在るのに、検査を出している/);
 });

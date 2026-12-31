@@ -1,0 +1,93 @@
+// 画面の検査の手。地図画面の段・席・印を動かし、選んだ場所を読む。
+import { must } from "./lib.mjs";
+import { placeAt } from "../map-math.mjs";
+import { waitFor, waitAnswer } from "./lib-page.mjs";
+
+// 狭い幅の地図は「地図だけ」で始まる。真ん中の印を押すと、答えの板が出る。
+//   押す場所は、画面に出ている印から取る（利用者と同じ手順）。上がっていれば何もしない。
+export const raise = async (page) => {
+  if (!await page.evaluate(() => document.getElementById("app")?.dataset.tall === "map"
+    && getComputedStyle(document.getElementById("modes")).position === "fixed")) return false;   // 広い幅では、見かたは板の頭に在る
+  const b = await page.locator(".me").boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForFunction(() => document.getElementById("app").dataset.tall === "hint", null, { timeout: 5000 })
+    .catch(() => { throw new Error("真ん中の印を押しても、答えの板が出ない"); });
+  return true;
+};
+// 見かたの席を押す（狭い幅は下の帯、広い幅は板の頭）。席が外れた直後の 0.3 秒は押しを受けないと決めてあるので、受けるまで押し直す。
+export const pressSeat = async (page, m, name) => {
+  const slot = page.locator(`.tabs__item[data-mode="${m}"]`);
+  for (let i = 0; i < 20 && await slot.getAttribute("aria-pressed") !== "true"; i++) { if (i) await page.waitForTimeout(100); await slot.click(); }
+  must(await slot.getAttribute("aria-pressed") === "true", `「${name}」を押しても、選ばれない`);
+};
+// 「成り立ち」を選んだときだけ、地図に色が付く。
+export const toFormation = async (page) => {
+  await pressSeat(page, "land", "成り立ち");
+};
+
+// **地図を、指で動かす**（2026-12-29）。
+//
+// **前の検査は、どれもマウスで引いていた。****マウスでは最後まで付いてくるので、気づけなかった。**
+//   **実測（2026-12-29・手元・375×667）**: 指で横へ 200px 引くと、**20px で止まり、
+//     `pointercancel` が来て、地図だけ動いて答えは前の場所のまま**だった。
+//
+// **指は CDP の `Input.dispatchTouchEvent` で送る。****`PointerEvent` を自分で作らない。**
+//   作ったものはブラウザの送りの判断を通らないので、**直す前でも 200px 動いてしまう**（実測）。
+//   `Input.synthesizeScrollGesture` も同じで、直す前でも取り上げられなかった（実測）。
+// **実機の代わりにはならない。**
+
+// **「ここ」の印の下に、地図のどこが在るか。****敷いてあるタイルの位置から読む**
+//   （製品の変数を覗かない。目に見えているものと、渡す座標を突き合わせる）。
+// 押した所へすべっているあいだは、着くまで待つ
+export const landed = (page) => waitFor(page, () => !document.querySelector("#map[data-sliding]"), "すべり終わり");
+export const belowMark = async (page) => { await landed(page); const { px, py, z, T } = await page.evaluate(() => {
+  // ベクトルの 1 枚は 512px、画像の 1 枚は 256px
+  const img = document.querySelector('[data-layer="base"] :is([data-tile], img)'), T = img.dataset.tile ? 512 : 256;
+  const [z, x, y] = (img.dataset.tile ?? img.src.match(/\d+\/\d+\/\d+(?=\.png)/)[0]).split("/").map(Number);
+  const image = img.getBoundingClientRect(), mark = document.querySelector("#map .me").getBoundingClientRect();
+  const px = x * T + (mark.left + mark.width / 2 - image.left), py = y * T + (mark.top + mark.height / 2 - image.top);
+  return { px, py, z, T };
+}), [lon, lat] = placeAt(px / T, py / T, z); return { px, py, lon, lat }; };
+// **答えの場所。****深掘りの行き先に入っている座標**（保存と「この場所を共有」も同じものを使う）。
+export const answerPlace = (page) => page.evaluate(() => {
+  const [lat, lon] = new URL(document.getElementById("deepLink").href).searchParams.get("ll").split(",").map(Number);
+  return { lat, lon };
+});
+// 1px は約 0.00002 度。**半端な px の丸めは許し、数 px のずれは落とす**
+export const isSamePlace = (a, b) => Math.abs(a.lat - b.lat) < 0.00004 && Math.abs(a.lon - b.lon) < 0.00004;
+export const answerCatchesUp = async (page) => {
+  const now = await belowMark(page);
+  await page.waitForFunction(({ lat, lon }) => {
+    const [a, b] = new URL(document.getElementById("deepLink").href).searchParams.get("ll").split(",").map(Number);
+    return Math.abs(a - lat) < 0.00004 && Math.abs(b - lon) < 0.00004;
+  }, now, { timeout: 15000 }).catch(() => {});
+  const point = await belowMark(page), answerTexts = await answerPlace(page);
+  must(isSamePlace(point, answerTexts), `地図の真ん中と、答えの場所が違う（地図 ${point.lat.toFixed(5)},${point.lon.toFixed(5)}`
+    + ` ／ 答え ${answerTexts.lat},${answerTexts.lon}）`);
+  return point;
+};
+
+// **選んだ場所が、タブの中で残る**（2026-12-29）。
+//   **前は、一覧から戻る・読み直す・読み物から戻る、のどれでも豊洲（かリンクの場所）へ戻っていた。**
+export const remembered = "konjaku-place-v1";
+export const chooseOnMap = async (page) => {
+  await waitAnswer(page);
+  await page.mouse.move(280, 220); await page.mouse.down();
+  await page.mouse.move(130, 170, { steps: 6 }); await page.mouse.up();
+  return answerCatchesUp(page);
+};
+export const reopen = async (page, operation) => {
+  await operation();
+  await waitFor(page, () => !!document.getElementById("deepLink") && !document.getElementById("share").hidden, "判定");
+  return answerCatchesUp(page);
+};
+export const sourceLabel = (page) => page.evaluate(() =>
+  Object.keys(KonjakuAnswer.WHERE).find((k) => KonjakuAnswer.WHERE[k] === document.getElementById("kickText").textContent));
+
+// ---- 狭い幅の地図: 地図だけ → 答えの段 → くわしい説明・下の帯 ----
+export const mapState = (page) => page.evaluate(() => {
+  const show = (id) => !!document.getElementById(id)?.checkVisibility(), a = document.getElementById("app").dataset;
+  return { heightMode: a.tall, viewLink: a.mode, sheet: show("card"), save: show("save"), isContinuing: show("deepLink"), legend: show("legend"),
+    oneLine: show("say") ? document.getElementById("say").textContent : "", announcement: document.getElementById("voice").textContent,
+    slot: [...document.querySelectorAll("#modes .tabs__item")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join() };
+});

@@ -242,7 +242,8 @@ head("6. 外部リンク");
       ["public/infra/land.js", "画面の組み直しと重なるので、そのあとで直す"],
       ["public/pages/saved-page.js", "同上"],
       ["public/text/words.js", "同上"],
-      ["test/render/next.mjs", "同上"],
+      ["test/render/saved/share.mjs", "同上"],
+      ["test/render/take.mjs", "同上"],
     ]);
     const nonexistentExamples = /^docs\/x\//;   // 検査が自分に食わせる作り物の名前
     const dead = [], used = new Set();

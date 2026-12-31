@@ -4,7 +4,8 @@
 // 戻る道があると、下地が壊れていても画面は出る。だから「ベクトルで描けたこと」を、画素で直接見る。
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "./lib.mjs";
-import { toFormation, toPhoto, leavePhoto } from "./next.mjs";
+import { toPhoto, leavePhoto } from "./next.mjs";
+import { toFormation } from "./lib-map.mjs";
 import { map, respondWith, tile, textOnly, annotation, building, addCopyOf } from "./basemap-fake.mjs";
 import { placeAt, tilePosition } from "../map-math.mjs";
 
