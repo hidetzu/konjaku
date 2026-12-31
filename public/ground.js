@@ -51,7 +51,7 @@
   };
 
   // 1 つの口を叩く。印の付いた 404 だけが「無い」、それ以外の失敗は「取れなかった」。
-  async function 引く(url, lon, lat, 取る) {
+  async function 引く(url, { lon, lat }, 取る) {
     let r;
     try {
       r = await 取る(`${url}?position=${lon},${lat}&epsg=4612`);
@@ -67,8 +67,8 @@
   // この一帯の地盤と、揺れの見込みを引く。
   //   2 つは別の口。片方だけ取れることがある（実測 2026-09-02・20 地点では 0 件だったが、
   //   在りうる形なので、まとめて 1 つの状態に潰さない）。
-  async function nearby(lon, lat, 取る) {
-    const [s, p] = await Promise.all([引く(表層, lon, lat, 取る), 引く(揺れ, lon, lat, 取る)]);
+  async function nearby(point, 取る) {
+    const [s, p] = await Promise.all([引く(表層, point, 取る), 引く(揺れ, point, 取る)]);
 
     const 地盤 = s.state === "ok"
       ? { state: "ok", 微地形: s.p.JNAME ?? null, 増幅率: 数(s.p.ARV), AVS30: 数(s.p.AVS) }

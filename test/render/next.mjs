@@ -1181,7 +1181,7 @@ CASES.push({
         見出し: a.querySelector(".hazard__k")?.textContent.trim(),
         添え: a.querySelector(".hazard__v")?.textContent.trim(),
         H: A ? { 見る: A.HAZARD.見る, 添え: A.HAZARD.添え,
-                 期待: arg.state === "ok" ? A.HAZARD.url(arg.lat, arg.lon) : null } : null,
+                 期待: arg.state === "ok" ? A.HAZARD.url(arg.point) : null } : null,
         // ⚠ **こちらから相手へ出していない**（⚠ 出していたら、⚠ 判定していることになる）
         出した: performance.getEntriesByType("resource")
           .filter((x) => x.name.includes("disaportal")).length,
@@ -3683,7 +3683,7 @@ for (const [名, 見る, opts] of [
     return "3 件とも在り、町名も入った";
   }]),
   ["2 つのタブから同時に 300 件ずつ足しても、1 件も消えない", async ({ 開く }) => {
-    const tabs = [await 開く("/about"), await 開く("/about")];
+    const tabs = [await 開く("/take"), await 開く("/take")];
     const failed = await Promise.all(tabs.map((t, side) => t.evaluate(async (side) => {
       let count = 0;
       for (let i = 0; i < 300; i++) if (!(await KonjakuSaved.change(localStorage, (list) => KonjakuSaved.add(list, { lat: 30 + i / 100, lon: 130 + side, at: i }))).ok) count++;
@@ -4275,7 +4275,7 @@ for (const [名, する, 要る] of [
     must(page.写真.size === 7, `写真を ${page.写真.size} 年代しか調べていない`);
     const r = await page.evaluate(async () => {
       const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
-      const [terrain, meiji, photos] = await Promise.all([KonjakuLand.terrain(lon, lat), KonjakuLand.meijiAnswer(lon, lat), KonjakuLand.photos(lon, lat)]);
+      const [terrain, meiji, photos] = await Promise.all([KonjakuLand.terrain({ lon, lat }), KonjakuLand.meijiAnswer({ lon, lat }), KonjakuLand.photos({ lon, lat })]);
       const m = KonjakuModes.見分ける({ terrain, meiji, photos });
       return { state: terrain.state, hasMap: terrain.hasMap, 成り立ち: m.land.state, 明治期: m.meiji.state, 写真: m.photo.state,
         字: document.getElementById("gloss").textContent, 下の字: document.getElementById("glossNote").textContent, 断り: document.getElementById("kickNote").textContent, 年代: document.getElementById("eras").checkVisibility() };
@@ -4297,7 +4297,7 @@ CASES.push({
     await waitAnswer(page);
     const r = await page.evaluate(async () => {
       const [lat, lon] = new URLSearchParams(location.search).get("ll").split(",").map(Number);
-      const t = Konjaku.tileOf(lon, lat, 16), 点 = await KonjakuLand.meijiAnswer(lon, lat);
+      const t = Konjaku.tileOf({ lon, lat }, 16), 点 = await KonjakuLand.meijiAnswer({ lon, lat });
       const [a, b] = await Promise.all([Konjaku.swaleImage(t.x, t.y), Konjaku.swaleImage(t.x, t.y)]);
       const 絵 = a.絵.getContext("2d").getImageData(0, 0, 256, 256).data;
       // 絵の画素を、もう一度ふつうに読んで、区分と突き合わせる
@@ -4770,8 +4770,8 @@ const 受け取れない = {
   } },
   // ⚠ **預けていない合言葉**（⚠ 形は正しい）
   404: { 仕込む: async () => "0123456789".slice(0, 8) },
-  // ⚠ **試行の上限を 2 回にして、⚠ 3 回目を打つ**
-  429: { env: { HANDOFF_ATTEMPT_LIMIT: "2" }, 仕込む: async (page) => {
+  // ⚠ **試行の上限を 2 回にして、⚠ 3 回目を打つ**。窓は長くする。既定の 60 秒だと、分の変わり目をまたいだときに数え直しになる
+  429: { env: { HANDOFF_ATTEMPT_LIMIT: "2", HANDOFF_ATTEMPT_WINDOW_SEC: "86400" }, 仕込む: async (page) => {
     await page.evaluate(async () => {
       for (let i = 0; i < 3; i++) await fetch("/api/handoff/22222222");
     });
@@ -6835,6 +6835,40 @@ CASES.push({
   });
 }
 
+// 世界の端（経度 180 度）の外まで引いても、答えの点が無くならない。真ん中の点は、端の点になる。
+CASES.push({
+  name: "地図を世界の端の外まで引くと、共有と「くわしく」のリンクも、保存した場所も、経度 180 になる",
+  path: "/?ll=35,179.999", origin: NEXT_BASE, viewport: SP,
+  setup: async (page) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "share", { configurable: true, value: async (data) => { globalThis.shared = data; } }));
+    // 端に、区分の在る面を敷く。区分が読めないと、共有のボタンは出ない
+    await page.route(/experimental_landformclassification/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { code: "10701" },
+        geometry: { type: "Polygon", coordinates: [[[179, 34], [181, 34], [181, 36], [179, 36], [179, 34]]] } }] }) }));
+  },
+  async check(page) {
+    await waitAnswer(page);
+    await page.mouse.move(330, 200); await page.mouse.down();
+    await page.mouse.move(40, 200, { steps: 6 }); await page.mouse.up();
+    const center = await 印の下(page);
+    must(center.lon > 180.001, `世界の端の外まで引けていない（この検査が何も見ていない）: ${center.lon}`);
+    const isEdge = (url) => { const [lat, lon] = (new URL(url, NEXT_BASE).searchParams.get("ll") ?? "").split(",").map(Number); return lon === 180 && Math.abs(lat - 35) < 0.001; };
+    await 出たら(page, () => /,180\./.test(document.getElementById("deepLink").getAttribute("href")));
+    const deep = await page.evaluate(() => { const a = document.getElementById("deepLink"); return { hidden: a.hidden, href: a.getAttribute("href") }; });
+    must(!deep.hidden && isEdge(deep.href), `「くわしく」のリンクが、端の点でない: ${JSON.stringify(deep)}`);
+    await 待つ(page, () => !document.getElementById("share").hidden, "この場所を共有");
+    await waitAnswer(page); await ひらく(page);
+    await page.locator("#share").click();
+    await 待つ(page, () => globalThis.shared, "共有シートへ渡すもの");
+    const { url } = await page.evaluate(() => globalThis.shared);
+    must(isEdge(url), `共有のリンクが、端の点でない: ${url}`);
+    await page.locator("#save").click(); await waitForWrite(page);
+    const list = await page.evaluate(() => KonjakuSaved.load(localStorage).list);
+    must(list.length === 1 && list[0].lon === 180 && Math.abs(list[0].lat - 35) < 0.001, `保存した場所が、端の点でない: ${JSON.stringify(list)}`);
+    return `引いた先 ${center.lon.toFixed(4)} → ${new URL(url).search}・保存 ${list[0].lon}`;
+  },
+});
+
 // スマホでは、土地の区分が無い所も、読めない所も、答えを待つあいだも保存できる。
 //   区分が無い・読めない・届かないときは、何も付けない。
 {
@@ -6920,7 +6954,7 @@ CASES.push({
       release();
       await 待つ(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
       await waitAnswer(page); await page.waitForTimeout(500);
-      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.terrain(lon, lat)).value, [first[0].lon, first[0].lat]);
+      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.terrain({ lon, lat })).value, [first[0].lon, first[0].lat]);
       must(JSON.stringify(list[1]) === JSON.stringify(other), `別の場所の控えに書いた: ${JSON.stringify(list[1])}`);
       must(list.length === 2 && isAt(list[0], TOYOSU) && list[0].value === real && list[0].gloss && list[0].meiji && list[0].at === first[0].at, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
       return `${list[0].value}・${list[0].meiji}`;
@@ -6960,7 +6994,7 @@ CASES.push({
       release();
       await 待つ(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
       await waitSettled(page); await page.waitForTimeout(500);
-      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.terrain(lon, lat)).value, [first.lon, first.lat]);
+      const list = await listSaved(page), real = await page.evaluate(async ([lon, lat]) => (await KonjakuLand.terrain({ lon, lat })).value, [first.lon, first.lat]);
       must(list.length === 1 && 同じ所(list[0], here) && list[0].value === real, `書き足した控えが違う（${real}）: ${JSON.stringify(list)}`);
       const after = await see();
       must(after.star === "true" && !await page.evaluate(() => stars.includes("false")) && await page.locator("#did").innerText() === said, "答えが届いたら、★ か 1 行が消えた");
@@ -8355,7 +8389,7 @@ for (const [名, viewport] of [
   //   字を大きくした 320px では、「ここ」のすぐ上が検索欄、すぐ右下が出典。そこを避けないと、北と南東の輪が裏に隠れる。
   const NARROW = { width: 320, height: 640 }, fakeEdge = async (page, eastDeg, northDeg, direction) => { await 文字を大きく(page);
     await page.addInitScript(([lon, lat, direction]) => addEventListener("DOMContentLoaded", () => {
-      Konjaku.border = async () => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m: 20, 方角: direction, 点: [lon, lat], evidence: { tiles: 9, absent: 0, unread: 0 } }); }), [139.7523 + eastDeg, 35.9756 + northDeg, direction]); };
+      Konjaku.border = async () => ({ ok: true, state: "ok", value: "水部", from: "旧水部", m: 20, 方角: direction, 点: { lon, lat }, evidence: { tiles: 9, absent: 0, unread: 0 } }); }), [139.7523 + eastDeg, 35.9756 + northDeg, direction]); };
   const edgeJustEast = (page) => 面を返す3(page, 139.7523 + 0.00004);   // 約 3.6m（1.9px）
   for (const [label, viewport, setup, edgeText] of [["320", NARROW, edgeJustEast, /すぐそば/], ["広い幅", PC, edgeJustEast, /すぐそば/],
     ["320・字を大きく・北", NARROW, (page) => fakeEdge(page, 0, 0.00009, 0), /^北へ 20m/], ["320・字を大きく・南東", NARROW, (page) => fakeEdge(page, 0.00016, -0.00012, 3), /^南東へ 20m/]]) CASES.push({
@@ -8720,7 +8754,7 @@ CASES.push({
     const 手 = await 開く(page);
     const [lat, lon] = TOYOSU.slice(3).split(",").map(Number);
     const 真ん中 = await page.evaluate(([a, b]) => {
-      const t = Konjaku.tileOf(b, a, Konjaku.landformTiles.FINE); return `${t.x}/${t.y}`; }, [lat, lon]);
+      const t = Konjaku.tileOf({ lon: b, lat: a }, Konjaku.landformTiles.FINE); return `${t.x}/${t.y}`; }, [lat, lon]);
     const 出た = [];
     for (const [i, 名, 届くか] of [[0, "真ん中だけ", (k) => k === 真ん中], [1, "真ん中以外", (k) => k !== 真ん中]]) {
       const 数 = { 届: 0, 欠: 0 };
@@ -8837,7 +8871,7 @@ CASES.push({
 
   足す("地図の空中写真: 場所を変えたら、前の場所の断りが残らず、遅れても戻らない", async (page) => {
     // ⚠ **隣のタイルまで動かす**（⚠ 同じタイルだと、⚠ 前の場所の取得と 1 本にまとまる）。
-    const 元 = await page.evaluate(([lat, lon]) => String(Konjaku.tileOf(lon, lat, 16).x),
+    const 元 = await page.evaluate(([lat, lon]) => String(Konjaku.tileOf({ lon, lat }, 16).x),
       TOYOSU.slice(3).split(",").map(Number));
     const 待ち = [];
     let 止める = false;

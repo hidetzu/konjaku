@@ -4,14 +4,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const S = loadScript("saved.js").KonjakuSaved;
+const S = loadScript(["domain/point.js", "domain/displacement.js", "saved.js"], { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
 const 浦安 = { lon: 139.9, lat: 35.65, name: "浦安", at: 1 }, 豊洲 = { lon: 139.79, lat: 35.65, name: "豊洲", at: 2 }, 春日部 = { lon: 139.75, lat: 35.98, name: "春日部", at: 3 };
 const 読めない行 = { name: "座標の無い行" };
 
 // 端末に 1 つの控え。タブは、これを分け合う
 const 置き場 = (字) => ({ 字, 書いた: 0, getItem() { return this.字; }, setItem(_, v) { this.字 = v; this.書いた++; } });
 const 中身 = (s) => JSON.parse(s.字), 名 = (s) => 中身(s).map((r) => r.name);
-const 足す = (s, r) => S.update(s, (l) => S.add(l, r)), 外す = (s, r) => S.update(s, (l) => S.remove(l, r.lon, r.lat));
+const 足す = (s, r) => S.update(s, (l) => S.add(l, r)), 外す = (s, r) => S.update(s, (l) => S.remove(l, r));
 
 test("壊れた控えは、どの壊れ方でも書き換えず、読めないと返す", () => {
   for (const 字 of ['[{"lon":139', '{"a":1}', "null", ""]) for (const 変える of [足す, 外す]) {
@@ -70,7 +70,7 @@ test("外してから元に戻すと、控えの字が 1 字も変わらない",
 test("外す口は、戻すのに要る控えも返す。戻すと、どの場所でも元の並びになる", () => {
   const list = [春日部, 豊洲, 浦安];
   for (const [i, rec] of list.entries()) {
-    const taken = S.takeOut(list, rec.lon, rec.lat);
+    const taken = S.takeOut(list, rec);
     assert.deepEqual([...taken.list], list.filter((r) => r !== rec));
     assert.deepEqual({ ...taken.undo }, { rec, next: list[i + 1] ?? null });
     assert.deepEqual([...S.putBack(taken.list, taken.undo.rec, taken.undo.next)], list);
@@ -78,7 +78,7 @@ test("外す口は、戻すのに要る控えも返す。戻すと、どの場�
 });
 
 test("もう無い場所を外しても、一覧は変わらず、戻すものも無い", () => {
-  const list = [春日部, 浦安], taken = S.takeOut(list, 豊洲.lon, 豊洲.lat);
+  const list = [春日部, 浦安], taken = S.takeOut(list, 豊洲);
   assert.equal(taken.list, list);
   assert.equal(taken.undo, null);
 });
@@ -97,7 +97,7 @@ test("足しても、受け取っても、元に戻しても、50m 以内に 2 �
 test("2 件のあいだに立つと、近いほうが選ばれ、外れるのもその 1 件だけ", () => {
   const list = [豊洲, north(90)];
   for (const [m, near] of [[42, "豊洲"], [48, "90m 北"]]) for (const order of [list, [...list].reverse()]) {
-    const { lon, lat } = north(m), { list: rest, undo } = S.takeOut(order, lon, lat);
+    const { list: rest, undo } = S.takeOut(order, north(m));
     assert.equal(undo.rec.name, near);
     assert.deepEqual(names(rest), names(order).filter((name) => name !== near));
     assert.deepEqual(names(S.putBack(rest, undo.rec, undo.next)), names(order));
@@ -106,5 +106,28 @@ test("2 件のあいだに立つと、近いほうが選ばれ、外れるのも
 
 test("隣が 30m の控えでも、行の場所で消すと、上の行も下の行も、その行だけが消える", () => {
   const list = [豊洲, north(30)];   // いまの画面では作れない並び
-  for (const row of list) assert.deepEqual([...S.takeOut(list, row.lon, row.lat).list], list.filter((r) => r !== row));
+  for (const row of list) assert.deepEqual([...S.takeOut(list, row).list], list.filter((r) => r !== row));
+});
+
+// 距離の計算は、点でない物に例外を投げる。端末の控えと、受け取った字からは、そこへ届かない
+const ODD_VALUES = [undefined, null, "", "139.79", "abc", true, [], {}, 1e308, -1e308, 999, "1e999"];
+const oddRows = [null, 3, "行", ...ODD_VALUES.flatMap((lon) => ODD_VALUES.map((lat) => ({ lon, lat, at: 5 })))];
+test("おかしい行が混ざった控えでも、止まらず、正しい行を探せて、足せて、外せる", () => {
+  for (const row of oddRows) {
+    const s = 置き場(JSON.stringify([row, 豊洲])), label = JSON.stringify(row);
+    assert.equal(S.findAt(S.load(s).list, 豊洲).name, "豊洲", label);
+    assert.equal(足す(s, 浦安).ok, true, label);
+    assert.equal(外す(s, 豊洲).ok, true, label);
+    assert.deepEqual(中身(s).map((r) => r?.name).filter(Boolean), ["浦安"], label);
+    assert.equal(中身(s).length, 2, `${label}: おかしい行を消した`);
+  }
+});
+
+test("おかしい行が混ざった字を受け取っても、止まらず、正しい場所だけを足せる", async () => {
+  for (const row of oddRows) {
+    const packed = [row && typeof row === "object" ? [row.lat, row.lon, null, null, 5] : row, [35.98, 139.75, "春日部", null, 3]];
+    const rows = await S.fromText("1" + Buffer.from(JSON.stringify(packed)).toString("base64url"), null);
+    const merged = S.merge([豊洲], rows);
+    assert.ok(merged.list.some((r) => r.name === "春日部") && merged.list.some((r) => r.name === "豊洲"), JSON.stringify(row));
+  }
 });

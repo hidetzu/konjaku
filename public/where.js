@@ -8,7 +8,7 @@
 (function (g) {
   "use strict";
 
-  const 豊洲 = { lat: 35.6553, lon: 139.7967 };
+  const 豊洲 = () => g.KonjakuPoint.createPoint({ lon: 139.7967, lat: 35.6553 });
 
   // 覚えの字から、使ってよい場所を取り出す。使わないとき、壊れているときは null。
   //   場所つきの URL を新しく開いたときは、URL の場所が勝つ。読み直しと「戻る」のときだけ、
@@ -20,7 +20,7 @@
       if (p.state !== "ok" || !g.KonjakuMeasure.ENTRIES.has(v.from)) return null;
       const 続き = v.ll === ll && (開き方 === "reload" || 開き方 === "back_forward");
       if (場所.state !== "none" && !続き) return null;
-      return { lat: p.lat, lon: p.lon, from: v.from, 見方: 見かたたち.includes(v.mode) ? v.mode : "map",
+      return { point: p.point, from: v.from, 見方: 見かたたち.includes(v.mode) ? v.mode : "map",
         答え: v.open === true, 一覧から: v.saved === true, 覚えから: true };
     } catch { return null; }
   };
@@ -31,15 +31,15 @@
   //   開き方     ブラウザの言う navigate / reload / back_forward
   //   見かたたち  いま選べる見かたの名
   //   直前は一覧  保存の一覧から来たか
-  // 返り: { lat, lon, from, 見方, 答え, 一覧から, 覚えから }
+  // 返り: { point, from, 見方, 答え, 一覧から, 覚えから }
   //   from は、選んだときの出どころ。計測の入口も同じものを名乗る。
   //   共有リンクや、保存した場所から開いたときは、答えまで出す。戻ってきたときは、さっきのまま。
   const 始まり = (渡す) => 思い出す(渡す) ?? (渡す.場所.state === "ok"
-    ? { lat: 渡す.場所.lat, lon: 渡す.場所.lon, from: "link", 見方: "map", 答え: true, 一覧から: 渡す.直前は一覧, 覚えから: false }
-    : { ...豊洲, from: "default", 見方: "map", 答え: false, 一覧から: false, 覚えから: false });
+    ? { point: 渡す.場所.point, from: "link", 見方: "map", 答え: true, 一覧から: 渡す.直前は一覧, 覚えから: false }
+    : { point: 豊洲(), from: "default", 見方: "map", 答え: false, 一覧から: false, 覚えから: false });
 
   // 覚える字。ll は、開いた URL の場所の字。from は出どころのまま（名乗りの鍵を入れると、次に読めない）。
-  const 覚える字 = ({ lat, lon, from, ll, 見方, 答え, 一覧から }) =>
+  const 覚える字 = ({ point: { lat, lon }, from, ll, 見方, 答え, 一覧から }) =>
     JSON.stringify({ lat, lon, from, ll, mode: 見方, open: 答え, saved: 一覧から });
 
   // 名乗りの鍵（answer.js の WHERE）。

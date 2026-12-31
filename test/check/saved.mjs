@@ -23,7 +23,7 @@ const src = readFileSync(join(NEXT, "saved.js"), "utf8");
 // ⚠ **器に、⚠ ブラウザにも Node にも在るものだけを渡す。**
 //   ⚠ **`saved.js` が使ってよいのは、⚠ ここに書いたものだけ**という宣言でもある。
 //   ⚠ **DOM も `localStorage` も渡さない。**⚠ 渡すと、⚠ 依っていても気づけない。
-const { KonjakuSaved: S } = loadScript("saved.js", {
+const { KonjakuSaved: S, KonjakuDisplacement } = loadScript(["domain/point.js", "domain/displacement.js", "saved.js"], {
   TextEncoder, TextDecoder,
   btoa: (s) => Buffer.from(s, "binary").toString("base64"),
   atob: (s) => Buffer.from(s, "base64").toString("binary"),
@@ -44,7 +44,7 @@ const { KonjakuSaved: S } = loadScript("saved.js", {
   const まだ無い = 置き場(null); S.update(まだ無い, 足す);
   // 一部の行だけ読めない。読める行が 0 件になっても、外す・足すができ、読めない行は残る
   const 名だけ = { name: "x" }, 半端 = 置き場(JSON.stringify([a, 名だけ])), 半端の前 = 半端.字;
-  const 外す = S.update(半端, (l) => S.remove(l, a.lon, a.lat)), 残り = 半端.字;
+  const 外す = S.update(半端, (l) => S.remove(l, a)), 残り = 半端.字;
   const 戻す = S.update(半端, (l) => S.putBack(l, a, null)), 戻り = 半端.字;
   外す.ok && 戻す.ok && 残り === JSON.stringify([名だけ]) && 戻り === 半端の前
     ? ok("一部の行だけ読めない控えは、読める行が 0 件になっても書けて、読めない行を残す")
@@ -116,10 +116,10 @@ const { KonjakuSaved: S } = loadScript("saved.js", {
   l = S.add(l, 浦安);
   const 別 = l.length;
   const 先頭 = l[0] === 浦安;
-  const 隣は同じ = !!S.findAt([豊洲], すぐ隣.lon, すぐ隣.lat);
-  const 遠いは別 = !S.findAt([豊洲], 浦安.lon, 浦安.lat);
+  const 隣は同じ = !!S.findAt([豊洲], すぐ隣);
+  const 遠いは別 = !S.findAt([豊洲], 浦安);
   二重 === 1 && 別 === 2 && 先頭 && 隣は同じ && 遠いは別
-    ? ok(`同じ場所は二重に持たない（⚠ 約 9m 離れた点は同じ ／ ⚠ ${Math.round(S.distanceM(139.7967, 35.6553, 139.9020, 35.6540))}m は別 ／ ⚠ 新しいものが先頭）`)
+    ? ok(`同じ場所は二重に持たない（⚠ 約 9m 離れた点は同じ ／ ⚠ ${Math.round(KonjakuDisplacement.distanceBetween(豊洲, 浦安))}m は別 ／ ⚠ 新しいものが先頭）`)
     : bad(`保存の控えが、⚠ 同じ場所を二重に持つか、⚠ 並びが違う（二重=${二重} 別=${別} 先頭=${先頭} 隣=${隣は同じ} 遠い=${遠いは別}）`);
 }
 

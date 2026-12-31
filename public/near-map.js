@@ -10,11 +10,11 @@
 
   // 渡した順（近い順）に、地図へ入るだけ入れる。選んだ場所は、必ず入れる。
   //   入りきらないときは、真ん中をずらす（縮尺は変えない。字の大きさが場所ごとに変わるため）。
-  //   here は [経度, 緯度]。points はその並びで、場所の分からないものは null。
+  //   here は選んだ点。points は点の並びで、場所の分からないものは null。
   //   返す inside・outside は、points の何番目か。left・top は、地図の幅と高さに対する %。
   function fitPlaces(here, points, { zoom, width, height, margin }) {
-    const toPixel = ([lon, lat]) => {
-      const p = g.KonjakuGeo.位置(lon, lat, zoom);
+    const toPixel = (point) => {
+      const p = g.KonjakuGeo.位置(point, zoom);
       return [Math.floor(p.x * TILE), Math.floor(p.y * TILE)];
     };
     const [hereX, hereY] = toPixel(here);

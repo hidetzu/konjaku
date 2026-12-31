@@ -1,0 +1,139 @@
+// 外との境で、地点の字と形が変わらないこと。URL、端末の控え、タブの控え、受け渡しの字、よそへの問い合わせを見る。
+//
+// 下の字は、決めて書いた物。いまのコードから作り直さない（作り直すと、形が変わっても気づけない）。
+//   変わると、前に配ったリンクと、前から使っている人の保存した場所が読めなくなる。
+// 相手にするのは、外に出る字と、外から来る字だけ。中の関数が地点をどう受け取るかには触れない。
+//   読む部品も、画面の HTML に書いてある物を、その順で読む。
+// 点は、小数 6 桁目が 5 の物を使う。きりのよい点や無作為の点では、丸め方が変わっても字が変わらない。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { loadScript } from "./lib.mjs";
+
+const TEXT = { TextEncoder, TextDecoder, atob, btoa };
+const scriptsOf = (page) => [...readFileSync(new URL(`../../public/${page}`, import.meta.url), "utf8").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1]);
+// 画面が target までに読む物のうち、target が使いうる計算の部品だけ
+const loadFrom = (page, target, needs = [], globals = TEXT) => {
+  const all = scriptsOf(page), end = all.indexOf(target);
+  assert.ok(end >= 0, `${page} が ${target} を読んでいない`);
+  return loadScript([...all.slice(0, end).filter((f) => f.startsWith("domain/") || needs.includes(f)), target], globals);
+};
+const createStore = (text = null) => ({ text, getItem() { return this.text; }, setItem(_, value) { this.text = value; } });
+
+const Saved = loadFrom("take.html", "saved.js").KonjakuSaved;
+const Place = loadFrom("index.html", "place-arg.js").KonjakuPlaceArg;
+const Where = loadFrom("index.html", "where.js", ["place-arg.js", "measure.js"]).KonjakuWhere;
+const read = (query) => Place.readPlace(new URLSearchParams(query));
+
+// 端末の控え。いまの形、負の経緯度、名前や区分の無い古い行。点は丸めていない
+const NOW = '{"lon":139.796705,"lat":35.655285,"name":"江東区 豊洲","value":"旧水部","meiji":"田","gloss":"もとは水面だった土地","at":1798615752951}';
+const NEGATIVE = '{"lon":-151.215295,"lat":-33.856785,"name":null,"value":"台地･段丘","meiji":null,"gloss":null,"at":1798615752000}';
+const OLD = '{"lon":139.5,"lat":35.61,"at":1798615751000}';
+const KEPT = `[${NOW},${NEGATIVE},${OLD}]`;
+const LINKS = ["?ll=35.65528,139.79671", "?ll=-33.85679,-151.21529", "?ll=35.61000,139.50000"];
+// 受け渡しの中身。緯度が先で、5 桁の数
+const PACKED = '[[35.65528,139.79671,"江東区 豊洲","旧水部",1798615752951,"田"],[-33.85679,-151.21529,null,"台地･段丘",1798615752000,null],[35.61,139.5,null,null,1798615751000,null]]';
+const HANDED = "1" + Buffer.from(PACKED, "utf8").toString("base64url");
+
+test("控えの 1 件から作るリンクは、緯度が先で、5 桁の字", () => {
+  const { ok, list } = Saved.load(createStore(KEPT));
+  assert.equal(ok, true);
+  assert.deepEqual([...list].map((row) => Place.場所のリンク(row)), LINKS);
+  assert.equal(Place.場所のリンク(list[0], true), `${LINKS[0]}&from=share`);
+});
+
+test("名前も区分も無い古い行も、丸めていない行も、読めて、書き直しても字が変わらない", () => {
+  const store = createStore(KEPT), added = '{"lon":136.656305,"lat":36.561295,"name":null,"value":"台地･段丘","meiji":null,"gloss":null,"at":1798615760000}';
+  assert.equal(Saved.update(store, (list) => Saved.add(list, JSON.parse(added))).ok, true);
+  assert.equal(store.text, `[${added},${KEPT.slice(1)}`);
+});
+
+test("控えを受け渡しの字にすると、緯度が先で、5 桁の数になる", async () => {
+  assert.equal(await Saved.toText([...Saved.load(createStore(KEPT)).list], null), HANDED);
+});
+
+test("前に渡した字は、いまも同じ場所として読める", async () => {
+  const rows = [...await Saved.fromText(HANDED, null)];
+  assert.deepEqual(rows.map((row) => Place.場所のリンク(row)), LINKS);
+  assert.deepEqual(rows.map(({ lat, lon }) => [lat, lon]), [[35.65528, 139.79671], [-33.85679, -151.21529], [35.61, 139.5]]);
+});
+
+test("5 桁に丸めて渡した場所を、丸めていない控えに足し合わせても、増えない", async () => {
+  const merged = Saved.merge([...Saved.load(createStore(KEPT)).list], await Saved.fromText(HANDED, null));
+  assert.deepEqual([merged.足した, merged.重なった], [0, 3]);
+  assert.equal(JSON.stringify(merged.list), KEPT);
+});
+
+test("リンクの場所は、読んで作り直すと、同じ字になる", () => {
+  for (const link of LINKS) assert.equal(Place.mapUrl(read(link), null), `./${link}`);
+  assert.equal(Place.mapUrl(read("?ll=35.655285,139.796705"), null), `./${LINKS[0]}`);
+});
+
+test("5 桁の字と同じ場所に見えても、数として書けていないリンクは読まない", () => {
+  for (const ll of ["+35.65528,139.79671", "35.65528,139.79671 ", "1e-7,139.79671", "35.65528;139.79671", "139.79671,35.65528", "35.65528"])
+    assert.equal(Place.readPlace({ ll }).state, "bad", ll);
+});
+
+// タブの控え（地図が、選んだ場所を覚えておく字）。丸めない
+const TAB = '{"lat":35.655285,"lon":139.796705,"from":"map","ll":"","mode":"map","open":true,"saved":false}';
+test("タブの控えは、読んで書き直しても、丸めも並べ替えもしない", () => {
+  for (const text of [TAB, TAB.replace("35.655285", "-33.856785").replace("139.796705", "-151.215295"), TAB.replace("139.796705", "139.5")]) {
+    const start = Where.始まり({ 覚え: text, 場所: read(""), ll: "", 開き方: "navigate", 見かたたち: ["map"], 直前は一覧: false });
+    assert.equal(start.覚えから, true, text);
+    assert.equal(Where.覚える字({ ...start, ll: "" }), text);
+  }
+});
+
+test("くわしく画面から戻るとき、丸めていないタブの控えを、同じ場所と見分ける", () => {
+  assert.equal(Place.mapUrl(read(LINKS[0]), TAB), "./");
+  assert.equal(Place.mapUrl(read("?ll=35.65529,139.79671"), TAB), "./?ll=35.65529,139.79671");
+});
+
+// くわしく画面を、偽物の画面で動かして、よそへ頼む住所と、タブの控えの鍵を集める。よその返事は、どれも「無い」
+const openDeep = async (query, isDone) => {
+  const asked = [], keys = [], links = [];
+  // どう触っても落ちない物。href に入れた字だけ覚える
+  const createStub = () => {
+    const kept = {};
+    return new Proxy(function () {}, {
+      get: (_, key) => key in kept ? kept[key] : key === Symbol.toPrimitive ? () => "" : key === Symbol.iterator ? () => [][Symbol.iterator]()
+        : key === "then" ? undefined : (kept[key] = createStub()),
+      set: (_, key, value) => { kept[key] = value; if (key === "href") links.push(String(value)); return true; },
+      apply: () => createStub(),
+    });
+  };
+  const tab = { getItem: () => null, setItem: (key) => { keys.push(key); }, removeItem: () => {} };
+  const all = scriptsOf("deep.html"), screens = ["theme.js", "back.js", "measure-send.js"];
+  const page = loadScript(all.slice(0, all.indexOf("deep.js") + 1).filter((f) => !screens.includes(f)), {
+    ...TEXT, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
+    document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
+    sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    fetch: async (url) => {
+      asked.push(String(url));
+      return String(url).startsWith("./data/") ? new Response(readFileSync(new URL(`../../public/${url}`, import.meta.url))) : new Response("{}", { status: 404 });
+    },
+  });
+  // querySelector("#hazard") は「まだ無い」。ほかは在る
+  const hidden = createStub(), root = new Proxy(hidden, { get: (t, key) => key === "querySelector" ? (q) => (q === "#hazard" ? null : createStub()) : hidden[key] });
+  await page.KonjakuDeepPage(root, page.KonjakuPlaceArg.readPlace(new URLSearchParams(query)), {});
+  // そろうまで待つ。そろわなければ、3 秒で、集まった分を返す
+  for (let i = 0; i < 300 && !isDone({ asked, keys, links }); i++) await new Promise((done) => setTimeout(done, 10));
+  return { asked, keys, links };
+};
+
+const GSI = "https://cyberjapandata.gsi.go.jp/xyz", LANDFORM = "https://maps.gsi.go.jp/xyz/experimental_landformclassification1";
+for (const [query, { position, hazard, key, tiles }] of Object.entries({
+  "?ll=35.655285,139.796705": { position: "139.796705,35.655285", hazard: "35.655285,139.796705", key: "35.65528,139.79671", tiles: { 16: "58217/25812", 15: "29108/12906", 14: "14554/6453", 13: "7277/3226" } },
+  "?ll=-33.856785,-151.215295": { position: "-151.215295,-33.856785", hazard: "-33.856785,-151.215295", key: "-33.85679,-151.21529", tiles: { 16: "5240/39325", 15: "2620/19662", 14: "1310/9831", 13: "655/4915" } },
+})) test(`くわしく画面がよそへ頼む住所と、タブの控えの鍵（${query}）`, async () => {
+  const wanted = [`${GSI}/swale/16/${tiles[16]}.png`, `${LANDFORM}/16/${tiles[16]}.geojson`, `${LANDFORM}/13/${tiles[13]}.geojson`,
+    `${GSI}/dem5a/15/${tiles[15]}.txt`, `${GSI}/dem/14/${tiles[14]}.txt`, `${GSI}/ort_old10/16/${tiles[16]}.png`, `${GSI}/gazo1/16/${tiles[16]}.jpg`];
+  const link = `https://disaportal.gsi.go.jp/maps/index.html?ll=${hazard}&z=15`, isJshis = (url) => url.includes("j-shis");
+  const { asked, keys, links } = await openDeep(query, (got) =>
+    wanted.every((url) => got.asked.includes(url)) && got.asked.filter(isJshis).length === 2 && got.keys.length >= 4 && got.links.includes(link));
+  assert.deepEqual(wanted.filter((url) => !asked.includes(url)), [], `頼んでいない住所が在る。頼んだのは ${asked.join(" ")}`);
+  assert.deepEqual(asked.filter(isJshis).map((url) => url.slice(url.indexOf("?"))), Array(2).fill(`?position=${position}&epsg=4612`));
+  assert.ok(links.includes(link), `ハザードマップの行き先が違う: ${links.join(" ")}`);
+  assert.deepEqual([...new Set(keys)], [`konjaku:land:v2:${key}`]);
+});

@@ -20,7 +20,7 @@ const [自分, 向こう] = Object.keys(表.codes).filter((c, i, a) => a.findInd
 // 春日部。真ん中のタイルのほぼ中央。下の面は、真ん中のタイルを丸ごと覆う。
 const Z = 16, X = 58186, Y = 25727;
 const at = (x, y) => placeAt(x, y, Z);
-const 点 = at(X + 0.5, Y + 0.5);
+const [lon, lat] = at(X + 0.5, Y + 0.5), 点 = { lon, lat };
 const 面 = (code, x0, y0, x1, y1) => ({ type: "Feature", properties: { code }, geometry: { type: "Polygon",
   coordinates: [[at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1), at(x0, y0)]] } });
 
@@ -38,7 +38,7 @@ const 器を作る = (返事, 頼んだ = []) => {
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
-  return loadScript(["geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
+  return loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "swale.js", "border.js", "verify.js"], { KonjakuStatic, fetch, AbortSignal, console }).Konjaku;
 };
 const 隣の境目 = [面(向こう, X + 1, Y, X + 2, Y + 1)];
 
@@ -62,7 +62,7 @@ const 隣の境目 = [面(向こう, X + 1, Y, X + 2, Y + 1)];
     "一部を読めなくても、境目が在る": [{ "1,0": 隣の境目, "-1,0": 500 }, "ok", undefined, "8/0/1"],
   };
   for (const [名, [返事, state, why, 枚]] of Object.entries(表に)) {
-    const 頼んだ = [], r = await 器を作る(返事, 頼んだ).border(...点), e = r.evidence ?? {};
+    const 頼んだ = [], r = await 器を作る(返事, 頼んだ).border(点), e = r.evidence ?? {};
     if (r.state !== state || r.ok !== (state === "ok")) 欠け.push(`${名}: ${r.state}（${state} のはず）`);
     if (r.why !== why) 欠け.push(`${名}: why が ${r.why}`);
     if (`${e.tiles}/${e.absent}/${e.unread}` !== 枚) 欠け.push(`${名}: 枚数が ${e.tiles}/${e.absent}/${e.unread}（${枚} のはず）`);
@@ -77,9 +77,9 @@ const 隣の境目 = [面(向こう, X + 1, Y, X + 2, Y + 1)];
 {
   // 読めなかった 1 枚は控えに残らず、もう一度調べれば答えが変わる。読めた 8 枚は取り直さない。
   const 返事 = { "1,1": 500 }, 頼んだ = [], K = 器を作る(返事, 頼んだ);
-  const 前 = await K.border(...点);
+  const 前 = await K.border(点);
   delete 返事["1,1"];
-  const 後 = await K.border(...点);
+  const 後 = await K.border(点);
   前.state === "unreachable" && 後.state === "absent" && 頼んだ.length === 10
     ? ok("調べ直すと、読めなかったタイルだけを取り直し、読めれば「範囲に無い」と言う")
     : bad(`境目の調べ直し: ${前.state} → ${後.state}・${頼んだ.length} 本`);

@@ -774,6 +774,8 @@ else {
       if (/tiles\.json/.test(素(f))) 欠け.push(`${f} が、無くしたタイルの表を読もうとしている`);
     }
     {
+      await import(new URL("../../public/domain/point.js", import.meta.url).href);
+      await import(new URL("../../public/domain/displacement.js", import.meta.url).href);
       await import(new URL("../../public/geo.js", import.meta.url).href);
       await import(new URL("../../public/monument.js", import.meta.url).href);
       const { 碑にする, 束ねる } = await import("../../scripts/monument-bundle.mjs");
@@ -797,7 +799,7 @@ else {
         || 碑にする({ properties: {}, geometry: 元.geometry }) !== null) 欠け.push("取り込みが、出典の字か位置を変えている");
 
       // 読み物の引き方。無いと、取れなかったを混ぜない
-      const 引く = (lon, lat, 口) => M.nearby(lon, lat, 口).then((r) => `${r.state} ${r.items.length}`);
+      const 引く = (lon, lat, 口) => M.nearby({ lon, lat }, 口).then((r) => `${r.state} ${r.items.length}`);
       const 読める = async (p) => JSON.parse(readFileSync(join(NEXT, p), "utf8")), 拒む = async () => { throw new Error("404"); };
       const 出 = [await 引く(139.7996, 35.6719, 読める), await 引く(145, 30, 読める), await 引く(139.7996, 35.6719, 拒む), await 引く(145, 30, 拒む), await 引く(145, 30, async () => ({}))].join(" / ");
       if (出 !== "ok 3 / absent 0 / unreachable 0 / unreachable 0 / unreachable 0") 欠け.push(`在る・無い・取れないを言い分けていない: ${出}`);
@@ -1042,7 +1044,7 @@ else {
     };
 
     for (const h of 画面) {
-      const 順 = [...素(h).matchAll(/<script[^>]+src="\.\/([\w.-]+\.js)"/g)].map((m) => m[1]);
+      const 順 = [...素(h).matchAll(/<script[^>]+src="\.\/((?:domain\/)?[\w.-]+\.js)"/g)].map((m) => m[1]);
       if (!順.length) continue;
       // ⚠ **画面ごとに、⚠ まっさらな入れ物から始める**（⚠ 前の画面の名前を引き継がない）。
       const win = 入れ物();
@@ -1555,7 +1557,7 @@ else {
     //   ⚠ **`ground.js` と同じ作法で借りる**（⚠ ブラウザ抜きで回る形にしてある）。
     {
       let win = {};
-      try { win = loadScript(["geo.js", "border.js"]); }
+      try { win = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "border.js"]); }
       catch (e) { 欠け.push(`border.js を読めない: ${e.message}`); }
       const B = win.KonjakuBorder;
       if (!B) 欠け.push("border.js の口を読めていない（⚠ この検査が何も見ていない）");
@@ -1566,47 +1568,47 @@ else {
         const 西 = 面("A", -0.02, 0), 東 = 面("B", 0, 0.02);
 
         // ⚠ 1. ⚠ **別の区分が在れば、⚠ 距離と方角を出す**
-        const a = B.境目([西, 東], -0.0005, 0, { 見えている範囲m: 900 });
+        const a = B.境目([西, 東], { lon: -0.0005, lat: 0 }, { 見えている範囲m: 900 });
         if (a.state !== "ok" || a.toCode !== "B" || a.方角 !== 2)
           欠け.push(`境目を出せていない: ${JSON.stringify(a)}`);
 
         // ⚠ 2. ⚠ **同じ区分の継ぎ目は、⚠ 境目ではない**（2026-09-05 に踏んだ）
-        const b = B.境目([西, 面("A", 0, 0.005), 面("B", 0.005, 0.02)], -0.0005, 0,
+        const b = B.境目([西, 面("A", 0, 0.005), 面("B", 0.005, 0.02)], { lon: -0.0005, lat: 0 },
           { 見えている範囲m: 900 });
         if (b.state === "ok" && b.m < 100)
           欠け.push(`同じ区分の継ぎ目を境目と数えている: ${JSON.stringify(b)}`);
 
         // ⚠ 3. ⚠ **見えている範囲の外を、⚠ 「在る」と言わない**（掟の一行目）。
         //   ⚠ **実描画では作れない形**（⚠ あちらは世界を 1 色に塗るしかない）。
-        const c = B.境目([面("A", -0.02, 0.004), 面("B", 0.004, 0.02)], -0.0005, 0,
+        const c = B.境目([面("A", -0.02, 0.004), 面("B", 0.004, 0.02)], { lon: -0.0005, lat: 0 },
           { 見えている範囲m: 100 });
         if (c.state !== "見えない")
           欠け.push(`見えている範囲の外を「在る」と言っている: ${JSON.stringify(c)}`);
 
         // ⚠ 4. ⚠ **足元に区分が無いとき、⚠ 「境目が無い」と言わない**
-        const d = B.境目([東], -0.01, 0, { 見えている範囲m: 900 });
+        const d = B.境目([東], { lon: -0.01, lat: 0 }, { 見えている範囲m: 900 });
         if (d.state !== "足元が無い")
           欠け.push(`足元が無いのに、別のことを言っている: ${JSON.stringify(d)}`);
 
         // ⚠ 5. ⚠ **上限より遠い境目は出さない**（⚠ 歩いて確かめられる範囲まで）
-        const e = B.境目([面("A", -0.02, 0.01), 面("B", 0.01, 0.02)], -0.0005, 0,
+        const e = B.境目([面("A", -0.02, 0.01), 面("B", 0.01, 0.02)], { lon: -0.0005, lat: 0 },
           { 見えている範囲m: 5000 });
         if (e.state !== "遠い") 欠け.push(`上限より遠い境目を出している: ${JSON.stringify(e)}`);
 
         // ⚠ 6. ⚠ **コードが違っても、⚠ 表示名が同じなら境目にしない**（2026-09-05 に踏んだ）。
         //   ⚠ **実測: 仙台で「台地･段丘 → 台地･段丘」と出た。**
         //   ⚠ **画面に出るのは名前なので、⚠ 「同じものとの境目」に見える。**
-        const 同名 = B.境目([西, 東], -0.0005, 0,
+        const 同名 = B.境目([西, 東], { lon: -0.0005, lat: 0 },
           { 見えている範囲m: 900, 名前: { A: "台地･段丘", B: "台地･段丘" } });
         if (同名.state === "ok")
           欠け.push(`表示名が同じものを境目にしている: ${JSON.stringify(同名)}`);
         // ⚠ **名前が違えば、⚠ ちゃんと出す**（⚠ 何でも弾く形になっていないか）
-        const 別名 = B.境目([西, 東], -0.0005, 0,
+        const 別名 = B.境目([西, 東], { lon: -0.0005, lat: 0 },
           { 見えている範囲m: 900, 名前: { A: "台地･段丘", B: "水部" } });
         if (別名.state !== "ok" || 別名.toCode !== "B")
           欠け.push(`名前が違うのに境目を出していない: ${JSON.stringify(別名)}`);
         // ⚠ **対照表を渡さないときは、⚠ コードだけで見分ける**（⚠ 前と同じ挙動に落ちる）
-        const 表なし = B.境目([西, 東], -0.0005, 0, { 見えている範囲m: 900 });
+        const 表なし = B.境目([西, 東], { lon: -0.0005, lat: 0 }, { 見えている範囲m: 900 });
         if (表なし.state !== "ok")
           欠け.push(`対照表が無いときに、⚠ 境目を出さなくなっている: ${JSON.stringify(表なし)}`);
 
@@ -1621,13 +1623,13 @@ else {
           const 境 = 139.7533;
           const 枠 = (code, x0, x1) => ({ properties: { code }, geometry: { type: "Polygon",
             coordinates: [[[x0, 35.96], [x1, 35.96], [x1, 35.98], [x0, 35.98], [x0, 35.96]]] } });
-          const r = B.境目([枠("A", 139.74, 境), 枠("B", 境, 139.77)], 139.7523, 35.97,
+          const r = B.境目([枠("A", 139.74, 境), 枠("B", 境, 139.77)], { lon: 139.7523, lat: 35.97 },
             { 見えている範囲m: 900 });
           if (r.state !== "ok") 欠け.push(`⑦ の作り物で境目が出ていない: ${JSON.stringify(r)}`);
-          else if (!Array.isArray(r.点) || r.点.length !== 2)
+          else if (![r.点?.lon, r.点?.lat].every(Number.isFinite))
             欠け.push(`境目の点を返していない: ${JSON.stringify(r.点)}`);
           else {
-            const [lon, lat] = r.点;
+            const { lon, lat } = r.点;
             // ⚠ **境目は経線なので、⚠ 点の経度は境目の経度・点の緯度は入力の緯度**
             if (Math.abs(lon - 境) > 1e-6)
               欠け.push(`境目の点が境目の上に無い（経度 ${lon} ／ 境目 ${境}）`);
@@ -1641,8 +1643,8 @@ else {
           }
           // ⚠ **出せないときは点も返さない**（⚠ 画面が「無い境目」に印を置かないため）
           for (const 出せない of [
-            B.境目([枠("B", 境, 139.77)], 139.74, 35.97, { 見えている範囲m: 900 }),
-            B.境目([枠("A", 139.74, 139.77)], 139.7523, 35.97, { 見えている範囲m: 900 }),
+            B.境目([枠("B", 境, 139.77)], { lon: 139.74, lat: 35.97 }, { 見えている範囲m: 900 }),
+            B.境目([枠("A", 139.74, 139.77)], { lon: 139.7523, lat: 35.97 }, { 見えている範囲m: 900 }),
           ]) if ("点" in 出せない) 欠け.push(`出せないのに点を返している: ${JSON.stringify(出せない)}`);
         }
       }

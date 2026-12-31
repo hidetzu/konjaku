@@ -13,7 +13,7 @@ const 頁 = `<!doctype html><html lang="ja"><meta charset="utf-8"><title>「近�
 <style>body{margin:0;background:var(--bg);font-family:sans-serif} #m{position:relative;height:420px;overflow:hidden;background:#dfe3dc}
 #n,#w{padding:12px;background:var(--surface)}</style>
 <div id="m"></div><div id="n"></div><div id="w"></div>
-${["words", "swale", "geo", "border", "static-json", "verify", "land", "answer", "monument", "near", "walk", "nearby-words",
+${["domain/point", "domain/displacement", "words", "swale", "geo", "border", "static-json", "verify", "land", "answer", "monument", "near", "walk", "nearby-words",
     "components/near-list/near-list", "components/near-marks/near-marks"]
     .map((n) => `<script src="./${n}.js"></script>`).join("")}
 <script>
@@ -27,9 +27,9 @@ ${["words", "swale", "geo", "border", "static-json", "verify", "land", "answer",
   const 束 = KonjakuMonument.束を読む(KonjakuStatic.取る);
   T.選ぶ = async (lat, lon) => {
     const [cx, cy] = 素(lat, lon);
-    T.px = (la, lo) => { const [x, y] = 素(la, lo); return [M.clientWidth / 2 + x - cx, 210 + y - cy]; };
-    const 近 = KonjakuNear.見分ける({ monument: KonjakuNear.碑を引く(await 束, lon, lat), border: T.境 });
-    T.r = KonjakuWalk.見分ける(T.data, lat, lon);
+    T.px = (point) => { const [x, y] = 素(point.lat, point.lon); return [M.clientWidth / 2 + x - cx, 210 + y - cy]; };
+    const 近 = KonjakuNear.見分ける({ monument: KonjakuNear.碑を引く(await 束, { lon, lat }), border: T.境 });
+    T.r = KonjakuWalk.見分ける(T.data, { lon, lat });
     // 「ここ」の点と札（top-later.css の .me と .me-label）。番号を選んでいるあいだ、札は上へ逃げる
     const x = M.clientWidth / 2, 上 = T.r.n == null ? 34 : 46;
     T.ここ = [x, 210]; T.札 = [{ 左: x - 9, 右: x + 9, 上: 201, 下: 219 }, { 左: x - 16, 右: x + 16, 上: 210 - 上, 下: 230 - 上 }];
@@ -63,7 +63,7 @@ const 足す = (name, check, more = {}) => CASES.push({ name: `「近く」の�
 // 境目の点は、選んだ場所から東へ・南へずらした m で渡す
 const 境目を渡す = (page, lat, lon, 東, 南) => page.evaluate(([点, 東, 南]) => {
   T.境 = { ok: true, state: "ok", value: "水部", from: "旧水部", m: Math.hypot(東, 南), 方角: KonjakuBorder.方角(Math.atan2(東, -南) * 180 / Math.PI),
-    点, evidence: { tiles: 9, absent: 0, unread: 0 } };
+    点: { lon: 点[0], lat: 点[1] }, evidence: { tiles: 9, absent: 0, unread: 0 } };
 }, [shiftPlace(lon, lat, 東, -南), 東, 南]);
 const 当 = (a, b) => a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1;
 const 富岡 = [35.672062, 139.799647];
@@ -90,7 +90,7 @@ for (const [名, w, colorScheme] of [["390 明", 390, "light"], ["390 暗", 390,
 
 足す("番号を押すと、その目印の名前と場所が渡り、そこが選んだ場所になる", async (page) => {
   await page.evaluate(() => T.番号(0, 7));
-  const 所 = (n) => page.evaluate((n) => { const s = T.data.walks[0].stops[n - 1], [x, y] = T.px(s.lat, s.lon);
+  const 所 = (n) => page.evaluate((n) => { const s = T.data.walks[0].stops[n - 1], [x, y] = T.px(s);
     const r = document.getElementById("m").getBoundingClientRect(); return [r.left + x, r.top + y]; }, n);
   const [a, b] = [await 所(7), await 所(6)];
   await page.mouse.click((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);      // 点線の上
@@ -218,7 +218,7 @@ const 控え = JSON.parse(readFileSync(new URL("../fixtures/walk/_meta.json", im
 足す("位置を直した 2 か所は、水部ではなく、決めたときの答えのまま", async (page) => {
   const r = await page.evaluate(async () => {
     const 見る = async (lat, lon) => {
-      const t = await KonjakuLand.terrain(lon, lat), m = await KonjakuLand.meijiAnswer(lon, lat);
+      const t = await KonjakuLand.terrain({ lon, lat }), m = await KonjakuLand.meijiAnswer({ lon, lat });
       return [t.value, t.artificial ?? "", m.value ?? m.reason].join(" / ");
     };
     const 直 = T.data.walks.flatMap((w) => w.stops).filter((s) => s.fix), out = {};

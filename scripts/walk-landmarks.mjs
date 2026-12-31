@@ -24,6 +24,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
+import "../public/domain/point.js";
+import "../public/domain/displacement.js";
 import "../public/geo.js";
 import "../public/basemap-vector.js";
 import { 日付 } from "../record-date.js";
@@ -39,7 +41,7 @@ const 余白M = 300;            // 目印の外側も読む。動いた先が隣
 const 探すM = 500;            // 同じ名前でも、これより遠いものは別の物とみなす
 const 同じM = 1;              // タイルの刻みは約 0.24m。これ未満は動いていない
 
-const { 横, 縦, 経度, 緯度, 距離, 半径 } = globalThis.KonjakuGeo;
+const { 横, 縦, 経度, 緯度, 半径 } = globalThis.KonjakuGeo, { formatPoint } = globalThis.KonjakuPoint, { distanceBetween } = globalThis.KonjakuDisplacement;
 
 // ---- 取りに行く（控えが先） ----
 export function makeGet({ cache, offline = false, fetch: f = globalThis.fetch, wait = 間隔MS }) {
@@ -181,7 +183,7 @@ export async function gather(walks, get) {
     if (b) out.push(...readAnno(b, Z, x, y));
   }
   // 隣のタイルにも同じ注記が入っている
-  return [...new Map(out.map((a) => [`${a.text} ${a.code} ${a.lat.toFixed(5)} ${a.lon.toFixed(5)}`, a])).values()];
+  return [...new Map(out.map((a) => [`${a.text} ${a.code} ${formatPoint(a)}`, a])).values()];
 }
 
 // ---- くらべる ----
@@ -190,7 +192,7 @@ export function compare(walks, annos) {
     // anno は、名前か位置を注記から直したときだけ持つ。くらべる相手は、直す前の注記
     const a = { text: s.name, code: s.code, lat: s.lat, lon: s.lon, ...s.anno };
     const 近い = annos.filter((x) => x.text === a.text)
-      .map((x) => ({ ...x, m: 距離(a.lat, a.lon, x.lat, x.lon) }))
+      .map((x) => ({ ...x, m: distanceBetween(a, x) }))
       .filter((x) => x.m <= 探すM).sort((p, q) => p.m - q.m);
     const 同 = 近い.find((x) => x.code === a.code);
     const 先 = { walk: w.id, n: s.n, name: s.name };
@@ -200,7 +202,7 @@ export function compare(walks, annos) {
 }
 export function diff(prev, now) {
   const k = (a) => `${a.text} ${a.code}`;
-  const 無い = (a, 相手) => !相手.some((b) => k(b) === k(a) && 距離(a.lat, a.lon, b.lat, b.lon) <= 探すM);
+  const 無い = (a, 相手) => !相手.some((b) => k(b) === k(a) && distanceBetween(a, b) <= 探すM);
   return { 増えた: now.filter((a) => 無い(a, prev)), 消えた: prev.filter((a) => 無い(a, now)) };
 }
 
@@ -224,7 +226,7 @@ async function main() {
   const m = Number(opt("near") ?? 0);
   if (m) for (const s of walks.flatMap((w) => w.stops)) {
     console.log(`\n${s.name} のまわり ${m}m`);
-    for (const a of annos.map((x) => ({ ...x, m: 距離(s.lat, s.lon, x.lat, x.lon) }))
+    for (const a of annos.map((x) => ({ ...x, m: distanceBetween(s, x) }))
       .filter((x) => x.m <= m).sort((p, q) => p.m - q.m))
       console.log(`  ${Math.round(a.m)}m ${a.text}（${a.code}）${a.lat}, ${a.lon}`);
   }

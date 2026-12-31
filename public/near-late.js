@@ -58,9 +58,9 @@
     }
     function 組む() {
       if (本体) return;
-      if (!g.KonjakuNearMode) { 済み.clear(); 失敗(); return; }   // 届いたが、動かなかった
-      本体 = g.KonjakuNearMode.作る(渡す);
-      if (所) 本体.場所(所.lon, 所.lat, 所.border, 所.約束);
+      if (!g.KonjakuNearby) { 済み.clear(); 失敗(); return; }   // 届いたが、動かなかった
+      本体 = g.KonjakuNearby.作る(渡す);
+      if (所) 本体.場所(所.point, 所.border, 所.約束);
       本体.出す(出ている);
       本体.読む();
       変わった();
@@ -80,7 +80,7 @@
 
     const 境目を引く = () => {
       const この = 所;
-      この.約束 ??= 境目(この.lon, この.lat).then((v) => {
+      この.約束 ??= 境目(この.point).then((v) => {
         この.border = v;
         if (この === 所 && !本体) 変わった();
         return v;
@@ -101,7 +101,7 @@
       // 最初の答えが出たあとに呼ばれる。部品も、碑と散歩道のデータも、ここから先で読む。
       読む() { if (!頼んだ) { 頼んだ = true; 部品を読む(); } },
       途中か: () => (本体 ? 本体.途中か() : !読めない),
-      場所(lon, lat, border) { if (本体) 本体.場所(lon, lat, border); else { 所 = { lon, lat, border }; 描き直す(); } },
+      場所(point, border) { if (本体) 本体.場所(point, border); else { 所 = { point, border }; 描き直す(); } },
       しまう() { if (本体) 本体.しまう(); else { 所 = null; 描き直す(); } },
       出す(v) { if (本体) 本体.出す(v); else { 出ている = v; 描き直す(); } },
     };
