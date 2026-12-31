@@ -187,7 +187,7 @@ try {
     //   ⚠ **当てる前後で画面自体が動き続ける**ので（⚠ 地図・写真が遅れて入る）、
     //     ⚠ **色が変わった要素を数えても、⚠ 3 通り試して同じ数になった。**
     //   ⚠ **嘘を言う見張りは、⚠ 無いより悪い。**⚠ **外した。**
-    //   ⚠ **効いたかは人が数字で確かめる**（`.claude/skills/visual-decision` §3）。
+    //   ⚠ **効いたかは人が数字で確かめる**（`.claude/skills/ui-ux-review` §7）。
     //     ⚠ **`--fold` の「N px 出ている」や、⚠ 別途 `getComputedStyle` で読む。**
     if (css) { await p.addStyleTag({ content: css }); await p.waitForTimeout(200); }
     // ⚠ **`--fold` を付けると、⚠ 初期画面（折り返しまで）を撮り、⚠ 相手がその中に在るかを言う。**

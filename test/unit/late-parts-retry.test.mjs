@@ -34,6 +34,7 @@ const openNearby = async (missing) => {
     arrived.add(file);
     return true;
   };
+  const createButton = () => { const button = { addEventListener: (type, press) => { if (type === "click") buttons.push({ button, press }); } }; return button; };
   // import でたどる物を、まだの分だけ、先に走らせる。届いたのを確かめる前に読めば、ブラウザは届かなかったことを覚える
   const ran = new Set(BEFORE);
   const importModule = async (url) => {
@@ -47,22 +48,22 @@ const openNearby = async (missing) => {
     document: createStub({
       baseURI: HOST,
       head: { append: (link) => queueMicrotask(() => (deliver(link.href.slice(2)) ? link.onload() : link.onerror())) },
-      createElement: (tag) => createStub(tag === "link" ? { remove() {} } : tag === "button" ? { addEventListener: (type, press) => { if (type === "click") buttons.push(press); } } : {}),
+      createElement: (tag) => createStub(tag === "link" ? { remove() {} } : tag === "button" ? createButton() : {}),
     }),
     fetch: async (url, options) => {
       const file = url.slice(2);
       if (file === missing) caches.push(options.cache);
-      if (file.endsWith(".js") && !deliver(file)) throw new TypeError("届かない");
+      if (/\.(js|json)$/.test(file) && !deliver(file)) throw new TypeError("届かない");
       return new Response(readPublic(file));
     },
     URL, importModule, AbortSignal, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => createStub(), MutationObserver: class { observe() {} }, getComputedStyle: () => createStub(),
   });
-  const nearby = page.KonjakuNearLate.create(createStub({ border: async () => null, copyTo: () => [0, 0], viewportEl: () => ({ point: TOMIOKA, range: 300 }), changed() {}, onNamesShown() {}, onHeightChange() {} }));
+  const nearby = page.KonjakuNearLate.create(createStub({ border: async () => null, copyTo: () => [0, 0], viewportEl: () => ({ point: TOMIOKA, range: 300 }), changed: () => nearby.redraw(), onNamesShown() {}, onHeightChange() {} }));
   nearby.show(true); nearby.place(TOMIOKA); nearby.load();
   await settle();
-  const before = nearby.state().state, first = asked.length;
-  if (before === "unreachable") { buttons.at(-1)(); await settle(); }
-  return { nearby, page, before, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first), stopped, caches, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
+  const before = nearby.state().state, saidBefore = nearby.answer(), first = asked.length;
+  if (before === "unreachable" || missing?.endsWith(".json")) { buttons.findLast(({ button }) => button.textContent === "もう一度調べる").press(); await settle(); }
+  return { nearby, page, before, saidBefore, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first).filter((file) => file.endsWith(".json") === !!missing?.endsWith(".json")), stopped, caches, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
 };
 
 let whole = null;
@@ -74,10 +75,16 @@ test("全部届けば、押さなくても出る", () => {
 });
 
 for (const part of whole.parts) test(`${part} が 1 回だけ届かないとき、「調べ直す」1 回で直る`, async () => {
-  const { before, after, isOnWalk, again, stopped, caches } = await openNearby(part);
-  assert.equal(before, "unreachable", "届いていないのに、読めないと言わない（この検査が何も見ていない）");
+  const { before, saidBefore, after, isOnWalk, again, stopped, caches } = await openNearby(part);
+  assert.deepEqual([before, saidBefore], ["unreachable", "災害の碑を、うまく読み込めませんでした"], "届いていないのに、読めないと言わない（この検査が何も見ていない）");
   assert.deepEqual({ after, isOnWalk, again, stopped }, { after: "ok", isOnWalk: true, again: [part], stopped: [] });
   if (part.endsWith(".js")) assert.deepEqual(caches, ["default", "reload"], "頼み直しで、端末の控えを使っている（控えが壊れていると直らない）");
+});
+
+// 部品は全部届き、資料だけが届かない。もう片方は読めているので、「近く」は「在る」のまま
+for (const data of ["data/monument/all.json", "data/walk.json"]) test(`${data} が 1 回だけ届かないとき、「調べ直す」1 回で、それだけを頼み直す`, async () => {
+  const { before, again } = await openNearby(data);
+  assert.deepEqual({ before, again }, { before: "ok", again: [data] });
 });
 
 test("散歩道の番号に重ねると、目印の名とひとことを返す", () => {
