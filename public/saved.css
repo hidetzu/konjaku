@@ -67,6 +67,7 @@ html{overflow-anchor:none}
 /* 大きい字で狭いときは、「削除」を下の段へ送る。横に並べると、町名が 1 行に数字しか入らない。 */
 @container (max-width:14rem){
   .list__a{flex-basis:100%; border-radius:.6875rem .6875rem 0 0}
+  .list__row:has(.list__miss) .list__remove{border-radius:0}
   .list__remove{flex:1 0 100%; border-left:0; border-top:1px solid var(--line); border-radius:0 0 .6875rem .6875rem}
 }
 .list__body{min-width:0}
