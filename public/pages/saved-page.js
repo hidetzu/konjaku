@@ -11,6 +11,7 @@
 //
 // ファイル名が saved-page.js なのは、saved-places.js が控えの置き場として先にあるから。
 //   同じ名前にすると、どちらを読んでいるか分からなくなる。
+import * as KonjakuSavedNotice from "../application/saved/saved-notice.js";
 import * as KonjakuPlaceArg from "../domain/place/url.js";
 import * as KonjakuShareCode from "../domain/saved/share-code.js";
 import * as KonjakuTap from "../map/tap.js";
@@ -26,7 +27,7 @@ import * as KonjakuWhen from "../text/when.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
-  const S = KonjakuSaved;
+  const S = KonjakuSaved, N = KonjakuSavedNotice;
   const { esc } = KonjakuEsc;
   const text = KonjakuAnswer.SHARE, C = KonjakuShareCode;
   const crossDev = $("crossDev"), codeEl = $("code"), codeNote = $("codeNote");
@@ -136,7 +137,7 @@ import * as KonjakuWhen from "../text/when.js";
     if (row.text !== text) { row.a.innerHTML = text; row.text = text; }
     // 名前は外から来る。属性には、組み立てた HTML ではなく、値として渡す
     row.removeButton.setAttribute("aria-label", `${KonjakuAnswer.SAVE.remove} ${r.name ?? KonjakuAnswer.WHERE.map}`);
-    const isFailed = failedHref === row.href, shown = row.li.querySelector(".list__miss");
+    const isFailed = notice.failedAt === row.href, shown = row.li.querySelector(".list__miss");
     if (!isFailed) shown?.remove();
     else if (!shown) {
       const miss = document.createElement("p");
@@ -161,10 +162,9 @@ import * as KonjakuWhen from "../text/when.js";
   })();
 
   // 消した直後の 1 件。戻せるのは、最後に消したものだけ。次を消すか、画面を離れるまで持つ。
-  let removed = null;       // { rec, next }（saved-places.js の takeOut が返す）
-  let undoState = "removed"; // SAVE の "removed" ／ 戻せなかったときの "cannotSave"
-  let failedHref = null;    // 消せなかった行
-  const rowKey = (r) => (r === removed?.rec ? UNDO : destination(r));
+  //   消せなかった断りは、別の行に、同時に出ることがある。failedAt は、消せなかった行の行き先
+  const notice = { removed: null, failedAt: null };
+  const rowKey = (r) => (r === notice.removed?.undo.rec ? UNDO : destination(r));
 
   // 同じ場所の行（行き先が同じ）は使い回し、字が変わったときだけ中を書き換える。
   let rows = [];   // { href, li, a, … }。並びは shown と同じ
@@ -175,7 +175,7 @@ import * as KonjakuWhen from "../text/when.js";
       const i = rest.findIndex((x) => x.href === href);
       const found = i < 0 ? null : rest.splice(i, 1)[0];
       if (href === UNDO) {
-        const text = KonjakuAnswer.SAVE[undoState];
+        const text = KonjakuAnswer.SAVE[notice.removed.note];
         if (undoRow.note.textContent !== text) undoRow.note.textContent = text;
         return undoRow;
       }
@@ -196,8 +196,8 @@ import * as KonjakuWhen from "../text/when.js";
     const focusedRow = previousRows.findIndex((x) => x.li.contains(focus));
     // 消した 1 件は、戻る所に「元に戻す」の行を出す。どこへ戻るかは putBack が決める。
     //   ほかのタブで、同じ場所がもう保存されていれば、戻すものは無い
-    const shown = r.canWrite && removed ? S.putBack(r.list, removed.rec, removed.next) : r.list;
-    if (r.canWrite && shown === r.list) removed = null;
+    const undo = notice.removed?.undo, shown = r.canWrite && undo ? S.putBack(r.list, undo.rec, undo.next) : r.list;
+    if (r.canWrite && shown === r.list) notice.removed = null;
     // 画面のいちばん上に見えているもの。並べ直しても残るものから選ぶ
     const remaining = new Set(shown.map(rowKey));
     //   右に読み物が出ているときは、巻いているのは読み物なので、動かさない（read-wide.js）
@@ -267,22 +267,23 @@ import * as KonjakuWhen from "../text/when.js";
       return taken.list;
     });
     if (!result) return;
-    const isRemoved = result.ok && !!undo;   // undo が無ければ、ほかのタブで先に外されていた
-    failedHref = result.list && !result.ok ? destination(r) : null;
-    if (isRemoved) { removed = undo; undoState = "removed"; }
+    const after = N.afterRemove({ outcome: N.toOutcome(result), point: r, undo }), isRemoved = after.kind === "removed";
+    notice.failedAt = after.reason === "cannotRemove" ? destination(r) : null;
+    if (isRemoved) notice.removed = after;
     fit();
     KonjakuStar.render();   // 上の帯の件数。知らせ（storage）は、書いたタブには来ない
     if (isRemoved && undoRow.li.isConnected) undoRow.a.focus();
   }
 
   async function putPlaceBack() {
-    const undo = removed;
-    if (!undo) return;
-    const result = await changeList((now) => S.putBack(now, undo.rec, undo.next));
+    const started = notice.removed;
+    if (!started) return;
+    const { undo } = started, result = await changeList((now) => S.putBack(now, undo.rec, undo.next));
     if (!result) return;
-    failedHref = null;
-    if (result.ok) removed = null;
-    else if (result.list) undoState = "cannotSave";   // 控えは持ったまま。もう一度押せる
+    const outcome = N.toOutcome(result);
+    notice.failedAt = null;
+    if (outcome === "written") notice.removed = null;
+    else if (outcome === "unwritable") notice.removed = N.afterRestore({ outcome, started, current: notice.removed });   // 控えが壊れていたら、ページ全体の断りに任せる
     fit();
     KonjakuStar.render();
     if (result.ok) rows.find((x) => x.href === destination(undo.rec))?.a.focus();
@@ -523,7 +524,7 @@ import * as KonjakuWhen from "../text/when.js";
   // ほかのタブが控えを変えたとき。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
   addEventListener("storage", (e) => { if (e.key === S.KEY || e.key === null) fit(); });
-  addEventListener("pageshow", (e) => { if (e.persisted) { removed = failedHref = null; fit(); announceReceipt(); } });
+  addEventListener("pageshow", (e) => { if (e.persisted) { notice.removed = notice.failedAt = null; fit(); announceReceipt(); } });
 
   // ---- 計測 ----
   //   開いたことだけを数える。何件あるか・どこを保存したかは送らない。
