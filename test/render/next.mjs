@@ -8807,7 +8807,8 @@ CASES.push({
       .catch(() => { throw new Error("地形の地図が無いのに、「成り立ち」の席が残っている"); });
     const r = await 地図の状態(page);
     const 字 = await page.evaluate(() => KonjakuAnswer.MAP.地形が無い);
-    must(r.席 === "map,meiji,photo" && r.見る === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
+    // 境目が無いとは言えないので、「近く」は残る（near.js）
+    must(r.席 === "map,meiji,photo,near" && r.見る === "map", `「地図」へ移っていない: ${JSON.stringify(r)}`);
     must(r.一行 === 字 && r.読み上げ === 字, `無いことを 1 行で言っていない: ${JSON.stringify(r)}`);
     return `席 ${r.席}・「${r.一行}」`;
   },
