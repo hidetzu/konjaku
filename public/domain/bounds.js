@@ -10,13 +10,13 @@
 
   /** 左上の点が、右下の点より北で西のときだけ作る。広さが無いとき、経度 180 をまたぐとき、点でない物のときは null。 */
   const createBounds = (northWest, southEast) => {
-    const from = createPoint(northWest ?? {}), to = createPoint(southEast ?? {});
+    const from = createPoint(northWest), to = createPoint(southEast);
     return from && to && from.lat > to.lat && from.lon < to.lon ? Object.freeze({ northWest: from, southEast: to }) : null;
   };
 
   /** point を真ん中に、東西と南北へ、それぞれ片側何 m か。地球の端や経度 180 をはみ出すときと、点でない物のときは null。 */
   const createBoundsAround = (point, { eastWest, northSouth }) => {
-    const center = createPoint(point ?? {});
+    const center = createPoint(point);
     if (!center) return null;
     const { lon, lat } = center, degreesPerMeter = 180 / Math.PI / EARTH_RADIUS;
     const north = northSouth * degreesPerMeter, east = eastWest * degreesPerMeter / Math.cos(lat * Math.PI / 180);
@@ -25,7 +25,7 @@
 
   // 点でない物は例外。「範囲の外」と読み違えないように。
   const requirePoint = (point) => {
-    const valid = createPoint(point ?? {});
+    const valid = createPoint(point);
     if (!valid) throw new TypeError("点ではない物を、範囲と比べられない");
     return valid;
   };

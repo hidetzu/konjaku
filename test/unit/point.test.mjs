@@ -26,7 +26,8 @@ test("点: 数でない物は null。字の数も、空も、0 と読まない",
     assert.equal(createPoint({ lon: 139, lat: bad }), null);
     assert.equal(createPoint({ lon: bad, lat: 35 }), null);
   }
-  assert.equal(createPoint({}), null);
+  for (const bad of [{}, null, undefined, 139, "35,139"]) assert.equal(createPoint(bad), null);
+  assert.equal(createPoint(), null);
 });
 
 test("点: 書き替えられず、もとの物にも、ほかの欄にもつながっていない", () => {
