@@ -66,7 +66,7 @@ KONJAKU_RENDER_PORT=8216 npm run render
 
 ### ⚠ 件数は、走者が名乗る（⚠ **どこにも書かない**）
 
-⚠ **`docs/SPEC.md` に件数を書かない**（2026-08-22。`CLAUDE.md` §9）。
+⚠ **`docs/SPEC.md` と `docs/SOURCES.md` に件数を書かない**（2026-08-22。`CLAUDE.md` §9）。
 ⚠ **書き戻すと静的検査が落とす。**⚠ **突き合わせる相手はもう無い。**
 
 ```

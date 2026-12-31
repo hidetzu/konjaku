@@ -11,12 +11,12 @@
 //     35 件目    版の名乗り（言葉の側に残す）
 //
 // **ここが守っているもの**:
-//     SPEC に件数・寸法を書いていない   **数は走らせて数える**（書き戻すと落ちる）
+//     SPEC と SOURCES に件数・寸法を書いていない   **数は走らせて数える**（書き戻すと落ちる）
 //     文書が長くなりすぎていない         人が読める量に収める（上限を変えるのは Owner だけ）
 //     文書が挙げるファイルが実在する     無いものを指すと、読んだ人が迷う
 //     住所検索の口は 1 か所              **性質は「1 か所か」寄り。**下を見る
 //     fixture が 42 語・取得日が分かる   控えがいつのものか言えること
-//     SPEC の数字が現物と合っている      文書は誰も実行しないので、ずれても気づかない
+//     SOURCES の数字が現物と合っている   文書は誰も実行しないので、ずれても気づかない
 //
 // **「住所検索の口は 1 か所」だけ、性質が違う**（本当は「1 か所か」の主題）。
 //   **`26〜34` の真ん中に挟まっており、そこだけ抜くほうが不自然**なので一緒に運んだ。
@@ -50,14 +50,14 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   // **守るものを置き換えた。**「直し忘れ」は、**書く場所を無くせば起きない。**
   //   代わりに **書き戻したら落ちる**ことと、**0 件で緑にしない**ことを見る。
   // **走った数は、この下で必ず名乗る**（数が読めなくなったわけではない）。
-  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
+  const spec = (await Promise.all(["SPEC.md", "SOURCES.md"].map((name) => readFile(join(ROOT, "docs", name), "utf8")))).join("\n");
   const back = [/静的[^\n]*?\*\*\d+件\*\*/, /実描画[^\n]*?\*\*\d+件\*\*/,
                 /--group=(core|search)`?（\*\*\d+件\*\*/]
     .filter((re) => re.test(spec));
   back.length
-    ? bad(`docs/SPEC.md に検査の件数が書かれている（${back.length} か所）`
+    ? bad(`docs の仕様（SPEC と SOURCES）に検査の件数が書かれている（${back.length} か所）`
         + "。⚠ 件数は走者が出力する。⚠ 書くと、⚠ **並行作業で必ず競合する**")
-    : ok("docs/SPEC.md に検査の件数が書かれていない（⚠ 数は走らせて数える）");
+    : ok("docs の仕様（SPEC と SOURCES）に検査の件数が書かれていない（⚠ 数は走らせて数える）");
   // **`docs/SPEC.md` に画面の寸法を書かない**（2026-08-22。Owner 判断）。
   //   **寸法は、画面を変えるたびに古くなる。****実際に古くなった**: hidetzu/konjaku#194 が
   //     `#era` と畳むボタンを消したのに、SPEC は「年代の箱の頭は細く保つ／開閉は記号だけ」と
@@ -67,9 +67,9 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   //   **`44×44` は寸法ではなく決まり**なので、`px` を付けずに書く（`.claude/rules/css.md` と同じ字）。
   const px = [...spec.matchAll(/[^\n。]{0,30}(?:\d+px|[xy]=-?\d+)[^\n。]{0,20}/g)].map((m) => m[0].trim());
   px.length
-    ? bad(`docs/SPEC.md に画面の寸法が書かれている（${px.length} か所）: ${px.slice(0, 3).join(" ／ ")}`
+    ? bad(`docs の仕様（SPEC と SOURCES）に画面の寸法が書かれている（${px.length} か所）: ${px.slice(0, 3).join(" ／ ")}`
         + "。⚠ 寸法は画面を変えるたびに古くなる。⚠ **いまの姿は検査が持つ**")
-    : ok("docs/SPEC.md に画面の寸法が書かれていない（⚠ いまの姿は検査が持つ）");
+    : ok("docs の仕様（SPEC と SOURCES）に画面の寸法が書かれていない（⚠ いまの姿は検査が持つ）");
 }
 
 // **住所検索の口を、2 か所に書かない**（2026-08-22。hidetzu/konjaku#181）。
@@ -200,12 +200,12 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 }
 
 // ============================================================
-// SPEC に書いた数が、配っている現物と合っているか
+// SOURCES に書いた数が、配っている現物と合っているか
 // ============================================================
 // 文書は誰も実行しないので、取り込み直しても数だけ古いまま残る。現物から数えて比べる。
 {
-  head("SPEC の数が、配っている現物と合っているか");
-  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
+  head("SOURCES の数が、配っている現物と合っているか");
+  const sources = await readFile(join(ROOT, "docs", "SOURCES.md"), "utf8").catch(() => "");
   const read = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
   const monumentCount = (await read("monument/all.json")).id.length;
   const countOf = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
@@ -219,11 +219,11 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     ["碑を出す件数", /近い順に ([\d,]+) 件/, countOf(/detail: Object\.freeze\(\{ radius: \d+, limit: (\d+)/, src["domain/nearby/nearby.js"])],
     ["境目を探す距離（m）", /([\d,]+)m より先は/, countOf(/BORDER_LIMIT = (\d+)/, src["domain/land/find-border.js"])],
   ];
-  const mismatches = compare.map(([name, re, actualItem]) => [name, countOf(re, spec), actualItem]).filter(([, writtenValue, actualValue]) => !(writtenValue === actualValue && actualValue > 0));
+  const mismatches = compare.map(([name, re, actualItem]) => [name, countOf(re, sources), actualItem]).filter(([, writtenValue, actualValue]) => !(writtenValue === actualValue && actualValue > 0));
   mismatches.length
-    ? bad(`docs/SPEC.md の数が、現物と違う: ${mismatches.map(([name, writtenValue, actualValue]) =>
-        `${name}（SPEC ${Number.isNaN(writtenValue) ? "に見つからない" : writtenValue} ／ 現物 ${actualValue}）`).join("、")}`)
-    : ok(`docs/SPEC.md の数は、配っている現物と合っている（${compare.length} つ）`);
+    ? bad(`docs/SOURCES.md の数が、現物と違う: ${mismatches.map(([name, writtenValue, actualValue]) =>
+        `${name}（SOURCES ${Number.isNaN(writtenValue) ? "に見つからない" : writtenValue} ／ 現物 ${actualValue}）`).join("、")}`)
+    : ok(`docs/SOURCES.md の数は、配っている現物と合っている（${compare.length} つ）`);
 }
 
 // ============================================================
@@ -233,7 +233,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   字は、空白と記号も含めて数える。細かい値と手順は、使うコードのすぐ横に書く。
 {
   head("文書の長さ");
-  const limit = [["README.md", 1500], ["docs/SPEC.md", 6000], ["CONTRIBUTING.md", 2000], ["CLAUDE.md", 2000]];
+  const limit = [["README.md", 1500], ["docs/SPEC.md", 4500], ["docs/SOURCES.md", 4000], ["CONTRIBUTING.md", 2000], ["CLAUDE.md", 2000]];
   const exceeded = [], seen = [];
   for (const [f, atMost] of limit) {
     const t = await readFile(join(ROOT, f), "utf8").catch(() => null);
@@ -326,7 +326,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 }
 
 // ============================================================
-// docs/SPEC.md に空の強調が残っていないか
+// SPEC と SOURCES に空の強調が残っていないか
 // ============================================================
 // **`test/check.mjs` の「9. 画面の言葉」から逐語で移しただけ**
 //   （2026-08-25。hidetzu/konjaku#232 の 18 本目）。
@@ -343,15 +343,15 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   **「4 つとも数字で書かれているか」は、もう見ない**（書かないと決めたので、主張が反転した）。
 //   **書いてあったら落とすほう**は、上の「件数が書かれていない」検査が見る。
 //   **ここに残すのは、空の強調そのもの**（件数に限らず、置換の失敗は今後も起こりうる）。
-{
-  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
-  if (!spec) bad("docs/SPEC.md を読めない");
+for (const name of ["SPEC.md", "SOURCES.md"]) {
+  const spec = await readFile(join(ROOT, "docs", name), "utf8").catch(() => "");
+  if (!spec) bad(`docs/${name} を読めない`);
   else {
     const empty = [...spec.matchAll(/\*\*\s*\*\*/g)].length;
     empty
-      ? bad(`docs/SPEC.md に空の強調が ${empty} 箇所ある`
+      ? bad(`docs/${name} に空の強調が ${empty} 箇所ある`
           + "（置換に失敗しても、文書は誰も実行しないので気づけない）")
-      : ok("docs/SPEC.md に空の強調は無い");
+      : ok(`docs/${name} に空の強調は無い`);
   }
 }
 

@@ -59,4 +59,4 @@
 
 - 渡し方と、並べてよいかの見分け方は [`dispatch`](../skills/dispatch/SKILL.md)、着手の印は
   [`issue-claim`](../skills/issue-claim/SKILL.md)、受け取りは [`pr-handoff`](../skills/pr-handoff/SKILL.md)。
-- MUST: **Owner の決めは、[`owner-decisions.md`](owner-decisions.md) のとおり `docs/SPEC.md` にも残す。**台帳と引き継ぎは手元にしか無く、機械と一緒に失われる。
+- MUST: **Owner の決めは、[`owner-decisions.md`](owner-decisions.md) のとおり `docs/SPEC.md` か `docs/SOURCES.md` にも残す。**台帳と引き継ぎは手元にしか無く、機械と一緒に失われる。

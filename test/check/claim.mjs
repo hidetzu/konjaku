@@ -10,7 +10,7 @@
 //     看板と共有カード  **外へ出る面のあいだで割れないこと**（`h1` ／ `og:title` ／ 共有カード）
 //     実装との一致      **やめると決めた演出を、名乗りが約束していないか**
 //                       実際にずれていた（`og:description`「建物が消え…」）
-//     版の名乗り        版の数字は public/about.html だけに在り、README と SPEC に無いこと
+//     版の名乗り        版の数字は public/about.html だけに在り、README、SPEC、SOURCES に無いこと
 //     README の場所の扱い  送る時・届く先・数えていることと、/privacy へのリンクが在るか
 //
 // **名乗りは共有先まで届く**（`CLAUDE.md` §6）。**ここがずれると、共有先で嘘をつく。**
@@ -171,7 +171,7 @@ head("名乗り");
 }
 
 // ── 版の数字は、public/about.html の 1 か所だけか ──────────
-// 版を名乗るのは画面の /about だけ。README と SPEC には書かない（2026-12-30。Owner 判断）。
+// 版を名乗るのは画面の /about だけ。README、SPEC、SOURCES には書かない（2026-12-30。Owner 判断）。
 //   書くと、版を上げるたびに直すことになり、直し忘れた所が古いまま配られる。
 //   出したあとの版の印も、about.html の数字から打つ（check.yml。deliver.mjs が見る）。
 // 段の名前（α / β / 正式版 / プロトタイプ）は、どこでも使わない（2026-09-01）。「作りかけ」は、答えの信用を下げる。
@@ -185,16 +185,16 @@ head("名乗り");
   const failures = [];
   const screen = await read("public/about.html"), pageVersion = version(screen);
   if (pageVersion.length !== 1) failures.push(`public/about.html の版が ${pageVersion.length} か所（1 か所のはず）`);
-  for (const f of ["README.md", "docs/SPEC.md"]) {
+  for (const f of ["README.md", "docs/SPEC.md", "docs/SOURCES.md"]) {
     const present = version(await read(f));
     if (present.length) failures.push(`${f} に版が書いてある: ${present.join("・")}（版は public/about.html にだけ書く）`);
   }
-  for (const f of ["public/about.html", "README.md", "docs/SPEC.md"]) {
+  for (const f of ["public/about.html", "README.md", "docs/SPEC.md", "docs/SOURCES.md"]) {
     const present = level(await read(f));
     if (present.length) failures.push(`${f} が段の名前を名乗っている: ${present.join("・")}`);
   }
   failures.length ? bad(`版の名乗り: ${failures.join(" ／ ")}`)
-    : ok(`版を名乗るのは public/about.html の 1 か所だけ（${pageVersion[0]}）。README と SPEC には無い`);
+    : ok(`版を名乗るのは public/about.html の 1 か所だけ（${pageVersion[0]}）。README、SPEC、SOURCES には無い`);
 }
 
 // ── README の「場所の扱い」が、画面の /privacy と食い違わないか ────────────────────

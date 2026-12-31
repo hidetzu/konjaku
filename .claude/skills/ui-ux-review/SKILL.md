@@ -8,7 +8,7 @@ description: 今昔の画面を、実装者ではなく初見の利用者とし�
 UI を設計・変更するときは、実装者ではなく初見の利用者として判断する。
 
 **この Skill は新しい UX 方針を作らない。**
-基準は [`docs/SPEC.md`](../../../docs/SPEC.md)・
+基準は [`docs/SPEC.md`](../../../docs/SPEC.md)・[`docs/SOURCES.md`](../../../docs/SOURCES.md)・
 [`CLAUDE.md`](../../../CLAUDE.md)・Issue の Owner Decisions にある。
 **価値判断が要るものは `HUMAN-DECISION` に回す。**自分で決めない。
 

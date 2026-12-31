@@ -28,7 +28,7 @@ Cookie は使いません。使われ方は、場所を入れずに数えてい�
 
 ## 開発
 
-[仕様](docs/SPEC.md)／[次に作るもの](https://github.com/hidetzu/konjaku/milestones)／[手を入れるときに](CONTRIBUTING.md)／[脆弱性の報告](SECURITY.md)
+[仕様](docs/SPEC.md)／[資料と言えること](docs/SOURCES.md)／[次に作るもの](https://github.com/hidetzu/konjaku/milestones)／[手を入れるときに](CONTRIBUTING.md)／[脆弱性の報告](SECURITY.md)
 
 コードは [MIT License](LICENSE)。
 [データ](LICENSES.md)、[第三者のコード](THIRD_PARTY_NOTICES.md)、[名前とロゴ](TRADEMARKS.md)には、別の条件があります。

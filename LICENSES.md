@@ -19,10 +19,10 @@
 
 ## 2. 文書 — MIT（コードと同じ）
 
-`README.md` / `CLAUDE.md` / `docs/SPEC.md`。
+`README.md` / `CLAUDE.md` / `docs/SPEC.md` / `docs/SOURCES.md`。
 
 ⚠ **ただし、引用している他者の記述は別**（下の 4 を見ること）。
-とくに `docs/SPEC.md` と画面に出る「成因」「災害リスク」の文は、
+とくに `docs/SOURCES.md` と画面に出る「成因」「災害リスク」の文は、
 **国土地理院の記述をそのまま使っている**。こちらで書き換えていない。
 
 ## 3. 名称・ロゴ・アイコン
@@ -84,7 +84,7 @@ npm の依存は `package.json` を見ること。`devDependencies` は検査で
 こちらが作ったのは「どう束ねたか」だけで、中身の権利は出典側にある。
 
 ⚠ **件数はここに書かない。** 取り込みのたびに変わるので、書くと必ず古くなる。
-現在の件数は `docs/SPEC.md` を出どころとする。
+現在の件数は `docs/SOURCES.md` を出どころとする。
 
 ⚠ **この表は `test/check.mjs` が `public/data/` の実体と突き合わせる。**
 ⚠ **載せ忘れも、消したデータの行が残ることも、機械が捕まえる**
@@ -143,7 +143,7 @@ npm の依存は `package.json` を見ること。`devDependencies` は検査で
 <https://maps.gsi.go.jp/help/termsofuse.html>
 
 ⚠ **住所検索は公開 API ではない。** 主に地理院地図からの利用を想定した機能で、
-仕様変更・停止がありうる（`docs/SPEC.md` §7）。
+仕様変更・停止がありうる（`docs/SOURCES.md` §7）。
 
 ### 防災科学技術研究所 J-SHIS
 

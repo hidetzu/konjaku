@@ -5,11 +5,12 @@ Issue も PR も、日本語で構いません。
 
 ## まず読むもの
 
-- [`docs/SPEC.md`](docs/SPEC.md) — 何を言い、何を言わないか。**「掟」の節は、先に読んでください**
+- [`docs/SPEC.md`](docs/SPEC.md) — 画面と動き。**「掟」の節は、先に読んでください**
+- [`docs/SOURCES.md`](docs/SOURCES.md) — 何を言い、何を言わないか
 - [`CLAUDE.md`](CLAUDE.md) と [`.claude/rules/`](.claude/rules/) — 作業のきまり
 
 コードのコメントにある `docs/adr/` の番号と、DOMAIN、sync-api という文書は、昔の記録です。いまは外してあり、[git の履歴（66081c1）](https://github.com/hidetzu/konjaku/tree/66081c13b9dc6d152bf689eff8272e06b4f36cd2/docs)で読めます。
-いまの決めは、理由と一緒に SPEC に書きます。小さい直しの理由は、PR に書きます。
+いまの決めは、理由と一緒に SPEC か SOURCES に書きます。小さい直しの理由は、PR に書きます。
 
 ## 動かす
 

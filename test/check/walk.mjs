@@ -71,10 +71,10 @@ const monument = new Map();
   verdict("散歩道の出典は、LICENSES.md・データの note・画面の 3 か所にある", failures);
 }
 
-{ // SPEC の数
-  const m = read("docs", "SPEC.md").match(/`data\/walk\.json` の \*\*(\d+) 本・(\d+) か所\*\*/);
-  m && +m[1] === D.walks.length && +m[2] === all.length ? ok("SPEC の散歩道の数は、データと同じ")
-    : bad(`SPEC の散歩道の数が、データ（${D.walks.length} 本・${all.length} か所）と違う`);
+{ // SOURCES の数
+  const m = read("docs", "SOURCES.md").match(/`data\/walk\.json` の \*\*(\d+) 本・(\d+) か所\*\*/);
+  m && +m[1] === D.walks.length && +m[2] === all.length ? ok("SOURCES の散歩道の数は、データと同じ")
+    : bad(`SOURCES の散歩道の数が、データ（${D.walks.length} 本・${all.length} か所）と違う`);
 }
 
 { // 計算

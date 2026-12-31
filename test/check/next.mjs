@@ -711,7 +711,7 @@ else {
 
   // ---- ⑭ 利用者からの窓口は、どの画面でもメールの 1 つで、同じ中身か ----
   //
-  // 窓口はメールだけ（Owner 判断。SPEC 7 節）。場所・URL・端末の情報は、自動で入れない。
+  // 窓口はメールだけ（Owner 判断。SOURCES 7 節）。場所・URL・端末の情報は、自動で入れない。
   //   静的な字だけで作るので、JavaScript がこのリンクを触っていないことも見る。
   {
     const failures = [];
@@ -1168,7 +1168,7 @@ else {
     {
       const four = [...splitSections("言えないこと").matchAll(/<details class="fold">\s*<summary class="fold__s">([^<]*)<\/summary>([\s\S]*?)<\/details>/g)];
       if (four.length !== 4) failures.push(`/about の「言えないこと」が ${four.length} 個（4 個と決めてある）`);
-      // 中身は docs/SPEC.md「言わないと決めているもの」から来る。文で切ってから見る
+      // 中身は docs/SOURCES.md「言わないと決めているもの」から来る。文で切ってから見る
       for (const [name, inspect] of [
         ["いつ陸になったか", (t) => /いつ.*埋め立て/.test(t) && /分かりません/.test(t)],
         ["どのくらい危ないか", (t) => /自分で作った確率/.test(t) && /出しません/.test(t)],
@@ -1602,22 +1602,22 @@ else {
       }
     }
 
-    // **`docs/SPEC.md` が言っていることと、画面が食い違っていないか**（2026-09-05）。
-    //   **SPEC は「何が言えるか」の正本。****画面のガードレールと、別々に古くならないようにする。**
-    //   **数はここに書かない。****SPEC の字と、画面の実物を突き合わせる。**
+    // **`docs/SOURCES.md` が言っていることと、画面が食い違っていないか**（2026-09-05）。
+    //   **SOURCES は「何が言えるか」の正本。****画面のガードレールと、別々に古くならないようにする。**
+    //   **数はここに書かない。****SOURCES の字と、画面の実物を突き合わせる。**
     {
-      const SPEC = readFileSync(join(ROOT, "docs/SPEC.md"), "utf8");
-      const row = SPEC.split("\n").find((l) => /\| 土地の境目 \|/.test(l));
-      if (!row) failures.push("docs/SPEC.md が「土地の境目」を知らない");
+      const sources = readFileSync(join(ROOT, "docs/SOURCES.md"), "utf8");
+      const row = sources.split("\n").find((l) => /\| 土地の境目 \|/.test(l));
+      if (!row) failures.push("docs/SOURCES.md が「土地の境目」を知らない");
       else {
         // **1 地点だけ、と言っていること**（画面もそうなっている）
-        if (!/1 地点/.test(row)) failures.push(`SPEC が「1 地点だけ」と言っていない: ${row.slice(0, 60)}`);
+        if (!/1 地点/.test(row)) failures.push(`SOURCES が「1 地点だけ」と言っていない: ${row.slice(0, 60)}`);
         // **限界を書いていること**（現地の見た目・読んだ範囲・出せない土地）
         for (const [caseName, mark] of [
           ["現地の見た目とは別だという断り", /現地の見た目/],
           ["読んだ範囲の外は「無い」ではないこと", /読んでいない/],
           ["出せない土地があること", /出せない土地/],
-        ]) if (!mark.test(row)) failures.push(`SPEC の「土地の境目」に${caseName}が無い`);
+        ]) if (!mark.test(row)) failures.push(`SOURCES の「土地の境目」に${caseName}が無い`);
       }
     }
 

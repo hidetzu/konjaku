@@ -7,7 +7,7 @@ description: konjaku の変更（git diff）を、Issue の Scope と掟に照�
 
 見るのは、変更そのものが、頼まれた範囲と掟の中にあるか。
 見せ方は [`ui-ux-review`](../ui-ux-review/SKILL.md)、検査を回すのは [`verify`](../verify/SKILL.md)。
-基準は新しく作らない。[`CLAUDE.md`](../../../CLAUDE.md)、[`docs/SPEC.md`](../../../docs/SPEC.md)、Issue の Owner Decisions が正。
+基準は新しく作らない。[`CLAUDE.md`](../../../CLAUDE.md)、[`docs/SPEC.md`](../../../docs/SPEC.md)、[`docs/SOURCES.md`](../../../docs/SOURCES.md)、Issue の Owner Decisions が正。
 
 ---
 
@@ -81,7 +81,7 @@ git log --oneline main..HEAD  # 理由ごとに分かれているか
 | **写したコメント** | 別のファイルへ写して、数字が合わなくなっている |
 | **古くなった Issue の本文** | 部分修正で（`Closes` を付けられないとき）、本文が事実と違ってしまった。見るのはこの PR が触る Issue だけ。`Updates` に書く（[`owner-decisions.md`](../../rules/owner-decisions.md)） |
 | **効果のない変更** | 書いたが、何も変わらない（実測で確かめる） |
-| **セットで直したか** | 実装 → 検査 → コメント → README → `docs/SPEC.md` |
+| **セットで直したか** | 実装 → 検査 → コメント → README → `docs/SPEC.md`、`docs/SOURCES.md` |
 | **裸の Issue 番号** | リポジトリ名つきで書く（移行後は別のものを指す） |
 
 ---

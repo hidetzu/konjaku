@@ -106,23 +106,23 @@ head("出典");
 }
 
 {
-  // **画面のコードが問い合わせる J-SHIS が、SPEC の依存の表と LICENSES.md に載っているか**
+  // **画面のコードが問い合わせる J-SHIS が、SOURCES の依存の表と LICENSES.md に載っているか**
   //   （2026-12-19）。**SPEC は「実行時の相手は国土地理院だけ」と書いたままだった。**
   //   **相手の名は、地盤を読む部品から取る**（ここに写さない）。
   const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "infra/land/ground.js"), "utf8"))?.[1];
-  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8");
+  const sources = await readFile(join(ROOT, "docs", "SOURCES.md"), "utf8"), spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8");
   const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
   const failures = [];
   if (!host) failures.push("ground.js から相手の名を読めない（⚠ この検査が何も見ていない）");
   else {
-    if (!spec.split("\n").some((l) => l.startsWith("|") && l.includes(host)))
-      failures.push(`docs/SPEC.md の依存の表に ${host} の行が無い`);
+    if (!sources.split("\n").some((l) => l.startsWith("|") && l.includes(host)))
+      failures.push(`docs/SOURCES.md の依存の表に ${host} の行が無い`);
     if (!lic.includes(host)) failures.push(`LICENSES.md に ${host} が無い`);
   }
-  if (/実行時に[^。\n]*国土地理院だけ/.test(spec)) failures.push("docs/SPEC.md が「国土地理院だけ」と言っている");
+  if (/実行時に[^。\n]*国土地理院だけ/.test(spec + sources)) failures.push("docs の仕様（SPEC か SOURCES）が「国土地理院だけ」と言っている");
   failures.length
     ? bad(`地盤と揺れの出どころの記載が、動きと合っていない: ${failures.join(" ／ ")}`)
-    : ok(`地盤と揺れの出どころ（${host}）は、SPEC の依存の表と LICENSES.md に載っている`);
+    : ok(`地盤と揺れの出どころ（${host}）は、SOURCES の依存の表と LICENSES.md に載っている`);
 }
 
 {
