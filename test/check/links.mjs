@@ -418,8 +418,7 @@ head("6. 外部リンク");
 //   ⚠ 元は `3. 内部リンク` という自分の節だった。
 {
   // ⚠ **下の階も見る**（2026-10-11。hidetzu/konjaku#535）。⚠ **`basename` はディレクトリを落とす**
-  //   （⚠ `place/tokyo-station.html` が `tokyo-station` になり、⚠ `./place/tokyo-station` が
-  //    ⚠ 「対応するページが無い」と落ちた）。⚠ **拡張子だけ落とす。**
+  //   （⚠ 下の階の画面へのリンクが、⚠ 「対応するページが無い」と落ちた）。⚠ **拡張子だけ落とす。**
   const pages = new Set(htmlFiles.map((f) => f.replace(/\.html$/, "")));
   // ⚠ **JS も見る**（2026-08-24。⚠ **実際に踏んだ**）。
   //   ⚠ **地図の CSS は、⚠ JS が動的に読み込んでいる**（`css.href="./vendor/maplibre-gl.css"`）。
@@ -430,7 +429,7 @@ head("6. 外部リンク");
   //   ⚠ **「全部緑」は、⚠ 何も変わっていないことの証明ではない**（`CLAUDE.md` §9）。
   for (const f of [...htmlFiles, ...jsFiles]) {
     const self = basename(f, ".html");
-    // href="..." と href:`...` の両方（テンプレートリテラルで組む箇所がある）。「/」から書く画面（404 と place/）と、src も見る
+    // href="..." と href:`...` の両方（テンプレートリテラルで組む箇所がある）。「/」から書く画面（404）と、src も見る
     const refs = [...src[f].matchAll(/\b(?:href|src)[=:]\s*[`"]\.?\/(?!\/)([^`"?#]*)/g)].map((m) => m[1]);
     for (const r of refs) {
       const ext = extname(r);

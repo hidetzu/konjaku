@@ -60,11 +60,9 @@
 .entry__cta:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 /* 出典の断りは、絵のすぐ下。狭い幅だけは、地図へ行く道を最初の画面に残すため、道を先に出す。 */
-.entry__cta + .about__p{margin-top:var(--gap-block)}
 @media (max-width:699.98px){
   .entry{display:flex; flex-direction:column}
   .entry > .about__figSrc{order:1}
-  .entry > .about__p{order:2}
 }
 
 .about__sec{margin:0 0 var(--gap-block);
@@ -74,8 +72,8 @@
 .about__p:last-child{margin-bottom:0}
 /* アドレスは切れ目が無い。大きい字でも、はみ出さずに折る。 */
 .about__p a,.about__v a{overflow-wrap:anywhere}
-/* 色を決めないと、ブラウザの既定の青になる。地図へ行くボタンは、自分の色を持つ。 */
-.about__p a:where(:not(.entry__cta)){color:var(--action)}
+/* 色を決めないと、ブラウザの既定の青になる。 */
+.about__p a{color:var(--action)}
 /* 問いの見出しと、太字の答え（privacy）。見出しだけを拾い読みしても、答えまで目が届くようにする。 */
 .about__h2--ask{font-size:1.1875rem; line-height:1.5}
 .about__p b,.about__ul b{color:var(--ink)}
