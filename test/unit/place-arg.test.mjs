@@ -3,8 +3,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { placeLink, readPlace, mapUrl } = loadScript(["domain/point.js", "domain/place/url.js"]).KonjakuPlaceArg;
+const { placeLink, readPlace, readMapQuery, writeMapQuery, mapUrl } = loadScript(["domain/point.js", "domain/place/url.js"]).KonjakuPlaceArg;
 const TOYOSU = { lat: 35.6553, lon: 139.7967 };
+const MODES = ["map", "land", "meiji", "photo", "near"];
+const plain = (value) => JSON.parse(JSON.stringify(value));   // 別の器で作られた値を、字と数だけで比べる
+const LL = "ll=35.65530,139.79670";
+// 前に配ったリンク
+const SHARED = [
+  `?q=&${LL}`, `?q=豊洲&${LL}`, `?q=${encodeURIComponent("A&B=?#/% 碑🗿")}&${LL}`,
+  `?${LL}`, `?${LL}&from=share`, `?q=&${LL}&from=share`,
+  `?q=&${LL}&era=gazo1`, `?q=豊洲&${LL}&era=gazo1&b=12345`, `?${LL}&b=12345&from=share`,
+  `?q=&${LL.replace(",", "%2C")}`, "?q=&ll=35.6553,139.7967",
+];
 
 test("緯度、経度の順で、小数は 5 桁", () => {
   assert.equal(placeLink(TOYOSU), "?ll=35.65530,139.79670");
@@ -36,13 +46,7 @@ test("作ったリンクを読むと、同じ場所に戻る", () => {
 });
 
 test("前に配ったリンクは、いまも同じ場所を開く", () => {
-  const ll = "ll=35.65530,139.79670";
-  for (const shape of [
-    `?q=&${ll}`, `?q=豊洲&${ll}`, `?q=${encodeURIComponent("A&B=?#/% 碑🗿")}&${ll}`,
-    `?${ll}`, `?${ll}&from=share`, `?q=&${ll}&from=share`,
-    `?q=&${ll}&era=gazo1`, `?q=豊洲&${ll}&era=gazo1&b=12345`, `?${ll}&b=12345&from=share`,
-    `?q=&${ll.replace(",", "%2C")}`, "?q=&ll=35.6553,139.7967",
-  ]) {
+  for (const shape of SHARED) {
     const { state, point } = readPlace(new URLSearchParams(shape));
     assert.deepEqual({ state, ...point }, { state: "ok", ...TOYOSU }, shape);
   }
@@ -55,4 +59,39 @@ test("地図へ戻るとき、同じ場所を覚えていれば場所を付け�
   assert.equal(mapUrl(place, JSON.stringify({ lat: 35.6554, lon: 139.7967 })), "./?ll=35.65530,139.79670");
   for (const isBroken of ["", "x", "null", "{}"]) assert.equal(mapUrl(place, isBroken), "./?ll=35.65530,139.79670");
   assert.equal(mapUrl({ state: "bad" }, null), "./");
+});
+
+test("地図画面の URL: 書いて読むと、場所と見かたがもとに戻る（5 つの見かた × 共有の有り無し）", () => {
+  for (const mode of MODES) for (const isShare of [true, false]) {
+    const params = new URLSearchParams(writeMapQuery({ point: TOYOSU, mode, isShare }));
+    const { place, mode: opened, openedLl } = readMapQuery(params, MODES);
+    assert.deepEqual({ state: place.state, ...place.point, opened, openedLl, from: params.get("from") },
+      { state: "ok", ...TOYOSU, opened: mode, openedLl: "35.65530,139.79670", from: isShare ? "share" : null }, `${mode} ${isShare}`);
+  }
+});
+
+test("地図画面の URL: 見かたは、いちばん後ろに付く。地図と、渡さないときは、いままでと同じ字", () => {
+  assert.equal(writeMapQuery({ point: TOYOSU, mode: "meiji", isShare: true }), `?${LL}&from=share&mode=meiji`);
+  assert.equal(writeMapQuery({ point: TOYOSU, mode: "near" }), `?${LL}&mode=near`);
+  for (const point of [TOYOSU, { lat: -33.8567844, lon: -151.2152967 }, { ...TOYOSU, name: "豊洲駅" }, { lat: 90.1, lon: 0 }, {}, null, undefined])
+    for (const isShare of [true, false, undefined]) for (const more of [{}, { mode: "map" }, { mode: undefined }])
+      assert.equal(writeMapQuery({ point, isShare, ...more }), placeLink(point, isShare));
+  assert.equal(writeMapQuery({ point: { lat: NaN, lon: 139 }, mode: "meiji", isShare: true }), "", "場所が読めなければ、見かたも載せない");
+});
+
+test("地図画面の URL: 前に配ったリンクは、同じ場所を地図で開く", () => {
+  for (const shape of SHARED) {
+    const params = new URLSearchParams(shape), read = readMapQuery(params, MODES);
+    assert.deepEqual(plain(read), { place: plain(readPlace(params)), mode: "map", openedLl: params.get("ll") }, shape);
+    assert.deepEqual({ ...read.place.point }, TOYOSU, shape);
+  }
+});
+
+test("地図画面の URL: 見かたが無い・知らない名は、地図。場所は、そのまま読む", () => {
+  for (const mode of ["", "xyz", "Meiji", "meiji ", "toString"]) {
+    const read = readMapQuery(new URLSearchParams({ ll: "35.65530,139.79670", mode }), MODES);
+    assert.deepEqual([read.mode, read.place.state], ["map", "ok"], mode);
+  }
+  assert.deepEqual(plain(readMapQuery(new URLSearchParams(""), MODES)), { place: { state: "none", q: null }, mode: "map", openedLl: "" });
+  assert.deepEqual(plain(readMapQuery(new URLSearchParams("?ll=x&mode=photo"), MODES)), { place: { state: "bad", q: null }, mode: "photo", openedLl: "x" });
 });
