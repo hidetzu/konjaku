@@ -26,6 +26,7 @@ import { CASES as ORDER_CASES } from "./render/script-order.mjs";
 import { CASES as LOAD_FAILED_CASES } from "./render/load-failed.mjs";
 import { CASES as NO_LANDFORM_CASES } from "./render/no-landform.mjs";
 import { CASES as EXTRA_PAGE_CASES } from "./render/extra-pages.mjs";
+import { CASES as SEARCH_BOX_CASES } from "./render/search-box.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
@@ -44,6 +45,7 @@ if (unknownArgs.length) {
 const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...CHOICE_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES, ...ORDER_CASES, ...LOAD_FAILED_CASES];
 const SUITES = { next: NEXT_CASES };
 NEXT_CASES.push(...DELETE_CASES);
+NEXT_CASES.push(...SEARCH_BOX_CASES);
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
 if (SUITE && !SUITES[SUITE]) {
   console.log(`\x1b[31m--suite=${SUITE} は無い（ある: ${Object.keys(SUITES).join(" / ")}）\x1b[0m`);

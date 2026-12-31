@@ -59,6 +59,7 @@ const placedNames = {
   "near-mode": "borderHere copyOf disappeared fakes glided held landProbe nearestFeature sendNone taken waterProbe",
   "nearby-parts": "FUKAGAWA border finalOne listItems near pressed showNearby",
   "next": "__limit band fakes image nearestFeature presses quit sentLinks stars timer",
+  "search-box": "box candidates composing searchForm told",
   "walk": "T",
 };
 
