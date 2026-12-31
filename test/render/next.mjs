@@ -9483,7 +9483,7 @@ for (const [name, ll, action] of [
     saidText: document.getElementById("voice").textContent,
     answer: ["gloss", "sub", "glossSrc", "glossNote"].filter((id) => document.getElementById(id).checkVisibility()).join(),
     save: document.getElementById("save").checkVisibility() }), ERA_LAYERS);
-  const newBand = (page) => waitFor(page, () => document.querySelector("#eras .era") && !document.querySelector("#eras .era[data-前]"), "動かした先の年代");
+  const newBand = (page) => waitFor(page, () => document.querySelector("#eras .era") && !document.querySelector("#eras .era[data-before]"), "動かした先の年代");
   const becomesEra = async (page, id, caseName) => { await newBand(page); await page.waitForFunction(([i, layer]) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
       && document.querySelector('[data-layer="photo"] img')?.src.includes(`/${layer}/`), [id, ERA_LAYERS[id]], { timeout: 15000 })
     .catch(async () => { throw new Error(`${caseName}: ${JSON.stringify(await current(page))}`); }); };
