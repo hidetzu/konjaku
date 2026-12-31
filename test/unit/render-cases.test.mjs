@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gatherCases, listFiles, readCases } from "../render-cases.mjs";
+import { gatherCases, listFiles, listOthers, readCases } from "../render-cases.mjs";
 
 const one = (name) => ({ name });
 const rules = { tools: ["lib.mjs"], earlierOrder: ["old.mjs"] };
@@ -53,7 +53,24 @@ test("フォルダは、下のフォルダまで読む。.mjs だけを、名の
     mkdirSync(join(folder, "map/deep"), { recursive: true });
     for (const f of ["z.mjs", "map/a.mjs", "map/deep/b.mjs", "map/note.txt", "a.mjs"]) writeFileSync(join(folder, f), "");
     assert.deepEqual(listFiles(folder), ["a.mjs", "map/a.mjs", "map/deep/b.mjs", "z.mjs"]);
+    assert.deepEqual(listOthers(folder), ["map/note.txt"]);
   } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test(".mjs でないファイルが在れば落ちる。.js や .MJS に検査を書いても、読まれないため", () => {
+  const folder = mkdtempSync(join(tmpdir(), "konjaku-cases-"));
+  try {
+    mkdirSync(join(folder, "map"));
+    for (const f of ["a.mjs", "b.js", "map/c.MJS"]) writeFileSync(join(folder, f), "");
+    const { problems } = gatherCases([["old.mjs", { CASES: [one("o1")] }], ["lib.mjs", {}]], { ...rules, others: listOthers(folder) });
+    assert.deepEqual(problems, ["b.js は .mjs でないので、読まれない。検査も道具も .mjs で置く", "map/c.MJS は .mjs でないので、読まれない。検査も道具も .mjs で置く"]);
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+});
+
+test("名の無い検査は、1 件でも落ちる。空の名も、字でない名も", () => {
+  const { problems, cases } = gatherCases([["old.mjs", { CASES: [one("o1"), {}, one(""), one("  "), one(3)] }], ["lib.mjs", {}]], rules);
+  assert.deepEqual(problems, [2, 3, 4, 5].map((at) => `old.mjs の ${at} 番目の検査に、名が無い`));
+  assert.equal(cases.length, 5);
 });
 
 test("いまの検査は、全部集まる", async () => {
