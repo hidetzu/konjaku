@@ -9,7 +9,7 @@
 // **走った suite と件数は、出力の1行目で名乗る**（黙って絞らない）。
 
 // **2026-09-01 に、β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
-import { guardRun, readCases } from "./render-cases.mjs";
+import { guardRun, judgeEnd, judgeOpen, judgeRun, readCases, runLimited, within } from "./render-cases.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
@@ -151,7 +151,7 @@ await mkdir(OUT, { recursive: true });
 //   **最上位で読み込んでいたせいで、静的検査のジョブが落ちた**
 //     （**そこには Playwright を入れていない。****手元には入っているので通っていた**）。
 const { chromium } = await import("playwright");
-const browser = await chromium.launch();
+let browser = await chromium.launch();
 let failed = 0;
 
 if (SUITE) console.log(`\x1b[33m⚠ --suite=${SUITE}: ${CASES.length} 件だけ回す（全部ではない）\x1b[0m`);
@@ -210,11 +210,14 @@ const shareReplies = async (context) => {
 // 作り物のリポジトリが気づいた、検査の書き忘れ。器を開くたびに聞き始めるので、検査が自分で開いた物も、書き足さずに見る
 const mistakes = createMistakes();
 let running = null;   // いま流している検査
+let opened = [];      // いま流している検査が開いた器。上限を過ぎたときに、まとめて閉じる
+let openFailures = 0;   // 続けて、画面を開けなかった回数
 const shareInBrowser = (b) => {
   const newContext = b.newContext.bind(b);   // newPage も、中でこれを呼ぶ
   // 「動きを減らす」設定で開く。途中の姿が出ないので、着くのを待たずに見られる。動きに関わる検査だけ、setup で withMotion を呼んで外す
   b.newContext = async (options) => { const context = await newContext({ reducedMotion: "reduce", ...options });
     mistakes.watch(context, running);
+    opened.push(context);
     // 検査が自分で開いた別のタブや別の器の分も数える
     if (READS_FILE) context.on("request", (r) => { const u = new URL(r.url()); if (reading && (u.origin === BASE || u.origin === NEXT_BASE)) reading.add(u.pathname); });
     await shareReplies(context);
@@ -225,6 +228,11 @@ const shareInBrowser = (b) => {
 shareInBrowser(browser);
 const launch = chromium.launch.bind(chromium);
 chromium.launch = async (...options) => shareInBrowser(await launch(...options));
+// 1 件の上限。過ぎたら、名を言って落とし、画面を閉じて、次へ進む。上限が無いと、返らない待ちが 1 つ在るだけで、名も言わずに、列ごと止まる。
+//   120 秒は、いちばん長い検査（箱の CPU 2 で 18 秒ほど）の 6 倍あまり。
+//   検査の中の待ちは、開くのが 45 秒まで、出るのを待つのが 30 秒まで。開く 45 秒と、待ち 2 回分を足した 105 秒より長くしてある。ふつうに落ちる検査は、上限より先に、自分のわけを言える。
+//   撮るのと閉じるのは、ふつうは 1 秒かからない。固まった画面では返らないので、短い上限を置く
+const CASE_LIMIT = 120_000, SHOOT_LIMIT = 5_000, CLOSE_LIMIT = 15_000;
 // 待たれていない所で投げられた物を受け取り、走者が倒れたら 1 で終わる。ここから先は、最後まで着かないかぎり、終わりの番号は 1
 const guard = guardRun();
 const sayStrays = (label, strays) => `  \x1b[31m✗\x1b[0m ${label}検査の仕掛けが、待たれていない所で投げた: ${strays[0]}${strays.length > 1 ? `（ほか ${strays.length - 1} 回）` : ""}`;
@@ -251,6 +259,14 @@ for (const c of RUN) {
 }
 } catch (error) { guard.fall(error); }
 
+// ブラウザを立て直す。閉じられなかった画面や、画面を開かないブラウザに、あとの検査を乗せない。立て直せなければ、投げる（走者ごと倒れる）
+async function renewBrowser() {
+  const stuck = browser, next = await within(() => chromium.launch(), CLOSE_LIMIT);
+  if (!("value" in next)) throw next.error ?? new Error(`ブラウザを立て直せない（${CLOSE_LIMIT / 1000} 秒たっても立たない）`);
+  browser = next.value;
+  await within(() => stuck.close(), CLOSE_LIMIT);   // 前のブラウザは、閉じられなくても置いていく。返りは見ない（終わるときに片づく）
+}
+
 // 1 件を回す。落ちて、かつ**やり直す価値がある**なら true を返す
 async function runCase(c, attempt) {
   // スマホ幅でしか出ない壊れ方（タップ判定）を見るケースがあるので、画面はケースごとに指定できる
@@ -266,11 +282,23 @@ async function runCase(c, attempt) {
   //     ブラウザの既定（明るい）で全部が走る。**
   //   **いまあるケースは、暗い色みの画面に対して書かれている。**だから **暗いに固定する。**
   //   **明るい色みは、`colorScheme: "light"` を指定したケースが見る**（混ぜない）。
-  sharing = !c.noShelf; running = c;
-  const page = await browser.newPage({
+  sharing = !c.noShelf; running = c; opened = [];
+  const mine = opened;
+  const first = await within(() => browser.newPage({
     viewport: c.viewport ?? { width: 1200, height: 780 }, hasTouch: !!c.hasTouch,
     colorScheme: c.colorScheme ?? "dark",
-    serviceWorkers: "block" });
+    serviceWorkers: "block" }), CLOSE_LIMIT);
+  // 開けなければ、その 1 件を落とし、ブラウザを立て直して、次へ進む。続けて開けなければ、走者ごと倒す
+  const start = judgeOpen(first, { limit: CLOSE_LIMIT, failuresBefore: openFailures });
+  if (start.reason) {
+    failed++; openFailures++;
+    console.log(`  \x1b[31m✗\x1b[0m ${c.name} — ${start.reason}（${start.shouldFall ? "立て直しても開かない" : "ブラウザを立て直して、次へ進む"}）`);
+    if (start.shouldFall) throw new Error(`ブラウザが、続けて画面を開かない（最後は「${c.name}」）`);
+    await renewBrowser();
+    return false;
+  }
+  openFailures = 0;
+  const page = first.value;
   const errors = [], reqs = [];
   // わざとまちがえる検査（mistakes を書いた物）だけは、作り物の知らせを、画面のエラーに数えない。控えのほうで見る
   page.on("pageerror", (e) => { if (!c.mistakes || !e.message.startsWith(MARK)) errors.push(String(e).slice(0, 160)); });
@@ -304,9 +332,10 @@ async function runCase(c, attempt) {
   });
   // **ここから測る**（ページを開く前。仕込みの時間も込みで見る）
   const tCase = Date.now();
-  let passed = false, mistake = null;
+  let passed = false, mistake = null, found = [], canRetry = false;
 
-  try {
+  // 検査の中身。返すのは、検査の言い分と、外へ出た分
+  const body = async () => {
     // 通信断・無応答を作るケースは、ページを開く前に仕込む
     await c.setup?.(page);
     // **`goto` を渡せる**（2026-08-30）。**`referer` を付けて開く形が要る**
@@ -324,12 +353,34 @@ async function runCase(c, attempt) {
     if (errors.length) throw new Error(`JSエラー: ${errors[0]}`);
     mistake = judgeMistakes(mistakes.take(c), c.mistakes);
     if (mistake) throw new Error(mistake);
+    return { detail, sent: (await Promise.all(sentOut)).filter(Boolean), ms: Date.now() - tCase };   // 秒は、中身が済んだ時刻で計る。閉じる時間を入れない
+  };
+  // **落ちたときだけ撮る。**
+  //   以前は 75 件すべて撮っていたが、置き先の `.artifacts/` が隠しディレクトリで
+  //   upload-artifact に既定で除外され、**1枚も保存されていなかった**（2026-08-15 に実測）。
+  //   `if-no-files-found: ignore` だったので警告すら出ず、
+  //   **撮影のコスト（実測 5.9 秒）だけ払って、見るものは何も残っていなかった。**
+  //   スクリーンショットは assert に使っていない。落ちた画面を人が見るためだけのもの。
+  //   名前に使えない字（":" など）があると、成果物として残せない。
+  //   固まった画面は、撮るのも返らない。撮る待ちにも上限を置く
+  const shoot = (result) => {
+    found = mistakes.take(c);
+    canRetry = !result.late && !!c.dep && attempt === 1 && !mistake && !found.length;   // やり直せる検査か。やり直すかは、下で、結果と合わせて決める
+    return canRetry ? null : page.screenshot({ path: `${OUT}/${c.name.replace(/[（）\\/:*?"<>|\r\n]/g, "_")}.png` }).catch(() => {});
+  };
+  // 上限を過ぎたときは、検査が自分で開いた器も閉じる。開いたままだと、あとの検査の間も動き続ける
+  const close = async (result) => { await page.close(); if (result.late) for (const context of mine) await context.close(); };
+  const got = await runLimited({ body, shoot, close, limit: CASE_LIMIT, shootLimit: SHOOT_LIMIT, closeLimit: CLOSE_LIMIT });
+  // 通ったか、やり直すか、ブラウザを立て直すかは、ここで決める。中身が通っても、閉じられなければ、落ち
+  const verdict = judgeRun(got, { limit: CASE_LIMIT, closeLimit: CLOSE_LIMIT, canRetry });
+  if (verdict.isRetry) return true;
+  if (verdict.isPassed) {
+    const { detail, sent, ms } = got.value;
     passed = true;
     console.log(`  \x1b[32m✓\x1b[0m ${c.name} — ${detail}${attempt > 1 ? " \x1b[33m（再試行で通過）\x1b[0m" : ""}`);
     // **通ったケースだけ数える**（落ちたものは時間の意味が違う）
     // **「出そうとした数」と「本当に出た数」を、分けて持つ。**
-    const sent = (await Promise.all(sentOut)).filter(Boolean);
-    measured.push({ name: c.name, ms: Date.now() - tCase,
+    measured.push({ name: c.name, ms,
       tried: reqs.filter(OUTSIDE).length, out: sent.length,
       hosts: [...new Set(sent.map((u) => { try { return new URL(u).host; } catch { return "?"; } }))],
       // **相手先ごと・種類ごとの本数**（2026-08-22。hidetzu/konjaku#191）。
@@ -348,24 +399,14 @@ async function runCase(c, attempt) {
       failed++;
       console.log(`  \x1b[31m✗\x1b[0m ${c.name} — dep:"search" の印が付いているのに、住所検索を1度も叩いていない（印が古い）`);
     }
-  } catch (e) {
-    const found = passed ? [] : mistakes.take(c);
-    if (c.dep && attempt === 1 && !mistake && !found.length) { await page.close(); return true; }   // やり直す
+  } else {
     failed++;
-    console.log(`  \x1b[31m✗\x1b[0m ${c.name} — ${e.message.split("\n")[0]}`);
+    console.log(`  \x1b[31m✗\x1b[0m ${c.name}${verdict.isLate ? ": " : " — "}${verdict.reasons.join(" ／ ")}`);
     if (errors.length) console.log(`      JSエラー: ${errors.join(" / ")}`);
     if (found.length) console.log(`      ${found.join(" / ")}`);
-    // **落ちたときだけ撮る。**
-    //   以前は 75 件すべて撮っていたが、置き先の `.artifacts/` が隠しディレクトリで
-    //   upload-artifact に既定で除外され、**1枚も保存されていなかった**（2026-08-15 に実測）。
-    //   `if-no-files-found: ignore` だったので警告すら出ず、
-    //   **撮影のコスト（実測 5.9 秒）だけ払って、見るものは何も残っていなかった。**
-    //   スクリーンショットは assert に使っていない。落ちた画面を人が見るためだけのもの。
-    //   名前に使えない字（":" など）があると、成果物として残せない。
-    await page.screenshot({ path: `${OUT}/${c.name.replace(/[（）\\/:*?"<>|\r\n]/g, "_")}.png` })
-      .catch(() => {});
   }
-  await page.close();
+  // 落ちを言ったあとで、立て直す。立て直せなければ走者ごと倒れるが、この検査の名とわけは、もう出ている
+  if (verdict.needsNewBrowser) await renewBrowser();
   // 閉じる間ぎわに届いた分
   const late = mistakes.take(c);
   if (passed && late.length) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${c.name} — ${late.join(" ／ ")}`); }
@@ -373,7 +414,9 @@ async function runCase(c, attempt) {
 }
 
 try {
-  await browser.close();
+  // 閉じるのが返らなくても、投げても、待ち続けず、落ちに数えて、下で 1 で終わる
+  const ending = judgeEnd(await within(() => browser.close(), CLOSE_LIMIT), { limit: CLOSE_LIMIT });
+  if (ending) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${ending}`); }
   // 最後の検査のあと、ブラウザを閉じるまでに投げられた分
   const strays = guard.take();
   if (strays.length) { failed++; console.log(sayStrays("最後の検査のあとに、", strays)); }
