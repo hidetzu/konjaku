@@ -329,6 +329,8 @@ export const CASES = [
       // 軽井沢は、明治期の記録が無い
       for (const [place, ll] of [["豊洲", TOYOSU], ["金沢", "ll=36.5613,136.6563"], ["軽井沢", "ll=36.3418,138.6353"]]) {
         await page.goto(`${NEXT_BASE}/?${ll}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page); await page.waitForTimeout(600);
+        // 記録が無いと分かるのは、答えのあと。決まった時間では、混んだ機械で間に合わない
+        if (place === "軽井沢") await 待つ(page, () => !document.querySelector('#modes [data-mode="meiji"]').checkVisibility(), "「明治期」が外れた状態");
         const modes = await visibleModes(page);
         must(place === "軽井沢" ? !modes.includes("meiji") && ["map", "land", "photo"].every((m) => modes.includes(m)) : modes.length === 5, `${place}: 見かたの数が違う（この検査が何も見ていない）: ${modes}`);
         for (const m of [...modes, ...modes]) {
