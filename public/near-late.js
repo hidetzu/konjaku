@@ -58,8 +58,8 @@
     }
     function 組む() {
       if (本体) return;
-      if (!g.KonjakuNearMode) { 済み.clear(); 失敗(); return; }   // 届いたが、動かなかった
-      本体 = g.KonjakuNearMode.作る(渡す);
+      if (!g.KonjakuNearby) { 済み.clear(); 失敗(); return; }   // 届いたが、動かなかった
+      本体 = g.KonjakuNearby.作る(渡す);
       if (所) 本体.場所(所.lon, 所.lat, 所.border, 所.約束);
       本体.出す(出ている);
       本体.読む();

@@ -12,7 +12,7 @@
 //   場所を替えるときは、器ごと新しくする。遅れて届いた前の場所の答えは、
 //   外した器にしか書けないので、いまの場所に混ざらない。
 //   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
-globalThis.KonjakuDeep = function (root, arg, 口) {
+globalThis.KonjakuDeepPage = function (root, arg, 口) {
   "use strict";
   const { 戻る道, 境目を数える } = 口 ?? {};
 
@@ -690,7 +690,7 @@ globalThis.KonjakuDeep = function (root, arg, 口) {
   const root = document.getElementById("doc");
   if (!root) return;
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
-  KonjakuDeep(root, arg, {
+  KonjakuDeepPage(root, arg, {
     戻る道: (el, 行き先) => {
       KonjakuBack.wire(el, 行き先, "地図で見る");
       document.getElementById("phoneBack").href = 行き先;   // 狭い幅の「← 地図」（上の帯）

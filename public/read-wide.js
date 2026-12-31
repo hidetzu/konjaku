@@ -47,7 +47,7 @@
           s.onerror = () => { s.remove(); ng(new Error(src)); };
           document.head.append(s);
         })));
-      if (typeof globalThis.KonjakuDeep !== "function") throw new Error("deep.js が動いていない");
+      if (typeof globalThis.KonjakuDeepPage !== "function") throw new Error("deep.js が動いていない");
       return 器;
     })();
     借りた.catch(() => { 借りた = null; });   // 次に押したとき、もう一度読みに行く
@@ -108,7 +108,7 @@
     const root = document.importNode(型, true);
     root.removeAttribute("id");
     root.classList.add("reader__doc");
-    const 描けた = KonjakuDeep(root, p, {
+    const 描けた = KonjakuDeepPage(root, p, {
       戻る道: (el, 行き先) => {
         el.href = 行き先; el.textContent = "地図で見る";
         el.removeAttribute("id");   // 一覧の側にも #back がある
