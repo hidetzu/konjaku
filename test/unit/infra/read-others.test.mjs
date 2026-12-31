@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadScript, readOutsideWith } from "../lib.mjs";
 
-const page = loadScript(["infra/land.js", "infra/land/ground.js", "infra/land/gsi-elevation.js", "infra/nearby/monuments.js", "infra/nearby/walks.js", "infra/place/gsi-address-search.js"], { sessionStorage: null });
+const page = loadScript(["infra/land.js", "infra/land/ground.js", "infra/land/gsi-elevation.js", "infra/nearby/monuments.js", "infra/nearby/walks.js", "infra/place/gsi-address-search.js", "infra/place/gsi-place-name.js"], { sessionStorage: null });
 const POINT = { lon: 139.7996, lat: 35.6719 }, WORD = "深川", GSI = "https://example.test/xyz";
 const readData = (path) => JSON.parse(readFileSync(new URL(`../../../public/data/${path}`, import.meta.url), "utf8"));
 
@@ -84,10 +84,14 @@ const HIDDEN = ["139.7996", "35.6719", "position=", "まぼろし", encodeURICom
 test("読めた答えと「無い」の、どの欄にも、頼んだ場所・探した字・住所が入らない", async () => {
   const groundOf = async (readOutside) => { const ground = page.KonjakuGround.createGround({ readOutside }); return [await ground.findSoilAt(POINT), await ground.findForecastAt(POINT)]; }, searchOf = (readOutside) => page.KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside }).searchAddress("まぼろし");
   const rawOf = (readOutside) => readOutside(`https://example.test/?position=139.7996,35.6719&q=${encodeURIComponent("まぼろし")}`, { source: "soil", isNotFound: ({ status }) => status === 404 });
+  // 市区町村の表は配信元の物で、場所を送らない。頼んだ住所には数えない
+  const nameOf = (table) => (readOutside) => page.KonjakuGsiPlaceName.createGsiPlaceName({ readOutside: (url, options) => (url.startsWith("./data/") ? readOutsideWith(table)(url, options) : readOutside(url, options)) }).findAt(POINT);
+  const cities = reply({ muni: { 13108: "江東区" } }), named = reply({ results: { muniCd: "13108", lv01Nm: "豊洲三丁目" } });
   for (const [name, read, answer, states] of [
     ["読む口・読めた", rawOf, reply({ a: 1 }), ["ok"]], ["読む口・無い", rawOf, reply("", 404), ["absent"]],
     ["地盤と揺れ・読めた", groundOf, GROUND, ["ok", "ok"]], ["地盤と揺れ・無い", groundOf, NOT_FOUND, ["absent", "absent"]],
     ["住所・読めた", searchOf, SOURCES.addressSearch.good, ["ok"]], ["住所・0 件", searchOf, reply([]), ["empty"]],
+    ["町名・読めた", nameOf(cities), named, ["ok"]], ["町名・表を読めない", nameOf(reply("", 503)), named, ["partial"]], ["町名・無い", nameOf(cities), reply({}), ["empty"]],
   ]) {
     const { asked, readOutside } = openWith(() => answer), found = await read(readOutside), text = JSON.stringify(found);
     assert.ok(asked.length && asked.every((url) => HIDDEN.some((part) => url.includes(part))), `${name}: 頼んだ住所に、隠す物が入っていない（この検査は何も見ていない）`);

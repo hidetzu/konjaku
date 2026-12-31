@@ -83,14 +83,13 @@ const start = (parts) => {
   const lat2px = (lat) => KonjakuGeo.y(lat, Z) * TILE;
   const px2lon = (x) => KonjakuGeo.longitude(x / TILE, Z);
   const px2lat = (y) => KonjakuGeo.latitude(y / TILE, Z);
-  const { createPoint, isSamePoint } = KonjakuPoint;
-  // 地図の真ん中の点。世界の外まで引いたときは、端の点にする
-  const centerPoint = () => createPoint({ lon: Math.max(-180, Math.min(180, px2lon(cx))), lat: px2lat(cy) });
+  const { isSamePoint } = KonjakuPoint;
 
-  // ⚠ **いま画面の真ん中に在る座標**。⚠ **正本はここ 1 つ**（`.claude/rules/javascript.md`）。
   // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（URL を読む部品が読む）。
   //   ⚠ **無ければ豊洲。**⚠ **位置情報は、⚠ 押されるまで求めない。**
-  const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
+  //   URL の見かた（mode）は、まだ使わない。
+  const modeNames = [...document.querySelectorAll("#modes [data-mode]")].map((b) => b.dataset.mode);
+  const { place: linked, openedLl } = KonjakuPlaceArg.readMapQuery(new URLSearchParams(location.search), modeNames);
 
   // 保存の一覧から開いた場所か。URL に印は足さず、直前のページで見分ける。
   //   同じ URL をほかの所から開いた人には、共有リンクと名乗る。
@@ -100,22 +99,21 @@ const start = (parts) => {
   };
   // どこから始めるかは、場所を選ぶ手順（KonjakuSelectPlace）が決める。ここは、画面から読んで渡すだけ。
   //   覚えは、どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
-  const openedLl = new URLSearchParams(location.search).get("ll") ?? "";
   let remembered = parts.readPlaceMemory(), navigationType;
   try { navigationType = performance.getEntriesByType("navigation")[0]?.type; } catch { remembered = null; }
-  const initial = KonjakuSelectPlace.startPlace({ remembered, linked: arg, ll: openedLl, navigationType,
-    modeNames: [...document.querySelectorAll("#modes [data-mode]")].map((b) => b.dataset.mode), wasOnList: wasOnList() });
+  const initial = KonjakuSelectPlace.startPlace({ remembered, linked, ll: openedLl, navigationType, modeNames, wasOnList: wasOnList() });
   // 狭い幅の、板の高さと見かた（下の「狭い幅の板」）。
   let heightMode = initial.isAnswerOpen ? "hint" : "map";
   let currentMode = initial.mode;
-  let cx = lon2px(initial.place.point.lon);
-  let cy = lat2px(initial.place.point.lat);
+  // 地図の真ん中。正本は、ここ 1 つ
+  const camera = KonjakuPosition.createCamera({ point: initial.place.point,
+    toPixel: ({ lon, lat }) => ({ x: lon2px(lon), y: lat2px(lat) }), toPoint: ({ x, y }) => ({ lon: px2lon(x), lat: px2lat(y) }) });
 
   // 選んだ場所 { point, origin }。origin（どこから来たか）の正本は、ここ 1 つ。字は KonjakuAnswer.WHERE、計測に送る入口は toEntryPoint が決める。
-  //   点は、地図を動かしたあとに centerPoint で作る。URL や検索の点をそのまま入れると、地図の点とごくわずかに違い、「印の在る所の答え」と見分けられない。
-  const placeAt = (origin) => KonjakuSelectPlace.selectPlace(centerPoint(), origin);
+  //   点は、地図を動かしたあとに camera.point で作る。URL や検索の点をそのまま入れると、地図の点とごくわずかに違い、「印の在る所の答え」と見分けられない。
+  const placeAt = (origin) => KonjakuSelectPlace.selectPlace(camera.point(), origin);
   let place = placeAt(initial.place.origin);
-  const position = KonjakuPosition.createPosition({ readPoint: centerPoint });   // 場所が変わったことを知らせる口
+  const position = KonjakuPosition.createPosition({ readPoint: camera.point });   // 場所が変わったことを知らせる口
   const answerNotice = KonjakuAnswerPoint.createAnswerNotice({ onPlace: position.onPlace, answerPoint: parts.answerPoint, answerBorder: parts.answerBorder });   // 場所が決まると調べ、答えを知らせる口
   let askedOrigin = place.origin;   // いま調べている場所の origin。place は、まだ調べ始めていない場所のことが在る
   const namePin = () => pin.setAttribute("aria-label", KonjakuAnswer.WHERE[place.origin]);
@@ -194,7 +192,7 @@ const start = (parts) => {
     const searchBar = $("bar");
     return (getComputedStyle(searchBar).visibility === "visible" ? searchBar : document.querySelector(".brand")).getBoundingClientRect().bottom;
   };
-  // 押した所へすべっているあいだだけ在る。cx・cy はもう着く所で、描くときだけ、残っている分をずらす。
+  // 押した所へすべっているあいだだけ在る。真ん中はもう着く所に在り、描くときだけ、残っている分をずらす。
   //   x・y は初めの残り（px）、始は始めた時刻。触られて止まっているあいだは、番が 0。
   let glide = null, mapHint = null;   // mapHint は、印や色の名（下の「動かす」で作る）
   const remainingRatio = () => (glide.number ? KonjakuTap.rest(performance.now() - glide.begin) : glide.fraction);
@@ -258,8 +256,8 @@ const start = (parts) => {
   // いま映っている範囲（MapView）。描く物へは知らせで渡す。ここから読むのは、描くときのほかに位置が要る所だけ（答えは、描くのと別の時計で返ってくる）。
   let viewport = { left: 0, top: 0, w: 0, h: 0, z: Z, coveredTop: 0 };
   const readView = () => {
-    const w = map.clientWidth, h = map.clientHeight, fraction = glide ? remainingRatio() : 0;
-    return { left: cx - w / 2 + (fraction && glide.x * fraction), top: cy - aimY + (fraction && glide.y * fraction), w, h, z: Z, coveredTop: fieldBottom };
+    const fraction = glide ? remainingRatio() : 0;
+    return camera.viewOf({ w: map.clientWidth, h: map.clientHeight, z: Z, aimY, coveredTop: fieldBottom, offset: fraction ? { x: glide.x * fraction, y: glide.y * fraction } : { x: 0, y: 0 } });
   };
   // 地図を描き直す。描く物の並びは、終わりの「地図を描く物」と、見かたの物（layers）
   const showView = () => { viewport = readView(); position.showView(viewport); };
@@ -604,7 +602,7 @@ const start = (parts) => {
     nearby.moveTo(null);
     // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
     const asked = answerNotice.readLatest()?.point;
-    if (!asked || asked === shown?.point || !isSamePoint(asked, centerPoint())) position.discard();
+    if (!asked || asked === shown?.point || !isSamePoint(asked, camera.point())) position.discard();
     shown = null;
     if (!isPhotoMode()) { setEra(null); hideBar(); }
     drawPlace();
@@ -697,14 +695,12 @@ const start = (parts) => {
   const nearby = KonjakuNearLate.create({
     map: $("nearby"), listView: $("nearList"), label: $("nearNote"), markLegend: legendEl,
     heightLayer, heightDescription: $("heightKey"), elevation: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), onHeightChange: () => { showWaterLayer(); announceCredit(); },
-    viewportEl: () => ({ point: centerPoint(), range: { ...viewport, z: Z } }),
+    viewportEl: () => ({ point: camera.point(), range: { ...viewport, z: Z } }),
     copyTo: (point) => [lon2px(point.lon) - viewport.left, lat2px(point.lat) - viewport.top],
     isVisible: () => { const m = map.getBoundingClientRect(); return !isNarrow ? { top: 0, bottom: m.height } : { top: topEdge() - m.top, bottom: card.getBoundingClientRect().top - m.top }; },
     select: (s) => {
       fromStop();
-      const before = { x: cx, y: cy };
-      cx = lon2px(s.lon); cy = lat2px(s.lat);
-      choosePlace("map", { x: before.x - cx, y: before.y - cy }); raise();
+      choosePlace("map", camera.moveTo(s)); raise();
     },
     selected: (mark) => selectMark(mark),
     avoid: markSpots,
@@ -758,10 +754,10 @@ const start = (parts) => {
 
   // ---- 足元を調べる ----
   // 板に出ている答え。届いた知らせに、名乗り（origin）を足した物。まだ「調べています」なら null
-  //   共有・深掘りへ渡す場所も、ここの点。地図の真ん中（cx, cy）を直に渡さない。動かしてから次の答えが出るまでは、別の場所になる
+  //   共有・深掘りへ渡す場所も、ここの点。地図の真ん中を直に渡さない。動かしてから次の答えが出るまでは、別の場所になる
   let shown = null;
   // 保存する場所。いつも、印の在る所（地図の真ん中）。前の場所の答えがまだ出ていても、そちらは残さない
-  const savePoint = centerPoint;
+  const savePoint = camera.point;
   const isAtPin = (point) => !!point && isSamePoint(point, savePoint());
   // 出ている答えが、印の在る所のものか。違うあいだは、控えに区分を付けない
   const isAnswerShown = () => isAtPin(shown?.point);
@@ -837,7 +833,7 @@ const start = (parts) => {
       edgeEl.removeAttribute("aria-current");
       if (!isPhotoMode()) { setEra(null); hideBar(); }   // 前の場所の写真を残さない（「写真」では、同じ年代のまま動かす）
       drawSave();
-      isPending = !isSamePoint(found.point, centerPoint());   // 待つ間に、また動かしていることがある
+      isPending = !isSamePoint(found.point, camera.point());   // 待つ間に、また動かしていることがある
     }
     if (found.photoHistory && !before?.photoHistory) drawPhotos();
     const { retry } = placeText(), sayRetry = () => { if (retry && !prevRetry && !found.signal.aborted && shown?.signal === found.signal) refuse(retry); };
@@ -934,7 +930,7 @@ const start = (parts) => {
   // 送り方は 2 段。端末が持っている口をまず使い、無ければ写す。
   //   どちらも使えないことがある（古いブラウザ・安全でない接続）。そのときは黙らない。
   function shareUrl() {
-    const q = KonjakuPlaceArg.placeLink(shown.point, true);
+    const q = KonjakuPlaceArg.writeMapQuery({ point: shown.point, isShare: true });
     if (!q) return null;
     // ⚠ **共有から来たことが読めるように、⚠ 印を付ける**（2026-10-10。`docs/adr/0116`）。
     //   ⚠ **実測（2026-10-09・npm run gate）**: ⚠ **共有を押した 10 件に対し、
@@ -1017,48 +1013,6 @@ const start = (parts) => {
   const syncSaved = () => { loadSaved(); drawSave(); };
   addEventListener("storage", (e) => { if (e.key === KonjakuSaved.KEY || e.key === null) syncSaved(); });
   addEventListener("pageshow", (e) => { if (e.persisted) syncSaved(); });
-
-  // 市区町村コードから名前を引く表。保存するときに一度だけ読む。
-  //   一覧を開くたびには読まない（控えに名前ごと書いてある）。
-  //   作るのは scripts/build-muni.mjs。重なる名前にだけ都道府県が足してある。
-  let muniP = null;
-  function muniTable() {
-    // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
-    if (!muniP) muniP = KonjakuStatic.fetchFile("./data/muni.json").then((r) => {
-      if (r.state !== "ok") { muniP = null; return null; }
-      return r.data;
-    });
-    return muniP;
-  }
-
-  // 座標から場所の名前を聞く。国土地理院の口。
-  //   保存する瞬間に 1 回だけ呼ぶ。地図を動かすたびには呼ばない。
-  //   取れなくても保存は止めない。名前が無いだけで、戻る先の座標は残る。
-  //   これが要る理由: 同じ区分の場所は説明文がまったく同じになる。
-  //     豊洲も浦安も「かつて水面で、その後陸地にされた土地」で、一覧で見分けられない
-  //     （利用者役 3 名中 2 名が指摘。2026-08-29）。
-  //   町名だけでも足りない。「猫実」が浦安だと分からない（同 1 名）。市区町村を添える。
-  //   どちらか片方しか取れないこともある。取れたほうだけ返す。
-  async function askName({ lon, lat }) {
-    let town = null, muni = null;
-    try {
-      const u = `https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lon}`;
-      const r = await fetch(u, { signal: AbortSignal.timeout(Konjaku.TIMEOUT_MS) });
-      if (!r.ok) return null;
-      const j = await r.json();
-      const nm = j?.results?.lv01Nm;
-      // 「-」は地理院が「町名が無い」ときに返す字。名前として出さない
-      if (typeof nm === "string" && nm && nm !== "-") town = nm;
-      const cd = j?.results?.muniCd;
-      if (cd) {
-        const t = await muniTable();
-        muni = t?.muni?.[String(cd)] ?? null;
-      }
-    } catch { return null; }
-    if (!town && !muni) return null;
-    // 住所の順に並べる。片方しか無ければ、あるほうだけ
-    return [muni, town].filter(Boolean).join(" ");
-  }
 
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
   function drawSave() {
@@ -1173,8 +1127,9 @@ const start = (parts) => {
     // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
     parts.track("save_place");
     if (!isShown || !shown?.landCover) fillGround(point);
-    const nm = await askName(point);
-    if (nm) await fillSaved(point, { name: nm });
+    // 取れなくても、保存は残す。名前が無いだけで、戻る先の座標は残る
+    const name = KonjakuWords.joinPlaceName((await parts.findPlaceName(point)).value);
+    if (name) await fillSaved(point, { name });
   });
 
 
@@ -1222,7 +1177,7 @@ const start = (parts) => {
   function fromStop() {
     if (!glide) return;
     const fraction = remainingRatio();
-    cx += glide.x * fraction; cy += glide.y * fraction;
+    camera.moveBy({ x: glide.x * fraction, y: glide.y * fraction });
     cancelGlide();
   }
   // 引いたと見なす動き（px）。これより小さい動きは「叩いた」。
@@ -1235,7 +1190,7 @@ const start = (parts) => {
     if (!drag.wasDragged && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < dragDistance(e)) return;
     drag.wasDragged = true;
     fromStop();
-    cx -= e.clientX - drag.x; cy -= e.clientY - drag.y;
+    camera.moveBy({ x: drag.x - e.clientX, y: drag.y - e.clientY });
     drag.x = e.clientX; drag.y = e.clientY;
     showView();
   }
@@ -1281,7 +1236,7 @@ const start = (parts) => {
     if (mark) { selectMark(mark); return; }
     fromStop();
     const x = e.clientX - (m.left + m.width / 2), y = e.clientY - (m.top + aimY);
-    cx += x; cy += y;
+    camera.moveBy({ x, y });
     choosePlace("map", { x: -x, y: -y }); raise();
   }
   // 2 本目が触れたら、つまむ操作。地図はそこで止める。止めないと、つまむたびに場所が動く。
@@ -1341,7 +1296,7 @@ const start = (parts) => {
     e.preventDefault();
     heldArrows.add(e.key); map.dataset.keys = "";
     position.hold(); fromStop();
-    cx += step.x; cy += step.y;
+    camera.moveBy(step);
     showView();
   });
   const releaseArrow = (key) => { if (heldArrows.delete(key) && !heldArrows.size) choosePlace("map"); };
@@ -1359,7 +1314,7 @@ const start = (parts) => {
     refuse("いまいる場所を調べています");
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        cx = lon2px(p.coords.longitude); cy = lat2px(p.coords.latitude);
+        camera.moveTo({ lon: p.coords.longitude, lat: p.coords.latitude });
         choosePlace("here"); raise();
       },
       // ⚠ 出ている答えは消さない（Owner 判断）。消すと画面が空になる。
@@ -1399,8 +1354,7 @@ const start = (parts) => {
     if (!b) return;
     const row = hits._list?.[+b.dataset.i];
     if (!row) return;
-    const { point } = row;
-    cx = lon2px(point.lon); cy = lat2px(point.lat);
+    camera.moveTo(row.point);
     // 選んだ候補の字を、窓へ戻す。
     //   前は打った字のままだった（実測 2026-09-06・本番: 「静岡市」と打って
     //   「静岡市役所」を選んでも、窓は「静岡市」のまま。地図だけが市役所へ動いた）。

@@ -6,6 +6,7 @@ import * as KonjakuGsiLandCover from "../infra/land/gsi-land-cover.js";
 import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
 import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
 import * as KonjakuGsiAddressSearch from "../infra/place/gsi-address-search.js";
+import * as KonjakuGsiPlaceName from "../infra/place/gsi-place-name.js";
 import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
@@ -20,7 +21,8 @@ const photos = KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, read
 const { createLateSource } = KonjakuStatic;
 const loadReadMonuments = createLateSource("./infra/nearby/monuments.js", "createMonuments", { readOutside });
 const loadReadWalks = createLateSource("./infra/nearby/walks.js", "createWalks", { readOutside });
+const { findAt: findPlaceName } = KonjakuGsiPlaceName.createGsiPlaceName({ readOutside });
 const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside });
-KonjakuMapWiring.start({ landforms, landCovers, photos, keep, mergeRequests, loadReadMonuments, loadReadWalks, track, searchAddress, readPlaceMemory, writePlaceMemory });
+KonjakuMapWiring.start({ landforms, landCovers, photos, keep, mergeRequests, loadReadMonuments, loadReadWalks, track, searchAddress, findPlaceName, readPlaceMemory, writePlaceMemory });
 
 document.documentElement.dataset.started = "";   // 最後まで動いた印
