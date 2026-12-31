@@ -43,11 +43,12 @@ const say = (x) => {
 };
 
 head("置き場ごとの、コードの中身");
-{ // 決まり 1 つに悪い例 1 つ。その決まりで落ちることを見る
+{ // 決まりごとに悪い例を置き、その決まりで落ちることを見る
+  const samplesOf = (kind) => [KINDS[kind].sample].flat();
   const silent = [], flags = (files) => inspect(Object.fromEntries(Object.entries(files).map(([f, s]) => [f, readCode(s, f)])));
   for (const l of LAYERS) {
     if (layerOf(l.sample) !== l) silent.push(`${l.name} の例の置き場が違う`);
-    for (const kind of l.never) if (!flags({ [l.sample]: KINDS[kind].sample }).broken.some((x) => x.startsWith(`${l.sample} ⇒ ${kind}: `))) silent.push(`${l.name} の「${kind}」`);
+    for (const kind of l.never) for (const sample of samplesOf(kind)) if (!flags({ [l.sample]: sample }).broken.some((x) => x.startsWith(`${l.sample} ⇒ ${kind}: `))) silent.push(`${l.name} の「${kind}」: ${sample}`);
   }
   for (const a of ALLOWED_STRINGS) {   // 許した形だけを通し、同じ字でも、ほかの形なら落ちる
     const file = ["public/domain/x.js", "public/domain/land/landform.js", "public/domain/place/address-candidates.js", "public/domain/usage/usage-lists.js"].find((f) => new RegExp(a.files).test(f));
@@ -56,7 +57,7 @@ head("置き場ごとの、コードの中身");
   const twice = flags({ "public/infra/b.js": 'f("./data/x.json");', "public/infra/c.js": 'f("./data/x.json")', "public/new/d.js": "" });
   if (twice.broken.filter((x) => x.includes("同じ資料")).length !== 2) silent.push("同じ資料");
   if (twice.homeless.join() !== "public/new/d.js") silent.push("表に無い置き場");
-  const count = LAYERS.reduce((n, l) => n + l.never.length, 2 + ALLOWED_STRINGS.length);
+  const count = LAYERS.reduce((n, l) => n + l.never.flatMap(samplesOf).length, 2 + ALLOWED_STRINGS.length);
   silent.length ? bad(`悪い例を置いても落ちない決まりが在る: ${silent.join("、")}`) : ok(`どの決まりも、悪い例で落ちる（${count} 例）`);
 }
 const files = readRepoCode(), { homeless, broken } = inspect(files);
