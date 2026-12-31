@@ -30,6 +30,28 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <script src="./pages/theme.js"></script>
+<!-- 始まりのファイル（pages/*-entry.js）が最後まで動かなかったら、そう言う。ほかのファイルが何も届かなくても出るように、HTML に直に書く。4 つの画面で同じ字にする。
+     CSP を足すときは、この script を許す（hash か nonce）。止めると、読み込めなかったことを誰も言わなくなる -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if ("started" in document.documentElement.dataset) return;
+  // WebKit は、先読みに失敗した部品を覚え、読み込み直しても頼み直さない。ここで 1 度頼み直すと、忘れる
+  var parts = Array.from(document.querySelectorAll("link,script")).filter(function (e) { return e.rel === "modulepreload" || e.type === "module"; });
+  var asked = Promise.all(parts.map(function (e) { return fetch(e.href || e.src, { cache: "reload" }).catch(function () {}); }));
+  var button = document.getElementById("loadAgain"), label = button.textContent;
+  button.onclick = function () {
+    if (button.hasAttribute("aria-disabled")) return;   // disabled にすると、焦点が消える
+    button.setAttribute("aria-disabled", "true"); button.textContent = "読み直しています";
+    document.head.insertAdjacentHTML("beforeend", '<meta name="referrer" content="no-referrer">');   // 付けないと、今昔から来たことになり、戻る道を押すと今昔の外へ出る（Chromium・WebKit。history.go(0) でも同じ）
+    // 頼み直しが終わる前に読み込み直すと、WebKit は忘れない。返事が来なくても、3 秒で読み込み直す
+    Promise.race([asked, new Promise(function (done) { setTimeout(done, 3000); })]).then(function () {
+      location.reload();   // リンクにすると、URL の # から後ろ（受け取る荷物）が消える
+      setTimeout(function () { button.removeAttribute("aria-disabled"); button.textContent = label; }, 3000);   // 電波が無く、この画面が残ったとき
+    });
+  };
+  document.getElementById("loadFailed").hidden = false;
+});
+</script>
 <link rel="stylesheet" href="./pages/theme.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/deep.css">
@@ -71,6 +93,9 @@
     </details>
   </div>
 </header>
+
+<!-- 画面を読み込めなかったときに、<head> の script が出す -->
+<p class="load-failed" id="loadFailed" role="alert" hidden>画面を読み込めませんでした。<button type="button" id="loadAgain">読み直す</button></p>
 
 <article class="page" id="doc">
   <header id="head">
@@ -171,6 +196,9 @@
 <link rel="modulepreload" fetchpriority="low" href="./domain/place/url.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/point.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/back.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/deep.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/menu.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/saved-count.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/land.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/land/ground.js">
 <link rel="modulepreload" fetchpriority="low" href="./source/land/gsi-landform.js">
@@ -183,6 +211,4 @@
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/escape-html.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/words.js">
-<script type="module" src="./pages/deep.js"></script>
-<script type="module" src="./pages/saved-count.js"></script>
-<script defer src="./pages/menu.js"></script>
+<script type="module" src="./pages/deep-entry.js"></script>

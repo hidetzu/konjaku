@@ -34,7 +34,8 @@ test("広い幅だけの CSS は数えない。狭い幅にも効く物と、読
 });
 
 test("描く前に待つスクリプトは、色みを当てる 1 本だけ", () => {
-  assert.deepEqual(items.filter((x) => x.lead && x.type === "js").map((x) => x.f), ["pages/theme.js"]);
+  // 直に書いた script（読み込めなかったときの知らせ）は、取りに行く物が無いので数えない。CSS より前に在ることは script-order.test.mjs が見る
+  assert.deepEqual(items.filter((x) => x.lead && x.type === "js" && x.f).map((x) => x.f), ["pages/theme.js"]);
 });
 
 test("あとから出る物の CSS は、画面の終わりで、どのスクリプトよりも先に読む", () => {

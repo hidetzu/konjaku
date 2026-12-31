@@ -18,7 +18,7 @@ const throwOnUse = (name) => {
 //   import の行も外す。「import * as KonjakuGeo」の名は、橋の名と同じなので、呼んだ時に globalThis から引ける。要る部品は、loadScript が先に読む。
 export const asScript = (code, file) => {
   if (!/^(?:export|import) /m.test(code)) return code;
-  const bad = code.match(/^import (?!(?:\* as (?:Konjaku[\p{L}\p{N}_]*)|\{ \w+(?:, \w+)* \}) from "\.[^"]+";$).*$/mu);
+  const bad = code.match(/^import (?!"\.[^"]+";$|(?:\* as (?:Konjaku[\p{L}\p{N}_]*)|\{ \w+(?:, \w+)* \}) from "\.[^"]+";$).*$/mu);
   if (bad) throw new Error(`${file} の、この import は、検査では引けない: ${bad[0]}`);
   // 名指しで受け取る「import { placeHint }」は、相手の橋（globalThis.KonjakuHint）から同じ名を引く。create… の部品は、その名のまま globalThis に在る
   code = code.replace(/^import (\{ (?!create[A-Z]).*? \}) from "(\.[^"]+)";$/gm, (_, names, from) => {

@@ -168,3 +168,11 @@ a.brand__name:hover{color:var(--action)}
 
 /* 共有の印（箱から上へ出る矢印）。地図の「この場所を共有」と、保存した場所の「別の端末に共有」。 */
 .share__icon{width:1.25rem; height:1.25rem; flex:none}
+
+/* 画面を読み込めなかったとき（HTML に書いた script が出す）。帯のすぐ下に、ほかの物より上で出す */
+.load-failed:not([hidden]){
+  position:fixed; z-index:59; left:0; right:0; top:calc(2.75rem + env(safe-area-inset-top));
+  display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--pad-md,1rem); margin:0; padding:var(--pad-sm,.5rem) var(--page-pad,1rem);
+  background:var(--surface,Canvas); color:var(--ink,CanvasText); border-bottom:1px solid var(--line-strong,CanvasText); font-size:var(--text-sm,.875rem); line-height:1.6;
+}
+.load-failed button{min-width:var(--tap,44px); min-height:var(--tap,44px); padding:0; border:0; background:none; color:var(--action,LinkText); font:inherit; text-decoration:underline; cursor:pointer}

@@ -1794,7 +1794,7 @@ else {
     for (const [html, active] of [["index.html", ["source/verify.js", "pages/top.js"]],
                                 ["deep.html", ["source/verify.js", "pages/deep.js"]]]) {
       const src = readFileSync(join(NEXT, html), "utf8");
-      const position = (n) => src.indexOf(`./${n}"`);
+      const order = scriptsOf(src.replace(/<!--[\s\S]*?-->/g, "")), position = (n) => order.indexOf(n);   // 走る順。先読みの行の並びは、名前の順でしかない
       if (position(button) < 0) { failures.push(`${html} が ${button} を読み込んでいない`); continue; }
       for (const n of active)
         if (position(n) >= 0 && position(n) < position(button))

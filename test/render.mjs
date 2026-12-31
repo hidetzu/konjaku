@@ -22,6 +22,7 @@ import { CASES as ESC_CASES } from "./render/esc-missing.mjs";
 import { CASES as DELETE_CASES } from "./render/saved-delete.mjs";
 import { CASES as BORDER_MARK_CASES } from "./render/border-mark.mjs";
 import { CASES as ORDER_CASES } from "./render/script-order.mjs";
+import { CASES as LOAD_FAILED_CASES } from "./render/load-failed.mjs";
 import { CASES as NO_LANDFORM_CASES } from "./render/no-landform.mjs";
 import { CASES as EXTRA_PAGE_CASES } from "./render/extra-pages.mjs";
 import {
@@ -39,7 +40,7 @@ if (unknownArgs.length) {
 }
 
 // ⚠ **知らない suite を黙って無視しない**（⚠ 無視すると 0 件で緑になる）。
-const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES, ...ORDER_CASES];
+const NEXT_CASES = [...PAGE_CASES, ...PARTS_CASES, ...READ_CASES, ...SHAPE_CASES, ...PRIVACY_CASES, ...WALK_CASES, ...NEAR_CASES, ...HINT_CASES, ...BASEMAP_CASES, ...ESC_CASES, ...BORDER_MARK_CASES, ...NO_LANDFORM_CASES, ...EXTRA_PAGE_CASES, ...ORDER_CASES, ...LOAD_FAILED_CASES];
 const SUITES = { next: NEXT_CASES };
 NEXT_CASES.push(...DELETE_CASES);
 const SUITE = (process.argv.find((a) => a.startsWith("--suite=")) ?? "").split("=")[1] || null;
