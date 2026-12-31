@@ -3493,6 +3493,41 @@ CASES.push({
   },
 });
 
+// ---- 受け取るのは、押しても Enter でも 1 回だけ。待つあいだの 2 度目は受けず、焦点も外さない ----
+for (const [name, start, again] of [
+  ["ボタンを押したとき", (page) => page.locator("#recvGo").click(), "recvGo"],
+  ["欄で Enter を押したとき", (page) => page.locator("#recvIn").press("Enter"), "recvIn"],
+]) CASES.push({
+  name: `合言葉で受け取る: ${name}、待つあいだに重ねて押しても、聞くのは 1 回`,
+  path: "/take", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    let heard = 0, answer = null;
+    await page.route("**/api/handoff/*", (route) => { heard++; answer = () => route.fulfill({ status: 503, body: "" }); });
+    await page.locator("#recvIn").fill("01234567");
+    await start(page);
+    const look = () => page.evaluate(() => { const go = document.getElementById("recvGo"); return { text: go.textContent, cannotPress: go.getAttribute("aria-disabled"), opacity: getComputedStyle(go).opacity, target: document.activeElement.id, path: location.pathname + location.search }; });
+    await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取っています", "待つあいだの字");
+    // 焦点は、重ねて押す前に見る（重ねて押すと、焦点も移る）。外れるのは次に描くとき
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const { target } = await look();
+    must(target === again, `待つあいだに、焦点が外れた: ${target || "どこにも無い"}`);
+    await page.locator("#recvGo").press("Enter"); await page.locator("#recvGo").dispatchEvent("click"); await page.locator("#recvIn").press("Enter");
+    const waiting = await look();
+    must(waiting.cannotPress === "true" && waiting.opacity === "0.6", `待つあいだ、押せないことが見えない: ${JSON.stringify(waiting)}`);
+    must(waiting.path === "/take", `画面が移った: ${JSON.stringify(waiting)}`);
+    must(heard === 1, `聞いた回数が 1 でない: ${heard}`);
+    await answer();
+    await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取る", "戻った字");
+    const ended = await look();
+    must(ended.cannotPress === null && ended.opacity === "1", `終わったのに、押せない見た目のまま: ${JSON.stringify(ended)}`);
+    await start(page);
+    await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取っています", "もう一度押したときの字");
+    must(heard === 2, `終わったあとに、もう一度受け取れない: ${heard}`);
+    await answer();
+    return `重ねて押しても 1 回。焦点は ${target} のまま`;
+  },
+});
+
 // ---- 地図を開いたまま、ほかのタブで保存した場所が変わったとき（docs/adr/0065 の追記） ----
 //   前は、開いたときの一覧を丸ごと書いていたので、ほかのタブで足したものが消え、外したものが戻った。
 //   1 つの器に 2 つのタブを開いて見る。最初から浦安が 1 件入っている。
@@ -4866,7 +4901,7 @@ const doesNotCome = [
     await page.locator("#recvGo").click();
     await waitFor(page, () => document.getElementById("recvSaid").checkVisibility(), "受け取れなかった知らせ");
     const r = await page.evaluate(() => ({ notice: document.getElementById("recvSaid").textContent, field: document.getElementById("recvIn").value,
-      buttons: document.getElementById("recvGo").textContent, pressable: !document.getElementById("recvGo").disabled, target: document.activeElement.id,
+      buttons: document.getElementById("recvGo").textContent, pressable: !document.getElementById("recvGo").matches(":disabled, [aria-disabled]"), target: document.activeElement.id,
       steps: document.getElementById("recvAgain").checkVisibility(), itemCount: KonjakuSaved.load(localStorage).list.length, limit: __limit, convention: KonjakuStatic.HANDOFF_CODE_TIMEOUT_MS }));
     must(/受け取れませんでした/.test(r.notice) && r.field === handoffCode && r.buttons === "受け取る" && r.pressable && r.target === "recvGo" && !r.steps && r.itemCount === 0,
       `合言葉を残していないか、押し直せない: ${JSON.stringify(r)}`);
