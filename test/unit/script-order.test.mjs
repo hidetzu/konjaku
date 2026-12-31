@@ -123,7 +123,9 @@ test("入口が渡す部品の名と、画面が使う名が、過不足なく�
     assert.deepEqual([...passed.filter((one) => !used.includes(one)), ...added].sort(), usedIn(read(`pages/${page}`)), name);
   }
   assert.deepEqual(given("deep-entry.js", "KonjakuDeep\\.start"), namesIn(read("pages/deep.js").match(/^const start = \(\{([^}]*)\}\)/m)[1]), "くわしく画面の始まり");
-  for (const page of ["top", "deep"]) assert.doesNotMatch(read(`pages/${page}.js`), /\bparts\b(?!\.\w|\) =>)/, `${page}.js: parts.名 のほかの使い方は、名を比べられない`);
+  assert.deepEqual(given("saved-entry.js", "KonjakuSavedPage\\.start"), usedIn(read("pages/saved-page.js")), "保存一覧画面");
+  assert.deepEqual(given("take-entry.js", "KonjakuTake\\.start"), usedIn(read("pages/take.js")), "受け取り画面");
+  for (const page of ["top", "deep", "saved-page", "take"]) assert.doesNotMatch(read(`pages/${page}.js`), /\bparts\b(?!\.\w|\) =>)/, `${page}.js: parts.名 のほかの使い方は、名を比べられない`);
 });
 
 test("始まりのファイルは 1 つで、部品を全部読んだあとに、動いた印を付ける", () => {

@@ -1,7 +1,7 @@
 // くわしく画面の始まり。部品を作り、画面へ渡して、動かす。1 つでも届かなければ、どれも動かない（HTML に書いた知らせが出る）。
 //   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。infra を読んでよいのも、入口だけ
-import * as KonjakuDeepWiring from "../pages/deep-wiring.js";
 import * as KonjakuDeep from "../pages/deep.js";
+import * as KonjakuDeepWiring from "../pages/deep-wiring.js";
 import "../pages/saved-count.js";
 import "../pages/menu.js";
 import * as KonjakuLand from "../infra/land.js";
