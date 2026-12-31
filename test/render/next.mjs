@@ -6798,11 +6798,11 @@ CASES.push({
 
 {
   let 待たせる = null;
-  CASES.push({
-    // ⚠ **動かしてから次の答えが出るまで、⚠ カードには前の答えが出ている。**
-    //   ⚠ **その間に保存すると、⚠ 前の答えに、⚠ 新しい座標が付いていた**（2026-12-29 に直した）。
-    name: "次の答えを待っている間に保存しても、⚠ 出ている答えの場所が残る",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  // 動かしてから次の答えが出るまで、カードには前の答えが出ている。その間に保存すると、残るのは印の在る場所。
+  //   前の答えの区分は付けない（前の答えに、新しい座標が付いていたことがある）。
+  for (const [label, viewport, fromX] of [["スマホ", SP, 330], ["PC", PC, 1000]]) CASES.push({
+    name: `次の答えを待っている間に保存すると、印の在る場所が残り、出ている前の答えは付かない（${label}）`,
+    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
     setup: async (page) => {
       待たせる = null;
       await page.route(/experimental_landformclassification/, async (r) => { await 待たせる; await r.fallback(); });
@@ -6815,8 +6815,8 @@ CASES.push({
       try {
         // ⚠ **隣のタイルまで動かす**（⚠ 同じタイルの中だと、⚠ 取り終えたものですぐ答えが出る）
         for (let i = 0; i < 3; i++) {
-          await page.mouse.move(330, 200); await page.mouse.down();
-          await page.mouse.move(40, 200, { steps: 6 }); await page.mouse.up();
+          await page.mouse.move(fromX, 200); await page.mouse.down();
+          await page.mouse.move(fromX - 290, 200, { steps: 6 }); await page.mouse.up();
         }
         await page.waitForTimeout(600);
         const 地図 = await 印の下(page);
@@ -6824,11 +6824,13 @@ CASES.push({
         await page.locator("#save").click(); await waitForWrite(page);
         const 控え = await page.evaluate(() => KonjakuSaved.load(localStorage).list[0]);
         must(控え, "保存されていない");
-        must(同じ所(控え, 前), `「${控え.value}」に、別の場所の座標が付いた`
-          + `（答え ${前.lat},${前.lon} ／ 保存 ${控え.lat.toFixed(5)},${控え.lon.toFixed(5)}）`);
+        must(同じ所(控え, 地図), `印の在る場所でなく、前の場所が残った: ${JSON.stringify(控え)}`);
+        must(!控え.value && !控え.gloss && !控え.meiji, `前の答えに、別の場所の座標が付いた: ${JSON.stringify(控え)}`);
       } finally { 放す(); }
       await 答えが追いつく(page);
-      return "保存したのは、カードに出ていた答えの場所";
+      await 待つ(page, () => KonjakuSaved.load(localStorage).list[0]?.value, "あとから届いた区分");
+      must(await page.locator("#save").getAttribute("aria-pressed") === "true", "答えが届いたら、★ が消えた");
+      return "保存したのは、印の在る場所";
     },
   });
 }
