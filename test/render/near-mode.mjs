@@ -974,11 +974,16 @@ addCase("印の説明は、「近く」をもう 1 度押しても残り、見�
     for (let i = 0; i < 50 && !page.pending.length; i++) await page.waitForTimeout(100);
     must(page.pending.length, "地形を止められていない（この検査が何も見ていない）");
     await page.waitForTimeout(800);
-    const requested = () => [...new Set(reqs.filter((u) => components(new URL(u))))];   // 届いたのを確かめてから読むので、1 本に 2 回頼む
+    const all = () => reqs.filter((u) => components(new URL(u))), requested = () => [...new Set(all())];
     must(!requested().length, `答えが出る前に、部品を頼んでいる: ${requested()}`);
     page.stop = false; for (const r of page.pending.splice(0)) await r.abort().catch(() => {});
     for (let i = 0; i < 100 && requested().length < 12; i++) await page.waitForTimeout(100);
     must(requested().length === 12, `答えを読めなかった場所で、部品を頼んでいない: ${requested().length}`);
+    // JS は、届いたのを確かめてから読むので 2 回。CSS は 1 回。それより多くは頼まない
+    const counts = () => requested().map((u) => [new URL(u).pathname, all().filter((x) => x === u).length]), isOnce = ([file, n]) => n === (file.endsWith(".js") ? 2 : 1);
+    for (let i = 0; i < 50 && !counts().every(isOnce); i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(500);
+    must(counts().every(isOnce), `同じ部品を頼む回数が違う: ${JSON.stringify(counts().filter((c) => !isOnce(c)))}`);
     return "答えのあとに 12";
   }, { setup: async (page) => { page.stop = true; page.pending = [];
     await page.route("**/*.geojson", (r) => (page.stop ? void page.pending.push(r) : r.abort())); } });
