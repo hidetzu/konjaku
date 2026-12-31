@@ -9163,6 +9163,37 @@ CASES.push({
     return `「${r.字}」のまま`;
   },
 });
+// 上と同じあいだに、「地図だけ」のまま引いて動かしたとき。引いただけでは段が出ないので、前の場所の答えはそのまま届く。
+CASES.push({
+  name: "引いて動かした直後に前の場所の答えが届いても、「ここ」の印を押したときに、いまの場所の答えとして出さない",
+  path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 664 },
+  setup: async (page) => {
+    page.held = 0;
+    const gate = new Promise((open) => { page.release = open; });
+    await page.route("**/*.geojson", async (r) => { page.held++; await gate; await r.fallback(); });
+    // 調べ始める時計（350ms）は、検査が startAsking を呼ぶまで鳴らない
+    await page.addInitScript(() => { const original = globalThis.setTimeout;
+      globalThis.setTimeout = (f, ms, ...rest) => { if (ms !== 350) return original(f, ms, ...rest); globalThis.startAsking = f; return 0; }; });
+  },
+  async check(page) {
+    await 数まで(page, () => page.held, 1);
+    must(page.held > 0, "前の場所の返事を止められていない（この検査が何も見ていない）");
+    await page.mouse.move(280, 220); await page.mouse.down();
+    await page.mouse.move(130, 170, { steps: 6 }); await page.mouse.up();
+    must(await page.evaluate(() => !!globalThis.startAsking), "引いても、場所が替わっていない（この検査が何も見ていない）");
+    page.release();
+    await 待つ(page, () => !document.getElementById("tall").hidden, "前の場所の答え");
+    const read = () => page.evaluate(() => ({ tall: document.getElementById("app").dataset.tall, gloss: document.getElementById("gloss").textContent, waiting: KonjakuAnswer.MAP.途中 }));
+    const before = await read();
+    must(before.tall === "map" && before.gloss !== before.waiting, `前の場所の答えが届いた「地図だけ」になっていない（この検査が何も見ていない）: ${JSON.stringify(before)}`);
+    await 上げる(page);
+    const raised = await read();
+    must(raised.gloss === raised.waiting, `前の場所の答えが、いまの場所のものとして出た: ${JSON.stringify(raised)}`);
+    await page.evaluate(() => globalThis.startAsking());
+    await waitAnswer(page); await 答えが追いつく(page);
+    return `「${raised.gloss}」のあと「${(await read()).gloss}」`;
+  },
+});
 CASES.push({
   name: "答えが出たあと「地図だけ」のまま別の場所を押すと、前の場所の答えが段に出ず、保存は押した場所のもの",
   path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 664 },
