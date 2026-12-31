@@ -75,12 +75,12 @@ export const 一件ms = 10_000;               // 1 つの取得が返らない�
 
 /**
  * 続けるか、通すか、赤にするか。通信も時計も持たない（静的検査が直に呼ぶ）。
- * @param 件数   照合するファイルの数
+ * @param total   照合するファイルの数
  * @param 回     これまでの各回が「全部一致したか」（古い順の true / false）
  * @param 経過ms 始めてから、いちばん新しい回が終わるまで
  */
-export function 次の手({ 件数, 回, 経過ms }) {
-  if (!件数) return "赤";                          // 何も見ていないのに通さない
+export function 次の手({ total, 回, 経過ms }) {
+  if (!total) return "赤";                          // 何も見ていないのに通さない
   if (経過ms >= 締め切りms) return "赤";
   const 終わり = 回.slice(-要る続き);
   if (終わり.length === 要る続き && 終わり.every((x) => x === true)) return "通す";
@@ -93,25 +93,25 @@ const 短い = (latin1) => createHash("sha256").update(Buffer.from(latin1, "lati
  * 1 つ取ってくる。取れなければ `body` は `null` で、`why` に分かることを書く。
  * 本文を読み終わるまでを `一件` で切る。`止める` は全体の締め切り。
  */
-export async function 取る(url, { 一件 = 一件ms, 止める } = {}) {
+export async function fetchFile(url, { 一件 = 一件ms, 止める } = {}) {
   const 時間切れ = AbortSignal.timeout(一件);
-  let 場所 = "不明", status = null;
+  let place = "不明", status = null;
   try {
     const res = await fetch(url, { redirect: "follow",
       signal: 止める ? AbortSignal.any([時間切れ, 止める]) : 時間切れ });
     // `cf-ray` の終わりが、返した Cloudflare の場所（例: …-NRT）
-    場所 = /-([A-Z]{3})$/.exec(res.headers.get("cf-ray") ?? "")?.[1] ?? "不明";
+    place = /-([A-Z]{3})$/.exec(res.headers.get("cf-ray") ?? "")?.[1] ?? "不明";
     status = res.status;
     // ⚠ `/index.html` は `/` へ送られる。⚠ **追わないと本文が空で返る**
     //   （⚠ 実測 2026-08-29: ⚠ 空文字を「本番の中身」として読んでいた）
-    if (!res.ok) { await res.body?.cancel(); return { body: null, 場所, why: `HTTP ${status}` }; }
-    return { body: Buffer.from(await res.arrayBuffer()).toString("latin1"), 場所 };
+    if (!res.ok) { await res.body?.cancel(); return { body: null, place, why: `HTTP ${status}` }; }
+    return { body: Buffer.from(await res.arrayBuffer()).toString("latin1"), place };
   } catch (e) {
-    const 途中 = status === null ? "" : `HTTP ${status} の本文の途中で、`;
+    const partwayNote = status === null ? "" : `HTTP ${status} の本文の途中で、`;
     const why = 止める?.aborted ? "締め切りで切った"
       : 時間切れ.aborted ? `${一件 / 1000} 秒返らない`
       : `通信の失敗 ${e?.cause?.code ?? e?.code ?? e?.name ?? "不明"}`;
-    return { body: null, 場所, why: 途中 + why };
+    return { body: null, place, why: partwayNote + why };
   }
 }
 
@@ -122,38 +122,38 @@ export async function 取る(url, { 一件 = 一件ms, 止める } = {}) {
  * 取り方・時計・待ち方は差し替えられる（静的検査が、外へ出ずに回すため）。
  */
 export async function 照合する(files, url, {
-  取り方 = 取る, 今 = () => performance.now(),
-  待つ = (ms) => new Promise((r) => setTimeout(r, ms)), 記す = console.log,
+  取り方 = fetchFile, now = () => performance.now(),
+  waitFor = (ms) => new Promise((r) => setTimeout(r, ms)), 記す = console.log,
 } = {}) {
-  const 始め = 今(), 回 = [];
-  const 件数 = files.length;
+  const startedAt = now(), 回 = [];
+  const total = files.length;
   // 1 回の取り直しが長引いても、締め切りで切る
   const 止め役 = new AbortController();
-  const 時計 = setTimeout(() => 止め役.abort(), 締め切りms);
+  const timer = setTimeout(() => 止め役.abort(), 締め切りms);
   try {
     for (;;) {
-      const 手 = 次の手({ 件数, 回, 経過ms: 今() - 始め });
+      const 手 = 次の手({ total, 回, 経過ms: now() - startedAt });
       if (手 !== "続ける") return 手 === "通す";
-      if (回.length) await 待つ(間ms);
+      if (回.length) await waitFor(間ms);
       const ng = [];
       let 見た = 0;
       for (const [rel, local] of files) {
-        if (今() - 始め >= 締め切りms) break;
+        if (now() - startedAt >= 締め切りms) break;
         const g = await 取り方(url(rel), { 止める: 止め役.signal });
         見た++;
         const v = judge(rel, local, g.body);
         if (!v.ok) ng.push(`${rel}: ${v.why}`
           + (g.body === null ? `（${g.why}` : `（返ってきた ${短い(g.body)} ／ 手元 ${短い(local)}`)
-          + ` ／ 場所 ${g.場所}）`);
+          + ` ／ 場所 ${g.place}）`);
       }
-      回.push(見た === 件数 && !ng.length);
-      const 秒 = Math.round((今() - 始め) / 1000);
-      記す(回.at(-1) ? `${回.length} 回目（${秒} 秒）: ${件数} ファイルとも一致`
-        : `⚠ ${回.length} 回目（${秒} 秒）で通らなかったもの（${ng.length} 件）:`);
+      回.push(見た === total && !ng.length);
+      const seconds = Math.round((now() - startedAt) / 1000);
+      記す(回.at(-1) ? `${回.length} 回目（${seconds} 秒）: ${total} ファイルとも一致`
+        : `⚠ ${回.length} 回目（${seconds} 秒）で通らなかったもの（${ng.length} 件）:`);
       for (const l of ng) 記す(`    ${l}`);
-      if (見た < 件数) 記す(`    ⚠ 締め切りで切った。残り ${件数 - 見た} ファイルは見ていない`);
+      if (見た < total) 記す(`    ⚠ 締め切りで切った。残り ${total - 見た} ファイルは見ていない`);
     }
-  } finally { clearTimeout(時計); }
+  } finally { clearTimeout(timer); }
 }
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);

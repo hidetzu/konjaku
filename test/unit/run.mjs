@@ -9,7 +9,7 @@ import { join, relative } from "node:path";
 import { run } from "node:test";
 import { ROOT, ok, bad, head } from "../check/lib.mjs";
 
-const 結果 = async (files) => {
+const result = async (files) => {
   const 出 = [], 文句 = {};   // 文句: ファイルごとの、標準エラーに出た字
   if (!files.length) return 出;
   const 流れ = run({ files });
@@ -29,15 +29,15 @@ const 結果 = async (files) => {
 
 head("計算（node:test）");
 {
-  const 置き場 = join(ROOT, "test/unit");
-  const 在る = readdirSync(置き場, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => join(e.parentPath, e.name)).sort();
-  const files = 在る.filter((f) => f.endsWith(".test.mjs"));
-  const 流れない = 在る.filter((f) => !files.includes(f) && !["run.mjs", "lib.mjs"].includes(relative(置き場, f)));
-  const 出 = await 結果(files);
+  const storage = join(ROOT, "test/unit");
+  const present = readdirSync(storage, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => join(e.parentPath, e.name)).sort();
+  const files = present.filter((f) => f.endsWith(".test.mjs"));
+  const 流れない = present.filter((f) => !files.includes(f) && !["run.mjs", "lib.mjs"].includes(relative(storage, f)));
+  const 出 = await result(files);
   for (const r of 出) {
-    const 所 = `${relative(ROOT, r.file)}:${r.line}`;
-    if (r.飛ばした) bad(`${r.name}（${所}）: 飛ばしている`);
-    else r.通った ? ok(r.name) : bad(`${r.name}（${所}）: ${r.訳}`);
+    const spot = `${relative(ROOT, r.file)}:${r.line}`;
+    if (r.飛ばした) bad(`${r.name}（${spot}）: 飛ばしている`);
+    else r.通った ? ok(r.name) : bad(`${r.name}（${spot}）: ${r.訳}`);
   }
   for (const f of 流れない) bad(`${relative(ROOT, f)} は流れない。検査なら、名前を *.test.mjs にする`);
   if (!files.length) bad("test/unit/ に検査が 1 つも無い");

@@ -3,32 +3,32 @@
 //   広い幅は何も変えない。控えは読まない・書かない。
 (() => {
   // 切り替えの幅は brand.css / saved.html の media と同じ。
-  const 幅 = matchMedia("(max-width:699.98px)");
-  const 板 = document.getElementById("code"), 幕 = document.getElementById("phoneVeil");
+  const narrowQuery = matchMedia("(max-width:699.98px)");
+  const sheet = document.getElementById("code"), scrim = document.getElementById("phoneVeil");
   // 板と幕のほかは、重ねているあいだ、押すことも読み上げることもできない
-  const 後ろ = [...document.body.children].filter((e) => e !== 板 && e !== 幕 && !/^(SCRIPT|LINK|STYLE)$/.test(e.tagName));
+  const backdrop = [...document.body.children].filter((e) => e !== sheet && e !== scrim && !/^(SCRIPT|LINK|STYLE)$/.test(e.tagName));
 
   // 板が出ていて狭い幅なら重ね、そうでなければ戻す。何度呼んでもよい。
-  function 合わせる() {
-    const 重ねる = 幅.matches && !板.hidden;
-    幕.hidden = !重ねる;
-    for (const e of 後ろ) e.inert = 重ねる;
-    document.documentElement.classList.toggle("is-over", 重ねる);
-    if (重ねる) { 板.setAttribute("role", "dialog"); 板.setAttribute("aria-modal", "true"); }
-    else { 板.removeAttribute("role"); 板.removeAttribute("aria-modal"); }
+  function fit() {
+    const stack = narrowQuery.matches && !sheet.hidden;
+    scrim.hidden = !stack;
+    for (const e of backdrop) e.inert = stack;
+    document.documentElement.classList.toggle("is-over", stack);
+    if (stack) { sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); }
+    else { sheet.removeAttribute("role"); sheet.removeAttribute("aria-modal"); }
   }
 
   // Esc は「閉じる」と同じ。幕を押しても閉じない（docs/SPEC.md）。
   addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !e.isComposing && !幕.hidden) document.getElementById("codeClose").click();
+    if (e.key === "Escape" && !e.isComposing && !scrim.hidden) document.getElementById("codeClose").click();
   });
 
   // 幕を押しても、板からフォーカスを外さない。
-  幕.addEventListener("mousedown", (e) => e.preventDefault());
+  scrim.addEventListener("mousedown", (e) => e.preventDefault());
 
   globalThis.KonjakuSavedPhone = {
-    狭い: () => 幅.matches,
-    板を合わせる: 合わせる,
-    幅が変わったら: (f) => 幅.addEventListener("change", () => { 合わせる(); f(); }),
+    isNarrow: () => narrowQuery.matches,
+    fitSheet: fit,
+    onWidthChange: (f) => narrowQuery.addEventListener("change", () => { fit(); f(); }),
   };
 })();

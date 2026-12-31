@@ -105,9 +105,9 @@
   //   2 無ければ、来た相手のホスト名を列挙の名前へ畳む
   //   3 どちらも無ければ direct
   // ⚠ 返すのは必ず SOURCES の中の 1 つ。生の字は返さない。
-  const 流入元 = ({ from = null, referrer = "" } = {}) => {
-    const 印 = from ? FROM[String(from).toLowerCase()] : null;
-    if (印) return 印;
+  const referralSource = ({ from = null, referrer = "" } = {}) => {
+    const token = from ? FROM[String(from).toLowerCase()] : null;
+    if (token) return token;
     // ⚠ **知らない印が付いていたら、⚠ `direct` に落とさない**（2026-10-10 に直した）。
     //   ⚠ **前は、⚠ 列挙に無い `?from=` が `direct` になっていた。**
     //   ⚠ **`direct` は「どこからも来ていない」の意味で、⚠ `npm run gate` は数えない**
@@ -120,11 +120,11 @@
     //   ⚠ **順番は変えない**（⚠ 印 → ホスト名 → どちらも無い。Owner 判断 2026-09-06）。
     //     ⚠ **知らない印でも、⚠ ホスト名が読めるならそちらが正しい**
     //     （⚠ 例: `?from=note` を検索で見つけて来た人は `search`）。
-    const 知らない印 = !!from && !印;
-    if (!referrer) return 知らない印 ? "other" : "direct";
+    const hasUnknownToken = !!from && !token;
+    if (!referrer) return hasUnknownToken ? "other" : "direct";
     let host = "";
     try { host = new URL(referrer).hostname; } catch { return "other"; }
-    for (const [印, 名] of HOSTS) if (印.test(host)) return 名;
+    for (const [token, name] of HOSTS) if (token.test(host)) return name;
     return "other";
   };
 
@@ -133,45 +133,45 @@
   //   ⚠ 触れないことがある（プライベートモードなど）。そのときは印なしで進む。
   const KEY = "konjaku-visit-v1";
   // 日の境目は、日本時間の 0 時。端末の時刻帯では決めない（旅先でも、同じ時に替わる）。
-  const 日本の日付 = (now) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10);   // YYYY-MM-DD
+  const japanDate = (now) => new Date(now + 9 * 3600e3).toISOString().slice(0, 10);   // YYYY-MM-DD
   // 送るたびに呼ぶ。タブを開いたまま日をまたいでも、前の日の印を使わない。
   //   控え は、前に呼んだときの返り。置けなかった印は置き場に無いので、同じ日のあいだはこれを使う
   //   （使わないと、1 件ごとに別の訪問になる）。
-  const 訪問 = (store, { now = Date.now(), 新しいID = () => crypto.randomUUID(), 控え = null } = {}) => {
-    const day = 日本の日付(now);
-    if (!store) return { id: null, day, 新しい: false, 置けた: false };
-    let 前 = null;
-    try { 前 = JSON.parse(store.getItem(KEY) ?? "null"); } catch { 前 = null; }
-    if (前 && 前.day === day && typeof 前.id === "string" && 前.id)
-      return { id: 前.id, day, 新しい: false, 置けた: true };
-    if (控え && 控え.id && !控え.置けた && 控え.day === day) return { ...控え, 新しい: false };
-    const id = 新しいID();
+  const visit = (store, { now = Date.now(), createId = () => crypto.randomUUID(), cached: cache = null } = {}) => {
+    const day = japanDate(now);
+    if (!store) return { id: null, day, isNew: false, isStored: false };
+    let previousVisit = null;
+    try { previousVisit = JSON.parse(store.getItem(KEY) ?? "null"); } catch { previousVisit = null; }
+    if (previousVisit && previousVisit.day === day && typeof previousVisit.id === "string" && previousVisit.id)
+      return { id: previousVisit.id, day, isNew: false, isStored: true };
+    if (cache && cache.id && !cache.isStored && cache.day === day) return { ...cache, isNew: false };
+    const id = createId();
     try { store.setItem(KEY, JSON.stringify({ id, day })); }
-    catch { return { id, day, 新しい: true, 置けた: false }; }
-    return { id, day, 新しい: true, 置けた: true };
+    catch { return { id, day, isNew: true, isStored: false }; }
+    return { id, day, isNew: true, isStored: true };
   };
 
   // 送る本文を作る。列挙の外は作らない（null を返す）。
   //   ⚠ ここで弾いても、受け側でもう一度弾く。片方だけに頼らない。
-  // ⚠ **`page` と `境目` は、⚠ 同時に入れない**（2026-09-30。hidetzu/konjaku#481）。
+  // ⚠ **`page` と `border` は、⚠ 同時に入れない**（2026-09-30。hidetzu/konjaku#481）。
   //   ⚠ **`stats` の「どの画面が開かれたか」は `metadata.page` で引いている。**
   //   ⚠ **判定の行に `page` を入れると、⚠ 画面を開いた数に混ざる**
   //     （⚠ `docs/adr/0104` で踏んだのと同じ形）。
-  const 本文 = ({ event, 訪問ID = null, 流入元: 元 = "direct", 入口 = null, page = null, 境目 = null } = {}) => {
+  const body = ({ event, visitId = null, referralSource: visitSource = "direct", entry = null, page = null, border = null } = {}) => {
     if (!EVENTS.has(event)) return null;
-    if (!SOURCES.has(元)) return null;
-    if (入口 !== null && !ENTRIES.has(入口)) return null;
+    if (!SOURCES.has(visitSource)) return null;
+    if (entry !== null && !ENTRIES.has(entry)) return null;
     if (page !== null && !PAGES.has(page)) return null;
-    if (境目 !== null && !BORDERS.has(境目)) return null;
-    if (page !== null && 境目 !== null) return null;
+    if (border !== null && !BORDERS.has(border)) return null;
+    if (page !== null && border !== null) return null;
     return {
       event_type: event,
-      session_id: typeof 訪問ID === "string" && 訪問ID ? 訪問ID : null,
-      referrer: 元,
-      entry_point: 入口,
-      metadata: page ? { page } : (境目 ? { border: 境目 } : null),
+      session_id: typeof visitId === "string" && visitId ? visitId : null,
+      referrer: visitSource,
+      entry_point: entry,
+      metadata: page ? { page } : (border ? { border: border } : null),
     };
   };
 
-  g.KonjakuMeasure = { EVENTS, PAGES, ENTRIES, SOURCES, BORDERS, KEY, 流入元, 訪問, 本文 };
+  g.KonjakuMeasure = { EVENTS, PAGES, ENTRIES, SOURCES, BORDERS, KEY, referralSource, visit, body };
 })(typeof window === "undefined" ? globalThis : window);

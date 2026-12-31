@@ -480,17 +480,17 @@ head("8. CI の固定");
     // ⚠ **印を残す段が在り、⚠ 出たことを確かめた後に居ること**（⚠ 順を入れ替えない）。
     //   ⚠ **先に打つと、⚠ 出ていないものに「出た」の印が付く。**
     {
-      const 段 = [...dep.body.matchAll(/^      - name:\s*(.+?)\s*$/gm)].map((m) => m[1]);
-      const 確かめ = 段.findIndex((n) => /出たものが、手元と同じか/.test(n));
-      const 印 = 段.findIndex((n) => /版の印/.test(n));
-      印 < 0
+      const levels = [...dep.body.matchAll(/^      - name:\s*(.+?)\s*$/gm)].map((m) => m[1]);
+      const 確かめ = levels.findIndex((n) => /出たものが、手元と同じか/.test(n));
+      const mark = levels.findIndex((n) => /版の印/.test(n));
+      mark < 0
         ? bad("出したあと、⚠ 版の印を残す段が無い（⚠ 戻す先を言えない）")
         : 確かめ < 0
           ? bad("出たものを確かめる段が無い（⚠ この検査が何も見ていない）")
-          : 印 < 確かめ
-            ? bad(`版の印が、⚠ 出たことを確かめる前に来ている（${段.join(" → ")}）`
+          : mark < 確かめ
+            ? bad(`版の印が、⚠ 出たことを確かめる前に来ている（${levels.join(" → ")}）`
                 + "（⚠ **出ていないものに「出た」の印が付く**）")
-            : ok(`版の印は、⚠ 出たことを確かめた後に残す（${段[確かめ]} → ${段[印]}）`);
+            : ok(`版の印は、⚠ 出たことを確かめた後に残す（${levels[確かめ]} → ${levels[mark]}）`);
 
       // ⚠ **版は `public/about.html` の 1 か所から読むこと**（⚠ 数字を書き写さない）。
       //   ⚠ **コメントと `::error::` の字を落としてから見る**（2026-09-01。⚠ 実際に素通りした）。
@@ -532,7 +532,7 @@ head("8. CI の固定");
 // ⚠ **走者の `judge()` を直に呼ぶ**（⚠ 字面を写さない。`CLAUDE.md` §3）。
 //   ⚠ **読み込んでも外へは出ない**（⚠ 走者は「自分が起動されたときだけ」動く形にしてある）。
 {
-  const { judge, NOT_SERVED, PREPENDED, 次の手, 照合する, 取る, 間ms, 締め切りms }
+  const { judge, NOT_SERVED, PREPENDED, 次の手, 照合する, fetchFile, 間ms, 締め切りms }
     = await import("../../scripts/check-deploy.mjs");
 
   // ⚠ **配られないものを、⚠ 「届いていない」と読まない**（⚠ `_headers` は 404 になる）
@@ -568,56 +568,56 @@ head("8. CI の固定");
   // 出した直後は新旧が混ざって返る。一致したファイルが、次に古いほうへ戻ることもある。
   //   ゆるめると「たまたま 1 回そろった」で通り、きつくすると反映の遅れだけで赤くなる。
   // 各回の結果を順に渡し、「続ける」以外が出た回と、その答えを見る。1 回の取り直しは 9 秒とみなす。
-  const 回す = (一致か, 件数 = 173) => {
+  const 回す = (一致か, total = 173) => {
     const 回 = [];
     for (let 経過ms = 9000; 経過ms < 締め切りms * 2; 経過ms += 間ms + 9000) {
       回.push(一致か(回.length));
-      const 手 = 次の手({ 件数, 回, 経過ms });
+      const 手 = 次の手({ total, 回, 経過ms });
       if (手 !== "続ける") return `${手}@${回.length}`;
     }
     return "終わらない";
   };
-  const 列 = (...x) => (i) => x[i] ?? false;
+  const listItems = (...x) => (i) => x[i] ?? false;
   // 締め切りまで回せるのは 13 回（24 秒ごと。13 回目が 297 秒に終わり、次は間に合わない）
   const 待ち方 = [
-    ["続けて 2 回そろえば通る", 回す(列(true, true)), "通す@2"],
-    ["1 回そろって戻ったら、数え直す", 回す(列(true, false, true, true)), "通す@4"],
+    ["続けて 2 回そろえば通る", 回す(listItems(true, true)), "通す@2"],
+    ["1 回そろって戻ったら、数え直す", 回す(listItems(true, false, true, true)), "通す@4"],
     ["そろう・違うが交互なら、締め切りで赤", 回す((i) => i % 2 === 0), "赤@13"],
     ["ずっとそろわなければ（違う・取れない）、締め切りで赤", 回す(() => false), "赤@13"],
     ["締め切りの直前に 1 回だけそろっても、通さない", 回す((i) => i === 12), "赤@13"],
     ["締め切りの直前に続けて 2 回そろえば、通る", 回す((i) => i >= 11), "通す@13"],
     ["締め切りを過ぎてからそろっても、通さない",
-      次の手({ 件数: 173, 回: [true, true], 経過ms: 締め切りms }), "赤"],
-    ["照合するファイルが 0 件なら赤", 次の手({ 件数: 0, 回: [true, true], 経過ms: 0 }), "赤"],
+      次の手({ total: 173, 回: [true, true], 経過ms: 締め切りms }), "赤"],
+    ["照合するファイルが 0 件なら赤", 次の手({ total: 0, 回: [true, true], 経過ms: 0 }), "赤"],
   ];
-  const ずれ = 待ち方.filter(([, got, want]) => got !== want).map(([名, got, want]) => `${名}: ${got}（${want} のはず）`);
-  ずれ.length
-    ? bad(`照合の待ち方が仕様どおりでない: ${ずれ.join(" ／ ")}`)
+  const mismatches = 待ち方.filter(([, got, want]) => got !== want).map(([name, got, want]) => `${name}: ${got}（${want} のはず）`);
+  mismatches.length
+    ? bad(`照合の待ち方が仕様どおりでない: ${mismatches.join(" ／ ")}`)
     : ok(`照合は、全部そろった回が続けて 2 回で通り、締め切りで赤になる（${待ち方.length} 通り）`);
 
   // 実際に回す側。外へは出ない（取り方と時計を差し替える）。
   //   a.js は 1 回目に一致し、2 回目に古いほうへ戻る。b.js は 1 回目だけ取れない。
   {
-    const 版 = { "a.js": ["新", "古", "新", "新"], "b.js": [null, "新", "新", "新"] }, 数 = { "a.js": 0, "b.js": 0 };
+    const version = { "a.js": ["新", "古", "新", "新"], "b.js": [null, "新", "新", "新"] }, count = { "a.js": 0, "b.js": 0 };
     const 記録 = [];
     let t = 0;
     const 通った = await 照合する([["a.js", "新"], ["b.js", "新"]], (rel) => rel, {
-      取り方: async (rel) => { t += 4000; const body = 版[rel][数[rel]++];
-        return { body, 場所: "NRT", why: "HTTP 500" }; },
-      今: () => t, 待つ: async (ms) => { t += ms; }, 記す: (l) => 記録.push(l) });
-    const 字 = 記録.join("\n");
-    通った && 数["a.js"] === 4 && 数["b.js"] === 4
+      取り方: async (rel) => { t += 4000; const body = version[rel][count[rel]++];
+        return { body, place: "NRT", why: "HTTP 500" }; },
+      now: () => t, waitFor: async (ms) => { t += ms; }, 記す: (l) => 記録.push(l) });
+    const text = 記録.join("\n");
+    通った && count["a.js"] === 4 && count["b.js"] === 4
       ? ok("照合は、一致したファイルも毎回取り直す（戻ったことを見逃さない）")
-      : bad(`一致したファイルを取り直していない: 通った=${通った} 取った回数 ${JSON.stringify(数)}（4 ずつのはず）`);
-    /a\.js: .*返ってきた [0-9a-f]{12} ／ 手元 [0-9a-f]{12} ／ 場所 NRT/.test(字) && /b\.js: .*HTTP 500/.test(字)
+      : bad(`一致したファイルを取り直していない: 通った=${通った} 取った回数 ${JSON.stringify(count)}（4 ずつのはず）`);
+    /a\.js: .*返ってきた [0-9a-f]{12} ／ 手元 [0-9a-f]{12} ／ 場所 NRT/.test(text) && /b\.js: .*HTTP 500/.test(text)
       ? ok("通らなかったものは、返ってきた中身のハッシュ・状態の番号・返した場所を残す")
-      : bad(`通らなかった理由を見分けられない: ${字}`);
+      : bad(`通らなかった理由を見分けられない: ${text}`);
 
     // 1 回の取り直しが長引いても、締め切りで切る（10 秒かかる取得が 100 件 ＝ 1 回で 1000 秒）
     t = 0;
     const 遅い = await 照合する(Array.from({ length: 100 }, (_, i) => [`${i}.js`, "新"]), (rel) => rel, {
-      取り方: async () => { t += 10_000; return { body: "新", 場所: "NRT" }; },
-      今: () => t, 待つ: async (ms) => { t += ms; }, 記す: () => {} });
+      取り方: async () => { t += 10_000; return { body: "新", place: "NRT" }; },
+      now: () => t, waitFor: async (ms) => { t += ms; }, 記す: () => {} });
     !遅い && t <= 締め切りms + 10_000
       ? ok("1 回の取り直しが長引いても、締め切りで切って赤にする")
       : bad(`締め切りを越えて取り続けている: ${t / 1000} 秒・通った=${遅い}`);
@@ -626,20 +626,20 @@ head("8. CI の固定");
   {
     const srv = createServer(() => {}).listen(0, "127.0.0.1");
     await new Promise((r) => srv.once("listening", r));
-    const 答え = await Promise.race([取る(`http://127.0.0.1:${srv.address().port}/`, { 一件: 200 }),
+    const answer = await Promise.race([fetchFile(`http://127.0.0.1:${srv.address().port}/`, { 一件: 200 }),
       new Promise((r) => { setTimeout(r, 3000, null).unref(); })]);
     srv.closeAllConnections(); srv.close();
-    答え && 答え.body === null && /返らない/.test(答え.why)
+    answer && answer.body === null && /返らない/.test(answer.why)
       ? ok("返らない取得は、時間で切って「取れなかった」にする")
-      : bad(`返らない取得を待ち続けている: ${JSON.stringify(答え)}`);
+      : bad(`返らない取得を待ち続けている: ${JSON.stringify(answer)}`);
   }
   // 出す段の上限に、待つ時間が収まること（出す時間のぶんを 3 分残す）
   {
     const y = await readFile(join(ROOT, ".github/workflows/check.yml"), "utf8");
-    const 分 = Number(/^  deploy:[\s\S]*?^    timeout-minutes:\s*(\d+)/m.exec(y)?.[1]);
-    分 * 60_000 - 締め切りms >= 3 * 60_000
-      ? ok(`照合の締め切り（${締め切りms / 60_000} 分）は、出す段の上限（${分} 分）に収まる`)
-      : bad(`照合の締め切り（${締め切りms / 60_000} 分）が、出す段の上限（${分} 分）に近すぎる`
+    const minutes = Number(/^  deploy:[\s\S]*?^    timeout-minutes:\s*(\d+)/m.exec(y)?.[1]);
+    minutes * 60_000 - 締め切りms >= 3 * 60_000
+      ? ok(`照合の締め切り（${締め切りms / 60_000} 分）は、出す段の上限（${minutes} 分）に収まる`)
+      : bad(`照合の締め切り（${締め切りms / 60_000} 分）が、出す段の上限（${minutes} 分）に近すぎる`
           + "（⚠ 上限で切られると、⚠ 何が違ったかが残らない）");
   }
 }
@@ -648,33 +648,33 @@ head("8. CI の固定");
 // 実描画のケースが、書いてあるだけで何件か。走者を通さずに数える。
 //   ケースを持つファイルは、実際に歩いて集める（一覧を書き写すと、足したときに数え漏らす）。
 async function 書いてある件数() {
-  let 件 = 0;
+  let itemCount = 0;
   for (const f of readdirSync(join(ROOT, "test/render")).filter((x) => x.endsWith(".mjs")))
-    件 += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
-  return 件;
+    itemCount += (await import(pathToFileURL(join(ROOT, "test/render", f)).href)).CASES?.length ?? 0;
+  return itemCount;
 }
 
 // ── ベクトルの地図の見張り（週 1 回）が、壊れ方を見分けるか ──────────
 // 外へは出ない。偽の返事で、緑 1 通りと赤 3 通りを見る。本番の描き方が変わって見張りが動かなくなったときも、ここで分かる。
 {
   const { 見張る, 要るもの } = await import(pathToFileURL(join(ROOT, "test/vector-live-check.mjs")).href);
-  const { 地図, タイル } = await import(pathToFileURL(join(ROOT, "test/render/basemap-fake.mjs")).href);
+  const { map, tile } = await import(pathToFileURL(join(ROOT, "test/render/basemap-fake.mjs")).href);
   const 返事 = (全体) => async (_, { headers }) => {
     const [, a, b] = /bytes=(\d+)-(\d+)/.exec(headers.range).map(Number);
     return new Response(全体.subarray(a, b + 1), { status: 206, headers: { etag: '"a"' } });
   };
   // 偽物に在るのは、水面と町の名だけ
-  const 要る = 要るもの.filter(([名]) => ["水面", "町の名"].includes(名)), 違い = [];
-  for (const [何, 取る, 要, 望み] of [
-    ["読める", 返事(地図()), 要る, "✓"],
-    ["断られる", async () => new Response("", { status: 403 }), 要る, "届かない"],
-    ["通信が落ちる", async () => { throw new TypeError("fetch failed"); }, 要る, "届かない"],
-    ["地図でない中身", 返事(Buffer.alloc(20000, 65)), 要る, "形が違う"],
-    ["層の名が全部違う", 返事(地図({ 中身: タイル.知らない層 })), 要る, "層や項目が無い"],
-    ["一部の層が無い", 返事(地図()), 要るもの, "層や項目が無い"],
+  const needed = 要るもの.filter(([name]) => ["水面", "町の名"].includes(name)), 違い = [];
+  for (const [caseName, fetchFile, 要, 望み] of [
+    ["読める", 返事(map()), needed, "✓"],
+    ["断られる", async () => new Response("", { status: 403 }), needed, "届かない"],
+    ["通信が落ちる", async () => { throw new TypeError("fetch failed"); }, needed, "届かない"],
+    ["地図でない中身", 返事(Buffer.alloc(20000, 65)), needed, "形が違う"],
+    ["層の名が全部違う", 返事(map({ content: tile.知らない層 })), needed, "層や項目が無い"],
+    ["一部の層が無い", 返事(map()), 要るもの, "層や項目が無い"],
   ]) {
-    const 字 = [], 緑 = await 見張る({ 取る, 要る: 要, 間: 0, 待ち: [0], 記す: (s) => 字.push(s) });
-    if (緑 !== (望み === "✓") || !字[0].includes(望み) || 字.length !== (緑 ? 1 : 3)) 違い.push(`${何}: ${字.join(" ／ ")}`);
+    const textList = [], 緑 = await 見張る({ fetchFile, needed: 要, interval: 0, pending: [0], 記す: (s) => textList.push(s) });
+    if (緑 !== (望み === "✓") || !textList[0].includes(望み) || textList.length !== (緑 ? 1 : 3)) 違い.push(`${caseName}: ${textList.join(" ／ ")}`);
   }
   違い.length
     ? bad(`ベクトルの地図の見張りが、壊れ方を見分けない: ${違い.join(" ｜ ")}`)
@@ -821,20 +821,20 @@ async function 書いてある件数() {
     const 計画 = JSON.parse(run(scope, ["--json", ...args]));
     本数 = 計画.length;
     let 合計 = 0;
-    const 口 = new Map();
+    const responders = new Map();
     for (const p of 計画) {
       const n = Number(run(runner, ["--count", `--suite=${p.suite}`, `--group=${p.group}`,
         ...(p.shard ? [`--shard=${p.shard}`] : [])]).split(/\s+/).pop());
       if (!n) 違い.push(`${どこ}: ${p.name} が 0 件`);
       合計 += n;
       const k = `${p.suite}/${p.group}`;
-      口.set(k, [...(口.get(k) ?? []), p.shard || "1/1"]);
+      responders.set(k, [...(responders.get(k) ?? []), p.shard || "1/1"]);
     }
     // 件数が合っていても、同じ番号が 2 本あれば、ほかの番号が抜けている
-    for (const [k, v] of 口) {
+    for (const [k, v] of responders) {
       const 全部で = Number(v[0].split("/")[1]);
-      const 要る = Array.from({ length: 全部で }, (_, i) => `${i + 1}/${全部で}`);
-      if ([...v].sort().join() !== 要る.sort().join()) 違い.push(`${どこ}: ${k} の分け方が ${v.join("、")}`);
+      const needed = Array.from({ length: 全部で }, (_, i) => `${i + 1}/${全部で}`);
+      if ([...v].sort().join() !== needed.sort().join()) 違い.push(`${どこ}: ${k} の分け方が ${v.join("、")}`);
     }
     if (合計 !== 書いてある) 違い.push(`${どこ}: 計画を足すと ${合計} 件、書いてあるのは ${書いてある} 件`);
     for (const k of ["name", "id"])

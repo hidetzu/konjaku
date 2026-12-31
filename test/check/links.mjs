@@ -233,8 +233,8 @@ head("6. 外部リンク");
       tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", cwd: ROOT }).split("\0").filter(Boolean);
     } catch { bad("git ls-files が使えない（文書の参照の検査が何も見ていない）"); }
     // 外した文書を、まだ指している所。直せるときに直し、直したらここも落とす。
-    const 外した = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
-    const 残り = new Map([
+    const removed = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
+    const rest = new Map([
       ["public/land.js", "画面の組み直しと重なるので、そのあとで直す"],
       ["public/saved-page.js", "同上"],
       ["public/verify.js", "同上"],
@@ -250,21 +250,21 @@ head("6. 外部リンク");
       if (buf.includes(0)) continue;                    // バイナリは読まない
       見た++;
       let hit = 0;
-      for (const [名] of buf.toString("utf8").matchAll(/docs\/[^\s)）」`'"、。・]+\.md/g)) {
+      for (const [name] of buf.toString("utf8").matchAll(/docs\/[^\s)）」`'"、。・]+\.md/g)) {
         refs++; hit++;
-        if (外した.includes(名) && 残り.has(f)) { 使った.add(f); continue; }
-        if (存在しない例.test(名) || existsSync(join(ROOT, 名))) continue;
-        dead.push(`${f} → ${名}`);
+        if (removed.includes(name) && rest.has(f)) { 使った.add(f); continue; }
+        if (存在しない例.test(name) || existsSync(join(ROOT, name))) continue;
+        dead.push(`${f} → ${name}`);
       }
       if (hit) from++;
     }
-    const 余り = [...残り.keys()].filter((k) => !使った.has(k));
+    const 余り = [...rest.keys()].filter((k) => !使った.has(k));
     // 0 件のときは、緑の行を出さない（測っていないことを緑で言わない）。
     if (!refs) bad("コードから docs/ の文書を指している所が 1 つも無い（この検査が何も見ていない）");
     else if (dead.length) bad(`コードが、無い文書を指している: ${dead.join("、")}`);
     else if (余り.length) bad(`もう直っている所が、直し残しの一覧に在る: ${余り.join("、")}`);
     else ok(`コードから指している docs/ の文書は実在する（${refs} 箇所 / ${from} ファイル。${見た} ファイルを走査。`
-      + `直し残し ${残り.size} ファイルは、理由つきで一覧に在る）`);
+      + `直し残し ${rest.size} ファイルは、理由つきで一覧に在る）`);
   }
 
   // ⚠ **このリポジトリの Issue 番号を、コードや文書に埋めない。**
@@ -451,8 +451,8 @@ head("6. 外部リンク");
       //   ⚠ いまいる項目に `aria-current="page"` を付けている。**⚠ **押せば同じ所に留まる。**
       //   ⚠ **付いていない自己参照は、⚠ 押しても何も起きない導線**（ADR 0026）。
       if (target === self) {
-        const 印 = new RegExp(`href="\\./${target}"[^>]*aria-current="page"`).test(src[f]);
-        印 ? ok(`${f}: ./${r}（現在地）`)
+        const mark = new RegExp(`href="\\./${target}"[^>]*aria-current="page"`).test(src[f]);
+        mark ? ok(`${f}: ./${r}（現在地）`)
            : bad(`${f}: ./${r} は自分自身を指している（⚠ 現在地なら aria-current="page" を付ける）`);
       }
     }

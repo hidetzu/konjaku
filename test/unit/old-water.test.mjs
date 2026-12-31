@@ -18,7 +18,7 @@ const makeArea = (points, more = {}) => {
   return { x0: 10, y0: 10, x1: 12, y1: 12, tiles, hasUnread: false, ...more };
 };
 const { KonjakuGeo, KonjakuDisplacement } = loadScript(["domain/displacement.js", "geo.js"]);
-const pointAt = ({ x, y }) => ({ lon: KonjakuGeo.経度(x / 256, 16), lat: KonjakuGeo.緯度(y / 256, 16) });
+const pointAt = ({ x, y }) => ({ lon: KonjakuGeo.longitude(x / 256, 16), lat: KonjakuGeo.latitude(y / 256, 16) });
 const OPEN_WATER = "河川・湖沼・海面";
 const findRounded = (r) => { const v = findNearestWater(here, r, isWater); return v && { px: Math.round(v.px), east: v.x - here.x, south: v.y - here.y }; };
 
@@ -54,6 +54,6 @@ test("昔の水面: 資料に無いタイルは、水面が無いのと同じに
 });
 
 test("昔の水面の字: すぐそばと、10m ごとの距離", () => {
-  assert.equal(oldWaterLine({ 方角: "E", m: 4 }), "すぐそばに、明治期の水面があります");
-  assert.equal(oldWaterLine({ 方角: "E", m: 118 }), "東へ 120mに、明治期の水面があります");
+  assert.equal(oldWaterLine({ bearing: "E", m: 4 }), "すぐそばに、明治期の水面があります");
+  assert.equal(oldWaterLine({ bearing: "E", m: 118 }), "東へ 120mに、明治期の水面があります");
 });

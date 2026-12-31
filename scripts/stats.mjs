@@ -21,7 +21,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { 日付, 日前 } from "../record-date.js";
+import { dateString, daysAgo } from "../record-date.js";
 
 const arg = (k, d = null) => {
   const a = process.argv.find((x) => x.startsWith(`--${k}=`));
@@ -63,14 +63,14 @@ const DB = "konjaku";
 // ⚠ **日数を渡さなければ全期間**（2026-10-10 に足した）。
 //   ⚠ **`npm run gate` が全期間で読むので、⚠ あちらでも同じ定義が要る。**
 //   ⚠ **書き写すと、⚠ 片方だけ古くなる**（`CLAUDE.md` §3。⚠ 同じ問いに答える実装を 2 つ持たない）。
-const 日の縛り = (日数) => (日数 === null ? "" : `created_at >= '${日前(日数)}' AND `);
+const 日の縛り = (days) => (days === null ? "" : `created_at >= '${daysAgo(days)}' AND `);
 
-const 入口のCTE = (日数) => `訪問の入口 AS (
+const 入口のCTE = (days) => `訪問の入口 AS (
                  SELECT session_id, referrer FROM (
                    SELECT session_id, referrer,
                           ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY id) AS 番
                    FROM events_simple
-                   WHERE ${日の縛り(日数)}session_id IS NOT NULL
+                   WHERE ${日の縛り(days)}session_id IS NOT NULL
                  ) WHERE 番 = 1
                )`;
 
@@ -81,18 +81,18 @@ const 入口のCTE = (日数) => `訪問の入口 AS (
 //   ⚠ **実測（2026-10-10・全期間）**: ⚠ **80 訪問のうち 78 件は、⚠ 先頭の行の `entry_point` が NULL。**
 //   ⚠ **だから「先頭の行の入口」を見ると、⚠ ほぼ全部が「入口なし」になる。**
 // ⚠ **見るのは「最初に入口を名乗った行」。**⚠ **その訪問が、⚠ どんな URL で始まったか。**
-const 最初の入口のCTE = (日数) => `訪問の最初の入口 AS (
+const 最初の入口のCTE = (days) => `訪問の最初の入口 AS (
                  SELECT session_id, entry_point FROM (
                    SELECT session_id, entry_point,
                           ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY id) AS 番
                    FROM events_simple
-                   WHERE ${日の縛り(日数)}session_id IS NOT NULL AND entry_point IS NOT NULL
+                   WHERE ${日の縛り(days)}session_id IS NOT NULL AND entry_point IS NOT NULL
                  ) WHERE 番 = 1
                )`;
 
-const 入口を作る = (日数 = null, { 最初の入口も = false } = {}) =>
-  `WITH ${[入口のCTE(日数), ...(最初の入口も ? [最初の入口のCTE(日数)] : [])].join(",\n               ")}`;
-const 入口 = 入口を作る(DAYS);
+const 入口を作る = (days = null, { 最初の入口も = false } = {}) =>
+  `WITH ${[入口のCTE(days), ...(最初の入口も ? [最初の入口のCTE(days)] : [])].join(",\n               ")}`;
+const entry = 入口を作る(DAYS);
 
 // ⚠ **問いごとに 1 本。**⚠ **1 つの SQL に詰め込まない**（⚠ 何を見ているか読めなくなる）。
 //
@@ -108,24 +108,24 @@ const 入口 = 入口を作る(DAYS);
 //     git log --first-parent -m --format=%cs -S'record-date.js' main -- events.js
 const 問い = [
   {
-    見出し: "1. 日ごとの本数",
-    説明: "その日に何が何回起きたか。⚠ 人数ではない（同じ人が 5 回でも 5 と出る）。⚠ detail_view は数えるのをやめた。途中で無くなっても、使われなくなったのではない。⚠ 日付は日本時間。前は UTC だったので、切り替えた日は最大 9 時間ぶん少ない",
+    heading: "1. 日ごとの本数",
+    description: "その日に何が何回起きたか。⚠ 人数ではない（同じ人が 5 回でも 5 と出る）。⚠ detail_view は数えるのをやめた。途中で無くなっても、使われなくなったのではない。⚠ 日付は日本時間。前は UTC だったので、切り替えた日は最大 9 時間ぶん少ない",
     sql: `SELECT created_at AS 日, event_type AS 出来事, COUNT(*) AS n
-          FROM events_simple WHERE created_at >= '${日前(DAYS)}'
+          FROM events_simple WHERE created_at >= '${daysAgo(DAYS)}'
           GROUP BY 1, 2 ORDER BY 1 DESC, n DESC`,
   },
   {
-    見出し: "2. どこから来たか（⚠ 訪問の入口で結ぶ）",
-    説明: "?from= があればそれ、無ければ来た相手を列挙の名前へ畳んだもの。⚠ 2 行目以降が konjaku に化けても、入口のまま数える",
-    sql: `${入口}
+    heading: "2. どこから来たか（⚠ 訪問の入口で結ぶ）",
+    description: "?from= があればそれ、無ければ来た相手を列挙の名前へ畳んだもの。⚠ 2 行目以降が konjaku に化けても、入口のまま数える",
+    sql: `${entry}
           SELECT e.created_at AS 日, i.referrer AS 流入元,
                  COUNT(DISTINCT e.session_id) AS 訪問, COUNT(*) AS 本数
           FROM events_simple e JOIN 訪問の入口 i ON i.session_id = e.session_id
-          WHERE e.created_at >= '${日前(DAYS)}'
+          WHERE e.created_at >= '${daysAgo(DAYS)}'
           GROUP BY 1, 2 ORDER BY 1 DESC, 訪問 DESC`,
   },
   {
-    見出し: "3. どこまで進んだか（訪問の数）",
+    heading: "3. どこまで進んだか（訪問の数）",
     // ⚠ **「くわしく」は、⚠ 段に出さない**（2026-09-11。`docs/adr/0105`）。
     //   ⚠ **`.fold` は 700px 以上だと最初から開いている**（`public/top-card.css` の `@media`）。
     //   ⚠ **`detail_view` は押したときだけ飛んでいた**ので、⚠ **広い画面では 1 本も出なかった。**
@@ -136,8 +136,8 @@ const 問い = [
     // ⚠ **深掘りは 2 通りの記録から数える**（2026-09-08。`docs/adr/0104`）。
     //   ⚠ **いまは `page_load`（page: deep）。**⚠ **2026-09-08 より前は `deep_accessed`。**
     //   ⚠ **片方だけにすると、⚠ その日を境に深掘りが 0 になる**（⚠ 起きたことが消える。`CLAUDE.md` §1）。
-    説明: "⚠ 流入元は訪問の入口。⚠ 端末をまたぐと別の訪問になる。⚠ スマホで調べて PC で深掘りは、2 つに割れる。⚠ くわしくは段に出さない（下の「出していないもの」）",
-    sql: `${入口}
+    description: "⚠ 流入元は訪問の入口。⚠ 端末をまたぐと別の訪問になる。⚠ スマホで調べて PC で深掘りは、2 つに割れる。⚠ くわしくは段に出さない（下の「出していないもの」）",
+    sql: `${entry}
           SELECT i.referrer AS 流入元,
                  COUNT(DISTINCT e.session_id) AS 訪問,
                  COUNT(DISTINCT CASE WHEN e.event_type='map_opened'    THEN e.session_id END) AS 調べた,
@@ -148,24 +148,24 @@ const 問い = [
                  COUNT(DISTINCT CASE WHEN e.event_type='save_place'    THEN e.session_id END) AS 保存,
                  COUNT(DISTINCT CASE WHEN e.event_type='shared'        THEN e.session_id END) AS 共有
           FROM events_simple e JOIN 訪問の入口 i ON i.session_id = e.session_id
-          WHERE e.created_at >= '${日前(DAYS)}'
+          WHERE e.created_at >= '${daysAgo(DAYS)}'
           GROUP BY 1 ORDER BY 訪問 DESC`,
   },
   {
-    見出し: "4. どの入口から場所が決まったか",
+    heading: "4. どの入口から場所が決まったか",
     // ⚠ **`link` は「URL に場所が入っていた」だけ**（2026-10-10 に直した）。
     //   ⚠ **前は「共有リンクで開かれたもの」と書いていた。**⚠ **それは嘘だった。**
     //   ⚠ **実測（2026-10-10・全期間）**: ⚠ **`link` の 23 本のうち 22 本は入口が `konjaku`。**
     //     ⚠ **つまりサイト内の移動**（⚠ 地図から深掘りへ進むと `?q=` が付く）。
     //   ⚠ **保存した場所からの再訪も、⚠ こちらの検査も、⚠ 同じ `link` になる。**
-    説明: "⚠ link は URL に場所が入っていたもの。⚠ 共有リンクだけではない（⚠ サイト内の移動・保存からの再訪・こちらの検査も入る）",
+    description: "⚠ link は URL に場所が入っていたもの。⚠ 共有リンクだけではない（⚠ サイト内の移動・保存からの再訪・こちらの検査も入る）",
     sql: `SELECT created_at AS 日, event_type AS 出来事, entry_point AS 入口, COUNT(*) AS n
           FROM events_simple
-          WHERE created_at >= '${日前(DAYS)}' AND entry_point IS NOT NULL
+          WHERE created_at >= '${daysAgo(DAYS)}' AND entry_point IS NOT NULL
           GROUP BY 1, 2, 3 ORDER BY 1 DESC, n DESC`,
   },
   {
-    見出し: "5. どの画面が開かれたか",
+    heading: "5. どの画面が開かれたか",
     // ⚠ **「page_load の metadata から」と書いていたが、⚠ 事実と違った**（2026-09-08）。
     //   ⚠ **SQL は `event_type` で絞っていない。**⚠ **どの記録から来た名前かを、⚠ 表に出す**
     //     （⚠ 説明だけで補わない。`CLAUDE.md` §1）。
@@ -173,41 +173,41 @@ const 問い = [
     //     ⚠ **2026-09-08 より前の deep は `deep_accessed` が名乗っている**（⚠ 表の 出来事 に出る）。
     // ⚠ **`saved` は、途中まで少なく出ている**。
     //   保存が 1 件以上ある人の分が、計測を始めたときから届いていなかった。2026-12-29（UTC）に直した（hidetzu/konjaku#573）。
-    説明: "画面の名を持つ記録から。⚠ 2026-09-08 より前の deep は deep_accessed が名乗っている。"
+    description: "画面の名を持つ記録から。⚠ 2026-09-08 より前の deep は deep_accessed が名乗っている。"
       + "⚠ saved は、直す前の分が少ない（保存が 1 件以上ある人の分が届いていなかった。2026-12-29 に直した。その日は前と後が混ざる）",
     sql: `SELECT created_at AS 日, json_extract(metadata, '$.page') AS 画面,
                  event_type AS 出来事, COUNT(*) AS n
           FROM events_simple
-          WHERE created_at >= '${日前(DAYS)}'
+          WHERE created_at >= '${daysAgo(DAYS)}'
             AND json_extract(metadata, '$.page') IS NOT NULL
           GROUP BY 1, 2, 3 ORDER BY 1 DESC, n DESC`,
   },
   {
-    見出し: "6. 印を置けなかった行（⚠ 2 と 3 に入っていない分）",
-    説明: "端末の中に印を置けないと（プライベートモードなど）、⚠ 訪問として結べない。⚠ ここに出る分は、上の 2 つに出ていない",
+    heading: "6. 印を置けなかった行（⚠ 2 と 3 に入っていない分）",
+    description: "端末の中に印を置けないと（プライベートモードなど）、⚠ 訪問として結べない。⚠ ここに出る分は、上の 2 つに出ていない",
     sql: `SELECT created_at AS 日, referrer AS 行の出どころ, event_type AS 出来事, COUNT(*) AS 本数
           FROM events_simple
-          WHERE created_at >= '${日前(DAYS)}' AND session_id IS NULL
+          WHERE created_at >= '${daysAgo(DAYS)}' AND session_id IS NULL
           GROUP BY 1, 2, 3 ORDER BY 1 DESC, 本数 DESC`,
   },
   {
-    見出し: "7. 「土地の境目」は、どれだけ出せているか",
+    heading: "7. 「土地の境目」は、どれだけ出せているか",
     // ⚠ **分母は、⚠ 深掘りを開いて判定が出た回数**（hidetzu/konjaku#481）。
     //   ⚠ **全国の土地の割合ではない。**⚠ **実際に開かれた地点の割合**（`CLAUDE.md` §6）。
     //   ⚠ **前に 2 通り測ったが、⚠ どちらも利用者に対する出現率ではなかった**
     //     （⚠ 24 地点 29% ／ 480 点 97%。⚠ 分母が違う。`docs/adr/0092`）。
     //   ⚠ **`読めなかった` を落とさない。**⚠ **落とすと分母が縮んで、⚠ 出せた割合が高く見える。**
-    説明: "⚠ 分母は、深掘りを開いて判定が出た回数（⚠ 全国の土地の割合ではない）。⚠ ok だけが画面に出る",
+    description: "⚠ 分母は、深掘りを開いて判定が出た回数（⚠ 全国の土地の割合ではない）。⚠ ok だけが画面に出る",
     // 2026-12-30 に変えた: 読めなかったタイルが 1 枚でも在り、境目が見つからないときは「読めなかった」に数える。
     //   前は「見えない」「遠い」「足元が無い」に混じっていた。変わるのは本番に出た日から。前後をそのまま比べない。
     sql: `SELECT json_extract(metadata, '$.border') AS 判定,
                  COUNT(*) AS 本数,
                  COUNT(DISTINCT session_id) AS 訪問,
                  ROUND(100.0 * COUNT(*) / (SELECT COUNT(*) FROM events_simple
-                   WHERE created_at >= '${日前(DAYS)}'
+                   WHERE created_at >= '${daysAgo(DAYS)}'
                      AND event_type = 'border_judged'), 1) AS 割合
           FROM events_simple
-          WHERE created_at >= '${日前(DAYS)}' AND event_type = 'border_judged'
+          WHERE created_at >= '${daysAgo(DAYS)}' AND event_type = 'border_judged'
           GROUP BY 1 ORDER BY 本数 DESC`,
   },
 ];
@@ -216,17 +216,17 @@ const 問い = [
 //   ⚠ 実際にずれた: 2026-09-06。⚠ 「出来事」を 6 幅と数えて、⚠ 罫線だけ短かった）。
 const 見た目の幅 = (s) => [...String(s)]
   .reduce((n, c) => n + (/[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(c) ? 2 : 1), 0);
-const 詰める = (s, w) => String(s) + " ".repeat(Math.max(0, w - 見た目の幅(s)));
+const pack = (s, w) => String(s) + " ".repeat(Math.max(0, w - 見た目の幅(s)));
 
 const 表にする = (rows) => {
   if (!rows.length) return "  （0 件）";
-  const 列 = Object.keys(rows[0]);
-  const 幅 = 列.map((k) => Math.max(見た目の幅(k),
+  const listItems = Object.keys(rows[0]);
+  const width = listItems.map((k) => Math.max(見た目の幅(k),
     ...rows.map((r) => 見た目の幅(r[k] ?? "-"))));
-  const 行 = (v) => "  " + 列.map((k, i) => 詰める(v[k] ?? "-", 幅[i])).join("  ");
-  return [行(Object.fromEntries(列.map((k) => [k, k]))),
-          "  " + 幅.map((w) => "-".repeat(w)).join("  "),
-          ...rows.map(行)].join("\n");
+  const rowOf = (v) => "  " + listItems.map((k, i) => pack(v[k] ?? "-", width[i])).join("  ");
+  return [rowOf(Object.fromEntries(listItems.map((k) => [k, k]))),
+          "  " + width.map((w) => "-".repeat(w)).join("  "),
+          ...rows.map(rowOf)].join("\n");
 };
 
 // ⚠ **読めなかったときは、⚠ 理由を先に出す**（2026-09-08。⚠ 実際に踏んだ）。
@@ -249,18 +249,18 @@ const 表にする = (rows) => {
 // ⚠ **末尾を出すのはやめた。**⚠ **`e.message` は `Command failed: <コマンド全文>` の 1 行しか
 //   無いので、⚠ 末尾を取っても SQL が出るだけだった**（⚠ 実際にそうなった）。
 // ⚠ **「読めなかった」と「理由が返っていない」を混ぜない**（`CLAUDE.md` §1）。
-const 読めなかった理由 = (e, 上限 = 300) => {
-  const 字 = (x) => String(x ?? "").split("\n").map((t) => t.trim())
+const 読めなかった理由 = (e, limit = 300) => {
+  const textOf = (x) => String(x ?? "").split("\n").map((t) => t.trim())
     .filter((t) => t && !/^Command failed:/.test(t));
-  const 言ったこと = [...new Set([...字(e?.stderr), ...字(e?.stdout), ...字(e?.message)])];
+  const 言ったこと = [...new Set([...textOf(e?.stderr), ...textOf(e?.stdout), ...textOf(e?.message)])];
   // ⚠ **走らせた側しか持っていない印。**⚠ **相手が黙っていても、⚠ これは残る。**
-  const 印 = [
+  const failureMarks = [
     e?.code && `code=${e.code}`,
     Number.isInteger(e?.status) && `終了コード=${e.status}`,
     e?.signal && `signal=${e.signal}`,
   ].filter(Boolean);
-  const 文 = [...言ったこと, ...印].join(" ／ ");
-  return 文 ? 文.slice(0, 上限)
+  const sentence = [...言ったこと, ...failureMarks].join(" ／ ");
+  return sentence ? sentence.slice(0, limit)
     : "理由が返っていない（⚠ stderr も stdout も終了コードも空。⚠ 走らせ方のほうを疑う）";
 };
 
@@ -283,9 +283,9 @@ const 一度だけ叩く = (sql) => {
   const i = out.indexOf("[");
   if (i < 0) throw new Error(`wrangler の返りを読めない: ${out.slice(0, 200)}`);
   // results が無い返りを空の表にしない。読めなかったものが「0 件」になる。
-  const 行 = JSON.parse(out.slice(i))[0]?.results;
-  if (!Array.isArray(行)) throw new Error(`wrangler の返りに結果が無い: ${out.slice(i, i + 200)}`);
-  return 行;
+  const row = JSON.parse(out.slice(i))[0]?.results;
+  if (!Array.isArray(row)) throw new Error(`wrangler の返りに結果が無い: ${out.slice(i, i + 200)}`);
+  return row;
 };
 
 // ⚠ **1 回だけやり直す**（2026-10-10。⚠ **5 回続けて踏んだ**）。
@@ -300,20 +300,20 @@ const 一度だけ叩く = (sql) => {
 const やり直し = [];
 // ⚠ **叩く側と理由の作り手を差せるようにする**（⚠ 検査が、⚠ 本番の D1 抜きで回数を数えるため）。
 //   ⚠ **検査が同じ形を組み立て直すと、⚠ 本体を直しても検査が気づかない**（`CLAUDE.md` §9）。
-const 打つを作る = (叩く, 理由, 控え = やり直し) => (sql, 見出し = "") => {
-  try { return 叩く(sql); }
+const 打つを作る = (execute, reason, cache = やり直し) => (sql, heading = "") => {
+  try { return execute(sql); }
   catch (e) {
     if (ログインが要る(e)) throw e;   // やり直しても通らない
-    const 答え = 叩く(sql);   // ここで落ちたら、呼ぶ側が「読めなかった」を出す
-    控え.push({ 見出し, 理由: 理由(e) });   // 通ってから控える。先に控えると、落ちた分まで「通った」になる
-    return 答え;
+    const answer = execute(sql);   // ここで落ちたら、呼ぶ側が「読めなかった」を出す
+    cache.push({ heading, reason: reason(e) });   // 通ってから控える。先に控えると、落ちた分まで「通った」になる
+    return answer;
   }
 };
 const 打つ = 打つを作る(一度だけ叩く, (e) => 読めなかった理由(e, 120));
 
 // ⚠ **検査から呼べるようにする**（⚠ 幅の計算は、⚠ 目でしか分からないので数で固定する）。
 //   ⚠ **叩く側（wrangler）は呼ばない。**⚠ **本番の DB を検査が触らない。**
-export const __test = { 見た目の幅, 詰める, 表にする, 入口, 入口を作る, 問い, 読めなかった理由, 打つを作る,
+export const __test = { 見た目の幅, pack, 表にする, entry, 入口を作る, 問い, 読めなかった理由, 打つを作る,
   一度だけ叩く, ログインが要る, ログインの案内 };
 
 // ⚠ **直に走らせたときだけ、⚠ 実際に叩く。**
@@ -322,39 +322,39 @@ export const __test = { 見た目の幅, 詰める, 表にする, 入口, 入口
 const 直に走らせた = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "/").split("/").pop());
 if (直に走らせた) {
 
-  const 束 = [`計測（直近 ${DAYS} 日 ／ ${日付()} 時点）`, ""];
+  const reportLines = [`計測（直近 ${DAYS} 日 ／ ${dateString()} 時点）`, ""];
   // ⚠ **1 本落ちても、⚠ 残りの 5 本が表になって出る。**⚠ **落ちたことに気づかない**
   //   （⚠ 実際にそうなった。2026-09-14）。⚠ **何本読めなかったかを、⚠ 終わりで名乗る。**
-  let 読めなかった = 0;
+  let couldNotRead = 0;
   for (const q of 問い) {
-    if (SQL_ONLY) { 束.push(`-- ${q.見出し}`, q.sql.replace(/\s+/g, " "), ""); continue; }
-    束.push(q.見出し, `  ${q.説明}`, "");
-    try { 束.push(表にする(打つ(q.sql, q.見出し))); }
+    if (SQL_ONLY) { reportLines.push(`-- ${q.heading}`, q.sql.replace(/\s+/g, " "), ""); continue; }
+    reportLines.push(q.heading, `  ${q.description}`, "");
+    try { reportLines.push(表にする(打つ(q.sql, q.heading))); }
     catch (e) {
       // ログインが要るのは、どの問いでも同じ。1 回だけ言って、残りは叩かない。
       if (ログインが要る(e)) { console.log(`${ログインの案内}（数字は出していない）`); process.exit(1); }
-      読めなかった++; 束.push(`  ⚠ 読めなかった: ${読めなかった理由(e)}`);
+      couldNotRead++; reportLines.push(`  ⚠ 読めなかった: ${読めなかった理由(e)}`);
     }
-    束.push("");
+    reportLines.push("");
   }
   if (!SQL_ONLY) {
     // ⚠ **欠けを、⚠ 黙って通さない**（`CLAUDE.md` §1）。⚠ **出していないものより先に言う。**
-    if (読めなかった) process.exitCode = 1;
-    if (読めなかった)
-      束.push(`⚠ ${問い.length} 本のうち ${読めなかった} 本を読めなかった（⚠ 上の表は、その分だけ欠けている）`, "");
+    if (couldNotRead) process.exitCode = 1;
+    if (couldNotRead)
+      reportLines.push(`⚠ ${問い.length} 本のうち ${couldNotRead} 本を読めなかった（⚠ 上の表は、その分だけ欠けている）`, "");
     // ⚠ **やり直して通った分も名乗る**（⚠ 黙ると、⚠ どれくらい起きているか分からなくなる）
     for (const r of やり直し)
-      束.push(`⚠ やり直して通った: ${r.見出し || "（見出しなし）"}（1 回目: ${r.理由}）`);
-    if (やり直し.length) 束.push("");
+      reportLines.push(`⚠ やり直して通った: ${r.heading || "（見出しなし）"}（1 回目: ${r.reason}）`);
+    if (やり直し.length) reportLines.push("");
     // ⚠ **測っていないことを、⚠ 出さない**（`CLAUDE.md` §1）。
-    束.push("⚠ 出していないもの",
+    reportLines.push("⚠ 出していないもの",
       "  リピーター率  訪問の印は 1 日で消えるので、⚠ 「昨日も来た人」は数えられない",
       "  くわしくの率  ⚠ detail_view は数えるのをやめた。⚠ 0 は「押されなかった」ではない（⚠ 前の本数は 1 に出る。⚠ 読み物へ進んだ数は 3 の深掘り）",
       "  どこを調べたか  座標も町名も残していない",
       "  何時に見たか    日までしか持っていない",
       "  印の無い行の道のり  ⚠ 訪問として結べないので、⚠ 2 と 3 には出ない（⚠ 本数だけ 6 に出る）", "");
   }
-  const 文 = 束.join("\n");
-  console.log(文);
-  if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, 文 + "\n"); console.log(`⚠ 書き出した: ${OUT}`); }
+  const sentence = reportLines.join("\n");
+  console.log(sentence);
+  if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, sentence + "\n"); console.log(`⚠ 書き出した: ${OUT}`); }
 }

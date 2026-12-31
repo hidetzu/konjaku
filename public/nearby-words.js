@@ -7,114 +7,114 @@
 (function (g) {
   "use strict";
 
-  const 読んでいる = "この場所を調べています";
-  const { 調べ直す, 碑を読めない } = g.KonjakuAnswer.MAP;   // 部品を読めなかったとき（near-late.js）と同じ字
+  const readingText = "この場所を調べています";
+  const { retry, monumentsUnreadable } = g.KonjakuAnswer.MAP;   // 部品を読めなかったとき（near-late.js）と同じ字
 
-  const { 近すぎる, 距離の数, 範囲の数, toward } = g.KonjakuAnswer;
+  const { isTooClose, roundDistance, roundRange, toward } = g.KonjakuAnswer;
 
-  const 近くの字 = {
-    見出し: "近くにあるもの",
+  const nearbyText = {
+    heading: "近くにあるもの",
     // 何が近いのかまで言う。鍵は near.js の kind。渡すのは、方角（キー）と距離（m）
-    いちばん: {
-      border: ({ 方角, m }) => 近すぎる(m)
+    closest: {
+      border: ({ bearing, m }) => isTooClose(m)
         ? "いちばん近い土地の境目は、すぐそば"
-        : `いちばん近い土地の境目は、${toward(方角)}${距離の数(m)} 先`,
-      monument: ({ m }) => 近すぎる(m)
+        : `いちばん近い土地の境目は、${toward(bearing)}${roundDistance(m)} 先`,
+      monument: ({ m }) => isTooClose(m)
         ? "いちばん近い災害の碑は、すぐそば"
-        : `いちばん近い災害の碑は、${距離の数(m)} 先`,
+        : `いちばん近い災害の碑は、${roundDistance(m)} 先`,
     },
-    読めた中で: {
-      border: ({ 方角, m }) => 近すぎる(m)
+    closestLoaded: {
+      border: ({ bearing, m }) => isTooClose(m)
         ? "読めた中で近い土地の境目は、すぐそば"
-        : `読めた中で近い土地の境目は、${toward(方角)}${距離の数(m)} 先`,
-      monument: ({ m }) => 近すぎる(m)
+        : `読めた中で近い土地の境目は、${toward(bearing)}${roundDistance(m)} 先`,
+      monument: ({ m }) => isTooClose(m)
         ? "読めた中で近い災害の碑は、すぐそば"
-        : `読めた中で近い災害の碑は、${距離の数(m)} 先`,
+        : `読めた中で近い災害の碑は、${roundDistance(m)} 先`,
     },
-    碑: "災害の碑",
-    境目: "土地の境目",
-    出し方: ({ 範囲m, 数 }) => `${範囲の数(範囲m)}以内の碑を、近い順に ${数} つまで`,
+    monument: "災害の碑",
+    border: "土地の境目",
+    howToShow: ({ rangeM, count }) => `${roundRange(rangeM)}以内の碑を、近い順に ${count} つまで`,
   };
 
   // r は near.js の 見分ける。両方とも無いときは null（帯から「近く」を外すので、無いとも言わない）。
-  const 近く = (r) => {
-    const N = g.KonjakuNear, A = g.KonjakuAnswer, W = 近くの字;
+  const nearby = (r) => {
+    const N = g.KonjakuNear, A = g.KonjakuAnswer, W = nearbyText;
     if (r.state === N.ABSENT) return null;
-    const 碑 = r.monument.state, 境 = r.border.state;
-    const 列 = N.並べる(r);
-    const 項目 = 列.map(({ id, kind, m, 元 }) => kind === "border"
-      ? { id, 印: kind, 種類: W.境目, 名: A.BORDER.文(元.from, 元.value),
-          遠さ: A.BORDER.的({ 方角: 元.方角, m }), 説: [A.BORDER.断り] }
-      : { id, 印: kind, 種類: `${W.碑} ［${元.disasterKind}］`, 名: 元.name, 遠さ: A.距離の字(m),
-          説: A.MONUMENT.説明(元) });
+    const monument = r.monument.state, boundary = r.border.state;
+    const listItems = N.arrange(r);
+    const items = listItems.map(({ id, kind, m, original }) => kind === "border"
+      ? { id, mark: kind, kind: W.border, name: A.BORDER.sentence(original.from, original.value),
+          distanceText: A.BORDER.directionText({ bearing: original.bearing, m }), explanation: [A.BORDER.note] }
+      : { id, mark: kind, kind: `${W.monument} ［${original.disasterKind}］`, name: original.name, distanceText: A.formatDistance(m),
+          explanation: A.MONUMENT.description(original) });
 
     // 読めなかったものは、ほかが在っても黙らない。
-    const 知らせ = [];
-    if (碑 === N.PENDING || 境 === N.PENDING) 知らせ.push(読んでいる);
-    if (碑 === N.UNREACHABLE) 知らせ.push(碑を読めない);
+    const notice = [];
+    if (monument === N.PENDING || boundary === N.PENDING) notice.push(readingText);
+    if (monument === N.UNREACHABLE) notice.push(monumentsUnreadable);
     // 境目が分からない土地では、分かっている碑のことだけを、答えの段で言う。境目には触れない
     const saysNoMonument = r.state === N.UNKNOWN;
-    if (境 === N.UNREACHABLE) 知らせ.push(A.BORDER.読めない);
+    if (boundary === N.UNREACHABLE) notice.push(A.BORDER.failed);
     return {
-      見出し: W.見出し,
-      ひとこと: 列.length ? (N.言い切れる(r) ? W.いちばん : W.読めた中で)[列[0].kind]({ 方角: 列[0].元.方角, m: 列[0].m })
-        : saysNoMonument ? A.MONUMENT.無い(N.碑の範囲.radiusM) : null,
-      断り: 碑 === N.OK ? [A.MONUMENT_NOTE] : [],
-      項目,
-      注: 碑 === N.OK ? W.出し方({ 範囲m: N.碑の範囲.radiusM, 数: N.碑の範囲.limit }) : null,
-      知らせ,
-      調べ直す: 碑 === N.UNREACHABLE || 境 === N.UNREACHABLE ? 調べ直す : null,
-      出典: [...(碑 === N.OK || saysNoMonument ? [A.MONUMENT.出典] : []),
-        ...(境 === N.OK ? [A.BORDER.出典] : [])],
+      heading: W.heading,
+      shortNote: listItems.length ? (N.isConclusive(r) ? W.closest : W.closestLoaded)[listItems[0].kind]({ bearing: listItems[0].original.bearing, m: listItems[0].m })
+        : saysNoMonument ? A.MONUMENT.absent(N.monumentRange.radiusM) : null,
+      note: monument === N.OK ? [A.MONUMENT_NOTE] : [],
+      items,
+      remark: monument === N.OK ? W.howToShow({ rangeM: N.monumentRange.radiusM, count: N.monumentRange.limit }) : null,
+      notice,
+      retry: monument === N.UNREACHABLE || boundary === N.UNREACHABLE ? retry : null,
+      credit: [...(monument === N.OK || saysNoMonument ? [A.MONUMENT.credit] : []),
+        ...(boundary === N.OK ? [A.BORDER.credit] : [])],
     };
   };
 
-  const 散歩道の字 = {
+  const walkText = {
     // 点線は、歩ける道に見える。順番でしかないことを、番号を出すときに必ず言い、道でないことは説明の中で言う。
-    順番: "点線は、散歩道の順番です",
-    道でない: "点線は、歩く道を示すものではありません。",
-    読めない: "散歩道を、うまく読み込めませんでした",
-    目印たち: "散歩道の目印",
+    sequence: "点線は、散歩道の順番です",
+    notWalkable: "点線は、歩く道を示すものではありません。",
+    failed: "散歩道を、うまく読み込めませんでした",
+    landmarks: "散歩道の目印",
     // 番号が画面に 1 つも入らないとき
-    遠い目印: ({ 名, 方角, m }) => 近すぎる(m)
-      ? `いちばん近い目印は、${名}（すぐそば）`
-      : `いちばん近い目印は、${名}（${toward(方角)}${距離の数(m)}）`,
-    目印だけ: "この近くに、散歩道の目印があります",
+    farLandmark: ({ name, bearing, m }) => isTooClose(m)
+      ? `いちばん近い目印は、${name}（すぐそば）`
+      : `いちばん近い目印は、${name}（${toward(bearing)}${roundDistance(m)}）`,
+    landmarksOnly: "この近くに、散歩道の目印があります",
   };
 
   // r は walk.js の 見分ける。近くに無いときと、まだ返っていないときは null。
   //   返す形は 近く と同じ。描くのも同じ components/near-list。
-  const 散歩道 = (r) => {
-    const { OK, UNREACHABLE } = g.KonjakuNear, W = 散歩道の字;
+  const walk = (r) => {
+    const { OK, UNREACHABLE } = g.KonjakuNear, W = walkText;
     if (r.state !== OK && r.state !== UNREACHABLE) return null;
-    const 在る = r.state === OK;
+    const isAvailable = r.state === OK;
     return {
-      見出し: W.目印たち, ひとこと: null, 項目: [], 注: null,
-      断り: 在る ? [W.道でない] : [],
-      知らせ: 在る ? [] : [W.読めない],
-      調べ直す: 在る ? null : 調べ直す,
-      出典: 在る ? [r.note] : [],
+      heading: W.landmarks, shortNote: null, items: [], remark: null,
+      note: isAvailable ? [W.notWalkable] : [],
+      notice: isAvailable ? [] : [W.failed],
+      retry: isAvailable ? null : retry,
+      credit: isAvailable ? [r.note] : [],
     };
   };
 
   // 「近く」の画面に出す 1 つ。碑と境目に、散歩道を足す。何も無ければ null。
   //   頭 は答えの段の字。「点線は、散歩道の順番です」は、点線と同じ時に出し消しするので、ここには入れない（near-mode.js）。
   //   調べ直す口は 1 つにまとめる。目印の出典は、いちばん最後。
-  const 合わせる = (r, 道) => {
+  const fit = (r, walkPath) => {
     // 目印が在れば、「碑は無い」より、在るもののほうを言う
-    const a = r.state === g.KonjakuNear.UNKNOWN && 道.state === g.KonjakuNear.OK ? null : 近く(r), b = 散歩道(道);
+    const a = r.state === g.KonjakuNear.UNKNOWN && walkPath.state === g.KonjakuNear.OK ? null : nearby(r), b = walk(walkPath);
     if (!a && !b) return null;
-    const 知らせ = [...(a?.知らせ ?? []), ...(b?.知らせ ?? [])];
+    const notice = [...(a?.notice ?? []), ...(b?.notice ?? [])];
     return {
-      見出し: 近くの字.見出し, 頭: a?.ひとこと ?? 知らせ[0] ?? 散歩道の字.目印だけ,
-      断り: [...(b?.断り ?? []), ...(a?.断り ?? [])], 項目: a?.項目 ?? [], 注: a?.注 ?? null, 知らせ,
-      調べ直す: a?.調べ直す ?? b?.調べ直す ?? null,
-      出典: [...(a?.出典 ?? []), ...(b?.出典 ?? [])],
+      heading: nearbyText.heading, lead: a?.shortNote ?? notice[0] ?? walkText.landmarksOnly,
+      note: [...(b?.note ?? []), ...(a?.note ?? [])], items: a?.items ?? [], remark: a?.remark ?? null, notice,
+      retry: a?.retry ?? b?.retry ?? null,
+      credit: [...(a?.credit ?? []), ...(b?.credit ?? [])],
     };
   };
 
   // 土地の高さの色の説明。色を出す部品（components/near-height）へ渡す
-  const 高さの字 = { 名: "土地の高さ", 低い: "低い", 高い: "高い" };
+  const heightText = { name: "土地の高さ", lowLabel: "低い", highLabel: "高い" };
 
-  g.KonjakuNearbyWords = { 近く, 近くの字, 散歩道, 散歩道の字, 高さの字, 合わせる };
+  g.KonjakuNearbyWords = { nearby, nearbyText, walk, walkText, heightText, fit };
 })(typeof window === "undefined" ? globalThis : window);

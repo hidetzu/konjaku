@@ -12,40 +12,40 @@
   "use strict";
 
   var KEY = "konjaku:theme";
-  var 選べるもの = ["auto", "light", "dark"];
+  var CHOICES = ["auto", "light", "dark"];
 
-  function 読む() {
+  function read() {
     try {
       var v = localStorage.getItem(KEY);
-      return 選べるもの.indexOf(v) >= 0 ? v : "auto";
+      return CHOICES.indexOf(v) >= 0 ? v : "auto";
     } catch (e) {
       // 保存領域を触れない端末がある（プライベート窓など）。そのときは既定で動く。
       return "auto";
     }
   }
 
-  function 当てる(v) {
+  function apply(v) {
     var root = document.documentElement;
     if (v === "auto") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", v);
   }
 
   // ⚠ 最初の描画より前に当てる。ここから下は DOM を触らない。
-  当てる(読む());
+  apply(read());
 
-  function つなぐ() {
+  function connect() {
     var box = document.getElementById("theme"), sel = document.getElementById("themeSelect");
     if (!box || !sel) return;
-    sel.value = 読む();
+    sel.value = read();
     box.hidden = false;   // 動くまで出さない。押しても何も起きないものを置かないため
     sel.addEventListener("change", function () {
-      if (選べるもの.indexOf(sel.value) < 0) return;
+      if (CHOICES.indexOf(sel.value) < 0) return;
       try { localStorage.setItem(KEY, sel.value); } catch (e) { /* 残せなくても、この画面では効く */ }
-      当てる(sel.value);
+      apply(sel.value);
     });
   }
 
   if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", つなぐ);
-  else つなぐ();
+    document.addEventListener("DOMContentLoaded", connect);
+  else connect();
 })();

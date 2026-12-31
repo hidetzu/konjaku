@@ -2,7 +2,7 @@
 //
 // 字に印だけを付けて返し、画面の中に印の付いた要素ができないかを見る。外の資料は、すべてここで返す。
 import { NEXT_BASE, must } from "./lib.mjs";
-import { 甲, 外を返す, 置く } from "./read-wide.mjs";
+import { 甲, 外を返す, put } from "./read-wide.mjs";
 
 export const CASES = [];
 const MARKED = 'しるし<i data-mark="1">の</i>町"data-mark="2';
@@ -96,7 +96,7 @@ CASES.push({
 CASES.push({
   name: "字を無害にする部品が届かなくても、保存した場所の一覧と右の読み物が出て、名前はタグにならずに読める",
   path: "/saved", origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
-  async setup(page) { await withoutEsc(page); await 置く(page, [{ ...甲, name: MARKED }]); },
+  async setup(page) { await withoutEsc(page); await put(page, [{ ...甲, name: MARKED }]); },
   async check(page) {
     await checkStopped(page);
     const row = page.locator("#listItems .list__name").first();

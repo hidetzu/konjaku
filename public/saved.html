@@ -113,29 +113,29 @@
 <!-- 別の端末に共有する板。先に渡し方を選ぶ。選ぶまで、何も送らない。
      字は answer.js の SHARE が持つ（data-say がその名）。合言葉は引換券であって、本人確認ではない。 -->
 <section class="code" id="code" tabindex="-1" hidden aria-labelledby="codeTitle">
-  <h2 id="codeTitle" data-say="名"></h2>
-  <button class="code__back" id="codeBack" type="button" hidden><span aria-hidden="true">← </span><span data-say="合言葉で"></span></button>
+  <h2 id="codeTitle" data-say="name"></h2>
+  <button class="code__back" id="codeBack" type="button" hidden><span aria-hidden="true">← </span><span data-say="byHandoffCode"></span></button>
   <!-- 出せなかった・使えなくなった・出し直した知らせ。見出しのすぐ下に出す。空でも消さない（消すと、出たときに読み上げられないことがある）。 -->
   <p class="code__said" id="codeNote" role="status"></p>
   <div id="codeWays">
     <button class="code__way code__way--main" id="byCode" type="button">
-      <span id="byCodeText" data-say="合言葉で"></span><small data-say="合言葉とは"></small>
+      <span id="byCodeText" data-say="byHandoffCode"></span><small data-say="handoffCodeHelp"></small>
     </button>
     <button class="code__way" id="handOut" type="button">
-      <span id="handOutText" data-say="リンクを"></span><small data-say="リンクとは"></small>
+      <span id="handOutText" data-say="byLink"></span><small data-say="linkHelp"></small>
     </button>
     <!-- 写す口を分ける。共有シートの「コピー」は題と説明と URL をつなげて写すので、
          貼っても開けない。ここは URL だけを写す。 -->
-    <button class="code__copy" id="handCopy" type="button"><span id="handCopyText" data-say="コピー"></span></button>
+    <button class="code__copy" id="handCopy" type="button"><span id="handCopyText" data-say="copy"></span></button>
   </div>
   <div id="codeBody" hidden>
-      <p class="code__label" data-say="住所"></p>
+      <p class="code__label" data-say="address"></p>
       <p class="code__url" id="codeUrl"></p>
-      <p class="code__label" data-say="入れる"></p>
+      <p class="code__label" data-say="insert"></p>
       <p class="code__word" id="codeWord"></p>
       <p class="code__note" id="codeLeft"></p>
   </div>
-  <button class="code__close" id="codeClose" type="button" data-say="閉じる"></button>
+  <button class="code__close" id="codeClose" type="button" data-say="close"></button>
 </section>
 
 

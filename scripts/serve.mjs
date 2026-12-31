@@ -68,19 +68,19 @@ const 答える = async (req, res) => {
     res.end(body);
   } catch {
     // 本番と同じ。ブラウザで開いたときだけ、404.html を 404 の番号で返す（wrangler.jsonc の not_found_handling）
-    const 画面 = req.headers["sec-fetch-mode"] === "navigate" ? await readFile(join(ROOT, "404.html")).catch(() => null) : null;
-    if (画面) res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": CACHE_NONE }).end(画面);
+    const screen = req.headers["sec-fetch-mode"] === "navigate" ? await readFile(join(ROOT, "404.html")).catch(() => null) : null;
+    if (screen) res.writeHead(404, { "content-type": TYPES[".html"], "cache-control": CACHE_NONE }).end(screen);
     else res.writeHead(404).end("not found");
   }
 };
 
 // この PC からだけ開ける。相手を書かずに listen すると、同じネットワークの機械からも開ける。
 //   localhost は IPv4（127.0.0.1）にも IPv6（::1）にも引かれるので、両方で待つ。
-const 待つ = (host) => new Promise((done, fail) => {
+const listenOn = (host) => new Promise((done, fail) => {
   createServer(答える).once("error", fail).listen(PORT, host, done);
 });
-await 待つ("127.0.0.1");
-await 待つ("::1").catch((e) => {
+await listenOn("127.0.0.1");
+await listenOn("::1").catch((e) => {
   // IPv6 が無い機械では、IPv4 だけで配る。ほか（ポートが取られている など）は、これまでどおり落とす。
   if (!["EADDRNOTAVAIL", "EAFNOSUPPORT"].includes(e.code)) throw e;
 });

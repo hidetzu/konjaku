@@ -3,7 +3,7 @@
 //   const 高さ = createNearHeight(層の器, 説明の器, 言葉, 読む, 変わった);
 //     言葉 は、説明に出す { 名, 低い, 高い }
 //     読む(z, x, y) は標高タイル 1 枚。verify.js の loadImage の返り（{ state, image }）をそのまま渡す
-//     変わった() は、色が出たか消えたときに呼ぶ（出典の字を合わせるため）
+//     changed() は、色が出たか消えたときに呼ぶ（出典の字を合わせるため）
 //   高さ.出す("kanazawa", { left, top, w, h, z });   地図を動かすたびに、同じ形で呼ぶ
 //     段の無い道と null では、消す
 //
@@ -18,32 +18,32 @@
 
   const TILE = 256;
   // 標高（m）の段。この値より低ければ、その番目の色。最後の色は上限なし
-  const 段 = { kanazawa: [10, 15, 20, 25, 30, 40, 50] };
-  const 色数 = 8, 濃さ = .4;
+  const LEVELS = { kanazawa: [10, 15, 20, 25, 30, 40, 50] };
+  const COLOR_COUNT = 8, opacity = .4;
   // 10m メッシュの標高タイル（PNG）は縮尺 14 まで
-  const 最大 = 14, 無し = 2 ** 23, 多すぎ = 60;
+  const max = 14, NONE = 2 ** 23, TOO_MANY = 60;
 
-  const 作る = (tag, cls, 字) => {
+  const create = (tag, cls, text) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
-    if (字 != null) e.textContent = 字;
+    if (text != null) e.textContent = text;
     return e;
   };
 
   // 標高タイルの 1 画素。x = R·2^16 + G·2^8 + B。2^23 は「値が無い」、それより大きければ海面より低い。0.01m 単位
-  const 標高 = (r, gg, b) => {
+  const elevation = (r, gg, b) => {
     const x = r * 65536 + gg * 256 + b;
-    return x === 無し ? null : (x < 無し ? x : x - 2 ** 24) * .01;
+    return x === NONE ? null : (x < NONE ? x : x - 2 ** 24) * .01;
   };
 
-  g.createNearHeight = (層の器, 説明の器, 言葉, 読む, 変わった = () => {}) => {
-    const 層 = 作る("div", "near-height"), 控え = new Map();
-    let 道 = null, 範囲 = null, 色 = [];
+  g.createNearHeight = (layerHost, descriptionHost, words, loadHeight, changed = () => {}) => {
+    const layer = create("div", "near-height"), cache = new Map();
+    let datasetPath = null, range = null, colors = [];
 
-    const 色を読む = () => {
-      const e = 作る("i");
-      層の器.append(e);
-      色 = Array.from({ length: 色数 }, (_, i) => {
+    const readColors = () => {
+      const e = create("i");
+      layerHost.append(e);
+      colors = Array.from({ length: COLOR_COUNT }, (_, i) => {
         e.style.color = `var(--height-${i + 1})`;
         return getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).map(Number);
       });
@@ -51,109 +51,109 @@
     };
 
     // 何番目の色か。0 は「塗らない」。色みが替わっても、読み直さずに塗れるように控える
-    const 見分ける = (画素) => {
-      const 番 = new Uint8Array(TILE * TILE), 境 = 段[道];
-      for (let i = 0; i < 番.length; i++) {
-        const h = 画素[i * 4 + 3] ? 標高(画素[i * 4], 画素[i * 4 + 1], 画素[i * 4 + 2]) : null;
+    const classify = (pixels) => {
+      const levelNumbers = new Uint8Array(TILE * TILE), boundary = LEVELS[datasetPath];
+      for (let i = 0; i < levelNumbers.length; i++) {
+        const h = pixels[i * 4 + 3] ? elevation(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) : null;
         if (h === null) continue;
         let n = 0;
-        while (n < 境.length && h >= 境[n]) n++;
-        番[i] = n + 1;
+        while (n < boundary.length && h >= boundary[n]) n++;
+        levelNumbers[i] = n + 1;
       }
-      return 番;
+      return levelNumbers;
     };
-    const 塗る = (t) => {
+    const paint = (t) => {
       const p = t.el.getContext("2d"), d = p.createImageData(TILE, TILE);
-      for (let i = 0; i < t.番.length; i++) {
-        const c = 色[t.番[i] - 1];
+      for (let i = 0; i < t.number.length; i++) {
+        const c = colors[t.number[i] - 1];
         if (c) { d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = 255; }
       }
       p.putImageData(d, 0, 0);
     };
 
-    async function 入れる(t, z, x, y) {
+    async function insert(t, z, x, y) {
       try {
-        const r = await 読む(z, x, y);
+        const r = await loadHeight(z, x, y);
         t.state = r.state;
         if (r.image) {
           const c = new OffscreenCanvas(TILE, TILE).getContext("2d", { willReadFrequently: true });
           c.drawImage(r.image, 0, 0);
-          t.番 = 見分ける(c.getImageData(0, 0, TILE, TILE).data);
-          塗る(t);
+          t.number = classify(c.getImageData(0, 0, TILE, TILE).data);
+          paint(t);
         }
       } catch (e) {
         console.warn("土地の高さを出せない", e);
         t.state = "unreachable";
       }
-      if ([...控え.values()].includes(t)) 置く();   // 待つ間に消したものは、もう出さない
+      if ([...cache.values()].includes(t)) syncTiles();   // 待つ間に消したものは、もう出さない
     }
 
-    function 説明() {
-      const 箱 = 作る("div", "near-height-key"), 目盛 = 作る("p", "near-height-key__scale"), 帯 = 作る("span", "near-height-key__bar");
-      帯.setAttribute("aria-hidden", "true");
-      帯.append(...Array.from({ length: 色数 }, (_, i) => {
-        const e = 作る("i"); e.style.background = `var(--height-${i + 1})`; e.style.opacity = 濃さ; return e;
+    function description() {
+      const box = create("div", "near-height-key"), tick = create("p", "near-height-key__scale"), band = create("span", "near-height-key__bar");
+      band.setAttribute("aria-hidden", "true");
+      band.append(...Array.from({ length: COLOR_COUNT }, (_, i) => {
+        const e = create("i"); e.style.background = `var(--height-${i + 1})`; e.style.opacity = opacity; return e;
       }));
-      目盛.append(作る("span", "", 言葉.低い), 帯, 作る("span", "", 言葉.高い));
-      箱.append(作る("p", "near-height-key__name", 言葉.名), 目盛);
-      return 箱;
+      tick.append(create("span", "", words.lowLabel), band, create("span", "", words.highLabel));
+      box.append(create("p", "near-height-key__name", words.name), tick);
+      return box;
     }
 
     // 映っている分が全部そろい、色が 1 つでも在るときだけ見せる
-    function 置く() {
-      if (!範囲) return;
-      const { left, top, w, h, z } = 範囲, 段差 = Math.max(0, z - 最大), S = TILE * 2 ** 段差, 要る = new Set();
+    function syncTiles() {
+      if (!range) return;
+      const { left, top, w, h, z } = range, step = Math.max(0, z - max), S = TILE * 2 ** step, neededKeys = new Set();
       for (let x = Math.floor(left / S); x <= Math.floor((left + w) / S); x++)
         for (let y = Math.floor(top / S); y <= Math.floor((top + h) / S); y++) {
-          const 鍵 = `${z - 段差}/${x}/${y}`; 要る.add(鍵);
-          let t = 控え.get(鍵);
+          const key = `${z - step}/${x}/${y}`; neededKeys.add(key);
+          let t = cache.get(key);
           if (!t) {
-            t = { state: "pending", el: 作る("canvas", "near-height__tile") };
+            t = { state: "pending", el: create("canvas", "near-height__tile") };
             t.el.width = t.el.height = TILE;
-            控え.set(鍵, t);
-            入れる(t, z - 段差, x, y);
+            cache.set(key, t);
+            insert(t, z - step, x, y);
           }
           t.el.style.cssText = `left:${x * S - left}px;top:${y * S - top}px;width:${S}px;height:${S}px`;
-          if (!t.el.isConnected) 層.append(t.el);
+          if (!t.el.isConnected) layer.append(t.el);
         }
-      const 映る = [...要る].map((k) => 控え.get(k));
+      const inView = [...neededKeys].map((k) => cache.get(k));
       // 外れた所は外す。読めなかった所と、増えすぎた分は忘れる（戻ってきたら読み直す）
-      for (const [k, t] of 控え) if (!要る.has(k)) { t.el.remove(); if (t.state === "unreachable" || 控え.size > 多すぎ) 控え.delete(k); }
-      const ある = (s) => 映る.some((t) => t.state === s);
-      const state = ある("unreachable") ? "unreachable" : ある("pending") ? "pending" : ある("ok") ? "ok" : "absent";
+      for (const [k, t] of cache) if (!neededKeys.has(k)) { t.el.remove(); if (t.state === "unreachable" || cache.size > TOO_MANY) cache.delete(k); }
+      const exists = (s) => inView.some((t) => t.state === s);
+      const state = exists("unreachable") ? "unreachable" : exists("pending") ? "pending" : exists("ok") ? "ok" : "absent";
       // 動かして新しい所を読んでいる間は、前から出ている色を消さない。はじめの 1 回だけ、そろうまで待つ
-      const 見せる = state === "ok" || (state === "pending" && !層.hidden);
-      const 替わる = 層.hidden === 見せる;
-      層.dataset.state = state;
-      層.hidden = !見せる;
-      層.style.opacity = 濃さ;
-      if (!見せる) 説明の器.replaceChildren();
-      else if (!説明の器.firstChild) 説明の器.append(説明());
-      if (替わる) 変わった();
+      const shouldReveal = state === "ok" || (state === "pending" && !layer.hidden);
+      const willSwitch = layer.hidden === shouldReveal;
+      layer.dataset.state = state;
+      layer.hidden = !shouldReveal;
+      layer.style.opacity = opacity;
+      if (!shouldReveal) descriptionHost.replaceChildren();
+      else if (!descriptionHost.firstChild) descriptionHost.append(description());
+      if (willSwitch) changed();
     }
 
-    const 消す = () => {
-      if (!道) return;
-      道 = 範囲 = null;
-      控え.clear(); 層.replaceChildren(); 層.remove(); 説明の器.replaceChildren();
-      変わった();
+    const erase = () => {
+      if (!datasetPath) return;
+      datasetPath = range = null;
+      cache.clear(); layer.replaceChildren(); layer.remove(); descriptionHost.replaceChildren();
+      changed();
     };
 
     // 色は画素に焼いてあるので、明暗が替わったら塗り直す。読み直しはしない
-    const 塗り直す = () => { if (道) { 色を読む(); for (const t of 控え.values()) if (t.番) 塗る(t); } };
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", 塗り直す);
-    new MutationObserver(塗り直す).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const repaint = () => { if (datasetPath) { readColors(); for (const t of cache.values()) if (t.number) paint(t); } };
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
+    new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     return {
-      出す(次の道, 次の範囲) {
-        if (!Object.hasOwn(段, 次の道)) return 消す();
-        if (道 !== 次の道) {
-          消す();
-          道 = 次の道; 層.hidden = true;
-          層の器.append(層); 色を読む();
+      show(nextPath, nextRange) {
+        if (!Object.hasOwn(LEVELS, nextPath)) return erase();
+        if (datasetPath !== nextPath) {
+          erase();
+          datasetPath = nextPath; layer.hidden = true;
+          layerHost.append(layer); readColors();
         }
-        範囲 = 次の範囲;
-        置く();
+        range = nextRange;
+        syncTiles();
       },
     };
   };

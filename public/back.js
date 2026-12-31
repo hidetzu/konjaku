@@ -15,7 +15,7 @@
 (function (g) {
   "use strict";
 
-  const 同じサイトから = () => {
+  const isFromSameSite = () => {
     try { return !!document.referrer && new URL(document.referrer).origin === location.origin; }
     catch { return false; }
   };
@@ -23,23 +23,23 @@
   // el   戻る道の a 要素
   // 行き先 同じサイトから来ていないときに開く場所。戻れなかったときの逃げ先でもある
   // 字   同じサイトから来ていないときに出す言葉。呼ぶ側が決める（画面ごとに違う）
-  const wire = (el, 行き先, 字) => {
+  const wire = (el, destination, text) => {
     if (!el) return;
-    el.href = 行き先;
-    if (!同じサイトから()) { el.textContent = 字; return; }
+    el.href = destination;
+    if (!isFromSameSite()) { el.textContent = text; return; }
     el.textContent = "← ひとつ前へ";
     el.addEventListener("click", (e) => {
       e.preventDefault();
-      let 戻れた = false;
-      const 見張り = () => { 戻れた = true; };
-      addEventListener("pagehide", 見張り, { once: true });
+      let didGoBack = false;
+      const watchdog = () => { didGoBack = true; };
+      addEventListener("pagehide", watchdog, { once: true });
       history.back();
       setTimeout(() => {
-        removeEventListener("pagehide", 見張り);
-        if (!戻れた) location.href = 行き先;
+        removeEventListener("pagehide", watchdog);
+        if (!didGoBack) location.href = destination;
       }, 400);
     });
   };
 
-  g.KonjakuBack = { wire, 同じサイトから };
+  g.KonjakuBack = { wire, isFromSameSite };
 })(typeof window === "undefined" ? globalThis : window);

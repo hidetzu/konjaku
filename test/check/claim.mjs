@@ -61,34 +61,34 @@ head("名乗り");
   const ab = await readFile(join(PUB, "about.html"), "utf8");
   const q = /<h1[^>]*class="entry__q"[^>]*>([^<]+)<\/h1>/.exec(ab)?.[1]?.trim();
   const title = /<title>([^<]+)<\/title>/.exec(ab)?.[1]?.trim();
-  const 名乗り = {
+  const sourceLabel = {
     "og:title": /property="og:title" content="([^"]+)"/.exec(ab)?.[1]?.trim(),
     "twitter:title": /name="twitter:title" content="([^"]+)"/.exec(ab)?.[1]?.trim(),
   };
-  const 説明 = {
+  const description = {
     "description": /name="description" content="([^"]+)"/.exec(ab)?.[1]?.trim(),
     "og:description": /property="og:description" content="([^"]+)"/.exec(ab)?.[1]?.trim(),
     "twitter:description": /name="twitter:description" content="([^"]+)"/.exec(ab)?.[1]?.trim(),
   };
-  const 欠け = [];
-  if (!q) 欠け.push("/about の問い（h1.entry__q）を読めない（⚠ この検査が何も見ていない）");
-  if (!title) 欠け.push("/about の title を読めない");
-  for (const [k, v] of Object.entries(名乗り)) {
-    if (!v) { 欠け.push(`/about の ${k} を読めない`); continue; }
-    if (v !== title) 欠け.push(`/about の名乗りが割れている: title「${title}」／ ${k}「${v}」`);
+  const failures = [];
+  if (!q) failures.push("/about の問い（h1.entry__q）を読めない（⚠ この検査が何も見ていない）");
+  if (!title) failures.push("/about の title を読めない");
+  for (const [k, v] of Object.entries(sourceLabel)) {
+    if (!v) { failures.push(`/about の ${k} を読めない`); continue; }
+    if (v !== title) failures.push(`/about の名乗りが割れている: title「${title}」／ ${k}「${v}」`);
   }
   // ⚠ **画面の問いが、⚠ そのまま名乗りに出ていること**（⚠ 中身と共有カードを割らない）
   if (q && title && !title.includes(q))
-    欠け.push(`/about の名乗りに、画面の問い「${q}」が入っていない: 「${title}」`);
+    failures.push(`/about の名乗りに、画面の問い「${q}」が入っていない: 「${title}」`);
   // ⚠ **何ができる道具かを、⚠ 説明が言っていること**（⚠ 「このサイトについて」では分からない）
-  for (const [k, v] of Object.entries(説明)) {
-    if (!v) { 欠け.push(`/about の ${k} を読めない`); continue; }
+  for (const [k, v] of Object.entries(description)) {
+    if (!v) { failures.push(`/about の ${k} を読めない`); continue; }
     if (!/地図/.test(v) || !/空中写真/.test(v))
-      欠け.push(`/about の ${k} が、何から答えるかを言っていない: 「${v}」`);
-    if (!/昔/.test(v)) 欠け.push(`/about の ${k} が、何を知る道具かを言っていない: 「${v}」`);
+      failures.push(`/about の ${k} が、何から答えるかを言っていない: 「${v}」`);
+    if (!/昔/.test(v)) failures.push(`/about の ${k} が、何を知る道具かを言っていない: 「${v}」`);
   }
-  欠け.length
-    ? bad(欠け.join(" ／ "))
+  failures.length
+    ? bad(failures.join(" ／ "))
     : ok(`/about の名乗りは、画面の問いと揃っている（${title}）`);
 }
 
@@ -97,45 +97,45 @@ head("名乗り");
 //   渡すボタンを押すと、保存した場所はサーバに送られる。言い切ると嘘になる。
 {
   const sv = await readFile(join(PUB, "saved.html"), "utf8");
-  const 説明 = ['name="description"', 'property="og:description"', 'name="twitter:description"']
+  const description = ['name="description"', 'property="og:description"', 'name="twitter:description"']
     .map((k) => [k, new RegExp(`${k} content="([^"]+)"`).exec(sv)?.[1]?.trim()]);
-  const 欠け = 説明.filter(([, v]) => !v).map(([k]) => `${k} を読めない`);
-  const 字 = new Set(説明.map(([, v]) => v));
-  if (字.size !== 1) 欠け.push(`3 つの字が違う: ${[...字].join(" ／ ")}`);
-  for (const v of 字) {
-    if (!/使っているスマホやパソコンに残ります/.test(v ?? "")) 欠け.push(`使っているスマホやパソコンに残ると言っていない: 「${v}」`);
-    if (/この端末/.test(v ?? "")) 欠け.push(`誰の端末か伝わらない: 「${v}」`);
-    if (/だけ|送(りません|らない)/.test(v ?? "")) 欠け.push(`言い切りすぎている: 「${v}」`);
+  const failures = description.filter(([, v]) => !v).map(([k]) => `${k} を読めない`);
+  const text = new Set(description.map(([, v]) => v));
+  if (text.size !== 1) failures.push(`3 つの字が違う: ${[...text].join(" ／ ")}`);
+  for (const v of text) {
+    if (!/使っているスマホやパソコンに残ります/.test(v ?? "")) failures.push(`使っているスマホやパソコンに残ると言っていない: 「${v}」`);
+    if (/この端末/.test(v ?? "")) failures.push(`誰の端末か伝わらない: 「${v}」`);
+    if (/だけ|送(りません|らない)/.test(v ?? "")) failures.push(`言い切りすぎている: 「${v}」`);
   }
-  欠け.length ? bad(`/saved の説明文: ${欠け.join(" ／ ")}`)
+  failures.length ? bad(`/saved の説明文: ${failures.join(" ／ ")}`)
     : ok("/saved の説明文 3 つは同じ字で、この端末だけとは言い切っていない");
 }
 
 // 「○○」を押す、と案内しているボタンの名前が、/saved のボタンと同じ字であること。
 //   名前だけ変えると、無いボタンを探させる。
 {
-  const 読む = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
+  const read = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
   //   サーバに送るのは「合言葉で共有」だけ。/privacy の「押さないかぎり」も、このボタンの名で言う。
-  const 答え = await 読む("public/answer.js"), 器 = await 読む("public/saved.html");
-  const 欠け = [], 読めた = (k) => new RegExp(`const SHARE = \\{[\\s\\S]*?\\s${k}:\\s*"([^"]+)"`).exec(答え)?.[1] ?? 欠け.push(`answer.js の SHARE に ${k} が無い`);
-  const 入口 = 読めた("名"), 名 = 読めた("合言葉で");
-  if (!器.includes(`<span>${入口}</span>`)) 欠け.push(`/saved の入口のボタンが「${入口}」でない`);
-  if (!/id="byCode"[^>]*>\s*<span id="byCodeText" data-say="合言葉で">/.test(器)) 欠け.push("/saved の送るボタンが、SHARE の「合言葉で」を出していない");
+  const answer = await read("public/answer.js"), sandbox = await read("public/saved.html");
+  const failures = [], loaded = (k) => new RegExp(`const SHARE = \\{[\\s\\S]*?\\s${k}:\\s*"([^"]+)"`).exec(answer)?.[1] ?? failures.push(`answer.js の SHARE に ${k} が無い`);
+  const entry = loaded("name"), name = loaded("byHandoffCode");
+  if (!sandbox.includes(`<span>${entry}</span>`)) failures.push(`/saved の入口のボタンが「${entry}」でない`);
+  if (!/id="byCode"[^>]*>\s*<span id="byCodeText" data-say="byHandoffCode">/.test(sandbox)) failures.push("/saved の送るボタンが、SHARE の「合言葉で」を出していない");
   const 引く数 = { "public/take.html": 2, "public/privacy.html": 2, "public/about.html": 1, "docs/SPEC.md": 1 };
-  for (const [f, 数] of Object.entries(引く数)) {
-    const 字 = await 読む(f), 在る = 字.split(`「${名}」を押`).length - 1;
-    if (在る !== 数) 欠け.push(`${f} に「${名}」が ${在る} か所（${数} か所のはず）`);
-    if (字.includes(`「${入口}」を押`)) 欠け.push(`${f} が、「${入口}」を押すと送るように言っている`);
+  for (const [f, count] of Object.entries(引く数)) {
+    const text = await read(f), present = text.split(`「${name}」を押`).length - 1;
+    if (present !== count) failures.push(`${f} に「${name}」が ${present} か所（${count} か所のはず）`);
+    if (text.includes(`「${entry}」を押`)) failures.push(`${f} が、「${entry}」を押すと送るように言っている`);
   }
-  const 道 = (await 読む("public/take.html")).split(`「${入口}」の「${名}」`).length - 1;
-  if (道 !== 2) 欠け.push(`/take に、入口からの道が ${道} か所（2 か所のはず）`);
+  const path = (await read("public/take.html")).split(`「${entry}」の「${name}」`).length - 1;
+  if (path !== 2) failures.push(`/take に、入口からの道が ${path} か所（2 か所のはず）`);
   // 「5 分だけ」は、サーバの既定とも、本番の設定（既定に勝つ。書いていなければ既定のまま）とも同じ
-  const 既定 = /ttlSec:\s*(\d+)/.exec((await 読む("handoff.js")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"))?.[1], とは = 読めた("合言葉とは").toString();
-  const 本番 = /^\s*"HANDOFF_TTL_SEC":\s*"?([^",\s]*)/m.exec(await 読む("wrangler.jsonc"))?.[1] ?? 既定;
-  for (const [元, 秒] of [["handoff.js の既定", 既定], ["wrangler.jsonc の HANDOFF_TTL_SEC", 本番]])
-    if (/(\d+) 分だけ/.exec(とは)?.[1] !== String(Number(秒) / 60)) 欠け.push(`使える時間が、${元}（${秒} 秒）と合わない`);
-  欠け.length ? bad(`別の端末へ渡すボタンの名前がそろっていない: ${欠け.join(" ／ ")}`)
-    : ok(`別の端末へ渡すボタンの名前は、案内している所でも同じ字（${名}）`);
+  const 既定 = /ttlSec:\s*(\d+)/.exec((await read("handoff.js")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"))?.[1], とは = loaded("handoffCodeHelp").toString();
+  const 本番 = /^\s*"HANDOFF_TTL_SEC":\s*"?([^",\s]*)/m.exec(await read("wrangler.jsonc"))?.[1] ?? 既定;
+  for (const [original, seconds] of [["handoff.js の既定", 既定], ["wrangler.jsonc の HANDOFF_TTL_SEC", 本番]])
+    if (/(\d+) 分だけ/.exec(とは)?.[1] !== String(Number(seconds) / 60)) failures.push(`使える時間が、${original}（${seconds} 秒）と合わない`);
+  failures.length ? bad(`別の端末へ渡すボタンの名前がそろっていない: ${failures.join(" ／ ")}`)
+    : ok(`別の端末へ渡すボタンの名前は、案内している所でも同じ字（${name}）`);
 }
 
 // ⚠ 名乗りは、実装が実際にやっていることに合わせる。
@@ -176,24 +176,24 @@ head("名乗り");
 //   出したあとの版の印も、about.html の数字から打つ（check.yml。deliver.mjs が見る）。
 // 段の名前（α / β / 正式版 / プロトタイプ）は、どこでも使わない（2026-09-01）。「作りかけ」は、答えの信用を下げる。
 {
-  const 読む = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
-  const 版 = (字) => 字.match(/v\d+\.\d+\.\d+/g) ?? [];
+  const read = async (f) => (await readFile(join(ROOT, f), "utf8")).replace(HTML_COMMENT, " ");
+  const version = (text) => text.match(/v\d+\.\d+\.\d+/g) ?? [];
   // 「β 版は降ろした」のような、もう無いと言う文は名乗りではない。段落で切ってから、文で切って見る。
   const もう無い = /降ろ|運んでいない|やめ|使わない|言わない|書かない|残っていない|消し|外し|前は|だった/;
-  const 段 = (字) => 字.split(/\n\s*\n/).flatMap((b) => b.replace(/\n/g, " ").split("。")).filter((文) => !もう無い.test(文))
-    .flatMap((文) => 文.match(/プロトタイプ|[αβ] ?版|正式版|(?<![A-Za-zα-ωΑ-Ω])β(?![A-Za-zα-ωΑ-Ω])/g) ?? []);
-  const 欠け = [];
-  const 画面 = await 読む("public/about.html"), 画面の版 = 版(画面);
-  if (画面の版.length !== 1) 欠け.push(`public/about.html の版が ${画面の版.length} か所（1 か所のはず）`);
+  const level = (text) => text.split(/\n\s*\n/).flatMap((b) => b.replace(/\n/g, " ").split("。")).filter((sentence) => !もう無い.test(sentence))
+    .flatMap((sentence) => sentence.match(/プロトタイプ|[αβ] ?版|正式版|(?<![A-Za-zα-ωΑ-Ω])β(?![A-Za-zα-ωΑ-Ω])/g) ?? []);
+  const failures = [];
+  const screen = await read("public/about.html"), 画面の版 = version(screen);
+  if (画面の版.length !== 1) failures.push(`public/about.html の版が ${画面の版.length} か所（1 か所のはず）`);
   for (const f of ["README.md", "docs/SPEC.md"]) {
-    const 在る = 版(await 読む(f));
-    if (在る.length) 欠け.push(`${f} に版が書いてある: ${在る.join("・")}（版は public/about.html にだけ書く）`);
+    const present = version(await read(f));
+    if (present.length) failures.push(`${f} に版が書いてある: ${present.join("・")}（版は public/about.html にだけ書く）`);
   }
   for (const f of ["public/about.html", "README.md", "docs/SPEC.md"]) {
-    const 在る = 段(await 読む(f));
-    if (在る.length) 欠け.push(`${f} が段の名前を名乗っている: ${在る.join("・")}`);
+    const present = level(await read(f));
+    if (present.length) failures.push(`${f} が段の名前を名乗っている: ${present.join("・")}`);
   }
-  欠け.length ? bad(`版の名乗り: ${欠け.join(" ／ ")}`)
+  failures.length ? bad(`版の名乗り: ${failures.join(" ／ ")}`)
     : ok(`版を名乗るのは public/about.html の 1 か所だけ（${画面の版[0]}）。README と SPEC には無い`);
 }
 
@@ -247,22 +247,22 @@ head("名乗り");
 // ⚠ **コードが置かなくなったら、⚠ この検査も直す**（⚠ 片方だけ古くしない）。
 {
   head("IP から作った値を置いていることを、文書が言っている");
-  const 置く = /cf-connecting-ip/.test((await readFile(join(ROOT, "handoff.js"), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"));
-  if (!置く) bad("handoff.js が接続元を読んでいない（⚠ 文書とこの検査を直す）");
+  const put = /cf-connecting-ip/.test((await readFile(join(ROOT, "handoff.js"), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1"));
+  if (!put) bad("handoff.js が接続元を読んでいない（⚠ 文書とこの検査を直す）");
   // ⚠ **置くことは、⚠ 言い回しが文書ごとに違う**ので、⚠ 1 つずつ持つ（⚠ 「SHA-256」の字が在るだけでは足りない）。
   for (const [f, 置くこと] of [
     ["SECURITY.md", /接続元IPと時刻から作った値（SHA-256）を、回数と一緒にD1に置く。/],
     ["docs/SPEC.md", /置くもの:`SHA-256\(接続元IP＋窓の開始時刻\)`・回数・窓が終わる時刻（D1の`handoff_attempt`）/],
   ]) {
-    const 字 = (await readFile(join(ROOT, f), "utf8")).replace(/[⚠*\s]/g, "");
-    const 欠け = [
+    const text = (await readFile(join(ROOT, f), "utf8")).replace(/[⚠*\s]/g, "");
+    const failures = [
       [置くこと, "何から作った値を置くか"],
       [/元のIPを割り出せないとは言えない/, "割り出せないとは言えないこと"],
       [/いつまでに消えるかは(約束できない|言えない)/, "いつ消えるか"],
-    ].filter(([re]) => !re.test(字)).map(([, n]) => n);
-    if (/IPアドレスを保存せず|識別子も使わない|Refererも止めてある|表は1つだけ/.test(字)) 欠け.push("⚠ 古い言い切りが残っている");
-    if (f === "SECURITY.md" && 字.includes("`/t`")) 欠け.push("⚠ 廃止した /t が残っている");
-    欠け.length ? bad(`${f}: ${欠け.join("、")}`) : ok(`${f} が、⚠ IP から作った値と、⚠ 言えないことを書いている`);
+    ].filter(([re]) => !re.test(text)).map(([, n]) => n);
+    if (/IPアドレスを保存せず|識別子も使わない|Refererも止めてある|表は1つだけ/.test(text)) failures.push("⚠ 古い言い切りが残っている");
+    if (f === "SECURITY.md" && text.includes("`/t`")) failures.push("⚠ 廃止した /t が残っている");
+    failures.length ? bad(`${f}: ${failures.join("、")}`) : ok(`${f} が、⚠ IP から作った値と、⚠ 言えないことを書いている`);
   }
 }
 
@@ -272,12 +272,12 @@ head("名乗り");
 // ⚠ **動きは `public/measure-send.js` と `test/check/safety.mjs` が見ている。**⚠ ここは文書が黙っていないかだけ。
 {
   head("計測に付けるもの・付けないものを、文書が言っている");
-  for (const [f, 言うこと, 何] of [
+  for (const [f, message, caseName] of [
     ["SECURITY.md", /計測には、端末の中で作った訪問の印を付ける（日が変わると別の印になる）/, "計測に訪問の印を付けること"],
     ["docs/SPEC.md", /計測の要求にはRefererを付けない/, "計測の要求に Referer を付けないこと"],
   ]) {
-    const 字 = (await readFile(join(ROOT, f), "utf8")).replace(/[⚠*\s]/g, "");
-    言うこと.test(字) ? ok(`${f} が、⚠ ${何}を書いている`) : bad(`${f}: ${何}が無い`);
+    const text = (await readFile(join(ROOT, f), "utf8")).replace(/[⚠*\s]/g, "");
+    message.test(text) ? ok(`${f} が、⚠ ${caseName}を書いている`) : bad(`${f}: ${caseName}が無い`);
   }
 }
 
@@ -328,17 +328,17 @@ for (const f of htmlFiles) {
 // ⚠ **ここが見るのは配信物の字だけ。**⚠ **実際に `ja` と読めることは実描画が見る**
 //   （⚠ 2 か所で同じ主張をしているのではない。⚠ **字が在ることと、⚠ 解釈された結果は別**）。
 {
-  const 欠け = [];
+  const failures = [];
   for (const f of htmlFiles) {
     // ⚠ **コメントを先に落とす**（⚠ 説明に書いた字を、⚠ 検査が拾わないため。`CLAUDE.md` §5）
     const s = src[f].replace(HTML_COMMENT, " ");
     const m = s.match(/<html\b([^>]*)>/);
-    if (!m) { 欠け.push(`${f}: <html> を書いていない（⚠ 名乗る場所が無い）`); continue; }
+    if (!m) { failures.push(`${f}: <html> を書いていない（⚠ 名乗る場所が無い）`); continue; }
     const lang = m[1].match(/\blang="([^"]*)"/)?.[1];
-    if (lang !== "ja") 欠け.push(`${f}: lang が ${JSON.stringify(lang ?? null)}`);
+    if (lang !== "ja") failures.push(`${f}: lang が ${JSON.stringify(lang ?? null)}`);
   }
-  if (!htmlFiles.length) 欠け.push("HTML が 1 つも無い（⚠ この検査が何も見ていない）");
-  欠け.length ? bad(欠け.join(" ／ "))
+  if (!htmlFiles.length) failures.push("HTML が 1 つも無い（⚠ この検査が何も見ていない）");
+  failures.length ? bad(failures.join(" ／ "))
               : ok(`${htmlFiles.length} 画面すべてが日本語だと名乗っている（lang="ja"）`);
 }
 
@@ -352,22 +352,22 @@ for (const f of htmlFiles) {
 //   ⚠ **日本語は 1 字 3 バイト。**⚠ **説明を 2 行足すだけで越える。**
 // ⚠ **だから、⚠ 余りを数字で出す。**⚠ **近づいたことが読めるようにする。**
 {
-  const 上限 = 1024;
-  const 欠け = [];
+  const limit = 1024;
+  const failures = [];
   const 余り = [];
   for (const f of htmlFiles) {
     // ⚠ **バイトで測る**（⚠ 字数ではない。⚠ 日本語は 1 字 3 バイト）。
     //   ⚠ **コメントを落とさない。**⚠ **落とすと、⚠ 実際に配るバイト数より短く見える。**
     const b = Buffer.from(src[f], "utf8");
     const i = b.indexOf(Buffer.from("<meta charset", "utf8"));
-    if (i < 0) { 欠け.push(`${f}: <meta charset> が無い`); continue; }
-    if (i >= 上限) 欠け.push(`${f}: <meta charset> が ${i} バイト目（⚠ ${上限} を超えると文字化けする）`);
-    余り.push({ f, 余り: 上限 - i });
+    if (i < 0) { failures.push(`${f}: <meta charset> が無い`); continue; }
+    if (i >= limit) failures.push(`${f}: <meta charset> が ${i} バイト目（⚠ ${limit} を超えると文字化けする）`);
+    余り.push({ f, 余り: limit - i });
   }
-  if (!htmlFiles.length) 欠け.push("HTML が 1 つも無い（⚠ この検査が何も見ていない）");
+  if (!htmlFiles.length) failures.push("HTML が 1 つも無い（⚠ この検査が何も見ていない）");
   const 一番狭い = 余り.sort((a, b) => a.余り - b.余り)[0];
-  欠け.length ? bad(欠け.join(" ／ "))
-              : ok(`<meta charset> は ${htmlFiles.length} 画面すべてで 先頭 ${上限} バイトの中`
+  failures.length ? bad(failures.join(" ／ "))
+              : ok(`<meta charset> は ${htmlFiles.length} 画面すべてで 先頭 ${limit} バイトの中`
                  + `（⚠ 余りが最も少ないのは ${一番狭い.f} の ${一番狭い.余り} バイト）`);
 }
 
@@ -384,7 +384,7 @@ for (const f of htmlFiles) {
 //   ⚠ **`sitemap.xml` の在りかも、⚠ そこから知らせる**（⚠ 経緯は `docs/adr/0111`）。
 //   ⚠ **ここが見るのは顔ぶれの一致だけ。**⚠ **在りかの主張は下の塊が持つ**（⚠ 2 か所で見ない）。
 {
-  const 欠け = [];
+  const failures = [];
   const 正本 = new Map();
   for (const f of htmlFiles) {
     const s = src[f].replace(HTML_COMMENT, " ");
@@ -392,24 +392,24 @@ for (const f of htmlFiles) {
     if (!c) continue;
     正本.set(f, c);
     const og = s.match(/og:url"\s+content="([^"]+)"/)?.[1];
-    if (c !== og) 欠け.push(`${f}: 索引の正本と og:url が割れている（${c} ／ ${og}）`);
+    if (c !== og) failures.push(`${f}: 索引の正本と og:url が割れている（${c} ／ ${og}）`);
   }
   for (const f of ["deep.html", "saved.html", "take.html"])
-    if (正本.has(f)) 欠け.push(`${f} に索引の正本を置いている（⚠ 場所や控えが無いと成立しない画面）`);
+    if (正本.has(f)) failures.push(`${f} に索引の正本を置いている（⚠ 場所や控えが無いと成立しない画面）`);
 
   const sm = (await readFile(join(PUB, "sitemap.xml"), "utf8").catch(() => "")).replace(HTML_COMMENT, " ");
-  if (!sm) 欠け.push("public/sitemap.xml を読めない");
+  if (!sm) failures.push("public/sitemap.xml を読めない");
   const A = [...正本.values()].sort();
   const B = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
-  if (!A.length) 欠け.push("索引の正本を持つ画面が 1 つも無い（⚠ この検査が何も見ていない）");
+  if (!A.length) failures.push("索引の正本を持つ画面が 1 つも無い（⚠ この検査が何も見ていない）");
   if (A.join("\n") !== B.join("\n")) {
-    const 差 = A.filter((x) => !B.includes(x)).map((x) => `sitemap に無い: ${x}`)
+    const difference = A.filter((x) => !B.includes(x)).map((x) => `sitemap に無い: ${x}`)
       .concat(B.filter((x) => !A.includes(x)).map((x) => `正本の無い画面を載せている: ${x}`));
-    欠け.push(`索引の正本と sitemap の顔ぶれが違う（正本 ${A.length} ／ sitemap ${B.length}）: ${差.join(" ／ ") || "並びだけ違う"}`);
+    failures.push(`索引の正本と sitemap の顔ぶれが違う（正本 ${A.length} ／ sitemap ${B.length}）: ${difference.join(" ／ ") || "並びだけ違う"}`);
   }
 
-  欠け.length
-    ? bad(欠け.join(" ／ "))
+  failures.length
+    ? bad(failures.join(" ／ "))
     : ok(`索引の正本と sitemap は同じ顔ぶれ（${A.length} 画面。⚠ /deep /saved /take には置いていない）`);
 }
 
@@ -421,75 +421,75 @@ for (const f of htmlFiles) {
 //
 // ⚠ **ここは「こちらの正しさ」だけを見る**（⚠ 配信の側がいま何を返すかは主張しない。§9）。
 {
-  const 欠け = [];
+  const failures = [];
   const r = await readFile(join(PUB, "robots.txt"), "utf8").catch(() => null);
-  if (!r) 欠け.push("public/robots.txt が無い（⚠ 置くと決めた）");
+  if (!r) failures.push("public/robots.txt が無い（⚠ 置くと決めた）");
   else {
     // ⚠ **コメントを先に落とす**（⚠ 説明に書いた字を、⚠ 検査が拾わないため。`CLAUDE.md` §5）
     const 実 = r.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
     // ⚠ **検索を塞いでいないこと**（⚠ 塞ぐと sitemap 以前の問題になる）
-    if (!/^Allow:\s*\/\s*$/m.test(実)) 欠け.push("robots.txt が検索に開いていない（⚠ Allow: / が無い）");
+    if (!/^Allow:\s*\/\s*$/m.test(実)) failures.push("robots.txt が検索に開いていない（⚠ Allow: / が無い）");
     if (/^Disallow:\s*\/\s*$/m.test(実.split(/^User-agent:\s*\*/m)[1]?.split(/^User-agent:/m)[0] ?? ""))
-      欠け.push("robots.txt が、⚠ すべてを塞いでいる（⚠ User-agent: * に Disallow: /）");
+      failures.push("robots.txt が、⚠ すべてを塞いでいる（⚠ User-agent: * に Disallow: /）");
     // ⚠ **AI の学習を拒んでいること**（⚠ 2026-09-30 まで配信の側が返していた意思）
-    if (!/ai-train\s*=\s*no/.test(実)) 欠け.push("robots.txt が AI 学習の拒否を言っていない（⚠ Content-Signal）");
+    if (!/ai-train\s*=\s*no/.test(実)) failures.push("robots.txt が AI 学習の拒否を言っていない（⚠ Content-Signal）");
     const 拒否 = [...実.matchAll(/^User-agent:\s*([^\s*]+)\s*$/gm)].map((m) => m[1]);
-    if (拒否.length < 3) 欠け.push(`AI 学習の相手を名指ししていない（⚠ ${拒否.length} 件）`);
+    if (拒否.length < 3) failures.push(`AI 学習の相手を名指ししていない（⚠ ${拒否.length} 件）`);
     // ⚠ **sitemap の在りかを知らせること。**⚠ **URL が canonical 側と食い違わないこと。**
     const sm = 実.match(/^Sitemap:\s*(\S+)\s*$/m)?.[1];
-    if (!sm) 欠け.push("robots.txt が sitemap の在りかを知らせていない");
+    if (!sm) failures.push("robots.txt が sitemap の在りかを知らせていない");
     else if (sm !== `${SITE}/sitemap.xml`)
-      欠け.push(`robots.txt の Sitemap が、⚠ 配信している場所と違う: ${sm}`);
+      failures.push(`robots.txt の Sitemap が、⚠ 配信している場所と違う: ${sm}`);
   }
-  欠け.length ? bad(欠け.join(" ／ "))
+  failures.length ? bad(failures.join(" ／ "))
               : ok("robots.txt は、⚠ 検索に開き・⚠ AI 学習を拒み・⚠ sitemap の在りかを知らせる");
 }
 
 // 2 つ以上の画面が使う字は、answer.js の 1 か所。ほかの JS に同じ字を書くと、片方だけ直って言い方が割れる。
 //   あわせて、「無い」と「読めなかった」が同じ字にならないことを見る（掟 §1）。
 {
-  const 欠け = [], { KonjakuAnswer: A, KonjakuWords: W } = loadScript(["words.js", "answer.js"]);
+  const failures = [], { KonjakuAnswer: A, KonjakuWords: W } = loadScript(["words.js", "answer.js"]);
   const screenFiles = listPublic(/\.js$/, ["answer.js"]);
-  const 字たち = [A.MAP.読めない, A.MAP.tryLater, A.MAP.地形が無い, A.MAP.碑を読めない, A.WHERE.map, A.SAVE.書けない, A.SAVE.覚えておけない,
-    A.SAVE.そのまま, A.COPY.した, A.COPY.だめ, A.MONUMENT.出典, A.MONUMENT.建てた年(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.人の手()];
-  if (字たち.some((t) => typeof t !== "string" || t.length < 5)) 欠け.push(`字を読めていない: ${JSON.stringify(字たち)}`);
+  const 字たち = [A.MAP.failed, A.MAP.tryLater, A.MAP.noLandClass, A.MAP.monumentsUnreadable, A.WHERE.map, A.SAVE.cannotSave, A.SAVE.cannotRemember,
+    A.SAVE.asIs, A.COPY.done, A.COPY.failed, A.MONUMENT.credit, A.MONUMENT.builtYear(""), "この地点の記録ではありません", "いつ陸になったかは、この資料では分かりません", A.humanMadeLabel()];
+  if (字たち.some((t) => typeof t !== "string" || t.length < 5)) failures.push(`字を読めていない: ${JSON.stringify(字たち)}`);
   else for (const f of screenFiles) {
-    const 本文 = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
-    for (const t of 字たち) if (本文.includes(t.trim().replace(/ +年$/, ""))) 欠け.push(`${f} に直に書いてある: 「${t}」`);
+    const body = (await readFile(join(PUB, f), "utf8")).replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
+    for (const t of 字たち) if (body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
   }
-  for (const [無い, 読めない] of [[A.MAP.地形が無い, A.MAP.読めない], [A.MAP.地形が無い, A.landformUnread(false)], [A.MAP.近くに無い, A.MAP.碑を読めない], [A.GROUND.無い.地盤, A.GROUND.読めない.地盤],
-    [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.写真({ 残る: 0, 読めず: 0 }).見出し, W.写真({ 読めず: null }).見出し]])
-    if (!無い || !読めない || 無い === 読めない || /ありません|残っていません|範囲の外/.test(読めない)) 欠け.push(`「無い」と「読めなかった」が混ざっている: 「${無い}」「${読めない}」`);
-  欠け.length ? bad(`画面をまたぐ字が、answer.js の 1 か所に無い: ${欠け.join(" ／ ")}`)
+  for (const [absent, hasFailed] of [[A.MAP.noLandClass, A.MAP.failed], [A.MAP.noLandClass, A.landformUnread(false)], [A.MAP.nothingNearby, A.MAP.monumentsUnreadable], [A.GROUND.absent.soil, A.GROUND.failed.soil],
+    [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.photo({ remaining: 0, failedCount: 0 }).heading, W.photo({ failedCount: null }).heading]])
+    if (!absent || !hasFailed || absent === hasFailed || /ありません|残っていません|範囲の外/.test(hasFailed)) failures.push(`「無い」と「読めなかった」が混ざっている: 「${absent}」「${hasFailed}」`);
+  failures.length ? bad(`画面をまたぐ字が、answer.js の 1 か所に無い: ${failures.join(" ／ ")}`)
               : ok(`画面をまたぐ ${字たち.length} の字は answer.js の 1 か所（ほかの JS ${screenFiles.length} 本を見た）。「無い」と「読めなかった」は別の字`);
 }
 
 // 空中写真が残っているかを言う字は、words.js の 1 か所。
 //   ほかのファイルに直に書くと、画面ごとに言い方が割れる（実際に 3 通りあった）。
 {
-  const 欠け = [];
-  const { 写真, 写真の記録 } = loadScript("words.js").KonjakuWords;
+  const failures = [];
+  const { photo, photoRecord } = loadScript("words.js").KonjakuWords;
   const 分からない = "うまく読み込めませんでした";
-  const 無い = "この場所には、昔の空中写真が残っていません", 読めない = `昔の空中写真を、${分からない}`;
-  for (const [渡す, 見出し, ほか = ""] of [
-    [{ 残る: 7, 読めず: 0, 明治期: true }, "明治期の地図と、7 年代の空中写真が残っています"],
-    [{ 残る: 7, 読めず: 0, 明治期: false }, "7 年代の空中写真が残っています"],
-    [{ 残る: 5, 読めず: 2, 明治期: true }, `明治期の地図と、5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、うまく読み込めませんでした"],
-    [{ 残る: 5, 読めず: 2 }, `5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、うまく読み込めませんでした"],
+  const absent = "この場所には、昔の空中写真が残っていません", hasFailed = `昔の空中写真を、${分からない}`;
+  for (const [provide, heading, others = ""] of [
+    [{ remaining: 7, failedCount: 0, meiji: true }, "明治期の地図と、7 年代の空中写真が残っています"],
+    [{ remaining: 7, failedCount: 0, meiji: false }, "7 年代の空中写真が残っています"],
+    [{ remaining: 5, failedCount: 2, meiji: true }, `明治期の地図と、5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、うまく読み込めませんでした"],
+    [{ remaining: 5, failedCount: 2 }, `5 年代の空中写真が残っています。ほかの 2 年代は、${分からない}`, "ほかの 2 年代は、うまく読み込めませんでした"],
     // 1 つも残っていないと言えるのは、全部を確かめたときだけ。明治期の地図の有無では変わらない
-    ...[true, false].flatMap((明治期) => [
-      [{ 残る: 0, 読めず: 0, 明治期 }, 無い], [{ 残る: 0, 読めず: 1, 明治期 }, 読めない],
-      [{ 残る: 0, 読めず: 7, 明治期 }, 読めない], [{ 残る: 0, 読めず: null, 明治期 }, 読めない]]),
-    [{}, 読めない],
+    ...[true, false].flatMap((meiji) => [
+      [{ remaining: 0, failedCount: 0, meiji }, absent], [{ remaining: 0, failedCount: 1, meiji }, hasFailed],
+      [{ remaining: 0, failedCount: 7, meiji }, hasFailed], [{ remaining: 0, failedCount: null, meiji }, hasFailed]]),
+    [{}, hasFailed],
   ]) {
-    const r = 写真(渡す);
-    if (r.見出し !== 見出し || r.ほか !== ほか) 欠け.push(`${JSON.stringify(渡す)} → ${JSON.stringify(r)}`);
+    const r = photo(provide);
+    if (r.heading !== heading || r.others !== others) failures.push(`${JSON.stringify(provide)} → ${JSON.stringify(r)}`);
   }
-  for (const [渡す, 字] of [
-    [{ 残る: 5, 読めず: 2, 全部: 7 }, "5 年代が残っていました（5 年代を確かめました）／ほかの 2 年代は、うまく読み込めませんでした"],
-    [{ 残る: 0, 読めず: 0, 全部: 7 }, "0 年代が残っていました（7 年代を確かめました）"],
-    [{ 残る: 0, 読めず: 7, 全部: 7 }, 分からない],
-  ]) if (写真の記録(渡す).join("／") !== 字) 欠け.push(`記録 ${JSON.stringify(渡す)} → ${写真の記録(渡す).join("／")}`);
+  for (const [provide, text] of [
+    [{ remaining: 5, failedCount: 2, all: 7 }, "5 年代が残っていました（5 年代を確かめました）／ほかの 2 年代は、うまく読み込めませんでした"],
+    [{ remaining: 0, failedCount: 0, all: 7 }, "0 年代が残っていました（7 年代を確かめました）"],
+    [{ remaining: 0, failedCount: 7, all: 7 }, 分からない],
+  ]) if (photoRecord(provide).join("／") !== text) failures.push(`記録 ${JSON.stringify(provide)} → ${photoRecord(provide).join("／")}`);
 
   const 直書き = [
     /空中写真[をはが、]*[^"'`<\n]{0,12}(読み込め|読め|残ってい)(ません|ない|ます)/,   // 残っている・いない・読めない
@@ -501,12 +501,12 @@ for (const f of htmlFiles) {
   for (const f of await readdir(PUB, { recursive: true })) {
     if (!/\.(js|html)$/.test(f) || /^(vendor|data)\//.test(f) || f === "words.js") continue;
     見た++;
-    const 字 = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
-    for (const re of 直書き) { const m = 字.match(re); if (m) 欠け.push(`${f} に直に書いてある: 「${m[0]}」`); }
+    const text = (await readFile(join(PUB, f), "utf8")).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, " ");
+    for (const re of 直書き) { const m = text.match(re); if (m) failures.push(`${f} に直に書いてある: 「${m[0]}」`); }
   }
-  for (const [f, 口] of [["top.js", "写真"], ["deep.js", "写真"], ["deep.js", "写真の記録"], ["verify.js", "写真"], ["verify.js", "写真の一部"]])
-    if (!(await readFile(join(PUB, f), "utf8")).includes(`KonjakuWords.${口}(`)) 欠け.push(`${f} が words.js の ${口} を使っていない`);
-  if (見た < 20) 欠け.push(`${見た} 個しか見ていない（この検査が何も見ていない）`);
-  欠け.length ? bad(`空中写真の字が、words.js の 1 か所に無い・形が違う: ${欠け.join(" ／ ")}`)
+  for (const [f, apiName] of [["top.js", "photo"], ["deep.js", "photo"], ["deep.js", "photoRecord"], ["verify.js", "photo"], ["verify.js", "partialPhotos"]])
+    if (!(await readFile(join(PUB, f), "utf8")).includes(`KonjakuWords.${apiName}(`)) failures.push(`${f} が words.js の ${apiName} を使っていない`);
+  if (見た < 20) failures.push(`${見た} 個しか見ていない（この検査が何も見ていない）`);
+  failures.length ? bad(`空中写真の字が、words.js の 1 か所に無い・形が違う: ${failures.join(" ／ ")}`)
               : ok(`空中写真が残っているかを言う字は、words.js の 1 か所（ほかの ${見た} 個には無い）`);
 }

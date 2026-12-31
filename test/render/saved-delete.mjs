@@ -3,7 +3,7 @@
 // 計算（外し方、戻す並び）は test/unit/saved.test.mjs が見る。ここは、押した人に見えることと、端末に残る物。
 //   外の資料は、すべてここで返す。画面の字は answer.js の SAVE と突き合わせる。
 import { NEXT_BASE, must } from "./lib.mjs";
-import { 甲, 乙, 丙, 控えの鍵, 外を返す, 置く, 別のタブで, 読めた, 見る } from "./read-wide.mjs";
+import { 甲, 乙, 丙, 控えの鍵, 外を返す, put, 別のタブで, loaded, inspect } from "./read-wide.mjs";
 
 export const CASES = [];
 const PHONE = { width: 390, height: 664 };
@@ -18,8 +18,8 @@ const read = (page) => page.evaluate((key) => {
     // 並び。場所の行は名前、消した所は「外した」などの字の名
     rows: [...document.querySelectorAll("#listItems > li")].map((li) => li.querySelector(".list__name")?.textContent
       ?? Object.keys(S).find((k) => S[k] === li.querySelector(".list__undoNote")?.textContent) ?? "？"),
-    canUndo: !!undo && undo.textContent === S.戻す && isPressable(undo, at),
-    failed: [...document.querySelectorAll(".list__miss")].filter((e) => e.checkVisibility() && e.textContent === S.外せない).map((e) => e.closest("li").querySelector(".list__name").textContent),
+    canUndo: !!undo && undo.textContent === S.restore && isPressable(undo, at),
+    failed: [...document.querySelectorAll(".list__miss")].filter((e) => e.checkVisibility() && e.textContent === S.cannotRemove).map((e) => e.closest("li").querySelector(".list__name").textContent),
     count: document.getElementById("listN").textContent, star: document.getElementById("starMark").textContent + document.getElementById("starCount").textContent,
     isEmptyShown: document.getElementById("listEmpty").checkVisibility(),
     focus: focused === undo ? "元に戻す" : focused.matches(".list__a") ? focused.querySelector(".list__name").textContent : focused.tagName,
@@ -44,7 +44,7 @@ const mendStore = (page) => page.evaluate(() => { Storage.prototype.setItem = gl
 const add = (name, places, check, viewport = PHONE) => CASES.push({
   name: `保存した場所の削除: ${name}`, path: "/saved", origin: NEXT_BASE, viewport,
   async setup(page) {
-    await page.clock.install(); await 外を返す(page); await 置く(page, places);
+    await page.clock.install(); await 外を返す(page); await put(page, places);
     page.sent = []; await page.route((u) => u.origin === new URL(NEXT_BASE).origin && u.pathname.startsWith("/api/"), (r) => { page.sent.push(r.request().url()); return r.fulfill({ status: 204, body: "" }); });
     page.asked = 0; page.on("dialog", (d) => { page.asked++; return d.accept(); });
   },
@@ -61,7 +61,7 @@ add("押すとすぐ消え、同じ所の「元に戻す」で、並びも名前
   must(labels[0].label.includes(MARKED) && labels[1].label.includes(乙.name) && labels[2].label.includes("地図から選んだ場所"), `読み上げに町の名前が無い: ${JSON.stringify(labels)}`);
   must(first.marks === 0, "名前が、要素や属性になっている");
   for (const [n, name] of [乙.name, "地図から選んだ場所", MARKED].map((x, i) => [[1, 2, 0][i], x])) {
-    const rows = [MARKED, 乙.name, "地図から選んだ場所"].map((x) => (x === name ? "外した" : x));
+    const rows = [MARKED, 乙.name, "地図から選んだ場所"].map((x) => (x === name ? "removed" : x));
     // キーボードで押す。消したあとは「元に戻す」、戻したあとはその行へ
     await page.locator(".list__a").nth(n).focus(); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await settle(page); await passGap(page);
     const now = await expect(page, { rows, canUndo: true, count: "2 件", star: "★2", focus: "元に戻す", isEmptyShown: false, marks: 0 }, `${n + 1} 件目を消した`);
@@ -77,7 +77,7 @@ add("押すとすぐ消え、同じ所の「元に戻す」で、並びも名前
 add("次の 1 件を消すか、画面を離れると、前の「元に戻す」は無くなる", [甲, 乙, 丙], async (page) => {
   await removeAt(page, 0);
   await removeAt(page, 1);   // 残った 乙・丙 の、丙
-  await expect(page, { rows: [乙.name, "外した"], canUndo: true, count: "1 件" }, "続けて消した");
+  await expect(page, { rows: [乙.name, "removed"], canUndo: true, count: "1 件" }, "続けて消した");
   await pressUndo(page);
   await expect(page, { rows: [乙.name, 丙.name], canUndo: false, count: "2 件", star: "★2" }, "あとの 1 件だけ戻した");
   await removeAt(page, 0);
@@ -92,7 +92,7 @@ add("押してもボタンにフォーカスが来ないブラウザで、消し
     await page.evaluate((s) => { document.activeElement.blur(); document.querySelector(s).click(); }, selector); await settle(page); await passGap(page);
   };
   await press("#listItems > li:nth-child(2) .list__remove");
-  await expect(page, { rows: [甲.name, "外した", 丙.name], focus: "元に戻す" }, "消した");
+  await expect(page, { rows: [甲.name, "removed", 丙.name], focus: "元に戻す" }, "消した");
   await press(".list__undo");
   await expect(page, { rows: [甲.name, 乙.name, 丙.name], focus: 乙.name }, "戻した");
   return "どちらも、押した所に残る";
@@ -103,7 +103,7 @@ for (const [label, width, height, scale] of [["390px", 390, 664, 1], ["390px・�
     await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
     await page.locator(".list__remove").nth(1).scrollIntoViewIfNeeded();
     await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
-    const url = page.url(), sent = page.sent.length, all = [甲.name, 乙.name, 丙.name], removed = [甲.name, "外した", 丙.name];
+    const url = page.url(), sent = page.sent.length, all = [甲.name, 乙.name, 丙.name], removed = [甲.name, "removed", 丙.name];
     const written = () => page.evaluate(() => navigator.locks.request(KonjakuSaved.KEY, () => {}));
     const pressTwice = async (press, gap) => { await press(); await written(); await page.clock.runFor(gap); await press(); await written(); };
     for (const gap of [0, 80, 200, 450]) for (const [selector, rows] of [[".list__row:nth-child(2) .list__remove", removed], [".list__undo", all]]) {
@@ -127,16 +127,16 @@ for (const [label, width, height, scale] of [["390px", 390, 664, 1], ["390px・�
     await expect(page, { rows: removed }, "Enter を押したまま");
     // 消した直後に、別の行へ移って押す。時計を進めなくても、続けて押したのとは見ない
     await page.locator(".list__remove").nth(0).focus(); await page.keyboard.press("Enter"); await written();
-    await expect(page, { rows: ["外した", 丙.name], focus: "元に戻す" }, "1 件目を消した");
+    await expect(page, { rows: ["removed", 丙.name], focus: "元に戻す" }, "1 件目を消した");
     await page.keyboard.press("Tab"); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await written();
-    await expect(page, { rows: ["外した"] }, "すぐ次の行へ移って消した");
+    await expect(page, { rows: ["removed"] }, "すぐ次の行へ移って消した");
     return "0〜450 ミリ秒は 1 回と同じ。600 ミリ秒あとは効く";
   }, { width, height });
 
 add("最後の 1 件を消しても「元に戻す」が見えて押せる。その行が消えたら、0 件の案内が出る", [甲], async (page) => {
   const first = await read(page);
   await removeAt(page, 0);
-  await expect(page, { rows: ["外した"], canUndo: true, count: "", star: "☆0", isEmptyShown: false, stored: "[]", focus: "元に戻す" }, "消した");
+  await expect(page, { rows: ["removed"], canUndo: true, count: "", star: "☆0", isEmptyShown: false, stored: "[]", focus: "元に戻す" }, "消した");
   must(!await page.locator("#crossDev").isVisible(), "渡すものが無いのに、共有のボタンが出ている");
   await pressUndo(page);
   await expect(page, { ...first, focus: 甲.name }, "戻した");
@@ -152,7 +152,7 @@ add("最後の 1 件を消しても「元に戻す」が見えて押せる。そ
   for (const [when, comeBack] of [["「戻る」で返ってきた", () => page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))],
     ["開き直した", async () => { await page.reload(); await page.waitForFunction(() => document.getElementById("starCount").textContent); }]]) {
     await 別のタブで(page, [甲]); await page.waitForFunction(() => document.querySelectorAll("#listItems a").length === 1);
-    await removeAt(page, 0); await expect(page, { rows: ["外した"], canUndo: true }, `${when}、の前`);
+    await removeAt(page, 0); await expect(page, { rows: ["removed"], canUndo: true }, `${when}、の前`);
     await comeBack(); await expect(page, none, when);
   }
   return "「元に戻す」か、0 件の案内か、どちらか 1 つが必ず出る";
@@ -163,9 +163,9 @@ add("端末に書けないときは、行を消さずに、外せないと言う
   await breakStore(page);
   for (const time of ["1 回め", "2 回め"]) { await removeAt(page, 0); await expect(page, { ...first, failed: [甲.name], focus: "BUTTON" }, `書けない（${time}）`); }
   await mendStore(page); await removeAt(page, 0);
-  await expect(page, { rows: ["外した", 乙.name], failed: [], canUndo: true }, "書けるようになった");
+  await expect(page, { rows: ["removed", 乙.name], failed: [], canUndo: true }, "書けるようになった");
   await breakStore(page); await pressUndo(page);
-  await expect(page, { rows: ["書けない", 乙.name], canUndo: true, count: "1 件", star: "★1" }, "戻せない");
+  await expect(page, { rows: ["cannotSave", 乙.name], canUndo: true, count: "1 件", star: "★1" }, "戻せない");
   await mendStore(page); await pressUndo(page);
   await expect(page, { ...first, focus: 甲.name }, "もう一度戻した");
   return "書けたときだけ、消えたと言う";
@@ -181,7 +181,7 @@ add("ほかのタブで先に外した・足した・保存し直したとき、
   await 別のタブで(page, [甲, 乙]); await page.waitForFunction(() => document.querySelectorAll("#listItems a").length === 2);
   await removeAt(page, 1);
   await 別のタブで(page, [丙, 甲]); await page.waitForFunction(() => document.querySelectorAll("#listItems a").length === 2);
-  await expect(page, { rows: [丙.name, 甲.name, "外した"], canUndo: true, focus: "元に戻す" }, "上に足された");
+  await expect(page, { rows: [丙.name, 甲.name, "removed"], canUndo: true, focus: "元に戻す" }, "上に足された");
   // 同じ場所がもう保存されたら、戻すものは無い
   await 別のタブで(page, [乙, 丙, 甲]); await page.waitForFunction(() => document.querySelectorAll("#listItems a").length === 3);
   await expect(page, { rows: [乙.name, 丙.name, 甲.name], canUndo: false }, "保存し直された");
@@ -216,17 +216,17 @@ for (const [label, width, height, scale] of [["320px", 320, 568, 1], ["320px・�
   }, { width, height });
 
 add("PC で、右に開いている場所を消しても、読み物はそのまま残り、戻すと選んだ印も戻る", [甲, 乙, 丙], async (page) => {
-  await 読めた(page, 甲);
+  await loaded(page, 甲);
   await page.evaluate(() => { globalThis.shownArticle = document.querySelector("#reader article"); });
   const isSame = () => page.evaluate(() => globalThis.shownArticle.isConnected && document.querySelector("#reader article") === globalThis.shownArticle);
   await removeAt(page, 0);
   await page.waitForTimeout(500);   // 行を選んでから読みに行くまでの間（200ms）より長く待つ
-  const after = await 見る(page);
-  must(await isSame() && after.出る && after.場所 === 甲.name && !after.選んだ.length, `読んでいる物が変わった: ${JSON.stringify(after)}`);
-  await expect(page, { rows: ["外した", 乙.name, 丙.name], canUndo: true }, "消した");
+  const after = await inspect(page);
+  must(await isSame() && after.出る && after.place === 甲.name && !after.selected.length, `読んでいる物が変わった: ${JSON.stringify(after)}`);
+  await expect(page, { rows: ["removed", 乙.name, 丙.name], canUndo: true }, "消した");
   await pressUndo(page); await page.waitForTimeout(500);
-  must(await isSame() && (await 見る(page)).選んだ.join() === 甲.name, "戻したのに、選んだ印が付かないか、読み直した");
+  must(await isSame() && (await inspect(page)).selected.join() === 甲.name, "戻したのに、選んだ印が付かないか、読み直した");
   await removeAt(page, 2); await page.waitForTimeout(500);
-  must(await isSame() && (await 見る(page)).選んだ.join() === 甲.name, "別の行を消したら、読み物か印が変わった");
+  must(await isSame() && (await inspect(page)).selected.join() === 甲.name, "別の行を消したら、読み物か印が変わった");
   return "読み物は作り直さない";
 }, { width: 1280, height: 800 });

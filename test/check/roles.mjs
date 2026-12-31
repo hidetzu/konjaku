@@ -35,10 +35,10 @@ head("役の層の配線");
     else if (r.endsWith(".sh") && (statSync(abs).mode & 0o111) === 0) problems.push(`${r} は在るが実行できない`);
   }
   const settings = JSON.parse(readFileSync(join(ROOT, ".claude/settings.json"), "utf8"));
-  let 数 = 0;   // Hook が 1 つも無いこともある。そのときは、0 件と名乗る
+  let count = 0;   // Hook が 1 つも無いこともある。そのときは、0 件と名乗る
   for (const [event, groups] of Object.entries(settings.hooks ?? {})) {
     for (const g of groups) for (const h of g.hooks ?? []) {
-      数++;
+      count++;
       const rel = (h.command ?? "").replace("${CLAUDE_PROJECT_DIR}/", "");
       const abs = join(ROOT, rel);
       if (!existsSync(abs)) problems.push(`settings.json: ${event} が ${rel} を走らせるが、無い`);
@@ -48,7 +48,7 @@ head("役の層の配線");
   }
   problems.length
     ? bad(`役の層の配線が切れている（${problems.length} 件）: ${problems.join(" ／ ")}`)
-    : ok(`文書が名指すスクリプトは在り、実行できる。settings.json の Hook の指す先も在る（名指し ${refs.size} 本・Hook ${数} 件）`);
+    : ok(`文書が名指すスクリプトは在り、実行できる。settings.json の Hook の指す先も在る（名指し ${refs.size} 本・Hook ${count} 件）`);
 }
 
 {

@@ -24,7 +24,7 @@
 
   // いまの地形。v は land.js の terrain。
   //   地図が在れば、この点に区分が無くても「在る」（海の上など。まわりの岸には塗れる面が在る）。
-  const 成り立ちを見分ける = (v) => {
+  const classifyFormation = (v) => {
     if (v === undefined) return { state: PENDING };
     if (v?.ok && v.value) return { state: OK, reason: null };
     if (v?.state === ABSENT) return v.hasMap ? { state: OK, reason: "noClass" } : { state: ABSENT };
@@ -33,7 +33,7 @@
 
   // 明治期の地図。v は land.js の meijiAnswer（正規化済み）。
   //   地図が在れば、この点に区分が無くても・読み取れなくても「在る」。その訳は reason で渡す。
-  const 明治期を見分ける = (v) => {
+  const classifyMeiji = (v) => {
     if (v === undefined) return { state: PENDING };
     if (v?.kind === "area" || v?.kind === "structure") return { state: OK, reason: null };
     if (v?.kind === "none") {
@@ -47,26 +47,26 @@
   //   eras   出せる年代（残っていて、この点が白紙でないもの。古い順のまま）
   //   unread 読めなかった年代の数。在っても 1 つ以上出せれば「在る」。黙らずに数を渡す
   //   1 つも出せず、読めなかった年代があるなら「無い」とは言えない。
-  const 写真を見分ける = (v) => {
+  const classifyPhoto = (v) => {
     if (v === undefined) return { state: PENDING, eras: [], unread: 0 };
-    const 全部 = Array.isArray(v?.eras) ? v.eras : [];
-    const eras = g.KonjakuLand.残る年代(v);
-    const unread = g.KonjakuLand.読めない年代(v).length;
-    const state = eras.length ? OK : unread || !全部.length ? UNREACHABLE : ABSENT;
+    const all = Array.isArray(v?.eras) ? v.eras : [];
+    const eras = g.KonjakuLand.remainingEras(v);
+    const unread = g.KonjakuLand.unreadableEras(v).length;
+    const state = eras.length ? OK : unread || !all.length ? UNREACHABLE : ABSENT;
     return { state, eras, unread };
   };
 
   // 渡すのは { terrain, meiji, photos }。まだ返っていないものは、渡さなくてよい。
-  const 見分ける = ({ terrain, meiji, photos } = {}) => ({
+  const classify = ({ terrain, meiji, photos } = {}) => ({
     map: { state: OK },                 // 地図は、いつも在る
-    land: 成り立ちを見分ける(terrain),
-    meiji: 明治期を見分ける(meiji),
-    photo: 写真を見分ける(photos),
+    land: classifyFormation(terrain),
+    meiji: classifyMeiji(meiji),
+    photo: classifyPhoto(photos),
   });
 
   // 場所を替えたときに出す年代。前 は、選んでいた年代の id（まだ選んでいなければ null）。
   //   同じ年代が残っていれば、それ。無ければ、残る中でいちばん古いもの。1 つも無ければ null。
-  const 年代を選ぶ = (eras, 前) => eras.find((e) => e.id === 前) ?? eras[0] ?? null;
+  const selectEra = (eras, previousId) => eras.find((e) => e.id === previousId) ?? eras[0] ?? null;
 
-  g.KonjakuModes = { OK, ABSENT, UNREACHABLE, PENDING, 見分ける, 年代を選ぶ };
+  g.KonjakuModes = { OK, ABSENT, UNREACHABLE, PENDING, classify, selectEra };
 })(typeof window === "undefined" ? globalThis : window);

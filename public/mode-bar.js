@@ -15,84 +15,84 @@
 
   // どちらも案の長さ。実機で決める。
   // 並びが変わった直後に押しを受けないのは、動いて入れ替わった別の席を押させないため。
-  const 待つ = 2000, 反応しない = 300;
+  const WAIT_MS = 2000, UNRESPONSIVE_MS = 300;
 
   // el      席（data-mode を持つ button）の入れ物
   // 押した   (見かた, 状態) を受ける
   // 無かった (見かた) を受ける。いま選んでいる見かたが「無い」と分かり、席を詰め終えたとき
-  function 作る(el, { 押した, 無かった }) {
+  function create(el, { pressed, wasAbsent }) {
     const { ABSENT, PENDING } = g.KonjakuModes;
-    const 席 = [...el.querySelectorAll("[data-mode]")];
-    const 名 = (b) => b.dataset.mode;
-    const いま = () => performance.now();
-    let 状態 = {}, 詰めた = true, 期限 = null, 触った = null;
-    let 受けない = 0;      // この時刻までは、指とマウスの押しを受けない
-    let 鍵も受けない = 0;  // 居た席が無くなったときだけ、Enter も受けない
-    let 離した = -Infinity;
+    const slotButtons = [...el.querySelectorAll("[data-mode]")];
+    const nameFor = (b) => b.dataset.mode;
+    const current = () => performance.now();
+    let state = {}, isPacked = true, deadline = null, touched = null;
+    let rejectPress = 0;      // この時刻までは、指とマウスの押しを受けない
+    let rejectKey = 0;  // 居た席が無くなったときだけ、Enter も受けない
+    let released = -Infinity;
 
-    let 選んだ = "map";   // 「地図」は、いつも在る
-    const 無い = (m) => 状態[m]?.state === ABSENT;
+    let selected = "map";   // 「地図」は、いつも在る
+    const isAbsent = (m) => state[m]?.state === ABSENT;
 
-    function 並べる(出す) {
-      const 変わる = 席.filter((b) => b.hidden === 出す(b));
-      if (!変わる.length) return;
-      const 居た = 席.find((b) => b === document.activeElement);
-      if (居た && !出す(居た)) { 席.find(出す).focus(); 鍵も受けない = いま() + 反応しない; }
-      for (const b of 変わる) b.hidden = !出す(b);
-      受けない = いま() + 反応しない;
+    function arrange(show) {
+      const willChange = slotButtons.filter((b) => b.hidden === show(b));
+      if (!willChange.length) return;
+      const hadFocus = slotButtons.find((b) => b === document.activeElement);
+      if (hadFocus && !show(hadFocus)) { slotButtons.find(show).focus(); rejectKey = current() + UNRESPONSIVE_MS; }
+      for (const b of willChange) b.hidden = !show(b);
+      rejectPress = current() + UNRESPONSIVE_MS;
     }
 
-    function 詰める() {
-      if (詰めた || 触った) return;   // 触れている間は、離すまで待つ（離す が呼び直す）
-      if (席.some((b) => (状態[名(b)]?.state ?? PENDING) === PENDING) && いま() < 期限の時刻) return;
-      詰めた = true;
-      clearTimeout(期限);
-      並べる((b) => !無い(名(b)));
-      if (無い(選んだ)) 無かった(選んだ);
+    function pack() {
+      if (isPacked || touched) return;   // 触れている間は、離すまで待つ（離す が呼び直す）
+      if (slotButtons.some((b) => (state[nameFor(b)]?.state ?? PENDING) === PENDING) && current() < deadlineAt) return;
+      isPacked = true;
+      clearTimeout(deadline);
+      arrange((b) => !isAbsent(nameFor(b)));
+      if (isAbsent(selected)) wasAbsent(selected);
     }
 
-    let 期限の時刻 = 0;
-    function 始める() {
-      clearTimeout(期限);
-      状態 = {}; 詰めた = false;
-      並べる(() => true);
-      期限の時刻 = いま() + 待つ;
-      期限 = setTimeout(詰める, 待つ + 1);
+    let deadlineAt = 0;
+    function start() {
+      clearTimeout(deadline);
+      state = {}; isPacked = false;
+      arrange(() => true);
+      deadlineAt = current() + WAIT_MS;
+      deadline = setTimeout(pack, WAIT_MS + 1);
     }
 
     // 見かたの状態（modes.js の返り）を受ける。前の場所の結果を渡さないのは、呼ぶ側の役目。
-    function 伝える(s) {
-      状態 = s;
-      if (!詰めた) 詰める();
-      else if (無い(選んだ)) 無かった(選んだ);   // 詰めたあとに分かった。席は動かさない
+    function report(s) {
+      state = s;
+      if (!isPacked) pack();
+      else if (isAbsent(selected)) wasAbsent(selected);   // 詰めたあとに分かった。席は動かさない
     }
 
-    const 選ぶ = (m) => { 選んだ = m; for (const b of 席) b.setAttribute("aria-pressed", String(名(b) === m)); };
+    const select = (m) => { selected = m; for (const b of slotButtons) b.setAttribute("aria-pressed", String(nameFor(b) === m)); };
 
     el.addEventListener("pointerdown", (e) => {
-      if (触った || e.button !== 0) return;
+      if (touched || e.button !== 0) return;
       const b = e.target.closest("[data-mode]");
-      触った = { id: e.pointerId, m: b && 名(b), 枠: b?.getBoundingClientRect(), 効く: いま() >= 受けない };
+      touched = { id: e.pointerId, m: b && nameFor(b), frame: b?.getBoundingClientRect(), isEnabled: current() >= rejectPress };
     });
-    function 離す(e, 押し) {
-      if (触った?.id !== e.pointerId) return;
-      const { m, 枠, 効く } = 触った;
-      触った = null; 離した = いま();
-      const 中 = 枠 && e.clientX >= 枠.left && e.clientX <= 枠.right && e.clientY >= 枠.top && e.clientY <= 枠.bottom;
-      if (押し && m && 効く && 中) 押した(m, 状態[m]);
-      詰める();
+    function release(e, press) {
+      if (touched?.id !== e.pointerId) return;
+      const { m, frame, isEnabled } = touched;
+      touched = null; released = current();
+      const isInside = frame && e.clientX >= frame.left && e.clientX <= frame.right && e.clientY >= frame.top && e.clientY <= frame.bottom;
+      if (press && m && isEnabled && isInside) pressed(m, state[m]);
+      pack();
     }
-    addEventListener("pointerup", (e) => 離す(e, true));
-    addEventListener("pointercancel", (e) => 離す(e, false));
+    addEventListener("pointerup", (e) => release(e, true));
+    addEventListener("pointercancel", (e) => release(e, false));
     // キーボードと読み上げの押し。指とマウスの分は、上で済んでいる。
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-mode]");
-      if (!b || (e.detail !== 0 && いま() - 離した < 700) || いま() < 鍵も受けない) return;
-      押した(名(b), 状態[名(b)]);
+      if (!b || (e.detail !== 0 && current() - released < 700) || current() < rejectKey) return;
+      pressed(nameFor(b), state[nameFor(b)]);
     });
 
-    return { 始める, 伝える, 選ぶ };
+    return { start, report, select };
   }
 
-  g.KonjakuModeBar = { 作る, 待つ, 反応しない };
+  g.KonjakuModeBar = { create, waitFor: WAIT_MS, unresponsive: UNRESPONSIVE_MS };
 })(window);

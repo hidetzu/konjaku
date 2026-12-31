@@ -14,7 +14,7 @@
 
   const boundsOf = (geometry) => {
     let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
-    for (const [outline = []] of g.KonjakuGeo.面たち(geometry)) for (const [lon, lat] of outline) {
+    for (const [outline = []] of g.KonjakuGeo.polygons(geometry)) for (const [lon, lat] of outline) {
       if (lon < west) west = lon;
       if (lon > east) east = lon;
       if (lat < south) south = lat;
@@ -25,7 +25,7 @@
 
   const shapeNameAt = (point, paintedShapes) =>
     paintedShapes.findLast(({ geometry, bounds: b }) => point.lon >= b.west && point.lon <= b.east && point.lat >= b.south && point.lat <= b.north
-      && g.KonjakuGeo.面の中(point, geometry))?.name ?? "";
+      && g.KonjakuGeo.isInsidePolygon(point, geometry))?.name ?? "";
 
   const pixelNameAt = (x, y, tiles, names) => {
     const tileX = Math.floor(x / 256), tileY = Math.floor(y / 256);
@@ -39,7 +39,7 @@
     const left = clamp(point.x - width / 2, width, bounds.width), top = clamp(point.y - height / 2, height, bounds.height);
     const candidates = [{ x: left, y: point.y - gap - height }, { x: left, y: point.y + gap }, { x: point.x + gap, y: top }, { x: point.x - gap - width, y: top }]
       .filter(({ x, y }) => x >= 0 && y >= 0 && x + width <= bounds.width && y + height <= bounds.height);
-    const isFree = ({ x, y }) => !obstacles.some((o) => o.左 < x + width && x < o.右 && o.上 < y + height && y < o.下);
+    const isFree = ({ x, y }) => !obstacles.some((o) => o.left < x + width && x < o.right && o.top < y + height && y < o.bottom);
     return candidates.find(isFree) ?? candidates[0] ?? { x: left, y: clamp(point.y - gap - height, height, bounds.height) };
   };
 

@@ -43,9 +43,9 @@
   //   点 は { lat, lon }。名前や年代が入っていても載せない（URL は配信元へ届く）。
   //   共有 が真なら、送ったリンクから来たと分かる印を足す。
   //   座標が読めなければ、空の字。すでに渡したリンクが開けなくなるので、形を変えない。
-  const 場所のリンク = (点, 共有 = false) => {
-    const { createPoint, formatPoint } = g.KonjakuPoint, point = createPoint({ lon: Number(点?.lon), lat: Number(点?.lat) });
-    return point ? `?ll=${formatPoint(point)}${共有 ? "&from=share" : ""}` : "";
+  const placeLink = (place, isShare = false) => {
+    const { createPoint, formatPoint } = g.KonjakuPoint, point = createPoint({ lon: Number(place?.lon), lat: Number(place?.lat) });
+    return point ? `?ll=${formatPoint(point)}${isShare ? "&from=share" : ""}` : "";
   };
 
   // 地図が、選んだ場所をこのタブに覚えておく鍵（sessionStorage）。書いて読むのは top.js。
@@ -54,15 +54,15 @@
   // 読み物から地図へ戻る URL。覚えは、MEMORY の中身の字（無ければ null）。
   //   地図が同じ場所を覚えているなら、場所を付けない。付けると、選んだ場所が「共有リンクの場所」に変わる。
   //   共有リンクで読み物を直に開いた人は覚えが無いので、場所を付ける。
-  const mapUrl = (place, 覚え) => {
-    const q = place?.state === "ok" ? 場所のリンク(place.point) : "";
+  const mapUrl = (place, remembered) => {
+    const q = place?.state === "ok" ? placeLink(place.point) : "";
     if (!q) return "./";
     try {
-      const v = JSON.parse(覚え);
-      if (場所のリンク(v) === q) return "./";
+      const v = JSON.parse(remembered);
+      if (placeLink(v) === q) return "./";
     } catch { /* 読めない覚えは、無いのと同じ */ }
     return "./" + q;
   };
 
-  g.KonjakuPlaceArg = { readPlace, 場所のリンク, MEMORY, mapUrl };
+  g.KonjakuPlaceArg = { readPlace, placeLink, MEMORY, mapUrl };
 })(typeof window === "undefined" ? globalThis : window);

@@ -287,7 +287,7 @@ export const stripJs = (s, file, 拾う = null) => {
     if (c === "/" && d === "*") { const e = s.indexOf("*/", i + 2); i = e < 0 ? n : e + 2; out += " "; continue; }
     if (c === "/" && d === "/") { const e = s.indexOf("\n", i); i = e < 0 ? n : e; out += " "; continue; }
     if (c === '"' || c === "'") {
-      const q = c, st = i, 頭 = out.length; out += c; i++;
+      const q = c, st = i, outputStart = out.length; out += c; i++;
       while (i < n) {
         if (s[i] === "\\") { out += s.slice(i, i + 2); i += 2; continue; }
         out += s[i];
@@ -295,7 +295,7 @@ export const stripJs = (s, file, 拾う = null) => {
         i++;
       }
       if (s.slice(st, i).includes("\n")) torn.push(`${file}「${s.slice(st, i).split("\n")[0].slice(0, 40)}…」`);
-      拾う?.(s.slice(st + 1, i - 1), 頭, out.length);
+      拾う?.(s.slice(st + 1, i - 1), outputStart, out.length);
       continue;
     }
     if (c === "`") { out += c; i++; inTpl = true; 字の頭 = out.length; continue; }

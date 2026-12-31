@@ -69,14 +69,14 @@
     : kind === "fail" ? "この年代の写真を読み込めませんでした" : "";
 
   // 地図の右下の出典に出す、下地の元。加工して描いているときは、そう言うのが利用の条件。
-  const 下地の出典 = { ベクトル: "国土地理院最適化ベクトルタイルを加工して作成", 画像: "国土地理院の淡色地図" };
+  const basemapCredits = { vector: "国土地理院最適化ベクトルタイルを加工して作成", raster: "国土地理院の淡色地図" };
 
   // 昔の写真に重ねた名を、昔の名と間違えないように。出典の前に出す。
   const photoLabelNote = "名前は、いまのもの";
 
   // 住所検索の候補の 2 行目。区域 はその住所（題名に入っているときは空）、例 は同じ区域で見つかった名前。
-  const 候補の区域 = ({ 区域, 件数, 例 }) => (区域 && `${区域} ／ `)
-    + (件数 <= 1 ? "この区域で見つかったのはこの1件" : `この区域に ${件数}件${例.length ? `： ${例.join("・")}` : ""}`);
+  const candidateArea = ({ district, total, example }) => (district && `${district} ／ `)
+    + (total <= 1 ? "この区域で見つかったのはこの1件" : `この区域に ${total}件${example.length ? `： ${example.join("・")}` : ""}`);
 
   // ---- 土地の答えの文 ----
   //
@@ -183,24 +183,24 @@
   //     明治期  明治期の地図を見せているか。見せていないのに「明治期の地図と」と言わない
   //   返すのは { 見出し, ほか, 結び }。結び は見出しの終わりの、途中で折り返さない所（無ければ空）。ほかは、読めた年代を並べるとき、すぐそばに添える 1 行（要らなければ空）。
   //   ⚠ 読めなかった年代が 1 つでもあれば「残っていません」と言わない（掟 §1）。
-  const 結び = "でした", 写真の読めない = `うまく読み込めません${結び}`;
-  const 写真 = ({ 残る = 0, 読めず = null, 明治期 = false }) => {
-    const ほか = 残る && 読めず ? `ほかの ${読めず} 年代は、${写真の読めない}` : "";
-    if (残る) return { ほか, 結び: ほか && 結び, 見出し: `${明治期 ? "明治期の地図と、" : ""}${残る} 年代の空中写真が残っています`
-      + (ほか && `。ほかの ${読めず} 年代は、${写真の読めない}`) };
-    return { ほか, 結び: 読めず === 0 ? "" : 結び, 見出し: 読めず === 0 ? "この場所には、昔の空中写真が残っていません"
-      : `昔の空中写真を、${写真の読めない}` };
+  const ending = "でした", PHOTO_UNREADABLE = `うまく読み込めません${ending}`;
+  const photo = ({ remaining = 0, failedCount = null, meiji: hasMeiji = false }) => {
+    const others = remaining && failedCount ? `ほかの ${failedCount} 年代は、${PHOTO_UNREADABLE}` : "";
+    if (remaining) return { others, ending: others && ending, heading: `${hasMeiji ? "明治期の地図と、" : ""}${remaining} 年代の空中写真が残っています`
+      + (others && `。ほかの ${failedCount} 年代は、${PHOTO_UNREADABLE}`) };
+    return { others, ending: failedCount === 0 ? "" : ending, heading: failedCount === 0 ? "この場所には、昔の空中写真が残っていません"
+      : `昔の空中写真を、${PHOTO_UNREADABLE}` };
   };
   // 読み取りの記録の「空中写真」の行。行の名が「空中写真」なので、字では繰り返さない。
   //   確かめた数に、読めなかった年代を入れない。1 年代も読めなければ「0 年代」と言わない。
-  const 写真の記録 = ({ 残る, 読めず, 全部 }) => 読めず === 全部 ? [写真の読めない]
-    : [`${残る} 年代が残っていました（${全部 - 読めず} 年代を確かめました）`,
-      ...(読めず ? [`ほかの ${読めず} 年代は、${写真の読めない}`] : [])];
+  const photoRecord = ({ remaining, failedCount, all }) => failedCount === all ? [PHOTO_UNREADABLE]
+    : [`${remaining} 年代が残っていました（${all - failedCount} 年代を確かめました）`,
+      ...(failedCount ? [`ほかの ${failedCount} 年代は、${PHOTO_UNREADABLE}`] : [])];
 
   // 一部の年代だけ読めなかったときの、verify.js の note。
-  const 写真の一部 = (読めず, 確かめた) =>
-    `${読めず} 年代分は読み込めませんでした。ここに出ているのは、読めた ${確かめた} 年代のうちの結果です`;
+  const partialPhotos = (failedCount, verifiedCount) =>
+    `${failedCount} 年代分は読み込めませんでした。ここに出ているのは、読めた ${verifiedCount} 年代のうちの結果です`;
 
-  g.KonjakuWords = { 写真, 写真の記録, 写真の一部, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, 下地の出典, photoLabelNote, 候補の区域,
+  g.KonjakuWords = { photo, photoRecord, partialPhotos, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, candidateArea,
                      ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };
 })(typeof window === "undefined" ? globalThis : window);

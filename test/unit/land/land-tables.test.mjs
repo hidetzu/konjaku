@@ -151,16 +151,16 @@ test("地図画面は、使う 2 つの表を、凡例と見出しの部品よ�
 });
 
 const loadScreen = (...files) => loadScript([...files, "words.js", "answer.js", "legend.js"]);
-const headOf = (answer, terrain) => answer.lines({ terrain, meiji: { kind: "none", reason: "absent" } }, { 区分名を添える: true }).head;
+const headOf = (answer, terrain) => answer.lines({ terrain, meiji: { kind: "none", reason: "absent" } }, { shouldIncludeClassName: true }).head;
 
 test("作り物の表で 2 つをまとめると、色だけがまとまり、国土地理院の名は元のまま", () => {
   const screen = loadScreen(...KEY_FILES), { KonjakuLegend, KonjakuAnswer } = screen;
-  const before = [KonjakuLegend.種類("湖"), KonjakuLegend.種類("低地"), headOf(KonjakuAnswer, "湖")];
+  const before = [KonjakuLegend.kind("湖"), KonjakuLegend.kind("低地"), headOf(KonjakuAnswer, "湖")];
   assert.deepEqual(before.slice(0, 2), ["water", "low"]);
   const { lake, ...displays } = LAND_DISPLAYS;
   screen.KonjakuDisplayKeys = createDisplayTable({ ...DISPLAY_KEYS, lake: "lowland" }, displays);
-  assert.deepEqual([KonjakuLegend.種類("湖"), KonjakuLegend.種類("低地")], ["low", "low"]);
-  assert.equal(KonjakuLegend.種類("水部"), "water", "まとめていない区分は、そのまま");
+  assert.deepEqual([KonjakuLegend.kind("湖"), KonjakuLegend.kind("低地")], ["low", "low"]);
+  assert.equal(KonjakuLegend.kind("水部"), "water", "まとめていない区分は、そのまま");
   assert.equal(headOf(KonjakuAnswer, "湖"), before[2]);
   assert.match(before[2], /^ここは 湖（/);
   assert.equal(findLandformKey("湖"), "lake", "資料キーは変わらない");

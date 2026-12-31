@@ -43,12 +43,12 @@ const openNearby = async (missing) => {
     }),
     fetch: async (url) => new Response(readPublic(String(url).replace("./", ""))), AbortSignal, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => createStub(), MutationObserver: class { observe() {} }, getComputedStyle: () => createStub(),
   });
-  const nearby = page.KonjakuNearLate.作る(createStub({ 境目: async () => null, 写す: () => [0, 0], 映す所: () => ({ point: TOMIOKA, 範囲: 300 }), 変わった() {}, 名が出た() {}, 高さが変わった() {} }));
-  nearby.出す(true); nearby.場所(TOMIOKA); nearby.読む();
+  const nearby = page.KonjakuNearLate.create(createStub({ border: async () => null, copyTo: () => [0, 0], viewportEl: () => ({ point: TOMIOKA, range: 300 }), changed() {}, onNamesShown() {}, onHeightChange() {} }));
+  nearby.show(true); nearby.place(TOMIOKA); nearby.load();
   await settle();
-  const before = nearby.状態().state, first = asked.length;
+  const before = nearby.state().state, first = asked.length;
   if (before === "unreachable") { buttons.at(-1)(); await settle(); }
-  return { before, after: nearby.状態().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first), stopped, parts: page.KonjakuNearLate.部品.map((x) => x.slice(2)) };
+  return { before, after: nearby.state().state, isOnWalk: page.KonjakuWalk?.isNearWalk(TOMIOKA), again: asked.slice(first), stopped, parts: page.KonjakuNearLate.components.map((x) => x.slice(2)) };
 };
 
 const whole = await openNearby(null);

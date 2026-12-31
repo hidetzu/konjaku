@@ -28,7 +28,7 @@ const MANIFEST = "assets/about/hero.json";
 //   ⚠ 「河川・湖沼・海面」は明治期の資料が言っていることで、⚠ 1936 の写真ではない。
 //   ⚠ 並べると、⚠ 写真が言っていないことを言ったことになる（`CLAUDE.md` §1）。
 //   ⚠ お台場は 1936 年も一面が水面なので、⚠ 写真と答えが食い違わない。
-const 場所 = { name: "東京・お台場", ll: "35.6300,139.7750" };
+const place = { name: "東京・お台場", ll: "35.6300,139.7750" };
 
 // ⚠ **8:5。**⚠ 正方形にすると、⚠ PC で画面を占領する（実測 2026-09-02）。
 const W = 800, H = 500, SCALE = 2, OUT_W = 720;
@@ -69,7 +69,7 @@ const metaOf = (s, buf) => ({
 
 function check() {
   const m = JSON.parse(readFileSync(file(MANIFEST), "utf8"));
-  if (m.place !== 場所.name || m.ll !== 場所.ll)
+  if (m.place !== place.name || m.ll !== place.ll)
     throw new Error("manifest の場所が、この台本と違います");
   for (const s of SHOTS) {
     if (!existsSync(file(s.out))) throw new Error(`${s.out} がありません`);
@@ -81,7 +81,7 @@ function check() {
     if (actual.width !== OUT_W)
       throw new Error(`${s.out} の幅が ${OUT_W} ではありません（${actual.width}）`);
   }
-  console.log(`/about の冒頭 ${SHOTS.length}枚は manifest と一致（${場所.name}）`);
+  console.log(`/about の冒頭 ${SHOTS.length}枚は manifest と一致（${place.name}）`);
 }
 
 async function generate() {
@@ -92,7 +92,7 @@ async function generate() {
   for (const s of SHOTS) {
     const p = await b.newPage({
       viewport: { width: W, height: H }, deviceScaleFactor: SCALE, colorScheme: "light" });
-    await p.goto(`${SITE_ORIGIN}/?ll=${場所.ll}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await p.goto(`${SITE_ORIGIN}/?ll=${place.ll}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await p.waitForFunction(() => document.querySelectorAll(".era").length > 0, null, { timeout: 60000 });
     await p.waitForTimeout(4000);
     if (s.era) {
@@ -118,8 +118,8 @@ async function generate() {
   writeFileSync(file(MANIFEST), JSON.stringify({
     generatedBy: "npm run about-hero",
     // ⚠ **いつ・どこで・どうやって撮ったかを残す**（`CLAUDE.md` §6）。
-    source: `${SITE_ORIGIN}/?ll=${場所.ll}`,
-    place: 場所.name, ll: 場所.ll,
+    source: `${SITE_ORIGIN}/?ll=${place.ll}`,
+    place: place.name, ll: place.ll,
     viewport: `${W}x${H}@${SCALE}x`, outputWidth: OUT_W,
     browser: execFileSync("node", ["-e",
       "import('playwright').then(m=>console.log(m.chromium.name()+' '+require('playwright/package.json').version))"],

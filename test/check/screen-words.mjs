@@ -15,7 +15,7 @@ head("画面の字の置き場");
 const 集め終わった = {
   "photo.js": [],
   "ground.js": [],
-  "basemap.js": ["自前", "読めない"],                 // 描き方の名／console へ渡す理由
+  "basemap.js": ["読めない"],                         // console へ渡す理由
   "basemap-vector.js": [
     "高速自動車国道等",                                // 資料の道の種類
     "国道の番号", "寺", "神社", "郵便局", "学校",      // 描く物の種類と、記号の絵の名
@@ -30,11 +30,11 @@ const 集め終わった = {
 const 字か = /[\u3040-\u30ff\u3400-\u9fff\uff01-\uff5e「」、。]/;
 
 // 画面の字かもしれない文字列を、出てきた順に返す
-export const 残る字 = (js, 名 = "") => {
-  const 拾った = [], 本文 = stripJs(js, 名, (字, 始, 終) => 拾った.push({ 字, 始, 終 }));
+export const 残る字 = (js, name = "") => {
+  const 拾った = [], body = stripJs(js, name, (text, begin, 終) => 拾った.push({ text, begin, 終 }));
   // 文字列の中の括弧で、囲みの数え方がずれないように、中身を伏せる
-  let 伏せ = 本文;
-  for (const { 始, 終 } of 拾った) 伏せ = 伏せ.slice(0, 始) + "_".repeat(終 - 始) + 伏せ.slice(終);
+  let 伏せ = body;
+  for (const { begin, 終 } of 拾った) 伏せ = 伏せ.slice(0, begin) + "_".repeat(終 - begin) + 伏せ.slice(終);
   const 呼び出し = (i) => {           // いちばん内側で囲んでいる呼び出しの名
     for (let 深 = 0, k = i - 1; k >= 0; k--) {
       if (伏せ[k] === ")") 深++;
@@ -42,19 +42,19 @@ export const 残る字 = (js, 名 = "") => {
     }
     return "";
   };
-  return 拾った.filter(({ 字, 始, 終 }) => {
-    if (!字か.test(字)) return false;
-    const 前 = 伏せ.slice(0, 始).trimEnd(), 後 = 伏せ.slice(終).trimStart(), 呼 = 呼び出し(始);
-    const 鍵 = /[{,]$/.test(前) && 後.startsWith(":");
-    const 比べる = /[=!]==?$/.test(前) || /^[=!]==?/.test(後) || /\bcase$/.test(前)
-      || (/\.(includes|startsWith|endsWith|indexOf)$/.test(呼) && 前.endsWith("("));
-    return !(鍵 || 比べる || /^console\./.test(呼) || /(^|\.)起こす$/.test(呼));
-  }).map((x) => x.字);
+  return 拾った.filter(({ text, begin, 終 }) => {
+    if (!字か.test(text)) return false;
+    const before = 伏せ.slice(0, begin).trimEnd(), after = 伏せ.slice(終).trimStart(), 呼 = 呼び出し(begin);
+    const key = /[{,]$/.test(before) && after.startsWith(":");
+    const 比べる = /[=!]==?$/.test(before) || /^[=!]==?/.test(after) || /\bcase$/.test(before)
+      || (/\.(includes|startsWith|endsWith|indexOf)$/.test(呼) && before.endsWith("("));
+    return !(key || 比べる || /^console\./.test(呼) || /(^|\.)track$/.test(呼));
+  }).map((x) => x.text);
 };
 
 { // この検査が、字を見つけ、字でないものを見つけないこと
-  const 欠け = [];
-  for (const [何, js, 望む] of [
+  const failures = [];
+  for (const [caseName, js, 望む] of [
     ["字を書く", `el.textContent = "読めません";`, ["読めません"]],
     ["字を分けて書く", "el.title = a ? '近い' : `${n}件` + \"です\";", ["近い", "件", "です"]],
     ["穴の中に書く", "x = `<p>${b ? \"無い\" : `約${c}`}</p>`;", ["無い", "約"]],
@@ -62,25 +62,25 @@ export const 残る字 = (js, 名 = "") => {
     ["console の外の関数へ渡す", `console.warn("記録", 言う("字"));`, ["字"]],
     ["注釈", `// 「読めない」と言う\n/* 字 */ const a = 1; // "字"`, []],
     ["正規表現", `const PREF = /^(東京都|"北海道)/, a = "b";`, []],
-    ["計測の名", `Konjaku計測?.起こす("page_load", { 入口: "一覧", 境目: "遠い" });`, []],
+    ["計測の名", `KonjakuTelemetry?.track("page_load", { entry: "一覧", border: "遠い" });`, []],
     ["資料の鍵と、比べる相手", `const G = { "区": 0, "市": 1 }; if (a === "寺" || 名.endsWith("市")) b();`, []],
     ["console", `console.warn("下地を（画像の地図へ戻した", e);`, []],
   ]) {
-    const 出た = 残る字(js);
-    if (出た.join("|") !== 望む.join("|")) 欠け.push(`${何}: ${JSON.stringify(出た)}（望むのは ${JSON.stringify(望む)}）`);
+    const actual = 残る字(js);
+    if (actual.join("|") !== 望む.join("|")) failures.push(`${caseName}: ${JSON.stringify(actual)}（望むのは ${JSON.stringify(望む)}）`);
   }
-  欠け.length ? bad(`画面の字を見つける道具が壊れている: ${欠け.join(" ／ ")}`)
+  failures.length ? bad(`画面の字を見つける道具が壊れている: ${failures.join(" ／ ")}`)
              : ok("画面の字を見つける道具は、書いた字を見つけ、注釈・正規表現・計測の名・鍵・console では落とさない");
 }
 
 {
-  const 欠け = [];
-  for (const [f, 名たち] of Object.entries(集め終わった)) {
-    if (!src[f]) { 欠け.push(`${f} を読めない（この検査が何も見ていない）`); continue; }
-    const 出た = 残る字(src[f], f);
-    for (const 字 of 出た) if (!名たち.includes(字)) 欠け.push(`${f} に「${字}」`);
-    for (const 字 of 名たち) if (!出た.includes(字)) 欠け.push(`${f} の「${字}」は、もう無い（この検査の一覧から外す）`);
+  const failures = [];
+  for (const [f, nameList] of Object.entries(集め終わった)) {
+    if (!src[f]) { failures.push(`${f} を読めない（この検査が何も見ていない）`); continue; }
+    const actual = 残る字(src[f], f);
+    for (const text of actual) if (!nameList.includes(text)) failures.push(`${f} に「${text}」`);
+    for (const text of nameList) if (!actual.includes(text)) failures.push(`${f} の「${text}」は、もう無い（この検査の一覧から外す）`);
   }
-  欠け.length ? bad(`画面の字が、字のファイルの外に在る: ${欠け.join("、")}。画面に出すなら words.js などへ、資料の鍵や内側の名なら、この検査の一覧へ`)
+  failures.length ? bad(`画面の字が、字のファイルの外に在る: ${failures.join("、")}。画面に出すなら words.js などへ、資料の鍵や内側の名なら、この検査の一覧へ`)
              : ok(`集め終わった ${Object.keys(集め終わった).length} 個のファイルに、画面の字は無い`);
 }

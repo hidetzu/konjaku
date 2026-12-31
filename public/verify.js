@@ -91,9 +91,9 @@
     ext: "jpg", min: 2, max: 18 };
 
   // ---- タイル座標 ----
-  const { 横, 縦, 位置, タイル幅m } = global.KonjakuGeo;
+  const { x, y, position, tileWidthM } = global.KonjakuGeo;
   function tileOf(point, z) {
-    const { x: xf, y: yf } = 位置(point, z);
+    const { x: xf, y: yf } = position(point, z);
     const x = Math.floor(xf), y = Math.floor(yf);
     return { x, y, px: Math.floor((xf - x) * 256), py: Math.floor((yf - y) * 256), z };
   }
@@ -198,7 +198,7 @@
     // ⚠ **端では、数えられた大きさをそのまま返す。** タイルの縁に近いと窓が切れる。
     //   縮んだのに「200m 四方」と書くと、分母が嘘になる（掟4）。
     //   隣のタイルまで取りに行けば埋まるが、そのぶん地理院への要求が増える。ここでは取らない。
-    const M_PER_PX = タイル幅m(point.lat, z) / 256;
+    const M_PER_PX = tileWidthM(point.lat, z) / 256;
     const want = Math.round(AREA.halfM / M_PER_PX);   // 中心からの半径（m）→ 画素
     const x0 = Math.max(0, t.px - want), y0 = Math.max(0, t.py - want);
     const x1 = Math.min(255, t.px + want), y1 = Math.min(255, t.py + want);
@@ -274,24 +274,24 @@
   // 1 枚を、映すための絵と、画素ごとの区分にする。凡例は、映した絵と同じ画素から数える。
   //   区分 は 0 が色の無い所、255 が凡例に当てはまらない色、ほかは SWALE の順番に 1 を足したもの。
   //   返すのは { state, 絵, 区分 }。読めなかったものは覚えない（swaleTile と同じ）。
-  const 絵にしたもの = new WeakMap();
+  const renderedImages = new WeakMap();
   async function swaleImage(x, y, z = 16) {
     const { state, data } = await swaleTile(x, y, z);
     if (state !== OK) return { state };
-    if (!絵にしたもの.has(data)) {
-      const 絵 = document.createElement("canvas"); 絵.width = 絵.height = 256;
-      絵.getContext("2d").putImageData(new ImageData(data, 256, 256), 0, 0);
-      const 区分 = new Uint8Array(256 * 256), 色 = new Map();
-      for (let i = 0; i < 区分.length; i++) {
+    if (!renderedImages.has(data)) {
+      const image = document.createElement("canvas"); image.width = image.height = 256;
+      image.getContext("2d").putImageData(new ImageData(data, 256, 256), 0, 0);
+      const classIndexes = new Uint8Array(256 * 256), indexByColor = new Map();
+      for (let i = 0; i < classIndexes.length; i++) {
         const [r, g, b, a] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]];
         if (a === 0) continue;
         const k = (r << 16) | (g << 8) | b;
-        if (!色.has(k)) { const c = classify(r, g, b); 色.set(k, c ? SWALE.indexOf(c) + 1 : 255); }
-        区分[i] = 色.get(k);
+        if (!indexByColor.has(k)) { const c = classify(r, g, b); indexByColor.set(k, c ? SWALE.indexOf(c) + 1 : 255); }
+        classIndexes[i] = indexByColor.get(k);
       }
-      絵にしたもの.set(data, { 絵, 区分 });
+      renderedImages.set(data, { image, landClass: classIndexes });
     }
-    return { state, ...絵にしたもの.get(data) };
+    return { state, ...renderedImages.get(data) };
   }
 
   // bounds（domain/bounds.js）の範囲を、z のタイル群から読んで数える。
@@ -309,8 +309,8 @@
   //   ratio             水の割合（範囲の画素すべてに対する）
   async function swaleArea({ northWest, southEast }, z = 16) {
     // 範囲を画素で持つ。左と上は含み、右と下（px1・py1）は含まない
-    const px0 = Math.floor(横(northWest.lon, z) * 256), px1 = Math.floor(横(southEast.lon, z) * 256);
-    const py0 = Math.floor(縦(northWest.lat, z) * 256), py1 = Math.floor(縦(southEast.lat, z) * 256);
+    const px0 = Math.floor(x(northWest.lon, z) * 256), px1 = Math.floor(x(southEast.lon, z) * 256);
+    const py0 = Math.floor(y(northWest.lat, z) * 256), py1 = Math.floor(y(southEast.lat, z) * 256);
     const x0 = Math.floor(px0 / 256), x1 = Math.floor((px1 - 1) / 256);
     const y0 = Math.floor(py0 / 256), y1 = Math.floor((py1 - 1) / 256);
     const tw = (x1 - x0 + 1) * 256, th = (y1 - y0 + 1) * 256;
@@ -327,9 +327,9 @@
       if (state !== OK) { tiles[state]++; continue; }
       tiles.ok++;
       const ox = (tx - x0) * 256, oy = (ty - y0) * 256;
-      const 左 = Math.max(0, px0 - tx * 256), 右 = Math.min(256, px1 - tx * 256);
-      const 上 = Math.max(0, py0 - ty * 256), 下 = Math.min(256, py1 - ty * 256);
-      for (let y = 上; y < 下; y++) for (let x = 左; x < 右; x++) {
+      const left = Math.max(0, px0 - tx * 256), right = Math.min(256, px1 - tx * 256);
+      const top = Math.max(0, py0 - ty * 256), bottom = Math.min(256, py1 - ty * 256);
+      for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
         const i = (y * 256 + x) * 4;
         if (d[i + 3] === 0) { transparentPixels++; continue; }
         const c = classify(d[i], d[i + 1], d[i + 2]);
@@ -354,7 +354,7 @@
   //   住所検索と同じで、止まりうる依存として扱う（掟: 外部APIは「止まりうる依存」として扱う）。
   //   読む所は source/land/gsi-landform.js の 1 か所。境目と地図の塗りも、同じ物を使う。
   const landforms = global.KonjakuGsiLandform.createGsiLandform({
-    readStatic: (path) => global.KonjakuStatic.取る(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
+    readStatic: (path) => global.KonjakuStatic.fetchFile(path), fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
   const { landformTiles } = landforms;
   const { NAT: LFC_NAT, FINE: LFC_FINE } = landformTiles;
   const answerLandform = global.KonjakuAnswerLandform.createAnswerLandform({ landforms });
@@ -368,7 +368,7 @@
   //   ⚠ **出典の字をそのまま持つ**（`public/data/swale-legend.json`）。⚠ **要約しない**（掟 3）。
   let swaleLegendP = null;
   function swaleLegend() {
-    if (!swaleLegendP) swaleLegendP = global.KonjakuStatic.取る("./data/swale-legend.json").then((r) => {
+    if (!swaleLegendP) swaleLegendP = global.KonjakuStatic.fetchFile("./data/swale-legend.json").then((r) => {
       if (r.state !== "ok") { swaleLegendP = null; throw new Error(`swale-legend.json ${r.why}`); }
       return r.data;
     });
@@ -384,7 +384,7 @@
   //
   // ⚠ **3×3 タイルまでしか読まない。** その外は「読んでいない」であって「無い」ではない。
   //   ⚠ 読んだ範囲を border.js へ渡し、あちらに言い分けさせる（掟の一行目）。
-  const 境目のZ = LFC_FINE;   // z16。広域版（z13）は面が粗すぎて「歩く」に使えない
+  const BORDER_Z = LFC_FINE;   // z16。広域版（z13）は面が粗すぎて「歩く」に使えない
 
   async function border(point) {
     const base = { key: "border", label: "区分が変わるところ", method: "readVector",
@@ -393,24 +393,24 @@
     if (!B) return { ...base, ok: false, state: UNREACHABLE, value: null,
       note: "境目の判定を読み込めませんでした" };
 
-    const z = 境目のZ, t = 位置(point, z);
+    const z = BORDER_Z, t = position(point, z);
     const cx = Math.floor(t.x), cy = Math.floor(t.y);
     const features = [];
     // 9 枚を 3 つに分けて数える。404 は「そこにタイルが無い」で、読めなかったのとは違う。
-    let 読めた = 0, 無かった = 0, 読めない = 0;
+    let loadedCount = 0, absentCount = 0, failedCount = 0;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const res = await landformTiles.tile(LFC_NAT, z, cx + dx, cy + dy);
-      if (res.state === OK) { 読めた++; features.push(...(res.json?.features ?? [])); }
-      else if (res.state === ABSENT) 無かった++;
-      else 読めない++;
+      if (res.state === OK) { loadedCount++; features.push(...(res.json?.features ?? [])); }
+      else if (res.state === ABSENT) absentCount++;
+      else failedCount++;
     }
-    const 枚数 = { tiles: 読めた, absent: 無かった, unread: 読めない };
+    const totalTiles = { tiles: loadedCount, absent: absentCount, unread: failedCount };
 
     // 見えている範囲＝点から 3×3 の外周までの最短。ここを超えたら「読んでいない」
-    const タイルm = タイル幅m(point.lat, z);
-    const 見えている範囲m = Math.min(
-      (t.x - cx + 1) * タイルm, (cx + 2 - t.x) * タイルm,
-      (t.y - cy + 1) * タイルm, (cy + 2 - t.y) * タイルm);
+    const tileM = tileWidthM(point.lat, z);
+    const visibleRangeM = Math.min(
+      (t.x - cx + 1) * tileM, (cx + 2 - t.x) * tileM,
+      (t.y - cy + 1) * tileM, (cy + 2 - t.y) * tileM);
 
     // ⚠ **対照表を先に読む。**⚠ **名前が同じものを境目にしないため**（2026-09-05）。
     //   ⚠ **読めなければ、⚠ コードだけで見分ける**（⚠ 前と同じ挙動に落ちる）。
@@ -418,20 +418,20 @@
     let tbl = null;
     try { tbl = await table(); } catch { /* 対照表が無くても、距離と方角は言える */ }
 
-    const r = B.境目(features, point, { 見えている範囲m, 名前: tbl?.codes ?? null });
+    const r = B.border(features, point, { visibleRangeM, classNames: tbl?.codes ?? null });
     // 境目が見つからなくても、読めなかったタイルに在りうる。1 枚でも在れば「無い」と言わない。
     //   見つかったときは、そのまま返す（在ることは本当）。もっと近いものが在りうることは unread で分かる。
-    if (r.state !== "ok" && 読めない)
+    if (r.state !== "ok" && failedCount)
       return { ...base, ok: false, state: UNREACHABLE, value: null,
-        note: "この土地の区分を、うまく読み込めませんでした", evidence: { zoom: z, ...枚数 } };
+        note: "この土地の区分を、うまく読み込めませんでした", evidence: { zoom: z, ...totalTiles } };
     if (r.state !== "ok")
       return { ...base, ok: false, state: ABSENT, value: null, why: r.state,
-        evidence: { zoom: z, ...枚数, readableMeters: Math.floor(見えている範囲m) } };
+        evidence: { zoom: z, ...totalTiles, readableMeters: Math.floor(visibleRangeM) } };
     return { ...base, ok: true, state: OK,
       value: tbl?.codes?.[r.toCode] ?? null,
       from: tbl?.codes?.[r.code] ?? null,
-      m: r.m, 方角: r.方角, 点: r.点,
-      evidence: { zoom: z, ...枚数, code: r.code, toCode: r.toCode } };
+      m: r.m, bearing: r.bearing, point: r.point,
+      evidence: { zoom: z, ...totalTiles, code: r.code, toCode: r.toCode } };
   }
 
   // 新しい答え（キー）を、いまの画面と控えが読む形（区分名）に戻す。選び方は application/land/answer-landform.js。
@@ -593,19 +593,19 @@
       evidence: checked ? { checked } : {} };
     if (unread.length && !found.length)
       return { ...fact, ok: false, state: UNREACHABLE,
-        note: KonjakuWords.写真({ 残る: 0, 読めず: null }).見出し };
+        note: KonjakuWords.photo({ remaining: 0, failedCount: null }).heading };
     if (unread.length)
       return { ...fact, ok: true, state: "partial",
-        note: KonjakuWords.写真の一部(unread.length, checked) };
+        note: KonjakuWords.partialPhotos(unread.length, checked) };
     return { ...fact, ok: found.length > 0, state: OK,
-      note: found.length ? null : KonjakuWords.写真({ 残る: 0, 読めず: 0 }).見出し };
+      note: found.length ? null : KonjakuWords.photo({ remaining: 0, failedCount: 0 }).heading };
   }
 
   // 1 枚の住所（…/z/x/y.png）から、番号を外した元。まわりのタイルの住所を作るのに使う。
-  const タイルの元 = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
+  const tileSource = (url) => url.replace(/\/\d+\/\d+\/\d+\.\w+$/, "");
 
   global.Konjaku = { GSI, SWALE, ERAS, LATEST, AREA, tileOf, loadImage, classify,
     landform, landformTiles, border, meiji, swaleArea, swaleImage, elevation, photos,
-    swaleLegend, タイルの元,
+    swaleLegend, tileSource,
     STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };
 })(window);

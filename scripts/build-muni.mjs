@@ -17,7 +17,7 @@
 import { writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { 日付 } from "../record-date.js";
+import { dateString } from "../record-date.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = "https://maps.gsi.go.jp/js/muni.js";
@@ -38,31 +38,31 @@ for (const m of raw.matchAll(/GSI\.MUNI_ARRAY\["(\d+)"\]\s*=\s*'([^']*)'/g)) {
 if (!表.size) { console.error("⚠ 1 件も読めなかった。原典の形が変わった可能性がある"); process.exit(1); }
 
 // ⚠ 市区町村名だけで重なるものを数える
-const 数 = new Map();
-for (const { muni } of 表.values()) 数.set(muni, (数.get(muni) ?? 0) + 1);
+const countByName = new Map();
+for (const { muni } of 表.values()) countByName.set(muni, (countByName.get(muni) ?? 0) + 1);
 
 const muni = {};
-for (const [cd, { pref, muni: m }] of 表) muni[cd] = 数.get(m) > 1 ? pref + m : m;
+for (const [cd, { pref, muni: m }] of 表) muni[cd] = countByName.get(m) > 1 ? pref + m : m;
 
 // ⚠ **都道府県を付けても残る重なりは、⚠ 隠さずに書き出す**（`CLAUDE.md` §1）
-const 後 = new Map();
-for (const v of Object.values(muni)) 後.set(v, (後.get(v) ?? 0) + 1);
-const 残り = [...後].filter(([, n]) => n > 1).map(([k]) => k).sort();
+const after = new Map();
+for (const v of Object.values(muni)) after.set(v, (after.get(v) ?? 0) + 1);
+const rest = [...after].filter(([, n]) => n > 1).map(([k]) => k).sort();
 
-const 出す = {
+const show = {
   note: "市区町村コードから名前を引く表。国土地理院の逆ジオコーディングが返す muniCd に対応する。",
   rule: "市区町村名だけで重なるものにだけ、都道府県を足してある。重ならないものは市区町村名だけ。",
   caveat: "都道府県を足しても、同じ都道府県の中で同じ名前になるものが残る。unresolved に書き出してある。",
-  source: { name: "国土地理院 地理院地図 muni.js", url: SRC, retrieved_at: 日付() },
-  unresolved: 残り,
+  source: { name: "国土地理院 地理院地図 muni.js", url: SRC, retrieved_at: dateString() },
+  unresolved: rest,
   muni,
 };
-writeFileSync(OUT, JSON.stringify(出す) + "\n");
+writeFileSync(OUT, JSON.stringify(show) + "\n");
 
-const kb = Math.round(Buffer.byteLength(JSON.stringify(出す)) / 1024);
-console.log(`市区町村の表を書き出した（実測 ${出す.source.retrieved_at}）`);
+const kb = Math.round(Buffer.byteLength(JSON.stringify(show)) / 1024);
+console.log(`市区町村の表を書き出した（実測 ${show.source.retrieved_at}）`);
 console.log(`  読んだ            ${表.size} 件`);
 console.log(`  都道府県を足した   ${Object.values(muni).filter((v, i) => v !== [...表.values()][i].muni).length} 件`);
-console.log(`  ⚠ それでも重なる   ${残り.length} 件${残り.length ? "（" + 残り.join("・") + "）" : ""}`);
+console.log(`  ⚠ それでも重なる   ${rest.length} 件${rest.length ? "（" + rest.join("・") + "）" : ""}`);
 console.log(`  いちばん長い名前   ${Object.values(muni).sort((a, b) => b.length - a.length)[0]}`);
 console.log(`  大きさ            ${kb} KB`);

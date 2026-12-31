@@ -142,15 +142,15 @@ head("人の判断を飛ばさない");
 head("手元の作業の記録が、git に入らない");
 {
   const { execFileSync } = await import("node:child_process");
-  const 場所 = `.claude/${TELEMETRY_DIR_NAME}/`, 悪い = [];
+  const place = `.claude/${TELEMETRY_DIR_NAME}/`, 悪い = [];
   try {
-    const t = execFileSync("git", ["ls-files", 場所], { encoding: "utf8", cwd: ROOT }).trim();
+    const t = execFileSync("git", ["ls-files", place], { encoding: "utf8", cwd: ROOT }).trim();
     if (t) 悪い.push(`git に入っている: ${t.split("\n").join("、")}`);
   } catch { 悪い.push("git ls-files が使えない（追跡されていないことを確かめていない）"); }
   const ig = await readFile(join(ROOT, ".gitignore"), "utf8").catch(() => "");
-  if (!ig.split("\n").map((l) => l.trim()).includes(場所)) 悪い.push(`.gitignore が ${場所} を外していない`);
+  if (!ig.split("\n").map((l) => l.trim()).includes(place)) 悪い.push(`.gitignore が ${place} を外していない`);
   悪い.length ? bad(`手元の作業の記録が、git に入りうる: ${悪い.join(" / ")}`)
-    : ok(`手元の作業の記録は、git に入らない（${場所} を追跡していない・.gitignore が外している）`);
+    : ok(`手元の作業の記録は、git に入らない（${place} を追跡していない・.gitignore が外している）`);
 }
 
 // ---------- ⚠ 使い捨てを、⚠ repo に置いていないか ----------
@@ -193,12 +193,12 @@ head("手元の作業の記録が、git に入らない");
   //     ⚠ **symlink はファイル扱いなので、⚠ 素通りした。**
   //   ⚠ **中身は「手元の絶対パス」**（⚠ `/home/<名前>/…`）。⚠ **`.claude/rules/git.md` に反する。**
   {
-    const 印 = execFileSync("git", ["ls-files", "-s"], { cwd: ROOT, encoding: "utf8" })
+    const mark = execFileSync("git", ["ls-files", "-s"], { cwd: ROOT, encoding: "utf8" })
       .split("\n").filter(Boolean)
       .filter((l) => l.startsWith("120000"))
       .map((l) => l.split("\t").pop());
-    印.length
-      ? bad(`symlink を追跡している: ${印.join(" ／ ")}`
+    mark.length
+      ? bad(`symlink を追跡している: ${mark.join(" ／ ")}`
           + "（⚠ **中身は行き先の文字列。**⚠ **手元の絶対パスが公開リポジトリへ出る**）")
       : ok("symlink は 1 本も追跡していない（⚠ 手元の道筋を外へ出さない）");
   }
@@ -209,7 +209,7 @@ head("手元の作業の記録が、git に入らない");
   {
     const { readFileSync: rfG } = await import("node:fs");
     const 悪 = /\/(home|Users)\/[A-Za-z0-9_.-]+\//;
-    const 漏れ = [], 読めず = [];
+    const 漏れ = [], failedCount = [];
     for (const f of 追跡) {
       const 実 = join(ROOT, f);
       if (!existsSync(実)) continue;
@@ -218,7 +218,7 @@ head("手元の作業の記録が、git に入らない");
       //     ⚠ 405 本を「見た」と言いながら 1 本も読んでいなかった。**
       //   ⚠ **読めないものが在ったら、⚠ そう言う**（⚠ 掟 §1: 取れなかった ≠ 無い）。
       let t = null;
-      try { t = rfG(実, "utf8"); } catch { 読めず.push(f); continue; }
+      try { t = rfG(実, "utf8"); } catch { failedCount.push(f); continue; }
       if (t.length > 2_000_000) continue;
       const m = 悪.exec(t);
       if (!m) continue;
@@ -227,8 +227,8 @@ head("手元の作業の記録が、git に入らない");
       if (/書かない|落とす|replace|正規表現|例|禁じ/.test(周り)) continue;
       漏れ.push(f);
     }
-    読めず.length > 追跡.length / 2 &&
-      bad(`追跡しているものの ${読めず.length} / ${追跡.length} 本を読めていない`
+    failedCount.length > 追跡.length / 2 &&
+      bad(`追跡しているものの ${failedCount.length} / ${追跡.length} 本を読めていない`
         + "（⚠ **この検査が何も見ていない**）");
     漏れ.length
       ? bad(`追跡しているものに、手元の絶対パスが入っている: ${漏れ.join(" ／ ")}`
@@ -269,8 +269,8 @@ head("手元の作業の記録が、git に入らない");
       // ⚠ **コメントを先に落とす**（`CLAUDE.md` §5）。
       //   ⚠ **落とさないと、⚠ この規則を説明したコメントを、⚠ 検査自身が拾う。**
       const 素 = (await readFile(f, "utf8")).replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-      const 名 = f.slice(ROOT.length).replace(/^\/+/, "");
-      for (const [形, なに] of 道具) if (形.test(素)) 漏れ.push(`${名} が ${なに} を呼んでいる`);
+      const name = f.slice(ROOT.length).replace(/^\/+/, "");
+      for (const [shape, なに] of 道具) if (shape.test(素)) 漏れ.push(`${name} が ${なに} を呼んでいる`);
     }
     漏れ.length
       ? bad(`検査が、⚠ 外の状態を動かしている: ${漏れ.join(" ／ ")}`

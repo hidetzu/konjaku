@@ -27,7 +27,7 @@
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { 日付 } from "../record-date.js";
+import { dateString } from "../record-date.js";
 import { loadScript } from "./unit/lib.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -268,7 +268,7 @@ for (const [w, expect, opt] of WORDS) {
 //   ⚠ **刻まないと、⚠ 「いつの応答で回したか」を誰も言えなくなる。**
 if (UPDATE) {
   await writeFile(join(FIX, "_meta.json"), JSON.stringify({
-    takenAt: 日付(),
+    takenAt: dateString(),
     source: API,
     words: WORDS.length,
     note: "⚠ 地理院の応答をそのまま置いたもの。⚠ 相手先の正しさではなく、"

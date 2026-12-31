@@ -14,7 +14,7 @@
   //   返す inside・outside は、points の何番目か。left・top は、地図の幅と高さに対する %。
   function fitPlaces(here, points, { zoom, width, height, margin }) {
     const toPixel = (point) => {
-      const p = g.KonjakuGeo.位置(point, zoom);
+      const p = g.KonjakuGeo.position(point, zoom);
       return [Math.floor(p.x * TILE), Math.floor(p.y * TILE)];
     };
     const [hereX, hereY] = toPixel(here);

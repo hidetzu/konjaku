@@ -11,11 +11,11 @@ const FUKAGAWA = { lon: 139.7996, lat: 35.6718 }, NO_NUMBERS = [undefined, null,
 const give = (data) => async () => ({ state: "ok", data });
 
 test("散歩道の目印に、点の無い物が 1 つでも在れば、読めない", async () => {
-  assert.equal(KonjakuWalk.見分ける(await KonjakuWalk.読む(give(read("walk.json"))), FUKAGAWA).state, "ok");
+  assert.equal(KonjakuWalk.classify(await KonjakuWalk.load(give(read("walk.json"))), FUKAGAWA).state, "ok");
   for (const field of ["lon", "lat"]) for (const value of NO_NUMBERS) {
     const data = read("walk.json");
     data.walks[0].stops[3][field] = value;
-    assert.equal(KonjakuWalk.見分ける(await KonjakuWalk.読む(give(data)), FUKAGAWA).state, "unreachable", `${field}: ${value}`);
+    assert.equal(KonjakuWalk.classify(await KonjakuWalk.load(give(data)), FUKAGAWA).state, "unreachable", `${field}: ${value}`);
   }
 });
 
@@ -23,7 +23,7 @@ test("碑の束に、数でない位置が 1 つでも在れば、読めない�
   for (const field of ["lon", "lat"]) for (const value of NO_NUMBERS.filter((v) => v !== null)) {
     const data = read("monument/all.json");
     data[field][10] = value;
-    const items = KonjakuNear.碑を引く(await KonjakuMonument.束を読む(give(data)), FUKAGAWA);
+    const items = KonjakuNear.findMonuments(await KonjakuMonument.loadBundle(give(data)), FUKAGAWA);
     assert.equal(items.state, "unreachable", `${field}: ${value}`);
   }
 });
