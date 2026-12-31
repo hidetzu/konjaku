@@ -1491,9 +1491,11 @@ else {
     for (const [f, wiring] of [["entries/index-entry.js", "pages/map-wiring.js"], ["entries/deep-entry.js", "pages/deep-wiring.js"]]) if (!/\{[^}]*\banswerBorder\b[^}]*\} = KonjakuAnswerPoint\.createLandAnswers\(\{[^}]*\blandforms\b/.test(stripComments(wiring)) || !/^ {4}answerBorder,$/m.test(stripComments(wiring)) || !/\{[^}]*\blandforms\b[^}]*\} = Konjaku[,;]/.test(stripComments(f)))
       failures.push(`${f} が、find-border.js の判定を画面へ渡していない（⚠ 判定を 2 か所に持たない）`);
     // 出せなかったわけを直した字は、どれも計測の側が受け取る 5 つの中に在る。違うと、数えずに捨てられる
-    const tallies = [...(stripComments("pages/deep.js").match(/const borderTallies = \{([^}]*)\}/)?.[1] ?? "").matchAll(/(\w+): "([^"]+)"/g)], { BORDERS } = loadScript("infra/measure/measure.js").KonjakuMeasure;
-    if (tallies.map(([, reason, text]) => `${reason} ${text}`).join() !== "borderBeyondLimit 遠い,borderBeyondView 遠い,noBorderWithin 見えない,notFullySeen 見えない,noLandformHere 足元が無い" || tallies.some(([, , text]) => !BORDERS.has(text)))
-      failures.push(`deep.js が計測へ送る、境目を出せなかったわけの字が違う: ${tallies.map(([all]) => all)}`);
+    const { KonjakuBorderTally: tallyPart, KonjakuMeasure: { BORDERS } } = loadScript(["domain/usage/usage-lists.js", "application/usage/border-tally.js", "infra/measure/measure.js"]);
+    const tallies = ["borderBeyondLimit", "borderBeyondView", "noBorderWithin", "notFullySeen", "noLandformHere"].map((reason) => [reason, tallyPart.selectBorderTally({ value: null, reason }, { isCounted: false })]);
+    if (tallies.map((pair) => pair.join(" ")).join() !== "borderBeyondLimit 遠い,borderBeyondView 遠い,noBorderWithin 見えない,notFullySeen 見えない,noLandformHere 足元が無い" || tallies.some(([, text]) => !BORDERS.has(text)))
+      failures.push(`計測へ送る、境目を出せなかったわけの字が違う: ${tallies.map((pair) => pair.join(" "))}`);
+    if (!/selectBorderTally\(border, /.test(stripComments("pages/deep.js"))) failures.push("くわしく画面が、境目の答えを、計測の名にする部品へ渡していない");
     for (const bannedText of ["document.", "window.", "fetch("])
       if (bor.includes(bannedText))
         failures.push(`find-border.js が ${bannedText} を触っている（⚠ DOM も地図も fetch も持たない）`);
