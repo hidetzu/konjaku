@@ -5,7 +5,7 @@
 //   絵の中身は読まない。「この年代に何が写っているか」はこちらでは言わない。推定を実測のように見せることになる。
 //     言うのは「いつの絵か」までで、読むのは利用者。
 //
-// 渡された答えを描くだけで、頼まない。もう一度呼ぶと、はじめの 1 枚から描き直す。
+// 渡された答えを描くだけで、頼まない。もう一度呼んでも、押して選んだ年代は、並びに残っていればそのまま見せる。
 import * as KonjakuArrangePhotos from "../../application/land/arrange-photos.js";
 import * as KonjakuNearMap from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
@@ -20,6 +20,8 @@ const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag 
   const timeSec = $("timeSec"), timeLead = $("timeLead"), timeNote = $("timeNote"), timeMiss = $("timeMiss");
   const photo = $("photo"), photoThen = $("photoThen"), photoNow = $("photoNow"), photoEras = $("photoEras");
   const photoWindow = { width: 320, height: 240 };   // 切り取る広さ（タイルの px）。東京で約 620m × 460m
+
+  let selectedKey = null;   // 押して選んだ年代。押していなければ null
 
   // この地点を真ん中に置いた、写真の窓。center は、地図の画素
   const createPhotoPane = ({ base, zoom, ext }, center) => layImage({ base, ext, zoom, frame: KonjakuNearMap.centerWindow(center, photoWindow),
@@ -64,7 +66,7 @@ const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag 
   const render = ({ point, landCover, photoHistory }) => {
     timeSec.hidden = true;
     const a = KonjakuLandNames.toLandCoverView(landCover);
-    const { pictures, first } = KonjakuArrangePhotos.arrangePhotos({ landCover, photoHistory, latest });
+    const { pictures, first } = KonjakuArrangePhotos.arrangePhotos({ landCover, photoHistory, latest, selectedKey });
     if (!first) return;
 
     const describePicture = (picture) => {
@@ -112,7 +114,7 @@ const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag 
       const b = document.createElement("button");
       b.type = "button"; b.textContent = k.year;
       b.className = "photo__era" + (k === current ? " photo__era--now" : "");
-      b.addEventListener("click", () => select(k));
+      b.addEventListener("click", () => { selectedKey = k.key; select(k); });
       return [b, k];
     });
     // 選べる絵が 1 つなら、ボタンは出さない（押しても何も変わらない）
