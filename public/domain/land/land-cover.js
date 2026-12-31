@@ -37,5 +37,9 @@ const findLandCover = (red, green, blue) => {
   return Math.sqrt(shortest) <= TOLERANCE ? nearest : null;
 };
 
-export { LAND_COVERS, findLandCover };
-globalThis.KonjakuLandCover = { LAND_COVERS, findLandCover };   // まだ import していない側のための橋
+const landCoverColors = new Map(LAND_COVERS.map(({ rgb, landCover }) => [landCover.key, `rgb(${rgb})`]));
+/** 資料キーから、資料の絵の色。知らないキーは null。 @returns {string | null} */
+const findLandCoverColor = (key) => landCoverColors.get(key) ?? null;
+
+export { LAND_COVERS, findLandCover, findLandCoverColor };
+globalThis.KonjakuLandCover = { LAND_COVERS, findLandCover, findLandCoverColor };   // まだ import していない側のための橋
