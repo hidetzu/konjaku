@@ -5,6 +5,9 @@ import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPag
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
 import { changeText } from "../lib-page.mjs";
+import { repliesOf } from "../fake/open.mjs";
+import { onPlaces } from "../fake/places.mjs";
+import { waitUntil } from "../wait-until.mjs";
 
 export const CASES = [];
 // 「ここ」の印を、指の位置で押す
@@ -94,16 +97,16 @@ CASES.push(
 );
 CASES.push(
   // 浮かべる所が残らない低い画面では、答えの右。境のすぐ前とすぐ後を見る（top.js の seatSave。字の大きさの 20.5 個分）
-  ...[[390, 656, 2, true], [390, 655, 2, false], [320, 568, 2, false], [667, 375, 1, true], [667, 328, 1, true], [667, 327, 1, false], [667, 375, 1.5, false]].map(([width, height, scale, isFloating]) => ({
+  ...[[390, 656, 2, true], [390, 655, 2, false], [320, 568, 2, false], [667, 375, 1, true], [667, 328, 1, true], [667, 327, 1, false], [667, 375, 1.5, false]].map(([width, height, scale, isFloating]) => onPlaces({
     name: `低い画面の「保存」は、${isFloating ? "浮いたまま" : "答えの右"}で、5 つの見かたとも見えて押せる（${width}×${height}・字 ${scale * 100}%）`,
     path: "/about", origin: NEXT_BASE, viewport: SP,
     check: () => changeText(scale, { width, height }, async (page) => {
-      await page.goto(`${NEXT_BASE}/?ll=36.5613,136.6563`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page); await page.waitForTimeout(600);
-      const seen = [];
+      await page.goto(`${NEXT_BASE}/?ll=36.5613,136.6563`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page);
+      const seen = [], replies = repliesOf(page);
       for (const m of ["map", "land", "meiji", "photo", "near"]) {
-        const r = await seeSave(page, m), floats = isFloating || (m === "photo" && width < 480);   // 縦長の「写真」は、中の切り替えに幅が要るので浮いたまま
-        must(r.isFloating === floats, `${m}: 「保存」が${floats ? "浮いていない" : "答えの板に無い"}: ${JSON.stringify(r)}`);
-        must(r.isPressable && r.visible >= 24 && !r.hits.length, `${m}: 「保存」が見えないか、押せないか、重なる: ${JSON.stringify(r)}`);
+        const floats = isFloating || (m === "photo" && width < 480);   // 縦長の「写真」は、中の切り替えに幅が要るので浮いたまま
+        await pressSeat(page, m, m); await replies.waitForEnd();
+        const r = await waitUntil(() => readSave(page), (now) => now.isFloating === floats && now.isPressable && now.visible >= 24 && !now.hits.length, { label: `${m}: 「保存」が${floats ? "浮いていない" : "答えの板に無い"}か、見えないか、押せないか、重なる` });
         seen.push(`${m} ${r.visible}px`);
       }
       return seen.join("・");
@@ -493,13 +496,14 @@ CASES.push({
 });
 
 // 低くて、字も大きい横の画面。ブラウザの字の設定では @media の rem も変わるので、html の字だけを替える上の検査では見えない。
-for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1], [740, 360, 24, 1], [1280, 360, 24, 1], [1280, 360, 20, 1], [844, 390, 16, 2]]) CASES.push({
+for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1], [740, 360, 24, 1], [1280, 360, 24, 1], [1280, 360, 20, 1], [844, 390, 16, 2]]) CASES.push(onPlaces({
   name: `背の低い横の画面で字を大きくしても、初めから答えが見え、保存して外した直後も答えとボタンが切れない（${width}×${height}・${scale > 1 ? "字 200%" : `ブラウザの字 ${font}px`}）`,
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width, height },
-  async check(page) {
+  async check(page, _requests, replies) {
     if (scale > 1) await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
     else {
       await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: font, fixed: Math.round(font * 0.8125) } });
+      await waitAnswer(page); await replies.waitForEnd();   // 途中で読み込み直すと、前のページの頼みの終わりが分からない
       await page.reload();
     }
     must(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)) === font * scale, "字が大きくなっていない");
@@ -522,7 +526,7 @@ for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1]
       seen.push(`${label} ${Math.round(r.shown)}/${Math.round(r.line)}`);
       return r;
     };
-    for (const [mode, name] of [["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"], ["map", "地図"]]) { await pressSeat(page, mode, name); await page.waitForTimeout(300); await look(name); }
+    for (const [mode, name] of [["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"], ["map", "地図"]]) { await pressSeat(page, mode, name); await replies.waitForEnd(); await look(name); }
     for (const [label, word] of [["保存した", /保存しました/], ["外した", /外しました.*元に戻す/]]) {
       await page.locator("#save").click(); await waitForWrite(page);
       must(word.test((await look(label)).did), `${label}直後の 1 行が出ていない（この検査が何も見ていない）`);
@@ -532,7 +536,7 @@ for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1]
     await look("外した・1 割広い字");
     return seen.join(" ／ ");
   },
-});
+}));
 
 // **タブレットの幅**（2026-08-29。Owner 判断で「このままでよい」）。
 //   **実測して、壊れているところは無かった**（横あふれ 0・押せるものは 44 以上・
