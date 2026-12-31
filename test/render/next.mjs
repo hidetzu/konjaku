@@ -2455,7 +2455,7 @@ CASES.push({
         await waitFor(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
         const r = await page.evaluate(async ({ w, s, e, n }) => {
           const cache = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
-          const { tiles } = await KonjakuLand.meijiArea({ northWest: { lon: w, lat: n }, southEast: { lon: e, lat: s } });
+          const { tiles } = await KonjakuLand.createReadLandArea(KonjakuGsiLandCover.createGsiLandCover({ ...Konjaku, tilesUrl: Konjaku.GSI }).readWithin)({ northWest: { lon: w, lat: n }, southEast: { lon: e, lat: s } });
           return { cached: cache, totalTiles: [tiles.ok, tiles.absent, tiles.unreachable],
             text: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
             fraction: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
@@ -4429,7 +4429,8 @@ CASES.push({
     const r = await page.evaluate(async ([where, point]) => {
       const t = Konjaku.tileOf(where, 16);
       const [a, b] = (await Promise.all([globalThis.readLandCoverTile(t.x, t.y), globalThis.readLandCoverTile(t.x, t.y)])).map(({ state, value }) => ({ state, ...value }));
-      const image = a.image.getContext("2d").getImageData(0, 0, 256, 256).data;
+      const painted = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }).getContext("2d"); painted.drawImage(a.image, 0, 0);
+      const image = painted.getImageData(0, 0, 256, 256).data;
       // 絵の画素を、もう一度ふつうに読んで、区分と突き合わせる
       let differences = 0, hasColor = 0;
       for (let i = 0; i < a.classes.length; i++) {

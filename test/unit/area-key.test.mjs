@@ -7,9 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const asked = [];
-const { KonjakuLand, KonjakuBounds } = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "infra/land.js"],
-  { Konjaku: { swaleArea: async (bounds, z) => { asked.push([bounds, z]); return null; } } });
+const { KonjakuLand, KonjakuBounds, KonjakuGeo } = loadScript(["domain/point/bounds.js", "infra/land.js"], { Konjaku: {} });
 const around = (lon, lat) => KonjakuBounds.createBoundsAround({ lon, lat }, { eastWest: 600, northSouth: 400 });
 
 test("控えの鍵は、西・南・東・北の順の 5 桁で、前と同じ字", () => {
@@ -19,8 +17,11 @@ test("控えの鍵は、西・南・東・北の順の 5 桁で、前と同じ�
     [-151.215295, -33.856785, "area:16:-151.22179,-33.86038,-151.20880,-33.85319"]]) assert.equal(KonjakuLand.areaKey(around(lon, lat), 16), key);
 });
 
-test("数える側へは、受け取った範囲をそのまま、拡大の段 16 で渡す", async () => {
-  const bounds = around(139.7967, 35.6553);
-  await KonjakuLand.meijiArea(bounds);
-  assert.equal(asked.length, 1); assert.equal(asked[0][0], bounds); assert.equal(asked[0][1], 16);
+// 右下の端を、タイルの境から offset 画素の所に置く。境を越えない端まで頼むと、その枚が読めないだけで、割合を出せなくなる
+for (const [offset, columns] of [[-1, 3], [0, 3], [.9, 3], [1, 4]]) test(`端が触れるだけの枚は、頼まない: 右下が、境から ${offset} 画素`, async () => {
+  const at = (x, y) => ({ lon: KonjakuGeo.longitude(x, 16), lat: KonjakuGeo.latitude(y, 16) }), edge = offset / 256 + 1e-6, asked = [];
+  const bounds = { northWest: at(58214.5, 25809.5), southEast: at(58217 + edge, 25812 + edge) };
+  await KonjakuLand.createReadLandArea(async (range) => { asked.push(...KonjakuGeo.tilesWithin(range, 16).map(({ x, y }) => `${x},${y}`)); })(bounds);
+  const from = (start) => Array.from({ length: columns }, (_, i) => start + i);
+  assert.deepEqual(asked, from(58214).flatMap((x) => from(25809).map((y) => `${x},${y}`)));
 });

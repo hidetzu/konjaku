@@ -33,6 +33,17 @@ const tilesWithin = ({ northWest, southEast }, z) => {
   return tiles;
 };
 
+// 範囲を、地図の画素で持つ。左と上は含み、右と下は含まない。
+const pixelsWithin = ({ northWest, southEast }, z) => {
+  const [from, to] = [northWest, southEast].map((point) => { const p = position(point, z); return { x: Math.floor(p.x * 256), y: Math.floor(p.y * 256) }; });
+  return { left: from.x, top: from.y, width: to.x - from.x, height: to.y - from.y };
+};
+// 左上の画素の真ん中から、右下の画素の真ん中まで。この範囲で頼めば、1 画素も掛からない枚が入らない。
+const pixelCenters = ({ left, top, width, height }, z) => {
+  const at = (x, y) => ({ lon: longitude((x + .5) / 256, z), lat: latitude((y + .5) / 256, z) });
+  return { northWest: at(left, top), southEast: at(left + width - 1, top + height - 1) };
+};
+
 // 地球の半径（m）。地図のタイルと同じもの。数は、距離の計算と同じ 1 つを使う。
 const radius = KonjakuDisplacement.EARTH_RADIUS;
 // タイル 1 枚が、その緯度で何 m か。
@@ -70,5 +81,5 @@ const relativeArea = (shape) => {
   return total;
 };
 
-export { x, y, position, longitude, latitude, tilesWithin, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };
-globalThis.KonjakuGeo = { x, y, position, longitude, latitude, tilesWithin, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { x, y, position, longitude, latitude, tilesWithin, pixelsWithin, pixelCenters, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };
+globalThis.KonjakuGeo = { x, y, position, longitude, latitude, tilesWithin, pixelsWithin, pixelCenters, radius, tileWidthM, polygons, isInsidePolygon, relativeArea };   // まだ globalThis から引いている側（画面の検査）のための橋

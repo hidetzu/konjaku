@@ -87,5 +87,27 @@ function countVisible(classes, { x0, y0, w, h }, counts) {
 // 番号ごとの数を、区分の名ごとの数にする。色の無い所（0）と、凡例に無い色（255）は入れない。数が同じなら、SWALE の順
 const toNamedCounts = (counts) => new Map(SWALE.map((c, i) => [c.name, counts[i + 1]]).filter(([, n]) => n));
 
-export { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, isWater, isLine };
-globalThis.KonjakuSwale = { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, isWater, isLine };   // まだ import していない側のための橋
+// 番号ごとの数を、範囲の集計にする。色の無い所と、凡例に無い色の数は、区分と分けて残す。画面が断りに使う。
+const tallyArea = (counts) => {
+  const classCounts = Object.fromEntries(SWALE.map(({ name }, i) => [name, counts[i + 1]]));
+  return { classCounts, classifiedPixels: Object.values(classCounts).reduce((sum, n) => sum + n, 0), transparentPixels: counts[0], unknownPixels: counts[255] };
+};
+
+// 範囲の集計から、土地の区分だけを割合にする形へ直す。
+//   線で描かれたもの（堤防）は、画素の数が線の太さで決まる。土地の広さではないので、分母にも入れない。
+//   返り: { items: [[区分, 画素数], …] 多い順。同じ数なら凡例の順, denominator: items の画素数の和, line: 描かれている線の名前 }
+const areaShares = ({ classCounts }) => {
+  const present = Object.entries(classCounts).filter(([, n]) => n > 0);
+  const items = present.filter(([name]) => !isLine(name)).sort((a, b) => b[1] - a[1]);
+  return { items, denominator: items.reduce((sum, [, n]) => sum + n, 0), line: present.filter(([name]) => isLine(name)).map(([name]) => name) };
+};
+
+// 画面に出す割合。0% に丸まる区分は出さない。出すと「在るのに 0」に見える。省いた数も返す。
+const MIN_PERCENT = 0.5;
+const roundShares = ({ items, denominator }) => {
+  const shown = items.filter(([, n]) => n / denominator >= MIN_PERCENT / 100);
+  return { shown: shown.map(([name, n]) => ({ name, percent: Math.round(n / denominator * 100) })), omittedCount: items.length - shown.length, minPercent: MIN_PERCENT };
+};
+
+export { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, tallyArea, areaShares, roundShares, isWater, isLine };
+globalThis.KonjakuSwale = { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, tallyArea, areaShares, roundShares, isWater, isLine };   // まだ import していない側のための橋

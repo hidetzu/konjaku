@@ -9,11 +9,12 @@ import * as KonjakuPosition from "../position.js";
 import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuErrorCode from "../../domain/error-code.js";
 import * as KonjakuFindBorder from "../../domain/land/find-border.js";
+import * as KonjakuSwale from "../../domain/land/land-cover-classes.js";
 import * as KonjakuSelectHeadline from "../../domain/land/select-headline.js";
 import * as KonjakuPhotoHistory from "../../domain/past/photo-history.js";
 
 const { createAnswer } = KonjakuAnswerType, { selectHeadline } = KonjakuSelectHeadline, { ERA_KEYS, remainingEras, unreadEras } = KonjakuPhotoHistory, { findBorder } = KonjakuFindBorder, { createChannel } = KonjakuPosition;
-const { ERROR_CODE } = KonjakuErrorCode;
+const { ERROR_CODE } = KonjakuErrorCode, { areaShares, roundShares } = KonjakuSwale;
 const createUnread = () => createAnswer({ errorCode: ERROR_CODE.badResponse });
 
 /**
@@ -194,5 +195,14 @@ const createAnswerNotice = ({ onPlace, answerPoint, answerBorder }) => {
   };
 };
 
-export { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createNearestWater, createAnswerNotice };
-globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createNearestWater, createAnswerNotice };   // globalThis から引いている側（検査）のための橋
+/**
+ * 範囲の中に、どの区分がどれだけ在ったか。1 点の答えとは別の問いなので、混ぜない。
+ * readLandArea は、範囲の中の画素を数える口。返りは、その集計に、土地の区分だけの割合を足した物。
+ */
+const createAnswerLandArea = ({ readLandArea }) => async (bounds) => {
+  const area = await readLandArea(bounds), shares = areaShares(area);
+  return { ...area, shares, ...roundShares(shares) };
+};
+
+export { createAnswerLandArea, createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createNearestWater, createAnswerNotice };
+globalThis.KonjakuAnswerPoint = { createAnswerLandArea, createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createNearestWater, createAnswerNotice };   // globalThis から引いている側（検査）のための橋

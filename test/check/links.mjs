@@ -241,7 +241,6 @@ head("6. 外部リンク");
     const rest = new Map([
       ["public/infra/land.js", "画面の組み直しと重なるので、そのあとで直す"],
       ["public/pages/saved-page.js", "同上"],
-      ["public/infra/verify.js", "同上"],
       ["public/text/words.js", "同上"],
       ["test/render/next.mjs", "同上"],
     ]);

@@ -6,6 +6,7 @@
 
 // 版。控えた形が変わったら上げる。上げると前の版は読まれない（混ざらない）
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
+import * as KonjakuGeo from "../domain/point/geo.js";
 import * as KonjakuPoint from "../domain/point/point.js";
 import * as Konjaku from "./verify.js";
 
@@ -91,44 +92,32 @@ const createFindElevation = (findAt) => async (point) => {
 // 「点」とは別の入口・別のキー。混ぜない。
 //   点の結果から面を推測しない。面を点の代用にしない。
 //
-// 控えるのは集計だけ。mask は 1 地点で 1MB を超え、sessionStorage（約 5MB）がすぐ埋まる。
-//   mask はメモリの中で画面へ渡すだけ。同じ画面のうちは inflight が効く。
+const AREA_ZOOM = 16;   // 数える画素の細かさ。明治期の地図の 1 枚と同じ段
 const areaKey = ({ northWest, southEast }, z) =>
   "area:" + z + ":" + [northWest.lon, southEast.lat, southEast.lon, northWest.lat].map((v) => v.toFixed(5)).join(",");
 
-// 控えてよい部分だけを取り出す。mask を含めない
-const areaSummary = (a) => ({
-  tw: a.tw, th: a.th, x0: a.x0, y0: a.y0, z: a.z, waterPx: a.waterPx,
-  classCounts: a.classCounts, classifiedPixels: a.classifiedPixels,
-  transparentPixels: a.transparentPixels, unknownPixels: a.unknownPixels,
-  tiles: a.tiles, ratio: a.ratio,
-});
-
-async function meijiArea(bounds, z = 16) {
-  const id = areaKey(bounds, z);
+/** 明治期の地図を範囲で読む口を、範囲の中の画素を数える口に包む。数えられたら控える。 */
+const createReadLandArea = (readWithin) => async (bounds) => {
+  const id = areaKey(bounds, AREA_ZOOM);
   if (inflight.has(id)) return inflight.get(id);
   const p = (async () => {
-    const a = await Konjaku.swaleArea(bounds, z);
+    // 1 画素も掛からない枚は頼まない。割合に効かないのに、読めないと割合を出せなくなる
+    const { left, top, width, height } = KonjakuGeo.pixelsWithin(bounds, AREA_ZOOM), counts = new Uint32Array(256), tiles = { ok: 0, absent: 0, unreachable: 0 };
+    await readWithin(KonjakuGeo.pixelCenters({ left, top, width, height }, AREA_ZOOM), { onMap: ({ state, value }) => {
+      tiles[state]++;
+      if (state !== "ok") return;
+      const { x, y } = KonjakuGeo.position(value.bounds.northWest, AREA_ZOOM);
+      KonjakuSwale.countVisible(value.classes, { x0: Math.round(x) * 256 - left, y0: Math.round(y) * 256 - top, w: width, h: height }, counts);
+    } });
+    const area = { ...KonjakuSwale.tallyArea(counts), tiles };
     // 読めないタイルが 1 枚でもある回は控えない。
     //   控えると、一度つながらなかった範囲がその先ずっと「読めない範囲」や、欠けたままの数になる。
-    if (a && a.tiles && a.tiles.ok > 0 && !a.tiles.unreachable) write(id, "summary", areaSummary(a));
-    return a;
+    if (tiles.ok > 0 && !tiles.unreachable) write(id, "summary", area);
+    return area;
   })().finally(() => inflight.delete(id));
   inflight.set(id, p);
   return p;
-}
-
-// 面の集計から、土地の区分だけを割合にする形へ直す。
-//   線で描かれたもの（堤防）は、画素の数が線の太さで決まる。土地の広さではないので、分母にも入れない。
-//   集計（控えるもの）は変えず、出すときに分ける。
-//   返り: { 並び: [[区分, 画素数], …] 多い順, 分母: 並びの画素数の和, 線: 描かれている線の名前 }
-const areaShares = (a) => {
-  const present = Object.entries(a.classCounts).filter(([, n]) => n > 0);
-  const isLine = ([name]) => KonjakuSwale.isLine(name);
-  const rankedShares = present.filter((x) => !isLine(x)).sort((x, y) => y[1] - x[1]);
-  return { items: rankedShares, denominator: rankedShares.reduce((s, [, n]) => s + n, 0),
-    line: present.filter(isLine).map(([name]) => name) };
 };
 
-export { V, PREFIX, key, areaKey, keepable, createFindElevation, meijiArea, areaShares };
-globalThis.KonjakuLand = { V, PREFIX, key, areaKey, keepable, createFindElevation, meijiArea, areaShares };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { V, PREFIX, key, areaKey, keepable, createFindElevation, createReadLandArea };
+globalThis.KonjakuLand = { V, PREFIX, key, areaKey, keepable, createFindElevation, createReadLandArea };   // まだ globalThis から引いている側（画面の検査）のための橋

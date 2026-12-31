@@ -1,6 +1,6 @@
 // 国土地理院の「明治期の低湿地」を読む。住所と拡大率は、ここだけが持つ。
 //
-// 環境: ブラウザと Node。範囲で読む口だけは、絵を作るのでブラウザ。import で読む。橋は globalThis.KonjakuGsiLandCover
+// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuGsiLandCover
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuErrorCode from "../../domain/error-code.js";
@@ -40,13 +40,11 @@ const createGsiLandCover = ({ tilesUrl, readImage, readPixels }) => {
     return value ? answer({ value, evidence }) : answer({ reason: "unknownColor", evidence });
   };
 
-  // 1 枚を、映すための絵と、画素ごとの区分にする。どちらも同じ画素から作る。同じ 1 枚は 1 回だけ作る
-  const pictures = new WeakMap();
-  const pictureOf = (source) => {
-    if (!pictures.has(source)) {
-      const data = readPixels(source, { left: 0, top: 0, size: TILE_SIZE }), image = document.createElement("canvas");
-      image.width = image.height = TILE_SIZE;
-      image.getContext("2d").putImageData(new ImageData(data, TILE_SIZE, TILE_SIZE), 0, 0);
+  // 1 枚の、画素ごとの区分の番号。同じ 1 枚は 1 回だけ作る
+  const classesByImage = new WeakMap();
+  const classesOf = (source) => {
+    if (!classesByImage.has(source)) {
+      const data = readPixels(source, { left: 0, top: 0, size: TILE_SIZE });
       const classes = new Uint8Array(TILE_SIZE * TILE_SIZE), numberByColor = new Map();
       for (let i = 0; i < classes.length; i++) {
         const [red, green, blue, alpha] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]];
@@ -55,9 +53,9 @@ const createGsiLandCover = ({ tilesUrl, readImage, readPixels }) => {
         if (!numberByColor.has(color)) { const found = classify(red, green, blue); numberByColor.set(color, found ? SWALE.indexOf(found) + 1 : 255); }
         classes[i] = numberByColor.get(color);
       }
-      pictures.set(source, { image, classes });
+      classesByImage.set(source, classes);
     }
-    return pictures.get(source);
+    return classesByImage.get(source);
   };
 
   const readWithin = async (bounds, { signal, onMap }) => {
@@ -67,9 +65,9 @@ const createGsiLandCover = ({ tilesUrl, readImage, readPixels }) => {
       const found = await readImage(urlOf(x, y), "landCover");
       if (signal?.aborted) return;
       if (found.state !== "ok") return onMap(answer({ errorCode: found.errorCode, evidence: found.evidence }));
-      let picture;
-      try { picture = pictureOf(found.value); } catch { return onMap(unreadable()); }
-      onMap(answer({ value: { ...picture,
+      let classes;
+      try { classes = classesOf(found.value); } catch { return onMap(unreadable()); }
+      onMap(answer({ value: { image: found.value, classes,
         bounds: KonjakuBounds.createBounds({ lon: lonAt(x, ZOOM), lat: latAt(y, ZOOM) }, { lon: lonAt(x + 1, ZOOM), lat: latAt(y + 1, ZOOM) }) } }));
     }));
     return { state: "ok", errorCode: null };

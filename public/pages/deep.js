@@ -16,7 +16,6 @@ import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuNearMap from "../map/map-range.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuBack from "./back.js";
-import * as KonjakuLand from "../infra/land.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
 import * as Konjaku from "../infra/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -407,12 +406,12 @@ const createDeepPage = (parts) => (root, arg, host) => {
   async function drawAround(point) {
     aroundFold.hidden = true; say(aroundMiss, "");
     const bounds = KonjakuBounds.createBoundsAround(point, AROUND);
-    const a = bounds && await KonjakuLand.meijiArea(bounds).catch(() => null);
+    const a = bounds && await parts.answerLandArea(bounds).catch(() => null);
     if (!a) return;                                  // 取れなかったか、地球の端で範囲を作れない。黙る
-    // 1 枚も見ていない。前の verify.js は範囲の形が違い、何も頼まずに返す。「色が付いていません」と言わない
+    // 1 枚も見ていなければ、「色が付いていません」と言わない
     if (!Object.values(a.tiles).some(Boolean)) return;
-    // 土地の区分だけの割合。堤防は線なので入っていない（land.js）
-    const shares = KonjakuLand.areaShares(a);
+    // 土地の区分だけの割合。堤防は線なので入っていない
+    const { shares, shown, omittedCount, minPercent } = a;
     // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い
     const note = KonjakuAnswer.areaNote(a, shares);
     if (note) {
@@ -422,27 +421,19 @@ const createDeepPage = (parts) => (root, arg, host) => {
       nearSec.hidden = false;
       return;
     }
-    // 0% に丸まるものは出さない。出すと「在るのに 0」に見える。
-    //   下の断りの数も、ここから作る。別に書くと、切る所と字がずれる（1% と書いていた）
-    const MIN_SHOWN = 0.005;
-    const shownShares = shares.items.filter(([, n]) => n / shares.denominator >= MIN_SHOWN);
     aroundFold.hidden = false;
     nearSec.hidden = false;
     aroundLead.textContent = "明治期、この一帯はどうだったか";
-    sharesEl.innerHTML = shownShares.map(([name, n]) => {
-      const pc = Math.round(n / shares.denominator * 100);
-      return `<li><span class="bar"><i style="width:${pc}%"></i></span>`
-        + `<span class="pc">${pc}%</span><span class="nm">${esc(name)}</span></li>`;
-    }).join("");
+    sharesEl.innerHTML = shown.map(({ name, percent }) => `<li><span class="bar"><i style="width:${percent}%"></i></span>`
+      + `<span class="pc">${percent}%</span><span class="nm">${esc(name)}</span></li>`).join("");
     // 分母を必ず書く。数えられなかったぶんも隠さない
-    const rest = shares.items.length - shownShares.length;
     aroundNote.textContent =
       `約 1.2km × 0.8km で数えた ${shares.denominator.toLocaleString()} 画素の割合です。`
       + (a.transparentPixels
         ? `ほかに、色の付いていない画素が ${a.transparentPixels.toLocaleString()} ありました。`
           + `「何も無かった」という意味ではありません。`
         : "")
-      + (rest ? `${MIN_SHOWN * 100}% 未満の ${rest} 区分は、省いています。` : "")
+      + (omittedCount ? `${minPercent}% 未満の ${omittedCount} 区分は、省いています。` : "")
       + KonjakuAnswer.areaLineNote(shares.line);
   }
 
