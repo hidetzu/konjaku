@@ -291,34 +291,7 @@ const start = (parts) => {
 
   // ---- 別の端末へ手渡す ----
   //
-  // サーバに置かず、URL に載せて渡す。
-  // 詰め方と混ぜ方は saved-places.js の 1 か所。ここは口を呼ぶだけ。
-  //
-  // 圧縮はブラウザの CompressionStream。無い環境では生で渡す（件数は減るが渡せる）。
-  //   名前つき 50 件で、生 5521 文字 → 圧縮 941 文字（test/check/saved.mjs）。
-  //   字への直し方（base64url）は saved-places.js が持つ。ここで書き直さない。
-  //     渡す側と受け取る側で食い違うと、例外にならず「読めない」だけが返る。
-  const compressed = async (text) => {
-    if (!globalThis.CompressionStream) throw new Error("圧縮できない");
-    const s = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
-    return S.bytes2b64(new Uint8Array(await new Response(s).arrayBuffer()));
-  };
-
-  // 荷物は # に載せる。? だと、開いた瞬間に、保存した場所ぜんぶが配信元へ届く。
-  //   # から後ろはリクエストに含まれない。画面は「サーバを通さずに渡す」と言っている。
-  async function handUrl() {
-    // 渡すのは、いまの控え。知らせが届いていないこともあるので、作る直前に読み直す。
-    //   読めない・1 件も無いときは渡さない（null）。何が起きたかは、合わせた画面が言う。
-    fit();
-    if (!list.length) return null;
-    const t = await S.toText(list, globalThis.CompressionStream ? compressed : null);
-    return linkFor(t);
-  }
-  const linkFor = (payload) => `${location.origin}/take#${payload}`;
-
-  // 渡せる長さの上限（tmp/measure-urllen.mjs で測った）。18172 文字で、配信側のヘッダ上限（16KB）に当たって 431 になる。その手前で止める。
-  //   受け取る側（LINE やメール）が折り返すかどうかは測っていない。だから余白を残す。
-  const MAX_LINK_LENGTH = 12000;
+  // 渡せるか、渡せないならどう言うかは、渡す計算の側が決める。ここは、押されたら聞いて、答えを出すだけ。
 
   // ---- 合言葉（引換券）----
   //
@@ -330,9 +303,6 @@ const start = (parts) => {
   let issued = null, timer = 0, awaitingBack = null;
   const currentContent = () => JSON.stringify(list);
 
-  // サーバが「大きすぎる」と断った字の長さの、いちばん短いもの。リンクも同じ字を運ぶので、これより短くなるまでは、どちらでも渡せない。
-  //   覚えないと、合言葉は「リンクも」、リンクは「合言葉を」と、言うことが食い違う。
-  let refusedLength = Infinity;
   // 見出しの下の知らせは、どれもここから出す。次に何かを押すまで残る。
   //   板の下のほうを押した人にも見えるように、板の頭まで戻す。空にするときは、動かさない。
   const showNotice = (text) => { codeNote.textContent = text; if (text) codeEl.scrollTop = 0; };
@@ -417,27 +387,20 @@ const start = (parts) => {
   createButton($("codeBack"), { onPress: () => { showShareOptions(); byCode.focus({ preventScroll: true }); } });
 
   const issueButton = createButton(byCode, { textElement: $("byCodeText"), onPress: async () => {
-    fit();   // 預けるのは、いまの控え（handUrl と同じ）
+    fit();   // 預けるのは、いまの控え（リンクと同じ）
     if (!list.length) return;
     const content = currentContent(), pressed = Date.now(), status = C.classify(issued, content, pressed);
     if (status === "usable") { showHandoffCode(); return; }
     showNotice("");
     issueButton.update({ text: text.preparing });
-    let result = null, payload = "";
-    try {
-      payload = await S.toText(list,
-        globalThis.CompressionStream ? compressed : null);
-      result = await parts.handoff.deposit(payload);
-      if (result.state === "tooLarge") refusedLength = Math.min(refusedLength, payload.length);
-    } catch (e) { console.warn("合言葉を出せない:", e); }
+    const result = await parts.sharePlaces.issueCode(list);
     issueButton.update({ text: text.byHandoffCode });
-    if (result?.code) issued = C.remember({ word: result.code, ttlSeconds: result.lifetimeSeconds, pressed, content });
+    const isIssued = result.state === "ok";
+    if (isIssued) issued = C.remember({ word: result.code, ttlSeconds: result.lifetimeSeconds, pressed, content });
     // 待つあいだに閉じた人の前へ、板を出し直さない。次に押したとき、出した合言葉が出る
     if (codeEl.hidden || $("codeWays").hidden) return;
-    if (result?.code) showHandoffCode(status === "changed" ? text.reissued : "");
-    else if (payload.length >= refusedLength) showNotice(text.tooManyForBoth);
-    else if (linkFor(payload).length > MAX_LINK_LENGTH) showNotice(text.codeFailedNoLink);   // 使えないリンクを勧めない
-    else showShareOptions(text.cannotIssue);
+    if (isIssued) showHandoffCode(status === "changed" ? text.reissued : "");
+    else showNotice(text[result.state]);
   } });
 
   // リンクを作る。長すぎれば、わけを言って null。
@@ -446,10 +409,13 @@ const start = (parts) => {
   const makeLink = async () => {
     // 前に言った「多い」は、作り直すあいだ消す。同じことをもう一度言うときも、読み上げに届くように
     if (tooManyTexts.includes(codeNote.textContent)) showNotice("");
-    const url = await handUrl();
-    if (!url || url.length <= MAX_LINK_LENGTH) return url;
-    const payloadLength = url.length - url.indexOf("#") - 1;
-    showNotice(payloadLength >= refusedLength ? text.tooManyForBoth : text.tooManyForLink);
+    // 渡すのは、いまの控え。知らせが届いていないこともあるので、作る直前に読み直す。
+    //   読めない・1 件も無いときは渡さない（null）。何が起きたかは、合わせた画面が言う。
+    fit();
+    if (!list.length) return null;
+    const result = await parts.sharePlaces.makeLink(list);
+    if (result.state === "ok") return result.url;
+    showNotice(text[result.state]);
     return null;
   };
 

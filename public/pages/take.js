@@ -22,13 +22,6 @@ const start = (parts) => {
     try { const t = globalThis.localStorage; t.getItem(S.KEY); return t; } catch { return null; }
   })();
 
-  // 解凍はブラウザが持つ。保存の計算の側に持たせると、検査がブラウザ抜きで回せない。
-  const decompress = async (text) => {
-    const bytes = S.b642bytes(text);
-    const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-    return await new Response(s).text();
-  };
-
   // 打ち写しの揺れを吸収する。大文字と小文字は区別せず、区切りは落とす。
   //   これは画面がそう言っているので、ここで必ず守る。
   const normalize = (s) => String(s ?? "").replace(/[\s-]/g, "").toUpperCase();
@@ -136,7 +129,7 @@ const start = (parts) => {
   async function receiveByLink() {
     const t = location.hash.slice(1);
     if (!t) return false;
-    const list = await S.fromText(t, decompress).catch(() => null);
+    const list = await parts.unpackPlaces(t);
     if (!list) {
       // 読み取れなかった。「無い」とも「0 件」とも言わない。
       //   ここは合言葉を出し直しても解けない（リンクが壊れている）ので、字を分ける。
@@ -181,7 +174,7 @@ const start = (parts) => {
       toReissue(`いまは受け取れませんでした。${KonjakuAnswer.SAVE.asIs}`, { canRetry: true, steps: result.state !== "noReply" });
       return;
     }
-    const list = await S.fromText(result.payload, decompress).catch(() => null);
+    const list = await parts.unpackPlaces(result.payload);
     if (!list) {
       // 字は届いたが読めなかった。「0 件だった」と言わない。
       toReissue("受け取った中身を読み取れませんでした。"

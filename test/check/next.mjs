@@ -912,7 +912,7 @@ else {
     //   **住所を組み立てているところが 2 か所ある**（リンクで渡す道と、合言葉で見せる住所）。
     //   **片方だけ壊しても、もう片方の字を拾って通ってしまった**（`CLAUDE.md` §9）。
     //   **組み立てているところを全部取り出して、1 つずつ見る。**
-    const address = [...stripComments("pages/saved-page.js").matchAll(/\$\{location\.(?:origin|host)\}(\/[\w-]*)/g)]
+    const address = ["application/saved/share-places.js", "pages/saved-page.js"].flatMap((f) => [...stripComments(f).matchAll(/\$\{(?:location\.host|origin)\}(\/[\w-]*)/g)])
       .map((m) => m[1]);
     if (address.length < 2)
       failures.push(`受け取り口の住所を組み立てているところが ${address.length} か所しかない（⚠ リンクと合言葉で 2 か所）`);
