@@ -70,7 +70,11 @@ const { esc } = globalThis.KonjakuEsc;
 
 // 出典は、だれの何という資料かまで書く。画面の名乗り（answer.js の SOURCE）だけでは、国土地理院の名がそばに無い。
 //   ここに無い名乗りが来たら、出典を書けないので、ページを作らない。
-const SOURCE_NAMES = { 明治期の地図: "国土地理院「明治期の低湿地」" };
+const SOURCE_NAMES = { 明治期の地図: "「明治期の低湿地」" };
+// 2 行目が「いまの地形は」と言うときの資料。名は、くわしく画面の「読んだ資料」と同じ。
+const LANDFORM_SOURCE_NAME = "「地形分類（自然地形）」";
+const listSourceNames = (答) =>
+  [答.出典 && SOURCE_NAMES[答.出典], 答.二行目.startsWith("いまの地形は") && LANDFORM_SOURCE_NAME].filter(Boolean).join("");
 const hasSourceName = (答) => !答.出典 || Object.hasOwn(SOURCE_NAMES, 答.出典);
 
 // ⚠ **題と説明は 1 か所で作る**（⚠ `title` と `og:title` を別に書くと、⚠ 片方だけ古くなる）。
@@ -111,8 +115,8 @@ const 組む = ({ 名, slug, lat, lon }, 答, 測った日) => `<!doctype html>
 <main class="about">
   <h1 class="entry__q">${esc(名)}は昔なんだったのか？</h1>
   <p class="about__p" data-ans="head"><strong>${esc(答.答え)}</strong></p>
-  <p class="about__p" data-ans="sub">${esc(答.二行目)}</p>${答.出典 ? `
-  <p class="about__note">出典: ${esc(SOURCE_NAMES[答.出典])}（<a href="https://maps.gsi.go.jp/development/ichiran.html"
+  <p class="about__p" data-ans="sub">${esc(答.二行目)}</p>${listSourceNames(答) ? `
+  <p class="about__note">出典: 国土地理院${esc(listSourceNames(答))}（<a href="https://maps.gsi.go.jp/development/ichiran.html"
     target="_blank" rel="noopener">地理院タイル一覧</a>）</p>` : ""}${答.補足 ? `
   <p class="about__note">${esc(答.補足)}</p>` : ""}
   <p class="about__p"><a class="entry__cta" href="/?ll=${lat},${lon}">地図で見る →</a></p>
