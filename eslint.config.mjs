@@ -31,6 +31,16 @@ const onePoint = [
   { selector: pairOf(":matches(CallExpression, NewExpression)", argumentNamed), message: "地点は point を 1 つ渡す（public/domain/point.js）。" },
 ];
 
+// 定義の無い名を使うと落とす（no-undef）。import を忘れた名や、消した関数の名が残ると、その所を通るまで気づけない。
+//   はじめから在る名は、いま使っている物だけを並べる。新しく使うときに足す。
+const namesOf = (text) => Object.fromEntries(text.split(/\s+/).map((name) => [name, "readonly"]));
+const everywhereNames = namesOf(`AbortController AbortSignal Blob CompressionStream DecompressionStream Response TextDecoder TextEncoder URL URLSearchParams
+  atob btoa clearInterval clearTimeout console crypto fetch performance setInterval setTimeout`);
+// scripts/ も、開いた画面の中で動かす所で使う。
+const screenNames = namesOf(`DOMParser Image ImageData MutationObserver OffscreenCanvas Path2D ResizeObserver
+  addEventListener cancelAnimationFrame createImageBitmap devicePixelRatio document getComputedStyle history innerHeight innerWidth
+  localStorage location matchMedia navigator removeEventListener reportError requestAnimationFrame scrollBy scrollTo scrollY sessionStorage window`);
+
 export default [
   { ignores: ["public/vendor/**", ".claude/worktrees/**"] },
   {
@@ -55,4 +65,11 @@ export default [
   // .js はモジュール。<script> で読むのは、次の 3 つだけ。
   { files: ["**/*.js"], languageOptions: { sourceType: "module" } },
   { files: ["public/pages/theme.js", "public/map/basemap-vector.js", "public/sw.js"], languageOptions: { sourceType: "script" } },
+  // 検査（test/）は見ない。
+  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js", "*.js", "*.mjs"], languageOptions: { globals: everywhereNames }, rules: { "no-undef": "error" } },
+  { files: ["public/**/*.js", "scripts/**/*.mjs"], languageOptions: { globals: screenNames } },
+  { files: ["scripts/**/*.mjs"], languageOptions: { globals: namesOf("Buffer process") } },
+  { files: ["public/sw.js"], languageOptions: { globals: namesOf("caches self") } },
+  // 一時の名。くわしく画面を、入口で渡す形にする PR で消す。
+  { files: ["public/pages/read-wide.js", "public/pages/deep.js"], languageOptions: { globals: namesOf("KonjakuDeepPage") } },
 ];
