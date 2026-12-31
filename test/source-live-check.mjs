@@ -18,6 +18,7 @@ import { createOutsideReader } from "../public/infra/outside-reader.js";
 import { createGsiPhotos } from "../public/infra/past/gsi-photos.js";
 import { createGsiAddressSearch } from "../public/infra/place/gsi-address-search.js";
 import { GSI, TIMEOUT_MS } from "../public/infra/verify.js";
+import { findShapeFault } from "./answer-shape.mjs";
 import { toColors } from "./png.mjs";
 
 export const REQUEST_COUNT = 22;
@@ -140,32 +141,34 @@ const mustFallBack = (sources) => ({ state, value, evidence }) => {
   return `${value}m（10m ごとの地図）`;
 };
 
-// 1 行が 1 件。標高は 2 本、ほかは 1 本を頼む。read は答えを返し、check が形を見る。retriesItself は、部品が自分で頼み直す物
+// 1 行が 1 件。標高は 2 本、ほかは 1 本を頼む。source は取得先の名で、答えの形を見る表を選ぶ。read は答えを返し、check が、その場所で返るはずの物かを見る。retriesItself は、部品が自分で頼み直す物
 const casesOf = (sources) => {
   const { landforms, landCovers, photos, elevation, ground, addresses } = sources;
-  const one = (name, read, check, more) => ({ name, read, check, ...more });
+  const one = (source, name, read, check, more) => ({ source, name, read, check, ...more });
   return [
-    one("地形・詳しい（豊洲）", () => landforms.findAt(TOYOSU, "detailed"), mustHaveClass),
-    one("地形・盛土（豊洲）", () => landforms.findAt(TOYOSU, "artificial"), mustHaveClass),
-    one("地形・詳しい（軽井沢）", () => landforms.findAt(KARUIZAWA, "detailed"), mustBeAbsent),
-    one("地形・広い（軽井沢）", () => landforms.findAt(KARUIZAWA, "coarse"), mustHaveClass),
-    one("明治期（豊洲）", () => landCovers.findAt(TOYOSU), mustHaveColor),
-    one("明治期（軽井沢）", () => landCovers.findAt(KARUIZAWA), mustBeAbsent),
-    ...["1936", "1945", "1961", "1974", "1979", "1984", "1987"].map((era) => one(`写真 ${era}（豊洲）`, () => photos.findAt(TOYOSU, era), mustBePhoto)),
-    one("写真 1936（軽井沢）", () => photos.findAt(KARUIZAWA, "1936"), mustBeAbsent),
-    one("標高・5m から 10m へ（台場の水ぎわ）", () => elevation.findAt(DAIBA_WATERSIDE), mustFallBack(sources)),
-    one("地盤（豊洲）", () => ground.findSoilAt(TOYOSU), mustHaveSoil),
-    one("揺れの見込み（豊洲）", () => ground.findForecastAt(TOYOSU), mustHaveForecast),
-    one("地盤（日本海の上）", () => ground.findSoilAt(SEA_OF_JAPAN), mustBeAbsent),
-    one("揺れの見込み（日本海の上）", () => ground.findForecastAt(SEA_OF_JAPAN), mustBeAbsent),
-    ...["渋谷", "新宿"].map((word) => one(`住所検索「${word}」`, () => addresses.searchAddress(word), mustHavePlaces, { retriesItself: true })),
+    one("landform", "地形・詳しい（豊洲）", () => landforms.findAt(TOYOSU, "detailed"), mustHaveClass),
+    one("landform", "地形・盛土（豊洲）", () => landforms.findAt(TOYOSU, "artificial"), mustHaveClass),
+    one("landform", "地形・詳しい（軽井沢）", () => landforms.findAt(KARUIZAWA, "detailed"), mustBeAbsent),
+    one("landform", "地形・広い（軽井沢）", () => landforms.findAt(KARUIZAWA, "coarse"), mustHaveClass),
+    one("landCover", "明治期（豊洲）", () => landCovers.findAt(TOYOSU), mustHaveColor),
+    one("landCover", "明治期（軽井沢）", () => landCovers.findAt(KARUIZAWA), mustBeAbsent),
+    ...["1936", "1945", "1961", "1974", "1979", "1984", "1987"].map((era) => one("photos", `写真 ${era}（豊洲）`, () => photos.findAt(TOYOSU, era), mustBePhoto)),
+    one("photos", "写真 1936（軽井沢）", () => photos.findAt(KARUIZAWA, "1936"), mustBeAbsent),
+    one("elevation", "標高・5m から 10m へ（台場の水ぎわ）", () => elevation.findAt(DAIBA_WATERSIDE), mustFallBack(sources)),
+    one("soil", "地盤（豊洲）", () => ground.findSoilAt(TOYOSU), mustHaveSoil),
+    one("forecast", "揺れの見込み（豊洲）", () => ground.findForecastAt(TOYOSU), mustHaveForecast),
+    one("soil", "地盤（日本海の上）", () => ground.findSoilAt(SEA_OF_JAPAN), mustBeAbsent),
+    one("forecast", "揺れの見込み（日本海の上）", () => ground.findForecastAt(SEA_OF_JAPAN), mustBeAbsent),
+    ...["渋谷", "新宿"].map((word) => one("addressSearch", `住所検索「${word}」`, () => addresses.searchAddress(word), mustHavePlaces, { retriesItself: true })),
   ];
 };
 
 const LOST = "届かない", CHANGED = "形が替わった";
 // 1 件を読んで、届かない ／ 形が替わった ／ 読めた に分ける
-const inspect = async ({ read, check }) => {
+const inspect = async ({ source, read, check }) => {
   const answer = await read(), { errorCode, evidence } = answer, number = evidence?.status ? ` ${evidence.status}` : "";
+  const fault = findShapeFault(answer, source);
+  if (fault) return { kind: CHANGED, text: `答えの形が約束と違う。${fault}` };
   if (errorCode === ERROR_CODE.badResponse) return { kind: CHANGED, text: evidence?.status === 404 ? "住所が替わったか、断り方が替わった（404）" : `読めない中身${number}` };
   if (answer.state === "unreachable") return { kind: LOST, text: `${errorCode}${number}` };
   try { return { kind: null, text: check(answer) }; } catch (error) {

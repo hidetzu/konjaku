@@ -43,10 +43,10 @@ const readField = (owner, name, where) => owner?.[name] ?? stop(`${where} の ${
 // 書き方は 5 つ。"absent"（無い）／ { error: わけの名 }（読めない。番号を画面に出す所だけ、status も書く）／ { empty: わけ }（在るが、区分が無い）／ { unknown: 番号か色 }（在るが、表に無い）／ ほか（読めた値）
 //   書き間違いは、検査が土地を書いたときに落ちている
 const rawOf = (given) => given?.unknown ?? given;
-const answerOf = (given, toValue, { evidence, absentEvidence = null, ...fields }) => {
+const answerOf = (given, toValue, { evidence, emptyEvidence = evidence, absentEvidence = null, ...fields }) => {
   if (given === "absent") return createAnswer({ ...fields, errorCode: ERROR_CODE.notFound, evidence: absentEvidence });
   if (given.error) return createAnswer({ ...fields, errorCode: given.error, evidence: { status: given.status ?? null } });
-  if (given.empty) return createAnswer({ ...fields, reason: given.empty, evidence });
+  if (given.empty) return createAnswer({ ...fields, reason: given.empty, evidence: emptyEvidence });
   return createAnswer({ ...fields, value: toValue(given) ?? stop(`知らない値: ${JSON.stringify(given)}`), evidence });
 };
 const tileOf = (point, zoom) => {
@@ -162,7 +162,7 @@ export const createFakePhotos = () => deliver("photos", {
 export const createFakeElevation = () => deliver("elevation", {
   findAt: async (plan, point) => {
     const place = placeAt(point), given = readField(place, "elevation", place.name), { path, pixel } = tileOf(point, 15);
-    return answerOf(orBroken(plan, given), (height) => (Number.isFinite(height) ? height : null), { source: "elevation", evidence: { tile: `${TILES}/fake-elevation/${path}.txt`, pixel, raw: String(given), meshMeters: 5 } });
+    return answerOf(orBroken(plan, given), (height) => (Number.isFinite(height) ? height : null), { source: "elevation", evidence: { tile: `${TILES}/fake-elevation/${path}.txt`, pixel, raw: String(given), meshMeters: 5 }, emptyEvidence: null });
   },
 });
 
@@ -171,7 +171,7 @@ export const createFakeElevation = () => deliver("elevation", {
  * @returns {import("../../../public/domain/land/ground.js").GroundRepository}
  */
 export const createFakeGround = () => {
-  const read = (name) => async (plan, point) => { const place = placeAt(point); return answerOf(orBroken(plan, readField(place, name, place.name)), (value) => value, { source: name, evidence: READ }); };
+  const read = (name) => async (plan, point) => { const place = placeAt(point); return answerOf(orBroken(plan, readField(place, name, place.name)), (value) => value, { source: name, evidence: READ, absentEvidence: { status: 404 } }); };
   return deliver("ground", { findSoilAt: read("soil"), findForecastAt: read("forecast") });
 };
 
