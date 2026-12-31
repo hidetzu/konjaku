@@ -12,6 +12,8 @@
 // ファイル名が saved-page.js なのは、saved-places.js が控えの置き場として先にあるから。
 //   同じ名前にすると、どちらを読んでいるか分からなくなる。
 import * as KonjakuSavedNotice from "../application/saved/saved-notice.js";
+import { copyUrl, shareUrl } from "../application/share-url.js";
+import { createButton } from "../components/button/button.js";
 import * as KonjakuPlaceArg from "../domain/place/url.js";
 import * as KonjakuShareCode from "../domain/saved/share-code.js";
 import * as KonjakuTap from "../map/tap.js";
@@ -127,7 +129,7 @@ import * as KonjakuWhen from "../text/when.js";
     row.removeButton.className = "list__remove";
     row.removeButton.type = "button";
     row.removeButton.textContent = KonjakuAnswer.SAVE.remove;
-    row.removeButton.addEventListener("click", () => removePlace(row.rec));
+    createButton(row.removeButton, { onPress: () => removePlace(row.rec) });
     row.li.append(row.a, row.removeButton);
     return row;
   };
@@ -156,7 +158,7 @@ import * as KonjakuWhen from "../text/when.js";
     note.className = "list__undoNote"; note.id = "undoNote"; note.setAttribute("role", "status");
     a.className = "list__undo"; a.type = "button"; a.textContent = KonjakuAnswer.SAVE.restore;
     a.setAttribute("aria-describedby", note.id);   // フォーカスが来たとき、何が起きたかも読まれる
-    a.addEventListener("click", putPlaceBack);
+    createButton(a, { onPress: putPlaceBack });
     li.append(note, a);
     return { href: UNDO, li, a, note };
   })();
@@ -327,7 +329,7 @@ import * as KonjakuWhen from "../text/when.js";
   //
   // 出した合言葉は、この変数だけが覚える。端末には残さないので、読み込み直すと忘れる。
   //   使える間に、中身が同じまま押し直されたら、送らずに同じものを出す（決め方は share-code.js）。
-  let issued = null, isSending = false, timer = 0, awaitingBack = null;
+  let issued = null, timer = 0, awaitingBack = null;
   const currentContent = () => JSON.stringify(list);
 
   // サーバが「大きすぎる」と断った字の長さの、いちばん短いもの。リンクも同じ字を運ぶので、これより短くなるまでは、どちらでも渡せない。
@@ -375,12 +377,12 @@ import * as KonjakuWhen from "../text/when.js";
     dispose();
     history.scrollRestoration = "auto";
   });
-  crossDev.addEventListener("click", async () => {
+  createButton(crossDev, { onPress: async () => {
     fit();
     await awaitingBack;   // 閉じてすぐ押されたとき。戻り終える前に足すと、足した分まで戻る
     openSheet();
-  });
-  $("codeClose").addEventListener("click", closeSheet);
+  } });
+  createButton($("codeClose"), { onPress: closeSheet });
 
   // 板の 2 つの段。知らせ（codeNote）は、どちらの段でも、見出しのすぐ下に出る。
   function switchStep(shouldShowHandoffCode) {
@@ -414,16 +416,15 @@ import * as KonjakuWhen from "../text/when.js";
     showShareOptions(status === "変わった" ? text.changed : text.expired);
     if (hadFocusInside) codeEl.focus({ preventScroll: true });
   }
-  $("codeBack").addEventListener("click", () => { showShareOptions(); byCode.focus({ preventScroll: true }); });
+  createButton($("codeBack"), { onPress: () => { showShareOptions(); byCode.focus({ preventScroll: true }); } });
 
-  byCode.addEventListener("click", async () => {
+  const issueButton = createButton(byCode, { textElement: $("byCodeText"), onPress: async () => {
     fit();   // 預けるのは、いまの控え（handUrl と同じ）
-    if (!list.length || isSending) return;
+    if (!list.length) return;
     const content = currentContent(), pressed = Date.now(), status = C.classify(issued, content, pressed);
     if (status === "使える") { showHandoffCode(); return; }
-    isSending = true;
     showNotice("");
-    $("byCodeText").textContent = text.preparing;
+    issueButton.update({ text: text.preparing });
     let result = null, payload = "";
     try {
       payload = await S.toText(list,
@@ -435,8 +436,7 @@ import * as KonjakuWhen from "../text/when.js";
       if (res.status === 413) refusedLength = Math.min(refusedLength, payload.length);
       if (res.ok) result = await res.json();
     } catch (e) { console.warn("合言葉を出せない:", e); }
-    isSending = false;
-    $("byCodeText").textContent = text.byHandoffCode;
+    issueButton.update({ text: text.byHandoffCode });
     if (result?.code) issued = C.remember({ word: result.code, ttlSeconds: result.ttl_sec ?? 300, pressed, content });
     // 待つあいだに閉じた人の前へ、板を出し直さない。次に押したとき、出した合言葉が出る
     if (codeEl.hidden || $("codeWays").hidden) return;
@@ -444,23 +444,7 @@ import * as KonjakuWhen from "../text/when.js";
     else if (payload.length >= refusedLength) showNotice(text.tooManyForBoth);
     else if (linkFor(payload).length > MAX_LINK_LENGTH) showNotice(text.codeFailedNoLink);   // 使えないリンクを勧めない
     else showShareOptions(text.cannotIssue);
-  });
-
-  // 押したあとに何が起きたかを、押した所の字で言う。少したつと、もとの字に戻る。
-  const sayButton = (el) => {
-    const originalText = el.textContent;
-    let timer = null;
-    return (t) => {
-      el.textContent = t;
-      clearTimeout(timer);
-      timer = setTimeout(() => { el.textContent = originalText; }, 2600);
-    };
-  };
-  const sendButtonSays = sayButton($("handOutText")), copyButtonSays = sayButton($("handCopyText"));
-  const copyTo = async (url, say) => {
-    try { await navigator.clipboard.writeText(url); say(text.copied); }
-    catch { say(KonjakuAnswer.COPY.failed); }
-  };
+  } });
 
   // リンクを作る。長すぎれば、わけを言って null。
   //   何件なら渡せるかは言えない（1 件あたりの長さは名前の長さで変わる）。
@@ -475,25 +459,19 @@ import * as KonjakuWhen from "../text/when.js";
     return null;
   };
 
-  handOut.addEventListener("click", async () => {
-    const url = await makeLink();
-    if (!url) return;
-    // 送る口。URL だけを渡す。題も説明も付けない。
-    //   付けると、共有シートの先で題・説明・URL がつながり、貼っても開けないことがある。つなぎ方は受け取ったアプリが決める。
-    if (navigator.share) {
-      try { await navigator.share({ url }); return; }
-      catch (e) { if (e?.name === "AbortError") return; }
-    }
-    // 共有シートが無い端末（PC の多く）。ここは写すしかない。
-    await copyTo(url, sendButtonSays);
-  });
-
-  // 写す口。URL だけを写す。共有シートの「コピー」は、貼っても開けないことがある。
-  $("handCopy").addEventListener("click", async () => {
-    const url = await makeLink();
-    if (!url) return;
-    await copyTo(url, copyButtonSays);
-  });
+  // 写したかどうかは、押した所の字で言う。共有できたときと、やめたときは、何も言わない
+  const COPY_TEXTS = { copied: text.copied, failed: KonjakuAnswer.COPY.failed };
+  const createLinkButton = (el, textElement, send) => {
+    const button = createButton(el, { textElement, onPress: async () => {
+      const url = await makeLink();
+      if (!url) return;
+      const said = COPY_TEXTS[await send(url)];
+      if (said) button.flash(said);
+    } });
+  };
+  createLinkButton(handOut, $("handOutText"), shareUrl);
+  // 共有シートの「コピー」で貼っても開けないことがあるので、写す口を分ける
+  createLinkButton($("handCopy"), $("handCopyText"), copyUrl);
 
   fit();
   narrowQuery.onWidthChange(fit);   // 行き先と字が幅で違う
