@@ -1,0 +1,30 @@
+name: 計算の検査（ユニットテスト）
+
+# test/unit/ の検査。ブラウザは要らず、外へも出ない。
+#   PR では、何を触っても、じかに動く。paths で絞らない。main への push・週 1 回・手動では、check.yml が呼ぶ。
+#   同じ検査は、いまは静的検査の中でも流れる。main を守る設定にこの名を足すまで、あちらから外さない。
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# 同じ PR の古い実行だけを止める。呼ばれたときは実行ごとに別の組にして、呼んだ側とも、ほかの実行とも待ち合わない。
+concurrency:
+  group: unit-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unit:
+    name: 計算の検査
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+      - run: node test/unit/run.mjs
