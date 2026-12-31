@@ -1,11 +1,12 @@
 // いちばん近い昔の水面と、その字。どの区分を水面と数えるかは、本物の区分の決まりで見る。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import { SWALE } from "../../public/domain/land/land-cover-classes.js";
+import { findNearestWater } from "../../public/domain/land/nearest-water.js";
+import * as KonjakuDisplacement from "../../public/domain/point/displacement.js";
+import * as KonjakuGeo from "../../public/domain/point/geo.js";
+import { oldWaterLine } from "../../public/text/answer.js";
 
-const { findNearestWater } = loadScript("domain/land/nearest-water.js").KonjakuOldWater;
-const { SWALE } = loadScript("domain/land/land-cover-classes.js").KonjakuSwale;
-const { oldWaterLine } = loadScript("text/answer.js").KonjakuAnswer;
 const classIndex = (className) => SWALE.findIndex((c) => c.name === className) + 1;
 const isWater = (n) => !!SWALE[n - 1]?.openWater;
 // 3 × 3 枚（番号 10〜12）。真ん中の 1 枚の真ん中に居る。points は [東へ, 南へ, 区分の名]
@@ -17,7 +18,6 @@ const makeArea = (points, more = {}) => {
     tiles.get(`${Math.floor(X / 256)},${Math.floor(Y / 256)}`)[(Y % 256) * 256 + X % 256] = classIndex(className); }
   return { x0: 10, y0: 10, x1: 12, y1: 12, tiles, hasUnread: false, ...more };
 };
-const { KonjakuGeo, KonjakuDisplacement } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]);
 const pointAt = ({ x, y }) => ({ lon: KonjakuGeo.longitude(x / 256, 16), lat: KonjakuGeo.latitude(y / 256, 16) });
 const OPEN_WATER = "河川・湖沼・海面";
 const findRounded = (r) => { const v = findNearestWater(here, r, isWater); return v && { px: Math.round(v.px), east: v.x - here.x, south: v.y - here.y }; };
@@ -46,6 +46,14 @@ test("昔の水面: 言えないときは黙る（無い、読めないタイル
   assert.deepEqual(findRounded(makeArea([[380, 0, OPEN_WATER]])), { px: 380, east: 380, south: 0 });
   assert.equal(findRounded(makeArea([[300, 300, OPEN_WATER]])), null);
   assert.equal(findNearestWater({ x: 5, y: 5 }, makeArea([[0, 0, OPEN_WATER]]), isWater), null);
+});
+
+test("昔の水面: 真ん中に居ないときは、いちばん近い端で決まる。四方のどの端でも、端までの 30px より遠い水面は言わない", () => {
+  for (const [name, east, south] of [["西", -354, 0], ["東", 353, 0], ["北", 0, -354], ["南", 0, 353]]) {
+    const point = { x: here.x + east, y: here.y + south }, inward = (px) => [east - Math.sign(east) * px, south - Math.sign(south) * px, OPEN_WATER];
+    assert.equal(findNearestWater(point, makeArea([inward(20)]), isWater)?.px, 20, `${name}の端のそば、20px 先`);
+    assert.equal(findNearestWater(point, makeArea([inward(40)]), isWater), null, `${name}の端のそば、40px 先`);
+  }
 });
 
 test("昔の水面: 資料に無いタイルは、水面が無いのと同じに飛ばす", () => {

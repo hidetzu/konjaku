@@ -1,10 +1,9 @@
 // 明治期の凡例の元になる、画面に映る画素の数え方。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import { areaShares, countVisible, roundShares, SWALE, toNamedCounts } from "../../public/domain/land/land-cover-classes.js";
+import { select } from "../../public/domain/land/legend.js";
 
-const { SWALE, countVisible, toNamedCounts } = loadScript("domain/land/land-cover-classes.js").KonjakuSwale;
-const { select } = loadScript("domain/land/legend.js").KonjakuLegend;
 // 0 は色の無い所、255 は凡例に無い色、1〜14 は区分の番号に 1 を足したもの
 const classes = Uint8Array.from({ length: 256 * 256 }, (_, i) => (i * 7 + (i >> 8)) % 15 || (i % 3 ? 0 : 255));
 // 画素を 1 つずつ見て、画面の中に始まるものだけを数える
@@ -51,4 +50,9 @@ test("明治期の数え: 1 画素ずつ区分の名を引いて数えたのと�
 test("明治期の数え: 映っていない区分は、凡例の元に入れない", () => {
   const counts = new Uint32Array(256); counts[0] = 9; counts[255] = 9; counts[6] = 3;
   assert.deepEqual([...toNamedCounts(counts)].map(([name, n]) => `${name} ${n}`), ["河川・湖沼・海面 3"]);
+});
+
+test("一帯の割合: 1 画素だけの区分も数え、線の物は分母に入れない。区分が 1 つなら 100%", () => {
+  assert.deepEqual(areaShares({ classCounts: { "湿地": 0, "田": 1, "堤防": 1 } }), { items: [["田", 1]], denominator: 1, line: ["堤防"] });
+  assert.deepEqual(roundShares({ items: [["田", 8]], denominator: 8 }), { shown: [{ name: "田", percent: 100 }], omittedCount: 0, minPercent: 0.5 });
 });

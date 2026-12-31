@@ -2,9 +2,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScript } from "./lib.mjs";
+import * as S from "../../public/infra/saved/saved-places.js";
 
-const S = loadScript(["domain/point/point.js", "domain/point/displacement.js", "infra/saved/saved-places.js"], { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
 const URAYASU = { lon: 139.9, lat: 35.65, name: "浦安", at: 1 }, TOYOSU = { lon: 139.79, lat: 35.65, name: "豊洲", at: 2 }, KASUKABE = { lon: 139.75, lat: 35.98, name: "春日部", at: 3 };
 const unreadableRows = { name: "座標の無い行" };
 
@@ -90,6 +89,7 @@ const names = (list) => [...list].map((r) => r.name);
 test("足しても、受け取っても、元に戻しても、50m 以内に 2 件は並ばない", () => {
   assert.deepEqual(names(S.add([TOYOSU], north(49))), ["豊洲"]);
   assert.deepEqual(names(S.add([TOYOSU], north(51))), ["51m 北", "豊洲"]);
+  assert.deepEqual([49.9, 50.1].map((m) => S.add([TOYOSU], north(m)).length), [1, 2]);
   assert.deepEqual(names(S.merge([TOYOSU], [north(49), north(51), north(60)]).list), ["豊洲", "51m 北"]);   // 受け取った中どうしも見る
   assert.deepEqual(names(S.putBack([north(49)], TOYOSU, null)), ["49m 北"]);   // 外しているあいだに、隣が保存された
 });
@@ -141,4 +141,28 @@ test("保存した名を引く: 在れば名、名が無い・遠い・読めな
   assert.equal(nameFrom(null), null);
   assert.equal(nameFrom("{"), null);
   assert.equal(S.createReadSavedName(() => { throw new Error("触れない"); })(point), null);
+});
+
+test("受け取り: 同じ場所は、古いほうの時刻を残し、こちらに無い欄だけを埋める。在る欄は替えない", () => {
+  const received = { ...TOYOSU, name: "受けた名", value: "埋立地", meiji: "海", at: 1 };
+  const bare = S.merge([{ lon: TOYOSU.lon, lat: TOYOSU.lat, at: 5 }], [received]);
+  assert.deepEqual(bare, { list: [received], added: 0, duplicated: 1 });
+  const own = { ...TOYOSU, name: "豊洲", value: "低地", meiji: "田", at: 1 };
+  assert.deepEqual(S.merge([{ ...own }], [{ ...received, at: 5 }]).list, [own]);
+  assert.equal(S.merge([{ ...TOYOSU, at: undefined }], [received]).list[0].at, 1, "時刻の無い行は、届いた時刻にする");
+});
+
+// 時刻の無い行は、いちばん古い物として扱う
+const OLDEST = { lon: 139.6, lat: 35.5, name: "時刻なし" };
+test("受け取り: 新しい順に並べ、時刻の無い行は最後", () => {
+  for (const list of [[OLDEST, URAYASU, KASUKABE], [KASUKABE, URAYASU, OLDEST], [URAYASU, OLDEST, KASUKABE]]) assert.deepEqual(names(S.merge(list, [TOYOSU]).list), ["春日部", "豊洲", "浦安", "時刻なし"]);
+});
+
+test("元に戻す: すぐ後ろに在った行も外されていたら、時刻の順の所へ。時刻の無い行は最後へ", () => {
+  const gone = { lon: 139.5, lat: 35.4, at: 9 };
+  assert.deepEqual(names(S.putBack([KASUKABE, URAYASU], TOYOSU, gone)), ["春日部", "豊洲", "浦安"]);
+  assert.deepEqual(names(S.putBack([KASUKABE, OLDEST], TOYOSU, gone)), ["春日部", "豊洲", "時刻なし"]);
+  assert.deepEqual(names(S.putBack([KASUKABE, URAYASU], OLDEST, gone)), ["春日部", "浦安", "時刻なし"]);
+  // 経度か時刻だけが同じ行を、すぐ後ろに在った行と取り違えない
+  for (const other of [{ lon: gone.lon, lat: 36.4, at: 4, name: "ほか" }, { lon: 139.1, lat: 36.4, at: gone.at, name: "ほか" }]) assert.deepEqual(names(S.putBack([other, KASUKABE], TOYOSU, gone)), ["ほか", "春日部", "豊洲"]);
 });
