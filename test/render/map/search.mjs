@@ -2,6 +2,9 @@
 import { NEXT_BASE, must } from "../lib.mjs";
 import { belowMark, answerCatchesUp } from "../lib-map.mjs";
 import { TOYOSU, SP, waitFor, waitAnswer, PC } from "../lib-page.mjs";
+import { LANDFORM, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
+import { waitUntil } from "../wait-until.mjs";
 
 export const CASES = [];
 
@@ -218,3 +221,59 @@ CASES.push({
     return `${table.length + 5} とおり`;
   },
 });
+
+// 検索と現在地を待つあいだに、別のことをしたとき。あとからしたほうに従い、前の返事では、地図も候補も断りも動かない。
+//   現在地と住所検索の返事は、こちらで合図するまで届かない。最後の列は、はじめから順に出た 1 行の字。途中で一瞬だけ出た字も入る
+const START = "まずは東京・豊洲", CHOSEN = "地図から選んだ場所", HERE = "いまいる場所";
+const WAITING = "いまいる場所を調べています", NO_HERE = "現在地を取得できませんでした。東京・豊洲を表示しています", NOT_FOUND = "その名前では見つかりませんでした", GUIDE = "地図を動かすと、その場所を調べます", LATER = "少し待って、もう一度お試しください";
+const HERE_AT = { lat: 35.6553, lon: 139.9 }, FOUND_AT = { lat: 35.6553, lon: 140.0 }, LAND = { artificialLandform: "absent", coarseLandform: "absent", landCover: "absent", photos: "absent", elevation: 3 };
+const PLACES = [createPlace("はじめの場所", "35.6553,139.7967", { ...LAND, landform: LANDFORM.terrace }), createPlace("いまいる場所", `${HERE_AT.lat},${HERE_AT.lon}`, { ...LAND, landform: LANDFORM.floodPlain }), createPlace("検索した場所", `${FOUND_AT.lat},${FOUND_AT.lon}`, { ...LAND, landform: LANDFORM.formerWater })];
+const UNREAD_FIRST = [createPlace("はじめの場所", "35.6553,139.7967", { ...LAND, landform: { error: "timeout" } }), ...PLACES.slice(1)];
+const ADDRESSES = { "金沢": [{ title: "金沢町", type: "address", cityCode: "13108", point: FOUND_AT }], "無い町": [], "別の無い町": [] };
+const SCENES = [
+  ["候補が出ているときに現在地を押すと、候補が閉じる", async (go) => { await go.search("金沢"); await go.see([START, GUIDE, 1]); await go.askHere(); await go.see([START, WAITING, 0]); await go.arrive(0); }, [HERE, "", 0], [GUIDE, WAITING, ""]],
+  ["検索の返事を待つあいだに地図を押すと、候補は出ない", async (go) => { await go.hold(); await go.search("金沢"); await go.tap(); await go.see([CHOSEN, "", 0]); await go.release(); }, [CHOSEN, "", 0], [GUIDE, ""]],
+  ["検索の返事を待つあいだに地図を押すと、見つからない断りは出ない", async (go) => { await go.hold(); await go.search("無い町"); await go.tap(); await go.see([CHOSEN, "", 0]); await go.release(); }, [CHOSEN, "", 0], [GUIDE, ""]],
+  ["検索の返事を待つあいだに「ここ」の印を押すと、候補は出ない", async (go) => { await go.hold(); await go.search("金沢"); await go.tap(0, 0); await go.release(); }, [START, "", 0], [GUIDE, ""]],
+  ["検索の返事を待つあいだに現在地を押すと、候補は開かない", async (go) => { await go.hold(); await go.search("金沢"); await go.askHere(); await go.release(); await go.see([START, WAITING, 0]); await go.arrive(0); }, [HERE, "", 0], [GUIDE, WAITING, ""]],
+  ["現在地を待つあいだに別の場所を押すと、あとから届いても動かない", async (go) => { await go.askHere(); await go.tap(); await go.see([CHOSEN, "", 0]); await go.arrive(0); }, [CHOSEN, "", 0], [GUIDE, WAITING, ""]],
+  ["現在地を待つあいだに別の場所を押すと、取れなくても断りは出ない", async (go) => { await go.askHere(); await go.tap(); await go.see([CHOSEN, "", 0]); await go.refuse(0); }, [CHOSEN, "", 0], [GUIDE, WAITING, ""]],
+  ["現在地を待つあいだに検索すると、待っている字が消え、あとから届いても動かない", async (go) => { await go.askHere(); await go.see([START, WAITING, 0]); await go.hold(); await go.search("金沢"); await go.see([START, GUIDE, 0]); await go.release(); await go.arrive(0); }, [START, GUIDE, 1], [GUIDE, WAITING, GUIDE]],
+  ["引いてすぐ現在地を押すと、待っている字は届くまで残る", async (go) => { await go.drag(); await go.askHere(); await go.see([CHOSEN, WAITING, 0]); await go.arrive(0); }, [HERE, "", 0], [GUIDE, "", WAITING, ""]],
+  ["引いた先の地形が読めなくても、現在地を待つ字が残る", async (go) => { go.failLand(); await go.drag(); await go.askHere(); }, [CHOSEN, WAITING, 0], [GUIDE, "", WAITING]],
+  ["現在地を取れない断りは、次の検索の断りが消えると、また出る", async (go) => { await go.askHere(); await go.refuse(0); await go.see([START, NO_HERE, 0]); await go.search("無い町"); await go.see([START, NOT_FOUND, 0]); await go.hold(); await go.search("別の無い町"); await go.see([START, NO_HERE, 0]); await go.release(); }, [START, NOT_FOUND, 0], [GUIDE, WAITING, NO_HERE, NOT_FOUND, NO_HERE, NOT_FOUND]],
+  ["現在地を続けて 2 回押すと、2 回目が届いたときだけ動く", async (go) => { await go.askHere(); await go.askHere(); await go.arrive(0); await go.see([START, WAITING, 0]); await go.arrive(1); }, [HERE, "", 0], [GUIDE, WAITING, ""]],
+  ["現在地を取れなかったあと、もう一度押して届いても、前の断りは戻らない", async (go) => { await go.askHere(); await go.refuse(0); await go.see([START, NO_HERE, 0]); await go.askHere(); await go.see([START, WAITING, 0]); await go.arrive(1); }, [HERE, "", 0], [GUIDE, WAITING, NO_HERE, WAITING, ""]],
+  ["現在地を取れず、もう一度押して待つあいだに別の場所を押しても、前の断りは戻らない", async (go) => { await go.askHere(); await go.refuse(0); await go.see([START, NO_HERE, 0]); await go.askHere(); await go.see([START, WAITING, 0]); await go.tap(); }, [CHOSEN, "", 0], [GUIDE, WAITING, NO_HERE, WAITING, ""]],
+  ["地形を読めなかったあと、現在地が届いても、前の断りは戻らない", async (go) => { await go.see([START, LATER, 0]); await go.askHere(); await go.see([START, WAITING, 0]); await go.arrive(0); }, [HERE, "", 0], [LATER, WAITING, ""], UNREAD_FIRST],
+  ["地形を読めない断りは、次の検索の断りが消えても、もう出ない", async (go) => { go.failLand(); await go.drag(); await go.see([CHOSEN, LATER, 0]); await go.search("無い町"); await go.see([CHOSEN, NOT_FOUND, 0]); await go.hold(); await go.search("別の無い町"); await go.see([CHOSEN, "", 0]); await go.release(); }, [CHOSEN, NOT_FOUND, 0], [GUIDE, "", LATER, NOT_FOUND, "", NOT_FOUND]],
+];
+for (const [name, act, expected, sentences, places = PLACES] of SCENES) CASES.push(withFakeLand({ places, addresses: ADDRESSES }, {
+  name: `検索と現在地: ${name}`, path: "/", origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.addInitScript(() => { window.asked = []; navigator.geolocation.getCurrentPosition = (done, fail) => window.asked.push({ done, fail }); }),
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await replies.waitForEnd();
+    await page.evaluate(() => { const say = document.getElementById("say"), drawn = window.drawn = [say.textContent];
+      new MutationObserver(() => { if (say.textContent !== drawn.at(-1)) drawn.push(say.textContent); }).observe(say, { childList: true, characterData: true, subtree: true }); });
+    let held = null;
+    const settle = () => replies.waitForEnd({ isHeldFine: !!held });
+    const look = () => page.evaluate(() => { const hits = document.getElementById("hits"), say = document.getElementById("say");
+      return [document.getElementById("kickText").textContent, say.checkVisibility() ? say.textContent : "", hits.hidden ? 0 : hits.querySelectorAll("button").length]; });
+    const see = async (wanted) => { await settle(); await waitUntil(look, (now) => JSON.stringify(now) === JSON.stringify(wanted), { label: `${name}（${wanted.join("・")} のはず）` }); };
+    const spot = async (dx, dy) => { const me = await page.locator("#map .me").boundingBox(); return [me.x + me.width / 2 + dx, me.y + me.height / 2 + dy]; };
+    await act({ see,
+      hold: () => { held = replies.hold("addresses"); }, release: async () => { held.release(); held = null; await settle(); },
+      failLand: () => replies.failOnce("landform.findAt", "timeout"),
+      search: async (word) => { await page.fill("#q", word); await page.press("#q", "Enter"); },
+      askHere: () => page.locator("#here").press("Enter"),   // 狭い幅では、候補がこのボタンに重なる
+      arrive: (i) => page.evaluate(([i, at]) => window.asked[i].done({ coords: { latitude: at.lat, longitude: at.lon } }), [i, HERE_AT]),
+      refuse: (i) => page.evaluate((i) => window.asked[i].fail({ code: 1 }), i),
+      tap: async (dx = -90, dy = 40) => page.mouse.click(...await spot(dx, dy)),
+      drag: async () => { const [x, y] = await spot(-60, -80); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, { steps: 3 }); await page.mouse.move(x + 120, y, { steps: 3 }); await page.mouse.up(); },
+    });
+    await see(expected);
+    const drawn = await page.evaluate(() => window.drawn);
+    must(JSON.stringify(drawn) === JSON.stringify(sentences), `出た字の順が違う: ${drawn.map((s) => s || "（無し）").join(" → ")}`);
+    return expected.filter(Boolean).join("・");
+  },
+}));

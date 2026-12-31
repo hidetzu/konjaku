@@ -26,3 +26,4 @@ const TEXTS = {
 const describeFindNote = (note, origin) => (note ? TEXTS[note.kind](note, origin) : "");
 
 export { describeFindNote };
+globalThis.KonjakuFindNotes = { describeFindNote };   // 検査が、import を外して読むための橋
