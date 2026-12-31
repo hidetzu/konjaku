@@ -1,10 +1,10 @@
-// どこから始めるかと、どこから来た場所だと名乗るか（public/where.js）。字は answer.js、出どころの名は measure.js の本物を使う。
+// どこから始めるかと、どこから来た場所だと名乗るか（public/domain/place/place.js）。字は answer.js、出どころの名は measure.js の本物を使う。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPoint, KonjakuPlaceArg } = loadScript(["domain/point.js", "place-arg.js"]), { KonjakuMeasure } = loadScript("measure.js"), { WHERE } = loadScript("answer.js").KonjakuAnswer;
-const read = loadScript("where.js", { KonjakuPoint, KonjakuPlaceArg, KonjakuMeasure }).KonjakuWhere;
+const { KonjakuPoint, KonjakuPlaceArg } = loadScript(["domain/point.js", "domain/place/url.js"]), { KonjakuMeasure } = loadScript("source/measure/measure.js"), { WHERE } = loadScript("text/answer.js").KonjakuAnswer;
+const read = loadScript("domain/place/place.js", { KonjakuPoint, KonjakuPlaceArg, KonjakuMeasure }).KonjakuWhere;
 const copyTo = ({ point, ...o }) => ({ ...o, point: { ...point } });
 const entrySource = [...KonjakuMeasure.ENTRIES], modeNames = ["map", "land", "meiji", "photo", "near"], navigationTypes = ["navigate", "reload", "back_forward", "prerender", undefined];
 const GYOTOKU = { lat: 35.6536, lon: 139.9021 }, TOYOSU = { lat: 35.6553, lon: 139.7967 }, ofUrl = "35.70000,139.60000";

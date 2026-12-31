@@ -75,7 +75,7 @@ const paintByBand = (page, ofBand) => page.route(/experimental_landformclassific
 const eight = ["10101", "10701", "10501", "10202", "10301", "10401", "10601", "10801"];   // 広い幅の凡例は 6 つまで。それより多く
 
 // 見るのは自前の描き方。basemap.js の「使う」を画像へ戻しているあいだも、同じ物を見る
-const chooseRenderer = (page, name) => page.route("**/basemap.js", async (r) => {
+const chooseRenderer = (page, name) => page.route("**/map/basemap.js", async (r) => {
   const original = await (await r.fetch()).text(), after = original.replace(/const basemapKind = "[^"]*";/, `const basemapKind = "${name}";`);
   must(original.includes("const basemapKind = "), "basemap.js に、描き方を決める行が無い");
   await r.fulfill({ contentType: "text/javascript", body: after });
@@ -97,7 +97,7 @@ const showPhoto = async (page) => {
 
 export const CASES = [
   // 口だけを知っていれば、描き方を替えられる。中身の無い偽の描き方を差して、画面が動くかを見る
-  addCase("下地: 別の描き方を差しても、画面が動く", (page) => page.route("**/basemap-vector.js", (r) => r.fulfill({
+  addCase("下地: 別の描き方を差しても、画面が動く", (page) => page.route("**/map/basemap-vector.js", (r) => r.fulfill({
     contentType: "text/javascript", body: `globalThis.called = [];
       globalThis.KonjakuBasemapVector = { create: ({ changed }) => ({
         surface: Object.assign(document.createElement("b"), { id: "偽の面" }), text: Object.assign(document.createElement("b"), { id: "偽の字" }), credit: { sentence: "", isProcessed: false },
@@ -280,12 +280,12 @@ export const CASES = [
     return "画像の地図が出て、ベクトルの面と字は残らない。出典も「加工」と言わない";
   })),
 
-  // 読む部品（vendor/vtread.js）だけが届かない。ページの誤りが 1 つでも出れば、流す側が落とす
+  // 読む部品（vendor/vector-tile-reader.js）だけが届かない。ページの誤りが 1 つでも出れば、流す側が落とす
   ...[SP, isWide].map((viewport) => {
     let stopped = 0;
     return addCase(`下地: 地図データを読む部品が届かなくても、画像の地図と答えが出る（${viewport.width}px）`, (page) => {
       stopped = 0;
-      return page.route("**/vendor/vtread.js", (r) => { stopped++; return r.abort(); });
+      return page.route("**/vendor/vector-tile-reader.js", (r) => { stopped++; return r.abort(); });
     }, async (page, reqs) => {
       must(stopped > 0 && await page.evaluate(() => !globalThis.VTRead), "読む部品が届いている（この検査は何も見ていない）");
       await backToRaster(page);

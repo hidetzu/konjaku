@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "../lib.mjs";
 
-const { KonjakuGsiLandform } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "domain/answer.js", "domain/land/landform.js",
+const { KonjakuGsiLandform } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/answer.js", "domain/land/landform.js",
   "source/land/gsi-landform.js"], { AbortSignal });
 const POINT = { lon: 139.7967, lat: 35.6553 };
 const square = (west, east) => ({ type: "Polygon", coordinates: [[[west, 35], [east, 35], [east, 36], [west, 36], [west, 35]]] });

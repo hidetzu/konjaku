@@ -1,11 +1,11 @@
-// 画面が作る計測の本文を、受け口が 1 件ずつ、そのまま書く（public/measure.js・events.js）。
+// 画面が作る計測の本文を、受け口が 1 件ずつ、そのまま書く（public/source/measure/measure.js・events.js）。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { route } from "../../events.js";
 import { loadScript } from "./lib.mjs";
 
-const M = loadScript("measure.js", { URL }).KonjakuMeasure;
+const M = loadScript("source/measure/measure.js", { URL }).KonjakuMeasure;
 
 test("画面が作りうる計測の本文は、どれも 1 行だけ、送ったとおりに書かれる", async () => {
   const suffix = [{}, ...[...M.PAGES].map((page) => ({ page })), ...[...M.BORDERS].map((border) => ({ border }))];

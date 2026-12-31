@@ -64,10 +64,10 @@ export async function inspect({ fetchFile = fetch, needed = requirements, spot =
       } };
     } catch (e) { doesNotArrive = `${e.name} ${e.cause?.code ?? ""}`.trim(); throw e; }
   };
-  const g = { VTRead: new Function(`${await read("vendor/vtread.js")};return VTRead`)() };
-  new Function("window", await read("words.js"))(g);   // 出典の字
+  const g = { VTRead: new Function(`${await read("vendor/vector-tile-reader.js")};return VTRead`)() };
+  new Function("window", await read("text/words.js"))(g);   // 出典の字
   new Function("window", "document", "devicePixelRatio", "getComputedStyle", "requestAnimationFrame", "fetch", "console", "Path2D",
-    await read("basemap-vector.js"))(g, paper(drew), 1, (e) => ({ color: /--map-([\w-]+)/.exec(e.style.color)?.[1] }),
+    await read("map/basemap-vector.js"))(g, paper(drew), 1, (e) => ({ color: /--map-([\w-]+)/.exec(e.style.color)?.[1] }),
     (f) => setTimeout(f), fetchThroughCache, { warn: (_, key, e) => reasonText.push(`${key}: ${e.message}`) },
     class {});   // 記号の線の形。Node に無い。何色で描いたかだけを見るので、中身は要らない
 

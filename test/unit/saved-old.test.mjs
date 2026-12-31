@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { gunzipSync } from "node:zlib";
 import { loadScript } from "./lib.mjs";
 
-const S = loadScript(["domain/point.js", "domain/displacement.js", "saved.js"], { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
+const S = loadScript(["domain/point.js", "domain/displacement.js", "source/saved/saved-places.js"], { TextEncoder, TextDecoder, atob, btoa }).KonjakuSaved;
 const decompress = (text) => gunzipSync(Buffer.from(text, "base64url")).toString("utf8");
 
 const previousVersion = {

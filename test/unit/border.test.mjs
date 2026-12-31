@@ -1,11 +1,11 @@
-// 足元の区分が、どこで別の区分に変わるか（public/border.js）。
+// 足元の区分が、どこで別の区分に変わるか（public/domain/nearby/border.js）。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuPoint, KonjakuDisplacement, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js"]);
-const { border } = loadScript("border.js", { KonjakuPoint, KonjakuDisplacement, KonjakuGeo }).KonjakuBorder;
+const { KonjakuPoint, KonjakuDisplacement, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js"]);
+const { border } = loadScript("domain/nearby/border.js", { KonjakuPoint, KonjakuDisplacement, KonjakuGeo }).KonjakuBorder;
 
 // 赤道の上に、東西に並ぶ面。経度 0.001 度が 111m
 const polygon = (code, west, east) => ({ properties: { code }, geometry: { type: "Polygon", coordinates: [[[west, -1], [east, -1], [east, 1], [west, 1], [west, -1]]] } });

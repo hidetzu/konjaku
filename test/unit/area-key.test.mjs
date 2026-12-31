@@ -1,4 +1,4 @@
-// 一帯の明治期の、範囲と控えの鍵（public/land.js）。
+// 一帯の明治期の、範囲と控えの鍵（public/source/land.js）。
 //
 // 下の字は、範囲を 4 つの数で渡していたときの鍵を写した物。いまのコードから作り直さない。
 //   変わると、タブに残っている控えを読まなくなる。
@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
 const asked = [];
-const { KonjakuLand, KonjakuBounds } = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "land.js"],
+const { KonjakuLand, KonjakuBounds } = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "source/land.js"],
   { Konjaku: { swaleArea: async (bounds, z) => { asked.push([bounds, z]); return null; } } });
 const around = (lon, lat) => KonjakuBounds.createBoundsAround({ lon, lat }, { eastWest: 600, northSouth: 400 });
 

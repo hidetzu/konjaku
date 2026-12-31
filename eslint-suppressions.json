@@ -1,19 +1,4 @@
 {
-  "public/about.js": {
-    "no-warning-comments": {
-      "count": 2
-    }
-  },
-  "public/answer.js": {
-    "no-warning-comments": {
-      "count": 52
-    }
-  },
-  "public/border.js": {
-    "no-warning-comments": {
-      "count": 27
-    }
-  },
   "public/components/map-hint/map-hint.js": {
     "no-restricted-syntax": {
       "count": 3
@@ -29,82 +14,42 @@
       "count": 1
     }
   },
-  "public/deep.js": {
-    "no-warning-comments": {
-      "count": 46
-    }
-  },
-  "public/esc.js": {
-    "no-warning-comments": {
-      "count": 7
-    }
-  },
-  "public/ground.js": {
-    "no-warning-comments": {
-      "count": 2
-    }
-  },
-  "public/gsi-address-search.js": {
-    "no-warning-comments": {
-      "count": 25
-    }
-  },
-  "public/land.js": {
-    "no-warning-comments": {
-      "count": 44
-    }
-  },
-  "public/measure-send.js": {
+  "public/domain/land/land-cover-classes.js": {
     "no-warning-comments": {
       "count": 21
     }
   },
-  "public/measure.js": {
+  "public/domain/nearby/border.js": {
     "no-warning-comments": {
-      "count": 60
+      "count": 27
     }
   },
-  "public/monument.js": {
-    "no-warning-comments": {
-      "count": 1
-    }
-  },
-  "public/place-arg.js": {
+  "public/domain/place/url.js": {
     "no-warning-comments": {
       "count": 17
     }
   },
-  "public/places.js": {
+  "public/pages/about.js": {
     "no-warning-comments": {
-      "count": 13
+      "count": 2
     }
   },
-  "public/saved-page.js": {
+  "public/pages/deep.js": {
+    "no-warning-comments": {
+      "count": 46
+    }
+  },
+  "public/pages/saved-page.js": {
     "no-warning-comments": {
       "count": 10
     }
   },
-  "public/saved.js": {
-    "no-warning-comments": {
-      "count": 43
-    }
-  },
-  "public/sw.js": {
-    "no-warning-comments": {
-      "count": 22
-    }
-  },
-  "public/swale.js": {
-    "no-warning-comments": {
-      "count": 21
-    }
-  },
-  "public/take.js": {
+  "public/pages/take.js": {
     "no-warning-comments": {
       "count": 1
     }
   },
-  "public/theme.js": {
+  "public/pages/theme.js": {
     "no-unused-vars": {
       "count": 2
     },
@@ -115,7 +60,7 @@
       "count": 2
     }
   },
-  "public/top.js": {
+  "public/pages/top.js": {
     "no-unused-vars": {
       "count": 4
     },
@@ -123,12 +68,67 @@
       "count": 133
     }
   },
-  "public/verify.js": {
+  "public/source/land.js": {
+    "no-warning-comments": {
+      "count": 44
+    }
+  },
+  "public/source/land/ground.js": {
+    "no-warning-comments": {
+      "count": 2
+    }
+  },
+  "public/source/measure/measure-send.js": {
+    "no-warning-comments": {
+      "count": 21
+    }
+  },
+  "public/source/measure/measure.js": {
+    "no-warning-comments": {
+      "count": 60
+    }
+  },
+  "public/source/nearby/monuments.js": {
+    "no-warning-comments": {
+      "count": 1
+    }
+  },
+  "public/source/place/gsi-address-search.js": {
+    "no-warning-comments": {
+      "count": 25
+    }
+  },
+  "public/source/place/search.js": {
+    "no-warning-comments": {
+      "count": 13
+    }
+  },
+  "public/source/saved/saved-places.js": {
+    "no-warning-comments": {
+      "count": 43
+    }
+  },
+  "public/source/verify.js": {
     "no-warning-comments": {
       "count": 48
     }
   },
-  "public/words.js": {
+  "public/sw.js": {
+    "no-warning-comments": {
+      "count": 22
+    }
+  },
+  "public/text/answer.js": {
+    "no-warning-comments": {
+      "count": 52
+    }
+  },
+  "public/text/escape-html.js": {
+    "no-warning-comments": {
+      "count": 7
+    }
+  },
+  "public/text/words.js": {
     "no-warning-comments": {
       "count": 45
     }
@@ -201,7 +201,7 @@
   },
   "test/check/credit.mjs": {
     "no-warning-comments": {
-      "count": 45
+      "count": 44
     }
   },
   "test/check/deliver.mjs": {
@@ -244,7 +244,7 @@
   },
   "test/check/next.mjs": {
     "no-unused-vars": {
-      "count": 3
+      "count": 2
     },
     "no-warning-comments": {
       "count": 508

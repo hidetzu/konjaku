@@ -14,7 +14,7 @@ const read = (path) => readFileSync(new URL(`../../public/${path}`, import.meta.
 const scriptsOf = (page) => [...read(page).matchAll(/<script src="(\.\/[^"]+)"/g)].map((m) => m[1]);
 const ON_PAGE = scriptsOf("saved.html"), BORROWED = scriptsOf("deep.html").filter((src) => !ON_PAGE.includes(src));
 // 一覧の画面だけで使い、読み物は使わない物
-const SCREEN_ONLY = ["theme", "back", "measure-send", "saved-phone", "saved-page", "read-wide", "star", "menu"].map((name) => `./${name}.js`);
+const SCREEN_ONLY = ["pages/theme", "pages/back", "source/measure/measure-send", "pages/saved-phone", "pages/saved-page", "pages/read-wide", "pages/saved-count", "pages/menu"].map((name) => `./${name}.js`);
 const SWALE_TILE = "https://cyberjapandata.gsi.go.jp/xyz/swale/16/58217/25812.png";
 
 const until = async (isDone) => { for (let i = 0; i < 300 && !isDone(); i++) await new Promise((done) => setTimeout(done, 10)); return isDone(); };
@@ -49,7 +49,7 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
       const code = read(script.src);
       try { runInContext(cut.delete(script.src) ? code.slice(0, code.length / 2) : code, page, { filename: script.src }); } catch { /* 画面は続く */ }
       isRunningPart = false;
-      if (drawPage && script.src === "./deep.js") page.KonjakuDeepPage = drawPage;
+      if (drawPage && script.src === "./pages/deep.js") page.KonjakuDeepPage = drawPage;
       script.onload();
     });
   };
@@ -79,7 +79,7 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
       return url === "./deep" ? new Response("") : String(url).startsWith("./data/") ? new Response(read(url)) : new Response("{}", { status: 404 });
     },
   });
-  runInContext(read("read-wide.js"), page, { filename: "read-wide.js" });
+  runInContext(read("pages/read-wide.js"), page, { filename: "pages/read-wide.js" });
   return { page, asked, listeners, reported, reader, choose: (i) => press({ target: { closest: () => rows[i] }, preventDefault() {} }) };
 };
 const isMissing = (reader) => reader.shown?.className === "reader__miss";
@@ -95,7 +95,7 @@ for (const src of BORROWED) test(`読み物の部品が 1 つ読めなくても�
 });
 
 test("部品の中身が途中で切れていても、黙って空にせず、もう一度押すと読み物が出る", async () => {
-  const { asked, reader } = await openList({ cutOnce: "./geo.js" });
+  const { asked, reader } = await openList({ cutOnce: "./domain/geo.js" });
   assert.ok(await until(() => isMissing(reader)), "読み物が空のまま、読めなかったと言わない");
   pressAgain(reader);
   assert.ok(await until(() => reader.shown?.isDoc && asked.includes(SWALE_TILE)), "もう一度押しても、読み物が資料を読みに行かない");

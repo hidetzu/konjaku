@@ -56,7 +56,7 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
 //   実際に送る・受け取る項目を、動かして集める。文に並べた項目と、過不足なく合うこと。
 {
   const failures = [], sentence = section(/記録/);
-  const M = loadScript("measure.js", { URL, crypto }).KonjakuMeasure, EV = await import(join(ROOT, "events.js"));
+  const M = loadScript("source/measure/measure.js", { URL, crypto }).KonjakuMeasure, EV = await import(join(ROOT, "events.js"));
   const itemNames = new Set(), dateString = [];
   const accept = async (body) => {
     const sentText = JSON.stringify(body);
@@ -159,7 +159,7 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
 //   take.js の 1 つは、受け取った件数。一覧がすぐ読んで消すので、残る物ではない（消えることは test/render/next.mjs が見る）。
 //   何が残るかは、画面を動かして見る（test/render/privacy.mjs）。
 {
-  const failures = [], button = {}, keepingApi = { "land.js": 1, "measure.js": 1, "saved.js": 1, "take.js": 1, "theme.js": 1, "top.js": 1 };
+  const failures = [], button = {}, keepingApi = { "source/land.js": 1, "source/measure/measure.js": 1, "source/saved/saved-places.js": 1, "pages/take.js": 1, "pages/theme.js": 1, "pages/top.js": 1 };
   const stripComments = (f) => read(`public/${f}`).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
   const all = readdirSync(join(ROOT, "public"), { recursive: true }).map(String).filter((f) => /\.(js|html)$/.test(f));
   for (const f of all) {

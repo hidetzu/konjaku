@@ -1,11 +1,11 @@
-// 答えの見出しと、それに付ける名（public/answer.js・words.js）がそろっている。
+// 答えの見出しと、それに付ける名（public/text/answer.js・words.js）がそろっている。
 //   結び は、画面が見出しの終わりから切り離して折らずに置く。見出しの終わりと違うと、出る字が壊れる。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { KonjakuWords } = loadScript("words.js"), { KonjakuAnswer: A } = loadScript("answer.js", { KonjakuWords });
+const { KonjakuWords } = loadScript("text/words.js"), { KonjakuAnswer: A } = loadScript("text/answer.js", { KonjakuWords });
 const meiji = [null, { kind: "area", value: "田" }, { kind: "structure", value: "堤防" },
   ...[...Object.keys(A.MEIJI_NONE), "知らない"].map((reason) => ({ kind: "none", reason }))];
 

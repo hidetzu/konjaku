@@ -1,4 +1,4 @@
-// 住所検索の口（`public/gsi-address-search.js`）と、⚠ その使い方を確かめる
+// 住所検索の口（`public/source/place/gsi-address-search.js`）と、⚠ その使い方を確かめる
 //   （2026-08-22。hidetzu/konjaku#181）。
 //
 // ⚠ **外へは 1 本も出ない。**⚠ `fetch` を差し替えて、⚠ **本番の口をそのまま動かす。**
@@ -6,7 +6,7 @@
 // ⚠ **ここが見るもの**（＝ 外の話の作り）
 //   1 検索 1 リクエスト ／ 再試行の回数と上限 ／ 時間切れは再試行しない ／
 //   200 でも配列でなければ「取れなかった」 ／ URL の組み立て ／
-//   ⚠ cancel したあとの応答で画面を上書きしない（⚠ これは `places.js` の世代の話）
+//   ⚠ cancel したあとの応答で画面を上書きしない（⚠ これは `source/place/search.js` の世代の話）
 //
 // ⚠ **ここが見ないもの**
 //   並べ替え・選ぶかどうか（⚠ `test/search-check.mjs` が 42 語で見る） ／
@@ -15,8 +15,8 @@
 // 実行: node test/repository-check.mjs
 import { loadScript } from "./unit/lib.mjs";
 
-// ⚠ **画面と同じ順で載せる**（⚠ 口 → places.js）
-const win = loadScript(["words.js", "static-json.js", "gsi-address-search.js", "places.js"], { AbortSignal });
+// ⚠ **画面と同じ順で載せる**（⚠ 口 → source/place/search.js）
+const win = loadScript(["text/words.js", "source/static-json.js", "source/place/gsi-address-search.js", "source/place/search.js"], { AbortSignal });
 const { createSearch } = win.KonjakuPlaces;
 const { createGsiAddressSearch } = win.KonjakuGsiAddressSearch;
 
@@ -28,8 +28,8 @@ console.log("\x1b[1m住所検索の口（外へは出ない）\x1b[0m");
 
 // ⚠ 1検索1リクエストを守る。これは**地理院への負荷の約束**で、緩めてはいけない。
   //
-  // ⚠ 以前は「places.js に fetch( の字が無いこと」で見ていた。検索の通信を
-  //   places.js へ集約した時点で、この見方は使えない（必ず落ちる）。
+  // ⚠ 以前は「source/place/search.js に fetch( の字が無いこと」で見ていた。検索の通信を
+  //   source/place/search.js へ集約した時点で、この見方は使えない（必ず落ちる）。
   //   ⚠ **閾値を緩めるのではなく、実際に何回叩いたかを数える形にする。**
   //   createSearch({fetch}) で差し替えられるようにしてあるのは、このため。
   const calls = [];

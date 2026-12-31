@@ -17,7 +17,7 @@ const NONE = { status: 404, ok: false }, BROKEN = { status: 500, ok: false };
 
 const landformOf = async ({ detailed = NONE, coarse = NONE, artificial = NONE, table = { state: "ok", data: LANDFORM_JSON } }) => {
   const fetch = async (url) => (url.includes("classification2") ? artificial : url.includes("/16/") ? detailed : coarse);
-  const { Konjaku, KonjakuLand } = loadScript([...["domain/point.js", "domain/displacement.js", "geo.js", "swale.js"], ...USED, "verify.js", "land.js"],
+  const { Konjaku, KonjakuLand } = loadScript([...["domain/point.js", "domain/displacement.js", "domain/geo.js", "domain/land/land-cover-classes.js"], ...USED, "source/verify.js", "source/land.js"],
     { KonjakuStatic: { fetchFile: async () => table, TIMEOUT_MS: 8000 }, fetch, AbortSignal });
   const fact = await Konjaku.landform(POINT);
   return { ...JSON.parse(JSON.stringify(fact)), isKept: KonjakuLand.keepable(fact) };
@@ -65,7 +65,7 @@ test("読めない: 表か、タイルかで、わけの字を分ける。どち
 test("地図画面とくわしく画面は、使う部品を verify.js より先に読む", () => {
   for (const page of ["index.html", "deep.html"]) {
     const order = scriptsOf(page);
-    assert.deepEqual([...USED, "verify.js"].filter((f) => order.includes(f)).length, USED.length + 1, page);
-    for (const file of USED) assert.ok(order.indexOf(file) < order.indexOf("verify.js"), `${page}: ${file}`);
+    assert.deepEqual([...USED, "source/verify.js"].filter((f) => order.includes(f)).length, USED.length + 1, page);
+    for (const file of USED) assert.ok(order.indexOf(file) < order.indexOf("source/verify.js"), `${page}: ${file}`);
   }
 });

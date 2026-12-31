@@ -1,14 +1,14 @@
-// 「近く」の答えの字と、地図の印が、同じ方角を指す（public/border.js・near.js・answer.js）。
+// 「近く」の答えの字と、地図の印が、同じ方角を指す（public/domain/nearby/border.js・domain/nearby/list.js・answer.js）。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 import { METERS_PER_DEGREE as degreesToM } from "../map-math.mjs";
 
-const { KonjakuPoint, KonjakuDisplacement, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "geo.js"]);
-const { directionBetween } = KonjakuDisplacement, { border } = loadScript("border.js", { KonjakuPoint, KonjakuDisplacement, KonjakuGeo }).KonjakuBorder;
-const { classify, arrange } = loadScript("near.js").KonjakuNear;
-const { BORDER, bearingNames } = loadScript("answer.js").KonjakuAnswer;
+const { KonjakuPoint, KonjakuDisplacement, KonjakuGeo } = loadScript(["domain/point.js", "domain/displacement.js", "domain/geo.js"]);
+const { directionBetween } = KonjakuDisplacement, { border } = loadScript("domain/nearby/border.js", { KonjakuPoint, KonjakuDisplacement, KonjakuGeo }).KonjakuBorder;
+const { classify, arrange } = loadScript("domain/nearby/list.js").KonjakuNear;
+const { BORDER, bearingNames } = loadScript("text/answer.js").KonjakuAnswer;
 
 const nameEntries = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
 const latitude = 35.67, longitude = 139.8, shrink = Math.cos(latitude * Math.PI / 180);

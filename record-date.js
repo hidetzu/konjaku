@@ -3,7 +3,7 @@
 //
 // 日本時間の日付。前は UTC で、1 日が日本時間の朝 9 時に始まっていた。
 //   表の注記（migrations/0003_events.sql）に UTC と在るのは、前の意味。当てたファイルは書き換えない。
-// 画面の側（public/measure.js の印）も、同じ境目で替わる。あちらはモジュールを読めないので式を持つが、
+// 画面の側（public/source/measure/measure.js の印）も、同じ境目で替わる。あちらはモジュールを読めないので式を持つが、
 //   ずれたら検査が落とす（test/check/measure.mjs）。
 const ONE_DAY_MS = 86400e3;
 

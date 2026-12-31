@@ -19,8 +19,8 @@
 // ⚠ **道具は `test/check/lib.mjs` の 1 か所**（⚠ ここで持ち直さない）。
 
 import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
-import { ROOT, PUB, ok, bad, head, src, htmlFiles, stripJs } from "./lib.mjs";
+import { join, relative } from "node:path";
+import { ROOT, PUB, ok, bad, head, src, htmlFiles, stripJs, scriptsOf } from "./lib.mjs";
 
 head("出典");
 
@@ -35,7 +35,7 @@ head("出典");
   const lookUp = new Set();
   for (const f of htmlFiles) {
     const s = src[f];
-    const js = [...s.matchAll(/<script[^>]+src="\.\/([\w.-]+)"/g)].map((m) => m[1]);
+    const js = scriptsOf(s);
     const content = js.map((n) => src[n] ?? "").join("\n");
     if (/cyberjapandata\.gsi\.go\.jp|maps\.gsi\.go\.jp/.test(s + content)) lookUp.add(f);
   }
@@ -44,7 +44,7 @@ head("出典");
     const s = src[f];
     // ⚠ **実行時に差し込む画面もある**（⚠ `/deep` は読んだ資料を JS で並べる）。
     //   ⚠ **だから読み込んでいる JavaScript の中も見る。**
-    const js = [...s.matchAll(/<script[^>]+src="\.\/([\w.-]+)"/g)].map((m) => m[1]);
+    const js = scriptsOf(s);
     const sourceLabel = (s + js.map((n) => src[n] ?? "").join("\n")).includes("国土地理院");
     if (!lookUp.has(f)) { ok(`${f}（⚠ 地理院タイルを読まない画面）`); continue; }
     sourceLabel
@@ -77,18 +77,19 @@ head("出典");
   const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
   // ⚠ **表の行だけを読む。**⚠ 本文に出てくる `data/…` を拾わない
   const rows = [...lic.matchAll(/^\|\s*`data\/([^`]+)`\s*\|([^|]*)\|([^|]*)\|([^|]*)\|/gm)]
-    .map((m) => ({ path: m[1].replace(/\/$/, ""), what: m[2].trim(),
+    .map((m) => ({ path: m[1], what: m[2].trim(),
                    from: m[3].trim(), terms: m[4].trim() }));
-  // ⚠ **実体。**⚠ `public/data/` の直下だけを見る（中の 1 枚ずつは表に書かない）
-  const real = (await readdir(join(PUB, "data"))).sort();
-  const listed = new Set(rows.map((r) => r.path));
+  // 実体は、下の階のファイルまで 1 つずつ見る。フォルダの行（`data/monument/`）は、その中の全部を受け持つ
+  const real = (await readdir(join(PUB, "data"), { recursive: true, withFileTypes: true })).filter((e) => !e.isDirectory())
+    .map((e) => relative(join(PUB, "data"), join(e.parentPath, e.name))).sort();
+  const covers = (r, f) => (r.path.endsWith("/") ? f.startsWith(r.path) : f === r.path);
   const fails = [];
 
   if (!rows.length) fails.push("LICENSES.md の配布データの表を読めない（この検査が何も見ていない）");
   // a 載せ忘れ
-  for (const e of real) if (!listed.has(e)) fails.push(`${e} が LICENSES.md の表に無い`);
+  for (const e of real) if (!rows.some((r) => covers(r, e))) fails.push(`${e} が LICENSES.md の表に無い`);
   // b 実体の無い行
-  for (const r of rows) if (!real.includes(r.path)) fails.push(`LICENSES.md に ${r.path} の行があるが、実体が無い`);
+  for (const r of rows) if (!real.some((e) => covers(r, e))) fails.push(`LICENSES.md に ${r.path} の行があるが、実体が無い`);
   // c ⚠ **禁じる語。**⚠ 商用利用できないものを配らない
   //   ⚠ 「非商用」は konjaku では「配れない」と同義（再配布が除かれているため）
   const FORBIDDEN = ["非商用", "商用不可", "商用利用不可", "NonCommercial", "non-commercial"];
@@ -108,7 +109,7 @@ head("出典");
   // ⚠ **画面のコードが問い合わせる J-SHIS が、⚠ SPEC の依存の表と LICENSES.md に載っているか**
   //   （2026-12-19）。⚠ **SPEC は「実行時の相手は国土地理院だけ」と書いたままだった。**
   //   ⚠ **相手の名は `ground.js` から取る**（⚠ ここに写さない）。
-  const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "ground.js"), "utf8"))?.[1];
+  const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "source/land/ground.js"), "utf8"))?.[1];
   const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8");
   const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
   const failures = [];
@@ -146,11 +147,11 @@ head("出典");
           ? bad(`帰属表示から出典の一覧へ行けない（${listView} が無い）`)
           // 下地を加工して描いているので、データの名前と、加工したことを出すのが利用の条件。
           //   いま見えている物に合わせて替わることは、実描画（basemap.mjs）が見る。
-          : !src["words.js"]?.includes(`vector: "国土地理院最適化ベクトルタイルを加工して作成"`) || !src["basemap-vector.js"]?.includes("basemapCredits.vector")
+          : !src["text/words.js"]?.includes(`vector: "国土地理院最適化ベクトルタイルを加工して作成"`) || !src["map/basemap-vector.js"]?.includes("basemapCredits.vector")
             || !/出典[\s\S]{0,400}国土地理院最適化ベクトルタイルを加工して/.test(src["about.html"] ?? "")
             ? bad("地図か /about の出典に、下地の「国土地理院最適化ベクトルタイル」と加工したことが無い")
           // 色分けは加工なので、そう言うのが利用の条件。出し入れは実描画（near-mode.mjs）が見る。
-          : !band.includes("国土地理院の標高タイルを加工して作成") || !src["top.js"]?.includes("（加工）")
+          : !band.includes("国土地理院の標高タイルを加工して作成") || !src["pages/top.js"]?.includes("（加工）")
             ? bad("土地の高さの色について、国土地理院の標高タイルを加工したことを言っていない")
           : !/出典[\s\S]{0,200}金沢の土地の高さの色は、国土地理院の標高タイルを加工して作成しています。/.test((src["about.html"] ?? "").replace(/<[^>]*>/g, ""))
             ? bad("/about の出典が、土地の高さの色は標高タイルを加工したものだと言っていない")
@@ -161,9 +162,9 @@ head("出典");
 {
   // 束ねた部品は、中身を読んでも何が入っているか分からない。名乗っている版と条文が、置いてある物のものかを指紋で見る
   const { createHash } = await import("node:crypto");
-  const fingerprint = createHash("sha256").update(await readFile(join(PUB, "vendor", "vtread.js"))).digest("hex");
+  const fingerprint = createHash("sha256").update(await readFile(join(PUB, "vendor", "vector-tile-reader.js"))).digest("hex");
   const articles = await readFile(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8"), table = await readFile(join(ROOT, "LICENSES.md"), "utf8");
-  articles.includes(fingerprint) && table.includes("public/vendor/vtread.js")
-    ? ok("下地を読む部品（vtread.js）は、条文に書いた中身と同じで、LICENSES.md に載っている")
-    : bad("public/vendor/vtread.js の中身が、THIRD_PARTY_NOTICES.md に書いた指紋と違うか、LICENSES.md に載っていない");
+  articles.includes(fingerprint) && table.includes("public/vendor/vector-tile-reader.js")
+    ? ok("下地を読む部品（vector-tile-reader.js）は、条文に書いた中身と同じで、LICENSES.md に載っている")
+    : bad("public/vendor/vector-tile-reader.js の中身が、THIRD_PARTY_NOTICES.md に書いた指紋と違うか、LICENSES.md に載っていない");
 }

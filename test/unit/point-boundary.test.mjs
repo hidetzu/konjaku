@@ -21,9 +21,9 @@ const loadFrom = (page, target, needs = [], globals = TEXT) => {
 };
 const createStore = (text = null) => ({ text, getItem() { return this.text; }, setItem(_, value) { this.text = value; } });
 
-const Saved = loadFrom("take.html", "saved.js").KonjakuSaved;
-const Place = loadFrom("index.html", "place-arg.js").KonjakuPlaceArg;
-const Where = loadFrom("index.html", "where.js", ["place-arg.js", "measure.js"]).KonjakuWhere;
+const Saved = loadFrom("take.html", "source/saved/saved-places.js").KonjakuSaved;
+const Place = loadFrom("index.html", "domain/place/url.js").KonjakuPlaceArg;
+const Where = loadFrom("index.html", "domain/place/place.js", ["domain/place/url.js", "source/measure/measure.js"]).KonjakuWhere;
 const read = (query) => Place.readPlace(new URLSearchParams(query));
 
 // 端末の控え。いまの形、負の経緯度、名前や区分の無い古い行。点は丸めていない
@@ -104,8 +104,8 @@ const openDeep = async (query, isDone) => {
     });
   };
   const tab = { getItem: () => null, setItem: (key) => { keys.push(key); }, removeItem: () => {} };
-  const all = scriptsOf("deep.html"), screens = ["theme.js", "back.js", "measure-send.js"];
-  const page = loadScript(all.slice(0, all.indexOf("deep.js") + 1).filter((f) => !screens.includes(f)), {
+  const all = scriptsOf("deep.html"), screens = ["pages/theme.js", "pages/back.js", "source/measure/measure-send.js"];
+  const page = loadScript(all.slice(0, all.indexOf("pages/deep.js") + 1).filter((f) => !screens.includes(f)), {
     ...TEXT, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
     sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),

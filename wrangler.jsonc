@@ -64,7 +64,7 @@
 	//   ⚠ **場所つきの URL を開くこと自体は、⚠ Worker を通らない。**
 	//   ⚠ **「だから座標は残らない」とは言えなかった。**⚠ **その画面が呼ぶ `/api/events` は
 	//     ⚠ Worker を通り、⚠ Referer に場所つきの URL が載っていた**（2026-12-19 に手元で実測）。
-	//     ⚠ **いまは送る側（`public/measure-send.js`）が Referer を付けない。**
+	//     ⚠ **いまは送る側（`public/source/measure/measure-send.js`）が Referer を付けない。**
 	//
 	// ⚠ **画面がこの事実を書いている**（`public/privacy.html`）。
 	//   ここを変えるときは、画面も一緒に見ること。とくに:

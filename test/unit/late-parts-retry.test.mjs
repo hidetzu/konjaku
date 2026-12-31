@@ -1,4 +1,4 @@
-// 「近く」の部品が 1 つだけ、1 回だけ届かなくても、「調べ直す」を 1 回押せば直ること（public/near-late.js）。
+// 「近く」の部品が 1 つだけ、1 回だけ届かなくても、「調べ直す」を 1 回押せば直ること（public/map/near-late.js）。
 //   near-late.js は、届かなかった物だけを頼み直す。読み込んだ時点でほかの部品を使う部品が在ると、それは止まったまま「届いた」と数えられ、もう 1 回押すまで直らない。
 //   見る部品は near-late.js の一覧から取る。足した部品も、ここで見る。
 // 部品はどれも本物。偽物は、画面の器と、届けるところだけ。
@@ -13,7 +13,7 @@ const readPublic = (file) => readFileSync(new URL(`../../public/${file}`, import
 const TOMIOKA = { lon: 139.7996, lat: 35.6719 };   // 碑と散歩道が、どちらも近くに在る
 // 近くの部品より先に、地図画面の HTML が読む計算の部品
 const BEFORE = [...readPublic("index.html").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script src="\.\/([^"]+)"/g)].map((m) => m[1])
-  .filter((file) => /^(domain\/(point|displacement|land\/landform)|words|answer|static-json|modes|near-late)\.js$/.test(file));
+  .filter((file) => /^(domain\/(point|displacement|land\/landform)|text\/words|text\/answer|source\/static-json|application\/modes|map\/near-late)\.js$/.test(file));
 
 // どう触っても落ちない物。入れた値は覚える
 const createStub = (kept = {}) => new Proxy(function () {}, {

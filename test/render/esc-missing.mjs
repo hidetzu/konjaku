@@ -1,4 +1,4 @@
-// 実描画 — esc.js が届かなかったときも、外から来た字が、タグや属性にならないこと。
+// 実描画 — escape-html.js が届かなかったときも、外から来た字が、タグや属性にならないこと。
 //
 // 字に印だけを付けて返し、画面の中に印の付いた要素ができないかを見る。外の資料は、すべてここで返す。
 import { NEXT_BASE, must } from "./lib.mjs";
@@ -8,14 +8,14 @@ export const CASES = [];
 const MARKED = 'しるし<i data-mark="1">の</i>町"data-mark="2';
 const readable = "しるし";
 
-// 画面を開く前に、esc.js だけを止める。止めたことを、あとで確かめる。
+// 画面を開く前に、escape-html.js だけを止める。止めたことを、あとで確かめる。
 const withoutEsc = async (page) => {
   await replyOutside(page);
   page.stopped = 0;
-  await page.route("**/esc.js", (r) => { page.stopped++; return r.abort(); });
+  await page.route("**/text/escape-html.js", (r) => { page.stopped++; return r.abort(); });
 };
 const checkStopped = async (page) =>
-  must(page.stopped > 0 && await page.evaluate(() => !globalThis.KonjakuEsc), "esc.js が届いている（この検査は何も見ていない）");
+  must(page.stopped > 0 && await page.evaluate(() => !globalThis.KonjakuEsc), "escape-html.js が届いている（この検査は何も見ていない）");
 const countMarks = (page) => page.evaluate(() => document.querySelectorAll("[data-mark]").length);
 
 CASES.push({

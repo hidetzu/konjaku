@@ -10,7 +10,7 @@
 
   /**
    * 2 点の距離（m）。丸めない。点でない物を渡したら例外。「見つからない」「遠い」と読み違えないように。
-   * 例外にするのは、数に直せない物だけ。端末の控え（saved.js の load）が読めるとみなした行では、起きない。
+   * 例外にするのは、数に直せない物だけ。端末の控え（saved-places.js の load）が読めるとみなした行では、起きない。
    */
   const distanceBetween = (a, b) => {
     if ([a.lon, a.lat, b.lon, b.lat].some((value) => isNaN(value))) throw new TypeError("点ではない物の距離は測れない");

@@ -1,4 +1,4 @@
-// 静的検査 — 計測の印と、送って残す項目（public/measure.js・measure-send.js・events.js を実際に動かす）
+// 静的検査 — 計測の印と、送って残す項目（public/source/measure/measure.js・measure-send.js・events.js を実際に動かす）
 //
 // ここが守っているもの:
 //   印      日本時間の 0 時で替わる。開いたままのタブでも、時刻帯が違っても同じ
@@ -16,7 +16,7 @@ import { route } from "../../events.js";
 // 画面 1 つぶん。置き場を渡すと、同じ端末の別のタブになる。
 const open = (timer, { storage = new Map(), canWrite = true } = {}) => {
   const sent = [];
-  const c = loadScript(["measure.js", "measure-send.js"], {
+  const c = loadScript(["source/measure/measure.js", "source/measure/measure-send.js"], {
     URL, crypto: { randomUUID: () => crypto.randomUUID() },
     location: { href: "https://example.test/" }, document: { referrer: "" },
     localStorage: { getItem: (k) => storage.get(k) ?? null,
