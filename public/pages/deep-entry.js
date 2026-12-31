@@ -1,13 +1,16 @@
 // くわしく画面の始まり。部品を作り、画面へ渡して、動かす。1 つでも届かなければ、どれも動かない（HTML に書いた知らせが出る）。
 //   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。source を読んでよいのも、入口だけ
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
+import * as KonjakuFindNearby from "../application/nearby/find-nearby.js";
 import * as KonjakuDeep from "./deep.js";
 import "./saved-count.js";
 import "./menu.js";
 import * as KonjakuGsiLandCover from "../source/land/gsi-land-cover.js";
 import * as KonjakuTelemetry from "../source/measure/measure-send.js";
+import * as KonjakuMonument from "../source/nearby/monuments.js";
 import * as KonjakuGsiPhotos from "../source/past/gsi-photos.js";
 import * as KonjakuPlaceMemory from "../source/place/place-memory.js";
+import * as KonjakuStatic from "../source/static-json.js";
 import * as KonjakuTabCache from "../source/tab-cache.js";
 import * as Konjaku from "../source/verify.js";
 
@@ -21,7 +24,9 @@ const answerBorder = KonjakuAnswerPoint.createAnswerBorder(landforms);
 const answerPhotoHistory = KonjakuTabCache.mergeRequests(keep("photoHistory", KonjakuAnswerPoint.createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels }) })));
 // 写真は渡さない。明治期を読み直したあとに、画面が自分で頼む。読めなかった年代は、読み取りの記録でもう一度頼む
 const answerPoint = KonjakuAnswerPoint.createAnswerPoint({ answerLandform, findLandCover });
-const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, answerPhotoHistory, answerBorder, readPlaceMemory });
+const readMonuments = KonjakuMonument.createReadMonuments({ fetchFile: KonjakuStatic.fetchFile });
+const findNearbyMonuments = KonjakuFindNearby.createFindNearbyMonuments({ readMonuments });
+const drawDeep = KonjakuDeep.createDeepPage({ answerPoint, findLandCover, answerPhotoHistory, answerBorder, findNearbyMonuments, readPlaceMemory });
 KonjakuDeep.start({ drawDeep, track });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

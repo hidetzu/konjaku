@@ -180,7 +180,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const fails = [];
   const OWNERS = [["public/text/answer.js", "MEIJI_NONE"], ["public/text/words.js", "GROUND_GLOSS"],
                   ["public/domain/land/land-cover-classes.js", "SWALE"], ["public/text/era-names.js", "ERA_NAMES"],
-                  ["public/source/nearby/monuments.js", "nearby"], ["public/source/saved/saved-places.js", "merge"]];
+                  ["public/application/nearby/find-nearby.js", "createFindNearbyMonuments"], ["public/source/saved/saved-places.js", "merge"]];
   for (const [f, sym] of OWNERS) {
     const inside = src[f.slice(7)];
     if (inside == null) fails.push(`${f} を読めない`);
@@ -215,8 +215,8 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     ["地形分類の区分", /地形分類。([\d,]+) 区分/, Object.keys((await read("landform.json")).classes).length],
     ["空中写真の年代", /までの ([\d,]+) 年代/, [...era.matchAll(/label:/g)].length],
     ["災害の碑", /([\d,]+) 件を配っている/, monumentCount],
-    ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, countOf(/RADIUS_M = (\d+)/, src["source/nearby/monuments.js"]) / 1000],
-    ["碑を出す件数", /近い順に ([\d,]+) 件/, countOf(/limit = (\d+)/, src["source/nearby/monuments.js"])],
+    ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, countOf(/detail: Object\.freeze\(\{ radius: (\d+)/, src["domain/nearby/nearby.js"]) / 1000],
+    ["碑を出す件数", /近い順に ([\d,]+) 件/, countOf(/detail: Object\.freeze\(\{ radius: \d+, limit: (\d+)/, src["domain/nearby/nearby.js"])],
     ["境目を探す距離（m）", /([\d,]+)m より先は/, countOf(/BORDER_LIMIT = (\d+)/, src["domain/land/find-border.js"])],
   ];
   const mismatches = compare.map(([name, re, actualItem]) => [name, countOf(re, spec), actualItem]).filter(([, writtenValue, actualValue]) => !(writtenValue === actualValue && actualValue > 0));

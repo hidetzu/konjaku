@@ -109,7 +109,7 @@ for (const src of BORROWED) test(`読み物の部品が 1 つ読めなくても�
   assert.ok(await until(() => isMissing(reader)), "読めなかったと言わない");
   pressAgain(reader);
   assert.ok(await until(() => reader.shown?.isDoc && asked.includes(SWALE_TILE)), "もう一度押しても、読み物が資料を読みに行かない");
-  for (const name of ["Konjaku", "KonjakuFindBorder", "KonjakuGround", "KonjakuLand", "KonjakuMonument", "KonjakuNearMap"]) assert.ok(page[name], `${name} が無いまま`);
+  for (const name of ["Konjaku", "KonjakuFindBorder", "KonjakuGround", "KonjakuLand", "KonjakuMonument", "KonjakuFindNearby", "KonjakuNearMap"]) assert.ok(page[name], `${name} が無いまま`);
   assert.deepEqual(listeners, [], "2 度動くと、押したときの動きが 2 重になる");
 });
 

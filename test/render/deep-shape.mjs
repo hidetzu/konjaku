@@ -175,7 +175,7 @@ for (const [m, width, fontScale] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9,
 addCase("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await actual(page);
   const r = await page.evaluate(async ({ lat, lon }) => {
-    const { items } = await KonjakuMonument.nearby({ lon, lat }, (p) => KonjakuStatic.fetchFile(p).then((x) => x.data));
+    const { monuments: { value: items } } = await KonjakuFindNearby.createFindNearbyMonuments({ readMonuments: KonjakuMonument.createReadMonuments({ fetchFile: KonjakuStatic.fetchFile }) })({ lon, lat });
     const map = document.getElementById("nearMap"), w = map.getBoundingClientRect();
     const inside = (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
     const image = map.querySelector("img"), oneTile = image.getBoundingClientRect().width;
@@ -183,10 +183,10 @@ addCase("小さい地図の番号が、碑の場所に重なり、断りは畳�
     const T = (o, a) => { const t = Konjaku.tileOf({ lon: o, lat: a }, 16); return [t.x + t.px / 256, t.y + t.py / 256]; };
     const here = T(lon, lat), rowList = [...document.querySelectorAll("#nearItems .near__item")];
     return { offset: items.map((it) => {
-      const li = rowList.find((e) => e.querySelector(".near__name").textContent === it.name), number = li?.querySelector(".near__no")?.textContent;
+      const li = rowList.find((e) => e.querySelector(".near__name").textContent === it.subject.name), number = li?.querySelector(".near__no")?.textContent;
       const mark = [...map.querySelectorAll(".near__no")].find((e) => e.textContent === number);
       if (!mark) return 999;
-      const p = T(it.lon, it.lat), q = inside(mark);
+      const p = T(it.point.lon, it.point.lat), q = inside(mark);
       return Math.max(Math.abs(q[0] - point[0] - (p[0] - here[0]) * oneTile), Math.abs(q[1] - point[1] - (p[1] - here[1]) * oneTile));
     }), outside: [...map.querySelectorAll(".near__no, .near__here")].filter((e) => { const [x, y] = inside(e); return x < w.left || x > w.right || y < w.top || y > w.bottom; }).length,
     note: document.getElementById("monLead").checkVisibility() && document.getElementById("monLead").textContent,

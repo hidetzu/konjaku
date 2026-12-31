@@ -15,13 +15,10 @@
 import * as KonjakuBounds from "../domain/bounds.js";
 import * as KonjakuNearMap from "../domain/nearby/map-range.js";
 import * as KonjakuPlaceArg from "../domain/place/url.js";
-import * as KonjakuPoint from "../domain/point.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuLand from "../source/land.js";
 import * as KonjakuGround from "../source/land/ground.js";
-import * as KonjakuMonument from "../source/nearby/monuments.js";
 import * as KonjakuSaved from "../source/saved/saved-places.js";
-import * as KonjakuStatic from "../source/static-json.js";
 import * as Konjaku from "../source/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEraNames from "../text/era-names.js";
@@ -149,11 +146,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
     point, m, name: KonjakuAnswer.BORDER.name(KonjakuLandNames.findLandformName(to.key)), rows: [KonjakuAnswer.BORDER.directionText({ bearing, m })] });
 
   async function drawNear(point, landform) {
-    const fetchFile = (p) => KonjakuStatic.fetchFile(p)
-      .then((r) => (r.state === "ok" ? r.data : Promise.reject(new Error(r.why))));
-    const [b, m] = await Promise.all([
+    const [b, { monuments, radius }] = await Promise.all([
       parts.answerBorder(point).catch(() => null),
-      KonjakuMonument.nearby(point, fetchFile).catch(() => ({ state: "unreachable", items: [] })),
+      parts.findNearbyMonuments(point),
     ]);
     // どの土地で成立するかを数える。
     //   出せたときだけ数えると、分母が作れない。出せなかったときも送る。
@@ -162,10 +157,10 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
     const B = KonjakuAnswer.BORDER;
     const border = b?.value ? borderRow(b.value) : null;
-    const monumentList = m.items.map((it) => ({
-      point: KonjakuPoint.createPoint(it), m: it.distM, name: it.name,
-      rows: [KonjakuAnswer.MONUMENT.fromHere(it.distM),
-        ...KonjakuAnswer.MONUMENT.description(it, `　［${it.disasterKind}］`)],
+    const monumentList = (monuments.value ?? []).map(({ point, displacement: { distance: m }, subject }) => ({
+      point, m, name: subject.name,
+      rows: [KonjakuAnswer.MONUMENT.fromHere(m),
+        ...KonjakuAnswer.MONUMENT.description(subject, `　［${subject.disasterKind}］`)],
     }));
 
     const { fits, doesNotFit, frame } = fitToMap(point, [...(border ? [border] : []), ...monumentList].sort((x, y) => x.m - y.m));
@@ -188,14 +183,14 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const isLandformUnread = landform.state === Konjaku.STATE.UNREACHABLE;
     say(borderNote, border ? B.note
       : isLandformUnread || !b || b.state === Konjaku.STATE.UNREACHABLE ? B.failed : "");
-    say(monLead, m.state === "unreachable"
+    say(monLead, monuments.state === "unreachable"
       ? KonjakuAnswer.MAP.monumentsUnreadable
-      : !monumentList.length ? KonjakuAnswer.MONUMENT.absent(KonjakuMonument.RADIUS_M)
+      : !monumentList.length ? KonjakuAnswer.MONUMENT.absent(radius)
       : monumentList.length > farMonuments.length ? disasterNote : "");
     // 断りは、碑の在る所に置く。碑が「少し遠い碑」にだけ在るときは、その中で言う
     say(farNote, monumentList.length && monumentList.length === farMonuments.length ? disasterNote : "");
     say(nearFrom, [border ? B.credit : "",
-      m.state === "unreachable" ? "" : KonjakuAnswer.MONUMENT.credit].filter(Boolean).join("　"));
+      monuments.state === "unreachable" ? "" : KonjakuAnswer.MONUMENT.credit].filter(Boolean).join("　"));
     nearSec.hidden = false;
   }
 
