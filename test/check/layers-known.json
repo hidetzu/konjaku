@@ -4,7 +4,6 @@
   "public/components/near-marks/near-marks.js": ["ページ全体: document.documentElement"],
   "public/domain/land/land-cover-classes.js": ["日本語: ヨシ","日本語: 堤防","日本語: 塩田","日本語: 干潟・砂浜","日本語: 河川・湖沼・海面","日本語: 泥地","日本語: 泥炭地","日本語: 深田","日本語: 湿地","日本語: 田","日本語: 砂礫地","日本語: 茅","日本語: 草地","日本語: 荒地"],
   "public/domain/record-date.js": ["時計: Date.now"],
-  "public/domain/saved/share-code.js": ["日本語:  分 ","日本語:  秒使えます","日本語: あと ","日本語: 使える","日本語: 切れた","日本語: 変わった","日本語: 無い"],
   "public/map/basemap-vector.js": ["通信: fetch"],
   "public/map/basemap.js": ["public/source/verify.js"],
   "public/map/near-late.js": ["public/source/static-json.js"],
