@@ -107,7 +107,7 @@ head("置き場（層）の形");
     for (const kind of l.never) if (!flags({ [l.sample]: KINDS[kind].sample }).broken.some((x) => x.startsWith(`${l.sample} ⇒ ${kind}: `))) silent.push(`${l.name} の「${kind}」`);
   }
   for (const a of ALLOWED_STRINGS) {   // 許した形だけを通し、同じ字でも、ほかの形なら落ちる
-    const file = ["public/domain/x.js", "public/domain/land/landform.js"].find((f) => new RegExp(a.files).test(f));
+    const file = ["public/domain/x.js", "public/domain/land/landform.js", "public/domain/place/address-candidates.js"].find((f) => new RegExp(a.files).test(f));
     if (!a.why || flags({ [file]: a.sample }).broken.length || !flags({ [file]: `${a.sample} f(${a.sample.match(/"[^"]+"/)[0]});` }).broken.length) silent.push(`名指しで許した字「${a.why}」`);
   }
   const loop = flags({ "public/source/a.js": 'import "./b.js";', "public/source/b.js": 'import "./a.js"; f("./data/x.json");', "public/source/c.js": 'f("./data/x.json")', "public/new/d.js": "" });

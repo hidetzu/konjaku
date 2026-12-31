@@ -57,17 +57,16 @@ for (const f of ["server/worker.js", "scripts/serve.mjs"]) {
   try { execFileSync(process.execPath, ["--check", join(ROOT, f)], { stdio: "pipe" }); ok(f); }
   catch (e) { bad(`${f}: ${String(e.stderr ?? e.message).split("\n").slice(0, 3).join(" ")}`); }
 }
-// 外出しした .js（verify.js / source/place/search.js）。壊れると HTML 側が丸ごと止まるのに、
+// 外出しした .js。壊れると HTML 側が丸ごと止まるのに、
 // インラインしか見ていなかったので素通りしていた
 for (const f of jsFiles) {
   try { new (async () => {}).constructor(asScript(src[f], f)); ok(f); }
   catch (e) { bad(`${f}: ${e.message}`); }
 }
-// 読み込み忘れの検知。source/place/search.js は index.html の検索が依存している
+// 読み込み忘れの検知
 for (const f of htmlFiles) {
-  const needs = [...pageSrc(f).matchAll(/\b(KonjakuPlaces|Konjaku)\./g)].map((m) => m[1]);
-  const wants = new Set(needs.map((n) => (n === "KonjakuPlaces" ? "source/place/search.js" : "source/verify.js")));
-  for (const w of wants)
+  const w = "source/verify.js";
+  if (/\bKonjaku\./.test(pageSrc(f)))
     scriptsOf(src[f]).includes(w) ? ok(`${f} → ${w}`) : bad(`${f}: ${w} を読み込んでいない`);
 }
 

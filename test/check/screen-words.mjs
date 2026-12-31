@@ -22,7 +22,6 @@ const collectedFiles = {
     "下地を読めない（", "）", "下地のファイルの版が分からない", "地図のファイルが差し替わった",
     "下地のタイルに、知っている層が無い",              // 投げるエラー。行き先は console だけ
   ],
-  "source/place/search.js": ["市区町村", "区", "駅"],               // 住所の区切り
   "domain/nearby/border.js": ["遠い", "見えない", "足元が無い"],     // 境目が出ない理由の名。計測に送る
   "components/near-height/near-height.js": [],
 };

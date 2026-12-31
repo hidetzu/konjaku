@@ -17,8 +17,9 @@
 //   ⚠ **そうしないと、⚠ 「本番のコードで話せるか」を確かめたことにならない**
 //   （⚠ 検査が自分で書いた通信で話せても、⚠ 出荷するコードが話せる保証にはならない）。
 import { loadScript } from "./unit/lib.mjs";
-const win = loadScript(["source/static-json.js", "source/place/gsi-address-search.js"], { fetch, AbortSignal });
+const win = loadScript("source/place/gsi-address-search.js", { fetch, AbortSignal });
 const { createGsiAddressSearch } = win.KonjakuGsiAddressSearch;
+const { searchAddress } = createGsiAddressSearch({ timeoutMs: 8000 });
 const GAP_MS = 1500;
 // ⚠ **少数でよい。**⚠ **大量に叩いて品質を測るのは、⚠ ここの目的ではない。**
 const WORDS = ["渋谷", "新宿"];
@@ -32,19 +33,10 @@ console.log("  ⚠ **たいていは相手先の話。**⚠ ただし ⚠ **こ�
 console.log("  ⚠ **理由をそのまま出す。**⚠ 決めつけずに、⚠ 読んで切り分ける");
 
 for (const w of WORDS) {
-  try {
-    // ⚠ **本番の口を、⚠ そのまま使う**（⚠ URL 組み立て・時間切れ・状態・形・再試行を通る）。
-    const j = await createGsiAddressSearch({}).search(w);
-    // ⚠ **形だけ見る。**⚠ **何位に何が来るかは見ない**（⚠ それは相手の都合で動く）。
-    if (!j.length) { out(`${w}: 0 件だった（⚠ 相手の側の話）`); continue; }
-    const p = j[0]?.properties, g = j[0]?.geometry;
-    if (typeof p?.title !== "string" || !Array.isArray(g?.coordinates)) {
-      out(`${w}: 想定の形ではない（title / coordinates が無い）`); continue;
-    }
-    ok(`${w}: ${j.length} 件、想定の形で返った（先頭「${p.title}」）`);
-  } catch (e) {
-    out(`${w}: 届かなかった（${e.message}）`);
-  }
+  // 本番の口を、そのまま使う（URL 組み立て・時間切れ・状態・形・位置・頼み直しを通る）。何位に何が来るかは見ない（相手の都合で動く）
+  const { state, value, reason, evidence } = await searchAddress(w);
+  if (state === "ok") ok(`${w}: ${value.length} 件、想定の形で返った（先頭「${value[0].title}」）`);
+  else out(state === "empty" ? `${w}: 0 件だった（⚠ 相手の側の話）` : `${w}: 読めなかった（${reason}${evidence ? ` ${evidence.status}` : ""}）`);
   await new Promise((s) => setTimeout(s, GAP_MS));
 }
 

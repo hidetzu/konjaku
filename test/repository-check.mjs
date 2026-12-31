@@ -1,102 +1,57 @@
-// 住所検索の口（`public/source/place/gsi-address-search.js`）と、⚠ その使い方を確かめる
-//   （2026-08-22。hidetzu/konjaku#181）。
+// 住所検索の口の作り。
+//   外へは 1 本も出ない。fetch を差し替えて、本番の口をそのまま動かす。
 //
-// ⚠ **外へは 1 本も出ない。**⚠ `fetch` を差し替えて、⚠ **本番の口をそのまま動かす。**
-//
-// ⚠ **ここが見るもの**（＝ 外の話の作り）
-//   1 検索 1 リクエスト ／ 再試行の回数と上限 ／ 時間切れは再試行しない ／
-//   200 でも配列でなければ「取れなかった」 ／ URL の組み立て ／
-//   ⚠ cancel したあとの応答で画面を上書きしない（⚠ これは `source/place/search.js` の世代の話）
-//
-// ⚠ **ここが見ないもの**
-//   並べ替え・選ぶかどうか（⚠ `test/search-check.mjs` が 42 語で見る） ／
-//   ⚠ 相手先が生きているか（⚠ `test/search-live-check.mjs` が定期・手動で見る）
+// ここが見る物: 1 検索 1 リクエスト、頼み直しの回数と上限、読めないときのわけと字、URL の組み立て、位置のおかしい候補
+// ここが見ない物: 並び（検索の並びの検査が 42 語で見る）、相手が生きているか（本物に頼む検査が見る）、
+//   前の検索の返事が遅れて届いたとき（画面の検査が見る）
 //
 // 実行: node test/repository-check.mjs
 import { loadScript } from "./unit/lib.mjs";
 
-// ⚠ **画面と同じ順で載せる**（⚠ 口 → source/place/search.js）
-const win = loadScript(["text/words.js", "source/static-json.js", "source/place/gsi-address-search.js", "source/place/search.js"], { AbortSignal });
-const { createSearch } = win.KonjakuPlaces;
-const { createGsiAddressSearch } = win.KonjakuGsiAddressSearch;
+const { createGsiAddressSearch } = loadScript("source/place/gsi-address-search.js", { AbortSignal }).KonjakuGsiAddressSearch;
+const { addressNote } = loadScript("text/words.js").KonjakuWords;
 
-let failed = 0;
-const ok  = (m) => console.log(`  \x1b[32m\u2713\x1b[0m ${m}`);
-const bad = (m) => { failed++; console.log(`  \x1b[31m\u2717\x1b[0m ${m}`); };
+let failed = 0, count = 0;
+const check = (name, actual, expected) => {
+  const isSame = JSON.stringify(actual) === JSON.stringify(expected);
+  count++; if (!isSame) failed++;
+  console.log(isSame ? `  \x1b[32m✓\x1b[0m ${name}` : `  \x1b[31m✗\x1b[0m ${name}: ${JSON.stringify(actual)}（${JSON.stringify(expected)} のはず）`);
+};
 
 console.log("\x1b[1m住所検索の口（外へは出ない）\x1b[0m");
 
-// ⚠ 1検索1リクエストを守る。これは**地理院への負荷の約束**で、緩めてはいけない。
-  //
-  // ⚠ 以前は「source/place/search.js に fetch( の字が無いこと」で見ていた。検索の通信を
-  //   source/place/search.js へ集約した時点で、この見方は使えない（必ず落ちる）。
-  //   ⚠ **閾値を緩めるのではなく、実際に何回叩いたかを数える形にする。**
-  //   createSearch({fetch}) で差し替えられるようにしてあるのは、このため。
-  const calls = [];
-  const mk = (impl) => createSearch({ fetch: (u, o) => { calls.push(u); return impl(u, o); } });
-  const okRes = (body) => Promise.resolve({ ok: true, json: async () => body });
+const place = (title, coordinates) => ({ properties: { title }, geometry: { coordinates } });
+const reply = (body) => async () => ({ ok: true, status: 200, json: async () => body });
+const fail = (error) => async () => { throw error; };
+const failOnce = (then) => { let isFirst = true; return async () => { if (isFirst) { isFirst = false; throw new Error("boom"); } return then(); }; };
+// 画面が出す物と、頼んだ回数
+const search = async (fetch) => {
+  const urls = [];
+  const { searchAddress } = createGsiAddressSearch({ timeoutMs: 8000, fetch: (url) => { urls.push(url); return fetch(); } });
+  const answer = await searchAddress("渋谷");
+  return { urls, seen: [answer.state, answer.state === "ok" ? answer.value.map(({ title }) => title).join("、") : addressNote(answer), urls.length] };
+};
+const shibuya = place("東京都渋谷区", [139.7, 35.66]), timeout = Object.assign(new Error("timeout"), { name: "TimeoutError" });
 
-  calls.length = 0;
-  const found = await mk(() => okRes([{ properties: { title: "東京都渋谷区" },
-    geometry: { coordinates: [139.7, 35.66] } }])).run("渋谷", 10);
-  found.state === "found" && calls.length === 1
-    ? ok(`1検索あたりの外部リクエスト: ${calls.length}（正常時）`)
-    : bad(`正常時の外部リクエストが1回でない: ${calls.length} 回 / state=${found.state}`);
+// 頼む回数は地理院への約束。落ち続けても 2 回で止まる。1 回目だけ落とす形では、上限を増やしても気づけない
+const TABLE = [
+  ["読めたら、頼むのは 1 回", reply([shibuya]), ["ok", "東京都渋谷区", 1]],
+  ["0 件なら「見つからない」。頼み直さない", reply([]), ["empty", "その名前では見つかりませんでした", 1]],
+  ["1 回だけ落ちたら、もう 1 回頼む", failOnce(reply([shibuya])), ["ok", "東京都渋谷区", 2]],
+  ["落ち続けたら、2 回で止まる", fail(new Error("boom")), ["unreachable", "通信できません", 2]],
+  ["503 なら、2 回で止まり、番号を言う", async () => ({ ok: false, status: 503 }), ["unreachable", "サーバが 503 を返しました", 2]],
+  ["時間切れは、頼み直さない", fail(timeout), ["unreachable", "時間切れ", 1]],
+  ["200 でも一覧でなければ、「無い」と言わない", reply({ message: "ng" }), ["unreachable", "応答が一覧の形をしていません", 2]],
+  ["位置の無い物・おかしい物は出さず、残りを出す", reply([place("無い"), place("外", [999, 35]), place("字", ["139", "35"]), null, shibuya]), ["ok", "東京都渋谷区", 1]],
+  ["位置が全部おかしければ、「無い」と言わない", reply([place("無い"), place("外", [999, 35])]), ["unreachable", "応答が一覧の形をしていません", 1]],
+];
+for (const [name, fetch, expected] of TABLE) check(name, (await search(fetch)).seen, expected);
 
-  // 瞬断は1回だけ再試行する。**2回を超えない**（相手を無限に叩かない）
-  calls.length = 0;
-  let n = 0;
-  const retried = await mk(() => (++n === 1 ? Promise.reject(new Error("boom")) : okRes([]))).run("渋谷", 10);
-  retried.state === "empty" && calls.length === 2
-    ? ok(`瞬断のときの外部リクエスト: ${calls.length}（1回だけ再試行）`)
-    : bad(`再試行の回数が違う: ${calls.length} 回 / state=${retried.state}`);
+check("URL に、検索の字が入っている", (await search(reply([]))).urls.map((url) => new URL(url).searchParams.get("q")), ["渋谷"]);
+let thrown = null;
+try { createGsiAddressSearch({ fetch: reply([]) }); } catch (error) { thrown = error.message; }
+check("待つ時間を渡さなければ、作る時点で落ちる", thrown, "timeoutMs is required");
 
-  // ⚠ **上限そのものを試す。** 1回目だけ失敗させる上のケースでは、
-  //   再試行の上限を 2 に増やしても通ってしまう（2 回叩いた時点で成功するため）。
-  //   実際に踏んだ（2026-08-15）。**全部失敗させて、それでも 2 回で止まること**を見る。
-  calls.length = 0;
-  const allFail = await mk(() => Promise.reject(new Error("boom"))).run("渋谷", 10);
-  allFail.state === "error" && calls.length === 2
-    ? ok(`ずっと落ちていても外部リクエストは ${calls.length} 回で止まる`)
-    : bad(`落ち続けたときに止まらない: ${calls.length} 回 / state=${allFail.state}`
-      + `（相手を余分に叩く。1検索あたり最大2回）`);
-
-  // ⚠ 時間切れは再試行しない（同じ相手をもう8秒待たせるのは、待たせただけになる）
-  calls.length = 0;
-  const to = () => { const e = new Error("timeout"); e.name = "TimeoutError"; return Promise.reject(e); };
-  const timed = await mk(to).run("渋谷", 10);
-  timed.state === "error" && timed.why === "時間切れ" && calls.length === 1
-    ? ok("時間切れのときは再試行しない（1回で止める）")
-    : bad(`時間切れの扱いが違う: ${calls.length} 回 / state=${timed.state} / why=${timed.why}`);
-
-  // ⚠ 取れなかったことを「無い」と言わない。200 でも配列でなければ error
-  calls.length = 0;
-  const notArray = await mk(() => okRes({ message: "ng" })).run("渋谷", 10);
-  notArray.state === "error"
-    ? ok("200 でも一覧の形でなければ「取れなかった」として扱う")
-    : bad(`配列でない応答を error にしていない: state=${notArray.state}`);
-
-  // ⚠ 入力を消したら、遅れて返った応答で画面を上書きしない
-  const sr = mk(() => new Promise((r) => setTimeout(() => r({ ok: true, json: async () => [] }), 30)));
-  const p1 = sr.run("渋谷", 10);
-  sr.cancel();
-  (await p1).state === "stale"
-    ? ok("cancel() のあとの応答は stale（画面に触らない）")
-    : bad("cancel() しても応答が stale にならない（遅れた候補が復活する）");
-
-// ⚠ **URL の組み立ても見る**（⚠ 語を渡していないと、⚠ 別の場所を検索することになる）。
-{
-  let seen = "";
-  await createGsiAddressSearch({
-    fetch: (u) => { seen = u; return Promise.resolve({ ok: true, json: async () => [] }); },
-  }).search("渋谷");
-  seen.includes(encodeURIComponent("渋谷"))
-    ? ok("URL に語が入っている")
-    : bad(`URL に語が入っていない: ${seen}`);
-}
-
-console.log("");
-console.log("\u2500".repeat(52));
-// ⚠ **0 件で緑にしない。**⚠ 1 件も確かめていないのに「問題なし」と言わない
-if (failed) { console.log(`\x1b[31m${failed} 件の問題\x1b[0m`); process.exit(1); }
-console.log("\x1b[32m問題なし\x1b[0m");
+console.log(`\n${"─".repeat(52)}`);
+if (failed) { console.log(`\x1b[31m${count} 件のうち ${failed} 件の問題\x1b[0m`); process.exit(1); }
+console.log(`\x1b[32m問題なし（${count} 件）\x1b[0m`);

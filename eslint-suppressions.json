@@ -88,16 +88,6 @@
       "count": 1
     }
   },
-  "public/source/place/gsi-address-search.js": {
-    "no-warning-comments": {
-      "count": 25
-    }
-  },
-  "public/source/place/search.js": {
-    "no-warning-comments": {
-      "count": 13
-    }
-  },
   "public/source/saved/saved-places.js": {
     "no-warning-comments": {
       "count": 43
@@ -237,7 +227,7 @@
       "count": 2
     },
     "no-warning-comments": {
-      "count": 506
+      "count": 505
     }
   },
   "test/check/roles.mjs": {
@@ -296,22 +286,14 @@
       "count": 15
     }
   },
-  "test/repository-check.mjs": {
-    "no-warning-comments": {
-      "count": 17
-    }
-  },
   "test/search-check.mjs": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "no-warning-comments": {
-      "count": 69
+      "count": 56
     }
   },
   "test/search-live-check.mjs": {
     "no-warning-comments": {
-      "count": 16
+      "count": 14
     }
   },
   "test/unit/ground.test.mjs": {
