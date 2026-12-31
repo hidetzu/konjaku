@@ -18,12 +18,13 @@
   //   点線までの距離では測らない。目印から遠い所で、線だけが出てしまう。
   const 上限 = () => g.KonjakuNear.碑の範囲.radiusM;
 
-  // 道の範囲（南, 西, 北, 東。小数 4 桁で外側へ丸めたもの）。データを読む前に「近くか」を言うために持つ。
+  // 道の範囲（目印の全部を囲む四角。小数 4 桁で外側へ丸めたもの）。データを読む前に「近くか」を言うために持つ。
   //   読めなかったと言うのは近くでだけ。遠くの土地で、関係のない断りを出さない。
   //   data/walk.json とずれると、静的検査が落ちる。
-  const 範囲 = {
-    fukagawa: [35.672, 139.7919, 35.6986, 139.8083],
-    kanazawa: [36.5554, 136.6478, 36.5781, 136.6633],
+  const { createBounds, clampPoint } = g.KonjakuBounds;
+  const boundsByWalk = {
+    fukagawa: createBounds({ lon: 139.7919, lat: 35.6986 }, { lon: 139.8083, lat: 35.672 }),
+    kanazawa: createBounds({ lon: 136.6478, lat: 36.5781 }, { lon: 136.6633, lat: 36.5554 }),
   };
 
   const 数か = (v) => typeof v === "number" && Number.isFinite(v);
@@ -46,8 +47,8 @@
 
   // 範囲の四角までの距離で見るので、角では本当の近さより少し広い。
   //   目印が近くに在る場所では、必ず真になる。
-  const 範囲の近く = (point) => Object.values(範囲).some(([南, 西, 北, 東]) => g.KonjakuDisplacement.distanceBetween(point,
-    g.KonjakuPoint.createPoint({ lon: Math.min(東, Math.max(西, point.lon)), lat: Math.min(北, Math.max(南, point.lat)) })) <= 上限());
+  const isNearWalk = (point) => Object.values(boundsByWalk)
+    .some((bounds) => g.KonjakuDisplacement.distanceBetween(point, clampPoint(bounds, point)) <= 上限());
 
   // 番号を押すと、その目印が「選んだ場所」になる。どの番号かは、場所から引き直す。
   //   別に覚えると、読み直したときや、一覧から戻ったときに食い違う。桁は URL と同じ 5 桁。
@@ -58,7 +59,7 @@
   //   道の範囲から遠ければ、データを読めなくても「無い」と言える。
   function 見分ける(d, point) {
     const 無し = { walk: null, n: null, m: null, note: null };
-    if (!範囲の近く(point)) return { state: ABSENT, ...無し };
+    if (!isNearWalk(point)) return { state: ABSENT, ...無し };
     if (d === undefined) return { state: PENDING, ...無し };
     if (d?.state !== OK) return { state: UNREACHABLE, ...無し };
     const 近い = d.walks.map((walk) => ({ walk, m: Math.min(...walk.stops.map((s) => g.KonjakuDisplacement.distanceBetween(point, s))) }))
@@ -82,5 +83,5 @@
     };
   };
 
-  g.KonjakuWalk = { OK, ABSENT, UNREACHABLE, PENDING, 置き場, 範囲, 読む, 範囲の近く, 見分ける, 印 };
+  g.KonjakuWalk = { OK, ABSENT, UNREACHABLE, PENDING, 置き場, boundsByWalk, 読む, isNearWalk, 見分ける, 印 };
 })(typeof window === "undefined" ? globalThis : window);

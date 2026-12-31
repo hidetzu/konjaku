@@ -422,16 +422,15 @@ globalThis.KonjakuDeepPage = function (root, arg, 口) {
   //     276,498 が透明だった。分母を書かないと、透明を「無い」と読ませてしまう。
   //   範囲はメートルで持ち、地点を真ん中に置く。度で持つと、広さが緯度で変わる
   //   （前の ±0.006 度は、東京で 1.08km、札幌で 0.98km だった）。
-  const AROUND = { 東西m: 600, 南北m: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
+  const AROUND = { eastWest: 600, northSouth: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
 
-  async function drawAround({ lon, lat }) {
+  async function drawAround(point) {
     aroundFold.hidden = true; 言う(aroundMiss, "");
-    const 度 = 180 / Math.PI / KonjakuGeo.半径;     // 1m ぶんの緯度
-    const dLat = AROUND.南北m * 度, dLon = AROUND.東西m * 度 / Math.cos(lat * Math.PI / 180);
-    const a = await KonjakuLand.meijiArea({
-      w: lon - dLon, s: lat - dLat, e: lon + dLon, n: lat + dLat,
-    }).catch(() => null);
-    if (!a) return;                                  // 取れなかった。黙る
+    const bounds = KonjakuBounds.createBoundsAround(point, AROUND);
+    const a = bounds && await KonjakuLand.meijiArea(bounds).catch(() => null);
+    if (!a) return;                                  // 取れなかったか、地球の端で範囲を作れない。黙る
+    // 1 枚も見ていない。前の verify.js は範囲の形が違い、何も頼まずに返す。「色が付いていません」と言わない
+    if (!Object.values(a.tiles).some(Boolean)) return;
     // 土地の区分だけの割合。堤防は線なので入っていない（land.js）
     const 割 = KonjakuLand.一帯の割合(a);
     // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い

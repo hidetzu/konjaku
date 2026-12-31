@@ -141,15 +141,15 @@
   //
   // ⚠ **「点」とは別の入口・別のキー**（ADR 0030）。⚠ **混ぜない。**
   //   meijiPoint(point)  この地点は何だったか        キー 5 桁の lat,lon
-  //   meijiArea(bounds)     この範囲で何がどれだけか    キー bbox
+  //   meijiArea(bounds)     この範囲で何がどれだけか    キー 5 桁の 西,南,東,北
   //   ⚠ **点の結果から面を推測しない。**⚠ **面を点の代用にしない。**
   //
   // ⚠ **控えるのは集計だけ**（2026-08-20。hidetzu/konjaku#126）。
   //   ⚠ **mask は控えない。**⚠ 実測: 豊洲で 1,310,720 バイト（1.25 MB）・渋谷で 1.00 MB。
   //     ⚠ **sessionStorage は約 5MB。**⚠ **2 地点で埋まる。**
   //   ⚠ **mask はメモリの中で画面へ渡すだけ。**⚠ 同じ画面のうちは inflight が効く。
-  const areaKey = (b, z) =>
-    "area:" + z + ":" + [b.w, b.s, b.e, b.n].map((v) => Number(v).toFixed(5)).join(",");
+  const areaKey = ({ northWest, southEast }, z) =>
+    "area:" + z + ":" + [northWest.lon, southEast.lat, southEast.lon, northWest.lat].map((v) => v.toFixed(5)).join(",");
 
   // 控えてよい部分だけを取り出す。⚠ **mask を含めない**
   const areaSummary = (a) => ({

@@ -9,8 +9,11 @@
 
   const isWithin = (value, limit) => Number.isFinite(value) && Math.abs(value) <= limit;
 
-  /** 外から来た数を point にする。数でないか、地球の外なら null。ほかの欄は写さない。 */
-  const createPoint = ({ lon, lat }) => isWithin(lon, 180) && isWithin(lat, 90) ? Object.freeze({ lon, lat }) : null;
+  /** 外から来た数を point にする。空の物、数でない物、地球の外なら null。ほかの欄は写さない。 */
+  const createPoint = (value) => {
+    const { lon, lat } = value ?? {};
+    return isWithin(lon, 180) && isWithin(lat, 90) ? Object.freeze({ lon, lat }) : null;
+  };
 
   /** 「緯度,経度」の字。小数は 5 桁（約 1m）。リンク、控えの鍵、端末どうしの受け渡しが使うので、形を変えない。 */
   const formatPoint = ({ lon, lat }) => `${lat.toFixed(5)},${lon.toFixed(5)}`;

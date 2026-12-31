@@ -2429,9 +2429,9 @@ CASES.push({
       }),
       async check(page) {
         await 待つ(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
-        const r = await page.evaluate(async (area) => {
+        const r = await page.evaluate(async ({ w, s, e, n }) => {
           const 控え = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
-          const { tiles } = await KonjakuLand.meijiArea(area);
+          const { tiles } = await KonjakuLand.meijiArea({ northWest: { lon: w, lat: n }, southEast: { lon: e, lat: s } });
           return { 控え, 枚数: [tiles.ok, tiles.absent, tiles.unreachable],
             字: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
             割合: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
