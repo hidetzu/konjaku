@@ -1,5 +1,5 @@
 // 地図画面の、保存の検査。保存の 1 行、ボタン、控えへの書き方を見る。
-import { NEXT_BASE, must, installFake, askLand, replyLandEdge, withMotion } from "../lib.mjs";
+import { NEXT_BASE, must, askLand, replyLandEdge, withMotion } from "../lib.mjs";
 import { pressSeat, belowMark, answerPlace, isSamePlace, answerCatchesUp } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, PC, shouldSay } from "../lib-page.mjs";
 import { SAVED_KEY, pointNames, toPoint, waitForWrite, holdTurn, viewInTab, doneText, removedText } from "../lib-saved.mjs";
@@ -393,28 +393,33 @@ for (const [name, inspect, opts] of [
     return "黙って、豊洲は保存ずみ";
   }],
   ["控えを変えるときに例外が出ても、押せないまま残らない（保存・元に戻す・受け取り）", async ({ open, map, sameItem, deposit }) => {
-    // 次の 1 回だけ、変えるときに投げる。投げたことは、受け手の無い失敗として届く
+    // 次の 1 回だけ、控えに書く字を作るときに投げる。投げたことは、受け手の無い失敗として届く。
+    //   差し込むのは、ブラウザの部品。画面がどの部品のどの名で書いても届く。場所の並びのほかの字は、本物が作る
     const throwOnce = (t) => t.evaluate(() => {
       window.threw = false;
       addEventListener("unhandledrejection", (e) => { if (e.reason?.message === "わざと") { e.preventDefault(); window.threw = true; } }, { once: true });
-      const { real } = fakes.change; let hasThrown = false;
-      fakes.change.run = (store, change) => { if (hasThrown) return real(store, change); hasThrown = true; return real(store, () => { throw new Error("わざと"); }); };
+      const real = JSON.stringify;
+      JSON.stringify = (value, ...rest) => {
+        if (!Array.isArray(value) || !value.some((r) => r?.lat && r.lon)) return real(value, ...rest);
+        JSON.stringify = real;
+        throw new Error("わざと");
+      };
     });
-    const threw = (t) => waitFor(t, () => window.threw, "わざと投げた例外");
+    const threw = (t, step) => waitFor(t, () => window.threw, `わざと投げた例外（${step}）`);
     const A = await map("豊洲"), B = await open("/take"), code = await deposit(B, [toPoint("春日部")]);
-    await throwOnce(A); await A.locator("#save").click(); await threw(A);
+    await throwOnce(A); await A.locator("#save").click(); await threw(A, "保存");
     await shouldSay(A, { text: "", button: "", mark: "☆ 保存" }, "保存で例外が出た");
     await A.locator("#save").click(); await waitForWrite(A); await shouldSay(A, doneText, "もう一度、保存を押した");
     await A.locator("#save").click(); await waitForWrite(A);
-    await throwOnce(A); await A.locator("#did button").click(); await threw(A);
+    await throwOnce(A); await A.locator("#did button").click(); await threw(A, "元に戻す");
     await shouldSay(A, removedText, "元に戻すで例外が出た");
     await A.locator("#did button").click(); await waitForWrite(A); await shouldSay(A, { text: "", mark: "★ 保存" }, "もう一度、元に戻すを押した");
-    await throwOnce(B); await B.locator("#recvIn").fill(code); await B.locator("#recvGo").click(); await threw(B);
+    await throwOnce(B); await B.locator("#recvIn").fill(code); await B.locator("#recvGo").click(); await threw(B, "受け取り");
     must(await B.locator("#recvGo").isEnabled(), "受け取りで例外が出たら、「受け取る」が押せないまま残った");
     await B.locator("#recvGo").click(); await B.waitForURL(/\/saved/);
     await sameItem(B, ["浦安", "春日部", "豊洲"], "もう一度、受け取った");
     return "3 つとも、もう一度押せばできる";
-  }, { setup: (sandbox) => installFake(sandbox, "/infra/saved/saved-places.js", "change") }],
+  }],
 ]) CASES.push({
   name: `${name}（保存の 1 行）`, path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => viewInTab(page, inspect, opts),
