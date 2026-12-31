@@ -831,7 +831,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
 
 // ---- 部品は、最初の答えのあとに読む（near-late.js） ----
 {
-  const 部品 = (u) => /\/(monument|near|walk|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
+  const 部品 = (u) => /\/(bounds|monument|near|walk|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
   const 止める = async (page) => { page.止める = true; page.待ち = [];
     await page.route(部品, (r) => (page.止める ? void page.待ち.push(r) : r.fallback())); };
   const 放す = async (page, する = (r) => r.fallback()) => { page.止める = false; for (const r of page.待ち.splice(0)) await する(r); };
@@ -843,7 +843,7 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     const 答え = await 見る(page);
     await 近くへ(page);
     const r = await 見る(page);
-    must(page.待ち.length === 11, `部品を止められていない（この検査が何も見ていない）: ${page.待ち.length}`);
+    must(page.待ち.length === 12, `部品を止められていない（この検査が何も見ていない）: ${page.待ち.length}`);
     must(r.見 === "near" && r.頭 === "この場所を調べています" && !/ありません/.test(r.一行), `押したことが消えたか、待つあいだの字が違う: ${JSON.stringify(r)}`);
     await passTime(page, 2600, (url) => 部品(new URL(url)));   // 席を外すかを決めるのは 2 秒後
     must((await 席(page)).includes("near"), "部品を待つあいだに、「近く」の席を外した");
@@ -867,9 +867,9 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
     const 頼んだ = () => reqs.filter((u) => 部品(new URL(u)));
     must(!頼んだ().length, `答えが出る前に、部品を頼んでいる: ${頼んだ()}`);
     page.止める = false; for (const r of page.待ち.splice(0)) await r.abort().catch(() => {});
-    for (let i = 0; i < 100 && 頼んだ().length < 11; i++) await page.waitForTimeout(100);
-    must(頼んだ().length === 11, `答えを読めなかった場所で、部品を頼んでいない: ${頼んだ().length}`);
-    return "答えのあとに 11";
+    for (let i = 0; i < 100 && 頼んだ().length < 12; i++) await page.waitForTimeout(100);
+    must(頼んだ().length === 12, `答えを読めなかった場所で、部品を頼んでいない: ${頼んだ().length}`);
+    return "答えのあとに 12";
   }, { setup: async (page) => { page.止める = true; page.待ち = [];
     await page.route("**/*.geojson", (r) => (page.止める ? void page.待ち.push(r) : r.abort())); } });
 
@@ -890,9 +890,9 @@ for (const [幅, 高, 倍, 出る] of [[390, 844, 1, true], [320, 568, 1, true],
   足す("「近く」で終わったタブを開き直すと、部品が遅れても「近く」のまま始まる", "富岡", async (page) => {
     await 答え待ち(page); await 近くへ(page); await 番号が出る(page);
     await 止める(page); await page.reload({ waitUntil: "domcontentloaded" }); await 待つ(page, () => document.getElementById("app").dataset.mode === "near", "「近く」で始まる");
-    for (let i = 0; i < 100 && page.待ち.length < 11; i++) await page.waitForTimeout(100);
+    for (let i = 0; i < 100 && page.待ち.length < 12; i++) await page.waitForTimeout(100);
     const r = await 見る(page);
-    must(page.待ち.length === 11 && r.見 === "near" && r.頭 === "この場所を調べています", `待つあいだの形が違う: ${page.待ち.length} ${JSON.stringify(r)}`);
+    must(page.待ち.length === 12 && r.見 === "near" && r.頭 === "この場所を調べています", `待つあいだの形が違う: ${page.待ち.length} ${JSON.stringify(r)}`);
     await 放す(page); await 番号が出る(page);
     return (await 見る(page)).頭;
   });

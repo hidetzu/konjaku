@@ -17,7 +17,7 @@ head("「近く」の見分け");
 const 読む = (f) => readFileSync(join(ROOT, "public", f), "utf8");
 // 器には何も渡さない。DOM・fetch・時計に依っていれば、呼んだところで落ちる。
 const { KonjakuNear: N, KonjakuMonument: M, KonjakuNearbyWords: W, KonjakuAnswer: A }
-  = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]);
+  = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]);
 
 const 碑 = (distM, id = `m${distM}`) => ({ id, name: `碑${distM}`, disasterName: "高潮<br>(1791年)",
   disasterKind: "高潮", builtYear: 1794, lat: 35, lon: 139, distM });
@@ -260,7 +260,7 @@ const 前の字 = {
   }
   // 部品は、最初の答えのあとに near-late.js が読む。画面に書くと、「近く」を使わない人の答えまで遅くなる。
   const 部品 = loadScript("near-late.js").KonjakuNearLate.部品, 画面 = 読む("index.html");
-  for (const f of ["monument.js", "near.js", "walk.js", "nearby-words.js", "near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
+  for (const f of ["bounds.js", "monument.js", "near.js", "walk.js", "nearby-words.js", "near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
     if (部品.filter((x) => x.endsWith(`/${f}`)).length !== 1) 欠け.push(`near-late.js が ${f} を 1 回だけ読む形でない`);
   for (const x of 部品) {
     if (!existsSync(join(ROOT, "public", x))) 欠け.push(`near-late.js の ${x} が無い`);

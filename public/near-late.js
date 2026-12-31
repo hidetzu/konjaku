@@ -14,7 +14,7 @@
   // 読み込むときに、ほかの部品を使うものは無い（使うのは、呼ばれてから）。読めなかったものだけを読み直してよい。
   const 部品 = [
     "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
-    "./monument.js", "./near.js", "./walk.js", "./nearby-words.js",
+    "./domain/bounds.js", "./monument.js", "./near.js", "./walk.js", "./nearby-words.js",
     "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./near-mode.js",
   ];
 

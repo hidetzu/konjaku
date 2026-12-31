@@ -13,7 +13,7 @@ import { ARCHIVE, README, 一文, compare, diff, gather, makeGet, tileId } from 
 head("散歩道");
 
 const { KonjakuWalk: W, KonjakuNear: N, KonjakuNearbyWords: 字, KonjakuDisplacement, KonjakuMonument }
-  = loadScript(["domain/point.js", "domain/displacement.js", "geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]), { distanceBetween } = KonjakuDisplacement;
+  = loadScript(["domain/point.js", "domain/displacement.js", "domain/bounds.js", "geo.js", "monument.js", "answer.js", "near.js", "walk.js", "nearby-words.js"]), { distanceBetween } = KonjakuDisplacement;
 const 碑まで = 150;   // 「目印の碑」と言ってよい距離。決めた値
 const 読む = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const 判定 = (何, 欠け) => 欠け.length ? bad(`${何}: ${欠け.join(" ／ ")}`) : ok(何);
@@ -115,11 +115,12 @@ const 碑 = new Map();
   for (const w of D.walks) {
     const la = w.stops.map((s) => s.lat), lo = w.stops.map((s) => s.lon), 下 = (v) => Math.floor(v * 1e4) / 1e4, 上 = (v) => Math.ceil(v * 1e4) / 1e4;
     const 正 = [下(Math.min(...la)), 下(Math.min(...lo)), 上(Math.max(...la)), 上(Math.max(...lo))];
-    見る(W.範囲[w.id]?.join() === 正.join(), `walk.js の範囲が walk.json とずれた: ${w.id} は [${正.join(", ")}]`);
+    const { northWest, southEast } = W.boundsByWalk[w.id] ?? {}, いま = [southEast?.lat, northWest?.lon, northWest?.lat, southEast?.lon];
+    見る(いま.join() === 正.join(), `walk.js の範囲が walk.json とずれた: ${w.id} は、南・西・北・東の順に [${正.join(", ")}]`);
     for (let a = 正[0] - .006; a < 正[2] + .006; a += .0005) for (let b = 正[1] - .007; b < 正[3] + .007; b += .0005)
-      if (w.stops.some((s) => distanceBetween({ lon: b, lat: a }, s) <= 500) && !W.範囲の近く({ lon: b, lat: a })) { 見る(false, `目印の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
+      if (w.stops.some((s) => distanceBetween({ lon: b, lat: a }, s) <= 500) && !W.isNearWalk({ lon: b, lat: a })) { 見る(false, `目印の近くなのに、範囲の外と言う: ${a},${b}`); a = b = Infinity; }
   }
-  見る(Object.keys(W.範囲).length === D.walks.length, "walk.js の範囲に、データに無い道がある");
+  見る(Object.keys(W.boundsByWalk).length === D.walks.length, "walk.js の範囲に、データに無い道がある");
 
   // 読めない・途中。遠くでは、どちらでも「無い」と言える
   for (const [何, d, 状態] of [["読めない", { state: "unreachable" }, "unreachable"], ["失敗", null, "unreachable"], ["途中", undefined, "pending"]]) {
