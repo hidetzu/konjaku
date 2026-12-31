@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
-const { position, longitude, latitude, tileWidthM } = loadScript(["domain/displacement.js", "domain/geo.js"]).KonjakuGeo, { distanceBetween } = loadScript("domain/displacement.js").KonjakuDisplacement;
+const { position, longitude, latitude, tileWidthM, tilesWithin } = loadScript(["domain/displacement.js", "domain/geo.js"]).KonjakuGeo, { distanceBetween } = loadScript("domain/displacement.js").KonjakuDisplacement;
 const isNear = (a, b, difference, reasonText) => assert.ok(Math.abs(a - b) <= difference, `${reasonText ?? ""} ${a} と ${b}`);
 
 test("門前仲町は、いつも同じタイルに入る", () => {
@@ -22,6 +22,13 @@ test("行って戻ると、元の場所に戻る（日付変更線のそばと�
     const p = position({ lon, lat }, z);
     isNear(longitude(p.x, z), lon, 1e-9, "経度"); isNear(latitude(p.y, z), lat, 1e-9, "緯度");
   }
+});
+
+test("範囲の端がタイルの境に重なったら、手前の枚を入れない", () => {
+  // 地図の画素で決めた範囲を、画面と同じに緯度経度にしてから渡す。この境は、緯度を通すと、わずかに手前へずれる
+  const at = (left, top) => ({ lon: longitude(left / 256, 16), lat: latitude(top / 256, 16) });
+  const tiles = tilesWithin({ northWest: at(14887424, 6130432), southEast: at(14887424 + 1363, 6130432 + 721) }, 16);
+  assert.deepEqual([tiles.length, { ...tiles[0] }, { ...tiles.at(-1) }], [18, { x: 58154, y: 23947 }, { x: 58159, y: 23949 }]);
 });
 
 test("段が 1 つ上がると、位置は 2 倍、タイル 1 枚の幅は半分になる", () => {

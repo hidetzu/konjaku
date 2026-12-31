@@ -177,6 +177,16 @@ export const CASES = [
     //   ⚠ **描くのをやめるだけでは足りない。**⚠ **canvas は前に塗った絵を持ったまま。**
     //   ⚠ **見るのは「塗っていない」ではなく、⚠ 「画素が残っていない」ほう。**
     name: "写真を出したら、地形分類の色が残っていない", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+    async setup(page) {
+      // 足元の 1 枚だけ先に返す。答えはそれで出て、塗りは残りを待つ
+      page.heldTiles = [];
+      await page.route(/experimental_landformclassification1\/16\//, (r) => (page.isReleased || r.request().url().includes("/16/58217/25812.") ? r.fallback() : void page.heldTiles.push(r)));
+      // 画面が読み終えた枚。続きの塗りまで走ってから数える
+      await page.addInitScript(() => {
+        const { json } = Response.prototype; window.readTiles = [];
+        Response.prototype.json = async function () { const value = await json.call(this); setTimeout(() => window.readTiles.push(this.url)); return value; };
+      });
+    },
     async check(page) {
       await waitAnswer(page); await waitEras(page);
       // 狭い幅は、開いた直後は塗らない。「成り立ち」で塗ってから、「地図」へ戻って写真を出す
@@ -185,6 +195,19 @@ export const CASES = [
         return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0);
       });
       must(!await fill(), "開いた直後から、地図に色が付いている（「成り立ち」を選ぶまで塗らない）");
+      // 塗りの途中で写真に替え、止めておいた枚を、そのあとで届ける。あとの描き直しで消えることもあるので、残った色でなく、塗ったことを数える
+      await toFormation(page);
+      await page.evaluate(() => {
+        const g = document.querySelector('[data-layer="paint"]').getContext("2d"), { fill } = g; window.fillCount = 0;
+        g.fill = (...args) => { window.fillCount++; return fill.apply(g, args); };
+      });
+      await toPhoto(page);
+      const held = page.heldTiles.splice(0), urls = held.map((r) => r.request().url());
+      must(held.length, "写真に替える前に、塗り終わっている（この検査が何も見ていない）");
+      page.isReleased = true; for (const r of held) await r.fallback();
+      await page.waitForFunction((all) => all.every((url) => window.readTiles.includes(url)), urls, { timeout: 10000 }).catch(() => { throw new Error("止めておいた枚が、届かない"); });
+      must(await page.evaluate(() => window.fillCount) === 0, "写真に替えたあとに、前の塗りが続いている");
+      await leavePhoto(page);
       await toFormation(page);
       await waitFor(page, () => { const c = document.querySelector('[data-layer="paint"]');
         return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }, "地形分類の色");
@@ -196,6 +219,7 @@ export const CASES = [
         return n;
       });
       must(before > 0, "地形分類が 1 画素も塗られていない（⚠ 写真を出す前なのに）");
+      must(await page.evaluate(() => window.fillCount) > 0, "塗ったのに、数えていない（この検査が何も見ていない）");
       await toPhoto(page);
       await page.locator(".era").first().click();
       await page.waitForTimeout(1500);
@@ -3564,6 +3588,33 @@ for (const [name, start, again] of [
     must(heard === 2, `終わったあとに、もう一度受け取れない: ${heard}`);
     await answer();
     return `重ねて押しても 1 回。焦点は ${target} のまま`;
+  },
+});
+
+CASES.push({
+  name: "リンクで受け取っている途中に「受け取る」を押しても、重ねて受け取らない", origin: NEXT_BASE, viewport: SP,
+  path: "/take#" + "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url"),
+  setup: (page) => page.addInitScript((key) => {
+    if (location.pathname !== "/take") return;
+    // 書く順番を、画面より先に取っておく。2 秒であきらめる時計は止める（遅い機械で、押す前に「書けない」になる）
+    navigator.locks.request(key, () => new Promise((release) => { window.releaseTurn = release; }));
+    const { setTimeout: startTimer, fetch: ask } = globalThis;
+    globalThis.setTimeout = (run, ms, ...rest) => (ms === 2000 ? 0 : startTimer(run, ms, ...rest));
+    window.askedCodes = [];
+    globalThis.fetch = (url, ...rest) => { if (String(url).includes("/api/handoff/")) window.askedCodes.push(String(url)); return ask(url, ...rest); };
+  }, "konjaku-next-saved-v1"),
+  async check(page) {
+    await waitFor(page, async () => (await navigator.locks.query()).pending.some((lock) => lock.name === "konjaku-next-saved-v1"), "リンクの分が、書く順番を待つこと");
+    await page.locator("#recvIn").fill("01234567");
+    await page.locator("#recvIn").press("Enter"); await page.evaluate(() => document.getElementById("recvGo").click());
+    const now = await page.evaluate(() => ({ asked: window.askedCodes, path: location.pathname, stored: localStorage.getItem("konjaku-next-saved-v1") }));
+    must(now.path === "/take" && !now.stored, `押す前に、書き終わっている（この検査が何も見ていない）: ${JSON.stringify(now)}`);
+    must(!now.asked.length, `受け取っている途中なのに、合言葉でも受け取りに行った: ${now.asked}`);
+    await page.evaluate(() => window.releaseTurn());
+    await waitFor(page, () => location.pathname === "/saved" && document.querySelectorAll("#listItems li").length > 0, "一覧の行");
+    const said = await page.locator("#listSaid").textContent();
+    must(/1 件を足しました/.test(said), `リンクの分を足したと言っていない: ${said}`);
+    return "合言葉は聞かず、リンクの 1 件だけ";
   },
 });
 
