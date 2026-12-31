@@ -3,16 +3,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadScript } from "./lib.mjs";
 
-const { remember, classify, remainingText } = loadScript("domain/saved/share-code.js").KonjakuShareCode;
+const { remember, classify, remainingSeconds } = loadScript("domain/saved/share-code.js").KonjakuShareCode, { SHARE } = loadScript("text/answer.js").KonjakuAnswer;
+const remainingText = (issued, now) => SHARE.remaining(remainingSeconds(issued, now));
 const cache = remember({ word: "ABCD2345", ttlSeconds: 300, pressed: 1000, content: "あ" });
 
 test("合言葉: 使える間で、中身が同じときだけ、もう一度出せる", () => {
-  assert.equal(classify(null, "あ", 1000), "無い");
-  assert.equal(classify(cache, "あ", 1000), "使える");
-  assert.equal(classify(cache, "あ", 300999), "使える");
-  assert.equal(classify(cache, "あ", 301000), "切れた");
-  assert.equal(classify(cache, "い", 2000), "変わった");
-  assert.equal(classify(cache, "い", 301000), "切れた");
+  assert.equal(classify(null, "あ", 1000), "none");
+  assert.equal(classify(cache, "あ", 1000), "usable");
+  assert.equal(classify(cache, "あ", 300999), "usable");
+  assert.equal(classify(cache, "あ", 301000), "expired");
+  assert.equal(classify(cache, "い", 2000), "changed");
+  assert.equal(classify(cache, "い", 301000), "expired");
 });
 
 test("合言葉: 残りの時間は、使えるあいだ 0 秒と言わず、1 分を切ったら秒だけ", () => {

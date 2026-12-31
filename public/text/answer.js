@@ -197,6 +197,8 @@ const SHARE = {
   address:       "別の端末で、この住所を開いて",
   insert:     "この合言葉を入れる",
   close:     "閉じる",
+  // 1 分を切ったら、秒だけ
+  remaining: (seconds) => `あと ${seconds >= 60 ? `${Math.floor(seconds / 60)} 分 ` : ""}${seconds % 60} 秒使えます`,
   reissued: "保存した場所が変わったので、新しい合言葉を出しました。",
   changed:   "保存した場所が変わりました。もう一度「合言葉で共有」を押してください。",
   expired:     "この合言葉は、時間を過ぎたので使えません。",

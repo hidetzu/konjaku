@@ -1,8 +1,8 @@
 // 出した合言葉を、もう一度出してよいか。計算だけ。画面・通信・置き場には触らない。
 //
-//   控え = 控える({ word, ttl秒, 押した, 中身 })
-//   見分ける(控え, 中身, 今)  "無い"｜"使える"｜"切れた"｜"変わった"
-//   残りの字(控え, 今)        "あと 4 分 30 秒使えます"
+//   issued = remember({ word, ttlSeconds, pressed, content })
+//   classify(issued, content, now)  "none"（出していない）｜"usable"｜"expired"（時間切れ）｜"changed"（保存が変わった）
+//   remainingSeconds(issued, now)   あと何秒使えるか
 //
 // 時刻はどれもミリ秒。中身は、いまの保存を 1 本にした字。同じかどうかしか見ない。
 //
@@ -13,13 +13,10 @@ const remember = ({ word, ttlSeconds, pressed, content }) => ({ word, deadline: 
 
 // 中身が変わっていたら、期限が残っていても出さない。その合言葉で渡るのは、前の保存だから。
 const classify = (issued, content, now) =>
-  !issued ? "無い" : now >= issued.deadline ? "切れた" : issued.content !== content ? "変わった" : "使える";
+  !issued ? "none" : now >= issued.deadline ? "expired" : issued.content !== content ? "changed" : "usable";
 
 // 切り上げる。使えるあいだは「0 秒」と言わない。
-const remainingText = (issued, now) => {
-  const seconds = Math.max(0, Math.ceil((issued.deadline - now) / 1000)), minutes = Math.floor(seconds / 60);
-  return `あと ${minutes ? `${minutes} 分 ` : ""}${seconds % 60} 秒使えます`;
-};
+const remainingSeconds = (issued, now) => Math.max(0, Math.ceil((issued.deadline - now) / 1000));
 
-export { remember, classify, remainingText };
-globalThis.KonjakuShareCode = { remember, classify, remainingText };   // まだ import していない側のための橋
+export { remember, classify, remainingSeconds };
+globalThis.KonjakuShareCode = { remember, classify, remainingSeconds };   // まだ import していない側のための橋
