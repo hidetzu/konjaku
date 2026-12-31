@@ -2,7 +2,7 @@
 //
 // 碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、answerBorder を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
 import { crc32, deflateSync } from "node:zlib";
-import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion } from "./lib.mjs";
+import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion, pressTwice } from "./lib.mjs";
 import { map, respondWith, tile, addCopyOf } from "./basemap-fake.mjs";
 import { METERS_PER_DEGREE, metersPerPixel } from "../map-math.mjs";
 
@@ -532,7 +532,7 @@ addCase(`出典の見えない押し代に掛かった境目の輪を押すと�
   return "輪は境目、札は出典";
 }, { viewport });
 // 続けて 2 回押しても、Shift を押しながらでも、1 回と同じ
-for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y)], ["続けて 2 回", async (page, at) => { for (const wait of [250, 0]) { await page.mouse.click(at.x, at.y); await page.waitForTimeout(wait); } }],   // 1 回目で地図が動いてから、同じ所を押す
+for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y)], ["続けて 2 回", (page, { x, y }) => pressTwice(page, [x, y], [x, y], { waitBetween: () => page.waitForTimeout(250) })],   // 1 回目で地図が動いてから、同じ所を押す
   ["Shift を押しながら", async (page, at) => { await page.keyboard.down("Shift"); await page.mouse.click(at.x, at.y); await page.keyboard.up("Shift"); }]])
 addCase(`出典の見えない押し代に掛かった番号を${pressName}押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く（幅 ${viewport.width}）`, "富岡", async (page) => {
   await waitAnswerShown(page); await toNearby(page);
@@ -588,7 +588,7 @@ addCase("地図を続けて 2 回押したとき、1 回目で動いてきた番
   await page.evaluate(() => addEventListener("pointerdown", (e) => { window.nearestFeature = !!e.target.closest(".near-mark"); }, true));
   // 選んだ番号の色では見分けられない（番号の近くに着けば、それだけで付く）。場所が、番号の所へ動いたかで見る
   const place = () => page.evaluate(() => { const v = JSON.parse(sessionStorage.getItem("konjaku-place-v1")); return `${v.lat},${v.lon}`; });
-  const original = await place(); await page.mouse.click(point.x, point.y); const once = await place(); await page.mouse.click(point.x, point.y);
+  const original = await place(); let once; await pressTwice(page, [point.x, point.y], [point.x, point.y], { gap: 10, waitBetween: async () => { once = await place(); } });
   must(once !== original, "1 回目で動いていない");
   must(await page.evaluate(() => nearestFeature), "2 回目が番号に当たっていない（この検査が何も見ていない）");
   await waitAnswerShown(page);

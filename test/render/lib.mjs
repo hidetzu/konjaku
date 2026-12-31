@@ -164,6 +164,19 @@ export const passTime = async (page, ms, isStuck = () => false) => {
   await settle();
 };
 
+// 続けて 2 回押す。first・second は [x, y]。waitBetween は、1 回目のあと、2 回目を押す前に待つもの。
+//   画面は、押しが持つ時刻で「続けて」を見分ける。その時刻をここで渡すので、機械が遅くても、間は gap（ミリ秒）のまま
+export const pressTwice = async (page, first, second, { gap = 300, isFinger = false, waitBetween = () => {} } = {}) => {
+  const input = await page.context().newCDPSession(page), start = Date.now() / 1000;
+  const press = async ([x, y], timestamp) => {
+    if (!isFinger) await page.mouse.move(x, y);
+    for (const isDown of [true, false]) await (isFinger ? input.send("Input.dispatchTouchEvent", { type: isDown ? "touchStart" : "touchEnd", touchPoints: isDown ? [{ x, y }] : [], timestamp })
+      : input.send("Input.dispatchMouseEvent", { type: isDown ? "mousePressed" : "mouseReleased", x, y, button: "left", clickCount: 1, timestamp }));
+  };
+  await press(first, start); await waitBetween(); await press(second, start + gap / 1000);
+  await input.detach();
+};
+
 // 待つ上限（AbortSignal.timeout）を、本当に待たずに過ぎさせる。
 //   setup で holdTimeouts を呼んでおき、返事を止めた要求（isStuck が真の URL）だけが残ったら、上限の合図を鳴らす。
 //   ほかの返事は、遅くても切らない。画面が、決めた秒（ms）と違う上限を渡していれば、鳴らないので、検査が落ちる。
