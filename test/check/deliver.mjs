@@ -408,6 +408,9 @@ head("8. CI の固定");
     if (!/^permissions:\n  contents: read\n\n/m.test(flow.text) || flow.text.match(/permissions:/g).length !== 1) broken.push("許しが contents: read だけでない");
     if (/secrets/.test(flow.text)) broken.push("秘密を使っている");
     if (!flow.text.includes("  group: static-${{ github.event.pull_request.number || github.run_id }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n")) broken.push("ほかの実行を止めるか、待ち合う");
+    // 足したリンクを見るのは、このリポジトリの枝からの PR だけ（知らない人が書いた宛先へ、CI から出ない）
+    if (!flow.text.includes("          LINKS: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && format('--links-new=origin/{0}', github.event.pull_request.base.ref) || '' }}\n        run: node test/check.mjs ${LINKS:+\"$LINKS\"}\n")
+      || flow.text.match(/links-new/g).length !== 1) broken.push("足したリンクを見る相手が、このリポジトリの PR だけでない");
     for (const j of flow.jobs) if (/^ {4}(if|needs|continue-on-error|strategy):/m.test(j.body)) broken.push(`${j.id} が、飛ぶか、落ちても緑になりうる`);
   }
   if (caller !== "    name: 静的と検索を呼ぶ\n    if: github.event_name != 'pull_request'\n    uses: ./.github/workflows/static.yml") broken.push("呼ぶ段が、PR 以外で必ず呼ぶ形でないか、余計な物を渡している");

@@ -35,6 +35,10 @@ const NEW_LINKS = (() => {
   return a === undefined ? null : (a.split("=")[1] ?? "");
 })();
 
+// 落ちたリンク。走者が、いつもの検査で落ちた物と分けて名乗る
+export const deadLinks = [];
+const badLink = (message) => { deadLinks.push(message); bad(message); };
+
 // ---------- 6. 外部リンク ----------
 // ⚠ **PR ごとに外部サイトを叩かない**という方針は変えていない（他所への負荷）。
 //   代わりに、叩かなくてもできることを PR でやる。
@@ -150,13 +154,13 @@ head("6. 外部リンク");
         if (r.ok) ok(`${r.status} ${u}`);
         else if (r.status === 404 && OWN_ACTIONS.test(u))
           warn(`到達できず ${u}（自分のリポジトリが private のあいだは匿名で 404。public 化で解消する）`);
-        else bad(`${r.status} ${u}`);
+        else badLink(`${r.status} ${u}`);
         err = null; break;
       } catch (e) { err = e; }
     }
     if (!err) continue;
     (strict && err?.cause?.code !== TLS)
-      ? bad(`足したばかりの URL に到達できない ${u}（${REASON(err)}）。打ち間違いを疑う`)
+      ? badLink(`足したばかりの URL に到達できない ${u}（${REASON(err)}）。打ち間違いを疑う`)
       : warn(`到達できず ${u}（${REASON(err)}）`);
   }
   if (!CHECK_LINKS && NEW_LINKS === null)
