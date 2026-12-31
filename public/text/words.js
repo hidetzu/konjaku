@@ -74,6 +74,26 @@ const basemapCredits = { vector: "国土地理院最適化ベクトルタイル�
 // 昔の写真に重ねた名を、昔の名と間違えないように。出典の前に出す。
 const photoLabelNote = "名前は、いまのもの";
 
+/**
+ * 地図の右下の出典。札の字と、押すと開く板の行。見えている物で替わる字の全部で、替わらない一覧へのリンクは、画面の HTML が持つ。
+ *   出典を出すことと、加工したと言うことは、利用の条件。だから、返した物はどれも省かない。
+ * @param {object} shown
+ * @param {"vector" | "raster" | null} shown.basemap  見えている下地か、写真に重ねた名の元。どちらも無ければ null
+ * @param {boolean} shown.showsPhoto  空中写真を敷いている。まだ届いていないあいだも
+ * @param {boolean} shown.showsPhotoLabels  写真の上に、いまの名を重ねている
+ * @param {boolean} shown.showsHeight  土地の高さの色が見えている
+ * @returns {{ label: string, details: string[] }}  details は、1 つが 1 行
+ */
+const describeMapCredit = ({ basemap, showsPhoto, showsPhotoLabels, showsHeight }) => {
+  if (basemap !== null && !Object.hasOwn(basemapCredits, basemap)) throw new RangeError(`知らない下地: ${basemap}`);
+  const isProcessed = basemap === "vector" || showsHeight;
+  const materials = [...(basemap ? [basemapCredits[basemap]] : []), ...(showsPhoto ? ["国土地理院の空中写真"] : [])].join("。");
+  return {
+    label: `${showsPhotoLabels ? `${photoLabelNote}　` : ""}出典 国土地理院${isProcessed ? "（加工）" : ""}`,
+    details: [materials, showsHeight ? "国土地理院の標高タイルを加工して作成" : ""].filter(Boolean),
+  };
+};
+
 // 住所検索の候補を出せないときの断り。わけの名は、住所を探す口の約束。相手が返した字は、画面に出さない。
 const ADDRESS_UNREAD = {
   serverError: ({ status }) => `サーバが ${status} を返しました`,
@@ -187,7 +207,7 @@ const photoRecord = ({ remaining, failedCount, all }) => failedCount === all ? [
   : [`${remaining} 年代が残っていました（${all - failedCount} 年代を確かめました）`,
     ...(failedCount ? [`ほかの ${failedCount} 年代は、${PHOTO_UNREADABLE}`] : [])];
 
-export { photo, photoRecord, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, addressNote,
+export { photo, photoRecord, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, describeMapCredit, addressNote,
   ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };
-globalThis.KonjakuWords = { photo, photoRecord, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, addressNote,
+globalThis.KonjakuWords = { photo, photoRecord, meijiBadge, UNREAD, ARTIFICIAL_UNREAD, photoSay, basemapCredits, photoLabelNote, describeMapCredit, addressNote,
   ground1Lines, ground1Text, GROUND_GLOSS, groundGloss, glossCuttable };   // まだ import していない側のための橋
