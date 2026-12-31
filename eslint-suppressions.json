@@ -14,11 +14,6 @@
       "count": 17
     }
   },
-  "public/domain/nearby/border.js": {
-    "no-warning-comments": {
-      "count": 27
-    }
-  },
   "public/domain/place/url.js": {
     "no-warning-comments": {
       "count": 17
@@ -31,7 +26,7 @@
   },
   "public/pages/deep.js": {
     "no-warning-comments": {
-      "count": 43
+      "count": 42
     }
   },
   "public/pages/saved-page.js": {
@@ -80,7 +75,7 @@
   },
   "public/source/measure/measure.js": {
     "no-warning-comments": {
-      "count": 60
+      "count": 59
     }
   },
   "public/source/nearby/monuments.js": {
@@ -95,7 +90,7 @@
   },
   "public/source/verify.js": {
     "no-warning-comments": {
-      "count": 35
+      "count": 28
     }
   },
   "public/sw.js": {
@@ -217,7 +212,7 @@
       "count": 2
     },
     "no-warning-comments": {
-      "count": 484
+      "count": 481
     }
   },
   "test/check/roles.mjs": {

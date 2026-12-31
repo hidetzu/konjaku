@@ -1,7 +1,7 @@
 // 実描画 — 「近く」。部品だけを、地図も外の通信も無しで開く。
 //
 // 碑は配っているデータを、いまの計算で引く。境目は地理院のタイルが要るので、
-//   verify.js の border が返す形をここで渡す。
+//   境目の答えの形をここで渡す。
 import { NEXT_BASE } from "./lib.mjs";
 
 const must = (c, m) => { if (!c) throw new Error(m); };
@@ -15,14 +15,13 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
 <div id="near"></div>
 ${JS.map((f) => `<script type="module" src="./${f}.js"></script>`).join("")}
 <script type="module">
-  const border = { ok: true, state: "ok", value: "水部", from: "旧水部", m: 50, bearing: "SE", point: { lon: 139.8, lat: 35.6716 }, evidence: { tiles: 9, absent: 0, unread: 0 } };
+  const border = { state: "ok", reason: null, value: { from: { key: "formerWater" }, to: { key: "waterBody" }, displacement: { distance: 50, direction: "SE" }, point: { lon: 139.8, lat: 35.6716 } } };
   const pressed = [];
   const listItems = createNearList(near, { onSelect: (id) => { pressed.push(id); showNearby(finalOne, id); }, onRetry: () => pressed.push("retry") });
   let finalOne;
-  // 境目が「遠い」の返事には、本物と同じく、読んだ広さ（500m より先まで）を持たせる。無いと「分からない」になる
-  const showNearby = (r, id) => { if (r.border?.why === "遠い") r.border.evidence.readableMeters = 600; finalOne = r; listItems.update(KonjakuNearbyWords.nearby(KonjakuNear.classify(r)), id); };
+  const showNearby = (r, id) => { finalOne = r; listItems.update(KonjakuNearbyWords.nearby(KonjakuNear.classify(r)), id); };
   const FUKAGAWA = async () => KonjakuNear.findMonuments(await KonjakuMonument.loadBundle(KonjakuStatic.fetchFile), { lon: 139.7996, lat: 35.6719 });
-  Object.assign(globalThis, { border, pressed, showNearby, FUKAGAWA });   // 検査の側から使う
+  Object.assign(globalThis, { border, pressed, listItems, showNearby, FUKAGAWA });   // 検査の側から使う
   Object.defineProperty(globalThis, "finalOne", { get: () => finalOne });
 </script></html>`;
 
@@ -92,7 +91,7 @@ addCase("読めないときは「無い」と言わず、押せば調べ直し�
 addCase("碑が無く、境目が分からないときは、碑の 1 文と出典だけになり、前の場所の字も「無い」も出さない", async (page) => {
   await both(page);
   const r = await page.evaluate(() => {
-    const before = near.innerText, answer = { monument: { state: "ok", items: [] }, border: { ok: false, state: "absent", why: "足元が無い", evidence: { tiles: 0, absent: 9, unread: 0 } } };
+    const before = near.innerText, answer = { monument: { state: "ok", items: [] }, border: { state: "absent", reason: "noLandformHere", value: null } };
     showNearby(answer);
     return { before, headline: KonjakuNearbyWords.fit(KonjakuNear.classify(answer), { state: "absent" })?.lead, list: near.innerText.trim(), buttons: near.querySelectorAll("button").length };
   });
@@ -107,7 +106,7 @@ addCase("出すものが無いときは、前の場所の字を残さない", as
   // 碑も境目も無い場所。器を空にする。
   const rest = await page.evaluate(() => {
     const before = near.childElementCount;
-    showNearby({ monument: { state: "ok", items: [] }, border: { ok: false, state: "absent", why: "遠い", evidence: { tiles: 9, absent: 0, unread: 0 } } });
+    showNearby({ monument: { state: "ok", items: [] }, border: { state: "empty", reason: "borderBeyondLimit", value: null } });
     return { before, nearby: near.childNodes.length };
   });
   must(rest.before === 1 && rest.nearby === 0, JSON.stringify(rest));
@@ -119,7 +118,10 @@ addCase("出典の字を HTML として読まない", async (page) => {
     const bannedText = '<img src=x onerror="window.__pwned=1">';
     const m = await FUKAGAWA();
     m.items[0].name = m.items[0].disasterName = bannedText;
-    showNearby({ monument: m, border: { ...border, value: bannedText } });
+    // 境目の名は、区分の表に在る字だけ。表にこの字が入った形を、描く直前の行に作る
+    const list = KonjakuNearbyWords.nearby(KonjakuNear.classify({ monument: m, border }));
+    list.items.find(({ id }) => id === "border").name = bannedText;
+    listItems.update(list);
     return { image: document.querySelectorAll("img").length, text: document.body.innerText.split("<img").length - 1 };
   });
   must(n.image === 0 && n.text >= 3, `HTML として読まれている: ${JSON.stringify(n)}`);

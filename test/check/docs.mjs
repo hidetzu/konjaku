@@ -217,7 +217,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     ["災害の碑", /([\d,]+) 件を配っている/, monumentCount],
     ["碑を出す範囲（km）", /半径 ([\d,]+)km の近い順/, countOf(/RADIUS_M = (\d+)/, src["source/nearby/monuments.js"]) / 1000],
     ["碑を出す件数", /近い順に ([\d,]+) 件/, countOf(/limit = (\d+)/, src["source/nearby/monuments.js"])],
-    ["境目を探す距離（m）", /([\d,]+)m より先は/, countOf(/maxM = (\d+)/, src["domain/nearby/border.js"])],
+    ["境目を探す距離（m）", /([\d,]+)m より先は/, countOf(/BORDER_LIMIT = (\d+)/, src["domain/land/find-border.js"])],
   ];
   const mismatches = compare.map(([name, re, actualItem]) => [name, countOf(re, spec), actualItem]).filter(([, writtenValue, actualValue]) => !(writtenValue === actualValue && actualValue > 0));
   mismatches.length

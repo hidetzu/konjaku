@@ -20,7 +20,7 @@
 // markLegend       いま見えている印の名を並べる器（ul）。「近く」を出しているあいだだけ、ここが書く
 // viewportEl()         地図の真ん中の点と、映っている範囲 { point, 範囲 }
 // 名が出た(目印たち)  番号の横に名を出している目印。地図の側の同じ名を消すため
-// 境目(point)      verify.js の border（失敗は null）
+// 境目(point)      その点の、土地の境目の答え（失敗は null）
 // 選ぶ(目印)       番号が押された。  選んだ(印) 番号の中で、碑か境目の印のほうが近かった
 //                         changed() 答えの段と帯を描き直してほしいとき
 import * as KonjakuDisplacement from "../domain/displacement.js";

@@ -33,7 +33,7 @@ const tileWidthM = (lat, z) => 2 * Math.PI * radius * Math.cos(lat * Math.PI / 1
 const polygons = (shape) => shape?.type === "Polygon" ? [shape.coordinates] : shape?.type === "MultiPolygon" ? shape.coordinates : [];
 
 // 点が、区分の中に在るか。経緯度のまま解く。外の縁の中に在り、どの穴の中にも無いとき、中とする。
-//   地図の答え（verify.js）と、境目（border.js）が、同じ場所で別の区分を答えないように、ここだけで決める。
+//   地図の答えと、境目が、同じ場所で別の区分を答えないように、ここだけで決める。
 const isInsideRing = ({ lon: x, lat: y }, ring) => {
   let isInside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

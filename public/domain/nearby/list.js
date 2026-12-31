@@ -5,8 +5,8 @@
 //   「無い」と言うのは、両方とも無いと確かめたときだけ。
 //   詳しい地形の地図が配られていない土地では、境目が在るか無いかは「分からない」。無いとも、読めなかったとも言わない。
 //
-// ここで計算し直さない。碑は source/nearby/monuments.js の束、境目は verify.js の border が
-//   返したものを渡してもらう。DOM・通信・画面の字は持たない（字は nearby-words.js）。
+// ここで計算し直さない。碑は配っている束、境目は境目の判定が
+//   返したものを渡してもらう。DOM・通信・画面の字は持たない。
 //
 // 環境:
 //   ブラウザ  import で読む。橋は globalThis.KonjakuNear
@@ -38,20 +38,14 @@ const classifyMonuments = (v) => {
   return { state: v?.state === ABSENT ? ABSENT : UNREACHABLE, items: [] };
 };
 
-// v は verify.js の border。
-//   読めなかったタイルの数（unread）が 0 のときだけ、「いちばん近い」を信じる。
-//   「無い」と言えるのは、足元に区分が在り、まわりのタイルが 1 枚も欠けず（404 も 0 枚）、碑と同じ近さまで読んだときだけ。
-//     そうでなければ「分からない」。404 は「そこに地図が無い」で、「境目が無い」ではない。
-//   数を言わない返事は、読めなかったものが在るかもしれないので信じない。
-//   区分の名前を読めなかったものは、何との境目かを言えないので「読めない」。
+// v は境目の答え。どこまで見えたかは、答えのわけで分かれている。
+//   ok（全部読めた）のときだけ、「いちばん近い」を信じる。partial は、読めない枚に、もっと近い物が在りうる。
+//   「無い」と言えるのは、下の 2 つの empty だけ。足元に区分が無い所（noLandformHere）と、途中までしか見えない所（partial）は「分からない」。
 const classifyBorder = (v) => {
   if (v === undefined) return { state: PENDING, item: null };
-  const isAllLoaded = v?.evidence?.unread === 0;
-  if (v?.ok && v.value && v.from) return { state: OK, item: v, isAllLoaded };
-  if (v?.state === ABSENT && isAllLoaded) {
-    const isSureNone = v.why !== "足元が無い" && v.evidence.absent === 0 && v.evidence.readableMeters >= monumentRange.radiusM;
-    return { state: isSureNone ? ABSENT : UNKNOWN, item: null, why: v.why };
-  }
+  if (v?.value) return { state: OK, item: v.value, isAllLoaded: v.state === OK };
+  if (v?.state === "empty" && (v.reason === "borderBeyondLimit" || v.reason === "noBorderWithin")) return { state: ABSENT, item: null, reason: v.reason };
+  if (v?.reason && ["empty", ABSENT, "partial"].includes(v.state)) return { state: UNKNOWN, item: null, reason: v.reason };
   return { state: UNREACHABLE, item: null };
 };
 
@@ -68,7 +62,7 @@ const classify = ({ monument, border } = {}) => {
 // 近い順に 1 列へ並べる。id は、地図の印と行を結ぶのに使う。
 const arrange = (r) => [
   ...r.monument.items.map((it) => ({ id: it.id, kind: "monument", m: it.distM, point: KonjakuPoint.createPoint(it), original: it })),
-  ...(r.border.item ? [{ id: "border", kind: "border", m: r.border.item.m, point: r.border.item.point, original: r.border.item }] : []),
+  ...(r.border.item ? [{ id: "border", kind: "border", m: r.border.item.displacement.distance, point: r.border.item.point, original: r.border.item }] : []),
 ].sort((a, b) => a.m - b.m);
 
 // 先頭を「いちばん近い」と言い切れるか。
@@ -78,7 +72,7 @@ const isConclusive = (r) => {
   if (!head || head.m > monumentRange.radiusM) return false;
   if (r.monument.state !== OK && r.monument.state !== ABSENT) return false;
   return r.border.state === OK ? r.border.isAllLoaded
-    : r.border.state === ABSENT && r.border.why === "遠い";
+    : r.border.state === ABSENT && r.border.reason === "borderBeyondLimit";
 };
 
 export { OK, ABSENT, UNREACHABLE, PENDING, UNKNOWN, monumentRange, findMonuments, combine, classify, arrange, isConclusive };

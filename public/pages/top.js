@@ -743,7 +743,7 @@ const start = (parts) => {
     selected: (mark) => selectMark(mark),
     avoid: markSpots,
     onNamesShown: (landmark) => basemap.excludeMarkNames(landmark.map((s) => ({ sentence: s.name, x: lon2px(s.lon), y: lat2px(s.lat) }))),
-    border: (point) => parts.border(point).catch(() => null),
+    border: (point) => parts.answerBorder(point).catch(() => null),
     changed: () => { reportToBar(); if (currentMode === "near") { drawAnswer(); nearby.redraw(); } },
   });
 
@@ -838,8 +838,8 @@ const start = (parts) => {
     clear();
     currentAnswer.found.landform = landform;
     // 境目は、足元の区分から測る。区分が無ければ境目も無く、読めなければ境目も読めない。どちらも頼み直さない。
-    nearby.place(point, v.value ? undefined : v.state === Konjaku.STATE.ABSENT
-      ? { ok: false, state: v.state, why: "足元が無い", evidence: { unread: 0 } } : null);
+    nearby.place(point, landform.value ? undefined : landform.state === "unreachable"
+      ? { state: "unreachable", reason: "tileUnread", value: null } : { state: "absent", reason: "noLandformHere", value: null });
     mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     tallBtn.hidden = false;   // 読めなかったときも、共有・くわしくは説明の中に在る
     drawShare();           // 判定が出るまで送らせない。開いた人が何も読めない URL を配らせない
@@ -913,7 +913,7 @@ const start = (parts) => {
   //   出せない土地では、行ごと出さない。出せない理由も書かない。
   //   古い結果で、いまの画面を上書きしない（.claude/rules/javascript.md）。
   let borderSequence = 0;
-  // ⚠ **境目の最短点**。⚠ **`border.js` が返したものを控えるだけ。**
+  // ⚠ **境目の最短点**。⚠ **境目の判定が返したものを控えるだけ。**
   //   ⚠ **こちらで計算し直さない**（掟 6）。⚠ **描くのは `placeBorder()` の 1 か所。**
   let borderPoint = null;
   async function drawEdge(point) {
@@ -923,12 +923,12 @@ const start = (parts) => {
     //   ⚠ **消しておけば、⚠ 返ってくるまでのあいだ印は出ない**（⚠ 字も出ていない）。
     borderPoint = null;
     replaceBorder();
-    const r = await nearby.findBorder();   // 「近く」も同じ答えを使う
+    const border = (await nearby.findBorder())?.value;   // 「近く」も同じ答えを使う
     if (number !== borderSequence) return;
-    if (!r?.ok || !r.value || !r.from) return;
-    borderPoint = r.point ?? null;
+    if (!border) return;
+    borderPoint = border.point;
     // 字は answer.js が持つ。ここでは何を渡すかだけ決める。
-    edgeText.textContent = KonjakuAnswer.BORDER.oneLine({ bearing: r.bearing, m: r.m, landClass: r.value });
+    edgeText.textContent = KonjakuAnswer.BORDER.oneLine({ bearing: border.displacement.direction, m: border.displacement.distance, landClass: KonjakuLandNames.findLandformName(border.to.key) });
     edgeEl.hidden = false;
     replaceBorder();
     if (!ringMark) nearby.loadRingMark(edgeMark).then((v) => { ringMark = v; replaceBorder(); }, () => {});

@@ -7,10 +7,12 @@
 
 import * as KonjakuNear from "../domain/nearby/list.js";
 import * as KonjakuAnswer from "./answer.js";
+import * as KonjakuLandNames from "./land-names.js";
 
 const readingText = "この場所を調べています";
 const { retry, monumentsUnreadable } = KonjakuAnswer.MAP;   // 部品を読めなかったとき（near-late.js）と同じ字
 
+const { findLandformName } = KonjakuLandNames;
 const { isTooClose, roundDistance, roundRange, toward } = KonjakuAnswer;
 
 const nearbyText = {
@@ -44,8 +46,8 @@ const nearby = (r) => {
   const monument = r.monument.state, boundary = r.border.state;
   const listItems = N.arrange(r);
   const items = listItems.map(({ id, kind, m, original }) => kind === "border"
-    ? { id, mark: kind, kind: W.border, name: A.BORDER.sentence(original.from, original.value),
-        distanceText: A.BORDER.directionText({ bearing: original.bearing, m }), explanation: [A.BORDER.note] }
+    ? { id, mark: kind, kind: W.border, name: A.BORDER.sentence(findLandformName(original.from.key), findLandformName(original.to.key)),
+        distanceText: A.BORDER.directionText({ bearing: original.displacement.direction, m }), explanation: [A.BORDER.note] }
     : { id, mark: kind, kind: `${W.monument} ［${original.disasterKind}］`, name: original.name, distanceText: A.formatDistance(m),
         explanation: A.MONUMENT.description(original) });
 
@@ -58,7 +60,7 @@ const nearby = (r) => {
   if (boundary === N.UNREACHABLE) notice.push(A.BORDER.failed);
   return {
     heading: W.heading,
-    shortNote: listItems.length ? (N.isConclusive(r) ? W.closest : W.closestLoaded)[listItems[0].kind]({ bearing: listItems[0].original.bearing, m: listItems[0].m })
+    shortNote: listItems.length ? (N.isConclusive(r) ? W.closest : W.closestLoaded)[listItems[0].kind]({ bearing: listItems[0].original.displacement?.direction, m: listItems[0].m })
       : saysNoMonument ? A.MONUMENT.absent(N.monumentRange.radiusM) : null,
     note: monument === N.OK ? [A.MONUMENT_NOTE] : [],
     items,

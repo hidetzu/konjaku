@@ -19,7 +19,6 @@ import * as KonjakuPoint from "../domain/point.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuLand from "../source/land.js";
 import * as KonjakuGround from "../source/land/ground.js";
-import * as KonjakuMeasure from "../source/measure/measure.js";
 import * as KonjakuMonument from "../source/nearby/monuments.js";
 import * as KonjakuSaved from "../source/saved/saved-places.js";
 import * as KonjakuStatic from "../source/static-json.js";
@@ -148,25 +147,25 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const disasterNote = KonjakuAnswer.MONUMENT_NOTE;
   const numberedMap = { z: 16, width: 480, height: 360, margin: 24 };   // 東京で約 930m × 700m
 
+  // 境目を出せなかったわけを、計測で送る字にする。ここに無いわけは「読めなかった」
+  const borderTallies = { borderBeyondLimit: "遠い", noBorderWithin: "見えない", notFullySeen: "見えない", noLandformHere: "足元が無い" };
+  const borderRow = ({ point, displacement: { distance: m, direction: bearing }, to }) => ({
+    point, m, name: KonjakuAnswer.BORDER.name(KonjakuLandNames.findLandformName(to.key)), rows: [KonjakuAnswer.BORDER.directionText({ bearing, m })] });
+
   async function drawNear(point, landform) {
     const fetchFile = (p) => KonjakuStatic.fetchFile(p)
       .then((r) => (r.state === "ok" ? r.data : Promise.reject(new Error(r.why))));
     const [b, m] = await Promise.all([
-      parts.border(point).catch(() => null),
+      parts.answerBorder(point).catch(() => null),
       KonjakuMonument.nearby(point, fetchFile).catch(() => ({ state: "unreachable", items: [] })),
     ]);
     // どの土地で成立するかを数える（2026-09-30。hidetzu/konjaku#481）。
     //   ⚠ 出せたときだけ数えると、分母が作れない。出せなかったときも送る。
     //   ⚠ 送るのは 5 通りのどれか、だけ。座標も距離も区分名も送らない。
-    //   ⚠ 判定は ok でも区分名が引けないことがある（対照表が読めなかったとき）。
-    tally(!b ? "読めなかった"
-      : b.ok ? (b.value && b.from ? "ok" : "読めなかった")
-      : (b.why && KonjakuMeasure.BORDERS?.has(b.why)) ? b.why
-      : "読めなかった");
+    tally(b?.value ? "ok" : borderTallies[b?.reason] ?? "読めなかった");
 
     const B = KonjakuAnswer.BORDER;
-    const border = b?.ok && b.value && b.from
-      ? { point: b.point, m: b.m, name: B.name(b.value), rows: [B.directionText(b)] } : null;
+    const border = b?.value ? borderRow(b.value) : null;
     const monumentList = m.items.map((it) => ({
       point: KonjakuPoint.createPoint(it), m: it.distM, name: it.name,
       rows: [KonjakuAnswer.MONUMENT.fromHere(it.distM),
@@ -192,7 +191,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     //   境目は足元の区分から測るので、足元の地形を読めなければ、境目も読めない（地図の「近く」と同じ）
     const isLandformUnread = landform.state === Konjaku.STATE.UNREACHABLE;
     say(borderNote, border ? B.note
-      : isLandformUnread || !b || b.ok || b.state === Konjaku.STATE.UNREACHABLE ? B.failed : "");
+      : isLandformUnread || !b || b.state === Konjaku.STATE.UNREACHABLE ? B.failed : "");
     say(monLead, m.state === "unreachable"
       ? KonjakuAnswer.MAP.monumentsUnreadable
       : !monumentList.length ? KonjakuAnswer.MONUMENT.absent(KonjakuMonument.RADIUS_M)
