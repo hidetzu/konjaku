@@ -288,9 +288,9 @@ test("板の字: 表は、取得先ごとに 1 行。言えない物は、わけ
 });
 
 test("板の字: 写真の行は、1 つも残っていないときだけ。読めなかった年代が在れば、残っていないとは言わない", () => {
-  const photo = (...answers) => placeText({ sources: { ...VIEW.sources, photoHistory: historyOf(...answers) } }).sources.photo?.text ?? null;
-  assert.equal(photo({ errorCode: "notFound" }), "この場所には、昔の空中写真が残っていません");
-  for (const answers of [[{ errorCode: "serverError" }], [{ errorCode: "notFound" }, { errorCode: "serverError" }]]) assert.equal(photo(...answers), "昔の空中写真を、うまく読み込めませんでした");
+  const photo = (...answers) => placeText({ sources: { ...VIEW.sources, photoHistory: historyOf(...answers) } }).sources.photo;
+  assert.deepEqual(plain(photo({ errorCode: "notFound" })), { name: "", text: "この場所には、昔の空中写真が残っていません", isMissing: true });
+  for (const answers of [[{ errorCode: "serverError" }], [{ errorCode: "notFound" }, { errorCode: "serverError" }]]) assert.deepEqual(plain(photo(...answers)), { name: "", text: "昔の空中写真を、うまく読み込めませんでした", isMissing: true });
   assert.equal(photo({ value: { baseUrl: "https://example.test", ext: "png", zoom: 16 } }, { errorCode: "serverError" }), null);
 });
 
