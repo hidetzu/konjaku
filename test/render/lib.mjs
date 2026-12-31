@@ -151,15 +151,16 @@ export const runInSteps = async (page, ms, answered) => {
 //   検査が返事を止めてある要求は、isStuck（URL を見る）で除く。除かないと、刻みごとに 2 秒ずつ待つ。
 export const passTime = async (page, ms, isStuck = () => false) => {
   // 返事を受けて次を頼むことがあるので、続けて 3 回、何も飛んでいないのを見る。長くても 2 秒まで
-  const unanswered = () => [...page.flying].some((r) => !isStuck(r.url()));
+  //   作り物の返事は通信に出ないので、別に数える。使わない検査には、その口が無い
+  const unanswered = async () => [...page.flying].some((r) => !isStuck(r.url())) || !!await page.countFlyingReplies?.();
   const settle = async () => {
     for (let i = 0, quiet = 0; i < 100 && quiet < 3; i++) {
       await new Promise((f) => setTimeout(f, 20));
-      quiet = unanswered() ? 0 : quiet + 1;
+      quiet = await unanswered() ? 0 : quiet + 1;
     }
   };
   await settle();   // 返事のあとで仕掛ける時計が、全部そろってから進める
-  await runInSteps(page, ms, async () => { if (unanswered()) await settle(); });
+  await runInSteps(page, ms, async () => { if (await unanswered()) await settle(); });
   await settle();
 };
 
