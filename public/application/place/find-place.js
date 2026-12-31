@@ -78,4 +78,17 @@ const failLand = (finding) => ({ ...finding, notice: { kind: "landUnread" } });
 /** 1 行で言うこと。状態に言うことが在ればそれ、無ければ場所の断り。 @returns {FindState | Notice | null} */
 const selectNote = ({ state, notice }) => (state.kind === "refused" || state.by === "here" ? state : notice);
 
-export { createFinding, askAddress, askHere, isWaitingFor, receiveAddress, receiveHere, failHere, choosePlace, chooseMark, pressMap, chooseCandidate, startPlaceAnswer, failLand, selectNote };
+/**
+ * 地図の上（広い幅では板の中）の 1 行に出す物。広い幅では、断りは板の名乗りの下に出るので、ここでは言わない。
+ * @typedef {"land" | "meiji" | "photo" | "near"} ModeName
+ * @param {Finding} finding
+ * @param {{ isNarrow: boolean, absentMode: ModeName | null, isGuiding: boolean }} now
+ *   absentMode は、この場所には無いと言う見かた。isGuiding は、はじめの案内をまだ出しているか
+ * @returns {FindState | Notice | { kind: "absent", mode: ModeName } | { kind: "guiding" } | null}
+ */
+const selectLine = (finding, { isNarrow, absentMode, isGuiding }) => {
+  const absent = absentMode ? { kind: "absent", mode: absentMode } : null;
+  return isNarrow ? selectNote(finding) ?? absent ?? (isGuiding ? { kind: "guiding" } : null) : absent;
+};
+
+export { createFinding, askAddress, askHere, isWaitingFor, receiveAddress, receiveHere, failHere, choosePlace, chooseMark, pressMap, chooseCandidate, startPlaceAnswer, failLand, selectNote, selectLine };
