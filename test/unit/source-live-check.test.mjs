@@ -139,9 +139,9 @@ for (const [name, empty] of [["null", null], ["空の字", ""], ["空白だけ�
   }
 });
 
-test("形が替わった: 住所検索の返事が並びでないと、部品が自分で頼み直す 1 回だけで赤", async () => {
+test("形が替わった: 住所検索の返事が並びでない。赤にして、頼み直さない", async () => {
   const { isGreen, asked, text, longWaits } = await run({ [urlOf("%E6%B8%8B")]: json({}) });
-  assert.deepEqual([isGreen, asked.length, longWaits, text.includes("形が替わった")], [false, 23, 0, true], text);
+  assert.deepEqual([isGreen, asked.length, longWaits, text.includes("形が替わった")], [false, 22, 0, true], text);
 });
 
 const timeout = () => { throw Object.assign(new Error("late"), { name: "TimeoutError" }); }, cut = () => { throw new TypeError("cut"); };
@@ -172,9 +172,9 @@ test("届かない: 標高の 2 枚目だけが届かなければ、2 枚目だ�
   assert.deepEqual([isGreen, asked.length, asked.at(-1)], [true, 23, url]);
 });
 
-test("届かない: 住所検索は、部品が自分で頼み直すので足さない。時間切れなら頼み直さない", async () => {
+test("届かない: 住所検索も、ほかと同じに、60 秒おいて 1 回だけ頼み直す", async () => {
   const url = urlOf("%E6%B8%8B");
-  for (const [reply, count] of [[failed, 23], [timeout, 22]]) { const { isGreen, asked, longWaits } = await run({ [url]: reply }); assert.deepEqual([isGreen, asked.length, longWaits], [false, count, 0]); }
+  for (const reply of [failed, timeout]) { const { isGreen, asked, longWaits } = await run({ [url]: reply }); assert.deepEqual([isGreen, asked.length, longWaits], [false, 23, 1]); }
 });
 
 const isShis = (url) => url.startsWith(SHIS);
@@ -184,8 +184,7 @@ for (const status of [403, 429]) test(`${status}: その組織には、別のサ
   for (const [part, count, held] of [["tion2/16", 2, 15], ["swale/16/58217", 5, 12], ["%E6%B8%8B", 17, 1]]) {
     const url = urlOf(part), { isGreen, asked, text, longWaits } = await run({ [url]: refused }), ofGsi = asked.filter((other) => !isShis(other));
     assert.deepEqual([isGreen, longWaits, ofGsi.length, ofGsi.at(-1), asked.filter(isShis).length], [false, 0, count, url, 4], text);
-    // 住所検索は、断られた 1 件目も、部品の頼み直しを口が止めるので、字が付く
-    assert.equal(text.match(/頼んでいない/g).length, held + (part.startsWith("%") ? 1 : 0), text); assert.ok(!text.includes("形が替わった"), text);
+    assert.equal(text.match(/頼んでいない/g).length, held, text); assert.ok(!text.includes("形が替わった"), text);
   }
   const { asked, longWaits, text } = await run({ [urlOf("sstrct/V2/meshinfo.geojson?position=139")]: refused });
   assert.deepEqual([asked.filter(isShis).length, asked.filter((url) => !isShis(url)).length, longWaits, text.match(/頼んでいない/g).length], [1, 18, 0, 3], text);

@@ -336,7 +336,7 @@ addCase("碑の束を読めるまでと、読めなかったときは、席を�
   await toNearby(page);
   const loading = await inspect(page);
   must(loading.lead === "この場所を調べています" && !/ありません/.test(loading.oneLine), `途中なのに、無いと言っている: ${JSON.stringify(loading)}`);
-  await page.waitForBundle.abort(); page.waitForBundle = null;
+  page.isBroken = true; await page.waitForBundle.abort(); page.waitForBundle = null;
   await waitFor(page, () => /災害の碑を、うまく読み込めませんでした/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
   await page.locator("#tall").click();
   const after = await inspect(page);
@@ -344,13 +344,13 @@ addCase("碑の束を読めるまでと、読めなかったときは、席を�
   // 読めないまま、動かすたびに取りに行かない
   for (const name of ["東陽", "富岡", "豊洲"]) await move(page, name);
   await passTime(page, 500);
-  must(ownOne(reqs).filter((p) => p === bundle).length === 1, "読めなかった束を、動かすたびに取りに行っている");
+  must(ownOne(reqs).filter((p) => p === bundle).length === 2, "読めなかった束を、動かすたびに取りに行っている");   // 1 回は、つながらないときの自動の分
   page.letThrough = true;
   await page.locator(".near-list__retry").click();
   await waitFor(page, () => document.getElementById("app").dataset.mode === "map" && /ありません/.test(document.getElementById("say").textContent), "読み直して、無いと分かったら、そう言う");
-  must(ownOne(reqs).filter((p) => p === bundle).length === 2 && ownOne(reqs).filter((p) => p === path).length === 1, "読めた散歩道まで、読み直している");
+  must(ownOne(reqs).filter((p) => p === bundle).length === 3 && ownOne(reqs).filter((p) => p === path).length === 1, "読めた散歩道まで、読み直している");
   return "途中 → 読めない → 読み直し";
-}, { setup: async (page) => { await watchTime(page); await page.route(`**${bundle}`, (r) => (page.letThrough ? r.fallback() : void (page.waitForBundle = r))); } });
+}, { setup: async (page) => { await watchTime(page); await page.route(`**${bundle}`, (r) => (page.letThrough ? r.fallback() : page.isBroken ? r.abort() : void (page.waitForBundle = r))); } });
 
 addFakeCase("「点線は、散歩道の順番です」は、番号か点線が見えているあいだだけ出る。遠ければ、いちばん近い目印の方角を言う", "富岡", async (page, _requests, replies) => {
   const FAR = "いちばん近い目印は、木場公園（西へ 430m）";
@@ -773,7 +773,8 @@ const elevationImage = (m) => {
 const elevationPath = /cyberjapandata\.gsi\.go\.jp\/xyz\/dem_png\//, allow = { "access-control-allow-origin": "*" };
 // 縦の帯で、値が無い・海面より低い・5m・12m … 60m と並べる
 const items = [null, -3, 5, 12, 17, 22, 27, 35, 45, 60], tiledImage = elevationImage((x) => items[Math.min(9, x >> 4)]);
-const replyElevation = (page, drop = () => false) => page.route(elevationPath, (r) => (drop(r.request().url()) ? r.abort() : r.fulfill({ status: 200, contentType: "image/png", headers: allow, body: tiledImage })));
+// drop は、断られる 1 枚。切れたことにすると、自動で頼み直して読めてしまう
+const replyElevation = (page, drop = () => false) => page.route(elevationPath, (r) => (drop(r.request().url()) ? r.fulfill({ status: 403, headers: allow }) : r.fulfill({ status: 200, contentType: "image/png", headers: allow, body: tiledImage })));
 const elevationCount = (reqs) => reqs.filter((u) => elevationPath.test(u)).length;
 const colorsOf = (page, s) => waitFor(page, (s) => document.querySelector(".near-height")?.dataset.state === s, `土地の高さが ${s} になる`, s);
 const readHeight = (page) => page.evaluate(() => { const e = document.querySelector(".near-height"), k = document.getElementById("heightKey");
