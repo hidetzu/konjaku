@@ -6,11 +6,11 @@ import * as KonjakuHandoffApi from "../infra/saved/handoff-api.js";
 import * as KonjakuPlacesText from "../infra/saved/places-text.js";
 import * as KonjakuReceivedMemory from "../infra/saved/received-memory.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
-import * as KonjakuThemeMemory from "../infra/theme-memory.js";
+import { writeTheme } from "../infra/theme-memory.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 
 const saved = KonjakuSaved.openSavedPlaces(() => localStorage), received = KonjakuReceivedMemory.createReceivedMemory(() => sessionStorage);
-const { track } = KonjakuTelemetry, { unpackPlaces } = KonjakuPlacesText, { writeTheme } = KonjakuThemeMemory;
+const { track } = KonjakuTelemetry, { unpackPlaces } = KonjakuPlacesText;
 const handoff = KonjakuHandoffApi.createHandoffApi({ timeoutMs: KonjakuStatic.HANDOFF_CODE_TIMEOUT_MS });
 KonjakuTake.start({ saved, received, handoff, unpackPlaces, track, writeTheme });
 

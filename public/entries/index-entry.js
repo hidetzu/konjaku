@@ -8,13 +8,13 @@ import * as KonjakuGsiAddressSearch from "../infra/place/gsi-address-search.js";
 import * as KonjakuGsiPlaceName from "../infra/place/gsi-place-name.js";
 import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
-import * as KonjakuThemeMemory from "../infra/theme-memory.js";
+import { writeTheme } from "../infra/theme-memory.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
 
 const { GSI, readImage, readPixels, landforms, readOutside } = Konjaku, { track } = KonjakuTelemetry;
-const { readPlaceMemory, writePlaceMemory } = KonjakuPlaceMemory, { writeTheme } = KonjakuThemeMemory;
+const { readPlaceMemory, writePlaceMemory } = KonjakuPlaceMemory;
 const { createTabCache, mergeRequests } = KonjakuTabCache, keep = createTabCache(() => sessionStorage);
 const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
 const photoImages = KonjakuGsiPhotos.createGsiPhotoImages(), photos = KonjakuGsiPhotos.createGsiPhotos({ images: photoImages, readImage, readPixels });

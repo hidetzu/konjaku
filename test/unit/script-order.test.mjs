@@ -96,14 +96,14 @@ test("near-late.js の一覧に、あとから読む部品が import する物�
 const STARTS = { "index.html": "index", "deep.html": "deep", "saved.html": "saved", "take.html": "take" };
 
 // 入口に書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。部品を作る行に start の名が在ると、返りを受けたり取り出したりして、何度でも呼べる。try と await は書かない。途中の失敗を黙って越えると、動いた印だけが付く
-const WIRING = [/^import (?:\* as \w+ from )?"\.[^"]+\.js";$/, /^const (?!.*\bstart\b)[^;]+;$/, /^\w+\.start\(\{[^;]*\}\);$/, /^export \{ \w+(?:, \w+)* \};(?: *\/\/.*)?$/];
+const WIRING = [/^import (?:(?:\* as \w+|\{ \w+(?:, \w+)* \}) from )?"\.[^"]+\.js";$/, /^const (?!.*\bstart\b)[^;]+;$/, /^\w+\.start\(\{[^;]*\}\);$/, /^export \{ \w+(?:, \w+)* \};(?: *\/\/.*)?$/];
 const notWiring = (lines) => {
   const starts = lines.filter((line) => WIRING[2].test(line));
   return [...lines.filter((line) => !WIRING.some((form) => form.test(line)) || /\b(?:try|catch|await|then)\b/.test(line)), ...starts.slice(1)];
 };
 
 test("入口に書いてよい物を、見分ける", () => {
-  assert.deepEqual(notWiring(['import "./a.js";', 'import * as KonjakuA from "../infra/a.js";', "const read = KonjakuA.create({ fetch });", "KonjakuTop.start({ read });", "export { read };   // わけ"]), []);
+  assert.deepEqual(notWiring(['import "./a.js";', 'import * as KonjakuA from "../infra/a.js";', 'import { write } from "../infra/b.js";', "const read = KonjakuA.create({ fetch });", "KonjakuTop.start({ read });", "export { read };   // わけ"]), []);
   for (const line of ["try { KonjakuTop.start({}); } catch {}", "const a = await read();", "const a = read().catch(() => null);", "if (a) b();", "document.title = 1;", "KonjakuTop.start({}).catch(() => {});", "const page = KonjakuTop.start({ a });", "const { start } = KonjakuTop;", "const begin = KonjakuTop.start;"])
     assert.deepEqual(notWiring([line]), [line]);
   assert.deepEqual(notWiring(["KonjakuTop.start({ a });", "KonjakuTop.start({ b });"]), ["KonjakuTop.start({ b });"], "start を 2 回呼ぶ");

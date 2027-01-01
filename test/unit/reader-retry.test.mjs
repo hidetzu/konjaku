@@ -90,7 +90,7 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
     localStorage: store, sessionStorage: store, getComputedStyle: () => ({ fontSize: "16px" }), addEventListener: listen, reportError: (e) => { reported.push(e.message); },
     matchMedia: () => ({ matches: true, addEventListener() {} }), MutationObserver: class { observe() {} },
     DOMParser: class { parseFromString() { return { getElementById: () => ({}), querySelectorAll: (selector) => tagsOf("deep.html", selector) }; } },
-    KonjakuTelemetry: { track() {} }, KonjakuThemeMemory: {}, importModule: async (url) => runModule(`./${url.slice(HOST.length)}`, true),
+    KonjakuTelemetry: { track() {} }, importModule: async (url) => runModule(`./${url.slice(HOST.length)}`, true),
     document: { scripts, baseURI: HOST, documentElement: { dataset: {} }, querySelectorAll: (selector) => tagsOf("saved.html", selector), head: { append: deliver }, body: createStub(), createElement, addEventListener: listen, importNode: createDoc, getElementById: (id) => byId[id] ?? null },
     fetch: async (url) => {
       asked.push(String(url));

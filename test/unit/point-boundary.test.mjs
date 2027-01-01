@@ -95,7 +95,7 @@ test("くわしく画面から戻るとき、丸めていないタブの控え�
 const createDeepOf = (page) => {
   const lines = readFileSync(new URL("../../public/entries/deep-entry.js", import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("const "));
   assert.ok(lines.some((line) => line.startsWith("const drawDeep = ")), "入口の行を読めていない");
-  return runInContext(`(() => { const KonjakuTelemetry = {}, KonjakuThemeMemory = {}; ${lines.join("\n")}\nreturn drawDeep; })()`, page);
+  return runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")}\nreturn drawDeep; })()`, page);
 };
 
 // くわしく画面を、偽物の画面で動かして、よそへ頼む住所と、タブの控えの鍵を集める。よその返事は、どれも「無い」
@@ -193,7 +193,7 @@ const createIndexPart = (name, reply = () => null) => {
   const page = loadScript([...filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("infra/")) && f !== "infra/measure/measure-send.js"), "pages/map-wiring.js"], { ...TEXT, URL, AbortSignal, console, performance, setTimeout, clearTimeout,
     KonjakuTop: { start: (parts) => { given = parts; } },
     sessionStorage: createStore(), localStorage: createStore(), location: { search: "" }, fetch: async (url) => { asked.push(String(url)); return await reply(String(url)) ?? new Response("{}", { status: 404 }); } });
-  runInContext(`(() => { const KonjakuTelemetry = {}, KonjakuThemeMemory = {}; ${lines.join("\n")} })()`, page);
+  runInContext(`(() => { const KonjakuTelemetry = {}, writeTheme = null; ${lines.join("\n")} })()`, page);
   assert.ok(given?.[name], `画面に ${name} が渡っていない`);
   return { asked, ask: given[name] };
 };

@@ -11,7 +11,7 @@ import * as KonjakuMonument from "../infra/nearby/monuments.js";
 import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
 import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
-import * as KonjakuThemeMemory from "../infra/theme-memory.js";
+import { writeTheme } from "../infra/theme-memory.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
 
@@ -23,7 +23,7 @@ const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside
 const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ readOutside, readImage, readPixels }).findAt);
 const readLandArea = KonjakuLand.createReadLandArea(landCovers.readWithin);
 const { findSoilAt, findForecastAt } = KonjakuGround.createGround({ readOutside });
-const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage), savedPlaces = KonjakuSaved.openSavedPlaces(() => localStorage), { writeTheme } = KonjakuThemeMemory;
+const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage), savedPlaces = KonjakuSaved.openSavedPlaces(() => localStorage);
 const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, tilesUrl, photoImages });
 KonjakuDeep.start({ drawDeep, track, savedPlaces, writeTheme });
 
