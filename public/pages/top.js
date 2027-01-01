@@ -2,7 +2,7 @@
 
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuViewPlace from "../application/land/view-place.js";
-import { chooseEra, choosePanelHeight, countLegendRows, describePanel, isMapCovered, placeSaveButton, shouldShowBorder } from "../application/place/map-screen.js";
+import { chooseEra, choosePanelHeight, countLegendRows, describePanel, isMapCovered, placeSaveButton, shouldShowAnswerRow, shouldShowBorder } from "../application/place/map-screen.js";
 import * as KonjakuModes from "../application/place/modes.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuFind from "../application/place/find-place.js";
@@ -59,7 +59,7 @@ const start = (parts) => {
   const photoEl = $("photo"), photoRow = $("photoRow");
   const erasEl = $("eras"), eraNote = $("eraNote");
   const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
-  const app = $("app"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
+  const app = $("app"), fold = $("fold"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
   const corner = $("corner"), sayEl = $("say"), voice = $("voice");
   const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
 
@@ -204,11 +204,23 @@ const start = (parts) => {
   }
   // 保存は、狭い幅では地図の上。広い幅と、検索欄と出典のあいだに浮かべる所が残らない低い画面では、答えの板の中（置き方は top-later.css）。
   function seatSave() {
-    const isFloating = placeSaveButton(readScreen(), modeName()) === "map";
+    seatDeep();
+    const isFloating = placeSaveButton(readScreen(), { isBarOnly: isBarOnly() }) === "map";
     if (isFloating === (saveBtn.parentNode === stacked)) return;
     const hadFocus = document.activeElement === saveBtn;
     if (isFloating) card.before(saveBtn); else document.querySelector(".acts").before(saveBtn);
     if (hadFocus) saveBtn.focus({ preventScroll: true });
+  }
+  // 段に答えの行を出さないのは、狭い幅の「昔」だけ。そのあいだは「くわしく」を外へ出す
+  const isBarOnly = () => !shouldShowAnswerRow({ isNarrow, mode: modeName(), height: heightMode, here: shown ? classHere() : null, isPainted, paintedNames: [...seen.keys()] });
+  const ENTRY = "float", deepHome = deepLink.nextSibling;
+  function seatDeep() {
+    const isOut = isNarrow && isPast() && heightMode !== "more", home = isOut ? (ENTRY === "float" ? stacked : fold) : deepHome.parentNode;
+    app.toggleAttribute("data-bar-only", isBarOnly()); app.dataset.entry = isOut ? ENTRY : "";
+    if (deepLink.parentNode === home) return;
+    const hadFocus = document.activeElement === deepLink;
+    isOut ? home.append(deepLink) : deepHome.before(deepLink);
+    if (hadFocus) deepLink.focus({ preventScroll: true });
   }
   // 狭い幅の保存は、どの見かたでも同じ所に浮かべる（下のボタンから 114px。中の切り替えと出典の、すぐ上）。
   //   答えの板が伸びて、出典か、横に長い色の意味が届くときだけ、その上へ逃がす。出典は押せる所の上。それで検索欄に届くなら、見えている札のすぐ上まで。
@@ -216,6 +228,8 @@ const start = (parts) => {
     if (saveBtn.parentNode !== stacked || saveBtn.hidden) return;
     const height = KonjakuMapLayout.saveBottom({ bottom: boxOf(stacked).bottom, save: boxOf(saveBtn), labels: [$("attribText"), legendEl, $("heightKey")].map(boxOf), creditTop: boxOf(attrib).top, searchBottom: topEdge() });
     app.style.setProperty("--save-bottom", `${height}px`);
+    const top = boxOf(stacked).bottom - height - boxOf(saveBtn).height * 2 - 8;
+    app.toggleAttribute("data-entry-side", top < topEdge() + 4);   // 上に入らなければ、左に並べる
   }
   // 狭い幅の一覧は、出典の押せる所のすぐ上で止める。開いていなくても測っておき、開いたときに動かさない。
   function placeSheet() {
@@ -489,6 +503,7 @@ const start = (parts) => {
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && isPainted) { listClasses(); explainBlank(); }
     if (selection.mode === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
+    seatDeep();
     if (!seen.size) { legendEl.innerHTML = note; return; }
     // 「ここ」の区分は必ず 1 つ目に入るので、自分の足元は必ず見える。入らない分は「ほか n 種を見る」に回る
     const limit = countLegendRows(readScreen());

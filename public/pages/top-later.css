@@ -304,7 +304,7 @@
 
   /* 昔。中の切り替えは、段のいちばん下。「地図だけ」の高さでも出す。写真の段には、切り替えと、出せないときの断りだけ。 */
   [data-tall="map"][data-submode="meiji"] .panel{display:grid}
-  [data-tall="map"][data-submode="meiji"] .panel > :not(.act,.fold),[data-tall="map"][data-submode="meiji"] .act > *{display:none}
+  [data-tall="map"][data-submode="meiji"] .panel > :not(.act,.fold,.head),[data-tall="map"][data-submode="meiji"] .act > *{display:none}
   [data-submode="photo"] .panel{display:grid; grid-template-columns:minmax(0,1fr)}
   [data-submode="photo"] :is(.kick,.acts,.head__open){display:none}
   [data-submode="photo"] .panel:has(.era:not([data-era="meiji"])[aria-pressed="true"]) .head{display:none}
@@ -313,7 +313,7 @@
     grid-column:1/-1; margin:0; padding:0 var(--era-pad) var(--gap-row); min-width:0; border:0;
   }
   [data-mode="past"] .panel:not(:has(.eras:not([hidden]))) .fold{display:none}
-  [data-submode="photo"] .panel:has(.era:not([data-era="meiji"])[aria-pressed="true"]) .fold,[data-tall="map"][data-submode="meiji"] .fold{padding-top:var(--gap-row)}
+  [data-submode="photo"] .panel:has(.era:not([data-era="meiji"])[aria-pressed="true"]) .fold{padding-top:var(--gap-row)}
   .eras{
     display:flex; gap:0; margin:0; overflow-x:auto; scrollbar-width:none; position:relative;
     width:max-content; max-width:100%; border:1px solid var(--line-strong); border-radius:.5rem;
@@ -344,15 +344,25 @@
   .stack:has(> .save:not([hidden])) > :is(.say,.did:not(:empty)){align-self:flex-start; margin-left:var(--pad-md); max-width:calc(100% - var(--fab) - var(--pad-md) * 2 - var(--gap-row))}
 }
 
-/* 横向きの低い画面の「昔」は、答えと中の切り替えを横に並べて、地図を残す */
+/* 横向きの低い画面の「昔」で答えを出すときは、中の切り替えと横に並べて、地図を残す */
 @media (min-width:480px) and (max-width:699.98px) and (max-height:34.99rem){
-  [data-submode="meiji"][data-tall="hint"] .panel{grid-template-columns:minmax(0,1fr) auto auto}
-  [data-submode="meiji"][data-tall="hint"] .fold{grid-area:1/3; align-self:center; width:min(25rem,62vw); padding:var(--gap-sub) var(--pad-md) var(--gap-sub) 0}
+  #app:not([data-bar-only])[data-submode="meiji"]:not([data-tall="more"]) .panel{grid-template-columns:minmax(0,1fr) auto auto}
+  #app:not([data-bar-only])[data-submode="meiji"]:not([data-tall="more"]) .fold{grid-area:1/3; align-self:center; width:min(25rem,62vw); padding:var(--gap-sub) var(--pad-md) var(--gap-sub) 0}
 }
-/* 幅も無ければ、答えは色の意味の「ここ」に任せて、中の切り替えだけを出す。「ここ」が無いときは、答えを残す */
-@media (max-width:479.98px) and (max-height:34.99rem){
-  [data-submode="meiji"][data-tall="hint"]:has(#legend .here) .head{display:none}
-  [data-submode="meiji"][data-tall="hint"]:has(#legend .here) .fold{grid-area:1/1; padding-top:var(--gap-row)}
+@media (max-width:699.98px){
+  [data-bar-only][data-submode="meiji"] .head{display:none}
+  [data-bar-only][data-submode="meiji"] .fold{grid-area:1/1; padding-top:var(--gap-row)}
+  .stack > .act__deep:not([hidden]){
+    position:absolute; right:var(--pad-md); bottom:calc(var(--save-bottom,114px) + var(--fab) + 8px); pointer-events:auto;
+    width:var(--fab); height:var(--fab); min-height:0; margin:0; padding:0; white-space:normal; border:1px solid var(--line-strong); border-radius:50%;
+    display:grid; place-content:center; text-align:center; text-decoration:none; font-size:min(var(--text-xs2),18px); line-height:1.2;
+    background:var(--surface); color:var(--action); box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent);
+  }
+  [data-entry-side] .stack > .act__deep:not([hidden]){bottom:var(--save-bottom,114px); right:calc(var(--pad-md) + var(--fab) + 8px)}
+  #app:has(#sheet:not([hidden])) .stack > .act__deep{visibility:hidden}
+  [data-entry="bar"] .fold.fold:not(:has(> .eras[hidden])){display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--gap-sub)}
+  [data-entry="bar"] .fold > :is(.eras__miss,.era-note){grid-column:1/-1}
+  .fold > .act__deep:not([hidden]){float:none; margin:0; border-radius:.5rem; display:grid; place-content:center; min-width:var(--tap); min-height:var(--tap); padding:0 var(--gap-sub); font-size:var(--text-xs2); line-height:1.2; text-align:center}
 }
 
 /* 背の低い画面は、答えも一緒に送る。残すと、説明の見える所が無くなる。 */

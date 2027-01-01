@@ -1,7 +1,7 @@
 // 地図画面で、いま何を見せるか。境の両側を、表で見る。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describePanel, choosePanelHeight, countLegendRows, placeSaveButton, chooseEra, isMapCovered, shouldShowBorder } from "../../public/application/place/map-screen.js";
+import { describePanel, choosePanelHeight, countLegendRows, shouldShowAnswerRow, placeSaveButton, chooseEra, isMapCovered, shouldShowBorder } from "../../public/application/place/map-screen.js";
 import { createAnswer } from "../../public/domain/answer.js";
 import { createAnswerIn } from "./lib.mjs";
 
@@ -27,13 +27,23 @@ test("色の意味の数: 広い幅は 6、狭い幅は 3、幅 344 より狭け
   ]) assert.equal(countLegendRows(size), count, JSON.stringify(size));
 });
 
-test("「保存」: 広い幅は板の中。狭い幅は浮かべるが、字 20.5 個分より低ければ板の中。縦長の「写真」だけは、低くても浮かべる", () => {
-  for (const [size, others, photo] of [
+test("「保存」: 広い幅は板の中。狭い幅は浮かべるが、字 20.5 個分より低ければ板の中。縦長で、段が年代の帯だけのときは、低くても浮かべる", () => {
+  for (const [size, withAnswer, barOnly] of [
     [screen(390, 844), "map", "map"], [screen(667, 328), "map", "map"], [screen(667, 327), "panel", "panel"],
     [screen(479, 327), "panel", "map"], [screen(480, 327), "panel", "panel"],
     [screen(320, 568, 32), "panel", "map"], [screen(390, 656, 32), "map", "map"], [screen(390, 655, 32), "panel", "map"],
     [screen(700, 900), "panel", "panel"], [screen(1280, 800), "panel", "panel"],
-  ]) for (const mode of MODES) assert.equal(placeSaveButton(size, mode), mode === "photo" ? photo : others, `${JSON.stringify(size)} ${mode}`);
+  ]) for (const isBarOnly of [false, true]) assert.equal(placeSaveButton(size, { isBarOnly }), isBarOnly ? barOnly : withAnswer, `${JSON.stringify(size)} ${isBarOnly}`);
+});
+
+test("「昔」の答えの行: 色の意味に「ここ」が在れば出さない。区分が分からないか、地図に映っていなければ出す", () => {
+  const now = { isNarrow: true, mode: "meiji", height: "hint", here: "砂礫地", isPainted: true, paintedNames: ["荒地", "砂礫地"] };
+  for (const [change, expected] of [
+    [{}, false], [{ height: "map" }, false], [{ isPainted: false, paintedNames: [] }, false],   // 塗り終わるのを待たない
+    [{ here: null }, true], [{ here: null, isPainted: false, paintedNames: [] }, true], [{ paintedNames: ["荒地"] }, true], [{ paintedNames: [] }, true],
+    [{ height: "more" }, true], [{ isNarrow: false }, true], [{ mode: "photo" }, false], [{ mode: "photo", isNarrow: false }, true],
+    [{ mode: "map" }, true], [{ mode: "land" }, true], [{ mode: "near" }, true],
+  ]) assert.equal(shouldShowAnswerRow({ ...now, ...change }), expected, JSON.stringify(change));
 });
 
 const historyOf = (keys) => ({ eras: ["1936", "1945", "1961", "1974", "1979", "1984", "1987"].map((key) => ({ key, answer: createAnswerIn(createAnswer, keys.includes(key) ? "ok" : "absent", { value: { baseUrl: "b", ext: "png", zoom: 16 } }) })) });
