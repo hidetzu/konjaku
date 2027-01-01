@@ -344,6 +344,9 @@ else {
       if (backLink !== (back ?? []).join(" ")) failures.push(`${f}: 狭い幅の戻る道が違う: 「${backLink}」`);
       const guidance = [...src.matchAll(/<a class="menu__item" href="([^"]+)"/g)].map((m) => m[1].replace(/^mailto:.*/, "メール")).join(" ");
       if (guidance !== "./about ./privacy ./terms メール") failures.push(`${f}: メニューの行き先が違う: ${guidance}`);
+      // 印は、どの項目にも 1 つ。飾りなので、読み上げに出さない
+      const rows = [...src.matchAll(/class="menu__(?:item|theme)"[^>]*>(.{0,90})/g)].map((m) => m[1]);
+      if (rows.length !== 5 || rows.some((row) => !/^<svg class="menu__icon" [^>]*aria-hidden="true"/.test(row))) failures.push(`${f}: メニューの項目に、読み上げない印が付いていない`);
       // 現在地の印は、いま開いている画面にだけ付く（下の帯のものは見ない）
       const band = src.match(/<header class="brand">[\s\S]*?<\/header>/)?.[0] ?? "";
       const current = [...band.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]).join(" ");
@@ -597,7 +600,7 @@ else {
     const screen = htmlFiles;
     let count = 0;
     for (const f of screen) {
-      const H = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+      const H = readFileSync(join(NEXT, f), "utf8").replace(/<!--[\s\S]*?-->|<svg\b[\s\S]*?<\/svg>/g, "");   // 印は飾り。字だけを見る
       const button = [...H.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter((m) => /ご意見|不具合/.test(m[2]));
       if (button.length !== 1) failures.push(`${f}: 窓口のリンクが ${button.length} 本（1 本のはず）`);
       for (const [, label, text] of button) {
@@ -788,7 +791,7 @@ else {
     //   **住所を組み立てているところが 2 か所ある**（リンクで渡す道と、合言葉で見せる住所）。
     //   **片方だけ壊しても、もう片方の字を拾って通ってしまった**（`CLAUDE.md` §9）。
     //   **組み立てているところを全部取り出して、1 つずつ見る。**
-    const address = ["application/saved/share-places.js", "pages/saved/share-sheet.js"].flatMap((f) => [...stripComments(f).matchAll(/\$\{(?:location\.host|origin)\}(\/[\w-]*)/g)])
+    const address = ["application/saved/share-places.js", "pages/saved-page.js"].flatMap((f) => [...stripComments(f).matchAll(/\$\{(?:location\.host|origin)\}(\/[\w-]*)/g)])
       .map((m) => m[1]);
     if (address.length < 2)
       failures.push(`受け取り口の住所を組み立てているところが ${address.length} か所しかない（⚠ リンクと合言葉で 2 か所）`);

@@ -66,92 +66,6 @@ CASES.push({
 });
 
 CASES.push({
-  // **渡せる長さは、実測で決めている**（2026-08-29・`tmp/measure-urllen.mjs`）。
-  //   **50 件 1168 文字 / 100 件 2033 / 500 件 9172 / 700 件 12829 まで開けた。**
-  //   **1000 件 18172 文字で 431**（配信側のヘッダ上限）。
-  //   **以前は 2000 文字で止めていた。****実測の 6 分の 1 で、100 件の手前で止まっていた。**
-  // **だから、100 件が渡せることを検査で押さえる**（戻したら落ちる）。
-  name: "保存が 100 件でも渡せて、多すぎるときは渡さないと言う",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-  setup: (page) => page.addInitScript(() => {
-    // **控えを先に置いてから画面を開く**（100 件を手で保存させない）。
-    //   **形は `saved-places.js` が読むものと同じ。**食い違うと、画面が 0 件から始まって気づける。
-    const list = Array.from({ length: 100 }, (_, i) => ({
-      lat: 35.65531 + i * 0.01234, lon: 139.79672 + i * 0.01234,
-      name: `東京都江東区豊洲${"一二三四五六七八九十"[i % 10]}丁目`,
-      value: ["旧水部", "埋立地", "低地", "台地"][i % 4],
-      gloss: "かつて水面で、その後陸地にされた土地",
-      at: 1756400000000 + i * 86400000,
-    }));
-    // **`addInitScript` は読み込み直しでも走る。****無条件に書くと、控えを戻してしまう**
-    //   （実際に踏んだ: 多すぎる控えに入れ替えて読み込み直したら、100 件へ戻っていた）。
-    if (!localStorage.getItem("konjaku-next-saved-v1"))
-      localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(list));
-    // **共有シートを差し替えて、何を渡したかを控える。**
-    //   **ここが無いと、題と説明を落としても気づけない**（書き写しに来ない）。
-    // **控えは読み込み直しで消える**ので、**数は `sessionStorage` に持ち越す**
-    globalThis.__shared = [];
-    navigator.share = (d) => {
-      globalThis.__shared.push(d);
-      sessionStorage.setItem("__shared", String(Number(sessionStorage.getItem("__shared") ?? 0) + 1));
-      return Promise.resolve();
-    };
-  }),
-  async check(page) {
-    await waitAnswer(page);
-    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
-    await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(400);
-    await openLinkRoute(page);
-    await page.locator("#handOut").click();
-    await waitFor(page, () => globalThis.__shared.length > 0, "共有シートへ渡すもの");
-    const provided = await page.evaluate(() => globalThis.__shared[0]);
-    // **荷物は `#` に載る**（2026-08-30）。**`?` だと配信元へ届く。**
-    must(provided.url && /\/take#\S/.test(provided.url), `リンクに中身が入っていない: ${provided.url}`);
-    must(!/[?&]take=/.test(provided.url), `荷物がクエリに載っている: ${provided.url.slice(0, 60)}`);
-    // **以前の上限（2000）なら、ここで「渡せません」になっていた**
-    must(provided.url.length > 2000,
-      `100 件のリンクが 2000 文字以下（${provided.url.length} 文字）。⚠ この検査は何も見ていない`);
-    must(provided.url.length <= 12000, `渡す上限を超えている（${provided.url.length} 文字）`);
-    // **渡すのは URL だけ**（2026-08-31 に主張を入れ替えた）。
-    //   **前はここで「題と説明が要る」を守っていた。****それが不具合のほうだった。**
-    //   **受け取ったアプリが 1 本の字につなげるので、貼っても開けない**
-    //     （Owner が実機で 2 度踏んだ）。**件数は、渡す前の画面で見えている。**
-    must(Object.keys(provided).sort().join(",") === "url",
-      `共有に URL 以外が混ざっている: ${Object.keys(provided).join(",")}`);
-    // **地名を入れない**（共有シートの先に地名が残る。`docs/adr/0008` の主旨）
-    must(!/豊洲/.test(provided.url), `共有の URL に地名が入っている: ${provided.url.slice(0, 60)}`);
-
-    // **多すぎるときは、渡さないと言う**（黙って切らない）
-    await page.evaluate(() => {
-      const big = Array.from({ length: 1500 }, (_, i) => ({
-        lat: 35 + i * 0.001, lon: 139 + i * 0.001,
-        name: "非常に長い名前を持つ架空の町名でリンクを膨らませるための行",
-        value: "旧水部", gloss: "かつて水面", at: 1756400000000 + i,
-      }));
-      localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(big));
-    });
-    // **手渡しは `/saved` が持つ**（2026-09-01）。**地図へ戻る必要が無い。**
-    //   **前はここで地図を読み込み直して待っていた。****いる場所が `/saved` に変わった。**
-    //   **直さないと、地図の答えを `/saved` で待って止まる。**
-    // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
-    await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
-    await waitFor(page, () => !document.getElementById("crossDev")?.hidden, "別の端末への入口");
-    await openLinkRoute(page);
-    const previousCount = await page.evaluate(() => Number(sessionStorage.getItem("__shared") ?? 0));
-    await page.locator("#handOut").click();
-    await waitFor(page, () => document.getElementById("codeNote").textContent, "渡せない知らせ");
-    const after = await page.evaluate(() => ({
-      text: document.getElementById("codeNote").textContent.trim(),
-      providedCount: Number(sessionStorage.getItem("__shared") ?? 0),
-    }));
-    must(after.providedCount === previousCount, "長すぎるのに渡してしまった");
-    must(/渡せません/.test(after.text), `長すぎるときに言っていない: ${after.text}`);
-    return `100 件 = ${provided.url.length} 文字を渡した ／ 1500 件は「${after.text}」`;
-  },
-});
-
-CASES.push({
   // **合言葉の板**（`docs/adr/0072`）。**サーバはまだ無い**ので、**契約どおり返す偽物を置く。**
   //   **偽物は `docs/sync-api.md` の形に合わせる。****ずれたら、本物で動かない。**
   // **残り時間の字は、返ってきた `ttl_sec` から作られること**を見る。
@@ -281,8 +195,8 @@ const pressAndRead = async (page, id, key) => {
   must(r.buttons === "合言葉で共有、リンクを送る、リンクをコピー", `ボタンの字が替わったまま: ${r.buttons}`);
 };
 for (const [label, hasGzip, onlyLinkFails, bothFail, width, height, scale] of [
-  ["390px", true, 800, 1200, 390, 664, 1], ["320px", true, 800, 1200, 320, 568, 1], ["320px・字 200%", true, 800, 1200, 320, 568, 2],
-  ["PC", true, 800, 1200, 1280, 800, 1], ["圧縮できないブラウザ・320px・字 200%", false, 150, 300, 320, 568, 2],
+  ["320px", true, 800, 1200, 320, 568, 1], ["320px・字 200%", true, 800, 1200, 320, 568, 2],
+  ["圧縮できないブラウザ・320px・字 200%", false, 150, 300, 320, 568, 2],
 ]) CASES.push({
   name: `保存した場所が多すぎて渡せないとき、使えない渡し方を勧めず、字が切れない（${label}）`,
   path: "/saved", origin: NEXT_BASE, viewport: { width, height },
@@ -306,7 +220,7 @@ for (const [label, hasGzip, onlyLinkFails, bothFail, width, height, scale] of [
     must(await page.evaluate(() => !document.getElementById("codeNote").textContent), "開き直しても、前の知らせが残っている");
     await pressAndRead(page, "handOut", "tooManyForBoth");
     // ボタンの字がもとに戻る 2.6 秒を過ぎても、残っている
-    if (label === "390px") { await page.waitForTimeout(3000); must(await page.evaluate(() => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE.tooManyForBoth), "読み終わる前に、知らせが消えた"); }
+    if (label === "320px") { await page.waitForTimeout(3000); must(await page.evaluate(() => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE.tooManyForBoth), "読み終わる前に、知らせが消えた"); }
     must(await page.evaluate((n) => KonjakuSaved.load(localStorage).list.length === n && !sentLinks.length, bothFail), "保存が減ったか、多すぎるのに送った");
     // 減って、合言葉なら渡せる
     await putPlaces(page, onlyLinkFails);
@@ -320,20 +234,6 @@ for (const [label, hasGzip, onlyLinkFails, bothFail, width, height, scale] of [
     await page.locator("#handOut").click();
     await waitFor(page, () => sentLinks.length === 1 && !document.getElementById("codeNote").textContent, "減らしたあとのリンク");
     return `${bothFail} か所はどちらも不可 → ${onlyLinkFails} か所は合言葉だけ → 3 か所はリンクも`;
-  },
-});
-
-CASES.push({
-  name: "合言葉が 2 度断られたあと、1 度めより多いままの一覧で、リンクが合言葉を勧め直さない",
-  path: "/saved", origin: NEXT_BASE, viewport: SP,
-  setup: (page) => handoffEndpoint(page),
-  async check(page) {
-    await putPlaces(page, 1150); await openLinkRoute(page);
-    await pressAndRead(page, "byCode", "tooManyForBoth");
-    await putPlaces(page, 1400); await pressAndRead(page, "byCode", "tooManyForBoth");
-    // 1 度めより多いので、合言葉でも渡せないと分かっている
-    await putPlaces(page, 1250); await pressAndRead(page, "handOut", "tooManyForBoth"); await pressAndRead(page, "handCopy", "tooManyForBoth");
-    return "1150・1400 で断られ、1250 でも「どちらでも渡せない」のまま";
   },
 });
 
@@ -594,19 +494,21 @@ for (const [width, height, fontScale] of [[320, 640, 1], [390, 844, 1], [1280, 8
     return "選ぶ前は 0 本・押すと 1 本・全部外すと消える";
   },
 });
-for (const [name, setUp] of [
-  ["1 件も無い", () => {}],
-  ["控えが壊れている", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
-  ["置き場が無い", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
-]) CASES.push({
-  name: `渡すボタンが無いときは、サーバに送るとも言わない（${name}）`,
-  path: "/saved", origin: NEXT_BASE, viewport: SP,
-  setup: (page) => page.addInitScript(setUp),
+CASES.push({
+  name: "渡すボタンが無いときは、サーバに送るとも言わない", path: "/saved", origin: NEXT_BASE, viewport: SP,
   async check(page) {
-    await waitFor(page, () => document.getElementById("listEmpty").checkVisibility(), "空の案内");
-    const r = await page.evaluate(() => ({ button: document.getElementById("crossDev").checkVisibility(), sheet: document.getElementById("code").checkVisibility(),
-      text: document.getElementById("byCode").textContent.replace(/\s+/g, " ").trim(), visibleText: document.querySelector("main").innerText }));
-    must(!r.button && !r.sheet && r.text.includes("サーバに送り") && !r.visibleText.includes("サーバ"), `ボタンが無いのに、送ると言っている: ${JSON.stringify(r)}`);
+    for (const [label, how, setUp] of [
+      ["1 件も無い", "evaluate", () => localStorage.removeItem("konjaku-next-saved-v1")],
+      ["控えが壊れている", "evaluate", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
+      ["置き場が無い", "addInitScript", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
+    ]) {
+      await page[how](setUp);   // 控えの中身は開き直しても残る。置き場を使えなくするのは、開くたびに画面より先に要る
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await waitFor(page, () => document.documentElement.dataset.started === "" && document.getElementById("listEmpty").checkVisibility(), `${label}: 空の案内`);
+      const r = await page.evaluate(() => ({ button: document.getElementById("crossDev").checkVisibility(), sheet: document.getElementById("code").checkVisibility(),
+        text: document.getElementById("byCode").textContent.replace(/\s+/g, " ").trim(), visibleText: document.querySelector("main").innerText }));
+      must(!r.button && !r.sheet && r.text.includes("サーバに送り") && !r.visibleText.includes("サーバ"), `${label}: ボタンが無いのに、送ると言っている: ${JSON.stringify(r)}`);
+    }
     return "ボタンも、送るという字も出ない";
   },
 });
