@@ -1,0 +1,37 @@
+// 実描画 — 地図の部品。部品だけを、外の通信も画面も無しで開く。指、焦点のように、本物のブラウザでないと分からない物だけを見る。
+import { NEXT_BASE, must, photoPng } from "./lib.mjs";
+import { waitUntil } from "./wait-until.mjs";
+
+const path = "/__konjaku-map", photo = photoPng();
+const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>部品</title>
+<style>body{margin:0;height:4000px}konjaku-map{display:block;position:relative;margin-top:200px;height:300px}</style>
+<button id="before" type="button">前</button><konjaku-map readonly></konjaku-map><button id="after" type="button">後</button>
+<script type="module">
+  import { defineMap } from "./map/konjaku-map.js";
+  defineMap();
+  const map = document.querySelector("konjaku-map");
+  map.addEventListener("photo-arrive", ({ detail }) => { globalThis.arrived = detail; });
+  map.moveTo({ lon: 139.7967, lat: 35.6553 }); map.show({ photo: { key: "a", zoom: 16, urlAt: (...place) => "/__tile/" + place.join("/") } });
+</script></html>`;
+
+export const CASES = [{
+  name: "地図の部品: readonly の地図の上から指で送っても、ページが送られ、地図は動かない。Tab でも止まらない", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  async setup(page) {
+    await page.route(NEXT_BASE + path, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML }));
+    await page.route("**/__tile/**", (r) => r.fulfill({ contentType: "image/png", body: photo }));
+  },
+  async check(page) {
+    await page.waitForFunction(() => globalThis.arrived?.total && globalThis.arrived.loaded === globalThis.arrived.total);
+    const placed = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll("konjaku-map img")].map((img) => [img.src, img.style.cssText])));
+    const before = await placed(), input = await page.context().newCDPSession(page), x = 195;
+    const send = (type, y) => input.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await send("touchStart", 450); for (let y = 430; y >= 250; y -= 20) await send("touchMove", y); await send("touchEnd");
+    const scrolled = await waitUntil(() => page.evaluate(() => scrollY), (y) => y > 100, { label: "ページの送り" });
+    await page.mouse.click(x, 200); await page.mouse.move(x, 200); await page.mouse.down(); await page.mouse.move(x - 90, 240, { steps: 4 }); await page.mouse.up();
+    await page.focus("#before"); await page.keyboard.press("Tab");
+    must(await page.evaluate(() => document.activeElement.id) === "after", "Tab が、地図の上で止まる");
+    await page.keyboard.press("ArrowRight");
+    must(await placed() === before, "指、マウス、矢印キーで、地図が動いた");
+    return `${Math.round(scrolled)}px 送れた`;
+  },
+}];
