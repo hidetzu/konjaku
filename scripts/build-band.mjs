@@ -103,24 +103,27 @@ export const mailSubject = "今昔へのご意見・不具合報告";
 export const body = "見ていた場所：\r\n\r\n起きたこと：\r\n";
 export const mail = `mailto:${recipient}?subject=${encodeURIComponent(mailSubject)}&amp;body=${encodeURIComponent(body)}`;
 
-// メニューの項目。上から、この順に並ぶ。明るさだけは、行き先でなく選ぶ口なので、HTML で書く。
+// メニューの印。飾りなので、読み上げには出さない。JS が無くても出るように、HTML に直に書く。
+const drawIcon = (shapes) => `<svg class="menu__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${shapes}</svg>`;
+
+// メニューの項目。上から、この順に並ぶ。明るさだけは、行き先でなく選ぶ口なので、html に書く。
 const menuItems = [
-  { href: "./about", name: "このサイトについて" },
-  { html: `<label class="menu__theme" id="theme" hidden>明るさ
+  { href: "./about", name: "このサイトについて", icon: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>' },
+  { icon: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>', html: (icon) => `<label class="menu__theme" id="theme" hidden>${icon}明るさ
           <select class="menu__select" id="themeSelect">
             <option value="auto">端末に合わせる</option>
             <option value="light">明るい</option>
             <option value="dark">暗い</option>
           </select>
         </label>` },
-  { href: "./privacy", name: "プライバシーポリシー" },
-  { href: "./terms", name: "利用規約" },
-  { href: mail, name: "ご意見・不具合報告" },
+  { href: "./privacy", name: "プライバシーポリシー", icon: '<path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>' },
+  { href: "./terms", name: "利用規約", icon: '<path d="M6 3h8.5L19 7.5V21H6z"/><path d="M14 3v5h5M9 12.5h7M9 16.5h7"/>' },
+  { href: mail, name: "ご意見・不具合報告", icon: '<path d="M3.5 5.5h17v13h-17z"/><path d="M4 6.5l8 6.5 8-6.5"/>' },
 ];
 
 export const band = ({ here, back, root: isRoot }) => {
   const current = (href) => (href === here ? ' aria-current="page"' : "");
-  const rowOf = ({ href, name }) => `<a class="menu__item" href="${href}"${current(href)}>${name}</a>`;
+  const rowOf = ({ href, name, icon, html }) => html?.(drawIcon(icon)) ?? `<a class="menu__item" href="${href}"${current(href)}>${drawIcon(icon)}${name}</a>`;
   const text = `<header class="brand">
   <konjaku-header class="brand__inner page">${back ? `
     <a class="phoneBack" id="phoneBack" href="${back[0]}">← ${back[1]}</a>` : ""}
@@ -137,7 +140,7 @@ export const band = ({ here, back, root: isRoot }) => {
         <span class="menu__bars" aria-hidden="true"></span>
       </summary>
       <nav class="menu__panel" aria-label="サイトの案内">
-        ${menuItems.map((item) => (item.html ?? rowOf(item))).join("\n        ")}
+        ${menuItems.map(rowOf).join("\n        ")}
       </nav>
     </details>
   </konjaku-header>
