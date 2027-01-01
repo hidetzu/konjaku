@@ -6,9 +6,7 @@ const doc = (label, path) => Object.freeze({ label, path });
 export const DOC = Object.freeze({
   guide: doc("作業の決まり", "CLAUDE.md"),
   spec: doc("仕様", "docs/SPEC.md"),
-  git: doc("進め方の決まり", ".claude/rules/git.md"),
-  ownerDecisions: doc("進め方の決まり", ".claude/rules/owner-decisions.md"),
-  roles: doc("進め方の決まり", ".claude/rules/roles.md"),
+  workflow: doc("進め方の決まり", ".claude/rules/workflow.md"),
   evidence: doc("言うことと言葉", ".claude/rules/evidence.md"),
   words: doc("言うことと言葉", ".claude/rules/words.md"),
   domain: doc("コードの決まり", ".claude/rules/domain.md"),

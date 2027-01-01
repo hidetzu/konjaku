@@ -63,7 +63,7 @@ head("役の層の配線");
   } else {
     // dispatcher にするなら、変えた日と理由が、マージの決まりのそばに残っていること。
     //   決まりの本文にも MERGE_AUTHORITY の名は出るので、日付つきの形だけを記録と見る。
-    /MERGE_AUTHORITY=dispatcher（\d{4}-\d{2}-\d{2}/.test(readFileSync(join(ROOT, DOC.git.path), "utf8"))
+    /MERGE_AUTHORITY=dispatcher（\d{4}-\d{2}-\d{2}/.test(readFileSync(join(ROOT, DOC.workflow.path), "utf8"))
       ? ok("MERGE_AUTHORITY=dispatcher で、その決めが進め方の決まりにある")
       : bad("MERGE_AUTHORITY=dispatcher だが、進め方の決まりにその決め（日付と理由）が無い（⚠ 人の関門をマージから外す判断は、記録なしにやらない）");
   }

@@ -4,7 +4,7 @@
 
 **ここは「画面に出る言葉」を持つ。**
 
-**言葉を変えるのは Owner の判断**（[`owner-decisions.md`](owner-decisions.md)）。
+**言葉を変えるのは Owner の判断**（進め方の決まりの「自分で決める／人に聞く」）。
 **文言の置き場は [`domain.md`](domain.md)。**
 **測り方は [`ui-ux-review`](../skills/ui-ux-review/SKILL.md)。**ここには書かない。
 

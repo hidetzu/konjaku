@@ -84,7 +84,7 @@
 ### 今昔で、外の状態を動かす口（2026-09-04 実測）
 
 ```text
-gh pr create / gh pr merge         GitHub            許可の取り方は `git.md`
+gh pr create / gh pr merge         GitHub            許可の取り方は進め方の決まり
 git push                           GitHub            同上
 wrangler deploy                    配信              人の許可が要る
 ```

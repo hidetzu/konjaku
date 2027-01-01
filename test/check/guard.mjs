@@ -98,7 +98,7 @@ head("人の判断を飛ばさない");
   // ラベルの意味が書かれていること。書いていないと、人も何を見て付けるか分からない
   //
   // 作業の決まりには宛先しか無いので、正本のほうで、「付けるのは人」まで書かれていることを見る。
-  const RULE = DOC.ownerDecisions;
+  const RULE = DOC.workflow;
   const rule = await readFile(join(ROOT, RULE.path), "utf8").catch(() => "");
   if (!/ready-for-ai/.test(rule)) hits.push(`${RULE.label} に ready-for-ai の意味が書かれていない`);
   else if (!/付けるのは人/.test(rule))
