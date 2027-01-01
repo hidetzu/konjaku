@@ -20,7 +20,7 @@ npm run serve         # http://localhost:8081
 npm run check         # 静的な検査。速い
 npm run lint          # 名前と書き方の決まり。先に npm ci --ignore-scripts
 npm run check-search  # 検索の並び。外へは出ない
-npm run render        # 実際に描いて確かめる。数分かかる
+npm run render -- --live  # 実際に描いて確かめる。本物へ頼み、数分かかる
 ```
 
 `render` には Playwright が要ります。CI と同じ版を入れてください。
