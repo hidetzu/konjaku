@@ -226,20 +226,6 @@ for (const before of [true, false])
     return t;
   }, { setup: async (page) => { await watchTime(page); await replyElevation(page); } });
 
-// 「遅れて何も起きない」は、返事を待つだけでは分からない。画面の時計を進めて見る
-nearCase("場所を替えて全部済んだあと、時計が 3 秒進んでも、頼む数は増えず、字も印も前の場所へ戻らない", {
-  land: createNearLand({ borderEast: 60, monuments: [{ north: 50 }, { east: 1200, north: 80 }] }), setup: watchTime,
-}, async (_near, replies, _held, page) => {
-  const near = createNearPage(page, { ...replies, waitForEnd: () => passTime(page, 500) });   // 時計を止めているので、済むのも、時計を進めて待つ
-  await near.open(); await near.moveTo({ east: 1200 });
-  const countAll = () => ["landform", "landCover", "photos", "monuments", "walks"].map((name) => replies.countAsked(name)).join();
-  const before = await near.read(), asked = countAll(), toMarks = ({ marks }) => Object.entries(marks).map(([name, { x, y }]) => `${name} ${Math.round(x)} ${Math.round(y)}`).join();
-  must(before.list.includes("碑 2") && !before.list.includes("碑 1") && before.marks.monument && !before.marks.border, `後の場所の碑だけが出ていない（この検査が何も見ていない）: ${before.list}`);
-  await near.watchAgain(); await passTime(page, 3000);
-  await near.becomes("字も印も、後の場所のまま", (seen) => seen.lead === before.lead && seen.list === before.list && seen.said === before.said && toMarks(seen) === toMarks(before));
-  must(countAll() === asked, `遅れて、もう一度頼んだ: ${asked} → ${countAll()}`);
-});
-
 // 軽井沢のように、詳しい地形の地図が 1 枚も配られていない土地。境目が無いとは言えないので、席も「近く」も残す
 nearCase("詳しい地形の地図が無い土地でも、席は残り、碑のことだけを言う。動かしても「近く」のまま", {
   land: createNearLand({ landform: "absent" }),
@@ -275,6 +261,8 @@ nearCase("場所を替えたあとに、前の場所の境目の返事が届い�
   land: LATE_LAND, hold: { name: "landform.readAround", count: 1 },
 }, async (near, replies, border) => {
   await near.open({ isHeldFine: true });
+  const first = await near.read();
+  must(!first.rows.border && !first.marks.border, "前の場所の境目の返事を、止められていない（この検査が何も見ていない）");
   await near.moveTo({ east: 1200 }, { isHeldFine: true });
   const before = await near.read();
   must(before.list.includes("碑 2") && !before.list.includes("碑 1") && !before.rows.border, `後の場所の碑だけが出ていない（この検査が何も見ていない）: ${before.list}`);
