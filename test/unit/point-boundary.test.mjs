@@ -193,7 +193,7 @@ const createIndexPart = (name, reply = () => null) => {
   const page = loadScript([...filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("infra/")) && f !== "infra/measure/measure-send.js"), "pages/map-wiring.js"], { ...TEXT, URL, AbortSignal, console, performance, setTimeout, clearTimeout,
     KonjakuTop: { start: (parts) => { given = parts; } },
     sessionStorage: createStore(), localStorage: createStore(), location: { search: "" }, fetch: async (url) => { asked.push(String(url)); return await reply(String(url)) ?? new Response("{}", { status: 404 }); } });
-  runInContext(`(() => { const KonjakuTelemetry = {}, writeTheme = null; ${lines.join("\n")} })()`, page);
+  runInContext(`(() => { const KonjakuTelemetry = {}, writeTheme = null, createGsiBasemap = () => null; ${lines.join("\n")} })()`, page);
   assert.ok(given?.[name], `画面に ${name} が渡っていない`);
   return { asked, ask: given[name] };
 };

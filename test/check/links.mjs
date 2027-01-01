@@ -396,7 +396,7 @@ head("6. 外部リンク");
   const written = [...jsFiles.map((f) => [`public/${f}`, strip(src[f])]), ...listTools().map((f) => [f, strip(readFileSync(join(ROOT, f), "utf8"))])];
   for (const [name, address, owner] of [
     ["サイト", SITE, "scripts/site.mjs"],
-    ["下地の地図データ", "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles", "public/map/basemap-vector.js"],
+    ["下地の地図データ", "/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles", "public/infra/basemap/gsi-basemap.js"],
   ]) {
     const where = written.flatMap(([f, code]) => Array(code.split(address).length - 1).fill(f));
     if (where.join() !== owner) fails.push(`${name}の住所が ${where.join(" / ") || "どこにも無い"}（${owner} の 1 か所だけにする）`);

@@ -133,7 +133,7 @@ const start = (parts) => {
   // ---- 描く ----
   // 下から: 下地 → 土地の高さ（「近く」だけ）→ 下地の水（高さの色が出ているときだけ）→ 空中写真 → 印 → 地形分類の塗り（canvas）→ 下地の字（在れば）。重ね順を決めるのは、ここだけ。
   //   下地とタイルの敷き方は basemap.js が持つ。
-  const basemap = KonjakuBasemap.basemap({ changed: () => announceCredit() });
+  const basemap = KonjakuBasemap.basemap({ source: parts.basemap, changed: () => announceCredit() });
   map.appendChild(basemap.surface);
   const heightLayer = document.createElement("div");
   map.appendChild(heightLayer);

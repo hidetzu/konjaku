@@ -3,8 +3,7 @@
     "cyberjapandata.gsi.go.jp": {
       "what": "地図と写真",
       "files": [
-        "infra/gsi-tiles.js",
-        "map/basemap-vector.js"
+        "infra/gsi-tiles.js"
       ]
     },
     "maps.gsi.go.jp": {

@@ -1,13 +1,13 @@
 // 国土地理院の下地の地図を読む。層の名と、地図のファイルの読み方は、ここだけが持つ。
 //   ベクトルの地図は、全国が入った約 17GB の 1 ファイル。要る所だけを Range で読む。試験公開なので、置き場が変わりうる。
 //
-// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuGsiBasemap
+// 環境: ブラウザと Node。import で読む
 
 import { createAnswer } from "../../domain/answer.js";
 import { ERROR_CODE } from "../../domain/error-code.js";
+import { TILES } from "../gsi-tiles.js";
 import { toExceptionCode, toStatusCode } from "../outside-reader.js";
 
-const TILES = "https://cyberjapandata.gsi.go.jp/xyz";
 const ARCHIVE_URL = `${TILES}/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles`;
 // 1 回の読みが、これより長くかかれば「読めない」。決めた値。
 //   目次からタイルまでの 3〜4 回を合わせた時間では切らない。電波が弱くても進んでいるうちは待つ。
@@ -42,11 +42,11 @@ const createRangeReader = ({ EtagMismatch, fetch, timeoutSignal }) => ({
 });
 
 /**
- * vectorReader は、地図のファイルを読む外の部品。届いていなければ、どの 1 枚も「読めない」。
- * @param {{ vectorReader?: { PMTiles: Function, EtagMismatch: Function }, fetch?: typeof globalThis.fetch, timeoutSignal?: (ms: number) => AbortSignal }} ports
+ * vectorReader は、地図のファイルを読む外の部品で、渡さなければ、先に読み込んである物を使う。届いていなければ、どの 1 枚も「読めない」。
+ * @param {{ vectorReader?: { PMTiles: Function, EtagMismatch: Function }, fetch?: typeof globalThis.fetch, timeoutSignal?: (ms: number) => AbortSignal }} [ports]
  * @returns {import("../../domain/land/land-repository.js").BasemapRepository}
  */
-const createGsiBasemap = ({ vectorReader, fetch = (...args) => globalThis.fetch(...args), timeoutSignal = (ms) => AbortSignal.timeout(ms) }) => {
+const createGsiBasemap = ({ vectorReader = globalThis.VTRead, fetch = (...args) => globalThis.fetch(...args), timeoutSignal = (ms) => AbortSignal.timeout(ms) } = {}) => {
   const archive = vectorReader ? new vectorReader.PMTiles(createRangeReader({ EtagMismatch: vectorReader.EtagMismatch, fetch, timeoutSignal })) : null;
   return {
     urlAt: (z, x, y) => `${TILES}/pale/${z}/${x}/${y}.png`,
@@ -64,4 +64,3 @@ const createGsiBasemap = ({ vectorReader, fetch = (...args) => globalThis.fetch(
 };
 
 export { ARCHIVE_URL, createGsiBasemap };
-globalThis.KonjakuGsiBasemap = { ARCHIVE_URL, createGsiBasemap };   // globalThis から引いている側（検査）のための橋

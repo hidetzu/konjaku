@@ -28,6 +28,8 @@ test("1 枚の中身を、そのまま返す。どの読みも、控えを使わ
   assert.deepEqual([...answer.value], [...tile.waterAndText]);
   assert.ok(asked.length > 1);
   assert.ok(asked.every(({ url, cache }) => url === ARCHIVE && cache === "no-store"), JSON.stringify(asked));
+  const [from, to] = asked.at(-1).range;
+  assert.equal(to - from + 1, tile.waterAndText.length);   // 隣のタイルの分まで頼まない
   assert.deepEqual(limits, asked.map(() => 4000));   // 1 回ごとに数え直す。合わせた時間では切らない
 });
 
@@ -96,6 +98,13 @@ test("読む部品が届いていなければ、どこも「読めない」。1 
   basemap.preload();
   assert.equal((await basemap.readTile(Z, X, Y)).state, "unreachable");
   assert.deepEqual(asked, []);
+});
+
+test("部品を渡さなければ、先に読み込んである物を使う", async () => {
+  globalThis.VTRead = vectorReader;
+  try {
+    assert.equal((await createGsiBasemap({ fetch: async (_url, { headers }) => respondFrom(archive)(headers.range.match(/\d+/g).map(Number)) }).readTile(Z, X, Y)).state, "ok");
+  } finally { delete globalThis.VTRead; }
 });
 
 test("画像の地図の住所", () => {

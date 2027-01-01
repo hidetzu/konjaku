@@ -7,8 +7,6 @@
   "public/infra/land/gsi-landform.js": ["同じ資料: ./data/landform.json"],
   "public/infra/measure/measure.js": ["日本語の文: 在る"],
   "public/infra/static-json.js": ["日本語の文: 在る"],
-  "public/map/basemap-vector.js": ["通信: fetch"],
-  "public/map/basemap.js": ["public/infra/verify.js"],
   "public/map/near-late.js": ["public/infra/static-json.js"],
   "public/pages/about.js": ["public/infra/measure/measure-send.js"],
   "public/pages/read-wide.js": ["public/infra/static-json.js","通信: fetch"],
@@ -16,5 +14,5 @@
   "public/text/escape-html.js": ["画面: document"],
   "scripts/generate-ogp.mjs": ["public/text/escape-html.js"],
   "scripts/visual-decision.mjs": ["public/text/escape-html.js"],
-  "scripts/walk-landmarks.mjs": ["public/map/basemap-vector.js"]
+  "scripts/walk-landmarks.mjs": ["public/infra/basemap/gsi-basemap.js"]
 }
