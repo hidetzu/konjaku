@@ -1,4 +1,5 @@
 // 実描画 — 答えの板。場所を移ったあとの板が、その場所を初めから開いた板と同じこと。待つあいだは、前の答えを丸ごと残すこと。
+import { pressSeat } from "../lib-map.mjs";
 import { NEXT_BASE, must } from "../lib.mjs";
 import { LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
@@ -170,7 +171,7 @@ CASES.push(withFakeLand({ ...UNREAD_LAND, places: [createPlace("地形を読め�
   async check(page, _requests, replies) {
     const PHOTO = "空中写真 1936–42（陸軍撮影）";
     await replies.waitForEnd({ isHeldFine: true }); await mustSpeak(page, [], "明治期を待つあいだ");
-    await page.click("#modes [data-mode=photo]"); await replies.waitForEnd({ isHeldFine: true });
+    await pressSeat(page, "photo", "写真"); await replies.waitForEnd({ isHeldFine: true });
     const last = await page.evaluate(() => spoken.at(-1)); must(last === `${PHOTO}。${AGAIN}`, `「写真」へ替えたあとの読み上げが違う: ${last}`);
     page.held.release(); await replies.waitForEnd();
     must(await page.evaluate(() => spoken.at(-1)) === last, "明治期が届いたら、また読んだ");
