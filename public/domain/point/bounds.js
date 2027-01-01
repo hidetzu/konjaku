@@ -5,7 +5,7 @@
 import * as KonjakuDisplacement from "./displacement.js";
 import * as KonjakuPoint from "./point.js";
 
-const { createPoint } = KonjakuPoint, { EARTH_RADIUS, distanceBetween } = KonjakuDisplacement;
+const { createPoint } = KonjakuPoint, { EARTH_RADIUS } = KonjakuDisplacement;
 
 /** @typedef {{ readonly northWest: Point, readonly southEast: Point }} Bounds */
 
@@ -43,13 +43,5 @@ const clampPoint = ({ northWest, southEast }, point) => {
   return createPoint({ lon: Math.min(southEast.lon, Math.max(northWest.lon, lon)), lat: Math.min(northWest.lat, Math.max(southEast.lat, lat)) });
 };
 
-/** 中の点から、4 つの端のうちいちばん近い所まで何 m か。丸めない。端の上と、外の点は 0（その先は、範囲に入っていない）。 */
-const distanceToEdge = (bounds, point) => {
-  if (!containsPoint(bounds, point)) return 0;
-  const { northWest, southEast } = bounds, { lon, lat } = point;
-  return Math.min(...[{ lon: northWest.lon, lat }, { lon: southEast.lon, lat }, { lon, lat: northWest.lat }, { lon, lat: southEast.lat }]
-    .map((edge) => distanceBetween(point, edge)));
-};
-
-export { createBounds, createBoundsAround, containsPoint, clampPoint, distanceToEdge };
-globalThis.KonjakuBounds = { createBounds, createBoundsAround, containsPoint, clampPoint, distanceToEdge };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { createBounds, createBoundsAround, containsPoint, clampPoint };
+globalThis.KonjakuBounds = { createBounds, createBoundsAround, containsPoint, clampPoint };   // まだ globalThis から引いている側（画面の検査）のための橋

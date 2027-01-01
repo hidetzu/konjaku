@@ -3,9 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as KonjakuBounds from "../../public/domain/point/bounds.js";
-import { METERS_PER_DEGREE, shiftPlace } from "../map-math.mjs";
+import { shiftPlace } from "../map-math.mjs";
 
-const { createBounds, createBoundsAround, containsPoint, clampPoint, distanceToEdge } = KonjakuBounds;
+const { createBounds, createBoundsAround, containsPoint, clampPoint } = KonjakuBounds;
 const at = (lon, lat) => ({ lon, lat }), plain = (value) => JSON.parse(JSON.stringify(value));
 const BOX = createBounds(at(139, 36), at(140, 35));
 const NOT_POINTS = [undefined, null, 139, "35,139", {}, at(139, NaN), at(NaN, 35), at(139, null), at("139", 35), at(181, 35), at(139, 91), [139, 35]];
@@ -16,8 +16,8 @@ let seed = 20261231;
 const random = (from, to) => { seed = seed * 48271 % 2147483647; return from + (to - from) * seed / 2147483647; };
 const JAPAN = () => at(random(122, 154), random(20, 46));
 
-test("外へ出すのは、作る 2 つと、点と比べる 3 つだけ", () => {
-  assert.deepEqual(Object.keys(KonjakuBounds), ["clampPoint", "containsPoint", "createBounds", "createBoundsAround", "distanceToEdge"]);
+test("外へ出すのは、作る 2 つと、点と比べる 2 つだけ", () => {
+  assert.deepEqual(Object.keys(KonjakuBounds), ["clampPoint", "containsPoint", "createBounds", "createBoundsAround"]);
 });
 
 test("作る: 2 つの点だけを持ち、書き替えられず、もとの物にも、ほかの欄にもつながっていない", () => {
@@ -68,15 +68,8 @@ test("収める: 中の点は同じ点のまま。外の点は、いちばん近
     [138, 37, 139, 36], [141, 34, 140, 35]]) assert.deepEqual(plain(clampPoint(BOX, at(lon, lat))), at(x, y));
 });
 
-test("端まで: 近いほうの端までの m。端の上と、外の点は 0", () => {
-  const cos = Math.cos(35.5 * Math.PI / 180);
-  isNear(distanceToEdge(BOX, at(139.001, 35.5)), 0.001 * METERS_PER_DEGREE * cos, 1e-4, "西"); isNear(distanceToEdge(BOX, at(139.999, 35.5)), 0.001 * METERS_PER_DEGREE * cos, 1e-4, "東");
-  isNear(distanceToEdge(BOX, at(139.5, 35.999)), 0.001 * METERS_PER_DEGREE, 1e-4, "北"); isNear(distanceToEdge(BOX, at(139.5, 35.001)), 0.001 * METERS_PER_DEGREE, 1e-4, "南");
-  for (const [lon, lat] of [[139, 35.5], [139.5, 36], [138.999, 35.5], [141, 37], [-139.5, 35.5]]) assert.equal(distanceToEdge(BOX, at(lon, lat)), 0, `${lon}, ${lat}`);
-});
-
-test("点と比べる 3 つは、点でない物を渡すと例外。「外」や 0m と読み違えない。範囲が null でも例外", () => {
-  for (const compare of [containsPoint, clampPoint, distanceToEdge]) {
+test("点と比べる 2 つは、点でない物を渡すと例外。「外」と読み違えない。範囲が null でも例外", () => {
+  for (const compare of [containsPoint, clampPoint]) {
     for (const bad of NOT_POINTS) assert.throws(() => compare(BOX, bad), { name: "TypeError" });
     assert.throws(() => compare(null, at(139.5, 35.5)), { name: "TypeError" });
   }
@@ -87,13 +80,10 @@ test("どこで作っても: 真ん中の点を含み、収めた点は必ず中
   for (let i = 0; i < 3000; i++) {
     const center = JAPAN(), size = { eastWest: random(1, 5000), northSouth: random(1, 5000) }, bounds = createBoundsAround(center, size);
     assert.ok(containsPoint(bounds, center)); assert.ok(containsPoint(bounds, bounds.northWest)); assert.ok(containsPoint(bounds, bounds.southEast));
-    isNear(distanceToEdge(bounds, center), Math.min(size.eastWest, size.northSouth), 0.01, "真ん中から端まで");
     const [lon, lat] = shiftPlace(center.lon, center.lat, random(-4000, 4000), random(-4000, 4000)), other = at(lon, lat);
     const isInside = containsPoint(bounds, other), clamped = clampPoint(bounds, other);
     assert.ok(containsPoint(bounds, clamped)); assert.deepEqual(plain(clampPoint(bounds, clamped)), plain(clamped));
     assert.equal(clamped.lon === other.lon && clamped.lat === other.lat, isInside, "動かないのは、中の点だけ");
-    assert.equal(distanceToEdge(bounds, other) > 0, isInside);
-    if (!isInside) assert.equal(distanceToEdge(bounds, clamped), 0, "外から収めた点は、端の上");
     isInside ? inside++ : outside++;
   }
   assert.ok(inside > 300 && outside > 300, `中と外の両方を通っていない: ${inside}・${outside}`);
