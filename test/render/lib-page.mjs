@@ -88,7 +88,7 @@ export function measureCrowding() {
     //   **`fixed` は、送る器に切り取られない。****`absolute` は、基準になった祖先までしか切られない。**
     //   **全部を切ると、本当に重なっているものまで「切り取られている」ことにしてしまう。**
     const clippedRect = (e) => {
-      const placement = getComputedStyle(e).position;
+      let placement = getComputedStyle(e).position;
       const q = e.getBoundingClientRect();
       let b = { left: q.left, right: q.right, top: q.top, bottom: q.bottom,
                 width: q.width, height: q.height };
@@ -105,13 +105,14 @@ export function measureCrowding() {
           b.width = b.right - b.left; b.height = b.bottom - b.top;
           if (b.width <= 0 || b.height <= 0) return null;
         }
-        // **基準を 1 つ越えたら、そこから先は通常の流れと同じに切られる**
-        if (placement === "fixed" || (placement === "absolute" && canBeReference)) break;
+        // ここから先は、いま越えた器の置き方で切られる。fixed の器は、外の器に切られない
+        if (o.position === "fixed") break;
+        placement = o.position;
       }
       return b;
     };
     const pressable = [...document.querySelectorAll("button, a, summary, input")]
-      .filter((e) => e.checkVisibility() && clippedRect(e));
+      .filter((e) => e.checkVisibility({ visibilityProperty: true }) && clippedRect(e));
     const smallOnes = pressable.map((e) => {
       const b = e.getBoundingClientRect();
       return { text: (e.textContent || e.id || e.tagName).trim().slice(0, 10),

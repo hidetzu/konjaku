@@ -77,7 +77,7 @@ CASES.push({
   async check(page) {
     await waitUntil(page, () => document.getElementById("nearSec").checkVisibility(), "「近くにあるもの」の節が出る");
     const r = await read(page), text = await page.evaluate(() => document.body.innerText);
-    must(r.head === "昔の土地の資料を、うまく読み込めませんでした" && !r.note, `見出しか、下の字が違う: ${JSON.stringify(r)}`);
+    must(r.head === "昔の土地のデータを、うまく読み込めませんでした" && !r.note, `見出しか、下の字が違う: ${JSON.stringify(r)}`);
     must(!text.includes("この場所を調べられません"), "ほかの資料は出ているのに、この場所を調べられないと言っている");
     return r.head;
   },

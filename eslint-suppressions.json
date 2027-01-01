@@ -91,7 +91,7 @@
       "count": 2
     },
     "no-warning-comments": {
-      "count": 25
+      "count": 24
     }
   },
   "test/check/safety.mjs": {

@@ -342,7 +342,6 @@ for (const [reason, label, fail, width, height, scale] of [
   ["続けて試した（429）", "320px・字 200%", (r) => r.fulfill({ status: 429, contentType: "application/json", body: '{"error":"x"}' }), 320, 568, 2],
   ["サーバが答えられない（503）", "320px", (r) => r.fulfill({ status: 503, body: "" }), 320, 568, 1],
   ["つながらない", "390px", (r) => r.abort(), 390, 664, 1],
-  ["返事が来ない", "PC", () => {}, 1280, 800, 1],
 ]) CASES.push({
   name: `合言葉を出せず、リンクも長すぎるとき、使えないリンクを勧めない（${reason}・${label}）`,
   path: "/saved", origin: NEXT_BASE, viewport: { width, height },

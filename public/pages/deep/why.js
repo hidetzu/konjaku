@@ -13,9 +13,10 @@
 //
 // 渡された答えを描くだけで、頼まない。成り立ちと、あとから届く物は、別々に何度でも描き直せる。片方を描き直しても、もう片方には触らない。
 import * as KonjakuAnswer from "../../text/answer.js";
+import { toMissingText } from "../../text/error-text.js";
 import * as KonjakuEsc from "../../text/escape-html.js";
 
-/** root は読み物の器。fold は、押すと開く 1 段を作る関数 */
+/** root は読み物の器。fold は、押すと開く 1 段を作る関数。描き直しても開いたままにするための名を、最後に渡す */
 const createWhySection = (root, { fold }) => {
   const whySec = root.querySelector("#whySec"), whyEl = root.querySelector("#why"), { esc } = KonjakuEsc;
   let storyRows = [], detailRows = [];
@@ -36,11 +37,11 @@ const createWhySection = (root, { fold }) => {
     const p = document.createElement("p");
     p.className = "elev";
     if (!e || e.state === "unreachable") {
-      p.innerHTML = `<span class="why__none">標高は、うまく読み込めませんでした</span>`;
+      p.innerHTML = `<span class="why__none">${esc(toMissingText("unreachable", "elevation"))}</span>`;
       return { p, present: false };
     }
     if (!e.ok || !Number.isFinite(e.value)) {
-      p.innerHTML = `<span class="why__none">この場所の標高は、記録されていません</span>`;
+      p.innerHTML = `<span class="why__none">${esc(toMissingText("absent", "elevation"))}</span>`;
       return { p, present: false };
     }
     // 海面より低いかどうかは、そのまま言う。言い換えない
@@ -73,7 +74,7 @@ const createWhySection = (root, { fold }) => {
       else (r.isArtificial ? artificialNote : rows).push(appendTerm(r.isArtificial && !isRisk ? "" : r.heading, r.sentence, r.provider, isRisk ? "why--risk" : ""));
     }
     if (artificialNote.length) rows.push(fold(KonjakuAnswer.humanMadeLabel(landform.artificial)
-      + (artificialRisk && `と、${artificialRisk}`), artificialNote));
+      + (artificialRisk && `と、${artificialRisk}`), artificialNote, "artificial"));
     storyRows = replaceRows(storyRows, rows, "prepend");
   };
 
@@ -83,7 +84,7 @@ const createWhySection = (root, { fold }) => {
     const { p, present } = elevationRow(elevation), hasGloss = !!landCoverClass?.gloss;
     const contents = [...(hasGloss ? [appendTerm("", landCoverClass.gloss, "国土地理院")] : []), ...(present ? [p] : [])];
     const heading = [...(hasGloss ? [`明治期の区分「${landCoverClass.name}」の説明`] : []), ...(present ? ["この地点の標高"] : [])].join("と、");
-    detailRows = replaceRows(detailRows, [...(present ? [] : [p]), ...(contents.length ? [fold(heading, contents)] : [])], "append");
+    detailRows = replaceRows(detailRows, [...(present ? [] : [p]), ...(contents.length ? [fold(heading, contents, "details")] : [])], "append");
   };
 
   return { renderStory, renderDetails };

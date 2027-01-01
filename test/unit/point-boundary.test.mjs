@@ -114,7 +114,7 @@ const openDeep = async (query, isDone, kept = {}, reply = () => null) => {
   const tab = { getItem: (key) => kept[key] ?? null, setItem: (key, text) => { keys.push(key); fields.push(...Object.keys(JSON.parse(text)).map((field) => `${key} ${field}`)); }, removeItem: () => {} };
   // 入口の形のまま動かす。まわりの画面の部品だけは読まない
   const screens = ["pages/theme.js", "pages/back.js", "pages/menu.js", "pages/saved-count.js", "entries/deep-entry.js", "infra/measure/measure-send.js"];
-  const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), {
+  const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), { navigator: {},
     ...TEXT, URL, URLSearchParams, AbortSignal, performance, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
     sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -163,17 +163,27 @@ test("くわしく画面は、地盤と揺れの 2 つを、並べて頼む", as
 });
 
 const isPhoto = (url) => /\/xyz\/(ort_|gazo)/.test(url), isLandCover = (url) => url.includes("/xyz/swale/16/");
-test("くわしく画面は、明治期を読めなければ読み直し、それが終わってから写真を頼む", async () => {
+const timeOut = () => { throw Object.assign(new Error("時間切れ"), { name: "TimeoutError" }); };   // 読む口が、自動では頼み直さないわけ
+test("くわしく画面は、明治期の返事を待ってから、写真を頼む。読めなくても、写真は頼む", async () => {
   const log = [];
   const { asked } = await openDeep("?ll=35.655285,139.796705", (got) => got.asked.filter(isPhoto).length >= 7, {}, async (url, all) => {
     if (isPhoto(url)) log.push("写真");
-    if (!isLandCover(url)) return null;
-    if (all.filter(isLandCover).length === 1) throw Object.assign(new Error("時間切れ"), { name: "TimeoutError" });   // 読む口が、自動では頼み直さないわけ
+    if (!isLandCover(url) || all.filter(isLandCover).length > 1) return null;
     await new Promise((done) => setTimeout(done, 60));
-    log.push("読み直しが終わった");
-    return null;
+    log.push("明治期の返事");
+    return timeOut();
   });
-  assert.deepEqual([log[0], log.filter((line) => line === "写真").length, asked.filter(isPhoto).length], ["読み直しが終わった", 7, 7]);
+  assert.deepEqual([log[0], log.filter((line) => line === "写真").length, asked.filter(isPhoto).length], ["明治期の返事", 7, 7]);
+});
+
+// 1 回目がだめな物を、画面が黙ってもう一度頼むと、見出しと節が別々の答えを言う
+test("くわしく画面は、読めなかった物を、黙ってもう一度頼まない", async () => {
+  const isElevation = (url) => url.includes("/xyz/dem");
+  // 一帯は、数えるために、この場所の 1 枚も自分で読む
+  for (const [name, isTarget, count] of [["写真", isPhoto, 7], ["標高", isElevation, 1], ["明治期の、この場所の 1 枚", (url) => url.endsWith("/swale/16/58217/25812.png"), 2]]) {
+    const { asked } = await openDeep("?ll=35.655285,139.796705", () => false, {}, (url) => (isTarget(url) ? timeOut() : null));
+    assert.equal(asked.filter(isTarget).length, count, name);
+  }
 });
 
 // 地図画面の入口を、つなぐ所まで動かして、画面が受け取る部品を 1 つ取る。画面は作らない。reply が何も返さなければ「無い」

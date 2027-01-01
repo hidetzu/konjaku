@@ -22,10 +22,10 @@ const REPLIES = { ok: () => new Response("{}"), none: () => new Response("", { s
 const replyWith = (kind) => (REPLIES[kind] ?? (() => new Response("", { status: kind })))();
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done)); };
 
-// 時計は、進めたときだけ動く。待っている物は、早い順に起こす
-const createClock = () => {
+// 時計は、進めたときだけ動く。待っている物は、早い順に起こす。1 秒の待ちだけは、lateMs だけ遅らせられる
+const createClock = (lateMs = 0) => {
   let time = 0, timers = [];
-  const wait = (ms) => new Promise((done) => { timers.push({ at: time + ms, done }); });
+  const wait = (ms) => new Promise((done) => { timers.push({ at: time + ms + (ms === 1000 ? lateMs : 0), done }); });
   const advance = async (ms) => {
     const end = time + ms;
     for (await settle(); ; await settle()) {
@@ -40,8 +40,8 @@ const createClock = () => {
 };
 
 // replyOf(住所, その住所の何回目か) → 返事の名か番号。[名, 返るまでの長さ] でもよい。asked は「頼んだ時刻 住所」、limits は渡した上限
-const open = (replyOf, retry = { count: 1, waitMs: 1000 }) => {
-  const clock = createClock(), asked = [], limits = [], tries = new Map();
+const open = (replyOf, retry = { count: 1, waitMs: 1000 }, { lateMs } = {}) => {
+  const clock = createClock(lateMs), asked = [], limits = [], tries = new Map();
   const fetch = async (url, { signal }) => {
     tries.set(url, (tries.get(url) ?? 0) + 1); asked.push(`${clock.now()} ${url}`); limits.push(signal.limit);
     const [kind, ms = 0] = [replyOf(url, tries.get(url))].flat();
@@ -156,6 +156,14 @@ test("同時の枚: 先の 1 枚が、残りが足りず試さずに終わった
   read("枚1"); await clock.advance(2000);
   ["枚2", "枚3"].forEach((name) => read(name)); await clock.advance(20_000);
   assert.deepEqual(asked, ["0 枚1", "2000 枚2", "2000 枚3", "6500 枚2"]);
+});
+
+test("同時の枚: 1 秒の待ちが遅れて、先の 1 枚が試さずに終わっても、待っていた枚は、次の 1 枚だけが試す", async () => {
+  // 枚1 は 5000 にだめ。残りはちょうど 2 秒。待ちが 1 ミリ秒遅れ、2 秒を切る。枚2 と枚3 は、その間に待ち始めている
+  const { clock, asked, read } = open((url) => ["cut", url === "枚1" ? 5000 : 2100], undefined, { lateMs: 1 });
+  read("枚1"); await clock.advance(3000);
+  ["枚2", "枚3"].forEach((name) => read(name)); await clock.advance(20_000);
+  assert.deepEqual(asked, ["0 枚1", "3000 枚2", "3000 枚3", "6100 枚2"]);
 });
 
 test("場所を移ったあと: 前の場所の分で増えるのは、取得先ごとに多くて 1 回。いまの場所の分も、合わせて数える", async () => {
