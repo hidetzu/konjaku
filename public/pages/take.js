@@ -6,10 +6,12 @@
 //   何を足したかは、進んだ先の一覧で字にする。押したあとに何が起きたかは必ず言う。
 import { createButton } from "../components/button/button.js";
 import { createCard } from "../components/card/card.js";
+import { connectHeader } from "./connect-header.js";
 import * as KonjakuAnswer from "../text/answer.js";
 
 // 渡されるのは、入口が用意した部品。控えの読み書き、受け取った件数を一覧へ渡す口、合言葉、計測
 const start = (parts) => {
+  connectHeader(document.querySelector("konjaku-header"), { savedPlaces: parts.saved, writeTheme: parts.writeTheme });
   const $ = (id) => document.getElementById(id);
   const form = $("recvForm"), input = $("recvIn"), go = $("recvGo");
   const lead = $("recvLead"), said = $("recvSaid");

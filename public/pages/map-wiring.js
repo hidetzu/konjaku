@@ -1,6 +1,5 @@
 // 地図画面をつなぐ所。外から読む口を受け取り、答えを組み立てる部品を作って、画面へ渡す。どこから読むかは知らない。
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
-import "./saved-count.js";
 import * as KonjakuTop from "./top.js";
 
 /**

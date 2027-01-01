@@ -52,7 +52,7 @@ document.addEventListener("DOMContentLoaded", function () {
        この画面はリンクで直接ひらかれるので、その端末ではトップを一度も見ていない。
        だから history.back() は使えないし、「戻る」とも言えない。 -->
 <header class="brand">
-  <div class="brand__inner page">
+  <konjaku-header class="brand__inner page">
     <a class="phoneBack" id="phoneBack" href="./saved">← 保存した場所</a>
     <a class="brand__name" href="./">
       <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <a class="menu__item" href="mailto:contact@konjaku.hidetzu.work?subject=%E4%BB%8A%E6%98%94%E3%81%B8%E3%81%AE%E3%81%94%E6%84%8F%E8%A6%8B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E5%A0%B1%E5%91%8A&amp;body=%E8%A6%8B%E3%81%A6%E3%81%84%E3%81%9F%E5%A0%B4%E6%89%80%EF%BC%9A%0D%0A%0D%0A%E8%B5%B7%E3%81%8D%E3%81%9F%E3%81%93%E3%81%A8%EF%BC%9A%0D%0A">ご意見・不具合報告</a>
       </nav>
     </details>
-  </div>
+  </konjaku-header>
 </header>
 
 <!-- 画面を読み込めなかったときに、<head> の script が出す -->
@@ -121,6 +121,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 <link rel="modulepreload" fetchpriority="low" href="./components/button/button.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/card/card.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/header/header.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/ground.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/point/displacement.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/point/point.js">
@@ -132,9 +133,9 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./infra/saved/received-memory.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/saved/saved-places.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/static-json.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/theme-memory.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/connect-header.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/escape-key.js">
-<link rel="modulepreload" fetchpriority="low" href="./pages/menu.js">
-<link rel="modulepreload" fetchpriority="low" href="./pages/saved-count.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/take.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/words.js">
