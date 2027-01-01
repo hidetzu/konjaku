@@ -208,6 +208,19 @@ test("載せたまま隠れたら、離れたと言う。載せたまま替わ�
   notice.render(null); assert.deepEqual(told, [true, false]);
 });
 
+test("載せたまま替わり、離れた合図が無いまま外の物に入っても、離れたと言い、時間で閉じる", () => {
+  const { act, pass, hold, log } = setUp(), el = createElement("p"), told = [];
+  const notice = createNotice(el, { onAction() {}, onHold: (isHeld) => { told.push(isHeld); hold(isHeld); }, onFocusLost() {} });
+  const enter = (target) => notice.notePointerOver(target), outside = createElement("div");
+  act((queue) => queue.push(saved)); notice.render(saved); enter(outside); assert.deepEqual(told, [], "載せていないのに、知らせた");
+  el.listeners.pointerenter({ pointerType: "mouse" }); pass(1000);
+  act((queue) => queue.push(removed)); notice.render(removed); enter(el.children[0]); enter(el); pass(5000);
+  assert.deepEqual([told, log], [[true], [[0, "保存"], [1000, "外した"]]], "載せているのに、離れたと言ったか、閉じた");
+  enter(outside); pass(9000);
+  assert.deepEqual([told, log.slice(2)], [[true, false], [[7000, null]]], "外に入っても、離れたと言わないか、閉じない");
+  enter(outside); el.listeners.pointerleave({}); assert.equal(told.length, 2, "離れたと、2 度言った");
+});
+
 test("部品が付ける class は、部品の CSS に在る", () => {
   const read = (end) => readFileSync(new URL(`../../../public/components/notice/notice.${end}`, import.meta.url), "utf8");
   const names = [...read("js").matchAll(/className = "([^"]+)"/g)].map(([, name]) => name);

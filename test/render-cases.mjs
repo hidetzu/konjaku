@@ -55,6 +55,13 @@ export async function readCases() {
   return gatherCases(loaded, { others: listOthers() });
 }
 
+/**
+ * 流さずに止まるわけ。流してよければ null。画面の検査は、ふつうは国土地理院などの本物へ頼むので、手元で何気なく打った 1 回では流さない。
+ *   流してよいのは、CI・控えだけで流すと決めた環境・本物へ頼むと書いたとき。数えるだけ（--count）は、何も起こさないので、いつでもよい。
+ */
+export const whyNotRun = (args, env) => (args.includes("--count") || args.includes("--live") || env.CI || env.KONJAKU_SHELF_ONLY ? null
+  : "流していない。この検査は、国土地理院などの本物へ頼む。控えを読む走者で、外へ出られない箱の中なら KONJAKU_SHELF_ONLY=1 KONJAKU_SHELF=控えの置き場 を付けて流す。本当に外へ頼むなら --live を付ける");
+
 // ---- 走者の終わり方 ----
 // 検査が画面に仕掛けた手（返事を作る関数など）が、だれも待っていない所で投げると、走者ごと止まり、落ちたと言わずに終わる。
 //   集めている間（検査を流している間と、ブラウザを閉じる間）は、止まらずに受け取る。走者が take で取り出して、そのとき流していた検査を落とす。
