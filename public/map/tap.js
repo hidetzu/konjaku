@@ -2,6 +2,7 @@
 //   押しの状態と、押している矢印キーは、いまの値と出来事を渡すと、次の値が返る。することも一緒に返し、するのは画面。
 //
 //   続けてか(前, 今)   続けて 2 回押した、2 回目か。前・今 は { x, y, t }（px、px、ミリ秒）。前が無ければ null
+//   押した(前, 今) / キーを押した(前, 今)   続けて押すと困る物の見張り。次に比べる「前」と、いまの押しを受けないか
 //   残り(経過)         押した所まで、あとどれだけ残っているか。1（押したとき）から 0（着いた）まで。経過はミリ秒
 //   何を押したか(点, 印たち)   その点に在る印のうち、いちばん近いもの。無ければ null（ふつうの地面）
 //     点 { x, y }、印 { x, y, 幅?, 高? }。x・y は印の真ん中。幅・高は押せる広さで、書かなければ 44px。印は、渡したものがそのまま返る
@@ -14,6 +15,17 @@ const area = 44;   // 押す物の広さ（CSS の --tap）
 //   1 回目で地図が動くので、動いた先を見て押し直すには、これより長くかかる。
 const interval = 500;
 const isRepeat = (previousTap, currentTap) => !!previousTap && currentTap.t - previousTap.t < interval && Math.hypot(currentTap.x - previousTap.x, currentTap.y - previousTap.y) < area;
+
+// 続けて 2 回押しても、1 回と同じにする。覚えるのは、見張る物を押したときだけ（isWatched）。
+//   キーボードは、焦点が移っても、同じ所を押したと見る（x・y を 0 にそろえる）
+const watchPress = (last, { isKeyboard, isWatched, x, y, t }) => {
+  const press = isKeyboard ? { x: 0, y: 0, t } : { x, y, t };
+  if (isRepeat(last, press)) return { last, shouldIgnore: true };
+  return { last: isWatched ? press : null, shouldIgnore: false };
+};
+// 押すキーのほかを押したら、忘れる。ほかの所へ移ってから押すのは、続けて押したのではない。押したまま（isHeld）は受けない
+const watchKey = (last, { key, isHeld, isWatched }) =>
+  key === "Enter" || key === " " ? { last, shouldIgnore: isHeld && isWatched } : { last: null, shouldIgnore: false };
 
 // 初めは速く、着くときはゆっくり
 const GLIDE_MS = 200;
@@ -87,5 +99,5 @@ const releaseArrow = (held, key) => {
   return { held: next, isEnd: !next.length };
 };
 
-export { isRepeat, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };
-globalThis.KonjakuTap = { isRepeat, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };   // まだ import していない側のための橋
+export { isRepeat, watchPress, watchKey, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };
+globalThis.KonjakuTap = { isRepeat, watchPress, watchKey, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };   // まだ import していない側のための橋

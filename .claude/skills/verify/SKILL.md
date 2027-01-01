@@ -37,8 +37,6 @@ Verify   ← ここ
 | 口 | 何が起きるか | 実測 |
 |---|---|---|
 | `npm run render -- --only=<部分一致>` | 名前が一致するケースだけ | **9 秒**（3 件のとき） |
-| `npm run render -- --suite=peel` | ⚠ **`/peel` のケースだけ**（2026-08-22 に割った） | — |
-| `npm run render -- --suite=top` | ⚠ **トップのケースだけ** | — |
 | `npm run render -- --group=core` | 外へ検索に出ない群だけ | — |
 | `npm run render -- --group=search` | 住所検索に寄りかかる群だけ | — |
 | `npm run render -- --count` | ⚠ **走らせずに件数だけ**（`--suite=` / `--group=` と混ぜられる） | — |
