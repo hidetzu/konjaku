@@ -10,14 +10,15 @@ const HERE = pointAt(1000 * 256 + 90.5, 2000 * 256 + 90.5), AWAY = pointAt(1010 
 const photoOf = (key) => ({ key, zoom: ZOOM, urlAt: (...place) => [key, ...place].join("/") });
 const WINDOW = { width: 320, height: 240 };   // HERE では、横 2 枚・縦 2 枚に掛かる
 const setUp = ({ size = { width: 375, height: 667 }, isStarted = true } = {}) => {
-  const told = [], asked = [], seen = new Set();
-  let drawn = [], aim = null, shownCredit = null, answerAtOnce = null;
-  const map = createMapBehavior({ measure: () => size, tell: (detail) => told.push(detail), draw: ({ tiles, aimY, credit }) => {
+  const told = [], baseTold = [], asked = [], seen = new Set();
+  let drawn = [], base = null, aim = null, shownCredit = null, answerAtOnce = null;
+  const map = createMapBehavior({ measure: () => size, tell: (detail) => told.push(detail), tellBase: (detail) => baseTold.push(detail), draw: ({ tiles, aimY, credit, painter, isWaterShown }) => {
+    base = { painter, isWaterShown };
     drawn = tiles; aim = aimY; shownCredit = credit;
     for (const tile of tiles) if (!seen.has(tile)) { seen.add(tile); asked.push(tile.url); if (answerAtOnce) map.arrive(tile, answerAtOnce); }
   } });
   if (isStarted) map.start();
-  return { map, resize(next) { size = next; map.resize(); }, change(next) { size = next; }, told, asked, last: () => told.at(-1), tiles: () => [...drawn], aim: () => aim, credit: () => shownCredit,
+  return { map, resize(next) { size = next; map.resize(); }, change(next) { size = next; }, told, baseTold, asked, base: () => base, last: () => told.at(-1), tiles: () => [...drawn], aim: () => aim, credit: () => shownCredit,
     hereTile: () => drawn.find(({ url }) => url.endsWith("/1000/2000")), cache: (arrival) => { answerAtOnce = arrival; } };
 };
 const counts = ({ key, loaded, failed, total, center }) => [key, loaded, failed, total, center];
@@ -129,4 +130,70 @@ test("器の大きさが替わったら、真ん中の場所を替えずに敷�
   other.map.setAim(300); other.map.moveTo(HERE); other.map.show({ photo: photoOf("1961") }); const first = other.asked.length;
   other.change({ width: 200, height: 300 }); other.map.setAim(80); other.map.resize();
   assert.equal(other.asked.length, first);
+});
+
+// 下地の描き手の偽物。返事は report で替える。log は、頼まれたことの順
+const fakePainters = ({ zoom = ZOOM, failCreate = false, failRender = false } = {}) => {
+  const log = [], made = {};
+  const painterOf = (name, { hasParts, fails }) => ({ changed }) => {
+    if (fails === "create") throw new Error("作れない");
+    let status = "pending";
+    log.push(`${name} 作る`);
+    return made[name] = { surface: name, text: hasParts ? "字" : null, water: hasParts ? "水" : null, credit: { sentence: name, isProcessed: hasParts },
+      render(range) { if (fails === "render") throw new Error("描けない"); this.range = range; log.push(`${name} 描く`); },
+      getStatus: () => status, report(next) { status = next; changed(); },
+      colorScheme: () => log.push(`${name} 色み`), dispose: () => log.push(`${name} 片づける`),
+      ...(hasParts && { setWaterVisible: (isShown) => log.push(`${name} 水 ${isShown}`), excludeMarkNames: (names) => log.push(`${name} 印の名 ${names.length}`) }) };
+  };
+  return { log, made, base: { zoom, painters: [painterOf("線の地図", { hasParts: true, fails: failCreate ? "create" : failRender ? "render" : null }), painterOf("絵の地図", { hasParts: false })] } };
+};
+const PROCESSED = { credit: { sentence: "線の地図", isProcessed: true }, hasLabels: true }, PICTURE = { credit: { sentence: "絵の地図", isProcessed: false }, hasLabels: false };
+
+test("下地には、真ん中の場所が印の高さに来る範囲を渡す。動かすと範囲が動き、写真を見せると、そう伝える", () => {
+  const { map, baseTold, base, asked } = setUp(), { base: given, made } = fakePainters();
+  map.moveTo(HERE); map.show({ base: given });
+  const range = () => { const { left, top, ...rest } = made["線の地図"].range; return [Math.round(left * 10) / 10, Math.round(top * 10) / 10, rest]; };
+  const rest = { w: 375, h: 667, z: ZOOM, coveredTop: 0, photoMode: false };
+  assert.deepEqual(range(), [256090.5 - 187.5, 512090.5 - 333.5, rest]);
+  assert.deepEqual([base().painter.surface, baseTold, asked], ["線の地図", [PROCESSED], []]);
+  map.setAim(200, 60); map.moveTo(AWAY); map.show({ photo: photoOf("1961") });
+  assert.deepEqual(range(), [258650.5 - 187.5, 512090.5 - 200, { ...rest, coveredTop: 60, photoMode: true }]);
+  assert.equal(baseTold.length, 1, "替えていないのに、知らせた");
+});
+
+test("下地をあとから読めなくなったら、片づけて次の描き手に替え、出典も替える。写真は頼み直さない。前の描き手の遅れた返事は聞かない", () => {
+  const { map, baseTold, base, asked } = setUp(), { base: given, log, made } = fakePainters();
+  map.moveTo(HERE); map.show({ base: given, photo: photoOf("1961") }); const count = asked.length, first = made["線の地図"];
+  first.report("ok"); assert.equal(baseTold.length, 1);
+  first.report("unreachable");
+  assert.deepEqual(log, ["線の地図 作る", "線の地図 描く", "線の地図 片づける", "絵の地図 作る", "絵の地図 描く"]);
+  assert.deepEqual([base().painter.surface, baseTold, asked.length], ["絵の地図", [PROCESSED, PICTURE], count]);
+  const before = log.length; first.report("unreachable"); assert.equal(log.length, before);
+  map.stop(); map.start(); assert.deepEqual(log.slice(before), ["絵の地図 片づける", "絵の地図 作る", "絵の地図 描く"], "読めなかった描き手を、もう一度試した");
+  map.stop(); assert.equal(log.at(-1), "絵の地図 片づける");
+});
+
+test("下地を作れないときも、描けないときも、次の描き手に替える。最後の描き手の失敗は、隠さない", () => {
+  for (const failure of [{ failCreate: true }, { failRender: true }]) {
+    const { map, baseTold } = setUp(), { base } = fakePainters(failure);
+    map.moveTo(HERE); map.show({ base }); assert.deepEqual(baseTold, [PICTURE]);
+    const alone = setUp(); alone.map.moveTo(HERE);
+    assert.throws(() => alone.map.show({ base: { ...base, painters: base.painters.slice(0, 1) } }), /作れない|描けない/);
+  }
+});
+
+test("水と印の名は、下地を作る前に頼んでも届く。同じ名は 2 度渡さない。水の無い描き手では、水の層を出さない", () => {
+  const { map, base } = setUp(), { base: given, log, made } = fakePainters(), names = [{ x: 1, y: 2, sentence: "寺" }];
+  map.setWater(true); map.setMarkNames(names); map.moveTo(HERE); map.show({ base: given });
+  assert.deepEqual(log, ["線の地図 作る", "線の地図 水 true", "線の地図 印の名 1", "線の地図 描く"]); assert.equal(base().isWaterShown, true);
+  map.setMarkNames([...names]); map.setWater(true); assert.equal(log.length, 4);
+  map.setMarkNames([]); map.setWater(false); map.recolor(); assert.deepEqual(log.slice(4), ["線の地図 印の名 0", "線の地図 水 false", "線の地図 描く", "線の地図 色み"]);
+  map.setWater(true); made["線の地図"].report("unreachable"); assert.equal(base().isWaterShown, false);
+});
+
+test("隠れていて測れないあいだと、場所が決まる前は、下地を作らない。しまうと片づけて、出典も無くなる", () => {
+  const { map, resize, baseTold, base } = setUp({ size: { width: 0, height: 0 } }), { base: given, log } = fakePainters();
+  map.show({ base: given }); map.moveTo(HERE); assert.deepEqual([log, baseTold], [[], []]);
+  resize({ width: 375, height: 667 }); assert.deepEqual(log, ["線の地図 作る", "線の地図 描く"]);
+  map.show({ base: null }); assert.deepEqual([log.at(-1), base().painter, baseTold.at(-1)], ["線の地図 片づける", null, { credit: null, hasLabels: false }]);
 });
