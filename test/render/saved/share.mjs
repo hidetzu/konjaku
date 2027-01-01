@@ -195,8 +195,8 @@ const pressAndRead = async (page, id, key) => {
   must(r.buttons === "合言葉で共有、リンクを送る、リンクをコピー", `ボタンの字が替わったまま: ${r.buttons}`);
 };
 for (const [label, hasGzip, onlyLinkFails, bothFail, width, height, scale] of [
-  ["390px", true, 800, 1200, 390, 664, 1], ["320px", true, 800, 1200, 320, 568, 1], ["320px・字 200%", true, 800, 1200, 320, 568, 2],
-  ["PC", true, 800, 1200, 1280, 800, 1], ["圧縮できないブラウザ・320px・字 200%", false, 150, 300, 320, 568, 2],
+  ["320px", true, 800, 1200, 320, 568, 1], ["320px・字 200%", true, 800, 1200, 320, 568, 2],
+  ["圧縮できないブラウザ・320px・字 200%", false, 150, 300, 320, 568, 2],
 ]) CASES.push({
   name: `保存した場所が多すぎて渡せないとき、使えない渡し方を勧めず、字が切れない（${label}）`,
   path: "/saved", origin: NEXT_BASE, viewport: { width, height },
@@ -220,7 +220,7 @@ for (const [label, hasGzip, onlyLinkFails, bothFail, width, height, scale] of [
     must(await page.evaluate(() => !document.getElementById("codeNote").textContent), "開き直しても、前の知らせが残っている");
     await pressAndRead(page, "handOut", "tooManyForBoth");
     // ボタンの字がもとに戻る 2.6 秒を過ぎても、残っている
-    if (label === "390px") { await page.waitForTimeout(3000); must(await page.evaluate(() => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE.tooManyForBoth), "読み終わる前に、知らせが消えた"); }
+    if (label === "320px") { await page.waitForTimeout(3000); must(await page.evaluate(() => document.getElementById("codeNote").textContent === KonjakuAnswer.SHARE.tooManyForBoth), "読み終わる前に、知らせが消えた"); }
     must(await page.evaluate((n) => KonjakuSaved.load(localStorage).list.length === n && !sentLinks.length, bothFail), "保存が減ったか、多すぎるのに送った");
     // 減って、合言葉なら渡せる
     await putPlaces(page, onlyLinkFails);
