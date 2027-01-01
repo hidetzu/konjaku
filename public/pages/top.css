@@ -116,11 +116,11 @@ body{
 /* ---- 狭い幅の形 ----
    下の帯で見かたを替え、地図の見える広さを確保する。帯のすぐ上に、答えを 1 段だけ出す。
      data-tall  map 地図だけ（開いた直後） ／ hint 答えの段 ／ more くわしい説明まで
-     data-mode  map 地図 ／ land 成り立ち ／ meiji 明治期 ／ photo 写真
+     data-mode  map 地図 ／ past 昔 ／ land 土地 ／ near 近く。昔の中は data-submode（meiji 明治期 ／ photo 写真）
    どれも top.js が付ける。広い幅は data-mode だけを使う。見かたごとに出す物は top-later.css。 */
 .pin,.panel__close,.say,.story,.near,.nearby,.head__open{display:none}
 .corner,.head{display:contents}
-[data-mode="photo"] [data-layer="base-text"]{opacity:.85}   /* 写真が主。名は、読めるだけの濃さ */
+[data-submode="photo"] [data-layer="base-text"]{opacity:.85}   /* 写真が主。名は、読めるだけの濃さ */
 @media (max-width:699.98px){
   .kick__note{display:none}
 
