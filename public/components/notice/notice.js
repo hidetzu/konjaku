@@ -1,15 +1,19 @@
-// お知らせ。1 つを短く出す部品と、次に何を出すかを決める順番待ち。何の話かも、字も知らない。
+// お知らせ <konjaku-notice>。起きたことを、1 つずつ短く出す。何の話かも、字も知らない。
 //   起きたこと（保存した、読めない）は、積んで 1 つずつ出し、時間で閉じる。
 //   続いていること（調べている、案内）は、お知らせが無いときに同じ所へ出し、終わったら画面が消す。
-//   積むこと、待つこと、押したあとにすること、読み上げは、使う画面が持つ。
+//   積むこと、押したあとにすること、焦点を戻す先、読み上げは、使う画面が持つ。
+//   中は 2 つ。振る舞い（何を、いつ出すか。DOM も本物の時計も知らない）と、要素（DOM に触るのはここだけ。決めない）。
 //
-// 環境: 順番待ちは、ブラウザと Node。部品は、ブラウザ。import で読む
+// 使い方: 画面の初めに defineNotice() を 1 回呼ぶ。HTML は <konjaku-notice class="notice" hidden></konjaku-notice>。頼むのはメソッド、知らせるのはイベント
+// 環境: import は、ブラウザと Node。defineNotice は、ブラウザだけ
 
 /**
  * @typedef {{ label: string, href?: string }} NoticeAction  href が在ればリンク、無ければボタン
  * @typedef {{ key: string, text: string, action?: NoticeAction, duration: number }} Notice  key は、何の話か。duration は、出しておくミリ秒
  * @typedef {{ key: string, text: string }} Status
  */
+
+// ---- 振る舞い ----
 
 /** 順番待ち。時刻も timer も持たない。どれかを呼ぶか、isHeld が替わったら、そのつど read で聞き直す。 */
 const createNoticeQueue = () => {
@@ -59,58 +63,121 @@ const createNoticeQueue = () => {
   };
 };
 
+const contentOf = (notice) => JSON.stringify(notice && [notice.key, notice.text, notice.action?.label, notice.action?.href]);
+
+/**
+ * いつ出し、いつ閉じるか。載せているか、焦点が在るか、ページが裏に在るあいだは閉じない。
+ * @param {object} ports
+ * @param {{ now: () => number, after: (ms: number, run: () => void) => any, cancel: (timer: any) => void }} ports.clock
+ * @param {(notice: Notice | Status | null) => boolean} ports.draw  1 つを描く。null なら隠す。返りは、焦点の在った物が消えたか
+ * @param {(type: "appear" | "press" | "focuslost", detail?: object) => void} ports.tell
+ */
+const createNoticeBehavior = ({ clock, draw, tell }) => {
+  const queue = createNoticeQueue();
+  let shown, timer = null, isRunning = false;   // shown は、まだ 1 度も描いていなければ undefined
+  let isHovered = false, isFocused = false, isPageHidden = false, wasHeld = false;
+  const isHeld = () => isHovered || isFocused || isPageHidden;
+
+  const sync = () => {
+    if (!isRunning) return;
+    clock.cancel(timer);
+    wasHeld = isHeld();
+    const { shown: next, isNew, waitMs } = queue.read({ now: clock.now(), isHeld: wasHeld });
+    timer = waitMs === null ? null : clock.after(waitMs, sync);   // 出すより先に決める。出したことで、もう一度ここへ来ることがある
+    const isFocusLost = show(next);
+    followHold();
+    if (isFocusLost) tell("focuslost");
+    if (isNew) tell("appear", next);
+  };
+  const followHold = () => { if (isHeld() !== wasHeld) sync(); };
+  // 中身が同じなら、描き直さない。描き直すと、焦点が飛ぶ
+  const show = (next) => {
+    if (contentOf(next) === contentOf(shown)) return false;
+    shown = next;
+    const isFocusLost = draw(next);
+    if (!next) isHovered = false;   // 隠れると、離れた合図が来ないことがある
+    if (isFocusLost) isFocused = false;
+    return isFocusLost;
+  };
+
+  return {
+    push(notice, how) { queue.push(notice, how); sync(); },
+    drop(key) { queue.drop(key); sync(); },
+    clear() { queue.clear(); sync(); },
+    setStatus(status) { queue.setStatus(status); sync(); },
+    enter(pointerType) { if (pointerType !== "touch") { isHovered = true; followHold(); } },   // 指は載せたままにならないので、見ない
+    leave() { isHovered = false; followHold(); },
+    moveFocus(isInside) { isFocused = isInside; followHold(); },
+    hidePage(isHidden) { isPageHidden = isHidden; followHold(); },
+    press() { tell("press", { key: shown.key }); },
+    /** 画面に付いた。付く前に積まれた物も、ここから出る。 */
+    start() { isRunning = true; sync(); },
+    /** 画面から外れた。積んだ物は持ったまま、時計を止める。付け直したら、初めから数え直す。 */
+    stop() {
+      clock.cancel(timer);
+      isRunning = isHovered = isFocused = false;
+      queue.read({ now: clock.now(), isHeld: true });
+    },
+  };
+};
+
+// ---- 要素 ----
+
+const TAG = "konjaku-notice";
+const browserClock = { now: () => performance.now(), after: (ms, run) => setTimeout(run, ms), cancel: (timer) => clearTimeout(timer) };
 const createControl = ({ label, href }) => {
   const control = document.createElement(href ? "a" : "button");
   if (href) control.href = href; else control.type = "button";
   control.className = "notice__action"; control.textContent = label;
   return control;
 };
-const contentOf = (notice) => JSON.stringify(notice && [notice.key, notice.text, notice.action?.label, notice.action?.href]);
 
 /**
- * @param {HTMLElement} el  空の物。出す物が無ければ、隠れる
- * @param {object} parts
- * @param {(key: string) => void} parts.onAction  ボタンを押した。閉じるかは、画面が決める。リンクでは呼ばない
- * @param {(isHeld: boolean) => void} parts.onHold  マウスを載せているか、焦点が中に在るあいだ、true
- * @param {() => void} parts.onFocusLost  焦点の在った物が消えた。戻す先は、画面が決める
+ * 要素を登録する。2 回呼んでもよい。
+ * イベントは、どれも親へは上がらない:
+ *   appear     それが初めて出た。読み上げる合図。detail は { key, text }
+ *   press      ボタンを押した。detail は { key }。閉じるかは、画面が決める（drop）。リンクでは出ない
+ *   focuslost  焦点の在った物が消えた。戻す先は、画面が決める
  */
-const createNotice = (el, { onAction, onHold, onFocusLost }) => {
-  let shown = null, isHovered = false, isFocused = false, wasHeld = false;
+const defineNotice = () => {
+  if (customElements.get(TAG)) return;
+  customElements.define(TAG, class extends HTMLElement {
+    #listening = null;
+    #behavior = createNoticeBehavior({ clock: browserClock, draw: (notice) => this.#draw(notice), tell: (type, detail) => this.dispatchEvent(new CustomEvent(type, { detail })) });
 
-  const reportHold = () => {
-    const isHeld = isHovered || isFocused;
-    if (isHeld === wasHeld) return;
-    wasHeld = isHeld;
-    onHold(isHeld);
-  };
-  // 指は載せたままにならないので、見ない
-  el.addEventListener("pointerenter", (event) => { if (event.pointerType !== "touch") { isHovered = true; reportHold(); } });
-  const leave = () => { isHovered = false; reportHold(); };
-  el.addEventListener("pointerleave", leave);
-  el.addEventListener("focusin", () => { isFocused = true; reportHold(); });
-  el.addEventListener("focusout", (event) => { isFocused = el.contains(event.relatedTarget); reportHold(); });
-  el.addEventListener("click", (event) => { if (event.target.closest("button")) onAction(shown.key); });
-  el.hidden = true;
+    connectedCallback() {
+      this.#listening = new AbortController();
+      const behavior = this.#behavior, listen = (type, run) => this.addEventListener(type, run, { signal: this.#listening.signal });
+      listen("pointerenter", ({ pointerType }) => behavior.enter(pointerType));
+      listen("pointerleave", () => behavior.leave());
+      listen("focusin", () => behavior.moveFocus(true));
+      listen("focusout", ({ relatedTarget }) => behavior.moveFocus(this.contains(relatedTarget)));
+      listen("click", ({ target }) => { if (target.closest("button")) behavior.press(); });
+      behavior.start();
+    }
+    disconnectedCallback() { this.#listening.abort(); this.#behavior.stop(); }
 
-  return {
-    /** 渡された 1 つを出す。null なら隠す。中身が同じなら、触らない。 @param {Notice | Status | null} next */
-    render(next) {
-      if (contentOf(next) === contentOf(shown)) return;
-      const hadFocus = el.contains(document.activeElement);
-      shown = next;
-      const text = document.createElement("span");
-      text.textContent = next?.text ?? "";
-      el.replaceChildren(...(next ? [text] : []), ...(next?.action ? [createControl(next.action)] : []));
-      el.hidden = !next;
-      if (!next) isHovered = false;   // 隠れると、離れた合図が来ないことがある
-      if (hadFocus) isFocused = false;
-      reportHold();
-      if (hadFocus) onFocusLost();
-    },
+    /** 起きたことを積む。同じ話が在れば替わる。 @param {Notice} notice @param {{ isImmediate?: boolean }} [how]  isImmediate なら、出ている物を捨てて、すぐ出す */
+    push(notice, how) { this.#behavior.push(notice, how); }
+    /** その話を外す。 @param {string} key */
+    drop(key) { this.#behavior.drop(key); }
+    /** 出ている物も、待っている物も捨てる。続いていることは残る。 */
+    clear() { this.#behavior.clear(); }
+    /** 続いていること。終わったら null。 @param {Status | null} status */
+    setStatus(status) { this.#behavior.setStatus(status); }
     /** マウスが、ページのどこかの物に入った。載せたまま中身を作り直すと、離れた合図が来ないことがあるので、画面がページ全体で聞いて渡す。 @param {Node} target */
-    notePointerOver(target) { if (!el.contains(target)) leave(); },
-  };
+    notePointerOver(target) { if (!this.contains(target)) this.#behavior.leave(); }
+    /** ページが裏へ回ったか、戻った。裏に在るあいだは閉じない。画面が聞いて渡す。 @param {boolean} isHidden */
+    notePageHidden(isHidden) { this.#behavior.hidePage(isHidden); }
+
+    #draw(notice) {
+      const hadFocus = this.matches(":focus-within"), text = document.createElement("span");
+      text.textContent = notice?.text ?? "";
+      this.replaceChildren(...(notice ? [text] : []), ...(notice?.action ? [createControl(notice.action)] : []));
+      this.hidden = !notice;
+      return hadFocus;
+    }
+  });
 };
 
-export { createNoticeQueue, createNotice };
-globalThis.createNotice = createNotice; globalThis.createNoticeQueue = createNoticeQueue;   // 検査が、import を外して読むための橋
+export { createNoticeQueue, createNoticeBehavior, defineNotice };

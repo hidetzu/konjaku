@@ -1,8 +1,8 @@
-// お知らせの順番待ちと、部品の中身。秒は外から進め、要素は作り物を使う。焦点、マウス、幅は、ブラウザで見る。
-import { afterEach, beforeEach, test } from "node:test";
+// お知らせの順番待ち、振る舞い、要素の中身。秒は外から進め、要素は作り物を使う。焦点、マウス、幅は、ブラウザで見る。
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createNotice, createNoticeQueue } from "../../../public/components/notice/notice.js";
+import { createNoticeBehavior, createNoticeQueue, defineNotice } from "../../../public/components/notice/notice.js";
 
 const saved = { key: "save", text: "保存", action: { label: "見る", href: "./x" }, duration: 600 }, removed = { key: "save", text: "外した", action: { label: "戻す" }, duration: 1000 };
 const here = { key: "here", text: "取れない", duration: 400 }, land = { key: "land", text: "読めない", duration: 400 }, guiding = { key: "guiding", text: "案内" };
@@ -140,85 +140,130 @@ test("何も無ければ、何も出さず、聞き直しも要らない", () =>
   assert.deepEqual(queue.read({ now: 5, isHeld: false }), { shown: null, isNew: false, waitMs: null });
 });
 
-const createElement = (tagName) => ({
-  tagName, hidden: false, children: [], listeners: {}, textContent: "", writes: 0,
-  addEventListener(type, run) { this.listeners[type] = run; },
-  replaceChildren(...children) { this.children = children; this.writes++; },
-  contains(other) { return other === this || this.children.includes(other); },
-  closest(selector) { return selector === this.tagName ? this : null; },
-  set innerHTML(_) { assert.fail("字を HTML として入れた"); },
-});
-beforeEach(() => { globalThis.document = { createElement, activeElement: null }; });
-afterEach(() => { delete globalThis.document; });
-const setUpPart = () => {
-  const el = createElement("p"), told = [];
-  const notice = createNotice(el, { onAction: (key) => told.push(`押した ${key}`), onHold: (isHeld) => told.push(isHeld), onFocusLost: () => told.push("焦点が消えた") });
-  return { el, told, notice, send: (type, given) => el.listeners[type](given),
-    look: () => (el.hidden ? null : el.children.map(({ tagName, type, href, textContent }) => [tagName, type ?? href, textContent])) };
+// ---- 振る舞い。要素の代わりに、描いた字を [時刻, 字] で並べる ----
+const setUpClock = () => {
+  let now = 0, job = null;
+  return { now: () => now, after: (ms, run) => (job = { at: now + ms, run }), cancel: (timer) => { if (job === timer) job = null; }, isWaiting: () => job !== null,
+    pass(ms) { const end = now + ms; while (job && job.at <= end) { const { at, run } = job; job = null; now = at; run(); } now = end; } };
+};
+const setUpBehavior = ({ isStarted = true } = {}) => {
+  const clock = setUpClock(), log = [], told = [], focus = { isInside: false };
+  const notice = createNoticeBehavior({ clock, tell: (type, detail) => told.push([type, detail?.key]),
+    draw: (next) => { log.push([clock.now(), next?.text ?? null]); const isLost = focus.isInside; focus.isInside = false; return isLost; } });
+  if (isStarted) notice.start();
+  log.length = 0;
+  return { ...clock, notice, log, told, focusInside() { focus.isInside = true; notice.moveFocus(true); } };
 };
 
-test("渡された 1 つを、字のまま出す。href が在ればリンク、無ければボタン。null なら隠れる", () => {
-  const { notice, look } = setUpPart();
-  assert.equal(look(), null, "渡す前から、空の黒い箱が出ている");
-  notice.render({ key: "save", text: "<b>保存</b>", action: { label: "<i>見る</i>", href: "./x" }, duration: 1 });
-  assert.deepEqual(look(), [["span", undefined, "<b>保存</b>"], ["a", "./x", "<i>見る</i>"]]);
-  notice.render(removed); assert.deepEqual(look(), [["span", undefined, "外した"], ["button", "button", "戻す"]]);
-  notice.render(guiding); assert.deepEqual(look(), [["span", undefined, "案内"]]);
-  notice.render(null); assert.equal(look(), null);
+test("出して、時間で閉じる。初めて出たときに 1 回だけ言う", () => {
+  const { notice, pass, log, told } = setUpBehavior();
+  notice.setStatus(guiding); notice.push(here); notice.push(saved); pass(9000);
+  assert.deepEqual([log, told], [[[0, "案内"], [0, "取れない"], [400, "保存"], [1000, "案内"]], [["appear", "guiding"], ["appear", "here"], ["appear", "save"]]]);
+  notice.push(land); notice.push(removed, { isImmediate: true }); notice.drop("save"); notice.clear(); notice.setStatus(null);
+  assert.deepEqual(log.slice(4), [[9000, "読めない"], [9000, "外した"], [9000, "案内"], [9000, null]]);
 });
 
-test("中身が同じなら触らない。話か、字か、押せる物が違えば替える", () => {
-  const { el, notice } = setUpPart();
-  notice.render(removed); notice.render({ ...removed, action: { ...removed.action }, duration: 1 }); assert.equal(el.writes, 1);
+test("中身が同じなら描き直さず、数え直しだけする。話か、字か、押せる物が違えば描く", () => {
+  const { notice, pass, log } = setUpBehavior();
+  notice.push(removed); pass(900); notice.push({ ...removed, action: { ...removed.action } }); pass(999);
+  assert.deepEqual(log, [[0, "外した"]]);
   for (const change of [{ key: "x" }, { text: "x" }, { action: { label: "x" } }, { action: { label: "戻す", href: "./y" } }, { action: undefined }]) {
-    const before = el.writes; notice.render({ ...removed, ...change }); assert.equal(el.writes, before + 1, JSON.stringify(change)); notice.render(removed);
+    const before = log.length; notice.push({ ...removed, ...change }, { isImmediate: true }); assert.equal(log.length, before + 1, JSON.stringify(change)); notice.push(removed, { isImmediate: true });
   }
 });
 
-test("ボタンを押すと、いま出ている話を知らせる。字とリンクでは知らせない", () => {
-  const { el, notice, send, told } = setUpPart();
-  notice.render(removed); for (const target of el.children) send("click", { target });
-  notice.render(saved); for (const target of el.children) send("click", { target });
-  assert.deepEqual(told, ["押した save"]);
+test("押されたら、いま出ている話を言う。閉じるのは、画面が外したとき", () => {
+  const { notice, log, told } = setUpBehavior();
+  notice.push(removed); notice.press();
+  assert.deepEqual([log, told], [[[0, "外した"]], [["appear", "save"], ["press", "save"]]]);
 });
 
-test("載せたと焦点は、合わせて 1 つの合図。両方が離れてから、離れたと言う。指は数えない", () => {
-  const { el, notice, send, told } = setUpPart();
-  notice.render(removed);
-  send("pointerenter", { pointerType: "touch" }); assert.deepEqual(told, []);
-  send("pointerenter", { pointerType: "mouse" }); send("focusin", {}); send("pointerleave", {}); assert.deepEqual(told, [true]);
-  send("focusout", { relatedTarget: el.children[1] }); assert.deepEqual(told, [true]);
-  send("focusout", { relatedTarget: null }); assert.deepEqual(told, [true, false]);
+test("載せているか、焦点が在るか、ページが裏に在るあいだは閉じない。すべて離れてから、初めから数える。指は数えない", () => {
+  const { notice, pass, log } = setUpBehavior();
+  notice.push(here); notice.enter("touch"); pass(400); assert.deepEqual(log, [[0, "取れない"], [400, null]], "指で、止まった");
+  notice.push(here); pass(300); notice.enter("mouse"); notice.moveFocus(true); notice.hidePage(true); pass(5000);
+  notice.leave(); pass(5000); notice.moveFocus(false); pass(5000); notice.hidePage(false); pass(9000);
+  assert.deepEqual(log.slice(2), [[400, "取れない"], [16100, null]]);
 });
 
-test("焦点の在る物が替わるか消えると、離れたと言ってから、焦点が消えたと言う。外に在れば言わない", () => {
-  for (const next of [saved, null]) {
-    const { el, notice, send, told } = setUpPart();
-    notice.render(removed); globalThis.document.activeElement = el.children[1]; send("focusin", {});
-    notice.render({ ...removed }); assert.deepEqual(told, [true]);
-    notice.render(next); assert.deepEqual(told, [true, false, "焦点が消えた"]);
-    globalThis.document.activeElement = null; notice.render(guiding); assert.equal(told.length, 3);
+test("焦点の在る物が替わるか消えると、焦点が消えたと言い、次は時間で閉じる。中身が同じか、外に在れば言わない", () => {
+  for (const replace of [(notice) => notice.push(here, { isImmediate: true }), (notice) => { notice.push(here); notice.drop("save"); }]) {
+    const { notice, pass, log, told, focusInside } = setUpBehavior();
+    notice.push(removed); focusInside(); notice.push({ ...removed }); pass(5000); told.length = 0;
+    replace(notice); assert.deepEqual(told, [["focuslost", undefined], ["appear", "here"]]);
+    pass(9000); assert.deepEqual([log, told.length], [[[0, "外した"], [5000, "取れない"], [5400, null]], 2]);
   }
 });
 
-test("載せたまま隠れたら、離れたと言う。載せたまま替わったら、載せたまま", () => {
-  const { notice, send, told } = setUpPart();
-  notice.render(removed); send("pointerenter", { pointerType: "mouse" });
-  notice.render(here); assert.deepEqual(told, [true]);
-  notice.render(null); assert.deepEqual(told, [true, false]);
+test("載せたまま隠れたら、離れたことにする。載せたまま替わったら、載せたまま", () => {
+  const { notice, pass, log } = setUpBehavior();
+  notice.push(removed); notice.enter("mouse"); notice.push({ ...here, key: "save" }); pass(5000); notice.drop("save");
+  notice.push(land); pass(9000);
+  assert.deepEqual(log, [[0, "外した"], [0, "取れない"], [5000, null], [5000, "読めない"], [5400, null]]);
 });
 
-test("載せたまま替わり、離れた合図が無いまま外の物に入っても、離れたと言い、時間で閉じる", () => {
-  const { act, pass, hold, log } = setUp(), el = createElement("p"), told = [];
-  const notice = createNotice(el, { onAction() {}, onHold: (isHeld) => { told.push(isHeld); hold(isHeld); }, onFocusLost() {} });
-  const enter = (target) => notice.notePointerOver(target), outside = createElement("div");
-  act((queue) => queue.push(saved)); notice.render(saved); enter(outside); assert.deepEqual(told, [], "載せていないのに、知らせた");
-  el.listeners.pointerenter({ pointerType: "mouse" }); pass(1000);
-  act((queue) => queue.push(removed)); notice.render(removed); enter(el.children[0]); enter(el); pass(5000);
-  assert.deepEqual([told, log], [[true], [[0, "保存"], [1000, "外した"]]], "載せているのに、離れたと言ったか、閉じた");
-  enter(outside); pass(9000);
-  assert.deepEqual([told, log.slice(2)], [[true, false], [[7000, null]]], "外に入っても、離れたと言わないか、閉じない");
-  enter(outside); el.listeners.pointerleave({}); assert.equal(told.length, 2, "離れたと、2 度言った");
+test("付く前に積んだ物は、付いてから出る。外れたら時計を残さず、付け直すと、初めから数え直す", () => {
+  const { notice, pass, log, told, isWaiting } = setUpBehavior({ isStarted: false });
+  notice.push(here); pass(5000); assert.deepEqual([log, told, isWaiting()], [[], [], false]);
+  notice.start(); pass(300); notice.enter("mouse"); notice.leave(); notice.stop(); assert.equal(isWaiting(), false);
+  notice.push(land); pass(5000); notice.start(); pass(9000);
+  assert.deepEqual([log, told], [[[5000, "取れない"], [10700, "読めない"], [11100, null]], [["appear", "here"], ["appear", "land"]]]);
+});
+
+// ---- 要素。作り物の HTMLElement の上に作る ----
+const createPart = (tagName) => ({ tagName, textContent: "", closest(selector) { return selector === this.tagName ? this : null; }, set innerHTML(_) { assert.fail("字を HTML として入れた"); } });
+const defineInNode = (t) => {
+  const defined = new Map();
+  class FakeElement {
+    hidden = false; children = []; listeners = new Map(); told = []; hasFocus = false;
+    addEventListener(type, run, { signal }) { this.listeners.set(type, run); signal.addEventListener("abort", () => this.listeners.delete(type)); }
+    replaceChildren(...children) { this.children = children; this.hasFocus = false; }
+    contains(other) { return other === this || this.children.includes(other); }
+    matches(selector) { assert.equal(selector, ":focus-within"); return this.hasFocus; }
+    dispatchEvent({ type, detail, bubbles }) { this.told.push([type, detail?.key, bubbles]); }
+    send(type, given = {}) { this.listeners.get(type)?.(given); }
+  }
+  const given = { HTMLElement: FakeElement, document: { createElement: createPart }, customElements: { get: (tag) => defined.get(tag), define: (tag, one) => { assert.ok(!defined.has(tag)); defined.set(tag, one); } } };
+  Object.assign(globalThis, given); t.after(() => { for (const name of Object.keys(given)) delete globalThis[name]; });
+  let now = 0; t.mock.timers.enable({ apis: ["setTimeout"] }); t.mock.method(performance, "now", () => now);
+  defineNotice(); defineNotice();
+  const el = new (defined.get("konjaku-notice"))(); el.connectedCallback(); t.after(() => el.disconnectedCallback());
+  return { el, pass: (ms) => { now += ms; t.mock.timers.tick(ms); }, look: () => (el.hidden ? null : el.children.map(({ tagName, type, href, textContent }) => [tagName, type ?? href, textContent])) };
+};
+
+test("要素: 1 つを、字のまま出す。href が在ればリンク、無ければボタン。無ければ隠れる", (t) => {
+  const { el, look } = defineInNode(t);
+  assert.equal(look(), null, "積む前から、空の黒い箱が出ている");
+  el.push({ key: "save", text: "<b>保存</b>", action: { label: "<i>見る</i>", href: "./x" }, duration: 9 });
+  assert.deepEqual(look(), [["span", undefined, "<b>保存</b>"], ["a", "./x", "<i>見る</i>"]]);
+  el.push(removed); assert.deepEqual(look(), [["span", undefined, "外した"], ["button", "button", "戻す"]]);
+  el.setStatus(guiding); el.drop("save"); assert.deepEqual(look(), [["span", undefined, "案内"]]);
+  el.setStatus(null); assert.equal(look(), null);
+});
+
+test("要素: ボタンを押したときだけ、押したと言う。字とリンクでは言わない。イベントは親へ上がらない", (t) => {
+  const { el } = defineInNode(t);
+  el.push(saved); for (const target of el.children) el.send("click", { target });
+  el.push(removed); for (const target of el.children) el.send("click", { target });
+  assert.deepEqual(el.told, [["appear", "save", false], ["appear", "save", false], ["press", "save", false]]);
+});
+
+test("要素: 焦点が中で移っても、離れたことにしない。焦点の在る物が替わると、焦点が消えたと言う", (t) => {
+  const { el, pass, look } = defineInNode(t);
+  el.push(removed); el.hasFocus = true; el.send("focusin"); el.send("focusout", { relatedTarget: el.children[1] });
+  pass(5000); assert.ok(look(), "焦点が在るのに閉じた");
+  el.push(here, { isImmediate: true }); assert.deepEqual(el.told.slice(1), [["focuslost", undefined, false], ["appear", "here", false]]);
+  el.send("focusin"); el.send("focusout", { relatedTarget: null }); el.notePageHidden(true); pass(5000); assert.ok(look(), "ページが裏に在るのに閉じた");
+  el.notePageHidden(false); pass(here.duration); assert.equal(look(), null, "戻っても閉じない");
+});
+
+test("要素: 載せたまま替わり、離れた合図が無くても、外の物に入ったと渡されれば閉じる", (t) => {
+  const { el, pass, look } = defineInNode(t), outside = createPart("div");
+  el.push(saved); el.send("pointerenter", { pointerType: "mouse" }); el.push(removed);
+  el.notePointerOver(el.children[0]); el.notePointerOver(el); pass(5000); assert.ok(look(), "載せているのに閉じた");
+  el.notePointerOver(outside); pass(removed.duration); assert.equal(look(), null, "外に入っても閉じない");
+  el.push(here); el.disconnectedCallback(); pass(5000); assert.deepEqual([look().length, el.listeners.size], [1, 0], "外れたのに、時計か聞き手が残った");
+  el.connectedCallback(); pass(here.duration); assert.equal(look(), null, "付け直しても、動かない");
 });
 
 test("部品が付ける class は、部品の CSS に在る", () => {
