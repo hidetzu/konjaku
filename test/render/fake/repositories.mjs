@@ -26,13 +26,13 @@ const tell = (message) => {
 // flying は、頼まれて、まだ返していない数。同じ頼みが重なったら、本物は 1 回にまとめるので、届き方も 1 回だけ聞いて分け合う
 const replies = globalThis.fakeReplies = { flying: 0 }, asking = new Map();
 const askDelivery = async (name, text) => await globalThis.askDelivery?.(name, text) ?? {};
-const waitRelease = (name) => globalThis.waitRelease(name);
+const waitRelease = (name, text) => globalThis.waitRelease(name, text);
 const deliver = (source, methods) => Object.fromEntries(Object.entries(methods).map(([method, read]) => [method, async (...given) => {
   const name = `${source}.${method}`, text = JSON.stringify(given), key = `${name} ${text}`, shared = asking.get(key) ?? { plan: askDelivery(name, text), count: 0 };
   asking.set(key, shared); shared.count++; replies.flying++;
   try {
     const plan = await shared.plan;
-    if (plan.isHeld) await waitRelease(name);
+    if (plan.isHeld) await waitRelease(name, text);
     return await read(plan, ...given);
   } catch (error) { throw tell(`${name}: ${error.message}`); } finally { replies.flying--; if (!--shared.count) asking.delete(key); }
 }]));

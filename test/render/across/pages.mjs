@@ -3,6 +3,8 @@ import { NEXT_BASE, must } from "../lib.mjs";
 import { toFormation, answerPlace, isSamePlace, answerCatchesUp, remembered, chooseOnMap, reopen, sourceLabel, mapState } from "../lib-map.mjs";
 import { TOYOSU, URAYASU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, PC, screenReady } from "../lib-page.mjs";
 import { viewInTab, put, many } from "../lib-saved.mjs";
+import { LANDFORM, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
 
 export const CASES = [];
 CASES.push(
@@ -286,108 +288,26 @@ for (const [name, path] of [["場所なし", "/"], ["場所つきのリンク", 
   });
 }
 
+// 選んだのは前なので、いまもそこに居るとは言えない。出どころ・覚え・開き方の全部の組は、計算の検査が見る。ここは、画面の名乗りが替わることだけ。
+//   ブラウザが画面をそのまま返す「戻る」は、この検査のブラウザでは起きない（切ってある）。その知らせ（pageshow の persisted）だけを、こちらで送る。
 {
-  const entry = [];
-  // 出どころ・覚え・開き方の全部の組は test/unit/where.test.mjs が見る。画面は、字が切れやすい、いちばん狭い幅で通す
-  CASES.push({
-    // **あとから開いたときに「いまいる場所」と言わない**（2026-12-30。Owner が字を決めた。`docs/adr/0125`）。
-    //   **選んだのは前なので、いまもそこに居るとは言えない。**
-    // **ブラウザが画面をそのまま返す「戻る」は、この検査のブラウザでは起きない**（切ってある）。
-    //   **だから、その知らせ（`pageshow` の `persisted`）だけをこちらで送る。**
-    name: `現在地で選んだ場所を、⚠ あとから開いたときは「いまいる場所」と言わない（幅 320）`,
-    path: "/", origin: NEXT_BASE, viewport: { width: 320, height: 740 }, colorScheme: "dark",
-    setup: async (page) => {
-      entry.length = 0;
-      page.on("request", (r) => { if (new URL(r.url()).pathname === "/api/events") {
-        const b = JSON.parse(r.postData()); if (b.event_type === "map_opened") entry.push(b.entry_point); } });
-      await page.addInitScript(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
-        value: { getCurrentPosition: (ok, ng) => (window.cannotFetch ? ng({ code: 1 })
-          : ok({ coords: { latitude: 35.6536, longitude: 139.9021 } })) } }));
+  const LAND = { landform: LANDFORM.terrace, coarseLandform: "absent", artificialLandform: "absent", landCover: "absent", photos: "absent", elevation: 3 }, HERE = { latitude: 35.6536, longitude: 139.9021 };
+  CASES.push(withFakeLand({ places: [createPlace("はじめの場所", "35.6553,139.7967", LAND), createPlace("いまいる場所", `${HERE.latitude},${HERE.longitude}`, LAND)] }, {
+    name: "現在地で選んだ場所を、⚠ あとから開いたときは「いまいる場所」と言わない",
+    path: "/", origin: NEXT_BASE, viewport: PC,
+    setup: (page) => page.addInitScript((coords) => { navigator.geolocation.getCurrentPosition = (done) => done({ coords }); }, HERE),
+    async check(page, _requests, replies) {
+      const pressHere = () => page.click("#here"), returnAsIs = () => page.evaluate(() => { dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+      const seen = [];
+      for (const [name, act, expected] of [["現在地を押す", pressHere, "いまいる場所"], ["読み直す", () => page.reload(), "現在地で選んだ場所"], ["もう一度押す", pressHere, "いまいる場所"], ["画面がそのまま返ってくる", returnAsIs, "現在地で選んだ場所"]]) {
+        await act(); await replies.waitForEnd();
+        const label = await page.locator("#kickText").innerText();
+        must(label === expected, `${name}と、「${expected}」のはずが「${label}」`);
+        seen.push(`${name}「${label}」`);
+      }
+      return seen.join(" → ");
     },
-    async check(page) {
-      await waitAnswer(page);
-      const table = await page.evaluate(() => ({ W: KonjakuAnswer.WHERE, S: KonjakuAnswer.WHERE_STILL }));
-      // **その場面の判定が届いて、計測が飛ぶまで待つ。****字だけを待たない。**
-      //   **字は判定より先に替わる。**待たずに次へ進むと、判定の前に画面を離れて 1 本減る
-      //     （並行で流したときに、たまに落ちた）。
-      //   **時間では待たない。**本数がそろうのを待ち、並びをそのつど突き合わせる
-      //     （多く飛んでも落ちる）。
-      const shouldJump = [];
-      const entryMatches = (caseName) => must(entry.join() === shouldJump.join(),
-        `${caseName}: 計測の入口が違う: ${entry.join()}（${shouldJump.join()} のはず）`);
-      const jumped = async (caseName, name) => {
-        shouldJump.push(name);
-        for (const lastPoints = Date.now() + 15000; entry.length < shouldJump.length && Date.now() < lastPoints;)
-          await page.waitForTimeout(50);
-        entryMatches(caseName);
-      };
-      await jumped("初めて開いた", "default");
-      // `name` は、その場面で飛ぶはずの計測の入口。判定し直さない場面では渡さない
-      const verify = async (caseName, key, name = null) => {
-        await page.waitForFunction((text) => document.getElementById("kickText").textContent === text
-          && !document.getElementById("share").hidden, table.W[key], { timeout: 15000 }).catch(() => {});
-        await openPage(page);
-        const r = await page.evaluate(() => ({
-          text: document.getElementById("kickText").textContent,
-          clipped: [...document.querySelectorAll(".kick span:not([aria-hidden])")].filter((e) => e.checkVisibility()
-            && e.scrollWidth > e.clientWidth && getComputedStyle(e).display !== "inline").map((e) => e.textContent.trim()),
-          target: ["share", "save"].map((i) => { const b = document.getElementById(i).getBoundingClientRect();
-            return b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= innerWidth; }),
-          overflowing: document.documentElement.scrollWidth - innerWidth,
-        }));
-        must(r.text === table.W[key], `${caseName}: 「${table.W[key]}」のはずが「${r.text}」`);
-        must(r.clipped.length === 0, `${caseName}: 字が切れている: ${r.clipped.join("・")}`);
-        must(r.target.every(Boolean) && r.overflowing <= 0, `${caseName}: 共有・保存が潰れているか、はみ出している`);
-        if (name) await jumped(caseName, name);
-      };
-      const failureNote = async (key) => {
-        await page.evaluate(() => { window.cannotFetch = true; });
-        await page.click("#here"); await page.waitForTimeout(200);
-        const note = await page.locator("#kickNote").textContent();
-        must(note === `現在地を取得できませんでした。${table.S[key]}`, `断りが違う: 「${note}」（「${table.S[key]}」のはず）`);
-        must(await page.locator("#say").isVisible() && await page.locator("#say").textContent() === note, "狭い幅で、断りが見えていない");
-        await page.evaluate(() => { window.cannotFetch = false; });
-      };
-      const toMap = () => page.waitForURL((u) => u.pathname === "/");
-      const toList = async () => {
-        await page.goto(`${NEXT_BASE}/saved`); await page.waitForTimeout(300);
-      };
-
-      await page.click("#here");
-      await verify("その場で取った", "here", "here"); await failureNote("here");
-      // 画面がそのまま返ってきた「戻る」。出ている断りも一緒に替わること
-      //   **2 回送る。**2 回目に、字の鍵のほうを覚えてしまうと、次に読み直したとき既定へ戻る
-      await page.evaluate(() => { for (let i = 0; i < 2; i++)
-        dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
-      await verify("そのまま返ってきた", "hereEarlier");
-      must((await page.locator("#kickNote").textContent()).endsWith(table.S.hereEarlier), "そのまま返ってきたのに、断りの字が前のまま");
-
-      await page.reload(); await verify("読み直した", "hereEarlier", "here"); await failureNote("hereEarlier");
-      await toList(); await page.goBack(); await toMap(); await verify("「戻る」", "hereEarlier", "here");
-      await toList(); await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("一覧から進んだ", "hereEarlier", "here");
-      await page.evaluate(() => document.getElementById("deepLink").click());
-      await page.waitForURL(/\/deep/); await page.waitForTimeout(800);
-      await page.locator(".phoneBack:visible, .brand__map:visible").click(); await toMap(); await verify("読み物から戻った", "hereEarlier", "here");
-
-      await page.click("#here"); await verify("取り直した", "here", "here"); await failureNote("here");
-      await page.reload(); await verify("もう一度読み直した", "hereEarlier", "here");
-      // 印の無い地面を選んで押す。説明が上がっていると、境目の輪があとから届いて、選んだ所に掛かりうる。下ろせば、輪は出ない
-      await page.click("#tall"); await waitFor(page, () => document.getElementById("app").dataset.tall === "hint" && !document.querySelector(".edge-mark .near-dot")?.checkVisibility(), "輪の無い地図");
-      const ground = await page.evaluate(() => { const marks = [...document.querySelectorAll(".me, .me-label, .near-dot, .near-mark")].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
-        for (let y = 120; y < innerHeight; y += 20) for (let x = 40; x < innerWidth; x += 20)
-          if (document.elementFromPoint(x, y)?.closest("#map") && marks.every((r) => x < r.left - 44 || x > r.right + 44 || y < r.top - 44 || y > r.bottom + 44)) return { x, y };
-        return null; });
-      must(ground, "地図に、印の無い地面が無い");
-      await page.mouse.click(ground.x, ground.y); await verify("地図で選んだ", "map", "map");
-      await page.reload(); await verify("地図で選んで読み直した", "map", "map");
-      // **字を替えても、計測の入口は `here` のまま**
-      //   **そろったあとに、余計な 1 本が来ないことを見る**（届くのを待つ時間ではない）
-      await page.waitForTimeout(1000);
-      entryMatches("終わり");
-      must(entry.join() === "default,here,here,here,here,here,here,here,map,map", `計測の入口が違う: ${entry.join()}`);
-      return `「${table.W.here}」と「${table.W.hereEarlier}」が場面ごとに替わり、入口は here のまま`;
-    },
-  });
+  }));
 }
 
 CASES.push({

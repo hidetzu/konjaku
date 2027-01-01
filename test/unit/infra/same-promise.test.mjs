@@ -256,7 +256,7 @@ test("地形の区分の表を読めないとき: 本物と同じく、範囲は
 // 届き方は、土地の書き方とは別に書く。画面の代わりに、口を受け取るだけの物を渡す
 test("作り物の届き方: 止めて放す・途中から読めない・1 回目だけ読めない・逆の順", async () => {
   const names = ["askDelivery", "waitRelease"], page = { exposeFunction: async (name, run) => { globalThis[name] = run; }, addInitScript: async () => {}, on() {}, context: () => ({ addInitScript: async (run, land) => run(land) }) };
-  const land = { landform: 10301, landCover: PADDY, photos: "ok" }, open = async () => ({ ...openFake(land), replies: await createReplies(page, { places: createPlace("ここ", AT, land) }) }), tick = () => new Promise((done) => setTimeout(done, 5));
+  const land = { landform: 10301, landCover: PADDY, photos: "ok" }, open = async (addresses = {}) => ({ ...openFake(land), replies: await createReplies(page, { places: createPlace("ここ", AT, land), addresses }) }), tick = () => new Promise((done) => setTimeout(done, 5));
   const errorsOf = ({ maps }) => maps.map(({ errorCode }) => errorCode);
   try {
     { const { photos, landCovers, replies } = await open(), held = replies.hold("photos"); let answer = null;
@@ -264,6 +264,13 @@ test("作り物の届き方: 止めて放す・途中から読めない・1 回�
       assert.equal((await landCovers.findAt(POINT)).state, "ok", "止めていない口は、すぐ返る");
       await tick(); assert.equal(answer, null, "止めたのに返った");
       held.release(); await reading; assert.equal(answer.state, "ok"); }
+    { const { addresses, replies } = await open({ "古町": [], "新町": [], "町": [] }), held = ["古町", "新町"].map((query) => replies.hold("addresses", { query })), arrived = [];
+      const search = (query) => addresses.searchAddress(query).then(() => { arrived.push(query); });
+      const reading = [search("古町"), search("新町"), search("町")];
+      await tick(); assert.deepEqual(arrived, ["町"], "字を決めた止めは、その字の頼みだけに掛かる");
+      held[0].release(); await reading[0]; await tick(); assert.deepEqual(arrived, ["町", "古町"], "片方だけ放せる");
+      held[1].release(); await reading[1];
+      const all = replies.hold("addresses"), last = search("町"); await tick(); assert.equal(arrived.length, 3, "字を付けなければ、どの字も止まる"); all.release(); await last; }
     { const { landCovers, replies } = await open(), held = replies.hold("landCover.readWithin", { after: 1 }), maps = [];
       const reading = landCovers.readWithin(NEAR, { signal: NEVER, onMap: (map) => maps.push(map) });
       await tick(); assert.equal(maps.length, 1, "1 枚届いた所で止まる");
@@ -282,7 +289,7 @@ test("作り物の届き方: 止めて放す・途中から読めない・1 回�
       assert.deepEqual(count("photos", "landform", "landform.findAt", "landform.readWithin", "monuments"), [3, 2, 1, 0, 0]); assert.throws(() => replies.countAsked("photo"), /知らない口/); }
     { const { landforms, replies } = await open(), table = replies.breakTable("timeout"); assert.equal((await landforms.findAt(POINT, "detailed")).errorCode, "timeout"); table.restore(); assert.equal((await landforms.findAt(POINT, "detailed")).state, "ok"); }
     { const { replies } = await open();
-      for (const [write, why] of [[() => replies.hold("photo"), "知らない口 photo"], [() => replies.hold("photos", { after: 1 }), "知らない口"], [() => replies.failOnce("photos", "timout"), "timout"], [() => replies.breakAfter("landCover.findAt", 1, "timeout"), "知らない口"],
+      for (const [write, why] of [[() => replies.hold("photo"), "知らない口 photo"], [() => replies.hold("photos", { after: 1 }), "知らない口"], [() => replies.hold("photos", { query: "古町" }), "検索の字は付けられない"], [() => replies.failOnce("photos", "timout"), "timout"], [() => replies.breakAfter("landCover.findAt", 1, "timeout"), "知らない口"],
         [() => replies.breakAfter("landCover", 1), "知らないわけの名"], [() => replies.breakTable("notFound"), "notFound"], [() => replies.reverse("photos"), "知らない口"]]) assert.throws(write, (error) => error.message.includes(why), why);
       await assert.rejects(createReplies(page), /土地を渡していない/); }
     { const { landCovers, replies } = await open(), read = (onMap) => landCovers.readWithin(NEAR, { signal: NEVER, onMap }), boundsOf = ({ maps }) => plain(maps.map(({ value }) => value.bounds));
