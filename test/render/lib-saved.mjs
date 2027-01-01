@@ -6,9 +6,51 @@ import { NEXT_BASE, must } from "./lib.mjs";
 import { fakeDb } from "../handoff-fake-d1.mjs";
 import WORKER_NEXT from "../../server/worker.js";
 import { SP, waitFor, waitAnswer } from "./lib-page.mjs";
+import { createReplies } from "./fake/replies.mjs";
 
 // リンクで渡す道は、「別の端末に共有」を押すと出る板に、合言葉と並んでいる。
 //   板を出したまま同じ画面を開き直すと、板は出たまま（saved-page.js）。そのときは、押さずに使う。
+// 画面が全部終わるまで待つ口を、page.waitForEnd に置く。setup の始めで呼ぶ。本番の入口のまま使い、作り物の土地は読まれない。
+//   共有や写しを偽物に替える検査では、替える前に呼ぶ。あとだと、終わらせずに置く偽物まで待つ。
+export const watchEnd = async (page) => { page.waitForEnd = (await createReplies(page, { places: [] })).waitForEnd; };
+
+// 途中に許す姿を、出てよい順に並べる。同じ所に留まるか、先へ進むのはよい。1 度出た物が消えて、前の姿へ戻ったら落とす。1 回の見張りごとに作る
+export const inOrder = (...steps) => {
+  let at = 0;
+  return (seen) => { const next = steps.findIndex((isStep, i) => i >= at && isStep(seen)); if (next >= 0) at = next; return next >= 0; };
+};
+
+// 別の端末へ渡す板の、いまの姿。終わりも途中も、これで読む（watchDrawn の読み方）。板の無いページと、部品がそろう前は null
+export const lookSheet = () => {
+  const $ = (id) => document.getElementById(id), board = $("code"), note = $("codeNote"), entry = $("crossDev"), overflow = document.documentElement.scrollWidth - innerWidth;
+  if (!board || !note || !entry) return null;
+  if (!board.checkVisibility()) return { isOpen: false, isEntryShown: entry.checkVisibility(), overflow };
+  const area = board.getBoundingClientRect(), said = note.getBoundingClientRect(), word = $("codeWord"), wordArea = word.getBoundingClientRect(), text = (id) => $(id).textContent.trim();
+  const top = Math.max(0, area.top), bottom = Math.min(innerHeight, area.bottom);
+  // 板の中で見えているボタンの、真ん中に別の物が在るか。送らないと見えない分は数えない
+  const covered = ["byCode", "handOut", "handCopy"].filter((id) => {
+    const button = $(id), { left, right, top: from, bottom: to } = button.getBoundingClientRect(), x = (left + right) / 2, y = (from + to) / 2;
+    return button.checkVisibility() && y > top && y < bottom && !button.contains(document.elementFromPoint(x, y));
+  });
+  return { isOpen: true, isEntryShown: entry.checkVisibility(), overflow, note: note.textContent, role: note.getAttribute("role"),
+    isNoteInside: said.top >= top && said.bottom <= bottom && said.left >= 0 && said.right <= innerWidth,
+    isCut: note.scrollWidth > note.clientWidth || note.scrollHeight > note.clientHeight + 1 || board.scrollWidth > board.clientWidth,
+    buttons: ["byCodeText", "handOutText", "handCopyText"].map((id) => $(id).textContent).join("、"), covered,
+    isWaysShown: $("codeWays").checkVisibility(), isLinkShown: $("handOut").checkVisibility(), linkHeight: Math.round($("handOut").getBoundingClientRect().height),
+    isCodeShown: $("codeBody").checkVisibility(), word: text("codeWord"), address: text("codeUrl"), left: text("codeLeft"),
+    wordSize: Math.round(parseFloat(getComputedStyle(word).fontSize)), isWordInside: wordArea.top >= 0 && wordArea.bottom <= innerHeight };
+};
+// 板が出ているあいだ、いつも成り立つこと。notes は、出ていてよい知らせ。合言葉を出す段に居てよいのは、isCodeFine のときだけ
+const isIssued = (r) => /^[0-9A-HJKMNP-TV-Z]{8}$/.test(r.word) && /^あと .+使えます$/.test(r.left);
+export const isSheetFine = ({ notes = [""], isCodeFine = isIssued } = {}) => (r) => !r?.isOpen || (notes.includes(r.note) && r.role === "status" && (!r.note || r.isNoteInside) && !r.isCut && !r.covered.length
+  && /^(合言葉で共有|用意しています)、リンクを送る、リンクをコピー$/.test(r.buttons) && (r.isCodeShown ? !r.isWaysShown && isCodeFine(r) : r.isWaysShown && r.isLinkShown));
+
+// 一覧の画面を開き、最後まで始まるのを待つ
+export const openList = async (page) => {
+  await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
+  await waitFor(page, () => document.documentElement.dataset.started === "", "一覧の画面の始まり");
+};
+
 export async function openLinkRoute(page) {
   if (!await page.locator("#code").isVisible()) await page.locator("#crossDev").click();
   await waitFor(page, () => document.getElementById("handOut").checkVisibility(), "リンクを送るボタン");
