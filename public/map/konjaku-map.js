@@ -1,5 +1,5 @@
-// 地図 <konjaku-map>。選んだ場所を真ん中に、空中写真と、その場所の ● を置く。
-//   何枚届いたかを数で知らせる。字、答え、見かた、写真の住所、画面の幅は知らない。id を持たず、1 画面に何枚も置ける。
+// 地図 <konjaku-map>。選んだ場所を真ん中に、空中写真と、その場所の ●、出典を置く。
+//   何枚届いたかを数で知らせる。答え、見かた、写真の住所、画面の幅は知らない。id を持たず、1 画面に何枚も置ける。
 //   中は 2 つ。振る舞い（何を敷くか、どの返事を数えるか。DOM を知らない）と、要素（DOM に触るのはここだけ。決めない）。
 //   readonly は、利用者のクリック・指・矢印キーで動かない形。指はブラウザに任せ、ページの送りを止めない。画面からの頼みは効く。
 //   いまは、この形だけ。readonly の無い形の操作は、まだ無い。
@@ -8,6 +8,7 @@
 // 環境: import は、ブラウザと Node。defineMap は、ブラウザだけ
 
 import * as KonjakuGeo from "../domain/point/geo.js";
+import { toMapCredit } from "../text/map-credit.js";
 import { centerWindow, layTiles, pixelAt } from "./map-range.js";
 
 /**
@@ -37,7 +38,7 @@ const layStretched = (frame, zoom) => layTiles(frame, zoom).map(({ x, y, left, t
 
 /**
  * @param {object} ports
- * @param {(tiles: Tile[], aimY: number | null) => void} ports.draw  いま要る絵の全部と、印の高さ。同じ 1 枚は、同じ物を渡す。もう在る絵は、この中で arrive を呼んでよい
+ * @param {(shown: { tiles: Tile[], aimY: number | null, credit: string }) => void} ports.draw  いま要る絵の全部、印の高さ、出典。同じ 1 枚は、同じ物を渡す。もう在る絵は、この中で arrive を呼んでよい
  * @param {() => Size} ports.measure  器の大きさ。覚えておくと、高さと印が一緒に替わったときに、要らない枚まで頼む
  * @param {(detail: PhotoArrive) => void} ports.tell
  */
@@ -69,7 +70,7 @@ const createMapBehavior = ({ draw, measure, tell }) => {
     }
     tiles = next;
     isDrawing = true;
-    try { draw([...tiles.values()], aimY); } finally { isDrawing = false; }
+    try { draw({ tiles: [...tiles.values()], aimY, credit: toMapCredit({ hasPhoto: !!photo }) }); } finally { isDrawing = false; }
     report();
   };
 
@@ -100,15 +101,16 @@ const createMapBehavior = ({ draw, measure, tell }) => {
 // ---- 要素 ----
 
 const TAG = "konjaku-map";
-const createPart = (className, style) => {
+const createPart = (className, style, ...inside) => {
   const part = document.createElement("div");
-  part.className = className; part.style.cssText = `position:absolute;${style}`;
+  part.className = className; part.style.cssText = style; part.append(...inside);
   return part;
 };
 
 /**
  * 要素を登録する。2 回呼んでもよい。
  * 属性（付けたときに読む）:
+ *   readonly        利用者の操作では動かない。出典は、一覧へのリンクを 1 本出す
  *   loading="lazy"  見えるまで頼まない
  *   label="…"       ● の上に出す札の字。無ければ ● だけ
  * イベント（親へは上がらない）:
@@ -120,26 +122,30 @@ const defineMap = () => {
     #images = new Map();
     #photoLayer = null;
     #marks = [];
+    #credit = null;
+    #boxes = [];   // 下が絵、上が印と出典。重なりは、この 2 つの順だけで決まる。絵を足すときは、下へ
     #listening = null;
     #sizes = null;
-    #behavior = createMapBehavior({ draw: (tiles, aimY) => this.#draw(tiles, aimY), measure: () => ({ width: this.clientWidth, height: this.clientHeight }),
+    #behavior = createMapBehavior({ draw: (shown) => this.#draw(shown), measure: () => ({ width: this.clientWidth, height: this.clientHeight }),
       tell: (detail) => this.dispatchEvent(new CustomEvent("photo-arrive", { detail })) });
 
     connectedCallback() {
-      const label = this.getAttribute("label"), mark = "left:50%;transform:translate(-50%,-50%);pointer-events:none";
+      const label = this.getAttribute("label"), whole = "position:absolute;inset:0";
       this.#listening = new AbortController();
-      this.#photoLayer = createPart("layer", "inset:0;overflow:hidden");
+      this.#photoLayer = createPart("layer", `${whole};overflow:hidden`);
       this.#photoLayer.dataset.layer = "photo";
-      this.#marks = [createPart("me", mark)];
-      if (label !== null) { this.#marks.push(createPart("me-label", "")); this.#marks[1].textContent = label; }
-      this.append(this.#photoLayer, ...this.#marks);
+      this.#marks = [createPart("me", "position:absolute;left:50%;transform:translate(-50%,-50%)")];
+      if (label !== null) { this.#marks.push(createPart("me-label", "position:absolute", label)); }
+      this.#credit = createPart("", "pointer-events:auto");
+      this.#boxes = [createPart("", whole, this.#photoLayer), createPart("", `${whole};pointer-events:none`, ...this.#marks, this.#credit)];
+      this.append(...this.#boxes);
       this.#sizes = new ResizeObserver(() => this.#behavior.resize());
       this.#sizes.observe(this);
       this.#behavior.start();
     }
     disconnectedCallback() {
       this.#listening.abort(); this.#sizes.disconnect(); this.#behavior.stop();
-      for (const part of [this.#photoLayer, ...this.#marks]) part.remove();
+      for (const box of this.#boxes) box.remove();
       this.#images.clear();
     }
 
@@ -152,7 +158,8 @@ const defineMap = () => {
     /** 読めなかった絵だけを、頼み直す。 */
     reloadPhoto() { this.#behavior.reload(); }
 
-    #draw(tiles, aimY) {
+    #draw({ tiles, aimY, credit }) {
+      if (this.hasAttribute("readonly") && this.#credit.innerHTML !== credit) this.#credit.innerHTML = credit;   // 同じなら書き直さない。焦点が飛ぶ
       for (const mark of this.#marks) mark.style.top = aimY === null ? "50%" : `${aimY}px`;
       for (const tile of tiles) {
         const image = this.#images.get(tile) ?? this.#request(tile);

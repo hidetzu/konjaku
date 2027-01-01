@@ -14,9 +14,10 @@ import * as KonjakuNearMap from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
 import * as KonjakuEsc from "../../text/escape-html.js";
 import * as KonjakuLandNames from "../../text/land-names.js";
+import { creditTag } from "../../text/map-credit.js";
 
-/** root は読み物の器。tilesUrl は地理院タイルの住所の頭。say・layImage・creditTag は、読み物の節が一緒に使う道具 */
-const createNearSection = (root, { tilesUrl, say, layImage, creditTag }) => {
+/** root は読み物の器。tilesUrl は地理院タイルの住所の頭。say・layImage は、読み物の節が一緒に使う道具 */
+const createNearSection = (root, { tilesUrl, say, layImage }) => {
   const $ = (id) => root.querySelector(`#${id}`), { esc } = KonjakuEsc;
   const nearSec = $("nearSec"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems");
   const borderNote = $("borderNote"), monLead = $("monLead"), nearFrom = $("nearFrom");

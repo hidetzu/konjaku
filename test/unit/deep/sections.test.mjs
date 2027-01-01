@@ -7,11 +7,21 @@ import { createWhySection } from "../../../public/pages/deep/why.js";
 
 // 子の並びと、押したときの動きだけを持つ、偽の要素
 class FakeElement {
-  kids = []; parent = null; hidden = false; textContent = ""; innerHTML = ""; attributes = {};
-  classList = { toggle() {} };
+  kids = []; parent = null; hidden = false; textContent = ""; attributes = {}; style = {}; listeners = {}; found = {}; html = "";
+  classes = new Set();
+  classList = { toggle() {}, add: (name) => this.classes.add(name), remove: (name) => this.classes.delete(name) };
+  get className() { return [...this.classes].join(" "); }
+  set className(names) { this.classes = new Set(names.split(" ").filter(Boolean)); }
+  get innerHTML() { return this.html; }
+  set innerHTML(html) { this.html = html; this.found = {}; this.kids = []; }   // 前の中身は、外れる
+  querySelector(selector) { return (this.found[selector] ??= new FakeElement()); }
+  insertAdjacentHTML(_at, html) { this.html += html; }
+  moveTo(point) { this.point = point; }
+  show(given) { this.given = given; }
   get children() { return this.kids; }
   setAttribute(name, value) { this.attributes[name] = value; }
-  addEventListener(type, listener) { this[type] = listener; }
+  addEventListener(type, listener) { this.listeners[type] = listener; }
+  click() { this.listeners.click(); }
   querySelectorAll() { return []; }
   remove() { if (this.parent) this.parent.kids = this.parent.kids.filter((one) => one !== this); this.parent = null; }
   adopt(rows) { for (const row of rows) { row.remove?.(); row.parent = this; } return rows; }
@@ -28,10 +38,10 @@ const landCover = { state: "absent", value: null, reason: null, evidence: null }
 const historyOf = (...remaining) => ({ eras: ["1961", "1974", "1984"].map((key) => ({ key, answer: remaining.includes(key)
   ? { state: "ok", value: true } : { state: "unreachable", value: null, reason: null } })) });
 const openPhotos = () => {
-  const root = createRoot(), section = createPhotosSection(root, { photoImages: { of: (key) => ({ zoom: 16, urlAt: () => `example.test/${key}` }) }, say, layImage: ({ urlAt, zoom }) => urlAt(zoom, 0, 0), creditTag: "" });
-  const buttons = () => root.parts["#photoEras"].children;
+  const root = createRoot(), section = createPhotosSection(root, { photoImages: { of: (key) => ({ zoom: 16, urlAt: () => `example.test/${key}` }) }, say });
+  const buttons = () => root.parts["#photoEras"].children, frame = () => root.parts["#photoThen"], win = () => frame().querySelector(".frame__win"), map = () => win().children[0];
   return { draw: (...remaining) => section.render({ point: POINT, landCover, photoHistory: historyOf(...remaining) }),
-    press: (index) => buttons()[index].click(), shown: () => root.parts["#photoThen"].innerHTML.match(/example\.test\/(\w+)/)[1],
+    press: (index) => buttons()[index].click(), shown: () => map().given.photo.key,
     pressed: () => buttons().map((button) => button.attributes["aria-pressed"]).join() };
 };
 

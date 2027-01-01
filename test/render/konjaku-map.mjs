@@ -15,7 +15,7 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
 </script></html>`;
 
 export const CASES = [{
-  name: "地図の部品: readonly の地図の上から指で送っても、ページが送られ、地図は動かない。Tab でも止まらない", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  name: "地図の部品: readonly の地図の上から指で送っても、ページが送られ、地図は動かない。Tab で止まるのは、出典だけ", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
   async setup(page) {
     await page.route(NEXT_BASE + path, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML }));
     await page.route("**/__tile/**", (r) => r.fulfill({ contentType: "image/png", body: photo }));
@@ -28,8 +28,9 @@ export const CASES = [{
     await send("touchStart", 450); for (let y = 430; y >= 250; y -= 20) await send("touchMove", y); await send("touchEnd");
     const scrolled = await waitUntil(() => page.evaluate(() => scrollY), (y) => y > 100, { label: "ページの送り" });
     await page.mouse.click(x, 200); await page.mouse.move(x, 200); await page.mouse.down(); await page.mouse.move(x - 90, 240, { steps: 4 }); await page.mouse.up();
-    await page.focus("#before"); await page.keyboard.press("Tab");
-    must(await page.evaluate(() => document.activeElement.id) === "after", "Tab が、地図の上で止まる");
+    const stops = []; await page.focus("#before");
+    for (let i = 0; i < 2; i++) { await page.keyboard.press("Tab"); stops.push(await page.evaluate(() => document.activeElement.id || document.activeElement.textContent)); }
+    must(stops.join() === "出典 国土地理院,after", `Tab で止まる所が、出典のリンクだけでない: ${stops}`);
     await page.keyboard.press("ArrowRight");
     must(await placed() === before, "指、マウス、矢印キーで、地図が動いた");
     return `${Math.round(scrolled)}px 送れた`;

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMapBehavior } from "../../public/map/konjaku-map.js";
 import { longitude, latitude } from "../../public/domain/point/geo.js";
+import { creditTag } from "../../public/text/map-credit.js";
 
 const ZOOM = 16, pointAt = (x, y) => ({ lon: longitude(x / 256, ZOOM), lat: latitude(y / 256, ZOOM) });   // 地図の画素の、その点
 const HERE = pointAt(1000 * 256 + 90.5, 2000 * 256 + 90.5), AWAY = pointAt(1010 * 256 + 90.5, 2000 * 256 + 90.5);
@@ -10,25 +11,25 @@ const photoOf = (key) => ({ key, zoom: ZOOM, urlAt: (...place) => [key, ...place
 const WINDOW = { width: 320, height: 240 };   // HERE では、横 2 枚・縦 2 枚に掛かる
 const setUp = ({ size = { width: 375, height: 667 }, isStarted = true } = {}) => {
   const told = [], asked = [], seen = new Set();
-  let drawn = [], aim = null, answerAtOnce = null;
-  const map = createMapBehavior({ measure: () => size, tell: (detail) => told.push(detail), draw: (tiles, aimY) => {
-    drawn = tiles; aim = aimY;
+  let drawn = [], aim = null, shownCredit = null, answerAtOnce = null;
+  const map = createMapBehavior({ measure: () => size, tell: (detail) => told.push(detail), draw: ({ tiles, aimY, credit }) => {
+    drawn = tiles; aim = aimY; shownCredit = credit;
     for (const tile of tiles) if (!seen.has(tile)) { seen.add(tile); asked.push(tile.url); if (answerAtOnce) map.arrive(tile, answerAtOnce); }
   } });
   if (isStarted) map.start();
-  return { map, resize(next) { size = next; map.resize(); }, change(next) { size = next; }, told, asked, last: () => told.at(-1), tiles: () => [...drawn], aim: () => aim,
+  return { map, resize(next) { size = next; map.resize(); }, change(next) { size = next; }, told, asked, last: () => told.at(-1), tiles: () => [...drawn], aim: () => aim, credit: () => shownCredit,
     hereTile: () => drawn.find(({ url }) => url.endsWith("/1000/2000")), cache: (arrival) => { answerAtOnce = arrival; } };
 };
 const counts = ({ key, loaded, failed, total, center }) => [key, loaded, failed, total, center];
 
 test("器の大きさだけ、1 対 1 で敷く。印の高さを渡すと、その高さに場所が来る", () => {
-  const { map, asked, tiles, hereTile } = setUp();
+  const { map, asked, tiles, aim, hereTile } = setUp();
   map.moveTo(HERE); map.show({ photo: photoOf("1961") });
   assert.deepEqual(asked, [999, 1000, 1001].flatMap((x) => [1999, 2000, 2001].map((y) => `1961/16/${x}/${y}`)));
   const at = () => [hereTile().left, hereTile().top].map((side) => Math.round(parseFloat(side) * 10) / 10);
   assert.deepEqual(at(), [97, 243]);   // 187.5 - 90.5、333.5 - 90.5
   map.setAim(200);
-  assert.deepEqual(at(), [97, 109.5]); assert.equal(tiles()[0].width, "256px");
+  assert.deepEqual([...at(), aim()], [97, 109.5, 200]); assert.equal(tiles()[0].width, "256px");
 });
 
 test("広さを渡すと、器の大きさによらず、割合で敷く。1 画素も掛からない枚は頼まない", () => {
@@ -38,6 +39,14 @@ test("広さを渡すと、器の大きさによらず、割合で敷く。1 画
   assert.deepEqual([tiles()[3].left, tiles()[3].width], ["21.875%", "80%"]);
   resize({ width: 500, height: 375 }); map.setAim(10);
   assert.equal(asked.length, 4); assert.equal(tiles()[3].top, "12.5%");
+});
+
+test("写真を見せているあいだだけ、出典を出す。絵が届く前も、1 枚も届かなくても出す", () => {
+  const { map, tiles, credit } = setUp(); assert.equal(credit(), "");
+  map.moveTo(HERE); map.show({ photo: photoOf("1961") });
+  assert.equal(credit(), creditTag); for (const tile of tiles()) map.arrive(tile, "failed");
+  map.moveTo(AWAY); assert.equal(credit(), creditTag);
+  map.show({ photo: null }); assert.equal(credit(), "");
 });
 
 test("端がタイルの境にちょうど重なると、1 対 1 は隣の列も頼み、広さを渡した形は頼まない", () => {

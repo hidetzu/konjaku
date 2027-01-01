@@ -14,6 +14,7 @@
 //   外した器にしか書けないので、いまの場所に混ざらない。
 //   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
 import * as KonjakuBounds from "../domain/point/bounds.js";
+import { defineMap } from "../map/konjaku-map.js";
 import * as KonjakuNearMap from "../map/map-range.js";
 import * as KonjakuArrangeReadRecord from "../application/land/arrange-read-record.js";
 import { arrangeUnread, createRetry } from "../application/land/arrange-unread.js";
@@ -40,6 +41,7 @@ const AROUND = { eastWest: 600, northSouth: 400 };   // 地点から片側。合
 const createDeepPage = (parts) => (root, arg, host) => {
   "use strict";
   const { backLink, countBorder, announce } = host ?? {};
+  defineMap();
 
   const $ = (id) => root.querySelector(`#${id}`);
   const { esc } = KonjakuEsc;
@@ -59,23 +61,14 @@ const createDeepPage = (parts) => (root, arg, host) => {
     d.append(s, ...contents);
     return d;
   };
-  // ここから下の 2 つは、近くの地図と写真の、両方の節が使う。
-  // タイルを、窓に掛かるぶんだけ敷く。
+  // 近くの地図のタイルを、窓に掛かるぶんだけ敷く。
   //   urlAt は、(拡大率, x, y) → その 1 枚の住所
-  const layImage = ({ urlAt, zoom, frame, pointTile }) => KonjakuNearMap.layTiles(frame, zoom).map(({ x, y, left, top, width, height }) => {
-    // その地点が乗っている 1 枚に印を付ける。絵が届いたかは、この 1 枚で見る（届きを見る）
-    const site = pointTile && x === pointTile.x && y === pointTile.y ? " data-point" : "";
-    return `<img src="${esc(urlAt(zoom, x, y))}" alt="" loading="lazy"${site}`
-      + ` style="left:${left}%;top:${top}%;width:${width}%;height:${height}%">`;
-  }).join("");
-  // 絵の出典。どの絵の右下にも、いつも出す（地図の画面と同じ置き場所）。
-  //   その場で読み込む地理院タイルは、出典の字と、一覧へのリンクの両方が利用の条件。
-  const creditTag = `<a class="frame__cite" href="https://maps.gsi.go.jp/development/ichiran.html"`
-    + ` target="_blank" rel="noopener"><span class="frame__citeText">出典 国土地理院</span></a>`;
+  const layImage = ({ urlAt, zoom, frame }) => KonjakuNearMap.layTiles(frame, zoom).map(({ x, y, left, top, width, height }) => (
+    `<img src="${esc(urlAt(zoom, x, y))}" alt="" loading="lazy" style="left:${left}%;top:${top}%;width:${width}%;height:${height}%">`)).join("");
 
-  const nearSection = KonjakuNearSection.createNearSection(root, { tilesUrl: parts.tilesUrl, say, layImage, creditTag });
+  const nearSection = KonjakuNearSection.createNearSection(root, { tilesUrl: parts.tilesUrl, say, layImage });
   const groundSection = KonjakuGroundSection.createGroundSection(root, { fold });
-  const photosSection = KonjakuPhotosSection.createPhotosSection(root, { photoImages: parts.photoImages, say, layImage, creditTag });
+  const photosSection = KonjakuPhotosSection.createPhotosSection(root, { photoImages: parts.photoImages, say });
   const whySection = KonjakuWhySection.createWhySection(root, { fold });
 
   // 戻る道。入口が 3 つあるので、行き先を名指しできない。

@@ -7,25 +7,20 @@
 //
 // 渡された答えを描くだけで、頼まない。もう一度呼んでも、押して選んだ年代は、並びに残っていればそのまま見せる。
 import * as KonjakuArrangePhotos from "../../application/land/arrange-photos.js";
-import * as KonjakuNearMap from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
 import * as KonjakuEraNames from "../../text/era-names.js";
 import * as KonjakuEsc from "../../text/escape-html.js";
 import * as KonjakuLandNames from "../../text/land-names.js";
 import * as KonjakuWords from "../../text/words.js";
 
-/** root は読み物の器。photoImages は、写真の絵の住所を引く口。say・layImage・creditTag は、読み物の節が一緒に使う道具 */
-const createPhotosSection = (root, { photoImages, say, layImage, creditTag }) => {
+/** root は読み物の器。photoImages は、写真の絵の住所を引く口。say は、読み物の節が一緒に使う道具 */
+const createPhotosSection = (root, { photoImages, say }) => {
   const $ = (id) => root.querySelector(`#${id}`), { esc } = KonjakuEsc;
   const timeSec = $("timeSec"), timeLead = $("timeLead"), timeNote = $("timeNote"), timeMiss = $("timeMiss");
   const photo = $("photo"), photoThen = $("photoThen"), photoNow = $("photoNow"), photoEras = $("photoEras");
   const photoWindow = { width: 320, height: 240 };   // 切り取る広さ（タイルの px）。東京で約 620m × 460m
 
   let selectedKey = null;   // 押して選んだ年代。押していなければ null
-
-  // この地点を真ん中に置いた、写真の窓。center は、地図の画素
-  const createPhotoPane = ({ zoom, urlAt }, center) => layImage({ urlAt, zoom, frame: KonjakuNearMap.centerWindow(center, photoWindow),
-    pointTile: { x: Math.floor(center.x / 256), y: Math.floor(center.y / 256) } });
 
   // 空中写真の見出し。数えるだけ。
   //   明治期の地図が作られていない地域（absent）と、読めなかったとき（unreachable）は、
@@ -41,27 +36,27 @@ const createPhotosSection = (root, { photoImages, say, layImage, creditTag }) =>
   // 絵を読めなかった枠の、窓の中身。
   const unreadableWindow = () => `<p class="frame__miss">${esc(KonjakuWords.UNREAD)}</p>`;
 
-  // 並べた絵が届いたかを、枠ごとに見る。
+  // この地点を真ん中に置いた写真を、枠に入れ、届いたかを見る。
   //   残っていると確かめたあとでも、絵は届かないことがある。空の枠のままだと、写真があるように見える。
   //   見るのはその地点の 1 枚だけ。まわりの 3 枚は窓の外に出ることがあり、届いても絵は見えない。
   //   届くまでは「絵の無い枠」（破線）。届いたら外す。読めなかったら、枠は残して字で言う
   //     （枠ごと隠すと、残っている年代まで消える）。
-  //   <img> の失敗からは、404 か通信かが分からない。「無い」とは言わない。
-  function watchArrival(frame) {
-    for (const img of frame.querySelectorAll("img[data-point]")) {
-      const win = img.closest(".frame__win");
-      // 枠は使い回す。続けて選ばれたときに、前の絵の返事で、いまの絵の枠を書き替えない
-      const isCurrentImage = () => frame.contains(img);
-      img.addEventListener("load", () => { if (isCurrentImage()) frame.classList.remove("frame--none"); });
-      img.addEventListener("error", () => {
-        if (!isCurrentImage()) return;
-        frame.classList.add("frame--unread");
-        // いつの絵かは残す。絵が無いので、出典は外す
-        for (const e of win.querySelectorAll("img, .frame__cite")) e.remove();
-        win.insertAdjacentHTML("afterbegin", unreadableWindow());
-      });
-    }
-  }
+  //   絵の失敗からは、404 か通信かが分からない。「無い」とは言わない。
+  //   枠は使い回す。中身を替えると前の地図は外れ、その返事は、もう来ない。
+  const putMap = (frame, point, photo) => {
+    const map = document.createElement("konjaku-map"), win = frame.querySelector(".frame__win");
+    for (const [name, value] of [["readonly", ""], ["loading", "lazy"]]) map.setAttribute(name, value);
+    map.addEventListener("photo-arrive", ({ detail }) => {
+      if (detail.center === "loaded") frame.classList.remove("frame--none");
+      if (detail.center !== "failed") return;
+      frame.classList.add("frame--unread");
+      map.remove();   // いつの絵かは残す。絵が無いので、出典も一緒に外れる
+      win.insertAdjacentHTML("afterbegin", unreadableWindow());
+    });
+    map.moveTo(point);
+    map.show({ photo, span: photoWindow });
+    win.prepend(map);
+  };
 
   const render = ({ point, landCover, photoHistory }) => {
     timeSec.hidden = true;
@@ -79,16 +74,12 @@ const createPhotosSection = (root, { photoImages, say, layImage, creditTag }) =>
       const { label, sub } = KonjakuEraNames.findEraName(picture.key);
       return { year: label, explanation: sub || "空中写真" };
     };
-    const createImage = (picture) => {
-      if (picture.key === "landCover") {
-        const { tile, tilePixel: [x, y, px, py] } = picture;
-        const [, base, zoom] = tile.match(/^(.+)\/(\d+)\/\d+\/\d+\.\w+$/) ?? ["", tile, 16];   // まわりのタイルも並べるので、番号を外した元にする
-        return createPhotoPane({ zoom: Number(zoom), urlAt: (z, tileX, tileY) => `${base}/${z}/${tileX}/${tileY}.png` }, { x: x * 256 + px, y: y * 256 + py });
-      }
-      const image = photoImages.of(picture.key);
-      return createPhotoPane(image, KonjakuNearMap.pixelAt(point, image.zoom));
+    const imageOf = ({ key, tile }) => {
+      if (key !== "landCover") return photoImages.of(key);
+      const [, base, zoom] = tile.match(/^(.+)\/(\d+)\/\d+\/\d+\.\w+$/) ?? ["", tile, 16];   // まわりのタイルも並べるので、番号を外した元にする
+      return { zoom: Number(zoom), urlAt: (z, x, y) => `${base}/${z}/${x}/${y}.png` };
     };
-    const frame = pictures.map((picture) => ({ key: picture.key, image: createImage(picture), ...describePicture(picture) }));
+    const frame = pictures.map((picture) => ({ key: picture.key, photo: { key: picture.key, ...imageOf(picture) }, ...describePicture(picture) }));
 
     timeSec.hidden = false;
     timeLead.textContent = photoHeading(KonjakuEraNames.toPhotosView(photoHistory), a.reason);
@@ -99,9 +90,9 @@ const createPhotosSection = (root, { photoImages, say, layImage, creditTag }) =>
 
     const toImage = (frame, k) => {
       frame.className = "frame frame--none" + (frame === photoNow ? " photo__now" : "");
-      frame.innerHTML = `<div class="frame__win">${k.image + creditTag}<p class="frame__y">${esc(k.year)}</p></div>`
+      frame.innerHTML = `<div class="frame__win"><p class="frame__y">${esc(k.year)}</p></div>`
         + `<figcaption class="frame__t">${esc(k.explanation)}</figcaption>`;
-      watchArrival(frame);
+      putMap(frame, point, k.photo);
     };
     const current = frame.find(({ key }) => key === "latest") ?? null;
     const select = (k) => {

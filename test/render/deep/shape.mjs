@@ -125,7 +125,7 @@ for (const width of [390, 1280]) for (const reply of ["失敗", "成功"]) {
     const f = document.getElementById("photoThen"), w = f?.querySelector(".frame__win");
     if (!w) return { isBlank: true };
     return { year: f.querySelector(".frame__y").textContent, pressed: document.querySelector('.photo__era[aria-pressed="true"]')?.textContent, frame: f.className, image: [...f.querySelectorAll("img")].filter((i) => i.naturalWidth).length,
-      point: getComputedStyle(w, "::after").content !== "none", note: !!f.querySelector(".frame__miss") };
+      point: !!w.querySelector(".me")?.checkVisibility(), note: !!f.querySelector(".frame__miss") };
   };
   addFakeCase(`幅 ${width} で、前に選んだ年代の写真の${reply}が遅れて届いても、いまの写真の見え方が変わらない`, inspectFrame, async (page, drawn) => {
     const press = (text) => page.locator(".photo__era", { hasText: text }).click(), inspect = () => page.evaluate(inspectFrame);
@@ -143,8 +143,8 @@ for (const width of [390, 1280]) for (const reply of ["失敗", "成功"]) {
     await drawn.check("押す前の枠", sameOnceShown(verifyYear("明治期")));
     await press("1974–78");
     // 前の年代の絵。画面の聞き手より後に付けるので、これが鳴ったときは、画面はもう動き終わっている
-    await page.evaluate(() => { const late = document.querySelector("#photoThen img[data-point]"); window.lateReply = null;
-      for (const end of ["load", "error"]) late.addEventListener(end, () => { window.lateReply = end; }); });
+    await page.evaluate((point) => { const late = document.querySelector(`#photoThen img[src*="/16/${point}."]`); window.lateReply = null;
+      for (const end of ["load", "error"]) late.addEventListener(end, () => { window.lateReply = end; }); }, tileNumber(here.lon, here.lat, 16).join("/"));
     await drawn.check("前の年代を押したあと", sameAsEnd(verifyYear("明治期", "1974–78")));
     await press("1961–69");
     const isRight = (now) => now.year === "1961–69" && now.point && !now.note && /frame--none/.test(now.frame) === (reply === "成功") && !now.image === (reply === "成功");
