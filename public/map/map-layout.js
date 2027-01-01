@@ -55,11 +55,11 @@ export const saveBottom = ({ bottom, save, labels, creditTop, searchBottom }) =>
 
 const ROUND_GAP = 8;   // 丸と丸の間
 /**
- * 「くわしく」の丸を置く所。「保存」のすぐ上。検索欄に届くなら同じ高さの左隣、それで「ここ」の印に掛かるなら左の端。
+ * 「説明」の丸を置く所。「保存」のすぐ上。検索欄に届くなら同じ高さの左隣、それで「ここ」の印に掛かるなら左の端。
  * @param {{ bottom: number, saveHeight: number, save: Box, searchBottom: number, mark: { right: number } }} measured  saveHeight は saveBottom の返り。丸の大きさは「保存」と同じ
  * @returns {{ bottom: number, at: "above" | "beside" | "edge" }}
  */
-export const placeDeepButton = ({ bottom, saveHeight, save, searchBottom, mark }) => {
+export const placeOpenButton = ({ bottom, saveHeight, save, searchBottom, mark }) => {
   const above = saveHeight + save.height + ROUND_GAP;
   if (bottom - above - save.height >= searchBottom + SAVE_GAP) return { bottom: above, at: "above" };
   return { bottom: saveHeight, at: save.left - ROUND_GAP - save.height >= mark.right ? "beside" : "edge" };
@@ -81,4 +81,4 @@ export const sizeEraBar = ({ width, textSize, eraCount, hasMeiji }) => {
   const half = hasMeiji ? 0 : .5, room = width - (hasMeiji ? meiji / 2 : 0), whole = Math.floor(room / least - half);
   return { era: whole < 1 ? least : room / (whole + half), meiji };
 };
-globalThis.KonjakuMapLayout = { layoutMap, saveBottom, placeDeepButton, sizeEraBar };   // 検査が、import を外して読むための橋
+globalThis.KonjakuMapLayout = { layoutMap, saveBottom, placeOpenButton, sizeEraBar };   // 検査が、import を外して読むための橋

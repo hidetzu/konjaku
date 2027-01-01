@@ -172,7 +172,7 @@ CASES.push({
   async check(page) {
     await waitAnswer(page);
     const seen = [];
-    // 「昔」は、明治期も写真も板を上げられない。共有は、ほかの見かたから
+    // 「昔」の板は並びが違うので、別の検査で見る
     for (const m of ["map", "land", "near"]) {
       await pressSeat(page, m, m);
       if (await page.evaluate(() => document.getElementById("app").dataset.tall === "more")) await page.locator("#close").click();

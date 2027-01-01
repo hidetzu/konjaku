@@ -531,8 +531,7 @@ CASES.push({
       await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
       await page.reload(); await waitAnswer(page); page.block = true;
       await pressSeat(page, "meiji", "明治期");
-      await waitFor(page, () => document.querySelector("#legend .legend__miss")?.checkVisibility(), "読めない所の断り");
-      await page.waitForTimeout(300);
+      await waitFor(page, () => ["li.here", ".legend__miss"].every((s) => document.querySelector(`#legend ${s}`)?.checkVisibility()), "「ここ」の色の意味と、読めない所の断り");
       const r = await page.evaluate(() => {
         const boxOf = (s) => document.querySelector(s).getBoundingClientRect(), here = document.querySelector("#legend li.here"), hereItem = boxOf("#legend li.here"), noteItem = boxOf("#legend .legend__miss"), sheet = boxOf("#card"), field = boxOf("#bar");
         return { text: here.checkVisibility() ? here.textContent : "", hereTop: field.bottom - hereItem.top, hereBottom: hereItem.bottom - sheet.top, noteTop: field.bottom - noteItem.top, noteBottom: noteItem.bottom - sheet.top };

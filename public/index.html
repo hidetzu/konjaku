@@ -156,8 +156,10 @@ document.addEventListener("DOMContentLoaded", function () {
     <!-- 「近く」の点線の断り。点線が見えているあいだは、いつも出ている（near-mode.js）。 -->
     <p class="note" id="nearNote" hidden></p>
     <!-- 狭い幅で、くわしい説明を上げ下げする口。答えの段ぜんたいに重ねるので、名前は答えの字を借りる。
-         広い幅は、説明がいつも出ている。 -->
-    <button class="head__open" id="tall" type="button" aria-labelledby="gloss" aria-expanded="false" aria-controls="card" hidden></button>
+         広い幅は、説明がいつも出ている。「昔」では、中の字と印を見せて、「保存」の隣へ出る。 -->
+    <button class="head__open" id="tall" type="button" aria-labelledby="gloss" aria-expanded="false" aria-controls="card" hidden>
+      <svg class="head__mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span class="head__text">説明</span>
+    </button>
     </div>
     <!-- 土地の境目。1 行だけ。深掘り画面と同じ判定を使う。
          出せない土地では出さない（行ごと消す）。押せる導線は持たない。 -->
@@ -181,7 +183,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <a class="act__deep" id="deepLink" href="./deep" hidden>くわしく →</a>
     <!-- 押した結果も、この字に出る。元の字は top.js がここから読む。 -->
     <button class="button share" id="share" type="button" hidden>
-      <svg class="share__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg><span id="shareText">この場所を共有</span>
+      <svg class="share__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg><span data-short="共有" id="shareText">この場所を共有</span>
     </button>
     </div>
     </div>

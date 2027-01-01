@@ -1,7 +1,7 @@
 // 地図の上に浮く物の、高さの計算。数は、縦 800 の地図を、画面の上から 50 の所に置いた形。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { layoutMap, saveBottom, placeDeepButton, sizeEraBar } from "../../public/map/map-layout.js";
+import { layoutMap, saveBottom, placeOpenButton, sizeEraBar } from "../../public/map/map-layout.js";
 
 const box = (top, height, left = 0, right = 400) => ({ top, bottom: top + height, left, right, height, width: right - left });
 const NONE = box(0, 0, 0, 0);
@@ -59,8 +59,8 @@ test("保存の高さ: 検索欄に届くなら、欄の 4 下まで。それで
   assert.equal(save({ labels: [box(130, 20)], creditTop: 120 }), 674);
 });
 
-test("「くわしく」の丸: 「保存」の 8 上。検索欄の 4 下までに入らなければ左隣、それで印に掛かるなら左の端", () => {
-  const place = (searchBottom, markRight = 219) => placeDeepButton({ bottom: 800, saveHeight: 114, save: box(630, 56, 322, 378), searchBottom, mark: { right: markRight } });
+test("「説明」の丸: 「保存」の 8 上。検索欄の 4 下までに入らなければ左隣、それで印に掛かるなら左の端", () => {
+  const place = (searchBottom, markRight = 219) => placeOpenButton({ bottom: 800, saveHeight: 114, save: box(630, 56, 322, 378), searchBottom, mark: { right: markRight } });
   assert.deepEqual([place(110), place(562)], [{ bottom: 178, at: "above" }, { bottom: 178, at: "above" }]);
   assert.deepEqual(place(563), { bottom: 114, at: "beside" });
   assert.deepEqual([place(563, 258).at, place(563, 259).at], ["beside", "edge"]);

@@ -1,5 +1,5 @@
 // 狭い幅の「保存」は、どの見かたでも同じ所。土地は作り物、置き方は本物。
-import { NEXT_BASE, must, passTime, watchTime } from "../lib.mjs";
+import { NEXT_BASE, must, passTime, pressTwice, watchTime } from "../lib.mjs";
 import { isSaveFloating, lookSave, modesOnWay, orHidden, pressSeat, readSave } from "../lib-map.mjs";
 import { changeText, waitAnswer, waitEras } from "../lib-page.mjs";
 import { ALL_READ, LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
@@ -57,19 +57,66 @@ CASES.push(withFakeLand(land, { name: "字を 2 倍にしても、「保存」�
 // 横向きで字が 2 倍だと、いちばん低い。字の大きさは、rem の境も動くように、端末の設定で替える
 // 行き先のくわしく画面は、どの取得先も読む
 const allRead = { places: [createPlace("豊洲", TOYOSU, { ...ALL_READ, eastSide: { from: 150, landform: LANDFORM.floodPlain, landCover: LAND_COVER.paddy } })], townName: "偽物町" };
-for (const [width, height, fontScale] of [[390, 844, 1], [667, 375, 1], [667, 375, 2]]) CASES.push(withFakeLand(allRead, { name: `「昔」では、「くわしく」がはじめから見えて押せて、何とも重ならず、選んだ場所のくわしく画面へ行く（${width}×${height}・字 ${fontScale * 100}%）`, path, origin, viewport: { width, height },
+// 「昔」の板。画面の中で動く。どれも、上の端の近くから下の端の近くまで、指の当たる所に在るか
+const lookPast = () => {
+  const app = document.getElementById("app"), card = document.getElementById("card").getBoundingClientRect();
+  const see = (q) => {
+    const el = document.querySelector(q), r = el?.getBoundingClientRect();
+    if (!el?.checkVisibility({ visibilityProperty: true }) || !r.height) return null;
+    const isOn = (y) => el.contains(document.elementFromPoint(r.x + r.width / 2, y));
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), x: r.x + r.width / 2, y: r.y + r.height / 2, isPressable: r.width >= 44 && r.height >= 44 && [r.top + 2, r.y + r.height / 2, r.bottom - 2].every(isOn) };
+  };
+  return { isOpen: app.dataset.tall === "more", mode: app.dataset.submode ?? app.dataset.mode, focus: document.activeElement.id, isFocusInside: document.getElementById("card").contains(document.activeElement),
+    open: see(":is(.stack, .act__row) > #tall"), floatingSave: see(".stack > #save"), floatingLegend: see(".corner > #legend"), mark: see(".me"), search: see("#bar"), credit: see("#attrib summary"),
+    answer: see("#gloss"), close: see("#close"), buttons: ["#deepLink", "#share", "#save"].map((q) => see(`.acts > ${q}`)), legend: see(".act > #legend"), isLegendWhole: !document.querySelector(".legend__more"), era: see(".era[aria-pressed=true]"),
+    cardTop: Math.round(card.top), isHalf: card.height <= innerHeight / 2 + 1 };
+};
+for (const [width, height, fontScale] of [[390, 844, 1], [320, 568, 1], [667, 375, 1], [390, 844, 2], [667, 375, 2]]) CASES.push(withFakeLand(allRead, { name: `「昔」の「説明」を押すと、年代の帯の上に、答え・「くわしく」「共有」「保存」・色の意味が出る。年代を替えても開いたまま、閉じると「説明」へ戻る（${width}×${height}・字 ${fontScale * 100}%）`, path, origin, viewport: { width, height },
   check: () => changeText(fontScale, { width, height }, async (page) => {
+    const look = () => page.evaluate(lookPast), isLowest = height < 400 && fontScale > 1;
+    const mustBeClosed = async (mode) => {
+      const now = await look(), { hits } = await readSave(page);
+      must(!now.isOpen && now.mode === mode && now.open?.isPressable && !now.buttons.some(Boolean) && now.era?.isPressable && !hits.length, `${mode}: 閉じた形が違う: ${hits} ${JSON.stringify(now)}`);
+    };
+    const mustBeOpen = async (mode) => {
+      const now = await look(), { answer, close, buttons, legend, era, credit, mark } = now;
+      must(now.isOpen && now.mode === mode && !now.open && !now.floatingSave && !now.floatingLegend && now.isHalf, `${mode}: 開いた形が違う: ${JSON.stringify(now)}`);
+      must(era?.isPressable && credit && credit.top < now.cardTop, `${mode}: 帯か、出典が見えない: ${JSON.stringify(now)}`);
+      must(buttons.every((one) => one?.isPressable), `${mode}: 3 つのボタンが押せない: ${JSON.stringify(now)}`);
+      if (isLowest) return;   // 地図の残らない高さ。答えの続きと色の意味は、板の中で送る
+      must(mark && mark.bottom <= now.cardTop && !(now.search && mark.top < now.search.bottom), `${mode}: 「ここ」が見えない: ${JSON.stringify(now)}`);
+      must(answer && close?.isPressable && buttons.every((one) => one.top === buttons[0].top) && buttons[0].left < buttons[1].left && buttons[1].left < buttons[2].left, `${mode}: 答えか 3 つのボタンが違う: ${JSON.stringify(now)}`);
+      must(width > height ? buttons[0].left > answer.left && buttons[0].top < answer.bottom : buttons[0].top >= answer.bottom, `${mode}: 答えとボタンの並びが違う: ${JSON.stringify(now)}`);
+      must(mode === "photo" ? !legend : legend?.top >= buttons[0].bottom && legend.bottom <= era.top && now.isLegendWhole, `${mode}: 色の意味が違う: ${JSON.stringify(now)}`);
+    };
     await openAt(page, TOYOSU);
-    for (const mode of ["meiji", "photo"]) {
-      await pressSeat(page, mode, mode); await repliesOf(page).waitForEnd();
-      const r = await page.evaluate(() => { const link = document.getElementById("deepLink"), box = link.getBoundingClientRect(), x = box.x + box.width / 2, isOn = (y) => link.contains(document.elementFromPoint(x, y));
-        return { box: [box.left, box.top, box.right, box.bottom].map(Math.round).join(), over: [box.top + 2, box.y + box.height / 2, box.bottom - 2].map((y) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 60)), isPressable: [box.top + 2, box.y + box.height / 2, box.bottom - 2].every(isOn), width: box.width, height: box.height }; });
-      must(r.isPressable && r.width >= 44 && r.height >= 44, `${mode}: 「くわしく」が押せない: ${JSON.stringify(r)}`);
-      const { hits } = await page.evaluate(lookSave); must(!hits.length, `${mode}: 「保存」に重なる: ${hits}`);
-    }
+    await pressSeat(page, "meiji", "meiji"); await repliesOf(page).waitForEnd(); await mustBeClosed("meiji");
+    await page.locator("#tall").click(); await repliesOf(page).waitForEnd(); await mustBeOpen("meiji");
+    must((await look()).isFocusInside, "開いても、焦点が板の中に無い");
+    await pressSeat(page, "photo", "photo"); await repliesOf(page).waitForEnd(); await mustBeOpen("photo");
+    await page.keyboard.press("Escape"); await repliesOf(page).waitForEnd(); await mustBeClosed("photo");
+    must((await look()).focus === "tall", "閉じても、焦点が「説明」に戻らない");
+    await page.keyboard.press("Enter"); await repliesOf(page).waitForEnd(); await mustBeOpen("photo");
+    await pressSeat(page, "land", "land"); await repliesOf(page).waitForEnd();
+    must(!(await look()).isOpen, "下のボタンで見かたを替えても、板が閉じない");
+    await pressSeat(page, "photo", "photo"); await repliesOf(page).waitForEnd(); await mustBeClosed("photo");
+    await page.locator("#tall").focus(); await page.keyboard.press("Enter"); await repliesOf(page).waitForEnd();
     await page.locator("#deepLink").click(); await page.waitForURL((url) => url.pathname === "/deep" && url.searchParams.get("ll").split(",").map(Number).join() === TOYOSU);
     return "明治期でも写真でも";
   }) }));
+
+CASES.push(withFakeLand(allRead, { name: "「昔」から見かたを替えてすぐ、「説明」の在った所を押しても、地図の場所は替わらない", path, origin, viewport: { width: 390, height: 844 },
+  async check(page, _requests, replies) {
+    await openAt(page, TOYOSU); await pressSeat(page, "meiji", "meiji"); await replies.waitForEnd();
+    const { open } = await page.evaluate(lookPast), place = () => page.evaluate(() => document.getElementById("deepLink").href), before = await place();
+    const seat = await page.locator('.tabs__item[data-mode="map"]').boundingBox(), at = [open.x, open.y];
+    await pressTwice(page, [seat.x + seat.width / 2, seat.y + seat.height / 2], at, { waitBetween: () => page.waitForFunction(([x, y]) => { const el = document.elementFromPoint(x, y); return el?.closest("#map") && !el.closest("button,a,details"); }, at) });
+    await replies.waitForEnd();
+    must((await page.evaluate(lookPast)).mode === "map" && await place() === before, `場所が替わった: ${before} → ${await place()}`);
+    await page.mouse.click(open.x, open.y - 100); await replies.waitForEnd();
+    must(await place() !== before, "離れた所を押しても、場所が替わらない（この検査が何も見ていない）");
+    return "「地図」へ";
+  } }));
 
 // 見張りが見えなくなったら、上の検査は、途中の間違いに気づかないまま緑になる
 CASES.push(withFakeLand(land, { name: "「保存」が 1 回描かれる間だけ 60px 下に出て戻っても、途中の見張りが見つける", path, origin, viewport: { width: 390, height: 844 },

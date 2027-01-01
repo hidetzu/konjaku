@@ -41,7 +41,7 @@ export const lookSave = () => {
   const modes = [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join(), mode = document.getElementById("app")?.dataset.submode ?? document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode;
   if (!s) return { isFloating: false, hits: [], visible: 0, isPressable: false, modes, mode };
   const tabs = document.getElementById("modes").getBoundingClientRect(), isFloating = save.parentElement.id === "bottom", card = isFloating ? null : box(document.getElementById("card"));
-  const others = { "出典": ".attrib__box", "色の意味": "#legend", "高さの説明": "#heightKey > *", "印": ".me", "札": ".me-label", "案内": "#say", "一行": "#did", "くわしく": "#deepLink", "検索": "#bar", "名乗り": ".brand", ...(isFloating && { "答え": "#card" }) };
+  const others = { "出典": ".attrib__box", "色の意味": "#legend", "高さの説明": "#heightKey > *", "印": ".me", "札": ".me-label", "案内": "#say", "一行": "#did", "くわしく": "#deepLink", "説明": ":is(.stack, .act__row) > #tall", "検索": "#bar", "名乗り": ".brand", ...(isFloating && { "答え": "#card" }) };
   const hits = Object.entries(others).filter(([, q]) => { const r = box(document.querySelector(q)); return r && r.left < s.right - .5 && r.right > s.left + .5 && r.top < s.bottom - .5 && r.bottom > s.top + .5; }).map(([name]) => name);
   const top = Math.max(s.top, card?.top ?? 0), bottom = Math.min(s.bottom, card?.bottom ?? Infinity, tabs.top);
   // 保存の真下に来る、出典の札と色の意味の、いちばん上
