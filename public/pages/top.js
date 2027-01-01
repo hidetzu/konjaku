@@ -204,8 +204,8 @@ const start = (parts) => {
   }
   // 保存は、狭い幅では地図の上。広い幅と、検索欄と出典のあいだに浮かべる所が残らない低い画面では、答えの板の中（置き方は top-later.css）。
   function seatSave() {
-    seatDeep();
-    const isFloating = placeSaveButton(readScreen(), { isBarOnly: isBarOnly() }) === "map";
+    const isFloating = placeSaveButton(readScreen(), modeName()) === "map";
+    seatDeep(isFloating);
     if (isFloating === (saveBtn.parentNode === stacked)) return;
     const hadFocus = document.activeElement === saveBtn;
     if (isFloating) card.before(saveBtn); else document.querySelector(".acts").before(saveBtn);
@@ -214,8 +214,9 @@ const start = (parts) => {
   // 段に答えの行を出さないのは、狭い幅の「昔」だけ。そのあいだは「くわしく」を外へ出す
   const isBarOnly = () => !shouldShowAnswerRow({ isNarrow, mode: modeName(), height: heightMode, here: shown ? classHere() : null, isPainted, paintedNames: [...seen.keys()] });
   const deepHome = deepLink.nextSibling;
-  function seatDeep() {
-    const isOut = isNarrow && isPast() && heightMode !== "more", home = isOut ? stacked : deepHome.parentNode;
+  function seatDeep(isFloating) {
+    const isOut = isNarrow && isPast() && heightMode !== "more", home = !isOut ? deepHome.parentNode : isFloating ? stacked : document.querySelector(".act__row");
+    app.toggleAttribute("data-deep-in-panel", isOut && !isFloating);
     app.toggleAttribute("data-bar-only", isBarOnly());
     if (deepLink.parentNode === home) return;
     const hadFocus = document.activeElement === deepLink;
@@ -228,8 +229,8 @@ const start = (parts) => {
     if (saveBtn.parentNode !== stacked || saveBtn.hidden) return;
     const height = KonjakuMapLayout.saveBottom({ bottom: boxOf(stacked).bottom, save: boxOf(saveBtn), labels: [$("attribText"), legendEl, $("heightKey")].map(boxOf), creditTop: boxOf(attrib).top, searchBottom: topEdge() });
     app.style.setProperty("--save-bottom", `${height}px`);
-    const deep = KonjakuMapLayout.placeDeepButton({ bottom: boxOf(stacked).bottom, saveHeight: height, size: boxOf(saveBtn).height, searchBottom: topEdge() });
-    app.style.setProperty("--deep-bottom", `${deep.bottom}px`); deepLink.classList.toggle("is-beside", deep.isBeside);
+    const deep = KonjakuMapLayout.placeDeepButton({ bottom: boxOf(stacked).bottom, saveHeight: height, save: boxOf(saveBtn), searchBottom: topEdge(), mark: boxOf(me) });
+    app.style.setProperty("--deep-bottom", `${deep.bottom}px`); deepLink.dataset.at = deep.at;
   }
   // 狭い幅の一覧は、出典の押せる所のすぐ上で止める。開いていなくても測っておき、開いたときに動かさない。
   function placeSheet() {
@@ -505,7 +506,7 @@ const start = (parts) => {
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && isPainted) { listClasses(); explainBlank(); }
     if (selection.mode === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
-    seatDeep();
+    seatSave();
     if (!seen.size) { legendEl.innerHTML = note; return; }
     // 「ここ」の区分は必ず 1 つ目に入るので、自分の足元は必ず見える。入らない分は「ほか n 種を見る」に回る
     const limit = countLegendRows(readScreen());
@@ -604,7 +605,7 @@ const start = (parts) => {
   });
 
   const pastStates = () => ({ meiji: mode?.meiji.state ?? "pending", photo: mode?.photo.state ?? "pending" });
-  // 下のボタンと、年代の帯が押されたとき。何を出すかは modes.js が決める
+  // 下のボタンと、年代の帯が押されたとき。何を出すかは、見かたの計算が決める
   function switchMode(m) {
     const states = pastStates(), next = m === "past" ? KonjakuModes.selectPast(selection, states) : KonjakuModes.selectMode(selection, m);
     isPastHeld = m === "past" && states[next.submodes.past] === "pending";

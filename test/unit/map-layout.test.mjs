@@ -59,10 +59,11 @@ test("保存の高さ: 検索欄に届くなら、欄の 4 下まで。それで
   assert.equal(save({ labels: [box(130, 20)], creditTop: 120 }), 674);
 });
 
-test("「くわしく」の丸: 「保存」の 8 上。検索欄の 4 下までに入らなければ、同じ高さで左に並べる", () => {
-  const place = (searchBottom) => placeDeepButton({ bottom: 800, saveHeight: 114, size: 56, searchBottom });
-  assert.deepEqual(place(110), { bottom: 178, isBeside: false });
-  assert.deepEqual([place(562), place(563)], [{ bottom: 178, isBeside: false }, { bottom: 114, isBeside: true }]);
+test("「くわしく」の丸: 「保存」の 8 上。検索欄の 4 下までに入らなければ左隣、それで印に掛かるなら左の端", () => {
+  const place = (searchBottom, markRight = 219) => placeDeepButton({ bottom: 800, saveHeight: 114, save: box(630, 56, 322, 378), searchBottom, mark: { right: markRight } });
+  assert.deepEqual([place(110), place(562)], [{ bottom: 178, at: "above" }, { bottom: 178, at: "above" }]);
+  assert.deepEqual(place(563), { bottom: 114, at: "beside" });
+  assert.deepEqual([place(563, 258).at, place(563, 259).at], ["beside", "edge"]);
 });
 
 test("「昔」の中の切り替えの幅: 「明治期」は 56。ほかは 44 を割らず、入らなければ、端が半分見える幅で横へ送る", () => {

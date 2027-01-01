@@ -27,13 +27,13 @@ test("色の意味の数: 広い幅は 6、狭い幅は 3、幅 344 より狭け
   ]) assert.equal(countLegendRows(size), count, JSON.stringify(size));
 });
 
-test("「保存」: 広い幅は板の中。狭い幅は浮かべるが、字 20.5 個分より低ければ板の中。縦長で、段が年代の帯だけのときは、低くても浮かべる", () => {
-  for (const [size, withAnswer, barOnly] of [
+test("「保存」: 広い幅は板の中。狭い幅は浮かべるが、字 20.5 個分より低ければ板の中。縦長の「写真」だけは、低くても浮かべる", () => {
+  for (const [size, others, photo] of [
     [screen(390, 844), "map", "map"], [screen(667, 328), "map", "map"], [screen(667, 327), "panel", "panel"],
     [screen(479, 327), "panel", "map"], [screen(480, 327), "panel", "panel"],
     [screen(320, 568, 32), "panel", "map"], [screen(390, 656, 32), "map", "map"], [screen(390, 655, 32), "panel", "map"],
     [screen(700, 900), "panel", "panel"], [screen(1280, 800), "panel", "panel"],
-  ]) for (const isBarOnly of [false, true]) assert.equal(placeSaveButton(size, { isBarOnly }), isBarOnly ? barOnly : withAnswer, `${JSON.stringify(size)} ${isBarOnly}`);
+  ]) for (const mode of MODES) assert.equal(placeSaveButton(size, mode), mode === "photo" ? photo : others, `${JSON.stringify(size)} ${mode}`);
 });
 
 test("「昔」の答えの行: 色の意味に「ここ」が在れば出さない。区分が分からないか、地図に映っていなければ出す", () => {

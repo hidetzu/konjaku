@@ -55,13 +55,14 @@ export const saveBottom = ({ bottom, save, labels, creditTop, searchBottom }) =>
 
 const ROUND_GAP = 8;   // 丸と丸の間
 /**
- * 「くわしく」の丸を置く所。「保存」のすぐ上。検索欄に届くなら、同じ高さで、左に並べる。
- * @param {{ bottom: number, saveHeight: number, size: number, searchBottom: number }} measured  saveHeight は saveBottom の返り。size は丸の大きさ（どちらも同じ）
- * @returns {{ bottom: number, isBeside: boolean }}
+ * 「くわしく」の丸を置く所。「保存」のすぐ上。検索欄に届くなら同じ高さの左隣、それで「ここ」の印に掛かるなら左の端。
+ * @param {{ bottom: number, saveHeight: number, save: Box, searchBottom: number, mark: { right: number } }} measured  saveHeight は saveBottom の返り。丸の大きさは「保存」と同じ
+ * @returns {{ bottom: number, at: "above" | "beside" | "edge" }}
  */
-export const placeDeepButton = ({ bottom, saveHeight, size, searchBottom }) => {
-  const above = saveHeight + size + ROUND_GAP;
-  return bottom - above - size >= searchBottom + SAVE_GAP ? { bottom: above, isBeside: false } : { bottom: saveHeight, isBeside: true };
+export const placeDeepButton = ({ bottom, saveHeight, save, searchBottom, mark }) => {
+  const above = saveHeight + save.height + ROUND_GAP;
+  if (bottom - above - save.height >= searchBottom + SAVE_GAP) return { bottom: above, at: "above" };
+  return { bottom: saveHeight, at: save.left - ROUND_GAP - save.height >= mark.right ? "beside" : "edge" };
 };
 
 const TAP = 44, ERAS = 7, MEIJI_RATIO = 56 / TAP;   // 「明治期」は 3 文字が 1 行に入る幅

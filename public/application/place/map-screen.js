@@ -42,11 +42,11 @@ const shouldShowAnswerRow = ({ isNarrow, mode, height, here, isPainted, paintedN
 };
 
 /** 「保存」の置き場所。地図の上に浮かべるか、板の中か。低い画面には浮かべる所が無い。
- *   縦長で、段が年代の帯だけのときは、帯に幅が要るので、低くても浮かべる。
- * @param {Screen} screen @param {{ isBarOnly: boolean }} panel @returns {"map" | "panel"} */
-const placeSaveButton = (screen, { isBarOnly }) => {
+ *   縦長の「写真」だけは、年代の帯に幅が要り、色の意味も無いので、低くても浮かべる。
+ * @param {Screen} screen @param {ModeName} mode @returns {"map" | "panel"} */
+const placeSaveButton = (screen, mode) => {
   if (!isNarrowScreen(screen)) return "panel";
-  return linesOf(screen) >= 20.5 || (isBarOnly && screen.width < 480) ? "map" : "panel";
+  return linesOf(screen) >= 20.5 || (mode === "photo" && screen.width < 480) ? "map" : "panel";
 };
 
 /** 出す写真の年代。写真の返事がまだなら、いま出している年代のまま。出さないなら null。

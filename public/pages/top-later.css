@@ -347,8 +347,8 @@
 
 /* 横向きの低い画面の「昔」で答えを出すときは、中の切り替えと横に並べて、地図を残す */
 @media (min-width:480px) and (max-width:699.98px) and (max-height:34.99rem){
-  #app:not([data-bar-only])[data-submode="meiji"]:not([data-tall="more"]) .panel{grid-template-columns:minmax(0,1fr) auto auto}
-  #app:not([data-bar-only])[data-submode="meiji"]:not([data-tall="more"]) .fold{grid-area:1/3; align-self:center; width:min(25rem,62vw); padding:var(--gap-sub) var(--pad-md) var(--gap-sub) 0}
+  #app:not([data-bar-only])[data-submode="meiji"]:not([data-tall="more"]) .panel{grid-template-columns:minmax(0,1fr) auto auto auto}
+  #app:not([data-bar-only])[data-submode="meiji"]:not([data-tall="more"]) .fold{grid-area:1/4; align-self:center; width:min(25rem,62vw); padding:var(--gap-sub) var(--pad-md) var(--gap-sub) 0}
 }
 @media (max-width:699.98px){
   [data-bar-only][data-submode="meiji"] .head{display:none}
@@ -359,7 +359,15 @@
     display:grid; place-content:center; text-align:center; text-decoration:none; font-size:min(var(--text-xs2),18px); line-height:1.2;
     background:var(--surface); color:var(--action); box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent);
   }
-  .stack > .act__deep.is-beside:not([hidden]){right:calc(var(--pad-md) + var(--fab) + 8px)}
+  .stack > .act__deep.act__deep[data-at="beside"]{right:calc(var(--pad-md) + var(--fab) + 8px)}
+  .stack > .act__deep.act__deep[data-at="edge"]{right:auto; left:var(--pad-md)}
+  /* 丸を浮かべる所が無ければ、「保存」と並べて、段の右に置く */
+  .act__row > .act__deep:not([hidden]){
+    grid-area:1/2; float:none; margin:0; min-width:var(--tap); padding:0 var(--gap-row); display:grid; place-content:center;
+    background:var(--surface); color:var(--action); font-size:var(--text-xs2); line-height:1.2; text-align:center; white-space:normal;
+  }
+  #app[data-deep-in-panel] .panel{grid-template-columns:minmax(0,1fr) auto auto auto}
+  #app[data-deep-in-panel] .act__row > .save{grid-area:1/3}
   #app:has(#sheet:not([hidden])) .stack > .act__deep{visibility:hidden}
 }
 
