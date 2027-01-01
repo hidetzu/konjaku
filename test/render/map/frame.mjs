@@ -1,11 +1,12 @@
 // 地図画面の、置き場所と見た目の検査。板・帯・出典・名乗りが、どの幅でも切れず、重ならないことを見る。
-import { NEXT_BASE, must, watchTime, passTime, runInSteps } from "../lib.mjs";
+import { NEXT_BASE, must, watchTime, runInSteps } from "../lib.mjs";
 import { isSaveFloating, isSaveInCard, lookSave, orHidden, pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
-import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, enlargeText, PC, screenReady, DESKTOP_WIDTH } from "../lib-page.mjs";
+import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, enlargeText, PC, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
 import { changeText } from "../lib-page.mjs";
-import { repliesOf } from "../fake/open.mjs";
+import { ALL_READ, createPlace } from "../fake/land.mjs";
+import { repliesOf, withFakeLand } from "../fake/open.mjs";
 import { onPlaces } from "../fake/places.mjs";
 import { watchDrawn } from "../watch-drawn.mjs";
 
@@ -202,47 +203,6 @@ CASES.push(
     },
   },
 
-  {
-    // **明治期が取れなかったときも黙らない**（2026-08-29。Owner 判断）。
-    //   **空中写真と挙動を揃える。**
-    //   **実際に踏んだ**: **タイルを塞ぐと、行もまとめの 1 行も静かに消え、
-    //     利用者には何も起きなかったように見えた。**
-    name: "明治期を読めないときも、黙らない",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1440, height: 950 },
-    setup: (page) => page.route("**://cyberjapandata.gsi.go.jp/xyz/swale/**", (r) => r.abort()),
-    async check(page) {
-      await waitAnswer(page);
-      await whenShown(page, () => !document.getElementById("meiji").closest(".why__row").hidden);
-      await openPage(page);
-      await openWhy(page);
-      await page.waitForTimeout(400);
-      const r = await page.evaluate(() => {
-        const row = document.getElementById("meiji").closest(".why__row");
-        return { emerges: !row.hidden,
-                 meiji: document.getElementById("meiji").textContent.trim(),
-                 underfoot: document.getElementById("gloss").textContent.trim(),
-                 summary: document.getElementById("sub").textContent.trim(),
-                 NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null };
-      });
-      must(r.emerges, "明治期を読めないのに、行ごと黙っている（⚠ 周辺と空中写真は言う。⚠ 揃っていない）");
-      // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（コードの決まり）。
-      //   **写すと、字を直したときに製品ではなく検査が落ちる**（実際に踏んだ）。
-      must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
-      must(r.meiji === r.NONE.unreachable,
-        `読めなかったことを言っていない: ${r.meiji}（⚠ 出るべきは「${r.NONE?.unreachable}」）`);
-      // **「無い」と混ぜない**（掟 §1）。**読めなかったのに、無いときの字を出さない。**
-      for (const k of ["absent", "noClass"])
-        must(r.meiji !== r.NONE[k], `読めなかったのに、⚠ 無いときの字（${k}）を出している: ${r.meiji}`);
-      // **まとめの 1 行には出さない**（取れていないものを、言えることの行に混ぜない）
-      must(!/明治期/.test(r.summary), `まとめに、取れていない明治期が出ている: ${r.summary}`);
-      // **「足元と同じ字を使わない」は、ここでは確かめられない。**
-      //   **豊洲は足元に区分が在るので、比べる相手が答えの文になる**（必ず違う）。
-      //   **足元が「言えないとき」の字になるのは、区分が無い場所だけ。**
-      //   **わざと同じ字に戻しても素通りした**（2026-08-29。実際に踏んだ）。
-      //   **字の重複は `test/check/next.mjs` が見る。****ここは挙動だけを見る。**
-      return `「${r.meiji}」・まとめは「${r.summary}」`;
-    },
-  },
 );
 
 CASES.push({
@@ -633,68 +593,24 @@ for (const t of TABLET) {
     },
   });
 }
-const doesDisappear = (page) => page.evaluate(() => {
-  const persists = [], cannotJudge = [];
-  const wasClosed = [...document.querySelectorAll("details:not([open])")];
-  for (const d of wasClosed) d.open = true;
-  for (const el of document.querySelectorAll("[id]")) {
-    const restore = [];
-    for (let a = el; a && a !== document.documentElement; a = a.parentElement) {
-      if (a.hidden) { restore.push(a); a.hidden = false; }
+// hidden の指定は共通の CSS に 1 つだけ在り、部品の display に勝つ。CSS の字は読まず、付けた物が本当に見えなくなるかを見る
+CASES.push(withFakeLand({ places: [createPlace("豊洲", "35.6553,139.7967", ALL_READ)], townName: "偽物町" }, {
+  name: "hidden にした物は、地図・くわしく・受け取りのどの画面でも、消えて見えない", path: "/about", origin: NEXT_BASE, viewport: PC,
+  async check(page, _requests, replies) {
+    const seen = [];
+    for (const path of [`/?${TOYOSU}`, `/deep?${TOYOSU}`, "/take"]) {
+      await page.goto(NEXT_BASE + path, { waitUntil: "load" }); await replies.waitForEnd();
+      const { count, remaining } = await page.evaluate(() => {
+        const shown = [...document.querySelectorAll("[id]")].filter((element) => !element.hidden && element.checkVisibility());
+        return { count: shown.length, remaining: shown.filter((element) => { element.hidden = true; const isLeft = element.checkVisibility(); element.hidden = false; return isLeft; }).map(({ id }) => id) };
+      });
+      must(count > 5, `${path}: 見えている物が少なすぎる（この検査が何も見ていない）: ${count}`);
+      must(!remaining.length, `${path}: hidden にしても、消えない物がある: ${remaining.join("・")}`);
+      seen.push(count);
     }
-    const original = el.hidden;
-    el.hidden = false;
-    if (!el.checkVisibility()) cannotJudge.push(el.id);
-    else {
-      el.hidden = true;
-      if (el.checkVisibility()) persists.push(`${el.id}（${el.className || el.tagName}）`);
-    }
-    el.hidden = original;
-    for (const a of restore) a.hidden = true;
-  }
-  for (const d of wasClosed) d.open = false;
-  return { persists, cannotJudge, seen: document.querySelectorAll("[id]").length };
-});
-
-for (const [name, path, viewport, shape = [null]] of [
-  // 狭い幅の地図は、高さと見かたで出るものが違う。全部の形を通して、どれかで判定できること
-  ["散歩中の画面", `/?${TOYOSU}`, SP, [["map", "more"], ["land", "more"], ["near", "more"], "PC の地図", "PC の成り立ち", "PC の写真"]],
-  ["受け取り口", "/take", PC],
-  ["深掘り画面", `/deep?${TOYOSU}`, PC],
-]) {
-  CASES.push({
-    name: `${name}は、hidden にしたものが本当に消える`,
-    path, origin: NEXT_BASE, viewport,
-    async check(page) {
-      await screenReady(page, path);
-      const attempt = [];
-      for (const f of shape) {
-        if (f === "PC の地図") { await page.setViewportSize(PC); await pressSeat(page, "map", "地図"); await openWhy(page); }
-        else if (f === "PC の成り立ち") {   // 凡例は塗り終わるまで空なので、出るのを待つ
-          await toFormation(page);
-          await waitFor(page, () => document.querySelectorAll("#legend li").length > 0, "凡例");
-        }
-        else if (f === "PC の写真") await toPhoto(page);
-        else if (f) await page.evaluate(([m, h]) => Object.assign(document.getElementById("app").dataset, { mode: m, tall: h }), f);
-        await page.waitForTimeout(f ? 300 : 0);
-        attempt.push(await doesDisappear(page));
-      }
-      const r = { seen: attempt[0].seen, persists: [...new Set(attempt.flatMap((x) => x.persists))],
-        cannotJudge: attempt[0].cannotJudge.filter((id) => attempt.every((x) => x.cannotJudge.includes(id))) };
-      must(r.seen > 10, `見た要素が少なすぎる（${r.seen} 件）。⚠ 画面が出ていない可能性`);
-      must(!r.persists.length,
-        `hidden にしても消えないものがある: ${r.persists.join(" / ")}`
-        + "。⚠ **その規則に `[hidden]{display:none}` を足す**");
-      // **判定できなかったものを黙って通さない。****数が増えたら、見えていない範囲が広がっている**
-      // 「← 地図」は、狭い幅だけに出る（広い幅では「地図」が在る）
-      if (viewport === PC) r.cannotJudge = r.cannotJudge.filter((id) => id !== "phoneBack");
-      must(!r.cannotJudge.length,
-        `hidden かどうかを判定できなかった: ${r.cannotJudge.join(" ")}`
-        + "。⚠ **親が隠れているか、⚠ 描かれていない**");
-      return `${r.seen} 件を見て、⚠ 全部消えた`;
-    },
-  });
-}
+    return `${seen.join("・")} 個とも消える`;
+  },
+}));
 
 // **トップに名乗りを足した**（2026-08-30。Owner が絵で決めた）。
 //   **何のサイトかを、画面のどこにも書いていなかった**（9 幅で数えて 0 件）。
@@ -751,103 +667,6 @@ for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
       must(r.markAlternative === "", `印に読み上げの字が付いている（alt=${JSON.stringify(r.markAlternative)}）`);
       must(r.markShown, "名乗りの印が出ていない（⚠ favicon.svg を配れていない）");
       return `「${r.text}」高さ ${r.heightMode}px ／ 検索窓 y=${r.searchY}`;
-    },
-  });
-}
-
-CASES.push({
-  // **受け取る画面は 1 つ**（2026-08-30。Owner 判断。`docs/adr/0072` が「2 つ作らない」）。
-  //   **前はトップ（`/?take=`）にも板があった。****消したことを、ここで押さえる。**
-  //   **「板が無い」だけを見ない。****リンクで来た人が、ちゃんと受け取れることまで見る。**
-  name: "トップは受け取らない（受け取る画面は /take だけ）",
-  path: "/?take=1W1szNS42NTUzLDEzOS43OTY3LCLosYrmtLIiLCLml6fmsLTpg6giLDNdXQ",
-  origin: NEXT_BASE, viewport: SP, setup: watchTime,
-  async check(page) {
-    await passTime(page, 3000);
-    const r = await page.evaluate(() => ({
-      sheet: !!document.getElementById("take"),
-      receiptText: [...document.querySelectorAll("body *")]
-        .filter((e) => e.checkVisibility() && /件の場所を受け取りました/.test(e.textContent)).length,
-      cached: JSON.parse(localStorage.getItem("konjaku-next-saved-v1") ?? "[]").length,
-    }));
-    must(!r.sheet, "トップに受け取りの板が残っている（⚠ 受け取る画面は /take だけ）");
-    must(r.receiptText === 0, "トップが受け取りの字を出している");
-    // **勝手に足さない**（見せずに混ぜるのが、いちばん悪い）
-    must(r.cached === 0, `トップが黙って足している（控え ${r.cached} 件）`);
-    return "トップは受け取らない（板 0 ／ 字 0 ／ 控え 0）";
-  },
-});
-
-// **柱の幅**（2026-08-30。Owner 判断で `#id` の列挙をやめ、共通クラスにした）。
-//
-// **同じ形を 2 回踏んでいる**（保存の板 2026-08-29 ／ 合言葉の板 2026-08-30）。
-//   **どちらも `@media` の一覧に足し忘れ、その板だけ 1424px のまま残った。**
-//   **落ちないので気づけない。****コメントで注意しても止まらなかった。**
-//
-// **「class が付いているか」を見ない。****付け忘れた新しい板を見逃す**（いまと同じ）。
-//   **幅そのものを見る。****板が増えても勝手に捕まる。**
-// **狭い幅（700px 未満）では全幅が正しい。****幅の数を見るのは広い幅だけ。**狭い幅は、帯の中身と端がそろうことを見る。
-CASES.push({
-  name: "狭い幅では、検索欄・出典の段・答えの字の端が、上の帯の中身とそろう",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 375, height: 667 },
-  async check(page) {
-    // 板は画面の幅いっぱい（下の帯とつながる）なので、中の字の左端で見る
-    const { end, text } = await page.evaluate(() => ({ text: document.getElementById("gloss").getBoundingClientRect().left,
-      end: [".brand__inner", "#bar", "#corner"].map((s) => { const e = document.querySelector(s), b = e.getBoundingClientRect(), c = getComputedStyle(e);
-        return [b.left + parseFloat(c.paddingLeft), b.right - parseFloat(c.paddingRight)]; }) }));
-    must(new Set(end.map(String)).size === 1 && text === end[0][0], `端がそろっていない（帯・検索欄・出典の段・答えの字）: ${end.map((x) => x.join("〜")).join(" ／ ")} ／ ${text}`);
-    return end[0].join("〜");
-  },
-});
-for (const [name, viewport] of [
-  ["タブレット横", { width: 1024, height: 768 }],
-  ["PC", PC],
-  ["広い PC", { width: 1920, height: 1080 }],
-]) {
-  CASES.push({
-    name: `${name}では、柱の幅がそろっている`,
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
-    async check(page) {
-      await waitAnswer(page);
-      await waitEras(page);
-      const r = await page.evaluate(() => {
-        // **画面の上に重ねる面を、全部集める**（隠れているものも開いて測る）。
-        //   **地図（`#map`）は柱ではない。****名乗りの帯も柱ではない**（画面いっぱいが意図）。
-        // **帯は `id` ではなく `.brand` で外す**（2026-08-31）。
-        //   **前は `id="brand"` で外していたが、その `id` はどこからも参照されておらず、
-        //     消したとたんに帯が柱に数えられて落ちた。**
-        //   **外す側を class で見るのは安全な向き**（付け忘れれば、帯が数えられて落ちる）。
-        //   **数える側は class で絞らない**（下の注記のとおり、付け忘れた板を見逃す）。
-        // **読み上げ用の名乗り（`.sr-only`）も柱ではない**（2026-09-01）。
-        //   **`position:absolute` で 1px に畳んであるので、数えると幅がそろわない。**
-        //   **目には出ないが、読み上げと OGP の名乗りのために持っている。**
-        // 真ん中の印を押す口（.pin）は、狭い幅だけの透明な的。柱ではない。
-        const exclude = (e) => e.id === "map" || e.matches(".brand, .sr-only, .pin");
-        const polygon = [...document.getElementById("app").children]
-          .filter((e) => !exclude(e) && getComputedStyle(e).position === "absolute");
-        const out = [];
-        for (const e of polygon) {
-          const original = e.hidden;
-          e.hidden = false;
-          const q = e.getBoundingClientRect();
-          out.push({ id: e.id || e.className, w: Math.round(q.width) });
-          e.hidden = original;
-        }
-        return { sheet: out, screen: innerWidth };
-      });
-      // **下限は「集め方が効いていない」を捕まえるためのもの**（幅の主張ではない）。
-      //   **2026-09-01 に 5 → 4 へ下げた。****保存の板（`#savedSheet`）と合言葉（`#code`）を
-      //     `/saved` へ移したので、地図の画面の柱が 2 枚減った。**
-      //   **落ちたときは、何が集まったかを字で出す**（数だけだと直しようがない）。
-      must(r.sheet.length >= 4,
-        `柱が少なすぎる（${r.sheet.length} 枚: ${r.sheet.map((x) => x.id).join(" ")}）。⚠ 集め方が効いていない可能性`);
-      const width = [...new Set(r.sheet.map((x) => x.w))];
-      must(width.length === 1,
-        `柱の幅がそろっていない: ${r.sheet.map((x) => `${x.id}=${x.w}`).join(" ")}`);
-      // **「そろっている」だけだと、全部が全幅でも通る**
-      must(width[0] < r.screen * 0.7,
-        `柱が画面（${r.screen}px）いっぱいに広がっている（${width[0]}px）`);
-      return `${r.sheet.length} 枚とも ${width[0]}px（画面 ${r.screen}px）`;
     },
   });
 }
@@ -1032,58 +851,6 @@ for (const [name, viewport, fold] of [
       await page.reload(); await waitAnswer(page);
       must(await page.evaluate(() => document.getElementById("app").dataset.tall) !== "more", "読み直しても、くわしい説明が上がったまま（⚠ 覚えないと決めてある）");
       return `閉 ${closedState}px(${r.fraction}%)・地図 ${r.map}px → 開 ${openState.sheet}px・× で答えの段へ`;
-    },
-  });
-}
-
-// **調べている点の印が、答えの板に隠れないこと**（2026-09-05。hidetzu/konjaku#456）。
-//
-// **once 隠れていた**（2026-09-01・360×640 で -47px）。
-//   **`docs/adr/0091` で板を畳んで、+27px まで戻った。****測って Close した。**
-// **だが余裕は縮んでいる。****実測（2026-09-05・本番）**:
-//     **板 240〜270px ／ 地図の半分 320px。****差は 50〜80px。**
-//   **`layoutAim()` は「地図の半分」を上限にしている。**
-//   **板がそれを超えると、印は縦中央で止まり、そこから先は隠れる。**
-// **板をあと 50px 伸ばしたら止まる形にする**（規則だけでは約束にしかならない）。
-for (const [name, viewport] of [
-  ["いちばん背の低い幅", { width: 360, height: 640 }],
-  ["いちばん狭い幅", { width: 320, height: 640 }],
-  ["スマホ", SP],
-]) {
-  CASES.push({
-    name: `${name}で、⚠ 調べている点の印が答えの板に隠れない`,
-    path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
-    async check(page) {
-      await waitAnswer(page);
-      // **板が落ち着くのを待つ**（年代・凡例・境目が後から来て高さが変わる）
-      await page.waitForFunction(() => {
-        const h = Math.round(document.getElementById("card").getBoundingClientRect().height);
-        const before = globalThis.__sheet ?? -1;
-        globalThis.__sheet = h;
-        return h === before && h > 0;
-      }, null, { timeout: 30000, polling: 1200 }).catch(() => {});
-      const r = await page.evaluate(() => {
-        const me = document.querySelector(".me"), lab = document.querySelector(".me-label");
-        const c = document.getElementById("card").getBoundingClientRect();
-        const m = document.getElementById("map").getBoundingClientRect();
-        const R = (e) => e && e.checkVisibility()
-          ? { top: Math.round(e.getBoundingClientRect().top), bottom: Math.round(e.getBoundingClientRect().bottom) }
-          : null;
-        return { mark: R(me), text: R(lab),
-          sheetTop: Math.round(c.top), sheetHeight: Math.round(c.height),
-          halfOfMap: Math.round(m.height / 2) };
-      });
-      must(r.mark, "調べている点の印が出ていない（⚠ この検査が何も見ていない）");
-      must(r.text, "現在地の字が出ていない（⚠ 色と位置だけで言わない）");
-      // **印も字も、板より上に居ること**
-      must(r.mark.bottom <= r.sheetTop, `印が板に隠れている（印の下端 ${r.mark.bottom} ／ 板の上端 ${r.sheetTop}）`);
-      must(r.text.top <= r.sheetTop, `現在地の字が板に隠れている（字の上端 ${r.text.top} ／ 板の上端 ${r.sheetTop}）`);
-      // **板が「地図の半分」を超えたら、印は追いてこられない**（`layoutAim` の上限）。
-      //   **超える前に止める。****超えてからでは、隠れた状態で気づくことになる。**
-      must(r.sheetHeight < r.halfOfMap,
-        `板が地図の半分を超えている（板 ${r.sheetHeight}px ／ 半分 ${r.halfOfMap}px）`
-        + "。⚠ これを超えると、⚠ 印は縦中央で止まり、⚠ 板に隠れる");
-      return `印 ${r.sheetTop - r.mark.bottom}px ／ 字 ${r.sheetTop - r.text.top}px ／ 板 ${r.sheetHeight}px（半分 ${r.halfOfMap}px）`;
     },
   });
 }

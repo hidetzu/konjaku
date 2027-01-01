@@ -293,6 +293,13 @@ test("板の字: 表は、取得先ごとに 1 行。言えない物は、わけ
   assert.deepEqual([NO_CLASS, ABSENT, UNREAD].map((answer) => rows(answer).landCover), ["この地図では、この場所に色が付いていません", "このあたりは、この地図の範囲の外です", "この地図を、うまく読み込めませんでした"].map((text) => ({ name: "", text, isMissing: true })));
 });
 
+test("板の字: 明治期を読めなかったことは、表の行と、答えの限界で言う。見出しと 2 行目には混ぜない", () => {
+  const headline = loaded.KonjakuSelectHeadline.selectHeadline(landformOf("湖"), UNREAD), { title, text, note, sources } = placeText({ lead: { kind: "headline", headline }, sources: { landform: landformOf("湖"), landCover: UNREAD, photoHistory: null } });
+  assert.doesNotMatch([...title, text].join(), /明治期/);
+  assert.match(note, /明治期の地図を、うまく読み込めませんでした/);
+  assert.equal(sources.landCover.text, "この地図を、うまく読み込めませんでした");
+});
+
 test("板の字: 「いまの地形」の行は、区分が無いときと読めないときを言い分ける。まだ届いていなければ、行は無い", () => {
   const row = (landform) => plain(placeText({ sources: { ...VIEW.sources, landform } }).sources.landform);
   for (const answer of [NO_CLASS, createAnswer({ reason: "unknownCode" }), ABSENT]) assert.deepEqual(row(answer), { name: "", text: "まだ分類できていません", isMissing: true });
