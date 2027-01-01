@@ -31,12 +31,14 @@ export const repliesOf = (page) => {
 const equipPage = async (page, land) => { allReplies.set(page, await createReplies(page, land)); return page; };
 
 // 器 1 つに、作り物の入口と見張りを付ける。中で開くタブにも効く。土地と待つ口は、タブを開くたびに付く
+/** 町名を聞く住所か。検査が、町名の返事だけを止めるときに使う。 */
+export const isTownNameUrl = (url) => String(url).includes("/LonLatToAddress?");
 const equipContext = async (context, { townName, land, problems, used }) => {
   const isOwn = (url) => !/^https?:/.test(url.href) || url.href.startsWith(BASE) || url.href.startsWith(NEXT_BASE);
   await context.route((url) => !isOwn(url), (route) => {
     const url = route.request().url(), [, respond] = DIRECT.find(([pattern]) => pattern.test(url)) ?? [];
     if (respond) return respond(route);
-    if (url.includes("/LonLatToAddress?") && townName !== null) return route.fulfill({ status: 200, contentType: "application/json", headers: OPEN, body: JSON.stringify({ results: { muniCd: "", lv01Nm: townName } }) });
+    if (isTownNameUrl(url) && townName !== null) return route.fulfill({ status: 200, contentType: "application/json", headers: OPEN, body: JSON.stringify({ results: { muniCd: "", lv01Nm: townName } }) });
     problems.add(`外へ出ようとした: ${url}`);
     return route.abort();
   });
@@ -63,7 +65,7 @@ const watchLaunch = (browserType) => {
   browserType.launch = async (options) => watchBrowser(await launch(options));
 };
 
-/** 検査 1 件を、作り物の土地で流す形にする。land は { places, monuments, walks, addresses, savedPlaces, townName }。savedPlaces を書くと、地図画面の控えも作り物になる。setup と check は、終わりに、返事の届き方（replies）を受け取る。 */
+/** 検査 1 件を、作り物の土地で流す形にする。land は { places, monuments, walks, addresses, savedPlaces, townName }。savedPlaces を書くと、地図・保存一覧・受け取りの控えも作り物になる。setup と check は、終わりに、返事の届き方（replies）を受け取る。 */
 export const withFakeLand = ({ townName = null, ...land }, { setup, check, ...rest }) => {
   const opened = new WeakMap(), given = { ...DEFAULTS, ...land };
   return { ...rest, noShelf: true,

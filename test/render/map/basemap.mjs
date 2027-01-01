@@ -4,7 +4,7 @@
 // 戻る道があると、下地が壊れていても画面は出る。だから「ベクトルで描けたこと」を、画素で直接見る。
 
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS } from "../lib.mjs";
-import { toPhoto, leavePhoto } from "../lib-map.mjs";
+import { toPhoto, leavePhoto, pressSeat } from "../lib-map.mjs";
 import { toFormation } from "../lib-map.mjs";
 import { map, respondWith, tile, textOnly, annotation, building, addCopyOf } from "../basemap-fake.mjs";
 import { placeAt, tilePosition } from "../../map-math.mjs";
@@ -92,9 +92,9 @@ const creditIs = async (page, label, sentence) => {
 const ofVector = ["出典 国土地理院（加工）", "国土地理院最適化ベクトルタイルを加工して作成"];
 const ofRaster = ["出典 国土地理院", "国土地理院の淡色地図"], ofPhoto = ["名前は、いまのもの　出典 国土地理院（加工）", "国土地理院最適化ベクトルタイルを加工して作成。国土地理院の空中写真"];
 const showPhoto = async (page) => {
-  await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });
+  await page.locator(".era:not([data-era=meiji])").first().waitFor({ state: "attached", timeout: 30000 });
   await toPhoto(page);
-  await page.locator(".era").first().click();
+  await page.locator(".era:not([data-era=meiji])").first().click();
 };
 
 export const CASES = [
@@ -332,8 +332,7 @@ export const CASES = [
         await backToRaster(page);
       }
       must(await readFilter() === "none", "画像の地図が灰色になり、川と海の青も消えている");
-      await page.locator('.tabs__item[data-mode="meiji"]').click();
-      await waitFor(page, () => document.querySelector('.tabs__item[data-mode="meiji"]').getAttribute("aria-pressed") === "true", "明治期を選んだ状態");
+      await pressSeat(page, "meiji", "明治期");
       must(await readFilter() === "grayscale(1)", "明治期で、画像の地図が灰色になっていない");
       return "成り立ちは青いまま、明治期は灰色";
     });
@@ -409,7 +408,7 @@ export const CASES = [
     addCase(`下地: ${name}に、地名の字を重ねない`, (page) => page.route(vector, (r) => respondWith(r, map({ content: textOnly(310.4 - left, y) }))),
     async (page) => {
       await rendered(page);
-      await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
+      await page.locator(".era:not([data-era=meiji])").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきって、印が止まるまで
       if (left) {
         await page.evaluate(() => document.querySelector(".edge-mark").append(document.createElement("b")));
         await page.addStyleTag({ content: `${sel}{position:absolute;width:20px;height:20px;border-radius:50%;transform:translate(-50%,-50%);left:calc(50% - ${left}px);top:var(--aim-y);background:#000}` });
@@ -510,7 +509,7 @@ export const CASES = [
 
   ...[["狭い幅", SP], ["広い幅", isWide]].map(([name, width]) => addCase(`成り立ちの一覧: ほかの見かたに替えると閉じる（${name}）`, (page) => paintByBand(page, () => [...eight, null]), async (page) => {
     await rendered(page);
-    for (const m of ["map", "meiji", "photo", "near"]) {
+    for (const m of ["map", "past", "near"]) {
       await toFormation(page);
       await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
       // 一覧は帯の上に重なるので、指では押せない。キーボードで帯へ移った人の道を見る
@@ -520,7 +519,7 @@ export const CASES = [
       await page.waitForTimeout(400);
       must(!await page.locator("#sheet").isVisible(), `${m} に替えても、成り立ちの一覧が残っている`);
     }
-    return "4 つとも閉じる";
+    return "3 つとも閉じる";
   }, "selfHosted", width)),
 
   // 画素の読み返しは重い。引くたびに読むと引っかかるので、使う一覧を開いたときだけ読む
@@ -536,7 +535,7 @@ export const CASES = [
       await rendered(page);
       await toFormation(page);
       await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
-      await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきるまで
+      await page.locator(".era:not([data-era=meiji])").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきるまで
       await page.waitForTimeout(600);
       const inspect = () => page.evaluate(() => ({ fill: document.querySelector('[data-layer="paint"]').toDataURL(), legend: document.getElementById("legend").textContent, loadedCount: window.readbacks }));
       const before = await inspect();
@@ -609,7 +608,7 @@ export const CASES = [
     const sheet = page.locator(".attrib__panel"), label = page.locator(".attrib__btn");
     must(!await sheet.isVisible(), "押す前から出ている");
     // 答えと年代が届くと、下の板が伸びて札も動く。落ち着いてから測る
-    await page.locator(".era").first().waitFor({ state: "attached", timeout: 30000 });
+    await page.locator(".era:not([data-era=meiji])").first().waitFor({ state: "attached", timeout: 30000 });
     await page.waitForTimeout(600);
     const before = await label.boundingBox();
     await label.click();

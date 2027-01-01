@@ -52,4 +52,33 @@ export const saveBottom = ({ bottom, save, labels, creditTop, searchBottom }) =>
   const highest = bottom - searchBottom - SAVE_GAP - save.height;
   return Math.max(reached + SAVE_GAP, Math.min(bottom - creditTop + SAVE_GAP, highest));
 };
-globalThis.KonjakuMapLayout = { layoutMap, saveBottom };   // 検査が、import を外して読むための橋
+
+const ROUND_GAP = 8;   // 丸と丸の間
+/**
+ * 「説明」の丸を置く所。「保存」のすぐ上。検索欄に届くなら同じ高さの左隣、それで「ここ」の印に掛かるなら左の端。
+ * @param {{ bottom: number, saveHeight: number, save: Box, searchBottom: number, mark: { right: number } }} measured  saveHeight は saveBottom の返り。丸の大きさは「保存」と同じ
+ * @returns {{ bottom: number, at: "above" | "beside" | "edge" }}
+ */
+export const placeOpenButton = ({ bottom, saveHeight, save, searchBottom, mark }) => {
+  const above = saveHeight + save.height + ROUND_GAP;
+  if (bottom - above - save.height >= searchBottom + SAVE_GAP) return { bottom: above, at: "above" };
+  return { bottom: saveHeight, at: save.left - ROUND_GAP - save.height >= mark.right ? "beside" : "edge" };
+};
+
+const TAP = 44, ERAS = 7, MEIJI_RATIO = 56 / TAP;   // 「明治期」は 3 文字が 1 行に入る幅
+/**
+ * 「昔」の中の切り替えの、1 つの幅。写真が 7 つとも在るときの幅を、どの場所でも使う。
+ *   入らなければ 44px（字が大きければ、その分）を割らずに横へ送り、端が半分ほど見える幅にする（続きが在ると分かるように）。
+ *   「明治期」は広いので、左の端まで送ったときと右の端とで、見える分がずれる。半分からのずれを、両端で同じにする。
+ * @param {{ width: number, textSize: number, eraCount: number, hasMeiji: boolean }} bar  width は、並べてよい幅
+ * @returns {{ era: number, meiji: number }}
+ */
+export const sizeEraBar = ({ width, textSize, eraCount, hasMeiji }) => {
+  const least = Math.max(TAP, textSize * 2.6), meiji = least * MEIJI_RATIO, full = (width - meiji) / ERAS;
+  if (full > meiji) return { era: width / (ERAS + 1), meiji: width / (ERAS + 1) };
+  if (full >= least) return { era: full, meiji };
+  if (eraCount <= (width - (hasMeiji ? meiji : 0)) / least) return { era: least, meiji };
+  const half = hasMeiji ? 0 : .5, room = width - (hasMeiji ? meiji / 2 : 0), whole = Math.floor(room / least - half);
+  return { era: whole < 1 ? least : room / (whole + half), meiji };
+};
+globalThis.KonjakuMapLayout = { layoutMap, saveBottom, placeOpenButton, sizeEraBar };   // 検査が、import を外して読むための橋

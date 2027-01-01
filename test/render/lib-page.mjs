@@ -52,7 +52,7 @@ export const deepReady = (page) => whenShown(page, () => !document.getElementByI
 export const waitAnswer = (page) => waitFor(page,
   () => { const t = (document.getElementById("gloss")?.textContent ?? "").trim(); return t.length > 2 && !t.endsWith("調べています"); }, "判定");
 export const waitEras = (page) => waitFor(page,
-  () => document.querySelectorAll(".era").length > 0, "年代");
+  () => document.querySelectorAll(".era:not([data-era=meiji])").length > 0, "年代");
 
 // **狭い幅では、写真の年代・根拠・凡例が畳まれている**（`docs/adr/0091`）。
 //   **押して開ける**。**開いていれば何もしない**（広い幅・畳む器が無い画面）。
@@ -232,9 +232,9 @@ export const isAnswerVisible = async (page, where) => {
 };
 
 // 端末の字の大きさを替えて見る。rem の幅や高さの境も、字と一緒に動く（html の fontSize を替えるだけでは動かない）。
-export const changeText = async (fontScale, viewport, inspect) => {
+export const changeText = async (fontScale, viewport, inspect, { args = [] } = {}) => {
   const { chromium } = await import("playwright");
-  const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * fontScale}`] });
+  const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * fontScale}`, ...args] });
   try {
     const p = await b.newPage({ viewport, serviceWorkers: "block" }), exceptions = [];
     p.on("pageerror", (e) => exceptions.push(String(e).slice(0, 160)));
