@@ -203,13 +203,14 @@ export const createReplies = async (page, land) => {
       must(isHeldFine || !gates.size, `止めたままの返事が在るので、終わらない: ${[...gates.keys()].join("・")}`);
       // 見ている間に画面が移ったら、移った先で見直す
       const look = () => page.evaluate(lookPending, isHeldFine ? countHeld() : 0).catch((error) => { if (/context was destroyed|navigation/i.test(error.message)) return { moving: ["ほかの画面へ移る途中"] }; throw error; });
+      const listWaited = () => [...flying].filter((request) => !heldPictures.has(request));   // 検査が止めている絵は、待たない
       let timer, isLate = false, seen = { frames: ["画面が描き直されない"] };
       const late = new Promise((done) => { timer = setTimeout(() => { isLate = true; done(seen); }, limit); });
       try {
         for (;;) {
-          const waited = [...flying].filter((request) => !heldPictures.has(request));   // 検査が止めている絵は、待たない
+          const waited = listWaited();
           const left = waited.length ? { requests: waited.map((request) => request.url()) } : await Promise.race([look(), late]);
-          if (!left && !waited.length) return;
+          if (!left && !listWaited().length) return;   // 見ている間に出た頼みも在るので、数え直す
           seen = left ?? seen;
           must(!isLate, `${limit / 1000} 秒たっても終わらない: ${JSON.stringify(left)}`);
           await sleep(10);
