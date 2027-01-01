@@ -74,18 +74,19 @@ const lookPending = async (held) => {
 export const createReplies = async (page, land) => {
   await page.context().addInitScript((given) => { globalThis.fakeLand = given; }, createLand(land));
   const gates = new Map(), plans = new Map(), failed = new Set(), flying = new Set(), asked = [], isAbout = (name) => ([key]) => name === key || name.startsWith(`${key}.`);
-  const gateOf = (name) => [...gates].find(isAbout(name))?.[1];
+  // given は、頼んだ物の並びの JSON。検索の字を決めた止めは、その字の頼みだけに掛かる
+  const gateOf = (name, given) => [...gates.values()].find((gate) => isAbout(name)([gate.name]) && (gate.query === null || JSON.parse(given)[0] === gate.query));
   const countHeld = () => [...gates.values()].reduce((sum, { waiting }) => sum + waiting, 0);
   // 時計を自分で進める検査（passTime）が見る。まだ返していない数。検査が止めている分は除く。画面が移っている間は、まだと見る
   page.countFlyingReplies = () => page.evaluate(() => window.fakeReplies?.flying ?? 0).then((count) => count - countHeld(), () => 1);
   await page.exposeFunction("askDelivery", (name, given) => {
     asked.push(name);
-    const gate = gateOf(name), plan = Object.assign({}, ...[...plans].filter(isAbout(name)).map(([, one]) => one)), { onceError, ...rest } = plan, request = `${name} ${given}`;
+    const gate = gateOf(name, given), plan = Object.assign({}, ...[...plans].filter(isAbout(name)).map(([, one]) => one)), { onceError, ...rest } = plan, request = `${name} ${given}`;
     const isFirst = !!onceError && !failed.has(request);
     if (isFirst) failed.add(request);
     return { ...rest, ...(isFirst && { error: onceError }), ...(gate && (gate.after ? { holdAfter: gate.after } : { isHeld: true })) };
   });
-  await page.exposeFunction("waitRelease", (name) => { const gate = gateOf(name); if (gate) gate.waiting++; return gate?.opened; });
+  await page.exposeFunction("waitRelease", (name, given) => { const gate = gateOf(name, given); if (gate) gate.waiting++; return gate?.opened; });
   page.on("request", (request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {   // 前のページの頼みは、終わりを知らされないまま消える
       flying.clear();
@@ -98,13 +99,15 @@ export const createReplies = async (page, land) => {
   const plan = (name, more) => { plans.set(name, { ...plans.get(name), ...more }); };
 
   return {
-    /** 止めておく。after なら、範囲の絵を何枚か届けてから止める。返りの release() で放す。 */
-    hold: (name, { after = 0 } = {}) => {
+    /** 止めておく。after なら、範囲の絵を何枚か届けてから止める。query なら、その字の住所検索だけを止める。返りの release() で放す。 */
+    hold: (name, { after = 0, query = null } = {}) => {
       checkName(name, after ? RANGES : NAMES);
+      must(query === null || name === "addresses", `作り物の返事: ${name} に、検索の字は付けられない`);
+      const key = query === null ? name : `${name}「${query}」`;
       let open;
       const opened = new Promise((done) => { open = done; });
-      gates.set(name, { opened, after, waiting: 0 });
-      return { release: () => { gates.delete(name); open(); } };
+      gates.set(key, { name, query, opened, after, waiting: 0 });
+      return { release: () => { gates.delete(key); open(); } };
     },
     /** 範囲の絵が count 枚届いて、残りは読めない。返りの restore() で、また全部読める。 */
     breakAfter: (name, count, error) => {
