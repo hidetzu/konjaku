@@ -45,11 +45,11 @@ const WALKS = { note: "目印の名前と位置: 作り物", walks: [
 const LAND = { places: [FUKAGAWA, KANAZAWA, OBIHIRO], monuments: MONUMENTS, walks: WALKS, townName: "偽物町" };
 const addFakeCase = (name, setup, check, { land, ...more } = {}) => CASES.push(withFakeLand({ ...LAND, ...land }, createCase(name, setup, check, more)));
 // 検査 1 件。材料（land）を置いて、選んだ場所で開く。hold に書いた返事は、はじめから止めておく。
-//   check は、画面を操作する口（near）と、返事の届き方（replies）と、止めた返事（held）を受け取る
+//   { name, count } と書けば、はじめの count 回だけ止める。check は、画面を操作する口（near）と、返事の届き方（replies）と、止めた返事（held）を受け取る
 const nearCase = (name, { land, viewport = { width: 390, height: 664 }, hasTouch, setup, hold }, check) => {
   const held = new WeakMap();
   CASES.push(withFakeLand(land, { name: `「近く」の画面: ${name}`, path: CHOSEN_PATH, origin: NEXT_BASE, viewport, hasTouch,
-    setup: async (page, replies) => { await setup?.(page); if (hold) held.set(page, replies.hold(hold)); },
+    setup: async (page, replies) => { await setup?.(page, replies); if (hold) held.set(page, replies.hold(hold.name ?? hold, { count: hold.count })); },
     check: async (page, _requests, replies) => { await check(createNearPage(page, replies), replies, held.get(page), page); return ""; } }));
 };
 // 下の帯の席が、最後に入れ替わった時刻を控える
@@ -170,34 +170,29 @@ const nearTrail = async (page) => {
   return `${press < 0 ? "押していない" : back < 0 ? "「地図」へ戻っていない" : back < press ? "押す前に「地図」へ戻っていた" : "押して替わったあと「地図」へ戻った"}（${t.join("、")}）`;
 };
 
-addCase("地図をどこへ動かしても、このサイトへ頼むものは同じで、碑の束と散歩道は 1 回ずつ", null, async (page, reqs) => {
-  await waitAnswerShown(page); await passTime(page, 2500);
-  const initially = ownOne(reqs);
-  must(initially.filter((p) => p === bundle).length === 1 && initially.filter((p) => p === path).length === 1, `「近く」を押す前に、束と散歩道を 1 回ずつ読んでいない: ${initially.filter((p) => p.startsWith("/data/"))}`);
-  await watchNear(page);
-  for (const name of ["富岡", "金沢", "帯広", "山"]) {
-    await page.evaluate(() => { nearTrail.length = 0; });
-    await move(page, name);
-    if (name !== "山") {
-      must((await slot(page)).includes("near"), `${name}で、「近く」の席が無い: ${await nearTrail(page)}`);
-      await toNearby(page); await passTime(page, 500);
-      must((await inspect(page)).shownMarks === "near", `${name}で「近く」を押しても、替わらない（この検査が何も見ていない）: ${await nearTrail(page)}`);
-    } else {
-      // 山のまわりには、詳しい地形の地図が無い。境目が無いとは言えないので、「近く」のまま、席も残る
-      await waitFor(page, (la) => Math.abs(borderHere.lat - la) < .0001 && borderHere.state, "山の境目の答えが届く", spot["山"][0]);
-      await passTime(page, 2400);
-      const r = await inspect(page), seat = (await slot(page)).includes("near");
-      must(await page.evaluate(() => borderHere.state) === "無い", `山の境目が「無い」にならない（この検査が何も見ていない）: ${await nearTrail(page)}`);
-      must(seat && r.shownMarks === "near" && r.lead === noMonument && !r.oneLine, `地形の地図が無い山で、「近く」が消えたか、碑のほかのことを言った: ${await nearTrail(page)} ${JSON.stringify(r)}・席は${seat ? "残る" : "外れる"}`);
-    }
-    await passTime(page, 1200);
-    const after = ownOne(reqs).slice(initially.length);
-    must(!after.length, `${name}へ動かしたら、このサイトへ頼んだ: ${after}`);
+nearCase("場所を替えても、碑の束と散歩道を頼むのは 1 回ずつで、このサイトへはほかにも何も頼まない", {
+  land: createNearLand({ monuments: [{ north: 50 }, { east: 1200, north: 60 }, { east: -1200, north: 70 }] }),
+}, async (near, replies, _held, page) => {
+  await near.open();
+  const asked = [];
+  page.on("request", (request) => asked.push(request.url()));
+  for (const [east, distance] of [[1200, 60], [-1200, 70]]) {
+    await near.moveTo({ east });
+    const { lead } = await near.read();
+    must(lead.endsWith(`災害の碑は、${distance}m 先`), `動いた先の碑を言わない（この検査が何も見ていない）: ${lead}`);
   }
-  const whole = ownOne(reqs);
-  must(!whole.some((p) => /\d+\/\d+\.json|tiles\.json|[?&]ll=/.test(p)), `地方の番号か座標が、このサイトへの要求に出ている: ${whole}`);
-  return `4 か所へ動かして、増えた要求 0（初めに ${initially.length}）`;
-}, { setup: async (page) => { await watchTime(page); await emptyMountain(page); } });
+  must(["monuments", "walks"].map((name) => replies.countAsked(name)).join() === "1,1", "場所を替えたら、碑の束か散歩道を頼み直した");
+  must(!ownOne(asked).length, `場所を替えたら、このサイトへ頼んだ: ${ownOne(asked)}`);
+});
+nearCase("場所を替えると、前の場所の答えから後の場所の答えへ、1 度だけ替わる", {
+  land: createNearLand({ monuments: [{ north: 50 }, { east: 1200, north: 80 }] }),
+}, async (near) => {
+  await near.open(); await near.watchAgain();
+  const before = await near.read(), isOf = (distance) => ({ lead, list }) => lead.endsWith(`災害の碑は、${distance}m 先`) && !list.includes(distance === 50 ? "碑 2" : "碑 1");
+  must(isOf(50)(before), `はじめの場所の碑を言わない（この検査が何も見ていない）: ${before.lead}`);
+  await near.moveTo({ east: 1200 });
+  await near.becomes("後の場所の碑だけを言う", isOf(80), { through: [isOf(50), ({ lead }) => lead === LOADING] });
+});
 
 // 境目の答えを止めておき、無いと分かる時を、押しの前と後に決めて作る
 for (const before of [true, false])
@@ -231,15 +226,31 @@ for (const before of [true, false])
     return t;
   }, { setup: async (page) => { await watchTime(page); await replyElevation(page); } });
 
-// 軽井沢のように、詳しい地形の地図が 1 枚も配られていない土地。開いたときから席が在り、押すと碑のことだけを言う
-addCase("詳しい地形の地図が無い土地でも、席は残り、押すと碑のことだけを言う", "山", async (page) => {
-  await waitAnswerShown(page); await passTime(page, 2600);
-  must((await slot(page)).includes("near"), `開いたとき、「近く」の席が消えた: ${await slot(page)}`);
-  await toNearby(page); await passTime(page, 500);
-  const r = await inspect(page);
-  must(r.shownMarks === "near" && r.lead === noMonument && !r.oneLine && !r.button && !r.stateOf.length, `押したあとの字が違う: ${JSON.stringify(r)}`);
-  return r.lead;
-}, { setup: async (page) => { await watchTime(page); await emptyMountain(page); } });
+// 「遅れて何も起きない」は、返事を待つだけでは分からない。画面の時計を進めて見る
+nearCase("場所を替えて全部済んだあと、時計が 3 秒進んでも、頼む数は増えず、字も印も前の場所へ戻らない", {
+  land: createNearLand({ borderEast: 60, monuments: [{ north: 50 }, { east: 1200, north: 80 }] }), setup: watchTime,
+}, async (_near, replies, _held, page) => {
+  const near = createNearPage(page, { ...replies, waitForEnd: () => passTime(page, 500) });   // 時計を止めているので、済むのも、時計を進めて待つ
+  await near.open(); await near.moveTo({ east: 1200 });
+  const countAll = () => ["landform", "landCover", "photos", "monuments", "walks"].map((name) => replies.countAsked(name)).join();
+  const before = await near.read(), asked = countAll(), toMarks = ({ marks }) => Object.entries(marks).map(([name, { x, y }]) => `${name} ${Math.round(x)} ${Math.round(y)}`).join();
+  must(before.list.includes("碑 2") && !before.list.includes("碑 1") && before.marks.monument && !before.marks.border, `後の場所の碑だけが出ていない（この検査が何も見ていない）: ${before.list}`);
+  await near.watchAgain(); await passTime(page, 3000);
+  await near.becomes("字も印も、後の場所のまま", (seen) => seen.lead === before.lead && seen.list === before.list && seen.said === before.said && toMarks(seen) === toMarks(before));
+  must(countAll() === asked, `遅れて、もう一度頼んだ: ${asked} → ${countAll()}`);
+});
+
+// 軽井沢のように、詳しい地形の地図が 1 枚も配られていない土地。境目が無いとは言えないので、席も「近く」も残す
+nearCase("詳しい地形の地図が無い土地でも、席は残り、碑のことだけを言う。動かしても「近く」のまま", {
+  land: createNearLand({ landform: "absent" }),
+}, async (near) => {
+  await near.open();
+  for (const when of ["開いたとき", "動かしたあと"]) {
+    if (when === "動かしたあと") await near.moveTo({ east: 1200 });
+    const seen = await near.read();
+    must(seen.mode === "near" && seen.seats.includes("near") && seen.lead === "500m以内に、国土地理院に登録された碑はありません（2001年2月3日時点）" && !seen.said && !seen.retryCount, `${when}、「近く」が消えたか、碑のほかのことを言った: ${JSON.stringify(seen)}`);
+  }
+});
 
 addCase("地図の無いタイルに、読めないタイルが 1 枚混ざれば「読み込めませんでした」と言い、調べ直して読めたら替わる", "山", async (page) => {
   await waitAnswerShown(page); await passTime(page, 2600);
@@ -258,57 +269,31 @@ addCase("地図の無いタイルに、読めないタイルが 1 枚混ざれ�
   await page.route(/\/experimental_landformclassification1\/16\/58792\/23969\.geojson/, (r) => (page.isBroken ? (page.brokenCount++, r.abort()) : r.fallback()));
 } });
 
-// 場所ごとに名の違う碑と境目を出し、出ている字がどの場所のものかを見る。豊洲には碑が無く、境目は分からない
-const placeNames = ["富岡", "東陽"], placeKeys = { "富岡": "karst", "東陽": "sandDune" }, landNames = { "富岡": "カルスト地形", "東陽": "砂丘" };   // 境目の向こうの区分。どちらの場所の答えにも出ない名
-for (const [width, viewport] of [["狭い幅", { width: 390, height: 664 }], ["広い幅", { width: 1280, height: 800 }]])
-  addCase(`場所を続けて 2 回替え、前の場所の返事が遅れて届いても、出る字は後の場所のものだけ（${width}）`, "富岡", async (page) => {
-    await page.evaluate((placeKeys) => { window.held = [];
-      fakes.answerBorder.run = ({ lon, lat }) => new Promise((ok) => held.push({ lat, answer: (name) => ok(name
-        ? { state: "ok", reason: null, value: { from: { key: "terrace" }, to: { key: placeKeys[name] }, displacement: { distance: 40, direction: "E" }, point: { lon: lon + .0004, lat } } }
-        : { state: "empty", reason: "noLandformHere", value: null }) })); }, placeKeys);
-    const release = async (place, name) => {
-      await waitFor(page, (lat) => held.some((h) => Math.abs(h.lat - lat) < .0001), `${place}の境目を頼む`, spot[place][0]);
-      await page.evaluate(([lat, name]) => { const isHere = (h) => Math.abs(h.lat - lat) < .0001; for (const h of held.filter(isHere)) h.answer(name); held = held.filter((h) => !isHere(h)); }, [spot[place][0], name]);
-    };
-    const onlyFrom = async (place, when) => {
-      const text = await page.evaluate(() => ["gloss", "nearNote", "nearList", "say"].map((id) => document.getElementById(id)).filter((e) => !e.hidden).map((e) => e.textContent).join("｜"));
-      for (const name of placeNames) for (const [kind, shown] of [["碑", `${name}の碑`], ["境目", `${landNames[name]}の境目`]]) must(text.includes(shown) === (name === place), `${when}: ${name}の${kind}が${name === place ? "無い" : "残っている"}: ${text}`);
-      return text;
-    };
-    const settled = () => waitFor(page, () => /カルスト地形の境目/.test(document.getElementById("nearList").textContent), "富岡の碑と境目が出る");
-    // 初めの場所の境目は、差し替える前に頼んでいる。いちど離れて戻り、作りものの返事にそろえる
-    await waitAnswerShown(page); await moveTo(page, "東陽"); await moveTo(page, "富岡"); await release("富岡", "富岡");
-    await toNearby(page); await settled(); await onlyFrom("富岡", "はじめ");
-    // 境目の返事が、後の場所、前の場所の順に届く
-    await release("東陽", "東陽"); await moveTo(page, "東陽"); await moveTo(page, "豊洲"); await release("豊洲", null);
-    await waitFor(page, (t) => document.getElementById("gloss").textContent === t, "豊洲の答えが出る", noMonument);
-    const first = await onlyFrom("豊洲", "後の場所の返事が届いたとき");
-    await release("東陽", "東陽"); await passTime(page, 600);
-    must(await onlyFrom("豊洲", "前の境目が遅れて届いたとき") === first, "前の場所の境目の返事で、字が替わった");
-    // 地形の返事が遅れ、前の場所の答えが出ないうちに、次へ動く
-    page.holdsLand = true; page.heldLand = [];
-    await page.evaluate(([la, lo]) => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok({ coords: { latitude: la, longitude: lo } }) } }), spot["帯広"]);
-    await page.click("#here");
-    for (let i = 0; i < 50 && !page.heldLand.length; i++) await page.waitForTimeout(100);
-    must(page.heldLand.length, "帯広の地形を止められていない（この検査が何も見ていない）");
-    page.holdsLand = false;
-    await moveTo(page, "富岡"); await release("富岡", "富岡"); await settled();
-    const again = await onlyFrom("富岡", "戻ったとき");
-    for (const r of page.heldLand.splice(0)) await r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" });
-    await passTime(page, 600);
-    must(await onlyFrom("富岡", "前の地形が遅れて届いたとき") === again, "前の場所の地形の返事で、字が替わった");
-    return `豊洲は「${noMonument}」だけ・富岡は自分の碑と境目だけ`;
-  }, { viewport, setup: async (page) => {
-    await watchTime(page);
-    // 碑の束を、2 か所に 1 つずつの作り物にする。位置は、前の碑からの差（100 万分の 1 度）で入っている
-    await page.route(`**${bundle}`, async (r) => {
-      const response = await r.fetch(), whole = await response.json(), micro = (list) => list.map((v) => Math.round(v * 1e6)).map((v, i, all) => v - (all[i - 1] ?? 0));
-      const columns = Object.entries(whole).map(([key, list]) => [key, Array.isArray(list) ? placeNames.map(() => list[0]) : list]);
-      await r.fulfill({ response, json: { ...Object.fromEntries(columns), count: placeNames.length, id: placeNames, name: placeNames.map((name) => `${name}の碑`),
-        lat: micro(placeNames.map((name) => spot[name][0] + .0005)), lon: micro(placeNames.map((name) => spot[name][1])) } });
-    });
-    await page.route("**/*.geojson", (r) => (page.holdsLand ? void page.heldLand.push(r) : r.fallback()));
-  } });
+// 前の場所の返事が、後の場所の答えが出たあとに届く。はじめの場所の東に境目、どの場所にも名の違う碑が 1 つ
+const LATE_LAND = createNearLand({ borderEast: 40, monuments: [{ north: 50 }, { east: 1200, north: 50 }, { east: -1200, north: 50 }] });
+nearCase("場所を替えたあとに、前の場所の境目の返事が届いても、後の場所の物だけが出ている", {
+  land: LATE_LAND, hold: { name: "landform.readAround", count: 1 },
+}, async (near, replies, border) => {
+  await near.open({ isHeldFine: true });
+  await near.moveTo({ east: 1200 }, { isHeldFine: true });
+  const before = await near.read();
+  must(before.list.includes("碑 2") && !before.list.includes("碑 1") && !before.rows.border, `後の場所の碑だけが出ていない（この検査が何も見ていない）: ${before.list}`);
+  await near.watchAgain(); border.release(); await replies.waitForEnd();
+  await near.becomes("前の場所の境目が出ない", ({ lead, list, marks }) => lead === before.lead && list === before.list && !marks.border);
+});
+nearCase("場所を替えたあとに、前の場所の地形の返事が届いても、後の場所の物だけが出ている", {
+  land: LATE_LAND,
+}, async (near, replies) => {
+  await near.open();
+  const landform = replies.hold("landform.findAt", { count: 1 });
+  await near.moveTo({ east: 1200 }, { isHeldFine: true });
+  must(!(await near.read()).list.includes("碑 2"), "地形の返事を止められていない（この検査が何も見ていない）");
+  await near.moveTo({ east: -1200 }, { isHeldFine: true });
+  const before = await near.read();
+  must(before.list.includes("碑 3") && !before.list.includes("碑 1"), `後の場所の碑だけが出ていない（この検査が何も見ていない）: ${before.list}`);
+  await near.watchAgain(); landform.release(); await replies.waitForEnd();
+  await near.becomes("前の場所の答えが出ない", ({ lead, list, place }) => lead === before.lead && list === before.list && place === before.place);
+});
 
 // 初めの場所の地形だけが読めない
 nearCase("碑の束は、最初の答えより先に頼まない。答えが読めない場所でも、同じように頼む", {
@@ -335,29 +320,29 @@ addCase("碑も境目も散歩道も無いと確かめた場所でだけ、席�
   return r.oneLine;
 }, { setup: watchTime });
 
-addCase("碑の束を読めるまでと、読めなかったときは、席を残して「読み込めませんでした」と言い、1 つの口で読み直せる", "豊洲", async (page, reqs) => {
-  const held = (url) => url.endsWith(bundle);
-  await waitAnswerShown(page); await provideBorder(page, "無い"); await move(page, "東陽"); await move(page, "豊洲"); await passTime(page, 2600, held);
-  must(page.waitForBundle, "束を止められていない（この検査が何も見ていない）");
-  must((await slot(page)).includes("near"), "束を読んでいるあいだに、「近く」の席を外した");
-  await toNearby(page);
-  const loading = await inspect(page);
-  must(loading.lead === "この場所を調べています" && !/ありません/.test(loading.oneLine), `途中なのに、無いと言っている: ${JSON.stringify(loading)}`);
-  page.isBroken = true; await page.waitForBundle.abort(); page.waitForBundle = null;
-  await waitFor(page, () => /災害の碑を、うまく読み込めませんでした/.test(document.getElementById("gloss").textContent), "読めなかったと言う");
-  await page.locator("#tall").click();
-  const after = await inspect(page);
-  must(after.stateOf.join() === "災害の碑を、うまく読み込めませんでした" && after.button === 1 && (await slot(page)).includes("near"), `読めなかったときの形が違う: ${JSON.stringify(after)}`);
-  // 読めないまま、動かすたびに取りに行かない
-  for (const name of ["東陽", "富岡", "豊洲"]) await move(page, name);
-  await passTime(page, 500);
-  must(ownOne(reqs).filter((p) => p === bundle).length === 2, "読めなかった束を、動かすたびに取りに行っている");   // 1 回は、つながらないときの自動の分
-  page.letThrough = true;
-  await page.locator(".near-list__retry").click();
-  await waitFor(page, () => document.getElementById("app").dataset.mode === "map" && /ありません/.test(document.getElementById("say").textContent), "読み直して、無いと分かったら、そう言う");
-  must(ownOne(reqs).filter((p) => p === bundle).length === 3 && ownOne(reqs).filter((p) => p === path).length === 1, "読めた散歩道まで、読み直している");
-  return "途中 → 読めない → 読み直し";
-}, { setup: async (page) => { await watchTime(page); await page.route(`**${bundle}`, (r) => (page.letThrough ? r.fallback() : page.isBroken ? r.abort() : void (page.waitForBundle = r))); } });
+nearCase("碑の束を読むあいだは、席を残して「調べています」と言い、無いとは言わない", {
+  land: createNearLand(), hold: "monuments",
+}, async (near) => {
+  await near.open({ isHeldFine: true });
+  const seen = await near.read();
+  must(seen.seats.includes("near") && seen.lead === LOADING && !seen.said && !seen.list.includes("ありません"), `席を外したか、途中なのに無いと言った: ${JSON.stringify(seen)}`);
+});
+nearCase("碑の束を読めなかったら、席を残してそう言い、動かしても取り直さない。「もう一度」で束だけ読み直す", {
+  land: createNearLand(), setup: (_page, replies) => replies.failOnce("monuments", "noConnection"),
+}, async (near, replies) => {
+  await near.open();
+  const isUnread = ({ mode, seats, lead, list, retryCount, said }) => mode === "near" && seats.includes("near") && lead === "災害の碑を、うまく読み込めませんでした" && list.includes(lead) && retryCount === 1 && !said;
+  for (const when of ["読めなかったとき", "動かしたあと"]) {
+    if (when === "動かしたあと") await near.moveTo({ east: 1200 });
+    const seen = await near.read();
+    must(isUnread(seen), `${when}、席を外したか、読めなかったと言わない: ${JSON.stringify(seen)}`);
+  }
+  must(replies.countAsked("monuments") === 1, "読めなかった束を、動かしたときに取り直した");
+  await near.watchAgain(); await near.retry();
+  const { mode, said } = await near.read();
+  must(mode === "map" && said === nothingNear, `読み直して無いと分かったのに、そう言わない: ${mode}・${said}`);
+  must(replies.countAsked("monuments") === 2 && replies.countAsked("walks") === 1, "読めた散歩道まで、読み直している");
+});
 
 addFakeCase("「点線は、散歩道の順番です」は、番号か点線が見えているあいだだけ出る。遠ければ、いちばん近い目印の方角を言う", "富岡", async (page, _requests, replies) => {
   const FAR = "いちばん近い目印は、木場公園（西へ 430m）";
@@ -618,34 +603,15 @@ for (const [caseName, respondWith, expected] of [["地形の区分が無い", (r
     return `1 か所めに ${initially} 回、あと 2 か所で ${after} 回`;
   }, { setup: async (page) => { await watchTime(page); await page.route("**/*.geojson", respondWith); } });
 
-// いちばん狭い所だけで見る。字と、印の場所が合うことは test/unit/near-direction.test.mjs が見る。
-addFakeCase("答えの字と、地図の印が同じ方角に見え、印は「ここ」の札に隠れない（320px・字 200%）", "東陽", async (page, _requests, replies) => {
-  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; dispatchEvent(new Event("resize")); });
-  await waitAnswerShown(page); await toNearby(page); await replies.waitForEnd();
-  const look = () => {
-    const { base, boxOf, middleOf, textOf } = window.nearLook, dots = [...document.querySelectorAll("#nearby .near-dot")].map(boxOf).filter(Boolean), dot = dots[0], me = boxOf(document.querySelector(".me")), label = boxOf(document.querySelector(".me-label"));
-    const isTouching = (k) => !!k && dot.left < k.right - 1 && k.left < dot.right - 1 && dot.top < k.bottom - 1 && k.top < dot.bottom - 1, [x, y] = dot && me ? middleOf(dot).map((v, i) => v - middleOf(me)[i]) : [0, 0];
-    return { ...base(), lead: textOf("#gloss"), count: dots.length, angle: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, px: Math.hypot(x, y), hasMe: !!me, isTouching: !!dot && (isTouching(me) || isTouching(label)) };
-  };
-  const drawn = await watchDrawn(page, look), actual = [], first = await page.evaluate(look), deviationOf = (r, degrees) => Math.abs((r.angle - degrees + 540) % 360 - 180);
-  // 字が言う方角と、印の方角が合い、印は「ここ」の点にも札にも重ならない
-  const isMatching = (name, degrees) => (r) => isFramed(r) && r.lead === `いちばん近い土地の境目は、${name}へ 10m 先` && r.count === 1 && r.hasMe && deviationOf(r, degrees) <= 46 && !r.isTouching;
-  let previousLead = first.lead, isPrevious = (r) => isFramed(r) && r.lead === first.lead;   // 初めの答えは、土地が決めた物。方角は、まだ見ない
-  for (const [name, degrees] of [["北", 0], ["北東", 45], ["東", 90], ["南東", 135], ["南", 180], ["南西", 225], ["西", 270], ["北西", 315]]) {
-    await provideBorder(page, [10 * Math.sin(degrees * Math.PI / 180), 10 * Math.cos(degrees * Math.PI / 180)]);
-    // 帯広に居る間も、渡した境目は同じ。答えが出たら「調べています」へ戻らない。地図だけが先に移ると、板は前の場所のままで、前の場所の印は画面の外
-    const isBehind = (r) => isFramed(r) && r.isMoving && !r.count && [previousLead, `いちばん近い土地の境目は、${name}へ 10m 先`].includes(r.lead);
-    let r; const isRight = isMatching(name, degrees);
-    for (const place of ["帯広", "東陽"]) {
-      const isHere = (r) => isRight(r) && isAnswerOf(r, place), isLeaving = (r) => isPrevious(r) || isBehind(r) || (isFramed(r) && r.lead === LOADING && !r.count);
-      await moveToAnswer(page, place); await replies.waitForEnd();
-      r = await drawn.wait(`${name}・${place}: 字と印の方角が違うか、印が「ここ」の点か札に重なる`, isHere, { isAllowed: turnsOnce(isLeaving, isHere) });
-      previousLead = r.lead; isPrevious = isRight;
-    }
-    actual.push([deviationOf(r, degrees), r.px]);
-  }
-  return `8 方角、ずれは ${Math.max(...actual.map((x) => x[0])).toFixed()} 度、「ここ」から ${Math.max(...actual.map((x) => x[1])).toFixed()}px まで`;
-}, { viewport: { width: 320, height: 568 } });
+// いちばん狭い所で、「ここ」の札が在る北だけを見る。8 方角の字と印の場所は、計算の検査が見る
+nearCase("答えの字と、地図の印が同じ方角に見え、印は「ここ」の札に隠れない（320px・字 200%）", {
+  viewport: { width: 320, height: 568 }, land: createNearLand({ borderNorth: 10 }),
+}, async (near) => {
+  await near.open({ fontScale: 2 });
+  const { lead, border } = await near.read();
+  must(lead === "いちばん近い土地の境目は、北へ 10m 先", `字が違う: ${lead}`);
+  must(border && Math.min(border.degrees, 360 - border.degrees) <= 46 && !border.isTouching, `印の方角が字と違うか、印が「ここ」の点か札に重なる: ${JSON.stringify(border)}`);
+});
 
 // ---- 土地の高さ（金沢だけ） ----
 // 標高タイルを組み立てて返す。m(x, y) はその画素の標高（m）、null は「値が無い」。

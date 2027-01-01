@@ -3,7 +3,7 @@
 import { NEXT_BASE, must } from "../lib.mjs";
 import { watchSteady } from "../every/steady.mjs";
 import { createLand } from "../fake/land.mjs";
-import { CHOSEN_PATH, toMeters } from "../fake/near-land.mjs";
+import { CHOSEN_PATH, pointAt, toMeters } from "../fake/near-land.mjs";
 
 // いま見えている姿。画面の中で動くので、外の物を使わない
 const look = () => {
@@ -30,11 +30,15 @@ const look = () => {
   const me = boxOf(find(".me")), label = boxOf(find(".me-label")), disc = current && boxOf(signOf(current)), x = me && me.x + me.width / 2, y = me && me.y + me.height / 2;
   const here = me && { isDotOnTop: isOnTop(find(".me"), x, y), numberUnder: document.elementFromPoint(x, y)?.closest(".near-mark")?.querySelector(".near-mark__n").textContent ?? "",
     isNumberCovered: !!disc && isOnTop(find(".me"), disc.x + disc.width / 2, disc.y + disc.height / 2), isLabelAbove: !!label && !!disc && label.bottom <= disc.top + 1 };
+  // 「ここ」から見た、境目の印の向き（度。北が 0 で、東回り）と、「ここ」の点か札に重なるか
+  const ring = me && boxOf(find(".near-dot--border")), isHit = (box) => !!box && ring.left < box.right - 1 && box.left < ring.right - 1 && ring.top < box.bottom - 1 && box.top < ring.bottom - 1;
+  const border = ring && { degrees: (Math.atan2(ring.x + ring.width / 2 - x, y - ring.y - ring.height / 2) * 180 / Math.PI + 360) % 360, isTouching: isHit(me) || isHit(label) };
   // 一覧が見える所。広い幅は、下の 3 つのボタンの上まで（背の低い画面で送るのは、板の外の器）。狭い幅は、ボタンが一覧に重ならないので、板の中ぜんぶ
   const buttons = boxOf(find(".act__row")), scroller = !buttons || card && find("#card").scrollHeight > find("#card").clientHeight + 1 && getComputedStyle(find("#card")).overflowY !== "visible" ? find("#card") : find(".stack");
   return {
     mode: find("#app").dataset.mode, lead: textOf("#gloss"), note: textOf("#nearNote"), marks,
-    currentNumber: numbers.filter((mark) => mark.hasAttribute("aria-current")).map((mark) => signOf(mark).textContent).join(), rows, here,
+    currentNumber: numbers.filter((mark) => mark.hasAttribute("aria-current")).map((mark) => signOf(mark).textContent).join(), rows, here, border,
+    said: textOf("#say"), seats: [...document.querySelectorAll("#modes [data-mode]")].filter(boxOf).map((seat) => seat.dataset.mode), list: find("#nearList").textContent, retryCount: document.querySelectorAll(".near-list__retry").length,
     place: (({ lat, lon } = {}) => `${lat},${lon}`)(JSON.parse(sessionStorage.getItem("konjaku-place-v1") ?? "{}")), isCreditOpen: find("#attrib").open,
     listArea: { top: scroller.getBoundingClientRect().top, bottom: (buttons?.top ?? card?.bottom) || 0 },
     isSliding: find("#map").hasAttribute("data-sliding"), mapPressCount: window.mapPressCount ?? 0,
@@ -66,16 +70,25 @@ export const createNearPage = (page, replies) => {
   const near = {
     read, spotOf, pressAt,
     /** 答えが出てから「近く」を押し、印と一覧が出そろうまで。ここから、描かれる姿を見張る。 */
-    async open({ fontScale = scale } = {}) {
+    async open({ fontScale = scale, isHeldFine = false } = {}) {
       scale = fontScale;
       await page.evaluate((scale) => { document.documentElement.style.fontSize = `${scale * 100}%`; document.querySelector("#map").addEventListener("gotpointercapture", () => { window.mapPressCount = (window.mapPressCount ?? 0) + 1; }); }, fontScale);
-      await replies.waitForEnd();
+      await replies.waitForEnd({ isHeldFine });
       steady = await watchSteady(page, look);
-      await near.select("near"); me = await spotOf("me");
+      await near.select("near", { isHeldFine }); me = await spotOf("me");
       must((await read()).mode === "near", "「近く」へ替わらない（この検査が何も見ていない）");
     },
     /** 見かたを替える。 */
-    async select(mode) { await page.locator(`#modes [data-mode="${mode}"]`).click(); await replies.waitForEnd(); },
+    async select(mode, how) { await page.locator(`#modes [data-mode="${mode}"]`).click(); await replies.waitForEnd(how); },
+    /** 現在地のボタンで、{ east, north } m の所へ動かす。 */
+    async moveTo(at, how) {
+      await page.evaluate(({ lat: latitude, lon: longitude }) => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (done) => done({ coords: { latitude, longitude } }) } }), pointAt(at));
+      const before = (await read()).place;
+      await page.locator("#here").click(); await replies.waitForEnd(how);
+      must((await read()).place !== before, "場所が替わらない（この検査が何も見ていない）");
+    },
+    /** 説明を上げて、一覧の「もう一度」を押す。 */
+    async retry() { await page.locator("#tall").click(); await page.locator(".near-list__retry").click(); await replies.waitForEnd(); },
     /** 土地の材料を替えて、開き直す。印 name の押す所が、画面の spot に来るようにする。create は、印の場所（{ east, north }）から土地の材料を作る。 */
     async reopenWith(name, spot, create) {
       const { marks } = await read(), [pressX, pressY] = /^\d/.test(name) ? [-14, 14] : [9, 0];

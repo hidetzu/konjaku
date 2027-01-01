@@ -8,6 +8,7 @@ import { handoffEndpoint } from "./lib-saved.mjs";
 import { ALL_READ, createPlace } from "./fake/land.mjs";
 import { withFakeLand } from "./fake/open.mjs";
 import { PLACES } from "./fake/places.mjs";
+import { waitUntil } from "./wait-until.mjs";
 import { loaded, placeA, placeB, replyOutside, put } from "./saved/read-wide.mjs";
 
 export const CASES = [];
@@ -56,6 +57,28 @@ const carriesPlace = (text) => /[?&]ll=/.test(text) || [placeA, placeB].some((p)
 const who = (linkTarget) => new Set(linkTarget.filter((r) => r.addressee !== "自分" || carriesPlace(r.text)).map((r) =>
   r.addressee === "自分" ? "Cloudflare" : r.addressee === "disaportal.gsi.go.jp" ? "国土交通省"
     : /(^|\.)gsi\.go\.jp$/.test(r.addressee) ? "国土地理院" : /(^|\.)j-shis\.bosai\.go\.jp$/.test(r.addressee) ? "防災科学技術研究所" : r.addressee));
+
+// 碑の束と散歩道は、全国の分を 1 つで読む。見ている地方ごとに分けたり、場所を添えたりすると、どこを見ているかが伝わる
+{
+  let linkTarget = null;
+  CASES.push({
+    name: "地図を別の地方へ動かしても、このサイトへの通信に、場所も地方の番号も出ない", path: "/", origin: NEXT_BASE, viewport: isNarrow,
+    async setup(page) { linkTarget = await collect(page); },
+    async check(page) {
+      const kanazawa = { lat: 36.5613, lon: 136.6563 };
+      await hasAnswered(page);
+      await page.evaluate(({ lat: latitude, lon: longitude }) => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (done) => done({ coords: { latitude, longitude } }) } }), kanazawa);
+      await page.click("#here");
+      await page.waitForFunction((lat) => new URL(document.getElementById("deepLink").href).searchParams.get("ll")?.startsWith(lat), String(kanazawa.lat));
+      // 碑と散歩道は、最初の答えのあとに、見かたに関わらず読む
+      const own = () => linkTarget.filter(({ addressee }) => addressee === "自分"), countOf = (folder) => own().filter(({ path }) => path.startsWith(folder)).length;
+      await waitUntil(() => [countOf("/data/monument/"), countOf("/data/walk")], ([monuments, walks]) => monuments > 0 && walks > 0, { label: "碑の束と散歩道を読む" });
+      const told = own().filter(({ text }) => carriesPlace(text) || text.includes("36.56") || text.includes("136.65") || /\d+\/\d+\.json|tiles\.json/.test(text));
+      must(!told.length, `場所か地方の番号が、このサイトへの通信に出ている: ${told.map(({ text }) => text)}`);
+      return `${own().length} 本の通信`;
+    },
+  });
+}
 
 const readingPage = /「くわしく」の内容を表示/, link = /場所の入ったリンク/, single = /スマホで保存した 1 件/, guidance = /「重ねるハザードマップ」/;
 const readingShown = (page) => page.waitForFunction(() => document.querySelector("#timeSec")?.hidden === false && document.querySelector("#term")?.textContent, null, { timeout: 20000 });
