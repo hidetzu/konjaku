@@ -14,7 +14,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const CASE_FOLDER = "test/render";
 
 // 検査を持たない道具。ここに無いファイルは、検査を出さなければ落ちる
-export const TOOLS = ["basemap-fake.mjs", "fake/entries.mjs", "fake/land.mjs", "fake/mistakes.mjs", "fake/open.mjs", "fake/places.mjs", "fake/replies.mjs", "fake/repositories.mjs", "lanes.mjs", "lib-map.mjs", "lib-page.mjs", "lib-saved.mjs", "lib.mjs", "shelf.mjs", "wait-until.mjs", "watch-drawn.mjs"];
+export const TOOLS = ["basemap-fake.mjs", "every/steady.mjs", "fake/entries.mjs", "fake/land.mjs", "fake/mistakes.mjs", "fake/near-land.mjs", "fake/open.mjs", "fake/places.mjs", "fake/replies.mjs", "fake/repositories.mjs", "lanes.mjs", "lib-map.mjs", "lib-page.mjs", "lib-saved.mjs", "lib.mjs", "pages/near-page.mjs", "shelf.mjs", "wait-until.mjs", "watch-drawn.mjs"];
 
 // フォルダの下のファイルを、下のフォルダも含めて、名の順で返す（フォルダからの道。区切りは /）
 const listAll = (folder) => readdirSync(folder, { recursive: true, withFileTypes: true })
