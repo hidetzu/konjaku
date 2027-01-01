@@ -381,12 +381,20 @@ export const contrast = (a, b) => {
 /** コメントを落としたコードと、その中の字 */
 export const readCode = (code, file) => { const strings = []; return { code: stripJs(code, file, (s) => strings.push(s)), strings }; };
 
+/** 検査ではない道具の全部（scripts/ と、test/ の直下）。検査（…-check）と、同じ名のフォルダの検査を走らせる物は入れない。
+ *  名は書き並べない。test/ の直下へ新しく置いた道具も、置いただけで入る */
+export const listTools = () => [
+  ...readdirSync(join(ROOT, "scripts"), { recursive: true }).map(String).filter((f) => /\.m?js$/.test(f)).map((f) => `scripts/${f}`),
+  ...readdirSync(join(ROOT, "test")).filter((f) => f.endsWith(".mjs") && !f.endsWith("-check.mjs") && !existsSync(join(ROOT, "test", f.slice(0, -".mjs".length)))).map((f) => `test/${f}`),
+];
+
 let repoCode;
 /** 置き場の検査が見るコードの全部。外から来た部品は、中を見ず、置く名（provides）だけを持つ */
 export const readRepoCode = () => repoCode ??= Object.fromEntries([
   ...listPublic(/\.js$/, ["sw.js"]).map((f) => `public/${f}`),
   ...readdirSync(ROOT).filter((f) => f.endsWith(".js")),
-  ...["scripts", "server"].filter((d) => existsSync(join(ROOT, d))).flatMap((d) => readdirSync(join(ROOT, d), { recursive: true }).map(String).filter((f) => /\.m?js$/.test(f)).map((f) => `${d}/${f}`)),
+  ...readdirSync(join(ROOT, "server"), { recursive: true }).map(String).filter((f) => /\.m?js$/.test(f)).map((f) => `server/${f}`),
+  ...listTools(),
 ].map((f) => [f, readCode(readFileSync(join(ROOT, f), "utf8"), f)])
   .concat(readdirSync(join(PUB, "vendor")).filter((f) => f.endsWith(".js")).map((f) => [`public/vendor/${f}`, { code: "", strings: [], provides: [...readFileSync(join(PUB, "vendor", f), "utf8").matchAll(/^var (\w+)=/gm)].map((m) => m[1]) }])));
 

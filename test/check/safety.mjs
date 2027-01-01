@@ -19,11 +19,11 @@
 // **道具は共通の 1 か所から借りる**（ここで持ち直さない）。
 
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT, scriptsOf } from "./lib.mjs";
+import { ROOT, PUB, ok, bad, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, LINE_COMMENT, HEAD_COMMENT, scriptsOf, listTools } from "./lib.mjs";
 import { loadScript } from "../unit/lib.mjs";
 import { dateString } from "../../public/domain/record-date.js";
 import { SESSION_URL } from "../../scripts/private-rules.mjs";
@@ -1238,9 +1238,8 @@ head("7. 外部から来た文字列");
     // 手で書いた部分的なエスケープを増やさない。
     //   当時の 3D の画面は `replace(/"/g,"&quot;")` を持っていて、" だけを直し `<` は素通ししていた。
     //   同じ問いに答える実装が2つあると、片方だけが直る（掟: 同じ問いに答える実装を2つ持たない）。
-    //   scripts/ も見る。" を替えない写しが在り、属性に入れると破れる形だった。
-    const written = { ...src, ...Object.fromEntries(readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs"))
-      .map((f) => [`scripts/${f}`, readFileSync(join(ROOT, "scripts", f), "utf8")])) };
+    //   道具も見る。" を替えない写しが在り、属性に入れると破れる形だった。
+    const written = { ...src, ...Object.fromEntries(listTools().map((f) => [f, readFileSync(join(ROOT, f), "utf8")])) };
     const hand = Object.keys(written)
       .filter((f) => f !== "text/escape-html.js" && /replace(?:All)?\([^)]{0,40}&(?:[a-z]+|\#\d+);|["'][<>&"]["']\s*:\s*["']&/.test(written[f]));
     hand.length
