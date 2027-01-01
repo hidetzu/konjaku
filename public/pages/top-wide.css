@@ -120,8 +120,8 @@
 
 /* 年代は、時代の順に横へ並べる。幅 400 の板なら 7 つが 1 行。大きい字でも、年がボタンからはみ出さない幅を取る */
 #app .eras{grid-template-columns:repeat(auto-fit,minmax(max(var(--tap),2.5rem),1fr)); gap:2px}
-/* 昔の中の切り替えは、見かたのボタンのすぐ下。答えの長さで動かさない */
-#app[data-mode="past"] .fold{order:-1; margin-top:0; border:0; padding-top:0}
+/* 昔の中の切り替えは、見かたのボタンのすぐ下。答えの長さで動かさない。背の低い画面では、答えの 1 行めを先に見せる */
+@media (min-height:26.01rem){ #app[data-mode="past"] .fold{order:-1; margin-top:0; border:0; padding-top:0} }
 
 /* 出典は、いつも地図の右下。板の中を送っても動かない */
 #app .attrib{
