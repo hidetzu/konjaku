@@ -23,10 +23,6 @@
 //     when.js         時刻の言い方
 //     land.js         同じ土地について「もう取ってあるもの」
 //
-// 2026-10-10 に直した。前は prov.js / peel3d.js / index.html の TOPWORD を
-//   挙げていたが、どれも β 版（/peel）のもので、2026-09-01 の v0.1.0 取り込みで
-//   落ちている（hidetzu/konjaku#438。docs/adr/0080）。
-//
 // 字面ではなく、状態の名前で呼ぶこと。
 //   `words.meijiBadge(none)` のように状態を渡す。呼ぶ側で字を書かない。
 

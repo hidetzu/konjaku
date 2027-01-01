@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { asScript } from "../unit/lib.mjs";
+import { commentsOf } from "../code-text.mjs";
 import { align, screen as bandPages, recipient, mailSubject, body } from "../../scripts/build-band.mjs";
 import { ROOT, ok, bad, head, HEAD_COMMENT, BLOCK_COMMENT, parseColor, contrast, LINE_COMMENT, listPublic, scriptsOf, htmlFiles } from "./lib.mjs";
 import { createHeadlineAnswers, loadScript, readOutsideFrom, readOutsideWith } from "../unit/lib.mjs";
@@ -46,15 +47,18 @@ else {
   // **なぜそう書いたかは、配らない場所（`docs/` か PR の本文）に置く。**
   const workNoteMark = /docs\/adr\/|Owner 判断|⚠ \*\*まだ何も決まっていない|CLAUDE\.md|\.claude\//;
   const omissions = [];
+  let commentCount = 0;
   for (const f of files) {
     if (!/\.(html|js|css)$/.test(f)) continue;
     const src = readFileSync(f, "utf8");
-    // **コメントの中だけを見る**（本文に出す語とは別の話）
-    for (const m of src.matchAll(/<!--([\s\S]*?)-->/g))
-      if (workNoteMark.test(m[1])) omissions.push(`${relative(ROOT, f)}（HTML コメント）`);
-    for (const m of src.matchAll(/\/\*([\s\S]*?)\*\//g))
-      if (workNoteMark.test(m[1])) omissions.push(`${relative(ROOT, f)}（ブロックコメント）`);
+    // コメントの中だけを見る（本文に出す語とは別の話）。// も、HTML の中のスクリプトも読む
+    const name = relative(ROOT, f);
+    for (const [from, to] of commentsOf(name, src)) {
+      commentCount++;
+      if (workNoteMark.test(src.slice(from, to))) omissions.push(`${name}:${src.slice(0, from).split("\n").length}`);
+    }
   }
+  if (!commentCount) bad("配信物のコメントを 1 つも読めていない（この検査が何も見ていない）");
   [...new Set(omissions)].length
     ? bad(`v0.1.0 の配信物に、こちらの作業メモが載っている: ${[...new Set(omissions)].join(" ／ ")}（⚠ 理由は、配らない場所に置く）`)
     : ok("v0.1.0 の配信物に、こちらの作業メモが載っていない");
