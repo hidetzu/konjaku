@@ -26,6 +26,7 @@ import * as KonjakuNearLate from "../map/near-late.js";
 import * as KonjakuPhoto from "../map/photo.js";
 import * as KonjakuTap from "../map/tap.js";
 import { connectHeader } from "./connect-header.js";
+import { watchTheme } from "./watch-page.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as Konjaku from "../infra/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -132,18 +133,19 @@ const start = (parts) => {
   });
 
   // ---- 描く ----
-  // 下から: 下地 → 土地の高さ（「近く」だけ）→ 下地の水（高さの色が出ているときだけ）→ 空中写真 → 印 → 地形分類の塗り（canvas）→ 下地の字（在れば）。重ね順を決めるのは、ここだけ。
-  //   下地とタイルの敷き方は basemap.js が持つ。
-  const basemap = KonjakuBasemap.basemap({ source: parts.basemap, changed: () => announceCredit() });
-  map.appendChild(basemap.surface);
-  const heightLayer = document.createElement("div");
-  map.appendChild(heightLayer);
-  // 空中写真と、「ここ」の点と札。判定している点は、縦の真ん中ではなく「答えの板の 24px 上」（layoutAim）
+  // 下地、空中写真、「ここ」の点と札は、地図の部品が描く。上下の順は、画面の CSS の段が決める。
+  //   判定している点は、縦の真ん中ではなく「答えの板の 24px 上」（layoutAim）
+  const base = KonjakuBasemap.createBase(parts.basemap);
   defineMap();
-  const photoMap = document.createElement("konjaku-map");
-  photoMap.setAttribute("label", "ここ");   // 色と位置だけで示さない。字でも言う
-  map.appendChild(photoMap);
-  const me = photoMap.querySelector(".me"), meLabel = photoMap.querySelector(".me-label");
+  const mapEl = document.createElement("konjaku-map");
+  mapEl.setAttribute("label", "ここ");   // 色と位置だけで示さない。字でも言う
+  map.appendChild(mapEl);
+  watchTheme(() => mapEl.recolor());
+  const heightLayer = document.createElement("div");   // 土地の高さの色（「近く」だけ）
+  heightLayer.dataset.layer = "height";
+  map.appendChild(heightLayer);
+  const me = mapEl.querySelector(".me"), meLabel = mapEl.querySelector(".me-label");
+  let baseShown = { credit: null, hasLabels: false };   // いま出ている下地の出典と、字を別に出しているか
   let era = null;   // いま出している年代。null は「写真を出していない」
   let laidEra = null, photoArrival = KonjakuPhoto.NONE;   // laidEra は、いま敷いてある年代の名
   // 境目の印。「近く」の境目の 1 行を、地図の上でも示す。
@@ -279,7 +281,7 @@ const start = (parts) => {
   const attrib = document.getElementById("attrib"), heightCredit = document.getElementById("attribHeight");
   function announceCredit() {
     const laid = era ? photoArrival : KonjakuPhoto.NONE, photoOnly = KonjakuPhoto.isAllShown(laid);
-    const isHeightShown = !!heightLayer.firstChild?.checkVisibility(), hasPhotoLabels = !!era && basemap.text.hasChildNodes(), creditSource = photoOnly && !hasPhotoLabels ? null : basemap.credit();
+    const isHeightShown = !!heightLayer.firstChild?.checkVisibility(), hasPhotoLabels = !!era && baseShown.hasLabels, creditSource = photoOnly && !hasPhotoLabels ? null : baseShown.credit;
     const announcements = [[document.getElementById("attribText"), `${hasPhotoLabels ? `${KonjakuWords.photoLabelNote}　` : ""}出典 国土地理院${creditSource?.isProcessed || isHeightShown ? "（加工）" : ""}`],
       [document.getElementById("attribWhat"), [creditSource?.sentence, laid.total ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
     for (const [el, text] of announcements) if (el.textContent !== text) el.textContent = text;   // 地図を引くたびに呼ばれる
@@ -293,18 +295,21 @@ const start = (parts) => {
     attrib.querySelector("summary").focus();
   }, true);
 
-  photoMap.addEventListener("photo-arrive", ({ detail }) => {
+  mapEl.addEventListener("photo-arrive", ({ detail }) => {
     if (detail.key !== era?.key) return;
     photoArrival = detail; drawEraNote();
   });
-  function followMap({ left, top, w }) { photoMap.moveTo({ lon: px2lon(left + w / 2), lat: px2lat(top + layout.aimY) }, layout); }
-  const hidePhoto = () => { photoMap.show({ photo: null }); laidEra = null; photoArrival = KonjakuPhoto.NONE; };
-  // 押された年代の写真を敷く。前の年代は、動かす前にしまう（残すと、前の年代の、次の所の絵まで頼む）
-  function drawPhoto(view) {
-    const key = era?.key ?? null;
-    if (laidEra && laidEra !== key) hidePhoto();
-    followMap(view);
-    if (laidEra !== key) { laidEra = key; photoMap.show({ photo: { key, ...parts.photoImages.of(key) } }); }
+  mapEl.addEventListener("base-change", ({ detail }) => { baseShown = detail; announceCredit(); });
+  // 地図の部品を、映っている範囲に合わせる。替わった年代の写真は、動かす前にしまう（残すと、前の年代の、次の所の絵まで頼む）
+  function followMap({ left, top, w }) {
+    if (laidEra && laidEra !== shownEraKey()) hidePhoto();
+    mapEl.moveTo({ lon: px2lon(left + w / 2), lat: px2lat(top + layout.aimY) }, layout);
+  }
+  const hidePhoto = () => { mapEl.show({ photo: null }); laidEra = null; photoArrival = KonjakuPhoto.NONE; };
+  // 押された年代の写真を敷く。範囲は、先に followMap が合わせている
+  function drawPhoto() {
+    const key = shownEraKey();
+    if (laidEra !== key) { laidEra = key; mapEl.show({ photo: { key, ...parts.photoImages.of(key) } }); }
     announceCredit();
   }
 
@@ -315,7 +320,6 @@ const start = (parts) => {
   face.getContext("2d", { willReadFrequently: true });
   face.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:var(--paint-tone);pointer-events:none";
   map.appendChild(face);
-  map.appendChild(basemap.text);
 
   // 画面に映る区分と、その面積。凡例が使う。
   //   面積は「どれが広いか」を決めるためだけに使い、画面には出さない。
@@ -659,7 +663,7 @@ const start = (parts) => {
     guardSpots();
   }
   // 下地に色を重ねるか、色を抜くと、川や海の青が沈む。そのあいだだけ、水の所をすぐ上に出し直す
-  const showWaterLayer = () => basemap.setWaterVisible(selection.mode === "land" ? basemap.surface : heightLayer.firstChild?.checkVisibility() ? heightLayer : null);
+  const showWaterLayer = () => mapEl.setWater(selection.mode === "land" || !!heightLayer.firstChild?.checkVisibility());
   // 「写真」を選んでいるあいだ、出す年代を決める。
   //   場所を替えても、選んだ年代のまま。その年代が残っていない所では、いちばん古いもの。
   //   まだ分からないうちは、前の帯と年代を出したままにする（消して、また出さない）。
@@ -708,7 +712,7 @@ const start = (parts) => {
     },
     selected: (mark) => selectMark(mark),
     avoid: markSpots,
-    onNamesShown: (landmark) => basemap.excludeMarkNames(landmark.map((s) => ({ sentence: s.name, x: lon2px(s.lon), y: lat2px(s.lat) }))),
+    onNamesShown: (landmark) => mapEl.setMarkNames(landmark.map((s) => ({ sentence: s.name, x: lon2px(s.lon), y: lat2px(s.lat) }))),
     loadReadMonuments: parts.loadReadMonuments, loadReadWalks: parts.loadReadWalks,
     changed: () => { reportToBar(); if (selection.mode === "near") { drawPlace(); nearby.redraw(); } },
   });
@@ -918,13 +922,12 @@ const start = (parts) => {
     eraSince = Date.now();
     clearTimeout(eraLateTimer);
     if (era) eraLateTimer = setTimeout(drawEraNote, KonjakuPhoto.grace);
-    photoArrival = { ...photoArrival, failed: 0, total: photoArrival.total - photoArrival.failed };   // 読めなかった絵は、取り直すので数えない
     markBar();
     eraNote.hidden = !era;
     legendEl.hidden = isCovered();
     if (!era) drawLegend(); else drawPlace({ eraKey: era.key, isSilent: true });
     drawEraNote();   // 前の断りを残したまま、板の高さを測らない
-    if (era && laidEra === era.key) photoMap.reloadPhoto();   // 同じ年代を押し直した
+    if (era && laidEra === era.key) mapEl.reloadPhoto();   // 同じ年代を押し直した
     showView();
   }
 
@@ -1229,7 +1232,8 @@ const start = (parts) => {
 
   // 地図を描く物。範囲が替わるたびに、この順で届く。見かたの物（layers）は、このあと。
   //   「近く」は mapHint より前。重ねた所の名は、動いたあとの印の所を読む。出典は、ここまでに出た物を見て決める（写真は、敷いたあとに自分で呼ぶ）。
-  for (const listener of [(view) => basemap.render({ ...view, photoMode: isCovered() }), placeBorder, () => nearby.render(), () => mapHint.sync(), announceCredit]) position.onView(listener);
+  for (const listener of [followMap, placeBorder, () => nearby.render(), () => mapHint.sync(), announceCredit]) position.onView(listener);
+  mapEl.show({ base });
 
   if (selection.mode !== "map") applyMode(selection);
   switchHeight(heightMode);
