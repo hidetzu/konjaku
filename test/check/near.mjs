@@ -35,7 +35,7 @@ const farPartly = noBorder("empty", "borderBeyondView"), outOfViewPartly = noBor
 const monuments = {
   "在る": [monumentsAt(23), "found"],
   "範囲に 1 つも無い": [noMonuments, "none"],
-  "表に無い": [{ state: "absent", value: null }, "none"],
+  "取得先に無い": [{ state: "absent", value: null }, "unreachable"],
   "読めない": [{ state: "unreachable", value: null }, "unreachable"],
   "失敗": [null, "unreachable"],
   "途中": [undefined, "pending"],

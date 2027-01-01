@@ -12,7 +12,7 @@
     {"name": "map", "files": "^public/map/", "sample": "public/map/x.js", "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。infra は、画面の入口（entries/）が渡す"},
     {"name": "vendor", "files": "^public/vendor/", "sample": "public/vendor/x.js", "never": [], "move": "外から来た物は、中を変えない"},
     {"name": "サーバー", "files": "^server/", "sample": "server/x.js", "never": [], "move": "画面と同じ計算は domain/ から借りる"},
-    {"name": "scripts", "files": "^scripts/", "sample": "scripts/x.mjs", "never": [], "move": "画面やサーバーと同じ計算は domain/ から借りる"}
+    {"name": "道具", "files": "^(?:scripts/|test/[^/]+\\.mjs$)", "sample": "scripts/x.mjs", "never": [], "move": "画面やサーバーと同じ計算は domain/ から借りる"}
   ],
   "kinds": {
     "通信": {"pattern": "\\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\\b", "sample": "fetch(u)"},

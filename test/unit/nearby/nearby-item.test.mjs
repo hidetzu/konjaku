@@ -3,10 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createAnswer } from "../../../public/domain/answer.js";
-import { createBorderItem, createNearbyItem, isNearestCertain, sortByDistance, summarizeNearby } from "../../../public/domain/nearby/nearby.js";
+import { combineStates, createBorderItem, createNearbyItem, isNearestCertain, sortByDistance, statesOf } from "../../../public/domain/nearby/nearby.js";
 
 const HERE = { lon: 139.8, lat: 35.6 };
 const itemAt = (distance, id = `m${distance}`) => ({ kind: "monument", id, displacement: { distance, direction: "N" } });
+// 3 つの資料を、じかに 2 つの計算へ通す。画面が通す順と同じ
+const stateOfAll = (answers) => combineStates(...Object.values(statesOf(answers)));
 
 const MONUMENTS = {
   ok: createAnswer({ value: ["碑"] }), empty: createAnswer({ reason: "noMatch" }),
@@ -48,7 +50,7 @@ test("在る・無い・分からない・読めない・まだを、碑 4 × �
   let count = 0;
   for (const [borderName, row] of Object.entries(EXPECTED))
     Object.entries(MONUMENTS).forEach(([monumentName, monuments], column) => Object.entries(WALKS).forEach(([walkName, walk], letter) => {
-      assert.equal(summarizeNearby({ monuments, border: BORDERS[borderName], walk }), WORDS[row[column][letter]],
+      assert.equal(stateOfAll({ monuments, border: BORDERS[borderName], walk }), WORDS[row[column][letter]],
         `碑 ${monumentName}、境目 ${borderName}、散歩道 ${walkName}`);
       count++;
     }));
@@ -99,8 +101,14 @@ test("選んだ場所から見た距離と向きを持つ。同じ点なら 0m �
 
 test("知らない形（在ると言うのに中身が無い、知らない状態、わけの無い「無い」）は「読めない」。「在る」とも「無い」とも言わない", () => {
   const none = { monuments: MONUMENTS.empty, border: BORDERS["empty noBorderWithin"], walk: WALKS.empty };
-  assert.equal(summarizeNearby(none), "none");
+  assert.equal(stateOfAll(none), "none");
   for (const source of Object.keys(none)) for (const odd of [{ state: "ok" }, { state: "ok", value: null }, { state: "partial" }, { state: "found", value: ["碑"] }])
-    assert.equal(summarizeNearby({ ...none, [source]: odd }), "unreachable", `${source} ${JSON.stringify(odd)}`);
-  assert.equal(summarizeNearby({ ...none, border: { state: "empty" } }), "unreachable");
+    assert.equal(stateOfAll({ ...none, [source]: odd }), "unreachable", `${source} ${JSON.stringify(odd)}`);
+  assert.equal(stateOfAll({ ...none, border: { state: "empty" } }), "unreachable");
+});
+
+test("「取得先に無い」は、碑でも散歩道でも境目でも「読めない」。「いちばん近い」とも言わない", () => {
+  const absent = createAnswer({ errorCode: "notFound" });
+  assert.deepEqual(statesOf({ monuments: absent, border: absent, walk: absent }), { monuments: "unreachable", border: "unreachable", walk: "unreachable" });
+  assert.equal(isNearestCertain({ monuments: absent, border: BORDERS.ok }, [itemAt(151)]), false);
 });

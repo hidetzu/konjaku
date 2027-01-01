@@ -21,7 +21,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { commentsOf, tokensOf } from "../scripts/code-text.mjs";
+import { commentsOf, tokensOf } from "./code-text.mjs";
 import { CASE_FOLDER, listFiles, gatherCases } from "./render-cases.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));

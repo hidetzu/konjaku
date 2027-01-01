@@ -2,7 +2,9 @@
 //
 // 計算（外し方、戻す並び）は、計算の検査が見る。ここは、押した人に見えることと、端末に残る物。
 //   外の資料は、すべてここで返す。画面の字は、字の部品の SAVE と突き合わせる。
-import { NEXT_BASE, must } from "../lib.mjs";
+import { NEXT_BASE, must, passTime, watchTime } from "../lib.mjs";
+import { inOrder } from "../lib-saved.mjs";
+import { watchDrawn } from "../watch-drawn.mjs";
 import { placeA, placeB, placeC, SAVED_KEY, replyOutside, put, inAnotherTab, loaded, inspect } from "./read-wide.mjs";
 
 export const CASES = [];
@@ -41,10 +43,11 @@ const expect = async (page, wanted, when) => {
 const breakStore = (page) => page.evaluate(() => { globalThis.originalSet = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException("満杯", "QuotaExceededError"); }; });
 const mendStore = (page) => page.evaluate(() => { Storage.prototype.setItem = globalThis.originalSet; });
 
-const add = (name, places, check, viewport = PHONE) => CASES.push({
+const add = (name, places, check, viewport = PHONE, startWatch = () => {}) => CASES.push({
   name: `保存した場所の削除: ${name}`, path: "/saved", origin: NEXT_BASE, viewport,
   async setup(page) {
-    await page.clock.install(); await replyOutside(page); await put(page, places);
+    await startWatch(page); await watchTime(page);   // 途中を見る検査は、時計を入れ替える前に見張りを始める
+    await replyOutside(page); await put(page, places);
     page.sent = []; await page.route((u) => u.origin === new URL(NEXT_BASE).origin && u.pathname.startsWith("/api/"), (r) => { page.sent.push(r.request().url()); return r.fulfill({ status: 204, body: "" }); });
     page.asked = 0; page.on("dialog", (d) => { page.asked++; return d.accept(); });
   },
@@ -256,18 +259,37 @@ for (const [label, width, height, scale] of [["320px", 320, 568, 1], ["320px・�
     return "開いたときと、消したあと";
   }, { width, height });
 
+// 並びと「元に戻す」は read、右の読み物は inspect と同じ読み方。2 つを一度に読む。画面がまだ無ければ null
+const lookBoth = () => {
+  const reader = document.getElementById("reader");
+  if (!reader || !globalThis.KonjakuAnswer) return null;
+  const article = reader.querySelector("article"), S = KonjakuAnswer.SAVE, undo = document.querySelector(".list__undo"), at = undo?.getBoundingClientRect();
+  return { isSame: article === globalThis.shownArticle && reader.checkVisibility(), place: article?.querySelector("#place").textContent.trim() ?? null,
+    selected: [...document.querySelectorAll("#listItems [aria-current]")].map((a) => a.querySelector(".list__name").textContent).join(),
+    rows: [...document.querySelectorAll("#listItems > li")].map((li) => li.querySelector(".list__name")?.textContent ?? (li.querySelector(".list__undoNote")?.textContent === S.removed ? "removed" : "？")).join(),
+    canUndo: !!undo && undo.textContent === S.restore && at.width >= 44 && at.height >= 44 && undo.contains(document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)) };
+};
 add("PC で、右に開いている場所を消しても、読み物はそのまま残り、戻すと選んだ印も戻る", [placeA, placeB, placeC], async (page) => {
   await loaded(page, placeA);
   await page.evaluate(() => { globalThis.shownArticle = document.querySelector("#reader article"); });
+  const { drawn } = page;
+  await drawn.check("開くまで", () => true);   // 開く途中は、ここでは見ない。見るのは、消してから
+  const names = [placeA, placeB, placeC].map(({ name }) => name), without = (n) => names.map((name, i) => (i === n ? "removed" : name)).join();
+  // 読み物は、いつも同じ物。並びと印は、押す前か、押したあとのどちらかの組
+  const isStep = ([rows, selected]) => (r) => r.isSame && r.place === placeA.name && r.rows === rows && r.selected === selected && r.canUndo === rows.includes("removed");
+  const all = [names.join(), placeA.name], removedFirst = [without(0), ""], removedLast = [without(2), placeA.name];
   const isSame = () => page.evaluate(() => globalThis.shownArticle.isConnected && document.querySelector("#reader article") === globalThis.shownArticle);
   await removeAt(page, 0);
-  await page.waitForTimeout(500);   // 行を選んでから読みに行くまでの間（200ms）より長く待つ
+  await passTime(page, 500);   // 行を選んでから読みに行くまでの間（200ms）より長く待つ
   const after = await inspect(page);
   must(await isSame() && after.emerges && after.place === placeA.name && !after.selected.length, `読んでいる物が変わった: ${JSON.stringify(after)}`);
   await expect(page, { rows: ["removed", placeB.name, placeC.name], canUndo: true }, "消した");
-  await pressUndo(page); await page.waitForTimeout(500);
+  await drawn.wait("消した", isStep(removedFirst), { isAllowed: inOrder(isStep(all), isStep(removedFirst)) });
+  await pressUndo(page); await passTime(page, 500);
   must(await isSame() && (await inspect(page)).selected.join() === placeA.name, "戻したのに、選んだ印が付かないか、読み直した");
-  await removeAt(page, 2); await page.waitForTimeout(500);
+  await drawn.wait("戻した", isStep(all), { isAllowed: inOrder(isStep(removedFirst), isStep(all)) });
+  await removeAt(page, 2); await passTime(page, 500);
   must(await isSame() && (await inspect(page)).selected.join() === placeA.name, "別の行を消したら、読み物か印が変わった");
+  await drawn.wait("別の行を消した", isStep(removedLast), { isAllowed: inOrder(isStep(all), isStep(removedLast)) });
   return "読み物は作り直さない";
-}, { width: 1280, height: 800 });
+}, { width: 1280, height: 800 }, async (page) => { page.drawn = await watchDrawn(page, lookBoth); });

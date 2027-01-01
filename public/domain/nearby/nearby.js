@@ -114,16 +114,16 @@ const findNearbyWalk = (walks, point) => {
 
 const hasValue = (answer) => ["ok", "partial"].includes(answer?.state) && (answer.value ?? null) !== null;
 
-// 知らない形は「読めない」。「無い」と言うのは、無いと確かめたときだけ
-const stateOf = (answer) => !answer ? "pending" : hasValue(answer) ? "found"
-  : answer.state === "empty" || answer.state === "absent" ? "none" : "unreachable";
+// 知らない形は「読めない」。「無い」と言うのは、読めて、無いと確かめたときだけ
+//   取得先に無い（absent）のも「読めない」。碑も散歩道も全部で 1 つの資料なので、在るはずの物が届いていない
+const stateOf = (answer) => !answer ? "pending" : hasValue(answer) ? "found" : answer.state === "empty" ? "none" : "unreachable";
 
 // 境目が「無い」と言い切れるわけ。足元に区分が無いときと、途中までしか見えないときは「分からない」
 const NO_BORDER_REASONS = ["noBorderWithin", "borderBeyondLimit"];
 const borderStateOf = (border) => {
-  if (!border || hasValue(border)) return stateOf(border);
-  if (border.state === "empty" && NO_BORDER_REASONS.includes(border.reason)) return "none";
-  return border.state === "empty" && border.reason ? "unknown" : "unreachable";
+  const state = stateOf(border);
+  if (state !== "none" || NO_BORDER_REASONS.includes(border.reason)) return state;
+  return border.reason ? "unknown" : "unreachable";
 };
 
 /**
@@ -137,9 +137,6 @@ const statesOf = ({ monuments, border, walk }) => ({ monuments: stateOf(monument
  *  @returns {NearbyState} */
 const combineStates = (...states) => ["found", "pending", "unreachable", "unknown"].find((state) => states.includes(state)) ?? "none";
 
-/** 3 つとも合わせて、「近く」に見せる物が在るか。 */
-const summarizeNearby = (answers) => combineStates(...Object.values(statesOf(answers)));
-
 /**
  * 近い順の先頭を「いちばん近い」と言い切れるか。
  *   読めていない所や、見えた範囲の外に、もっと近い物が在りうるときは言わない。
@@ -151,10 +148,10 @@ const isNearestCertain = ({ monuments, border }, [nearest]) => {
 };
 
 export {
-  NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, statesOf, combineStates, summarizeNearby, isNearestCertain,
+  NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, statesOf, combineStates, isNearestCertain,
   MONUMENT_RANGES, selectNearestMonuments, WALK_BOUNDS, isNearAnyWalk, findNearbyWalk,
 };
 globalThis.KonjakuNearby = {
-  NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, statesOf, combineStates, summarizeNearby, isNearestCertain,
+  NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, statesOf, combineStates, isNearestCertain,
   MONUMENT_RANGES, selectNearestMonuments, WALK_BOUNDS, isNearAnyWalk, findNearbyWalk,
 };   // globalThis から引いている側（検査）のための橋

@@ -14,15 +14,14 @@
 
 // 明治期の低湿地の 14 区分。配色は凡例 lw_legend.pdf から抽出したもの。
 // https://cyberjapandata.gsi.go.jp/legend/lw_legend.pdf
-// 水域は 2 つだけ（干潟・砂浜 / 河川・湖沼・海面）。残り 12 は水ではない。
 // openWater は、「昔の水面」と言ってよい区分（nearest-water.js）。干潟・砂浜は水域だが、水面とは言わない。
 const SWALE = [
   { rgb: [254, 227, 200], name: "砂礫地" },
   { rgb: [254, 200, 200], name: "泥地" },
   { rgb: [228, 172, 123], name: "泥炭地" },
   { rgb: [200, 200, 228], name: "湿地" },
-  { rgb: [209, 234, 255], name: "干潟・砂浜", water: true },
-  { rgb: [147, 200, 254], name: "河川・湖沼・海面", water: true, openWater: true },
+  { rgb: [209, 234, 255], name: "干潟・砂浜" },
+  { rgb: [147, 200, 254], name: "河川・湖沼・海面", openWater: true },
   { rgb: [251, 247, 176], name: "田" },
   { rgb: [225, 227, 118], name: "深田" },
   { rgb: [227, 227, 200], name: "塩田" },
@@ -53,14 +52,7 @@ function classify(r, g, b) {
   return Math.sqrt(bd) <= TOLERANCE ? best : null;
 }
 
-// 区分の名前から「水域だったか」を引く、ただ 1 か所。
-// 呼ぶ側が `SWALE.find(c => c.name === x)?.water` を書き写さない。
-//   実測（2026-08-18）: 同じ式が peel3d.js に 3 か所・ここに 1 か所あった。
-//   表そのものを書き写すより見つけにくい（式なので grep しても目に留まらない）。
-// 知らない名前は false ではなく undefined。「水ではない」と「知らない」は別。
-const isWater = (name) => SWALE.find((c) => c.name === name)?.water;
-
-// 区分の名前から「線で描かれたものか」を引く。知らない名前は undefined（isWater と同じ作法）。
+// 区分の名前から「線で描かれたものか」を引く。知らない名前は false ではなく undefined。「線ではない」と「知らない」は別。
 const isLine = (name) => {
   const c = SWALE.find((x) => x.name === name);
   return c && !!c.line;
@@ -100,5 +92,5 @@ const roundShares = ({ items, denominator }) => {
   return { shown: shown.map(([name, n]) => ({ name, percent: Math.round(n / denominator * 100) })), omittedCount: items.length - shown.length, minPercent: MIN_PERCENT };
 };
 
-export { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, tallyArea, areaShares, roundShares, isWater, isLine };
-globalThis.KonjakuSwale = { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, tallyArea, areaShares, roundShares, isWater, isLine };   // まだ import していない側のための橋
+export { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, tallyArea, areaShares, roundShares, isLine };
+globalThis.KonjakuSwale = { SWALE, TOLERANCE, classify, countVisible, toNamedCounts, tallyArea, areaShares, roundShares, isLine };   // まだ import していない側のための橋

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../check/lib.mjs";
-import { compareMoved, comparePromises, findTouches } from "../../scripts/review-diff.mjs";
+import { compareMoved, comparePromises, findTouches } from "../review-diff.mjs";
 
 const files = (o) => new Map(Object.entries(o));
 const judge = (before, after) => compareMoved(files(before), files(after));

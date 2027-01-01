@@ -1,7 +1,7 @@
 // 2 つの版を比べ、人が読む所を減らす。何も書き替えない。外の部品も、通信も使わない。
 //
-//   node scripts/review-diff.mjs moved   [前] [後]   「移しただけ」かを、ファイルごとに「同じ／違う」で出す。違えば終わりの番号が 1
-//   node scripts/review-diff.mjs touches [前] [後]   人に聞く物に触れるかと、守る約束の検査が替わったかを出す。
+//   node test/review-diff.mjs moved   [前] [後]   「移しただけ」かを、ファイルごとに「同じ／違う」で出す。違えば終わりの番号が 1
+//   node test/review-diff.mjs touches [前] [後]   人に聞く物に触れるかと、守る約束の検査が替わったかを出す。
 //                                                    約束の表の検査が見つからなければ、終わりの番号が 1
 //   前は省くと origin/main と分かれた所、後は省くと HEAD。commit していない直しは見ない。
 //
@@ -383,7 +383,7 @@ const printLines = ({ minus = [], plus = [] }, file) => {
 };
 const main = () => {
   const [mode, from, to = "HEAD"] = process.argv.slice(2);
-  if (!["moved", "touches"].includes(mode)) { console.error("使い方: node scripts/review-diff.mjs moved|touches [前] [後]"); return 2; }
+  if (!["moved", "touches"].includes(mode)) { console.error("使い方: node test/review-diff.mjs moved|touches [前] [後]"); return 2; }
   const a = git("rev-parse", "--verify", `${from ?? git("merge-base", "origin/main", to).trim()}^{commit}`).trim(), b = git("rev-parse", "--verify", `${to}^{commit}`).trim();
   const changes = git("diff", "--no-renames", "--name-status", "-z", a, b).split("\0"), before = new Map(), after = new Map();
   for (let i = 0; i + 1 < changes.length; i += 2) {

@@ -25,7 +25,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, dirname, extname, basename } from "node:path";
-import { ROOT, PUB, SITE, ok, bad, warn, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, HTML_COMMENT, dropComment, walkFiles, listPublic } from "./lib.mjs";
+import { ROOT, PUB, SITE, ok, bad, warn, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, HTML_COMMENT, dropComment, walkFiles, listPublic, listTools } from "./lib.mjs";
 
 // **外へ実際に出るかどうかの指定**（走者から一緒に持ってきた）。
 const CHECK_LINKS = process.argv.includes("--links");
@@ -392,9 +392,8 @@ head("6. 外部リンク");
     if (where.length !== 1 || !where[0].startsWith(h.own))
       fails.push(`${h.nm} の住所が ${where.join(" / ") || "どこにも無い"}（${h.own} の 1 か所だけにする）`);
   }
-  // サイトの住所と、下地の地図データの住所。scripts/ まで見て、置き場が 1 か所で、住所そのものも変わっていないこと。
-  const scriptFiles = readdirSync(join(ROOT, "scripts")).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`);
-  const written = [...jsFiles.map((f) => [`public/${f}`, strip(src[f])]), ...scriptFiles.map((f) => [f, strip(readFileSync(join(ROOT, f), "utf8"))])];
+  // サイトの住所と、下地の地図データの住所。道具まで見て、置き場が 1 か所で、住所そのものも変わっていないこと。
+  const written = [...jsFiles.map((f) => [`public/${f}`, strip(src[f])]), ...listTools().map((f) => [f, strip(readFileSync(join(ROOT, f), "utf8"))])];
   for (const [name, address, owner] of [
     ["サイト", SITE, "scripts/site.mjs"],
     ["下地の地図データ", "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles", "public/map/basemap-vector.js"],
