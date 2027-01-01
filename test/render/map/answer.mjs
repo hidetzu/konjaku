@@ -215,6 +215,8 @@ for (const [name, ll, action, reason, isStuck] of [
     await waitFor(page, () => document.querySelector(".why__sum").checkVisibility(), "広げたあとの「なぜそう言える？」");
     await openWhy(page);
     await waitFor(page, () => document.getElementById("name").checkVisibility(), "広げたあとの、いまの地形");
+    const row = await page.evaluate((k) => ({ isVisible: document.getElementById("meiji").checkVisibility(), text: document.getElementById("meiji").textContent.trim(), needed: KonjakuAnswer.MEIJI_NONE[k] }), reason);
+    must(row.isVisible && row.needed && row.text === row.needed, `表の明治期の行で「${row.needed}」と言わない: ${JSON.stringify(row)}`);
     return `「${r.note}」`;
   },
 });
