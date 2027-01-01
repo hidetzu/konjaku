@@ -106,3 +106,9 @@ test("知らない形（在ると言うのに中身が無い、知らない状�
     assert.equal(stateOfAll({ ...none, [source]: odd }), "unreachable", `${source} ${JSON.stringify(odd)}`);
   assert.equal(stateOfAll({ ...none, border: { state: "empty" } }), "unreachable");
 });
+
+test("「取得先に無い」は、碑でも散歩道でも境目でも「読めない」。「いちばん近い」とも言わない", () => {
+  const absent = createAnswer({ errorCode: "notFound" });
+  assert.deepEqual(statesOf({ monuments: absent, border: absent, walk: absent }), { monuments: "unreachable", border: "unreachable", walk: "unreachable" });
+  assert.equal(isNearestCertain({ monuments: absent, border: BORDERS.ok }, [itemAt(151)]), false);
+});
