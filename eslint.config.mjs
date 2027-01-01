@@ -47,8 +47,8 @@ const namesOf = (text) => Object.fromEntries(text.split(/\s+/).map((name) => [na
 const everywhereNames = namesOf(`AbortController AbortSignal Blob CompressionStream DecompressionStream Response TextDecoder TextEncoder URL URLSearchParams
   atob btoa clearInterval clearTimeout console crypto fetch performance setInterval setTimeout`);
 // scripts/ も、開いた画面の中で動かす所で使う。
-const screenNames = namesOf(`DOMParser Image ImageData MutationObserver OffscreenCanvas Path2D ResizeObserver
-  addEventListener cancelAnimationFrame createImageBitmap devicePixelRatio document getComputedStyle history innerHeight innerWidth
+const screenNames = namesOf(`CustomEvent DOMParser HTMLElement Image ImageData MutationObserver OffscreenCanvas Path2D ResizeObserver
+  addEventListener cancelAnimationFrame createImageBitmap customElements devicePixelRatio document getComputedStyle history innerHeight innerWidth
   localStorage location matchMedia navigator removeEventListener reportError requestAnimationFrame scrollBy scrollTo scrollY sessionStorage window`);
 
 // 検査（test/）は、画面の中で動かす所と、Node で動かす所が同じファイルに混ざる。そこは見分けられないので、両方の名を許す。
