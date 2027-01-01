@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createAnswer } from "../../../public/domain/answer.js";
 import { findBorder, REQUIRED_VIEW } from "../../../public/domain/land/find-border.js";
-import { createBorderItem, createNearbyItem, isNearestCertain, NEARBY_RADIUS, sortByDistance, summarizeNearby } from "../../../public/domain/nearby/nearby.js";
+import { combineStates, createBorderItem, createNearbyItem, isNearestCertain, NEARBY_RADIUS, sortByDistance, statesOf } from "../../../public/domain/nearby/nearby.js";
 import { createBounds } from "../../../public/domain/point/bounds.js";
 
 // 赤道の上。0.001 度が 111m
@@ -36,7 +36,7 @@ test("境目の答えの 10 通りを、そのまま「近く」に渡せる。�
   for (const [name, maps, answer, summary, ids, isCertain] of CASES) {
     const border = findBorder({ here: maps[0], maps, bounds: createBounds({ lon: -0.05, lat: 0.05 }, { lon: 0.006, lat: -0.05 }) }, HERE);
     assert.equal([border.state, border.reason, border.errorCode].filter(Boolean).join(" "), answer, name);
-    assert.equal(summarizeNearby({ monuments: EMPTY, border, walk: EMPTY }), summary, name);
+    assert.equal(combineStates(...Object.values(statesOf({ monuments: EMPTY, border, walk: EMPTY }))), summary, name);
     const items = sortByDistance([createNearbyItem("monument", MONUMENT, HERE), ...(border.value ? [createBorderItem(border.value)] : [])]);
     assert.deepEqual(Array.from(items, ({ id }) => id), ids, name);
     assert.equal(isNearestCertain({ monuments: createAnswer({ value: [MONUMENT] }), border }, items), isCertain, name);

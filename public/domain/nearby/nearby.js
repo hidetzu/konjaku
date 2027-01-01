@@ -137,9 +137,6 @@ const statesOf = ({ monuments, border, walk }) => ({ monuments: stateOf(monument
  *  @returns {NearbyState} */
 const combineStates = (...states) => ["found", "pending", "unreachable", "unknown"].find((state) => states.includes(state)) ?? "none";
 
-/** 3 つとも合わせて、「近く」に見せる物が在るか。 */
-const summarizeNearby = (answers) => combineStates(...Object.values(statesOf(answers)));
-
 /**
  * 近い順の先頭を「いちばん近い」と言い切れるか。
  *   読めていない所や、見えた範囲の外に、もっと近い物が在りうるときは言わない。
@@ -151,10 +148,10 @@ const isNearestCertain = ({ monuments, border }, [nearest]) => {
 };
 
 export {
-  NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, statesOf, combineStates, summarizeNearby, isNearestCertain,
+  NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, statesOf, combineStates, isNearestCertain,
   MONUMENT_RANGES, selectNearestMonuments, WALK_BOUNDS, isNearAnyWalk, findNearbyWalk,
 };
 globalThis.KonjakuNearby = {
-  NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, statesOf, combineStates, summarizeNearby, isNearestCertain,
+  NEARBY_RADIUS, createNearbyItem, createBorderItem, sortByDistance, statesOf, combineStates, isNearestCertain,
   MONUMENT_RANGES, selectNearestMonuments, WALK_BOUNDS, isNearAnyWalk, findNearbyWalk,
 };   // globalThis から引いている側（検査）のための橋
