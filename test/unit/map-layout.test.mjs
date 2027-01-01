@@ -70,10 +70,19 @@ test("「昔」の中の切り替えの幅: 「明治期」は 56。ほかは 44
   const size = (width, more) => Object.values(sizeEraBar({ width, textSize: 16, eraCount: 7, hasMeiji: true, ...more })).map((n) => Math.round(n * 10) / 10);
   assert.deepEqual(size(364), [44, 56], "幅 390 の画面に、ちょうど 8 つ入る");
   assert.deepEqual([size(404), size(600)], [[49.7, 56], [75, 75]]);
-  assert.deepEqual(size(308), [45.8, 56], "幅 320 の画面は、写真が 5 つ半");
+  assert.deepEqual(size(308), [46.7, 56], "幅 320 の画面は、写真が 5 つ半");
   assert.deepEqual(size(308, { eraCount: 5 }), [44, 56]);
   assert.deepEqual(size(308, { hasMeiji: false }), [44, 56]);
-  assert.deepEqual(size(286), [51.1, 56], "端がほとんど見えない幅では、1 つ減らして 4 つ半");
-  assert.deepEqual(size(364, { textSize: 32 }).map(Math.round), [103, 106]);
+  assert.deepEqual(size(286), [51.6, 56], "端がほとんど見えない幅では、1 つ減らして 4 つ半");
+  assert.deepEqual(size(364, { textSize: 32 }).map(Math.round), [104, 106]);
   assert.deepEqual(size(120, { textSize: 32 }).map(Math.round), [83, 106]);
+});
+
+test("「昔」の中の切り替えの幅: 横へ送る幅なら、左の端でも右の端でも、切れる札が半分ほど見える", () => {
+  for (const hasMeiji of [true, false]) for (const eraCount of [5, 6, 7]) for (const textSize of [16, 20, 32]) for (let width = 200; width <= 700; width++) {
+    const { era, meiji } = sizeEraBar({ width, textSize, eraCount, hasMeiji }), first = hasMeiji ? meiji : 0, name = JSON.stringify({ width, textSize, eraCount, hasMeiji, era });
+    assert.ok(era >= Math.max(44, textSize * 2.6), name);
+    if (first + era * eraCount <= width + .01) continue;
+    for (const shown of [(width - first) / era, width / era]) assert.ok(shown % 1 > .3 && shown % 1 < .7, `${name}: ${shown}`);
+  }
 });

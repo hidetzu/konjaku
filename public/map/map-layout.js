@@ -69,6 +69,7 @@ const TAP = 44, ERAS = 7, MEIJI_RATIO = 56 / TAP;   // 「明治期」は 3 文�
 /**
  * 「昔」の中の切り替えの、1 つの幅。写真が 7 つとも在るときの幅を、どの場所でも使う。
  *   入らなければ 44px（字が大きければ、その分）を割らずに横へ送り、端が半分ほど見える幅にする（続きが在ると分かるように）。
+ *   「明治期」は広いので、左の端まで送ったときと右の端とで、見える分がずれる。半分からのずれを、両端で同じにする。
  * @param {{ width: number, textSize: number, eraCount: number, hasMeiji: boolean }} bar  width は、並べてよい幅
  * @returns {{ era: number, meiji: number }}
  */
@@ -76,8 +77,8 @@ export const sizeEraBar = ({ width, textSize, eraCount, hasMeiji }) => {
   const least = Math.max(TAP, textSize * 2.6), meiji = least * MEIJI_RATIO, full = (width - meiji) / ERAS;
   if (full > meiji) return { era: width / (ERAS + 1), meiji: width / (ERAS + 1) };
   if (full >= least) return { era: full, meiji };
-  const room = width - (hasMeiji ? meiji : 0), count = room / least, whole = Math.floor(count), part = count - whole;
-  if (eraCount <= count || whole < 1) return { era: least, meiji };
-  return { era: part < .3 && whole > 1 ? room / (whole - .5) : part > .7 ? room / (whole + .5) : least, meiji };
+  if (eraCount <= (width - (hasMeiji ? meiji : 0)) / least) return { era: least, meiji };
+  const half = hasMeiji ? 0 : .5, room = width - (hasMeiji ? meiji / 2 : 0), whole = Math.floor(room / least - half);
+  return { era: whole < 1 ? least : room / (whole + half), meiji };
 };
 globalThis.KonjakuMapLayout = { layoutMap, saveBottom, placeDeepButton, sizeEraBar };   // 検査が、import を外して読むための橋
