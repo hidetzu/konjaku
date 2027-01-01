@@ -1,7 +1,8 @@
 // 保存一覧画面の、渡す板の検査。合言葉とリンク、出せなかったときの出方。
-import { NEXT_BASE, must } from "../lib.mjs";
+import { NEXT_BASE, must, watchTime } from "../lib.mjs";
 import { TOYOSU, SP, waitFor, townNameFilled, waitAnswer, PC, announcement } from "../lib-page.mjs";
-import { openLinkRoute, handoffEndpoint, putPlaces, seedList, lowerLimit } from "../lib-saved.mjs";
+import { watchDrawn } from "../watch-drawn.mjs";
+import { openLinkRoute, handoffEndpoint, putPlaces, seedList, lowerLimit, watchEnd, openList, lookSheet, isSheetFine, inOrder } from "../lib-saved.mjs";
 
 export const CASES = [];
 
@@ -9,13 +10,21 @@ export const CASES = [];
 CASES.push({
   name: "保存一覧のリンクは、共有や写しのあいだの 2 度目を受けず、終わればまた押せる",
   path: "/saved", origin: NEXT_BASE, viewport: SP,
-  setup: (page) => page.addInitScript(() => {
-    localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6553, lon: 139.7967, name: "豊洲", value: "旧水部", at: 1 }]));
-    globalThis.asked = [];
-    const ask = (kind) => () => new Promise((resolve, reject) => { globalThis.asked.push({ kind, resolve, fail: (name) => reject(Object.assign(new Error("わざと"), { name })) }); });
-    Object.defineProperty(navigator, "share", { configurable: true, value: ask("share") });
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: ask("copy") } });
-  }),
+  setup: async (page) => {
+    // 見張り → 時計 → 終わりを待つ口、の順。共有と写しを偽物に替えるのは、そのあと
+    page.drawn = await watchDrawn(page, () => {
+      const send = document.getElementById("handOutText"), copy = document.getElementById("handCopyText");
+      return send && copy && { asked: (globalThis.asked ?? []).map(({ kind }) => kind).join(","), send: send.textContent, copy: copy.textContent };
+    });
+    await watchTime(page); await watchEnd(page);
+    await page.addInitScript(() => {
+      localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([{ lat: 35.6553, lon: 139.7967, name: "豊洲", value: "旧水部", at: 1 }]));
+      globalThis.asked = [];
+      const ask = (kind) => () => new Promise((resolve, reject) => { globalThis.asked.push({ kind, resolve, fail: (name) => reject(Object.assign(new Error("わざと"), { name })) }); });
+      Object.defineProperty(navigator, "share", { configurable: true, value: ask("share") });
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: ask("copy") } });
+    });
+  },
   async check(page) {
     await openLinkRoute(page);
     const texts = await page.evaluate(() => ({ copied: KonjakuAnswer.SHARE.copied, failed: KonjakuAnswer.COPY.failed }));
@@ -23,23 +32,35 @@ CASES.push({
     const askedKinds = () => page.evaluate(() => globalThis.asked.map(({ kind }) => kind).join(","));
     const textOf = (id) => page.evaluate((x) => document.getElementById(x).textContent, id);
     const waitText = (id, text) => page.waitForFunction(([x, y]) => document.getElementById(x).textContent === y, [id, text], { timeout: 5000 });
+    // 替わった字が、2.6 秒たって元に戻ること
+    const waitTextBack = async (id, text) => { await page.clock.fastForward(2600); await waitText(id, text); };
     const sendText = await textOf("handOutText"), copyText = await textOf("handCopyText");
+    // 呼んだ順と、2 つのボタンの字。呼んだ順は、期待した並びの頭からの一部だけ。字は、書いた順にだけ替わる
+    const { drawn } = page;
+    await drawn.check("押す前", inOrder((r) => r === null, (r) => !r.asked && !r.send && !r.copy, (r) => !r.asked && r.send === sendText && r.copy === copyText));
+    const watchStep = (label, asked, send = [sendText], copy = [copyText]) => drawn.check(label, inOrder(...send.flatMap((sendNow) => copy.map((copyNow) => (r) => asked.startsWith(r.asked) && r.send === sendNow && r.copy === copyNow))));
     // 1 度目が終わる前に 2 回重ねる。リンクを作る時間（圧縮）も待ってから、聞いた数を見る
-    const pressTwiceMore = async (id) => { await page.locator(id).click(); await page.locator(id).press("Enter"); await page.waitForTimeout(400); };
+    const pressTwiceMore = async (id) => { await page.locator(id).click(); await page.locator(id).press("Enter"); await page.waitForEnd(); };
 
     await page.locator("#handOut").click(); await waitAsked(1, "共有を始めていない"); await pressTwiceMore("#handOut");
     must(await askedKinds() === "share", `共有を開いているあいだに、もう 1 回走った: ${await askedKinds()}`);
+    await watchStep("共有しているあいだ", "share");
     await page.evaluate(() => globalThis.asked[0].fail("AbortError"));
     await page.locator("#handOut").click(); await waitAsked(2, "やめたあと、また共有できない");
     must(await askedKinds() === "share,share" && await textOf("handOutText") === sendText, `やめただけなのに、写したか、字が替わった: ${await askedKinds()}`);
+    await watchStep("共有をやめたあと", "share,share");
     await page.evaluate(() => globalThis.asked[1].fail("NotAllowedError")); await waitAsked(3, "共有が使えないのに、写していない");
-    await page.evaluate(() => globalThis.asked[2].resolve()); await waitText("handOutText", texts.copied); await waitText("handOutText", sendText);
+    await page.evaluate(() => globalThis.asked[2].resolve()); await waitText("handOutText", texts.copied);
+    await watchStep("共有の代わりに写した", "share,share,copy", [sendText, texts.copied]); await waitTextBack("handOutText", sendText); await watchStep("字が戻る", "share,share,copy", [texts.copied, sendText]);
 
     await page.locator("#handCopy").click(); await waitAsked(4, "写し始めていない"); await pressTwiceMore("#handCopy");
     must(await askedKinds() === "share,share,copy,copy", `写しているあいだに、もう 1 回走ったか、共有を開いた: ${await askedKinds()}`);
-    await page.evaluate(() => globalThis.asked[3].fail("NotAllowedError")); await waitText("handCopyText", texts.failed); await waitText("handCopyText", copyText);
+    await watchStep("写しているあいだ", "share,share,copy,copy");
+    await page.evaluate(() => globalThis.asked[3].fail("NotAllowedError")); await waitText("handCopyText", texts.failed);
+    await watchStep("写せなかった", "share,share,copy,copy", [sendText], [copyText, texts.failed]); await waitTextBack("handCopyText", copyText); await watchStep("字が戻る", "share,share,copy,copy", [sendText], [texts.failed, copyText]);
     await page.locator("#handCopy").click(); await waitAsked(5, "写せなかったあと、また押せない");
     await page.evaluate(() => globalThis.asked[4].resolve()); await waitText("handCopyText", texts.copied);
+    await watchStep("もう一度写した", "share,share,copy,copy,copy", [sendText], [copyText, texts.copied]);
     return "共有も写しも、待つあいだは 1 回。やめても、失敗しても、また押せる";
   },
 });
@@ -154,8 +175,8 @@ CASES.push({
     const answerText = await page.evaluate(() =>
       Math.round(parseFloat(getComputedStyle(document.getElementById("gloss")).fontSize)));
     // **一覧は画面になった**（2026-09-01）。**地図の上の板は無い。**
-    await page.goto(`${NEXT_BASE}/saved.html`, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(400);
+    await openList(page);
+    const drawn = await watchDrawn(page, lookSheet);
     await page.locator("#crossDev").click();
     await waitFor(page, () => !document.getElementById("code").hidden, "合言葉の板");
     await page.locator("#byCode").click();
@@ -177,6 +198,9 @@ CASES.push({
     //   **手元の配信は寄せないので、字で見ていると、本番と 1 手ずれても気づけない。**
     //   **だから「出した住所が本当に開くか」を見る。**
     must(/\/take$/.test(r.address), `受け取り口の住所が出ていない: ${r.address}`);
+    // 途中も同じ。合言葉の段が出たら、はじめから、住所・合言葉・残り時間がそろい、収まっている。出した住所が開くかは、検査が自分で開くので、途中は見ない
+    const isWhole = (seen) => /\/take$/.test(seen.address) && /^[0-9A-HJKMNP-TV-Z]{8}$/.test(seen.word) && /^あと (10 分 0|9 分 5\d) 秒使えます$/.test(seen.left) && seen.wordSize > answerText && seen.isWordInside;
+    await drawn.wait("合言葉の段に、足りない物が在る", (seen) => seen.isCodeShown && isSheetFine({ isCodeFine: isWhole })(seen), { isAllowed: inOrder((seen) => !seen?.isOpen, (seen) => !seen.isCodeShown && isSheetFine()(seen), isSheetFine({ isCodeFine: isWhole })) });
     const opened = await page.evaluate(async (u) => {
       // **開けないことを、例外のまま投げない。****何が起きたかを字で返す**
       //   （「Failed to fetch」だけだと、住所が悪いのか配信が落ちたのか分からない）。

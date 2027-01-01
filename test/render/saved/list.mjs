@@ -259,3 +259,24 @@ CASES.push({
     return `「${r.heading}」／ ${r.body.slice(0, 30)}…`;
   },
 });
+
+// ---- 一覧を読めないとき ----
+//   「読めなかった」と「1 件も無い」は違う。わけを添えるのは、置き場そのものが使えないときだけ。控えが壊れているのは、設定のせいではない
+CASES.push({
+  name: "一覧を読めないとき、わけを添えるのは、置き場が使えないときだけ。控えが壊れているときと、1 件も無いときには出ない", path: "/saved", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    const FAILED = "この端末に保存した場所を、読めませんでした", REASON = "この端末には、保存できません（ブラウザの設定によります）。";
+    for (const [label, expected, how, setUp] of [
+      ["1 件も無い", { heading: "まだ 1 件も保存していません", hasReason: false, isTold: true }, "evaluate", () => localStorage.removeItem("konjaku-next-saved-v1")],
+      ["控えが壊れている", { heading: FAILED, hasReason: false, isTold: false }, "evaluate", () => localStorage.setItem("konjaku-next-saved-v1", "{")],
+      ["置き場が使えない", { heading: FAILED, hasReason: true, isTold: true }, "addInitScript", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })],
+    ]) {
+      await page[how](setUp);   // 控えの中身は開き直しても残る。置き場を使えなくするのは、開くたびに画面より先に要る
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await waitFor(page, () => document.documentElement.dataset.started === "" && document.getElementById("listEmpty").checkVisibility(), `${label}: 空の案内`);
+      const r = await page.evaluate((reason) => { const text = document.querySelector(".list__emptyP"); return { heading: document.querySelector(".list__emptyH").innerText.trim(), hasReason: document.querySelector("main").innerText.includes(reason), isTold: text.checkVisibility() && !!text.innerText.trim() }; }, REASON);
+      must(JSON.stringify(r) === JSON.stringify(expected), `${label}: ${JSON.stringify(r)}（${JSON.stringify(expected)} のはず）`);
+    }
+    return "わけが出るのは、置き場が使えないときだけ";
+  },
+});
