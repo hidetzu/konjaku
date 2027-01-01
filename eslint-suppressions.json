@@ -202,7 +202,7 @@
   },
   "test/render/saved/share.mjs": {
     "no-warning-comments": {
-      "count": 3
+      "count": 2
     }
   },
   "test/unit/ground.test.mjs": {

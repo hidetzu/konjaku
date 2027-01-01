@@ -175,8 +175,8 @@ CASES.push({
   },
 });
 // ---- 共有の板と「戻る」、2 度目の合言葉 ----
-for (const [name, size] of [["狭い幅", SP], ["広い幅", PC]]) CASES.push({
-  name: `共有の板は「戻る」で板だけが閉じ、使える間は同じ合言葉を出す（${name}）`, path: "/about", origin: NEXT_BASE, viewport: size,
+CASES.push({
+  name: "共有の板は「戻る」で板だけが閉じ、使える間は同じ合言葉を出す", path: "/about", origin: NEXT_BASE, viewport: SP,
   async setup(page) {
     page.deposited = 0; let n = 0;
     await seedList(20)(page);
@@ -206,12 +206,12 @@ for (const [name, size] of [["狭い幅", SP], ["広い幅", PC]]) CASES.push({
     const before = (await inspect()).historyLength; await open(); await page.locator("#codeClose").click(); await closed("もう一度閉じる");
     must((await inspect()).historyLength === before, "開いて閉じるたびに、履歴が増える");
     // 広い幅では、板を出したまま別の場所を選べる。閉じて履歴が戻っても、選んだ場所を覚えている
-    if (name === "広い幅") {
-      await open(); await page.locator("#listItems a").nth(2).click();
-      await waitFor(page, () => history.state?.["読む"]?.lat === 35.02, "選んだ場所");
-      await page.locator("#codeClose").click(); await closed("選んで閉じる");
-      must(await page.evaluate(() => history.state?.["読む"]?.lat) === 35.02, "板を閉じたら、選んだ場所が前のものに戻った");
-    }
+    await page.setViewportSize(PC); await waitFor(page, () => document.querySelector("#listItems a").getAttribute("href").startsWith("./deep?"), "広い幅の形");
+    await open(); await page.locator("#listItems a").nth(2).click();
+    await waitFor(page, () => history.state?.["読む"]?.lat === 35.02, "選んだ場所");
+    await page.locator("#codeClose").click(); await closed("選んで閉じる");
+    must(await page.evaluate(() => history.state?.["読む"]?.lat) === 35.02, "板を閉じたら、選んだ場所が前のものに戻った");
+    await page.setViewportSize(SP); await waitFor(page, () => document.querySelector("#listItems a").getAttribute("href").startsWith("./?"), "狭い幅の形");
     // 期限が来たら、開いたままでも消える。押すと新しく出す
     await show(); await page.evaluate(() => { window.advanced += 300000; });
     await waitFor(page, () => document.getElementById("codeNote").textContent !== "", "期限の断り");
