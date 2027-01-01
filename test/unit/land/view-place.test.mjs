@@ -52,7 +52,7 @@ test("境目は、この答えに在るときだけ。一部だけ読めて見�
   for (const border of [null, UNREAD, createAnswer({ reason: "notFullySeen" }), createAnswer({ reason: "noBorderWithin" })]) assert.equal(view(answerOf({ border })).border, null);
 });
 
-test("地形が無いか読めなければ、続き・表の地形・共有は出さない。くわしくへの行き先と、板を開くことはできる", () => {
+test("地形が無いか読めなければ、続きと共有は出さず、表の地形の行には、その答えを渡す。くわしくへの行き先と、板を開くことはできる", () => {
   const partial = createAnswer({ errorCode: "serverError", value: LANDFORM.value });
   for (const landform of [LANDFORM, partial]) {
     const { story, sources, canShare } = view(answerOf({ landform }));
@@ -60,7 +60,7 @@ test("地形が無いか読めなければ、続き・表の地形・共有は�
   }
   for (const landform of [NO_CLASS, createAnswer({ errorCode: "notFound" }), UNREAD]) {
     const { story, sources, canShare, link, canExpand } = view(answerOf({ landform }));
-    assert.deepEqual([story, sources.landform, canShare, link, canExpand], [null, null, false, POINT, true]);
+    assert.deepEqual([story, sources.landform, canShare, link, canExpand], [null, landform, false, POINT, true]);
   }
 });
 

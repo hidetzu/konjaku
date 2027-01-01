@@ -138,7 +138,7 @@ const inspect = (page) => page.evaluate(() => ({ lead: document.getElementById("
   number: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).length, stateOf: [...document.querySelectorAll(".near-list__status")].map((e) => e.textContent), button: document.querySelectorAll(".near-list__retry").length }));
 
 const nothingNear = "この近くに、災害の碑も土地の境目もありません";
-const noMonument = "500m以内に、この資料の碑はありません";
+const noMonument = "500m以内に、国土地理院に登録された碑はありません";
 // 山のまわりの地形分類 9 枚は、本物でも 404。返事の速さに頼らないよう、ここで返す
 const emptyMountain = (page) => page.route(/\/experimental_landformclassification1\/16\/5879[0-2]\/2396[7-9]\.geojson/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));
 // 「近く」の押し、見かたの変わり、境目の答えの届きを、起きた順に控える。境目の答えは変えない（差し替えるなら、これより先に）

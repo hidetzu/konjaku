@@ -104,7 +104,7 @@ addCase("碑が無く、境目が分からないときは、碑の 1 文と出�
     return { before, headline: KonjakuNearbyWords.fit(findNearby({ monuments: answer.monument, border: answer.border, walk: { state: "empty", value: null } }))?.lead, list: near.innerText.trim(), buttons: near.querySelectorAll("button").length };
   });
   must(r.before.includes("復興記念碑"), "前の場所の字が出ていない（この検査が何も見ていない）");
-  must(r.headline === "500m以内に、この資料の碑はありません", `答えの段の字が違う: ${r.headline}`);
+  must(r.headline === "500m以内に、国土地理院に登録された碑はありません", `答えの段の字が違う: ${r.headline}`);
   must(r.list === "出典 国土地理院「自然災害伝承碑」" && !r.buttons, `一覧に、出典のほかのものが在る: ${JSON.stringify(r)}`);
   return `${r.headline}・${r.list}`;
 });

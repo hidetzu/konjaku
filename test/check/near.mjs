@@ -69,7 +69,7 @@ const answer = {
   "found unknown": "found", "none unknown": "unknown", "unreachable unknown": "unreachable", "pending unknown": "pending",
   "pending found": "found", "pending none": "pending", "pending unreachable": "pending", "pending pending": "pending",
 };
-const noMonument = "500m以内に、この資料の碑はありません";
+const noMonument = "500m以内に、国土地理院に登録された碑はありません";
 // 一覧の前の字（碑が在る、境目が在る）。
 const previousText = {
   "true true": "碑があっても、この場所が被災したとは限りません。",

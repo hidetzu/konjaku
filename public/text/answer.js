@@ -160,6 +160,8 @@ const MAP = {
 //   表は、どの資料が何と言ったかの一覧なので、答えと同じ区分名でも出す。ほかの所では繰り返さない。
 const WHY = {
   landform:     "（国土地理院）",
+  // 行の名が「いまの地形」なので、何をかは言わない。鍵は toLandformView の state
+  landformNone: { absent: "まだ分類できていません", unreachable: "読めませんでした" },
   entrySource: "（この答えの出どころ）",
 };
 
@@ -342,7 +344,7 @@ const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限
 // 碑の、ほかの字。これも地図の「近く」と読み物が使う。
 const MONUMENT = {
   fromHere: (m) => isTooClose(m) ? rightHere : `ここから ${roundDistance(m)}`,
-  absent: (rangeM) => `${roundRange(rangeM)}以内に、この資料の碑はありません`,
+  absent: (rangeM) => `${roundRange(rangeM)}以内に、国土地理院に登録された碑はありません`,
   builtYear: (year) => `碑が建てられたのは ${year} 年`,
   // 碑の説明の行。災害の名と、碑の建立年（災害の年ではない。混同させない）。後 は、災害の名に続ける字。
   //   災害の名の <br> は改行の印。消すと 2 つの文がつながるので、空白にする。

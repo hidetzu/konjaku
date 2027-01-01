@@ -503,7 +503,7 @@ for (const [name, ll, emerges] of [
       } else {
         must(!r.folding && !r.farMonuments.length && !r.inside, "5km 以内に碑が無いはずなのに出ている");
         // **「無い」と言い切る**（ここは実際に読めて 0 件。取れなかったのではない）
-        must(/以内に、この資料の碑はありません$/.test(r.outside), `碑が無いことを言えていない: ${r.outside}`);
+        must(/以内に、国土地理院に登録された碑はありません$/.test(r.outside), `碑が無いことを言えていない: ${r.outside}`);
       }
       return `${r.outside || r.heading} ／ ${r.credit}`;
     },
