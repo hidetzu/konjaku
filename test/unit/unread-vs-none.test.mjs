@@ -65,7 +65,7 @@ const openPictures = (reply) => {
   const asked = [], page = loadScript(["infra/verify.js", "infra/land.js", "infra/land/gsi-land-cover.js", "infra/past/gsi-photos.js", "domain/past/photo-history.js", "domain/point/bounds.js"], { ...QUICK_RETRY, document, ImageData: class {}, AbortSignal,
     createImageBitmap: async (blob) => { if (blob === "壊れた") throw new Error("絵に起こせない"); return {}; }, fetch: async (url) => { asked.push(url); return reply(url); } });
   const { GSI, readImage, readPixels } = page.Konjaku, ports = { tilesUrl: GSI, readImage, readPixels }, landCovers = page.KonjakuGsiLandCover.createGsiLandCover(ports);
-  return { page, asked, landCovers, readLandArea: page.KonjakuLand.createReadLandArea(landCovers.readWithin), photos: page.KonjakuGsiPhotos.createGsiPhotos(ports) };
+  return { page, asked, landCovers, readLandArea: page.KonjakuLand.createReadLandArea(landCovers.readWithin), photos: page.KonjakuGsiPhotos.createGsiPhotos({ ...ports, images: page.KonjakuGsiPhotos.createGsiPhotoImages() }) };
 };
 const throwError = (name) => () => { throw Object.assign(new Error("x"), { name }); };
 const PICTURE_FAILURES = [["404", () => createReply("絵", 404), "absent", "notFound"], ["403", () => createReply("絵", 403), "unreachable", "refused"], ["429", () => createReply("絵", 429), "unreachable", "tooManyRequests"],

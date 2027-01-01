@@ -310,9 +310,7 @@ const start = (parts) => {
   function drawPhoto(view) {
     photoLayer.el.hidden = !era;
     if (!era) { KonjakuBasemap.clear(photoLayer); announceCredit(); return; }
-    const { baseUrl, ext } = era;
-    KonjakuBasemap.lay(photoLayer, view,
-      { mark: era.key, url: (z, x, y) => `${baseUrl}/${z}/${x}/${y}.${ext}`, changed: onArrived });
+    KonjakuBasemap.lay(photoLayer, view, { mark: era.key, url: parts.photoImages.of(era.key).urlAt, changed: onArrived });
     onArrived();
   }
   const hidePhoto = () => { photoLayer.el.hidden = true; KonjakuBasemap.clear(photoLayer); };

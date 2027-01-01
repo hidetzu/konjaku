@@ -331,7 +331,7 @@ test("板の字: 写真の行は、1 つも残っていないときだけ。読�
   const photo = (...answers) => placeText({ sources: { ...VIEW.sources, photoHistory: historyOf(...answers) } }).sources.photo;
   assert.deepEqual(plain(photo({ errorCode: "notFound" })), { name: "", text: "この場所には、昔の空中写真が残っていません", isMissing: true });
   for (const answers of [[{ errorCode: "serverError" }], [{ errorCode: "notFound" }, { errorCode: "serverError" }]]) assert.deepEqual(plain(photo(...answers)), { name: "", text: "昔の空中写真を、うまく読み込めませんでした", isMissing: true });
-  assert.equal(photo({ value: { baseUrl: "https://example.test", ext: "png", zoom: 16 } }, { errorCode: "serverError" }), null);
+  assert.equal(photo({ value: true }, { errorCode: "serverError" }), null);
 });
 
 test("板の字: 「少し待って」は、地形を読めないか、地形が無くて明治期を読めないとき。地形が在れば言わない", () => {

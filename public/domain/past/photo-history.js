@@ -1,5 +1,5 @@
 // 昔の空中写真が、その点に残っているか。年代ごとの答えの並びで持ち、1 つにまとめない。「現在」の写真は入れない。
-//   写真を読む口の約束（PhotoRepository）も、型だけここに置く。どこから、どの拡大率で読むかは書かない。
+//   写真を読む口（PhotoRepository）と、絵の住所を引く口（PhotoImages）の約束も、型だけここに置く。どこから、どの拡大率で読むかは書かない。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuPhotoHistory
 
@@ -15,11 +15,10 @@ const { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode;
  */
 
 /**
- * 読む口。絵そのものは渡さない。絵は、画面が住所から読む。
+ * 読む口。絵そのものも、絵の住所も渡さない。絵は、画面が、絵の口（PhotoImages）で引いた住所から読む。
  * 読めなかったことは覚えず、次に頼まれたら読み直す。signal は渡さない（渡すのは、範囲で読む口だけ）。
  *
- * @typedef {{ readonly baseUrl: string, readonly ext: string, readonly zoom: number }} Photo
- *   1 枚の住所は `${baseUrl}/${zoom}/${x}/${y}.${ext}`。zoom は、残っているかを確かめた拡大率
+ * @typedef {true} Photo  在る、というだけ
  * @typedef {import("../answer.js").Answer<Photo>} PhotoAnswer
  *
  * @typedef {object} PhotoRepository
@@ -29,6 +28,11 @@ const { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode;
  *   absent: その年代の写真が無い
  *   unreachable: その 1 枚を読めない。わけは errorCode
  *   evidence: ok と empty のとき、tile（読んだ住所）、zoom
+ *
+ * 絵の口。年代のキーか "latest"（いまの写真）から、絵の並べ方を引く。
+ * @typedef {object} PhotoImages
+ * @property {(key: EraKey | "latest") => { zoom: number, urlAt: (z: number, x: number, y: number) => string }} of
+ *   zoom は、ほかの絵と並べて見せるときの拡大率。urlAt は、1 枚の住所
  */
 
 /** 古い順 */
@@ -36,7 +40,8 @@ const ERA_KEYS = Object.freeze(["1936", "1945", "1961", "1974", "1979", "1984", 
 
 // 約束した形か。控えが壊れていることが在る。欠けた年代も、知らない形も「読めなかった」に入れて、「無い」とは言わない。
 //   2 つの画面が別々に受け取るので、数える前に必ず通る、ここで見る
-const isKnown = (answer) => answer?.state === "ok" ? !!(answer.value?.baseUrl && answer.value.ext && answer.value.zoom)
+//   在ることは、値が在ることだけで見る。前の形の値（絵の住所を持っていた）が控えに残っていても、在ると読む
+const isKnown = (answer) => answer?.state === "ok" ? !!answer.value
   : answer?.state === "empty" ? answer.reason === "blank" : answer?.state === "absent" || answer?.state === "unreachable";
 const erasOf = (photoHistory) => ERA_KEYS.map((key) => {
   const given = Array.isArray(photoHistory?.eras) ? photoHistory.eras.find((era) => era?.key === key) : null;

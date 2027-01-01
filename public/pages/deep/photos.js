@@ -14,8 +14,8 @@ import * as KonjakuEsc from "../../text/escape-html.js";
 import * as KonjakuLandNames from "../../text/land-names.js";
 import * as KonjakuWords from "../../text/words.js";
 
-/** root は読み物の器。tilesUrl は地理院タイルの住所の頭、latest はいまの写真。say・layImage・creditTag は、読み物の節が一緒に使う道具 */
-const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag }) => {
+/** root は読み物の器。photoImages は、写真の絵の住所を引く口。say・layImage・creditTag は、読み物の節が一緒に使う道具 */
+const createPhotosSection = (root, { photoImages, say, layImage, creditTag }) => {
   const $ = (id) => root.querySelector(`#${id}`), { esc } = KonjakuEsc;
   const timeSec = $("timeSec"), timeLead = $("timeLead"), timeNote = $("timeNote"), timeMiss = $("timeMiss");
   const photo = $("photo"), photoThen = $("photoThen"), photoNow = $("photoNow"), photoEras = $("photoEras");
@@ -24,7 +24,7 @@ const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag 
   let selectedKey = null;   // 押して選んだ年代。押していなければ null
 
   // この地点を真ん中に置いた、写真の窓。center は、地図の画素
-  const createPhotoPane = ({ base, zoom, ext }, center) => layImage({ base, ext, zoom, frame: KonjakuNearMap.centerWindow(center, photoWindow),
+  const createPhotoPane = ({ zoom, urlAt }, center) => layImage({ urlAt, zoom, frame: KonjakuNearMap.centerWindow(center, photoWindow),
     pointTile: { x: Math.floor(center.x / 256), y: Math.floor(center.y / 256) } });
 
   // 空中写真の見出し。数えるだけ。
@@ -66,7 +66,7 @@ const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag 
   const render = ({ point, landCover, photoHistory }) => {
     timeSec.hidden = true;
     const a = KonjakuLandNames.toLandCoverView(landCover);
-    const { pictures, first } = KonjakuArrangePhotos.arrangePhotos({ landCover, photoHistory, latest, selectedKey });
+    const { pictures, first } = KonjakuArrangePhotos.arrangePhotos({ landCover, photoHistory, hasLatest: true, selectedKey });
     if (!first) return;
 
     const describePicture = (picture) => {
@@ -76,7 +76,6 @@ const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag 
         explanation: a.kind === "area" ? `${a.value} でした`
           : (a.kind === "structure" && KonjakuAnswer.MEIJI_DRAWN[a.value])
             || (KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass) };
-      if (picture.key === "latest") return { year: latest.label, explanation: latest.sub };
       const { label, sub } = KonjakuEraNames.findEraName(picture.key);
       return { year: label, explanation: sub || "空中写真" };
     };
@@ -84,10 +83,10 @@ const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag 
       if (picture.key === "landCover") {
         const { tile, tilePixel: [x, y, px, py] } = picture;
         const [, base, zoom] = tile.match(/^(.+)\/(\d+)\/\d+\/\d+\.\w+$/) ?? ["", tile, 16];   // まわりのタイルも並べるので、番号を外した元にする
-        return createPhotoPane({ base, ext: "png", zoom: Number(zoom) }, { x: x * 256 + px, y: y * 256 + py });
+        return createPhotoPane({ zoom: Number(zoom), urlAt: (z, tileX, tileY) => `${base}/${z}/${tileX}/${tileY}.png` }, { x: x * 256 + px, y: y * 256 + py });
       }
-      const { zoom } = picture, from = picture.key === "latest" ? { base: `${tilesUrl}/${latest.id}`, ext: latest.ext } : { base: picture.baseUrl, ext: picture.ext };
-      return createPhotoPane({ ...from, zoom }, KonjakuNearMap.pixelAt(point, zoom));
+      const image = photoImages.of(picture.key);
+      return createPhotoPane(image, KonjakuNearMap.pixelAt(point, image.zoom));
     };
     const frame = pictures.map((picture) => ({ key: picture.key, image: createImage(picture), ...describePicture(picture) }));
 

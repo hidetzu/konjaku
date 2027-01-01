@@ -9,6 +9,8 @@ import { readFileSync } from "node:fs";
 import { QUICK_RETRY, loadScript } from "./lib.mjs";
 
 // どう触っても落ちない物。入れた値は覚える
+// 写真の絵の口。ここでは絵を見ないので、住所は何でもよい
+const PHOTO_IMAGES = { of: (key) => ({ zoom: 16, urlAt: (z, x, y) => `https://example.test/${key}/${z}/${x}/${y}.png` }) };
 const createStub = () => {
   const kept = {};
   return new Proxy(function () {}, {
@@ -31,7 +33,7 @@ const openDeep = ({ replies = {}, landform, answerBorder, track = () => {} } = {
     KonjakuStatic: { fetchFile: refuse },
   });
   const unread = async () => ({ state: "unreachable", value: null, reason: null }), answerPoint = () => ({ landform: landform ?? unread(), landCover: unread() });
-  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: page.KonjakuAnswerPoint.createAnswerLandArea({ readLandArea: refuse, ...replies }), answerBorder: answerBorder ?? refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, findSoilAt: refuse, findForecastAt: refuse, readPlaceMemory: () => null, readSavedName: () => null, readLandCoverLegend: refuse, tilesUrl: "https://example.test", latest: null });
+  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: page.KonjakuAnswerPoint.createAnswerLandArea({ readLandArea: refuse, ...replies }), answerBorder: answerBorder ?? refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, findSoilAt: refuse, findForecastAt: refuse, readPlaceMemory: () => null, readSavedName: () => null, readLandCoverLegend: refuse, tilesUrl: "https://example.test", photoImages: PHOTO_IMAGES });
   page.KonjakuDeep.start({ drawDeep: (...given) => draw(...given).catch(() => {}), track });
   return { elements, page };
 };
@@ -84,7 +86,7 @@ const sayUnreadIn = async (stateOf) => {
   const { page } = openDeep(), elements = {};
   // ここで見ない資料を答える関数は、何を聞いても落ちない物でよい
   const parts = Object.assign(createStub(), { answerPoint: () => ({ landform, landCover: absent }), findElevation: async () => absent, answerPhotoHistory: async () => ({ eras }),
-    answerBorder: async () => { throw new Error("読めない"); }, latest: null });
+    answerBorder: async () => { throw new Error("読めない"); }, photoImages: PHOTO_IMAGES });
   page.KonjakuDeep.createDeepPage(parts)({ querySelector: (selector) => (elements[selector] ??= createStub()) }, { state: "ok", point: POINT });
   await until(() => elements["#readSec"].hidden === false);
   assert.equal(elements["#readSec"].hidden, false, "読み取りの記録が出ていない（この検査が何も見ていない）");

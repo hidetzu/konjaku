@@ -16,16 +16,16 @@ import * as KonjakuSaved from "../infra/saved/saved-places.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
 
-const { GSI, LATEST: latest, readImage, readPixels, landforms, readOutside, swaleLegend: readLandCoverLegend } = Konjaku, tilesUrl = GSI, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
+const { GSI, readImage, readPixels, landforms, readOutside, swaleLegend: readLandCoverLegend } = Konjaku, tilesUrl = GSI, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
 const { createTabCache, mergeRequests } = KonjakuTabCache, keep = createTabCache(() => sessionStorage);
 const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
-const photos = KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels });
+const photoImages = KonjakuGsiPhotos.createGsiPhotoImages(), photos = KonjakuGsiPhotos.createGsiPhotos({ images: photoImages, readImage, readPixels });
 const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside });
 const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ readOutside, readImage, readPixels }).findAt);
 const readLandArea = KonjakuLand.createReadLandArea(landCovers.readWithin);
 const { findSoilAt, findForecastAt } = KonjakuGround.createGround({ readOutside });
 const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage);
-const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, tilesUrl, latest });
+const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, tilesUrl, photoImages });
 KonjakuDeep.start({ drawDeep, track });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

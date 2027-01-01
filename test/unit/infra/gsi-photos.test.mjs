@@ -1,4 +1,4 @@
-// 写真を読む口の約束を、国土地理院から読む所と、メモリの実装の両方で見る。
+// 写真を読む口の約束を、国土地理院から読む所と、メモリの実装の両方で見る。絵の住所を引く口も、ここで見る。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +17,7 @@ const readPixels = (image, { left, top, size }) => Array.from({ length: size * s
 const white = () => 255, picture = () => 90;
 const setUp = (reply, pixels = readPixels) => {
   const asked = [];
-  return { asked, photos: KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: HOST, readImage: async (...args) => { asked.push(args); return reply(...args); }, readPixels: pixels }) };
+  return { asked, photos: KonjakuGsiPhotos.createGsiPhotos({ images: KonjakuGsiPhotos.createGsiPhotoImages(), readImage: async (...args) => { asked.push(args); return reply(...args); }, readPixels: pixels }) };
 };
 const REPLIES = { ok: createAnswer({ value: picture }), empty: createAnswer({ value: white }), absent: createAnswer({ errorCode: "notFound", evidence: { status: 404 } }), unreachable: createAnswer({ errorCode: "refused", evidence: { status: 403 } }) };
 const WHYS = { ok: {}, empty: { reason: "blank" }, absent: { errorCode: "notFound" }, unreachable: { errorCode: "refused", evidence: { status: 403 } } };
@@ -25,7 +25,7 @@ const WHYS = { ok: {}, empty: { reason: "blank" }, absent: { errorCode: "notFoun
 const createMemoryPhotos = (states) => ({
   findAt: async (_, eraKey) => {
     const state = states[eraKey], isRead = state === "ok" || state === "empty";
-    return createAnswer({ source: "photos", value: state === "ok" ? { baseUrl: `memory/${eraKey}`, ext: "png", zoom: 16 } : null,
+    return createAnswer({ source: "photos", value: state === "ok" ? true : null,
       evidence: isRead ? { tile: `memory/${eraKey}/16/0/0.png`, zoom: 16 } : null, ...WHYS[state] });
   },
 });
@@ -37,7 +37,7 @@ for (const [name, create] of [["国土地理院", createGsi], ["メモリ", crea
       const others = Object.fromEntries(Object.keys(LAYERS).map((key) => [key, state === "ok" ? "absent" : "ok"]));
       const found = plain(await create({ ...others, [eraKey]: state }).findAt(POINT, eraKey)), label = `${eraKey} ${state}`, isRead = state === "ok" || state === "empty";
       assert.deepEqual([found.state, found.reason, found.errorCode, found.source, found.basis, found.asOf], [state, WHYS[state].reason ?? null, WHYS[state].errorCode ?? null, "photos", "measured", null], label);
-      assert.deepEqual(found.value && Object.keys(found.value), state === "ok" ? ["baseUrl", "ext", "zoom"] : null, label);
+      assert.equal(found.value, state === "ok" ? true : null, label);   // 在る、というだけ。絵の住所は持たない
       assert.deepEqual(found.evidence && Object.keys(found.evidence), isRead ? ["tile", "zoom"] : state === "unreachable" ? ["status"] : null, label);
       assert.doesNotMatch(JSON.stringify(found), /[^\x00-\x7f]/, label);   // 画面の字を持たない
     }
@@ -48,8 +48,21 @@ test("国土地理院の写真: 年代ごとの住所。頼むのは 1 枚だけ
     const { asked, photos } = setUp(() => REPLIES.ok), found = plain(await photos.findAt(POINT, eraKey, { signal: AbortSignal.abort() }));
     const tile = `${HOST}/${layer}/16/58217/25812.${ext}`;
     assert.deepEqual(asked, [[tile, "photos"]]);
-    assert.deepEqual([found.value, found.evidence], [{ baseUrl: `${HOST}/${layer}`, ext, zoom: 16 }, { tile, zoom: 16 }]);
+    assert.deepEqual([found.value, found.evidence], [true, { tile, zoom: 16 }]);
   }
+});
+
+test("絵の口: 年代と、いまの写真の、拡大率と 1 枚の住所。確かめる 1 枚は、同じ口から引いた住所", async () => {
+  const images = KonjakuGsiPhotos.createGsiPhotoImages();
+  for (const [key, [layer, ext]] of Object.entries({ ...LAYERS, latest: ["seamlessphoto", "jpg"] })) {
+    const { zoom, urlAt } = images.of(key);
+    assert.equal(zoom, 16, key);
+    assert.equal(urlAt(14, 3, 5), `${HOST}/${layer}/14/3/5.${ext}`, key);
+  }
+  // 渡した口が返す住所を、そのまま頼む
+  const asked = [], photos = KonjakuGsiPhotos.createGsiPhotos({ images: { of: (key) => ({ zoom: 12, urlAt: (...at) => `memory/${key}/${at.join("/")}` }) }, readImage: async (url) => { asked.push(url); return REPLIES.ok; }, readPixels });
+  const found = plain(await photos.findAt(POINT, "1961"));
+  assert.deepEqual([asked, found.evidence], [["memory/1961/12/3638/1613"], { tile: "memory/1961/12/3638/1613", zoom: 12 }]);
 });
 
 test("国土地理院の写真: 画素を読めない絵は、白紙とは言わない", async () => {

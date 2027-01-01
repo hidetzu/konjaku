@@ -12,7 +12,6 @@ import { watchDrawn } from "../watch-drawn.mjs";
 
 const here = { lat: 35.6717, lon: 139.7965 };   // 半径 5km に碑が 3 つあり、どれも小さい地図に入る
 const openUp = { "access-control-allow-origin": "*" };
-const isPhoto = /\/xyz\/(fake-photo-\d+|seamlessphoto)\//;
 
 export const CASES = [];
 const addCase = (name, check, { width = 390, height = 844, setup } = {}) => CASES.push({
@@ -57,16 +56,16 @@ for (const width of [390, 320])
     // 絵は、届くまで無くてよい。選んだ年代と枠の年は、いつも同じ
     const verifyDrawn = (seen, isRightYear) => { verifyEras(seen); must(seen.year === seen.selected && isRightYear(seen.year), `選んだ年代と枠の年が合わない: ${JSON.stringify(seen)}`); };
     await drawn.check("年代の並び", sameOnceShown((seen) => verifyDrawn(seen, (year) => year === "明治期")));
-    const requested = [];
-    page.on("request", (q) => { const m = isPhoto.exec(q.url()); if (m) requested.push(m[1]); });
+    const countRead = () => ({ all: replies.countPictures("photos"), latest: replies.countPictures("photos", "latest") }), before = countRead();
     // 指で端まで送る。端では、薄くならない所に全部が入る
     await items.evaluate((e) => { e.scrollLeft = e.scrollWidth; });
     verifyEnd(await page.evaluate(readEras));
     await now.click(); await replies.waitForEnd();
     const goYear = createForward();
     await drawn.wait("選んだ年代と絵", (after) => after.year === "現在" && after.selected === "現在" && after.image, { isAllowed: sameAsEnd((seen) => { verifyDrawn(seen, (year) => year === "明治期" || year === "現在"); goYear(seen.year === "現在" ? 1 : 0, seen.year); verifyEnd(seen); }) });
-    must(requested.length && requested.every((x) => x === "seamlessphoto"), `選んでいない年代の絵まで読んでいる: ${[...new Set(requested)]}`);
-    return `現在を選ぶと ${requested.length} 枚だけ読む`;
+    const after = countRead(), latest = after.latest - before.latest;
+    must(latest && after.all - before.all === latest, `選んでいない年代の絵まで読んでいる: ${JSON.stringify({ before, after })}`);
+    return `現在を選ぶと ${latest} 枚だけ読む`;
   }, { width });
 
 addFakeCase("広い幅では、右がいつも「現在」で、選べる年代が 1 つならボタンを出さない", () => ({
@@ -82,14 +81,15 @@ addFakeCase("広い幅では、右がいつも「現在」で、選べる年代�
   return r.frame.join(" と ");
 }, { width: 1280, land: { landCover: "absent", photos: { 1974: "ok", rest: "absent" } } });
 
-addCase("絵が届かないときも、いつの絵かは残り、出典は外れる", async (page) => {
-  await actual(page); await page.waitForTimeout(500);
-  await page.locator(".photo__era").last().click();
-  await page.waitForFunction(() => document.querySelector("#photoThen .frame__miss"));
-  const r = await page.locator("#photoThen .frame__win").evaluate((e) => ({ year: e.querySelector(".frame__y")?.textContent, credit: !!e.querySelector(".frame__cite") }));
-  must(r.year === "現在" && !r.credit, `年か出典が違う: ${JSON.stringify(r)}`);
-  return r.year;
-}, { setup: (page) => page.route(/\/xyz\/seamlessphoto\//, (r) => r.abort()) });
+addFakeCase("絵が届かないときも、いつの絵かは残り、出典は外れる", () => {
+  const win = document.querySelector("#photoThen .frame__win");
+  return win ? { year: win.querySelector(".frame__y")?.textContent, hasCredit: !!win.querySelector(".frame__cite"), isMissed: !!win.querySelector(".frame__miss") } : { isBlank: true };
+}, async (page, _drawn, replies) => {
+  await page.locator(".photo__era").last().click(); await replies.waitForEnd();
+  const shown = await waitUntil(() => page.evaluate(() => { const win = document.querySelector("#photoThen .frame__win"); return { year: win.querySelector(".frame__y")?.textContent, hasCredit: !!win.querySelector(".frame__cite"), isMissed: !!win.querySelector(".frame__miss") }; }), (now) => now.isMissed, { label: "読めなかった枠" });
+  must(shown.year === "現在" && !shown.hasCredit, `年か出典が違う: ${JSON.stringify(shown)}`);
+  return shown.year;
+}, { setup: (_page, replies) => { replies.failPicture("photos", "latest"); } });
 
 // 地理院タイルの利用の条件: 出典の字と、一覧へのリンク。絵を敷いた枠の、どれにも要る。
 for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], [320, 2, "light"], [1280, 1, "light"]])
@@ -159,12 +159,12 @@ for (const width of [390, 1280]) for (const reply of ["失敗", "成功"]) {
     verifySame(after);
     await drawn.check("遅れて届いたあと", sameAsEnd(verifySame));
     return `${after.year}・点あり`;
-  }, { width, setup: async (page) => {
+  }, { width, setup: (_page, replies) => {
     // 写真が在るかは、もう分かっている。絵だけを止めて、放す
-    const released = new Promise((done) => { release = done; });
-    await page.route(/\/xyz\/fake-photo-1974\//, async (r) => { await released; return (reply === "失敗" ? r.abort() : r.fallback()).catch(() => {}); });
+    if (reply === "失敗") replies.failPicture("photos", "1974");
+    release = replies.holdPicture("photos", "1974").release;
     // 前の写真の「届いた」で、まだ届いていない写真を、届いたことにしない。こちらは最後まで放さない
-    if (reply === "成功") await page.route(/\/xyz\/fake-photo-1961\//, () => {});
+    if (reply === "成功") replies.holdPicture("photos", "1961");
   } });
 }
 
@@ -270,31 +270,29 @@ for (const [name, state, emerges] of [["読めない", 503, false], ["読めな�
       ? { JNAME: "埋立地", ARV: "2.05", AVS: "180.3" } : { T30_I45_PS: "0.9", T30_I50_PS: "0.5", T30_I55_PS: "0.2", T30_I60_PS: "0.05" } }] }) })) });
 
 // 写真の見出し。在ると分かったものだけを言う。明治期の地図と、昔の写真を、別々に落として組み合わせる。
-//   字の組み合わせは、字の検査が全部見る。ここは、落ちたわけと数が、画面まで届くことだけを見る。
+//   字の組み合わせは、字の検査が全部見る。ここは、落ちたわけと数が、画面まで届くことだけを見る。土地は作り物
 {
-  const isAbsent = (r) => r.fulfill({ status: 404, headers: openUp, body: "" }), drop = (r) => r.abort();
-  const isEra = /\/xyz\/(ort[^/]*|gazo\d*)\//, pair = ["ort_USA10", "gazo1"];
-  // [明治期の地図, 応答, 写真, 応答, 言う年代の数, 読めなかったと言う]
-  for (const [light, meiji, photoItem, response, count, failedCount] of [
-    ["読めた", null, "2 年代だけ読めない", (id) => pair.includes(id) && drop, 5, true],
-    ["無い", isAbsent, "2 年代だけ無い", (id) => pair.includes(id) && isAbsent, 5, false],
-    ["読めない", drop, "全部在る", () => null, 7, false],
-    ["無い", isAbsent, "全部無い", () => isAbsent, 0, false],
-  ]) addCase(`写真の見出し（明治期の地図は${light}・写真は${photoItem}）`, async (page) => {
-    await actual(page);
-    const r = await page.evaluate(() => ({ text: document.getElementById("timeLead").textContent, reasonText: document.getElementById("timeMiss").textContent,
-      selectable: [...document.querySelectorAll(".photo__era")].map((b) => b.textContent) }));
-    must(r.text.includes("明治期の地図と、") === !meiji, `明治期の地図のことが違う: ${r.text}`);
-    must((/(\d+) 年代の空中写真が残っています/.exec(r.text)?.[1] ?? "0") === String(count), `年代の数が違う: ${r.text}`);
-    must(/昔の空中写真が残っていません/.test(r.text) === (count === 0), `「残っていません」の言い方が違う: ${r.text}`);
-    must(/うまく読み込めませんでした$/.test(r.text) === failedCount, `読めなかったことの言い方が違う: ${r.text}`);
-    must(r.reasonText === (meiji ? meiji === isAbsent ? "このあたりは、明治期の地図の範囲の外です" : "明治期の地図を、うまく読み込めませんでした" : ""), `明治期の絵が無いわけが違う: ${r.reasonText}`);
-    // 選べる年代は、言った数と同じ（明治期と現在を足す）。現在だけなら、ボタンは無い
-    const pictureCount = count + 1 + (meiji ? 0 : 1);
-    must(r.selectable.length === (pictureCount > 1 ? pictureCount : 0), `選べる年代が、言った数と合わない: ${r.selectable}`);
-    return `「${r.text}」${r.reasonText && ` ／ 「${r.reasonText}」`}`;
-  }, { setup: async (page) => {
-    if (meiji) await page.route(/\/xyz\/swale\//, meiji);
-    await page.route(isEra, (r) => { const f = response(isEra.exec(r.request().url())[1]); return f ? f(r) : r.fallback(); });
-  } });
+  const UNREAD = { error: "timeout" };
+  // [明治期の地図, 土地に書く値, 写真, 土地に書く値, 言う年代の数, 読めなかったと言う]
+  for (const [light, landCover, photoItem, photos, count, failedCount] of [
+    ["読めた", ALL_READ.landCover, "2 年代だけ読めない", { 1945: UNREAD, 1974: UNREAD, rest: "ok" }, 5, true],
+    ["無い", "absent", "2 年代だけ無い", { 1945: "absent", 1974: "absent", rest: "ok" }, 5, false],
+    ["読めない", UNREAD, "全部在る", "ok", 7, false],
+    ["無い", "absent", "全部無い", "absent", 0, false],
+  ]) CASES.push(withFakeLand({ places: [createPlace("読み物の土地", HERE, { ...ALL_READ, landCover, photos })] }, {
+    name: `読み物の形: 写真の見出し（明治期の地図は${light}・写真は${photoItem}）`, path: `/deep?ll=${HERE}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
+    async check(page, _requests, replies) {
+      await actual(page); await replies.waitForEnd();
+      const r = await page.evaluate(() => ({ text: document.getElementById("timeLead").textContent, reasonText: document.getElementById("timeMiss").textContent,
+        selectable: [...document.querySelectorAll(".photo__era")].map((b) => b.textContent) }));
+      must(r.text.includes("明治期の地図と、") === (light === "読めた"), `明治期の地図のことが違う: ${r.text}`);
+      must((/(\d+) 年代の空中写真が残っています/.exec(r.text)?.[1] ?? "0") === String(count), `年代の数が違う: ${r.text}`);
+      must(/昔の空中写真が残っていません/.test(r.text) === (count === 0), `「残っていません」の言い方が違う: ${r.text}`);
+      must(/うまく読み込めませんでした$/.test(r.text) === failedCount, `読めなかったことの言い方が違う: ${r.text}`);
+      must(r.reasonText === { "読めた": "", "無い": "このあたりは、明治期の地図の範囲の外です", "読めない": "明治期の地図を、うまく読み込めませんでした" }[light], `明治期の絵が無いわけが違う: ${r.reasonText}`);
+      // 選べる年代は、言った数と同じ（明治期と現在を足す）。現在だけなら、ボタンは無い
+      const pictureCount = count + 1 + (light === "読めた" ? 1 : 0);
+      must(r.selectable.length === (pictureCount > 1 ? pictureCount : 0), `選べる年代が、言った数と合わない: ${r.selectable}`);
+      return `「${r.text}」${r.reasonText && ` ／ 「${r.reasonText}」`}`;
+    } }));
 }

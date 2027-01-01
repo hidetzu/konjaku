@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 // 町名だけは本物の部品が読む。返事は、検査が書いた町名（townName）を、外へ出る手前で返す
 const openMap = ({ Fake, table, wiring, send, memory, cache, saved, placeName, outside }) => wiring.start({
-  landforms: Fake.createFakeLandforms(table), landCovers: Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), photos: Fake.createFakePhotos(),
+  landforms: Fake.createFakeLandforms(table), landCovers: Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), photos: Fake.createFakePhotos(), photoImages: Fake.createFakePhotoImages(),
   keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
   loadReadMonuments: async () => Fake.createFakeList("monuments"), loadReadWalks: async () => Fake.createFakeList("walks"), loadElevation: async () => Fake.createFakeElevation(),
   searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt,
@@ -20,7 +20,7 @@ const openDeep = ({ Fake, table, wiring, deep, land, send, memory, cache, saved,
     keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
     readMonuments: Fake.createFakeList("monuments").readAll, readLandArea: land.createReadLandArea(landCovers.readWithin),
     findElevation: land.createFindElevation(Fake.createFakeElevation().findAt), ...Fake.createFakeGround(), readPlaceMemory: memory.readPlaceMemory,
-    readSavedName: saved.createReadSavedName(() => localStorage), readLandCoverLegend: outside.swaleLegend, tilesUrl: outside.GSI, latest: outside.LATEST,
+    readSavedName: saved.createReadSavedName(() => localStorage), readLandCoverLegend: outside.swaleLegend, tilesUrl: outside.GSI, photoImages: Fake.createFakePhotoImages(),
   });
   deep.start({ drawDeep, track: send.track });
   return drawDeep;
