@@ -134,7 +134,9 @@ export const stubMapPictures = async (page) => {
 
 // 決まった秒を、本当に待たずに過ごす。画面の時計を ms だけ進めると、そのあいだに動くはずの物（setTimeout など）が全部動く。
 //   「出ないこと」を見る所で使う。待つ長さは変わらない。頼んだものの返事は時計では進まないので、全部返るまで待つ。
-//   AbortSignal.timeout は、画面の時計では進まない。
+//   AbortSignal.timeout も、画面の時計で進む。時計を進めた分だけ、画面が頼みに付けた上限も早く来る。
+//   途中の姿の見張り（watchDrawn）が付いた画面では、進める前と、0.1 秒進めるたびに、1 回描かせる。飛ばした間は、ほとんど描かれないため。
+//     見張りの無い画面では、何も足さない。
 //   使う検査は、setup で watchTime を呼んでおく。
 const watchFlying = (page) => {
   const flying = page.flying = new Set();
@@ -158,8 +160,10 @@ export const passTime = async (page, ms, isStuck = () => false) => {
       quiet = await unanswered() ? 0 : quiet + 1;
     }
   };
+  const look = async () => { await page.lookDrawn?.(); };
   await settle();   // 返事のあとで仕掛ける時計が、全部そろってから進める
-  await runInSteps(page, ms, async () => { if (await unanswered()) await settle(); });
+  await look();
+  await runInSteps(page, ms, async () => { if (await unanswered()) await settle(); await look(); });
   await settle();
 };
 

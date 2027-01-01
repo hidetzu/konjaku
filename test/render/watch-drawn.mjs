@@ -1,6 +1,14 @@
 // 待っている間に、まちがった所や字や絵が、いっとき出ていなかったかを見る。終わりの姿だけを待つ検査（waitUntil）は、途中を見ない。
 //   描かれるたびに、終わりに確かめるのと同じ読み方で読んで控える。秒は待たない。控えるのは、前と替わったときだけ。
-// 時計を自分で進める検査（passTime）では使わない。
+// 時計を自分で進める検査（passTime）でも使える。見張りを先に始め、時計はそのあとで入れ替える（watchTime）。
+//   時計を入れ替えると、窓の描く合図が、画面の時計で鳴る作り物に替わる。先に始めた見張りは、本物の合図を握ったままなので、描かれるたびに控えられる。
+//   あとから始めると作り物を握り、途中を見逃す。そのときは、始めずに落とす。検査があとで開く別のタブは、時計が必ず先になるので、使えない。
+//   時計を飛ばしている間は、ほとんど描かれない。passTime が、100 ミリ秒進めるたびに、1 回描かせる。
+//   だから、言えるのは「画面の時計で 100 ミリ秒より長く続いた姿は、読む」まで。それより短い姿は、読めないことが在る。
+//   使い方。順は、見張り → 時計 → 進める → 見る。setup で時計を入れ替える検査は、見張りも setup で、その前に始める。
+//     const drawn = await watchDrawn(page, { save: "#save" });
+//     await watchTime(page);
+//     await passTime(page, 1500); await drawn.check("1.5 秒の間", ({ save }) => save?.top === 441);
 import { must } from "./lib.mjs";
 import { waitUntil } from "./wait-until.mjs";
 
@@ -16,17 +24,19 @@ const readParts = (parts) => {
   return Object.fromEntries(Object.entries(parts).map(([name, selector]) => [name, read(selector)]));
 };
 
-// 画面の中で動く。描く直前（大きさの見張りが済んだあと）の姿を控える。描かれないまま直された姿は、控えない
-const recordDrawn = (read) => {
-  const next = window.fakePending?.nextFrame ?? window.requestAnimationFrame.bind(window), begin = performance.now(), since = () => Math.round(performance.now() - begin);
-  let log = [], last = null, frames = 0, observer = null;
+// 画面の中で動く。描く直前（大きさの見張りが済んだあと）の姿を控える。描かれないまま直された姿は、控えない。
+//   返すのは、握った合図が作り物か（時計を先に入れ替えた画面で始めた）
+export const recordDrawn = (read) => {
+  const held = window.fakePending?.nextFrame, next = held ?? window.requestAnimationFrame.bind(window), begin = performance.now(), since = () => Math.round(performance.now() - begin);
+  const isClockFirst = held ? window.fakePending.hasRealFrame === false : window.Date.isFake === true;
+  let log = [], last = null, frames = 0, drawnCount = 0, observer = null;
   const record = () => {
     if (!document.body) return;
     const seen = read(), text = JSON.stringify(seen);
     if (text !== last) log.push({ at: since(), seen });
     last = text;
   };
-  const drawn = () => { observer.disconnect(); frames++; record(); };
+  const drawn = () => { observer.disconnect(); frames++; drawnCount++; record(); };
   const tick = () => {
     observer?.disconnect(); observer = new ResizeObserver(drawn);   // 毎回作ると、画面の見張りのあとに呼ばれる
     if (document.documentElement) observer.observe(document.documentElement);
@@ -36,12 +46,20 @@ const recordDrawn = (read) => {
   window.takeDrawn = async () => {
     if (!frames) for (let i = 0; i < 2; i++) await new Promise((done) => next(done));   // 前に渡してから、まだ 1 度も描かれていない
     record();   // いまの姿も渡す
-    const taken = { log, frames, now: since() };
+    const taken = { log, frames, now: since(), isClockFirst };
     log = []; frames = 0;
     return taken;
   };
+  // いま 1 回、描かせる。時計を飛ばした直後は、まだ描かれていない。描かれるまで、握った合図を待つ（5 回まで）
+  window.lookDrawn = async () => {
+    const before = drawnCount;
+    for (let i = 0; i < 5 && (i < 2 || drawnCount === before); i++) await new Promise((done) => next(done));
+    return { isDrawn: drawnCount > before, isClockFirst };
+  };
+  return isClockFirst;
 };
 
+const CLOCK_FIRST = "時計を入れ替えた（watchTime）あとで、見張りを始めている。描く合図が作り物になり、途中を見逃す。見張りを先に始める（あとで開く別のタブでは、使えない）";
 const round = (value) => Math.round(value * 10) / 10;
 const isPart = (value) => value === null || (typeof value === "object" && "left" in value && "text" in value);
 const tellMain = (name, part) => (part ? `${name} 左 ${round(part.left)}・上 ${round(part.top)}・幅 ${round(part.width)}・高さ ${round(part.height)}「${part.text.slice(0, 20)}」${part.image ? ` 絵 ${part.image.slice(-40)}` : ""}` : `${name} 出ていない`);
@@ -73,19 +91,29 @@ export const tellStrays = (strays) => strays.slice(0, 3).map(({ from, to, main, 
  *     途中だけ許す物（まだ出ていない、など）が在るときは isAllowed を渡す。終わりだけ見て途中で見ない物が在れば、わけを検査に書く。
  *   check(label, isAllowed) は、途中だけを見る。終わりを別に待ったときに使う。
  *   どちらも、前に見たあとに描かれた姿を見る。1 つでも許さなければ落とす。許す姿は、検査に手で書いた数で決める。
+ *   時計を進める検査では、watchTime より前に呼ぶ。passTime が、100 ミリ秒進めるたびに 1 回描かせるので、その間の姿も見る（page.lookDrawn）。
  *   画面を開き直すと控えは消える。開き直す前に wait か check を呼ぶ。呼んでいなければ、次に落とす。ただ、watchDrawn を呼んだときに開いていた画面の分は、見ずに捨ててよい。
  */
 export const watchDrawn = async (page, what, given) => {
   const [run, value] = typeof what === "function" ? [what, given] : [readParts, what], read = `(() => (${run})(${JSON.stringify(value)}))`, start = `(${recordDrawn})(${read})`;
-  let isTaken = true, isLost = false;
+  let isTaken = true, isLost = false, missed = 0;
   await page.addInitScript({ content: start });
-  await page.evaluate(start);
+  must(!await page.evaluate(start), `見張り: ${CLOCK_FIRST}`);
+  // passTime が、時計を進める刻みごとに呼ぶ。見張りの無い画面（開く前など）では、何もしない
+  page.lookDrawn = async () => {
+    const looked = await page.evaluate(() => window.lookDrawn?.());
+    if (!looked) return;
+    must(!looked.isClockFirst, `見張り: ${CLOCK_FIRST}`);
+    if (!looked.isDrawn) missed++;
+  };
   page.on("domcontentloaded", () => { if (!isTaken) isLost = true; isTaken = false; });
   const check = async (label, isAllowed) => {
     must(!isLost, `${label}: 控えを見る前に、画面を開き直した`);
     const taken = await page.evaluate(() => window.takeDrawn());
     isTaken = true;
+    must(!taken.isClockFirst, `${label}: ${CLOCK_FIRST}`);
     must(taken.frames, `${label}: 1 度も描かれていない（この見張りが何も見ていない）`);
+    must(!missed, `${label}: 時計を進める間に、描かれないままの刻みが ${missed} 回在った（その間を見ていない）`);
     const strays = findStrays(taken, isAllowed);
     must(!strays.length, `${label}: 途中で、違う姿が出た: ${tellStrays(strays)}`);
   };

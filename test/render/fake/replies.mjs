@@ -13,7 +13,7 @@ const RANGES = ["landCover", "landCover.readWithin", "landform", "landform.readW
 // 画面の中で動く。終わったかを見るために、待っている物を数える。待つ長さも順も、替えない
 const watchPending = () => {
   const LONG = 1000, { setTimeout: set, clearTimeout: clear } = window, next = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window);
-  const pending = window.fakePending = { timers: new Map(), frames: new Map(), jobs: new Map(), nextFrame: next }, { timers, frames, jobs } = pending, nameOf = (run) => String(run).replace(/\s+/g, " ").slice(0, 80);
+  const pending = window.fakePending = { timers: new Map(), frames: new Map(), jobs: new Map(), nextFrame: next, hasRealFrame: !window.Date.isFake }, { timers, frames, jobs } = pending, nameOf = (run) => String(run).replace(/\s+/g, " ").slice(0, 80);
   // 1 秒より長い時計は、時間切れや、知らせを消すための物なので、数えない。繰り返す時計（setInterval）も、終わりが無いので数えない。合言葉の残り秒だけが使う
   window.setTimeout = (run, ms = 0, ...given) => { const id = set(() => { timers.delete(id); run(...given); }, ms); if (ms <= LONG) timers.set(id, nameOf(run)); return id; };
   window.clearTimeout = (id) => { timers.delete(id); clear(id); };
