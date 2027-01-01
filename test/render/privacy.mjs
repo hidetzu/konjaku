@@ -3,8 +3,12 @@
 // 文は、画面から読む。相手は、画面を動かして、出ていった要求から集める。
 //   文だけ・動きだけを変えると落ちる。外の資料は、すべてここで返す。
 import { NEXT_BASE, must } from "./lib.mjs";
+import { SP, TOYOSU, waitAnswer } from "./lib-page.mjs";
 import { handoffEndpoint } from "./lib-saved.mjs";
-import { placeA, placeB, replyOutside, put } from "./saved/read-wide.mjs";
+import { ALL_READ, createPlace } from "./fake/land.mjs";
+import { withFakeLand } from "./fake/open.mjs";
+import { PLACES } from "./fake/places.mjs";
+import { loaded, placeA, placeB, replyOutside, put } from "./saved/read-wide.mjs";
 
 export const CASES = [];
 const counterpartName = ["国土地理院", "防災科学技術研究所", "Cloudflare", "国土交通省"];
@@ -206,3 +210,71 @@ for (const [width, fontScale] of [[320, 1], [390, 1], [1280, 1], [320, 2]]) CASE
     return `問い ${r.query}`;
   },
 });
+
+// ---- 何を、いつ頼むか ----
+//   相手の住所と、送る中身は、静的と計算の検査が見る。ここで見るのは、押すまで頼まないことだけ。
+//   数えるのは、作り物のリポジトリが頼まれた回数。町の名前・絵・預ける口は作り物を通らないので、出ていった要求を数える。
+const SAVED_LAND = { places: [placeA, placeB].map((one) => createPlace(one.name, `${one.lat},${one.lon}`, ALL_READ)), townName: "偽物町" };
+const LAND_SOURCES = ["landform", "landCover", "photos", "elevation", "ground", "monuments", "walks", "addresses"];
+const watchSent = (page) => {
+  const sent = [];
+  page.on("request", (request) => sent.push(request));
+  return { count: (part) => sent.filter((one) => one.url().includes(part)).length, own: () => sent.filter((one) => one.url().startsWith(NEXT_BASE)), outside: () => sent.filter((one) => /^https?:/.test(one.url()) && !one.url().startsWith(NEXT_BASE)) };
+};
+
+CASES.push(withFakeLand(SAVED_LAND, {
+  name: "保存した一覧を開いただけでは、どこにも頼まず、預けもしない。1 件を開くと、場所を調べる", path: "/saved", origin: NEXT_BASE, viewport: isNarrow,
+  async setup(page) { page.sent = watchSent(page); await put(page, [placeA, placeB]); },
+  async check(page, _requests, replies) {
+    const rows = page.locator("#listItems a"), count = () => LAND_SOURCES.map((name) => replies.countAsked(name)).reduce((sum, one) => sum + one, page.sent.outside().length);
+    await rows.nth(1).waitFor(); await replies.waitForEnd();
+    must(count() === 0, `一覧を開いただけで、場所を ${count()} 回調べている`);
+    must(page.sent.count("/api/handoff") === 0, "「合言葉で共有」を押していないのに、預けている");
+    await rows.first().click(); await page.waitForURL(/[?&]ll=/); await waitAnswer(page); await replies.waitForEnd();
+    must(count() > 0, "1 件を開いても、場所を調べていない（この検査が何も見ていない）");
+    must(page.sent.count("/api/handoff") === 0, "1 件を開いただけで、預けている");
+    return `開いたあと ${count()} 回`;
+  },
+}));
+
+CASES.push(withFakeLand({ places: PLACES, townName: "偽物町" }, {
+  name: "町の名前は、場所を選んだだけでは頼まず、「保存」を押したら 1 回だけ頼む", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  async setup(page) { page.sent = watchSent(page); },
+  async check(page, _requests, replies) {
+    const count = () => page.sent.count("LonLatToAddress"), before = () => page.evaluate(() => sessionStorage.getItem("konjaku-place-v1"));
+    await waitAnswer(page); await replies.waitForEnd();
+    const first = await before();
+    await page.mouse.click(150, 200); await replies.waitForEnd();
+    must(await before() !== first, "地図を押しても、場所が替わらない（この検査が何も見ていない）");
+    must(count() === 0, `「保存」を押す前に、町の名前を ${count()} 回頼んでいる`);
+    await page.locator("#save").click(); await replies.waitForEnd();
+    must(count() === 1, `「保存」を押したら、町の名前を ${count()} 回頼んだ`);
+    return "0 回 → 1 回";
+  },
+}));
+
+CASES.push(withFakeLand({ places: PLACES, addresses: { [words]: [] } }, {
+  name: "検索の言葉は、入れただけでは頼まず、決めたら 1 回だけ頼む", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await replies.waitForEnd();
+    await page.locator("#q").pressSequentially(words); await replies.waitForEnd();
+    must(replies.countAsked("addresses") === 0, `決める前に、検索の言葉を ${replies.countAsked("addresses")} 回頼んでいる`);
+    await page.locator("#q").press("Enter"); await replies.waitForEnd();
+    must(replies.countAsked("addresses") === 1, `決めたら、検索の言葉を ${replies.countAsked("addresses")} 回頼んだ`);
+    return "0 回 → 1 回";
+  },
+}));
+
+CASES.push(withFakeLand(SAVED_LAND, {
+  name: "広い画面の一覧で 1 件を開いても、今昔のサーバへの頼みに、場所が載らない", path: "/saved", origin: NEXT_BASE, viewport: isWide,
+  async setup(page) { page.sent = watchSent(page); await put(page, [placeA, placeB]); },
+  async check(page, _requests, replies) {
+    await loaded(page, placeA); await replies.waitForEnd();
+    await page.locator("#listItems a").nth(1).click(); await loaded(page, placeB); await replies.waitForEnd();
+    const own = page.sent.own().map((one) => decodeURIComponent([one.url(), one.headers().referer ?? "", one.postData() ?? ""].join(" ")));
+    must(own.some((text) => text.includes("/deep")), "読み物を借りていない（この検査が何も見ていない）");
+    const leaks = own.filter(carriesPlace);
+    must(!leaks.length, `今昔のサーバへの頼みに、場所が載っている: ${leaks.join(" ／ ")}`);
+    return `${own.length} 回の頼み`;
+  },
+}));

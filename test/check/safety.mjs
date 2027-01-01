@@ -1259,39 +1259,6 @@ head("7. 外部から来た文字列");
         ? bad("地盤と揺れの描画が innerHTML を使っている（⚠ textContent で描くこと）")
         : ok("地盤と揺れは textContent でしか描かない（⚠ 外から来た字を HTML にしない）");
   }
-
-  // 外部の相手が増えたら、この節を見直させる。
-  //   応答の文字列を描く相手が増えたのに、エスケープを通さずに足すのが、実際に踏んだ型だった。
-  // **2026-09-01 に v0.1.0 の実態へ合わせた**（`docs/adr/0080`）。
-  //   **消したのは、β 版だけが話していた相手**（Wikidata ／ Overpass ／ 検索エンジン）。
-  //   **足したのは `mreversegeocoder.gsi.go.jp`**（逆ジオコーディング。町名を描く → esc）。
-  const HOSTS = [
-    "cyberjapandata.gsi.go.jp",       // タイル（画素だけ。文字列は描かない）
-    "msearch.gsi.go.jp",              // 住所検索（地名を描く → esc）
-    "mreversegeocoder.gsi.go.jp",     // 逆ジオコーディング（町名を描く → esc）
-    // ↓ こちらから開くだけの相手（応答を描かない）
-    "maps.gsi.go.jp", "www.gsi.go.jp", "disaportal.gsi.go.jp",
-    "github.com", "konjaku.hidetzu.work",
-    // **配信元の資料**（2026-09-02）。**プライバシーポリシーが根拠として指している。**
-    //   **こちらから開くだけ。****応答は描かない。**
-    //   **画面に差し込まれる集計の本体は `static.cloudflareinsights.com` だが、
-    //     それは配信側が入れるもので、この repo には無い**（だから表に載らない）。
-    "developers.cloudflare.com",
-    // **地盤と揺れ**（2026-09-02。`docs/adr/0088`）。**微地形区分の字を描く。**
-    //   **`textContent` でしか描かない**（`innerHTML` を使わない）。
-    //   **`esc()` を通すのではなく、そもそも HTML として解釈させない。**
-    "www.j-shis.bosai.go.jp",
-  ];
-  {
-    const seen = new Set();
-    for (const f of [...htmlFiles, ...jsFiles])
-      for (const m of src[f].matchAll(/https?:\/\/([a-zA-Z0-9.-]+)/g)) seen.add(m[1]);
-    const extra = [...seen].filter((h) => !HOSTS.includes(h));
-    extra.length
-      ? bad(`公開物に、表に無い外部の相手が増えている: ${extra.join(", ")}`
-          + `（応答の文字列を描くなら esc() を通したうえで、上の表に足すこと）`)
-      : ok(`公開物が名指ししている外部の相手は ${seen.size} 件（表のとおり）`);
-  }
 }
 
 // **外に出す文に、作業環境のことを書いていないか**（2026-08-26。進め方の決まり）。
