@@ -1,7 +1,7 @@
 // 地図の上に浮く物の、高さの計算。数は、縦 800 の地図を、画面の上から 50 の所に置いた形。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { layoutMap, saveBottom } from "../../public/map/map-layout.js";
+import { layoutMap, saveBottom, placeDeepButton, sizeEraBar } from "../../public/map/map-layout.js";
 
 const box = (top, height, left = 0, right = 400) => ({ top, bottom: top + height, left, right, height, width: right - left });
 const NONE = box(0, 0, 0, 0);
@@ -57,4 +57,22 @@ test("保存の高さ: 札が届いたら、出典を押せる所の上へ逃が
 test("保存の高さ: 検索欄に届くなら、欄の 4 下まで。それでも札には重ねない", () => {
   assert.equal(save({ labels: [box(300, 20)], creditTop: 120 }), 800 - 110 - 4 - 44);
   assert.equal(save({ labels: [box(130, 20)], creditTop: 120 }), 674);
+});
+
+test("「くわしく」の丸: 「保存」の 8 上。検索欄の 4 下までに入らなければ、同じ高さで左に並べる", () => {
+  const place = (searchBottom) => placeDeepButton({ bottom: 800, saveHeight: 114, size: 56, searchBottom });
+  assert.deepEqual(place(110), { bottom: 178, isBeside: false });
+  assert.deepEqual([place(562), place(563)], [{ bottom: 178, isBeside: false }, { bottom: 114, isBeside: true }]);
+});
+
+test("「昔」の中の切り替えの幅: 「明治期」は 56。ほかは 44 を割らず、入らなければ、端が半分見える幅で横へ送る", () => {
+  const size = (width, more) => Object.values(sizeEraBar({ width, textSize: 16, eraCount: 7, hasMeiji: true, ...more })).map((n) => Math.round(n * 10) / 10);
+  assert.deepEqual(size(364), [44, 56], "幅 390 の画面に、ちょうど 8 つ入る");
+  assert.deepEqual([size(404), size(600)], [[49.7, 56], [75, 75]]);
+  assert.deepEqual(size(308), [45.8, 56], "幅 320 の画面は、写真が 5 つ半");
+  assert.deepEqual(size(308, { eraCount: 5 }), [44, 56]);
+  assert.deepEqual(size(308, { hasMeiji: false }), [44, 56]);
+  assert.deepEqual(size(286), [51.1, 56], "端がほとんど見えない幅では、1 つ減らして 4 つ半");
+  assert.deepEqual(size(364, { textSize: 32 }).map(Math.round), [103, 106]);
+  assert.deepEqual(size(120, { textSize: 32 }).map(Math.round), [83, 106]);
 });

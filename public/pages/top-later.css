@@ -322,6 +322,7 @@
     flex:0 0 var(--era-w,var(--tap)); min-width:0; padding:0; border:0; border-radius:0;
     background:var(--surface); color:var(--ink);
   }
+  .era[data-era="meiji"]{flex-basis:var(--meiji-w,56px)}
   .era + .era{box-shadow:inset 1px 0 0 var(--line-strong)}
   .era[aria-pressed="true"]{background:var(--action); color:var(--action-ink); text-decoration:underline; text-underline-offset:.2em}
   .era[aria-pressed="true"] .era__t{color:inherit}
@@ -353,16 +354,13 @@
   [data-bar-only][data-submode="meiji"] .head{display:none}
   [data-bar-only][data-submode="meiji"] .fold{grid-area:1/1; padding-top:var(--gap-row)}
   .stack > .act__deep:not([hidden]){
-    position:absolute; right:var(--pad-md); bottom:calc(var(--save-bottom,114px) + var(--fab) + 8px); pointer-events:auto;
+    position:absolute; right:var(--pad-md); bottom:var(--deep-bottom,178px); pointer-events:auto;
     width:var(--fab); height:var(--fab); min-height:0; margin:0; padding:0; white-space:normal; border:1px solid var(--line-strong); border-radius:50%;
     display:grid; place-content:center; text-align:center; text-decoration:none; font-size:min(var(--text-xs2),18px); line-height:1.2;
     background:var(--surface); color:var(--action); box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent);
   }
-  [data-entry-side] .stack > .act__deep:not([hidden]){bottom:var(--save-bottom,114px); right:calc(var(--pad-md) + var(--fab) + 8px)}
+  .stack > .act__deep.is-beside:not([hidden]){right:calc(var(--pad-md) + var(--fab) + 8px)}
   #app:has(#sheet:not([hidden])) .stack > .act__deep{visibility:hidden}
-  [data-entry="bar"] .fold.fold:not(:has(> .eras[hidden])){display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--gap-sub)}
-  [data-entry="bar"] .fold > :is(.eras__miss,.era-note){grid-column:1/-1}
-  .fold > .act__deep:not([hidden]){float:none; margin:0; border-radius:.5rem; display:grid; place-content:center; min-width:var(--tap); min-height:var(--tap); padding:0 var(--gap-sub); font-size:var(--text-xs2); line-height:1.2; text-align:center}
 }
 
 /* 背の低い画面は、答えも一緒に送る。残すと、説明の見える所が無くなる。 */

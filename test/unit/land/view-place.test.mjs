@@ -89,3 +89,10 @@ test("前の場所の物は残らない。同じ答えと見かたなら、前�
   assert.deepEqual(view(next), first);
   assert.equal(first.border, null);
 });
+
+test("読み上げ: 明治期が無いことは、写真が在るか読めないと分かってから。どちらも無いと言ったあとは、見出しを重ねて読まない", () => {
+  const found = answerOf({ landCover: createAnswer({ errorCode: "notFound" }) }), voice = (photo, state) => view(found, { mode: "meiji", availability: { photo }, ...state }).voiceKey;
+  assert.deepEqual([null, "pending", "absent", "ok", "unreachable"].map((photo) => voice(photo)), [null, null, null, "place", "place"]);
+  assert.equal(view(answerOf(), { mode: "meiji", availability: { photo: "pending" } }).voiceKey, "place", "明治期が在れば、待たない");
+  assert.deepEqual([false, true].map((isPastGone) => view(found, { isPastGone }).voiceKey), ["place", null]);
+});

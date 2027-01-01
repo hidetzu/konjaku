@@ -59,7 +59,7 @@ const start = (parts) => {
   const photoEl = $("photo"), photoRow = $("photoRow");
   const erasEl = $("eras"), eraNote = $("eraNote");
   const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
-  const app = $("app"), fold = $("fold"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
+  const app = $("app"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
   const corner = $("corner"), sayEl = $("say"), voice = $("voice");
   const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
 
@@ -213,10 +213,10 @@ const start = (parts) => {
   }
   // 段に答えの行を出さないのは、狭い幅の「昔」だけ。そのあいだは「くわしく」を外へ出す
   const isBarOnly = () => !shouldShowAnswerRow({ isNarrow, mode: modeName(), height: heightMode, here: shown ? classHere() : null, isPainted, paintedNames: [...seen.keys()] });
-  const ENTRY = "float", deepHome = deepLink.nextSibling;
+  const deepHome = deepLink.nextSibling;
   function seatDeep() {
-    const isOut = isNarrow && isPast() && heightMode !== "more", home = isOut ? (ENTRY === "float" ? stacked : fold) : deepHome.parentNode;
-    app.toggleAttribute("data-bar-only", isBarOnly()); app.dataset.entry = isOut ? ENTRY : "";
+    const isOut = isNarrow && isPast() && heightMode !== "more", home = isOut ? stacked : deepHome.parentNode;
+    app.toggleAttribute("data-bar-only", isBarOnly());
     if (deepLink.parentNode === home) return;
     const hadFocus = document.activeElement === deepLink;
     isOut ? home.append(deepLink) : deepHome.before(deepLink);
@@ -228,8 +228,8 @@ const start = (parts) => {
     if (saveBtn.parentNode !== stacked || saveBtn.hidden) return;
     const height = KonjakuMapLayout.saveBottom({ bottom: boxOf(stacked).bottom, save: boxOf(saveBtn), labels: [$("attribText"), legendEl, $("heightKey")].map(boxOf), creditTop: boxOf(attrib).top, searchBottom: topEdge() });
     app.style.setProperty("--save-bottom", `${height}px`);
-    const top = boxOf(stacked).bottom - height - boxOf(saveBtn).height * 2 - 8;
-    app.toggleAttribute("data-entry-side", top < topEdge() + 4);   // 上に入らなければ、左に並べる
+    const deep = KonjakuMapLayout.placeDeepButton({ bottom: boxOf(stacked).bottom, saveHeight: height, size: boxOf(saveBtn).height, searchBottom: topEdge() });
+    app.style.setProperty("--deep-bottom", `${deep.bottom}px`); deepLink.classList.toggle("is-beside", deep.isBeside);
   }
   // 狭い幅の一覧は、出典の押せる所のすぐ上で止める。開いていなくても測っておき、開いたときに動かさない。
   function placeSheet() {
@@ -320,6 +320,8 @@ const start = (parts) => {
 
   // 画面に映る区分と、その面積。凡例が使う。
   //   面積は「どれが広いか」を決めるためだけに使い、画面には出さない。
+  let shown = null;   // 板に出ている答え
+  let mode = null, photoHistory = null;   // photoHistory は、年代ごとの答え。まだ届いていなければ null
   let seen = new Map();
   // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
   let isPainted = false;
@@ -608,7 +610,7 @@ const start = (parts) => {
     isPastHeld = m === "past" && states[next.submodes.past] === "pending";
     applyMode(next);
   }
-  function applyMode(next) {
+  function applyMode(next, notice = "") {
     const before = modeName(), shownPast = KonjakuModes.findPastToShow(next, pastStates());
     const m = next.mode === "past" ? shownPast : next.mode;
     // 保存した直後の 1 行は、役目を終えている。残すと、小さい画面で答えの段を押し下げる。元に戻す口と、できなかった知らせは残す
@@ -617,7 +619,7 @@ const start = (parts) => {
     selection = next; pastShown = shownPast;
     app.dataset.mode = selection.mode; isPast() ? app.dataset.submode = m : delete app.dataset.submode; seatSave();
     bar.select(selection.mode);
-    guidance = absentMessage = ""; restate();
+    guidance = ""; absentMessage = notice; restate();
     drawBar();
     card.scrollTop = card.parentNode.scrollTop = 0;
     if (!sheet.hidden) closeSheet();   // 一覧は、前の見かたの色の話
@@ -649,27 +651,18 @@ const start = (parts) => {
     if (eraKey !== shownEraKey()) setEra(eraKey && KonjakuEraNames.findEraToShow(photoHistory, eraKey));
     if (eraKey && hasPhotoAnswer()) { fitBar(); speakEra(era); }
   }
-  // 中の切り替え 1 つの幅。8 つ並ぶなら 8 等分。並ばなければ 44px を割らずに横へ送り、
-  //   端の札が半分ほど見えるように少し広げる（続きが在ることが、見て分かるように）。
-  //   画面の幅では分けない。字の大きさでも変わるので、入るかどうかで決める。
-  const barCount = 8;
   function fitBar() {
     if (!isPast() || erasEl.hidden) return;
     const box = erasEl.parentElement, extra = getComputedStyle(box);
     const width = box.clientWidth - parseFloat(extra.paddingLeft) - parseFloat(extra.paddingRight) - (erasEl.offsetWidth - erasEl.clientWidth);
-    const text = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    let labelBox = Math.max(44, text * 2.6);
-    if (width >= labelBox * barCount) labelBox = width / barCount;
-    else if (width < labelBox * erasEl.children.length) {
-      const n = width / labelBox, cutFraction = n % 1;
-      if (cutFraction < .3) labelBox = width / (Math.floor(n) - .5); else if (cutFraction > .7) labelBox = width / (Math.floor(n) + .5);
-    }
-    erasEl.style.setProperty("--era-w", `${labelBox}px`);
+    const eraCount = erasEl.querySelectorAll('.era:not([data-era="meiji"])').length;
+    const { era: eraWidth, meiji } = KonjakuMapLayout.sizeEraBar({ width, textSize: readScreen().textSize, eraCount, hasMeiji: eraCount < erasEl.children.length });
+    erasEl.style.setProperty("--era-w", `${eraWidth}px`); erasEl.style.setProperty("--meiji-w", `${meiji}px`);
     const current = erasEl.querySelector('[aria-pressed="true"]');
     if (current) erasEl.scrollLeft = current.offsetLeft - (erasEl.clientWidth - current.offsetWidth) / 2;
   }
   // 無いことを言う字。見かたごとに、本文と同じ字を使う。
-  const absentTexts = { past: "この場所には、昔の地図も空中写真もありません", land: KonjakuAnswer.MAP.noLandClass, meiji: KonjakuAnswer.meijiNone("absent", KonjakuAnswer.SOURCE.meiji), photo: KonjakuWords.photo({ remaining: 0, failedCount: 0 }).heading, near: KonjakuAnswer.MAP.nothingNearby };
+  const absentTexts = { past: KonjakuAnswer.MAP.noPast, land: KonjakuAnswer.MAP.noLandClass, meiji: KonjakuAnswer.meijiNone("absent", KonjakuAnswer.SOURCE.meiji), photo: KonjakuWords.photo({ remaining: 0, failedCount: 0 }).heading, near: KonjakuAnswer.MAP.nothingNearby };
   const sayAbsent = (m) => { absentMessage = absentTexts[m]; restate(); announce(absentMessage); };
   // 「昔」で、選んだ物が無くて、もう片方を出しているとき
   const sayFallback = () => { if (isPast() && pastShown !== selection.submodes.past) sayAbsent(selection.submodes.past); };
@@ -679,7 +672,7 @@ const start = (parts) => {
   }
   const bar = KonjakuModeBar.create($("modes"), {
     pressed: (m, state) => { state?.state === Konjaku.STATE.ABSENT ? sayAbsent(m) : switchMode(m); },
-    wasAbsent: (m) => { switchMode("map"); sayAbsent(m); },
+    wasAbsent: (m) => { applyMode(KonjakuModes.selectMode(selection, "map"), absentTexts[m]); sayAbsent(m); },
   });
 
   // 場所を動かしてから次の答えが出るまで、「近く」の持っている状態は前の場所のもの。帯には渡さない。
@@ -757,12 +750,10 @@ const start = (parts) => {
   // ---- 足元を調べる ----
   // 板に出ている答え。届いた知らせに、名乗り（origin）を足した物。まだ「調べています」なら null
   //   共有・深掘りへ渡す場所も、ここの点。地図の真ん中を直に渡さない。動かしてから次の答えが出るまでは、別の場所になる
-  let shown = null;
   // 保存する場所。いつも、印の在る所（地図の真ん中）。前の場所の答えがまだ出ていても、そちらは残さない
   const savePoint = camera.point;
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
-  let mode = null, photoHistory = null;   // photoHistory は、年代ごとの答え。まだ届いていなければ null
   function ask() {
     mode = KonjakuModeBar.toModeStates(); photoHistory = null;
     absentMessage = ""; isPastHeld = false; bar.start();
@@ -781,6 +772,7 @@ const start = (parts) => {
   const viewNow = (eraKey = shown && era ? era.key : null) => KonjakuViewPlace.viewPlace({
     answer: shown, origin: shown?.origin ?? askedOrigin, mode: modeName(), eraKey, availability: { photo: shown && mode.photo.state },
     nearbyLead: selection.mode !== "near" || nearby.answer() === null ? null : { text: nearby.answer(), isLoading: nearby.isLoading() },
+    isPastGone: absentMessage === absentTexts.past,
   });
   const placeText = () => KonjakuHeadline.toPlaceText(viewNow());
   const introduce = () => { kickText.textContent = placeText().origin; };
