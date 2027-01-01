@@ -29,11 +29,11 @@ CASES.push(withFakeLand({ places: [place], townName: "偽物町" }, { name: "作
   async check(page, _requests, replies) {
     await deepReady(page); await replies.waitForEnd();
     await waitUntil(() => page.locator("#doc").textContent(), (text) => ["ここは 田 でした", "台地･段丘", "12.3", "埋立地"].every((word) => text.includes(word)), { label: "読み物" });
-    // 答えに添えた住所から、画面がじかに読む絵も届く。見える所まで送ったときに読まれる
+    // 画面がじかに読む絵も届く。見える所まで送ったときに読まれる
     await page.locator("#photoThen").scrollIntoViewIfNeeded();
-    for (const [era, name] of [["明治期", "fake-landCover"], ["1961–69", "fake-photo-"]]) {
+    for (const [era, countRead] of [["明治期", () => replies.countPictures("landCover")], ["1961–69", () => replies.countPictures("photos", "1961")]]) {
       await page.locator("#photoEras").getByText(era, { exact: true }).click();
-      await waitUntil(() => page.locator("#photoThen img").evaluateAll((all) => all.filter((one) => one.complete && one.naturalWidth).map((one) => one.src)), (shown) => shown.some((url) => url.includes(name)), { label: `${era}の絵` });
+      await waitUntil(async () => ({ shown: await page.locator("#photoThen img").evaluateAll((all) => all.filter((one) => one.complete && one.naturalWidth).length), read: countRead() }), ({ shown, read }) => shown > 0 && read > 0, { label: `${era}の絵` });
     }
     return "字と、明治期・写真の絵";
   } }));

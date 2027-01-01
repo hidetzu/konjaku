@@ -17,7 +17,7 @@ const png = (body) => (route) => route.fulfill({ status: 200, contentType: "imag
 // リポジトリを通らずに、画面がじかに頼む物。くわしく画面は、答えに添えた住所から、明治期の絵と写真をもう一度読む。ここに無い物は、外へ出ようとした物として落とす
 const DIRECT = [
   [/\/xyz\/optimal_bvmap-v1\/.*\.pmtiles$/, (route) => respondWith(route, basemap)],
-  [/\/xyz\/(pale|seamlessphoto|fake-landCover|fake-photo-\d+)\//, png(photo)],
+  [/\/xyz\/(pale|fake-landCover|fake-photo-\w+)\//, png(photo)],
 ];
 // 使わない検査が、書かなくて済む物。どこも「1 つも無い」
 const DEFAULTS = { monuments: [], walks: { walks: [], note: "出典" }, addresses: {} };

@@ -1,9 +1,13 @@
 // 地図画面の、明治期と成り立ちの見かたの検査。色の意味、区分、読めないときの出方を見る。
-import { NEXT_BASE, must, askLand, defineReadLandCoverTile, ERA_LAYERS } from "../lib.mjs";
+import { NEXT_BASE, must, askLand, defineReadLandCoverTile } from "../lib.mjs";
 import { tileNumber } from "../../map-math.mjs";
 import { pressSeat, toFormation, belowMark, answerCatchesUp, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, untilCount, waitAnswer, waitEras, openPage, PC } from "../lib-page.mjs";
 import { toPhoto } from "../lib-map.mjs";
+import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
+import { repliesOf, withFakeLand } from "../fake/open.mjs";
+import { onPlaces } from "../fake/places.mjs";
+import { waitUntil } from "../wait-until.mjs";
 
 export const CASES = [];
 
@@ -245,33 +249,34 @@ CASES.push({
   },
 });
 // ---- 狭い幅の「写真」と「明治期」 ----
-//   年代の在る・無いは、確かめる要求（fetch）だけを作り替えて作る。絵は本物。
+//   土地は作り物。年代の在る・無い・読めないは、土地に書く。「現在地」は、photos を替えた先の土地へ移る
+//   「現在地」の東に、別の地形を置く。境目が在るので、「近く」の席が残る
 {
-  const moves = (page) => page.addInitScript(() => Object.defineProperty(navigator, "geolocation", { configurable: true,
-    value: { getCurrentPosition: (ok) => ok({ coords: { latitude: 35.6536, longitude: 139.9021 } }) } }));
-  const isPhotoMode = (u) => /\/xyz\/(ort_|gazo)/.test(u.href), isConfirmation = (r) => r.request().resourceType() === "fetch";
+  const FIELDS = { landform: LANDFORM.formerWater, artificialLandform: LANDFORM.filledLand, landCover: LAND_COVER.openWater }, AWAY = "35.6536,139.9021", MISSING = "35.7536,139.9021";
+  const landTo = (photos, more = []) => ({ places: [createPlace("豊洲", TOYOSU.slice(3), { ...FIELDS, photos: "ok" }), createPlace("現在地", AWAY, { ...FIELDS, photos, eastSide: { from: 150, landform: LANDFORM.floodPlain } }), ...more], townName: "偽物町" });
+  const locateAt = ([latitude, longitude]) => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (ok) => ok({ coords: { latitude, longitude } }) } });
+  const moves = (page, at = AWAY) => page.addInitScript(locateAt, at.split(",").map(Number));
   //   新しい場所の年代が並び直すのは、答えのあと。前の帯に印を付け、並び直したことを 新しい帯 で待つ
   const transition = async (page) => { await page.evaluate(() => { sessionStorage.clear(); for (const b of document.querySelectorAll("#eras .era")) b.dataset.before = "1"; }); await page.click("#here"); await answerCatchesUp(page); };
-  //   image は、敷いた写真のタイルの名を、年代のキーに直した物
-  const current = (page) => page.evaluate((layers) => ({
-    pressItem: [...document.querySelectorAll('#eras .era[aria-pressed="true"]')].map((b) => b.dataset.era).join(),
-    inOrder: [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era),
-    image: [...new Set([...document.querySelectorAll('[data-layer="photo"] img')].map((i) => { const layer = i.src.match(/xyz\/([^/]+)/)[1]; return Object.keys(layers).find((key) => layers[key] === layer) ?? layer; }))].join(),
-    saidText: document.getElementById("voice").textContent,
-    answer: ["gloss", "sub", "glossSrc", "glossNote"].filter((id) => document.getElementById(id).checkVisibility()).join(),
-    save: document.getElementById("save").checkVisibility() }), ERA_LAYERS);
+  //   image は、敷いた写真が、どの年代の絵か。絵の置き場は、作り物の返事が知っている
+  const current = async (page) => {
+    const { images, ...seen } = await page.evaluate(() => ({
+      pressItem: [...document.querySelectorAll('#eras .era[aria-pressed="true"]')].map((b) => b.dataset.era).join(),
+      inOrder: [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era),
+      images: [...document.querySelectorAll('[data-layer="photo"] img')].map((i) => i.src),
+      saidText: document.getElementById("voice").textContent,
+      answer: ["gloss", "sub", "glossSrc", "glossNote"].filter((id) => document.getElementById(id).checkVisibility()).join(),
+      save: document.getElementById("save").checkVisibility() }));
+    return { ...seen, image: [...new Set(images.map(repliesOf(page).keyOfPicture))].join() };
+  };
   const newBand = (page) => waitFor(page, () => document.querySelector("#eras .era") && !document.querySelector("#eras .era[data-before]"), "動かした先の年代");
-  const becomesEra = async (page, id, caseName) => { await newBand(page); await page.waitForFunction(([i, layer]) => document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era === i
-      && document.querySelector('[data-layer="photo"] img')?.src.includes(`/${layer}/`), [id, ERA_LAYERS[id]], { timeout: 15000 })
-    .catch(async () => { throw new Error(`${caseName}: ${JSON.stringify(await current(page))}`); }); };
+  const becomesEra = async (page, id, caseName) => { await newBand(page);
+    await waitUntil(() => current(page), (now) => now.pressItem === id && now.image === id, { label: caseName }); };
 
-  CASES.push({
+  CASES.push(withFakeLand(landTo("ok", [createPlace("2 年代が無い所", MISSING, { ...FIELDS, photos: { 1936: "absent", 1961: "absent", rest: "ok" } })]), {
     name: "狭い幅の「写真」: 場所を替えても同じ年代、無ければいちばん古い年代を出し、読み上げで年代が分かる",
     path: "/", origin: NEXT_BASE, viewport: SP,
-    async setup(page) {
-      page.absent = []; await moves(page);
-      await page.route(isPhotoMode, (r) => isConfirmation(r) && page.absent.some((key) => r.request().url().includes(`/${ERA_LAYERS[key]}/`)) ? r.fulfill({ status: 404, body: "" }) : r.fallback());
-    },
+    setup: (page) => moves(page),
     async check(page) {
       await waitAnswer(page); await waitEras(page); await toPhoto(page);   // 「地図だけ」のまま選んでも、年代は出る
       const first = await current(page);
@@ -287,22 +292,19 @@ CASES.push({
       await transition(page); await becomesEra(page, third, "場所を替えたら、年代が変わった");
       const chosen = await current(page); must(chosen.save && !chosen.answer, `場所を選んだ「写真」が、年代と保存だけになっていない: ${JSON.stringify(chosen)}`);
       must((await mapState(page)).viewLink === "photo", "場所を替えたら、「写真」でなくなった");
-      page.absent = [first.inOrder[0], third];
-      await page.mouse.click(100, 250);   // 同じ一帯の別の点。確かめ直しで、その年代が無くなる
       await page.evaluate(() => sessionStorage.clear());
-      await page.goto(`${NEXT_BASE}/?${TOYOSU}`); page.absent = []; await waitAnswer(page); await toPhoto(page);
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`); await waitAnswer(page); await toPhoto(page);
       await page.locator(`#eras .era[data-era="${third}"]`).click();
-      page.absent = [first.inOrder[0], third];
+      await page.evaluate(locateAt, MISSING.split(",").map(Number));   // こんどの「現在地」は、いちばん古い年代と、選んだ年代が無い所
       await transition(page); await becomesEra(page, first.inOrder[1], "その年代が無い所で、残る中のいちばん古い年代にならない");
       must((await current(page)).saidText === "空中写真 1945–50（米軍撮影）", "替わった年代を、読み上げで言っていない");
       return `${announcements[0]} → 場所を替えても ${third} → 無い所では ${first.inOrder[1]}`;
     },
-  });
-  CASES.push({
+  }));
+  CASES.push(onPlaces({
     name: "広い幅の「写真」: 地図を動かしても、選んだ年代の写真のまま",
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
-    // どの場所にも、どの年代も在ることにする。変わったら、写真が無いからではない
-    setup: (page) => page.route(isPhotoMode, (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") })),
+    path: `/?${TOYOSU}`, viewport: PC,
+    // どこへ動かしても、どの年代も在る土地。変わったら、写真が無いからではない
     async check(page) {
       await waitAnswer(page); await waitEras(page); await pressSeat(page, "photo", "写真");
       const era = (await current(page)).inOrder[2], href = () => page.evaluate(() => document.getElementById("deepLink").href);
@@ -321,16 +323,15 @@ CASES.push({
       must(await href() !== before, "場所が変わっていない");
       return `${shown.join(" → ")}`;
     },
-  });
-  for (const [name, answer, slot, inspect, failedCount] of [
-    ["1 枚も残っていない所では、「地図」へ移って言い、読み上げにも入る", (r) => r.fulfill({ status: 404, body: "" }), "map,land,meiji,near", "map", 0],
-    ["1 枚も読めないときは、席を残して言い、「地図」へ戻すと答えが出る", (r) => r.abort(), "map,land,meiji,photo,near", "photo", null],
-  ]) CASES.push({
+  }));
+  for (const [name, photos, slot, inspect, failedCount] of [
+    ["1 枚も残っていない所では、「地図」へ移って言い、読み上げにも入る", "absent", "map,land,meiji,near", "map", 0],
+    ["1 枚も読めないときは、席を残して言い、「地図」へ戻すと答えが出る", { error: "timeout" }, "map,land,meiji,photo,near", "photo", null],
+  ]) CASES.push(withFakeLand(landTo(photos), {
     name: `狭い幅の「写真」: ${name}`, path: "/", origin: NEXT_BASE, viewport: SP,
-    async setup(page) { page.block = false; await moves(page); await page.route(isPhotoMode, (r) => page.block ? answer(r) : r.fallback()); },
+    setup: (page) => moves(page),
     async check(page) {
       await waitAnswer(page); await waitEras(page); await toPhoto(page);
-      page.block = true;
       await transition(page);
       const waiting = await page.evaluate((n) => KonjakuWords.photo({ remaining: 0, failedCount: n }).heading, failedCount);
       await page.waitForFunction((t) => [...document.querySelectorAll("#say, #gloss")].some((e) => e.checkVisibility() && e.textContent === t && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), waiting, { timeout: 15000 })
@@ -344,30 +345,28 @@ CASES.push({
         .catch(async () => { throw new Error(`「地図」で、その場所の答えが出ない: ${await page.locator("#gloss").textContent()}`); });
       return `「${waiting}」・席 ${r.slot}・地図では「${await page.locator("#gloss").textContent()}」`;
     },
-  });
-  for (const viewport of [SP, PC]) CASES.push({
-    name: `届かなかった写真は、壊れた絵の印も枠も出さず、読めなかったと言う（幅 ${viewport.width}）`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
-    async setup(page) { page.block = () => false; await page.route(isPhotoMode, (r) => !isConfirmation(r) && page.block(r.request().url()) ? r.abort() : r.fallback()); },
-    async check(page) {
+  }));
+  // 絵が届くかは、作り物の土地で替える。写真が在るという答えは、そのまま届く
+  for (const viewport of [SP, PC]) CASES.push(onPlaces({
+    name: `届かなかった写真は、壊れた絵の印も枠も出さず、読めなかったと言う（幅 ${viewport.width}）`, path: `/?${TOYOSU}`, viewport,
+    async check(page, _requests, replies) {
       await waitAnswer(page); await waitEras(page); await toPhoto(page);
+      const keys = await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((button) => button.dataset.era));
       const countOf = () => page.evaluate(() => { const im = [...document.querySelectorAll('[data-layer="photo"] img')];
-        return { doneItem: im.length > 0 && im.every((i) => i.complete), looksBroken: im.filter((i) => i.complete && !i.naturalWidth && i.checkVisibility()).length, actual: im.filter((i) => i.naturalWidth && i.checkVisibility()).length, note: document.getElementById("eraNote").innerText }; });
-      const settle = () => page.waitForFunction(() => { const im = [...document.querySelectorAll('[data-layer="photo"] img')]; return im.length && im.every((i) => i.complete); });
-      page.block = () => true;
-      await page.locator("#eras .era").nth(3).click(); await settle();
-      const whole = await countOf();
+        return { looksBroken: im.filter((i) => i.complete && !i.naturalWidth && i.checkVisibility()).length, actual: im.filter((i) => i.naturalWidth && i.checkVisibility()).length, note: document.getElementById("eraNote").innerText }; });
+      const press = async (i) => { await page.locator("#eras .era").nth(i).click(); await replies.waitForEnd(); return countOf(); };
+      const broken = replies.failPicture("photos", keys[3]), whole = await press(3);
+      must(replies.countPictures("photos", keys[3]) > 0, "絵を 1 枚も頼んでいない（この検査が何も見ていない）");
       must(!whole.looksBroken && !whole.actual && /読み込めませんでした/.test(whole.note), `全部届かないとき: ${JSON.stringify(whole)}`);
-      page.block = () => false;
-      await page.locator("#eras .era").nth(3).click(); await settle();
-      const direct = await countOf();
+      broken.restore();
+      const direct = await press(3);
       must(direct.actual > 0 && !direct.looksBroken && !/読み込めませんでした/.test(direct.note), `押し直して届いたのに、出ていない: ${JSON.stringify(direct)}`);
-      let n = 0; page.block = () => n++ % 2 === 0;
-      await page.locator("#eras .era").nth(4).click(); await settle();
-      const half = await countOf();
-      must(half.actual > 0 && !half.looksBroken, `半分だけ届いたとき: ${JSON.stringify(half)}`);
+      let n = 0; replies.failPicture("photos", keys[4], () => n++ % 2 === 0);
+      const half = await press(4);
+      must(half.actual > 0 && !half.looksBroken && n > 1, `半分だけ届いたとき: ${JSON.stringify(half)}`);
       return `全部 → 「${whole.note}」・押し直すと ${direct.actual} 枚・半分なら ${half.actual} 枚`;
     },
-  });
+  }));
 
   // 明治期の地図。色と名前は資料のまま。凡例は、映した画素と同じものから数える。
   const isSwale = /\/swale\/16\//;

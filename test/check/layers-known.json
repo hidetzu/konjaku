@@ -8,7 +8,6 @@
   "public/infra/land/gsi-landform.js": ["同じ資料: ./data/landform.json"],
   "public/infra/measure/measure.js": ["日本語の文: 在る"],
   "public/infra/static-json.js": ["日本語の文: 在る"],
-  "public/infra/verify.js": ["日本語の文: 在る"],
   "public/map/basemap-vector.js": ["通信: fetch"],
   "public/map/basemap.js": ["public/infra/verify.js"],
   "public/map/near-late.js": ["public/infra/static-json.js"],

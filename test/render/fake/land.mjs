@@ -61,6 +61,7 @@ const checkValue = (where, name, value) => {
   if (isShaped(value, { empty: (empty) => empties.includes(empty) }) || (isUnknown && isShaped(value, { unknown: isUnknown }))) return;
   fail(where, `書けない値 ${show(value)}（書けるのは、${say}・"absent"・{ error }${empties.map((empty) => `・{ empty: "${empty}" }`).join("")}${isUnknown ? "・表に無い物は { unknown }" : ""}）`);
 };
+// 書いていない年代を「在る」にしない。前に、絵を差し替える道具が、写真の無い年代まで「在る」にして、年代の数が 1 から 7 に替わった。検査は緑のままだった
 const toEras = (where, photos) => {
   const isEach = isRecord(photos) && !["error", "empty"].some((key) => Object.hasOwn(photos, key));
   if (isEach) for (const key of Object.keys(photos)) if (key !== "rest" && !ERAS.includes(key)) fail(where, `知らない年代 ${key}`);

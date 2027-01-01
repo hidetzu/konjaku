@@ -152,11 +152,17 @@ export const createFakeLandCovers = (createCanvas) => {
   });
 };
 
+/**
+ * 写真の絵の口。絵は、作り物の置き場から届く。どこにでも在る。届かない・遅れるは、検査が replies の failPicture・holdPicture で書く。
+ * @returns {import("../../../public/domain/past/photo-history.js").PhotoImages}
+ */
+export const createFakePhotoImages = () => ({ of: (key) => ({ zoom: 16, urlAt: (z, x, y) => `${TILES}/fake-photo-${key}/${z}/${x}/${y}.png` }) });
+
 /** @returns {import("../../../public/domain/past/photo-history.js").PhotoRepository} */
 export const createFakePhotos = () => deliver("photos", {
   findAt: async (plan, point, eraKey) => {
-    const place = placeAt(point), given = readField(readField(place, "photos", place.name), eraKey, `${place.name}の写真`), baseUrl = `${TILES}/fake-photo-${eraKey}`;
-    return answerOf(orBroken(plan, given), (value) => (value === "ok" ? { baseUrl, ext: "png", zoom: 16 } : null), { source: "photos", evidence: { tile: `${baseUrl}/${tileOf(point, 16).path}.png`, zoom: 16 } });
+    const place = placeAt(point), given = readField(readField(place, "photos", place.name), eraKey, `${place.name}の写真`);
+    return answerOf(orBroken(plan, given), (value) => (value === "ok" ? true : null), { source: "photos", evidence: { tile: `${TILES}/fake-photo-${eraKey}/${tileOf(point, 16).path}.png`, zoom: 16 } });
   },
 });
 
