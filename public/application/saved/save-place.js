@@ -35,6 +35,7 @@ const createSavePlace = ({ savedPlaces, findPlaceName, toSavedName, readLand, to
   let notice = QUIET;
   let restoring = null;   // 戻しているあいだの、押したときの 1 行。場所が替わって notice が消えても、届いた物を足せるように持つ
   let list = [], canRead = true, isWriting = false;
+  let waitingAt = null;   // 残すのを書いているあいだの、押した場所。書き終える前に場所が替わったら null
 
   // 読めなかったときは、手持ちを捨てない
   const reload = () => {
@@ -78,13 +79,15 @@ const createSavePlace = ({ savedPlaces, findPlaceName, toSavedName, readLand, to
 
   const save = async (point, land) => {
     const rec = { ...point, name: null, value: null, meiji: null, gloss: "", ...(land && toSavedLand(land)), at: now() };
+    waitingAt = point;
     const outcome = await writePressed((current) => savedPlaces.add(current, rec));
     notice = afterSave({ outcome, point });
     onChange();
     if (!list.includes(rec)) return;   // 書けなかったか、ほかのタブで先に残されていた
     onSaved();
     // 待たない。待つと、町名が届くまで、続けて外せない
-    if (!land?.landform || !land.landCover) fillLand(point);
+    const isUnread = [land?.landform, land?.landCover].some((answer) => answer?.state === "unreachable");
+    if (!land?.landform || !land.landCover || (isUnread && !waitingAt)) fillLand(point);   // 読めなかった物は、動いていたら聞き直す
     fillName(point);
   };
   const remove = async (point) => {
@@ -105,6 +108,7 @@ const createSavePlace = ({ savedPlaces, findPlaceName, toSavedName, readLand, to
      *  @param {Point} point */
     update(point) {
       const isSaved = !!savedPlaces.findAt(list, point);
+      if (waitingAt && !isSamePoint(waitingAt, point)) waitingAt = null;
       if (notice.kind !== "quiet" && !isSamePoint(notice.point, point)) notice = QUIET;
       notice = dropIfStale(notice, { isSaved, isUndoSaved: notice.kind === "removed" && !!savedPlaces.findAt(list, notice.undo.rec), canRead });
       return { isSaved, notice };

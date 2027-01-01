@@ -5,6 +5,9 @@ import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPag
 import { SAVED_KEY, pointNames, toPoint, waitForWrite, holdTurn, viewInTab, doneText, removedText } from "../lib-saved.mjs";
 import { openWhy } from "../lib-map.mjs";
 import { isAnswerVisible, changeText } from "../lib-page.mjs";
+import { LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
+import { waitUntil } from "../wait-until.mjs";
 
 export const CASES = [];
 
@@ -807,3 +810,65 @@ for (const height of [568, 640]) CASES.push({
     return `印の下の空き: ${gaps.join("・")}`;
   }),
 });
+
+// 書く番を待つあいだに、資料が届くか、場所が替わったとき。と、ボタンが隠れているあいだに、ほかのタブが控えを変えたとき。
+//   書く番は 2 秒で諦めるので、番を持っているあいだは、決まった時間では待たない。3 つ目だけは、諦めるのを待つ
+const SAVED_AT = { lat: 35.6553, lon: 139.9 }, HELD_LAND = { artificialLandform: "absent", coarseLandform: "absent", landform: LANDFORM.terrace, landCover: LAND_COVER.paddy, photos: "absent", elevation: 3 };
+const HELD_PLACES = [createPlace("はじめの場所", "35.6553,139.7967", HELD_LAND), createPlace("いまいる場所", `${SAVED_AT.lat},${SAVED_AT.lon}`, HELD_LAND)];
+const HELD_SCENES = [
+  ["書く番を待つあいだに明治期が届いても、控えに入る", async (go) => {
+    const landCover = go.hold("landCover");
+    await go.open(); await go.takeTurn(); await go.save();
+    landCover.release(); await go.settle();
+    must((await go.list()).length === 0, "番を待たずに書いた（この検査が何も見ていない）");
+    await go.giveTurn();
+    await waitUntil(async () => (await go.list())[0]?.meiji ?? null, (meiji) => !!meiji, { label: "控えの明治期の区分" });
+  }],
+  ["「元に戻す」の書く番を待つあいだに、区分が届き、場所を動かしても、戻した控えに区分が入る", async (go) => {
+    const landform = go.hold("landform");
+    await go.open(); await go.save(); await go.finishWrite(); await go.save(); await go.finishWrite();
+    must((await go.list()).length === 0 && /外しました/.test(await go.said()), "外れていない（この検査が何も見ていない）");
+    await go.takeTurn(); landform.release(); await go.settle();
+    await go.restore(); await go.tap();
+    must(await go.said() === "", "動かしても、前の場所の 1 行が残った");
+    await go.giveTurn();
+    await waitUntil(async () => (await go.list())[0]?.value ?? null, (value) => !!value, { label: "戻した控えの区分" });
+  }],
+  ["「元に戻す」の書く番を待つあいだに、ほかへ動いて戻り、書けなかったら、1 行は出ない", async (go) => {
+    await go.open(); await go.goHere(); await go.save(); await go.finishWrite(); await go.save(); await go.finishWrite();
+    must(/外しました/.test(await go.said()), "外れていない（この検査が何も見ていない）");
+    await go.takeTurn(); await go.restore(); await go.tap(); await go.goHere();
+    await go.giveUp();
+    must((await go.list()).length === 0, "書けた（この検査が何も見ていない）");
+    must(await go.said() === "", `戻ってきたら、前の知らせがまた出た: ${await go.said()}`);
+  }],
+  ["保存のボタンが隠れているあいだに、ほかのタブで外されると、「保存しました」はすぐ消える", async (go) => {
+    await go.open(); await go.save(); await go.finishWrite();
+    await go.narrow();
+    must(/保存しました/.test(await go.said()), "ボタンが隠れる前に、1 行が消えた（この検査が何も見ていない）");
+    await go.removeElsewhere();
+    must(await go.said() === "", `外されたのに、残っている: ${await go.said()}`);
+  }, { path: "/", viewport: PC }],
+];
+for (const [name, act, screen] of HELD_SCENES) CASES.push(withFakeLand({ places: HELD_PLACES, townName: "豊洲三丁目" }, {
+  name: `保存: ${name}`, path: "/about", origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.addInitScript((at) => { navigator.geolocation.getCurrentPosition = (done) => done({ coords: { latitude: at.lat, longitude: at.lon } }); }, SAVED_AT),
+  async check(page, _requests, replies) {
+    const { path = `/?${TOYOSU}`, viewport } = screen ?? {}, save = page.locator("#save"), said = () => page.evaluate(() => document.getElementById("did").textContent);
+    let isHeld = false;
+    const settle = () => replies.waitForEnd({ isHeldFine: isHeld });
+    await act({ settle, said,
+      hold: (what) => { const gate = replies.hold(what); isHeld = true; return { release: () => { isHeld = false; gate.release(); } }; },
+      open: async () => { if (viewport) await page.setViewportSize(viewport); await page.goto(NEXT_BASE + path, { waitUntil: "domcontentloaded" }); await save.waitFor(); await settle(); },
+      list: () => page.evaluate(() => KonjakuSaved.load(localStorage).list),
+      save: () => save.evaluate((e) => e.click()), restore: () => page.locator("#did button").evaluate((e) => e.click()),
+      finishWrite: () => waitForWrite(page), takeTurn: () => holdTurn(page), giveTurn: async () => { await page.evaluate(() => window.releaseTurn()); await waitForWrite(page); },
+      giveUp: async () => { await page.waitForTimeout(2300); await page.evaluate(() => window.releaseTurn()); await waitForWrite(page); },
+      tap: async () => { const me = await page.locator("#map .me").boundingBox(); await page.mouse.click(me.x + me.width / 2 - 90, me.y + me.height / 2 + 40); },
+      goHere: async () => { await page.locator("#here").press("Enter"); },
+      narrow: async () => { await page.setViewportSize(SP); await page.waitForFunction(() => document.getElementById("save").hidden); },   // 見えないだけでは、画面がまだ幅の替わりを受けていないことがある
+      removeElsewhere: () => page.evaluate((key) => { localStorage.setItem(key, "[]"); dispatchEvent(new StorageEvent("storage", { key })); }, SAVED_KEY),
+    });
+    return "控えも 1 行も、いまの場所のとおり";
+  },
+}));

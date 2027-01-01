@@ -8,6 +8,7 @@ import { loadScript } from "../lib.mjs";
 const { KonjakuSaved: S } = loadScript("infra/saved/saved-places.js", { TextEncoder, TextDecoder, atob, btoa });
 const HERE = { lon: 139.7967, lat: 35.6553 }, THERE = { lon: 139.9021, lat: 35.6536 };
 const LAND = { landform: "埋立地", landCover: "海" };
+const UNREAD = { state: "unreachable" };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const defer = () => { let resolve, reject; const promise = new Promise((...ends) => { [resolve, reject] = ends; }); return { promise, resolve, reject }; };
 
@@ -20,7 +21,7 @@ const setUp = (rows = []) => {
     savedPlaces: { ...S, load: () => S.load(store), change }, now: () => 5,
     findPlaceName: (point) => { const name = defer(); names.push({ point, arrive: (value) => name.resolve({ state: value ? "ok" : "unreachable", value }) }); return name.promise; }, toSavedName: (placeName) => (placeName ? `${placeName.municipality} ${placeName.town}` : ""),
     readLand: (point) => { const landform = defer(), landCover = defer(); lands.push({ point, arrive: (a, b) => { landform.resolve(a); landCover.resolve(b); } }); return { landform: landform.promise, landCover: landCover.promise }; },
-    toSavedLand: ({ landform, landCover }) => ({ ...(landform && { value: landform, gloss: `${landform}の説明` }), ...(landCover && { meiji: landCover }) }),
+    toSavedLand: ({ landform, landCover }) => ({ ...(landform && landform !== UNREAD && { value: landform, gloss: `${landform}の説明` }), ...(landCover && landCover !== UNREAD && { meiji: landCover }) }),
     onChange: () => { events.push("描く"); screen.said.push(savePlace.update(screen.at)); }, onSaved: () => { events.push("数える"); },
   });
   /** 書く番を 1 つ進める。 */
@@ -53,6 +54,21 @@ test("残す: 答えが別の場所の物か、まだ無いか、片方だけな
     lands[0].arrive(LAND.landform, LAND.landCover); await settle(); await pass();
     names[0].arrive(null); await settle();
     assert.deepEqual(rows(), [{ ...REC, name: null }]);
+  }
+});
+
+test("残す: 押したときに読めなかった区分は、書き終える前に動いていれば聞き直す。動いていなければ聞かない", async () => {
+  const moves = { "動かない": [[], 0], "動いた": [[THERE], 1], "動いて戻った": [[THERE, HERE], 1] };
+  for (const land of [{ ...LAND, landCover: UNREAD }, { ...LAND, landform: UNREAD }, LAND]) for (const [name, [places, asked]] of Object.entries(moves)) {
+    const { savePlace, screen, lands, pass, look, rows } = setUp();
+    savePlace.toggle({ point: HERE, land: { point: HERE, ...land } });
+    for (const place of places) { screen.at = place; look(); }
+    await pass();
+    const expected = land === LAND ? 0 : asked;   // 読めていた物は、押したときの答えで足りる
+    assert.deepEqual(lands.map(({ point }) => point), Array(expected).fill(HERE), name);
+    if (!expected) continue;
+    lands[0].arrive(LAND.landform, LAND.landCover); await settle(); await pass();
+    assert.deepEqual(rows(), [{ ...REC, name: null }], name);
   }
 });
 
