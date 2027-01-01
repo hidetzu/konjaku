@@ -7,6 +7,7 @@ import { LAND_COVERS, findLandCover } from "../../../public/domain/land/land-cov
 import { createLandformTable, findLandform } from "../../../public/domain/land/landform.js";
 import { selectAddressCandidates } from "../../../public/domain/place/address-candidates.js";
 import { containsPoint, createBounds } from "../../../public/domain/point/bounds.js";
+import { findAt, add, takeOut, putBack, merge } from "../../../public/domain/saved/saved-places.js";
 import { latitude, longitude, position, tilesWithin } from "../../../public/domain/point/geo.js";
 
 const TILES = "https://cyberjapandata.gsi.go.jp/xyz", SIZE = 256;
@@ -205,3 +206,34 @@ export const createFakeAddresses = () => deliver("addresses", {
     return answerOf(orBroken(plan, given.length === 0 ? { empty: "noMatch" } : given), (places) => selectAddressCandidates(places, query), { source: "addressSearch" });
   },
 });
+
+/**
+ * 保存した場所の控え。本物（端末の置き場を結んだ物）と同じ口。中身はこのページの中だけに在り、開き直すと、はじめの places に戻る。
+ *   書く順番を待つのは、止めた返事で表す。待っているあいだも、ほかのタブは変えられる。順番が来たら、そのときの中身に当てる
+ */
+export const createFakeSavedPlaces = (places) => {
+  let text = JSON.stringify(places);   // 字で持つ。渡した並びをあとから書き替えても、中身は替わらない
+  const listeners = [], read = () => JSON.parse(text);
+  const write = (changeList) => {
+    const before = read(), list = changeList(before);
+    if (list !== before) text = JSON.stringify(list);
+    return { ok: true, list };
+  };
+  return {
+    canUse: true,
+    load: () => ({ ok: true, canWrite: true, list: read(), unreadableRows: [] }),
+    // 重なった頼みも、1 回にまとめない。どれも、別の書き込み
+    change: async (changeList) => {
+      replies.flying++;
+      try {
+        const plan = await askDelivery("savedPlaces", "");
+        if (plan.isHeld) await waitRelease("savedPlaces");
+        return plan.error ? { ok: false, list: [] } : write(changeList);
+      } finally { replies.flying--; }
+    },
+    watch: (onChange) => { listeners.push(onChange); },
+    findAt, add, takeOut, putBack, merge,
+    /** ほかのタブが変えた。isTold が false なら、知らせがまだ届いていない形。 */
+    changeFromOtherTab: (changeList, { isTold = true } = {}) => { write(changeList); if (isTold) for (const tell of listeners) tell(); },
+  };
+};

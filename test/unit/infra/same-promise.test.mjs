@@ -11,7 +11,8 @@ import { createMonuments } from "../../../public/infra/nearby/monuments.js";
 import { createWalks } from "../../../public/infra/nearby/walks.js";
 import { createGsiPhotos } from "../../../public/infra/past/gsi-photos.js";
 import { createGsiAddressSearch } from "../../../public/infra/place/gsi-address-search.js";
-import { createFakeAddresses, createFakeElevation, createFakeGround, createFakeLandCovers, createFakeLandforms, createFakeList, createFakePhotos } from "../../render/fake/repositories.mjs";
+import { KEY, openSavedPlaces } from "../../../public/infra/saved/saved-places.js";
+import { createFakeAddresses, createFakeElevation, createFakeGround, createFakeLandCovers, createFakeLandforms, createFakeList, createFakePhotos, createFakeSavedPlaces } from "../../render/fake/repositories.mjs";
 import { LAND_COVER, LANDFORM, createLand, createPlace } from "../../render/fake/land.mjs";
 import { createMistakes, judgeMistakes } from "../../render/fake/mistakes.mjs";
 import { createReplies } from "../../render/fake/replies.mjs";
@@ -224,7 +225,7 @@ test("作り物の土地: 書き間違いは、画面に渡す前に落ちる", 
     [() => createPlace("ここ", "139.7967", {}), "緯度,経度"], [() => createPlace("ここ", ",139", {}), "緯度,経度"], [() => createPlace("ここ", AT, { reach: "3000" }), "reach"], [() => createPlace("", AT, {}), "名が無い"],
     [east({ landform: "absent" }), "landform は、1 枚の途中で"], [east({ landform: "absent" }, { landform: "absent" }), "途中で"], [east({ landform: 10701 }, { landform: "absent" }), "途中で"], [east({ landCover: { error: "timeout" } }), "途中で"], [east({ photos: { 1974: "absent", rest: "ok" } }), "途中で"], [east({ from: 3000 }), "from"], [east({ from: undefined }), "from"], [east({ landfrom: 1 }), "知らない欄 landfrom"],
     [place({ landform: 10301, northSide: { from: 100, landform: "absent" } }), "ここの北: landform は、1 枚の途中で"], [place({ northSide: { from: 3000 } }), "northSide の from"], [place({ northSide: null }), "northSide の形"], [place({ eastSide: { from: 100 }, northSide: { from: 100 } }), "両方は書けない"],
-    [() => createLand(), "土地を渡していない"], [() => createLand({}), "places"], [land({ places: [{ name: "手で書いた" }] }), "createPlace で作っていない"], [land({ monument: [] }), "知らない欄 monument"], [land({ monuments: "absent" }), "碑"], [land({ monuments: undefined }), "碑"], [land({ monuments: [{ ...monument, builtYaer: 1 }] }), "碑"],
+    [() => createLand(), "土地を渡していない"], [() => createLand({}), "places"], [land({ places: [{ name: "手で書いた" }] }), "createPlace で作っていない"], [land({ monument: [] }), "知らない欄 monument"], [land({ savedPlaces: [{ lat: 35.6 }] }), "控え"], [land({ monuments: "absent" }), "碑"], [land({ monuments: undefined }), "碑"], [land({ monuments: [{ ...monument, builtYaer: 1 }] }), "碑"],
     [land({ walks: { error: "timout" } }), "timout"], [land({ walks: [walk] }), "散歩道"], [land({ walks: { walks: [{ ...walk, landmarks: walk.landmarks.toReversed() }], note: "出典" } }), "散歩道"], [land({ addresses: { "深川": [{ title: "深川", point }] } }), "住所検索「深川」"], [land({ addresses: { "深川": "absent" } }), "住所検索「深川」"],
   ]) assert.throws(write, (error) => error.message.startsWith("作り物の土地: ") && error.message.includes(why), why);
   // 書ける物は、そのまま通る
@@ -271,6 +272,10 @@ test("作り物の届き方: 止めて放す・途中から読めない・1 回�
       held[0].release(); await reading[0]; await tick(); assert.deepEqual(arrived, ["町", "古町"], "片方だけ放せる");
       held[1].release(); await reading[1];
       const all = replies.hold("addresses"), last = search("町"); await tick(); assert.equal(arrived.length, 3, "字を付けなければ、どの字も止まる"); all.release(); await last; }
+    { const { addresses, replies } = await open({ "古町": [], "新町": [] }), held = replies.hold("addresses", { count: 1 }), arrived = [];
+      const reading = ["古町", "新町"].map((query) => addresses.searchAddress(query).then(() => { arrived.push(query); }));
+      await reading[1]; await tick(); assert.deepEqual(arrived, ["新町"], "回数を決めた止めは、そのあとの頼みには掛からない");
+      held.release(); await reading[0]; }
     { const { landCovers, replies } = await open(), held = replies.hold("landCover.readWithin", { after: 1 }), maps = [];
       const reading = landCovers.readWithin(NEAR, { signal: NEVER, onMap: (map) => maps.push(map) });
       await tick(); assert.equal(maps.length, 1, "1 枚届いた所で止まる");
@@ -341,6 +346,55 @@ test("標高と地盤: 読めたときの形と、測っていない所", async 
   const [real, fake] = await Promise.all(both(reply({ features: [{ properties: { JNAME: "埋立地", ARV: "2.1", AVS: "180", ...Object.fromEntries(PERCENTS.map(([field, , probability]) => [field, probability])) } }] }), { soil, forecast }).map(([, { ground }]) => readGround(ground)));
   assert.equal(real.soil.state, "ok"); assert.deepEqual(plain(fake), plain(real));
   for (const [who, { ground }] of both(reply({ error: { code: "NOT_FOUND" } }, 404), { soil: "absent", forecast: "absent" })) for (const answer of Object.values(await readGround(ground))) assert.deepEqual([answer.state, answer.errorCode], ["absent", "notFound"], who);
+});
+
+// 控え。順番は、止めて放す。本物は順番待ち（locks）と時計を、作り物は返事の届き方を、検査が持つ
+test("控え: 読む・変える・順番を待つ・順番が来ない・ほかのタブの知らせが、本物と作り物で同じ", async (t) => {
+  const row = (name, lat) => ({ lat, lon: 139.8, name, value: "低地", at: 1 }), FIRST = row("浦安", 35.65), SECOND = row("豊洲", 35.66), OTHER = row("春日部", 35.97);
+  const openBoth = {
+    "本物": () => {
+      let text = JSON.stringify([FIRST]), tell, turn = null;
+      const store = { getItem: () => text, setItem: (_, next) => { text = next; } };
+      const locks = { request: async (_, { signal }, run) => { await turn; if (!signal.aborted) run(); } };
+      Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true });
+      t.mock.timers.reset(); t.mock.timers.enable({ apis: ["setTimeout"] });
+      return { places: openSavedPlaces(() => store, { addEventListener: (_, listen) => { tell = listen; } }),
+        hold: () => { let release; turn = new Promise((done) => { release = done; }); return () => { turn = null; release(); }; },
+        loseTurn: async (run) => { turn = new Promise(() => {}); const answer = run(); t.mock.timers.tick(2000); turn = null; return answer; },
+        changeFromOtherTab: (change, { isTold = true } = {}) => { text = JSON.stringify(change(JSON.parse(text))); if (isTold) tell({ key: KEY }); } };
+    },
+    "作り物": () => {
+      const places = createFakeSavedPlaces([FIRST]);
+      let plan = {}, turn = null;
+      globalThis.askDelivery = async () => plan; globalThis.waitRelease = () => turn;
+      return { places, changeFromOtherTab: places.changeFromOtherTab,
+        hold: () => { let release; plan = { isHeld: true }; turn = new Promise((done) => { release = done; }); return () => { plan = {}; release(); }; },
+        loseTurn: async (run) => { plan = { error: "noTurn" }; const answer = await run(); plan = {}; return answer; } };
+    },
+  };
+  const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, "navigator"), seen = {}, doors = {};
+  try {
+    for (const [who, open] of Object.entries(openBoth)) {
+      const { places, hold, loseTurn, changeFromOtherTab } = open(), { load, change } = places, steps = seen[who] = [], names = () => load().list.map(({ name }) => name);
+      doors[who] = Object.keys(places).filter((name) => name !== "changeFromOtherTab").sort();
+      let toldCount = 0; places.watch(() => { toldCount++; });
+      steps.push(["はじめ", places.canUse, load()]);
+      steps.push(["足す", await change((list) => places.add(list, SECOND)), load()]);
+      steps.push(["変えない", await change((list) => list), names()]);
+      const { list: given } = await change((list) => [...list]); given.length = 0;
+      steps.push(["返った並びを書き替えても、中身は替わらない", names()]);
+      let calledCount = 0;
+      steps.push(["順番が来ない", await loseTurn(() => change((list) => { calledCount++; return [...list, OTHER]; })), calledCount, names()]);
+      const release = hold(), waiting = change((list) => places.takeOut(list, SECOND).list);
+      changeFromOtherTab((list) => [...list, OTHER], { isTold: false });
+      steps.push(["順番を待つあいだ", names(), toldCount]);
+      release(); steps.push(["順番が来た。待つあいだの変わりも残る", (await waiting).ok, names(), toldCount]);
+      changeFromOtherTab(() => []); steps.push(["ほかのタブの知らせ", names(), toldCount]);
+    }
+  } finally { Object.defineProperty(globalThis, "navigator", navigatorBefore); delete globalThis.askDelivery; delete globalThis.waitRelease; }
+  assert.deepEqual(doors["作り物"], doors["本物"], "口の名");
+  assert.deepEqual(plain(seen["作り物"]), plain(seen["本物"]));
+  assert.deepEqual(plain(seen["本物"]).slice(4), [["順番が来ない", { ok: false, list: [] }, 0, ["豊洲", "浦安"]], ["順番を待つあいだ", ["豊洲", "浦安", "春日部"], 0], ["順番が来た。待つあいだの変わりも残る", true, ["浦安", "春日部"], 0], ["ほかのタブの知らせ", [], 1]]);
 });
 
 test("答えの形: 本物も作り物も、起きうる状態を全部通り、保存した返事は、読めたときと区分が無いときを通った", () => {
