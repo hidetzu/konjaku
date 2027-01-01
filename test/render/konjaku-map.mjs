@@ -1,5 +1,6 @@
 // 実描画 — 地図の部品。部品だけを、外の通信も画面も無しで開く。指、焦点のように、本物のブラウザでないと分からない物だけを見る。
 import { NEXT_BASE, must, photoPng } from "./lib.mjs";
+import { tile } from "./basemap-fake.mjs";
 import { waitUntil } from "./wait-until.mjs";
 
 const path = "/__konjaku-map", photo = photoPng();
@@ -117,5 +118,80 @@ export const CASES = [{
     }
     must(seen.left === "0", `しまったのに、残った: ${seen.left}`);
     return `${seen.order}・場所の画素は真ん中`;
+  },
+}, {
+  name: "地図の部品: 広さを渡した地図の下地は、写真と同じ所に重なり、縮めても広げても、ぼけない細かさで描く。やめると 1 対 1 に戻る", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  setup: open(() => false),
+  async check(page) {
+    await arrive(page);
+    for (const file of ["vendor/vector-tile-reader.js", "map/basemap-vector.js"]) await page.addScriptTag({ url: `/${file}` });
+    const seen = await page.evaluate(async (bytes) => {
+      await import("./text/words.js");
+      const map = document.querySelector("konjaku-map"), ready = () => [...map.querySelectorAll("[data-tile]")].every((e) => e.dataset.state === "ok") && map.querySelector("[data-tile]");
+      const nextFrame = () => new Promise((done) => requestAnimationFrame(done)), readTile = async () => ({ state: "ok", value: new Uint8Array(bytes) });
+      const painter = ({ changed }) => globalThis.KonjakuBasemapVector.create({ changed, readTile }), boxOf = (e) => e.getBoundingClientRect();
+      const read = async () => {
+        for (let i = 0; i < 300 && !ready(); i++) await nextFrame();
+        for (let i = 0; i < 3; i++) await nextFrame();
+        // 下地の 1 枚（広さは写真の 2 倍）と、その左上に在る写真の 1 枚の、左上の隅と幅のずれ
+        const gaps = [...map.querySelectorAll("[data-tile]")].flatMap((e) => {
+          const [, x, y] = e.dataset.tile.split("/").map(Number), photo = [...map.querySelectorAll("img")].find((img) => img.src.endsWith(`/16/${x * 2}/${y * 2}`));
+          if (!photo) return [];
+          const a = boxOf(e), b = boxOf(photo); return [Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width * 2))];
+        });
+        const text = map.querySelector('[data-layer="base-text"] canvas'), tiles = [...map.querySelectorAll("[data-tile]")];
+        return { gaps: gaps.map((gap) => Math.round(gap * 100) / 100), surfaces: map.querySelectorAll('[data-layer="base"] > *').length, count: tiles.length, fineness: tiles.map((e) => Math.round(e.width / boxOf(e).width * 100) / 100), textFineness: Math.round(text.width / boxOf(text).width * 100) / 100,
+          textBox: [boxOf(text).left - boxOf(map).left, boxOf(text).width, boxOf(text).height].map(Math.round), box: [map.clientWidth, map.clientHeight] };
+      };
+      map.show({ base: { zoom: 16, painters: [painter] } });
+      const out = { "1 対 1": await read() };
+      for (const [name, width, height] of [["縮めた", 520, 400], ["広げた", 260, 200]]) { map.show({ span: { width, height } }); out[name] = await read(); }
+      map.show({ span: null }); out["戻した"] = await read();
+      return out;
+    }, [...tile.waterAndText]);
+    for (const [name, r] of Object.entries(seen)) {
+      must(r.gaps.length && r.gaps.every((gap) => gap <= 1), `${name}: 下地と写真がずれたか、比べる 1 枚が無い: ${JSON.stringify(r)}`);
+      must(r.surfaces === 1 && r.textBox.join() === [0, ...r.box].join(), `${name}: 面が余っているか、字の広さが器と違う: ${JSON.stringify(r)}`);
+      must([...r.fineness, r.textFineness].every((n) => Math.abs(n - 1) <= 0.02), `${name}: 画面の画素と、描いた画素の数が違う（ぼける）: ${JSON.stringify(r)}`);
+    }
+    must(JSON.stringify(seen["1 対 1"]) === JSON.stringify(seen["戻した"]), `1 対 1 に戻らない: ${JSON.stringify(seen)}`);
+    return Object.entries(seen).map(([name, { count }]) => `${name} ${count} 枚`).join("、");
+  },
+}, {
+  name: "地図の部品: 広さを渡した地図の色は、隠れたまま読んであとで見せても、見えたまま広げても、器に合う細かさで塗り直す。頼み直さない", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  setup: open(() => false),
+  async check(page) {
+    await arrive(page);
+    const seen = await page.evaluate(async () => {
+      const { longitude, latitude } = await import("./domain/point/geo.js"), zoom = 16, [x, y] = [58216, 25806], map = document.querySelector("konjaku-map"), told = [], rest = Promise.withResolvers(); let asked = 0;
+      // 1 画素おきの赤と青
+      const g = new OffscreenCanvas(256, 256).getContext("2d");
+      for (let i = 0; i < 256; i++) { g.fillStyle = i % 2 ? "#f00" : "#00f"; g.fillRect(i, 0, 1, 256); }
+      const image = g.canvas.transferToImageBitmap(), ok = { state: "ok", errorCode: null }, nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+      const readWithin = async (_bounds, { onMap }) => {
+        const give = (column) => onMap({ ...ok, value: { image, map: null, bounds: { northWest: { lon: longitude(column, zoom), lat: latitude(y, zoom) } } } });
+        asked++; give(x); await rest.promise; give(x + 1); return ok;
+      };
+      const read = async () => {
+        for (let i = 0; i < 3; i++) await nextFrame();   // 器の大きさが替わった知らせは、次のコマまでに届く
+        const canvas = map.querySelector('[data-layer="paint"] canvas'), { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height); let painted = 0, mixed = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { painted++; if (data[i] + data[i + 2] !== 255 || data[i] % 255) mixed++; }
+        return { width: canvas.width, area: data.length / 4, shownWidth: Math.round(canvas.getBoundingClientRect().width * devicePixelRatio), painted, mixed, asked, told: told.length };
+      };
+      map.addEventListener("colors-arrive", ({ detail }) => told.push(detail.state));
+      map.style.width = "200px"; map.style.display = "none"; map.moveTo({ lon: longitude(x + 0.9, zoom), lat: latitude(y + 0.5, zoom) });
+      map.show({ photo: null, span: { width: 200, height: 150 }, colors: { key: "c", zoom, opacity: 1, isBaseGray: false, readWithin } });
+      await nextFrame(); map.style.width = "360px"; map.style.display = ""; const shown = await read();
+      map.style.width = "390px"; const wide = await read();
+      rest.resolve(); const whole = await read();   // 塗り直したあとに、残りが届いた
+      map.style.width = "300px"; const narrow = await read();
+      return { shown, wide, whole, narrow };
+    });
+    for (const [name, r] of Object.entries(seen)) {
+      must(r.painted > 0 && r.width === r.shownWidth && r.mixed === 0, `${name}: 色の細かさが器と違うか、混ざった色が在る: ${JSON.stringify(seen)}`);
+      must(r.asked === 1 && r.told === (r === seen.shown || r === seen.wide ? 1 : 2), `${name}: 頼み直したか、知らせ直した: ${JSON.stringify(seen)}`);
+    }
+    for (const name of ["whole", "narrow"]) must(seen[name].painted === seen[name].area, `${name}: 塗っていない所が在る: ${JSON.stringify(seen)}`);
+    return Object.values(seen).map(({ width }) => `${width}px`).join(" → ");
   },
 }];
