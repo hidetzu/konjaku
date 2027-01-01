@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 const openMap = ({ Fake, table, wiring, send, memory, cache, saved, placeName, outside }) => wiring.start({
   landforms: Fake.createFakeLandforms(table), landCovers: Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), photos: Fake.createFakePhotos(),
   keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
-  loadReadMonuments: async () => Fake.createFakeList("monuments"), loadReadWalks: async () => Fake.createFakeList("walks"),
+  loadReadMonuments: async () => Fake.createFakeList("monuments"), loadReadWalks: async () => Fake.createFakeList("walks"), loadElevation: async () => Fake.createFakeElevation(),
   searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt, savedPlaces: saved.openSavedPlaces(() => localStorage), track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
 });
 

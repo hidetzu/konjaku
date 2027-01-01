@@ -73,7 +73,7 @@ const lookPending = async (held) => {
 /** 画面を開く前に作る。画面を開き直しても、書いた届き方は残る。land は createLand に渡す形。土地は、検査があとから開くタブにも渡る。届き方と待つ口は、page だけ。 */
 export const createReplies = async (page, land) => {
   await page.context().addInitScript((given) => { globalThis.fakeLand = given; }, createLand(land));
-  const gates = new Map(), plans = new Map(), failed = new Set(), flying = new Set(), asked = [], isAbout = (name) => ([key]) => name === key || name.startsWith(`${key}.`);
+  const gates = new Map(), plans = new Map(), failed = new Set(), failCounts = new Map(), flying = new Set(), asked = [], isAbout = (name) => ([key]) => name === key || name.startsWith(`${key}.`);
   // given は、頼んだ物の並びの JSON。検索の字を決めた止めは、その字の頼みだけに掛かる
   const gateOf = (name, given) => [...gates.values()].find((gate) => isAbout(name)([gate.name]) && (gate.query === null || JSON.parse(given)[0] === gate.query));
   const countHeld = () => [...gates.values()].reduce((sum, { waiting }) => sum + waiting, 0);
@@ -81,9 +81,9 @@ export const createReplies = async (page, land) => {
   page.countFlyingReplies = () => page.evaluate(() => window.fakeReplies?.flying ?? 0).then((count) => count - countHeld(), () => 1);
   await page.exposeFunction("askDelivery", (name, given) => {
     asked.push(name);
-    const gate = gateOf(name, given), plan = Object.assign({}, ...[...plans].filter(isAbout(name)).map(([, one]) => one)), { onceError, ...rest } = plan, request = `${name} ${given}`;
-    const isFirst = !!onceError && !failed.has(request);
-    if (isFirst) failed.add(request);
+    const gate = gateOf(name, given), plan = Object.assign({}, ...[...plans].filter(isAbout(name)).map(([, one]) => one)), { onceError, onceLimit, ...rest } = plan, request = `${name} ${given}`;
+    const isFirst = !!onceError && !failed.has(request) && !(failCounts.get(name) >= onceLimit);
+    if (isFirst) { failed.add(request); failCounts.set(name, (failCounts.get(name) ?? 0) + 1); }
     return { ...rest, ...(isFirst && { error: onceError }), ...(gate && (gate.after ? { holdAfter: gate.after } : { isHeld: true })) };
   });
   await page.exposeFunction("waitRelease", (name, given) => { const gate = gateOf(name, given); if (gate) gate.waiting++; return gate?.opened; });
@@ -132,9 +132,10 @@ export const createReplies = async (page, land) => {
     },
     /**
      * 同じ頼みの、1 回目だけ読めない。2 回目は読める。画面の「もう一度調べる」で頼み直す場面に使う。1 回目が返る前に重なった同じ頼みは、一緒に読めない。
+     *   limit なら、その口で読めないのは、初めの何回かだけ。並べて頼む地図の、1 枚だけを落とすときに使う。
      *   自動の頼み直しには使わない。それは外から読む共通の口の中の仕事で、作り物のリポジトリは通らない。
      */
-    failOnce: (name, error) => { checkName(name); checkError(name, error); plan(name, { onceError: error }); },
+    failOnce: (name, error, { limit } = {}) => { checkName(name); checkError(name, error); plan(name, { onceError: error, onceLimit: limit }); },
     /** ここまでに頼まれた回数。画面を開き直しても続けて数える。返る前に重なった同じ頼みは、本物と同じく 1 回。頼まないこと、頼み直したことを見る。 */
     countAsked: (name) => { checkName(name); return asked.filter((one) => isAbout(one)([name])).length; },
     /** 範囲の絵が、逆の順で届く。 */

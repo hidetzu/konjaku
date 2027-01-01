@@ -88,7 +88,7 @@ const openSources = (gate) => {
   const readOutside = async (url, options) => { const answer = await reader.read(url, options); if (url !== LANDFORM_TABLE) replies.set(url, answer); return answer; };
   const readImage = (url, source) => readOutside(url, { source, as: "blob", parse: (blob) => toImage(blob, url), isNotFound: ({ status }) => status === 404 });
   const images = { tilesUrl: GSI, readImage, readPixels };
-  return { replies, landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ tilesUrl: GSI, readOutside }),
+  return { replies, landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ readOutside }),
     ground: createGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }) };
 };
 

@@ -3,6 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { combineHeightStates } from "../../public/domain/land/elevation.js";
 import { QUICK_RETRY, createAnswerIn, createReply, findNearbyWith, loadScript } from "./lib.mjs";
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
@@ -141,19 +142,20 @@ test("「近く」の一覧は、読めなかったことを全部出し、押�
 
 test("土地の高さは、映っている 1 枚でも読めなければ、色も説明も出さない。404 が混じるだけなら出す", async () => {
   const { createNearHeight } = loadScript("components/near-height/near-height.js", { document, console: { warn() {} }, getComputedStyle: () => ({ color: "rgb(1, 2, 3)" }),
-    OffscreenCanvas: class { getContext() { return createElement().getContext(); } }, matchMedia: () => ({ addEventListener() {} }), MutationObserver: class { observe() {} } });
-  const layerHost = createElement(), descriptionHost = createElement(), OK = { state: "ok", image: {} };
+    matchMedia: () => ({ addEventListener() {} }), MutationObserver: class { observe() {} } });
+  const layerHost = createElement(), descriptionHost = createElement(), OK = { state: "ok", levels: new Uint8Array(4).fill(1) }, BOUNDARIES = [10], CELLS = [0, 1].map((key) => ({ key, left: key * 256, top: 0, size: 256 }));
   let replies = null, asked = 0;
-  const height = createNearHeight(layerHost, descriptionHost, { name: "", lowLabel: "", highLabel: "" }, async (z, x) => { asked++; const reply = replies[x]; if (reply instanceof Error) throw reply; return reply; });
+  const height = createNearHeight(layerHost, descriptionHost, { name: "", lowLabel: "", highLabel: "" }, { combineStates: combineHeightStates,
+    readLevels: async ({ key }, boundaries) => { assert.equal(boundaries, BOUNDARIES); asked++; const reply = replies[key]; if (reply instanceof Error) throw reply; return reply; } });
   const show = async (...next) => {
     replies = next; asked = 0;
-    height.show(null); height.show("kanazawa", { left: 0, top: 0, w: 300, h: 100, z: 14 }); await settle();
+    height.show(null); height.show(BOUNDARIES, CELLS); await settle();
     assert.equal(asked, 2, "2 枚を頼んでいない（この検査が何も見ていない）");
     return { color: !layerHost.children[0].hidden, description: descriptionHost.children.length > 0 };
   };
   const both = { color: true, description: true }, neither = { color: false, description: false };
   assert.deepEqual(await show(OK, OK), both);
-  for (const failed of [{ state: "unreachable", image: null }, new Error("届かない")]) assert.deepEqual(await show(OK, failed), neither);
-  assert.deepEqual(await show(OK, { state: "absent", image: null }), both);
+  for (const failed of [{ state: "unreachable", levels: null }, new Error("届かない")]) assert.deepEqual(await show(OK, failed), neither);
+  assert.deepEqual(await show(OK, { state: "absent", levels: null }), both);
   assert.deepEqual(await show(OK, OK), both, "読み直せたのに出ない");
 });

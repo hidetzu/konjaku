@@ -22,9 +22,10 @@ const photos = KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, read
 const { createLateSource } = KonjakuStatic;
 const loadReadMonuments = createLateSource("./infra/nearby/monuments.js", "createMonuments", { readOutside });
 const loadReadWalks = createLateSource("./infra/nearby/walks.js", "createWalks", { readOutside });
+const loadElevation = createLateSource("./infra/land/gsi-elevation.js", "createGsiElevation", { readOutside, readImage, readPixels });
 const { findAt: findPlaceName } = KonjakuGsiPlaceName.createGsiPlaceName({ readOutside });
 const savedPlaces = KonjakuSaved.openSavedPlaces(() => localStorage);
 const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside });
-KonjakuMapWiring.start({ landforms, landCovers, photos, keep, mergeRequests, loadReadMonuments, loadReadWalks, track, searchAddress, findPlaceName, savedPlaces, readPlaceMemory, writePlaceMemory });
+KonjakuMapWiring.start({ landforms, landCovers, photos, keep, mergeRequests, loadReadMonuments, loadReadWalks, loadElevation, track, searchAddress, findPlaceName, savedPlaces, readPlaceMemory, writePlaceMemory });
 
 document.documentElement.dataset.started = "";   // 最後まで動いた印

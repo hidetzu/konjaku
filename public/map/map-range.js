@@ -1,4 +1,4 @@
-// 場所を真ん中に置いた、小さい窓の計算。どのタイルをどこに敷くか、どれを地図に入れるか、番号をどこに置くか。
+// 地図の、映っている範囲の計算。どのタイルをどこに敷くか、どれを地図に入れるか、番号をどこに置くか。
 //
 // 画面・通信・字は持たない。入れた数だけで答えが決まる。描くのは画面。
 //
@@ -22,6 +22,17 @@ const centerWindow = ({ x, y }, { width, height }) => ({ left: x - width / 2, to
 const layTiles = (window, zoom) => KonjakuGeo.tilesWithin(KonjakuGeo.pixelCenters(window, zoom), zoom).map(({ x, y }) => ({
   x, y, left: (x * TILE - window.left) / window.width * 100, top: (y * TILE - window.top) / window.height * 100,
   width: TILE / window.width * 100, height: TILE / window.height * 100 }));
+
+// 高さの色を塗る 1 枚ずつの、名（key）・範囲・置く位置と大きさ（px）。left・top・w・h は映っている所で、拡大の段 z での地図の画素。
+//   西の列から、1 列ごとに北から。端が触れるだけの枚も入る。高さの地図が在るのは 14 の段までなので、もっと細かく見ているときは、1 枚を引きのばす
+const HEIGHT_MAX_ZOOM = 14;
+const layHeightCells = ({ left, top, w, h, z }) => {
+  const zoom = Math.min(z, HEIGHT_MAX_ZOOM), size = TILE * 2 ** (z - zoom), cells = [];
+  for (let x = Math.floor(left / size); x <= Math.floor((left + w) / size); x++)
+    for (let y = Math.floor(top / size); y <= Math.floor((top + h) / size); y++)
+      cells.push({ key: `${zoom}/${x}/${y}`, zoom, bounds: KonjakuGeo.pixelCenters({ left: x * TILE, top: y * TILE, width: TILE, height: TILE }, zoom), left: x * size - left, top: y * size - top, size });
+  return cells;
+};
 
 // 渡した順（近い順）に、地図へ入るだけ入れる。選んだ場所は、必ず入れる。
 //   入りきらないときは、真ん中をずらす（縮尺は変えない。字の大きさが場所ごとに変わるため）。
@@ -69,5 +80,5 @@ function placeNumbers(spots, here, { gap, labelSize, rem }) {
   });
 }
 
-export { pixelAt, centerWindow, layTiles, fitPlaces, placeNumbers };
+export { pixelAt, centerWindow, layTiles, layHeightCells, fitPlaces, placeNumbers };
 globalThis.KonjakuNearMap = { pixelAt, centerWindow, layTiles, fitPlaces, placeNumbers };   // まだ globalThis から引いている側（画面の検査）のための橋

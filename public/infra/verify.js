@@ -21,11 +21,13 @@
 
 import * as KonjakuGeo from "../domain/point/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
+import { TILES } from "./gsi-tiles.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
 import * as KonjakuOutsideReader from "./outside-reader.js";
 import * as KonjakuStatic from "./static-json.js";
 
-const GSI = "https://cyberjapandata.gsi.go.jp/xyz";
+// 住所の頭は、別の 1 か所が持つ。ここは、まだここから借りている側へ、同じ物を出すだけ
+const GSI = TILES;
 
 // ---- 取得結果の3状態（掟: 取れなかったを「無い」と言わない）----
 //   ok          … 読めた
@@ -82,8 +84,6 @@ const outside = KonjakuOutsideReader.createOutsideReader({ fetch: (...args) => f
 const readOutside = outside.read;
 /** 絵の答え。404 だけが「無い」。403 は入れない（拒否が解けたら読める）。 */
 const readImage = (url, source) => readOutside(url, { source, as: "blob", parse: decodeImage, isNotFound: ({ status }) => status === 404 });
-// 近くの高さの色だけが、まだこの形で受け取る
-const loadImage = async (url) => { const { state, value } = await readImage(url, "elevation"); return { state, image: value }; };
 // canvas を汚さずに読むため blob から起こす（GSI は ACAO:* を返すが、
 // blob 経由なら crossOrigin 属性の付け忘れで汚染される事故も起きない）。
 function decodeImage(blob) {
@@ -135,8 +135,8 @@ function swaleLegend() {
 }
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
-globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify,
+export { GSI, SWALE, LATEST, tileOf, readImage, readPixels, classify, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
+globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, readImage, readPixels, classify,
   landforms, readOutside,
   swaleLegend,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋
