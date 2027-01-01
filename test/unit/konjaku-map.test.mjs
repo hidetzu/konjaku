@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMapBehavior } from "../../public/map/konjaku-map.js";
-import { longitude, latitude } from "../../public/domain/point/geo.js";
+import { longitude, latitude, position } from "../../public/domain/point/geo.js";
 import { tileCredit } from "../../public/text/map-credit.js";
 
 const ZOOM = 16, pointAt = (x, y) => ({ lon: longitude(x / 256, ZOOM), lat: latitude(y / 256, ZOOM) });   // 地図の画素の、その点
@@ -21,6 +21,18 @@ const setUp = ({ size = { width: 375, height: 667 }, isStarted = true } = {}) =>
   return { map, resize(next) { size = next; map.resize(); }, change(next) { size = next; }, told, baseTold, asked, base: () => base, last: () => told.at(-1), tiles: () => [...drawn], aim: () => aim, credit: () => shownCredit,
     hereTile: () => drawn.find(({ url }) => url.endsWith("/1000/2000")), cache: (arrival) => { answerAtOnce = arrival; } };
 };
+// 土地の色。返事は、検査が answer で渡し、finish で読み終える
+const setUpColors = (size = { width: 375, height: 667 }) => {
+  const told = [], frames = [], added = [], reads = []; let shown = null, credit = null;
+  const map = createMapBehavior({ measure: () => size, tell() {}, tellColors: (detail) => told.push(detail), canvas: { begin: (frame) => frames.push(frame), add: (...part) => added.push(part) }, draw: (given) => { shown = given.colors; credit = given.credit; } });
+  const colorsOf = (key = "a", more = {}) => ({ key, zoom: ZOOM, opacity: 0.5, isBaseGray: true, ...more, readWithin: (bounds, { signal, onMap }) => new Promise((end) => { reads.push({ key, bounds, signal, onMap, end }); }) });
+  const answer = (x, y) => ({ state: "ok", value: { image: `絵 ${x}/${y}`, map: `区分 ${x}/${y}`, bounds: { northWest: pointAt(x * 256, y * 256) } } });
+  const finish = async (read, result = { state: "ok", errorCode: null }) => { read.end(result); await new Promise(setImmediate); };
+  map.start();
+  return { map, told, frames, added, reads, colorsOf, answer, finish, last: () => told.at(-1), shown: () => shown, credit: () => credit };
+};
+const colorCounts = ({ state, loaded, absent, failed, parts }) => [state, loaded, absent, failed, parts.length];
+const round = (value) => Math.round(value * 10) / 10;
 const counts = ({ key, loaded, failed, total, center }) => [key, loaded, failed, total, center];
 
 test("器の大きさだけ、1 対 1 で敷く。印の高さを渡すと、その高さに場所が来る", () => {
@@ -247,4 +259,67 @@ test("外しているあいだに下地をしまうと、付け直したとき�
   const { map, baseTold } = setUp(), { base } = fakePainters();
   map.moveTo(HERE); map.show({ base }); map.stop(); map.show({ base: null }); assert.equal(baseTold.length, 1);
   map.start(); assert.deepEqual(baseTold.slice(1), [{ credit: null, hasLabels: false }]);
+});
+
+// ---- 土地の色 ----
+
+test("土地の色は、映っている所だけを読み、届いた順に描く。読めた・無い・読めないを別の数で、読めないわけも知らせる", async () => {
+  const { map, told, frames, added, reads, colorsOf, answer, finish, last, credit } = setUpColors();
+  map.moveTo(HERE); map.show({ colors: colorsOf() });
+  const [{ bounds, onMap }] = reads, toPixel = (point) => { const { x, y } = position(point, ZOOM); return [round(x * 256 - 1000 * 256), round(y * 256 - 2000 * 256)]; };
+  assert.deepEqual([toPixel(bounds.northWest), toPixel(bounds.southEast)], [[-97, -243], [278, 424]]);   // 90.5 - 187.5、90.5 - 333.5
+  assert.deepEqual([frames.length, frames[0].width, frames[0].height, colorCounts(last())], [1, 375, 667, ["pending", 0, 0, 0, 0]]);
+  onMap(answer(1000, 2000)); onMap({ state: "absent", errorCode: "notFound" }); onMap({ state: "unreachable", errorCode: "timeout" }); onMap({ state: "unreachable", errorCode: "badResponse" }); onMap(answer(999, 2000));
+  assert.deepEqual(added.map(([image, left, top]) => [image, round(left), round(top)]), [["絵 1000/2000", 97, 243], ["絵 999/2000", -159, 243]]);
+  assert.equal(told.length, 1, "そろう前に、そろったと知らせた");
+  await finish(reads[0]);
+  assert.deepEqual([told.length, colorCounts(last()), last().errorCodes], [2, ["done", 2, 1, 2, 2], ["timeout", "badResponse"]]);
+  const { parts: [{ map: landCover, x, y, left, top }], key, zoom, width } = last(); assert.deepEqual([landCover, x, y, round(left), round(top), key, zoom, width], ["区分 1000/2000", 1000, 2000, 97, 243, "a", ZOOM, 375]);
+  assert.equal(credit().label, "出典 国土地理院");
+  map.moveTo(AWAY); await finish(reads[1], { state: "unreachable", errorCode: "network" });   // 1 枚も頼めなかった
+  assert.deepEqual([colorCounts(last()), last().errorCodes], [["done", 0, 0, 1, 0], ["network"]]);
+});
+
+test("場所か資料が替わったら、前の読みを止める。前の返事があとに届いても、描かず、知らせない", async () => {
+  for (const change of ["場所", "資料"]) {
+    const { map, told, added, reads, colorsOf, answer, finish } = setUpColors();
+    map.moveTo(HERE); map.show({ colors: colorsOf() }); reads[0].onMap(answer(1000, 2000));
+    if (change === "場所") map.moveTo(AWAY); else map.show({ colors: colorsOf("b") });
+    assert.deepEqual(reads.map(({ signal }) => signal.aborted), [true, false], change);
+    const x = change === "場所" ? 1010 : 1000;
+    reads[1].onMap(answer(x, 2000)); await finish(reads[1]);   // あとの読みが、先に終わる
+    reads[0].onMap(answer(999, 2000)); reads[0].onMap({ state: "unreachable", errorCode: "timeout" }); await finish(reads[0]);
+    assert.deepEqual(added.map(([image]) => image), ["絵 1000/2000", `絵 ${x}/2000`], change);
+    const key = change === "場所" ? "a" : "b";
+    assert.deepEqual(told.map((detail) => [detail.key, ...colorCounts(detail)]), [["a", "pending", 0, 0, 0, 0], [key, "pending", 0, 0, 0, 0], [key, "done", 1, 0, 0, 1]], change);
+  }
+});
+
+test("濃さだけを替えても、ほかの物を見せても、色は読み直さない", () => {
+  const { map, told, frames, reads, colorsOf, shown } = setUpColors();
+  map.moveTo(HERE); map.show({ colors: colorsOf() });
+  map.show({ colors: colorsOf("a", { opacity: 0.9 }) }); map.show({ photo: null }); map.resize();
+  assert.deepEqual([reads.length, frames.length, told.length, shown().opacity], [1, 1, 1, 0.9]);
+});
+
+test("しまうと、読むのを止め、描いた色も出典も無くなる。外したあとの返事は捨て、付け直すと読み直す", async () => {
+  const { map, told, frames, added, reads, colorsOf, answer, finish, credit } = setUpColors();
+  map.show({ colors: colorsOf() }); assert.equal(reads.length, 0, "場所が決まる前に読んだ");
+  map.moveTo(HERE); map.show({ colors: null });
+  assert.deepEqual([reads[0].signal.aborted, frames.at(-1), credit()], [true, null, null]);
+  map.show({ colors: colorsOf() }); map.stop(); reads[1].onMap(answer(1000, 2000)); await finish(reads[1]); map.show({ photo: null });
+  assert.deepEqual([added.length, told.length, reads.length], [0, 2, 2]);
+  map.start(); assert.equal(reads.length, 3);
+});
+
+test("広さを渡した地図の色は、器の大きさによらず、その広さを読む。器が測れないあいだは、1 対 1 の色を読まない", () => {
+  const { map, frames, reads, colorsOf } = setUpColors({ width: 0, height: 0 });
+  map.moveTo(HERE); map.show({ colors: colorsOf() }); assert.equal(reads.length, 0);
+  map.show({ span: WINDOW }); assert.deepEqual([reads.length, frames.at(-1)], [1, { left: 1000 * 256 + 90 - 160, top: 2000 * 256 + 90 - 120, ...WINDOW, zoom: ZOOM }]);
+});
+
+test("経度 180 をまたぐ所では、読まずに、0 枚と知らせる", async () => {
+  const { map, reads, colorsOf, last } = setUpColors();
+  map.moveTo({ lon: 179.9999, lat: 35 }); map.show({ colors: colorsOf() }); await new Promise(setImmediate);
+  assert.deepEqual([reads.length, colorCounts(last())], [0, ["done", 0, 0, 0, 0]]);
 });
