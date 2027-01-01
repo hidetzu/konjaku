@@ -25,7 +25,7 @@ CASES.push({
     // **板が伸びきってから測る**（`CLAUDE.md` §9「器ではなく、落ち着いたことを待つ」）。
     //   **答えの字だけで測ると、年代のボタンが出る前なので板が短く、
     //   印が板の外に居る。****そのままだと、壊しても素通りする**（実際にそうなった）。
-    await waitFor(page, () => document.querySelectorAll("#eras .era").length > 0, "年代のボタン");
+    await waitFor(page, () => document.querySelectorAll("#eras .era:not([data-era=meiji])").length > 0, "年代のボタン");
     await waitFor(page, () => {
       const a = document.querySelector(".attrib__btn");
       return !!a && a.checkVisibility();
@@ -359,7 +359,7 @@ CASES.push({
     must(letGoOf === 2, `前の場所の 2 段を、無いと返せていない（${letGoOf} 段。この検査が何も見ていない）`);
     await page.waitForTimeout(300);
     const r = await mapState(page);
-    must(r.viewLink === "land" && r.slot === "map,land,meiji,photo,near" && !r.oneLine,
+    must(r.viewLink === "land" && r.slot === "map,past,land,near" && !r.oneLine,
       `前の場所の「無い」が、いまの場所の見かたに混ざった: ${JSON.stringify(r)}`);
     return "前の場所の「無い」が遅れて届いても、席も見かたもそのまま";
   },
@@ -562,7 +562,7 @@ for (const viewport of [SP, PC]) for (const photo of [false, true]) CASES.push({
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    if (photo) { await toPhoto(page); await page.locator(".era").first().click(); }
+    if (photo) { await toPhoto(page); await page.locator(".era:not([data-era=meiji])").first().click(); }
     const image = photo ? '[data-layer="photo"] img' : '[data-layer="base"] :is([data-tile], img)';
     await page.locator(image).first().waitFor({ state: "attached" });
     await waitFor(page, () => [...document.querySelectorAll('[data-layer="base"] :is([data-tile], img)')].some((e) => e.dataset.state === "ok" || e.naturalWidth)

@@ -52,19 +52,19 @@ const arrowStep = (key) => (Object.hasOwn(DIRECTIONS, key) ? { x: DIRECTIONS[key
  * @typedef {{ x: number, y: number, t: number }} Spot  押した所（画面の px）と時刻（ミリ秒）
  * @typedef {object} Press
  * @property {{ id: number, isToClose: boolean } | null} touch  地図に触れている 1 本。isToClose は、メニューか文字盤を閉じるための押し
- * @property {Spot | null} previous  続けて 2 回押したかを見るための、前の押し
+ * @property {readonly Spot[]} previous  続けて 2 回押したかを見るための、前の押し。見かたを替えたときは、消えたボタンの在った所
  * @property {boolean} isSecond  いまの押しが、続けた 2 回目か
  * @property {boolean} isTaken  いまの押しを、地図が受け終えたか
  */
 
 /** @type {Press} */
-const NO_PRESS = Object.freeze({ touch: null, previous: null, isSecond: false, isTaken: false });
+const NO_PRESS = Object.freeze({ touch: null, previous: Object.freeze([]), isSecond: false, isTaken: false });
 
 /** 画面のどこかに触れた。2 本目なら、つまむ操作なので、地図の 1 本も離れたことにする。 @returns {Press} */
 const startPress = (press, { isPrimary, isOnMap, spot }) => {
   if (!isPrimary) return { ...press, touch: null };
-  const isSecond = isRepeat(press.previous, spot);
-  return { touch: null, previous: isSecond ? press.previous : isOnMap ? spot : null, isSecond, isTaken: false };
+  const isSecond = press.previous.some((one) => isRepeat(one, spot));
+  return { touch: null, previous: isSecond ? press.previous : isOnMap ? [spot] : [], isSecond, isTaken: false };
 };
 /** 地図に触れた。 @returns {Press} */
 const touchMap = (press, touch) => ({ ...press, touch });
@@ -77,7 +77,7 @@ const releaseMap = (press, { id, isTap }) => {
 };
 /** 途中で取り上げられた。地図の 1 本でなければ、同じ物を返す。 @returns {Press} */
 const cancelTouch = (press, id) => (press.touch?.id === id ? { ...press, touch: null } : press);
-/** 次の押しと比べる所を替える。引いたあとは null。次の押しは 2 回目にならない。 @returns {Press} */
+/** 次の押しと比べる所を替える。引いたあとは空。次の押しは 2 回目にならない。 @param {Press} press @param {readonly Spot[]} previous @returns {Press} */
 const rememberSpot = (press, previous) => ({ ...press, previous });
 /** 離したあとに届く click を、下に在る物へ渡さないか。キーボードの押しは、いつも渡す。 */
 const isClickTaken = ({ isSecond, isTaken }, { isByKeyboard }) => (isSecond || isTaken) && !isByKeyboard;

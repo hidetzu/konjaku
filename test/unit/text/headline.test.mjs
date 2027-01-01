@@ -284,6 +284,7 @@ test("板の字: 見出しは、出す物ごと。「でした」は、折り返
   assert.deepEqual(leadText({ kind: "photo", eraKey: "1945" })[2], "米軍撮影");
   assert.match(leadText({ kind: "photo", eraKey: "1945" })[1][0], /1945–50/);
   assert.deepEqual(leadText({ kind: "photoUnread" })[1], ["昔の空中写真を、うまく読み込めません", "でした"]);
+  assert.deepEqual(leadText({ kind: "photoAbsent" })[1], ["この場所には、昔の空中写真が残っていません"]);
   assert.deepEqual(leadText({ kind: "nearby", text: "字" }), ["", ["字"], "", ""]);
   assert.deepEqual([NO_CLASS, UNREAD].map((answer) => placeText({ lead: { kind: "landform", answer } }).isHeadUnread), [false, true]);
 });
