@@ -22,14 +22,18 @@
 
 | いつ | 読むもの |
 |---|---|
-| いつも | [証拠と数字](.claude/rules/evidence.md)、[git と公開の文](.claude/rules/git.md)、[オーナーに聞くこと](.claude/rules/owner-decisions.md) |
-| 画面の言葉を書く | [words.md](.claude/rules/words.md) |
-| コードを書く | [javascript.md](.claude/rules/javascript.md)、[domain.md](.claude/rules/domain.md) |
-| CSS を書く | [css.md](.claude/rules/css.md) |
-| 画面の部品（public/components/）を足す、直す | [components.md](.claude/rules/components.md) |
-| 検査を足す、直す | [testing.md](.claude/rules/testing.md) |
+| いつも | [言うことと言葉: 証拠と数字](.claude/rules/evidence.md)、[進め方の決まり: git と公開の文](.claude/rules/git.md)、[進め方の決まり: オーナーに聞くこと](.claude/rules/owner-decisions.md) |
+| 画面の言葉を書く | [言うことと言葉: 言葉](.claude/rules/words.md) |
+| コードを書く | [コードの決まり: JavaScript](.claude/rules/javascript.md)、[コードの決まり: 置き場](.claude/rules/domain.md) |
+| CSS を書く | [CSS の決まり](.claude/rules/css.md) |
+| 画面の部品（public/components/）を足す、直す | [コードの決まり: 部品](.claude/rules/components.md) |
+| 検査を足す、直す | [検査の決まり](.claude/rules/testing.md) |
 | 検査を回す | [verify](.claude/skills/verify/SKILL.md) |
-| 役に分かれて進める | [roles.md](.claude/rules/roles.md) |
+| 役に分かれて進める | [進め方の決まり: 役](.claude/rules/roles.md) |
+| 何が言えるかを確かめる | [仕様](docs/SPEC.md) |
+| 出典、権利、外の人への案内を直す | [権利の表](LICENSES.md)、[部品の条文](THIRD_PARTY_NOTICES.md)、[名前の決まり](TRADEMARKS.md)、[安全の説明](SECURITY.md)、[参加の手引き](CONTRIBUTING.md)、[README](README.md) |
+
+ほかの所では、道でなく、この表の呼び名（「:」の前）で書く。
 
 ## 古い番号の行き先
 
