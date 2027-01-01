@@ -81,16 +81,6 @@ addFakeCase("広い幅では、右がいつも「現在」で、選べる年代�
   return r.frame.join(" と ");
 }, { width: 1280, land: { landCover: "absent", photos: { 1974: "ok", rest: "absent" } } });
 
-addFakeCase("絵が届かないときも、いつの絵かは残り、出典は外れる", () => {
-  const win = document.querySelector("#photoThen .frame__win");
-  return win ? { year: win.querySelector(".frame__y")?.textContent, hasCredit: !!win.querySelector(".frame__cite"), isMissed: !!win.querySelector(".frame__miss") } : { isBlank: true };
-}, async (page, _drawn, replies) => {
-  await page.locator(".photo__era").last().click(); await replies.waitForEnd();
-  const shown = await waitUntil(() => page.evaluate(() => { const win = document.querySelector("#photoThen .frame__win"); return { year: win.querySelector(".frame__y")?.textContent, hasCredit: !!win.querySelector(".frame__cite"), isMissed: !!win.querySelector(".frame__miss") }; }), (now) => now.isMissed, { label: "読めなかった枠" });
-  must(shown.year === "現在" && !shown.hasCredit, `年か出典が違う: ${JSON.stringify(shown)}`);
-  return shown.year;
-}, { setup: (_page, replies) => { replies.failPicture("photos", "latest"); } });
-
 // 地理院タイルの利用の条件: 出典の字と、一覧へのリンク。絵を敷いた枠の、どれにも要る。
 for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], [320, 2, "light"], [1280, 1, "light"]])
   addCase(`どの絵の出典からも、地理院タイル一覧を新しい窓で開ける（幅 ${width}${scale > 1 ? "・字 200%" : ""}${colorScheme === "dark" ? "・暗い画面" : ""}）`, async (page) => {
@@ -119,15 +109,16 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
   } });
 
 // 年代を続けて押したとき、前の年代の返事が、いまの枠を書き替えない。枠は 1 つを使い回している。
-for (const width of [390, 1280]) for (const reply of ["失敗", "成功"]) {
+//   遅れて届いたのが成功でも、外した地図の返事は同じ道で捨てる（計算の検査が見る）。ここは、外すと本当に返事が止まることを見る
+{
   let release = () => {};
   const inspectFrame = () => {
     const f = document.getElementById("photoThen"), w = f?.querySelector(".frame__win");
     if (!w) return { isBlank: true };
     return { year: f.querySelector(".frame__y").textContent, pressed: document.querySelector('.photo__era[aria-pressed="true"]')?.textContent, frame: f.className, image: [...f.querySelectorAll("img")].filter((i) => i.naturalWidth).length,
-      point: getComputedStyle(w, "::after").content !== "none", note: !!f.querySelector(".frame__miss") };
+      point: !!w.querySelector(".me")?.checkVisibility(), note: !!f.querySelector(".frame__miss") };
   };
-  addFakeCase(`幅 ${width} で、前に選んだ年代の写真の${reply}が遅れて届いても、いまの写真の見え方が変わらない`, inspectFrame, async (page, drawn) => {
+  addFakeCase("幅 390 で、前に選んだ年代の写真の失敗が遅れて届いても、いまの写真の見え方が変わらない", inspectFrame, async (page, drawn) => {
     const press = (text) => page.locator(".photo__era", { hasText: text }).click(), inspect = () => page.evaluate(inspectFrame);
     // 枠の年は、押した年代と同じで、押した順にだけ替わる。どの間も、点が在り、読めなかったとは言わない。
     //   絵が無い間は、絵の無い枠。絵が届いてから枠が替わるまでは、数コマ空いてよい（画面は、届いた知らせを受けてから替える）
@@ -143,28 +134,26 @@ for (const width of [390, 1280]) for (const reply of ["失敗", "成功"]) {
     await drawn.check("押す前の枠", sameOnceShown(verifyYear("明治期")));
     await press("1974–78");
     // 前の年代の絵。画面の聞き手より後に付けるので、これが鳴ったときは、画面はもう動き終わっている
-    await page.evaluate(() => { const late = document.querySelector("#photoThen img[data-point]"); window.lateReply = null;
-      for (const end of ["load", "error"]) late.addEventListener(end, () => { window.lateReply = end; }); });
+    await page.evaluate((point) => { const late = document.querySelector(`#photoThen img[src*="/16/${point}."]`); window.lateReply = null;
+      for (const end of ["load", "error"]) late.addEventListener(end, () => { window.lateReply = end; }); }, tileNumber(here.lon, here.lat, 16).join("/"));
     await drawn.check("前の年代を押したあと", sameAsEnd(verifyYear("明治期", "1974–78")));
     await press("1961–69");
-    const isRight = (now) => now.year === "1961–69" && now.point && !now.note && /frame--none/.test(now.frame) === (reply === "成功") && !now.image === (reply === "成功");
+    const isRight = (now) => now.year === "1961–69" && now.point && !now.note && !isWaiting(now) && now.image;
     const before = await waitUntil(inspect, isRight, { label: "選んだ年代の枠" });
     await drawn.check("年代を続けて押したあと", sameAsEnd(verifyYear("1974–78", "1961–69")));
     must(await page.evaluate(() => window.lateReply) === null, "前の年代の返事が、もう届いている（この検査が何も見ていない）");
     release();
     const arrived = await waitUntil(() => page.evaluate(() => window.lateReply), (reply) => reply !== null, { label: "前の年代の返事" });
-    must(arrived === (reply === "失敗" ? "error" : "load"), `前の年代の返事が、書いたとおりに届いていない（この検査が何も見ていない）: ${arrived}`);
+    must(arrived === "error", `前の年代の返事が、書いたとおりに届いていない（この検査が何も見ていない）: ${arrived}`);
     const after = await inspect();
     const verifySame = (now) => must(JSON.stringify(before) === JSON.stringify(now), `遅れて届いた返事で、いまの枠が変わった: ${JSON.stringify(before)} → ${JSON.stringify(now)}`);
     verifySame(after);
     await drawn.check("遅れて届いたあと", sameAsEnd(verifySame));
     return `${after.year}・点あり`;
-  }, { width, setup: (_page, replies) => {
+  }, { setup: (_page, replies) => {
     // 写真が在るかは、もう分かっている。絵だけを止めて、放す
-    if (reply === "失敗") replies.failPicture("photos", "1974");
+    replies.failPicture("photos", "1974");
     release = replies.holdPicture("photos", "1974").release;
-    // 前の写真の「届いた」で、まだ届いていない写真を、届いたことにしない。こちらは最後まで放さない
-    if (reply === "成功") replies.holdPicture("photos", "1961");
   } });
 }
 

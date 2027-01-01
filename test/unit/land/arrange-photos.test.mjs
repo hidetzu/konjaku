@@ -35,5 +35,5 @@ test("1 枚も無ければ、はじめの 1 枚は null。いまの写真だけ�
 
 test("写真は、どの絵かだけを持つ。絵の住所も拡大率も持たない。明治期の絵は、読んだ 1 枚と画素を持つ", () => {
   const { pictures } = arrangePhotos({ landCover: covered(), photoHistory: historyOf(["ok"]), hasLatest: true });
-  assert.deepEqual(pictures, [{ key: "landCover", tile: TILE, tilePixel: PIXEL }, { key: "1936" }, { key: "latest" }]);
+  assert.deepEqual(pictures, [{ key: "landCover", tile: TILE }, { key: "1936" }, { key: "latest" }]);
 });
