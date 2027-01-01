@@ -124,8 +124,7 @@ function readPixels(image, { left, top, size }) {
 //   読む所は 1 か所だけ。境目（入口で作る）と地図の塗りも、同じ物を使う。
 const landforms = KonjakuGsiLandform.createGsiLandform({ readOutside });
 
-// ⚠ **明治期の凡例**（2026-10-03。`docs/adr/0110`）。⚠ **landform.json と同じ作法。**
-//   ⚠ **出典の字をそのまま持つ**（`public/data/swale-legend.json`）。⚠ **要約しない**（掟 3）。
+// 明治期の凡例。出典の字をそのまま持つ。要約しない。
 let swaleLegendP = null;
 function swaleLegend() {
   if (!swaleLegendP) swaleLegendP = KonjakuStatic.fetchFile("./data/swale-legend.json").then((r) => {

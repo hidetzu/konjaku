@@ -18,6 +18,10 @@ test("距離の字: すぐそばのときは、地図の 1 行も、読み物の
   assert.deepEqual([3, 230].map(MONUMENT.fromHere), ["すぐそば", "ここから 230m"]);
 });
 
+test("境目の字: 読み物に出す名は、向こうの区分を言って「との境目」", () => {
+  assert.deepEqual(["水部", "台地･段丘"].map(BORDER.name), ["水部との境目", "台地･段丘との境目"]);
+});
+
 test("距離の字: 「近く」の頭の 1 行も、すぐそばのときは「先」も方角も添えない。2 つの文は、言い出しが同じ", () => {
   const { nearbyText: W, walkText } = loadScript("text/nearby-words.js", { KonjakuAnswer: loadScript("text/answer.js").KonjakuAnswer }).KonjakuNearbyWords;
   for (const [pairs, lead] of [["closest", "いちばん近い"], ["closestLoaded", "読めた中で近い"]]) {

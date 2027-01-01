@@ -9,14 +9,9 @@
       "count": 1
     }
   },
-  "public/infra/nearby/monuments.js": {
-    "no-warning-comments": {
-      "count": 1
-    }
-  },
   "public/infra/verify.js": {
     "no-warning-comments": {
-      "count": 9
+      "count": 6
     }
   },
   "public/pages/theme.js": {
@@ -29,12 +24,7 @@
   },
   "public/pages/top.js": {
     "no-warning-comments": {
-      "count": 82
-    }
-  },
-  "public/text/words.js": {
-    "no-warning-comments": {
-      "count": 1
+      "count": 43
     }
   },
   "test/check.mjs": {
@@ -88,10 +78,10 @@
   },
   "test/check/next.mjs": {
     "no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "no-warning-comments": {
-      "count": 24
+      "count": 22
     }
   },
   "test/check/safety.mjs": {

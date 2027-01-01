@@ -1,19 +1,4 @@
-// 今昔 v0.1.0 — ⚠ **最初の縦切り**（`docs/adr/0059` の実装フェーズ）。
-//
-// ⚠ **ここでやること**:
-//   住所検索／現在地  →  大きな地図  →  足元の地形分類を色で表示  →  区分名と説明文
-//
-// ⚠ **ここでやらないこと**（⚠ 決まっているが、⚠ この縦切りには入れない）:
-//   ⚠ ピン（`docs/adr/0052`）／ ⚠ 凡例（`0055`）／ ⚠ 保存（`0051`）／
-//   ⚠ PC 連携（`0048`）／ ⚠ D1（`0050`）
-//
-// ⚠ **目的は機能完成ではない。**⚠ **実機で「5 秒でここは昔どんな土地だったか分かるか」を
-//   確かめられる状態にすること**（Owner・2026-08-29）。
-//
-// ⚠ **β 版から運んだもの**（⚠ 理由は `test/check/next.mjs` の一覧）:
-//   `escape-html.js` / `words.js` / `verify.js` / `land.js`
-//
-// ⚠ **`public/` は 1 バイトも変えていない**（`docs/adr/0050`）。
+// 地図画面。
 
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuViewPlace from "../application/land/view-place.js";
@@ -77,9 +62,6 @@ const start = (parts) => {
   const corner = $("corner"), sayEl = $("say"), voice = $("voice");
   const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
 
-  // ⚠ **地図はタイルを並べて作る**（⚠ β 版の `/peel` は MapLibre だが、⚠ 運んでいない）。
-  //   ⚠ **この縦切りでは、⚠ 動かせる地図が要る。**⚠ 依存を足す前に、⚠ まず素で作る
-  //     （`CLAUDE.md` §3「Runtime 依存を増やさない」）。
   const TILE = KonjakuBasemap.TILE;
   const Z = KonjakuBasemap.ZOOM;
 
@@ -168,7 +150,7 @@ const start = (parts) => {
   meLabel.className = "me-label";
   meLabel.textContent = "ここ";
   map.appendChild(meLabel);
-  // ⚠ **境目の印**（2026-10-10。`docs/adr/0092` の 1 行を、⚠ 地図の上でも示す）。
+  // 境目の印。「近く」の境目の 1 行を、地図の上でも示す。
   //   ⚠ **`.me` と同じ段に置く。**⚠ **位置は経緯度から出す**（⚠ `.me` は `left:50%` の画面固定）。
   //   描くのは「近く」と同じ部品（near-late.js の 輪を読む）。ここは、地図と同じ大きさの器。
   //   ⚠ **字を持たない。**⚠ **方角も距離も区分名も、⚠ `#edge` が字で全部言っている**
@@ -254,7 +236,7 @@ const start = (parts) => {
   // ⚠ **境目の印を置き直す**（2026-10-10）。
   //
   // ⚠ **描くのはここ 1 か所。**
-  //   ⚠ **同じ canvas に 2 人が書くと、⚠ どちらが最後か決まらない**（コードの決まり）。
+  //   同じ canvas に 2 人が書くと、どちらが最後か決まらない。
   //   ⚠ **だから canvas ではなく DOM。**⚠ **範囲の知らせは指を動かすたび届くので、⚠ 印は地物に貼りつく。**
   //
   // ⚠ **出す条件は 1 つ**: ⚠ **`#edge` が出ていて、⚠ 写真を出していないとき。**
@@ -313,7 +295,7 @@ const start = (parts) => {
   }
   const hidePhoto = () => { photoLayer.el.hidden = true; KonjakuBasemap.clear(photoLayer); };
 
-  // ⚠ **地形分類を canvas に塗る**。⚠ **viewport に映る分だけ**（`docs/adr/0055`）。
+  // 地形分類を canvas に塗る。画面に映る分だけ。
   const face = document.createElement("canvas");
   face.dataset.layer = "paint";
   // 画素は手元に置く。GPU に積むと、引いて止めたあとに 1 秒前後止まることがあった（GPU を CPU で真似た Chromium で実測）
@@ -425,11 +407,7 @@ const start = (parts) => {
     //   ⚠ **`verify.js` は 2 つを別の項目として持っている**（⚠ `value` と `artificial`）。
     //   ⚠ **画面も分ける。**⚠ **人工地形をどう見せるかは、⚠ この縦切りでは決めていない。**
     if ((await parts.readLandforms(bounds, "detailed", { signal, onMap: paintFaces })).state !== "ok") return;
-    // ⚠ **詳細版が 1 面も取れなかったら、⚠ 広域版で塗る**（2026-09-06。Owner 判断）。
-    //   ⚠ **判定のほうは前から広域版へ落ちていた。**⚠ **地図だけが落ちていなかった。**
-    //   ⚠ **実測（2026-09-06・本番）**: ⚠ **軽井沢・白馬は詳細版が 404 で、⚠ 広域版に面が在る。**
-    //     ⚠ **答えの 2 行目は区分の名前を出すのに、⚠ 地図は 0 画素だった。**
-    //   ⚠ **利用者役 3 名のうち 1 名が、⚠ 文章のほうを疑った**（⚠ 実在の利用者ではない）。
+    // 詳細版が 1 面も取れなければ、広域版で塗る。塗らないと、答えは区分を言うのに、地図が白いままになる。
     //   ⚠ **粗いことは、⚠ 画面が別に言う。**⚠ **ここで決めるのは、⚠ 塗るかどうかだけ。**
     if (!tally.size) await parts.readLandforms(bounds, "coarse", { signal, onMap: paintFaces });
     if (signal.aborted) return;
@@ -512,13 +490,13 @@ const start = (parts) => {
     if (!sheet.hidden && isPainted) { listClasses(); explainBlank(); }
     if (selection.mode === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
     if (!seen.size) { legendEl.innerHTML = note; return; }
-    // ⚠ **いちばん狭い幅では 2 種まで**（2026-09-06。Owner 判断。⚠ 絵を並べて決めた）。
+    // いちばん狭い幅では 2 種まで。
     //   ⚠ **3 種だと凡例が 2 段になり、⚠ 板が画面の 47%・見える地図が 177px まで落ちる。**
     //   ⚠ **2 種なら 1 段で、⚠ 44% / 201px**（⚠ 実測 320×640・軽井沢）。
     //   ⚠ **3 つ目は消えない。**⚠ **「ほか n 種を見る」に回る。**
     //   ⚠ **「ここ」の区分は必ず 1 つ目に入るので、⚠ 自分の足元は必ず見える。**
     //   ⚠ **幅の数はここに書かない。**⚠ **CSS の 1 か所（`#legend::before`）が決め、⚠ ここは読むだけ**
-    //     （⚠ `.fold::before` と同じやり方。`CLAUDE.md` §3）。
+    //     （`.fold::before` と同じやり方）。
     const limit = Number(getComputedStyle(legendEl, "::before").content.replace(/"/g, "")) || 3;
     const { show: isShown, rest } = KonjakuLegend.select(seen, classHere(), limit);
     legendEl.innerHTML = byColor(isShown) + note;
@@ -923,25 +901,21 @@ const start = (parts) => {
   // ---- この場所を共有 ----
   //
   // URL には元から座標が入る（?ll=）。読む口も書く口も 1 か所にある。
-  //   ここは呼ぶだけ。同じ問いに答える実装を 2 つ持たない（CLAUDE.md §3）。
+  //   ここは呼ぶだけ。
   //
-  // 年代は送らない（2026-08-29。Owner 判断）。送るのは場所だけ。
+  // 年代は送らない。送るのは場所だけ。
   //
   // 送り方は 2 段。端末が持っている口をまず使い、無ければ写す。
   //   どちらも使えないことがある（古いブラウザ・安全でない接続）。そのときは黙らない。
   function shareUrl() {
     const q = KonjakuPlaceArg.writeMapQuery({ point: shown.point, isShare: true });
     if (!q) return null;
-    // ⚠ **共有から来たことが読めるように、⚠ 印を付ける**（2026-10-10。`docs/adr/0116`）。
-    //   ⚠ **実測（2026-10-09・npm run gate）**: ⚠ **共有を押した 10 件に対し、
-    //     ⚠ 場所つき URL で始まった訪問は 13 件で、⚠ そのうち 12 件が `direct`。**
-    //   ⚠ **`direct` は「どこからも来ていない」の意味で、⚠ 成長に数えない**
-    //     （⚠ こちらの作業と区別できないため）。⚠ **だから共有が効いたかを読めなかった。**
-    //   ⚠ **SNS のアプリ内ブラウザは Referer を送らないことが多い。**⚠ **印が無いと direct に落ちる。**
+    // 共有から来たと分かる印を付ける。
+    //   アプリの中のブラウザは来た所を送らないことが多く、印が無いと「どこからでもない」に数えられる。
     return location.origin + location.pathname + q;
   }
 
-  // 押したあとに何が起きたかを、必ず字で言う（docs/adr/0026）。
+  // 押したあとに何が起きたかを、必ず字で言う。
   //   共有シートを閉じただけなら、失敗ではない。「やめた」と「壊れた」を混ぜない。
   const shareLabel = shareText.textContent;
   let shareTimer = null;
@@ -976,7 +950,7 @@ const start = (parts) => {
 
   // ---- 保存 ----
   //
-  // 散歩を中断せずに興味を残し、家に帰ってから続きを見る（docs/adr/0064）。
+  // 散歩を中断せずに興味を残し、家に帰ってから続きを見る。
   //   ここが持つのは置き方だけ。控えの形と距離の判定は saved-places.js の 1 か所にある。
   //
   // 置き場は端末の中だけ。どこにも送らない。別の端末では見られない。
@@ -1168,7 +1142,7 @@ const start = (parts) => {
   map.addEventListener("pointerdown", () => { delete map.dataset.keys; });
 
   // ---- 現在地 ----
-  // ⚠ **起動直後に求めない。**⚠ **押したときに求める**（`docs/adr/0046`）。
+  // 現在地は、開いてすぐには求めない。押したときに求める。
   $("here").addEventListener("click", () => {
     const next = KonjakuFind.askHere(), asked = next.state;
     if (!navigator.geolocation) { showFinding(KonjakuFind.failHere(next, asked, "hereUnavailable")); return; }
@@ -1180,7 +1154,7 @@ const start = (parts) => {
         camera.moveTo({ lon: coords.longitude, lat: coords.latitude });
         choosePlace("here"); raise();
       },
-      // ⚠ 出ている答えは消さない（Owner 判断）。消すと画面が空になる。
+      // 出ている答えは消さない。消すと画面が空になる。
       //   かわりに、いま出ているのがどこかを、その場で言い直す。
       //   前は「現在地を使えませんでした」とだけ出て、豊洲の答えが残っていた。
       //   断りだけ読むと、残っている答えが現在地のものに読める。
@@ -1217,7 +1191,7 @@ const start = (parts) => {
 
   // ---- 計測 ----
   //   ⚠ **何を送るかは `measure.js` が決める。**⚠ ここは「いつ起きたか」だけ。
-  //   ⚠ **座標も町名も送らない**（`docs/adr/0102`）。
+  //   座標も町名も送らない。
   parts.track("page_load", { page: "map" });
 
   // 地図を描く物。範囲が替わるたびに、この順で届く。見かたの物（layers）は、このあと。
