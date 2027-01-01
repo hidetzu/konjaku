@@ -3,7 +3,8 @@
 // 使う相手は import が示す。名を書くと、移したときや名を替えたときに、コメントだけが古くなる。相手は役で書く（「サーバーの期限と同じ値」）。
 // 外のページへのリンクは書いてよい。型の import(…) も数えない。
 // 文書も同じで、道でなく呼び名で指す。道を書いてよいのは、検査の中の文書の一覧、案内の表の在る作業の決まり、外の人が押すリンクの在る文書だけ。
-// いま在る分は、ファイルごとの数で控えに在る。減るだけで、足さない。
+// いま在る分は、ファイルごとの数で控えに在る。増えたら落とす。減ったら知らせるだけで、落とさない。
+//   減っても落とすと、別々に通った 2 つの変更が続けて入ったとき、main が落ちる。控えを直すまで、減った分までなら、また増えても気づけない
 //   直したあとに --write を付けて動かすと、減った数を控えへ書く。増える分は書かない。--list は、見つけた行を全部出す
 // 見えない所: 拡張子の無い書き方（フォルダの名、「入口のファイル」の英字の名）。
 
@@ -43,6 +44,11 @@ const KINDS = [
 ];
 const readKnown = (k) => JSON.parse(readFileSync(join(ROOT, k.known), "utf8"));
 const sum = (table) => Object.values(table).reduce((a, b) => a + b, 0);
+// 控えより増えた所と、減った所
+const compareCounts = (found, known) => {
+  const now = new Map(found.map(([f, list]) => [f, list.length]));
+  return { grown: found.filter(([f, list]) => list.length > (known[f] ?? 0)), shrunk: Object.entries(known).filter(([f, n]) => (now.get(f) ?? 0) < n).map(([f, n]) => `${f} ${n} → ${now.get(f) ?? 0}`) };
+};
 
 head("コメントにコードのファイル名を、文書の一覧のほかに文書の道を、書かない");
 { // 拾う物と拾わない物を、言語ごとに 1 組ずつ
@@ -61,14 +67,17 @@ head("コメントにコードのファイル名を、文書の一覧のほか�
   // 文書の道は、名だけ、道つき、まだ一覧に無い文書、もう無い文書の 4 つの形を拾い、よそのページの名は拾わない
   const text = `${DOC.spec.path.split("/").pop()} ${DOC.git.path} ${"docs/"}new.md ${"docs/"}adr/0001 https://example.com/page.html SPEC a-readme.md`, got = documentsIn(text).length;
   got === 4 ? ok("文書の道は、4 つの形を拾う") : bad(`文書の道の取り出し方が違う: 4 つのはずが ${got}`);
+  // 控えとの比べ方。同じ・増えた・控えに無い・減った・ファイルごと消えた
+  const list = (n) => Array(n).fill({}), { grown, shrunk } = compareCounts([["same", list(2)], ["more", list(3)], ["new", list(1)], ["less", list(1)], ["none", []]], { same: 2, more: 2, less: 2, gone: 1 });
+  const compared = [grown.map(([f]) => f).join(" "), shrunk.join("、")].join(" ／ ");
+  compared === "more new ／ less 2 → 1、gone 1 → 0" ? ok("控えとくらべて、増えた所と減った所を分ける") : bad(`控えとの比べ方が違う: ${compared}`);
 }
 for (const kind of KINDS) {
   const { found, what, how, known: KNOWN } = kind, known = readKnown(kind);
-  const now = Object.fromEntries(found.map(([f, list]) => [f, list.length]).filter(([, n]) => n));
-  const problems = [];
-  for (const [f, list] of found) if (list.length > (known[f] ?? 0))
+  const { grown, shrunk } = compareCounts(found, known), problems = [];
+  for (const [f, list] of grown)
     problems.push(`${f}: ${what}が ${known[f] ?? 0} から ${list.length} に増えた。${how}（${list.map((x) => `${x.line} 行目 ${x.name}`).join("、")}）`);
-  for (const [f, n] of Object.entries(known)) if ((now[f] ?? 0) < n) problems.push(`${f}: ${n} から ${now[f] ?? 0} に減った。控えも減らす（node test/check/comment-files.mjs --write）`);
+  if (shrunk.length) warn(`${what}が減った。控えを直せる（node test/check/comment-files.mjs --write）: ${shrunk.join("、")}`);
   if (found.length < 100) problems.push(`${found.length} ファイルしか見ていない（この検査が何も見ていない）`);
   // 控えの数を増やして通すのを防ぐ。main と分かれた所の合計を、超えられない
   try {

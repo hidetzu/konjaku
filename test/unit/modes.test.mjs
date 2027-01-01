@@ -1,0 +1,72 @@
+// 地図画面の見かたの表と、利用者が選んだ物。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, toModeName, selectByModeName, findReads } from "../../public/application/place/modes.js";
+import { createAnswer } from "../../public/domain/answer.js";
+import { viewPlace } from "../../public/application/land/view-place.js";
+import { findEraToShow } from "../../public/text/era-names.js";
+import { createAnswerIn } from "./lib.mjs";
+
+const NAMES = ["map", "land", "meiji", "photo", "near"];
+
+test("はじめは地図。サブモードも年代も、まだ選んでいない", () => assert.deepEqual(START_SELECTION, { mode: "map", submodes: {}, eraKey: null }));
+
+test("ボタンの名で選ぶと、同じ名に戻る。明治期と写真は、どちらも「昔」になる", () => {
+  for (const before of NAMES) for (const name of NAMES) {
+    const selection = selectByModeName(selectByModeName(START_SELECTION, before), name);
+    assert.equal(toModeName(selection), name, `${before} → ${name}`);
+    assert.equal(selection.mode, name === "meiji" || name === "photo" ? "past" : name);
+  }
+});
+
+test("選んだサブモードと年代は、ほかの見かたから戻っても残る。まだ選んでいなければ、並びの先頭を出す", () => {
+  const photo = Object.freeze(selectEra(selectSubmode(START_SELECTION, "past", "photo"), "1961"));
+  assert.deepEqual(photo, { mode: "past", submodes: { past: "photo" }, eraKey: "1961" });
+  assert.deepEqual(selectMode(selectMode(photo, "near"), "past"), photo);
+  for (const name of NAMES) assert.equal(selectByModeName(selectByModeName(photo, name), "photo").eraKey, "1961", name);
+  for (const { key, submodes } of MODES) assert.equal(findSubmode(selectMode(START_SELECTION, key)), submodes[0].key);
+  assert.deepEqual(selectEra(START_SELECTION, "1936"), { mode: "map", submodes: {}, eraKey: "1936" });   // 年代だけを替える
+});
+
+test("表の取得先の名は、答えの source に在る名だけ。サブモードの名は、見かたの中で重ならない", () => {
+  const folder = new URL("../../public/infra/", import.meta.url);
+  const sources = new Set(readdirSync(folder, { recursive: true }).filter((file) => file.endsWith(".js"))
+    .flatMap((file) => [...readFileSync(new URL(file, folder), "utf8").matchAll(/\bsource: "(\w+)"/g)].map(([, name]) => name)));
+  for (const { key, submodes } of MODES) {
+    assert.equal(new Set(submodes.map((submode) => submode.key)).size, submodes.length, key);
+    for (const { reads } of submodes) { assert.ok(reads.length, key); for (const name of reads) assert.ok(sources.has(name), `${key}: ${name}`); }
+  }
+});
+
+test("ボタンの見かたが読む取得先は、表から引く", () =>
+  assert.deepEqual(NAMES.map(findReads), [["landform", "landCover", "photos"], ["landform"], ["landCover"], ["photos"], ["monuments", "landform", "walks"]]));
+
+// ---- 見かた × 昔の中の選び × その場所の資料（在る・無い・読めない・まだ）。出す物は、選びと、その資料だけで決まる ----
+
+const ERA_KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"], STATES = ["ok", "absent", "unreachable", null];
+const answerOf = (state, value) => state && createAnswerIn(createAnswer, state, { value });
+// 在るときは 1945 と 1974 だけが残る
+const photosOf = (state) => state && { eras: ERA_KEYS.map((key) => ({ key, answer: answerOf(state === "ok" && !["1945", "1974"].includes(key) ? "absent" : state, { baseUrl: "b", ext: "png", zoom: 16 }) })) };
+const PASTS = [["meiji", null], ["meiji", "1974"], ["photo", null], ["photo", "1974"], ["photo", "1961"]];
+
+test("どの見かたと昔の選びでも、出す物は、選んだ物の資料だけで決まる。無い・読めない・まだを、ほかの資料で埋めない", () => {
+  let count = 0;
+  for (const mode of ["map", "past", "land", "near"]) for (const [kind, eraKey] of PASTS) for (const landCover of STATES) for (const photo of STATES) {
+    const selection = selectMode(selectSubmode(selectEra(START_SELECTION, eraKey), "past", kind), mode), name = `${mode} ${kind} ${eraKey} 明治期 ${landCover} 写真 ${photo}`;
+    const answer = { point: { lon: 139.8, lat: 35.6 }, landform: null, landCover: answerOf(landCover, { key: "paddy", displayKey: "paddy", isLine: false }), photoHistory: photosOf(photo), border: null, nearestWater: null };
+    const era = toModeName(selection) === "photo" && photo ? findEraToShow(answer.photoHistory, selection.eraKey) : null;
+    const { lead } = viewPlace({ answer, origin: "tap", mode: toModeName(selection), eraKey: era?.key ?? null, availability: { photo }, nearbyLead: mode === "near" ? { text: "近くの字", isLoading: false } : null });
+    const expected = mode === "near" ? { kind: "nearby", text: "近くの字" }
+      : mode === "land" ? { kind: "loading" }   // 地形は、まだ届いていない
+      : mode === "map" ? null   // 2 つの資料から選ぶ所。ここでは、昔の選びで替わらないことだけを見る
+      : kind === "meiji" ? (landCover ? { kind: "landCover", answer: answer.landCover, nearestWater: null } : { kind: "loading" })
+      : photo === "ok" ? { kind: "photo", eraKey: eraKey === "1974" ? "1974" : "1945" }   // 選んだ年代が無ければ、いちばん古い物
+      : photo === "unreachable" ? { kind: "photoUnread" } : { kind: "loading" };
+    if (expected) assert.deepEqual(lead, expected, name);
+    else assert.deepEqual(lead, viewPlace({ answer, origin: "tap", mode: "map", eraKey: null, availability: { photo }, nearbyLead: null }).lead, name);
+    assert.deepEqual([selection.submodes.past, selection.eraKey], [kind, eraKey], name);   // 資料が無くても、選んだ物は替わらない
+    count++;
+  }
+  assert.equal(count, 4 * 5 * 4 * 4);
+});

@@ -11,20 +11,25 @@
 //
 // 環境: ブラウザだけ。import で読む。橋は globalThis.KonjakuModeBar
 
+import * as KonjakuModes from "../application/place/modes.js";
+
 // どちらも案の長さ。実機で決める。
 // 並びが変わった直後に押しを受けないのは、動いて入れ替わった別の席を押させないため。
 const WAIT_MS = 2000, UNRESPONSIVE_MS = 300;
 const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
 
 // 選んだ点の答えの availability を、席ごとの状態にする。「近く」は、画面が別に足す。
+//   在るかは、その見かたが読む取得先の答えで決める。1 つでも在れば在る。「無い」は、どれも無いときだけ。
 //   まだ届いていない物（null）は「途中」、知らない字は「読めない」。どちらも「無い」とは言わない
 const stateOf = (availability) => availability == null ? PENDING : availability === OK || availability === ABSENT ? availability : UNREACHABLE;
-const toModeStates = ({ landform, landCover, photo } = {}) => ({
-  map: { state: OK },   // 地図は、いつも在る
-  land: { state: stateOf(landform) },
-  meiji: { state: stateOf(landCover) },
-  photo: { state: stateOf(photo) },
-});
+const AVAILABILITY_KEYS = { landform: "landform", landCover: "landCover", photos: "photo" };
+const toModeStates = (availability = {}) => {
+  const seatOf = (name) => {
+    const states = KonjakuModes.findReads(name).map((source) => stateOf(availability[AVAILABILITY_KEYS[source]]));
+    return { state: [OK, PENDING, UNREACHABLE].find((state) => states.includes(state)) ?? ABSENT };
+  };
+  return { map: { state: OK }, land: seatOf("land"), meiji: seatOf("meiji"), photo: seatOf("photo") };   // 地図は、いつも在る
+};
 
 // el      席（data-mode を持つ button）の入れ物
 // 押した   (見かた, 状態) を受ける

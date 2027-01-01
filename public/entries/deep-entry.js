@@ -21,7 +21,7 @@ const { createTabCache, mergeRequests } = KonjakuTabCache, keep = createTabCache
 const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
 const photos = KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels });
 const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside });
-const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ tilesUrl: GSI, readOutside }).findAt);
+const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ tilesUrl: GSI, readOutside, readImage, readPixels }).findAt);
 const readLandArea = KonjakuLand.createReadLandArea(landCovers.readWithin);
 const { findSoilAt, findForecastAt } = KonjakuGround.createGround({ readOutside });
 const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage);

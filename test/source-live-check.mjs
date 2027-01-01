@@ -24,7 +24,7 @@ import { toColors } from "./png.mjs";
 export const REQUEST_COUNT = 22;
 const TILE_SIZE = 256;
 const GAP_MS = 1500, RETRY_WAIT_MS = 60_000;
-// 頼み直しを全部入れた上限。22 本と、住所検索の部品が自分で頼み直す 2 本と、届かなかった 20 本
+// 頼み直しを全部入れた上限。22 本が全部届かなかったとき
 const MAX_REQUESTS = 44;
 // 頼む相手。断られたら、同じ組織のほかのサーバーにも、もう頼まない
 const OWNERS = { "maps.gsi.go.jp": "国土地理院", "cyberjapandata.gsi.go.jp": "国土地理院", "msearch.gsi.go.jp": "国土地理院", "www.j-shis.bosai.go.jp": "J-SHIS" };
@@ -141,10 +141,10 @@ const mustFallBack = (sources) => ({ state, value, evidence }) => {
   return `${value}m（10m ごとの地図）`;
 };
 
-// 1 行が 1 件。標高は 2 本、ほかは 1 本を頼む。source は取得先の名で、答えの形を見る表を選ぶ。read は答えを返し、check が、その場所で返るはずの物かを見る。retriesItself は、部品が自分で頼み直す物
+// 1 行が 1 件。標高は 2 本、ほかは 1 本を頼む。source は取得先の名で、答えの形を見る表を選ぶ。read は答えを返し、check が、その場所で返るはずの物かを見る
 const casesOf = (sources) => {
   const { landforms, landCovers, photos, elevation, ground, addresses } = sources;
-  const one = (source, name, read, check, more) => ({ source, name, read, check, ...more });
+  const one = (source, name, read, check) => ({ source, name, read, check });
   return [
     one("landform", "地形・詳しい（豊洲）", () => landforms.findAt(TOYOSU, "detailed"), mustHaveClass),
     one("landform", "地形・盛土（豊洲）", () => landforms.findAt(TOYOSU, "artificial"), mustHaveClass),
@@ -159,7 +159,7 @@ const casesOf = (sources) => {
     one("forecast", "揺れの見込み（豊洲）", () => ground.findForecastAt(TOYOSU), mustHaveForecast),
     one("soil", "地盤（日本海の上）", () => ground.findSoilAt(SEA_OF_JAPAN), mustBeAbsent),
     one("forecast", "揺れの見込み（日本海の上）", () => ground.findForecastAt(SEA_OF_JAPAN), mustBeAbsent),
-    ...["渋谷", "新宿"].map((word) => one("addressSearch", `住所検索「${word}」`, () => addresses.searchAddress(word), mustHavePlaces, { retriesItself: true })),
+    ...["渋谷", "新宿"].map((word) => one("addressSearch", `住所検索「${word}」`, () => addresses.searchAddress(word), mustHavePlaces)),
   ];
 };
 
@@ -183,7 +183,7 @@ export async function watch({ fetch = globalThis.fetch, sleep = waitFor, log = c
   const run = async (list) => {
     for (const item of list) {
       const before = gate.asked.size, sentBefore = gate.sent.length, { held } = gate.total(), { kind, text } = await inspect(item);
-      const canAskAgain = kind === LOST && !item.retriesItself && ![...gate.asked].slice(before).some(gate.isStopped);
+      const canAskAgain = kind === LOST && ![...gate.asked].slice(before).some(gate.isStopped);
       results.set(item, { kind, canAskAgain });
       const trips = gate.sent.slice(sentBefore).map(({ host, status, seconds }) => `${host} ${status} ${seconds.toFixed(2)} 秒`).join("、");
       log(`${kind ? "✗" : "✓"} ${item.name}: ${kind ? `${kind} — ` : ""}${text}${gate.total().held > held ? "（先に断られた組織なので、頼んでいない）" : ""}${trips && `［${trips}］`}`);
