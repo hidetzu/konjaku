@@ -3,16 +3,16 @@
 // addFakeCase の件は、作り物の土地で流す。外から読む物（地形・明治期・写真・碑・散歩道）は LAND に書いた物で、近い順・方角・字・印は、本物が動く。
 // addCase の件は、本物の入口のまま。碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、answerBorder を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
 import { crc32, deflateSync } from "node:zlib";
-import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion, pressTwice } from "../lib.mjs";
+import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion } from "../lib.mjs";
 import { map, respondWith, tile, addCopyOf, annotation } from "../basemap-fake.mjs";
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
-import { CHOSEN_PATH, UNREAD, createNearLand } from "../fake/near-land.mjs";
+import { CHOSEN_PATH, UNREAD, createNearLand, toMeters } from "../fake/near-land.mjs";
 import { sayNoMonument } from "../lib-page.mjs";
 import { repliesOf, withFakeLand } from "../fake/open.mjs";
 import { createNearPage } from "../pages/near-page.mjs";
 import { waitUntil } from "../wait-until.mjs";
 import { watchDrawn } from "../watch-drawn.mjs";
-import { METERS_PER_DEGREE, metersPerPixel } from "../../map-math.mjs";
+import { METERS_PER_DEGREE } from "../../map-math.mjs";
 
 export const CASES = [];
 const bundle = "/data/monument/all.json", path = "/data/walk.json";
@@ -46,11 +46,11 @@ const LAND = { places: [FUKAGAWA, KANAZAWA, OBIHIRO], monuments: MONUMENTS, walk
 const addFakeCase = (name, setup, check, { land, ...more } = {}) => CASES.push(withFakeLand({ ...LAND, ...land }, createCase(name, setup, check, more)));
 // 検査 1 件。材料（land）を置いて、選んだ場所で開く。hold に書いた返事は、はじめから止めておく。
 //   check は、画面を操作する口（near）と、返事の届き方（replies）と、止めた返事（held）を受け取る
-const nearCase = (name, { land, viewport = { width: 390, height: 664 }, setup, hold }, check) => {
+const nearCase = (name, { land, viewport = { width: 390, height: 664 }, hasTouch, setup, hold }, check) => {
   const held = new WeakMap();
-  CASES.push(withFakeLand(land, { name: `「近く」の画面: ${name}`, path: CHOSEN_PATH, origin: NEXT_BASE, viewport,
+  CASES.push(withFakeLand(land, { name: `「近く」の画面: ${name}`, path: CHOSEN_PATH, origin: NEXT_BASE, viewport, hasTouch,
     setup: async (page, replies) => { await setup?.(page); if (hold) held.set(page, replies.hold(hold)); },
-    check: async (page, _requests, replies) => { await check(createNearPage(page, replies), replies, held.get(page)); return ""; } }));
+    check: async (page, _requests, replies) => { await check(createNearPage(page, replies), replies, held.get(page), page); return ""; } }));
 };
 // 下の帯の席が、最後に入れ替わった時刻を控える
 const recordSeatChange = () => new MutationObserver((records) => {
@@ -93,9 +93,6 @@ const lookNote = () => {
     current: [...document.querySelectorAll(".near-mark[aria-current]")].filter((e) => e.checkVisibility()).map((e) => e.querySelector(".near-mark__n").textContent).join(),
     isNumberOpen: numbers.some((q) => q.top + 22 < (card?.top ?? innerHeight)), isNoteInCard: !!note && !!card && note.top >= card.top && note.bottom <= innerHeight };
 };
-// 一覧で選ばれている行の、印の種類
-const lookSelected = () => ({ ...window.nearLook.base(), isSliding: document.getElementById("map").hasAttribute("data-sliding"),
-  selected: [...document.querySelectorAll(".near-list [aria-current] .near-list__mark")].map((e) => e.className.match(/--(\w+)/)?.[1]).join() });
 // 印の説明と、いま見えている印と、重なっている物
 const lookLegend = () => {
   const { base, boxOf, middleOf, isHit } = window.nearLook, legend = document.getElementById("legend"), legendBox = boxOf(legend), cardTop = boxOf(document.getElementById("card"))?.top ?? innerHeight, searchFoot = document.getElementById("bar").getBoundingClientRect().bottom;
@@ -411,37 +408,21 @@ nearCase("番号を押すと、そこがふつうの答えになり、番号は�
   must(seen.some(({ isSliding }) => isSliding), "地図がすべらずに飛んだ");
 });
 
-// 「ここ」から [東, 南] px の所に、境目の印が来るまで待つ（前の場所の印を拾わない）
-const onePx = metersPerPixel(35.672, 16);   // 富岡で、地図の 1px が何 m か
-const borderArrives = (page, difference) => waitFor(page, ([a, b]) => { const inside = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, d = document.querySelector(".near-dot--border");
-  return d && Math.hypot(inside(d)[0] - inside(document.querySelector(".me"))[0] - a, inside(d)[1] - inside(document.querySelector(".me"))[1] - b) < 4; }, "境目の印が来る", difference);
-for (const [name, width, height] of [["スマホ", 390, 664], ["字の大きい小さな端末", 320, 568]])
-addCase(`碑と境目の印を押すと、「ここ」は動かず、一覧のその行が選ばれて見える（${name}）`, "富岡", async (page) => {
-  if (width === 320) await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
-  await waitAnswerShown(page); await provideBorder(page, [80, 40]); await move(page, "東陽"); await move(page, "富岡"); await toNearby(page);
-  // 字が大きいと印がずれるので、位置ではなく、富岡の答えと、渡した境目の行で見る
-  await waitFor(page, (ll) => document.getElementById("deepLink").href.includes(ll) && document.querySelector(".near-dot--border")
-    && / 90m/.test(document.querySelector(".near-list__item:has(.near-list__mark--border)")?.textContent), "渡した境目の行", spot["富岡"][0].toFixed(5));
-  const place = () => page.evaluate(() => { const v = JSON.parse(sessionStorage.getItem("konjaku-place-v1")); return `${v.lat},${v.lon}`; });
-  const original = await place(), seen = [];
-  for (const type of ["border", "monument"]) {
-    // 印の真ん中から 9px 外れた所。印の絵の外でも、押せる広さの中
-    const point = await page.evaluate((type) => [...document.querySelectorAll(`.near-dot--${type}`)].flatMap((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-      return [[9, 0], [-9, 0], [0, -9], [0, 9]].map(([a, b]) => ({ x: x + a, y: y + b, id: e.dataset.id })); }).find((p) => { const e = document.elementFromPoint(p.x, p.y); return e?.closest("#map") && !e.closest("button,details,a"); }), type);
-    if (!point) { must(type === "monument" && width === 320, `${type}: 押せる印が無い（この検査が何も見ていない）`); continue; }
-    await page.waitForTimeout(500);   // 前の押しの「続けて 2 回」に入れない
-    await page.mouse.click(point.x, point.y);
-    const r = await page.evaluate(() => { const selectedRow = [...document.querySelectorAll(".near-list [aria-current]")], c = document.getElementById("card").getBoundingClientRect(), q = selectedRow[0]?.getBoundingClientRect();
-      return { count: selectedRow.length, text: selectedRow[0]?.innerText, shape: selectedRow[0]?.querySelector(".near-list__mark").className, isVisible: !!q && q.top < c.bottom && q.bottom > c.top && (q.top >= c.top || q.bottom >= c.bottom), voiceText: document.getElementById("voice").textContent, glideState: document.getElementById("map").hasAttribute("data-sliding") }; });
-    must(r.count === 1 && r.shape.includes(type) && r.voiceText === r.text, `${type}の印を押しても、その行が選ばれない: ${JSON.stringify(r)}`);
-    must(r.isVisible, `${type}: 選ばれた行が、板の外に在る`);
-    must(!r.glideState && await place() === original, `${type}の印を押したら、「ここ」が動いた`);
-    seen.push(r.text.split("\n")[1]);
+// 選ばれた行は、少しでも見えていればよい。狭い幅の字の大きい画面では、行が板より高くなる
+const isRowSeen = ({ rows, listArea }, kind) => rows[kind]?.isSelected && rows[kind].isTold && rows[kind].top < listArea.bottom && rows[kind].bottom > listArea.top && (rows[kind].top >= listArea.top || rows[kind].bottom >= listArea.bottom);
+for (const [viewport, fontScale, kinds] of [[{ width: 390, height: 664 }, 1, ["border", "monument"]], [{ width: 320, height: 568 }, 1.5, ["border"]]])
+nearCase(`碑と境目の印を押すと、「ここ」は動かず、一覧のその行が選ばれて見え、読み上げられる（幅 ${viewport.width}${fontScale > 1 ? "・字 150%" : ""}）`, {
+  viewport, land: createNearLand({ borderEast: 120, monuments: [{ east: -120 }] }),
+}, async (near) => {
+  await near.open({ fontScale });
+  const { place } = await near.read(), isStill = (seen) => seen.mode === "near" && seen.place === place && !seen.isSliding;
+  for (const kind of kinds) {
+    await near.press(kind, { on: "map" });
+    await near.becomes(`${kind} の行だけが選ばれる`, (seen) => isStill(seen) && isRowSeen(seen, kind) && Object.values(seen.rows).filter(({ isSelected }) => isSelected).length === 1);
   }
-  await page.locator('#modes [data-mode="map"]').click(); await toNearby(page);
-  must(!await page.locator(".near-list [aria-current]").count(), "見かたを替えても、前の行が選ばれたまま");
-  return seen.join(" ／ ");
-}, { viewport: { width: width, height: height } });
+  await near.select("map"); await near.select("near");
+  must(!Object.values((await near.read()).rows).some(({ isSelected }) => isSelected), "見かたを替えても、前の行が選ばれたまま");
+});
 
 // 広い幅は、板の下に 3 つのボタンを留めている。その陰に在る行を選んだら、ボタンの上まで送る。背の低い画面で送るのは、板の外の器。
 for (const [width, height, fontScale] of [[844, 390, 1], [1280, 360, 1], [1280, 600, 1.5]])
@@ -450,26 +431,16 @@ nearCase(`印を押すと、ボタンの陰に在った行が、3 つのボタ�
 }, async (near) => {
   await near.open({ fontScale }); await near.hideBorderRow();
   await near.press("border");
-  await near.becomes("境目の行が選ばれ、ボタンの上に出る", ({ borderRow, listArea }) => borderRow?.isSelected && borderRow.top >= listArea.top - 1 && borderRow.bottom <= listArea.bottom + 1);
+  await near.becomes("境目の行が選ばれ、ボタンの上に出る", ({ rows: { border: row }, listArea }) => row?.isSelected && row.top >= listArea.top - 1 && row.bottom <= listArea.bottom + 1);
 });
 
-addFakeCase("番号の押せる広さの中でも、碑か境目の印のほうが近ければ、そちらを選ぶ", "富岡", async (page, _requests, replies) => {
-  await waitAnswerShown(page); await toNearby(page);
-  await waitFor(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
-  // 番号のすぐ横に境目を置く（「ここ」から番号への向きに、20px ずらす）
-  const difference = await page.evaluate(() => { const inside = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = inside(document.querySelector(".me"));
-    const [a, b] = [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).map(inside).find(([a, b]) => Math.hypot(a - x, b - y) > 50); return [a - x, b - y]; });
-  await provideBorder(page, [difference[0] * onePx, -(difference[1] - 21) * onePx]); await moveToAnswer(page, "東陽"); await moveToAnswer(page, "富岡");
-  await borderArrives(page, [difference[0], difference[1] - 21]);
-  const point = await page.evaluate(() => { const r = document.querySelector(".near-dot--border").getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-    return { x, y, insideNumber: !!document.elementFromPoint(x, y)?.closest(".near-mark") }; });
-  must(point.insideNumber, "境目の印が、番号の押せる広さの中に無い（この検査が何も見ていない）");
-  const drawn = await watchDrawn(page, lookSelected), isStill = (r) => isFramed(r) && r.mode === "near" && !r.isSliding;
-  await page.mouse.click(point.x, point.y); await replies.waitForEnd();
-  const isRight = (r) => isStill(r) && r.selected === "border";
-  await drawn.wait("近い境目ではなく、番号を選んだ", isRight, { isAllowed: turnsOnce((r) => isStill(r) && !r.selected, isRight) });
-  return "境目";
-}, { setup: withMotion });   // 番号も選んだなら、地図がすべり出す
+nearCase("番号の押せる広さの中でも、碑か境目の印のほうが近ければ、そちらを選ぶ", {
+  land: createNearLand({ borderEast: 120, numbers: [{ east: 120, north: -toMeters(21) }, { east: -160 }] }), setup: withMotion,   // 番号も選んだなら、地図がすべり出す
+}, async (near) => {
+  await near.open();
+  await near.press("border", { on: "number" });
+  await near.becomes("近い境目の行が選ばれる", (seen) => seen.rows.border?.isSelected && !seen.isSliding && !seen.currentNumber);
+});
 
 for (const [placeName, width, height, kinds, land] of [["富岡", 390, 664, 3], ["豊洲", 390, 664, 1, { places: [TOYOSU], monuments: [] }], ["金沢", 320, 568, 2], ["金沢", 390, 664, 2]])
 addFakeCase(`印の説明は、見えている印の種類だけを並べ、ほかの物と重ならず、「地図」へ戻すと消える（${placeName}・幅 ${width}）`, placeName, async (page, _requests, replies) => {
@@ -516,164 +487,96 @@ addFakeCase("印の説明は、広い幅では出ない。幅を狭めると出�
   return "広い幅では一覧だけ、狭い幅では説明が出る";
 }, { viewport: { width: 1280, height: 800 } });
 
-addFakeCase("番号とごく近い所では「ここ」の点が上に出て、番号を押して真上へ移ると、番号が読める", "besideStop", async (page, _requests, replies) => {
-  const look = () => {
-    const { base, boxOf, middleOf, isHit, isOnTop } = window.nearLook, me = document.querySelector(".me"), box = boxOf(me), center = box && middleOf(box), label = boxOf(document.querySelector(".me-label"));
-    const markAt = box && document.elementFromPoint(...center)?.closest(".near-mark"), discs = [...document.querySelectorAll(".near-mark__n")].map(boxOf).filter(Boolean), disc = boxOf(document.querySelector(".near-mark[aria-current] .near-mark__n"));
-    return { ...base(), center, numberCount: discs.length, isTouching: !!box && discs.some((one) => isHit(one, box)), pressed: markAt?.innerText ?? "", isDotOnTop: !!box && isOnTop(me, center), isSliding: document.getElementById("map").hasAttribute("data-sliding"),
-      current: disc ? document.querySelector(".near-mark[aria-current] .near-mark__n").textContent : "", isNumberCovered: !!disc && isOnTop(me, middleOf(disc)), isLabelAbove: !!label && !!disc && label.bottom <= disc.top + 1 };
-  };
-  const drawn = await watchDrawn(page, look);
-  await waitAnswerShown(page); await toNearby(page); await replies.waitForEnd();
-  // 番号が出るまでは、点だけ。出たら、点が上で、押しは番号へ届く
-  const isDotRight = (r) => isFramed(r) && r.isDotOnTop, isBeside = (r) => isDotRight(r) && r.isTouching && r.pressed.startsWith("6");
-  const { center } = await drawn.wait("「ここ」の点が、番号の下に隠れているか、押しが番号に届かない", isBeside, { isAllowed: turnsOnce((r) => isDotRight(r) && !r.numberCount, isBeside) });
-  await page.mouse.click(...center); await replies.waitForEnd();
-  // すべり終わるまでは、点か 6 番の、どちらかが上に見える。両方が隠れる姿は許さない
-  const isOn = (r) => isFramed(r) && r.current === "6" && !r.isSliding && !r.isNumberCovered && r.isLabelAbove, isMoving = (r) => isFramed(r) && (r.isSliding || r.current !== "6") && (r.isDotOnTop || r.pressed.startsWith("6"));
-  await drawn.wait("番号の真上で、数字か「ここ」の札が読めない", isOn, { isAllowed: turnsOnce(isMoving, isOn) });
-  return "少しずれていれば点が上、真上なら番号が上";
+nearCase("番号とごく近い所では「ここ」の点が上に出て、番号を押して真上へ移ると、番号が読める", {
+  land: createNearLand({ numbers: [{ east: 300 }, { east: -26 }] }),
+}, async (near) => {
+  await near.open();
+  const isDotOn = ({ here }) => here?.isDotOnTop && here.numberUnder === "2";   // 点が上に見え、押しは番号へ届く
+  await near.press("2");
+  const { seen } = await near.becomes("番号の真上で、数字と「ここ」の札が読める", ({ currentNumber, isSliding, here }) => currentNumber === "2" && !isSliding && !here.isNumberCovered && here.isLabelAbove,
+    { through: [({ here }) => here.isDotOnTop || here.numberUnder === "2"] });   // 向かう間も、点か番号の、どちらかは見える
+  must(isDotOn(seen[0]), "番号とごく近い所で、「ここ」の点が番号の下に隠れている");
 });
 
 // 指の押しの click は、離したあとに、そのとき指の下に在る物へ届く。地図を押すと板が上がるので、板のボタンが来る所を押す。
 //   マウスの click は、押し始めた地図へ届く。ボタンの来る所は、マウスで押して測る
-addCase("地図を指で 1 回押して上がった板のボタンに、同じ押しが当たらない。自分で押せば効く", null, async (page) => {
-  const app = () => page.evaluate(() => ({ tall: document.getElementById("app").dataset.tall, saved: document.getElementById("save").getAttribute("aria-pressed") }));
-  const middle = (sel) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
-  const reopen = async (path) => { await page.evaluate(() => sessionStorage.clear()); await page.goto(NEXT_BASE + path); await waitAnswerShown(page); };
-  // at を指で 1 回押す。click が id のボタンへ届いたのに、何も起きないこと
-  const tapOnce = async (id, at, before, after) => {
-    await page.waitForTimeout(600);   // 続けて 2 回押したことにしない
-    const isMap = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button, a"); }, [at.x, at.y]);
-    must(isMap && (await app()).tall === before, `${id}: 押す前の所が、地図でない（この検査が何も見ていない）`);
-    await page.evaluate(() => { window.clicked = null; addEventListener("click", (e) => { window.clicked = e.target.closest("button, a")?.id ?? ""; }, true); });
-    await page.touchscreen.tap(at.x, at.y);
-    await page.waitForTimeout(500);   // 当たっていれば、このあいだに画面が移るか、保存される
-    const pathname = new URL(page.url()).pathname;
-    must(pathname === "/", `${id}: 地図を 1 回押しただけで、${pathname} へ移った`);
-    const now = await app(), clicked = await page.evaluate(() => window.clicked);
-    must(now.saved === "false", `${id}: 地図を 1 回押しただけで、保存された`);
-    must(clicked === id, `${id}: 同じ押しの click が、ボタンに届いていない（この検査が何も見ていない）: ${clicked}`);
-    must(now.tall === after, `${id}: 地図を押したのに、板が ${after} まで上がらない: ${now.tall}`);
-  };
-  const tapButton = async (id) => { await page.waitForTimeout(600); const at = await middle(`#${id}`); await page.touchscreen.tap(at.x, at.y); };
-
-  // 地面を押すと、答えの段が上がる
-  await waitAnswerShown(page);
-  await page.mouse.click(60, 200); const ground = await middle("#save");
-  await reopen("/"); await tapOnce("save", ground, "map", "hint");
-  await tapButton("save"); await waitFor(page, () => document.getElementById("save").getAttribute("aria-pressed") === "true", "「保存」を自分で押すと、保存される", null, 5000);
-  await tapButton("save"); await waitFor(page, () => document.getElementById("save").getAttribute("aria-pressed") === "false", "もう一度押すと、外れる", null, 5000);
-
-  // 「近く」の境目の印を押すと、くわしい説明まで上がる
-  //   碑も散歩道も無い金沢で見る。一覧が長いと、行を見せるために板が送られ、ボタンが上へ逃げる
-  await reopen(`/?ll=${spot["金沢"]}`); await toNearby(page);
-  let at = { x: 100, y: 400 }, isUnder = false;
-  for (let i = 0; i < 5 && !isUnder; i++) {   // 境目の行の長さで板の高さが変わるので、合うまで置き直す
-    const me = await middle(".me");
-    await provideBorder(page, [(at.x - me.x) * onePx, -(at.y - me.y) * onePx]); await move(page, "豊洲"); await move(page, "金沢");
-    await waitFor(page, ({ x, y }) => { const r = document.querySelector("#nearby .near-dot--border")?.getBoundingClientRect(); return r && Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y) < 18; }, "境目の印が来る", at);
-    const ring = await middle("#nearby .near-dot--border");
-    await page.waitForTimeout(600); await page.mouse.click(ring.x, ring.y); at = await middle("#deepLink");
-    isUnder = Math.abs(ring.x - at.x) < 20 && Math.abs(ring.y - at.y) < 20;   // ボタンの真ん中が、印の押せる広さ（44px）に入る
-    await page.evaluate(() => document.getElementById("tall").click());
-  }
-  must(isUnder, "「くわしく」の来る所に、印を置けない（この検査が何も見ていない）");
-  await tapOnce("deepLink", at, "hint", "more");
-  must(await page.evaluate(() => !!document.querySelector(".near-list [aria-current] .near-list__mark--border")), "印を押したのに、境目の行が選ばれない");
-  await tapButton("deepLink"); await page.waitForURL((u) => u.pathname === "/deep", { timeout: 5000 });
-  return "地面と「保存」・境目の印と「くわしく」";
-}, { viewport: { width: 390, height: 844 }, hasTouch: true });
-
-// 出典の押せる広さ（44px）は、見えている札より上へ広い。そこへ印を持ってくる。答えの段の高さで札が動くので、掛かるまで置き直す。
-const underAttrib = (page, sel) => page.evaluate((sel) => { const box = document.getElementById("attribText").getBoundingClientRect(), me = document.querySelector(".me").getBoundingClientRect(), to = { x: box.right - 30, y: box.top - 10 };
-  const marks = [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, el = document.elementFromPoint(x, y);
-    return { x, y, covered: !!el?.closest("#attrib") && !el.closest(".attrib__box"), far: Math.hypot(x - to.x, y - to.y) }; }).sort((a, b) => a.far - b.far);
-  return { at: marks.find((m) => m.covered) ?? null, near: marks[0] ?? null, to, me: { x: me.x + me.width / 2, y: me.y + me.height / 2 }, box: { x: box.x + box.width / 2, y: box.y + box.height / 2 }, empty: { x: box.right - 4, y: box.top - 14 } }; }, sel);
-const attribOpen = (page) => page.evaluate(() => document.getElementById("attrib").open);
-for (const viewport of [{ width: 390, height: 664 }, { width: 1280, height: 800 }]) {
-addCase(`出典の見えない押し代に掛かった境目の輪を押すと、出典は開かず、境目の行が選ばれる。札を押せば開く（幅 ${viewport.width}）`, "富岡", async (page) => {
-  await waitAnswerShown(page); await toNearby(page);
-  let r = await underAttrib(page, ".near-dot--border");
-  for (let i = 0; i < 4 && !r.at; i++) {
-    const d = [r.to.x - r.me.x, r.to.y - r.me.y];
-    await provideBorder(page, [d[0] * onePx, -d[1] * onePx]); await move(page, "東陽"); await move(page, "富岡"); await borderArrives(page, d);
-    r = await underAttrib(page, ".near-dot--border");
-  }
-  must(r.at, `輪に、出典の押し代が掛かっていない（この検査が何も見ていない）: ${JSON.stringify(r)}`);
-  await page.mouse.click(r.at.x, r.at.y);
-  must(!await attribOpen(page) && await page.evaluate(() => !!document.querySelector(".near-list [aria-current] .near-list__mark--border")), "輪を押したのに、境目の行が選ばれないか、出典が開いた");
-  await page.waitForTimeout(600);   // 続けて 2 回押したことにしない
-  const { box } = await underAttrib(page, ".near-dot--border");
-  await page.mouse.click(box.x, box.y); must(await attribOpen(page), "出典の札を押しても、開かない");
-  return "輪は境目、札は出典";
-}, { viewport });
+nearCase("印を指で 1 回押して上がった板のボタンに、同じ押しが当たらない。自分で押せば効く", {
+  viewport: { width: 390, height: 844 }, hasTouch: true, land: createNearLand({ monuments: [{ east: -120 }] }),
+}, async (near, _replies, _held, page) => {
+  await near.open(); await near.press("monument");
+  await near.reopenWith("monument", await near.spotOf("deepLink"), (at) => createNearLand({ monuments: [at] }));
+  await page.evaluate(() => addEventListener("click", (e) => { window.clicked = e.target.closest("button, a")?.id ?? ""; }, true));
+  await near.press("monument", { on: "map", isFinger: true });
+  must(new URL(page.url()).pathname === "/", "印を 1 回押しただけで、「くわしく」へ移った");
+  const clicked = await page.evaluate(() => window.clicked);
+  must(clicked === "deepLink", `同じ押しの click が、ボタンに届いていない（この検査が何も見ていない）: ${clicked}`);
+  await near.becomes("碑の行が選ばれる", ({ rows }) => rows.monument?.isSelected);
+  await near.pressAt(await near.spotOf("deepLink"), { isFinger: true });
+  await page.waitForURL(({ pathname }) => pathname === "/deep", { timeout: 5000 });
+});
+// 地面を押すと、答えの段が上がる
+CASES.push(withFakeLand({ places: [TOYOSU], townName: "偽物町" }, {
+  name: "地面を指で 1 回押して上がった板の「保存」に、同じ押しが当たらない。自分で押せば効く", path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 844 }, hasTouch: true,
+  async check(page, _requests, replies) {
+    const { pressAt, spotOf } = createNearPage(page, replies);
+    const read = () => page.evaluate(() => ({ tall: document.getElementById("app").dataset.tall, isSaved: document.getElementById("save").getAttribute("aria-pressed") === "true", clicked: window.clicked ?? "" }));
+    await replies.waitForEnd(); await pressAt({ x: 60, y: 200 }); const save = await spotOf("save");
+    await page.evaluate(() => sessionStorage.clear()); await page.goto(`${NEXT_BASE}/`); await replies.waitForEnd();
+    must((await read()).tall === "map", "押す前に、板が上がっている（この検査が何も見ていない）");
+    await page.evaluate(() => addEventListener("click", (e) => { window.clicked = e.target.closest("button, a")?.id ?? ""; }, true));
+    await pressAt(save, { isFinger: true });
+    const once = await read();
+    must(once.clicked === "save" && once.tall === "hint", `板が上がらないか、同じ押しの click が「保存」に届いていない（この検査が何も見ていない）: ${JSON.stringify(once)}`);
+    must(!once.isSaved, "地面を 1 回押しただけで、保存された");
+    for (const isSaved of [true, false]) { await pressAt(save, { isFinger: true }); must((await read()).isSaved === isSaved, `「保存」を自分で押しても、${isSaved ? "保存されない" : "外れない"}`); }
+    return "";
+  },
+}));
+// 出典の押せる広さ（44px）は、見えている札より上へ広い。そこへ印を置く
+const isQuiet = (seen) => seen.mode === "near" && !seen.isCreditOpen;
+for (const viewport of [{ width: 390, height: 664 }, { width: 1024, height: 440 }])   // 一覧に並ぶのは 500m まで。広い幅は、出典がその中に来る大きさ
+nearCase(`出典の見えない押し代に掛かった碑の印を押すと、出典は開かず、碑の行が選ばれる。見えている札を押せば、印のそばでも出典が開く（幅 ${viewport.width}）`, {
+  viewport, land: createNearLand({ monuments: [{ east: 120 }] }),
+}, async (near) => {
+  await near.open();
+  await near.reopenWith("monument", await near.spotOf("creditMargin"), (at) => createNearLand({ monuments: [at] }));
+  const label = { ...await near.spotOf("creditMargin") }; label.y += 14;   // 札の上の端。印の真ん中から 22px の中
+  await near.pressAt(label);
+  const opened = await near.read();
+  must(opened.isCreditOpen && !opened.rows.monument?.isSelected, "札を押したのに、出典が開かないか、碑の行が選ばれた");
+  await near.pressAt(label); must(!(await near.read()).isCreditOpen, "もう一度押しても、出典が閉じない");
+  await near.watchAgain();   // 開いている間の出典は、印を隠してよい
+  await near.press("monument", { on: "credit" });
+  await near.becomes("碑の行が選ばれ、出典は開かない", (seen) => isQuiet(seen) && seen.rows.monument?.isSelected);
+});
 // 続けて 2 回押しても、Shift を押しながらでも、1 回と同じ
-for (const [pressName, press] of [["", (page, at) => page.mouse.click(at.x, at.y)], ["続けて 2 回", (page, { x, y }) => pressTwice(page, [x, y], [x, y], { waitBetween: () => page.waitForTimeout(250) })],   // 1 回目で地図が動いてから、同じ所を押す
-  ["Shift を押しながら", async (page, at) => { await page.keyboard.down("Shift"); await page.mouse.click(at.x, at.y); await page.keyboard.up("Shift"); }]])
-addCase(`出典の見えない押し代に掛かった番号を${pressName}押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く（幅 ${viewport.width}）`, "富岡", async (page) => {
-  await waitAnswerShown(page); await toNearby(page);
-  await waitFor(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
-  await page.waitForTimeout(600);
-  let r = await underAttrib(page, ".near-mark");
-  if (!r.at) { await page.mouse.click(r.empty.x, r.empty.y); must(await attribOpen(page), "印の無い押し代を押しても、出典が開かない"); await page.waitForTimeout(600); await page.mouse.click(r.box.x, r.box.y); }
-  for (let i = 0; i < 4 && !r.at; i++) {
-    const dx = r.to.x - r.near.x, dy = r.to.y - r.near.y, from = await page.evaluate(() => {   // 印もボタンも無い地面から引く
-      const m = document.getElementById("map").getBoundingClientRect();
-      for (let x = m.left + 20; x < m.right; x += 20) for (let y = 220; y < 460; y += 20) if ([[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22]].every(([a, b]) => { const e = document.elementFromPoint(x + a, y + b); return e?.closest("#map") && !e.closest("button, a, details"); })) return { x, y };
-      return null; });
-    must(from, "引き始められる地面が無い");
-    await page.mouse.move(from.x, from.y); await page.mouse.down();
-    for (const k of [.5, 1]) await page.mouse.move(from.x + dx * k, from.y + dy * k);
-    await page.mouse.up(); await page.waitForTimeout(700); await waitAnswerShown(page);
-    r = await underAttrib(page, ".near-mark");
-  }
-  must(r.at, `出典の押し代の下に、番号が無い（この検査が何も見ていない）: ${JSON.stringify(r)}`);
-  await press(page, r.at);
-  must(!await attribOpen(page), "番号を押したのに、出典が開いた");
-  await waitFor(page, () => { const mid = (e) => { const q = e.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; }, [x, y] = mid(document.querySelector(".me"));
-    return !document.querySelector("#map[data-sliding]") && [...document.querySelectorAll(".near-mark")].some((e) => e.checkVisibility() && Math.hypot(mid(e)[0] - x, mid(e)[1] - y) < 30); }, "押した番号が「ここ」へ来る");
-  return "番号へ";
-}, { viewport });
-addCase(`見えている出典の札を押したら、印の押せる広さが掛かっていても、出典が開く（幅 ${viewport.width}）`, "富岡", async (page) => {
-  await waitAnswerShown(page); await toNearby(page);
-  let r = await underAttrib(page, ".near-dot--border");
-  for (let i = 0; i < 4 && !r.at; i++) {
-    const d = [r.to.x - r.me.x, r.to.y - r.me.y];
-    await provideBorder(page, [d[0] * onePx, -d[1] * onePx]); await move(page, "東陽"); await move(page, "富岡"); await borderArrives(page, d);
-    r = await underAttrib(page, ".near-dot--border");
-  }
-  must(r.at, `札のすぐ上に、輪が無い: ${JSON.stringify(r)}`);
-  // 輪の真下の、札の上の端。輪の押せる広さ（44px）の中
-  const at = await page.evaluate((mark) => { const x = mark.x, y = document.getElementById("attribText").getBoundingClientRect().top + 4;
-    return { x, y, onLabel: !!document.elementFromPoint(x, y)?.closest(".attrib__box"), away: y - mark.y }; }, r.at);
-  must(at.onLabel && at.away > 0 && at.away < 22, `札に、輪の押せる広さが掛かっていない（この検査が何も見ていない）: ${JSON.stringify(at)}`);
-  await page.mouse.click(at.x, at.y);
-  must(await attribOpen(page) && !await page.evaluate(() => !!document.querySelector(".near-list [aria-current]")), "札を押したのに、出典が開かないか、輪が選ばれた");
-  return `輪から ${at.away.toFixed()}px 下の札で、出典が開く`;
-}, { viewport });
-}
+// 押しの見分けは、幅を見ない計算。続けて 2 回と Shift は、狭い幅だけで見る
+for (const [viewport, pressName, how] of [[{ width: 390, height: 664 }, "", {}], [{ width: 390, height: 664 }, "続けて 2 回", { isTwice: true }], [{ width: 390, height: 664 }, "Shift を押しながら", { hasShift: true }], [{ width: 1280, height: 800 }, "", {}]])
+nearCase(`出典の見えない押し代に掛かった番号を${pressName}押すと、出典は開かず、その目印へ動く。印が無ければ出典が開く（幅 ${viewport.width}）`, {
+  viewport, land: createNearLand({ numbers: [{ east: 300 }, { east: 120 }] }),
+}, async (near) => {
+  await near.open();
+  const margin = await near.spotOf("creditMargin");
+  await near.pressAt(margin); must((await near.read()).isCreditOpen, "印の無い押し代を押しても、出典が開かない");
+  await near.reopenWith("2", margin, (at) => createNearLand({ numbers: [{ east: 300 }, at] }));
+  await near.press("2", { on: "credit", hasShift: how.hasShift });
+  if (how.isTwice) await near.pressAt(margin, { isSoon: true });
+  await near.becomes("2 番の場所へ動き、出典は開かない", (seen) => isQuiet(seen) && seen.currentNumber === "2" && seen.lead.startsWith("ここは") && !seen.isSliding, { through: [isQuiet] });
+});
 
-addFakeCase("地図を続けて 2 回押したとき、1 回目で動いてきた番号を、2 回目で選ばない", "富岡", async (page, _requests, replies) => {
-  await waitAnswerShown(page); await toNearby(page);
-  await waitFor(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
+nearCase("地図を続けて 2 回押したとき、1 回目で動いてきた番号を、2 回目で選ばない", {
+  land: createNearLand({ numbers: [{ east: 300 }, { east: -160 }] }), setup: (page) => page.emulateMedia({ reducedMotion: "reduce" }),   // すべり終わりを待たずに、番号が来るように
+}, async (near) => {
+  await near.open();
   // 「ここ」と番号のまん中を押すと、番号がちょうどそこへ動いてくる
-  const point = await page.evaluate(() => { const inside = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y] = inside(document.querySelector(".me"));
-    return [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).map((e) => { const [a, b] = inside(e); return { x: (a + x) / 2, y: (b + y) / 2, name: e.innerText }; })
-      .find((p) => { const e = document.elementFromPoint(p.x, p.y); return Math.hypot(p.x - x, p.y - y) > 30 && e?.closest("#map") && !e.closest("button,details,a"); }); });
-  must(point, "「ここ」と番号のまん中に、押せる地図が無い（この検査が何も見ていない）");
-  await page.evaluate(() => addEventListener("pointerdown", (e) => { window.nearestFeature = !!e.target.closest(".near-mark"); }, true));
-  // 選んだ番号の色では見分けられない（番号の近くに着けば、それだけで付く）。場所が、番号の所へ動いたかで見る
-  const look = () => { const v = JSON.parse(sessionStorage.getItem("konjaku-place-v1")); return { ...window.nearLook.base(), place: `${v.lat},${v.lon}` }; }, place = async () => (await page.evaluate(look)).place;
-  // 1 回目で動いた所を控えてから見張る。2 回目のあとは、ずっとその所
-  const original = await place(); let once, drawn;
-  await pressTwice(page, [point.x, point.y], [point.x, point.y], { gap: 10, waitBetween: async () => { once = await place(); drawn = await watchDrawn(page, look); } });
-  must(once !== original, "1 回目で動いていない");
-  must(await page.evaluate(() => nearestFeature), "2 回目が番号に当たっていない（この検査が何も見ていない）");
-  await waitAnswerShown(page); await replies.waitForEnd();
-  await drawn.wait("2 回目が、動いてきた番号を選んだ", (r) => isFramed(r) && r.mode === "near" && r.place === once);
-  return point.name;
-}, { setup: (page) => page.emulateMedia({ reducedMotion: "reduce" }) });   // すべり終わりを待たずに、番号が来るように
+  const before = await near.read(), me = await near.spotOf("me"), point = { x: (me.x + before.marks[2].x + 14) / 2, y: me.y };
+  await near.pressAt(point);
+  const once = await near.read(); await near.watchAgain();
+  must(once.place !== before.place, "1 回目で動いていない");
+  must(Math.hypot(once.marks[2].x + 14 - point.x, once.marks[2].y - 14 - point.y) < 20, "2 回目が番号に当たっていない（この検査が何も見ていない）");
+  await near.pressAt(point, { isSoon: true });
+  await near.becomes("1 回目で動いた所のまま", ({ place }) => place === once.place);
+});
 
 addFakeCase("ほかの見かたから替えると、前の色も、写真も、年代の帯も残らず、戻すと「近く」の印が残らない", "富岡", async (page, _requests, replies) => {
   await waitAnswerShown(page);

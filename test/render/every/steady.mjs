@@ -17,18 +17,22 @@ const isSame = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.
 export const watchSteady = async (page, look) => {
   const drawn = await watchDrawn(page, look); let before = null;
   return {
+    /** いままでの姿は忘れて、いまの姿を、押す前の姿として覚える。 */
+    async start() { await drawn.check("ここまで", () => true); before = await page.evaluate(look); },
     /**
      * 押すすぐ前に呼ぶ。印 name が、出たときからいままで、同じ所に在って、ずっと押せたか。いまの姿を、押す前の姿として覚える。
      *   押す所は、いま在る所を読んで決める。動いたのを許すと、ずれた印でも押せてしまい、気づかない
      */
     async readyToPress(name) {
       const press = createPressRule(); let first = null;
-      await drawn.check(`${name} を押すまで、同じ所で押せる`, (seen) => {
+      const isReady = (seen) => {
         const mark = seen.marks[name]; first ??= mark;
         return isFramed(seen.frame) && press.isAllowed({ canPress: mark?.canPress ?? null }) && (!mark || isSame(mark, first));
-      });
+      };
+      await drawn.check(`${name} を押すまで、同じ所で押せる`, isReady);
+      before = await page.evaluate(look);   // 前に見てから何も替わっていなければ、控えは空。いまの姿も見る
+      must(isReady(before), `${name} が、押すときに、同じ所で押せない: ${JSON.stringify([first, before.marks[name]])}`);
       must(press.isShown(), `${name} が 1 度も出ていない（この検査が何も見ていない）`);
-      before = await page.evaluate(look);
     },
     /**
      * 押したあと、isDone になるまで。描かれた姿は、押す前と同じ → through（途中だけ在ってよい姿の並び）→ isDone の順にだけ進む。戻ったら落とす。
