@@ -72,6 +72,7 @@ const placedNames = {
   "map/near": "borderHere copyOf disappeared fakes glided held landProbe nearestFeature sendNone taken waterProbe",
   "map/save": "fakes stars",
   "map/show-answer": "fakes seePanel spoken",
+  "mode-bar": "bar told",
   "saved/list": "sentLinks",
   "saved/share": "sentLinks",
   "search-box": "box candidates composing searchForm told",
