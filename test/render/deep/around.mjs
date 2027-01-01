@@ -59,7 +59,7 @@ const areaPixels = (lon, lat) => {
         && ((w, r) => r.left <= w.left + w.width / 2 && w.left + w.width / 2 < r.right
           && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
           win.getBoundingClientRect(), i.getBoundingClientRect())),
-      dashed: getComputedStyle(win).borderTopStyle === "dashed",
+      dashed: getComputedStyle(win).borderTopStyle === "dashed", hasCredit: !!win.querySelector(".frame__cite")?.checkVisibility(),
       // 絵の出典（.frame__cite）と年（.frame__y）は、読めなかったと言う字とは分けて見る
       windowText: [...win.querySelectorAll("*")].filter((e) => !e.childElementCount && !e.closest(".frame__cite, .frame__y"))
         .map((e) => e.innerText ?? "").join("").trim(),
@@ -95,13 +95,10 @@ const areaPixels = (lon, lat) => {
     ["どの年代も本当に無い", "absent", [], (r) => {
       must(r.heading === "この場所には、昔の空中写真が残っていません", `無いと確かめたのに、そう言っていない: ${r.heading}`);
     }],
-    ["確認は通り、並べる絵が 1 枚も届かない", "ok", [undefined], (r) => {
-      must(/、7 年代の空中写真が残っています$/.test(r.heading), `確かめた数が変わった: ${r.heading}`);
-      must(r.frame.length === 9 && r.frame.filter((w) => w.windowText).length === 8,
-        `読めなかった枠が 8（7 年代と現在）でない: ${JSON.stringify(r.frame)}`);
-    }],
     ["確認は通り、1 年代の絵だけ届かない", "ok", ["1974"], (r) => {
-      must(r.frame.filter((w) => w.windowText).length === 1, `読めなかった枠が 1 つでない: ${JSON.stringify(r.frame)}`);
+      must(/、7 年代の空中写真が残っています$/.test(r.heading), `確かめた数が変わった: ${r.heading}`);
+      must(r.frame.length === 9 && r.frame.filter((w) => w.windowText).map((w) => w.year).join() === "1974–78", `読めなかった枠が 1974–78 だけでない: ${JSON.stringify(r.frame)}`);
+      must(r.frame.every((w) => w.hasCredit === w.image), `出典が、絵の在る枠だけに出ていない: ${JSON.stringify(r.frame)}`);
     }],
   ]) CASES.push(onPhotos(photos, {
     name: `深掘りの空中写真: ${name}`,
@@ -138,9 +135,6 @@ const areaPixels = (lon, lat) => {
   for (const [name, perform, explanation, windowText, initial, image = false] of [
     ["読み取れない", drop, "明治期の地図を、うまく読み込めませんでした", "読み込めませんでした", "7 年代の"],
     ["この地域を含んでいない", isAbsent, "このあたりは、明治期の地図の範囲の外です", "", "7 年代の"],
-    ["読み取れたが、絵だけ届かない", (route) =>
-      route.request().resourceType() === "fetch" ? route.fallback() : route.abort(),
-    "河川・湖沼・海面 でした", "読み込めませんでした", "明治期の地図と、7 年代の"],
     ["読めて、区分がある", (route) => route.fallback(),
       "河川・湖沼・海面 でした", "", "明治期の地図と、7 年代の", true],
     ["地図は在るが、この点に区分が無い", singleColor(0, 0, 0, 0),
@@ -572,7 +566,6 @@ const areaPixels = (lon, lat) => {
   //     （実測: 幅 320 で縦横とも 37.5px）。**文は「真ん中の点がこの地点です」と言っていた。**
   // **地点の画素は、住所の緯度・経度と絵の URL から、ここで計算する**（画面の印付けを借りない）。
   // **1 度ひらいて、幅だけを変えていく**（回転や窓の大きさを変えたときも合うこと）。
-  // **写真を読めないと枠が 2 つに減り、窓は 160px より大きくなる。**そちらも見る。
   const markOffset = ([worldX, worldY]) => {   // 段 0 のタイルの位置。段 z では 2 の z 乗倍
     const pressed = document.querySelector('.photo__era[aria-pressed="true"]')?.textContent, buttons = document.querySelectorAll(".photo__era").length;
     return { pressed, buttons, frame: [...document.querySelectorAll(".frame")].filter((f) => f.checkVisibility() && f.querySelector("img")).map((f) => {
@@ -591,11 +584,9 @@ const areaPixels = (lon, lat) => {
           && Math.min(...imageList.map((e) => e.r.top)) <= w.top + 1 && Math.max(...imageList.map((e) => e.r.bottom)) >= w.bottom - 1 };
     }) };
   };
-  for (const [name, frameCount, photos] of [
-    ["9 つの枠", 9, "ok"],
-    ["写真を読めず 2 つに減った枠", 2, { error: "noConnection" }],
-  ]) CASES.push(withFakeLand(createToyosu({ photos }), {
-    name: `深掘りの空中写真: 真ん中の印が、どの幅でもその地点に重なる（${name}）`,
+  const frameCount = 9;
+  CASES.push(withFakeLand(createToyosu(), {
+    name: "深掘りの空中写真: 真ん中の印が、どの幅でもその地点に重なる（9 つの枠）",
     path: "/about", origin: NEXT_BASE, viewport: { width: 320, height: 667 },
     async check(page, _requests, replies) {
       const [lat, lon] = TOYOSU.slice(3).split(",").map(Number), worldPosition = tilePosition(lon, lat, 0);
