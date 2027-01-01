@@ -2,9 +2,10 @@
 import { NEXT_BASE, must } from "../lib.mjs";
 import { TOYOSU, URAYASU, KASUKABE, SP, waitFor, whenShown, deepReady, waitAnswer, openPage, PC } from "../lib-page.mjs";
 import { isAnswerVisible } from "../lib-page.mjs";
-import { surroundingsReady } from "../lib-page.mjs";
+import { createForward, sameOnceShown, surroundingsReady } from "../lib-page.mjs";
 import { ALL_READ, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
+import { watchDrawn } from "../watch-drawn.mjs";
 
 export const CASES = [];
 // 作り物の土地。どの取得先も読めて、値が在る
@@ -205,29 +206,41 @@ CASES.push(
     name: "散歩中の画面から、深掘り画面へ行ける",
     path: "/about", origin: NEXT_BASE, viewport: SP,
     async check(page, _requests, replies) {
-      await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
-      await waitAnswer(page); await openPage(page); await replies.waitForEnd();
-      const r = await page.evaluate(() => {
+      // 地図画面では入口を、くわしく画面では答えと節の数を読む
+      const read = () => {
         const a = document.getElementById("deepLink");
+        if (!a) return document.getElementById("readSec") ? { answer: document.getElementById("gloss").textContent.trim(), section: document.querySelectorAll(".why__k").length } : { isBlank: true };
         const b = a.getBoundingClientRect();
         return { linkTarget: a.getAttribute("href"), text: a.textContent.trim(),
                  w: Math.round(b.width), h: Math.round(b.height), isVisible: a.checkVisibility() };
-      });
-      must(r.isVisible, "深掘りへの入口が見えない");
-      must(r.h >= 44, `深掘りへの入口が 44 を割っている: ${r.w}x${r.h}`);
-      must(/[?&]ll=/.test(r.linkTarget ?? ""), `入口に場所が入っていない: ${r.linkTarget}`);
+      };
+      const verifyEntry = (r) => {
+        must(r.isVisible, "深掘りへの入口が見えない");
+        must(r.h >= 44, `深掘りへの入口が 44 を割っている: ${r.w}x${r.h}`);
+        must(/[?&]ll=/.test(r.linkTarget ?? ""), `入口に場所が入っていない: ${r.linkTarget}`);
+      };
+      const drawn = await watchDrawn(page, read);
+      await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+      await waitAnswer(page); await openPage(page); await replies.waitForEnd();
+      const r = await page.evaluate(read);
+      verifyEntry(r);
+      await drawn.check("深掘りへの入口", sameOnceShown(verifyEntry, (now) => !now.isVisible));   // 説明を上げるまでは、入口は隠れている
       // **押して、本当に読めること**（行き先が 404 では意味が無い）
       await page.locator("#deepLink").click();
       await waitFor(page,
         () => (document.getElementById("gloss")?.textContent ?? "").trim().length > 2, "深掘りの答え");
       await deepReady(page); await replies.waitForEnd();
-      const linkTarget = await page.evaluate(() => ({
-        answer: document.getElementById("gloss").textContent.trim(),
-        section: document.querySelectorAll(".why__k").length,
-      }));
+      const linkTarget = await page.evaluate(read);
       // **深掘り画面も、トップと同じ規則**（上と同じ）。
       await isAnswerVisible(page, "深掘り画面");
-      must(linkTarget.section >= 2, `深掘り画面で成り立ちが出ない（${linkTarget.section} 節）`);
+      const verifySection = ({ section }) => must(section >= 2, `深掘り画面で成り立ちが出ない（${section} 節）`);
+      verifySection(linkTarget);
+      const goAnswer = createForward(), goSection = createForward();
+      await drawn.check("深掘りの答え", sameOnceShown((now) => {
+        goAnswer(!now.answer ? 0 : now.answer === linkTarget.answer ? 2 : 1, now.answer); goSection(now.section, `${now.section} 節`);
+        must(!now.answer || /調べています$/.test(now.answer) || now.answer === linkTarget.answer, `見出しが違う: ${now.answer}`);   // 返事が届くまでの字は、空か「調べています」
+        if (now.section) verifySection(now);   // 返事が届くまでは、節は 1 つも無い
+      }));
       return `「${r.text}」${r.w}x${r.h} → ${linkTarget.section} 節`;
     },
   }),
@@ -370,10 +383,7 @@ CASES.push(withFakeLand(land, {
   name: "深掘り画面は、どう変わったかを先に見せる",
   path: "/about", origin: NEXT_BASE, viewport: PC,
   async check(page, _requests, replies) {
-    await page.goto(`${NEXT_BASE}/deep?${TOYOSU}`, { waitUntil: "domcontentloaded" });
-    await waitFor(page, () => document.querySelectorAll(".frame").length > 0, "並べた絵");
-    await deepReady(page); await replies.waitForEnd();
-    const r = await page.evaluate(() => ({
+    const read = () => (!document.getElementById("readSec") ? { isBlank: true } : {
       section: [...document.querySelectorAll(".sec")].filter((e) => !e.hidden)
         .map((e) => e.querySelector("h2").textContent.trim()),
       frame: [...document.querySelectorAll(".frame__y")].map((e) => e.textContent.trim()),
@@ -381,20 +391,36 @@ CASES.push(withFakeLand(land, {
       image: document.querySelectorAll(".frame__win img").length,
       note: document.getElementById("timeNote").textContent.trim(),
       mark: !!document.querySelector(".frame__win"),
+    });
+    const verifyTime = (r) => {
+      // **順**: どう変わったか → なぜこうなった → まわり → 資料
+      must(r.section[0] === "どう変わったか", `主役が先頭に無い: ${r.section.join(" → ")}`);
+      must(r.section.indexOf("なぜこうなった") === 1, `2 番目が「なぜこうなった」でない: ${r.section.join(" → ")}`);
+      // **明治期から今まで、時の流れの向きに並ぶ**
+      //   大きい 1 枚と「現在」を並べ、ほかの年代はボタンで選ぶ（2026-12-30。Owner 判断）
+      must(r.frame.join() === "明治期,現在", `明治期と現在が並んでいない: ${r.frame}`);
+      must(r.era[0] === "明治期" && r.era.at(-1) === "現在", `年代が、明治期から現在へ並んでいない: ${r.era}`);
+      must(r.era.length >= 5, `選べる年代が少ない（${r.era.length}）`);
+      must(r.image >= r.frame.length, `絵が読み込まれていない（枠 ${r.frame.length} / 絵 ${r.image}）`);
+      // **こちらでは判定していない、と断る**
+      must(/何が写っているかは、調べていません。/.test(r.note), `絵の中身を調べていないと断っていない: ${r.note}`);
+      must(/同じ広さ/.test(r.note), `同じ広さで切り取っていると言っていない: ${r.note}`);
+    };
+    const verifyLast = (r) => must(r.section[r.section.length - 1].includes("資料"), `最後が資料でない: ${r.section.join(" → ")}`);
+    const drawn = await watchDrawn(page, read);
+    await page.goto(`${NEXT_BASE}/deep?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+    await waitFor(page, () => document.querySelectorAll(".frame").length > 0, "並べた絵");
+    await deepReady(page); await replies.waitForEnd();
+    const r = await page.evaluate(read);
+    verifyTime(r); verifyLast(r);
+    let shown = [];
+    await drawn.check("並べた絵と節の順", sameOnceShown((now) => {
+      // 節は、返事が届いた物から出る。出ている物の順は、終わりと同じ。出た節は、消えない
+      must(shown.every((name) => now.section.includes(name)), `出ていた節が消えた: ${shown.join(" → ")} ／ いま ${now.section.join(" → ")}`);
+      shown = now.section;
+      if (now.section.includes("どう変わったか")) verifyTime(now); else must(now.section[0] === "なぜこうなった", `先頭の節が違う: ${now.section.join(" → ")}`);
+      if (now.section.some((name) => name.includes("資料"))) verifyLast(now);
     }));
-    // **順**: どう変わったか → なぜこうなった → まわり → 資料
-    must(r.section[0] === "どう変わったか", `主役が先頭に無い: ${r.section.join(" → ")}`);
-    must(r.section.indexOf("なぜこうなった") === 1, `2 番目が「なぜこうなった」でない: ${r.section.join(" → ")}`);
-    must(r.section[r.section.length - 1].includes("資料"), `最後が資料でない: ${r.section.join(" → ")}`);
-    // **明治期から今まで、時の流れの向きに並ぶ**
-    //   大きい 1 枚と「現在」を並べ、ほかの年代はボタンで選ぶ（2026-12-30。Owner 判断）
-    must(r.frame.join() === "明治期,現在", `明治期と現在が並んでいない: ${r.frame}`);
-    must(r.era[0] === "明治期" && r.era.at(-1) === "現在", `年代が、明治期から現在へ並んでいない: ${r.era}`);
-    must(r.era.length >= 5, `選べる年代が少ない（${r.era.length}）`);
-    must(r.image >= r.frame.length, `絵が読み込まれていない（枠 ${r.frame.length} / 絵 ${r.image}）`);
-    // **こちらでは判定していない、と断る**
-    must(/何が写っているかは、調べていません。/.test(r.note), `絵の中身を調べていないと断っていない: ${r.note}`);
-    must(/同じ広さ/.test(r.note), `同じ広さで切り取っていると言っていない: ${r.note}`);
     return `${r.section.join(" → ")}・${r.frame.length} 枚と年代 ${r.era.length}`;
   },
 }));
@@ -497,19 +523,27 @@ CASES.push(withFakeLand(land, {
   name: "深掘り画面を直接ひらいたら、行き先を言う字にする",
   path: "/about", origin: NEXT_BASE, viewport: PC,
   async check(page, _requests, replies) {
-    await page.goto(`${NEXT_BASE}/deep?${TOYOSU}`, { waitUntil: "domcontentloaded" });
-    await deepReady(page); await replies.waitForEnd();
-    const r = await page.evaluate(() => {
+    const read = () => {
       const a = document.getElementById("back");
+      if (!a) return { isBlank: true };
       return { text: a.textContent.trim(), linkTarget: a.getAttribute("href"),
                referrer: document.referrer };
-    });
-    must(r.referrer === "", `直接ひらいたのに referrer がある: ${r.referrer}`);
-    // **見ていない場所に「もどる」とは言えない**（`CLAUDE.md` §4）
-    must(!/もどる|戻る|ひとつ前/.test(r.text), `直接ひらいたのに戻ると言っている: ${r.text}`);
-    must(/地図で見る/.test(r.text), `行き先を言っていない: ${r.text}`);
+    };
+    const verifyText = (r) => {
+      // **見ていない場所に「もどる」とは言えない**（`CLAUDE.md` §4）
+      must(!/もどる|戻る|ひとつ前/.test(r.text), `直接ひらいたのに戻ると言っている: ${r.text}`);
+      must(/地図で見る/.test(r.text), `行き先を言っていない: ${r.text}`);
+    };
     // **場所を渡す**（既定の場所へ飛ばさない）
-    must(/ll=\d/.test(r.linkTarget ?? ""), `地図へ場所を渡していない: ${r.linkTarget}`);
+    const verifyTarget = (r) => must(/ll=\d/.test(r.linkTarget ?? ""), `地図へ場所を渡していない: ${r.linkTarget}`);
+    const drawn = await watchDrawn(page, read);
+    await page.goto(`${NEXT_BASE}/deep?${TOYOSU}`, { waitUntil: "domcontentloaded" });
+    await deepReady(page); await replies.waitForEnd();
+    const r = await page.evaluate(read);
+    must(r.referrer === "", `直接ひらいたのに referrer がある: ${r.referrer}`);
+    verifyText(r); verifyTarget(r);
+    const goTarget = createForward();
+    await drawn.check("戻る口", sameOnceShown((now) => { verifyText(now); goTarget(now.linkTarget === "./" ? 0 : 1, now.linkTarget); if (now.linkTarget !== "./") verifyTarget(now); }));   // 「./」は、画面が動き出す前の行き先
     return `「${r.text}」→ ${r.linkTarget}`;
   },
 }));
