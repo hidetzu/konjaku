@@ -543,16 +543,15 @@ const start = (parts) => {
     $("sheetClose").focus();
   }
   // 一覧の中に居た人だけ、外へ戻す。戻る先の「ほか n 種」は、動いた先で消えていることがある
-  function closeSheet() {
+  function closeSheet(returnFocus = legendEl.querySelector(".legend__more button")) {
     const hadFocusInside = sheet.contains(document.activeElement);
     sheet.hidden = true;
     if (!hadFocusInside) return;
-    const returnFocus = legendEl.querySelector(".legend__more button");
     if (returnFocus?.offsetParent) return returnFocus.focus();
     card.tabIndex = -1;
     card.focus();
   }
-  $("sheetClose").addEventListener("click", closeSheet);
+  $("sheetClose").addEventListener("click", () => closeSheet());
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { closeSheet(); e.preventDefault(); } });
 
   const edgeEl = $("edge"), edgeText = $("edgeText");
@@ -570,6 +569,7 @@ const start = (parts) => {
   const paintTarget = () => currentMode === "land" || currentMode === "meiji" ? currentMode : "";
 
   function switchHeight(h) {
+    if (h === "more" && !sheet.hidden) closeSheet(tallBtn);   // 説明を上げると、一覧の入る高さが残らない。開いた口も消えるので、つまみへ戻す
     heightMode = h;
     app.dataset.tall = h; drawSave();
     tallBtn.setAttribute("aria-expanded", String(h === "more"));
