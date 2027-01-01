@@ -297,7 +297,7 @@ add("合言葉で受け取ると、件数を言い、1 件目の読み物が開�
     const settle = async (p) => {
       await loaded(page, p);
       await page.waitForFunction(() => document.getElementById("nearSec")?.hidden === false, null, { timeout: 20000 });
-      await page.waitForTimeout(1000);
+      await page.waitForEnd();   // 読み物が出たあとに続けて頼む分も、終わるまで待つ
       return [...requested].sort();
     };
     const data = (paths) => paths.filter((u) => u.startsWith("/data/")).join(" ");
@@ -321,7 +321,7 @@ add("合言葉で受け取ると、件数を言い、1 件目の読み物が開�
     must(!data(pressed[0]), `もう読めた物を、押すたびに頼んでいる: ${data(pressed[0])}`);
     return data(opened[0]);
   }, { async setup(page) {
-    requested.length = 0;
+    requested.length = 0; await watchEnd(page);
     page.on("request", (r) => { const u = new URL(r.url()); if (u.origin === NEXT_BASE && u.pathname !== "/api/events") requested.push(u.pathname + u.search); });
   } });
 }

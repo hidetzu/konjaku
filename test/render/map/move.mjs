@@ -6,6 +6,8 @@ import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto } from "../lib-map.mjs";
 import { LANDFORM, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
+import { waitUntil } from "../wait-until.mjs";
+import { placeAt } from "../../map-math.mjs";
 
 export const CASES = [];
 
@@ -453,62 +455,59 @@ CASES.push({
 });
 
 // ---- 続けて 2 回押しても、1 回と同じ ----
-//   間隔と近さの見分けは test/unit/tap.test.mjs。ここは、地図が 1 回だけ動き、1 回だけ調べること。
+//   間隔と近さの見分けは計算の検査が見る。ここは、地図が、1 回目に押した所へ 1 回だけ動き、1 回だけ調べること。
 //   1 回目で動いてきた「近く」の番号を押さないことは、ここでは見ない。
-//   狭い幅では、1 回目で板が上がる。2 回目が、地図に当たる所（別の場所へ行く）と、板を開くボタンに当たる所の、両方で見る。
+//   行き先は、押す前の地図から、検査の側の計算で先に決めておく。土地はどこも同じなので、板の高さも、押す前に決まる。
 //   場所の無い URL から始める。場所つきで開くと、狭い幅では初めから板が出ている
-for (const viewport of [SP, PC]) for (const finger of viewport === SP ? [true, false] : [false]) CASES.push({
-  name: `地図を続けて 2 回押しても、1 回と同じ所へ行き、調べるのも 1 回（幅 ${viewport.width}・${finger ? "指" : "マウス"}）`,
+const isGroundAt = (page, { x, y }) => page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button,details,a"); }, [x, y]);
+const markCenter = (page) => page.evaluate(() => { const r = document.querySelector("#map .me").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+/** 押す所と、そこを 1 回押したときに着く場所。 */
+const aimAt = async (page, { x, y }) => {
+  must(await isGroundAt(page, { x, y }), `押す所が、地図でない（この検査が何も見ていない）: ${Math.round(x)}・${Math.round(y)}`);
+  const me = await markCenter(page), { px, py, z, T } = await belowMark(page), [lon, lat] = placeAt((px + x - me.x) / T, (py + y - me.y) / T, z);
+  return { press: [x, y], goal: { lat, lon } };
+};
+/** 「ここ」から dx・dy だけ離れた所。 */
+const aimFromMark = async (page, dx, dy) => { const me = await markCenter(page); return aimAt(page, { x: me.x + dx, y: me.y + dy }); };
+for (const { finger, viewport } of [{ finger: true, viewport: SP }, { finger: false, viewport: PC }]) CASES.push(withFakeLand({
+  places: [createPlace("検査の台地", "35.6553,139.7967", { landform: LANDFORM.terrace, artificialLandform: "absent", landCover: "absent", photos: "absent", elevation: 3 })] }, {
+  name: `地図を続けて 2 回押しても、1 回と同じ所へ行き、調べるのも 1 回（${finger ? "指。2 回目が、上がってきた板のボタンに当たる" : "マウス"}）`,
   path: "/", origin: NEXT_BASE, viewport, hasTouch: finger,
-  async setup(page) { page.searched = 0;
+  setup: async (page) => { page.searched = 0;
     if (finger) await withMotion(page);   // 2 回目が、すべる途中に当たる形も見る
     page.on("request", (q) => { if (/\/api\/events$/.test(q.url()) && JSON.parse(q.postData() ?? "{}").event_type === "map_opened") page.searched++; }); },
-  async check(page) {
-    await waitAnswer(page);
-    const spot = () => page.evaluate(() => { const v = JSON.parse(sessionStorage.getItem("konjaku-place-v1") ?? "null"); return v && `${v.lat.toFixed(6)},${v.lon.toFixed(6)}`; });
-    // 「ここ」のななめ下。指は近くのボタンに吸われるので、上下左右も空いている所
-    const gap = (dx, dy, end = 24) => page.evaluate(([dx, dy, end]) => { const p = document.querySelector(".me").getBoundingClientRect(), m = document.getElementById("map").getBoundingClientRect();
-      const x = p.x + p.width / 2 + dx, ground = (x, y) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button,details,a"); };
-      for (let y = Math.max(m.top, Math.min(m.bottom, p.y + dy)), side = Math.sign(dy); (y - p.y) * side > 40; y -= 5 * side) if ([[0, 0], [end, 0], [-end, 0], [0, end], [0, -end]].every(([a, b]) => ground(x + a, y + b))) return { x, y };
-      return null; }, [dx, dy, end]);
-    const point = viewport === PC ? await gap(-60, 120) : await gap(-120, -260);
-    must(point, "地図に、押せる所が無い（この検査が何も見ていない）");
-    const click = (x, y) => (finger ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
-    const settle = async (n, caseName) => { await answerCatchesUp(page); await waitAnswer(page);
-      for (const lastPoints = Date.now() + 10000; page.searched < n && Date.now() < lastPoints;) await page.waitForTimeout(50);
-      must(page.searched === n, `${caseName}: ${page.searched} 回調べた（${n} 回のはず）`); return spot(); };
-    await settle(1, "開いた");
-    const reopen = async () => { await page.evaluate(() => sessionStorage.clear()); page.searched = 0; await page.goto(`${NEXT_BASE}/`); await waitAnswer(page); await settle(1, "開き直した"); };
-    await click(point.x, point.y); const once = await settle(2, "1 回押した");
-    // 2 回目が当たるもの。地図でなければ、見分けが無くても何も起きず、この検査は何も見ない
-    const isMapAt = (x, y) => page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e?.closest("#map") && !e.closest("button,details,a"); }, [x, y]);
+  async check(page, _requests, replies) {
+    const finishSearch = async (count, caseName) => { await replies.waitForEnd(); await waitUntil(() => page.searched, (searched) => searched === count, { label: `${caseName}: 調べた回数` }); };
+    await waitAnswer(page); await finishSearch(1, "開いた");
     const sheetLevel = () => page.evaluate(() => document.getElementById("app").dataset.tall);
-    must(await isMapAt(point.x + 4, point.y + 3), "2 回目が、地図に当たらない（この検査が何も見ていない）");
-    const levelAfterOne = await sheetLevel(), button = await page.evaluate(() => { const r = document.getElementById("tall").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-    // 元の所へ戻し、同じ所を続けて 2 回。どちらも同じ所に着く
-    await reopen();
-    await pressTwice(page, [point.x, point.y], [point.x + 4, point.y + 3], { isFinger: finger });
-    const twice = await settle(2, "続けて 2 回押した");
-    must(twice === once, `続けて 2 回押すと、1 回と違う所へ行く: ${once} → ${twice}`);
-    if (viewport !== PC) {
-      await reopen();
-      const { x, y } = button;
-      must(await isMapAt(x, y), "板が上がる前の、ボタンの所が、地図でない（この検査が何も見ていない）");
-      // ボタンが指の下へ来るのを待って、続けて押す
+    const pressAndCheck = async ({ press: [x, y], goal }, second, caseName, options) => {
+      const before = page.searched;
+      if (second) await pressTwice(page, [x, y], second, { isFinger: finger, ...options });
+      else await page.mouse.click(x, y);
+      await finishSearch(before + 1, caseName);
+      const arrived = await answerPlace(page);
+      must(isSamePlace(arrived, goal), `${caseName}: 1 回目に押した所と違う所へ行った: ${JSON.stringify(goal)} → ${JSON.stringify(arrived)}`);
+      await answerCatchesUp(page);   // 地図の真ん中も、答えの場所に在る
+    };
+    if (finger) {
+      // 板が上がったときに、開くボタンが来る所。まだ地図の所を押し、ボタンが指の下へ来るのを待って、続けて押す
+      must(await sheetLevel() === "map", "はじめから板が出ている（この検査が何も見ていない）");
+      const button = await page.evaluate(() => { const { dataset } = document.getElementById("app"); dataset.tall = "hint"; const r = document.getElementById("tall").getBoundingClientRect(); dataset.tall = "map"; return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      const aim = await aimAt(page, button);
       await page.evaluate(() => { window.presses = []; addEventListener("pointerdown", (e) => presses.push({ t: e.timeStamp, onButton: !!e.target.closest("#tall") }), true); });
-      await pressTwice(page, [x, y], [x, y], { isFinger: finger, waitBetween: () => page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest("#tall"), [x, y], { timeout: 3000 }).catch(() => {}) });
-      const [first, second] = await page.evaluate(() => presses);
-      must(second.onButton && second.t - first.t < 500, `2 回目が、続けてボタンに当たっていない（この検査が何も見ていない）: ${Math.round(second.t - first.t)}ms`);
-      await settle(2, "上がってくるボタンの所を続けて 2 回押した");
-      const level = await sheetLevel();
-      must(level === levelAfterOne, `続けて 2 回押したら、2 回目で板が開いた: ${levelAfterOne} → ${level}`);
+      await pressAndCheck(aim, aim.press, "ボタンが上がってくる所を 2 回", { waitBetween: () => page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest("#tall"), aim.press, { timeout: 3000 }).catch(() => {}) });
+      const [first, last] = await page.evaluate(() => presses);
+      must(last.onButton && last.t - first.t < 500, `2 回目が、続けてボタンに当たっていない（この検査が何も見ていない）: ${Math.round(last.t - first.t)}ms`);
+      must(await sheetLevel() === "hint", `続けて 2 回押したら、2 回目で板が開いた: ${await sheetLevel()}`);
     }
-    // 離れた所は、ふつうに受ける
-    const b = await gap(100, 80); must(b, "離れた所に、押せる所が無い（この検査が何も見ていない）");
-    await click(b.x, b.y); must(await settle(3, "離れた所を押した") !== twice, "離れた所を押しても、動かない");
-    return `${once}・1 回ずつ`;
+    // 2 回目も地図に当たる所。指では、いまの 2 回から離れた所も、ふつうに受けることを兼ねる
+    const ground = finger ? await aimFromMark(page, -100, -60) : await aimFromMark(page, -100, 80), [x, y] = ground.press;
+    must(await isGroundAt(page, { x: x + 4, y: y + 3 }), "2 回目が、地図に当たらない（この検査が何も見ていない）");
+    await pressAndCheck(ground, [x + 4, y + 3], "地図を 2 回");
+    if (!finger) await pressAndCheck(await aimFromMark(page, 100, 80), null, "離れた所を 1 回");
+    return "押した所へ、1 回ずつ";
   },
-});
+}));
 
 // ---- 押した所へ、すべって着く ----
 //   すべる速さは test/unit/tap.test.mjs。ここは時計を止めて、途中と着いた所を見る（本物の 0.2 秒は、器の速さで揺れる）
