@@ -8,7 +8,10 @@ const openMap = ({ Fake, table, wiring, send, memory, cache, saved, placeName, o
   landforms: Fake.createFakeLandforms(table), landCovers: Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), photos: Fake.createFakePhotos(),
   keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
   loadReadMonuments: async () => Fake.createFakeList("monuments"), loadReadWalks: async () => Fake.createFakeList("walks"), loadElevation: async () => Fake.createFakeElevation(),
-  searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt, savedPlaces: saved.openSavedPlaces(() => localStorage), track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
+  searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt,
+  // 控えは、検査が中身（savedPlaces）を書いたときだけ、作り物。書かなければ、本物が端末の置き場を使う
+  savedPlaces: globalThis.fakeLand.savedPlaces ? (globalThis.fakeSavedPlaces = Fake.createFakeSavedPlaces(globalThis.fakeLand.savedPlaces)) : saved.openSavedPlaces(() => localStorage),
+  track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
 });
 
 const openDeep = ({ Fake, table, wiring, deep, land, send, memory, cache, saved, outside }) => {

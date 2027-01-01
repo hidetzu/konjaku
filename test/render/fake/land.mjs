@@ -120,8 +120,8 @@ const checkList = (where, value, isRight, say) => { if (isUnread(value)) checkUn
 /** 検査 1 件に渡す物の全部。{ places, monuments, walks, addresses }。places は createPlace の返りの並び。ほかの 3 つは、使う検査だけが書く。 */
 export const createLand = (given) => {
   if (!isRecord(given)) fail("検査", "土地を渡していない");
-  const { places, monuments, walks, addresses, ...rest } = given;
-  if (Object.keys(rest).length) fail("検査", `知らない欄 ${Object.keys(rest).join("・")}（在るのは places・monuments・walks・addresses）`);
+  const { places, monuments, walks, addresses, savedPlaces, ...rest } = given;
+  if (Object.keys(rest).length) fail("検査", `知らない欄 ${Object.keys(rest).join("・")}（在るのは places・monuments・walks・addresses・savedPlaces）`);
   if (!Array.isArray(places)) fail("検査", "places が、土地の並びでない");
   for (const place of places.flat()) if (!made.has(place)) fail("検査", `places に、createPlace で作っていない物が在る: ${show(place)}`);
   if ("monuments" in given) checkList("碑", monuments, isListOf(isMonument), "{ id, point, name, disasterKind, disasterName, builtYear } の並び");
@@ -130,5 +130,6 @@ export const createLand = (given) => {
     if (!isRecord(addresses)) fail("住所検索", "検索の字ごとの形でない");
     for (const [query, value] of Object.entries(addresses)) checkList(`住所検索「${query}」`, value, isListOf(isAddress), "{ title, type, cityCode, point } の並び");
   }
+  if ("savedPlaces" in given && !isListOf((value) => isRecord(value) && [value.lat, value.lon, value.at].every(isNumber))(savedPlaces)) fail("控え", "{ lat, lon, at, … } の並びでない");
   return freeze({ ...given, places: places.flat() });
 };
