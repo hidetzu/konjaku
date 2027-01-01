@@ -36,6 +36,18 @@ const watchPending = () => {
   watch(window, "fetch", ([to]) => new URL(to.url ?? to, location.href).pathname !== "/api/events");
   for (const name of ["arrayBuffer", "blob", "json", "text"]) watch(Response.prototype, name);
   watch(window, "createImageBitmap"); watch(window.scheduler, "postTask"); watch(navigator.clipboard, "writeText");
+  // なめらかな送り。頼んでから動き出すまでが、描く番 2 回より長いことが在るので、頼んだときから、止まった知らせ（scrollend）まで数える。
+  //   数えるのは scrollTo・scrollBy・scroll だけ。scrollIntoView と、印へのリンクでの送りは、見ない
+  const watchScroll = (owner, boxOf) => { for (const name of ["scrollTo", "scrollBy", "scroll"]) { const original = owner[name]; owner[name] = function (...given) {
+    const box = boxOf(this), [first, second] = given, from = [box.scrollLeft, box.scrollTop], room = [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight];
+    const goal = (typeof first === "object" ? [first.left, first.top] : [first, second]).map((value, i) => (value === undefined ? from[i] : Math.max(0, Math.min((name === "scrollBy" ? from[i] : 0) + value, room[i]))));
+    original.apply(this, given);
+    const isSmooth = (first?.behavior ?? "auto") === "auto" ? getComputedStyle(box).scrollBehavior === "smooth" : first.behavior === "smooth";
+    if (!isSmooth || goal.every((value, i) => Math.abs(value - [box.scrollLeft, box.scrollTop][i]) < 1)) return;   // すぐ着く送りか、動かない送り
+    const id = ++last; jobs.set(id, name);
+    (box === document.scrollingElement ? document : box).addEventListener("scrollend", () => jobs.delete(id), { once: true });
+  }; } };
+  watchScroll(window, () => document.scrollingElement); watchScroll(window.Element.prototype, (element) => element);
   const locate = navigator.geolocation?.getCurrentPosition.bind(navigator.geolocation);
   if (locate) navigator.geolocation.getCurrentPosition = (done, fail, options) => {
     const id = ++last, finish = (run) => (value) => { jobs.delete(id); run?.(value); };
@@ -118,6 +130,7 @@ export const createReplies = async (page, land) => {
     /**
      * 全部終わるまで待つ。返事（作り物と通信）が返って読み終わり、短い時計と描く番が済み、動きと送りが止まり、そのあと描き直しが 1 回済むまで。
      *   止めたままの返事が在れば、終わらないので、すぐ落とす。止めたまま見るときは isHeldFine を渡す（止めた物のほかが、終わるまで待つ）。
+     *   送りは、scrollTo・scrollBy・scroll で頼んだなめらかな送りを、止まるまで待つ。scrollIntoView と、印へのリンクでの送りは、動き出す前に終わったと見ることが在る。
      *   待たない物: 1 秒より長い時計と、繰り返す時計。ほかのタブからの知らせ（storage）と、「戻る」で移る先（popstate）。そこは、出るはずの値を waitUntil で見る。
      *   時計を自分で進める検査では使えない。短い時計が、自分では鳴らない。そこでは passTime が、作り物の返事も待つ。
      */
