@@ -169,7 +169,7 @@ test("碑・散歩道・住所: 読めたときの形と、読めないとき", 
   const list = { monuments: (await real.monuments.readAll()).value.slice(0, 2), walks: (await real.walks.readAll()).value, "深川": [{ title: "東京都江東区深川", type: "address", cityCode: "", point: { lon: 139.8, lat: 35.67 } }] };
   globalThis.fakeLand = createLand({ places: [], monuments: list.monuments, walks: list.walks, addresses: { "深川": list["深川"], "まぼろし": [] } });
   const fake = createFakes();
-  assert.deepEqual(plain(await fake.monuments.readAll()), { ...plain(await real.monuments.readAll()), value: plain(list.monuments) }); assert.deepEqual(plain(await fake.walks.readAll()), plain(await real.walks.readAll()));
+  assert.deepEqual(plain(await fake.monuments.readAll()), { ...plain(await real.monuments.readAll()), value: plain(list.monuments), asOf: "2001-02-03" }); assert.deepEqual(plain(await fake.walks.readAll()), plain(await real.walks.readAll()));
   assert.deepEqual(plain(await fake.addresses.searchAddress("深川")), plain(await real.addresses.searchAddress("深川")));
   assert.deepEqual(plain(await fake.addresses.searchAddress("まぼろし")), plain(await openReal(reply([])).addresses.searchAddress("まぼろし")));
   for (const [who, { monuments, walks, addresses }] of both(reply({}, 500), { list: { error: "serverError" } })) for (const answer of [await monuments.readAll(), await walks.readAll(), await addresses.searchAddress("深川")])

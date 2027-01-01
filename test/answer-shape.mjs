@@ -13,6 +13,7 @@ const FIELDS = {
 };
 const ERRORS = { absent: ["notFound"], unreachable: ["noConnection", "timeout", "serverError", "tooManyRequests", "refused", "badResponse"] };
 // 取得先ごとの、わけの名と、状態ごとの記録の項目。null は、記録が無い。書いていない状態は、その取得先では起きない
+//   isDated は、読めたとき、いつの物かを日付で言う取得先
 //   mayLackStatus は、届いた中身を部品があとで読めないと言うので、番号の記録が無いことがある物
 const SHAPES = {
   landform: { reasons: ["noClass", "unknownCode"], ok: ["tile", "zoom", "code"], empty: ["tile", "zoom", "code"], absent: null },
@@ -23,7 +24,7 @@ const SHAPES = {
   soil: { ok: ["status"], absent: ["status"] },
   forecast: { ok: ["status"], absent: ["status"] },
   addressSearch: { mayLackStatus: true, reasons: ["noMatch"], ok: null, empty: null },
-  monuments: { ok: ["status"] },
+  monuments: { isDated: true, ok: ["status"] },
   walks: { ok: ["status"] },
 };
 const KEYS = ["asOf", "basis", "errorCode", "evidence", "reason", "source", "state", "value"];
@@ -36,7 +37,8 @@ export const findShapeFault = (answer, source) => {
   if (show(Object.keys(answer ?? {}).sort()) !== show(KEYS)) return `答えの欄が違う: ${Object.keys(answer ?? {}).join("・")}`;
   const { state, value, reason, errorCode, evidence } = answer;
   if (answer.source !== source) return `取得先の名が違う: ${show(answer.source)}`;
-  if (answer.asOf !== (shape.asOf ?? null) || answer.basis !== "measured") return `いつの物か、測った物かが違う: ${show([answer.asOf, answer.basis])}`;
+  const isRightDate = shape.isDated && state === "ok" ? /^\d{4}-\d\d-\d\d$/.test(answer.asOf) : answer.asOf === (shape.asOf ?? null);
+  if (!isRightDate || answer.basis !== "measured") return `いつの物か、測った物かが違う: ${show([answer.asOf, answer.basis])}`;
   if (state !== "unreachable" && !Object.hasOwn(shape, state)) return `起きない状態: ${show(state)}`;
   if ((value !== null) !== (state === "ok")) return `状態 ${state} と、値の在る無しが合わない`;
   if (state === "empty" ? !shape.reasons.includes(reason) : reason !== null) return `わけの名が違う: ${show(reason)}`;

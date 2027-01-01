@@ -24,7 +24,7 @@ const nearbyState = ({ states }) => N.combineStates(states.monuments, states.bor
 
 const monument = (distance, id = `m${distance}`) => ({ kind: "monument", id, point: { lon: 139, lat: 35 }, displacement: { distance, direction: "N" },
   subject: { id, name: `碑${distance}`, disasterName: "高潮<br>(1791年)", disasterKind: "高潮", builtYear: 1794, point: { lon: 139, lat: 35 } } });
-const monumentsAt = (...distances) => ({ state: "ok", value: distances.map((distance) => monument(distance)) }), noMonuments = { state: "empty", value: null };
+const monumentsAt = (...distances) => ({ state: "ok", value: distances.map((distance) => monument(distance)) }), noMonuments = { state: "empty", value: null, asOf: "2001-02-03" };
 // 境目の答え。partial は、読めない枚に、もっと近い物が在りうる
 const TO = { key: "waterBody" }, FROM = { key: "formerWater" };
 const boundary = (distance, state = "ok") => ({ state, reason: null, errorCode: state === "partial" ? "serverError" : null, value: { point: { lon: 139, lat: 35 }, displacement: { distance, direction: "SE" }, from: FROM, to: TO } });
@@ -69,7 +69,7 @@ const answer = {
   "found unknown": "found", "none unknown": "unknown", "unreachable unknown": "unreachable", "pending unknown": "pending",
   "pending found": "found", "pending none": "pending", "pending unreachable": "pending", "pending pending": "pending",
 };
-const noMonument = "500m以内に、国土地理院に登録された碑はありません";
+const noMonument = "500m以内に、国土地理院に登録された碑はありません（2001年2月3日時点）";
 // 一覧の前の字（碑が在る、境目が在る）。
 const previousText = {
   "true true": "碑があっても、この場所が被災したとは限りません。",

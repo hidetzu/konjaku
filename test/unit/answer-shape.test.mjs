@@ -9,14 +9,14 @@ const HEIGHT = { ...PIXEL, raw: "3.2", meshMeters: 5 }, EMPTY = { state: "empty"
 
 test("合っている形は、わけを返さない", () => {
   for (const [source, more] of [["landform", { evidence: READ }], ["landform", { ...EMPTY, reason: "noClass", evidence: { ...READ, code: null } }], ["landform", UNREAD], ["landCover", { asOf: "meiji", evidence: PIXEL }], ["elevation", { evidence: HEIGHT }], ["elevation", { ...EMPTY, reason: "noValue" }],
-    ["elevation", { ...UNREAD, errorCode: "badResponse", evidence: null }], ["soil", { state: "absent", value: null, errorCode: "notFound", evidence: { status: 404 } }], ["monuments", { evidence: { status: 200 } }], ["addressSearch", {}]])
+    ["elevation", { ...UNREAD, errorCode: "badResponse", evidence: null }], ["soil", { state: "absent", value: null, errorCode: "notFound", evidence: { status: 404 } }], ["monuments", { asOf: "2026-08-31", evidence: { status: 200 } }], ["addressSearch", {}]])
     assert.equal(findShapeFault(answer(source, more), source), null, `${source} ${JSON.stringify(more)}`);
 });
 
 test("約束と違う所を、1 つずつ見つける", () => {
   const { asOf, ...noDate } = answer("landform", { evidence: READ });
   for (const [source, given, why] of [
-    ["sea", answer("sea"), "知らない取得先"], ["landform", null, "答えの欄"], ["landform", noDate, "答えの欄"], ["landform", { ...noDate, asOf, more: 1 }, "答えの欄"],
+    ["sea", answer("sea"), "知らない取得先"], ["monuments", answer("monuments", { evidence: { status: 200 } }), "いつの物か"], ["landform", null, "答えの欄"], ["landform", noDate, "答えの欄"], ["landform", { ...noDate, asOf, more: 1 }, "答えの欄"],
     ["landform", answer("landCover", { evidence: READ }), "取得先の名"], ["landCover", answer("landCover", { evidence: PIXEL }), "いつの物か"], ["landform", answer("landform", { evidence: READ, basis: "estimated" }), "いつの物か"],
     ["monuments", answer("monuments", { state: "absent", value: null, errorCode: "notFound" }), "起きない状態"], ["landform", answer("landform", { state: "partial", errorCode: "timeout" }), "起きない状態"],
     ["landform", answer("landform", { value: null, evidence: READ }), "値の在る無し"], ["landform", answer("landform", { ...UNREAD, value: 1 }), "値の在る無し"],

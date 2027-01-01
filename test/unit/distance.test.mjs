@@ -31,7 +31,7 @@ test("距離の字: 「近く」の頭の 1 行も、すぐそばのときは「
 });
 
 test("距離の字: 「○以内」の範囲は、ちょうどの km なら小数を付けない。測った距離には付ける", () => {
-  assert.deepEqual([500, 1000, 1500, 5000].map((m) => MONUMENT.absent(m).split("以内")[0]), ["500m", "1km", "1.5km", "5km"]);
+  assert.deepEqual([500, 1000, 1500, 5000].map((m) => MONUMENT.absent({ rangeM: m, asOf: "2026-08-31" }).split("以内")[0]), ["500m", "1km", "1.5km", "5km"]);
   assert.equal(MONUMENT.fromHere(5000), "ここから 5.0km");
 });
 
@@ -45,4 +45,10 @@ test("方角の字: 知らない方角（番号・無し・知らない字）な
     assert.match(known, /東へ 110m/);
     for (const direction of [2, null, undefined, "東", "toString"]) assert.equal(line({ bearing: direction, m: 110 }), known.replace("東へ ", ""), `${direction}`);
   }
+});
+
+test("碑が無いときの字: 範囲と、誰の登録かと、いつの時点かを言う。日付は、月も日も 0 を付けない", () => {
+  const sentenceOf = (rangeM, asOf) => MONUMENT.absent({ rangeM, asOf });
+  assert.equal(sentenceOf(500, "2026-08-31"), "500m以内に、国土地理院に登録された碑はありません（2026年8月31日時点）");
+  assert.equal(sentenceOf(5000, "2027-01-01"), "5km以内に、国土地理院に登録された碑はありません（2027年1月1日時点）");
 });

@@ -52,6 +52,7 @@ const sortByDistance = (items) => [...items].sort((a, b) => a.displacement.dista
  * @property {() => Promise<import("../answer.js").Answer<Monument[]>>} readAll  全国の碑
  *   unreachable: 読めない。1 つでも形が崩れていれば、全部。わけは errorCode
  *   empty と absent は無い。近くに無いことは、選ぶ側が言う
+ *   asOf は、国土地理院から取り込んだ日（"2026-01-31" の形）。読めたときは必ず在る
  */
 
 /** 探す範囲（m）と、出す数。nearby は地図の「近く」、detail はくわしく画面。 */

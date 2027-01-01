@@ -99,12 +99,12 @@ addCase("読めないときは「無い」と言わず、押せば調べ直し�
 addCase("碑が無く、境目が分からないときは、碑の 1 文と出典だけになり、前の場所の字も「無い」も出さない", async (page) => {
   await both(page);
   const r = await page.evaluate(() => {
-    const before = near.innerText, answer = { monument: { state: "empty", value: null }, border: { state: "empty", reason: "noLandformHere", value: null } };
+    const before = near.innerText, answer = { monument: { state: "empty", value: null, asOf: "2001-02-03" }, border: { state: "empty", reason: "noLandformHere", value: null } };
     showNearby(answer);
     return { before, headline: KonjakuNearbyWords.fit(findNearby({ monuments: answer.monument, border: answer.border, walk: { state: "empty", value: null } }))?.lead, list: near.innerText.trim(), buttons: near.querySelectorAll("button").length };
   });
   must(r.before.includes("復興記念碑"), "前の場所の字が出ていない（この検査が何も見ていない）");
-  must(r.headline === "500m以内に、国土地理院に登録された碑はありません", `答えの段の字が違う: ${r.headline}`);
+  must(r.headline === "500m以内に、国土地理院に登録された碑はありません（2001年2月3日時点）", `答えの段の字が違う: ${r.headline}`);
   must(r.list === "出典 国土地理院「自然災害伝承碑」" && !r.buttons, `一覧に、出典のほかのものが在る: ${JSON.stringify(r)}`);
   return `${r.headline}・${r.list}`;
 });

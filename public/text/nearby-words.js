@@ -41,7 +41,7 @@ const nearbyText = {
 };
 
 // found は「近く」の知らせ（NearbyFound）。碑も境目も無いときは null（帯から「近く」を外すので、無いとも言わない）。
-const nearby = ({ states: { monuments, border }, items: found, isNearestCertain }) => {
+const nearby = ({ states: { monuments, border }, answers, items: found, isNearestCertain }) => {
   const A = KonjakuAnswer, W = nearbyText, state = combineStates(monuments, border);
   if (state === "none") return null;
   const items = found.map(({ id, kind, displacement: { distance: m, direction: bearing }, subject }) => kind === "border"
@@ -60,7 +60,7 @@ const nearby = ({ states: { monuments, border }, items: found, isNearestCertain 
   return {
     heading: W.heading,
     shortNote: nearest ? (isNearestCertain ? W.closest : W.closestLoaded)[nearest.kind]({ bearing: nearest.displacement.direction, m: nearest.displacement.distance })
-      : saysNoMonument ? A.MONUMENT.absent(monumentRange.radius) : null,
+      : saysNoMonument ? A.MONUMENT.absent({ rangeM: monumentRange.radius, asOf: answers.monuments.asOf }) : null,
     note: monuments === "found" ? [A.MONUMENT_NOTE] : [],
     items,
     remark: monuments === "found" ? W.howToShow({ rangeM: monumentRange.radius, count: monumentRange.limit }) : null,

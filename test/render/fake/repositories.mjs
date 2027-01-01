@@ -191,7 +191,12 @@ export const createFakeGround = () => {
  * 碑と散歩道。場所は受け取らない。
  * @returns {import("../../../public/domain/nearby/nearby.js").MonumentRepository | import("../../../public/domain/nearby/nearby.js").WalkRepository}
  */
-export const createFakeList = (name) => deliver(name, { readAll: async (plan) => answerOf(orBroken(plan, readField(globalThis.fakeLand, name, "検査")), (value) => value, { source: name, evidence: READ }) });
+// 取り込んだ日。配っている控えの日とは、わざと違える
+const AS_OF = { monuments: "2001-02-03" };
+export const createFakeList = (name) => deliver(name, { readAll: async (plan) => {
+  const answer = answerOf(orBroken(plan, readField(globalThis.fakeLand, name, "検査")), (value) => value, { source: name, evidence: READ });
+  return answer.state === "ok" ? { ...answer, asOf: AS_OF[name] ?? null } : answer;
+} });
 
 /** @returns {import("../../../public/domain/place/address-candidates.js").AddressRepository} */
 export const createFakeAddresses = () => deliver("addresses", {

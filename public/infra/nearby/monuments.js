@@ -12,9 +12,10 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuMonument
 
+import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuPoint from "../../domain/point/point.js";
 
-const { createPoint } = KonjakuPoint;
+const { createAnswer } = KonjakuAnswerType, { createPoint } = KonjakuPoint;
 
 /** @typedef {import("../../domain/nearby/nearby.js").Monument} Monument */
 
@@ -34,11 +35,23 @@ const unpackBundle = (d) => {
   return monuments.every(({ point }) => point) ? monuments : null;
 };
 
+// 取り込んだ日（at）。「無い」と言うときに要るので、日付でなければ、束ごと読めないことにする
+const isDate = (text) => typeof text === "string" && /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(text);
+const toDatedMonuments = (bundle) => {
+  const monuments = unpackBundle(bundle);
+  return monuments && isDate(bundle.at) ? { monuments, asOf: bundle.at } : null;
+};
+
 /**
  * @param {{ readOutside: (url: string, options: import("../outside-reader.js").ReadOptions) => Promise<import("../../domain/answer.js").Answer<any>> }} ports
  * @returns {import("../../domain/nearby/nearby.js").MonumentRepository}
  */
-const createMonuments = ({ readOutside }) => ({ readAll: () => readOutside(bundlePath, { source: "monuments", parse: unpackBundle }) });
+const createMonuments = ({ readOutside }) => ({
+  readAll: async () => {
+    const found = await readOutside(bundlePath, { source: "monuments", parse: toDatedMonuments });
+    return found.value ? createAnswer({ source: "monuments", value: found.value.monuments, asOf: found.value.asOf, evidence: found.evidence }) : found;
+  },
+});
 
 export { createMonuments, unpackBundle };
 globalThis.KonjakuMonument = { createMonuments, unpackBundle };   // globalThis から引いている側（検査）のための橋
