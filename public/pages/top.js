@@ -374,7 +374,7 @@ const start = (parts) => {
     const nearestWater = shown && findWater(shown);
     if (!nearestWater) return;
     shown = { ...shown, nearestWater };
-    announced.place.delete(shown.signal);   // 見出しが替わるので、もう 1 度読む
+    toldAt.set(shown.signal, { ...toldAt.get(shown.signal), place: false });   // 見出しが替わるので、もう 1 度読む
     drawPlace();
     answerNotice.put(shown.signal, { nearestWater });
   }
@@ -627,7 +627,7 @@ const start = (parts) => {
     clearCounts();   // 凡例に、前の見かたの色を残さない
     legendEl.replaceChildren();
     nearby.show(m === "near"); showWaterLayer();
-    drawPlace(); drawLegend(); syncPhoto(); reportToBar();
+    drawPlace({ isSilent: !!findEraNow() }); drawLegend(); syncPhoto(); reportToBar();
     // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
     if (isNarrow && m === "near" && heightMode === "map") raise();
     memorize(); layoutAim(); showView();
@@ -642,12 +642,13 @@ const start = (parts) => {
   //   まだ分からないうちは、前の帯と年代を出したままにする（消して、また出さない）。
   let selectedEra = null;
   const isPhotoMode = () => currentMode === "photo";
+  const hasPhotoAnswer = () => isPhotoMode() && !!mode?.photo.state && mode.photo.state !== "pending";
+  const findEraNow = () => (hasPhotoAnswer() ? KonjakuEraNames.findEraToShow(photoHistory, selectedEra) : null);
   function syncPhoto() {
-    const state = mode?.photo.state;
-    if (!isPhotoMode() || !state || state === "pending") return;
-    const next = KonjakuEraNames.findEraToShow(photoHistory, selectedEra);
+    if (!hasPhotoAnswer()) return;
+    const next = findEraNow();
     if (next?.key !== era?.key) setEra(next);
-    if (next) { fitBar(); announce(KonjakuAnswer.photoNow(next)); }
+    if (next) { fitBar(); speakEra(next); }
   }
   // 年代 1 つの幅。7 つ並ぶなら 7 等分。並ばなければ 44px を割らずに横へ送り、
   //   端の札が半分ほど見えるように少し広げる（続きが在ることが、見て分かるように）。
@@ -717,7 +718,7 @@ const start = (parts) => {
     hits.hidden = next.state.kind !== "choosing";
     if (!hits.hidden && next.state !== before.state)
       hits.innerHTML = next.state.items.map(({ title }, i) => `<li role="option"><button type="button" data-i="${i}">${esc(title)}</button></li>`).join("");
-    if (note !== KonjakuFind.selectNote(before)) writeNote({ isNews: note !== before.notice });   // 前からの断りに戻っただけなら、もう読み上げない
+    if (note !== KonjakuFind.selectNote(before)) writeNote({ isNews: note !== before.notice && note?.kind !== "landUnread" });   // 前からの断りに戻っただけなら、もう読み上げない。地形を読めない断りは、見出しと一緒に読む
   }
   // 読み上げは、この 1 行だけ。板ごと読ませると、高さや見かたを替えるたびに全部読まれる。
   const announce = (text) => { voice.textContent = text; };
@@ -782,11 +783,20 @@ const start = (parts) => {
   const putText = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
   const putHtml = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
   const toRow = (row) => (!row ? "" : row.isMissing ? `<span class="none">${esc(row.text)}</span>` : `${row.name && `<b>${esc(row.name)}</b>`}${esc(row.text)}`);
-  // もう読み上げた場所（signal）。答えと「近く」を、それぞれ 1 度ずつ
-  const announced = { place: new WeakSet(), nearby: new WeakSet() };
+  // 場所（signal）ごとの、もう読み上げた物
+  const toldAt = new WeakMap();
+
+  const speak = ({ retry, ...now }) => {
+    const isShown = KonjakuFind.selectNote(finding)?.kind === "landUnread";   // 現在地を待つあいだなど、見えていない断りは読まない
+    const said = KonjakuHeadline.selectVoice(toldAt.get(shown?.signal) ?? {}, { ...now, retry: isShown ? retry : "" });
+    if (shown) toldAt.set(shown.signal, said.told);
+    if (said.text) announce(said.text);
+  };
+  const speakEra = (era) => speak({ voiceKey: "era", voice: KonjakuAnswer.photoNow(era), retry: placeText().retry });
 
   // 板を、いまの答えから丸ごと描く。前に何が出ていたかは見ない
-  function drawPlace(eraKey) {
+  //   isSilent は、すぐあとに写真の年代を読むとき。同じ欄に続けて書くと、先の字が聞こえない
+  function drawPlace({ eraKey, isSilent = false } = {}) {
     const view = viewNow(eraKey), text = KonjakuHeadline.toPlaceText(view);
     introduce();
     putText(glossSrcEl, text.label);
@@ -812,8 +822,7 @@ const start = (parts) => {
     shareBtn.hidden = !view.canShare; tallBtn.hidden = !view.canExpand;
     const link = view.link && KonjakuPlaceArg.placeLink(view.link);
     deepLink.hidden = !link; if (link) deepLink.href = "./deep" + link;
-    const read = shown && announced[view.voiceKey];
-    if (read && !read.has(shown.signal)) { read.add(shown.signal); announce(text.voice); }
+    if (shown && !isSilent) speak({ voiceKey: view.voiceKey, voice: text.voice, retry: text.retry, isHeadless: isPhotoMode() });
   }
 
   // 答えが 1 つ届くたびに呼ばれる。地形が届くまでは、前の答えを丸ごと残す
@@ -829,10 +838,8 @@ const start = (parts) => {
       isPending = !isSamePoint(found.point, camera.point());   // 待つ間に、また動かしていることがある
     }
     if (found.photoHistory && !before?.photoHistory) drawPhotos();
-    const { retry } = placeText(), sayRetry = () => { if (retry && !prevRetry && !found.signal.aborted && shown?.signal === found.signal) showFinding(KonjakuFind.failLand(KonjakuFind.startPlaceAnswer(finding))); };
-    // 読み上げは、あとに書いた物が残る。「成り立ち」と「近く」では断りが、ほかでは見出しが残る
-    //   「近く」の見出しは、頼まずに決まるときも、この処理のすぐあとに出る。断りは、それを待ってから
-    if (currentMode === "near") { drawPlace(); setTimeout(sayRetry); } else if (currentMode === "land") { drawPlace(); sayRetry(); } else { sayRetry(); drawPlace(); }
+    if (placeText().retry && !prevRetry) showFinding(KonjakuFind.failLand(KonjakuFind.startPlaceAnswer(finding)));   // 読み上げるのは、見出しと一緒に drawPlace
+    drawPlace();
     if (isNewPlace) mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     if (isNewPlace || (currentMode === "meiji" && found.landCover !== before.landCover)) drawLegend();   // どれが「ここ」か
     if (isNewPlace || found.border !== before.border) placeBorder(viewport);
@@ -874,7 +881,7 @@ const start = (parts) => {
       b.addEventListener("click", () => {
         selectedEra = b.dataset.era;
         setEra(remaining.find((e) => e.key === selectedEra));
-        guidance = ""; restate(); fitBar(); announce(KonjakuAnswer.photoNow(era));
+        guidance = ""; restate(); fitBar(); speakEra(era);
       });
     syncPhoto();
   }
@@ -894,7 +901,7 @@ const start = (parts) => {
       b.setAttribute("aria-pressed", String(b.dataset.era === era?.key));
     eraNote.hidden = !era;
     legendEl.hidden = !!era;
-    if (!era) drawLegend(); else drawPlace(era.key);
+    if (!era) drawLegend(); else drawPlace({ eraKey: era.key, isSilent: true });
     drawEraNote();   // 前の断りを残したまま、板の高さを測らない
     showView();
   }
