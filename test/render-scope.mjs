@@ -46,7 +46,9 @@ const NO_RENDER = [/^docs\//, /^\.claude\//, /^[^/]+\.md$/, /^\.github\/ISSUE_TE
   /^test\/repository-check\.mjs$/, /^test\/source-live-check\.mjs$/, /^test\/png\.mjs$/, /^test\/answer-shape\.mjs$/,
   /^test\/vector-live-check\.mjs$/,
   // 触ったファイルから選んで流す道具と、前と後を比べる道具。手元で使う（字の読み分けだけは、静的検査も使う）
-  /^test\/(?:related|compare-screens|compare-scenes|review-diff|code-text)\.mjs$/];
+  /^test\/(?:related|compare-screens|compare-scenes|review-diff|code-text)\.mjs$/,
+  // 文書の道と呼び名の一覧。静的検査だけが読む
+  /^test\/documents\.mjs$/];
 
 // **suite を名指しできるもの。**ここに無いものは全部に倒す。
 // **どちらの画面が読むかは、HTML を数えて決めた**（2026-08-22。hidetzu/konjaku#190）。

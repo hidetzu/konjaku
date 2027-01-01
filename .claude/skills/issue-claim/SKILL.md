@@ -5,7 +5,7 @@ description: Before starting an issue, check that no other worktree or clone, no
 
 # Claim an issue
 
-⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)), which is for work
+⚠ **This belongs to the roles layer** (進め方の決まり), which is for work
 split across sessions. ⚠ **One session doing one issue on its own does not need it.**
 
 ⚠ **Two sessions on one issue means one of them is wasted and the PRs collide.** ⚠ **So check, and take it, before
@@ -48,7 +48,7 @@ Local lock first, then the label, then a comment `issue-claim: <worktree> starte
   (the lock is already yours, so only the GitHub half repeats).
 - Be on a branch before claiming; a detached HEAD puts `(detached)` in the comment.
 
-**When a dispatcher hands the issue to a worker** (`rules/roles.md`): the dispatcher claims from its own clone and
+**When a dispatcher hands the issue to a worker** (進め方の決まり): the dispatcher claims from its own clone and
 releases at merge or when it drops the issue, so that claim and release stay in one session. The worker never claims.
 
 ## 3. Release

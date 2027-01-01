@@ -41,7 +41,7 @@ export const PHOTO_ROUTE = "**://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/**";
 // ---- 年代ごとの応答を作る道具 ----
 // 「その年代のタイルは在るが、この地点は撮影範囲の外」＝真っ白なタイルを組み立てる。
 // 白い画像をファイルとして置かない。fixture を置くと「画素を実際に読んで判定する」
-//   という主張が、置いた画像に対する主張に化ける（CLAUDE.md の懸念そのもの）。
+//   という主張が、置いた画像に対する主張に化ける。
 //   ここで組み立てて、page.route の応答にだけ使う。
 export const pngOf = (size, fill, speckle = false) => {
   const stride = size * 3 + 1;                 // 1行 = フィルタ種別1バイト + RGB

@@ -7,7 +7,7 @@
 # path (a waiting loop's bash, sleep, make, a long run).
 # What it ignores: this script, its ancestors and its descendants.
 # Output and exit: nothing and 0 if nothing is left. Otherwise one "pid command" line each, and 1. Misuse is 64.
-# ⚠ Stopping them is the worker's job (rules/roles.md, "Before finishing"), and whoever takes the work looks again (pr-handoff § 1). There is no kill here, on purpose.
+# ⚠ Stopping them is the worker's job (進め方の決まり, "Before finishing"), and whoever takes the work looks again (pr-handoff § 1). There is no kill here, on purpose.
 set -u
 export LC_ALL=C
 

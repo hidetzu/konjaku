@@ -1,13 +1,13 @@
 ---
 name: dispatch
-description: How a dispatcher hands an issue to a worker (an agent in its own clone) - check overlap, claim, draft the brief, add the substance, start the Agent. Use before starting any worker, on "hand #N to a worker", "run these in parallel". Belongs to the roles layer (rules/roles.md).
+description: How a dispatcher hands an issue to a worker (an agent in its own clone) - check overlap, claim, draft the brief, add the substance, start the Agent. Use before starting any worker, on "hand #N to a worker", "run these in parallel". Belongs to the roles layer (進め方の決まり).
 ---
 
 # Hand an issue to a worker
 
-⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)): ⚠ **not used when the shared rules it points to cannot be read.**
-⚠ **It does not restate the worker's rules: the brief names `rules/roles.md` ("Worker contract") and the worker reads it.**
-To add a rule, edit `roles.md`.
+⚠ **This belongs to the roles layer** (進め方の決まり): ⚠ **not used when the shared rules it points to cannot be read.**
+⚠ **It does not restate the worker's rules: the brief names 進め方の決まり ("Worker contract") and the worker reads it.**
+To add a rule, edit it there.
 
 Run the scripts from the dispatcher's own clone. They need `gh` (logged in).
 
@@ -17,7 +17,7 @@ Run the scripts from the dispatcher's own clone. They need `gh` (logged in).
 ## 0. Is the issue ready
 
 Conditions for the `ready-for-ai` label. Only a person puts it on. They also hold when one session does the work alone
-(`rules/owner-decisions.md`), even where the rest of this file is not used. Read the issue and all its comments first.
+(進め方の決まり, "1 つのセッションで進めるとき"), even where the rest of this file is not used. Read the issue and all its comments first.
 
 付けてよいのは、次がそろうときだけ。AI は判定（YES か NO と、足りないもの）までを返す。
 
@@ -86,4 +86,4 @@ worker's rules in.** Give the worker its own clone, beside the others (see above
 the path: ⚠ **it works only there.** Tell it where the shared rules are
 too: they are not in this repository. A **design** worker only reads, so it needs no clone of its own.
 
-When the worker reports, take its PR with [`pr-handoff`](../pr-handoff/SKILL.md).
+When the worker reports, take its PR with `pr-handoff`.

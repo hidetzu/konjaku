@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
+import { DOC } from "../documents.mjs";
 import { findNearbyWith, loadScript, readOutsideFrom, readOutsideWith } from "../unit/lib.mjs";
 import { placeAt, tilePosition } from "../map-math.mjs";
 import { ARCHIVE, README, oneSentence, compare, diff, gather, makeGet, tileId } from "../../scripts/walk-landmarks.mjs";
@@ -60,19 +61,19 @@ const monument = new Map();
 
 { // 出典。3 か所のどれが抜けても落ちる
   const failures = [], name = "国土地理院最適化ベクトルタイル";
-  const row = read("LICENSES.md").split("\n").find((l) => l.startsWith("| `data/walk.json`")) ?? "";
+  const row = read(DOC.licenses.path).split("\n").find((l) => l.startsWith("| `data/walk.json`")) ?? "";
   const provide = text.walk(findNearbyWith(page, { walk: (await openWalks(readOutsideFrom(async () => D))).peek({ lon: 139.7996, lat: 35.6718 }) })).credit.join("");
-  for (const [spot, text] of [["LICENSES.md の表", row], ["データの note", D.note], ["画面に渡す中身", provide]]) {
+  for (const [spot, text] of [["権利の表", row], ["データの note", D.note], ["画面に渡す中身", provide]]) {
     if (!text.includes(name)) failures.push(`${spot}に「${name}」が無い`);
     if (!text.includes(D.fetched)) failures.push(`${spot}に、取った日 ${D.fetched} が無い`);
     if (!/今昔が選/.test(text) || !/直し/.test(text)) failures.push(`${spot}に、加工したことと加工した人が無い`);
   }
   // 見えていることは、実描画が見る
-  verdict("散歩道の出典は、LICENSES.md・データの note・画面の 3 か所にある", failures);
+  verdict("散歩道の出典は、権利の表・データの note・画面の 3 か所にある", failures);
 }
 
 { // SPEC の数
-  const m = read("docs", "SPEC.md").match(/`data\/walk\.json` の \*\*(\d+) 本・(\d+) か所\*\*/);
+  const m = read(DOC.spec.path).match(/`data\/walk\.json` の \*\*(\d+) 本・(\d+) か所\*\*/);
   m && +m[1] === D.walks.length && +m[2] === all.length ? ok("SPEC の散歩道の数は、データと同じ")
     : bad(`SPEC の散歩道の数が、データ（${D.walks.length} 本・${all.length} か所）と違う`);
 }

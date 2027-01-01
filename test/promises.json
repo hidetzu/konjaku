@@ -79,8 +79,8 @@
     "unchecked": ["いつ陸になったか、いつ変わったか", "答えの確率、確からしさ", "土地利用の年度差で「変わった」", "建物の建った年", "土地条件図の区分", "「年が分かるもの」だけの印", "いまの地形に「昔は」「もとは」", "地盤と揺れのほかの「安全」「危険」"] },
   { "id": "静的: 出典", "promise": "地理院タイルを使う画面に、出典の字が在る", "checks": [
     { "file": "test/check/credit.mjs", "name": "地理院タイルを読んでいるのに、⚠ 出典表記が無い" } ] },
-  { "id": "静的: ライセンス", "promise": "配るデータは、全部 LICENSES.md に条件つきで載せる", "checks": [
-    { "file": "test/check/credit.mjs", "name": "件は、全部 LICENSES.md に条件つきで載っている" } ] },
+  { "id": "静的: ライセンス", "promise": "配るデータは、全部 権利の表に条件つきで載せる", "checks": [
+    { "file": "test/check/credit.mjs", "name": "件は、全部 権利の表に条件つきで載っている" } ] },
   { "id": "静的: タグ", "promise": "外から来た字が、タグにならない", "checks": [
     { "file": "test/check/safety.mjs", "name": "箇所で、外部の受け皿" },
     { "file": "test/render/every/esc-missing.mjs", "name": "タグにならずに読める" } ] },
