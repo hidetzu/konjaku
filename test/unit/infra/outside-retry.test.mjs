@@ -151,24 +151,11 @@ test("30 枚の続き: 1 度だめなら、読めるまで自動をしない。�
   }
 });
 
-test("取りやめ: 待つ全員が要らなくなれば、2 回目は頼まない。1 人でも要るか、あとから要る人が来れば頼む", async () => {
-  const cases = { "1 人だけで、やめた": [[true], false, 1], "2 人とも、やめた": [[true, true], false, 1], "片方だけ、やめた": [[true, false], false, 2], "合図を渡さない人が居る": [[true, null], false, 2], "やめたあとに、また頼まれた": [[true], true, 2] };
-  for (const [name, [people, comesLater, count]] of Object.entries(cases)) {
-    const { clock, asked, read } = open(() => "cut"), stops = people.map((stopsLater) => (stopsLater === null ? null : new AbortController()));
-    const readings = stops.map((stop) => read("枚", stop ? { signal: stop.signal } : {}));
-    await clock.advance(500);
-    people.forEach((stopsLater, i) => { if (stopsLater) stops[i].abort(); });
-    if (comesLater) read("枚");
-    await clock.advance(5000);
-    assert.deepEqual([asked.length, readings[0].answer], [count, "noConnection"], name);
-  }
-});
-
-test("取りやめ: 先の 1 枚が試さずに終わったら、次の 1 枚だけが試す。だめだったことにはしない", async () => {
-  const stop = new AbortController(), { clock, asked, read } = open(() => "cut");
-  read("枚1", { signal: stop.signal }); ["枚2", "枚3"].forEach((name) => read(name));
-  await clock.advance(500); stop.abort(); await clock.advance(5000);
-  assert.deepEqual(asked.slice(3), ["1000 枚2"]);
+test("同時の枚: 先の 1 枚が、残りが足りず試さずに終わったら、次の 1 枚だけが試す。だめだったことにはしない", async () => {
+  const { clock, asked, read } = open((url) => ["cut", url === "枚1" ? 5500 : 3500]);
+  read("枚1"); await clock.advance(2000);
+  ["枚2", "枚3"].forEach((name) => read(name)); await clock.advance(20_000);
+  assert.deepEqual(asked, ["0 枚1", "2000 枚2", "2000 枚3", "6500 枚2"]);
 });
 
 test("場所を移ったあと: 前の場所の分で増えるのは、取得先ごとに多くて 1 回。いまの場所の分も、合わせて数える", async () => {

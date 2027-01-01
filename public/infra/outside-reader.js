@@ -39,7 +39,6 @@ const toExceptionCode = (error) => {
  * @property {"json" | "text" | "blob"} [as]
  * @property {(body: unknown) => unknown} [parse]  中身を値にする。形が違えば投げる。値が無い（null）のも、形の違い
  * @property {(response: Response) => boolean | Promise<boolean>} [isNotFound]  その断りが「無い」という答えか。約束の在る取得先だけが渡す
- * @property {AbortSignal} [signal]  もう要らなくなった合図。待つ全員が要らなくなれば、自動では頼まない。出した頼みは止めない
  */
 
 /**
@@ -76,15 +75,15 @@ const createOutsideReader = ({ fetch, timeoutMs, retry = null, clock = systemClo
   // probes は、先に 1 つだけ試している取得先。終わると、読めたかを返す。試さずに終われば null
   const stopped = new Set(), probes = new Map();
   const shouldRetry = (answer) => canRetry(answer) && retryPolicyOf(answer.errorCode) === "auto";
-  const readAgain = async (first, { source, ask, deadline, isWanted }) => {
+  const readAgain = async (first, { source, ask, deadline }) => {
     let readyAt = clock.now() + retry.waitMs;
-    const canAsk = () => !stopped.has(source) && isWanted() && deadline - Math.max(clock.now(), readyAt) >= MIN_LEFT_MS;
+    const canAsk = () => !stopped.has(source) && deadline - Math.max(clock.now(), readyAt) >= MIN_LEFT_MS;
     // 頼まずに終われば null
     const run = async () => {
       let last = null;
       for (let i = 0; i < retry.count && canAsk() && shouldRetry(last ?? first); i++) {
         await clock.wait(Math.max(0, readyAt - clock.now()));
-        if (!canAsk()) break;   // 待つ間に、要らなくなるか、ほかの 1 つがだめだった
+        if (!canAsk()) break;   // 待つ間に、ほかの 1 つがだめだった
         last = await ask(Math.floor(deadline - clock.now()));   // 時間切れの合図は、整数しか受けない所が在る
         readyAt = clock.now() + retry.waitMs;
       }
@@ -102,7 +101,7 @@ const createOutsideReader = ({ fetch, timeoutMs, retry = null, clock = systemClo
     probes.set(source, probing.then((last) => last && !canRetry(last)));
     return await probing ?? first;
   };
-  const readOnce = async (url, options, isWanted) => {
+  const readOnce = async (url, options) => {
     const { source } = options, deadline = retry && clock.now() + timeoutMs;
     const ask = async (limitMs) => {
       const answer = await request(url, limitMs, options);
@@ -110,13 +109,11 @@ const createOutsideReader = ({ fetch, timeoutMs, retry = null, clock = systemClo
       return answer;
     };
     const first = await ask(timeoutMs);
-    return retry && shouldRetry(first) ? readAgain(first, { source, ask, deadline, isWanted }) : first;
+    return retry && shouldRetry(first) ? readAgain(first, { source, ask, deadline }) : first;
   };
 
   // answers の並びは、使った順。readable は、そのうちの読めた物。途中の物と「無い」は、数えず、忘れない
   const answers = new Map(), readable = new Set();
-  // 読んでいる途中の住所 → 待つ人の合図。合図を渡さない人は、いつまでも要る
-  const waiting = new Map();
   // 画面が出している物は、画面が自分で持っているので、ここで忘れても消えない
   const forgetOldest = () => {
     for (const url of answers.keys()) {
@@ -127,11 +124,7 @@ const createOutsideReader = ({ fetch, timeoutMs, retry = null, clock = systemClo
   return {
     /** @param {string} url @param {ReadOptions} options @returns {Promise<import("../domain/answer.js").Answer<unknown>>} */
     read(url, options) {
-      if (!answers.has(url)) waiting.set(url, []);
-      const signals = waiting.get(url);
-      signals?.push(options.signal);
-      const reading = answers.get(url) ?? readOnce(url, options, () => signals.some((signal) => !signal?.aborted)).then((answer) => {
-        waiting.delete(url);
+      const reading = answers.get(url) ?? readOnce(url, options).then((answer) => {
         if (canRetry(answer)) answers.delete(url);
         else if (answer.state === "ok") { readable.add(url); forgetOldest(); }
         return answer;
