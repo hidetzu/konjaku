@@ -9,8 +9,7 @@ const openMap = ({ Fake, table, wiring, send, memory, cache, saved, placeName, o
   keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
   loadReadMonuments: async () => Fake.createFakeList("monuments"), loadReadWalks: async () => Fake.createFakeList("walks"), loadElevation: async () => Fake.createFakeElevation(),
   searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt,
-  // 控えは、検査が中身（savedPlaces）を書いたときだけ、作り物。書かなければ、本物が端末の置き場を使う
-  savedPlaces: globalThis.fakeLand.savedPlaces ? (globalThis.fakeSavedPlaces = Fake.createFakeSavedPlaces(globalThis.fakeLand.savedPlaces)) : saved.openSavedPlaces(() => localStorage),
+  savedPlaces: Fake.openSavedPlaces(() => saved.openSavedPlaces(() => localStorage)),
   track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
 });
 
@@ -27,6 +26,17 @@ const openDeep = ({ Fake, table, wiring, deep, land, send, memory, cache, saved,
   return drawDeep;
 };
 
+// 保存一覧と受け取り。作り物は控えだけ。合言葉の口は、本物が今昔のサーバーへ頼む（返すのは検査）
+const openList = ({ Fake, page, readWide, share, text, handoff, received, fetching, send, saved }) => {
+  const { deposit } = handoff.createHandoffApi({ timeoutMs: fetching.HANDOFF_CODE_TIMEOUT_MS });
+  page.start({ saved: Fake.openSavedPlaces(() => saved.openSavedPlaces(() => localStorage)), received: received.createReceivedMemory(() => sessionStorage),
+    sharePlaces: share.createSharePlaces({ pack: text.packPlaces, deposit, origin: location.origin, onIssueError: (error) => console.warn("合言葉を出せない:", error) }), track: send.track, readWide });
+};
+const openTake = ({ Fake, page, text, handoff, received, fetching, send, saved }) => page.start({
+  saved: Fake.openSavedPlaces(() => saved.openSavedPlaces(() => localStorage)), received: received.createReceivedMemory(() => sessionStorage),
+  handoff: handoff.createHandoffApi({ timeoutMs: fetching.HANDOFF_CODE_TIMEOUT_MS }), unpackPlaces: text.unpackPlaces, track: send.track,
+});
+
 const TABLE = readFileSync(new URL("../../../public/data/landform.json", import.meta.url), "utf8");
 // 名を付けて受け取る部品と、読むだけの部品
 const createEntry = (open, parts, others, result = "") => [
@@ -36,8 +46,11 @@ const createEntry = (open, parts, others, result = "") => [
   'document.documentElement.dataset.started = "";',   // 最後まで動いた印
 ].join("\n");
 const SHARED = { Fake: "/entries/fake-repositories.js", send: "/infra/measure/measure-send.js", memory: "/infra/place/place-memory.js", cache: "/infra/tab-cache.js", saved: "/infra/saved/saved-places.js", outside: "/infra/verify.js" };
+const HANDOFF = { handoff: "/infra/saved/handoff-api.js", received: "/infra/saved/received-memory.js", text: "/infra/saved/places-text.js", fetching: "/infra/static-json.js" };
 /** 本番の入口の住所 → 代わりに配る字。くわしく画面の入口は、広い幅の保存一覧画面が drawDeep を受け取る */
 export const FAKE_ENTRIES = {
   "/entries/index-entry.js": createEntry(openMap, { wiring: "/pages/map-wiring.js", placeName: "/infra/place/gsi-place-name.js", outside: "/infra/verify.js", ...SHARED }, ["/pages/menu.js"]),
   "/entries/deep-entry.js": createEntry(openDeep, { wiring: "/pages/deep-wiring.js", deep: "/pages/deep.js", land: "/infra/land.js", ...SHARED }, ["/pages/saved-count.js", "/pages/menu.js"], "export const drawDeep = "),
+  "/entries/saved-entry.js": createEntry(openList, { page: "/pages/saved-page.js", readWide: "/pages/read-wide.js", share: "/application/saved/share-places.js", ...HANDOFF, ...SHARED }, ["/pages/saved-count.js", "/pages/menu.js"]),
+  "/entries/take-entry.js": createEntry(openTake, { page: "/pages/take.js", ...HANDOFF, ...SHARED }, ["/pages/saved-count.js", "/pages/menu.js"]),
 };
