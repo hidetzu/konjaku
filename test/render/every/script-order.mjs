@@ -9,7 +9,7 @@ export const CASES = [];
 const PUBLIC = new URL("../../../public/", import.meta.url);
 
 const partsOf = (path) => (/\/\w+-entry\.js$/.test(path)
-  ? [...readFileSync(new URL(`.${path}`, PUBLIC), "utf8").matchAll(/^import (?:\* as \w+ from )?"(\.\/[^"]+|\.\.\/pages\/[^"]+)";$/gm)].map((m) => new URL(m[1], `${NEXT_BASE}${path}`).pathname) : []);
+  ? [...readFileSync(new URL(`.${path}`, PUBLIC), "utf8").matchAll(/^import (?:(?:\* as \w+|\{ \w+(?:, \w+)* \}) from )?"(\.\/[^"]+|\.\.\/pages\/[^"]+)";$/gm)].map((m) => new URL(m[1], `${NEXT_BASE}${path}`).pathname) : []);
 
 for (const file of readdirSync(PUBLIC).filter((f) => f.endsWith(".html"))) {
   const tags = [...readFileSync(new URL(file, PUBLIC), "utf8").replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => new URL(m[1], `${NEXT_BASE}/`).pathname);
