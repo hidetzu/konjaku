@@ -1,7 +1,7 @@
 // 実描画を走らせる（2026-08-22 に suite へ割った。hidetzu/konjaku#187）。
 //
-//   node test/render.mjs                     全部
-//   node test/render.mjs --suite=next        v0.1.0 の画面だけ（いまは これしかない）
+//   node test/render.mjs --live              全部。本物へ頼む（CI では --live は要らない）
+//   node test/render.mjs --live --suite=next v0.1.0 の画面だけ（いまは これしかない）
 //
 // **ケースはここに書かない**（問いごとの `render/top-*.mjs` / `render/peel-*.mjs`。
 //   **suite の名のファイルは、それを束ねるだけ**）。
@@ -9,7 +9,7 @@
 // **走った suite と件数は、出力の1行目で名乗る**（黙って絞らない）。
 
 // **2026-09-01 に、β 版の suite（top / peel）を落とした**（`docs/adr/0080`）。
-import { guardRun, judgeEnd, judgeOpen, judgeRun, readCases, runLimited, within } from "./render-cases.mjs";
+import { guardRun, judgeEnd, judgeOpen, judgeRun, readCases, runLimited, whyNotRun, within } from "./render-cases.mjs";
 import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
@@ -21,11 +21,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 // 知らない引数なら、流さずに止まる。黙って無視すると、--help や打ち間違いで全件が流れる
-const unknownArgs = process.argv.slice(2).filter((a) => a !== "--count" && a !== "--stop" && !/^--(suite|only|group|shard|names|reads|lanes|lane)=./.test(a));
+const unknownArgs = process.argv.slice(2).filter((a) => !["--count", "--stop", "--live"].includes(a) && !/^--(suite|only|group|shard|names|reads|lanes|lane)=./.test(a));
 if (unknownArgs.length) {
-  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --names=名前の一覧のファイル ／ --stop ／ --reads=読んだ物を書き出すファイル ／ --group=core か search ／ --shard=1/2 ／ --lanes=同時に流す本数 ／ --count）\x1b[0m`);
+  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --names=名前の一覧のファイル ／ --stop ／ --reads=読んだ物を書き出すファイル ／ --group=core か search ／ --shard=1/2 ／ --lanes=同時に流す本数 ／ --count ／ --live）\x1b[0m`);
   process.exit(1);
 }
+// 検査を集めるより、サーバとブラウザを起こすより、先に見る
+const stopReason = whyNotRun(process.argv.slice(2), process.env);
+if (stopReason) { console.log(`\x1b[31m${stopReason}\x1b[0m`); process.exit(1); }
 
 // 検査は、フォルダを読んで集める。集められないときは、流さずに止まる（流れない検査を残したまま緑にしない）
 const { cases: NEXT_CASES, problems } = await readCases();
