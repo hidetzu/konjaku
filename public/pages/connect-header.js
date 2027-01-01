@@ -4,10 +4,10 @@
 //
 // 環境: 呼ぶのは、ブラウザだけ
 import { defineHeader } from "../components/header/header.js";
+import { formatMessage } from "../text/format-message.js";
 import { findEscape } from "./escape-key.js";
 
-/** 件数の読み上げ。読めないときは、件数を言わない。 @param {number | null} count */
-const describeSavedCount = (count) => `保存した場所${count === null ? "" : ` ${count} 件`}`;
+const LANGUAGE = "ja";
 
 /**
  * @param {HTMLElement} header
@@ -20,7 +20,7 @@ const connectHeader = (header, { savedPlaces, writeTheme }) => {
   defineHeader();
   const drawSavedCount = () => {
     const { ok, list } = savedPlaces.load(), count = ok ? list.length : null;
-    header.setSavedCount(count, describeSavedCount(count));
+    header.setSavedCount(count, formatMessage(count === null ? { key: "savedPlaces.link" } : { key: "savedPlaces.linkWithCount", values: { count: String(count) } }, LANGUAGE));
   };
   drawSavedCount();
   savedPlaces.watch(drawSavedCount);
@@ -43,4 +43,4 @@ const connectHeader = (header, { savedPlaces, writeTheme }) => {
   return { drawSavedCount };
 };
 
-export { connectHeader, describeSavedCount };
+export { connectHeader };

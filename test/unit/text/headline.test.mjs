@@ -67,7 +67,7 @@ const LAND_COVERS = [
   ["thatchGrass", "ここは 茅 でした"],
 ];
 const OTHERS = {
-  "legend.current": "{name}（ここ）", "legend.merged": "{name}など", "legend.names": "{names}、{name}", "legend.moreColors": "ほか {count} 色を見る", "legend.showAll": "すべて見る",
+  "legend.current": "{name}（ここ）", "legend.merged": "{name}など", "legend.names": "{names}、{name}", "legend.moreColors": "ほか {count} 色を見る", "legend.showAll": "すべて見る", "savedPlaces.link": "保存した場所", "savedPlaces.linkWithCount": "保存した場所 {count} 件",
   "label.landCover": "明治期の地図",
   "label.landform": "いまの地形",
   "gap.noLandform": "この場所の地形は、まだ分類できていません",
@@ -122,8 +122,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 197 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 197);
+test("字の表: 199 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 199);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 
