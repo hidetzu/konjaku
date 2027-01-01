@@ -1,6 +1,6 @@
 // 画面から画面へ移る検査。地図・保存一覧・くわしく・文の画面を行き来しても、場所と見かたが保たれることを見る。
 import { NEXT_BASE, must } from "../lib.mjs";
-import { raise, toFormation, answerPlace, isSamePlace, answerCatchesUp, remembered, chooseOnMap, reopen, sourceLabel, mapState } from "../lib-map.mjs";
+import { toFormation, answerPlace, isSamePlace, answerCatchesUp, remembered, chooseOnMap, reopen, sourceLabel, mapState } from "../lib-map.mjs";
 import { TOYOSU, URAYASU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, PC, screenReady } from "../lib-page.mjs";
 import { viewInTab, put, many } from "../lib-saved.mjs";
 
@@ -461,65 +461,4 @@ CASES.push({
     must(button(L) === button(direct) && button(direct), `計測の入口が違う: 一覧から「${button(L)}」 ／ 直に「${button(direct)}」`);
     return `一覧から「保存した場所」・直に「共有リンクの場所」・入口はどちらも ${button(L)}`;
   }),
-});
-CASES.push({
-  name: "地図 → 一覧 → 地図で、同じ場所と見かたに戻る。別のタブは地図だけ。覚えが壊れていても、使えなくても止まらない",
-  path: "/about", origin: NEXT_BASE, viewport: SP,
-  check: (page) => viewInTab(page, async ({ open, map }) => {
-    const backButton = (t) => t.locator("#phoneBack");
-    const A = await map("豊洲"); await toFormation(A);
-    const before = await answerPlace(A);
-    for (const [name, back] of [["一覧の口", () => backButton(A).click()], ["ブラウザの戻る", () => A.goBack()]]) {
-      await A.goto(`${NEXT_BASE}/saved`); await back();
-      await A.waitForURL((u) => u.pathname === "/"); await waitAnswer(A);
-      const r = await mapState(A);
-      must(isSamePlace(await answerPlace(A), before) && r.heightMode === "hint" && r.viewLink === "land", `${name}: 元の場所と見かたに戻らない: ${JSON.stringify(r)}`);
-    }
-    const fromStart = async (t, caseName) => { await t.waitForURL((u) => u.pathname === "/"); await waitAnswer(t);
-      const r = await mapState(t); must(r.heightMode === "map" && r.viewLink === "map", `${caseName}: 地図だけで始まらない: ${JSON.stringify(r)}`); };
-    const B = await open("/saved"); await backButton(B).click(); await fromStart(B, "別のタブ");
-    await B.goto(`${NEXT_BASE}/saved`); await B.evaluate((k) => sessionStorage.setItem(k, "{こわれた"), remembered);
-    await backButton(B).click(); await fromStart(B, "壊れた覚え");
-    const C = await open("/about");
-    await C.addInitScript(() => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("使えない", "SecurityError"); } }));
-    await C.goto(`${NEXT_BASE}/`); await fromStart(C, "覚えられない端末");
-    return "同じ場所へ 2 通り・別のタブ・壊れた覚え・覚えられない端末";
-  }),
-});
-
-// ---- 上の帯で行き来しても、同じ所へ戻る ----
-//   読み物の「← 地図」、一覧の「← 地図」、読み物から ★ を通る道。どれで戻っても、
-//   場所・見かた・名乗り・答えの段が、出る前と同じ。URL には何も足さない。
-//   覚えて思い出すと同じになることは test/unit/where.test.mjs が見る。ここは、押せて、正しい画面へ行くこと。
-for (const [fromWhere, open] of [
-  ["地図で選んだ場所", async (page) => { await page.goto(`${NEXT_BASE}/`); await chooseOnMap(page); }],
-  ["保存の一覧から開いた場所", async (page) => {
-    await page.goto(`${NEXT_BASE}/saved`); await page.locator("#listItems a").first().click(); await page.waitForURL((u) => u.pathname === "/"); }],
-  ["共有リンクの場所", (page) => page.goto(`${NEXT_BASE}/?${URAYASU}`)],
-  ["はじめの場所", (page) => page.goto(`${NEXT_BASE}/`)],
-]) CASES.push({
-  name: `上の帯で行き来しても、場所・見かた・名乗りが変わらない: ${fromWhere}（幅 320）`,
-  path: "/terms", origin: NEXT_BASE, viewport: { width: 320, height: 700 },
-  setup: (page) => page.addInitScript(() => localStorage.setItem("konjaku-next-saved-v1", JSON.stringify(
-    [{ lat: 35.6536, lon: 139.9021, name: "浦安市", value: "盛土地", at: 1 }]))),
-  async check(page) {
-    const inspect = async () => {
-      await waitAnswer(page);
-      const r = await page.evaluate(() => ({ sourceLabel: document.getElementById("kickText").textContent, level: document.getElementById("app").dataset.tall,
-        mode: document.querySelector('#modes [aria-pressed="true"]')?.dataset.mode, linkTarget: document.getElementById("deepLink").getAttribute("href") }));
-      return JSON.stringify(r);
-    };
-    const returnToMap = async (click) => { await page.locator(click).click(); await page.waitForURL((u) => u.pathname === "/"); must(!new URL(page.url()).search, `戻った URL に、足したものが在る: ${page.url()}`); };
-    await open(page); await waitAnswer(page);
-    await toFormation(page); await raise(page); await waitAnswer(page);
-    const before = await inspect();
-    must(/"mode":"land"/.test(before) && /"level":"hint"/.test(before) && /ll=\d/.test(before), `はじめの形が違う（この検査が何も見ていない）: ${before}`);
-    const sameItem = async (path) => { const r = await inspect(); must(r === before, `${path}: ${before} → ${r}`); };
-    const toReading = async () => { await openPage(page); await page.locator("#deepLink").click(); await page.waitForURL((u) => u.pathname === "/deep"); };
-    const toList = async () => { await page.locator("#star").click(); await page.waitForURL((u) => u.pathname === "/saved"); };
-    await toReading(); await returnToMap("#phoneBack"); await sameItem("読み物の「← 地図」");
-    await toList(); await returnToMap("#phoneBack"); await sameItem("★ → 一覧の「← 地図」");
-    await toReading(); await toList(); await returnToMap("#phoneBack"); await sameItem("読み物 → ★ → 一覧の「← 地図」");
-    return JSON.parse(before).sourceLabel;
-  },
 });

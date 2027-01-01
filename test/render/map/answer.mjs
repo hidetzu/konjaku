@@ -585,18 +585,16 @@ CASES.push({
   async check(page) {
     await waitAnswer(page);
     must(await page.evaluate((k) => sessionStorage.getItem(k), remembered) === null, "何も選んでいないのに覚えている");
-    for (const text of ["{", "null", "[]", '{"lat":35.7,"lon":999,"from":"map","ll":""}',
-      '{"lat":35.7,"lon":139.7,"from":"toString","ll":""}', '{"lat":35.7,"lon":139.7,"from":"kept","ll":""}', '{"lat":null,"lon":null,"from":"map","ll":""}']) {
-      await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [remembered, text]);
-      await reopen(page, () => page.reload());
-      must(await sourceLabel(page) === "default", `壊れた控え ${text} で、既定の場所が出ない: ${await sourceLabel(page)}`);
-    }
+    // 壊れ方は 1 通りだけ。ほかの壊れ方は、場所の覚えの計算の検査が見る
+    await page.evaluate((k) => sessionStorage.setItem(k, "{"), remembered);
+    await reopen(page, () => page.reload());
+    must(await sourceLabel(page) === "default", `壊れた覚えで、既定の場所が出ない: ${await sourceLabel(page)}`);
     await page.addInitScript(() => Object.defineProperty(window, "sessionStorage",
       { get() { throw new DOMException("使えない", "SecurityError"); } }));
     await reopen(page, () => page.reload());
     await chooseOnMap(page);
     must(await sourceLabel(page) === "map", "置けないと、地図を動かせない");
-    return "壊れた 7 通りは既定の場所・置けなくても地図は動く";
+    return "壊れた覚えは既定の場所・置けなくても地図は動く";
   },
 });
 
