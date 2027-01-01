@@ -21,11 +21,13 @@
 
 import * as KonjakuGeo from "../domain/point/geo.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
+import { TILES } from "./gsi-tiles.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
 import * as KonjakuOutsideReader from "./outside-reader.js";
 import * as KonjakuStatic from "./static-json.js";
 
-const GSI = "https://cyberjapandata.gsi.go.jp/xyz";
+// 住所の頭は、別の 1 か所が持つ。ここは、まだここから借りている側へ、同じ物を出すだけ
+const GSI = TILES;
 
 // ---- 取得結果の3状態（掟: 取れなかったを「無い」と言わない）----
 //   ok          … 読めた
