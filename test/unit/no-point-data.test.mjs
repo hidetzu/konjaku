@@ -1,4 +1,4 @@
-// 点の無い行が混ざった資料では、距離を測るところまで行かず、「読めない」になる（散歩道と碑）。
+// 点の無い行が混ざった資料では、距離を測るところまで行かず、「読めない」になる（散歩道と碑）。いつの物か分からない碑の束も「読めない」になる。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -28,5 +28,12 @@ test("碑の束に、数でない位置が 1 つでも在れば、読めない�
     const data = read("monument/all.json");
     data[field][10] = value;
     assert.equal((await answerMonuments(data)).state, "unreachable", `${field}: ${value}`);
+  }
+});
+
+test("碑の束に、取り込んだ日が無いか、日付でなければ、読めない。いつの時点で「無い」のかを言えない", async () => {
+  for (const at of [undefined, null, "", 20260831, "2026/08/31", "2026-8-31", "2026-13-01", "2026-08-32", "2026-08-00", "2026-08-31T00:00:00Z"]) {
+    const answer = await answerMonuments({ ...read("monument/all.json"), at });
+    assert.deepEqual([answer.state, answer.errorCode, answer.asOf], ["unreachable", "badResponse", null], String(at));
   }
 });

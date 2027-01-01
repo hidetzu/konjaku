@@ -11,7 +11,7 @@ const { createNearby, createMonumentSource, createWalkSource, createBorderSource
 const ON_WALK = { lon: 139.7996, lat: 35.6719 }, FAR = { lon: 138.6, lat: 36.3 };   // 深川の散歩道の上と、どの道からも遠い所
 const north = (meters, point = ON_WALK) => ({ lon: point.lon, lat: point.lat + meters / 111320 });
 const monument = (id, point) => ({ id, point, name: id, disasterKind: "洪水", disasterName: "洪水", builtYear: null });
-const MONUMENTS = createAnswer({ value: [monument("300m", north(300)), monument("100m", north(100)), monument("2km", north(2000)), monument("9km", north(9000))] });
+const MONUMENTS = createAnswer({ value: [monument("300m", north(300)), monument("100m", north(100)), monument("2km", north(2000)), monument("9km", north(9000))], asOf: "2001-02-03" });
 const landmark = (number, point) => ({ id: `fukagawa-${number}`, number, name: `目印 ${number}`, point });
 const WALKS = createAnswer({ value: { walks: [{ id: "fukagawa", name: "深川", landmarks: [landmark(1, ON_WALK), landmark(2, north(200))] }], note: "出典" } });
 const UNREAD = createAnswer({ errorCode: "serverError" });
@@ -203,7 +203,7 @@ test("聞く側が 1 つ落ちても、ほかに届き、間違いは外に出�
 });
 
 test("境目が無いときは、わけが何でも、一覧の行も地図の印も作らない。在れば、どちらも 1 つ", async () => {
-  const none = createAnswer({ value: [] }), LOWLAND = { key: "waterBody" }, border = createAnswer({ value: { ...BORDER.value, from: { key: "formerWater" }, to: LOWLAND } });
+  const none = createAnswer({ value: [], asOf: "2001-02-03" }), LOWLAND = { key: "waterBody" }, border = createAnswer({ value: { ...BORDER.value, from: { key: "formerWater" }, to: LOWLAND } });
   const show = async (answer) => {
     const { nearby, last } = setUp([none], undefined, [answer]); nearby.moveTo(FAR); await settle();
     return [KonjakuNearbyWords.nearby(last())?.items.map(({ name }) => name) ?? [], placeMarks(null, last().items, () => [1, 2], [0, 0]).nearby.map(({ kind, x, y }) => [kind, x, y])].map((x) => JSON.stringify(x));
@@ -219,4 +219,15 @@ test("くわしく画面は 5km まで。1 つも無ければ「無い」で、�
   assert.deepEqual([Array.from(monuments.value, ({ id }) => id), radius], [["100m", "300m", "2km"], 5000]);
   const none = await find(FAR);
   assert.deepEqual([none.monuments.state, none.monuments.value, none.radius], ["empty", null, 5000]);
+});
+
+test("碑を取り込んだ日は、在るときも無いときも、答えまで運ばれ、「無い」と言う字に出る", async () => {
+  const find = (point) => createMonumentSource(createReader(MONUMENTS)).find(point, { isRetry: false }), findInDetail = (point) => createFindNearbyMonuments({ readMonuments: createReader(MONUMENTS) })(point).then(({ monuments }) => monuments);
+  for (const read of [find, findInDetail]) for (const [point, state] of [[ON_WALK, "ok"], [FAR, "empty"]]) {
+    const answer = await read(point);
+    assert.deepEqual([answer.state, answer.asOf], [state, "2001-02-03"]);
+  }
+  const { nearby, last } = setUp([MONUMENTS], [WALKS], [createAnswer({ reason: "noLandformHere" })]);
+  nearby.moveTo(FAR); await settle();
+  assert.equal(KonjakuNearbyWords.nearby(last()).shortNote, "500m以内に、国土地理院に登録された碑はありません（2001年2月3日時点）");
 });

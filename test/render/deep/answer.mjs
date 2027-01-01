@@ -1,6 +1,6 @@
 // くわしく画面の、答えと読み物の検査。見出し、根拠、読めないときの言い分けを見る。
 import { NEXT_BASE, must } from "../lib.mjs";
-import { TOYOSU, URAYASU, KASUKABE, SP, waitFor, whenShown, deepReady, waitAnswer, openPage, PC } from "../lib-page.mjs";
+import { TOYOSU, URAYASU, KASUKABE, SP, waitFor, whenShown, deepReady, waitAnswer, openPage, PC, sayNoMonument } from "../lib-page.mjs";
 import { isAnswerVisible } from "../lib-page.mjs";
 import { createForward, sameOnceShown, surroundingsReady } from "../lib-page.mjs";
 import { ALL_READ, createPlace } from "../fake/land.mjs";
@@ -503,7 +503,7 @@ for (const [name, ll, emerges] of [
       } else {
         must(!r.folding && !r.farMonuments.length && !r.inside, "5km 以内に碑が無いはずなのに出ている");
         // **「無い」と言い切る**（ここは実際に読めて 0 件。取れなかったのではない）
-        must(/以内に、この資料の碑はありません$/.test(r.outside), `碑が無いことを言えていない: ${r.outside}`);
+        must(r.outside === sayNoMonument("5km"), `碑が無いことを言えていない: ${r.outside}`);
       }
       return `${r.outside || r.heading} ／ ${r.credit}`;
     },

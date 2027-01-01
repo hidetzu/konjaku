@@ -90,6 +90,10 @@ const LEAD_LINES = {
 
 // 「なぜそう言える？」の表の 1 行。name は強める区分名、text はそのあとの字。isMissing は、区分を言えないわけ
 const createSourceRow = ({ name = "", text = "", isMissing = false }) => (name || text ? { name, text, isMissing } : null);
+const toLandformRow = (answer) => {
+  const { state, value } = KonjakuLandNames.toLandformView(answer);
+  return value ? createSourceRow({ name: value, text: KonjakuAnswer.WHY.landform }) : createSourceRow({ text: KonjakuAnswer.WHY.landformNone[state], isMissing: true });
+};
 const toLandCoverRow = (answer) => {
   const { kind, value, reason } = KonjakuLandNames.toLandCoverView(answer);
   if (kind === "area") return createSourceRow({ name: value, text: KonjakuAnswer.WHY.entrySource });
@@ -116,7 +120,7 @@ const toPlaceText = ({ origin, lead, border, story, sources, here, failures, voi
     detail: border ? KonjakuAnswer.BORDER.oneLine({ bearing: border.displacement.direction, m: border.displacement.distance, landClass: findLandformName(border.to.key) }) : "",
     story: story ? KonjakuAnswer.landStory(KonjakuLandNames.toLandformView(story)) : [],
     sources: {
-      landform: sources.landform && createSourceRow({ name: KonjakuLandNames.toLandformView(sources.landform).value, text: KonjakuAnswer.WHY.landform }),
+      landform: sources.landform && toLandformRow(sources.landform),
       landCover: sources.landCover && toLandCoverRow(sources.landCover),
       photo: sources.photoHistory && toPhotoRow(sources.photoHistory),
     },

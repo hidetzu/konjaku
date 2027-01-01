@@ -103,7 +103,7 @@ const createSourceOnce = ({ kind, read, toAnswer, answerUnread = () => null, toI
   const load = () => loading ??= Promise.resolve().then(() => read()).catch(() => null)
     .then((answer) => { loaded = hasValue(answer) ? answer : toUnread(answer); loading = null; });
   /** いま分かっている分で答える。まだなら null。通信はしない。 */
-  const peek = (point) => answerUnread(point) ?? (loaded && hasValue(loaded) ? toAnswer(loaded.value, point) : loaded);
+  const peek = (point) => answerUnread(point) ?? (loaded && hasValue(loaded) ? toAnswer(loaded, point) : loaded);
   return {
     kind, toItems, peek,
     /** 何度呼んでも、読むのは 1 回。 */
@@ -118,20 +118,20 @@ const createSourceOnce = ({ kind, read, toAnswer, answerUnread = () => null, toI
   };
 };
 
-/** 読めた碑から、範囲の中を選ぶ。1 つも無ければ empty。 */
-const answerMonuments = (monuments, point, range) => {
+/** 読めた碑から、範囲の中を選ぶ。1 つも無ければ empty。どちらも、いつの物か（asOf）を添える。 */
+const answerMonuments = ({ value: monuments, asOf }, point, range) => {
   const items = selectNearestMonuments(monuments, point, range);
-  return createAnswer(items.length ? { value: items } : { reason: "noMatch" });
+  return createAnswer(items.length ? { value: items, asOf } : { reason: "noMatch", asOf });
 };
 
 /** 災害の碑。 @param {import("../../domain/nearby/nearby.js").MonumentRepository["readAll"]} read */
 const createMonumentSource = (read) => createSourceOnce({ kind: "monuments", read, toItems: (items) => items,
-  toAnswer: (monuments, point) => answerMonuments(monuments, point, MONUMENT_RANGES.nearby) });
+  toAnswer: (all, point) => answerMonuments(all, point, MONUMENT_RANGES.nearby) });
 
 /** 散歩道。遠い所では、読む前でも、読めなくても「無い」。関係のない断りを出さない。 @param {import("../../domain/nearby/nearby.js").WalkRepository["readAll"]} read */
 const createWalkSource = (read) => createSourceOnce({ kind: "walk", read,
   answerUnread: (point) => (isNearAnyWalk(point) ? null : createAnswer({ reason: "noMatch" })),
-  toAnswer: ({ walks, note }, point) => {
+  toAnswer: ({ value: { walks, note } }, point) => {
     const found = findNearbyWalk(walks, point);
     return createAnswer(found ? { value: { ...found, note } } : { reason: "noMatch" });
   } });
@@ -146,7 +146,7 @@ const createBorderSource = (find) => ({ kind: "border", find, toItems: (border) 
  */
 const createFindNearbyMonuments = ({ readMonuments }) => async (point) => {
   const all = await Promise.resolve().then(() => readMonuments()).catch(() => null);
-  return { monuments: hasValue(all) ? answerMonuments(all.value, point, MONUMENT_RANGES.detail) : toUnread(all), radius: MONUMENT_RANGES.detail.radius };
+  return { monuments: hasValue(all) ? answerMonuments(all, point, MONUMENT_RANGES.detail) : toUnread(all), radius: MONUMENT_RANGES.detail.radius };
 };
 
 export { createNearby, createMonumentSource, createWalkSource, createBorderSource, createFindNearbyMonuments };

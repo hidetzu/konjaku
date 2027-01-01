@@ -1,6 +1,7 @@
 // 画面の検査の手。画面を開く、出るまで待つ、字を大きくする、決まった場所と幅。
 import { must } from "./lib.mjs";
 import { raise } from "./lib-map.mjs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -198,6 +199,10 @@ export const captureTelemetry = async (page, sent = []) => {
   return sent;
 };
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+// 碑が無いと言う字。日付は、配っている碑の控えに在る、取り込んだ日から作る
+const [year, month, day] = JSON.parse(readFileSync(join(ROOT, "public/data/monument/all.json"), "utf8")).at.split("-").map(Number);
+export const sayNoMonument = (range) => `${range}以内に、国土地理院に登録された碑はありません（${year}年${month}月${day}日時点）`;
 
 // **見出しは「問いへの近さ」順**（2026-08-31。Owner 判断。`public-next/answer.js`）。
 //   **前は「確実性の高い順」**で、**どの土地でも「ここは、…」で始まっていた**（`docs/adr/0030`）。

@@ -319,6 +319,13 @@ test("板の字: 明治期を読めなかったことは、表の行と、答え
   assert.equal(sources.landCover.text, "この地図を、うまく読み込めませんでした");
 });
 
+test("板の字: 「いまの地形」の行は、区分が無いときと読めないときを言い分ける。まだ届いていなければ、行は無い", () => {
+  const row = (landform) => plain(placeText({ sources: { ...VIEW.sources, landform } }).sources.landform);
+  for (const answer of [NO_CLASS, createAnswer({ reason: "unknownCode" }), ABSENT]) assert.deepEqual(row(answer), { name: "", text: "まだ分類できていません", isMissing: true });
+  assert.deepEqual(row(UNREAD), { name: "", text: "読めませんでした", isMissing: true });
+  assert.equal(row(null), null);
+});
+
 test("板の字: 写真の行は、1 つも残っていないときだけ。読めなかった年代が在れば、残っていないとは言わない", () => {
   const photo = (...answers) => placeText({ sources: { ...VIEW.sources, photoHistory: historyOf(...answers) } }).sources.photo;
   assert.deepEqual(plain(photo({ errorCode: "notFound" })), { name: "", text: "この場所には、昔の空中写真が残っていません", isMissing: true });

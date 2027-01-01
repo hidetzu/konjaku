@@ -160,6 +160,8 @@ const MAP = {
 //   表は、どの資料が何と言ったかの一覧なので、答えと同じ区分名でも出す。ほかの所では繰り返さない。
 const WHY = {
   landform:     "（国土地理院）",
+  // 行の名が「いまの地形」なので、何をかは言わない。鍵は toLandformView の state
+  landformNone: { absent: "まだ分類できていません", unreachable: "読めませんでした" },
   entrySource: "（この答えの出どころ）",
 };
 
@@ -328,12 +330,16 @@ const bearingNames = { N: "北", NE: "北東", E: "東", SE: "南東", S: "南",
 // 「東へ 」。距離の前に置く。知らないキーなら空にして、距離だけを言う
 const toward = (direction) => Object.hasOwn(bearingNames, direction) ? `${bearingNames[direction]}へ ` : "";
 
+// "2026-08-31" を「2026年8月31日」にする。Date を通すと、時差で前の日になる所が在る
+const formatDate = (date) => { const [year, month, day] = date.split("-").map(Number); return `${year}年${month}月${day}日`; };
+
 // 災害の碑を出すとき、必ず添える断り。地図の「近く」と読み物が、同じ字を使う。
 const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限りません。";
 // 碑の、ほかの字。これも地図の「近く」と読み物が使う。
 const MONUMENT = {
   fromHere: (m) => isTooClose(m) ? rightHere : `ここから ${roundDistance(m)}`,
-  absent: (rangeM) => `${roundRange(rangeM)}以内に、この資料の碑はありません`,
+  // asOf は取り込んだ日。そのあとに登録された碑は、まだ知らない
+  absent: ({ rangeM, asOf }) => `${roundRange(rangeM)}以内に、国土地理院に登録された碑はありません（${formatDate(asOf)}時点）`,
   builtYear: (year) => `碑が建てられたのは ${year} 年`,
   // 碑の説明の行。災害の名と、碑の建立年（災害の年ではない。混同させない）。後 は、災害の名に続ける字。
   //   災害の名の <br> は改行の印。消すと 2 つの文がつながるので、空白にする。

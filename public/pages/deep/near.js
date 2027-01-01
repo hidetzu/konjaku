@@ -56,7 +56,7 @@ const createNearSection = (root, { tilesUrl, say, layImage, creditTag }) => {
       : isLandformUnread || !answer || answer.state === "unreachable" ? B.failed : "");
     say(monLead, monuments.state === "unreachable"
       ? KonjakuAnswer.MAP.monumentsUnreadable
-      : !monumentList.length ? KonjakuAnswer.MONUMENT.absent(radius)
+      : !monumentList.length ? KonjakuAnswer.MONUMENT.absent({ rangeM: radius, asOf: monuments.asOf })
       : monumentList.length > far.length ? disasterNote : "");
     // 断りは、碑の在る所に置く。碑が「少し遠い碑」にだけ在るときは、その中で言う
     say(farNote, monumentList.length && monumentList.length === far.length ? disasterNote : "");

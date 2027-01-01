@@ -36,7 +36,7 @@ import { selectHeadline } from "../../domain/land/select-headline.js";
  * @property {Lead} lead
  * @property {LandBorder | null} border
  * @property {Answer<LandformReading> | null} story  成り立ちの続き
- * @property {{ landform: Answer<LandformReading> | null, landCover: Answer<LandCover> | null, photoHistory: import("../../domain/past/photo-history.js").PhotoHistory | null }} sources  取得先ごとの答えの表。null の行は出さない
+ * @property {{ landform: Answer<LandformReading> | null, landCover: Answer<LandCover> | null, photoHistory: import("../../domain/past/photo-history.js").PhotoHistory | null }} sources  取得先ごとの答えの表。null の行は出さない。地形は、無い・読めないも、わけを出す
  * @property {{ landform: Answer<LandformReading> } | { landCover: Answer<LandCover> } | null} here  色の意味の「ここ」
  * @property {Point | null} link  くわしく画面の行き先
  * @property {boolean} canShare
@@ -85,7 +85,7 @@ export const viewPlace = ({ answer, origin, mode, eraKey, availability, nearbyLe
     origin, lead,
     border: shown.border?.value ?? null,
     story: hasLandform ? landform : null,
-    sources: { landform: hasLandform ? landform : null, landCover: hasLandCoverRow ? landCover : null, photoHistory },
+    sources: { landform, landCover: hasLandCoverRow ? landCover : null, photoHistory },
     here: mode === "meiji" ? landCover && { landCover } : hasLandform ? { landform } : null,
     link: shown.point,
     canShare: hasLandform,
