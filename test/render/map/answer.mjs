@@ -167,12 +167,13 @@ CASES.push({
 });
 
 CASES.push({
-  name: "「くわしく」と「この場所を共有」は、板を上げたときだけ、どの見かたでも同じ並びで出る",
+  name: "「くわしく」と「この場所を共有」は、板を上げたときだけ、「昔」のほかのどの見かたでも同じ並びで出る",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     await waitAnswer(page);
     const seen = [];
-    for (const m of ["map", "land", "meiji", "near"]) {
+    // 「昔」は、明治期も写真も板を上げられない。共有は、ほかの見かたと、くわしく画面から
+    for (const m of ["map", "land", "near"]) {
       await pressSeat(page, m, m);
       if (await page.evaluate(() => document.getElementById("app").dataset.tall === "more")) await page.locator("#close").click();
       must(!await page.locator("#share").isVisible(), `${m}: 低い板に「この場所を共有」が出ている`);
