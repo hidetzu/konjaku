@@ -2,6 +2,8 @@
 //
 // 国土地理院には行かない。地形分類と明治期の返事は、場所（経度）ごとに決めてある。境目は、初めの場所と「区分が在る場所」にだけ在る。
 import { NEXT_BASE, must, photoPng, eraRoute, ERA_TILE_IDS, fakePart, mustUseFake } from "../lib.mjs";
+import { LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
 
 const START = [35.6553, 139.7967];
 const PLACES = {
@@ -160,3 +162,55 @@ add("「明治期」で近い昔の水面が見つかると、見出しをもう
   const tile = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"); g.fillStyle = "rgb(147,200,254)"; g.fillRect(100, 0, 20, 256); return c.toDataURL("image/png").split(",")[1]; });
   await page.route(eraRoute("swale"), (route) => route.fulfill({ status: 200, contentType: "image/png", headers: ALLOW, body: Buffer.from(tile, "base64") }));
 });
+
+// 届く順の全部は、計算の検査が見る。ここでは、読み上げの欄に本当に 1 回だけ書かれることを見る。同じ処理の中で上書きした字も拾う
+const AGAIN = "少し待って、もう一度お試しください", WATER = "ここは 河川・湖沼・海面 でした", LAND = { artificialLandform: "absent", landCover: LAND_COVER.openWater, photos: "absent", elevation: 3 };
+const NEXT = [35.6553, 139.9], UNREAD_LAND = { places: [createPlace("地形を読めない場所", START.join(), { ...LAND, landform: { error: "serverError" } }), createPlace("次の場所", NEXT.join(), { ...LAND, landform: LANDFORM.terrace })], addresses: { "無い町": [] } };
+const watchVoice = (page) => page.addInitScript(() => { globalThis.spoken = []; addEventListener("DOMContentLoaded", () => new MutationObserver((changes) => {
+  for (const { addedNodes } of changes) for (const node of addedNodes) spoken.push(node.textContent);
+}).observe(document.getElementById("voice"), { childList: true })); });
+const mustSpeak = async (page, expected, when) => { const spoken = await page.evaluate(() => globalThis.spoken); must(JSON.stringify(spoken) === JSON.stringify(expected), `${when}、読み上げの欄に書かれた字が違う: ${JSON.stringify(spoken)}`); };
+for (const last of ["landform.findAt", "landCover.findAt"]) CASES.push(withFakeLand(UNREAD_LAND, {
+  name: `地形を読めないとき、${last.startsWith("landform") ? "地形" : "明治期"}があとに届いても、読み上げの欄には、見出しと断りが 1 回だけ書かれる。もう一度検索しても、断りは読み直さない`,
+  path: `/?ll=${START}`, origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
+  async setup(page, replies) { page.held = replies.hold(last); await watchVoice(page); },
+  async check(page, _requests, replies) {
+    const NOT_FOUND = "その名前では見つかりませんでした";
+    await replies.waitForEnd({ isHeldFine: true }); await mustSpeak(page, [], "片方を待つあいだ");
+    page.held.release(); await replies.waitForEnd(); await mustSpeak(page, [`${WATER}。${AGAIN}`], "両方届いたあと");
+    for (let i = 0; i < 2; i++) { await page.fill("#q", "無い町"); await page.press("#q", "Enter"); await replies.waitForEnd(); }
+    await mustSpeak(page, [`${WATER}。${AGAIN}`, NOT_FOUND, NOT_FOUND], "2 回検索したあと");
+    return `${WATER}。${AGAIN}`;
+  },
+}));
+CASES.push(withFakeLand(UNREAD_LAND, {
+  name: "現在地を待つあいだに地形を読めなくても、見えていない断りは読み上げない。現在地が届いて、次の場所の答えが出ても",
+  path: `/?ll=${START}`, origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
+  async setup(page, replies) {
+    page.held = replies.hold("landform.findAt"); await watchVoice(page);
+    await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (done) => { globalThis.arrive = done; }; });
+  },
+  async check(page, _requests, replies) {
+    const WAITING = "いまいる場所を調べています";
+    await replies.waitForEnd({ isHeldFine: true }); await page.click("#here");
+    page.held.release(); await replies.waitForEnd(); await mustSpeak(page, [WAITING, WATER], "現在地を待つあいだ");
+    await page.evaluate(([latitude, longitude]) => globalThis.arrive({ coords: { latitude, longitude } }), NEXT); await replies.waitForEnd();
+    const spoken = await page.evaluate(() => globalThis.spoken);
+    must(spoken.length === 3 && spoken[2].startsWith(WATER) && !spoken[2].includes(AGAIN), `次の場所の読み上げが違う: ${JSON.stringify(spoken)}`);
+    return spoken.join(" → ");
+  },
+}));
+CASES.push(withFakeLand({ ...UNREAD_LAND, places: [createPlace("地形を読めない場所", START.join(), { ...LAND, photos: "ok", landform: { error: "serverError" } })] }, {
+  name: "地形を読めず、明治期を待つあいだに「写真」へ替えても、断りは年代に続けて 1 度読まれる",
+  path: `/?ll=${START}`, origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
+  async setup(page, replies) { page.held = replies.hold("landCover.findAt"); await watchVoice(page); },
+  async check(page, _requests, replies) {
+    const PHOTO = "空中写真 1936–42（陸軍撮影）";
+    await replies.waitForEnd({ isHeldFine: true }); await mustSpeak(page, [], "明治期を待つあいだ");
+    await page.click("#modes [data-mode=photo]"); await replies.waitForEnd({ isHeldFine: true });
+    const last = await page.evaluate(() => spoken.at(-1)); must(last === `${PHOTO}。${AGAIN}`, `「写真」へ替えたあとの読み上げが違う: ${last}`);
+    page.held.release(); await replies.waitForEnd();
+    must(await page.evaluate(() => spoken.at(-1)) === last, "明治期が届いたら、また読んだ");
+    return last;
+  },
+}));

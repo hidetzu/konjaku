@@ -127,5 +127,24 @@ const toPlaceText = ({ origin, lead, border, story, sources, here, failures, voi
   };
 };
 
-export { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toPlaceText };
-globalThis.KonjakuHeadline = { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toPlaceText };   // globalThis から引いている側（検査）のための橋
+/**
+ * 次に読み上げる字。見出しと、もう一度試すように言う断りを、1 回で読む。別々に書くと、返事の順で断りが消える。
+ *   見出しは種類ごとに 1 度。断りは、見出しを読むたびに添える。見出しのあとで断りが増えたら、見出しから読み直す。
+ *   写真の年代（era）は、出すたびに読む。断りを添えるのは、まだ一度も読んでいないときだけ。
+ * @typedef {{ place?: boolean, nearby?: boolean, retry?: boolean }} Told  その場所で、もう読んだ物
+ * @param {Told} told
+ * @param {{ voiceKey: "place" | "nearby" | "era" | null, voice: string, retry: string, isHeadless?: boolean }} now
+ *   retry は、いま見えている断り。isHeadless は、見出しを待たずに、断りだけを読んでよいか（写真）
+ * @returns {{ told: Told, text: string }}  読む物が無ければ、text は空
+ */
+const selectVoice = (told, { voiceKey, voice, retry, isHeadless = false }) => {
+  const isEra = voiceKey === "era", isHeadNew = !!voiceKey && !told[voiceKey], isRetryNew = !!retry && !told.retry && (!!voiceKey || isHeadless);
+  if (!isHeadNew && !isRetryNew) return { told, text: "" };
+  return {
+    told: { ...told, ...(voiceKey && !isEra && { [voiceKey]: true }), ...(retry && { retry: true }) },
+    text: [voice, isEra && told.retry ? "" : retry].filter(Boolean).join("。"),
+  };
+};
+
+export { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toPlaceText, selectVoice };
+globalThis.KonjakuHeadline = { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline, toPlaceText, selectVoice };   // globalThis から引いている側（検査）のための橋
