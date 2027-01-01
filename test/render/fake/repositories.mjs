@@ -71,6 +71,12 @@ const mapOf = (tile, name, fields, toMap) => {
   if (whole && parts.some(({ given }) => JSON.stringify(given) !== JSON.stringify(whole))) stop(`1 枚の中で、${name} の「無い」か「読めない」が割れている`);
   return answerOf(whole ?? parts, () => ({ bounds: tile, ...toMap(parts.filter(({ given }) => !given.empty).map(({ area, given }) => ({ area, given: rawOf(given) }))) }), fields);
 };
+// 1 枚の中で、土地の四角が占める画素
+const pixelsOf = (tile, area) => {
+  const across = (lon) => Math.round((lon - tile.northWest.lon) / (tile.southEast.lon - tile.northWest.lon) * SIZE);
+  const down = (lat) => Math.round((lat - tile.northWest.lat) / (tile.southEast.lat - tile.northWest.lat) * SIZE);
+  return { left: across(area.northWest.lon), right: across(area.southEast.lon), top: down(area.northWest.lat), bottom: down(area.southEast.lat) };
+};
 const readTiles = async (name, plan, tiles, { signal, onMap }, fields, read) => {
   for (const [i, tile] of (plan.isReversed ? tiles.toReversed() : tiles).entries()) {
     if (i === plan.holdAfter) await waitRelease(name); else await null;
@@ -128,10 +134,8 @@ export const createFakeLandCovers = (createCanvas) => {
   const numberOf = (color) => { const found = findLandCover(...color); return found ? LAND_COVERS.findIndex(({ landCover }) => landCover === found) + 1 : 255; };
   const toPicture = (tile) => (parts) => {
     const image = createCanvas(SIZE), pen = image.getContext("2d"), classes = new Uint8Array(SIZE * SIZE);
-    const across = (lon) => Math.round((lon - tile.northWest.lon) / (tile.southEast.lon - tile.northWest.lon) * SIZE);
-    const down = (lat) => Math.round((lat - tile.northWest.lat) / (tile.southEast.lat - tile.northWest.lat) * SIZE);
     for (const { area, given } of parts) {
-      const [left, right, top, bottom] = [across(area.northWest.lon), across(area.southEast.lon), down(area.northWest.lat), down(area.southEast.lat)];
+      const { left, right, top, bottom } = pixelsOf(tile, area);
       pen.fillStyle = `rgb(${given})`; pen.fillRect(left, top, right - left, bottom - top);
       for (let y = top; y < bottom; y++) classes.fill(numberOf(given), y * SIZE + left, y * SIZE + right);
     }
@@ -156,13 +160,21 @@ export const createFakePhotos = () => deliver("photos", {
 });
 
 /**
- * 標高。土地には、高さ（m）を書く。
+ * 標高。土地には、高さ（m）を書く。範囲で読む 1 枚は広いので、土地も、その隅まで続ける。
  * @returns {import("../../../public/domain/land/land-repository.js").ElevationRepository}
  */
 export const createFakeElevation = () => deliver("elevation", {
   findAt: async (plan, point) => {
     const place = placeAt(point), given = readField(place, "elevation", place.name), { path, pixel } = tileOf(point, 15);
     return answerOf(orBroken(plan, given), (height) => (Number.isFinite(height) ? height : null), { source: "elevation", evidence: { tile: `${TILES}/fake-elevation/${path}.txt`, pixel, raw: String(given), meshMeters: 5 }, emptyEvidence: null });
+  },
+  readWithin: (plan, bounds, options) => {
+    const zoom = Math.min(options.zoom, 14), fields = { source: "elevation" };
+    return readTiles("elevation.readWithin", plan, tilesWithin(bounds, zoom).map((tile) => boundsOf(tile, zoom)), options, fields, (tile) => mapOf(tile, "elevation", fields, (parts) => {
+      const heights = new Float32Array(SIZE * SIZE).fill(NaN);
+      for (const { area, given } of parts) { const { left, right, top, bottom } = pixelsOf(tile, area); for (let y = top; y < bottom; y++) heights.fill(given, y * SIZE + left, y * SIZE + right); }
+      return { heights };
+    }));
   },
 });
 

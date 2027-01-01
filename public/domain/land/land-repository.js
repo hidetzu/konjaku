@@ -56,6 +56,11 @@
  *   absent: その点の地図が無い
  *   unreachable: 読めない地図が在り、「無い」と言い切れない。わけは errorCode
  *   evidence: ok のとき、tile（読んだ住所）、pixel（[タイル x, タイル y, 画素 x, 画素 y]）、raw（書いてあった字）、meshMeters（値と値の間）
+ * @property {(bounds: import("../point/bounds.js").Bounds, options: { zoom: number, signal?: AbortSignal, onMap: (map: import("../answer.js").Answer<ElevationMap>) => void }) => Promise<ReadResult>} readWithin  範囲に掛かる枚。並べて頼み、届いた順に渡す
+ *   zoom は、見せる地図の拡大の段。細かすぎて高さの地図が無い段なら、在る中でいちばん細かい地図を読む
+ *
+ * @typedef {{ bounds: import("../point/bounds.js").Bounds, heights: Float32Array }} ElevationMap  1 枚。値が 1 つも無くても ok
+ *   heights は、256×256 の画素ごとの高さ（m）。左上から右へ。値の無い所は NaN、海面より低ければ負
  */
 
 export {};   // 型だけのファイルを、ほかから引けるようにする。無いと、名乗っても型が確かめられない

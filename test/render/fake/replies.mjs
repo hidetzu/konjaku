@@ -5,10 +5,10 @@ import { checkError, createLand } from "./land.mjs";
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // 読む口の名。中に 2 つ以上在る口だけ、その中も選べる。書き間違えると、何も止まらないまま緑になるので、知らない名は落とす
-const PARTS = { landform: ["findAt", "readOrigin", "readAround", "readWithin"], landCover: ["findAt", "readWithin"], photos: [], elevation: [], ground: ["findSoilAt", "findForecastAt"], monuments: [], walks: [], addresses: [] };
+const PARTS = { landform: ["findAt", "readOrigin", "readAround", "readWithin"], landCover: ["findAt", "readWithin"], photos: [], elevation: ["findAt", "readWithin"], ground: ["findSoilAt", "findForecastAt"], monuments: [], walks: [], addresses: [] };
 const NAMES = Object.entries(PARTS).flatMap(([name, parts]) => [name, ...parts.map((part) => `${name}.${part}`)]);
 const checkName = (name, names = NAMES) => must(names.includes(name), `作り物の返事: 知らない口 ${name}（在るのは ${names.join("・")}）`);
-const RANGES = ["landCover", "landCover.readWithin", "landform", "landform.readWithin"], TILED = [...RANGES, "landform.readAround"];
+const RANGES = ["landCover", "landCover.readWithin", "landform", "landform.readWithin", "elevation.readWithin"], TILED = [...RANGES, "landform.readAround"];
 
 // 画面の中で動く。終わったかを見るために、待っている物を数える。待つ長さも順も、替えない
 const watchPending = () => {
