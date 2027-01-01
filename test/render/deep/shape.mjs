@@ -180,7 +180,7 @@ addCase("土地の境目を読めないとき、黙らず、畳まずに言う",
   return page.route(/\/experimental_landformclassification1\/16\//, (r) => (r.request().url().includes(`/16/${x}/${y}.geojson`) ? r.fallback() : r.abort()));
 } });
 
-for (const [name, respondWith, text] of [["を読めない", (r) => r.abort(), "標高は、うまく読み込めませんでした"],
+for (const [name, respondWith, text] of [["を読めない", (r) => r.abort(), "標高を、うまく読み込めませんでした"],
   ["の記録が無い", (r) => r.fulfill({ status: 404, headers: openUp, body: "" }), "この場所の標高は、記録されていません"]])
   addCase(`標高${name}とき、黙らず、畳まずに言う`, async (page) => {
     await actual(page);
@@ -261,7 +261,7 @@ for (const [name, state, emerges] of [["読めない", 503, false], ["読めな�
   addCase(`地盤と揺れを${name}とき、値の断りと出典は${emerges ? "出す" : "出さない"}`, async (page) => {
     await page.waitForFunction(() => document.querySelectorAll("#ground .why__item").length > 0);
     const r = await page.evaluate(() => ({ note: document.getElementById("groundNote").checkVisibility(), credit: document.getElementById("groundFrom").checkVisibility(),
-      text: document.getElementById("ground").innerText, failed: KonjakuAnswer.GROUND.failed.forecast }));
+      text: document.getElementById("ground").innerText, failed: "揺れの見込みのデータを、うまく読み込めませんでした" }));
     must(r.note === emerges && r.credit === emerges, `断りか出典の出方が違う: ${JSON.stringify(r)}`);
     must(r.text.includes(r.failed) === !emerges, `読めなかったかどうかが違う: ${r.text}`);
     return emerges ? "値と断り" : "読めなかったとだけ言う";
@@ -283,12 +283,12 @@ for (const [name, state, emerges] of [["読めない", 503, false], ["読めな�
   ]) addCase(`写真の見出し（明治期の地図は${light}・写真は${photoItem}）`, async (page) => {
     await actual(page);
     const r = await page.evaluate(() => ({ text: document.getElementById("timeLead").textContent, reasonText: document.getElementById("timeMiss").textContent,
-      selectable: [...document.querySelectorAll(".photo__era")].map((b) => b.textContent), meijiText: KonjakuAnswer.MEIJI_NONE }));
+      selectable: [...document.querySelectorAll(".photo__era")].map((b) => b.textContent) }));
     must(r.text.includes("明治期の地図と、") === !meiji, `明治期の地図のことが違う: ${r.text}`);
     must((/(\d+) 年代の空中写真が残っています/.exec(r.text)?.[1] ?? "0") === String(count), `年代の数が違う: ${r.text}`);
     must(/昔の空中写真が残っていません/.test(r.text) === (count === 0), `「残っていません」の言い方が違う: ${r.text}`);
     must(/うまく読み込めませんでした$/.test(r.text) === failedCount, `読めなかったことの言い方が違う: ${r.text}`);
-    must(r.reasonText === (meiji ? `明治期: ${r.meijiText[meiji === isAbsent ? "absent" : "unreachable"]}` : ""), `明治期の絵が無いわけが違う: ${r.reasonText}`);
+    must(r.reasonText === (meiji ? meiji === isAbsent ? "このあたりは、明治期の地図の範囲の外です" : "明治期の地図を、うまく読み込めませんでした" : ""), `明治期の絵が無いわけが違う: ${r.reasonText}`);
     // 選べる年代は、言った数と同じ（明治期と現在を足す）。現在だけなら、ボタンは無い
     const pictureCount = count + 1 + (meiji ? 0 : 1);
     must(r.selectable.length === (pictureCount > 1 ? pictureCount : 0), `選べる年代が、言った数と合わない: ${r.selectable}`);

@@ -64,6 +64,8 @@ for (const [name, options, tiles, keptCount, note] of [
   const { area, kept, note: actual } = await readArea(() => PADDY, options);
   assert.deepEqual([area.tiles, kept.length], [tiles, keptCount]);
   assert.match(actual, note);
+  // 読めなかったわけは、読めなかったときだけ在る
+  assert.equal(area.errorCode, tiles.unreachable ? options.replyTo ? "serverError" : "badResponse" : undefined);
   if (kept.length) assert.deepEqual(Object.keys(kept[0]).sort(), ["classCounts", "classifiedPixels", "tiles", "transparentPixels", "unknownPixels"]);
 });
 

@@ -96,7 +96,7 @@ const createPhotosSection = (root, { tilesUrl, latest, say, layImage, creditTag 
     // 明治期の絵を出せないときは、なぜ無いかを、下に 1 行で言う。絵が無いので、ボタンは作らない。
     //   「含んでいない（404）」と「読めなかった」は別の字で言う。
     const hasLandCover = frame.some(({ key }) => key === "landCover");
-    say(timeMiss, !hasLandCover && KonjakuAnswer.MEIJI_NONE[a.reason] ? `明治期: ${KonjakuAnswer.MEIJI_NONE[a.reason]}` : "");
+    say(timeMiss, hasLandCover ? "" : KonjakuAnswer.meijiNone(a.reason, KonjakuAnswer.SOURCE.meiji));
 
     const toImage = (frame, k) => {
       frame.className = "frame frame--none" + (frame === photoNow ? " photo__now" : "");

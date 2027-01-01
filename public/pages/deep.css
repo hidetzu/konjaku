@@ -38,6 +38,12 @@ body{
 /* 答えの限界。答えのすぐ下に、注記の濃さで置く。 */
 .note{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); line-height:1.6; color:var(--ink-3)}
 .term{margin:var(--gap-sub) 0 0; font-size:var(--text-xs); color:var(--ink-3)}
+/* 「もう一度調べる」と、添える字。待つあいだは、同じ所が「もう一度調べています」に替わる。高さは押す前のまま（画面の側が持つ）で、下が動かない */
+.retry{display:flex; flex-wrap:wrap; align-items:center; gap:var(--gap-row) var(--gap-block); min-height:var(--tap); margin-top:var(--gap-block)}
+.retry__hint,.retry__wait{margin:0; font-size:var(--text-xs); line-height:1.6; color:var(--ink-3)}
+.retry__wait{color:var(--ink-2)}
+/* 調べ直したあと、焦点が移る所。キーボードで押したときだけ、枠が見える */
+.ans:focus-visible,.sec > h2:focus-visible,.retry__wait:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 .sec{margin-top:2rem}
 

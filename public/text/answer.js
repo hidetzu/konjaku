@@ -48,7 +48,7 @@ const areaNote = (a, shares) => {
   if (shares.line.length)
     return (shares.line.length === 1 && !a.unknownPixels && MEIJI_DRAWN_ONLY[shares.line[0]]) || areaLineNote(shares.line);
   // 404 と、読めたが色の無いタイルが混じる所の字は、まだ決めていない
-  if (absent) return MEIJI_NONE.absent;
+  if (absent) return meijiNone("absent", SOURCE.meiji);
   return a.unknownPixels ? MEIJI_NONE.unmatched : MEIJI_NONE.noClass;
 };
 
@@ -277,15 +277,6 @@ const GROUND = {
       + "低い値も「揺れない」という意味ではありません。",
   // どの版を読んだかを出す。無いと、あとで突き合わせられない。版は ground.js の URL とそろえる
   credit: "出典 防災科学技術研究所 J-SHIS（表層地盤 V2 ／ 確率論的地震動予測地図 2024 年版）",
-  // 取れなかったとき。「無い」と言わない。
-  absent: {
-    soil: "この資料は、この場所の地盤を含んでいません",
-    forecast: "この資料は、この場所の揺れの見込みを含んでいません",
-  },
-  failed: {
-    soil: "この資料を、うまく読み込めませんでした",
-    forecast: "この資料を、うまく読み込めませんでした",
-  },
 };
 
 // 公式のハザードマップへ渡す。

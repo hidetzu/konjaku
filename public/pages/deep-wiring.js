@@ -8,11 +8,10 @@ import * as KonjakuDeep from "./deep.js";
  * readMonuments は碑の一覧を、readLandArea は範囲の中の明治期の数を読む口。ほかは、そのまま画面へ渡す。
  */
 const createDeepPage = ({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, ...parts }) => {
-  const { findLandCover, answerPhotoHistory, answerBorder, answerLand } = KonjakuAnswerPoint.createLandAnswers({ landforms, landCovers, photos, keep, mergeRequests });
+  const { answerPhotoHistory, answerBorder, answerLand } = KonjakuAnswerPoint.createLandAnswers({ landforms, landCovers, photos, keep, mergeRequests });
   return KonjakuDeep.createDeepPage({
     ...parts,
-    answerPoint: answerLand,   // 写真は一緒に頼まない。明治期を読み直したあとに、画面が自分で頼む。読めなかった年代は、読み取りの記録でもう一度頼む
-    findLandCover,
+    answerPoint: answerLand,   // 写真は一緒に頼まない。見出しのあとに、画面が自分で頼む
     answerPhotoHistory,
     answerBorder,
     findNearbyMonuments: KonjakuFindNearby.createFindNearbyMonuments({ readMonuments }),

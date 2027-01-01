@@ -48,7 +48,7 @@ const openNearby = async (missing) => {
     }
     return modules.get(url.slice(HOST.length));   // export した物
   };
-  const page = loadScript(BEFORE, {
+  const page = loadScript(BEFORE, { navigator: {},
     document: createStub({
       baseURI: HOST,
       head: { append: (link) => queueMicrotask(() => (deliver(link.href.slice(2)) ? link.onload() : link.onerror())) },

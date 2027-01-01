@@ -1119,11 +1119,6 @@ else {
       // **期間と、何の確率かを、見出しの中に持つ**
       if (!/30 年/.test(W.forecast) || !/見込み/.test(W.forecast))
         failures.push(`見込みの見出しに期間が無い: ${W.forecast}`);
-
-      // 5. **「無い」と「取れなかった」を分ける**（`docs/adr/0056` と同じ）。
-      if (W.absent.soil === W.failed.soil) failures.push("「無い」と「読めなかった」が同じ字");
-      for (const t of [W.absent.soil, W.absent.forecast])
-        if (!/含んでいません/.test(t)) failures.push(`「無い」の字が資料の話になっていない: ${t}`);
     }
 
     // **画面が、因果でつないでいないか**（矢印も接続詞も置かない）。
