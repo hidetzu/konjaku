@@ -47,6 +47,9 @@ const findPastToShow = ({ submodes: { past = "meiji" } }, states) => {
   const other = past === "meiji" ? "photo" : "meiji";
   return states[past] === "absent" && states[other] === "ok" ? other : past;
 };
+/** 「昔」で、無いと断る物。選んだ物（初めてなら明治期）と、出している物が違うときだけ。
+ * @param {Selection} selection  押す前の物 @param {"meiji" | "photo"} shown @returns {"meiji" | "photo" | null} */
+const findMissingPast = ({ submodes: { past = "meiji" } }, shown) => (past === shown ? null : past);
 
 // タブの覚えは、「昔」を中の物の名（meiji・photo）で書く。前の版とも読み合える
 const isPastName = (name) => submodesOf("past").some(({ key }) => key === name);
@@ -57,5 +60,5 @@ const selectByModeName = (selection, name) => (isPastName(name) ? selectSubmode(
 /** そのボタンの見かたが読む取得先。 @param {ModeName} name @returns {SourceName[]} */
 const findReads = (name) => (isPastName(name) ? submodesOf("past").filter(({ key }) => key === name) : submodesOf(name)).flatMap(({ reads }) => reads);
 
-export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, toModeName, selectByModeName, findReads };
-globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, toModeName, selectByModeName, findReads };   // 検査が、import を外して読むための橋
+export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, findReads };
+globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, findReads };   // 検査が、import を外して読むための橋

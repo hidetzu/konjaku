@@ -609,9 +609,9 @@ const start = (parts) => {
   function switchMode(m) {
     const states = pastStates(), next = m === "past" ? KonjakuModes.selectPast(selection, states) : KonjakuModes.selectMode(selection, m);
     isPastHeld = m === "past" && states[next.submodes.past] === "pending";
-    applyMode(next);
+    applyMode(next, { asked: selection });
   }
-  function applyMode(next, notice = "") {
+  function applyMode(next, { asked = next, notice = "" } = {}) {
     const before = modeName(), shownPast = KonjakuModes.findPastToShow(next, pastStates());
     const m = next.mode === "past" ? shownPast : next.mode;
     // 保存した直後の 1 行は、役目を終えている。残すと、小さい画面で答えの段を押し下げる。元に戻す口と、できなかった知らせは残す
@@ -635,7 +635,8 @@ const start = (parts) => {
     if (heightMode === "map" && height !== "map") raise();
     memorize(); layoutAim(); showView();
     layers.enter(m);   // 板の高さが決まってから。先に登録すると、ずれた範囲の絵を頼む
-    sayFallback();
+    const missing = isPast() ? KonjakuModes.findMissingPast(asked, pastShown) : null;
+    if (missing) sayAbsent(missing);
     // 低い画面と長い答えでは、保存の場所が変わる。前に在った所をすぐ押したら、年代や地図への押しにしない
     if (prevSaveRect && saveBtn.getBoundingClientRect().top !== prevSaveRect.top) press = KonjakuTap.rememberSpot(press, { x: prevSaveRect.x + prevSaveRect.width / 2, y: prevSaveRect.y + prevSaveRect.height / 2, t: performance.now() });
   }
@@ -665,15 +666,13 @@ const start = (parts) => {
   // 無いことを言う字。見かたごとに、本文と同じ字を使う。
   const absentTexts = { past: KonjakuAnswer.MAP.noPast, land: KonjakuAnswer.MAP.noLandClass, meiji: KonjakuAnswer.meijiNone("absent", KonjakuAnswer.SOURCE.meiji), photo: KonjakuWords.photo({ remaining: 0, failedCount: 0 }).heading, near: KonjakuAnswer.MAP.nothingNearby };
   const sayAbsent = (m) => { absentMessage = absentTexts[m]; restate(); announce(absentMessage); };
-  // 「昔」で、選んだ物が無くて、もう片方を出しているとき
-  const sayFallback = () => { if (isPast() && pastShown !== selection.submodes.past) sayAbsent(selection.submodes.past); };
   // 答えが届いて、「昔」で出す物が替わるとき
   function syncPast() {
     if (isPast() && !isPastHeld && KonjakuModes.findPastToShow(selection, pastStates()) !== pastShown) applyMode(selection);
   }
   const bar = KonjakuModeBar.create($("modes"), {
     pressed: (m, state) => { state?.state === Konjaku.STATE.ABSENT ? sayAbsent(m) : switchMode(m); },
-    wasAbsent: (m) => { applyMode(KonjakuModes.selectMode(selection, "map"), absentTexts[m]); sayAbsent(m); },
+    wasAbsent: (m) => { applyMode(KonjakuModes.selectMode(selection, "map"), { notice: absentTexts[m] }); sayAbsent(m); },
   });
 
   // 場所を動かしてから次の答えが出るまで、「近く」の持っている状態は前の場所のもの。帯には渡さない。

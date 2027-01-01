@@ -136,7 +136,7 @@ async function shoot(browser, origin, s) {
   if (box.width !== BOX.width || box.height !== BOX.height) throw new Error(`地図の箱が ${BOX.width}×${BOX.height} にならない（${box.width}×${box.height}）`);
   const clip = { x: box.x, y: box.y, width: W, height: H };
 
-  const mode = s.era ? "photo" : "land";
+  const mode = s.era ? "past" : "land";
   await p.click(`#modes [data-mode="${mode}"]`, { timeout: 60000 });
   if (s.era) await p.click(`.era[data-era="${s.era}"]`, { timeout: 60000 });
   // 秒では待たない。下地と、重ねる物が出そろうまで待つ。読めなかった物が在れば、下で止める

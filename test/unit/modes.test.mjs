@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, toModeName, selectByModeName, findReads } from "../../public/application/place/modes.js";
+import { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, findReads } from "../../public/application/place/modes.js";
 import { createAnswer } from "../../public/domain/answer.js";
 import { viewPlace } from "../../public/application/land/view-place.js";
 import { findEraToShow } from "../../public/text/era-names.js";
@@ -50,6 +50,11 @@ test("「昔」を初めて押すと明治期。明治期が無いと分かっ�
     const selection = selectPast(START_SELECTION, { meiji, photo });
     assert.deepEqual(selection, { mode: "past", submodes: { past: meiji === "absent" && photo === "ok" ? "photo" : "meiji" }, eraKey: null }, `明治期 ${meiji} 写真 ${photo}`);
   }
+});
+
+test("「昔」で無いと断るのは、選んだ物が出ていないときだけ。初めてなら、明治期を選んだのと同じ", () => {
+  const first = START_SELECTION, photo = selectSubmode(first, "past", "photo"), meiji = selectSubmode(first, "past", "meiji");
+  assert.deepEqual([first, meiji, photo].map((selection) => ["meiji", "photo"].map((shown) => findMissingPast(selection, shown))), [[null, "meiji"], [null, "meiji"], ["photo", null]]);
 });
 
 test("2 度目からは、前に選んだ物。その場所に在るかでは替えない", () => {
