@@ -292,7 +292,7 @@ CASES.push(
         NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null,
       }));
       must(!r.section, "資料が作られていない地域で、まわりの節ごと黙っている");
-      // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（`.claude/rules/domain.md`）。
+      // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（コードの決まり）。
       //   **2026-08-31 に踏んだ**: **ここが `/作られていません/` を書き写しており、
       //     言い直したら製品ではなく検査が落ちた。**
       //   **主張の本体は「資料そのものが無い、と言えていること」**であって、字面ではない。

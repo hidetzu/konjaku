@@ -22,17 +22,15 @@
 
 | いつ | 読むもの |
 |---|---|
-| いつも | [言うことと言葉: 証拠と数字](.claude/rules/evidence.md)、[進め方の決まり](.claude/rules/workflow.md) |
-| 画面の言葉を書く | [言うことと言葉: 言葉](.claude/rules/words.md) |
-| コードを書く | [コードの決まり: JavaScript](.claude/rules/javascript.md)、[コードの決まり: 置き場](.claude/rules/domain.md) |
+| いつも | [言うことと言葉](.claude/rules/claims.md)、[進め方の決まり](.claude/rules/workflow.md) |
+| コードを書く、画面の部品を足す | [コードの決まり](.claude/rules/code.md) |
 | CSS を書く | [CSS の決まり](.claude/rules/css.md) |
-| 画面の部品（public/components/）を足す、直す | [コードの決まり: 部品](.claude/rules/components.md) |
 | 検査を足す、直す | [検査の決まり](.claude/rules/testing.md) |
 | 検査を回す | [verify](.claude/skills/verify/SKILL.md) |
 | 何が言えるかを確かめる | [仕様](docs/SPEC.md) |
 | 出典、権利、外の人への案内を直す | [権利の表](LICENSES.md)、[部品の条文](THIRD_PARTY_NOTICES.md)、[名前の決まり](TRADEMARKS.md)、[安全の説明](SECURITY.md)、[参加の手引き](CONTRIBUTING.md)、[README](README.md) |
 
-ほかの所では、道でなく、この表の呼び名（「:」の前）で書く。
+ほかの所では、道でなく、この表の呼び名で書く。
 
 ## 古い番号の行き先
 
@@ -40,9 +38,8 @@
 
 | 番号 | いまの場所 |
 |---|---|
-| §1、§6 | evidence.md |
-| §2、§9 | testing.md |
-| §3、§5 | javascript.md |
-| §4、§4-1 | words.md |
+| §1、§4、§4-1、§6 | 言うことと言葉 |
+| §2、§9 | 検査の決まり |
+| §3、§5 | コードの決まり |
 | §7 | この文書の「いつも守ること」 |
 | §7-1、§7-2、§7-3、§8、§8-1 | 進め方の決まり |
