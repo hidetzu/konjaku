@@ -25,7 +25,6 @@ import * as KonjakuNearLate from "../map/near-late.js";
 import * as KonjakuPhoto from "../map/photo.js";
 import * as KonjakuTap from "../map/tap.js";
 import * as KonjakuStar from "./saved-count.js";
-import * as KonjakuSaved from "../infra/saved/saved-places.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as Konjaku from "../infra/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -944,13 +943,7 @@ const start = (parts) => {
   // ---- 保存 ----
   //
   // 散歩を中断せずに興味を残し、家に帰ってから続きを見る。
-  //   ここが持つのは置き方だけ。控えの形と距離の判定は saved-places.js の 1 か所にある。
-  //
-  // 置き場は端末の中だけ。どこにも送らない。別の端末では見られない。
-  const store = (() => {
-    try { const s = localStorage; s.getItem(KonjakuSaved.KEY); return s; }
-    catch { return null; }   // プライベートモードなどで触れないことがある
-  })();
+  //   ここが持つのは置き方だけ。控えは、入口から渡される。置き場は端末の中だけで、どこにも送らない。別の端末では見られない。
 
   // 控えに残す、土地の区分と明治期の区分。言えないときは、何も付けない。
   //   明治期は、面の区分と言い切れたときだけ。線の物、読めなかった、まだ来ていないは、残さない
@@ -959,10 +952,7 @@ const start = (parts) => {
     return { ...(value && { value, gloss: KonjakuWords.groundGloss(value) }), ...(past?.kind === "area" && past.value && { meiji: past.value }) };
   };
   const savePlace = KonjakuSavePlace.createSavePlace({
-    savedPlaces: { ...KonjakuSaved,
-      load: () => (store ? KonjakuSaved.load(store) : { canWrite: false, list: [] }),
-      change: async (run) => (store ? KonjakuSaved.change(store, run) : { ok: false, list: [] }) },
-    findPlaceName: parts.findPlaceName, toSavedName: KonjakuWords.joinPlaceName, toSavedLand,
+    savedPlaces: parts.savedPlaces, findPlaceName: parts.findPlaceName, toSavedName: KonjakuWords.joinPlaceName, toSavedLand,
     readLand: (point) => {
       const latest = answerNotice.readLatest();   // 先に保存した場所へ、あとから書き足す
       return latest && isSamePoint(latest.point, point) ? latest : parts.answerLand(point);
@@ -975,7 +965,7 @@ const start = (parts) => {
   // ほかのタブが控えを変えたら、印を合わせる。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
   const syncSaved = () => { savePlace.reload(); drawSave(); };
-  addEventListener("storage", (e) => { if (e.key === KonjakuSaved.KEY || e.key === null) syncSaved(); });
+  parts.savedPlaces.watch(syncSaved);
   addEventListener("pageshow", (e) => { if (e.persisted) syncSaved(); });
 
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
