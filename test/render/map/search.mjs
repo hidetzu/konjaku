@@ -161,6 +161,7 @@ const SCENES = [
   ["現在地を続けて 2 回押すと、2 回目が届いたときだけ動く", async (go) => { await go.askHere(); await go.askHere(); await go.arrive(0); await go.see([START, WAITING, 0]); await go.arrive(1); }, [HERE, "", 0], [GUIDE, WAITING, ""]],
   ["現在地を取れなかったあと、もう一度押して届いても、前の断りは戻らない", async (go) => { await go.askHere(); await go.refuse(0); await go.see([START, NO_HERE, 0]); await go.askHere(); await go.see([START, WAITING, 0]); await go.arrive(1); }, [HERE, "", 0], [GUIDE, WAITING, NO_HERE, WAITING, ""]],
   ["現在地を取れず、もう一度押して待つあいだに別の場所を押しても、前の断りは戻らない", async (go) => { await go.askHere(); await go.refuse(0); await go.see([START, NO_HERE, 0]); await go.askHere(); await go.see([START, WAITING, 0]); await go.tap(); }, [CHOSEN, "", 0], [GUIDE, WAITING, NO_HERE, WAITING, ""]],
+  ["現在地を取れない断りは、画面がそのまま返ってくると、場所の言い方も替わる", async (go) => { await go.askHere(); await go.arrive(0); await go.see([HERE, "", 0]); await go.askHere(); await go.refuse(1); await go.see([HERE, `${FAILED}いまいる場所を表示しています`, 0]); await go.returnAsIs(); }, ["現在地で選んだ場所", `${FAILED}現在地で選んだ場所を表示しています`, 0], [GUIDE, WAITING, "", WAITING, `${FAILED}いまいる場所を表示しています`, `${FAILED}現在地で選んだ場所を表示しています`]],
   ["地形を読めなかったあと、現在地が届いても、前の断りは戻らない", async (go) => { await go.see([START, LATER, 0]); await go.askHere(); await go.see([START, WAITING, 0]); await go.arrive(0); }, [HERE, "", 0], [LATER, WAITING, ""], UNREAD_FIRST],
   ["地形を読めない断りは、次の検索の断りが消えても、もう出ない", async (go) => { go.failLand(); await go.drag(); await go.see([CHOSEN, LATER, 0]); await go.search("無い町"); await go.see([CHOSEN, NOT_FOUND, 0]); await go.hold(); await go.search("別の無い町"); await go.see([CHOSEN, "", 0]); await go.release(); }, [CHOSEN, NOT_FOUND, 0], [GUIDE, "", LATER, NOT_FOUND, "", NOT_FOUND]],
 ];
@@ -184,6 +185,7 @@ for (const [name, act, expected, sentences, places = PLACES] of SCENES) CASES.pu
       askHere: () => page.locator("#here").press("Enter"),   // 狭い幅では、候補がこのボタンに重なる
       arrive: (i) => page.evaluate(([i, at]) => window.asked[i].done({ coords: { latitude: at.lat, longitude: at.lon } }), [i, HERE_AT]),
       refuse: (i) => page.evaluate((i) => window.asked[i].fail({ code: 1 }), i),
+      returnAsIs: () => page.evaluate(() => { dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); }),   // 本物の「戻る」では、画面がそのまま返らない
       tap: async (dx = -90, dy = 40) => page.mouse.click(...await spot(dx, dy)),
       drag: async () => { const [x, y] = await spot(-60, -80); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, { steps: 3 }); await page.mouse.move(x + 120, y, { steps: 3 }); await page.mouse.up(); },
     });

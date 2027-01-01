@@ -116,7 +116,7 @@
   },
   "test/render/across/pages.mjs": {
     "no-warning-comments": {
-      "count": 3
+      "count": 2
     }
   },
   "test/render/across/tabs.mjs": {
