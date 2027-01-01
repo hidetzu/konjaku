@@ -34,4 +34,3 @@ const toErrorText = (errorCode, source, { isPartial = false, isOffline = false }
 const toMissingText = (state, source) => toErrorText(state === "absent" ? ERROR_CODE.notFound : ERROR_CODE.badResponse, source).text;
 
 export { toErrorText, toMissingText };
-globalThis.KonjakuErrorText = { toErrorText, toMissingText };   // globalThis から引いている側（検査）のための橋

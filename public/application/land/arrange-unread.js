@@ -1,7 +1,7 @@
 // くわしく画面で、読めなかった節と、調べ直す物を答え、押されたら、それだけを頼み直す。字は持たない。
 //   数えるのは、取得先でなく節。同じ物が 2 つの節に出ることも、1 つの節に 2 つの物が出ることも在る。
 //
-// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuArrangeUnread
+// 環境: ブラウザと Node。import で読む
 
 import { canRetry } from "../../domain/answer.js";
 import { ERROR_CODE } from "../../domain/error-code.js";
@@ -74,4 +74,3 @@ const createRetry = ({ found, readPoint, readers }) => {
 };
 
 export { arrangeUnread, createRetry };
-globalThis.KonjakuArrangeUnread = { arrangeUnread, createRetry };   // globalThis から引いている側（検査）のための橋

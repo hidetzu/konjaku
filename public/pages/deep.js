@@ -16,14 +16,14 @@
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuNearMap from "../map/map-range.js";
 import * as KonjakuArrangeReadRecord from "../application/land/arrange-read-record.js";
-import * as KonjakuArrangeUnread from "../application/land/arrange-unread.js";
+import { arrangeUnread, createRetry } from "../application/land/arrange-unread.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuBorderTally from "../application/usage/border-tally.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuGroundSection from "./deep/ground.js";
 import * as KonjakuNearSection from "./deep/near.js";
 import * as KonjakuPhotosSection from "./deep/photos.js";
-import * as KonjakuRetryRow from "./deep/retry-row.js";
+import { createRetryRow } from "./deep/retry-row.js";
 import * as KonjakuWhySection from "./deep/why.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEraNames from "../text/era-names.js";
@@ -139,9 +139,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
     arrivals.border.then(() => tally(found.border));
     const drawn = views.filter(isLater).map(({ needs, render }) => Promise.all(needs.map((name) => arrivals[name])).then(render));
 
-    const retry = KonjakuArrangeUnread.createRetry({ found, readPoint, readers });
-    const retryRow = KonjakuRetryRow.createRetryRow(root, {
-      readUnread: () => KonjakuArrangeUnread.arrangeUnread(found), announce: (text) => announce?.(text),
+    const retry = createRetry({ found, readPoint, readers });
+    const retryRow = createRetryRow(root, {
+      readUnread: () => arrangeUnread(found), announce: (text) => announce?.(text),
       // 替わった所だけを、まとめて描き直す
       onRetry: async (beforeDraw) => {
         const changed = await retry();

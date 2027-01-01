@@ -17,18 +17,24 @@ const throwOnUse = (name) => {
 
 // import に替えたファイルを、<script> と同じに動かせる字にする。外へ出す行を外し、囲いに入れる。橋（globalThis.KonjakuXxx = …）は残る。
 //   import の行も外す。「import * as KonjakuGeo」の名は、橋の名と同じなので、呼んだ時に globalThis から引ける。要る部品は、loadScript が先に読む。
+//   橋の無い部品は、名指しで受け取る。動かした時に、外へ出す物を器の importedParts に道筋の名で置き、import した側は、そこから受け取る。
 export const asScript = (code, file) => {
   if (!/^(?:export|import) /m.test(code)) return code;
   const bad = code.match(/^import (?!"\.[^"]+";$|(?:\* as (?:Konjaku[\p{L}\p{N}_]*)|\{ \w+(?:, \w+)* \}) from "\.[^"]+";$).*$/mu);
   if (bad) throw new Error(`${file} の、この import は、検査では引けない: ${bad[0]}`);
+  const readBridge = (to) => readFileSync(new URL(`../../public/${to}`, import.meta.url), "utf8").match(/^(?:export const \w+ = )?globalThis\.([\p{L}\p{N}_]+) = /mu)?.[1];
+  const partOf = (to) => `(globalThis.importedParts ??= {})[${JSON.stringify(to)}]`;
+  code = code.replace(/^import (\{ .*? \}) from "(\.[^"]+)";$/gm, (line, names, from) => {
+    const to = posix.join(posix.dirname(file), from);
+    return readBridge(to) ? line : `const ${names} = ${partOf(to)};`;
+  });
   // 名指しで受け取る「import { placeHint }」は、相手の橋（globalThis.KonjakuHint）から同じ名を引く。create… の部品は、その名のまま globalThis に在る
   code = code.replace(/^import (\{ (?!create[A-Z]).*? \}) from "(\.[^"]+)";$/gm, (_, names, from) => {
-    const to = posix.join(posix.dirname(file), from), bridge = readFileSync(new URL(`../../public/${to}`, import.meta.url), "utf8").match(/^globalThis\.(Konjaku[\p{L}\p{N}_]*) = /mu);
-    if (!bridge) throw new Error(`${file}: ${to} の橋が無い`);
-    return `const ${names} = globalThis.${bridge[1]};`;
+    const bridge = readBridge(posix.join(posix.dirname(file), from));
+    return `const ${names} = globalThis.${bridge};`;
   }).replace(/^import .*$/gm, "").replace(/\bimport\(/g, "importModule(");   // あとから読む口は、検査が渡す importModule を呼ぶ
   const exported = [...code.matchAll(/^export \{([^}]*)\};/gm)].map((m) => m[1].replace(/(\w+) as (\w+)/g, "$2: $1")).join(",");   // import した側と同じ物を、囲いの返りで受け取れるように
-  return `(() => { "use strict"; ${code.replace(/^export \{[^}]*\};/gm, (all) => all.replace(/[^\n]/g, "")).replace(/^export (?=const |function |async |class )/gm, "")}\nreturn {${exported}};\n})();`;
+  return `${partOf(posix.normalize(file))} = (() => { "use strict"; ${code.replace(/^export \{[^}]*\};/gm, (all) => all.replace(/[^\n]/g, "")).replace(/^export (?=const |function |async |class )/gm, "")}\nreturn {${exported}};\n})();`;
 };
 
 const importsOf = (code, file) => [...code.matchAll(/^import\b[^;"']*["'](\.[^"']+)["']/gm)].map((m) => posix.join(posix.dirname(file), m[1]));

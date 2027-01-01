@@ -2,7 +2,7 @@
 //   待つあいだは、ボタンの所に「もう一度調べています」。読めた物も、読めなかったと言う字も、そのまま残す。
 //   どこに置くか、何と言うか、焦点をどこへ移すかは、渡された読めなかった節から、字の側が決める。ここは、置いて、移すだけ。
 import { createButton } from "../../components/button/button.js";
-import * as KonjakuRetryWords from "../../text/retry-words.js";
+import { retryWaiting, toRetryResult, toRetryView } from "../../text/retry-words.js";
 
 const SECTIONS = { head: "#head", time: "#timeSec", why: "#whySec", ground: "#groundSec", near: "#nearSec" };
 // 描き直すと、中の物は別の物に替わる。替わったあとの同じ物を、置き場所と字で見つける。段は、名で（見出しの字が増えることが在る）
@@ -27,7 +27,7 @@ const createRetryRow = (root, { readUnread, onRetry, announce }) => {
   const press = async () => {
     const pressedAt = place;
     row.style.minHeight = `${row.offsetHeight}px`;   // 添える字が 2 行目に落ちていても、下を動かさない
-    wait.textContent = KonjakuRetryWords.retryWaiting(); wait.hidden = false;
+    wait.textContent = retryWaiting(); wait.hidden = false;
     wait.focus();   // ボタンを隠す前に。隠してからだと、焦点が画面の頭へ飛ぶ
     button.update({ isShown: false }); hint.hidden = true;
     announce(wait.textContent);
@@ -36,7 +36,7 @@ const createRetryRow = (root, { readUnread, onRetry, announce }) => {
     const remember = () => { focused = readFocus(); key = root.contains(focused) && focused !== wait ? placeKey(focused) : null; };
     await onRetry(remember);
     if (!root.isConnected) return;   // 前の場所の結果は、読み上げない
-    const isWaiting = readFocus() === wait, { said, focus } = KonjakuRetryWords.toRetryResult(readUnread(), { pressedAt, nameOf: (section) => headingOf(section).textContent.trim() });
+    const isWaiting = readFocus() === wait, { said, focus } = toRetryResult(readUnread(), { pressedAt, nameOf: (section) => headingOf(section).textContent.trim() });
     show();
     if (isWaiting) {
       const target = focus.to === "button" ? buttonEl : headingOf(focus.section);
@@ -50,7 +50,7 @@ const createRetryRow = (root, { readUnread, onRetry, announce }) => {
 
   /** 全部を読み終わってから呼ぶ。読めなかった節が無ければ、しまう。 */
   const show = () => {
-    const view = KonjakuRetryWords.toRetryView(readUnread(), { isOffline: navigator.onLine === false });
+    const view = toRetryView(readUnread(), { isOffline: navigator.onLine === false });
     place = view?.place ?? null;
     row.hidden = !view; row.style.minHeight = "";
     if (!view) return;
@@ -62,4 +62,3 @@ const createRetryRow = (root, { readUnread, onRetry, announce }) => {
 };
 
 export { createRetryRow };
-globalThis.KonjakuRetryRow = { createRetryRow };   // globalThis から引いている側（計算の検査）のための橋

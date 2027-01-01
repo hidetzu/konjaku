@@ -1,7 +1,7 @@
 // くわしく画面の「もう一度調べる」を、どこに出すか、何と添えるか、終わったら何と読み上げ、焦点をどこへ移すか。読めなかった節から決める。
 //   画面は、ここの答えのとおりに置くだけ。
 //
-// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuRetryWords
+// 環境: ブラウザと Node。import で読む
 
 import { formatMessage } from "./format-message.js";
 
@@ -38,4 +38,3 @@ const toRetryResult = ({ sections }, { pressedAt, nameOf }) => {
 };
 
 export { toRetryView, retryWaiting, toRetryResult };
-globalThis.KonjakuRetryWords = { toRetryView, retryWaiting, toRetryResult };   // globalThis から引いている側（検査）のための橋
