@@ -22,12 +22,12 @@ test("見せてよいか: 1 枚でも読めなければ見せない。次に、�
     assert.equal(combineHeightStates(states), expected, states.join());
 });
 
-const at = (x, y, zoom) => ({ lon: longitude(x, zoom), lat: latitude(y, zoom) }), TILES = "https://tiles.example/xyz";
+const at = (x, y, zoom) => ({ lon: longitude(x, zoom), lat: latitude(y, zoom) }), TILES = "https://cyberjapandata.gsi.go.jp/xyz";
 // 1 枚に、色を左上から並べる。残りは値の無い色
 const read = async ({ colors = [], reply = () => createAnswer({ value: "絵" }), readPixels, zoom = 14, tiles = [100.25, 200.25, 100.75, 200.75], signal }) => {
   const asked = [], maps = [], [west, north, east, south] = tiles, readZoom = Math.min(zoom, 14);
   const pixels = new Uint8ClampedArray(256 * 256 * 4); for (let i = 0; i < 256 * 256; i++) pixels.set(colors[i] ?? [128, 0, 0, 255], i * 4);
-  const { readWithin } = createGsiElevation({ tilesUrl: TILES, readOutside: () => { throw new Error("字の地図を頼んだ"); },
+  const { readWithin } = createGsiElevation({ readOutside: () => { throw new Error("字の地図を頼んだ"); },
     readImage: async (url, source) => { assert.equal(source, "elevation"); asked.push(url); return reply(url); }, readPixels: readPixels ?? (() => pixels) });
   const result = await readWithin({ northWest: at(west, north, readZoom), southEast: at(east, south, readZoom) }, { zoom, signal, onMap: (map) => maps.push(map) });
   return { asked, maps, result };

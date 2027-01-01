@@ -204,7 +204,7 @@ const openAll = (reader) => {
   const images = { tilesUrl: "https://tiles.test", readImage, readPixels: () => [0, 0, 0, 0] }, landforms = createGsiLandform({ readOutside }), landCovers = createGsiLandCover(images), photos = createGsiPhotos(images), ground = createGround({ readOutside });
   return {
     "地形の 1 点": () => landforms.findAt(POINT, "detailed"), "地形のまわり 9 枚": () => landforms.readAround(POINT), "明治期の 1 点": () => landCovers.findAt(POINT), "明治期の塗り": () => landCovers.readWithin(NEAR, { onMap() {} }),
-    "写真 7 年代": () => Promise.all(ERAS.map((era) => photos.findAt(POINT, era))), "標高": () => createGsiElevation({ tilesUrl: images.tilesUrl, readOutside }).findAt(POINT),
+    "写真 7 年代": () => Promise.all(ERAS.map((era) => photos.findAt(POINT, era))), "標高": () => createGsiElevation({ readOutside }).findAt(POINT),
     "地盤と揺れ": () => Promise.all([ground.findSoilAt(POINT), ground.findForecastAt(POINT)]), "住所": () => createGsiAddressSearch({ readOutside }).searchAddress("深川"), "町名": () => createGsiPlaceName({ readOutside }).findAt(POINT),
     "碑": () => createMonuments({ readOutside }).readAll(), "散歩道": () => createWalks({ readOutside }).readAll(),
   };

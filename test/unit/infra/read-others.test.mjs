@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { loadScript, readOutsideWith } from "../lib.mjs";
 
 const page = loadScript(["infra/land.js", "infra/land/ground.js", "infra/land/gsi-elevation.js", "infra/nearby/monuments.js", "infra/nearby/walks.js", "infra/place/gsi-address-search.js", "infra/place/gsi-place-name.js"], { sessionStorage: null });
-const POINT = { lon: 139.7996, lat: 35.6719 }, WORD = "深川", GSI = "https://example.test/xyz";
+const POINT = { lon: 139.7996, lat: 35.6719 }, WORD = "深川";
 const readData = (path) => JSON.parse(readFileSync(new URL(`../../../public/data/${path}`, import.meta.url), "utf8"));
 
 const reply = (body, status = 200) => async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
@@ -21,7 +21,7 @@ const openWith = (respond) => {
   const asked = [], readOutside = readOutsideWith((url) => { asked.push(url); return respond(url, asked.filter((x) => x === url).length)(); });
   return { asked, readOutside };
 };
-const openElevation = (readOutside) => page.KonjakuGsiElevation.createGsiElevation({ tilesUrl: GSI, readOutside }).findAt;
+const openElevation = (readOutside) => page.KonjakuGsiElevation.createGsiElevation({ readOutside }).findAt;
 const readGroundPart = (name) => (readOutside) => () => page.KonjakuGround.createGround({ readOutside })[name](POINT);
 
 // 地盤と揺れの、どちらにも足りる返事

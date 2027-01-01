@@ -84,8 +84,6 @@ const outside = KonjakuOutsideReader.createOutsideReader({ fetch: (...args) => f
 const readOutside = outside.read;
 /** 絵の答え。404 だけが「無い」。403 は入れない（拒否が解けたら読める）。 */
 const readImage = (url, source) => readOutside(url, { source, as: "blob", parse: decodeImage, isNotFound: ({ status }) => status === 404 });
-// 近くの高さの色だけが、まだこの形で受け取る
-const loadImage = async (url) => { const { state, value } = await readImage(url, "elevation"); return { state, image: value }; };
 // canvas を汚さずに読むため blob から起こす（GSI は ACAO:* を返すが、
 // blob 経由なら crossOrigin 属性の付け忘れで汚染される事故も起きない）。
 function decodeImage(blob) {
@@ -137,8 +135,8 @@ function swaleLegend() {
 }
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
-globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, readImage, loadImage, readPixels, classify,
+export { GSI, SWALE, LATEST, tileOf, readImage, readPixels, classify, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
+globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, readImage, readPixels, classify,
   landforms, readOutside,
   swaleLegend,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋
