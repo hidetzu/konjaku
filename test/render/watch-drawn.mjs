@@ -123,3 +123,31 @@ export const watchDrawn = async (page, what, given) => {
     return seen;
   } };
 };
+
+// 画面の中で動く。押す所のいちばん上に在る物が、押しを受けるはずの物か。出ていなければ null
+const readPress = ({ selector, text, at, receiver }) => {
+  const target = [...document.querySelectorAll(selector)].find((element) => element.textContent.includes(text) && element.checkVisibility()), box = target?.getBoundingClientRect();
+  if (!box?.width || !box.height) return { canPress: null };
+  const hit = document.elementFromPoint(box.x + (at?.x ?? box.width / 2), box.y + (at?.y ?? box.height / 2));
+  return { canPress: receiver ? !!hit?.closest(receiver) && !hit.closest("button,details,a") : target.contains(hit), hit: hit && `${hit.tagName} ${hit.id || (hit.getAttribute("class") ?? "")}` };
+};
+
+/** 出るまで（canPress が null）は、無くてよい。1 度出たら、ずっと押せる。 */
+export const createPressRule = () => {
+  let isShown = false;
+  return { isShown: () => isShown, isAllowed: ({ canPress }) => { isShown ||= canPress !== null; return !isShown || canPress === true; } };
+};
+
+/**
+ * 押す物が、出たときから押すときまで、ずっと押せるかを見張る。押すだけの検査は、かぶさった物が消えるのを待ってから押すので（click と waitForEnd）、途中を見ない。
+ *   target は { selector, text, at, receiver }。text は含む字、at は左上からの押す所（無ければ真ん中）。receiver は、自分で押しを受けない印のとき、代わりに受ける下の物（ボタンと link は除く）。
+ *   出る前に呼び、押すすぐ前に check(label) を 1 回呼ぶ。1 度出たあとに消えても落とす。そのあと、ほかの見張り（watchDrawn）を始めてよい。
+ */
+export const watchPress = async (page, { selector, text = "", at = null, receiver = null }) => {
+  const drawn = await watchDrawn(page, readPress, { selector, text, at, receiver });
+  return { check: async (label) => {
+    const rule = createPressRule();
+    await drawn.check(`${label}、押せない間が在った`, rule.isAllowed);
+    must(rule.isShown(), `${label}: 押す物が 1 度も出ていない（この見張りが何も見ていない）`);
+  } };
+};
