@@ -387,6 +387,8 @@ for (const [font, scale] of [[24, 1], [16, 2]]) CASES.push(onPlaces({
     // 3 つのボタンと知らせの口は、44px 以上で、切れず、上も下も押せる。答えの 1 行めは、送らなくても見える。「保存」は、柱の下の端の左（端からの空きは、字の大きさで決まる）
     const rem = font * scale, isRight = (r) => r.isReady && !r.bad.length && r.didWide <= 0 && r.scrolled === 0 && r.shown >= r.line * .9 && r.saveLeft === rem * .75 && r.saveFoot === rem / 4;
     const lookRow = () => {
+      const isHtmlReady = () => document.readyState !== "loading";   // 読み込み直した直後は、まだ何も無い
+      if (!isHtmlReady()) return { isReady: false };
       const box = (e) => e.getBoundingClientRect(), stack = document.querySelector(".stack"), row = document.querySelector(".act__row"), gloss = document.getElementById("gloss"), did = document.getElementById("did");
       const [save, ...others] = ["save", "deepLink", "share"].map((id) => document.getElementById(id));
       const range = document.createRange(); range.selectNodeContents(gloss);
