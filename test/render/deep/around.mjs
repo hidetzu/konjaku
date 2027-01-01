@@ -3,7 +3,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must } from "../lib.mjs";
 import { metersPerPixel, shiftPlace, tileNumber, tilePosition } from "../../map-math.mjs";
 import { sameOnceShown, TOYOSU, KASUKABE, SP, waitFor, waitAnswer, openPage, PC } from "../lib-page.mjs";
-import { ALL_READ, createPlace } from "../fake/land.mjs";
+import { ALL_READ, LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
 import { waitUntil } from "../wait-until.mjs";
 import { watchDrawn } from "../watch-drawn.mjs";
@@ -253,8 +253,10 @@ const areaPixels = (lon, lat) => {
     },
   });
 
+  // 標高だけを読めない土地と、見出しが「田 でした」になる土地
+  const unread = { places: [createPlace("豊洲", TOYOSU.slice(3), { ...ALL_READ, elevation: { error: "noConnection" } }), createPlace("春日部", KASUKABE.slice(3), { ...ALL_READ, landform: LANDFORM.floodPlain, landCover: LAND_COVER.paddy })] };
   // 画面は、出した字を読み返して判定しない。言い方だけを替えた写しを配り、断りと折り返しが前と同じに働くことを見る。
-  CASES.push({
+  CASES.push(withFakeLand(unread, {
     name: "言い方を替えても、読めなかったという断りと、答えの終わりの折り返しは変わらない",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async setup(page) {
@@ -262,7 +264,6 @@ const areaPixels = (lon, lat) => {
         const original = await r.fetch(), text = await original.text();
         await r.fulfill({ response: original, body: text.replaceAll("読み込めません", "受け取れません").replaceAll("でした", "だったようです") });
       });
-      await page.route(/\/xyz\/dem/, drop);
     },
     async check(page) {
       await waitFor(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
@@ -274,21 +275,16 @@ const areaPixels = (lon, lat) => {
       must(/^ここは .+ だったようです$/.test(answer.text) && answer.ending === "だったようです", `言い方を替えたら、答えの終わりが途中で折り返す: ${JSON.stringify(answer)}`);
       return `「${mark}」・「${answer.text}」`;
     },
-  });
+  }));
 
   // **読めなかった資料の行を、記録から黙って消さない**（2026-12-29。実際に消えていた）。
   //   **資料が無い（404）ときは、「読み込めませんでした」と言わない**（掟 §1）。
-  for (const [row, button] of [
-    ["人の手が入った土地", /\/xyz\/experimental_landformclassification2\//],
-    ["明治期の低湿地", meiji],
-    ["標高", /\/xyz\/dem/],
-  ]) for (const [name, perform, expected] of [
-    ["読めないとき、そう言う", drop, "うまく読み込めませんでした"],
-    ["無い（404）とき、読めなかったと言わない", isAbsent, null],
-  ]) CASES.push({
+  for (const [row, field] of [["人の手が入った土地", "artificialLandform"], ["明治期の低湿地", "landCover"], ["標高", "elevation"]]) for (const [name, given, expected] of [
+    ["読めないとき、そう言う", { error: "noConnection" }, "うまく読み込めませんでした"],
+    ["無い（404）とき、読めなかったと言わない", "absent", null],
+  ]) CASES.push(withFakeLand({ places: [createPlace("豊洲", TOYOSU.slice(3), { ...ALL_READ, [field]: given })] }, {
     name: `深掘りの読み取りの記録: ${row}が${name}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-    setup: (page) => page.route(button, perform),
     async check(page) {
       await waitFor(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
       // 畳んだままでも、読めなかったものが在ることは分かる
@@ -306,7 +302,7 @@ const areaPixels = (lon, lat) => {
         `ほかの行が変わった: ${JSON.stringify(lines)}`);
       return `${row}: ${actual?.replace(/\s+/g, " ") ?? "（行なし）"}`;
     },
-  });
+  }));
 
   // **「この一帯は」で、読めなかったことを「範囲の外です」と言わない**（2026-12-30。実際に言っていた）。
   //   **1 枚でも読めなければ、割合を出さない**（Owner 判断。`docs/adr/0001` の追記）。

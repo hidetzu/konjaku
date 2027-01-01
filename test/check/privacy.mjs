@@ -207,7 +207,7 @@ const differ = (table, found) => [...new Set([...Object.keys(table), ...Object.k
 //   見えないのは、字をつなげて作った住所。
 {
   const failures = [], found = {}, asked = {
-    "cyberjapandata.gsi.go.jp": ["infra/verify.js", "map/basemap-vector.js"],   // 地図と写真
+    "cyberjapandata.gsi.go.jp": ["infra/gsi-tiles.js", "map/basemap-vector.js"],   // 地図と写真
     "maps.gsi.go.jp": ["infra/land/gsi-landform.js"],                            // 地形の区分
     "msearch.gsi.go.jp": ["infra/place/gsi-address-search.js"],                  // 住所の検索
     "mreversegeocoder.gsi.go.jp": ["infra/place/gsi-place-name.js"],             // 町の名前

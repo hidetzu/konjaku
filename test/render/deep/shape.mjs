@@ -180,18 +180,18 @@ addCase("土地の境目を読めないとき、黙らず、畳まずに言う",
   return page.route(/\/experimental_landformclassification1\/16\//, (r) => (r.request().url().includes(`/16/${x}/${y}.geojson`) ? r.fallback() : r.abort()));
 } });
 
-for (const [name, respondWith, text] of [["を読めない", (r) => r.abort(), "標高を、うまく読み込めませんでした"],
-  ["の記録が無い", (r) => r.fulfill({ status: 404, headers: openUp, body: "" }), "この場所の標高は、記録されていません"]])
-  addCase(`標高${name}とき、黙らず、畳まずに言う`, async (page) => {
-    await actual(page);
-    await page.waitForFunction(() => document.querySelector("#why .elev"), null, { timeout: 10000 })
-      .catch(() => { throw new Error("標高のことを、何も言っていない"); });
-    const r = await page.evaluate(() => { const e = document.querySelector("#why .elev");
-      return { text: e.textContent.trim(), isVisible: e.checkVisibility(), insideFold: !!e.closest("details"), button: [...document.querySelectorAll("#why summary")].map((s) => s.textContent).join() }; });
-    must(r.text === text && r.isVisible && !r.insideFold, `標高の言い方か、置き場所が違う: ${JSON.stringify(r)}`);
-    must(!/標高/.test(r.button), `値が無いのに、標高を畳んだ見出しが在る: ${r.button}`);
+const readElevation = () => { const e = document.querySelector("#why .elev");
+  return { text: e?.textContent.trim() ?? null, isVisible: !!e?.checkVisibility(), insideFold: !!e?.closest("details"), button: [...document.querySelectorAll("#why summary")].map((s) => s.textContent).join() }; };
+for (const [name, elevation, text] of [["を読めない", { error: "noConnection" }, "標高を、うまく読み込めませんでした"], ["の記録が無い", "absent", "この場所の標高は、記録されていません"]])
+  addFakeCase(`標高${name}とき、黙らず、畳まずに言う`, readElevation, async (page, drawn) => {
+    const verify = (r) => {
+      must(r.text === text && r.isVisible && !r.insideFold, `標高の言い方か、置き場所が違う: ${JSON.stringify(r)}`);
+      must(!/標高/.test(r.button), `値が無いのに、標高を畳んだ見出しが在る: ${r.button}`);
+    };
+    const r = await page.evaluate(readElevation);
+    verify(r); await drawn.check("標高の字", sameOnceShown(verify, ({ text: now }) => now === null));
     return r.text;
-  }, { setup: (page) => page.route(/\/xyz\/dem[^/]*\//, respondWith) });
+  }, { land: { elevation } });
 
 // 境目が近いとき。選んだ場所の点も、番号の字も、隠れない。碑も 3 つ、同じ小さい地図に入る
 const MONUMENTS = [[35.672053, 139.797941], [35.672006, 139.799377], [35.671586, 139.792201]].map(([lat, lon], i) => (

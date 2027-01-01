@@ -706,7 +706,7 @@ const start = (parts) => {
   // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const nearby = KonjakuNearLate.create({
     map: $("nearby"), listView: $("nearList"), label: $("nearNote"), markLegend: legendEl,
-    heightLayer, heightDescription: $("heightKey"), elevation: (z, x, y) => Konjaku.loadImage(`${Konjaku.GSI}/dem_png/${z}/${x}/${y}.png`), onHeightChange: () => { showWaterLayer(); announceCredit(); },
+    heightLayer, heightDescription: $("heightKey"), loadElevation: parts.loadElevation, onHeightChange: () => { showWaterLayer(); announceCredit(); },
     viewportEl: () => ({ point: camera.point(), range: { ...viewport, z: Z } }),
     copyTo: (point) => [lon2px(point.lon) - viewport.left, lat2px(point.lat) - viewport.top],
     isVisible: () => { const m = map.getBoundingClientRect(); return !isNarrow ? { top: 0, bottom: m.height } : { top: topEdge() - m.top, bottom: card.getBoundingClientRect().top - m.top }; },
