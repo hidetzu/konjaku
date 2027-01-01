@@ -8,7 +8,7 @@ import * as KonjakuPhotoHistory from "../../domain/past/photo-history.js";
 const { remainingEras } = KonjakuPhotoHistory;
 
 /**
- * @typedef {{ key: "landCover", tile: string, tilePixel: number[] }} LandCoverPicture  tilePixel は [タイルの x, y, その中の画素の x, y]
+ * @typedef {{ key: "landCover", tile: string }} LandCoverPicture
  * @typedef {{ key: import("../../domain/past/photo-history.js").EraKey }} EraPicture
  * @typedef {{ key: "latest" }} LatestPicture
  * @typedef {LandCoverPicture | EraPicture | LatestPicture} Picture
@@ -16,7 +16,7 @@ const { remainingEras } = KonjakuPhotoHistory;
 
 /** 画素の位置まで分かっているときだけ、絵を出す。資料が作られていない地域では、タイルの住所は在っても、画素が無い。 */
 const toLandCoverPicture = ({ evidence }) => evidence?.tile && Array.isArray(evidence.pixel) && evidence.pixel.length === 4
-  ? [{ key: "landCover", tile: evidence.tile, tilePixel: evidence.pixel }] : [];
+  ? [{ key: "landCover", tile: evidence.tile }] : [];
 
 /**
  * @param {object} given

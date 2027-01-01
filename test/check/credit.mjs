@@ -52,8 +52,8 @@ head("出典");
       ? ok(`${f}（地理院）`)
       : bad(`${f}: 地理院タイルを読んでいるのに、⚠ 出典表記が無い（⚠ 出典明示は利用の条件）`);
     // その場で読み込んで使うときは、字に加えて、地理院タイル一覧へのリンクも条件。
-    //   見えていることと押せることは、実描画が見る。
-    /<a\b[^>]*href="https:\/\/maps\.gsi\.go\.jp\/development\/ichiran\.html"/.test(s + js.map((n) => stripJs(src[n] ?? "", n)).join("\n"))
+    //   見えていることと押せることは、実描画が見る。スクリプトは、タグでなく、行き先の値（href: "…"）を持つ形でもよい。
+    /(?:<a\b[^>]*href=|\bhref: )"https:\/\/maps\.gsi\.go\.jp\/development\/ichiran\.html"/.test(s + js.map((n) => stripJs(src[n] ?? "", n)).join("\n"))
       ? ok(`${f} は、地理院タイル一覧へ行ける`)
       : bad(`${f}: 地理院タイルを読んでいるのに、地理院タイル一覧へのリンクが無い（利用の条件）`);
   }
