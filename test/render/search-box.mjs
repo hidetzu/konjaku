@@ -6,16 +6,17 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
 <title>部品</title><link rel="stylesheet" href="./pages/theme.css"><link rel="stylesheet" href="./components/search-box/search-box.css">
 <style>body{margin:0;padding:100px 0 1600px;font-family:sans-serif}#row{position:relative;display:flex;gap:8px;margin:0 8px}#row form{flex:1}#beside{width:44px;height:44px;padding:0}</style>
 <div id="row">
-  <form class="search-box" id="searchForm" role="search">
+  <konjaku-search-box><form class="search-box" id="searchForm" role="search">
     <input class="search-box__input" type="search" aria-label="探す">
     <div class="search-box__drop"><p class="search-box__message" role="status"></p><ul class="search-box__list" aria-label="候補" hidden></ul></div>
-  </form>
+  </form></konjaku-search-box>
   <button id="beside" type="button">隣</button>
 </div>
 <script type="module">
-  import { createSearchBox } from "./components/search-box/search-box.js";
-  const told = [], tell = (name) => (value) => told.push(value === undefined ? name : name + " " + value);
-  const box = createSearchBox(searchForm, { onSearch: tell("search"), onSelect: tell("select"), onEdit: tell("edit") });
+  import { defineSearchBox } from "./components/search-box/search-box.js";
+  defineSearchBox();
+  const told = [], box = document.querySelector("konjaku-search-box");
+  for (const type of ["ask", "choose", "edit"]) box.addEventListener(type, ({ detail }) => told.push([type, ...Object.values(detail ?? {})].join(" ")));
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") told.push("外へ Esc"); });
   const LONG = "鹿児島県熊毛郡屋久島町宮之浦字とても長い名前の続く所アパート第二号棟";
   const candidates = Array.from({ length: 20 }, (_, i) => ({ key: "k" + i, label: i % 3 ? "東京都江東区豊洲" + i : LONG }));
@@ -48,7 +49,7 @@ addCase("変換を確定する Enter では探さず、そのあとの Enter で
   await client.send("Input.insertText", { text: "豊洲" });
   must(await page.inputValue(INPUT) === "豊洲" && await takeTold(page) === "edit" && !await isListShown(page), "確定した字を、打ち直しと見ない");
   await page.keyboard.press("Enter");
-  must(await takeTold(page) === "search 豊洲", "確定のあとの Enter で、1 回だけ探さない");
+  must(await takeTold(page) === "ask 豊洲", "確定のあとの Enter で、1 回だけ探さない");
   must(page.url() === NEXT_BASE + path, "ページが動いた");
   return "変換中の矢印と Enter を受けず、確定のあと 1 回";
 });
@@ -76,7 +77,7 @@ addCase("候補を押しているあいだは焦点が欄に残り、離すと�
   await page.mouse.move(spot.x + 20, spot.y + 20); await page.mouse.down();
   must(await isInputFocused(), "押しただけで、欄から焦点が外れた");
   await page.mouse.up();
-  must(await takeTold(page) === "select k1" && !await isInputFocused() && !await isListShown(page), "離しても、選んで閉じない");
+  must(await takeTold(page) === "choose k1" && !await isInputFocused() && !await isListShown(page), "離しても、選んで閉じない");
   await page.evaluate(() => box.render({ text: "選んだ名" }));
   must(await page.inputValue(INPUT) === "選んだ名" && await takeTold(page) === "", "画面が入れた字を、打ち直しと見た");
   return "k1";

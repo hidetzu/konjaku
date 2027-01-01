@@ -1,27 +1,34 @@
 // 検索欄の、開け閉め、キー、知らせ方。要素は作り物を使う。焦点、変換、幅は、ブラウザで見る。
-import { afterEach, beforeEach, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createSearchBox } from "../../../public/components/search-box/search-box.js";
+import { createSearchBoxBehavior, defineSearchBox } from "../../../public/components/search-box/search-box.js";
 
 const createElement = () => ({
   value: "", hidden: false, attributes: {}, children: [], listeners: {}, textContent: "", scrollTop: 0, clientHeight: 100, offsetTop: 0, offsetHeight: 44, blurred: 0,
   setAttribute(name, value) { this.attributes[name] = value; },
   removeAttribute(name) { delete this.attributes[name]; },
-  addEventListener(type, run) { this.listeners[type] = run; },
+  addEventListener(type, run, { signal }) { this.listeners[type] = run; signal.addEventListener("abort", () => delete this.listeners[type]); },
   replaceChildren(...children) { this.children = children; children.forEach((child, i) => { child.offsetTop = i * 44; }); },
   closest() { return this; },
   blur() { this.blurred++; },
   set innerHTML(_) { assert.fail("字を HTML として入れた"); },
 });
-beforeEach(() => { globalThis.document = { createElement }; });
-afterEach(() => { delete globalThis.document; });
+// 作り物の HTMLElement の上に作る。登録は 2 回しても、1 回と同じ
+const defined = new Map();
+class FakeElement {
+  told = []; parts = { input: createElement(), message: createElement(), list: Object.assign(createElement(), { hidden: true }) };
+  constructor() { Object.assign(this, { listeners: {}, addEventListener: createElement().addEventListener }); }
+  querySelector(selector) { return this.parts[selector.replace(".search-box__", "")]; }
+  contains(other) { return other === this || Object.values(this.parts).some((part) => part === other || part.children.includes(other)); }
+  dispatchEvent({ type, detail, bubbles }) { assert.equal(bubbles, false, "親へ上がる"); this.told.push([type, ...Object.values(detail ?? {})]); }
+}
+Object.assign(globalThis, { document: { createElement }, HTMLElement: FakeElement, customElements: { get: (tag) => defined.get(tag), define: (tag, one) => { assert.ok(!defined.has(tag)); defined.set(tag, one); } } });
+defineSearchBox(); defineSearchBox();
 
 const setUp = (value = "") => {
-  const el = createElement(), told = [], [input, message, list] = [createElement(), createElement(), createElement()];
-  input.value = value;
-  el.querySelector = (selector) => ({ ".search-box__input": input, ".search-box__message": message, ".search-box__list": list })[selector];
-  const box = createSearchBox(el, { onSearch: (text) => told.push(["search", text]), onSelect: (key) => told.push(["select", key]), onEdit: () => told.push(["edit"]) });
+  const box = new (defined.get("konjaku-search-box"))(), el = box, { told } = box, { input, message, list } = box.parts;
+  input.value = value; box.connectedCallback();
   const send = (target, type, given = {}) => {
     const event = { isPrevented: false, isStopped: false, preventDefault() { this.isPrevented = true; }, stopPropagation() { this.isStopped = true; }, ...given };
     target.listeners[type](event); return event;
@@ -47,7 +54,7 @@ test("Enter で、前後の空きを除いた字を渡す。前の候補と 1 �
   type("  豊洲　"); told.length = 0;
   box.render({ candidates: candidates("a"), message: "字" });
   assert.equal(enter().isPrevented, true, "ページを読み込み直してしまう");
-  assert.deepEqual([told, look()], [[["search", "豊洲"]], CLOSED]);
+  assert.deepEqual([told, look()], [[["ask", "豊洲"]], CLOSED]);
 });
 
 test("空のまま Enter を押すと、探さずに閉じる。閉じた物が在れば、画面へ知らせる", () => {
@@ -85,7 +92,7 @@ test("↓ ↑ は候補を 1 つずつ選び、端で回る。Enter で、選ん
   const walk = (...keys) => keys.map((name) => { assert.equal(key(name).isPrevented, true, "欄の中の印が動く"); return look().active; });
   assert.deepEqual(walk("ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp"), ["<b>a</b>", "<b>b</b>", "<b>c</b>", "<b>a</b>", "<b>c</b>"]);
   enter();
-  assert.deepEqual([told, look(), input.value, input.blurred], [[["select", "c"]], CLOSED, "豊洲", 1]);
+  assert.deepEqual([told, look(), input.value, input.blurred], [[["choose", "c"]], CLOSED, "豊洲", 1]);
   box.render({ candidates: candidates("a", "b", "c") });
   assert.equal(look().active, null, "閉じる前に選んでいた候補が、次の一覧で選ばれたまま");
   assert.deepEqual(walk("ArrowUp"), ["<b>c</b>"], "↑ から始めると、いちばん下");
@@ -128,7 +135,7 @@ test("候補を押すと、閉じて、欄から焦点を外し、key だけを�
   const { box, press, told, look, input } = setUp("豊洲");
   box.render({ candidates: candidates("a", "b") });
   press(1);
-  assert.deepEqual([told, look(), input.value, input.blurred], [[["select", "b"]], CLOSED, "豊洲", 1]);
+  assert.deepEqual([told, look(), input.value, input.blurred], [[["choose", "b"]], CLOSED, "豊洲", 1]);
 });
 
 test("渡さない候補と 1 行は閉じる。描き直しても、選んでいる候補は、在れば残る", () => {
@@ -154,6 +161,37 @@ test("欄が 2 つ在っても、一覧と候補の id は重ならない", () =
   const ids = boxes.flatMap(({ list }) => [list.id, ...list.children.map((row) => row.id)]);
   assert.equal(new Set(ids).size, 6);
   for (const { input, list } of boxes) assert.equal(input.attributes["aria-controls"], list.id);
+});
+
+test("外を押したと渡されたら、知らせずに閉じる。欄か候補の中なら、閉じない", () => {
+  const { box, input, list, told, look } = setUp("豊洲");
+  box.render({ candidates: candidates("a"), message: "字" });
+  for (const target of [box, input, list, list.children[0]]) box.notePointerDown(target);
+  assert.equal(look().rows.length, 1, "中を押したのに閉じた");
+  box.notePointerDown(createElement()); assert.deepEqual([look(), told], [CLOSED, []]);
+});
+
+test("候補を選びかけ、打ちかけのまま外しても、聞き手が残らない。付け直すと、続きから動く", () => {
+  const { box, input, list, key, enter, type, told, look } = setUp();
+  type("豊洲"); box.render({ candidates: candidates("a", "b"), message: "字" }); key("ArrowDown"); told.length = 0;
+  box.disconnectedCallback(); assert.deepEqual([box, input, list].map(({ listeners }) => Object.keys(listeners)), [[], [], []]);
+  const { id } = list; box.connectedCallback();
+  assert.deepEqual([look(), list.id], [{ rows: ["<b>a</b>", "<b>b</b>"], active: "<b>a</b>", message: "字" }, id]);
+  type("豊洲"); assert.deepEqual(told, [], "付け直しただけで、打ち直しと見た");
+  key("ArrowDown"); enter(); assert.deepEqual([told, look()], [[["choose", "b"]], CLOSED]);
+  type("豊"); assert.deepEqual(told.slice(1), [["edit"]]);
+});
+
+test("振る舞いは、DOM が無くても動く。描く物と知らせる物を、この順に渡す", () => {
+  const log = [], box = createSearchBoxBehavior({ tell: (type, detail) => log.push([type, detail]), view: {
+    draw: ({ candidates, message }) => log.push(["描く", candidates.length, message]), drawActive: (at) => log.push(["選ぶ", at]), setText: (text) => log.push(["字", text]), blur: () => log.push(["外す"]) } });
+  const take = () => log.splice(0);
+  box.start(" 豊洲 "); box.edit("豊洲"); assert.deepEqual(take(), []);
+  box.render({ text: "深川", candidates: candidates("a", "b") }); assert.deepEqual(take(), [["字", "深川"], ["描く", 2, ""], ["選ぶ", -1]]);
+  assert.deepEqual([box.pressKey({ key: "ArrowUp", isConverting: false }), take()], [{ isTaken: true, isStopped: false }, [["選ぶ", 1]]]);
+  box.pressRow(5); box.pressRow(-1); assert.deepEqual(take(), [], "無い候補を選んだ");
+  box.submit("深川"); assert.deepEqual(take(), [["描く", 0, ""], ["選ぶ", -1], ["外す"], ["choose", { key: "b" }]]);
+  box.submit(" 深川 "); assert.deepEqual(take(), [["描く", 0, ""], ["選ぶ", -1], ["ask", { text: "深川" }]]);
 });
 
 test("部品が探す class と、付ける class は、部品の CSS に在る", () => {

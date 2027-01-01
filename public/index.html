@@ -201,9 +201,9 @@ document.addEventListener("DOMContentLoaded", function () {
     <div class="eras" id="eras" role="group" aria-label="昔の地図と写真の年代" hidden></div>
     <p class="era-note" id="eraNote" hidden></p>
 
-    <!-- 根拠は 1 か所にまとめる。その場では読まれない側。広い幅だけに出す。 -->
-    <details class="why" id="why">
-      <summary class="why__sum">なぜそう言える？</summary>
+    <!-- 根拠は 1 か所にまとめる。広い幅だけに、いつも出す。 -->
+    <div class="why" id="why">
+      <h2 class="why__head">なぜそう言える？</h2>
       <dl class="why__rows">
         <div class="why__row">
           <dt class="why__k">いまの地形</dt><dd class="why__v" id="name"></dd>
@@ -215,7 +215,7 @@ document.addEventListener("DOMContentLoaded", function () {
           <dt class="why__k">空中写真</dt><dd class="why__v" id="photo"></dd>
         </div>
       </dl>
-    </details>
+    </div>
     </div>
     </div>
   </section>
