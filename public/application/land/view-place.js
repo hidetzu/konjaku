@@ -79,11 +79,13 @@ const NOTHING = { point: null, landform: null, landCover: null, photoHistory: nu
 export const viewPlace = ({ answer, origin, mode, eraKey, availability, nearbyLead }) => {
   const shown = answer ?? NOTHING, { landform, landCover, photoHistory } = shown, hasLandform = !!landform?.value;
   const lead = selectLead(shown, { mode, eraKey, availability, nearbyLead });
+  // 地形が無くても、見出しに使った明治期は、出典の表に出す
+  const hasLandCoverRow = hasLandform || selectHeadline(landform, landCover)?.from === "landCover";
   return {
     origin, lead,
     border: shown.border?.value ?? null,
     story: hasLandform ? landform : null,
-    sources: { landform: hasLandform ? landform : null, landCover: hasLandform ? landCover : null, photoHistory },
+    sources: { landform: hasLandform ? landform : null, landCover: hasLandCoverRow ? landCover : null, photoHistory },
     here: mode === "meiji" ? landCover && { landCover } : hasLandform ? { landform } : null,
     link: shown.point,
     canShare: hasLandform,
