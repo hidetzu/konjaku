@@ -69,7 +69,7 @@ export const CASES = [
     },
   }),
   createCase({
-    name: "作り物の道具: 終わらないときは、上限で落ちて、残っている物を言う。取り消した番と、繰り返す時計は待たない",
+    name: "作り物の道具: 終わらないときは、上限で落ちて、残っている物を言う。取り消した番と、繰り返す時計と、動かない送り・すぐ着く送りは待たない",
     async check(page, replies) {
       await page.route("**/never", () => {});
       for (const [name, start, why] of ENDLESS) {
@@ -77,7 +77,7 @@ export const CASES = [
         const said = await whyOf(() => replies.waitForEnd({ limit: 500 }));
         must(said?.includes("終わらない") && said.includes(why), `${name}: わけを言わない: ${said}`);
       }
-      await open(page); await page.evaluate(() => { cancelAnimationFrame(requestAnimationFrame(() => {})); clearTimeout(setTimeout(() => {}, 900)); setInterval(() => {}, 100); setTimeout(() => {}, 9000); });
+      await open(page); await page.evaluate(() => { cancelAnimationFrame(requestAnimationFrame(() => {})); clearTimeout(setTimeout(() => {}, 900)); scrollTo(0, 0); scrollBy({ top: -5 }); document.getElementById("box").scrollTo(0, 50); scrollTo({ top: 300, behavior: "instant" }); setInterval(() => {}, 100); setTimeout(() => {}, 9000); });
       await replies.waitForEnd({ limit: 500 });
       return `${ENDLESS.length} 通り`;
     },
