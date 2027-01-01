@@ -2,6 +2,9 @@
 import { NEXT_BASE, must } from "../lib.mjs";
 import { TOYOSU, SP, waitFor, waitAnswer, shouldSay } from "../lib-page.mjs";
 import { SAVED_KEY, pointNames, toPoint, waitForWrite, holdTurn, viewInTab, listView, rowsOf, put, many, doneText, removedText, broken } from "../lib-saved.mjs";
+import { LANDFORM, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
+import { waitUntil } from "../wait-until.mjs";
 
 export const CASES = [];
 
@@ -405,3 +408,53 @@ function pointOrder(text, needed) {
   must(present.join() === needed.join() && JSON.stringify(lastItem) === JSON.stringify(unreadableRows), `控えが違う: ${text}`);
   return `${present.join("・")} と、読めない 1 行`;
 }
+
+// 作り物の控えで見る 2 件。ほかのタブは開かず、控えの側から「順番が来ない」「ほかのタブが変えた」を起こす。
+//   タブどうしの本物の順番と、2 秒で諦めることは、ここでは見ない
+const HIGH_LAND = { landform: LANDFORM.terrace, coarseLandform: "absent", artificialLandform: "absent", landCover: "absent", photos: "absent", elevation: 3 };
+const readSaving = (page) => page.evaluate(() => ({ isMarked: document.getElementById("save").getAttribute("aria-pressed") === "true", said: document.getElementById("did").textContent }));
+const namesOf = async (replies) => (await replies.readSavedPlaces()).map(({ name }) => name).sort().join("・");
+const withFakeSaved = (name, check) => CASES.push(withFakeLand({ places: createPlace("豊洲", "35.6553,139.7967", HIGH_LAND), savedPlaces: [toPoint("浦安")], townName: "届いた町名" }, {
+  name: `${name}（作り物の控え）`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  check: async (page, _requests, replies) => { await waitAnswer(page); await replies.waitForEnd(); return check(page, replies); } }));
+
+withFakeSaved("順番が来るまで「保存しました」と言わず、来なければ「保存できませんでした」と言い、もう一度押せば保存できる", async (page, replies) => {
+  const turn = replies.hold("savedPlaces"), save = page.locator("#save");
+  replies.failOnce("savedPlaces", "noTurn");
+  await save.click(); await replies.waitForEnd({ isHeldFine: true });
+  const early = await readSaving(page);
+  must(!early.said && !early.isMarked, `書く前に、書けたと言っている: ${JSON.stringify(early)}`);
+  turn.release(); await replies.waitForEnd();
+  const refused = await readSaving(page);
+  must(refused.said === "この端末に保存できませんでした" && !refused.isMarked, `書けなかったのに: ${JSON.stringify(refused)}`);
+  must(await namesOf(replies) === "浦安", `書けなかったのに、控えが変わった: ${await namesOf(replies)}`);
+  await save.click(); await replies.waitForEnd();
+  const saved = await readSaving(page);
+  must(saved.said.startsWith("この端末に保存しました") && saved.isMarked, `もう一度押しても、保存できない: ${JSON.stringify(saved)}`);
+  must(await namesOf(replies) === "届いた町名・浦安", `もう一度押した: ${await namesOf(replies)}`);
+  return "書けなかったと言い、もう一度押すと 2 件";
+});
+
+withFakeSaved("町名が届くのを待つあいだに、ほかのタブで変わっても巻き戻さず、知らせが届けば印も合う", async (page, replies) => {
+  const isTownName = (url) => url.pathname.endsWith("/LonLatToAddress");
+  // 保存を押し、町名を聞かれた所で、ほかのタブが変える。知らせは、まだ届かない（届けば手持ちも新しくなるので、書き方の誤りが隠れる）
+  const changeWhileAsking = async (change) => {
+    let asked, letGo; const isAsked = new Promise((done) => { asked = done; }), isFree = new Promise((done) => { letGo = done; });
+    await page.route(isTownName, async (route) => { asked(); await isFree; await route.fallback(); });
+    await page.locator("#save").click(); await isAsked;
+    await waitUntil(() => readSaving(page), ({ isMarked }) => isMarked, { label: "保存した印" });
+    await replies.changeFromOtherTab(change, { isTold: false });
+    letGo(); await replies.waitForEnd(); await page.unroute(isTownName);
+  };
+  await changeWhileAsking((list) => [...list, toPoint("春日部")]);
+  must(await namesOf(replies) === "届いた町名・春日部・浦安", `待つあいだに、ほかのタブで足した: ${await namesOf(replies)}`);
+  await page.reload({ waitUntil: "domcontentloaded" }); await waitAnswer(page); await replies.waitForEnd();
+  await changeWhileAsking((list) => list.filter(({ name }) => name === "浦安"));
+  must(await namesOf(replies) === "浦安", `待つあいだに、ほかのタブで外した: ${await namesOf(replies)}`);
+  // 知らせが届けば、印も合う。外れた印にしてから、付くほうも見る
+  for (const [what, change, isMarked] of [["外した", (list) => list, false], ["保存した", (list) => [...list, toPoint("豊洲")], true]]) {
+    await replies.changeFromOtherTab(change);
+    must((await readSaving(page)).isMarked === isMarked, `ほかのタブで${what}知らせが届いても、印が合わない`);
+  }
+  return "足されたものは残り、外されたものは戻らず、印も合う";
+});
