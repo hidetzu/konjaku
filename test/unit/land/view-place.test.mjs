@@ -52,7 +52,7 @@ test("境目は、この答えに在るときだけ。一部だけ読めて見�
   for (const border of [null, UNREAD, createAnswer({ reason: "notFullySeen" }), createAnswer({ reason: "noBorderWithin" })]) assert.equal(view(answerOf({ border })).border, null);
 });
 
-test("地形が無いか読めなければ、続き・表の地形と明治期・共有は出さない。くわしくへの行き先と、板を開くことはできる", () => {
+test("地形が無いか読めなければ、続き・表の地形・共有は出さない。くわしくへの行き先と、板を開くことはできる", () => {
   const partial = createAnswer({ errorCode: "serverError", value: LANDFORM.value });
   for (const landform of [LANDFORM, partial]) {
     const { story, sources, canShare } = view(answerOf({ landform }));
@@ -60,7 +60,16 @@ test("地形が無いか読めなければ、続き・表の地形と明治期�
   }
   for (const landform of [NO_CLASS, createAnswer({ errorCode: "notFound" }), UNREAD]) {
     const { story, sources, canShare, link, canExpand } = view(answerOf({ landform }));
-    assert.deepEqual([story, sources.landform, sources.landCover, canShare, link, canExpand], [null, null, null, false, POINT, true]);
+    assert.deepEqual([story, sources.landform, canShare, link, canExpand], [null, null, false, POINT, true]);
+  }
+});
+
+test("地形が無いか読めないとき、表の明治期の行は、見出しに使った区分が在るときだけ出す", () => {
+  const levee = createAnswer({ value: { key: "levee", displayKey: "levee", isLine: true } });
+  for (const landform of [NO_CLASS, createAnswer({ errorCode: "notFound" }), UNREAD]) {
+    for (const mode of ["map", "land", "meiji", "photo", "near"]) assert.equal(view(answerOf({ landform }), { mode }).sources.landCover, LAND_COVER, mode);
+    for (const landCover of [UNREAD, NO_CLASS, createAnswer({ reason: "unknownColor" }), createAnswer({ errorCode: "notFound" }), levee, null])
+      assert.equal(view(answerOf({ landform, landCover })).sources.landCover, null);
   }
 });
 
