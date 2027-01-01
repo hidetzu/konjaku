@@ -187,7 +187,7 @@ test("水と印の名は、下地を作る前に頼んでも届く。同じ名�
   map.setWater(true); map.setMarkNames(names); map.moveTo(HERE); map.show({ base: given });
   assert.deepEqual(log, ["線の地図 作る", "線の地図 水 true", "線の地図 印の名 1", "線の地図 描く"]); assert.equal(base().isWaterShown, true);
   map.setMarkNames([...names]); map.setWater(true); assert.equal(log.length, 4);
-  map.setMarkNames([]); map.setWater(false); map.recolor(); assert.deepEqual(log.slice(4), ["線の地図 印の名 0", "線の地図 水 false", "線の地図 描く", "線の地図 色み"]);
+  map.setMarkNames([]); map.setWater(false); assert.deepEqual(log.slice(4), ["線の地図 印の名 0", "線の地図 水 false", "線の地図 描く"]);
   map.setWater(true); made["線の地図"].report("unreachable"); assert.equal(base().isWaterShown, false);
 });
 
@@ -196,4 +196,13 @@ test("隠れていて測れないあいだと、場所が決まる前は、下�
   map.show({ base: given }); map.moveTo(HERE); assert.deepEqual([log, baseTold], [[], []]);
   resize({ width: 375, height: 667 }); assert.deepEqual(log, ["線の地図 作る", "線の地図 描く"]);
   map.show({ base: null }); assert.deepEqual([log.at(-1), base().painter, baseTold.at(-1)], ["線の地図 片づける", null, { credit: null, hasLabels: false }]);
+});
+
+test("明暗が替わったと言われたら、いまの描き手にだけ、1 回伝える。下地が無ければ、何もしない", () => {
+  const { map, baseTold, asked } = setUp(), { base, log, made } = fakePainters();
+  map.recolor(); map.moveTo(HERE); map.recolor(); map.show({ base });
+  const count = () => log.filter((line) => line.endsWith("色み"));
+  map.recolor(); assert.deepEqual([count(), baseTold.length, asked.length], [["線の地図 色み"], 1, 0]);
+  made["線の地図"].report("unreachable"); map.recolor(); assert.deepEqual(count(), ["線の地図 色み", "絵の地図 色み"]);
+  map.show({ base: null }); map.recolor(); assert.equal(count().length, 2);
 });

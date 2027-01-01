@@ -202,7 +202,6 @@ const defineMap = () => {
     #painter = null;   // いま置いてある下地
     #listening = null;
     #sizes = null;
-    #scheme = null;
     #behavior = createMapBehavior({ draw: (shown) => this.#draw(shown), measure: () => ({ width: this.clientWidth, height: this.clientHeight }),
       tell: (detail) => this.dispatchEvent(new CustomEvent("photo-arrive", { detail })),
       tellBase: (detail) => this.dispatchEvent(new CustomEvent("base-change", { detail })) });
@@ -223,13 +222,10 @@ const defineMap = () => {
       this.append(...this.#boxes);
       this.#sizes = new ResizeObserver(() => this.#behavior.resize());
       this.#sizes.observe(this);
-      this.#scheme = new MutationObserver(() => this.#behavior.recolor());
-      this.#scheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => this.#behavior.recolor(), { signal: this.#listening.signal });
       this.#behavior.start();
     }
     disconnectedCallback() {
-      this.#listening.abort(); this.#sizes.disconnect(); this.#scheme.disconnect(); this.#behavior.stop();
+      this.#listening.abort(); this.#sizes.disconnect(); this.#behavior.stop();
       for (const box of this.#boxes) box.remove();
       this.#images.clear();
     }
@@ -244,6 +240,8 @@ const defineMap = () => {
     setWater(isShown) { this.#behavior.setWater(isShown); }
     /** 地図の上の印が、名を出している所。同じ名の字を、下地は出さない。 @param {MarkName[]} names */
     setMarkNames(names) { this.#behavior.setMarkNames(names); }
+    /** 画面の明暗が替わった。部品は、自分では聞かない。 */
+    recolor() { this.#behavior.recolor(); }
     /** 読めなかった絵だけを、頼み直す。 */
     reloadPhoto() { this.#behavior.reload(); }
 
