@@ -171,7 +171,7 @@ for (const [name, path] of [["深掘り", `/deep?${TOYOSU}`], ["地図", `/?${TO
 }
 
 CASES.push({
-  // **計測が落ちても、画面は止まらない**（`.claude/rules/javascript.md`）。
+  // **計測が落ちても、画面は止まらない**（コードの決まり）。
   //   **計測のために利用者を待たせない。****数えられなかっただけ。**
   name: "計測が落ちても、⚠ 画面は動く",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,

@@ -20,6 +20,7 @@ import * as KonjakuViewPlace from "../application/land/view-place.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuFind from "../application/place/find-place.js";
 import * as KonjakuPosition from "../application/position.js";
+import * as KonjakuSavePlace from "../application/saved/save-place.js";
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuDisplacement from "../domain/point/displacement.js";
 import * as KonjakuGeo from "../domain/point/geo.js";
@@ -373,7 +374,7 @@ const start = (parts) => {
     const nearestWater = shown && findWater(shown);
     if (!nearestWater) return;
     shown = { ...shown, nearestWater };
-    announced.place.delete(shown.signal);   // 見出しが替わるので、もう 1 度読む
+    toldAt.set(shown.signal, { ...toldAt.get(shown.signal), place: false });   // 見出しが替わるので、もう 1 度読む
     drawPlace();
     answerNotice.put(shown.signal, { nearestWater });
   }
@@ -612,7 +613,7 @@ const start = (parts) => {
 
   function switchMode(m) {
     // 保存した直後の 1 行は、役目を終えている。残すと、小さい画面で答えの段を押し下げる。元に戻す口と、できなかった知らせは残す
-    if (m !== currentMode && said === "done") say(null);
+    if (m !== currentMode && drawnNotice.kind === "saved") { savePlace.dropSaved(); drawNotice({ kind: "quiet" }); }
     const prevSaveRect = isNarrow && saveBtn.checkVisibility() ? saveBtn.getBoundingClientRect() : null;
     currentMode = m;
     app.dataset.mode = m; seatSave();
@@ -626,7 +627,7 @@ const start = (parts) => {
     clearCounts();   // 凡例に、前の見かたの色を残さない
     legendEl.replaceChildren();
     nearby.show(m === "near"); showWaterLayer();
-    drawPlace(); drawLegend(); syncPhoto(); reportToBar();
+    drawPlace({ isSilent: !!findEraNow() }); drawLegend(); syncPhoto(); reportToBar();
     // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
     if (isNarrow && m === "near" && heightMode === "map") raise();
     memorize(); layoutAim(); showView();
@@ -641,12 +642,13 @@ const start = (parts) => {
   //   まだ分からないうちは、前の帯と年代を出したままにする（消して、また出さない）。
   let selectedEra = null;
   const isPhotoMode = () => currentMode === "photo";
+  const hasPhotoAnswer = () => isPhotoMode() && !!mode?.photo.state && mode.photo.state !== "pending";
+  const findEraNow = () => (hasPhotoAnswer() ? KonjakuEraNames.findEraToShow(photoHistory, selectedEra) : null);
   function syncPhoto() {
-    const state = mode?.photo.state;
-    if (!isPhotoMode() || !state || state === "pending") return;
-    const next = KonjakuEraNames.findEraToShow(photoHistory, selectedEra);
+    if (!hasPhotoAnswer()) return;
+    const next = findEraNow();
     if (next?.key !== era?.key) setEra(next);
-    if (next) { fitBar(); announce(KonjakuAnswer.photoNow(next)); }
+    if (next) { fitBar(); speakEra(next); }
   }
   // 年代 1 つの幅。7 つ並ぶなら 7 等分。並ばなければ 44px を割らずに横へ送り、
   //   端の札が半分ほど見えるように少し広げる（続きが在ることが、見て分かるように）。
@@ -716,7 +718,7 @@ const start = (parts) => {
     hits.hidden = next.state.kind !== "choosing";
     if (!hits.hidden && next.state !== before.state)
       hits.innerHTML = next.state.items.map(({ title }, i) => `<li role="option"><button type="button" data-i="${i}">${esc(title)}</button></li>`).join("");
-    if (note !== KonjakuFind.selectNote(before)) writeNote({ isNews: note !== before.notice });   // 前からの断りに戻っただけなら、もう読み上げない
+    if (note !== KonjakuFind.selectNote(before)) writeNote({ isNews: note !== before.notice && note?.kind !== "landUnread" });   // 前からの断りに戻っただけなら、もう読み上げない。地形を読めない断りは、見出しと一緒に読む
   }
   // 読み上げは、この 1 行だけ。板ごと読ませると、高さや見かたを替えるたびに全部読まれる。
   const announce = (text) => { voice.textContent = text; };
@@ -753,9 +755,6 @@ const start = (parts) => {
   let shown = null;
   // 保存する場所。いつも、印の在る所（地図の真ん中）。前の場所の答えがまだ出ていても、そちらは残さない
   const savePoint = camera.point;
-  const isAtPin = (point) => !!point && isSamePoint(point, savePoint());
-  // 出ている答えが、印の在る所のものか。違うあいだは、控えに区分を付けない
-  const isAnswerShown = () => isAtPin(shown?.point);
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
   let mode = null, photoHistory = null;   // photoHistory は、年代ごとの答え。まだ届いていなければ null
@@ -784,11 +783,20 @@ const start = (parts) => {
   const putText = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
   const putHtml = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
   const toRow = (row) => (!row ? "" : row.isMissing ? `<span class="none">${esc(row.text)}</span>` : `${row.name && `<b>${esc(row.name)}</b>`}${esc(row.text)}`);
-  // もう読み上げた場所（signal）。答えと「近く」を、それぞれ 1 度ずつ
-  const announced = { place: new WeakSet(), nearby: new WeakSet() };
+  // 場所（signal）ごとの、もう読み上げた物
+  const toldAt = new WeakMap();
+
+  const speak = ({ retry, ...now }) => {
+    const isShown = KonjakuFind.selectNote(finding)?.kind === "landUnread";   // 現在地を待つあいだなど、見えていない断りは読まない
+    const said = KonjakuHeadline.selectVoice(toldAt.get(shown?.signal) ?? {}, { ...now, retry: isShown ? retry : "" });
+    if (shown) toldAt.set(shown.signal, said.told);
+    if (said.text) announce(said.text);
+  };
+  const speakEra = (era) => speak({ voiceKey: "era", voice: KonjakuAnswer.photoNow(era), retry: placeText().retry });
 
   // 板を、いまの答えから丸ごと描く。前に何が出ていたかは見ない
-  function drawPlace(eraKey) {
+  //   isSilent は、すぐあとに写真の年代を読むとき。同じ欄に続けて書くと、先の字が聞こえない
+  function drawPlace({ eraKey, isSilent = false } = {}) {
     const view = viewNow(eraKey), text = KonjakuHeadline.toPlaceText(view);
     introduce();
     putText(glossSrcEl, text.label);
@@ -814,8 +822,7 @@ const start = (parts) => {
     shareBtn.hidden = !view.canShare; tallBtn.hidden = !view.canExpand;
     const link = view.link && KonjakuPlaceArg.placeLink(view.link);
     deepLink.hidden = !link; if (link) deepLink.href = "./deep" + link;
-    const read = shown && announced[view.voiceKey];
-    if (read && !read.has(shown.signal)) { read.add(shown.signal); announce(text.voice); }
+    if (shown && !isSilent) speak({ voiceKey: view.voiceKey, voice: text.voice, retry: text.retry, isHeadless: isPhotoMode() });
   }
 
   // 答えが 1 つ届くたびに呼ばれる。地形が届くまでは、前の答えを丸ごと残す
@@ -831,10 +838,8 @@ const start = (parts) => {
       isPending = !isSamePoint(found.point, camera.point());   // 待つ間に、また動かしていることがある
     }
     if (found.photoHistory && !before?.photoHistory) drawPhotos();
-    const { retry } = placeText(), sayRetry = () => { if (retry && !prevRetry && !found.signal.aborted && shown?.signal === found.signal) showFinding(KonjakuFind.failLand(KonjakuFind.startPlaceAnswer(finding))); };
-    // 読み上げは、あとに書いた物が残る。「成り立ち」と「近く」では断りが、ほかでは見出しが残る
-    //   「近く」の見出しは、頼まずに決まるときも、この処理のすぐあとに出る。断りは、それを待ってから
-    if (currentMode === "near") { drawPlace(); setTimeout(sayRetry); } else if (currentMode === "land") { drawPlace(); sayRetry(); } else { sayRetry(); drawPlace(); }
+    if (placeText().retry && !prevRetry) showFinding(KonjakuFind.failLand(KonjakuFind.startPlaceAnswer(finding)));   // 読み上げるのは、見出しと一緒に drawPlace
+    drawPlace();
     if (isNewPlace) mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
     if (isNewPlace || (currentMode === "meiji" && found.landCover !== before.landCover)) drawLegend();   // どれが「ここ」か
     if (isNewPlace || found.border !== before.border) placeBorder(viewport);
@@ -876,7 +881,7 @@ const start = (parts) => {
       b.addEventListener("click", () => {
         selectedEra = b.dataset.era;
         setEra(remaining.find((e) => e.key === selectedEra));
-        guidance = ""; restate(); fitBar(); announce(KonjakuAnswer.photoNow(era));
+        guidance = ""; restate(); fitBar(); speakEra(era);
       });
     syncPhoto();
   }
@@ -896,7 +901,7 @@ const start = (parts) => {
       b.setAttribute("aria-pressed", String(b.dataset.era === era?.key));
     eraNote.hidden = !era;
     legendEl.hidden = !!era;
-    if (!era) drawLegend(); else drawPlace(era.key);
+    if (!era) drawLegend(); else drawPlace({ eraKey: era.key, isSilent: true });
     drawEraNote();   // 前の断りを残したまま、板の高さを測らない
     showView();
   }
@@ -980,153 +985,68 @@ const start = (parts) => {
     catch { return null; }   // プライベートモードなどで触れないことがある
   })();
 
-  let saved = [];        // 控えの写し。正本は置き場にある（ほかのタブも書く）
-  let storeOk = true;    // 控えの全体が読めたか。読めないことと、1 件も無いことは違う
-
-  function loadSaved() {
-    if (!store) { storeOk = false; saved = []; return; }
-    const r = KonjakuSaved.load(store);
-    storeOk = r.canWrite;
-    if (r.canWrite) saved = r.list;   // 読めなかったときは、手持ちを捨てない
-  }
-  loadSaved();
-
-  // 控えを変える。置き場を読み直して、変える分だけを当てる（saved-places.js の change。タブどうしで順番を待つ）。
-  //   書けなかったら、手持ちも変えない。変えると、残っていないのに ★ と出る。
-  //   返すのは "ok" ／ "cannotSave"（置き場が使えない・いっぱい・順番が来ない）／ "failed"（在る控えが壊れている）。
-  async function changeSaved(change) {
-    if (!store) return "cannotSave";
-    const r = await KonjakuSaved.change(store, change);
-    if (!r.list) { storeOk = false; return "failed"; }
-    if (!r.ok) return "cannotSave";
-    saved = r.list;
-    return "ok";
-  }
+  // 控えに残す、土地の区分と明治期の区分。言えないときは、何も付けない。
+  //   明治期は、面の区分と言い切れたときだけ。線の物、読めなかった、まだ来ていないは、残さない
+  const toSavedLand = ({ landform, landCover }) => {
+    const { value } = KonjakuLandNames.toLandformView(landform), past = landCover && KonjakuLandNames.toLandCoverView(landCover);
+    return { ...(value && { value, gloss: KonjakuWords.groundGloss(value) }), ...(past?.kind === "area" && past.value && { meiji: past.value }) };
+  };
+  const savePlace = KonjakuSavePlace.createSavePlace({
+    savedPlaces: { ...KonjakuSaved,
+      load: () => (store ? KonjakuSaved.load(store) : { canWrite: false, list: [] }),
+      change: async (run) => (store ? KonjakuSaved.change(store, run) : { ok: false, list: [] }) },
+    findPlaceName: parts.findPlaceName, toSavedName: KonjakuWords.joinPlaceName, toSavedLand,
+    readLand: (point) => {
+      const latest = answerNotice.readLatest();   // 先に保存した場所へ、あとから書き足す
+      return latest && isSamePoint(latest.point, point) ? latest : parts.answerLand(point);
+    },
+    now: () => Date.now(),
+    onChange: () => { drawNotice(savePlace.update(savePoint()).notice); drawSave(); },
+    onSaved: () => parts.track("save_place"),   // 足したときだけ数える。場所は送らない
+  });
 
   // ほかのタブが控えを変えたら、印を合わせる。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
-  const syncSaved = () => { loadSaved(); drawSave(); };
+  const syncSaved = () => { savePlace.reload(); drawSave(); };
   addEventListener("storage", (e) => { if (e.key === KonjakuSaved.KEY || e.key === null) syncSaved(); });
   addEventListener("pageshow", (e) => { if (e.persisted) syncSaved(); });
 
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
   function drawSave() {
     KonjakuStar.render();   // 上の帯の件数
-    if (said && !isAtPin(saidPoint)) say(null);   // 前の場所で保存した・外した、を残さない
+    const { isSaved, notice } = savePlace.update(savePoint());
+    if (notice.kind !== drawnNotice.kind) drawNotice(notice);   // 前の場所の 1 行と、控えと食い違った 1 行を消す
     // 狭い幅では、場所を選んだらいつも出す。区分が無い所も、読めない所も、答えを待つあいだも、場所は残せる
     //   開いたままの地図（場所をまだ選んでいない）には出さない。広い幅は、区分が出てから
     const isShown = isNarrow ? heightMode !== "map" || place.origin !== "default" : !!shown?.landform.value;
     saveBtn.hidden = !isShown;
     if (!isShown) return;
     placeSave();
-    const hit = KonjakuSaved.findAt(saved, savePoint());
-    saveBtn.setAttribute("aria-pressed", String(!!hit));
-    saveMark.textContent = hit ? "★" : "☆";
-    // 1 行が、いまの控えと食い違ったら消す（ほかのタブで外された・保存された・読めるようになった）
-    //   外したあとは、その場所がまた在るかで見る。50m 以内にもう 1 件在ると、印は ★ のまま
-    const isGone = wasRemoved ? !KonjakuSaved.findAt(saved, wasRemoved.rec) : !hit;
-    const matches = { done: hit, removed: isGone, cannotSave: isGone, cannotRemove: hit, failed: !storeOk };
-    if (said && !matches[said]) say(null);
+    saveBtn.setAttribute("aria-pressed", String(isSaved));
+    saveMark.textContent = isSaved ? "★" : "☆";
   }
 
   // 押した直後の 1 行。何が起きたかと、次にできることを 1 つだけ言う。
   //   場所を変えるか、次に押すまで出しておく（時間では消さない。読み終わる前に消える人がいる）。
-  let said = null;     // null ／ KonjakuAnswer.SAVE の "done" "removed" "cannotSave" "cannotRemove" "failed"
-  let saidPoint = null;  // その 1 行が、どの場所の話か
-  let wasRemoved = null;     // 戻すための控え { rec, next }。この画面が開いている間だけ持つ
-  //   控え は、「元に戻す」で戻すもの。渡したときだけ、その口が出る。
-  function say(outcome, undoRecord = null) {
+  let drawnNotice = { kind: "quiet" };
+  function drawNotice(notice) {
     const S = KonjakuAnswer.SAVE;
     // 押したところごと消えるので、行き先を失わせない
     if (did.contains(document.activeElement)) saveBtn.focus({ preventScroll: true });
-    said = outcome; wasRemoved = undoRecord;
-    if (!outcome) { did.replaceChildren(); return; }
+    drawnNotice = notice;
+    if (notice.kind === "quiet") { did.replaceChildren(); return; }
     const text = document.createElement("span");
-    text.textContent = S[outcome];
+    text.textContent = notice.kind === "saved" ? S.done : S[notice.note ?? notice.reason];
     did.replaceChildren(text);
-    if (outcome === "done" || undoRecord) {
-      const control = document.createElement(undoRecord ? "button" : "a");
-      control.className = "did__go";
-      if (undoRecord) { control.type = "button"; control.textContent = S.restore; control.addEventListener("click", undo); }
-      else { control.href = "./saved"; control.classList.add("did__go--list"); control.textContent = S.viewLink; }
-      did.append(control);
-    }
+    if (notice.kind === "refused") return;
+    const canRestore = notice.kind === "removed", control = document.createElement(canRestore ? "button" : "a");
+    control.className = "did__go";
+    if (canRestore) { control.type = "button"; control.textContent = S.restore; control.addEventListener("click", savePlace.restore); }
+    else { control.href = "./saved"; control.classList.add("did__go--list"); control.textContent = S.viewLink; }
+    did.append(control);
   }
 
-  // 外したときの控えを、時刻も町名もそのまま戻す。新しい保存ではないので、数えない。
-  //   戻せなかったら、控えは持ったまま。もう一度押せる。
-  async function undo() {
-    if (isSaving) return;
-    const undoRecord = wasRemoved;
-    isSaving = true;
-    const r = await changeSaved((list) => KonjakuSaved.putBack(list, undoRecord.rec, undoRecord.next)).finally(acceptPress);
-    if (r === "ok") say(null); else say(r, undoRecord);
-    drawSave();
-  }
-
-  // 保存したあとに届いたものを、その場所の控えに書き足す。別の場所の控えには書かない。もう在るものも替えない。
-  //   届かなくても保存は残る。待つあいだに、外されたり、ほかのタブで入ったりする。
-  async function fillSaved(point, more) {
-    const lacks = (r) => isSamePoint(r, point) && Object.keys(more).some((k) => !r[k]);
-    const fill = (r) => ({ ...r, ...Object.fromEntries(Object.entries(more).filter(([k]) => !r[k])) });
-    await changeSaved((list) => (list.some(lacks) ? list.map((r) => (lacks(r) ? fill(r) : r)) : list));
-    // 外しているあいだに届いたら、戻すほうに書き足す（捨てると、戻したときに名前が無い）
-    if (wasRemoved && lacks(wasRemoved.rec)) wasRemoved.rec = fill(wasRemoved.rec);
-  }
-  // 控えに残す、土地の区分と明治期の区分。
-  //   言えないときは、何も付けない
-  // ⚠ **明治期は、⚠ 見出しが「○○ でした」と言い切れたときだけ控える**（面の分類。`docs/adr/0109`）。
-  //   ⚠ **線型・読めなかった・まだ来ていないは、控えない**（⚠ 「無い」とは言わない。`docs/adr/0122`）。
-  const groundRecord = (value) => (value ? { value, gloss: KonjakuWords.groundGloss(value) } : {});
-  const meijiRecord = (m) => (m?.kind === "area" && m.value ? { meiji: m.value } : {});
-  async function fillGround(point) {
-    const latest = answerNotice.readLatest();   // 先に保存した場所へ、あとから書き足す
-    const a = latest && isSamePoint(latest.point, point) ? latest : parts.answerLand(point);
-    const [landform, landCover] = await Promise.all([a.landform, a.landCover]);
-    const more = { ...groundRecord(KonjakuLandNames.toLandformView(landform).value), ...meijiRecord(KonjakuLandNames.toLandCoverView(landCover)) };
-    if (Object.keys(more).length) await fillSaved(point, more);
-  }
-
-  let isSaving = false;   // 書けるまで、次の押しを受けない。印がまだ変わっていないので、2 回目も「足す」になる
-  const acceptPress = () => { isSaving = false; };   // 例外が出たときも呼ぶ。押せないまま残さない
-  saveBtn.addEventListener("click", async () => {
-    if (isSaving) return;
-    const point = savePoint(), isShown = isAnswerShown();
-    const hit = KonjakuSaved.findAt(saved, point);
-    const rec = hit ? null : { ...point, name: null, value: null, meiji: null, gloss: "",
-      ...(isShown && { ...groundRecord(KonjakuLandNames.toLandformView(shown.landform).value), ...meijiRecord(shown.landCover && KonjakuLandNames.toLandCoverView(shown.landCover)) }), at: Date.now() };
-    // 足すか外すかは、押した人が見ていた印で決める。当てる先は、いまの控え。
-    let disappeared = null;   // 外したもの。手持ちではなく、いまの控えから取る（町名がほかのタブで入ることがある）
-    isSaving = true;
-    const result = await changeSaved((list) => {
-      if (!hit) return KonjakuSaved.add(list, rec);
-      const taken = KonjakuSaved.takeOut(list, point);
-      disappeared = taken.undo;
-      return taken.list;
-    }).finally(acceptPress);
-    // 言うのは、書けたと分かってから。
-    // ⚠ **先に書いて、先に描く。**⚠ **名前を待たない。**
-    //   ⚠ **散歩中は、押してすぐ画面を閉じる。**⚠ 待ってから書くと、⚠ 閉じた時点で消える。
-    //   ⚠ **前は地名の応答を待ってから書いていた**（⚠ 待つあいだの書き込み 0 回・描き直し 0 回。
-    //   ⚠ コメントだけが「先に足して、先に描く」と言っていた）。
-    //   控えが壊れて読めないときと、書けないときは、印を変えない（端末の中が変わっていない）。
-    saidPoint = point;
-    if (result === "ok" && !isAtPin(saidPoint)) { /* 順番を待つあいだに場所が変わった。別の場所の下で「保存しました」と言わない */ }
-    else if (result === "failed") say("failed");
-    else if (!hit) say(result === "ok" ? "done" : "cannotSave");
-    else if (result !== "ok") say("cannotRemove");
-    else if (disappeared) say("removed", disappeared);
-    else say(null);   // ほかのタブで、先に外されていた
-    drawSave();
-    if (!rec || !saved.includes(rec)) return;   // 外した・足せなかった・ほかのタブで先に保存されていた
-    // ⚠ **足したときだけ数える**（⚠ 外したときは数えない）。⚠ **場所は送らない。**
-    parts.track("save_place");
-    if (!isShown || !shown?.landCover) fillGround(point);
-    // 取れなくても、保存は残す。名前が無いだけで、戻る先の座標は残る
-    const name = KonjakuWords.joinPlaceName((await parts.findPlaceName(point)).value);
-    if (name) await fillSaved(point, { name });
-  });
-
+  saveBtn.addEventListener("click", () => savePlace.toggle({ point: savePoint(), land: shown }));
 
   layoutAim();   // 最初の 1 回。ResizeObserver は非同期で来るので、ここで先に測る
 

@@ -153,11 +153,11 @@ git check-ref-format --branch "$branch" > /dev/null || die "bad branch name: $br
 if [[ $role == design ]]; then
   finish_line='- Return the result as an issue or a comment and report each URL on its own line (no PR).'
 else
-  finish_line="- When the last commit is made, open the PR yourself with \`pr-open.sh\` (rules/roles.md, \"Finishing\"). The PR body's last line is \`$last #$n\`."
+  finish_line="- When the last commit is made, open the PR yourself with \`pr-open.sh\` (進め方の決まり, \"Finishing\"). The PR body's last line is \`$last #$n\`."
 fi
 
 cat <<BRIEF
-You are a worker. Read \`.claude/rules/roles.md\` first ("Worker contract"), and the shared rules it points to.
+You are a worker. First open \`CLAUDE.md\` in your clone. From the table in it, read 進め方の決まり ("Worker contract"), and the shared rules it points to.
 
 ## Job: #$n $title (from $MAIN $main, branch \`$branch\`)
 

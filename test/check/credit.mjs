@@ -7,7 +7,7 @@
 // **ここが守っているもの**:
 //     出典表記        **地理院・OSM は、表示が利用の条件**（出さないと使えない）
 //     `/peel` の出典  **2 か所にある**（地図の帰属表示と、左パネル）。機械で突き合わせる
-//     LICENSES.md    **配っているデータが、全部 条件つきで載っているか**
+//     権利の表        **配っているデータが、全部 条件つきで載っているか**
 //                     **商用利用できないものは配らない**（ADR 0032）
 //
 // **リンクの検査とは別。**あちらは **行き先が生きているか。**
@@ -21,6 +21,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { ROOT, PUB, ok, bad, head, src, htmlFiles, stripJs, scriptsOf } from "./lib.mjs";
+import { DOC } from "../documents.mjs";
 
 head("出典");
 
@@ -66,15 +67,15 @@ head("出典");
 //     **無料で運営していても引っかかる。**
 //   しかも、あとから外すのが高い（共有カード・OGP・README まで届く。CLAUDE.md §6）。
 //
-// **人の記憶では保たない。**実際に LICENSES.md の表は両方向にずれていた
+// **人の記憶では保たない。**実際に権利の表は両方向にずれていた
 //   （2026-08-22 実測: 載せ忘れ 3 件／実体の無い行 2 件）。
 //
 // **見張るのは 3 つ。**
-//   a public/data/ の中身が、全部 LICENSES.md の表に載っている
+//   a public/data/ の中身が、全部 権利の表に載っている
 //   b 表に載っていて、実体が無い行が無い（消したデータの行が残らない）
 //   c 条件の欄に、禁じる語が入っていない
 {
-  const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
+  const lic = await readFile(join(ROOT, DOC.licenses.path), "utf8");
   // **表の行だけを読む。**本文に出てくる `data/…` を拾わない
   const rows = [...lic.matchAll(/^\|\s*`data\/([^`]+)`\s*\|([^|]*)\|([^|]*)\|([^|]*)\|/gm)]
     .map((m) => ({ path: m[1], what: m[2].trim(),
@@ -85,44 +86,44 @@ head("出典");
   const covers = (r, f) => (r.path.endsWith("/") ? f.startsWith(r.path) : f === r.path);
   const fails = [];
 
-  if (!rows.length) fails.push("LICENSES.md の配布データの表を読めない（この検査が何も見ていない）");
+  if (!rows.length) fails.push("権利の表の、配布データの行を読めない（この検査が何も見ていない）");
   // a 載せ忘れ
-  for (const e of real) if (!rows.some((r) => covers(r, e))) fails.push(`${e} が LICENSES.md の表に無い`);
+  for (const e of real) if (!rows.some((r) => covers(r, e))) fails.push(`${e} が権利の表に無い`);
   // b 実体の無い行
-  for (const r of rows) if (!real.some((e) => covers(r, e))) fails.push(`LICENSES.md に ${r.path} の行があるが、実体が無い`);
+  for (const r of rows) if (!real.some((e) => covers(r, e))) fails.push(`権利の表に ${r.path} の行があるが、実体が無い`);
   // c **禁じる語。**商用利用できないものを配らない
   //   「非商用」は konjaku では「配れない」と同義（再配布が除かれているため）
   const FORBIDDEN = ["非商用", "商用不可", "商用利用不可", "NonCommercial", "non-commercial"];
   for (const r of rows) {
     const hit = FORBIDDEN.find((w) => r.terms.includes(w) || r.from.includes(w));
-    if (hit) fails.push(`${r.path} の条件に「${hit}」がある（配っているものは商用利用できるものだけ。LICENSES.md 5 節）`);
+    if (hit) fails.push(`${r.path} の条件に「${hit}」がある（配っているものは商用利用できるものだけ。権利の表の「配っているデータ」）`);
     if (!r.terms) fails.push(`${r.path} の条件の欄が空（何に従って配っているか分からない）`);
     if (!r.from) fails.push(`${r.path} の出どころの欄が空（出典を書けない）`);
   }
   fails.length
     ? bad(`配っているデータの条件が掟どおりでない（${fails.length} 件）: ${fails.slice(0, 5).join(" / ")}`)
-    : ok(`配っているデータ ${real.length} 件は、全部 LICENSES.md に条件つきで載っている`
+    : ok(`配っているデータ ${real.length} 件は、全部 権利の表に条件つきで載っている`
        + `（商用利用できないものは 0 件）`);
 }
 
 {
-  // **画面のコードが問い合わせる J-SHIS が、SPEC の依存の表と LICENSES.md に載っているか**
+  // **画面のコードが問い合わせる J-SHIS が、SPEC の依存の表と権利の表に載っているか**
   //   （2026-12-19）。**SPEC は「実行時の相手は国土地理院だけ」と書いたままだった。**
   //   **相手の名は、地盤を読む部品から取る**（ここに写さない）。
   const host = /const BASE = "https:\/\/([^/"]+)/.exec(await readFile(join(PUB, "infra/land/ground.js"), "utf8"))?.[1];
-  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8");
-  const lic = await readFile(join(ROOT, "LICENSES.md"), "utf8");
+  const spec = await readFile(join(ROOT, DOC.spec.path), "utf8");
+  const lic = await readFile(join(ROOT, DOC.licenses.path), "utf8");
   const failures = [];
   if (!host) failures.push("ground.js から相手の名を読めない（⚠ この検査が何も見ていない）");
   else {
     if (!spec.split("\n").some((l) => l.startsWith("|") && l.includes(host)))
-      failures.push(`docs/SPEC.md の依存の表に ${host} の行が無い`);
-    if (!lic.includes(host)) failures.push(`LICENSES.md に ${host} が無い`);
+      failures.push(`仕様の依存の表に ${host} の行が無い`);
+    if (!lic.includes(host)) failures.push(`権利の表に ${host} が無い`);
   }
-  if (/実行時に[^。\n]*国土地理院だけ/.test(spec)) failures.push("docs/SPEC.md が「国土地理院だけ」と言っている");
+  if (/実行時に[^。\n]*国土地理院だけ/.test(spec)) failures.push("仕様が「国土地理院だけ」と言っている");
   failures.length
     ? bad(`地盤と揺れの出どころの記載が、動きと合っていない: ${failures.join(" ／ ")}`)
-    : ok(`地盤と揺れの出どころ（${host}）は、SPEC の依存の表と LICENSES.md に載っている`);
+    : ok(`地盤と揺れの出どころ（${host}）は、SPEC の依存の表と権利の表に載っている`);
 }
 
 {
@@ -163,8 +164,8 @@ head("出典");
   // 束ねた部品は、中身を読んでも何が入っているか分からない。名乗っている版と条文が、置いてある物のものかを指紋で見る
   const { createHash } = await import("node:crypto");
   const fingerprint = createHash("sha256").update(await readFile(join(PUB, "vendor", "vector-tile-reader.js"))).digest("hex");
-  const articles = await readFile(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8"), table = await readFile(join(ROOT, "LICENSES.md"), "utf8");
+  const articles = await readFile(join(ROOT, DOC.notices.path), "utf8"), table = await readFile(join(ROOT, DOC.licenses.path), "utf8");
   articles.includes(fingerprint) && table.includes("public/vendor/vector-tile-reader.js")
-    ? ok("下地を読む部品（vector-tile-reader.js）は、条文に書いた中身と同じで、LICENSES.md に載っている")
-    : bad("public/vendor/vector-tile-reader.js の中身が、THIRD_PARTY_NOTICES.md に書いた指紋と違うか、LICENSES.md に載っていない");
+    ? ok("下地を読む部品（vector-tile-reader.js）は、条文に書いた中身と同じで、権利の表に載っている")
+    : bad("public/vendor/vector-tile-reader.js の中身が、部品の条文に書いた指紋と違うか、権利の表に載っていない");
 }

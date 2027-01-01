@@ -26,6 +26,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, dirname, extname, basename } from "node:path";
 import { ROOT, PUB, SITE, ok, bad, warn, head, htmlFiles, jsFiles, src , BLOCK_COMMENT, HTML_COMMENT, dropComment, walkFiles, listPublic, listTools } from "./lib.mjs";
+import { DOC } from "../documents.mjs";
 
 // **外へ実際に出るかどうかの指定**（走者から一緒に持ってきた）。
 const CHECK_LINKS = process.argv.includes("--links");
@@ -71,7 +72,7 @@ head("6. 外部リンク");
   const docs = await mdFiles(join(ROOT, "docs"));
   const texts = [...Object.values(src),
     ...(await Promise.all(docs.map((d) => readFile(d, "utf8")))),
-    await readFile(join(ROOT, "README.md"), "utf8")];
+    await readFile(join(ROOT, DOC.readme.path), "utf8")];
   for (const t of texts) {
     for (const m of t.matchAll(/href="(https:\/\/[^"${]+)"/g)) urls.add(m[1]);
     for (const m of t.matchAll(/\]\((https:\/\/[^)${]+)\)/g)) urls.add(m[1]);
@@ -167,7 +168,7 @@ head("6. 外部リンク");
     console.log("  （生死は見ていない。--links で全部／--links-new で足した分だけ）");
 }
 // 文書やテンプレートに書いてある `npm run X` が、実在すること。
-//   実際に踏んだ（2026-08-15）: docs/SPEC.md が `npm run search-check` と書いていたが、
+//   実際に踏んだ（2026-08-15）: 仕様が `npm run search-check` と書いていたが、
 //   本当の名前は `npm run check-search` だった。読んだ人が打っても動かない。
 //   件数がずれるのは見た目の問題だが、**コマンド名の誤りは押して何も起きない導線**で、
 //   この製品が置かないと決めているもの（掟: 押しても何も起きない導線を置かない）。
@@ -230,7 +231,7 @@ head("6. 外部リンク");
   //   上の検査は .md のリンクしか見ないので、コメントに素で書いた文書の名は素通りする。
   //   文書を外したり、名前を変えたりすると、黙って壊れる。
   //   見る先は `git ls-files` から引く（手書きの一覧は、必ず漏れる）。中身を読めないもの（バイナリ）は飛ばす。
-  // 昔の決めの番号（`docs/adr/0092` の形。`.md` が付かない）は見ない。読み方は CONTRIBUTING.md に在る。
+  // 昔の決めの番号（`docs/adr/0092` の形。`.md` が付かない）は見ない。読み方は参加の手引きに在る。
   {
     let tracked = [];
     try {
@@ -288,7 +289,7 @@ head("6. 外部リンク");
     //   （2026-08-15 実測。`.otf` を utf8 として読むと、番号らしき並びが
     //   たまたま出て「Issue 番号が埋まっている」と言った）。
     //   ここに実例の番号を**書かない**。書くと、この検査が自分のコメントを拾う
-    //     （CLAUDE.md「検査を説明するコメントに書いた字面を検査自身が拾う」）。
+    //     （検査の決まりの「検査を書くとき（踏んだ落とし穴）」）。
     //   拡張子を足して直すと、**次の形式でまた踏む**。NUL を含むかで見る。
     // 「#数字」の形をしていても、Issue 番号ではないものがある。
     //   **行ごとに除外しない。出てきた「#数字」1件ずつ、その場で見る。**

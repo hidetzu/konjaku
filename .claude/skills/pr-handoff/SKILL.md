@@ -1,13 +1,13 @@
 ---
 name: pr-handoff
-description: From a worker's commit to a merged PR - open it (pr-open.sh), take it, ask the reviewer, merge when allowed (pr-merge.sh), and tidy up. Use when a worker reports a commit, when the reviewer answers, and ⚠ before ever typing git push, gh pr create or gh pr merge by hand. Belongs to the roles layer (rules/roles.md).
+description: From a worker's commit to a merged PR - open it (pr-open.sh), take it, ask the reviewer, merge when allowed (pr-merge.sh), and tidy up. Use when a worker reports a commit, when the reviewer answers, and ⚠ before ever typing git push, gh pr create or gh pr merge by hand. Belongs to the roles layer (進め方の決まり).
 ---
 
 # From a worker's commit to a merge
 
-⚠ **This belongs to the roles layer** ([`rules/roles.md`](../../rules/roles.md)), which this project runs.
+⚠ **This belongs to the roles layer** (進め方の決まり), which this project runs.
 Typed by hand a merge is 5 to 8 commands in an order that is easy to get wrong, so two scripts hold it. ⚠ **The order is
-here, and `roles.md` points to it.**
+here, and 進め方の決まり points to it.**
 
 Run from your own clone's root, one command each, path written out (`S=…; $S/…` makes a compound command). Needs `gh`
 (logged in) and `jq`. Both scripts take `--dry-run`: run the read-only parts and print the rest. ⚠ **Use it the first
@@ -18,7 +18,7 @@ time, and whenever unsure.**
 - ⚠ **No force push.** Commits added on a PR's head go to the same branch by fast-forward (`--update`), same PR. Only
   a rebase onto the default branch gets a new branch `<branch>-v2` and a new PR; the old PR is closed with a comment.
 - ⚠ **Never push to the default branch directly.**
-- ⚠ **Merge permission covers the one head SHA it was given** ([`rules/git.md`](../../rules/git.md)). ⚠ **Any new
+- ⚠ **Merge permission covers the one head SHA it was given** (進め方の決まり, "コミットと push"). ⚠ **Any new
   commit voids it.**
 - ⚠ **Never merge on CI that is red or pending.** ⚠ **No checks at all, or only skipped ones, stops too.**
 - ⚠ **A PR is opened as a draft.** ⚠ **Only `pr-merge.sh` takes it out of draft, right before the merge.** Do not type `gh pr ready` by hand.
@@ -28,7 +28,7 @@ time, and whenever unsure.**
 
 ## 1. Receive: the worker's PR
 
-A worker finishes by running `pr-open.sh` itself (`rules/roles.md`, "Finishing"). Its report carries the PR number and the
+A worker finishes by running `pr-open.sh` itself (進め方の決まり, "Finishing"). Its report carries the PR number and the
 head SHA. Look at the PR (`gh pr view M`, `gh pr diff M --name-only`): the headings, the last line, the checks table,
 conflicts. If it is complete, ask the reviewer; if not, send it back to the same worker (1b).
 
@@ -71,7 +71,7 @@ The worker adds commits on top of the head (no rebase) and runs:
 ```
 
 If the remote tip is an ancestor of the new sha, it fast-forwards and opens no PR; ⚠ it looks for an open PR first and does
-not push if there is none, or if that PR is not a draft (pushing there needs its own permission, `rules/git.md`). If it is not an ancestor (a rebase), it stops: use `<branch>-v2`, close the old PR. Ask the reviewer
+not push if there is none, or if that PR is not a draft (pushing there needs its own permission, 進め方の決まり, "コミットと push"). If it is not an ancestor (a rebase), it stops: use `<branch>-v2`, close the old PR. Ask the reviewer
 again with the new head's SHA.
 
 ## 2. Merge
@@ -80,7 +80,7 @@ again with the new head's SHA.
 ./.claude/skills/pr-handoff/scripts/pr-merge.sh <PR> <head sha> [--base B] [--owner-approved <sha>] [--issue N] [--dry-run]
 ```
 
-⚠ **Who may merge is `MERGE_AUTHORITY` in `.claude/roles.conf`** (`rules/roles.md`, "Who may merge"). It stops, changing
+⚠ **Who may merge is `MERGE_AUTHORITY` in `.claude/roles.conf`** (進め方の決まり, "Who may merge"). It stops, changing
 nothing, unless:
 
 - always: the last `review:` line on the PR is `merge-ok` for exactly this head. `fix`, `merge-ok-after-fix`, a line in another

@@ -167,7 +167,7 @@ if ((update)); then
   [[ -n $info ]] || die "no open PR for $branch. Not pushing"
   while IFS=$'\t' read -r pr draft target; do
     [[ $target == "$base" ]] || die "#$pr targets $target, not $base (--base says which). Not pushing"
-    [[ $draft == true ]] || die "#$pr is not a draft, and pushing to it needs its own permission (rules/git.md). Ask first. Not pushing"
+    [[ $draft == true ]] || die "#$pr is not a draft, and pushing to it needs its own permission (進め方の決まり, コミットと push). Ask first. Not pushing"
   done <<< "$info"
   run git push origin "$full:refs/heads/$branch"
   echo "PR #$pr  head $full (--update; no PR was opened)"

@@ -8,7 +8,7 @@
 //     設定に書いた Hook の指す先が在る       無いと **黙って発火しない**（誰にも知らせない）
 //     MERGE_AUTHORITY が定義された値             打ち間違いが「owner」と読まれない
 //     `dispatcher` なら、ADR にそう書いてある    **人の関門をマージから外す判断は、記録なしにやらない**
-//                                                （`.claude/rules/git.md`）
+//                                                （進め方の決まり）
 //
 // **これは走らせた結果の検査ではない。**スクリプトの動きは `.claude/tools/roles-selftest.sh`
 //   （偽の `gh` で動かす。本物の GitHub では動かしていない）。
@@ -17,6 +17,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { ROOT, ok, bad, head } from "./lib.mjs";
+import { DOC } from "../documents.mjs";
 
 head("役の層の配線");
 
@@ -62,8 +63,8 @@ head("役の層の配線");
   } else {
     // dispatcher にするなら、変えた日と理由が、マージの決まりのそばに残っていること。
     //   決まりの本文にも MERGE_AUTHORITY の名は出るので、日付つきの形だけを記録と見る。
-    /MERGE_AUTHORITY=dispatcher（\d{4}-\d{2}-\d{2}/.test(readFileSync(join(ROOT, ".claude/rules/git.md"), "utf8"))
-      ? ok("MERGE_AUTHORITY=dispatcher で、その決めが .claude/rules/git.md にある")
-      : bad("MERGE_AUTHORITY=dispatcher だが、.claude/rules/git.md にその決め（日付と理由）が無い（⚠ 人の関門をマージから外す判断は、記録なしにやらない）");
+    /MERGE_AUTHORITY=dispatcher（\d{4}-\d{2}-\d{2}/.test(readFileSync(join(ROOT, DOC.git.path), "utf8"))
+      ? ok("MERGE_AUTHORITY=dispatcher で、その決めが進め方の決まりにある")
+      : bad("MERGE_AUTHORITY=dispatcher だが、進め方の決まりにその決め（日付と理由）が無い（⚠ 人の関門をマージから外す判断は、記録なしにやらない）");
   }
 }

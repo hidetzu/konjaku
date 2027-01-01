@@ -23,6 +23,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { HOME_PATH, isSecretFile } from "../../scripts/private-rules.mjs";
 import { ROOT, ok, bad, head, dropCommentOrHash, walkFiles, BLOCK_COMMENT, HEAD_COMMENT, TELEMETRY_DIR_NAME } from "./lib.mjs";
+import { DOC } from "../documents.mjs";
 
 head("人の判断を飛ばさない");
 
@@ -46,7 +47,7 @@ head("人の判断を飛ばさない");
 
 // **AI が、人の代わりに「渡してよい」と決めないこと。**
 //   Loop Engineering の入口は `ready-for-ai` ラベルで、**付けるのは人だけ**
-//   （CLAUDE.md 「自分で決める／人に聞く」の節）。
+//   （進め方の決まりの「自分で決める／人に聞く」）。
 //   Skill や Hook にラベル付与・自動 merge の手順を書くと、**そこが素通りになる**。
 // **`.claude/` の中だけを見る。**この検査自身（scripts/）や、禁じ手を説明している
 //   文書まで拾うと、書いた瞬間に落ちる（コメントを先に落とす規則と同じ話）。
@@ -74,7 +75,7 @@ head("人の判断を飛ばさない");
   // **地の文を読まない。手順として書かれた行だけを見る。**
   //   最初は「〜しない」を含む行を飛ばす形にしたが、**言い方の一覧は永遠に埋まらない**。
   //   実測（2026-08-19）: 「gh issue close は使わない。」で落ちた（「使わない」が漏れていた）。
-  //   CLAUDE.md 「コメント」の節と同じ踏み方（字面で拾うと、説明文まで拾う）。
+  //   コードの決まりの「コメントと、そろえて直すもの」と同じ踏み方（字面で拾うと、説明文まで拾う）。
   //   → .md はコード枠（```）の中だけ、それ以外は行コメントを落としてから見る。
   const steps = (f, src2) => {
     if (f.endsWith(".md")) {
@@ -96,20 +97,18 @@ head("人の判断を飛ばさない");
   }
   // ラベルの意味が書かれていること。書いていないと、人も何を見て付けるか分からない
   //
-  // 2026-10-11 に CLAUDE.md から .claude/rules/ へ移した。CLAUDE.md 側には宛先だけが残る。
-  //   宛先の行にも ready-for-ai の字は出るので、CLAUDE.md を見ていては何も見ていないのと同じ。
-  //   だから正本のファイルを見て、「付けるのは人」まで書かれていることを見る。
-  const RULE = ".claude/rules/owner-decisions.md";
-  const rule = await readFile(join(ROOT, RULE), "utf8").catch(() => "");
-  if (!/ready-for-ai/.test(rule)) hits.push(`${RULE} に ready-for-ai の意味が書かれていない`);
+  // 作業の決まりには宛先しか無いので、正本のほうで、「付けるのは人」まで書かれていることを見る。
+  const RULE = DOC.ownerDecisions;
+  const rule = await readFile(join(ROOT, RULE.path), "utf8").catch(() => "");
+  if (!/ready-for-ai/.test(rule)) hits.push(`${RULE.label} に ready-for-ai の意味が書かれていない`);
   else if (!/付けるのは人/.test(rule))
-    hits.push(`${RULE} に「付けるのは人」が書かれていない（AI が付けてよいと読める）`);
+    hits.push(`${RULE.label} に「付けるのは人」が書かれていない（AI が付けてよいと読める）`);
   hits.length
     ? bad(`AI が人の判断を飛ばせる書き方が入っている: ${[...new Set(hits)].join(" / ")}`
         + `（ラベルを付けるのも merge するのも人。Skill は判定を返すところまで）`)
     : ok(`Skill と Hook は、人の判断を飛ばさない（${files.length} ファイル・`
         + `ラベル付与／自動 merge／--admin／Issue を 閉じる が無く、`
-        + `ready-for-ai は人が付けると ${RULE} にある）`);
+        + `ready-for-ai は人が付けると ${RULE.label} にある）`);
 }
 
 // 手元の作業の記録が、git に入らないこと。
@@ -168,7 +167,7 @@ head("手元の作業の記録が、git に入らない");
   //     `git add -A` が拾い、`main` まで入れた。**
   //   **`.gitignore` は `node_modules/` と書いていた。****末尾の `/` はディレクトリだけ。**
   //     **symlink はファイル扱いなので、素通りした。**
-  //   **中身は「手元の絶対パス」**（`/home/<名前>/…`）。**`.claude/rules/git.md` に反する。**
+  //   **中身は「手元の絶対パス」**（`/home/<名前>/…`）。**進め方の決まりに反する。**
   {
     const mark = execFileSync("git", ["ls-files", "-s"], { cwd: ROOT, encoding: "utf8" })
       .split("\n").filter(Boolean)
@@ -180,7 +179,7 @@ head("手元の作業の記録が、git に入らない");
       : ok("symlink は 1 本も追跡していない（⚠ 手元の道筋を外へ出さない）");
   }
 
-  // **追跡しているものに、手元の絶対パスが入っていないか**（`.claude/rules/git.md`）。
+  // **追跡しているものに、手元の絶対パスが入っていないか**（進め方の決まり）。
   //   **`.claude/` の中はこのファイルの別の節が見ている**（あちらは秘密）。
   //   **こちらは「どこで作業しているか」。****中身が守られていても、道筋は読める。**
   {
@@ -208,12 +207,12 @@ head("手元の作業の記録が、git に入らない");
         + "（⚠ **この検査が何も見ていない**）");
     omissions.length
       ? bad(`追跡しているものに、手元の絶対パスが入っている: ${omissions.join(" ／ ")}`
-          + "（⚠ **公開リポジトリ。**⚠ **どこで作業しているかが読める**。`.claude/rules/git.md`）")
+          + "（⚠ **公開リポジトリ。**⚠ **どこで作業しているかが読める**。進め方の決まり）")
       : ok(`追跡しているものに、手元の絶対パスは入っていない（⚠ ${tracked.length} 本を見た）`);
   }
 }
 
-// **演習が、世界を変えていないか**（2026-09-04。`.claude/rules/testing.md`）。
+// **演習が、世界を変えていないか**（2026-09-04。検査の決まり）。
 //   **今昔ではまだ踏んでいない。****踏める口があるので、踏む前に壁にする。**
 //   **規則だけでは約束にしかならない**（テンプレート側もそう言っている）。
 //
@@ -223,7 +222,7 @@ head("手元の作業の記録が、git に入らない");
 {
   head("演習が世界を変えないか");
 
-  // **外の状態を動かす道具**（`.claude/rules/git.md` が人の許可を要求している）。
+  // **外の状態を動かす道具**（進め方の決まりが人の許可を要求している）。
   //   **走らせているところだけを見る。****案内文の中の字を拾わない**
   //     （実際に踏んだ: `bad()` の中の「`npx wrangler d1 create konjaku` で作った id を入れる」を
   //      呼び出しだと読んだ）。
@@ -250,7 +249,7 @@ head("手元の作業の記録が、git に入らない");
     }
     omissions.length
       ? bad(`検査が、⚠ 外の状態を動かしている: ${omissions.join(" ／ ")}`
-          + "（⚠ **演習が世界を変えてはいけない**。`.claude/rules/testing.md`）")
+          + "（⚠ **演習が世界を変えてはいけない**。検査の決まり）")
       : ok(`検査は、⚠ 外の状態を動かす口を走らせていない（⚠ ${checkFiles.length} 本を見た。`
           + "⚠ 読むのは自由。⚠ 走らせるのが駄目）");
   }

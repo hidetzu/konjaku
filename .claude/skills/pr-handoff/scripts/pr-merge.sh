@@ -14,7 +14,7 @@
 #   An already MERGED PR skips the merge and only tidies (the second run, if something was left over)
 #
 # ⚠ Every merge needs a reviewer verdict for this exact head AND CI that ran and is entirely green (not one pending,
-#   not zero checks). MERGE_AUTHORITY in .claude/roles.conf (rules/roles.md) says whether the owner is asked too:
+#   not zero checks). MERGE_AUTHORITY in .claude/roles.conf (進め方の決まり) says whether the owner is asked too:
 #   owner       also needs --owner-approved <sha> equal to the head
 #   dispatcher  the verdict is the gate; the owner is not asked
 #

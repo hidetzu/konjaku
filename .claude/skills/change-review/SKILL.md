@@ -6,8 +6,8 @@ description: konjaku の変更（git diff）を、Issue の Scope と掟に照�
 # Change / Scope Review
 
 見るのは、変更そのものが、頼まれた範囲と掟の中にあるか。
-見せ方は [`ui-ux-review`](../ui-ux-review/SKILL.md)、検査を回すのは [`verify`](../verify/SKILL.md)。
-基準は新しく作らない。[`CLAUDE.md`](../../../CLAUDE.md)、[`docs/SPEC.md`](../../../docs/SPEC.md)、Issue の Owner Decisions が正。
+見せ方は `ui-ux-review`、検査を回すのは `verify`。
+基準は新しく作らない。作業の決まり、仕様、Issue の Owner Decisions が正。
 
 ---
 
@@ -20,7 +20,7 @@ git log --oneline main..HEAD  # 理由ごとに分かれているか
 ```
 
 `--stat`、要約、記憶で判断しない。差分の中身を自分で読む。
-差分に CSS か HTML があれば、[`css.md`](../../rules/css.md) を読む（差分を見るだけでは、自動で読まれない）。
+差分に CSS か HTML があれば、CSS の決まりを読む（差分を見るだけでは、自動で読まれない）。
 
 ---
 
@@ -79,9 +79,9 @@ git log --oneline main..HEAD  # 理由ごとに分かれているか
 | **死にコード** | 使われなくなった関数・CSS が残っている |
 | **古いコメント** | 実測値・件数・ファイル名が古い。コードより強く誤誘導する |
 | **写したコメント** | 別のファイルへ写して、数字が合わなくなっている |
-| **古くなった Issue の本文** | 部分修正で（`Closes` を付けられないとき）、本文が事実と違ってしまった。見るのはこの PR が触る Issue だけ。`Updates` に書く（[`owner-decisions.md`](../../rules/owner-decisions.md)） |
+| **古くなった Issue の本文** | 部分修正で（`Closes` を付けられないとき）、本文が事実と違ってしまった。見るのはこの PR が触る Issue だけ。`Updates` に書く（進め方の決まりの「Issue を書き換えるとき」） |
 | **効果のない変更** | 書いたが、何も変わらない（実測で確かめる） |
-| **セットで直したか** | 実装 → 検査 → コメント → README → `docs/SPEC.md` |
+| **セットで直したか** | 実装 → 検査 → コメント → README → 仕様 |
 | **裸の Issue 番号** | リポジトリ名つきで書く（移行後は別のものを指す） |
 
 ---
