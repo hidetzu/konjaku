@@ -206,3 +206,45 @@ test("明暗が替わったと言われたら、いまの描き手にだけ、1 
   made["線の地図"].report("unreachable"); map.recolor(); assert.deepEqual(count(), ["線の地図 色み", "絵の地図 色み"]);
   map.show({ base: null }); map.recolor(); assert.equal(count().length, 2);
 });
+
+// 下地の描き手 1 つ。足りない所だけ渡す
+const painterWith = (log, name, parts = {}) => ({ changed }) => ({ surface: name, text: null, water: null, credit: { sentence: name, isProcessed: false },
+  render() {}, getStatus: () => "ok", colorScheme() {}, dispose: () => log.push(`${name} 片づける`), ...parts.at?.(changed), ...parts });
+// 描いている途中で「読めない」と言う。終わらなくなったら、数で止める
+const failsWhileDrawing = (log) => { let isUnread = false, count = 0; return { at: (changed) => ({ getStatus: () => (isUnread ? "unreachable" : "pending"),
+  render() { if (++count > 20) throw new Error("描き直しが終わらない"); isUnread = true; log.push("描く"); changed(); } }) }; };
+
+test("描いている途中で読めなくなっても、次の描き手に 1 回だけ替える。最後の描き手も読めなければ、そこで止まる", () => {
+  const { map, base, baseTold, told } = setUp(), log = [];
+  map.moveTo(HERE); map.show({ photo: photoOf("1961"), base: { zoom: ZOOM, painters: ["1", "2"].map((name) => painterWith(log, name, failsWhileDrawing(log))) } });
+  assert.deepEqual([log, base().painter.surface, baseTold.length, told.length], [["描く", "1 片づける", "描く"], "2", 1, 1]);
+});
+
+test("描いている途中で読めなくなり、最後の描き手が例外なら、その例外が出る", () => {
+  const { map } = setUp(), log = [], fail = () => { throw new Error("最後の失敗"); };
+  map.moveTo(HERE);
+  assert.throws(() => map.show({ base: { zoom: ZOOM, painters: [painterWith(log, "1", failsWhileDrawing(log)), painterWith(log, "2", { render: fail })] } }), /最後の失敗/);
+  assert.deepEqual(log, ["描く", "1 片づける"]);
+});
+
+test("描き手が 1 つも無ければ、下地を出さない。写真は出る", () => {
+  const { map, base, baseTold, asked } = setUp();
+  map.moveTo(HERE); map.show({ base: { zoom: ZOOM, painters: [] }, photo: photoOf("1961") });
+  assert.deepEqual([base().painter, baseTold, asked.length], [null, [], 9]);
+});
+
+test("作ったあとの支度で失敗した描き手も、片づけてから替える", () => {
+  const fail = () => { throw new Error("支度できない"); };
+  for (const broken of [{ water: "水", setWaterVisible: fail }, { excludeMarkNames: fail }]) {
+    const { map, base } = setUp(), log = [];
+    map.setWater(true); map.setMarkNames([{ x: 1, y: 2, sentence: "寺" }]); map.moveTo(HERE);
+    map.show({ base: { zoom: ZOOM, painters: [painterWith(log, "1", broken), painterWith(log, "2")] } });
+    assert.deepEqual([log, base().painter.surface], [["1 片づける"], "2"]);
+  }
+});
+
+test("外しているあいだに下地をしまうと、付け直したときに、出典が無くなったと知らせる", () => {
+  const { map, baseTold } = setUp(), { base } = fakePainters();
+  map.moveTo(HERE); map.show({ base }); map.stop(); map.show({ base: null }); assert.equal(baseTold.length, 1);
+  map.start(); assert.deepEqual(baseTold.slice(1), [{ credit: null, hasLabels: false }]);
+});

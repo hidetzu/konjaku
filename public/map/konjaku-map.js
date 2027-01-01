@@ -61,7 +61,7 @@ const layStretched = (frame, zoom) => layTiles(frame, zoom).map(({ x, y, left, t
  */
 const createMapBehavior = ({ draw, measure, tell, tellBase = () => {} }) => {
   let center = null, photo = null, span = null, aimY = null, size = { width: 0, height: 0 };   // size は、いま敷いてある大きさ
-  let tiles = new Map(), isRunning = false, isDrawing = false;
+  let tiles = new Map(), isRunning = false, isDrawing = false, isPainting = false;
   let base = null, painter = null, toldPainter = null, painterIndex = 0, coveredTop = 0, wantsWater = false, markNames = [];   // painterIndex は、外して付け直しても戻さない。読めなかった描き手を、もう一度は試さない
 
   // 1 対 1 で映っている所。隠れていて測れないあいだは null
@@ -78,29 +78,37 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {} }) => {
   };
 
   const dropPainter = () => { painter?.dispose(); painter = null; };
+  const isLastPainter = () => painterIndex >= base.painters.length - 1;
   const createPainter = (create) => {
     let made = null;
-    made = create({ changed: () => { if (made && made === painter && made.getStatus() === "unreachable") sync(); } });
-    if (wantsWater && made.water) made.setWaterVisible(true);
-    if (markNames.length) made.excludeMarkNames?.(markNames);
+    made = create({ changed: () => {   // 描いている途中の知らせは、描き終えてから getStatus で見る
+      if (!isPainting && made && made === painter && !isLastPainter() && made.getStatus() === "unreachable") sync();
+    } });
+    try {
+      if (wantsWater && made.water) made.setWaterVisible(true);
+      if (markNames.length) made.excludeMarkNames?.(markNames);
+    } catch (error) { made.dispose(); throw error; }
     return made;
+  };
+  // いまの描き手で描く。返すのは、次の描き手に替えるわけ。替えないなら null
+  const paint = (range) => {
+    const isUnread = () => !isLastPainter() && painter.getStatus() === "unreachable";
+    isPainting = true;
+    try {
+      painter ??= createPainter(base.painters[painterIndex]);
+      if (!isUnread()) painter.render(range);
+      return isUnread() ? "読めない" : null;
+    } catch (error) {
+      if (isLastPainter()) throw error;
+      return error;
+    } finally { isPainting = false; }
   };
   // 下地を描く。読めなければ、丸ごと次の描き手に替える。混ぜると、1 枚の地図に 2 つの描き方が並ぶ。最後の描き手の先は無い
   const renderBase = () => {
-    const frame = base && !span && findFrame(base.zoom);
+    const frame = base?.painters.length && !span && findFrame(base.zoom);
     if (!frame) return;
     const range = { left: frame.left, top: frame.top, w: frame.width, h: frame.height, z: base.zoom, coveredTop, photoMode: !!photo };
-    for (;;) {
-      const isLast = painterIndex === base.painters.length - 1, isUnread = () => !isLast && painter.getStatus() === "unreachable";
-      let reason = "読めない";
-      try {
-        painter ??= createPainter(base.painters[painterIndex]);
-        if (!isUnread()) painter.render(range);
-        if (!isUnread()) return;
-      } catch (error) {
-        if (isLast) throw error;
-        reason = error;
-      }
+    for (let reason = paint(range); reason; reason = paint(range)) {
       console.warn("下地を、次の描き方に替えた", reason);
       dropPainter(); painterIndex++;
     }
@@ -159,7 +167,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {} }) => {
     /** 画面に付いた。付く前に頼まれた物も、ここから敷く。 */
     start() { isRunning = true; sync(); },
     /** 画面から外れた。敷いた絵は捨てる。頼まれたことは覚えていて、付け直したら敷き直す。 */
-    stop() { isRunning = false; tiles = new Map(); dropPainter(); toldPainter = null; },
+    stop() { isRunning = false; tiles = new Map(); dropPainter(); },
   };
 };
 
@@ -248,6 +256,7 @@ const defineMap = () => {
     #draw({ tiles, aimY, credit, painter, isWaterShown }) {
       if (this.#painter !== painter) {
         this.#painter = painter;
+        this.#water.remove();   // 面を置き直すので、水も、下でその上へ置き直す
         for (const [layer, part] of [[this.#surface, painter?.surface], [this.#water, painter?.water], [this.#text, painter?.text]]) layer.replaceChildren(...(part ? [part] : []));
         if (painter) this.#photoLayer.before(this.#surface); else this.#surface.remove();
         if (painter?.text) this.#photoLayer.after(this.#text); else this.#text.remove();

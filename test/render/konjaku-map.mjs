@@ -60,4 +60,19 @@ export const CASES = [{
     must(now.isSame && now.isFocused, `出典を作り直したか、焦点が外れた: ${JSON.stringify(now)}`);
     return "同じ <a>・焦点も残る";
   },
+}, {
+  name: "地図の部品: 水を出したまま下地の描き方が替わっても、水は面のすぐ上のまま", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  setup: open(() => false),
+  async check(page) {
+    await arrive(page);
+    const orders = await page.evaluate(() => {
+      const map = document.querySelector("konjaku-map"), box = () => document.createElement("div");
+      const painter = () => ({ surface: box(), text: box(), water: box(), credit: { sentence: "", isProcessed: false }, render() {}, colorScheme() {}, getStatus: () => "ok", dispose() {}, setWaterVisible() {} });
+      const read = () => [...map.querySelectorAll(".layer")].map((layer) => layer.dataset.layer).join();
+      map.setWater(true);
+      return [1, 2].map(() => { map.show({ base: { zoom: 16, painters: [painter] } }); return read(); });
+    });
+    must(orders.every((order) => order === "base,base-water,photo,base-text"), `層の順が違う（前 → 替えたあと）: ${orders.join(" → ")}`);
+    return orders[1];
+  },
 }];
