@@ -151,10 +151,9 @@ export const viewInTab = async (page, inspect, { cached: cache = JSON.stringify(
         return v;
       };
     });
-    const open = async (path, { stopNotice = false, withoutLocks = false, canWaitEnd = false } = {}) => {
+    const open = async (path, { stopNotice = false, canWaitEnd = false } = {}) => {
       const t = await sandbox.newPage();
       if (canWaitEnd) await watchEnd(t);
-      if (withoutLocks) await t.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
       t.on("pageerror", (e) => exceptions.push(String(e).slice(0, 160)));
       t.isCounted = [];   // このタブが送った計測
       t.on("request", (q) => { if (/\/api\/events$/.test(q.url())) t.isCounted.push(JSON.parse(q.postData())); });
@@ -205,8 +204,8 @@ export const doneText = { text: "この端末に保存しました", button: "�
 export const removedText = { text: "保存した場所から外しました", button: "元に戻す", mark: "☆ 保存" };
 
 // ---- 壊れた控えに、どの画面からも書かない ----
-//   書かないのは、控えの全体が読めないときだけ。一部の行だけ読めないときは、読めない行を残したまま書く（下の 2 件）。
-//   壊れ方ごとの違いは test/unit/saved.test.mjs が見る。ここは 4 つの画面を通す。
+//   書かないのは、控えの全体が読めないときだけ。一部の行だけ読めないときは、読めない行を残したまま書く。
+//   それと、壊れ方ごとの違いは、計算の検査が見る。ここは 4 つの画面を通す。
 export const broken = '[{"lat":35.65';
 
 // ---- 狭い幅の一覧: 合言葉の板は、一覧の上に重なる ----
