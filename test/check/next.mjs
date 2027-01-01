@@ -189,7 +189,7 @@ else {
             + `色みで変えないと決めたもの（${sameInBoth.map((k) => `${k}=${fixedColors[k]}`).join(" ／ ")}）`);
 
       // **色みを選ぶ口が、色を 1 つも持たないこと**（2026-09-02。`docs/adr/0086`）。
-      //   **`[data-theme]` に色を書くと、同じ値が 2 か所になる**（`.claude/rules/css.md`）。
+      //   **`[data-theme]` に色を書くと、同じ値が 2 か所になる**（CSS の決まり）。
       //   **切り替えるのは `color-scheme` だけ。****値は `light-dark()` が両方持つ。**
       {
         const failures = [];
@@ -239,7 +239,7 @@ else {
               + "⚠ その口は色を 1 つも持たない（⚠ どの画面も、⚠ 描く前に当てている）");
       }
 
-      // **色の値が theme.css の外に無いか**（`.claude/rules/css.md` の MUST）
+      // **色の値が theme.css の外に無いか**（CSS の決まりの MUST）
       //   **`mask-image` の中は見ない**（色ではなく「隠す／出す」の指定）。
       const outside = [], colorFiles = listPublic(/\.css$/, ["pages/theme.css"]);
       for (const f of colorFiles) {
@@ -1447,7 +1447,7 @@ else {
     if (!build) failures.push("くわしく画面の「surroundingRows」を読めない（⚠ この検査が何も見ていない）");
     if (/"(a|button|input)"/.test(build)) failures.push("まわりの行に押せるものがある（⚠ ここは行き先ではない）");
 
-    // **字は `answer.js` が持つ**（`domain.md`）。**画面のコードが字を決めない。**
+    // **字は `answer.js` が持つ**（コードの決まり）。**画面のコードが字を決めない。**
     //   **字を書き写さない。****製品から借りて、画面のコードに無いことを見る。**
     const band = ans.match(/const BORDER = \{[\s\S]*?\n\};/)?.[0] ?? "";
     if (!band) failures.push("answer.js の BORDER を読めない（⚠ この検査が何も見ていない）");

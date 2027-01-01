@@ -454,7 +454,7 @@ import { ALL, DOC, skillPath } from "../documents.mjs";
   for (const row of section.split("\n").filter((l) => l.startsWith("|")))
     for (const [, f] of row.matchAll(/\]\(\.claude\/rules\/([\w-]+\.md)\)/g)) listed.add(f);
 
-  const named = [...guide.matchAll(/\[([^\]:]+)(?:: [^\]]+)?\]\(([^)]+)\)/g)].map((m) => `${m[1]} ${m[2]}`);   // [呼び名: 中身](道)
+  const named = [...guide.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g)].map((m) => `${m[1]} ${m[2]}`);   // [呼び名](道)
   const problems = [
     ...ALL.filter((d) => d !== DOC.guide && !named.includes(`${d.label} ${d.path}`)).map((d) => `${d.path} を「${d.label}」と呼ぶ案内が無い`),
     ...ruleFiles.filter((f) => !ALL.some((d) => d.path === `.claude/rules/${f}`)).map((f) => `${f} の呼び名が、文書の一覧に無い`),

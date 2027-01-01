@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { READABLE, commentsOf } from "../code-text.mjs";
 import { ROOT, ok, bad, warn, head } from "./lib.mjs";
-import { ALL, DOC, SKILLS, skillPath } from "../documents.mjs";
+import { ALL, DOC, RETIRED, SKILLS, skillPath } from "../documents.mjs";
 
 const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 
@@ -32,7 +32,7 @@ const texts = git("ls-files", "-z").split("\0").filter((f) => f && existsSync(jo
 
 // ---- 文書の道と名 ----
 // いま在る文書の名（道が付いても、付かなくても）、決まりと手順の道、もう無い文書の道
-const DOCUMENT = new RegExp(`(?<![\\w-])(?:${ALL.map((d) => d.path.split("/").pop().replace(".", "\\.")).join("|")}|SKILL\\.md)(?![\\w-])|(?:\\.claude/)?rules/[\\w-]+\\.md|docs[/](?:[\\w-]+\\.md|adr\\b|(?:DOMAIN|DECISIONS)\\b)`, "g");
+const DOCUMENT = new RegExp(`(?<![\\w-])(?:${[...ALL.map((d) => d.path.split("/").pop()), ...RETIRED].map((n) => n.replace(".", "\\.")).join("|")}|SKILL\\.md)(?![\\w-])|(?:\\.claude/)?rules/[\\w-]+\\.md|docs[/](?:[\\w-]+\\.md|adr\\b|(?:DOMAIN|DECISIONS)\\b)`, "g");
 export const documentsIn = (text) => [...text.matchAll(DOCUMENT)].map((m) => ({ name: m[0], line: text.slice(0, m.index).split("\n").length }));
 const MAY_NAME = (f) => f === "test/documents.mjs" || /^\.github\/(?:ISSUE_TEMPLATE\/|PULL_REQUEST_TEMPLATE)/.test(f) || (ALL.some((d) => d.path === f) && !f.includes("/"));
 
@@ -64,9 +64,9 @@ head("コメントにコードのファイル名を、文書の一覧のほか�
   const wrong = cases.map(([f, text, want]) => [f, namesIn(f, text).map((x) => x.name).join(" "), want]).filter(([, got, want]) => got !== want);
   wrong.length ? bad(`コメントの取り出し方が違う: ${wrong.map(([f, got, want]) => `${f} で「${got}」（「${want}」のはず）`).join("、")}`)
     : ok(`コメントの中の名だけを拾い、字の中と外のリンクは拾わない（${cases.length} 種類）`);
-  // 文書の道は、名だけ、道つき、まだ一覧に無い文書、もう無い文書の 4 つの形を拾い、よそのページの名は拾わない
-  const text = `${DOC.spec.path.split("/").pop()} ${DOC.workflow.path} ${"docs/"}new.md ${"docs/"}adr/0001 https://example.com/page.html SPEC a-readme.md`, got = documentsIn(text).length;
-  got === 4 ? ok("文書の道は、4 つの形を拾う") : bad(`文書の道の取り出し方が違う: 4 つのはずが ${got}`);
+  // 文書の道は、名だけ、道つき、まだ一覧に無い文書、もう無い文書、もう無い文書の名だけの 5 つの形を拾い、よそのページの名は拾わない
+  const text = `${DOC.spec.path.split("/").pop()} ${DOC.workflow.path} ${"docs/"}new.md ${"docs/"}adr/0001 ${RETIRED[0]} https://example.com/page.html SPEC a-readme.md`, got = documentsIn(text).length;
+  got === 5 ? ok("文書の道は、5 つの形を拾う") : bad(`文書の道の取り出し方が違う: 5 つのはずが ${got}`);
   // 控えとの比べ方。同じ・増えた・控えに無い・減った・ファイルごと消えた
   const list = (n) => Array(n).fill({}), { grown, shrunk } = compareCounts([["same", list(2)], ["more", list(3)], ["new", list(1)], ["less", list(1)], ["none", []]], { same: 2, more: 2, less: 2, gone: 1 });
   const compared = [grown.map(([f]) => f).join(" "), shrunk.join("、")].join(" ／ ");

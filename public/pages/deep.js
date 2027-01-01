@@ -99,7 +99,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const asked = parts.answerPoint(point), landformAnswer = await asked.landform, landCover = await asked.landCover;
     // いまの地形を言えなくても、ほかの資料は読む。1 つ読めないだけで、画面を止めない
     const t = KonjakuLandNames.toLandformView(landformAnswer), landform = t.value, meiji = KonjakuLandNames.toLandCoverView(landCover);
-    // 言葉は、ここで書かない（domain.md）
+    // 言葉は、ここで書かない（コードの決まり）
     const { label, head, sub, note, ending } = KonjakuHeadline.composeHeadline({ landform: landformAnswer, landCover });
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
     glossEl.replaceChildren(head.slice(0, head.length - ending.length));

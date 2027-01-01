@@ -207,7 +207,7 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 //                             **無いことは、答えの下の断りへ移した**（消していない）
 //     どちらも無い            なぜ無いかを、状態ごとに言い分ける（`docs/adr/0056`）
 // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる。**
-//   書き写すと、**言い直したときに製品ではなく検査が落ちる**（`.claude/rules/domain.md`）。
+//   書き写すと、**言い直したときに製品ではなく検査が落ちる**（コードの決まり）。
 export const headingShape = (page) => page.evaluate(() => {
   const s = (document.getElementById("gloss")?.textContent ?? "").trim();
   const A = window.KonjakuAnswer;

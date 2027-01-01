@@ -225,7 +225,7 @@ CASES.push(
                  NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null };
       });
       must(r.emerges, "明治期を読めないのに、行ごと黙っている（⚠ 周辺と空中写真は言う。⚠ 揃っていない）");
-      // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（`.claude/rules/domain.md`）。
+      // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（コードの決まり）。
       //   **写すと、字を直したときに製品ではなく検査が落ちる**（実際に踏んだ）。
       must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
       must(r.meiji === r.NONE.unreachable,
