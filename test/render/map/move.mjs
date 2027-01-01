@@ -1,9 +1,11 @@
 // 地図画面の、動かす検査。引く、叩く、つまむ、印や席を押したときの、場所と答えの動きを見る。
 import { NEXT_BASE, must, withMotion, pressTwice } from "../lib.mjs";
-import { raise, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, mapState } from "../lib-map.mjs";
+import { pressSeat, raise, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, mapState } from "../lib-map.mjs";
 import { TOYOSU, SP, waitFor, whenShown, untilCount, waitAnswer, waitEras, openPage, PC } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto } from "../lib-map.mjs";
+import { LANDFORM, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
 
 export const CASES = [];
 
@@ -669,3 +671,28 @@ for (const viewport of [SP, PC]) for (const photo of [false, true]) CASES.push({
     return "60px 引いて 60px";
   },
 });
+
+// 地図を指かマウスで押さえたまま、キーボードで番号を選んだとき。すべらせると、押さえているあいだは止まったままで、答えだけが先に替わる。すぐ着くこと
+//   散歩道は、本物の道の範囲の近くでしか読まない。深川の道の範囲の中に置く
+const WALK_AT = "35.6800,139.8000", NUMBERS = [{ lat: 35.68, lon: 139.8008 }, { lat: 35.68, lon: 139.8028 }].map((point, i) => ({ id: `mark-${i + 1}`, number: i + 1, name: `目印 ${i + 1}`, point }));
+CASES.push(withFakeLand({ places: [createPlace("検査の台地", WALK_AT, { landform: LANDFORM.terrace, artificialLandform: "absent", landCover: "absent", photos: "absent", elevation: 3 })],
+  walks: { walks: [{ id: "walk", name: "検査の道", landmarks: NUMBERS }], note: "出典" } }, {
+  name: "「近く」で地図を押さえたまま、キーボードで番号を選ぶと、すべらずに、すぐその番号へ着く",
+  path: `/?ll=${WALK_AT}`, origin: NEXT_BASE, viewport: PC, setup: withMotion,
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await pressSeat(page, "near", "近く"); await replies.waitForEnd();
+    const mark = page.locator(".near-mark:visible").last(), farFrom = () => page.evaluate(() => {
+      const [me, last] = [document.querySelector("#map .me"), [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).at(-1)].map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      return Math.round(Math.hypot(last[0] - me[0], last[1] - me[1])); });
+    must(await farFrom() > 60, "番号が「ここ」の近くに在る（この検査が何も見ていない）");
+    const me = await page.locator("#map .me").boundingBox();
+    await page.mouse.move(me.x - 150, me.y - 60); await page.mouse.down();
+    await mark.focus();
+    const isSliding = await mark.evaluate((e) => { e.click(); return document.getElementById("map").hasAttribute("data-sliding"); });
+    must(!isSliding, "押さえているのに、すべり始めた");
+    const rest = await farFrom();
+    must(rest < 30, `番号へ着いていない: あと ${rest}px`);
+    await page.mouse.up(); await replies.waitForEnd();
+    return "すぐ着く";
+  },
+}));

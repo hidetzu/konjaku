@@ -52,3 +52,4 @@ export const saveBottom = ({ bottom, save, labels, creditTop, searchBottom }) =>
   const highest = bottom - searchBottom - SAVE_GAP - save.height;
   return Math.max(reached + SAVE_GAP, Math.min(bottom - creditTop + SAVE_GAP, highest));
 };
+globalThis.KonjakuMapLayout = { layoutMap, saveBottom };   // 検査が、import を外して読むための橋
