@@ -112,6 +112,12 @@ export const waitForWrite = (t) => t.evaluate((k) => navigator.locks.request(k, 
 export const holdTurn = (t) => t.evaluate((k) => new Promise((held) => {
   navigator.locks.request(k, () => new Promise((release) => { window.releaseTurn = release; held(); }));
 }), SAVED_KEY);
+/** 場所を預けて、合言葉をもらう。 */
+export const deposit = (t, list) => t.evaluate(async (list) => {
+  const res = await fetch("/api/handoff", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ payload: await KonjakuSaved.toText(list, null) }) });
+  return (await res.json()).code;
+}, list);
 export const viewInTab = async (page, inspect, { cached: cache = JSON.stringify([toPoint("浦安")]), setup } = {}) => {
   const sandbox = await page.context().browser().newContext({ viewport: SP, serviceWorkers: "block",
     storageState: { cookies: [], origins: [{ origin: NEXT_BASE, localStorage: [{ name: SAVED_KEY, value: cache }] }] } });
@@ -145,9 +151,9 @@ export const viewInTab = async (page, inspect, { cached: cache = JSON.stringify(
         return v;
       };
     });
-    const open = async (path, { stopNotice = false, withoutLocks = false } = {}) => {
+    const open = async (path, { stopNotice = false, canWaitEnd = false } = {}) => {
       const t = await sandbox.newPage();
-      if (withoutLocks) await t.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+      if (canWaitEnd) await watchEnd(t);
       t.on("pageerror", (e) => exceptions.push(String(e).slice(0, 160)));
       t.isCounted = [];   // このタブが送った計測
       t.on("request", (q) => { if (/\/api\/events$/.test(q.url())) t.isCounted.push(JSON.parse(q.postData())); });
@@ -174,11 +180,6 @@ export const viewInTab = async (page, inspect, { cached: cache = JSON.stringify(
       const present = (await read(t)).map(lookUpName).sort();
       must(present.join() === [...needed].sort().join(), `${caseName}: 控えが ${present.length} 件（${present.join("・")}）。${needed.length} 件（${needed.join("・")}）のはず`);
     };
-    const deposit = (t, list) => t.evaluate(async (list) => {
-      const res = await fetch("/api/handoff", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ payload: await KonjakuSaved.toText(list, null) }) });
-      return (await res.json()).code;
-    }, list);
     const r = await inspect({ open, map, mark, waitForMark, click, raw, load: read, sameItem, deposit, stopped });
     must(!exceptions.length, `JSエラー: ${exceptions[0]}`);
     return r;
@@ -203,8 +204,8 @@ export const doneText = { text: "この端末に保存しました", button: "�
 export const removedText = { text: "保存した場所から外しました", button: "元に戻す", mark: "☆ 保存" };
 
 // ---- 壊れた控えに、どの画面からも書かない ----
-//   書かないのは、控えの全体が読めないときだけ。一部の行だけ読めないときは、読めない行を残したまま書く（下の 2 件）。
-//   壊れ方ごとの違いは test/unit/saved.test.mjs が見る。ここは 4 つの画面を通す。
+//   書かないのは、控えの全体が読めないときだけ。一部の行だけ読めないときは、読めない行を残したまま書く。
+//   それと、壊れ方ごとの違いは、計算の検査が見る。ここは 4 つの画面を通す。
 export const broken = '[{"lat":35.65';
 
 // ---- 狭い幅の一覧: 合言葉の板は、一覧の上に重なる ----
