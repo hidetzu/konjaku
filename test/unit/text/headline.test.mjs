@@ -234,6 +234,20 @@ test("明治期を言えないわけは、答えの形から、それぞれ別�
   }
 });
 
+test("明治期を言えないわけの断りは、いまの地形がどの区分でも同じ。昔の姿を名指す区分でも変えない", () => {
+  assert.ok(NAMES_PAST.every((past) => LANDFORMS.some(([key]) => key === past)));
+  for (const [, name] of LANDFORMS) for (const [given, gap] of [[{ reason: "noClass" }, "noClass"], [{ errorCode: "notFound" }, "absent"], [{ errorCode: "serverError" }, "unread"], [{ reason: "unknownColor" }, "unknownColor"]])
+    assert.equal(composeHeadline({ landform: toHeadlineAnswers({ landform: name }).landform, landCover: createAnswer(given) }).note, OTHERS[`gap.${gap}`], `${name}・${gap}`);
+});
+
+test("「明治期」と「成り立ち」の見かたが直に使う字も、字の表と同じ。切ってよいかも、見出しと同じ", () => {
+  const { meijiNone, SOURCE, COARSE_NOTE, landLines } = loaded.KonjakuAnswer;
+  for (const [reason, gap] of [["absent", "absent"], ["noClass", "noClass"], ["unreachable", "unread"], ["unmatched", "unknownColor"]]) assert.equal(meijiNone(reason, SOURCE.meiji), OTHERS[`gap.${gap}`]);
+  assert.equal(COARSE_NOTE, OTHERS["gap.coarse"]);
+  for (const [key, name] of LANDFORMS) assert.equal(landLines({ landform: name }).canTruncate, !CANNOT_CUT.includes(key), name);
+  assert.equal(landLines({ landform: "知らない区分" }).canTruncate, false);
+});
+
 test("明治期の区分は、面なら area、線なら structure。名は表のまま", () => {
   const kinds = [...KonjakuLandCover.LAND_COVERS].map(({ landCover }) => KonjakuLandNames.toLandCoverView(createAnswer({ value: landCover })));
   assert.equal(kinds.length, 14);

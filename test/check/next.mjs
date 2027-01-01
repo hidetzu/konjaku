@@ -1109,9 +1109,13 @@ else {
       if (!/揺れない/.test(W.note) || !/意味ではありません/.test(W.note))
         failures.push(`断りに「低い値も『揺れない』という意味ではありません」が無い: ${W.note}`);
       // **「安全」「危険」を使わない**（文書 §7）
-      for (const [name, t] of Object.entries(W))
-        for (const bannedText of ["安全", "危険"])
-          if (typeof t === "string" && t.includes(bannedText)) failures.push(`${name} に「${bannedText}」がある`);
+      //   「無い」「読めない」の中の字と、震度の 4 段の字も見る
+      const texts = Object.entries(W).flatMap(([name, t]) => typeof t === "function" ? L.map(({ intensity }) => [name, t(intensity)])
+        : typeof t === "object" ? Object.entries(t).map(([part, inner]) => [`${name}.${part}`, inner]) : [[name, t]]);
+      for (const [name, t] of texts) {
+        if (typeof t !== "string" || !t) failures.push(`${name} の字を読めていない（この検査が何も見ていない）`);
+        else for (const bannedText of ["安全", "危険"]) if (t.includes(bannedText)) failures.push(`${name} に「${bannedText}」がある`);
+      }
 
       // 3. **範囲を字の中に入れる**（240m で区分名が変わる）。
       if (!/250m/.test(W.range)) failures.push(`範囲の字に「250m 四方」が無い: ${W.range}`);
