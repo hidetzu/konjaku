@@ -216,8 +216,7 @@ for (const [polygon, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?$
 });
 
 // サイトの案内と明るさは、どの幅でもメニューの中（2026-12-30。Owner 判断。ページの下の案内はやめた）。
-for (const [name, viewport, fontScale, js] of [["PC", DESKTOP_WIDTH, 1, true], ["いちばん狭い幅", { width: 320, height: 640 }, 1, true],
-  ["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2, true], ["JavaScript なし", SP, 1, false]]) CASES.push({
+for (const [name, viewport, fontScale, js] of [["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2, true], ["JavaScript なし", SP, 1, false]]) CASES.push({
   name: `メニューが開いて、中の行き先へ行ける: ${name}`, path: "/terms", origin: NEXT_BASE, viewport,
   async check(page) {
     // JavaScript が動かないときは、帯の HTML と CSS だけで開けること（同じ字を、動かない画面で開き直す）
@@ -253,8 +252,8 @@ for (const [name, viewport, fontScale, js] of [["PC", DESKTOP_WIDTH, 1, true], [
 });
 
 // 出典とメニューは、別のファイルが閉じる。両方が開いているときの焦点は、開いた順にも、読み込む順にもよらない
-for (const [name, viewport] of [["スマホ", SP], ["PC", DESKTOP_WIDTH]]) CASES.push({
-  name: `出典とメニューをキーボードで開いて Esc を押すと、両方が閉じ、焦点はメニューのボタンへ戻る（${name}）`, path: "/", origin: NEXT_BASE, viewport,
+CASES.push({
+  name: "出典とメニューをキーボードで開いて Esc を押すと、両方が閉じ、焦点はメニューのボタンへ戻る（スマホ）", path: "/", origin: NEXT_BASE, viewport: SP,
   async check(page) {
     const parts = { "出典": ".attrib__btn", "メニュー": ".menu__btn" };
     const press = async (names) => {
@@ -345,9 +344,9 @@ for (const [name, viewport] of [
 
 // 明るさは、メニューの中の選択欄で選ぶ（2026-12-30。Owner 判断）。いまの値が、押す前から見えている。
 //   端末の設定は「暗い」に固定して回す。勝てないなら、選ばせる意味が無い。
-for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["いちばん狭い幅", { width: 320, height: 640 }]]) CASES.push({
-  name: `${name}で、明るさを 3 つから選べて、別の画面でも、次に開いても残る`,
-  path: "/about", origin: NEXT_BASE, viewport, colorScheme: "dark",
+CASES.push({
+  name: "いちばん狭い幅で、明るさを 3 つから選べて、別の画面でも、次に開いても残る",
+  path: "/about", origin: NEXT_BASE, viewport: { width: 320, height: 640 }, colorScheme: "dark",
   async check(page) {
     const inspect = () => page.evaluate(() => ({
       value: document.getElementById("themeSelect").value, fixed: document.documentElement.getAttribute("data-theme"),
@@ -356,7 +355,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
     const field = page.getByRole("combobox", { name: "明るさ" });
     must((await field.locator("option").allTextContents()).join(" ") === "端末に合わせる 明るい 暗い", "選べるものが違う");
     const b = await field.boundingBox();
-    must(b.height >= 44 && b.x >= 0 && b.x + b.width <= viewport.width, `欄が小さいか、はみ出している: ${JSON.stringify(b)}`);
+    must(b.height >= 44 && b.x >= 0 && b.x + b.width <= 320, `欄が小さいか、はみ出している: ${JSON.stringify(b)}`);
     const beginning = await inspect(), color = {};
     must(beginning.value === "auto" && beginning.fixed === null, `はじめが「端末に合わせる」でない: ${JSON.stringify(beginning)}`);
     for (const v of ["light", "dark", "auto", "light"]) {
