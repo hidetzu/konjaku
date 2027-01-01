@@ -114,16 +114,16 @@ const findNearbyWalk = (walks, point) => {
 
 const hasValue = (answer) => ["ok", "partial"].includes(answer?.state) && (answer.value ?? null) !== null;
 
-// 知らない形は「読めない」。「無い」と言うのは、無いと確かめたときだけ
-const stateOf = (answer) => !answer ? "pending" : hasValue(answer) ? "found"
-  : answer.state === "empty" || answer.state === "absent" ? "none" : "unreachable";
+// 知らない形は「読めない」。「無い」と言うのは、読めて、無いと確かめたときだけ
+//   取得先に無い（absent）のも「読めない」。碑も散歩道も全部で 1 つの資料なので、在るはずの物が届いていない
+const stateOf = (answer) => !answer ? "pending" : hasValue(answer) ? "found" : answer.state === "empty" ? "none" : "unreachable";
 
 // 境目が「無い」と言い切れるわけ。足元に区分が無いときと、途中までしか見えないときは「分からない」
 const NO_BORDER_REASONS = ["noBorderWithin", "borderBeyondLimit"];
 const borderStateOf = (border) => {
-  if (!border || hasValue(border)) return stateOf(border);
-  if (border.state === "empty" && NO_BORDER_REASONS.includes(border.reason)) return "none";
-  return border.state === "empty" && border.reason ? "unknown" : "unreachable";
+  const state = stateOf(border);
+  if (state !== "none" || NO_BORDER_REASONS.includes(border.reason)) return state;
+  return border.reason ? "unknown" : "unreachable";
 };
 
 /**

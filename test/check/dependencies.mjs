@@ -83,7 +83,7 @@ head("置き場の、読む向き");
   if (loop.homeless.join() !== "public/new/d.js") silent.push("表に無い置き場");
   silent.length ? bad(`悪い例を置いても落ちない決まりが在る: ${silent.join("、")}`) : ok(`どの決まりも、悪い例で落ちる（${PLACES.reduce((n, p) => n + callsOf(p) * [p.bad].flat().length, 2)} 例）`);
 }
-const result = inspect(readRepoCode());
+const files = readRepoCode(), names = Object.keys(files), result = inspect(files);
 // 例外を除いた、いま反している所
 const broken = result.broken.filter((x) => !EXCEPTIONS.some((e) => x === `${e.file} → ${e.to}`));
 {
@@ -94,6 +94,7 @@ const broken = result.broken.filter((x) => !EXCEPTIONS.some((e) => x === `${e.fi
     ...result.cycles.map((x) => `${x}: 互いに読み合っている。両方が使う物を、読まれる側へ出す`),
   );
   for (const e of EXCEPTIONS) if (!e.file || !e.to || !e.why || !e.until || !result.broken.includes(`${e.file} → ${e.to}`)) problems.push(`例外 ${e.file} → ${e.to}: もう要らないか、わけ・いつ消すかが無い`);
+  for (const p of PLACES) if (!names.some((f) => placeOf(f) === p)) problems.push(`${p.name}: 1 本も見ていない（空の置き場なら、表から消す）`);
   if (result.edges.length < 20) problems.push(`読む・読まれるを ${result.edges.length} 組しか集められない（この検査が何も見ていない）`);
   for (const p of problems) bad(p);
   if (!problems.length) ok(`${result.edges.length} 組の読む・読まれるに、新しい違反も輪も無い（残り ${rest}、例外 ${EXCEPTIONS.length}）`);

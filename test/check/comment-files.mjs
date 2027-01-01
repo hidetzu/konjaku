@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { READABLE, commentsOf } from "../../scripts/code-text.mjs";
+import { READABLE, commentsOf } from "../code-text.mjs";
 import { ROOT, ok, bad, warn, head } from "./lib.mjs";
 import { ALL, DOC, SKILLS, skillPath } from "../documents.mjs";
 

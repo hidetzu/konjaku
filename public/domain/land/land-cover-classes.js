@@ -14,15 +14,14 @@
 
 // 明治期の低湿地の 14 区分。配色は凡例 lw_legend.pdf から抽出したもの。
 // https://cyberjapandata.gsi.go.jp/legend/lw_legend.pdf
-// 水域は 2 つだけ（干潟・砂浜 / 河川・湖沼・海面）。残り 12 は水ではない。
 // openWater は、「昔の水面」と言ってよい区分（nearest-water.js）。干潟・砂浜は水域だが、水面とは言わない。
 const SWALE = [
   { rgb: [254, 227, 200], name: "砂礫地" },
   { rgb: [254, 200, 200], name: "泥地" },
   { rgb: [228, 172, 123], name: "泥炭地" },
   { rgb: [200, 200, 228], name: "湿地" },
-  { rgb: [209, 234, 255], name: "干潟・砂浜", water: true },
-  { rgb: [147, 200, 254], name: "河川・湖沼・海面", water: true, openWater: true },
+  { rgb: [209, 234, 255], name: "干潟・砂浜" },
+  { rgb: [147, 200, 254], name: "河川・湖沼・海面", openWater: true },
   { rgb: [251, 247, 176], name: "田" },
   { rgb: [225, 227, 118], name: "深田" },
   { rgb: [227, 227, 200], name: "塩田" },

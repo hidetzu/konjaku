@@ -13,7 +13,8 @@
     "public/map/": {"reads": ["public/application/", "public/text/", "public/components/", "public/map/", "public/vendor/", "public/domain/point/"], "bad": "public/pages/x.js", "move": "判断は application/ を通す。infra は、画面の入口（entries/）が渡す"},
     "public/vendor/": {"reads": ["public/vendor/"], "bad": "public/map/x.js", "move": "外から来た物は、中を変えない"},
     "server/": {"reads": ["public/domain/", "server/"], "bad": "public/text/x.js", "move": "画面と同じ計算は domain/ から借りる"},
-    "scripts/": {"reads": ["public/domain/", "scripts/"], "bad": "public/text/x.js", "move": "画面やサーバーと同じ計算は domain/ から借りる"}
+    "scripts/": {"reads": ["public/domain/", "scripts/"], "bad": "public/text/x.js", "move": "画面やサーバーと同じ計算は domain/ から借りる"},
+    "test/*.mjs": {"reads": ["public/domain/", "scripts/", "test/*.mjs"], "bad": "public/text/x.js", "move": "画面やサーバーと同じ計算は domain/ から借りる。検査の側の物が要るなら、検査（…-check）にする"}
   },
   "exceptions": []
 }

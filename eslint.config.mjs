@@ -78,6 +78,8 @@ const placedNames = {
   "walk": "T",
 };
 
+const compareTools = ["compare-screens", "compare-scenes", "review-diff", "code-text"].map((name) => `test/${name}.mjs`);
+
 export default [
   { ignores: ["public/vendor/**", ".claude/worktrees/**"] },
   {
@@ -93,8 +95,8 @@ export default [
       "no-warning-comments": ["error", { terms: ["⚠", "docs/adr"], location: "anywhere" }],
     },
   },
-  // 検査（test/）は見ない。答えを別の計算で出すために、数を 2 つのまま扱う。
-  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js"], rules: { "no-restricted-syntax": ["error", ...onePoint, ...errorCodeNames] } },
+  // 検査（test/）は見ない。答えを別の計算で出すために、数を 2 つのまま扱う。前と後を比べる道具は、検査ではないので見る。
+  { files: ["public/**/*.js", "scripts/**/*.mjs", "server/**/*.js", ...compareTools], rules: { "no-restricted-syntax": ["error", ...onePoint, ...errorCodeNames] } },
   { files: ["public/domain/error-code.js"], rules: { "no-restricted-syntax": ["error", ...onePoint] } },   // 名を決める所
   {
     files: ["public/components/**/*.js"],
@@ -104,7 +106,7 @@ export default [
   { files: ["**/*.js"], languageOptions: { sourceType: "module" } },
   { files: ["public/pages/theme.js", "public/map/basemap-vector.js", "public/sw.js"], languageOptions: { sourceType: "script" } },
   { files: ["**/*.js", "**/*.mjs"], languageOptions: { globals: everywhereNames }, rules: { "no-undef": "error" } },
-  { files: ["public/**/*.js", "scripts/**/*.mjs"], languageOptions: { globals: screenNames } },
+  { files: ["public/**/*.js", "scripts/**/*.mjs", ...compareTools], languageOptions: { globals: screenNames } },
   { files: ["scripts/**/*.mjs"], languageOptions: { globals: namesOf("Buffer process") } },
   { files: ["public/sw.js"], languageOptions: { globals: namesOf("caches self") } },
   { files: ["test/**/*.mjs"], languageOptions: { globals: testNames } },
