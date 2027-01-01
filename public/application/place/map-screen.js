@@ -1,0 +1,66 @@
+// 地図画面で、いま何を見せるか。画面の大きさと、選んだ物と、届いた答えだけで決める。
+//   画面は、値を読んで渡し、返りのとおりに描く。字も、置く高さも、ここでは決めない。
+//
+// 環境: ブラウザと Node。import で読む
+
+import { selectEra } from "../../domain/past/photo-history.js";
+
+/**
+ * @typedef {{ width: number, height: number, textSize: number }} Screen  px。textSize は、利用者が選んだ字の大きさ（1rem）
+ * @typedef {import("./modes.js").ModeName} ModeName
+ * @typedef {"map" | "hint" | "more"} PanelHeight  狭い幅の板。地図だけ・答えの段・説明まで
+ */
+
+const WIDE_FROM = 700;   // 板が横に並ぶ幅
+const isNarrowScreen = ({ width }) => width < WIDE_FROM;
+const linesOf = ({ height, textSize }) => height / textSize;   // 字の何個分の高さか
+
+/** 板の畳み方。isNarrow は、板が下から上がる形。
+ * @param {Screen} screen @returns {{ isNarrow: boolean }} */
+const describePanel = (screen) => ({ isNarrow: isNarrowScreen(screen) });
+
+/** 見かたを替えたあとの板の高さ。写真には上げる説明が無い。「近く」の断りは答えの段に在る。
+ * @param {{ isNarrow: boolean, mode: ModeName, height: PanelHeight }} now @returns {PanelHeight} */
+const choosePanelHeight = ({ isNarrow, mode, height }) => {
+  if (mode === "photo" && height === "more") return "hint";
+  return isNarrow && mode === "near" && height === "map" ? "hint" : height;
+};
+
+/** 色の意味に出す区分の数。残りは「ほか」へ回す。いちばん狭い幅で 3 種にすると、2 段になり、見える地図が減る。 @param {Screen} screen */
+const countLegendRows = (screen) => {
+  if (!isNarrowScreen(screen)) return 6;
+  if (linesOf(screen) < 35) return 1;
+  return screen.width < 344 ? 2 : 3;
+};
+
+/** 「保存」の置き場所。地図の上に浮かべるか、板の中か。低い画面には浮かべる所が無い。
+ *   縦長の「写真」だけは、年代の帯に幅が要るので、低くても浮かべる。
+ * @param {Screen} screen @param {ModeName} mode @returns {"map" | "panel"} */
+const placeSaveButton = (screen, mode) => {
+  if (!isNarrowScreen(screen)) return "panel";
+  return linesOf(screen) >= 20.5 || (mode === "photo" && screen.width < 480) ? "map" : "panel";
+};
+
+/** 出す写真の年代。写真の返事がまだなら、いま出している年代のまま。出さないなら null。
+ * @param {object} now
+ * @param {ModeName} now.mode
+ * @param {"ok" | "absent" | "unreachable" | "pending" | null} now.photoState  その点の写真の答え
+ * @param {import("../../domain/past/photo-history.js").PhotoHistory | null} now.photoHistory
+ * @param {string | null} now.selectedKey  利用者が最後に選んだ年代
+ * @param {string | null} now.shownKey  いま出している年代
+ * @returns {string | null} */
+const chooseEra = ({ mode, photoState, photoHistory, selectedKey, shownKey }) => {
+  if (mode !== "photo") return null;
+  if (!photoState || photoState === "pending") return shownKey;
+  return selectEra(photoHistory, selectedKey)?.key ?? null;
+};
+
+/** 地図が、写真で全部隠れているか。土地の色・色の意味・境目の輪は、年代でなく、これを見て引っ込む。 @param {string | null} eraKey  出している年代 */
+const isMapCovered = (eraKey) => eraKey !== null;
+
+/** 地図に、土地の境目の輪を出すか。狭い幅では、その 1 行が見える、説明を上げたときだけ。
+ * @param {{ hasBorder: boolean, mode: ModeName, isCovered: boolean, isNarrow: boolean, height: PanelHeight }} now */
+const shouldShowBorder = ({ hasBorder, mode, isCovered, isNarrow, height }) =>
+  hasBorder && !isCovered && mode !== "meiji" && mode !== "near" && (!isNarrow || height === "more");
+
+export { describePanel, choosePanelHeight, countLegendRows, placeSaveButton, chooseEra, isMapCovered, shouldShowBorder };

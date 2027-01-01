@@ -112,7 +112,6 @@
 
 /* 色の意味は、1 行に 1 つ。板には広さが在るので、狭い幅より多く出す */
 #app #legend{flex-flow:column nowrap; align-items:flex-start}
-#app #legend::before{content:"6"}
 #app #legend li{font-size:var(--text-xs)}
 #app .legend__more button{margin:0}
 /* 「近く」の印の意味は、すぐ下の一覧と、印に重ねた名が言う */

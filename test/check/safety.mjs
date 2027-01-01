@@ -744,16 +744,9 @@ head("1.9 計測の集計（訪問の入口）");
     //   いまはどの幅でも送らない（⑨）。前の行は残っているので、段に戻すと同じ読み違いが起きる。
     //   **訪問を分母にして他の段と並べると、「読まれなかった」に読める**（`CLAUDE.md` §1）。
     //   **見るのは実際に返った列**（字面ではない。コメントに書いた語を拾わないため）。
-    //   **CSS が幅で既定を変えなくなったら、根拠のほうが消える。****そのときは落ちる。**
     {
-      const css = (await readFile(join(PUB, "pages/top-card.css"), "utf8")).replace(BLOCK_COMMENT, " ");
-      const defaultsByWidth = css.split("\n").map((x) => x.trim()).some((l) =>
-        /^@media/.test(l) && /min-width/.test(l) && /\.fold::before/.test(l) && /content\s*:/.test(l));
       const level = Object.keys(lookUp(3)?.[0] ?? {});
-      if (!defaultsByWidth)
-        bad("top-card.css が、⚠ 幅で .fold の既定を変えていない"
-          + "（⚠ そうなっていることを根拠に くわしく を段から降ろしてある。⚠ 根拠ごと見直す）");
-      else if (!level.length) bad("問い 3 が 1 行も返していない（⚠ 段を確かめられない）");
+      if (!level.length) bad("問い 3 が 1 行も返していない（⚠ 段を確かめられない）");
       else if (level.includes("くわしく"))
         bad(`⚠ くわしく が訪問の段に並んでいる: ${level.join(" / ")}`
           + "（⚠ 広い画面では detail_view が 1 本も飛ばなかった。⚠ いまはどの幅でも送らない。⚠ 押されなかったのではない）");

@@ -8,6 +8,7 @@ import { toPhoto, leavePhoto } from "../lib-map.mjs";
 import { toFormation } from "../lib-map.mjs";
 import { map, respondWith, tile, textOnly, annotation, building, addCopyOf } from "../basemap-fake.mjs";
 import { placeAt, tilePosition } from "../../map-math.mjs";
+import { waitUntil } from "../wait-until.mjs";
 
 const SP = { width: 375, height: 667 }, isWide = { width: 1280, height: 800 };
 const PATH = "/?ll=35.6553,139.7967";
@@ -451,17 +452,17 @@ export const CASES = [
     return `${r.all} 画素に、むらが無い`;
   }),
 
-  addCase("成り立ちの凡例: 出す種類の数は、CSS が決めた数に従う", (page) => paintByBand(page, () => eight), async (page) => {
+  addCase("成り立ちの凡例: 画面の大きさで、出す種類の数が替わる", (page) => paintByBand(page, () => eight), async (page) => {
     const readLegend = () => page.evaluate(() => ({ kinds: [...document.querySelectorAll("#legend li:not(.legend__more) span:not(.here__mark)")].flatMap((e) => e.textContent.split("、")).length, more: document.querySelector(".legend__more")?.textContent ?? "" }));
-    const redraw = async () => { await leavePhoto(page); await toFormation(page); await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態"); };
-    await rendered(page); await redraw();
-    const usual = await readLegend();
-    must(usual.kinds === 6, `広い幅の凡例が 6 種でない: ${JSON.stringify(usual)}`);
-    // CSS の数だけを替える。スクリプトが数を自分で持っていれば、ついてこない
-    await page.addStyleTag({ content: '#app #legend::before{content:"4" !important}' }); await redraw();
-    const fewer = await readLegend();
-    must(fewer.kinds === 4 && fewer.more !== usual.more, `CSS の数を 4 にしても、凡例が変わらない: ${JSON.stringify(fewer)}`);
-    return `${usual.kinds} 種（${usual.more}）→ ${fewer.kinds} 種（${fewer.more}）`;
+    await rendered(page);
+    const seen = [];
+    for (const [label, size, kinds] of [["広い幅", isWide, 6], ["狭い幅", SP, 3]]) {
+      await page.setViewportSize(size); await leavePhoto(page); await toFormation(page);
+      const more = `ほか ${eight.length - kinds} 種を見る`;
+      await waitUntil(readLegend, (now) => now.kinds === kinds && now.more === more, { label: `${label}の凡例（${kinds} 種と「${more}」）` });
+      seen.push(`${label} ${kinds} 種・${more}`);
+    }
+    return seen.join(" → ");
   }, "selfHosted", isWide),
   addCase("成り立ちの一覧: 開いたまま動かすと、区分も「白い所は」も新しい場所のものになる",
     // 初めに見えている右端のタイルより東だけ、旧水部と、塗らない帯がある

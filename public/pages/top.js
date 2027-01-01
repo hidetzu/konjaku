@@ -2,6 +2,7 @@
 
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuViewPlace from "../application/land/view-place.js";
+import { chooseEra, choosePanelHeight, countLegendRows, describePanel, isMapCovered, placeSaveButton, shouldShowBorder } from "../application/place/map-screen.js";
 import * as KonjakuModes from "../application/place/modes.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuFind from "../application/place/find-place.js";
@@ -58,7 +59,7 @@ const start = (parts) => {
   const photoEl = $("photo"), photoRow = $("photoRow");
   const erasEl = $("eras"), eraNote = $("eraNote");
   const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
-  const app = $("app"), fold = $("fold"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
+  const app = $("app"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
   const corner = $("corner"), sayEl = $("say"), voice = $("voice");
   const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
 
@@ -201,10 +202,8 @@ const start = (parts) => {
     placeSheet();
   }
   // 保存は、狭い幅では地図の上。広い幅と、検索欄と出典のあいだに浮かべる所が残らない低い画面では、答えの板の中（置き方は top-later.css）。
-  //   低いかは、字の大きさの何個分かで決める。境はここだけ。縦長の画面の「写真」は、中の切り替えに幅が要るので、低くても浮かべたまま。
   function seatSave() {
-    const MIN_HEIGHT_REM = 20.5, isLow = innerHeight < MIN_HEIGHT_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const isFloating = isNarrow && (!isLow || (isPhotoMode() && innerWidth < 480));
+    const isFloating = placeSaveButton(readScreen(), modeName()) === "map";
     if (isFloating === (saveBtn.parentNode === stacked)) return;
     const hadFocus = document.activeElement === saveBtn;
     if (isFloating) card.before(saveBtn); else document.querySelector(".acts").before(saveBtn);
@@ -247,7 +246,7 @@ const start = (parts) => {
   function placeBorder(view) {
     //   狭い幅で説明を上げていないときは、1 行が出ていないので、印も出さない（意味の分からない輪を残さない）。
     const border = shown?.border?.value;
-    const isShown = !!border && !era && !edgeEl.hidden && !(isNarrow && heightMode !== "more") && !isMeijiMode() && selection.mode !== "near";
+    const isShown = shouldShowBorder({ hasBorder: !!border, mode: modeName(), isCovered: isCovered(), isNarrow, height: heightMode });
     const copyTo = (point) => KonjakuPosition.toScreen(view, [lon2px(point.lon), lat2px(point.lat)]), [x, y] = isShown ? copyTo(border.point) : [];
     ringMark?.update(isShown ? { here: copyTo(shown.point), avoid: markSpots(), floating: boxes(floating), selection: null, landmark: [], nearby: [{ id: "border", kind: "border", x, y }] } : null);
   }
@@ -490,14 +489,8 @@ const start = (parts) => {
     if (!sheet.hidden && isPainted) { listClasses(); explainBlank(); }
     if (selection.mode === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
     if (!seen.size) { legendEl.innerHTML = note; return; }
-    // いちばん狭い幅では 2 種まで。
-    //   ⚠ **3 種だと凡例が 2 段になり、⚠ 板が画面の 47%・見える地図が 177px まで落ちる。**
-    //   ⚠ **2 種なら 1 段で、⚠ 44% / 201px**（⚠ 実測 320×640・軽井沢）。
-    //   ⚠ **3 つ目は消えない。**⚠ **「ほか n 種を見る」に回る。**
-    //   ⚠ **「ここ」の区分は必ず 1 つ目に入るので、⚠ 自分の足元は必ず見える。**
-    //   ⚠ **幅の数はここに書かない。**⚠ **CSS の 1 か所（`#legend::before`）が決め、⚠ ここは読むだけ**
-    //     （`.fold::before` と同じやり方）。
-    const limit = Number(getComputedStyle(legendEl, "::before").content.replace(/"/g, "")) || 3;
+    // 「ここ」の区分は必ず 1 つ目に入るので、自分の足元は必ず見える。入らない分は「ほか n 種を見る」に回る
+    const limit = countLegendRows(readScreen());
     const { show: isShown, rest } = KonjakuLegend.select(seen, classHere(), limit);
     legendEl.innerHTML = byColor(isShown) + note;
     // 「ほか n 種」は、凡例の終わりに置く。押せるものは、押せる見た目にする。
@@ -542,9 +535,9 @@ const start = (parts) => {
   //   何を出すかは CSS が data-tall と data-mode で決める。ここは状態を持つだけ。
   //   場所を替えても、どちらもそのまま。
   //   広い幅は、板を出したまま。高さは使わず、見かただけを使う。
-  //   幅の数はここに書かない。CSS の 1 か所（.fold::before）が決め、ここは読むだけ。
-  const isNarrowWidth = () => !getComputedStyle(fold, "::before").content.includes("open");
-  let isNarrow = isNarrowWidth();         // 板が、下から上がる形か
+  // innerWidth と innerHeight は、指で拡大すると替わるブラウザが在る
+  const readScreen = () => { const root = document.documentElement; return { width: root.clientWidth, height: root.clientHeight, textSize: parseFloat(getComputedStyle(root).fontSize) }; };
+  let { isNarrow } = describePanel(readScreen());   // 板が、下から上がる形か
   let isPending = true;   // いまの場所の答えが、まだ出ていない
   const paintTarget = () => selection.mode === "land" || isMeijiMode() ? modeName() : "";
 
@@ -602,14 +595,14 @@ const start = (parts) => {
     card.scrollTop = card.parentNode.scrollTop = 0;
     if (!sheet.hidden) closeSheet();   // 一覧は、前の見かたの色の話
     layers.leave(m);
-    if (m !== "photo" && era) setEra(null);
-    if (m === "photo" && heightMode === "more") switchHeight("hint");   // 写真は、年代の帯だけ。上げる説明は無い
+    if (m !== "photo") syncPhoto();
+    const height = choosePanelHeight({ isNarrow, mode: m, height: heightMode });
+    if (heightMode === "more" && height !== "more") switchHeight(height);
     clearCounts();   // 凡例に、前の見かたの色を残さない
     legendEl.replaceChildren();
     nearby.show(m === "near"); showWaterLayer();
-    drawPlace({ isSilent: !!findEraNow() }); drawLegend(); syncPhoto(); reportToBar();
-    // 点線の断りは答えの段に在る。段の無い形では「近く」を出さない。
-    if (isNarrow && m === "near" && heightMode === "map") raise();
+    drawPlace({ isSilent: hasPhotoAnswer() && !!findEraKey() }); drawLegend(); syncPhoto(); reportToBar();
+    if (heightMode === "map" && height !== "map") raise();
     memorize(); layoutAim(); showView();
     layers.enter(m);   // 板の高さが決まってから。先に登録すると、ずれた範囲の絵を頼む
     // 低い画面と長い答えでは、保存の場所が変わる。前に在った所をすぐ押したら、年代や地図への押しにしない
@@ -621,12 +614,12 @@ const start = (parts) => {
   //   場所を替えても、選んだ年代のまま。その年代が残っていない所では、いちばん古いもの。
   //   まだ分からないうちは、前の帯と年代を出したままにする（消して、また出さない）。
   const hasPhotoAnswer = () => isPhotoMode() && !!mode?.photo.state && mode.photo.state !== "pending";
-  const findEraNow = () => (hasPhotoAnswer() ? KonjakuEraNames.findEraToShow(photoHistory, selection.eraKey) : null);
+  const shownEraKey = () => era?.key ?? null, isCovered = () => isMapCovered(shownEraKey());
+  const findEraKey = () => chooseEra({ mode: modeName(), photoState: mode?.photo.state ?? null, photoHistory, selectedKey: selection.eraKey, shownKey: shownEraKey() });
   function syncPhoto() {
-    if (!hasPhotoAnswer()) return;
-    const next = findEraNow();
-    if (next?.key !== era?.key) setEra(next);
-    if (next) { fitBar(); speakEra(next); }
+    const eraKey = findEraKey();
+    if (eraKey !== shownEraKey()) setEra(eraKey && KonjakuEraNames.findEraToShow(photoHistory, eraKey));
+    if (eraKey && hasPhotoAnswer()) { fitBar(); speakEra(era); }
   }
   // 年代 1 つの幅。7 つ並ぶなら 7 等分。並ばなければ 44px を割らずに横へ送り、
   //   端の札が半分ほど見えるように少し広げる（続きが在ることが、見て分かるように）。
@@ -704,7 +697,7 @@ const start = (parts) => {
   const mapLabel = map.getAttribute("aria-label");
   const fitToWidth = () => {
     const before = isNarrow;
-    isNarrow = isNarrowWidth();
+    ({ isNarrow } = describePanel(readScreen()));
     // 矢印キーで動かすのは、広い幅だけ。読み上げの名も、そのときだけ言う
     isNarrow ? map.removeAttribute("tabindex") : map.tabIndex = 0;
     map.setAttribute("aria-label", isNarrow ? mapLabel : `${mapLabel}。${KonjakuAnswer.MAP.arrowKeys}`);
@@ -878,7 +871,7 @@ const start = (parts) => {
     for (const b of erasEl.querySelectorAll(".era"))
       b.setAttribute("aria-pressed", String(b.dataset.era === era?.key));
     eraNote.hidden = !era;
-    legendEl.hidden = !!era;
+    legendEl.hidden = isCovered();
     if (!era) drawLegend(); else drawPlace({ eraKey: era.key, isSilent: true });
     drawEraNote();   // 前の断りを残したまま、板の高さを測らない
     showView();
@@ -1026,12 +1019,12 @@ const start = (parts) => {
 
   // ---- 動かす ----
   // 場所を選ぶ。押す・引く・矢印キー・現在地・検索・番号の、どれもここを通る。地図の真ん中を動かしてから呼ぶ。
-  //   glideTo = 押した所まで、すべらせる距離 { x, y }。無ければ、すぐ移す。「動きを減らす」設定のときも（--slide が 0）
+  //   glideTo = 押した所まで、すべらせる距離 { x, y }。無ければ、すぐ移す。「動きを減らす」設定のときも
   function choosePlace(origin, glideTo = null) {
     place = placeAt(origin);
     showFinding(KonjakuFind.choosePlace(finding));
     hand.drop();
-    if (glideTo && getComputedStyle(map).getPropertyValue("--slide").trim() !== "0") hand.glideTo(glideTo);
+    if (glideTo && !matchMedia("(prefers-reduced-motion: reduce)").matches) hand.glideTo(glideTo);
     memorize();
     position.settleLater();
     showView();
@@ -1051,7 +1044,8 @@ const start = (parts) => {
     const isNearMode = selection.mode === "near", row = isNearMode ? nearby.selectRow(mark.id) : edgeEl;
     if (!isNearMode) edgeEl.setAttribute("aria-current", "true");
     announce(row.innerText);
-    // 送るのは板。背の低い広い画面だけは、見かたのボタンごと送る（top-wide.css）。広い幅は、下に留めた 3 つのボタンの上までが見える所
+    // 送るのは板。背の低い広い画面だけは、見かたのボタンごと送る。広い幅は、下に留めた 3 つのボタンの上までが見える所
+    //   どちらかは CSS の画面の条件で決まる。そこの rem は、ページの字の大きさと違うことが在るので、計算せずに画面に聞く
     const scroller = getComputedStyle(card).overflowY === "visible" ? stacked : card, { top: top, bottom } = scroller.getBoundingClientRect();
     const lowerBound = isNarrow ? bottom : saveBtn.parentNode.getBoundingClientRect().top, r = row.getBoundingClientRect();
     if (r.top < top || r.bottom > lowerBound) scroller.scrollTop += r.top - top - Math.max(0, (lowerBound - top - r.height) / 2);
@@ -1117,7 +1111,7 @@ const start = (parts) => {
     isEnabled: () => !isNarrow, getView: () => [viewport.left, viewport.top, viewport.w, viewport.h, modeName(), era?.key].join(),
     getMarks: visibleMarks, getObstacles: () => [...markSpots(), ...boxes(floating)],
     describeMark: (mark) => (mark.kind === "ここ" ? null : selection.mode === "near" ? nearby.describeMark(mark) : { name: edgeText.textContent }),
-    colorNameAt: ({ x, y }) => (isPainted && paintTarget() && !era ? paintedNameAt(...KonjakuPosition.toGround(viewport, [x, y])) : ""),
+    colorNameAt: ({ x, y }) => (isPainted && paintTarget() && !isCovered() ? paintedNameAt(...KonjakuPosition.toGround(viewport, [x, y])) : ""),
   });
 
   // 矢印キー。地図そのものを選んでいるときだけ（板のボタンや、地図の番号の上では動かさない）。
@@ -1196,7 +1190,7 @@ const start = (parts) => {
 
   // 地図を描く物。範囲が替わるたびに、この順で届く。見かたの物（layers）は、このあと。
   //   「近く」は mapHint より前。重ねた所の名は、動いたあとの印の所を読む。出典は、ここまでに出た物を見て決める（写真は、敷いたあとに自分で呼ぶ）。
-  for (const listener of [(view) => basemap.render({ ...view, photoMode: !!era }), placeBorder, () => nearby.render(), () => mapHint.sync(), announceCredit]) position.onView(listener);
+  for (const listener of [(view) => basemap.render({ ...view, photoMode: isCovered() }), placeBorder, () => nearby.render(), () => mapHint.sync(), announceCredit]) position.onView(listener);
 
   if (selection.mode !== "map") switchMode(modeName());
   switchHeight(heightMode);
