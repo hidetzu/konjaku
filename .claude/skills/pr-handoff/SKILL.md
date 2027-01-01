@@ -18,7 +18,7 @@ time, and whenever unsure.**
 - ⚠ **No force push.** Commits added on a PR's head go to the same branch by fast-forward (`--update`), same PR. Only
   a rebase onto the default branch gets a new branch `<branch>-v2` and a new PR; the old PR is closed with a comment.
 - ⚠ **Never push to the default branch directly.**
-- ⚠ **Merge permission covers the one head SHA it was given** (進め方の決まり, "コミットと push"). ⚠ **Any new
+- ⚠ **Merge permission covers the one head SHA it was given** (進め方の決まり, "Who may merge"). ⚠ **Any new
   commit voids it.**
 - ⚠ **Never merge on CI that is red or pending.** ⚠ **No checks at all, or only skipped ones, stops too.**
 - ⚠ **A PR is opened as a draft.** ⚠ **Only `pr-merge.sh` takes it out of draft, right before the merge.** Do not type `gh pr ready` by hand.
