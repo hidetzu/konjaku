@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createAnswerIn, createReply, findNearbyWith, loadScript } from "./lib.mjs";
+import { QUICK_RETRY, createAnswerIn, createReply, findNearbyWith, loadScript } from "./lib.mjs";
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
 
@@ -25,7 +25,7 @@ const allOf = (element) => [element, ...element.children.flatMap(allOf)];
 // reply(url) が返事。返さなければ、上限が来るまで待つ。expire() で、上限が来たことにする
 const openSource = (reply) => {
   const limits = [];
-  const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js"], { document, createImageBitmap: async () => ({}), ImageData: class {},
+  const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js"], { ...QUICK_RETRY, document, createImageBitmap: async () => ({}), ImageData: class {},
     AbortSignal: { timeout: (ms) => { const stop = new AbortController(); limits.push({ ms, stop }); return stop.signal; } },
     fetch: (url, { signal }) => new Promise((done, fail) => {
       signal.addEventListener("abort", () => fail(signal.reason));
@@ -55,12 +55,13 @@ test("明治期の地図の 1 枚は、404 だけが「無い」。通信断と 
   for (const next of [() => { throw new TypeError("通信断"); }, () => new Response("", { status: 403 }), () => new Response("", { status: 500 }), () => new Response("絵")]) { reply = next; answers.push(await read(1)); }
   assert.deepEqual(answers, ["unreachable", "unreachable", "unreachable", "ok"]);
   reply = () => new Response("", { status: 404 });
-  assert.deepEqual([await read(2), await read(1), asked], ["absent", "ok", 5], "404 を「無い」と言わないか、読めた物を頼み直した");
+  // 通信断だけ、自動でもう 1 回頼む。それもだめなので、あとの 500 では頼まない
+  assert.deepEqual([await read(2), await read(1), asked], ["absent", "ok", 6], "404 を「無い」と言わないか、読めた物を頼み直した");
 });
 
 // 明治期の 1 点と一帯、写真の 7 年代を、画面と同じ読む口につなぐ。reply(url) が返事。絵の中身が "壊れた" なら、絵に起こせない
 const openPictures = (reply) => {
-  const asked = [], page = loadScript(["infra/verify.js", "infra/land.js", "infra/land/gsi-land-cover.js", "infra/past/gsi-photos.js", "domain/past/photo-history.js", "domain/point/bounds.js"], { document, ImageData: class {}, AbortSignal,
+  const asked = [], page = loadScript(["infra/verify.js", "infra/land.js", "infra/land/gsi-land-cover.js", "infra/past/gsi-photos.js", "domain/past/photo-history.js", "domain/point/bounds.js"], { ...QUICK_RETRY, document, ImageData: class {}, AbortSignal,
     createImageBitmap: async (blob) => { if (blob === "壊れた") throw new Error("絵に起こせない"); return {}; }, fetch: async (url) => { asked.push(url); return reply(url); } });
   const { GSI, readImage, readPixels } = page.Konjaku, ports = { tilesUrl: GSI, readImage, readPixels }, landCovers = page.KonjakuGsiLandCover.createGsiLandCover(ports);
   return { page, asked, landCovers, readLandArea: page.KonjakuLand.createReadLandArea(landCovers.readWithin), photos: page.KonjakuGsiPhotos.createGsiPhotos(ports) };
@@ -91,7 +92,7 @@ for (const [name, fail, state, errorCode] of PICTURE_FAILURES) test(`明治期�
 
 test("読む口が覚える数を超える広さを塗っても、全部の枚が渡り、渡した番号と絵は、忘れたあとも使える", async () => {
   let closed = 0; const asked = [];
-  const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js", "domain/point/bounds.js"], { document, ImageData: class {}, AbortSignal,
+  const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js", "domain/point/bounds.js"], { ...QUICK_RETRY, document, ImageData: class {}, AbortSignal,
     createImageBitmap: async () => ({ width: 256, close() { closed++; } }), fetch: async (url) => { asked.push(url); return createReply("絵"); } });
   const { GSI, readImage, readPixels } = page.Konjaku, { longitude, latitude } = page.KonjakuGeo, { readWithin } = page.KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
   const paint = async () => { const maps = []; await readWithin({ northWest: { lon: longitude(100.25, 16), lat: latitude(200.25, 16) }, southEast: { lon: longitude(114.75, 16), lat: latitude(209.75, 16) } }, { onMap: (map) => maps.push(map) }); return maps; };

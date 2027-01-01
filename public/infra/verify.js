@@ -78,7 +78,7 @@ function tileOf(point, z) {
 // HTTP のステータスを見てから画像に起こす。
 //
 // 読む口は、画面に 1 つだけ。同じ住所は 1 回だけ読み、読めなかったことは覚えない。覚えると再試行が何もしなくなる。
-const outside = KonjakuOutsideReader.createOutsideReader({ fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS });
+const outside = KonjakuOutsideReader.createOutsideReader({ fetch: (...args) => fetch(...args), timeoutMs: TIMEOUT_MS, retry: { count: 1, waitMs: 1000 } });
 const readOutside = outside.read;
 /** 絵の答え。404 だけが「無い」。403 は入れない（拒否が解けたら読める）。 */
 const readImage = (url, source) => readOutside(url, { source, as: "blob", parse: decodeImage, isNotFound: ({ status }) => status === 404 });

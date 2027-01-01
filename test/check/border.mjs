@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, ok, bad, head } from "./lib.mjs";
-import { loadScript } from "../unit/lib.mjs";
+import { QUICK_RETRY, loadScript } from "../unit/lib.mjs";
 import { placeAt } from "../map-math.mjs";
 
 head("境目を探すときの、読めなかったタイル");
@@ -38,7 +38,7 @@ const createContainer = (reply, requested = []) => {
     return typeof v === "number" ? { ok: false, status: v }
       : { ok: true, status: 200, json: async () => ({ features: v }) };
   };
-  const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { fetch, AbortSignal, console });
+  const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { ...QUICK_RETRY, fetch, AbortSignal, console });
   return KonjakuAnswerPoint.createAnswerBorder(Konjaku.landforms);
 };
 const neighborBorder = [polygon(otherSide, X + 1, Y, X + 2, Y + 1)];
@@ -71,7 +71,9 @@ const sameName = Object.keys(table.codes).find((c) => c !== own && table.codes[c
     if (r.state !== state || !!value !== hasBorder) failures.push(`${name}: ${r.state}（${state} のはず）`);
     if (r.reason !== reason) failures.push(`${name}: わけが ${r.reason}`);
     if (r.errorCode !== errorCode) failures.push(`${name}: 取れなかったわけが ${r.errorCode}`);
-    if (new Set(requested).size !== 9 || requested.length !== 9) failures.push(`${name}: ${requested.length} 本頼んでいる`);
+    // つながらないときと 500 番台は、読む口が、全部で 1 回だけ、もう一度頼む
+    const expected = ["serverError", "noConnection"].includes(errorCode) ? 10 : 9;
+    if (new Set(requested).size !== 9 || requested.length !== expected) failures.push(`${name}: ${requested.length} 本頼んでいる`);
     if (hasBorder && (nameOf(value?.to) !== table.codes[otherSide] || nameOf(value?.from) !== table.codes[own] || value?.displacement.direction !== "E")) failures.push(`${name}: ${JSON.stringify(value)}`);
   }
   failures.length
@@ -85,7 +87,7 @@ const sameName = Object.keys(table.codes).find((c) => c !== own && table.codes[c
   const before = await answerBorder(point);
   delete reply["1,1"];
   const after = await answerBorder(point);
-  before.state === "unreachable" && after.state === "empty" && after.reason === "noBorderWithin" && requested.length === 10
+  before.state === "unreachable" && after.state === "empty" && after.reason === "noBorderWithin" && requested.length === 11   // 9 枚と、自動の 1 回と、調べ直した 1 枚
     ? ok("調べ直すと、読めなかったタイルだけを取り直し、読めれば「範囲に無い」と言う")
     : bad(`境目の調べ直し: ${before.state} → ${after.state}・${requested.length} 本`);
 }

@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, ok, bad, head, listPublic, LINE_COMMENT, BLOCK_COMMENT } from "./lib.mjs";
-import { findNearbyWith, loadScript, readOutsideFrom, readOutsideWith } from "../unit/lib.mjs";
+import { QUICK_RETRY, findNearbyWith, loadScript, readOutsideFrom, readOutsideWith } from "../unit/lib.mjs";
 
 head("「近く」の見分け");
 
@@ -215,7 +215,7 @@ const previousText = {
   // statusOf は、何枚目か（1 から）を受けて、その返事の番号を返す
   const openBorder = (statusOf) => {
     let book = 0;
-    const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { AbortSignal, fetch: async (url) => {
+    const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { ...QUICK_RETRY, AbortSignal, fetch: async (url) => {
       if (url === "./data/landform.json") return { ok: true, status: 200, json: async () => table };
       const status = statusOf(++book);
       return { ok: status === 200, status, json: async () => fullArea };
@@ -223,11 +223,12 @@ const previousText = {
     const answerBorder = KonjakuAnswerPoint.createAnswerBorder(Konjaku.landforms);
     return async () => classify({ monument: noMonuments, border: await answerBorder({ lon: 139.7967, lat: 35.6553 }) });
   };
+  // 読めない番号は 403。500 だと、読む口が自動でもう一度頼み、次の番号が返る
   const actual = [];
-  for (const end of [200, 404, 500]) actual.push(nearbyState(await openBorder((n) => (n === 1 ? end : 200))()));
+  for (const end of [200, 404, 403]) actual.push(nearbyState(await openBorder((n) => (n === 1 ? end : 200))()));
   actual.join() === "none,unknown,unreachable"
     ? ok("「近く」は、境目のタイルが全部在って読めたときだけ「無い」とし、1 枚でも 404 なら「分からない」、読めなければ「読めない」にする")
-    : bad(`本物の境目の答えを通した「近く」（全部読めた・1 枚 404・1 枚 500）: ${actual.join("・")}`);
+    : bad(`本物の境目の答えを通した「近く」（全部読めた・1 枚 404・1 枚 403）: ${actual.join("・")}`);
 
   // どこまで見えたら「無い」と言えるか。赤道の上の選んだ点から、読んだ範囲の東の端までの m と、面の並びを変える
   const { findBorder } = loadScript("domain/land/find-border.js").KonjakuFindBorder, degrees = (m) => m / (6378137 * Math.PI / 180);
@@ -249,7 +250,7 @@ const previousText = {
 
   // 軽井沢のように 9 枚とも配られていない所。読めない 1 枚が混ざれば「読めない」。もう一度調べて読めたら、その答えに替わる
   const none = await openBorder(() => 404)();
-  const ask = openBorder((n) => (n === 9 ? 500 : n < 9 ? 404 : 200)), mixed = await ask(), again = await ask();
+  const ask = openBorder((n) => (n === 9 ? 403 : n < 9 ? 404 : 200)), mixed = await ask(), again = await ask();
   const words = [none, mixed, again].map((r) => W.fit(r)).map((v) => `${v?.lead}${v?.retry ? "［調べ直す］" : ""}`);
   words.join("｜") === [noMonument, "土地の境目を、うまく読み込めませんでした［調べ直す］", noMonument].join("｜")
     ? ok("詳しい地形の地図が配られていない土地では碑のことだけを言い、1 枚でも読めなければ「読めない」と言って調べ直せる")

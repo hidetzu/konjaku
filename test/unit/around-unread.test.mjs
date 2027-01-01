@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadScript } from "./lib.mjs";
+import { QUICK_RETRY, loadScript } from "./lib.mjs";
 
 // どう触っても落ちない物。入れた値は覚える
 const createStub = () => {
@@ -59,7 +59,7 @@ const judgeBorder = async (status) => {
   const natural = { key: "mountainSlope", displayKey: "mountainSlope" }, landform = { state: "ok", value: { natural, artificial: null, isCoarse: false, origins: {} } };
   const everywhere = { features: [{ properties: { code }, geometry: { type: "Polygon", coordinates: [[[139, 35], [140, 35], [140, 36], [139, 36], [139, 35]]] } }] };
   let first = null;
-  const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { AbortSignal, fetch: async (url) => {
+  const { Konjaku, KonjakuAnswerPoint } = loadScript(["infra/verify.js", "application/land/answer-point.js"], { ...QUICK_RETRY, AbortSignal, fetch: async (url) => {
     if (url === "./data/landform.json") return { ok: true, status: 200, json: async () => table };
     first ??= url;
     const answered = url === first ? 200 : status;
