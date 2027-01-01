@@ -38,7 +38,7 @@ export const modesOnWay = (from, to) => (to === "meiji" || to === "photo" ? [fro
 export const lookSave = () => {
   const box = (e) => (e?.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height ? e.getBoundingClientRect() : null);
   const save = document.getElementById("save"), s = box(save);
-  const modes = [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join(), mode = document.getElementById("app").dataset.submode ?? document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode;
+  const modes = [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join(), mode = document.getElementById("app")?.dataset.submode ?? document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode;
   if (!s) return { isFloating: false, hits: [], visible: 0, isPressable: false, modes, mode };
   const tabs = document.getElementById("modes").getBoundingClientRect(), isFloating = save.parentElement.id === "bottom", card = isFloating ? null : box(document.getElementById("card"));
   const others = { "出典": ".attrib__box", "色の意味": "#legend", "高さの説明": "#heightKey > *", "印": ".me", "札": ".me-label", "案内": "#say", "一行": "#did", "くわしく": "#deepLink", "検索": "#bar", "名乗り": ".brand", ...(isFloating && { "答え": "#card" }) };

@@ -90,7 +90,7 @@ CASES.push(
         const target = [...box.children].map((e) => { const q = e.getBoundingClientRect();
           return { w: q.width, h: q.height, top: Math.round(q.top), rate: Math.max(0, Math.min(q.right, right) - Math.max(q.left, left)) / q.width, selected: e.getAttribute("aria-pressed") === "true", inside: (q.left + q.right) / 2 }; });
         const savedItem = document.getElementById("save").getBoundingClientRect();
-        return { target, inside: (left + right) / 2, remainingItem: box.scrollWidth - box.clientWidth, separatedFromSave: savedItem.bottom <= b.top, save: savedItem.width >= 44 && savedItem.height >= 44,
+        return { target, inside: (left + right) / 2, remainingItem: box.scrollWidth - box.clientWidth, isAtEnd: box.scrollLeft <= 1 || box.scrollLeft >= box.scrollWidth - box.clientWidth - 1, separatedFromSave: savedItem.bottom <= b.top, save: savedItem.width >= 44 && savedItem.height >= 44,
           overflowing: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       // 丸い保存は、出典の札のすぐ上。札は、字が大きいと 2 行になって高くなる
@@ -109,21 +109,21 @@ CASES.push(
         for (const i of [0, 3, 6]) {
           await page.locator("#eras .era:not([data-era=meiji])").nth(i).click();
           const r = await measure(), name = `幅 ${width}・${i + 1} つ目`;
-          must(r.target.length === 7 && new Set(r.target.map((t) => t.top)).size === 1, `${name}: 7 つが 1 本に並んでいない`);
+          must(r.target.length === 8 && new Set(r.target.map((t) => t.top)).size === 1, `${name}: 明治期と 7 つが、1 本に並んでいない`);
           must(r.target.every((t) => t.w >= 43.99 && t.h >= 44), `${name}: 44×44 を割った: ${r.target.map((t) => `${t.w}x${t.h}`)}`);
           must(r.save && r.separatedFromSave && r.overflowing <= 0, `${name}: 保存に重なるか、画面が横にあふれた: ${JSON.stringify(r)}`);
-          must(r.target[i].selected && r.target[i].rate > .98, `${name}: 選んだ年代が見えきっていない（${r.target[i].rate}）`);
+          must(r.target[i + 1].selected && r.target[i + 1].rate > .98, `${name}: 選んだ年代が見えきっていない（${r.target[i + 1].rate}）`);
           if (r.remainingItem <= 1) continue;
-          if (i === 3) { must(Math.abs(r.target[3].inside - r.inside) < 2, `${name}: 選んだ年代が真ん中に無い`); continue; }
+          if (i === 3) { must(r.isAtEnd || Math.abs(r.target[4].inside - r.inside) < 2, `${name}: まだ送れるのに、選んだ年代が真ん中に無い`); continue; }
           const end = r.target.map((t) => t.rate).filter((x) => x > .02 && x < .98);
-          must(end.length === 1 && end[0] >= .29 && end[0] <= .71, `${name}: 端の札が半分ほど見えていない（${end.map((x) => x.toFixed(2))}）`);
+          must(end.length === 1 && end[0] >= .29 && end[0] <= .71, `${name}: 端の札が半分ほど見えていない（${r.target.map((t) => t.rate.toFixed(2))}）`);
         }
         if (width === 320 || width === 390) await checkAboveCredit(`幅 ${width}`, 1);
         actual.push(`${width}: ${(await measure()).remainingItem > 1 ? "送る" : "全部"}`);
       }
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; }); await page.setViewportSize({ width: 320, height: 568 });
       await checkAboveCredit("幅 320・字 200%", 2);
-      must(/280: 送る/.test(actual.join()) && /320: 全部/.test(actual.join()), `入る・入らないの両方を見ていない: ${actual}`);
+      must(/320: 送る/.test(actual.join()) && /430: 全部/.test(actual.join()), `入る・入らないの両方を見ていない: ${actual}`);
       return actual.join("・");
     },
   },
@@ -155,10 +155,10 @@ CASES.push(
   },
 );
 
-// 年代のボタンの上で「何のボタンか」を言う（2026-08-30。Owner が絵で決めた）。言わないと「いつ変わったか」と読まれた。
+// 年代のボタンのすぐ下で「何のボタンか」を言う。言わないと「いつ変わったか」と読まれた。ボタンが上なのは、答えの長さで動かさないため。
 //   言うのは答えの見出し。同じことを 2 行で言わない。
 for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.3418,138.6353", 1]]) CASES.push({
-  name: `${name}で、年代のボタンの上に「空中写真」と選んだ年代が 1 度だけ出る（広い幅）`,
+  name: `${name}で、年代のボタンのすぐ下に「空中写真」と選んだ年代が 1 度だけ出る（広い幅）`,
   path: `/?${ll}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page); await waitEras(page); await toPhoto(page);
@@ -170,8 +170,8 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
         rows: [...document.querySelectorAll("#card *")].filter((e) => e.checkVisibility() && /空中写真/.test(e.textContent)
           && ![...e.children].some((c) => /空中写真/.test(c.textContent))).map((e) => e.textContent.trim()),
         selected: document.querySelector('.era[aria-pressed="true"]').textContent.replace(/\s/g, ""),
-        top: document.getElementById("gloss").getBoundingClientRect().bottom <= document.getElementById("eras").getBoundingClientRect().top }));
-      must(r.rows.length === 1 && r.rows[0].replace("空中写真 ", "") === r.selected && r.top, `年代のボタンの上の字が違う: ${JSON.stringify(r)}`);
+        below: document.getElementById("gloss").getBoundingClientRect().top >= document.getElementById("eras").getBoundingClientRect().bottom }));
+      must(r.rows.length === 1 && r.rows[0].replace("空中写真 ", "") === r.selected && r.below, `年代のボタンの下の字が違う: ${JSON.stringify(r)}`);
       output.push(r.rows[0]);
     }
     return output.join(" ／ ");

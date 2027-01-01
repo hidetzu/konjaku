@@ -384,7 +384,7 @@ for (const [font, scale] of [[24, 1], [16, 2]]) CASES.push(onPlaces({
       }
       return { isReady: true, bad, scrolled: stack.scrollTop, line: line.height, shown: Math.min(line.bottom, box(row).top) - Math.max(line.top, box(stack).top), did: did.textContent, didWide: did.scrollWidth - did.clientWidth,
         saveLeft: box(save).left, saveFoot: innerHeight - box(save).bottom,
-        mode: document.getElementById("app").dataset.submode ?? document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode };
+        mode: document.getElementById("app")?.dataset.submode ?? document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode };
     };
     let drawn;
     if (scale > 1) {

@@ -525,7 +525,7 @@ CASES.push({
     },
   });
   CASES.push({
-    name: "狭い幅の「明治期」: 一部を読めなくても、字 200% の小さい画面で、答えと断りの両方が見える", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+    name: "狭い幅の「明治期」: 一部を読めなくても、字 200% の小さい画面で、「ここ」の色の意味と断りの両方が見える", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
     async setup(page) { page.block = false; await page.route(isSwale, (r) => page.block ? r.abort() : r.fallback()); },
     async check(page) {
       await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
@@ -534,11 +534,12 @@ CASES.push({
       await waitFor(page, () => document.querySelector("#legend .legend__miss")?.checkVisibility(), "読めない所の断り");
       await page.waitForTimeout(300);
       const r = await page.evaluate(() => {
-        const boxOf = (s) => document.querySelector(s).getBoundingClientRect(), answerTexts = boxOf("#gloss"), noteItem = boxOf("#legend .legend__miss"), sheet = boxOf("#card"), band = boxOf(".tabs"), field = boxOf("#bar");
-        return { answerBottom: answerTexts.bottom - Math.min(band.top, sheet.bottom), answerTop: sheet.top - answerTexts.top, noteTop: field.bottom - noteItem.top, noteBottom: noteItem.bottom - sheet.top };
+        const boxOf = (s) => document.querySelector(s).getBoundingClientRect(), here = document.querySelector("#legend li.here"), hereItem = boxOf("#legend li.here"), noteItem = boxOf("#legend .legend__miss"), sheet = boxOf("#card"), field = boxOf("#bar");
+        return { text: here.checkVisibility() ? here.textContent : "", hereTop: field.bottom - hereItem.top, hereBottom: hereItem.bottom - sheet.top, noteTop: field.bottom - noteItem.top, noteBottom: noteItem.bottom - sheet.top };
       });
-      must(Object.values(r).every((v) => v <= 1), `答えか断りが、隠れているか切れている: ${JSON.stringify(r)}`);
-      return "答えと断りの両方";
+      const { text, ...gaps } = r;
+      must(/（ここ）/.test(text) && Object.values(gaps).every((v) => v <= 1), `「ここ」の色の意味か断りが、隠れているか切れている: ${JSON.stringify(r)}`);
+      return `${text}と断りの両方`;
     },
   });
 }

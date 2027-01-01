@@ -1,8 +1,9 @@
 // 狭い幅の「保存」は、どの見かたでも同じ所。土地は作り物、置き方は本物。
 import { NEXT_BASE, must, passTime, watchTime } from "../lib.mjs";
 import { isSaveFloating, lookSave, modesOnWay, orHidden, pressSeat, readSave } from "../lib-map.mjs";
-import { waitAnswer, waitEras } from "../lib-page.mjs";
-import { withFakeLand } from "../fake/open.mjs";
+import { changeText, waitAnswer, waitEras } from "../lib-page.mjs";
+import { ALL_READ, LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
+import { repliesOf, withFakeLand } from "../fake/open.mjs";
 import { PLACES } from "../fake/places.mjs";
 import { watchDrawn } from "../watch-drawn.mjs";
 
@@ -53,19 +54,22 @@ CASES.push(withFakeLand(land, { name: "字を 2 倍にしても、「保存」�
     return `${width}×${height}`;
   } }));
 
-for (const [width, height] of [[390, 844], [667, 375]]) CASES.push(withFakeLand(land, { name: `「昔」では、「くわしく」が見えて押せて、何とも重ならず、選んだ場所のくわしく画面へ行く（${width}×${height}）`, path, origin, viewport: { width, height },
-  async check(page, _requests, replies) {
+// 横向きで字が 2 倍だと、いちばん低い。字の大きさは、rem の境も動くように、端末の設定で替える
+// 行き先のくわしく画面は、どの取得先も読む
+const allRead = { places: [createPlace("豊洲", TOYOSU, { ...ALL_READ, eastSide: { from: 150, landform: LANDFORM.floodPlain, landCover: LAND_COVER.paddy } })], townName: "偽物町" };
+for (const [width, height, fontScale] of [[390, 844, 1], [667, 375, 1], [667, 375, 2]]) CASES.push(withFakeLand(allRead, { name: `「昔」では、「くわしく」がはじめから見えて押せて、何とも重ならず、選んだ場所のくわしく画面へ行く（${width}×${height}・字 ${fontScale * 100}%）`, path, origin, viewport: { width, height },
+  check: () => changeText(fontScale, { width, height }, async (page) => {
     await openAt(page, TOYOSU);
     for (const mode of ["meiji", "photo"]) {
-      await pressSeat(page, mode, mode); await replies.waitForEnd();
-      const r = await page.evaluate(() => { const link = document.getElementById("deepLink"), box = link.getBoundingClientRect();
-        return { isPressable: link.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)), width: box.width, height: box.height }; });
+      await pressSeat(page, mode, mode); await repliesOf(page).waitForEnd();
+      const r = await page.evaluate(() => { const link = document.getElementById("deepLink"), box = link.getBoundingClientRect(), x = box.x + box.width / 2, isOn = (y) => link.contains(document.elementFromPoint(x, y));
+        return { box: [box.left, box.top, box.right, box.bottom].map(Math.round).join(), over: [box.top + 2, box.y + box.height / 2, box.bottom - 2].map((y) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 60)), isPressable: [box.top + 2, box.y + box.height / 2, box.bottom - 2].every(isOn), width: box.width, height: box.height }; });
       must(r.isPressable && r.width >= 44 && r.height >= 44, `${mode}: 「くわしく」が押せない: ${JSON.stringify(r)}`);
       const { hits } = await page.evaluate(lookSave); must(!hits.length, `${mode}: 「保存」に重なる: ${hits}`);
     }
-    await page.locator("#deepLink").click(); await page.waitForURL((url) => url.pathname === "/deep" && url.searchParams.get("ll") === TOYOSU);
+    await page.locator("#deepLink").click(); await page.waitForURL((url) => url.pathname === "/deep" && url.searchParams.get("ll").split(",").map(Number).join() === TOYOSU);
     return "明治期でも写真でも";
-  } }));
+  }) }));
 
 // 見張りが見えなくなったら、上の検査は、途中の間違いに気づかないまま緑になる
 CASES.push(withFakeLand(land, { name: "「保存」が 1 回描かれる間だけ 60px 下に出て戻っても、途中の見張りが見つける", path, origin, viewport: { width: 390, height: 844 },
