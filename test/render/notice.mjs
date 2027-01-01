@@ -8,13 +8,13 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
 <div id="ground"></div><div id="stack"><konjaku-notice class="notice" id="notice" hidden></konjaku-notice></div><button id="save" type="button">保存</button>
 <script type="module">
   import { defineNotice } from "./components/notice/notice.js";
+  import { watchPage } from "./pages/watch-page.js";
   const byId = (id) => document.getElementById(id), told = [], notice = byId("notice");
   defineNotice();
   // 画面が持つ、つなぎ方の見本
   notice.addEventListener("press", ({ detail }) => { told.push("押した " + detail.key); notice.drop(detail.key); });
   notice.addEventListener("focuslost", () => { told.push("焦点が消えた"); byId("save").focus(); });
-  document.addEventListener("pointerover", ({ target }) => notice.notePointerOver(target));
-  document.addEventListener("visibilitychange", () => notice.notePageHidden(document.hidden));
+  watchPage(notice);
   byId("ground").addEventListener("click", () => told.push("下の地図"));
   globalThis.probe = { told, notice };
 </script></html>`;
