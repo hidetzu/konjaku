@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, toModeName, selectByModeName, findReads } from "../../public/application/place/modes.js";
+import { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, toModeName, selectByModeName, findReads } from "../../public/application/place/modes.js";
 import { createAnswer } from "../../public/domain/answer.js";
 import { viewPlace } from "../../public/application/land/view-place.js";
 import { findEraToShow } from "../../public/text/era-names.js";
@@ -41,6 +41,27 @@ test("表の取得先の名は、答えの source に在る名だけ。サブモ
 
 test("ボタンの見かたが読む取得先は、表から引く", () =>
   assert.deepEqual(NAMES.map(findReads), [["landform", "landCover", "photos"], ["landform"], ["landCover"], ["photos"], ["monuments", "landform", "walks"]]));
+
+// ---- 「昔」で、はじめに出す 1 枚 ----
+
+const PAST_STATES = ["ok", "absent", "unreachable", "pending"];
+test("「昔」を初めて押すと明治期。明治期が無いと分かっていて、写真が在るときだけ、いちばん古い写真", () => {
+  for (const meiji of PAST_STATES) for (const photo of PAST_STATES) {
+    const selection = selectPast(START_SELECTION, { meiji, photo });
+    assert.deepEqual(selection, { mode: "past", submodes: { past: meiji === "absent" && photo === "ok" ? "photo" : "meiji" }, eraKey: null }, `明治期 ${meiji} 写真 ${photo}`);
+  }
+});
+
+test("2 度目からは、前に選んだ物。その場所に在るかでは替えない", () => {
+  for (const chosen of ["meiji", "photo"]) for (const meiji of PAST_STATES) for (const photo of PAST_STATES)
+    assert.equal(selectPast(selectMode(selectSubmode(START_SELECTION, "past", chosen), "land"), { meiji, photo }).submodes.past, chosen);
+});
+
+test("選んだ物が無いと分かり、もう片方が在るときだけ、もう片方を出す。読めない・まだは「無い」と言わない", () => {
+  for (const [chosen, other] of [["meiji", "photo"], ["photo", "meiji"]]) for (const mine of PAST_STATES) for (const others of PAST_STATES)
+    assert.equal(findPastToShow(selectSubmode(START_SELECTION, "past", chosen), { [chosen]: mine, [other]: others }), mine === "absent" && others === "ok" ? other : chosen, `${chosen} ${mine} ${others}`);
+  assert.equal(findPastToShow(START_SELECTION, { meiji: "absent", photo: "ok" }), "photo");   // まだ選んでいないとき
+});
 
 // ---- 見かた × 昔の中の選び × その場所の資料（在る・無い・読めない・まだ）。出す物は、選びと、その資料だけで決まる ----
 
