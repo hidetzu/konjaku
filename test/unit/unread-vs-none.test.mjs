@@ -8,6 +8,8 @@ import { QUICK_RETRY, createAnswerIn, createReply, findNearbyWith, loadScript } 
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
 
+// どの絵も、全部が明治期の水面の色
+const [WATER] = new Uint32Array(Uint8Array.of(147, 200, 254, 255).buffer);
 // 部品が触る分だけの、偽の要素
 const createElement = () => {
   const element = { children: [], style: {}, dataset: {}, hidden: false, parent: null, textContent: "", press: null,
@@ -17,7 +19,7 @@ const createElement = () => {
     remove() { if (this.parent) this.parent.children = this.parent.children.filter((x) => x !== this); this.parent = null; },
     addEventListener(type, act) { if (type === "click") this.press = act; }, setAttribute() {}, contains: () => false,
     getContext: () => ({ clearRect() {}, drawImage(image) { if (!image) throw new TypeError("絵ではない"); }, putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-      getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }) }) };
+      getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(new Uint32Array(w * h).fill(WATER).buffer) }) }) };
   return element;
 };
 const document = { createElement, documentElement: {}, activeElement: null };
@@ -91,16 +93,16 @@ for (const [name, fail, state, errorCode] of PICTURE_FAILURES) test(`明治期�
   assert.equal(new Set(asked).size, 8 + all - 1, "一帯のうち 1 枚は、足元の 1 枚と同じ物");
 });
 
-test("読む口が覚える数を超える広さを塗っても、全部の枚が渡り、渡した番号と絵は、忘れたあとも使える", async () => {
+test("読む口が覚える数を超える広さを塗っても、全部の枚が渡り、渡した区分と絵は、忘れたあとも使える", async () => {
   let closed = 0; const asked = [];
-  const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js", "domain/point/bounds.js"], { ...QUICK_RETRY, document, ImageData: class {}, AbortSignal,
+  const page = loadScript(["infra/verify.js", "infra/land/gsi-land-cover.js", "domain/point/geo.js", "domain/point/bounds.js", "domain/land/nearest-water.js"], { ...QUICK_RETRY, document, ImageData: class {}, AbortSignal,
     createImageBitmap: async () => ({ width: 256, close() { closed++; } }), fetch: async (url) => { asked.push(url); return createReply("絵"); } });
   const { GSI, readImage, readPixels } = page.Konjaku, { longitude, latitude } = page.KonjakuGeo, { readWithin } = page.KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
   const paint = async () => { const maps = []; await readWithin({ northWest: { lon: longitude(100.25, 16), lat: latitude(200.25, 16) }, southEast: { lon: longitude(114.75, 16), lat: latitude(209.75, 16) } }, { onMap: (map) => maps.push(map) }); return maps; };
   const first = await paint(), second = await paint();
   assert.deepEqual([first.length, second.length, new Set(asked).size], [150, 150, 150]);
   assert.ok(asked.length > 150, "忘れていない（この検査は何も見ていない）");
-  for (const { state, value } of [...first, ...second]) assert.deepEqual([state, value.image.width, value.classes.length, value.classes[0] > 0 && value.classes.every((n) => n === value.classes[0])], ["ok", 256, 65536, true]);
+  for (const { state, value } of [...first, ...second]) assert.deepEqual([state, value.image.width, value.map.width, value.map.height, page.KonjakuOldWater.findNearestWater({ x: 100.5, y: 100.5 }, { x0: 0, y0: 0, x1: 0, y1: 0, tiles: new Map([["0,0", value.map]]), hasUnread: false })?.px], ["ok", 256, 256, 256, 0]);
   assert.equal(closed, 0, "画面が使っている絵を閉じた");
 });
 

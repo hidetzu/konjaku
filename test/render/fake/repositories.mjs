@@ -3,7 +3,7 @@
 //   書いていない所を頼まれたら、「無い」にせず、わけを言って落とす。画面は例外を受け止めて「読めない」と描くので、投げた物は全部、走者が必ず見る控えへも出す。
 import { createAnswer } from "../../../public/domain/answer.js";
 import { ERROR_CODE } from "../../../public/domain/error-code.js";
-import { LAND_COVERS, findLandCover } from "../../../public/domain/land/land-cover.js";
+import { UNKNOWN_COLOR, classifyPixel, createLandCoverMap } from "../../../public/domain/land/land-cover.js";
 import { createLandformTable, findLandform } from "../../../public/domain/land/landform.js";
 import { selectAddressCandidates } from "../../../public/domain/place/address-candidates.js";
 import { containsPoint, createBounds } from "../../../public/domain/point/bounds.js";
@@ -131,22 +131,21 @@ export const createFakeLandforms = (table) => {
  *  @returns {import("../../../public/domain/land/land-repository.js").LandCoverRepository} */
 export const createFakeLandCovers = (createCanvas) => {
   const fields = { source: "landCover", asOf: "meiji" };
-  // 色ごとの番号。凡例の順に 1 から。どの区分でもない色は 255
-  const numberOf = (color) => { const found = findLandCover(...color); return found ? LAND_COVERS.findIndex(({ landCover }) => landCover === found) + 1 : 255; };
+  const toLandCover = (color) => classifyPixel([...color, 255]);
   const toPicture = (tile) => (parts) => {
-    const image = createCanvas(SIZE), pen = image.getContext("2d"), classes = new Uint8Array(SIZE * SIZE);
+    const image = createCanvas(SIZE), pen = image.getContext("2d"), rgba = new Uint8ClampedArray(SIZE * SIZE * 4);
     for (const { area, given } of parts) {
       const { left, right, top, bottom } = pixelsOf(tile, area);
       pen.fillStyle = `rgb(${given})`; pen.fillRect(left, top, right - left, bottom - top);
-      for (let y = top; y < bottom; y++) classes.fill(numberOf(given), y * SIZE + left, y * SIZE + right);
+      for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) rgba.set([...given, 255], (y * SIZE + x) * 4);
     }
-    return { image, classes };
+    return { image, map: createLandCoverMap(rgba, SIZE) };
   };
   return deliver("landCover", {
     findAt: async (plan, point) => {
       const place = placeAt(point), given = readField(place, "landCover", place.name), { path, pixel } = tileOf(point, 16), tile = `${TILES}/fake-landCover/${path}.png`;
-      const color = rawOf(given), isUnknown = Array.isArray(color) && !findLandCover(...color);
-      return answerOf(orBroken(plan, isUnknown ? { empty: "unknownColor" } : given), (color) => findLandCover(...color), { ...fields, evidence: { tile, pixel }, absentEvidence: { tile } });
+      const color = rawOf(given), isUnknown = Array.isArray(color) && toLandCover(color) === UNKNOWN_COLOR;
+      return answerOf(orBroken(plan, isUnknown ? { empty: "unknownColor" } : given), toLandCover, { ...fields, evidence: { tile, pixel }, absentEvidence: { tile } });
     },
     readWithin: (plan, bounds, options) => readTiles("landCover.readWithin", plan, tilesWithin(bounds, 16).map((tile) => boundsOf(tile, 16)), options, fields, (tile) => mapOf(tile, "landCover", fields, toPicture(tile))),
   });

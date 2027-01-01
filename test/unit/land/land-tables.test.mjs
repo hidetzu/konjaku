@@ -5,14 +5,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHeadlineAnswers, loadScript, scriptsOf } from "../lib.mjs";
-import * as KonjakuSwale from "../../../public/domain/land/land-cover-classes.js";
-import * as KonjakuLandCover from "../../../public/domain/land/land-cover.js";
+import { LEGEND, classifyPixel } from "../../../public/domain/land/land-cover.js";
 import * as KonjakuLandform from "../../../public/domain/land/landform.js";
 
 const LANDFORM_FILE = "domain/land/landform.js";
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
-const { LANDFORMS: ROWS, createLandformFinder, findLandform, findLandDisplay } = KonjakuLandform, { findLandCover } = KonjakuLandCover;
+const { LANDFORMS: ROWS, createLandformFinder, findLandform, findLandDisplay } = KonjakuLandform, findLandCover = (...rgb) => classifyPixel([...rgb, 255]);
 const findByCode = KonjakuLandform.createLandformTable(LANDFORM_JSON.codes);
 const createRowsWith = (key, change) => ROWS.map((row) => row.key === key ? { ...row, ...change } : row);   // 1 行だけ替えた、作り物の表
 
@@ -80,7 +79,7 @@ test("名 ⇔ 資料キー（text/land-names.js）: 地形 36 と明治期 14 �
   for (const [name, key] of LANDFORMS) assert.equal(findLandformName(key), name);
   for (const [name, key, , isLine] of LAND_COVERS) {
     assert.equal(findLandCoverName(key), name);
-    assert.deepEqual([...KonjakuLandCover.LAND_COVERS].filter(({ landCover }) => findLandCoverName(landCover.key) === name).map(({ landCover }) => ({ ...landCover })), [{ key, displayKey: key, isLine }]);
+    assert.deepEqual(LEGEND.filter((landCover) => findLandCoverName(landCover.key) === name).map(({ key, displayKey, isLine }) => ({ key, displayKey, isLine })), [{ key, displayKey: key, isLine }]);
   }
   for (const unknown of NOT_LISTED) for (const find of [findLandformName, findLandCoverName]) assert.equal(find(unknown), null, String(unknown));
 });
@@ -113,22 +112,9 @@ test("今昔キー → 色の種類と、昔の姿を名指すか: 36 種とも�
   for (const [, , rgb] of LAND_COVERS) assert.equal(findLandDisplay(findLandCover(...rgb).displayKey), null, "明治期の色は、資料の絵のまま");
 });
 
-test("色 → 資料キー: 14 色が決まった区分になり、land-cover-classes.js と同じ答え", () => {
-  assert.equal(LAND_COVERS.length, 14);
-  assert.deepEqual(LAND_COVERS.map(([name]) => name), [...KonjakuSwale.SWALE].map((c) => c.name));
-  for (const [name, key, rgb, isLine] of LAND_COVERS) {
-    assert.deepEqual({ ...findLandCover(...rgb) }, { key, displayKey: key, isLine }, name);
-    assert.equal(KonjakuSwale.isLine(name), isLine, name);
-  }
-  // 色を 9 刻みで全部。凡例からずれた色も、当てはまらない色も入る
-  const nameByKey = new Map(LAND_COVERS.map(([name, key]) => [key, name]));
-  let matched = 0, unmatched = 0;
-  for (let r = 0; r < 256; r += 9) for (let g = 0; g < 256; g += 9) for (let b = 0; b < 256; b += 9) {
-    const landCover = findLandCover(r, g, b);
-    landCover ? matched++ : unmatched++;
-    if ((nameByKey.get(landCover?.key) ?? null) !== (KonjakuSwale.classify(r, g, b)?.name ?? null)) assert.fail(`${r},${g},${b} の答えが land-cover-classes.js と違う`);
-  }
-  assert.ok(matched > 1000 && unmatched > 1000);
+test("色 → 資料キー: 14 色が、決まった区分になる", () => {
+  assert.deepEqual(LEGEND.map(({ key, color: { red, green, blue }, isLine }) => [key, [red, green, blue], isLine]), LAND_COVERS.map(([, ...row]) => row));
+  for (const [name, key, rgb] of LAND_COVERS) assert.equal(findLandCover(...rgb).key, key, name);
 });
 
 test("資料キー → 今昔キー: 50 が全部どれかに行き、地形と明治期は 1 つにまとめない", () => {
@@ -156,7 +142,7 @@ test("今昔キーを書くのは資料キーと違う行だけで、まとめ�
 test("domain/land/ のコードに在る日本語は、地形の行の name だけ", () => {
   const folder = new URL("../../../public/domain/land/", import.meta.url), japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
   const readCode = (file) => readFileSync(new URL(file, folder), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-  const lines = readdirSync(folder).filter((file) => file.endsWith(".js") && file !== "land-cover-classes.js").flatMap((file) => readCode(file).split("\n")).filter((line) => japanese.test(line));
+  const lines = readdirSync(folder).filter((file) => file.endsWith(".js")).flatMap((file) => readCode(file).split("\n")).filter((line) => japanese.test(line));
   assert.deepEqual(lines.map((line) => line.match(/^ *\{ name: "([^"]+)", key: /)?.[1]), LANDFORMS.map(([name]) => name));
   for (const line of lines) assert.doesNotMatch(line.replace(/name: "[^"]+"/, ""), japanese);
 });

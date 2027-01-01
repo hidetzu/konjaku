@@ -45,8 +45,8 @@
  *   evidence: ok と empty のとき、tile（読んだ住所）と pixel（[タイル x, タイル y, 画素 x, 画素 y]）。absent のときは tile だけ
  * @property {(bounds: import("../point/bounds.js").Bounds, options: { signal?: AbortSignal, onMap: (map: import("../answer.js").Answer<LandCoverPicture>) => void }) => Promise<ReadResult>} readWithin  範囲に掛かる枚。並べて頼み、届いた順に渡す
  *
- * @typedef {{ bounds: import("../point/bounds.js").Bounds, image: CanvasImageSource, classes: Uint8Array }} LandCoverPicture  1 枚。色が 1 つも無くても ok
- *   classes は、256×256 の画素ごとの番号。0 は色が無い所、255 は凡例のどれでもない色、ほかは凡例の順番に 1 を足した数
+ * @typedef {{ bounds: import("../point/bounds.js").Bounds, image: CanvasImageSource, map: import("./land-cover.js").LandCoverMap }} LandCoverPicture  1 枚。色が 1 つも無くても ok
+ *   map は、image の画素を区分に直した物
  */
 
 /**

@@ -1,7 +1,4 @@
-// 一帯の明治期の、範囲と控えの鍵。
-//
-// 下の字は、範囲を 4 つの数で渡していたときの鍵を写した物。いまのコードから作り直さない。
-//   変わると、タブに残っている控えを読まなくなる。
+// 一帯の明治期の、範囲の見分けと、頼む枚。同じ範囲を続けて頼まれたら、1 回にまとめる。
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,11 +7,20 @@ import { loadScript } from "./lib.mjs";
 const { KonjakuLand, KonjakuBounds, KonjakuGeo } = loadScript(["domain/point/bounds.js", "infra/land.js"], { Konjaku: {} });
 const around = (lon, lat) => KonjakuBounds.createBoundsAround({ lon, lat }, { eastWest: 600, northSouth: 400 });
 
-test("控えの鍵は、西・南・東・北の順の 5 桁で、前と同じ字", () => {
-  for (const [lon, lat, key] of [
-    [139.7967, 35.6553, "area:16:139.79007,35.65171,139.80333,35.65889"], [141.354405, 43.062105, "area:16:141.34703,43.05851,141.36178,43.06570"],
-    [127.680905, 26.212405, "area:16:127.67490,26.20881,127.68691,26.21600"], [139.79553, 35.6573, "area:16:139.78890,35.65371,139.80216,35.66089"],
-    [-151.215295, -33.856785, "area:16:-151.22179,-33.86038,-151.20880,-33.85319"]]) assert.equal(KonjakuLand.areaKey(around(lon, lat), 16), key);
+test("同じ範囲なら同じ鍵、違う範囲なら違う鍵になる", () => {
+  const { areaKey } = KonjakuLand, { northWest, southEast } = around(139.7967, 35.6553), keyOf = (more) => areaKey({ northWest, southEast, ...more }, 16);
+  assert.equal(keyOf(), areaKey(around(139.7967, 35.6553), 16));
+  const moved = .0001, others = [{ northWest: { ...northWest, lon: northWest.lon + moved } }, { northWest: { ...northWest, lat: northWest.lat + moved } },
+    { southEast: { ...southEast, lon: southEast.lon + moved } }, { southEast: { ...southEast, lat: southEast.lat + moved } }].map(keyOf);
+  assert.equal(new Set([keyOf(), ...others]).size, 5, "4 つの端のどれが違っても、別の範囲");
+});
+
+test("同じ範囲を頼んでいる最中に、もう一度頼まれても、読むのは 1 回。違う範囲は別に読む", async () => {
+  let readCount = 0, finish;
+  const held = new Promise((done) => { finish = done; }), read = KonjakuLand.createReadLandArea(async () => { readCount++; await held; });
+  const asked = [read(around(139.7967, 35.6553)), read(around(139.7967, 35.6553)), read(around(139.8, 35.6553))];
+  finish(); const [first, second, other] = await Promise.all(asked);
+  assert.deepEqual([readCount, first === second, first === other], [2, true, false]);
 });
 
 // 右下の端を、タイルの境から offset 画素の所に置く。境を越えない端まで頼むと、その枚が読めないだけで、割合を出せなくなる

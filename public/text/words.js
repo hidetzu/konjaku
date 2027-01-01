@@ -2,7 +2,7 @@
 //
 // ここに DOM も地図も無い。状態を渡すと字が返るだけ。
 //   だから Node からそのまま呼べて、検査がブラウザを立てずに全組み合わせを回せる
-//   （land-cover-classes.js / ground.js / verify.js と同じ作り）。
+//   （ground.js / verify.js と同じ作り）。
 //
 // なぜ切り出したか（2026-08-20 に実測）:
 //   同じ字が 4 ファイルに散っていた。
@@ -16,7 +16,6 @@
 //     ここ            取得の結末の語・空中写真の字・地形分類の言い換え（GROUND_GLOSS）
 //     見出しの部品    見出しと 2 行目の字
 //     answer.js       そのほかの、画面が共通で使う字
-//     land-cover-classes.js        明治期の 14 区分
 //     verify.js       年代の定義
 //     application/nearby/find-nearby.js     災害の碑
 //     saved-places.js        保存した場所の控え
@@ -135,7 +134,7 @@ const ground1Text = (name, artificial) =>
 //   字数は検査が数える。
 // 答えに出うる区分は全部持つ（36 区分）。
 //   「分かりにくいものだけ」にすると、説明の有る無しの差が、利用者には意味を持って見える。
-//   明治期の 14 区分（land-cover-classes.js）は、答えに出る区分ではない。
+//   明治期の 14 区分は、答えに出る区分ではない。
 //     取りこぼしは check.mjs が landform.json と突き合わせて捕まえる。
 const GROUND_GLOSS = {
   // ---- 詳細版（z14〜16 が整備されている土地） ----

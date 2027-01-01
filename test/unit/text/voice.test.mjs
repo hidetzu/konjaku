@@ -7,12 +7,12 @@ import * as KonjakuAnswerPoint from "../../../public/application/land/answer-poi
 import { viewPlace } from "../../../public/application/land/view-place.js";
 import { askAddress, askHere, choosePlace, createFinding, failLand, receiveAddress, receiveHere, selectNote, startPlaceAnswer } from "../../../public/application/place/find-place.js";
 import { createAnswer } from "../../../public/domain/answer.js";
-import { LAND_COVERS } from "../../../public/domain/land/land-cover.js";
+import { LAND_COVER } from "../../../public/domain/land/land-cover.js";
 import { findLandform } from "../../../public/domain/land/landform.js";
 import { selectVoice, toPlaceText } from "../../../public/text/headline.js";
 
 const RETRY = "少し待って、もう一度お試しください", NEARBY = "東へ 60m 先に、土地の境目";
-const COVER = createAnswer({ value: LAND_COVERS.find(({ landCover }) => landCover.key === "openWater").landCover }), LAND = createAnswer({ value: { natural: findLandform("湖"), artificial: null, isCoarse: false } });
+const COVER = createAnswer({ value: LAND_COVER.openWater }), LAND = createAnswer({ value: { natural: findLandform("湖"), artificial: null, isCoarse: false } });
 const UNREAD = createAnswer({ errorCode: "serverError" }), NO_CLASS = createAnswer({ reason: "noClass" });
 const wait = () => new Promise((done) => setTimeout(done, 1));
 

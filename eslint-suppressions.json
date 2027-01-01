@@ -11,7 +11,7 @@
   },
   "public/infra/verify.js": {
     "no-warning-comments": {
-      "count": 6
+      "count": 4
     }
   },
   "public/pages/theme.js": {

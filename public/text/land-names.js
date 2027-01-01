@@ -1,5 +1,4 @@
 // 区分の名と、資料キーを引き合う。地形の名は地形の区分の表に在り、明治期の 14 の名はここに持つ。
-//   同じ 14 の名は、まだ、明治期の区分の色の表にも在る。同じであることは検査が見る。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuLandNames
 
@@ -56,5 +55,13 @@ const toLandCoverView = ({ state, value, reason }) => {
   return { kind: "none", reason: state === "absent" ? state : state !== "empty" ? "unreachable" : { unknownColor: "unmatched", noClass: "noClass" }[reason] ?? "unreachable" };
 };
 
-export { findLandformName, findLandCoverName, toLandformView, toLandCoverView };
-globalThis.KonjakuLandNames = { findLandformName, findLandCoverName, toLandformView, toLandCoverView };   // globalThis から引いている側（検査）のための橋
+// 画面に出す割合。0% に丸まる区分は出さない。出すと「在るのに 0」に見える。省いた数も返す
+const MIN_PERCENT = 0.5;
+/** 一帯の明治期の割合を、区分名と、丸めた % の行にする。 */
+const toAreaView = ({ shares }) => {
+  const shown = shares.filter(({ ratio }) => ratio >= MIN_PERCENT / 100);
+  return { rows: shown.map(({ landCover, ratio }) => ({ name: findLandCoverName(landCover.key), percent: Math.round(ratio * 100) })), omittedCount: shares.length - shown.length, minPercent: MIN_PERCENT };
+};
+
+export { findLandformName, findLandCoverName, toLandformView, toLandCoverView, toAreaView };
+globalThis.KonjakuLandNames = { findLandformName, findLandCoverName, toLandformView, toLandCoverView, toAreaView };   // globalThis から引いている側（検査）のための橋

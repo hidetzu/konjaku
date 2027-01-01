@@ -20,7 +20,6 @@
 //     state    : "ok" | "absent" | "unreachable" | "partial"
 
 import * as KonjakuGeo from "../domain/point/geo.js";
-import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
 import { TILES } from "./gsi-tiles.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
 import * as KonjakuOutsideReader from "./outside-reader.js";
@@ -53,12 +52,6 @@ const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable";
 // （以前は上限が無く、25秒待っても復帰手段が無かった）。
 //   数は static-json.js が持つ。
 const { TIMEOUT_MS } = KonjakuStatic;
-
-// 明治期の低湿地の14区分と、1画素の分類は **land-cover-classes.js の1か所**にある。
-// ⚠ ここに書き写さない。同じ表が 4 か所に散っていて、`check.mjs` の突き合わせからも
-//   1 か所（build-water.js）が漏れていた（2026-08-17 に寄せた）。
-//   ⚠ build-water.js は 2026-10-10 に消した（hidetzu/konjaku#538）。
-const SWALE = KonjakuSwale.SWALE;
 
 // ---- タイル座標 ----
 const { position } = KonjakuGeo;
@@ -96,8 +89,6 @@ function ctx() {
   return cx;
 }
 
-const classify = KonjakuSwale.classify;
-
 // 絵の一部を画素で読む。{ left, top, size } の四角で、絵の外は黒くて透明
 function readPixels(image, { left, top, size }) {
   const g = ctx();
@@ -128,8 +119,8 @@ function swaleLegend() {
 }
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, tileOf, readImage, readPixels, classify, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
-globalThis.Konjaku = { GSI, SWALE, tileOf, readImage, readPixels, classify,
+export { GSI, tileOf, readImage, readPixels, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
+globalThis.Konjaku = { GSI, tileOf, readImage, readPixels,
   landforms, readOutside,
   swaleLegend,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋

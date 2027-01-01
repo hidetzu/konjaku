@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { groupLegendRows } from "../../../public/domain/land/legend-rows.js";
 import { LANDFORMS, LAND_COLORS, findLandType, findLandformColor } from "../../../public/domain/land/landform.js";
-import { LAND_COVERS, findLandCoverColor } from "../../../public/domain/land/land-cover.js";
-import { SWALE } from "../../../public/domain/land/land-cover-classes.js";
-import { findLandCoverName } from "../../../public/text/land-names.js";
+import { LEGEND, restoreLandCover } from "../../../public/domain/land/land-cover.js";
+import { toCssColor } from "../../../public/application/place/map-screen.js";
 import { select } from "../../../public/domain/land/legend.js";
 
+const findLandCoverColor = (key) => { const landCover = restoreLandCover(key); return landCover && toCssColor(landCover.color); };
 const groupLandforms = (areas, currentKey) => groupLegendRows(areas, { currentKey, findGroup: findLandType, findColor: findLandformColor });
 const groupLandCovers = (areas, currentKey) => groupLegendRows(areas, { currentKey, findColor: findLandCoverColor });
 const typeByColor = new Map(Object.entries(LAND_COLORS).map(([landType, color]) => [color, landType]));
@@ -20,9 +20,9 @@ test("地形の色は、theme.css の --land- の 7 つと、名も値も同じ�
   for (const { key, landType } of LANDFORMS) assert.deepEqual([findLandType(key), findLandformColor(key)], [landType, LAND_COLORS[landType]], key);
 });
 
-test("明治期の色は、まだ画面が使う表と同じ。14 とも違う色", () => {
-  assert.deepEqual(LAND_COVERS.map(({ landCover: { key } }) => [findLandCoverName(key), findLandCoverColor(key)]), SWALE.map(({ name, rgb }) => [name, `rgb(${rgb.join()})`]));
-  assert.equal(new Set(LAND_COVERS.map(({ landCover }) => findLandCoverColor(landCover.key))).size, 14);
+test("明治期の色は、資料の値のまま。14 とも違う色", () => {
+  assert.equal(toCssColor(restoreLandCover("openWater").color), "rgb(147,200,254)");
+  assert.equal(new Set(LEGEND.map(({ color }) => toCssColor(color))).size, 14);
 });
 
 test("知らないキーの色は、null", () => {
@@ -95,6 +95,6 @@ test("地形の 36 区分で、前の選び方と比べる: 区分は抜けず�
 });
 
 test("明治期の 14 区分は、1 区分 1 行のままで、前の選び方と同じ並び", () => {
-  for (const { areas, currentKey } of createScenes(LAND_COVERS.map(({ landCover }) => landCover.key)))
+  for (const { areas, currentKey } of createScenes(LEGEND.map(({ key }) => key)))
     assert.deepEqual(groupLandCovers(areas, currentKey), select(areas, currentKey).show.map((key) => ({ color: findLandCoverColor(key), keys: [key], isCurrent: key === currentKey })), JSON.stringify({ areas, currentKey }));
 });

@@ -9,7 +9,7 @@ import * as KonjakuPoint from "../domain/point/point.js";
 const { formatPoint } = KonjakuPoint, { canRetry } = KonjakuAnswerType;
 
 // 控える形が変わったら、版を上げる。ほかの版の控えは、読まず、消さず、書き替えない。版を戻しても、前の控えがそのまま読める。
-//   v2 は前の形で、標高と一帯の割合は、まだそちらに在る。v3 は、地形・明治期・写真の答え（キー）
+//   v2 は前の形で、標高は、まだそちらに在る。v3 は、地形・明治期・写真の答え（キー）
 const PREFIX = "konjaku:land:v3:";
 
 // 答え 1 つか、年代ごとの答えの並び。読み直せば変わりうる物が 1 つでも在れば、控えない。控えると、欠けたまま固まる
