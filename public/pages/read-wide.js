@@ -111,6 +111,7 @@ const start = () => {
           el.href = destination; el.textContent = "地図で見る";
           el.removeAttribute("id");   // 一覧の側にも #back がある
         },
+        announce: (text) => { said.textContent = text; },
       });
     } catch (e) {
       // 答えがまだ空なら、開けなかったと言う。答えが出ているか、もう別の読み物なら、画面は触らず、例外だけ残す。

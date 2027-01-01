@@ -5,8 +5,9 @@
 //
 // 渡された答えを描くだけで、頼まない。何度呼んでも、いちばん新しい答えだけが残る。
 import * as KonjakuAnswer from "../../text/answer.js";
+import { toMissingText } from "../../text/error-text.js";
 
-/** root は読み物の器。fold は、押すと開く 1 段を作る関数 */
+/** root は読み物の器。fold は、押すと開く 1 段を作る関数。描き直しても開いたままにするための名を、最後に渡す */
 const createGroundSection = (root, { fold }) => {
   const $ = (id) => root.querySelector(`#${id}`);
   const groundSec = $("groundSec"), groundH = $("groundH"), groundScope = $("groundScope");
@@ -52,9 +53,9 @@ const createGroundSection = (root, { fold }) => {
         scale.className = "scale__note"; scale.textContent = W.amplificationScale;
         d.append(scale);
       }
-      if (contents.children.length) groundMore.append(fold(W.valueWithReading, [contents]));
+      if (contents.children.length) groundMore.append(fold(W.valueWithReading, [contents], "soil"));
     } else {
-      appendTerm(W.microLandform, soil.state === "absent" ? W.absent.soil : W.failed.soil, true);
+      appendTerm(W.microLandform, toMissingText(soil.state, "soil"), true);
     }
 
     if (forecast.state === "ok") {
@@ -76,7 +77,7 @@ const createGroundSection = (root, { fold }) => {
       }
       d.append(ul);
     } else {
-      appendTerm(W.forecast, forecast.state === "absent" ? W.absent.forecast : W.failed.forecast, true);
+      appendTerm(W.forecast, toMissingText(forecast.state, "forecast"), true);
     }
 
     // 値の断りと出典は、値を 1 つでも出したときだけ

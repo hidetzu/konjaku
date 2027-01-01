@@ -123,6 +123,12 @@ for (const [name, fine, rough, expected, count] of [
   assert.equal(asked.length, count);
 });
 
+test("標高: 読めなかったわけが、控えの口を通っても残る", async () => {
+  const { createFindElevation } = loadScript("infra/land.js", { sessionStorage: null }).KonjakuLand;
+  const { state, errorCode } = await createFindElevation(async () => ({ state: "unreachable", value: null, evidence: null, errorCode: "timeout" }))(POINT);
+  assert.deepEqual([state, errorCode], ["unreachable", "timeout"]);
+});
+
 test("標高の控え: 形は前と同じ。読めなかった物は控えない", async () => {
   const keep = async (answer) => {
     const kept = {};

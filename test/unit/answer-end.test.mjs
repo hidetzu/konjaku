@@ -34,7 +34,7 @@ test("明治期の答えの 読めない は、凡例の断りと同じ字を見
 
 // 地形 3 × 明治期 3。明治期を言えないときは、読めなかった資料の名だけを言う
 const NO_LANDFORM = "この場所の地形は、まだ分類できていません", LANDFORM_UNREAD = "地形分類を、うまく読み込めませんでした",
-  MEIJI_UNREAD = "明治期の地図を、うまく読み込めませんでした", BOTH_UNREAD = "昔の土地の資料を、うまく読み込めませんでした", RICE = "ここは 田 でした";
+  MEIJI_UNREAD = "明治期の地図を、うまく読み込めませんでした", BOTH_UNREAD = "昔の土地のデータを、うまく読み込めませんでした", RICE = "ここは 田 でした";
 const rice = { kind: "area", value: "田" }, unread = { kind: "none", reason: "unreachable" };
 // 明治期を言えないが、読めなかったのではないもの
 const known = arrived.filter((m) => m.kind !== "area" && m.reason !== "unreachable");

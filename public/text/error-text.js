@@ -26,4 +26,12 @@ const toErrorText = (errorCode, source, { isPartial = false, isOffline = false }
   };
 };
 
-export { toErrorText };
+/**
+ * 値の無い答えを、state だけで字にする。わけの残っていない答えにも使う。
+ * @param {"absent" | "unreachable"} state
+ * @param {string} source  取得先の名（DATA_SOURCE）
+ */
+const toMissingText = (state, source) => toErrorText(state === "absent" ? ERROR_CODE.notFound : ERROR_CODE.badResponse, source).text;
+
+export { toErrorText, toMissingText };
+globalThis.KonjakuErrorText = { toErrorText, toMissingText };   // globalThis から引いている側（検査）のための橋

@@ -448,7 +448,7 @@ for (const f of htmlFiles) {
     for (const t of moved) if (!body.includes(`"${t}"`)) failures.push(`${f} に「${t}」が無い（answer.js の字と違うか、見出しが引けない）`);
     for (const t of texts) if (!moved.includes(t) && body.includes(t.trim().replace(/ +年$/, ""))) failures.push(`${f} に直に書いてある: 「${t}」`);
   }
-  for (const [absent, hasFailed] of [[A.MAP.noLandClass, bothUnread], [A.MAP.noLandClass, A.landformUnread(false)], [A.MAP.nothingNearby, A.MAP.monumentsUnreadable], [A.GROUND.absent.soil, A.GROUND.failed.soil],
+  for (const [absent, hasFailed] of [[A.MAP.noLandClass, bothUnread], [A.MAP.noLandClass, A.landformUnread(false)], [A.MAP.nothingNearby, A.MAP.monumentsUnreadable],
     [A.meijiNone("absent"), A.meijiNone("unreachable")], [W.photo({ remaining: 0, failedCount: 0 }).heading, W.photo({ failedCount: null }).heading]])
     if (!absent || !hasFailed || absent === hasFailed || /ありません|残っていません|範囲の外/.test(hasFailed)) failures.push(`「無い」と「読めなかった」が混ざっている: 「${absent}」「${hasFailed}」`);
   failures.length ? bad(`画面をまたぐ字が、answer.js の 1 か所に無い: ${failures.join(" ／ ")}`)

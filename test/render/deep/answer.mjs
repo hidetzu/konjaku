@@ -166,7 +166,7 @@ CASES.push(
       //   **「成り立ちと、起こりうることは、国土地理院の記述をそのまま出しています」。**
       //   **節ごとの `— 国土地理院` と同じことを、もう一度言っていた**（責務の重複）。
       //   **名乗りは消えていない。****上の `entrySource` が節ごとに見ている。**
-      //   **「この画面が読んだ資料」の資料名も国土地理院を名乗る**（静的検査 ⑯ が見ている）。
+      //   **「この画面が読んだデータ」の資料名も国土地理院を名乗る**（静的検査 ⑯ が見ている）。
       // **読む行の幅**（読み物なので、横いっぱいに伸ばさない）
       must(r.readingWidth < 700, `読む行が広すぎる（${r.readingWidth}px）`);
       must(!r.horizontalOverflow, "画面が横にあふれている");
@@ -297,7 +297,7 @@ CASES.push(
       //     言い直したら製品ではなく検査が落ちた。**
       //   **主張の本体は「資料そのものが無い、と言えていること」**であって、字面ではない。
       must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
-      must(r.surroundingArea === `明治期の一帯: ${r.NONE.absent}`,
+      must(r.surroundingArea === "明治期の一帯: このあたりは、明治期の地図の範囲の外です",
         `資料そのものが無い、と言えていない: ${r.surroundingArea}`);
       must(r.NONE.absent !== r.NONE.noClass && r.NONE.absent !== r.NONE.unreachable,
         `「資料が無い」が、他の状態と同じ字になっている: ${JSON.stringify(r.NONE)}`);
@@ -406,7 +406,7 @@ CASES.push(withFakeLand(land, {
       must(/何が写っているかは、調べていません。/.test(r.note), `絵の中身を調べていないと断っていない: ${r.note}`);
       must(/同じ広さ/.test(r.note), `同じ広さで切り取っていると言っていない: ${r.note}`);
     };
-    const verifyLast = (r) => must(r.section[r.section.length - 1].includes("資料"), `最後が資料でない: ${r.section.join(" → ")}`);
+    const verifyLast = (r) => must(r.section[r.section.length - 1].includes("読んだデータ"), `最後が「読んだデータ」でない: ${r.section.join(" → ")}`);
     const drawn = await watchDrawn(page, read);
     await page.goto(`${NEXT_BASE}/deep?${TOYOSU}`, { waitUntil: "domcontentloaded" });
     await waitFor(page, () => document.querySelectorAll(".frame").length > 0, "並べた絵");

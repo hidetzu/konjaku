@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ERROR_CODE } from "../../../public/domain/error-code.js";
 import { DATA_SOURCE } from "../../../public/domain/answer.js";
-import { toErrorText } from "../../../public/text/error-text.js";
+import { toErrorText, toMissingText } from "../../../public/text/error-text.js";
 
 // 取得先、「無い」の字（無いと答えない取得先は null）、読めなかった字
 const TEXTS = [
@@ -42,6 +42,10 @@ test("取れなかったときの字: 「無い」と「読めなかった」が
     if (!saysNone) assert.doesNotMatch(all, /ありません|残っていません|範囲の外|含んでいません|記録されていません|できていません/);
     assert.doesNotMatch(all, /[0-9]|サーバ|一覧の形|資料|[A-Za-z]/);
   }
+});
+
+test("取れなかったときの字: state だけからでも、同じ字になる", () => {
+  for (const [source, absent, unread] of TEXTS) assert.deepEqual([toMissingText("absent", source), toMissingText("unreachable", source)], [absent ?? unread, unread], source);
 });
 
 test("取れなかったときの字: 電波の話は、つながらず、端末が圏外だと言うときだけ", () => {

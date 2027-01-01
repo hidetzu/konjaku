@@ -40,7 +40,7 @@ const ordersOf = (names) => !names.length ? [[]] : Array.from({ length: 2 ** nam
   .flatMap((first) => ordersOf(names.filter((name) => !first.includes(name))).map((rest) => [first, ...rest]));
 const ORDERS = ordersOf(["landform", "landCover", "nearby"]);
 
-const GAP = "この場所の地形は、まだ分類できていません", LAND_UNREAD = "地形分類を、うまく読み込めませんでした", COVER_UNREAD = "明治期の地図を、うまく読み込めませんでした", ALL_UNREAD = "昔の土地の資料を、うまく読み込めませんでした", WATER = "ここは 河川・湖沼・海面 でした";
+const GAP = "この場所の地形は、まだ分類できていません", LAND_UNREAD = "地形分類を、うまく読み込めませんでした", COVER_UNREAD = "明治期の地図を、うまく読み込めませんでした", ALL_UNREAD = "昔の土地のデータを、うまく読み込めませんでした", WATER = "ここは 河川・湖沼・海面 でした";
 const UNREAD_CASES = [
   ["地形だけ読めない", { landform: UNREAD, landCover: COVER }, { map: WATER, land: LAND_UNREAD, meiji: WATER, near: NEARBY }],
   ["地形も明治期も読めない", { landform: UNREAD, landCover: UNREAD }, { map: ALL_UNREAD, land: LAND_UNREAD, meiji: COVER_UNREAD, near: NEARBY }],
