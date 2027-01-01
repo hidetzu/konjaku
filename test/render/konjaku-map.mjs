@@ -75,4 +75,47 @@ export const CASES = [{
     must(orders.every((order) => order === "base,base-water,photo,base-text"), `層の順が違う（前 → 替えたあと）: ${orders.join(" → ")}`);
     return orders[1];
   },
+}, {
+  name: "地図の部品: 土地の色は、写真と下地の字の下に、混ざらずに塗られ、下地だけが灰色になる。広さを渡した形でも同じ所に出る", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  setup: open(() => false),
+  async check(page) {
+    await arrive(page);
+    const seen = await page.evaluate(async () => {
+      const { position, longitude, latitude } = await import("./domain/point/geo.js"), map = document.querySelector("konjaku-map"), zoom = 16;
+      const at = position({ lon: 139.7967, lat: 35.6553 }, zoom), tile = { x: Math.floor(at.x), y: Math.floor(at.y) }, dot = { x: Math.floor((at.x - tile.x) * 256), y: Math.floor((at.y - tile.y) * 256) };
+      // 場所の乗っている 1 枚。場所の画素だけが赤く、ほかは青い
+      const g = new OffscreenCanvas(256, 256).getContext("2d");
+      g.fillStyle = "#00f"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#f00"; g.fillRect(dot.x, dot.y, 1, 1);
+      const image = g.canvas.transferToImageBitmap(), box = () => document.createElement("div"), ok = { state: "ok", errorCode: null };
+      const painter = () => ({ surface: box(), text: box(), water: null, credit: { sentence: "", isProcessed: false }, render() {}, colorScheme() {}, getStatus: () => "ok", dispose() {} });
+      const readWithin = async (_bounds, { onMap }) => { onMap({ ...ok, value: { image, map: null, bounds: { northWest: { lon: longitude(tile.x, zoom), lat: latitude(tile.y, zoom) } } } }); return ok; };
+      const show = (next) => new Promise((done) => {
+        const listen = ({ detail }) => { if (detail.state === "done") { map.removeEventListener("colors-arrive", listen); done(); } };
+        map.addEventListener("colors-arrive", listen); map.show(next);
+      });
+      const layers = () => [...map.querySelectorAll(".layer")], readGray = () => layers().filter((layer) => getComputedStyle(layer).filter !== "none").map((layer) => layer.dataset.layer).join();
+      const read = (width) => {
+        const layer = map.querySelector('[data-layer="paint"]'), drawn = layer.firstChild, { data } = drawn.getContext("2d").getImageData(0, 0, drawn.width, drawn.height), red = [];
+        let mixed = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (!data[i + 3]) continue;
+          if (data[i] === 255 && data[i + 2] === 0) red.push([i / 4 % drawn.width, Math.floor(i / 4 / drawn.width)]); else if (data[i] || data[i + 2] !== 255) mixed++;
+        }
+        return { spot: [0, 1].map((axis) => red.reduce((sum, place) => sum + place[axis] + 0.5, 0) / red.length / drawn.width * width), mixed, shownWidth: drawn.getBoundingClientRect().width, opacity: getComputedStyle(layer).opacity };
+      };
+      await show({ base: { zoom, painters: [painter] }, colors: { key: "c", zoom, opacity: 0.72, isBaseGray: true, readWithin } });
+      const size = { width: map.clientWidth, height: map.clientHeight }, actual = read(size.width), order = layers().map((layer) => layer.dataset.layer).join(), gray = readGray();
+      await show({ base: null, span: { width: 200, height: 150 } });
+      const stretched = read(200);
+      map.show({ base: { zoom, painters: [painter] }, span: null, colors: null });
+      return { size, actual, stretched, order, gray, left: [map.querySelectorAll('[data-layer="paint"],canvas').length, readGray()].join("") };
+    });
+    must(seen.order === "base,paint,photo,base-text" && seen.gray === "base,base-text" && seen.actual.opacity === "0.72", `順か、灰色にする層か、濃さが違う: ${JSON.stringify(seen)}`);
+    for (const [name, { spot: [x, y], mixed, shownWidth }, { width, height }] of [["1 対 1", seen.actual, seen.size], ["広さを渡した形", seen.stretched, { width: 200, height: 150 }]]) {
+      must(Math.abs(x - width / 2) <= 1 && Math.abs(y - height / 2) <= 1 && shownWidth === seen.size.width, `${name}: 場所の画素が、真ん中に無い: ${JSON.stringify(seen)}`);
+      must(mixed === 0, `${name}: 隣と混ざった色が、${mixed} 画素在る`);
+    }
+    must(seen.left === "0", `しまったのに、残った: ${seen.left}`);
+    return `${seen.order}・場所の画素は真ん中`;
+  },
 }];
