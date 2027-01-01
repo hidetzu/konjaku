@@ -190,7 +190,7 @@
   },
   "test/render/map/frame.mjs": {
     "no-warning-comments": {
-      "count": 3
+      "count": 1
     }
   },
   "test/render/map/meiji-land.mjs": {
