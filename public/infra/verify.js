@@ -60,13 +60,6 @@ const { TIMEOUT_MS } = KonjakuStatic;
 //   ⚠ build-water.js は 2026-10-10 に消した（hidetzu/konjaku#538）。
 const SWALE = KonjakuSwale.SWALE;
 
-// 最新の空中写真。
-//
-// 昔の写真の年代には混ぜない。昔の写真が答えるのは「残っているか」で、混ぜると年代の数の意味が変わる。
-//   現在の写真は判定の材料ではなく、並べて見せるときの右端でしかない。
-const LATEST = { id: "seamlessphoto", label: "現在", sub: "最新の空中写真",
-  ext: "jpg", min: 2, max: 18 };
-
 // ---- タイル座標 ----
 const { position } = KonjakuGeo;
 function tileOf(point, z) {
@@ -135,8 +128,8 @@ function swaleLegend() {
 }
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, SWALE, LATEST, tileOf, readImage, readPixels, classify, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
-globalThis.Konjaku = { GSI, SWALE, LATEST, tileOf, readImage, readPixels, classify,
+export { GSI, SWALE, tileOf, readImage, readPixels, classify, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
+globalThis.Konjaku = { GSI, SWALE, tileOf, readImage, readPixels, classify,
   landforms, readOutside,
   swaleLegend,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋
