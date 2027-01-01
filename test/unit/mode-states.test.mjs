@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createAnswerIn, loadScript } from "./lib.mjs";
 import { createGsiPhotoImages } from "../../public/infra/past/gsi-photos.js";
 
-const { KonjakuAnswerPoint, KonjakuAnswerType: { createAnswer }, KonjakuModeBar } = loadScript(["application/land/answer-point.js", "map/mode-bar.js"]);
+const { KonjakuAnswerPoint, KonjakuAnswerType: { createAnswer }, KonjakuModes } = loadScript(["application/land/answer-point.js", "application/place/modes.js"]);
 const POINT = { lon: 139.8, lat: 35.6 }, KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
 const answer = (state, value, reason) => createAnswerIn(createAnswer, state, { value, reason });
 const LANDFORM = { natural: { key: "lowland", displayKey: "lowland" }, artificial: createAnswer({ errorCode: "notFound" }), isCoarse: false, origins: { natural: { why: "", risk: "" }, artificial: null } };
@@ -31,9 +31,9 @@ const pastOf = (...states) => ["ok", "pending", "unreachable"].find((state) => s
 test("見かたの状態は、資料ごとに決まる。読めない・途中を「無い」と言わない", async () => {
   let count = 0;
   for (const [landform, land] of [...LANDFORMS, ...LATE]) for (const [landCover, meiji] of [...LAND_COVERS, ...LATE]) for (const [history, photo] of [...PHOTOS, ...LATE]) {
-    let modes = KonjakuModeBar.toModeStates();
+    let modes = KonjakuModes.toModeStates();
     KonjakuAnswerPoint.createAnswerPoint({ answerLandform: port(landform), findLandCover: port(landCover), answerPhotoHistory: port(history), photosAfter: "landform" })(POINT, {
-      onUpdate: ({ availability }) => { modes = KonjakuModeBar.toModeStates(availability); } });
+      onUpdate: ({ availability }) => { modes = KonjakuModes.toModeStates(availability); } });
     await new Promise(setImmediate);
     const states = Object.fromEntries(Object.entries(modes).map(([mode, { state }]) => [mode, state]));
     // 写真は、地形が届いてから頼む
@@ -47,7 +47,7 @@ test("見かたの状態は、資料ごとに決まる。読めない・途中�
 test("帯の状態は、1 つの見かたの見分けだけで決まる。ほかの見かたで替わらない", () => {
   const given = [[null, "pending"], [undefined, "pending"], ["ok", "ok"], ["absent", "absent"], ["unreachable", "unreachable"], ["まだ無い字", "unreachable"]];
   for (const [landform, wantedLand] of given) for (const [landCover, wantedMeiji] of given) for (const [photo, wantedPhoto] of given) {
-    const { map, past, land, meiji, photo: photoMode } = KonjakuModeBar.toModeStates({ landform, landCover, photo });
+    const { map, past, land, meiji, photo: photoMode } = KonjakuModes.toModeStates({ landform, landCover, photo });
     assert.deepEqual([map.state, past.state, land.state, meiji.state, photoMode.state], ["ok", pastOf(wantedMeiji, wantedPhoto), wantedLand, wantedMeiji, wantedPhoto]);
   }
 });
@@ -58,7 +58,7 @@ test("状態の字は、資料を読む所の字と同じ", () => {
 
 test("何も届いていなければ、地図のほかは、どれも途中", () => {
   const pending = { map: { state: "ok" }, past: { state: "pending" }, land: { state: "pending" }, meiji: { state: "pending" }, photo: { state: "pending" } };
-  for (const given of [undefined, {}, { landform: null, landCover: null, photo: null }]) assert.deepEqual(JSON.parse(JSON.stringify(KonjakuModeBar.toModeStates(given))), pending);
+  for (const given of [undefined, {}, { landform: null, landCover: null, photo: null }]) assert.deepEqual(JSON.parse(JSON.stringify(KonjakuModes.toModeStates(given))), pending);
 });
 
 // 出せない拡大率の年代が混じると、「在るのに出せない」が生まれる

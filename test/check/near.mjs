@@ -170,7 +170,7 @@ const previousText = {
   // まとめた 5 つを、下の帯の字に直す。知らない字だと、帯が席を外したり、選べなくなったりする
   const source = read("map/near-mode.js");
   if (!source.includes('{ found: "ok", none: "absent" }')) failures.push("下の帯へ渡す字の直し方が違う");
-  if (!read("map/mode-bar.js").includes('const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";')) failures.push("下の帯の状態の字が違う");
+  if (!read("application/place/modes.js").includes('const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";') || !read("map/mode-bar.js").includes('const ABSENT = "absent", PENDING = "pending";')) failures.push("下の帯の状態の字が違う");
   failures.length
     ? bad(`「近く」と、配っているデータ: ${failures.join(" ／ ")}`)
     : ok("「近く」は、配っている碑をいまの計算で引き、出典の字のまま、被災と結びつけずに出す");

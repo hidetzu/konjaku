@@ -7,7 +7,6 @@
 /**
  * @typedef {"map" | "past" | "land" | "near"} ModeKey
  * @typedef {"landform" | "landCover" | "photos" | "monuments" | "walks"} SourceName
- * @typedef {{ key: string, reads: SourceName[] }} Submode
  * @typedef {object} Selection
  * @property {ModeKey} mode
  * @property {Partial<Record<ModeKey, string>>} submodes  見かたごとに、最後に選んだサブモード。まだ選んでいなければ、欄が無い
@@ -15,20 +14,22 @@
  * @typedef {import("./place.js").Mode} ModeName  ボタンと、タブの覚えが使う名
  */
 
-/** @type {readonly { key: ModeKey, submodes: Submode[] }[]}  サブモードは、並びの先頭が、はじめに出す物 */
+/** 画面に出せる物の全部。1 行に 1 つ。同じ見かたの中では、先の行が、はじめに出す物
+ * @type {readonly { mode: ModeKey, submode: string, reads: SourceName[] }[]} */
 const MODES = Object.freeze([
-  { key: "map", submodes: [{ key: "answer", reads: ["landform", "landCover", "photos"] }] },
-  { key: "past", submodes: [{ key: "meiji", reads: ["landCover"] }, { key: "photo", reads: ["photos"] }] },
-  { key: "land", submodes: [{ key: "color", reads: ["landform"] }] },
-  { key: "near", submodes: [{ key: "find", reads: ["monuments", "landform"] }, { key: "walk", reads: ["walks"] }] },
+  { mode: "map", submode: "answer", reads: ["landform", "landCover", "photos"] },
+  { mode: "past", submode: "meiji", reads: ["landCover"] },
+  { mode: "past", submode: "photo", reads: ["photos"] },
+  { mode: "land", submode: "color", reads: ["landform"] },
+  { mode: "near", submode: "find", reads: ["monuments", "landform", "walks"] },
 ]);
-const submodesOf = (mode) => MODES.find(({ key }) => key === mode).submodes;
+const rowsOf = (mode) => MODES.filter((row) => row.mode === mode);
 
 /** @type {Selection} */
 const START_SELECTION = Object.freeze({ mode: "map", submodes: Object.freeze({}), eraKey: null });
 
 /** いまの見かたで出すサブモード。まだ選んでいなければ、並びの先頭。 @param {Selection} selection */
-const findSubmode = ({ mode, submodes }) => submodes[mode] ?? submodesOf(mode)[0].key;
+const findSubmode = ({ mode, submodes }) => submodes[mode] ?? rowsOf(mode)[0].submode;
 /** @returns {Selection} */
 const selectMode = (selection, mode) => ({ ...selection, mode });
 /** サブモードを選ぶ。見かたも、それが在る所へ移る。 @returns {Selection} */
@@ -53,13 +54,28 @@ const findPastToShow = ({ submodes: { past = "meiji" } }, { meiji, photo }, { is
 const findMissingPast = ({ submodes: { past = "meiji" } }, shown) => (past === shown ? null : past);
 
 // タブの覚えは、「昔」を中の物の名（meiji・photo）で書く。前の版とも読み合える
-const isPastName = (name) => submodesOf("past").some(({ key }) => key === name);
+/** 「昔」の中の物の名か。 @param {ModeName} name */
+const isPastName = (name) => rowsOf("past").some(({ submode }) => submode === name);
 /** @param {Selection} selection @returns {ModeName} */
 const toModeName = (selection) => (selection.mode === "past" ? findSubmode(selection) : selection.mode);
 /** @param {Selection} selection @param {ModeName} name @returns {Selection} */
 const selectByModeName = (selection, name) => (isPastName(name) ? selectSubmode(selection, "past", name) : selectMode(selection, name));
 /** そのボタンの見かたが読む取得先。 @param {ModeName} name @returns {SourceName[]} */
-const findReads = (name) => (isPastName(name) ? submodesOf("past").filter(({ key }) => key === name) : submodesOf(name)).flatMap(({ reads }) => reads);
+const findReads = (name) => (isPastName(name) ? rowsOf("past").filter(({ submode }) => submode === name) : rowsOf(name)).flatMap(({ reads }) => reads);
 
-export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, findReads };
-globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, findReads };   // 検査が、import を外して読むための橋
+// 選んだ点の答えの availability を、見かたごとの状態にする。「近く」は、画面が別に足す。
+//   在るかは、その見かたが読む取得先の答えで決める。1 つでも在れば在る。「無い」は、どれも無いときだけ。
+//   まだ届いていない物（null）は「途中」、知らない字は「読めない」。どちらも「無い」とは言わない
+const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";
+const stateOf = (availability) => availability == null ? PENDING : availability === OK || availability === ABSENT ? availability : UNREACHABLE;
+const AVAILABILITY_KEYS = { landform: "landform", landCover: "landCover", photos: "photo" };
+const toModeStates = (availability = {}) => {
+  const summarize = (name) => {
+    const states = findReads(name).map((source) => stateOf(availability[AVAILABILITY_KEYS[source]]));
+    return { state: [OK, PENDING, UNREACHABLE].find((state) => states.includes(state)) ?? ABSENT };
+  };
+  return { map: { state: OK }, past: summarize("past"), land: summarize("land"), meiji: summarize("meiji"), photo: summarize("photo") };   // 地図は、いつも在る。meiji と photo は「昔」の中の物
+};
+
+export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, findReads, toModeStates };
+globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, findReads, toModeStates };   // 検査が、import を外して読むための橋

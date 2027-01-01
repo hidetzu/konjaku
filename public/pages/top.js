@@ -745,7 +745,7 @@ const start = (parts) => {
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
   function ask() {
-    mode = KonjakuModeBar.toModeStates(); photoHistory = null;
+    mode = KonjakuModes.toModeStates(); photoHistory = null;
     absentMessage = ""; isPastHeld = false; bar.start();
     askedOrigin = place.origin; namePin();
     if (!shown) introduce();   // 前の答えが出ているあいだは、名乗りも前のまま
@@ -1209,7 +1209,7 @@ const start = (parts) => {
   restate();
   if (heightMode !== "map") showLoading();
   answerNotice.onAnswer((found) => {
-    mode = KonjakuModeBar.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar();
+    mode = KonjakuModes.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar();
     if (found.landform && shown?.signal !== found.signal) nearby.moveTo(found.point, found.findBorder);   // 境目は、板と同じ 1 回を使う
     if (found.headline) nearby.load();   // 碑と散歩道は、最初の答えのあと
     showAnswer(found); syncPast();

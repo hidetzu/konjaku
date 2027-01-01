@@ -210,7 +210,7 @@ export const askLand = (page, { lon, lat }, { withPhotos = false } = {}) => page
   let found;
   await createAnswerPoint({ answerLandform: createAnswerLandform({ landforms }), findLandCover: KonjakuGsiLandCover.createGsiLandCover(port).findAt,
     ...(withPhotos && { answerPhotoHistory: createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos({ ...port, images: KonjakuGsiPhotos.createGsiPhotoImages() }) }), photosAfter: "landform" }) })(point, { onUpdate: (update) => { found = update; } }).done;
-  const modes = withPhotos ? Object.fromEntries(Object.entries(KonjakuModeBar.toModeStates(found.availability)).map(([mode, { state }]) => [mode, state])) : null;
+  const modes = withPhotos ? Object.fromEntries(Object.entries(KonjakuModes.toModeStates(found.availability)).map(([mode, { state }]) => [mode, state])) : null;
   return { landform: toLandformView(found.landform), landCover: toLandCoverView(found.landCover), modes };
 }, [{ lon, lat }, withPhotos]);
 // 明治期の地図の 1 枚（拡大 16 の番号）を、画面が塗るときと同じ口で読む。絵の控えは、画面と同じ物

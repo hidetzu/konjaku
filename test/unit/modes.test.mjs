@@ -25,7 +25,7 @@ test("選んだサブモードと年代は、ほかの見かたから戻って�
   assert.deepEqual(photo, { mode: "past", submodes: { past: "photo" }, eraKey: "1961" });
   assert.deepEqual(selectMode(selectMode(photo, "near"), "past"), photo);
   for (const name of NAMES) assert.equal(selectByModeName(selectByModeName(photo, name), "photo").eraKey, "1961", name);
-  for (const { key, submodes } of MODES) assert.equal(findSubmode(selectMode(START_SELECTION, key)), submodes[0].key);
+  assert.deepEqual(["map", "past", "land", "near"].map((mode) => findSubmode(selectMode(START_SELECTION, mode))), ["answer", "meiji", "color", "find"]);
   assert.deepEqual(selectEra(START_SELECTION, "1936"), { mode: "map", submodes: {}, eraKey: "1936" });   // 年代だけを替える
 });
 
@@ -33,10 +33,8 @@ test("表の取得先の名は、答えの source に在る名だけ。サブモ
   const folder = new URL("../../public/infra/", import.meta.url);
   const sources = new Set(readdirSync(folder, { recursive: true }).filter((file) => file.endsWith(".js"))
     .flatMap((file) => [...readFileSync(new URL(file, folder), "utf8").matchAll(/\bsource: "(\w+)"/g)].map(([, name]) => name)));
-  for (const { key, submodes } of MODES) {
-    assert.equal(new Set(submodes.map((submode) => submode.key)).size, submodes.length, key);
-    for (const { reads } of submodes) { assert.ok(reads.length, key); for (const name of reads) assert.ok(sources.has(name), `${key}: ${name}`); }
-  }
+  assert.equal(new Set(MODES.map(({ mode, submode }) => `${mode} ${submode}`)).size, MODES.length);
+  for (const { mode, reads } of MODES) { assert.ok(reads.length, mode); for (const name of reads) assert.ok(sources.has(name), `${mode}: ${name}`); }
 });
 
 test("ボタンの見かたが読む取得先は、表から引く", () =>
