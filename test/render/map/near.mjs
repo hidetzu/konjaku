@@ -8,7 +8,7 @@ import { map, respondWith, tile, addCopyOf, annotation } from "../basemap-fake.m
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
 import { repliesOf, withFakeLand } from "../fake/open.mjs";
 import { waitUntil } from "../wait-until.mjs";
-import { watchDrawn } from "../watch-drawn.mjs";
+import { watchDrawn, watchPress } from "../watch-drawn.mjs";
 import { METERS_PER_DEGREE, metersPerPixel } from "../../map-math.mjs";
 
 export const CASES = [];
@@ -54,19 +54,21 @@ const installNearLook = () => {
     isHit: (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
     // その点の、いちばん上に在るか。押しを受けない印は、見る間だけ受けるようにする
     isOnTop: (e, [x, y]) => { const before = e.style.pointerEvents; e.style.pointerEvents = "auto"; const isTop = e.contains(document.elementFromPoint(x, y)); e.style.pointerEvents = before; return isTop; },
-    // どの件でも読む物。見かたと、地図・答えの板・下の帯の場所。isMoving は、地図だけが次の場所へ移り、板がまだ前の場所の答えのあいだ（「くわしく」の行き先が、答えの出た場所）
+    // 画面を一様に探って、地図が押しを受ける所が 1 つでも在るか。画面じゅうに何かがかぶさると、無くなる
+    isMapOpen: () => [.1, .5, .9].some((x) => Array.from({ length: 19 }, (_, i) => (i + 1) / 20).some((y) => document.elementFromPoint(innerWidth * x, innerHeight * y)?.closest("#map"))),
+    // どの件でも読む物。見かたと、地図・答えの板・下の帯の場所と、地図を押せるか。isMoving は、地図だけが次の場所へ移り、板がまだ前の場所の答えのあいだ（「くわしく」の行き先が、答えの出た場所）
     base: () => {
       const map = document.getElementById("map").getBoundingClientRect(), card = boxOf(document.getElementById("card")), modes = document.getElementById("modes").getBoundingClientRect(), isWide = innerWidth >= 700;
       const place = JSON.parse(sessionStorage.getItem("konjaku-place-v1") ?? "null"), answered = new URL(document.getElementById("deepLink").href).searchParams.get("ll")?.split(",");
-      return { mode: document.getElementById("app").dataset.mode, isWide, answered: answered?.map(Number) ?? null, isMoving: !!place && !!answered && [place.lat, place.lon].some((v, i) => Math.abs(v - answered[i]) > .0001), frame: { width: innerWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize), map: [map.left, map.top, innerWidth - map.right, innerHeight - map.bottom],
+      return { mode: document.getElementById("app").dataset.mode, isWide, answered: answered?.map(Number) ?? null, isMoving: !!place && !!answered && [place.lat, place.lon].some((v, i) => Math.abs(v - answered[i]) > .0001), frame: { isOpen: window.nearLook.isMapOpen(), width: innerWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize), map: [map.left, map.top, innerWidth - map.right, innerHeight - map.bottom],
         cardLeft: card?.left ?? 0, cardFoot: card && !isWide ? modes.top - card.bottom : 0, modesFoot: isWide ? 0 : innerHeight - modes.bottom } };
     } };
 };
-// 地図・板・帯が、決まった所に在る。器ごとずれたら落とす
+// 地図・板・帯が、決まった所に在り、地図を押せる。器ごとずれるか、画面じゅうに何かがかぶさったら落とす
 //   狭い幅は、地図が画面いっぱいで、板は下の帯のすぐ上。幅 700 からは板が左に 320px、1024 からは 400px。上の帯は字の 2.75 倍
-const isFramed = ({ frame: { width, rem, map, cardLeft, cardFoot, modesFoot } }) => {
+const isFramed = ({ frame: { isOpen, width, rem, map, cardLeft, cardFoot, modesFoot } }) => {
   const expected = [width >= 1024 ? 400 : width >= 700 ? 320 : 0, width >= 700 ? 2.75 * rem : 0, 0, 0, 0, 0, 0];
-  return [...map, cardLeft, cardFoot, modesFoot].every((value, i) => Math.abs(value - expected[i]) < .6);
+  return isOpen && [...map, cardLeft, cardFoot, modesFoot].every((value, i) => Math.abs(value - expected[i]) < .6);
 };
 // 前の姿から後の姿へ、1 度だけ替わる。後の姿が出たあとで、前の姿へ戻るのは許さない。途中の姿を順に渡す
 const turnsOnce = (isBefore, isAfter) => { let hasTurned = false; return (r) => { if (isAfter(r)) { hasTurned = true; return true; } return !hasTurned && isBefore(r); }; };
@@ -76,7 +78,7 @@ const LOADING = "この場所を調べています", SEQUENCE = "点線は、散
 // 答えの字と、散歩道の 1 行と、番号
 const lookNote = () => {
   const { base, boxOf, textOf } = window.nearLook, card = boxOf(document.getElementById("card")), note = boxOf(document.getElementById("nearNote")), numbers = [...document.querySelectorAll(".near-mark")].map(boxOf).filter(Boolean);
-  return { ...base(), tall: document.getElementById("app").dataset.tall, lead: textOf("#gloss"), note: textOf("#nearNote"), numberCount: numbers.length, hasMarks: !!boxOf(document.querySelector(":not(.edge-mark) > .near-marks")),
+  return { ...base(), tall: document.getElementById("app").dataset.tall, lead: textOf("#gloss"), note: textOf("#nearNote"), numberCount: numbers.length, hasLine: !!document.querySelector(".near-marks__dots")?.checkVisibility() && document.querySelector(".near-marks__dots").points.length > 0, hasMarks: !!boxOf(document.querySelector(":not(.edge-mark) > .near-marks")),
     current: [...document.querySelectorAll(".near-mark[aria-current]")].filter((e) => e.checkVisibility()).map((e) => e.querySelector(".near-mark__n").textContent).join(),
     isNumberOpen: numbers.some((q) => q.top + 22 < (card?.top ?? innerHeight)), isNoteInCard: !!note && !!card && note.top >= card.top && note.bottom <= innerHeight };
 };
@@ -92,7 +94,7 @@ const lookLegend = () => {
   return { ...base(), label: legend.getAttribute("aria-label"), isShown: !!legendBox, names: [...legend.querySelectorAll("li")].map((e) => e.innerText.trim()).join(),
     expected: [[".near-dot--monument", "災害の碑"], [".near-dot--border", "土地の境目"], [".near-mark", "散歩道の目印"]].filter(([selector]) => isSeen(selector)).map(([, name]) => name).join(),
     hits: ["#heightKey > *", "#attrib", ".me", ".me-label", "#bar"].filter((selector) => { const box = boxOf(document.querySelector(selector)); return legendBox && box && isHit(box, legendBox); }).join(),
-    isSameColor: [...legend.querySelectorAll(".near-mark__n")].every((e) => mark && colorOf(e) === colorOf(mark)), hasHeight: !!boxOf(document.querySelector(".near-height-key")) };
+    isSameColor: [...legend.querySelectorAll(".near-mark__n")].every((e) => mark && colorOf(e) === colorOf(mark)), hasHeight: !!boxOf(document.querySelector(".near-height-key")), hasColor: !!boxOf(document.querySelector(".near-height")), hasMe: !!boxOf(document.querySelector(".me")) };
 };
 const countNames = (r) => (r.names ? r.names.split(",").length : 0);
 const waitFor = (page, fn, name, provide = null, timeout = 20000) => page.waitForFunction(fn, provide, { timeout }).catch(() => { throw new Error(`${name}（待っても、そうならない）`); });
@@ -352,8 +354,8 @@ addCase("碑の束を読めるまでと、読めなかったときは、席を�
 
 addFakeCase("「点線は、散歩道の順番です」は、番号か点線が見えているあいだだけ出る。遠ければ、いちばん近い目印の方角を言う", "富岡", async (page, _requests, replies) => {
   const FAR = "いちばん近い目印は、木場公園（西へ 430m）";
-  // まだ届いていないときは、番号も断りも無い。番号が見えていれば、断りも在る
-  const isNone = (r) => isFramed(r) && !r.note && !r.numberCount, isNumbered = (r) => isFramed(r) && r.mode === "near" && r.numberCount >= 1 && r.note === SEQUENCE;
+  // まだ届いていないときは、番号も点線も断りも無い。番号が見えていれば、断りも在る
+  const isNone = (r) => isFramed(r) && !r.note && !r.numberCount && !r.hasLine, isNumbered = (r) => isFramed(r) && r.mode === "near" && r.numberCount >= 1 && r.note === SEQUENCE;
   await waitAnswerShown(page); await provideBorder(page, "無い");
   const drawn = await watchDrawn(page, lookNote);
   await toNearby(page); await replies.waitForEnd();
@@ -378,7 +380,7 @@ addFakeCase("「点線は、散歩道の順番です」は、番号か点線が�
 addFakeCase("番号が 1 つも見えず、点線だけが見える所でも、「点線は、散歩道の順番です」と言う", "点線だけ", async (page, _requests, replies) => {
   const drawn = await watchDrawn(page, lookNote), isSaid = (r) => isFramed(r) && /^点線は、散歩道の順番です。いちばん近い目印は、.+（.+）$/.test(r.note);
   await waitAnswerShown(page); await toNearby(page); await replies.waitForEnd();
-  const r = await drawn.wait("点線が見えているのに、順番だと言っていない", isSaid, { isAllowed: turnsOnce((r) => isFramed(r) && !r.note, isSaid) });
+  const r = await drawn.wait("点線が見えているのに、順番だと言っていない", isSaid, { isAllowed: turnsOnce((r) => isFramed(r) && !r.note && !r.hasLine && !r.numberCount, isSaid) });
   // 場面に本当になったかだけを見るので、途中は見ない
   const line = await page.evaluate(() => { const l = document.querySelector(".near-marks__dots"), m = l.getScreenCTM(), pointList = [...l.points].map((p) => p.matrixTransform(m)), bottom = document.getElementById("card").getBoundingClientRect().top;
     return l.checkVisibility() && pointList.some((b, i) => { const a = pointList[i - 1]; return a && Math.min(a.x, b.x) < 0 && Math.max(a.x, b.x) > innerWidth && [a, b].every((p) => p.y > 80 && p.y < bottom); }); });
@@ -387,13 +389,16 @@ addFakeCase("番号が 1 つも見えず、点線だけが見える所でも、�
 }, { viewport: { width: 320, height: 568 } });
 
 addFakeCase("番号を押すと、そこがふつうの答えになり、番号は選ばれたまま残る", "富岡", async (page, _requests, replies) => {
-  await waitAnswerShown(page); await toNearby(page);
+  const number = "深川不動尊", at = { x: 8, y: 36 };
+  await waitAnswerShown(page);
+  const pressing = await watchPress(page, { selector: ".near-mark", text: number, at }); await toNearby(page);
   await waitFor(page, () => document.querySelectorAll(".near-mark").length === 8, "番号が出る");
   // 押す所の端のほうを押す。地図も同じ押しを受けると、目印から外れた所へ動いてしまう
   await page.evaluate(() => { window.taken = 0; window.glided = false; new MutationObserver(() => { glided = true; }).observe(document.getElementById("map"), { attributeFilter: ["data-sliding"] });
     document.getElementById("map").addEventListener("gotpointercapture", () => { taken++; }); });
+  await pressing.check("番号を押すまで");   // 次の click は、押せるまで待ってから押すので、かぶさっていても落ちない
   const drawn = await watchDrawn(page, lookNote);
-  await page.locator(".near-mark:visible", { hasText: "深川不動尊" }).click({ position: { x: 8, y: 36 } });
+  await page.locator(".near-mark:visible", { hasText: number }).click({ position: at });
   must(await page.evaluate(() => glided), "番号を押したとき、地図がすべらずに飛んだ");
   await waitFor(page, () => document.querySelector(".near-mark[aria-current]")?.innerText.startsWith("6"), "押した番号が選ばれる");
   await waitAnswerShown(page); await replies.waitForEnd();
@@ -442,13 +447,14 @@ addCase(`碑と境目の印を押すと、「ここ」は動かず、一覧の�
 for (const [width, height, scale] of [[844, 390, 1], [1280, 360, 1], [1280, 600, 1.5]])
 addFakeCase(`印を押すと、ボタンの陰に在った行が、3 つのボタンの上に出る（${width}×${height}${scale > 1 ? "・字 150%" : ""}）`, "富岡", async (page, _requests, replies) => {
   if (scale > 1) await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, scale);
-  await waitAnswerShown(page); await provideBorder(page, [80, 40]); await moveToAnswer(page, "東陽"); await moveToAnswer(page, "富岡"); await toNearby(page);
+  await waitAnswerShown(page); await provideBorder(page, [80, 40]); await moveToAnswer(page, "東陽"); await moveToAnswer(page, "富岡");
+  const pressing = await watchPress(page, { selector: ".near-dot--border", receiver: "#map" }); await toNearby(page);
   await waitFor(page, () => document.querySelector(".near-dot--border") && / 90m/.test(document.querySelector(".near-list__item:has(.near-list__mark--border)")?.textContent), "渡した境目の行");
   await replies.waitForEnd();
   const measure = () => {
     const row = document.querySelector(".near-list__item:has(.near-list__mark--border)").getBoundingClientRect(), list = document.querySelector(".stack");
     const card = document.getElementById("card"), scroller = card.scrollHeight > card.clientHeight + 1 && getComputedStyle(card).overflowY !== "visible" ? card : list;
-    return { ...window.nearLook.base(), top: row.top, bottom: row.bottom, from: scroller.getBoundingClientRect().top, to: document.querySelector(".act__row").getBoundingClientRect().top, current: !!document.querySelector(".near-list [aria-current] .near-list__mark--border") };
+    return { ...window.nearLook.base(), top: row.top, bottom: row.bottom, isShown: row.height > 0 && document.querySelector(".near-list__item:has(.near-list__mark--border) .near-list__mark--border").checkVisibility(), from: scroller.getBoundingClientRect().top, to: document.querySelector(".act__row").getBoundingClientRect().top, current: !!document.querySelector(".near-list [aria-current] .near-list__mark--border") };
   };
   // 行を、ボタンの陰に置く
   await page.evaluate(() => { const row = document.querySelector(".near-list__item:has(.near-list__mark--border)"), buttons = document.querySelector(".act__row").getBoundingClientRect();
@@ -456,10 +462,11 @@ addFakeCase(`印を押すと、ボタンの陰に在った行が、3 つのボ�
   const before = await page.evaluate(measure);   // 場面に本当になったかだけを見るので、途中は見ない
   must(!before.current && before.bottom > before.to + 10, `行が、ボタンの陰に無い（この検査が何も見ていない）: ${JSON.stringify(before)}`);
   const dot = await page.evaluate(() => { const r = document.querySelector(".near-dot--border").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await pressing.check("境目の印を押すまで");
   const drawn = await watchDrawn(page, measure);
   await page.mouse.click(dot.x, dot.y); await replies.waitForEnd();
   // 押す前は、置いた所のまま。選ばれたのに、陰に在る姿は許さない
-  const isBefore = (r) => isFramed(r) && !r.current && Math.abs(r.bottom - before.bottom) < 1, isRight = (r) => isFramed(r) && r.current && r.top >= r.from - 1 && r.bottom <= r.to + 1;
+  const isBefore = (r) => isFramed(r) && !r.current && Math.abs(r.bottom - before.bottom) < 1, isRight = (r) => isFramed(r) && r.current && r.isShown && r.top >= r.from - 1 && r.bottom <= r.to + 1;
   const after = await drawn.wait("境目の印を押しても、その行が選ばれないか、3 つのボタンの上に出ない", isRight, { isAllowed: turnsOnce(isBefore, isRight) });
   return `行の下 ${Math.round(before.bottom)} → ${Math.round(after.bottom)}（ボタンの上 ${Math.round(after.to)}）`;
 }, { viewport: { width, height } });
@@ -485,11 +492,11 @@ addFakeCase("番号の押せる広さの中でも、碑か境目の印のほう�
 for (const [placeName, width, height, kinds, land] of [["富岡", 390, 664, 3], ["豊洲", 390, 664, 1, { places: [TOYOSU], monuments: [] }], ["金沢", 320, 568, 2], ["金沢", 390, 664, 2]])
 addFakeCase(`印の説明は、見えている印の種類だけを並べ、ほかの物と重ならず、「地図」へ戻すと消える（${placeName}・幅 ${width}）`, placeName, async (page, _requests, replies) => {
   // 印と説明は、いつも同じ種類。説明が在るあいだは、何とも重ならず、色も地図の印と同じ
-  const isRight = (r) => isFramed(r) && r.names === r.expected && (!r.names || (r.isShown && !r.hits && r.isSameColor)), isEmpty = (r) => isRight(r) && !r.names && !r.isShown;
+  const isRight = (r) => isFramed(r) && r.names === r.expected && (!r.names || (r.isShown && r.hasMe && !r.hits && r.isSameColor)), isEmpty = (r) => isRight(r) && !r.names && !r.isShown;
   const drawn = await watchDrawn(page, lookLegend);
   await waitAnswerShown(page); await toNearby(page); await replies.waitForEnd();
   // 碑・境目・目印は、別々に届く。途中は、少なくてよいが、そろったら減らない。土地の高さの説明も、出たら消えない
-  const keepsHeight = turnsOnce((r) => !r.hasHeight, (r) => r.hasHeight), keepsNames = turnsOnce((r) => countNames(r) < kinds, (r) => countNames(r) === kinds);
+  const keepsHeight = turnsOnce((r) => !r.hasHeight && !r.hasColor, (r) => r.hasHeight && r.hasColor), keepsNames = turnsOnce((r) => countNames(r) < kinds, (r) => countNames(r) === kinds);
   const r = await drawn.wait("見えている印と説明が違うか、重なるか、色が違う", (r) => isRight(r) && countNames(r) === kinds && (placeName !== "金沢" || r.hasHeight), { isAllowed: (r) => isRight(r) && keepsHeight(r) && keepsNames(r) });
   await page.locator('#modes [data-mode="map"]').click(); await replies.waitForEnd();
   const isGone = (r) => isEmpty(r) && r.mode === "map";
@@ -499,15 +506,15 @@ addFakeCase(`印の説明は、見えている印の種類だけを並べ、ほ�
 
 addFakeCase("印の説明は、広い幅では出ない。幅を狭めると出て、広げると消える。一覧は、どちらでも出る", "富岡", async (page, _requests, replies) => {
   const look = () => {
-    const { base, boxOf } = window.nearLook, legend = document.getElementById("legend"), list = document.getElementById("nearList"), kinds = [".near-mark", ".near-dot--monument", ".near-dot--border"];
+    const { base, boxOf, middleOf } = window.nearLook, numbers = [...document.querySelectorAll(".near-mark:not([aria-current])")].map(boxOf).filter(Boolean), legend = document.getElementById("legend"), list = document.getElementById("nearList"), kinds = [".near-mark", ".near-dot--monument", ".near-dot--border"];
     return { ...base(), hasLegend: !!boxOf(legend), nameCount: legend.querySelectorAll("li").length, isListed: list.checkVisibility() && ["災害の碑", "土地の境目"].every((label) => list.innerText.includes(label)),
-      hasHint: !!boxOf(document.getElementById("mapHint")), kindCount: kinds.filter((selector) => document.querySelector(`#nearby ${selector}`)).length };
+      hasHint: !!boxOf(document.getElementById("mapHint")), kindCount: kinds.filter((selector) => document.querySelector(`#nearby ${selector}`)).length, canPoint: !numbers.length || numbers.map(middleOf).some(([x, y]) => document.elementFromPoint(x, y)?.closest(".near-mark")) };
   };
   const drawn = await watchDrawn(page, look);
   await waitAnswerShown(page); await toNearby(page); await replies.waitForEnd();
-  const isWideRight = (r) => isFramed(r) && r.isWide && !r.hasLegend && r.isListed, isNarrowRight = (r) => isFramed(r) && !r.isWide && r.hasLegend && r.nameCount === 3 && !r.hasHint;
+  const isWideRight = (r) => isFramed(r) && r.canPoint && r.isWide && !r.hasLegend && r.isListed, isNarrowRight = (r) => isFramed(r) && r.canPoint && !r.isWide && r.hasLegend && r.nameCount === 3 && !r.hasHint;
   await drawn.wait("広い幅で、印の説明が出ているか、印の意味の分かる一覧が無い", (r) => isWideRight(r) && !r.hasHint && r.kindCount === 3,
-    { isAllowed: turnsOnce((r) => isFramed(r) && !r.hasLegend && !r.hasHint, (r) => isWideRight(r) && !r.hasHint) });   // 一覧は、届くまで無い
+    { isAllowed: turnsOnce((r) => isFramed(r) && r.canPoint && !r.hasLegend && !r.hasHint && r.kindCount < 3, (r) => isWideRight(r) && !r.hasHint) });   // 一覧は、3 種類の印がそろうまで、そろわなくてよい
   // 番号に重ねると名が出るのは、広い幅だけ
   const pointAtNumber = async () => {
     const point = await page.evaluate(() => [...document.querySelectorAll(".near-mark:not([aria-current]):not([hidden])")].map((e) => e.getBoundingClientRect()).map((r) => [r.x + r.width / 2, r.y + r.height / 2]).find(([x, y]) => document.elementFromPoint(x, y)?.closest(".near-mark")));
@@ -531,14 +538,14 @@ addFakeCase("番号とごく近い所では「ここ」の点が上に出て、�
   const look = () => {
     const { base, boxOf, middleOf, isHit, isOnTop } = window.nearLook, me = document.querySelector(".me"), box = boxOf(me), center = box && middleOf(box), label = boxOf(document.querySelector(".me-label"));
     const markAt = box && document.elementFromPoint(...center)?.closest(".near-mark"), discs = [...document.querySelectorAll(".near-mark__n")].map(boxOf).filter(Boolean), disc = boxOf(document.querySelector(".near-mark[aria-current] .near-mark__n"));
-    return { ...base(), center, isTouching: !!box && discs.some((one) => isHit(one, box)), pressed: markAt?.innerText ?? "", isDotOnTop: !!box && isOnTop(me, center), isSliding: document.getElementById("map").hasAttribute("data-sliding"),
+    return { ...base(), center, numberCount: discs.length, isTouching: !!box && discs.some((one) => isHit(one, box)), pressed: markAt?.innerText ?? "", isDotOnTop: !!box && isOnTop(me, center), isSliding: document.getElementById("map").hasAttribute("data-sliding"),
       current: disc ? document.querySelector(".near-mark[aria-current] .near-mark__n").textContent : "", isNumberCovered: !!disc && isOnTop(me, middleOf(disc)), isLabelAbove: !!label && !!disc && label.bottom <= disc.top + 1 };
   };
   const drawn = await watchDrawn(page, look);
   await waitAnswerShown(page); await toNearby(page); await replies.waitForEnd();
   // 番号が出るまでは、点だけ。出たら、点が上で、押しは番号へ届く
   const isDotRight = (r) => isFramed(r) && r.isDotOnTop, isBeside = (r) => isDotRight(r) && r.isTouching && r.pressed.startsWith("6");
-  const { center } = await drawn.wait("「ここ」の点が、番号の下に隠れているか、押しが番号に届かない", isBeside, { isAllowed: turnsOnce((r) => isDotRight(r) && !r.isTouching, isBeside) });
+  const { center } = await drawn.wait("「ここ」の点が、番号の下に隠れているか、押しが番号に届かない", isBeside, { isAllowed: turnsOnce((r) => isDotRight(r) && !r.numberCount, isBeside) });
   await page.mouse.click(...center); await replies.waitForEnd();
   // すべり終わるまでは、点か 6 番の、どちらかが上に見える。両方が隠れる姿は許さない
   const isOn = (r) => isFramed(r) && r.current === "6" && !r.isSliding && !r.isNumberCovered && r.isLabelAbove, isMoving = (r) => isFramed(r) && (r.isSliding || r.current !== "6") && (r.isDotOnTop || r.pressed.startsWith("6"));
@@ -703,7 +710,7 @@ addFakeCase("ほかの見かたから替えると、前の色も、写真も、�
       { isAllowed: turnsOnce((r) => isFramed(r) && r.mode === previous, (r) => r.mode === m && hasNothingNear(r)) });
     await toNearby(page); await replies.waitForEnd();
     // 替わったら、前の色も写真も年代も 1 度も戻らない。番号と断りは、届くまで無くてよく、出たら消えない
-    const turn = turnsOnce((r) => isFramed(r) && r.mode === m, (r) => r.mode === "near" && hasNothingLeft(r)), keepsNumber = turnsOnce((r) => !r.number || !r.label, (r) => r.number > 0 && r.label > 0);
+    const turn = turnsOnce((r) => isFramed(r) && r.mode === m, (r) => r.mode === "near" && hasNothingLeft(r)), keepsNumber = turnsOnce((r) => !r.number && !r.label, (r) => r.number > 0 && r.label > 0);
     await drawn.wait(`${m}から「近く」へ替えたのに、前の物が残っているか、番号か断りが出ない`, (r) => r.mode === "near" && hasNothingLeft(r) && r.number > 0 && r.label > 0, { isAllowed: (r) => turn(r) && keepsNumber(r) });
     previous = "near";
   }
@@ -733,11 +740,11 @@ addFakeCase("答えの字と、地図の印が同じ方角に見え、印は「�
   const look = () => {
     const { base, boxOf, middleOf, textOf } = window.nearLook, dots = [...document.querySelectorAll("#nearby .near-dot")].map(boxOf).filter(Boolean), dot = dots[0], me = boxOf(document.querySelector(".me")), label = boxOf(document.querySelector(".me-label"));
     const isTouching = (k) => !!k && dot.left < k.right - 1 && k.left < dot.right - 1 && dot.top < k.bottom - 1 && k.top < dot.bottom - 1, [x, y] = dot && me ? middleOf(dot).map((v, i) => v - middleOf(me)[i]) : [0, 0];
-    return { ...base(), lead: textOf("#gloss"), count: dots.length, angle: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, px: Math.hypot(x, y), isTouching: !!dot && (isTouching(me) || isTouching(label)) };
+    return { ...base(), lead: textOf("#gloss"), count: dots.length, angle: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, px: Math.hypot(x, y), hasMe: !!me, isTouching: !!dot && (isTouching(me) || isTouching(label)) };
   };
   const drawn = await watchDrawn(page, look), actual = [], first = await page.evaluate(look), deviationOf = (r, degrees) => Math.abs((r.angle - degrees + 540) % 360 - 180);
   // 字が言う方角と、印の方角が合い、印は「ここ」の点にも札にも重ならない
-  const isMatching = (name, degrees) => (r) => isFramed(r) && r.lead === `いちばん近い土地の境目は、${name}へ 10m 先` && r.count === 1 && deviationOf(r, degrees) <= 46 && !r.isTouching;
+  const isMatching = (name, degrees) => (r) => isFramed(r) && r.lead === `いちばん近い土地の境目は、${name}へ 10m 先` && r.count === 1 && r.hasMe && deviationOf(r, degrees) <= 46 && !r.isTouching;
   let previousLead = first.lead, isPrevious = (r) => isFramed(r) && r.lead === first.lead;   // 初めの答えは、土地が決めた物。方角は、まだ見ない
   for (const [name, degrees] of [["北", 0], ["北東", 45], ["東", 90], ["南東", 135], ["南", 180], ["南西", 225], ["西", 270], ["北西", 315]]) {
     await provideBorder(page, [10 * Math.sin(degrees * Math.PI / 180), 10 * Math.cos(degrees * Math.PI / 180)]);
@@ -745,7 +752,7 @@ addFakeCase("答えの字と、地図の印が同じ方角に見え、印は「�
     const isBehind = (r) => isFramed(r) && r.isMoving && !r.count && [previousLead, `いちばん近い土地の境目は、${name}へ 10m 先`].includes(r.lead);
     let r; const isRight = isMatching(name, degrees);
     for (const place of ["帯広", "東陽"]) {
-      const isHere = (r) => isRight(r) && isAnswerOf(r, place), isLeaving = (r) => isPrevious(r) || isBehind(r) || (isFramed(r) && r.lead === LOADING && !r.isTouching);
+      const isHere = (r) => isRight(r) && isAnswerOf(r, place), isLeaving = (r) => isPrevious(r) || isBehind(r) || (isFramed(r) && r.lead === LOADING && !r.count);
       await moveToAnswer(page, place); await replies.waitForEnd();
       r = await drawn.wait(`${name}・${place}: 字と印の方角が違うか、印が「ここ」の点か札に重なる`, isHere, { isAllowed: turnsOnce(isLeaving, isHere) });
       previousLead = r.lead; isPrevious = isRight;
@@ -1013,7 +1020,7 @@ for (const [width, height, scale, isShown] of [[320, 480, 1, true], [320, 480, 1
         return { ...base(), isShown: !!box, kinds: legend.children.length, dot: isCovered(".me"), label: isCovered(".me-label"), stop: isCovered(".near-mark[aria-current] .near-mark__n") };
       };
       // 出さない大きさでは、1 度も出ない。出ているあいだは、点も札も選んだ番号も隠さない
-      const drawn = await watchDrawn(page, look), seen = [], isRight = (r) => isFramed(r) && (!r.isShown || (isShown && !r.dot && !r.label && !r.stop));
+      const drawn = await watchDrawn(page, look), seen = [], isRight = (r) => isFramed(r) && (r.isShown ? isShown && !r.dot && !r.label && !r.stop : !isShown || r.mode !== "near" || !r.kinds);   // 出す大きさで、説明が無くてよいのは、並べる種類がまだ 0 のときだけ
       for (const [placeName, hasStop, minKinds] of [["富岡", true, 3], ["金沢", false, 1]]) {
         await moveToAnswer(page, placeName); await toNearby(page); await repliesOf(page).waitForEnd();
         // 種類の数と、点と番号が在ることは、場面に本当になったかを見るだけ。途中は、まだ無くてよいが、その場所の説明が出たら消えない
@@ -1040,8 +1047,11 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
   await page.mouse.move(x, y); await page.mouse.down();
   for (let i = 1; i <= 40 && await page.locator("#legend li").count(); i++) await page.mouse.move(x, y + i * 100);
   await drawn.wait("見える印が 1 つも無いのに、印の説明が残っている", (r) => isRight(r) && !r.names, { isAllowed: isRight });
-  await page.mouse.move(x, y, { steps: 4 }); await page.mouse.up(); await replies.waitForEnd();
+  await page.mouse.move(x, y, { steps: 4 });
   await drawn.wait("戻すと、印の説明がまた出る", isFull, { isAllowed: turnsOnce(isRight, isFull) });
+  await page.mouse.up(); await replies.waitForEnd();
+  // 離すと境目を頼み直すので、答えが届くまで、境目の印と説明だけが一緒に消えてよい
+  await drawn.wait("離したあと、印の説明が残らない", isFull, { isAllowed: (r) => isFull(r) || (isRight(r) && r.names === "災害の碑,散歩道の目印") });
   await page.locator('#modes [data-mode="land"]').click(); await replies.waitForEnd();
   const isLand = (r) => isRight(r) && r.mode === "land";
   await drawn.wait("「成り立ち」の色の説明が、違う名で読まれる", isLand, { isAllowed: turnsOnce(isFull, isLand) });

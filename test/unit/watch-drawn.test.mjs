@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { passTime } from "../render/lib.mjs";
-import { findStrays, recordDrawn, tellStrays } from "../render/watch-drawn.mjs";
+import { createPressRule, findStrays, recordDrawn, tellStrays } from "../render/watch-drawn.mjs";
 
 const at = (top) => ({ save: top === null ? null : { left: 10, top, width: 56, height: 56, text: "☆保存", image: null } });
 const isRight = ({ save }) => save?.top === 100;
@@ -27,6 +27,13 @@ test("多いときは 3 つだけ言い、残りは数で言う", () => {
 test("自分で書いた読み方なら、読んだ物をそのまま言う", () => {
   const strays = findStrays({ log: [{ at: 0, seen: { isPressable: true } }, { at: 100, seen: { isPressable: false } }, { at: 350, seen: { isPressable: true } }], now: 900 }, (seen) => seen.isPressable);
   assert.equal(tellStrays(strays), '100〜350 ミリ秒に {"isPressable":false}');
+});
+test("押す物は、出るまでは無くてよく、1 度出たら、押せない姿も消えた姿も許さない。1 度も出なければ、そう分かる", () => {
+  const judge = (...steps) => { const rule = createPressRule(); return [steps.map((canPress) => rule.isAllowed({ canPress })), rule.isShown()]; };
+  assert.deepEqual(judge(null, null, true, true), [[true, true, true, true], true]);
+  assert.deepEqual(judge(null, false, true), [[true, false, true], true]);
+  assert.deepEqual(judge(true, null, true), [[true, false, true], true]);
+  assert.deepEqual(judge(null, null), [[true, true], false]);
 });
 
 // 時計を自分で進める検査で、途中の姿を読むこと。本物の描画を待てるかは、ブラウザでしか見られない。ここで見るのは、いつ、何回読むか
