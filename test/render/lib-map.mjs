@@ -49,8 +49,13 @@ export const isSaveFloating = ({ size = 56, right = 12, canRise = false } = {}) 
   && isNear(r.bottom, canRise && r.below > 114 ? Math.max(r.below, r.edge) + 4 : 114);
 // 答えの右: 板の右の端で、板の上の線のすぐ下
 export const isSaveInCard = (r) => !r.isFloating && isSaveUsable(r) && isNear(r.cardRight, 0) && isNear(r.cardTop, 1);
-// 開いてから、まだ出ていないあいだは、よい
-export const orHidden = (isRight) => (r) => r.width === undefined || isRight(r);
+// 途中の見張りに渡す。初めて出るまでは、まだ無くてよい（isYet）。1 度出たあとに消えたら落とす。前の姿を覚えるので、1 回の check に 1 つ作る
+export const onceShown = (isRight, isYet) => {
+  let isShown = false;
+  return (r) => { isShown ||= !isYet(r); return !isShown || isRight(r); };
+};
+// 開いてから、「保存」がまだ出ていないあいだは、よい
+export const orHidden = (isRight) => onceShown(isRight, (r) => r.width === undefined);
 // 「成り立ち」を選んだときだけ、地図に色が付く。
 export const toFormation = async (page) => {
   await pressSeat(page, "land", "成り立ち");
