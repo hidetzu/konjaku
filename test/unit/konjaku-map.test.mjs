@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMapBehavior } from "../../public/map/konjaku-map.js";
 import { longitude, latitude } from "../../public/domain/point/geo.js";
-import { creditTag } from "../../public/text/map-credit.js";
+import { tileCredit } from "../../public/text/map-credit.js";
 
 const ZOOM = 16, pointAt = (x, y) => ({ lon: longitude(x / 256, ZOOM), lat: latitude(y / 256, ZOOM) });   // 地図の画素の、その点
 const HERE = pointAt(1000 * 256 + 90.5, 2000 * 256 + 90.5), AWAY = pointAt(1010 * 256 + 90.5, 2000 * 256 + 90.5);
@@ -42,11 +42,11 @@ test("広さを渡すと、器の大きさによらず、割合で敷く。1 画
 });
 
 test("写真を見せているあいだだけ、出典を出す。絵が届く前も、1 枚も届かなくても出す", () => {
-  const { map, tiles, credit } = setUp(); assert.equal(credit(), "");
+  const { map, tiles, credit } = setUp(); assert.equal(credit(), null);
   map.moveTo(HERE); map.show({ photo: photoOf("1961") });
-  assert.equal(credit(), creditTag); for (const tile of tiles()) map.arrive(tile, "failed");
-  map.moveTo(AWAY); assert.equal(credit(), creditTag);
-  map.show({ photo: null }); assert.equal(credit(), "");
+  assert.deepEqual(credit(), { label: "出典 国土地理院", href: tileCredit.href }); for (const tile of tiles()) map.arrive(tile, "failed");
+  map.moveTo(AWAY); assert.deepEqual(credit(), { label: "出典 国土地理院", href: tileCredit.href });
+  map.show({ photo: null }); assert.equal(credit(), null);
 });
 
 test("端がタイルの境にちょうど重なると、1 対 1 は隣の列も頼み、広さを渡した形は頼まない", () => {

@@ -48,4 +48,16 @@ export const CASES = [{
     must(seen.length === total && seen.every(([isRead, isVisible]) => isRead === isVisible), `読めなかった枚が見えるか、読めた枚が見えない: ${JSON.stringify(seen)}`);
     return `${total} 枚のうち、読めない ${failed} 枚だけを隠す`;
   },
+}, {
+  name: "地図の部品: 出典に焦点が在るまま次の絵が届いても、出典は同じ物のまま", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  setup: open(() => false),
+  async check(page) {
+    await arrive(page);
+    await page.evaluate(() => { globalThis.credit = document.querySelector("konjaku-map a"); globalThis.credit.focus();
+      document.querySelector("konjaku-map").show({ photo: { key: "b", zoom: 16, urlAt: (...place) => "/__tile/b/" + place.join("/") } }); });
+    await page.waitForFunction(() => globalThis.arrived.key === "b" && globalThis.arrived.loaded === globalThis.arrived.total);
+    const now = await page.evaluate(() => ({ isSame: document.querySelector("konjaku-map a") === globalThis.credit, isFocused: document.activeElement === globalThis.credit }));
+    must(now.isSame && now.isFocused, `出典を作り直したか、焦点が外れた: ${JSON.stringify(now)}`);
+    return "同じ <a>・焦点も残る";
+  },
 }];

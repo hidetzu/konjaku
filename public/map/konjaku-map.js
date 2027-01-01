@@ -38,7 +38,7 @@ const layStretched = (frame, zoom) => layTiles(frame, zoom).map(({ x, y, left, t
 
 /**
  * @param {object} ports
- * @param {(shown: { tiles: Tile[], aimY: number | null, credit: string }) => void} ports.draw  いま要る絵の全部、印の高さ、出典。同じ 1 枚は、同じ物を渡す。もう在る絵は、この中で arrive を呼んでよい
+ * @param {(shown: { tiles: Tile[], aimY: number | null, credit: { label: string, href: string } | null }) => void} ports.draw  いま要る絵の全部、印の高さ、出典。同じ 1 枚は、同じ物を渡す。もう在る絵は、この中で arrive を呼んでよい
  * @param {() => Size} ports.measure  器の大きさ。覚えておくと、高さと印が一緒に替わったときに、要らない枚まで頼む
  * @param {(detail: PhotoArrive) => void} ports.tell
  */
@@ -106,6 +106,13 @@ const createPart = (className, style, ...inside) => {
   part.className = className; part.style.cssText = style; part.append(...inside);
   return part;
 };
+/** 出典のリンク。部品を使わない小さな地図も、ここから作る。見た目は、使う画面の CSS。 @param {{ label: string, href: string }} credit */
+const createCreditLink = ({ label, href }) => {
+  const link = document.createElement("a"), text = document.createElement("span");
+  link.className = "frame__cite"; link.href = href; link.target = "_blank"; link.rel = "noopener";
+  text.className = "frame__citeText"; text.textContent = label; link.append(text);
+  return link;
+};
 
 /**
  * 要素を登録する。2 回呼んでもよい。
@@ -122,7 +129,8 @@ const defineMap = () => {
     #images = new Map();
     #photoLayer = null;
     #marks = [];
-    #credit = null;
+    #creditBox = null;
+    #credit = null;   // いま出している出典
     #boxes = [];   // 下が絵、上が印と出典。重なりは、この 2 つの順だけで決まる。絵を足すときは、下へ
     #listening = null;
     #sizes = null;
@@ -136,8 +144,8 @@ const defineMap = () => {
       this.#photoLayer.dataset.layer = "photo";
       this.#marks = [createPart("me", "position:absolute;left:50%;transform:translate(-50%,-50%)")];
       if (label !== null) { this.#marks.push(createPart("me-label", "position:absolute", label)); }
-      this.#credit = createPart("", "pointer-events:auto");
-      this.#boxes = [createPart("", whole, this.#photoLayer), createPart("", `${whole};pointer-events:none`, ...this.#marks, this.#credit)];
+      this.#creditBox = createPart("", "pointer-events:auto"); this.#credit = null;
+      this.#boxes = [createPart("", whole, this.#photoLayer), createPart("", `${whole};pointer-events:none`, ...this.#marks, this.#creditBox)];
       this.append(...this.#boxes);
       this.#sizes = new ResizeObserver(() => this.#behavior.resize());
       this.#sizes.observe(this);
@@ -159,7 +167,9 @@ const defineMap = () => {
     reloadPhoto() { this.#behavior.reload(); }
 
     #draw({ tiles, aimY, credit }) {
-      if (this.hasAttribute("readonly") && this.#credit.innerHTML !== credit) this.#credit.innerHTML = credit;   // 同じなら書き直さない。焦点が飛ぶ
+      if (this.hasAttribute("readonly") && this.#credit !== credit) {   // 同じなら作り直さない。焦点が飛ぶ
+        this.#credit = credit; this.#creditBox.replaceChildren(...(credit ? [createCreditLink(credit)] : []));
+      }
       for (const mark of this.#marks) mark.style.top = aimY === null ? "50%" : `${aimY}px`;
       for (const tile of tiles) {
         const image = this.#images.get(tile) ?? this.#request(tile);
@@ -184,4 +194,4 @@ const defineMap = () => {
   });
 };
 
-export { createMapBehavior, defineMap };
+export { createCreditLink, createMapBehavior, defineMap };
