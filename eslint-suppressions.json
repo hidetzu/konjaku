@@ -86,7 +86,7 @@
   },
   "test/check/safety.mjs": {
     "no-warning-comments": {
-      "count": 19
+      "count": 17
     }
   },
   "test/check/saved.mjs": {

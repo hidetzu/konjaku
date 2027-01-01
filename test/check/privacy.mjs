@@ -154,22 +154,74 @@ const reportText = (missing, isGood) => missing.length ? bad(`/privacy: ${missin
   reportText(failures, "/privacy は、保存・共有・メールの約束を言っている");
 }
 
-// ---- 端末に残す物 ----
+// ---- 端末に残す物と、外へ頼む物 ----
+//   下の 3 つの表（残す口・頼む口・相手）を変えるときは、/privacy の文も直す。
+const SAME_TIME = "この表を変えるときは、/privacy の文も直す。";
+const stripComments = (f) => read(`public/${f}`).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
+const shipped = readdirSync(join(ROOT, "public"), { recursive: true }).map(String).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => [f, stripComments(f)]);
+// 表と、いま在る物の違い。どのファイルが、いくつのはずで、いくつ在るか
+const differ = (table, found) => [...new Set([...Object.keys(table), ...Object.keys(found)])].sort().filter((k) => table[k] !== found[k])
+  .map((k) => `${k} は、表では ${table[k] ?? 0}、実際は ${found[k] ?? 0}`);
+
 //   残す口を、コードから数える。増えたら、文を直してから、ここに足す。
 //   received-memory.js の 1 つは、受け取った件数。一覧がすぐ読んで消すので、残る物ではない。
 //   タブの控えは、いま 2 か所。地形と明治期は新しいほう、標高と写真と一帯の割合は前のほう。残す物は同じ（場所ごとの読んだ結果。このタブだけ）。
 //   使われ方の印を置く口は、いまの画面の物と、つなぐ前の新しい部品の 2 つ。置く物は同じ。つないだら、前のほうを消す。
-//   何が残るかは、画面を動かして見る（test/render/privacy.mjs）。
+//   何が残るかは、計算の検査が、全部の口を動かして見る。
 {
-  const failures = [], button = {}, keepingApi = { "infra/land.js": 1, "infra/measure/measure.js": 1, "infra/place/place-memory.js": 1, "infra/saved/received-memory.js": 1, "infra/saved/saved-places.js": 1, "infra/tab-cache.js": 1, "infra/usage/usage-sender.js": 1, "pages/theme.js": 1 };
-  const stripComments = (f) => read(`public/${f}`).replace(HTML_COMMENT, " ").replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
-  const all = readdirSync(join(ROOT, "public"), { recursive: true }).map(String).filter((f) => /\.(js|html)$/.test(f));
-  for (const f of all) {
-    const text = stripComments(f), count = text.match(/\bsetItem\(/g)?.length ?? 0;
-    if (count) button[f] = count;
+  const failures = [], found = {}, keepingApi = { "infra/land.js": 1, "infra/measure/measure.js": 1, "infra/place/place-memory.js": 1, "infra/saved/received-memory.js": 1, "infra/saved/saved-places.js": 1, "infra/tab-cache.js": 1, "infra/usage/usage-sender.js": 1, "pages/theme.js": 1 };
+  for (const [f, text] of shipped) {
+    const count = text.match(/\bsetItem\(/g)?.length ?? 0;
+    if (count) found[f] = count;
     const others = text.match(/document\.cookie|cookieStore|indexedDB|caches\.open|cache\.put|serviceWorker\.register|navigator\.storage|(?:local|session)Storage(?:\.(?!getItem|setItem|removeItem)\w+|\[[^\]]*\])\s*=[^=]/);
     if (others) failures.push(`${f} が、文に無い置き方で端末に残している: ${others[0]}`);
   }
-  if (JSON.stringify(Object.entries(button).sort()) !== JSON.stringify(Object.entries(keepingApi).sort())) failures.push(`端末に残す口が違う: ${JSON.stringify(button)}`);
-  reportText(failures, `/privacy の言う物のほかに、端末に残す口は無い（${all.length} ファイル）`);
+  const wrong = differ(keepingApi, found);
+  if (wrong.length) failures.push(`端末に残す口が違う: ${wrong.join("、")}。${SAME_TIME}`);
+  reportText(failures, `/privacy の言う物のほかに、端末に残す口は無い（${shipped.length} ファイル）`);
+}
+
+//   頼む口（通信する書き方）を数える。自分のサイトへの物も入る。1 つのファイルの中で相手だけを替えた形は、下の相手の表が見る。
+//   HTML の img などは、自分のサイトの物（「./」や「/」で始まる）を数えない。
+{
+  const failures = [], found = {}, sendingApi = {
+    "deep.html": 2, "index.html": 2, "saved.html": 2, "take.html": 2,   // 部品を頼み直す所。相手は、そのページに書いてある自分の部品
+    "infra/measure/measure-send.js": 1, "infra/usage/usage-sender.js": 2, "infra/saved/handoff-api.js": 2, "infra/static-json.js": 4, "pages/read-wide.js": 1, "map/near-late.js": 1,   // 自分のサイト
+    "infra/outside-reader.js": 2, "infra/verify.js": 4, "map/basemap-vector.js": 1, "map/basemap.js": 2, "pages/deep.js": 1,   // 国土地理院と防災科学技術研究所
+    "vendor/vector-tile-reader.js": 6,   // 借りた部品。いまの使い方では、ここから頼まない
+  };
+  const EXIT = new RegExp([
+    /\b(?:fetch|sendBeacon|XMLHttpRequest|WebSocket|WebSocketStream|WebTransport|EventSource|RTCPeerConnection|Image|Audio|Worker|SharedWorker|FontFace|importScripts)\b/,
+    /\bimport\(|\.src(?:set)?\b|setAttribute(?:NS)?\([^)]*["'`](?:src|srcset)["'`]|createElement\(\s*["'`](?:img|iframe|form|script|link|video|audio|object|embed)\b/,
+    /<(?:img|iframe|video|audio|object|embed|source|script|form)\b[^>]*?\s(?:src|srcset|data|action)\s*=(?!\s*["']?\.{0,2}\/(?!\/))/,
+    /\burl\(\s*["']?(?:\$|https?:|\/\/)|@import(?!\s+(?:url\(\s*)?["']?\.{0,2}\/(?!\/))/,
+  ].map((r) => r.source).join("|"), "g");
+  for (const [f, text] of shipped) { const count = text.match(EXIT)?.length ?? 0; if (count) found[f] = count; }
+  const wrong = differ(sendingApi, found);
+  if (wrong.length) failures.push(`外へ頼む口が違う: ${wrong.join("、")}。${SAME_TIME}`);
+  reportText(failures, `外へ頼む口は、表に在る ${Object.keys(sendingApi).length} ファイルだけ`);
+}
+
+//   相手の住所は、決めたファイルにだけ書く。頼む相手（場所を渡す）と、押すと開くだけの相手を分ける。開くだけの相手へ、場所を送らない。
+//   応答の字を描く相手を足すときは、esc() を通すか textContent で描く。
+//   見えないのは、字をつなげて作った住所。
+{
+  const failures = [], found = {}, asked = {
+    "cyberjapandata.gsi.go.jp": ["infra/verify.js", "map/basemap-vector.js"],   // 地図と写真
+    "maps.gsi.go.jp": ["infra/land/gsi-landform.js"],                            // 地形の区分
+    "msearch.gsi.go.jp": ["infra/place/gsi-address-search.js"],                  // 住所の検索
+    "mreversegeocoder.gsi.go.jp": ["infra/place/gsi-place-name.js"],             // 町の名前
+    "www.j-shis.bosai.go.jp": ["infra/land/ground.js"],                          // 地盤と揺れ
+  }, opened = {
+    "maps.gsi.go.jp": ["about.html", "index.html", "pages/deep.js"],             // 出典
+    "www.j-shis.bosai.go.jp": ["about.html"],                                    // 出典
+    "disaportal.gsi.go.jp": ["text/answer.js"],                                  // 重ねるハザードマップ。押すと、場所を渡す
+    "konjaku.hidetzu.work": ["about.html", "deep.html", "index.html", "privacy.html", "saved.html", "take.html", "terms.html"],   // 自分
+    "github.com": ["vendor/vector-tile-reader.js"],                              // 借りた部品の中の、説明の字
+  };
+  const table = Object.fromEntries([asked, opened].flatMap((one) => Object.entries(one).flatMap(([host, files]) => files.map((f) => [`${host}（${f}）`, 1]))));
+  for (const [f, text] of shipped) for (const [, host] of text.matchAll(/(?:https?:|["'`(=])\/\/([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)/g)) found[`${host}（${f}）`] = 1;
+  const wrong = differ(table, found);
+  if (wrong.length) failures.push(`相手の住所が違う: ${wrong.join("、")}。${SAME_TIME}`);
+  reportText(failures, `公開物が名指ししている外部の相手は、表のとおり（頼む ${Object.keys(asked).length}・開くだけ ${Object.keys(opened).length}）`);
 }

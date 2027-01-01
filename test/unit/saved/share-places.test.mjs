@@ -1,6 +1,7 @@
 // 保存した場所を渡す 2 つの道: どちらで渡せるか、渡せないときの言い分け。渡す字と、読み戻し。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { createSharePlaces, MAX_LINK_LENGTH } from "../../../public/application/saved/share-places.js";
 import { packPlaces, unpackPlaces } from "../../../public/infra/saved/places-text.js";
 import { SHARE } from "../../../public/text/answer.js";
@@ -75,4 +76,13 @@ test("渡す字: 圧縮できてもできなくても、同じ場所に戻る。
 test("渡す字: 読めない字は null。0 件とは言わない", async () => {
   const packed = await packPlaces(PLACES);
   for (const text of ["", "9abc", "1***", packed.slice(0, -12)]) assert.equal(await unpackPlaces(text), null, JSON.stringify(text));
+});
+
+test("合言葉で預ける字に入るのは、場所・町の名前・土地の区分・保存した時刻だけ。1 件に知らない欄が在っても、混ぜない", async () => {
+  const deposited = [], share = createSharePlaces({ origin: ORIGIN, pack: packPlaces, deposit: async (payload) => { deposited.push(payload); return { state: "issued", code: "ABCD2345", lifetimeSeconds: 300 }; } });
+  await share.issueCode([{ lat: 35.6717, lon: 139.7965, name: "甲の町", value: "旧水部", at: 1, meiji: "水面", memo: "知らない物", photo: "知らない物" }, { lat: 36.562, lon: 136.6625, name: "乙の町", value: "台地", at: 2, memo: "知らない物" }]);
+  assert.equal(deposited.length, 1);
+  assert.equal(deposited[0][0], "2");
+  // 読み戻す部品は知らない物を捨てるので、使わない
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(deposited[0].slice(1), "base64url"))), [[35.6717, 139.7965, "甲の町", "旧水部", 1, "水面"], [36.562, 136.6625, "乙の町", "台地", 2, null]], "預ける物を変えるときは、/privacy の文も直す。");
 });
