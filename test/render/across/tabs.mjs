@@ -23,9 +23,16 @@ for (const [name, inspect] of [
       for (let i = 0; i < 300; i++) if (!(await KonjakuSaved.change(localStorage, (list) => KonjakuSaved.add(list, { lat: 30 + i / 100, lon: 130 + side, at: i }))).ok) count++;
       return count;
     }, side)));
-    const count = await tabs[0].evaluate(() => KonjakuSaved.load(localStorage).list.length);
-    must(count === 601 && !failed.some(Boolean), `601 件のはずが ${count} 件（書けなかったと返したもの ${failed.join("・")}）`);
-    return "601 件";
+    must(!failed.some(Boolean), `書けなかったと返したもの ${failed.join("・")}`);   // 0 でも、消えていない証拠にはならない。相手の分を上書きしても、書けたと返る
+    // ほかのタブの書きは、遅れて届くことがある。両方のタブで、全部が読めるまで待つ。消えた物が在れば、そろわないので落ちる
+    const readMissing = (t) => t.evaluate(() => {
+      const { list } = KonjakuSaved.load(localStorage), missing = list.some(({ name }) => name === "浦安") ? [] : ["初めの 1 件"];
+      for (const side of [0, 1]) for (let i = 0; i < 300; i++) if (!list.some(({ lon, at }) => lon === 130 + side && at === i)) missing.push(`${side + 1} つめのタブの ${i + 1} 番`);
+      return missing.length ? `${missing.slice(0, 5).join("、")}${missing.length > 5 ? ` ほか ${missing.length - 5} 件` : ""} が無い` : `${list.length} 件`;
+    });
+    await waitUntil(async () => [`1 つめのタブでは、${await readMissing(tabs[0])}`, `2 つめのタブでは、${await readMissing(tabs[1])}`],
+      (seen) => seen.every((text) => text.endsWith("では、601 件")), { label: "両方のタブで、初めの 1 件と、足した 600 件がそろう" });
+    return "両方のタブで 601 件";
   }],
   ["保存を押してすぐ、ほかの画面へ移っても・閉じても残る（ほかのタブが順番を持ったまま）", async ({ open, map, sameItem }) => {
     const holder = await open("/about");
