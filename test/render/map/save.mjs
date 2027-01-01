@@ -3,7 +3,6 @@ import { NEXT_BASE, must, askLand, replyLandEdge, withMotion } from "../lib.mjs"
 import { onceShown, pressSeat, belowMark, answerPlace, isSamePlace, answerCatchesUp } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, PC, shouldSay } from "../lib-page.mjs";
 import { SAVED_KEY, pointNames, toPoint, waitForWrite, holdTurn, viewInTab, doneText, removedText } from "../lib-saved.mjs";
-import { openWhy } from "../lib-map.mjs";
 import { isAnswerVisible, changeText } from "../lib-page.mjs";
 import { LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
@@ -74,7 +73,6 @@ CASES.push(
       await waitAnswer(page);
       await whenShown(page, () => !document.getElementById("meiji").closest(".why__row").hidden);
       await openPage(page);
-      await openWhy(page);
       await page.waitForTimeout(400);
       const r = await page.evaluate(() => {
         const isVisible = (id) => !document.getElementById(id).closest(".why__row").hidden;
