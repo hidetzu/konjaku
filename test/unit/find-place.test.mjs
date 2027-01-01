@@ -19,6 +19,7 @@ const TABLE = [
   ["現在地を押す", find.askHere, { idle: "here", address: "here", here: "新しい here", choosing: "here", refused: "here" }],
   ["前の検索の返事（候補）", (f) => find.receiveAddress(f, oldAddress, OK, "金沢"), "同じ"],
   ["前の検索の返事（断り）", (f) => find.receiveAddress(f, oldAddress, UNREAD, "金沢"), "同じ"],
+  ["前の検索の返事（0 件）", (f) => find.receiveAddress(f, oldAddress, EMPTY, "金沢"), "同じ"],
   ["前の検索の返事。欄の字も替わった", (f) => find.receiveAddress(f, oldAddress, OK, "豊洲"), "同じ"],
   ["前の現在地が届く", (f) => find.receiveHere(f, oldHere), "同じ"],
   ["前の現在地がだめ", (f) => find.failHere(f, oldHere), "同じ"],
@@ -53,7 +54,7 @@ test("待っていた検索の返事は、候補か、答えのままの断り�
     const { state, notice } = reply(byAddress, answer);
     assert.deepEqual([state.kind, state.answer === answer, notice], ["refused", true, NOTICE]);
   }
-  for (const answer of [OK, EMPTY, UNREAD]) assert.deepEqual(find.receiveAddress(byAddress, byAddress.state, answer, "金沢市"), start);
+  for (const typed of ["金沢市", ""]) for (const answer of [OK, EMPTY, UNREAD]) assert.deepEqual(find.receiveAddress(byAddress, byAddress.state, answer, typed), start);
 });
 
 test("検索の断りのあとにまた出るのは、現在地を取れなかったことだけ", () => {
