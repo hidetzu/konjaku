@@ -10,7 +10,8 @@ const look = () => {
   const find = (selector) => document.querySelector(selector), boxOf = (element) => { const box = element?.checkVisibility() ? element.getBoundingClientRect() : null; return box?.width && box.height ? box : null; };
   const textOf = (selector) => (boxOf(find(selector)) ? find(selector).textContent : "");
   const isOnTop = (element, x, y) => { const before = element.style.pointerEvents; element.style.pointerEvents = "auto"; const isTop = element.contains(document.elementFromPoint(x, y)); element.style.pointerEvents = before; return isTop; };
-  if (!find("#app")) return null;   // 「くわしく」へ移ったあとの、別の画面
+  const isHtmlReady = () => document.readyState !== "loading", isMapScreen = () => !!find("#app");
+  if (!isHtmlReady() || !isMapScreen()) return null;
   const map = find("#map").getBoundingClientRect(), card = boxOf(find("#card")), tabs = find("#modes").getBoundingClientRect(), isWide = innerWidth >= 700;
   // 印ごとに、押す所。碑と境目は、絵の真ん中から 9px 外れた所。番号は、押せる広さの端（地図も同じ押しを受けると、番号から外れた所へ動くので、分かる）
   //   on は、押しが届く先。碑と境目の印は自分では受けず、下の地図が受ける。出典の、見えない押し代（札の外）と、番号の押せる広さは、印に重なることがある

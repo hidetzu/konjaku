@@ -85,7 +85,8 @@ const createNotice = (el, { onAction, onHold, onFocusLost }) => {
   };
   // 指は載せたままにならないので、見ない
   el.addEventListener("pointerenter", (event) => { if (event.pointerType !== "touch") { isHovered = true; reportHold(); } });
-  el.addEventListener("pointerleave", () => { isHovered = false; reportHold(); });
+  const leave = () => { isHovered = false; reportHold(); };
+  el.addEventListener("pointerleave", leave);
   el.addEventListener("focusin", () => { isFocused = true; reportHold(); });
   el.addEventListener("focusout", (event) => { isFocused = el.contains(event.relatedTarget); reportHold(); });
   el.addEventListener("click", (event) => { if (event.target.closest("button")) onAction(shown.key); });
@@ -106,6 +107,8 @@ const createNotice = (el, { onAction, onHold, onFocusLost }) => {
       reportHold();
       if (hadFocus) onFocusLost();
     },
+    /** マウスが、ページのどこかの物に入った。載せたまま中身を作り直すと、離れた合図が来ないことがあるので、画面がページ全体で聞いて渡す。 @param {Node} target */
+    notePointerOver(target) { if (!el.contains(target)) leave(); },
   };
 };
 
