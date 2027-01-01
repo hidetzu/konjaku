@@ -103,12 +103,26 @@ export const mailSubject = "今昔へのご意見・不具合報告";
 export const body = "見ていた場所：\r\n\r\n起きたこと：\r\n";
 export const mail = `mailto:${recipient}?subject=${encodeURIComponent(mailSubject)}&amp;body=${encodeURIComponent(body)}`;
 
+// メニューの項目。上から、この順に並ぶ。明るさだけは、行き先でなく選ぶ口なので、HTML で書く。
+const menuItems = [
+  { href: "./about", name: "このサイトについて" },
+  { html: `<label class="menu__theme" id="theme" hidden>明るさ
+          <select class="menu__select" id="themeSelect">
+            <option value="auto">端末に合わせる</option>
+            <option value="light">明るい</option>
+            <option value="dark">暗い</option>
+          </select>
+        </label>` },
+  { href: "./privacy", name: "プライバシーポリシー" },
+  { href: "./terms", name: "利用規約" },
+  { href: mail, name: "ご意見・不具合報告" },
+];
+
 export const band = ({ here, back, root: isRoot }) => {
-  const rowOf = (href, name) =>
-    `<a class="menu__item" href="${href}"${href === here ? ' aria-current="page"' : ""}>${name}</a>`;
   const current = (href) => (href === here ? ' aria-current="page"' : "");
+  const rowOf = ({ href, name }) => `<a class="menu__item" href="${href}"${current(href)}>${name}</a>`;
   const text = `<header class="brand">
-  <div class="brand__inner page">${back ? `
+  <konjaku-header class="brand__inner page">${back ? `
     <a class="phoneBack" id="phoneBack" href="${back[0]}">← ${back[1]}</a>` : ""}
     <a class="brand__name" href="./">
       <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
@@ -123,20 +137,10 @@ export const band = ({ here, back, root: isRoot }) => {
         <span class="menu__bars" aria-hidden="true"></span>
       </summary>
       <nav class="menu__panel" aria-label="サイトの案内">
-        ${rowOf("./about", "このサイトについて")}
-        <label class="menu__theme" id="theme" hidden>明るさ
-          <select class="menu__select" id="themeSelect">
-            <option value="auto">端末に合わせる</option>
-            <option value="light">明るい</option>
-            <option value="dark">暗い</option>
-          </select>
-        </label>
-        ${rowOf("./privacy", "プライバシーポリシー")}
-        ${rowOf("./terms", "利用規約")}
-        ${rowOf(mail, "ご意見・不具合報告")}
+        ${menuItems.map((item) => (item.html ?? rowOf(item))).join("\n        ")}
       </nav>
     </details>
-  </div>
+  </konjaku-header>
 </header>`;
   return isRoot ? text.replaceAll('="./', '="/') : text;
 };

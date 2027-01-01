@@ -27,16 +27,16 @@ const POINT = { lon: 139.7967, lat: 35.6553 };
 // くわしく画面を、偽の器で描く。返すのは、器の中身。replies は資料を読む口の返事で、渡さない物は、どれも読めない
 const openDeep = ({ replies = {}, landform, answerBorder, track = () => {} } = {}) => {
   const refuse = async () => { throw new Error("読めない"); };
-  const elements = {}, $ = (selector) => selector === "#hazard" ? null : (elements[selector] ??= createStub());
+  const elements = {}, counts = [], header = Object.assign(createStub(), { setSavedCount: (...given) => { counts.push(given); } }), $ = (selector) => selector === "#hazard" ? null : (elements[selector] ??= createStub());
   const page = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "text/words.js", "domain/point/geo.js", "text/answer.js", "application/land/answer-point.js", "map/map-range.js", "pages/deep/near.js", "pages/deep/ground.js", "pages/deep/photos.js", "pages/deep/why.js", "pages/deep.js"], { navigator: {},
-    URL, URLSearchParams, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: (id) => id === "doc" ? { querySelector: $ } : createStub() }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console,
+    URL, URLSearchParams, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: (id) => id === "doc" ? { querySelector: $ } : createStub(), querySelector: () => header }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console, customElements: createStub(), addEventListener() {},
     KonjakuPlaceArg: { mapUrl: () => "./", readPlace: () => ({ state: "ok", point: POINT }) },
     KonjakuStatic: { fetchFile: refuse },
   });
   const unread = async () => ({ state: "unreachable", value: null, reason: null }), answerPoint = () => ({ landform: landform ?? unread(), landCover: unread() });
   const draw = page.KonjakuDeep.createDeepPage({ answerPoint, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: replies.readLandArea ?? refuse, answerBorder: answerBorder ?? refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, findSoilAt: refuse, findForecastAt: refuse, readPlaceMemory: () => null, readSavedName: () => null, readLandCoverLegend: refuse, tilesUrl: "https://example.test", photoImages: PHOTO_IMAGES });
-  page.KonjakuDeep.start({ drawDeep: (...given) => draw(...given).catch(() => {}), track });
-  return { elements, page };
+  page.KonjakuDeep.start({ drawDeep: (...given) => draw(...given).catch(() => {}), track, savedPlaces: { load: () => ({ ok: true, list: [] }), watch() {} } });
+  return { elements, page, counts };
 };
 const until = async (isDone) => { for (let i = 0; i < 100 && !isDone(); i++) await new Promise((done) => setTimeout(done, 5)); await new Promise((done) => setTimeout(done, 5)); };
 
@@ -48,6 +48,10 @@ const sayAround = async (tiles) => {
   assert.equal(asked, 1, "一帯を数えていない（この検査が何も見ていない）");
   return elements["#aroundMiss"].textContent;
 };
+
+test("くわしく画面は、始めると、保存した件数を上の帯へ渡す", () => {
+  assert.deepEqual(openDeep().counts, [[0, "保存した場所 0 件"]]);
+});
 
 test("一帯のタイルを 1 枚も見ていなければ、何も言わない。見て色が無ければ、そう言う", async () => {
   assert.equal(await sayAround({ ok: 0, absent: 0, unreachable: 0 }), "");

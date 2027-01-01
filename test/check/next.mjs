@@ -218,12 +218,8 @@ else {
         if (JS === null) failures.push("色みを切り替える theme.js が無い");
         else {
           if (/#[0-9a-fA-F]{3,8}|rgba?\(/.test(JS)) failures.push("theme.js が色の値を持っている");
-          // **押しても何も起きない導線を置かない**（ADR 0026）。**動くまで出さない。**
-          if (!/\.hidden\s*=\s*false/.test(JS))
-            failures.push("theme.js が、⚠ 動くまで隠しておく形になっていない");
-          // **保存領域を触れない端末で落ちない**（プライベート窓）。
-          if ((JS.match(/try\s*\{/g) ?? []).length < 2)
-            failures.push("theme.js が、⚠ 保存領域を触れない端末を想定していない");
+          // 保存領域を触れない端末で落ちない（プライベート窓）。残すほうは、計算の検査が見る
+          if (!/try\s*\{/.test(JS)) failures.push("theme.js が、⚠ 保存領域を触れない端末を想定していない");
         }
         // **最初の描画より前に当てる**（でないと、一瞬だけ前の色みで描かれる）。
         for (const f of ["index.html", "about.html", "deep.html", "privacy.html",
@@ -357,8 +353,8 @@ else {
       const repeated = named.filter((tag, i) => named.indexOf(tag) !== i);
       if (repeated.length) failures.push(`${f}: 2 つ在る: ${repeated.join(" ")}`);
       if (/class="foot|foot\.css/.test(src)) failures.push(`${f}: ページの下の案内が戻っている`);
-      const order = ["infra/saved/saved-places.js", "pages/saved-count.js", "pages/menu.js"].map((js) => scriptsOf(src).indexOf(js));
-      if (order.some((i) => i < 0) || order[0] > order[1]) failures.push(`${f}: saved-places.js・saved-count.js・menu.js の読み込みが欠けているか、順が違う`);
+      const order = ["infra/saved/saved-places.js", "components/header/header.js", "pages/connect-header.js"].map((js) => scriptsOf(src).indexOf(js));
+      if (order.some((i) => i < 0)) failures.push(`${f}: 件数の控えか、上の帯の部品か、つなぐ所を読んでいない`);
     }
     failures.length
       ? bad(`上の帯か <head> か先読みの行がそろっていない: ${failures.join(" ／ ")}`)
@@ -380,7 +376,7 @@ else {
     if (noIndex.join() !== "404.html") failures.push(`noindex は 404.html だけのはず: ${noIndex.join(" ") || "無い"}`);
     const body = existsSync(join(NEXT, "404.html")) ? readFileSync(join(NEXT, "404.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "") : "";
     const js = [...body.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]).join(" ");
-    if (js !== "/pages/theme.js /pages/saved-count.js /pages/menu.js" || (body.match(/<script/g) ?? []).length !== 3) failures.push(`404.html が読むものが違う: ${js}`);
+    if (js !== "/pages/theme.js /entries/page-entry.js" || (body.match(/<script/g) ?? []).length !== 2) failures.push(`404.html が読むものが違う: ${js}`);
     if (!body.includes("リンクが古いか、URL が違うのかもしれません。地図から場所を選べます。")) failures.push("404.html に、次にできることの文が無い");
     if (!/<a class="entry__cta" href="\/">地図へ<\/a>/.test(body)) failures.push("404.html から地図へ行けない");
     failures.length

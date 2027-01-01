@@ -169,7 +169,7 @@ const differ = (table, found) => [...new Set([...Object.keys(table), ...Object.k
 //   使われ方の印を置く口は、いまの画面の物と、つなぐ前の新しい部品の 2 つ。置く物は同じ。つないだら、前のほうを消す。
 //   何が残るかは、計算の検査が、全部の口を動かして見る。
 {
-  const failures = [], found = {}, keepingApi = { "infra/land.js": 1, "infra/measure/measure.js": 1, "infra/place/place-memory.js": 1, "infra/saved/received-memory.js": 1, "infra/saved/saved-places.js": 1, "infra/tab-cache.js": 1, "infra/usage/usage-sender.js": 1, "pages/theme.js": 1 };
+  const failures = [], found = {}, keepingApi = { "infra/land.js": 1, "infra/measure/measure.js": 1, "infra/place/place-memory.js": 1, "infra/saved/received-memory.js": 1, "infra/saved/saved-places.js": 1, "infra/tab-cache.js": 1, "infra/theme-memory.js": 1, "infra/usage/usage-sender.js": 1 };
   for (const [f, text] of shipped) {
     const count = text.match(/\bsetItem\(/g)?.length ?? 0;
     if (count) found[f] = count;

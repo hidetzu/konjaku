@@ -17,7 +17,7 @@ import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuTap from "../map/tap.js";
 import * as KonjakuBack from "./back.js";
 import { createSavedSheet } from "./saved/share-sheet.js";
-import * as KonjakuStar from "./saved-count.js";
+import { connectHeader } from "./connect-header.js";
 import * as KonjakuSavedPhone from "./saved-phone.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
@@ -25,6 +25,7 @@ import * as KonjakuWhen from "../text/when.js";
 
 // 渡されるのは、入口が用意した部品。控えの読み書き、受け取った件数、別の端末へ渡す手順、計測、右の読み物の始まり
 const start = (parts) => {
+  const { drawSavedCount } = connectHeader(document.querySelector("konjaku-header"), { savedPlaces: parts.saved, writeTheme: parts.writeTheme });
   const $ = (id) => document.getElementById(id);
   const S = parts.saved;
   const { esc } = KonjakuEsc;
@@ -236,7 +237,7 @@ const start = (parts) => {
     const after = finishRemoving(notice, { result, place: r, undo, rowName: destination(r) });
     ({ notice } = after);
     fit();
-    KonjakuStar.render();   // 上の帯の件数。知らせ（storage）は、書いたタブには来ない
+    drawSavedCount();   // 上の帯の件数。知らせ（storage）は、書いたタブには来ない
     if (after.isRemoved && undoRow.li.isConnected) undoRow.a.focus();
   }
 
@@ -247,7 +248,7 @@ const start = (parts) => {
     if (!result) return;
     notice = finishRestoring(notice, { result, started });
     fit();
-    KonjakuStar.render();
+    drawSavedCount();
     if (result.ok) rows.find((x) => x.href === destination(undo.rec))?.a.focus();
   }
 

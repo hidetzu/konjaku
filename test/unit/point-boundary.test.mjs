@@ -113,7 +113,7 @@ const openDeep = async (query, isDone, kept = {}, reply = () => null) => {
   };
   const tab = { getItem: (key) => kept[key] ?? null, setItem: (key, text) => { keys.push(key); fields.push(...Object.keys(JSON.parse(text)).map((field) => `${key} ${field}`)); }, removeItem: () => {} };
   // 入口の形のまま動かす。まわりの画面の部品だけは読まない
-  const screens = ["pages/theme.js", "pages/back.js", "pages/menu.js", "pages/saved-count.js", "entries/deep-entry.js", "infra/measure/measure-send.js"];
+  const screens = ["pages/theme.js", "pages/back.js", "entries/deep-entry.js", "infra/measure/measure-send.js"];
   const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), { navigator: {},
     ...TEXT, URL, URLSearchParams, AbortSignal, performance, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
@@ -191,9 +191,9 @@ const createIndexPart = (name, reply = () => null) => {
   const lines = readFileSync(new URL("../../public/entries/index-entry.js", import.meta.url), "utf8").split("\n").filter((line) => /^(?:const |KonjakuMapWiring\.start\()/.test(line)), asked = [];
   let given = null;
   const page = loadScript([...filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("infra/")) && f !== "infra/measure/measure-send.js"), "pages/map-wiring.js"], { ...TEXT, URL, AbortSignal, console, performance, setTimeout, clearTimeout,
-    KonjakuTop: { start: (parts) => { given = parts; } }, KonjakuStar: {},
+    KonjakuTop: { start: (parts) => { given = parts; } },
     sessionStorage: createStore(), localStorage: createStore(), location: { search: "" }, fetch: async (url) => { asked.push(String(url)); return await reply(String(url)) ?? new Response("{}", { status: 404 }); } });
-  runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")} })()`, page);
+  runInContext(`(() => { const KonjakuTelemetry = {}, writeTheme = null; ${lines.join("\n")} })()`, page);
   assert.ok(given?.[name], `画面に ${name} が渡っていない`);
   return { asked, ask: given[name] };
 };
