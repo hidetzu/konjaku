@@ -1,5 +1,5 @@
-// 地図 <konjaku-map>。選んだ場所を真ん中に、空中写真と、その場所の ●、出典を置く。
-//   何枚届いたかを数で知らせる。答え、見かた、写真の住所、画面の幅は知らない。id を持たず、1 画面に何枚も置ける。
+// 地図 <konjaku-map>。選んだ場所を真ん中に、下地、空中写真、その場所の ●、出典を置く。
+//   何枚届いたかを数で知らせる。答え、見かた、写真と下地の住所、下地の描き方、画面の幅は知らない。id を持たず、1 画面に何枚も置ける。
 //   中は 2 つ。振る舞い（何を敷くか、どの返事を数えるか。DOM を知らない）と、要素（DOM に触るのはここだけ。決めない）。
 //   readonly は、利用者のクリック・指・矢印キーで動かない形。指はブラウザに任せ、ページの送りを止めない。画面からの頼みは効く。
 //   いまは、この形だけ。readonly の無い形の操作は、まだ無い。
@@ -17,6 +17,22 @@ import { centerWindow, layTiles, pixelAt } from "./map-range.js";
  * @typedef {{ width: number, height: number }} Size
  * @typedef {"pending" | "loaded" | "failed"} Arrival
  * @typedef {{ x: number, y: number, url: string, left: string, top: string, width: string, height: string, arrival: Arrival }} Tile
+ * @typedef {{ left: number, top: number, w: number, h: number, z: number, coveredTop: number, photoMode: boolean }} Range  映っている所（縮尺 z の画素）。coveredTop は、上から隠れている高さ。photoMode は、写真の下に居る
+ * @typedef {{ sentence: string, isProcessed: boolean }} BaseCredit
+ * @typedef {{ x: number, y: number, sentence: string }} MarkName  地図の上の印が、名を出している所（縮尺の画素）
+ * @typedef {object} Painter  下地の描き手。render は、置く・動かす・大きさを替えるの、どれでも呼ぶ。getStatus の答えが替わったら、作るときに渡した changed を呼ぶ
+ * @property {Element} surface  面
+ * @property {Element | null} text  字。面と 1 枚なら null
+ * @property {Element | null} water  水の所だけの絵。無ければ null
+ * @property {BaseCredit} credit
+ * @property {(range: Range) => void} render
+ * @property {() => void} colorScheme  画面の明暗が替わった
+ * @property {() => "pending" | "ok" | "unreachable"} getStatus
+ * @property {() => void} dispose
+ * @property {(isShown: boolean) => void} [setWaterVisible]  water が在れば、要る
+ * @property {(names: MarkName[]) => void} [excludeMarkNames]  同じ名の字を出さない
+ * @typedef {{ zoom: number, painters: ((ports: { changed: () => void }) => Painter)[] }} Base  painters は、使いたい順。読めなければ、次へ替える
+ * @typedef {{ credit: BaseCredit | null, hasLabels: boolean }} BaseChange  hasLabels は、字を、面と別に出しているか
  * @typedef {{ key: string, loaded: number, failed: number, total: number, center: Arrival }} PhotoArrive  center は、選んだ場所が乗っている 1 枚
  */
 
@@ -38,21 +54,64 @@ const layStretched = (frame, zoom) => layTiles(frame, zoom).map(({ x, y, left, t
 
 /**
  * @param {object} ports
- * @param {(shown: { tiles: Tile[], aimY: number | null, credit: { label: string, href: string } | null }) => void} ports.draw  いま要る絵の全部、印の高さ、出典。同じ 1 枚は、同じ物を渡す。もう在る絵は、この中で arrive を呼んでよい
+ * @param {(shown: { tiles: Tile[], aimY: number | null, credit: { label: string, href: string } | null, painter: Painter | null, isWaterShown: boolean }) => void} ports.draw  いま要る絵の全部、印の高さ、出典、下地。同じ 1 枚は、同じ物を渡す。もう在る絵は、この中で arrive を呼んでよい
  * @param {() => Size} ports.measure  器の大きさ。覚えておくと、高さと印が一緒に替わったときに、要らない枚まで頼む
  * @param {(detail: PhotoArrive) => void} ports.tell
+ * @param {(detail: BaseChange) => void} [ports.tellBase]  下地を出した、替えた、しまった
  */
-const createMapBehavior = ({ draw, measure, tell }) => {
-  let center = null, photo = null, span = null, aimY = null, size = null;   // size は、いま敷いてある大きさ
-  let tiles = new Map(), isRunning = false, isDrawing = false;
+const createMapBehavior = ({ draw, measure, tell, tellBase = () => {} }) => {
+  let center = null, photo = null, span = null, aimY = null, size = { width: 0, height: 0 };   // size は、いま敷いてある大きさ
+  let tiles = new Map(), isRunning = false, isDrawing = false, isPainting = false;
+  let base = null, painter = null, toldPainter = null, painterIndex = 0, coveredTop = 0, wantsWater = false, markNames = [];   // painterIndex は、外して付け直しても戻さない。読めなかった描き手を、もう一度は試さない
 
+  // 1 対 1 で映っている所。隠れていて測れないあいだは null
+  const findFrame = (zoom) => {
+    if (!center || !size.width || !size.height) return null;
+    const { x, y } = KonjakuGeo.position(center, zoom);
+    return { left: x * TILE - size.width / 2, top: y * TILE - (aimY ?? size.height / 2), ...size };
+  };
   const place = () => {
     if (!photo || !center) return [];
     if (span) return layStretched(centerWindow(pixelAt(center, photo.zoom), span), photo.zoom);
-    size = measure();
-    if (!size.width || !size.height) return [];   // 隠れていて、測れない
-    const { x, y } = KonjakuGeo.position(center, photo.zoom);
-    return layActualSize({ left: x * TILE - size.width / 2, top: y * TILE - (aimY ?? size.height / 2), ...size });
+    const frame = findFrame(photo.zoom);
+    return frame ? layActualSize(frame) : [];
+  };
+
+  const dropPainter = () => { painter?.dispose(); painter = null; };
+  const isLastPainter = () => painterIndex >= base.painters.length - 1;
+  const createPainter = (create) => {
+    let made = null;
+    made = create({ changed: () => {   // 描いている途中の知らせは、描き終えてから getStatus で見る
+      if (!isPainting && made && made === painter && !isLastPainter() && made.getStatus() === "unreachable") sync();
+    } });
+    try {
+      if (wantsWater && made.water) made.setWaterVisible(true);
+      if (markNames.length) made.excludeMarkNames?.(markNames);
+    } catch (error) { made.dispose(); throw error; }
+    return made;
+  };
+  // いまの描き手で描く。返すのは、次の描き手に替えるわけ。替えないなら null
+  const paint = (range) => {
+    const isUnread = () => !isLastPainter() && painter.getStatus() === "unreachable";
+    isPainting = true;
+    try {
+      painter ??= createPainter(base.painters[painterIndex]);
+      if (!isUnread()) painter.render(range);
+      return isUnread() ? "読めない" : null;
+    } catch (error) {
+      if (isLastPainter()) throw error;
+      return error;
+    } finally { isPainting = false; }
+  };
+  // 下地を描く。読めなければ、丸ごと次の描き手に替える。混ぜると、1 枚の地図に 2 つの描き方が並ぶ。最後の描き手の先は無い
+  const renderBase = () => {
+    const frame = base?.painters.length && !span && findFrame(base.zoom);
+    if (!frame) return;
+    const range = { left: frame.left, top: frame.top, w: frame.width, h: frame.height, z: base.zoom, coveredTop, photoMode: !!photo };
+    for (let reason = paint(range); reason; reason = paint(range)) {
+      console.warn("下地を、次の描き方に替えた", reason);
+      dropPainter(); painterIndex++;
+    }
   };
   const report = () => {
     if (!photo || !center) return;
@@ -63,6 +122,8 @@ const createMapBehavior = ({ draw, measure, tell }) => {
   };
   const sync = () => {
     if (!isRunning) return;
+    if (!span) size = measure();
+    renderBase();
     const next = new Map();
     for (const spot of place()) {
       const id = [photo.key, photo.zoom, spot.x, spot.y].join("/"), known = tiles.get(id);
@@ -70,19 +131,31 @@ const createMapBehavior = ({ draw, measure, tell }) => {
     }
     tiles = next;
     isDrawing = true;
-    try { draw({ tiles: [...tiles.values()], aimY, credit: toMapCredit({ hasPhoto: !!photo }) }); } finally { isDrawing = false; }
+    try { draw({ tiles: [...tiles.values()], aimY, credit: toMapCredit({ hasPhoto: !!photo }), painter, isWaterShown: wantsWater && !!painter?.water }); } finally { isDrawing = false; }
+    if (painter !== toldPainter) { toldPainter = painter; tellBase({ credit: painter?.credit ?? null, hasLabels: !!painter?.text }); }
     report();
   };
 
   return {
     /** 真ん中の場所。 @param {Point} point */
     moveTo(point) { center = point; sync(); },
-    /** 何を見せるか。渡した物だけが替わる。photo が null なら、写真をしまう。 @param {{ photo?: Photo | null, span?: Size | null }} next */
-    show(next) { ({ photo, span } = { photo, span, ...next }); sync(); },
-    /** 印の高さ。null なら、縦の真ん中。 @param {number | null} next */
-    setAim(next) { if (next !== aimY) { aimY = next; sync(); } },
+    /** 何を見せるか。渡した物だけが替わる。null なら、しまう。 @param {{ photo?: Photo | null, span?: Size | null, base?: Base | null }} next */
+    show(next) {
+      const before = base;
+      ({ photo, span, base } = { photo, span, base, ...next });
+      if (base !== before) { dropPainter(); painterIndex = 0; }
+      sync();
+    },
+    /** 印の高さ。null なら、縦の真ん中。covered は、上から隠れている高さ。そこに掛かる名は、下地が出さない。 @param {number | null} next */
+    setAim(next, covered = 0) { if (next !== aimY || covered !== coveredTop) { aimY = next; coveredTop = covered; sync(); } },
+    /** 下地の水を、面に重ねた色の上に出すか。 @param {boolean} next */
+    setWater(next) { if (next !== wantsWater) { wantsWater = next; if (painter?.water) painter.setWaterVisible(next); sync(); } },
+    /** 地図の上の印が、名を出している所。地図を引くたびに呼んでよい。 @param {MarkName[]} next */
+    setMarkNames(next) { if (JSON.stringify(next) !== JSON.stringify(markNames)) { markNames = next; painter?.excludeMarkNames?.(next); } },
+    /** 画面の明暗が替わった。 */
+    recolor() { painter?.colorScheme(); },
     /** 器の大きさが替わったかもしれない。替わっていなければ、何もしない。 */
-    resize() { const next = measure(); if (!span && (next.width !== size?.width || next.height !== size?.height)) sync(); },
+    resize() { const next = measure(); if (!span && (next.width !== size.width || next.height !== size.height)) sync(); },
     /** 読めなかった絵だけを、頼み直す。 */
     reload() { for (const [id, tile] of tiles) if (tile.arrival === "failed") tiles.delete(id); sync(); },
     /** 1 枚の返事。もう敷いていない 1 枚（前の年代、前の場所）の返事は捨てる。 @param {Tile} tile @param {Arrival} arrival */
@@ -94,7 +167,7 @@ const createMapBehavior = ({ draw, measure, tell }) => {
     /** 画面に付いた。付く前に頼まれた物も、ここから敷く。 */
     start() { isRunning = true; sync(); },
     /** 画面から外れた。敷いた絵は捨てる。頼まれたことは覚えていて、付け直したら敷き直す。 */
-    stop() { isRunning = false; tiles = new Map(); },
+    stop() { isRunning = false; tiles = new Map(); dropPainter(); },
   };
 };
 
@@ -122,6 +195,7 @@ const createCreditLink = ({ label, href }) => {
  *   label="…"       ● の上に出す札の字。無ければ ● だけ
  * イベント（親へは上がらない）:
  *   photo-arrive    頼んだときと、1 枚の返事のたびに出る。detail は PhotoArrive
+ *   base-change     下地を出した、次の描き方に替えた、しまった。detail は BaseChange
  */
 const defineMap = () => {
   if (customElements.get(TAG)) return;
@@ -132,16 +206,23 @@ const defineMap = () => {
     #creditBox = null;
     #credit = null;   // いま出している出典
     #boxes = [];   // 下が絵、上が印と出典。重なりは、この 2 つの順だけで決まる。絵を足すときは、下へ
+    #surface = null; #water = null; #text = null;   // 下地の 3 つの層
+    #painter = null;   // いま置いてある下地
     #listening = null;
     #sizes = null;
     #behavior = createMapBehavior({ draw: (shown) => this.#draw(shown), measure: () => ({ width: this.clientWidth, height: this.clientHeight }),
-      tell: (detail) => this.dispatchEvent(new CustomEvent("photo-arrive", { detail })) });
+      tell: (detail) => this.dispatchEvent(new CustomEvent("photo-arrive", { detail })),
+      tellBase: (detail) => this.dispatchEvent(new CustomEvent("base-change", { detail })) });
 
     connectedCallback() {
       const label = this.getAttribute("label"), whole = "position:absolute;inset:0";
       this.#listening = new AbortController();
-      this.#photoLayer = createPart("layer", `${whole};overflow:hidden`);
-      this.#photoLayer.dataset.layer = "photo";
+      [this.#surface, this.#water, this.#photoLayer, this.#text] = ["base", "base-water", "photo", "base-text"].map((name) => {
+        const layer = createPart("layer", `${whole};overflow:hidden`);
+        layer.dataset.layer = name;
+        return layer;
+      });
+      this.#painter = null;
       this.#marks = [createPart("me", "position:absolute;left:50%;transform:translate(-50%,-50%)")];
       if (label !== null) { this.#marks.push(createPart("me-label", "position:absolute", label)); }
       this.#creditBox = createPart("", "pointer-events:auto"); this.#credit = null;
@@ -159,14 +240,28 @@ const defineMap = () => {
 
     /** 真ん中の場所。 @param {Point} point */
     moveTo(point) { this.#behavior.moveTo(point); }
-    /** 何を見せるか。渡した物だけが替わる。span を渡すと、その広さ（タイルの画素）を器に合わせて伸ばす。無ければ 1 対 1。 @param {{ photo?: Photo | null, span?: Size | null }} next */
+    /** 何を見せるか。渡した物だけが替わる。span を渡すと、その広さ（タイルの画素）を器に合わせて伸ばす。無ければ 1 対 1。span を渡した地図には、まだ下地を敷けない。 @param {{ photo?: Photo | null, span?: Size | null, base?: Base | null }} next */
     show(next) { this.#behavior.show(next); }
-    /** 印の高さ（上の端から px）。null なら、縦の真ん中。span を渡した地図では、いつも真ん中。 @param {number | null} aimY */
-    setAim(aimY) { this.#behavior.setAim(aimY); }
+    /** 印の高さ（上の端から px）と、上から隠れている高さ。null なら、縦の真ん中。span を渡した地図では、いつも真ん中。 @param {number | null} aimY */
+    setAim(aimY, coveredTop) { this.#behavior.setAim(aimY, coveredTop); }
+    /** 下地の水を、面に重ねた色の上に出すか。 @param {boolean} isShown */
+    setWater(isShown) { this.#behavior.setWater(isShown); }
+    /** 地図の上の印が、名を出している所。同じ名の字を、下地は出さない。 @param {MarkName[]} names */
+    setMarkNames(names) { this.#behavior.setMarkNames(names); }
+    /** 画面の明暗が替わった。部品は、自分では聞かない。 */
+    recolor() { this.#behavior.recolor(); }
     /** 読めなかった絵だけを、頼み直す。 */
     reloadPhoto() { this.#behavior.reload(); }
 
-    #draw({ tiles, aimY, credit }) {
+    #draw({ tiles, aimY, credit, painter, isWaterShown }) {
+      if (this.#painter !== painter) {
+        this.#painter = painter;
+        this.#water.remove();   // 面を置き直すので、水も、下でその上へ置き直す
+        for (const [layer, part] of [[this.#surface, painter?.surface], [this.#water, painter?.water], [this.#text, painter?.text]]) layer.replaceChildren(...(part ? [part] : []));
+        if (painter) this.#photoLayer.before(this.#surface); else this.#surface.remove();
+        if (painter?.text) this.#photoLayer.after(this.#text); else this.#text.remove();
+      }
+      if (isWaterShown !== this.#water.isConnected) { if (isWaterShown) this.#surface.after(this.#water); else this.#water.remove(); }   // 空の層を、上に残さない
       if (this.hasAttribute("readonly") && this.#credit !== credit) {   // 同じなら作り直さない。焦点が飛ぶ
         this.#credit = credit; this.#creditBox.replaceChildren(...(credit ? [createCreditLink(credit)] : []));
       }
