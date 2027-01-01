@@ -46,7 +46,9 @@ const NO_RENDER = [/^docs\//, /^\.claude\//, /^[^/]+\.md$/, /^\.github\/ISSUE_TE
   /^test\/repository-check\.mjs$/, /^test\/source-live-check\.mjs$/, /^test\/png\.mjs$/, /^test\/answer-shape\.mjs$/,
   /^test\/vector-live-check\.mjs$/,
   // 触ったファイルから選んで流す、手元の道具。CI は使わない
-  /^test\/related\.mjs$/];
+  /^test\/related\.mjs$/,
+  // 文書の道と呼び名の一覧。静的検査だけが読む
+  /^test\/documents\.mjs$/];
 
 // **suite を名指しできるもの。**ここに無いものは全部に倒す。
 // **どちらの画面が読むかは、HTML を数えて決めた**（2026-08-22。hidetzu/konjaku#190）。

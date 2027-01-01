@@ -1,4 +1,4 @@
-// 名前、コメント、失敗の扱いの決まり（.claude/rules/javascript.md）と、部品の境目（.claude/rules/components.md）を見る。
+// コードの決まりのうち、名前、コメント、失敗の扱い、部品の境目を見る。
 //   いまある違反は eslint-suppressions.json に、ファイルごとの数で控えてある。増えた分だけ落ちる。
 //   減らしたときも、控えが古いと落ちる。npm run lint -- --prune-suppressions で、控えも減らす。
 
@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from "node:fs";
 const outsideNames = "fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|location|history|indexedDB";
 const outsideParts = "getElementById|ownerDocument|innerHTML|Storage|Konjaku";
 const outside = `/^(${outsideNames})$|${outsideParts}/`;
-const componentMessage = "部品は、渡された器の中だけを持つ。ページ全体、通信、URL、地図、端末の控えに触らない（.claude/rules/components.md）。";
+const componentMessage = "部品は、渡された器の中だけを持つ。ページ全体、通信、URL、地図、端末の控えに触らない（コードの決まり）。";
 const componentBoundary = [
   // document は、要素を作ることと、いまのフォーカスを見ることだけ。別の名に移すのもだめ。
   "MemberExpression[object.name='document']:not([computed=false][property.name=/^(createElement|createElementNS|createTextNode|createDocumentFragment|activeElement)$/])",

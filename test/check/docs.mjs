@@ -28,6 +28,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD_COMMENT, LINE_COMMENT, dropComment, listPublic, htmlFiles } from "./lib.mjs";
+import { ALL, DOC, skillPath } from "../documents.mjs";
 
 // **SPEC の「静的 N件」が、本当に N 件か。**
 //   上の検査は「空・0・書き方」だけを見ていて、**中身のずれは見ていなかった**。
@@ -42,7 +43,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   `--links-new` をもう一度回しており、そちらが **153 件**で落ちた。
 //   **黙って飛ばさない。**数えなかったことを、その場で名乗る。
 {
-  // **`docs/SPEC.md` に検査の件数を書かない**（2026-08-22。hidetzu/konjaku#184。Owner 判断）。
+  // **仕様に検査の件数を書かない**（2026-08-22。hidetzu/konjaku#184。Owner 判断）。
   //   **前は「SPEC の件数 == 実際の数」を見ていた。**その主張自体は正しかったが、
   //     **検査を 1 件足すたびに人が同じ行を書き換える**ことになり、
   //     **良い変更を並行して 2 本走らせると必ず競合した**（2026-08-22 に同じ日で 3 回）。
@@ -50,26 +51,26 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   // **守るものを置き換えた。**「直し忘れ」は、**書く場所を無くせば起きない。**
   //   代わりに **書き戻したら落ちる**ことと、**0 件で緑にしない**ことを見る。
   // **走った数は、この下で必ず名乗る**（数が読めなくなったわけではない）。
-  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
+  const spec = await readFile(join(ROOT, DOC.spec.path), "utf8").catch(() => "");
   const back = [/静的[^\n]*?\*\*\d+件\*\*/, /実描画[^\n]*?\*\*\d+件\*\*/,
                 /--group=(core|search)`?（\*\*\d+件\*\*/]
     .filter((re) => re.test(spec));
   back.length
-    ? bad(`docs/SPEC.md に検査の件数が書かれている（${back.length} か所）`
+    ? bad(`仕様に検査の件数が書かれている（${back.length} か所）`
         + "。⚠ 件数は走者が出力する。⚠ 書くと、⚠ **並行作業で必ず競合する**")
-    : ok("docs/SPEC.md に検査の件数が書かれていない（⚠ 数は走らせて数える）");
-  // **`docs/SPEC.md` に画面の寸法を書かない**（2026-08-22。Owner 判断）。
+    : ok("仕様に検査の件数が書かれていない（⚠ 数は走らせて数える）");
+  // **仕様に画面の寸法を書かない**（2026-08-22。Owner 判断）。
   //   **寸法は、画面を変えるたびに古くなる。****実際に古くなった**: hidetzu/konjaku#194 が
   //     `#era` と畳むボタンを消したのに、SPEC は「年代の箱の頭は細く保つ／開閉は記号だけ」と
   //     **言い続けていた**（4 幅で測って、**どの幅にも存在しなかった**）。
   //   **消すのは数字であって、主張ではない**（掟 §1）。「1 行に収める」「刻みは的にしない」は残す。
-  //   **いまの姿は検査が持ち、経緯は ADR / Issue が持つ**（`CLAUDE.md` 冒頭）。
-  //   **`44×44` は寸法ではなく決まり**なので、`px` を付けずに書く（`.claude/rules/css.md` と同じ字）。
+  //   **いまの姿は検査が持ち、経緯は ADR / Issue が持つ**（作業の決まり）。
+  //   **`44×44` は寸法ではなく決まり**なので、`px` を付けずに書く（CSS の決まりと同じ字）。
   const px = [...spec.matchAll(/[^\n。]{0,30}(?:\d+px|[xy]=-?\d+)[^\n。]{0,20}/g)].map((m) => m[0].trim());
   px.length
-    ? bad(`docs/SPEC.md に画面の寸法が書かれている（${px.length} か所）: ${px.slice(0, 3).join(" ／ ")}`
+    ? bad(`仕様に画面の寸法が書かれている（${px.length} か所）: ${px.slice(0, 3).join(" ／ ")}`
         + "。⚠ 寸法は画面を変えるたびに古くなる。⚠ **いまの姿は検査が持つ**")
-    : ok("docs/SPEC.md に画面の寸法が書かれていない（⚠ いまの姿は検査が持つ）");
+    : ok("仕様に画面の寸法が書かれていない（⚠ いまの姿は検査が持つ）");
 }
 
 // **住所検索の口を、2 か所に書かない**（2026-08-22。hidetzu/konjaku#181）。
@@ -205,7 +206,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 // 文書は誰も実行しないので、取り込み直しても数だけ古いまま残る。現物から数えて比べる。
 {
   head("SPEC の数が、配っている現物と合っているか");
-  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
+  const spec = await readFile(join(ROOT, DOC.spec.path), "utf8").catch(() => "");
   const read = async (f) => JSON.parse(await readFile(join(PUB, "data", f), "utf8"));
   const monumentCount = (await read("monument/all.json")).id.length;
   const countOf = (re, t) => Number(re.exec(t ?? "")?.[1]?.replace(/,/g, "") ?? NaN);
@@ -221,9 +222,9 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   ];
   const mismatches = compare.map(([name, re, actualItem]) => [name, countOf(re, spec), actualItem]).filter(([, writtenValue, actualValue]) => !(writtenValue === actualValue && actualValue > 0));
   mismatches.length
-    ? bad(`docs/SPEC.md の数が、現物と違う: ${mismatches.map(([name, writtenValue, actualValue]) =>
+    ? bad(`仕様の数が、現物と違う: ${mismatches.map(([name, writtenValue, actualValue]) =>
         `${name}（SPEC ${Number.isNaN(writtenValue) ? "に見つからない" : writtenValue} ／ 現物 ${actualValue}）`).join("、")}`)
-    : ok(`docs/SPEC.md の数は、配っている現物と合っている（${compare.length} つ）`);
+    : ok(`仕様の数は、配っている現物と合っている（${compare.length} つ）`);
 }
 
 // ============================================================
@@ -233,10 +234,10 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   字は、空白と記号も含めて数える。細かい値と手順は、使うコードのすぐ横に書く。
 {
   head("文書の長さ");
-  const limit = [["README.md", 1500], ["docs/SPEC.md", 6000], ["CONTRIBUTING.md", 2000], ["CLAUDE.md", 2000]];
+  const limit = [[DOC.readme, 1500], [DOC.spec, 6000], [DOC.contributing, 2000], [DOC.guide, 2000]];
   const exceeded = [], seen = [];
-  for (const [f, atMost] of limit) {
-    const t = await readFile(join(ROOT, f), "utf8").catch(() => null);
+  for (const [{ path, label: f }, atMost] of limit) {
+    const t = await readFile(join(ROOT, path), "utf8").catch(() => null);
     if (t === null) { exceeded.push(`${f} を読めない`); continue; }
     const n = [...t].length;
     seen.push(`${f} ${n}/${atMost} 字`);
@@ -259,16 +260,16 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
   const all = new Set(tracked), nameOnly = new Set(tracked.map((f) => f.split("/").pop()));
   // 無いと分かっていて挙げているもの。理由を添える。使われなくなったら、ここも落とす。
   const exceptions = new Map([
-    [".claude/skills/dispatch/SKILL.md " + "tmp/" + "brief-N.md", "使うときに作るファイル"],
-    [".claude/skills/ui-ux-review/SKILL.md compare.html", "使うときに作るファイル"],
-    ["CONTRIBUTING.md Node.js", "ソフトの名前"],
-    ["LICENSES.md style.js", "国土地理院が配っているファイル"],
-    ["LICENSES.md muni.js", "国土地理院が配っているファイル"],
+    [`${skillPath("dispatch")} ` + "tmp/" + "brief-N.md", "使うときに作るファイル"],
+    [`${skillPath("ui-ux-review")} compare.html`, "使うときに作るファイル"],
+    [`${DOC.contributing.path} Node.js`, "ソフトの名前"],
+    [`${DOC.licenses.path} style.js`, "国土地理院が配っているファイル"],
+    [`${DOC.licenses.path} muni.js`, "国土地理院が配っているファイル"],
     ...["peel.html", "peel3d.js", "share.js", "icon-192.png", "icon-512.png", "icon-maskable.png", "ogp-peel.png"]
-      .map((n) => [`LICENSES.md ${n}`, "権利の文書。直すのは別の変更で、Owner の判断"]),
+      .map((n) => [`${DOC.licenses.path} ${n}`, "権利の文書。直すのは別の変更で、Owner の判断"]),
     ...["icon-192.png", "icon-512.png", "icon-maskable.png", "ogp-peel.png"]
-      .map((n) => [`TRADEMARKS.md ${n}`, "権利の文書。直すのは別の変更で、Owner の判断"]),
-    ["THIRD_PARTY_NOTICES.md glfx.js", "使っているライブラリの中のファイル"],
+      .map((n) => [`${DOC.trademarks.path} ${n}`, "権利の文書。直すのは別の変更で、Owner の判断"]),
+    [`${DOC.notices.path} glfx.js`, "使っているライブラリの中のファイル"],
   ]);
   const classNames = /(?<![\w./@-])((?:\.\.?\/)*[\w.@-]+(?:\/[\w.@-]+)*\.(?:mjs|js|css|html|json|jsonc|jsonl|sql|yml|sh|toml|md|txt|xml|png|webp|webmanifest))(?![\w-])/g;
   const missingItems = [], used = new Set();
@@ -326,7 +327,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 }
 
 // ============================================================
-// docs/SPEC.md に空の強調が残っていないか
+// 仕様に空の強調が残っていないか
 // ============================================================
 // **`test/check.mjs` の「9. 画面の言葉」から逐語で移しただけ**
 //   （2026-08-25。hidetzu/konjaku#232 の 18 本目）。
@@ -344,14 +345,14 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 //   **書いてあったら落とすほう**は、上の「件数が書かれていない」検査が見る。
 //   **ここに残すのは、空の強調そのもの**（件数に限らず、置換の失敗は今後も起こりうる）。
 {
-  const spec = await readFile(join(ROOT, "docs", "SPEC.md"), "utf8").catch(() => "");
-  if (!spec) bad("docs/SPEC.md を読めない");
+  const spec = await readFile(join(ROOT, DOC.spec.path), "utf8").catch(() => "");
+  if (!spec) bad("仕様を読めない");
   else {
     const empty = [...spec.matchAll(/\*\*\s*\*\*/g)].length;
     empty
-      ? bad(`docs/SPEC.md に空の強調が ${empty} 箇所ある`
+      ? bad(`仕様に空の強調が ${empty} 箇所ある`
           + "（置換に失敗しても、文書は誰も実行しないので気づけない）")
-      : ok("docs/SPEC.md に空の強調は無い");
+      : ok("仕様に空の強調は無い");
   }
 }
 
@@ -412,7 +413,7 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
 
 // **規則が、実在しない画面の話をしていないか**（2026-09-05 に踏んだ）。
 //
-// **`.claude/rules/domain.md` は「`/peel` は…」と書き続けていた。**
+// **コードの決まりは「`/peel` は…」と書き続けていた。**
 //   **`/peel` は 2026-09-01 に降ろしている**（`docs/adr/0080`）。**4 日間、誰も気づかなかった。**
 // **古くなった規則は、コードより強く誤誘導する**（`CLAUDE.md` §5）。
 //
@@ -442,22 +443,25 @@ import { ROOT, PUB, ok, bad, warn, head, src , BLOCK_COMMENT, HTML_COMMENT, HEAD
     : ok(`規則の決めごとは、⚠ いま在る画面だけを指している（⚠ ${screen.size} 枚）`);
 }
 
-// CLAUDE.md は、どの作業でも読む短い文書。くわしい決まりは .claude/rules/ に置き、表から案内する。
+// 作業の決まりは、どの作業でも読む短い文書。くわしい決まりは .claude/rules/ に置き、表から案内する。
 //   表に載っていない決まりは、誰にも読まれない。だから、全部のファイルが載っていることを見る。
 {
-  head("CLAUDE.md の表に、.claude/rules/ の全部が載っているか");
-  const guide = await readFile(join(ROOT, "CLAUDE.md"), "utf8");
+  head("作業の決まりの表に、.claude/rules/ の全部が載っているか");
+  const guide = await readFile(join(ROOT, DOC.guide.path), "utf8");
   const ruleFiles = readdirSync(join(ROOT, ".claude/rules")).filter((f) => f.endsWith(".md"));
   const section = guide.split(/\n(?=## )/).find((s) => s.startsWith("## いつ、どれを読むか")) ?? "";
   const listed = new Set();
   for (const row of section.split("\n").filter((l) => l.startsWith("|")))
     for (const [, f] of row.matchAll(/\]\(\.claude\/rules\/([\w-]+\.md)\)/g)) listed.add(f);
 
+  const named = [...guide.matchAll(/\[([^\]:]+)(?:: [^\]]+)?\]\(([^)]+)\)/g)].map((m) => `${m[1]} ${m[2]}`);   // [呼び名: 中身](道)
   const problems = [
+    ...ALL.filter((d) => d !== DOC.guide && !named.includes(`${d.label} ${d.path}`)).map((d) => `${d.path} を「${d.label}」と呼ぶ案内が無い`),
+    ...ruleFiles.filter((f) => !ALL.some((d) => d.path === `.claude/rules/${f}`)).map((f) => `${f} の呼び名が、文書の一覧に無い`),
     ...ruleFiles.filter((f) => !listed.has(f)).map((f) => `${f} が表に無い`),
     ...[...listed].filter((f) => !ruleFiles.includes(f)).map((f) => `表の ${f} が無い`),
   ];
-  if (!listed.size || !ruleFiles.length) bad("CLAUDE.md の表か .claude/rules/ を読めていない（この検査が何も見ていない）");
-  else if (problems.length) bad(`CLAUDE.md の表と .claude/rules/ が合わない: ${problems.join("、")}`);
-  else ok(`.claude/rules/ の ${ruleFiles.length} ファイルが、全部 CLAUDE.md の表に載っている`);
+  if (!listed.size || !ruleFiles.length) bad("作業の決まりの表か .claude/rules/ を読めていない（この検査が何も見ていない）");
+  else if (problems.length) bad(`作業の決まりの表と .claude/rules/ が合わない: ${problems.join("、")}`);
+  else ok(`.claude/rules/ の ${ruleFiles.length} ファイルが、全部 作業の決まりの表に載っている`);
 }

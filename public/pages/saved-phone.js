@@ -18,7 +18,7 @@ function fit() {
   else { sheet.removeAttribute("role"); sheet.removeAttribute("aria-modal"); }
 }
 
-// Esc は「閉じる」と同じ。幕を押しても閉じない（docs/SPEC.md）。
+// Esc は「閉じる」と同じ。幕を押しても閉じない（仕様）。
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !e.isComposing && !scrim.hidden) document.getElementById("codeClose").click();
 });

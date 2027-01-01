@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../check/lib.mjs";
+import { DOC } from "../documents.mjs";
 import { compareMoved, comparePromises, findTouches } from "../../scripts/review-diff.mjs";
 
 const files = (o) => new Map(Object.entries(o));
@@ -58,7 +59,7 @@ test("移しただけの道具: 動いたファイルの道を書いた字は、
 
 test("人に聞く物: 文書や設定は道で、画面の字と CSS は値で見つけ、移しただけやコメントだけなら言わない", () => {
   const labels = (a, b) => findTouches(files(a), files(b)).map((t) => t.label);
-  const paths = { "docs/SPEC.md": "文書", "LICENSES.md": "ライセンス", "public/privacy.html": "/privacy", "public/terms.html": "/terms", ".claude/rules/a.md": "AI への指示と設定", ".github/workflows/check.yml": "CI",
+  const paths = { [DOC.spec.path]: "文書", [DOC.licenses.path]: "ライセンス", "public/privacy.html": "/privacy", "public/terms.html": "/terms", ".claude/rules/a.md": "AI への指示と設定", ".github/workflows/check.yml": "CI",
     "package.json": "部品の一覧", "wrangler.jsonc": "サーバーの設定", "migrations/0001.sql": "データベース", "public/_headers": "配信の設定", "public/data/walk.json": "配るデータ" };
   for (const [f, label] of Object.entries(paths)) assert.ok(labels({ [f]: "1" }, { [f]: "2" }).includes(label), f);
   assert.deepEqual(labels({ "public/a.js": "say(\"読めない\"); // 前" }, { "public/x/a.js": "say(\"読めない\"); // 後" }), []);

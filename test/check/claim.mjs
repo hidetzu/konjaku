@@ -24,6 +24,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { ROOT, PUB, SITE, ok, bad, head, src, htmlFiles, HTML_COMMENT, BLOCK_COMMENT, LINE_COMMENT, listPublic } from "./lib.mjs";
+import { DOC, nameOf } from "../documents.mjs";
 import { loadScript } from "../unit/lib.mjs";
 
 head("名乗り");
@@ -121,11 +122,11 @@ head("名乗り");
   const entry = loaded("name"), name = loaded("byHandoffCode");
   if (!sandbox.includes(`<span>${entry}</span>`)) failures.push(`/saved の入口のボタンが「${entry}」でない`);
   if (!/id="byCode"[^>]*>\s*<span id="byCodeText" data-say="byHandoffCode">/.test(sandbox)) failures.push("/saved の送るボタンが、SHARE の「合言葉で」を出していない");
-  const fetchCount = { "public/take.html": 2, "public/privacy.html": 2, "public/about.html": 1, "docs/SPEC.md": 1 };
+  const fetchCount = { "public/take.html": 2, "public/privacy.html": 2, "public/about.html": 1, [DOC.spec.path]: 1 };
   for (const [f, count] of Object.entries(fetchCount)) {
     const text = await read(f), present = text.split(`「${name}」を押`).length - 1;
-    if (present !== count) failures.push(`${f} に「${name}」が ${present} か所（${count} か所のはず）`);
-    if (text.includes(`「${entry}」を押`)) failures.push(`${f} が、「${entry}」を押すと送るように言っている`);
+    if (present !== count) failures.push(`${nameOf(f)} に「${name}」が ${present} か所（${count} か所のはず）`);
+    if (text.includes(`「${entry}」を押`)) failures.push(`${nameOf(f)} が、「${entry}」を押すと送るように言っている`);
   }
   const path = (await read("public/take.html")).split(`「${entry}」の「${name}」`).length - 1;
   if (path !== 2) failures.push(`/take に、入口からの道が ${path} か所（2 か所のはず）`);
@@ -185,13 +186,13 @@ head("名乗り");
   const failures = [];
   const screen = await read("public/about.html"), pageVersion = version(screen);
   if (pageVersion.length !== 1) failures.push(`public/about.html の版が ${pageVersion.length} か所（1 か所のはず）`);
-  for (const f of ["README.md", "docs/SPEC.md"]) {
+  for (const f of [DOC.readme.path, DOC.spec.path]) {
     const present = version(await read(f));
-    if (present.length) failures.push(`${f} に版が書いてある: ${present.join("・")}（版は public/about.html にだけ書く）`);
+    if (present.length) failures.push(`${nameOf(f)} に版が書いてある: ${present.join("・")}（版は public/about.html にだけ書く）`);
   }
-  for (const f of ["public/about.html", "README.md", "docs/SPEC.md"]) {
+  for (const f of ["public/about.html", DOC.readme.path, DOC.spec.path]) {
     const present = level(await read(f));
-    if (present.length) failures.push(`${f} が段の名前を名乗っている: ${present.join("・")}`);
+    if (present.length) failures.push(`${nameOf(f)} が段の名前を名乗っている: ${present.join("・")}`);
   }
   failures.length ? bad(`版の名乗り: ${failures.join(" ／ ")}`)
     : ok(`版を名乗るのは public/about.html の 1 か所だけ（${pageVersion[0]}）。README と SPEC には無い`);
@@ -204,7 +205,7 @@ head("名乗り");
 // 2026-08-23 に、「送らない」ほうだけを書いて、届くほうを落としたことが在る。送る時・届く先・数えていることは、消えたら落とす。
 {
   head("README の「場所の扱い」に、送る時・届く先・数えていることが在る");
-  const rd = await readFile(join(ROOT, "README.md"), "utf8");
+  const rd = await readFile(join(ROOT, DOC.readme.path), "utf8");
   // 文で切ってから見る。別々の文に散っていると「言っている」とは言えない
   const ss = rd.split(/[。\n]/).map((t) => t.trim()).filter(Boolean);
   const has = (...res) => ss.some((t) => res.every((re) => re.test(t)));
@@ -227,7 +228,7 @@ head("名乗り");
   ]), "README に、Cookie を使わないことと、使われ方を数えていることが在る");
 }
 
-// ── IP から作った値を、SECURITY.md と SPEC も黙っていないか ──────────
+// ── IP から作った値を、安全の説明と仕様も黙っていないか ──────────
 // **`server/handoff.js` は、試した回数を数えるために、接続元 IP から作った値を D1 に置く。**
 //   **「IP を保存しない」とだけ書くと、読む人は何も置いていないと思う。**
 // **コードが置かなくなったら、この検査も直す**（片方だけ古くしない）。
@@ -237,8 +238,8 @@ head("名乗り");
   if (!put) bad("server/handoff.js が接続元を読んでいない（⚠ 文書とこの検査を直す）");
   // **置くことは、言い回しが文書ごとに違う**ので、1 つずつ持つ（「SHA-256」の字が在るだけでは足りない）。
   for (const [f, mustPlace] of [
-    ["SECURITY.md", /接続元IPと時刻から作った値（SHA-256）を、回数と一緒にD1に置く。/],
-    ["docs/SPEC.md", /置くもの:`SHA-256\(接続元IP＋窓の開始時刻\)`・回数・窓が終わる時刻（D1の`handoff_attempt`）/],
+    [DOC.security.path, /接続元IPと時刻から作った値（SHA-256）を、回数と一緒にD1に置く。/],
+    [DOC.spec.path, /置くもの:`SHA-256\(接続元IP＋窓の開始時刻\)`・回数・窓が終わる時刻（D1の`handoff_attempt`）/],
   ]) {
     const text = (await readFile(join(ROOT, f), "utf8")).replace(/[⚠*\s]/g, "");
     const failures = [
@@ -247,23 +248,23 @@ head("名乗り");
       [/いつまでに消えるかは(約束できない|言えない)/, "いつ消えるか"],
     ].filter(([re]) => !re.test(text)).map(([, n]) => n);
     if (/IPアドレスを保存せず|識別子も使わない|Refererも止めてある|表は1つだけ/.test(text)) failures.push("⚠ 古い言い切りが残っている");
-    if (f === "SECURITY.md" && text.includes("`/t`")) failures.push("⚠ 廃止した /t が残っている");
-    failures.length ? bad(`${f}: ${failures.join("、")}`) : ok(`${f} が、⚠ IP から作った値と、⚠ 言えないことを書いている`);
+    if (f === DOC.security.path && text.includes("`/t`")) failures.push("⚠ 廃止した /t が残っている");
+    failures.length ? bad(`${nameOf(f)}: ${failures.join("、")}`) : ok(`${nameOf(f)} が、⚠ IP から作った値と、⚠ 言えないことを書いている`);
   }
 }
 
-// ── 計測に何を付け、何を付けないかを、SECURITY.md と SPEC が言っているか ──────────
+// ── 計測に何を付け、何を付けないかを、安全の説明と仕様が言っているか ──────────
 // **「Cookie は使わない」「Referer を送らない」だけだと、計測に何も付いていないと読める**
 //   （2026-12-22。hidetzu/konjaku#562 のレビュー）。付けるもの（訪問の印）と、付けないもの（Referer）を 1 対で見る。
 // **動きは `public/infra/measure/measure-send.js` と `test/check/safety.mjs` が見ている。**ここは文書が黙っていないかだけ。
 {
   head("計測に付けるもの・付けないものを、文書が言っている");
   for (const [f, message, caseName] of [
-    ["SECURITY.md", /計測には、端末の中で作った訪問の印を付ける（日が変わると別の印になる）/, "計測に訪問の印を付けること"],
-    ["docs/SPEC.md", /計測の要求にはRefererを付けない/, "計測の要求に Referer を付けないこと"],
+    [DOC.security.path, /計測には、端末の中で作った訪問の印を付ける（日が変わると別の印になる）/, "計測に訪問の印を付けること"],
+    [DOC.spec.path, /計測の要求にはRefererを付けない/, "計測の要求に Referer を付けないこと"],
   ]) {
     const text = (await readFile(join(ROOT, f), "utf8")).replace(/[⚠*\s]/g, "");
-    message.test(text) ? ok(`${f} が、⚠ ${caseName}を書いている`) : bad(`${f}: ${caseName}が無い`);
+    message.test(text) ? ok(`${nameOf(f)} が、⚠ ${caseName}を書いている`) : bad(`${nameOf(f)}: ${caseName}が無い`);
   }
 }
 
