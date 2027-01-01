@@ -243,3 +243,9 @@ export const createFakeSavedPlaces = (places) => {
     changeFromOtherTab: (changeList, { isTold = true } = {}) => { write(changeList); if (isTold) for (const tell of listeners) tell(); },
   };
 };
+
+/** 画面へ渡す控え。検査が中身（savedPlaces）を書いたときだけ、作り物。書かなければ、本物を開く。 */
+export const openSavedPlaces = (openReal) => {
+  const given = globalThis.fakeLand.savedPlaces;
+  return given ? globalThis.fakeSavedPlaces = createFakeSavedPlaces(given) : openReal();
+};

@@ -36,7 +36,23 @@ const selectSubmode = (selection, mode, submode) => ({ ...selection, mode, submo
 /** 写真の年代を選ぶ。ほかは替えない。 @returns {Selection} */
 const selectEra = (selection, eraKey) => ({ ...selection, eraKey });
 
-// ボタンが 5 つのあいだの橋。画面の印と、タブの覚えには、この名を使う
+/** @typedef {"ok" | "absent" | "unreachable" | "pending"} PastState  その点の答え。届いていなければ pending */
+/** 「昔」を押したとき。前に選んだ物。まだ無ければ、明治期（無いと分かっていて、写真が在るときだけ写真）を、選んだ物にする。
+ * @param {Selection} selection @param {{ meiji: PastState, photo: PastState }} states @returns {Selection} */
+const selectPast = (selection, { meiji, photo }) =>
+  selectSubmode(selection, "past", selection.submodes.past ?? (meiji === "absent" && photo === "ok" ? "photo" : "meiji"));
+/** その場所の「昔」で出す物。選んだ物が無いと分かり、もう片方が在るときだけ、そちら。選んだ物は替えない。
+ *   写真が無ければ、明治期を読めないときも明治期へ移る。写真が無いことは断りが、読めないことは見出しが言う。
+ *   isHeld は、返事を待つあいだに押されたか。待っているあいだに押された明治期は、あとから写真に替えない。写真は、無ければ出せる物が無いので替える。
+ * @param {Selection} selection @param {{ meiji: PastState, photo: PastState }} states @param {{ isHeld?: boolean }} [now] @returns {"meiji" | "photo"} */
+const findPastToShow = ({ submodes: { past = "meiji" } }, { meiji, photo }, { isHeld = false } = {}) =>
+  past === "photo" ? (photo === "absent" && (meiji === "ok" || meiji === "unreachable") ? "meiji" : "photo")
+    : meiji === "absent" && photo === "ok" && !isHeld ? "photo" : "meiji";
+/** 「昔」で、無いと断る物。選んだ物（初めてなら明治期）と、出している物が違うときだけ。
+ * @param {Selection} selection  押す前の物 @param {"meiji" | "photo"} shown @returns {"meiji" | "photo" | null} */
+const findMissingPast = ({ submodes: { past = "meiji" } }, shown) => (past === shown ? null : past);
+
+// タブの覚えは、「昔」を中の物の名（meiji・photo）で書く。前の版とも読み合える
 const isPastName = (name) => submodesOf("past").some(({ key }) => key === name);
 /** @param {Selection} selection @returns {ModeName} */
 const toModeName = (selection) => (selection.mode === "past" ? findSubmode(selection) : selection.mode);
@@ -45,5 +61,5 @@ const selectByModeName = (selection, name) => (isPastName(name) ? selectSubmode(
 /** そのボタンの見かたが読む取得先。 @param {ModeName} name @returns {SourceName[]} */
 const findReads = (name) => (isPastName(name) ? submodesOf("past").filter(({ key }) => key === name) : submodesOf(name)).flatMap(({ reads }) => reads);
 
-export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, toModeName, selectByModeName, findReads };
-globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, toModeName, selectByModeName, findReads };   // 検査が、import を外して読むための橋
+export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, findReads };
+globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, findReads };   // 検査が、import を外して読むための橋

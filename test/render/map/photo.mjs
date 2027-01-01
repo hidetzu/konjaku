@@ -28,12 +28,12 @@ CASES.push(
     },
     async check(page) {
       await waitAnswer(page); await waitEras(page);
-      // 狭い幅は、開いた直後は塗らない。「成り立ち」で塗ってから、「地図」へ戻って写真を出す
+      // 狭い幅は、開いた直後は塗らない。「土地」で塗ってから、「地図」へ戻って写真を出す
       const fill = () => page.evaluate(() => {
         const c = document.querySelector('[data-layer="paint"]');
         return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0);
       });
-      must(!await fill(), "開いた直後から、地図に色が付いている（「成り立ち」を選ぶまで塗らない）");
+      must(!await fill(), "開いた直後から、地図に色が付いている（「土地」を選ぶまで塗らない）");
       // 塗りの途中で写真に替え、止めておいた枚を、そのあとで届ける。あとの描き直しで消えることもあるので、残った色でなく、塗ったことを数える
       await toFormation(page);
       await page.evaluate(() => {
@@ -60,7 +60,7 @@ CASES.push(
       must(before > 0, "地形分類が 1 画素も塗られていない（⚠ 写真を出す前なのに）");
       must(await page.evaluate(() => window.fillCount) > 0, "塗ったのに、数えていない（この検査が何も見ていない）");
       await toPhoto(page);
-      await page.locator(".era").first().click();
+      await page.locator(".era:not([data-era=meiji])").first().click();
       await page.waitForTimeout(1500);
       const r = await page.evaluate(() => {
         const c = document.querySelector('[data-layer="paint"]');
@@ -94,7 +94,7 @@ CASES.push(
         const target = [...box.children].map((e) => { const q = e.getBoundingClientRect();
           return { w: q.width, h: q.height, top: Math.round(q.top), rate: Math.max(0, Math.min(q.right, right) - Math.max(q.left, left)) / q.width, selected: e.getAttribute("aria-pressed") === "true", inside: (q.left + q.right) / 2 }; });
         const savedItem = document.getElementById("save").getBoundingClientRect();
-        return { target, inside: (left + right) / 2, remainingItem: box.scrollWidth - box.clientWidth, separatedFromSave: savedItem.bottom <= b.top, save: savedItem.width >= 44 && savedItem.height >= 44,
+        return { target, inside: (left + right) / 2, remainingItem: box.scrollWidth - box.clientWidth, isAtEnd: box.scrollLeft <= 1 || box.scrollLeft >= box.scrollWidth - box.clientWidth - 1, separatedFromSave: savedItem.bottom <= b.top, save: savedItem.width >= 44 && savedItem.height >= 44,
           overflowing: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       // 丸い保存は、出典の札のすぐ上。札は、字が大きいと 2 行になって高くなる
@@ -111,23 +111,23 @@ CASES.push(
       for (const [width, height] of [[280, 653], [320, 568], [344, 720], [360, 740], [375, 667], [390, 664], [430, 900], [667, 375]]) {
         await page.setViewportSize({ width, height });
         for (const i of [0, 3, 6]) {
-          await page.locator("#eras .era").nth(i).click();
+          await page.locator("#eras .era:not([data-era=meiji])").nth(i).click();
           const r = await measure(), name = `幅 ${width}・${i + 1} つ目`;
-          must(r.target.length === 7 && new Set(r.target.map((t) => t.top)).size === 1, `${name}: 7 つが 1 本に並んでいない`);
+          must(r.target.length === 8 && new Set(r.target.map((t) => t.top)).size === 1, `${name}: 明治期と 7 つが、1 本に並んでいない`);
           must(r.target.every((t) => t.w >= 43.99 && t.h >= 44), `${name}: 44×44 を割った: ${r.target.map((t) => `${t.w}x${t.h}`)}`);
           must(r.save && r.separatedFromSave && r.overflowing <= 0, `${name}: 保存に重なるか、画面が横にあふれた: ${JSON.stringify(r)}`);
-          must(r.target[i].selected && r.target[i].rate > .98, `${name}: 選んだ年代が見えきっていない（${r.target[i].rate}）`);
+          must(r.target[i + 1].selected && r.target[i + 1].rate > .98, `${name}: 選んだ年代が見えきっていない（${r.target[i + 1].rate}）`);
           if (r.remainingItem <= 1) continue;
-          if (i === 3) { must(Math.abs(r.target[3].inside - r.inside) < 2, `${name}: 選んだ年代が真ん中に無い`); continue; }
+          if (i === 3) { must(r.isAtEnd || Math.abs(r.target[4].inside - r.inside) < 2, `${name}: まだ送れるのに、選んだ年代が真ん中に無い`); continue; }
           const end = r.target.map((t) => t.rate).filter((x) => x > .02 && x < .98);
-          must(end.length === 1 && end[0] >= .29 && end[0] <= .71, `${name}: 端の札が半分ほど見えていない（${end.map((x) => x.toFixed(2))}）`);
+          must(end.length === 1 && end[0] >= .29 && end[0] <= .71, `${name}: 端の札が半分ほど見えていない（${r.target.map((t) => t.rate.toFixed(2))}）`);
         }
         if (width === 320 || width === 390) await checkAboveCredit(`幅 ${width}`, 1);
         actual.push(`${width}: ${(await measure()).remainingItem > 1 ? "送る" : "全部"}`);
       }
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; }); await page.setViewportSize({ width: 320, height: 568 });
       await checkAboveCredit("幅 320・字 200%", 2);
-      must(/280: 送る/.test(actual.join()) && /320: 全部/.test(actual.join()), `入る・入らないの両方を見ていない: ${actual}`);
+      must(/320: 送る/.test(actual.join()) && /430: 全部/.test(actual.join()), `入る・入らないの両方を見ていない: ${actual}`);
       return actual.join("・");
     },
   },
@@ -147,7 +147,7 @@ CASES.push(
       await pressMode("map"); await page.waitForTimeout(600);
       const [dockedX] = await saveCenter(), dockedPoint = [dockedX, eraRow.y + eraRow.height / 2], before = await belowMark(page);
       must(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest("#save"), dockedPoint), "答えの右の保存と、中の切り替えが、同じ高さに無い（この検査が何も見ていない）");
-      await pressMode("photo"); await page.mouse.click(...dockedPoint); await page.waitForTimeout(100);
+      await pressMode("past"); await page.mouse.click(...dockedPoint); await page.waitForTimeout(100);
       must(await selectedEra() === firstEra, "替えてすぐ、保存のつもりで押したら、年代が替わった");
       await page.waitForTimeout(600); await page.mouse.click(...dockedPoint);
       must(await selectedEra() !== firstEra, "時間を置いて押しても、年代が替わらない（この検査が何も見ていない）");
@@ -159,14 +159,14 @@ CASES.push(
   },
 );
 
-// 年代のボタンの上で「何のボタンか」を言う（2026-08-30。Owner が絵で決めた）。言わないと「いつ変わったか」と読まれた。
+// 年代のボタンのすぐ下で「何のボタンか」を言う。言わないと「いつ変わったか」と読まれた。ボタンが上なのは、答えの長さで動かさないため。
 //   言うのは答えの見出し。同じことを 2 行で言わない。
 for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.3418,138.6353", 1]]) CASES.push({
-  name: `${name}で、年代のボタンの上に「空中写真」と選んだ年代が 1 度だけ出る（広い幅）`,
+  name: `${name}で、年代のボタンのすぐ下に「空中写真」と選んだ年代が 1 度だけ出る（広い幅）`,
   path: `/?${ll}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page); await waitEras(page); await toPhoto(page);
-    const chip = page.locator("#eras .era"), output = [];
+    const chip = page.locator("#eras .era:not([data-era=meiji])"), output = [];
     must(await chip.count() === count, `年代の数が違う: ${await chip.count()}`);
     for (const n of new Set([0, count - 1])) {
       await chip.nth(n).click();
@@ -174,8 +174,8 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
         rows: [...document.querySelectorAll("#card *")].filter((e) => e.checkVisibility() && /空中写真/.test(e.textContent)
           && ![...e.children].some((c) => /空中写真/.test(c.textContent))).map((e) => e.textContent.trim()),
         selected: document.querySelector('.era[aria-pressed="true"]').textContent.replace(/\s/g, ""),
-        top: document.getElementById("gloss").getBoundingClientRect().bottom <= document.getElementById("eras").getBoundingClientRect().top }));
-      must(r.rows.length === 1 && r.rows[0].replace("空中写真 ", "") === r.selected && r.top, `年代のボタンの上の字が違う: ${JSON.stringify(r)}`);
+        below: document.getElementById("gloss").getBoundingClientRect().top >= document.getElementById("eras").getBoundingClientRect().bottom }));
+      must(r.rows.length === 1 && r.rows[0].replace("空中写真 ", "") === r.selected && r.below, `年代のボタンの下の字が違う: ${JSON.stringify(r)}`);
       output.push(r.rows[0]);
     }
     return output.join(" ／ ");
@@ -197,7 +197,7 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
       new MutationObserver(() => { if (!n.hidden) globalThis.__texts.push(n.textContent); })
         .observe(n, { childList: true, characterData: true, subtree: true, attributes: true });
     });
-    return (await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((button) => button.dataset.era))).slice(1);
+    return (await page.evaluate(() => [...document.querySelectorAll("#eras .era:not([data-era=meiji])")].map((button) => button.dataset.era))).slice(1);
   };
   const click = async (page, key) => {
     await page.evaluate(() => { globalThis.__texts = []; });
@@ -326,7 +326,7 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
     return { emerges: m.checkVisibility(), text: m.textContent, height: note.height,
       notTruncated: m.scrollWidth <= m.clientWidth + 1 && m.scrollHeight <= m.clientHeight + 1 && note.bottom <= (getComputedStyle(document.getElementById("modes")).position === "fixed" ? boxOf("modes").top : innerHeight),   // 狭い幅は、保存の隣なので折り返してよい
       oneLine: note.height < parseFloat(getComputedStyle(m).lineHeight) * 1.5,
-      heading: document.getElementById("gloss").textContent, chip: document.querySelectorAll("#eras .era").length,
+      heading: document.getElementById("gloss").textContent, chip: document.querySelectorAll("#eras .era:not([data-era=meiji])").length,
       items: innerWidth >= 700 ? note.bottom <= boxOf("eras").top : boxOf("eras").bottom <= note.top,   // 狭い幅は、帯の下
       insideEvidence: !!m.closest("#why"),
       horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
@@ -367,7 +367,7 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
         await page.mouse.move(260, y, { steps: 6 }); await page.mouse.up();
       };
       const arrive = async () => {
-        await waitFor(page, () => document.querySelectorAll("#eras .era").length === 7, "動かした先の 7 年代");
+        await waitFor(page, () => document.querySelectorAll("#eras .era:not([data-era=meiji])").length === 7, "動かした先の 7 年代");
         await toPhoto(page);
       };
       const withoutNote = async (whenAt) => {

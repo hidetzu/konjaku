@@ -85,6 +85,7 @@ const LEAD_LINES = {
     const { heading, ending } = KonjakuWords.photo({ failedCount: null });
     return { head: heading, ending };
   },
+  photoAbsent: () => ({ head: KonjakuWords.photo({ failedCount: 0 }).heading }),
   nearby: ({ text }) => ({ head: text }),
 };
 
