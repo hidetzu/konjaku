@@ -180,7 +180,7 @@ CASES.push({
     await waitAnswer(page); await waitEras(page);
     const r = await page.evaluate(() => ({
       answer: document.getElementById("gloss").textContent.trim(),
-      era: document.querySelectorAll(".era").length,
+      era: document.querySelectorAll(".era:not([data-era=meiji])").length,
       saveShown: !document.getElementById("save").hidden,
     }));
     must(r.answer.length > 2, `計測が落ちたら、答えも出なくなった: ${r.answer}`);

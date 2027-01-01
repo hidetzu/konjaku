@@ -1,6 +1,6 @@
 // 狭い幅の「保存」は、どの見かたでも同じ所。土地は作り物、置き方は本物。
 import { NEXT_BASE, must, passTime, watchTime } from "../lib.mjs";
-import { isSaveFloating, lookSave, orHidden, pressSeat, readSave } from "../lib-map.mjs";
+import { isSaveFloating, lookSave, modesOnWay, orHidden, pressSeat, readSave } from "../lib-map.mjs";
 import { waitAnswer, waitEras } from "../lib-page.mjs";
 import { withFakeLand } from "../fake/open.mjs";
 import { PLACES } from "../fake/places.mjs";
@@ -26,7 +26,7 @@ export const CASES = [
     await replies.waitForEnd(); await drawn.wait("開いたとき", isRight, { isAllowed: orHidden(isRight) });
     let last = "map";
     for (const mode of ["land", "meiji", "photo", "near", "map"]) {
-      const shown = [last, mode];   // 途中で選ばれていてよいのは、前の見かたか、押した見かただけ
+      const shown = modesOnWay(last, mode);   // 途中で選ばれていてよいのは、前の見かたか、押した見かただけ
       await pressSeat(page, mode, mode); await replies.waitForEnd();
       await drawn.wait(mode, (save) => isRight(save) && save.mode === mode, { isAllowed: (save) => isRight(save) && shown.includes(save.mode) });
       last = mode;
@@ -51,6 +51,20 @@ CASES.push(withFakeLand(land, { name: "字を 2 倍にしても、「保存」�
     await replies.waitForEnd();
     const { width, height } = await drawn.wait("字 200%", isSaveFloating({ size: 80, right: 24, canRise: true }));
     return `${width}×${height}`;
+  } }));
+
+for (const [width, height] of [[390, 844], [667, 375]]) CASES.push(withFakeLand(land, { name: `「昔」では、「くわしく」が見えて押せて、何とも重ならず、選んだ場所のくわしく画面へ行く（${width}×${height}）`, path, origin, viewport: { width, height },
+  async check(page, _requests, replies) {
+    await openAt(page, TOYOSU);
+    for (const mode of ["meiji", "photo"]) {
+      await pressSeat(page, mode, mode); await replies.waitForEnd();
+      const r = await page.evaluate(() => { const link = document.getElementById("deepLink"), box = link.getBoundingClientRect();
+        return { isPressable: link.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)), width: box.width, height: box.height }; });
+      must(r.isPressable && r.width >= 44 && r.height >= 44, `${mode}: 「くわしく」が押せない: ${JSON.stringify(r)}`);
+      const { hits } = await page.evaluate(lookSave); must(!hits.length, `${mode}: 「保存」に重なる: ${hits}`);
+    }
+    await page.locator("#deepLink").click(); await page.waitForURL((url) => url.pathname === "/deep" && url.searchParams.get("ll") === TOYOSU);
+    return "明治期でも写真でも";
   } }));
 
 // 見張りが見えなくなったら、上の検査は、途中の間違いに気づかないまま緑になる

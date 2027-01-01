@@ -173,8 +173,7 @@ CASES.push({
     await waitAnswer(page);
     const seen = [];
     for (const m of ["map", "land", "meiji", "near"]) {
-      await page.locator(`#modes [data-mode="${m}"]`).click();
-      await page.waitForFunction((m) => document.getElementById("app").dataset.mode === m, m, { timeout: 5000 });
+      await pressSeat(page, m, m);
       if (await page.evaluate(() => document.getElementById("app").dataset.tall === "more")) await page.locator("#close").click();
       must(!await page.locator("#share").isVisible(), `${m}: 低い板に「この場所を共有」が出ている`);
       await openPage(page);

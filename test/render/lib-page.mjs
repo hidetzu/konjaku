@@ -52,7 +52,7 @@ export const deepReady = (page) => whenShown(page, () => !document.getElementByI
 export const waitAnswer = (page) => waitFor(page,
   () => { const t = (document.getElementById("gloss")?.textContent ?? "").trim(); return t.length > 2 && !t.endsWith("調べています"); }, "判定");
 export const waitEras = (page) => waitFor(page,
-  () => document.querySelectorAll(".era").length > 0, "年代");
+  () => document.querySelectorAll(".era:not([data-era=meiji])").length > 0, "年代");
 
 // **狭い幅では、写真の年代・根拠・凡例が畳まれている**（`docs/adr/0091`）。
 //   **押して開ける**。**開いていれば何もしない**（広い幅・畳む器が無い画面）。

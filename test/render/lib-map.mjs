@@ -15,21 +15,33 @@ export const raise = async (page) => {
     .catch(() => { throw new Error("真ん中の印を押しても、答えの板が出ない"); });
   return true;
 };
+// 年代の帯の、写真の年代
+export const PHOTO_ERA = "#eras .era:not([data-era=meiji])";
 // 見かたの席を押す（狭い幅は下の帯、広い幅は板の頭）。席が外れた直後の 0.3 秒は押しを受けないと決めてあるので、受けるまで押し直す。
+//   明治期と写真は、「昔」を押してから、年代の帯で選ぶ。写真は、選んだ年代が在ればその年代、無ければいちばん古い年代
 export const pressSeat = async (page, m, name) => {
+  if (m === "meiji" || m === "photo") {
+    await pressSeat(page, "past", "昔");
+    const readSubmode = () => page.evaluate(() => document.getElementById("app").dataset.submode);
+    if (await readSubmode() !== m) await page.locator(m === "meiji" ? "#eras .era[data-era=meiji]" : PHOTO_ERA).first().click();
+    must(await readSubmode() === m, `「${name}」を押しても、選ばれない`);
+    return;
+  }
   const slot = page.locator(`.tabs__item[data-mode="${m}"]`);
   for (let i = 0; i < 20 && await slot.getAttribute("aria-pressed") !== "true"; i++) { if (i) await page.waitForTimeout(100); await slot.click(); }
   must(await slot.getAttribute("aria-pressed") === "true", `「${name}」を押しても、選ばれない`);
 };
+// 見かたを替える途中で、選ばれていてよい物。明治期と写真は、「昔」で前に選んだ方を通ることがある
+export const modesOnWay = (from, to) => (to === "meiji" || to === "photo" ? [from, "meiji", "photo"] : [from, to]);
 // 狭い幅の「保存」の場所と、重なっている物
 //   画面の中で動く。終わりに確かめるときも、途中の見張りも、これで読む
 export const lookSave = () => {
   const box = (e) => (e?.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height ? e.getBoundingClientRect() : null);
   const save = document.getElementById("save"), s = box(save);
-  const modes = [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join(), mode = document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode;
+  const modes = [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join(), mode = document.getElementById("app").dataset.submode ?? document.querySelector('#modes [data-mode][aria-pressed="true"]')?.dataset.mode;
   if (!s) return { isFloating: false, hits: [], visible: 0, isPressable: false, modes, mode };
   const tabs = document.getElementById("modes").getBoundingClientRect(), isFloating = save.parentElement.id === "bottom", card = isFloating ? null : box(document.getElementById("card"));
-  const others = { "出典": ".attrib__box", "色の意味": "#legend", "高さの説明": "#heightKey > *", "印": ".me", "札": ".me-label", "案内": "#say", "一行": "#did", "検索": "#bar", "名乗り": ".brand", ...(isFloating && { "答え": "#card" }) };
+  const others = { "出典": ".attrib__box", "色の意味": "#legend", "高さの説明": "#heightKey > *", "印": ".me", "札": ".me-label", "案内": "#say", "一行": "#did", "くわしく": "#deepLink", "検索": "#bar", "名乗り": ".brand", ...(isFloating && { "答え": "#card" }) };
   const hits = Object.entries(others).filter(([, q]) => { const r = box(document.querySelector(q)); return r && r.left < s.right - .5 && r.right > s.left + .5 && r.top < s.bottom - .5 && r.bottom > s.top + .5; }).map(([name]) => name);
   const top = Math.max(s.top, card?.top ?? 0), bottom = Math.min(s.bottom, card?.bottom ?? Infinity, tabs.top);
   // 保存の真下に来る、出典の札と色の意味の、いちばん上
@@ -54,9 +66,9 @@ export const onceShown = (isRight, isYet) => {
 };
 // 開いてから、「保存」がまだ出ていないあいだは、よい
 export const orHidden = (isRight) => onceShown(isRight, (r) => r.width === undefined);
-// 「成り立ち」を選んだときだけ、地図に色が付く。
+// 「土地」を選んだときだけ、地図に色が付く。
 export const toFormation = async (page) => {
-  await pressSeat(page, "land", "成り立ち");
+  await pressSeat(page, "land", "土地");
 };
 
 // **地図を、指で動かす**（2026-12-29）。
@@ -121,7 +133,7 @@ export const sourceLabel = (page) => page.evaluate(() =>
 // ---- 狭い幅の地図: 地図だけ → 答えの段 → くわしい説明・下の帯 ----
 export const mapState = (page) => page.evaluate(() => {
   const show = (id) => !!document.getElementById(id)?.checkVisibility(), a = document.getElementById("app").dataset;
-  return { heightMode: a.tall, viewLink: a.mode, sheet: show("card"), save: show("save"), isContinuing: show("deepLink"), legend: show("legend"),
+  return { heightMode: a.tall, viewLink: a.submode ?? a.mode, sheet: show("card"), save: show("save"), isContinuing: show("deepLink"), legend: show("legend"),
     oneLine: show("say") ? document.getElementById("say").textContent : "", announcement: document.getElementById("voice").textContent,
     slot: [...document.querySelectorAll("#modes .tabs__item")].filter((b) => b.checkVisibility()).map((b) => b.dataset.mode).join() };
 });

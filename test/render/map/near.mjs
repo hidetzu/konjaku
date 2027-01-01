@@ -5,6 +5,7 @@
 import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion, pressTwice } from "../lib.mjs";
 import { map, respondWith, tile, addCopyOf, annotation } from "../basemap-fake.mjs";
+import { modesOnWay, pressSeat } from "../lib-map.mjs";
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
 import { sayNoMonument } from "../lib-page.mjs";
 import { repliesOf, withFakeLand } from "../fake/open.mjs";
@@ -61,7 +62,7 @@ const installNearLook = () => {
     base: () => {
       const map = document.getElementById("map").getBoundingClientRect(), card = boxOf(document.getElementById("card")), modes = document.getElementById("modes").getBoundingClientRect(), isWide = innerWidth >= 700;
       const place = JSON.parse(sessionStorage.getItem("konjaku-place-v1") ?? "null"), answered = new URL(document.getElementById("deepLink").href).searchParams.get("ll")?.split(",");
-      return { mode: document.getElementById("app").dataset.mode, isWide, answered: answered?.map(Number) ?? null, isMoving: !!place && !!answered && [place.lat, place.lon].some((v, i) => Math.abs(v - answered[i]) > .0001), frame: { isOpen: window.nearLook.isMapOpen(), width: innerWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize), map: [map.left, map.top, innerWidth - map.right, innerHeight - map.bottom],
+      return { mode: document.getElementById("app").dataset.submode ?? document.getElementById("app").dataset.mode, isWide, answered: answered?.map(Number) ?? null, isMoving: !!place && !!answered && [place.lat, place.lon].some((v, i) => Math.abs(v - answered[i]) > .0001), frame: { isOpen: window.nearLook.isMapOpen(), width: innerWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize), map: [map.left, map.top, innerWidth - map.right, innerHeight - map.bottom],
         cardLeft: card?.left ?? 0, cardFoot: card && !isWide ? modes.top - card.bottom : 0, modesFoot: isWide ? 0 : innerHeight - modes.bottom } };
     } };
 };
@@ -696,26 +697,26 @@ addFakeCase("地図を続けて 2 回押したとき、1 回目で動いてき�
 
 addFakeCase("ほかの見かたから替えると、前の色も、写真も、年代の帯も残らず、戻すと「近く」の印が残らない", "富岡", async (page, _requests, replies) => {
   await waitAnswerShown(page);
-  await waitFor(page, () => document.querySelectorAll("#eras .era").length > 0, "年代が出る");
+  await waitFor(page, () => document.querySelectorAll("#eras .era:not([data-era=meiji])").length > 0, "年代が出る");
   const look = () => { const c = document.querySelector('[data-layer="paint"]'), d = c?.width && c.height ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
     let fillColor = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) fillColor++;
     const isVisible = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
     return { ...window.nearLook.base(), fillColor, legend: [...document.querySelectorAll("#legend li:has(i), #legend .legend__miss")].map((e) => e.innerText.trim()).join("、"), photo: isVisible('[data-layer="photo"] img'), era: isVisible("#eras, #eraNote:not(:empty)"), number: isVisible(".near-mark"), listView: isVisible(".near-list"), label: isVisible("#nearNote") }; };
-  const drawn = await watchDrawn(page, look), select = (m) => page.locator(`#modes [data-mode="${m}"]`).click();
+  const drawn = await watchDrawn(page, look), select = (m) => pressSeat(page, m, m);
   const hasNothingNear = (r) => isFramed(r) && !r.number && !r.listView && !r.label, hasNothingLeft = (r) => isFramed(r) && !r.fillColor && !r.legend && !r.photo && !r.era;
   let previous = "map";
   for (const [m, before] of [["land", (r) => r.fillColor > 0 && r.legend], ["meiji", (r) => r.fillColor > 0 && r.legend], ["photo", (r) => r.photo > 0 && r.era > 0]]) {
     await waitSeat(page); await select(m); await replies.waitForEnd();
     // 替わったら、「近く」の物は 1 度も出ない。前の見かたの色か写真は、届くまで無くてよい（出たかは、場面に本当になったかを見るだけ）
     await drawn.wait(`${m}: 「近く」のものが残っているか、前の見かたの色か写真が出ていない（この検査が何も見ていない）`, (r) => r.mode === m && hasNothingNear(r) && !!before(r),
-      { isAllowed: turnsOnce((r) => isFramed(r) && r.mode === previous, (r) => r.mode === m && hasNothingNear(r)) });
+      { isAllowed: turnsOnce((r) => isFramed(r) && r.mode === previous, (r) => modesOnWay(m, m).includes(r.mode) && hasNothingNear(r)) });
     await toNearby(page); await replies.waitForEnd();
     // 替わったら、前の色も写真も年代も 1 度も戻らない。番号と断りは、届くまで無くてよく、出たら消えない
     const turn = turnsOnce((r) => isFramed(r) && r.mode === m, (r) => r.mode === "near" && hasNothingLeft(r)), keepsNumber = turnsOnce((r) => !r.number && !r.label, (r) => r.number > 0 && r.label > 0);
     await drawn.wait(`${m}から「近く」へ替えたのに、前の物が残っているか、番号か断りが出ない`, (r) => r.mode === "near" && hasNothingLeft(r) && r.number > 0 && r.label > 0, { isAllowed: (r) => turn(r) && keepsNumber(r) });
     previous = "near";
   }
-  return "成り立ち・明治期・写真のどれからでも";
+  return "土地・明治期・写真のどれからでも";
 });
 
 for (const [caseName, respondWith, expected] of [["地形の区分が無い", (r) => r.fulfill({ status: 404, body: "" }), noMonument], ["地形を読めない", (r) => r.abort(), "土地の境目を、うまく読み込めませんでした"]])
@@ -900,7 +901,7 @@ addFakeCase("土地の高さの色が出ているあいだだけ、水を、そ�
   await page.emulateMedia({ colorScheme: "dark" }); await replies.waitForEnd();
   const isLight = (r) => isRight(r) && r.water[0].waterSpot[0] === light.water[0].waterSpot[0], isDark = (r) => isRight(r) && !isLight(r);
   await drawn.wait("暗い画面で、水が地図と違う", isDark, { isAllowed: turnsOnce(isLight, isDark) });
-  // 「成り立ち」は、道を灰色にする代わりに水を出すので、何も重ねない「地図」で見る
+  // 「土地」は、道を灰色にする代わりに水を出すので、何も重ねない「地図」で見る
   await page.locator('#modes [data-mode="map"]').click(); await replies.waitForEnd();
   await drawn.wait("高さの色を消しても、水の層が在る", isAbsent, { isAllowed: turnsOnce(isDark, isAbsent) });
   return `${light.water.length} 枚`;
@@ -1035,7 +1036,7 @@ for (const [width, height, scale, isShown] of [[320, 480, 1, true], [320, 480, 1
     } finally { await b.close(); }
   } }));
 
-addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、見える印が 1 つも無くなると消える。「成り立ち」へ移ると、読み上げの名も色の説明のものに戻る", "富岡", async (page, _requests, replies) => {
+addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、見える印が 1 つも無くなると消える。「土地」へ移ると、読み上げの名も色の説明のものに戻る", "富岡", async (page, _requests, replies) => {
   await waitAnswerShown(page);
   const { label: colorName } = await page.evaluate(lookLegend), drawn = await watchDrawn(page, lookLegend);
   // 「近く」のあいだは、読み上げの名が替わり、説明は、見えている印の種類とずっと同じ。ほかの見かたでは、色の説明の名
@@ -1056,7 +1057,7 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
   await drawn.wait("離したあと、印の説明が残らない", isFull, { isAllowed: (r) => isFull(r) || (isRight(r) && r.names === "災害の碑,散歩道の目印") });
   await page.locator('#modes [data-mode="land"]').click(); await replies.waitForEnd();
   const isLand = (r) => isRight(r) && r.mode === "land";
-  await drawn.wait("「成り立ち」の色の説明が、違う名で読まれる", isLand, { isAllowed: turnsOnce(isFull, isLand) });
+  await drawn.wait("「土地」の色の説明が、違う名で読まれる", isLand, { isAllowed: turnsOnce(isFull, isLand) });
   return "消えて、また出る。名も戻る";
 });
 

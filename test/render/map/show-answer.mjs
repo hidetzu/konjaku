@@ -113,7 +113,7 @@ add("「近く」の見出しは、場所が替わるたびに 1 度ずつ読み
 
 add("「明治期」で近い昔の水面が見つかると、見出しをもう 1 度読み上げ、あとから境目が届いても消えない", 1280, async (page, replies) => {
   await replies.waitForEnd({ isHeldFine: true });
-  await chooseMode(page, "meiji"); await replies.waitForEnd({ isHeldFine: true });
+  await chooseMode(page, "past"); await replies.waitForEnd({ isHeldFine: true });
   const line = await page.textContent("#sub"), spoken = await spokenOf(page);
   must(line.startsWith("東へ"), `近い昔の水面が出ていない: ${line}`);
   must(spoken.at(-1)?.includes(line), `近い昔の水面を読み上げていない: ${JSON.stringify(spoken)}`);

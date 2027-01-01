@@ -24,12 +24,12 @@ CASES.push(
     },
     async check(page) {
       await waitAnswer(page); await waitEras(page);
-      // 狭い幅は、開いた直後は塗らない。「成り立ち」で塗ってから、「地図」へ戻って写真を出す
+      // 狭い幅は、開いた直後は塗らない。「土地」で塗ってから、「地図」へ戻って写真を出す
       const fill = () => page.evaluate(() => {
         const c = document.querySelector('[data-layer="paint"]');
         return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0);
       });
-      must(!await fill(), "開いた直後から、地図に色が付いている（「成り立ち」を選ぶまで塗らない）");
+      must(!await fill(), "開いた直後から、地図に色が付いている（「土地」を選ぶまで塗らない）");
       // 塗りの途中で写真に替え、止めておいた枚を、そのあとで届ける。あとの描き直しで消えることもあるので、残った色でなく、塗ったことを数える
       await toFormation(page);
       await page.evaluate(() => {
@@ -56,7 +56,7 @@ CASES.push(
       must(before > 0, "地形分類が 1 画素も塗られていない（⚠ 写真を出す前なのに）");
       must(await page.evaluate(() => window.fillCount) > 0, "塗ったのに、数えていない（この検査が何も見ていない）");
       await toPhoto(page);
-      await page.locator(".era").first().click();
+      await page.locator(".era:not([data-era=meiji])").first().click();
       await page.waitForTimeout(1500);
       const r = await page.evaluate(() => {
         const c = document.querySelector('[data-layer="paint"]');
@@ -107,7 +107,7 @@ CASES.push(
       for (const [width, height] of [[280, 653], [320, 568], [344, 720], [360, 740], [375, 667], [390, 664], [430, 900], [667, 375]]) {
         await page.setViewportSize({ width, height });
         for (const i of [0, 3, 6]) {
-          await page.locator("#eras .era").nth(i).click();
+          await page.locator("#eras .era:not([data-era=meiji])").nth(i).click();
           const r = await measure(), name = `幅 ${width}・${i + 1} つ目`;
           must(r.target.length === 7 && new Set(r.target.map((t) => t.top)).size === 1, `${name}: 7 つが 1 本に並んでいない`);
           must(r.target.every((t) => t.w >= 43.99 && t.h >= 44), `${name}: 44×44 を割った: ${r.target.map((t) => `${t.w}x${t.h}`)}`);
@@ -143,7 +143,7 @@ CASES.push(
       await pressMode("map"); await page.waitForTimeout(600);
       const [dockedX] = await saveCenter(), dockedPoint = [dockedX, eraRow.y + eraRow.height / 2], before = await belowMark(page);
       must(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest("#save"), dockedPoint), "答えの右の保存と、中の切り替えが、同じ高さに無い（この検査が何も見ていない）");
-      await pressMode("photo"); await page.mouse.click(...dockedPoint); await page.waitForTimeout(100);
+      await pressMode("past"); await page.mouse.click(...dockedPoint); await page.waitForTimeout(100);
       must(await selectedEra() === firstEra, "替えてすぐ、保存のつもりで押したら、年代が替わった");
       await page.waitForTimeout(600); await page.mouse.click(...dockedPoint);
       must(await selectedEra() !== firstEra, "時間を置いて押しても、年代が替わらない（この検査が何も見ていない）");
@@ -162,7 +162,7 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
   path: `/?${ll}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page); await waitEras(page); await toPhoto(page);
-    const chip = page.locator("#eras .era"), output = [];
+    const chip = page.locator("#eras .era:not([data-era=meiji])"), output = [];
     must(await chip.count() === count, `年代の数が違う: ${await chip.count()}`);
     for (const n of new Set([0, count - 1])) {
       await chip.nth(n).click();
@@ -212,7 +212,7 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
   };
   const click = async (page, i) => {
     await page.evaluate(() => { globalThis.__texts = []; });
-    await page.locator("#eras .era").nth(i + page.offset).click();
+    await page.locator("#eras .era:not([data-era=meiji])").nth(i + page.offset).click();
   };
   const read = (page) => page.evaluate(() => {
     const n = document.getElementById("eraNote"), c = document.querySelector('[data-layer="paint"]');
@@ -297,7 +297,7 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
 
   add("前の年代の遅れた成否が、いまの表示を変えない", async (page) => {
     const action = await open(page);
-    const ids = (await page.evaluate(() => [...document.querySelectorAll("#eras .era")].map((b) => b.dataset.era))).map((key) => ERA_LAYERS[key]);
+    const ids = (await page.evaluate(() => [...document.querySelectorAll("#eras .era:not([data-era=meiji])")].map((b) => b.dataset.era))).map((key) => ERA_LAYERS[key]);
     let pending = [];
     // **止める年代は、毎回変える**（一度届いた絵はブラウザが持っていて、取りに行かない）
     const holdPrevious = (i, next) => { pending = []; action.current = (route, [id]) => id === ids[i + page.offset] ? void pending.push(route) : next(route); };
@@ -342,7 +342,7 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
     return { emerges: m.checkVisibility(), text: m.textContent, height: note.height,
       notTruncated: m.scrollWidth <= m.clientWidth + 1 && m.scrollHeight <= m.clientHeight + 1 && note.bottom <= (getComputedStyle(document.getElementById("modes")).position === "fixed" ? boxOf("modes").top : innerHeight),   // 狭い幅は、保存の隣なので折り返してよい
       oneLine: note.height < parseFloat(getComputedStyle(m).lineHeight) * 1.5,
-      heading: document.getElementById("gloss").textContent, chip: document.querySelectorAll("#eras .era").length,
+      heading: document.getElementById("gloss").textContent, chip: document.querySelectorAll("#eras .era:not([data-era=meiji])").length,
       items: innerWidth >= 700 ? note.bottom <= boxOf("eras").top : boxOf("eras").bottom <= note.top,   // 狭い幅は、帯の下
       insideEvidence: !!m.closest("#why"),
       horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
@@ -392,7 +392,7 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
         + document.getElementById("card").getBoundingClientRect().top) / 2));
       await page.mouse.move(100, y); await page.mouse.down();
       await page.mouse.move(260, y, { steps: 6 }); await page.mouse.up();
-      await waitFor(page, () => document.querySelectorAll("#eras .era").length === 7, "動かした先の 7 年代");
+      await waitFor(page, () => document.querySelectorAll("#eras .era:not([data-era=meiji])").length === 7, "動かした先の 7 年代");
       await toPhoto(page);
     };
     const withoutNote = async (whenAt) => {

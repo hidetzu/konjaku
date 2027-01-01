@@ -82,24 +82,24 @@ const openSheet = (mode) => ({ name: `${mode}・板を上げる`, do: async (pag
 const openAll = { name: "全部開く", do: (page) => page.evaluate(() => { for (const d of document.querySelectorAll("details")) if (!d.closest("header")) d.open = true; }) };
 const down = (step) => ({ ...step, do: async (page) => { await page.keyboard.press("Escape"); await step.do(page); } });
 
-const MODES = ["成り立ち", "明治期", "写真", "近く", "地図"];
+const MODES = ["土地", "昔", "1974–78", "近く", "地図"];
 // 押せないはずの所。資料の範囲の外の見かたは、ボタンごと出ない。ここに無いのに押せないとき、ここに在るのに押せたときは「比べ切れていない」
 const NOT_OFFERED = {
-  "明治期": ({ place, failure }) => ["軽井沢", "松江", "北海道の山"].includes(place) && !["明治期", "全部"].includes(failure),
+  "1974–78": ({ failure }) => ["写真", "全部"].includes(failure),
   "近く": ({ place, failure }) => ["お台場", "お台場の沖"].includes(place) && ["全部読める", "明治期", "写真", "標高", "J-SHIS"].includes(failure),
 };
-// 答えの板は、スマホだけ。「写真」には無い
+// 答えの板は、スマホだけ。「昔」には無い
 const mapSteps = (size) => {
-  const sheet = (mode) => (size === "スマホ" && mode !== "写真" ? [{ ...openSheet(mode), cannot: mode === "近く" ? NOT_OFFERED[mode] : undefined }] : []);
+  const sheet = (mode) => (size === "スマホ" && !["昔", "1974–78"].includes(mode) ? [{ ...openSheet(mode), cannot: mode === "近く" ? NOT_OFFERED[mode] : undefined }] : []);
   return [...sheet("地図"), ...MODES.flatMap((mode) => [{ ...down(press(mode)), cannot: NOT_OFFERED[mode] }, ...sheet(mode)]), openAll];
 };
 
 // 押して使う。年代を替える、保存する・外す・元に戻す、共有、一覧とくわしく画面へ移って戻る
-const era = (name, i) => ({ name, do: (page) => page.getByRole("group", { name: "空中写真の年代" }).getByRole("button").nth(i).click({ timeout: 4000 }) });
+const era = (name, i) => ({ name, do: (page) => page.getByRole("group", { name: "昔の地図と写真の年代" }).getByRole("button").nth(i).click({ timeout: 4000 }) });
 const as = (name, step) => ({ ...step, name });
 const follow = (name, link) => ({ name, do: (page) => page.getByRole("link", { name: link }).and(page.locator(":visible")).first().click({ timeout: 4000 }) });
 const back = (name) => ({ name, do: (page) => page.goBack({ timeout: 10000 }) });
-const useSteps = (size) => [press("写真"), era("年代・2 つ目", 1), era("年代・終わり", -1), down(press("地図")), as("保存する", press("保存")), as("外す", press("保存")), press("元に戻す"),
+const useSteps = (size) => [press("昔"), era("年代・2 つ目", 1), era("年代・終わり", -1), down(press("地図")), as("保存する", press("保存")), as("外す", press("保存")), press("元に戻す"),
   follow("一覧へ移る", /^保存した場所/), back("一覧から戻る"), ...(size === "スマホ" ? [openSheet("共有とくわしく")] : []), press("この場所を共有"), follow("くわしく画面へ移る", /くわしく/), back("くわしく画面から戻る")];
 
 // 場所の値が出る所を見る。NaN と、日本の外の緯度・経度・タイル。緯度と経度を逆にすると、必ず外に出る
@@ -159,7 +159,7 @@ const sameWords = { name: "同じ字のまま、input が届く", do: async (pag
 const arrives = { name: "遅れた返事が届く", releases: true, do: async () => {} };
 
 // 動かしたあとに、どれも通る道
-const afterMove = (size, mark) => [down(press("地図")), as(`${mark}・保存する`, press("保存")), as(`${mark}・外す`, press("保存")), press("元に戻す"), down(press("成り立ち")), down(press("地図")),
+const afterMove = (size, mark) => [down(press("地図")), as(`${mark}・保存する`, press("保存")), as(`${mark}・外す`, press("保存")), press("元に戻す"), down(press("土地")), down(press("地図")),
   ...(size === "スマホ" ? [openSheet(`${mark}・共有とくわしく`)] : []), as(`${mark}・共有`, press("この場所を共有")), as(`${mark}・くわしく画面へ`, follow("", /くわしく/)), as(`${mark}・戻る`, back(""))].map((x) => (x.name.startsWith(mark) ? x : as(`${mark}・${x.name}`, x)));
 
 // 動かしてすぐ「保存」。止めた時計のまま押すので、調べ直しの始まる前に、いつも同じ所で押せる
@@ -239,7 +239,7 @@ for (const [size, view] of Object.entries(SIZES)) {
   scenes.push({ ...toyosu, name: `畳みを押す・くわしく画面・${size}`, path: `/deep?ll=${at.join(",")}`, steps: readings });
   if (size === "PC") scenes.push({ ...toyosu, store, name: "畳みを押す・保存一覧の右の読み物", path: "/saved", steps: [follow("1 件目を開く", /豊洲/), ...readings, press("明治期"), press("1974–78")] });
   // PC は凡例に全部出るので、「ほか」が無い
-  if (size === "スマホ") for (const place of ["金沢", "軽井沢"]) scenes.push({ size: view, at: PLACES[place], place, name: `凡例の残りを見る・${place}・${size}`, path: `/?ll=${PLACES[place].join(",")}`, steps: [press("成り立ち"), { name: "「ほか」を押す", do: (page) => page.getByRole("button", { name: /^ほか .* 種を見る$/ }).and(page.locator(":visible")).first().click({ timeout: 4000 }) }, press("閉じる")] });
+  if (size === "スマホ") for (const place of ["金沢", "軽井沢"]) scenes.push({ size: view, at: PLACES[place], place, name: `凡例の残りを見る・${place}・${size}`, path: `/?ll=${PLACES[place].join(",")}`, steps: [press("土地"), { name: "「ほか」を押す", do: (page) => page.getByRole("button", { name: /^ほか .* 種を見る$/ }).and(page.locator(":visible")).first().click({ timeout: 4000 }) }, press("閉じる")] });
   for (const [screen, path] of [["紹介画面", "/about"], ["無い URL", "/404"]]) scenes.push({ ...toyosu, name: `地図へ移る・${screen}・${size}`, path, shows: screen === "無い URL" ? NOT_FOUND : ORDINARY, steps: [{ ...follow("地図へ移る", /地図へ|地図で見る/), shows: ORDINARY }] });
   // メニューの開け閉めと、焦点の行き先。ほかの物が開いているときは、メニューをキーボードで開く（押すと、先に開いていた物が閉じる）
   const key = (name, k) => ({ name, do: (page) => page.keyboard.press(k) });
@@ -248,14 +248,14 @@ for (const [size, view] of Object.entries(SIZES)) {
   const creditByKey = byKey("出典をキーボードで開く", (page) => page.locator("summary").filter({ hasText: /出典 国土地理院/ }));
   const escapes = [key("Esc を押す", "Escape"), key("もう 1 度 Esc を押す", "Escape"), key("さらに Esc を押す", "Escape")];
   const outside = (name, find) => ({ name, do: async (page) => { const box = await find(page).boundingBox(); await page.mouse.click(box.x + 6, box.y + 6); } });
-  const legendOpen = [press("成り立ち"), { name: "「ほか」を押す", do: (page) => page.getByRole("button", { name: /^ほか .* 種を見る$/ }).click({ timeout: 4000 }) }];
+  const legendOpen = [press("土地"), { name: "「ほか」を押す", do: (page) => page.getByRole("button", { name: /^ほか .* 種を見る$/ }).click({ timeout: 4000 }) }];
   const onMapOf = (place) => ({ size: view, at: PLACES[place], place, path: `/?ll=${PLACES[place].join(",")}` });
   for (const [name, base, before] of [["何も開いていない", onMapOf("豊洲"), []], ["出典も開いている", onMapOf("豊洲"), [creditByKey]], ["検索の候補も出ている", onMapOf("豊洲"), [search]], ["近くの番号の名も出ている", onMapOf("深川"), [press("近く"), focusOn("番号へ移る", 1)]],
     ...(size === "スマホ" ? [["板も上がっている", onMapOf("豊洲"), [openSheet("地図")]], ["凡例の残りも開いている", onMapOf("金沢"), legendOpen], ["板と出典も開いている", onMapOf("豊洲"), [openSheet("地図"), creditByKey]]] : [])])
     scenes.push({ ...base, name: `メニューを Esc で閉じる・${name}・${size}`, steps: [...before, menuByKey, ...escapes] });
   for (const [screen, path] of [["くわしく画面", `/deep?ll=${at.join(",")}`], ["保存一覧画面", "/saved"]])
     scenes.push({ ...toyosu, store, name: `メニューを Esc で閉じる・${screen}・${size}`, path, steps: [menuByKey, key("Tab で中へ移る", "Tab"), ...escapes, menu, outside("メニューの外を押す", (page) => page.getByRole("heading", { level: 1 }).and(page.locator(":visible")).first())] });
-  scenes.push({ ...onMapOf("豊洲"), name: `メニューの外を押す・地図画面・${size}`, steps: [menu, tapNear, as("もう一度メニューを開く", menu), key("Tab で中へ移る", "Tab"), outside("検索の欄を押す", (page) => page.getByRole("searchbox", { name: "住所・場所を検索" })), as("3 度目にメニューを開く", menu), press("成り立ち"), as("4 度目にメニューを開く", menu), as("メニューのボタンで閉じる", menu)] });
+  scenes.push({ ...onMapOf("豊洲"), name: `メニューの外を押す・地図画面・${size}`, steps: [menu, tapNear, as("もう一度メニューを開く", menu), key("Tab で中へ移る", "Tab"), outside("検索の欄を押す", (page) => page.getByRole("searchbox", { name: "住所・場所を検索" })), as("3 度目にメニューを開く", menu), press("土地"), as("4 度目にメニューを開く", menu), as("メニューのボタンで閉じる", menu)] });
   // はじめに読む部品が届かないまま開き、届くようになって読み直す。「読み直す」が在れば押し、無ければブラウザの読み直し
   //   押した直後の字と、もう 1 度押しても頼み直さないことを、読み直しの返事を止めておいて見る。
   //   返事を待つあいだ、外からは画面の中を読めない（Chromium が答えない）。字は画面の中でため、sessionStorage で次へ渡し、読んだら消す
