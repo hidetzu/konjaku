@@ -279,17 +279,19 @@ for (const [name, state, emerges] of [["読めない", 503, false], ["読めな�
     ["読めた", null, "2 年代だけ読めない", (id) => pair.includes(id) && drop, 5, true],
     ["無い", isAbsent, "2 年代だけ無い", (id) => pair.includes(id) && isAbsent, 5, false],
     ["読めない", drop, "全部在る", () => null, 7, false],
+    ["無い", isAbsent, "全部無い", () => isAbsent, 0, false],
   ]) addCase(`写真の見出し（明治期の地図は${light}・写真は${photoItem}）`, async (page) => {
     await actual(page);
     const r = await page.evaluate(() => ({ text: document.getElementById("timeLead").textContent, reasonText: document.getElementById("timeMiss").textContent,
       selectable: [...document.querySelectorAll(".photo__era")].map((b) => b.textContent), meijiText: KonjakuAnswer.MEIJI_NONE }));
     must(r.text.includes("明治期の地図と、") === !meiji, `明治期の地図のことが違う: ${r.text}`);
     must((/(\d+) 年代の空中写真が残っています/.exec(r.text)?.[1] ?? "0") === String(count), `年代の数が違う: ${r.text}`);
-    must(!/昔の空中写真が残っていません/.test(r.text), `残っているのに「残っていません」と言う: ${r.text}`);
+    must(/昔の空中写真が残っていません/.test(r.text) === (count === 0), `「残っていません」の言い方が違う: ${r.text}`);
     must(/うまく読み込めませんでした$/.test(r.text) === failedCount, `読めなかったことの言い方が違う: ${r.text}`);
     must(r.reasonText === (meiji ? `明治期: ${r.meijiText[meiji === isAbsent ? "absent" : "unreachable"]}` : ""), `明治期の絵が無いわけが違う: ${r.reasonText}`);
-    // 選べる年代は、言った数と同じ（明治期と現在を足す）
-    must(r.selectable.length === count + 1 + (meiji ? 0 : 1), `選べる年代が、言った数と合わない: ${r.selectable}`);
+    // 選べる年代は、言った数と同じ（明治期と現在を足す）。現在だけなら、ボタンは無い
+    const pictureCount = count + 1 + (meiji ? 0 : 1);
+    must(r.selectable.length === (pictureCount > 1 ? pictureCount : 0), `選べる年代が、言った数と合わない: ${r.selectable}`);
     return `「${r.text}」${r.reasonText && ` ／ 「${r.reasonText}」`}`;
   }, { setup: async (page) => {
     if (meiji) await page.route(/\/xyz\/swale\//, meiji);
