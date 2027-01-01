@@ -3,7 +3,7 @@ import { NEXT_BASE, must, watchTime, runInSteps } from "../lib.mjs";
 import { modesOnWay, pressSeat, toFormation, belowMark, answerPlace, isSamePlace, raise, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, PC, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
-import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
+import { toPhoto, leavePhoto } from "../lib-map.mjs";
 import { changeText } from "../lib-page.mjs";
 import { ALL_READ, createPlace } from "../fake/land.mjs";
 import { repliesOf, withFakeLand } from "../fake/open.mjs";
@@ -129,7 +129,6 @@ CASES.push(
       await waitAnswer(page); await waitEras(page);
       // **いちばん押せるものが多い状態で見る**（畳んだままだと、中の 1 つを見られない）
       await openPage(page);
-      await openWhy(page);
       await page.waitForTimeout(400);
       const isVisible = await page.evaluate(() =>
         [...document.querySelectorAll("button, a, summary, input, [tabindex]")]
@@ -178,7 +177,6 @@ CASES.push({
     await waitAnswer(page); await waitEras(page);
     // **いちばん要素が多い状態で見る**
     await openPage(page);
-    await openWhy(page);
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {
       const seconds = (s) => (s || "0s").split(",").map((x) => parseFloat(x) || 0);
