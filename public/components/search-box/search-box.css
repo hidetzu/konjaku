@@ -1,6 +1,7 @@
 /* 検索欄。候補と 1 行は、欄のすぐ下に重ねて出す。
    どこに置くかと、ほかの物より前に出す順は、画面の CSS。候補の幅は、position を持つ、いちばん近い親に合わせる。
    隣にボタンを並べる画面は、並べた親に position を付けると、候補がボタンの下まで広がる。 */
+konjaku-search-box{display:contents}   /* 並べ方は、中の form が画面から受ける */
 .search-box{display:flex; min-width:0}
 .search-box__input{
   flex:1; box-sizing:border-box; min-width:0; min-height:var(--tap);
