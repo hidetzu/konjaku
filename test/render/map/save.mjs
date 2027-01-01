@@ -1,6 +1,6 @@
 // 地図画面の、保存の検査。保存の 1 行、ボタン、控えへの書き方を見る。
 import { NEXT_BASE, must, askLand, replyLandEdge, withMotion } from "../lib.mjs";
-import { pressSeat, belowMark, answerPlace, isSamePlace, answerCatchesUp } from "../lib-map.mjs";
+import { onceShown, pressSeat, belowMark, answerPlace, isSamePlace, answerCatchesUp } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, PC, shouldSay } from "../lib-page.mjs";
 import { SAVED_KEY, pointNames, toPoint, waitForWrite, holdTurn, viewInTab, doneText, removedText } from "../lib-saved.mjs";
 import { openWhy } from "../lib-map.mjs";
@@ -8,6 +8,7 @@ import { isAnswerVisible, changeText } from "../lib-page.mjs";
 import { LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
 import { waitUntil } from "../wait-until.mjs";
+import { watchDrawn } from "../watch-drawn.mjs";
 
 export const CASES = [];
 
@@ -870,5 +871,40 @@ for (const [name, act, screen] of HELD_SCENES) CASES.push(withFakeLand({ places:
       removeElsewhere: () => page.evaluate((key) => { localStorage.setItem(key, "[]"); dispatchEvent(new StorageEvent("storage", { key })); }, SAVED_KEY),
     });
     return "控えも 1 行も、いまの場所のとおり";
+  },
+}));
+
+// 「保存」を押したときの動き。ここで見るのは 3 つ: 印が替わった姿には、もう知らせの 1 行が出ている／押して替わった印が、前の印へ戻らない／「保存」のボタンは、1 度出たら消えない。
+//   終わりを待ってから読むと、遅れて出る形も、いったん戻る形も見えない。描かれるたびの姿を控えて、1 つずつに当てる
+//   時間は見ない。印も 1 行も、そろって遅れる形は、ここでは見えない
+// 画面の読み方（画面の中で動く）
+const readSaving = () => {
+  const save = document.getElementById("save"), did = document.getElementById("did");
+  if (!save || !did) return { isBlank: true };
+  return { isShown: save.checkVisibility({ visibilityProperty: true }) && save.getBoundingClientRect().height > 0, mark: save.getAttribute("aria-pressed"), said: did.textContent.trim() };
+};
+// 操作
+const openToSave = async (page, replies) => { await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" }); await page.locator("#save").waitFor(); await replies.waitForEnd(); };
+const pressSave = async (page) => { await page.locator("#save").click(); await waitForWrite(page); };
+// 確かめたいこと。どれも、途中の姿の 1 つずつに当てる。前の姿を覚えるので、見るたびに作る
+const staysShown = () => onceShown((r) => r.isShown, (r) => r.isBlank || !r.isShown);
+const marksOnce = (from, to) => onceShown((r) => r.mark === to, (r) => r.mark === from);
+const saysOnce = (isBefore, isAfter) => onceShown((r) => isAfter(r.said), (r) => isBefore(r.said));
+CASES.push(withFakeLand({ places: HELD_PLACES, townName: "豊洲三丁目" }, {
+  name: "保存: 押すと、印が替わった姿にはもう知らせの 1 行が出ていて、替わった印は前へ戻らず、ボタンは 1 度出たら消えない",
+  path: "/about", origin: NEXT_BASE, viewport: SP,
+  async check(page, _requests, replies) {
+    const drawn = await watchDrawn(page, readSaving), stays = staysShown();
+    await openToSave(page, replies);
+    await drawn.check("開いたとき", (r) => stays(r) && (!r.isShown || (r.mark === "false" && r.said === "")));
+    let lastSaid = "";
+    for (const [label, from, to, word] of [["保存した", "false", "true", /保存しました/], ["外した", "true", "false", /外しました/]]) {
+      const previous = lastSaid, marks = marksOnce(from, to), says = saysOnce((said) => said === previous, (said) => word.test(said));
+      await pressSave(page);
+      lastSaid = await waitUntil(() => page.evaluate(() => document.getElementById("did").textContent.trim()), (said) => word.test(said), { label: `${label}: 知らせの 1 行` });
+      await replies.waitForEnd();
+      await drawn.check(label, (r) => [stays(r), marks(r), says(r), r.mark !== to || word.test(r.said)].every(Boolean));
+    }
+    return "印と 1 行はそろって替わり、印は戻らず、ボタンは出たまま";
   },
 }));
