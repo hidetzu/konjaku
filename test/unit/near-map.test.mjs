@@ -2,6 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { layHeightCells } from "../../public/map/map-range.js";
 import { loadScript } from "./lib.mjs";
 
 const { KonjakuGeo } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]);
@@ -111,5 +112,21 @@ test("どこに置いても、隙間も重なりも余りも無く窓を覆い�
     const middleX = 50 + 50 / width, middleY = 50 + 50 / height;   // 画素の真ん中
     const under = tiles.filter((tile) => tile.left < middleX && middleX < tile.left + tile.width && tile.top < middleY && middleY < tile.top + tile.height);
     assert.deepEqual(numbers(under), [[0, 0]], label);
+  }
+});
+
+test("高さの色を塗る枚: 西の列から、1 列ごとに北から。位置と大きさは px。端が触れるだけの枚も入る", () => {
+  const [x, y] = [14551, 6447], cells = (left, top, w, h, z) => layHeightCells({ left, top, w, h, z }).map(({ key, zoom, left, top, size }) => ({ key, zoom, left, top, size }));
+  const cell = (key, zoom, left, top, size) => ({ key, zoom, left, top, size });
+  assert.deepEqual(cells(x * 256 + 100, y * 256 + 50, 200, 206, 14), [cell(`14/${x}/${y}`, 14, -100, -50, 256), cell(`14/${x}/${y + 1}`, 14, -100, 206, 256), cell(`14/${x + 1}/${y}`, 14, 156, -50, 256), cell(`14/${x + 1}/${y + 1}`, 14, 156, 206, 256)]);
+  assert.deepEqual(cells(x * 256 + 100, y * 256 + 50, 100, 100, 12), [cell(`12/${x}/${y}`, 12, -100, -50, 256)], "14 より引いた段は、その段の地図");
+  assert.deepEqual(cells(x * 1024 + 600, y * 1024 + 300, 400, 400, 16), [cell(`14/${x}/${y}`, 14, -600, -300, 1024)], "14 より細かい段は、14 の 1 枚を引きのばす");
+});
+
+test("高さの色を塗る枚の範囲は、その 1 枚だけに掛かる（隣の枚まで頼まない）", () => {
+  for (const [lon, lat] of [[136.66, 36.56], [123.0, 24.1], [145.8, 43.4]]) for (const z of [9, 14, 15, 16, 18]) {
+    const { x, y } = KonjakuGeo.position({ lon, lat }, z), cells = layHeightCells({ left: x * 256 - 640, top: y * 256 - 450, w: 1280, h: 900, z });
+    assert.ok(cells.length > 0);
+    for (const { key, zoom, bounds } of cells) assert.deepEqual(plain(KonjakuGeo.tilesWithin(bounds, zoom).map((tile) => `${zoom}/${tile.x}/${tile.y}`)), [key]);
   }
 });

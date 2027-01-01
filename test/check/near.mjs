@@ -265,9 +265,9 @@ const previousText = {
       if (stripComments(f).includes(forbidden)) failures.push(`${f} が ${forbidden} を触っている`);
   // 部品は、最初の答えのあとに near-late.js が読む。画面に書くと、「近く」を使わない人の答えまで遅くなる。
   const components = loadScript("map/near-late.js").KonjakuNearLate.components, screen = read("index.html");
-  // 碑と散歩道を読む 2 本は、住所を入口に書いて渡す。同じ時に読む
+  // 碑・散歩道・標高を読む 3 本は、住所を入口に書いて渡す
   const readers = [...read("entries/index-entry.js").matchAll(/createLateSource\("(\.\/[^"]+)"/g)].map((m) => m[1]), lateFiles = [...components, ...readers];
-  if (readers.join() !== "./infra/nearby/monuments.js,./infra/nearby/walks.js") failures.push(`入口に書いた、あとから読む部品が違う: ${readers}`);
+  if (readers.join() !== "./infra/nearby/monuments.js,./infra/nearby/walks.js,./infra/land/gsi-elevation.js") failures.push(`入口に書いた、あとから読む部品が違う: ${readers}`);
   for (const f of ["infra/nearby/monuments.js", "domain/nearby/nearby.js", "application/nearby/find-nearby.js", "infra/nearby/walks.js", "text/nearby-words.js", "map/near-mode.js", "near-list.js", "near-list.css", "near-marks.js", "near-marks.css", "near-height.js", "near-height.css"])
     if (lateFiles.filter((x) => x.endsWith(`/${f}`)).length !== 1) failures.push(`near-late.js と入口が、${f} を 1 回だけ読む形でない`);
   for (const x of lateFiles) {

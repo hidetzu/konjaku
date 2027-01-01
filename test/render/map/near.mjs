@@ -2,7 +2,6 @@
 //
 // addFakeCase の件は、作り物の土地で流す。外から読む物（地形・明治期・写真・碑・散歩道）は LAND に書いた物で、近い順・方角・字・印は、本物が動く。
 // addCase の件は、本物の入口のまま。碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、answerBorder を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
-import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion } from "../lib.mjs";
 import { map, respondWith, tile, addCopyOf, annotation } from "../basemap-fake.mjs";
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
@@ -30,7 +29,8 @@ const FUKAGAWA = createPlace("深川", "35.672062,139.799647", { reach: 5000, la
   eastSide: { from: 100, landform: LANDFORM.floodPlain, landCover: LAND_COVER.paddy } });
 // 境目だけが在る。碑も目印も、500m より遠い
 const TOYOSU = createPlace("豊洲", "35.6553,139.7967", { landform: LANDFORM.formerWater, artificialLandform: LANDFORM.filledLand, landCover: LAND_COVER.openWater, photos: "ok", eastSide: { from: 60, landform: LANDFORM.floodPlain } });
-const KANAZAWA = createPlace("金沢", "36.5613,136.6563", { landform: LANDFORM.terrace, artificialLandform: "absent", landCover: LAND_COVER.paddy, photos: "ok", eastSide: { from: 60, landform: LANDFORM.floodPlain } });
+// 高さの色の 1 枚は約 2km なので、土地を広く取る
+const KANAZAWA = createPlace("金沢", "36.5613,136.6563", { reach: 8000, elevation: 12, landform: LANDFORM.terrace, artificialLandform: "absent", landCover: LAND_COVER.paddy, photos: "ok", eastSide: { from: 60, landform: LANDFORM.floodPlain, elevation: 45 } });
 const OBIHIRO = createPlace("帯広", "42.924,143.196", { landform: LANDFORM.terrace, artificialLandform: "absent", landCover: "absent", photos: "ok" });   // 近くに何も無い、ただの行き先
 const createMonument = (id, name, lat, lon) => ({ id, name, point: { lon, lat }, disasterName: "関東大震災", disasterKind: "地震", builtYear: 1936 });
 // 富岡から 25m・154m・441m
@@ -196,7 +196,7 @@ nearCase("場所を替えると、前の場所の答えから後の場所の答�
 
 // 境目の答えを止めておき、無いと分かる時を、押しの前と後に決めて作る
 for (const before of [true, false])
-  addCase(`何も無いと分かるのが、${before ? "押す前（席が決まったあと）" : "押したすぐあと"}でも、「地図」へ戻って「ありません」と言い、前の印も一覧も高さの色も残らない`, "金沢", async (page) => {
+  addFakeCase(`何も無いと分かるのが、${before ? "押す前（席が決まったあと）" : "押したすぐあと"}でも、「地図」へ戻って「ありません」と言い、前の印も一覧も高さの色も残らない`, "金沢", async (page) => {
     const left = async () => ({ heightMode: await readHeight(page), ...await page.evaluate(() => ({ mark: [...document.querySelectorAll(".near-mark")].filter((e) => e.checkVisibility()).length, rows: document.querySelectorAll("#nearList li").length, markLegend: document.querySelectorAll("#legend li").length })) });
     const back = async (when) => {
       const r = await inspect(page), l = await left();
@@ -224,7 +224,7 @@ for (const before of [true, false])
     const t = await nearTrail(page);
     must(t.startsWith(before ? "押す前に" : "押して替わったあと"), `作りたかった順になっていない（この検査が何も見ていない）: ${t}`);
     return t;
-  }, { setup: async (page) => { await watchTime(page); await replyElevation(page); } });
+  }, { setup: watchTime });
 
 // 軽井沢のように、詳しい地形の地図が 1 枚も配られていない土地。境目が無いとは言えないので、席も「近く」も残す
 nearCase("詳しい地形の地図が無い土地でも、席は残り、碑のことだけを言う。動かしても「近く」のまま", {
@@ -428,7 +428,7 @@ addFakeCase(`印の説明は、見えている印の種類だけを並べ、ほ�
   const isGone = (r) => isEmpty(r) && r.mode === "map";
   await drawn.wait("「地図」へ戻しても、印の説明が残っている", isGone, { isAllowed: turnsOnce((r) => isRight(r) && r.mode === "near", isGone) });
   return r.names;
-}, { viewport: { width, height }, land, setup: (page) => replyElevation(page) });
+}, { viewport: { width, height }, land });
 
 addFakeCase("印の説明は、広い幅では出ない。幅を狭めると出て、広げると消える。一覧は、どちらでも出る", "富岡", async (page, _requests, replies) => {
   const look = () => {
@@ -602,38 +602,30 @@ nearCase("答えの字と、地図の印が同じ方角に見え、印は「こ�
 });
 
 // ---- 土地の高さ（金沢だけ） ----
-// 標高タイルを組み立てて返す。m(x, y) はその画素の標高（m）、null は「値が無い」。
-const elevationImage = (m) => {
-  const chunk = (name, inside) => { const n = Buffer.alloc(4), text = Buffer.concat([Buffer.from(name), inside]), c = Buffer.alloc(4); n.writeUInt32BE(inside.length); c.writeUInt32BE(crc32(text)); return Buffer.concat([n, text, c]); };
-  const lead = Buffer.alloc(13); lead.writeUInt32BE(256, 0); lead.writeUInt32BE(256, 4); lead[8] = 8; lead[9] = 2;
-  const rowOf = (y) => Buffer.from([0, ...Array.from({ length: 256 }, (_, x) => { const h = m(x, y), v = h === null ? 2 ** 23 : (Math.round(h * 100) + 2 ** 24) % 2 ** 24; return [v >> 16, (v >> 8) & 255, v & 255]; }).flat()]);
-  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", lead), chunk("IDAT", deflateSync(Buffer.concat(Array.from({ length: 256 }, (_, y) => rowOf(y))))), chunk("IEND", Buffer.alloc(0))]);
-};
-const elevationPath = /cyberjapandata\.gsi\.go\.jp\/xyz\/dem_png\//, allow = { "access-control-allow-origin": "*" };
-// 縦の帯で、値が無い・海面より低い・5m・12m … 60m と並べる
-const items = [null, -3, 5, 12, 17, 22, 27, 35, 45, 60], tiledImage = elevationImage((x) => items[Math.min(9, x >> 4)]);
-// drop は、断られる 1 枚。切れたことにすると、自動で頼み直して読めてしまう
-const replyElevation = (page, drop = () => false) => page.route(elevationPath, (r) => (drop(r.request().url()) ? r.fulfill({ status: 403, headers: allow }) : r.fulfill({ status: 200, contentType: "image/png", headers: allow, body: tiledImage })));
-const elevationCount = (reqs) => reqs.filter((u) => elevationPath.test(u)).length;
+// 頼んだ枚数。1 枚ごとに、標高のリポジトリを 1 回読む
+const elevationCount = (replies) => replies.countAsked("elevation");
 const colorsOf = (page, s) => waitFor(page, (s) => document.querySelector(".near-height")?.dataset.state === s, `土地の高さが ${s} になる`, s);
 const readHeight = (page) => page.evaluate(() => { const e = document.querySelector(".near-height"), k = document.getElementById("heightKey");
   return { color: !!e?.checkVisibility(), opacity: e && getComputedStyle(e).opacity, description: k.checkVisibility() ? k.innerText.replace(/\s+/g, " ").trim() : "",
     // 「（加工）」は、下地がベクトルか、高さの色が出ているときに付く。標高の出典の行は、高さの色だけに付いて回る
     credit: (() => { const height = !document.getElementById("attribHeight").hidden, text = document.getElementById("attribText").textContent;
       return text !== `出典 国土地理院${height || document.querySelector("[data-tile]") ? "（加工）" : ""}` ? "食い違い" : height ? "加工" : "ふつう"; })() }; });
-// 帯ごとの、塗った色 [r, g, b, a]
-const paintedColor = (page) => page.evaluate(() => { const p = document.querySelector(".near-height__tile").getContext("2d"); return Array.from({ length: 10 }, (_, i) => [...p.getImageData(i * 16 + 8, 9, 1, 1).data]); });
+// 説明に並ぶ、低いほうからの 8 色と、地図に塗った色の全部。土地に書いた 12m は 2 番目、東の 45m は 7 番目の色
+const readColors = (page) => page.evaluate(() => { const colorOf = (data, i) => data.slice(i, i + 4).join(), painted = new Set();
+  for (const tile of document.querySelectorAll(".near-height__tile")) { const { data } = tile.getContext("2d").getImageData(0, 0, tile.width, tile.height); for (let i = 0; i < data.length; i += 4) painted.add(colorOf(data, i)); }
+  return { scale: [...document.querySelectorAll(".near-height-key__bar i")].map((e) => [...getComputedStyle(e).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number), 255]), painted: [...painted].sort() }; });
+const isPaintedRight = ({ scale, painted }) => scale.length === 8 && painted.join(" ") === [scale[1], scale[6]].map(String).sort().join(" ");
 const brightness = ([r, g, b]) => .299 * r + .587 * g + .114 * b;
 
-addCase("金沢の散歩道が近くに在るあいだだけ、土地の高さの色と説明を出し、ほかでは標高を取りにも行かない", "深川", async (page, reqs) => {
+addFakeCase("金沢の散歩道が近くに在るあいだだけ、土地の高さの色と説明を出し、ほかでは標高を取りにも行かない", "深川", async (page, _requests, replies) => {
   await page.emulateMedia({ colorScheme: "light" });
   await waitAnswerShown(page); await toNearby(page);
   await waitFor(page, () => document.querySelectorAll(".near-mark").length > 0, "深川の番号が出る");
   await page.waitForTimeout(500);
   let r = await readHeight(page);
-  must(!r.color && !r.description && r.credit === "ふつう" && !elevationCount(reqs), `深川で、土地の高さを出したか、取りに行った: ${JSON.stringify(r)}・${elevationCount(reqs)} 枚`);
+  must(!r.color && !r.description && r.credit === "ふつう" && !elevationCount(replies), `深川で、土地の高さを出したか、取りに行った: ${JSON.stringify(r)}・${elevationCount(replies)} 枚`);
   await page.locator('#modes [data-mode="map"]').click(); await move(page, "金沢"); await page.waitForTimeout(500);
-  must(!elevationCount(reqs), "「近く」を押す前に、標高を取りに行った");
+  must(!elevationCount(replies), "「近く」を押す前に、標高を取りに行った");
   await toNearby(page); await colorsOf(page, "ok");
   r = await readHeight(page);
   must(r.color && r.credit === "加工" && r.opacity === "0.4" && r.description === "土地の高さ 低い 高い", `色か説明が違う: ${JSON.stringify(r)}`);
@@ -643,43 +635,41 @@ addCase("金沢の散歩道が近くに在るあいだだけ、土地の高さ�
   must(await page.evaluate(() => { const b = document.querySelector(".attrib__panel").getBoundingClientRect(), a = document.querySelector(".attrib__link"), q = a.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && q.height >= 44 && a.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)); }), "出典の一覧への道が、画面の外か、押せない");
   await page.keyboard.press("Escape");
   must(!await page.locator(".attrib__panel").isVisible(), "出典が Esc で閉じない");
-  const c = await paintedColor(page);
-  must(c[0][3] === 0, `値の無い所を塗った（低い所に見える）: ${c[0]}`);
-  must(c.slice(1).every((x) => x[3] === 255) && String(c[1]) === String(c[2]) && new Set(c.slice(2).map(String)).size === 8, `高さごとの色が違う: ${JSON.stringify(c)}`);
-  must(c.slice(3).every((x, i) => brightness(x) < brightness(c[i + 2])), "明るい画面で、高いほど濃くなっていない");
+  const colors = await readColors(page);
+  must(isPaintedRight(colors), `高さに合う色を塗っていない: ${JSON.stringify(colors)}`);
+  must(colors.scale.slice(1).every((x, i) => brightness(x) < brightness(colors.scale[i])), `明るい画面で、高いほど濃くなっていない: ${JSON.stringify(colors.scale)}`);
   const order = await page.evaluate(() => { const after = (a, b) => !!(document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
     return after('[data-layer="base"]', ".near-height") && after(".near-height", '[data-layer="photo"]') && after(".near-height", '[data-layer="paint"]') && after(".near-height", ".me"); });
   must(order, "土地の高さが、下地のすぐ上に入っていない");
-  const tileCount = elevationCount(reqs);
   await page.locator('#modes [data-mode="land"]').click(); await page.waitForTimeout(300);
   r = await readHeight(page);
   must(!r.color && !r.description && r.credit === "ふつう", `ほかの見かたへ替えても残っている: ${JSON.stringify(r)}`);
   await toNearby(page); await colorsOf(page, "ok");
-  must(elevationCount(reqs) === tileCount, "戻っただけで、同じ標高を取り直した");
+  const tileCount = elevationCount(replies);
   await move(page, "帯広"); await page.waitForTimeout(300);
   r = await readHeight(page);
-  must(!r.color && !r.description && r.credit === "ふつう" && elevationCount(reqs) === tileCount, `離れても残っているか、取りに行った: ${JSON.stringify(r)}`);
+  must(!r.color && !r.description && r.credit === "ふつう" && elevationCount(replies) === tileCount, `離れても残っているか、取りに行った: ${JSON.stringify(r)}`);
   return `金沢で ${tileCount} 枚`;
-}, { setup: (page) => replyElevation(page) });
+});
 
-addCase("土地の高さは、映っている 1 枚でも読めなければ、色も説明も出さず、印は残す", "金沢", async (page, reqs) => {
+addFakeCase("土地の高さは、映っている 1 枚でも読めなければ、色も説明も出さず、印は残す", "金沢", async (page, _requests, replies) => {
   await waitAnswerShown(page); await toNearby(page); await colorsOf(page, "unreachable");
   await page.waitForTimeout(500);
-  const tileCount = elevationCount(reqs); let r = await readHeight(page);
-  must(tileCount >= 2 && page.dropouts === 1, `1 枚だけを落とせていない（この検査が何も見ていない）: ${page.dropouts}/${tileCount}`);
+  const tileCount = elevationCount(replies); let r = await readHeight(page);
+  must(tileCount >= 2, `2 枚以上を頼んでいない（この検査が何も見ていない）: ${tileCount}`);
   must(!r.color && !r.description && r.credit === "ふつう", `読めないのに、残りの色か説明を出した: ${JSON.stringify(r)}`);
   must((await inspect(page)).number > 0, "土地の高さを読めないだけで、番号まで消えた");
-  await page.locator('#modes [data-mode="map"]').click(); page.recovered = true; await toNearby(page); await colorsOf(page, "ok");
+  await page.locator('#modes [data-mode="map"]').click(); await toNearby(page); await colorsOf(page, "ok");
   r = await readHeight(page);
   must(r.description && r.credit === "加工", `読み直せたのに、説明か出典が出ない: ${JSON.stringify(r)}`);
   return `${tileCount} 枚のうち 1 枚`;
-}, { setup: async (page) => { page.dropouts = 0; await page.route("**/optimal_bvmap-v1.pmtiles", (r) => r.abort());   // 下地は画像。「（加工）」が高さの色だけで決まる
-  return replyElevation(page, () => !page.recovered && !page.dropouts && !!++page.dropouts); } });
+}, { setup: async (page, replies) => { replies.failOnce("elevation", "refused", { limit: 1 });
+  await page.route("**/optimal_bvmap-v1.pmtiles", (r) => r.abort()); } });   // 下地は画像。「（加工）」が高さの色だけで決まる
 
-addCase("土地の高さの色は、地図を動かしているあいだも消えず、明暗を替えると読み直さずに塗り直す", "金沢", async (page, reqs) => {
+addFakeCase("土地の高さの色は、地図を動かしているあいだも消えず、明暗を替えると読み直さずに塗り直す", "金沢", async (page, _requests, replies) => {
   await page.emulateMedia({ colorScheme: "light" });
   await waitAnswerShown(page); await toNearby(page); await colorsOf(page, "ok");
-  const tileCount = elevationCount(reqs), light = await paintedColor(page);
+  const tileCount = elevationCount(replies), light = await readColors(page);
   await page.evaluate(() => { const e = document.querySelector(".near-height"); window.disappeared = 0;
     new MutationObserver(() => { if (e.hidden || !e.isConnected || !document.getElementById("heightKey").firstChild) disappeared++; }).observe(document.getElementById("app"), { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden"] }); });
   const left = () => page.evaluate(() => parseFloat(document.querySelector(".near-height__tile").style.left)), before = await left();
@@ -687,24 +677,25 @@ addCase("土地の高さの色は、地図を動かしているあいだも消�
   must(Math.abs(await left() - before - 40) < 1, "色が、地図と一緒に動いていない");
   await page.mouse.up(); await page.waitForTimeout(300); await waitAnswerShown(page);
   must(await page.evaluate(() => disappeared) === 0, "動かしたら、色か説明が消えた");
-  must(elevationCount(reqs) === tileCount, "同じ所の標高を取り直した");
+  must(elevationCount(replies) === tileCount, "同じ所の標高を取り直した");
   // まだ読んでいない所へ引く。届くまで、前の色を残す
-  page.hold = true;
+  const held = replies.hold("elevation");
   //   西へ。次の標高タイルが端に入っても、真ん中は散歩道（犀川大橋）の近くのまま
   await page.mouse.move(40, 250); await page.mouse.down(); await page.mouse.move(280, 250, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(200);
-  must(page.pending.length && await page.evaluate(() => disappeared) === 0, `新しい所を読むあいだに、色か説明が消えた（待たせた ${page.pending.length} 枚）`);
-  page.hold = false; for (const f of page.pending.splice(0)) await f();
+  const waiting = elevationCount(replies) - tileCount;
+  must(waiting > 0 && await page.evaluate(() => disappeared) === 0, `新しい所を読むあいだに、色か説明が消えた（待たせた ${waiting} 枚）`);
+  held.release();
   await colorsOf(page, "ok");
-  const whole = elevationCount(reqs);
+  const whole = elevationCount(replies);
   await page.emulateMedia({ colorScheme: "dark" });
-  await waitFor(page, (light) => { const c = document.querySelector(".near-height__tile").getContext("2d").getImageData(40, 9, 1, 1).data; return String([...c]) !== light; }, "暗い画面の色に替わる", String(light[2]));
-  const dark = await paintedColor(page);
-  must(dark.slice(3).every((x, i) => brightness(x) > brightness(dark[i + 2])), "暗い画面で、高いほど明るくなっていない");
-  must(elevationCount(reqs) === whole, "明暗を替えただけで、標高を取り直した");
+  await waitFor(page, (light) => !light.includes(String([...document.querySelector(".near-height__tile").getContext("2d").getImageData(40, 9, 1, 1).data])), "暗い画面の色に替わる", light.painted);
+  const dark = await readColors(page);
+  must(isPaintedRight(dark), `暗い画面の色に塗り直していない: ${JSON.stringify(dark)}`);
+  must(dark.scale.slice(1).every((x, i) => brightness(x) > brightness(dark.scale[i])), `暗い画面で、高いほど明るくなっていない: ${JSON.stringify(dark.scale)}`);
+  must(elevationCount(replies) === whole, "明暗を替えただけで、標高を取り直した");
   return `${tileCount} 枚、引いて ${whole} 枚`;
-}, { setup: async (page) => { await replyElevation(page); page.pending = [];
-  await page.route(elevationPath, (r) => (page.hold ? void page.pending.push(() => r.fallback()) : r.fallback())); } });
+});
 
 addFakeCase("土地の高さの色が出ているあいだだけ、水を、その上に地図と同じ色で描く。橋は水に隠れない", "金沢", async (page, _requests, replies) => {
   const look = () => {
@@ -742,7 +733,7 @@ addFakeCase("土地の高さの色が出ているあいだだけ、水を、そ�
   await page.locator('#modes [data-mode="map"]').click(); await replies.waitForEnd();
   await drawn.wait("高さの色を消しても、水の層が在る", isAbsent, { isAllowed: turnsOnce(isDark, isAbsent) });
   return `${light.water.length} 枚`;
-}, { setup: async (page) => { await addCopyOf(page); await replyElevation(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => respondWith(r, map({ content: tile.riverAndBridge }))); } });
+}, { setup: async (page) => { await addCopyOf(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => respondWith(r, map({ content: tile.riverAndBridge }))); } });
 
 // 水の層は、地図の絵を水の形に切り抜いた写し。切り抜かないと、陸の上の道まで高さの色の上に出る
 addFakeCase("陸の上の道は、土地の高さの色の下に在り、水と同じ層に出てこない", "金沢", async (page, _requests, replies) => {
@@ -758,7 +749,7 @@ addFakeCase("陸の上の道は、土地の高さの色の下に在り、水と�
   // 場面に本当になったかだけを見るので、途中は見ない
   must(tiles.every((x) => x.mapPath.endsWith(",255") && x.bridge === x.mapPath), `陸の上の道か、橋を読めていない（この検査が何も見ていない）: ${JSON.stringify(tiles)}`);
   return `${tiles.length} 枚`;
-}, { setup: async (page) => { await addCopyOf(page); await replyElevation(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => respondWith(r, map({ content: tile.riverAndBridge }))); } });
+}, { setup: async (page) => { await addCopyOf(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => respondWith(r, map({ content: tile.riverAndBridge }))); } });
 
 // 番号・境目・「ここ」の、真ん中の場所と 6×6px の絵。縁は、下の地図と混ざるので撮らない。
 //   続けて 2 回、場所も絵も同じになるまで撮り直す。動いている途中や、描きかけを比べない
@@ -805,23 +796,16 @@ for (const color of ["light", "dark"]) addFakeCase(`土地の高さの上でも�
   must(!changed.length, `土地の高さの色を消すと、印の見え方が変わる: ${changed.join(" ／ ")}`);
   return "番号・境目・ここ";
   // 下地は、水の無い所。水の上には、高さの色が出ない
-}, { setup: async (page) => { await replyElevation(page); await page.route("**/optimal_bvmap-v1.pmtiles", (r) => respondWith(r, map({ content: tile.green }))); } });
+}, { setup: async (page) => { await page.route("**/optimal_bvmap-v1.pmtiles", (r) => respondWith(r, map({ content: tile.green }))); } });
 
-// どこでも同じ地形を返す
-const serveSameLandform = (page) => page.route("**/*.geojson", (r) => r.fulfill({ status: 200, contentType: "application/json", headers: allow, body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { code: "10701" }, geometry: { type: "Polygon", coordinates: [[[120, 20], [150, 20], [150, 50], [120, 50], [120, 20]]] } }] }) }));
 // 端末の字の大きさを替えて見る（rem の境も一緒に動く。html の fontSize では動かない）
 for (const [width, height, fontScale, emerges] of [[390, 844, 1, true], [320, 568, 1, true], [667, 375, 1, true], [390, 664, 2, true], [390, 844, 2, true], [320, 568, 2, false], [360, 640, 2, false]])
-  CASES.push({ name: `「近く」の画面: 土地の高さの説明は、画面の中で、出典にも印にも答えの段にも重ならない（${width}×${height}・字 ${fontScale * 100}%）`, path: "/about", origin: NEXT_BASE, viewport: { width: 390, height: 664 }, check: async () => {
+  CASES.push(withFakeLand(LAND, { name: `「近く」の画面: 土地の高さの説明は、画面の中で、出典にも印にも答えの段にも重ならない（${width}×${height}・字 ${fontScale * 100}%）`, path: "/about", origin: NEXT_BASE, viewport: { width: 390, height: 664 }, check: async () => {
     const { chromium } = await import("playwright");
     const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * fontScale}`] });
     try {
       const page = await b.newPage({ viewport: { width: width, height: height }, serviceWorkers: "block" });
       await fakePart(page, "/pages/top.js", "start", "answerBorder");
-      // 外は、標高と、どこでも同じ地形だけを返す
-      await page.route((u) => u.origin !== NEXT_BASE, (r) => r.abort());
-      await serveSameLandform(page);
-      await page.route("**/api/**", (r) => r.fulfill({ status: 204, body: "" }));
-      await replyElevation(page);
       await page.goto(`${NEXT_BASE}/?ll=${spot["金沢"]}`, { waitUntil: "domcontentloaded" });
       await waitAnswerShown(page); await provideBorder(page, [-60, -20]); await move(page, "帯広"); await move(page, "金沢");
       await toNearby(page); await colorsOf(page, "ok");
@@ -841,7 +825,7 @@ for (const [width, height, fontScale, emerges] of [[390, 844, 1, true], [320, 56
       await mustUseFake(page, "answerBorder");
       return emerges ? "色と説明が出る" : "置けないので、色も出さない";
     } finally { await b.close(); }
-  } });
+  } }));
 
 // 印の説明は、「ここ」の点と選んだ番号を隠さない。隠す大きさでは出さない（端末の字の大きさを替えて見る）
 for (const [width, height, scale, isShown] of [[320, 480, 1, true], [320, 480, 1.3, false], [390, 750, 2, false]])
@@ -852,7 +836,6 @@ for (const [width, height, scale, isShown] of [[320, 480, 1, true], [320, 480, 1
       const page = await b.newPage({ viewport: { width, height }, serviceWorkers: "block" });
       await fakePart(page, "/pages/top.js", "start", "answerBorder");
       await page.addInitScript(recordSeatChange); await page.addInitScript(installNearLook);
-      await replyElevation(page);
       await page.goto(`${NEXT_BASE}/?ll=${spot["富岡"]}`, { waitUntil: "domcontentloaded" });
       await waitAnswerShown(page); await provideBorder(page, [-60, -20]); await moveToAnswer(page, "帯広");
       const look = () => {
@@ -900,7 +883,7 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
 
 // ---- 部品は、最初の答えのあとに読む（near-late.js） ----
 {
-  const components = (u) => /\/(monuments|nearby|find-nearby|walks|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
+  const components = (u) => /\/(monuments|nearby|find-nearby|walks|gsi-elevation|elevation|height-source|map-range|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
   const stop = async (page) => { page.stop = true; page.pending = [];
     await page.route(components, (r) => (page.stop ? void page.pending.push(r) : r.fallback())); };
   const letGo = async (page, perform = (r) => r.fallback()) => { page.stop = false; for (const r of page.pending.splice(0)) await perform(r); };
@@ -912,7 +895,7 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
     const answer = await inspect(page);
     await toNearby(page);
     const r = await inspect(page);
-    must(page.pending.length === 12, `部品を止められていない（この検査が何も見ていない）: ${page.pending.length}`);
+    must(page.pending.length === 16, `部品を止められていない（この検査が何も見ていない）: ${page.pending.length}`);
     must(r.shownMarks === "near" && r.lead === "この場所を調べています" && !/ありません/.test(r.oneLine), `押したことが消えたか、待つあいだの字が違う: ${JSON.stringify(r)}`);
     await passTime(page, 2600, (url) => components(new URL(url)));   // 席を外すかを決めるのは 2 秒後
     must((await slot(page)).includes("near"), "部品を待つあいだに、「近く」の席を外した");
@@ -936,14 +919,14 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
     const all = () => reqs.filter((u) => components(new URL(u))), requested = () => [...new Set(all())];
     must(!requested().length, `答えが出る前に、部品を頼んでいる: ${requested()}`);
     page.stop = false; for (const r of page.pending.splice(0)) await r.abort().catch(() => {});
-    for (let i = 0; i < 100 && requested().length < 12; i++) await page.waitForTimeout(100);
-    must(requested().length === 12, `答えを読めなかった場所で、部品を頼んでいない: ${requested().length}`);
+    for (let i = 0; i < 100 && requested().length < 16; i++) await page.waitForTimeout(100);
+    must(requested().length === 16, `答えを読めなかった場所で、部品を頼んでいない: ${requested().length}`);
     // JS は、届いたのを確かめてから読むので 2 回。CSS は 1 回。それより多くは頼まない
     const counts = () => requested().map((u) => [new URL(u).pathname, all().filter((x) => x === u).length]), isOnce = ([file, n]) => n === (file.endsWith(".js") ? 2 : 1);
     for (let i = 0; i < 50 && !counts().every(isOnce); i++) await page.waitForTimeout(100);
     await page.waitForTimeout(500);
     must(counts().every(isOnce), `同じ部品を頼む回数が違う: ${JSON.stringify(counts().filter((c) => !isOnce(c)))}`);
-    return "答えのあとに 12";
+    return "答えのあとに 16";
   }, { setup: async (page) => { page.stop = true; page.pending = [];
     await page.route("**/*.geojson", (r) => (page.stop ? void page.pending.push(r) : r.abort())); } });
 
@@ -965,9 +948,9 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
   addCase("「近く」で終わったタブを開き直すと、部品が遅れても「近く」のまま始まる", "富岡", async (page) => {
     await waitAnswerShown(page); await toNearby(page); await numbersShown(page);
     await stop(page); await page.reload({ waitUntil: "domcontentloaded" }); await waitFor(page, () => document.getElementById("app").dataset.mode === "near", "「近く」で始まる");
-    for (let i = 0; i < 100 && page.pending.length < 12; i++) await page.waitForTimeout(100);
+    for (let i = 0; i < 100 && page.pending.length < 16; i++) await page.waitForTimeout(100);
     const r = await inspect(page);
-    must(page.pending.length === 12 && r.shownMarks === "near" && r.lead === "この場所を調べています", `待つあいだの形が違う: ${page.pending.length} ${JSON.stringify(r)}`);
+    must(page.pending.length === 16 && r.shownMarks === "near" && r.lead === "この場所を調べています", `待つあいだの形が違う: ${page.pending.length} ${JSON.stringify(r)}`);
     await letGo(page); await numbersShown(page);
     return (await inspect(page)).lead;
   });

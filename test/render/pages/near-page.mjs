@@ -107,7 +107,7 @@ export const createNearPage = (page, replies) => {
     },
     /** 地図の上の印を押す。name は "border"・"monument"・番号の字。on は、そこで押しが届くはずの先。 */
     async press(name, { on, ...how } = {}) {
-      await steady.readyToPress(name);
+      await steady.readyToPress(name, { toPressed: (seen) => ({ ...seen, mapPressCount: seen.mapPressCount + 1 }) });   // 地図は、押し始めで数える。行が選ばれるのは、離してから
       const mark = (await read()).marks[name];
       must(!on || mark.on === on, `${name} の押しが、${on} に届く形でない（この検査が何も見ていない）: ${mark.on}`);
       await pressAt(mark, how);

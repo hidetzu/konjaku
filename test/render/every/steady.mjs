@@ -15,15 +15,16 @@ const isSame = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.
   : a && b && typeof a === "object" && typeof b === "object" ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => isSame(a[key], b[key])) : a === b);
 
 export const watchSteady = async (page, look) => {
-  const drawn = await watchDrawn(page, look); let before = null;
+  const drawn = await watchDrawn(page, look); let before = null, pressed = null;
   return {
     /** いままでの姿は忘れて、いまの姿を、押す前の姿として覚える。 */
-    async start() { await drawn.check("ここまで", () => true); before = await page.evaluate(look); },
+    async start() { await drawn.check("ここまで", () => true); before = await page.evaluate(look); pressed = null; },
     /**
      * 押すすぐ前に呼ぶ。印 name が、出たときからいままで、同じ所に在って、ずっと押せたか。いまの姿を、押す前の姿として覚える。
      *   押す所は、いま在る所を読んで決める。動いたのを許すと、ずれた印でも押せてしまい、気づかない
+     *   toPressed は、押す前の姿から、押しただけで、まだ何も起きていない姿を作る。押してから離すまでに描かれることが在るので、becomes が、押す前の姿の次に 1 つだけ許す
      */
-    async readyToPress(name) {
+    async readyToPress(name, { toPressed = (seen) => seen } = {}) {
       const press = createPressRule(); let first = null;
       const isReady = (seen) => {
         const mark = seen.marks[name]; first ??= mark;
@@ -32,14 +33,15 @@ export const watchSteady = async (page, look) => {
       await drawn.check(`${name} を押すまで、同じ所で押せる`, isReady);
       before = await page.evaluate(look);   // 前に見てから何も替わっていなければ、控えは空。いまの姿も見る
       must(isReady(before), `${name} が、押すときに、同じ所で押せない: ${JSON.stringify([first, before.marks[name]])}`);
+      pressed = toPressed(before);
       must(press.isShown(), `${name} が 1 度も出ていない（この検査が何も見ていない）`);
     },
     /**
-     * 押したあと、isDone になるまで。描かれた姿は、押す前と同じ → through（途中だけ在ってよい姿の並び）→ isDone の順にだけ進む。戻ったら落とす。
+     * 押したあと、isDone になるまで。描かれた姿は、押す前と同じ → 押しただけ → through（途中だけ在ってよい姿の並び）→ isDone の順にだけ進む。戻ったら落とす。
      *   返すのは、終わりの姿と、描かれた姿の全部（seen）。
      */
     async becomes(label, isDone, { through = [] } = {}) {
-      const stages = [(one) => isSame(one, before), ...through, isDone], seen = []; let reached = 0;
+      const stages = [(one) => isSame(one, before), (one) => !!pressed && isSame(one, pressed), ...through, isDone], seen = []; let reached = 0;
       const end = await drawn.wait(label, (one) => isFramed(one.frame) && isDone(one), { isAllowed: (one) => {
         seen.push(one);
         const next = stages.findIndex((isStage, i) => i >= reached && isStage(one));

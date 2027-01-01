@@ -15,7 +15,7 @@
 // 写す(point)      地図の上の [x, y]      isVisible()   隠れていない範囲の { 上, 下 }
 // avoid()         「ここ」の印と札の四角 { 左, 右, 上, 下 }
 // 高さの層・高さの説明   土地の高さの色と、その説明を入れる器
-// 標高(z, x, y)    標高タイル 1 枚（verify.js の loadImage の返り）
+// elevation        標高のリポジトリ。高さの色を出すときだけ、読む
 // onHeightChange()   土地の高さの色が、出たか消えた
 // markLegend       いま見えている印の名を並べる器（ul）。「近く」を出しているあいだだけ、ここが書く
 // viewportEl()         地図の真ん中の点と、映っている範囲 { point, 範囲 }
@@ -24,6 +24,8 @@
 // 選ぶ(目印)       番号が押された。  選んだ(印) 番号の中で、碑か境目の印のほうが近かった
 //                         changed() 答えの段と帯を描き直してほしいとき
 import * as KonjakuFindNearby from "../application/nearby/find-nearby.js";
+import { createHeightSource } from "../application/nearby/height-source.js";
+import * as KonjakuNearMap from "./map-range.js";
 import * as KonjakuTap from "./tap.js";
 import * as KonjakuNearbyWords from "../text/nearby-words.js";
 import { createNearHeight } from "../components/near-height/near-height.js";
@@ -39,7 +41,8 @@ function create({ map, listView, markLegend, label, copyTo, isVisible, avoid, he
   // 番号の押しを、下の地図への押しにしない（地図が指を取ると、番号に届かない）
   map.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.stopPropagation(); });
   const listItems = createNearList(listView, { onRetry: () => retry() });
-  const heightMode = createNearHeight(heightLayer, heightDescription, text.heightText, elevation, onHeightChange);
+  const heightSource = createHeightSource(elevation);
+  const heightMode = createNearHeight(heightLayer, heightDescription, text.heightText, { readLevels: heightSource.readLevels, combineStates: heightSource.combineStates, onChange: onHeightChange });
   let isShown = false, selectedRow = null;
 
   let findBorder = null;   // いまの場所の境目を頼む口
@@ -76,12 +79,12 @@ function create({ map, listView, markLegend, label, copyTo, isVisible, avoid, he
     return [...sequence, text.walkText.farLandmark({ name: nearest.name, bearing: displacement.direction, m: displacement.distance })];
   }
 
-  // 散歩道が近くに在るあいだだけ、土地の高さを重ねる。どの散歩道で出すかは near-height.js が決める。
+  // 散歩道が近くに在るあいだだけ、土地の高さを重ねる。段の境を決めてある散歩道でだけ出し、ほかでは標高を読みもしない。
   //   選んだ場所ではなく、地図の真ん中で見る。検索や現在地で遠くへ移ると、答えが出るまで選んだ場所は前のままで、
   //   移った先の標高を読んで、金沢の段で塗ってしまう。
   function drawHeight() {
-    const { point, range } = viewportEl(), walk = isShown ? walkSource.peek(point)?.value : null;
-    heightMode.show(walk?.walk.id ?? null, range);
+    const { point, range } = viewportEl(), walk = isShown ? walkSource.peek(point)?.value : null, boundaries = heightSource.findBoundaries(walk?.walk.id);
+    heightMode.show(boundaries, boundaries && KonjakuNearMap.layHeightCells(range));
   }
 
   // いま見えている印だけを、種類ごとに 1 行で。板や検索欄の裏の印は、数えない。
