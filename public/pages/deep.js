@@ -6,6 +6,7 @@
 //
 // 地図を持たない。ここは読む画面。場所は URL から受け取る。
 // 頼むのは、ここ。どこから読むかは知らず、部品として受け取る。近く・地盤・写真・成り立ちの節は、届いた答えを渡されて描くだけ。
+//   同じ物は 1 回だけ頼み、見出しも節も、その 1 つの答えから描く。別々に頼むと、節は読めたのに、見出しだけが「読み込めませんでした」と言う。
 //
 // 1 つの読み物は、1 つの器（<article>）と 1 つの場所で決まる。
 //   使うのは 2 か所。この画面（/deep）と、広い幅の /saved の右側（read-wide.js）。
@@ -15,12 +16,14 @@
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuNearMap from "../map/map-range.js";
 import * as KonjakuArrangeReadRecord from "../application/land/arrange-read-record.js";
+import { arrangeUnread, createRetry } from "../application/land/arrange-unread.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuBorderTally from "../application/usage/border-tally.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuGroundSection from "./deep/ground.js";
 import * as KonjakuNearSection from "./deep/near.js";
 import * as KonjakuPhotosSection from "./deep/photos.js";
+import { createRetryRow } from "./deep/retry-row.js";
 import * as KonjakuWhySection from "./deep/why.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEraNames from "../text/era-names.js";
@@ -30,11 +33,13 @@ import * as KonjakuLandNames from "../text/land-names.js";
 import * as KonjakuWords from "../text/words.js";
 
 const UNREACHABLE = "unreachable";
+// この一帯の明治期を数える範囲。メートルで持ち、地点を真ん中に置く。度で持つと、広さが緯度で変わる。
+const AROUND = { eastWest: 600, northSouth: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
 
 // 読み物を描く関数を作る。部品（答える関数）は、入口が渡す
 const createDeepPage = (parts) => (root, arg, host) => {
   "use strict";
-  const { backLink, countBorder } = host ?? {};
+  const { backLink, countBorder, announce } = host ?? {};
 
   const $ = (id) => root.querySelector(`#${id}`);
   const { esc } = KonjakuEsc;
@@ -45,8 +50,11 @@ const createDeepPage = (parts) => (root, arg, host) => {
   // 1 行を出す。空なら、行ごと隠す（中身の無い枠を残さない）。
   const say = (el, text) => { el.textContent = text; el.hidden = !text; };
   // 押すと開く 1 段。見出しは、読まなくても中身が分かる字にする。
-  const fold = (heading, contents) => {
+  //   描き直したときは、同じ名の段が開いていれば、開いたまま出す。
+  const folds = {};
+  const fold = (heading, contents, name) => {
     const d = document.createElement("details"); d.className = "fold";
+    d.dataset.fold = name; d.open = !!folds[name]?.open; folds[name] = d;
     const s = document.createElement("summary"); s.textContent = heading;
     d.append(s, ...contents);
     return d;
@@ -77,8 +85,33 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const toMap = KonjakuPlaceArg.mapUrl(arg, parts.readPlaceMemory());   // 覚えが無ければ、場所つきで戻す
   backLink?.(backEl, toMap);
 
-  // 見出しのあとで、もう一度聞く。控えが在ればそれを使い、読めなかったときだけ、読み直しになる
-  const askLandCoverAgain = (point) => parts.findLandCover(point).catch(() => ({ state: UNREACHABLE }));
+  const toUnread = () => ({ state: UNREACHABLE });
+  // 見出しのあとに頼む物。名 → 頼み方。渡されるのは、そこまでに届いた答え
+  const createReaders = (point) => ({
+    photoHistory: () => parts.answerPhotoHistory(point),   // 例外が出た年代も、読めなかった年代に入っている
+    elevation: () => parts.findElevation(point).catch(toUnread),
+    // 明治期の区分の説明は、自分の配信物。面の分類が読めたときだけ要る。落ちても節は出す（解説が添わないだけ）
+    legend: ({ landCover }) => (KonjakuLandNames.toLandCoverView(landCover).kind === "area" ? parts.readLandCoverLegend().catch(() => null) : null),
+    soil: () => parts.findSoilAt(point).catch(toUnread),
+    forecast: () => parts.findForecastAt(point).catch(toUnread),
+    border: () => parts.answerBorder(point).catch(() => null),
+    nearbyMonuments: () => parts.findNearbyMonuments(point),
+    area: () => { const bounds = KonjakuBounds.createBoundsAround(point, AROUND); return bounds && parts.answerLandArea(bounds).catch(() => null); },
+  });
+  // 届いた答え。名 → 答え
+  const found = {};
+  const toLandform = () => KonjakuLandNames.toLandformView(found.landform), toMeiji = () => KonjakuLandNames.toLandCoverView(found.landCover);
+  // どの答えで、どこを描くか。開いたときも、調べ直したあとも、ここを見る
+  const createViews = (point) => [
+    { needs: ["landform", "landCover"], render: renderHead },
+    { needs: ["landform"], render: () => whySection.renderStory(toLandform()) },   // 成り立ちは先に。明治期の区分の説明と標高は、届いてから
+    { needs: ["landCover", "photoHistory"], render: () => photosSection.render({ point, landCover: found.landCover, photoHistory: found.photoHistory }) },
+    { needs: ["landCover", "legend", "elevation"], render: renderDetails },
+    { needs: ["soil", "forecast"], render: () => groundSection.render({ point, soil: found.soil, forecast: found.forecast }) },
+    { needs: ["landform", "border", "nearbyMonuments"], render: () => renderPlaces(point) },
+    { needs: ["area"], render: () => nearSection.renderArea(found.area) },
+    { needs: ["landform", "landCover", "elevation", "photoHistory"], render: renderRead },
+  ];
 
   async function draw() {
     if (arg.state !== "ok") {
@@ -94,13 +127,38 @@ const createDeepPage = (parts) => (root, arg, host) => {
     const name = parts.readSavedName(point);
     placeEl.textContent = name ?? KonjakuAnswer.WHERE.map;
 
-    // 見出しは「問いへの近さ」順。地図の画面と同じ規則を使い、同じ場所で違うことを言わない。
-    //   タブに控えが在れば、取りに行く回数は増えない。
-    const asked = parts.answerPoint(point), landformAnswer = await asked.landform, landCover = await asked.landCover;
+    // タブに控えが在れば、取りに行く回数は増えない。
+    const readPoint = () => parts.answerPoint(point), readers = createReaders(point), views = createViews(point);
+    const asked = readPoint();
+    found.landform = await asked.landform; found.landCover = await asked.landCover;
+    const isLater = ({ needs }) => needs.some((name) => readers[name]);
+    for (const view of views) if (!isLater(view)) view.render();
+
+    // 写真は、見出しの 2 つのあと。写真の見出しが、明治期の地図を見せたかで替わる
+    const arrivals = Object.fromEntries(Object.entries(readers).map(([name, read]) => [name, (async () => { found[name] = await read(found); })()]));
+    arrivals.border.then(() => tally(found.border));
+    const drawn = views.filter(isLater).map(({ needs, render }) => Promise.all(needs.map((name) => arrivals[name])).then(render));
+
+    const retry = createRetry({ found, readPoint, readers });
+    const retryRow = createRetryRow(root, {
+      readUnread: () => arrangeUnread(found), announce: (text) => announce?.(text),
+      // 替わった所だけを、まとめて描き直す
+      onRetry: async (beforeDraw) => {
+        const changed = await retry();
+        if (!root.isConnected) return;   // 保存一覧で、待つあいだに別の場所が選ばれた
+        beforeDraw();
+        for (const { needs, render } of views) if (needs.some((name) => changed.includes(name))) render();
+      },
+    });
+    Promise.all(drawn).then(retryRow.show);
+  }
+
+  // 見出しは「問いへの近さ」順。地図の画面と同じ規則を使い、同じ場所で違うことを言わない。
+  function renderHead() {
     // いまの地形を言えなくても、ほかの資料は読む。1 つ読めないだけで、画面を止めない
-    const t = KonjakuLandNames.toLandformView(landformAnswer), landform = t.value, meiji = KonjakuLandNames.toLandCoverView(landCover);
+    const landform = toLandform().value;
     // 言葉は、ここで書かない（コードの決まり）
-    const { label, head, sub, note, ending } = KonjakuHeadline.composeHeadline({ landform: landformAnswer, landCover });
+    const { label, head, sub, note, ending } = KonjakuHeadline.composeHeadline({ landform: found.landform, landCover: found.landCover });
     glossSrcEl.textContent = label; glossSrcEl.hidden = !label;
     glossEl.replaceChildren(head.slice(0, head.length - ending.length));
     if (ending) {   // 「でした」の途中で折らない（地図の答えと同じ）
@@ -112,12 +170,6 @@ const createDeepPage = (parts) => (root, arg, host) => {
     // 答えの限界。字は answer.js が持つ（ここでは書かない）。
     glossNoteEl.textContent = note; glossNoteEl.hidden = !note;
     termEl.textContent = landform ? KonjakuAnswer.landTerm(landform) : ""; termEl.hidden = !landform;
-    drawTime(point);
-    drawWhy(point, t, meiji);
-    drawGround(point);
-    drawNear(point, t);
-    drawAround(point);
-    drawRead(point, landformAnswer, t);
   }
 
   // 1 回の深掘りで 1 回だけ数える
@@ -128,22 +180,12 @@ const createDeepPage = (parts) => (root, arg, host) => {
     if (verdict) countBorder?.(verdict);
   };
 
-  async function drawNear(point, landform) {
-    const [border, { monuments, radius }] = await Promise.all([
-      parts.answerBorder(point).catch(() => null),
-      parts.findNearbyMonuments(point),
-    ]);
-    tally(border);
-    nearSection.renderPlaces({ point, border, monuments, radius, isLandformUnread: landform.state === UNREACHABLE });
-  }
+  const renderPlaces = (point) => {
+    const { monuments, radius } = found.nearbyMonuments;
+    nearSection.renderPlaces({ point, border: found.border, monuments, radius, isLandformUnread: toLandform().state === UNREACHABLE });
+  };
 
-  async function drawGround(point) {
-    const toUnread = () => ({ state: UNREACHABLE });
-    const [soil, forecast] = await Promise.all([parts.findSoilAt(point).catch(toUnread), parts.findForecastAt(point).catch(toUnread)]);
-    groundSection.render({ point, soil, forecast });
-  }
-
-  // この画面が読んだ資料。どこから引いたのかを、読んだ人がたどれるようにする。読み物としては重いので、いちばん下に置く。
+  // この画面が読んだデータ。どこから引いたのかを、読んだ人がたどれるようにする。読み物としては重いので、いちばん下に置く。
   //   取れなかったものは、取れなかったと書く。空欄にしない。
   //   どの行を出すかは、計算の側が決める。ここは、行の名と中身の字だけ。生の URL を並べず、資料名を押すと出典へ行けるようにする。
   //   資料名は、要約しない。実際に読んでいるタイルの名乗りをそのまま書く（LFC_NAT / LFC_ART / swale / dem）。
@@ -158,12 +200,10 @@ const createDeepPage = (parts) => (root, arg, host) => {
     photos: { name: () => "空中写真", content: (_, { photos }) => KonjakuWords.photoRecord({ ...photos, remaining: photos.remaining.length }).map(esc).join("<br>") },
   };
 
-  async function drawRead(point, landformAnswer, landform) {
-    const landCover = await askLandCoverAgain(point);
-    const elevation = await parts.findElevation(point).catch(() => null);
-    const photoHistory = await parts.answerPhotoHistory(point);   // 例外が出た年代も、読めなかった年代に入っている
-    const { rows, hasUnread } = KonjakuArrangeReadRecord.arrangeReadRecord({ landform: landformAnswer, landCover, elevation, photoHistory });
-    const shown = { landform, photos: KonjakuEraNames.toPhotosView(photoHistory) };
+  function renderRead() {
+    const { landform, landCover, elevation, photoHistory } = found;
+    const { rows, hasUnread } = KonjakuArrangeReadRecord.arrangeReadRecord({ landform, landCover, elevation, photoHistory });
+    const shown = { landform: toLandform(), photos: KonjakuEraNames.toPhotosView(photoHistory) };
     // 読めなかった資料が在ることは、畳んだままでも分かるようにする。
     //   数は言わない。ここに並ぶのは画面が読む資料の一部で、碑や揺れの値は入っていない。
     say(readMiss, hasUnread ? "うまく読み込めなかったものがあります" : "");
@@ -174,30 +214,10 @@ const createDeepPage = (parts) => (root, arg, host) => {
     }).join("");
   }
 
-  // この一帯の明治期を数える範囲。メートルで持ち、地点を真ん中に置く。度で持つと、広さが緯度で変わる。
-  const AROUND = { eastWest: 600, northSouth: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
-
-  async function drawAround(point) {
-    const bounds = KonjakuBounds.createBoundsAround(point, AROUND);
-    nearSection.renderArea(bounds && await parts.answerLandArea(bounds).catch(() => null));
-  }
-
-  async function drawTime(point) {
-    // 明治期を先に頼み、届いてから写真を頼む
-    const landCover = await askLandCoverAgain(point);
-    photosSection.render({ point, landCover, photoHistory: await parts.answerPhotoHistory(point) });
-  }
-
-  // 成り立ちは先に、明治期の区分の説明と標高は、届いてから。
-  //   凡例は自分の配信物。落ちても節は出す（解説が添わないだけ）。
-  async function drawWhy(point, landform, meiji) {
-    whySection.renderStory(landform);
-    const isArea = meiji.kind === "area" && meiji.value;
-    const [legend, elevation] = await Promise.all([
-      isArea ? parts.readLandCoverLegend().catch(() => null) : null,
-      parts.findElevation(point).catch(() => null)]);
-    whySection.renderDetails({ landCoverClass: isArea ? legend?.classes?.[meiji.value] : null, elevation });
-  }
+  const renderDetails = () => {
+    const meiji = toMeiji();
+    whySection.renderDetails({ landCoverClass: meiji.kind === "area" ? found.legend?.classes?.[meiji.value] : null, elevation: found.elevation });
+  };
 
   // 答えまで描けたら終わる約束を返す。続く節は、届いた順にあとから出る。
   return draw();
@@ -215,6 +235,7 @@ const start = ({ drawDeep, track }) => {
       KonjakuBack.wire(el, destination, "地図で見る");
       document.getElementById("phoneBack").href = destination;   // 狭い幅の「← 地図」（上の帯）
     },
+    announce: (text) => { document.getElementById("deepSaid").textContent = text; },
     countBorder: (verdict) => track("border_judged", { border: verdict }),
   });
   // ---- 計測 ---- 開いたことだけ数える。どこを深掘りしたかは送らない。

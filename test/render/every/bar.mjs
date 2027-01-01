@@ -64,6 +64,33 @@ for (const [name, path, viewport, pending] of [
   });
 }
 
+// 上の測り方が、本当に見えている所だけを、重なりに数えるか。切り取る器の中に、置き方を替えた物を入れ、実際に押せるか（elementFromPoint）と比べる
+CASES.push({
+  name: "重なりの測り方は、切り取られて見えない物だけを外し、器からはみ出して見えている物は外さない", path: "/about", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    await page.evaluate(() => { document.body.replaceChildren(); document.body.style.margin = "0"; });
+    const button = (style) => `<button id="target" style="width:60px;height:50px;${style}">上</button>`, atTop = "position:absolute;left:0;top:60px", box = (position, inside) => `<div style="position:${position};left:0;top:0">${inside}</div>`, flow = `<div style="height:60px"></div>${button("display:block")}`;
+    const seen = [];
+    for (const [name, inside, isShown] of [
+      ["普通の流れ", flow, false],
+      ["relative の中の absolute", box("relative", button(atTop)), false],
+      ["absolute", button(atTop), true],
+      ["fixed の中の普通の流れ", box("fixed", flow), true],
+      ["absolute の中の普通の流れ", box("absolute", flow), true],
+      ["fixed の中の relative の中の absolute", box("fixed", box("relative", button(atTop))), true],
+      ["absolute の中の relative の中の absolute", box("absolute", box("relative", button(atTop))), true],
+    ]) {
+      // 切り取る器は高さ 50px。中のボタンは 60px から下に在る
+      await page.evaluate((html) => { document.body.innerHTML = `<button id="other" style="width:60px;height:50px;position:absolute;left:0;top:60px">下</button><div style="width:100px;height:50px;overflow:hidden">${html}</div>`; }, inside);
+      const canPress = await page.evaluate(() => document.elementFromPoint(30, 85)?.id === "target"), { overlapping } = await page.evaluate(measureCrowding);
+      must(canPress === isShown, `${name}: 作った形が、思った形でない（この検査が何も見ていない）`);
+      if ((overlapping.length === 1) !== canPress) seen.push(`${name}は${canPress ? "見えているのに、重なりに数えない" : "見えないのに、重なりに数える"}`);
+    }
+    must(!seen.length, seen.join(" ／ "));
+    return "7 つの置き方とも、実際と合う";
+  },
+});
+
 // **3 画面に、アプリへ戻る道が在る**（2026-08-30。Owner 判断）。
 //
 // **`/take` と `/deep` は、リンクで直接ひらかれる。**

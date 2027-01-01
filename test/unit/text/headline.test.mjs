@@ -71,7 +71,7 @@ const OTHERS = {
   "label.landform": "いまの地形",
   "gap.noLandform": "この場所の地形は、まだ分類できていません",
   "gap.landformUnread": "地形分類を、うまく読み込めませんでした",
-  "gap.bothUnread": "昔の土地の資料を、うまく読み込めませんでした",
+  "gap.bothUnread": "昔の土地のデータを、うまく読み込めませんでした",
   "gap.absent": "このあたりは、明治期の地図の範囲の外です",
   "gap.noClass": "明治期の地図では、この場所に色が付いていません",
   "gap.unread": "明治期の地図を、うまく読み込めませんでした",
@@ -103,6 +103,11 @@ const ERRORS = {
   "error.partial.landCover": "明治期の地図の一部を、うまく読み込めませんでした",
   "error.hint.wait": "少し待って、もう一度お試しください",
   "error.hint.offline": "電波の届く所で、もう一度お試しください",
+  "retry.button": "もう一度調べる",
+  "retry.waiting": "もう一度調べています",
+  "retry.done": "読み込めました",
+  "retry.oneLeft": "「{name}」を、うまく読み込めませんでした。その節から、もう一度調べられます",
+  "retry.someLeft": "まだ読み込めないものがあります",
 };
 const EXPECTED = {
   ...OTHERS,
@@ -116,8 +121,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 192 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 192);
+test("字の表: 197 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 197);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 

@@ -5,6 +5,7 @@
 // DOM も地図も無いので、検査がブラウザを立てずに回せる。
 
 // 版。控えた形が変わったら上げる。上げると前の版は読まれない（混ざらない）
+import * as KonjakuAnswerType from "../domain/answer.js";
 import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
 import * as KonjakuGeo from "../domain/point/geo.js";
 import * as KonjakuPoint from "../domain/point/point.js";
@@ -63,9 +64,9 @@ const keepable = (v) => {
 const inflight = new Map();
 
 // 控える形。いま控えて在る物と同じ。くわしく画面が、標高を決まった形の答えで読むようになったら、版を上げて消す
-const toKeptElevation = ({ state, value, evidence }) => {
+const toKeptElevation = ({ state, value, evidence, errorCode }) => {
   const fact = { key: "elevation", label: "標高", method: "read", evidence: {}, caveat: null };
-  if (state === "unreachable") return { ...fact, ok: false, state, value: null };
+  if (state === "unreachable") return { ...fact, ok: false, state, value: null, errorCode };   // 読めなかったわけ。控えには入らない
   if (state !== "ok") return { ...fact, ok: false, state: "absent", value: null, note: "この地点の標高データが無い" };
   const { tile, pixel, raw, meshMeters } = evidence;
   return { ...fact, ok: true, state, value, evidence: { tile, pixel, raw, source: `${meshMeters}mメッシュ` } };
@@ -102,14 +103,15 @@ const createReadLandArea = (readWithin) => async (bounds) => {
   if (inflight.has(id)) return inflight.get(id);
   const p = (async () => {
     // 1 画素も掛からない枚は頼まない。割合に効かないのに、読めないと割合を出せなくなる
-    const { left, top, width, height } = KonjakuGeo.pixelsWithin(bounds, AREA_ZOOM), counts = new Uint32Array(256), tiles = { ok: 0, absent: 0, unreachable: 0 };
-    await readWithin(KonjakuGeo.pixelCenters({ left, top, width, height }, AREA_ZOOM), { onMap: ({ state, value }) => {
-      tiles[state]++;
+    const { left, top, width, height } = KonjakuGeo.pixelsWithin(bounds, AREA_ZOOM), counts = new Uint32Array(256), tiles = { ok: 0, absent: 0, unreachable: 0 }, maps = [];
+    await readWithin(KonjakuGeo.pixelCenters({ left, top, width, height }, AREA_ZOOM), { onMap: (map) => {
+      const { state, value } = map;
+      tiles[state]++; maps.push(map);
       if (state !== "ok") return;
       const { x, y } = KonjakuGeo.position(value.bounds.northWest, AREA_ZOOM);
       KonjakuSwale.countVisible(value.classes, { x0: Math.round(x) * 256 - left, y0: Math.round(y) * 256 - top, w: width, h: height }, counts);
     } });
-    const area = { ...KonjakuSwale.tallyArea(counts), tiles };
+    const area = { ...KonjakuSwale.tallyArea(counts), tiles, ...(tiles.unreachable && { errorCode: KonjakuAnswerType.summarizeReads(maps).errorCode }) };
     // 読めないタイルが 1 枚でもある回は控えない。
     //   控えると、一度つながらなかった範囲がその先ずっと「読めない範囲」や、欠けたままの数になる。
     if (tiles.ok > 0 && !tiles.unreachable) write(id, "summary", area);

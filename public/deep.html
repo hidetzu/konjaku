@@ -42,6 +42,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
+<link rel="stylesheet" href="./components/button/button.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/deep.css">
 
@@ -102,6 +103,12 @@ document.addEventListener("DOMContentLoaded", function () {
     <!-- 答えの限界。答えを読んだあとに置く。消さない。 -->
     <p class="note" id="glossNote" hidden></p>
     <p class="term" id="term"></p>
+    <!-- 読めなかった物が在るとき、全部を読み終わってから出す。節が 1 つだけなら、その節の終わりへ移る -->
+    <div class="retry" id="retry" hidden>
+      <button type="button" class="button button--page" id="retryButton"></button>
+      <p class="retry__hint" id="retryHint"></p>
+      <p class="retry__wait" id="retryWait" tabindex="-1" hidden></p>
+    </div>
   </header>
 
   <!-- 主役は「どう変わったか」。時間の流れを、いちばん先に見せる。 -->
@@ -166,21 +173,24 @@ document.addEventListener("DOMContentLoaded", function () {
 
   <section class="sec" id="readSec" hidden>
     <details class="fold">
-      <summary><h2><svg class="sec__icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h7l3 3v10H3z"/><path d="M9.6 2.5v3.2H13"/><path d="M5.5 9h5M5.5 11.5h5"/></svg><span>この画面が読んだ資料</span></h2><span class="fold__more" id="readMiss" hidden></span></summary>
+      <summary><h2><svg class="sec__icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h7l3 3v10H3z"/><path d="M9.6 2.5v3.2H13"/><path d="M5.5 9h5M5.5 11.5h5"/></svg><span>この画面が読んだデータ</span></h2><span class="fold__more" id="readMiss" hidden></span></summary>
       <dl class="read" id="read"></dl>
     </details>
   </section>
 
 </article>
+<p class="sr-only" id="deepSaid" role="status"></p>
 
 <link rel="modulepreload" fetchpriority="low" href="./application/land/answer-point.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-photos.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-read-record.js">
+<link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-unread.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/nearby/arrange-nearby.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/nearby/find-nearby.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/place/url.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/position.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/usage/border-tally.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/button/button.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/error-code.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/find-border.js">
@@ -219,16 +229,19 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/ground.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/near.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/photos.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/deep/retry-row.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/why.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/escape-key.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/menu.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/saved-count.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/era-names.js">
+<link rel="modulepreload" fetchpriority="low" href="./text/error-text.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/escape-html.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/format-message.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/headline.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/ja.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/land-names.js">
+<link rel="modulepreload" fetchpriority="low" href="./text/retry-words.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/words.js">
 <script type="module" src="./entries/deep-entry.js"></script>

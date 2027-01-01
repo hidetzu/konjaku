@@ -84,7 +84,7 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
   let press;
   const byId = { listItems: { querySelectorAll: () => rows, addEventListener(_, act) { press = act; } }, reader, readerSaid: {} };
   const store = { getItem: () => null, setItem() {}, removeItem() {} };
-  const page = loadScript(ON_PAGE.filter((src) => !isScreenOnly(src)), {
+  const page = loadScript(ON_PAGE.filter((src) => !isScreenOnly(src)), { navigator: {},
     TextEncoder, TextDecoder, atob, btoa, URL, URLSearchParams, AbortSignal, performance, setTimeout, clearTimeout, scrollTo() {},
     console: { ...console, warn() {} }, location: { search: "", href: "http://localhost/saved" }, history: { state: null, replaceState() {} },
     localStorage: store, sessionStorage: store, getComputedStyle: () => ({ fontSize: "16px" }), addEventListener: listen, reportError: (e) => { reported.push(e.message); },

@@ -177,7 +177,7 @@ const MESSAGES = {
   // 答えられないわけ。見出しにも、見出しの下の断りにも使う。「無い」と「読めなかった」を混ぜない
   "gap.noLandform": "この場所の地形は、まだ分類できていません",
   "gap.landformUnread": "地形分類を、うまく読み込めませんでした",
-  "gap.bothUnread": "昔の土地の資料を、うまく読み込めませんでした",
+  "gap.bothUnread": "昔の土地のデータを、うまく読み込めませんでした",
   "gap.absent": "このあたりは、明治期の地図の範囲の外です",
   "gap.noClass": "明治期の地図では、この場所に色が付いていません",
   "gap.unread": "明治期の地図を、うまく読み込めませんでした",
@@ -210,6 +210,13 @@ const MESSAGES = {
   "error.partial.landCover": "明治期の地図の一部を、うまく読み込めませんでした",
   "error.hint.wait": "少し待って、もう一度お試しください",
   "error.hint.offline": "電波の届く所で、もう一度お試しください",
+
+  // 読めなかった物を、人が押して調べ直すとき
+  "retry.button": "もう一度調べる",
+  "retry.waiting": "もう一度調べています",
+  "retry.done": "読み込めました",
+  "retry.oneLeft": "「{name}」を、うまく読み込めませんでした。その節から、もう一度調べられます",
+  "retry.someLeft": "まだ読み込めないものがあります",
 
   // 地図の色の説明。1 行が 1 つの色
   "legend.current": "{name}（ここ）",

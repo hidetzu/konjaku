@@ -140,8 +140,8 @@ const areaPixels = (lon, lat) => {
         chunk("IDAT", deflateSync(Buffer.concat(Array.from({ length: 256 }, (_, y) => rowOf(y))))), chunk("IEND", Buffer.alloc(0))]) });
   };
   for (const [name, perform, explanation, windowText, initial, image = false] of [
-    ["読み取れない", drop, "この地図を、うまく読み込めませんでした", "読み込めませんでした", "7 年代の"],
-    ["この地域を含んでいない", isAbsent, "このあたりは、この地図の範囲の外です", "", "7 年代の"],
+    ["読み取れない", drop, "明治期の地図を、うまく読み込めませんでした", "読み込めませんでした", "7 年代の"],
+    ["この地域を含んでいない", isAbsent, "このあたりは、明治期の地図の範囲の外です", "", "7 年代の"],
     ["読み取れたが、絵だけ届かない", (route) =>
       route.request().resourceType() === "fetch" ? route.fallback() : route.abort(),
     "河川・湖沼・海面 でした", "読み込めませんでした", "明治期の地図と、7 年代の"],
@@ -162,7 +162,7 @@ const areaPixels = (lon, lat) => {
       if (!initial.startsWith("明治期")) {
         // 絵が無いので、ボタンは作らない。なぜ無いかを 1 行で言う
         must(r.frame.length === 8 && w.year !== "明治期", `絵の無い明治期が選べる: ${r.frame.map((x) => x.year)}`);
-        must(r.absent === `明治期: ${explanation}`, `明治期の絵が無いわけを、言っていないか違う: ${r.absent}`);
+        must(r.absent === explanation, `明治期の絵が無いわけを、言っていないか違う: ${r.absent}`);
         must(r.heading === `${initial}空中写真が残っています` && r.horizontalOverflow <= 0, `見出しが違うか、横にあふれている: ${r.heading}`);
         return `「${r.absent}」・見出し「${r.heading}」`;
       }
@@ -314,7 +314,7 @@ const areaPixels = (lon, lat) => {
   {
     const part = "明治期の地図の一部を、うまく読み込めませんでした。割合は出していません";
     const failedCount = "明治期の地図を、うまく読み込めませんでした";
-    const outOfRange = "このあたりは、この地図の範囲の外です";
+    const outOfRange = "このあたりは、明治期の地図の範囲の外です";
     const refuse = (status) => (route) => route.fulfill({ status, body: "",
       headers: { "access-control-allow-origin": "*" } });
     const transparent = singleColor(0, 0, 0, 0), riceField = singleColor(251, 247, 176, 255), water = singleColor(147, 200, 254, 255);
