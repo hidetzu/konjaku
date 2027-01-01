@@ -99,8 +99,8 @@ if (NAMES_FILE) {
   }
   listed = names.map((n) => byName.get(n));
 }
-// 何本に分けて同時に流すか（--lanes=4）。1 本ごとに、この走者を別のプロセスで立てる。--lane=1/4 は、立てられた側の自分の番で、手では渡さない。
-const LANES_ASKED = process.argv.find((a) => a.startsWith("--lanes="))?.slice(8) ?? "1";
+// 何本に分けて同時に流すか。1 本ごとに、この走者を別のプロセスで立てる。まとめて流すときは 4 本、選んで流すとき（1 件を見る、落ちたら止める など）は 1 本。--lanes=1 で、いつでも 1 本に戻せる。--lane=1/4 は、立てられた側の自分の番で、手では渡さない。
+const LANES_ASKED = process.argv.find((a) => a.startsWith("--lanes="))?.slice(8) ?? (ONLY || NAMES_FILE || STOP || READS_FILE ? "1" : "4");
 const [laneAt, laneOf] = (process.argv.find((a) => a.startsWith("--lane="))?.slice(7) ?? "1/1").split("/").map(Number);
 const isLane = laneOf > 1;
 if (!/^[1-9]\d?$/.test(LANES_ASKED) || !(laneAt >= 1 && laneAt <= laneOf) || (isLane && !process.send)) {
