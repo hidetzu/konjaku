@@ -14,7 +14,7 @@ const LANDFORM = createAnswer({ value: { natural, artificial: createAnswer({ err
 const LAND_COVER = createAnswer({ value: paddy });
 const ERA_KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
 // 7 年代。足りない分は、最後の状態で埋める
-const historyOf = (...states) => ({ eras: ERA_KEYS.map((key, i) => { const state = states[i] ?? states.at(-1); return { key, answer: createAnswerIn(createAnswer, state, { reason: "blank", value: { baseUrl: "b", ext: "png", zoom: 16 } }) }; }) });
+const historyOf = (...states) => ({ eras: ERA_KEYS.map((key, i) => { const state = states[i] ?? states.at(-1); return { key, answer: createAnswerIn(createAnswer, state, { reason: "blank", value: true }) }; }) });
 const PHOTOS = historyOf("absent", "ok");
 
 const setUp = (photosAfter = "landform") => {

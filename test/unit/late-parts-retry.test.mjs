@@ -17,7 +17,7 @@ const BEFORE = scriptsOf(readPublic("index.html"))
   .filter((file) => /^(domain\/(point\/(?:point|displacement|bounds)|answer|error-code|land\/landform)|text\/words|text\/answer|text\/land-names|infra\/(?:static-json|outside-reader)|application\/position|map\/near-late)\.js$/.test(file));
 
 // 碑と散歩道を読む部品。入口に書いた住所と名で、本物を作る
-const READERS = [...readPublic("entries/index-entry.js").matchAll(/^const (loadRead\w+) = createLateSource\("(\.\/[^"]+)", "(\w+)", \{ readOutside \}\);$/gm)].map(([, name, file, create]) => ({ name, file, create }));
+const READERS = [...readPublic("entries/index-entry.js").matchAll(/^const (load\w+) = createLateSource\("(\.\/[^"]+)", "(\w+)", \{ [^}]*\breadOutside\b[^}]* \}\);$/gm)].map(([, name, file, create]) => ({ name, file, create }));
 
 // どう触っても落ちない物。入れた値は覚える
 const createStub = (kept = {}) => new Proxy(function () {}, {
@@ -77,7 +77,7 @@ let whole = null;
 whole = await openNearby(null);
 
 test("全部届けば、押さなくても出る", () => {
-  assert.equal(READERS.length, 2, "入口に書いた、読む部品の行を読めていない");
+  assert.equal(READERS.length, 3, "入口に書いた、読む部品の行を読めていない");
   assert.ok(whole.parts.length >= 12, `一覧を読めていない: ${whole.parts}`);
   assert.deepEqual([whole.before, whole.isOnWalk, whole.stopped], ["ok", true, []]);
 });

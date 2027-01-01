@@ -3,7 +3,7 @@ import { crc32, deflateSync } from "node:zlib";
 import { NEXT_BASE, must } from "../lib.mjs";
 import { metersPerPixel, shiftPlace, tileNumber, tilePosition } from "../../map-math.mjs";
 import { sameOnceShown, TOYOSU, KASUKABE, SP, waitFor, waitAnswer, openPage, PC } from "../lib-page.mjs";
-import { ALL_READ, createPlace } from "../fake/land.mjs";
+import { ALL_READ, LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
 import { waitUntil } from "../wait-until.mjs";
 import { watchDrawn } from "../watch-drawn.mjs";
@@ -25,23 +25,21 @@ const areaPixels = (lon, lat) => {
 //   **年代の確認（fetch）は通り、並べる絵（<img>）だけ届かないときは、空の枠が並んでいた。**
 // **豊洲は 7 年代とも在る**ので、塞いだ数がそのまま読めない数になる。
 {
-  const photo = /\/xyz\/(ort[^/]*|gazo\d*|seamlessphoto)\//;
-  const era = (route) => route.request().url().match(photo)[1];
   const isAbsent = (route) => route.fulfill({ status: 404, body: "" });
-  const stop = (decide) => (page) => page.route(photo, (route) => {
-    const perform = decide(era(route), route.request().resourceType() === "fetch");
-    return perform ? perform(route) : route.fallback();
-  });
   const drop = (route) => route.abort();
-  const inspect = async (page) => {
+  // 写真は、作り物の土地で見る。在る・無い・読めないは土地に書き、絵だけ届かないのは、絵の届き方で書く
+  const UNREAD = { error: "timeout" }, TWO_UNREAD = { 1945: UNREAD, 1974: UNREAD, rest: "ok" }, ONE_UNREAD = { 1974: UNREAD, rest: "absent" };
+  const onPhotos = (photos, rest) => withFakeLand({ places: [createPlace("豊洲", TOYOSU.slice(3), { ...ALL_READ, photos })] }, { path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP, ...rest });
+  const inspect = async (page, replies) => {
     // 大きい枠は 1 つ。年代のボタンを端から押して、1 つずつ見る（ボタンが無ければ、出ている 1 枚だけ）
     await waitFor(page, () => document.querySelector("#photoThen .frame__win"), "写真の枠");
     await page.locator("#photoThen").scrollIntoViewIfNeeded();
     const click = await page.locator(".photo__era:visible").all(), frame = [];
     for (const b of click.length ? click : [null]) {
       if (b) await b.click();
-      // 絵が届いたか、読めなかったと出るまで。止めてある絵は来ないので、0.5 秒まで
-      await page.waitForFunction(() => { const f = document.getElementById("photoThen");
+      // 絵が届いたか、読めなかったと出るまで。作り物の土地では、返事がそろうのを待つ。本物の土地では、止めてある絵は来ないので、0.5 秒まで
+      if (replies) await replies.waitForEnd();
+      else await page.waitForFunction(() => { const f = document.getElementById("photoThen");
         return [...f.querySelectorAll("img")].every((i) => i.complete) && (!f.matches(".frame--none") || f.querySelector(".frame__miss")); }, null, { timeout: 500 }).catch(() => {});
       frame.push(await page.evaluate(visibleFrame));
     }
@@ -78,45 +76,43 @@ const areaPixels = (lon, lat) => {
     must(r.horizontalOverflow <= 0, `横に ${r.horizontalOverflow}px あふれている`);
   };
 
-  for (const [name, decide, verify] of [
-    ["1 年代も読めない", () => drop, (r) => {
+  for (const [name, photos, failed, verify] of [
+    ["1 年代も読めない", UNREAD, ["latest"], (r) => {
       must(r.heading.includes(hasFailed), `読めなかったことを言っていない: ${r.heading}`);
       must(!assertion.test(r.heading), `読めなかったのに「無い」と言っている: ${r.heading}`);
       must(r.frame.map((w) => w.year).join() === "明治期,現在", `確かめていない年代の枠がある: ${r.frame.map((w) => w.year)}`);
     }],
-    ["2 年代だけ読めない", (id) => ["ort_USA10", "gazo1"].includes(id) && drop, (r) => {
+    ["2 年代だけ読めない", TWO_UNREAD, [], (r) => {
       must(/、5 年代の空中写真が残っています/.test(r.heading), `確かめられた数を言っていない: ${r.heading}`);
       must(/ 2 年代は、/.test(r.heading) && r.heading.includes(hasFailed), `読めない年代があると言っていない: ${r.heading}`);
       must(r.frame.length === 7, `枠が 7（明治期・5 年代・現在）でない: ${r.frame.length}`);
     }],
-    ["読めた年代はどれも無く、1 年代が読めない",
-      (id) => id === "seamlessphoto" ? null : id === "gazo1" ? drop : isAbsent, (r) => {
+    ["読めた年代はどれも無く、1 年代が読めない", ONE_UNREAD, [], (r) => {
         must(r.heading.includes(hasFailed), `読めなかったことを言っていない: ${r.heading}`);
         must(!assertion.test(r.heading), `読めない年代があるのに「無い」と言い切っている: ${r.heading}`);
       }],
-    // **逆側も見る。****全部 404 なら、これまでどおり「残っていません」**
-    ["どの年代も本当に無い", (id) => id === "seamlessphoto" ? null : isAbsent, (r) => {
+    // 逆側も見る。全部無いなら、これまでどおり「残っていません」
+    ["どの年代も本当に無い", "absent", [], (r) => {
       must(r.heading === "この場所には、昔の空中写真が残っていません", `無いと確かめたのに、そう言っていない: ${r.heading}`);
     }],
-    ["確認は通り、並べる絵が 1 枚も届かない", (id, confirmation) => !confirmation && drop, (r) => {
+    ["確認は通り、並べる絵が 1 枚も届かない", "ok", [undefined], (r) => {
       must(/、7 年代の空中写真が残っています$/.test(r.heading), `確かめた数が変わった: ${r.heading}`);
       must(r.frame.length === 9 && r.frame.filter((w) => w.windowText).length === 8,
         `読めなかった枠が 8（7 年代と現在）でない: ${JSON.stringify(r.frame)}`);
     }],
-    ["確認は通り、1 年代の絵だけ届かない", (id, confirmation) => !confirmation && id === "gazo1" && drop, (r) => {
+    ["確認は通り、1 年代の絵だけ届かない", "ok", ["1974"], (r) => {
       must(r.frame.filter((w) => w.windowText).length === 1, `読めなかった枠が 1 つでない: ${JSON.stringify(r.frame)}`);
     }],
-  ]) CASES.push({
+  ]) CASES.push(onPhotos(photos, {
     name: `深掘りの空中写真: ${name}`,
-    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-    setup: stop(decide),
-    async check(page) {
-      const r = await inspect(page);
+    setup: (_page, replies) => { for (const key of failed) replies.failPicture("photos", key); },
+    async check(page, _requests, replies) {
+      const r = await inspect(page, replies);
       verify(r);
       verifyFrame(r);
       return `「${r.heading}」・絵のある枠 ${r.frame.filter((w) => w.image).length} / ${r.frame.length}`;
     },
-  });
+  }));
 
   // **明治期の地図を読めないとき、枠を黙って消さない**（2026-12-29。実際に消えていた）。
   //   **「読めなかった」と「この地域を含んでいない（404）」を、混ぜない**（掟 §1）。
@@ -228,18 +224,14 @@ const areaPixels = (lon, lat) => {
 
   // **読み取りの記録で、読めなかった年代を「確かめました」に数えない**（2026-12-29）。
   //   **実際に、1 年代も読めなくても「7 年代を確かめました」と出ていた。**
-  for (const [name, decide, text] of [
-    ["全部読めた", () => null, "7 年代が残っていました（7 年代を確かめました）"],
-    ["2 年代だけ読めない", (id) => ["ort_USA10", "gazo1"].includes(id) && drop,
-      "5 年代が残っていました（5 年代を確かめました） ほかの 2 年代は、うまく読み込めませんでした"],
-    ["読めた年代はどれも無く、1 年代が読めない", (id) => id === "gazo1" ? drop : isAbsent,
-      "0 年代が残っていました（6 年代を確かめました） ほかの 1 年代は、うまく読み込めませんでした"],
-    ["1 年代も読めない", () => drop, hasFailed],
-    ["どの年代も本当に無い", () => isAbsent, "0 年代が残っていました（7 年代を確かめました）"],
-  ]) CASES.push({
+  for (const [name, photos, text] of [
+    ["全部読めた", "ok", "7 年代が残っていました（7 年代を確かめました）"],
+    ["2 年代だけ読めない", TWO_UNREAD, "5 年代が残っていました（5 年代を確かめました） ほかの 2 年代は、うまく読み込めませんでした"],
+    ["読めた年代はどれも無く、1 年代が読めない", ONE_UNREAD, "0 年代が残っていました（6 年代を確かめました） ほかの 1 年代は、うまく読み込めませんでした"],
+    ["1 年代も読めない", UNREAD, hasFailed],
+    ["どの年代も本当に無い", "absent", "0 年代が残っていました（7 年代を確かめました）"],
+  ]) CASES.push(onPhotos(photos, {
     name: `深掘りの読み取りの記録: 空中写真が「${name}」のとき`,
-    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-    setup: stop(decide),
     async check(page) {
       const read = () => [...document.querySelectorAll("#read div")]
         .find((e) => e.querySelector("dt").textContent.trim() === "空中写真")
@@ -251,10 +243,12 @@ const areaPixels = (lon, lat) => {
       must(actual === text, `記録の字が違う: ${actual}`);
       return `「${actual}」`;
     },
-  });
+  }));
 
+  // 標高だけを読めない土地と、見出しが「田 でした」になる土地
+  const unread = { places: [createPlace("豊洲", TOYOSU.slice(3), { ...ALL_READ, elevation: { error: "noConnection" } }), createPlace("春日部", KASUKABE.slice(3), { ...ALL_READ, landform: LANDFORM.floodPlain, landCover: LAND_COVER.paddy })] };
   // 画面は、出した字を読み返して判定しない。言い方だけを替えた写しを配り、断りと折り返しが前と同じに働くことを見る。
-  CASES.push({
+  CASES.push(withFakeLand(unread, {
     name: "言い方を替えても、読めなかったという断りと、答えの終わりの折り返しは変わらない",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     async setup(page) {
@@ -262,7 +256,6 @@ const areaPixels = (lon, lat) => {
         const original = await r.fetch(), text = await original.text();
         await r.fulfill({ response: original, body: text.replaceAll("読み込めません", "受け取れません").replaceAll("でした", "だったようです") });
       });
-      await page.route(/\/xyz\/dem/, drop);
     },
     async check(page) {
       await waitFor(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
@@ -274,21 +267,16 @@ const areaPixels = (lon, lat) => {
       must(/^ここは .+ だったようです$/.test(answer.text) && answer.ending === "だったようです", `言い方を替えたら、答えの終わりが途中で折り返す: ${JSON.stringify(answer)}`);
       return `「${mark}」・「${answer.text}」`;
     },
-  });
+  }));
 
   // **読めなかった資料の行を、記録から黙って消さない**（2026-12-29。実際に消えていた）。
   //   **資料が無い（404）ときは、「読み込めませんでした」と言わない**（掟 §1）。
-  for (const [row, button] of [
-    ["人の手が入った土地", /\/xyz\/experimental_landformclassification2\//],
-    ["明治期の低湿地", meiji],
-    ["標高", /\/xyz\/dem/],
-  ]) for (const [name, perform, expected] of [
-    ["読めないとき、そう言う", drop, "うまく読み込めませんでした"],
-    ["無い（404）とき、読めなかったと言わない", isAbsent, null],
-  ]) CASES.push({
+  for (const [row, field] of [["人の手が入った土地", "artificialLandform"], ["明治期の低湿地", "landCover"], ["標高", "elevation"]]) for (const [name, given, expected] of [
+    ["読めないとき、そう言う", { error: "noConnection" }, "うまく読み込めませんでした"],
+    ["無い（404）とき、読めなかったと言わない", "absent", null],
+  ]) CASES.push(withFakeLand({ places: [createPlace("豊洲", TOYOSU.slice(3), { ...ALL_READ, [field]: given })] }, {
     name: `深掘りの読み取りの記録: ${row}が${name}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
-    setup: (page) => page.route(button, perform),
     async check(page) {
       await waitFor(page, () => document.querySelectorAll("#read div").length > 0, "読み取りの記録");
       // 畳んだままでも、読めなかったものが在ることは分かる
@@ -306,7 +294,7 @@ const areaPixels = (lon, lat) => {
         `ほかの行が変わった: ${JSON.stringify(lines)}`);
       return `${row}: ${actual?.replace(/\s+/g, " ") ?? "（行なし）"}`;
     },
-  });
+  }));
 
   // **「この一帯は」で、読めなかったことを「範囲の外です」と言わない**（2026-12-30。実際に言っていた）。
   //   **1 枚でも読めなければ、割合を出さない**（Owner 判断。`docs/adr/0001` の追記）。
@@ -549,10 +537,9 @@ const areaPixels = (lon, lat) => {
   CASES.push(withFakeLand(createToyosu(), {
     name: "深掘りの空中写真: 遅れて届いた絵は、届いてから写真の枠になる",
     path: "/about", origin: NEXT_BASE, viewport: SP,
-    setup: async (page) => {
+    setup: async (page, replies) => {
       await page.addInitScript(() => document.addEventListener("load", ({ target }) => { if (target.tagName === "IMG") target.dataset.arrived = ""; }, true));
-      const signal = new Promise((ok) => { letThrough = ok; });
-      return page.route(/\/xyz\/fake-photo-1974\//, async (route) => { await signal; await route.fallback(); });
+      letThrough = replies.holdPicture("photos", "1974").release;
     },
     async check(page, _requests, replies) {
       const drawn = await watchDrawn(page, readFrameDrawn);

@@ -29,6 +29,7 @@ import { selectHeadline } from "../../domain/land/select-headline.js";
  *   | { kind: "landCover", answer: Answer<LandCover>, nearestWater: { direction: string, distance: number } | null }
  *   | { kind: "photo", eraKey: string }
  *   | { kind: "photoUnread" }
+ *   | { kind: "photoAbsent" }
  *   | { kind: "nearby", text: string }} Lead  見出しに出す物
  *
  * @typedef {object} PlaceView
@@ -50,7 +51,9 @@ const isUnread = (answer) => answer?.state === "unreachable";
 /** @returns {Lead} */
 const selectLead = ({ landform, landCover, nearestWater }, { mode, eraKey, availability, nearbyLead }) => {
   const loading = { kind: "loading" };
-  if (mode === "photo") return eraKey ? { kind: "photo", eraKey } : availability.photo === "unreachable" ? { kind: "photoUnread" } : loading;
+  // 写真が無くても、明治期の返事がまだなら、代わりに出す物が決まっていない
+  if (mode === "photo") return eraKey ? { kind: "photo", eraKey } : availability.photo === "unreachable" ? { kind: "photoUnread" }
+    : availability.photo === "absent" && landCover ? { kind: "photoAbsent" } : loading;
   if (mode === "near" && nearbyLead) return { kind: "nearby", text: nearbyLead.text };
   if (mode === "land") return landform ? { kind: "landform", answer: landform } : loading;
   if (mode === "meiji") return landCover ? { kind: "landCover", answer: landCover, nearestWater: nearestWater?.value ?? null } : loading;
@@ -58,11 +61,15 @@ const selectLead = ({ landform, landCover, nearestWater }, { mode, eraKey, avail
   return headline ? { kind: "headline", headline } : loading;
 };
 
+// 明治期が無くても、写真がまだか、写真も無ければ読まない。写真が在れば写真が出て、どちらも無ければ、そのことを 1 つだけ読む
+const isAwaitingPast = ({ kind, answer }, { photo }) => kind === "landCover" && answer.state === "absent" && (!photo || photo === "pending" || photo === "absent");
 // 写真は、年代を出したときに、年代の列が読む
-const selectVoiceKey = ({ kind }, nearbyLead) =>
-  kind === "loading" || kind === "photo" ? null
+const selectVoiceKey = (lead, { nearbyLead, availability, isPastGone }) => {
+  const { kind } = lead;
+  return isPastGone || kind === "loading" || kind === "photo" || kind === "photoAbsent" || isAwaitingPast(lead, availability) ? null
     : kind === "nearby" ? (nearbyLead.isLoading ? null : "nearby")
     : "place";
+};
 
 const NOTHING = { point: null, landform: null, landCover: null, photoHistory: null, border: null, nearestWater: null };
 
@@ -72,11 +79,12 @@ const NOTHING = { point: null, landform: null, landCover: null, photoHistory: nu
  * @param {string} state.origin
  * @param {"map" | "land" | "meiji" | "photo" | "near"} state.mode
  * @param {string | null} state.eraKey  出している写真の年代
- * @param {{ photo: "ok" | "absent" | "unreachable" | null }} state.availability  いま調べている場所の物。answer より先に、次の場所へ替わる
+ * @param {{ photo: "ok" | "absent" | "unreachable" | "pending" | null }} state.availability  いま調べている場所の物。answer より先に、次の場所へ替わる
  * @param {{ text: string, isLoading: boolean } | null} state.nearbyLead  「近く」の見出し。ふつうの場所と同じ答えを出すときは null
+ * @param {boolean} [state.isPastGone]  昔の地図も写真も無いと、言ったところか
  * @returns {PlaceView}
  */
-export const viewPlace = ({ answer, origin, mode, eraKey, availability, nearbyLead }) => {
+export const viewPlace = ({ answer, origin, mode, eraKey, availability, nearbyLead, isPastGone = false }) => {
   const shown = answer ?? NOTHING, { landform, landCover, photoHistory } = shown, hasLandform = !!landform?.value;
   const lead = selectLead(shown, { mode, eraKey, availability, nearbyLead });
   // 地形が無くても、見出しに使った明治期は、出典の表に出す
@@ -91,7 +99,7 @@ export const viewPlace = ({ answer, origin, mode, eraKey, availability, nearbyLe
     canShare: hasLandform,
     canExpand: !!answer,
     failures: Object.entries({ landform, landCover }).filter(([, found]) => isUnread(found)).map(([item, { errorCode = null }]) => ({ item, errorCode })),
-    voiceKey: selectVoiceKey(lead, nearbyLead),
+    voiceKey: selectVoiceKey(lead, { nearbyLead, availability, isPastGone }),
   };
 };
 globalThis.KonjakuViewPlace = { viewPlace };   // globalThis から引いている側（検査）のための橋

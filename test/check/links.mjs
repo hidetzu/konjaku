@@ -380,7 +380,7 @@ head("6. 外部リンク");
   const strip = (t) => (t ?? "").split("\n").map(dropComment).join("\n")
     .replace(BLOCK_COMMENT, " ").replace(HTML_COMMENT, " ");
   const HOSTS = [
-    { re: /["'`]https:\/\/cyberjapandata\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院タイル", own: "infra/verify.js" },
+    { re: /["'`]https:\/\/cyberjapandata\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院タイル", own: "infra/gsi-tiles.js" },
     { re: /["'`]https:\/\/maps\.gsi\.go\.jp\/xyz["'`]/g, nm: "地理院ベクトル", own: "infra/land/gsi-landform.js" },
   ];
   for (const h of HOSTS) {
@@ -403,12 +403,12 @@ head("6. 外部リンク");
   }
   // 借りる側が、本当に借りていること（自前に戻ったら落とす）
   //   **2026-09-01 に、見る相手を替えた**（前の相手は本番から消えた）。
-  if (!/const GSI\s*=\s*"https:\/\/cyberjapandata/.test(src["infra/verify.js"] ?? ""))
-    fails.push("verify.js が地理院タイルの住所を持っていない（⚠ 住所の 1 か所）");
+  if (!/const TILES\s*=\s*"https:\/\/cyberjapandata/.test(src["infra/gsi-tiles.js"] ?? ""))
+    fails.push("infra/gsi-tiles.js が地理院タイルの住所を持っていない（⚠ 住所の 1 か所）");
   fails.length
     ? bad(`外へ出る相手の住所が 1 か所になっていない: ${fails.join(" / ")}`
         + `（片方だけ直すと、同じ画面で別の相手を見る）`)
-    : ok(`外へ出る相手の住所は 1 か所（地理院タイルは verify.js、ベクトルは infra/land/gsi-landform.js）`);
+    : ok(`外へ出る相手の住所は 1 か所（地理院タイルは infra/gsi-tiles.js、ベクトルは infra/land/gsi-landform.js）`);
 }
 
 // ============================================================

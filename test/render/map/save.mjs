@@ -476,7 +476,7 @@ for (const [width, height, fontScale] of [[320, 640, 1], [390, 844, 1], [1280, 8
 
 // 境目の 1 行と色の一覧は、保存したあとに届くことがある。届くと、1 行の上が伸びる。
 //   1 行は、3 つのボタンと一緒に板の下の端に留まる（top-wide.css）。上が伸びても、送っても、見えたまま。
-//   返事を止めておき、保存のあとに放して、その順を必ず作る。色の一覧が出る「成り立ち」で見る。
+//   返事を止めておき、保存のあとに放して、その順を必ず作る。色の一覧が出る「土地」で見る。
 for (const [caseName, height, scrollAway] of [
   ["保存の 1 行は、境目と色の一覧があとから届いても、画面の外へ押し出されない", 800, false],
   ["保存したあとに人が板を送ったら、境目と色の一覧が届いても、板の送りを動かさない", 600, true],   // 板の中身が入りきらない高さ
@@ -594,7 +594,7 @@ for (const [caseName, height, scrollAway] of [
     const release = page.hold();
     await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
     await waitFor(page, () => document.getElementById("save").checkVisibility() && document.getElementById("gloss").textContent === KonjakuAnswer.MAP.loading, "答えを待つあいだの保存");
-    must(page.ground.held > 0, "区分の返事を待たせていない（この検査が何も見ていない）");
+    await waitUntil(() => page.ground.held, (held) => held > 0, { label: "区分の頼みが届いて、返事を待たせている" });   // 答えを待つ画面は、頼みが届く前から出ている
     return release;
   };
   const start = { path: "/about", origin: NEXT_BASE, viewport: { width: 390, height: 700 }, setup: controlGround };
@@ -759,7 +759,7 @@ CASES.push({
     await page.goto(`${NEXT_BASE}/?${KASUKABE}`, { waitUntil: "domcontentloaded" });
     await waitAnswer(page); await waitEras(page);
     const actual = [];
-    for (const [m, name] of [["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
+    for (const [m, name] of [["land", "土地"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
       await pressSeat(page, "map", "地図");
       const press = () => page.evaluate(() => document.getElementById("save").click()).then(() => waitForWrite(page));
       if (await page.evaluate(() => document.getElementById("save").getAttribute("aria-pressed") === "true")) await press();
@@ -789,7 +789,7 @@ for (const height of [568, 640]) CASES.push({
     const gaps = [];
     const readLayout = () => page.evaluate(() => ({ bar: getComputedStyle(document.getElementById("bar")).visibility, card: Math.round(document.getElementById("card").getBoundingClientRect().top) }));
     const before = JSON.stringify(await readLayout());
-    for (const [m, modeName] of [["map", "地図"], ["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
+    for (const [m, modeName] of [["map", "地図"], ["land", "土地"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
       await pressSeat(page, m, modeName); await page.waitForTimeout(400);
       // 書き終わるまでは次の押しを受けないので、1 回ずつ待つ
       const press = () => page.evaluate(() => document.getElementById("save").click()).then(() => waitForWrite(page));
@@ -871,6 +871,22 @@ for (const [name, act, screen] of HELD_SCENES) CASES.push(withFakeLand({ places:
       removeElsewhere: () => page.evaluate((key) => { localStorage.setItem(key, "[]"); dispatchEvent(new StorageEvent("storage", { key })); }, SAVED_KEY),
     });
     return "控えも 1 行も、いまの場所のとおり";
+  },
+}));
+
+// 置き場そのものに触れない端末（ブラウザの設定など）。控えは作り物にせず、本物の口に、触れない置き場を渡す。口の返しが替わると、言うことも替わるので、つないで見る
+CASES.push(withFakeLand({ places: HELD_PLACES, townName: "豊洲三丁目" }, {
+  name: "保存: 置き場に触れない端末では、「この端末に保存できませんでした」と言い、印は付かない",
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })),
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await replies.waitForEnd();
+    must(await page.evaluate(() => { try { return !window.localStorage; } catch { return true; } }), "置き場に触れる（この検査が何も見ていない）");
+    await page.locator("#save").click(); await replies.waitForEnd();
+    const { said, isMarked } = await page.evaluate(() => ({ said: document.getElementById("did").textContent, isMarked: document.getElementById("save").getAttribute("aria-pressed") === "true" }));
+    must(said === "この端末に保存できませんでした", `保存できなかったと言っていない: 「${said}」`);
+    must(!isMarked, "保存できていないのに、「保存ずみ」と出ている");
+    return said;
   },
 }));
 

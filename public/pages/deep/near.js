@@ -42,7 +42,7 @@ const createNearSection = (root, { tilesUrl, say, layImage, creditTag }) => {
     nearEl.hidden = !nearItems.children.length;
     nearMap.hidden = !numbered.length;
     const { zoom, width, height } = numberedMap;
-    if (numbered.length) nearMap.innerHTML = layImage({ base: `${tilesUrl}/pale`, ext: "png", zoom, frame: { left: fit.x0, top: fit.y0, width, height } })
+    if (numbered.length) nearMap.innerHTML = layImage({ urlAt: (z, x, y) => `${tilesUrl}/pale/${z}/${x}/${y}.png`, zoom, frame: { left: fit.x0, top: fit.y0, width, height } })
       + placeNumbers(numbered, fit.here)
       + `<span class="near__here" style="left:${fit.here.left}%;top:${fit.here.top}%"></span>`
       + creditTag;

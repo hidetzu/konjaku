@@ -6,12 +6,11 @@
 import * as KonjakuPhotoHistory from "../../domain/past/photo-history.js";
 
 const { remainingEras } = KonjakuPhotoHistory;
-const LATEST_ZOOM = 16;   // ほかの絵と同じ広さに見える拡大率
 
 /**
  * @typedef {{ key: "landCover", tile: string, tilePixel: number[] }} LandCoverPicture  tilePixel は [タイルの x, y, その中の画素の x, y]
- * @typedef {{ key: import("../../domain/past/photo-history.js").EraKey } & import("../../domain/past/photo-history.js").Photo} EraPicture
- * @typedef {{ key: "latest", zoom: number }} LatestPicture
+ * @typedef {{ key: import("../../domain/past/photo-history.js").EraKey }} EraPicture
+ * @typedef {{ key: "latest" }} LatestPicture
  * @typedef {LandCoverPicture | EraPicture | LatestPicture} Picture
  */
 
@@ -23,15 +22,15 @@ const toLandCoverPicture = ({ evidence }) => evidence?.tile && Array.isArray(evi
  * @param {object} given
  * @param {import("../../domain/answer.js").Answer<object>} given.landCover  その点の明治期の答え
  * @param {import("../../domain/past/photo-history.js").PhotoHistory} given.photoHistory
- * @param {{ min: number, max: number } | null} given.latest  いまの写真が在る拡大率の幅。使わないなら null
+ * @param {boolean} given.hasLatest  いまの写真も並べるか
  * @param {Picture["key"] | null} [given.selectedKey]  もう選んである絵。描き直しても、並びに在ればそのまま選ぶ
  * @returns {{ pictures: Picture[], first: Picture | null }}  first は、はじめに見せる 1 枚。1 枚も無ければ null
  */
-const arrangePhotos = ({ landCover, photoHistory, latest, selectedKey = null }) => {
+const arrangePhotos = ({ landCover, photoHistory, hasLatest, selectedKey = null }) => {
   const pictures = [
     ...toLandCoverPicture(landCover),
-    ...remainingEras(photoHistory).map(({ key, answer: { value: { baseUrl, ext, zoom } } }) => ({ key, baseUrl, ext, zoom })),
-    ...(latest ? [{ key: "latest", zoom: Math.min(Math.max(LATEST_ZOOM, latest.min), latest.max) }] : []),
+    ...remainingEras(photoHistory).map(({ key }) => ({ key })),
+    ...(hasLatest ? [{ key: "latest" }] : []),
   ];
   return { pictures, first: pictures.find(({ key }) => key === selectedKey) ?? pictures[0] ?? null };
 };

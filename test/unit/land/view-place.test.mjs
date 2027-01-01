@@ -27,11 +27,12 @@ test("見出しに出す物は、見かたで決まる。その見かたの物�
   assert.equal(view(answerOf()).lead.headline.from, "landCover");
 });
 
-test("写真の見出しは、出している年代。無ければ、1 つも読めなかったときだけ、そう言う", () => {
-  const photo = (state) => view(answerOf(), { mode: "photo", ...state });
+test("写真の見出しは、出している年代。無ければ、1 つも読めなかったか、無いか。無くても、明治期の返事を待つあいだは「まだ」", () => {
+  const photo = (state, answer = answerOf()) => view(answer, { mode: "photo", ...state });
   assert.deepEqual(photo({ eraKey: "1945", availability: { photo: "unreachable" } }).lead, { kind: "photo", eraKey: "1945" });
-  assert.deepEqual([null, "ok", "absent", "unreachable"].map((state) => photo({ availability: { photo: state } }).lead.kind), ["loading", "loading", "loading", "photoUnread"]);
-  assert.deepEqual([photo({ eraKey: "1945" }).voiceKey, photo({ availability: { photo: "unreachable" } }).voiceKey], [null, "place"]);
+  assert.deepEqual([null, "ok", "absent", "unreachable"].map((state) => photo({ availability: { photo: state } }).lead.kind), ["loading", "loading", "photoAbsent", "photoUnread"]);
+  assert.equal(photo({ availability: { photo: "absent" } }, answerOf({ landCover: null })).lead.kind, "loading");
+  assert.deepEqual([photo({ eraKey: "1945" }).voiceKey, photo({ availability: { photo: "unreachable" } }).voiceKey, photo({ availability: { photo: "absent" } }).voiceKey], [null, "place", null]);
 });
 
 test("「近く」の見出しは、「近く」でだけ使う。調べているあいだは読み上げない", () => {
@@ -88,4 +89,11 @@ test("前の場所の物は残らない。同じ答えと見かたなら、前�
   view(answerOf({ border: createAnswer({ value: BORDER }) }), { mode: "land" });
   assert.deepEqual(view(next), first);
   assert.equal(first.border, null);
+});
+
+test("読み上げ: 明治期が無いことは、写真が在るか読めないと分かってから。どちらも無いと言ったあとは、見出しを重ねて読まない", () => {
+  const found = answerOf({ landCover: createAnswer({ errorCode: "notFound" }) }), voice = (photo, state) => view(found, { mode: "meiji", availability: { photo }, ...state }).voiceKey;
+  assert.deepEqual([null, "pending", "absent", "ok", "unreachable"].map((photo) => voice(photo)), [null, null, null, "place", "place"]);
+  assert.equal(view(answerOf(), { mode: "meiji", availability: { photo: "pending" } }).voiceKey, "place", "明治期が在れば、待たない");
+  assert.deepEqual([false, true].map((isPastGone) => view(found, { isPastGone }).voiceKey), ["place", null]);
 });

@@ -21,7 +21,7 @@ import { QUIET, toOutcome, afterSave, afterRemove, undoToRestore, afterRestore, 
 
 /**
  * @param {object} ports
- * @param {object} ports.savedPlaces  { load, change, findAt, add, takeOut, putBack }。load と change は、置き場を結んでおく
+ * @param {object} ports.savedPlaces  { load, change, findAt, add, takeOut, putBack }。置き場は結んである。書けなかったとき、change の list は、置き場に触れない・順番が来ないなら []、控えが壊れていて読めないなら null
  * @param {(point: Point) => Promise<Answer<PlaceName>>} ports.findPlaceName
  * @param {(placeName: PlaceName | null) => string} ports.toSavedName  控えに残す 1 つの字。無ければ空
  * @param {(point: Point) => { landform: Promise<Answer<any>>, landCover: Promise<Answer<any>> }} ports.readLand

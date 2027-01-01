@@ -202,7 +202,7 @@
 .story h2{margin:0; font-size:var(--text-xs); line-height:1.5}
 .story p{margin:0 0 var(--gap-row); font-size:var(--text-xs); line-height:1.6; color:var(--ink-2)}
 .story p span{display:block; font-size:var(--text-xs2); color:var(--ink-3)}
-[data-mode="map"] .fold > :not(.why),[data-mode="meiji"] .fold,[data-mode="meiji"] .edge{display:none}
+[data-mode="map"] .fold > :not(.why),[data-submode="meiji"] .fold > :not(.eras,.eras__miss),[data-submode="meiji"] .edge{display:none}
 .legend__more button{
   min-height:var(--tap); margin:calc((1.5em - var(--tap)) / 2) 0; padding:0; border:0; background:none;   /* 的は 44px のまま、箱は太らせない */
   font:inherit; font-weight:700; color:var(--action); cursor:pointer;
@@ -210,13 +210,13 @@
 .legend__more button:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
 [data-mode="map"] #legend{display:none}
 /* 明治期。いまの地図は、川も字も灰色にして、色が付いているのは昔の土地だけにする。色は、凡例の四角も同じ濃さ。 */
-[data-mode="meiji"]{--paint-tone:72%}
-[data-mode="meiji"] .layer:is([data-layer="base"],[data-layer="base-text"]){filter:grayscale(1)}
+[data-submode="meiji"]{--paint-tone:72%}
+[data-submode="meiji"] .layer:is([data-layer="base"],[data-layer="base-text"]){filter:grayscale(1)}
 /* 成り立ち。大きな道の黄色は、台地や扇状地の色と紛れるので、下地の色を抜く。川と海の青は、上に出し直す。
    画像の地図には出し直す水が無いので、水の層がすぐ上に在るときだけ抜く */
 [data-mode="land"] .layer[data-layer="base"]:has(+ [data-layer="base-water"]){filter:grayscale(1)}
 /* 写真の答えは、年代だけ。土地の答えは「地図」に在る。 */
-[data-mode="photo"] :is(.edge,.why,.story){display:none}
+[data-submode="photo"] :is(.edge,.why,.story){display:none}
 
 /* 狭い幅の形。 */
 @media (max-width:699.98px){
@@ -229,7 +229,7 @@
   /* 一覧を開いているあいだは、下からはみ出して見える物を隠す。場所は残し、板も出典も動かさない。 */
   #app:has(#sheet:not([hidden])) :is(#legend,.stack > .save){visibility:hidden}
   /* 説明を上げているあいだは隠す。残った地図をふさぐ。下ろせば、また出る。 */
-  [data-tall="more"] #legend{display:none}
+  [data-tall="more"] .corner > #legend{display:none}
 
   /* 答えの板と、その下の説明。送るのは説明で、答えは上に残る。右の列は、低い画面で保存が入る所。ふだんは空。 */
   .panel{
@@ -251,13 +251,13 @@
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
   }
   .note{margin-top:.125rem; line-height:1.35}
-  [data-tall="hint"]:not([data-mode="meiji"]) .sub,[data-tall="hint"] .ans__src{display:none}
+  [data-tall="hint"]:not([data-submode="meiji"]) .sub,[data-tall="hint"] .ans__src{display:none}
   .ans__src{margin:0}
-  .head__open{
+  .head > .head__open{
     display:block; position:absolute; inset:0; padding:0; border:0; background:none; cursor:pointer;
   }
   /* 上げ下げできる印。 */
-  .head__open::before{
+  .head > .head__open::before{
     content:""; position:absolute; left:50vw; top:.1875rem; width:2rem; height:3px; margin-left:-1rem;
     border-radius:2px; background:var(--line-strong);
   }
@@ -285,12 +285,12 @@
   /* 説明の中身。 */
   .panel > :not(.head):not(.act),.acts,.fold{grid-column:1/-1; margin-left:var(--pad-md); margin-right:var(--pad-md)}
   [data-tall="hint"] .panel > :not(.head):not(.act),[data-tall="hint"] .acts,
-  [data-tall="hint"]:not([data-mode="photo"]) .fold{display:none}
+  [data-tall="hint"]:not([data-mode="past"]) .fold{display:none}
   /* 板のいちばん上の行。どこの場所かと、閉じる印。下げる印（.head__open）も、この行に出す。 */
   .panel > .kick.kick{position:sticky; top:0; z-index:1; grid-row:1; margin:0; padding:0 var(--pad-md); background:var(--surface)}
   [data-tall="more"] .head{grid-row:2; top:var(--tap)}
   [data-tall="more"] .head{padding-top:0}
-  [data-tall="more"] .head__open::before{top:calc(.1875rem - var(--tap))}
+  [data-tall="more"] .head > .head__open::before{top:calc(.1875rem - var(--tap))}
   .kick__l{flex:1}
   .panel__close{
     display:block; flex:none; min-width:var(--tap); min-height:var(--tap); margin-right:calc(var(--pad-md) * -1);
@@ -302,15 +302,18 @@
   .acts > :not([hidden]){flex:1 1 8.5rem; font-size:var(--text-sm2)}
   .why,[data-mode="map"] .fold{display:none}
 
-  /* 写真。段には、中の切り替えと、出せないときの断りだけ。土地の答えは「地図」に在る。 */
-  [data-mode="photo"] .panel{display:grid; grid-template-columns:minmax(0,1fr)}
-  [data-mode="photo"] :is(.kick,.acts,.head__open){display:none}
-  [data-mode="photo"] .panel:has(.eras:not([hidden])) .head{display:none}
-  [data-mode="photo"] .fold{
-    --era-pad:clamp(4px, calc((100vw - 310px) / 2), var(--pad-md));   /* 幅 320 で、44px の年代が 7 つ入る余白 */
-    grid-area:1/1; margin:0; padding:var(--gap-row) var(--era-pad); min-width:0; border:0;
+  /* 昔。中の切り替えは、段のいちばん下。「地図だけ」の高さでも出す。写真の段には、切り替えと、出せないときの断りだけ。 */
+  [data-tall="map"][data-submode="meiji"] .panel{display:grid}
+  [data-tall="map"][data-submode="meiji"] .panel > :not(.act,.fold,.head),[data-tall="map"][data-submode="meiji"] .act > *{display:none}
+  [data-submode="photo"] .panel{display:grid; grid-template-columns:minmax(0,1fr)}
+  [data-submode="photo"]:not([data-tall="more"]) :is(.kick,.acts){display:none}
+  [data-submode="photo"]:not([data-tall="more"]) .panel:has(.era:not([data-era="meiji"])[aria-pressed="true"]) .head{display:none}
+  [data-mode="past"] .fold{
+    --era-pad:clamp(4px, calc((100vw - 310px) / 2), var(--pad-md));   /* 狭い幅ほど、帯に幅を回す */
+    grid-column:1/-1; margin:0; padding:0 var(--era-pad) var(--gap-row); min-width:0; border:0;
   }
-  [data-mode="photo"] .panel:not(:has(.eras:not([hidden]))) .fold{display:none}
+  [data-mode="past"] .panel:not(:has(.eras:not([hidden]))) .fold{display:none}
+  [data-submode="photo"] .panel:has(.era:not([data-era="meiji"])[aria-pressed="true"]) .fold{padding-top:var(--gap-row)}
   .eras{
     display:flex; gap:0; margin:0; overflow-x:auto; scrollbar-width:none; position:relative;
     width:max-content; max-width:100%; border:1px solid var(--line-strong); border-radius:.5rem;
@@ -319,12 +322,13 @@
     flex:0 0 var(--era-w,var(--tap)); min-width:0; padding:0; border:0; border-radius:0;
     background:var(--surface); color:var(--ink);
   }
+  .era[data-era="meiji"]{flex-basis:var(--meiji-w,56px)}
   .era + .era{box-shadow:inset 1px 0 0 var(--line-strong)}
   .era[aria-pressed="true"]{background:var(--action); color:var(--action-ink); text-decoration:underline; text-underline-offset:.2em}
   .era[aria-pressed="true"] .era__t{color:inherit}
   .era:focus-visible{outline-offset:-4px; outline-color:currentColor}
   .eras__miss,.era-note{margin:var(--gap-sub) calc(var(--pad-md) - var(--era-pad,var(--pad-md))) 0; font-size:var(--text-xs2)}
-  [data-mode="photo"] .fold:not(:has(> .eras[hidden])){display:flex; flex-direction:column}
+  [data-mode="past"] .fold:not(:has(> .eras[hidden])){display:flex; flex-direction:column}
   .eras__miss{order:1} .era-note{order:2}   /* 帯の場所を、断りの有無で動かさない */
 
   /* 地図の上に浮く 1 行（断り・案内と、保存したあと）。説明が伸びても動かない。 */
@@ -341,24 +345,79 @@
   .stack:has(> .save:not([hidden])) > :is(.say,.did:not(:empty)){align-self:flex-start; margin-left:var(--pad-md); max-width:calc(100% - var(--fab) - var(--pad-md) * 2 - var(--gap-row))}
 }
 
+/* 横向きの低い画面の「昔」で答えを出すときは、中の切り替えと横に並べて、地図を残す */
+@media (min-width:480px) and (max-width:699.98px) and (max-height:34.99rem){
+  #app:not([data-bar-only])[data-submode="meiji"]:not([data-tall="more"]) .panel{grid-template-columns:minmax(0,1fr) auto auto auto}
+  #app:not([data-bar-only])[data-submode="meiji"]:not([data-tall="more"]) .fold{grid-area:1/4; align-self:center; width:min(25rem,62vw); padding:var(--gap-sub) var(--pad-md) var(--gap-sub) 0}
+}
+@media (max-width:699.98px){
+  [data-bar-only][data-submode="meiji"] .head{display:none}
+  [data-bar-only][data-submode="meiji"] .fold{grid-area:1/1; padding-top:var(--gap-row)}
+  /* 「説明」。板を開く丸を、「保存」の隣に浮かべる */
+  .stack > .head__open:not([hidden]){
+    position:absolute; right:var(--pad-md); bottom:var(--open-bottom,178px); pointer-events:auto;
+    width:var(--fab); height:var(--fab); padding:0; border:1px solid var(--line-strong); border-radius:50%;
+    display:grid; place-content:center; justify-items:center; font:inherit; font-weight:700; font-size:min(var(--text-xs2),18px); line-height:1.2;
+    background:var(--surface); color:var(--action); box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent); cursor:pointer;
+  }
+  .head__mark{width:min(1.375rem,28px); height:min(1.375rem,28px)}
+  .stack > .head__open[data-at="beside"]{right:calc(var(--pad-md) + var(--fab) + 8px)}
+  .stack > .head__open[data-at="edge"]{right:auto; left:var(--pad-md)}
+  /* 丸を浮かべる所が無ければ、「保存」と並べて、段の右に置く */
+  .act__row > .head__open:not([hidden]){
+    grid-area:1/2; min-width:var(--tap); min-height:var(--tap); padding:0 var(--gap-row); border:0; display:grid; place-content:center; justify-items:center;
+    background:var(--surface); color:var(--action); font:inherit; font-weight:700; font-size:var(--text-xs2); line-height:1.2; cursor:pointer;
+  }
+  #app[data-open-in-panel] .panel{grid-template-columns:minmax(0,1fr) auto auto auto}
+  #app[data-open-in-panel] .act__row > .save{grid-area:1/3}
+  #app[data-open-in-panel][data-submode="photo"] .panel:has(.era:not([data-era="meiji"])[aria-pressed="true"]) .fold{grid-area:1/1}
+  #app:has(#sheet:not([hidden])) .stack > .head__open{visibility:hidden}
+
+  /* 「昔」の板。答えと閉じる印、3 つのボタン、色の意味の順。年代の帯は、送っても下に残る */
+  [data-mode="past"][data-tall="more"] .panel{grid-template-columns:minmax(0,1fr) auto; max-height:50vh; padding-bottom:0}
+  [data-mode="past"][data-tall="more"] .attrib{max-width:100%}
+  [data-mode="past"][data-tall="more"] :is(.kick__l,.ans__src){display:none}
+  [data-mode="past"][data-tall="more"] .kick.kick{grid-area:1/2; align-items:center}
+  [data-mode="past"][data-tall="more"] .panel__close{margin-right:calc(var(--gap-row) * -1)}
+  [data-mode="past"][data-tall="more"] .head{grid-area:1/1; top:0; padding:var(--gap-row) 0 var(--gap-sub) var(--pad-md)}
+  [data-mode="past"][data-tall="more"] .head > .head__open::before{top:.1875rem}
+  [data-mode="past"][data-tall="more"] .acts{flex-wrap:nowrap}
+  [data-mode="past"][data-tall="more"] .acts > :not([hidden]){flex:1 1 0; min-height:var(--tap); font-size:min(var(--text-sm2), 4.4vw)}
+  [data-mode="past"][data-tall="more"] .share__icon{width:1.3em; height:1.3em}
+  .acts > .save{flex-direction:row; gap:var(--gap-sub)}
+  #app .act > #legend{
+    grid-column:1/-1; max-width:none; margin:0 var(--pad-md) var(--gap-row); padding:0; border:0; border-radius:0; background:none;
+    flex-flow:row wrap; column-gap:var(--gap-row);
+  }
+  [data-mode="past"][data-tall="more"] .fold.fold{position:sticky; bottom:0; z-index:1; padding-top:0; background:var(--surface)}
+}
+/* 横向きの低い画面では、答えの右に 3 つのボタンを並べる */
+@media (min-width:480px) and (max-width:699.98px) and (max-height:34.99rem){
+  [data-mode="past"][data-tall="more"] .panel{grid-template-columns:minmax(0,1fr) auto minmax(0,1.6fr)}
+  [data-mode="past"][data-tall="more"] .acts{grid-area:1/3; align-self:center; margin:var(--gap-row) var(--pad-md) var(--gap-sub) var(--gap-row)}
+  [data-mode="past"][data-tall="more"] .acts > :not([hidden]){font-size:min(var(--text-sm2), 2.6vw)}
+}
+
 /* 背の低い画面は、答えも一緒に送る。残すと、説明の見える所が無くなる。 */
 @media (max-width:699.98px) and (max-height:34.99rem){
   [data-tall="more"] :is(.head,.panel > .kick.kick){position:relative; top:0}
   [data-tall="more"] .panel{max-height:none}
   .sub,#glossNote{order:1}   /* 答えの段が入りきらないときも、点線の断りは答えのすぐ下で読める */
   [data-tall="more"] .near-marks__line{display:none}   /* 断りも一緒に送られて見えなくなるので、点線だけを残さない */
-  #legend{max-width:100%; flex-direction:row; column-gap:var(--gap-row)}
+  .corner > #legend{max-width:100%; flex-direction:row; column-gap:var(--gap-row)}
   #legend:has(.legend__miss){flex-wrap:wrap}
   #legend .legend__miss{order:1; flex:1 0 100%; line-height:1.3}   /* 読めない所の断りは、色の下の行へ */
 }
 
 @media (max-width:699.98px) and (max-height:19.99rem), (max-width:15rem) and (max-height:23.99rem){
   /* 読めない所の断りと「ここ」の色を残し、ほかの色は出さない */
-  #legend:has(.legend__miss) li:not(.here,.legend__miss){display:none}
+  .corner > #legend:has(.legend__miss) li:not(.here,.legend__miss){display:none}
 }
 
 /* 字が大きく幅も狭いときは、保存したあとの 1 行を詰めて、「ここ」の印に掛けず、答えと年代の帯を下へ押し出さない */
 @media (max-width:15rem){
+  /* 「昔」の色の意味は、「保存」の左に収める。下に入ると、「保存」を押し上げる */
+  [data-mode="past"] .corner > #legend{max-width:calc(100% - var(--fab) - var(--pad-md)); flex-flow:column nowrap}
   .did:not(:empty){padding:var(--gap-sub) var(--gap-row); border-radius:.75rem; font-size:.625rem; line-height:1.3}
   .stack:has(> .save:not([hidden])) > :is(.say,.did:not(:empty)){
     margin-left:var(--gap-row); max-width:calc(100% - var(--fab) - var(--pad-md) - var(--gap-row) * 1.5);
@@ -370,6 +429,19 @@
 /* それでも足りない高さでは、保存したあとの 1 行が出ているあいだだけ検索欄をしまい、空いた所へ「ここ」の印を出す（板を上げたときと同じ） */
 @media (max-width:15rem) and (max-height:23.99rem){
   #app:has(.did:not(:empty)) #bar:not(:focus-within){visibility:hidden}
+}
+
+/* 横向きで字を大きくした端末（高さが字の 15 倍に足りない）の「昔」は、検索欄をしまい、空いた高さを段に回す。切り替えも「くわしく」も「保存」も、送らずに押せる */
+@media (min-width:15rem) and (max-width:699.98px) and (max-height:14.99rem){
+  [data-mode="past"] #bar:not(:focus-within){visibility:hidden}
+  #app[data-mode="past"] .stack{max-height:calc(100% - 2.75rem - var(--tabs-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); justify-content:flex-end}
+  #app[data-mode="past"] .legend__more{display:none}   /* 出典と並べて 1 行に収める。「ここ」の色の意味は残る */
+  /* 開いた板は、空きを詰めて、帯の上に 3 つのボタンまで見せる。続きは板の中で送る */
+  #app[data-mode="past"][data-tall="more"] .head{padding-block:.1875rem 0; min-height:0}
+  #app[data-mode="past"][data-tall="more"] .ans{font-size:var(--text-xs2); line-height:1.3}
+  #app[data-mode="past"][data-tall="more"] .kick.kick{align-items:flex-start}
+  #app[data-mode="past"][data-tall="more"] .acts{align-self:start; margin-block:.25rem 0}
+  #app[data-mode="past"][data-tall="more"] .fold{padding-block:.125rem}
 }
 
 /* 字に比べて背の低い画面では、印の説明を出さない。「ここ」の点や、選んだ番号に掛かる。印の名は、下の一覧で読める。

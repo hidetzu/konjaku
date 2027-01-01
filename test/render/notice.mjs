@@ -22,6 +22,7 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
     onHold: (next) => { isHeld = next; told.push(next ? "載せた" : "離れた"); sync(); },
     onFocusLost: () => byId("save").focus(),
   });
+  document.addEventListener("pointerover", ({ target }) => notice.notePointerOver(target));
   byId("ground").addEventListener("click", () => told.push("下の地図"));
   globalThis.probe = { told, act: (run) => { run(queue); sync(); } };
 </script></html>`;

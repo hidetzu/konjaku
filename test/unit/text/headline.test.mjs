@@ -285,6 +285,7 @@ test("板の字: 見出しは、出す物ごと。「でした」は、折り返
   assert.deepEqual(leadText({ kind: "photo", eraKey: "1945" })[2], "米軍撮影");
   assert.match(leadText({ kind: "photo", eraKey: "1945" })[1][0], /1945–50/);
   assert.deepEqual(leadText({ kind: "photoUnread" })[1], ["昔の空中写真を、うまく読み込めません", "でした"]);
+  assert.deepEqual(leadText({ kind: "photoAbsent" })[1], ["この場所には、昔の空中写真が残っていません"]);
   assert.deepEqual(leadText({ kind: "nearby", text: "字" }), ["", ["字"], "", ""]);
   assert.deepEqual([NO_CLASS, UNREAD].map((answer) => placeText({ lead: { kind: "landform", answer } }).isHeadUnread), [false, true]);
 });
@@ -331,7 +332,7 @@ test("板の字: 写真の行は、1 つも残っていないときだけ。読�
   const photo = (...answers) => placeText({ sources: { ...VIEW.sources, photoHistory: historyOf(...answers) } }).sources.photo;
   assert.deepEqual(plain(photo({ errorCode: "notFound" })), { name: "", text: "この場所には、昔の空中写真が残っていません", isMissing: true });
   for (const answers of [[{ errorCode: "serverError" }], [{ errorCode: "notFound" }, { errorCode: "serverError" }]]) assert.deepEqual(plain(photo(...answers)), { name: "", text: "昔の空中写真を、うまく読み込めませんでした", isMissing: true });
-  assert.equal(photo({ value: { baseUrl: "https://example.test", ext: "png", zoom: 16 } }, { errorCode: "serverError" }), null);
+  assert.equal(photo({ value: true }, { errorCode: "serverError" }), null);
 });
 
 test("板の字: 「少し待って」は、地形を読めないか、地形が無くて明治期を読めないとき。地形が在れば言わない", () => {

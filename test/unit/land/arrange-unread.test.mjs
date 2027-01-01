@@ -8,7 +8,7 @@ import { createAnswer } from "../../../public/domain/answer.js";
 import { ERA_KEYS } from "../../../public/domain/past/photo-history.js";
 import { createOutsideReader } from "../../../public/infra/outside-reader.js";
 
-const cut = createAnswer({ errorCode: "noConnection" }), late = createAnswer({ errorCode: "timeout" }), none = createAnswer({ errorCode: "notFound" }), ok = createAnswer({ value: {} }), photo = createAnswer({ value: { baseUrl: "https://example.test", ext: "png", zoom: 16 } });
+const cut = createAnswer({ errorCode: "noConnection" }), late = createAnswer({ errorCode: "timeout" }), none = createAnswer({ errorCode: "notFound" }), ok = createAnswer({ value: {} }), photo = createAnswer({ value: true });
 const erasOf = (answers) => ({ eras: ERA_KEYS.map((key, i) => ({ key, answer: answers[i] ?? none })) });   // 渡さなかった年代は「無い」
 const TILES = { ok: 9, absent: 0, unreachable: 0 }, areaOf = ({ errorCode }) => ({ tiles: { ...TILES, unreachable: 1 }, errorCode });
 const READ = { landform: ok, landCover: ok, photoHistory: erasOf([photo, none]), elevation: ok, soil: ok, forecast: ok, border: ok, nearbyMonuments: { monuments: ok, radius: 5000 }, area: { tiles: TILES } };

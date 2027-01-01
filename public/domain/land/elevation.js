@@ -1,6 +1,9 @@
-// 土地の高さを、段に分ける計算。段の境は、受け取る。色も町の名も知らない。
+// 土地の高さを、段に分ける計算と、段の境。色は知らない。
 //
 // 環境: ブラウザと Node。import で読む
+
+/** 散歩道ごとの、段の境（m）。その町の高い所と低い所が分かれるように選んだ物で、ほかの町に当てると、町じゅうが 1 色になる。 @type {Readonly<Record<string, readonly number[]>>} */
+const HEIGHT_BOUNDARIES = Object.freeze({ kanazawa: Object.freeze([10, 15, 20, 25, 30, 40, 50]) });
 
 /**
  * 画素ごとの、何番目の段か。1 から数える。0 は、値の無い所。
@@ -27,4 +30,4 @@ const toHeightLevels = (heights, boundaries) => {
  */
 const combineHeightStates = (states) => /** @type {const} */ (["unreachable", "pending", "ok"]).find((state) => states.includes(state)) ?? "absent";
 
-export { toHeightLevels, combineHeightStates };
+export { HEIGHT_BOUNDARIES, toHeightLevels, combineHeightStates };

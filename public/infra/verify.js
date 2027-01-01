@@ -20,11 +20,13 @@
 //     state    : "ok" | "absent" | "unreachable" | "partial"
 
 import * as KonjakuGeo from "../domain/point/geo.js";
+import { TILES } from "./gsi-tiles.js";
 import * as KonjakuGsiLandform from "./land/gsi-landform.js";
 import * as KonjakuOutsideReader from "./outside-reader.js";
 import * as KonjakuStatic from "./static-json.js";
 
-const GSI = "https://cyberjapandata.gsi.go.jp/xyz";
+// 住所の頭は、別の 1 か所が持つ。ここは、まだここから借りている側へ、同じ物を出すだけ
+const GSI = TILES;
 
 // ---- 取得結果の3状態（掟: 取れなかったを「無い」と言わない）----
 //   ok          … 読めた
@@ -51,13 +53,6 @@ const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable";
 //   数は static-json.js が持つ。
 const { TIMEOUT_MS } = KonjakuStatic;
 
-// 最新の空中写真。
-//
-// 昔の写真の年代には混ぜない。昔の写真が答えるのは「残っているか」で、混ぜると年代の数の意味が変わる。
-//   現在の写真は判定の材料ではなく、並べて見せるときの右端でしかない。
-const LATEST = { id: "seamlessphoto", label: "現在", sub: "最新の空中写真",
-  ext: "jpg", min: 2, max: 18 };
-
 // ---- タイル座標 ----
 const { position } = KonjakuGeo;
 function tileOf(point, z) {
@@ -75,8 +70,6 @@ const outside = KonjakuOutsideReader.createOutsideReader({ fetch: (...args) => f
 const readOutside = outside.read;
 /** 絵の答え。404 だけが「無い」。403 は入れない（拒否が解けたら読める）。 */
 const readImage = (url, source) => readOutside(url, { source, as: "blob", parse: decodeImage, isNotFound: ({ status }) => status === 404 });
-// 近くの高さの色だけが、まだこの形で受け取る
-const loadImage = async (url) => { const { state, value } = await readImage(url, "elevation"); return { state, image: value }; };
 // canvas を汚さずに読むため blob から起こす（GSI は ACAO:* を返すが、
 // blob 経由なら crossOrigin 属性の付け忘れで汚染される事故も起きない）。
 function decodeImage(blob) {
@@ -126,8 +119,8 @@ function swaleLegend() {
 }
 
 const STATE = { OK, ABSENT, UNREACHABLE };
-export { GSI, LATEST, tileOf, readImage, loadImage, readPixels, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
-globalThis.Konjaku = { GSI, LATEST, tileOf, readImage, loadImage, readPixels,
+export { GSI, tileOf, readImage, readPixels, landforms, readOutside, swaleLegend, STATE, TIMEOUT_MS };
+globalThis.Konjaku = { GSI, tileOf, readImage, readPixels,
   landforms, readOutside,
   swaleLegend,
   STATE: { OK, ABSENT, UNREACHABLE }, TIMEOUT_MS };   // まだ globalThis から引いている側（画面の検査）のための橋

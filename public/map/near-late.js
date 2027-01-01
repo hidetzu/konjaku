@@ -18,8 +18,8 @@ const PENDING = "pending", UNREACHABLE = "unreachable";
 
 const components = [
   "./components/near-list/near-list.css", "./components/near-marks/near-marks.css", "./components/near-height/near-height.css",
-  "./domain/nearby/nearby.js", "./application/nearby/find-nearby.js", "./text/nearby-words.js",
-  "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./map/near-mode.js",
+  "./domain/nearby/nearby.js", "./domain/land/elevation.js", "./application/nearby/find-nearby.js", "./application/nearby/height-source.js", "./text/nearby-words.js",
+  "./components/near-list/near-list.js", "./components/near-marks/near-marks.js", "./components/near-height/near-height.js", "./map/map-range.js", "./map/near-mode.js",
 ];
 
 const loadStyle = (file) => new Promise((resolve, reject) => {
@@ -45,9 +45,10 @@ function loadOne(name, load = () => loadComponent(name)) {
   return completed.get(name);
 }
 
-// 渡すものと返すものは、読んだあとに組む「近く」の本体と同じ。ただし readMonuments と readWalks の代わりに、次の 2 つを渡す。
-// loadReadMonuments() loadReadWalks()   それを持つ部品を読んで作る関数。届かなければ投げ、もう 1 度呼べば頼み直す
-function create({ loadReadMonuments, loadReadWalks, ...provide }) {
+// 渡すものと返すものは、読んだあとに組む「近く」の本体と同じ。ただし readMonuments・readWalks・elevation の代わりに、次の 3 つを渡す。
+// loadReadMonuments() loadReadWalks() loadElevation()   それを持つ部品を読んで作る関数。届かなければ投げ、もう 1 度呼べば頼み直す
+//   標高も、使う所に来てから読まない。見ている地方が配信元へ伝わる
+function create({ loadReadMonuments, loadReadWalks, loadElevation, ...provide }) {
   const { listView, changed } = provide, text = KonjakuAnswer.MAP;
   let mainPart = null, currentPlace = null, isShown = false, hasRequested = false, hasFailed = false;
 
@@ -72,10 +73,10 @@ function create({ loadReadMonuments, loadReadWalks, ...provide }) {
     hasFailed = true;
     redraw(); changed();
   }
-  function build([monuments, walks]) {
+  function build([monuments, walks, elevation]) {
     if (mainPart) return;
     if (!globalThis.KonjakuNearbyView) { completed.clear(); failure(); return; }   // 届いたが、動かなかった
-    mainPart = globalThis.KonjakuNearbyView.create({ ...provide, readMonuments: monuments.readAll, readWalks: walks.readAll });
+    mainPart = globalThis.KonjakuNearbyView.create({ ...provide, readMonuments: monuments.readAll, readWalks: walks.readAll, elevation });
     if (currentPlace) mainPart.moveTo(currentPlace.point, currentPlace.findBorder);
     mainPart.show(isShown);
     mainPart.load();
@@ -85,7 +86,7 @@ function create({ loadReadMonuments, loadReadWalks, ...provide }) {
   function loadComponents() {
     hasFailed = false;
     const timer = setTimeout(failure, KonjakuStatic.TIMEOUT_MS);
-    Promise.all([loadOne("readMonuments", loadReadMonuments), loadOne("readWalks", loadReadWalks), ...components.map((name) => loadOne(name))])
+    Promise.all([loadOne("readMonuments", loadReadMonuments), loadOne("readWalks", loadReadWalks), loadOne("elevation", loadElevation), ...components.map((name) => loadOne(name))])
       .then((loaded) => { clearTimeout(timer); build(loaded); }, () => { clearTimeout(timer); failure(); });
   }
 

@@ -8,6 +8,7 @@ import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
 import * as KonjakuGsiAddressSearch from "../infra/place/gsi-address-search.js";
 import * as KonjakuGsiPlaceName from "../infra/place/gsi-place-name.js";
 import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
+import * as KonjakuSaved from "../infra/saved/saved-places.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
@@ -16,13 +17,15 @@ const { GSI, readImage, readPixels, landforms, readOutside } = Konjaku, { track 
 const { readPlaceMemory, writePlaceMemory } = KonjakuPlaceMemory;
 const { createTabCache, mergeRequests } = KonjakuTabCache, keep = createTabCache(() => sessionStorage);
 const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
-const photos = KonjakuGsiPhotos.createGsiPhotos({ tilesUrl: GSI, readImage, readPixels });
+const photoImages = KonjakuGsiPhotos.createGsiPhotoImages(), photos = KonjakuGsiPhotos.createGsiPhotos({ images: photoImages, readImage, readPixels });
 // 碑と散歩道は、最初の答えのあとに読む。読む部品も、そのときまで読まない
 const { createLateSource } = KonjakuStatic;
 const loadReadMonuments = createLateSource("./infra/nearby/monuments.js", "createMonuments", { readOutside });
 const loadReadWalks = createLateSource("./infra/nearby/walks.js", "createWalks", { readOutside });
+const loadElevation = createLateSource("./infra/land/gsi-elevation.js", "createGsiElevation", { readOutside, readImage, readPixels });
 const { findAt: findPlaceName } = KonjakuGsiPlaceName.createGsiPlaceName({ readOutside });
+const savedPlaces = KonjakuSaved.openSavedPlaces(() => localStorage);
 const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside });
-KonjakuMapWiring.start({ landforms, landCovers, photos, keep, mergeRequests, loadReadMonuments, loadReadWalks, track, searchAddress, findPlaceName, readPlaceMemory, writePlaceMemory });
+KonjakuMapWiring.start({ landforms, landCovers, photos, photoImages, keep, mergeRequests, loadReadMonuments, loadReadWalks, loadElevation, track, searchAddress, findPlaceName, savedPlaces, readPlaceMemory, writePlaceMemory });
 
 document.documentElement.dataset.started = "";   // 最後まで動いた印

@@ -163,18 +163,20 @@ const createReadSavedName = (openStorage) => (point) => {
  * 置き場を結んだ控え。画面は置き場も鍵も知らずに、読む・変える・使えるかだけを見る。
  *   置き場が使えないことと、1 件も無いことは違う。canUse が false なのは、置き場そのものに触れないときだけ
  * @param {() => Storage} openStorage  置き場を返す関数。触れない端末では例外になる。はじめに 1 度だけ呼ぶ
+ * @param {Pick<EventTarget, "addEventListener">} events  ほかのタブの知らせ（storage）が届く先
  */
-const openSavedPlaces = (openStorage) => {
+const openSavedPlaces = (openStorage, events = globalThis) => {
   const store = (() => {
     try { const opened = openStorage(); opened.getItem(KEY); return opened; } catch { return null; }
   })();
   return {
     canUse: store !== null,
     load: () => load(store),
-    change: (changeList) => change(store, changeList),
-    /** ほかのタブの知らせ（storage）が、控えの物か。置き場が丸ごと消えたときは、鍵が null で来る */
-    isChangedBy: (key) => key === KEY || key === null,
-    takeOut, putBack, merge,
+    /** 書けなかったときの list は、置き場に触れない・順番が来ないなら []、控えが壊れていて読めないなら null */
+    change: async (changeList) => (store ? change(store, changeList) : { ok: false, list: [] }),
+    /** ほかのタブが控えを変えたら呼ぶ。置き場が丸ごと消えたときは、鍵が null で来る */
+    watch: (onChange) => { events.addEventListener("storage", ({ key }) => { if (key === KEY || key === null) onChange(); }); },
+    findAt, add, takeOut, putBack, merge,
   };
 };
 

@@ -10,9 +10,10 @@ import { createGsiLandCover } from "../../../public/infra/land/gsi-land-cover.js
 import { createGsiLandform } from "../../../public/infra/land/gsi-landform.js";
 import { createMonuments } from "../../../public/infra/nearby/monuments.js";
 import { createWalks } from "../../../public/infra/nearby/walks.js";
-import { createGsiPhotos } from "../../../public/infra/past/gsi-photos.js";
+import { createGsiPhotoImages, createGsiPhotos } from "../../../public/infra/past/gsi-photos.js";
 import { createGsiAddressSearch } from "../../../public/infra/place/gsi-address-search.js";
-import { createFakeAddresses, createFakeElevation, createFakeGround, createFakeLandCovers, createFakeLandforms, createFakeList, createFakePhotos } from "../../render/fake/repositories.mjs";
+import { KEY, openSavedPlaces } from "../../../public/infra/saved/saved-places.js";
+import { createFakeAddresses, createFakeElevation, createFakeGround, createFakeLandCovers, createFakeLandforms, createFakeList, createFakePhotos, createFakeSavedPlaces } from "../../render/fake/repositories.mjs";
 import { LAND_COVER, LANDFORM, createLand, createPlace } from "../../render/fake/land.mjs";
 import { createMistakes, judgeMistakes } from "../../render/fake/mistakes.mjs";
 import { createReplies } from "../../render/fake/replies.mjs";
@@ -49,7 +50,7 @@ const openReal = (respond) => {
   const readImage = (url, source) => readOutside(url, { source, as: "json", parse: (color) => color, isNotFound: ({ status }) => status === 404 });
   const readPixels = (color, { size }) => Array.from({ length: size * size }, (_, i) => (color === "むら" ? [i % 200, 90, 90, 255] : color)).flat();
   const images = { tilesUrl: "https://cyberjapandata.gsi.go.jp/xyz", readImage, readPixels };
-  return withShapeCheck("本物", { landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ ...images, readOutside }), ground: createGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }),
+  return withShapeCheck("本物", { landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos({ ...images, images: createGsiPhotoImages() }), elevation: createGsiElevation({ ...images, readOutside }), ground: createGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }),
     monuments: createMonuments({ readOutside }), walks: createWalks({ readOutside }) });
 };
 const createFakes = () => withShapeCheck("作り物", { landforms: createFakeLandforms(TABLE), landCovers: createFakeLandCovers(createCanvas), photos: createFakePhotos(), elevation: createFakeElevation(), ground: createFakeGround(), addresses: createFakeAddresses(), monuments: createFakeList("monuments"), walks: createFakeList("walks") });
@@ -147,11 +148,12 @@ test("標高の範囲: 1 枚の範囲と、画素ごとの高さが同じ。見�
   }
 });
 
-test("写真: 写っている・白紙。住所は、組み立てられる形", async () => {
+test("写真: 写っている・白紙。値は、在るというだけ。読んだ 1 枚の住所は、記録に残る", async () => {
   for (const [image, given, state, reason] of [["むら", "ok", "ok", null], [[255, 255, 255, 255], { empty: "blank" }, "empty", "blank"]]) for (const [who, { photos }] of both(reply(image), { photos: given })) {
     const { value, evidence, ...answer } = await photos.findAt(POINT, ERA);
     assert.deepEqual([answer.state, answer.reason, answer.source, evidence.zoom], [state, reason, "photos", 16], who);
-    if (state === "ok") assert.ok(evidence.tile.startsWith(`${value.baseUrl}/${value.zoom}/`) && evidence.tile.endsWith(`.${value.ext}`), who);
+    assert.equal(value, state === "ok" ? true : null, who);
+    assert.match(evidence.tile, /\/16\/\d+\/\d+\.\w+$/, who);
   }
 });
 
@@ -226,7 +228,7 @@ test("作り物の土地: 書き間違いは、画面に渡す前に落ちる", 
     [() => createPlace("ここ", "139.7967", {}), "緯度,経度"], [() => createPlace("ここ", ",139", {}), "緯度,経度"], [() => createPlace("ここ", AT, { reach: "3000" }), "reach"], [() => createPlace("", AT, {}), "名が無い"],
     [east({ landform: "absent" }), "landform は、1 枚の途中で"], [east({ landform: "absent" }, { landform: "absent" }), "途中で"], [east({ landform: 10701 }, { landform: "absent" }), "途中で"], [east({ landCover: { error: "timeout" } }), "途中で"], [east({ photos: { 1974: "absent", rest: "ok" } }), "途中で"], [east({ from: 3000 }), "from"], [east({ from: undefined }), "from"], [east({ landfrom: 1 }), "知らない欄 landfrom"],
     [place({ landform: 10301, northSide: { from: 100, landform: "absent" } }), "ここの北: landform は、1 枚の途中で"], [place({ northSide: { from: 3000 } }), "northSide の from"], [place({ northSide: null }), "northSide の形"], [place({ eastSide: { from: 100 }, northSide: { from: 100 } }), "両方は書けない"],
-    [() => createLand(), "土地を渡していない"], [() => createLand({}), "places"], [land({ places: [{ name: "手で書いた" }] }), "createPlace で作っていない"], [land({ monument: [] }), "知らない欄 monument"], [land({ monuments: "absent" }), "碑"], [land({ monuments: undefined }), "碑"], [land({ monuments: [{ ...monument, builtYaer: 1 }] }), "碑"],
+    [() => createLand(), "土地を渡していない"], [() => createLand({}), "places"], [land({ places: [{ name: "手で書いた" }] }), "createPlace で作っていない"], [land({ monument: [] }), "知らない欄 monument"], [land({ savedPlaces: [{ lat: 35.6 }] }), "控え"], [land({ monuments: "absent" }), "碑"], [land({ monuments: undefined }), "碑"], [land({ monuments: [{ ...monument, builtYaer: 1 }] }), "碑"],
     [land({ walks: { error: "timout" } }), "timout"], [land({ walks: [walk] }), "散歩道"], [land({ walks: { walks: [{ ...walk, landmarks: walk.landmarks.toReversed() }], note: "出典" } }), "散歩道"], [land({ addresses: { "深川": [{ title: "深川", point }] } }), "住所検索「深川」"], [land({ addresses: { "深川": "absent" } }), "住所検索「深川」"],
   ]) assert.throws(write, (error) => error.message.startsWith("作り物の土地: ") && error.message.includes(why), why);
   // 書ける物は、そのまま通る
@@ -257,7 +259,7 @@ test("地形の区分の表を読めないとき: 本物と同じく、範囲は
 
 // 届き方は、土地の書き方とは別に書く。画面の代わりに、口を受け取るだけの物を渡す
 test("作り物の届き方: 止めて放す・途中から読めない・1 回目だけ読めない・逆の順", async () => {
-  const names = ["askDelivery", "waitRelease"], page = { exposeFunction: async (name, run) => { globalThis[name] = run; }, addInitScript: async () => {}, on() {}, context: () => ({ addInitScript: async (run, land) => run(land) }) };
+  const names = ["askDelivery", "waitRelease"], page = { exposeFunction: async (name, run) => { globalThis[name] = run; }, addInitScript: async () => {}, on() {}, route: async (_pattern, run) => { page.askPicture = run; }, context: () => ({ addInitScript: async (run, land) => run(land) }) };
   const land = { landform: 10301, landCover: PADDY, photos: "ok" }, open = async (addresses = {}) => ({ ...openFake(land), replies: await createReplies(page, { places: createPlace("ここ", AT, land), addresses }) }), tick = () => new Promise((done) => setTimeout(done, 5));
   const errorsOf = ({ maps }) => maps.map(({ errorCode }) => errorCode);
   try {
@@ -273,6 +275,10 @@ test("作り物の届き方: 止めて放す・途中から読めない・1 回�
       held[0].release(); await reading[0]; await tick(); assert.deepEqual(arrived, ["町", "古町"], "片方だけ放せる");
       held[1].release(); await reading[1];
       const all = replies.hold("addresses"), last = search("町"); await tick(); assert.equal(arrived.length, 3, "字を付けなければ、どの字も止まる"); all.release(); await last; }
+    { const { addresses, replies } = await open({ "古町": [], "新町": [] }), held = replies.hold("addresses", { count: 1 }), arrived = [];
+      const reading = ["古町", "新町"].map((query) => addresses.searchAddress(query).then(() => { arrived.push(query); }));
+      await reading[1]; await tick(); assert.deepEqual(arrived, ["新町"], "回数を決めた止めは、そのあとの頼みには掛からない");
+      held.release(); await reading[0]; }
     { const { landCovers, replies } = await open(), held = replies.hold("landCover.readWithin", { after: 1 }), maps = [];
       const reading = landCovers.readWithin(NEAR, { signal: NEVER, onMap: (map) => maps.push(map) });
       await tick(); assert.equal(maps.length, 1, "1 枚届いた所で止まる");
@@ -294,6 +300,27 @@ test("作り物の届き方: 止めて放す・途中から読めない・1 回�
       for (const [write, why] of [[() => replies.hold("photo"), "知らない口 photo"], [() => replies.hold("photos", { after: 1 }), "知らない口"], [() => replies.hold("photos", { query: "古町" }), "検索の字は付けられない"], [() => replies.failOnce("photos", "timout"), "timout"], [() => replies.breakAfter("landCover.findAt", 1, "timeout"), "知らない口"],
         [() => replies.breakAfter("landCover", 1), "知らないわけの名"], [() => replies.breakTable("notFound"), "notFound"], [() => replies.reverse("photos"), "知らない口"]]) assert.throws(write, (error) => error.message.includes(why), why);
       await assert.rejects(createReplies(page), /土地を渡していない/); }
+    // 絵の届き方。検査は住所を書かない。画面が絵を頼んだことにして、届いたか（fallback）、届かなかったか（abort）を見る
+    { const { replies } = await open(), ask = async (layer) => { let result = null; const done = page.askPicture({ request: () => ({ url: () => `https://tiles.example/xyz/${layer}/16/1/2.png` }), abort: async () => { result = "届かない"; }, fallback: async () => { result = "届く"; } }); await tick(); return { done, result: () => result }; };
+      const resultOf = async (layer) => (await ask(layer)).result();
+      assert.deepEqual([await resultOf("fake-photo-1974"), await resultOf("fake-photo-latest"), await resultOf("fake-landCover")], ["届く", "届く", "届く"], "何も書かなければ届く");
+      const one = replies.failPicture("photos", "1974");
+      assert.deepEqual([await resultOf("fake-photo-1974"), await resultOf("fake-photo-1961"), await resultOf("fake-landCover")], ["届かない", "届く", "届く"], "書いた年代だけ");
+      one.restore(); const all = replies.failPicture("photos"), cover = replies.failPicture("landCover");
+      assert.deepEqual([await resultOf("fake-photo-1974"), await resultOf("fake-photo-latest"), await resultOf("fake-landCover")], ["届かない", "届かない", "届かない"], "年代を省くと、その絵の全部");
+      all.restore(); cover.restore();
+      const part = replies.failPicture("photos", "1979", ({ x, y }) => x === 1 && y === 2), other = replies.failPicture("photos", "1984", ({ x }) => x === 9);
+      assert.deepEqual([await resultOf("fake-photo-1979"), await resultOf("fake-photo-1984")], ["届かない", "届く"], "枚を選んだら、その枚だけ");
+      part.restore(); other.restore();
+      const held = replies.holdPicture("photos", "1961"), waiting = await ask("fake-photo-1961");
+      assert.deepEqual([waiting.result(), await resultOf("fake-photo-1974")], [null, "届く"], "止めた年代だけ、返らない");
+      replies.failPicture("photos", "1961"); held.release(); await waiting.done;
+      assert.equal(waiting.result(), "届かない", "止めている間に書いた届き方で、放したときに返る");
+      assert.deepEqual([replies.countPictures("photos", "1974"), replies.countPictures("photos", "1961"), replies.countPictures("photos"), replies.countPictures("landCover")], [4, 2, 10, 3], "頼んだ枚数");
+      assert.deepEqual(["fake-photo-1974", "fake-photo-latest", "fake-landCover"].map((layer) => replies.keyOfPicture(`https://tiles.example/xyz/${layer}/16/1/2.png`)), ["1974", "latest", "landCover"], "置かれた絵が、どの絵か");
+      assert.throws(() => replies.keyOfPicture("https://tiles.example/xyz/other/16/1/2.png"), /作り物の絵でない/);
+      for (const [write, why] of [[() => replies.failPicture("photo"), "知らない絵 photo"], [() => replies.holdPicture("photos", "1975"), "知らない絵 1975"], [() => replies.countPictures("landCover", "1974"), "知らない絵 1974"], [() => replies.failPicture("photos", 1974), "知らない絵 1974"]])
+        assert.throws(write, (error) => error.message.includes(why), why); }
     { const { landCovers, replies } = await open(), read = (onMap) => landCovers.readWithin(NEAR, { signal: NEVER, onMap }), boundsOf = ({ maps }) => plain(maps.map(({ value }) => value.bounds));
       const before = boundsOf(await collect(read)); replies.reverse("landCover.readWithin");
       assert.deepEqual(boundsOf(await collect(read)), before.toReversed()); }
@@ -343,6 +370,55 @@ test("標高と地盤: 読めたときの形と、測っていない所", async 
   const [real, fake] = await Promise.all(both(reply({ features: [{ properties: { JNAME: "埋立地", ARV: "2.1", AVS: "180", ...Object.fromEntries(PERCENTS.map(([field, , probability]) => [field, probability])) } }] }), { soil, forecast }).map(([, { ground }]) => readGround(ground)));
   assert.equal(real.soil.state, "ok"); assert.deepEqual(plain(fake), plain(real));
   for (const [who, { ground }] of both(reply({ error: { code: "NOT_FOUND" } }, 404), { soil: "absent", forecast: "absent" })) for (const answer of Object.values(await readGround(ground))) assert.deepEqual([answer.state, answer.errorCode], ["absent", "notFound"], who);
+});
+
+// 控え。順番は、止めて放す。本物は順番待ち（locks）と時計を、作り物は返事の届き方を、検査が持つ
+test("控え: 読む・変える・順番を待つ・順番が来ない・ほかのタブの知らせが、本物と作り物で同じ", async (t) => {
+  const row = (name, lat) => ({ lat, lon: 139.8, name, value: "低地", at: 1 }), FIRST = row("浦安", 35.65), SECOND = row("豊洲", 35.66), OTHER = row("春日部", 35.97);
+  const openBoth = {
+    "本物": () => {
+      let text = JSON.stringify([FIRST]), tell, turn = null;
+      const store = { getItem: () => text, setItem: (_, next) => { text = next; } };
+      const locks = { request: async (_, { signal }, run) => { await turn; if (!signal.aborted) run(); } };
+      Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true });
+      t.mock.timers.reset(); t.mock.timers.enable({ apis: ["setTimeout"] });
+      return { places: openSavedPlaces(() => store, { addEventListener: (_, listen) => { tell = listen; } }),
+        hold: () => { let release; turn = new Promise((done) => { release = done; }); return () => { turn = null; release(); }; },
+        loseTurn: async (run) => { turn = new Promise(() => {}); const answer = run(); t.mock.timers.tick(2000); turn = null; return answer; },
+        changeFromOtherTab: (change, { isTold = true } = {}) => { text = JSON.stringify(change(JSON.parse(text))); if (isTold) tell({ key: KEY }); } };
+    },
+    "作り物": () => {
+      const places = createFakeSavedPlaces([FIRST]);
+      let plan = {}, turn = null;
+      globalThis.askDelivery = async () => plan; globalThis.waitRelease = () => turn;
+      return { places, changeFromOtherTab: places.changeFromOtherTab,
+        hold: () => { let release; plan = { isHeld: true }; turn = new Promise((done) => { release = done; }); return () => { plan = {}; release(); }; },
+        loseTurn: async (run) => { plan = { error: "noTurn" }; const answer = await run(); plan = {}; return answer; } };
+    },
+  };
+  const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, "navigator"), seen = {}, doors = {};
+  try {
+    for (const [who, open] of Object.entries(openBoth)) {
+      const { places, hold, loseTurn, changeFromOtherTab } = open(), { load, change } = places, steps = seen[who] = [], names = () => load().list.map(({ name }) => name);
+      doors[who] = Object.keys(places).filter((name) => name !== "changeFromOtherTab").sort();
+      let toldCount = 0; places.watch(() => { toldCount++; });
+      steps.push(["はじめ", places.canUse, load()]);
+      steps.push(["足す", await change((list) => places.add(list, SECOND)), load()]);
+      steps.push(["変えない", await change((list) => list), names()]);
+      const { list: given } = await change((list) => [...list]); given.length = 0;
+      steps.push(["返った並びを書き替えても、中身は替わらない", names()]);
+      let calledCount = 0;
+      steps.push(["順番が来ない", await loseTurn(() => change((list) => { calledCount++; return [...list, OTHER]; })), calledCount, names()]);
+      const release = hold(), waiting = change((list) => places.takeOut(list, SECOND).list);
+      changeFromOtherTab((list) => [...list, OTHER], { isTold: false });
+      steps.push(["順番を待つあいだ", names(), toldCount]);
+      release(); steps.push(["順番が来た。待つあいだの変わりも残る", (await waiting).ok, names(), toldCount]);
+      changeFromOtherTab(() => []); steps.push(["ほかのタブの知らせ", names(), toldCount]);
+    }
+  } finally { Object.defineProperty(globalThis, "navigator", navigatorBefore); delete globalThis.askDelivery; delete globalThis.waitRelease; }
+  assert.deepEqual(doors["作り物"], doors["本物"], "口の名");
+  assert.deepEqual(plain(seen["作り物"]), plain(seen["本物"]));
+  assert.deepEqual(plain(seen["本物"]).slice(4), [["順番が来ない", { ok: false, list: [] }, 0, ["豊洲", "浦安"]], ["順番を待つあいだ", ["豊洲", "浦安", "春日部"], 0], ["順番が来た。待つあいだの変わりも残る", true, ["浦安", "春日部"], 0], ["ほかのタブの知らせ", [], 1]]);
 });
 
 test("答えの形: 本物も作り物も、起きうる状態を全部通り、保存した返事は、読めたときと区分が無いときを通った", () => {

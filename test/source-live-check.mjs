@@ -15,7 +15,7 @@ import { createGsiElevation } from "../public/infra/land/gsi-elevation.js";
 import { createGsiLandCover } from "../public/infra/land/gsi-land-cover.js";
 import { createGsiLandform } from "../public/infra/land/gsi-landform.js";
 import { createOutsideReader } from "../public/infra/outside-reader.js";
-import { createGsiPhotos } from "../public/infra/past/gsi-photos.js";
+import { createGsiPhotoImages, createGsiPhotos } from "../public/infra/past/gsi-photos.js";
 import { createGsiAddressSearch } from "../public/infra/place/gsi-address-search.js";
 import { GSI, TIMEOUT_MS } from "../public/infra/verify.js";
 import { findShapeFault } from "./answer-shape.mjs";
@@ -88,7 +88,7 @@ const openSources = (gate) => {
   const readOutside = async (url, options) => { const answer = await reader.read(url, options); if (url !== LANDFORM_TABLE) replies.set(url, answer); return answer; };
   const readImage = (url, source) => readOutside(url, { source, as: "blob", parse: (blob) => toImage(blob, url), isNotFound: ({ status }) => status === 404 });
   const images = { tilesUrl: GSI, readImage, readPixels };
-  return { replies, landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ tilesUrl: GSI, readOutside }),
+  return { replies, landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos({ ...images, images: createGsiPhotoImages() }), elevation: createGsiElevation({ readOutside }),
     ground: createGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }) };
 };
 

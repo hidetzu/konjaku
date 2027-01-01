@@ -205,7 +205,7 @@ export const CASES = [];
       //   **開かずに押そうとすると、`checkVisibility()` が false のまま時間切れになる**
       //     （実測 375×667・春日部: 年代のボタンは y=617・63x44 で、畳みの中）。
       await toPhoto(page);
-      await page.locator("#eras .era").first().click();
+      await page.locator("#eras .era:not([data-era=meiji])").first().click();
       const photo = await read();
       must(!photo.output, "空中写真を出しているのに、⚠ 印が出ている");
       // **地図に戻したら、戻ること**（消したきりにしない）

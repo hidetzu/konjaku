@@ -61,10 +61,11 @@ const createDeepPage = (parts) => (root, arg, host) => {
   };
   // ここから下の 2 つは、近くの地図と写真の、両方の節が使う。
   // タイルを、窓に掛かるぶんだけ敷く。
-  const layImage = ({ base, ext, zoom, frame, pointTile }) => KonjakuNearMap.layTiles(frame, zoom).map(({ x, y, left, top, width, height }) => {
+  //   urlAt は、(拡大率, x, y) → その 1 枚の住所
+  const layImage = ({ urlAt, zoom, frame, pointTile }) => KonjakuNearMap.layTiles(frame, zoom).map(({ x, y, left, top, width, height }) => {
     // その地点が乗っている 1 枚に印を付ける。絵が届いたかは、この 1 枚で見る（届きを見る）
     const site = pointTile && x === pointTile.x && y === pointTile.y ? " data-point" : "";
-    return `<img src="${esc(`${base}/${zoom}/${x}/${y}.${ext}`)}" alt="" loading="lazy"${site}`
+    return `<img src="${esc(urlAt(zoom, x, y))}" alt="" loading="lazy"${site}`
       + ` style="left:${left}%;top:${top}%;width:${width}%;height:${height}%">`;
   }).join("");
   // 絵の出典。どの絵の右下にも、いつも出す（地図の画面と同じ置き場所）。
@@ -74,7 +75,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
   const nearSection = KonjakuNearSection.createNearSection(root, { tilesUrl: parts.tilesUrl, say, layImage, creditTag });
   const groundSection = KonjakuGroundSection.createGroundSection(root, { fold });
-  const photosSection = KonjakuPhotosSection.createPhotosSection(root, { tilesUrl: parts.tilesUrl, latest: parts.latest, say, layImage, creditTag });
+  const photosSection = KonjakuPhotosSection.createPhotosSection(root, { photoImages: parts.photoImages, say, layImage, creditTag });
   const whySection = KonjakuWhySection.createWhySection(root, { fold });
 
   // 戻る道。入口が 3 つあるので、行き先を名指しできない。

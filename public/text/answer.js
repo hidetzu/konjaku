@@ -148,6 +148,7 @@ const MAP = {
   loading:   "この場所を調べています",
   tryLater: "少し待って、もう一度お試しください",
   noLandClass: "この場所の地形は、まだ分類できていません",
+  noPast: "この場所には、昔の地図も空中写真もありません",
   nothingNearby: "この近くに、災害の碑も土地の境目もありません",
   monumentsUnreadable: "災害の碑を、うまく読み込めませんでした",
   retry: "もう一度調べる",

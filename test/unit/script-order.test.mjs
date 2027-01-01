@@ -86,7 +86,7 @@ test("near-late.js の一覧に、あとから読む部品が import する物�
   assert.deepEqual([...reach(late)].filter((f) => !early.has(f) && !late.includes(f)), [], "一覧に足す");
   // 入口が住所を書いて渡す 2 本は、1 本ずつ届いたのを確かめて読む。だから、まだ読んでいない物を import しない
   const readers = [...read("entries/index-entry.js").matchAll(/createLateSource\("\.\/([^"]+\.js)"/g)].map((m) => m[1]);
-  assert.deepEqual(readers, ["infra/nearby/monuments.js", "infra/nearby/walks.js"]);
+  assert.deepEqual(readers, ["infra/nearby/monuments.js", "infra/nearby/walks.js", "infra/land/gsi-elevation.js"]);
   for (const file of readers) assert.deepEqual([early.has(file), [...reach([file])].filter((f) => f !== file && !early.has(f))], [false, []], `${file} を先に読んでいるか、まだ読んでいない物を import している`);
   for (const file of late.filter((f) => f.startsWith("components/")))
     assert.deepEqual([...reach([file])].filter((f) => f !== file && !early.has(f)), [], `${file} が、ほかの部品を import している（near-late.js の needsOf を直す）`);
