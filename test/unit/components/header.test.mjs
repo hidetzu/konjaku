@@ -38,7 +38,7 @@ test("メニューを閉じても、焦点は、頼まれたときだけ戻す�
 // ---- 要素。作り物の HTMLElement の上に作る。中に在る物は、画面へ書く帯の字から読む ----
 const createPart = (children = []) => ({
   listeners: new Map(), attributes: {}, textContent: "", hidden: true, open: false, isFocused: false,
-  addEventListener(type, run, { signal }) { this.listeners.set(type, run); signal.addEventListener("abort", () => this.listeners.delete(type)); },
+  addEventListener(type, run, { signal }) { if (signal.aborted) return; this.listeners.set(type, run); signal.addEventListener("abort", () => this.listeners.delete(type)); },
   setAttribute(name, value) { this.attributes[name] = value; }, focus() { this.isFocused = true; },
   contains(other) { return other === this || children.includes(other); },
 });
