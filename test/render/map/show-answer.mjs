@@ -214,3 +214,14 @@ CASES.push(withFakeLand({ places: Object.entries(PAST_PLACES).map(([name, [point
     return "4 通り";
   },
 }));
+CASES.push(withFakeLand({ places: [createPlace("明治期だけ無い場所", START.join(), { ...PAST, landCover: "absent" })] }, {
+  name: "明治期の返事の前に「昔」を押すと、あとから無いと分かっても、写真には替えず、明治期が無いと言う",
+  path: `/?ll=${START}`, origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
+  async setup(page, replies) { page.held = replies.hold("landCover.findAt"); },
+  async check(page, _requests, replies) {
+    await replies.waitForEnd({ isHeldFine: true }); await chooseMode(page, "past"); await settleTo(page, replies, "調べています", { isHeldFine: true });
+    page.held.release(); await settleTo(page, replies, "明治期の地図の範囲の外です");
+    const shown = await page.getAttribute("#app", "data-submode"); must(shown === "meiji", `押した明治期が、${shown} に替わった`);
+    return await page.textContent("#gloss");
+  },
+}));
