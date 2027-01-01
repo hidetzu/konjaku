@@ -877,11 +877,12 @@ for (const [name, act, screen] of HELD_SCENES) CASES.push(withFakeLand({ places:
 // 「保存」を押したときの動き。ここで見るのは 3 つ: 印が替わった姿には、もう知らせの 1 行が出ている／押して替わった印が、前の印へ戻らない／「保存」のボタンは、1 度出たら消えない。
 //   終わりを待ってから読むと、遅れて出る形も、いったん戻る形も見えない。描かれるたびの姿を控えて、1 つずつに当てる
 //   時間は見ない。印も 1 行も、そろって遅れる形は、ここでは見えない
-// 画面の読み方（画面の中で動く）
+// 画面の読み方（画面の中で動く）。印は、読み上げの印と、目に見える ★／☆ の両方。1 行は、目に見えている字だけ
 const readSaving = () => {
-  const save = document.getElementById("save"), did = document.getElementById("did");
-  if (!save || !did) return { isBlank: true };
-  return { isShown: save.checkVisibility({ visibilityProperty: true }) && save.getBoundingClientRect().height > 0, mark: save.getAttribute("aria-pressed"), said: did.textContent.trim() };
+  const save = document.getElementById("save"), star = document.getElementById("saveMark"), did = document.getElementById("did");
+  if (!save || !star || !did) return { isBlank: true };
+  const isSeen = (element) => element.checkVisibility({ visibilityProperty: true });
+  return { isShown: isSeen(save) && save.getBoundingClientRect().height > 0, mark: `${save.getAttribute("aria-pressed")}${star.textContent.trim()}`, said: isSeen(did) ? did.innerText.trim() : "" };
 };
 // 操作
 const openToSave = async (page, replies) => { await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" }); await page.locator("#save").waitFor(); await replies.waitForEnd(); };
@@ -896,12 +897,12 @@ CASES.push(withFakeLand({ places: HELD_PLACES, townName: "豊洲三丁目" }, {
   async check(page, _requests, replies) {
     const drawn = await watchDrawn(page, readSaving), stays = staysShown();
     await openToSave(page, replies);
-    await drawn.check("開いたとき", (r) => stays(r) && (!r.isShown || (r.mark === "false" && r.said === "")));
+    await drawn.check("開いたとき", (r) => stays(r) && (!r.isShown || (r.mark === "false☆" && r.said === "")));
     let lastSaid = "";
-    for (const [label, from, to, word] of [["保存した", "false", "true", /保存しました/], ["外した", "true", "false", /外しました/]]) {
+    for (const [label, from, to, word] of [["保存した", "false☆", "true★", /保存しました/], ["外した", "true★", "false☆", /外しました/]]) {
       const previous = lastSaid, marks = marksOnce(from, to), says = saysOnce((said) => said === previous, (said) => word.test(said));
       await pressSave(page);
-      lastSaid = await waitUntil(() => page.evaluate(() => document.getElementById("did").textContent.trim()), (said) => word.test(said), { label: `${label}: 知らせの 1 行` });
+      lastSaid = await waitUntil(() => page.evaluate(readSaving).then((r) => r.said ?? ""), (said) => word.test(said), { label: `${label}: 知らせの 1 行` });
       await replies.waitForEnd();
       await drawn.check(label, (r) => [stays(r), marks(r), says(r), r.mark !== to || word.test(r.said)].every(Boolean));
     }
