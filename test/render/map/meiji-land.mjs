@@ -4,6 +4,8 @@ import { tileNumber } from "../../map-math.mjs";
 import { pressSeat, toFormation, belowMark, answerCatchesUp, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, untilCount, waitAnswer, waitEras, openPage, PC } from "../lib-page.mjs";
 import { toPhoto } from "../lib-map.mjs";
+import { LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
+import { withFakeLand } from "../fake/open.mjs";
 
 export const CASES = [];
 
@@ -524,14 +526,13 @@ CASES.push({
       return `「${r.heading}」と「${r.missing}」`;
     },
   });
-  CASES.push({
-    name: "狭い幅の「明治期」: 一部を読めなくても、字 200% の小さい画面で、「ここ」の色の意味と断りの両方が見える", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
-    async setup(page) { page.block = false; await page.route(isSwale, (r) => page.block ? r.abort() : r.fallback()); },
-    async check(page) {
+  CASES.push(withFakeLand({ places: [createPlace("春日部", KASUKABE.slice(3), { landform: LANDFORM.floodPlain, artificialLandform: "absent", landCover: LAND_COVER.paddy, photos: "ok", elevation: 3 })] }, {
+    name: "狭い幅の「明治期」: 一部を読めなくても、字 200% の小さい画面で、「ここ」の色の意味と断りの両方が見える", path: "/about", origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+    async check(page, _requests, replies) {
       await (await page.context().newCDPSession(page)).send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
-      await page.reload(); await waitAnswer(page); page.block = true;
-      await pressSeat(page, "meiji", "明治期");
-      await waitFor(page, () => ["li.here", ".legend__miss"].every((s) => document.querySelector(`#legend ${s}`)?.checkVisibility()), "「ここ」の色の意味と、読めない所の断り");
+      replies.breakAfter("landCover.readWithin", 1, "timeout");   // 「ここ」の 1 枚だけが読める
+      await page.goto(`${NEXT_BASE}/?${KASUKABE}`, { waitUntil: "domcontentloaded" }); await replies.waitForEnd();
+      await pressSeat(page, "meiji", "明治期"); await replies.waitForEnd();
       const r = await page.evaluate(() => {
         const boxOf = (s) => document.querySelector(s).getBoundingClientRect(), here = document.querySelector("#legend li.here"), hereItem = boxOf("#legend li.here"), noteItem = boxOf("#legend .legend__miss"), sheet = boxOf("#card"), field = boxOf("#bar");
         return { text: here.checkVisibility() ? here.textContent : "", hereTop: field.bottom - hereItem.top, hereBottom: hereItem.bottom - sheet.top, noteTop: field.bottom - noteItem.top, noteBottom: noteItem.bottom - sheet.top };
@@ -540,7 +541,7 @@ CASES.push({
       must(/（ここ）/.test(text) && Object.values(gaps).every((v) => v <= 1), `「ここ」の色の意味か断りが、隠れているか切れている: ${JSON.stringify(r)}`);
       return `${text}と断りの両方`;
     },
-  });
+  }));
 }
 CASES.push({
   name: "「ここ」の印は、地図の色の上に出て、押しは受けない",
