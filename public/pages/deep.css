@@ -121,13 +121,11 @@ body{
   position:relative; width:100%; aspect-ratio:4/3; overflow:hidden;
   border-radius:.5rem; border:1px solid var(--line-strong); background:var(--surface-2);
 }
-/* 置く位置と大きさは deep.js が割合で書く（切り取る広さを 1 か所で持つ） */
-.frame__win img{position:absolute; image-rendering:auto}
-/* その地点の印。真ん中に置く */
-.frame__win::after{
-  content:""; position:absolute; left:50%; top:50%; width:.75rem; height:.75rem;
-  transform:translate(-50%,-50%); border-radius:50%;
-  border:2px solid var(--pin-ring); background:var(--action);
+.frame__win konjaku-map{position:absolute; inset:0}
+/* その地点の印。置く所は、地図の部品が決める */
+.frame__win .me{
+  box-sizing:content-box; width:.75rem; height:.75rem;
+  border-radius:50%; border:2px solid var(--pin-ring); background:var(--action);
   box-shadow:0 0 0 1px color-mix(in srgb, var(--shadow) 35%, transparent);
 }
 /* いつの絵か。左上に、絵の上へ重ねる */
@@ -137,9 +135,8 @@ body{
 }
 .frame__t{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.5}
 .frame--none .frame__win{border-style:dashed}
-/* 絵を読めなかった枠。字を窓の中に置き、地点の印は出さない（印の下に絵が無い）。 */
+/* 絵を読めなかった枠。字を窓の中に置く。地図は外すので、地点の印も出ない（印の下に絵が無い）。 */
 .frame--unread .frame__win{display:grid; place-items:center}
-.frame--unread .frame__win::after{content:none}
 /* 絵の出典。右下に、絵の上へ重ねる。地の色を敷き、どの写真の上でも読めるようにする。
    押せるのは 44 の箱で、見えるのは字の大きさの札だけ（地図の .attrib と同じ）。箱まで塗ると、絵が隠れる。 */
 .frame__cite{

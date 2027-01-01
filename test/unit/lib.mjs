@@ -54,7 +54,7 @@ export const scriptsOf = (html) => {
 
 // files は 1 つか、読む順の並び。import でたどれる物は、先に読む。globals は、部品が使ってよい物。偽物を渡した名の部品は、たどっても読まない。
 export const loadScript = (files, globals = {}) => {
-  const context = createContext({ ...Object.fromEntries(FORBIDDEN.map((name) => [name, throwOnUse(name)])), ...globals });
+  const context = createContext({ ...Object.fromEntries(FORBIDDEN.map((name) => [name, throwOnUse(name)])), customElements: { get: () => true }, ...globals });   // 要素は、もう登録してある形にする
   context.window = context;
   const loaded = new Set(), load = (file) => {
     if (loaded.has(file)) return;

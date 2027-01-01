@@ -10,13 +10,15 @@
 //
 // 渡された答えを描くだけで、頼まない。何度呼んでも、いちばん新しい答えだけが残る。
 import * as KonjakuArrangeNearby from "../../application/nearby/arrange-nearby.js";
+import { createCreditLink } from "../../map/konjaku-map.js";
 import * as KonjakuNearMap from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
 import * as KonjakuEsc from "../../text/escape-html.js";
 import * as KonjakuLandNames from "../../text/land-names.js";
+import { tileCredit } from "../../text/map-credit.js";
 
-/** root は読み物の器。tilesUrl は地理院タイルの住所の頭。say・layImage・creditTag は、読み物の節が一緒に使う道具 */
-const createNearSection = (root, { tilesUrl, say, layImage, creditTag }) => {
+/** root は読み物の器。tilesUrl は地理院タイルの住所の頭。say・layImage は、読み物の節が一緒に使う道具 */
+const createNearSection = (root, { tilesUrl, say, layImage }) => {
   const $ = (id) => root.querySelector(`#${id}`), { esc } = KonjakuEsc;
   const nearSec = $("nearSec"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems");
   const borderNote = $("borderNote"), monLead = $("monLead"), nearFrom = $("nearFrom");
@@ -42,10 +44,12 @@ const createNearSection = (root, { tilesUrl, say, layImage, creditTag }) => {
     nearEl.hidden = !nearItems.children.length;
     nearMap.hidden = !numbered.length;
     const { zoom, width, height } = numberedMap;
-    if (numbered.length) nearMap.innerHTML = layImage({ urlAt: (z, x, y) => `${tilesUrl}/pale/${z}/${x}/${y}.png`, zoom, frame: { left: fit.x0, top: fit.y0, width, height } })
-      + placeNumbers(numbered, fit.here)
-      + `<span class="near__here" style="left:${fit.here.left}%;top:${fit.here.top}%"></span>`
-      + creditTag;
+    if (numbered.length) {
+      nearMap.innerHTML = layImage({ urlAt: (z, x, y) => `${tilesUrl}/pale/${z}/${x}/${y}.png`, zoom, frame: { left: fit.x0, top: fit.y0, width, height } })
+        + placeNumbers(numbered, fit.here)
+        + `<span class="near__here" style="left:${fit.here.left}%;top:${fit.here.top}%"></span>`;
+      nearMap.append(createCreditLink(tileCredit));
+    }
     farFold.hidden = !far.length;
     farLead.textContent = `少し遠い碑（${far.length} つ）`;
     farItems.replaceChildren(...far.map((item) => surroundingRows(toRows(item))));
