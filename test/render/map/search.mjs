@@ -146,6 +146,8 @@ const START = "まずは東京・豊洲", CHOSEN = "地図から選んだ場所"
 const WAITING = "いまいる場所を調べています", FAILED = "現在地を取得できませんでした。", NO_HERE = `${FAILED}東京・豊洲を表示しています`, NOT_FOUND = "その名前では見つかりませんでした", GUIDE = "地図を動かすと、その場所を調べます", LATER = "少し待って、もう一度お試しください", UNREAD = "サーバが 503 を返しました";
 const SCENES = [
   ["前の検索の返事が遅れて届いても、いまの検索の候補のまま", async (go) => { await go.hold({ query: "古町" }); await go.search("古町"); await go.see([START, GUIDE, 0]); await go.search("新町"); await go.see([START, GUIDE, 1]); await go.release(); }, [START, GUIDE, 1], [GUIDE]],
+  ["検索の返事を待つあいだに欄を書き替えると、候補は出ない", async (go) => { await go.hold(); await go.search("古町"); await go.type("別の字"); await go.release(); }, [START, GUIDE, 0], [GUIDE]],
+  ["検索の返事を待つあいだに、変換を確定した合図が同じ字のまま届いても、候補は出る", async (go) => { await go.hold(); await go.search("古町"); await go.type("古町"); await go.release(); }, [START, GUIDE, 2], [GUIDE]],
   ["検索を読めないと、そう言う", async (go) => { await go.search("読めない町"); }, [START, UNREAD, 0], [GUIDE, UNREAD]],
   ["候補が出ているときに現在地を押すと、候補が閉じる", async (go) => { await go.search("金沢"); await go.see([START, GUIDE, 1]); await go.askHere(); await go.see([START, WAITING, 0]); await go.arrive(0); }, [HERE, "", 0], [GUIDE, WAITING, ""]],
   ["検索の返事を待つあいだに地図を押すと、候補は出ない", async (go) => { await go.hold(); await go.search("金沢"); await go.tap(); await go.see([CHOSEN, "", 0]); await go.release(); }, [CHOSEN, "", 0], [GUIDE, ""]],
@@ -182,6 +184,7 @@ for (const [name, act, expected, sentences, places = PLACES] of SCENES) CASES.pu
       hold: (only) => { held = replies.hold("addresses", only); }, release: async () => { held.release(); held = null; await settle(); },
       failLand: () => replies.failOnce("landform.findAt", "timeout"),
       search: async (word) => { await page.fill("#q", word); await page.press("#q", "Enter"); },
+      type: (word) => page.evaluate((word) => { const q = document.getElementById("q"); q.value = word; q.dispatchEvent(new InputEvent("input", { bubbles: true })); }, word),
       askHere: () => page.locator("#here").press("Enter"),   // 狭い幅では、候補がこのボタンに重なる
       arrive: (i) => page.evaluate(([i, at]) => window.asked[i].done({ coords: { latitude: at.lat, longitude: at.lon } }), [i, HERE_AT]),
       refuse: (i) => page.evaluate((i) => window.asked[i].fail({ code: 1 }), i),
