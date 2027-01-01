@@ -35,7 +35,7 @@ export const lookSave = () => {
   // 保存の真下に来る、出典の札と色の意味の、いちばん上
   const below = Math.max(...["#attribText", "#legend"].map((q) => box(document.querySelector(q))).map((r) => (r && r.right > s.left ? tabs.top - r.top : 0)));
   const sheet = document.getElementById("card").getBoundingClientRect(), edge = tabs.top - document.getElementById("attrib").getBoundingClientRect().top;
-  return { below, edge, cardFoot: tabs.top - sheet.bottom, cardTop: s.top - sheet.top, cardRight: sheet.right - s.right, modes, mode, pressed: save.getAttribute("aria-pressed"),
+  return { below, edge, cardFoot: tabs.top - sheet.bottom, modes, mode, pressed: save.getAttribute("aria-pressed"),
     isFloating, bottom: Math.round((tabs.top - s.bottom) * 10) / 10, right: Math.round((innerWidth - s.right) * 10) / 10, width: s.width, height: s.height, hits, visible: Math.round(bottom - top),
     isPressable: bottom > top && save.contains(document.elementFromPoint((s.left + s.right) / 2, (top + bottom) / 2)) };
 };
@@ -47,8 +47,6 @@ const isSaveUsable = (r) => r.isPressable && r.visible >= 24 && !r.hits.length &
 //   canRise は、出典か色の意味が 114px に届いて、そのすぐ上（4px）へ逃げてよい場面だけで渡す。渡さなければ、114px から動いたら落とす
 export const isSaveFloating = ({ size = 56, right = 12, canRise = false } = {}) => (r) => r.isFloating && isSaveUsable(r) && r.width === size && r.height === size && r.right === right
   && isNear(r.bottom, canRise && r.below > 114 ? Math.max(r.below, r.edge) + 4 : 114);
-// 答えの右: 板の右の端で、板の上の線のすぐ下
-export const isSaveInCard = (r) => !r.isFloating && isSaveUsable(r) && isNear(r.cardRight, 0) && isNear(r.cardTop, 1);
 // 途中の見張りに渡す。初めて出るまでは、まだ無くてよい（isYet）。1 度出たあとに消えたら落とす。前の姿を覚えるので、1 回の check に 1 つ作る
 export const onceShown = (isRight, isYet) => {
   let isShown = false;

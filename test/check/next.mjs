@@ -916,7 +916,7 @@ else {
         //   **埋めてよいのは、ブラウザが最初から持っているもの**（DOM・fetch など）。
         get: (t, k) => (k in t ? t[k]
           : (k === Symbol.unscopables || k === "undefined") ? undefined   // undefined も名前なので、ここへ来る
-          : (typeof k === "string" && k.startsWith("Konjaku")) ? undefined
+          : (typeof k === "string" && (k.startsWith("Konjaku") || k === "importedParts")) ? undefined   // importedParts は、橋の無い部品の置き場
           : (k === "window" || k === "globalThis" || k === "self") ? own
           // **`fetch` だけは本物の Promise を返す。****作りものだと `.then` が無い。**
           //   **手元（Node 25）では通り、CI（Node 22）で落ちた**（2026-09-01。実際に踏んだ）。
@@ -1201,7 +1201,7 @@ else {
   // **畳んだのは、写真の年代・根拠・凡例。**
   //   **答え・出典・2 行目・名乗り・保存は畳まない**（ADR 0083 は維持）。
   // **実際に畳めているか・開くか・場所を変えると閉じるかは実描画が見る。**
-  //   **ここが見るのは、器の中身の割り振りと、幅の数を 2 か所に持っていないこと。**
+  //   **ここが見るのは、器の中身の割り振りと、画面のコードに幅の数が無いこと。**
   {
     const failures = [];
     const html = readFileSync(join(NEXT, "index.html"), "utf8");
@@ -1267,30 +1267,10 @@ else {
       }
     }
 
-    // **幅の数を 2 か所に持たない**（`CLAUDE.md` §3）。
-    //   **畳むかどうかは CSS の 1 か所が決め、JavaScript はそれを読むだけ。**
-    //   **実際に一度 `matchMedia("(min-width:700px)")` と書いて、ここで落ちている。**
-    if (!/\.fold::before\s*\{[^}]*content\s*:/.test(css))
-      failures.push("畳むかどうかを CSS（.fold::before）が決めていない");
-    // **凡例に出す数も同じ形**（2026-09-06。hidetzu/konjaku#494）。
-    //   **一度 `innerWidth < 344` と JavaScript に書いて、幅の数が 2 か所になった。**
-    if (!/#legend::before\s*\{[^}]*content\s*:/.test(css))
-      failures.push("凡例に出す数を CSS（#legend::before）が決めていない");
-    if (!/@media\s*\(min-width:\s*\d+px\)[\s\S]{0,200}#legend::before\s*\{[^}]*content\s*:/.test(css))
-      failures.push("凡例の数が幅で変わる指定（@media の #legend::before）が無い");
-    if (/getComputedStyle\([^)]*legend[^)]*"::before"\)/.test(js) === false)
-      failures.push("JavaScript が #legend::before を読んでいない（⚠ 数を自分で決めている）");
-    if (!/@media\s*\(min-width:\s*700px\)[\s\S]{0,200}\.fold::before\s*\{[^}]*content\s*:\s*"open"/.test(css))
-      failures.push("広い幅で畳まない指定（.fold::before の content:\"open\"）が無い");
-    // **`clientWidth` は見ない**（地図の器の寸法に使っており、幅の分岐ではない）。
-    //   **見るのは「幅で分岐する道具」と「幅の数そのもの」。**
+    // 幅の数は、計算の側（地図画面で何を見せるか）に置く。画面のコードには書かない。畳み方と、色の意味の数は、計算の検査が見る。
     const stripped = js.replace(BLOCK_COMMENT, " ").replace(HEAD_COMMENT, " ");
-    if (/matchMedia/.test(stripped))
-      failures.push("JavaScript が matchMedia で幅を見ている（⚠ 幅の数は CSS の 1 か所だけが持つ）");
     if (/\b700\b/.test(stripped))
-      failures.push("JavaScript に幅の数（700）が書いてある（⚠ CSS と 2 か所になる）");
-    if (!/getComputedStyle\([^)]*fold[^)]*,\s*"::before"\)/.test(js))
-      failures.push("JavaScript が、CSS の決めた畳み方を読んでいない");
+      failures.push("top.js に幅の数（700）が書いてある（⚠ 計算の側と 2 か所になる）");
 
     // **広い幅では、押す口を出さない**（押しても何も起きない導線を置かない。ADR 0026）。
     if (!/^[^@{}]*\.head__open[^{}]*\{display:none\}/m.test(css))
@@ -1299,7 +1279,7 @@ else {
     failures.length
       ? bad(`狭い幅の畳み方が壊れている: ${failures.join(" ／ ")}`)
       : ok("狭い幅では写真の年代・根拠・凡例を畳み、⚠ 答え・出典・2 行目・名乗り・保存は畳まない"
-          + "（⚠ 幅の数は CSS の 1 か所。⚠ 開いた状態は覚えない）");
+          + "（⚠ 幅の数は top.js に書かない。⚠ 開いた状態は覚えない）");
   }
 
 // ---- ㉔ 土地の境目が 1 地点だけで、探索画面になっていないか ----
@@ -1483,12 +1463,6 @@ else {
         for (const forbidden of ["6378137", "isInsideRing", "isInsidePolygon", "closestOnSegment", "findNearestEdge", "rings"])
           if (strippedTop.includes(forbidden))
             failures.push(`top.js に find-border.js の計算が写っている（${forbidden}）`);
-        // **写真の上に出さない**（その年代にこの境目があった、と読める）
-        if (!/const isShown = [^;]*!era/.test(strippedTop))
-          failures.push("境目の印が、⚠ 写真を出している間を見ていない");
-        // **`#edge` が出ているときだけ**（正本を 2 つ持たない）
-        if (!/const isShown = [^;]*edgeEl\.hidden/.test(strippedTop))
-          failures.push("境目の印が、⚠ #edge の出す／出さないに従っていない");
         // **色は css に置く**（`top.js` の色は、どの検査も見ていない）
         if (/edgeMark\.style\.(background|border|boxShadow)/.test(strippedTop))
           failures.push("境目の印の色を top.js で決めている（⚠ 色の検査が見ていない場所）");

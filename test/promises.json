@@ -8,7 +8,7 @@
     { "file": "test/check/measure.mjs", "name": "計測で送って残すのは、決めた項目だけ" } ] },
   { "id": "2", "promise": "出典が見えて、押せて、何にも隠れない", "checks": [
     { "file": "test/render/map/frame.mjs", "name": "出典が見えていて、板にも一覧にも覆われない" },
-    { "file": "test/render/map/save-float.mjs", "name": "「保存」は、5 つの見かたで同じ所に浮き" },
+    { "file": "test/render/map/save-float.mjs", "name": "「保存」は、どの見かたでも、保存しても、説明を上げ下ろししても、見えて" },
     { "file": "test/render/saved/read-wide.mjs", "name": "で、絵の出典が隠れず、横にあふれず" },
     { "file": "test/render/deep/shape.mjs", "name": "どの絵の出典からも、地理院タイル一覧を新しい窓で開ける" },
     { "file": "test/check/credit.mjs", "name": "地図の上の帰属表示は" } ] },

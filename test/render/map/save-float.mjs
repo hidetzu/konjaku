@@ -1,68 +1,45 @@
 // 狭い幅の「保存」は、どの見かたでも同じ所。土地は作り物、置き方は本物。
 import { NEXT_BASE, must, passTime, watchTime } from "../lib.mjs";
-import { isSaveFloating, lookSave, orHidden, pressSeat } from "../lib-map.mjs";
+import { isSaveFloating, lookSave, orHidden, pressSeat, readSave } from "../lib-map.mjs";
 import { waitAnswer, waitEras } from "../lib-page.mjs";
-import { waitForWrite } from "../lib-saved.mjs";
-import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
+import { PLACES } from "../fake/places.mjs";
 import { watchDrawn } from "../watch-drawn.mjs";
 
-const TOYOSU = "35.6553,139.7967", KANAZAWA = "36.5613,136.6563", KARUIZAWA = "36.3418,138.6353";
-const PLACES = [
-  createPlace("豊洲", TOYOSU, { landform: LANDFORM.formerWater, artificialLandform: LANDFORM.filledLand, landCover: LAND_COVER.openWater, photos: "ok",
-    eastSide: { from: 150, landform: LANDFORM.floodPlain, landCover: LAND_COVER.paddy } }),
-  createPlace("金沢", KANAZAWA, { landform: LANDFORM.terrace, artificialLandform: "absent", landCover: LAND_COVER.paddy, photos: { 1936: "absent", rest: "ok" },
-    eastSide: { from: 200, landform: LANDFORM.floodPlain } }),
-  createPlace("軽井沢", KARUIZAWA, { landform: "absent", coarseLandform: LANDFORM.coarseTerrace, artificialLandform: "absent", landCover: "absent", photos: { 1974: "ok", rest: "absent" } }),
-];
-// 軽井沢は、明治期の記録が無い
-const VISITS = [["豊洲", TOYOSU, "map,land,meiji,photo,near"], ["金沢", KANAZAWA, "map,land,meiji,photo,near"], ["軽井沢", KARUIZAWA, "map,land,photo,near"]];
-// 置き方が替わる境は、高さ 560 と幅 344。境の、どちら側か
-const SIZES = [
-  [375, 553],   // 低い側。色の意味は 1 つで、横に長い
-  [320, 568],   // 高くて、狭い側。色の意味は 2 つ
-  [390, 844],   // 高くて、広い側。色の意味は 3 つ。ふつうのスマホ
-];
+const TOYOSU = "35.6553,139.7967", KANAZAWA = "36.5613,136.6563";
 const land = { places: PLACES, townName: "偽物町" }, origin = NEXT_BASE, path = "/about";
 
 const openAt = async (page, at) => { await page.goto(`${NEXT_BASE}/?ll=${at}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page); };
-// 「保存」が逃げる場面に、本当になっているか。色の意味が 114px に届いていなければ、逃げる所を何も見ていない
-const mustReachSave = async (page) => {
-  const { height, words } = await page.evaluate(() => { const legend = document.getElementById("legend"); return { height: document.getElementById("modes").getBoundingClientRect().top - legend.getBoundingClientRect().top, words: legend.innerText }; });
-  must(height > 114 && words.includes("一部を、うまく読み込めませんでした"), `色の意味が「保存」に届いていない（この検査が、逃げる所を見ていない）: ${height}px ${words}`);
-};
-
-export const CASES = SIZES.map(([width, height]) => withFakeLand(land, {
-  name: `「保存」は、5 つの見かたで同じ所に浮き、行き来しても、保存しても動かず、何とも重ならない（${width}×${height}）`,
-  path, origin, viewport: { width, height },
+// 何 px の所に置くかと、浮かべるか板に入れるかは、計算の検査が見る。ここで見るのは、そのとおりに置かれて、見えて、押せて、ほかと重ならないこと
+const isUsable = (save) => save.isPressable && save.visible >= 24 && !save.hits.length;
+export const CASES = [
+  ["ふつうのスマホ", 390, 844, true],
+  ["低い画面", 375, 553, true],         // 色の意味に断りが付いて、いちばん高くなる。「保存」が逃げないと重なる
+  ["低い横の画面", 667, 327, false],    // 浮かべる所が無く、答えの右に入る
+].map(([name, width, height, isFloating]) => withFakeLand(land, {
+  name: `「保存」は、どの見かたでも、保存しても、説明を上げ下ろししても、見えて、押せて、ほかと重ならない（${name}）`, path, origin, viewport: { width, height },
   async check(page, _requests, replies) {
-    const isLow = height < 560, seen = [], drawn = await watchDrawn(page, lookSave);
-    // 全部終わってから見る。待っている間に出た姿も、同じ条件で見る
-    const waitSave = async (label, isExpected, given) => { await replies.waitForEnd(); return drawn.wait(label, isExpected, given); };
-    for (const [place, at, expectedModes] of VISITS) {
-      // 低い画面では、横に長い色の意味（読み込めなかった断りつき）が 114px に届く。そのときだけ、そのすぐ上へ逃げる。ほかの場面と画面では、必ず 114px
-      const isBroken = isLow && at === KANAZAWA, isInPlace = isSaveFloating({ canRise: isBroken }), broken = isBroken ? replies.breakAfter("landCover.readWithin", 1, "timeout") : null;
-      await openAt(page, at);
-      // 開いた途中では、まだ「保存」が出ていないことと、無いと分かる前の見かたが並んでいることがある
-      const { modes } = await waitSave(`${place}を開いたとき`, (r) => isInPlace(r) && r.modes === expectedModes, { isAllowed: orHidden(isInPlace) });
-      let last = "map";
-      for (const mode of [...modes.split(","), ...modes.split(",")]) {
-        const isSteady = (r) => isInPlace(r) && r.modes === modes && r.pressed === "false", previous = last;
-        await pressSeat(page, mode, mode);
-        // 途中で選ばれていてよいのは、前の見かたか、押した見かただけ
-        await waitSave(`${place}・${mode}: 「保存」の場所が違うか、重なるか、押せない`, (r) => isSteady(r) && r.mode === mode, { isAllowed: (r) => isSteady(r) && [previous, mode].includes(r.mode) });
-        last = mode;
-        if (isBroken && mode === "meiji") await mustReachSave(page);   // 逃げる場面になったかだけを見るので、途中は見ない
-      }
-      for (const expected of ["true", "false"]) {
-        const isSteady = (r) => isInPlace(r) && r.modes === modes && r.mode === last;
-        await page.locator("#save").click(); await waitForWrite(page);
-        await waitSave(`${place}: 押したら、「保存」が動いたか、1 行に重なる`, (r) => isSteady(r) && r.pressed === expected, { isAllowed: isSteady });   // 途中では、押す前の印（true か false のもう片方）が、まだ出ていることがある
-      }
-      broken?.restore();
-      seen.push(`${place} ${modes.split(",").length}`);
+    const isRight = (save) => isUsable(save) && save.isFloating === isFloating;
+    if (height < 560) replies.breakAfter("landCover.readWithin", 1, "timeout");
+    const drawn = await watchDrawn(page, lookSave);
+    await openAt(page, KANAZAWA);
+    await replies.waitForEnd(); await drawn.wait("開いたとき", isRight, { isAllowed: orHidden(isRight) });
+    let last = "map";
+    for (const mode of ["land", "meiji", "photo", "near", "map"]) {
+      const shown = [last, mode];   // 途中で選ばれていてよいのは、前の見かたか、押した見かただけ
+      await pressSeat(page, mode, mode); await replies.waitForEnd();
+      await drawn.wait(mode, (save) => isRight(save) && save.mode === mode, { isAllowed: (save) => isRight(save) && shown.includes(save.mode) });
+      last = mode;
     }
-    return `${seen.join("・")} とも、下のボタンから 114px`;
+    const { bottom, right } = await readSave(page), isStill = (save) => isRight(save) && (!isFloating || (save.bottom === bottom && save.right === right));
+    await page.locator("#save").click(); await replies.waitForEnd();
+    await drawn.wait("保存したとき、ボタンが動いたか、1 行に重なる", (save) => isStill(save) && save.pressed === "true", { isAllowed: isStill });
+    await page.locator("#tall").click(); await replies.waitForEnd();
+    must(await page.evaluate(() => document.getElementById("app").dataset.tall) === "more", "説明が上がらない（この検査が何も見ていない）");
+    await drawn.wait("説明を上げたとき", isRight, { isAllowed: isRight });
+    await page.locator("#close").click(); await replies.waitForEnd();
+    await drawn.wait("説明を下ろしても、元の所に戻らない", isStill, { isAllowed: isRight });
+    return "5 つの見かた・保存したとき・説明の上げ下ろし";
   },
 }));
 

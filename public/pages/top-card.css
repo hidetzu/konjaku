@@ -1,16 +1,8 @@
 /* 答えの板。 */
 
 /* 続き。狭い幅では「もう少し読む」を押すまで出さない。広い幅は、いつも出す。
-   どちらかは、ここで決める。幅の数を JavaScript に持たせない（この印を、getComputedStyle の content で読むだけ）。
    :not([hidden]) は、ほかの規則との強さを変えないために残す。隠すのは、どの画面も読む共通の 1 行。 */
 .fold:not([hidden]){display:block}
-.fold::before{content:"fold"; display:none}
-@media (min-width:700px){ .fold::before{content:"open"} }
-
-/* 凡例に出す区分の数。幅で変わるので、幅の数はここ 1 か所が持つ（JavaScript は読むだけ）。
-   いちばん狭い幅で 3 種にすると凡例が 2 段になり、見える地図が減る。3 つ目は「ほか n 種を見る」に回る。 */
-#legend::before{content:"2"; display:none}
-@media (min-width:344px){ #legend::before{content:"3"} }
 
 .panel{
   pointer-events:auto;
