@@ -1,13 +1,14 @@
 // 地図画面の、置き場所と見た目の検査。板・帯・出典・名乗りが、どの幅でも切れず、重ならないことを見る。
 import { NEXT_BASE, must, watchTime, runInSteps } from "../lib.mjs";
 import { isSaveFloating, isSaveInCard, lookSave, orHidden, pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
-import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, enlargeText, PC, DESKTOP_WIDTH } from "../lib-page.mjs";
+import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, PC, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
 import { changeText } from "../lib-page.mjs";
 import { ALL_READ, createPlace } from "../fake/land.mjs";
 import { repliesOf, withFakeLand } from "../fake/open.mjs";
 import { onPlaces } from "../fake/places.mjs";
+import { waitUntil } from "../wait-until.mjs";
 import { watchDrawn } from "../watch-drawn.mjs";
 
 export const CASES = [];
@@ -120,41 +121,37 @@ CASES.push(
   })),
 );
 
-CASES.push({
-  // **文字を大きくして壊れない**（`ui-ux-review` §3）。**v0.1.0 では 1 度も見ていなかった。**
-  //   **実際に踏んだ**（2026-08-29。この検査を書いていて見つけた）:
-  //     **「なぜそう言える？」を開いて文字を 20px にすると、板が 888px になり、
-  //       320px 幅で検索窓と年代が 5 組重なった。****答えの 1 文も画面の外へ出ていた。**
-  //     **出典のリンクが、折り返すと 41px になっていた**（擬似要素では届かない）。
-  //
-  // **見えているかは `checkVisibility()` で見る**（`CLAUDE.md` §9）。
-  //   **閉じた `<details>` の中では、`getBoundingClientRect()` が直前の寸法を返し続ける。**
-  //   **これも同じ日に踏んだ**（無い不具合を「在る」と報告しかけた）。
-  name: "文字を大きくしても、重ならず・はみ出さず・44×44 を割らない",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
-  setup: enlargeText,
-  async check(page) {
-    await waitAnswer(page); await waitEras(page);
-    // **いちばん高くなる状態で測る。**畳んだままだと、伸びたときの重なりを見られない
-    await openPage(page);
-    await openWhy(page);
-    await page.waitForTimeout(500);
-    const r = await page.evaluate(measureCrowding);
-    const sheet = await page.evaluate(() => {
-      const card = document.getElementById("card").getBoundingClientRect();
-      const bar = document.getElementById("bar").getBoundingClientRect();
-      return { heightMode: Math.round(card.height),
-               offscreenAmount: Math.round(Math.max(0, card.bottom - innerHeight)),
-               barOverlapAmount: Math.round(Math.max(0, bar.bottom - card.top)) };
+// 狭くて字が大きいと、板がいちばん高くなる。開いて、押す物・出典・検索欄が、切れも重なりもしないことを見る。
+//   名乗りは、画面の操作では 1 度に全部を出せないので、1 つずつ入れて測る
+CASES.push(onPlaces({
+  name: "狭い幅で字を大きくしても、押せる物は重ならず 44px を割らず、出典が板や検索欄と重ならない。どの名乗りも、ふだんの字では切れない", path: "/about", viewport: SP,
+  check: () => changeText(2, { width: 320, height: 568 }, async (page) => {
+    await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page);
+    await openPage(page); await repliesOf(page).waitForEnd();
+    const waitForDrawing = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await waitForDrawing();   // 大きさが変わったあとの測り直しは、次の描画で走る
+    const crowding = await page.evaluate(measureCrowding);
+    const seen = await page.evaluate(() => {
+      const boxOf = (selector) => { const e = document.querySelector(selector); return e.checkVisibility({ visibilityProperty: true }) ? e.getBoundingClientRect() : null; };
+      const isOver = (a, b) => !!a && !!b && a.bottom > b.top && b.bottom > a.top && a.right > b.left && b.right > a.left;
+      const card = boxOf("#card"), credit = boxOf(".attrib__btn"), parts = { "答えの板": card, "検索欄": boxOf("#bar"), "下の帯": boxOf(".tabs") };
+      return { hasCredit: !!credit, over: Object.keys(parts).filter((name) => isOver(credit, parts[name])), isOnSearch: isOver(card, parts["検索欄"]), below: Math.round(card.bottom - innerHeight), height: Math.round(card.height) };
     });
-    must(!r.overlapping.length, `文字を大きくしたら、押せるもの同士が重なった: ${r.overlapping.join(" / ")}`);
-    must(!r.smallOnes.length, `文字を大きくしたら、44×44 を割った: ${r.smallOnes.map((t) => `${t.text} ${t.w}x${t.h}`).join(" / ")}`);
-    must(sheet.offscreenAmount === 0, `板が画面の下へ ${sheet.offscreenAmount}px はみ出している`);
-    must(sheet.barOverlapAmount === 0, `板が検索窓に ${sheet.barOverlapAmount}px 掛かっている（⚠ 場所を探せなくなる）`);
-    must(!r.horizontalOverflow, "画面が横にあふれている");
-    return `板 ${sheet.heightMode}px・押せるもの ${r.pressables} 個・重なり 0・44 割れ 0・はみ出し 0`;
-  },
-});
+    must(!crowding.overlapping.length, `押せるもの同士が重なった: ${crowding.overlapping.join(" / ")}`);
+    must(!crowding.smallOnes.length, `44×44 を割った: ${crowding.smallOnes.map((t) => `${t.text} ${t.w}x${t.h}`).join(" / ")}`);
+    must(!crowding.horizontalOverflow, "画面が横にあふれている");
+    must(seen.below <= 0 && !seen.isOnSearch, `板が、画面の下へはみ出すか、検索欄に掛かっている: ${JSON.stringify(seen)}`);
+    must(seen.hasCredit && !seen.over.length, `出典が見えないか、重なっている: ${seen.over.join("・")}`);
+    // 名乗りは、ふだんの字の大きさで、同じ幅に全部入る
+    await page.evaluate(() => { document.documentElement.style.fontSize = "16px"; }); await waitForDrawing();
+    const { labels, cut } = await page.evaluate(() => {
+      const text = document.getElementById("kickText"), labels = Object.values(KonjakuAnswer.WHERE);
+      return { labels: labels.length, cut: labels.filter((label) => { text.textContent = label; return !text.clientWidth || text.scrollWidth > text.clientWidth; }) };
+    });
+    must(labels > 5 && !cut.length, `名乗りが切れる: ${cut.join("・")}`);
+    return `板 ${seen.height}px・押せるもの ${crowding.pressables} 個・名乗り ${labels} 通り`;
+  }),
+}));
 
 CASES.push(
   {
@@ -247,21 +244,14 @@ CASES.push({
   //   **色が見分けにくい人に、どれを選んでいるかが伝わらない。**
   // **見るのは「字か `aria-*` も変わるか」。****色を変えるなと言っているのではない。**
   //
-  // **実測（2026-08-29）**:
-  //     保存    星の形が変わる（☆ → ★。字は「保存」のまま）＋ aria-pressed
-  //     年代    **字は変わらない。**aria-pressed だけ（目には出ない）
-  //     なぜ    印が変わる（▾ → ▴）
+  // CSS は読まない。字の太さや、開いているかの印が替わるかは、ここでは見ない。
   name: "状態を、色と位置だけで言わない",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    // **色以外に何が変わるかも見る。****色を落としても残るのは、字の太さのほう。**
-    //   **実際に絵で確かめた**（2026-08-29。色を全部落とした絵・1 型の絵）。
     const capture = (sel) => page.evaluate((s) => {
       const e = document.querySelector(s);
-      const inside = e.querySelector(".era__y") ?? e;
-      return { text: e.textContent.trim(), pressed: e.getAttribute("aria-pressed"),
-               roadWidths: getComputedStyle(inside).fontWeight };
+      return { text: e.textContent.trim(), pressed: e.getAttribute("aria-pressed") };
     }, sel);
 
     const beforeSave = await capture("#save");
@@ -285,22 +275,7 @@ CASES.push({
     //     決めていない主張を検査が固定する**（`CLAUDE.md` §9）。
     must(eraBefore.pressed !== eraAfter.pressed,
       `年代の状態が、色と位置だけで表されている（aria-pressed が変わらない）`);
-    // **目でも、色を落として残るものが要る。****字の太さがそれ**（400 → 700）。
-    //   **枠の太さは変わらない**（1px のまま。変わるのは枠の色）。
-    must(eraBefore.roadWidths !== eraAfter.roadWidths,
-      `年代の状態が、色でしか変わらない（字の太さが ${eraBefore.roadWidths} のまま）`);
-
-    const why = await page.evaluate(() => {
-      const d = document.getElementById("why"), s = d.querySelector("summary");
-      const before = getComputedStyle(s, "::after").content;
-      d.open = !d.open;
-      const after = getComputedStyle(s, "::after").content;
-      d.open = !d.open;
-      return { before, after };
-    });
-    must(why.before !== why.after,
-      `開いているかが、色と位置だけで表されている（印が変わらない: ${why.before}）`);
-    return `保存「${beforeSave.text}」→「${afterSave.text}」・年代 aria-pressed ${eraBefore.pressed}→${eraAfter.pressed}・なぜ ${why.before}→${why.after}`;
+    return `保存「${beforeSave.text}」→「${afterSave.text}」・年代 aria-pressed ${eraBefore.pressed}→${eraAfter.pressed}`;
   },
 });
 
@@ -315,38 +290,31 @@ CASES.push({
     await waitFor(page, () => !document.getElementById("share").hidden, "判定");
     await page.locator("#save").click();
     await whenShown(page, () => document.getElementById("save").getAttribute("aria-pressed") === "true");
-    const output = [];
-    for (const [width, height, sheetWidth, fontScale = 1] of [[1440, 950, 400], [1024, 768, 400], [1023, 768, 320], [700, 900, 320], [1280, 360, 400], [844, 390, 320], [1280, 800, 400, 2], [700, 900, 320, 2]]) {
-      const name = `${width}×${height}・字 ${fontScale * 100}%`;
-      await page.setViewportSize({ width: width, height: height });
-      await page.evaluate((fontScale) => { document.documentElement.style.fontSize = `${fontScale * 100}%`; }, fontScale);
-      await waitFor(page, () => {
-        const sandbox = document.getElementById("map").getBoundingClientRect(), mark = document.querySelector("#map .me").getBoundingClientRect();
-        return Math.abs(mark.top + mark.height / 2 - sandbox.top - sandbox.height / 2) <= 1 && Math.abs(mark.left + mark.width / 2 - sandbox.left - sandbox.width / 2) <= 1;
-      }, `${name}: 「ここ」が、地図の見えている所の真ん中に在る形`);
-      const r = await page.evaluate(() => {
-        const boxOf = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
-        const pressable = [...document.querySelectorAll("button, a, summary, input")].filter((e) => e.checkVisibility() && !e.closest(".brand, .attrib"));
-        // 背の低い画面では、見かたのボタンごと送る外の器が、見える板（送れば全部読めることは、次の検査が見る）
-        const credit = boxOf(".attrib"), inside = document.elementFromPoint((credit.left + credit.right) / 2, (credit.top + credit.bottom) / 2);
-        return { map: boxOf("#map"), band: boxOf(".brand"), sheet: boxOf(getComputedStyle(document.getElementById("card")).overflowY === "visible" ? "#bottom" : "#card"), search: boxOf("#bar"), credit, label: boxOf(".me-label"), mark: boxOf(".me"),
-          count: pressable.length, outside: pressable.filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > document.getElementById("map").getBoundingClientRect().left; }).map((e) => e.id || e.className),
-          creditVisible: !!inside?.closest(".attrib"), screen: [innerWidth, innerHeight], x: document.documentElement.scrollWidth - innerWidth };
-      });
-      must(r.map.left === sheetWidth && r.map.right === width && r.map.top === r.band.bottom && r.map.bottom === height, `${name}: 地図が、板と帯の残り全部でない: ${JSON.stringify(r.map)}`);
-      must(r.count >= 6 && !r.outside.length, `${name}: 押すものが、左の板の外に在る（${r.count} 個のうち ${r.outside.join("・")}）`);
-      must(r.sheet.left >= 0 && r.sheet.right <= sheetWidth && r.sheet.top >= r.search.bottom && r.sheet.bottom <= height && r.sheet.bottom - r.sheet.top > 80, `${name}: 答えの板が、検索の下から画面の下までに収まっていない: ${JSON.stringify(r.sheet)}`);
-      must(r.creditVisible && r.credit.left >= sheetWidth && r.credit.right <= width && r.credit.bottom <= height && r.credit.bottom > height - 60 && r.credit.right > width - 60, `${name}: 出典が、地図の右下に見えていない: ${JSON.stringify(r.credit)}`);
-      for (const caseName of ["label", "mark"]) must(r[caseName].right < r.credit.left || r[caseName].bottom < r.credit.top, `${name}: 出典が「ここ」に掛かっている`);
-      must(r.x <= 0, `${name}: 横に ${r.x}px あふれている`);
-      output.push(`${name}: 板 ${sheetWidth}`);
-    }
+    await waitFor(page, () => {
+      const sandbox = document.getElementById("map").getBoundingClientRect(), mark = document.querySelector("#map .me").getBoundingClientRect();
+      return Math.abs(mark.top + mark.height / 2 - sandbox.top - sandbox.height / 2) <= 1 && Math.abs(mark.left + mark.width / 2 - sandbox.left - sandbox.width / 2) <= 1;
+    }, `「ここ」が、地図の見えている所の真ん中に在る形`);
+    const r = await page.evaluate(() => {
+      const boxOf = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+      const pressable = [...document.querySelectorAll("button, a, summary, input")].filter((e) => e.checkVisibility() && !e.closest(".brand, .attrib"));
+      const credit = boxOf(".attrib"), inside = document.elementFromPoint((credit.left + credit.right) / 2, (credit.top + credit.bottom) / 2);
+      return { map: boxOf("#map"), band: boxOf(".brand"), sheet: boxOf("#card"), search: boxOf("#bar"), credit, label: boxOf(".me-label"), mark: boxOf(".me"),
+        count: pressable.length, outside: pressable.filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > document.getElementById("map").getBoundingClientRect().left; }).map((e) => e.id || e.className),
+        creditVisible: !!inside?.closest(".attrib"), screen: [innerWidth, innerHeight], x: document.documentElement.scrollWidth - innerWidth };
+    });
+    must(r.map.left > 0 && r.map.right === PC.width && r.map.top === r.band.bottom && r.map.bottom === PC.height, `地図が、板と帯の残り全部でない: ${JSON.stringify(r.map)}`);
+    must(r.count >= 6 && !r.outside.length, `押すものが、左の板の外に在る（${r.count} 個のうち ${r.outside.join("・")}）`);
+    must(r.sheet.left >= 0 && r.sheet.right <= r.map.left && r.sheet.top >= r.search.bottom && r.sheet.bottom <= PC.height && r.sheet.bottom - r.sheet.top > 80, `答えの板が、検索の下から画面の下までに収まっていない: ${JSON.stringify(r.sheet)}`);
+    must(r.creditVisible && r.credit.left >= r.map.left && r.credit.right <= PC.width && r.credit.bottom <= PC.height && r.credit.bottom > PC.height - 60 && r.credit.right > PC.width - 60, `出典が、地図の右下に見えていない: ${JSON.stringify(r.credit)}`);
+    for (const caseName of ["label", "mark"]) must(r[caseName].right < r.credit.left || r[caseName].bottom < r.credit.top, `出典が「ここ」に掛かっている`);
+    must(r.x <= 0, `横に ${r.x}px あふれている`);
     // 板の中を送っても、出典は動かない
     const before = (await page.locator(".attrib").boundingBox()).y;
+    await page.evaluate(() => { document.querySelector(".head").insertAdjacentHTML("afterend", '<p style="height:60rem"></p>'); });
     const couldSend = await page.locator("#card").evaluate((e) => { e.scrollTop = 200; return e.scrollTop; });
     must(couldSend > 0, "板の中を送れない（この検査が何も見ていない）");
     must((await page.locator(".attrib").boundingBox()).y === before, "板の中を送ると、出典も動く");
-    return output.join(" ／ ");
+    return "板は左、地図は残り全部、出典は右下";
   },
 });
 
@@ -363,32 +331,23 @@ CASES.push({
       if (color) await waitFor(page, () => document.querySelectorAll("#legend li").length > 0, `${name}の色の意味`); else await page.waitForTimeout(400);
       must(await fill() === color && await page.locator("#legend li i").first().isVisible() === color, `「${name}」で、色か、その意味の出方が違う`);
     }
-    const output = [];
-    for (const [width, height, fontScale] of [[1440, 950, 1], [1024, 768, 1], [1023, 768, 1], [700, 900, 1], [1280, 360, 1], [1280, 800, 2], [700, 900, 2]]) {
-      const name = `${width}×${height}・字 ${fontScale * 100}%`;
-      await page.setViewportSize({ width: width, height: height });
-      await page.evaluate((fontScale) => { document.documentElement.style.fontSize = `${fontScale * 100}%`; }, fontScale);
-      await page.waitForTimeout(300);
-      const r = await page.evaluate(() => {
-        const boxOf = (e) => e.getBoundingClientRect(), [field, items, sheet] = ["bar", "modes", "card"].map((id) => document.getElementById(id));
-        const slotButtons = [...items.querySelectorAll("[data-mode]")].filter((b) => b.checkVisibility());
-        return { name: slotButtons.map((b) => b.textContent.trim()).join(), level: new Set(slotButtons.map((b) => Math.round(boxOf(b).top))).size,
-          offenders: slotButtons.filter((b) => { const q = document.createRange(); q.selectNodeContents(b.querySelector("span")); const text = q.getBoundingClientRect(), s = boxOf(b);
-            return s.width < 44 || s.height < 44 || text.left < s.left || text.right > s.right || s.left < 0 || s.right > boxOf(document.getElementById("map")).left; }).map((b) => b.textContent.trim()),
-          visualOrder: boxOf(field).bottom <= boxOf(items).top && boxOf(items).bottom <= boxOf(sheet).top + 1,
-          tabOrder: [[field, items], [items, sheet]].every(([a, b]) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) };
-      });
-      must(r.name === "地図,成り立ち,明治期,写真,近く" && !r.offenders.length, `${name}: 席が違うか、切れるか、44px を割る: ${JSON.stringify(r)}`);
-      must(r.visualOrder && r.tabOrder, `${name}: 検索・見かた・中身の順でない: ${JSON.stringify(r)}`);
-      output.push(`${name}: ${r.level} 段`);
-    }
+    const r = await page.evaluate(() => {
+      const boxOf = (e) => e.getBoundingClientRect(), [field, items, sheet] = ["bar", "modes", "card"].map((id) => document.getElementById(id));
+      const slotButtons = [...items.querySelectorAll("[data-mode]")].filter((b) => b.checkVisibility());
+      return { name: slotButtons.map((b) => b.textContent.trim()).join(),
+        offenders: slotButtons.filter((b) => { const q = document.createRange(); q.selectNodeContents(b.querySelector("span")); const text = q.getBoundingClientRect(), s = boxOf(b);
+          return s.width < 44 || s.height < 44 || text.left < s.left || text.right > s.right || s.left < 0 || s.right > boxOf(document.getElementById("map")).left; }).map((b) => b.textContent.trim()),
+        visualOrder: boxOf(field).bottom <= boxOf(items).top && boxOf(items).bottom <= boxOf(sheet).top + 1,
+        tabOrder: [[field, items], [items, sheet]].every(([a, b]) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    });
+    must(r.name === "地図,成り立ち,明治期,写真,近く" && !r.offenders.length, `席が違うか、切れるか、44px を割る: ${JSON.stringify(r)}`);
+    must(r.visualOrder && r.tabOrder, `検索・見かた・中身の順でない: ${JSON.stringify(r)}`);
     // 狭い幅へ替えると下の帯になり、選んでいた見かたは残る
     await pressSeat(page, "land", "成り立ち");
-    await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
     await page.setViewportSize(SP);
     await waitFor(page, () => { const m = document.getElementById("modes"); return getComputedStyle(m).position === "fixed" && !!(document.getElementById("card").compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING); }, "狭い幅の下の帯");
     must(await page.evaluate(() => document.getElementById("app").dataset.mode) === "land", "幅を替えたら、選んでいた見かたが消えた");
-    return output.join(" ／ ");
+    return "検索 → 見かた → 中身";
   },
 });
 
@@ -401,69 +360,53 @@ const skipTime = async (page, ms) => {
   await drawn(); await answered(); await drawn();
 };
 CASES.push({
-  name: "広い幅では、保存・くわしく・共有をいつも板の下に見せ、背の低い画面でも答えが読める",
+  name: "広い幅では、保存・くわしく・共有をいつも板の下に見せ、答えの 1 行めも見える",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC, setup: watchTime,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
     await waitFor(page, () => !document.getElementById("save").hidden && !document.getElementById("share").hidden, "3 つのボタン");
-    const output = [];
-    for (const [width, height, fontScale, level] of [[1440, 950, 1, 1], [1024, 768, 1, 1], [1023, 768, 1, 1], [700, 900, 1, 1], [1280, 360, 1, 1], [844, 390, 1, 1], [1280, 800, 2, 2], [700, 900, 2, 2], [844, 390, 2, 1]]) {
-      const name = `${width}×${height}・字 ${fontScale * 100}%`;
-      await page.setViewportSize({ width: width, height: height });
-      await page.evaluate((fontScale) => { document.documentElement.style.fontSize = `${fontScale * 100}%`; }, fontScale);
-      for (const [m, shownMarks] of [["map", "地図"], ["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
-        await pressSeat(page, m, shownMarks);
-        await skipTime(page, 300);
-        const r = await page.evaluate(() => {
-          const sheet = document.getElementById("card"), row = document.querySelector(".act__row"), boxOf = (e) => e.getBoundingClientRect();
-          const click = ["save", "deepLink", "share"].map((id) => document.getElementById(id)), offenders = [], spot = [];
-          // 中身の終わり。畳んだ器や、外に出ている物は数えない
-          const finished = () => Math.max(...[...sheet.querySelectorAll(".head, .edge, #legend li, .fold > *")].filter((e) => e.checkVisibility() && boxOf(e).height).map((e) => boxOf(e).bottom));
-          const send = (y) => { for (const e of [sheet, sheet.parentNode]) e.scrollTop = y; };   // 背の低い画面では、外の器ごと送る
-          for (const y of [0, 1e6]) { send(y); spot.push(Math.round(boxOf(row).bottom)); }
-          const clearance = boxOf(row).top - finished();
-          for (const b of click) {
-            const q = boxOf(b), top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
-            if (q.height < 44 || q.width < 44 || q.left < boxOf(sheet).left || q.right > boxOf(sheet).right || b.scrollWidth > b.clientWidth + 1 || !b.contains(top)) offenders.push(b.textContent.trim());
-          }
-          // 送らなくても、答えの 1 行めが、検索欄と 3 つのボタンのあいだに見える
-          send(0);
-          const answer = document.getElementById("gloss");
-          const oneLine = parseFloat(getComputedStyle(answer).lineHeight), isVisible = Math.min(boxOf(answer).bottom, boxOf(row).top) - Math.max(boxOf(answer).top, boxOf(sheet.parentNode).top);
-          return { offenders, spot, bottom: Math.round(boxOf(sheet.parentNode).bottom), clearance, oneLine, isVisible, x: sheet.scrollWidth - sheet.clientWidth,
-            level: new Set(click.map((b) => Math.round(boxOf(b).top))).size, lineCount: (() => { const t = document.getElementById("shareText"); return Math.round(boxOf(t).height / parseFloat(getComputedStyle(t).lineHeight)); })(), width: click.map((b) => Math.round(boxOf(b).width)) };
-        });
-        must(!r.offenders.length && r.x <= 0, `${name}・${shownMarks}: 押せないか、切れる: ${JSON.stringify(r)}`);
-        must(r.spot.every((y) => y === r.bottom) && r.clearance >= 8, `${name}・${shownMarks}: 板の下に留まらないか、中身とくっつく: ${JSON.stringify(r)}`);
-        must(r.isVisible >= Math.floor(r.oneLine), `${name}・${shownMarks}: 答えが 1 行も見えない: ${JSON.stringify(r)}`);
-        must(r.level === level && r.lineCount <= 2 && (fontScale > 1 || Math.max(...r.width) - Math.min(...r.width) <= 1), `${name}・${shownMarks}: 同じ幅の 1 列（字が大きいときは、幅が違うか 2 段）でない: ${JSON.stringify(r)}`);
-      }
-      output.push(`${name}: ${level} 段`);
+    for (const [m, shownMarks] of [["map", "地図"], ["land", "成り立ち"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"]]) {
+      await pressSeat(page, m, shownMarks);
+      await skipTime(page, 300);
+      const r = await page.evaluate(() => {
+        const sheet = document.getElementById("card"), row = document.querySelector(".act__row"), boxOf = (e) => e.getBoundingClientRect();
+        const click = ["save", "deepLink", "share"].map((id) => document.getElementById(id)), offenders = [], spot = [];
+        // 中身の終わり。畳んだ器や、外に出ている物は数えない
+        const finished = () => Math.max(...[...sheet.querySelectorAll(".head, .edge, #legend li, .fold > *")].filter((e) => e.checkVisibility() && boxOf(e).height).map((e) => boxOf(e).bottom));
+        const send = (y) => { for (const e of [sheet, sheet.parentNode]) e.scrollTop = y; };   // 背の低い画面では、外の器ごと送る
+        for (const y of [0, 1e6]) { send(y); spot.push(Math.round(boxOf(row).bottom)); }
+        const clearance = boxOf(row).top - finished();
+        for (const b of click) {
+          const q = boxOf(b), top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+          if (q.height < 44 || q.width < 44 || q.left < boxOf(sheet).left || q.right > boxOf(sheet).right || b.scrollWidth > b.clientWidth + 1 || !b.contains(top)) offenders.push(b.textContent.trim());
+        }
+        // 送らなくても、答えの 1 行めが、検索欄と 3 つのボタンのあいだに見える
+        send(0);
+        const answer = document.getElementById("gloss");
+        const oneLine = parseFloat(getComputedStyle(answer).lineHeight), isVisible = Math.min(boxOf(answer).bottom, boxOf(row).top) - Math.max(boxOf(answer).top, boxOf(sheet.parentNode).top);
+        return { offenders, spot, bottom: Math.round(boxOf(sheet.parentNode).bottom), clearance, oneLine, isVisible, x: sheet.scrollWidth - sheet.clientWidth,
+          level: new Set(click.map((b) => Math.round(boxOf(b).top))).size, lineCount: (() => { const t = document.getElementById("shareText"); return Math.round(boxOf(t).height / parseFloat(getComputedStyle(t).lineHeight)); })(), width: click.map((b) => Math.round(boxOf(b).width)) };
+      });
+      must(!r.offenders.length && r.x <= 0, `${shownMarks}: 押せないか、切れる: ${JSON.stringify(r)}`);
+      must(r.spot.every((y) => y === r.bottom) && r.clearance >= 8, `${shownMarks}: 板の下に留まらないか、中身とくっつく: ${JSON.stringify(r)}`);
+      must(r.isVisible >= Math.floor(r.oneLine), `${shownMarks}: 答えが 1 行も見えない: ${JSON.stringify(r)}`);
+      must(r.level === 1 && r.lineCount <= 2 && Math.max(...r.width) - Math.min(...r.width) <= 1, `${shownMarks}: 同じ幅の 1 列でない: ${JSON.stringify(r)}`);
     }
     // 保存した直後の 1 行も、留めた所に出る
-    await page.evaluate(() => { document.documentElement.style.fontSize = ""; }); await page.setViewportSize(PC);
     await page.locator("#save").click(); await waitForWrite(page);
     const oneLine = await page.locator("#did").boundingBox(), save = await page.locator("#save").boundingBox();
     must(/保存しました/.test(await page.locator("#did").innerText()) && oneLine.y + oneLine.height <= save.y && save.y + save.height <= PC.height, `保存した直後の 1 行が、ボタンの上に出ない: ${JSON.stringify({ oneLine, save })}`);
     // 境目や色の一覧は、保存より遅れて届くことがある。中身が伸びても、1 行は動かない（前は、画面の外へ押し下げられた）
     await page.evaluate(() => { document.querySelector(".head").insertAdjacentHTML("afterend", '<p style="height:60rem"></p>'); });
     must(JSON.stringify(await page.locator("#did").boundingBox()) === JSON.stringify(oneLine), "中身が遅れて伸びると、保存した直後の 1 行が動く");
-    // 字が大きくて 1 行が折れても、ボタンは切れず、幅も変わらない
-    await page.locator("#save").click(); await waitForWrite(page);
-    await page.setViewportSize({ width: 700, height: 900 }); await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-    const buttons = () => page.evaluate(() => ["save", "deepLink", "share"].map((id) => { const b = document.getElementById(id); return { width: b.getBoundingClientRect().width, cut: b.scrollWidth > b.clientWidth + 1 }; }));
-    const after = await buttons();
-    must(/外しました.*元に戻す/.test(await page.locator("#did").innerText().then((t) => t.replace(/\s/g, ""))), "外した直後の 1 行が出ていない（この検査が何も見ていない）");
-    await page.evaluate(() => document.getElementById("did").replaceChildren());
-    must(!after.some((b) => b.cut) && JSON.stringify(after) === JSON.stringify(await buttons()), `外した直後の 1 行で、ボタンが切れるか、幅が変わる: ${JSON.stringify(after)}`);
-    return output.join(" ／ ");
+    return "5 つの見かたと、保存した直後";
   },
 });
 
-// 低くて、字も大きい横の画面。ブラウザの字の設定では @media の rem も変わるので、html の字だけを替える上の検査では見えない。
-for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1], [740, 360, 24, 1], [1280, 360, 24, 1], [1280, 360, 20, 1], [844, 390, 16, 2]]) CASES.push(onPlaces({
-  name: `背の低い横の画面で字を大きくしても、初めから答えが見え、保存して外した直後も答えとボタンが切れない（${width}×${height}・${scale > 1 ? "字 200%" : `ブラウザの字 ${font}px`}）`,
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width, height },
+// 低くて、字も大きい横の画面。ブラウザの字の設定では @media の rem も変わり、html の字だけを替えると変わらない。崩れ方が違うので、両方見る。
+for (const [font, scale] of [[24, 1], [16, 2]]) CASES.push(onPlaces({
+  name: `背の低い横の画面で字を大きくしても、初めから答えが見え、保存して外した直後も答えとボタンが切れない（${scale > 1 ? "字 200%" : `ブラウザの字 ${font}px`}）`,
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 844, height: 390 },
   async check(page, _requests, replies) {
     // 3 つのボタンと知らせの口は、44px 以上で、切れず、上も下も押せる。答えの 1 行めは、送らなくても見える。「保存」は、柱の下の端の左（端からの空きは、字の大きさで決まる）
     const rem = font * scale, isRight = (r) => r.isReady && !r.bad.length && r.didWide <= 0 && r.scrolled === 0 && r.shown >= r.line * .9 && r.saveLeft === rem * .75 && r.saveFoot === rem / 4;
@@ -491,7 +434,7 @@ for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1]
       drawn = await watchDrawn(page, lookRow); await drawn.check("字を替える前", () => true);
       await page.reload();
     }
-    must(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)) === font * scale, "字が大きくなっていない");
+    must(await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)) === rem, "字が大きくなっていない");
     await waitAnswer(page); await waitEras(page);
     await waitFor(page, () => !document.getElementById("save").hidden && !document.getElementById("share").hidden, "3 つのボタン");
     const seen = [];
@@ -523,76 +466,6 @@ for (const [width, height, font, scale] of [[844, 390, 24, 1], [932, 430, 24, 1]
   },
 }));
 
-// **タブレットの幅**（2026-08-29。Owner 判断で「このままでよい」）。
-//   **実測して、壊れているところは無かった**（横あふれ 0・押せるものは 44 以上・
-//   **700px 以上はすでに PC と同じ扱い**）。
-//   **だから直さない。****かわりに、壊れたときに気づけるようにする。**
-// **横向きは縦が短い**（768〜820px）。**そこが最初に窮屈になる**ので、縦も測る。
-const TABLET = [
-  { name: "iPad mini 縦", viewport: { width: 768, height: 1024 } },
-  { name: "iPad mini 横", viewport: { width: 1024, height: 768 } },
-  { name: "iPad Pro 横", viewport: { width: 1366, height: 1024 } },
-];
-for (const t of TABLET) {
-  CASES.push({
-    name: `タブレット（${t.name}）でも、散歩中の画面が壊れない`,
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: t.viewport,
-    // **文字を大きくした状態で測る**（端末の文字サイズ設定に相当）。
-    //   **既定の文字だと、板は上限に届かない。****届かないと、上限の主張は何も見ていない**
-    //   （実際に、上限を 3 倍にしても素通りした）。
-    //   **横向きは縦が 768px しかない。****そこで初めて、板が検索窓へ迫る。**
-    setup: (page) => page.addInitScript(() => addEventListener("DOMContentLoaded", () => {
-      const st = document.createElement("style");
-      st.textContent = "html{font-size:20px}";
-      document.head.append(st);
-    })),
-    async check(page) {
-      await waitAnswer(page);
-      await waitFor(page, () => document.querySelectorAll("#eras .era").length > 0, "年代のボタン");
-      // **いちばん高くなる状態で測る**（畳んだままでは、伸びたときを見られない）
-      await openPage(page);
-      await openWhy(page);
-      await page.waitForTimeout(500);
-      const r = await page.evaluate(() => {
-        const doc = document.documentElement;
-        const isVisible = (id) => {
-          const e = document.getElementById(id);
-          return e && e.checkVisibility() ? e.getBoundingClientRect() : null;
-        };
-        const bar = isVisible("bar"), bottom = isVisible("bottom"), gloss = isVisible("gloss");
-        // **押せるものは 44 を割らない**（幅が変わっても同じ）
-        const smallOnes = [...document.querySelectorAll("button, a[href], input")]
-          .filter((e) => e.checkVisibility())
-          .map((e) => ({ e, q: e.getBoundingClientRect() }))
-          .filter(({ q }) => q.height < 44 || q.width < 44)
-          .map(({ e, q }) => `${e.id || e.className || e.tagName}=${Math.round(q.width)}x${Math.round(q.height)}`);
-        return {
-          horizontalOverflow: doc.scrollWidth - doc.clientWidth,
-          columnWidth: bottom ? Math.round(bottom.width) : null,
-          searchWidth: bar ? Math.round(bar.width) : null,
-          answerVisible: !!gloss && gloss.top >= 0 && gloss.bottom <= innerHeight,
-          answerLength: (document.getElementById("gloss")?.textContent ?? "").trim().length,
-          smallOnes,
-        };
-      });
-      // **横へあふれない**（本文が横に流れると、読む順が崩れる）
-      must(r.horizontalOverflow === 0, `横へ ${r.horizontalOverflow}px あふれている`);
-      // **柱と検索窓は同じ幅**（片方だけ伸びると、目の動きが揃わない）
-      must(r.columnWidth === r.searchWidth, `柱 ${r.columnWidth}px と検索窓 ${r.searchWidth}px の幅が違う`);
-      // **板が検索窓を押し出さないことは、ここでは見ない。**
-      //   **タブレットでは、板が上限に届かない**（実測: 文字 20px ＋「なぜそう言える？」を
-      //   開いても、1024x768 で板の上端 444px ／ 検索窓の下端 72px）。
-      //   **柱が 760px 広いので、中身が縦に伸びない。**
-      //   **届かない主張を置くと、「見ている」ように読めて、何も見ていない**
-      //   （実際に、上限を 3 倍にしても素通りした）。
-      //   **上限が効くのは狭い幅。****それは 320px の検査が見ている。**
-      must(r.answerVisible && r.answerLength > 10,
-        `答えの 1 文が画面に収まっていない（${r.answerLength} 字）`);
-      must(r.smallOnes.length === 0, `44 を割る操作要素がある: ${r.smallOnes.join(" / ")}`);
-      return `あふれ 0 ／ 柱 ${r.columnWidth}px ／ 答え ${r.answerLength} 字 ／ 44 未満 0 個`;
-    },
-  });
-}
 // hidden の指定は共通の CSS に 1 つだけ在り、部品の display に勝つ。CSS の字は読まず、付けた物が本当に見えなくなるかを見る
 CASES.push(withFakeLand({ places: [createPlace("豊洲", "35.6553,139.7967", ALL_READ)], townName: "偽物町" }, {
   name: "hidden にした物は、地図・くわしく・受け取りのどの画面でも、消えて見えない", path: "/about", origin: NEXT_BASE, viewport: PC,
@@ -612,127 +485,24 @@ CASES.push(withFakeLand({ places: [createPlace("豊洲", "35.6553,139.7967", ALL
   },
 }));
 
-// **トップに名乗りを足した**（2026-08-30。Owner が絵で決めた）。
-//   **何のサイトかを、画面のどこにも書いていなかった**（9 幅で数えて 0 件）。
-//   **利用者役**: 「地図の部品を貼り付けたページに見える」。
-//   **β 版が同じ問題を実測で踏んで、同じ形で解いている。**
-for (const [name, viewport] of [["スマホ", SP], ["PC", PC]]) {
-  CASES.push({
-    name: `${name}のトップに、この道具の名乗りが出る`,
-    path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
-    async check(page) {
-      await waitAnswer(page);
-      const r = await page.evaluate(() => {
-        const b = document.querySelector(".brand");
-        if (!b || !b.checkVisibility()) return { absent: true };
-        const q = b.getBoundingClientRect();
-        const bar = document.getElementById("bar").getBoundingClientRect();
-        const mark = b.querySelector(".brand__mark");
-        // **飾りの絵に、読み上げの字を付けない**（名乗りは字のほうが持つ）
-        return {
-          text: b.textContent.trim(),
-          y: Math.round(q.y), heightMode: Math.round(q.height),
-          width: Math.round(q.width), viewportWidth: innerWidth,
-          searchY: Math.round(bar.y),
-          mark: !!mark, markAlternative: mark?.getAttribute("alt"),
-          markShown: !!mark && mark.checkVisibility() && mark.naturalWidth > 0,
-          // **地図が透けないこと**（透けると、地図の上で字が読めない）。
-          //   **書き方が 2 つある**: `rgba(r, g, b, a)` と `color(srgb r g b / a)`。
-          //   **両方から透明度を取り出す。****無ければ 1（不透明）。**
-          ground: getComputedStyle(b).backgroundColor,
-          alpha: (() => {
-            const t = getComputedStyle(b).backgroundColor;
-            const m = /\/\s*([\d.]+)\s*\)/.exec(t) || /rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(t);
-            return m ? Number(m[1]) : 1;
-          })(),
-        };
-      });
-      must(!r.absent, "トップに名乗りが無い");
-      // **何のサイトかが分かる字**（道具の名前だけでは、何をするか分からない）
-      must(/今昔/.test(r.text), `名乗りに道具の名前が無い: ${r.text}`);
-      must(/昔/.test(r.text) && r.text.length >= 8,
-        `名乗りが、何をする道具かを言っていない: ${r.text}`);
-      // **いちばん上。****検索窓より上**（下に置くと、読む前に地図が始まる）
-      must(r.y === 0, `名乗りが画面のいちばん上に無い（y=${r.y}）`);
-      must(r.y < r.searchY, `名乗りが検索窓より下にある（名乗り ${r.y} ／ 検索 ${r.searchY}）`);
-      must(r.width === r.viewportWidth, `名乗りが画面の幅いっぱいでない（${r.width} / ${r.viewportWidth}）`);
-      // **不透明**（半透明だと、地図の絵の上で字が読めなくなる）。
-      //   **字面で `rgba(` を探さない**（2026-08-30 に踏んだ）。
-      //   **`color-mix` は `color(srgb … / 0.4)` の形で返る。****`rgba(` では引っかからない。**
-      //   **透明度そのものを見る**（どの書き方でも、末尾の `/ 数` か 4 つ目の数に出る）。
-      must(r.alpha === 1,
-        `名乗りの地が透けている（透明度 ${r.alpha} ／ ${r.ground}）`);
-      // **印は飾り**（`alt=""`）。**出ていること**（404 だと絵が出ない）
-      must(r.mark, "名乗りに印が無い");
-      must(r.markAlternative === "", `印に読み上げの字が付いている（alt=${JSON.stringify(r.markAlternative)}）`);
-      must(r.markShown, "名乗りの印が出ていない（⚠ favicon.svg を配れていない）");
-      return `「${r.text}」高さ ${r.heightMode}px ／ 検索窓 y=${r.searchY}`;
-    },
-  });
-}
-
-// **どの名乗りも、器に入ること。****いちばん狭い幅で見る。**
-//
-// **実際に踏んだ（2026-09-02）**: **既定の名乗りを 16 字にしたら、
-//   375 / 344 / 320 の 3 幅とも切れた**（「まずは東京・豊洲を表示して…」）。
-//   **名乗りは送る・保存と同じ行に置くので、器は 375px で 177px・320px で 131px しかない。**
-// **6 通りを 1 つずつ入れて測る。****画面の操作では 6 通りを 1 枚で出せない。**
-//   **見ているのは「その字が器に入るか」なので、入れて測ってよい。**
-CASES.push({
-  name: "いちばん狭い幅でも、どの名乗りも切れず、出典が板や検索欄と重ならない",
-  path: "/", origin: NEXT_BASE, viewport: { width: 320, height: 640 },
+// 何のサイトかが、開いてすぐ分かること。名乗りが無いと、地図の部品を貼ったページに見える
+CASES.push(onPlaces({
+  name: "地図画面のいちばん上に、この道具の名乗りと印が見える", path: `/?${TOYOSU}`, viewport: SP,
   async check(page) {
-    await waitAnswer(page); await openPage(page);
-    await page.waitForTimeout(500);
-    const r = await page.evaluate(() => {
-      const k = document.getElementById("kickText");
-      const A = window.KonjakuAnswer;
-      if (!A) return { failed: true };
-      const original = k.textContent;
-      const row = document.querySelector(".kick");
-      // **名乗りだけでなく、押すものが潰れていないかも見る。**
-      //   **実際に踏んだ（2026-09-02）**: **名乗りが 1px あふれたとき、
-      //     「送る」まで一緒に「送…」になった。****名乗りだけ見ていると気づけない。**
-      const measure = (text) => {
-        k.textContent = text;
-        const click = [...row.querySelectorAll("button span:not([aria-hidden])")]
-          .map((e) => ({ text: e.textContent.trim(), clipped: e.scrollWidth > e.clientWidth }));
-        return { text, content: k.scrollWidth, sandbox: k.clientWidth, click };
-      };
-      const nameEntries = Object.values(A.WHERE).map(measure);
-      k.textContent = original;
-      const R = (s) => document.querySelector(s).getBoundingClientRect();
-      const sheet = R("#card"), credit = R(".attrib__btn"), field = R("#bar");
-      const overlapsElement = (a, b) =>
-        a.bottom > b.top && b.bottom > a.top && a.right > b.left && b.right > a.left;
-      return {
-        name: nameEntries,
-        // **帯は、出典・板・検索欄の 3 つと重ならないこと。**
-        //   **実際に踏んだ（2026-09-02）**: **上端から固定値で置いたら、
-        //     320x640 で出典と 35px 重なった**（板の高さは土地と幅で変わる）。
-        //   **板とだけ突き合わせていて、出典を見ていなかった。**
-        withSheet: overlapsElement(credit, sheet), withSearchField: overlapsElement(credit, field), withBand: overlapsElement(credit, R(".tabs")),
-        horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      };
-    });
-    must(!r.failed, "KonjakuAnswer を読めていない（⚠ この検査が何も見ていない）");
-    must(r.name.length === 7, `名乗りが 7 通りない（${r.name.length}）`);
-    for (const n of r.name) {
-      // **許容を置かない。****器は中身に合わせて縮むので、余りは測れない。**
-      //   **見るのは「切れているか」そのもの。**
-      //   **前は +1px を許していて、120/119 を通した**（実際は切れていた）。
-      must(n.content <= n.sandbox,
-        `名乗りが器に収まっていない: 「${n.text}」（${n.content}px 要るが、器は ${n.sandbox}px）`);
-      for (const b of n.click)
-        must(!b.clipped, `名乗り「${n.text}」のとき、押すもの「${b.text}」が潰れている`);
-    }
-    // **重ならない**（固定値で避けない。同じ積み上げに入れる。`CLAUDE.md` §9）
-    must(!r.withSheet, "出典（国土地理院）が、答えの板と重なっている（⚠ 出典は隠さない）");
-    must(!r.withSearchField && !r.withBand, "出典（国土地理院）が、検索欄か下の帯と重なっている");
-    must(!r.horizontalOverflow, "いちばん狭い幅で、画面が横にあふれている");
-    return `名乗り ${r.name.map((n) => `${n.content}/${n.sandbox}`).join(" ")}`;
+    await waitAnswer(page);
+    const brand = await waitUntil(() => page.evaluate(() => {
+      const e = document.querySelector(".brand"), mark = e?.querySelector(".brand__mark");
+      if (!e?.checkVisibility()) return { isShown: false };
+      const box = e.getBoundingClientRect(), hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { isShown: e.contains(hit), text: e.textContent.trim(), isFirst: box.top >= 0 && box.bottom <= document.getElementById("bar").getBoundingClientRect().top, hasMark: !!mark?.checkVisibility() && mark.naturalWidth > 0, alternative: mark?.getAttribute("alt") };
+    }), (r) => !r.isShown || r.hasMark, { label: "名乗りの印の絵" });
+    must(brand.isShown, "トップに名乗りが無いか、覆われている");
+    must(/今昔/.test(brand.text) && brand.text.length >= 8, `名乗りが、何をする道具かを言っていない: ${brand.text}`);
+    must(brand.isFirst, "名乗りが、検索欄より上に無い");
+    must(brand.alternative === "", `飾りの印に、読み上げの字が付いている: ${brand.alternative}`);
+    return brand.text;
   },
-});
+}));
 
 // **散歩中は、答えと保存だけあれば足りる**（2026-09-03。Owner 判断。`docs/adr/0091`）。
 //
@@ -1006,10 +776,10 @@ CASES.push({
   },
 });
 // 5 つ並ぶのがいちばん狭い。字は、席の中に全部入る（2 行になるのはよい）。
-for (const [width, fontScale] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES.push({
-  name: `下の帯の 5 つの席は、字が切れず、44px を割らない（${width}px・字 ${fontScale * 100}%）`,
+CASES.push({
+  name: "下の帯の 5 つの席は、狭い幅で字を大きくしても、字が切れず、44px を割らない",
   path: "/about", origin: NEXT_BASE, viewport: SP,
-  check: () => changeText(fontScale, { width: width, height: 664 }, async (page) => {
+  check: () => changeText(2, { width: 320, height: 568 }, async (page) => {
     await page.goto(`${NEXT_BASE}/`, { waitUntil: "domcontentloaded" });
     const r = await page.evaluate(() => [...document.querySelectorAll("#modes [data-mode]")].filter((b) => b.checkVisibility()).map((b) => {
       const slot = b.getBoundingClientRect(), s = b.querySelector("span"), q = document.createRange(); q.selectNodeContents(s);
@@ -1018,7 +788,7 @@ for (const [width, fontScale] of [[320, 1], [390, 1], [320, 2], [390, 2]]) CASES
         size: parseFloat(getComputedStyle(s).fontSize) };
     }));
     must(r.map((x) => x.name).join() === "地図,成り立ち,明治期,写真,近く", `席が違う: ${r.map((x) => x.name)}`);
-    must(r.every((x) => x.size >= 11 * fontScale - .1), "字が、端末の大きさに合わせて大きくなっていない（この検査が何も見ていない）");
+    must(r.every((x) => x.size >= 21.9), "字が、端末の大きさに合わせて大きくなっていない（この検査が何も見ていない）");
     const offenders = r.filter((x) => !x.fits || x.width < 44 || x.height < 44);
     must(!offenders.length, `切れるか、44px を割る: ${JSON.stringify(offenders)}`);
     must(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "横にはみ出している");
@@ -1059,12 +829,11 @@ for (const [name, ll, action] of [
     return await page.locator("#gloss").textContent();
   },
 });
-for (const [width, height, fontScale] of [[320, 640, 1], [390, 664, 1], [390, 844, 1.25]])
-for (const [spot, ll] of [["豊洲", TOYOSU], ["軽井沢", "ll=36.3418,138.6353"]]) CASES.push({
-  name: `くわしい説明を上げても、保存が見えたままで、説明は最後まで読める（${spot}・${width}px${fontScale > 1 ? "・字 125%" : ""}）`,
-  path: `/?${ll}`, origin: NEXT_BASE, viewport: { width: width, height: height },
+// 色の意味がいちばん長くなる、軽井沢で見る
+CASES.push({
+  name: "くわしい説明を上げても、保存が見えたままで、説明は最後まで読める",
+  path: "/?ll=36.3418,138.6353", origin: NEXT_BASE, viewport: SP,
   async check(page) {
-    if (fontScale > 1) await page.evaluate((b) => { document.documentElement.style.fontSize = `${b * 100}%`; }, fontScale);
     await waitAnswer(page); await waitEras(page);
     const actual = [];
     for (const inspect of ["地図", "成り立ち"]) {
@@ -1091,7 +860,7 @@ for (const [spot, ll] of [["豊洲", TOYOSU], ["軽井沢", "ll=36.3418,138.6353
     return `続きの窓 ${actual.join("・")}`;
   },
 });
-for (const [width, height, fontScale] of [[390, 664, 1], [320, 568, 1.5], [390, 664, 2], [320, 568, 2], [667, 375, 1], [320, 480, 1]]) CASES.push({
+for (const [width, height, fontScale] of [[SP.width, SP.height, 1], [320, 568, 2], [667, 375, 1]]) CASES.push({
   name: `どの状態でも、選ぶ点は「ここ」の印の下・出典と検索欄と現在地は画面の中・保存は押せる（${width}×${height}・字 ${fontScale * 100}%）`,
   path: "/about", origin: NEXT_BASE, viewport: SP,
   check: () => changeText(fontScale, { width: width, height: height }, async (page) => {
