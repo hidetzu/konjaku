@@ -95,6 +95,42 @@ CASES.push(withFakeLand(LAND, {
   },
 }));
 
+// 一覧を開いたまま、板のつまみで説明まで上げる。一覧は閉じ、焦点はつまみに残り、「保存」が押せる。Esc 1 回で下りて、開く前の形に戻る
+const RAISES = {
+  "指": (page) => page.locator("#tall").tap(),
+  "マウス": (page) => page.locator("#tall").click(),
+  "キーボード": async (page) => { await page.locator("#tall").focus(); await page.keyboard.press("Enter"); },
+  "一覧に焦点を残したまま": (page) => page.locator("#tall").evaluate((el) => el.click()),   // 押したボタンへ焦点を移さないブラウザと、読み上げの押し
+};
+const readRaised = (page) => page.evaluate(() => { const save = document.getElementById("save"), r = save.getBoundingClientRect(); return { height: document.getElementById("app").dataset.tall, isListOpen: !document.getElementById("sheet").hidden, focus: document.activeElement.id, expanded: document.getElementById("tall").getAttribute("aria-expanded"),
+  isSavePressable: save.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }; });
+for (const [width, height] of [[390, 844], [320, 568], [667, 375]]) CASES.push(withFakeLand(LAND, {
+  name: `色の意味の一覧を開いたまま板を上げると、一覧は閉じ、焦点はつまみに残る（${width}×${height}）`,
+  path: "/about", origin: NEXT_BASE, viewport: SP,
+  async check(page) {
+    const context = await page.context().browser().newContext({ viewport: { width, height }, hasTouch: true, serviceWorkers: "block" });
+    for (const [way, raise] of Object.entries(RAISES)) {
+      const tab = await context.newPage(), replies = repliesOf(tab);
+      await openPlace(tab, replies);
+      const before = [await listVisible(tab), await readHidden(tab)];
+      await pressMore(tab, replies);
+      await raise(tab); await replies.waitForEnd();
+      const raised = JSON.stringify(await readRaised(tab));
+      must(raised === JSON.stringify({ height: "more", isListOpen: false, focus: "tall", expanded: "true", isSavePressable: true }), `${way}で上げたあと: ${raised}`);
+      await tab.keyboard.press("Escape"); await replies.waitForEnd();
+      const lowered = JSON.stringify(await readRaised(tab));
+      must(lowered === JSON.stringify({ height: "hint", isListOpen: false, focus: "tall", expanded: "false", isSavePressable: true }), `${way}で上げて、Esc を 1 回押したあと: ${lowered}`);
+      // 地図の絵は、低い画面では、上げ下げで並びの順だけが替わる。順は見ず、物と場所と数を比べる
+      const after = [await listVisible(tab), await readHidden(tab)].flat().sort(), was = before.flat().sort();
+      const changed = [...was.filter((one) => !after.includes(one)).map((one) => `前 ${one}`), ...after.filter((one) => !was.includes(one)).map((one) => `あと ${one}`)];
+      must(after.join() === was.join(), `${way}で上げて下げても、開く前の形に戻らない: ${changed.slice(0, 6).join(" ／ ")}`);
+      await tab.close();
+    }
+    await context.close();
+    return `${Object.keys(RAISES).join("・")} のどれでも`;
+  },
+}));
+
 // 一覧と、開いている間に隠す物（色の意味の札と、浮いている「保存」）のほかの、見えている物の全部と、その場所
 const listVisible = (page) => page.evaluate(() => [...document.querySelectorAll("#app *")]
   .filter((el) => !el.closest("#sheet, #legend, .stack > .save") && el.checkVisibility({ visibilityProperty: true }))
