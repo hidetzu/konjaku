@@ -81,7 +81,7 @@ export const belowMark = async (page) => { await landed(page); const { px, py, z
   const image = img.getBoundingClientRect(), mark = document.querySelector("#map .me").getBoundingClientRect();
   const px = x * T + (mark.left + mark.width / 2 - image.left), py = y * T + (mark.top + mark.height / 2 - image.top);
   return { px, py, z, T };
-}), [lon, lat] = placeAt(px / T, py / T, z); return { px, py, lon, lat }; };
+}), [lon, lat] = placeAt(px / T, py / T, z); return { px, py, z, T, lon, lat }; };
 // **答えの場所。****深掘りの行き先に入っている座標**（保存と「この場所を共有」も同じものを使う）。
 export const answerPlace = (page) => page.evaluate(() => {
   const [lat, lon] = new URL(document.getElementById("deepLink").href).searchParams.get("ll").split(",").map(Number);
