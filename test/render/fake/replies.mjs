@@ -87,11 +87,20 @@ export const createReplies = async (page, land) => {
     return { ...rest, ...(isFirst && { error: onceError }), ...(gate && (gate.after ? { holdAfter: gate.after } : { isHeld: true })) };
   });
   await page.exposeFunction("waitRelease", (name, given) => { const gate = gateOf(name, given); if (gate) gate.waiting++; return gate?.opened; });
+  // 前のページの頼みは、終わりを知らされないまま消える。移ると頼んだときと、移り終わったときに忘れる。前のページは、その間も動いていて、まだ頼む
+  const isMove = (request) => request.isNavigationRequest() && request.frame() === page.mainFrame();
+  const forgetPrevious = () => { flying.clear(); for (const gate of gates.values()) gate.waiting = 0; };
+  let arrived = null;   // 中身が届き始めた、移る先。住所だけを書き替えたとき（replaceState）も framenavigated は来るので、見分ける
+  page.on("response", (response) => { if (isMove(response.request())) arrived = response.request(); });
+  page.on("framenavigated", (frame) => {
+    if (!arrived || frame !== page.mainFrame()) return;
+    const isLoading = flying.has(arrived);
+    forgetPrevious();
+    if (isLoading) flying.add(arrived);
+    arrived = null;
+  });
   page.on("request", (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {   // 前のページの頼みは、終わりを知らされないまま消える
-      flying.clear();
-      for (const gate of gates.values()) gate.waiting = 0;
-    }
+    if (isMove(request)) forgetPrevious();
     if (new URL(request.url()).pathname !== "/api/events") flying.add(request);   // 計測の送信は待たない。終わりも知らされない
   });
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (request) => flying.delete(request));
