@@ -14,14 +14,17 @@ const HTML = `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="v
   map.moveTo({ lon: 139.7967, lat: 35.6553 }); map.show({ photo: { key: "a", zoom: 16, urlAt: (...place) => "/__tile/" + place.join("/") } });
 </script></html>`;
 
+const open = (isBroken) => async (page) => {
+  await page.route(NEXT_BASE + path, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML }));
+  await page.route("**/__tile/**", (r) => (isBroken(r.request().url()) ? r.fulfill({ status: 404, body: "" }) : r.fulfill({ contentType: "image/png", body: photo })));
+};
+const arrive = (page) => page.waitForFunction(() => { const { loaded, failed, total } = globalThis.arrived ?? {}; return total && loaded + failed === total && globalThis.arrived; }).then((arrived) => arrived.jsonValue());
+
 export const CASES = [{
   name: "地図の部品: readonly の地図の上から指で送っても、ページが送られ、地図は動かない。Tab で止まるのは、出典だけ", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
-  async setup(page) {
-    await page.route(NEXT_BASE + path, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML }));
-    await page.route("**/__tile/**", (r) => r.fulfill({ contentType: "image/png", body: photo }));
-  },
+  setup: open(() => false),
   async check(page) {
-    await page.waitForFunction(() => globalThis.arrived?.total && globalThis.arrived.loaded === globalThis.arrived.total);
+    await arrive(page);
     const placed = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll("konjaku-map img")].map((img) => [img.src, img.style.cssText])));
     const before = await placed(), input = await page.context().newCDPSession(page), x = 195;
     const send = (type, y) => input.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
@@ -34,5 +37,15 @@ export const CASES = [{
     await page.keyboard.press("ArrowRight");
     must(await placed() === before, "指、マウス、矢印キーで、地図が動いた");
     return `${Math.round(scrolled)}px 送れた`;
+  },
+}, {
+  name: "地図の部品: 読めなかった 1 枚は、枠も出さない。ほかの枚は見える", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  setup: open((url) => url.includes("/16/58216/")),   // 場所の乗っている列の、西どなり
+  async check(page) {
+    const { failed, total, center } = await arrive(page);
+    const seen = await page.evaluate(() => [...document.querySelectorAll("konjaku-map img")].map((img) => [img.naturalWidth > 0, img.checkVisibility()]));
+    must(failed > 0 && failed < total && center === "loaded", `読めない枚が、まわりだけでない（この検査が何も見ていない）: ${failed} / ${total}・${center}`);
+    must(seen.length === total && seen.every(([isRead, isVisible]) => isRead === isVisible), `読めなかった枚が見えるか、読めた枚が見えない: ${JSON.stringify(seen)}`);
+    return `${total} 枚のうち、読めない ${failed} 枚だけを隠す`;
   },
 }];

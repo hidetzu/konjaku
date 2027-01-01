@@ -16,7 +16,7 @@ import { centerWindow, layTiles, pixelAt } from "./map-range.js";
  * @typedef {{ key: string, zoom: number, urlAt: (zoom: number, x: number, y: number) => string }} Photo  key は、どの写真か。同じ場所でも、key が違えば別の絵
  * @typedef {{ width: number, height: number }} Size
  * @typedef {"pending" | "loaded" | "failed"} Arrival
- * @typedef {{ x: number, y: number, url: string, left: string, top: string, width: string, height: string, hidesBroken: boolean, arrival: Arrival }} Tile  hidesBroken は、読めなかった絵の枠を隠すか
+ * @typedef {{ x: number, y: number, url: string, left: string, top: string, width: string, height: string, arrival: Arrival }} Tile
  * @typedef {{ key: string, loaded: number, failed: number, total: number, center: Arrival }} PhotoArrive  center は、選んだ場所が乗っている 1 枚
  */
 
@@ -29,12 +29,12 @@ const layActualSize = ({ left, top, width, height }) => {
   const placed = [];
   for (let x = Math.floor(left / TILE); x <= Math.floor((left + width) / TILE); x++)
     for (let y = Math.floor(top / TILE); y <= Math.floor((top + height) / TILE); y++)
-      placed.push({ x, y, left: `${x * TILE - left}px`, top: `${y * TILE - top}px`, width: `${TILE}px`, height: `${TILE}px`, hidesBroken: true });
+      placed.push({ x, y, left: `${x * TILE - left}px`, top: `${y * TILE - top}px`, width: `${TILE}px`, height: `${TILE}px` });
   return placed;
 };
-// 切り取る広さを決めて、器に合わせて伸ばす。1 画素も掛からない枚は頼まない。読めなかった枚の枠は、いまの見た目のまま残す
+// 切り取る広さを決めて、器に合わせて伸ばす。1 画素も掛からない枚は頼まない
 const layStretched = (frame, zoom) => layTiles(frame, zoom).map(({ x, y, left, top, width, height }) => (
-  { x, y, left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%`, hidesBroken: false }));
+  { x, y, left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }));
 
 /**
  * @param {object} ports
@@ -170,7 +170,7 @@ const defineMap = () => {
     }
     #request(tile) {
       const image = new Image(), signal = this.#listening.signal;
-      const settle = (arrival) => { image.hidden = tile.hidesBroken && arrival === "failed"; this.#behavior.arrive(tile, arrival); };
+      const settle = (arrival) => { image.hidden = arrival === "failed"; this.#behavior.arrive(tile, arrival); };   // 隠さないと、灰色の枠が残る
       image.alt = ""; image.style.position = "absolute";
       if (this.getAttribute("loading") === "lazy") image.loading = "lazy"; else image.decoding = "async";
       image.addEventListener("load", () => settle("loaded"), { signal });
