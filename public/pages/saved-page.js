@@ -262,7 +262,7 @@ const start = (parts) => {
 
   // ほかのタブが控えを変えたとき。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
-  addEventListener("storage", (e) => { if (S.isChangedBy(e.key)) fit(); });
+  S.watch(() => fit());
   addEventListener("pageshow", (e) => { if (e.persisted) { notice = NO_NOTICE; fit(); announceReceipt(); } });
 
   // ---- 計測 ----

@@ -4,11 +4,11 @@
 import { readFileSync } from "node:fs";
 
 // 町名だけは本物の部品が読む。返事は、検査が書いた町名（townName）を、外へ出る手前で返す
-const openMap = ({ Fake, table, wiring, send, memory, cache, placeName, outside }) => wiring.start({
+const openMap = ({ Fake, table, wiring, send, memory, cache, saved, placeName, outside }) => wiring.start({
   landforms: Fake.createFakeLandforms(table), landCovers: Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), photos: Fake.createFakePhotos(),
   keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
   loadReadMonuments: async () => Fake.createFakeList("monuments"), loadReadWalks: async () => Fake.createFakeList("walks"),
-  searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt, track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
+  searchAddress: Fake.createFakeAddresses().searchAddress, findPlaceName: placeName.createGsiPlaceName({ readOutside: outside.readOutside }).findAt, savedPlaces: saved.openSavedPlaces(() => localStorage), track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory,
 });
 
 const openDeep = ({ Fake, table, wiring, deep, land, send, memory, cache, saved, outside }) => {
