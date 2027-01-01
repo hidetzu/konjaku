@@ -5,12 +5,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { createAnswerIn, loadScript } from "./lib.mjs";
+import { createGsiPhotoImages } from "../../public/infra/past/gsi-photos.js";
 
 const { KonjakuAnswerPoint, KonjakuAnswerType: { createAnswer }, KonjakuModeBar } = loadScript(["application/land/answer-point.js", "map/mode-bar.js"]);
 const POINT = { lon: 139.8, lat: 35.6 }, KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
 const answer = (state, value, reason) => createAnswerIn(createAnswer, state, { value, reason });
 const LANDFORM = { natural: { key: "lowland", displayKey: "lowland" }, artificial: createAnswer({ errorCode: "notFound" }), isCoarse: false, origins: { natural: { why: "", risk: "" }, artificial: null } };
-const photos = (...states) => ({ eras: KEYS.map((key, i) => ({ key, answer: answer(states[i] ?? states.at(-1), { baseUrl: "b", ext: "png", zoom: 16 }, "blank") })) });
+const photos = (...states) => ({ eras: KEYS.map((key, i) => ({ key, answer: answer(states[i] ?? states.at(-1), true, "blank") })) });
 const PENDING = Symbol("届かない"), THROWS = Symbol("例外");
 
 // 渡す答え → 帯の状態。途中は、いつまでも届かない物
@@ -64,8 +65,9 @@ test("何も届いていなければ、地図のほかは、どれも途中", ()
 test("写真を確かめる拡大率は、地図画面の縮尺と同じ", () => {
   const read = (file) => readFileSync(new URL(`../../public/${file}`, import.meta.url), "utf8");
   assert.ok(read("pages/top.js").includes("const Z = KonjakuBasemap.ZOOM;"), "地図画面の縮尺を読めていない（この検査が何も見ていない）");
-  const [, screen] = read("map/basemap.js").match(/\bconst ZOOM = (\d+);/), [, landform] = read("infra/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/), [, photo] = read("infra/past/gsi-photos.js").match(/\bconst ZOOM = (\d+)/);
-  assert.deepEqual([photo, landform], [screen, screen], "写真と、詳しい地形の地図");
+  const [, screen] = read("map/basemap.js").match(/\bconst ZOOM = (\d+);/), [, landform] = read("infra/land/gsi-landform.js").match(/\bDETAILED_ZOOM = (\d+)/);
+  assert.equal(landform, screen, "詳しい地形の地図");
+  for (const key of KEYS) assert.equal(createGsiPhotoImages().of(key).zoom, Number(screen), `${key} の写真`);
 });
 
 // 動きが止まるのを待ってから知らせる部品なので、時計を使ってよい。画面の幅は、ここも見る

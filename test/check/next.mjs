@@ -14,6 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { LAND_COVER, LEGEND, createLandCoverMap, measureLandCover } from "../../public/domain/land/land-cover.js";
 import { asScript } from "../unit/lib.mjs";
 import { commentsOf } from "../code-text.mjs";
 import { align, screen as bandPages, recipient, mailSubject, body } from "../../scripts/build-band.mjs";
@@ -431,9 +432,8 @@ else {
       //     `CLAUDE.md` §9）。**出典の字と突き合わせる検査は作らない。**
       {
         const legend = JSON.parse(readFileSync(join(NEXT, "data/swale-legend.json"), "utf8"));
-        const SW = readFileSync(join(NEXT, "domain/land/land-cover-classes.js"), "utf8").replace(BLOCK_COMMENT, " ");
-        const landClass = [...SW.matchAll(/name:\s*"([^"]+)"/g)].map((m) => m[1]);
-        if (landClass.length !== 14) fails.push(`land-cover-classes.js の区分が 14 件でない（${landClass.length} 件）`);
+        const landClass = LEGEND.map(({ key }) => loaded.KonjakuLandNames.findLandCoverName(key));
+        if (landClass.length !== 14) fails.push(`明治期の区分が 14 件でない（${landClass.length} 件）`);
         for (const n of landClass) {
           const c = legend.classes?.[n];
           if (!c) { fails.push(`凡例に ${n} が無い（⚠ 例外を作らない）`); continue; }
@@ -441,7 +441,7 @@ else {
           if (!c.name) fails.push(`${n} の出典名が空`);
         }
         const leftovers = Object.keys(legend.classes ?? {}).filter((k) => !landClass.includes(k));
-        if (leftovers.length) fails.push(`凡例に、land-cover-classes.js に無い区分がある: ${leftovers.join("、")}`);
+        if (leftovers.length) fails.push(`凡例に、明治期の区分の表に無い区分がある: ${leftovers.join("、")}`);
         // **要約していないこと。****字数で切っていたら、それは要約**（掟 3）。
         //   **出典のいちばん長い解説は 60 字を超える**（18 字の独自要約は作らないと決めた）。
         const longest = Math.max(...Object.values(legend.classes ?? {}).map((c) => (c.gloss ?? "").length));
@@ -456,31 +456,29 @@ else {
       //   **そのせいで「ここは 区分を特定できず でした」「ここは 堤防 でした」が出ていた。**
       {
         // **「この一帯は」の割合から、線で描かれたもの（堤防）を分母ごと外す**（2026-12-30。`docs/adr/0109`）
-        const w = loadScript(["infra/land.js", "domain/land/land-cover-classes.js"], {
-          Konjaku: { STATE: { UNREACHABLE: "unreachable", ABSENT: "absent", OK: "ok" } },
-          localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
-        const tallied = { classCounts: { "田": 10, "堤防": 90, "茅": 30, "泥地": 0 }, classifiedPixels: 130 };
-        const shares = JSON.stringify(w.KonjakuSwale?.areaShares?.(tallied));
-        if (shares !== JSON.stringify({ items: [["茅", 30], ["田", 10]], denominator: 40, line: ["堤防"] }))
-          fails.push(`一帯の割合に、線で描かれたものが混じっている: ${shares}`);
-        if (A.areaLineNote(["堤防"]) !== "堤防も描かれています。線なので、割合に入れていません。")
-          fails.push(`一帯の堤防の字が、Owner の決めた字と違う: ${A.areaLineNote(["堤防"])}`);
+        const levee = [{ landCover: LAND_COVER.levee, pixelCount: 90 }];
+        const pixels = [LAND_COVER.paddy, LAND_COVER.levee, LAND_COVER.thatchGrass, LAND_COVER.thatchGrass].flatMap(({ color: { red, green, blue } }) => [red, green, blue, 255]);
+        const { shares, pixelCount, lines } = measureLandCover([{ map: createLandCoverMap(pixels, 4), left: 0, top: 0 }], { width: 4, height: 1 });
+        if (pixelCount !== 3 || shares.map(({ landCover }) => landCover.key).join() !== "thatchGrass,paddy" || lines.map(({ landCover }) => landCover.key).join() !== "levee")
+          fails.push(`一帯の割合に、線で描かれたものが混じっている: ${JSON.stringify(shares)}`);
+        if (A.areaLineNote(levee) !== "堤防も描かれています。線なので、割合に入れていません。")
+          fails.push(`一帯の堤防の字が、Owner の決めた字と違う: ${A.areaLineNote(levee)}`);
         // **堤防だけの範囲。**色の無い所・404 が混じっても「だけです」、凡例に無い色が在れば言わない
         const leveeOnly = (add) => A.areaNote({ tiles: { ok: 1, absent: 0, unreachable: 0 },
-          transparentPixels: 0, unknownPixels: 0, ...add }, { items: [], denominator: 0, line: ["堤防"] });
+          pixelCount: 0, lines: levee, unknownColorCount: 0, ...add });
         const onlyText = "描かれているのは、堤防だけです。線なので、割合は出していません。";
         for (const [caseName, add, text] of [
           ["ほかに色が無い", {}, onlyText],
-          ["色の無い所が混じる", { transparentPixels: 9 }, onlyText],
+          ["色の無い所が混じる", { noClassCount: 9 }, onlyText],
           ["404 が混じる", { tiles: { ok: 1, absent: 1, unreachable: 0 } }, onlyText],
-          ["凡例に無い色が混じる", { unknownPixels: 1 }, A.areaLineNote(["堤防"])],
+          ["凡例に無い色が混じる", { unknownColorCount: 1 }, A.areaLineNote(levee)],
           ["読めないタイルが混じる", { tiles: { ok: 1, absent: 1, unreachable: 1 } },
             "明治期の地図の一部を、うまく読み込めませんでした。割合は出していません"],
         ]) if (leveeOnly(add) !== text) fails.push(`堤防だけの範囲（${caseName}）の字が違う: ${leveeOnly(add)}`);
         // 線の区分が増えたのに字が無いと、分母から黙って外れる
-        for (const c of w.KonjakuSwale.SWALE.filter((c) => c.line))
-          if (!A.MEIJI_DRAWN_AROUND[c.name] || !A.MEIJI_DRAWN_ONLY?.[c.name] || !A.MEIJI_DRAWN[c.name])
-            fails.push(`線の区分 ${c.name} を答えや割合から外すのに、そう言う字が無い`);
+        for (const { key } of LEGEND.filter(({ isLine }) => isLine))
+          if (!A.MEIJI_DRAWN_AROUND[key] || !A.MEIJI_DRAWN_ONLY?.[key] || !A.MEIJI_DRAWN[loaded.KonjakuLandNames.findLandCoverName(key)])
+            fails.push(`線の区分 ${key} を答えや割合から外すのに、そう言う字が無い`);
       }
 
       // **⓪-2 どの見出しでも、明治期の限界を同じところに出す**
@@ -898,7 +896,6 @@ else {
     });
 
     // **裸の名前も、この入れ物から引かせる**（`with`）。
-    //   **`verify.js` は `KonjakuSwale` を裸で読む**（`window.` を付けない）。
     //   **`with` を使わないと、本物の globalThis を見に行って、順に関係なく落ちる。**
     // **入っていない名前だけ作りものを返す**（入っているものは、そのまま返す）。
     //   **`has` は常に true**（そうしないと `with` が外へ抜ける）。

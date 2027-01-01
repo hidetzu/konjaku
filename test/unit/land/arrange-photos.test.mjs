@@ -5,12 +5,11 @@ import { arrangePhotos } from "../../../public/application/land/arrange-photos.j
 import { createAnswer } from "../../../public/domain/answer.js";
 import { ERA_KEYS } from "../../../public/domain/past/photo-history.js";
 
-const TILE = "https://example.test/swale/16/58217/25812.png", PIXEL = [58217, 25812, 53, 115], LATEST = { min: 2, max: 18 };
-const photoOf = (key) => ({ baseUrl: `https://example.test/${key}`, ext: "png", zoom: 17 });
-const historyOf = (states) => ({ eras: ERA_KEYS.map((key, i) => ({ key, answer: states[i] === "ok" ? createAnswer({ value: photoOf(key) }) : createAnswer({ errorCode: states[i] === "unread" ? "serverError" : "notFound" }) })) });
+const TILE = "https://example.test/swale/16/58217/25812.png", PIXEL = [58217, 25812, 53, 115];
+const historyOf = (states) => ({ eras: ERA_KEYS.map((key, i) => ({ key, answer: states[i] === "ok" ? createAnswer({ value: true }) : createAnswer({ errorCode: states[i] === "unread" ? "serverError" : "notFound" }) })) });
 const NONE = historyOf([]), ALL = historyOf(ERA_KEYS.map(() => "ok")), SOME = historyOf(["absent", "ok", "unread", "ok"]);
 const covered = (more = {}) => ({ state: "ok", value: { key: "paddy", isLine: false }, evidence: { tile: TILE, pixel: PIXEL }, ...more });
-const keys = (given) => { const { pictures, first } = arrangePhotos({ landCover: covered(), photoHistory: SOME, latest: LATEST, ...given }); assert.equal(first, pictures[0] ?? null); return pictures.map(({ key }) => key); };
+const keys = (given) => { const { pictures, first } = arrangePhotos({ landCover: covered(), photoHistory: SOME, hasLatest: true, ...given }); assert.equal(first, pictures[0] ?? null); return pictures.map(({ key }) => key); };
 
 test("明治期 → 残っている年代を古い順 → いま。はじめは、いちばん前", () => {
   assert.deepEqual(keys({}), ["landCover", "1945", "1974", "latest"]);
@@ -29,14 +28,12 @@ test("明治期の絵は、画素の位置まで分かっているときだけ�
 
 test("1 枚も無ければ、はじめの 1 枚は null。いまの写真だけなら、それ", () => {
   const nothing = { landCover: { state: "unreachable" }, photoHistory: NONE };
-  assert.deepEqual(arrangePhotos({ ...nothing, latest: null }), { pictures: [], first: null });
+  assert.deepEqual(arrangePhotos({ ...nothing, hasLatest: false }), { pictures: [], first: null });
   assert.deepEqual(keys({ ...nothing }), ["latest"]);
-  assert.deepEqual(keys({ latest: null }), ["landCover", "1945", "1974"]);
+  assert.deepEqual(keys({ hasLatest: false }), ["landCover", "1945", "1974"]);
 });
 
-test("絵を読むのに要る物を、そのまま持つ。いまの写真は 16 で、無い拡大率なら、在る端に寄せる", () => {
-  const { pictures } = arrangePhotos({ landCover: covered(), photoHistory: historyOf(["ok"]), latest: LATEST });
-  assert.deepEqual(pictures, [{ key: "landCover", tile: TILE, tilePixel: PIXEL }, { key: "1936", ...photoOf("1936") }, { key: "latest", zoom: 16 }]);
-  const zoomOf = (min, max) => arrangePhotos({ landCover: {}, photoHistory: NONE, latest: { min, max } }).first.zoom;
-  assert.deepEqual([zoomOf(2, 15), zoomOf(2, 16), zoomOf(16, 18), zoomOf(17, 18)], [15, 16, 16, 17]);
+test("写真は、どの絵かだけを持つ。絵の住所も拡大率も持たない。明治期の絵は、読んだ 1 枚と画素を持つ", () => {
+  const { pictures } = arrangePhotos({ landCover: covered(), photoHistory: historyOf(["ok"]), hasLatest: true });
+  assert.deepEqual(pictures, [{ key: "landCover", tile: TILE, tilePixel: PIXEL }, { key: "1936" }, { key: "latest" }]);
 });

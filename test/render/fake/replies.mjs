@@ -6,6 +6,10 @@ import { checkError, createLand } from "./land.mjs";
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // 読む口の名。中に 2 つ以上在る口だけ、その中も選べる。書き間違えると、何も止まらないまま緑になるので、知らない名は落とす
 const PARTS = { landform: ["findAt", "readOrigin", "readAround", "readWithin"], landCover: ["findAt", "readWithin"], photos: [], elevation: ["findAt", "readWithin"], ground: ["findSoilAt", "findForecastAt"], monuments: [], walks: [], addresses: [], savedPlaces: [] };
+// 絵。画面が、リポジトリを通らずに、住所からじかに読む。作り物の絵の置き場を知っているのは、ここと、作り物のリポジトリだけ。
+//   写真は、年代か "latest"（いまの写真）ごと。明治期の地図は 1 つ
+const PICTURES = { photos: ["1936", "1945", "1961", "1974", "1979", "1984", "1987", "latest"], landCover: [] };
+const PICTURE_URL = /\/xyz\/fake-(photo|landCover)(?:-(\w+))?\/\d+\/(\d+)\/(\d+)\./;
 const NAMES = Object.entries(PARTS).flatMap(([name, parts]) => [name, ...parts.map((part) => `${name}.${part}`)]);
 const checkName = (name, names = NAMES) => must(names.includes(name), `作り物の返事: 知らない口 ${name}（在るのは ${names.join("・")}）`);
 // 控えだけは、外から読む物でない。書けないわけは、順番が来なかった（noTurn）の 1 つだけ
@@ -107,6 +111,22 @@ export const createReplies = async (page, land) => {
     if (new URL(request.url()).pathname !== "/api/events") flying.add(request);   // 計測の送信は待たない。終わりも知らされない
   });
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (request) => flying.delete(request));
+  // 絵の届き方。決まりは「photos 1974」か、年代を省いた「photos」の名で持つ
+  const pictureRules = new Map(), pictureAsked = [], heldPictures = new Set();
+  const ruleName = (name, key) => {
+    must(name in PICTURES, `作り物の返事: 知らない絵 ${name}（在るのは ${Object.keys(PICTURES).join("・")}）`);
+    must(key === undefined || PICTURES[name].includes(key), `作り物の返事: ${name} に、知らない絵 ${key}（在るのは ${PICTURES[name].join("・") || "無し。省く"}）`);
+    return key === undefined ? name : `${name} ${key}`;
+  };
+  const isPicture = (asked, rule) => asked === rule || asked.startsWith(`${rule} `);
+  await page.route(PICTURE_URL, async (route) => {
+    const request = route.request(), [, kind, key, x, y] = PICTURE_URL.exec(request.url()), asked = kind === "photo" ? `photos ${key}` : "landCover";
+    pictureAsked.push(asked);
+    const ruleOf = () => [...pictureRules].find(([rule]) => isPicture(asked, rule))?.[1];
+    const held = ruleOf()?.opened;
+    if (held) { heldPictures.add(request); await held; heldPictures.delete(request); }
+    return (ruleOf()?.isBroken?.({ x: Number(x), y: Number(y) }) ? route.abort() : route.fallback()).catch(() => {});   // 待つ間に画面が移っていることが在る
+  });
   await page.addInitScript(watchPending);
   const plan = (name, more) => { plans.set(name, { ...plans.get(name), ...more }); };
 
@@ -121,6 +141,27 @@ export const createReplies = async (page, land) => {
       gates.set(key, { name, query, opened, after, left: count, waiting: 0 });
       return { release: () => { gates.delete(key); open(); } };
     },
+    /**
+     * その絵が届かない。読めたという答えは、そのまま届く。key は写真だけで、年代か "latest"。省くと、その name の絵の全部。返りの restore() で、また届く。
+     *   isBroken({ x, y }) を渡すと、届かないのは、それが true を返す枚だけ。一部だけ届く場面に使う。
+     */
+    failPicture: (name, key, isBroken = () => true) => {
+      const rule = ruleName(name, key);
+      pictureRules.set(rule, { isBroken });
+      return { restore: () => pictureRules.delete(rule) };
+    },
+    /** その絵を止めておく。返りの release() で放す。放す前に failPicture を書けば、放したときに届かない。止めている絵は、waitForEnd が待たない。 */
+    holdPicture: (name, key) => {
+      const rule = ruleName(name, key), before = pictureRules.get(rule);
+      let open;
+      pictureRules.set(rule, { ...before, opened: new Promise((done) => { open = done; }) });
+      // 止めている間に failPicture を書いていたら、それは残す
+      return { release: () => { const { isBroken } = pictureRules.get(rule) ?? {}; if (isBroken) pictureRules.set(rule, { isBroken }); else pictureRules.delete(rule); open(); } };
+    },
+    /** 画面に置かれた絵の住所から、どの絵かを返す。写真は年代か "latest"、明治期の地図は "landCover"。作り物の絵でなければ落とす。 */
+    keyOfPicture: (url) => { const [, kind, key] = PICTURE_URL.exec(url) ?? must(false, `作り物の返事: 作り物の絵でない ${url}`); return kind === "photo" ? key : "landCover"; },
+    /** その絵を頼んだ枚数。画面を開き直しても続けて数える。 */
+    countPictures: (name, key) => { const rule = ruleName(name, key); return pictureAsked.filter((asked) => isPicture(asked, rule)).length; },
     /** 範囲の絵が count 枚届いて、残りは読めない。返りの restore() で、また全部読める。 */
     breakAfter: (name, count, error) => {
       checkName(name, TILED); checkError(name, error);
@@ -162,12 +203,14 @@ export const createReplies = async (page, land) => {
       must(isHeldFine || !gates.size, `止めたままの返事が在るので、終わらない: ${[...gates.keys()].join("・")}`);
       // 見ている間に画面が移ったら、移った先で見直す
       const look = () => page.evaluate(lookPending, isHeldFine ? countHeld() : 0).catch((error) => { if (/context was destroyed|navigation/i.test(error.message)) return { moving: ["ほかの画面へ移る途中"] }; throw error; });
+      const listWaited = () => [...flying].filter((request) => !heldPictures.has(request));   // 検査が止めている絵は、待たない
       let timer, isLate = false, seen = { frames: ["画面が描き直されない"] };
       const late = new Promise((done) => { timer = setTimeout(() => { isLate = true; done(seen); }, limit); });
       try {
         for (;;) {
-          const left = flying.size ? { requests: [...flying].map((request) => request.url()) } : await Promise.race([look(), late]);
-          if (!left && !flying.size) return;
+          const waited = listWaited();
+          const left = waited.length ? { requests: waited.map((request) => request.url()) } : await Promise.race([look(), late]);
+          if (!left && !listWaited().length) return;   // 見ている間に出た頼みも在るので、数え直す
           seen = left ?? seen;
           must(!isLate, `${limit / 1000} 秒たっても終わらない: ${JSON.stringify(left)}`);
           await sleep(10);

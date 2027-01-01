@@ -11,7 +11,7 @@ import * as KonjakuEraNames from "../../../public/text/era-names.js";
 import * as KonjakuWords from "../../../public/text/words.js";
 
 const KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"], STATES = ["ok", "empty", "absent", "unreachable"], POINT = { lon: 139.8, lat: 35.6 };
-const answerOf = (state) => createAnswerIn(createAnswer, state, { reason: "blank", value: { baseUrl: "b", ext: "png", zoom: 16 } });
+const answerOf = (state) => createAnswerIn(createAnswer, state, { reason: "blank", value: true });
 const historyOf = (states) => ({ eras: states.map((state, i) => ({ key: KEYS[i], answer: answerOf(state) })) });
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const keysOf = (eras) => [...eras].map(({ key }) => key);
@@ -28,7 +28,7 @@ const wordsOf = (remaining, unread) => {
 
 // 年代の札と読み上げに出る字。1 字でも替わったら落とす
 const NAMES = { 1936: ["1936–42", "陸軍撮影"], 1945: ["1945–50", "米軍撮影"], 1961: ["1961–69", ""], 1974: ["1974–78", ""], 1979: ["1979–83", ""], 1984: ["1984–86", ""], 1987: ["1987–90", ""] };
-const viewOf = (key) => ({ key, label: NAMES[key][0], sub: NAMES[key][1], baseUrl: "b", ext: "png", zoom: 16 });
+const viewOf = (key) => ({ key, label: NAMES[key][0], sub: NAMES[key][1] });
 
 const photoAvailability = async (history) => {
   let found;
@@ -62,16 +62,32 @@ test("写真の年代: 7 年代 × 4 つの答えの 16,384 通りで、残る�
   assert.equal(count, 16384);
 });
 
+test("年代の名: 7 年代と、いまの写真。いまの写真は、年代に数えない", () => {
+  for (const key of KEYS) assert.deepEqual(plain(KonjakuEraNames.findEraName(key)), { label: NAMES[key][0], sub: NAMES[key][1] }, key);
+  assert.deepEqual(plain(KonjakuEraNames.findEraName("latest")), { label: "現在", sub: "最新の空中写真" });
+  assert.equal(KonjakuEraNames.toPhotosView(historyOf(KEYS.map(() => "ok"))).all, 7);
+});
+
 const pixels = (paint) => Array.from({ length: 15 * 15 }, (_, i) => [...paint(i), 255]).flat();
 const gray = (value) => [value, value, value];
 // タブの控えは、前の版や書きかけの物が残っていることが在る
-const UNKNOWN = { "無い": undefined, "null": null, "値の無い ok": { ...answerOf("ok"), value: null }, "値の中身が別の形": { ...answerOf("ok"), value: { tile: "t" } }, "知らない訳": { ...answerOf("empty"), reason: "まだ無い訳" }, "知らない状態": { ...answerOf("ok"), state: "found" }, "空の物": {} };
+const UNKNOWN = { "無い": undefined, "null": null, "値の無い ok": { ...answerOf("ok"), value: null }, "知らない訳": { ...answerOf("empty"), reason: "まだ無い訳" }, "知らない状態": { ...answerOf("ok"), state: "found" }, "空の物": {} };
 for (const [name, given] of Object.entries(UNKNOWN)) test(`写真の知らない形（1 年代の答えが、${name}）: その年代は「読めなかった」。ほかの年代は替えない`, async () => {
   for (const [others, expected] of [["ok", "ok"], ["absent", "unreachable"], ["empty", "unreachable"]]) {
     const history = historyOf(KEYS.map(() => others)); history.eras[2].answer = given;
     assert.deepEqual([keysOf(unreadEras(history)), await photoAvailability(history)], [["1961"], expected], others);
     assert.deepEqual(plain(KonjakuEraNames.toPhotosView(history)), { remaining: others === "ok" ? KEYS.filter((key) => key !== "1961").map(viewOf) : [], failedCount: 1, all: 7 }, others);
   }
+});
+
+// 前は、値に絵の住所を入れていた。その控えが残っていても、同じ年代の写真を出す。絵の住所は、年代から引き直すので、値の中身は見ない
+test("前の形の控え（値に絵の住所が入っている）: 在ると読み、同じ年代を出す。画面へ渡す物に、前の住所を混ぜない", async () => {
+  const history = historyOf(["absent", "ok", "ok"].concat(KEYS.slice(3).map(() => "absent")));
+  for (const era of history.eras) if (era.answer.state === "ok") era.answer.value = { baseUrl: `https://old.example/${era.key}`, ext: "png", zoom: 16 };
+  const kept = JSON.stringify({ photoHistory: history }), read = await createTabCache(() => ({ getItem: () => kept, setItem: () => {} }))("photoHistory", async () => { throw new Error("控えが在るのに読みに行った"); })(POINT);
+  assert.deepEqual([keysOf(remainingEras(read)), keysOf(unreadEras(read)), await photoAvailability(read)], [["1945", "1961"], [], "ok"]);
+  assert.deepEqual(plain(KonjakuEraNames.toPhotosView(read)), { remaining: ["1945", "1961"].map(viewOf), failedCount: 0, all: 7 });
+  assert.deepEqual(plain(KonjakuEraNames.findEraToShow(read, "1961")), viewOf("1961"));
 });
 
 test("写真の知らない形（並びが無い、0 件、欠けた年代）: 在るとも無いとも言わず、「読めなかった」", async () => {

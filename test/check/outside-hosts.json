@@ -1,0 +1,75 @@
+{
+  "asked": {
+    "cyberjapandata.gsi.go.jp": {
+      "what": "地図と写真",
+      "files": [
+        "infra/gsi-tiles.js",
+        "map/basemap-vector.js"
+      ]
+    },
+    "maps.gsi.go.jp": {
+      "what": "地形の区分",
+      "files": [
+        "infra/land/gsi-landform.js"
+      ]
+    },
+    "msearch.gsi.go.jp": {
+      "what": "住所の検索",
+      "files": [
+        "infra/place/gsi-address-search.js"
+      ]
+    },
+    "mreversegeocoder.gsi.go.jp": {
+      "what": "町の名前",
+      "files": [
+        "infra/place/gsi-place-name.js"
+      ]
+    },
+    "www.j-shis.bosai.go.jp": {
+      "what": "地盤と揺れ",
+      "files": [
+        "infra/land/ground.js"
+      ]
+    }
+  },
+  "opened": {
+    "maps.gsi.go.jp": {
+      "what": "出典",
+      "files": [
+        "about.html",
+        "index.html",
+        "pages/deep.js"
+      ]
+    },
+    "www.j-shis.bosai.go.jp": {
+      "what": "出典",
+      "files": [
+        "about.html"
+      ]
+    },
+    "disaportal.gsi.go.jp": {
+      "what": "重ねるハザードマップ。押すと、場所を渡す",
+      "files": [
+        "text/answer.js"
+      ]
+    },
+    "konjaku.hidetzu.work": {
+      "what": "自分",
+      "files": [
+        "about.html",
+        "deep.html",
+        "index.html",
+        "privacy.html",
+        "saved.html",
+        "take.html",
+        "terms.html"
+      ]
+    },
+    "github.com": {
+      "what": "借りた部品の中の、説明の字",
+      "files": [
+        "vendor/vector-tile-reader.js"
+      ]
+    }
+  }
+}

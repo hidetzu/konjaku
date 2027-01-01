@@ -387,6 +387,8 @@ for (const [font, scale] of [[24, 1], [16, 2]]) CASES.push(onPlaces({
     // 3 つのボタンと知らせの口は、44px 以上で、切れず、上も下も押せる。答えの 1 行めは、送らなくても見える。「保存」は、柱の下の端の左（端からの空きは、字の大きさで決まる）
     const rem = font * scale, isRight = (r) => r.isReady && !r.bad.length && r.didWide <= 0 && r.scrolled === 0 && r.shown >= r.line * .9 && r.saveLeft === rem * .75 && r.saveFoot === rem / 4;
     const lookRow = () => {
+      const isHtmlReady = () => document.readyState !== "loading";   // 読み込み直した直後は、まだ何も無い
+      if (!isHtmlReady()) return { isReady: false };
       const box = (e) => e.getBoundingClientRect(), stack = document.querySelector(".stack"), row = document.querySelector(".act__row"), gloss = document.getElementById("gloss"), did = document.getElementById("did");
       const [save, ...others] = ["save", "deepLink", "share"].map((id) => document.getElementById(id));
       const range = document.createRange(); range.selectNodeContents(gloss);
@@ -426,7 +428,10 @@ for (const [font, scale] of [[24, 1], [16, 2]]) CASES.push(onPlaces({
     for (const [mode, name] of [["land", "土地"], ["meiji", "明治期"], ["photo", "写真"], ["near", "近く"], ["map", "地図"]]) {
       const previous = last;
       await pressSeat(page, mode, name);
-      await look(name, (r) => isRight(r) && r.mode === mode && r.did === "", { isAllowed: (r) => isRight(r) && modesOnWay(previous, mode).includes(r.mode) && r.did === "" });
+      // この高さでは、年代の帯が板の下に隠れる。写真の年代は、板を送ってから押す。送ってよいのは、押す前だけ
+      const isSentToEras = (r) => mode === "photo" && r.mode === previous && r.scrolled > 0 && isRight({ ...r, scrolled: 0, shown: r.line });
+      const isOnWay = (r) => (isRight(r) && modesOnWay(previous, mode).includes(r.mode)) || isSentToEras(r);
+      await look(name, (r) => isRight(r) && r.mode === mode && r.did === "", { isAllowed: (r) => isOnWay(r) && r.did === "" });
       last = mode;
     }
     for (const [label, word] of [["保存した", /保存しました/], ["外した", /外しました.*元に戻す/]]) {

@@ -42,7 +42,7 @@ const createNearSection = (root, { tilesUrl, say, layImage, creditTag }) => {
     nearEl.hidden = !nearItems.children.length;
     nearMap.hidden = !numbered.length;
     const { zoom, width, height } = numberedMap;
-    if (numbered.length) nearMap.innerHTML = layImage({ base: `${tilesUrl}/pale`, ext: "png", zoom, frame: { left: fit.x0, top: fit.y0, width, height } })
+    if (numbered.length) nearMap.innerHTML = layImage({ urlAt: (z, x, y) => `${tilesUrl}/pale/${z}/${x}/${y}.png`, zoom, frame: { left: fit.x0, top: fit.y0, width, height } })
       + placeNumbers(numbered, fit.here)
       + `<span class="near__here" style="left:${fit.here.left}%;top:${fit.here.top}%"></span>`
       + creditTag;
@@ -103,10 +103,8 @@ const createNearSection = (root, { tilesUrl, say, layImage, creditTag }) => {
     if (!area) return;   // 取れなかったか、地球の端で範囲を作れない。黙る
     // 1 枚も見ていなければ、「色が付いていません」と言わない
     if (!Object.values(area.tiles).some(Boolean)) return;
-    // 土地の区分だけの割合。堤防は線なので入っていない
-    const { shares, shown } = area;
     // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い
-    const note = KonjakuAnswer.areaNote(area, shares);
+    const note = KonjakuAnswer.areaNote(area);
     if (note) {
       // 字は、答えの字の 1 か所から借りる。畳まずに言う。
       //   読めなかったときの字は、自分で「明治期の地図」と名乗る。ほかの字は名乗らないので、頭に付ける。
@@ -116,10 +114,11 @@ const createNearSection = (root, { tilesUrl, say, layImage, creditTag }) => {
     }
     aroundFold.hidden = false;
     nearSec.hidden = false;
+    const view = KonjakuLandNames.toAreaView(area);
     aroundLead.textContent = "明治期、この一帯はどうだったか";
-    sharesEl.innerHTML = shown.map(({ name, percent }) => `<li><span class="bar"><i style="width:${percent}%"></i></span>`
+    sharesEl.innerHTML = view.rows.map(({ name, percent }) => `<li><span class="bar"><i style="width:${percent}%"></i></span>`
       + `<span class="pc">${percent}%</span><span class="nm">${esc(name)}</span></li>`).join("");
-    aroundNote.textContent = KonjakuAnswer.areaCountNote(area);
+    aroundNote.textContent = KonjakuAnswer.areaCountNote(area, view);
   };
 
   return { renderPlaces, renderArea };

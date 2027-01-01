@@ -16,14 +16,16 @@ const ERA_NAMES = {
   1984: { label: "1984–86", sub: "" },
   1987: { label: "1987–90", sub: "" },
 };
+// いまの写真。年代には数えない
+const LATEST_NAME = { label: "現在", sub: "最新の空中写真" };
 
-/** @typedef {{ key: string, label: string, sub: string, baseUrl: string, ext: string, zoom: number }} EraView  残っている年代 1 つ */
+/** @typedef {{ key: string, label: string, sub: string }} EraView  残っている年代 1 つ */
 
-/** 年代 1 つの呼び名と撮影者。撮影者が分からなければ、sub は ""。 */
-const findEraName = (key) => ERA_NAMES[key];
+/** 年代 1 つ（か、いまの写真 "latest"）の呼び名と撮影者。撮影者が分からなければ、sub は ""。 */
+const findEraName = (key) => (key === "latest" ? LATEST_NAME : ERA_NAMES[key]);
 
 /** @returns {EraView} */
-const toEraView = ({ key, answer }) => ({ key, ...ERA_NAMES[key], ...answer.value });
+const toEraView = ({ key }) => ({ key, ...ERA_NAMES[key] });
 
 /**
  * 画面が並べる年代と、字に入れる数。failedCount は、読めなかった年代の数。

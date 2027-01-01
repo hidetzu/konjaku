@@ -34,10 +34,6 @@ export const NEXT_BASE = `http://127.0.0.1:${NEXT_PORT}`;
 //   **75 枚撮って 1 枚も保存されていなかった**（2026-08-15 に実測）。
 export const OUT = "artifacts/render";
 
-// 写真タイルだけを落とす。低湿地（swale）・標高・建物は生かしたまま、
-// 「地表のラスタだけが1枚も届いていない」状態を作るための経路。
-export const PHOTO_ROUTE = "**://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/**";
-
 // ---- 年代ごとの応答を作る道具 ----
 // 「その年代のタイルは在るが、この地点は撮影範囲の外」＝真っ白なタイルを組み立てる。
 // 白い画像をファイルとして置かない。fixture を置くと「画素を実際に読んで判定する」
@@ -76,23 +72,12 @@ export const pngOf = (size, fill, speckle = false) => {
 export const photoPng = (size = 256) => pngOf(size, 0x80, true);
 export const eraRoute = (id) => `**://cyberjapandata.gsi.go.jp/xyz/${id}/**`;
 
-// **地図の絵だけ差し替える**（2026-08-22。hidetzu/konjaku#191）。
-//   **使ってよいのは「絵が本当に届くか」が主題でないケースだけ。**
-//     **押せるか・並び・重なり・見えているか**を見るケースが対象。
-//   **届くこと自体を見るケースには使わない**（使うと、その検査は何も確かめなくなる）。
-//   **判定は 1 つも変えない。**減るのは外への本数だけ。
-//   **fixture のファイルは置かない**（置くと「画素を読んで判定する」という主張が
-//     置いた絵の話にすり替わる）。
-// **実測（2026-08-22・手元）**: `--suite=top --group=search` の 9 件で、
-//   **外へ出た本数 81 → 26 本（−68%）**。**絵は 55 → 0 本。**
-//   **判定の材料 20 本と住所検索 6 本は、本物のまま変えていない。**
-//   **時間は 58.4s → 58.7s で変わらない**（**待ちが理由で、通信ではない**）。
 // 年代のキー（撮り始めの年）→ 写真のタイルの名。1 つでも抜けると、その年代の写真を、分からない物として数える
 export const ERA_LAYERS = { 1936: "ort_riku10", 1945: "ort_USA10", 1961: "ort_old10", 1974: "gazo1", 1979: "gazo2", 1984: "gazo3", 1987: "gazo4" };
 export const ERA_TILE_IDS = Object.values(ERA_LAYERS);
 // **下地の地図**（絵であって、判定の材料ではない）。**差し替えてよい。**
 export const BASEMAP_IDS = ["pale", "std", "blank", "optimal_bvmap-v1"];
-// **空中写真**（`PHOTO_ROUTE` が塞ぐもの）。
+// **空中写真**（いまの写真）。
 export const PHOTO_ID = "seamlessphoto";
 // **判定の材料**（低湿地・地形分類・標高）。**偽ると答えが変わる。差し替えない。**
 //   **ここに無いものを、黙って材料に数えない**（分からないものは経路のまま出す）。
@@ -112,24 +97,6 @@ export const kindOfRequest = (url) => {
     if (MATERIAL_ID_RE.test(id)) return "（判定の材料）";
   }
   return "（" + seg.slice(0, 4).join("/") + "）";
-};
-
-// **年代のタイルは塞がない**（2026-08-22 に踏んで直した。hidetzu/konjaku#191）。
-//   **「その年代の写真があるか」は、タイルが返るかどうかで決まる**。
-//   **塞ぐと、実在しない年代まで「撮影されている」ことになる。**
-//   **実測（2026-08-22）**: 48 件に当てたら、**軽井沢のバッジが
-//     「1974–78年から見られる（1年代）」→「1936–42年から見られる（7年代）」に化けた。**
-//     **夢の島は 6年代 → 7年代。****どちらも検査は緑のまま通った**（年代数を主張していないので）。
-//     **さらに「年代を動かす操作パネル」は、帯が変わって待ちが成立せず落ちた。**
-//   **これは hidetzu/konjaku#199 の「白タイルで 9段→3段」と同じ事故の裏返し**（今度は増える方向）。
-//   **`ERA_TILE_IDS` は、数える物差しとしてだけ使う。塞ぐ側には渡さない。**
-export const stubMapPictures = async (page) => {
-  const pic = (r) => r.fulfill({ status: 200, contentType: "image/png", body: photoPng() });
-  // **現在の空中写真**（`LATEST`）。全国が対象なので、有無が答えになる土地が無い。
-  await page.route(PHOTO_ROUTE, pic);
-  // **下地の地図。**判定にも段にも出ない。
-  //   **判定の材料（低湿地・地形分類）は塞がない**（偽ると答えが変わる）。
-  for (const id of BASEMAP_IDS) await page.route(eraRoute(id), pic);
 };
 
 // 決まった秒を、本当に待たずに過ごす。画面の時計を ms だけ進めると、そのあいだに動くはずの物（setTimeout など）が全部動く。
@@ -242,7 +209,7 @@ export const askLand = (page, { lon, lat }, { withPhotos = false } = {}) => page
   const { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint } = KonjakuAnswerPoint;
   let found;
   await createAnswerPoint({ answerLandform: createAnswerLandform({ landforms }), findLandCover: KonjakuGsiLandCover.createGsiLandCover(port).findAt,
-    ...(withPhotos && { answerPhotoHistory: createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos(port) }), photosAfter: "landform" }) })(point, { onUpdate: (update) => { found = update; } }).done;
+    ...(withPhotos && { answerPhotoHistory: createAnswerPhotoHistory({ photos: KonjakuGsiPhotos.createGsiPhotos({ ...port, images: KonjakuGsiPhotos.createGsiPhotoImages() }) }), photosAfter: "landform" }) })(point, { onUpdate: (update) => { found = update; } }).done;
   const modes = withPhotos ? Object.fromEntries(Object.entries(KonjakuModeBar.toModeStates(found.availability)).map(([mode, { state }]) => [mode, state])) : null;
   return { landform: toLandformView(found.landform), landCover: toLandCoverView(found.landCover), modes };
 }, [{ lon, lat }, withPhotos]);

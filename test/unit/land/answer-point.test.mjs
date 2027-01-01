@@ -2,6 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createLandAnswers } from "../../../public/application/land/answer-point.js";
+import { LAND_COVER as REAL_LAND_COVER } from "../../../public/domain/land/land-cover.js";
+import { createTabCache } from "../../../public/infra/tab-cache.js";
 import { createAnswerIn, damage, loadScript } from "../lib.mjs";
 
 const { KonjakuAnswerPoint, KonjakuAnswerType } = loadScript(["domain/answer.js", "domain/land/select-headline.js", "application/land/answer-point.js"]);
@@ -11,7 +14,7 @@ const LANDFORM = createAnswer({ value: { natural, artificial: createAnswer({ err
 const LAND_COVER = createAnswer({ value: paddy });
 const ERA_KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
 // 7 年代。足りない分は、最後の状態で埋める
-const historyOf = (...states) => ({ eras: ERA_KEYS.map((key, i) => { const state = states[i] ?? states.at(-1); return { key, answer: createAnswerIn(createAnswer, state, { reason: "blank", value: { baseUrl: "b", ext: "png", zoom: 16 } }) }; }) });
+const historyOf = (...states) => ({ eras: ERA_KEYS.map((key, i) => { const state = states[i] ?? states.at(-1); return { key, answer: createAnswerIn(createAnswer, state, { reason: "blank", value: true }) }; }) });
 const PHOTOS = historyOf("absent", "ok");
 
 const setUp = (photosAfter = "landform") => {
@@ -187,16 +190,36 @@ test("控えのどの 1 か所が欠けても、例外で止まらず、在っ�
   const landform = createAnswer({ value: { natural, artificial: made, isCoarse: false, origins: { natural: why, artificial: why } }, evidence: { tile, zoom: 16, code: "10904" } });
   const evidence = { tile, pixel: [1, 2, 3, 4] }, levee = { key: "levee", displayKey: "levee", isLine: true };
   const wholes = { landform: [landform], landCover: [createAnswer({ value: paddy, evidence }), createAnswer({ value: levee, evidence })] };
-  const NEEDED = /^(state|value|value\.(natural(\.(key|displayKey))?|isCoarse|key|displayKey|isLine))$/;
+  const NEEDED = { landform: /^(state|value|value\.(natural(\.(key|displayKey))?|isCoarse))$/, landCover: /^(state|value|value\.key)$/ };
   let count = 0;
   return Promise.all(Object.entries(wholes).flatMap(([field, answers]) => answers.flatMap(damage).map(async ({ path, copy }) => {
     const kept = JSON.stringify({ landform, landCover: LAND_COVER, [field]: copy }), keep = loaded.KonjakuTabCache.createTabCache(() => ({ getItem: () => kept }));
     let found;
-    await loaded.KonjakuAnswerPoint.createAnswerPoint({ answerLandform: keep("landform"), findLandCover: keep("landCover") })(POINT, { onUpdate: (update) => { found = update; } }).done;
+    await loaded.KonjakuAnswerPoint.createLandAnswers({ landforms: {}, landCovers: {}, photos: {}, keep, mergeRequests: (read) => read }).answerLand(POINT, { onUpdate: (update) => { found = update; } }).done;
     const view = toLandformView(found.landform), lines = view.value ? loaded.KonjakuAnswer.landStory(view) : [], head = loaded.KonjakuHeadline.composeHeadline(found, { shouldIncludeClassName: true });
     assert.ok(head.head && lines.every(({ sentence }) => typeof sentence === "string"), `${field}.${path}`);
-    assert.equal(loaded.KonjakuModeBar.toModeStates(found.availability)[field === "landform" ? "land" : "meiji"].state, NEEDED.test(path) ? "unreachable" : "ok", `${field}.${path}`);
+    assert.equal(loaded.KonjakuModeBar.toModeStates(found.availability)[field === "landform" ? "land" : "meiji"].state, NEEDED[field].test(path) ? "unreachable" : "ok", `${field}.${path}`);
     assert.notEqual(toLandCoverView(copy).reason, "absent", `${field}.${path}`);
     count++;
   }))).then(() => assert.ok(count > 90, `${count} 通りしか見ていない`));
+});
+
+test("明治期の控え: 書く字は前と同じ。前から残っている控えも読め、表の区分そのものに戻る。知らない字の控えは「読めない」", async () => {
+  const kept = {}, storage = { getItem: (key) => kept[key] ?? null, setItem: (key, text) => { kept[key] = text; } };
+  const answerWith = async (findAt) => {
+    let found;
+    const keep = createTabCache(() => storage), landforms = { findAt: async () => createAnswer({ errorCode: "notFound" }) };
+    await createLandAnswers({ landforms, landCovers: { findAt }, photos: {}, keep, mergeRequests: (read) => read }).answerLand(POINT, { onUpdate: (update) => { found = update; } }).done;
+    return found.landCover;
+  };
+  const evidence = { tile: "https://tiles.example/1.png", pixel: [1, 2, 3, 4] }, refuse = async () => { throw new Error("控えが在るのに、頼んだ"); };
+  const first = await answerWith(async () => createAnswer({ value: REAL_LAND_COVER.levee, evidence })), [key] = Object.keys(kept);
+  const KEPT = { key: "levee", displayKey: "levee", isLine: true };   // 手で書く。前の版が書いた字
+  assert.deepEqual([key.startsWith("konjaku:land:v3:"), JSON.parse(kept[key]).landCover.value], [true, KEPT]);
+  const again = await answerWith(refuse);
+  assert.ok(first.value === REAL_LAND_COVER.levee && again.value === REAL_LAND_COVER.levee);
+  assert.deepEqual(again, first);
+  kept[key] = kept[key].replaceAll("levee", "embankment");
+  const unknown = await answerWith(refuse);
+  assert.deepEqual([unknown.state, unknown.value], ["unreachable", null]);
 });

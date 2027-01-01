@@ -76,7 +76,7 @@ test("選んだ物が無いと分かり、もう片方が在るときだけ、�
 const ERA_KEYS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"], STATES = ["ok", "absent", "unreachable", null];
 const answerOf = (state, value) => state && createAnswerIn(createAnswer, state, { value });
 // 在るときは 1945 と 1974 だけが残る
-const photosOf = (state) => state && { eras: ERA_KEYS.map((key) => ({ key, answer: answerOf(state === "ok" && !["1945", "1974"].includes(key) ? "absent" : state, { baseUrl: "b", ext: "png", zoom: 16 }) })) };
+const photosOf = (state) => state && { eras: ERA_KEYS.map((key) => ({ key, answer: answerOf(state === "ok" && !["1945", "1974"].includes(key) ? "absent" : state, true) })) };
 const PASTS = [["meiji", null], ["meiji", "1974"], ["photo", null], ["photo", "1974"], ["photo", "1961"]];
 
 test("どの見かたと昔の選びでも、出す物は、選んだ物の資料だけで決まる。無い・読めない・まだを、ほかの資料で埋めない", () => {

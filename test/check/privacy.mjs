@@ -206,19 +206,9 @@ const differ = (table, found) => [...new Set([...Object.keys(table), ...Object.k
 //   応答の字を描く相手を足すときは、esc() を通すか textContent で描く。
 //   見えないのは、字をつなげて作った住所。
 {
-  const failures = [], found = {}, asked = {
-    "cyberjapandata.gsi.go.jp": ["infra/gsi-tiles.js", "map/basemap-vector.js"],   // 地図と写真
-    "maps.gsi.go.jp": ["infra/land/gsi-landform.js"],                            // 地形の区分
-    "msearch.gsi.go.jp": ["infra/place/gsi-address-search.js"],                  // 住所の検索
-    "mreversegeocoder.gsi.go.jp": ["infra/place/gsi-place-name.js"],             // 町の名前
-    "www.j-shis.bosai.go.jp": ["infra/land/ground.js"],                          // 地盤と揺れ
-  }, opened = {
-    "maps.gsi.go.jp": ["about.html", "index.html", "pages/deep.js"],             // 出典
-    "www.j-shis.bosai.go.jp": ["about.html"],                                    // 出典
-    "disaportal.gsi.go.jp": ["text/answer.js"],                                  // 重ねるハザードマップ。押すと、場所を渡す
-    "konjaku.hidetzu.work": ["about.html", "deep.html", "index.html", "privacy.html", "saved.html", "take.html", "terms.html"],   // 自分
-    "github.com": ["vendor/vector-tile-reader.js"],                              // 借りた部品の中の、説明の字
-  };
+  // 表は、取得先の住所の置き場を見る静的検査と、同じ 1 枚を読む
+  const failures = [], found = {}, filesOf = (hosts) => Object.fromEntries(Object.entries(hosts).map(([host, { files }]) => [host, files]));
+  const hosts = JSON.parse(read("test/check/outside-hosts.json")), asked = filesOf(hosts.asked), opened = filesOf(hosts.opened);
   const table = Object.fromEntries([asked, opened].flatMap((one) => Object.entries(one).flatMap(([host, files]) => files.map((f) => [`${host}（${f}）`, 1]))));
   for (const [f, text] of shipped) for (const [, host] of text.matchAll(/(?:https?:|["'`(=])\/\/([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)/g)) found[`${host}（${f}）`] = 1;
   const wrong = differ(table, found);

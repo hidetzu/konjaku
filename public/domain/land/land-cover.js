@@ -3,7 +3,7 @@
 //   字の key と displayKey を使うのは、控えに書くときと、名や文を引くときだけ。控えから戻すときは、restoreLandCover で、この表の値にする。
 //   画素ごとには番号で持つ。番号の決まりは、この中だけで使い、外へは区分を返す。
 //
-// 環境: ブラウザと Node。import で読む。まだ import していない側には、globalThis.KonjakuLandCover
+// 環境: ブラウザと Node。import で読む
 
 /**
  * @typedef {{ readonly red: number, readonly green: number, readonly blue: number }} Color
@@ -80,9 +80,9 @@ const createLandCoverMap = (rgba, width) => {
   return map;
 };
 
-/** 左から left、上から top 番めの画素の区分。 @returns {LandCover | NoLandCover} */
+/** 左から left、上から top 番めの画素の区分。外と端数は、例外にする。 @returns {LandCover | NoLandCover} */
 const landCoverAt = (map, { left, top }) => {
-  if (!(left >= 0 && left < map.width && top >= 0 && top < map.height)) throw new RangeError(`pixel outside the map: ${left},${top}`);
+  if (!(Number.isInteger(left) && Number.isInteger(top) && left >= 0 && left < map.width && top >= 0 && top < map.height)) throw new RangeError(`not a pixel of the map: ${left},${top}`);
   return fromNumber(numbersByMap.get(map)[top * map.width + left]);
 };
 
@@ -125,10 +125,4 @@ const measureLandCover = (parts, { width, height }) => {
   };
 };
 
-// 前の形。つなぐときに消す
-const LAND_COVERS = LEGEND.map(({ key, displayKey, color: { red, green, blue }, isLine }) => ({ rgb: [red, green, blue], landCover: Object.freeze({ key, displayKey, isLine }) }));
-const findLandCover = (red, green, blue) => LAND_COVERS[LEGEND.indexOf(classifyPixel([red, green, blue, 255]))]?.landCover ?? null;
-const findLandCoverColor = (key) => { const color = restoreLandCover(key)?.color; return color ? `rgb(${color.red},${color.green},${color.blue})` : null; };
-
-export { LAND_COVER, LEGEND, NO_CLASS, UNKNOWN_COLOR, restoreLandCover, classifyPixel, createLandCoverMap, landCoverAt, visitPixels, measureLandCover, LAND_COVERS, findLandCover, findLandCoverColor };
-globalThis.KonjakuLandCover = { LAND_COVERS, findLandCover, findLandCoverColor };   // まだ import していない側のための橋
+export { LAND_COVER, LEGEND, NO_CLASS, UNKNOWN_COLOR, restoreLandCover, classifyPixel, createLandCoverMap, landCoverAt, visitPixels, measureLandCover };

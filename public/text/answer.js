@@ -32,24 +32,22 @@ const MEIJI_NONE = Object.fromEntries(
   Object.keys(MEIJI_NONE_PARTS).map((k) => [k, meijiNone(k)]));
 
 // くわしく画面の「この一帯は」で、割合を出せないときの字。割合を出せるときは ""。
-//   a は、範囲の集計。tiles は { ok, absent, unreachable } の枚数。
-//   shares は、土地の区分だけの割合。線で描かれたもの（堤防）は、分母に入っていない。
+//   area は、範囲の集計。tiles は { ok, absent, unreachable } の枚数。pixelCount に、線で描かれたもの（堤防）は入っていない。
 //   読めないタイルが 1 枚でもあれば、割合を出さない。欠けた所に何があったかは分からず、割合がどれだけずれているかを言えない。
 //   404 が混じっていても、読めないタイルがあるうちは「範囲の外です」と言わない。
-const areaNote = (a, shares) => {
-  const { ok, absent, unreachable } = a.tiles;
+const areaNote = ({ tiles: { ok, absent, unreachable }, pixelCount, lines, unknownColorCount }) => {
   if (unreachable) return ok
     ? `${meijiGapNote(ok)}。割合は出していません`
     : meijiNone("unreachable", SOURCE.meiji);
-  if (shares.denominator) return "";
+  if (pixelCount) return "";
   // 堤防だけが描かれている。地図は読めているので、「範囲の外です」「色が付いていません」とは言わない。
   //   色の無い所と 404 には、何も描かれていない。混じっていても「だけです」は本当。
   //   凡例に当てはまらない色が在るときは、ほかの何かが描かれている。「だけです」と言わず、割合の下と同じ字にする。
-  if (shares.line.length)
-    return (shares.line.length === 1 && !a.unknownPixels && MEIJI_DRAWN_ONLY[shares.line[0]]) || areaLineNote(shares.line);
+  if (lines.length)
+    return (lines.length === 1 && !unknownColorCount && MEIJI_DRAWN_ONLY[lines[0].landCover.key]) || areaLineNote(lines);
   // 404 と、読めたが色の無いタイルが混じる所の字は、まだ決めていない
   if (absent) return meijiNone("absent", SOURCE.meiji);
-  return a.unknownPixels ? MEIJI_NONE.unmatched : MEIJI_NONE.noClass;
+  return unknownColorCount ? MEIJI_NONE.unmatched : MEIJI_NONE.noClass;
 };
 
 // 線で描かれたもの（kind: "structure"）を、描かれていると言う字。
@@ -62,18 +60,18 @@ const MEIJI_DRAWN = Object.fromEntries(
 
 // 「この一帯は」の範囲に、線で描かれたものがあるときの字。割合に入れていないことを、割合の下で言う。無ければ ""。
 const MEIJI_DRAWN_AROUND = {
-  "堤防": "堤防も描かれています。線なので、割合に入れていません。" };
+  levee: "堤防も描かれています。線なので、割合に入れていません。" };
 // 範囲に描かれているのが、線だけのときの字。割合を出さない理由も言う。
 const MEIJI_DRAWN_ONLY = {
-  "堤防": "描かれているのは、堤防だけです。線なので、割合は出していません。" };
-const areaLineNote = (line) => line.map((name) => MEIJI_DRAWN_AROUND[name] ?? "").join("");
+  levee: "描かれているのは、堤防だけです。線なので、割合は出していません。" };
+const areaLineNote = (lines) => lines.map(({ landCover }) => MEIJI_DRAWN_AROUND[landCover.key] ?? "").join("");
 // 割合を出したときの、下の断り。分母を必ず書く。数えられなかった画素も、省いた区分も隠さない。
 //   広さは、くわしく画面が数える範囲（片側 600m × 400m）。替えるときは、両方を替える。
-const areaCountNote = ({ shares, transparentPixels, omittedCount, minPercent }) =>
-  `約 1.2km × 0.8km で数えた ${shares.denominator.toLocaleString()} 画素の割合です。`
-  + (transparentPixels ? `ほかに、色の付いていない画素が ${transparentPixels.toLocaleString()} ありました。「何も無かった」という意味ではありません。` : "")
+const areaCountNote = ({ lines, pixelCount, noClassCount }, { omittedCount, minPercent }) =>
+  `約 1.2km × 0.8km で数えた ${pixelCount.toLocaleString()} 画素の割合です。`
+  + (noClassCount ? `ほかに、色の付いていない画素が ${noClassCount.toLocaleString()} ありました。「何も無かった」という意味ではありません。` : "")
   + (omittedCount ? `${minPercent}% 未満の ${omittedCount} 区分は、省いています。` : "")
-  + areaLineNote(shares.line);
+  + areaLineNote(lines);
 
 // 詳細版が整備されていない土地では、広い区分で答えている。
 //   「〜していません」で始めると、サイト全体が対応していないと読まれる。このあたりの話だと先に言い、何が在るかで終える。

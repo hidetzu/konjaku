@@ -2,7 +2,7 @@
 
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuViewPlace from "../application/land/view-place.js";
-import { chooseEra, choosePanelHeight, countLegendRows, describePanel, isMapCovered, isPastOpen, placeLegend, placeOpenButton, placeSaveButton, shouldShowAnswerRow, shouldShowBorder } from "../application/place/map-screen.js";
+import { chooseEra, choosePanelHeight, countLegendRows, describePanel, isMapCovered, isPastOpen, placeLegend, placeOpenButton, placeSaveButton, shouldShowAnswerRow, shouldShowBorder, toCssColor } from "../application/place/map-screen.js";
 import * as KonjakuModes from "../application/place/modes.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuFind from "../application/place/find-place.js";
@@ -11,7 +11,7 @@ import * as KonjakuSavePlace from "../application/saved/save-place.js";
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuDisplacement from "../domain/point/displacement.js";
 import * as KonjakuGeo from "../domain/point/geo.js";
-import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
+import { LEGEND, landCoverAt, measureLandCover } from "../domain/land/land-cover.js";
 import * as KonjakuLegend from "../domain/land/legend.js";
 import * as KonjakuOldWater from "../domain/land/nearest-water.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
@@ -310,9 +310,7 @@ const start = (parts) => {
   function drawPhoto(view) {
     photoLayer.el.hidden = !era;
     if (!era) { KonjakuBasemap.clear(photoLayer); announceCredit(); return; }
-    const { baseUrl, ext } = era;
-    KonjakuBasemap.lay(photoLayer, view,
-      { mark: era.key, url: (z, x, y) => `${baseUrl}/${z}/${x}/${y}.${ext}`, changed: onArrived });
+    KonjakuBasemap.lay(photoLayer, view, { mark: era.key, url: parts.photoImages.of(era.key).urlAt, changed: onArrived });
     onArrived();
   }
   const hidePhoto = () => { photoLayer.el.hidden = true; KonjakuBasemap.clear(photoLayer); };
@@ -360,22 +358,23 @@ const start = (parts) => {
     const { left, top, w, h } = view, signal = startPainting(), g = paintSurface(view), bounds = boundsOf(view);
     if (!bounds) return;
     g.imageSmoothingEnabled = false;   // 隣の区分と混ざった色を作らない
-    const counts = new Uint32Array(256), tiles = new Map(); let loadedCount = 0, dropped = 0;
+    const tiles = new Map(), drawn = []; let loadedCount = 0, dropped = 0;
     await parts.readLandCovers(bounds, { signal, onMap: ({ state, value }) => {
       if (state === "unreachable") { dropped++; return; }
       if (state !== "ok") return;
       const { northWest } = value.bounds, x = Math.round(lon2px(northWest.lon) / TILE), y = Math.round(lat2px(northWest.lat) / TILE);
-      loadedCount++; tiles.set(`${x},${y}`, value.classes);
+      loadedCount++; tiles.set(`${x},${y}`, value.map);
       const x0 = x * TILE - left, y0 = y * TILE - top;
       g.drawImage(value.image, x0, y0);
-      KonjakuSwale.countVisible(value.classes, { x0, y0, w, h }, counts);
+      drawn.push({ map: value.map, left: x0, top: y0 });
     } });
     if (signal.aborted) return;
     const [x0, y0, x1, y1] = [left, top, left + w, top + h].map((v) => Math.floor(v / TILE));
     clearCounts();
-    seen = KonjakuSwale.toNamedCounts(counts);
+    const { shares, lines } = measureLandCover(drawn, { width: w, height: h });
+    seen = new Map([...shares, ...lines].map(({ landCover, pixelCount }) => [KonjakuLandNames.findLandCoverName(landCover.key), pixelCount]));
     missing = !dropped ? "" : loadedCount ? "一部" : "全部";
-    paintedNameAt = (x, y) => KonjakuHint.pixelNameAt(x, y, tiles, Konjaku.SWALE.map((c) => c.name));
+    paintedNameAt = (x, y) => KonjakuHint.pixelNameAt(x, y, tiles, (map, spot) => KonjakuLandNames.findLandCoverName(landCoverAt(map, spot).key));
     isPainted = true;
     drawLegend();
     meijiArea = { x0, y0, x1, y1, tiles, hasUnread: dropped > 0 };
@@ -390,7 +389,7 @@ const start = (parts) => {
   let meijiArea = null;
   function findWater({ point, landCover, nearestWater }) {
     if (!meijiArea || nearestWater || !landCover || KonjakuLandNames.toLandCoverView(landCover).reason !== "noClass") return null;
-    const v = KonjakuOldWater.findNearestWater({ x: lon2px(point.lon), y: lat2px(point.lat) }, meijiArea, (n) => Konjaku.SWALE[n - 1]?.openWater);
+    const v = KonjakuOldWater.findNearestWater({ x: lon2px(point.lon), y: lat2px(point.lat) }, meijiArea);
     return v && KonjakuAnswerPoint.createNearestWater({ direction: KonjakuDisplacement.directionBetween(point, { lon: px2lon(v.x), lat: px2lat(v.y) }), distance: v.px * KonjakuGeo.tileWidthM(point.lat, Z) / TILE });
   }
   async function drawFace(view) {
@@ -498,7 +497,7 @@ const start = (parts) => {
   // 色 1 つを 1 行にまとめる。36 区分を 7 色で塗るので、同じ色の中の違いは、地図では見分けられない。
   //   区分ごとに行を分けると、見分けられるように見える。「ここ」は、呼ぶ側が先頭に置く。
   //   「明治期」のときは、資料の色と、明治期の区分。
-  const colorOf = (nm) => isMeijiMode() ? `rgb(${Konjaku.SWALE.find((c) => c.name === nm)?.rgb.join()})` : paint(nm);
+  const colorOf = (nm) => isMeijiMode() ? toCssColor(LEGEND.find(({ key }) => KonjakuLandNames.findLandCoverName(key) === nm).color) : paint(nm);
   const classHere = () => placeText().here;
   const byColor = (nameList) => {
     const namesByColor = new Map(), here = classHere();

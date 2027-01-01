@@ -180,7 +180,7 @@ import { ALL, DOC, skillPath } from "../documents.mjs";
 {
   const fails = [];
   const OWNERS = [["public/text/answer.js", "MEIJI_NONE"], ["public/text/words.js", "GROUND_GLOSS"],
-                  ["public/domain/land/land-cover-classes.js", "SWALE"], ["public/text/era-names.js", "ERA_NAMES"],
+                  ["public/domain/land/land-cover.js", "LEGEND"], ["public/text/era-names.js", "ERA_NAMES"],
                   ["public/application/nearby/find-nearby.js", "createFindNearbyMonuments"], ["public/infra/saved/saved-places.js", "merge"]];
   for (const [f, sym] of OWNERS) {
     const inside = src[f.slice(7)];

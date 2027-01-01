@@ -9,12 +9,12 @@ import * as KonjakuPosition from "../position.js";
 import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuErrorCode from "../../domain/error-code.js";
 import * as KonjakuFindBorder from "../../domain/land/find-border.js";
-import * as KonjakuSwale from "../../domain/land/land-cover-classes.js";
+import { restoreLandCover } from "../../domain/land/land-cover.js";
 import * as KonjakuSelectHeadline from "../../domain/land/select-headline.js";
 import * as KonjakuPhotoHistory from "../../domain/past/photo-history.js";
 
 const { createAnswer } = KonjakuAnswerType, { selectHeadline } = KonjakuSelectHeadline, { ERA_KEYS, remainingEras, unreadEras } = KonjakuPhotoHistory, { findBorder } = KonjakuFindBorder, { createChannel } = KonjakuPosition;
-const { ERROR_CODE } = KonjakuErrorCode, { areaShares, roundShares } = KonjakuSwale;
+const { ERROR_CODE } = KonjakuErrorCode;
 const createUnread = () => createAnswer({ errorCode: ERROR_CODE.badResponse });
 
 /**
@@ -69,7 +69,7 @@ const createUnreadHistory = () => ({ eras: ERA_KEYS.map((key) => ({ key, answer:
 const EMPTY_REASONS = ["noClass", "unknownCode", "unknownColor"];
 const HAS_VALUE = {
   landform: (value) => !!(value?.natural?.key && value.natural.displayKey) && typeof value.isCoarse === "boolean",
-  landCover: (value) => !!(value?.key && value.displayKey) && typeof value.isLine === "boolean",
+  landCover: (value) => restoreLandCover(value?.key) !== null,
 };
 const isKnown = (name, answer) => answer?.state === "ok" || answer?.state === "partial" ? HAS_VALUE[name](answer.value)
   : answer?.state === "empty" ? EMPTY_REASONS.includes(answer.reason) : answer?.state === "absent" || answer?.state === "unreachable";
@@ -132,6 +132,14 @@ const createAnswerBorder = ({ readAround }) => async (point) => {
   catch { return createAnswer({ errorCode: ERROR_CODE.badResponse, source: "landform" }); }
 };
 
+// 明治期の答えを、控えの在る口に包む。控えに書くのは、区分を見分ける字だけ。読んだら、表の区分に戻す。知らない字なら値は null で、「読めない」になる
+const toKept = (answer) => (answer.value ? { ...answer, value: { key: answer.value.key, displayKey: answer.value.displayKey, isLine: answer.value.isLine } } : answer);
+const fromKept = (answer) => (answer?.value ? { ...answer, value: restoreLandCover(answer.value.key) } : answer);
+const keepLandCover = (keep, findAt) => {
+  const read = keep("landCover", async (point) => toKept(await findAt(point)));
+  return async (point) => fromKept(await read(point));
+};
+
 /**
  * 1 点の答えを作る部品。地図画面とくわしく画面が、同じ物を使う（控えも同じ所）。写真をいつ頼むかは、画面ごとに違うので、ここでは決めない。
  *   landforms は、境目と同じ 1 つを使う。もう 1 つ作ると、同じタイルを 2 回読む。
@@ -144,7 +152,7 @@ const createAnswerBorder = ({ readAround }) => async (point) => {
  * @param {(read: Function) => Function} ports.mergeRequests  同じ頼みを、1 回にまとめる
  */
 const createLandAnswers = ({ landforms, landCovers, photos, keep, mergeRequests }) => {
-  const answerLandform = keep("landform", createAnswerLandform({ landforms })), findLandCover = keep("landCover", landCovers.findAt);
+  const answerLandform = keep("landform", createAnswerLandform({ landforms })), findLandCover = keepLandCover(keep, landCovers.findAt);
   const answerPhotoHistory = mergeRequests(keep("photoHistory", createAnswerPhotoHistory({ photos })));
   return { answerLandform, findLandCover, answerPhotoHistory, answerBorder: createAnswerBorder(landforms), answerLand: createAnswerPoint({ answerLandform, findLandCover }) };
 };
@@ -212,14 +220,5 @@ const createAnswerNotice = ({ onPlace, answerPoint, answerBorder }) => {
   };
 };
 
-/**
- * 範囲の中に、どの区分がどれだけ在ったか。1 点の答えとは別の問いなので、混ぜない。
- * readLandArea は、範囲の中の画素を数える口。返りは、その集計に、土地の区分だけの割合を足した物。
- */
-const createAnswerLandArea = ({ readLandArea }) => async (bounds) => {
-  const area = await readLandArea(bounds), shares = areaShares(area);
-  return { ...area, shares, ...roundShares(shares) };
-};
-
-export { createAnswerLandArea, createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createLandAnswers, createNearestWater, createAnswerNotice };
-globalThis.KonjakuAnswerPoint = { createAnswerLandArea, createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createLandAnswers, createNearestWater, createAnswerNotice };   // globalThis から引いている側（検査）のための橋
+export { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createLandAnswers, createNearestWater, createAnswerNotice };
+globalThis.KonjakuAnswerPoint = { createAnswerLandform, createAnswerPhotoHistory, createAnswerPoint, createAnswerBorder, createLandAnswers, createNearestWater, createAnswerNotice };   // globalThis から引いている側（検査）のための橋

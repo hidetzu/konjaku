@@ -6,10 +6,9 @@ import * as KonjakuAnswerType from "../../domain/answer.js";
 import * as KonjakuErrorCode from "../../domain/error-code.js";
 import * as KonjakuBounds from "../../domain/point/bounds.js";
 import * as KonjakuGeo from "../../domain/point/geo.js";
-import * as KonjakuSwale from "../../domain/land/land-cover-classes.js";
-import * as KonjakuLandCover from "../../domain/land/land-cover.js";
+import { NO_CLASS, UNKNOWN_COLOR, classifyPixel, createLandCoverMap } from "../../domain/land/land-cover.js";
 
-const { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode, { findLandCover } = KonjakuLandCover, { SWALE, classify } = KonjakuSwale;
+const { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode;
 const { position: positionOf, longitude: lonAt, latitude: latAt, tilesWithin } = KonjakuGeo;
 
 const ZOOM = 16, TILE_SIZE = 256;
@@ -34,28 +33,15 @@ const createGsiLandCover = ({ tilesUrl, readImage, readPixels }) => {
     const left = Math.floor((x - tileX) * TILE_SIZE), top = Math.floor((y - tileY) * TILE_SIZE);
     let pixel;
     try { pixel = readPixels(found.value, { left, top, size: 1 }); } catch { return unreadable(); }
-    const [red, green, blue, alpha] = pixel, evidence = { tile, pixel: [tileX, tileY, left, top] };
-    if (alpha === 0) return answer({ reason: "noClass", evidence });
-    const value = findLandCover(red, green, blue);
-    return value ? answer({ value, evidence }) : answer({ reason: "unknownColor", evidence });
+    const landCover = classifyPixel(pixel), evidence = { tile, pixel: [tileX, tileY, left, top] };
+    return landCover === NO_CLASS || landCover === UNKNOWN_COLOR ? answer({ reason: landCover.key, evidence }) : answer({ value: landCover, evidence });
   };
 
-  // 1 枚の、画素ごとの区分の番号。同じ 1 枚は 1 回だけ作る
-  const classesByImage = new WeakMap();
-  const classesOf = (source) => {
-    if (!classesByImage.has(source)) {
-      const data = readPixels(source, { left: 0, top: 0, size: TILE_SIZE });
-      const classes = new Uint8Array(TILE_SIZE * TILE_SIZE), numberByColor = new Map();
-      for (let i = 0; i < classes.length; i++) {
-        const [red, green, blue, alpha] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]];
-        if (alpha === 0) continue;
-        const color = (red << 16) | (green << 8) | blue;
-        if (!numberByColor.has(color)) { const found = classify(red, green, blue); numberByColor.set(color, found ? SWALE.indexOf(found) + 1 : 255); }
-        classes[i] = numberByColor.get(color);
-      }
-      classesByImage.set(source, classes);
-    }
-    return classesByImage.get(source);
+  // 同じ 1 枚は、区分の地図を 1 回だけ作る
+  const maps = new WeakMap();
+  const mapOf = (image) => {
+    if (!maps.has(image)) maps.set(image, createLandCoverMap(readPixels(image, { left: 0, top: 0, size: TILE_SIZE }), TILE_SIZE));
+    return maps.get(image);
   };
 
   const readWithin = async (bounds, { signal, onMap }) => {
@@ -65,9 +51,9 @@ const createGsiLandCover = ({ tilesUrl, readImage, readPixels }) => {
       const found = await readImage(urlOf(x, y), "landCover");
       if (signal?.aborted) return;
       if (found.state !== "ok") return onMap(answer({ errorCode: found.errorCode, evidence: found.evidence }));
-      let classes;
-      try { classes = classesOf(found.value); } catch { return onMap(unreadable()); }
-      onMap(answer({ value: { image: found.value, classes,
+      let map;
+      try { map = mapOf(found.value); } catch { return onMap(unreadable()); }
+      onMap(answer({ value: { image: found.value, map,
         bounds: KonjakuBounds.createBounds({ lon: lonAt(x, ZOOM), lat: latAt(y, ZOOM) }, { lon: lonAt(x + 1, ZOOM), lat: latAt(y + 1, ZOOM) }) } }));
     }));
     return { state: "ok", errorCode: null };

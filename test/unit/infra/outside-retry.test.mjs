@@ -11,7 +11,7 @@ import { createGsiLandform } from "../../../public/infra/land/gsi-landform.js";
 import { createMonuments } from "../../../public/infra/nearby/monuments.js";
 import { createWalks } from "../../../public/infra/nearby/walks.js";
 import { createOutsideReader } from "../../../public/infra/outside-reader.js";
-import { createGsiPhotos } from "../../../public/infra/past/gsi-photos.js";
+import { createGsiPhotoImages, createGsiPhotos } from "../../../public/infra/past/gsi-photos.js";
 import { createGsiAddressSearch } from "../../../public/infra/place/gsi-address-search.js";
 import { createGsiPlaceName } from "../../../public/infra/place/gsi-place-name.js";
 import { loadScript } from "../lib.mjs";
@@ -201,7 +201,7 @@ const POINT = { lon: 139.7967, lat: 35.6553 }, NEAR = { northWest: { lon: 139.79
 const WHYS = ["cut", 500, "late", 429, 403, "broken", "none"], ERAS = ["1936", "1945", "1961", "1974", "1979", "1984", "1987"];
 const openAll = (reader) => {
   const readOutside = reader.readOutside, readImage = (url, source) => readOutside(url, { source, as: "json", isNotFound: ({ status }) => status === 404 });
-  const images = { tilesUrl: "https://tiles.test", readImage, readPixels: () => [0, 0, 0, 0] }, landforms = createGsiLandform({ readOutside }), landCovers = createGsiLandCover(images), photos = createGsiPhotos(images), ground = createGround({ readOutside });
+  const images = { tilesUrl: "https://tiles.test", readImage, readPixels: () => [0, 0, 0, 0] }, landforms = createGsiLandform({ readOutside }), landCovers = createGsiLandCover(images), photos = createGsiPhotos({ ...images, images: createGsiPhotoImages() }), ground = createGround({ readOutside });
   return {
     "地形の 1 点": () => landforms.findAt(POINT, "detailed"), "地形のまわり 9 枚": () => landforms.readAround(POINT), "明治期の 1 点": () => landCovers.findAt(POINT), "明治期の塗り": () => landCovers.readWithin(NEAR, { onMap() {} }),
     "写真 7 年代": () => Promise.all(ERAS.map((era) => photos.findAt(POINT, era))), "標高": () => createGsiElevation({ readOutside }).findAt(POINT),

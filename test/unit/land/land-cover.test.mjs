@@ -48,11 +48,11 @@ test("控えの字から戻した区分でも、見出しの文が選べる", ()
   }
 });
 
-test("1 枚の地図: どの画素も、置いた区分になる。外は例外", () => {
+test("1 枚の地図: どの画素も、置いた区分になる。外と、端数の在る所は例外", () => {
   const map = draw("田水_", "堤?湿");
   assert.deepEqual([map.width, map.height], [3, 2]);
   assert.deepEqual([0, 1].map((top) => [0, 1, 2].map((left) => landCoverAt(map, { left, top }).key)), [["paddy", "openWater", "noClass"], ["levee", "unknownColor", "wetland"]]);
-  for (const outside of [{ left: 3, top: 0 }, { left: 0, top: 2 }, { left: -1, top: 1 }]) assert.throws(() => landCoverAt(map, outside), RangeError);
+  for (const outside of [{ left: 3, top: 0 }, { left: 0, top: 2 }, { left: -1, top: 1 }, { left: .5, top: 0 }, { left: 0, top: .5 }, { left: NaN, top: 0 }]) assert.throws(() => landCoverAt(map, outside), RangeError);
 });
 
 test("1 枚の地図: 同じ赤・緑・青でも、透明な画素は「色が無い」", () => {

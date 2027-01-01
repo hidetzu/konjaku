@@ -2,10 +2,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { LEGEND } from "../../../public/domain/land/land-cover.js";
 import { createHeadlineAnswers, loadScript } from "../lib.mjs";
 
 const loaded = loadScript(["domain/land/landform.js", "domain/answer.js", "domain/land/land-cover.js", "text/ja.js", "text/format-message.js", "text/headline.js"]);
-const { KonjakuJa, KonjakuFormatMessage, KonjakuHeadline, KonjakuLandform, KonjakuLandCover, KonjakuLandNames, KonjakuAnswerType: { createAnswer } } = loaded, toHeadlineAnswers = createHeadlineAnswers(loaded);
+const { KonjakuJa, KonjakuFormatMessage, KonjakuHeadline, KonjakuLandform, KonjakuLandNames, KonjakuAnswerType: { createAnswer } } = loaded, toHeadlineAnswers = createHeadlineAnswers(loaded);
 const { formatMessage, formatSentences, findHeadlineStyle } = KonjakuFormatMessage;
 const { toHeadlineMessage, toLabelMessage, toSecondMessage, toNoteMessages, composeHeadline } = KonjakuHeadline;
 
@@ -137,7 +138,7 @@ const write = (headline, options) => {
 };
 
 test("どの今昔キーにも、字が在る", () => {
-  for (const displayKey of new Set([...KonjakuLandform.LANDFORMS.map((row) => row.displayKey ?? row.key), ...KonjakuLandCover.LAND_COVERS.map(({ landCover }) => landCover.displayKey)])) {
+  for (const displayKey of new Set([...KonjakuLandform.LANDFORMS.map((row) => row.displayKey ?? row.key), ...LEGEND.map(({ displayKey }) => displayKey)])) {
     if (LINES.includes(displayKey)) assert.ok(EXPECTED[`gap.line.${displayKey}`]);
     else if (!findLandDisplay(displayKey)) assert.ok(EXPECTED[`headline.landCover.${displayKey}`], displayKey);
     else for (const role of ["headline", "second", "secondWithName", ...(findLandDisplay(displayKey).namesPast ? [] : ["headlineWithName"])])
@@ -254,7 +255,7 @@ test("「明治期」と「成り立ち」の見かたが直に使う字も、�
 });
 
 test("明治期の区分は、面なら area、線なら structure。名は表のまま", () => {
-  const kinds = [...KonjakuLandCover.LAND_COVERS].map(({ landCover }) => KonjakuLandNames.toLandCoverView(createAnswer({ value: landCover })));
+  const kinds = LEGEND.map((landCover) => KonjakuLandNames.toLandCoverView(createAnswer({ value: landCover })));
   assert.equal(kinds.length, 14);
   assert.deepEqual(kinds.filter(({ kind }) => kind !== "area").map((view) => ({ ...view })), [{ kind: "structure", value: "堤防" }]);
   assert.ok(kinds.every(({ value }) => value));
@@ -331,7 +332,7 @@ test("板の字: 写真の行は、1 つも残っていないときだけ。読�
   const photo = (...answers) => placeText({ sources: { ...VIEW.sources, photoHistory: historyOf(...answers) } }).sources.photo;
   assert.deepEqual(plain(photo({ errorCode: "notFound" })), { name: "", text: "この場所には、昔の空中写真が残っていません", isMissing: true });
   for (const answers of [[{ errorCode: "serverError" }], [{ errorCode: "notFound" }, { errorCode: "serverError" }]]) assert.deepEqual(plain(photo(...answers)), { name: "", text: "昔の空中写真を、うまく読み込めませんでした", isMissing: true });
-  assert.equal(photo({ value: { baseUrl: "https://example.test", ext: "png", zoom: 16 } }, { errorCode: "serverError" }), null);
+  assert.equal(photo({ value: true }, { errorCode: "serverError" }), null);
 });
 
 test("板の字: 「少し待って」は、地形を読めないか、地形が無くて明治期を読めないとき。地形が在れば言わない", () => {

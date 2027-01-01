@@ -90,7 +90,7 @@ test("わけの欄が無い前の控えも、いまの答えと同じに読め�
   const NATURAL = { key: "lowland", displayKey: "lowland" }, evidence = { tile: "t/16/1/1.geojson", zoom: 16, code: "5" };
   const landformOf = (create) => create({ value: { natural: NATURAL, artificial: create({ errorCode: "notFound" }, "absent"), isCoarse: false, origins: { natural: { why: "文", risk: "" }, artificial: null } }, evidence }, "ok");
   const createNow = (fields) => page.KonjakuAnswerType.createAnswer(fields), createOld = ({ value, reason, evidence }, state) => ({ state, value: value ?? null, reason: reason ?? (state === "unreachable" ? "tileUnread" : null), source: null, asOf: null, basis: "measured", evidence: evidence ?? null });
-  const photosOf = (create) => ({ eras: [...page.KonjakuPhotoHistory.ERA_KEYS].map((key, i) => ({ key, answer: i ? create({ errorCode: "notFound" }, "absent") : create({ value: { baseUrl: "b", ext: "png", zoom: 16 } }, "ok") })) });
+  const photosOf = (create) => ({ eras: [...page.KonjakuPhotoHistory.ERA_KEYS].map((key, i) => ({ key, answer: i ? create({ errorCode: "notFound" }, "absent") : create({ value: true }, "ok") })) });
   const CASES = [["landform", landformOf, toLandformView], ["landform", (create) => create({ errorCode: "notFound" }, "absent"), toLandformView], ["landCover", (create) => create({ value: { key: "paddy", displayKey: "paddy" } }, "ok"), toLandCoverView],
     ["landCover", (create) => create({ reason: "noClass" }, "empty"), toLandCoverView], ["landCover", (create) => create({ errorCode: "notFound" }, "absent"), toLandCoverView], ["photos", photosOf, plain],
     ...[["landform", toLandformView], ["landCover", toLandCoverView]].map(([name, toView]) => [name, (create) => create({ errorCode: "serverError" }, "unreachable"), toView])];

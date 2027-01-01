@@ -7,7 +7,7 @@ import { viewPlace } from "../../../public/application/land/view-place.js";
 
 const POINT = { lon: 139.7967, lat: 35.6553 }, UNREAD = createAnswer({ errorCode: "serverError" }), NO_CLASS = createAnswer({ reason: "noClass" });
 const LANDFORM = createAnswer({ value: { natural: { key: "marsh", displayKey: "marsh" }, artificial: null, isCoarse: false } });
-const LAND_COVER = createAnswer({ value: { key: "field", displayKey: "field", isLine: false } });
+const LAND_COVER = createAnswer({ value: { key: "paddy", displayKey: "paddy", isLine: false } });
 const BORDER = { point: POINT, displacement: { direction: "N", distance: 120 }, from: { key: "marsh" }, to: { key: "terrace" } };
 const WATER = { direction: "E", distance: 300 };
 const answerOf = (more = {}) => ({ point: POINT, landform: LANDFORM, landCover: LAND_COVER, photoHistory: null, border: null, nearestWater: null, ...more });

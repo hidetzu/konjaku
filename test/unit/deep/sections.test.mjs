@@ -23,12 +23,12 @@ globalThis.document = { createElement: () => new FakeElement() };
 const createRoot = () => { const parts = {}; return { parts, querySelector: (selector) => (parts[selector] ??= new FakeElement()) }; };
 const say = (element, text) => { element.textContent = text; element.hidden = !text; };
 
-const POINT = { lon: 139.7967, lat: 35.6553 }, LATEST = { id: "photo", label: "現在", sub: "", ext: "jpg", min: 2, max: 18 };
+const POINT = { lon: 139.7967, lat: 35.6553 };
 const landCover = { state: "absent", value: null, reason: null, evidence: null };
 const historyOf = (...remaining) => ({ eras: ["1961", "1974", "1984"].map((key) => ({ key, answer: remaining.includes(key)
-  ? { state: "ok", value: { baseUrl: `https://example.test/${key}`, ext: "png", zoom: 16 } } : { state: "unreachable", value: null, reason: null } })) });
+  ? { state: "ok", value: true } : { state: "unreachable", value: null, reason: null } })) });
 const openPhotos = () => {
-  const root = createRoot(), section = createPhotosSection(root, { tilesUrl: "https://example.test", latest: LATEST, say, layImage: ({ base }) => base, creditTag: "" });
+  const root = createRoot(), section = createPhotosSection(root, { photoImages: { of: (key) => ({ zoom: 16, urlAt: () => `example.test/${key}` }) }, say, layImage: ({ urlAt, zoom }) => urlAt(zoom, 0, 0), creditTag: "" });
   const buttons = () => root.parts["#photoEras"].children;
   return { draw: (...remaining) => section.render({ point: POINT, landCover, photoHistory: historyOf(...remaining) }),
     press: (index) => buttons()[index].click(), shown: () => root.parts["#photoThen"].innerHTML.match(/example\.test\/(\w+)/)[1],
