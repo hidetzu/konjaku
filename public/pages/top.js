@@ -19,6 +19,7 @@ import * as KonjakuPoint from "../domain/point/point.js";
 import * as KonjakuBasemap from "../map/basemap.js";
 import * as KonjakuHint from "../map/hint.js";
 import * as KonjakuHand from "../map/hand.js";
+import { defineMap } from "../map/konjaku-map.js";
 import * as KonjakuMapLayout from "../map/map-layout.js";
 import * as KonjakuModeBar from "../map/mode-bar.js";
 import * as KonjakuNearLate from "../map/near-late.js";
@@ -137,24 +138,14 @@ const start = (parts) => {
   map.appendChild(basemap.surface);
   const heightLayer = document.createElement("div");
   map.appendChild(heightLayer);
-  // 空中写真の層。押された年代のタイルを敷く。
-  //   配信元は verify.js が返した tile の URL から作る。ここに配信元をもう 1 つ書かない。
-  const photoLayer = KonjakuBasemap.createLayer("photo");
-  photoLayer.el.hidden = true;
-  map.appendChild(photoLayer.el);
-  let era = null;   // ⚠ **いま出している年代。**⚠ null は「写真を出していない」
-
-  const me = document.createElement("div");
-  me.className = "me";
-  // 判定している点は、画面の縦中央ではなく「答えの板の 24px 上」に置く（layoutAim）。
-  //   板の高さは土地で変わるので、そのつど測って --aim-y に入れる。
-  me.style.cssText = "position:absolute;left:50%;top:var(--aim-y);transform:translate(-50%,-50%);pointer-events:none";
-  map.appendChild(me);
-  // 色と位置だけで「ここ」を示さない。字でも言う。
-  const meLabel = document.createElement("div");
-  meLabel.className = "me-label";
-  meLabel.textContent = "ここ";
-  map.appendChild(meLabel);
+  // 空中写真と、「ここ」の点と札。判定している点は、縦の真ん中ではなく「答えの板の 24px 上」（layoutAim）
+  defineMap();
+  const photoMap = document.createElement("konjaku-map");
+  photoMap.setAttribute("label", "ここ");   // 色と位置だけで示さない。字でも言う
+  map.appendChild(photoMap);
+  const me = photoMap.querySelector(".me"), meLabel = photoMap.querySelector(".me-label");
+  let era = null;   // いま出している年代。null は「写真を出していない」
+  let laidEra = null, photoArrival = KonjakuPhoto.NONE;   // laidEra は、いま敷いてある年代の名
   // 境目の印。「近く」の境目の 1 行を、地図の上でも示す。
   //   ⚠ **`.me` と同じ段に置く。**⚠ **位置は経緯度から出す**（⚠ `.me` は `left:50%` の画面固定）。
   //   描くのは「近く」と同じ部品（near-late.js の 輪を読む）。ここは、地図と同じ大きさの器。
@@ -164,7 +155,7 @@ const start = (parts) => {
   const edgeMark = document.createElement("div");
   edgeMark.className = "edge-mark";
   edgeMark.setAttribute("aria-hidden", "true");
-  map.insertBefore(edgeMark, meLabel);   // 引き出しの線を、「ここ」の札に掛けない
+  map.appendChild(edgeMark);
   let ringMark = null;            // 輪を描く部品。読めるまでと、読めなかったときは、字の 1 行だけ
 
   // ⚠ **地形分類はベクタタイル（geojson）で、⚠ 画像タイルが無い。**
@@ -202,6 +193,7 @@ const start = (parts) => {
     hand.shift(next.aimY - layout.aimY);   // 板が出て印の高さが変わっても、地面はとばさない
     layout = next;
     app.style.setProperty("--aim-y", `${layout.aimY}px`);
+    followMap(readView());   // 印の高さ。下の placeSave が、置いたあとの印を測る
     placeSave();
     placeSheet();
   }
@@ -286,11 +278,10 @@ const start = (parts) => {
   //   土地の高さは、色が見えているあいだだけ言う。
   const attrib = document.getElementById("attrib"), heightCredit = document.getElementById("attribHeight");
   function announceCredit() {
-    const tileCount = era ? [...photoLayer.image.values()] : [];
-    const photoOnly = KonjakuPhoto.isAllShown(tileCount);
+    const laid = era ? photoArrival : KonjakuPhoto.NONE, photoOnly = KonjakuPhoto.isAllShown(laid);
     const isHeightShown = !!heightLayer.firstChild?.checkVisibility(), hasPhotoLabels = !!era && basemap.text.hasChildNodes(), creditSource = photoOnly && !hasPhotoLabels ? null : basemap.credit();
     const announcements = [[document.getElementById("attribText"), `${hasPhotoLabels ? `${KonjakuWords.photoLabelNote}　` : ""}出典 国土地理院${creditSource?.isProcessed || isHeightShown ? "（加工）" : ""}`],
-      [document.getElementById("attribWhat"), [creditSource?.sentence, tileCount.length ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
+      [document.getElementById("attribWhat"), [creditSource?.sentence, laid.total ? "国土地理院の空中写真" : ""].filter(Boolean).join("。")]];
     for (const [el, text] of announcements) if (el.textContent !== text) el.textContent = text;   // 地図を引くたびに呼ばれる
     if (heightCredit.hidden === isHeightShown) heightCredit.hidden = !isHeightShown;
   }
@@ -302,19 +293,20 @@ const start = (parts) => {
     attrib.querySelector("summary").focus();
   }, true);
 
-  // 届かなかった絵は隠す。残すと、壊れた絵の印と灰色の枠が地図に重なる。読めなかったことは字で言う。
-  const onArrived = () => {
-    for (const img of photoLayer.image.values()) img.hidden = KonjakuPhoto.failed(img);
-    drawEraNote(); announceCredit();
-  };
-  // ⚠ **押された年代の写真タイルを敷く。**⚠ **年代が変わったら、⚠ 前の年代の絵を残さない。**
+  photoMap.addEventListener("photo-arrive", ({ detail }) => {
+    if (detail.key !== era?.key) return;
+    photoArrival = detail; drawEraNote();
+  });
+  function followMap({ left, top, w }) { photoMap.moveTo({ lon: px2lon(left + w / 2), lat: px2lat(top + layout.aimY) }, layout); }
+  const hidePhoto = () => { photoMap.show({ photo: null }); laidEra = null; photoArrival = KonjakuPhoto.NONE; };
+  // 押された年代の写真を敷く。前の年代は、動かす前にしまう（残すと、前の年代の、次の所の絵まで頼む）
   function drawPhoto(view) {
-    photoLayer.el.hidden = !era;
-    if (!era) { KonjakuBasemap.clear(photoLayer); announceCredit(); return; }
-    KonjakuBasemap.lay(photoLayer, view, { mark: era.key, url: parts.photoImages.of(era.key).urlAt, changed: onArrived });
-    onArrived();
+    const key = era?.key ?? null;
+    if (laidEra && laidEra !== key) hidePhoto();
+    followMap(view);
+    if (laidEra !== key) { laidEra = key; photoMap.show({ photo: { key, ...parts.photoImages.of(key) } }); }
+    announceCredit();
   }
-  const hidePhoto = () => { photoLayer.el.hidden = true; KonjakuBasemap.clear(photoLayer); };
 
   // 地形分類を canvas に塗る。画面に映る分だけ。
   const face = document.createElement("canvas");
@@ -926,26 +918,24 @@ const start = (parts) => {
     eraSince = Date.now();
     clearTimeout(eraLateTimer);
     if (era) eraLateTimer = setTimeout(drawEraNote, KonjakuPhoto.grace);
-    // 読めなかったタイルは捨てる。描くときに作り直すので、同じ年代を押し直せば取り直せる。
-    for (const [k, img] of photoLayer.image)
-      if (KonjakuPhoto.failed(img)) { img.remove(); photoLayer.image.delete(k); }
+    photoArrival = { ...photoArrival, failed: 0, total: photoArrival.total - photoArrival.failed };   // 読めなかった絵は、取り直すので数えない
     markBar();
     eraNote.hidden = !era;
     legendEl.hidden = isCovered();
     if (!era) drawLegend(); else drawPlace({ eraKey: era.key, isSilent: true });
     drawEraNote();   // 前の断りを残したまま、板の高さを測らない
+    if (era && laidEra === era.key) photoMap.reloadPhoto();   // 同じ年代を押し直した
     showView();
   }
 
   // 写真が届いたかどうかで、言うことを変える。どう言うかは photo.js が決める。
-  //   成否は控えず、いま敷いているタイルから毎回読む。前の年代のタイルは
-  //   drawPhoto が外しているので、遅れて返っても、いまの表示は変わらない。
+  //   前の年代の絵が遅れて返っても、地図の部品が捨てるので、いまの表示は変わらない。
   //   色は年代を選んでいるあいだ消したまま（遅れて届いた写真に、いまの区分の色を重ねない）。
   let eraSince = 0, eraLateTimer = null;
   function drawEraNote() {
     announceCredit();
     if (!era) return;
-    const text = KonjakuWords.photoSay(KonjakuPhoto.arrival([...photoLayer.image.values()], Date.now() - eraSince));
+    const text = KonjakuWords.photoSay(KonjakuPhoto.arrival(photoArrival, Date.now() - eraSince));
     // 同じ字は書き直さない（地図を引くたびに呼ばれる。板は読み上げの対象）
     if (eraNote.textContent !== text) { eraNote.textContent = text; if (text) announce(text); }
     eraNote.hidden = !text;

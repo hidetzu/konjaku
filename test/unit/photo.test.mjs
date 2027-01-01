@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { loadScript } from "./lib.mjs";
 
 const { KonjakuWords } = loadScript("text/words.js");
-const { grace, failed, isAllShown, arrival } = loadScript("map/photo.js").KonjakuPhoto;
-const image = { "出た": { complete: true, naturalWidth: 256 }, "だめ": { complete: true, naturalWidth: 0 }, "まだ": { complete: false, naturalWidth: 0 } };
-const screen = (nameList, elapsed) => KonjakuWords.photoSay(arrival(nameList.map((n) => image[n]), elapsed));
+const { grace, isAllShown, arrival } = loadScript("map/photo.js").KonjakuPhoto;
+const ARRIVED = { "出た": "loaded", "だめ": "failed" };
+const countOf = (names) => names.reduce((count, name) => (ARRIVED[name] ? { ...count, [ARRIVED[name]]: count[ARRIVED[name]] + 1 } : count), { loaded: 0, failed: 0, total: names.length });
+const screen = (names, elapsed) => KonjakuWords.photoSay(arrival(countOf(names), elapsed));
 
 test("届き方と字", () => {
   for (const [caseName, nameList, elapsed, text] of [
@@ -19,20 +20,16 @@ test("届き方と字", () => {
 });
 
 test("絵の組をどう替えても、猶予を過ぎて 1 枚も届いていなければ、必ず言う", () => {
-  const name = Object.keys(image);
+  const name = ["出た", "だめ", "まだ"];
   for (let totalTiles = 0; totalTiles <= 6; totalTiles++) for (let n = 0; n < 3 ** totalTiles; n++) for (const elapsed of [0, grace - 1, grace, 60000]) {
-    const pairs = Array.from({ length: totalTiles }, (_, i) => name[Math.floor(n / 3 ** i) % 3]), items = pairs.map((k) => image[k]);
+    const pairs = Array.from({ length: totalTiles }, (_, i) => name[Math.floor(n / 3 ** i) % 3]);
     const reasonText = `${pairs.join("・")} ${elapsed}ms`, text = screen(pairs, elapsed);
     if (pairs.includes("出た")) assert.equal(text, "", reasonText);
     else if (elapsed >= grace) assert.notEqual(text, "", reasonText);
     // 「読み込めませんでした」と言うのは、全部の失敗を見たときだけ
     assert.equal(text.includes("読み込めませんでした"), totalTiles > 0 && pairs.every((k) => k === "だめ"), reasonText);
-    assert.equal(isAllShown(items), totalTiles > 0 && pairs.every((k) => k === "出た"), reasonText);
+    assert.equal(isAllShown(countOf(pairs)), totalTiles > 0 && pairs.every((k) => k === "出た"), reasonText);
   }
-});
-
-test("隠して取り直すのは、届かなかった絵だけ", () => {
-  assert.deepEqual(Object.values(image).map((e) => failed(e)), [false, true, false]);
 });
 
 test("補足の無い年代では、かっこを付けない", () => {

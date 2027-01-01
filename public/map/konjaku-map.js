@@ -15,6 +15,7 @@ import { centerWindow, layTiles, pixelAt } from "./map-range.js";
  * @typedef {{ lon: number, lat: number }} Point
  * @typedef {{ key: string, zoom: number, urlAt: (zoom: number, x: number, y: number) => string }} Photo  key は、どの写真か。同じ場所でも、key が違えば別の絵
  * @typedef {{ width: number, height: number }} Size
+ * @typedef {{ aimY: number | null, coveredTop?: number }} Aim  aimY は、印の高さ（上の端から px）。null なら、縦の真ん中。coveredTop は、上から隠れている高さ。そこに掛かる名は、下地が出さない
  * @typedef {"pending" | "loaded" | "failed"} Arrival
  * @typedef {{ x: number, y: number, url: string, left: string, top: string, width: string, height: string, arrival: Arrival }} Tile
  * @typedef {{ left: number, top: number, w: number, h: number, z: number, coveredTop: number, photoMode: boolean }} Range  映っている所（縮尺 z の画素）。coveredTop は、上から隠れている高さ。photoMode は、写真の下に居る
@@ -137,8 +138,8 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {} }) => {
   };
 
   return {
-    /** 真ん中の場所。 @param {Point} point */
-    moveTo(point) { center = point; sync(); },
+    /** 真ん中の場所。印の高さも一緒に替わるなら、1 回で渡す。分けると、あいだの所の絵まで頼む。 @param {Point} point @param {Aim} [aim] */
+    moveTo(point, aim = { aimY, coveredTop }) { center = point; ({ aimY, coveredTop = 0 } = aim); sync(); },
     /** 何を見せるか。渡した物だけが替わる。null なら、しまう。 @param {{ photo?: Photo | null, span?: Size | null, base?: Base | null }} next */
     show(next) {
       const before = base;
@@ -146,8 +147,6 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {} }) => {
       if (base !== before) { dropPainter(); painterIndex = 0; }
       sync();
     },
-    /** 印の高さ。null なら、縦の真ん中。covered は、上から隠れている高さ。そこに掛かる名は、下地が出さない。 @param {number | null} next */
-    setAim(next, covered = 0) { if (next !== aimY || covered !== coveredTop) { aimY = next; coveredTop = covered; sync(); } },
     /** 下地の水を、面に重ねた色の上に出すか。 @param {boolean} next */
     setWater(next) { if (next !== wantsWater) { wantsWater = next; if (painter?.water) painter.setWaterVisible(next); sync(); } },
     /** 地図の上の印が、名を出している所。地図を引くたびに呼んでよい。 @param {MarkName[]} next */
@@ -238,12 +237,10 @@ const defineMap = () => {
       this.#images.clear();
     }
 
-    /** 真ん中の場所。 @param {Point} point */
-    moveTo(point) { this.#behavior.moveTo(point); }
+    /** 真ん中の場所と、印の高さ。高さは、渡さなければ、前のまま。初めは縦の真ん中。span を渡した地図では、いつも真ん中。 @param {Point} point @param {Aim} [aim] */
+    moveTo(point, aim) { this.#behavior.moveTo(point, aim); }
     /** 何を見せるか。渡した物だけが替わる。span を渡すと、その広さ（タイルの画素）を器に合わせて伸ばす。無ければ 1 対 1。span を渡した地図には、まだ下地を敷けない。 @param {{ photo?: Photo | null, span?: Size | null, base?: Base | null }} next */
     show(next) { this.#behavior.show(next); }
-    /** 印の高さ（上の端から px）と、上から隠れている高さ。null なら、縦の真ん中。span を渡した地図では、いつも真ん中。 @param {number | null} aimY */
-    setAim(aimY, coveredTop) { this.#behavior.setAim(aimY, coveredTop); }
     /** 下地の水を、面に重ねた色の上に出すか。 @param {boolean} isShown */
     setWater(isShown) { this.#behavior.setWater(isShown); }
     /** 地図の上の印が、名を出している所。同じ名の字を、下地は出さない。 @param {MarkName[]} names */

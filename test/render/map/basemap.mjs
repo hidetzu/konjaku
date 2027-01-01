@@ -413,7 +413,7 @@ export const CASES = [
         await page.evaluate(() => document.querySelector(".edge-mark").append(document.createElement("b")));
         await page.addStyleTag({ content: `${sel}{position:absolute;width:20px;height:20px;border-radius:50%;transform:translate(-50%,-50%);left:calc(50% - ${left}px);top:var(--aim-y);background:#000}` });
       }
-      await page.addStyleTag({ content: "#map > .layer:not([data-layer=\"base-text\"]),[data-layer=\"paint\"],#bottom,#bar{visibility:hidden!important}" });
+      await page.addStyleTag({ content: "#map .layer:not([data-layer=\"base-text\"]),[data-layer=\"paint\"],#bottom,#bar{visibility:hidden!important}" });
       // 印の中の字は、下の層を消しただけで縁の色が変わる（字のなめらかさの付け方が替わる）。透明にして、地の色だけで比べる
       await page.addStyleTag({ content: `${sel}{color:transparent!important}` });
       const measure = () => page.evaluate((s) => {
@@ -571,7 +571,7 @@ export const CASES = [
     const before = await countPixels();
     must(before.bridge > 5 && before.town > 5, `写真を出す前に、両方の名が出ていない: ${JSON.stringify(before)}`);
     await showPhoto(page);
-    await waitFor(page, () => !document.querySelector('[data-layer="photo"]').hidden, "写真を出した状態");
+    await waitFor(page, () => document.querySelector('[data-layer="photo"] img'), "写真を出した状態");
     const during = await countPixels(), label = (await credit(page))[0];
     must(during.bridge === 0 && during.town > 5, `写真に重ねる名が違う: ${JSON.stringify(during)}`);
     must(label.startsWith("名前は、いまのもの"), `いまの名だと言っていない: ${label}`);

@@ -565,8 +565,8 @@ for (const viewport of [SP, PC]) for (const photo of [false, true]) CASES.push({
     if (photo) { await toPhoto(page); await page.locator(".era:not([data-era=meiji])").first().click(); }
     const image = photo ? '[data-layer="photo"] img' : '[data-layer="base"] :is([data-tile], img)';
     await page.locator(image).first().waitFor({ state: "attached" });
-    await waitFor(page, () => [...document.querySelectorAll('[data-layer="base"] :is([data-tile], img)')].some((e) => e.dataset.state === "ok" || e.naturalWidth)
-      && [...document.querySelectorAll('[data-layer="photo"]:not([hidden])')].every((e) => [...e.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth)), "絵が届くこと");
+    await waitFor(page, () => [...document.querySelectorAll('[data-layer="base"] :is([data-tile], img)')].some((e) => e.dataset.state === "ok" || e.naturalWidth), "下地が届くこと");
+    if (photo) await waitFor(page, () => [...document.querySelectorAll('[data-layer="photo"] img')].some((i) => i.complete && i.naturalWidth), "写真が届くこと");
     const r = await page.evaluate((n) => {
       globalThis.__fetched = 0; addEventListener("dragstart", () => { globalThis.__fetched++; }, true);
       // 何も重なっていない、地図だけの点を探す
@@ -574,7 +574,7 @@ for (const viewport of [SP, PC]) for (const photo of [false, true]) CASES.push({
       for (let y = b.top + 90; y < b.bottom - 90; y += 15) for (let x = b.left + 90; x < b.right - 90; x += 15)
         if ([[0, 0], [-60, 0]].every(([dx]) => m.contains(document.elementFromPoint(x + dx, y)) && !document.elementFromPoint(x + dx, y).closest("button"))) {
           const im = document.querySelector(n); globalThis.__images = im;
-          return { x, y, left: im.getBoundingClientRect().left, layerCount: document.querySelectorAll("#map > .layer").length };
+          return { x, y, left: im.getBoundingClientRect().left, layerCount: document.querySelectorAll("#map .layer").length };
         }
       return null;
     }, image);
