@@ -84,7 +84,8 @@ export const createReplies = async (page, land) => {
     const gate = gateOf(name, given), plan = Object.assign({}, ...[...plans].filter(isAbout(name)).map(([, one]) => one)), { onceError, onceLimit, ...rest } = plan, request = `${name} ${given}`;
     const isFirst = !!onceError && !failed.has(request) && !(failCounts.get(name) >= onceLimit);
     if (isFirst) { failed.add(request); failCounts.set(name, (failCounts.get(name) ?? 0) + 1); }
-    return { ...rest, ...(isFirst && { error: onceError }), ...(gate && (gate.after ? { holdAfter: gate.after } : { isHeld: true })) };
+    const isStopped = gate && (gate.left === undefined || gate.left-- > 0);
+    return { ...rest, ...(isFirst && { error: onceError }), ...(isStopped && (gate.after ? { holdAfter: gate.after } : { isHeld: true })) };
   });
   await page.exposeFunction("waitRelease", (name, given) => { const gate = gateOf(name, given); if (gate) gate.waiting++; return gate?.opened; });
   // 前のページの頼みは、終わりを知らされないまま消える。移ると頼んだときと、移り終わったときに忘れる。前のページは、その間も動いていて、まだ頼む
@@ -108,14 +109,14 @@ export const createReplies = async (page, land) => {
   const plan = (name, more) => { plans.set(name, { ...plans.get(name), ...more }); };
 
   return {
-    /** 止めておく。after なら、範囲の絵を何枚か届けてから止める。query なら、その字の住所検索だけを止める。返りの release() で放す。 */
-    hold: (name, { after = 0, query = null } = {}) => {
+    /** 止めておく。after なら、範囲の絵を何枚か届けてから止める。query なら、その字の住所検索だけを止める。count なら、これから頼む count 回だけを止め、そのあとの頼みはすぐ届く。返りの release() で放す。 */
+    hold: (name, { after = 0, query = null, count } = {}) => {
       checkName(name, after ? RANGES : NAMES);
       must(query === null || name === "addresses", `作り物の返事: ${name} に、検索の字は付けられない`);
       const key = query === null ? name : `${name}「${query}」`;
       let open;
       const opened = new Promise((done) => { open = done; });
-      gates.set(key, { name, query, opened, after, waiting: 0 });
+      gates.set(key, { name, query, opened, after, left: count, waiting: 0 });
       return { release: () => { gates.delete(key); open(); } };
     },
     /** 範囲の絵が count 枚届いて、残りは読めない。返りの restore() で、また全部読める。 */
