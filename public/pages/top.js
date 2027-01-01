@@ -96,7 +96,7 @@ const start = (parts) => {
   // 狭い幅の、板の高さと見かた（下の「狭い幅の板」）。
   let heightMode = initial.isAnswerOpen ? "hint" : "map";
   let selection = KonjakuModes.selectByModeName(KonjakuModes.START_SELECTION, initial.mode);   // 見かたと、その中で最後に選んだ物
-  let pastShown = KonjakuModes.findSubmode({ ...selection, mode: "past" }), isPastHeld = false;   // 「昔」で出している物。選んだ物が無い場所では、選んだ物と違う。isPastHeld は、その場所では替えない印
+  let pastShown = KonjakuModes.findSubmode({ ...selection, mode: "past" }), isPastHeld = false;   // 「昔」で出している物。選んだ物が無い場所では、選んだ物と違う。isPastHeld は、返事を待つあいだに押された印
   const isPast = () => selection.mode === "past", modeName = () => (isPast() ? pastShown : selection.mode), isMeijiMode = () => modeName() === "meiji", isPhotoMode = () => modeName() === "photo";
   // 地図の真ん中。正本は、ここ 1 つ
   const camera = KonjakuPosition.createCamera({ point: initial.place.point,
@@ -694,7 +694,7 @@ const start = (parts) => {
   const sayAbsent = (m) => { absentMessage = absentTexts[m]; restate(); announce(absentMessage); };
   // 答えが届いて、「昔」で出す物が替わるとき
   function syncPast() {
-    if (isPast() && !isPastHeld && KonjakuModes.findPastToShow(selection, pastStates()) !== pastShown) applyMode(selection);
+    if (isPast() && KonjakuModes.findPastToShow(selection, pastStates(), { isHeld: isPastHeld }) !== pastShown) applyMode(selection);
   }
   const bar = KonjakuModeBar.create($("modes"), {
     pressed: (m, state) => { state?.state === Konjaku.STATE.ABSENT ? sayAbsent(m) : switchMode(m); },

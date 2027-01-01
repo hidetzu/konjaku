@@ -62,9 +62,12 @@ test("2 度目からは、前に選んだ物。その場所に在るかでは替
     assert.equal(selectPast(selectMode(selectSubmode(START_SELECTION, "past", chosen), "land"), { meiji, photo }).submodes.past, chosen);
 });
 
-test("選んだ物が無いと分かり、もう片方が在るときだけ、もう片方を出す。読めない・まだは「無い」と言わない", () => {
-  for (const [chosen, other] of [["meiji", "photo"], ["photo", "meiji"]]) for (const mine of PAST_STATES) for (const others of PAST_STATES)
-    assert.equal(findPastToShow(selectSubmode(START_SELECTION, "past", chosen), { [chosen]: mine, [other]: others }), mine === "absent" && others === "ok" ? other : chosen, `${chosen} ${mine} ${others}`);
+test("選んだ物が無いと分かり、もう片方が在るときだけ、もう片方を出す。写真が無ければ、明治期を読めないときも明治期。待つあいだに押された明治期は、写真に替えない", () => {
+  for (const meiji of PAST_STATES) for (const photo of PAST_STATES) for (const isHeld of [false, true]) {
+    const shownFor = (chosen) => findPastToShow(selectSubmode(START_SELECTION, "past", chosen), { meiji, photo }, { isHeld }), name = `明治期 ${meiji} 写真 ${photo} ${isHeld}`;
+    assert.equal(shownFor("meiji"), meiji === "absent" && photo === "ok" && !isHeld ? "photo" : "meiji", name);
+    assert.equal(shownFor("photo"), photo === "absent" && ["ok", "unreachable"].includes(meiji) ? "meiji" : "photo", name);
+  }
   assert.equal(findPastToShow(START_SELECTION, { meiji: "absent", photo: "ok" }), "photo");   // まだ選んでいないとき
 });
 
@@ -88,11 +91,24 @@ test("どの見かたと昔の選びでも、出す物は、選んだ物の資�
       : mode === "map" ? null   // 2 つの資料から選ぶ所。ここでは、昔の選びで替わらないことだけを見る
       : kind === "meiji" ? (landCover ? { kind: "landCover", answer: answer.landCover, nearestWater: null } : { kind: "loading" })
       : photo === "ok" ? { kind: "photo", eraKey: eraKey === "1974" ? "1974" : "1945" }   // 選んだ年代が無ければ、いちばん古い物
-      : photo === "unreachable" ? { kind: "photoUnread" } : { kind: "loading" };
+      : photo === "unreachable" ? { kind: "photoUnread" } : photo === "absent" && landCover ? { kind: "photoAbsent" } : { kind: "loading" };
     if (expected) assert.deepEqual(lead, expected, name);
     else assert.deepEqual(lead, viewPlace({ answer, origin: "tap", mode: "map", eraKey: null, availability: { photo }, nearbyLead: null }).lead, name);
     assert.deepEqual([selection.submodes.past, selection.eraKey], [kind, eraKey], name);   // 資料が無くても、選んだ物は替わらない
     count++;
   }
   assert.equal(count, 4 * 5 * 4 * 4);
+});
+
+test("「昔」で、明治期と写真の返事がそろえば、どの組でも「調べています」は残らない。写真が無いことと、明治期を読めないことは、どちらも言う", () => {
+  for (const chosen of ["meiji", "photo"]) for (const isHeld of [false, true]) for (const landCover of STATES) for (const photo of STATES) {
+    const selection = selectSubmode(START_SELECTION, "past", chosen), name = `${chosen} 明治期 ${landCover} 写真 ${photo} ${isHeld}`;
+    const shown = findPastToShow(selection, { meiji: landCover ?? "pending", photo: photo ?? "pending" }, { isHeld });
+    const answer = { point: { lon: 139.8, lat: 35.6 }, landform: null, landCover: answerOf(landCover, { key: "paddy", displayKey: "paddy", isLine: false }), photoHistory: photosOf(photo), border: null, nearestWater: null };
+    const era = shown === "photo" && photo ? findEraToShow(answer.photoHistory, null) : null;
+    const { lead } = viewPlace({ answer, origin: "tap", mode: shown, eraKey: era?.key ?? null, availability: { photo }, nearbyLead: null });
+    if (landCover && photo) assert.notEqual(lead.kind, "loading", name);
+    if (chosen === "photo" && photo === "absent" && landCover === null) assert.equal(lead.kind, "loading", name);
+    if (chosen === "photo" && photo === "absent" && ["ok", "unreachable"].includes(landCover)) assert.deepEqual([lead.kind, lead.answer.state, findMissingPast(selection, shown)], ["landCover", landCover, "photo"], name);
+  }
 });

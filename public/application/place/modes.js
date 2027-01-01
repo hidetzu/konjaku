@@ -42,11 +42,12 @@ const selectEra = (selection, eraKey) => ({ ...selection, eraKey });
 const selectPast = (selection, { meiji, photo }) =>
   selectSubmode(selection, "past", selection.submodes.past ?? (meiji === "absent" && photo === "ok" ? "photo" : "meiji"));
 /** その場所の「昔」で出す物。選んだ物が無いと分かり、もう片方が在るときだけ、そちら。選んだ物は替えない。
- * @param {Selection} selection @param {{ meiji: PastState, photo: PastState }} states @returns {"meiji" | "photo"} */
-const findPastToShow = ({ submodes: { past = "meiji" } }, states) => {
-  const other = past === "meiji" ? "photo" : "meiji";
-  return states[past] === "absent" && states[other] === "ok" ? other : past;
-};
+ *   写真が無ければ、明治期を読めないときも明治期へ移る。写真が無いことは断りが、読めないことは見出しが言う。
+ *   isHeld は、返事を待つあいだに押されたか。待っているあいだに押された明治期は、あとから写真に替えない。写真は、無ければ出せる物が無いので替える。
+ * @param {Selection} selection @param {{ meiji: PastState, photo: PastState }} states @param {{ isHeld?: boolean }} [now] @returns {"meiji" | "photo"} */
+const findPastToShow = ({ submodes: { past = "meiji" } }, { meiji, photo }, { isHeld = false } = {}) =>
+  past === "photo" ? (photo === "absent" && (meiji === "ok" || meiji === "unreachable") ? "meiji" : "photo")
+    : meiji === "absent" && photo === "ok" && !isHeld ? "photo" : "meiji";
 /** 「昔」で、無いと断る物。選んだ物（初めてなら明治期）と、出している物が違うときだけ。
  * @param {Selection} selection  押す前の物 @param {"meiji" | "photo"} shown @returns {"meiji" | "photo" | null} */
 const findMissingPast = ({ submodes: { past = "meiji" } }, shown) => (past === shown ? null : past);

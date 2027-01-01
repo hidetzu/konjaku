@@ -27,11 +27,12 @@ test("見出しに出す物は、見かたで決まる。その見かたの物�
   assert.equal(view(answerOf()).lead.headline.from, "landCover");
 });
 
-test("写真の見出しは、出している年代。無ければ、1 つも読めなかったときだけ、そう言う", () => {
-  const photo = (state) => view(answerOf(), { mode: "photo", ...state });
+test("写真の見出しは、出している年代。無ければ、1 つも読めなかったか、無いか。無くても、明治期の返事を待つあいだは「まだ」", () => {
+  const photo = (state, answer = answerOf()) => view(answer, { mode: "photo", ...state });
   assert.deepEqual(photo({ eraKey: "1945", availability: { photo: "unreachable" } }).lead, { kind: "photo", eraKey: "1945" });
-  assert.deepEqual([null, "ok", "absent", "unreachable"].map((state) => photo({ availability: { photo: state } }).lead.kind), ["loading", "loading", "loading", "photoUnread"]);
-  assert.deepEqual([photo({ eraKey: "1945" }).voiceKey, photo({ availability: { photo: "unreachable" } }).voiceKey], [null, "place"]);
+  assert.deepEqual([null, "ok", "absent", "unreachable"].map((state) => photo({ availability: { photo: state } }).lead.kind), ["loading", "loading", "photoAbsent", "photoUnread"]);
+  assert.equal(photo({ availability: { photo: "absent" } }, answerOf({ landCover: null })).lead.kind, "loading");
+  assert.deepEqual([photo({ eraKey: "1945" }).voiceKey, photo({ availability: { photo: "unreachable" } }).voiceKey, photo({ availability: { photo: "absent" } }).voiceKey], [null, "place", null]);
 });
 
 test("「近く」の見出しは、「近く」でだけ使う。調べているあいだは読み上げない", () => {

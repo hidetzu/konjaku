@@ -29,6 +29,7 @@ import { selectHeadline } from "../../domain/land/select-headline.js";
  *   | { kind: "landCover", answer: Answer<LandCover>, nearestWater: { direction: string, distance: number } | null }
  *   | { kind: "photo", eraKey: string }
  *   | { kind: "photoUnread" }
+ *   | { kind: "photoAbsent" }
  *   | { kind: "nearby", text: string }} Lead  見出しに出す物
  *
  * @typedef {object} PlaceView
@@ -50,7 +51,9 @@ const isUnread = (answer) => answer?.state === "unreachable";
 /** @returns {Lead} */
 const selectLead = ({ landform, landCover, nearestWater }, { mode, eraKey, availability, nearbyLead }) => {
   const loading = { kind: "loading" };
-  if (mode === "photo") return eraKey ? { kind: "photo", eraKey } : availability.photo === "unreachable" ? { kind: "photoUnread" } : loading;
+  // 写真が無くても、明治期の返事がまだなら、代わりに出す物が決まっていない
+  if (mode === "photo") return eraKey ? { kind: "photo", eraKey } : availability.photo === "unreachable" ? { kind: "photoUnread" }
+    : availability.photo === "absent" && landCover ? { kind: "photoAbsent" } : loading;
   if (mode === "near" && nearbyLead) return { kind: "nearby", text: nearbyLead.text };
   if (mode === "land") return landform ? { kind: "landform", answer: landform } : loading;
   if (mode === "meiji") return landCover ? { kind: "landCover", answer: landCover, nearestWater: nearestWater?.value ?? null } : loading;
@@ -63,7 +66,7 @@ const isAwaitingPast = ({ kind, answer }, { photo }) => kind === "landCover" && 
 // 写真は、年代を出したときに、年代の列が読む
 const selectVoiceKey = (lead, { nearbyLead, availability, isPastGone }) => {
   const { kind } = lead;
-  return isPastGone || kind === "loading" || kind === "photo" || isAwaitingPast(lead, availability) ? null
+  return isPastGone || kind === "loading" || kind === "photo" || kind === "photoAbsent" || isAwaitingPast(lead, availability) ? null
     : kind === "nearby" ? (nearbyLead.isLoading ? null : "nearby")
     : "place";
 };
