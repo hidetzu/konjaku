@@ -594,7 +594,7 @@ for (const [caseName, height, scrollAway] of [
     const release = page.hold();
     await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" });
     await waitFor(page, () => document.getElementById("save").checkVisibility() && document.getElementById("gloss").textContent === KonjakuAnswer.MAP.loading, "答えを待つあいだの保存");
-    must(page.ground.held > 0, "区分の返事を待たせていない（この検査が何も見ていない）");
+    await waitUntil(() => page.ground.held, (held) => held > 0, { label: "区分の頼みが届いて、返事を待たせている" });   // 答えを待つ画面は、頼みが届く前から出ている
     return release;
   };
   const start = { path: "/about", origin: NEXT_BASE, viewport: { width: 390, height: 700 }, setup: controlGround };
