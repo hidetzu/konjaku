@@ -104,11 +104,9 @@ export function measureCrowding() {
           b.width = b.right - b.left; b.height = b.bottom - b.top;
           if (b.width <= 0 || b.height <= 0) return null;
         }
-        // **基準を 1 つ越えたら、そこから先は通常の流れと同じに切られる**
-        if (placement === "absolute") {
-          if (o.position === "fixed") break;
-          placement = o.position;
-        }
+        // ここから先は、いま越えた器の置き方で切られる。fixed の器は、外の器に切られない
+        if (o.position === "fixed") break;
+        placement = o.position;
       }
       return b;
     };

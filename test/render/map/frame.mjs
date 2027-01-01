@@ -1,6 +1,6 @@
 // 地図画面の、置き場所と見た目の検査。板・帯・出典・名乗りが、どの幅でも切れず、重ならないことを見る。
 import { NEXT_BASE, must, watchTime, runInSteps } from "../lib.mjs";
-import { isSaveFloating, isSaveInCard, lookSave, orHidden, pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
+import { isSaveFloating, isSaveInCard, lookSave, orHidden, pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, raise, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, PC, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
@@ -127,21 +127,31 @@ CASES.push(onPlaces({
   name: "狭い幅で字を大きくしても、押せる物は重ならず 44px を割らず、出典が板や検索欄と重ならない。どの名乗りも、ふだんの字では切れない", path: "/about", viewport: SP,
   check: () => changeText(2, { width: 320, height: 568 }, async (page) => {
     await page.goto(`${NEXT_BASE}/?${TOYOSU}`, { waitUntil: "domcontentloaded" }); await waitAnswer(page);
-    await openPage(page); await repliesOf(page).waitForEnd();
     const waitForDrawing = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    await waitForDrawing();   // 大きさが変わったあとの測り直しは、次の描画で走る
-    const crowding = await page.evaluate(measureCrowding);
-    const seen = await page.evaluate(() => {
-      const boxOf = (selector) => { const e = document.querySelector(selector); return e.checkVisibility({ visibilityProperty: true }) ? e.getBoundingClientRect() : null; };
-      const isOver = (a, b) => !!a && !!b && a.bottom > b.top && b.bottom > a.top && a.right > b.left && b.right > a.left;
-      const card = boxOf("#card"), credit = boxOf(".attrib__btn"), parts = { "答えの板": card, "検索欄": boxOf("#bar"), "下の帯": boxOf(".tabs") };
-      return { hasCredit: !!credit, over: Object.keys(parts).filter((name) => isOver(credit, parts[name])), isOnSearch: isOver(card, parts["検索欄"]), below: Math.round(card.bottom - innerHeight), height: Math.round(card.height) };
-    });
-    must(!crowding.overlapping.length, `押せるもの同士が重なった: ${crowding.overlapping.join(" / ")}`);
-    must(!crowding.smallOnes.length, `44×44 を割った: ${crowding.smallOnes.map((t) => `${t.text} ${t.w}x${t.h}`).join(" / ")}`);
-    must(!crowding.horizontalOverflow, "画面が横にあふれている");
-    must(seen.below <= 0 && !seen.isOnSearch, `板が、画面の下へはみ出すか、検索欄に掛かっている: ${JSON.stringify(seen)}`);
-    must(seen.hasCredit && !seen.over.length, `出典が見えないか、重なっている: ${seen.over.join("・")}`);
+    const measure = async (state, hasSearch) => {
+      await repliesOf(page).waitForEnd(); await waitForDrawing();   // 大きさが変わったあとの測り直しは、次の描画で走る
+      const crowding = await page.evaluate(measureCrowding);
+      const seen = await page.evaluate(() => {
+        const boxOf = (selector) => { const e = document.querySelector(selector); return e.checkVisibility({ visibilityProperty: true }) ? e.getBoundingClientRect() : null; };
+        const isOver = (a, b) => !!a && !!b && a.bottom > b.top && b.bottom > a.top && a.right > b.left && b.right > a.left;
+        const card = boxOf("#card"), credit = boxOf(".attrib__btn"), search = boxOf("#bar"), parts = { "答えの板": card, "検索欄": search, "下の帯": boxOf(".tabs") };
+        return { hasCard: !!card, hasCredit: !!credit, hasSearch: !!search, over: Object.keys(parts).filter((name) => isOver(credit, parts[name])), isOnSearch: isOver(card, search), below: Math.round((card?.bottom ?? 0) - innerHeight), height: Math.round(card?.height ?? 0) };
+      });
+      must(seen.hasCard && seen.hasSearch === hasSearch, `${state}: 板か検索欄の出方が、思った形でない（この検査が何も見ていない）: ${JSON.stringify(seen)}`);
+      // 1 つ目で止めず、崩れた所を全部言う
+      const offenders = [
+        crowding.overlapping.length && `押せるもの同士が重なった（${crowding.overlapping.join(" / ")}）`,
+        crowding.smallOnes.length && `44×44 を割った（${crowding.smallOnes.map((t) => `${t.text} ${t.w}x${t.h}`).join(" / ")}）`,
+        crowding.horizontalOverflow && "画面が横にあふれている",
+        seen.below > 0 && `板が画面の下へ ${seen.below}px はみ出している`, seen.isOnSearch && "板が検索欄に掛かっている",
+        !seen.hasCredit && "出典が見えない", seen.over.length && `出典が重なっている（${seen.over.join("・")}）`,
+      ].filter(Boolean);
+      must(!offenders.length, `${state}: ${offenders.join(" ／ ")}`);
+      return `${state}の板 ${seen.height}px`;
+    };
+    // 低い画面では、説明を上げると検索欄が隠れる。検索欄との重なりは、上げる前に見る
+    await raise(page); const heights = [await measure("答えの段", true)];
+    await openPage(page); heights.push(await measure("説明を上げたとき", false));
     // 名乗りは、ふだんの字の大きさで、同じ幅に全部入る
     await page.evaluate(() => { document.documentElement.style.fontSize = "16px"; }); await waitForDrawing();
     const { labels, cut } = await page.evaluate(() => {
@@ -149,7 +159,7 @@ CASES.push(onPlaces({
       return { labels: labels.length, cut: labels.filter((label) => { text.textContent = label; return !text.clientWidth || text.scrollWidth > text.clientWidth; }) };
     });
     must(labels > 5 && !cut.length, `名乗りが切れる: ${cut.join("・")}`);
-    return `板 ${seen.height}px・押せるもの ${crowding.pressables} 個・名乗り ${labels} 通り`;
+    return `${heights.join("・")}・名乗り ${labels} 通り`;
   }),
 }));
 
