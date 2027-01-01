@@ -7,18 +7,20 @@
 //   同じ場所かの判定・外し方と戻し方・混ぜ方（saved-places.js が持つ）
 //   何日前かの言葉（when.js が持つ）
 //   狭い幅で板を重ねる動き（saved-phone.js が持つ）
-//   別の端末へ手渡す（板の部品が持つ）
+//   別の端末へ手渡す板の、段と知らせと合言葉の期限（板の部品が持つ）
 //
 // ファイル名が saved-page.js なのは、saved-places.js が控えの置き場として先にあるから。
 //   同じ名前にすると、どちらを読んでいるか分からなくなる。
 import { arrangeList, finishRemoving, finishRestoring, NO_NOTICE } from "../application/saved/saved-list.js";
+import { copyUrl, shareUrl } from "../application/share-url.js";
 import { createButton } from "../components/button/button.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuTap from "../map/tap.js";
 import * as KonjakuBack from "./back.js";
-import { createSavedSheet } from "./saved/share-sheet.js";
+import { defineShareSheet } from "./saved/share-sheet.js";
 import * as KonjakuStar from "./saved-count.js";
 import * as KonjakuSavedPhone from "./saved-phone.js";
+import { watchSheetHistory } from "./watch-page.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuWhen from "../text/when.js";
@@ -168,7 +170,7 @@ const start = (parts) => {
     // 画面のいちばん上に見えているもの。並べ直しても残るものから選ぶ
     const remaining = new Set(shown.map(rowKey));
     //   右に読み物が出ているときは、巻いているのは読み物なので、動かさない（read-wide.js）
-    const landmark = scrollY > 0 && !sheet.isOpen() && !document.body.classList.contains("is-reading")
+    const landmark = scrollY > 0 && !sheet.isOpen && !document.body.classList.contains("is-reading")
       ? [...previousRows.filter((x) => remaining.has(x.href)).map((x) => x.li), crossDev]
         .find((el) => el.getBoundingClientRect().bottom > 0) : null;
     const previousIndex = landmark?.getBoundingClientRect().top;
@@ -179,7 +181,7 @@ const start = (parts) => {
     $("listNote").hidden = !count;
     // 1 件も無いうちは出さない（渡すものが無い）。出ている板も閉じる。
     crossDev.hidden = !count;
-    sheet.follow();
+    sheet.setPlaces(list);
     // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
     //   読めなかったときは、別のことを言う（「無い」と言わない）。
     //   最後の 1 件を消した直後は、「元に戻す」の行が在るので、まだ言わない。その行が消えたら言う。
@@ -252,11 +254,36 @@ const start = (parts) => {
   }
 
   // ---- 別の端末へ手渡す ----
-  const sheet = createSavedSheet({ getPlaces: () => list, refresh: fit, sharePlaces: parts.sharePlaces });
+  //
+  // 渡すのは、いまの控え。知らせが届いていないこともあるので、板を開く前と、渡す物を作る直前に読み直す。
+  defineShareSheet();
+  const sheet = $("code");
+  sheet.setAddress(`${location.host}/take`);
+  sheet.addEventListener("open", narrowQuery.fitSheet);
+  sheet.addEventListener("close", () => { narrowQuery.fitSheet(); crossDev.focus({ preventScroll: true }); });
+  createButton(crossDev, { onPress: () => { fit(); sheet.open(); } });
+
+  // 読めない・1 件も無いときは渡さない。何が起きたかは、合わせた画面が言う
+  const passLink = async (send) => {
+    fit();
+    if (!list.length) return undefined;
+    const result = await parts.sharePlaces.makeLink(list);
+    sheet.receiveLink(result);
+    return result.url && send(result.url);
+  };
+  const actions = {
+    code: async () => { fit(); if (sheet.askCode()) sheet.receiveCode(await parts.sharePlaces.issueCode(list)); },
+    send: () => passLink(shareUrl),
+    copy: () => passLink(copyUrl),   // 共有シートの「コピー」で貼っても開けないことがあるので、写す口を分ける
+  };
+  sheet.addEventListener("press", async ({ detail: { key } }) => {
+    let said;
+    try { said = await actions[key](); } finally { sheet.finish(key, said); }
+  });
 
   fit();
   narrowQuery.onWidthChange(fit);   // 行き先と字が幅で違う
-  sheet.start();
+  watchSheetHistory(sheet);
 
   // 受け取るのは受け取り画面だけ。同じ問いに答える画面が 2 つあると、片方だけ直る。
 

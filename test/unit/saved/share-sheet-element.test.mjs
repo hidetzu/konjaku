@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createShareSheetBehavior, defineShareSheet } from "../../../public/pages/saved/share-sheet-element.js";
+import { createShareSheetBehavior, defineShareSheet } from "../../../public/pages/saved/share-sheet.js";
 import { watchSheetHistory } from "../../../public/pages/watch-page.js";
 import { SHARE } from "../../../public/text/answer.js";
 
@@ -119,7 +119,7 @@ test("どの途中で外しても、時計を残さない。付け直すと、�
 });
 
 // ---- 要素。作り物の HTMLElement の上に、画面の HTML に在る id と data-say を並べる ----
-const html = readFileSync(new URL("../../../public/saved.html", import.meta.url), "utf8"), markup = html.slice(html.indexOf('<section class="card card--float code"'), html.indexOf("</section>", html.indexOf('id="code"')));
+const html = readFileSync(new URL("../../../public/saved.html", import.meta.url), "utf8"), markup = html.slice(html.indexOf("<konjaku-share-sheet "), html.indexOf("</konjaku-share-sheet>"));
 const defineInNode = (t) => {
   const defined = new Map(), page = { activeElement: null };
   const createPart = (id, say) => ({ id, dataset: { say }, hidden: /hidden/.test(markup.match(new RegExp(`id="${id}"[^>]*`))?.[0] ?? ""), textContent: "", closest() { return this; }, focus() { page.activeElement = this; } });

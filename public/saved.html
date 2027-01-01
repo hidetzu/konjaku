@@ -128,7 +128,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <div class="phoneVeil" id="phoneVeil" hidden></div>
 <!-- 別の端末に共有する板。先に渡し方を選ぶ。選ぶまで、何も送らない。
      字は answer.js の SHARE が持つ（data-say がその名）。合言葉は引換券であって、本人確認ではない。 -->
-<section class="card card--float code" id="code" tabindex="-1" hidden aria-labelledby="codeTitle">
+<konjaku-share-sheet class="card card--float code" id="code" tabindex="-1" hidden aria-labelledby="codeTitle">
   <h2 id="codeTitle" data-say="name"></h2>
   <button class="code__back" id="codeBack" type="button" hidden><span aria-hidden="true">← </span><span data-say="byHandoffCode"></span></button>
   <!-- 出せなかった・使えなくなった・出し直した知らせ。見出しのすぐ下に出す。空でも消さない（消すと、出たときに読み上げられないことがある）。 -->
@@ -152,7 +152,7 @@ document.addEventListener("DOMContentLoaded", function () {
       <p class="code__note" id="codeLeft"></p>
   </div>
   <button class="button button--wide button--dismiss code__close" id="codeClose" type="button" data-say="close"></button>
-</section>
+</konjaku-share-sheet>
 
 
 <link rel="modulepreload" fetchpriority="low" href="./application/place/url.js">
@@ -183,6 +183,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./pages/saved-page.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/saved-phone.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/saved/share-sheet.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/watch-page.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/escape-html.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/when.js">
