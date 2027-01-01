@@ -24,6 +24,9 @@ const PHOTOS = [[photos("ok"), "ok"], [photos("ok", "absent"), "ok"], [photos("o
   [{ state: "ok" }, "unreachable"], [{ eras: [] }, "unreachable"], [null, "unreachable"]];   // 年代の結果が無い、0 件、null
 const port = (given) => () => given === PENDING ? new Promise(() => {}) : given === THROWS ? Promise.reject(new Error("形が違う")) : Promise.resolve(given);
 
+// 「昔」は、明治期か写真の、どちらかが在れば在る。「無い」は、どちらも無いときだけ
+const pastOf = (...states) => ["ok", "pending", "unreachable"].find((state) => states.includes(state)) ?? "absent";
+
 test("見かたの状態は、資料ごとに決まる。読めない・途中を「無い」と言わない", async () => {
   let count = 0;
   for (const [landform, land] of [...LANDFORMS, ...LATE]) for (const [landCover, meiji] of [...LAND_COVERS, ...LATE]) for (const [history, photo] of [...PHOTOS, ...LATE]) {
@@ -33,7 +36,8 @@ test("見かたの状態は、資料ごとに決まる。読めない・途中�
     await new Promise(setImmediate);
     const states = Object.fromEntries(Object.entries(modes).map(([mode, { state }]) => [mode, state]));
     // 写真は、地形が届いてから頼む
-    assert.deepEqual(states, { map: "ok", land, meiji, photo: land === "pending" ? "pending" : photo }, `${land} ${meiji} ${photo}`);
+    const photoNow = land === "pending" ? "pending" : photo;
+    assert.deepEqual(states, { map: "ok", past: pastOf(meiji, photoNow), land, meiji, photo: photoNow }, `${land} ${meiji} ${photo}`);
     count++;
   }
   assert.equal(count, 1053);
@@ -42,8 +46,8 @@ test("見かたの状態は、資料ごとに決まる。読めない・途中�
 test("帯の状態は、1 つの見かたの見分けだけで決まる。ほかの見かたで替わらない", () => {
   const given = [[null, "pending"], [undefined, "pending"], ["ok", "ok"], ["absent", "absent"], ["unreachable", "unreachable"], ["まだ無い字", "unreachable"]];
   for (const [landform, wantedLand] of given) for (const [landCover, wantedMeiji] of given) for (const [photo, wantedPhoto] of given) {
-    const { map, land, meiji, photo: photoMode } = KonjakuModeBar.toModeStates({ landform, landCover, photo });
-    assert.deepEqual([map.state, land.state, meiji.state, photoMode.state], ["ok", wantedLand, wantedMeiji, wantedPhoto]);
+    const { map, past, land, meiji, photo: photoMode } = KonjakuModeBar.toModeStates({ landform, landCover, photo });
+    assert.deepEqual([map.state, past.state, land.state, meiji.state, photoMode.state], ["ok", pastOf(wantedMeiji, wantedPhoto), wantedLand, wantedMeiji, wantedPhoto]);
   }
 });
 
@@ -52,7 +56,7 @@ test("状態の字は、資料を読む所の字と同じ", () => {
 });
 
 test("何も届いていなければ、地図のほかは、どれも途中", () => {
-  const pending = { map: { state: "ok" }, land: { state: "pending" }, meiji: { state: "pending" }, photo: { state: "pending" } };
+  const pending = { map: { state: "ok" }, past: { state: "pending" }, land: { state: "pending" }, meiji: { state: "pending" }, photo: { state: "pending" } };
   for (const given of [undefined, {}, { landform: null, landCover: null, photo: null }]) assert.deepEqual(JSON.parse(JSON.stringify(KonjakuModeBar.toModeStates(given))), pending);
 });
 

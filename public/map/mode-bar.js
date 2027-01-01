@@ -28,7 +28,7 @@ const toModeStates = (availability = {}) => {
     const states = KonjakuModes.findReads(name).map((source) => stateOf(availability[AVAILABILITY_KEYS[source]]));
     return { state: [OK, PENDING, UNREACHABLE].find((state) => states.includes(state)) ?? ABSENT };
   };
-  return { map: { state: OK }, land: seatOf("land"), meiji: seatOf("meiji"), photo: seatOf("photo") };   // 地図は、いつも在る
+  return { map: { state: OK }, past: seatOf("past"), land: seatOf("land"), meiji: seatOf("meiji"), photo: seatOf("photo") };   // 地図は、いつも在る。meiji と photo は「昔」の中の物
 };
 
 // el      席（data-mode を持つ button）の入れ物

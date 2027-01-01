@@ -1,4 +1,5 @@
 // 実描画 — 答えの板。場所を移ったあとの板が、その場所を初めから開いた板と同じこと。待つあいだは、前の答えを丸ごと残すこと。
+import { pressSeat } from "../lib-map.mjs";
 import { NEXT_BASE, must } from "../lib.mjs";
 import { LANDFORM, LAND_COVER, createPlace } from "../fake/land.mjs";
 import { withFakeLand } from "../fake/open.mjs";
@@ -113,7 +114,7 @@ add("「近く」の見出しは、場所が替わるたびに 1 度ずつ読み
 
 add("「明治期」で近い昔の水面が見つかると、見出しをもう 1 度読み上げ、あとから境目が届いても消えない", 1280, async (page, replies) => {
   await replies.waitForEnd({ isHeldFine: true });
-  await chooseMode(page, "meiji"); await replies.waitForEnd({ isHeldFine: true });
+  await chooseMode(page, "past"); await replies.waitForEnd({ isHeldFine: true });
   const line = await page.textContent("#sub"), spoken = await spokenOf(page);
   must(line.startsWith("東へ"), `近い昔の水面が出ていない: ${line}`);
   must(spoken.at(-1)?.includes(line), `近い昔の水面を読み上げていない: ${JSON.stringify(spoken)}`);
@@ -170,10 +171,57 @@ CASES.push(withFakeLand({ ...UNREAD_LAND, places: [createPlace("地形を読め�
   async check(page, _requests, replies) {
     const PHOTO = "空中写真 1936–42（陸軍撮影）";
     await replies.waitForEnd({ isHeldFine: true }); await mustSpeak(page, [], "明治期を待つあいだ");
-    await page.click("#modes [data-mode=photo]"); await replies.waitForEnd({ isHeldFine: true });
+    await pressSeat(page, "photo", "写真"); await replies.waitForEnd({ isHeldFine: true });
     const last = await page.evaluate(() => spoken.at(-1)); must(last === `${PHOTO}。${AGAIN}`, `「写真」へ替えたあとの読み上げが違う: ${last}`);
     page.held.release(); await replies.waitForEnd();
     must(await page.evaluate(() => spoken.at(-1)) === last, "明治期が届いたら、また読んだ");
     return last;
+  },
+}));
+
+// どの組で何を出すかは、計算の検査が見る。ここでは、あとから届いた「写真が無い」で、画面が替わることを見る
+// 1 度読んだ場所の返事は、止められない。場面ごとに、場所を分ける
+const PAST = { ...LAND, photos: "ok", landform: LANDFORM.terrace }, NO_PHOTO = "この場所には、昔の空中写真が残っていません", UNREAD_COVER = "明治期の地図を、うまく読み込めませんでした";
+const PAST_PLACES = { "写真が在る場所": [START, PAST], "写真だけ無い場所": [NEXT, { ...PAST, photos: "absent" }], "写真が無く、明治期を読めない場所": [[35.6553, 140.0], { ...PAST, photos: "absent", landCover: { error: "serverError" } }], "ほかの写真だけ無い場所": [[35.6553, 140.2], { ...PAST, photos: "absent" }], "どちらも無い場所": [[35.6553, 140.1], { ...PAST, photos: "absent", landCover: "absent" }] };
+CASES.push(withFakeLand({ places: Object.entries(PAST_PLACES).map(([name, [point, land]]) => createPlace(name, point.join(), land)) }, {
+  name: "「昔」の写真を選んだまま、写真の無い場所へ移ると、あとから返事が届いても「調べています」は残らず、明治期に替わって、写真が無いと言う",
+  path: "/about", origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
+  async check(page, _requests, replies) {
+    const see = () => page.evaluate(() => ({ mode: document.getElementById("app").dataset.submode ?? document.getElementById("app").dataset.mode, answer: document.getElementById("gloss").textContent, notice: document.getElementById("say").textContent }));
+    const wrong = [];
+    const expect = async (when, mode, answer, notice) => { const now = await see(); if (now.mode !== mode || !now.answer.includes(answer) || now.notice !== notice) wrong.push(`${when}: ${JSON.stringify(now)}`); };
+    for (const [when, name, pressWhileWaiting, mode, answer, notice] of [
+      ["「地図」へ戻って移り、写真の返事の前に「昔」を押す", "写真だけ無い場所", "past", "meiji", WATER, NO_PHOTO],
+      ["写真を見たまま移る。明治期は読めない", "写真が無く、明治期を読めない場所", null, "meiji", UNREAD_COVER, NO_PHOTO],
+      ["明治期を見たまま移り、写真の返事の前に、残っている年代を押す", "ほかの写真だけ無い場所", "era", "meiji", WATER, NO_PHOTO],
+      ["写真を見たまま移る。どちらも無い", "どちらも無い場所", null, "map", "", "この場所には、昔の地図も空中写真もありません"],
+    ]) {
+      await page.goto(`${NEXT_BASE}/?ll=${START}`, { waitUntil: "domcontentloaded" }); await replies.waitForEnd();
+      await pressSeat(page, "photo", "写真"); await replies.waitForEnd();
+      if (pressWhileWaiting === "past") await chooseMode(page, "map");
+      if (pressWhileWaiting === "era") await pressSeat(page, "meiji", "明治期");
+      await replies.waitForEnd();
+      const photos = replies.hold("photos");
+      await pressHere(page, PAST_PLACES[name][0]); await replies.waitForEnd({ isHeldFine: true });
+      if (pressWhileWaiting === "past") await chooseMode(page, "past");
+      if (pressWhileWaiting === "era") await page.locator("#eras .era[data-era='1945']").press("Enter");
+      await replies.waitForEnd({ isHeldFine: true });
+      if (pressWhileWaiting) await expect(`${when}（返事の前）`, "photo", "調べています", "");
+      photos.release(); await replies.waitForEnd();
+      await expect(when, mode, answer, notice);
+    }
+    must(!wrong.length, wrong.join(" ／ "));
+    return "4 通り";
+  },
+}));
+CASES.push(withFakeLand({ places: [createPlace("明治期だけ無い場所", START.join(), { ...PAST, landCover: "absent" })] }, {
+  name: "明治期の返事の前に「昔」を押すと、あとから無いと分かっても、写真には替えず、明治期が無いと言う",
+  path: `/?ll=${START}`, origin: NEXT_BASE, viewport: { width: 1280, height: 800 },
+  async setup(page, replies) { page.held = replies.hold("landCover.findAt"); },
+  async check(page, _requests, replies) {
+    await replies.waitForEnd({ isHeldFine: true }); await chooseMode(page, "past"); await settleTo(page, replies, "調べています", { isHeldFine: true });
+    page.held.release(); await settleTo(page, replies, "明治期の地図の範囲の外です");
+    const shown = await page.getAttribute("#app", "data-submode"); must(shown === "meiji", `押した明治期が、${shown} に替わった`);
+    return await page.textContent("#gloss");
   },
 }));

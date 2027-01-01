@@ -71,7 +71,8 @@ const flow = (events) => {
       return press.isSecond ? "2 回目" : "";
     }
     if (kind === "離す") { const { press: next, action } = releaseMap(press, { id, isTap }); press = next; return action; }
-    if (kind === "引き終わる") { press = rememberSpot(press, null); return ""; }
+    if (kind === "引き終わる") { press = rememberSpot(press, []); return ""; }
+    if (kind === "ボタンが消える") { press = rememberSpot(press, [{ x: 300, y: 200, t: 0 }, { x: 100, y: 200, t: 0 }]); return ""; }
     if (kind === "取り上げ") { const next = cancelTouch(press, id), isMine = next !== press; press = next; return isMine ? "止める" : ""; }
     return isClickTaken(press, { isByKeyboard }) ? "渡さない" : "渡す";
   });
@@ -88,6 +89,7 @@ for (const [name, events, expected] of [
   ["引いて、同じ所をすぐ押す", [DOWN, ["引き終わる"], ["離す", { isTap: false }], ["触れる", { t: 100 }], UP], ["", "", "none", "", "select"]],
   ["取り上げられる", [DOWN, ["取り上げ", { id: 2 }], ["取り上げ"], UP, CLICK], ["", "", "止める", "none", "渡す"]],
   ["離さず外れて、次を押す", [DOWN, ["触れる", { x: 100, t: 900 }], UP], ["", "", "select"]],
+  ["見かたを替えて消えたボタンの所を、すぐ押す", [["ボタンが消える"], ["触れる", { x: 300, t: 100 }], UP, ["触れる", { x: 100, t: 400 }], UP, ["触れる", { x: 100, t: 600 }], UP], ["", "2 回目", "none", "2 回目", "none", "", "select"]],
   ["メニューか文字盤を閉じるために押す", [["触れる", { isToClose: true }], UP, CLICK], ["", "close", "渡さない"]],
   ["地図を押してすぐ、板の同じ所を押す", [DOWN, UP, ["触れる", { t: 100, ...BOARD }], CLICK], ["", "select", "2 回目", "渡さない"]],
   ["地図を押して、間を置いて板を押す", [DOWN, UP, ["触れる", { t: 600, ...BOARD }], CLICK], ["", "select", "", "渡す"]],
