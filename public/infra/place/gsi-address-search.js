@@ -1,14 +1,12 @@
 // 国土地理院の住所検索に聞く、ただ 1 か所。住所（URL）も、ここだけが持つ。
-//   1 回の検索で頼むのは 1 回。読めなければもう 1 回だけ頼む。時間切れのときは、待たせるだけなので頼み直さない。
 //
 // 環境: ブラウザと Node。import で読む。まだ import していない側には、globalThis.KonjakuGsiAddressSearch
 
 import * as KonjakuAnswerType from "../../domain/answer.js";
-import * as KonjakuErrorCode from "../../domain/error-code.js";
 import * as KonjakuAddressCandidates from "../../domain/place/address-candidates.js";
 import * as KonjakuPoint from "../../domain/point/point.js";
 
-const { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode, { selectAddressCandidates } = KonjakuAddressCandidates, { createPoint } = KonjakuPoint;
+const { createAnswer } = KonjakuAnswerType, { selectAddressCandidates } = KonjakuAddressCandidates, { createPoint } = KonjakuPoint;
 
 const API = "https://msearch.gsi.go.jp/address-search/AddressSearch?q=";
 // 返事の dataSource。凡例は公開されていないので、返った中身を見て付けた。無い物は住所
@@ -19,10 +17,12 @@ const toPlace = (feature) => {
   return { title: title ?? "", type: dataSource ? TYPES[dataSource] ?? "other" : "address", cityCode: addressCode || "", point: createPoint({ lon, lat }) };
 };
 
-// 位置のおかしい物は、点が null のまま残す
+// 位置のおかしい物は出さない。1 件も残らなければ、「見つからない」ではなく、返事を読めていない
 const toPlaces = (reply) => {
   if (!Array.isArray(reply)) throw new TypeError("not a list");
-  return reply.map(toPlace);
+  const places = reply.map(toPlace).filter(({ point }) => point);
+  if (reply.length && !places.length) throw new TypeError("no position");
+  return places;
 };
 
 /**
@@ -32,15 +32,9 @@ const toPlaces = (reply) => {
  */
 const createGsiAddressSearch = ({ readOutside }) => {
   const searchAddress = async (query) => {
-    const request = () => readOutside(API + encodeURIComponent(query), { source: "addressSearch", parse: toPlaces });
-    const answer = (fields) => createAnswer({ source: "addressSearch", ...fields });
-    let found = await request();
-    if (found.state !== "ok" && found.errorCode !== ERROR_CODE.timeout) found = await request();
+    const source = "addressSearch", found = await readOutside(API + encodeURIComponent(query), { source, parse: toPlaces });
     if (found.state !== "ok") return found;
-    if (!found.value.length) return answer({ reason: "noMatch" });
-    // 位置のおかしい物は出さない。1 件も残らなければ、「見つからない」ではなく、返事を読めていない
-    const places = found.value.filter(({ point }) => point);
-    return answer(places.length ? { value: selectAddressCandidates(places, query) } : { errorCode: ERROR_CODE.badResponse });
+    return createAnswer({ source, ...(found.value.length ? { value: selectAddressCandidates(found.value, query) } : { reason: "noMatch" }) });
   };
 
   return { searchAddress };

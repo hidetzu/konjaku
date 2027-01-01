@@ -22,6 +22,7 @@ import { readOutsideWith } from "../lib.mjs";
 const TABLE = JSON.parse(readFileSync(new URL("../../../public/data/landform.json", import.meta.url), "utf8"));
 const POINT = { lon: 139.7967, lat: 35.6553 }, AT = "35.6553,139.7967", ERA = "1961", PADDY = [251, 247, 176];
 const NEAR = { northWest: { lon: 139.794, lat: 35.657 }, southEast: { lon: 139.799, lat: 35.653 } };
+const FAR_AND_WIDE = { northWest: { lon: 139.785, lat: 35.66 }, southEast: { lon: 139.805, lat: 35.65 } };   // 粗い地図でも、2 枚以上に掛かる広さ
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // 紙と絵。塗った色を画素で返す
@@ -47,7 +48,7 @@ const openReal = (respond) => {
   const readImage = (url, source) => readOutside(url, { source, as: "json", parse: (color) => color, isNotFound: ({ status }) => status === 404 });
   const readPixels = (color, { size }) => Array.from({ length: size * size }, (_, i) => (color === "むら" ? [i % 200, 90, 90, 255] : color)).flat();
   const images = { tilesUrl: "https://cyberjapandata.gsi.go.jp/xyz", readImage, readPixels };
-  return withShapeCheck("本物", { landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ tilesUrl: images.tilesUrl, readOutside }), ground: createGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }),
+  return withShapeCheck("本物", { landforms: createGsiLandform({ readOutside }), landCovers: createGsiLandCover(images), photos: createGsiPhotos(images), elevation: createGsiElevation({ ...images, readOutside }), ground: createGround({ readOutside }), addresses: createGsiAddressSearch({ readOutside }),
     monuments: createMonuments({ readOutside }), walks: createWalks({ readOutside }) });
 };
 const createFakes = () => withShapeCheck("作り物", { landforms: createFakeLandforms(TABLE), landCovers: createFakeLandCovers(createCanvas), photos: createFakePhotos(), elevation: createFakeElevation(), ground: createFakeGround(), addresses: createFakeAddresses(), monuments: createFakeList("monuments"), walks: createFakeList("walks") });
@@ -81,7 +82,7 @@ for (const [name, respond, given, state, errorCode] of GONE) {
       const more = { "標高": await elevation.findAt(POINT), ...(state === "unreachable" && await readGround(ground)) };
       for (const [part, answer] of Object.entries(more)) assert.deepEqual([answer.state, answer.errorCode, answer.value], [state, errorCode, null], `${who}・${part}`);
       if (state === "absent") assert.deepEqual(Object.keys(found["明治期"].evidence), ["tile"], who);
-      for (const [part, read] of [["地形", (onMap) => landforms.readWithin(NEAR, "detailed", { signal: NEVER, onMap })], ["明治期", (onMap) => landCovers.readWithin(NEAR, { signal: NEVER, onMap })]]) {
+      for (const [part, read] of [["地形", (onMap) => landforms.readWithin(NEAR, "detailed", { signal: NEVER, onMap })], ["明治期", (onMap) => landCovers.readWithin(NEAR, { signal: NEVER, onMap })], ["標高", (onMap) => elevation.readWithin(NEAR, { zoom: 16, signal: NEVER, onMap })]]) {
         const { maps, result } = await collect(read);
         assert.deepEqual(result, { state: "ok", errorCode: null }, `${who}・${part}`);
         assert.ok(maps.length && maps.every((map) => map.state === state && map.errorCode === errorCode), `${who}・${part}`);
@@ -131,6 +132,19 @@ test("明治期: 読めた・色が無い・凡例に無い色。1 枚の番号�
   }
 });
 
+test("標高の範囲: 1 枚の範囲と、画素ごとの高さが同じ。見せる地図が細かくても、在る中でいちばん細かい地図を読む", async () => {
+  for (const [color, given, height] of [[[0, 4, 210, 255], 12.34, 12.34], [[255, 254, 212, 255], -3, -3], [[0, 0, 0, 255], 0, 0], [[128, 0, 0, 255], { empty: "noValue" }, NaN]]) for (const [zoom, count] of [[16, 4], [14, 4], [13, 2]]) {
+    const bounds = [];
+    for (const [who, { elevation }] of both(reply(color), { reach: 9000, elevation: given })) {
+      const { maps, result } = await collect((onMap) => elevation.readWithin(FAR_AND_WIDE, { zoom, signal: NEVER, onMap }));
+      assert.deepEqual([result, maps.length], [{ state: "ok", errorCode: null }, count], `${who}・${zoom}`);
+      assert.ok(maps.every(({ state, source, value: { heights } }) => state === "ok" && source === "elevation" && heights.length === 256 * 256 && heights.every((one) => Object.is(one, Math.fround(height)))), `${who}・${color}`);
+      bounds.push(plain(maps.map(({ value }) => value.bounds)).sort((a, b) => a.northWest.lon - b.northWest.lon || a.northWest.lat - b.northWest.lat));
+    }
+    assert.deepEqual(bounds[1], bounds[0]);
+  }
+});
+
 test("写真: 写っている・白紙。住所は、組み立てられる形", async () => {
   for (const [image, given, state, reason] of [["むら", "ok", "ok", null], [[255, 255, 255, 255], { empty: "blank" }, "empty", "blank"]]) for (const [who, { photos }] of both(reply(image), { photos: given })) {
     const { value, evidence, ...answer } = await photos.findAt(POINT, ERA);
@@ -140,8 +154,8 @@ test("写真: 写っている・白紙。住所は、組み立てられる形", 
 });
 
 test("範囲で読む口: 止めたら、もう渡さない", async () => {
-  for (const [who, { landforms, landCovers }] of both((url) => (url.includes("swale") ? reply([...PADDY, 255]) : facesOf("10301"))(), { landform: 10301, landCover: PADDY })) {
-    for (const read of [(options) => landforms.readWithin(NEAR, "detailed", options), (options) => landCovers.readWithin(NEAR, options)]) {
+  for (const [who, { landforms, landCovers, elevation }] of both((url) => (/swale|dem_png/.test(url) ? reply([...PADDY, 255]) : facesOf("10301"))(), { landform: 10301, landCover: PADDY, elevation: 3 })) {
+    for (const read of [(options) => landforms.readWithin(NEAR, "detailed", options), (options) => landCovers.readWithin(NEAR, options), (options) => elevation.readWithin(FAR_AND_WIDE, { zoom: 14, ...options })]) {
       const stop = new AbortController(); let told = 0;
       await read({ signal: stop.signal, onMap: () => { told++; stop.abort(); } });
       assert.equal(told, 1, who);

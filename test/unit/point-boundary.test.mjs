@@ -115,7 +115,7 @@ const openDeep = async (query, isDone, kept = {}, reply = () => null) => {
   // 入口の形のまま動かす。まわりの画面の部品だけは読まない
   const screens = ["pages/theme.js", "pages/back.js", "pages/menu.js", "pages/saved-count.js", "entries/deep-entry.js", "infra/measure/measure-send.js"];
   const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), {
-    ...TEXT, URL, URLSearchParams, AbortSignal, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
+    ...TEXT, URL, URLSearchParams, AbortSignal, performance, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
     sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),
     fetch: async (url) => {
@@ -168,7 +168,7 @@ test("くわしく画面は、明治期を読めなければ読み直し、そ�
   const { asked } = await openDeep("?ll=35.655285,139.796705", (got) => got.asked.filter(isPhoto).length >= 7, {}, async (url, all) => {
     if (isPhoto(url)) log.push("写真");
     if (!isLandCover(url)) return null;
-    if (all.filter(isLandCover).length === 1) throw new Error("切れた");
+    if (all.filter(isLandCover).length === 1) throw Object.assign(new Error("時間切れ"), { name: "TimeoutError" });   // 読む口が、自動では頼み直さないわけ
     await new Promise((done) => setTimeout(done, 60));
     log.push("読み直しが終わった");
     return null;
@@ -180,7 +180,7 @@ test("くわしく画面は、明治期を読めなければ読み直し、そ�
 const createIndexPart = (name, reply = () => null) => {
   const lines = readFileSync(new URL("../../public/entries/index-entry.js", import.meta.url), "utf8").split("\n").filter((line) => /^(?:const |KonjakuMapWiring\.start\()/.test(line)), asked = [];
   let given = null;
-  const page = loadScript([...filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("infra/")) && f !== "infra/measure/measure-send.js"), "pages/map-wiring.js"], { ...TEXT, URL, AbortSignal, console, setTimeout, clearTimeout,
+  const page = loadScript([...filesOf("index.html").filter((f) => (f.startsWith("application/") || f.startsWith("infra/")) && f !== "infra/measure/measure-send.js"), "pages/map-wiring.js"], { ...TEXT, URL, AbortSignal, console, performance, setTimeout, clearTimeout,
     KonjakuTop: { start: (parts) => { given = parts; } }, KonjakuStar: {},
     sessionStorage: createStore(), localStorage: createStore(), location: { search: "" }, fetch: async (url) => { asked.push(String(url)); return await reply(String(url)) ?? new Response("{}", { status: 404 }); } });
   runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")} })()`, page);

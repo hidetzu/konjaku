@@ -241,7 +241,6 @@ head("6. 外部リンク");
     const removed = ["docs/" + "sync-api.md", "docs/" + "DOMAIN.md"];
     const rest = new Map([
       ["public/infra/land.js", "画面の組み直しと重なるので、そのあとで直す"],
-      ["public/pages/saved-page.js", "同上"],
       ["public/text/words.js", "同上"],
       ["test/render/saved/share.mjs", "同上"],
       ["test/render/take.mjs", "同上"],

@@ -38,9 +38,7 @@ const SOURCES = {
   monuments: { open: (readOutside) => page.KonjakuMonument.createMonuments({ readOutside }).readAll, on404: ["unreachable", "badResponse"], good: reply(readData("monument/all.json")), count: () => 1 },
   walks: { open: (readOutside) => page.KonjakuWalk.createWalks({ readOutside }).readAll, on404: ["unreachable", "badResponse"], good: reply(readData("walk.json")), count: () => 1 },
   addressSearch: { open: (readOutside) => () => page.KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside }).searchAddress(WORD), on404: ["unreachable", "badResponse"],
-    good: reply([{ properties: { title: "東京都江東区深川" }, geometry: { coordinates: [139.8, 35.67] } }]), value: [{ title: "東京都江東区深川", point: { lon: 139.8, lat: 35.67 } }],
-    // 時間切れのほかは、もう 1 回だけ頼む
-    count: (errorCode) => (errorCode === "timeout" ? 1 : 2) },
+    good: reply([{ properties: { title: "東京都江東区深川" }, geometry: { coordinates: [139.8, 35.67] } }]), value: [{ title: "東京都江東区深川", point: { lon: 139.8, lat: 35.67 } }], count: () => 1 },
 };
 const REPLIES = [
   ["404", reply("{}", 404), null],
@@ -142,9 +140,16 @@ test("標高の控え: 形は前と同じ。読めなかった物は控えない
   assert.deepEqual(await keep({ state: "unreachable", value: null, evidence: null }), { kept: {}, asked: 2 });
 });
 
-test("住所: 0 件は「当てはまる物が無い」。頼み直さない", async () => {
-  const { asked, readOutside } = openWith(() => reply([])), { state, reason, errorCode } = await SOURCES.addressSearch.open(readOutside)();
-  assert.deepEqual([state, reason, errorCode, asked.length], ["empty", "noMatch", null, 1]);
+test("住所: 0 件は「当てはまる物が無い」。覚えて、もう頼まない", async () => {
+  const { asked, readOutside } = openWith(() => reply([])), search = SOURCES.addressSearch.open(readOutside), { state, reason, errorCode } = await search();
+  assert.deepEqual([state, reason, errorCode, (await search()).state, asked.length], ["empty", "noMatch", null, "empty", 1]);
+});
+
+test("住所: 位置が 1 件もおかしくない物でなければ、読めない形。覚えないので、次に探せば頼み直す", async () => {
+  const place = (coordinates) => ({ properties: { title: "東京都江東区深川" }, geometry: { coordinates } });
+  const { asked, readOutside } = openWith((url, n) => reply([place([999, 35]), ...(n === 1 ? [] : [place([139.8, 35.67])])])), search = SOURCES.addressSearch.open(readOutside);
+  assert.equal((await search()).errorCode, "badResponse");
+  assert.deepEqual([(await search()).value.length, asked.length], [1, 2]);
 });
 
 test("住所: 断られたら番号を、形が違えば形のことを言う", async () => {

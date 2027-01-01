@@ -17,6 +17,7 @@
 
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuViewPlace from "../application/land/view-place.js";
+import * as KonjakuModes from "../application/place/modes.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuFind from "../application/place/find-place.js";
 import * as KonjakuPosition from "../application/position.js";
@@ -109,7 +110,8 @@ const start = (parts) => {
   const initial = KonjakuSelectPlace.startPlace({ remembered, linked, ll: openedLl, navigationType, modeNames, wasOnList: wasOnList() });
   // 狭い幅の、板の高さと見かた（下の「狭い幅の板」）。
   let heightMode = initial.isAnswerOpen ? "hint" : "map";
-  let currentMode = initial.mode;
+  let selection = KonjakuModes.selectByModeName(KonjakuModes.START_SELECTION, initial.mode);   // 見かたと、その中で最後に選んだ物
+  const modeName = () => KonjakuModes.toModeName(selection), isMeijiMode = () => modeName() === "meiji", isPhotoMode = () => modeName() === "photo";
   // 地図の真ん中。正本は、ここ 1 つ
   const camera = KonjakuPosition.createCamera({ point: initial.place.point,
     toPixel: ({ lon, lat }) => ({ x: lon2px(lon), y: lat2px(lat) }), toPoint: ({ x, y }) => ({ lon: px2lon(x), lat: px2lat(y) }) });
@@ -124,7 +126,7 @@ const start = (parts) => {
   const namePin = () => pin.setAttribute("aria-label", KonjakuAnswer.WHERE[place.origin]);
 
   function memorize() {
-    const text = KonjakuSelectPlace.describeMemory({ place: placeAt(place.origin), ll: openedLl, mode: currentMode, isAnswerOpen: heightMode !== "map", isFromMemory: initial.isFromMemory });
+    const text = KonjakuSelectPlace.describeMemory({ place: placeAt(place.origin), ll: openedLl, mode: modeName(), isAnswerOpen: heightMode !== "map", isFromMemory: initial.isFromMemory });
     if (text !== null) parts.writePlaceMemory(text);
   }
   if (!initial.isFromMemory) memorize();
@@ -263,7 +265,7 @@ const start = (parts) => {
   function placeBorder(view) {
     //   狭い幅で説明を上げていないときは、1 行が出ていないので、印も出さない（意味の分からない輪を残さない）。
     const border = shown?.border?.value;
-    const isShown = !!border && !era && !edgeEl.hidden && !(isNarrow && heightMode !== "more") && currentMode !== "meiji" && currentMode !== "near";
+    const isShown = !!border && !era && !edgeEl.hidden && !(isNarrow && heightMode !== "more") && !isMeijiMode() && selection.mode !== "near";
     const copyTo = (point) => KonjakuPosition.toScreen(view, [lon2px(point.lon), lat2px(point.lat)]), [x, y] = isShown ? copyTo(border.point) : [];
     ringMark?.update(isShown ? { here: copyTo(shown.point), avoid: markSpots(), floating: boxes(floating), selection: null, landmark: [], nearby: [{ id: "border", kind: "border", x, y }] } : null);
   }
@@ -494,7 +496,7 @@ const start = (parts) => {
   // 色 1 つを 1 行にまとめる。36 区分を 7 色で塗るので、同じ色の中の違いは、地図では見分けられない。
   //   区分ごとに行を分けると、見分けられるように見える。「ここ」は、呼ぶ側が先頭に置く。
   //   「明治期」のときは、資料の色と、明治期の区分。
-  const colorOf = (nm) => currentMode === "meiji" ? `rgb(${Konjaku.SWALE.find((c) => c.name === nm)?.rgb.join()})` : paint(nm);
+  const colorOf = (nm) => isMeijiMode() ? `rgb(${Konjaku.SWALE.find((c) => c.name === nm)?.rgb.join()})` : paint(nm);
   const classHere = () => placeText().here;
   const byColor = (nameList) => {
     const namesByColor = new Map(), here = classHere();
@@ -502,13 +504,13 @@ const start = (parts) => {
     return [...namesByColor].map(([c, name]) => `<li class="${name.includes(here) ? "here" : ""}"><i style="--paint:${c}"></i><span>`
       + name.map((nm) => (nm === here ? `<b>${esc(nm)}<span class="here__mark">（ここ）</span></b>` : esc(nm))).join("、") + "</span></li>").join("");
   };
-  const unreadNote = () => (currentMode === "meiji" ? KonjakuAnswer.meijiGapNote : KonjakuAnswer.landformUnread)(missing === "一部");
+  const unreadNote = () => (isMeijiMode() ? KonjakuAnswer.meijiGapNote : KonjakuAnswer.landformUnread)(missing === "一部");
   function drawLegend() {
     // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
     const note = missing && !(!(isNarrow && heightMode === "map") && missing === "全部" && placeText().isHeadUnread) ? `<li class="legend__miss">${esc(unreadNote())}</li>` : "";
     // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
     if (!sheet.hidden && isPainted) { listClasses(); explainBlank(); }
-    if (currentMode === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
+    if (selection.mode === "near") return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
     if (!seen.size) { legendEl.innerHTML = note; return; }
     // ⚠ **いちばん狭い幅では 2 種まで**（2026-09-06。Owner 判断。⚠ 絵を並べて決めた）。
     //   ⚠ **3 種だと凡例が 2 段になり、⚠ 板が画面の 47%・見える地図が 177px まで落ちる。**
@@ -543,16 +545,15 @@ const start = (parts) => {
     $("sheetClose").focus();
   }
   // 一覧の中に居た人だけ、外へ戻す。戻る先の「ほか n 種」は、動いた先で消えていることがある
-  function closeSheet() {
+  function closeSheet(returnFocus = legendEl.querySelector(".legend__more button")) {
     const hadFocusInside = sheet.contains(document.activeElement);
     sheet.hidden = true;
     if (!hadFocusInside) return;
-    const returnFocus = legendEl.querySelector(".legend__more button");
     if (returnFocus?.offsetParent) return returnFocus.focus();
     card.tabIndex = -1;
     card.focus();
   }
-  $("sheetClose").addEventListener("click", closeSheet);
+  $("sheetClose").addEventListener("click", () => closeSheet());
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { closeSheet(); e.preventDefault(); } });
 
   const edgeEl = $("edge"), edgeText = $("edgeText");
@@ -567,9 +568,10 @@ const start = (parts) => {
   const isNarrowWidth = () => !getComputedStyle(fold, "::before").content.includes("open");
   let isNarrow = isNarrowWidth();         // 板が、下から上がる形か
   let isPending = true;   // いまの場所の答えが、まだ出ていない
-  const paintTarget = () => currentMode === "land" || currentMode === "meiji" ? currentMode : "";
+  const paintTarget = () => selection.mode === "land" || isMeijiMode() ? modeName() : "";
 
   function switchHeight(h) {
+    if (h === "more" && !sheet.hidden) closeSheet(tallBtn);   // 説明を上げると、一覧の入る高さが残らない。開いた口も消えるので、つまみへ戻す
     heightMode = h;
     app.dataset.tall = h; drawSave();
     tallBtn.setAttribute("aria-expanded", String(h === "more"));
@@ -613,9 +615,9 @@ const start = (parts) => {
 
   function switchMode(m) {
     // 保存した直後の 1 行は、役目を終えている。残すと、小さい画面で答えの段を押し下げる。元に戻す口と、できなかった知らせは残す
-    if (m !== currentMode && drawnNotice.kind === "saved") { savePlace.dropSaved(); drawNotice({ kind: "quiet" }); }
+    if (m !== modeName() && drawnNotice.kind === "saved") { savePlace.dropSaved(); drawNotice({ kind: "quiet" }); }
     const prevSaveRect = isNarrow && saveBtn.checkVisibility() ? saveBtn.getBoundingClientRect() : null;
-    currentMode = m;
+    selection = KonjakuModes.selectByModeName(selection, m);
     app.dataset.mode = m; seatSave();
     bar.select(m);
     guidance = ""; restate();
@@ -636,14 +638,12 @@ const start = (parts) => {
     if (prevSaveRect && saveBtn.getBoundingClientRect().top !== prevSaveRect.top) press = KonjakuTap.rememberSpot(press, { x: prevSaveRect.x + prevSaveRect.width / 2, y: prevSaveRect.y + prevSaveRect.height / 2, t: performance.now() });
   }
   // 下地に色を重ねるか、色を抜くと、川や海の青が沈む。そのあいだだけ、水の所をすぐ上に出し直す
-  const showWaterLayer = () => basemap.setWaterVisible(currentMode === "land" ? basemap.surface : heightLayer.firstChild?.checkVisibility() ? heightLayer : null);
+  const showWaterLayer = () => basemap.setWaterVisible(selection.mode === "land" ? basemap.surface : heightLayer.firstChild?.checkVisibility() ? heightLayer : null);
   // 「写真」を選んでいるあいだ、出す年代を決める。
   //   場所を替えても、選んだ年代のまま。その年代が残っていない所では、いちばん古いもの。
   //   まだ分からないうちは、前の帯と年代を出したままにする（消して、また出さない）。
-  let selectedEra = null;
-  const isPhotoMode = () => currentMode === "photo";
   const hasPhotoAnswer = () => isPhotoMode() && !!mode?.photo.state && mode.photo.state !== "pending";
-  const findEraNow = () => (hasPhotoAnswer() ? KonjakuEraNames.findEraToShow(photoHistory, selectedEra) : null);
+  const findEraNow = () => (hasPhotoAnswer() ? KonjakuEraNames.findEraToShow(photoHistory, selection.eraKey) : null);
   function syncPhoto() {
     if (!hasPhotoAnswer()) return;
     const next = findEraNow();
@@ -694,7 +694,7 @@ const start = (parts) => {
     avoid: markSpots,
     onNamesShown: (landmark) => basemap.excludeMarkNames(landmark.map((s) => ({ sentence: s.name, x: lon2px(s.lon), y: lat2px(s.lat) }))),
     loadReadMonuments: parts.loadReadMonuments, loadReadWalks: parts.loadReadWalks,
-    changed: () => { reportToBar(); if (currentMode === "near") { drawPlace(); nearby.redraw(); } },
+    changed: () => { reportToBar(); if (selection.mode === "near") { drawPlace(); nearby.redraw(); } },
   });
 
   // 帯のすぐ上の 1 行。出すのは 1 つだけで、断り → 無いこと → 案内 の順。
@@ -739,7 +739,7 @@ const start = (parts) => {
     if (isNarrow !== (seats === stacked.lastElementChild)) isNarrow ? stacked.append(seats) : stacked.prepend(seats);
     if (before === isNarrow) return;
     if (isNarrow) switchHeight("map");
-    switchMode(currentMode);
+    switchMode(modeName());
   };
   fitToWidth();
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
@@ -774,8 +774,8 @@ const start = (parts) => {
   // ---- 答えの板 ----
   // 板に出す字。出す物は、答えと見かただけで決まる。まだのうちは、前から出ている写真の年代を言わない
   const viewNow = (eraKey = shown && era ? era.key : null) => KonjakuViewPlace.viewPlace({
-    answer: shown, origin: shown?.origin ?? askedOrigin, mode: currentMode, eraKey, availability: { photo: shown && mode.photo.state },
-    nearbyLead: currentMode !== "near" || nearby.answer() === null ? null : { text: nearby.answer(), isLoading: nearby.isLoading() },
+    answer: shown, origin: shown?.origin ?? askedOrigin, mode: modeName(), eraKey, availability: { photo: shown && mode.photo.state },
+    nearbyLead: selection.mode !== "near" || nearby.answer() === null ? null : { text: nearby.answer(), isLoading: nearby.isLoading() },
   });
   const placeText = () => KonjakuHeadline.toPlaceText(viewNow());
   const introduce = () => { kickText.textContent = placeText().origin; };
@@ -841,7 +841,7 @@ const start = (parts) => {
     if (placeText().retry && !prevRetry) showFinding(KonjakuFind.failLand(KonjakuFind.startPlaceAnswer(finding)));   // 読み上げるのは、見出しと一緒に drawPlace
     drawPlace();
     if (isNewPlace) mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
-    if (isNewPlace || (currentMode === "meiji" && found.landCover !== before.landCover)) drawLegend();   // どれが「ここ」か
+    if (isNewPlace || (isMeijiMode() && found.landCover !== before.landCover)) drawLegend();   // どれが「ここ」か
     if (isNewPlace || found.border !== before.border) placeBorder(viewport);
     if (found.border?.value && !before?.border?.value && !ringMark) nearby.loadRingMark(edgeMark).then((v) => { ringMark = v; placeBorder(viewport); }, () => {});
     // 足元の判定が出た。その場所は送らない。出どころだけ送る
@@ -879,8 +879,8 @@ const start = (parts) => {
     }).join("");
     for (const b of erasEl.querySelectorAll(".era"))
       b.addEventListener("click", () => {
-        selectedEra = b.dataset.era;
-        setEra(remaining.find((e) => e.key === selectedEra));
+        selection = KonjakuModes.selectEra(selection, b.dataset.era);
+        setEra(remaining.find((e) => e.key === b.dataset.era));
         guidance = ""; restate(); fitBar(); speakEra(era);
       });
     syncPhoto();
@@ -1074,7 +1074,7 @@ const start = (parts) => {
     showFinding(KonjakuFind.chooseMark(finding));
     if (mark.kind === "ここ") { raise(); return; }
     if (isNarrow && heightMode !== "more") switchHeight("more");
-    const isNearMode = currentMode === "near", row = isNearMode ? nearby.selectRow(mark.id) : edgeEl;
+    const isNearMode = selection.mode === "near", row = isNearMode ? nearby.selectRow(mark.id) : edgeEl;
     if (!isNearMode) edgeEl.setAttribute("aria-current", "true");
     announce(row.innerText);
     // 送るのは板。背の低い広い画面だけは、見かたのボタンごと送る（top-wide.css）。広い幅は、下に留めた 3 つのボタンの上までが見える所
@@ -1140,9 +1140,9 @@ const start = (parts) => {
 
   // 重ねると名が出る。大事なことは、板と一覧が言う。ここは、同じ字をもう 1 度見せるだけ。
   mapHint = createMapHint(map, {
-    isEnabled: () => !isNarrow, getView: () => [viewport.left, viewport.top, viewport.w, viewport.h, currentMode, era?.key].join(),
+    isEnabled: () => !isNarrow, getView: () => [viewport.left, viewport.top, viewport.w, viewport.h, modeName(), era?.key].join(),
     getMarks: visibleMarks, getObstacles: () => [...markSpots(), ...boxes(floating)],
-    describeMark: (mark) => (mark.kind === "ここ" ? null : currentMode === "near" ? nearby.describeMark(mark) : { name: edgeText.textContent }),
+    describeMark: (mark) => (mark.kind === "ここ" ? null : selection.mode === "near" ? nearby.describeMark(mark) : { name: edgeText.textContent }),
     colorNameAt: ({ x, y }) => (isPainted && paintTarget() && !era ? paintedNameAt(...KonjakuPosition.toGround(viewport, [x, y])) : ""),
   });
 
@@ -1224,7 +1224,7 @@ const start = (parts) => {
   //   「近く」は mapHint より前。重ねた所の名は、動いたあとの印の所を読む。出典は、ここまでに出た物を見て決める（写真は、敷いたあとに自分で呼ぶ）。
   for (const listener of [(view) => basemap.render({ ...view, photoMode: !!era }), placeBorder, () => nearby.render(), () => mapHint.sync(), announceCredit]) position.onView(listener);
 
-  if (currentMode !== "map") switchMode(currentMode);
+  if (selection.mode !== "map") switchMode(modeName());
   switchHeight(heightMode);
   restate();
   if (heightMode !== "map") showLoading();

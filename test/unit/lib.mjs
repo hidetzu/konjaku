@@ -66,6 +66,9 @@ export const loadScript = (files, globals = {}) => {
 /** 偽の返事 1 つ。中身は json でも blob でも読める。 */
 export const createReply = (body, status = 200) => ({ status, ok: status === 200, json: async () => body, blob: async () => body });
 
+/** 読む口の時計。自動でもう一度頼む前に待たず、すぐ進む。時間そのものは、読む口の検査が見る。器に渡す。 */
+export const QUICK_RETRY = { performance: { now: () => 0 }, setTimeout: (run) => { setImmediate(run); } };
+
 /** 外から読む口を、偽の返事につなぐ。区分の表と、ほかの住所は、別の関数で答える。page は loadScript の返りで、その口を読んだもの。 */
 export const createFakeOutside = (page, { table, fetch, timeoutMs = 8000 }) =>
   page.KonjakuOutsideReader.createOutsideReader({ timeoutMs, fetch: async (url, options) => (url === "./data/landform.json" ? table : fetch)(url, options) }).read;
