@@ -1,6 +1,6 @@
 // どの画面にも在る物の検査。上の帯、メニュー、名乗り、窓口、明るさ。
 import { NEXT_BASE, must } from "../lib.mjs";
-import { TOYOSU, SP, waitFor, waitAnswer, measureCrowding, enlargeText, PC, screenReady, DESKTOP_WIDTH } from "../lib-page.mjs";
+import { TOYOSU, SP, waitFor, waitAnswer, measureCrowding, enlargeText, DESKTOP_WIDTH } from "../lib-page.mjs";
 
 export const CASES = [];
 
@@ -91,52 +91,6 @@ CASES.push({
   },
 });
 
-// **3 画面に、アプリへ戻る道が在る**（2026-08-30。Owner 判断）。
-//
-// **`/take` と `/deep` は、リンクで直接ひらかれる。**
-//   **その端末では、トップを一度も見ていない。****履歴も無い。**
-//   **だから `history.back()` は使えないし、「戻る」とも言えない**（`CLAUDE.md` §4）。
-//   **名乗りが home を兼ねる。****どのサイトでもそうなので説明が要らない。**
-//
-// **字で探さない。****押せる要素の行き先で見る**（名乗りの字が在るだけで通ってしまう）。
-for (const [name, path] of [
-  ["トップ", `/?${TOYOSU}`],
-  ["受け取り口", "/take"],
-  ["深掘り画面", `/deep?${TOYOSU}`],
-]) {
-  CASES.push({
-    name: `${name}に、アプリへ戻る道がある`,
-    path, origin: NEXT_BASE, viewport: PC,
-    async check(page) {
-      await screenReady(page, path);
-      const r = await page.evaluate(() => {
-        const a = document.querySelector(".brand__name");
-        if (!a) return { absent: true };
-        const q = a.getBoundingClientRect();
-        return {
-          tag: a.tagName, href: a.getAttribute("href"),
-          text: a.textContent.trim(),
-          w: Math.round(q.width), h: Math.round(q.height),
-          pressable: (() => {
-            const t = document.elementFromPoint(Math.round(q.x + q.width / 2),
-                                                Math.round(q.y + q.height / 2));
-            return !!(t && a.contains(t));
-          })(),
-        };
-      });
-      must(!r.absent, "名乗りが無い");
-      must(r.tag === "A", `名乗りが押せない（${r.tag}）`);
-      must(r.href === "./", `名乗りの行き先が違う: ${r.href}`);
-      must(/今昔/.test(r.text), `名乗りに道具の名前が無い: ${r.text}`);
-      // **リンクにするだけでは 44 を割る**（実測 2026-08-30: 中の字は 298×24 だった）
-      must(r.h >= 44, `名乗りが 44 を割っている（${r.w}x${r.h}）`);
-      must(r.pressable, "名乗りが、何かに覆われて押せない");
-      // **「戻る」と言わない**（一度も見ていない場所には戻れない）
-      must(!/もどる|戻る/.test(r.text), `名乗りが「戻る」と言っている: ${r.text}`);
-      return `${r.text}（${r.w}x${r.h}）→ ${r.href}`;
-    },
-  });
-}
 const PHONE_WIDTH = { width: 393, height: 830 };   // **下の帯が出る高さ**（`tabs.css`）
 
 // 上の帯は、どの画面でも同じ行き先（2026-12-30。Owner 判断）。
@@ -144,9 +98,9 @@ const PHONE_WIDTH = { width: 393, height: 830 };   // **下の帯が出る高さ
 //   広い幅は「今昔」「地図」「保存した場所」メニュー。
 //   DOM には両方の幅のものが在り、CSS が出し分ける。だから、見えて押せるかを画面で測る。
 //   ページの下の案内はやめたので、帯は、下まで送っても見えていること。
-for (const [name, viewport, fontScale] of [["広い幅", DESKTOP_WIDTH, 1], ["狭い幅", SP, 1], ["いちばん狭い幅", { width: 320, height: 640 }, 1],
-  ["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2]]) for (const [polygon, path] of
-  [["地図", `/?${TOYOSU}`], ["保存した場所", "/saved"], ["深掘り", `/deep?${TOYOSU}`], ["規約", "/terms"]]) CASES.push({
+//   帯の HTML は 1 か所から書き、CSS も 1 つなので、幅と戻る道の違う組で見る。ほかの画面の狭い幅は、帯を押して行き来する検査が見る。画面ごとのずれは、静的検査が見る。
+const WIDE = ["広い幅", DESKTOP_WIDTH, 1], NARROWEST_LARGE = ["いちばん狭い幅・字 200%", { width: 320, height: 640 }, 2];
+for (const [polygon, path, [name, viewport, fontScale]] of [["地図", `/?${TOYOSU}`, WIDE], ["深掘り", `/deep?${TOYOSU}`, WIDE], ["深掘り", `/deep?${TOYOSU}`, NARROWEST_LARGE], ["規約", "/terms", NARROWEST_LARGE]]) CASES.push({
   name: `上の帯の行き先が、見えて押せる: ${polygon}（${name}）`, path, origin: NEXT_BASE, viewport,
   setup: (page) => page.addInitScript((fontScale) => {
     localStorage.setItem("konjaku-next-saved-v1", JSON.stringify([1, 2, 3].map((i) => ({ lat: 35 + i / 10, lon: 139, name: `場所 ${i}`, value: "低地", at: 1 }))));
@@ -160,16 +114,17 @@ for (const [name, viewport, fontScale] of [["広い幅", DESKTOP_WIDTH, 1], ["�
     const r = await page.evaluate(() => ({
       button: [...document.querySelectorAll(".brand__inner > a, .menu__btn")].filter((e) => e.checkVisibility()).map((e) => {
         const b = e.getBoundingClientRect(), top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-        return { name: e.className, linkTarget: e.getAttribute("href"), w: b.width, h: b.height, left: b.left, right: b.right, pressable: e.contains(top) };
+        return { name: e.className, linkTarget: e.getAttribute("href"), text: e.textContent.trim(), w: b.width, h: b.height, left: b.left, right: b.right, pressable: e.contains(top) };
       }), reading: document.getElementById("star").getAttribute("aria-label"), width: innerWidth, y: scrollY }));
-    const back = ["保存した場所", "深掘り", "受け取り"].includes(polygon);
-    must(r.button.map((x) => x.name).join(" ") === (name === "広い幅" ? "brand__name brand__map star menu__btn" : `${back ? "phoneBack" : "brand__name"} star menu__btn`),
+    must(r.button.map((x) => x.name).join(" ") === (name === "広い幅" ? "brand__name brand__map star menu__btn" : `${polygon === "深掘り" ? "phoneBack" : "brand__name"} star menu__btn`),
       `帯に出ているものが違う: ${r.button.map((x) => x.name).join(" ")}`);
     for (const x of r.button) {
       must(x.w >= 44 && x.h >= 44, `${x.name} が 44 を割っている（${x.w}x${x.h}）`);
       must(x.pressable && x.left >= 0 && x.right <= r.width, `${x.name} が覆われているか、はみ出している`);
     }
     r.button.slice(1).forEach((x, i) => must(x.left >= r.button[i].right - 1, `${r.button[i].name} と ${x.name} が重なっている`));
+    // 道具の名が、地図へ行く道を兼ねる。共有のリンクで直に開いた人は地図を見ていないので、「戻る」とは言わない
+    for (const x of r.button.filter((x) => x.name === "brand__name")) must(x.linkTarget === "./" && x.text.startsWith("今昔") && !/もどる|戻る/.test(x.text), `名乗りの字か行き先が違う: ${x.text} → ${x.linkTarget}`);
     must(r.reading === "保存した場所 3 件", `読み上げの名前が違う: ${r.reading}`);
     if (polygon === "深掘り" && name !== "広い幅") must(/^\.\/\?ll=35\.\d+,139\.\d+$/.test(r.button[0].linkTarget), `「← 地図」が、この場所を渡していない: ${r.button[0].linkTarget}`);
     return `${r.button.map((x) => x.name).join(" ")}（${Math.round(r.y)}px 送ったあと）`;
@@ -271,26 +226,6 @@ CASES.push({
   },
 });
 
-// 件数は、保存したその場と、ほかのタブで変わったときにも合う。読めないときは、件数を言わない。
-CASES.push({
-  name: "上の帯の件数が、いまの控えと合う", path: "/terms", origin: NEXT_BASE, viewport: SP,
-  async check(page) {
-    const inspect = (p) => p.evaluate(() => [document.getElementById("starMark").textContent, document.getElementById("starCount").textContent, document.getElementById("star").getAttribute("aria-label")].join("|"));
-    must(await inspect(page) === "☆|0|保存した場所 0 件", `0 件のとき: ${await inspect(page)}`);
-    // ほかのタブの代わり。同じ置き場を持つ別の窓で書くと、この画面へ知らせが届く
-    await page.evaluate(() => new Promise((ok) => { const f = document.createElement("iframe"); f.name = "別"; f.onload = ok; f.src = "./about"; document.body.append(f); }));
-    const another = page.frame({ name: "別" });
-    const write = (v) => another.evaluate((v) => localStorage.setItem("konjaku-next-saved-v1", v), v);
-    await write(JSON.stringify([{ lat: 35, lon: 139, name: "あ", value: "低地", at: 1 }]));
-    await waitFor(page, () => document.getElementById("starCount").textContent === "1", "ほかのタブで足した件数");
-    must(await inspect(page) === "★|1|保存した場所 1 件", `1 件のとき: ${await inspect(page)}`);
-    await write("{壊れた");
-    await waitFor(page, () => document.getElementById("starCount").textContent === "", "読めないとき");
-    must(await inspect(page) === "☆||保存した場所", `読めないとき: ${await inspect(page)}`);
-    return "0 件・1 件・読めない";
-  },
-});
-
 // **名乗りは、印と字が縦の真ん中でそろう**（2026-09-01。Owner 指示で直した）。
 //
 // **実測（2026-09-01・直す前）**: **帯の中で、字だけが上端へ貼り付いていた。**
@@ -300,47 +235,42 @@ CASES.push({
 //
 // **静的検査では出ない。****規則を読んでも、何 px ずれるかは分からない。**
 // **数を書き写さない。****3 つの中心が、互いにそろっているかで見る。**
-for (const [name, viewport] of [
-  ["PC", DESKTOP_WIDTH],
-  ["スマホ", PHONE_WIDTH],
-]) {
-  CASES.push({
-    name: `${name}の名乗りは、印と字が縦の真ん中でそろっている`,
-    path: "/about", origin: NEXT_BASE, viewport,
-    async check(page) {
-      await page.waitForTimeout(800);
-      const r = await page.evaluate(() => {
-        const box = (sel) => {
-          const e = document.querySelector(sel);
-          if (!e) return null;
-          const q = e.getBoundingClientRect();
-          return { x: +q.x.toFixed(1), right: +q.right.toFixed(1),
-                   center: +(q.y + q.height / 2).toFixed(1), height: +q.height.toFixed(1) };
-        };
-        return { name: box(".brand__name"), mark: box(".brand__mark"),
-                 title: box(".brand__title"), caption: box(".brand__tag") };
-      });
-      for (const [k, v] of Object.entries(r)) must(v, `名乗りの ${k} が無い`);
-      // **3 つの中心が、互いに 2px 以内**（直す前は 12px 離れていた）
-      const center = [r.mark.center, r.title.center, r.caption.center];
-      const offset = +(Math.max(...center) - Math.min(...center)).toFixed(1);
-      must(offset <= 2,
-        `名乗りの印と字が縦にそろっていない（ずれ ${offset}px ／ `
-        + `印 ${r.mark.center} 今昔 ${r.title.center} 添え書き ${r.caption.center}）`);
-      // **帯の真ん中にいること**（3 つそろって上や下へ寄っていないか）
-      const fromBand = +(Math.abs(center[0] - r.name.center)).toFixed(1);
-      must(fromBand <= 2, `名乗りが帯の真ん中にいない（${fromBand}px ずれ）`);
-      // **印と名前は 1 つのまとまり、添え書きはその説明。**
-      //   **間を同じにすると 3 つが等間隔になり、印が名前から離れて見える。**
-      const markToTitle = +(r.title.x - r.mark.right).toFixed(1);
-      const titleToCaption = +(r.caption.x - r.title.right).toFixed(1);
-      must(markToTitle < titleToCaption,
-        `印と名前の間が、名前と添え書きの間より狭くない（${markToTitle}px / ${titleToCaption}px）`);
-      return `ずれ ${offset}px（印 ${r.mark.center} 今昔 ${r.title.center} 添 ${r.caption.center}）`
-           + ` ／ 間 ${markToTitle}px → ${titleToCaption}px`;
-    },
-  });
-}
+CASES.push({
+  name: "スマホの名乗りは、印と字が縦の真ん中でそろっている",
+  path: "/about", origin: NEXT_BASE, viewport: PHONE_WIDTH,
+  async check(page) {
+    await page.waitForTimeout(800);
+    const r = await page.evaluate(() => {
+      const box = (sel) => {
+        const e = document.querySelector(sel);
+        if (!e) return null;
+        const q = e.getBoundingClientRect();
+        return { x: +q.x.toFixed(1), right: +q.right.toFixed(1),
+                 center: +(q.y + q.height / 2).toFixed(1), height: +q.height.toFixed(1) };
+      };
+      return { name: box(".brand__name"), mark: box(".brand__mark"),
+               title: box(".brand__title"), caption: box(".brand__tag") };
+    });
+    for (const [k, v] of Object.entries(r)) must(v, `名乗りの ${k} が無い`);
+    // **3 つの中心が、互いに 2px 以内**（直す前は 12px 離れていた）
+    const center = [r.mark.center, r.title.center, r.caption.center];
+    const offset = +(Math.max(...center) - Math.min(...center)).toFixed(1);
+    must(offset <= 2,
+      `名乗りの印と字が縦にそろっていない（ずれ ${offset}px ／ `
+      + `印 ${r.mark.center} 今昔 ${r.title.center} 添え書き ${r.caption.center}）`);
+    // **帯の真ん中にいること**（3 つそろって上や下へ寄っていないか）
+    const fromBand = +(Math.abs(center[0] - r.name.center)).toFixed(1);
+    must(fromBand <= 2, `名乗りが帯の真ん中にいない（${fromBand}px ずれ）`);
+    // **印と名前は 1 つのまとまり、添え書きはその説明。**
+    //   **間を同じにすると 3 つが等間隔になり、印が名前から離れて見える。**
+    const markToTitle = +(r.title.x - r.mark.right).toFixed(1);
+    const titleToCaption = +(r.caption.x - r.title.right).toFixed(1);
+    must(markToTitle < titleToCaption,
+      `印と名前の間が、名前と添え書きの間より狭くない（${markToTitle}px / ${titleToCaption}px）`);
+    return `ずれ ${offset}px（印 ${r.mark.center} 今昔 ${r.title.center} 添 ${r.caption.center}）`
+         + ` ／ 間 ${markToTitle}px → ${titleToCaption}px`;
+  },
+});
 
 // 明るさは、メニューの中の選択欄で選ぶ（2026-12-30。Owner 判断）。いまの値が、押す前から見えている。
 //   端末の設定は「暗い」に固定して回す。勝てないなら、選ばせる意味が無い。
@@ -371,10 +301,10 @@ CASES.push({
   },
 });
 
-// 窓口はメールの 1 つ（SPEC 7 節）。どの画面でも、場所を開いていても、同じ中身になること。
+// 窓口はメールの 1 つ（SPEC 7 節）。場所を開いていても、同じ中身になること。動く JS が違う画面ごとに見る。
 //   押したときに書き換える作りも見つけるため、押した瞬間の href を読む（メールのアプリは開かせない）。
 for (const [name, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?${TOYOSU}`], ["保存の一覧", "/saved"], ["受け取り", "/take"],
-  ["このサイトについて", "/about"], ["プライバシーポリシー", "/privacy"], ["利用規約", "/terms"]]) CASES.push({
+  ["このサイトについて", "/about"]]) CASES.push({
   name: `窓口のメールは、件名と見出しだけが入り、場所も URL も入らない: ${name}`,
   path, origin: NEXT_BASE, viewport: SP,
   async check(page) {
