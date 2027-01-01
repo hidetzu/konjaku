@@ -11,11 +11,11 @@
 //
 // ファイル名が saved-page.js なのは、saved-places.js が控えの置き場として先にあるから。
 //   同じ名前にすると、どちらを読んでいるか分からなくなる。
-import * as KonjakuSavedNotice from "../application/saved/saved-notice.js";
+import { arrangeList, finishRemoving, finishRestoring, NO_NOTICE } from "../application/saved/saved-list.js";
+import * as KonjakuShareSheet from "../application/saved/share-sheet.js";
 import { copyUrl, shareUrl } from "../application/share-url.js";
 import { createButton } from "../components/button/button.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
-import * as KonjakuShareCode from "../domain/saved/share-code.js";
 import * as KonjakuTap from "../map/tap.js";
 import * as KonjakuBack from "./back.js";
 import * as KonjakuStar from "./saved-count.js";
@@ -27,9 +27,9 @@ import * as KonjakuWhen from "../text/when.js";
 // 渡されるのは、入口が用意した部品。控えの読み書き、受け取った件数、別の端末へ渡す手順、計測、右の読み物の始まり
 const start = (parts) => {
   const $ = (id) => document.getElementById(id);
-  const S = parts.saved, N = KonjakuSavedNotice;
+  const S = parts.saved, Sheet = KonjakuShareSheet;
   const { esc } = KonjakuEsc;
-  const text = KonjakuAnswer.SHARE, C = KonjakuShareCode;
+  const text = KonjakuAnswer.SHARE;
   const crossDev = $("crossDev"), codeEl = $("code"), codeNote = $("codeNote");
   const byCode = $("byCode"), handOut = $("handOut");
   for (const e of codeEl.querySelectorAll("[data-say]")) e.textContent = text[e.dataset.say];
@@ -69,11 +69,10 @@ const start = (parts) => {
   //
   // ほかのタブが控えを変えたら、並べ直す。
   //   変わっていない行には触らない。作り直すと、読んでいる所とフォーカスが飛ぶ。
-  const emptyText = { h: document.querySelector(".list__emptyH"), p: document.querySelector(".list__emptyP") };
-  emptyText.absent = [emptyText.h.textContent, emptyText.p.textContent];
+  const emptyTitle = document.querySelector(".list__emptyH"), emptyNote = document.querySelector(".list__emptyP");
   //   置き場そのものが使えないときだけ、理由を添える。控えが壊れているのは、設定のせいではない。
-  emptyText.failed = [KonjakuAnswer.SAVE.failed, S.canUse ? ""
-    : KonjakuAnswer.SAVE.cannotRemember];
+  const EMPTY_TEXTS = { absent: [emptyTitle.textContent, emptyNote.textContent],
+    unreadable: [KonjakuAnswer.SAVE.failed, ""], unusable: [KonjakuAnswer.SAVE.failed, KonjakuAnswer.SAVE.cannotRemember] };
 
   const rowContent = (r) => {
     // 外から来た字は、組み立てる前に 1 か所で通す。
@@ -137,9 +136,8 @@ const start = (parts) => {
     return { href: UNDO, li, a, note };
   })();
 
-  // 消した直後の 1 件。戻せるのは、最後に消したものだけ。次を消すか、画面を離れるまで持つ。
-  //   消せなかった断りは、別の行に、同時に出ることがある。failedAt は、消せなかった行の行き先
-  const notice = { removed: null, failedAt: null };
+  // 消した直後の 1 件と、消せなかった行（行き先で覚える）。次を消すか、画面を離れるまで持つ。
+  let notice = NO_NOTICE;
   const rowKey = (r) => (r === notice.removed?.undo.rec ? UNDO : destination(r));
 
   // 同じ場所の行（行き先が同じ）は使い回し、字が変わったときだけ中を書き換える。
@@ -166,14 +164,11 @@ const start = (parts) => {
 
   // 控えを読み直して、画面を合わせる。読めたかを返す。
   function fit() {
-    const r = S.load();
+    const loaded = S.load(), arranged = arrangeList(loaded, notice, S.canUse), { shown, count } = arranged;
     const previousRows = rows;
     const focus = document.activeElement;
     const focusedRow = previousRows.findIndex((x) => x.li.contains(focus));
-    // 消した 1 件は、戻る所に「元に戻す」の行を出す。どこへ戻るかは putBack が決める。
-    //   ほかのタブで、同じ場所がもう保存されていれば、戻すものは無い
-    const undo = notice.removed?.undo, shown = r.canWrite && undo ? S.putBack(r.list, undo.rec, undo.next) : r.list;
-    if (r.canWrite && shown === r.list) notice.removed = null;
+    ({ notice } = arranged);
     // 画面のいちばん上に見えているもの。並べ直しても残るものから選ぶ
     const remaining = new Set(shown.map(rowKey));
     //   右に読み物が出ているときは、巻いているのは読み物なので、動かさない（read-wide.js）
@@ -182,30 +177,27 @@ const start = (parts) => {
         .find((el) => el.getBoundingClientRect().bottom > 0) : null;
     const previousIndex = landmark?.getBoundingClientRect().top;
 
-    list = r.list;
+    list = loaded.list;
     syncRows(shown);
-    const hasPlaces = list.length > 0;
-    $("listN").textContent = hasPlaces ? `${list.length} 件` : "";
-    $("listNote").hidden = !hasPlaces;
+    $("listN").textContent = count ? `${count} 件` : "";
+    $("listNote").hidden = !count;
     // 1 件も無いうちは出さない（渡すものが無い）。出ている板も閉じる。
-    crossDev.hidden = !hasPlaces;
-    if (!hasPlaces) closeSheet();
-    else if (!codeEl.hidden) drawHandoffCode();
+    crossDev.hidden = !count;
+    if (count) drawHandoffCode(); else closeSheet();
     // 1 件も無い。空白にしない。何をすれば並ぶかを言う。
     //   読めなかったときは、別のことを言う（「無い」と言わない）。
     //   最後の 1 件を消した直後は、「元に戻す」の行が在るので、まだ言わない。その行が消えたら言う。
-    $("listEmpty").hidden = shown.length > 0;
-    // 置けない・控えが壊れているときは、受け取っても残らないので、受け取り口へ誘わない
-    $("takeLink").hidden = !r.canWrite;
-    [emptyText.h.textContent, emptyText.p.textContent] = r.ok ? emptyText.absent : emptyText.failed;
-    emptyText.p.hidden = !emptyText.p.textContent;
+    $("listEmpty").hidden = !arranged.isEmpty;
+    $("takeLink").hidden = !arranged.canTake;
+    [emptyTitle.textContent, emptyNote.textContent] = EMPTY_TEXTS[arranged.emptyReason];
+    emptyNote.hidden = !emptyNote.textContent;
 
     // 見ている位置を保つ。上に行が増えたり減ったりしたぶんだけ、巻き直す。
     if (landmark && !landmark.hidden) scrollBy(0, landmark.getBoundingClientRect().top - previousIndex);
     // 選んでいたものが消えたら、近くの行へ移す。1 件も無ければ、地図へ戻る道へ。
     if (focus && focus !== document.body && (!focus.isConnected || focus.closest("[hidden]")))
       (rows[Math.min(Math.max(focusedRow, 0), rows.length - 1)]?.a ?? backLink()).focus({ preventScroll: true });
-    return r.ok;
+    return loaded.ok;
   }
 
   // ---- 1 件を消す・元に戻す ----
@@ -221,16 +213,18 @@ const start = (parts) => {
   }
 
   // 続けて 2 回押しても、1 回と同じ。1 回目で並びが変わり、同じ所に「元に戻す」や、次の行が来る。
-  //   2 回目かどうかは、地図と同じ決まり（tap.js）。キーボードは、フォーカスが移っても同じ所を押したと見る。
+  //   2 回目かどうかは、地図と同じ決まり（tap.js）。
+  const isRowButton = (target) => !!target.closest?.("#listItems button");
   let lastPress = null;
   document.addEventListener("click", (e) => {
-    const press = { x: e.detail ? e.clientX : 0, y: e.detail ? e.clientY : 0, t: e.timeStamp };
-    if (KonjakuTap.isRepeat(lastPress, press)) { e.preventDefault(); e.stopPropagation(); return; }
-    lastPress = e.target.closest?.("#listItems button") ? press : null;
+    const { last, shouldIgnore } = KonjakuTap.watchPress(lastPress, { isKeyboard: !e.detail, isWatched: isRowButton(e.target), x: e.clientX, y: e.clientY, t: e.timeStamp });
+    lastPress = last;
+    if (shouldIgnore) { e.preventDefault(); e.stopPropagation(); }
   }, true);
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") lastPress = null;   // ほかの行へ移ってから押すのは、続けて押したのではない
-    else if (e.repeat && e.target.closest?.("#listItems button")) e.preventDefault();   // 押したまま
+    const { last, shouldIgnore } = KonjakuTap.watchKey(lastPress, { key: e.key, isHeld: e.repeat, isWatched: isRowButton(e.target) });
+    lastPress = last;
+    if (shouldIgnore) e.preventDefault();
   });
 
   async function removePlace(r) {
@@ -243,12 +237,11 @@ const start = (parts) => {
       return taken.list;
     });
     if (!result) return;
-    const after = N.afterRemove({ outcome: N.toOutcome(result), point: r, undo }), isRemoved = after.kind === "removed";
-    notice.failedAt = after.reason === "cannotRemove" ? destination(r) : null;
-    if (isRemoved) notice.removed = after;
+    const after = finishRemoving(notice, { result, place: r, undo, rowName: destination(r) });
+    ({ notice } = after);
     fit();
     KonjakuStar.render();   // 上の帯の件数。知らせ（storage）は、書いたタブには来ない
-    if (isRemoved && undoRow.li.isConnected) undoRow.a.focus();
+    if (after.isRemoved && undoRow.li.isConnected) undoRow.a.focus();
   }
 
   async function putPlaceBack() {
@@ -256,10 +249,7 @@ const start = (parts) => {
     if (!started) return;
     const { undo } = started, result = await changeList((now) => S.putBack(now, undo.rec, undo.next));
     if (!result) return;
-    const outcome = N.toOutcome(result);
-    notice.failedAt = null;
-    if (outcome === "written") notice.removed = null;
-    else if (outcome === "unwritable") notice.removed = N.afterRestore({ outcome, started, current: notice.removed });   // 控えが壊れていたら、ページ全体の断りに任せる
+    notice = finishRestoring(notice, { result, started });
     fit();
     KonjakuStar.render();
     if (result.ok) rows.find((x) => x.href === destination(undo.rec))?.a.focus();
@@ -274,15 +264,25 @@ const start = (parts) => {
   // 渡す側の端末が出して、受け取る側で打つ。本人確認ではない。荷物の引換券。
   //   預けるのは saved-places.js が詰めた 1 本の字。サーバは中を読まない（docs/sync-api.md）。
   //
-  // 出した合言葉は、この変数だけが覚える。端末には残さないので、読み込み直すと忘れる。
-  //   使える間に、中身が同じまま押し直されたら、送らずに同じものを出す（決め方は share-code.js）。
-  let issued = null, timer = 0, awaitingBack = null;
+  // どの段で何を言うかは、板の計算が決める。ここは、値を渡し、返りのとおりに描く。
+  let sheet = Sheet.createShareSheet(), timer = 0, awaitingBack = null;
   const currentContent = () => JSON.stringify(list);
 
   // 見出しの下の知らせは、どれもここから出す。次に何かを押すまで残る。
   //   板の下のほうを押した人にも見えるように、板の頭まで戻す。空にするときは、動かさない。
   const showNotice = (text) => { codeNote.textContent = text; if (text) codeEl.scrollTop = 0; };
-  const tooManyTexts = [text.tooManyForLink, text.tooManyForBoth, text.codeFailedNoLink];
+
+  // 板の 2 つの段。知らせ（codeNote）は、どちらの段でも、見出しのすぐ下に出る。
+  function updateSheet(next) {
+    if (next === sheet) return;
+    sheet = next;
+    const isCode = sheet.step === "code";
+    if (!isCode) clearInterval(timer);
+    if (sheet.step === "closed") return;   // 隠れるので、中は描き直さない。次に開くときに描く
+    for (const id of ["codeTitle", "codeWays"]) $(id).hidden = isCode;
+    for (const id of ["codeBack", "codeBody"]) $(id).hidden = !isCode;
+    showNotice(sheet.note ? text[sheet.note] : "");
+  }
 
   // 板を出しているあいだは、履歴に 1 つ足しておく。端末の「戻る」で、板だけが閉じる。
   //   足した印（共有）が付いた所を読み込み直しても、板を出す。出さないと「戻る」が 1 回空振りする。
@@ -293,22 +293,21 @@ const start = (parts) => {
       history.scrollRestoration = "manual";   // 戻ったときに、見ていた所から動かさない
       history.pushState({ ...history.state, "共有": true }, "");
     }
-    showShareOptions();
-    codeEl.hidden = false;
+    presentSheet(Sheet.showWays(sheet, list.length));
+  }
+  function presentSheet(next) {
+    if (next === sheet) return;
+    updateSheet(next);
+    const isClosed = sheet.step === "closed";
+    codeEl.hidden = isClosed;
     narrowQuery.fitSheet();
     // 板へ移す。ボタンに残すと、読み上げでは板が出たことが分からない。閉じるとボタンへ戻る
-    codeEl.focus({ preventScroll: true });
-  }
-  function dispose() {
-    if (codeEl.hidden) return;
-    clearInterval(timer);
-    codeEl.hidden = true;
-    narrowQuery.fitSheet();
-    crossDev.focus({ preventScroll: true });
+    (isClosed ? crossDev : codeEl).focus({ preventScroll: true });
   }
   function closeSheet() {
-    if (codeEl.hidden) return;
-    dispose();
+    const next = Sheet.closeSheet(sheet);
+    if (next === sheet) return;
+    presentSheet(next);
     if (hasSheetHistory() && !awaitingBack) awaitingBack = new Promise((ok) => {
       const onReturned = () => { awaitingBack = null; ok(); };
       addEventListener("popstate", onReturned, { once: true });
@@ -317,9 +316,9 @@ const start = (parts) => {
     });
   }
   addEventListener("popstate", () => {
-    if (hasSheetHistory()) { if (codeEl.hidden) openSheet(); return; }
-    dispose();
-    history.scrollRestoration = "auto";
+    const hasMark = hasSheetHistory();
+    presentSheet(Sheet.followHistory(sheet, { hasMark, placeCount: list.length }));
+    if (!hasMark) history.scrollRestoration = "auto";
   });
   createButton(crossDev, { onPress: async () => {
     fit();
@@ -328,71 +327,51 @@ const start = (parts) => {
   } });
   createButton($("codeClose"), { onPress: closeSheet });
 
-  // 板の 2 つの段。知らせ（codeNote）は、どちらの段でも、見出しのすぐ下に出る。
-  function switchStep(shouldShowHandoffCode) {
-    for (const id of ["codeTitle", "codeWays"]) $(id).hidden = shouldShowHandoffCode;
-    for (const id of ["codeBack", "codeBody"]) $(id).hidden = !shouldShowHandoffCode;
-  }
-  function showShareOptions(note = "") {
-    clearInterval(timer);
-    switchStep(false);
-    showNotice(note);
-  }
-  function showHandoffCode(note = "") {
-    switchStep(true);
+  function showHandoffCode() {
     // 受け取り口の住所。打ち写すものなので、scheme は出さない
     $("codeUrl").textContent = `${location.host}/take`;
-    showNotice(note);
     clearInterval(timer);
     timer = setInterval(drawHandoffCode, 1000);
     drawHandoffCode();
     codeEl.focus({ preventScroll: true });
   }
-  // 使えなくなった合言葉は、出したままにしない。渡し方の段へ戻して、わけを言う。
-  //   勝手に出し直さない（出し直すと、押さずに送る）。
   function drawHandoffCode() {
-    if ($("codeBody").hidden) return;
-    const now = Date.now(), status = C.classify(issued, currentContent(), now), isUsable = status === "usable";
-    $("codeWord").textContent = isUsable ? issued.word : "";
-    $("codeLeft").textContent = isUsable ? text.remaining(C.remainingSeconds(issued, now)) : "";
-    if (isUsable) return;
+    if (sheet.step !== "code") return;
+    const { sheet: next, code } = Sheet.checkCode(sheet, { content: currentContent(), now: Date.now() });
+    $("codeWord").textContent = code ? code.word : "";
+    $("codeLeft").textContent = code ? text.remaining(code.seconds) : "";
     const hadFocusInside = document.activeElement === $("codeBack");
-    showShareOptions(status === "changed" ? text.changed : text.expired);
-    if (hadFocusInside) codeEl.focus({ preventScroll: true });
+    updateSheet(next);
+    if (!code && hadFocusInside) codeEl.focus({ preventScroll: true });
   }
-  createButton($("codeBack"), { onPress: () => { showShareOptions(); byCode.focus({ preventScroll: true }); } });
+  createButton($("codeBack"), { onPress: () => { updateSheet(Sheet.showWays(sheet, list.length)); byCode.focus({ preventScroll: true }); } });
 
   const issueButton = createButton(byCode, { textElement: $("byCodeText"), onPress: async () => {
     fit();   // 預けるのは、いまの控え（リンクと同じ）
-    if (!list.length) return;
-    const content = currentContent(), pressed = Date.now(), status = C.classify(issued, content, pressed);
-    if (status === "usable") { showHandoffCode(); return; }
-    showNotice("");
+    const content = currentContent(), pressed = Date.now();
+    const { sheet: asked, shouldIssue } = Sheet.pressIssue(sheet, { content, now: pressed, placeCount: list.length });
+    updateSheet(asked);
+    if (sheet.step === "code") showHandoffCode();
+    if (!shouldIssue) return;
     issueButton.update({ text: text.preparing });
     const result = await parts.sharePlaces.issueCode(list);
     issueButton.update({ text: text.byHandoffCode });
-    const isIssued = result.state === "ok";
-    if (isIssued) issued = C.remember({ word: result.code, ttlSeconds: result.lifetimeSeconds, pressed, content });
-    // 待つあいだに閉じた人の前へ、板を出し直さない。次に押したとき、出した合言葉が出る
-    if (codeEl.hidden || $("codeWays").hidden) return;
-    if (isIssued) showHandoffCode(status === "changed" ? text.reissued : "");
-    else showNotice(text[result.state]);
+    updateSheet(Sheet.receiveIssued(sheet, result, { content, pressed }));
+    if (sheet.step === "code") showHandoffCode();
   } });
 
   // リンクを作る。長すぎれば、わけを言って null。
   //   何件なら渡せるかは言えない（1 件あたりの長さは名前の長さで変わる）。
   //   だから「多い」とだけ言う。数を出すと、その数で必ず渡せるように読める。
   const makeLink = async () => {
-    // 前に言った「多い」は、作り直すあいだ消す。同じことをもう一度言うときも、読み上げに届くように
-    if (tooManyTexts.includes(codeNote.textContent)) showNotice("");
+    updateSheet(Sheet.startLink(sheet));
     // 渡すのは、いまの控え。知らせが届いていないこともあるので、作る直前に読み直す。
     //   読めない・1 件も無いときは渡さない（null）。何が起きたかは、合わせた画面が言う。
     fit();
     if (!list.length) return null;
     const result = await parts.sharePlaces.makeLink(list);
-    if (result.state === "ok") return result.url;
-    showNotice(text[result.state]);
-    return null;
+    updateSheet(Sheet.receiveLink(sheet, result));
+    return result.url ?? null;
   };
 
   // 写したかどうかは、押した所の字で言う。共有できたときと、やめたときは、何も言わない
@@ -418,7 +397,7 @@ const start = (parts) => {
   // ほかのタブが控えを変えたとき。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。
   addEventListener("storage", (e) => { if (S.isChangedBy(e.key)) fit(); });
-  addEventListener("pageshow", (e) => { if (e.persisted) { notice.removed = notice.failedAt = null; fit(); announceReceipt(); } });
+  addEventListener("pageshow", (e) => { if (e.persisted) { notice = NO_NOTICE; fit(); announceReceipt(); } });
 
   // ---- 計測 ----
   //   開いたことだけを数える。何件あるか・どこを保存したかは送らない。

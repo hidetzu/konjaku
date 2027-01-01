@@ -1,7 +1,7 @@
 // 地図を押したことの見分けと、すべり。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isRepeat, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow } from "../../public/map/tap.js";
+import { isRepeat, watchPress, watchKey, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow } from "../../public/map/tap.js";
 
 const before = { x: 100, y: 200, t: 1000 };
 
@@ -13,6 +13,26 @@ test("続けて 2 回: すぐ、近くを押したときだけ、2 回目とみ�
 });
 
 test("続けて 2 回: 初めの 1 回は、2 回目ではない", () => assert.equal(isRepeat(null, before), false));
+
+test("続けて押す見張り: 見張る物の 2 回目は受けず、覚えも替えない。ほかの物を押したら忘れる", () => {
+  const press = (last, more = {}) => watchPress(last, { isKeyboard: false, isWatched: true, ...before, ...more });
+  assert.deepEqual(press(null), { last: before, shouldIgnore: false });
+  assert.deepEqual(press(null, { isWatched: false }), { last: null, shouldIgnore: false });
+  for (const isWatched of [true, false]) assert.deepEqual(press(before, { t: 1499, isWatched }), { last: before, shouldIgnore: true });
+  assert.deepEqual(press(before, { t: 1500 }), { last: { ...before, t: 1500 }, shouldIgnore: false });
+  assert.deepEqual(press(before, { x: 300, isWatched: false }), { last: null, shouldIgnore: false });
+  // キーボードは、焦点が離れた所へ移っても、同じ所を押したと見る
+  const { last } = press(null, { isKeyboard: true });
+  assert.deepEqual(last, { x: 0, y: 0, t: 1000 });
+  assert.equal(press(last, { isKeyboard: true, x: 300, y: 900, t: 1200 }).shouldIgnore, true);
+});
+
+test("続けて押す見張り: 押すキーの、見張る物での押したままだけを受けない。ほかのキーで忘れる", () => {
+  const key = (name, isHeld, isWatched) => watchKey(before, { key: name, isHeld, isWatched });
+  for (const name of ["Enter", " "]) for (const isHeld of [true, false]) for (const isWatched of [true, false])
+    assert.deepEqual(key(name, isHeld, isWatched), { last: before, shouldIgnore: isHeld && isWatched });
+  assert.deepEqual(key("Tab", true, true), { last: null, shouldIgnore: false });
+});
 
 test("すべり: 押したときは全部残り、0.2 秒で着く。戻らず、着いたあとは動かない", () => {
   assert.equal(rest(0), 1);
