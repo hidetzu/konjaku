@@ -3,7 +3,7 @@ import { NEXT_BASE, must } from "../lib.mjs";
 import { TOYOSU, SP, waitFor, waitAnswer, shouldSay } from "../lib-page.mjs";
 import { SAVED_KEY, pointNames, toPoint, waitForWrite, holdTurn, viewInTab, listView, rowsOf, put, many, doneText, removedText, broken } from "../lib-saved.mjs";
 import { LANDFORM, createPlace } from "../fake/land.mjs";
-import { withFakeLand } from "../fake/open.mjs";
+import { isTownNameUrl, withFakeLand } from "../fake/open.mjs";
 import { waitUntil } from "../wait-until.mjs";
 
 export const CASES = [];
@@ -426,10 +426,9 @@ withFakeSaved("順番が来るまで「保存しました」と言わず、来�
 });
 
 withFakeSaved("町名が届くのを待つあいだに、ほかのタブで変わっても巻き戻さず、知らせが届けば印も合う", async (page, replies) => {
-  const isTownName = (url) => url.pathname.endsWith("/LonLatToAddress");
   // 保存を押し、町名を聞かれた所で、ほかのタブが変える。知らせは、まだ届かない（届けば手持ちも新しくなるので、書き方の誤りが隠れる）
   const changeWhileAsking = async (change) => {
-    const townName = await holdReply(page, isTownName);
+    const townName = await holdReply(page, isTownNameUrl);
     await page.locator("#save").click(); await townName.waitAsked();
     await waitUntil(() => readSaving(page), ({ isMarked }) => isMarked, { label: "保存した印" });
     await replies.changeFromOtherTab(change, { isTold: false });

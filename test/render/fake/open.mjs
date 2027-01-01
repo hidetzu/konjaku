@@ -31,12 +31,14 @@ export const repliesOf = (page) => {
 const equipPage = async (page, land) => { allReplies.set(page, await createReplies(page, land)); return page; };
 
 // 器 1 つに、作り物の入口と見張りを付ける。中で開くタブにも効く。土地と待つ口は、タブを開くたびに付く
+/** 町名を聞く住所か。検査が、町名の返事だけを止めるときに使う。 */
+export const isTownNameUrl = (url) => String(url).includes("/LonLatToAddress?");
 const equipContext = async (context, { townName, land, problems, used }) => {
   const isOwn = (url) => !/^https?:/.test(url.href) || url.href.startsWith(BASE) || url.href.startsWith(NEXT_BASE);
   await context.route((url) => !isOwn(url), (route) => {
     const url = route.request().url(), [, respond] = DIRECT.find(([pattern]) => pattern.test(url)) ?? [];
     if (respond) return respond(route);
-    if (url.includes("/LonLatToAddress?") && townName !== null) return route.fulfill({ status: 200, contentType: "application/json", headers: OPEN, body: JSON.stringify({ results: { muniCd: "", lv01Nm: townName } }) });
+    if (isTownNameUrl(url) && townName !== null) return route.fulfill({ status: 200, contentType: "application/json", headers: OPEN, body: JSON.stringify({ results: { muniCd: "", lv01Nm: townName } }) });
     problems.add(`外へ出ようとした: ${url}`);
     return route.abort();
   });
