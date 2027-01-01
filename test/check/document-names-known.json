@@ -20,7 +20,7 @@
   "test/check/imports.mjs": 3,
   "test/check/lib.mjs": 9,
   "test/check/links.mjs": 4,
-  "test/check/next.mjs": 50,
+  "test/check/next.mjs": 46,
   "test/check/safety.mjs": 35,
   "test/check/saved.mjs": 7,
   "test/check/syntax.mjs": 1,

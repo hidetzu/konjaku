@@ -78,10 +78,10 @@
   },
   "test/check/next.mjs": {
     "no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "no-warning-comments": {
-      "count": 25
+      "count": 23
     }
   },
   "test/check/safety.mjs": {
