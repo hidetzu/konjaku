@@ -348,9 +348,8 @@ const areaPixels = (lon, lat) => {
       async check(page) {
         await waitFor(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
         const r = await page.evaluate(async ({ w, s, e, n }) => {
-          const cache = Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length;
           const { tiles } = await KonjakuLand.createReadLandArea(KonjakuGsiLandCover.createGsiLandCover({ ...Konjaku, tilesUrl: Konjaku.GSI }).readWithin)({ northWest: { lon: w, lat: n }, southEast: { lon: e, lat: s } });
-          return { cached: cache, totalTiles: [tiles.ok, tiles.absent, tiles.unreachable],
+          return { totalTiles: [tiles.ok, tiles.absent, tiles.unreachable],
             text: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
             fraction: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
             remark: document.getElementById("aroundNote").textContent.trim(),
@@ -364,9 +363,8 @@ const areaPixels = (lon, lat) => {
           must(r.text === text, `一帯の字が違う: ${r.text}`);
           must(!r.fraction.length && !r.remark, `割合が出ている: ${r.fraction} ／ ${r.remark}`);
         }
-        must(r.cached === (totalTiles[0] && !totalTiles[2] ? 1 : 0), `控えの数が違う（読めないタイルがある回は控えない）: ${r.cached}`);
         must(r.horizontalOverflow <= 0, `横に ${r.horizontalOverflow}px あふれている`);
-        return text === null ? r.fraction.join(" / ") : `「${r.text}」・割合 0 行・控え ${r.cached}`;
+        return text === null ? r.fraction.join(" / ") : `「${r.text}」・割合 0 行`;
       },
     });
 
@@ -425,15 +423,13 @@ const areaPixels = (lon, lat) => {
           const r = await page.evaluate(() => ({
             text: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
             fraction: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")).join(),
-            remark: document.getElementById("aroundNote").textContent.trim(),
-            key: Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length }));
+            remark: document.getElementById("aroundNote").textContent.trim() }));
           if (text) must(r.text === text && !r.fraction, `字か割合が違う: ${JSON.stringify(r)}`);
           else {
             must(r.fraction === "100%田", `範囲の外を数えたか、前の控えを出している: ${JSON.stringify(r)}`);
             must(r.remark === `約 1.2km × 0.8km で数えた ${frame.count.toLocaleString()} 画素の割合です。`,
               `数えた画素が ${frame.count} でない: ${r.remark}`);
           }
-          must(r.key === (text === part ? 1 : 2), `前の控えと同じ鍵を使っている: ${r.key}`);
           if (dropEdge) must(!!requestedEdge === !!fits, `端のタイルを ${requestedEdge} 回頼んだ（掛からないなら読まない）`);
           return text ? `「${r.text}」` : `${r.fraction}・${frame.count.toLocaleString()} 画素`;
         },

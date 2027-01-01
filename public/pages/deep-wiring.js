@@ -15,7 +15,7 @@ const createDeepPage = ({ landforms, landCovers, photos, keep, mergeRequests, re
     answerPhotoHistory,
     answerBorder,
     findNearbyMonuments: KonjakuFindNearby.createFindNearbyMonuments({ readMonuments }),
-    answerLandArea: KonjakuAnswerPoint.createAnswerLandArea({ readLandArea }),
+    answerLandArea: readLandArea,
   });
 };
 

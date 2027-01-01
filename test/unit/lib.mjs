@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { createContext, runInContext } from "node:vm";
+import { LEGEND } from "../../public/domain/land/land-cover.js";
 import { createOutsideReader } from "../../public/infra/outside-reader.js";
 
 const FORBIDDEN = ["document", "fetch", "XMLHttpRequest"];
@@ -92,8 +93,8 @@ export const createAnswerIn = (createAnswer, state, { value = null, reason = "no
 const LAND_COVER_GAPS = { noClass: { reason: "noClass" }, absent: { errorCode: "notFound" }, unreachable: { errorCode: "serverError" } };
 
 /** cannotIssue は、地形を言えないわけ: "absent"（区分が無い）か "unread"（読めなかった）。まだ届いていない物は null か undefined で渡す。 */
-export const createHeadlineAnswers = ({ KonjakuAnswerType: { createAnswer }, KonjakuLandform, KonjakuLandCover, KonjakuLandNames }) => {
-  const landCovers = new Map(KonjakuLandCover.LAND_COVERS.map(({ landCover }) => [KonjakuLandNames.findLandCoverName(landCover.key), landCover]));
+export const createHeadlineAnswers = ({ KonjakuAnswerType: { createAnswer }, KonjakuLandform, KonjakuLandNames }) => {
+  const landCovers = new Map(LEGEND.map((landCover) => [KonjakuLandNames.findLandCoverName(landCover.key), landCover]));
   const toLandform = (name, isCoarse) => {
     const natural = KonjakuLandform.findLandform(name);
     return createAnswer(natural ? { value: { natural, artificial: null, isCoarse } } : { reason: "noClass" });

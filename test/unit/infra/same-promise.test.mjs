@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { landCoverAt } from "../../../public/domain/land/land-cover.js";
 import { createGround } from "../../../public/infra/land/ground.js";
 import { createGsiElevation } from "../../../public/infra/land/gsi-elevation.js";
 import { createGsiLandCover } from "../../../public/infra/land/gsi-land-cover.js";
@@ -118,14 +119,15 @@ test("地形の範囲: 枚の範囲と順、面の形、まわりの 9 枚が同
   assert.deepEqual(seen[1], seen[0]);
 });
 
-test("明治期: 読めた・色が無い・凡例に無い色。1 枚の番号も同じ", async () => {
-  for (const [color, given, state, reason, key, number] of [[[...PADDY, 255], PADDY, "ok", null, "paddy", 7], [[0, 0, 0, 0], { empty: "noClass" }, "empty", "noClass", undefined, 0], [[255, 0, 0, 255], { unknown: [255, 0, 0] }, "empty", "unknownColor", undefined, 255]]) {
+const PIXELS = Array.from({ length: 65536 }, (_, i) => ({ left: i % 256, top: Math.floor(i / 256) }));
+test("明治期: 読めた・色が無い・凡例に無い色。1 枚の地図も同じ", async () => {
+  for (const [color, given, state, reason, key, pixelKey] of [[[...PADDY, 255], PADDY, "ok", null, "paddy", "paddy"], [[0, 0, 0, 0], { empty: "noClass" }, "empty", "noClass", undefined, "noClass"], [[255, 0, 0, 255], { unknown: [255, 0, 0] }, "empty", "unknownColor", undefined, "unknownColor"]]) {
     const bounds = [];
     for (const [who, { landCovers }] of both(reply(color), { landCover: given })) {
       const answer = await landCovers.findAt(POINT), { maps } = await collect((onMap) => landCovers.readWithin(NEAR, { signal: NEVER, onMap }));
       assert.deepEqual([answer.state, answer.reason, answer.value?.key, answer.source, answer.asOf], [state, reason, key, "landCover", "meiji"], `${who}・${color}`);
       assert.deepEqual([typeof answer.evidence.tile, answer.evidence.pixel.length], ["string", 4], who);
-      assert.ok(maps.every(({ state, value }) => state === "ok" && value.image && value.classes.length === 256 * 256 && value.classes.every((x) => x === number)), `${who}・${color}`);
+      assert.ok(maps.every(({ state, value }) => state === "ok" && value.image && value.map.width === 256 && value.map.height === 256 && PIXELS.every((spot) => landCoverAt(value.map, spot).key === pixelKey)), `${who}・${color}`);
       bounds.push(plain(maps.map(({ value }) => value.bounds)).sort((a, b) => a.northWest.lon - b.northWest.lon || a.northWest.lat - b.northWest.lat));   // 渡す順は、約束に無い
     }
     assert.deepEqual(bounds[1], bounds[0]);

@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { ERROR_CODE } from "../../../public/domain/error-code.js";
-import { LAND_COVERS, findLandCover } from "../../../public/domain/land/land-cover.js";
+import { LEGEND, UNKNOWN_COLOR, classifyPixel } from "../../../public/domain/land/land-cover.js";
 import { createBoundsAround } from "../../../public/domain/point/bounds.js";
 
 // 国土地理院の番号と色。手で書く。計算の部品から作ると、そこの間違いに気づけない
@@ -41,7 +41,7 @@ const landform = { isRight: (code) => isCode(code) && Object.hasOwn(CODES, code)
 const INTENSITIES = ["lower5", "upper5", "lower6", "upper6"];
 const FIELDS = {
   landform, coarseLandform: landform, artificialLandform: landform,
-  landCover: { isRight: (color) => isColor(color) && LAND_COVERS.some(({ rgb }) => isDeepStrictEqual(rgb, color)), isUnknown: (color) => isColor(color) && !findLandCover(...color), empties: ["noClass"], isTile: true, say: "凡例に在る色 [赤, 緑, 青]" },
+  landCover: { isRight: (color) => isColor(color) && LEGEND.some(({ color: { red, green, blue } }) => isDeepStrictEqual([red, green, blue], color)), isUnknown: (color) => isColor(color) && classifyPixel([...color, 255]) === UNKNOWN_COLOR, empties: ["noClass"], isTile: true, say: "凡例に在る色 [赤, 緑, 青]" },
   photos: { isRight: (value) => value === "ok", empties: ["blank"], isTile: true, say: '"ok"' },
   elevation: { isRight: isNumber, empties: ["noValue"], isTile: true, say: "高さ（m）" },
   soil: { isRight: (value) => isShaped(value, { microLandform: orNull(isName), amplification: orNull(isNumber) }) && (value.microLandform !== null || value.amplification !== null), say: "{ microLandform, amplification }" },

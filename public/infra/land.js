@@ -6,7 +6,7 @@
 
 // 版。控えた形が変わったら上げる。上げると前の版は読まれない（混ざらない）
 import * as KonjakuAnswerType from "../domain/answer.js";
-import * as KonjakuSwale from "../domain/land/land-cover-classes.js";
+import { measureLandCover } from "../domain/land/land-cover.js";
 import * as KonjakuGeo from "../domain/point/geo.js";
 import * as KonjakuPoint from "../domain/point/point.js";
 import * as Konjaku from "./verify.js";
@@ -90,32 +90,28 @@ const createFindElevation = (findAt) => async (point) => {
 
 // ---- 明治期の「面」（この範囲で何がどれだけあったか）----
 //
-// 「点」とは別の入口・別のキー。混ぜない。
+// 「点」とは別の入口。混ぜない。
 //   点の結果から面を推測しない。面を点の代用にしない。
 //
 const AREA_ZOOM = 16;   // 数える画素の細かさ。明治期の地図の 1 枚と同じ段
 const areaKey = ({ northWest, southEast }, z) =>
   "area:" + z + ":" + [northWest.lon, southEast.lat, southEast.lon, northWest.lat].map((v) => v.toFixed(5)).join(",");
 
-/** 明治期の地図を範囲で読む口を、範囲の中の画素を数える口に包む。数えられたら控える。 */
+/** 明治期の地図を範囲で読む口を、範囲の中の画素を数える口に包む。同じ範囲を続けて頼まれたら、1 回にまとめる。 */
 const createReadLandArea = (readWithin) => async (bounds) => {
   const id = areaKey(bounds, AREA_ZOOM);
   if (inflight.has(id)) return inflight.get(id);
   const p = (async () => {
     // 1 画素も掛からない枚は頼まない。割合に効かないのに、読めないと割合を出せなくなる
-    const { left, top, width, height } = KonjakuGeo.pixelsWithin(bounds, AREA_ZOOM), counts = new Uint32Array(256), tiles = { ok: 0, absent: 0, unreachable: 0 }, maps = [];
+    const { left, top, width, height } = KonjakuGeo.pixelsWithin(bounds, AREA_ZOOM), parts = [], tiles = { ok: 0, absent: 0, unreachable: 0 }, maps = [];
     await readWithin(KonjakuGeo.pixelCenters({ left, top, width, height }, AREA_ZOOM), { onMap: (map) => {
       const { state, value } = map;
       tiles[state]++; maps.push(map);
       if (state !== "ok") return;
       const { x, y } = KonjakuGeo.position(value.bounds.northWest, AREA_ZOOM);
-      KonjakuSwale.countVisible(value.classes, { x0: Math.round(x) * 256 - left, y0: Math.round(y) * 256 - top, w: width, h: height }, counts);
+      parts.push({ map: value.map, left: Math.round(x) * 256 - left, top: Math.round(y) * 256 - top });
     } });
-    const area = { ...KonjakuSwale.tallyArea(counts), tiles, ...(tiles.unreachable && { errorCode: KonjakuAnswerType.summarizeReads(maps).errorCode }) };
-    // 読めないタイルが 1 枚でもある回は控えない。
-    //   控えると、一度つながらなかった範囲がその先ずっと「読めない範囲」や、欠けたままの数になる。
-    if (tiles.ok > 0 && !tiles.unreachable) write(id, "summary", area);
-    return area;
+    return { ...measureLandCover(parts, { width, height }), tiles, ...(tiles.unreachable && { errorCode: KonjakuAnswerType.summarizeReads(maps).errorCode }) };
   })().finally(() => inflight.delete(id));
   inflight.set(id, p);
   return p;

@@ -1,10 +1,12 @@
 // マウスの下に在るものの名と、その置き場。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createLandCoverMap, landCoverAt } from "../../public/domain/land/land-cover.js";
+import { boundsOf, pixelNameAt, placeHint, shapeNameAt } from "../../public/map/hint.js";
+import { findLandCoverName } from "../../public/text/land-names.js";
 import { loadScript } from "./lib.mjs";
 
 const { KonjakuGeo } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]);
-const { boundsOf, shapeNameAt, pixelNameAt, placeHint } = loadScript("map/hint.js", { KonjakuGeo }).KonjakuHint;
 const withBounds = (shape) => ({ ...shape, bounds: boundsOf(shape.geometry) });
 const ring = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 
@@ -38,19 +40,10 @@ test("四角で先に外しても、全部の縁をたどったときと同じ�
 });
 
 test("塗った絵: その画素の名を言う。色の無い所、凡例に無い色、読めていないタイルでは、何も言わない", () => {
-  const pixels = new Uint8Array(256 * 256); pixels[0] = 1; pixels[256 * 255 + 255] = 2; pixels[1] = 255;
-  const tiles = new Map([["3,5", pixels]]), left = 3 * 256, top = 5 * 256;
-  for (const [label, x, y, expected] of [["左上の角", 0, 0, "田"], ["画素の中の端数", .9, .9, "田"], ["右下の角", 255.5, 255.5, "湿地"], ["色が無い", 5, 5, ""],
-    ["凡例に無い", 1, 0, ""], ["隣の、読めていないタイル", 256, 0, ""]]) assert.equal(pixelNameAt(left + x, top + y, tiles, ["田", "湿地"]), expected, label);
-});
-
-test("明治期の色: どの色に重ねても、凡例と同じ名を言う", () => {
-  const { SWALE, classify, toNamedCounts } = loadScript("domain/land/land-cover-classes.js").KonjakuSwale, names = SWALE.map((c) => c.name);
-  SWALE.forEach((c, i) => {
-    const pixels = new Uint8Array(256 * 256), counts = new Uint32Array(256); pixels[0] = i + 1; counts[i + 1] = 1;
-    const name = pixelNameAt(0, 0, new Map([["0,0", pixels]]), names);
-    assert.equal(name, classify(...c.rgb).name); assert.deepEqual([...toNamedCounts(counts).keys()], [name]);
-  });
+  const colors = new Map([[0, [251, 247, 176, 255]], [65535, [200, 200, 228, 255]], [1, [255, 0, 255, 255]], [2 * 256 + 3, [147, 200, 254, 255]]]);
+  const map = createLandCoverMap(new Uint8ClampedArray(Array.from({ length: 65536 }, (_, i) => colors.get(i) ?? [0, 0, 0, 0]).flat()), 256), tiles = new Map([["3,5", map]]), left = 3 * 256, top = 5 * 256;
+  for (const [label, x, y, expected] of [["左上の角", 0, 0, "田"], ["画素の中の端数", .9, .9, "田"], ["右下の角", 255.5, 255.5, "湿地"], ["左から 3・上から 2", 3, 2, "河川・湖沼・海面"], ["色が無い", 5, 5, ""],
+    ["凡例に無い", 1, 0, ""], ["隣の、読めていないタイル", 256, 0, ""]]) assert.equal(pixelNameAt(left + x, top + y, tiles, (map, spot) => findLandCoverName(landCoverAt(map, spot).key)), expected, label);
 });
 
 const place = (x, y, obstacles) => { const r = placeHint({ point: { x, y }, gap: 20, width: 100, height: 40, bounds: { width: 400, height: 300 }, obstacles }); return [r.x, r.y]; };

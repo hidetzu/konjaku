@@ -50,19 +50,18 @@ CASES.push({
     const [lat, lon] = new URL(page.url()).searchParams.get("ll").split(",").map(Number), { landCover } = await askLand(page, { lon, lat });
     await defineReadLandCoverTile(page);
     const r = await page.evaluate(async ([where, point]) => {
-      const t = Konjaku.tileOf(where, 16);
+      const t = Konjaku.tileOf(where, 16), { classifyPixel, landCoverAt, NO_CLASS } = await import("/domain/land/land-cover.js");
       const [a, b] = (await Promise.all([globalThis.readLandCoverTile(t.x, t.y), globalThis.readLandCoverTile(t.x, t.y)])).map(({ state, value }) => ({ state, ...value }));
       const painted = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }).getContext("2d"); painted.drawImage(a.image, 0, 0);
       const image = painted.getImageData(0, 0, 256, 256).data;
       // 絵の画素を、もう一度ふつうに読んで、区分と突き合わせる
       let differences = 0, hasColor = 0;
-      for (let i = 0; i < a.classes.length; i++) {
-        const c = image[i * 4 + 3] ? KonjakuSwale.classify(image[i * 4], image[i * 4 + 1], image[i * 4 + 2]) : null;
-        const needed = !image[i * 4 + 3] ? 0 : c ? Konjaku.SWALE.indexOf(c) + 1 : 255;
-        if (needed) hasColor++;
-        if (needed !== a.classes[i]) differences++;
+      for (let i = 0; i < 65536; i++) {
+        const needed = classifyPixel(image.slice(i * 4, i * 4 + 4));
+        if (needed !== NO_CLASS) hasColor++;
+        if (needed !== landCoverAt(a.map, { left: i % 256, top: Math.floor(i / 256) })) differences++;
       }
-      return { point: point.value, imagePoint: Konjaku.SWALE[a.classes[t.py * 256 + t.px] - 1]?.name, differences, hasColor, sameItem: a.image === b.image, state: a.state };
+      return { point: point.value, imagePoint: KonjakuLandNames.findLandCoverName(landCoverAt(a.map, { left: t.px, top: t.py }).key), differences, hasColor, sameItem: a.image === b.image, state: a.state };
     }, [{ lon, lat }, landCover]);
     must(r.state === "ok" && r.hasColor > 0 && r.hasColor < 65536 && r.differences === 0, `絵と区分が合わない: ${JSON.stringify(r)}`);
     must(r.point && r.point === r.imagePoint, `点の答えと、絵の同じ点の区分が違う: ${JSON.stringify(r)}`);
@@ -371,12 +370,13 @@ CASES.push({
 
   // 明治期の地図。色と名前は資料のまま。凡例は、映した画素と同じものから数える。
   const isSwale = /\/swale\/16\//;
-  const colorOf = (page) => page.evaluate(() => {
+  const colorOf = (page) => page.evaluate(async () => {
+    const { LEGEND, classifyPixel } = await import("/domain/land/land-cover.js"), { findLandCoverName } = KonjakuLandNames;
     const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, count = {}; let fillColor = 0;
-    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; fillColor++; const k = KonjakuSwale.classify(d[i], d[i + 1], d[i + 2])?.name; if (k) count[k] = (count[k] ?? 0) + 1; }
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; fillColor++; const k = findLandCoverName(classifyPixel(d.slice(i, i + 4)).key); if (k) count[k] = (count[k] ?? 0) + 1; }
     return { fillColor, name: Object.keys(count), legend: [...document.querySelectorAll("#legend li:not(.legend__more):not(.legend__miss)")].map((l) => ({
         name: l.innerText.replace("（ここ）", "").replace(/\s/g, ""), color: l.querySelector("i").style.getPropertyValue("--paint").trim().replace(/,\s*/g, ", "), here: l.classList.contains("here") })),
-      table: Object.fromEntries(Konjaku.SWALE.map((s) => [s.name, `rgb(${s.rgb.join(", ")})`])),
+      table: Object.fromEntries(LEGEND.map(({ key, color }) => [findLandCoverName(key), `rgb(${Object.values(color).join(", ")})`])),
       missing: document.querySelector("#legend .legend__miss")?.innerText ?? "", heading: document.getElementById("gloss").textContent };
   });
   CASES.push({

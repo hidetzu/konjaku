@@ -63,4 +63,7 @@ const isMapCovered = (eraKey) => eraKey !== null;
 const shouldShowBorder = ({ hasBorder, mode, isCovered, isNarrow, height }) =>
   hasBorder && !isCovered && mode !== "meiji" && mode !== "near" && (!isNarrow || height === "more");
 
-export { describePanel, choosePanelHeight, countLegendRows, placeSaveButton, chooseEra, isMapCovered, shouldShowBorder };
+/** 資料の色を、画面に塗る形にする。 @param {import("../../domain/land/land-cover.js").Color} color */
+const toCssColor = ({ red, green, blue }) => `rgb(${red},${green},${blue})`;
+
+export { describePanel, choosePanelHeight, countLegendRows, placeSaveButton, chooseEra, isMapCovered, shouldShowBorder, toCssColor };

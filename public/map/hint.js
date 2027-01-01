@@ -3,7 +3,7 @@
 //   boundsOf(geometry)                      形を囲む四角 { west, south, east, north }
 //   shapeNameAt(point, paintedShapes)    paintedShapes は [{ name, geometry, bounds }]。塗った順。いちばん上の色の区分の名。無ければ ""
 //     マウスが動くたびに呼ぶので、四角の外に在る形は、縁をたどらない。bounds は、呼ぶ側が 1 度だけ求めて持つ
-//   pixelNameAt(x, y, tiles, names)  x・y は地図の画素。tiles は Map（"x,y" → 画素ごとの番号 256×256。いちばん近い水面を探すのと同じ物）。番号は 1 から、names の順
+//   pixelNameAt(x, y, tiles, findName)  明治期の区分の名。x・y は地図の画素。tiles は Map（"x,y" → 1 枚の、区分の地図。いちばん近い水面を探すのと同じ物）。findName(地図, { left, top }) は、その画素の名。区分でなければ null
 //     どちらも、もう読んで塗ったものだけを見る。読めていない所も "" で、「無い」とは言わない
 //   placeHint({ point, gap, width, height, bounds, obstacles })  名を出す箱の左上 { x, y }
 //     印のすぐ上、下、右、左の順に、bounds に収まり、obstacles（{ 左, 右, 上, 下 } の並び）に掛からない所
@@ -27,10 +27,9 @@ const shapeNameAt = (point, paintedShapes) =>
   paintedShapes.findLast(({ geometry, bounds: b }) => point.lon >= b.west && point.lon <= b.east && point.lat >= b.south && point.lat <= b.north
     && KonjakuGeo.isInsidePolygon(point, geometry))?.name ?? "";
 
-const pixelNameAt = (x, y, tiles, names) => {
-  const tileX = Math.floor(x / 256), tileY = Math.floor(y / 256);
-  const classNumber = tiles.get(`${tileX},${tileY}`)?.[Math.floor(y - tileY * 256) * 256 + Math.floor(x - tileX * 256)];
-  return names[classNumber - 1] ?? "";
+const pixelNameAt = (x, y, tiles, findName) => {
+  const tileX = Math.floor(x / 256), tileY = Math.floor(y / 256), map = tiles.get(`${tileX},${tileY}`);
+  return (map && findName(map, { left: Math.floor(x - tileX * 256), top: Math.floor(y - tileY * 256) })) ?? "";
 };
 
 const EDGE = 4;

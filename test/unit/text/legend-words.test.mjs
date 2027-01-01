@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { composeLegend } from "../../../public/text/legend-words.js";
 import { groupLegendRows } from "../../../public/domain/land/legend-rows.js";
 import { LANDFORMS, findLandType, findLandformColor } from "../../../public/domain/land/landform.js";
-import { LAND_COVERS, findLandCoverColor } from "../../../public/domain/land/land-cover.js";
+import { LEGEND } from "../../../public/domain/land/land-cover.js";
 import { findLandCoverName } from "../../../public/text/land-names.js";
 
 const row = (keys, isCurrent = false) => ({ color: `色 ${keys[0]}`, keys, isCurrent });
@@ -59,7 +59,7 @@ test("地形の 36 区分: まとめた行の先頭に来たとき、「など�
 });
 
 test("明治期の 14 区分: まとめないので「など」は付かず、名はそのまま。隠れるのは色だけ", () => {
-  const keys = LAND_COVERS.map(({ landCover }) => landCover.key), rows = groupLegendRows(keys.map((key, i) => [key, 14 - i]), { currentKey: keys[0], findColor: findLandCoverColor });
+  const keys = LEGEND.map(({ key }) => key), rows = groupLegendRows(keys.map((key, i) => [key, 14 - i]), { currentKey: keys[0], findColor: (key) => key });
   const names = keys.map(findLandCoverName).map((name, i) => i ? name : `${name}（ここ）`);
   assert.deepEqual(read(rows, { limit: 14 }), [names, names, null]);
   assert.deepEqual(read(rows, { limit: 3 }), [names.slice(0, 3), names, "ほか 11 色を見る"]);

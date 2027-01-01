@@ -2,6 +2,7 @@
 //   この表を変えるときは、/privacy の文も直す。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createLandCoverMap } from "../../../public/domain/land/land-cover.js";
 import { createFindElevation, createReadLandArea } from "../../../public/infra/land.js";
 import { visit } from "../../../public/infra/measure/measure.js";
 import { writePlaceMemory } from "../../../public/infra/place/place-memory.js";
@@ -40,10 +41,10 @@ test("端末に残すのは、保存した場所・訪問の印・明るさ。�
   await createTabCache(() => tab)("landform", async () => ({ state: "ok", value: {} }))(POINT);
   await createFindElevation(async () => ({ state: "ok", value: 2, evidence: { tile: "t", pixel: [0, 0], raw: [0, 0, 0], meshMeters: 5 } }))(POINT);
   const bounds = { northWest: { lon: 139.79, lat: 35.66 }, southEast: { lon: 139.791, lat: 35.659 } };
-  await createReadLandArea(async (_, { onMap }) => { onMap({ state: "ok", value: { bounds, classes: new Uint8Array(256 * 256) } }); })(bounds);
+  await createReadLandArea(async (_, { onMap }) => { onMap({ state: "ok", value: { bounds, map: createLandCoverMap(new Uint8ClampedArray(256 * 256 * 4), 256) } }); })(bounds);
   createReceivedMemory(() => tab).keep({ added: 1, duplicated: 0 });
 
   const WARNING = "残す物を変えるときは、/privacy の文も直す。";
   assert.deepEqual([...device.kept.keys()].sort(), ["konjaku-next-saved-v1", "konjaku-visit-v1", "konjaku:theme"], WARNING);
-  assert.deepEqual([...tab.kept.keys()].sort(), ["konjaku-place-v1", "konjaku.received", `konjaku:land:v2:${AT}`, "konjaku:land:v2:area:16:139.79000,35.65900,139.79100,35.66000", `konjaku:land:v3:${AT}`], WARNING);
+  assert.deepEqual([...tab.kept.keys()].sort(), ["konjaku-place-v1", "konjaku.received", `konjaku:land:v2:${AT}`, `konjaku:land:v3:${AT}`], WARNING);
 });

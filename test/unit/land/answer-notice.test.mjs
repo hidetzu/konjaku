@@ -6,7 +6,7 @@ import * as KonjakuPosition from "../../../public/application/position.js";
 import * as KonjakuAnswerPoint from "../../../public/application/land/answer-point.js";
 
 const wait = () => new Promise((done) => setTimeout(done, 2));
-const LAND = { state: "ok", value: { natural: { key: "marsh", displayKey: "marsh" }, artificial: null, isCoarse: false } }, COVER = { state: "ok", value: { key: "field", displayKey: "field", isLine: false } };
+const LAND = { state: "ok", value: { natural: { key: "marsh", displayKey: "marsh" }, artificial: null, isCoarse: false } }, COVER = { state: "ok", value: { key: "paddy", displayKey: "paddy", isLine: false } };
 const setUp = ({ withPhotos = false } = {}) => {
   const map = { center: "A", pass() {} }, calls = [], seen = [], sent = {};
   const read = (name) => (point) => { calls.push(`${name} ${point}`); return new Promise((done, fail) => { sent[`${name} ${point}`] = { done, fail }; }); };
@@ -44,10 +44,10 @@ test("いちばん新しい調べ物は、選び直したその時から新し�
   map.center = "B"; position.settleLater(); map.pass();
   const latest = notice.readLatest(), told = []; assert.equal(latest.point, "B", "選び直したのに、前の場所の物を返した");
   for (const name of ["landform", "landCover", "photoHistory"]) latest[name].then((answer) => { told.push([name, answer.value?.natural?.key ?? answer.value?.key ?? answer.eras].join()); });
-  sent["明治期 A"].done(coverOf("A の明治期")); sent["写真 A"].done({ eras: "A の写真" }); await wait();
+  sent["明治期 A"].done(coverOf("wetland")); sent["写真 A"].done({ eras: "A の写真" }); await wait();
   assert.deepEqual([told, notice.readLatest() === latest], [[], true], "前の場所の答えが混ざった");
-  sent["地形 B"].done(landOf("B の地形")); await wait(); sent["明治期 B"].done(coverOf("B の明治期")); sent["写真 B"].done({ eras: "B の写真" }); await wait();
-  assert.deepEqual(told.sort(), ["landCover,B の明治期", "landform,B の地形", "photoHistory,B の写真"]);
+  sent["地形 B"].done(landOf("B の地形")); await wait(); sent["明治期 B"].done(coverOf("openWater")); sent["写真 B"].done({ eras: "B の写真" }); await wait();
+  assert.deepEqual(told.sort(), ["landCover,openWater", "landform,B の地形", "photoHistory,B の写真"]);
 });
 
 test("地形が届いたら、写真 → 境目の順に頼む。境目を聞く受け手が居ても居なくても、同じ", async () => {
