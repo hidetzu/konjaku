@@ -1,4 +1,4 @@
-// 外から読む口。起きたことを ERROR_CODE にして、答えの形で返す。返事の番号と例外を知っているのは、ここだけ。
+// 外から読む口。起きたことを ERROR_CODE にして、答えの形で返す。返事の番号と例外の意味を決めるのは、ここだけ。
 //   同じ住所は、覚えているあいだ 1 回だけ読む。読めた物は、最近使った分だけ覚える。
 //   「無い」は、ずっと覚える。小さく、ブラウザの控えにも残らないので、忘れると外へ頼み直すことになる。
 //   読めなかったことは覚えない。覚えると、もう一度読んでも変わらない。
@@ -137,5 +137,5 @@ const createOutsideReader = ({ fetch, timeoutMs, retry = null, clock = systemClo
   };
 };
 
-export { createOutsideReader };
+export { createOutsideReader, toStatusCode, toExceptionCode };
 globalThis.KonjakuOutsideReader = { createOutsideReader };   // globalThis から引いている側（検査）のための橋

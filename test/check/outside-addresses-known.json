@@ -1,6 +1,5 @@
 {
-  "public/map/basemap-vector.js": 1,
-  "public/map/basemap.js": 3,
+  "public/map/basemap.js": 1,
   "public/pages/deep/near.js": 2,
   "public/pages/deep/photos.js": 1,
   "public/pages/top.js": 2,

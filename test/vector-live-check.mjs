@@ -9,6 +9,7 @@
 //   紙の代わりは、絵の美しさや重なりは見ない。
 //   ブラウザではないので、別のサイトから読む許可（CORS）が外されたことは、ここでは分からない。
 import { readFile } from "node:fs/promises";
+import { createGsiBasemap } from "../public/infra/basemap/gsi-basemap.js";
 import { asScript } from "./unit/lib.mjs";
 
 const read = (f) => readFile(new URL(`../public/${f}`, import.meta.url), "utf8");
@@ -67,14 +68,14 @@ export async function inspect({ fetchFile = fetch, needed = requirements, spot =
   };
   const g = { VTRead: new Function(`${await read("vendor/vector-tile-reader.js")};return VTRead`)() };
   new Function("globalThis", asScript(await read("text/words.js"), "text/words.js"))(g);   // 出典の字
-  new Function("window", "document", "devicePixelRatio", "getComputedStyle", "requestAnimationFrame", "fetch", "console", "Path2D",
+  new Function("window", "document", "devicePixelRatio", "getComputedStyle", "requestAnimationFrame", "console", "Path2D",
     await read("map/basemap-vector.js"))(g, paper(drew), 1, (e) => ({ color: /--map-([\w-]+)/.exec(e.style.color)?.[1] }),
-    (f) => setTimeout(f), fetchThroughCache, { warn: (_, key, e) => reasonText.push(`${key}: ${e.message}`) },
+    (f) => setTimeout(f), { warn: (_, key, e) => reasonText.push(`${key}: ${e.message}`) },
     class {});   // 記号の線の形。Node に無い。何色で描いたかだけを見るので、中身は要らない
 
-  const S = 512;
+  const S = 512, { readTile } = createGsiBasemap({ vectorReader: g.VTRead, fetch: fetchThroughCache });
   for (const { z, x, y } of spot) {
-    const image = g.KonjakuBasemapVector.create({ changed() {} });
+    const image = g.KonjakuBasemapVector.create({ readTile, changed() {} });
     image.render({ left: x * S + 1, top: y * S + 1, w: S - 2, h: S - 2, z: z + 1 });
     while (image.getStatus() === "pending") await sleep(20);
     await sleep(20);   // 字は次のコマで置く

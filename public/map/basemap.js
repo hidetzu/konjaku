@@ -12,7 +12,6 @@
 //
 // 環境: ブラウザだけ。描き方の部品のあとに読む。import で読む。橋は globalThis.KonjakuBasemap
 
-import * as Konjaku from "../infra/verify.js";
 import * as KonjakuWords from "../text/words.js";
 
 const TILE = 256;
@@ -52,7 +51,7 @@ function lay(layer, { left, top, w, h, z }, { mark = "", url, changed = null }) 
 const clear = (layer) => { for (const img of layer.image.values()) img.remove(); layer.image.clear(); };
 
 // ---- 描き方 ----
-// 描き方の口。作る({ 変わった }) が、次を返す。
+// 描き方の口。create({ changed, readTile, urlAt }) が、次を返す。readTile と urlAt は、受け取った下地のリポジトリの物。
 //   面・字・水           置く物。字と水は、別に無ければ null。水は、水の所だけの絵（面に色を重ねるとき、その上に置く）
 //   水を出す(する)       水の絵を作る・消す。水が null なら、呼ばれない
 //   描く({ left, top, w, h, z, 上, photoMode })   置く・動かす・縮尺・大きさを、これ 1 つで受ける。上 は、上から隠れている高さ。photoMode なら、字は駅・町・寺社の名だけ
@@ -66,14 +65,12 @@ const clear = (layer) => { for (const img of layer.image.values()) img.remove();
 const basemapKind = "selfHosted";
 const renderers = { raster, selfHosted: globalThis.KonjakuBasemapVector?.create };
 
-if (basemapKind === "selfHosted") globalThis.KonjakuBasemapVector?.preload?.();   // 使わない描き方の配信元へは、読みに行かない
-
 // 淡色地図の画像。面と字が 1 枚の絵なので、字は無い。色みも替わらない。
 //   ほかの描き方が読めないときの、戻る先でもある。画像も読めなければ、その先は無い（いままでと同じ）。
-function raster() {
+function raster({ urlAt }) {
   const layer = createLayer("pale");
   return { surface: layer.el, text: null, water: null, credit: { sentence: KonjakuWords.basemapCredits.raster, isProcessed: false },
-    render: (range) => lay(layer, range, { url: (z, x, y) => `${Konjaku.GSI}/pale/${z}/${x}/${y}.png` }),
+    render: (range) => lay(layer, range, { url: urlAt }),
     colorScheme() {}, getStatus: () => "ok", dispose: () => layer.el.remove() };
 }
 
@@ -82,7 +79,8 @@ function raster() {
 //   要らないあいだと、画像の地図では、層ごと置かない（空の層が上に在ると、ほかの層が押しを受けても気づけない）。
 //   描き方が読めないと言ったら、丸ごと画像へ替える。混ぜると、同じ画面に 2 つの描き方が並ぶ。
 //   替えたら、開き直すまで画像のまま。出典も替わるので、changed() で知らせる。
-function basemap({ changed }) {
+/** source は、下地の地図のリポジトリ（BasemapRepository）。 */
+function basemap({ source: { readTile, preload, urlAt }, changed }) {
   const surface = createLayer("base").el, text = createLayer("base-text").el, water = createLayer("base-water").el;
   const deviceScheme = matchMedia("(prefers-color-scheme: dark)");
   const readScheme = () => document.documentElement.dataset.theme || (deviceScheme.matches ? "dark" : "light");
@@ -93,7 +91,7 @@ function basemap({ changed }) {
     current?.dispose();
     let d = null;
     try {
-      d = create({ changed: () => { if (d && d === current) verify(); } });
+      d = create({ readTile, urlAt, changed: () => { if (d && d === current) verify(); } });
       current = d;
       surface.replaceChildren(d.surface);
       text.replaceChildren(...(d.text ? [d.text] : []));
@@ -111,6 +109,8 @@ function basemap({ changed }) {
   }
   const verify = () => { if (current.getStatus() === "unreachable") switchToRaster("読めない"); };
 
+  // 場所が決まる前に読み始める。使わない描き方の配信元へは、読みに行かない
+  if (renderers[basemapKind] && basemapKind === "selfHosted") preload();
   attach(renderers[basemapKind] ?? raster);
   const colorScheme = () => current.colorScheme(readScheme());
   deviceScheme.addEventListener("change", colorScheme);

@@ -5,7 +5,7 @@
     "public/domain/nearby/": {"reads": ["public/domain/*", "public/domain/point/", "public/domain/nearby/", "public/domain/land/"], "bad": "public/domain/past/x.js", "move": "ほかの領域と合わせるのは application/ へ、読むのは infra/ へ。計算には、読んだ値を渡す"},
     "public/domain/{領域}/": {"reads": ["public/domain/*", "public/domain/point/", "public/domain/{領域}/"], "bad": "public/domain/land/x.js", "move": "ほかの領域と合わせるのは application/ へ、読むのは infra/ へ。計算には、読んだ値を渡す"},
     "public/application/": {"reads": ["public/domain/", "public/application/"], "bad": "public/infra/x.js", "move": "資料を読む口は、引数で受け取る"},
-    "public/infra/": {"reads": ["public/domain/", "public/infra/"], "bad": "public/text/x.js", "move": "文は text/ へ（infra は理由の名だけを返す）"},
+    "public/infra/": {"reads": ["public/domain/", "public/infra/", "public/vendor/"], "bad": "public/text/x.js", "move": "文は text/ へ（infra は理由の名だけを返す）"},
     "public/text/": {"reads": ["public/domain/", "public/text/"], "bad": "public/infra/x.js", "move": "境や計算は domain/ へ。読んだ値は、引数で受け取る"},
     "public/components/": {"reads": ["public/text/", "public/components/"], "bad": "public/map/x.js", "move": "要る物は、部品を作る側（pages/ か map/）から渡す"},
     "public/entries/": {"reads": ["public/application/", "public/text/", "public/components/", "public/map/", "public/pages/", "public/infra/", "public/domain/point/"], "bad": ["public/domain/past/x.js", "public/entries/saved-entry.js"], "move": "判断は application/ を通す"},

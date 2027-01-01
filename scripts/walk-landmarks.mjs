@@ -27,11 +27,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import "../public/domain/point/point.js";
 import "../public/domain/point/displacement.js";
 import "../public/domain/point/geo.js";
-import "../public/map/basemap-vector.js";
+import { ARCHIVE_URL } from "../public/infra/basemap/gsi-basemap.js";
 import { dateString } from "../public/domain/record-date.js";
 
 const DATA = new URL("../public/data/walk.json", import.meta.url);
-export const ARCHIVE = globalThis.KonjakuBasemapVector.ARCHIVE_URL;
+export const ARCHIVE = ARCHIVE_URL;
 export const README = "https://raw.githubusercontent.com/gsi-cyberjapan/optimal_bvmap/main/readme.md";
 export const oneSentence = "基本測量成果と位置付けているものではありません";
 const Z = 15;                 // 注記（Anno）に、施設の名前と種類がそろう縮尺

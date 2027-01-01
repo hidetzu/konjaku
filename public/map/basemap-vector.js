@@ -2,20 +2,14 @@
 //
 // 返す口は、地図の下地の「描き方の口」のとおり。画像へ戻すのは下地の側の仕事で、ここは「読めない」と言うだけ。
 //
-// 配信元は、全国が入った約 17GB の 1 ファイル。要る所だけを Range で読む（読むのは外から来た部品）。
-//   試験公開なので、置き場・層・属性の名前が変わりうる。知っている層が 1 つも無いタイルは「読めない」に数える。
+// 1 枚の中身は、受け取った readTile で読む。どこから、どう読むかは知らない。
+//   試験公開なので、層・属性の名前が変わりうる。知っている層が 1 つも無いタイルは「読めない」に数える。
 //   数えないと、名前が変わった日から、何も無い土地の絵を黙って出し続ける。
 //
-// 環境: 描くのはブラウザだけ。タイルを読む部品のあとに読む → globalThis.KonjakuBasemapVector
-//   散歩道の目印を集める道具が、同じ地図データの住所（ARCHIVE_URL）を Node から借りる。読み込んだだけでは、何も始めない。
+// 環境: ブラウザだけ。タイルをほどく部品のあとに読む → globalThis.KonjakuBasemapVector。読み込んだだけでは、何も始めない。
 (function (g) {
   "use strict";
 
-  const ARCHIVE_URL = "https://cyberjapandata.gsi.go.jp/xyz/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles";
-  // 1 回の読みが、これより長くかかれば「読めない」。決めた値。
-  //   目次からタイルまでの 3〜4 回を合わせた時間では切らない。電波が弱くても進んでいるうちは待つ。
-  //   切って画像へ戻すと、もっと多い量を同じ電波で読み直すことになる。
-  const waitMs = 4000;
   const S = 512;         // 縮尺 z の画像 4 枚（2×2）の広さを、z-1 のタイル 1 枚で描く
 
   // 層の名。描く順は fillGroups() が持つ
@@ -80,30 +74,7 @@
   // 上から隠れている所に掛かるか。下半分だけ見える名は、読めないので出さない。y は字の真ん中
   const isUnderMarks = ({ large, image, rows: row }, y, top) => y - (image ? large : row.length * large * 1.2) / 2 < top;
 
-  // Range で読む口。
-  //   ブラウザの控えは使わない。鍵が URL だけなので 1 本ずつ待たされ、古い版と新しい版の切れ端も混ざる。
-  //   ファイルは年に数回、丸ごと差し替わる。目次を読んだときの版と違えば、その中身は使わない。
-  //   EtagMismatch を投げると、PMTiles が目次から 1 回だけ読み直す。
-  const reader = {
-    getKey: () => ARCHIVE_URL,
-    async getBytes(offset, length, signal, previousVersion) {
-      const deadline = AbortSignal.timeout(waitMs);
-      const r = await fetch(ARCHIVE_URL, { headers: { range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store",
-        signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
-      if (r.status !== 206) throw new Error(`下地を読めない（${r.status}）`);
-      const version = r.headers.get("etag") ?? r.headers.get("last-modified");
-      // 版が分からないと、差し替わったことに気づけず、別の所の絵を出しうる
-      if (!version) throw new Error("下地のファイルの版が分からない");
-      if (previousVersion && version !== previousVersion) throw new g.VTRead.EtagMismatch("地図のファイルが差し替わった");
-      return { data: await r.arrayBuffer(), etag: version };
-    },
-  };
-
   const align = (px) => Math.round(px * devicePixelRatio) / devicePixelRatio;
-
-  // 目次の頭は、場所が決まる前から読める。ほかの部品がそろうのを待たずに始める
-  const archive = g.VTRead && new g.VTRead.PMTiles(reader);
-  const preload = () => { archive.getHeader().catch(() => {}); };   // 読めなければ、タイルを読むときに分かる
 
   // 続けて何枚も描くと、そのあいだ、答えの字を出す番が来ない。1 枚ごとに譲る
   const yieldToMain = () => new Promise((ok) => (g.scheduler?.postTask ? g.scheduler.postTask(ok, { priority: "background" }) : setTimeout(ok)));
@@ -127,7 +98,7 @@
   // 要らなくなった絵を、片づけの番を待たずに手放す。大きいので、積もると古い端末で落ちうる
   const release = (canvas) => { if (canvas) { canvas.remove(); canvas.width = canvas.height = 0; } };
 
-  function create({ changed }) {
+  function create({ changed, readTile }) {
     const { VectorTile, PbfReader } = g.VTRead;
     const tile = new Map(), dpr = Math.min(devicePixelRatio || 1, 3);
     const surface = document.createElement("div"), text = document.createElement("canvas");
@@ -213,7 +184,7 @@
     }
 
     function decode(t, content) {
-      const layer = new VectorTile(new PbfReader(new Uint8Array(content))).layers;
+      const layer = new VectorTile(new PbfReader(content)).layers;
       if (!LAYER_NAMES.some((n) => layer[n])) throw new Error("下地のタイルに、知っている層が無い");
       t.layer = {};
       for (const n of LAYER_NAMES) {
@@ -283,12 +254,13 @@
     async function read(t) {
       const isNeeded = () => !isDisposed && tile.get(t.key) === t;
       try {
-        const r = await archive.getZxy(t.z, t.x, t.y);
-        if (r) await (listItems = listItems.then(yieldToMain));
+        const found = await readTile(t.z, t.x, t.y), hasMap = found.state === "ok";
+        if (found.state === "unreachable") throw new Error(`${found.errorCode} ${found.evidence?.message ?? ""}`);
+        if (hasMap) await (listItems = listItems.then(yieldToMain));
         if (!isNeeded()) return;
         // 目次に無いタイル（遠い海など）は「無い」。読めたうえでの答えなので、地の色のまま
-        if (r) {
-          decode(t, r.data);
+        if (hasMap) {
+          decode(t, found.value);
           fillGroups(t, false);
           if (isWaterShown) {   // 2 枚を続けて描くと、引いている指が止まる。隠しておき、水の絵は別の番で描く
             t.el.style.visibility = "hidden";
@@ -298,7 +270,7 @@
           }
           showTile(t); requestText();
         }
-        t.el.dataset.state = r ? "ok" : "absent";
+        t.el.dataset.state = found.state;
       } catch (e) {
         if (!isNeeded()) return;
         console.warn("下地のベクトルタイルを読めない", t.key, e);
@@ -352,6 +324,6 @@
     };
   }
 
-  // タイルを読む部品が届かなければ、描く口を出さない。下地の側が、はじめから画像の地図を選ぶ
-  g.KonjakuBasemapVector = { ARCHIVE_URL, ...(archive && { create, preload }), pickLabels, isPhotoLabel, placeLabels, isUnderMarks };
+  // タイルをほどく部品が届かなければ、描く口を出さない。下地の側が、はじめから画像の地図を選ぶ
+  g.KonjakuBasemapVector = { ...(g.VTRead && { create }), pickLabels, isPhotoLabel, placeLabels, isUnderMarks };
 })(typeof window === "undefined" ? globalThis : window);

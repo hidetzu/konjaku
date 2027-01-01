@@ -146,7 +146,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## vector-tile-reader.js（下地のベクトルタイルを読む部品）
 
-- 置き場所: `public/vendor/vector-tile-reader.js`。`public/map/basemap-vector.js` が使う
+- 置き場所: `public/vendor/vector-tile-reader.js`。`public/map/basemap-vector.js` と `public/infra/basemap/gsi-basemap.js` が使う
 - 中身: 次の 5 つを 1 本に束ねて縮めたもの。中身は変えていない
 - SHA-256: `f478149efdea43f7582f02b1c6c1623eadc9cf5c4715728c99477d380601ebd6`（`test/check/credit.mjs` が突き合わせる）
 - 作り方: 次の 3 行を esbuild 0.25.0 で束ねる

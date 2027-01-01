@@ -1,4 +1,4 @@
-// 地形と、明治期の土地の区分と、標高を読む口の約束。型だけで、画面は読み込まない。どこから、どの拡大率で読むかは書かない。
+// 地形と、明治期の土地の区分と、標高と、下地の地図を読む口の約束。型だけで、画面は読み込まない。どこから、どの拡大率で読むかは書かない。
 //   同じ 1 枚は 1 回だけ読む。読めなかったことは覚えず、次に頼まれたら読み直す。
 //   範囲で読む口（readWithin）は、掛かる枚を 1 枚ずつ onMap に渡し、全部渡し終えたら返す。
 //   止める signal を渡すのは readWithin だけ。止めたら、まだの枚を頼まず、onMap も呼ばない。もう頼んだ物は止めない（控えに入り、次に使える）。
@@ -61,6 +61,15 @@
  *
  * @typedef {{ bounds: import("../point/bounds.js").Bounds, heights: Float32Array }} ElevationMap  1 枚。値が 1 つも無くても ok
  *   heights は、256×256 の画素ごとの高さ（m）。左上から右へ。値の無い所は NaN、海面より低ければ負
+ */
+
+/**
+ * @typedef {object} BasemapRepository  下地の地図。ベクトルの地図と、それが読めないときの画像の地図
+ * @property {(z: number, x: number, y: number) => Promise<import("../answer.js").Answer<Uint8Array>>} readTile  ベクトルの地図の 1 枚の中身
+ *   absent: 地図は読めたが、そこに 1 枚が無い（遠い海など）
+ *   unreachable: 読めない。わけは errorCode。地図のファイルそのものが無いときも、こちら
+ * @property {() => void} preload  場所が決まる前に、目次の頭を読み始める
+ * @property {(z: number, x: number, y: number) => string} urlAt  画像の地図の 1 枚の住所
  */
 
 export {};   // 型だけのファイルを、ほかから引けるようにする。無いと、名乗っても型が確かめられない
