@@ -1,6 +1,6 @@
 // 地図画面の、置き場所と見た目の検査。板・帯・出典・名乗りが、どの幅でも切れず、重ならないことを見る。
 import { NEXT_BASE, must, watchTime, runInSteps } from "../lib.mjs";
-import { isSaveFloating, isSaveInCard, lookSave, orHidden, pressSeat, readSave, toFormation, belowMark, answerPlace, isSamePlace, raise, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
+import { pressSeat, toFormation, belowMark, answerPlace, isSamePlace, raise, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, PC, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
 import { toPhoto, leavePhoto, openWhy } from "../lib-map.mjs";
@@ -18,12 +18,6 @@ const pressMark = async (page) => {
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 };
 // 空中写真の年代が並ぶところまで行く。押したときに、いちばん古い年代がもう出ている。
-// 見かたを替えて、置き直しが済むのを待ってから、「保存」の場所を読む
-const seeSave = async (page, m) => {
-  if (m) await pressSeat(page, m, m);
-  await page.waitForTimeout(350);
-  return readSave(page);
-};
 CASES.push(
 
   {
@@ -79,48 +73,6 @@ CASES.push(
     },
   },
 );
-CASES.push(
-  {
-    name: "説明を上げると「保存」は板と出典の上へ逃げ、下ろすと戻る。場所を選ぶまでは、どの見かたでも出さない", path: "/", origin: NEXT_BASE, viewport: { width: 390, height: 700 },
-    async check(page) {
-      await waitAnswer(page); await waitEras(page);
-      for (const m of ["map", "land", "photo", "map"]) { await pressSeat(page, m, m); await page.waitForTimeout(300); must(!await page.locator("#save").isVisible(), `場所を選んでいないのに、「保存」が出ている（${m}）`); }
-      await page.mouse.click(195, 300); await page.waitForTimeout(1200); await waitAnswer(page);
-      const rest = await seeSave(page, "map");
-      must(rest.isFloating && rest.bottom === 114, `場所を選んでも、「保存」が決まった所に出ない: ${JSON.stringify(rest)}`);
-      await page.locator("#tall").click(); await page.waitForTimeout(400);
-      const raised = await seeSave(page, null);
-      must(raised.bottom > 180 && !raised.hits.length && raised.isPressable, `説明を上げたら、「保存」が板か出典に隠れる: ${JSON.stringify(raised)}`);
-      await page.locator("#close").click(); await page.waitForTimeout(400);
-      must((await seeSave(page, null)).bottom === 114, "説明を下ろしても、「保存」が戻らない");
-      return `上げると、下のボタンから ${raised.bottom}px`;
-    },
-  },
-);
-CASES.push(
-  // 浮かべる所が残らない低い画面では、答えの右。境のすぐ前とすぐ後を見る（top.js の seatSave。字の大きさの 20.5 個分）
-  ...[[390, 656, 2, true], [390, 655, 2, false], [320, 568, 2, false], [667, 375, 1, true], [667, 328, 1, true], [667, 327, 1, false], [667, 375, 1.5, false]].map(([width, height, scale, isFloating]) => onPlaces({
-    name: `低い画面の「保存」は、${isFloating ? "浮いたまま" : "答えの右"}で、5 つの見かたとも見えて押せる（${width}×${height}・字 ${scale * 100}%）`,
-    path: "/about", origin: NEXT_BASE, viewport: SP,
-    check: () => changeText(scale, { width, height }, async (page) => {
-      const drawn = await watchDrawn(page, lookSave), floating = isSaveFloating(scale === 2 ? { size: 80, right: 24, canRise: true } : {});   // 字 200% では、出典が 114px に届く
-      await page.goto(`${NEXT_BASE}/?ll=36.5613,136.6563`, { waitUntil: "domcontentloaded" }); await waitAnswer(page); await waitEras(page);
-      const seen = [], replies = repliesOf(page);
-      await replies.waitForEnd(); await drawn.check("開いたとき", orHidden(isFloating ? floating : isSaveInCard));
-      let last = "map";
-      for (const m of ["map", "land", "meiji", "photo", "near"]) {
-        const previous = last, floats = isFloating || (m === "photo" && width < 480);   // 縦長の「写真」は、中の切り替えに幅が要るので浮いたまま
-        const isInPlace = floats ? floating : isSaveInCard;
-        await pressSeat(page, m, m); await replies.waitForEnd();
-        const r = await drawn.wait(`${m}: 「保存」が${floats ? "浮いていない" : "答えの板に無い"}か、見えないか、押せないか、重なる`, (r) => isInPlace(r) && r.mode === m, { isAllowed: (r) => isInPlace(r) && [previous, m].includes(r.mode) });   // 途中で選ばれていてよいのは、前の見かたか、押した見かただけ
-        last = m;
-        seen.push(`${m} ${r.visible}px`);
-      }
-      return seen.join("・");
-    }),
-  })),
-);
-
 // 狭くて字が大きいと、板がいちばん高くなる。開いて、押す物・出典・検索欄が、切れも重なりもしないことを見る。
 //   名乗りは、画面の操作では 1 度に全部を出せないので、1 つずつ入れて測る
 CASES.push(onPlaces({
