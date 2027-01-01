@@ -53,7 +53,7 @@ document.addEventListener("DOMContentLoaded", function () {
      上から順に「いつ → まわり → なぜ」で読み下す。タブを並べない。 -->
   <!-- 名乗り。アプリのトップへ行く道。どの入口から来ても、ここから / へ行ける。 -->
 <header class="brand">
-  <div class="brand__inner page">
+  <konjaku-header class="brand__inner page">
     <a class="phoneBack" id="phoneBack" href="./">← 地図</a>
     <a class="brand__name" href="./">
       <img class="brand__mark" src="./favicon.svg" alt="" width="20" height="20">
@@ -81,7 +81,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <a class="menu__item" href="mailto:contact@konjaku.hidetzu.work?subject=%E4%BB%8A%E6%98%94%E3%81%B8%E3%81%AE%E3%81%94%E6%84%8F%E8%A6%8B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E5%A0%B1%E5%91%8A&amp;body=%E8%A6%8B%E3%81%A6%E3%81%84%E3%81%9F%E5%A0%B4%E6%89%80%EF%BC%9A%0D%0A%0D%0A%E8%B5%B7%E3%81%8D%E3%81%9F%E3%81%93%E3%81%A8%EF%BC%9A%0D%0A">ご意見・不具合報告</a>
       </nav>
     </details>
-  </div>
+  </konjaku-header>
 </header>
 
 <!-- 画面を読み込めなかったときに、<head> の script が出す -->
@@ -191,6 +191,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./application/position.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/usage/border-tally.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/button/button.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/header/header.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/error-code.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/find-border.js">
@@ -221,10 +222,12 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./infra/saved/saved-places.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/static-json.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/tab-cache.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/theme-memory.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/verify.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/konjaku-map.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/map-range.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/back.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/connect-header.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep-wiring.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/ground.js">
@@ -233,8 +236,6 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/retry-row.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/why.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/escape-key.js">
-<link rel="modulepreload" fetchpriority="low" href="./pages/menu.js">
-<link rel="modulepreload" fetchpriority="low" href="./pages/saved-count.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/era-names.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/error-text.js">

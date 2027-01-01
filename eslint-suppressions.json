@@ -16,10 +16,10 @@
   },
   "public/pages/theme.js": {
     "no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "no-var": {
-      "count": 5
+      "count": 4
     }
   },
   "public/pages/top.js": {

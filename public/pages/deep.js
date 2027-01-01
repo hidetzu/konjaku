@@ -21,6 +21,7 @@ import { arrangeUnread, createRetry } from "../application/land/arrange-unread.j
 import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuBorderTally from "../application/usage/border-tally.js";
 import * as KonjakuBack from "./back.js";
+import { connectHeader } from "./connect-header.js";
 import * as KonjakuGroundSection from "./deep/ground.js";
 import * as KonjakuNearSection from "./deep/near.js";
 import * as KonjakuPhotosSection from "./deep/photos.js";
@@ -220,9 +221,10 @@ const createDeepPage = (parts) => (root, arg, host) => {
 // ---- /deep の画面 ----
 //   場所は URL から。読む口は 1 か所（同じ問いに答える実装を 2 つ持たない）。
 //   器が HTML に在るのは /deep だけ。/saved では、read-wide.js が器を作って呼ぶ。
-const start = ({ drawDeep, track }) => {
+const start = ({ drawDeep, track, savedPlaces, writeTheme }) => {
   const root = document.getElementById("doc");
   if (!root) return;
+  connectHeader(document.querySelector("konjaku-header"), { savedPlaces, writeTheme });
   const arg = KonjakuPlaceArg.readPlace(new URLSearchParams(location.search));
   drawDeep(root, arg, {
     backLink: (el, destination) => {

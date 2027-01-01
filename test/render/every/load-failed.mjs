@@ -35,7 +35,7 @@ const add = (name, path, isTarget, { width = 390, ...options }, check) => CASES.
   setup: (page) => block(page, isTarget), check: async (page) => { await checkNotice(page, options); return check(page); } });
 
 // メニューは、無くてもほかは動けるはずの物。「1 つでも」が、いちばん破れやすい所で見る
-add("メニューの部品だけが届かなくても、地図画面を動かさずに知らせを出し、「読み直す」で戻る", "/", (p) => p === "/pages/menu.js", {}, answered);
+add("メニューの部品だけが届かなくても、地図画面を動かさずに知らせを出し、「読み直す」で戻る", "/", (p) => p === "/pages/connect-header.js", {}, answered);
 add("JS も CSS も 1 つも届かなくても、くわしく画面で知らせが読めて、「読み直す」で戻る", "/deep?ll=35.6717,139.7996", (p) => /\.(js|css)$/.test(p), { hasCss: false }, answered);
 // 荷物は URL の # から後ろに載っている。読み込み直しで消えると、受け取れない
 const parcel = "1" + Buffer.from(JSON.stringify([[35.64, 139.79, "東雲", "低地", 1]])).toString("base64url");
@@ -47,7 +47,7 @@ add("受け取り画面を読み込めなくても、「読み直す」で、リ
   return name.textContent();
 });
 // 読み込み直すと、来た元が今昔自身になり、戻る道が「← ひとつ前へ」に替わって、開く前のページへ出ていく（Chromium・WebKit）。来た元を付けずに読み込み直す
-add("くわしく画面を直に開いた人が、「読み直す」のあとに戻る道を押しても、今昔の外へ出ずに地図へ行く", "/deep?ll=35.6717,139.7996", (p) => p === "/pages/menu.js", { width: 1280 }, async (page) => {
+add("くわしく画面を直に開いた人が、「読み直す」のあとに戻る道を押しても、今昔の外へ出ずに地図へ行く", "/deep?ll=35.6717,139.7996", (p) => p === "/pages/connect-header.js", { width: 1280 }, async (page) => {
   await answered(page);
   const text = await page.locator("#back").textContent();
   await page.click("#back");

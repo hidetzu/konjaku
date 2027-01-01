@@ -2,7 +2,6 @@
 import { NEXT_BASE, must, holdTimeouts, expireTimeouts } from "../lib.mjs";
 import { pressSeat, toFormation, remembered, chooseOnMap, reopen, sourceLabel } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage } from "../lib-page.mjs";
-import { openWhy } from "../lib-map.mjs";
 
 export const CASES = [];
 
@@ -49,7 +48,6 @@ CASES.push({
     await waitFor(page, () => (document.getElementById("meiji")?.textContent ?? "").trim().length > 0,
       "明治期の行");
     await openPage(page);
-    await openWhy(page);
     await page.waitForTimeout(400);
     const r = await page.evaluate((legend) => {
       const t = (sel) => (document.querySelector(sel)?.textContent ?? "").trim();
@@ -212,8 +210,7 @@ for (const [name, ll, action, reason, isStuck] of [
     must(!r.why && !/なぜそう言える/.test(r.text), "スマホの地図に、根拠の表が残っている");
     // 広げて PC の形になったら、表が出る
     await page.setViewportSize({ width: 1440, height: 950 });
-    await waitFor(page, () => document.querySelector(".why__sum").checkVisibility(), "広げたあとの「なぜそう言える？」");
-    await openWhy(page);
+    await waitFor(page, () => document.querySelector(".why__head").checkVisibility(), "広げたあとの「なぜそう言える？」");
     await waitFor(page, () => document.getElementById("name").checkVisibility(), "広げたあとの、いまの地形");
     const row = await page.evaluate((k) => ({ isVisible: document.getElementById("meiji").checkVisibility(), text: document.getElementById("meiji").textContent.trim(), needed: KonjakuAnswer.MEIJI_NONE[k] }), reason);
     must(row.isVisible && row.needed && row.text === row.needed, `表の明治期の行で「${row.needed}」と言わない: ${JSON.stringify(row)}`);

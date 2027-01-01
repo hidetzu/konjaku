@@ -15,8 +15,8 @@ const HOST = "http://localhost/";
 // HTML に書いた物と、import でたどる物の全部。走る順
 const allOf = (page) => scriptsOf(read(page)).map((file) => `./${file}`);
 const ON_PAGE = allOf("saved.html"), BORROWED = allOf("deep.html").filter((src) => !ON_PAGE.includes(src));
-// 一覧の画面だけで使い、読み物は使わない物
-const isScreenOnly = (src) => /^\.\/(?:pages|entries)\/|\/measure-send\.js$/.test(src);
+// 一覧の画面だけで使い、読み物は使わない物。上の帯のつなぎは、読み物の側も読む（一覧の中では呼ばない）
+const isScreenOnly = (src) => /^\.\/(?:pages\/(?!connect-header\.js$)|entries\/)|\/measure-send\.js$/.test(src);
 // HTML の要素。src か href と、type だけを持つ
 const tagsOf = (page, selector) => [...read(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(selector.startsWith("script") ? /<script\b([^>]*)\bsrc="([^"]+)"/g : /<link rel="modulepreload"([^>]*)\bhref="([^"]+)"/g)]
   .map(([, rest, file]) => ({ getAttribute: () => file, type: rest.match(/\btype="([^"]+)"/)?.[1] ?? "" }));

@@ -24,7 +24,7 @@ import * as KonjakuModeBar from "../map/mode-bar.js";
 import * as KonjakuNearLate from "../map/near-late.js";
 import * as KonjakuPhoto from "../map/photo.js";
 import * as KonjakuTap from "../map/tap.js";
-import * as KonjakuStar from "./saved-count.js";
+import { connectHeader } from "./connect-header.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as Konjaku from "../infra/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -38,6 +38,7 @@ import { createMapHint } from "../components/map-hint/map-hint.js";
 
 // 部品（答える関数）は、入口が作って渡す
 const start = (parts) => {
+  const { drawSavedCount } = connectHeader(document.querySelector("konjaku-header"), { savedPlaces: parts.savedPlaces, writeTheme: parts.writeTheme });
   "use strict";
 
   const $ = (id) => document.getElementById(id);
@@ -1028,7 +1029,7 @@ const start = (parts) => {
 
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
   function drawSave() {
-    KonjakuStar.render();   // 上の帯の件数
+    drawSavedCount();   // 上の帯の件数
     const { isSaved, notice } = savePlace.update(savePoint());
     if (notice.kind !== drawnNotice.kind) drawNotice(notice);   // 前の場所の 1 行と、控えと食い違った 1 行を消す
     // 狭い幅では、場所を選んだらいつも出す。区分が無い所も、読めない所も、答えを待つあいだも、場所は残せる

@@ -2,8 +2,6 @@
 //   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。infra を読んでよいのも、入口だけ
 import * as KonjakuDeep from "../pages/deep.js";
 import * as KonjakuDeepWiring from "../pages/deep-wiring.js";
-import "../pages/saved-count.js";
-import "../pages/menu.js";
 import * as KonjakuLand from "../infra/land.js";
 import * as KonjakuGround from "../infra/land/ground.js";
 import * as KonjakuGsiElevation from "../infra/land/gsi-elevation.js";
@@ -13,6 +11,7 @@ import * as KonjakuMonument from "../infra/nearby/monuments.js";
 import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
 import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
+import { writeTheme } from "../infra/theme-memory.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
 
@@ -24,9 +23,9 @@ const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside
 const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ readOutside, readImage, readPixels }).findAt);
 const readLandArea = KonjakuLand.createReadLandArea(landCovers.readWithin);
 const { findSoilAt, findForecastAt } = KonjakuGround.createGround({ readOutside });
-const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage);
+const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage), savedPlaces = KonjakuSaved.openSavedPlaces(() => localStorage);
 const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, tilesUrl, photoImages });
-KonjakuDeep.start({ drawDeep, track });
+KonjakuDeep.start({ drawDeep, track, savedPlaces, writeTheme });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る
 document.documentElement.dataset.started = "";   // 最後まで動いた印

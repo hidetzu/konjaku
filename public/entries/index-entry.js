@@ -1,7 +1,6 @@
 // index.html の始まり。部品を作り、画面へ渡して、動かす。1 つでも届かなければ、どれも動かない（HTML に書いた知らせが出る）。
 //   書いてよいのは、import・部品を作る行・start を 1 回呼ぶ行・export だけ。infra を読んでよいのも、入口だけ
 import * as KonjakuMapWiring from "../pages/map-wiring.js";
-import "../pages/menu.js";
 import * as KonjakuGsiLandCover from "../infra/land/gsi-land-cover.js";
 import * as KonjakuTelemetry from "../infra/measure/measure-send.js";
 import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
@@ -9,6 +8,7 @@ import * as KonjakuGsiAddressSearch from "../infra/place/gsi-address-search.js";
 import * as KonjakuGsiPlaceName from "../infra/place/gsi-place-name.js";
 import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
+import { writeTheme } from "../infra/theme-memory.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
@@ -26,6 +26,6 @@ const loadElevation = createLateSource("./infra/land/gsi-elevation.js", "createG
 const { findAt: findPlaceName } = KonjakuGsiPlaceName.createGsiPlaceName({ readOutside });
 const savedPlaces = KonjakuSaved.openSavedPlaces(() => localStorage);
 const { searchAddress } = KonjakuGsiAddressSearch.createGsiAddressSearch({ readOutside });
-KonjakuMapWiring.start({ landforms, landCovers, photos, photoImages, keep, mergeRequests, loadReadMonuments, loadReadWalks, loadElevation, track, searchAddress, findPlaceName, savedPlaces, readPlaceMemory, writePlaceMemory });
+KonjakuMapWiring.start({ landforms, landCovers, photos, photoImages, keep, mergeRequests, loadReadMonuments, loadReadWalks, loadElevation, track, searchAddress, findPlaceName, savedPlaces, readPlaceMemory, writePlaceMemory, writeTheme });
 
 document.documentElement.dataset.started = "";   // 最後まで動いた印
