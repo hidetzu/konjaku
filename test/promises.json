@@ -44,7 +44,6 @@
     { "file": "test/render/saved/delete.mjs", "name": "端末に書けないときは、行を消さずに、外せないと言う" },
     { "file": "test/render/take.mjs", "name": "受け取り口は、置けなかったときに一覧へ進まず" } ] },
   { "id": "26", "promise": "控えが読めないとき「0 件」と言わず、控えを消さない", "checks": [
-    { "file": "test/render/across/tabs.mjs", "name": "控えが読めないときは、保存でも受け取りでも上書きしない" },
     { "file": "test/render/across/tabs.mjs", "name": "壊れた控えに、どの画面も書かず、「無い」と言わない" },
     { "file": "test/unit/saved.test.mjs", "name": "壊れた控えは、どの壊れ方でも書き換えず、読めないと返す" } ] },
   { "id": "28", "promise": "多すぎる・合言葉を出せないときに、使えない渡し方を勧めない", "checks": [
