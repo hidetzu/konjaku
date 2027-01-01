@@ -321,6 +321,20 @@ const skipTime = async (page, ms) => {
   await runInSteps(page, ms, answered);
   await drawn(); await answered(); await drawn();
 };
+// 画面の倍率しだいで、幅に端数が付く（ここでは 699.87px）。枠の中で開くと、端数のある幅を作れる
+CASES.push({
+  name: "画面の幅が 700px に少し足りなくても、狭い幅の見た目と動きがそろう", path: "/about", origin: NEXT_BASE, viewport: PC,
+  check: () => changeText(1, { width: 1000, height: 900 }, async (page) => {
+    await page.goto(`${NEXT_BASE}/about`);
+    await page.evaluate((url) => { document.body.innerHTML = `<iframe style="border:0;width:699.6px;height:800px" src="${url}"></iframe>`; }, `${NEXT_BASE}/?${TOYOSU}`);
+    await page.waitForFunction(() => document.querySelector("iframe").contentDocument?.getElementById("deepLink")?.hidden === false);
+    const r = await page.evaluate(() => { const { contentWindow: w, contentDocument: d } = document.querySelector("iframe"); return { width: d.documentElement.getBoundingClientRect().width, rounded: w.innerWidth, isNarrowLook: w.matchMedia("(max-width:699.98px)").matches, isNarrowMove: !d.getElementById("map").hasAttribute("tabindex") }; });
+    must(r.width > 699.5 && r.width < 700 && r.rounded === 700, `幅に端数が無い（この検査が何も見ていない）: ${JSON.stringify(r)}`);
+    must(r.isNarrowLook && r.isNarrowMove, `見た目は狭いのに、動きが広い: ${JSON.stringify(r)}`);
+    return `${r.width}px`;
+  }, { args: ["--force-device-scale-factor=1.3331"] }),
+});
+
 CASES.push({
   name: "広い幅では、保存・くわしく・共有をいつも板の下に見せ、答えの 1 行めも見える",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC, setup: watchTime,

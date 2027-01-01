@@ -9,7 +9,7 @@ const MODES = ["map", "land", "meiji", "photo", "near"];
 const screen = (width, height, textSize = 16) => ({ width, height, textSize });
 
 test("板は、幅 700 から横に並ぶ。高さと字の大きさでは替わらない", () => {
-  for (const [size, isNarrow] of [[screen(699, 800), true], [screen(700, 800), false], [screen(844, 416), false], [screen(667, 375), true], [screen(1280, 832, 32), false]])
+  for (const [size, isNarrow] of [[screen(699, 800), true], [screen(699.6, 800), true], [screen(700, 800), false], [screen(844, 416), false], [screen(667, 375), true], [screen(1280, 832, 32), false]])
     assert.deepEqual(describePanel(size), { isNarrow }, JSON.stringify(size));
 });
 

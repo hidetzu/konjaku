@@ -232,9 +232,9 @@ export const isAnswerVisible = async (page, where) => {
 };
 
 // 端末の字の大きさを替えて見る。rem の幅や高さの境も、字と一緒に動く（html の fontSize を替えるだけでは動かない）。
-export const changeText = async (fontScale, viewport, inspect) => {
+export const changeText = async (fontScale, viewport, inspect, { args = [] } = {}) => {
   const { chromium } = await import("playwright");
-  const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * fontScale}`] });
+  const b = await chromium.launch({ args: [`--blink-settings=defaultFontSize=${16 * fontScale}`, ...args] });
   try {
     const p = await b.newPage({ viewport, serviceWorkers: "block" }), exceptions = [];
     p.on("pageerror", (e) => exceptions.push(String(e).slice(0, 160)));

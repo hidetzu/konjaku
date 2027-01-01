@@ -562,8 +562,8 @@ const start = (parts) => {
   //   何を出すかは CSS が data-tall と data-mode で決める。ここは状態を持つだけ。
   //   場所を替えても、どちらもそのまま。
   //   広い幅は、板を出したまま。高さは使わず、見かただけを使う。
-  // innerWidth と innerHeight は、指で拡大すると替わるブラウザが在る
-  const readScreen = () => { const root = document.documentElement; return { width: root.clientWidth, height: root.clientHeight, textSize: parseFloat(getComputedStyle(root).fontSize) }; };
+  // innerWidth と innerHeight は、指で拡大すると替わるブラウザが在る。clientWidth は端数を丸めるので、境のすぐ下で CSS と食い違う
+  const readScreen = () => { const root = document.documentElement; return { width: root.getBoundingClientRect().width, height: root.clientHeight, textSize: parseFloat(getComputedStyle(root).fontSize) }; };
   let { isNarrow } = describePanel(readScreen());   // 板が、下から上がる形か
   let isPending = true;   // いまの場所の答えが、まだ出ていない
   const paintTarget = () => selection.mode === "land" || isMeijiMode() ? modeName() : "";
