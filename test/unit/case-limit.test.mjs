@@ -166,7 +166,7 @@ test("走者は、上限つきで待った結果を、決める所に渡して�
   assert.equal(waits.length, 5, `上限つきで待つ所の数が替わった。受け方を見直す: ${waits.length}`);
   assert.match(text, /const first = await within\(\(\) => browser\.newPage\([\s\S]{0,300}?const start = judgeOpen\(first, \{ limit: CLOSE_LIMIT, failuresBefore: openFailures \}\);/);
   assert.match(text, /const got = await runLimited\(\{ body, shoot, close, limit: CASE_LIMIT, shootLimit: SHOOT_LIMIT, closeLimit: CLOSE_LIMIT \}\);\n[^\n]*\n\s*const verdict = judgeRun\(got, \{ limit: CASE_LIMIT, closeLimit: CLOSE_LIMIT, canRetry \}\);/);
-  assert.match(text, /const ending = judgeEnd\(await within\(\(\) => browser\.close\(\), CLOSE_LIMIT\), \{ limit: CLOSE_LIMIT \}\);\n\s*if \(ending\) \{ failed\+\+;/);
+  assert.match(text, /const ending = judgeEnd\(await within\(\(\) => browser\?\.close\(\), CLOSE_LIMIT\), \{ limit: CLOSE_LIMIT \}\);\n\s*if \(ending\) \{ failed\+\+;/);
   assert.match(text, /next = await within\(\(\) => chromium\.launch\(\), CLOSE_LIMIT\);\n\s*if \(!\("value" in next\)\) throw /);
   assert.match(text, /await within\(\(\) => stuck\.close\(\), CLOSE_LIMIT\);\s*\/\/ [^\n]*返りは見ない/);
   // 通ったと言うのは、決める所が通したときだけ。落ちは、名とわけを言って数える

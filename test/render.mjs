@@ -14,14 +14,16 @@ import {
   PORT, BASE, NEXT_PORT, NEXT_BASE, OUT, kindOfRequest,
 } from "./render/lib.mjs";
 import { createShelf } from "./render/shelf.mjs";
+import { connectLane, mergeLanes, runLanes } from "./render/lanes.mjs";
 import { MARK, createMistakes, judgeMistakes } from "./render/fake/mistakes.mjs";
 import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 // 知らない引数なら、流さずに止まる。黙って無視すると、--help や打ち間違いで全件が流れる
-const unknownArgs = process.argv.slice(2).filter((a) => a !== "--count" && a !== "--stop" && !/^--(suite|only|group|shard|names|reads)=./.test(a));
+const unknownArgs = process.argv.slice(2).filter((a) => a !== "--count" && a !== "--stop" && !/^--(suite|only|group|shard|names|reads|lanes|lane)=./.test(a));
 if (unknownArgs.length) {
-  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --names=名前の一覧のファイル ／ --stop ／ --reads=読んだ物を書き出すファイル ／ --group=core か search ／ --shard=1/2 ／ --count）\x1b[0m`);
+  console.log(`\x1b[31m知らない引数: ${unknownArgs.join(" ")}（使えるのは --suite=next ／ --only=名前の一部 ／ --names=名前の一覧のファイル ／ --stop ／ --reads=読んだ物を書き出すファイル ／ --group=core か search ／ --shard=1/2 ／ --lanes=同時に流す本数 ／ --count）\x1b[0m`);
   process.exit(1);
 }
 
@@ -97,10 +99,22 @@ if (NAMES_FILE) {
   }
   listed = names.map((n) => byName.get(n));
 }
+// 何本に分けて同時に流すか（--lanes=4）。1 本ごとに、この走者を別のプロセスで立てる。--lane=1/4 は、立てられた側の自分の番で、手では渡さない。
+const LANES_ASKED = process.argv.find((a) => a.startsWith("--lanes="))?.slice(8) ?? "1";
+const [laneAt, laneOf] = (process.argv.find((a) => a.startsWith("--lane="))?.slice(7) ?? "1/1").split("/").map(Number);
+const isLane = laneOf > 1;
+if (!/^[1-9]\d?$/.test(LANES_ASKED) || !(laneAt >= 1 && laneAt <= laneOf) || (isLane && !process.send)) {
+  console.log(`\x1b[31m--lanes は 1 から 99 の数（来たのは ${LANES_ASKED}）。--lane は手では渡さない\x1b[0m`); process.exit(1);
+}
+// --stop は 1 本の中でしか止まらず、--reads は書き出す先が 1 つなので、分けて流せない
+if (Number(LANES_ASKED) > 1 && (STOP || READS_FILE)) { console.log("\x1b[31m--stop と --reads は、--lanes と一緒に使えない\x1b[0m"); process.exit(1); }
 const RUN = listed
   .filter((c) => !ONLY || c.name.includes(ONLY))
   .filter((c) => !GROUP || (GROUP === "search" ? c.dep === "search" : c.dep !== "search"))
-  .filter((c, i) => i % shardOf === shardAt);
+  .filter((c, i) => i % shardOf === shardAt)
+  .filter((c, i) => i % laneOf === laneAt - 1);
+// 分けて流す親。自分では、配信もブラウザも立てず、検査も流さない
+const laneCount = isLane ? 1 : Math.min(RUN.length, Number(LANES_ASKED)), isParent = laneCount > 1;
 
 // **走らせずに数だけ見る口**（`--count`）。**配線を確かめるために要る。**
 //   **数えるのは「本当に回るもの」**（別の数え方を持たない）。
@@ -115,14 +129,14 @@ if (process.argv.includes("--count")) {
 //   **前は 2 本立てていた**（β の `public/` と、v0.1.0 の `public-next/`）。
 //   **器が 1 つになったので、立てるのも 1 つ。**
 //   **`NEXT_PORT` / `NEXT_BASE` はケースが使うので残す**（名前だけ据え置き）。
-const wantNext = RUN.some((c) => c.origin === NEXT_BASE);
+const wantNext = !isParent && RUN.some((c) => c.origin === NEXT_BASE);
 const nextServer = wantNext ? spawn(process.execPath, ["scripts/serve.mjs"], {
   env: { ...process.env, PORT: String(NEXT_PORT), SERVE_ROOT: "public" }, stdio: "ignore",
 }) : null;
 const stop = () => { nextServer?.kill(); };
 process.on("exit", stop);
 
-await new Promise((r) => setTimeout(r, 1200));
+if (!isParent) await new Promise((r) => setTimeout(r, 1200));
 
 // **自分が立てたサーバに当たっているかを、測る前に確かめる。**
 //   **ポートを他人に取られていると、相手の画面を黙って測ることになる。**
@@ -151,11 +165,12 @@ await mkdir(OUT, { recursive: true });
 //   **最上位で読み込んでいたせいで、静的検査のジョブが落ちた**
 //     （**そこには Playwright を入れていない。****手元には入っているので通っていた**）。
 const { chromium } = await import("playwright");
-let browser = await chromium.launch();
+let browser = isParent ? null : await chromium.launch();
 let failed = 0;
 
-if (SUITE) console.log(`\x1b[33m⚠ --suite=${SUITE}: ${CASES.length} 件だけ回す（全部ではない）\x1b[0m`);
-if (ONLY || GROUP || SHARD || NAMES_FILE) {
+if (SUITE && !isLane) console.log(`\x1b[33m⚠ --suite=${SUITE}: ${CASES.length} 件だけ回す（全部ではない）\x1b[0m`);
+if (isParent) console.log(`${laneCount} 本に分けて、同時に流す`);
+if (!isLane && (ONLY || GROUP || SHARD || NAMES_FILE)) {
   const how = [ONLY && `--only=${ONLY}`, NAMES_FILE && "--names", GROUP && `--group=${GROUP}`,
     SHARD && `--shard=${SHARD}`].filter(Boolean).join(" ");
   if (!RUN.length) { console.log(`\x1b[31m${how} に当てはまるケースが無い\x1b[0m`); process.exit(1); }
@@ -172,6 +187,13 @@ const measured = [];
 // **同じものを外へ 2 回取りに行かない**（2026-08-22。hidetzu/konjaku#191）。
 //   **1 回目は必ず実物。****返ってきたものをそのまま再生する**。
 const shelf = createShelf();
+// 分けて流しているときは、外へ行く前に、ほかの本が取った物を親に聞く。親が先に居なくなったら、残らずに終わる
+const lane = isLane ? connectLane(process) : null;
+if (lane) process.once("disconnect", () => process.exit(1));
+// 検査が自分で立てたサーバの分は、聞かない。口の番号は空いた物を使い回すので、ほかの本の別のサーバと同じ住所になる
+const fetchShared = (url, key, fetchOnce) => (lane && !url.startsWith("http://127.0.0.1:") ? lane.fetch(key, fetchOnce) : fetchOnce());
+let fromLanes = null;   // 親だけ。全部の本の結果
+const finished = [];    // 最後まで流した検査の名
 // **外部とは「この検査が立てたサーバ以外」**。localhost は数えない
 // **口が 2 つある**（β と v0.1.0）。**どちらも「外」ではない**（2026-08-29）。
 const OUTSIDE = (u) => /^https?:\/\//.test(u) && !u.startsWith(BASE) && !u.startsWith(NEXT_BASE);
@@ -192,14 +214,14 @@ const shareReplies = async (context) => {
     const key = `${route.request().url()} ${route.request().headers().range ?? ""}`;
     let rec, failure = null;
     try {
-      rec = await shelf.get(key, async () => {
+      rec = await shelf.get(key, () => fetchShared(route.request().url(), key, async () => {
         const res = await route.fetch();
         // 状態も見出しも中身も、返ってきたものをそのまま控える
         const reply = { status: res.status(), headers: res.headers(), body: await res.body() };
         // 500 番台は、この 1 回だけに返し、控えない。404（無い）、403・429（断られた）は控える。断られている相手へ、検査の数だけ頼み直さない
         if (reply.status >= 500) { failedReplies++; failure = reply; throw new Error(`HTTP ${reply.status}`); }
         return reply;
-      });
+      }));
     } catch {
       // 取りに行けなかったものは控えない。「取れなかった」を答えに変えない（掟 §1）
       return failure ? route.fulfill(failure) : route.abort();
@@ -225,7 +247,7 @@ const shareInBrowser = (b) => {
   };
   return b;
 };
-shareInBrowser(browser);
+if (browser) shareInBrowser(browser);
 const launch = chromium.launch.bind(chromium);
 chromium.launch = async (...options) => shareInBrowser(await launch(...options));
 // 1 件の上限。過ぎたら、名を言って落とし、画面を閉じて、次へ進む。上限が無いと、返らない待ちが 1 つ在るだけで、名も言わずに、列ごと止まる。
@@ -237,6 +259,13 @@ const CASE_LIMIT = 120_000, SHOOT_LIMIT = 5_000, CLOSE_LIMIT = 15_000;
 const guard = guardRun();
 const sayStrays = (label, strays) => `  \x1b[31m✗\x1b[0m ${label}検査の仕掛けが、待たれていない所で投げた: ${strays[0]}${strays.length > 1 ? `（ほか ${strays.length - 1} 回）` : ""}`;
 try {
+if (isParent) {
+  // 始まりを 5 秒ずつずらす。控えが空の初めにそろって始めると、国土地理院へ頼む物が同じ 1 秒に重なる
+  fromLanes = mergeLanes(await runLanes({ file: fileURLToPath(import.meta.url), args: process.argv.slice(2), count: laneCount, port: PORT, gap: 5000 }), RUN.map((c) => c.name));
+  ({ failed, retried, failedReplies } = fromLanes);
+  measured.push(...fromLanes.measured);
+  for (const problem of fromLanes.problems) console.log(`  \x1b[31m✗\x1b[0m ${problem}`);
+} else
 for (const c of RUN) {
   const failedBefore = failed;
   // **再試行するのは `dep` が付いたケースだけ。** 付いていないケースの失敗は、
@@ -255,6 +284,7 @@ for (const c of RUN) {
     if (failed === failedBefore) failed++;
     console.log(sayStrays(`${c.name} — `, strays));
   }
+  finished.push(c.name);
   if (STOP && failed) { console.log(`\x1b[33m--stop: 落ちたので止めた（残り ${RUN.length - RUN.indexOf(c) - 1} 件は流していない）\x1b[0m`); break; }
 }
 } catch (error) { guard.fall(error); }
@@ -415,7 +445,7 @@ async function runCase(c, attempt) {
 
 try {
   // 閉じるのが返らなくても、投げても、待ち続けず、落ちに数えて、下で 1 で終わる
-  const ending = judgeEnd(await within(() => browser.close(), CLOSE_LIMIT), { limit: CLOSE_LIMIT });
+  const ending = judgeEnd(await within(() => browser?.close(), CLOSE_LIMIT), { limit: CLOSE_LIMIT });
   if (ending) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${ending}`); }
   // 最後の検査のあと、ブラウザを閉じるまでに投げられた分
   const strays = guard.take();
@@ -424,6 +454,8 @@ try {
   for (const { owner, text } of mistakes.takeRest()) { failed++; console.log(`  \x1b[31m✗\x1b[0m ${owner?.name} — 終わったあとに: ${text}`); }
   stop();
   if (READS_FILE) await writeFile(READS_FILE, `${JSON.stringify(readsByCase, null, 1)}\n`);
+  // まとめは、親が 1 回だけ言う
+  if (lane) { await lane.report({ finished, failed, retried, failedReplies, measured, ...shelf.stats() }); process.exit(failed ? 1 : 0); }
 } catch (error) { guard.fall(error); }
 
 console.log(`\n${"─".repeat(52)}`);
@@ -478,7 +510,7 @@ if (measured.length) {
   }
   // **控えの効き目を名乗る。****黙って減らさない**（減った理由が読めなくなる）
 {
-  const t = shelf.stats();
+  const t = fromLanes?.stats ?? shelf.stats();
   console.log(`\n\x1b[1m控え（同じものを 2 回取りに行かない）\x1b[0m`);
   console.log(`  ⚠ **本当に外へ出た ${t.real} 本** ／ 控えから返した ${t.replayed} 本`
     + `（別々の URL ${t.kept} 本）`);

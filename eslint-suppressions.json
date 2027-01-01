@@ -115,9 +115,6 @@
     }
   },
   "test/render.mjs": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "no-warning-comments": {
       "count": 3
     }
