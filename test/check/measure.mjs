@@ -86,8 +86,8 @@ head("記録の日付と、読む側の「今日」は、日本時間の 0 時�
     return { actual: `${r.stdout ?? ""}${r.stderr ?? ""}`, finished: r.status };
   };
   // gate の「時点」は、叩いたあとにしか出ない。日付の式を自分で持っていないことを、字で見る。
-  //   資料を作る道具と、検索の検査も同じ。UTC で作ると、朝 9 時までに動かしたとき、前の日の日付が付く。
-  for (const name of [...(await readdir(join(ROOT, "scripts"))).filter((f) => f.endsWith(".mjs")).map((f) => `scripts/${f}`), "test/search-check.mjs"])
+  //   資料を作る道具と、test/ の直下の道具も同じ。UTC で作ると、朝 9 時までに動かしたとき、前の日の日付が付く。
+  for (const name of (await Promise.all(["scripts", "test"].map(async (folder) => (await readdir(join(ROOT, folder))).filter((f) => f.endsWith(".mjs")).map((f) => `${folder}/${f}`)))).flat())
     if (/toISOString\(|toLocaleDateString\(/.test((await readFile(join(ROOT, name), "utf8")).replace(LINE_COMMENT, "$1")))
       failures.push(`${name} が、public/domain/record-date.js を通さずに日付を作っている`);
   for (const [t, today, before] of hour) {
