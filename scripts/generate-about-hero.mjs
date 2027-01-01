@@ -182,7 +182,7 @@ async function shoot(browser, origin, s) {
 // 切り取る中で、写真が覆っていない広さの割合。写真の下を、写真に無い色だけにして数える。
 //   写真の無いタイル（404）も、1 枚の途中で写真が終わっている所も、同じに見つかる
 async function uncoveredRatio(p, clip) {
-  const style = await p.addStyleTag({ content: `#app > :not(#map), #map > :not([data-layer="photo"]){visibility:hidden!important}
+  const style = await p.addStyleTag({ content: `#app > :not(#map), #map > :not(konjaku-map), #map :is(.me, .me-label){visibility:hidden!important}
     #map{background:#f0f!important}` });
   const png = await p.screenshot({ clip });
   await style.evaluate((el) => el.remove());

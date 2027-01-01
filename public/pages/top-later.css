@@ -100,7 +100,8 @@
 
 /* ---- 現在地の印 ---- 地図の記号に紛れないよう、白い縁を回して、周りを暗く落とす。 */
 /* 印は、地図に塗る色や地名の字より上に出す。 */
-.me,.me-label,.edge-mark{z-index:1}
+.me,.edge-mark{z-index:1}
+.me-label{z-index:2}   /* 境目の印の引き出しの線を、札に掛けない */
 .me{
   width:1.125rem;height:1.125rem;border-radius:50%;
   background:var(--action);
@@ -122,9 +123,7 @@
 
 /* 現在地がどれか、字でも言う。色と位置だけで区別しない。 */
 .me-label{
-  /* 印と同じ高さに置く。判定している点は縦中央ではなく、答えの板の 24px 上。50% のままにすると、印だけ動いて字が取り残される。 */
-  position:absolute; left:50%; top:var(--aim-y, 50%);
-  transform:translate(-50%, calc(-50% - 1.5rem));
+  left:50%; transform:translate(-50%, calc(-50% - 1.5rem));
   padding:.125rem .375rem; border-radius:.25rem;
   background:var(--action); color:var(--action-ink);
   font-size:.625rem; font-weight:700; white-space:nowrap;

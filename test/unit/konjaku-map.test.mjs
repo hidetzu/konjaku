@@ -41,7 +41,7 @@ test("器の大きさだけ、1 対 1 で敷く。印の高さを渡すと、そ
   assert.deepEqual(asked, [999, 1000, 1001].flatMap((x) => [1999, 2000, 2001].map((y) => `1961/16/${x}/${y}`)));
   const at = () => [hereTile().left, hereTile().top].map((side) => Math.round(parseFloat(side) * 10) / 10);
   assert.deepEqual(at(), [97, 243]);   // 187.5 - 90.5、333.5 - 90.5
-  map.setAim(200);
+  map.moveTo(HERE, { aimY: 200 });
   assert.deepEqual([...at(), aim()], [97, 109.5, 200]); assert.equal(tiles()[0].width, "256px");
 });
 
@@ -50,7 +50,7 @@ test("広さを渡すと、器の大きさによらず、割合で敷く。1 画
   map.moveTo(HERE); map.show({ photo: photoOf("1961"), span: WINDOW });
   assert.deepEqual(asked, ["1961/16/999/1999", "1961/16/999/2000", "1961/16/1000/1999", "1961/16/1000/2000"]);
   assert.deepEqual([tiles()[3].left, tiles()[3].width], ["21.875%", "80%"]);
-  resize({ width: 500, height: 375 }); map.setAim(10);
+  resize({ width: 500, height: 375 }); map.moveTo(HERE, { aimY: 10 });
   assert.equal(asked.length, 4); assert.equal(tiles()[3].top, "12.5%");
 });
 
@@ -124,7 +124,7 @@ test("付く前に頼まれた物は、付いてから敷く。返事を待つ�
   const { map, asked, told, tiles, last } = setUp({ isStarted: false });
   map.moveTo(HERE); map.show({ photo: photoOf("1961") }); assert.deepEqual([asked.length, told.length], [0, 0]);
   map.start(); assert.equal(asked.length, 9);
-  const [first, ...waiting] = tiles(); map.arrive(first, "loaded"); map.stop(); map.setAim(300); map.arrive(waiting[0], "failed");
+  const [first, ...waiting] = tiles(); map.arrive(first, "loaded"); map.stop(); map.moveTo(HERE, { aimY: 300 }); map.arrive(waiting[0], "failed");
   assert.deepEqual([asked.length, told.length], [9, 2], "外れているのに、頼んだか、知らせた");
   map.start(); assert.equal(asked.length, 18);
   for (const tile of waiting) map.arrive(tile, "failed");   // 外す前の返事が、付け直したあとに来る
@@ -133,14 +133,16 @@ test("付く前に頼まれた物は、付いてから敷く。返事を待つ�
   assert.deepEqual(counts(last()), ["1961", 9, 0, 9, "loaded"]);
 });
 
-test("器の大きさが替わったら、真ん中の場所を替えずに敷き直す。増えるのは、新しく見える枚だけ。高さと印が一緒に替わっても、途中の形の分は頼まない", () => {
+test("器の大きさが替わったら、真ん中の場所を替えずに敷き直す。増えるのは、新しく見える枚だけ。器と印、場所と印が一緒に替わっても、途中の形の分は頼まない", () => {
   const { map, resize, asked, told, hereTile } = setUp();
-  map.moveTo(HERE); map.show({ photo: photoOf("1961") }); map.setAim(300); const before = told.length;
+  map.moveTo(HERE, { aimY: 300 }); map.show({ photo: photoOf("1961") }); const before = told.length;
   resize({ width: 375, height: 667 }); assert.equal(told.length, before, "替わっていないのに、敷き直した");
   resize({ width: 800, height: 667 }); assert.equal(asked.length, 12); assert.equal(Math.round(parseFloat(hereTile().left) * 10) / 10, 309.5);
   const other = setUp({ size: { width: 200, height: 700 } });
-  other.map.setAim(300); other.map.moveTo(HERE); other.map.show({ photo: photoOf("1961") }); const first = other.asked.length;
-  other.change({ width: 200, height: 300 }); other.map.setAim(80); other.map.resize();
+  other.map.moveTo(HERE, { aimY: 300 }); other.map.show({ photo: photoOf("1961") }); const first = other.asked.length;
+  other.change({ width: 200, height: 300 }); other.map.moveTo(HERE, { aimY: 80 }); other.map.resize();
+  assert.equal(other.asked.length, first);
+  other.map.moveTo(pointAt(1000 * 256 + 90.5, 2000 * 256 + 90.5 - 400), { aimY: 80 - 400 });   // 場所と印が同じだけ上がる。映っている所は同じ
   assert.equal(other.asked.length, first);
 });
 
@@ -168,7 +170,7 @@ test("下地には、真ん中の場所が印の高さに来る範囲を渡す�
   const rest = { w: 375, h: 667, z: ZOOM, coveredTop: 0, photoMode: false };
   assert.deepEqual(range(), [256090.5 - 187.5, 512090.5 - 333.5, rest]);
   assert.deepEqual([base().painter.surface, baseTold, asked], ["線の地図", [PROCESSED], []]);
-  map.setAim(200, 60); map.moveTo(AWAY); map.show({ photo: photoOf("1961") });
+  map.moveTo(AWAY, { aimY: 200, coveredTop: 60 }); map.show({ photo: photoOf("1961") });
   assert.deepEqual(range(), [258650.5 - 187.5, 512090.5 - 200, { ...rest, coveredTop: 60, photoMode: true }]);
   assert.equal(baseTold.length, 1, "替えていないのに、知らせた");
 });

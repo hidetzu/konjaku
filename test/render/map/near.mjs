@@ -703,7 +703,7 @@ addFakeCase("土地の高さの色が出ているあいだだけ、水を、そ�
     const after = (a, b) => { const [from, to] = [a, b].map((selector) => document.querySelector(selector)); return !!from && !!to && !!(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING); }, pixels = (canvas, x, y) => String(canvas.getImageData(x, y, 1, 1).data);
     const water = [...document.querySelectorAll("[data-water]")].map((c) => { const original = document.querySelector(`[data-tile="${c.dataset.water}"]`), [upper, lower] = [copyOf(c), copyOf(original)], left = c.getBoundingClientRect().left - original.getBoundingClientRect().left;
       return { position: c.style.left === original.style.left && c.style.top === original.style.top && !left, waterSpot: [pixels(upper, 40, 40), pixels(lower, 40, 40)], bridge: [pixels(upper, 40, 256), pixels(lower, 40, 256)], land: pixels(upper, 400, 40) }; });
-    return { ...window.nearLook.base(), water, layer: [...document.querySelectorAll("#map > .layer")].map((e) => e.dataset.layer).join(),
+    return { ...window.nearLook.base(), water, layer: [...document.querySelectorAll("#map .layer")].map((e) => e.dataset.layer).join(),
       isInOrder: after(".near-height", "[data-water]") && after("[data-water]", ".me") && after("[data-water]", '[data-layer="photo"]'), dragCount: window.dragCount ?? 0 };
   };
   // 要らないあいだは、空の層も置かない（上に空の層が在ると、下の層が押しを受けても気づけない）
@@ -884,7 +884,7 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
 
 // ---- 部品は、最初の答えのあとに読む（near-late.js） ----
 {
-  const components = (u) => /\/(monuments|nearby|find-nearby|walks|gsi-elevation|elevation|height-source|map-range|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
+  const components = (u) => /\/(monuments|nearby|find-nearby|walks|gsi-elevation|elevation|height-source|nearby-words|near-mode|near-list|near-marks|near-height)\.(js|css)$/.test(u.pathname);
   const stop = async (page) => { page.stop = true; page.pending = [];
     await page.route(components, (r) => (page.stop ? void page.pending.push(r) : r.fallback())); };
   const letGo = async (page, perform = (r) => r.fallback()) => { page.stop = false; for (const r of page.pending.splice(0)) await perform(r); };
@@ -896,7 +896,7 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
     const answer = await inspect(page);
     await toNearby(page);
     const r = await inspect(page);
-    must(page.pending.length === 16, `部品を止められていない（この検査が何も見ていない）: ${page.pending.length}`);
+    must(page.pending.length === 15, `部品を止められていない（この検査が何も見ていない）: ${page.pending.length}`);
     must(r.shownMarks === "near" && r.lead === "この場所を調べています" && !/ありません/.test(r.oneLine), `押したことが消えたか、待つあいだの字が違う: ${JSON.stringify(r)}`);
     await passTime(page, 2600, (url) => components(new URL(url)));   // 席を外すかを決めるのは 2 秒後
     must((await slot(page)).includes("near"), "部品を待つあいだに、「近く」の席を外した");
@@ -920,14 +920,14 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
     const all = () => reqs.filter((u) => components(new URL(u))), requested = () => [...new Set(all())];
     must(!requested().length, `答えが出る前に、部品を頼んでいる: ${requested()}`);
     page.stop = false; for (const r of page.pending.splice(0)) await r.abort().catch(() => {});
-    for (let i = 0; i < 100 && requested().length < 16; i++) await page.waitForTimeout(100);
-    must(requested().length === 16, `答えを読めなかった場所で、部品を頼んでいない: ${requested().length}`);
+    for (let i = 0; i < 100 && requested().length < 15; i++) await page.waitForTimeout(100);
+    must(requested().length === 15, `答えを読めなかった場所で、部品を頼んでいない: ${requested().length}`);
     // JS は、届いたのを確かめてから読むので 2 回。CSS は 1 回。それより多くは頼まない
     const counts = () => requested().map((u) => [new URL(u).pathname, all().filter((x) => x === u).length]), isOnce = ([file, n]) => n === (file.endsWith(".js") ? 2 : 1);
     for (let i = 0; i < 50 && !counts().every(isOnce); i++) await page.waitForTimeout(100);
     await page.waitForTimeout(500);
     must(counts().every(isOnce), `同じ部品を頼む回数が違う: ${JSON.stringify(counts().filter((c) => !isOnce(c)))}`);
-    return "答えのあとに 16";
+    return "答えのあとに 15";
   }, { setup: async (page) => { page.stop = true; page.pending = [];
     await page.route("**/*.geojson", (r) => (page.stop ? void page.pending.push(r) : r.abort())); } });
 
@@ -949,9 +949,9 @@ addFakeCase("印の説明は、「近く」をもう 1 度押しても残り、�
   addCase("「近く」で終わったタブを開き直すと、部品が遅れても「近く」のまま始まる", "富岡", async (page) => {
     await waitAnswerShown(page); await toNearby(page); await numbersShown(page);
     await stop(page); await page.reload({ waitUntil: "domcontentloaded" }); await waitFor(page, () => document.getElementById("app").dataset.mode === "near", "「近く」で始まる");
-    for (let i = 0; i < 100 && page.pending.length < 16; i++) await page.waitForTimeout(100);
+    for (let i = 0; i < 100 && page.pending.length < 15; i++) await page.waitForTimeout(100);
     const r = await inspect(page);
-    must(page.pending.length === 16 && r.shownMarks === "near" && r.lead === "この場所を調べています", `待つあいだの形が違う: ${page.pending.length} ${JSON.stringify(r)}`);
+    must(page.pending.length === 15 && r.shownMarks === "near" && r.lead === "この場所を調べています", `待つあいだの形が違う: ${page.pending.length} ${JSON.stringify(r)}`);
     await letGo(page); await numbersShown(page);
     return (await inspect(page)).lead;
   });

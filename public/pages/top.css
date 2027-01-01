@@ -36,6 +36,7 @@ body{
 [data-layer="base"]{opacity:.6}   /* 選んだ場所の色や写真が目に入るように、下地は薄くする */
 /* タイルの絵の層（下地と空中写真）。押しは受けない。絵が受けると、マウスで引いたときに
    ブラウザが画像のドラッグとして取り上げ、地図が途中で止まる。 */
+#map konjaku-map{position:absolute;inset:0;pointer-events:none}
 .layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .layer img{position:absolute;width:256px;height:256px}
 

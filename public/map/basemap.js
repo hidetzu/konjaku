@@ -26,19 +26,16 @@ const createLayer = (name) => {
 };
 
 // 範囲 { left, top, w, h, z } に映るタイルだけを敷き、外れた絵は消す。
-//   印 は、同じ場所でも別の絵になるものを分ける字（写真の年代）。
-//   変わった は、絵が届いたか、届かなかったときに呼ぶ。
-function lay(layer, { left, top, w, h, z }, { mark = "", url, changed = null }) {
+function lay(layer, { left, top, w, h, z }, urlAt) {
   const neededKeys = new Set();
   for (let x = Math.floor(left / TILE); x <= Math.floor((left + w) / TILE); x++)
     for (let y = Math.floor(top / TILE); y <= Math.floor((top + h) / TILE); y++) {
-      const k = `${mark}/${z}/${x}/${y}`; neededKeys.add(k);
+      const k = `${z}/${x}/${y}`; neededKeys.add(k);
       let img = layer.image.get(k);
       if (!img) {
         img = new Image();
         img.decoding = "async"; img.loading = "eager"; img.alt = "";
-        img.onload = img.onerror = changed;
-        img.src = url(z, x, y);
+        img.src = urlAt(z, x, y);
         layer.el.appendChild(img);
         layer.image.set(k, img);
       }
@@ -47,8 +44,6 @@ function lay(layer, { left, top, w, h, z }, { mark = "", url, changed = null }) 
     }
   for (const [k, img] of layer.image) if (!neededKeys.has(k)) { img.remove(); layer.image.delete(k); }
 }
-
-const clear = (layer) => { for (const img of layer.image.values()) img.remove(); layer.image.clear(); };
 
 // ---- 描き方 ----
 // 描き方の口。create({ changed, readTile, urlAt }) が、次を返す。readTile と urlAt は、受け取った下地のリポジトリの物。
@@ -70,7 +65,7 @@ const renderers = { raster, selfHosted: globalThis.KonjakuBasemapVector?.create 
 function raster({ urlAt }) {
   const layer = createLayer("pale");
   return { surface: layer.el, text: null, water: null, credit: { sentence: KonjakuWords.basemapCredits.raster, isProcessed: false },
-    render: (range) => lay(layer, range, { url: urlAt }),
+    render: (range) => lay(layer, range, urlAt),
     colorScheme() {}, getStatus: () => "ok", dispose: () => layer.el.remove() };
 }
 
@@ -123,5 +118,5 @@ function basemap({ source: { readTile, preload, urlAt }, changed }) {
   };
 }
 
-export { TILE, ZOOM, createLayer, lay, clear, basemap };
-globalThis.KonjakuBasemap = { TILE, ZOOM, createLayer, lay, clear, basemap };   // まだ globalThis から引いている側（画面の検査）のための橋
+export { TILE, ZOOM, basemap };
+globalThis.KonjakuBasemap = { TILE, ZOOM, basemap };   // まだ globalThis から引いている側（画面の検査）のための橋
