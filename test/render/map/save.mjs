@@ -874,6 +874,22 @@ for (const [name, act, screen] of HELD_SCENES) CASES.push(withFakeLand({ places:
   },
 }));
 
+// 置き場そのものに触れない端末（ブラウザの設定など）。控えは作り物にせず、本物の口に、触れない置き場を渡す。口の返しが替わると、言うことも替わるので、つないで見る
+CASES.push(withFakeLand({ places: HELD_PLACES, townName: "豊洲三丁目" }, {
+  name: "保存: 置き場に触れない端末では、「この端末に保存できませんでした」と言い、印は付かない",
+  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("使えない（わざと）", "SecurityError"); } })),
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await replies.waitForEnd();
+    must(await page.evaluate(() => { try { return !window.localStorage; } catch { return true; } }), "置き場に触れる（この検査が何も見ていない）");
+    await page.locator("#save").click(); await replies.waitForEnd();
+    const { said, isMarked } = await page.evaluate(() => ({ said: document.getElementById("did").textContent, isMarked: document.getElementById("save").getAttribute("aria-pressed") === "true" }));
+    must(said === "この端末に保存できませんでした", `保存できなかったと言っていない: 「${said}」`);
+    must(!isMarked, "保存できていないのに、「保存ずみ」と出ている");
+    return said;
+  },
+}));
+
 // 「保存」を押したときの動き。ここで見るのは 3 つ: 印が替わった姿には、もう知らせの 1 行が出ている／押して替わった印が、前の印へ戻らない／「保存」のボタンは、1 度出たら消えない。
 //   終わりを待ってから読むと、遅れて出る形も、いったん戻る形も見えない。描かれるたびの姿を控えて、1 つずつに当てる
 //   時間は見ない。印も 1 行も、そろって遅れる形は、ここでは見えない

@@ -63,7 +63,7 @@ const watchLaunch = (browserType) => {
   browserType.launch = async (options) => watchBrowser(await launch(options));
 };
 
-/** 検査 1 件を、作り物の土地で流す形にする。land は { places, monuments, walks, addresses, townName }。setup と check は、終わりに、返事の届き方（replies）を受け取る。 */
+/** 検査 1 件を、作り物の土地で流す形にする。land は { places, monuments, walks, addresses, savedPlaces, townName }。savedPlaces を書くと、地図画面の控えも作り物になる。setup と check は、終わりに、返事の届き方（replies）を受け取る。 */
 export const withFakeLand = ({ townName = null, ...land }, { setup, check, ...rest }) => {
   const opened = new WeakMap(), given = { ...DEFAULTS, ...land };
   return { ...rest, noShelf: true,
