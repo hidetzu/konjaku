@@ -171,13 +171,13 @@ const nearTrail = async (page) => {
 };
 
 nearCase("場所を替えても、碑の束と散歩道を頼むのは 1 回ずつで、このサイトへはほかにも何も頼まない", {
-  land: createNearLand({ monuments: [{ north: 50 }, { east: 1200, north: 60 }, { east: -1200, north: 70 }] }),
+  land: createNearLand({ monuments: [{ north: 50 }, { east: 1200, north: 60 }, { east: -1200, north: 70 }, { north: 1280 }, { north: -1110 }] }),
 }, async (near, replies, _held, page) => {
   await near.open();
   const asked = [];
   page.on("request", (request) => asked.push(request.url()));
-  for (const [east, distance] of [[1200, 60], [-1200, 70]]) {
-    await near.moveTo({ east });
+  for (const [at, distance] of [[{ east: 1200 }, 60], [{ east: -1200 }, 70], [{ north: 1200 }, 80], [{ north: -1200 }, 90]]) {
+    await near.moveTo(at);
     const { lead } = await near.read();
     must(lead.endsWith(`災害の碑は、${distance}m 先`), `動いた先の碑を言わない（この検査が何も見ていない）: ${lead}`);
   }
