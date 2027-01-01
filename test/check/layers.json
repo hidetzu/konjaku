@@ -5,7 +5,7 @@
     {"name": "domain/<領域>", "files": "^public/domain/([^/]+)/", "sample": "public/domain/past/x.js", "never": ["通信", "画面", "端末", "橋でない globalThis", "端末の控え", "時計", "でたらめな数", "待つこと", "日本語"], "move": "読むのは infra/ へ、ほかの領域と合わせるのは application/ へ、文は text/ へ。計算には、読んだ値と、時刻やでたらめな数を渡す"},
     {"name": "application", "files": "^public/application/", "sample": "public/application/x.js", "never": ["通信", "画面", "端末の控え", "時計", "日本語の文"], "move": "資料を読む口といまの時刻は、引数で受け取る。描くのは pages/ か map/ へ、文は text/ へ"},
     {"name": "infra", "files": "^public/infra/", "sample": "public/infra/x.js", "never": ["画面を探す・書き替える", "日本語の文"], "move": "文は text/ へ（infra は理由の名だけを返す）。描くのは pages/ か map/ へ"},
-    {"name": "text", "files": "^public/text/", "sample": "public/text/x.js", "never": ["通信", "画面", "端末", "橋でない globalThis", "端末の控え"], "move": "境や計算は domain/ へ。読んだ値は、引数で受け取る"},
+    {"name": "text", "files": "^public/text/", "sample": "public/text/x.js", "never": ["通信", "画面", "端末", "橋でない globalThis", "端末の控え", "HTML のタグ"], "move": "境や計算は domain/ へ。読んだ値は、引数で受け取る。タグは、描く側（pages/ か map/）で組む"},
     {"name": "components", "files": "^public/components/", "sample": "public/components/x/x.js", "never": ["通信", "端末の控え", "ページ全体"], "move": "要る物は、部品を作る側（pages/ か map/）から渡す"},
     {"name": "画面の入口", "files": "^public/entries/", "sample": "public/entries/x-entry.js", "never": [], "move": "判断は application/ を通す"},
     {"name": "pages", "files": "^public/pages/", "sample": "public/pages/x.js", "never": ["通信", "端末の控え"], "move": "判断は application/ を通す。infra は、画面の入口（entries/）が渡す"},
@@ -26,6 +26,7 @@
     "待つこと": {"pattern": "\\b(?:async|await|Promise|setTimeout|setInterval)\\b|\\.then\\b|\\bimport\\s*\\(", "sample": ["async () => {}", "await a", "Promise.all(a)", "setTimeout(f)", "setInterval(f)", "a.then(f)", "import(\"./y.js\")"]},
     "ページ全体": {"pattern": "\\bdocument\\.(?:getElementById|querySelector|querySelectorAll|body|head|documentElement|addEventListener|cookie)\\b|\\b(?:location|history)\\b|\\b(?:window|globalThis|g)\\.addEventListener\\b", "sample": "document.getElementById(a)"},
     "日本語": {"pattern": "[\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Han}]", "in": "strings", "each": true, "sample": "\"湿地\""},
+    "HTML のタグ": {"pattern": "</?[a-zA-Z]", "in": "strings", "each": true, "sample": ["\"<b>湿地</b>\"", "`<a href=\"${x}\">`", "\"</span>\""]},
     "日本語の文": {"pattern": "\\p{Script=Hiragana}", "in": "strings", "sample": "\"読めませんでした\""},
     "画面を探す・書き替える": {"pattern": "\\bdocument\\.(?:getElementById|querySelector|querySelectorAll|getElementsBy\\w+|body|head|documentElement|title|write)\\b|\\.(?:innerHTML|textContent|replaceChildren|appendChild)\\b", "sample": "document.getElementById(a)"}
   },
