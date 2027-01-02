@@ -39,9 +39,4 @@
     max-width:var(--read); color:var(--ink);
     padding:calc(2.75rem + env(safe-area-inset-top) + 2rem) 0 0 1.5rem;
   }
-  .reader__again{
-    min-height:var(--tap); padding:0 var(--pad-md);
-    border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
-    color:var(--action); font:inherit; font-size:var(--text-sm2); font-weight:700; cursor:pointer;
-  }
 }

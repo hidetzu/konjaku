@@ -128,7 +128,7 @@ const start = (parts) => {
     const li = document.createElement("li"), note = document.createElement("span"), a = document.createElement("button");
     li.className = "list__row list__row--undo";
     note.className = "list__undoNote"; note.id = "undoNote"; note.setAttribute("role", "status");
-    a.className = "list__undo"; a.type = "button"; a.textContent = KonjakuAnswer.SAVE.restore;
+    a.className = "button button--plain list__undo"; a.type = "button"; a.textContent = KonjakuAnswer.SAVE.restore;
     a.setAttribute("aria-describedby", note.id);   // フォーカスが来たとき、何が起きたかも読まれる
     createButton(a, { onPress: putPlaceBack });
     li.append(note, a);

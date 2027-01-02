@@ -13,18 +13,12 @@
 .save{float:left; margin:var(--gap-sub) var(--gap-row) 0 0}
 /* 同じ場所の読み物へ。保存の隣に置き、どの幅でも 1 回で行けるようにする。 */
 .act__deep{
-  float:left; margin:var(--gap-sub) var(--gap-row) 0 0;
-  min-width:var(--tap); min-height:var(--tap); display:flex; align-items:center; white-space:nowrap;
-  font-size:var(--text-xs); font-weight:700; color:var(--action); text-decoration:none;
+  float:left; margin:var(--gap-sub) var(--gap-row) 0 0; white-space:nowrap;
 }
-.act__deep:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 /* 「くわしく」は塗り、「この場所を共有」は枠だけ。 */
 .acts > :not([hidden]){
-  float:none; min-width:0; margin:0; --button-padding:var(--gap-sub); justify-content:center;
-  border:1px solid var(--action); border-radius:.5rem;
+  float:none; min-width:0; margin:0; --button-padding:var(--gap-sub); border-color:var(--action);
 }
-/* 「くわしく」はまだボタンの部品でないので、隣とそろえる中の余白を、自分で当てる。 */
-.act__deep{padding:var(--button-padding); background:var(--action); color:var(--action-ink)}
 .did:not(:empty){
   display:flex; flex-wrap:wrap; align-items:center; column-gap:var(--gap-row);
   min-height:var(--tap); margin-top:var(--gap-sub);
@@ -125,10 +119,9 @@
 }
 #sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--gap-row)}
 #sheet h2{margin:0;font-size:var(--text-sm)}
-#sheet .close{
-  min-width:var(--tap); min-height:var(--tap); font-size:var(--text-body);
-  background:none; border:0; color:var(--ink-2); cursor:pointer;
-}
+/* 閉じる印。字より弱く。 */
+.close,.panel__close{min-width:var(--tap); --button-padding:0; font-weight:400; color:var(--ink-2)}
+.close{font-size:var(--text-body)}
 #sheet ul{margin:0;padding:0;list-style:none}
 #sheet li{display:flex;align-items:flex-start;gap:.5rem;padding:.4375rem 0;
   border-bottom:1px solid var(--line);font-size:var(--text-xs)}
@@ -170,9 +163,7 @@
 /* 「近く」の部品が届くまでと、届かなかったとき。届いたら一覧の部品の形に替わる。 */
 .near__said{margin:0 0 var(--gap-row); font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
 .near__again{
-  min-width:var(--tap); min-height:var(--tap); margin:0 0 var(--gap-row); padding:var(--pad-sm) var(--pad-md);
-  border:1px solid var(--line-strong); border-radius:.5rem;
-  background:var(--surface); color:var(--action); font:inherit; font-size:var(--text-sm); cursor:pointer;
+  margin:0 0 var(--gap-row); --button-padding:var(--pad-sm) var(--pad-md); font-size:var(--text-sm); font-weight:400;
 }
 /* 番号の真上に居るとき（番号を押して移ったとき）は、何番に居るか読めるように、番号を点より上に出し、札を上へ逃がす。 */
 [data-mode="near"]:has(.near-mark[aria-current]:not([hidden])) .me{z-index:1}
@@ -232,7 +223,7 @@
   [data-tall="hint"]:not([data-submode="meiji"]) .sub,[data-tall="hint"] .ans__src{display:none}
   .ans__src{margin:0}
   .head > .head__open{
-    display:block; position:absolute; inset:0; padding:0; border:0; background:none; cursor:pointer;
+    display:block; position:absolute; inset:0; min-height:0; --button-padding:0; border:0; border-radius:0;
   }
   /* 上げ下げできる印。 */
   .head > .head__open::before{
@@ -240,11 +231,11 @@
     border-radius:2px; background:var(--line-strong);
   }
   .head__open:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
-  .save{flex-direction:column; gap:0}
+  .save,.head__open{flex-direction:column; gap:0}
   .save[aria-pressed="true"]{border-color:var(--line-strong); background:var(--surface); color:var(--action)}
-  /* 保存。地図の右下に浮かべる。どの見かたでも同じ所。 */
+  /* 保存と「説明」。地図の右下に浮かべる。保存は、どの見かたでも同じ所。 */
   .stack{--fab:clamp(56px,3.25rem,80px)}
-  .stack > .save{
+  .stack > :is(.save,.head__open){
     position:absolute; right:var(--pad-md); bottom:var(--save-bottom,114px); pointer-events:auto;
     width:var(--fab); height:var(--fab); min-height:0; margin:0; --button-padding:0; border-radius:50%; background:var(--surface);
     font-size:min(var(--text-xs2),18px); line-height:1.2;
@@ -252,10 +243,11 @@
   }
   .stack > .save > #saveMark{font-size:min(1.375rem,28px); line-height:1}
   /* 浮かべる所が残らない低い画面では、答えの右 */
-  .act__row > .save{
-    grid-area:1/2; position:relative; z-index:1; align-self:start; margin:0; min-width:var(--tap); --button-padding:.125rem var(--pad-md) 0 0;
-    border:0; border-radius:0; background:var(--surface); font-size:var(--text-xs2); line-height:1.35;
+  .act__row > :is(.save,.head__open){
+    grid-area:1/2; min-width:var(--tap); --button-padding:0 var(--gap-row);
+    border:0; border-radius:0; background:var(--surface); font-size:var(--text-xs2); line-height:1.2;
   }
+  .act__row > .save{position:relative; z-index:1; align-self:start; margin:0; --button-padding:.125rem var(--pad-md) 0 0; line-height:1.35}
   .act__row > .save:focus-visible{outline-offset:-2px}
   .act__row > .save > #saveMark{font-size:1.375rem; line-height:1.1}
   [data-tall="more"] .act__row > .save{grid-row:2}
@@ -271,8 +263,7 @@
   [data-tall="more"] .head > .head__open::before{top:calc(.1875rem - var(--tap))}
   .kick__l{flex:1}
   .panel__close{
-    display:block; flex:none; min-width:var(--tap); min-height:var(--tap); margin-right:calc(var(--pad-md) * -1);
-    padding:0; border:0; background:none; font:inherit; font-size:1.375rem; line-height:1; color:var(--ink-2); cursor:pointer;
+    display:flex; flex:none; margin-right:calc(var(--pad-md) * -1); font-size:1.375rem; line-height:1;
   }
   .panel__close:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
   /* 「くわしく」と「この場所を共有」。同じ幅で並べ、入らなければ 2 段にする。 */
@@ -332,20 +323,11 @@
   [data-bar-only][data-submode="meiji"] .head{display:none}
   [data-bar-only][data-submode="meiji"] .fold{grid-area:1/1; padding-top:var(--gap-row)}
   /* 「説明」。板を開く丸を、「保存」の隣に浮かべる */
-  .stack > .head__open:not([hidden]){
-    position:absolute; right:var(--pad-md); bottom:var(--open-bottom,178px); pointer-events:auto;
-    width:var(--fab); height:var(--fab); padding:0; border:1px solid var(--line-strong); border-radius:50%;
-    display:grid; place-content:center; justify-items:center; font:inherit; font-weight:700; font-size:min(var(--text-xs2),18px); line-height:1.2;
-    background:var(--surface); color:var(--action); box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent); cursor:pointer;
-  }
+  .stack > .head__open{bottom:var(--open-bottom,178px)}
+  :is(.stack,.act__row) > .head__open{display:flex}
   .head__mark{width:min(1.375rem,28px); height:min(1.375rem,28px)}
   .stack > .head__open[data-at="beside"]{right:calc(var(--pad-md) + var(--fab) + 8px)}
   .stack > .head__open[data-at="edge"]{right:auto; left:var(--pad-md)}
-  /* 丸を浮かべる所が無ければ、「保存」と並べて、段の右に置く */
-  .act__row > .head__open:not([hidden]){
-    grid-area:1/2; min-width:var(--tap); min-height:var(--tap); padding:0 var(--gap-row); border:0; display:grid; place-content:center; justify-items:center;
-    background:var(--surface); color:var(--action); font:inherit; font-weight:700; font-size:var(--text-xs2); line-height:1.2; cursor:pointer;
-  }
   #app[data-open-in-panel] .panel{grid-template-columns:minmax(0,1fr) auto auto auto}
   #app[data-open-in-panel] .act__row > .save{grid-area:1/3}
   #app[data-open-in-panel][data-submode="photo"] .panel:has(.era:not([data-era="meiji"])[aria-pressed="true"]) .fold{grid-area:1/1}

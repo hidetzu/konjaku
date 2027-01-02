@@ -56,13 +56,9 @@ body{
 #find{flex:1}
 .search-box__drop{z-index:30}   /* どの柱よりも前に出す。柱の裏に入ると、候補を押せない */
 #here{
-  min-width:var(--tap); min-height:var(--tap);
-  font-size:1.125rem; line-height:1;
-  background:var(--surface); color:var(--ink);
-  border:1px solid var(--line-strong); border-radius:.75rem;
-  box-shadow:0 1px 6px color-mix(in srgb, var(--shadow) 10%, transparent); cursor:pointer;
+  min-width:var(--tap); --button-padding:0; border-radius:.75rem; font-size:1.125rem; line-height:1;
+  box-shadow:0 1px 6px color-mix(in srgb, var(--shadow) 10%, transparent);
 }
-#here:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 
 /* ---- 足元のカード ---- */
 /* 出典と板は、同じ積み上げに入れる。板の高さは場所ごとに変わるので、出典を固定値で置くと重なる。 */

@@ -60,7 +60,7 @@ function create({ loadReadMonuments, loadReadWalks, loadElevation, ...provide })
     listView.replaceChildren(p);
     if (!hasFailed) return;
     const b = document.createElement("button");
-    b.type = "button"; b.className = "near__again"; b.textContent = text.retry;
+    b.type = "button"; b.className = "button button--over near__again"; b.textContent = text.retry;
     b.addEventListener("click", () => {
       loadComponents(); redraw(); changed();
       listView.tabIndex = -1; listView.focus({ preventScroll: true });   // 押したものが消えるので、居場所を残す

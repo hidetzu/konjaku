@@ -114,7 +114,7 @@ document.addEventListener("DOMContentLoaded", function () {
        保存にまつわる管理は、この画面 1 か所に集める。
        1 件も保存していないうちは出さない（渡すものが無い）。 -->
   <div class="list__give">
-  <button class="button button--page button--wide list__hand" id="crossDev" type="button" hidden>
+  <button class="button button--page list__hand" id="crossDev" type="button" hidden>
     <svg class="share__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg><span>別の端末に共有</span>
   </button>
   </div>
@@ -130,19 +130,19 @@ document.addEventListener("DOMContentLoaded", function () {
      字は answer.js の SHARE が持つ（data-say がその名）。合言葉は引換券であって、本人確認ではない。 -->
 <konjaku-share-sheet class="card card--float code" id="code" tabindex="-1" hidden aria-labelledby="codeTitle">
   <h2 id="codeTitle" data-say="name"></h2>
-  <button class="code__back" id="codeBack" type="button" hidden><span aria-hidden="true">← </span><span data-say="byHandoffCode"></span></button>
+  <button class="button button--plain code__back" id="codeBack" type="button" hidden><span aria-hidden="true">← </span><span data-say="byHandoffCode"></span></button>
   <!-- 出せなかった・使えなくなった・出し直した知らせ。見出しのすぐ下に出す。空でも消さない（消すと、出たときに読み上げられないことがある）。 -->
   <p class="code__said" id="codeNote" role="status"></p>
   <div id="codeWays">
-    <button class="code__way code__way--main" id="byCode" type="button">
+    <button class="button button--main code__way" id="byCode" type="button">
       <span id="byCodeText" data-say="byHandoffCode"></span><small data-say="handoffCodeHelp"></small>
     </button>
-    <button class="code__way" id="handOut" type="button">
+    <button class="button button--ink code__way" id="handOut" type="button">
       <span id="handOutText" data-say="byLink"></span><small data-say="linkHelp"></small>
     </button>
     <!-- 写す口を分ける。共有シートの「コピー」は題と説明と URL をつなげて写すので、
          貼っても開けない。ここは URL だけを写す。 -->
-    <button class="code__copy" id="handCopy" type="button"><span id="handCopyText" data-say="copy"></span></button>
+    <button class="button button--plain code__copy" id="handCopy" type="button"><span id="handCopyText" data-say="copy"></span></button>
   </div>
   <div id="codeBody" hidden>
       <p class="code__label" data-say="address"></p>
@@ -151,7 +151,7 @@ document.addEventListener("DOMContentLoaded", function () {
       <p class="code__word" id="codeWord"></p>
       <p class="code__note" id="codeLeft"></p>
   </div>
-  <button class="button button--wide button--dismiss code__close" id="codeClose" type="button" data-say="close"></button>
+  <button class="button button--ink code__close" id="codeClose" type="button" data-say="close"></button>
 </konjaku-share-sheet>
 
 
