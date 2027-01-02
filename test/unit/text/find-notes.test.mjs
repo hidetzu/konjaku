@@ -22,12 +22,13 @@ test("出すと決めた物ごとに、字が決まる", () => {
     assert.equal(describeFindNote({ kind: "hereFailed" }, origin), `現在地を取得できませんでした。${text}を表示しています`);
 });
 
+const UNREAD = "住所を、うまく読み込めませんでした。時間をおいて、もう一度検索してください";
 test("検索は、候補と、読めないわけだけを欄に出す。見つからないことは、読み上げだけ", () => {
   const refused = (answer) => ({ kind: "refused", answer }), unread = (errorCode, status) => refused({ state: "unreachable", errorCode, evidence: { status } });
   for (const [state, shown, voice] of [
     [{ kind: "idle" }, {}, ""], [{ kind: "asking", by: "address" }, {}, ""], [{ kind: "asking", by: "here" }, {}, ""],
     [{ kind: "choosing", items: [{ title: "古町一丁目" }, { title: "古町二丁目" }] }, { candidates: [{ key: "0", label: "古町一丁目" }, { key: "1", label: "古町二丁目" }] }, ""],
     [refused({ state: "empty" }), {}, "その名前では見つかりませんでした"],
-    [unread("timeout", null), { message: "時間切れ" }, ""], [unread("serverError", 503), { message: "サーバが 503 を返しました" }, ""],
+    [unread("timeout", null), { message: UNREAD }, ""], [unread("serverError", 503), { message: UNREAD }, ""], [unread("noConnection", null), { message: "通信できません" }, ""],
   ]) assert.deepEqual([describeSearch(state), describeSearchVoice(state)], [shown, voice], JSON.stringify(state));
 });

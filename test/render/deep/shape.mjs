@@ -175,11 +175,12 @@ for (const [name, elevation, text] of [["を読めない", { error: "noConnectio
 
 const readLine = () => {
   const boxOf = (selector) => document.querySelector(selector)?.getBoundingClientRect(), map = boxOf("#heightMap"), line = boxOf("#heightMap .height__line"), { scrollWidth, clientWidth } = document.documentElement;
-  return { note: document.getElementById("heightNote")?.textContent, graph: boxOf("#heightGraph svg")?.height ?? 0, isInside: !!line && line.width > map.width * .8 && line.left >= map.left && line.right <= map.right, overflow: scrollWidth - clientWidth };
+  return { note: document.getElementById("heightNote")?.textContent, noteWidth: boxOf("#heightNote")?.width, graph: boxOf("#heightGraph svg")?.height ?? 0, isInside: !!line && line.width > map.width * .8 && line.left >= map.left && line.right <= map.right, overflow: scrollWidth - clientWidth };
 };
 for (const width of [390, 1280]) addFakeCase(`ここを通る線の高さをグラフで出し、「ここ」は 1 点の値だと言う（幅 ${width}）`, readLine, async (page) => {
   const r = await page.evaluate(readLine);
   must(/東西の線/.test(r.note) && /「ここ」は 2.4m。この 1 点だけの値です/.test(r.note), `「ここ」の値か、どの線かを言っていない: ${r.note}`);
+  must(r.noteWidth < 700, `読む行が広すぎる（${r.noteWidth}px）`);
   must(r.graph > 100 && r.isInside && r.overflow <= 0, `グラフが低いか、地図の線がはみ出ている: ${JSON.stringify(r)}`);
   return r.note;
 }, { width });

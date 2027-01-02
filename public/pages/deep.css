@@ -120,6 +120,7 @@ button.photo__era{cursor:pointer}
 @media (min-width:700px){.jump:not([hidden]){grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); max-width:none}}
 
 /* 土地の高さ。グラフと、線を引いた動かない地図 */
+#heightNote{max-width:var(--read)}
 .height{margin-bottom:var(--gap-block)}
 .height__turn:not([hidden]){display:flex; gap:var(--gap-row); margin:var(--gap-row) 0}
 .height__turn button{min-width:3.5rem; min-height:var(--tap); border:1px solid var(--line-strong); border-radius:.5rem; background:var(--surface); color:var(--ink); font:inherit; font-size:var(--text-xs); font-weight:700; cursor:pointer}

@@ -158,9 +158,9 @@ test("住所: 位置が 1 件もおかしくない物でなければ、読めな
   assert.deepEqual([(await search()).value.length, asked.length], [1, 2]);
 });
 
-test("住所: 断られたら番号を、形が違えば形のことを言う", async () => {
-  const { addressNote } = loadScript("text/words.js").KonjakuWords;
-  for (const [answer, text] of [[reply("", 404), "サーバが 404 を返しました"], [reply("", 403), "サーバが 403 を返しました"], [reply("", 429), "サーバが 429 を返しました"], [reply("", 500), "サーバが 500 を返しました"],
-    [fail(CUT), "通信できません"], [failBody(CUT), "通信できません"], [fail(LATE), "時間切れ"], [failBody(LATE), "時間切れ"], [reply("<p>"), "応答が一覧の形をしていません"], [reply({}), "応答が一覧の形をしていません"]])
+test("住所: 読めなければ、番号も作る側の言葉も出さずに、もう一度と言う。つながらないときだけ、分ける", async () => {
+  const { addressNote } = loadScript("text/words.js").KonjakuWords, UNREAD = "住所を、うまく読み込めませんでした。時間をおいて、もう一度検索してください";
+  for (const [answer, text] of [...[404, 403, 429, 500].map((status) => [reply("", status), UNREAD]), ...[fail(LATE), failBody(LATE), reply("<p>"), reply({})].map((answer) => [answer, UNREAD]),
+    [fail(CUT), "通信できません"], [failBody(CUT), "通信できません"]])
     assert.equal(addressNote(await SOURCES.addressSearch.open(openWith(() => answer).readOutside)()), text);
 });
