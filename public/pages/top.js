@@ -35,8 +35,11 @@ import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuFindNotes from "../text/find-notes.js";
 import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuLandNames from "../text/land-names.js";
+import { describeSavedLine } from "../text/saved-line.js";
 import * as KonjakuWords from "../text/words.js";
+import { createButton } from "../components/button/button.js";
 import { defineModeBar } from "../components/mode-bar/mode-bar.js";
+import { defineNotice } from "../components/notice/notice.js";
 import { defineSearchBox } from "../components/search-box/search-box.js";
 import { createMapHint } from "../components/map-hint/map-hint.js";
 
@@ -56,7 +59,7 @@ const start = (parts) => {
   const kickNote = $("kickNote");
   const kickText = $("kickText"), legendEl = $("legend");
   const sheet = $("sheet"), sheetList = $("sheetList"), sheetState = $("sheetState");
-  const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
+  const saveBtn = $("save"), did = $("did");
   const app = $("app"), tallBtn = $("tall"), pin = $("pin");
   const corner = $("corner"), sayEl = $("say"), voice = $("voice");
   const answerCard = createAnswerCard(card, { takeShareUrl: () => { parts.track("shared"); return shareUrl(); }, announce: (text) => announce(text) });   // 共有は、押したことだけ数える。どこを共有したかは送らない
@@ -95,7 +98,7 @@ const start = (parts) => {
     layers: { leave: (name) => layers.leave(name), enter: (name) => layers.enter(name) }, changed: (change) => drawMode(change) });
   const seenMode = mapState.current, modeName = () => seenMode().name;
   // 地図。下地、空中写真、「ここ」の点と札を描き、引く・押す・矢印キーを受ける。真ん中の正本は、この部品。
-  defineMap({ createHand: KonjakuHand.createHand }); defineModeBar();
+  defineMap({ createHand: KonjakuHand.createHand }); defineModeBar(); defineNotice(); did.hidden = false;   // 空の 1 行も、隠さずに残す。隠すと、入れた字を読み上げないことがある
   const mapEl = map.querySelector("konjaku-map"), readCenter = () => mapEl.getCenter();
   mapEl.moveTo(initial.place.point);
 
@@ -199,8 +202,14 @@ const start = (parts) => {
     put();
     if (hadFocus) el.focus({ preventScroll: true });
   };
+  // 地図の上では丸、狭い幅の答えの右では四角。ほかは、ボタンのはじめの形
+  const shapeButton = (el, placeName) => {
+    el.classList.toggle("button--round", placeName === "map");
+    el.classList.toggle("button--square", placeName === "panel" && isNarrow);
+  };
   function seatSave() {
     const savePlaceName = placeSaveButton(readScreen(), panelNow()), openPlaceName = placeOpenButton(readScreen(), panelNow());
+    shapeButton(saveBtn, savePlaceName); shapeButton(tallBtn, openPlaceName);
     seat(saveBtn, { map: stacked, panel: actRow, actions: acts }[savePlaceName], { map: () => card.before(saveBtn), panel: () => acts.before(saveBtn), actions: () => acts.append(saveBtn) }[savePlaceName]);
     const openHome = { map: stacked, panel: actRow, answer: head }[openPlaceName];
     seat(tallBtn, openHome, () => openHome.append(tallBtn));
@@ -459,7 +468,7 @@ const start = (parts) => {
     // 「ほか n 種」は、凡例の終わりに置く。押せるものは、押せる見た目にする。
     if (rest > 0) {
       const li = document.createElement("li"), b = document.createElement("button");
-      li.className = "legend__more"; b.type = "button"; b.textContent = `ほか ${rest} 種を見る`;
+      li.className = "legend__more"; b.type = "button"; b.className = "button button--plain"; b.textContent = `ほか ${rest} 種を見る`;
       b.addEventListener("click", openSheet);
       li.append(b); legendEl.append(li);
     }
@@ -812,6 +821,8 @@ const start = (parts) => {
   parts.savedPlaces.watch(syncSaved);
   addEventListener("pageshow", (e) => { if (e.persisted) syncSaved(); });
 
+  const saveButton = createButton(saveBtn, { onPress: () => savePlace.toggle({ point: savePoint(), land: shown }), markElement: $("saveMark") });
+
   // いまの地点が保存されているか。ボタンの見た目はここだけで決める。
   function drawSave() {
     drawSavedCount();   // 上の帯の件数
@@ -820,34 +831,23 @@ const start = (parts) => {
     // 狭い幅では、場所を選んだらいつも出す。区分が無い所も、読めない所も、答えを待つあいだも、場所は残せる
     //   開いたままの地図（場所をまだ選んでいない）には出さない。広い幅は、区分が出てから
     const isShown = isNarrow ? heightMode !== "map" || place.origin !== "default" : !!shown?.landform.value;
-    saveBtn.hidden = !isShown;
+    saveButton.update({ isShown });
     if (!isShown) return;
     placeSave();
-    saveBtn.setAttribute("aria-pressed", String(isSaved));
-    saveMark.textContent = isSaved ? "★" : "☆";
+    saveButton.update({ isPressed: isSaved, mark: isSaved ? "★" : "☆" });
   }
 
   // 押した直後の 1 行。何が起きたかと、次にできることを 1 つだけ言う。
   //   場所を変えるか、次に押すまで出しておく（時間では消さない。読み終わる前に消える人がいる）。
   let drawnNotice = { kind: "quiet" };
   function drawNotice(notice) {
-    const S = KonjakuAnswer.SAVE;
-    // 押したところごと消えるので、行き先を失わせない
-    if (did.contains(document.activeElement)) saveBtn.focus({ preventScroll: true });
     drawnNotice = notice;
-    if (notice.kind === "quiet") { did.replaceChildren(); return; }
-    const text = document.createElement("span");
-    text.textContent = notice.kind === "saved" ? S.done : S[notice.note ?? notice.reason];
-    did.replaceChildren(text);
-    if (notice.kind === "refused") return;
-    const canRestore = notice.kind === "removed", control = document.createElement(canRestore ? "button" : "a");
-    control.className = "did__go";
-    if (canRestore) { control.type = "button"; control.textContent = S.restore; control.addEventListener("click", savePlace.restore); }
-    else { control.href = "./saved"; control.classList.add("did__go--list"); control.textContent = S.viewLink; }
-    did.append(control);
+    did.setStatus(null);   // 同じ失敗が続いても、出し直して読み上げる
+    did.setStatus(describeSavedLine(notice));
+    did.hidden = false;
   }
-
-  saveBtn.addEventListener("click", () => savePlace.toggle({ point: savePoint(), land: shown }));
+  did.addEventListener("press", savePlace.restore);
+  did.addEventListener("focuslost", () => saveBtn.focus({ preventScroll: true }));   // 押したところごと消えるので、行き先を失わせない
 
   layoutAim();   // 最初の 1 回。ResizeObserver は非同期で来るので、ここで先に測る
 

@@ -31,7 +31,7 @@
 
 /* 押した直後の 1 行。押すまでは空で、場所を取らない。 */
 /* 字の大きさは注記と同じ。1 段上げると、320px で 6px 足りずに 2 段になり、そのぶん地図が減る。 */
-.did{margin:0; font-size:var(--text-xs2); line-height:1.5; color:var(--ink)}
+.did{display:block; margin:0; font-size:var(--text-xs2); line-height:1.5; color:var(--ink)}
 
 /* 一覧。板の上に重ねる。全画面にすると、いまどこにいるかを失う。 */
 .dot{

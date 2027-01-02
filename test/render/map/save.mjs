@@ -307,6 +307,9 @@ for (const [name, inspect, opts] of [
     await disableWriting(A); await A.locator("#save").click(); await waitForWrite(A);
     await shouldSay(A, { text: "この端末に保存できませんでした", button: "", mark: "☆ 保存" }, "書けない");
     must(await raw(A) === before && savedCount(A) === 0, "書けていないのに、控えが変わったか、保存として数えた");
+    // 同じ失敗が続いたら、出し直す。同じ字のままにすると、2 度目を読み上げない
+    await A.evaluate(() => { document.querySelector("#did span").dataset.before = "1"; }); await A.locator("#save").click(); await waitForWrite(A);
+    must(await A.evaluate(() => !document.querySelector("#did [data-before]") && !!document.querySelector("#did span")), "続けて書けなかったのに、1 行を出し直していない");
     await enableWriting(A); await A.locator("#save").click(); await waitForWrite(A);
     await shouldSay(A, doneText, "書けるようになって、もう一度");
     // 外したあと、戻すときだけ書けない。控えは持ったままで、もう一度押せる
@@ -437,7 +440,7 @@ for (const [width, height, fontScale] of [[320, 640, 1], [390, 844, 1], [1280, 8
     const measure = (caseName, path) => page.evaluate(({ caseName, path, fontScale }) => {
       const offenders = [], sheet = document.getElementById("card").getBoundingClientRect();
       const isVisible = (e) => e?.checkVisibility();
-      const target = [["保存", "#save"], ["この場所を共有", "#share"], ["くわしく", ".act__deep"], ["1 行の口", ".did__go"]]
+      const target = [["保存", "#save"], ["この場所を共有", "#share"], ["くわしく", ".act__deep"], ["1 行の口", ".did .notice__action"]]
         .map(([n, s]) => [n, document.querySelector(s)]).filter(([, e]) => isVisible(e)).map(([n, e]) => [n, e, e.getBoundingClientRect()]);
       for (const [n, e, r] of target) {
         if (r.height < 44 || r.width < 44) offenders.push(`${n}が ${r.width}x${r.height}`);
@@ -458,7 +461,7 @@ for (const [width, height, fontScale] of [[320, 640, 1], [390, 844, 1], [1280, 8
       if (textBoxes(didLine).some((r) => r.left < frame.left - 1 || r.right > frame.right + 1 || r.top < frame.top - 1 || r.bottom > frame.bottom + 1)) offenders.push("1 行の字が切れる");
       const save = document.getElementById("save").getBoundingClientRect();
       if (path !== null && oneLine.left < save.right - 1 && save.left < oneLine.right - 1 && oneLine.top < save.bottom - 1 && save.top < oneLine.bottom - 1) offenders.push("1 行が、保存に重なる");
-      const button = document.querySelector(".did__go");
+      const button = document.querySelector(".did .notice__action");
       if (path !== null && !!isVisible(button) !== path) offenders.push(`1 行の口が${path ? "出ていない" : "出ている"}`);
       return offenders.length ? `${caseName}: ${offenders.join("・")}` : "";
     }, { caseName, path, fontScale });

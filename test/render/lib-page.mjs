@@ -150,7 +150,7 @@ export const PC = { width: 1440, height: 950 };
 
 // ---- 保存を押した直後の 1 行と、元に戻す（2026-12-30） ----
 export const said = (t) => t.evaluate(() => {
-  const d = document.getElementById("did"), button = d.querySelector(".did__go"), s = document.getElementById("save");
+  const d = document.getElementById("did"), button = d.querySelector(".notice__action"), s = document.getElementById("save");
   return { text: d.querySelector("span")?.textContent ?? "", button: button?.checkVisibility() ? button.textContent : "",
     linkTarget: button?.getAttribute("href") ?? null, mark: s.innerText.replace(/\s+/g, " ").trim(), roleName: d.getAttribute("role") };
 });

@@ -23,16 +23,16 @@
   display:flex; flex-wrap:wrap; align-items:center; column-gap:var(--gap-row);
   min-height:var(--tap); margin-top:var(--gap-sub);
 }
-.did__go{
+.did > .notice__action{
   display:inline-flex; align-items:center; min-width:var(--tap); min-height:var(--tap); padding:0;
   border:0; background:transparent;
   font:inherit; font-weight:700; color:var(--action); text-align:left; text-decoration:none; cursor:pointer;
 }
-.did__go:hover{text-decoration:underline}
-.did__go:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.did > .notice__action:hover{text-decoration:underline}
+.did > .notice__action:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 /* 広い幅は、保存した場所の一覧への道を持たない。幅の境は、下の帯と同じ。 */
-@media (min-width:700px){ .did__go--list{display:none} }
+@media (min-width:700px){ .did > a.notice__action{display:none} }
 /* 主は、分かる言葉のほう。区分名は資料の言葉で、そのままでは読めない人がいる。
    長い文章はその場では読まれないので、根拠は「なぜそう言える？」1 つへ送る。 */
 /* 答えの出典。「なぜそう言える？」の行の見出しと同じ語を使う（言葉は 1 か所から借りる）。
@@ -174,10 +174,9 @@
 .story p span{display:block; font-size:var(--text-xs2); color:var(--ink-3)}
 [data-mode="map"] .fold > :not(.why),[data-submode="meiji"] .fold > :not(.eras,.eras__miss),[data-submode="meiji"] .edge{display:none}
 .legend__more button{
-  min-height:var(--tap); margin:calc((1.5em - var(--tap)) / 2) 0; padding:0; border:0; background:none;   /* 的は 44px のまま、箱は太らせない */
-  font:inherit; font-weight:700; color:var(--action); cursor:pointer;
+  margin:calc((1.5em - var(--tap)) / 2) 0; --button-padding:0; font-size:inherit;   /* 的は 44px のまま、箱は太らせない */
 }
-.legend__more button:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
+.legend__more button:focus-visible{outline-offset:-2px}
 [data-mode="map"] #legend{display:none}
 /* 明治期。色は、地図の上も、凡例の四角も同じ濃さ。 */
 [data-submode="meiji"]{--paint-tone:72%}
@@ -237,15 +236,12 @@
   .stack{--fab:clamp(56px,3.25rem,80px)}
   .stack > :is(.save,.head__open){
     position:absolute; right:var(--pad-md); bottom:var(--save-bottom,114px); pointer-events:auto;
-    width:var(--fab); height:var(--fab); min-height:0; margin:0; --button-padding:0; border-radius:50%; background:var(--surface);
-    font-size:min(var(--text-xs2),18px); line-height:1.2;
-    box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent);
+    --button-size:var(--fab); margin:0; font-size:min(var(--text-xs2),18px);
   }
   .stack > .save > #saveMark{font-size:min(1.375rem,28px); line-height:1}
   /* 浮かべる所が残らない低い画面では、答えの右 */
   .act__row > :is(.save,.head__open){
-    grid-area:1/2; min-width:var(--tap); --button-padding:0 var(--gap-row);
-    border:0; border-radius:0; background:var(--surface); font-size:var(--text-xs2); line-height:1.2;
+    grid-area:1/2; min-width:var(--tap); --button-padding:0 var(--gap-row); font-size:var(--text-xs2); line-height:1.2;
   }
   .act__row > .save{position:relative; z-index:1; align-self:start; margin:0; --button-padding:.125rem var(--pad-md) 0 0; line-height:1.35}
   .act__row > .save:focus-visible{outline-offset:-2px}
@@ -308,8 +304,8 @@
   }
   .say{display:block; text-align:center; text-wrap:balance}   /* 押すものではないので、地図への押しは通す */
   .did:not(:empty){pointer-events:auto; justify-content:center; padding-left:var(--gap-row); padding-right:var(--gap-row); text-align:center; padding-top:var(--gap-sub); padding-bottom:var(--gap-sub); min-height:var(--tap)}
-  .did__go{margin:calc(var(--gap-sub) * -1) 0; color:inherit; text-decoration:underline; text-underline-offset:.2em}
-  .did__go:focus-visible{outline-color:currentColor}
+  .did > .notice__action{margin:calc(var(--gap-sub) * -1) 0; color:inherit; text-decoration:underline; text-underline-offset:.2em}
+  .did > .notice__action:focus-visible{outline-color:currentColor}
   /* 浮いた保存の左に並べる */
   .stack:has(> .save:not([hidden])) > :is(.say,.did:not(:empty)){align-self:flex-start; margin-left:var(--pad-md); max-width:calc(100% - var(--fab) - var(--pad-md) * 2 - var(--gap-row))}
 }
