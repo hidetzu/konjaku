@@ -206,8 +206,10 @@ const MESSAGES = {
   "error.unread.soil": "地盤のデータを、うまく読み込めませんでした",
   "error.unread.forecast": "揺れの見込みのデータを、うまく読み込めませんでした",
   "error.unread.pastLand": "昔の土地のデータを、うまく読み込めませんでした",
+  "error.unread.town": "街の建物を、うまく読み込めませんでした",
   "error.partial.landform": "地形分類の一部を、うまく読み込めませんでした",
   "error.partial.landCover": "明治期の地図の一部を、うまく読み込めませんでした",
+  "error.partial.town": "街の建物の一部を、うまく読み込めませんでした",
   "error.hint.wait": "少し待って、もう一度お試しください",
   "error.hint.offline": "電波の届く所で、もう一度お試しください",
 
@@ -290,6 +292,25 @@ const MESSAGES = {
   // いまの街の写真。押すまで、場所はどこにも渡らない
   "street.link": "Google ストリートビューで、ここを見る ↗",
   "street.note": "押すと、この場所が Google に送られます。近くに写真が無い場所もあります。",
+
+  // 街の立体。見せている所に明治期の水面が在るときだけ、水面と言う
+  "town.headingWater": "いまの街の足元に、明治期の水面",
+  "town.heading": "いまの街を、立体で",
+  "town.open": "街を立体で見る",
+  "town.onPc": "パソコンなら、街を立体で見られます",
+  "town.reading": "街を読んでいます",
+  "town.unable": "この端末では、立体を出せません。下の一覧は、そのまま見られます。",
+  "town.label": "いまの街を、ななめ上から見た立体の絵",
+  "town.here": "ここ",
+  "town.water": "明治期の水面",
+  "town.left": "左へ回す",
+  "town.right": "右へ回す",
+  "town.near": "近づく",
+  "town.far": "離れる",
+  "town.reset": "はじめの向き",
+  "town.gap": "街が切れている先は、建物のデータがありません。",
+  "town.note": "建物は、いまの形です。昔の建物ではありません。明治期の水面の位置には、ずれが在ります。",
+  "town.noteBuildings": "建物は、いまの形です。昔の建物ではありません。",
 
   // くわしく画面のいちばん上の、節へ動く行。言い切れることが無い節は、何が在るかだけを言う
   "jump.past.landCover": "明治期から今までの移り変わり",

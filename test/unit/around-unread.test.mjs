@@ -34,7 +34,7 @@ const openDeep = ({ replies = {}, landform, answerBorder, track = () => {} } = {
     KonjakuStatic: { fetchFile: refuse },
   });
   const unread = async () => ({ state: "unreachable", value: null, reason: null }), answerPoint = () => ({ landform: landform ?? unread(), landCover: unread() });
-  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: replies.readLandArea ?? refuse, answerBorder: answerBorder ?? refuse, answerLandProfile: refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, findSoilAt: refuse, findForecastAt: refuse, readPlaceMemory: () => null, readSavedName: () => null, readLandCoverLegend: refuse, photoImages: PHOTO_IMAGES, readImage: async () => ({ state: "unreachable" }), readLandCovers: refuse, layBase: () => ({}) });
+  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: replies.readLandArea ?? refuse, answerBorder: answerBorder ?? refuse, answerLandProfile: refuse, findTownAt: refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, findSoilAt: refuse, findForecastAt: refuse, readPlaceMemory: () => null, readSavedName: () => null, readLandCoverLegend: refuse, photoImages: PHOTO_IMAGES, readImage: async () => ({ state: "unreachable" }), readLandCovers: refuse, layBase: () => ({}) });
   page.KonjakuDeep.start({ drawDeep: (...given) => draw(...given).catch(() => {}), track, savedPlaces: { load: () => ({ ok: true, list: [] }), watch() {} } });
   return { elements, page, counts };
 };

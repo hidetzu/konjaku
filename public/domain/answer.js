@@ -83,6 +83,7 @@ const DATA_SOURCE = Object.freeze({
   soil: { canBeAbsent: true },
   forecast: { canBeAbsent: true },
   pastLand: { canBeAbsent: false },
+  town: { canBeAbsent: false },
 });
 
 export { createAnswer, canRetry, summarizeReads, DATA_SOURCE };

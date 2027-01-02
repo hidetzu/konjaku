@@ -296,6 +296,23 @@ button.photo__era{cursor:pointer}
   content:""; position:absolute; left:-.25rem; top:50%; width:.5rem; height:.5rem; margin-top:-.25rem;
   border-radius:50%; background:var(--ink); box-shadow:0 0 0 1px var(--bg);
 }
+/* 街の立体。押すまでは、番号の地図のすぐ下のボタンだけ。番号の地図が無い所では、低い枠に置く */
+.town:not([hidden]){display:block; margin-top:var(--gap-row)}
+.town__frame{position:relative; border-radius:.75rem; overflow:hidden}
+.near__map[hidden] + .town .town__frame:not(.town__frame--open){display:grid; min-height:7rem; background:var(--surface-2)}
+.town__frame--open{aspect-ratio:23/13; background:var(--town-sky)}
+.town__frame konjaku-town-view{width:100%; height:100%}
+.town__frame konjaku-town-view:focus-visible{outline:3px solid var(--action); outline-offset:-3px}
+.town__paint{display:none; color:var(--town-water); background-color:var(--map-land)}   /* 地面の絵の色。絵を作る側が読む */
+.town__cover:not([hidden]){display:flex; flex-wrap:wrap; align-items:center; gap:var(--gap-row); color:var(--ink-2)}
+.near__map[hidden] + .town .town__cover{justify-content:center; align-content:center; padding:0 var(--pad-md)}
+.town__cover p{margin:0}
+.town__cover button{background:var(--surface)}
+.town__turn:not([hidden]){display:flex; flex-wrap:wrap; gap:var(--gap-row); margin-top:var(--gap-row)}
+.town__turn button:disabled{color:var(--ink-3); border-color:var(--line); cursor:default}
+.town__notes span{display:block}
+#townOnPc{margin-top:var(--gap-row)}
+#townRetry{margin-top:var(--gap-row)}
 .near__items{margin:0; padding:0; list-style:none}
 .near__item{display:flex; gap:var(--gap-row); padding:var(--gap-row) 0}
 .near__item + .near__item{border-top:1px solid var(--line)}

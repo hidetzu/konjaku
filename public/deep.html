@@ -44,6 +44,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="stylesheet" href="./pages/theme.css">
 <link rel="stylesheet" href="./components/button/button.css">
 <link rel="stylesheet" href="./components/line-graph/line-graph.css">
+<link rel="stylesheet" href="./components/town-view/town-view.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/deep.css">
 
@@ -188,6 +189,18 @@ document.addEventListener("DOMContentLoaded", function () {
     <h2>近く</h2>
     <p class="sec__first" id="nearLead" hidden></p>
     <div class="near__map frame__win" id="nearMap" hidden></div>
+    <div class="town" id="town" hidden>
+      <div class="town__frame" id="townFrame">
+        <i class="town__paint" id="townPaint"></i>
+        <div class="town__cover" id="townCover"><p id="townSaid" role="status"></p><button type="button" class="button button--page" id="townOpen"></button></div>
+      </div>
+      <div class="town__turn" id="townTurn" hidden>
+        <button type="button" class="button" id="townWater"></button><button type="button" class="button" id="townLeft"></button><button type="button" class="button" id="townRight"></button><button type="button" class="button" id="townNear"></button><button type="button" class="button" id="townFar"></button><button type="button" class="button" id="townReset"></button>
+      </div>
+      <p class="ground__note town__notes" id="townNotes" hidden></p>
+      <button type="button" class="button" id="townRetry" hidden></button>
+      <p class="near__from" id="townFrom" hidden></p>
+    </div>
     <div class="cols">
       <div class="sub">
         <h3 class="sec__sub">近くの碑</h3>
@@ -198,6 +211,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <h3 class="sec__sub">いまの街を、写真で見る</h3>
         <a class="hazard hazard__k" id="streetLink" target="_blank" rel="noopener"></a>
         <p class="ground__note" id="streetNote"></p>
+        <p class="near__say near__say--main" id="townOnPc" hidden></p>
         <div id="borderPart" hidden>
           <h3 class="sec__sub">土地の境目</h3>
           <p class="near__say near__say--main" id="borderLine" hidden></p>
@@ -228,6 +242,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./application/nearby/find-nearby.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/place/url.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/position.js">
+<link rel="modulepreload" fetchpriority="low" href="./application/town/read-town-scene.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/usage/border-tally.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/button/button.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/header/header.js">
@@ -247,6 +262,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./domain/point/geo.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/point/point.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/saved/saved-places.js">
+<link rel="modulepreload" fetchpriority="low" href="./domain/town/town.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/usage/usage-lists.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/basemap/gsi-basemap.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/gsi-tiles.js">
@@ -265,6 +281,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./infra/static-json.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/tab-cache.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/theme-memory.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/town/town-files.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/verify.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/basemap.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/konjaku-map.js">
@@ -280,6 +297,8 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/near.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/photos.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/retry-row.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/deep/town-ground.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/deep/town.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/why.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/escape-key.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/watch-page.js">
@@ -295,6 +314,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./text/land-profile-words.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/map-credit.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/retry-words.js">
+<link rel="modulepreload" fetchpriority="low" href="./text/town-words.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/words.js">
 <script type="module" src="./entries/deep-entry.js"></script>
 <script defer src="./vendor/vector-tile-reader.js"></script>

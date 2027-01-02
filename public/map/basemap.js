@@ -19,6 +19,7 @@ function lay({ el, image }, { left, top, w, h, z }, urlAt) {
       if (!img) {
         img = new Image();
         img.decoding = "async"; img.loading = "eager"; img.alt = "";
+        img.style.cssText = `position:absolute;width:${TILE}px;height:${TILE}px`;   // 置く画面の CSS に頼らない
         img.src = urlAt(z, x, y);
         el.appendChild(img);
         image.set(k, img);

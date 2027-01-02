@@ -27,16 +27,16 @@ const createNearSection = (root, { layBase, say, createMap }) => {
   const streetLink = $("streetLink"), borderPart = $("borderPart"), borderLine = $("borderLine"), borderNote = $("borderNote");
   streetLink.textContent = textOf({ key: "street.link" }); $("streetNote").textContent = textOf({ key: "street.note" });
 
-  /** border は境目の答え。読めなかったときは null。返すのは、いちばん上の行の字 */
-  const renderPlaces = ({ point, border: answer, monuments, radius, isLandformUnread }) => {
+  /** border は境目の答え。読めなかったときは null。hasTown は、街の立体が代わりに出ているか。そのときは、地図も最初の 1 文も出さない。返すのは、いちばん上の行の字 */
+  const renderPlaces = ({ point, border: answer, monuments, radius, isLandformUnread, hasTown = false }) => {
     const B = KonjakuAnswer.BORDER, border = answer?.value ?? null, rem = parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize), isWide = root.clientWidth >= MIN_MAP_REM * rem;
     const zoomOf = (stepsBack) => layBase().zoom - stepsBack;
     const { monuments: listed, map } = arrangeNearby({ border, monuments: monuments.value ?? [],
-      fitPoints: isWide ? (points, stepsBack) => { const zoom = zoomOf(stepsBack); return { ...KonjakuNearMap.fitPlaces(point, points, { ...MAP_SIZE, zoom }), zoom }; } : null });
+      fitPoints: isWide && !hasTown ? (points, stepsBack) => { const zoom = zoomOf(stepsBack); return { ...KonjakuNearMap.fitPlaces(point, points, { ...MAP_SIZE, zoom }), zoom }; } : null });
     nearMap.hidden = !map;
     nearMap.replaceChildren(...(map ? drawMap(map) : []));
-    say(nearLead, listed[0] ? textOf(toMonumentMessage(listed[0])) : "");
-    nearItems.replaceChildren(...listed.map((item, i) => surroundingRows(item, map && i + 1)));
+    if (!hasTown) say(nearLead, listed[0] ? textOf(toMonumentMessage(listed[0])) : "");
+    nearItems.replaceChildren(...listed.map((item, i) => surroundingRows(item, map?.marks.some(({ number }) => number === i + 1) ? i + 1 : null)));
     nearEl.hidden = !listed.length;
     say(monLead, monuments.state === "unreachable"
       ? KonjakuAnswer.MAP.monumentsUnreadable
@@ -50,7 +50,7 @@ const createNearSection = (root, { layBase, say, createMap }) => {
     borderPart.hidden = borderLine.hidden && borderNote.hidden;
     say(nearFrom, [monuments.state === "unreachable" ? "" : KonjakuAnswer.MONUMENT.credit, border ? B.credit : ""].filter(Boolean).join("　"));
     nearSec.hidden = false;
-    return toNearJump(listed[0]);
+    return hasTown ? null : toNearJump(listed[0]);
   };
 
   // 地図と、その上の印。碑に番号、境目に「境」。選んだ場所に近い印は、ずらして、元の場所と線で結ぶ。どちらへずらすかは、地図の計算が決める。
@@ -76,7 +76,7 @@ const createNearSection = (root, { layBase, say, createMap }) => {
     return [map, ...lines, ...numbers, createMark("near__here", here)];
   }
 
-  // 碑 1 つ。名、方角と距離、災害の名と建立年。number は、地図の番号。地図が無ければ null
+  // 碑 1 つ。名、方角と距離、災害の名と建立年。number は、地図の番号。地図に入らなければ null
   const surroundingRows = ({ subject, displacement: { distance: m, direction: bearing } }, number) => {
     const li = document.createElement("li"); li.className = "near__item";
     if (number) {

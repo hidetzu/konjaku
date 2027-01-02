@@ -19,6 +19,7 @@ const TEXTS = [
   ["soil", "このデータは、この場所の地盤を含んでいません", "地盤のデータを、うまく読み込めませんでした"],
   ["forecast", "このデータは、この場所の揺れの見込みを含んでいません", "揺れの見込みのデータを、うまく読み込めませんでした"],
   ["pastLand", null, "昔の土地のデータを、うまく読み込めませんでした"],
+  ["town", null, "街の建物を、うまく読み込めませんでした"],
 ];
 const WAIT = "少し待って、もう一度お試しください", OFFLINE = "電波の届く所で、もう一度お試しください";
 const codes = Object.values(ERROR_CODE);
@@ -31,7 +32,7 @@ test("取れなかったときの字: 取得先 × わけの全部の組が、�
     assert.deepEqual(toErrorText(code, source), expected, `${source} ${code}`);
     count++;
   }
-  assert.equal(count, 77);
+  assert.equal(count, 84);
 });
 
 test("取れなかったときの字: 「無い」と「読めなかった」が入れ替わらず、番号と内側の言葉が出ない", () => {

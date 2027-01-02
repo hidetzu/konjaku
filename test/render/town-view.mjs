@@ -71,7 +71,10 @@ export const CASES = [{
     must(await page.evaluate(() => scrollY) === 0, "押したあとも、ページが動いた");
     await mustSee(page, "近づいた", { roof: "明るい灰", sky: "明るい灰" }, { zoom: Math.SQRT2 });
     await page.keyboard.press("-"); await page.evaluate(() => document.querySelector("konjaku-town-view").reset()); await mustSee(page, "初めに戻した", LIGHT);
-    return "7 通り";
+    await page.evaluate(() => { const host = document.querySelector("konjaku-town-view"); host.addEventListener("gotpointercapture", ({ pointerId }) => { host.releasePointerCapture(pointerId); }, { once: true }); });
+    await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.move(300, 201); await page.mouse.move(300, 500); await page.mouse.up(); await page.mouse.move(550, 200); await page.mouse.move(50, 200);
+    await mustSee(page, "引く途中で、追うのをやめさせられた", LIGHT);
+    return "8 通り";
   },
 }, {
   name: "街の立体の部品: 絵の上で 2 本の指を広げると、ページが拡大し、絵は残る", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 }, setup,
