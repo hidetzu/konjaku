@@ -1,5 +1,5 @@
 // 地図画面の、空中写真の見かたの検査。年代の切り替えと、届かないときの出方を見る。
-import { NEXT_BASE, must, passTime, watchTime } from "../lib.mjs";
+import { NEXT_BASE, must, passTime, watchTime, withMotion } from "../lib.mjs";
 import { toFormation, belowMark } from "../lib-map.mjs";
 import { TOYOSU, SP, waitFor, waitAnswer, waitEras, PC } from "../lib-page.mjs";
 import { toPhoto, leavePhoto } from "../lib-map.mjs";
@@ -393,3 +393,24 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
       return "動かしたあと・遅れて読めなかったあとの、どちらも残らない";
     } }));
 }
+
+// すべっている途中に年代を替えると、年代と場所が同時に替わる。ページの時計を、すべり始めで止め、終わりへ進めて、その 1 回を作る
+CASES.push(onPlaces({
+  name: "押した所へすべる途中で年代を替えたら、前の年代の、次の所の写真を頼まない", path: `/?${TOYOSU}`, viewport: PC, setup: withMotion,
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await waitEras(page); await toPhoto(page); await replies.waitForEnd();
+    const columns = () => page.evaluate(() => [...new Set([...document.querySelectorAll('[data-layer="photo"] img')].map((image) => image.src.split("/").at(-2)))]);
+    const [before, next] = await page.evaluate(() => ["true", "false"].map((isPressed) => document.querySelector(`#eras .era[aria-pressed="${isPressed}"]:not([data-era=meiji])`).dataset.era));
+    await page.evaluate(() => { const at = performance.now(), read = performance.now.bind(performance); performance.now = () => at; window.endGlide = () => { const ahead = read() + 1000; performance.now = () => ahead; }; });
+    const map = await page.locator("#map").boundingBox(), me = await page.locator(".me").boundingBox();
+    await page.mouse.click(map.x + map.width - 30, me.y + me.height / 2);
+    await page.locator("[data-sliding]").waitFor();
+    const asked = replies.countPictures("photos", before), shown = await columns();
+    await page.evaluate((key) => { window.endGlide(); document.querySelector(`#eras .era[data-era="${key}"]`).click(); }, next);
+    await page.locator("[data-sliding]").waitFor({ state: "detached" }); await replies.waitForEnd();
+    const added = (await columns()).filter((column) => !shown.includes(column));
+    must(asked > 0 && added.length && replies.countPictures("photos", next) > 0, `次の所で、新しい列の写真が要らなかった（この検査が何も見ていない）: ${JSON.stringify({ asked, shown, added })}`);
+    must(replies.countPictures("photos", before) === asked, `前の年代の写真を、次の所の分まで頼んだ: ${asked} → ${replies.countPictures("photos", before)} 枚`);
+    return `${before} → ${next}・新しい ${added.length} 列は、替えた年代だけ`;
+  },
+}));

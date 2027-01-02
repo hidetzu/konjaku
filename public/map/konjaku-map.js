@@ -39,11 +39,11 @@ import { centerWindow, layTiles, pixelAt } from "./map-range.js";
  * @property {string} key  どの資料か。同じなら、濃さだけを替えても読み直さない
  * @property {number} zoom
  * @property {(bounds: object, options: { signal: AbortSignal, onMap: (answer: object) => void }) => Promise<{ state: string, errorCode: string | null }>} readWithin  範囲に掛かる絵を、1 枚ずつ答えで返す。在れば、value は { image, map, bounds }。1 枚も頼めなければ、返りの state が ok でない
- * @property {number} opacity  濃さ（0〜1）
+ * @property {number | string} opacity  濃さ。CSS の opacity に書ける値
  * @property {boolean} isBaseGray  下地を灰色にするか。下地の色と、土地の色を見まちがえないように
  * @typedef {{ left: number, top: number, width: number, height: number, zoom: number }} Frame  映っている所（縮尺 zoom の画素）
- * @typedef {Frame & { key: string, state: "pending" | "done", loaded: number, absent: number, failed: number, errorCodes: string[], parts: { map: unknown, x: number, y: number, left: number, top: number }[] }} ColorsArrive
- *   absent は、資料が無い枚。failed は、読めなかった枚で、errorCodes は、そのわけ（枚ごとに 1 つ）。parts は読めた枚で、map は readWithin が渡した物のまま、x・y は枚の番号、left・top は映っている所の左上から見た位置
+ * @typedef {Frame & { key: string, state: "pending" | "done", loaded: number, absent: number, failed: number, errorCodes: string[], pictures: { map: unknown, x: number, y: number, left: number, top: number }[] }} ColorsArrive
+ *   absent は、資料が無い枚。failed は、読めなかった枚で、errorCodes は、そのわけ（枚ごとに 1 つ）。pictures は読めた枚で、map は readWithin が渡した物のまま、x・y は枚の番号、left・top は映っている所の左上から見た位置
  * @typedef {{ key: string, loaded: number, failed: number, total: number, center: Arrival }} PhotoArrive  center は、選んだ場所が乗っている 1 枚
  */
 
@@ -133,8 +133,8 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
   };
   // 映っている所の色を読んで塗る。動いたら、前の所の返事は捨てる
   const colorIn = async (frame) => {
-    const { key, zoom, readWithin } = colors, { signal } = coloring, parts = [], errorCodes = colorErrorCodes = []; let absent = 0;
-    const tellNow = (state) => tellColors({ key, state, loaded: parts.length, absent, failed: errorCodes.length, errorCodes: [...errorCodes], ...frame, parts: [...parts] });
+    const { key, zoom, readWithin } = colors, { signal } = coloring, pictures = [], errorCodes = colorErrorCodes = []; let absent = 0;
+    const tellNow = (state) => tellColors({ key, state, loaded: pictures.length, absent, failed: errorCodes.length, errorCodes: [...errorCodes], ...frame, pictures: [...pictures] });
     const pointAt = (x, y) => ({ lon: KonjakuGeo.longitude(x / TILE, zoom), lat: KonjakuGeo.latitude(y / TILE, zoom) });
     const bounds = KonjakuBounds.createBounds(pointAt(frame.left, frame.top), pointAt(frame.left + frame.width, frame.top + frame.height));
     tellNow("pending");
@@ -143,7 +143,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
       if (state === "absent") { absent++; return; }
       if (state !== "ok") { errorCodes.push(errorCode); return; }
       const corner = KonjakuGeo.position(value.bounds.northWest, zoom), x = Math.round(corner.x), y = Math.round(corner.y), left = x * TILE - frame.left, top = y * TILE - frame.top;
-      parts.push({ map: value.map, x, y, left, top });
+      pictures.push({ map: value.map, x, y, left, top });
       canvas.add(value.image, left, top);
     } });
     if (signal.aborted) return;

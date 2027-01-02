@@ -33,7 +33,7 @@ const setUpColors = (size = { width: 375, height: 667 }) => {
   map.start();
   return { map, told, frames, added, reads, colorsOf, answer, finish, last: () => told.at(-1), shown: () => shown, credit: () => credit };
 };
-const colorCounts = ({ state, loaded, absent, failed, parts }) => [state, loaded, absent, failed, parts.length];
+const colorCounts = ({ state, loaded, absent, failed, pictures }) => [state, loaded, absent, failed, pictures.length];
 const round = (value) => Math.round(value * 10) / 10;
 const counts = ({ key, loaded, failed, total, center }) => [key, loaded, failed, total, center];
 
@@ -224,8 +224,8 @@ test("明暗が替わったと言われたら、いまの描き手にだけ、1 
 });
 
 // 下地の描き手 1 つ。足りない所だけ渡す
-const painterWith = (log, name, parts = {}) => ({ changed }) => ({ surface: name, text: null, water: null, credit: { sentence: name, isProcessed: false },
-  render() {}, getStatus: () => "ok", colorScheme() {}, dispose: () => log.push(`${name} 片づける`), ...parts.at?.(changed), ...parts });
+const painterWith = (log, name, pictures = {}) => ({ changed }) => ({ surface: name, text: null, water: null, credit: { sentence: name, isProcessed: false },
+  render() {}, getStatus: () => "ok", colorScheme() {}, dispose: () => log.push(`${name} 片づける`), ...pictures.at?.(changed), ...pictures });
 // 描いている途中で「読めない」と言う。終わらなくなったら、数で止める
 const failsWhileDrawing = (log) => { let isUnread = false, count = 0; return { at: (changed) => ({ getStatus: () => (isUnread ? "unreachable" : "pending"),
   render() { if (++count > 20) throw new Error("描き直しが終わらない"); isUnread = true; log.push("描く"); changed(); } }) }; };
@@ -278,7 +278,7 @@ test("土地の色は、映っている所だけを読み、届いた順に描�
   assert.equal(told.length, 1, "そろう前に、そろったと知らせた");
   await finish(reads[0]);
   assert.deepEqual([told.length, colorCounts(last()), last().errorCodes], [2, ["done", 2, 1, 2, 2], ["timeout", "badResponse"]]);
-  const { parts: [{ map: landCover, x, y, left, top }], key, zoom, width } = last(); assert.deepEqual([landCover, x, y, round(left), round(top), key, zoom, width], ["区分 1000/2000", 1000, 2000, 97, 243, "a", ZOOM, 375]);
+  const { pictures: [{ map: landCover, x, y, left, top }], key, zoom, width } = last(); assert.deepEqual([landCover, x, y, round(left), round(top), key, zoom, width], ["区分 1000/2000", 1000, 2000, 97, 243, "a", ZOOM, 375]);
   assert.equal(credit().label, "出典 国土地理院");
   map.moveTo(AWAY); await finish(reads[1], { state: "unreachable", errorCode: "network" });   // 1 枚も頼めなかった
   assert.deepEqual([colorCounts(last()), last().errorCodes], [["done", 0, 0, 1, 0], ["network"]]);
@@ -341,8 +341,8 @@ test("土地の色は、画面が画素で持つ位置から数えたのと、�
     for (const { x, y } of tiles) reads[0].onMap({ state: "ok", value: { image: null, map: stripedMap, bounds: { northWest: pointAt(x * 256, y * 256) } } });
     await finish(reads[0]);
     const measured = measureLandCover(expected, size); if (new Set(measured.shares.map(({ pixelCount }) => pixelCount)).size < measured.shares.length) tieCount++;
-    assert.deepEqual(measureLandCover(last().parts, size), measured, name);
-    assert.deepEqual(listLandCoverRows(last().parts, size, { currentKey: "paddy" }), listLandCoverRows(expected, size, { currentKey: "paddy" }), name);
+    assert.deepEqual(measureLandCover(last().pictures, size), measured, name);
+    assert.deepEqual(listLandCoverRows(last().pictures, size, { currentKey: "paddy" }), listLandCoverRows(expected, size, { currentKey: "paddy" }), name);
     assert.deepEqual(["left", "top"].map((edge) => Math.floor(last()[edge] / 256)), [left, top].map((edge) => Math.floor(edge / 256)), name);
   }
   assert.ok(tieCount > 0, "広さの並ぶ所を試していない");
