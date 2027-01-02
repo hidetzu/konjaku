@@ -103,7 +103,7 @@ CASES.push({
   //   **実測（2026-08-29）**: **地図を動かしても年代を押しても URL は開いたときのまま。**
   //     **共有のボタンも無く、アドレス欄を手で写すしかなかった。**
   //
-  // **年代は送らない**（2026-08-29。Owner 判断）。**送るのは場所だけ。**
+  // 送るのは、場所と共有の印だけ。見かたと年代が入るのは、地図のほかを出しているときだけで、URL の検査が見る。
   // **押したあとに何が起きたかを、必ず字で言う**（`docs/adr/0026`）。
   name: "いまの場所のリンクを送れて、開くと同じ場所に戻る",
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
@@ -146,8 +146,7 @@ CASES.push({
     const sentTo = new URLSearchParams(after.didCopy.split("?")[1] ?? "").get("ll");
     must(sentTo && sentTo !== whenOpened,
       `地図を動かしたのに、⚠ 開いたときの場所を送っている（${whenOpened} → ${sentTo}）`);
-    // **年代は送らない**
-    must(!/[?&]era=/.test(after.didCopy), `リンクに年代が入っている（⚠ 送るのは場所だけ）: ${after.didCopy}`);
+    must([...new URL(after.didCopy).searchParams.keys()].join() === "ll,from", `地図のリンクに、場所と共有の印のほかが入っている: ${after.didCopy}`);
     // **空の指定を配らない**（受け取った人に壊れた URL に見える）
     must(!/[?&]q=(&|$)/.test(after.didCopy), `リンクに空の指定が入っている: ${after.didCopy}`);
     // **押したあとに何が起きたかを字で言う**
@@ -448,11 +447,11 @@ CASES.push({
     const answer = () => page.evaluate(() =>
       (document.getElementById("gloss").textContent ?? "").trim());
     const table = await page.evaluate(() => window.KonjakuAnswer?.WHERE ?? null);
-    must(table && Object.keys(table).length === 7,
+    must(table && Object.keys(table).length === 8,
       "KonjakuAnswer.WHERE を読めていない（⚠ この検査が何も見ていない）");
-    // **7 通りが別の字であること**（揃えて 1 つに潰さない）。
-    must(new Set(Object.values(table)).size === 7,
-      `名乗りの 7 通りに同じ字がある: ${Object.values(table).join(" / ")}`);
+    // **8 通りが別の字であること**（揃えて 1 つに潰さない）。
+    must(new Set(Object.values(table)).size === 8,
+      `名乗りの 8 通りに同じ字がある: ${Object.values(table).join(" / ")}`);
 
     // 1. **初めて開いたとき。****位置情報は 1 度も求めていない。**
     await waitAnswer(page);
@@ -598,9 +597,9 @@ CASES.push({
 });
 
 // **共有リンクで開いた人は、別の名乗りになること。**
-CASES.push({
-  name: "共有リンクで開いたら、いる場所だとは名乗らない",
-  path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+for (const [name, mark, source] of [["共有リンク", "&from=share", "link"], ["印の無いリンク", "", "opened"]]) CASES.push({
+  name: `${name}で開いたら、いる場所だとは名乗らない`,
+  path: `/?${TOYOSU}${mark}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     await waitAnswer(page);
     const r = await page.evaluate(() => ({
@@ -608,9 +607,9 @@ CASES.push({
       table: window.KonjakuAnswer?.WHERE ?? null,
     }));
     must(r.table, "KonjakuAnswer.WHERE を読めていない（⚠ この検査が何も見ていない）");
-    must(r.text === r.table.link, `共有リンクの名乗りが違う: 「${r.text}」`);
-    must(r.text !== r.table.here, "共有リンクで開いたのに、いる場所だと名乗っている");
-    must(r.text !== r.table.default, "共有リンクで開いたのに、既定の場所だと名乗っている");
+    must(r.text === r.table[source], `${name}の名乗りが違う: 「${r.text}」`);
+    must(r.text !== r.table.here, "リンクで開いたのに、いる場所だと名乗っている");
+    must(r.text !== r.table.default, "リンクで開いたのに、既定の場所だと名乗っている");
     return `「${r.text}」`;
   },
 });
