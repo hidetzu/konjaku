@@ -562,10 +562,10 @@ CASES.push({
     await page.fill("#q", "渋谷");
     await page.press("#q", "Enter");
     await page.waitForFunction(
-      () => document.querySelectorAll("#hits button").length > 0,
+      () => document.querySelectorAll(".search-box__item").length > 0,
       null, { timeout: 30000 })
       .catch(() => { throw new Error("検索の候補が出ない") });
-    await page.click("#hits button");
+    await page.click(".search-box__item");
     await page.waitForFunction(
       (w) => document.getElementById("kickText").textContent.trim() === w,
       table.search, { timeout: 30000 })

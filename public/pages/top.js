@@ -34,6 +34,7 @@ import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuLandNames from "../text/land-names.js";
 import * as KonjakuWords from "../text/words.js";
 import { defineModeBar } from "../components/mode-bar/mode-bar.js";
+import { defineSearchBox } from "../components/search-box/search-box.js";
 import { createMapHint } from "../components/map-hint/map-hint.js";
 
 // 部品（答える関数）は、入口が作って渡す
@@ -44,7 +45,7 @@ const start = (parts) => {
   const $ = (id) => document.getElementById(id);
   // 外から来た字を画面に出す前に通す。地名も区分名も、こちらが中身を保証できない。
   const { esc } = KonjakuEsc;
-  const map = $("map"), q = $("q"), hits = $("hits"), card = $("card");
+  const map = $("map"), q = $("q"), searchBox = $("searchBox"), card = $("card");
   // 断りの行。名乗りの行には、名乗りしか書かない。
   //   名乗りは送る・保存と同じ行なので器が狭く（320px で 122px）、断りは必ず切れる。
   //   実測（2026-09-02）: 通信の断りは 28 字、現在地の断りは 33 字。
@@ -585,7 +586,7 @@ const start = (parts) => {
   pin.addEventListener("click", raise);
   // Esc は説明を下ろす。ほかに閉じるものが開いているときは、そちらに譲る。
   addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || e.defaultPrevented || !isNarrow || heightMode !== "more" || !hits.hidden
+    if (e.key !== "Escape" || e.defaultPrevented || !isNarrow || heightMode !== "more" || finding.state.kind === "choosing"
       || document.querySelector(".menu[open], .theme[open]") || e.target === q) return;
     close();
   });
@@ -702,9 +703,10 @@ const start = (parts) => {
     if (next === finding) return;
     const before = finding, note = KonjakuFind.selectNote(next);
     finding = next;
-    hits.hidden = next.state.kind !== "choosing";
-    if (!hits.hidden && next.state !== before.state)
-      hits.innerHTML = next.state.items.map(({ title }, i) => `<li role="option"><button type="button" data-i="${i}">${esc(title)}</button></li>`).join("");
+    if (next.state !== before.state) {
+      searchBox.render(KonjakuFindNotes.describeSearch(next.state));
+      const voiceOnly = KonjakuFindNotes.describeSearchVoice(next.state); if (voiceOnly) announce(voiceOnly);
+    }
     if (note !== KonjakuFind.selectNote(before)) writeNote({ isNews: note !== before.notice && note?.kind !== "landUnread" });   // 前からの断りに戻っただけなら、もう読み上げない。地形を読めない断りは、見出しと一緒に読む
   }
   // 読み上げは、この 1 行だけ。板ごと読ませると、高さや見かたを替えるたびに全部読まれる。
@@ -1166,31 +1168,21 @@ const start = (parts) => {
   });
 
   // ---- 住所検索 ----
-  $("find").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const s = q.value.trim();
-    if (!s) return;
-    const next = KonjakuFind.askAddress(finding, s), asked = next.state;
+  defineSearchBox();
+  searchBox.addEventListener("ask", async ({ detail: { text } }) => {
+    const next = KonjakuFind.askAddress(finding, text), asked = next.state;
     showFinding(next);
-    const answer = await parts.searchAddress(s);
-    // 字が入った合図（input）では見分けない。変換を確定した合図が、同じ字のまま、頼んだあとに届くことがある
+    const answer = await parts.searchAddress(text);
     showFinding(KonjakuFind.receiveAddress(finding, asked, answer, q.value.trim()));
   });
-  hits.addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-i]");
-    if (!b) return;
-    const row = finding.state.items?.[+b.dataset.i];
-    if (!row) return;
-    camera.moveTo(row.point);
-    // 選んだ候補の字を、窓へ戻す。
-    //   前は打った字のままだった（実測 2026-09-06・本番: 「静岡市」と打って
-    //   「静岡市役所」を選んでも、窓は「静岡市」のまま。地図だけが市役所へ動いた）。
-    //   窓の字といまの場所が食い違うと、もう一度 Enter を押したときに
-    //   選んだはずの場所ではなく、8 件の一覧へ戻る。
-    //   字はここで作らない。候補に出ていたものを、そのまま入れる。
-    if (row.title) q.value = row.title;
-    showFinding(KonjakuFind.chooseCandidate(finding)); q.blur(); choosePlace("search"); raise();
+  searchBox.addEventListener("edit", () => showFinding(KonjakuFind.endSearch(finding)));
+  searchBox.addEventListener("choose", ({ detail: { key } }) => {
+    const row = finding.state.items[Number(key)];
+    showFinding(KonjakuFind.chooseCandidate(finding));
+    if (row.title) searchBox.render({ text: row.title });
+    camera.moveTo(row.point); choosePlace("search"); raise();
   });
+  addEventListener("pointerdown", ({ target }) => { if (!searchBox.contains(target)) showFinding(KonjakuFind.pressOutside(finding)); });
 
   // ---- 計測 ----
   //   ⚠ **何を送るかは `measure.js` が決める。**⚠ ここは「いつ起きたか」だけ。

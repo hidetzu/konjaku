@@ -53,14 +53,8 @@ body{
   top:calc(2.75rem + env(safe-area-inset-top) + var(--pad-sm));
   display:flex; gap:var(--gap-row);
 }
-#find{flex:1;min-width:0;display:flex}   /* min-width が無いと、字を大きくしたとき、現在地のボタンを外へ押し出す */
-#q{
-  flex:1; min-width:0; min-height:var(--tap);
-  padding:0 var(--pad-md); font:inherit; font-size:var(--text-sm);
-  background:var(--surface); color:var(--ink);
-  border:1px solid var(--line-strong); border-radius:.75rem;
-  box-shadow:0 1px 6px color-mix(in srgb, var(--shadow) 10%, transparent);
-}
+#find{flex:1}
+.search-box__drop{z-index:30}   /* どの柱よりも前に出す。柱の裏に入ると、候補を押せない */
 #here{
   min-width:var(--tap); min-height:var(--tap);
   font-size:1.125rem; line-height:1;
@@ -68,7 +62,7 @@ body{
   border:1px solid var(--line-strong); border-radius:.75rem;
   box-shadow:0 1px 6px color-mix(in srgb, var(--shadow) 10%, transparent); cursor:pointer;
 }
-#here:focus-visible,#q:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+#here:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 
 /* ---- 足元のカード ---- */
 /* 出典と板は、同じ積み上げに入れる。板の高さは場所ごとに変わるので、出典を固定値で置くと重なる。 */

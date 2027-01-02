@@ -90,7 +90,7 @@ for (const { name, path, viewport = isWide, isHit, wideList, move } of [
     await hasAnswered(page);
     await page.mouse.click(150, 200); await page.waitForTimeout(800);
     await page.fill("#q", words); await page.press("#q", "Enter");
-    await page.click("#hits button"); await page.waitForTimeout(1200);
+    await page.click(".search-box__item"); await page.waitForTimeout(1200);
     must(sentence.alsoWords === linkTarget.some((r) => r.addressee === "msearch.gsi.go.jp" && r.text.includes(words)), "検索の言葉が国土地理院に伝わることが、文と合わない");
   } },
   { name: "場所の入ったリンクを開く", path: `/?ll=${placeA.lat},${placeA.lon}`, viewport: isNarrow, isHit: [link], move: hasAnswered },

@@ -1,25 +1,5 @@
 /* あとから出る物。先に読む CSS に勝つ。同じ強さの規則は、ここが後。 */
 
-/* ---- 検索の候補 ---- */
-#hits{
-  position:absolute;
-  top:calc(var(--tap) + var(--pad-sm) * 2 + env(safe-area-inset-top));
-  margin:0; padding:0; list-style:none; max-height:52vh; overflow:auto;
-  background:var(--surface); border:1px solid var(--line-strong); border-radius:.75rem;
-  box-shadow:0 4px 18px color-mix(in srgb, var(--shadow) 16%, transparent);
-  /* 検索の候補は、どの柱よりも前に出す。柱の裏に入ると、候補を押せない。 */
-  z-index:30;
-}
-#hits li{border-bottom:1px solid var(--line)}
-#hits li:last-child{border-bottom:0}
-#hits button{
-  display:block; width:100%; min-height:var(--tap);
-  padding:var(--pad-sm) var(--pad-md); text-align:left;
-  font:inherit; font-size:var(--text-sm2); color:var(--ink);
-  background:none; border:0; cursor:pointer;
-}
-#hits button:hover,#hits button:focus-visible{background:var(--bg);outline:none}
-
 /* 断りの行。名乗りの下に置き、折り返す（切らない）。
    危険の印は使わない。あれは災害リスクに使っている。 */
 .kick__note{

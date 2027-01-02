@@ -26,6 +26,8 @@ const TABLE = [
   ["場所が決まる", find.choosePlace, { idle: "同じ", address: "idle", here: "idle", choosing: "同じ", refused: "同じ" }],
   ["印を選ぶ", find.chooseMark, { idle: "同じ", address: "idle", here: "同じ", choosing: "同じ", refused: "同じ" }],
   ["地図を押す", find.pressMap, { idle: "同じ", address: "同じ", here: "同じ", choosing: "idle", refused: "同じ" }],
+  ["検索をやめる", find.endSearch, { idle: "同じ", address: "idle", here: "同じ", choosing: "idle", refused: "idle" }],
+  ["検索欄の外を押す", find.pressOutside, { idle: "同じ", address: "同じ", here: "同じ", choosing: "idle", refused: "idle" }],
   ["候補を選ぶ", find.chooseCandidate, { idle: "同じ", address: "同じ", here: "同じ", choosing: "idle", refused: "同じ" }],
 ];
 
@@ -57,10 +59,10 @@ test("待っていた検索の返事は、候補か、答えのままの断り�
   for (const typed of ["金沢市", ""]) for (const answer of [OK, EMPTY, UNREAD]) assert.deepEqual(find.receiveAddress(byAddress, byAddress.state, answer, typed), start);
 });
 
-test("検索の断りのあとにまた出るのは、現在地を取れなかったことだけ", () => {
-  for (const [notice, isBack] of [[NOTICE, true], [{ kind: "landUnread" }, false], [{ kind: "hereUnavailable" }, false]]) {
-    const refused = reply(find.askAddress({ ...start, notice }, "金沢"), EMPTY);
-    assert.equal(find.selectNote(find.askAddress(refused, "豊洲")), isBack ? notice : null, notice.kind);
+test("検索の断りは、場所の断りを消さず、この 1 行にも出ない", () => {
+  for (const notice of [NOTICE, { kind: "landUnread" }, { kind: "hereUnavailable" }]) for (const answer of [EMPTY, UNREAD]) {
+    const refused = reply(find.askAddress({ ...start, notice }, "金沢"), answer);
+    for (const finding of [refused, find.askAddress(refused, "豊洲")]) assert.equal(find.selectNote(finding), notice, notice.kind);
   }
 });
 
@@ -96,9 +98,9 @@ test("待っていない状態を渡しても、待っているとは言わな�
   for (const name of ["idle", "choosing", "refused"]) assert.equal(find.isWaitingFor(STATES[name], STATES[name].state), false, name);
 });
 
-test("1 行で言うのは、現在地を待つことか検索の断りが先。無ければ場所の断りで、済めば戻る", () => {
-  for (const name of ["here", "refused"]) assert.equal(find.selectNote(STATES[name]), STATES[name].state, name);
-  for (const name of ["idle", "address", "choosing"]) assert.equal(find.selectNote(STATES[name]), NOTICE, name);
+test("1 行で言うのは、現在地を待つことが先。無ければ場所の断り", () => {
+  assert.equal(find.selectNote(byHere), byHere.state);
+  for (const name of ["idle", "address", "choosing", "refused"]) assert.equal(find.selectNote(STATES[name]), NOTICE, name);
   assert.equal(find.selectNote(find.createFinding()), null);
   assert.equal(find.selectNote(find.choosePlace(byAddress)), NOTICE);
 });
@@ -112,7 +114,7 @@ test("地形を読めなかった断りは、探している途中の状態を�
 
 test("地図の上の 1 行は、断り、無いこと、案内の順で 1 つだけ。広い幅では、無いことだけ", () => {
   const quiet = find.createFinding(), absent = { kind: "absent", mode: "meiji" }, guiding = { kind: "guiding" };
-  for (const [name, finding, note] of [["断り", start, NOTICE], ["現在地を待つ", byHere, byHere.state], ["検索の断り", STATES.refused, STATES.refused.state], ["検索を待つ", find.askAddress(quiet, "金沢"), null], ["無し", quiet, null]])
+  for (const [name, finding, note] of [["断り", start, NOTICE], ["現在地を待つ", byHere, byHere.state], ["検索の断り", reply(find.askAddress(quiet, "金沢"), UNREAD), null], ["検索を待つ", find.askAddress(quiet, "金沢"), null], ["無し", quiet, null]])
     for (const absentMode of ["meiji", null]) for (const isGuiding of [true, false]) {
       const line = (isNarrow) => find.selectLine(finding, { isNarrow, absentMode, isGuiding });
       assert.deepEqual(line(true), note ?? (absentMode ? absent : isGuiding ? guiding : null), `${name}・狭い幅`);

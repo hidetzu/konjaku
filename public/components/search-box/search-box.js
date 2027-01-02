@@ -49,7 +49,6 @@ const createSearchBoxBehavior = ({ view, tell }) => {
       if (text !== undefined) { view.setText(text); knownText = text.trim(); }
       show(nextCandidates, nextMessage);
     },
-    close,
     submit(typed) {
       if (activeKey !== null) { choose(activeKey); return; }
       const text = typed.trim(), wasOpen = isOpen();
@@ -102,7 +101,7 @@ const scrollTo = (list, row) => {
  * イベントは、どれも親へは上がらない。search と select は、中の欄がブラウザの合図として上げてくるので、名に使わない:
  *   ask     探してほしい。detail は { text }。前後の空きを除いた字。空なら出ない
  *   choose  候補を選んだ。detail は { key }。欄の字は替えない。替えるなら、画面が render で渡す
- *   edit    打ち直したか、欄の Esc か空の Enter で閉じた。待っている返事は、もう要らない。画面が閉じたときは出ない
+ *   edit    打ち直したか、欄の Esc か空の Enter で閉じた。待っている返事は、もう要らない。画面が閉じたときは出ない。欄の外を押しても、自分では閉じない
  */
 const defineSearchBox = () => {
   if (customElements.get(TAG)) return;
@@ -143,8 +142,6 @@ const defineSearchBox = () => {
      *  出したまま描き直すと、選んでいる候補は、次の候補にも在れば残る。
      *  @param {{ text?: string, candidates?: Candidate[], message?: string }} content */
     render(content) { this.#behavior.render(content); }
-    /** ページのどこかを押した。欄と一覧の外なら閉じる。画面がページ全体で聞いて渡す。 @param {Node} target */
-    notePointerDown(target) { if (!this.contains(target)) this.#behavior.close(); }
 
     #draw({ candidates, message }) {
       const input = this.#find("input"), line = this.#find("message"), list = this.#find("list");
