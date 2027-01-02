@@ -28,7 +28,7 @@ const readSentence = (page) => page.evaluate(async ([name, BASE]) => {
   return {
     always: isThere(levels[0]), alsoWords: /検索すると、入れた言葉も伝わります/.test(levels[0]),
     scene: [...section.querySelectorAll("li")].map((li) => ({ whenAt: li.querySelector("b").textContent, who: isThere(li.textContent) })),
-    alsoSaved: /場所を保存すると、町の名前を調べるために、その場所も伝わります/.test(levels[0]),
+    alsoSaved: /場所を保存するか、くわしく見ると、町の名前を調べるために、その場所も伝わります/.test(levels[0]),
     onDevice: Object.fromEntries(Object.entries({ "場所": /^最後に見ていた場所と/, "結果": /調べた結果、/, "明るさ": /選んだ明るさも/ }).map(([k, r]) => [k,
       [...d.querySelectorAll("main p")].flatMap((p) => p.textContent.split("。")).some((x) => /お使いの端末に残します$/.test(x) && r.test(x))])),
     together: levels.some((t) => /どの相手にも、IP アドレスと端末の種類が一緒に伝わります/.test(t)),
