@@ -1,7 +1,7 @@
 // くわしく画面の、同じ場所の絵を並べる順と、はじめに選ぶ 1 枚。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arrangePhotos } from "../../../public/application/land/arrange-photos.js";
+import { arrangePhotos, selectPhotoPair } from "../../../public/application/land/arrange-photos.js";
 import { createAnswer } from "../../../public/domain/answer.js";
 import { ERA_KEYS } from "../../../public/domain/past/photo-history.js";
 
@@ -36,4 +36,19 @@ test("1 枚も無ければ、はじめの 1 枚は null。いまの写真だけ�
 test("写真は、どの絵かだけを持つ。絵の住所も拡大率も持たない。明治期の絵は、読んだ 1 枚と画素を持つ", () => {
   const { pictures } = arrangePhotos({ landCover: covered(), photoHistory: historyOf(["ok"]), hasLatest: true });
   assert.deepEqual(pictures, [{ key: "landCover", tile: TILE }, { key: "1936" }, { key: "latest" }]);
+});
+
+test("2 枚: 昔は、選んだ年代か、いちばん古い年代。選べるのは、2 年代から", () => {
+  const pair = (photoHistory, selectedKey) => { const { past, latest, choices, hasUnread } = selectPhotoPair({ photoHistory, selectedKey }); assert.deepEqual(latest, { key: "latest" }); return [past?.key ?? null, choices.map(({ key }) => key), hasUnread]; };
+  assert.deepEqual(pair(ALL), ["1936", [...ERA_KEYS], false]);
+  assert.deepEqual(pair(ALL, "1974"), ["1974", [...ERA_KEYS], false]);
+  assert.deepEqual(pair(SOME, "1961"), ["1945", ["1945", "1974"], true], "選んでいた年代が読めない");
+  assert.deepEqual(pair(historyOf(["absent", "ok"])), ["1945", [], false], "1 年代だけ");
+});
+
+test("2 枚: 昔が 1 枚も無いときは null。残っていないことと、読めなかったことを分ける", () => {
+  const unread = historyOf(ERA_KEYS.map(() => "unread"));
+  assert.deepEqual(selectPhotoPair({ photoHistory: NONE }), { past: null, latest: { key: "latest" }, choices: [], hasUnread: false });
+  for (const [label, photoHistory] of [["全部", unread], ["一部", historyOf(["unread"])], ["届いていない", null]])
+    assert.deepEqual(selectPhotoPair({ photoHistory }), { past: null, latest: { key: "latest" }, choices: [], hasUnread: true }, label);
 });

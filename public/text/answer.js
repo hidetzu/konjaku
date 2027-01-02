@@ -65,10 +65,11 @@ const MEIJI_DRAWN_AROUND = {
 const MEIJI_DRAWN_ONLY = {
   levee: "描かれているのは、堤防だけです。線なので、割合は出していません。" };
 const areaLineNote = (lines) => lines.map(({ landCover }) => MEIJI_DRAWN_AROUND[landCover.key] ?? "").join("");
+// くわしく画面が数える範囲（片側 600m × 400m）の広さ。替えるときは、両方を替える。
+const AREA_SIZE = "約 1.2km × 0.8km";
 // 割合を出したときの、下の断り。分母を必ず書く。数えられなかった画素も、省いた区分も隠さない。
-//   広さは、くわしく画面が数える範囲（片側 600m × 400m）。替えるときは、両方を替える。
 const areaCountNote = ({ lines, pixelCount, noClassCount }, { omittedCount, minPercent }) =>
-  `約 1.2km × 0.8km で数えた ${pixelCount.toLocaleString()} 画素の割合です。`
+  `${AREA_SIZE} で数えた ${pixelCount.toLocaleString()} 画素の割合です。`
   + (noClassCount ? `ほかに、色の付いていない画素が ${noClassCount.toLocaleString()} ありました。「何も無かった」という意味ではありません。` : "")
   + (omittedCount ? `${minPercent}% 未満の ${omittedCount} 区分は、省いています。` : "")
   + areaLineNote(lines);
@@ -334,6 +335,8 @@ const formatDate = (date) => { const [year, month, day] = date.split("-").map(Nu
 
 // 災害の碑を出すとき、必ず添える断り。地図の「近く」と読み物が、同じ字を使う。
 const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限りません。";
+// 碑の名と災害の名は、国土地理院の字のまま。<br> は改行の印。消すと 2 つの文がつながるので、空白にする。
+const withoutBreaks = (text) => text.replace(/<br>/g, " ").trim();
 // 碑の、ほかの字。これも地図の「近く」と読み物が使う。
 const MONUMENT = {
   fromHere: (m) => isTooClose(m) ? rightHere : `ここから ${roundDistance(m)}`,
@@ -341,8 +344,7 @@ const MONUMENT = {
   absent: ({ rangeM, asOf }) => `${roundRange(rangeM)}以内に、国土地理院に登録された碑はありません（${formatDate(asOf)}時点）`,
   builtYear: (year) => `碑が建てられたのは ${year} 年`,
   // 碑の説明の行。災害の名と、碑の建立年（災害の年ではない。混同させない）。後 は、災害の名に続ける字。
-  //   災害の名の <br> は改行の印。消すと 2 つの文がつながるので、空白にする。
-  description: (monument, after = "") => [monument.disasterName.replace(/<br>/g, " ").trim() + after,
+  description: (monument, after = "") => [withoutBreaks(monument.disasterName) + after,
     ...(monument.builtYear ? [MONUMENT.builtYear(monument.builtYear)] : [])],
   credit: "出典 国土地理院「自然災害伝承碑」",
 };
@@ -352,6 +354,6 @@ const MONUMENT = {
 //   どちらも無いのに、字だけが出ることは無い。読むファイルも増えない。
 const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
-export { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaCountNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD, GROUND, formatProbability };
+export { AREA_SIZE, withoutBreaks, landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaCountNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD, GROUND, formatProbability };
 globalThis.KonjakuAnswer = { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaCountNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
   GROUND, formatProbability };   // まだ globalThis から引いている側（画面の検査）のための橋

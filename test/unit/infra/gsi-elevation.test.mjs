@@ -59,3 +59,15 @@ test("同じ範囲をもう一度読んでも、外へ頼むのは 1 枚に 1 �
   await readAgain();
   assert.deepEqual(asked, ["101/200"]);
 });
+
+// 1 枚の字の地図。左上の 1 行に、渡した値を並べる
+const textMap = (...cells) => [[...cells, ...Array(256 - cells.length).fill("e")].join(","), ...Array(255).fill(Array(256).fill("e").join(","))].join("\n");
+test("線に沿って読む: 渡した順に答える。5m おきの地図だけを、1 枚に 1 回頼み、10m おきの地図へは替えない", async () => {
+  const asked = [], maps = { "100/200": [200, textMap("3.25", "-1.84", "e", "")], "101/200": [404, ""], "102/200": [500, ""], "103/200": [200, "<html>"] };
+  const readOutside = readOutsideWith(async (url) => { asked.push(url); const [status, body] = maps[url.match(/(\d+\/\d+)\.txt/)[1]]; return new Response(body, { status }); });
+  const { findAlong } = createGsiElevation({ readOutside }), cell = (x, i) => at(x + (i + .5) / 256, 200 + .5 / 256, 15);
+  const found = await findAlong([cell(101, 0), cell(100, 1), cell(100, 0), cell(100, 2), cell(100, 3), cell(102, 0), cell(103, 0), cell(101, 9)]);
+  assert.deepEqual(found.map(({ state, value, reason, errorCode }) => [state, value ?? reason ?? errorCode]), [["absent", "notFound"], ["ok", -1.84], ["ok", 3.25], ["empty", "noValue"],
+    ["unreachable", "badResponse"], ["unreachable", "serverError"], ["unreachable", "badResponse"], ["absent", "notFound"]]);
+  assert.deepEqual(asked.sort(), ["100", "101", "102", "103"].map((x) => `${TILES}/dem5a/15/${x}/200.txt`));
+});

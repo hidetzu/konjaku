@@ -47,12 +47,8 @@ const createGsiLandform = ({ readOutside }) => {
   /** 区分の表（data/landform.json）。 */
   const readLandformTable = () => readOutside("./data/landform.json", { source: "landform", parse: toTable });
 
-  const findAt = async (point, detail) => {
-    const answer = (fields) => createAnswer({ source: "landform", ...fields });
-    const table = await readLandformTable();
-    if (table.state !== "ok") return answer({ errorCode: table.errorCode, evidence: table.evidence });
-    const { layer, zoom } = MAPS[detail], { x, y } = positionOf(point, zoom);
-    const url = urlOf(layer, zoom, Math.floor(x), Math.floor(y)), tile = await readTile(url);
+  const answer = (fields) => createAnswer({ source: "landform", ...fields });
+  const answerPoint = (point, { url, zoom, tile, table }) => {
     if (tile.state !== "ok") return answer({ errorCode: tile.errorCode, evidence: tile.state === "unreachable" ? tile.evidence : null });
 
     const face = tile.value.find(({ geometry }) => isInside(point, geometry));
@@ -60,6 +56,17 @@ const createGsiLandform = ({ readOutside }) => {
     const value = table.value.findLandform(code);
     return value ? answer({ value, evidence }) : answer({ reason: code ? "unknownCode" : "noClass", evidence });
   };
+
+  // 読めなかった枚も、この 1 回のあいだは覚えておく。点ごとに頼むと、断られた相手へ、点の数だけ頼み直す
+  const findAlong = async (points, detail) => {
+    const table = await readLandformTable();
+    if (table.state !== "ok") return points.map(() => answer({ errorCode: table.errorCode, evidence: table.evidence }));
+    const { layer, zoom } = MAPS[detail], tiles = new Map();
+    const places = points.map((point) => { const { x, y } = positionOf(point, zoom); return { point, url: urlOf(layer, zoom, Math.floor(x), Math.floor(y)) }; });
+    for (const { url } of places) if (!tiles.has(url)) tiles.set(url, await readTile(url));   // 1 枚ずつ頼む
+    return places.map(({ point, url }) => answerPoint(point, { url, zoom, tile: tiles.get(url), table }));
+  };
+  const findAt = async (point, detail) => (await findAlong([point], detail))[0];
 
   const readOrigin = async ({ key }) => {
     const { value: table } = await readLandformTable();
@@ -106,7 +113,7 @@ const createGsiLandform = ({ readOutside }) => {
     return { state: "ok", errorCode: null };
   };
 
-  return { findAt, readOrigin, readAround, readWithin };
+  return { findAt, findAlong, readOrigin, readAround, readWithin };
 };
 
 export { createGsiLandform };

@@ -14,6 +14,8 @@
  *   empty の reason: noClass（区分が付いていない）、unknownCode（表に無い番号）
  *   unreachable: 区分の表か、その 1 枚を読めない。わけは errorCode
  *   evidence: ok と empty のとき、tile（読んだ住所）、zoom、code（区分の番号。無ければ null）
+ * @property {(points: { lon: number, lat: number }[], detail: LandformDetail) => Promise<LandformAnswer[]>} findAlong  線に沿った点ごとの区分。渡した順。答えは findAt と同じ
+ *   1 枚ずつ順に、1 枚に 1 回だけ頼む。読めない枚が在っても、残りの枚は頼む。読めなかった枚に入る点は、全部 unreachable
  * @property {(landform: Landform) => Promise<Origin>} readOrigin  その区分の成り立ち
  * @typedef {{ why: string, risk: string }} Origin  成り立ちと、起こりうること。国土地理院の文のまま。risk は空のことがある
  * @property {(point: { lon: number, lat: number }) => Promise<LandformSurroundings>} readAround  その点の 1 枚と、まわりの 8 枚。詳しい地図
@@ -56,6 +58,8 @@
  *   absent: その点の地図が無い
  *   unreachable: 読めない地図が在り、「無い」と言い切れない。わけは errorCode
  *   evidence: ok のとき、tile（読んだ住所）、pixel（[タイル x, タイル y, 画素 x, 画素 y]）、raw（書いてあった字）、meshMeters（値と値の間）
+ * @property {(points: { lon: number, lat: number }[]) => Promise<import("../answer.js").Answer<number>[]>} findAlong  線に沿った点ごとの高さ（m）。渡した順。状態の分け方は findAt と同じ
+ *   5m おきの地図だけを読む。10m おきの値を混ぜると、高さの変わる所が、同じ場所でもずれる。absent は、5m おきの地図が無いこと
  * @property {(bounds: import("../point/bounds.js").Bounds, options: { zoom: number, signal?: AbortSignal, onMap: (map: import("../answer.js").Answer<ElevationMap>) => void }) => Promise<ReadResult>} readWithin  範囲に掛かる枚。並べて頼み、届いた順に渡す
  *   zoom は、見せる地図の拡大の段。細かすぎて高さの地図が無い段なら、在る中でいちばん細かい地図を読む
  *
@@ -65,7 +69,7 @@
 
 /**
  * @typedef {object} BasemapRepository  下地の地図。ベクトルの地図と、それが読めないときの画像の地図
- * @property {(z: number, x: number, y: number) => Promise<import("../answer.js").Answer<Uint8Array>>} readTile  ベクトルの地図の 1 枚の中身
+ * @property {(z: number, x: number, y: number) => Promise<import("../answer.js").Answer<Uint8Array>>} readTile  ベクトルの地図の 1 枚の中身。同じ枚には同じ物を返すので、書き換えないこと
  *   absent: 地図は読めたが、そこに 1 枚が無い（遠い海など）
  *   unreachable: 読めない。わけは errorCode。地図のファイルそのものが無いときも、こちら
  * @property {() => void} preload  場所が決まる前に、目次の頭を読み始める
