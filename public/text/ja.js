@@ -249,6 +249,22 @@ const MESSAGES = {
   "landProfile.reading.moreGaps": "ほかに {count} か所で、線が切れています",
   "landProfile.outside": "この場所は、細かい標高の資料の外です",
 
+  // くわしく画面の「昔」の最初の 1 文。まわりでいちばん広い区分と、その割合
+  //   sameAsHere は、ここと同じ区分のとき。違うときに「も」と言うと、ここもそうだったと読まれる
+  //   coloredOnly は、色の無い所や、地図の無い所が混じるとき。水面と呼ぶのは「河川・湖沼・海面」だけ
+  "area.sameAsHere.waterSurface": "明治期は、まわり{size} も、{percent}% が水面でした",
+  "area.sameAsHere.named": "明治期は、まわり{size} も、{percent}% が {name} でした",
+  "area.different.waterSurface": "明治期、まわり{size} は、{percent}% が水面でした",
+  "area.different.named": "明治期、まわり{size} は、{percent}% が {name} でした",
+  "area.sameAsHere.waterSurface.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が水面でした",
+  "area.sameAsHere.named.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が {name} でした",
+  "area.different.waterSurface.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が水面でした",
+  "area.different.named.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が {name} でした",
+
+  // くわしく画面の「近く」の最初の 1 文
+  "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",
+  "monument.nearestHere": "いちばん近い碑は、すぐそばの「{name}」",
+
   // 上の帯の ☆ の読み上げ。控えを読めないときは、件数を言わない
   "savedPlaces.link": "保存した場所",
   "savedPlaces.linkWithCount": "保存した場所 {count} 件",
