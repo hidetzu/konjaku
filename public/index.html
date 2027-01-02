@@ -222,7 +222,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   <!-- 同じ場所の、見かたを替える。狭い幅は下の帯、広い幅は板の頭（tabs.css と top-wide.css）。
        保存した場所への口は、右上の ☆ が持つ。その場所に無いと分かった見かたは外す（mode-bar.js）。 -->
-  <div class="tabs" id="modes" role="group" aria-label="地図の見かた">
+  <konjaku-mode-bar class="tabs" id="modes" role="group" aria-label="地図の見かた">
   <div class="tabs__inner">
   <button class="tabs__item" type="button" data-mode="map" aria-pressed="true">
     <svg class="tabs__icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
@@ -249,7 +249,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <span>近く</span>
   </button>
   </div>
-</div>
+</konjaku-mode-bar>
 
   </div>
   <!-- 読み上げ。板ごと読むと、高さや見かたを替えるたびに全部読まれる。 -->
@@ -283,6 +283,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./application/saved/saved-notice.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/header/header.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/map-hint/map-hint.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/mode-bar/mode-bar.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/error-code.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/find-border.js">
@@ -321,7 +322,6 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./map/konjaku-map.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/map-layout.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/map-range.js">
-<link rel="modulepreload" fetchpriority="low" href="./map/mode-bar.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/near-late.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/photo.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/tap.js">

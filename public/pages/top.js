@@ -20,14 +20,12 @@ import * as KonjakuHint from "../map/hint.js";
 import * as KonjakuHand from "../map/hand.js";
 import { defineMap } from "../map/konjaku-map.js";
 import * as KonjakuMapLayout from "../map/map-layout.js";
-import * as KonjakuModeBar from "../map/mode-bar.js";
 import * as KonjakuNearLate from "../map/near-late.js";
 import * as KonjakuPhoto from "../map/photo.js";
 import * as KonjakuTap from "../map/tap.js";
 import { connectHeader } from "./connect-header.js";
 import { watchTheme } from "./watch-page.js";
 import * as KonjakuStatic from "../infra/static-json.js";
-import * as Konjaku from "../infra/verify.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEraNames from "../text/era-names.js";
 import * as KonjakuEsc from "../text/escape-html.js";
@@ -35,6 +33,7 @@ import * as KonjakuFindNotes from "../text/find-notes.js";
 import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuLandNames from "../text/land-names.js";
 import * as KonjakuWords from "../text/words.js";
+import { defineModeBar } from "../components/mode-bar/mode-bar.js";
 import { createMapHint } from "../components/map-hint/map-hint.js";
 
 // 部品（答える関数）は、入口が作って渡す
@@ -135,7 +134,7 @@ const start = (parts) => {
   // 下地、空中写真、「ここ」の点と札は、地図の部品が描く。上下の順は、画面の CSS の段が決める。
   //   判定している点は、縦の真ん中ではなく「答えの板の 24px 上」（layoutAim）
   const base = KonjakuBasemap.createBase(parts.basemap);
-  defineMap();
+  defineMap(); defineModeBar();
   const mapEl = document.createElement("konjaku-map");
   mapEl.setAttribute("label", "ここ");   // 色と位置だけで示さない。字でも言う
   map.appendChild(mapEl);
@@ -661,13 +660,12 @@ const start = (parts) => {
   function syncPast() {
     if (isPast() && KonjakuModes.findPastToShow(selection, pastStates(), { isHeld: isPastHeld }) !== pastShown) applyMode(selection);
   }
-  const bar = KonjakuModeBar.create($("modes"), {
-    pressed: (m, state) => { state?.state === Konjaku.STATE.ABSENT ? sayAbsent(m) : switchMode(m); },
-    wasAbsent: (m) => { applyMode(KonjakuModes.selectMode(selection, "map"), { notice: absentTexts[m] }); sayAbsent(m); },
-  });
+  const bar = $("modes");
+  bar.addEventListener("press", ({ detail: { key, isGone } }) => { isGone ? sayAbsent(key) : switchMode(key); });
+  bar.addEventListener("lose", ({ detail: { key } }) => { applyMode(KonjakuModes.selectMode(selection, "map"), { notice: absentTexts[key] }); sayAbsent(key); });
 
   // 場所を動かしてから次の答えが出るまで、「近く」の持っている状態は前の場所のもの。帯には渡さない。
-  const reportToBar = () => bar.report({ ...mode, near: isPending ? { state: "pending" } : nearby.state() });
+  const reportToBar = () => bar.setStates(KonjakuModes.toSeatStates({ ...mode, near: isPending ? { state: "pending" } : nearby.state() }));
   // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const nearby = KonjakuNearLate.create({
     map: $("nearby"), listView: $("nearList"), label: $("nearNote"), markLegend: legendEl,
@@ -711,7 +709,7 @@ const start = (parts) => {
   }
   // 読み上げは、この 1 行だけ。板ごと読ませると、高さや見かたを替えるたびに全部読まれる。
   const announce = (text) => { voice.textContent = text; };
-  const seats = $("modes"), stacked = $("bottom");
+  const stacked = $("bottom");
   const mapLabel = map.getAttribute("aria-label");
   const fitToWidth = () => {
     const before = isNarrow;
@@ -724,7 +722,7 @@ const start = (parts) => {
     if (isNarrow === (did.parentNode === actRow)) isNarrow ? corner.before(did) : actRow.prepend(did);
     seatSave();
     // 見かたのボタンは、狭い幅では下の帯、広い幅では板の頭。Tab の順も、見える順にそろえる
-    if (isNarrow !== (seats === stacked.lastElementChild)) isNarrow ? stacked.append(seats) : stacked.prepend(seats);
+    if (isNarrow !== (bar === stacked.lastElementChild)) isNarrow ? stacked.append(bar) : stacked.prepend(bar);
     if (before === isNarrow) return;
     if (isNarrow) switchHeight("map");
     applyMode(selection);
@@ -745,8 +743,8 @@ const start = (parts) => {
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
   function ask() {
-    mode = KonjakuModeBar.toModeStates(); photoHistory = null;
-    absentMessage = ""; isPastHeld = false; bar.start();
+    mode = KonjakuModes.toModeStates(); photoHistory = null;
+    absentMessage = ""; isPastHeld = false; bar.reset();
     askedOrigin = place.origin; namePin();
     if (!shown) introduce();   // 前の答えが出ているあいだは、名乗りも前のまま
     showFinding(KonjakuFind.startPlaceAnswer(finding)); restate();   // 場所が変わったら、前の断りは残さない
@@ -1209,7 +1207,7 @@ const start = (parts) => {
   restate();
   if (heightMode !== "map") showLoading();
   answerNotice.onAnswer((found) => {
-    mode = KonjakuModeBar.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar();
+    mode = KonjakuModes.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar();
     if (found.landform && shown?.signal !== found.signal) nearby.moveTo(found.point, found.findBorder);   // 境目は、板と同じ 1 回を使う
     if (found.headline) nearby.load();   // 碑と散歩道は、最初の答えのあと
     showAnswer(found); syncPast();
