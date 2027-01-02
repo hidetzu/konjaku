@@ -169,6 +169,12 @@ npm の依存は `package.json` を見ること。`devDependencies` は検査で
 <https://www.j-shis.bosai.go.jp/agreement> /
 <https://www.j-shis.bosai.go.jp/map/JSHIS2/data/DOC/DataFileRule/Z-RULES.pdf>
 
+### 国土交通省 3D都市モデル（Project PLATEAU）
+
+公共データ利用規約（第1.0版）。CC BY 4.0 でも使える。出典と、加工したことを書く。区ごとの資料の頁は `data/town/index.json` に在る。
+
+出典: 「3D都市モデル（Project PLATEAU）」（国土交通省）を今昔が加工して作成
+
 ### OpenStreetMap
 
 **ODbL**。© OpenStreetMap contributors。<https://www.openstreetmap.org/copyright>
