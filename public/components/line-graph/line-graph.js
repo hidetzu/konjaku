@@ -31,8 +31,10 @@
 
 // ---- 置き場所の計算 ----
 
-// 字の大きさを 1 とした、行の高さ、線を描く所の高さ、字と字の間
-const ROW = 1.5, PLOT = 8.5, SPACE = 0.5;
+// どれも、字の大きさを 1 とした長さ。行の高さ、字と字の間
+const ROW = 1.5, SPACE = 0.5;
+// 線を描く所の高さ。横に長い幅で低いままだと、上り下りがつぶれて見える
+const PLOT = 8.5, WIDE_PLOT = 13, isWide = ({ width, fontSize }) => width > fontSize * 50;
 const DOT_RADIUS = 5;
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
@@ -116,7 +118,7 @@ const layGraph = ({ range, lines, gaps, ticks, ends, here, bands, marks, label }
   // 縦。線の上に字の行、下に両端の字
   const centerOf = (span) => (span[0] + span[1]) / 2, measured = (name, text, center) => ({ name, text, center, textWidth: widthOf(name, text) });
   const { placed, rowCount } = stackTexts([...(hereX === null ? [] : [measured("here", here.label, hereX)]), ...seenMarks.map((mark) => measured("mark", mark.label, centerOf(spanOf(mark))))], width, space);
-  const top = (rowCount + 0.5) * row, bottom = top + fontSize * PLOT, toY = scaleOf(range.bottom, range.top, bottom, top);
+  const top = (rowCount + 0.5) * row, bottom = top + fontSize * (isWide({ width, fontSize }) ? WIDE_PLOT : PLOT), toY = scaleOf(range.bottom, range.top, bottom, top);
   const texts = placed.map(({ name, text, x, row: i }) => ({ name, text, x, y: (rowCount - i - 0.5) * row })), paths = [];
 
   // 塗りは、下から、切れ目、地面、帯、変わり目

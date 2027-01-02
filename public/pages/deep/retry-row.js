@@ -4,7 +4,7 @@
 import { createButton } from "../../components/button/button.js";
 import { retryWaiting, toRetryResult, toRetryView } from "../../text/retry-words.js";
 
-const SECTIONS = { head: "#head", time: "#timeSec", why: "#whySec", ground: "#groundSec", near: "#nearSec" };
+const SECTIONS = { head: "#head", time: "#timeSec", height: "#heightSec", why: "#whySec", ground: "#groundSec", near: "#nearSec" };
 // 描き直すと、中の物は別の物に替わる。替わったあとの同じ物を、置き場所と字で見つける。段は、名で（見出しの字が増えることが在る）
 const placeKey = (element) => {
   const fold = element.closest("summary")?.parentElement.dataset.fold;
@@ -21,7 +21,7 @@ const placeKey = (element) => {
 const createRetryRow = (root, { readUnread, onRetry, announce }) => {
   const $ = (selector) => root.querySelector(selector), readFocus = () => root.ownerDocument.activeElement;
   const row = $("#retry"), buttonEl = $("#retryButton"), hint = $("#retryHint"), wait = $("#retryWait");
-  const headingOf = (section) => (section === "head" ? $("#gloss") : $(`${SECTIONS[section]} :is(h2, h3)`));
+  const headingOf = (section) => (section === "head" ? $("#gloss") : $(section === "height" ? "#landSec > h2" : `${SECTIONS[section]} :is(h2, h3)`));
   let place = null;   // ボタンを置いた節。無ければ null
 
   const press = async () => {

@@ -1,34 +1,33 @@
-// 土地の境目と災害の碑を、近い順に、小さい地図へ番号で置く物と、置けない物に分ける。
-//   境目は、地図に入らなくても、同じ一覧に番号なしで出す。入らない碑は、別にまとめる。
+// くわしく画面の「近く」に並べる碑と、動かない地図に付ける印を決める。
+//   地図は、いちばん近い碑（碑が無ければ境目）が入るときだけ出す。入らなければ、縮尺を 1 段だけ引く。遠い碑だけが載る地図は、近くに何も無いように見えるため。
 //   字も地図も持たない。地図に入るかは、渡された関数に聞く。
 //
-// 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuArrangeNearby
+// 環境: ブラウザと Node。import で読む
 
-import * as KonjakuNearby from "../../domain/nearby/nearby.js";
+import { createBorderItem, sortByDistance } from "../../domain/nearby/nearby.js";
 
-const { createBorderItem, sortByDistance } = KonjakuNearby;
+const STEPS_BACK = [0, 1];   // 引く段の数
 
 /**
  * @typedef {import("../../domain/nearby/nearby.js").NearbyItem} NearbyItem
- * @typedef {{ inside: { index: number, left: number, top: number }[], outside: number[] }} Fit  index は、渡した点の何番目か。left と top は、地図の幅と高さに対する %
+ * @typedef {{ inside: { index: number, left: number, top: number }[] }} Fit  index は、渡した点の何番目か。left と top は、地図の幅と高さに対する %
  */
 /**
  * @template {Fit} F
- * @param {{ border: import("../../domain/land/find-border.js").LandBorder | null, monuments: NearbyItem[], fitPoints: (points: import("../../domain/point/point.js").Point[]) => F }} given
- *   fitPoints は、近い順の点から、地図に入る物を選ぶ関数。何も無くても 1 回呼ぶ
- * @returns {{ numbered: { item: NearbyItem, left: number, top: number }[], unnumbered: NearbyItem[], far: NearbyItem[], fit: F }}
- *   numbered は番号の順。同じ隔たりなら、境目が先。fit は、fitPoints の返りのまま
+ * @param {{ border: import("../../domain/land/find-border.js").LandBorder | null, monuments: NearbyItem[], fitPoints: ((points: import("../../domain/point/point.js").Point[], stepsBack: number) => F) | null }} given
+ *   fitPoints は、近い順の点から、地図に入る物を選ぶ関数。地図を出さない幅なら null
+ * @returns {{ monuments: NearbyItem[], map: { fit: F, marks: { number: number | null, left: number, top: number }[] } | null }}
+ *   monuments は近い順。number は、その並びの何番目か。境目は null
  */
 const arrangeNearby = ({ border, monuments, fitPoints }) => {
-  const items = sortByDistance([...(border ? [createBorderItem(border)] : []), ...monuments]);
-  const fit = fitPoints(items.map(({ point }) => point)), outside = fit.outside.map((index) => items[index]);
-  return {
-    numbered: fit.inside.map(({ index, left, top }) => ({ item: items[index], left, top })),
-    unnumbered: outside.filter(({ kind }) => kind === "border"),
-    far: outside.filter(({ kind }) => kind !== "border"),
-    fit,
-  };
+  const listed = sortByDistance(monuments), items = sortByDistance([...(border ? [createBorderItem(border)] : []), ...listed]);
+  const nearest = items.indexOf(listed[0] ?? items[0]);
+  for (const stepsBack of fitPoints && items.length ? STEPS_BACK : []) {
+    const fit = fitPoints(items.map(({ point }) => point), stepsBack);
+    if (!fit.inside.some(({ index }) => index === nearest)) continue;
+    return { monuments: listed, map: { fit, marks: fit.inside.map(({ index, left, top }) => ({ number: listed.indexOf(items[index]) + 1 || null, left, top })) } };
+  }
+  return { monuments: listed, map: null };
 };
 
 export { arrangeNearby };
-globalThis.KonjakuArrangeNearby = { arrangeNearby };   // globalThis から引いている側（検査）のための橋

@@ -6,7 +6,7 @@ import { createAnswer, summarizeReads } from "../../domain/answer.js";
 import { findLandformColor, findLandType } from "../../domain/land/landform.js";
 import { buildLandProfile, createEastWestLine, sampleLandProfile } from "../../domain/land/land-profile.js";
 
-/** @typedef {{ profile: import("../../domain/land/land-profile.js").LandProfile, here: number }} LandProfileReading  here は「ここ」の x */
+/** @typedef {{ profile: import("../../domain/land/land-profile.js").LandProfile, here: number, isSettled: boolean }} LandProfileReading  here は「ここ」の x。isSettled は、区分まで届いたか */
 
 // 値が無いわけは、線に沿った計算が使う 2 つの名にする
 const toMissing = ({ state }) => (state === "unreachable" ? "unreachable" : "absent");
@@ -15,15 +15,19 @@ const toMissing = ({ state }) => (state === "unreachable" ? "unreachable" : "abs
  * 標高が 1 点も無ければ、value は null。absent は 5m おきの標高の資料の外、empty は測っていない所。
  * 一部を読めなければ partial。区分を読めなかったことは、profile.isComplete.landforms が持つ。
  * @param {{ elevations: Pick<import("../../domain/land/land-repository.js").ElevationRepository, "findAlong">, landforms: Pick<import("../../domain/land/land-repository.js").LandformRepository, "findAlong"> }} ports
- * @returns {(point: import("../../domain/point/point.js").Point, createLine?: typeof createEastWestLine) => Promise<import("../../domain/answer.js").Answer<LandProfileReading>>}
+ * @returns {(point: import("../../domain/point/point.js").Point, options?: { createLine?: typeof createEastWestLine, onHeights?: (answer: import("../../domain/answer.js").Answer<LandProfileReading>) => void }) => Promise<import("../../domain/answer.js").Answer<LandProfileReading>>}
+ *   区分は枚ごとに順に頼むので、届かないと待たせる。onHeights には、標高だけで分かった分を先に渡す（isSettled が false）。
+ *   そこで変わり目か、ほぼ平らと言えたなら、区分が届いても替わらない。
  */
-const createAnswerLandProfile = ({ elevations, landforms }) => async (point, createLine = createEastWestLine) => {
+const createAnswerLandProfile = ({ elevations, landforms }) => async (point, { createLine = createEastWestLine, onHeights } = {}) => {
   const points = sampleLandProfile(createLine(point)), places = points.map((sample) => sample.point), here = points[(points.length - 1) / 2].x;
   const found = await elevations.findAlong(places), { errorCode } = summarizeReads(found);
   if (!found.some(({ value }) => value !== null)) return createAnswer({ source: "elevation", ...(errorCode ? { errorCode } : { reason: "noValue" }) });
-  const classes = (await landforms.findAlong(places, "detailed")).map((answer) => answer.value?.key ?? toMissing(answer));
-  const profile = buildLandProfile({ points, here, heights: found.map((answer) => answer.value ?? toMissing(answer)), landforms: classes, isWater: (landform) => findLandType(landform) === "water" });
-  return createAnswer({ source: "elevation", value: { profile, here }, errorCode });
+  const heights = found.map((answer) => answer.value ?? toMissing(answer));
+  const answerWith = (classes, isSettled) => createAnswer({ source: "elevation", errorCode,
+    value: { profile: buildLandProfile({ points, here, heights, landforms: classes, isWater: (landform) => findLandType(landform) === "water" }), here, isSettled } });
+  onHeights?.(answerWith(places.map(() => "absent"), false));
+  return answerWith((await landforms.findAlong(places, "detailed")).map((answer) => answer.value?.key ?? toMissing(answer)), true);
 };
 
 // 上下の枠。平らな所の小さなでこぼこを、山のように見せない

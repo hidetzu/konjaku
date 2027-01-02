@@ -5,7 +5,7 @@
 //   帰宅後  なぜこうなった？      10 分  読み物
 //
 // 地図を持たない。ここは読む画面。場所は URL から受け取る。
-// 頼むのは、ここ。どこから読むかは知らず、部品として受け取る。近く・地盤・写真・成り立ちの節は、届いた答えを渡されて描くだけ。
+// 頼むのは、ここ。どこから読むかは知らず、部品として受け取る。節は、届いた答えを渡されて描くだけ（南北の高さだけは、押されてから、その節が頼む）。
 //   同じ物は 1 回だけ頼み、見出しも節も、その 1 つの答えから描く。別々に頼むと、節は読めたのに、見出しだけが「読み込めませんでした」と言う。
 //
 // 1 つの読み物は、1 つの器（<article>）と 1 つの場所で決まる。
@@ -13,9 +13,10 @@
 //   場所を替えるときは、器ごと新しくする。遅れて届いた前の場所の答えは、
 //   外した器にしか書けないので、いまの場所に混ざらない。
 //   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
+import { sortByDistance } from "../domain/nearby/nearby.js";
+import { remainingEras } from "../domain/past/photo-history.js";
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import { defineMap } from "../map/konjaku-map.js";
-import * as KonjakuNearMap from "../map/map-range.js";
 import * as KonjakuArrangeReadRecord from "../application/land/arrange-read-record.js";
 import { arrangeUnread, createRetry } from "../application/land/arrange-unread.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
@@ -24,11 +25,14 @@ import * as KonjakuBack from "./back.js";
 import { connectHeader } from "./connect-header.js";
 import { createAroundSection } from "./deep/around.js";
 import * as KonjakuGroundSection from "./deep/ground.js";
+import { createHeightSection, toHeightMessage } from "./deep/height.js";
+import { createJumpRows } from "./deep/jump.js";
 import * as KonjakuNearSection from "./deep/near.js";
 import { createPhotosSection } from "./deep/photos.js";
 import { createRetryRow } from "./deep/retry-row.js";
 import * as KonjakuWhySection from "./deep/why.js";
 import * as KonjakuAnswer from "../text/answer.js";
+import { toNearJump, toPastJump } from "../text/deep-words.js";
 import * as KonjakuEraNames from "../text/era-names.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuHeadline from "../text/headline.js";
@@ -64,11 +68,6 @@ const createDeepPage = (parts) => (root, arg, host) => {
     d.append(s, ...contents);
     return d;
   };
-  // 近くの地図のタイルを、窓に掛かるぶんだけ敷く。
-  //   urlAt は、(拡大率, x, y) → その 1 枚の住所
-  const layImage = ({ urlAt, zoom, frame }) => KonjakuNearMap.layTiles(frame, zoom).map(({ x, y, left, top, width, height }) => (
-    `<img src="${esc(urlAt(zoom, x, y))}" alt="" loading="lazy" style="left:${left}%;top:${top}%;width:${width}%;height:${height}%">`)).join("");
-
   // 動かない地図。見えるまで頼まない
   const createMap = (point, shown) => {
     const map = document.createElement("konjaku-map");
@@ -79,11 +78,13 @@ const createDeepPage = (parts) => (root, arg, host) => {
   // 明治期の色。濃さは、この画面の CSS が決める。凡例の四角も同じ
   const meijiColors = { key: "landCover", zoom: LAND_COVER_ZOOM, readWithin: parts.readLandCovers, opacity: "var(--paint-tone)", isBaseGray: true };
 
-  const nearSection = KonjakuNearSection.createNearSection(root, { tilesUrl: parts.tilesUrl, say, layImage });
+  const nearSection = KonjakuNearSection.createNearSection(root, { layBase: parts.layBase, say, createMap });
   const groundSection = KonjakuGroundSection.createGroundSection(root, { fold });
   const photosSection = createPhotosSection(root, { photoImages: parts.photoImages, readImage: parts.readImage, layBase: parts.layBase, meijiColors, say, createMap });
   const aroundSection = createAroundSection(root, { layBase: parts.layBase, meijiColors, say, fold, createMap });
+  const heightSection = createHeightSection(root, { answerLandProfile: parts.answerLandProfile, layBase: parts.layBase, say, createMap });
   const whySection = KonjakuWhySection.createWhySection(root, { fold });
+  const jumpRows = createJumpRows(root);
 
   // 戻る道。入口が 3 つあるので、行き先を名指しできない。
   //   地図 → ここ         地図へ戻るのが自然
@@ -99,6 +100,8 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const createReaders = (point) => ({
     photoHistory: () => parts.answerPhotoHistory(point),   // 例外が出た年代も、読めなかった年代に入っている
     elevation: () => parts.findElevation(point).catch(toUnread),
+    // 標高だけで、グラフを先に出す。調べ直すときは、全部がそろってから替える
+    landProfile: ({ landProfile }) => parts.answerLandProfile(point, { onHeights: landProfile === undefined ? (answer) => renderHeight(point, answer) : undefined }).catch(() => null),
     // 明治期の区分の説明は、自分の配信物。面の分類が読めたときだけ要る。落ちても節は出す（解説が添わないだけ）
     legend: ({ landCover }) => (KonjakuLandNames.toLandCoverView(landCover).kind === "area" ? parts.readLandCoverLegend().catch(() => null) : null),
     soil: () => parts.findSoilAt(point).catch(toUnread),
@@ -113,9 +116,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
   // どの答えで、どこを描くか。開いたときも、調べ直したあとも、ここを見る
   const createViews = (point) => [
     { needs: ["landform", "landCover"], render: renderHead },
-    { needs: ["landform"], render: () => whySection.renderStory(toLandform()) },   // 成り立ちは先に。標高は、届いてから
-    { needs: ["landCover", "photoHistory"], render: () => photosSection.render({ point, landCover: found.landCover, photoHistory: found.photoHistory }) },
-    { needs: ["elevation"], render: () => whySection.renderElevation(found.elevation) },
+    { needs: ["landform"], render: () => whySection.renderStory(toLandform()) },
+    { needs: ["landCover", "photoHistory"], render: () => renderPhotos(point) },
+    { needs: ["landProfile", "elevation"], render: () => renderHeight(point, found.landProfile) },
     { needs: ["soil", "forecast"], render: () => groundSection.render({ point, soil: found.soil, forecast: found.forecast }) },
     { needs: ["landform", "border", "nearbyMonuments"], render: () => renderPlaces(point) },
     { needs: ["area", "landCover", "legend"], render: () => renderAround(point) },
@@ -142,6 +145,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     found.landform = await asked.landform; found.landCover = await asked.landCover;
     const isLater = ({ needs }) => needs.some((name) => readers[name]);
     for (const view of views) if (!isLater(view)) view.render();
+    jumpRows.open();
 
     // 写真は、見出しの 2 つのあと。写真の見出しが、明治期の地図を見せたかで替わる
     const arrivals = Object.fromEntries(Object.entries(readers).map(([name, read]) => [name, (async () => { found[name] = await read(found); })()]));
@@ -181,6 +185,16 @@ const createDeepPage = (parts) => (root, arg, host) => {
     termEl.textContent = landform ? KonjakuAnswer.landTerm(landform) : ""; termEl.hidden = !landform;
   }
 
+  const renderHeight = (point, profile) => {
+    heightSection.render({ point, profile, elevation: found.elevation });
+    jumpRows.show("land", toHeightMessage(profile) ?? { key: "jump.land" });
+  };
+  const renderPhotos = (point) => {
+    const { landCover, photoHistory } = found;
+    photosSection.render({ point, landCover, photoHistory });
+    jumpRows.show("past", toPastJump(landCover, remainingEras(photoHistory).length));
+  };
+
   // 1 回の深掘りで 1 回だけ数える
   let isCounted = false;
   const tally = (border) => {
@@ -192,6 +206,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const renderPlaces = (point) => {
     const { monuments, radius } = found.nearbyMonuments;
     nearSection.renderPlaces({ point, border: found.border, monuments, radius, isLandformUnread: toLandform().state === UNREACHABLE });
+    jumpRows.show("near", toNearJump(sortByDistance(monuments.value ?? [])[0]));
   };
 
   // この画面が読んだデータ。どこから引いたのかを、読んだ人がたどれるようにする。読み物としては重いので、いちばん下に置く。

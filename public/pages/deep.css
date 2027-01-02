@@ -64,7 +64,7 @@ body{
 /* 昔。この画面の主役。大きい 2 枚は、いつも昔と、いま。切り替えると、前の絵を覚えていないと比べられない。 */
 #timeSec{--paint-tone:72%}   /* 明治期の色の濃さ。地図の上も、帯も、凡例の四角も同じ */
 /* 並べ方は、画面ではなく読み物の幅で決める（保存一覧では、左に一覧があるぶん狭い）。 */
-#timeSec,#nearSec{container-type:inline-size}
+#timeSec,#landSec,#nearSec{container-type:inline-size}
 .photo{display:grid; grid-template-columns:1fr 1fr; gap:var(--gap-row)}
 .photo:has(> [hidden]){grid-template-columns:minmax(0,30rem)}
 /* いまの地名を重ねる切り替え。押せるのは行の高さ、見えるのは札の大きさ */
@@ -100,13 +100,41 @@ button.photo__era{cursor:pointer}
 }
 .time__miss{margin:var(--gap-block) 0 0; font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
 
+/* 節へ動く行。字が入るまでは、場所だけを空けておく */
+.jump:not([hidden]){display:grid; gap:1px; margin-top:var(--gap-block); max-width:var(--read)}
+.jump a{
+  display:flex; align-items:center; gap:var(--gap-block); min-height:var(--tap); padding:var(--gap-sub) var(--pad-md); box-sizing:border-box;
+  background:var(--surface); outline:1px solid var(--line-strong); color:var(--ink); font-size:var(--text-sm2); line-height:1.4; text-decoration:none; visibility:hidden;
+}
+.jump .jump__row--ready{visibility:visible}
+.jump b{flex:none; min-width:2.5rem; color:var(--action)}
+.jump span{flex:1; min-width:0}
+.jump i{color:var(--action); font-style:normal}
+.jump a:focus-visible{outline:2px solid var(--action); outline-offset:2px; z-index:1}
+@media (min-width:700px){.jump:not([hidden]){grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); max-width:none}}
+
+/* 土地の高さ。グラフと、線を引いた動かない地図 */
+.height{margin-bottom:var(--gap-block)}
+.height__turn:not([hidden]){display:flex; gap:var(--gap-row); margin:var(--gap-row) 0}
+.height__turn button{min-width:3.5rem; min-height:var(--tap); border:1px solid var(--line-strong); border-radius:.5rem; background:var(--surface); color:var(--ink); font:inherit; font-size:var(--text-xs); font-weight:700; cursor:pointer}
+.height__turn [aria-pressed="true"]{background:var(--action); color:var(--action-ink)}
+.height__turn button:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.height__figure:not([hidden]){display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap-block)}
+@container (min-width:36rem){.height__figure:not([hidden]){grid-template-columns:20rem minmax(0,1fr); align-items:center}}
+.height__graph{padding:var(--pad-sm); border:1px solid var(--line-strong); border-radius:.5rem; background:var(--surface)}
+/* グラフが通る線。地図は、線の長さの 1.08 倍の幅を映すので、両端を 3.7% ずつ空ける */
+.height__line{position:absolute; z-index:1; background:#c62828; box-shadow:0 0 0 1px var(--pin-ring)}
+.height__line--eastWest{left:3.7%; right:3.7%; top:calc(50% - 1.5px); height:3px}
+.height__line--northSouth{top:3.7%; bottom:3.7%; left:calc(50% - 1.5px); width:3px}
+#heightMap .me{z-index:2}
+
 /* 成り立ちと、地盤と揺れ。2 列に入る幅があるときだけ並べる。片方しか無ければ 1 列。 */
 .cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:0 2.5rem}
 .sub{max-width:var(--read)}
 .sub__head{display:flex; flex-wrap:wrap; align-items:baseline; gap:0 var(--gap-row); margin:var(--gap-block) 0 var(--gap-sub)}
 .sub__head h3{margin:0; font-size:var(--text-sm2); font-weight:700; line-height:1.6; color:var(--ink)}
 .sub__head .term{margin:0}
-#landSec:not(:has(.sub:not([hidden]))){display:none}   /* 言うことが 1 つも無ければ、見出しだけを残さない */
+#landSec:not(:has(:is(.sub,.height):not([hidden]))){display:none}   /* 言うことが 1 つも無ければ、見出しだけを残さない */
 
 /* 押すと開く 1 段。印は、開いているかどうかで替わる。 */
 .fold{border-top:1px solid var(--line)}
@@ -231,16 +259,12 @@ button.photo__era{cursor:pointer}
 .hazard__k{color:var(--action); font-weight:700; font-size:var(--text-sm)}
 .hazard__v{color:var(--ink-3); font-size:var(--text-xs2); line-height:1.7}
 
-/* 小さい地図と、同じ番号の並び。幅があるときは横に並べる。 */
-.near:not([hidden]){display:grid; gap:var(--gap-block); margin:0 0 var(--gap-block)}
-@container (min-width:36rem){
-  .near:has(.near__map:not([hidden])){grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:1.5rem}
-}
-.near__map:not([hidden]){
-  position:relative; width:100%; aspect-ratio:4/3; overflow:hidden; align-self:start;
-  border:1px solid var(--line-strong); border-radius:.5rem; background:var(--surface-2);
-}
-.near__map img{position:absolute}
+/* 動かない地図と、その上の印。一覧と同じ番号。幅があるときだけ出す。
+   真ん中は、選んだ場所とは限らないので、地図の部品の印は使わない */
+.near__map{margin-top:var(--gap-block); aspect-ratio:12/5}
+.near__map .me{display:none}
+.near__map > :is(.near__here,.near__no,.near__lead){z-index:1}
+.near__where{display:inline-block; margin-left:var(--gap-block); font-weight:400; font-size:var(--text-sm2)}
 .near__here,.near__map .near__no{position:absolute; transform:translate(-50%,-50%)}
 .near__here{
   width:.875rem; height:.875rem; border-radius:50%; background:var(--action);
@@ -256,7 +280,7 @@ button.photo__era{cursor:pointer}
   left:clamp(var(--half), var(--x), calc(100% - var(--half))); top:clamp(var(--half), var(--y), calc(100% - var(--half)));
   border:2px solid var(--bg); box-sizing:content-box;
 }
-/* ずらした番号と、元の場所を結ぶ線。元の場所の側に、小さい点を付ける。長さは番号の縁まで（deep.js の 1.5rem）。 */
+/* ずらした番号と、元の場所を結ぶ線。元の場所の側に、小さい点を付ける。長さは番号の縁まで。 */
 .near__lead{
   position:absolute; width:1.5rem; height:2px; margin-top:-1px; transform-origin:0 50%;
   background:var(--ink); box-shadow:0 0 0 1px var(--bg);
@@ -273,8 +297,8 @@ button.photo__era{cursor:pointer}
 .near__line{margin:0; font-size:var(--text-sm2); line-height:1.6; color:var(--ink-2)}
 /* 断りと、読めなかったこと。畳んだ中には置かない。 */
 .near__say{margin:0 0 var(--gap-row); max-width:var(--read); font-size:var(--text-sm2); line-height:1.7; color:var(--ink-2)}
+.near__say--main{margin-bottom:0; color:var(--ink)}
 #aroundGloss{margin-top:var(--gap-row)}
-.near__from:has(+ .fold){margin-bottom:var(--gap-block)}
 /* 明治期のまわりのようす。点ではなく面で数える。
    割合には、必ず分母（範囲の広さと、数えた画素）を添える。 */
 .around:not([hidden]){display:grid; gap:var(--gap-block)}
@@ -291,10 +315,6 @@ button.photo__era{cursor:pointer}
 .near__from{margin:var(--gap-sub) 0 0; font-size:var(--text-xs2); color:var(--ink-3)}
 .near__from a{color:var(--ink-2)}
 
-/* 標高。地図の画面では出さない（その 1 行に紙面を割く値打ちが無い）。ここでは「なぜ液状化のリスクがあるのか」に直接効く。 */
-.elev{margin:var(--gap-block) 0 0; font-size:var(--text-body); color:var(--ink)}
-.elev .v{font-variant-numeric:tabular-nums; font-weight:700}
-.elev .from{display:block; margin-top:var(--gap-sub); font-size:var(--text-xs2); color:var(--ink-3)}
 
 /* 読んだもの。本当に読んだのかを、読んだ人が確かめられるようにする。
    読み物としては重いので、いちばん下に置く。 */
