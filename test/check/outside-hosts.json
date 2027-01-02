@@ -69,12 +69,6 @@
       "files": [
         "vendor/vector-tile-reader.js"
       ]
-    },
-    "www.w3.org": {
-      "what": "SVG の書き方の名。頼みも開きもしない",
-      "files": [
-        "components/line-graph/line-graph.js"
-      ]
     }
   }
 }
