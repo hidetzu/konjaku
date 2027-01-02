@@ -136,4 +136,6 @@ test("建物は、底の真ん中が範囲に在る物だけ。地面は、読�
 test("出典は、読めた枚の分だけを、重ねずに出す", () => {
   const { sources } = collectTown([mapOf(-5, 5, [], [{ ...SOURCES[0] }]), mapOf(5, 15, [], [{ ...SOURCES[0] }, SOURCES[1]])], BOUNDS);
   assert.deepEqual(sources, SOURCES);
+  const samePage = [SOURCES[0], { ...SOURCES[0], name: "資料 C" }, { ...SOURCES[0], provider: "別の役所" }, { ...SOURCES[0], year: 2020 }];
+  assert.deepEqual(collectTown([mapOf(-5, 5, [], samePage)], BOUNDS).sources, samePage);
 });

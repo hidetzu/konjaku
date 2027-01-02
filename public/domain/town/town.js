@@ -43,7 +43,7 @@ const overlapOf = (a, b) => createBounds(
  * @param {import("../answer.js").Answer<TownMap>[]} maps
  * @param {Bounds} bounds  見せる範囲
  * @returns {{ state: "ok" | "empty" | "partial" | "absent" | "unreachable", errorCode: import("../error-code.js").ErrorCode | null, hasGap: boolean, buildings: Building[], areas: Bounds[], sources: TownSource[] } | null}
- *   empty: 在る資料は全部読めて、建物が 1 つも無い ／ hasGap: 範囲の一部に、資料が無い
+ *   empty: 在る資料は全部読めて、建物が 1 つも無い ／ hasGap: 範囲の一部に、資料が無い。empty と一緒に立つことも在り、そのときは「建物が無い」と言い切れない
  *   areas: 読めた枚の範囲。この外は、建物が無いのではなく、分からない。地面も見せない
  *   1 枚も渡さなければ null
  */
@@ -56,7 +56,7 @@ const collectTown = (maps, bounds) => {
     state: summary.state === "ok" && !buildings.length ? "empty" : summary.state, errorCode: summary.errorCode,
     hasGap: maps.some(({ state }) => state === "absent"), buildings,
     areas: read.flatMap((map) => overlapOf(map.bounds, bounds) ?? []),
-    sources: [...new Map(read.flatMap((map) => map.sources).map((source) => [source.pageUrl, source])).values()],
+    sources: [...new Map(read.flatMap((map) => map.sources).map((source) => [JSON.stringify([source.name, source.provider, source.year, source.pageUrl]), source])).values()],
   };
 };
 

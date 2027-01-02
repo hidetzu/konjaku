@@ -1,6 +1,7 @@
 // 実描画 — 街の立体の部品。部品だけを、外の通信も画面も無しで開く。描けたことは、絵の画素の色で見る。
 //   色は、描く仕組みで少し違う。同じ色かでなく、赤いか、青いか、灰色かで見分ける。
 import { NEXT_BASE, must } from "./lib.mjs";
+import { waitUntil } from "./wait-until.mjs";
 
 const path = "/__town-view";
 // 真ん中に、幅 60m・高さ 60m の建物。地面は、西が赤、東が青で、北の 1/4 は透明
@@ -63,10 +64,29 @@ export const CASES = [{
     await mustSee(page, "左へ 150px 引いた", { roof: "明るい灰", west: "赤", east: "青" }, { turn: Math.PI / 4 });
     await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft"); await mustSee(page, "矢印で戻した", LIGHT);
     await page.mouse.wheel(0, -250); await page.waitForFunction(() => document.querySelector(".town-view__pin").getBoundingClientRect().top < 110, null, { timeout: 5000 }).catch(() => { throw new Error("押したあとのホイールで、近づかない"); });
+    const before = await page.getByText("ここ").boundingBox();
+    await page.evaluate(() => { addEventListener("wheel", ({ ctrlKey, defaultPrevented }) => { window.view.wheel = { ctrlKey, defaultPrevented }; }); });
+    await page.keyboard.down("Control"); await page.mouse.wheel(0, -100); await page.waitForFunction(() => window.view.wheel, null, { timeout: 5000 }); await page.keyboard.up("Control");
+    const wheel = await page.evaluate(() => window.view.wheel), after = await page.getByText("ここ").boundingBox(); must(wheel.ctrlKey && !wheel.defaultPrevented && after.y === before.y, `Ctrl とホイールのページの拡大を、止めるか、横取りした: ${JSON.stringify([wheel, before, after])}`);
     must(await page.evaluate(() => scrollY) === 0, "押したあとも、ページが動いた");
     await mustSee(page, "近づいた", { roof: "明るい灰", sky: "明るい灰" }, { zoom: Math.SQRT2 });
     await page.keyboard.press("-"); await page.evaluate(() => document.querySelector("konjaku-town-view").reset()); await mustSee(page, "初めに戻した", LIGHT);
-    return "6 通り";
+    return "7 通り";
+  },
+}, {
+  name: "街の立体の部品: 絵の上で 2 本の指を広げると、ページが拡大し、絵は残る", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 }, setup,
+  async check(page) {
+    const context = await page.context().browser().newContext({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true, colorScheme: "light", serviceWorkers: "block" }), phone = await context.newPage();
+    await setup(phone); await phone.goto(NEXT_BASE + path); await open(phone);
+    await phone.evaluate(() => { document.querySelector("konjaku-town-view").style.width = "390px"; }); await show(phone); await mustSee(phone, "初め", { west: "赤", sky: "明るい灰" });
+    const input = await context.newCDPSession(phone), send = (type, ...xs) => input.send("Input.dispatchTouchEvent", { type, touchPoints: xs.map((x, id) => ({ x, y: 200, id })) });
+    await send("touchStart", 180); await send("touchStart", 180, 210);
+    for (let i = 1; i <= 8; i++) await send("touchMove", 180 - i * 12, 210 + i * 12);
+    await send("touchEnd");
+    const scale = await waitUntil(() => phone.evaluate(() => visualViewport.scale), (value) => value > 1.5, { label: "ページの拡大" });
+    await mustSee(phone, "広げたあと", { west: "赤", sky: "明るい灰" });
+    await context.close();
+    return `${scale.toFixed(1)} 倍`;
   },
 }, {
   name: "街の立体の部品: 描けない端末と、途中で描けなくなったときは、1 度だけ知らせ、絵を残さない", path, origin: NEXT_BASE, viewport: { width: 800, height: 600 },

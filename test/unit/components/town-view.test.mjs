@@ -80,3 +80,14 @@ test("描けない端末では 1 度だけ知らせ、試し続けない。途�
   behavior.start(); behavior.show(TOWN); take(); state.lost(); behavior.resize();
   assert.equal(take(), "閉じる 描けない"); assert.deepEqual(state.pins, []);
 });
+
+test("引いて回すのは、初めに置いた 1 本だけ。2 本目を置いても離しても、向きは飛ばない", () => {
+  const { behavior, state } = create();
+  behavior.start(); behavior.show(TOWN);
+  const mustFace = (change) => toEyeMatrix(moveEye(START_EYE, change), 2).forEach((value, i) => near(state.matrix[i], value));
+  assert.equal(behavior.press(1, { x: 100, y: 50 }), true); assert.equal(behavior.press(2, { x: 180, y: 50 }), false);
+  behavior.drag(2, { x: 20, y: 90 }); behavior.release(2); mustFace({});
+  behavior.drag(1, { x: 50, y: 50 }); mustFace({ turn: Math.PI / 4 });   // 幅 200 の 1/4
+  behavior.release(1); behavior.drag(1, { x: 0, y: 50 }); mustFace({ turn: Math.PI / 4 });
+  behavior.press(3, { x: 0, y: 0 }); behavior.stop(); behavior.start(); assert.equal(behavior.press(4, { x: 0, y: 0 }), true);   // 引いている間に外されても、次を受ける
+});

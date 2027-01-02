@@ -16,7 +16,8 @@
  * @typedef {{ x: number, y: number, z: number, label: string }} Pin  y は、地面からの高さ
  * @typedef {object} Town
  * @property {Building[]} buildings
- * @property {TexImageSource | null} ground  地面の絵。透明な所は、描かない。null なら、まだ描かない
+ * @property {TexImageSource | null} ground  地面の絵。透明な所は描かず、半分より濃い所は、その色で透けずに描く。null なら、まだ描かない
+ *   部品が持ち続け、画面に付け直したときにも使う。ImageBitmap なら、clear() か次の show() まで close しない
  * @property {Area} area
  * @property {Pin[]} pins  建物に隠れない
  *
@@ -124,7 +125,7 @@ const projectPlace = (matrix, { x, y, z }) => {
  * @param {() => void} ports.fail
  */
 const createTownBehavior = ({ measure, open, placePins, fail }) => {
-  let town = null, picture = null, eye = START_EYE, isRunning = false;
+  let town = null, picture = null, eye = START_EYE, isRunning = false, held = null;
   const close = () => { picture?.close(); picture = null; placePins([]); };
   const giveUp = () => { town = null; close(); fail(); };   // 同じ端末で、もう一度は試さない。次に渡されたら、試す
   const render = () => {
@@ -142,12 +143,20 @@ const createTownBehavior = ({ measure, open, placePins, fail }) => {
     show(next) { close(); town = next; eye = START_EYE; render(); },
     setGround(ground) { if (!town) return; town = { ...town, ground }; picture?.setGround(ground); render(); },
     move,
+    /** 指かマウスを置いた。引くのは初めの 1 本だけ。2 本で広げる操作は、ページの拡大に任せる */
+    press(id, spot) { if (held) return false; held = { id, ...spot }; return true; },
+    drag(id, { x, y }) {
+      if (held?.id !== id) return;
+      const perPixel = Math.PI / measure().width, change = { turn: (held.x - x) * perPixel, tilt: (y - held.y) * perPixel };   // 幅いっぱいに引くと、半周する
+      held = { id, x, y }; move(change);
+    },
+    release(id) { if (held?.id === id) held = null; },
     reset() { eye = START_EYE; render(); },
     recolor() { picture?.recolor(); render(); },
     resize: render,
     clear() { town = null; close(); },
     start() { isRunning = true; render(); },
-    stop() { isRunning = false; close(); },
+    stop() { isRunning = false; held = null; close(); },
   };
 };
 
@@ -217,7 +226,7 @@ const openPicture = (canvas, { buildings, area: { left, top, width, height } }, 
     setGround(image) {
       gl.deleteTexture(ground); ground = null;
       if (!image) return;
-      ground = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ground);
+      ground = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ground); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
       for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, name, gl.CLAMP_TO_EDGE);
       if (sharpness) gl.texParameteri(gl.TEXTURE_2D, sharpness.TEXTURE_MAX_ANISOTROPY_EXT, 8);   // 斜めに見る地面の線が、ぼけないように
@@ -236,8 +245,6 @@ const openPicture = (canvas, { buildings, area: { left, top, width, height } }, 
 const TAG = "konjaku-town-view";
 const TURN_STEP = Math.PI / 12, TILT_STEP = Math.PI / 24, ZOOM_STEP = 1.25;
 const KEYS = { ArrowLeft: { turn: -TURN_STEP }, ArrowRight: { turn: TURN_STEP }, ArrowUp: { tilt: TILT_STEP }, ArrowDown: { tilt: -TILT_STEP }, "+": { zoom: ZOOM_STEP }, ";": { zoom: ZOOM_STEP }, "=": { zoom: ZOOM_STEP }, "-": { zoom: 1 / ZOOM_STEP } };
-// 幅いっぱいに引くと、半周する
-const toTurn = ({ x, y }, width) => ({ turn: -x / width * Math.PI, tilt: y / width * Math.PI });
 const toZoom = ({ deltaY, deltaMode }) => 2 ** (-deltaY * [1, 16, 400][deltaMode] / 500);   // 行や頁で数えるブラウザも在る
 const toParts = (color) => color.match(/[\d.]+/g).slice(0, 3).map((part) => part / 255);
 
@@ -249,26 +256,27 @@ const toParts = (color) => color.match(/[\d.]+/g).slice(0, 3).map((part) => part
 const defineTownView = () => {
   if (customElements.get(TAG)) return;
   customElements.define(TAG, class extends HTMLElement {
-    #canvas = null; #pins = []; #listening = null; #sizes = null; #held = null;
+    #canvas = null; #pins = []; #listening = null; #sizes = null;
     #canZoom = false;   // ホイールは、絵を 1 度押したあとだけ。初めから効くと、ページを送れない
     #behavior = createTownBehavior({ measure: () => ({ width: this.clientWidth, height: this.clientHeight }), open: (town, lost) => this.#open(town, lost),
       placePins: (pins) => this.#placePins(pins), fail: () => this.dispatchEvent(new CustomEvent("fail")) });
 
     connectedCallback() {
       this.#listening = new AbortController();
-      const { signal } = this.#listening, drop = () => { this.#held = null; };
+      const { signal } = this.#listening;
       this.tabIndex = 0; this.setAttribute("role", "img"); this.setAttribute("aria-label", this.getAttribute("label") ?? "");
-      this.addEventListener("pointerdown", ({ button, pointerId, clientX: x, clientY: y }) => { if (button === 0) { this.#canZoom = true; this.#held = { x, y }; this.setPointerCapture(pointerId); } }, { signal });
-      this.addEventListener("pointermove", ({ clientX: x, clientY: y }) => { if (this.#held) { const from = this.#held; this.#held = { x, y }; this.#behavior.move(toTurn({ x: x - from.x, y: y - from.y }, this.clientWidth)); } }, { signal });
-      for (const name of ["pointerup", "pointercancel"]) this.addEventListener(name, drop, { signal });
+      this.addEventListener("pointerdown", ({ button, pointerId, clientX: x, clientY: y }) => { if (button === 0 && this.#behavior.press(pointerId, { x, y })) { this.#canZoom = true; this.setPointerCapture(pointerId); } }, { signal });
+      this.addEventListener("pointermove", ({ pointerId, clientX: x, clientY: y }) => this.#behavior.drag(pointerId, { x, y }), { signal });
+      for (const name of ["pointerup", "pointercancel"]) this.addEventListener(name, ({ pointerId }) => this.#behavior.release(pointerId), { signal });
       this.addEventListener("blur", () => { this.#canZoom = false; }, { signal });
-      this.addEventListener("wheel", (event) => { if (this.#canZoom) { event.preventDefault(); this.#behavior.move({ zoom: toZoom(event) }); } }, { signal, passive: false });
+      // Ctrl が付くのは、ページの拡大（トラックパッドで指を広げる操作も、この形で届く）
+      this.addEventListener("wheel", (event) => { if (this.#canZoom && !event.ctrlKey) { event.preventDefault(); this.#behavior.move({ zoom: toZoom(event) }); } }, { signal, passive: false });
       this.addEventListener("keydown", (event) => { const change = !event.ctrlKey && !event.metaKey && !event.altKey && KEYS[event.key]; if (change) { event.preventDefault(); this.#behavior.move(change); } }, { signal });
       this.#sizes = new ResizeObserver(() => { this.#fit(); this.#behavior.resize(); });
       this.#sizes.observe(this);
       this.#behavior.start();
     }
-    disconnectedCallback() { this.#listening.abort(); this.#sizes.disconnect(); this.#held = null; this.#canZoom = false; this.#behavior.stop(); }
+    disconnectedCallback() { this.#listening.abort(); this.#sizes.disconnect(); this.#canZoom = false; this.#behavior.stop(); }
 
     /** 街を見せる。向きは、初めに戻る。 @param {Town} town */
     show(town) { this.#behavior.show(town); }
