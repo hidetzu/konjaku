@@ -1,7 +1,7 @@
 // 地図画面の、明治期と成り立ちの見かたの検査。色の意味、区分、読めないときの出方を見る。
 import { NEXT_BASE, must, askLand, defineReadLandCoverTile } from "../lib.mjs";
 import { tileNumber } from "../../map-math.mjs";
-import { pressSeat, toFormation, belowMark, answerCatchesUp, isStacked, mapState } from "../lib-map.mjs";
+import { pressSeat, toFormation, belowMark, answerCatchesUp, isStacked, mapState, PAINTED } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, untilCount, waitAnswer, waitEras, openPage, PC } from "../lib-page.mjs";
 import { toPhoto } from "../lib-map.mjs";
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
@@ -369,15 +369,15 @@ CASES.push({
 
   // 明治期の地図。色と名前は資料のまま。凡例は、映した画素と同じものから数える。
   const isSwale = /\/swale\/16\//;
-  const colorOf = (page) => page.evaluate(async () => {
+  const colorOf = (page) => page.evaluate(async (painted) => {
     const { LEGEND, classifyPixel } = await import("/domain/land/land-cover.js"), { findLandCoverName } = KonjakuLandNames;
-    const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, count = {}; let fillColor = 0;
-    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; fillColor++; const k = findLandCoverName(classifyPixel(d.slice(i, i + 4)).key); if (k) count[k] = (count[k] ?? 0) + 1; }
+    const count = {}; let fillColor = 0;
+    for (const c of document.querySelectorAll(painted)) for (let i = 0, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; i < d.length; i += 4) { if (!d[i + 3]) continue; fillColor++; const k = findLandCoverName(classifyPixel(d.slice(i, i + 4)).key); if (k) count[k] = (count[k] ?? 0) + 1; }
     return { fillColor, name: Object.keys(count), legend: [...document.querySelectorAll("#legend li:not(.legend__more):not(.legend__miss)")].map((l) => ({
         name: l.innerText.replace("（ここ）", "").replace(/\s/g, ""), color: l.querySelector("i").style.getPropertyValue("--paint").trim().replace(/,\s*/g, ", "), here: l.classList.contains("here") })),
       table: Object.fromEntries(LEGEND.map(({ key, color }) => [findLandCoverName(key), `rgb(${Object.values(color).join(", ")})`])),
       missing: document.querySelector("#legend .legend__miss")?.innerText ?? "", heading: document.getElementById("gloss").textContent };
-  });
+  }, PAINTED);
   CASES.push({
     name: "狭い幅の「明治期」: 色も名前も資料のままで、凡例は映した画素と合い、「ここ」が先に来る", path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport: SP,
     async check(page) {
@@ -580,9 +580,9 @@ CASES.push({
     // 塗り直しが落ち着くまで待つ。途中だと、遅れて届いた色が塗り直しで消えて、見えない
     await page.waitForFunction(() => { const c = document.querySelector('[data-layer="paint"]'), now = c.toDataURL();
       const w = globalThis.__fills ??= { before: "", same: 0 }; w.same = now === w.before ? w.same + 1 : 0; w.before = now; return w.same >= 10; });
-    const inspect = () => page.evaluate(() => { const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let sand = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i] === 254 && d[i + 1] === 227 && d[i + 2] === 200 && d[i + 3] === 255) sand++;
-      return { sand, legend: document.getElementById("legend").innerText.trim() }; });
+    const inspect = () => page.evaluate((painted) => { let sand = 0;
+      for (const c of document.querySelectorAll(painted)) for (let i = 0, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; i < d.length; i += 4) if (d[i] === 254 && d[i + 1] === 227 && d[i + 2] === 200 && d[i + 3] === 255) sand++;
+      return { sand, legend: document.getElementById("legend").innerText.trim() }; }, PAINTED);
     const before = await inspect();
     // 凡例は、一度でも書き換わったら控える。書き換わると段の高さが変わり、塗り直しがすぐ元へ戻してしまう
     await page.evaluate(() => { const e = document.getElementById("legend"), cacheItem = globalThis.__legend = [];
@@ -602,3 +602,19 @@ CASES.push({
     return `遅れて届いた ${bundle.length} 枚を捨てた`;
   },
 });
+
+CASES.push(onPlaces({
+  name: "「明治期」で「昔」を押し直すと、読めなかった枚が在るときだけ頼み直し、凡例は、頼み直さなくても元のまま出る", path: `/?${TOYOSU}`, viewport: SP,
+  async check(page, _requests, replies) {
+    const broken = replies.breakAfter("landCover.readWithin", 1, "timeout");
+    await waitAnswer(page); await pressSeat(page, "meiji", "明治期"); await replies.waitForEnd();
+    const pressAgain = async () => { const before = replies.countAsked("landCover.readWithin"); await page.locator('.tabs__item[data-mode="past"]').click(); await replies.waitForEnd();
+      return { asked: replies.countAsked("landCover.readWithin") - before, rows: await page.locator("#legend li:not(.legend__miss)").allInnerTexts(), missing: await page.locator("#legend .legend__miss").count() }; };
+    const unread = await pressAgain(); broken.restore();
+    const read = await pressAgain(), kept = await pressAgain();
+    must(unread.asked > 0 && unread.missing === 1, `読めないままなのに、頼み直していないか、断りが無い: ${JSON.stringify(unread)}`);
+    must(read.asked > 0 && !read.missing && read.rows.length > 0, `読めるようになったのに、出ていない: ${JSON.stringify(read)}`);
+    must(!kept.asked && JSON.stringify(kept) === JSON.stringify({ ...read, asked: 0 }), `全部読めているのに、頼み直したか、凡例が替わった: ${JSON.stringify([read, kept])}`);
+    return read.rows.join("・");
+  },
+}));
