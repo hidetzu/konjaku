@@ -78,7 +78,7 @@ const createLandProfileWords = (sides) => {
       const message = (name, values) => ({ key: `landProfile.reading.${name}`, values }), change = toLandChangeMessage(summary, sides);
       const endOf = (side) => (ends[side] === null ? [] : [message("end", { side: sides[side], height: roundHeight(ends[side]) })]);
       return formatSentences([
-        message("line", { ...sides, length: String(length) }),
+        message("line", { start: sides.start, end: sides.end, length: String(length) }),
         ...endOf("start"), ...(here === null ? [] : [message("here", { height: String(here) })]), ...endOf("end"),
         ...(change ? [change] : []),
         ...gapMessages(gaps),

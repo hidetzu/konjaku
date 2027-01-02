@@ -297,6 +297,7 @@ button.photo__era{cursor:pointer}
 .near__line{margin:0; font-size:var(--text-sm2); line-height:1.6; color:var(--ink-2)}
 /* 断りと、読めなかったこと。畳んだ中には置かない。 */
 .near__say{margin:0 0 var(--gap-row); max-width:var(--read); font-size:var(--text-sm2); line-height:1.7; color:var(--ink-2)}
+#monLead{margin-top:var(--gap-row)}
 .near__say--main{margin-bottom:0; color:var(--ink)}
 #aroundGloss{margin-top:var(--gap-row)}
 /* 明治期のまわりのようす。点ではなく面で数える。
