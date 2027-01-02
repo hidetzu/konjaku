@@ -67,11 +67,14 @@ const MEIJI_DRAWN_ONLY = {
 const areaLineNote = (lines) => lines.map(({ landCover }) => MEIJI_DRAWN_AROUND[landCover.key] ?? "").join("");
 // くわしく画面が数える範囲（片側 600m × 400m）の広さ。替えるときは、両方を替える。
 const AREA_SIZE = "約 1.2km × 0.8km";
-// 割合を出したときの、下の断り。分母を必ず書く。数えられなかった画素も、省いた区分も隠さない。
-const areaCountNote = ({ lines, pixelCount, noClassCount }, { omittedCount, minPercent }) =>
-  `${AREA_SIZE} で数えた ${pixelCount.toLocaleString()} 画素の割合です。`
-  + (noClassCount ? `ほかに、色の付いていない画素が ${noClassCount.toLocaleString()} ありました。「何も無かった」という意味ではありません。` : "")
+// 割合を出したときの、下の断り。数えた広さを必ず書く。割合に入れていない所も、省いた区分も隠さない。
+//   色の付いていない所と、地図の無い所（404）と、凡例に当てはまらない色は、別のこと。混ぜない
+const areaCountNote = ({ lines, pixelCount, noClassCount, unknownColorCount, tiles }, { omittedCount, blank, minPercent }) =>
+  `${AREA_SIZE} を数えた割合です。`
+  + (blank === "shown" ? "色の付いていない所は、何も無かったという意味ではありません。" : blank === "omitted" ? `色の付いていない所は、${minPercent}% 未満なので省いています。` : "")
   + (omittedCount ? `${minPercent}% 未満の ${omittedCount} 区分は、省いています。` : "")
+  + (tiles.absent ? "この地図が作られていない所は、数えていません。" : "")
+  + (unknownColorCount && unknownColorCount * 100 >= (pixelCount + noClassCount + unknownColorCount) * minPercent ? "区分を読み取れない色の所は、数えていません。" : "")
   + areaLineNote(lines);
 
 // 詳細版が整備されていない土地では、広い区分で答えている。

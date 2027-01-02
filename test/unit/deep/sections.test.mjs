@@ -152,12 +152,13 @@ const openAround = () => {
 
 test("まわり: 割合を言う 1 文には、分母と、堤防を除いたという断りが、いつも一緒に出る", () => {
   const { render, areaOf, texts, at } = openAround(), { paddy, levee } = LAND_COVER;
-  for (const rest of [[], [[null, 4]]]) {
+  for (const [percent, ...rest] of [[100], [69, [null, 4]]]) {
     render(areaOf({ ok: 1 }, [paddy, 9], [levee, 1], ...rest), { landCoverClass: { name: "田", gloss: "水をはる耕地" } });
     const [lead, note] = texts();
-    assert.match(lead, /100% が 田 でした$/); assert.match(note, /9 画素の割合です。.*堤防も描かれています。線なので、割合に入れていません。/);
+    assert.ok(lead.endsWith(`${percent}% が 田 でした`), lead); assert.match(note, /^約 1.2km × 0.8km を数えた割合です。.*堤防も描かれています。線なので、割合に入れていません。/);
   }
-  assert.match(at("shares").innerHTML, /田（ここ）.*100%/); assert.equal(at("aroundGloss").children[0].textContent, "明治期の区分「田」の説明");
+  assert.match(at("shares").innerHTML, /^<li><i class="shares__blank"><\/i>.*色の付いていない所.*31%.*rgb\(251 247 176\).*田（ここ）.*69%/);
+  assert.equal(at("aroundGloss").children[0].textContent, "明治期の区分「田」の説明");
 });
 
 test("まわり: 調べ直して読めなくなったら、前の割合を残さない。わけが、ここと同じなら、くり返さない", () => {

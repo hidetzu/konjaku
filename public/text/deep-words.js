@@ -15,12 +15,13 @@ const toPastMessage = ({ state, value }, photoCount) => {
   return photoCount ? { key: "past.photos" } : null;
 };
 
-/** @param {NonNullable<ReturnType<typeof import("../application/land/summarize-area.js").summarizeArea>>} summary */
-const toAreaMessage = ({ share, isSameAsHere, isColoredOnly }) => {
-  const { isOpenWater } = share.landCover, { rows: [{ name, percent }] } = toAreaView({ shares: [share] });   // 割合の丸め方は、下に並べる一覧と同じ
+/** 一覧に出さないほど狭ければ null。0% と言わない。 @param {NonNullable<ReturnType<typeof import("../application/land/summarize-area.js").summarizeArea>>} summary */
+const toAreaMessage = ({ share, isSameAsHere }) => {
+  const { isOpenWater } = share.landCover, { rows: [row] } = toAreaView({ shares: [share] });   // 割合の丸め方と、出さない広さは、下に並べる一覧と同じ
+  if (!row) return null;
   return {
-    key: ["area", isSameAsHere ? "sameAsHere" : "different", isOpenWater ? "waterSurface" : "named", ...(isColoredOnly ? ["coloredOnly"] : [])].join("."),
-    values: { size: AREA_SIZE, percent: String(percent), ...(!isOpenWater && { name }) },
+    key: ["area", isSameAsHere ? "sameAsHere" : "different", isOpenWater ? "waterSurface" : "named"].join("."),
+    values: { size: AREA_SIZE, percent: String(row.percent), ...(!isOpenWater && { name: row.name }) },
   };
 };
 
