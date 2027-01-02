@@ -95,7 +95,7 @@ test("くわしく画面から戻るとき、丸めていないタブの控え�
 const createDeepOf = (page) => {
   const lines = readFileSync(new URL("../../public/entries/deep-entry.js", import.meta.url), "utf8").split("\n").filter((line) => line.startsWith("const "));
   assert.ok(lines.some((line) => line.startsWith("const drawDeep = ")), "入口の行を読めていない");
-  return runInContext(`(() => { const KonjakuTelemetry = {}; ${lines.join("\n")}\nreturn drawDeep; })()`, page);
+  return runInContext(`(() => { const KonjakuTelemetry = {}, { createGsiBasemap } = importedParts["infra/basemap/gsi-basemap.js"]; ${lines.join("\n")}\nreturn drawDeep; })()`, page);
 };
 
 // くわしく画面を、偽物の画面で動かして、よそへ頼む住所と、タブの控えの鍵を集める。よその返事は、どれも「無い」
@@ -117,7 +117,7 @@ const openDeep = async (query, isDone, kept = {}, reply = () => null) => {
   const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), { navigator: {},
     ...TEXT, URL, URLSearchParams, AbortSignal, performance, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
     document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
-    sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }), MutationObserver: class { observe() {} },
     fetch: async (url) => {
       asked.push(String(url));
       const given = await reply(String(url), asked);

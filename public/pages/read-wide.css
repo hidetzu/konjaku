@@ -7,7 +7,7 @@
 @media (min-width:700px){
   /* 右に読み物があるときだけ、2 列にする。0 件のときは、いまの 1 列のまま。 */
   .is-reading{
-    --page:78.5rem;   /* 一覧 20rem ＋ 間 1.5rem ＋ 読み物 57rem（くわしく画面の --page と同じ）。帯も一緒に広がる */
+    --page:89rem;   /* 一覧 20rem ＋ 間 1.5rem ＋ 読み物 67.5rem（くわしく画面の --page と同じ）。帯も一緒に広がる */
     width:min(100% - var(--page-pad) * 2, var(--page)); margin-inline:auto;
     display:grid; align-content:start;
     grid-template-columns:min(20rem, 34vw) minmax(0, 1fr);

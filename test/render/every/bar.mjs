@@ -43,22 +43,12 @@ for (const [name, path, viewport, pending] of [
       //   **押せるもの同士の重なりだけでは、これは見えない**（2026-09-05 に実際に素通りした）。
       //   **帯の高さは `2.75rem`。****中身の上端を px で決めると、文字を大きくしたとき帯が下りてくる。**
       //   **これが hidetzu/konjaku#313 の言う事故そのもの**（「隣が伸びたら重なる」）。
-      //   **葉だけ見る**（親は子を含んで大きいので、どの器も帯に触れてしまう）。
-      const band = await page.evaluate(() => {
-        const b = document.querySelector(".brand").getBoundingClientRect();
-        const covering = [...document.querySelectorAll("body *")].filter((e) => {
-          if (e.closest(".brand") || e.children.length || !e.checkVisibility()) return false;
-          const q = e.getBoundingClientRect();
-          return q.width > 0 && q.height > 0 && q.top < b.bottom && q.bottom > b.top;
-        }).map((e) => (e.textContent || e.tagName).trim().slice(0, 16));
-        return { bottomEdge: Math.round(b.bottom), covering };
-      });
       must(!r.overlapping.length,
         `文字を大きくしたら、押せるもの同士が重なった: ${r.overlapping.join(" / ")}`);
-      must(!band.covering.length,
-        `文字を大きくしたら、名乗りの帯が中身にかぶった: ${band.covering.join(" / ")}`);
+      must(!r.coveredByBand.length,
+        `文字を大きくしたら、名乗りの帯が中身にかぶった: ${r.coveredByBand.join(" / ")}`);
       must(!r.horizontalOverflow, "文字を大きくしたら、画面が横にあふれた");
-      return `押せるもの ${r.pressables} 個・重なり 0・帯のかぶり 0（下端 ${band.bottomEdge}px）・横あふれ なし`
+      return `押せるもの ${r.pressables} 個・重なり 0・帯のかぶり 0（下端 ${r.bandBottom}px）・横あふれ なし`
         + (r.smallOnes.length ? `（⚠ 44 割れ ${r.smallOnes.length} 本は本文中のリンク。⚠ 前から在る）` : "");
     },
   });
@@ -162,7 +152,7 @@ for (const [polygon, path] of [["地図", `/?${TOYOSU}`], ["深掘り", `/deep?$
       must(r.ground, `帯の地が、画面の幅いっぱいでない（幅 ${width}）`);
       must(difference.every((d) => d <= allow), `端がそろっていない（幅 ${width}${expand ? `・中身 ${expand}` : ""}）: 帯 ${r.band.map(Math.round)} ／ 中身 ${r.content.map(Math.round)}`);
       const area = r.content[1] - r.content[0];
-      const decision = Math.min(width - 48, expand ? 912 : { "深掘り": 912, "保存した場所": 1256, "規約": 848 }[polygon] ?? 608);
+      const decision = Math.min(width - 48, expand ? 912 : { "深掘り": 1080, "保存した場所": 1424, "規約": 848 }[polygon] ?? 608);
       must(width < 1280 || wideMap || Math.abs(area - decision) <= 1, `中身の幅が、決めた幅でない（幅 ${width}）: ${area}`);
       output.push(`${width}: ${r.content.map(Math.round).join("-")}`);
     }

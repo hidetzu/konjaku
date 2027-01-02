@@ -57,10 +57,12 @@ const toLandCoverView = ({ state, value, reason }) => {
 
 // 画面に出す割合。0% に丸まる区分は出さない。出すと「在るのに 0」に見える。省いた数も返す
 const MIN_PERCENT = 0.5;
+// 100% と言うのは、本当に全部のときだけ。ほかの区分が 1 画素でも在れば、99% まで
+const toPercent = (ratio) => (ratio === 1 ? 100 : Math.min(99, Math.round(ratio * 100)));
 /** 一帯の明治期の割合を、区分名と、丸めた % の行にする。 */
 const toAreaView = ({ shares }) => {
   const shown = shares.filter(({ ratio }) => ratio >= MIN_PERCENT / 100);
-  return { rows: shown.map(({ landCover, ratio }) => ({ name: findLandCoverName(landCover.key), percent: Math.round(ratio * 100) })), omittedCount: shares.length - shown.length, minPercent: MIN_PERCENT };
+  return { rows: shown.map(({ landCover, ratio }) => ({ name: findLandCoverName(landCover.key), percent: toPercent(ratio) })), omittedCount: shares.length - shown.length, minPercent: MIN_PERCENT };
 };
 
 export { findLandformName, findLandCoverName, toLandformView, toLandCoverView, toAreaView };

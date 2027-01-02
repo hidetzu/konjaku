@@ -14,26 +14,19 @@ const land = { places: [createPlace("豊洲", TOYOSU.slice(3), ALL_READ)], townN
 CASES.push({
   // **深掘り画面は、文章だけで 7.8 画面続いていた**（実測 2026-09-02・本番・豊洲・375×667）。
   //   **利用者役 5 名中 3 名が「目的の情報にたどり着けない」、2 名が「数字が読めない」と言った。**
-  //   **足したのは、節の印・数字の目盛り・行き先。****どれも行の中に置くので、縦は増えない。**
+  //   **足したのは、数字の目盛り・行き先。****どれも行の中に置くので、縦は増えない。**
   //
-  // **見るのは「在ること」だけではない。****印は節ごとに形が違うこと**（同じ形なら識別に効かない）、
-  //   **目盛りと帯の長さが値と合っていること**（合っていない図は、嘘をつく図）。
-  name: "節の印・数字の目盛りが、深掘り画面に出ている",
+  // **見るのは「在ること」だけではない。****目盛りと帯の長さが値と合っていること**（合っていない図は、嘘をつく図）。
+  name: "数字の目盛りが、深掘り画面に出ている",
   path: `/deep.html?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     await waitFor(page, () => !document.getElementById("groundSec")?.hidden, "地盤の節");
     await waitFor(page, () => document.querySelectorAll(".ground__bar").length > 0, "見込みの帯");
     const r = await page.evaluate(() => {
-      const secs = [...document.querySelectorAll("section.sec")].filter((s) => !s.hidden);
-      const mark = secs.map((s) => {
-        const svg = s.querySelector("h2 .sec__icon");
-        return { id: s.id, shape: svg ? svg.innerHTML.replace(/\s+/g, "") : null };
-      });
       const sc = document.querySelector(".scale");
       const amplification = parseFloat([...document.querySelectorAll(".why__v")]
         .map((e) => e.textContent.trim()).find((t) => /^\d+(\.\d+)?$/.test(t)) ?? "NaN");
       return {
-        mark,
         tick: sc ? Number(sc.style.getPropertyValue("--p")) : null,
         baseline: sc ? Number(sc.style.getPropertyValue("--base")) : null,
         amplification,
@@ -44,13 +37,6 @@ CASES.push({
       };
     });
     must(r.W !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
-    // **印は、見えている節すべてに在る**
-    const withoutToken = r.mark.filter((x) => !x.shape).map((x) => x.id);
-    must(withoutToken.length === 0, `印の無い節がある: ${withoutToken.join(" / ")}`);
-    // **形が節ごとに違う。****同じ形を配ると、節の識別には効かない**（在るだけになる）
-    const shape = r.mark.map((x) => x.shape);
-    must(new Set(shape).size === shape.length,
-      `印の形が重なっている（${shape.length} 節に ${new Set(shape).size} 種類）`);
     // **目盛りの長さが、値と合っている**（端は 3.0・基準は 1.0）
     must(Number.isFinite(r.amplification), "増幅率の数字が画面に出ていない");
     must(Math.abs(r.tick - r.amplification / 3) < 0.001,
@@ -66,7 +52,7 @@ CASES.push({
       must(r.band[i] <= r.band[i - 1] + 1e-9,
         `帯が震度の順に下がっていない: ${r.band.join(" > ")}`);
     for (const p of r.band) must(p >= 0 && p <= 1, `帯の長さが 0〜1 の外: ${p}`);
-    return `印 ${shape.length} 種・目盛り ${r.amplification}/3・帯 ${r.band.map((x) => x.toFixed(2)).join(",")}`;
+    return `目盛り ${r.amplification}/3・帯 ${r.band.map((x) => x.toFixed(2)).join(",")}`;
   },
 });
 
@@ -137,10 +123,10 @@ CASES.push(
         place: document.getElementById("place").textContent.trim(),
         answer: document.getElementById("gloss").textContent.trim(),
         landClass: document.getElementById("term").textContent.trim(),
-        section: [...document.querySelectorAll("#whySec .why__k")].map((e) => e.textContent.trim()),
+        section: [...document.querySelectorAll("#whySec h3, #why > .why__item > .why__k")].map((e) => e.textContent.trim()),
         description: document.querySelectorAll("#whySec .why__item").length,
         sentence: [...document.querySelectorAll("#whySec .why__v")].map((e) => e.textContent.trim()),
-        // **「なぜこうなった」の節だけを見る**（2026-09-02）。
+        // **「この土地の成り立ち」の節だけを見る**（2026-09-02）。
         //   **地盤と揺れの節も `.why__from` を使う**ので、全体から拾うと混ざる。
         //   **この検査が主張しているのは、成り立ちと起こりうることの出どころ。**
         entrySource: [...document.querySelectorAll("#whySec .why__from")].map((e) => e.textContent.trim()),
@@ -153,7 +139,7 @@ CASES.push(
       //   **前は、同じ場所で 2 つの画面が別の答えを見出しにしていた。**
       await isAnswerVisible(page, "深掘り");
       must(/旧水部/.test(r.landClass), `区分名を名乗っていない: ${r.landClass}`);
-      must(r.section.length >= 2, `成り立ちと起こりうることが出ていない: ${r.section.join(" / ")}`);
+      must(r.section.join() === "この土地の成り立ち,起こりうること", `成り立ちと起こりうることが、1 つずつ出ていない: ${r.section.join(" / ")}`);
       // **原典の字がそのまま出ていること**（要約していないこと）
       must(r.sentence.some((t) => t.includes("かつて海や湖")),
         `成り立ちが原典の字で出ていない: ${r.sentence[0]?.slice(0, 30)}`);
@@ -267,7 +253,7 @@ CASES.push(
       must(/km/.test(r.denominator), `分母に範囲の広さが無い: ${r.denominator}`);
       must(/で数えた [\d,]+ 画素の割合/.test(r.denominator), `分母に数えた画素が無い: ${r.denominator}`);
       // **0% に丸まるものを出さない**（「在るのに 0」に見える）
-      must(!r.fraction.some((t) => t.startsWith("0%")), `0% の行が出ている: ${r.fraction.join(" / ")}`);
+      must(!r.fraction.some((t) => /(^|\D)0%$/.test(t)), `0% の行が出ている: ${r.fraction.join(" / ")}`);
       // **出していないものが在るなら、何件かを言う**
       must(!/未満の\s*0 区分/.test(r.denominator), `0 件を「出していない」と言っている: ${r.denominator}`);
       return `${r.fraction.join(" / ")}・分母 ${r.denominator.length} 字`;
@@ -282,22 +268,21 @@ CASES.push(
     async check(page) {
       await waitFor(page,
         () => (document.getElementById("gloss").textContent ?? "").trim().length > 2, "答え");
-      await whenShown(page, () => !document.getElementById("aroundMiss").hidden);
+      await whenShown(page, () => !document.getElementById("timeMiss").hidden);
       await surroundingsReady(page); await deepReady(page);
       const r = await page.evaluate(() => ({
-        section: document.getElementById("nearSec").hidden,
-        surroundingArea: document.getElementById("aroundMiss").hidden
-          ? "出ない" : document.getElementById("aroundMiss").textContent.trim(),
+        section: document.getElementById("timeSec").hidden, isSaidTwice: !document.getElementById("aroundHead").hidden,
+        surroundingArea: document.getElementById("timeMiss").textContent.trim(),
         fraction: document.querySelectorAll("#shares li").length,
         NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null,
       }));
-      must(!r.section, "資料が作られていない地域で、まわりの節ごと黙っている");
+      must(!r.section && !r.isSaidTwice, "資料が作られていない地域で、昔の節ごと黙っているか、まわりの節でもくり返している");
       // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（コードの決まり）。
       //   **2026-08-31 に踏んだ**: **ここが `/作られていません/` を書き写しており、
       //     言い直したら製品ではなく検査が落ちた。**
       //   **主張の本体は「資料そのものが無い、と言えていること」**であって、字面ではない。
       must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
-      must(r.surroundingArea === "明治期の一帯: このあたりは、明治期の地図の範囲の外です",
+      must(r.surroundingArea === "このあたりは、明治期の地図の範囲の外です",
         `資料そのものが無い、と言えていない: ${r.surroundingArea}`);
       must(r.NONE.absent !== r.NONE.noClass && r.NONE.absent !== r.NONE.unreachable,
         `「資料が無い」が、他の状態と同じ字になっている: ${JSON.stringify(r.NONE)}`);
@@ -316,9 +301,10 @@ CASES.push(
     name: "深掘り画面は、標高を 1 点の値として出す",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
-      await waitFor(page, () => !!document.querySelector(".elev"), "標高");
-      await page.waitForTimeout(500);
+      await waitFor(page, () => !!document.querySelector(".elev") && !!document.querySelector(".why--risk"), "標高と、起こりうること");
       const r = await page.evaluate(() => {
+        // 畳んだ中の物は、見えていない高さを返す。開いてから、上下を比べる
+        for (const fold of document.querySelectorAll("#whySec details")) fold.open = true;
         const e = document.querySelector(".elev");
         const risk = [...document.querySelectorAll(".why--risk")].pop();
         return { text: e.textContent.trim().replace(/\s+/g, " "),
@@ -380,7 +366,7 @@ CASES.push(withFakeLand(land, {
   //   **明治期 → 空中写真の年代 → いま を、並べる**（切り替えない）。
   //     **切り替えると、前の絵を覚えていないと比べられない。**
   // **絵の中身は読まない。****「この年代に何が写っているか」はこちらでは言わない**（掟 §1）。
-  name: "深掘り画面は、どう変わったかを先に見せる",
+  name: "深掘り画面は、昔、土地、近くの順に見せる",
   path: "/about", origin: NEXT_BASE, viewport: PC,
   async check(page, _requests, replies) {
     const read = () => (!document.getElementById("readSec") ? { isBlank: true } : {
@@ -393,12 +379,12 @@ CASES.push(withFakeLand(land, {
       mark: !!document.querySelector(".frame__win"),
     });
     const verifyTime = (r) => {
-      // **順**: どう変わったか → なぜこうなった → まわり → 資料
-      must(r.section[0] === "どう変わったか", `主役が先頭に無い: ${r.section.join(" → ")}`);
-      must(r.section.indexOf("なぜこうなった") === 1, `2 番目が「なぜこうなった」でない: ${r.section.join(" → ")}`);
+      // **順**: 昔 → 土地 → 近く → 資料
+      must(r.section[0] === "昔", `主役が先頭に無い: ${r.section.join(" → ")}`);
+      must(r.section[1] === "土地", `2 番目が「土地」でない: ${r.section.join(" → ")}`);
       // **明治期から今まで、時の流れの向きに並ぶ**
-      //   大きい 1 枚と「現在」を並べ、ほかの年代はボタンで選ぶ（2026-12-30。Owner 判断）
-      must(r.frame.join() === "明治期,現在", `明治期と現在が並んでいない: ${r.frame}`);
+      //   大きい 2 枚は、いちばん古い写真と「現在」。ほかの年代と明治期は、帯から選ぶ
+      must(r.frame.slice(0, 2).join() === "1936–42,現在", `いちばん古い写真と現在が並んでいない: ${r.frame}`);
       must(r.era[0] === "明治期" && r.era.at(-1) === "現在", `年代が、明治期から現在へ並んでいない: ${r.era}`);
       must(r.era.length >= 5, `選べる年代が少ない（${r.era.length}）`);
       must(r.image >= r.frame.length, `絵が読み込まれていない（枠 ${r.frame.length} / 絵 ${r.image}）`);
@@ -413,19 +399,20 @@ CASES.push(withFakeLand(land, {
     await deepReady(page); await replies.waitForEnd();
     const r = await page.evaluate(read);
     verifyTime(r); verifyLast(r);
+    must(r.section[2] === "近く", `3 番目が「近く」でない: ${r.section.join(" → ")}`);
     let shown = [];
     await drawn.check("並べた絵と節の順", sameOnceShown((now) => {
       // 節は、返事が届いた物から出る。出ている物の順は、終わりと同じ。出た節は、消えない
       must(shown.every((name) => now.section.includes(name)), `出ていた節が消えた: ${shown.join(" → ")} ／ いま ${now.section.join(" → ")}`);
       shown = now.section;
-      if (now.section.includes("どう変わったか")) verifyTime(now); else must(now.section[0] === "なぜこうなった", `先頭の節が違う: ${now.section.join(" → ")}`);
+      if (now.section.includes("昔")) verifyTime(now); else must(now.section[0] === "土地", `先頭の節が違う: ${now.section.join(" → ")}`);
       if (now.section.some((name) => name.includes("資料"))) verifyLast(now);
     }));
     return `${r.section.join(" → ")}・${r.frame.length} 枚と年代 ${r.era.length}`;
   },
 }));
 
-// 「なぜこうなった」で、人の手が入った地形を読めないとき、自然の地形だけを黙って出さない（掟 §1）。
+// 「この土地の成り立ち」で、人の手が入った地形を読めないとき、自然の地形だけを黙って出さない（掟 §1）。
 //   実際に黙っていた（2026-12-29）。盛土の説明が消えるだけで、手が入っていない土地と見分けられなかった。
 //   「無い」（404・その点に面が無い）ときは、読めなかったと言わない。
 {
@@ -439,18 +426,18 @@ CASES.push(withFakeLand(land, {
     ["を読めて、この点に区分が無い", (r) => r.fulfill({ status: 200, contentType: "application/json",
       body: '{"type":"FeatureCollection","features":[]}' }), false, false],
   ]) CASES.push({
-    name: `深掘りの「なぜこうなった」: 人の手が入った地形${name}`,
+    name: `深掘りの「この土地の成り立ち」: 人の手が入った地形${name}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     setup: async (page) => { if (perform) await page.route(isArtificial, perform); },
     async check(page) {
-      await waitFor(page, () => document.querySelector("#why .elev"), "なぜこうなった");
+      await waitFor(page, () => document.querySelector("#why .elev"), "この土地の成り立ち");
       const r = await page.evaluate(() => ({
         lead: document.getElementById("gloss").textContent.trim(),
         landClass: document.getElementById("term").textContent.trim(),
-        heading: [...document.querySelectorAll("#why .why__k, #why summary")].map((e) => e.textContent.trim()),
+        heading: [...document.querySelectorAll("#whySec h3, #why .why__k, #why summary")].map((e) => e.textContent.trim()),
         text: document.getElementById("why").innerText,
       }));
-      must(r.landClass === "国土地理院の区分：旧水部" && r.heading.includes("この土地の成り立ち"),
+      must(r.landClass === "国土地理院の区分：旧水部" && r.heading.includes("この土地の成り立ち") && r.heading.includes("起こりうること"),
         `読めている自然の地形まで変わった: ${JSON.stringify(r)}`);
       must(r.heading.some((k) => k.startsWith("人の手が入った土地")) === embankment,
         `人の手が入った地形の説明が、${embankment ? "出ていない" : "出ている"}: ${JSON.stringify(r.heading)}`);
@@ -561,14 +548,14 @@ CASES.push({
       return g && g.textContent.trim() && g.textContent.trim() !== "　";
     }, "答え");
     // 名は、畳んだ見出しが言う。解説は、押すと出る
-    const button = page.locator("#why details > summary", { hasText: "明治期の区分" });
+    const button = page.locator("#aroundGloss details > summary", { hasText: "明治期の区分" });
     await button.waitFor({ timeout: 20000 })
       .catch(() => { throw new Error("明治期の区分の説明が、畳んだ見出しに無い"); });
     const inspect = () => page.evaluate(async () => {
-      const foldedPart = [...document.querySelectorAll("#why details")].filter((d) => /明治期の区分/.test(d.querySelector("summary").textContent));
-      const term = foldedPart[0].querySelector(".why__item"), textOf = (s) => term?.querySelector(s)?.textContent.trim() ?? "";
+      const foldedPart = [...document.querySelectorAll("#aroundGloss details")].filter((d) => /明治期の区分/.test(d.querySelector("summary").textContent));
+      const term = foldedPart[0], textOf = (s) => term.querySelector(s)?.textContent.trim() ?? "";
       const legend = Object.values((await (await fetch("./data/swale-legend.json")).json()).classes);
-      return { count: foldedPart.length, open: foldedPart[0].open, isVisible: !!term?.checkVisibility(), button: foldedPart[0].querySelector("summary").textContent.trim(),
+      return { count: foldedPart.length, open: foldedPart[0].open, isVisible: term.querySelector(".why__v").checkVisibility(), button: foldedPart[0].querySelector("summary").textContent.trim(),
         commentary: textOf(".why__v"), credit: textOf(".why__from"), legend: legend.map((c) => [c.name, c.gloss]),
         heading: (document.getElementById("gloss")?.textContent ?? "").trim() };
     });

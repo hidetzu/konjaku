@@ -31,10 +31,10 @@ const areaPixels = (lon, lat) => {
   const UNREAD = { error: "timeout" }, TWO_UNREAD = { 1945: UNREAD, 1974: UNREAD, rest: "ok" }, ONE_UNREAD = { 1974: UNREAD, rest: "absent" };
   const onPhotos = (photos, rest) => withFakeLand({ places: [createPlace("豊洲", TOYOSU.slice(3), { ...ALL_READ, photos })] }, { path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP, ...rest });
   const inspect = async (page, replies) => {
-    // 大きい枠は 1 つ。年代のボタンを端から押して、1 つずつ見る（ボタンが無ければ、出ている 1 枚だけ）
+    // 昔の枠は 1 つ。年代のボタンを端から押して、1 つずつ見る（ボタンが無ければ、出ている 1 枚だけ）。最後に、いまの枠
     await waitFor(page, () => document.querySelector("#photoThen .frame__win"), "写真の枠");
     await page.locator("#photoThen").scrollIntoViewIfNeeded();
-    const click = await page.locator(".photo__era:visible").all(), frame = [];
+    const click = await page.locator("button.photo__era:visible").all(), frame = [];
     for (const b of click.length ? click : [null]) {
       if (b) await b.click();
       // 絵が届いたか、読めなかったと出るまで。作り物の土地では、返事がそろったあと、枠にどちらかが出るのも待つ。まだ頼み始めていない絵は、返事の数に入らない
@@ -45,21 +45,22 @@ const areaPixels = (lon, lat) => {
       }
       else await page.waitForFunction(() => { const f = document.getElementById("photoThen");
         return [...f.querySelectorAll("img")].every((i) => i.complete) && (!f.matches(".frame--none") || f.querySelector(".frame__miss")); }, null, { timeout: 500 }).catch(() => {});
-      frame.push(await page.evaluate(visibleFrame));
+      frame.push(await page.evaluate(visibleFrame, "photoThen"));
     }
-    return { frame, ...await page.evaluate(() => ({
-      heading: document.getElementById("timeLead").textContent.trim(),
+    return { frame: [...frame, await page.evaluate(visibleFrame, "photoNow")], ...await page.evaluate(() => ({
+      lead: document.getElementById("timeLead").textContent.trim(), heading: document.getElementById("photoMiss").textContent.trim(),
       absent: document.getElementById("timeMiss").textContent.trim(),
       horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     })) };
   };
-  const visibleFrame = () => {
-    const f = document.getElementById("photoThen"), win = f.querySelector(".frame__win");
+  const visibleFrame = (id) => {
+    const f = document.getElementById(id), win = f.querySelector(".frame__win");
     return {
       year: f.querySelector(".frame__y").textContent.trim(),
       explanation: f.querySelector(".frame__t").textContent.trim(),
       // **その地点（窓の真ん中）が乗っている 1 枚を、置き場所から選ぶ**
-      image: [...f.querySelectorAll("img")].some((i) => i.complete && i.naturalWidth > 0
+      //   明治期は、色を塗った層の、真ん中の画素
+      image: [...f.querySelectorAll('[data-layer="paint"] canvas')].some((c) => c.getContext("2d").getImageData(c.width / 2, c.height / 2, 1, 1).data[3] > 0) || [...f.querySelectorAll('[data-layer="photo"] img')].some((i) => i.complete && i.naturalWidth > 0
         && ((w, r) => r.left <= w.left + w.width / 2 && w.left + w.width / 2 < r.right
           && r.top <= w.top + w.height / 2 && w.top + w.height / 2 < r.bottom)(
           win.getBoundingClientRect(), i.getBoundingClientRect())),
@@ -87,8 +88,7 @@ const areaPixels = (lon, lat) => {
       must(r.frame.map((w) => w.year).join() === "明治期,現在", `確かめていない年代の枠がある: ${r.frame.map((w) => w.year)}`);
     }],
     ["2 年代だけ読めない", TWO_UNREAD, [], (r) => {
-      must(/、5 年代の空中写真が残っています/.test(r.heading), `確かめられた数を言っていない: ${r.heading}`);
-      must(/ 2 年代は、/.test(r.heading) && r.heading.includes(hasFailed), `読めない年代があると言っていない: ${r.heading}`);
+      must(r.heading === "ほかの 2 年代は、うまく読み込めませんでした", `読めない年代があると言っていない: ${r.heading}`);
       must(r.frame.length === 7, `枠が 7（明治期・5 年代・現在）でない: ${r.frame.length}`);
     }],
     ["読めた年代はどれも無く、1 年代が読めない", ONE_UNREAD, [], (r) => {
@@ -100,7 +100,7 @@ const areaPixels = (lon, lat) => {
       must(r.heading === "この場所には、昔の空中写真が残っていません", `無いと確かめたのに、そう言っていない: ${r.heading}`);
     }],
     ["確認は通り、1 年代の絵だけ届かない", "ok", ["1974"], (r) => {
-      must(/、7 年代の空中写真が残っています$/.test(r.heading), `確かめた数が変わった: ${r.heading}`);
+      must(r.heading === "", `年代は確かめられたのに、読めないと言っている: ${r.heading}`);
       must(r.frame.length === 9 && r.frame.filter((w) => w.windowText).map((w) => w.year).join() === "1974–78", `読めなかった枠が 1974–78 だけでない: ${JSON.stringify(r.frame)}`);
       must(r.frame.every((w) => w.hasCredit === w.image), `出典が、絵の在る枠だけに出ていない: ${JSON.stringify(r.frame)}`);
     }],
@@ -118,8 +118,6 @@ const areaPixels = (lon, lat) => {
   // **明治期の地図を読めないとき、枠を黙って消さない**（2026-12-29。実際に消えていた）。
   //   **「読めなかった」と「この地域を含んでいない（404）」を、混ぜない**（掟 §1）。
   const meiji = /\/xyz\/swale\//;
-  // **見出しの「明治期の地図と、」は、明治期の地図を見せているときだけ**（Owner 判断 2026-12-29）。
-  //   付けない: 作られていない地域（404）・読めない ／ 付ける: 地図は在る（この点に区分が無くても）
   // 1 色で塗ったタイル（256×256）。この点の色だけを変えて、読み取りの結果を選ぶ。
   const singleColor = (...rgba) => paint(() => rgba);
   // 画素ごとに色を選んで塗ったタイル。色 は (タイルの中の x, y) → [r, g, b, a]。
@@ -136,36 +134,31 @@ const areaPixels = (lon, lat) => {
       body: Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", lead),
         chunk("IDAT", deflateSync(Buffer.concat(Array.from({ length: 256 }, (_, y) => rowOf(y))))), chunk("IEND", Buffer.alloc(0))]) });
   };
-  for (const [name, perform, explanation, windowText, initial, image = false] of [
-    ["読み取れない", drop, "明治期の地図を、うまく読み込めませんでした", "読み込めませんでした", "7 年代の"],
-    ["この地域を含んでいない", isAbsent, "このあたりは、明治期の地図の範囲の外です", "", "7 年代の"],
-    ["読めて、区分がある", (route) => route.fallback(),
-      "河川・湖沼・海面 でした", "", "明治期の地図と、7 年代の", true],
-    ["地図は在るが、この点に区分が無い", singleColor(0, 0, 0, 0),
-      "この地図では、この場所に色が付いていません", "", "明治期の地図と、7 年代の", true],
-    ["地図は在るが、凡例に無い色", singleColor(255, 0, 255, 255),
-      "この地図からは、この場所の区分を読み取れませんでした", "", "明治期の地図と、7 年代の", true],
-    ["地図は在るが、この点は線（堤防）", singleColor(144, 73, 11, 255),
-      "この地図では、この場所に堤防が描かれています", "", "明治期の地図と、7 年代の", true],
+  const WITH_PHOTOS = "空中写真で見る、昔から今まで", noteOf = (lead, explanation, hasPicture) => ({ lead, explanation, hasPicture });
+  for (const [name, perform, { lead, explanation, hasPicture }] of [
+    ["読み取れない", drop, noteOf(WITH_PHOTOS, "明治期の地図を、うまく読み込めませんでした", false)],
+    ["この地域を含んでいない", isAbsent, noteOf(WITH_PHOTOS, "このあたりは、明治期の地図の範囲の外です", false)],
+    ["地図は在るが、この点に区分が無い", singleColor(0, 0, 0, 0), noteOf(WITH_PHOTOS, "明治期の地図では、この場所に色が付いていません", false)],
+    ["読めて、区分がある", (route) => route.fallback(), noteOf("水面だった所の、明治期から今まで", "河川・湖沼・海面 でした", true)],
+    ["地図は在るが、凡例に無い色", singleColor(255, 0, 255, 255), noteOf(WITH_PHOTOS, "この地図からは、この場所の区分を読み取れませんでした", true)],
+    ["地図は在るが、この点は線（堤防）", singleColor(144, 73, 11, 255), noteOf(WITH_PHOTOS, "この地図では、この場所に堤防が描かれています", true)],
   ]) CASES.push({
     name: `深掘りの明治期の枠: ${name}`,
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     setup: (page) => page.route(meiji, perform),
     async check(page) {
       const r = await inspect(page), w = r.frame[0];
-      if (!initial.startsWith("明治期")) {
-        // 絵が無いので、ボタンは作らない。なぜ無いかを 1 行で言う
-        must(r.frame.length === 8 && w.year !== "明治期", `絵の無い明治期が選べる: ${r.frame.map((x) => x.year)}`);
+      must(r.lead === lead && r.horizontalOverflow <= 0, `最初の 1 文が違うか、横にあふれている: ${r.lead}`);
+      if (!hasPicture) {
+        // 見せる色が無いので、選ばせない。なぜ無いかを 1 行で言う
+        must(r.frame.length === 8 && r.frame.every(({ year }) => year !== "明治期"), `絵の無い明治期が選べる: ${r.frame.map((x) => x.year)}`);
         must(r.absent === explanation, `明治期の絵が無いわけを、言っていないか違う: ${r.absent}`);
-        must(r.heading === `${initial}空中写真が残っています` && r.horizontalOverflow <= 0, `見出しが違うか、横にあふれている: ${r.heading}`);
-        return `「${r.absent}」・見出し「${r.heading}」`;
+        return `「${r.absent}」・「${r.lead}」`;
       }
       must(r.frame.length === 9 && w.year === "明治期" && !r.absent, `明治期の枠が消えている: ${r.frame.map((x) => x.year)}／${r.absent}`);
       must(w.explanation === explanation, `明治期の枠の字が違う: ${w.explanation}`);
-      must(w.windowText === windowText && w.dashed === !image && w.image === image, `明治期の窓の見え方が違う: ${JSON.stringify(w)}`);
-      must(r.heading === `${initial}空中写真が残っています`, `見出しが違う: ${r.heading}`);
-      must(r.horizontalOverflow <= 0, `横に ${r.horizontalOverflow}px あふれている`);
-      return `「${w.explanation}」・窓「${w.windowText || "（字なし）"}」・見出し「${r.heading}」`;
+      must(!w.windowText && !w.dashed && w.image, `明治期の窓の見え方が違う: ${JSON.stringify(w)}`);
+      return `「${w.explanation}」・「${r.lead}」`;
     },
   });
 
@@ -307,23 +300,24 @@ const areaPixels = (lon, lat) => {
     const isReadable = (dx, dy) => (dx || dy ? riceField : water);
     const [lat, lon] = TOYOSU.slice(3).split(",").map(Number), [centerX, centerY] = tileNumber(lon, lat, 16);
     // [場合, 地点からの枚数で応答を選ぶ, 出る字（null は割合が出る）, 使った枚数 [読めた, 404, 読めない]]
-    for (const [name, select, text, totalTiles] of [
+    //   isSaidOnce は、わけが、ここの明治期と同じ所。上で 1 回だけ言い、まわりの節では、くり返さない
+    for (const [name, select, text, totalTiles, isSaidOnce = false] of [
       ["全部読めた", isReadable, null, [9, 0, 0]],
-      ["全部が通信断", () => drop, failedCount, [0, 0, 9]],
-      ["全部が 503", () => refuse(503), failedCount, [0, 0, 9]],
-      ["全部が 403", () => refuse(403), failedCount, [0, 0, 9]],
+      ["全部が通信断", () => drop, failedCount, [0, 0, 9], true],
+      ["全部が 503", () => refuse(503), failedCount, [0, 0, 9], true],
+      ["全部が 403", () => refuse(403), failedCount, [0, 0, 9], true],
       ["3 枚が 404、6 枚が 503", (dx) => refuse(dx ? 503 : 404), failedCount, [0, 3, 6]],
       ["端の 1 枚だけ 503", (dx, dy) => dx === 1 && dy === 1 ? refuse(503) : isReadable(dx, dy), part, [8, 0, 1]],
       ["横 1 列が 503", (dx, dy) => dy === 1 ? refuse(503) : isReadable(dx, dy), part, [6, 0, 3]],
       ["まん中の 1 枚だけ 503", (dx, dy) => dx || dy ? riceField : refuse(503), part, [8, 0, 1]],
       ["まん中の 1 枚だけ読めた", (dx, dy) => dx || dy ? refuse(503) : water, part, [1, 0, 8]],
       ["読めた 1 枚が透明で、ほかは 503", (dx, dy) => dx || dy ? refuse(503) : transparent, part, [1, 0, 8]],
-      ["全部 404", () => refuse(404), outOfRange, [0, 9, 0]],
-      ["全部読めたが、色が無い", () => transparent, "この地図では、この場所に色が付いていません", [9, 0, 0]],
+      ["全部 404", () => refuse(404), outOfRange, [0, 9, 0], true],
+      ["全部読めたが、色が無い", () => transparent, "明治期の地図では、この場所に色が付いていません", [9, 0, 0], true],
       ["全部読めたが、凡例に無い色", () => singleColor(255, 0, 255, 255),
         "この地図からは、この場所の区分を読み取れませんでした", [9, 0, 0]],
       // **この混ざり方の字は、まだ決めていない。**決まるまで、前の字から変えない
-      ["3 枚が 404 で、ほかは色が無い", (dx) => dx ? transparent : refuse(404), outOfRange, [6, 3, 0]],
+      ["3 枚が 404 で、ほかは色が無い", (dx) => dx ? transparent : refuse(404), outOfRange, [6, 3, 0], true],
     ]) CASES.push({
       name: `深掘りの一帯の明治期: ${name}`,
       path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 320, height: 640 },
@@ -332,13 +326,13 @@ const areaPixels = (lon, lat) => {
         return select(x - centerX, y - centerY)(route);
       }),
       async check(page) {
-        await waitFor(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
+        await waitFor(page, isSaidOnce ? () => !document.getElementById("timeMiss").hidden : () => !document.getElementById("around").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
         const r = await page.evaluate(async ({ w, s, e, n }) => {
           const { tiles } = await KonjakuLand.createReadLandArea(KonjakuGsiLandCover.createGsiLandCover({ ...Konjaku, tilesUrl: Konjaku.GSI }).readWithin)({ northWest: { lon: w, lat: n }, southEast: { lon: e, lat: s } });
           return { totalTiles: [tiles.ok, tiles.absent, tiles.unreachable],
-            text: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
-            fraction: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
-            remark: document.getElementById("aroundNote").textContent.trim(),
+            text: document.getElementById("aroundMiss").textContent || document.getElementById("timeMiss").textContent,
+            fraction: [...document.querySelectorAll("#shares li")].map((e) => e.querySelector(".pc").textContent + e.querySelector(".nm").textContent.replace("（ここ）", "")),
+            isHeadHidden: document.getElementById("aroundHead").hidden, remark: document.getElementById("aroundNote").textContent.trim(),
             horizontalOverflow: document.documentElement.scrollWidth - innerWidth };
         }, areaAround(lon, lat));
         must(r.totalTiles.join() === totalTiles.join(), `狙った応答になっていない（⚠ この検査が何も見ていない）: ${r.totalTiles}`);
@@ -346,7 +340,7 @@ const areaPixels = (lon, lat) => {
           must(r.fraction.join() === "74%田,26%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.fraction}`);
           must(/で数えた [\d,]+ 画素の割合/.test(r.remark), `割合に分母が無い: ${r.remark}`);
         } else {
-          must(r.text === text, `一帯の字が違う: ${r.text}`);
+          must(r.text === text && r.isHeadHidden === isSaidOnce, `一帯の字か、小見出しの出方が違う: ${JSON.stringify(r)}`);
           must(!r.fraction.length && !r.remark, `割合が出ている: ${r.fraction} ／ ${r.remark}`);
         }
         must(r.horizontalOverflow <= 0, `横に ${r.horizontalOverflow}px あふれている`);
@@ -375,7 +369,7 @@ const areaPixels = (lon, lat) => {
       ["地点がタイルの角のすぐそば", 35.65730, 139.79553, riceFieldColor, waterColor, false, null, null],
       ["北の土地（1 度の幅が違う）", 43.0621, 141.3544, riceFieldColor, waterColor, false, null, null],
       ["範囲の中には色が無く、外にだけある", 35.6553, 139.7967, colorless, riceFieldColor, false, null,
-        "この地図では、この場所に色が付いていません"],
+        "明治期の地図では、この場所に色が付いていません"],
       ["読めないタイルに、範囲が 1 画素も掛からない", 35.6553, 139.7944, riceFieldColor, waterColor, true, 0, null],
       ["読めないタイルに、範囲が 1 画素だけ掛かる", 35.6553, 139.79442, riceFieldColor, waterColor, true, 1, part],
     ]) {
@@ -405,10 +399,10 @@ const areaPixels = (lon, lat) => {
         async check(page) {
           must(Math.abs(frame.area / 960000 - 1) < 0.01, `見る範囲が 1.2km × 0.8km でない: ${frame.area}`);
           must(fits === null || frame.overflows === fits, `端に掛かる画素が狙いと違う（⚠ この検査が何も見ていない）: ${frame.overflows}`);
-          await waitFor(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
+          await waitFor(page, text && !fits ? () => !document.getElementById("timeMiss").hidden : () => !document.getElementById("around").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
           const r = await page.evaluate(() => ({
-            text: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
-            fraction: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")).join(),
+            text: document.getElementById("aroundMiss").textContent || document.getElementById("timeMiss").textContent,
+            fraction: [...document.querySelectorAll("#shares li")].map((e) => e.querySelector(".pc").textContent + e.querySelector(".nm").textContent.replace("（ここ）", "")).join(),
             remark: document.getElementById("aroundNote").textContent.trim() }));
           if (text) must(r.text === text && !r.fraction, `字か割合が違う: ${JSON.stringify(r)}`);
           else {
@@ -436,7 +430,7 @@ const areaPixels = (lon, lat) => {
     const denominator = (n) => `約 1.2km × 0.8km で数えた ${n.toLocaleString()} 画素の割合です。`;
     const respond = (status) => (route) => route.fulfill({ status, body: "",
       headers: { "access-control-allow-origin": "*" } });
-    const likeThis = "明治期、この一帯はどうだったか";
+    const likeThis = null;   // 割合の 1 文。割合の、いちばん上の行と同じ数を言う
     // [場合, 範囲の中の i 番めの画素の色, 範囲の外の色, 左端の列のタイルの応答（null は塗る）, 見出し, 割合, 注]
     for (const [name, color, outside, end, heading, fraction, remark] of [
       ["堤防がいちばん多くても、1 位にしない", (i) => i < width * 100 ? leveeItem : i < width * 160 ? water : riceField, riceField, null,
@@ -445,13 +439,13 @@ const areaPixels = (lon, lat) => {
       ["堤防が 1 画素だけでも、外したと言う", (i) => i ? riceField : leveeItem, riceField, null, likeThis, ["100%田"], denominator(count - 1) + leveeText],
       ["堤防が無ければ、何も言わない", () => riceField, riceField, null, likeThis, ["100%田"], denominator(count)],
       ["堤防が範囲の外にだけあるときも、何も言わない", () => riceField, leveeItem, null, likeThis, ["100%田"], denominator(count)],
-      ["0.5% に満たない区分の数に、堤防を入れない", (i) => i < 5 ? leveeItem : i < 10 ? water : riceField, riceField, null, likeThis, ["100%田"],
+      ["0.5% に満たない区分の数に、堤防を入れない", (i) => i < 5 ? leveeItem : i < 10 ? water : riceField, riceField, null, likeThis, ["99%田"],
         denominator(count - 5) + "0.5% 未満の 1 区分は、省いています。" + leveeText],
       // 切る所と、断りの字の数が合っていること。前は 0.5% で切り、字は「1%」だった
       ["ちょうど 0.5% からは出し、断りを言わない", (i) => i < Math.ceil(count * 0.005) ? water : riceField, riceField, null, likeThis,
         ["99%田", "1%河川・湖沼・海面"], denominator(count)],
       ["0.5% に 1 画素足りなければ出さず、0.5% と言う", (i) => i < Math.ceil(count * 0.005) - 1 ? water : riceField, riceField, null, likeThis,
-        ["100%田"], denominator(count) + "0.5% 未満の 1 区分は、省いています。"],
+        ["99%田"], denominator(count) + "0.5% 未満の 1 区分は、省いています。"],
       // **地図は読めている。**「範囲の外です」「色が付いていません」と言わない
       ["堤防だけで、ほかに色が無い", (i) => i < width * 3 ? leveeItem : noColor, noColor, null, onlyText, [], ""],
       ["堤防だけで、404 のタイルが混じる", (i) => i % width > width - 9 ? leveeItem : noColor, noColor, 404, onlyText, [], ""],
@@ -484,16 +478,16 @@ const areaPixels = (lon, lat) => {
               transparentPixels: 0, unknownPixels: 0, tiles: { ok: 9, absent: 0, unreachable: 0 } } })]);
         },
         async check(page) {
-          await waitFor(page, () => !document.getElementById("aroundFold").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
+          await waitFor(page, () => !document.getElementById("around").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
           const r = await page.evaluate(() => ({
-            heading: (document.getElementById("aroundMiss").textContent.replace(/^明治期の一帯: /, "") || document.getElementById("aroundLead").textContent).trim(),
-            fraction: [...document.querySelectorAll("#shares li")].map((e) => e.textContent.trim().replace(/\s+/g, "")),
+            heading: (document.getElementById("aroundMiss").textContent || document.getElementById("aroundLead").textContent.replace("\u00a0", " ")),
+            fraction: [...document.querySelectorAll("#shares li")].map((e) => e.querySelector(".pc").textContent + e.querySelector(".nm").textContent.replace("（ここ）", "")),
             remark: document.getElementById("aroundNote").textContent.trim(),
             key: Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length,
             horizontalOverflow: document.documentElement.scrollWidth - innerWidth }));
           must(!end || edgeCount, "端のタイルを頼んでいない（⚠ この検査が何も見ていない）");
           must(r.key === 1, `前の控えと鍵が違う（⚠ この検査が何も見ていない）: ${r.key}`);
-          must(r.heading === heading, `見出しが違う: ${r.heading}`);
+          must(r.heading === (heading ?? `まわり約 1.2km × 0.8km も、${parseInt(fraction[0])}% が 田 でした`), `最初の 1 文が違う: ${r.heading}`);
           must(r.fraction.join() === fraction.join(), `割合が違う: ${r.fraction}`);
           must(r.remark === remark, `分母か断りが違う: ${r.remark}`);
           must(r.horizontalOverflow <= 0, `横に ${r.horizontalOverflow}px あふれている`);
@@ -515,19 +509,19 @@ const areaPixels = (lon, lat) => {
     const f = document.getElementById("photoThen"), win = f?.querySelector(".frame__win");
     if (!win) return { isBlank: true };
     const w = win.getBoundingClientRect(), x = w.left + w.width / 2, y = w.top + w.height / 2;
-    const onPoint = [...f.querySelectorAll("img")].find((i) => { const r = i.getBoundingClientRect(); return r.left <= x && x < r.right && r.top <= y && y < r.bottom; });
-    return { year: f.querySelector(".frame__y").textContent.trim(), pressed: document.querySelector('.photo__era[aria-pressed="true"]')?.textContent, buttons: document.querySelectorAll(".photo__era").length,
-      image: !!onPoint?.complete && onPoint.naturalWidth > 0, arrived: onPoint?.dataset.arrived === "", dashed: getComputedStyle(win).borderTopStyle === "dashed",
+    const colors = f.querySelector('[data-layer="paint"] canvas'), onPoint = [...f.querySelectorAll("img")].find((i) => { const r = i.getBoundingClientRect(); return r.left <= x && x < r.right && r.top <= y && y < r.bottom; });
+    return { year: f.querySelector(".frame__y").textContent.trim(), pressed: document.querySelector('.photo__era[aria-pressed="true"] .photo__year')?.textContent, buttons: document.querySelectorAll("button.photo__era").length,
+      image: colors ? colors.getContext("2d").getImageData(colors.width / 2, colors.height / 2, 1, 1).data[3] > 0 : !!onPoint?.complete && onPoint.naturalWidth > 0, arrived: onPoint?.dataset.arrived === "", dashed: getComputedStyle(win).borderTopStyle === "dashed",
       windowText: [...win.querySelectorAll("*")].filter((e) => !e.childElementCount && !e.closest(".frame__cite, .frame__y")).map((e) => e.innerText ?? "").join("").trim(),
       horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   };
   // 年代のボタンを端から押して、1 つずつ見る。heldYear は、絵を止めてある年代
   const inspectYears = async (page, heldYear = null) => {
     const frame = [];
-    for (const button of await page.locator(".photo__era:visible").all()) {
-      const year = await button.innerText();
+    for (const button of await page.locator("button.photo__era:visible").all()) {
+      const year = await button.locator(".photo__year").innerText();
       await button.click();
-      frame.push(await waitUntil(() => page.evaluate(visibleFrame), (w) => w.year === year && w.image === (year !== heldYear) && w.dashed === !w.image, { label: `${year}の枠` }));
+      frame.push(await waitUntil(() => page.evaluate(visibleFrame, "photoThen"), (w) => w.year === year && w.image === (year !== heldYear) && w.dashed === !w.image, { label: `${year}の枠` }));
     }
     return { frame, horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) };
   };
@@ -550,13 +544,13 @@ const areaPixels = (lon, lat) => {
       letThrough();
       await waitFor(page, () => !document.querySelector("#photoThen.frame--none"), "遅れて届く絵の枠");
       const after = await inspectYears(page);
-      must(after.frame.length === 9, `枠が 9（明治期・7 年代・現在）でない: ${after.frame.length}`);
+      must(after.frame.length === 8, `枠が 8（明治期・7 年代）でない: ${after.frame.length}`);
       verifyFrame(after);
       const years = after.frame.map(({ year }) => year);
       await drawn.check("年代を替える間の枠", sameOnceShown((now) => {
         must(years.includes(now.year), `年代に無い年: ${now.year}`);
         must(now.year === now.pressed, `押した年代と、枠の年が違う: ${now.pressed} ／ ${now.year}`);
-        must(now.buttons === 9, `年代のボタンが 9 つでない: ${now.buttons}`);
+        must(now.buttons === 8, `年代のボタンが 8 つでない: ${now.buttons}`);
         // 絵が届くまでは、絵の無い枠で、字も無い。届いたら、終わりと同じ
         if (!(now.dashed && !now.windowText && !now.arrived)) verifyFrame({ frame: [now], horizontalOverflow: now.horizontalOverflow });
         else must(now.horizontalOverflow <= 0, `横に ${now.horizontalOverflow}px あふれている`);
@@ -571,8 +565,8 @@ const areaPixels = (lon, lat) => {
   // **地点の画素は、住所の緯度・経度と絵の URL から、ここで計算する**（画面の印付けを借りない）。
   // **1 度ひらいて、幅だけを変えていく**（回転や窓の大きさを変えたときも合うこと）。
   const markOffset = ([worldX, worldY]) => {   // 段 0 のタイルの位置。段 z では 2 の z 乗倍
-    const pressed = document.querySelector('.photo__era[aria-pressed="true"]')?.textContent, buttons = document.querySelectorAll(".photo__era").length;
-    return { pressed, buttons, frame: [...document.querySelectorAll(".frame")].filter((f) => f.checkVisibility() && f.querySelector("img")).map((f) => {
+    const pressed = document.querySelector('.photo__era[aria-pressed="true"] .photo__year')?.textContent, buttons = document.querySelectorAll("button.photo__era").length;
+    return { pressed, buttons, frame: [...document.querySelectorAll(".frame")].filter((f) => f.checkVisibility() && f.querySelector('[data-layer="photo"] img')).map((f) => {
       const win = f.querySelector(".frame__win"), w = win.getBoundingClientRect();
       const mark = win.querySelector(".me").getBoundingClientRect(), markX = mark.left + mark.width / 2, markY = mark.top + mark.height / 2;
       const imageList = [...f.querySelectorAll("img")].map((i) => {
@@ -588,9 +582,9 @@ const areaPixels = (lon, lat) => {
           && Math.min(...imageList.map((e) => e.r.top)) <= w.top + 1 && Math.max(...imageList.map((e) => e.r.bottom)) >= w.bottom - 1 };
     }) };
   };
-  const frameCount = 9;
+  const frameCount = 8;   // 7 年代と、現在
   CASES.push(withFakeLand(createToyosu(), {
-    name: "深掘りの空中写真: 真ん中の印が、どの幅でもその地点に重なる（9 つの枠）",
+    name: "深掘りの空中写真: 真ん中の印が、どの幅でもその地点に重なる（8 つの枠）",
     path: "/about", origin: NEXT_BASE, viewport: { width: 320, height: 667 },
     async check(page, _requests, replies) {
       const [lat, lon] = TOYOSU.slice(3).split(",").map(Number), worldPosition = tilePosition(lon, lat, 0);
@@ -609,7 +603,7 @@ const areaPixels = (lon, lat) => {
         await page.setViewportSize({ width, height: 667 });
         await replies.waitForEnd();
         const perYear = new Map();
-        const click = await page.locator(".photo__era:visible").all();
+        const click = await page.locator("button.photo__era:not(.photo__era--colors)").all();
         let count = 0;   // 同時に見えている枠の数
         for (const b of click.length ? click : [null]) {
           await b?.click();

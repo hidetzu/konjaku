@@ -21,7 +21,7 @@ const placeKey = (element) => {
 const createRetryRow = (root, { readUnread, onRetry, announce }) => {
   const $ = (selector) => root.querySelector(selector), readFocus = () => root.ownerDocument.activeElement;
   const row = $("#retry"), buttonEl = $("#retryButton"), hint = $("#retryHint"), wait = $("#retryWait");
-  const headingOf = (section) => (section === "head" ? $("#gloss") : $(`${SECTIONS[section]} > h2`));
+  const headingOf = (section) => (section === "head" ? $("#gloss") : $(`${SECTIONS[section]} :is(h2, h3)`));
   let place = null;   // ボタンを置いた節。無ければ null
 
   const press = async () => {

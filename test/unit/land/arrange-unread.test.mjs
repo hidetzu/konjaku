@@ -26,7 +26,7 @@ test("読めなかった物ごとに、どの節を数え、何を調べ直す�
     [{ landform: cut, border: cut }, "head,near", "landform,border"],
     [{ landform: createAnswer({ value: {}, errorCode: "noConnection" }) }, "why", "landform"],
     [{ landCover: cut }, "time", "landCover"],
-    [{ landCover: cut, area: areaOf(cut) }, "time,near", "landCover,area"],
+    [{ landCover: cut, area: areaOf(cut) }, "time", "landCover,area"],
     [{ photoHistory: erasOf([photo, cut, none]) }, "time", "photoHistory"],
     [{ landCover: cut, photoHistory: erasOf([cut]) }, "time", "landCover,photoHistory"],
     [{ elevation: cut }, "why", "elevation"],
@@ -34,7 +34,7 @@ test("読めなかった物ごとに、どの節を数え、何を調べ直す�
     [{ soil: cut, forecast: none }, "ground", "soil"],
     [{ border: cut }, "near", "border"],
     [{ nearbyMonuments: { monuments: cut, radius: 5000 } }, "near", "nearbyMonuments"],
-    [{ area: areaOf(cut) }, "near", "area"],
+    [{ area: areaOf(cut) }, "time", "area"],
   ]) assert.deepEqual(judge(given), [sections, names, true], names);
 });
 

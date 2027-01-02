@@ -8,7 +8,7 @@ import { ERROR_CODE } from "../../domain/error-code.js";
 import { unreadEras } from "../../domain/past/photo-history.js";
 
 /**
- * @typedef {"head" | "time" | "why" | "ground" | "near"} Section  見出し・どう変わったか・なぜこうなった・地盤と揺れ・近くにあるもの
+ * @typedef {"head" | "time" | "why" | "ground" | "near"} Section  見出し・昔・土地の成り立ち・地盤と揺れ・近く
  * @typedef {"landform" | "landCover" | "photoHistory" | "elevation" | "soil" | "forecast" | "border" | "nearbyMonuments" | "area"} Name  答えの名
  */
 
@@ -33,7 +33,7 @@ const arrangeUnread = ({ landform, landCover, photoHistory, elevation, soil, for
     isUnread(forecast) && { name: "forecast", section: "ground", codes: [forecast?.errorCode] },
     (isLandformUnread || isUnread(border)) && { name: "border", section: "near", codes: [isLandformUnread ? landform.errorCode : border?.errorCode] },
     isUnread(nearbyMonuments.monuments) && { name: "nearbyMonuments", section: "near", codes: [nearbyMonuments.monuments.errorCode] },
-    area?.tiles.unreachable && { name: "area", section: "near", codes: [area.errorCode] },
+    area?.tiles.unreachable && { name: "area", section: "time", codes: [area.errorCode] },
   ].filter(Boolean);
   return {
     sections: [...new Set(unread.map(({ section }) => section))],

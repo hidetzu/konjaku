@@ -15,8 +15,8 @@ const HOST = "http://localhost/";
 // HTML に書いた物と、import でたどる物の全部。走る順
 const allOf = (page) => scriptsOf(read(page)).map((file) => `./${file}`);
 const ON_PAGE = allOf("saved.html"), BORROWED = allOf("deep.html").filter((src) => !ON_PAGE.includes(src));
-// 一覧の画面だけで使い、読み物は使わない物。上の帯のつなぎは、読み物の側も読む（一覧の中では呼ばない）
-const isScreenOnly = (src) => /^\.\/(?:pages\/(?!connect-header\.js$)|entries\/)|\/measure-send\.js$/.test(src);
+// 一覧の画面だけで使い、読み物は使わない物。上の帯のつなぎと、明暗の合図は、読み物の側も読む（一覧の中では呼ばない）
+const isScreenOnly = (src) => /^\.\/(?:pages\/(?!(?:connect-header|watch-page)\.js$)|entries\/)|\/measure-send\.js$/.test(src);
 // HTML の要素。src か href と、type だけを持つ
 const tagsOf = (page, selector) => [...read(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(selector.startsWith("script") ? /<script\b([^>]*)\bsrc="([^"]+)"/g : /<link rel="modulepreload"([^>]*)\bhref="([^"]+)"/g)]
   .map(([, rest, file]) => ({ getAttribute: () => file, type: rest.match(/\btype="([^"]+)"/)?.[1] ?? "" }));
@@ -105,7 +105,15 @@ const openList = async ({ brokenOnce, cutOnce, drawPage } = {}) => {
 const isMissing = (reader) => reader.shown?.className === "reader__miss";
 const pressAgain = (reader) => { const [said, again] = reader.shown.children; assert.match(said.textContent, /^いま、読み物を開けませんでした。/); again.click(); };
 
-for (const src of BORROWED) test(`読み物の部品が 1 つ読めなくても、もう一度押すと読み物が出る（${src}）`, async () => {
+// 下地の描き方。届かなければ、下地が画像に替わるだけ
+const BASEMAP_PARTS = ["./vendor/vector-tile-reader.js", "./map/basemap-vector.js"];
+for (const src of BASEMAP_PARTS) test(`下地の描き方が 1 つ届かなくても、読み物は、はじめから出る（${src}）`, async () => {
+  assert.ok(tagsOf("deep.html", "script").some((tag) => tag.getAttribute() === src), "借りていない（この検査が何も見ていない）");
+  const { asked, reader } = await openList({ brokenOnce: src });
+  assert.ok(await until(() => reader.shown?.isDoc && asked.includes(SWALE_TILE)), "読み物が資料を読みに行かない");
+});
+
+for (const src of BORROWED.filter((file) => !BASEMAP_PARTS.includes(file))) test(`読み物の部品が 1 つ読めなくても、もう一度押すと読み物が出る（${src}）`, async () => {
   const { page, asked, listeners, reader } = await openList({ brokenOnce: src });
   assert.ok(await until(() => isMissing(reader)), "読めなかったと言わない");
   pressAgain(reader);

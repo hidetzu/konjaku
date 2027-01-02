@@ -101,6 +101,7 @@ const visitPixels = (map, isWanted, visit) => {
  * @property {number} pixelCount  面の区分の画素の数
  * @property {number} noClassCount  色の無い画素の数
  * @property {number} unknownColorCount  凡例のどれでもない色の画素の数
+ * @property {number} totalCount  範囲の全部の画素の数。地図の無い所も入る
  */
 /**
  * 何枚かを並べた範囲の中の画素を数える。範囲の外は数えない。
@@ -121,7 +122,7 @@ const measureLandCover = (parts, { width, height }) => {
     shares: areas.map((area) => ({ ...area, ratio: area.pixelCount / pixelCount })),
     largest: areas.filter((area) => area.pixelCount === areas[0].pixelCount).map(({ landCover }) => landCover),
     lines: present.filter(({ landCover }) => landCover.isLine),
-    pixelCount, noClassCount: counts[NO_NUMBER], unknownColorCount: counts[UNKNOWN_NUMBER],
+    pixelCount, noClassCount: counts[NO_NUMBER], unknownColorCount: counts[UNKNOWN_NUMBER], totalCount: width * height,
   };
 };
 

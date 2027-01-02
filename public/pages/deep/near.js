@@ -1,4 +1,4 @@
-// くわしく画面の「近くにあるもの」── 土地の境目と、災害の碑と、この一帯の明治期。
+// くわしく画面の「近く」── 土地の境目と、災害の碑。
 //   小さい地図に番号で示し、下に同じ番号で、名前と、ここからの距離を言う。
 //   地図に入らない碑は「少し遠い碑」に畳む。
 //
@@ -13,18 +13,15 @@ import * as KonjakuArrangeNearby from "../../application/nearby/arrange-nearby.j
 import { createCreditLink } from "../../map/konjaku-map.js";
 import * as KonjakuNearMap from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
-import * as KonjakuEsc from "../../text/escape-html.js";
 import * as KonjakuLandNames from "../../text/land-names.js";
 import { tileCredit } from "../../text/map-credit.js";
 
 /** root は読み物の器。tilesUrl は地理院タイルの住所の頭。say・layImage は、読み物の節が一緒に使う道具 */
 const createNearSection = (root, { tilesUrl, say, layImage }) => {
-  const $ = (id) => root.querySelector(`#${id}`), { esc } = KonjakuEsc;
+  const $ = (id) => root.querySelector(`#${id}`);
   const nearSec = $("nearSec"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems");
   const borderNote = $("borderNote"), monLead = $("monLead"), nearFrom = $("nearFrom");
   const farFold = $("farFold"), farLead = $("farLead"), farItems = $("farItems"), farNote = $("farNote");
-  const aroundFold = $("aroundFold"), aroundLead = $("aroundLead"), aroundMiss = $("aroundMiss");
-  const sharesEl = $("shares"), aroundNote = $("aroundNote");
   const disasterNote = KonjakuAnswer.MONUMENT_NOTE;
   const numberedMap = { zoom: 16, width: 480, height: 360, margin: 24 };   // 東京で約 930m × 700m
 
@@ -100,32 +97,7 @@ const createNearSection = (root, { tilesUrl, say, layImage }) => {
     return li;
   };
 
-  // この一帯の明治期。点ではなく面で数える。
-  //   点は「ここは何だったか」、面は「まわりはどうだったか」。混ぜない。
-  const renderArea = (area) => {
-    aroundFold.hidden = true; say(aroundMiss, "");
-    if (!area) return;   // 取れなかったか、地球の端で範囲を作れない。黙る
-    // 1 枚も見ていなければ、「色が付いていません」と言わない
-    if (!Object.values(area.tiles).some(Boolean)) return;
-    // 読めないタイルがある／この地域では作られていない／土地の区分の画素が無い
-    const note = KonjakuAnswer.areaNote(area);
-    if (note) {
-      // 字は、答えの字の 1 か所から借りる。畳まずに言う。
-      //   読めなかったときの字は、自分で「明治期の地図」と名乗る。ほかの字は名乗らないので、頭に付ける。
-      say(aroundMiss, area.tiles.unreachable ? note : `明治期の一帯: ${note}`);
-      nearSec.hidden = false;
-      return;
-    }
-    aroundFold.hidden = false;
-    nearSec.hidden = false;
-    const view = KonjakuLandNames.toAreaView(area);
-    aroundLead.textContent = "明治期、この一帯はどうだったか";
-    sharesEl.innerHTML = view.rows.map(({ name, percent }) => `<li><span class="bar"><i style="width:${percent}%"></i></span>`
-      + `<span class="pc">${percent}%</span><span class="nm">${esc(name)}</span></li>`).join("");
-    aroundNote.textContent = KonjakuAnswer.areaCountNote(area, view);
-  };
-
-  return { renderPlaces, renderArea };
+  return { renderPlaces };
 };
 
 export { createNearSection };
