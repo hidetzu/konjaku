@@ -56,7 +56,7 @@ html{overflow-anchor:none}
 /* 消した所。場所の行と同じ箱に、消したことと「元に戻す」。 */
 .list__row--undo{align-items:center; justify-content:space-between; column-gap:var(--gap-row); padding:var(--gap-sub) var(--pad-md)}
 .list__undoNote{font-size:var(--text-xs); color:var(--ink)}
-.list__undo{min-width:var(--tap); margin-left:auto; --button-padding:0}
+.list__undo{min-width:var(--tap); margin-left:auto; --button-padding:0; --button-hover:transparent}
 .list__undo:hover{text-decoration:underline}
 .list__row :is(a,button):focus-visible{outline:2px solid var(--action); outline-offset:2px}
 /* 大きい字で狭いときは、「削除」を下の段へ送る。横に並べると、町名が 1 行に数字しか入らない。 */
@@ -129,9 +129,10 @@ html{overflow-anchor:none}
 }
 .code__way small{display:block; font-size:var(--text-xs2); font-weight:400; color:var(--ink-2)}
 #byCode small{color:inherit}
-.code__way[data-busy]::before{display:inline-block; left:0; margin-right:.375rem}
+.code__way[data-busy]::before{float:inline-start; margin:calc((1.5em - var(--button-mark)) / 2) calc(var(--button-mark) * -1) 0 0}
 .code__copy{margin:0 auto}
-.code__back{display:block; --button-padding:0; font-size:var(--text-body)}
+.code__back{display:block; --button-padding:0; --button-hover:transparent; font-size:var(--text-body)}
+.code__back:hover{text-decoration:underline}
 .code__said{margin:0; font-size:var(--text-xs); color:var(--ink); line-height:1.5}
 .code__said:not(:empty){margin-bottom:var(--gap-row)}
 .code__close{width:100%; margin-top:var(--gap-sub)}
