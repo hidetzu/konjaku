@@ -6,7 +6,7 @@
    見た目の向きは変わらない。端末の設定に従うのは前と同じ。 */
 :root{
   --read:38rem;              /* 読む行の幅。この画面だけが使う */
-  --page:57rem;              /* 写真や地図を横に並べるときの、中身の幅。帯も一緒に広がる（brand.css の .page） */
+  --page:67.5rem;             /* 写真や地図を横に並べるときの、中身の幅。帯も一緒に広がる（brand.css の .page） */
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -43,7 +43,7 @@ body{
 .retry__hint,.retry__wait{margin:0; font-size:var(--text-xs); line-height:1.6; color:var(--ink-3)}
 .retry__wait{color:var(--ink-2)}
 /* 調べ直したあと、焦点が移る所。キーボードで押したときだけ、枠が見える */
-.ans:focus-visible,.sec > h2:focus-visible,.retry__wait:focus-visible{outline:2px solid var(--action); outline-offset:2px}
+.ans:focus-visible,.sec :is(h2,h3):focus-visible,.retry__wait:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
 .sec{margin-top:2rem}
 
@@ -57,7 +57,7 @@ body{
 /* 節の印。その節がどの資料を読んでいるかを表す（飾りではない）。
    見出しの行の中に置くので、縦は 1px も増えない。字が主で、印は添え。 */
 .sec__icon{flex:none; color:var(--ink-3)}
-/* どう変わったか。この画面の主役。
+/* 昔。この画面の主役。
    明治期の地図 → 空中写真の年代 → いま を、時の流れの向きに並べる。
    1 枚ずつ切り替えるのではなく、並べる。切り替えると、前の絵を覚えていないと比べられない。 */
 .time__lead{margin:0 0 var(--gap-block); font-size:var(--text-body); color:var(--ink)}
@@ -92,7 +92,11 @@ body{
 
 /* 成り立ちと、地盤と揺れ。2 列に入る幅があるときだけ並べる。片方しか無ければ 1 列。 */
 .cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:0 2.5rem}
-.cols > .sec{max-width:var(--read)}
+.sub{max-width:var(--read)}
+.sub__head{display:flex; flex-wrap:wrap; align-items:baseline; gap:0 var(--gap-row); margin:var(--gap-block) 0 var(--gap-sub)}
+.sub__head h3{margin:0; font-size:var(--text-sm2); font-weight:700; line-height:1.6; color:var(--ink)}
+.sub__head .term{margin:0}
+#landSec:not(:has(.sub:not([hidden]))){display:none}   /* 言うことが 1 つも無ければ、見出しだけを残さない */
 
 /* 押すと開く 1 段。印は、開いているかどうかで替わる。 */
 .fold{border-top:1px solid var(--line)}

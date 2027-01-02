@@ -113,6 +113,12 @@ test("成り立ち: 片方を描き直しても、もう片方の要素は替わ
   assert.equal(rows().at(-1).textContent, "この地点の標高");
 });
 
+test("成り立ち: 節の見出しが言う名を、中で言わない。起こりうることは、中で名乗る", () => {
+  const { renderStory, rows } = openWhy();
+  renderStory({ value: "旧水部", why: "かつての水部", risk: "液状化", evidence: {}, artificial: null });
+  assert.deepEqual(rows().map((row) => row.children.filter(({ className }) => className === "why__k").map(({ textContent }) => textContent)), [[], ["起こりうること"]]);
+});
+
 test("成り立ち: 標高を読めなかった字は、読めたあとに残らない", () => {
   const { renderDetails, rows } = openWhy();
   renderDetails({ landCoverClass: null, elevation: null });

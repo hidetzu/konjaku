@@ -8,7 +8,7 @@ import { ERROR_CODE } from "../../domain/error-code.js";
 import { unreadEras } from "../../domain/past/photo-history.js";
 
 /**
- * @typedef {"head" | "time" | "why" | "ground" | "near"} Section  見出し・どう変わったか・なぜこうなった・地盤と揺れ・近くにあるもの
+ * @typedef {"head" | "time" | "why" | "ground" | "near"} Section  見出し・昔・土地の成り立ち・地盤と揺れ・近く
  * @typedef {"landform" | "landCover" | "photoHistory" | "elevation" | "soil" | "forecast" | "border" | "nearbyMonuments" | "area"} Name  答えの名
  */
 

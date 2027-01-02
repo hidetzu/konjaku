@@ -1,4 +1,4 @@
-// くわしく画面の「成り立ち」と、その下に添える、明治期の区分の説明と標高。
+// くわしく画面の「この土地の成り立ち」と、その下に添える、明治期の区分の説明と標高。
 // 成因と、起こりうること。どちらも国土地理院の記述そのもの。要約しない・言い換えない。
 //   risk が 0 字の区分がある。「無い」と言わず、「この区分には書かれていない」と言う。
 //
@@ -70,8 +70,8 @@ const createWhySection = (root, { fold }) => {
       const isRisk = r.type === "risk";
       if (r.isArtificial && isRisk) artificialRisk = r.heading;
       if (!r.heading) rows.push(refuse(r.sentence));
-      // 人工地形の名は、畳んだ見出しが言う。中でもう一度は言わない
-      else (r.isArtificial ? artificialNote : rows).push(appendTerm(r.isArtificial && !isRisk ? "" : r.heading, r.sentence, r.provider, isRisk ? "why--risk" : ""));
+      // 成り立ちの名は、節の見出しと、畳んだ見出しが言う。中でもう一度は言わない
+      else (r.isArtificial ? artificialNote : rows).push(appendTerm(isRisk ? r.heading : "", r.sentence, r.provider, isRisk ? "why--risk" : ""));
     }
     if (artificialNote.length) rows.push(fold(KonjakuAnswer.humanMadeLabel(landform.artificial)
       + (artificialRisk && `と、${artificialRisk}`), artificialNote, "artificial"));

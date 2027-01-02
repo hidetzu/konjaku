@@ -42,7 +42,7 @@ addCase("1 つの節だけなら、その節の終わりに、全部を読み終
     isSame(await page.evaluate(look), { box: "whySec", hasButton: false, active: "retryWait", said: "もう一度調べています", why: before.why }, "待っている");
     again.release(); await replies.waitForEnd();
     const after = await page.evaluate(look);
-    isSame(after, { box: null, active: "なぜこうなった", isRinged: true, said: "読み込めました" }, "読めた");
+    isSame(after, { box: null, active: "この土地の成り立ち", isRinged: true, said: "読み込めました" }, "読めた");
     must(after.why !== before.why && after.openFolds.length === 3, `標高が出ないか、開いた段が閉じた: ${JSON.stringify(after)}`);
     must(replies.countAsked("elevation.findAt") === 2 && replies.countAsked("ground") === 2, "標高のほかも頼んだか、標高を頼み直していない");
     return after.said;
@@ -62,7 +62,7 @@ addCase("2 つ以上の節なら、見出しの下に出る。待つあいだに
     const after = await page.evaluate(look);
     isSame(after, { box: "whySec", hasButton: true, active: year }, "標高だけ残った");
     must(replies.countAsked("landform.readAround") === 2 && counted.length === 1, `境目を頼み直していないか、${counted.length} 回数えた`);
-    must(after.said.includes("なぜこうなった"), `残った節の名を言わない: ${after.said}`);
+    must(after.said.includes("この土地の成り立ち"), `残った節の名を言わない: ${after.said}`);
     must(await page.locator("#gloss").textContent() !== heading, "明治期が読めたのに、見出しが前のまま");
     return after.said;
   });
@@ -86,7 +86,7 @@ CASES.push(withFakeLand({ places: [createPlace("甲の土地", HERE, { ...ALL_RE
     await replies.waitForEnd();
     await page.locator("#retryButton").click(); await replies.waitForEnd();
     isSame(await page.evaluate(look), { box: "whySec", active: "retryButton" }, "まだ読めない");
-    must((await page.evaluate(look)).said.includes("なぜこうなった"), "読み物の結果を、一覧の読み上げの所で言わない");
+    must((await page.evaluate(look)).said.includes("この土地の成り立ち"), "読み物の結果を、一覧の読み上げの所で言わない");
     const held = replies.hold("elevation");
     await page.locator("#retryButton").click();
     await page.locator("#listItems a", { hasText: "乙の町" }).click(); await replies.waitForEnd({ isHeldFine: true });
