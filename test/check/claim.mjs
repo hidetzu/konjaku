@@ -496,7 +496,7 @@ for (const f of htmlFiles) {
     }
     for (const re of hardcoded) { const m = text.match(re); if (m) failures.push(`${f} に直に書いてある: 「${m[0]}」`); }
   }
-  for (const [f, apiName] of [["pages/top.js", "photo"], ["pages/deep/photos.js", "photo"], ["pages/deep.js", "photoRecord"]])
+  for (const [f, apiName] of [["pages/top.js", "photo"], ["pages/top/past-photos.js", "photo"], ["pages/deep/photos.js", "photo"], ["pages/deep.js", "photoRecord"]])
     if (!(await readFile(join(PUB, f), "utf8")).includes(`KonjakuWords.${apiName}(`)) failures.push(`${f} が words.js の ${apiName} を使っていない`);
   if (seen < 20) failures.push(`${seen} 個しか見ていない（この検査が何も見ていない）`);
   failures.length ? bad(`空中写真の字が、words.js の 1 か所に無い・形が違う: ${failures.join(" ／ ")}`)
