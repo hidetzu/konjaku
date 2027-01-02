@@ -13,6 +13,8 @@ const ARCHIVE_URL = `${TILES}/optimal_bvmap-v1/optimal_bvmap-v1.pmtiles`;
 //   目次からタイルまでの 3〜4 回を合わせた時間では切らない。電波が弱くても進んでいるうちは待つ。
 //   切って画像へ戻すと、もっと多い量を同じ電波で読み直すことになる。
 const WAIT_MS = 4000;
+// 覚えておく枚数。いちばん広い画面（2560×1440）に映る 24 枚より多くする。少ないと、映っている枚まで忘れる。1 枚は、ほどくと平均 25KB なので、全部で 1MB ほど
+const KEEP_COUNT = 32;
 
 const failWith = (errorCode, message) => Object.assign(new Error(message), { errorCode });
 // 範囲で頼んだのに全部（200）が返るのは、断りではなく、形の違い
@@ -21,8 +23,8 @@ const toRangeStatusCode = (status) => (status < 400 ? ERROR_CODE.badResponse : t
 // Range で読む口。
 //   ブラウザの控えは使わない。鍵が URL だけなので 1 本ずつ待たされ、古い版と新しい版の切れ端も混ざる。
 //   ファイルは年に数回、丸ごと差し替わる。目次を読んだときの版と違えば、その中身は使わない。
-//   EtagMismatch を投げると、読む部品が目次から 1 回だけ読み直す。
-const createRangeReader = ({ EtagMismatch, fetch, timeoutSignal }) => ({
+//   EtagMismatch を投げると、読む部品が目次から 1 回だけ読み直す。onReplaced は、その前に呼ぶ。
+const createRangeReader = ({ EtagMismatch, fetch, timeoutSignal, onReplaced }) => ({
   getKey: () => ARCHIVE_URL,
   async getBytes(offset, length, signal, previousVersion) {
     const deadline = timeoutSignal(WAIT_MS);
@@ -35,11 +37,36 @@ const createRangeReader = ({ EtagMismatch, fetch, timeoutSignal }) => ({
     const version = response.headers.get("etag") ?? response.headers.get("last-modified");
     // 版が分からないと、差し替わったことに気づけず、別の所の絵を出しうる
     if (!version) throw failWith(ERROR_CODE.badResponse, "no version");
-    if (previousVersion && version !== previousVersion) throw new EtagMismatch("archive was replaced");
+    if (previousVersion && version !== previousVersion) { onReplaced(); throw new EtagMismatch("archive was replaced"); }
     try { data = await response.arrayBuffer(); } catch (error) { throw failWith(toExceptionCode(error), error.message); }
     return { data, etag: version };
   },
 });
+
+// 読んだ枚を覚える口。同じ枚は、待っているあいだも、読めたあとも、もう一度は頼まない。
+//   読めなかった枚は覚えない。「無い」も覚えない。目次に無いと分かるだけで、頼む物が無い。
+//   多すぎれば、いちばん長く使っていない枚から忘れる。まだ待っている枚は、数えず、忘れない。
+const rememberTiles = (readOnce) => {
+  const tiles = new Map(), readable = new Set();   // tiles の並びは、使った順
+  return {
+    read(...at) {
+      const key = at.join("/");
+      let reading = tiles.get(key);
+      if (!reading) {
+        reading = readOnce(...at).then((answer) => {
+          if (tiles.get(key) !== reading) return answer;   // 待つあいだに、全部を忘れた
+          if (answer.state !== "ok") { tiles.delete(key); return answer; }
+          readable.add(key);
+          if (readable.size > KEEP_COUNT) { const oldest = [...tiles.keys()].find((name) => readable.has(name)); tiles.delete(oldest); readable.delete(oldest); }
+          return answer;
+        });
+      }
+      tiles.delete(key); tiles.set(key, reading);   // 入れ直して、いちばん新しい物にする
+      return reading;
+    },
+    forgetAll() { tiles.clear(); readable.clear(); },
+  };
+};
 
 /**
  * vectorReader は、地図のファイルを読む外の部品で、渡さなければ、先に読み込んである物を使う。届いていなければ、どの 1 枚も「読めない」。
@@ -47,19 +74,20 @@ const createRangeReader = ({ EtagMismatch, fetch, timeoutSignal }) => ({
  * @returns {import("../../domain/land/land-repository.js").BasemapRepository}
  */
 const createGsiBasemap = ({ vectorReader = globalThis.VTRead, fetch = (...args) => globalThis.fetch(...args), timeoutSignal = (ms) => AbortSignal.timeout(ms) } = {}) => {
-  const archive = vectorReader ? new vectorReader.PMTiles(createRangeReader({ EtagMismatch: vectorReader.EtagMismatch, fetch, timeoutSignal })) : null;
+  const archive = vectorReader ? new vectorReader.PMTiles(createRangeReader({ EtagMismatch: vectorReader.EtagMismatch, fetch, timeoutSignal, onReplaced: () => remembered.forgetAll() })) : null;
+  const remembered = rememberTiles(async (z, x, y) => {
+    if (!archive) return createAnswer({ errorCode: ERROR_CODE.badResponse });
+    try {
+      const tile = await archive.getZxy(z, x, y);
+      return createAnswer(tile ? { value: new Uint8Array(tile.data) } : { errorCode: ERROR_CODE.notFound });
+    } catch (error) {   // わけの無い例外は、届いた中身が地図のファイルでなかったということ
+      return createAnswer({ errorCode: error.errorCode ?? ERROR_CODE.badResponse, evidence: { message: error.message } });
+    }
+  });
   return {
     urlAt: (z, x, y) => `${TILES}/pale/${z}/${x}/${y}.png`,
     preload() { archive?.getHeader().catch(() => {}); },   // 読めなければ、タイルを読むときに分かる
-    async readTile(z, x, y) {
-      if (!archive) return createAnswer({ errorCode: ERROR_CODE.badResponse });
-      try {
-        const tile = await archive.getZxy(z, x, y);
-        return createAnswer(tile ? { value: new Uint8Array(tile.data) } : { errorCode: ERROR_CODE.notFound });
-      } catch (error) {   // わけの無い例外は、届いた中身が地図のファイルでなかったということ
-        return createAnswer({ errorCode: error.errorCode ?? ERROR_CODE.badResponse, evidence: { message: error.message } });
-      }
-    },
+    readTile: remembered.read,
   };
 };
 
