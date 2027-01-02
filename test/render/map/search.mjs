@@ -144,7 +144,7 @@ for (const [name, viewport, hasTouch, isFocused] of [["指。検索のすぐあ�
 const NOT_FOUND = "その名前では見つかりませんでした";
 const watchVoice = (page) => page.evaluate(() => { const spoken = window.spoken = []; new MutationObserver((changes) => { for (const { addedNodes } of changes) for (const node of addedNodes) spoken.push(node.textContent); }).observe(document.getElementById("voice"), { childList: true }); });
 const countNotFound = (page) => page.evaluate((text) => window.spoken.filter((one) => one === text).length, NOT_FOUND);
-for (const viewport of [SP, PC]) CASES.push(withFakeLand({ places: PLACES, addresses: ADDRESSES }, {
+for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) CASES.push(withFakeLand({ places: PLACES, addresses: ADDRESSES }, {
   name: `検索で見つからないことは、画面に出さず、読み上げだけで言う。候補は、検索欄に重ならない（幅 ${viewport.width}）`, path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport,
   async check(page, _requests, replies) {
     await waitAnswer(page); await replies.waitForEnd(); await watchVoice(page);
