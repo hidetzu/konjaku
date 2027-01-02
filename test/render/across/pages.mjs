@@ -249,7 +249,7 @@ for (const [name, path] of [["場所なし", "/"], ["場所つきのリンク", 
     });
     // **場所つきのリンクを新しく開いたら、リンクの場所が勝つ**
     const link = await reopen(page, () => page.goto(`${NEXT_BASE}/?${URAYASU}`));
-    must(isSamePlace(link, { lat: 35.6536, lon: 139.9021 }) && await sourceLabel(page) === "link",
+    must(isSamePlace(link, { lat: 35.6536, lon: 139.9021 }) && await sourceLabel(page) === "opened",
       `場所つきのリンクを開いたのに、覚えていた場所が出た（${link.lat.toFixed(5)},${link.lon.toFixed(5)}）`);
     return "3 通りとも同じ場所・リンクを開くとリンクの場所";
   },
@@ -258,14 +258,16 @@ for (const [name, path] of [["場所なし", "/"], ["場所つきのリンク", 
 {
   const requests = [];
   CASES.push({
-    // 地図を動かしただけでは、動かした先の場所は配信元に届かない（`public/privacy.html` も、届くときに挙げていない）。
-    //   **覚えるようにしても、変わらないこと。**
-    name: "選んだ場所を覚えても、⚠ 配信元への要求に座標が載らず、⚠ 計測の入口も変わらない",
+    // 場所と見かたは URL に入るので、ページを読み直したときと、そのあとの読み込みの Referer で、配信元に届く。
+    //   計測には、どちらも載せない。データを読む URL と本文にも、場所は載せない。
+    name: "場所と見かたを選んでも、計測には場所も見かたも Referer も載らず、入口も変わらない。データを読む URL にも場所は載らない",
     path: "/", origin: NEXT_BASE, viewport: SP,
     setup: (page) => { requests.length = 0; page.on("request", (r) => requests.push(r)); },
     async check(page) {
       const selected = await chooseOnMap(page);
+      await toFormation(page);
       await reopen(page, () => page.reload());
+      must(/[?&]mode=land/.test(page.url()), "URL に見かたが無い（この検査が何も見ていない）");
       await reopen(page, async () => {
         await page.locator("#star").click(); await page.waitForURL(/\/saved/);
         await page.locator("#phoneBack").click(); await page.waitForURL((u) => u.pathname === "/");
@@ -275,15 +277,16 @@ for (const [name, path] of [["場所なし", "/"], ["場所つきのリンク", 
       const toSelf = requests.filter((r) => new URL(r.url()).origin === NEXT_BASE);
       must(toSelf.length > 20, `自分宛ての要求が ${toSelf.length} 本しか無い`);
       const lat = selected.lat.toFixed(3), lon = selected.lon.toFixed(3);
-      for (const r of toSelf) {
-        const all = decodeURIComponent(r.url()) + JSON.stringify(await r.allHeaders()) + (r.postData() ?? "");
-        must(!all.includes(lat) && !all.includes(lon) && !/[?&]ll=/.test(all),
-          `配信元への要求に座標が載っている: ${all.slice(0, 300)}`);
+      const carries = (text) => text.includes(lat) || text.includes(lon) || /[?&](ll|mode|sub|era)=/.test(text);
+      for (const r of toSelf.filter((r) => !r.isNavigationRequest())) {
+        const isMeasure = new URL(r.url()).pathname === "/api/events", { referer } = await r.allHeaders();
+        const all = decodeURIComponent(r.url()) + (isMeasure ? JSON.stringify(await r.allHeaders()) : "") + (r.postData() ?? "");
+        must(!carries(all) && !(isMeasure && referer), `場所か見かたが載っている: ${all.slice(0, 300)}`);
       }
       const entry = toSelf.filter((r) => new URL(r.url()).pathname === "/api/events")
         .map((r) => JSON.parse(r.postData())).filter((b) => b.event_type === "map_opened").map((b) => b.entry_point);
       must(entry.join() === "default,map,map,map", `計測の入口が違う: ${entry.join()}`);
-      return `自分宛て ${toSelf.length} 本に座標なし・入口は ${entry.join(" → ")}`;
+      return `計測にも、データを読む URL にも座標なし（自分宛て ${toSelf.length} 本）・入口は ${entry.join(" → ")}`;
     },
   });
 }
@@ -355,11 +358,13 @@ CASES.push({
 
 // ---- 保存した場所の一覧との行き来 ----
 CASES.push({
-  name: "一覧から開いた場所は「保存した場所」と名乗り、同じリンクを直に開くと「共有リンクの場所」。計測の入口は変えない",
+  name: "一覧から開いた場所は「保存した場所」と名乗り、同じリンクを直に開くと「リンクで開いた場所」、共有の印が在れば「共有リンクの場所」。計測の入口は、印の無いリンクだけ空",
   path: "/about", origin: NEXT_BASE, viewport: SP,
   check: (page) => viewInTab(page, async ({ open, map }) => {
     const sourceLabel = (t) => t.evaluate(() => document.getElementById("kickText").textContent);
-    const direct = await map("豊洲"); must(await sourceLabel(direct) === "共有リンクの場所", `直に開いたのに「${await sourceLabel(direct)}」`);
+    const direct = await map("豊洲"); must(await sourceLabel(direct) === "リンクで開いた場所", `直に開いたのに「${await sourceLabel(direct)}」`);
+    const shared = await open(`${new URL(direct.url()).pathname}?${TOYOSU}&from=share`); await waitAnswer(shared);
+    must(await sourceLabel(shared) === "共有リンクの場所", `共有の印が在るのに「${await sourceLabel(shared)}」`);
     const L = await open("/saved");
     const row = L.locator('#list a[href*="?ll="]:visible').first();
     const linkTarget = new URL(await row.getAttribute("href"), `${NEXT_BASE}/saved`);
@@ -378,7 +383,8 @@ CASES.push({
     must(isSamePlace(await answerPlace(L), before) && after.viewLink === "land" && after.heightMode === "hint" && await sourceLabel(L) === "保存した場所",
       `「← 地図」で、元の場所と見かたに戻らない: ${JSON.stringify(after)}・「${await sourceLabel(L)}」`);
     const button = (t) => [...new Set(t.isCounted.map((e) => e.entry_point).filter(Boolean))].join();
-    must(button(L) === button(direct) && button(direct), `計測の入口が違う: 一覧から「${button(L)}」 ／ 直に「${button(direct)}」`);
-    return `一覧から「保存した場所」・直に「共有リンクの場所」・入口はどちらも ${button(L)}`;
+    const opened = (t) => t.isCounted.filter((e) => e.event_type === "map_opened").length;
+    must(button(L) === "link" && button(shared) === "link" && button(direct) === "" && opened(direct) === 1, `計測の入口が違う: 一覧から「${button(L)}」 ／ 共有「${button(shared)}」 ／ 直に「${button(direct)}」（${opened(direct)} 回）`);
+    return "一覧から「保存した場所」・直に「リンクで開いた場所」・共有「共有リンクの場所」・入口は、直に開いたときだけ空";
   }),
 });

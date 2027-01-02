@@ -18,7 +18,7 @@ const TEXTS = [
 
 test("出すと決めた物ごとに、字が決まる", () => {
   for (const [note, text] of TEXTS) assert.equal(describeFindNote(note, "map"), text, JSON.stringify(note));
-  for (const [origin, text] of [["default", "東京・豊洲"], ["link", "共有リンクの場所"], ["saved", "保存した場所"], ["search", "検索した場所"], ["here", "いまいる場所"], ["hereEarlier", "現在地で選んだ場所"]])
+  for (const [origin, text] of [["default", "東京・豊洲"], ["link", "共有リンクの場所"], ["opened", "リンクで開いた場所"], ["saved", "保存した場所"], ["search", "検索した場所"], ["here", "いまいる場所"], ["hereEarlier", "現在地で選んだ場所"]])
     assert.equal(describeFindNote({ kind: "hereFailed" }, origin), `現在地を取得できませんでした。${text}を表示しています`);
 });
 

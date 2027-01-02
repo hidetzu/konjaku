@@ -64,15 +64,15 @@ const findVisit = ({ day, stored, previous }) => {
 /**
  * @typedef {import("./usage-lists.js").EntryPoint} EntryPoint
  * @typedef { { name: "page_load", page: import("./usage-lists.js").PageName, entryPoint: EntryPoint | null }
- *   | { name: "map_opened", entryPoint: EntryPoint }
+ *   | { name: "map_opened", entryPoint: EntryPoint | null }  null は、どこから来たか分からない
  *   | { name: "save_place" } | { name: "shared" }
  *   | { name: "border_judged", border: import("./usage-lists.js").BorderResult } } UsageEvent  凍らせた素のデータ
  */
 
 // 種類ごとの、持てる欄と、入れてよい値
 const FIELDS = new Map(Object.entries({
-  page_load: { page: PAGE_NAMES, entryPoint: [...ENTRY_POINTS, null] },
-  map_opened: { entryPoint: ENTRY_POINTS },
+  page_load: { page: PAGE_NAMES, entryPoint: [...ENTRY_POINTS, null, undefined] },   // undefined は、欄が無くてもよい
+  map_opened: { entryPoint: [...ENTRY_POINTS, null] },
   save_place: {},
   shared: {},
   border_judged: { border: Object.keys(BORDER_TEXTS) },
@@ -85,9 +85,9 @@ const createUsageEvent = (fields) => {
   if (!allowed || Reflect.ownKeys(fields).some((key) => key !== "name" && !Object.hasOwn(allowed, key))) return null;
   const event = { name: given.name };
   for (const [key, values] of Object.entries(allowed)) {
-    const value = given[key] ?? null;
+    const value = given[key];
     if (!values.includes(value)) return null;
-    event[key] = value;
+    event[key] = value ?? null;
   }
   return Object.freeze(event);
 };

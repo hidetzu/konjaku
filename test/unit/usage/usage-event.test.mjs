@@ -34,17 +34,17 @@ test("使われ方の一覧: いまの画面とサーバーの一覧と同じ", 
     [EXPECTED.EVENT_NAMES, EXPECTED.PAGE_NAMES, EXPECTED.ENTRY_POINTS, EXPECTED.REFERRERS, Object.values(EXPECTED.BORDER_TEXTS)]);
 });
 
-// 作れる 54 通り。[渡す欄, 送る出どころ, 送る metadata]
+// 作れる 55 通り。[渡す欄, 送る出どころ, 送る metadata]
 const EVENTS = [
   ...EXPECTED.PAGE_NAMES.flatMap((page) => [null, ...EXPECTED.ENTRY_POINTS].map((entryPoint) => [{ name: "page_load", page, entryPoint }, entryPoint, { page }])),
-  ...EXPECTED.ENTRY_POINTS.map((entryPoint) => [{ name: "map_opened", entryPoint }, entryPoint, null]),
+  ...[...EXPECTED.ENTRY_POINTS, null].map((entryPoint) => [{ name: "map_opened", entryPoint }, entryPoint, null]),
   [{ name: "save_place" }, null, null],
   [{ name: "shared" }, null, null],
   ...Object.entries(EXPECTED.BORDER_TEXTS).map(([border, text]) => [{ name: "border_judged", border }, null, { border: text }]),
 ];
 
-test("送る中身: 54 通り × どこから来たか 7 つで、決めた字と、いまの画面が送る字の両方に、1 字も違わない", () => {
-  assert.equal(EVENTS.length, 54);
+test("送る中身: 55 通り × どこから来たか 7 つで、決めた字と、いまの画面が送る字の両方に、1 字も違わない", () => {
+  assert.equal(EVENTS.length, 55);
   for (const [fields, entryPoint, metadata] of EVENTS) for (const referrer of EXPECTED.REFERRERS) for (const visitId of [VISIT_ID, null]) {
     const event = createUsageEvent(fields), sent = JSON.stringify(toUsageBody(event, { visitId, referrer }));
     assert.deepEqual(plain(event), fields);
@@ -92,7 +92,7 @@ test("場所と自由な字: 丸ごと渡しても、種類の名を付けて渡
 });
 
 test("欄が足りないか、別の表の値なら、作れない", () => {
-  for (const fields of [{ name: "page_load" }, { name: "page_load", entryPoint: "map" }, { name: "map_opened" }, { name: "map_opened", entryPoint: null }, { name: "border_judged" },
+  for (const fields of [{ name: "page_load" }, { name: "page_load", entryPoint: "map" }, { name: "map_opened" }, { name: "map_opened", entryPoint: undefined }, { name: "border_judged" },
     { name: "border_judged", border: "遠い" }, { name: "map_opened", entryPoint: "saved" }, { name: "map_opened", entryPoint: "hereEarlier" }, { name: "detail_view" }, { name: "deep_accessed" }])
     assert.equal(createUsageEvent(fields), null, JSON.stringify(fields));
 });
@@ -112,8 +112,8 @@ test("読むたびに違う値を返す物を渡しても、確かめた値だ�
   assert.deepEqual(plain(event), { name: "map_opened", entryPoint: "map" });
 });
 
-test("場所の出どころ 7 つを、数える 5 つにまとめる。知らない物と、丸ごとの場所では、送る 1 件を作れない", () => {
-  const pairs = { default: "default", link: "link", saved: "link", map: "map", search: "search", here: "here", hereEarlier: "here" };
+test("場所の出どころ 8 つを、数える 5 つと「分からない」にまとめる。知らない物と、丸ごとの場所では、送る 1 件を作れない", () => {
+  const pairs = { default: "default", link: "link", opened: null, saved: "link", map: "map", search: "search", here: "here", hereEarlier: "here" };
   for (const [origin, entryPoint] of Object.entries(pairs)) {
     assert.equal(toEntryPoint(origin), entryPoint);
     assert.equal(createUsageEvent({ name: "map_opened", entryPoint: toEntryPoint(origin) }).entryPoint, entryPoint);

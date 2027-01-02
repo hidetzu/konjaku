@@ -1,5 +1,5 @@
 // 地図画面の、検索の検査。候補の出方と、選んだあとの動きを見る。
-import { NEXT_BASE, must } from "../lib.mjs";
+import { NEXT_BASE, must, pressTwice } from "../lib.mjs";
 import { belowMark } from "../lib-map.mjs";
 import { TOYOSU, SP, waitFor, waitAnswer, PC } from "../lib-page.mjs";
 import { LANDFORM, createPlace } from "../fake/land.mjs";
@@ -100,6 +100,24 @@ CASES.push(withFakeLand({ places: PLACES, addresses: ADDRESSES }, {
     must(typed === label, `候補を押したのに、窓の字が変わっていない: 窓「${typed}」／ 押したのは「${label}」`);
     must(!await page.isVisible(".search-box__list"), "候補の一覧が開いたまま");
     return `「古町」→「${label}」を押す → 窓も「${typed}」`;
+  },
+}));
+
+// 候補は、押すと消える。続けて押した 2 度目が、下の地図に当たって、選んだ場所から動いてはいけない
+CASES.push(withFakeLand({ places: PLACES, addresses: ADDRESSES }, {
+  name: "いちばん上の候補をすばやく 2 度押しても、選んだ場所のまま。あとから同じ所を押せば動く", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP, hasTouch: true,
+  async check(page, _requests, replies) {
+    await replies.waitForEnd();
+    await page.fill("#q", "金沢"); await page.press("#q", "Enter"); await replies.waitForEnd();
+    const box = await page.locator(".search-box__item").first().boundingBox(), at = [box.x + 60, box.y + box.height / 2];
+    const place = () => page.evaluate(() => new URL(document.getElementById("deepLink").href).searchParams.get("ll"));
+    await pressTwice(page, at, at, { isFinger: true, waitBetween: () => page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest("#map") && document.activeElement.id !== "q", at) });
+    await replies.waitForEnd();
+    const chosen = await place();
+    must(chosen === "35.65530,140.00000", `2 度目の押しで、選んだ場所から動いた: ${chosen}`);
+    await pressTwice(page, [at[0], at[1] + 100], at, { isFinger: true }); await replies.waitForEnd();
+    must(await place() !== chosen, "あとから押しても動かない（この検査が何も見ていない）");
+    return chosen;
   },
 }));
 

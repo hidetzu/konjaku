@@ -4,6 +4,8 @@
 //
 // 環境: ブラウザと Node。import で読む
 
+import { ERA_KEYS } from "../../domain/past/photo-history.js";
+
 /**
  * @typedef {"map" | "past" | "land" | "near"} ModeKey
  * @typedef {"landform" | "landCover" | "photos" | "monuments" | "walks"} SourceName
@@ -12,6 +14,7 @@
  * @property {Partial<Record<ModeKey, string>>} submodes  見かたごとに、最後に選んだサブモード。まだ選んでいなければ、欄が無い
  * @property {import("../../domain/past/photo-history.js").EraKey | null} eraKey  最後に選んだ写真の年代
  * @typedef {import("./place.js").Mode} ModeName  ボタンと、タブの覚えが使う名
+ * @typedef {{ mode?: string | null, sub?: string | null, era?: string | null }} ModeView  URL に書く字。era は、写真のときだけ
  */
 
 /** 画面に出せる物の全部。1 行に 1 つ。同じ見かたの中では、先の行が、はじめに出す物
@@ -60,6 +63,15 @@ const isPastName = (name) => rowsOf("past").some(({ submode }) => submode === na
 const toModeName = (selection) => (selection.mode === "past" ? findSubmode(selection) : selection.mode);
 /** @param {Selection} selection @param {ModeName} name @returns {Selection} */
 const selectByModeName = (selection, name) => (isPastName(name) ? selectSubmode(selection, "past", name) : selectMode(selection, name));
+/** URL に書く字にする。地図なら空。「昔」の中は、選んであるときだけ書く。 @param {Selection} selection @returns {ModeView} */
+const toModeView = ({ mode, submodes: { [mode]: sub }, eraKey }) =>
+  mode === "map" ? {} : { mode, ...(sub && { sub }), ...(sub === "photo" && eraKey && { era: eraKey }) };
+/** URL の字から、選んだ物にする。知らない見かたは地図、知らない中の物と年代は、無いのと同じ。 @param {ModeView} view @returns {Selection} */
+const selectByView = ({ mode, sub, era }) => {
+  if (!rowsOf(mode).length) return START_SELECTION;
+  const selection = isPastName(sub) && mode === "past" ? selectSubmode(START_SELECTION, mode, sub) : selectMode(START_SELECTION, mode);
+  return sub === "photo" && ERA_KEYS.includes(era) ? selectEra(selection, era) : selection;
+};
 /** そのボタンの見かたが読む取得先。 @param {ModeName} name @returns {SourceName[]} */
 const findReads = (name) => (isPastName(name) ? rowsOf("past").filter(({ submode }) => submode === name) : rowsOf(name)).flatMap(({ reads }) => reads);
 
@@ -80,5 +92,5 @@ const toModeStates = (availability = {}) => {
  * @param {Record<string, { state: string }>} states @returns {Record<string, "shown" | "waiting" | "gone">} */
 const toSeatStates = (states) => Object.fromEntries(Object.entries(states).map(([name, { state }]) => [name, state === ABSENT ? "gone" : state === PENDING ? "waiting" : "shown"]));
 
-export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, findReads, toModeStates, toSeatStates };
-globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, findReads, toModeStates, toSeatStates };   // 検査が、import を外して読むための橋
+export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, toModeView, selectByView, findReads, toModeStates, toSeatStates };
+globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, toModeView, selectByView, findReads, toModeStates, toSeatStates };   // 検査が、import を外して読むための橋

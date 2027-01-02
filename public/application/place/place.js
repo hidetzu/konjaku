@@ -9,16 +9,17 @@ import * as KonjakuPoint from "../../domain/point/point.js";
 
 /**
  * hereEarlier は、前に現在地で選んだ場所。いまもそこに居るとは言えない。
- * @typedef {"default" | "link" | "saved" | "map" | "search" | "here" | "hereEarlier"} Origin
+ * link は共有したリンク、opened は、その印の無いリンク。
+ * @typedef {"default" | "link" | "opened" | "saved" | "map" | "search" | "here" | "hereEarlier"} Origin
  * @typedef {{ readonly point: import("../../domain/point/point.js").Point, readonly origin: Origin }} Place
  * @typedef {"map" | "land" | "meiji" | "photo" | "near"} Mode  いま選べる見かたの名
  */
 
 // 計測に送る入口は 5 つ。覚えの from にも、この 5 つの字を書く
-const ENTRY_POINT_BY_ORIGIN = new Map([["default", "default"], ["link", "link"], ["saved", "link"], ["map", "map"], ["search", "search"], ["here", "here"], ["hereEarlier", "here"]]);
-const ENTRY_POINTS = new Set(ENTRY_POINT_BY_ORIGIN.values());
+const ENTRY_POINT_BY_ORIGIN = new Map([["default", "default"], ["link", "link"], ["opened", null], ["saved", "link"], ["map", "map"], ["search", "search"], ["here", "here"], ["hereEarlier", "here"]]);
+const ENTRY_POINTS = new Set([...ENTRY_POINT_BY_ORIGIN.values()].filter(Boolean));
 
-/** 計測に渡してよいのは、この返りだけ。場所は渡さない。 */
+/** 計測に渡してよいのは、この返りだけ。場所は渡さない。印の無いリンクは、どこから来たか分からないので、null。 */
 const toEntryPoint = (origin) => ENTRY_POINT_BY_ORIGIN.get(origin);
 
 /** 点が無いか、知らない origin なら null。 @returns {Place | null} */
@@ -29,17 +30,21 @@ const toEarlierOrigin = (origin) => (origin === "here" ? "hereEarlier" : origin)
 
 const TOYOSU = KonjakuPoint.createPoint({ lon: 139.7967, lat: 35.6553 });
 
+const pickView = ({ linkedMode = "map", linkedEraKey = null }) => ({ mode: linkedMode, eraKey: linkedEraKey });
 // 覚えの字から、使ってよい場所を取り出す。使わないとき、壊れているときは null。
-//   場所つきの URL を新しく開いたときは、URL の場所が勝つ。読み直しと「戻る」のときだけ、
-//   その URL を開いたあとに選んだ場所を出す。
-const recall = ({ remembered, linked, ll, navigationType, modeNames }) => {
+//   場所と見かたは、URL に在れば、いつも URL。読み直しか「戻る」で、覚えと同じ場所のときだけ、名乗りと、答えを出していたかを、覚えから取る。
+//   場所の無い URL では、場所も見かたも覚えから。
+const isContinuing = ({ navigationType }) => navigationType === "reload" || navigationType === "back_forward";
+const recall = (opening) => {
+  const { remembered, linked, modeNames } = opening;
   try {
     const v = JSON.parse(remembered), { state, point } = KonjakuPlaceArg.readPlace({ ll: `${v.lat},${v.lon}` });
     if (state !== "ok" || !ENTRY_POINTS.has(v.from)) return null;
-    const isContinuing = v.ll === ll && (navigationType === "reload" || navigationType === "back_forward");
-    if (linked.state !== "none" && !isContinuing) return null;
-    const origin = v.from === "link" && v.saved === true ? "saved" : toEarlierOrigin(v.from);
-    return { place: createPlace({ point, origin }), mode: modeNames.includes(v.mode) ? v.mode : "map", isAnswerOpen: v.open === true, isFromMemory: true };
+    const isSamePlace = linked.state === "ok" && isContinuing(opening) && KonjakuPlaceArg.placeLink(linked.point) === KonjakuPlaceArg.placeLink(point);
+    if (linked.state !== "none" && !isSamePlace) return null;
+    const origin = v.from === "link" && v.saved === true ? "saved" : v.from === "link" && v.opened === true ? "opened" : toEarlierOrigin(v.from);
+    const view = isSamePlace ? pickView(opening) : { mode: modeNames.includes(v.mode) ? v.mode : "map", eraKey: v.view?.era ?? null };
+    return { place: createPlace({ point, origin }), ...view, isAnswerOpen: v.open === true, isFromMemory: true };
   } catch { return null; }
 };
 
@@ -49,19 +54,22 @@ const recall = ({ remembered, linked, ll, navigationType, modeNames }) => {
  * @param {object} opening
  * @param {string | null} opening.remembered  覚えの字
  * @param {object} opening.linked  URL の場所（readPlace の答え）
- * @param {string} opening.ll  URL の場所の字のまま
+ * @param {boolean} [opening.isShared]  URL に、共有したリンクの印が在るか
+ * @param {Mode} [opening.linkedMode]  URL の見かた
+ * @param {string | null} [opening.linkedEraKey]  URL の写真の年代
  * @param {string} [opening.navigationType]  ブラウザの言う navigate・reload・back_forward
  * @param {string[]} opening.modeNames  いま選べる見かたの名
- * @param {boolean} opening.wasOnList  保存の一覧から来たか。同じ URL でも「共有リンクの場所」と言わない
- * @returns {{ place: Place, mode: Mode, isAnswerOpen: boolean, isFromMemory: boolean }}
+ * @param {boolean} opening.wasOnList  保存の一覧から来たか。同じ URL でも「リンクで開いた場所」と言わない
+ * @returns {{ place: Place, mode: Mode, eraKey: string | null, isAnswerOpen: boolean, isFromMemory: boolean }}
  */
 const decideStart = (opening) => recall(opening) ?? (opening.linked.state === "ok"
-  ? { place: createPlace({ point: opening.linked.point, origin: opening.wasOnList ? "saved" : "link" }), mode: "map", isAnswerOpen: true, isFromMemory: false }
-  : { place: createPlace({ point: TOYOSU, origin: "default" }), mode: "map", isAnswerOpen: false, isFromMemory: false });
+  ? { place: createPlace({ point: opening.linked.point, origin: opening.wasOnList && !isContinuing(opening) ? "saved" : opening.isShared ? "link" : "opened" }), ...pickView(opening), isAnswerOpen: true, isFromMemory: false }
+  : { place: createPlace({ point: TOYOSU, origin: "default" }), mode: "map", eraKey: null, isAnswerOpen: false, isFromMemory: false });
 
-/** 覚える字。前の版も読むので、欄の名も並びも変えない。ll は、開いた URL の場所の字。 */
-const serializeMemory = ({ place: { point: { lat, lon }, origin }, ll, mode, isAnswerOpen }) =>
-  JSON.stringify({ lat, lon, from: toEntryPoint(origin), ll, mode, open: isAnswerOpen, saved: origin === "saved" });
+/** 覚える字。前の版も読むので、前から在る欄の名も並びも変えない。ll は、URL に書いた場所の字。view は、URL に書いた見かた。 */
+const serializeMemory = ({ place: { point, origin }, mode, view, isAnswerOpen }) =>
+  JSON.stringify({ lat: point.lat, lon: point.lon, from: toEntryPoint(origin) ?? "link", ll: KonjakuPoint.formatPoint(point), mode, open: isAnswerOpen, saved: origin === "saved",
+    ...(origin === "opened" && { opened: true }), ...(view?.mode && { view }) });
 
 export { createPlace, toEntryPoint, toEarlierOrigin, decideStart, serializeMemory };
 globalThis.KonjakuPlace = { createPlace, toEntryPoint, toEarlierOrigin, decideStart, serializeMemory };   // まだ globalThis から引いている側（検査）のための橋

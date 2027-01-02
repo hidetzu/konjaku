@@ -57,7 +57,8 @@ const createOutsideReader = ({ fetch, timeoutMs, retry = null, clock = systemClo
     const fail = (errorCode, status = null) => createAnswer({ source, errorCode, evidence: { status } });
     let status = null, body;
     try {
-      const response = await fetch(url, { signal: clock.timeoutSignal(limitMs) });
+      // 開いている画面の URL には、選んだ場所が入る。それを載せない
+      const response = await fetch(url, { signal: clock.timeoutSignal(limitMs), referrerPolicy: "no-referrer" });
       status = response.status;
       if (!response.ok) return fail(await isNotFound(response) ? ERROR_CODE.notFound : toStatusCode(status), status);
       body = await response[as]();
