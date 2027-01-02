@@ -14,16 +14,14 @@ const toMissing = ({ state }) => (state === "unreachable" ? "unreachable" : "abs
 /**
  * 標高が 1 点も無ければ、value は null。absent は 5m おきの標高の資料の外、empty は測っていない所。
  * 一部を読めなければ partial。区分を読めなかったことは、profile.isComplete.landforms が持つ。
- * @param {{ elevations: Pick<import("../../domain/land/land-repository.js").ElevationRepository, "findAlong">, landforms: Pick<import("../../domain/land/land-repository.js").LandformRepository, "findAt"> }} ports
+ * @param {{ elevations: Pick<import("../../domain/land/land-repository.js").ElevationRepository, "findAlong">, landforms: Pick<import("../../domain/land/land-repository.js").LandformRepository, "findAlong"> }} ports
  * @returns {(point: import("../../domain/point/point.js").Point) => Promise<import("../../domain/answer.js").Answer<LandProfileReading>>}
  */
 const createAnswerLandProfile = ({ elevations, landforms }) => async (point) => {
   const points = sampleLandProfile(createEastWestLine(point)), places = points.map((sample) => sample.point), here = points[(points.length - 1) / 2].x;
   const found = await elevations.findAlong(places), { errorCode } = summarizeReads(found);
   if (!found.some(({ value }) => value !== null)) return createAnswer({ source: "elevation", ...(errorCode ? { errorCode } : { reason: "noValue" }) });
-  // 区分の地図は、1 枚ずつ頼む。並べて聞くと、3、4 枚を一度に頼む
-  const classes = [];
-  for (const place of places) { const answer = await landforms.findAt(place, "detailed"); classes.push(answer.value?.key ?? toMissing(answer)); }
+  const classes = (await landforms.findAlong(places, "detailed")).map((answer) => answer.value?.key ?? toMissing(answer));
   const profile = buildLandProfile({ points, here, heights: found.map((answer) => answer.value ?? toMissing(answer)), landforms: classes, isWater: (landform) => findLandType(landform) === "water" });
   return createAnswer({ source: "elevation", value: { profile, here }, errorCode });
 };

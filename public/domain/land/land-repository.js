@@ -14,6 +14,8 @@
  *   empty の reason: noClass（区分が付いていない）、unknownCode（表に無い番号）
  *   unreachable: 区分の表か、その 1 枚を読めない。わけは errorCode
  *   evidence: ok と empty のとき、tile（読んだ住所）、zoom、code（区分の番号。無ければ null）
+ * @property {(points: { lon: number, lat: number }[], detail: LandformDetail) => Promise<LandformAnswer[]>} findAlong  線に沿った点ごとの区分。渡した順。答えは findAt と同じ
+ *   1 枚ずつ順に、1 枚に 1 回だけ頼む。読めない枚が在っても、残りの枚は頼む。読めなかった枚に入る点は、全部 unreachable
  * @property {(landform: Landform) => Promise<Origin>} readOrigin  その区分の成り立ち
  * @typedef {{ why: string, risk: string }} Origin  成り立ちと、起こりうること。国土地理院の文のまま。risk は空のことがある
  * @property {(point: { lon: number, lat: number }) => Promise<LandformSurroundings>} readAround  その点の 1 枚と、まわりの 8 枚。詳しい地図

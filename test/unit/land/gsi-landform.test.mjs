@@ -63,6 +63,38 @@ for (const [name, tile, errorCode, status] of [["404 だけが「無い」", () 
   }
 });
 
+// 4 枚に掛かる線を、281 点で聞く
+const LINE = Array.from({ length: 281 }, (_, i) => ({ lon: POINT.lon - .0085 + .017 * i / 280, lat: POINT.lat })), LINE_TILES = [58215, 58216, 58217, 58218].map((x) => MAPS.detailed[0].replace("58217", x));
+test("線に沿って読む: 渡した順に、1 点ずつ聞いたのと同じ答え。1 枚ずつ順に、1 枚に 1 回だけ頼む", async () => {
+  const border = POINT.lon + .00001; let busy = 0, most = 0;
+  const tile = async () => { most = Math.max(most, ++busy); await new Promise(setImmediate); busy--; return reply(face(11, square(139, border)), face(10904, square(border, 140))); };
+  const { landforms, tiles } = setUp({ tile }), found = plain(await landforms.findAlong(LINE, "detailed"));
+  assert.deepEqual([tiles, most], [LINE_TILES, 1]);
+  assert.deepEqual(found.map(({ value }) => value.key), LINE.map(({ lon }) => (lon < border ? "mountain" : "formerWater")));
+  for (const i of [0, 100, 280]) assert.deepEqual(found[i], plain(await landforms.findAt(LINE[i], "detailed")));
+  assert.deepEqual(plain(await landforms.findAlong([], "detailed")), []);
+});
+
+// 読む口は読めなかったことを覚えないので、点ごとに頼むと、点の数だけ頼み直すことになる
+for (const [name, tile, errorCode, status] of [["404", () => createReply(null, 404), "notFound", null], ...FAILURES]) test(`線に沿って読む: ${name}が続いても、1 枚に 1 回だけ頼む。その枚に入る点は、全部同じ答え`, async () => {
+  const { landforms, tiles } = setUp({ tile }), found = plain(await landforms.findAlong(LINE, "detailed"));
+  assert.deepEqual(tiles, LINE_TILES);
+  for (const answer of found) assert.deepEqual([answer.state, answer.errorCode, answer.evidence], errorCode === "notFound" ? ["absent", errorCode, null] : ["unreachable", errorCode, { status }]);
+});
+
+test("線に沿って読む: 1 枚だけ読めなければ、その枚に入る点だけが「読めない」。残りの枚は頼み、次に聞けば、読めなかった枚だけを読み直す", async () => {
+  const { landforms, tiles } = setUp({ tile: (count) => (count === 2 ? createReply(null, 503) : reply(face(10904))) });
+  const tileOf = ({ lon }) => Math.floor((lon + 180) / 360 * 2 ** 16), found = plain(await landforms.findAlong(LINE, "detailed"));
+  assert.deepEqual(found.map(({ state }) => state), LINE.map((point) => (tileOf(point) === 58216 ? "unreachable" : "ok")));
+  assert.ok((await landforms.findAlong(LINE, "detailed")).every(({ state }) => state === "ok"));
+  assert.deepEqual(tiles, [...LINE_TILES, LINE_TILES[1]]);
+});
+
+test("線に沿って読む: 区分の表を読めなければ、タイルを頼まず、どの点も「読めない」", async () => {
+  const { landforms, tiles, statics } = setUp({ table: () => createReply(null, 503) }), found = plain(await landforms.findAlong(LINE, "detailed"));
+  assert.deepEqual([found.length, [...new Set(found.map(({ state, errorCode }) => `${state} ${errorCode}`))], tiles, statics.length], [281, ["unreachable serverError"], [], 1]);
+});
+
 // 自分のサイトに置いてある物なので、404 も「無い」ではない
 const BROKEN_TABLES = [["404", () => createReply(null, 404), "badResponse", 404], ...FAILURES,
   ["200 でも、番号と区分名の対が無い", () => createReply({ classes: {} }), "badResponse", 200],
