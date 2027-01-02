@@ -226,7 +226,7 @@ test("高さ: 変わり目を決められないことは、区分が届いてか
 
 test("高さ: 線に値が無ければ、グラフも切り替えも出さない。無いのか、読めないのかを分け、「ここ」の値が在れば言う", async () => {
   const { render, at, note } = openHeight(), none = (await readLine(() => NONE)).found, broken = (await readLine(() => BROKEN)).found;
-  const OUTSIDE = "この場所は、細かい標高の資料の外です。", UNREAD = "標高を、うまく読み込めませんでした";
+  const OUTSIDE = "細かい標高のデータが無い場所です。", UNREAD = "標高を、うまく読み込めませんでした";
   for (const [profile, elevation, text] of [[none, here(12.3), `${OUTSIDE}「ここ」の標高は 12.3m（10mメッシュ）。この 1 点だけの値です。`], [none, { state: "absent" }, "この場所の標高は、記録されていません"],
     [none, { state: "unreachable" }, OUTSIDE + UNREAD], [broken, { state: "unreachable" }, UNREAD], [null, null, UNREAD]]) {
     render({ point: POINT, profile: flat.found, elevation: here(2) });

@@ -128,7 +128,7 @@ const LAND_CHANGES = {
   "landProfile.reading.absent": "{from} から {to} までは、標高がありません",
   "landProfile.reading.unread": "{from} から {to} までは、標高を読み込めませんでした",
   "landProfile.reading.moreGaps": "ほかに {count} か所で、線が切れています",
-  "landProfile.outside": "この場所は、細かい標高の資料の外です",
+  "landProfile.outside": "細かい標高のデータが無い場所です",
   "landProfile.eastWest": "東西",
   "landProfile.northSouth": "南北",
   "landProfile.note.line": "ここを通る{line}の線の高さです。高さは強調しています",

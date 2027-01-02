@@ -247,7 +247,7 @@ const MESSAGES = {
   "landProfile.reading.absent": "{from} から {to} までは、標高がありません",
   "landProfile.reading.unread": "{from} から {to} までは、標高を読み込めませんでした",
   "landProfile.reading.moreGaps": "ほかに {count} か所で、線が切れています",
-  "landProfile.outside": "この場所は、細かい標高の資料の外です",
+  "landProfile.outside": "細かい標高のデータが無い場所です",
   "landProfile.eastWest": "東西",
   "landProfile.northSouth": "南北",
   // グラフの下の注。hereFrom は、グラフと違う細かさの資料から読んだとき。unknown は、途中に標高が無いか読めず、在るとも無いとも言えないとき
