@@ -95,6 +95,15 @@ test("書く番を待つあいだに場所が替わったら、別の場所で�
   assert.deepEqual([screen.said.map(({ notice }) => notice.kind), rows().length], [["quiet"], 1]);
 });
 
+test("外したあと、ほかのタブで足してから元に戻すと、足した分も、戻した分も残る", async () => {
+  const other = { ...THERE, name: "浦安", at: 3 }, { store, savePlace, pass, look, rows } = setUp([REC]);
+  savePlace.toggle({ point: HERE, land: null }); await pass();
+  assert.deepEqual([look(), rows()], [[false, "removed"], []]);
+  S.update(store, (list) => S.add(list, other));   // 知らせは、まだ届いていない
+  savePlace.restore(); await pass();
+  assert.deepEqual([look(), rows()], [[true, "quiet"], [other, REC]]);
+});
+
 test("外して、元に戻す: 時刻も名前もそのまま。外しているあいだに届いた町名も戻る", async () => {
   const { savePlace, names, events, pass, look, rows } = setUp();
   savePlace.toggle({ point: HERE, land: { point: HERE, ...LAND } }); await pass();
