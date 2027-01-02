@@ -301,8 +301,6 @@ const BORDER = {
   // 「確かめられる」までにする。何が見えるかは言えない（現地を見ていない）。
   sentence: (from, to) => `${from}と${to}の境目です`,
   directionText: ({ bearing, m }) => isTooClose(m) ? rightHere : `${toward(bearing)}${roundDistance(m)}`,
-  // 読み物の「近くにあるもの」で、番号のとなりに出す短い名。
-  name: (to) => `${to}との境目`,
   failed: "土地の境目を、うまく読み込めませんでした",
   // 地図の画面は見出しを持たないので、1 行だけで意味が通ること。何が変わるのかを、その行が言う。
   //   くわしく画面は詳しい提示、地図の画面は気づきだけ。
@@ -339,7 +337,6 @@ const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限
 const withoutBreaks = (text) => text.replace(/<br>/g, " ").trim();
 // 碑の、ほかの字。これも地図の「近く」と読み物が使う。
 const MONUMENT = {
-  fromHere: (m) => isTooClose(m) ? rightHere : `ここから ${roundDistance(m)}`,
   // asOf は取り込んだ日。そのあとに登録された碑は、まだ知らない
   absent: ({ rangeM, asOf }) => `${roundRange(rangeM)}以内に、国土地理院に登録された碑はありません（${formatDate(asOf)}時点）`,
   builtYear: (year) => `碑が建てられたのは ${year} 年`,
@@ -355,5 +352,5 @@ const MONUMENT = {
 const withoutMarkup = (v) => String(v ?? "").replace(/[&<>"']/g, "");
 
 export { AREA_SIZE, withoutBreaks, landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaCountNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD, GROUND, formatProbability };
-globalThis.KonjakuAnswer = { landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaCountNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
+globalThis.KonjakuAnswer = { AREA_SIZE, withoutBreaks, landformUnread, landformGap, withoutMarkup, SOURCE, BORDER, MONUMENT_NOTE, MONUMENT, isTooClose, roundDistance, roundRange, formatDistance, bearingNames, toward, MEIJI_NONE, MEIJI_DRAWN, meijiNone, MEIJI_DRAWN_AROUND, MEIJI_DRAWN_ONLY, areaLineNote, areaCountNote, areaNote, COARSE_NOTE, PHOTO_NOTE, landTerm, landLines, humanMadeLabel, landStory, meijiLines, oldWaterLine, meijiGapNote, photoNow, MAP, WHY, savedPast, SAVE, SHARE, COPY, WHERE, WHERE_STILL, whereFailed, HAZARD,
   GROUND, formatProbability };   // まだ globalThis から引いている側（画面の検査）のための橋

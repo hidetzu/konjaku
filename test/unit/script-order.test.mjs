@@ -16,7 +16,7 @@ const PUBLIC = new URL("../../public/", import.meta.url);
 const read = (f) => (existsSync(new URL(f, PUBLIC)) ? readFileSync(new URL(f, PUBLIC), "utf8") : null);
 const pages = readdirSync(PUBLIC).filter((f) => f.endsWith(".html"));
 const EARLY = { "index.html": ["vendor/vector-tile-reader.js", "map/basemap-vector.js"] };
-// 下地の描き方。届かなければ画像の下地に替わるので、読み物を待たせない
+// 下地の描き方。読み物の入口より後に書く。前に書くと、遅れて届いたときに、読み物の全部が待つ
 const DEFERRED = { "deep.html": EARLY["index.html"] };
 const isModule = (code) => /^(?:export|import) /m.test(code);
 
@@ -133,7 +133,7 @@ test("入口が渡す部品の名と、画面が使う名が、過不足なく�
 test("始まりのファイルは 1 つで、部品を全部読んだあとに、動いた印を付ける", () => {
   for (const [page, name] of Object.entries(STARTS)) {
     const scripts = [...read(page).replace(/<!--[\s\S]*?-->/g, "").matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(scripts, ["pages/theme.js", ...(EARLY[page] ?? DEFERRED[page] ?? []), `entries/${name}-entry.js`], `${page}: 始まりのほかに、欠けても黙っている script が在る`);
+    assert.deepEqual(scripts, ["pages/theme.js", ...(EARLY[page] ?? []), `entries/${name}-entry.js`, ...(DEFERRED[page] ?? [])], `${page}: 始まりのほかに、欠けても黙っている script が在る`);
     const lines = read(`entries/${name}-entry.js`).trimEnd().split("\n").filter((l) => l && !l.startsWith("//"));
     assert.match(lines.at(-1), /^document\.documentElement\.dataset\.started = "";/, `${name}-entry.js が、動いた印を付けない（いつも知らせが出る）`);
     assert.ok(lines.length > 2, `${name}-entry.js に、読む部品が無い`);

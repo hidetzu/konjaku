@@ -43,6 +43,7 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
 <link rel="stylesheet" href="./components/button/button.css">
+<link rel="stylesheet" href="./components/line-graph/line-graph.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/deep.css">
 
@@ -110,6 +111,13 @@ document.addEventListener("DOMContentLoaded", function () {
     </div>
   </header>
 
+  <!-- 節へ動く行。字は、節の中身が決まってから入る -->
+  <nav class="jump" id="jump" aria-label="この画面の節" hidden>
+    <a href="#timeSec" id="jumpPast"><b>昔</b><span></span><i aria-hidden="true">↓</i></a>
+    <a href="#landSec" id="jumpLand"><b>土地</b><span></span><i aria-hidden="true">↓</i></a>
+    <a href="#nearSec" id="jumpNear"><b>近く</b><span></span><i aria-hidden="true">↓</i></a>
+  </nav>
+
   <!-- 主役は「昔」。この地点の移り変わりと、明治期のまわりのようす。
        読めなかったこと、無いこと、断りは、畳んだ中に入れない。 -->
   <section class="sec" id="timeSec" hidden>
@@ -146,6 +154,16 @@ document.addEventListener("DOMContentLoaded", function () {
        3 倍近く違った。揺れの見込みは、その土地の地盤だけで決まらない。 -->
   <section class="sec" id="landSec">
     <h2>土地</h2>
+    <!-- ここを通る線の高さ。言い切れることが無ければ、1 文は出さない。切れている所は、グラフの下で言う -->
+    <div class="height" id="heightSec" hidden>
+      <p class="sec__first" id="heightLead" hidden></p>
+      <div class="height__turn" id="heightTurn" role="group" aria-label="線の向き"><button type="button" id="heightEastWest"></button><button type="button" id="heightNorthSouth"></button></div>
+      <div class="height__figure" id="heightFigure">
+        <div class="frame__win" id="heightMap"></div>
+        <div class="height__graph"><konjaku-line-graph id="heightGraph"></konjaku-line-graph></div>
+      </div>
+      <p class="time__note" id="heightNote"></p>
+    </div>
     <div class="cols">
       <section class="sub" id="whySec">
         <div class="sub__head"><h3>この土地の成り立ち</h3><p class="term" id="term"></p></div>
@@ -163,23 +181,31 @@ document.addEventListener("DOMContentLoaded", function () {
     </div>
   </section>
 
-  <!-- 近く。土地の境目と、災害の碑。
+  <!-- 近く。災害の碑と、いまの街の写真へのリンクと、土地の境目。
        この地点そのものの話ではないので、見出しを 1 つにまとめて、上と分ける。
        読めなかったこと、断りは、畳んだ中に入れない。 -->
   <section class="sec" id="nearSec" hidden>
     <h2>近く</h2>
-    <div class="near" id="near" hidden>
-      <div class="near__map" id="nearMap" hidden></div>
-      <ol class="near__items" id="nearItems"></ol>
+    <p class="sec__first" id="nearLead" hidden></p>
+    <div class="near__map frame__win" id="nearMap" hidden></div>
+    <div class="cols">
+      <div class="sub">
+        <h3 class="sec__sub">近くの碑</h3>
+        <div id="near" hidden><ol class="near__items" id="nearItems"></ol></div>
+        <p class="near__say" id="monLead" hidden></p>
+      </div>
+      <div class="sub">
+        <h3 class="sec__sub">いまの街を、写真で見る</h3>
+        <a class="hazard hazard__k" id="streetLink" target="_blank" rel="noopener"></a>
+        <p class="ground__note" id="streetNote"></p>
+        <div id="borderPart" hidden>
+          <h3 class="sec__sub">土地の境目</h3>
+          <p class="near__say near__say--main" id="borderLine" hidden></p>
+          <p class="near__say" id="borderNote" hidden></p>
+        </div>
+      </div>
     </div>
-    <p class="near__say" id="borderNote" hidden></p>
-    <p class="near__say" id="monLead" hidden></p>
     <p class="near__from" id="nearFrom" hidden></p>
-    <details class="fold" id="farFold" hidden>
-      <summary id="farLead"></summary>
-      <p class="near__say" id="farNote" hidden></p>
-      <ol class="near__items" id="farItems"></ol>
-    </details>
   </section>
 
   <section class="sec" id="readSec" hidden>
@@ -196,6 +222,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-photos.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-read-record.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-unread.js">
+<link rel="modulepreload" fetchpriority="low" href="./application/land/land-profile-graph.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/land/summarize-area.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/nearby/arrange-nearby.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/nearby/find-nearby.js">
@@ -204,11 +231,13 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./application/usage/border-tally.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/button/button.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/header/header.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/line-graph/line-graph.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/error-code.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/find-border.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/ground.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/land-cover.js">
+<link rel="modulepreload" fetchpriority="low" href="./domain/land/land-profile.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/landform.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/select-headline.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/nearby/nearby.js">
@@ -246,6 +275,8 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/around.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/ground.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/deep/height.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/deep/jump.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/near.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/photos.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/retry-row.js">
@@ -261,9 +292,10 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./text/headline.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/ja.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/land-names.js">
+<link rel="modulepreload" fetchpriority="low" href="./text/land-profile-words.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/map-credit.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/retry-words.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/words.js">
+<script type="module" src="./entries/deep-entry.js"></script>
 <script defer src="./vendor/vector-tile-reader.js"></script>
 <script defer src="./map/basemap-vector.js"></script>
-<script type="module" src="./entries/deep-entry.js"></script>

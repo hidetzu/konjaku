@@ -27,6 +27,11 @@ test("範囲を枠いっぱいに描く。線は 1 本ずつで、切れ目を�
   assert.equal(picture.label, "読み上げ");
 });
 
+test("横に長い幅では、線を描く所を高くする。字を大きくしたら、同じ幅でも低いまま", () => {
+  const heightOf = (width, fontSize) => { const { plot } = lay({}, { width, fontSize }); return Math.round((plot.bottom - plot.top) / fontSize * 10) / 10; };
+  assert.deepEqual([heightOf(340, 10), heightOf(700, 10), heightOf(700, 20)], [8.5, 13, 8.5]);
+});
+
 test("点が 0 個、1 つ、全部同じ高さ、幅の無い範囲でも、数でない値を出さない", () => {
   const level = { left: 0, right: 0, bottom: 3, top: 3 };
   const pictures = [lay({}), lay({ lines: [[]] }), lay({ lines: [[{ x: 0, y: 5 }]] }), lay({ lines: [flat(-100, 100, 3)], range: { ...EMPTY.range, bottom: 3, top: 3 } }), lay({ lines: [[{ x: 0, y: 3 }]], range: level, here: { x: 0, y: 3, label: "ここ" } })];

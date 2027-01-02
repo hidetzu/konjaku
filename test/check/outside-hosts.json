@@ -32,6 +32,12 @@
     }
   },
   "opened": {
+    "www.google.com": {
+      "what": "Google ストリートビュー。押すと、場所を渡す",
+      "files": [
+        "text/deep-words.js"
+      ]
+    },
     "maps.gsi.go.jp": {
       "what": "出典",
       "files": [

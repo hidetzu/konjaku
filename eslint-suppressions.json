@@ -126,7 +126,7 @@
   },
   "test/render/deep/answer.mjs": {
     "no-warning-comments": {
-      "count": 8
+      "count": 7
     }
   },
   "test/render/deep/around.mjs": {

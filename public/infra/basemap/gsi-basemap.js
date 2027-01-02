@@ -69,16 +69,22 @@ const rememberTiles = (readOnce) => {
 };
 
 /**
- * vectorReader は、地図のファイルを読む外の部品で、渡さなければ、先に読み込んである物を使う。届いていなければ、どの 1 枚も「読めない」。
+ * vectorReader は、地図のファイルを読む外の部品で、渡さなければ、読み込んである物を使う。届いていなければ、どの 1 枚も「読めない」。
  * @param {{ vectorReader?: { PMTiles: Function, EtagMismatch: Function }, fetch?: typeof globalThis.fetch, timeoutSignal?: (ms: number) => AbortSignal }} [ports]
  * @returns {import("../../domain/land/land-repository.js").BasemapRepository}
  */
-const createGsiBasemap = ({ vectorReader = globalThis.VTRead, fetch = (...args) => globalThis.fetch(...args), timeoutSignal = (ms) => AbortSignal.timeout(ms) } = {}) => {
-  const archive = vectorReader ? new vectorReader.PMTiles(createRangeReader({ EtagMismatch: vectorReader.EtagMismatch, fetch, timeoutSignal, onReplaced: () => remembered.forgetAll() })) : null;
+const createGsiBasemap = ({ vectorReader: given, fetch = (...args) => globalThis.fetch(...args), timeoutSignal = (ms) => AbortSignal.timeout(ms) } = {}) => {
+  // 使うときに作る。読む部品は、あとから届くことがある
+  let archive = null, isHeaderUnread = false;
+  const open = () => {
+    const vectorReader = given ?? globalThis.VTRead;
+    return archive ??= vectorReader ? new vectorReader.PMTiles(createRangeReader({ EtagMismatch: vectorReader.EtagMismatch, fetch, timeoutSignal, onReplaced: () => remembered.forgetAll() })) : null;
+  };
   const remembered = rememberTiles(async (z, x, y) => {
-    if (!archive) return createAnswer({ errorCode: ERROR_CODE.badResponse });
+    const reading = open();
+    if (!reading) return createAnswer({ errorCode: ERROR_CODE.badResponse });
     try {
-      const tile = await archive.getZxy(z, x, y);
+      const tile = await reading.getZxy(z, x, y);
       return createAnswer(tile ? { value: new Uint8Array(tile.data) } : { errorCode: ERROR_CODE.notFound });
     } catch (error) {   // わけの無い例外は、届いた中身が地図のファイルでなかったということ
       return createAnswer({ errorCode: error.errorCode ?? ERROR_CODE.badResponse, evidence: { message: error.message } });
@@ -86,7 +92,11 @@ const createGsiBasemap = ({ vectorReader = globalThis.VTRead, fetch = (...args) 
   });
   return {
     urlAt: (z, x, y) => `${TILES}/pale/${z}/${x}/${y}.png`,
-    preload() { archive?.getHeader().catch(() => {}); },   // 読めなければ、タイルを読むときに分かる
+    // 読めなければ、タイルを読むときに分かる。読む部品は、読めなかった目次も覚えるので、もう一度呼ばれたら、作り直す
+    preload() {
+      if (isHeaderUnread) { archive = null; isHeaderUnread = false; }
+      open()?.getHeader().catch(() => { isHeaderUnread = true; });
+    },
     readTile: remembered.read,
   };
 };

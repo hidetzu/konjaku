@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { isSameGapAsHere, summarizeArea } from "../../../public/application/land/summarize-area.js";
 import { createAnswer } from "../../../public/domain/answer.js";
 import { createLandCoverMap, LAND_COVER, LEGEND, measureLandCover } from "../../../public/domain/land/land-cover.js";
-import { toAreaMessage, toMonumentMessage, toPastMessage } from "../../../public/text/deep-words.js";
+import { toAreaMessage, toBorderMessage, toMonumentMessage, toNearJump, toPastJump, toPastMessage } from "../../../public/text/deep-words.js";
 import { formatMessage } from "../../../public/text/format-message.js";
 
 const { openWater, paddy, tidalFlatAndBeach, levee } = LAND_COVER, READ = { ok: 1, absent: 0, unreachable: 0 };
@@ -97,4 +97,18 @@ test("碑: いちばん近い碑の、方角、距離、名。数で言えない
   assert.equal(sayMonument(4.9, "E"), "いちばん近い碑は、すぐそばの「波除碑」");
   assert.equal(sayMonument(0, null), "いちばん近い碑は、すぐそばの「波除碑」");
   assert.equal(sayMonument(120, "NE", "三陸大海嘯<br>溺死者・諸精霊供養搭<br>"), "いちばん近い碑は、北東へ 120m の「三陸大海嘯 溺死者・諸精霊供養搭」");
+});
+
+test("境目: 方角と距離と、両側の区分。数で言えない近さなら、方角も言わない", () => {
+  const sayBorder = (distance) => formatMessage(toBorderMessage({ displacement: { distance, direction: "N" }, from: { key: "formerWater" }, to: { key: "waterBody" } }), "ja");
+  assert.equal(sayBorder(140), "北へ 140m に、「旧水部」と「水部」の境目があります。");
+  assert.equal(sayBorder(3), "すぐそばに、「旧水部」と「水部」の境目があります。");
+});
+
+test("節へ動く行: 明治期と言うのは、面の区分を言えるときだけ。写真も碑も無ければ、節に在る物だけを言う", () => {
+  const sayJump = (message) => formatMessage(message, "ja"), missing = createAnswer({ errorCode: "serverError" });
+  assert.deepEqual([[createAnswer({ value: paddy }), 0], [createAnswer({ value: levee }), 3], [missing, 3], [missing, 0]].map((given) => sayJump(toPastJump(...given))),
+    ["明治期から今までの移り変わり", "昔から今までの移り変わり", "昔から今までの移り変わり", "明治期の地図と、空中写真"]);
+  const near = (distance) => sayJump(toNearJump({ displacement: { distance, direction: "NW" } }));
+  assert.deepEqual([near(349), near(2), sayJump(toNearJump(undefined))], ["いちばん近い碑、北西へ 350m", "いちばん近い碑、すぐそば", "碑と、土地の境目"]);
 });

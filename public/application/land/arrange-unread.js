@@ -8,8 +8,8 @@ import { ERROR_CODE } from "../../domain/error-code.js";
 import { unreadEras } from "../../domain/past/photo-history.js";
 
 /**
- * @typedef {"head" | "time" | "why" | "ground" | "near"} Section  見出し・昔・土地の成り立ち・地盤と揺れ・近く
- * @typedef {"landform" | "landCover" | "photoHistory" | "elevation" | "soil" | "forecast" | "border" | "nearbyMonuments" | "area"} Name  答えの名
+ * @typedef {"head" | "time" | "height" | "why" | "ground" | "near"} Section  見出し・昔・土地の高さ・土地の成り立ち・地盤と揺れ・近く
+ * @typedef {"landform" | "landCover" | "photoHistory" | "elevation" | "landProfile" | "soil" | "forecast" | "border" | "nearbyMonuments" | "area"} Name  答えの名
  */
 
 /**
@@ -18,7 +18,7 @@ import { unreadEras } from "../../domain/past/photo-history.js";
  * @returns {{ sections: Section[], names: Name[], isAllNoConnection: boolean }}
  *   names は調べ直す物。isAllNoConnection は、わけが全部「つながらない」か。わけが分からない物が混ざれば false
  */
-const arrangeUnread = ({ landform, landCover, photoHistory, elevation, soil, forecast, border, nearbyMonuments, area }) => {
+const arrangeUnread = ({ landform, landCover, photoHistory, elevation, landProfile, soil, forecast, border, nearbyMonuments, area }) => {
   const isUnread = (answer) => !answer || canRetry(answer), isLandformUnread = landform.state === "unreachable";
   const unreadPhotos = unreadEras(photoHistory).map(({ answer }) => answer);
   // 境目は足元の区分から測るので、足元を読めなければ、境目も読めない
@@ -28,7 +28,8 @@ const arrangeUnread = ({ landform, landCover, photoHistory, elevation, soil, for
     landform.state === "partial" && { name: "landform", section: "why", codes: [landform.errorCode] },
     isUnread(landCover) && { name: "landCover", section: "time", codes: [landCover.errorCode] },
     unreadPhotos.length && { name: "photoHistory", section: "time", codes: unreadPhotos.map(({ errorCode }) => errorCode) },
-    isUnread(elevation) && { name: "elevation", section: "why", codes: [elevation?.errorCode] },
+    isUnread(elevation) && { name: "elevation", section: "height", codes: [elevation?.errorCode] },
+    isUnread(landProfile) && { name: "landProfile", section: "height", codes: [landProfile?.errorCode] },
     isUnread(soil) && { name: "soil", section: "ground", codes: [soil?.errorCode] },
     isUnread(forecast) && { name: "forecast", section: "ground", codes: [forecast?.errorCode] },
     (isLandformUnread || isUnread(border)) && { name: "border", section: "near", codes: [isLandformUnread ? landform.errorCode : border?.errorCode] },

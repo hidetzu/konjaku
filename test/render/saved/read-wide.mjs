@@ -233,6 +233,7 @@ for (const [name, width, height, text] of [["1280", 1280, 800, 1], ["700", 700, 
   add(`${name}で、絵の出典が隠れず、横にあふれず、押すものが 44 を割らない`, async (page) => {
     if (text > 1) await page.evaluate((n) => { document.documentElement.style.fontSize = `${n * 100}%`; }, text);
     await loaded(page, placeA); await page.waitForTimeout(500);
+    for (const win of await page.locator("#reader .frame__win:has(img), #reader .near__map:has(konjaku-map)").filter({ visible: true }).all()) { await win.scrollIntoViewIfNeeded(); await win.locator(".frame__citeText").waitFor({ state: "attached" }); }   // 地図は、見えてから描く
     const r = await page.evaluate(() => {
       const frame = [...document.querySelectorAll("#reader .frame__win, #reader .near__map")]
         .filter((w) => w.checkVisibility() && w.querySelector("img"));
