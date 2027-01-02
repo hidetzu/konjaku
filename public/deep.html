@@ -43,7 +43,6 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
 <link rel="stylesheet" href="./components/button/button.css">
-<link rel="stylesheet" href="./components/line-graph/line-graph.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/deep.css">
 
@@ -113,9 +112,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   <!-- 節へ動く行。字は、節の中身が決まってから入る -->
   <nav class="jump" id="jump" aria-label="この画面の節" hidden>
-    <a href="#timeSec" id="jump-past"><b>昔</b><span></span><i aria-hidden="true">↓</i></a>
-    <a href="#landSec" id="jump-land"><b>土地</b><span></span><i aria-hidden="true">↓</i></a>
-    <a href="#nearSec" id="jump-near"><b>近く</b><span></span><i aria-hidden="true">↓</i></a>
+    <a href="#timeSec" id="jumpPast"><b>昔</b><span></span><i aria-hidden="true">↓</i></a>
+    <a href="#landSec" id="jumpLand"><b>土地</b><span></span><i aria-hidden="true">↓</i></a>
+    <a href="#nearSec" id="jumpNear"><b>近く</b><span></span><i aria-hidden="true">↓</i></a>
   </nav>
 
   <!-- 主役は「昔」。この地点の移り変わりと、明治期のまわりのようす。
@@ -189,12 +188,12 @@ document.addEventListener("DOMContentLoaded", function () {
     <p class="sec__first" id="nearLead" hidden></p>
     <div class="near__map frame__win" id="nearMap" hidden></div>
     <div class="cols">
-      <section class="sub">
+      <div class="sub">
         <h3 class="sec__sub">近くの碑</h3>
         <div id="near" hidden><ol class="near__items" id="nearItems"></ol></div>
         <p class="near__say" id="monLead" hidden></p>
-      </section>
-      <section class="sub">
+      </div>
+      <div class="sub">
         <h3 class="sec__sub">いまの街を、写真で見る</h3>
         <a class="hazard hazard__k" id="streetLink" target="_blank" rel="noopener"></a>
         <p class="ground__note" id="streetNote"></p>
@@ -203,7 +202,7 @@ document.addEventListener("DOMContentLoaded", function () {
           <p class="near__say near__say--main" id="borderLine" hidden></p>
           <p class="near__say" id="borderNote" hidden></p>
         </div>
-      </section>
+      </div>
     </div>
     <p class="near__from" id="nearFrom" hidden></p>
   </section>

@@ -4,7 +4,9 @@
 //
 // 環境: ブラウザと Node。import で読む
 
-import { createBorderItem, sortByDistance } from "../../domain/nearby/nearby.js";
+import * as KonjakuNearby from "../../domain/nearby/nearby.js";
+
+const { createBorderItem, sortByDistance } = KonjakuNearby;
 
 const STEPS_BACK = [0, 1];   // 引く段の数
 

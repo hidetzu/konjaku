@@ -9,7 +9,7 @@
 import { arrangePhotos } from "../../application/land/arrange-photos.js";
 import { cropTile } from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
-import { toPastMessage } from "../../text/deep-words.js";
+import { toPastJump, toPastMessage } from "../../text/deep-words.js";
 import * as KonjakuEraNames from "../../text/era-names.js";
 import * as KonjakuEsc from "../../text/escape-html.js";
 import { formatMessage } from "../../text/format-message.js";
@@ -126,6 +126,7 @@ const createPhotosSection = (root, { photoImages, readImage, layBase, meijiColor
     const { heading, others } = KonjakuWords.photo({ remaining: remaining.length, failedCount });
     say($("photoMiss"), remaining.length ? others : heading);
     $("timeSec").hidden = false;
+    return toPastJump(landCover, remaining.length);   // いちばん上の行の字
   };
 
   return { render };

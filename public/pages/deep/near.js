@@ -8,51 +8,53 @@
 //   距離は、選んだ場所から測っている。「現在地から」とは言わない。
 //
 // 渡された答えを描くだけで、頼まない。何度呼んでも、いちばん新しい答えだけが残る。
-import * as KonjakuArrangeNearby from "../../application/nearby/arrange-nearby.js";
+import { arrangeNearby } from "../../application/nearby/arrange-nearby.js";
 import { latitude, longitude } from "../../domain/point/geo.js";
 import * as KonjakuNearMap from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
-import { toBorderMessage, toMonumentMessage } from "../../text/deep-words.js";
+import { toBorderMessage, toMonumentMessage, toNearJump, toStreetViewUrl } from "../../text/deep-words.js";
 import { formatMessage } from "../../text/format-message.js";
 
 const TILE = 256, MAP_SIZE = { width: 1080, height: 450, margin: 24 };
 const MIN_MAP_REM = 36;   // 読み物がこれより狭ければ、地図を出さない
 const BORDER_MARK = "境";
+const textOf = (message) => formatMessage(message, "ja");
 
 /** root は読み物の器。layBase は、地図に敷く下地を返す関数。say・createMap は、読み物の節が一緒に使う道具 */
 const createNearSection = (root, { layBase, say, createMap }) => {
   const $ = (id) => root.querySelector(`#${id}`);
   const nearSec = $("nearSec"), nearLead = $("nearLead"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems"), monLead = $("monLead"), nearFrom = $("nearFrom");
   const streetLink = $("streetLink"), borderPart = $("borderPart"), borderLine = $("borderLine"), borderNote = $("borderNote");
-  streetLink.textContent = KonjakuAnswer.STREET_VIEW.link; $("streetNote").textContent = KonjakuAnswer.STREET_VIEW.note;
+  streetLink.textContent = textOf({ key: "street.link" }); $("streetNote").textContent = textOf({ key: "street.note" });
 
-  /** border は境目の答え。読めなかったときは null */
+  /** border は境目の答え。読めなかったときは null。返すのは、いちばん上の行の字 */
   const renderPlaces = ({ point, border: answer, monuments, radius, isLandformUnread }) => {
     const B = KonjakuAnswer.BORDER, border = answer?.value ?? null, rem = parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize), isWide = root.clientWidth >= MIN_MAP_REM * rem;
     const zoomOf = (stepsBack) => layBase().zoom - stepsBack;
-    const { monuments: listed, map } = KonjakuArrangeNearby.arrangeNearby({ border, monuments: monuments.value ?? [],
+    const { monuments: listed, map } = arrangeNearby({ border, monuments: monuments.value ?? [],
       fitPoints: isWide ? (points, stepsBack) => { const zoom = zoomOf(stepsBack); return { ...KonjakuNearMap.fitPlaces(point, points, { ...MAP_SIZE, zoom }), zoom }; } : null });
     nearMap.hidden = !map;
-    nearMap.replaceChildren(...(map ? drawMap(map, rem) : []));
-    say(nearLead, listed[0] ? formatMessage(toMonumentMessage(listed[0]), "ja") : "");
+    nearMap.replaceChildren(...(map ? drawMap(map) : []));
+    say(nearLead, listed[0] ? textOf(toMonumentMessage(listed[0])) : "");
     nearItems.replaceChildren(...listed.map((item, i) => surroundingRows(item, map && i + 1)));
     nearEl.hidden = !listed.length;
     say(monLead, monuments.state === "unreachable"
       ? KonjakuAnswer.MAP.monumentsUnreadable
       : !listed.length ? KonjakuAnswer.MONUMENT.absent({ rangeM: radius, asOf: monuments.asOf }) : KonjakuAnswer.MONUMENT_NOTE);
-    streetLink.href = KonjakuAnswer.STREET_VIEW.url(point);
+    streetLink.href = toStreetViewUrl(point);
 
     // 区分の境目であって、現地の見た目の境目ではない。読めなかったときは、そう言う。
     //   境目は足元の区分から測るので、足元の地形を読めなければ、境目も読めない（地図の「近く」と同じ）
-    say(borderLine, border ? formatMessage(toBorderMessage(border), "ja") : "");
-    say(borderNote, border ? B.shortNote : isLandformUnread || !answer || answer.state === "unreachable" ? B.failed : "");
+    say(borderLine, border ? textOf(toBorderMessage(border)) : "");
+    say(borderNote, border ? B.note : isLandformUnread || !answer || answer.state === "unreachable" ? B.failed : "");
     borderPart.hidden = borderLine.hidden && borderNote.hidden;
     say(nearFrom, [monuments.state === "unreachable" ? "" : KonjakuAnswer.MONUMENT.credit, border ? B.credit : ""].filter(Boolean).join("　"));
     nearSec.hidden = false;
+    return toNearJump(listed[0]);
   };
 
   // 地図と、その上の印。碑に番号、境目に「境」。選んだ場所に近い印は、ずらして、元の場所と線で結ぶ。どちらへずらすかは、地図の計算が決める。
-  function drawMap({ fit, marks }, rem) {
+  function drawMap({ fit, marks }) {
     const { width, height } = MAP_SIZE, { zoom, here } = fit;
     const center = { lon: longitude((fit.x0 + width / 2) / TILE, zoom), lat: latitude((fit.y0 + height / 2) / TILE, zoom) };
     const map = createMap(center, { base: { ...layBase(), zoom }, span: { width, height } });

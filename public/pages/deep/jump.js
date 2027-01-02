@@ -2,14 +2,14 @@
 //   住所は替えない。替えると、戻る道が、節を 1 つずつ戻る。
 import { formatMessage } from "../../text/format-message.js";
 
-const TARGETS = { past: "#timeSec", land: "#landSec", near: "#nearSec" };
+const ROWS = { past: { row: "#jumpPast", section: "#timeSec" }, land: { row: "#jumpLand", section: "#landSec" }, near: { row: "#jumpNear", section: "#nearSec" } };
 
 /** root は読み物の器 */
 const createJumpRows = (root) => {
   const $ = (selector) => root.querySelector(selector), nav = $("#jump");
-  for (const [name, target] of Object.entries(TARGETS)) $(`#jump-${name}`).addEventListener("click", (event) => {
+  for (const { row, section } of Object.values(ROWS)) $(row).addEventListener("click", (event) => {
     event.preventDefault();
-    const heading = $(`${target} > h2`);
+    const heading = $(`${section} > h2`);
     heading.scrollIntoView();
     heading.tabIndex = -1;   // 見出しは、ふだんは焦点を受けない
     heading.focus({ preventScroll: true });
@@ -19,8 +19,8 @@ const createJumpRows = (root) => {
     open() { nav.hidden = false; },
     /** 1 行の字を替えて、見せる。 @param {"past" | "land" | "near"} name */
     show(name, message) {
-      $(`#jump-${name} span`).textContent = formatMessage(message, "ja");
-      $(`#jump-${name}`).classList.add("jump__row--ready");
+      $(`${ROWS[name].row} span`).textContent = formatMessage(message, "ja");
+      $(ROWS[name].row).classList.add("jump__row--ready");
     },
   };
 };

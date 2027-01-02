@@ -1310,15 +1310,16 @@ else {
     const band = ans.match(/const BORDER = \{[\s\S]*?\n\};/)?.[0] ?? "";
     if (!band) failures.push("answer.js の BORDER を読めない（⚠ この検査が何も見ていない）");
     else {
-      const name = band.match(/name:\s*\([^)]*\)\s*=>\s*`([^`]*)`/)?.[1];
-      if (!name) failures.push("answer.js が、境目の名を持っていない");
-      else if (/との境目/.test(js)) failures.push("deep.js が境目の名の字を決めている");
+      // 読み物の文は、字の表に在る
+      const name = readFileSync(join(NEXT, "text/ja.js"), "utf8").match(/"border\.between": "([^"]*)"/)?.[1];
+      if (!name) failures.push("字の表が、読み物の境目の文を持っていない");
+      else if (/の境目があります/.test(js)) failures.push("deep.js が境目の文の字を決めている");
       // **「地面」とも「土地が変わる」とも言わない**（2026-09-05。Owner 指摘）。
       //   **向こうが「水部」のことがある。****水部は土地ではない。**
       //   **`/` と同じく「境目」で言う**（2 画面で言い方をそろえた）。
-      for (const [caseName, mark] of [["地面", /地面/], ["土地が変わる", /土地が.*変わ/]])
-        if (mark.test(name ?? "")) failures.push(`名が「${caseName}」と言っている: 「${name}」`);
-      if (!/境目/.test(name ?? "")) failures.push(`名が「境目」と言っていない: 「${name}」`);
+      for (const [caseName, mark] of [["地面", /地面/], ["変わる", /変わ/]])
+        if (mark.test(name ?? "")) failures.push(`読み物の文が「${caseName}」と言っている: 「${name}」`);
+      if (!/境目/.test(name ?? "")) failures.push(`読み物の文が「境目」と言っていない: 「${name}」`);
       // **文も同じ。****「A から B に変わります」は、B が水部のとき矛盾する。**
       const sentence = band.match(/sentence:\s*\([^)]*\)\s*=>\s*`([^`]*)`/)?.[1] ?? "";
       if (!sentence) failures.push("answer.js の文を読めない");

@@ -5,7 +5,6 @@
 // 東西は、渡された答えを描くだけ。南北は、押されてから頼む。描き直しても、選んだ向きは、そのまま。
 import { toLineGraph } from "../../application/land/land-profile-graph.js";
 import { defineLineGraph } from "../../components/line-graph/line-graph.js";
-import { createNorthSouthLine } from "../../domain/land/land-profile.js";
 import { tileWidthM } from "../../domain/point/geo.js";
 import { toMissingText } from "../../text/error-text.js";
 import { formatMessage } from "../../text/format-message.js";
@@ -14,9 +13,6 @@ import { createLandProfileWords, PROFILE_LINES, toHereHeightMessage, toLandProfi
 const LANGUAGE = "ja", textOf = (message) => (message ? formatMessage(message, LANGUAGE) : "");
 const TILE = 256, MARGIN = 1.08;   // 地図に映す幅。線の長さの何倍か
 const WIDE_REM = 36;   // 読み物がこれより広ければ、地図は四角で、グラフの左。狭ければ、横いっぱいで低め
-
-/** 東西の線の 1 文。言い切れることが無ければ null。 */
-const toHeightMessage = (answer) => (answer?.value ? toLandProfileMessage(answer.value.profile, PROFILE_LINES.eastWest) : null);
 
 /**
  * root は読み物の器。answerLandProfile は、線を読む口。layBase は、地図に敷く下地を返す関数。say・createMap は、読み物の節が一緒に使う道具
@@ -65,18 +61,19 @@ const createHeightSection = (root, { answerLandProfile, layBase, say, createMap 
     const isCurrent = () => selected === direction && given.point === point;   // 待つあいだに、向きか場所が替わったら、捨てる
     const put = (answer) => { if (isCurrent()) { northSouth = answer; show(); } };
     buttons[direction].setAttribute("aria-busy", "true");
-    put(await answerLandProfile(point, { createLine: createNorthSouthLine, onHeights: put }).catch(() => null));
+    put(await answerLandProfile(point, { direction, onHeights: put }).catch(() => null));
     buttons[direction].removeAttribute("aria-busy");
   };
   for (const name of Object.keys(buttons)) buttons[name].addEventListener("click", () => turn(name));
 
-  /** profile は東西の線の答え、elevation は「ここ」だけの標高の答え。どちらも、読めなかったときは null でもよい。 */
+  /** profile は東西の線の答え、elevation は「ここ」だけの標高の答え。どちらも、読めなかったときは null でもよい。返すのは、いちばん上の行の字。いつも東西のこと */
   const render = ({ point, profile, elevation }) => {
     if (given && given.point !== point) { selected = "eastWest"; northSouth = null; }
     given = { point, profile, elevation };
     show();
+    return (profile?.value && toLandProfileMessage(profile.value.profile, PROFILE_LINES.eastWest)) ?? { key: "jump.land" };
   };
   return { render };
 };
 
-export { createHeightSection, toHeightMessage };
+export { createHeightSection };

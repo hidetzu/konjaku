@@ -129,6 +129,13 @@ const LAND_CHANGES = {
   "landProfile.reading.unread": "{from} から {to} までは、標高を読み込めませんでした",
   "landProfile.reading.moreGaps": "ほかに {count} か所で、線が切れています",
   "landProfile.outside": "この場所は、細かい標高の資料の外です",
+  "landProfile.eastWest": "東西",
+  "landProfile.northSouth": "南北",
+  "landProfile.note.line": "ここを通る{line}の線の高さです。高さは強調しています",
+  "landProfile.note.sea": "青い点線は、0m（海面の高さ）です",
+  "landProfile.note.here": "「ここ」は {height}m。この 1 点だけの値です",
+  "landProfile.note.hereFrom": "「ここ」の標高は {height}m（{source}）。この 1 点だけの値です",
+  "landProfile.note.unknown": "地面の高さが大きく変わる所が在るかは、分かりません",
 };
 const SECTION_LEADS = {
   "past.waterSurface": "水面だった所の、明治期から今まで",
@@ -150,6 +157,16 @@ const SECTION_LEADS = {
   "area.different.named.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が {name} でした",
   "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",
   "monument.nearestHere": "いちばん近い碑は、すぐそばの「{name}」",
+  "border.between": "{place} に、「{from}」と「{to}」の境目があります。",
+  "border.betweenHere": "すぐそばに、「{from}」と「{to}」の境目があります。",
+  "street.link": "Google ストリートビューで、ここを見る ↗",
+  "street.note": "押すと、この場所が Google に送られます。近くに写真が無い場所もあります。",
+  "jump.past.landCover": "明治期から今までの移り変わり",
+  "jump.past.photos": "昔から今までの移り変わり",
+  "jump.past.other": "明治期の地図と、空中写真",
+  "jump.land": "高さと、成り立ち",
+  "jump.near.monument": "いちばん近い碑、{place}",
+  "jump.near.other": "碑と、土地の境目",
 };
 const EXPECTED = {
   ...OTHERS,
@@ -165,8 +182,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 236 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 236);
+test("字の表: 253 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 253);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 

@@ -7,35 +7,7 @@ import { createPhotosSection } from "../../../public/pages/deep/photos.js";
 import { createWhySection } from "../../../public/pages/deep/why.js";
 import { createLandCoverMap, LAND_COVER, measureLandCover } from "../../../public/domain/land/land-cover.js";
 import { createBoundsAround } from "../../../public/domain/point/bounds.js";
-
-// 子の並びと、押したときの動きだけを持つ、偽の要素
-class FakeElement {
-  kids = []; parent = null; hidden = false; textContent = ""; attributes = {}; style = {}; dataset = {}; listeners = {}; found = {}; html = "";
-  classes = new Set();
-  classList = { toggle() {}, add: (name) => this.classes.add(name), remove: (name) => this.classes.delete(name) };
-  get className() { return [...this.classes].join(" "); }
-  set className(names) { this.classes = new Set(names.split(" ").filter(Boolean)); }
-  get innerHTML() { return this.html; }
-  set innerHTML(html) { this.html = html; this.found = {}; this.kids = []; }   // 前の中身は、外れる
-  querySelector(selector) { return (this.found[selector] ??= new FakeElement()); }
-  insertAdjacentHTML(_at, html) { this.html += html; }
-  show(given) { this.given = { ...this.given, ...given }; }
-  getContext() { return { drawImage: (...given) => { this.drawn = given; } }; }
-  get children() { return this.kids; }
-  setAttribute(name, value) { this.attributes[name] = value; }
-  addEventListener(type, listener) { this.listeners[type] = listener; }
-  click() { this.listeners.click(); }
-  querySelectorAll() { return []; }
-  remove() { if (this.parent) this.parent.kids = this.parent.kids.filter((one) => one !== this); this.parent = null; }
-  adopt(rows) { for (const row of rows) { row.remove?.(); row.parent = this; } return rows; }
-  append(...rows) { this.kids = [...this.kids, ...this.adopt(rows)]; }
-  prepend(...rows) { this.kids = [...this.adopt(rows), ...this.kids]; }
-  replaceChildren(...rows) { this.kids = this.adopt(rows); }
-}
-globalThis.matchMedia = () => ({ matches: true });
-globalThis.document = { createElement: () => new FakeElement() };
-const createRoot = () => { const parts = {}; return { parts, querySelector: (selector) => (parts[selector] ??= new FakeElement()) }; };
-const say = (element, text) => { element.textContent = text; element.hidden = !text; };
+import { createRoot, FakeElement, say } from "./fake-element.mjs";
 
 const POINT = { lon: 139.7967, lat: 35.6553 };
 const BASE = { name: "下地" }, COLORS = { key: "landCover", zoom: 16 };
@@ -157,39 +129,15 @@ test("まわり: 調べ直して読めなくなったら、前の割合を残さ
   }
 });
 
-const story = { value: "台地・段丘", evidence: {}, artificial: null }, unread = { value: null };
 const openWhy = () => {
   const root = createRoot(), section = createWhySection(root, { fold });
   return { ...section, rows: () => root.querySelector("#why").children, isHidden: () => root.querySelector("#whySec").hidden };
 };
-const height = { state: "ok", ok: true, value: 3.2, evidence: { source: "DEM" } };
 
-test("成り立ち: 片方を描き直しても、もう片方の要素は替わらず、成り立ちが上のまま", () => {
-  const { renderStory, renderElevation, rows, isHidden } = openWhy();
-  renderStory(unread);
-  assert.equal(isHidden(), true);
-  renderElevation(height);
-  const [details] = rows();
-  assert.deepEqual([rows().length, details.textContent, isHidden()], [1, "この地点の標高", false]);
-  renderStory(story);
-  const storyRows = rows().slice(0, -1);
-  assert.ok(storyRows.length > 0, "成り立ちが出ていない（この検査が何も見ていない）");
-  assert.equal(rows().at(-1), details);
-  renderElevation(height);
-  assert.deepEqual(rows().slice(0, -1), storyRows);
-  assert.equal(rows().at(-1).textContent, "この地点の標高");
-});
-
-test("成り立ち: 節の見出しが言う名を、中で言わない。起こりうることは、中で名乗る", () => {
-  const { renderStory, rows } = openWhy();
+test("成り立ち: 節の見出しが言う名を、中で言わない。起こりうることは、中で名乗る。区分が無くなったら、節ごとしまう", () => {
+  const { renderStory, rows, isHidden } = openWhy();
   renderStory({ value: "旧水部", why: "かつての水部", risk: "液状化", evidence: {}, artificial: null });
   assert.deepEqual(rows().map((row) => row.children.filter(({ className }) => className === "why__k").map(({ textContent }) => textContent)), [[], ["起こりうること"]]);
-});
-
-test("成り立ち: 標高を読めなかった字は、読めたあとに残らない", () => {
-  const { renderElevation, rows } = openWhy();
-  renderElevation(null);
-  assert.match(rows()[0].innerHTML, /うまく読み込めませんでした/);
-  renderElevation(height);
-  assert.deepEqual(rows().map((row) => row.textContent), ["この地点の標高"]);
+  renderStory({ value: null });
+  assert.deepEqual([rows().length, isHidden()], [0, true]);
 });

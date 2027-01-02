@@ -2,19 +2,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createAnswerLandProfile, toLineGraph } from "../../../public/application/land/land-profile-graph.js";
-import { createNorthSouthLine } from "../../../public/domain/land/land-profile.js";
 import { createAnswer } from "../../../public/domain/answer.js";
 import { createLandProfileWords } from "../../../public/text/land-profile-words.js";
 
 const POINT = { lon: 136.6563, lat: 36.5613 }, words = createLandProfileWords({ start: "西", end: "東" });
 const ABSENT = { errorCode: "notFound" }, BROKEN = { errorCode: "serverError" }, SEA = { reason: "noValue" };
 // x（ここからの m。東が正）から、高さか答えの欄、区分のキーか答えの欄を決める
-const read = (heightAt, landformAt = () => "mountainSlope") => {
+const read = (heightAt, landformAt = () => "mountainSlope", options = {}) => {
   const log = [], xOf = ({ lon }) => Math.round((lon - POINT.lon) * 111319.49 * Math.cos(POINT.lat * Math.PI / 180)), toAnswer = (given, toValue) => createAnswer(typeof given === "object" ? given : { value: toValue(given) });
   const answer = createAnswerLandProfile({
     elevations: { findAlong: async (points) => { log.push("標高"); return points.map((point) => toAnswer(heightAt(xOf(point)), (height) => height)); } },
     landforms: { findAlong: async (points, detail) => { assert.equal(detail, "detailed"); log.push("区分"); return points.map((point) => toAnswer(landformAt(xOf(point)), (key) => ({ key, displayKey: key }))); } },
-  })(POINT);
+  })(POINT, options);
   return answer.then((found) => ({ found, log }));
 };
 const graphOf = async (...given) => toLineGraph((await read(...given)).found.value, words);
@@ -41,12 +40,24 @@ test("読む: 水面に標高が無いのは、測り漏れと数えない。区
   for (const landform of ["terrace", "formerWater", ABSENT, BROKEN, { reason: "noClass" }]) assert.equal(await keyOf(landform), "unknown", JSON.stringify(landform));
 });
 
+test("読む: 標高だけで分かった分を、区分を頼む前に渡す。そこで言えた変わり目は、区分が届いても替わらない。言えなければ、まだ決まっていない印が付く", async () => {
+  for (const [heightAt, before, after] of [[slope, "change", "change"], [(x) => (x < -300 ? SEA : slope(x)), "unknown", "change"]]) {
+    const given = [], { found, log } = await read(heightAt, (x) => (x < -300 ? "waterBody" : "terrace"), { onHeights: (answer) => given.push(answer) });
+    assert.equal(given.length, 1);
+    const [early] = given;
+    assert.deepEqual([early.value.isSettled, early.value.profile.summary.key, toLineGraph(early.value, words).bands], [false, before, []]);
+    assert.deepEqual([found.value.isSettled, found.value.profile.summary.key, log], [true, after, ["標高", "区分"]]);
+  }
+  const given = []; await read(() => BROKEN, undefined, { onHeights: (answer) => given.push(answer) });
+  assert.deepEqual(given, [], "値が 1 つも無いのに、先に渡した");
+});
+
 test("読む: 線を渡せば、その線の上を読む。渡さなければ東西", async () => {
   const asked = [], answer = createAnswerLandProfile({
     elevations: { findAlong: async (points) => { asked.push(points); return points.map(() => createAnswer({ value: 5 })); } },
     landforms: { findAlong: async (points) => points.map(() => createAnswer(ABSENT)) },
   });
-  const northSouth = await answer(POINT, createNorthSouthLine); await answer(POINT);
+  const northSouth = await answer(POINT, { direction: "northSouth" }); await answer(POINT);
   const isSame = (points, key) => points.every((point) => Math.abs(point[key] - POINT[key]) < 1e-9);
   assert.deepEqual(asked.map((points) => [isSame(points, "lon"), isSame(points, "lat")]), [[true, false], [false, true]]);
   assert.deepEqual([northSouth.value.here, northSouth.value.profile.isFlat], [700, true]);

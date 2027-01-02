@@ -284,9 +284,12 @@ const MESSAGES = {
   // くわしく画面の「近く」の最初の 1 文
   "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",
   "monument.nearestHere": "いちばん近い碑は、すぐそばの「{name}」",
-  // 「近く」の土地の境目。{place} は「東へ 90m」
-  "border.change": "{place} で、地図の区分が「{from}」から「{to}」に変わります。",
-  "border.changeHere": "すぐそばで、地図の区分が「{from}」から「{to}」に変わります。",
+  // 「近く」の土地の境目。{place} は「東へ 90m」。「変わります」と言わない。向こうが水のことがあり、土地が変わる話に読まれる
+  "border.between": "{place} に、「{from}」と「{to}」の境目があります。",
+  "border.betweenHere": "すぐそばに、「{from}」と「{to}」の境目があります。",
+  // いまの街の写真。押すまで、場所はどこにも渡らない
+  "street.link": "Google ストリートビューで、ここを見る ↗",
+  "street.note": "押すと、この場所が Google に送られます。近くに写真が無い場所もあります。",
 
   // くわしく画面のいちばん上の、節へ動く行。言い切れることが無い節は、何が在るかだけを言う
   "jump.past.landCover": "明治期から今までの移り変わり",

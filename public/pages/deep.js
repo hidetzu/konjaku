@@ -13,8 +13,6 @@
 //   場所を替えるときは、器ごと新しくする。遅れて届いた前の場所の答えは、
 //   外した器にしか書けないので、いまの場所に混ざらない。
 //   器の外（document・URL）には触らない。計測も、知らせるだけで、送るかは呼び手が決める。
-import { sortByDistance } from "../domain/nearby/nearby.js";
-import { remainingEras } from "../domain/past/photo-history.js";
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import { defineMap } from "../map/konjaku-map.js";
 import * as KonjakuArrangeReadRecord from "../application/land/arrange-read-record.js";
@@ -25,14 +23,13 @@ import * as KonjakuBack from "./back.js";
 import { connectHeader } from "./connect-header.js";
 import { createAroundSection } from "./deep/around.js";
 import * as KonjakuGroundSection from "./deep/ground.js";
-import { createHeightSection, toHeightMessage } from "./deep/height.js";
+import { createHeightSection } from "./deep/height.js";
 import { createJumpRows } from "./deep/jump.js";
 import * as KonjakuNearSection from "./deep/near.js";
 import { createPhotosSection } from "./deep/photos.js";
 import { createRetryRow } from "./deep/retry-row.js";
 import * as KonjakuWhySection from "./deep/why.js";
 import * as KonjakuAnswer from "../text/answer.js";
-import { toNearJump, toPastJump } from "../text/deep-words.js";
 import * as KonjakuEraNames from "../text/era-names.js";
 import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuHeadline from "../text/headline.js";
@@ -185,15 +182,8 @@ const createDeepPage = (parts) => (root, arg, host) => {
     termEl.textContent = landform ? KonjakuAnswer.landTerm(landform) : ""; termEl.hidden = !landform;
   }
 
-  const renderHeight = (point, profile) => {
-    heightSection.render({ point, profile, elevation: found.elevation });
-    jumpRows.show("land", toHeightMessage(profile) ?? { key: "jump.land" });
-  };
-  const renderPhotos = (point) => {
-    const { landCover, photoHistory } = found;
-    photosSection.render({ point, landCover, photoHistory });
-    jumpRows.show("past", toPastJump(landCover, remainingEras(photoHistory).length));
-  };
+  const renderHeight = (point, profile) => jumpRows.show("land", heightSection.render({ point, profile, elevation: found.elevation }));
+  const renderPhotos = (point) => jumpRows.show("past", photosSection.render({ point, landCover: found.landCover, photoHistory: found.photoHistory }));
 
   // 1 回の深掘りで 1 回だけ数える
   let isCounted = false;
@@ -205,8 +195,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
   const renderPlaces = (point) => {
     const { monuments, radius } = found.nearbyMonuments;
-    nearSection.renderPlaces({ point, border: found.border, monuments, radius, isLandformUnread: toLandform().state === UNREACHABLE });
-    jumpRows.show("near", toNearJump(sortByDistance(monuments.value ?? [])[0]));
+    jumpRows.show("near", nearSection.renderPlaces({ point, border: found.border, monuments, radius, isLandformUnread: toLandform().state === UNREACHABLE }));
   };
 
   // この画面が読んだデータ。どこから引いたのかを、読んだ人がたどれるようにする。読み物としては重いので、いちばん下に置く。

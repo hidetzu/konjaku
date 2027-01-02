@@ -11,13 +11,13 @@ import { createOutsideReader } from "../../../public/infra/outside-reader.js";
 const cut = createAnswer({ errorCode: "noConnection" }), late = createAnswer({ errorCode: "timeout" }), none = createAnswer({ errorCode: "notFound" }), ok = createAnswer({ value: {} }), photo = createAnswer({ value: true });
 const erasOf = (answers) => ({ eras: ERA_KEYS.map((key, i) => ({ key, answer: answers[i] ?? none })) });   // 渡さなかった年代は「無い」
 const TILES = { ok: 9, absent: 0, unreachable: 0 }, areaOf = ({ errorCode }) => ({ tiles: { ...TILES, unreachable: 1 }, errorCode });
-const READ = { landform: ok, landCover: ok, photoHistory: erasOf([photo, none]), elevation: ok, soil: ok, forecast: ok, border: ok, nearbyMonuments: { monuments: ok, radius: 5000 }, area: { tiles: TILES } };
+const READ = { landform: ok, landCover: ok, photoHistory: erasOf([photo, none]), elevation: ok, landProfile: ok, soil: ok, forecast: ok, border: ok, nearbyMonuments: { monuments: ok, radius: 5000 }, area: { tiles: TILES } };
 const judge = (given) => { const { sections, names, isAllNoConnection } = arrangeUnread({ ...READ, ...given }); return [sections.join(), names.join(), isAllNoConnection]; };
 
 test("全部読めたか、無いと分かったときは、読めなかった節は無い", () => {
   const nothing = ["", "", false];
   assert.deepEqual(judge({}), nothing);
-  assert.deepEqual(judge({ landform: none, landCover: none, photoHistory: erasOf([none]), elevation: none, soil: none, forecast: none, border: createAnswer({ reason: "noLandformHere" }), area: null }), nothing);
+  assert.deepEqual(judge({ landform: none, landCover: none, photoHistory: erasOf([none]), elevation: none, landProfile: none, soil: none, forecast: none, border: createAnswer({ reason: "noLandformHere" }), area: null }), nothing);
 });
 
 test("読めなかった物ごとに、どの節を数え、何を調べ直すか", () => {
@@ -29,7 +29,9 @@ test("読めなかった物ごとに、どの節を数え、何を調べ直す�
     [{ landCover: cut, area: areaOf(cut) }, "time", "landCover,area"],
     [{ photoHistory: erasOf([photo, cut, none]) }, "time", "photoHistory"],
     [{ landCover: cut, photoHistory: erasOf([cut]) }, "time", "landCover,photoHistory"],
-    [{ elevation: cut }, "why", "elevation"],
+    [{ elevation: cut }, "height", "elevation"],
+    [{ elevation: cut, landProfile: cut }, "height", "elevation,landProfile"],
+    [{ landProfile: createAnswer({ value: {}, errorCode: "noConnection" }) }, "height", "landProfile"],   // 線の一部だけを読めない
     [{ soil: cut, forecast: cut }, "ground", "soil,forecast"],
     [{ soil: cut, forecast: none }, "ground", "soil"],
     [{ border: cut }, "near", "border"],
@@ -44,7 +46,7 @@ test("わけが全部「つながらない」でなければ、電波のせい�
   assert.equal(judge({ area: areaOf(late) })[2], false);
   // 例外で、わけが分からない物
   assert.deepEqual(judge({ border: null }), ["near", "border", false]);
-  assert.deepEqual(judge({ elevation: { state: "unreachable" } }), ["why", "elevation", false]);
+  assert.deepEqual(judge({ elevation: { state: "unreachable" } }), ["height", "elevation", false]);
 });
 
 const LEGEND = { classes: {} }, READ_ALL = { ...READ, legend: LEGEND };
@@ -52,7 +54,7 @@ const LEGEND = { classes: {} }, READ_ALL = { ...READ, legend: LEGEND };
 const openRetry = (given, next = {}) => {
   const found = { ...READ_ALL, ...given }, asked = [], held = [];
   const answer = (name) => { asked.push(name); return new Promise((done) => { held.push(() => done(next[name] ?? READ_ALL[name])); }); };
-  const readers = Object.fromEntries(["photoHistory", "elevation", "legend", "soil", "forecast", "border", "nearbyMonuments", "area"].map((name) => [name, () => answer(name)]));
+  const readers = Object.fromEntries(["photoHistory", "elevation", "landProfile", "legend", "soil", "forecast", "border", "nearbyMonuments", "area"].map((name) => [name, () => answer(name)]));
   const retry = createRetry({ found, readers, readPoint: () => ({ landform: answer("landform"), landCover: answer("landCover") }) });
   const settle = () => new Promise((done) => { setImmediate(done); });
   return { found, asked, retry, settle, release: async () => { while (held.length) { held.splice(0).forEach((open) => open()); await settle(); } } };

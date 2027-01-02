@@ -123,7 +123,7 @@ button.photo__era{cursor:pointer}
 @container (min-width:36rem){.height__figure:not([hidden]){grid-template-columns:20rem minmax(0,1fr); align-items:center}}
 .height__graph{padding:var(--pad-sm); border:1px solid var(--line-strong); border-radius:.5rem; background:var(--surface)}
 /* グラフが通る線。地図は、線の長さの 1.08 倍の幅を映すので、両端を 3.7% ずつ空ける */
-.height__line{position:absolute; z-index:1; background:#c62828; box-shadow:0 0 0 1px var(--pin-ring)}
+.height__line{position:absolute; z-index:1; background:var(--profile-line); box-shadow:0 0 0 1px var(--pin-ring)}
 .height__line--eastWest{left:3.7%; right:3.7%; top:calc(50% - 1.5px); height:3px}
 .height__line--northSouth{top:3.7%; bottom:3.7%; left:calc(50% - 1.5px); width:3px}
 #heightMap .me{z-index:2}
