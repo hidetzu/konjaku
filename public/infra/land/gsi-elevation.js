@@ -1,5 +1,5 @@
 // 国土地理院の標高タイルを読む。層の名と、値の書き方は、ここだけが持つ。
-//   1 点は、字の地図から読む。細かい地図を先に見て、そこに値が無ければ、粗い地図を見る。範囲は、絵の地図から読む。
+//   1 点は、字の地図から読む。細かい地図を先に見て、そこに値が無ければ、粗い地図を見る。線は、細かい地図だけを読む。範囲は、絵の地図から読む。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuGsiElevation
 
@@ -13,7 +13,7 @@ const { createAnswer } = KonjakuAnswerType, { ERROR_CODE } = KonjakuErrorCode, {
 
 const TILE_SIZE = 256;
 // meshMeters は、値と値の間
-const MAPS = [{ layer: "dem5a", zoom: 15, meshMeters: 5 }, { layer: "dem", zoom: 14, meshMeters: 10 }];
+const FINE = { layer: "dem5a", zoom: 15, meshMeters: 5 }, MAPS = [FINE, { layer: "dem", zoom: 14, meshMeters: 10 }];
 
 // 絵の地図。10m ごとの値で、この拡大の段まで在る
 const PICTURE = { layer: "dem_png", maxZoom: 14 };
@@ -46,23 +46,35 @@ const isNotFound = ({ status }) => status === 404;
 const createGsiElevation = ({ readOutside, readImage, readPixels }) => {
   const answer = (fields) => createAnswer({ source: "elevation", ...fields });
 
+  /** その点の入る 1 枚を読む。raw は、そこに書いてあった字。 */
+  const readCell = async ({ layer, zoom }, point) => {
+    const { x, y } = positionOf(point, zoom), tileX = Math.floor(x), tileY = Math.floor(y);
+    const left = Math.floor((x - tileX) * TILE_SIZE), top = Math.floor((y - tileY) * TILE_SIZE);
+    const tile = `${TILES}/${layer}/${zoom}/${tileX}/${tileY}.txt`, map = await readOutside(tile, { source: "elevation", as: "text", parse: toRows, isNotFound });
+    return { map, tile, pixel: [tileX, tileY, left, top], raw: map.value?.[top]?.split(",")[left] };
+  };
+
   const findAt = async (point) => {
     let hasNoValue = false, isBroken = false;
-    for (const { layer, zoom, meshMeters } of MAPS) {
-      const { x, y } = positionOf(point, zoom), tileX = Math.floor(x), tileY = Math.floor(y);
-      const left = Math.floor((x - tileX) * TILE_SIZE), top = Math.floor((y - tileY) * TILE_SIZE);
-      const tile = `${TILES}/${layer}/${zoom}/${tileX}/${tileY}.txt`, map = await readOutside(tile, { source: "elevation", as: "text", parse: toRows, isNotFound });
+    for (const layer of MAPS) {
+      const { map, tile, pixel, raw } = await readCell(layer, point);
       if (map.state === "absent") continue;
       // 届かなかったなら、次も届かない。順に待つと、待つ時間が倍になるだけ
       if (map.state !== "ok" && map.errorCode !== ERROR_CODE.badResponse) return answer({ errorCode: map.errorCode, evidence: map.evidence });
-      const raw = map.value?.[top]?.split(",")[left];
-      if (isHeight(raw)) return answer({ value: Number(raw), evidence: { tile, pixel: [tileX, tileY, left, top], raw, meshMeters } });
+      if (isHeight(raw)) return answer({ value: Number(raw), evidence: { tile, pixel, raw, meshMeters: layer.meshMeters } });
       if (isNoValue(raw)) hasNoValue = true; else isBroken = true;
     }
     // 1 枚でも読めない形だったなら、「無い」とは言えない
     if (isBroken) return answer({ errorCode: ERROR_CODE.badResponse });
     return answer(hasNoValue ? { reason: "noValue" } : { errorCode: ERROR_CODE.notFound });
   };
+
+  const findAlong = (points) => Promise.all(points.map(async (point) => {
+    const { map, raw } = await readCell(FINE, point);
+    if (map.state !== "ok") return answer({ errorCode: map.errorCode });
+    if (isHeight(raw)) return answer({ value: Number(raw) });
+    return answer(isNoValue(raw) ? { reason: "noValue" } : { errorCode: ERROR_CODE.badResponse });
+  }));
 
   const readWithin = async (bounds, { zoom: shownZoom, signal, onMap }) => {
     const zoom = Math.min(shownZoom, PICTURE.maxZoom);
@@ -80,7 +92,7 @@ const createGsiElevation = ({ readOutside, readImage, readPixels }) => {
     return { state: "ok", errorCode: null };
   };
 
-  return { findAt, readWithin };
+  return { findAt, findAlong, readWithin };
 };
 
 export { createGsiElevation };

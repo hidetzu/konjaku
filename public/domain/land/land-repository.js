@@ -56,6 +56,8 @@
  *   absent: その点の地図が無い
  *   unreachable: 読めない地図が在り、「無い」と言い切れない。わけは errorCode
  *   evidence: ok のとき、tile（読んだ住所）、pixel（[タイル x, タイル y, 画素 x, 画素 y]）、raw（書いてあった字）、meshMeters（値と値の間）
+ * @property {(points: { lon: number, lat: number }[]) => Promise<import("../answer.js").Answer<number>[]>} findAlong  線に沿った点ごとの高さ（m）。渡した順。状態の分け方は findAt と同じ
+ *   5m おきの地図だけを読む。10m おきの値を混ぜると、高さの変わる所が、同じ場所でもずれる。absent は、5m おきの地図が無いこと
  * @property {(bounds: import("../point/bounds.js").Bounds, options: { zoom: number, signal?: AbortSignal, onMap: (map: import("../answer.js").Answer<ElevationMap>) => void }) => Promise<ReadResult>} readWithin  範囲に掛かる枚。並べて頼み、届いた順に渡す
  *   zoom は、見せる地図の拡大の段。細かすぎて高さの地図が無い段なら、在る中でいちばん細かい地図を読む
  *
