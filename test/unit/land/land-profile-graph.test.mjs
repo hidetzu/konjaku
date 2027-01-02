@@ -13,17 +13,16 @@ const read = (heightAt, landformAt = () => "mountainSlope") => {
   const log = [], xOf = ({ lon }) => Math.round((lon - POINT.lon) * 111319.49 * Math.cos(POINT.lat * Math.PI / 180)), toAnswer = (given, toValue) => createAnswer(typeof given === "object" ? given : { value: toValue(given) });
   const answer = createAnswerLandProfile({
     elevations: { findAlong: async (points) => { log.push("標高"); return points.map((point) => toAnswer(heightAt(xOf(point)), (height) => height)); } },
-    landforms: { findAt: async (point, detail) => { assert.equal(detail, "detailed"); log.push("区分 始"); await null; log.push("区分 終"); return toAnswer(landformAt(xOf(point)), (key) => ({ key, displayKey: key })); } },
+    landforms: { findAlong: async (points, detail) => { assert.equal(detail, "detailed"); log.push("区分"); return points.map((point) => toAnswer(landformAt(xOf(point)), (key) => ({ key, displayKey: key }))); } },
   })(POINT);
   return answer.then((found) => ({ found, log }));
 };
 const graphOf = async (...given) => toLineGraph((await read(...given)).found.value, words);
 const slope = (x) => (x <= 200 ? 10 : x >= 300 ? 18 : 10 + (x - 200) * .08);
 
-test("読む: 標高は 1 度に、区分は 1 点ずつ順に頼む", async () => {
+test("読む: 標高も区分も、線の全部を 1 度に聞く", async () => {
   const { found, log } = await read(slope);
-  assert.deepEqual([found.state, found.value.here, found.value.profile.summary.key, log.filter((line) => line === "標高").length], ["ok", 700, "change", 1]);
-  assert.deepEqual(log.slice(1, 5), ["区分 始", "区分 終", "区分 始", "区分 終"]);
+  assert.deepEqual([found.state, found.value.here, found.value.profile.summary.key, log], ["ok", 700, "change", ["標高", "区分"]]);
 });
 
 test("読む: 標高が 1 点も無いわけを分ける。無いと分かったら、区分は頼まない", async () => {
@@ -45,12 +44,19 @@ test("読む: 水面に標高が無いのは、測り漏れと数えない。区
 test("読む: 線を渡せば、その線の上を読む。渡さなければ東西", async () => {
   const asked = [], answer = createAnswerLandProfile({
     elevations: { findAlong: async (points) => { asked.push(points); return points.map(() => createAnswer({ value: 5 })); } },
-    landforms: { findAt: async () => createAnswer(ABSENT) },
+    landforms: { findAlong: async (points) => points.map(() => createAnswer(ABSENT)) },
   });
   const northSouth = await answer(POINT, createNorthSouthLine); await answer(POINT);
   const isSame = (points, key) => points.every((point) => Math.abs(point[key] - POINT[key]) < 1e-9);
   assert.deepEqual(asked.map((points) => [isSame(points, "lon"), isSame(points, "lat")]), [[true, false], [false, true]]);
   assert.deepEqual([northSouth.value.here, northSouth.value.profile.isFlat], [700, true]);
+});
+
+test("読む: 区分を読めない所が在れば、そう言う。地図の無い所は、読めないと混ぜない", async () => {
+  for (const [landform, isComplete] of [[BROKEN, false], [ABSENT, true]]) {
+    const { profile } = (await read(slope, (x) => (x > 500 ? landform : "terrace"))).found.value;
+    assert.deepEqual([profile.isComplete, profile.bands.at(-1).state], [{ heights: true, landforms: isComplete }, isComplete ? "absent" : "unreachable"]);
+  }
 });
 
 test("グラフ: 線、ここ、両端、変わり目、区分の帯。帯は、すき間なく続く", async () => {
