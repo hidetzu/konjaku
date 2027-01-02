@@ -93,7 +93,7 @@ for (const [name, path, block, sel, say] of [
         await replyPolygon(page, 139.7523 + 0.001, codeText(westName), codeText(eastName));
       },
       async check(page) {
-        await waitFor(page, () => /との境目/.test(document.getElementById("nearItems").textContent), "土地の境目");
+        await waitFor(page, () => /の境目が/.test(document.getElementById("borderLine").textContent), "土地の境目");
         await page.waitForTimeout(1200);
         const applicable = sent.filter((b) => b && b.event_type === "border_judged");
         must(applicable.length === 1,
@@ -120,33 +120,23 @@ for (const [name, path, block, sel, say] of [
         await replyPolygon(page, 139.7523 + 0.001, codeText(westName), codeText(eastName));
       },
       async check(page) {
-        await waitFor(page, () => /との境目/.test(document.getElementById("nearItems").textContent), "土地の境目");
+        await waitFor(page, () => /の境目が/.test(document.getElementById("borderLine").textContent), "土地の境目");
         const r = await page.evaluate(() => {
-          const rowList = [...document.querySelectorAll("#nearItems .near__item")].filter((e) => /との境目/.test(e.textContent));
-          return { count: rowList.length, name: rowList[0].querySelector(".near__name").textContent, distance: rowList[0].querySelector(".near__line").textContent,
+          return { line: document.getElementById("borderLine").textContent,
             note: document.getElementById("borderNote").textContent, credit: document.getElementById("nearFrom").textContent,
-            // 出典の札は、地理院タイルの利用の条件なので、ちょうど 1 つ在る。押せるものは、それだけ
-            creditLinks: document.querySelectorAll('#nearMap > a.frame__cite[href="https://maps.gsi.go.jp/development/ichiran.html"]').length,
-            otherControls: [...document.querySelectorAll("#near a, #near button, #near input")]
-              .filter((e) => !e.matches('#nearMap > a.frame__cite[href="https://maps.gsi.go.jp/development/ichiran.html"]')).length,
-            mapNumbers: [...document.querySelectorAll("#nearMap .near__no")].map((e) => e.textContent).join(),
-            listNumbers: [...document.querySelectorAll("#nearItems .near__no")].map((e) => e.textContent).join(),
+            controls: document.querySelectorAll("#borderPart a, #borderPart button, #borderPart input").length,
             horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
         });
         // **字は製品から借りる**（ここに書き写さない）
-        const W = await page.evaluate((east) => ({ note: KonjakuAnswer.BORDER.note, name: KonjakuAnswer.BORDER.name(east) }), eastName);
+        const W = await page.evaluate((east) => ({ note: KonjakuAnswer.BORDER.note, east }), eastName);
         // **ガードレール**（2026-09-05。Owner 判断）: 1 地点だけ・押せない
-        must(r.count === 1, `境目が ${r.count} 個ある（⚠ 1 地点だけ）`);
-        must(r.creditLinks === 1, `出典のリンクが ${r.creditLinks} 個ある（1 個のはず）`);
-        must(r.otherControls === 0, `出典のほかに、押せるものが ${r.otherControls} 個ある（ここは行き先ではない）`);
-        must(r.name === W.name, `どことの境目かが違う: 「${r.name}」`);
+        must(r.controls === 0, `押せるものが ${r.controls} 個ある（ここは行き先ではない）`);
         // **距離と方角は出す。****所要時間は出さない**（実測していない）
-        must(/^東へ \d+m$/.test(r.distance), `距離と方角の形が違う: 「${r.distance}」`);
+        must(new RegExp(`^東へ \\d+m に、「[^」]+」と「${W.east}」の境目があります。$`).test(r.line), `距離と方角か、どことの境目かが違う: 「${r.line}」`);
         must(r.note === W.note, `断りが違う: 「${r.note}」`);
         must(/国土地理院「地形分類/.test(r.credit), `出典を名乗っていない: 「${r.credit}」`);
-        must(r.mapNumbers && r.mapNumbers === r.listNumbers, `地図と一覧の番号が違う: ${r.mapNumbers} ／ ${r.listNumbers}`);
         must(!r.horizontalOverflow, "画面が横にあふれている");
-        return `${r.name}・${r.distance}・番号 ${r.mapNumbers}`;
+        return r.line;
       },
     });
   }
@@ -218,10 +208,10 @@ for (const [name, path, block, sel, say] of [
         },
         async check(page) {
           for (let i = 0; i < 50 && !sent2.some((b) => b?.event_type === "border_judged"); i++) await page.waitForTimeout(200);
-          const r = await page.evaluate(() => ({ nearby: document.getElementById("nearItems").textContent, say: document.getElementById("borderNote").textContent, text: KonjakuAnswer.BORDER.failed,
+          const r = await page.evaluate(() => ({ nearby: document.getElementById("borderLine").textContent, say: document.getElementById("borderNote").textContent, text: KonjakuAnswer.BORDER.failed,
             landClass: (document.getElementById("term")?.textContent ?? "").trim() }));
           must(r.landClass.includes("氾濫平野・海岸平野"), `足元の区分が読めていない: 「${r.landClass}」`);
-          must(!/との境目/.test(r.nearby) && r.say === r.text, `読めなかったと言っていない: 「${r.say}」`);
+          must(!/境目/.test(r.nearby) && r.say === r.text, `読めなかったと言っていない: 「${r.say}」`);
           const v = sent2.filter((b) => b?.event_type === "border_judged").map((b) => b.metadata?.border);
           must(v.join() === "読めなかった", `数えた判定: ${v.join() || "なし"}`);
           return `足元は読めた（${r.landClass}）／ 判定は ${v[0]}`;
@@ -285,7 +275,7 @@ for (const [name, path, block, sel, say] of [
           const r = await page.evaluate(() => { const note = document.getElementById("borderNote"); return {
             landClass: document.getElementById("term").textContent.trim(), section: document.getElementById("nearSec").checkVisibility(),
             note: note.checkVisibility() ? note.textContent.trim() : "", failed: KonjakuAnswer.BORDER.failed,
-            items: document.getElementById("nearItems").innerText, allText: document.body.innerText }; });
+            items: document.getElementById("borderLine").innerText, allText: document.body.innerText }; });
           must(r.landClass.includes("氾濫平野・海岸平野") && r.section && page.around.size === 8,
             `足元が読めて、まわりの 8 枚が読めない形になっていない（この検査が何も見ていない）: ${page.around.size} 枚・${r.landClass}`);
           must(!/境目/.test(r.items), `出せないのに、境目を並べている: ${r.items}`);

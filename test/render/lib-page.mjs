@@ -250,4 +250,4 @@ export const changeText = async (fontScale, viewport, inspect, { args = [] } = {
   } finally { await b.close(); }
 };
 // 境目と碑の返事が両方そろうと、碑の 1 行（無い・読めない・断りのどれか）が必ず出る
-export const surroundingsReady = (page) => whenShown(page, () => document.getElementById("monLead").textContent.trim() || document.getElementById("farNote").textContent.trim());
+export const surroundingsReady = (page) => whenShown(page, () => document.getElementById("monLead").textContent.trim());

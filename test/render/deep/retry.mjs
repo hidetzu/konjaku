@@ -10,7 +10,7 @@ const HERE = "35.6717,139.7965", THERE = "36.562,136.6625", CUT = { error: "noCo
 const look = () => {
   const row = document.getElementById("retry"), isShown = (id) => !!document.getElementById(id)?.checkVisibility(), active = document.activeElement;
   return { box: row?.checkVisibility() ? row.parentElement.id : null, hasButton: isShown("retryButton"), isWaiting: isShown("retryWait"),
-    active: active?.id || active?.textContent.trim(), isRinged: !!active?.matches(":focus-visible"), why: document.getElementById("why")?.textContent,
+    active: active?.id || active?.textContent.trim(), isRinged: !!active?.matches(":focus-visible"), height: document.getElementById("heightNote")?.textContent,
     said: document.querySelector("#deepSaid, #readerSaid")?.textContent, openFolds: [...document.querySelectorAll("#doc details[open] > summary")].map((e) => e.textContent) };
 };
 const isSame = (seen, wanted, when) => { for (const [name, value] of Object.entries(wanted)) must(seen[name] === value, `${when}: ${name} が「${value}」でない: ${JSON.stringify(seen)}`); };
@@ -29,22 +29,22 @@ const addCase = (name, { width = 390, land, prepare }, check) => CASES.push(with
   } }));
 
 addCase("1 つの節だけなら、その節の終わりに、全部を読み終わってから出る。キーボードで押すと、待つ字へ、終わると節の見出しへ焦点が移る",
-  { prepare: (replies) => { replies.failOnce("elevation", "noConnection"); return replies.hold("elevation"); } }, async (page, replies, held) => {
+  { prepare: (replies) => { for (const name of ["elevation.findAt", "elevation.findAlong"]) replies.failOnce(name, "noConnection"); return replies.hold("elevation"); } }, async (page, replies, held) => {
     await replies.waitForEnd({ isHeldFine: true });
     isSame(await page.evaluate(look), { box: null }, "標高を読んでいる途中");
     held.release(); await replies.waitForEnd();
-    isSame(await page.evaluate(look), { box: "whySec", hasButton: true }, "標高だけ読めない");
-    for (const summary of await page.locator("#aroundGloss summary, #why summary, #groundMore summary").all()) await summary.click();
+    isSame(await page.evaluate(look), { box: "heightSec", hasButton: true }, "標高だけ読めない");
+    for (const summary of await page.locator("#aroundGloss summary, #groundMore summary").all()) await summary.click();
     const before = await page.evaluate(look), again = replies.hold("elevation");
-    must(before.openFolds.length === 3, `段が 3 つ開いていない: ${before.openFolds}`);
+    must(before.openFolds.length === 2, `段が 2 つ開いていない: ${before.openFolds}`);
     await page.locator("#retryButton").focus(); await page.keyboard.press("Enter");
     await replies.waitForEnd({ isHeldFine: true });
-    isSame(await page.evaluate(look), { box: "whySec", hasButton: false, active: "retryWait", said: "もう一度調べています", why: before.why }, "待っている");
+    isSame(await page.evaluate(look), { box: "heightSec", hasButton: false, active: "retryWait", said: "もう一度調べています", height: before.height }, "待っている");
     again.release(); await replies.waitForEnd();
     const after = await page.evaluate(look);
-    isSame(after, { box: null, active: "この土地の成り立ち", isRinged: true, said: "読み込めました" }, "読めた");
-    must(after.why !== before.why && after.openFolds.length === 3, `標高が出ないか、開いた段が閉じた: ${JSON.stringify(after)}`);
-    must(replies.countAsked("elevation.findAt") === 2 && replies.countAsked("ground") === 2, "標高のほかも頼んだか、標高を頼み直していない");
+    isSame(after, { box: null, active: "土地", isRinged: true, said: "読み込めました" }, "読めた");
+    must(after.height !== before.height && after.openFolds.length === 2, `標高が出ないか、開いた段が閉じた: ${JSON.stringify(after)}`);
+    must(replies.countAsked("elevation.findAt") === 2 && replies.countAsked("elevation.findAlong") === 2 && replies.countAsked("ground") === 2, "標高のほかも頼んだか、標高を頼み直していない");
     return after.said;
   });
 
@@ -60,9 +60,9 @@ addCase("2 つ以上の節なら、見出しの下に出る。待つあいだに
     await era.focus();
     held.release(); await replies.waitForEnd();
     const after = await page.evaluate(look);
-    isSame(after, { box: "whySec", hasButton: true, active: year }, "標高だけ残った");
+    isSame(after, { box: "heightSec", hasButton: true, active: year }, "標高だけ残った");
     must(replies.countAsked("landform.readAround") === 2 && counted.length === 1, `境目を頼み直していないか、${counted.length} 回数えた`);
-    must(after.said.includes("この土地の成り立ち"), `残った節の名を言わない: ${after.said}`);
+    must(after.said.includes("「土地」"), `残った節の名を言わない: ${after.said}`);
     must(await page.locator("#gloss").textContent() !== heading, "明治期が読めたのに、見出しが前のまま");
     return after.said;
   });
@@ -85,8 +85,8 @@ CASES.push(withFakeLand({ places: [createPlace("甲の土地", HERE, { ...ALL_RE
   async check(page, _requests, replies) {
     await replies.waitForEnd();
     await page.locator("#retryButton").click(); await replies.waitForEnd();
-    isSame(await page.evaluate(look), { box: "whySec", active: "retryButton" }, "まだ読めない");
-    must((await page.evaluate(look)).said.includes("この土地の成り立ち"), "読み物の結果を、一覧の読み上げの所で言わない");
+    isSame(await page.evaluate(look), { box: "heightSec", active: "retryButton" }, "まだ読めない");
+    must((await page.evaluate(look)).said.includes("「土地」"), "読み物の結果を、一覧の読み上げの所で言わない");
     const held = replies.hold("elevation");
     await page.locator("#retryButton").click();
     await page.locator("#listItems a", { hasText: "乙の町" }).click(); await replies.waitForEnd({ isHeldFine: true });

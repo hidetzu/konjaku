@@ -297,29 +297,19 @@ CASES.push(
   {
     // **標高は、散歩中は出さないと決めてある**（`docs/adr/0059`）。
     //   **帰宅後は前提が違う**（2026-08-29。Owner 判断）。**「なぜ液状化のリスクがあるのか」に直接効く。**
-    // **1 点の値であることを、必ず言う**（まわりの高さではない）。
-    name: "深掘り画面は、標高を 1 点の値として出す",
+    // **「ここ」の値は、1 点の値であることを、必ず言う**（まわりの高さではない）。
+    name: "深掘り画面は、ここを通る線の高さをグラフで出し、「ここ」は 1 点の値だと言う",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
-      await waitFor(page, () => !!document.querySelector(".elev") && !!document.querySelector(".why--risk"), "標高と、起こりうること");
+      await waitFor(page, () => /1 点だけの値/.test(document.getElementById("heightNote").textContent) && document.querySelector("#heightGraph svg"), "高さのグラフ");
       const r = await page.evaluate(() => {
-        // 畳んだ中の物は、見えていない高さを返す。開いてから、上下を比べる
-        for (const fold of document.querySelectorAll("#whySec details")) fold.open = true;
-        const e = document.querySelector(".elev");
-        const risk = [...document.querySelectorAll(".why--risk")].pop();
-        return { text: e.textContent.trim().replace(/\s+/g, " "),
-                 value: e.querySelector(".v")?.textContent.trim() ?? null,
-                 riskBottom: risk ? e.getBoundingClientRect().top > risk.getBoundingClientRect().top : null };
+        const boxOf = (selector) => document.querySelector(selector).getBoundingClientRect(), map = boxOf("#heightMap"), line = boxOf("#heightMap .height__line");
+        return { note: document.getElementById("heightNote").textContent, graph: boxOf("#heightGraph svg").height, isInside: line.width > map.width * .8 && line.left >= map.left && line.right <= map.right,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
-      must(r.value, `標高の値が出ていない: ${r.text}`);
-      must(/m$/.test(r.value), `単位が無い: ${r.value}`);
-      // **1 点の値だと、必ず言う**（面の話と混ぜない）
-      must(/この 1 点だけの値/.test(r.text), `1 点の値だと言っていない: ${r.text}`);
-      // **どこから読んだかを名乗る**
-      must(/メッシュ|国土地理院/.test(r.text), `どこから読んだかを名乗っていない: ${r.text}`);
-      // **起こりうることの下に置く**（risk の文と噛み合わせる）
-      must(r.riskBottom !== false, "標高が、起こりうることより上に出ている");
-      return `${r.value}・「${r.text.slice(0, 30)}…」`;
+      must(/「ここ」は -?[\d.]+m。この 1 点だけの値です/.test(r.note) && /東西の線/.test(r.note), `「ここ」の値か、どの線かを言っていない: ${r.note}`);
+      must(r.graph > 100 && r.isInside && r.overflow <= 0, `グラフが低いか、地図の線がはみ出ている: ${JSON.stringify(r)}`);
+      return r.note;
     },
   },
 
@@ -430,7 +420,7 @@ CASES.push(withFakeLand(land, {
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
     setup: async (page) => { if (perform) await page.route(isArtificial, perform); },
     async check(page) {
-      await waitFor(page, () => document.querySelector("#why .elev"), "この土地の成り立ち");
+      await waitFor(page, () => document.querySelector(".why--risk") && !document.getElementById("heightSec").hidden, "この土地の成り立ち");
       const r = await page.evaluate(() => ({
         lead: document.getElementById("gloss").textContent.trim(),
         landClass: document.getElementById("term").textContent.trim(),
@@ -468,31 +458,24 @@ for (const [name, ll, emerges] of [
       const note = "碑があっても、この場所が被災したとは限りません。";
       const r = await page.evaluate(() => {
         const textOf = (id) => { const e = document.getElementById(id); return e.hidden ? "" : e.textContent.trim(); };
-        return { outside: textOf("monLead"), inside: textOf("farNote"), credit: textOf("nearFrom"), folding: !document.getElementById("farFold").hidden,
-          // 境目は「ここから」と言わない。碑だけを数える
-          nearMonument: [...document.querySelectorAll("#nearItems .near__item")].filter((e) => /ここから/.test(e.textContent)).length,
-          farMonuments: [...document.querySelectorAll("#farItems .near__item")].map((e) => [...e.querySelectorAll("p")].map((p) => p.textContent.trim())),
-          heading: document.getElementById("farLead").textContent.trim(),
+        return { note: textOf("monLead"), credit: textOf("nearFrom"), lead: textOf("nearLead"),
+          monuments: [...document.querySelectorAll("#nearItems .near__item")].map((e) => e.textContent.trim()),
           horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       must(/自然災害伝承碑/.test(r.credit), `出典を名乗っていない: ${r.credit}`);
       must(r.horizontalOverflow === 0, `横にあふれている（${r.horizontalOverflow}px）`);
-      must(r.nearMonument === 0, `地図に入る碑が ${r.nearMonument} 件ある（⚠ この検査の地点が狙いと違う）`);
       if (emerges) {
-        must(r.folding && r.farMonuments.length > 0, "碑が在るはずなのに出ていない");
-        must(r.heading === `少し遠い碑（${r.farMonuments.length} つ）`, `数が合わない: ${r.heading}`);
-        // **碑があること ≠ その地点が被災したこと。**断りは、碑の在る所で言う（2026-12-30）
-        must(r.inside === note && !r.outside, `断りの置き場所が違う: 外「${r.outside}」中「${r.inside}」`);
         // **距離を必ず言う**（4.8km を「この近く」と読ませない）
-        must(r.farMonuments.every((x) => x.some((t) => /^ここから \d/.test(t))), `距離を言っていない: ${r.farMonuments[0]}`);
+        must(r.monuments.length && /^いちばん近い碑は、\S+へ [\d.]+k?m の「/.test(r.lead) && r.monuments.every((t) => /へ [\d.]+k?m/.test(t)), `碑が無いか、距離を言っていない: ${r.lead}・${r.monuments[0]}`);
+        // **碑があること ≠ その地点が被災したこと。**
+        must(r.note === note, `断りが違う: ${r.note}`);
         // **碑の建立年を、災害の年と混ぜない**
-        must(r.farMonuments.some((x) => x.some((t) => /^碑が建てられたのは \d{4} 年$/.test(t))), `碑の建立年を、そうと分かる形で言っていない: ${r.farMonuments[0]}`);
+        must(r.monuments.some((t) => /碑が建てられたのは \d{4} 年/.test(t)), `碑の建立年を、そうと分かる形で言っていない: ${r.monuments[0]}`);
       } else {
-        must(!r.folding && !r.farMonuments.length && !r.inside, "5km 以内に碑が無いはずなのに出ている");
         // **「無い」と言い切る**（ここは実際に読めて 0 件。取れなかったのではない）
-        must(r.outside === sayNoMonument("5km"), `碑が無いことを言えていない: ${r.outside}`);
+        must(!r.monuments.length && !r.lead && r.note === sayNoMonument("5km"), `碑が無いことを言えていない: ${JSON.stringify(r)}`);
       }
-      return `${r.outside || r.heading} ／ ${r.credit}`;
+      return `${r.lead || r.note} ／ ${r.credit}`;
     },
   });
 }
