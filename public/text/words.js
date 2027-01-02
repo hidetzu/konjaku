@@ -185,16 +185,15 @@ const glossCuttable = (name) => !!GROUND_GLOSS[name] && !GLOSS_WHOLE.has(name);
 const groundGloss = (name) => GROUND_GLOSS[name] ?? "";
 
 // 空中写真が残っているかを言う字。地図・読み物・verify.js の note が、ここだけを使う。
-//   渡すのは { 残る, 読めず, 明治期 }。
+//   渡すのは { 残る, 読めず }。
 //     残る    残っていた年代の数
 //     読めず  読めなかった年代の数。1 つも確かめられなかったときは null（数を言えない）
-//     明治期  明治期の地図を見せているか。見せていないのに「明治期の地図と」と言わない
 //   返すのは { 見出し, ほか, 結び }。結び は見出しの終わりの、途中で折り返さない所（無ければ空）。ほかは、読めた年代を並べるとき、すぐそばに添える 1 行（要らなければ空）。
 //   読めなかった年代が 1 つでもあれば「残っていません」と言わない。
 const ending = "でした", PHOTO_UNREADABLE = `うまく読み込めません${ending}`;
-const photo = ({ remaining = 0, failedCount = null, meiji: hasMeiji = false }) => {
+const photo = ({ remaining = 0, failedCount = null }) => {
   const others = remaining && failedCount ? `ほかの ${failedCount} 年代は、${PHOTO_UNREADABLE}` : "";
-  if (remaining) return { others, ending: others && ending, heading: `${hasMeiji ? "明治期の地図と、" : ""}${remaining} 年代の空中写真が残っています`
+  if (remaining) return { others, ending: others && ending, heading: `${remaining} 年代の空中写真が残っています`
     + (others && `。ほかの ${failedCount} 年代は、${PHOTO_UNREADABLE}`) };
   return { others, ending: failedCount === 0 ? "" : ending, heading: failedCount === 0 ? "この場所には、昔の空中写真が残っていません"
     : `昔の空中写真を、${PHOTO_UNREADABLE}` };

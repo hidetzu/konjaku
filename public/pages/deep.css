@@ -58,7 +58,7 @@ body{
    見出しの行の中に置くので、縦は 1px も増えない。字が主で、印は添え。 */
 .sec__icon{flex:none; color:var(--ink-3)}
 /* 節の最初の 1 文と、中の小見出し */
-.sec__first,.around__first{text-wrap:balance; word-break:auto-phrase}   /* 答えと同じ折り方 */
+.sec__first,.around__first{word-break:auto-phrase}
 .sec__first{margin:0; font-size:1.125rem; font-weight:700; line-height:1.5; color:var(--ink)}
 .sec__sub{margin:var(--gap-block) 0 var(--gap-sub); font-size:var(--text-sm2); font-weight:700; line-height:1.6; color:var(--ink)}
 /* 昔。この画面の主役。大きい 2 枚は、いつも昔と、いま。切り替えると、前の絵を覚えていないと比べられない。 */
