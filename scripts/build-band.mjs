@@ -21,7 +21,7 @@ const PUBLIC = join(import.meta.dirname, "..", "public");
 export const screen = [
   { file: "index.html", here: "./", canonical: true, hasEntry: true,
     title: "この土地は、昔なんだったのか？", description: "その土地が昔なんだったかを、国土地理院の資料を実際に読んで答えます。読んだ資料まで根拠として出します。保存して、あとでくわしく見られます。",
-    css: ["components/button/button.css", "components/search-box/search-box.css", "pages/brand.css", "pages/top.css", "pages/top-card.css", "map/tabs.css", "pages/top-wide.css (min-width:700px)"] },
+    css: ["components/button/button.css", "components/card/card.css", "components/search-box/search-box.css", "pages/brand.css", "pages/top.css", "pages/top-card.css", "map/tabs.css", "pages/top-wide.css (min-width:700px)"] },
   { file: "saved.html", here: "./saved", back: ["./", "地図"], hasEntry: true,
     title: "保存した場所", description: "気になった場所を保存して、あとでゆっくり読めます。保存した場所は、使っているスマホやパソコンに残ります。",
     css: ["components/button/button.css", "components/card/card.css", "pages/brand.css", "pages/saved.css", "pages/read-wide.css", "pages/saved-phone.css (max-width:699.98px)"] },
