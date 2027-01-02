@@ -25,6 +25,7 @@ import * as KonjakuNearLate from "../map/near-late.js";
 import * as KonjakuPhoto from "../map/photo.js";
 import * as KonjakuTap from "../map/tap.js";
 import { connectHeader } from "./connect-header.js";
+import { createAnswerCard } from "./top/answer-card.js";
 import { watchTheme } from "./watch-page.js";
 import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -52,21 +53,14 @@ const start = (parts) => {
   //   実測（2026-09-02）: 通信の断りは 28 字、現在地の断りは 33 字。
   //   前は同じ行に書いていて、3 幅とも切れていた。
   const kickNote = $("kickNote");
-  const kickText = $("kickText"), nameEl = $("name"), glossEl = $("gloss"), legendEl = $("legend");
+  const kickText = $("kickText"), legendEl = $("legend");
   const sheet = $("sheet"), sheetList = $("sheetList"), sheetState = $("sheetState");
-  const subEl = $("sub"), glossSrcEl = $("glossSrc");
-  const glossNoteEl = $("glossNote");
   const erasMiss = $("erasMiss");
-  const meijiEl = $("meiji"), meijiRow = $("meijiRow");
-  const photoEl = $("photo"), photoRow = $("photoRow");
   const erasEl = $("eras"), eraNote = $("eraNote");
   const saveBtn = $("save"), saveMark = $("saveMark"), did = $("did");
-  const app = $("app"), tallBtn = $("tall"), pin = $("pin"), storyEl = $("story");
+  const app = $("app"), tallBtn = $("tall"), pin = $("pin");
   const corner = $("corner"), sayEl = $("say"), voice = $("voice");
-  const shareBtn = $("share"), shareText = $("shareText"), deepLink = $("deepLink");
-  // 3 つ並べる「昔」の板では、短い字にする
-  const shareLabel = shareText.textContent, shareName = () => (isPastOpen(panelNow()) ? shareText.dataset.short : shareLabel);
-  let shareTimer = null;   // 押した結果を出しているあいだ
+  const answerCard = createAnswerCard(card, { takeShareUrl: () => { parts.track("shared"); return shareUrl(); }, announce: (text) => announce(text) });   // 共有は、押したことだけ数える。どこを共有したかは送らない
 
   const TILE = KonjakuBasemap.TILE;
   const Z = KonjakuBasemap.ZOOM;
@@ -217,7 +211,7 @@ const start = (parts) => {
     seat(legendEl, { map: corner, panel: card, past: actRow.parentNode }[legendHome], { map: () => corner.append(legendEl), panel: () => edgeEl.after(legendEl), past: () => actRow.after(legendEl) }[legendHome]);
     app.toggleAttribute("data-open-in-panel", openPlaceName === "panel");
     app.toggleAttribute("data-bar-only", isBarOnly());
-    if (!shareTimer) shareText.textContent = shareName();
+    answerCard.shortenShare(isPastOpen(panelNow()));   // 3 つ並べる「昔」の板
   }
   // 段に答えの行を出さないのは、狭い幅の「昔」で、板を閉じているあいだだけ
   const isBarOnly = () => !shouldShowAnswerRow({ isNarrow, mode: modeName(), height: heightMode, here: shown ? classHere() : null, isPainted, paintedNames: [...seen.keys()] });
@@ -741,10 +735,6 @@ const start = (parts) => {
   });
   const placeText = () => KonjakuHeadline.toPlaceText(viewNow());
   const introduce = () => { kickText.textContent = placeText().origin; };
-  // 同じ字なら触らない。空なら隠す
-  const putText = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
-  const putHtml = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
-  const toRow = (row) => (!row ? "" : row.isMissing ? `<span class="none">${esc(row.text)}</span>` : `${row.name && `<b>${esc(row.name)}</b>`}${esc(row.text)}`);
   // 場所（signal）ごとの、もう読み上げた物
   const toldAt = new WeakMap();
 
@@ -761,29 +751,7 @@ const start = (parts) => {
   function drawPlace({ eraKey, isSilent = false } = {}) {
     const view = viewNow(eraKey), text = KonjakuHeadline.toPlaceText(view);
     introduce();
-    putText(glossSrcEl, text.label);
-    // 「でした」の途中で折り返さない。字の並びは変わらない。
-    glossEl.replaceChildren(...text.title.map((part, i) => {
-      if (!i) return part;
-      const b = document.createElement("span");
-      b.className = "ans__end"; b.textContent = part;
-      return b;
-    }));
-    glossEl.classList.toggle("ans--cut", text.canTruncate);
-    putText(subEl, text.text);
-    putText(glossNoteEl, text.note);   // 答えの限界
-    putText(edgeText, text.detail); edgeEl.hidden = !text.detail;
-    putHtml(storyEl, text.story.map(({ heading, sentence, provider }) => heading
-      ? `<h2>${esc(heading)}</h2><p>${esc(sentence)}<span>— ${esc(provider)}</span></p>`
-      : `<p class="none">${esc(sentence)}</p>`).join(""));
-    // 「なぜそう言える？」の表。どの取得先が、何と言ったか。広い幅だけに出す（狭い幅は「くわしく」で確かめる）
-    putHtml(nameEl, toRow(text.sources.landform));
-    putHtml(meijiEl, toRow(text.sources.landCover)); meijiRow.hidden = !text.sources.landCover;
-    putHtml(photoEl, toRow(text.sources.photo)); photoRow.hidden = !text.sources.photo;
-    // 答えが出るまで送らせない。開いた人が何も読めない URL を配らせない。くわしくは、読めなくても出す
-    shareBtn.hidden = !view.canShare; tallBtn.hidden = !view.canExpand;
-    const link = view.link && KonjakuPlaceArg.placeLink(view.link);
-    deepLink.hidden = !link; if (link) deepLink.href = "./deep" + link;
+    answerCard.render(text, view);
     if (shown && !isSilent) speak({ voiceKey: view.voiceKey, voice: text.voice, retry: text.retry, isHeadless: seenMode().showsPhoto });
   }
 
@@ -890,9 +858,6 @@ const start = (parts) => {
   // ---- この場所を共有 ----
   //
   // 送るのは、場所と、いま出している見かた・写真の年代だけ。名前は送らない。
-  //
-  // 送り方は 2 段。端末が持っている口をまず使い、無ければ写す。
-  //   どちらも使えないことがある（古いブラウザ・安全でない接続）。そのときは黙らない。
   function shareUrl() {
     const seen = KonjakuModes.selectByModeName(mapState.selected(), modeName());
     const q = KonjakuPlaceArg.writeMapQuery({ point: shown.point, view: KonjakuModes.toModeView(era ? KonjakuModes.selectEra(seen, era.key) : seen), isShare: true });
@@ -901,37 +866,6 @@ const start = (parts) => {
     //   アプリの中のブラウザは来た所を送らないことが多く、印が無いと「どこからでもない」に数えられる。
     return location.origin + location.pathname + q;
   }
-
-  // 押したあとに何が起きたかを、必ず字で言う。
-  //   共有シートを閉じただけなら、失敗ではない。「やめた」と「壊れた」を混ぜない。
-  function sayShare(text) {
-    shareText.textContent = text; announce(text);
-    clearTimeout(shareTimer);
-    shareTimer = setTimeout(() => { shareTimer = null; shareText.textContent = shareName(); }, 2600);
-  }
-
-  shareBtn.addEventListener("click", async () => {
-    // ⚠ **押したことだけ数える。**⚠ **どこを共有したかは送らない。**
-    parts.track("shared");
-    const url = shareUrl();
-    if (!url) return;                       // 座標が読めない。黙る（押せる形にもしていない）
-    // 端末の共有の口。無いブラウザがある
-    if (navigator.share) {
-      try { await navigator.share({ url }); return; }
-      catch (e) {
-        // 利用者がやめただけなら、何も言わない（失敗ではない）
-        if (e?.name === "AbortError") return;
-        // それ以外は下へ落ちて、写すほうを試す
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      sayShare(KonjakuAnswer.COPY.done);
-    } catch {
-      // どちらも使えない。こちらの都合を、相手の都合のように言わない（掟 §4-1）
-      sayShare(KonjakuAnswer.COPY.failed);
-    }
-  });
 
   // ---- 保存 ----
   //

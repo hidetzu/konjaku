@@ -158,7 +158,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <!-- ここを通る線の高さ。言い切れることが無ければ、1 文は出さない。切れている所は、グラフの下で言う -->
     <div class="height" id="heightSec" hidden>
       <p class="sec__first" id="heightLead" hidden></p>
-      <div class="height__turn" id="heightTurn" role="group" aria-label="線の向き"><button type="button" id="heightEastWest"></button><button type="button" id="heightNorthSouth"></button></div>
+      <div class="height__turn" id="heightTurn" role="group" aria-label="線の向き"><button type="button" class="button button--over button--ink" id="heightEastWest"></button><button type="button" class="button button--over button--ink" id="heightNorthSouth"></button></div>
       <div class="height__figure" id="heightFigure">
         <div class="frame__win" id="heightMap"></div>
         <div class="height__graph"><konjaku-line-graph id="heightGraph"></konjaku-line-graph></div>
@@ -192,7 +192,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <div class="town" id="town" hidden>
       <div class="town__frame" id="townFrame">
         <i class="town__paint" id="townPaint"></i>
-        <div class="town__cover" id="townCover"><p id="townSaid" role="status"></p><button type="button" class="button button--page" id="townOpen"></button></div>
+        <div class="town__cover" id="townCover"><p id="townSaid" role="status"></p><button type="button" class="button button--page button--over" id="townOpen"></button></div>
       </div>
       <div class="town__turn" id="townTurn" hidden>
         <button type="button" class="button" id="townWater"></button><button type="button" class="button" id="townLeft"></button><button type="button" class="button" id="townRight"></button><button type="button" class="button" id="townNear"></button><button type="button" class="button" id="townFar"></button><button type="button" class="button" id="townReset"></button>

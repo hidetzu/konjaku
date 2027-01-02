@@ -254,7 +254,7 @@ const areaPixels = (lon, lat) => {
       must(row.includes("うまく受け取れませんだったようです") && !row.includes("読み込めません"), `言い方が替わっていない（この検査は何も見ていない）: ${row}`);
       must(mark === "うまく読み込めなかったものがあります", `言い方を替えたら、畳んだ見出しの断りが黙った: 「${mark}」`);
       await page.goto(`${NEXT_BASE}/?${KASUKABE}`); await waitAnswer(page);
-      const answer = await page.evaluate(() => ({ text: document.getElementById("gloss").textContent, ending: document.querySelector("#gloss .ans__end")?.textContent ?? "" }));
+      const answer = await page.evaluate(() => ({ text: document.getElementById("gloss").textContent, ending: [...document.getElementById("gloss").children].filter((e) => getComputedStyle(e).whiteSpace === "nowrap").map((e) => e.textContent).join() }));
       must(/^ここは .+ だったようです$/.test(answer.text) && answer.ending === "だったようです", `言い方を替えたら、答えの終わりが途中で折り返す: ${JSON.stringify(answer)}`);
       return `「${mark}」・「${answer.text}」`;
     },

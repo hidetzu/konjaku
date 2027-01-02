@@ -71,7 +71,7 @@ const start = () => {
     const text = document.createElement("p");
     text.textContent = `いま、読み物を開けませんでした。${KonjakuAnswer.SAVE.asIs}`;
     const canRetry = document.createElement("button");
-    canRetry.type = "button"; canRetry.className = "reader__again"; canRetry.textContent = "もう一度開く";
+    canRetry.type = "button"; canRetry.className = "button button--page"; canRetry.textContent = "もう一度開く";
     createButton(canRetry, { onPress: () => { current = null; open(p); } });
     box.append(text, canRetry);
     reader.replaceChildren(box);
