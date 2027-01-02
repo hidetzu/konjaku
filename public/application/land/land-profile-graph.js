@@ -1,4 +1,4 @@
-// ここを通る東西の高さを読んで答え、グラフに渡す形に直す。字は持たない。
+// ここを通る線（東西か南北）の高さを読んで答え、グラフに渡す形に直す。字は持たない。
 //
 // 環境: ブラウザと Node。import で読む
 
@@ -15,10 +15,10 @@ const toMissing = ({ state }) => (state === "unreachable" ? "unreachable" : "abs
  * 標高が 1 点も無ければ、value は null。absent は 5m おきの標高の資料の外、empty は測っていない所。
  * 一部を読めなければ partial。区分を読めなかったことは、profile.isComplete.landforms が持つ。
  * @param {{ elevations: Pick<import("../../domain/land/land-repository.js").ElevationRepository, "findAlong">, landforms: Pick<import("../../domain/land/land-repository.js").LandformRepository, "findAlong"> }} ports
- * @returns {(point: import("../../domain/point/point.js").Point) => Promise<import("../../domain/answer.js").Answer<LandProfileReading>>}
+ * @returns {(point: import("../../domain/point/point.js").Point, createLine?: typeof createEastWestLine) => Promise<import("../../domain/answer.js").Answer<LandProfileReading>>}
  */
-const createAnswerLandProfile = ({ elevations, landforms }) => async (point) => {
-  const points = sampleLandProfile(createEastWestLine(point)), places = points.map((sample) => sample.point), here = points[(points.length - 1) / 2].x;
+const createAnswerLandProfile = ({ elevations, landforms }) => async (point, createLine = createEastWestLine) => {
+  const points = sampleLandProfile(createLine(point)), places = points.map((sample) => sample.point), here = points[(points.length - 1) / 2].x;
   const found = await elevations.findAlong(places), { errorCode } = summarizeReads(found);
   if (!found.some(({ value }) => value !== null)) return createAnswer({ source: "elevation", ...(errorCode ? { errorCode } : { reason: "noValue" }) });
   const classes = (await landforms.findAlong(places, "detailed")).map((answer) => answer.value?.key ?? toMissing(answer));

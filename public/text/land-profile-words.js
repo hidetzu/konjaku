@@ -19,6 +19,14 @@ const toLandChangeMessage = ({ change }, sides) => {
     : { key: `landChange.${direction}`, values: { side: sides[side], distance: String(distance) } };
 };
 
+/**
+ * 線の高さを 1 文で言う。変わり目、ほぼ平ら、の順。どちらも言えなければ null。
+ * @param {import("../domain/land/land-profile.js").LandProfile} profile
+ * @param {{ start: string, end: string, name: string }} line  両端の向きの名と、線の名（「東西」など）
+ */
+const toLandProfileMessage = ({ summary, isFlat, lines }, { start, end, name }) => toLandChangeMessage(summary, { start, end })
+  ?? (isFlat ? { key: "landProfile.flat", values: { line: name, length: (lines.at(-1).to / 1000).toFixed(1) } } : null);
+
 const LANGUAGE = "ja", MAX_READ_GAPS = 3;   // 切れている所を、これより多くは読み上げない
 const say = (name, values) => formatMessage({ key: `landProfile.${name}`, values }, LANGUAGE);
 const roundHeight = (height) => String(Number(height.toFixed(1)));
@@ -48,4 +56,4 @@ const createLandProfileWords = (sides) => {
   };
 };
 
-export { toLandChangeMessage, createLandProfileWords };
+export { toLandChangeMessage, toLandProfileMessage, createLandProfileWords };

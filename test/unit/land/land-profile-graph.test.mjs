@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createAnswerLandProfile, toLineGraph } from "../../../public/application/land/land-profile-graph.js";
+import { createNorthSouthLine } from "../../../public/domain/land/land-profile.js";
 import { createAnswer } from "../../../public/domain/answer.js";
 import { createLandProfileWords } from "../../../public/text/land-profile-words.js";
 
@@ -38,6 +39,17 @@ test("読む: 水面に標高が無いのは、測り漏れと数えない。区
   const keyOf = async (landformAt) => (await read((x) => (x < -300 ? SEA : slope(x)), (x) => (x < -300 ? landformAt : "terrace"))).found.value.profile.summary.key;
   assert.equal(await keyOf("waterBody"), "change");
   for (const landform of ["terrace", "formerWater", ABSENT, BROKEN, { reason: "noClass" }]) assert.equal(await keyOf(landform), "unknown", JSON.stringify(landform));
+});
+
+test("読む: 線を渡せば、その線の上を読む。渡さなければ東西", async () => {
+  const asked = [], answer = createAnswerLandProfile({
+    elevations: { findAlong: async (points) => { asked.push(points); return points.map(() => createAnswer({ value: 5 })); } },
+    landforms: { findAlong: async (points) => points.map(() => createAnswer(ABSENT)) },
+  });
+  const northSouth = await answer(POINT, createNorthSouthLine); await answer(POINT);
+  const isSame = (points, key) => points.every((point) => Math.abs(point[key] - POINT[key]) < 1e-9);
+  assert.deepEqual(asked.map((points) => [isSame(points, "lon"), isSame(points, "lat")]), [[true, false], [false, true]]);
+  assert.deepEqual([northSouth.value.here, northSouth.value.profile.isFlat], [700, true]);
 });
 
 test("読む: 区分を読めない所が在れば、そう言う。地図の無い所は、読めないと混ぜない", async () => {

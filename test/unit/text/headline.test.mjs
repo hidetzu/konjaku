@@ -114,6 +114,7 @@ const LAND_CHANGES = {
   "landChange.up": "{side}へ {distance}m ほどで、地面が高くなります",
   "landChange.down": "{side}へ {distance}m ほどで、地面が低くなります",
   "landChange.fromHere": "ここから{side}へ、地面が高くなっています",
+  "landProfile.flat": "{line} {length}km は、ほぼ平らです",
   "landProfile.height": "{height}m",
   "landProfile.here": "ここ",
   "landProfile.place": "{side} {distance}m",
@@ -129,10 +130,23 @@ const LAND_CHANGES = {
   "landProfile.reading.moreGaps": "ほかに {count} か所で、線が切れています",
   "landProfile.outside": "この場所は、細かい標高の資料の外です",
 };
+const SECTION_LEADS = {
+  "area.sameAsHere.waterSurface": "明治期は、まわり{size} も、{percent}% が水面でした",
+  "area.sameAsHere.named": "明治期は、まわり{size} も、{percent}% が {name} でした",
+  "area.different.waterSurface": "明治期、まわり{size} は、{percent}% が水面でした",
+  "area.different.named": "明治期、まわり{size} は、{percent}% が {name} でした",
+  "area.sameAsHere.waterSurface.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が水面でした",
+  "area.sameAsHere.named.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が {name} でした",
+  "area.different.waterSurface.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が水面でした",
+  "area.different.named.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が {name} でした",
+  "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",
+  "monument.nearestHere": "いちばん近い碑は、すぐそばの「{name}」",
+};
 const EXPECTED = {
   ...OTHERS,
   ...ERRORS,
   ...LAND_CHANGES,
+  ...SECTION_LEADS,
   ...Object.fromEntries(LAND_COVERS.map(([key, text]) => [`headline.landCover.${key}`, text])),
   ...Object.fromEntries(LANDFORMS.flatMap(([key, , gloss]) => [
     [`headline.landform.${key}`, `ここは、${gloss}`],
@@ -142,8 +156,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 216 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 216);
+test("字の表: 227 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 227);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 

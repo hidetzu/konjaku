@@ -69,7 +69,7 @@
 
 /**
  * @typedef {object} BasemapRepository  下地の地図。ベクトルの地図と、それが読めないときの画像の地図
- * @property {(z: number, x: number, y: number) => Promise<import("../answer.js").Answer<Uint8Array>>} readTile  ベクトルの地図の 1 枚の中身
+ * @property {(z: number, x: number, y: number) => Promise<import("../answer.js").Answer<Uint8Array>>} readTile  ベクトルの地図の 1 枚の中身。同じ枚には同じ物を返すので、書き換えないこと
  *   absent: 地図は読めたが、そこに 1 枚が無い（遠い海など）
  *   unreachable: 読めない。わけは errorCode。地図のファイルそのものが無いときも、こちら
  * @property {() => void} preload  場所が決まる前に、目次の頭を読み始める
