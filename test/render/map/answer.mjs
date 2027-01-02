@@ -597,8 +597,8 @@ CASES.push({
 });
 
 // **共有リンクで開いた人は、別の名乗りになること。**
-for (const [name, mark, source] of [["共有リンク", "&from=share", "link"], ["印の無いリンク", "", "opened"]]) CASES.push({
-  name: `${name}で開いたら、いる場所だとは名乗らない`,
+for (const [name, mark, source] of [["共有リンクで開いたら、いる場所だとは名乗らない", "&from=share", "link"], ["印の無いリンクで開いても、いる場所だとは名乗らない", "", "opened"]]) CASES.push({
+  name,
   path: `/?${TOYOSU}${mark}`, origin: NEXT_BASE, viewport: SP,
   async check(page) {
     await waitAnswer(page);
@@ -607,7 +607,7 @@ for (const [name, mark, source] of [["共有リンク", "&from=share", "link"], 
       table: window.KonjakuAnswer?.WHERE ?? null,
     }));
     must(r.table, "KonjakuAnswer.WHERE を読めていない（⚠ この検査が何も見ていない）");
-    must(r.text === r.table[source], `${name}の名乗りが違う: 「${r.text}」`);
+    must(r.text === r.table[source], `名乗りが違う: 「${r.text}」`);
     must(r.text !== r.table.here, "リンクで開いたのに、いる場所だと名乗っている");
     must(r.text !== r.table.default, "リンクで開いたのに、既定の場所だと名乗っている");
     return `「${r.text}」`;

@@ -178,6 +178,7 @@ const start = (parts) => {
   };
   let press = KonjakuTap.NO_PRESS;   // 指やマウスの、いまの押し
   const spotOf = (e) => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+  let lastSpot = null;   // 画面のどこかを、最後に押した所
   // 地図に触る手。引く・すべる・止まるを持ち、地図の真ん中だけを動かす。どの場所を選ぶかは、下の「動かす」が決める
   //   data-sliding は、すべっている印。検査が、着くのを待つ
   const hand = KonjakuHand.createHand({
@@ -1073,7 +1074,7 @@ const start = (parts) => {
   //   2 本目は、地図に重なる部品に乗ることがある。部品が押しを止めても気づくように、いちばん外で、先に受ける。
   // 続けて 2 回押しても、1 回と同じ。1 回目で地図が動き、板も出るので、同じ所の 2 回目は、別の場所や板のボタンに当たる。
   addEventListener("pointerdown", (e) => {
-    hand.stop();
+    hand.stop(); lastSpot = spotOf(e);
     press = KonjakuTap.startPress(press, { isPrimary: e.isPrimary, isOnMap: map.contains(e.target), spot: spotOf(e) });
   }, true);
   // 指の押しでは、離したあとに、そのとき指の下に在る物へ click が届く。地図の印を押して板が上がると、同じ押しが板のボタンに当たる。
@@ -1168,6 +1169,7 @@ const start = (parts) => {
     const row = finding.state.items[Number(key)];
     showFinding(KonjakuFind.chooseCandidate(finding));
     if (row.title) searchBox.render({ text: row.title });
+    if (lastSpot) press = KonjakuTap.rememberSpot(press, [lastSpot]);   // 候補は消える。同じ所をすぐ押しても、下の地図への押しにしない
     camera.moveTo(row.point); choosePlace("search"); raise();
   });
   addEventListener("pointerdown", ({ target }) => { if (!searchBox.contains(target)) showFinding(KonjakuFind.pressOutside(finding)); });

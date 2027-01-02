@@ -6,9 +6,9 @@ import { openPage, waitAnswer } from "../lib-page.mjs";
 import { ALL_READ, createPlace } from "../fake/land.mjs";
 import { repliesOf, withFakeLand } from "../fake/open.mjs";
 
-const view = { width: 390, height: 844 }, HERE = "35.97560,139.75230", BARE = "36.56130,136.65630";
+const view = { width: 390, height: 844 }, HERE = "35.97560,139.75230", BARE = "35.90000,139.90000";
 const land = { townName: "偽物町", places: [createPlace("豊洲", "35.6553,139.7967", ALL_READ), createPlace("今いる所", HERE, ALL_READ),
-  createPlace("地形分類の無い所", BARE, { ...ALL_READ, landform: "absent", artificialLandform: "absent", landCover: "absent" })] };
+  createPlace("地形分類の無い所", BARE, { ...ALL_READ, landform: "absent", coarseLandform: "absent", artificialLandform: "absent", landCover: "absent" })] };
 const look = (page) => page.evaluate(() => ({ query: location.search, place: new URL(document.getElementById("deepLink").href).searchParams.get("ll"), from: document.getElementById("kickText").textContent,
   mode: document.querySelector('#modes [aria-pressed="true"]')?.dataset.mode, era: document.querySelector('#eras .era[aria-pressed="true"]')?.dataset.era ?? null }));
 const choosePhoto = async (page, replies) => {
