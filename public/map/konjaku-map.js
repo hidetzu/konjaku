@@ -50,6 +50,9 @@ import { centerWindow, layTiles, pixelAt } from "./map-range.js";
 // ---- 振る舞い ----
 
 const TILE = 256;
+// 緯度経度を通すと、画素の位置がごくわずかにずれる。ちょうど画素の境に在る端が、隣の列へ移らないように、ずれより粗い目でそろえる
+const FINE_STEPS = 2 ** 26;
+const alignPixel = (value) => Math.round(value * FINE_STEPS) / FINE_STEPS;
 
 // 1 対 1。器の大きさの分だけ敷く。端がタイルの境にちょうど重なったら、隣の 1 列も頼む（すぐ動かせるように）
 const layActualSize = ({ left, top, width, height }) => {
@@ -76,7 +79,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
   let center = null, photo = null, span = null, aimY = null, size = { width: 0, height: 0 };   // size は、いま敷いてある大きさ
   let tiles = new Map(), isRunning = false, isDrawing = false, isPainting = false;
   let base = null, painter = null, toldPainter = null, painterIndex = 0, coveredTop = 0, wantsWater = false, markNames = [];
-  let colors = null, coloredPlace = null, coloring = new AbortController();   // coloredPlace は、いま塗ってある資料と所
+  let colors = null, coloredPlace = null, coloring = new AbortController(), colorErrorCodes = [];   // coloredPlace は、いま塗ってある資料と所。colorErrorCodes は、そこで読めなかったわけ
   // painterIndex は、外して付け直しても戻さない。読めなかった描き手を、もう一度は試さない
 
   // 1 対 1 で映っている所。隠れていて測れないあいだは null
@@ -130,7 +133,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
   };
   // 映っている所の色を読んで塗る。動いたら、前の所の返事は捨てる
   const colorIn = async (frame) => {
-    const { key, zoom, readWithin } = colors, { signal } = coloring, parts = [], errorCodes = []; let absent = 0;
+    const { key, zoom, readWithin } = colors, { signal } = coloring, parts = [], errorCodes = colorErrorCodes = []; let absent = 0;
     const tellNow = (state) => tellColors({ key, state, loaded: parts.length, absent, failed: errorCodes.length, errorCodes: [...errorCodes], ...frame, parts: [...parts] });
     const pointAt = (x, y) => ({ lon: KonjakuGeo.longitude(x / TILE, zoom), lat: KonjakuGeo.latitude(y / TILE, zoom) });
     const bounds = KonjakuBounds.createBounds(pointAt(frame.left, frame.top), pointAt(frame.left + frame.width, frame.top + frame.height));
@@ -147,8 +150,14 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     if (result && result.state !== "ok") errorCodes.push(result.errorCode);
     tellNow("done");
   };
+  const findColorFrame = () => {
+    if (!colors || !center) return null;
+    if (span) return { ...centerWindow(pixelAt(center, colors.zoom), span), zoom: colors.zoom };
+    const frame = findFrame(colors.zoom);
+    return frame && { ...frame, left: alignPixel(frame.left), top: alignPixel(frame.top), zoom: colors.zoom };
+  };
   const renderColors = () => {
-    const spot = colors && center && (span ? centerWindow(pixelAt(center, colors.zoom), span) : findFrame(colors.zoom)), frame = spot && { ...spot, zoom: colors.zoom };
+    const frame = findColorFrame();
     const next = frame && JSON.stringify([colors.key, frame]);
     if (next === coloredPlace) return;
     coloredPlace = next;
@@ -200,6 +209,8 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     resize() { const next = measure(); if (!span && (next.width !== size.width || next.height !== size.height)) sync(); },
     /** 読めなかった絵だけを、頼み直す。 */
     reload() { for (const [id, tile] of tiles) if (tile.arrival === "failed") tiles.delete(id); sync(); },
+    /** 読めなかった土地の色が在れば、いまの所を読み直す。無ければ、何もしない。 */
+    reloadColors() { if (isRunning && colorErrorCodes.length) { coloredPlace = null; renderColors(); } },
     /** 1 枚の返事。もう敷いていない 1 枚（前の年代、前の場所）の返事は捨てる。 @param {Tile} tile @param {Arrival} arrival */
     arrive(tile, arrival) {
       if (![...tiles.values()].includes(tile)) return;
@@ -296,7 +307,8 @@ const defineMap = () => {
     recolor() { this.#behavior.recolor(); }
     /** 読めなかった絵だけを、頼み直す。 */
     reloadPhoto() { this.#behavior.reload(); }
-
+    /** 読めなかった土地の色が在れば、いまの所を読み直す。 */
+    reloadColors() { this.#behavior.reloadColors(); }
     #draw({ tiles, aimY, credit, colors, painter, isWaterShown }) {
       if (this.#painter !== painter) {
         this.#painter = painter;

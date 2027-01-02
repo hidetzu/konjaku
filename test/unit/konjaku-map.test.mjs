@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createMapBehavior } from "../../public/map/konjaku-map.js";
-import { longitude, latitude, position } from "../../public/domain/point/geo.js";
+import { longitude, latitude, position, tilesWithin } from "../../public/domain/point/geo.js";
+import { LEGEND, createLandCoverMap, measureLandCover } from "../../public/domain/land/land-cover.js";
+import { listLandCoverRows } from "../../public/application/land/land-cover-rows.js";
 import { tileCredit } from "../../public/text/map-credit.js";
 
 const ZOOM = 16, pointAt = (x, y) => ({ lon: longitude(x / 256, ZOOM), lat: latitude(y / 256, ZOOM) });   // 地図の画素の、その点
@@ -324,4 +326,39 @@ test("経度 180 をまたぐ所では、読まずに、0 枚と知らせる", a
   const { map, reads, colorsOf, last } = setUpColors();
   map.moveTo({ lon: 179.9999, lat: 35 }); map.show({ colors: colorsOf() }); await new Promise(setImmediate);
   assert.deepEqual([reads.length, colorCounts(last())], [0, ["done", 0, 0, 0, 0]]);
+});
+
+// 1 画素ごとに区分が替わる 1 枚。端の 1 列や 1 行を数え落とすと、数も、広さの並ぶ区分の順も替わる
+const stripedMap = createLandCoverMap(Uint8ClampedArray.from(Array.from({ length: 256 * 256 }, (_, i) => LEGEND[(i % 256 + 3 * Math.floor(i / 256)) % LEGEND.length].color).flatMap(({ red, green, blue }) => [red, green, blue, 255])), 256);
+test("土地の色は、画面が画素で持つ位置から数えたのと、同じ枚・同じ数・同じ順になる。端が画素やタイルの境に在っても、半端でも", async () => {
+  const size = { width: 21, height: 13 }, [width, height] = [size.width, size.height]; let tieCount = 0;
+  for (const aimY of [6, 6.5, 4.3]) for (const fraction of [0, 0.5, 0.01]) for (let step = 0; step < 40; step++) {
+    const left = 58208 * 256 - 20 + step + fraction, top = 25725 * 256 - 12 + step % 14 + fraction, name = [aimY, fraction, step].join();   // タイルの角のまわり
+    const tiles = tilesWithin({ northWest: pointAt(left, top), southEast: pointAt(left + width, top + height) }, ZOOM), expected = tiles.map(({ x, y }) => ({ map: stripedMap, left: x * 256 - left, top: y * 256 - top }));
+    const { map, reads, colorsOf, finish, last } = setUpColors(size);
+    map.moveTo(pointAt(left + width / 2, top + aimY), { aimY, coveredTop: 0 }); map.show({ colors: colorsOf() });
+    assert.deepEqual(tilesWithin(reads[0].bounds, ZOOM), tiles, name);
+    for (const { x, y } of tiles) reads[0].onMap({ state: "ok", value: { image: null, map: stripedMap, bounds: { northWest: pointAt(x * 256, y * 256) } } });
+    await finish(reads[0]);
+    const measured = measureLandCover(expected, size); if (new Set(measured.shares.map(({ pixelCount }) => pixelCount)).size < measured.shares.length) tieCount++;
+    assert.deepEqual(measureLandCover(last().parts, size), measured, name);
+    assert.deepEqual(listLandCoverRows(last().parts, size, { currentKey: "paddy" }), listLandCoverRows(expected, size, { currentKey: "paddy" }), name);
+    assert.deepEqual(["left", "top"].map((edge) => Math.floor(last()[edge] / 256)), [left, top].map((edge) => Math.floor(edge / 256)), name);
+  }
+  assert.ok(tieCount > 0, "広さの並ぶ所を試していない");
+});
+
+test("色の頼み直しは、いまの所に読めなかった枚が在るときだけ。前の所の分では頼み直さず、外れているあいだも頼まない", async () => {
+  const { map, told, reads, colorsOf, answer, finish, last } = setUpColors(), unread = { state: "unreachable", errorCode: "timeout" };
+  map.reloadColors(); map.moveTo(HERE); map.show({ colors: colorsOf() }); map.reloadColors(); assert.equal(reads.length, 1, "まだ何も届いていないのに、頼み直した");
+  reads[0].onMap(answer(1000, 2000)); reads[0].onMap(unread); await finish(reads[0]);
+  map.moveTo(HERE); assert.equal(reads.length, 1, "頼まれていないのに、頼み直した");
+  map.reloadColors(); map.reloadColors(); assert.deepEqual([reads.length, last().state], [2, "pending"]);
+  reads[1].onMap(answer(1000, 2000)); reads[1].onMap({ state: "absent", errorCode: "notFound" }); await finish(reads[1]);
+  assert.deepEqual([told.length, colorCounts(last())], [4, ["done", 1, 1, 0, 1]]);
+  map.reloadColors(); assert.equal(reads.length, 2, "全部に答えが在るのに、頼み直した");
+  map.moveTo(AWAY); reads[2].onMap(unread); map.reloadColors(); assert.deepEqual([reads.length, reads[2].signal.aborted], [4, true]);   // 読んでいる途中でも、読めなかった枚が在れば
+  reads[3].onMap(unread); map.moveTo(HERE); map.reloadColors(); assert.equal(reads.length, 5);
+  reads[4].onMap(unread); map.stop(); map.reloadColors(); assert.equal(reads.length, 5);
+  map.start(); map.reloadColors(); assert.equal(reads.length, 6);
 });
