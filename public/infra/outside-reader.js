@@ -36,7 +36,7 @@ const toExceptionCode = (error) => {
 /**
  * @typedef {object} ReadOptions
  * @property {string} source  取得先の名（DATA_SOURCE）
- * @property {"json" | "text" | "blob"} [as]
+ * @property {"json" | "text" | "blob" | "arrayBuffer"} [as]
  * @property {(body: unknown) => unknown} [parse]  中身を値にする。形が違えば投げる。値が無い（null）のも、形の違い
  * @property {(response: Response) => boolean | Promise<boolean>} [isNotFound]  その断りが「無い」という答えか。約束の在る取得先だけが渡す
  */
