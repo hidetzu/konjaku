@@ -188,7 +188,7 @@ test("地図画面: 範囲が替わると「近く」の印を置き直してか
   const code = readFileSync(new URL("../../public/pages/top.js", import.meta.url), "utf8"), lines = code.split("\n").filter((line) => line.includes("position.onView(listener)"));
   assert.equal(lines.length, 1, "地図に重ねる物の並びを切り出せない（この検査は何も見ていない）");
   const { position } = setUp(), called = [], record = (name) => () => { called.push(name); };
-  const parts = { dropOldPhoto: record("前の写真をしまう"), placeBorder: record("輪"), nearby: { render: record("近く") }, mapHint: { sync: record("重ねた所の名") }, announceCredit: record("出典"), position };
+  const parts = { pastPhotos: { dropOld: record("前の写真をしまう") }, placeBorder: record("輪"), nearby: { render: record("近く") }, mapHint: { sync: record("重ねた所の名") }, announceCredit: record("出典"), position };
   new Function(...Object.keys(parts), lines[0])(...Object.values(parts));
   position.showView({});
   assert.deepEqual(called, ["前の写真をしまう", "輪", "近く", "重ねた所の名", "出典"]);
