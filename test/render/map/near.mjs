@@ -4,7 +4,7 @@
 // addCase の件は、本物の入口のまま。碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、answerBorder を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
 import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion } from "../lib.mjs";
 import { map, respondWith, tile, addCopyOf, annotation } from "../basemap-fake.mjs";
-import { isStacked, modesOnWay, pressSeat } from "../lib-map.mjs";
+import { PAINTED, isStacked, modesOnWay, pressSeat } from "../lib-map.mjs";
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
 import { CHOSEN_PATH, UNREAD, createNearLand, toMeters } from "../fake/near-land.mjs";
 import { sayNoMonument } from "../lib-page.mjs";
@@ -555,11 +555,11 @@ nearCase("地図を続けて 2 回押したとき、1 回目で動いてきた�
 addFakeCase("ほかの見かたから替えると、前の色も、写真も、年代の帯も残らず、戻すと「近く」の印が残らない", "富岡", async (page, _requests, replies) => {
   await waitAnswerShown(page);
   await waitFor(page, () => document.querySelectorAll("#eras .era:not([data-era=meiji])").length > 0, "年代が出る");
-  const look = () => { const c = document.querySelector('[data-layer="paint"]'), d = c?.width && c.height ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
-    let fillColor = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) fillColor++;
+  const look = (painted) => { let fillColor = 0;
+    for (const c of document.querySelectorAll(painted)) { const d = c.width && c.height ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : []; for (let i = 3; i < d.length; i += 4) if (d[i]) fillColor++; }
     const isVisible = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).length;
     return { ...window.nearLook.base(), fillColor, legend: [...document.querySelectorAll("#legend li:has(i), #legend .legend__miss")].map((e) => e.innerText.trim()).join("、"), photo: isVisible('[data-layer="photo"] img'), era: isVisible("#eras, #eraNote:not(:empty)"), number: isVisible(".near-mark"), listView: isVisible(".near-list"), label: isVisible("#nearNote") }; };
-  const drawn = await watchDrawn(page, look), select = (m) => pressSeat(page, m, m);
+  const drawn = await watchDrawn(page, look, PAINTED), select = (m) => pressSeat(page, m, m);
   const hasNothingNear = (r) => isFramed(r) && !r.number && !r.listView && !r.label, hasNothingLeft = (r) => isFramed(r) && !r.fillColor && !r.legend && !r.photo && !r.era;
   let previous = "map";
   for (const [m, before] of [["land", (r) => r.fillColor > 0 && r.legend], ["meiji", (r) => r.fillColor > 0 && r.legend], ["photo", (r) => r.photo > 0 && r.era > 0]]) {
