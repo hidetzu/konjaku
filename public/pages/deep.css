@@ -26,7 +26,9 @@ body{
 }
 .back:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
-.place{margin:0; font-size:var(--text-xs); color:var(--ink-3)}
+/* 行の高さは、名が届く前と後で同じ。長い名も折らない。下の物が動く */
+.place{margin:0; font-size:var(--text-xs); line-height:1.75rem; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.place--named{font-size:1.125rem; font-weight:700; color:var(--ink)}
 /* 答えは主。区分名は出典の言葉として添える（散歩中の画面と同じ決め方）。 */
 .ans,.ans__sub,.note{text-wrap:balance; word-break:auto-phrase}   /* 地図の答えと同じ折り方 */
 .ans__end{white-space:nowrap}
@@ -333,6 +335,7 @@ button.photo__era{cursor:pointer}
 .shares{margin:0; padding:0; list-style:none; font-size:var(--text-sm2)}
 .shares li{display:flex; align-items:center; gap:var(--gap-row); padding:.125rem 0}
 .shares i{flex:none; width:.875rem; height:.875rem; border:1px solid var(--line-strong); border-radius:.1875rem; background:color-mix(in srgb, var(--paint) var(--paint-tone), var(--map-land))}
+.shares .shares__blank{background:none}   /* 色の付いていない所。塗らない枠だけ */
 .shares .nm{flex:1; min-width:0; color:var(--ink-2)}
 .shares .pc{flex:none; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink)}
 .around__note{margin:var(--gap-row) 0 0; font-size:var(--text-xs2); color:var(--ink-3); line-height:1.7}

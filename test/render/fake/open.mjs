@@ -38,6 +38,8 @@ const equipContext = async (context, { townName, land, problems, used }) => {
   await context.route((url) => !isOwn(url), (route) => {
     const url = route.request().url(), [, respond] = DIRECT.find(([pattern]) => pattern.test(url)) ?? [];
     if (respond) return respond(route);
+    // くわしく画面は、いつも町名を聞く。検査が町名を書いていなければ、名の無い所として返す
+    if (isTownNameUrl(url) && townName === null && /^\/(deep|saved)$/.test(new URL(route.request().frame().url()).pathname)) return route.fulfill({ status: 200, contentType: "application/json", headers: OPEN, body: "{}" });
     if (isTownNameUrl(url) && townName !== null) return route.fulfill({ status: 200, contentType: "application/json", headers: OPEN, body: JSON.stringify({ results: { muniCd: "", lv01Nm: townName } }) });
     problems.add(`外へ出ようとした: ${url}`);
     return route.abort();

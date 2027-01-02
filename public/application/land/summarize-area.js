@@ -29,6 +29,16 @@ const summarizeArea = ({ area, landCover }) => {
 };
 
 /**
+ * 色の付いていない所も入れて、全体を 1 にした割合。線で描かれた物、凡例に無い色、地図の無い枚は、分母に入れない。
+ * 読めない枚が在るときは、呼ばない（割合を出さない）。
+ * @param {Area} area
+ * @returns {{ landCover: import("../../domain/land/land-cover.js").LandCover | import("../../domain/land/land-cover.js").NoLandCover, ratio: number }[]}
+ *   色の付いていない所（NO_CLASS）が先頭。1 画素も無ければ入れない。続きは、広い順
+ */
+const listAreaShares = ({ shares, pixelCount, noClassCount }) => [...(noClassCount ? [{ landCover: NO_CLASS, pixelCount: noClassCount }] : []), ...shares]
+  .map(({ landCover, pixelCount: count }) => ({ landCover, ratio: count / (pixelCount + noClassCount) }));
+
+/**
  * 明治期の地図が無い・読めない・色が無いわけが、ここと、まわりの全部とで同じか。同じなら、ここの分だけを言えばよい。
  * @param {{ area: Area, landCover: import("../../domain/answer.js").Answer<object> }} given
  */
@@ -38,4 +48,4 @@ const isSameGapAsHere = ({ area: { tiles, pixelCount, lines, unknownColorCount }
   return state === "unreachable" ? !tiles.ok && tiles.unreachable > 0 : reason === NO_CLASS.key && !tiles.absent && !tiles.unreachable;
 };
 
-export { summarizeArea, isSameGapAsHere };
+export { summarizeArea, listAreaShares, isSameGapAsHere };

@@ -1,9 +1,9 @@
 // くわしく画面の「昔」の、明治期のまわりのようす。点ではなく面で数える。
 //   点は「ここは何だったか」、面は「まわりはどうだったか」。混ぜない。
-//   割合には、必ず分母（範囲の広さと、数えた画素）を添える。堤防は割合に入れないので、そう言う断りも、いつも一緒に出す。
+//   割合は、色の付いていない所も入れて、全体を 100% にする。数えた広さを、必ず添える。堤防は割合に入れないので、そう言う断りも、いつも一緒に出す。
 //
 // 渡された答えを描くだけで、頼まない。何度呼んでも、いちばん新しい答えだけが残る。
-import { isSameGapAsHere, summarizeArea } from "../../application/land/summarize-area.js";
+import { isSameGapAsHere, listAreaShares, summarizeArea } from "../../application/land/summarize-area.js";
 import { pixelsWithin } from "../../domain/point/geo.js";
 import * as KonjakuAnswer from "../../text/answer.js";
 import { toAreaMessage } from "../../text/deep-words.js";
@@ -42,12 +42,12 @@ const createAroundSection = (root, { layBase, meijiColors, say, fold, createMap 
     // 半画素でもはみ出すと、となりの 1 枚を頼む
     win.append(createMap(point, { base: layBase(), colors: meijiColors, span: { width: width - 1, height: height - 1 } }), year); mapFrame.append(win);
 
-    const summary = summarizeArea({ area, landCover }), view = KonjakuLandNames.toAreaView(area);
+    const summary = summarizeArea({ area, landCover }), view = KonjakuLandNames.toAreaView({ shares: listAreaShares(area) });
     say(lead, summary ? formatMessage(toAreaMessage(summary), "ja").replace(/ (?=[もは]、)/, "\u00a0") : "");   // 「も、」「は、」で行を始めない
     const here = KonjakuLandNames.toLandCoverView(landCover).value;
-    sharesEl.innerHTML = view.rows.map(({ name, percent }, i) => {
-      const { red, green, blue } = area.shares[i].landCover.color;
-      return `<li><i style="--paint:rgb(${red} ${green} ${blue})"></i><span class="nm">${esc(name)}${name === here ? "（ここ）" : ""}</span><span class="pc">${percent}%</span></li>`;
+    sharesEl.innerHTML = view.rows.map(({ landCover: { color }, name, percent }) => {
+      const swatch = color ? `<i style="--paint:rgb(${color.red} ${color.green} ${color.blue})"></i>` : '<i class="shares__blank"></i>';   // 色の付いていない所は、塗らない枠だけ
+      return `<li>${swatch}<span class="nm">${esc(name)}${name === here ? "（ここ）" : ""}</span><span class="pc">${percent}%</span></li>`;
     }).join("");
     noteEl.textContent = KonjakuAnswer.areaCountNote(area, view);
     if (!landCoverClass?.gloss) return;
