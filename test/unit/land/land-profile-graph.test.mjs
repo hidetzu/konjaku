@@ -44,7 +44,7 @@ test("読む: 水面に標高が無いのは、測り漏れと数えない。区
 test("グラフ: 線、ここ、両端、変わり目、区分の帯。帯は、すき間なく続く", async () => {
   const graph = await graphOf(slope, (x) => (x < 250 ? "alluvialFan" : "terrace"));
   assert.deepEqual([graph.lines.length, graph.lines[0].length, graph.lines[0][0], graph.gaps], [1, 281, { x: 0, y: 10 }, []]);
-  assert.deepEqual([graph.here, graph.ends], [{ x: 700, y: 10, label: "ここ 10m" }, { left: "西 700m", right: "東 700m" }]);
+  assert.deepEqual([graph.here, graph.ends], [{ x: 700, y: 10, label: "ここ" }, { left: "西 700m", right: "東 700m" }]);
   assert.deepEqual(graph.bands, [{ from: 0, to: 950, color: "#f8ec4a", label: "扇状地" }, { from: 950, to: 1400, color: "#df830a", label: "台地･段丘" }]);
   assert.deepEqual(graph.marks.map(({ label }) => label), ["高くなる"]);
   assert.ok(Math.abs(graph.marks[0].from - 900) <= 10 && Math.abs(graph.marks[0].to - 1000) <= 10);
@@ -85,8 +85,8 @@ test("枠と目盛り: 0m は、枠に入るときだけ目立たせる。平ら
   for (const high of [1, 7, 12, 23, 38, 77, 160, 420, 900]) { const { ticks: marks } = await graphOf((x) => (x < 0 ? 0 : high)); assert.ok(marks.length >= 2 && marks.length <= 4, `${high}: ${marks.length}`); }
 });
 
-test("高さの字: ここは書いてあった値のまま、両端は 0.1m まで。「-0」と書かない", async () => {
+test("高さの字: 読み上げの「ここ」は書いてあった値のまま。グラフの「ここ」には値を書かない、両端は 0.1m まで。「-0」と書かない", async () => {
   const { here, label } = await graphOf((x) => (x < 0 ? -.04 : x === 0 ? -1.84 : 5.96));
-  assert.equal(here.label, "ここ -1.84m");
+  assert.deepEqual([here.y, here.label], [-1.84, "ここ"]);
   assert.match(label, /西の端は 0m。ここは -1.84m。東の端は 6m/);
 });

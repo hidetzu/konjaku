@@ -29,8 +29,7 @@ const createLandProfileWords = (sides) => {
   const placeOf = (x) => (x === 0 ? say("here") : say("place", { side: x < 0 ? sides.start : sides.end, distance: String(Math.abs(x)) }));
   return {
     height: (height) => say("height", { height: String(height) }),
-    here: (height) => (height === null ? say("here") : say("hereWithHeight", { height: String(height) })),
-    place: placeOf,
+    place: placeOf,   // 0 なら「ここ」
     gap: (state) => say(state === "absent" ? "absent" : "unread"),
     change: (direction) => say(direction),
     landform: findLandformName,

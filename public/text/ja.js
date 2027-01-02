@@ -233,7 +233,6 @@ const MESSAGES = {
   // 高さのグラフ。{place} は「西 400m」のような、ここからの位置
   "landProfile.height": "{height}m",
   "landProfile.here": "ここ",
-  "landProfile.hereWithHeight": "ここ {height}m",
   "landProfile.place": "{side} {distance}m",
   "landProfile.up": "高くなる",
   "landProfile.down": "低くなる",

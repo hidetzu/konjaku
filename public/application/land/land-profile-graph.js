@@ -60,7 +60,7 @@ const toLineGraph = ({ profile, here }, words) => {
     gaps: gaps.map((gap) => ({ ...gap, label: words.gap(gap.state) })),   // state は、幅が足りずに字が消えた切れ目を、画面が下で言うため
     ticks: toTicks(frame).map((y) => ({ y, label: words.height(y), ...(y === 0 && { isStrong: true }) })),
     ends: { left: words.place(-here), right: words.place(right - here) },
-    here: { x: here, y: hereHeight, label: words.here(hereHeight) },
+    here: { x: here, y: hereHeight, label: words.place(0) },
     // 帯は、大きな変わり目が在るときだけ。区分の継ぎ目は、次の区分の始まりにそろえる
     bands: !change ? [] : bands.map((band, i) => ({ ...band, to: bands[i + 1]?.from ?? band.to })).filter(({ state }) => state === "ok")
       .map(({ landform, from, to }) => ({ from, to, color: findLandformColor(landform), label: words.landform(landform) })),
