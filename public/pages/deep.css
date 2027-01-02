@@ -26,9 +26,15 @@ body{
 }
 .back:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
-/* 行の高さは、名が届く前と後で同じ。長い名も折らない。下の物が動く */
+/* 行の高さは、名が届く前と後で同じ。長い名も折らない。下の物が動く。
+   幅が狭くて字が大きいときだけ、届く前から 2 行分を取り、2 行まで折る */
+#head{container-type:inline-size}
 .place{margin:0; font-size:var(--text-xs); line-height:1.75rem; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .place--named{font-size:1.125rem; font-weight:700; color:var(--ink)}
+@container (max-width:10.5rem){
+  .place{height:3.5rem}
+  .place--named{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; text-wrap:balance; word-break:auto-phrase; overflow-wrap:anywhere}
+}
 /* 答えは主。区分名は出典の言葉として添える（散歩中の画面と同じ決め方）。 */
 .ans,.ans__sub,.note{text-wrap:balance; word-break:auto-phrase}   /* 地図の答えと同じ折り方 */
 .ans__end{white-space:nowrap}
