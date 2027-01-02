@@ -59,6 +59,10 @@
   --map-number-ink:#ffffff;
   --map-halo:light-dark(#ffffff, #12161a);
 
+  /* 街の立体。建物は光で濃淡が付くので、いちばん明るい面の色。 */
+  --town-building:light-dark(#f4f2ee, #56626d);
+  --town-sky:light-dark(#e0ebf1, #0f161d);
+
   /* くわしく画面の「なぜそう言える？」の帯。 */
   --evidence:light-dark(#175c90, #69aede);
 

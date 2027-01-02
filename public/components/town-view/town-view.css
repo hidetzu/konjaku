@@ -1,0 +1,7 @@
+/* 街の立体。置く所と大きさは、画面の CSS。縦に引いたときは、ページを送る。 */
+konjaku-town-view{display:block; position:relative; overflow:hidden; background:var(--town-sky); touch-action:pan-y; user-select:none; cursor:grab}
+konjaku-town-view[hidden]{display:none}
+konjaku-town-view:active{cursor:grabbing}
+/* 描き手は、建物の色を color から、空の色を background から読む */
+.town-view__picture{display:block; width:100%; height:100%; color:var(--town-building); background:var(--town-sky)}
+.town-view__pin{position:absolute; transform:translate(-50%,-100%); padding:0 var(--pad-sm); border:1px solid var(--line-strong); border-radius:8px; background:var(--surface); color:var(--ink); font-size:var(--text-sm); font-weight:600; white-space:nowrap; pointer-events:none}
