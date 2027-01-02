@@ -91,6 +91,20 @@ test("両側に在るときは、高さの差が大きいほうを選ぶ。急�
   assert.equal(profile(ground([-300, 18], [-200, 10], [200, 10], [300, 25])).summary.change.seen.side, "end");
 });
 
+test("変わり目の途中に居るとき: 上る高さが残っていれば上る側、上端の近くなら下る側を言う。東と西を入れ替えても同じ", () => {
+  const said = (here, ...corners) => sentence(buildLandProfile({ points, here: MIDDLE + here, heights: ground(...corners), landforms: all(LAND), isWater }).summary);
+  const east = [[0, 10], [80, 18]], west = [[-80, 18], [0, 10]];   // 10% で 8m
+  for (const inside of [0, 5, 10]) {
+    assert.equal(said(inside, ...east), "ここから東へ、地面が高くなっています", `下端から ${inside}m`);
+    assert.equal(said(-inside, ...west), "ここから西へ、地面が高くなっています", `下端から ${inside}m`);
+    assert.equal(said(80 - inside, ...east), "西へ 50m ほどで、地面が低くなります", `上端から ${inside}m`);
+    assert.equal(said(inside - 80, ...west), "東へ 50m ほどで、地面が低くなります", `上端から ${inside}m`);
+  }
+  // 残りが 2m の前と後
+  assert.equal(said(55, ...east), "ここから東へ、地面が高くなっています");
+  assert.equal(said(65, ...east), "西へ 50m ほどで、地面が低くなります");
+});
+
 test("境: 4m に届かない段、長くて緩い上りは、変わり目としない", () => {
   assert.equal(profile(ground([200, 10], [250, 13.5])).summary.key, "none");
   assert.equal(profile(ground([200, 10], [250, 14.5])).summary.key, "change");
@@ -107,7 +121,7 @@ test("1 点だけの外れは、変わり目にしない", () => {
 test("端で切れる変わり目は、返すが、選ばない。ほかに在れば、そちらを選ぶ", () => {
   for (const corners of [[[620, 10], [720, 20]], [[-720, 20], [-620, 10]], [[-720, 10], [-620, 20]]]) {
     const p = profile(ground(...corners));
-    assert.deepEqual([p.changes.length, p.changes[0].isCut, p.summary.key], [1, true, "none"], String(corners));
+    assert.deepEqual([p.changes.length, p.changes[0].isCut, p.summary.key], [1, true, "unknown"], String(corners));
   }
   const both = profile(ground([200, 10], [250, 16], [620, 16], [720, 40]));
   assert.deepEqual([both.changes.map((c) => c.isCut), both.summary.change.seen.distance], [[false, true], 200]);
@@ -140,6 +154,18 @@ test("水でない所に標高が無ければ、変わり目を選ばず、無�
   // 岸の線のずれは 25m（5 点）まで
   assert.equal(key(replace(slope, -400, -300, "absent"), replace(land, -375, -300, WATER)), "change");
   assert.equal(key(replace(slope, -400, -300, "absent"), replace(land, -370, -300, WATER)), "unknown");
+});
+
+test("端の崖だけが見えているとき、変わり目が無いとは言わない", () => {
+  assert.deepEqual(profile(ground([660, 10], [700, 70])).summary, { key: "unknown", change: null });
+});
+
+test("川や、陸で抜けた所を挟んで、両岸の高さが 4m 以上違えば、変わり目が無いとは言わない", () => {
+  const over = (from, to, height, landform) => profile(replace(points.map(({ x }) => (x - MIDDLE < from ? 5 : height)), from, to, "absent"), replace(all(LAND), from, to, landform)).summary;
+  for (const [from, to, landform] of [[200, 300, WATER], [200, 220, LAND]]) {
+    assert.deepEqual(over(from, to, 20, landform), { key: "unknown", change: null }, landform);
+    for (const [height, key] of [[-10, "unknown"], [9, "unknown"], [8.9, "none"]]) assert.equal(over(from, to, height, landform).key, key, `${landform} ${height}`);
+  }
 });
 
 test("海や川: 標高は無い。岸で低くなることは言える", () => {
