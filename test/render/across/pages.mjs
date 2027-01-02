@@ -341,7 +341,7 @@ CASES.push({
       body: JSON.stringify([{ geometry: { type: "Point", coordinates: [139.7016, 35.6580] },
         properties: { title: "東京都渋谷区渋谷", dataSource: "1", addressCode: "13113" } }]) }));
     await page.fill("#q", "渋谷"); await page.press("#q", "Enter");
-    await page.click("#hits button"); await page.waitForTimeout(500);
+    await page.click(".search-box__item"); await page.waitForTimeout(500);
     await inspect("検索", "search", { lat: 35.6580, lon: 139.7016 });
 
     await page.evaluate(() => document.getElementById("deepLink").click());

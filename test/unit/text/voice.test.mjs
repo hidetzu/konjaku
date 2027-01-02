@@ -117,7 +117,7 @@ const follow = (finding) => {
 test("一度読んだ断りは、検索しても、もう一度検索しても、現在地を押しても、読み直さない", () => {
   const { say, move } = follow(failLand(createFinding())), search = (finding) => askAddress(finding, "無い町"), refuse = (finding) => receiveAddress(finding, finding.state, UNREAD, "無い町");
   assert.deepEqual(say(), ["landUnread", `見出し。${RETRY}`]);
-  assert.deepEqual([search, refuse, search, refuse, askHere].map(move), [["landUnread", ""], ["refused", ""], [null, ""], ["refused", ""], ["asking", ""]]);
+  assert.deepEqual([search, refuse, search, refuse, askHere].map(move), [...Array(4).fill(["landUnread", ""]), ["asking", ""]]);
 });
 
 test("現在地を待つあいだと、待ち終えて次の場所を調べ始めるまでは、断りを読まない", () => {

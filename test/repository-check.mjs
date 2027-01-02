@@ -34,15 +34,16 @@ const search = async (fetch) => {
 const shibuya = place("東京都渋谷区", [139.7, 35.66]), timeout = Object.assign(new Error("timeout"), { name: "TimeoutError" });
 
 // 頼む回数は地理院への約束。ここは、何が起きても 1 回しか頼まない
+const UNREAD = "住所を、うまく読み込めませんでした。時間をおいて、もう一度検索してください";
 const TABLE = [
   ["読めたら、頼むのは 1 回", reply([shibuya]), ["ok", "東京都渋谷区", 1]],
   ["0 件なら「見つからない」", reply([]), ["empty", "その名前では見つかりませんでした", 1]],
   ["つながらない", fail(new Error("boom")), ["unreachable", "通信できません", 1]],
-  ["503 なら、番号を言う", async () => ({ ok: false, status: 503 }), ["unreachable", "サーバが 503 を返しました", 1]],
-  ["時間切れ", fail(timeout), ["unreachable", "時間切れ", 1]],
-  ["200 でも一覧でなければ、「無い」と言わない", reply({ message: "ng" }), ["unreachable", "応答が一覧の形をしていません", 1]],
+  ["503 でも、番号は言わない", async () => ({ ok: false, status: 503 }), ["unreachable", UNREAD, 1]],
+  ["時間切れ", fail(timeout), ["unreachable", UNREAD, 1]],
+  ["200 でも一覧でなければ、「無い」と言わない", reply({ message: "ng" }), ["unreachable", UNREAD, 1]],
   ["位置の無い物・おかしい物は出さず、残りを出す", reply([place("無い"), place("外", [999, 35]), place("字", ["139", "35"]), null, shibuya]), ["ok", "東京都渋谷区", 1]],
-  ["位置が全部おかしければ、「無い」と言わない", reply([place("無い"), place("外", [999, 35])]), ["unreachable", "応答が一覧の形をしていません", 1]],
+  ["位置が全部おかしければ、「無い」と言わない", reply([place("無い"), place("外", [999, 35])]), ["unreachable", UNREAD, 1]],
 ];
 for (const [name, fetch, expected] of TABLE) check(name, (await search(fetch)).seen, expected);
 

@@ -44,6 +44,7 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
 <link rel="stylesheet" href="./components/button/button.css">
+<link rel="stylesheet" href="./components/search-box/search-box.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/top.css">
 <link rel="stylesheet" href="./pages/top-card.css">
@@ -97,15 +98,15 @@ document.addEventListener("DOMContentLoaded", function () {
 <p class="load-failed" id="loadFailed" role="alert" hidden>画面を読み込めませんでした。<button type="button" id="loadAgain">読み直す</button></p>
 
   <div class="column" id="bar">
-    <form id="find" role="search">
-      <input id="q" type="search" placeholder="住所・場所を検索"
+    <konjaku-search-box id="searchBox"><form class="search-box" id="find" role="search">
+      <input class="search-box__input" id="q" type="search" placeholder="住所・場所を検索"
              autocomplete="off" enterkeyhint="search" aria-label="住所・場所を検索">
-    </form>
+      <div class="search-box__drop"><p class="search-box__message" role="status"></p><ul class="search-box__list" aria-label="検索の候補" hidden></ul></div>
+    </form></konjaku-search-box>
     <button id="here" type="button" title="いまいる場所から">
       <span aria-hidden="true">📍</span><span class="sr-only">いまいる場所から</span>
     </button>
   </div>
-  <ul class="column" id="hits" role="listbox" aria-label="検索の候補" hidden></ul>
   <!-- 真ん中の印を、キーボードと読み上げから押す口（狭い幅だけ）。指とマウスは地図が受ける。
        名前は top.js が入れる（その場所の出どころ）。 -->
   <button class="pin" id="pin" type="button"></button>
@@ -284,6 +285,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./components/header/header.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/map-hint/map-hint.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/mode-bar/mode-bar.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/search-box/search-box.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/error-code.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/land/find-border.js">

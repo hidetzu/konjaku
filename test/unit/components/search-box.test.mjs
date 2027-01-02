@@ -8,7 +8,7 @@ const createElement = () => ({
   value: "", hidden: false, attributes: {}, children: [], listeners: {}, textContent: "", scrollTop: 0, clientHeight: 100, offsetTop: 0, offsetHeight: 44, blurred: 0,
   setAttribute(name, value) { this.attributes[name] = value; },
   removeAttribute(name) { delete this.attributes[name]; },
-  addEventListener(type, run, { signal }) { this.listeners[type] = run; signal.addEventListener("abort", () => delete this.listeners[type]); },
+  addEventListener(type, run, { signal }) { if (signal.aborted) return; this.listeners[type] = run; signal.addEventListener("abort", () => delete this.listeners[type]); },
   replaceChildren(...children) { this.children = children; children.forEach((child, i) => { child.offsetTop = i * 44; }); },
   closest() { return this; },
   blur() { this.blurred++; },
@@ -161,14 +161,6 @@ test("欄が 2 つ在っても、一覧と候補の id は重ならない", () =
   const ids = boxes.flatMap(({ list }) => [list.id, ...list.children.map((row) => row.id)]);
   assert.equal(new Set(ids).size, 6);
   for (const { input, list } of boxes) assert.equal(input.attributes["aria-controls"], list.id);
-});
-
-test("外を押したと渡されたら、知らせずに閉じる。欄か候補の中なら、閉じない", () => {
-  const { box, input, list, told, look } = setUp("豊洲");
-  box.render({ candidates: candidates("a"), message: "字" });
-  for (const target of [box, input, list, list.children[0]]) box.notePointerDown(target);
-  assert.equal(look().rows.length, 1, "中を押したのに閉じた");
-  box.notePointerDown(createElement()); assert.deepEqual([look(), told], [CLOSED, []]);
 });
 
 test("候補を選びかけ、打ちかけのまま外しても、聞き手が残らない。付け直すと、続きから動く", () => {

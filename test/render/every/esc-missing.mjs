@@ -31,8 +31,8 @@ CASES.push({
     await page.waitForFunction(() => document.getElementById("share")?.hidden === false, null, { timeout: 20000 });   // 答えは、いつもどおり出る
     await page.fill("#q", readable);
     await page.press("#q", "Enter");
-    await page.locator("#hits button").first().waitFor({ timeout: 20000 });
-    const said = await page.locator("#hits button").first().textContent(), marks = await countMarks(page);
+    await page.locator(".search-box__item").first().waitFor({ timeout: 20000 });
+    const said = await page.locator(".search-box__item").first().textContent(), marks = await countMarks(page);
     must(marks === 0, `候補の字が、要素や属性になっている: ${marks} つ`);
     must(said.includes(readable), `候補の字が読めない: ${said}`);
     return said;

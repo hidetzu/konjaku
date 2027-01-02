@@ -107,7 +107,6 @@
     #app .did{flex-wrap:nowrap; column-gap:var(--gap-sub); font-size:min(var(--text-xs2), 5.1cqi); line-height:1.2}
   }
 }
-#app #hits{top:calc(var(--head) + var(--tap) + var(--pad-sm) * 2)}
 #app #sheet{bottom:calc(var(--pad-sm) + env(safe-area-inset-bottom)); max-height:calc(100% - var(--head) - var(--pad-sm) * 2)}
 
 /* 色の意味は、1 行に 1 つ。板には広さが在るので、狭い幅より多く出す */

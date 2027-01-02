@@ -47,8 +47,7 @@ const receiveAddress = (finding, asked, answer, typed) => {
   if (!isWaitingFor(finding, asked)) return finding;
   if (typed !== asked.query) return stop(finding);
   if (answer.state === "ok") return { ...finding, state: { kind: "choosing", items: answer.value } };
-  // 検索の断りが消えたあとにまた出すのは、現在地を取れなかったことだけ。まだ現在地ではないと分かるように。地形を読めなかったことは、1 度言えば足りる
-  return { state: { kind: "refused", answer }, notice: finding.notice?.kind === "hereFailed" ? finding.notice : null };
+  return { ...finding, state: { kind: "refused", answer } };
 };
 
 /** 現在地が届いた。地図を動かしてよいかは、呼ぶ前に isWaitingFor で見る。 @returns {Finding} */
@@ -81,7 +80,13 @@ const startPlaceAnswer = (finding) => {
 const failLand = (finding) => ({ ...finding, notice: { kind: "landUnread" } });
 
 /** 1 行で言うこと。状態に言うことが在ればそれ、無ければ場所の断り。 @returns {FindState | Notice | null} */
-const selectNote = ({ state, notice }) => (state.kind === "refused" || state.by === "here" ? state : notice);
+const selectNote = ({ state, notice }) => (state.by === "here" ? state : notice);
+
+/** 検索をやめる。打ち直したか、欄を閉じた。現在地は待ち続ける。 @returns {Finding} */
+const endSearch = (finding) => (finding.state.kind === "idle" || finding.state.by === "here" ? finding : stop(finding));
+
+/** 検索欄の外を押した。返事を待っているあいだは、待ち続ける。 @returns {Finding} */
+const pressOutside = (finding) => (finding.state.kind === "asking" ? finding : endSearch(finding));
 
 /**
  * 地図の上（広い幅では板の中）の 1 行に出す物。広い幅では、断りは板の名乗りの下に出るので、ここでは言わない。
@@ -96,5 +101,5 @@ const selectLine = (finding, { isNarrow, absentMode, isGuiding }) => {
   return isNarrow ? selectNote(finding) ?? absent ?? (isGuiding ? { kind: "guiding" } : null) : absent;
 };
 
-export { createFinding, askAddress, askHere, isWaitingFor, receiveAddress, receiveHere, failHere, choosePlace, chooseMark, pressMap, chooseCandidate, startPlaceAnswer, failLand, selectNote, selectLine };
-globalThis.KonjakuFind = { createFinding, askAddress, askHere, isWaitingFor, receiveAddress, receiveHere, failHere, choosePlace, chooseMark, pressMap, chooseCandidate, startPlaceAnswer, failLand, selectNote, selectLine };   // 検査が、import を外して読むための橋
+export { createFinding, askAddress, askHere, isWaitingFor, receiveAddress, receiveHere, failHere, choosePlace, chooseMark, pressMap, chooseCandidate, startPlaceAnswer, failLand, endSearch, pressOutside, selectNote, selectLine };
+globalThis.KonjakuFind = { createFinding, askAddress, askHere, isWaitingFor, receiveAddress, receiveHere, failHere, choosePlace, chooseMark, pressMap, chooseCandidate, startPlaceAnswer, failLand, endSearch, pressOutside, selectNote, selectLine };   // 検査が、import を外して読むための橋
