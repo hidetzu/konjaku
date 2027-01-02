@@ -91,9 +91,10 @@ const describeMapCredit = ({ basemap, showsPhoto, showsPhotoLabels, showsHeight 
 };
 
 // 住所検索の候補を出せないときの断り。相手が返した字も、番号も、画面に出さない。つながらないときだけ、分ける。
+const ADDRESS_UNREAD = { noConnection: "通信できません" };
 const addressNote = ({ state, errorCode }) => {
   if (state === "empty") return "その名前では見つかりませんでした";
-  return errorCode === "noConnection" ? "通信できません" : "住所を、うまく読み込めませんでした。時間をおいて、もう一度検索してください";
+  return ADDRESS_UNREAD[errorCode] ?? "住所を、うまく読み込めませんでした。時間をおいて、もう一度検索してください";
 };
 
 // ---- 土地の答えの文 ----
