@@ -298,9 +298,9 @@ button.photo__era{cursor:pointer}
 }
 /* 街の立体。押すまでは、番号の地図のすぐ下のボタンだけ。番号の地図が無い所では、低い枠に置く */
 .town:not([hidden]){display:block; margin-top:var(--gap-row)}
-.town__frame{position:relative; border-radius:.75rem; overflow:hidden}
+.town__frame{position:relative; border-radius:.75rem}
 .near__map[hidden] + .town .town__frame:not(.town__frame--open){display:grid; min-height:7rem; background:var(--surface-2)}
-.town__frame--open{aspect-ratio:23/13; background:var(--town-sky)}
+.town__frame--open{overflow:hidden; aspect-ratio:23/13; background:var(--town-sky)}
 .town__frame konjaku-town-view{width:100%; height:100%}
 .town__frame konjaku-town-view:focus-visible{outline:3px solid var(--action); outline-offset:-3px}
 .town__paint{display:none; color:var(--town-water); background-color:var(--map-land)}   /* 地面の絵の色。絵を作る側が読む */

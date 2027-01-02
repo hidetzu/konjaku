@@ -1,11 +1,8 @@
 // 地図の「映っている範囲」と「選んだ場所」が変わったことを、登録した受け手へ知らせる。
 //   受け手が何をするかは知らない。見かたと年代の切り替えは、位置ではないので扱わない。
 //   知らせる側（createPosition）は、地図の真ん中を持たない。いつも readPoint で読むので、地図とずれない。
-//   真ん中を持つのは createCamera。こちらは、知らせない。
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuPosition
-
-import { createPoint } from "../domain/point/point.js";
 
 /**
  * @typedef {import("../domain/point/point.js").Point} Point
@@ -63,38 +60,6 @@ const createChannel = (reportTo = throwLater) => {
 export const toScreen = (view, [x, y]) => [x - view.left, y - view.top];
 /** @type {(view: MapView, screen: [number, number]) => [number, number]} */
 export const toGround = (view, [x, y]) => [view.left + x, view.top + y];
-
-/**
- * 地図の真ん中を、縮尺ひとつの画素で持つ。動かしたあとに、描くことと、場所を選んだと決めることは、使う側がする。
- * @param {object} ports
- * @param {Point} ports.point  はじめの真ん中
- * @param {(point: Point) => { x: number, y: number }} ports.toPixel
- * @param {(pixel: { x: number, y: number }) => { lon: number, lat: number }} ports.toPoint
- */
-const createCamera = ({ point: first, toPixel, toPoint }) => {
-  let { x, y } = toPixel(first);
-  return {
-    /** いまの真ん中。世界の端より外へ動いていたら、経度は端で止める。 @returns {Point} */
-    point() {
-      const { lon, lat } = toPoint({ x, y });
-      return createPoint({ lon: Math.max(-180, Math.min(180, lon)), lat });
-    },
-    /** その場所を真ん中にする。返すのは、移す前の真ん中から後の真ん中を引いた分。すべらせるときは、これだけずらして描き始める。 */
-    moveTo(point) {
-      const before = { x, y };
-      ({ x, y } = toPixel(point));
-      return { x: before.x - x, y: before.y - y };
-    },
-    /** 真ん中を、画素で動かす。 */
-    moveBy(distance) { x += distance.x; y += distance.y; },
-    /**
-     * 映っている範囲。真ん中は、横は幅の半分、縦は aimY の所に来る。
-     * @param {{ w: number, h: number, z: number, aimY: number, coveredTop: number, offset: { x: number, y: number } }} seen  offset は、すべりの残り
-     * @returns {MapView}
-     */
-    viewOf: ({ w, h, z, aimY, coveredTop, offset }) => ({ left: x - w / 2 + offset.x, top: y - aimY + offset.y, w, h, z, coveredTop }),
-  };
-};
 
 /**
  * 範囲を受ける物の一式を、名で入れ替える。名の意味は知らない。
@@ -167,5 +132,5 @@ const createPosition = ({ readPoint, startWait = startTimer, report = throwLater
   };
 };
 
-export { createPosition, createCamera, createChannel, SETTLE_MS };
-globalThis.KonjakuPosition = { createPosition, createCamera, createChannel, createLayerSwitch, toScreen, toGround, SETTLE_MS };   // globalThis から引いている側（検査）のための橋
+export { createPosition, createChannel, SETTLE_MS };
+globalThis.KonjakuPosition = { createPosition, createChannel, createLayerSwitch, toScreen, toGround, SETTLE_MS };   // globalThis から引いている側（検査）のための橋

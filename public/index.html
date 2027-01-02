@@ -57,7 +57,8 @@ document.addEventListener("DOMContentLoaded", function () {
        β 版の /peel が同じ理由で同じ形を持っていた。
        OGP の見出しと同じ字であることは scripts/generate-ogp.mjs が突き合わせる。 -->
   <h1 class="sr-only">この土地は、昔なんだったのか？</h1>
-  <div id="map" role="application" aria-label="地図。押すと場所を選びます">
+  <div id="map">
+    <konjaku-map role="application" aria-label="地図。押すと場所を選びます" label="ここ"></konjaku-map>
     <!-- 「近く」の印を置く器。地図と同じ大きさ（near-mode.js）。 -->
     <div class="nearby" id="nearby"></div>
   </div>

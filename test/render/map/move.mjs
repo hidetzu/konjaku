@@ -606,7 +606,7 @@ CASES.push(withFakeLand({ places: [createPlace("検査の台地", WALK_AT, { lan
     const me = await page.locator("#map .me").boundingBox();
     await page.mouse.move(me.x - 150, me.y - 60); await page.mouse.down();
     await mark.focus();
-    const isSliding = await mark.evaluate((e) => { e.click(); return document.getElementById("map").hasAttribute("data-sliding"); });
+    const isSliding = await mark.evaluate((e) => { e.click(); return document.querySelector("konjaku-map").hasAttribute("data-sliding"); });
     must(!isSliding, "押さえているのに、すべり始めた");
     const rest = await farFrom();
     must(rest < 30, `番号へ着いていない: あと ${rest}px`);

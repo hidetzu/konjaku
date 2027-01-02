@@ -38,7 +38,7 @@ function create({ map, listView, markLegend, label, copyTo, isVisible, avoid, he
     const nearestOnes = point && KonjakuTap.identifyPress(point, mark.marks());
     if (nearestOnes && !nearestOnes.landmark) selected(nearestOnes); else select(landmark);
   } });
-  // 番号の押しを、下の地図への押しにしない（地図が指を取ると、番号に届かない）
+  // 番号を押しても、出ている名はそのまま（地図の器は、押されると名をしまう）
   map.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.stopPropagation(); });
   const listItems = createNearList(listView, { onRetry: () => retry() });
   const heightSource = createHeightSource(elevation);

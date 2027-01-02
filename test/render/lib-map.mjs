@@ -98,7 +98,7 @@ export const isStacked = (fromBottom) => {
 // **「ここ」の印の下に、地図のどこが在るか。****敷いてあるタイルの位置から読む**
 //   （製品の変数を覗かない。目に見えているものと、渡す座標を突き合わせる）。
 // 押した所へすべっているあいだは、着くまで待つ
-export const landed = (page) => waitFor(page, () => !document.querySelector("#map[data-sliding]"), "すべり終わり");
+export const landed = (page) => waitFor(page, () => !document.querySelector("#map [data-sliding]"), "すべり終わり");
 export const belowMark = async (page) => { await landed(page); const { px, py, z, T } = await page.evaluate(() => {
   // ベクトルの 1 枚は 512px、画像の 1 枚は 256px
   const img = document.querySelector('[data-layer="base"] :is([data-tile], img)'), T = img.dataset.tile ? 512 : 256;

@@ -150,7 +150,7 @@ export const createHand = ({ now, requestFrame, cancelFrame, moveCenter, redraw,
     offset: () => current.offset(),
     shift: (dy) => current.shift(dy),
     pressKey(key, { hasModifier }) {
-      const { held, step } = KonjakuTap.holdArrow(heldArrows, key, { isOnMap: true, isNarrow: false, hasModifier });
+      const { held, step } = KonjakuTap.holdArrow(heldArrows, key, { hasModifier });
       if (!step) return false;
       heldArrows = held;
       hold(); current.settle(); moveCenter(step); redraw();

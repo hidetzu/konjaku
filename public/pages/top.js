@@ -101,15 +101,16 @@ const start = (parts) => {
   const mapState = createMapState({ selection: KonjakuModes.selectEra(KonjakuModes.selectByModeName(KonjakuModes.START_SELECTION, initial.mode), initial.eraKey),
     layers: { leave: (name) => layers.leave(name), enter: (name) => layers.enter(name) }, changed: (change) => drawMode(change) });
   const seenMode = mapState.current, modeName = () => seenMode().name;
-  // 地図の真ん中。正本は、ここ 1 つ
-  const camera = KonjakuPosition.createCamera({ point: initial.place.point,
-    toPixel: ({ lon, lat }) => ({ x: lon2px(lon), y: lat2px(lat) }), toPoint: ({ x, y }) => ({ lon: px2lon(x), lat: px2lat(y) }) });
+  // 地図。下地、空中写真、「ここ」の点と札を描き、引く・押す・矢印キーを受ける。真ん中の正本は、この部品。
+  defineMap({ createHand: KonjakuHand.createHand }); defineModeBar();
+  const mapEl = map.querySelector("konjaku-map"), readCenter = () => mapEl.getCenter();
+  mapEl.moveTo(initial.place.point);
 
   // 選んだ場所 { point, origin }。origin（どこから来たか）の正本は、ここ 1 つ。字は KonjakuAnswer.WHERE、計測に送る入口は toEntryPoint が決める。
-  //   点は、地図を動かしたあとに camera.point で作る。URL や検索の点をそのまま入れると、地図の点とごくわずかに違い、「印の在る所の答え」と見分けられない。
-  const placeAt = (origin) => KonjakuSelectPlace.selectPlace(camera.point(), origin);
+  //   点は、地図を動かしたあとに readCenter で作る。URL や検索の点をそのまま入れると、地図の点とごくわずかに違い、「印の在る所の答え」と見分けられない。
+  const placeAt = (origin) => KonjakuSelectPlace.selectPlace(readCenter(), origin);
   let place = placeAt(initial.place.origin);
-  const position = KonjakuPosition.createPosition({ readPoint: camera.point });   // 場所が変わったことを知らせる口
+  const position = KonjakuPosition.createPosition({ readPoint: readCenter });   // 場所が変わったことを知らせる口
   const answerNotice = KonjakuAnswerPoint.createAnswerNotice({ onPlace: position.onPlace, answerPoint: parts.answerPoint, answerBorder: parts.answerBorder });   // 場所が決まると調べ、答えを知らせる口
   let askedOrigin = place.origin;   // いま調べている場所の origin。place は、まだ調べ始めていない場所のことが在る
   const namePin = () => pin.setAttribute("aria-label", KonjakuAnswer.WHERE[place.origin]);
@@ -140,13 +141,9 @@ const start = (parts) => {
   });
 
   // ---- 描く ----
-  // 下地、空中写真、「ここ」の点と札は、地図の部品が描く。上下の順は、画面の CSS の段が決める。
+  // 地図の部品が描く物と、ここで足す物の上下の順は、画面の CSS の段が決める。
   //   判定している点は、縦の真ん中ではなく「答えの板の 24px 上」（layoutAim）
   const base = KonjakuBasemap.createBase(parts.basemap);
-  defineMap(); defineModeBar();
-  const mapEl = document.createElement("konjaku-map");
-  mapEl.setAttribute("label", "ここ");   // 色と位置だけで示さない。字でも言う
-  map.appendChild(mapEl);
   watchTheme(() => mapEl.recolor());
   const heightLayer = document.createElement("div");   // 土地の高さの色（「近く」だけ）
   heightLayer.dataset.layer = "height";
@@ -181,17 +178,9 @@ const start = (parts) => {
   let press = KonjakuTap.NO_PRESS;   // 指やマウスの、いまの押し
   const spotOf = (e) => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
   let lastSpot = null;   // 画面のどこかを、最後に押した所
-  // 地図に触る手。引く・すべる・止まるを持ち、地図の真ん中だけを動かす。どの場所を選ぶかは、下の「動かす」が決める
-  //   data-sliding は、すべっている印。検査が、着くのを待つ
-  const hand = KonjakuHand.createHand({
-    now: () => performance.now(), requestFrame: (run) => requestAnimationFrame(run), cancelFrame: (frame) => cancelAnimationFrame(frame),
-    moveCenter: camera.moveBy, redraw: () => showView(), hold: position.hold, resume: position.resume,
-    endDrag: () => { press = KonjakuTap.rememberSpot(press, []); choosePlace("map"); },
-    showSliding: (isSliding) => { map.toggleAttribute("data-sliding", isSliding); },
-  });
   let mapHint = null;   // 印や色の名（下の「動かす」で作る）
   const boxOf = (el) => el.getBoundingClientRect();
-  // 「ここ」の印を置く高さと、検索欄に隠れる高さ。#map の中での y。板の裏へ入らないよう、地図の描画も同じだけずらす（下の readView）
+  // 「ここ」の印を置く高さと、検索欄に隠れる高さ。#map の中での y。板の裏へ入らないよう、地図の描画も同じだけずらす
   let layout = { aimY: 0, coveredTop: 0 };
   function layoutAim() {
     seatSave();
@@ -200,10 +189,9 @@ const start = (parts) => {
       isNarrow, map: boxOf(map), floating: (isNarrow ? [card, sayEl, did, legendEl, $("heightKey"), corner.querySelector(".attrib")] : [card]).map(boxOf),
       searchBottom: topEdge(), dot: boxOf(me), label: boxOf(meLabel), pinHeight: pin.offsetHeight,
     });
-    hand.shift(next.aimY - layout.aimY);   // 板が出て印の高さが変わっても、地面はとばさない
     layout = next;
     app.style.setProperty("--aim-y", `${layout.aimY}px`);
-    followMap(readView());   // 印の高さ。下の placeSave が、置いたあとの印を測る
+    dropOldPhoto(); mapEl.setAim(layout);   // 印の高さ。下の placeSave が、置いたあとの印を測る
     placeSave();
     placeSheet();
   }
@@ -254,9 +242,8 @@ const start = (parts) => {
 
   // いま映っている範囲（MapView）。描く物へは知らせで渡す。ここから読むのは、描くときのほかに位置が要る所だけ（答えは、描くのと別の時計で返ってくる）。
   let viewport = { left: 0, top: 0, w: 0, h: 0, z: Z, coveredTop: 0 };
-  const readView = () => camera.viewOf({ w: map.clientWidth, h: map.clientHeight, z: Z, ...layout, offset: hand.offset() });
-  // 地図を描き直す。描く物の並びは、終わりの「地図を描く物」と、見かたの物（layers）
-  const showView = () => { viewport = readView(); position.showView(viewport); };
+  // 地図に重ねる物を描き直す。描く物の並びは、終わりの「地図を描く物」と、見かたの物（layers）。まだ地図が映っていなければ、何もしない
+  const showView = (range = mapEl.getRange()) => { if (range) { viewport = range; position.showView(range); } };
 
   // ⚠ **境目の印を置き直す**（2026-10-10）。
   //
@@ -308,13 +295,10 @@ const start = (parts) => {
     photoArrival = detail; drawEraNote();
   });
   mapEl.addEventListener("base-change", ({ detail }) => { baseShown = detail; announceCredit(); });
-  // 地図の部品を、映っている範囲に合わせる。替わった年代の写真は、動かす前にしまう（残すと、前の年代の、次の所の絵まで頼む）
-  function followMap({ left, top, w }) {
-    if (laidEra && laidEra !== shownEraKey()) hidePhoto();
-    mapEl.moveTo({ lon: px2lon(left + w / 2), lat: px2lat(top + layout.aimY) }, layout);
-  }
+  // 替わった年代の写真は、地図を動かす前にしまう（残すと、前の年代の、次の所の絵まで頼む）
+  const dropOldPhoto = () => { if (laidEra && laidEra !== shownEraKey()) hidePhoto(); };
   const hidePhoto = () => { mapEl.show({ photo: null }); laidEra = null; photoArrival = KonjakuPhoto.NONE; };
-  // 押された年代の写真を敷く。範囲は、先に followMap が合わせている
+  // 押された年代の写真を敷く。範囲は、地図の部品が先に合わせている
   function drawPhoto() {
     const key = shownEraKey();
     if (laidEra !== key) { laidEra = key; mapEl.show({ photo: { key, ...parts.photoImages.of(key) } }); }
@@ -343,7 +327,7 @@ const start = (parts) => {
   mapEl.addEventListener("colors-arrive", ({ detail }) => { colorArrival = detail.state === "done" ? detail : null; countColors(); });
   // 写真の上に、いまの区分の色が残ると、その年代の判定に読める
   const hideColors = () => { laidColors = null; isPainted = false; colorArrival = null; mapEl.show({ colors: null }); };
-  // 範囲は、先に followMap が合わせている。同じ所の描き直しでは、読めなかった所だけを頼み直す
+  // 範囲は、地図の部品が先に合わせている。同じ所の描き直しでは、読めなかった所だけを頼み直す
   function drawColors(key) {
     if (laidColors === key) mapEl.reloadColors(); else { laidColors = key; mapEl.show({ colors: colorSources[key].colors }); }
     countColors();
@@ -574,7 +558,7 @@ const start = (parts) => {
     nearby.moveTo(null);
     // 走っている、前の場所の結果を捨てる。いまの場所を調べているものは捨てない（調べ直すものが無く、途中のまま止まる）
     const asked = answerNotice.readLatest()?.point;
-    if (!asked || asked === shown?.point || !isSamePoint(asked, camera.point())) position.discard();
+    if (!asked || asked === shown?.point || !isSamePoint(asked, readCenter())) position.discard();
     shown = null;
     if (!seenMode().showsPhoto) setEra(null);
     if (!seenMode().hasEras) hideBar();
@@ -665,13 +649,10 @@ const start = (parts) => {
   const nearby = KonjakuNearLate.create({
     map: $("nearby"), listView: $("nearList"), label: $("nearNote"), markLegend: legendEl,
     heightLayer, heightDescription: $("heightKey"), loadElevation: parts.loadElevation, onHeightChange: () => { showWaterLayer(); announceCredit(); },
-    viewportEl: () => ({ point: camera.point(), range: { ...viewport, z: Z } }),
+    viewportEl: () => ({ point: readCenter(), range: { ...viewport, z: Z } }),
     copyTo: (point) => [lon2px(point.lon) - viewport.left, lat2px(point.lat) - viewport.top],
     isVisible: () => { const m = map.getBoundingClientRect(); return !isNarrow ? { top: 0, bottom: m.height } : { top: topEdge() - m.top, bottom: card.getBoundingClientRect().top - m.top }; },
-    select: (s) => {
-      hand.settle();
-      choosePlace("map", camera.moveTo(s)); raise();
-    },
+    select: (s) => { choosePlace("map", s, { isSliding: true }); raise(); },
     selected: (mark) => selectMark(mark),
     avoid: markSpots,
     onNamesShown: (landmark) => mapEl.setMarkNames(landmark.map((s) => ({ sentence: s.name, x: lon2px(s.lon), y: lat2px(s.lat) }))),
@@ -706,13 +687,13 @@ const start = (parts) => {
   // 読み上げは、この 1 行だけ。板ごと読ませると、高さや見かたを替えるたびに全部読まれる。
   const announce = (text) => { voice.textContent = text; };
   const stacked = $("bottom");
-  const mapLabel = map.getAttribute("aria-label");
+  const mapLabel = mapEl.getAttribute("aria-label");
   const fitToWidth = () => {
     const before = isNarrow;
     ({ isNarrow } = describePanel(readScreen()));
     // 矢印キーで動かすのは、広い幅だけ。読み上げの名も、そのときだけ言う
-    isNarrow ? map.removeAttribute("tabindex") : map.tabIndex = 0;
-    map.setAttribute("aria-label", isNarrow ? mapLabel : `${mapLabel}。${KonjakuAnswer.MAP.arrowKeys}`);
+    isNarrow ? mapEl.removeAttribute("tabindex") : mapEl.tabIndex = 0;
+    mapEl.setAttribute("aria-label", isNarrow ? mapLabel : `${mapLabel}。${KonjakuAnswer.MAP.arrowKeys}`);
     // 狭い幅では、色の意味は地図の左下、保存とそのあとの 1 行は地図の上。
     //   どちらも説明の外に在るので、説明が伸びても動かない（板の中に在ったときは、下へ押し出された）。
     if (isNarrow === (did.parentNode === actRow)) isNarrow ? corner.before(did) : actRow.prepend(did);
@@ -735,7 +716,7 @@ const start = (parts) => {
   // 板に出ている答え。届いた知らせに、名乗り（origin）を足した物。まだ「調べています」なら null
   //   共有・深掘りへ渡す場所も、ここの点。地図の真ん中を直に渡さない。動かしてから次の答えが出るまでは、別の場所になる
   // 保存する場所。いつも、印の在る所（地図の真ん中）。前の場所の答えがまだ出ていても、そちらは残さない
-  const savePoint = camera.point;
+  const savePoint = readCenter;
   // 選んだ場所で、どの見かた（地図・成り立ち・明治期・写真）が在るか。
   //   資料ごとに、返ったものから入れる。地形を読めなくても、ほかの見かたは決まる。
   function ask() {
@@ -817,7 +798,7 @@ const start = (parts) => {
       if (!seenMode().showsPhoto) setEra(null);
       if (!seenMode().hasEras) hideBar();   // 前の場所の写真を残さない（「写真」では、同じ年代のまま動かす）
       drawSave();
-      isPending = !isSamePoint(found.point, camera.point());   // 待つ間に、また動かしていることがある
+      isPending = !isSamePoint(found.point, readCenter());   // 待つ間に、また動かしていることがある
     }
     if (found.photoHistory && !before?.photoHistory) { drawBar(); syncPhoto(); } else if (isNewPlace || newWater || found.landCover !== before.landCover) drawBar();
     if (placeText().retry && !prevRetry) showFinding(KonjakuFind.failLand(KonjakuFind.startPlaceAnswer(finding)));   // 読み上げるのは、見出しと一緒に drawPlace
@@ -1020,13 +1001,12 @@ const start = (parts) => {
   layoutAim();   // 最初の 1 回。ResizeObserver は非同期で来るので、ここで先に測る
 
   // ---- 動かす ----
-  // 場所を選ぶ。押す・引く・矢印キー・現在地・検索・番号の、どれもここを通る。地図の真ん中を動かしてから呼ぶ。
-  //   glideTo = 押した所まで、すべらせる距離 { x, y }。無ければ、すぐ移す。「動きを減らす」設定のときも
-  function choosePlace(origin, glideTo = null) {
+  // 場所を選ぶ。押す・引く・矢印キー・現在地・検索・番号の、どれもここを通る。
+  //   point は行き先。無ければ、いまの真ん中（引いたあと）。「動きを減らす」設定なら、すべらせずに移す
+  function choosePlace(origin, point = null, { isSliding = false } = {}) {
+    if (point) mapEl.moveTo(point, { isSliding: isSliding && !matchMedia("(prefers-reduced-motion: reduce)").matches });
     place = placeAt(origin);
     showFinding(KonjakuFind.choosePlace(finding));
-    hand.drop();
-    if (glideTo && !matchMedia("(prefers-reduced-motion: reduce)").matches) hand.glideTo(glideTo);
     memorize();
     position.settleLater();
     showView();
@@ -1052,61 +1032,44 @@ const start = (parts) => {
     const lowerBound = isNarrow ? bottom : saveBtn.parentNode.getBoundingClientRect().top, r = row.getBoundingClientRect();
     if (r.top < top || r.bottom > lowerBound) scroller.scrollTop += r.top - top - Math.max(0, (lowerBound - top - r.height) / 2);
   }
-  const pressedMark = (e) => { const m = map.getBoundingClientRect(); return KonjakuTap.identifyPress({ x: e.clientX - m.left, y: e.clientY - m.top }, visibleMarks()); };
+  const markAt = (spot) => KonjakuTap.identifyPress(spot, visibleMarks());   // spot は、地図の左上から
   // 出典の押せる広さは、見えている札より上へ広い。そこに見えている印を押したら、出典を開かず、印を押したことにする。
   attrib.querySelector("summary").addEventListener("click", (e) => {
-    const mark = pressedMark(e), pressed = KonjakuTap.decideCreditPress({ isByKeyboard: !e.detail, isOpen: attrib.open, isInBox: !!e.target.closest(".attrib__box"), mark });
+    const { left, top } = boxOf(map), mark = markAt({ x: e.clientX - left, y: e.clientY - top }), pressed = KonjakuTap.decideCreditPress({ isByKeyboard: !e.detail, isOpen: attrib.open, isInBox: !!e.target.closest(".attrib__box"), mark });
     if (pressed === "credit") return;
     e.preventDefault();
     press = KonjakuTap.rememberSpot(press, [spotOf(e)]);   // 地図の外の押しなので、ここで覚える。続けて 2 回押したとき、2 回目で出典を開かない
     if (pressed === "number") document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.closest(".near-mark"))?.closest(".near-mark").click();
     else selectMark(mark);
   });
-  // 叩いた所を選ぶ。その所が「ここ」の印の下へ来る。
-  function tap(e) {
-    // 印の上は、行き先ではない。叩いても動かさない。
-    const m = map.getBoundingClientRect(), mark = pressedMark(e);
-    if (mark) { selectMark(mark); return; }
-    hand.settle();
-    const x = e.clientX - (m.left + m.width / 2), y = e.clientY - (m.top + layout.aimY);
-    camera.moveBy({ x, y });
-    choosePlace("map", { x: -x, y: -y }); raise();
-  }
   // 2 本目が触れたら、つまむ操作。地図はそこで止める。止めないと、つまむたびに場所が動く。
   //   2 本目は、地図に重なる部品に乗ることがある。部品が押しを止めても気づくように、いちばん外で、先に受ける。
   // 続けて 2 回押しても、1 回と同じ。1 回目で地図が動き、板も出るので、同じ所の 2 回目は、別の場所や板のボタンに当たる。
   addEventListener("pointerdown", (e) => {
-    hand.stop(); lastSpot = spotOf(e);
-    press = KonjakuTap.startPress(press, { isPrimary: e.isPrimary, isOnMap: map.contains(e.target), spot: spotOf(e) });
+    mapEl.releaseTouch(); lastSpot = spotOf(e);
+    // メニューや文字盤を閉じるために地図を叩くことがある。そのときは場所を変えない。
+    //   引くのは、いままでどおり効く。マウスには文字盤が無いので、検索欄は見ない。
+    const isToClose = !!document.querySelector(".menu[open], .theme[open]") || (e.pointerType !== "mouse" && document.activeElement === q);
+    press = KonjakuTap.startPress(press, { isPrimary: e.isPrimary, isOnMap: map.contains(e.target), isToClose, spot: spotOf(e) });
   }, true);
   // 指の押しでは、離したあとに、そのとき指の下に在る物へ click が届く。地図の印を押して板が上がると、同じ押しが板のボタンに当たる。
   //   地図が受け終えた押しの click は、どこにも渡さない。
   addEventListener("click", (e) => { if (KonjakuTap.isClickTaken(press, { isByKeyboard: !e.detail })) { e.preventDefault(); e.stopPropagation(); } }, true);
-  map.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    if (!e.isPrimary) return;
-    // メニューや文字盤を閉じるために地図を叩くことがある。そのときは場所を変えない。
-    //   引くのは、いままでどおり効く。マウスには文字盤が無いので、検索欄は見ない。
-    const isToClose = !!document.querySelector(".menu[open], .theme[open]")
-      || (e.pointerType !== "mouse" && document.activeElement === q);
-    press = KonjakuTap.touchMap(press, { id: e.pointerId, isToClose });
-    map.setPointerCapture(e.pointerId);
-    hand.press(e);
-  });
-  map.addEventListener("pointermove", (e) => hand.move(e));
-  map.addEventListener("pointerup", (e) => {
-    const isTap = hand.release(e), released = KonjakuTap.releaseMap(press, { id: e.pointerId, isTap });
+  // 叩いた所を選ぶ。その所が「ここ」の印の下へ来る。印の上は、行き先ではないので、動かさない。
+  mapEl.addEventListener("press", ({ detail: { x, y, point } }) => {
+    const released = KonjakuTap.releaseMap(press);
     press = released.press;
     if (released.action === "none") return;
     showFinding(KonjakuFind.pressMap(finding));   // 検索の候補を、押した先の答えにかぶせたままにしない
-    if (released.action === "close") q.blur(); else tap(e);
+    if (released.action === "close") { q.blur(); return; }
+    const mark = markAt({ x, y });
+    if (mark) selectMark(mark); else { choosePlace("map", point, { isSliding: true }); raise(); }
   });
-  map.addEventListener("pointercancel", (e) => {
-    const canceled = KonjakuTap.cancelTouch(press, e.pointerId);
-    if (canceled === press) return;
-    press = canceled; hand.stop();
-  });
-  addEventListener("resize", showView);
+  mapEl.addEventListener("move-end", () => { press = KonjakuTap.rememberSpot(press, []); choosePlace("map"); });
+  // 触られているあいだと、矢印キーで動かしているあいだは、調べない
+  mapEl.addEventListener("hold", position.hold); mapEl.addEventListener("resume", position.resume);
+  mapEl.addEventListener("range-change", ({ detail }) => showView(detail));
+  addEventListener("resize", () => showView());
 
   // 重ねると名が出る。大事なことは、板と一覧が言う。ここは、同じ字をもう 1 度見せるだけ。
   mapHint = createMapHint(map, {
@@ -1115,27 +1078,6 @@ const start = (parts) => {
     describeMark: (mark) => (mark.kind === "ここ" ? null : seenMode().hasNearMarks ? nearby.describeMark(mark) : { name: edgeText.textContent }),
     colorNameAt: ({ x, y }) => (isPainted && paintTarget() && !isCovered() ? paintedNameAt(...KonjakuPosition.toGround(viewport, [x, y])) : ""),
   });
-
-  // 矢印キー。地図そのものを選んでいるときだけ（板のボタンや、地図の番号の上では動かさない）。
-  //   押しているあいだは地図だけを動かし、離したら、引き終わりと同じ道を通る。調べるのは止まってから 1 回。
-  let heldArrows = [];
-  map.addEventListener("keydown", (e) => {
-    const { held, step } = KonjakuTap.holdArrow(heldArrows, e.key, { isOnMap: e.target === map, isNarrow, hasModifier: e.ctrlKey || e.altKey || e.metaKey });
-    if (!step) return;
-    e.preventDefault();
-    heldArrows = held; map.dataset.keys = "";
-    position.hold(); hand.settle();
-    camera.moveBy(step);
-    showView();
-  });
-  const releaseArrow = (key) => {
-    const { held, isEnd } = KonjakuTap.releaseArrow(heldArrows, key);
-    heldArrows = held;
-    if (isEnd) choosePlace("map");
-  };
-  addEventListener("keyup", (e) => releaseArrow(e.key));
-  map.addEventListener("blur", () => { delete map.dataset.keys; for (const key of heldArrows) releaseArrow(key); });
-  map.addEventListener("pointerdown", () => { delete map.dataset.keys; });
 
   // ---- 現在地 ----
   // 現在地は、開いてすぐには求めない。押したときに求める。
@@ -1147,8 +1089,7 @@ const start = (parts) => {
       ({ coords }) => {
         if (!KonjakuFind.isWaitingFor(finding, asked)) return;
         showFinding(KonjakuFind.receiveHere(finding, asked));
-        camera.moveTo({ lon: coords.longitude, lat: coords.latitude });
-        choosePlace("here"); raise();
+        choosePlace("here", { lon: coords.longitude, lat: coords.latitude }); raise();
       },
       // 出ている答えは消さない。消すと画面が空になる。
       //   かわりに、いま出ているのがどこかを、その場で言い直す。
@@ -1172,7 +1113,7 @@ const start = (parts) => {
     showFinding(KonjakuFind.chooseCandidate(finding));
     if (row.title) searchBox.render({ text: row.title });
     if (lastSpot) press = KonjakuTap.rememberSpot(press, [lastSpot]);   // 候補は消える。同じ所をすぐ押しても、下の地図への押しにしない
-    camera.moveTo(row.point); choosePlace("search"); raise();
+    choosePlace("search", row.point); raise();
   });
   addEventListener("pointerdown", ({ target }) => { if (!searchBox.contains(target)) showFinding(KonjakuFind.pressOutside(finding)); });
 
@@ -1181,9 +1122,9 @@ const start = (parts) => {
   //   座標も町名も送らない。
   parts.track("page_load", { page: "map" });
 
-  // 地図を描く物。範囲が替わるたびに、この順で届く。見かたの物（layers）は、このあと。
+  // 地図に重ねる物。範囲が替わるたびに、この順で届く。見かたの物（layers）は、このあと。
   //   「近く」は mapHint より前。重ねた所の名は、動いたあとの印の所を読む。出典は、ここまでに出た物を見て決める（写真は、敷いたあとに自分で呼ぶ）。
-  for (const listener of [followMap, placeBorder, () => nearby.render(), () => mapHint.sync(), announceCredit]) position.onView(listener);
+  for (const listener of [dropOldPhoto, placeBorder, () => nearby.render(), () => mapHint.sync(), announceCredit]) position.onView(listener);
   mapEl.show({ base });
 
   if (modeName() !== "map") mapState.go();
