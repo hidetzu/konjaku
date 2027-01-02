@@ -54,12 +54,12 @@ test("まわり: 1 枚でも読めないか、面の区分が無ければ、何�
     ["堤防だけ", areaOf(READ, [levee, 1])], ["凡例に無い色だけ", areaOf(READ, [OTHER_COLOR, 1])]]) assert.equal(say(area, here(paddy)), null, label);
 });
 
-test("碑: 距離、建てた年、名。年が分からなければ、年を言わない", () => {
-  const sayMonument = (distance, builtYear, name = "波除碑") => formatMessage(toMonumentMessage({ subject: { name, builtYear }, displacement: { distance } }), "ja");
-  assert.equal(sayMonument(1523, 1794), "1.5km 先に、1794 年に建てられた「波除碑」があります");
-  assert.equal(sayMonument(1523, null), "1.5km 先に「波除碑」があります");
-  assert.equal(sayMonument(4.9, 1794), "すぐそばに、1794 年に建てられた「波除碑」があります");
-  assert.equal(sayMonument(4.9, null), "すぐそばに「波除碑」があります");
-  assert.equal(sayMonument(5, null), "10m 先に「波除碑」があります");
-  assert.equal(sayMonument(120, null, "三陸大海嘯<br>溺死者・諸精霊供養搭<br>"), "120m 先に「三陸大海嘯 溺死者・諸精霊供養搭」があります");
+test("碑: いちばん近い碑の、方角、距離、名。数で言えない近さなら、方角も言わない", () => {
+  const sayMonument = (distance, direction, name = "波除碑") => formatMessage(toMonumentMessage({ subject: { name, builtYear: 1794 }, displacement: { distance, direction } }), "ja");
+  assert.equal(sayMonument(1523, "N"), "いちばん近い碑は、北へ 1.5km の「波除碑」");
+  assert.equal(sayMonument(349, "SW"), "いちばん近い碑は、南西へ 350m の「波除碑」");
+  assert.equal(sayMonument(5, "E"), "いちばん近い碑は、東へ 10m の「波除碑」");
+  assert.equal(sayMonument(4.9, "E"), "いちばん近い碑は、すぐそばの「波除碑」");
+  assert.equal(sayMonument(0, null), "いちばん近い碑は、すぐそばの「波除碑」");
+  assert.equal(sayMonument(120, "NE", "三陸大海嘯<br>溺死者・諸精霊供養搭<br>"), "いちばん近い碑は、北東へ 120m の「三陸大海嘯 溺死者・諸精霊供養搭」");
 });

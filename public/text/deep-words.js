@@ -2,7 +2,7 @@
 //
 // 環境: ブラウザと Node。import で読む
 
-import { AREA_SIZE, isTooClose, roundDistance, withoutBreaks } from "./answer.js";
+import { AREA_SIZE, bearingNames, isTooClose, roundDistance, withoutBreaks } from "./answer.js";
 import { toAreaView } from "./land-names.js";
 
 /** @param {NonNullable<ReturnType<typeof import("../application/land/summarize-area.js").summarizeArea>>} summary */
@@ -14,13 +14,11 @@ const toAreaMessage = ({ share, isSameAsHere, isColoredOnly }) => {
   };
 };
 
-/** @param {import("../domain/nearby/nearby.js").NearbyItem} item  災害の碑 */
-const toMonumentMessage = ({ subject: { name, builtYear }, displacement: { distance } }) => {
-  const isHere = isTooClose(distance);
-  return {
-    key: ["monument", isHere ? "rightHere" : "away", ...(builtYear ? ["builtYear"] : [])].join("."),
-    values: { name: withoutBreaks(name), ...(!isHere && { distance: roundDistance(distance) }), ...(builtYear && { year: String(builtYear) }) },
-  };
+/** @param {import("../domain/nearby/nearby.js").NearbyItem} item  いちばん近い災害の碑 */
+const toMonumentMessage = ({ subject, displacement: { distance, direction } }) => {
+  const name = withoutBreaks(subject.name);
+  return isTooClose(distance) ? { key: "monument.nearestHere", values: { name } }
+    : { key: "monument.nearest", values: { name, direction: bearingNames[direction], distance: roundDistance(distance) } };
 };
 
 export { toAreaMessage, toMonumentMessage };

@@ -335,9 +335,9 @@ const formatDate = (date) => { const [year, month, day] = date.split("-").map(Nu
 
 // 災害の碑を出すとき、必ず添える断り。地図の「近く」と読み物が、同じ字を使う。
 const MONUMENT_NOTE = "碑があっても、この場所が被災したとは限りません。";
-// 碑の、ほかの字。これも地図の「近く」と読み物が使う。
 // 碑の名と災害の名は、国土地理院の字のまま。<br> は改行の印。消すと 2 つの文がつながるので、空白にする。
 const withoutBreaks = (text) => text.replace(/<br>/g, " ").trim();
+// 碑の、ほかの字。これも地図の「近く」と読み物が使う。
 const MONUMENT = {
   fromHere: (m) => isTooClose(m) ? rightHere : `ここから ${roundDistance(m)}`,
   // asOf は取り込んだ日。そのあとに登録された碑は、まだ知らない

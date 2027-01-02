@@ -237,11 +237,9 @@ const MESSAGES = {
   "area.different.waterSurface.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が水面でした",
   "area.different.named.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が {name} でした",
 
-  // くわしく画面の「近く」の最初の 1 文。年は碑を建てた年で、災害の年ではない。分からなければ言わない
-  "monument.away": "{distance} 先に「{name}」があります",
-  "monument.away.builtYear": "{distance} 先に、{year} 年に建てられた「{name}」があります",
-  "monument.rightHere": "すぐそばに「{name}」があります",
-  "monument.rightHere.builtYear": "すぐそばに、{year} 年に建てられた「{name}」があります",
+  // くわしく画面の「近く」の最初の 1 文
+  "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",
+  "monument.nearestHere": "いちばん近い碑は、すぐそばの「{name}」",
 
   // 上の帯の ☆ の読み上げ。控えを読めないときは、件数を言わない
   "savedPlaces.link": "保存した場所",
