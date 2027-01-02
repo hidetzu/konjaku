@@ -134,6 +134,14 @@ test("初めて出たと言うのは、1 つにつき 1 回。続いているこ
   assert.deepEqual(fresh.slice(2), ["調べています", "案内"]);
 });
 
+test("続いていることにも、押せる物を付けられる。時間では閉じず、押しても消さない。字が同じでも、押せる物が替われば出し直す", () => {
+  const { notice, pass, log, told } = setUpBehavior(), line = { key: "save", text: "外した", action: { label: "戻す" } };
+  notice.setStatus(line); pass(9000); notice.press(); pass(9000);
+  assert.deepEqual([log, told.filter(([type]) => type === "press")], [[[0, "外した"]], [["press", "save"]]]);
+  notice.setStatus({ key: "save", text: "外した" }); notice.setStatus({ key: "save", text: "外した" });
+  assert.equal(log.length, 2);
+});
+
 test("何も無ければ、何も出さず、聞き直しも要らない", () => {
   const queue = createNoticeQueue();
   queue.drop("save"); queue.clear();

@@ -10,7 +10,7 @@
 /**
  * @typedef {{ label: string, href?: string }} NoticeAction  href が在ればリンク、無ければボタン
  * @typedef {{ key: string, text: string, action?: NoticeAction, duration: number }} Notice  key は、何の話か。duration は、出しておくミリ秒
- * @typedef {{ key: string, text: string }} Status
+ * @typedef {{ key: string, text: string, action?: NoticeAction }} Status  時間では閉じない。押したあとに消すのも、画面
  */
 
 // ---- 振る舞い ----
@@ -45,8 +45,7 @@ const createNoticeQueue = () => {
     clear() { events = []; since = null; },
     /** 続いていること。終わったら null。 @param {Status | null} next */
     setStatus(next) {
-      const isSame = next && status && next.key === status.key && next.text === status.text;
-      if (!isSame) status = next;
+      if (contentOf(next) !== contentOf(status)) status = next;   // 同じ物なら、もう一度は読み上げない
     },
     /** いま出す物。
      *  @param {{ now: number, isHeld: boolean }} given  isHeld は、閉じてはいけないあいだ（載せている、焦点が在る、ページが裏に在る）
