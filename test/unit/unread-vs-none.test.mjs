@@ -3,6 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createModeBarBehavior } from "../../public/components/mode-bar/mode-bar.js";
 import { combineHeightStates } from "../../public/domain/land/elevation.js";
 import { QUICK_RETRY, createAnswerIn, createReply, findNearbyWith, loadScript } from "./lib.mjs";
 
@@ -109,20 +110,20 @@ test("読む口が覚える数を超える広さを塗っても、全部の枚�
 test("選んでいた「写真」が、無いと分かれば知らせて席を外す。1 枚でも読めなければ、知らせず席も残す", async () => {
   // 7 年代。足りない分は、最後の状態で埋める
   const openBar = async (states) => {
-    const buttons = ["map", "land", "meiji", "photo", "near"].map((mode) => Object.assign(createElement(), { dataset: { mode } })), told = [];
-    const page = loadScript(["application/land/answer-point.js", "application/place/modes.js", "map/mode-bar.js"], { document, performance: { now: () => 0 }, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} });
-    const bar = page.KonjakuModeBar.create({ querySelectorAll: () => buttons, addEventListener() {} }, { pressed() {}, wasAbsent: (mode) => told.push(mode) });
-    bar.select("photo"); bar.start();
+    const keys = ["map", "land", "meiji", "photo", "near"], told = []; let left = keys;
+    const page = loadScript(["application/land/answer-point.js", "application/place/modes.js"], { document });
+    const bar = createModeBarBehavior({ clock: { now: () => 0, after: () => 0, cancel() {} }, view: { drawSeats: (shownKeys) => { left = shownKeys; return false; }, drawSelected() {} }, tell: (type, { key }) => told.push(`${type} ${key}`) });
+    bar.start({ keys, shownKeys: keys, selected: "photo" }); bar.reset();
     const answer = (state) => createAnswerIn(page.KonjakuAnswerType.createAnswer, state), eras = [...page.KonjakuPhotoHistory.ERA_KEYS].map((key, i) => ({ key, answer: answer(states[i] ?? states.at(-1)) }));
     let availability;
     await page.KonjakuAnswerPoint.createAnswerPoint({ answerLandform: async () => answer("absent"), findLandCover: async () => answer("absent"), answerPhotoHistory: async () => ({ eras }) })(
       { lon: 139.8, lat: 35.6 }, { onUpdate: (found) => { availability = found.availability; } }).done;
     const { photo } = page.KonjakuModes.toModeStates(availability), ok = { state: "ok" };
-    bar.report({ map: ok, land: ok, meiji: ok, photo, near: ok });
-    return { told, left: buttons.filter((b) => !b.hidden).map((b) => b.dataset.mode).join() };
+    bar.setStates(page.KonjakuModes.toSeatStates({ map: ok, land: ok, meiji: ok, photo, near: ok }));
+    return { told, left: left.join() };
   };
   const oneUnread = [0, 3, 6].map((unread) => Array.from({ length: 7 }, (_, i) => (i === unread ? "unreachable" : "absent")));
-  assert.deepEqual(await openBar(["absent", "absent"]), { told: ["photo"], left: "map,land,meiji,near" });
+  assert.deepEqual(await openBar(["absent", "absent"]), { told: ["lose photo"], left: "map,land,meiji,near" });
   for (const states of [["unreachable", "unreachable"], ["absent", "unreachable"], ...oneUnread]) assert.deepEqual(await openBar(states), { told: [], left: "map,land,meiji,photo,near" }, states.join());
 });
 

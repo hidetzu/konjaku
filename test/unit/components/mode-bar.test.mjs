@@ -164,3 +164,11 @@ test("触れかけのまま外したら、その指は捨てる。あとで離�
   down(1); bar.disconnectedCallback(); bar.connectedCallback();
   down(1); up(150); assert.equal(take(), "press b false", "離したことが届かないと、次が効かない");
 });
+
+test("触れかけのまま付け直し、外で離したことが届かなくても、click を捨てるのは 0.7 秒だけ。あとで並びの中で離したら、その分は 2 回にしない", (t) => {
+  const { bar, down, up, click, take } = setUp(t);
+  down(1); bar.disconnectedCallback(); bar.connectedCallback();
+  proceed(690); click(1, 1); assert.equal(take(), ""); proceed(10); click(2, 1); assert.equal(take(), "press c false", "読み上げの押しを捨て続けた");
+  down(1); bar.disconnectedCallback(); bar.connectedCallback(); proceed(5000);
+  up(150); click(1, 1); assert.equal(take(), "", "捨てた指の click を受けた");
+});

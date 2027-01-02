@@ -52,6 +52,11 @@ test("帯の状態は、1 つの見かたの見分けだけで決まる。ほか
   }
 });
 
+test("ボタンの並びには、無いと分かった物だけを「無い」と渡す。読めない物と、知らない字は、出す", () => {
+  const given = { map: "ok", past: "absent", land: "unreachable", near: "pending", photo: "まだ無い字" }, states = Object.fromEntries(Object.entries(given).map(([name, state]) => [name, { state }]));
+  assert.deepEqual({ ...KonjakuModes.toSeatStates(states) }, { map: "shown", past: "gone", land: "shown", near: "waiting", photo: "shown" });
+});
+
 test("状態の字は、資料を読む所の字と同じ", () => {
   assert.ok(readFileSync(new URL("../../public/infra/verify.js", import.meta.url), "utf8").includes('const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable";'));
 });

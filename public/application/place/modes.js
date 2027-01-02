@@ -76,6 +76,9 @@ const toModeStates = (availability = {}) => {
   };
   return { map: { state: OK }, past: summarize("past"), land: summarize("land"), meiji: summarize("meiji"), photo: summarize("photo") };   // 地図は、いつも在る。meiji と photo は「昔」の中の物
 };
+/** 見かたごとの状態を、ボタンの並びへ渡す様子に直す。外してよいのは、無いと分かった物だけ。読めなかった物は出す。
+ * @param {Record<string, { state: string }>} states @returns {Record<string, "shown" | "waiting" | "gone">} */
+const toSeatStates = (states) => Object.fromEntries(Object.entries(states).map(([name, { state }]) => [name, state === ABSENT ? "gone" : state === PENDING ? "waiting" : "shown"]));
 
-export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, findReads, toModeStates };
-globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, findReads, toModeStates };   // 検査が、import を外して読むための橋
+export { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, findReads, toModeStates, toSeatStates };
+globalThis.KonjakuModes = { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, isPastName, toModeName, selectByModeName, findReads, toModeStates, toSeatStates };   // 検査が、import を外して読むための橋
