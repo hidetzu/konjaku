@@ -112,7 +112,7 @@ for (const [name, ll, detailed] of [
       await toFormation(page);
       // **器ではなく、塗りが落ち着くのを待つ**（`CLAUDE.md` §9）
       await page.waitForFunction(() => {
-        const c = document.querySelector('[data-layer="paint"]');
+        const c = document.querySelector('[data-layer="paint"] canvas');
         if (!c) return false;
         const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
         let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++;
@@ -121,7 +121,7 @@ for (const [name, ll, detailed] of [
       }, null, { timeout: 30000, polling: 1200 })
         .catch(() => { throw new Error("地図が 1 画素も塗られないまま 30 秒たった"); });
       const r = await page.evaluate(() => {
-        const c = document.querySelector('[data-layer="paint"]');
+        const c = document.querySelector('[data-layer="paint"] canvas');
         const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
         let fill = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) fill++;
         const li = [...document.querySelectorAll("#legend li")];
@@ -427,8 +427,8 @@ CASES.push({
   for (const viewport of [SP, PC]) CASES.push({
     name: `「土地」: いまの道は灰色になり、いまの川は青いまま。「地図」へ戻すと元に戻る（幅 ${viewport.width}）`, path: `/?${KASUKABE}`, origin: NEXT_BASE, viewport,
     async check(page) {
-      const readLayers = () => page.evaluate(() => { const base = document.querySelector('[data-layer="base"]'), water = document.querySelector('[data-layer="base-water"]');
-        return { base: getComputedStyle(base).filter, paint: getComputedStyle(document.querySelector('[data-layer="paint"]')).filter, waterAboveBase: base.nextElementSibling === water && !!water, water: water && getComputedStyle(water).filter }; });
+      const readLayers = () => page.evaluate(() => { const base = document.querySelector('[data-layer="base"]'), paint = document.querySelector('[data-layer="paint"]'), water = document.querySelector('[data-layer="base-water"]');
+        return { base: getComputedStyle(base).filter, paint: paint && getComputedStyle(paint).filter, waterAboveBase: base.nextElementSibling === water && !!water, water: water && getComputedStyle(water).filter }; });
       await waitAnswer(page); await toFormation(page);
       const land = await readLayers();
       must(land.base === "grayscale(1)" && land.paint === "none", `灰色にする所が違う: ${JSON.stringify(land)}`);
@@ -436,7 +436,7 @@ CASES.push({
       must(await page.evaluate(isStacked, ['[data-layer="base"]', '[data-layer="base-water"]', '[data-layer="paint"]', '[data-layer="base-text"]', ".me"]), "下から 地図・水・塗り・字・印 の順に描いていない");
       await pressSeat(page, "map", "地図");
       const back = await readLayers();
-      must(back.base === "none" && !back.water, `「地図」へ戻しても、元に戻らない: ${JSON.stringify(back)}`);
+      must(back.base === "none" && !back.water && !back.paint, `「地図」へ戻しても、元に戻らない: ${JSON.stringify(back)}`);
       return "道は灰色、川は青";
     },
   });
@@ -552,7 +552,7 @@ CASES.push({
     };
     const before = await colorOf();
     await toFormation(page);
-    await waitFor(page, () => { const c = document.querySelector('[data-layer="paint"]');
+    await waitFor(page, () => { const c = document.querySelector('[data-layer="paint"] canvas');
       return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }, "地形分類の色");
     await page.waitForTimeout(500);
     must(before.equals(await colorOf()), "地図に色を付けたら、印の色が変わった（色の下に沈んでいる）");
@@ -578,7 +578,7 @@ CASES.push({
     await pressSeat(page, "land", "土地");
     await waitFor(page, () => document.querySelectorAll("#legend li").length > 0, "成り立ちの凡例");
     // 塗り直しが落ち着くまで待つ。途中だと、遅れて届いた色が塗り直しで消えて、見えない
-    await page.waitForFunction(() => { const c = document.querySelector('[data-layer="paint"]'), now = c.toDataURL();
+    await page.waitForFunction(() => { const c = document.querySelector('[data-layer="paint"] canvas'), now = c.toDataURL();
       const w = globalThis.__fills ??= { before: "", same: 0 }; w.same = now === w.before ? w.same + 1 : 0; w.before = now; return w.same >= 10; });
     const inspect = () => page.evaluate((painted) => { let sand = 0;
       for (const c of document.querySelectorAll(painted)) for (let i = 0, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; i < d.length; i += 4) if (d[i] === 254 && d[i + 1] === 227 && d[i + 2] === 200 && d[i + 3] === 255) sand++;
@@ -616,5 +616,20 @@ CASES.push(onPlaces({
     must(read.asked > 0 && !read.missing && read.rows.length > 0, `読めるようになったのに、出ていない: ${JSON.stringify(read)}`);
     must(!kept.asked && JSON.stringify(kept) === JSON.stringify({ ...read, asked: 0 }), `全部読めているのに、頼み直したか、凡例が替わった: ${JSON.stringify([read, kept])}`);
     return read.rows.join("・");
+  },
+}));
+
+CASES.push(withFakeLand({ places: [
+  createPlace("田", TOYOSU.slice(3), { landform: LANDFORM.formerWater, artificialLandform: "absent", landCover: LAND_COVER.paddy, photos: "ok", elevation: 3 }),
+  // 後に書いた土地が、上に塗られる。泥地は東へ 870m（地図の右の端の近く）、堤防は北へ 220m。地図が横に長いので、置く位置の左と上を取り違えると、泥地が外れる
+  createPlace("泥地", "35.6553,139.8063", { reach: 90, landform: LANDFORM.formerWater, artificialLandform: "absent", landCover: LAND_COVER.muddyGround, photos: "ok", elevation: 3 }),
+  createPlace("堤防", "35.6573,139.7967", { reach: 30, landform: LANDFORM.formerWater, artificialLandform: "absent", landCover: LAND_COVER.levee, photos: "ok", elevation: 3 }),
+] }, {
+  name: "「明治期」の凡例は、地図の端に映る区分も、線で描かれた堤防も、広い順に言う", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: { width: 1600, height: 700 },
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await pressSeat(page, "meiji", "明治期"); await replies.waitForEnd();
+    const rows = await page.locator("#legend li").allInnerTexts();
+    must(rows.join("・") === "田（ここ）・泥地・堤防", `凡例が、地図に映っている物と違う: ${rows.join("・")}`);
+    return rows.join("・");
   },
 }));

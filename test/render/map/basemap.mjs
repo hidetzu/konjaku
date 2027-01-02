@@ -108,6 +108,7 @@ export const CASES = [
     await lookUp(page, -60);
     const after = await finalOne("描く");
     must(Math.abs(after.left - before.left - 60) <= 1, `60px 引いて、${after.left - before.left}px しか渡っていない`);
+    await toFormation(page);
     must(await page.evaluate(isStacked, ['[data-layer="base"]:has(#偽の面)', '[data-layer="paint"]', '[data-layer="base-text"]:has(#偽の字)', ".me"]), "下から 面・塗り・字・印 の順に描いていない");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await page.waitForTimeout(100);
@@ -430,7 +431,7 @@ export const CASES = [
   addCase("成り立ちの塗り: タイルの境に、線が出ない", (page) => paintByBand(page, () => ["10101"]), async (page) => {
     await toFormation(page);
     const inspect = () => page.evaluate(() => {
-      const c = document.querySelector('[data-layer="paint"]'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      const c = document.querySelector('[data-layer="paint"] canvas'), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let faint = 0; for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) faint++;
       return { faint, all: d.length / 4 };
     });
@@ -518,7 +519,7 @@ export const CASES = [
       await page.addInitScript(() => {
         const original = CanvasRenderingContext2D.prototype.getImageData;
         window.readbacks = 0;
-        CanvasRenderingContext2D.prototype.getImageData = function (...a) { if (this.canvas.dataset.layer === "paint") window.readbacks++; return original.apply(this, a); };
+        CanvasRenderingContext2D.prototype.getImageData = function (...a) { if (this.canvas.closest('[data-layer="paint"]')) window.readbacks++; return original.apply(this, a); };
       });
       await paintByBand(page, () => ["10101", "10701", "10501", "10202", edgeBand]);
     }, async (page) => {
@@ -527,7 +528,7 @@ export const CASES = [
       await waitFor(page, () => !!document.querySelector(".legend__more button"), "「ほか n 種を見る」が出た状態");
       await page.locator(".era:not([data-era=meiji])").first().waitFor({ state: "attached", timeout: 30000 });   // 板が伸びきるまで
       await page.waitForTimeout(600);
-      const inspect = () => page.evaluate(() => ({ fill: document.querySelector('[data-layer="paint"]').toDataURL(), legend: document.getElementById("legend").textContent, loadedCount: window.readbacks }));
+      const inspect = () => page.evaluate(() => ({ fill: document.querySelector('[data-layer="paint"] canvas').toDataURL(), legend: document.getElementById("legend").textContent, loadedCount: window.readbacks }));
       const before = await inspect();
       let stopped;
       // 40px なら「ここ」は同じ帯の中。帯が替わると、凡例の「（ここ）」も替わる

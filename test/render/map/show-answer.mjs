@@ -27,7 +27,7 @@ const pressHere = async (page, [lat, lon]) => {
 };
 // 見えている字と、押せる物の行き先。狭い幅では、説明を上げてから見る。名乗りは、来かたで違うので入れない
 const readPanel = async (page, replies) => {
-  await page.evaluate(() => { document.getElementById("why").open = true; if (document.getElementById("app").dataset.tall === "map") document.getElementById("pin").click(); });
+  await page.evaluate(() => { if (document.getElementById("app").dataset.tall === "map") document.getElementById("pin").click(); });
   await replies.waitForEnd();
   if (await page.locator("#tall").isVisible() && await page.getAttribute("#tall", "aria-expanded") === "false") { await page.click("#tall"); await replies.waitForEnd(); }
   return page.evaluate(() => {

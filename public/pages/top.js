@@ -8,7 +8,6 @@ import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuFind from "../application/place/find-place.js";
 import * as KonjakuPosition from "../application/position.js";
 import * as KonjakuSavePlace from "../application/saved/save-place.js";
-import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuDisplacement from "../domain/point/displacement.js";
 import * as KonjakuGeo from "../domain/point/geo.js";
 import { LEGEND, landCoverAt, measureLandCover } from "../domain/land/land-cover.js";
@@ -258,7 +257,7 @@ const start = (parts) => {
   //
   // ⚠ **出す条件は 1 つ**: ⚠ **`#edge` が出ていて、⚠ 写真を出していないとき。**
   //   ⚠ **`#edge` の出す／出さないは `drawPlace` が決める。**⚠ **印はそれに従うだけ**（正本を 2 つ持たない）。
-  //   ⚠ **写真の上には出さない。**⚠ **その年代にこの境目があった、と読める**（`top.js` の `clearRect` と同じ理由）。
+  //   ⚠ **写真の上には出さない。**⚠ **その年代にこの境目があった、と読める**。
   //
   // 画面の外の境目は、部品が置かない。
   function placeBorder(view) {
@@ -313,14 +312,6 @@ const start = (parts) => {
     announceCredit();
   }
 
-  // 地形分類を canvas に塗る。画面に映る分だけ。
-  const face = document.createElement("canvas");
-  face.dataset.layer = "paint";
-  // 画素は手元に置く。GPU に積むと、引いて止めたあとに 1 秒前後止まることがあった（GPU を CPU で真似た Chromium で実測）
-  face.getContext("2d", { willReadFrequently: true });
-  face.style.cssText = "position:absolute;inset:0;width:100%;height:100%;opacity:var(--paint-tone);pointer-events:none";
-  map.appendChild(face);
-
   // 画面に映る区分と、その面積。凡例が使う。
   //   面積は「どれが広いか」を決めるためだけに使い、画面には出さない。
   let shown = null;   // 板に出ている答え
@@ -333,35 +324,20 @@ const start = (parts) => {
   let paintedNameAt = null;   // 塗り終えた色の区分の名。地図の画素 (x, y) を渡す。塗り終えた のときだけ信じる
   const clearCounts = () => { seen = new Map(); isPainted = false; missing = ""; };
 
-  // いま走っている塗り。次を塗るとき、塗らない見かたにするとき、写真を出すときに止める。止めた塗りは、遅れて届いた物も捨てる
-  let painting = new AbortController();
-  const startPainting = () => { painting.abort(); painting = new AbortController(); return painting.signal; };
-  // 映っている範囲。世界の端をまたぐときは null
-  const boundsOf = ({ left, top, w, h }) => KonjakuBounds.createBounds({ lon: px2lon(left), lat: px2lat(top) }, { lon: px2lon(left + w), lat: px2lat(top + h) });
-  const paintSurface = ({ w, h }) => {
-    isPainted = false;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    face.width = Math.round(w * dpr); face.height = Math.round(h * dpr);
-    const g = face.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-    return g;
+  // 土地の色。塗るのも、映っている所を読むのも、地図の部品。明治期の資料は、色も資料のまま
+  const colorSources = {
+    land: { colors: { key: "land", zoom: Z, readWithin: readLandWithin, opacity: "var(--paint-tone)", isBaseGray: false }, count: countLand },
+    meiji: { colors: { key: "meiji", zoom: Z, readWithin: parts.readLandCovers, opacity: "var(--paint-tone)", isBaseGray: true }, count: countMeiji },
   };
-  // 塗らない見かたにする。走っている塗りを捨て、塗った絵も消す（canvas は、前に塗った絵を持ったまま）。
-  //   写真の上に、いまの区分の色が残ると、その年代の判定に読める。
-  const hidePaint = () => { painting.abort(); isPainted = false; face.getContext("2d").clearRect(0, 0, face.width, face.height); };
-  // 明治期の資料を重ねる。色は資料のまま。塗るのも、映っている所を読むのも、地図の部品。
-  const meijiColors = { key: "meiji", zoom: Z, readWithin: parts.readLandCovers, opacity: "var(--paint-tone)", isBaseGray: true };
-  let isMeijiLaid = false, meijiArrival = null;   // meijiArrival は、いま映っている所の返事。全部そろうまでは null
-  mapEl.addEventListener("colors-arrive", ({ detail }) => {
-    meijiArrival = detail.state === "done" ? detail : null;
-    if (meijiArrival) countMeiji(meijiArrival);
-  });
-  const hideMeiji = () => { isMeijiLaid = isPainted = false; meijiArrival = null; mapEl.show({ colors: null }); };
-  // 範囲は、先に followMap が合わせている。同じ所の描き直しでは、読めなかった枚だけを頼み直す
-  function drawMeiji() {
-    if (isMeijiLaid) mapEl.reloadColors(); else { isMeijiLaid = true; mapEl.show({ colors: meijiColors }); }
-    if (meijiArrival) countMeiji(meijiArrival); else isPainted = false;
+  let laidColors = null, colorArrival = null;   // laidColors は、いま重ねている資料。colorArrival は、いま映っている所の返事。全部そろうまでは null
+  const countColors = () => { if (colorArrival) colorSources[colorArrival.key].count(colorArrival); else isPainted = false; };
+  mapEl.addEventListener("colors-arrive", ({ detail }) => { colorArrival = detail.state === "done" ? detail : null; countColors(); });
+  // 写真の上に、いまの区分の色が残ると、その年代の判定に読める
+  const hideColors = () => { laidColors = null; isPainted = false; colorArrival = null; mapEl.show({ colors: null }); };
+  // 範囲は、先に followMap が合わせている。同じ所の描き直しでは、読めなかった所だけを頼み直す
+  function drawColors(key) {
+    if (laidColors === key) mapEl.reloadColors(); else { laidColors = key; mapEl.show({ colors: colorSources[key].colors }); }
+    countColors();
   }
   // 凡例は、ここに映した画素から数える。
   function countMeiji({ pictures, loaded, absent, failed, left, top, width, height }) {
@@ -369,7 +345,7 @@ const start = (parts) => {
     clearCounts();
     const { shares, lines } = measureLandCover(pictures, { width, height }), tiles = new Map(pictures.map(({ map: picture, x, y }) => [`${x},${y}`, picture]));
     seen = new Map([...shares, ...lines].map(({ landCover, pixelCount }) => [KonjakuLandNames.findLandCoverName(landCover.key), pixelCount]));
-    missing = !failed ? "" : loaded ? "一部" : "全部";
+    missing = findMissing(failed, loaded);
     paintedNameAt = (x, y) => KonjakuHint.pixelNameAt(x, y, tiles, (picture, spot) => KonjakuLandNames.findLandCoverName(landCoverAt(picture, spot).key));
     isPainted = true;
     drawLegend();
@@ -389,53 +365,49 @@ const start = (parts) => {
     const v = KonjakuOldWater.findNearestWater({ x: lon2px(point.lon), y: lat2px(point.lat) }, meijiArea);
     return v && KonjakuAnswerPoint.createNearestWater({ direction: KonjakuDisplacement.directionBetween(point, { lon: px2lon(v.x), lat: px2lat(v.y) }), distance: v.px * KonjakuGeo.tileWidthM(point.lat, Z) / TILE });
   }
-  async function drawFace(view) {
-    const { left, top } = view, signal = startPainting(), g = paintSurface(view), dpr = g.getTransform().a;
-    const toPixels = (v) => Math.round(v * dpr) / dpr;   // 角を画素にそろえる。半端だと、タイルの境に線が出る
-    const bounds = boundsOf(view), tbl = await table();   // 表は、色を決めるのに要る
-    // ⚠ **写真を出しているあいだは塗らない。**⚠ **待っているうちに切り替わることがある。**
-    //   ⚠ **実際に踏んだ**（2026-08-29。⚠ 実描画が捕まえた）: ⚠ **`clearRect` したあとに、
-    //   ⚠ 先に走っていた塗りが返ってきて、⚠ 写真の上へ 805394 画素を描いた。**
-    //   ⚠ **手元では出なかった。**⚠ **取得が終わってから押していたから。**
-    if (!tbl || !bounds || signal.aborted) return;
-    const tally = new Map(), paintedShapes = []; let unreadCount = 0;
-    // 1 枚ぶんの面を塗り、区分ごとの広さを足す。細かい段も、広い段も、同じ塗り方。
-    const paintFaces = ({ state, value }) => {
-      if (state === "unreachable") { unreadCount++; return; }
-      for (const { landform, shape } of value?.faces ?? []) {
-        if (!landform) continue;
-        const nm = KonjakuLandNames.findLandformName(landform.key);
-        g.fillStyle = paint(nm); paintedShapes.push({ name: nm, geometry: shape });
-        tally.set(nm, (tally.get(nm) ?? 0) + KonjakuGeo.relativeArea(shape));
-        for (const polygon of KonjakuGeo.polygons(shape)) {
-          g.beginPath();
-          for (const ring of polygon) {
-            ring.forEach(([lo, la], i) => {
-              const px = toPixels(lon2px(lo) - left), py = toPixels(lat2px(la) - top);
-              i ? g.lineTo(px, py) : g.moveTo(px, py);
-            });
-            g.closePath();
-          }
-          g.fill("evenodd");
+  const findMissing = (isUnread, hasAny) => !isUnread ? "" : hasAny ? "一部" : "全部";
+  // 1 枚の面を、塗り方と、名と形の並びにする。区分の無い面は塗らない
+  const toLandPicture = (answer) => {
+    if (answer.state !== "ok") return answer;
+    const { bounds, faces } = answer.value;
+    const shapes = faces.filter(({ landform }) => landform).map(({ landform, shape }) => ({ name: KonjakuLandNames.findLandformName(landform.key), geometry: shape }));
+    return { ...answer, value: { bounds, map: shapes, paint: (context, toPoint) => {
+      for (const { name, geometry } of shapes) for (const polygon of KonjakuGeo.polygons(geometry)) {
+        context.fillStyle = paint(name); context.beginPath();
+        for (const ring of polygon) {
+          ring.forEach(([lon, lat], i) => { const { x, y } = toPoint({ lon, lat }); i ? context.lineTo(x, y) : context.moveTo(x, y); });
+          context.closePath();
         }
+        context.fill("evenodd");
       }
-    };
-    // ⚠ **自然だけを塗る。**⚠ **人工レイヤは塗らない**（2026-08-29。⚠ 実機で踏んだ）。
-    //   ⚠ **2 枚は重なっている。**⚠ 後に描いたほうが前を覆う。
-    //   ⚠ **人工を後に描いたら、⚠ 豊洲の画面が全部「盛土地･埋立地」の色になった。**
-    //   ⚠ **カードは「ここは 旧水部」と言っているのに、⚠ 地図は別のことを言っていた。**
-    //   ⚠ **`verify.js` は 2 つを別の項目として持っている**（⚠ `value` と `artificial`）。
-    //   ⚠ **画面も分ける。**⚠ **人工地形をどう見せるかは、⚠ この縦切りでは決めていない。**
-    if ((await parts.readLandforms(bounds, "detailed", { signal, onMap: paintFaces })).state !== "ok") return;
-    // 詳細版が 1 面も取れなければ、広域版で塗る。塗らないと、答えは区分を言うのに、地図が白いままになる。
-    //   ⚠ **粗いことは、⚠ 画面が別に言う。**⚠ **ここで決めるのは、⚠ 塗るかどうかだけ。**
-    if (!tally.size) await parts.readLandforms(bounds, "coarse", { signal, onMap: paintFaces });
-    if (signal.aborted) return;
-    seen = tally;
-    missing = !unreadCount ? "" : tally.size ? "一部" : "全部";
+    } } };
+  };
+  // 塗るのは自然の地形だけ。人工の地形は上に重なっていて、塗ると、豊洲では画面の全部がその色になり、「ここは旧水部」と言う答えと食い違う
+  let isLandTableRead = false;   // 区分の表を読めたか。読めなければ、1 枚も塗れない
+  async function readLandWithin(bounds, { signal, onMap }) {
+    let hasShape = false;
+    const read = (detail) => parts.readLandforms(bounds, detail, { signal, onMap: (answer) => {
+      const picture = toLandPicture(answer);
+      hasShape ||= !!picture.value?.map.length;
+      onMap(picture);
+    } });
+    const colorTable = await table();   // 色を決めるのに要る
+    if (signal.aborted) return { state: "ok", errorCode: null };   // 止めた読みの返りは、部品が捨てる
+    const result = colorTable ? await read("detailed") : { state: "unreachable", errorCode: null };
+    if (signal.aborted) return result;
+    isLandTableRead = result.state === "ok";
+    // 細かい地図に 1 面も無ければ、広い地図で塗る。塗らないと、答えは区分を言うのに、地図が白いままになる
+    return isLandTableRead && !hasShape ? read("coarse") : result;
+  }
+  function countLand({ pictures, loaded, absent, failed }) {
+    if (!isLandTableRead || (!loaded && !absent && !failed)) { isPainted = false; return; }   // 1 枚も読んでいないので、無いとも読めないとも言わない
+    const shapes = pictures.flatMap(({ map: named }) => named);
+    seen = new Map();
+    for (const { name, geometry } of shapes) seen.set(name, (seen.get(name) ?? 0) + KonjakuGeo.relativeArea(geometry));
+    missing = findMissing(failed, seen.size);
     let boundedShapes = null;   // 囲む四角は、初めて色に重ねたときに 1 度だけ求める。塗るときと、重ねることの無いスマホでは、求めない
     paintedNameAt = (x, y) => KonjakuHint.shapeNameAt({ lon: px2lon(x), lat: px2lat(y) },
-      boundedShapes ??= paintedShapes.map((shape) => ({ ...shape, bounds: KonjakuHint.boundsOf(shape.geometry) })));
+      boundedShapes ??= shapes.map((shape) => ({ ...shape, bounds: KonjakuHint.boundsOf(shape.geometry) })));
     isPainted = true;
     drawLegend();
   }
@@ -447,11 +419,8 @@ const start = (parts) => {
     if (!isPainted) return;
     if (paintTarget() !== "land") { sheetState.hidden = true; return; }
     if (missing) { sheetState.hidden = false; sheetState.textContent = unreadNote(); return; }
-    const px = face.getContext("2d").getImageData(0, 0, face.width, face.height).data;
-    let empty = 0;
-    for (let i = 3; i < px.length; i += 4) if (px[i] < 8) empty++;
     // 割合は言わない。言わなければ嘘にならない。
-    sheetState.hidden = empty / (px.length / 4) <= 0.02;
+    sheetState.hidden = mapEl.measureUncolored() <= 0.02;
     sheetState.textContent = sheetState.hidden ? "" : "白い所は、まだ分類されていません";
   }
 
@@ -624,7 +593,7 @@ const start = (parts) => {
 
   // 見かたで替わる、地図に重ねる物。土地の高さは「近く」が印と一緒に描く
   const layers = KonjakuPosition.createLayerSwitch(position.onView, {
-    map: [], land: [{ draw: drawFace, hide: hidePaint }], meiji: [{ draw: drawMeiji, hide: hideMeiji }], photo: [{ draw: drawPhoto, hide: hidePhoto }], near: [],
+    map: [], land: [{ draw: () => drawColors("land"), hide: hideColors }], meiji: [{ draw: () => drawColors("meiji"), hide: hideColors }], photo: [{ draw: drawPhoto, hide: hidePhoto }], near: [],
   });
 
   const pastStates = () => ({ meiji: mode?.meiji.state ?? "pending", photo: mode?.photo.state ?? "pending" });
