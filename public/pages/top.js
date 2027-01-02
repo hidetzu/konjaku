@@ -114,10 +114,12 @@ const start = (parts) => {
   let askedOrigin = place.origin;   // いま調べている場所の origin。place は、まだ調べ始めていない場所のことが在る
   const namePin = () => pin.setAttribute("aria-label", KonjakuAnswer.WHERE[place.origin]);
 
+  let hasMemory = initial.isFromMemory;   // 覚えを読んだか、1 度でも書いたか
   function memorize() {
     const selected = mapState.selected(), view = KonjakuModes.toModeView(selected), current = placeAt(place.origin);
-    const text = KonjakuSelectPlace.describeMemory({ place: current, mode: KonjakuModes.toModeName(selected), view, isAnswerOpen: heightMode !== "map", isFromMemory: initial.isFromMemory });
+    const text = KonjakuSelectPlace.describeMemory({ place: current, mode: KonjakuModes.toModeName(selected), view, isAnswerOpen: heightMode !== "map", hasMemory });
     if (text === null) return;
+    hasMemory = true;
     parts.writePlaceMemory(text);
     // URL にも書く。履歴は増やさない。共有したリンクの印は、その場所を出しているあいだだけ残す
     const query = KonjakuPlaceArg.writeMapQuery({ point: current.point, view, isShare: current.origin === "link" });

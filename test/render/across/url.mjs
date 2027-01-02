@@ -34,6 +34,16 @@ export const CASES = [withFakeLand(land, {
     return text;
   },
 }), withFakeLand(land, {
+  name: "場所を選ばずに「土地」を押し、「地図」に戻して読み直すと、地図が出る。URL にも「土地」は残らない", path: "/", origin: NEXT_BASE, viewport: view,
+  async check(page, _requests, replies) {
+    await settle(page, replies); await toFormation(page); await replies.waitForEnd();
+    const chosen = await look(page); must(chosen.mode === "land" && /&mode=land$/.test(chosen.query), `「土地」が、出ていないか URL に無い: ${JSON.stringify(chosen)}`);
+    await page.locator('#modes [data-mode="map"]').click(); await replies.waitForEnd();
+    await page.reload(); const { mode, query, place } = await settle(page, replies);
+    must(mode === "map" && query === `?ll=${place}`, `地図に戻したのに、読み直すと違う: ${mode} ${query}`);
+    return query;
+  },
+}), withFakeLand(land, {
   name: "写真を出して共有したリンクを、ほかの人が開くと、同じ場所の同じ年代の写真が出る", path: "/", origin: NEXT_BASE, viewport: view,
   setup: (page) => page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: NEXT_BASE }),
   async check(page, _requests, replies) {
