@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NEXT_BASE, must, watchTime, passTime, replyLandEdge } from "../lib.mjs";
-import { belowMark, isSamePlace } from "../lib-map.mjs";
+import { belowMark, isSamePlace, isStacked } from "../lib-map.mjs";
 import { KASUKABE, SP, waitFor, waitAnswer, openPage, enlargeText, PC } from "../lib-page.mjs";
 import { toPhoto, leavePhoto } from "../lib-map.mjs";
 import { ROOT } from "../lib-page.mjs";
@@ -294,6 +294,7 @@ export const CASES = [];
       must(edgeText.test(r.text), `思った境目になっていない（この検査が何も見ていない）: ${r.text}`);
       must(!r.overlapCount.length, `輪が ${r.overlapCount.join("・")} に重なる`);
       must(r.line, "ずらした輪から、本当の場所への線が無い");
+      must(await page.evaluate(isStacked, [".edge-mark", ".me-label"]), "輪から引く線が、「ここ」の札の上に出る");
       return `「${r.text}」・「ここ」から ${r.distanceText.toFixed()}px`;
     },
   });

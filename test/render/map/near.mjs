@@ -4,7 +4,7 @@
 // addCase の件は、本物の入口のまま。碑と散歩道は配っているデータ。境目は、場所で決まる返事が要る所だけ、answerBorder を作り物に替える（同じ場所で答えを替えるので、地形の返事では作れない）。
 import { NEXT_BASE, must, watchTime, passTime, fakePart, mustUseFake, withMotion } from "../lib.mjs";
 import { map, respondWith, tile, addCopyOf, annotation } from "../basemap-fake.mjs";
-import { modesOnWay, pressSeat } from "../lib-map.mjs";
+import { isStacked, modesOnWay, pressSeat } from "../lib-map.mjs";
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
 import { CHOSEN_PATH, UNREAD, createNearLand, toMeters } from "../fake/near-land.mjs";
 import { sayNoMonument } from "../lib-page.mjs";
@@ -21,7 +21,7 @@ const spot = { "深川": [35.672062, 139.799647], "富岡": [35.672062, 139.7996
 const createCase = (name, setup, check, more = {}) => ({ name: `「近く」の画面: ${name}`, path: setup ? `/?ll=${spot[setup]}` : "/",
   origin: NEXT_BASE, viewport: { width: 390, height: 664 }, ...more,
   check: async (page, reqs, replies) => { const seen = await check(page, reqs, replies); await mustUseFake(page, "answerBorder"); return seen; },
-  setup: async (page, replies) => { await fakePart(page, "/pages/top.js", "start", "answerBorder"); await page.addInitScript(recordSeatChange); await page.addInitScript(installNearLook); await more.setup?.(page, replies); } });
+  setup: async (page, replies) => { await fakePart(page, "/pages/top.js", "start", "answerBorder"); await page.addInitScript(recordSeatChange); await page.addInitScript(installNearLook); await page.addInitScript(`window.isStacked = ${isStacked}`); await more.setup?.(page, replies); } });
 const addCase = (...given) => CASES.push(createCase(...given));
 
 // ---- 作り物の土地。番号・色・座標は、手で書く
@@ -639,9 +639,8 @@ addFakeCase("金沢の散歩道が近くに在るあいだだけ、土地の高�
   const colors = await readColors(page);
   must(isPaintedRight(colors), `高さに合う色を塗っていない: ${JSON.stringify(colors)}`);
   must(colors.scale.slice(1).every((x, i) => brightness(x) < brightness(colors.scale[i])), `明るい画面で、高いほど濃くなっていない: ${JSON.stringify(colors.scale)}`);
-  const order = await page.evaluate(() => { const after = (a, b) => !!(document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return after('[data-layer="base"]', ".near-height") && after(".near-height", '[data-layer="photo"]') && after(".near-height", '[data-layer="paint"]') && after(".near-height", ".me"); });
-  must(order, "土地の高さが、下地のすぐ上に入っていない");
+  const isInOrder = await page.evaluate(isStacked, ['[data-layer="base"]', ".near-height", '[data-layer="photo"]', '[data-layer="paint"]', ".me"]);
+  must(isInOrder, "土地の高さが、下地のすぐ上に入っていない");
   await page.locator('#modes [data-mode="land"]').click(); await page.waitForTimeout(300);
   r = await readHeight(page);
   must(!r.color && !r.description && r.credit === "ふつう", `ほかの見かたへ替えても残っている: ${JSON.stringify(r)}`);
@@ -700,11 +699,11 @@ addFakeCase("土地の高さの色は、地図を動かしているあいだも�
 
 addFakeCase("土地の高さの色が出ているあいだだけ、水を、その上に地図と同じ色で描く。橋は水に隠れない", "金沢", async (page, _requests, replies) => {
   const look = () => {
-    const after = (a, b) => { const [from, to] = [a, b].map((selector) => document.querySelector(selector)); return !!from && !!to && !!(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING); }, pixels = (canvas, x, y) => String(canvas.getImageData(x, y, 1, 1).data);
+    const pixels = (canvas, x, y) => String(canvas.getImageData(x, y, 1, 1).data);
     const water = [...document.querySelectorAll("[data-water]")].map((c) => { const original = document.querySelector(`[data-tile="${c.dataset.water}"]`), [upper, lower] = [copyOf(c), copyOf(original)], left = c.getBoundingClientRect().left - original.getBoundingClientRect().left;
       return { position: c.style.left === original.style.left && c.style.top === original.style.top && !left, waterSpot: [pixels(upper, 40, 40), pixels(lower, 40, 40)], bridge: [pixels(upper, 40, 256), pixels(lower, 40, 256)], land: pixels(upper, 400, 40) }; });
     return { ...window.nearLook.base(), water, layer: [...document.querySelectorAll("#map .layer")].map((e) => e.dataset.layer).join(),
-      isInOrder: after(".near-height", "[data-water]") && after("[data-water]", ".me") && after("[data-water]", '[data-layer="photo"]'), dragCount: window.dragCount ?? 0 };
+      isInOrder: window.isStacked([".near-height", '[data-layer="base-water"]', '[data-layer="photo"]', ".me"]), dragCount: window.dragCount ?? 0 };
   };
   // 要らないあいだは、空の層も置かない（上に空の層が在ると、下の層が押しを受けても気づけない）
   const isAbsent = (r) => isFramed(r) && !r.water.length && r.layer === "base,photo,base-text";
@@ -742,7 +741,7 @@ addFakeCase("陸の上の道は、土地の高さの色の下に在り、水と�
   const look = () => ({ ...window.nearLook.base(), tiles: [...document.querySelectorAll("[data-water]")].map((c) => {
     const original = document.querySelector(`[data-tile="${c.dataset.water}"]`), pixels = (e, x, y) => String(copyOf(e).getImageData(x * e.width / 512, y * e.height / 512, 1, 1).data), height = document.querySelector(".near-height");
     // 左半分が水。道は真ん中を横切り、(100, 256) では橋、(400, 256) では陸の上
-    return { bridge: pixels(c, 100, 256), mapPath: pixels(original, 400, 256), waterLayerPath: pixels(c, 400, 256), belowHeight: !!height && !!(original.compareDocumentPosition(height) & Node.DOCUMENT_POSITION_FOLLOWING) }; }) });
+    return { bridge: pixels(c, 100, 256), mapPath: pixels(original, 400, 256), waterLayerPath: pixels(c, 400, 256), belowHeight: !!height && window.isStacked(['[data-layer="base"]', ".near-height"]) }; }) });
   const drawn = await watchDrawn(page, look);
   await waitAnswerShown(page); await toNearby(page); await colorsOf(page, "ok"); await replies.waitForEnd();
   const isRight = (r) => isFramed(r) && r.tiles.length > 0 && r.tiles.every((x) => x.belowHeight && x.waterLayerPath === "0,0,0,0");

@@ -37,6 +37,11 @@ body{
 /* タイルの絵の層（下地と空中写真）。押しは受けない。絵が受けると、マウスで引いたときに
    ブラウザが画像のドラッグとして取り上げ、地図が途中で止まる。 */
 #map konjaku-map{position:absolute;inset:0;pointer-events:none}
+[data-layer="height"]{position:absolute;inset:0;pointer-events:none}
+/* 上下の順: 下地 → 土地の高さ → 水・空中写真・塗り → 下地の字 → 印。同じ段では、あとに置いた物が上。
+   地図の部品の中と外にまたがるので、部品（konjaku-map）に、重なりの組を作る物（z-index、opacity など）を付けない */
+#map :is([data-layer="base"],[data-layer="height"]){z-index:-2}
+#map :is([data-layer="base-water"],[data-layer="photo"],[data-layer="paint"]){z-index:-1}
 .layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .layer img{position:absolute;width:256px;height:256px}
 

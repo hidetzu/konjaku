@@ -1,7 +1,7 @@
 // 地図画面の、明治期と成り立ちの見かたの検査。色の意味、区分、読めないときの出方を見る。
 import { NEXT_BASE, must, askLand, defineReadLandCoverTile } from "../lib.mjs";
 import { tileNumber } from "../../map-math.mjs";
-import { pressSeat, toFormation, belowMark, answerCatchesUp, mapState } from "../lib-map.mjs";
+import { pressSeat, toFormation, belowMark, answerCatchesUp, isStacked, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, untilCount, waitAnswer, waitEras, openPage, PC } from "../lib-page.mjs";
 import { toPhoto } from "../lib-map.mjs";
 import { LAND_COVER, LANDFORM, createPlace } from "../fake/land.mjs";
@@ -433,6 +433,7 @@ CASES.push({
       const land = await readLayers();
       must(land.base === "grayscale(1)" && land.paint === "none", `灰色にする所が違う: ${JSON.stringify(land)}`);
       must(land.waterAboveBase && land.water === "none", `いまの川の青が、地図のすぐ上に出ていない: ${JSON.stringify(land)}`);
+      must(await page.evaluate(isStacked, ['[data-layer="base"]', '[data-layer="base-water"]', '[data-layer="paint"]', '[data-layer="base-text"]', ".me"]), "下から 地図・水・塗り・字・印 の順に描いていない");
       await pressSeat(page, "map", "地図");
       const back = await readLayers();
       must(back.base === "none" && !back.water, `「地図」へ戻しても、元に戻らない: ${JSON.stringify(back)}`);
