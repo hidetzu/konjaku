@@ -42,8 +42,8 @@ const createAroundSection = (root, { layBase, meijiColors, say, fold, createMap 
     // 半画素でもはみ出すと、となりの 1 枚を頼む
     win.append(createMap(point, { base: layBase(), colors: meijiColors, span: { width: width - 1, height: height - 1 } }), year); mapFrame.append(win);
 
-    const summary = summarizeArea({ area, landCover }), view = KonjakuLandNames.toAreaView({ shares: listAreaShares(area) });
-    say(lead, summary ? formatMessage(toAreaMessage(summary), "ja").replace(/ (?=[もは]、)/, "\u00a0") : "");   // 「も、」「は、」で行を始めない
+    const summary = summarizeArea({ area, landCover }), message = summary && toAreaMessage(summary), view = KonjakuLandNames.toAreaView({ shares: listAreaShares(area) });
+    say(lead, message ? formatMessage(message, "ja").replace(/ (?=[もは]、)/, "\u00a0") : "");   // 「も、」「は、」で行を始めない
     const here = KonjakuLandNames.toLandCoverView(landCover).value;
     sharesEl.innerHTML = view.rows.map(({ landCover: { color }, name, percent }) => {
       const swatch = color ? `<i style="--paint:rgb(${color.red} ${color.green} ${color.blue})"></i>` : '<i class="shares__blank"></i>';   // 色の付いていない所は、塗らない枠だけ

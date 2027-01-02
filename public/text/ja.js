@@ -273,15 +273,11 @@ const MESSAGES = {
 
   // 「昔」の、まわりのようす。まわりでいちばん広い区分と、その割合
   //   sameAsHere は、ここと同じ区分のとき。違うときに「も」と言うと、ここもそうだったと読まれる
-  //   coloredOnly は、色の無い所や、地図の無い所が混じるとき。水面と呼ぶのは「河川・湖沼・海面」だけ
+  //   割合は、色の付いていない所も入れた、全体の中の割合。下に並べる一覧と同じ。水面と呼ぶのは「河川・湖沼・海面」だけ
   "area.sameAsHere.waterSurface": "まわり{size} も、{percent}% が水面でした",
   "area.sameAsHere.named": "まわり{size} も、{percent}% が {name} でした",
   "area.different.waterSurface": "まわり{size} は、{percent}% が水面でした",
   "area.different.named": "まわり{size} は、{percent}% が {name} でした",
-  "area.sameAsHere.waterSurface.coloredOnly": "まわり{size} も、色の付いた所では、{percent}% が水面でした",
-  "area.sameAsHere.named.coloredOnly": "まわり{size} も、色の付いた所では、{percent}% が {name} でした",
-  "area.different.waterSurface.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が水面でした",
-  "area.different.named.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が {name} でした",
 
   // くわしく画面の「近く」の最初の 1 文
   "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",

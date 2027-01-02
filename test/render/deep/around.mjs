@@ -448,7 +448,7 @@ const areaPixels = (lon, lat) => {
         ["99%田", "1%河川・湖沼・海面"], measured],
       ["0.5% に 1 画素足りなければ出さず、0.5% と言う", (i) => i < Math.ceil(count * 0.005) - 1 ? water : riceField, riceField, null, likeThis,
         ["99%田"], measured + "0.5% 未満の 1 区分は、省いています。"],
-      ["色の付いていない所も入れて 100% にし、先頭に出す", (i) => i < width * (height / 4) ? noColor : riceField, noColor, null, "まわり約 1.2km × 0.8km も、色の付いた所では、100% が 田 でした",
+      ["色の付いていない所も入れて 100% にし、先頭に出す", (i) => i < width * (height / 4) ? noColor : riceField, noColor, null, "まわり約 1.2km × 0.8km も、75% が 田 でした",
         ["25%色の付いていない所", "75%田"], measured + "色の付いていない所は、何も無かったという意味ではありません。"],
       // **地図は読めている。**「範囲の外です」「色が付いていません」と言わない
       ["堤防だけで、ほかに色が無い", (i) => i < width * 3 ? leveeItem : noColor, noColor, null, onlyText, [], ""],

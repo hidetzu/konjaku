@@ -1,10 +1,11 @@
 // くわしく画面の、節の最初に出す 1 文。ここの明治期、まわりの明治期、いちばん近い碑。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSameGapAsHere, summarizeArea } from "../../../public/application/land/summarize-area.js";
+import { isSameGapAsHere, listAreaShares, summarizeArea } from "../../../public/application/land/summarize-area.js";
 import { createAnswer } from "../../../public/domain/answer.js";
 import { createLandCoverMap, LAND_COVER, LEGEND, measureLandCover } from "../../../public/domain/land/land-cover.js";
 import { toAreaMessage, toBorderMessage, toMonumentMessage, toNearJump, toPastJump, toPastMessage } from "../../../public/text/deep-words.js";
+import { toAreaView } from "../../../public/text/land-names.js";
 import { formatMessage } from "../../../public/text/format-message.js";
 
 const { openWater, paddy, tidalFlatAndBeach, levee } = LAND_COVER, READ = { ok: 1, absent: 0, unreachable: 0 };
@@ -14,7 +15,7 @@ const areaOf = (tiles, ...runs) => {
   return { ...measureLandCover([{ map: createLandCoverMap(pixels.flat(), pixels.length), left: 0, top: 0 }], { width: pixels.length, height: 1 }), tiles };
 };
 const here = (landCover) => createAnswer({ value: { key: landCover.key, isLine: landCover.isLine } });
-const say = (area, landCover) => { const summary = summarizeArea({ area, landCover }); return summary && formatMessage(toAreaMessage(summary), "ja"); };
+const say = (area, landCover) => { const summary = summarizeArea({ area, landCover }); const message = summary && toAreaMessage(summary); return message && formatMessage(message, "ja"); };
 
 test("まわり: 「も」は、ここと、いちばん広い区分が同じときだけ。水面と呼ぶのは、河川・湖沼・海面だけ", () => {
   const water = areaOf(READ, [openWater, 19], [paddy, 1]), field = areaOf(READ, [paddy, 4], [openWater, 1]);
@@ -30,17 +31,20 @@ test("まわり: ここの区分を言えないとき、「も」と言わない
     assert.equal(say(areaOf(READ, [paddy, 1]), answer), "まわり約 1.2km × 0.8km は、100% が 田 でした", answer.state);
 });
 
-test("まわり: 分母は面の区分だけ。数えられない所が混じれば、色の付いた所では、と言う", () => {
+test("まわり: 割合は、色の付いていない所も入れた全体の中。地図の無い枚、凡例に無い色、堤防は入れない", () => {
   const part = { ok: 1, absent: 1, unreachable: 0 };
-  for (const [label, area] of [["色の無い画素", areaOf(READ, [paddy, 4], [openWater, 1], [NO_COLOR, 5])], ["地図の無い枚", areaOf(part, [paddy, 4], [openWater, 1])],
-    ["凡例に無い色", areaOf(READ, [paddy, 4], [openWater, 1], [OTHER_COLOR, 5])]]) {
-    assert.equal(say(area, here(paddy)), "まわり約 1.2km × 0.8km も、色の付いた所では、80% が 田 でした", label);
-    assert.equal(say(area, here(openWater)), "まわり約 1.2km × 0.8km は、色の付いた所では、80% が 田 でした", label);
+  for (const [label, percent, area] of [["色の無い画素", 40, areaOf(READ, [paddy, 4], [openWater, 1], [NO_COLOR, 5])], ["色の無い所がいちばん広い", 27, areaOf(READ, [paddy, 27], [openWater, 8], [NO_COLOR, 65])],
+    ["地図の無い枚", 80, areaOf(part, [paddy, 4], [openWater, 1])], ["凡例に無い色", 80, areaOf(READ, [paddy, 4], [openWater, 1], [OTHER_COLOR, 5])], ["堤防", 80, areaOf(READ, [paddy, 4], [openWater, 1], [levee, 15])]]) {
+    assert.equal(say(area, here(paddy)), `まわり約 1.2km × 0.8km も、${percent}% が 田 でした`, label);
+    assert.equal(say(area, here(openWater)), `まわり約 1.2km × 0.8km は、${percent}% が 田 でした`, label);
   }
-  const water = areaOf(part, [openWater, 1]);
-  assert.equal(say(water, here(openWater)), "まわり約 1.2km × 0.8km も、色の付いた所では、100% が水面でした");
-  assert.equal(say(water, here(paddy)), "まわり約 1.2km × 0.8km は、色の付いた所では、100% が水面でした");
-  assert.equal(say(areaOf(READ, [paddy, 4], [openWater, 1], [levee, 15]), here(paddy)), "まわり約 1.2km × 0.8km も、80% が 田 でした", "堤防");
+});
+
+test("まわり: 1 文の % は、一覧の同じ区分の % と同じ。一覧に出ないほど狭ければ、何も言わない", () => {
+  for (let count = 1; count <= 400; count++) {
+    const area = areaOf(READ, [paddy, count], [NO_COLOR, 400 - count]), row = toAreaView({ shares: listAreaShares(area) }).rows.find(({ landCover }) => landCover === paddy);
+    assert.equal(say(area, here(paddy)), row ? `まわり約 1.2km × 0.8km も、${row.percent}% が 田 でした` : null, String(count));
+  }
 });
 
 test("まわり: 同じ広さなら、ここと同じ区分を言う。ここがどちらでもなければ、凡例の順", () => {
@@ -54,11 +58,11 @@ test("まわり: 100% と言うのは、本当に全部のときだけ。ほか�
   for (const count of [999, 994]) assert.equal(say(areaOf(READ, [openWater, count], [paddy, 1]), here(openWater)), "まわり約 1.2km × 0.8km も、99% が水面でした");
 });
 
-test("まわり: 色の付いた所が、堤防を除いたまわりの半分に満たなければ、何も言わない", () => {
+test("まわり: 数えた所が、堤防を除いたまわりの半分に満たなければ、何も言わない", () => {
   const sayWith = (...rest) => say(areaOf(READ, [paddy, 5], ...rest), here(paddy));
-  assert.equal(sayWith([NO_COLOR, 5]), "まわり約 1.2km × 0.8km も、色の付いた所では、100% が 田 でした");
-  for (const gap of [NO_COLOR, OTHER_COLOR]) assert.equal(sayWith([gap, 6]), null);
-  assert.equal(sayWith([NO_COLOR, 5], [levee, 20]), "まわり約 1.2km × 0.8km も、色の付いた所では、100% が 田 でした", "堤防");
+  assert.equal(sayWith([OTHER_COLOR, 5]), "まわり約 1.2km × 0.8km も、100% が 田 でした");
+  assert.equal(sayWith([OTHER_COLOR, 6]), null);
+  assert.equal(sayWith([OTHER_COLOR, 5], [levee, 20]), "まわり約 1.2km × 0.8km も、100% が 田 でした", "堤防");
   const half = { ...areaOf({ ok: 1, absent: 1, unreachable: 0 }, [paddy, 5]), totalCount: 11 };   // 地図の無い枚
   assert.equal(say(half, here(paddy)), null);
 });
