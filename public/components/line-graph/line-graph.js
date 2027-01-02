@@ -181,9 +181,16 @@ const createLineGraphBehavior = ({ measure, widthOf, draw }) => {
 
 // ---- 要素 ----
 
-const TAG = "konjaku-line-graph", SVG = "http://www.w3.org/2000/svg";
+const TAG = "konjaku-line-graph";
+// SVG の名前空間は、ブラウザが HTML から作った空の 1 つから読む。住所の形の名なので、書くと、外へ頼む相手に見える
+const readSvgNamespace = () => {
+  const box = document.createElement("div");
+  box.insertAdjacentHTML("beforeend", "<svg></svg>");
+  return box.firstChild.namespaceURI;
+};
+let svgNamespace = null;   // 要素を登録するときに読む。import しただけでは、画面に触らない
 const createShape = (tag, name, attributes, ...children) => {
-  const shape = document.createElementNS(SVG, tag);
+  const shape = document.createElementNS(svgNamespace, tag);
   shape.setAttribute("class", `line-graph__${name}`);
   for (const [key, value] of Object.entries(attributes)) shape.setAttribute(key, value);
   shape.append(...children);
@@ -193,6 +200,7 @@ const createShape = (tag, name, attributes, ...children) => {
 /** 要素を登録する。2 回呼んでもよい。イベントは出さない。 */
 const defineLineGraph = () => {
   if (customElements.get(TAG)) return;
+  svgNamespace = readSvgNamespace();
   customElements.define(TAG, class extends HTMLElement {
     #sizes = null;
     #picture = null;
