@@ -27,7 +27,8 @@ async function fetchFile(path, opt) {
   if (typeof f !== "function") return { state: "unreachable", why: "取りに行けない" };
   let r;
   try {
-    r = await f(path, { signal: AbortSignal.timeout(opt?.timeoutMs ?? TIMEOUT_MS) });
+    // 開いている画面の URL には、選んだ場所が入る。データを頼むときに、それを載せない
+    r = await f(path, { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(opt?.timeoutMs ?? TIMEOUT_MS) });
   } catch (e) {
     // 時間切れも、つながらないのも、ここへ来る。どちらも「読めなかった」
     return { state: "unreachable", why: e?.name === "TimeoutError" ? "時間切れ" : "つながらない" };
@@ -50,7 +51,7 @@ const arrived = new Map(), failed = new Set();
 const waitForArrival = (file) => {
   if (!arrived.has(file)) arrived.set(file, (async () => {
     try {
-      const response = await fetch(file, { signal: AbortSignal.timeout(MODULE_TIMEOUT_MS), cache: failed.has(file) ? "reload" : "default" });
+      const response = await fetch(file, { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(MODULE_TIMEOUT_MS), cache: failed.has(file) ? "reload" : "default" });
       if (!response.ok) throw new Error(`${file} ${response.status}`);
       await response.arrayBuffer();
     } catch (error) { arrived.delete(file); failed.add(file); throw error; }

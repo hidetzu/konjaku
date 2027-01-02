@@ -59,17 +59,24 @@ const who = (linkTarget) => new Set(linkTarget.filter((r) => r.addressee !== "�
     : /(^|\.)gsi\.go\.jp$/.test(r.addressee) ? "国土地理院" : /(^|\.)j-shis\.bosai\.go\.jp$/.test(r.addressee) ? "防災科学技術研究所" : r.addressee));
 
 // 碑の束と散歩道は、全国の分を 1 つで読む。見ている地方ごとに分けたり、場所を添えたりすると、どこを見ているかが伝わる
+//   あとから読む物は、動かし終えるまで止めておく。場所が、いま開いている URL に入ったあとの頼み方を見るため
 {
-  let linkTarget = null;
+  let linkTarget = null, release = () => {};
   CASES.push({
     name: "地図を別の地方へ動かしても、このサイトへの通信に、場所も地方の番号も出ない", path: "/", origin: NEXT_BASE, viewport: isNarrow,
-    async setup(page) { linkTarget = await collect(page); },
+    async setup(page) {
+      linkTarget = await collect(page);
+      const moved = new Promise((done) => { release = done; });
+      await page.route(/\/(data\/(monument|walk)|infra\/nearby\/)/, async (route) => { await moved; await route.continue(); });
+    },
     async check(page) {
       const kanazawa = { lat: 36.5613, lon: 136.6563 };
       await hasAnswered(page);
       await page.evaluate(({ lat: latitude, lon: longitude }) => Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (done) => done({ coords: { latitude, longitude } }) } }), kanazawa);
       await page.click("#here");
       await page.waitForFunction((lat) => new URL(document.getElementById("deepLink").href).searchParams.get("ll")?.startsWith(lat), String(kanazawa.lat));
+      must(await page.evaluate((lat) => new URL(location.href).searchParams.get("ll")?.startsWith(lat), String(kanazawa.lat)), "開いている URL に、場所が入っていない（この検査が何も見ていない）");
+      release();
       // 碑と散歩道は、最初の答えのあとに、見かたに関わらず読む
       const own = () => linkTarget.filter(({ addressee }) => addressee === "自分"), countOf = (folder) => own().filter(({ path }) => path.startsWith(folder)).length;
       await waitUntil(() => [countOf("/data/monument/"), countOf("/data/walk")], ([monuments, walks]) => monuments > 0 && walks > 0, { label: "碑の束と散歩道を読む" });
@@ -80,7 +87,7 @@ const who = (linkTarget) => new Set(linkTarget.filter((r) => r.addressee !== "�
   });
 }
 
-const readingPage = /「くわしく」の内容を表示/, link = /場所の入ったリンク/, single = /スマホで保存した 1 件/, guidance = /「重ねるハザードマップ」/, streetView = /「Google ストリートビュー」/;
+const readingPage = /「くわしく」の内容を表示/, link = /場所の入ったリンク/, single = /スマホで保存した 1 件/, chosen = /地図で場所を選んだあとに、今昔のページやデータを読み込んだとき/, guidance = /「重ねるハザードマップ」/, streetView = /「Google ストリートビュー」/;
 const readingShown = (page) => page.waitForFunction(() => document.querySelector("#timeSec")?.hidden === false && document.querySelector("#term")?.textContent, null, { timeout: 20000 });
 const send = async (page) => { await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" })); await page.waitForTimeout(1200); };
 
@@ -105,12 +112,13 @@ const pressLink = (host, whom, given) => async (page, linkTarget) => {
 
 const cache = { items: [placeA, placeB] };
 for (const { name, path, viewport = isWide, isHit, wideList, onlyPressed, move } of [
-  { name: "地図を動かして、住所を検索する", path: "/", viewport: isNarrow, isHit: [], async move(page, linkTarget, sentence) {
+  { name: "地図を動かして、住所を検索する", path: "/", viewport: isNarrow, isHit: [chosen], async move(page, linkTarget, sentence) {
     await hasAnswered(page);
     await page.mouse.click(150, 200); await page.waitForTimeout(800);
     await page.fill("#q", words); await page.press("#q", "Enter");
     await page.click(".search-box__item"); await page.waitForTimeout(1200);
     must(sentence.alsoWords === linkTarget.some((r) => r.addressee === "msearch.gsi.go.jp" && r.text.includes(words)), "検索の言葉が国土地理院に伝わることが、文と合わない");
+    await page.reload(); await hasAnswered(page);
   } },
   { name: "場所の入ったリンクを開く", path: `/?ll=${placeA.lat},${placeA.lon}`, viewport: isNarrow, isHit: [link], move: hasAnswered },
   { name: "読む画面を開く", path: `/deep?ll=${placeA.lat},${placeA.lon}`, isHit: [readingPage], async move(page) { await readingShown(page); await send(page); } },
@@ -130,7 +138,7 @@ for (const { name, path, viewport = isWide, isHit, wideList, onlyPressed, move }
     async check(page) {
       const sentence = await readSentence(page);
       must(sentence.together, "IP アドレスと端末の種類が一緒に伝わることを、言っていない");
-      for (const x of sentence.scene) must([readingPage, link, single, guidance, streetView].some((r) => r.test(x.whenAt)), `動きで確かめていない場面が、文に在る: ${x.whenAt}`);
+      for (const x of sentence.scene) must([readingPage, link, single, chosen, guidance, streetView].some((r) => r.test(x.whenAt)), `動きで確かめていない場面が、文に在る: ${x.whenAt}`);
       const say = new Set(onlyPressed ? [] : sentence.always);
       for (const r of isHit ?? []) {
         const x = sentence.scene.find((x) => r.test(x.whenAt));
