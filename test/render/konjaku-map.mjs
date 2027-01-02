@@ -158,19 +158,19 @@ export const CASES = [{
     return Object.entries(seen).map(([name, { count }]) => `${name} ${count} 枚`).join("、");
   },
 }, {
-  name: "地図の部品: 広さを渡した地図の色は、隠れたまま読んであとで見せても、見えたまま広げても、器に合う細かさで塗り直す。頼み直さない", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  name: "地図の部品: 広さを渡した地図の色は、隠れたまま読んであとで見せても、見えたまま広げても、器に合う細かさで塗り直す。頼み直すのは、読めなかった枚を頼まれたときだけ", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
   setup: open(() => false),
   async check(page) {
     await arrive(page);
-    const seen = await page.evaluate(async () => {
-      const { longitude, latitude } = await import("./domain/point/geo.js"), zoom = 16, [x, y] = [58216, 25806], map = document.querySelector("konjaku-map"), told = [], rest = Promise.withResolvers(); let asked = 0;
+    const all = await page.evaluate(async () => {
+      const { longitude, latitude } = await import("./domain/point/geo.js"), zoom = 16, [x, y] = [58216, 25806], map = document.querySelector("konjaku-map"), told = [], rest = Promise.withResolvers(), again = Promise.withResolvers(); let asked = 0;
       // 1 画素おきの赤と青
       const g = new OffscreenCanvas(256, 256).getContext("2d");
       for (let i = 0; i < 256; i++) { g.fillStyle = i % 2 ? "#f00" : "#00f"; g.fillRect(i, 0, 1, 256); }
       const image = g.canvas.transferToImageBitmap(), ok = { state: "ok", errorCode: null }, nextFrame = () => new Promise((done) => requestAnimationFrame(done));
       const readWithin = async (_bounds, { onMap }) => {
         const give = (column) => onMap({ ...ok, value: { image, map: null, bounds: { northWest: { lon: longitude(column, zoom), lat: latitude(y, zoom) } } } });
-        asked++; give(x); await rest.promise; give(x + 1); return ok;
+        const isFirst = !asked++; give(x); await (isFirst ? rest : again).promise; give(x + 1); if (isFirst) onMap({ state: "unreachable", errorCode: "timeout" }); return ok;
       };
       const read = async () => {
         for (let i = 0; i < 3; i++) await nextFrame();   // 器の大きさが替わった知らせは、次のコマまでに届く
@@ -185,13 +185,19 @@ export const CASES = [{
       map.style.width = "390px"; const wide = await read();
       rest.resolve(); const whole = await read();   // 塗り直したあとに、残りが届いた
       map.style.width = "300px"; const narrow = await read();
-      return { shown, wide, whole, narrow };
-    });
+      map.reloadColors(); map.style.width = "340px"; const half = await read();   // 頼み直した返事を待つあいだに、器が替わる
+      again.resolve(); const reread = await read(); map.reloadColors(); const kept = await read();
+      return { seen: { shown, wide, whole, narrow }, half, reread, kept };
+    }), { seen } = all;
     for (const [name, r] of Object.entries(seen)) {
       must(r.painted > 0 && r.width === r.shownWidth && r.mixed === 0, `${name}: 色の細かさが器と違うか、混ざった色が在る: ${JSON.stringify(seen)}`);
       must(r.asked === 1 && r.told === (r === seen.shown || r === seen.wide ? 1 : 2), `${name}: 頼み直したか、知らせ直した: ${JSON.stringify(seen)}`);
     }
     for (const name of ["whole", "narrow"]) must(seen[name].painted === seen[name].area, `${name}: 塗っていない所が在る: ${JSON.stringify(seen)}`);
+    const { half, reread, kept } = all;
+    must(half.painted > 0 && half.painted < half.area && half.asked === 2, `頼み直した途中で器が替わると、届いた分が消えたか、もう一度頼んだ: ${JSON.stringify(all)}`);
+    must(reread.painted === reread.area && reread.width === reread.shownWidth && reread.mixed === 0 && reread.asked === 2, `頼み直した残りが、替わった器に合っていない: ${JSON.stringify(all)}`);
+    must(JSON.stringify(kept) === JSON.stringify(reread), `全部読めているのに、頼み直した: ${JSON.stringify(all)}`);
     return Object.values(seen).map(({ width }) => `${width}px`).join(" → ");
   },
 }];

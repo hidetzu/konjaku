@@ -3,7 +3,7 @@ import { NEXT_BASE, must, watchTime, runInSteps } from "../lib.mjs";
 import { modesOnWay, pressSeat, toFormation, belowMark, answerPlace, isSamePlace, raise, answerCatchesUp, chooseOnMap, mapState } from "../lib-map.mjs";
 import { TOYOSU, KASUKABE, SP, waitFor, whenShown, waitAnswer, waitEras, openPage, measureCrowding, PC, DESKTOP_WIDTH } from "../lib-page.mjs";
 import { waitForWrite } from "../lib-saved.mjs";
-import { toPhoto, leavePhoto } from "../lib-map.mjs";
+import { toPhoto, leavePhoto, PAINTED } from "../lib-map.mjs";
 import { changeText } from "../lib-page.mjs";
 import { ALL_READ, createPlace } from "../fake/land.mjs";
 import { repliesOf, withFakeLand } from "../fake/open.mjs";
@@ -283,8 +283,7 @@ CASES.push({
   path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
   async check(page) {
     await waitAnswer(page); await waitEras(page);
-    const fill = () => page.evaluate(() => { const c = document.querySelector('[data-layer="paint"]');
-      return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); });
+    const fill = () => page.evaluate((painted) => [...document.querySelectorAll(painted)].some((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0)), PAINTED);
     must(await page.evaluate(() => document.getElementById("app").dataset.mode) === "map" && !await fill(), "初めの「地図」に、色が付いている");
     for (const [m, name, color] of [["land", "土地", true], ["map", "地図", false], ["meiji", "明治期", true], ["near", "近く", false], ["photo", "写真", false], ["map", "地図", false]]) {
       await pressSeat(page, m, name);
