@@ -19,6 +19,13 @@
 .button--over{background:var(--surface)}
 /* 字だけの物。 */
 .button--plain{border:0}
+/* 地図の上に浮かべる丸。大きさを替えたい画面は、--button-size に値だけを渡す。 */
+.button--round{
+  width:var(--button-size, 56px); height:var(--button-size, 56px); min-height:0; padding:0; border-radius:50%; background:var(--surface); line-height:1.2;
+  box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent);
+}
+/* すき間なく並べる四角。 */
+.button--square{border:0; border-radius:0; background:var(--surface)}
 /* いちばん押してほしい物と、選んでいる物。 */
 .button--main,.button[aria-pressed="true"]{border-color:var(--action); background:var(--action); color:var(--action-ink)}
 /* 押せない物。 */

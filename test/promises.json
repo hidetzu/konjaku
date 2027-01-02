@@ -39,7 +39,8 @@
   { "id": "22", "promise": "ハザードマップへのリンクが、いつも在る", "checks": [
     { "file": "test/render/deep/answer.mjs", "name": "公式のハザードマップへ渡す" } ] },
   { "id": "24", "promise": "保存は、町名を待たず、押した瞬間に残る", "checks": [
-    { "file": "test/render/map/save.mjs", "name": "保存は町名を待たずに、押した瞬間に端末へ書く" } ] },
+    { "file": "test/render/map/save.mjs", "name": "保存した直後に、町名を待たずに、残ったことと見返す道が出る" },
+    { "file": "test/unit/saved/save-place.test.mjs", "name": "残す: 書き終えたら終わり、町名を待たない。町名は、あとから書き足す" } ] },
   { "id": "25", "promise": "端末に書けないとき、できなかったと言い、印を変えない", "checks": [
     { "file": "test/render/map/save.mjs", "name": "端末に書けないとき、保存したと言わない" },
     { "file": "test/render/saved/delete.mjs", "name": "端末に書けないときは、行を消さずに、外せないと言う" },
