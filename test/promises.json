@@ -26,8 +26,9 @@
     { "file": "test/unit/where.test.mjs", "name": "現在地で選んだ場所を、あとから「いまいる場所」と言わない" } ] },
   { "id": "16", "promise": "昔の写真の上の名は「いまのもの」と言う", "checks": [
     { "file": "test/render/map/basemap.mjs", "name": "昔の写真には、いまの町の名だけを重ね、「いまのもの」と言う" } ] },
-  { "id": "18", "promise": "共有の URL に、場所のほかは入れない", "checks": [
-    { "file": "test/unit/place-arg.test.mjs", "name": "名前や年代は、入っていても載せない" } ] },
+  { "id": "18", "promise": "共有の URL に、場所と、モード・写真の年代のほかは入れない", "checks": [
+    { "file": "test/unit/place-arg.test.mjs", "name": "名前や年代は、入っていても載せない" },
+    { "file": "test/unit/place-arg.test.mjs", "name": "載るのは、場所・共有の印・見かた・年代だけ" } ] },
   { "id": "20", "promise": "くわしく画面で、読めない節は「読めなかった」と言い、ほかの節は出る", "checks": [
     { "file": "test/render/no-landform.mjs", "name": "所の読み物: 見出しは明治期の区分で、写真・明治期・地盤・近くも読む" },
     { "file": "test/render/no-landform.mjs", "name": "地形も明治期も読めない所の読み物" },

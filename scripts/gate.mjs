@@ -94,7 +94,7 @@ const judgeGrowth = ({ externalVisits, elapsedDays, recentCount, recentDays = 14
 };
 
 // 共有のループは、倍率で出さない。訪問の入口で分けて出すだけで、割らない。
-//   `entry_point='link'` は「URL に場所が入っていた」だけで、「共有リンクが開かれた数」ではない。
+//   `entry_point='link'` は、共有の印の在るリンクか、保存した場所か、場所つきのくわしく画面で、「共有リンクが開かれた数」ではない。印の無いリンクは空。
 //   サイト内で深掘りへ進むたびにも付くので、共有を押した件数で割ると、別のものどうしの割り算になる。
 //   `direct` は、外から開いたのか、こちらの検査なのかを区別できない。どちらかに寄せず、そう書く。
 const readShares = ({ share = 0, withPlaceInternal = 0, withPlaceDirect = 0, withPlaceExternal = 0 } = {}) => ({

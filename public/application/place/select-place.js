@@ -17,8 +17,8 @@ const selectPlace = (point, origin) => KonjakuPlace.createPlace({ point, origin 
 const resumePlace = ({ point, origin }) => KonjakuPlace.createPlace({ point, origin: KonjakuPlace.toEarlierOrigin(origin) });
 
 /** 覚える字。まだ何も選んでいなければ null。isFromMemory は、覚えていた場所から始めたか。 */
-const describeMemory = ({ place, ll, mode, isAnswerOpen, isFromMemory }) =>
-  (place.origin === "default" && !isAnswerOpen && mode === "map" && !isFromMemory ? null : KonjakuPlace.serializeMemory({ place, ll, mode, isAnswerOpen }));
+const describeMemory = ({ place, mode, view, isAnswerOpen, isFromMemory }) =>
+  (place.origin === "default" && !isAnswerOpen && mode === "map" && !isFromMemory ? null : KonjakuPlace.serializeMemory({ place, mode, view, isAnswerOpen }));
 
 /** 計測に渡してよいのは、この返りだけ。 */
 const toEntryPoint = (origin) => KonjakuPlace.toEntryPoint(origin);

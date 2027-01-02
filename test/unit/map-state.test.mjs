@@ -55,10 +55,25 @@ test("返事を待つあいだに押した明治期は、無いと分かって�
   assert.deepEqual(now(), ["meiji", "meiji"]);
 });
 
-test("出している見かたが無いと分かれば、地図へ移って、何が外れたかを伝える", () => {
-  const { state, take, now } = setUp("near");
-  state.lose("near");
-  assert.deepEqual([now(), take()], [["map", "map"], ["しまう→map", "描く near→map・nearが外れた", "敷く map"]]);
+test("出している見かたが無いと分かれば、地図を出して、何が外れたかを伝える。選んだ物は残り、次の場所に在るか、読めなければ戻る", () => {
+  for (const answer of ["ok", "unreachable"]) {
+    const { state, take, now } = setUp("near");
+    state.receive({ near: { state: "absent" } });
+    assert.deepEqual([now(), take()], [["near", "near"], []], "外すまでは、出したまま");
+    state.lose("near");
+    assert.deepEqual([now(), take()], [["near", "map"], ["しまう→map", "描く near→map・nearが外れた", "敷く map"]]);
+    for (const wait of ["pending", "absent"]) { state.startPlace(); state.receive({ near: { state: wait } }); assert.deepEqual([now(), take()], [["near", "map"], []], wait); }
+    state.receive({ near: { state: answer } });
+    assert.deepEqual([now(), take()], [["near", "near"], ["しまう→near", "描く map→near", "敷く near"]], answer);
+  }
+});
+
+test("外れたあとに、自分で地図を押すと、次の場所に在っても戻らない", () => {
+  for (const act of [(state) => state.press("map"), (state) => state.go(chosen("map"))]) {
+    const { state, now } = setUp("land");
+    state.lose("land"); act(state); state.receive({ land: { state: "ok" } });
+    assert.deepEqual(now(), ["map", "map"]);
+  }
 });
 
 test("年代を覚えるだけなら、何も呼ばない。ほかの見かたから戻っても残る", () => {

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, findReads } from "../../public/application/place/modes.js";
+import { MODES, START_SELECTION, findSubmode, selectMode, selectSubmode, selectEra, selectPast, findPastToShow, findMissingPast, toModeName, selectByModeName, toModeView, selectByView, findReads } from "../../public/application/place/modes.js";
 import { createAnswer } from "../../public/domain/answer.js";
 import { viewPlace } from "../../public/application/land/view-place.js";
 import { findEraToShow } from "../../public/text/era-names.js";
@@ -18,6 +18,18 @@ test("ボタンの名で選ぶと、同じ名に戻る。明治期と写真は�
     assert.equal(toModeName(selection), name, `${before} → ${name}`);
     assert.equal(selection.mode, name === "meiji" || name === "photo" ? "past" : name);
   }
+});
+
+test("URL に書いて読むと、選んだ物が戻る。知らない字は、地図か、その見かたの先頭か、年代なし", () => {
+  const views = [[START_SELECTION, {}], [selectMode(START_SELECTION, "land"), { mode: "land" }], [selectMode(START_SELECTION, "near"), { mode: "near" }], [selectMode(START_SELECTION, "past"), { mode: "past" }],
+    ...["meiji", "photo"].map((sub) => [selectSubmode(START_SELECTION, "past", sub), { mode: "past", sub }]),
+    ...["1936", "1945", "1961", "1974", "1979", "1984", "1987"].map((era) => [selectEra(selectByModeName(START_SELECTION, "photo"), era), { mode: "past", sub: "photo", era }])];
+  for (const [selection, view] of views) assert.deepEqual([toModeView(selection), selectByView(view)], [view, selection], JSON.stringify(view));
+  for (const name of ["map", "land", "meiji", "near"]) assert.equal(toModeView(selectByModeName(selectEra(START_SELECTION, "1961"), name)).era, undefined, name);   // 年代は、写真のときだけ
+  for (const mode of [null, undefined, "", "xyz", "Land", "meiji", "toString"]) assert.deepEqual(selectByView({ mode, sub: "photo", era: "1961" }).mode, "map", String(mode));
+  for (const sub of [null, "", "xyz", "find"]) assert.deepEqual(selectByView({ mode: "past", sub, era: "1961" }), selectMode(START_SELECTION, "past"), String(sub));
+  for (const era of [null, "", "1937", "写真", "toString"]) assert.deepEqual(selectByView({ mode: "past", sub: "photo", era }), selectByModeName(START_SELECTION, "photo"), String(era));
+  assert.deepEqual(selectByView({ mode: "land", sub: "photo" }), selectMode(START_SELECTION, "land"));
 });
 
 test("選んだサブモードと年代は、ほかの見かたから戻っても残る。まだ選んでいなければ、並びの先頭を出す", () => {

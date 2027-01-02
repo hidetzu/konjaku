@@ -81,25 +81,24 @@ const start = (parts) => {
 
   // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（URL を読む部品が読む）。
   //   ⚠ **無ければ豊洲。**⚠ **位置情報は、⚠ 押されるまで求めない。**
-  //   URL の見かた（mode）は、まだ使わない。
   const modeNames = ["map", "land", "meiji", "photo", "near"];   // タブの覚えの名
-  const { place: linked, openedLl } = KonjakuPlaceArg.readMapQuery(new URLSearchParams(location.search), modeNames);
+  const { place: linked, view: linkedView, isShared } = KonjakuPlaceArg.readMapQuery(new URLSearchParams(location.search)), linkedSelection = KonjakuModes.selectByView(linkedView);
 
   // 保存の一覧から開いた場所か。URL に印は足さず、直前のページで見分ける。
-  //   同じ URL をほかの所から開いた人には、共有リンクと名乗る。
+  //   同じ URL をほかの所から開いた人には、リンクで開いたと名乗る。
   const wasOnList = () => {
     try { const u = new URL(document.referrer); return u.origin === location.origin && /^\/saved(\.html)?$/.test(u.pathname); }
     catch { return false; }
   };
   // どこから始めるかは、場所を選ぶ手順（KonjakuSelectPlace）が決める。ここは、画面から読んで渡すだけ。
-  //   覚えは、どこにも送らない。URL にも書かない（書くと、配信元へ届く）。
+  //   覚えは、どこにも送らない。場所と見かたは URL にも書くので、そのあとの読み込みで、配信元へ届く。
   let remembered = parts.readPlaceMemory(), navigationType;
   try { navigationType = performance.getEntriesByType("navigation")[0]?.type; } catch { remembered = null; }
-  const initial = KonjakuSelectPlace.startPlace({ remembered, linked, ll: openedLl, navigationType, modeNames, wasOnList: wasOnList() });
+  const initial = KonjakuSelectPlace.startPlace({ remembered, linked, isShared, linkedMode: KonjakuModes.toModeName(linkedSelection), linkedEraKey: linkedSelection.eraKey, navigationType, modeNames, wasOnList: wasOnList() });
   // 狭い幅の、板の高さと見かた（下の「狭い幅の板」）。
   let heightMode = initial.isAnswerOpen ? "hint" : "map";
   // 見かた。選んだ物と、いま出している物。替えるのは、ここだけ。描き直すのは、下の drawMode
-  const mapState = createMapState({ selection: KonjakuModes.selectByModeName(KonjakuModes.START_SELECTION, initial.mode),
+  const mapState = createMapState({ selection: KonjakuModes.selectEra(KonjakuModes.selectByModeName(KonjakuModes.START_SELECTION, initial.mode), initial.eraKey),
     layers: { leave: (name) => layers.leave(name), enter: (name) => layers.enter(name) }, changed: (change) => drawMode(change) });
   const seenMode = mapState.current, modeName = () => seenMode().name;
   // 地図の真ん中。正本は、ここ 1 つ
@@ -116,8 +115,13 @@ const start = (parts) => {
   const namePin = () => pin.setAttribute("aria-label", KonjakuAnswer.WHERE[place.origin]);
 
   function memorize() {
-    const text = KonjakuSelectPlace.describeMemory({ place: placeAt(place.origin), ll: openedLl, mode: modeName(), isAnswerOpen: heightMode !== "map", isFromMemory: initial.isFromMemory });
-    if (text !== null) parts.writePlaceMemory(text);
+    const selected = mapState.selected(), view = KonjakuModes.toModeView(selected), current = placeAt(place.origin);
+    const text = KonjakuSelectPlace.describeMemory({ place: current, mode: KonjakuModes.toModeName(selected), view, isAnswerOpen: heightMode !== "map", isFromMemory: initial.isFromMemory });
+    if (text === null) return;
+    parts.writePlaceMemory(text);
+    // URL にも書く。履歴は増やさない。共有したリンクの印は、その場所を出しているあいだだけ残す
+    const query = KonjakuPlaceArg.writeMapQuery({ point: current.point, view, isShare: current.origin === "link" });
+    if (query !== location.search) try { history.replaceState(history.state, "", location.pathname + query + location.hash); } catch { /* 続けて何度も書くと、断るブラウザが在る。画面は止めない */ }
   }
   if (!initial.isFromMemory) memorize();
   // 「戻る」で画面がそのまま返ってきたら、いま出ている場所を覚え直す。
@@ -652,7 +656,8 @@ const start = (parts) => {
   bar.addEventListener("lose", ({ detail: { key } }) => { mapState.lose(key); });
 
   // 場所を動かしてから次の答えが出るまで、「近く」の持っている状態は前の場所のもの。帯には渡さない。
-  const reportToBar = () => bar.setStates(KonjakuModes.toSeatStates({ ...mode, near: isPending ? { state: "pending" } : nearby.state() }));
+  const modeStates = () => ({ ...mode, near: isPending ? { state: "pending" } : nearby.state() });
+  const reportToBar = () => bar.setStates(KonjakuModes.toSeatStates(modeStates()));
   // 下の帯の「近く」。部品は最初の答えのあとに near-late.js が読み、読む・描く・字は near-mode.js から先が持つ。ここは、場所と、段の字をつなぐだけ。
   const nearby = KonjakuNearLate.create({
     map: $("nearby"), listView: $("nearList"), label: $("nearNote"), markLegend: legendEl,
@@ -668,7 +673,7 @@ const start = (parts) => {
     avoid: markSpots,
     onNamesShown: (landmark) => mapEl.setMarkNames(landmark.map((s) => ({ sentence: s.name, x: lon2px(s.lon), y: lat2px(s.lat) }))),
     loadReadMonuments: parts.loadReadMonuments, loadReadWalks: parts.loadReadWalks,
-    changed: () => { reportToBar(); if (seenMode().hasNearMarks) { drawPlace(); nearby.redraw(); } },
+    changed: () => { reportToBar(); if (mapState.selected().mode === "near") mapState.receive(modeStates()); if (seenMode().hasNearMarks) { drawPlace(); nearby.redraw(); } },
   });
 
   // 帯のすぐ上の 1 行。出すのは 1 つだけで、断り → 無いこと → 案内 の順。
@@ -858,9 +863,9 @@ const start = (parts) => {
       b.addEventListener("click", () => {
         const key = b.dataset.era, isMeiji = key === "meiji";
         const chosen = mapState.selected(), next = KonjakuModes.selectSubmode(isMeiji ? chosen : KonjakuModes.selectEra(chosen, key), "past", isMeiji ? "meiji" : "photo");
-        if (isMeiji && modeName() === "meiji") { mapState.select(next); return; }
+        if (isMeiji && modeName() === "meiji") { mapState.select(next); memorize(); return; }
         if (isMeiji || !seenMode().showsPhoto) { mapState.go(next); erasEl.querySelector(`[data-era="${key}"]`)?.focus({ preventScroll: true }); return; }
-        mapState.select(next); absentMessage = "";
+        mapState.select(next); memorize(); absentMessage = "";
         setEra(remaining.find((e) => e.key === b.dataset.era));
         guidance = ""; restate(); fitBar(); speakEra(era);
       });
@@ -900,15 +905,13 @@ const start = (parts) => {
 
   // ---- この場所を共有 ----
   //
-  // URL には元から座標が入る（?ll=）。読む口も書く口も 1 か所にある。
-  //   ここは呼ぶだけ。
-  //
-  // 年代は送らない。送るのは場所だけ。
+  // 送るのは、場所と、いま出している見かた・写真の年代だけ。名前は送らない。
   //
   // 送り方は 2 段。端末が持っている口をまず使い、無ければ写す。
   //   どちらも使えないことがある（古いブラウザ・安全でない接続）。そのときは黙らない。
   function shareUrl() {
-    const q = KonjakuPlaceArg.writeMapQuery({ point: shown.point, isShare: true });
+    const seen = KonjakuModes.selectByModeName(mapState.selected(), modeName());
+    const q = KonjakuPlaceArg.writeMapQuery({ point: shown.point, view: KonjakuModes.toModeView(era ? KonjakuModes.selectEra(seen, era.key) : seen), isShare: true });
     if (!q) return null;
     // 共有から来たと分かる印を付ける。
     //   アプリの中のブラウザは来た所を送らないことが多く、印が無いと「どこからでもない」に数えられる。
@@ -1187,7 +1190,7 @@ const start = (parts) => {
     mode = KonjakuModes.toModeStates(found.availability); photoHistory = found.photoHistory; reportToBar();
     if (found.landform && shown?.signal !== found.signal) nearby.moveTo(found.point, found.findBorder);   // 境目は、板と同じ 1 回を使う
     if (found.headline) nearby.load();   // 碑と散歩道は、最初の答えのあと
-    showAnswer(found); mapState.receive(mode);
+    showAnswer(found); mapState.receive(modeStates());
   });
   position.onPlace((change) => (change.state === "moving" ? showMoving() : ask()));
   position.settleNow();

@@ -37,33 +37,34 @@ const placeLink = (place, isShare = false) => {
   return point ? `?ll=${formatPoint(point)}${isShare ? "&from=share" : ""}` : "";
 };
 
+// 地図画面の URL の、見かたの所。{ mode, sub, era } の字。どの字が在るかは、見かたの表が決める。
+const VIEW_KEYS = ["mode", "sub", "era"];
+
 // 地図画面の URL を読む、ただ 1 か所。writeMapQuery で書いた字が、もとに戻る。
 //   place     readPlace の答えのまま
-//   mode      見かたの名。無い・知らない名は、地図（"map"）。modeNames は、いま在る見かたの名の並び
-//   openedLl  URL に在った場所の字そのまま。同じ URL を開き直したかを、字で比べるため
-const readMapQuery = (params, modeNames) => {
-  const mode = pick(params, "mode");
-  return { place: readPlace(params), mode: modeNames.includes(mode) ? mode : "map", openedLl: pick(params, "ll") ?? "" };
-};
+//   view      見かたの字のまま。知っている名かは見ない。無ければ null
+//   isShared  共有したリンクの印が在るか
+const readMapQuery = (params) => ({
+  place: readPlace(params), view: Object.fromEntries(VIEW_KEYS.map((key) => [key, pick(params, key)])), isShared: pick(params, "from") === "share",
+});
 
-// 地図画面の URL の、後ろに付ける字を作る。見かたは、いちばん後ろに足す。地図のときは足さないので、placeLink と同じ字になる。
-//   場所が読めなければ、見かたも載せず、空の字。
-const writeMapQuery = ({ point, mode = "map", isShare = false }) => {
+// 地図画面の URL の、後ろに付ける字を作る。見かたは、場所の後ろに足す。無い物は足さないので、地図のときは placeLink と同じ字になる。
+//   場所が読めなければ、見かたも載せず、空の字。ほかの物は、渡されても載せない。
+const writeMapQuery = ({ point, view = {}, isShare = false }) => {
   const link = placeLink(point, isShare);
-  return link && mode !== "map" ? `${link}&mode=${mode}` : link;
+  return link && link + VIEW_KEYS.filter((key) => view?.[key] && typeof view[key] === "string").map((key) => `&${key}=${encodeURIComponent(view[key])}`).join("");
 };
 
 // 読み物から地図へ戻る URL。remembered は、このタブが覚えている場所の字（無ければ null）。
-//   地図が同じ場所を覚えているなら、場所を付けない。付けると、選んだ場所が「共有リンクの場所」に変わる。
-//   共有リンクで読み物を直に開いた人は覚えが無いので、場所を付ける。
+//   地図が同じ場所を覚えているなら、何も付けない。付けると、選んだ場所が「リンクで開いた場所」に変わる。
+//   違う場所なら、場所と、覚えている見かたを付ける。リンクで読み物を直に開いた人は覚えが無いので、場所だけ。
 const mapUrl = (place, remembered) => {
   const q = place?.state === "ok" ? placeLink(place.point) : "";
   if (!q) return "./";
   try {
     const v = JSON.parse(remembered);
-    if (placeLink(v) === q) return "./";
-  } catch { /* 読めない覚えは、無いのと同じ */ }
-  return "./" + q;
+    return placeLink(v) === q ? "./" : "./" + writeMapQuery({ point: place.point, view: v.view });
+  } catch { return "./" + q; }   // 読めない覚えは、無いのと同じ
 };
 
 export { readPlace, placeLink, readMapQuery, writeMapQuery, mapUrl };
