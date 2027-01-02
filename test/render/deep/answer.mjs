@@ -588,22 +588,24 @@ CASES.push({
 // いちばん上の場所の名。待つあいだは、いままでの字。届いたら名に替わり、タブの名にも入る。下の物は動かない
 {
   const LONG = "とても長い町の名前".repeat(6);   // 折れる長さ
-  CASES.push(withFakeLand({ places: land.places, townName: LONG }, {
-    name: "くわしく画面の場所の名: 届いたら替わり、下の物は動かない", path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  for (const [label, viewport, scale, lines] of [["", SP, 1, 1], ["（幅 320・字 200% では、2 行まで）", { width: 320, height: 700 }, 2, 2]]) CASES.push(withFakeLand({ places: land.places, townName: LONG }, {
+    name: `くわしく画面の場所の名: 届いたら替わり、下の物は動かない${label}`, path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport,
     async setup(page) {
+      if (scale > 1) await page.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
       const free = new Promise((done) => { page.releaseName = done; });
       await page.route(isTownNameUrl, async (route) => { await free; await route.fallback(); });
     },
     async check(page) {
       // 上の物は、節へ動く 3 行がそろえば、もう替わらない。町名の返事を止めているので、全部の返事は待てない
       await deepReady(page); await waitFor(page, () => [...document.querySelectorAll("#jump a")].filter((row) => row.checkVisibility() && row.querySelector("span").textContent).length === 3, "節へ動く 3 行");
-      const look = () => page.evaluate(() => { const top = (id) => document.getElementById(id).getBoundingClientRect().top; return { name: document.getElementById("place").textContent, title: document.title, tops: [top("gloss"), top("jump")].join(), overflow: document.documentElement.scrollWidth - innerWidth }; });
+      const look = () => page.evaluate(() => { const top = (id) => document.getElementById(id).getBoundingClientRect().top; const place = document.getElementById("place"); return { name: place.textContent, lines: Math.round(place.clientHeight / parseFloat(getComputedStyle(place).lineHeight)), title: document.title, tops: [top("gloss"), top("jump")].join(), overflow: document.documentElement.scrollWidth - innerWidth }; });
       const before = await look();
       must(before.name === "地図から選んだ場所" && before.title === "この場所をくわしく見る — 今昔", `待つあいだの字が違う: ${JSON.stringify(before)}`);
       page.releaseName();
       const after = await waitUntil(look, ({ name }) => name === LONG, { label: "町の名" });
       must(after.title === `${LONG} — 今昔`, `タブの名に入っていない: ${after.title}`);
       must(after.tops === before.tops && after.overflow <= 0, `下の物が動いたか、横にあふれた: ${JSON.stringify([before, after])}`);
+      must(before.lines === lines && after.lines === lines, `名の場所が ${lines} 行分でない: ${JSON.stringify([before, after])}`);
       return `上の端 ${after.tops}`;
     },
   }));

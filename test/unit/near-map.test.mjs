@@ -70,6 +70,17 @@ test("同じ所に 2 つ在っても、ずらした先は重ならない", () =>
   assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 35, JSON.stringify([a, b]));
 });
 
+test("選んだ場所から離れていても、番号どうしが重なれば、あとの番号をずらす。地図の外へは出さない", () => {
+  const map = { width: 480, height: 360 }, here = [240, 180];
+  for (const spots of [[[300, 100], [305, 102]], [[460, 20], [462, 22], [458, 24]], [[240, 184], [244, 180], [236, 176], [240, 180]]]) {
+    const directions = plain(placeNumbers(spots, here, { ...size, size: map })), at = spots.map(([x, y], i) => (directions[i] ? [x + directions[i][0] * 30, y + directions[i][1] * 30] : [x, y]));
+    at.forEach(([x, y], i) => {
+      for (const [ox, oy] of at.slice(0, i)) assert.ok(Math.hypot(x - ox, y - oy) >= 34.9, JSON.stringify(at));
+      if (directions[i]) assert.ok(x >= 17.5 && y >= 17.5 && x <= 462.5 && y <= 342.5, JSON.stringify(at));
+    });
+  }
+});
+
 test("渡した並びを書き替えない", () => {
   const spots = [[105, 100], [105, 100]];
   placeNumbers(spots, [100, 100], size);

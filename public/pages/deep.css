@@ -26,9 +26,15 @@ body{
 }
 .back:focus-visible{outline:2px solid var(--action); outline-offset:2px}
 
-/* 行の高さは、名が届く前と後で同じ。長い名も折らない。下の物が動く */
+/* 行の高さは、名が届く前と後で同じ。長い名も折らない。下の物が動く。
+   幅が狭くて字が大きいときだけ、届く前から 2 行分を取り、2 行まで折る */
+#head{container-type:inline-size}
 .place{margin:0; font-size:var(--text-xs); line-height:1.75rem; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .place--named{font-size:1.125rem; font-weight:700; color:var(--ink)}
+@container (max-width:10.5rem){
+  .place{height:3.5rem}
+  .place--named{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; text-wrap:balance; word-break:auto-phrase; overflow-wrap:anywhere}
+}
 /* 答えは主。区分名は出典の言葉として添える（散歩中の画面と同じ決め方）。 */
 .ans,.ans__sub,.note{text-wrap:balance; word-break:auto-phrase}   /* 地図の答えと同じ折り方 */
 .ans__end{white-space:nowrap}
@@ -266,9 +272,9 @@ button.photo__era{cursor:pointer}
 .hazard__k{color:var(--action); font-weight:700; font-size:var(--text-sm)}
 .hazard__v{color:var(--ink-3); font-size:var(--text-xs2); line-height:1.7}
 
-/* 動かない地図と、その上の印。一覧と同じ番号。幅があるときだけ出す。
+/* 動かない地図と、その上の印。一覧と同じ番号。縦と横の比は、描くときに決まる。
    真ん中は、選んだ場所とは限らないので、地図の部品の印は使わない */
-.near__map{margin-top:var(--gap-block); aspect-ratio:12/5}
+.near__map{margin-top:var(--gap-block)}
 .near__map .me{display:none}
 .near__map > :is(.near__here,.near__no,.near__lead){z-index:1}
 .near__where{display:inline-block; margin-left:var(--gap-block); font-weight:400; font-size:var(--text-sm2)}
@@ -289,7 +295,7 @@ button.photo__era{cursor:pointer}
 }
 /* ずらした番号と、元の場所を結ぶ線。元の場所の側に、小さい点を付ける。長さは番号の縁まで。 */
 .near__lead{
-  position:absolute; width:1.5rem; height:2px; margin-top:-1px; transform-origin:0 50%;
+  position:absolute; height:2px; margin-top:-1px; transform-origin:0 50%;
   background:var(--ink); box-shadow:0 0 0 1px var(--bg);
 }
 .near__lead::before{
