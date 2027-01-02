@@ -81,8 +81,8 @@ export const toFormation = async (page) => {
 //   `Input.synthesizeScrollGesture` も同じで、直す前でも取り上げられなかった（実測）。
 // **実機の代わりにはならない。**
 
-// 色を塗った絵の全部。「土地」は画面が、明治期は地図の部品が塗る
-export const PAINTED = 'canvas[data-layer="paint"],[data-layer="paint"] canvas';
+// 土地の色を塗った絵。塗らない見かたでは、層ごと無い
+export const PAINTED = '[data-layer="paint"] canvas';
 
 // 地図の上に描かれた物の上下。選び方を、下に在るはずの順に渡す。1 つでも、無いか、順が違えば false
 //   DOM の並びでなく、ブラウザが描いた順を、いちばん上のはずの物の真ん中で読む。層は押しを受けないので、読むあいだだけ受けるようにする。画面の中で動き、外の物は使わない

@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createMapBehavior } from "../../../public/map/konjaku-map.js";
 import { createFakeOutside, createReply, loadScript } from "../lib.mjs";
 
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
@@ -102,16 +103,21 @@ for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ
 
 // 地図の色を塗る所を、画面のコードから切り出して動かす。広い地図は無い所。返りは、塗った面の数と、凡例が言う「読めなかった」
 const paintLandform = async (features) => {
-  const page = loadScript(USED, { AbortSignal }), { KonjakuLandNames, KonjakuGeo, KonjakuBounds } = page, code = readPublic("pages/top.js");
-  const from = code.indexOf("  async function drawFace("), to = code.indexOf("  // 塗れていない画素があれば、一覧に書く。");
+  const page = loadScript(USED, { AbortSignal }), { KonjakuLandNames, KonjakuGeo } = page, code = readPublic("pages/top.js");
+  const from = code.indexOf("  const findMissing = "), to = code.indexOf("  // 塗れていない画素があれば、一覧に書く。");
   assert.ok(from > 0 && to > from, "塗る所を切り出せない（この検査は何も見ていない）");
   const landforms = openLandforms(page, async (url) => (url.includes("/16/") ? createReply({ features }) : NONE));
   let fills = 0;
-  const canvas = new Proxy({}, { get: (_, key) => (key === "getTransform" ? () => ({ a: 1 }) : key === "fill" ? () => { fills++; } : () => {}), set: () => true });
-  const globals = { parts: { readLandforms: landforms.readWithin }, KonjakuLandNames, KonjakuGeo, startPainting: () => new AbortController().signal, paintSurface: () => canvas, table: async () => LANDFORM_JSON,
-    boundsOf: () => KonjakuBounds.createBounds({ lon: POINT.lon - 1e-4, lat: POINT.lat + 1e-4 }, { lon: POINT.lon + 1e-4, lat: POINT.lat - 1e-4 }), lon2px: (lon) => lon, lat2px: (lat) => lat, paint: (name) => name, drawLegend() {} };
-  const run = new Function(...Object.keys(globals), `let seen, missing, isPainted, paintedNameAt;\n${code.slice(from, to)}\nreturn drawFace({ left: 0, top: 0, w: 1, h: 1 }).then(() => ({ missing, isPainted, seen: [...seen.keys()] }));`);
-  return { ...await run(...Object.values(globals)), fills };
+  const context = { beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() { fills++; } };
+  const globals = { parts: { readLandforms: landforms.readWithin }, KonjakuLandNames, KonjakuGeo, table: async () => LANDFORM_JSON, paint: (name) => name, drawLegend() {} };
+  const { readWithin, count } = new Function(...Object.keys(globals), `let seen, missing, isPainted, paintedNameAt;\n${code.slice(from, to)}
+    return { readWithin: readLandWithin, count: (arrive) => { countLand(arrive); return { missing, isPainted, seen: [...seen.keys()] }; } };`)(...Object.values(globals));
+  const arrived = await new Promise((done) => {
+    const map = createMapBehavior({ draw() {}, tell() {}, measure: () => ({ width: 1, height: 1 }), tellColors: (detail) => { if (detail.state === "done") done(detail); },
+      canvas: { begin() {}, add() {}, paint: (paint, _area, locate) => paint(context, locate), measureUncolored: () => 0 } });
+    map.start(); map.moveTo(POINT); map.show({ colors: { key: "land", zoom: 16, opacity: 1, isBaseGray: false, readWithin } });
+  });
+  return { ...count(arrived), fills };
 };
 const FACE = { properties: { code: NATURAL }, geometry: WHOLE };
 for (const [name, features, missing, seen] of [["空のあとに面", [null, FACE], "全部", []], ["面のあとに空", [FACE, null], "全部", []], ["空だけ", [null], "全部", []], ["物でない値", [FACE, 1], "全部", []], ["1 つも無い", [], "", []], ["面だけ", [FACE], "", ["旧水部"]]])

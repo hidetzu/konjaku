@@ -30,15 +30,16 @@ CASES.push(
       await waitAnswer(page); await waitEras(page);
       // 狭い幅は、開いた直後は塗らない。「土地」で塗ってから、「地図」へ戻って写真を出す
       const fill = () => page.evaluate(() => {
-        const c = document.querySelector('[data-layer="paint"]');
-        return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0);
+        const c = document.querySelector('[data-layer="paint"] canvas');
+        return !!c && c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0);
       });
       must(!await fill(), "開いた直後から、地図に色が付いている（「土地」を選ぶまで塗らない）");
       // 塗りの途中で写真に替え、止めておいた枚を、そのあとで届ける。あとの描き直しで消えることもあるので、残った色でなく、塗ったことを数える
       await toFormation(page);
       await page.evaluate(() => {
-        const g = document.querySelector('[data-layer="paint"]').getContext("2d"), { fill } = g; window.fillCount = 0;
-        g.fill = (...args) => { window.fillCount++; return fill.apply(g, args); };
+        // 写真に替えると、塗っていた絵は画面から外れる。外れたあとの塗りも数える
+        const first = document.querySelector('[data-layer="paint"] canvas'), pen = CanvasRenderingContext2D.prototype, { fill } = pen; window.fillCount = 0;
+        pen.fill = function (...args) { if (this.canvas === first || this.canvas.closest('[data-layer="paint"]')) window.fillCount++; return fill.apply(this, args); };
       });
       await toPhoto(page);
       const held = page.heldTiles.splice(0), urls = held.map((r) => r.request().url());
@@ -48,10 +49,10 @@ CASES.push(
       must(await page.evaluate(() => window.fillCount) === 0, "写真に替えたあとに、前の塗りが続いている");
       await leavePhoto(page);
       await toFormation(page);
-      await waitFor(page, () => { const c = document.querySelector('[data-layer="paint"]');
+      await waitFor(page, () => { const c = document.querySelector('[data-layer="paint"] canvas');
         return c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0); }, "地形分類の色");
       const before = await page.evaluate(() => {
-        const c = document.querySelector('[data-layer="paint"]');
+        const c = document.querySelector('[data-layer="paint"] canvas');
         const g = c.getContext("2d", { willReadFrequently: true });
         const d = g.getImageData(0, 0, c.width, c.height).data;
         let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
@@ -63,9 +64,8 @@ CASES.push(
       await page.locator(".era:not([data-era=meiji])").first().click();
       await page.waitForTimeout(1500);
       const r = await page.evaluate(() => {
-        const c = document.querySelector('[data-layer="paint"]');
-        const g = c.getContext("2d", { willReadFrequently: true });
-        const d = g.getImageData(0, 0, c.width, c.height).data;
+        const c = document.querySelector('[data-layer="paint"] canvas');
+        const d = c ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
         let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
         return { rest: n, note: document.getElementById("eraNote").textContent, selected: document.querySelector('.era[aria-pressed="true"]')?.checkVisibility(),
                  saidText: document.getElementById("voice").textContent, legend: !document.getElementById("legend").checkVisibility(),
@@ -204,8 +204,8 @@ for (const [name, ll, count] of [["豊洲", TOYOSU, 7], ["軽井沢", "ll=36.341
     await page.locator(`#eras .era[data-era="${key}"]`).click();
   };
   const read = (page) => page.evaluate(() => {
-    const n = document.getElementById("eraNote"), c = document.querySelector('[data-layer="paint"]');
-    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    const n = document.getElementById("eraNote"), c = document.querySelector('[data-layer="paint"] canvas');
+    const d = c ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
     let fill = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) fill++;
     return { hiddenPart: n.hidden, text: n.textContent, all: globalThis.__texts, fill,
       legend: document.getElementById("legend").checkVisibility(),

@@ -9,7 +9,7 @@ import { createBoundsAround } from "../../../public/domain/point/bounds.js";
 
 // 国土地理院の番号と色。手で書く。計算の部品から作ると、そこの間違いに気づけない
 export const LANDFORM = { terrace: 10301, floodPlain: 10701, formerWater: 10904, filledLand: 11004, coarseTerrace: 41 };
-export const LAND_COVER = { muddyGround: [254, 200, 200], openWater: [147, 200, 254], paddy: [251, 247, 176] };
+export const LAND_COVER = { muddyGround: [254, 200, 200], openWater: [147, 200, 254], paddy: [251, 247, 176], levee: [144, 73, 11] };
 // どの取得先も、読めて、値が在る土地。くわしく画面は、これを全部読む。検査は、見たい所だけを書き替える
 export const ALL_READ = { landform: LANDFORM.formerWater, artificialLandform: LANDFORM.filledLand, landCover: LAND_COVER.openWater, photos: "ok", elevation: 2.4,
   soil: { microLandform: "埋立地", amplification: 2.05 }, forecast: [["lower5", .9], ["upper5", .5], ["lower6", .2], ["upper6", .05]].map(([intensity, probability]) => ({ intensity, probability })) };

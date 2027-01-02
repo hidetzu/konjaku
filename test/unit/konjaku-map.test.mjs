@@ -389,3 +389,19 @@ test("色の頼み直しは、いまの所に読めなかった枚が在ると�
   reads[4].onMap(unread); map.stop(); map.reloadColors(); assert.equal(reads.length, 5);
   map.start(); map.reloadColors(); assert.equal(reads.length, 6);
 });
+
+test("塗る関数で渡した 1 枚は、広い地図の枚でも、その 1 枚の四角と、点の位置で塗らせる。投げたら、その 1 枚だけ、読めなかった枚に数える", async () => {
+  const told = [], painted = [], size = { width: 320, height: 240 }, left = 1000 * 256 + 90.5 - 160, top = 2000 * 256 + 90.5 - 120; let end;
+  const map = createMapBehavior({ draw() {}, tell() {}, measure: () => size, tellColors: (detail) => told.push(detail),
+    canvas: { begin() {}, add() {}, paint: (paint, area, locate) => { paint(); painted.push([area, locate(HERE)]); }, measureUncolored: () => 0.25 } });
+  const mapOf = (x, y, width, paint) => ({ state: "ok", value: { paint, map: `${x}/${y}`, bounds: { northWest: pointAt(x * 256, y * 256), southEast: pointAt((x + width) * 256, (y + width) * 256) } } });
+  map.start(); map.moveTo(HERE); assert.equal(map.measureUncolored(), null, "まだ、色を見せていない");
+  map.show({ colors: { key: "a", zoom: ZOOM, opacity: 1, isBaseGray: false, readWithin: (_bounds, { onMap }) => new Promise((done) => {
+    onMap(mapOf(1000, 2000, 8, () => {})); onMap(mapOf(999, 2000, 1, () => { throw new Error("塗れない"); })); onMap(mapOf(999, 1999, 1, () => {})); end = done; }) } });
+  assert.equal(map.measureUncolored(), null, "途中"); end({ state: "ok", errorCode: null }); await new Promise(setImmediate);
+  const { state, loaded, failed, errorCodes, pictures } = told.at(-1);
+  assert.deepEqual([state, loaded, failed, errorCodes, pictures.map((picture) => picture.map), map.measureUncolored()], ["done", 2, 1, [null], ["1000/2000", "999/1999"], 0.25]);
+  const [{ left: x, top: y, right, bottom }, at] = painted[0];
+  assert.deepEqual([x, y, right, bottom, at.x, at.y].map(round), [1000 * 256 - left, 2000 * 256 - top, 1008 * 256 - left, 2008 * 256 - top, 160, 120].map(round));
+  map.show({ colors: null }); assert.equal(map.measureUncolored(), null, "しまった");
+});
