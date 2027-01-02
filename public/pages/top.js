@@ -350,31 +350,31 @@ const start = (parts) => {
   // 塗らない見かたにする。走っている塗りを捨て、塗った絵も消す（canvas は、前に塗った絵を持ったまま）。
   //   写真の上に、いまの区分の色が残ると、その年代の判定に読める。
   const hidePaint = () => { painting.abort(); isPainted = false; face.getContext("2d").clearRect(0, 0, face.width, face.height); };
-  // 明治期の資料を重ねる。色は資料のまま。凡例は、ここに映した画素から数える。
-  async function drawMeiji(view) {
-    const { left, top, w, h } = view, signal = startPainting(), g = paintSurface(view), bounds = boundsOf(view);
-    if (!bounds) return;
-    g.imageSmoothingEnabled = false;   // 隣の区分と混ざった色を作らない
-    const tiles = new Map(), drawn = []; let loadedCount = 0, dropped = 0;
-    await parts.readLandCovers(bounds, { signal, onMap: ({ state, value }) => {
-      if (state === "unreachable") { dropped++; return; }
-      if (state !== "ok") return;
-      const { northWest } = value.bounds, x = Math.round(lon2px(northWest.lon) / TILE), y = Math.round(lat2px(northWest.lat) / TILE);
-      loadedCount++; tiles.set(`${x},${y}`, value.map);
-      const x0 = x * TILE - left, y0 = y * TILE - top;
-      g.drawImage(value.image, x0, y0);
-      drawn.push({ map: value.map, left: x0, top: y0 });
-    } });
-    if (signal.aborted) return;
-    const [x0, y0, x1, y1] = [left, top, left + w, top + h].map((v) => Math.floor(v / TILE));
+  // 明治期の資料を重ねる。色は資料のまま。塗るのも、映っている所を読むのも、地図の部品。
+  const meijiColors = { key: "meiji", zoom: Z, readWithin: parts.readLandCovers, opacity: "var(--paint-tone)", isBaseGray: true };
+  let isMeijiLaid = false, meijiArrival = null;   // meijiArrival は、いま映っている所の返事。全部そろうまでは null
+  mapEl.addEventListener("colors-arrive", ({ detail }) => {
+    meijiArrival = detail.state === "done" ? detail : null;
+    if (meijiArrival) countMeiji(meijiArrival);
+  });
+  const hideMeiji = () => { isMeijiLaid = isPainted = false; meijiArrival = null; mapEl.show({ colors: null }); };
+  // 範囲は、先に followMap が合わせている。同じ所の描き直しでは、読めなかった枚だけを頼み直す
+  function drawMeiji() {
+    if (isMeijiLaid) mapEl.reloadColors(); else { isMeijiLaid = true; mapEl.show({ colors: meijiColors }); }
+    if (meijiArrival) countMeiji(meijiArrival); else isPainted = false;
+  }
+  // 凡例は、ここに映した画素から数える。
+  function countMeiji({ pictures, loaded, absent, failed, left, top, width, height }) {
+    if (!loaded && !absent && !failed) { isPainted = false; return; }   // 世界の端をまたぐ所。1 枚も読んでいないので、無いとも読めないとも言わない
     clearCounts();
-    const { shares, lines } = measureLandCover(drawn, { width: w, height: h });
+    const { shares, lines } = measureLandCover(pictures, { width, height }), tiles = new Map(pictures.map(({ map: picture, x, y }) => [`${x},${y}`, picture]));
     seen = new Map([...shares, ...lines].map(({ landCover, pixelCount }) => [KonjakuLandNames.findLandCoverName(landCover.key), pixelCount]));
-    missing = !dropped ? "" : loadedCount ? "一部" : "全部";
-    paintedNameAt = (x, y) => KonjakuHint.pixelNameAt(x, y, tiles, (map, spot) => KonjakuLandNames.findLandCoverName(landCoverAt(map, spot).key));
+    missing = !failed ? "" : loaded ? "一部" : "全部";
+    paintedNameAt = (x, y) => KonjakuHint.pixelNameAt(x, y, tiles, (picture, spot) => KonjakuLandNames.findLandCoverName(landCoverAt(picture, spot).key));
     isPainted = true;
     drawLegend();
-    meijiArea = { x0, y0, x1, y1, tiles, hasUnread: dropped > 0 };
+    const [x0, y0, x1, y1] = [left, top, left + width, top + height].map((v) => Math.floor(v / TILE));
+    meijiArea = { x0, y0, x1, y1, tiles, hasUnread: failed > 0 };
     const nearestWater = shown && findWater(shown);
     if (!nearestWater) return;
     shown = { ...shown, nearestWater };
@@ -624,7 +624,7 @@ const start = (parts) => {
 
   // 見かたで替わる、地図に重ねる物。土地の高さは「近く」が印と一緒に描く
   const layers = KonjakuPosition.createLayerSwitch(position.onView, {
-    map: [], land: [{ draw: drawFace, hide: hidePaint }], meiji: [{ draw: drawMeiji, hide: hidePaint }], photo: [{ draw: drawPhoto, hide: hidePhoto }], near: [],
+    map: [], land: [{ draw: drawFace, hide: hidePaint }], meiji: [{ draw: drawMeiji, hide: hideMeiji }], photo: [{ draw: drawPhoto, hide: hidePhoto }], near: [],
   });
 
   const pastStates = () => ({ meiji: mode?.meiji.state ?? "pending", photo: mode?.photo.state ?? "pending" });

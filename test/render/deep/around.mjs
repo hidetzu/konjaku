@@ -37,8 +37,12 @@ const areaPixels = (lon, lat) => {
     const click = await page.locator(".photo__era:visible").all(), frame = [];
     for (const b of click.length ? click : [null]) {
       if (b) await b.click();
-      // 絵が届いたか、読めなかったと出るまで。作り物の土地では、返事がそろうのを待つ。本物の土地では、止めてある絵は来ないので、0.5 秒まで
-      if (replies) await replies.waitForEnd();
+      // 絵が届いたか、読めなかったと出るまで。作り物の土地では、返事がそろったあと、枠にどちらかが出るのも待つ。まだ頼み始めていない絵は、返事の数に入らない
+      //   本物の土地では、止めてある絵は来ないので、0.5 秒まで
+      if (replies) {
+        await replies.waitForEnd();
+        await waitFor(page, () => { const f = document.getElementById("photoThen"); return !f.matches(".frame--none") || f.querySelector(".frame__miss"); }, "枠の絵か、読めなかったという字");
+      }
       else await page.waitForFunction(() => { const f = document.getElementById("photoThen");
         return [...f.querySelectorAll("img")].every((i) => i.complete) && (!f.matches(".frame--none") || f.querySelector(".frame__miss")); }, null, { timeout: 500 }).catch(() => {});
       frame.push(await page.evaluate(visibleFrame));
