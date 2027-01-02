@@ -247,7 +247,15 @@ const MESSAGES = {
   "landProfile.reading.absent": "{from} から {to} までは、標高がありません",
   "landProfile.reading.unread": "{from} から {to} までは、標高を読み込めませんでした",
   "landProfile.reading.moreGaps": "ほかに {count} か所で、線が切れています",
-  "landProfile.outside": "この場所は、細かい標高の資料の外です",
+  "landProfile.outside": "細かい標高のデータが無い場所です",
+  "landProfile.eastWest": "東西",
+  "landProfile.northSouth": "南北",
+  // グラフの下の注。hereFrom は、グラフと違う細かさの資料から読んだとき。unknown は、途中に標高が無いか読めず、在るとも無いとも言えないとき
+  "landProfile.note.line": "ここを通る{line}の線の高さです。高さは強調しています",
+  "landProfile.note.sea": "青い点線は、0m（海面の高さ）です",
+  "landProfile.note.here": "「ここ」は {height}m。この 1 点だけの値です",
+  "landProfile.note.hereFrom": "「ここ」の標高は {height}m（{source}）。この 1 点だけの値です",
+  "landProfile.note.unknown": "地面の高さが大きく変わる所が在るかは、分かりません",
 
   // くわしく画面の「昔」の最初の 1 文。水面と呼ぶのは「河川・湖沼・海面」だけ。photos は、明治期を言えないとき
   "past.waterSurface": "水面だった所の、明治期から今まで",
@@ -258,7 +266,7 @@ const MESSAGES = {
   "past.namesUnread": "いまの地名を、読み込めませんでした",
   "past.around": "明治期の、まわりのようす",
   // 絵の下の断り。strip は、年代を選べるとき。何が写っているかを調べていないことは、いつもこのあとに続ける
-  "past.note.strip": "押すと、左の枠に出ます。並びの絵は、どれも同じ場所、同じ広さです。",
+  "past.note.strip": "押すと、大きい枠に出ます。並びの絵は、どれも同じ場所、同じ広さです。",
   "past.note.pair": "2 枚とも、同じ場所、同じ広さです。",
 
   // 「昔」の、まわりのようす。まわりでいちばん広い区分と、その割合
@@ -276,6 +284,20 @@ const MESSAGES = {
   // くわしく画面の「近く」の最初の 1 文
   "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",
   "monument.nearestHere": "いちばん近い碑は、すぐそばの「{name}」",
+  // 「近く」の土地の境目。{place} は「東へ 90m」。「変わります」と言わない。向こうが水のことがあり、土地が変わる話に読まれる
+  "border.between": "{place} に、「{from}」と「{to}」の境目があります。",
+  "border.betweenHere": "すぐそばに、「{from}」と「{to}」の境目があります。",
+  // いまの街の写真。押すまで、場所はどこにも渡らない
+  "street.link": "Google ストリートビューで、ここを見る ↗",
+  "street.note": "押すと、この場所が Google に送られます。近くに写真が無い場所もあります。",
+
+  // くわしく画面のいちばん上の、節へ動く行。言い切れることが無い節は、何が在るかだけを言う
+  "jump.past.landCover": "明治期から今までの移り変わり",
+  "jump.past.photos": "昔から今までの移り変わり",
+  "jump.past.other": "明治期の地図と、空中写真",
+  "jump.land": "高さと、成り立ち",
+  "jump.near.monument": "いちばん近い碑、{place}",
+  "jump.near.other": "碑と、土地の境目",
 
   // 上の帯の ☆ の読み上げ。控えを読めないときは、件数を言わない
   "savedPlaces.link": "保存した場所",

@@ -27,7 +27,7 @@ export const screen = [
     css: ["components/button/button.css", "components/card/card.css", "pages/brand.css", "pages/saved.css", "pages/read-wide.css", "pages/saved-phone.css (max-width:699.98px)"] },
   { file: "deep.html", back: ["./", "地図"], hasEntry: true,
     title: "この場所をくわしく見る", description: "選んだ場所をくわしく見られます。空中写真の年代差、成り立ちと起こりうること、この一帯はどうだったか、近くに残る災害の記録。",
-    css: ["components/button/button.css", "pages/brand.css", "pages/deep.css"] },
+    css: ["components/button/button.css", "components/line-graph/line-graph.css", "pages/brand.css", "pages/deep.css"] },
   { file: "take.html", back: ["./saved", "保存した場所"], hasEntry: true,
     title: "合言葉で受け取る", ogTitle: "保存した場所を受け取る", description: "別の端末で保存した場所を、合言葉で受け取ります。",
     css: ["components/card/card.css", "pages/brand.css", "pages/take.css"] },

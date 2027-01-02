@@ -39,6 +39,7 @@
   --land-low:#5f9458;         /* 低地 */
   --land-water:#1f5f8f;       /* いまも水 */
   --land-past-water:#7fc4e8;  /* 昔は水 */
+  --profile-line:light-dark(#c62828, #ff7b6b);  /* 高さのグラフが通る線。地図の上に引く */
   --map-land:light-dark(#fbfaf6, #1a1f24);
   --map-park:light-dark(#eef1ea, #1f282a);
   --map-building:light-dark(#e4e1d8, #272e35);

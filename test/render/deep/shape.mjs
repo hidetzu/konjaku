@@ -74,6 +74,8 @@ addFakeCase("広い幅では、右がいつも「現在」で、選べる年代�
 for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], [320, 2, "light"], [1280, 1, "light"]])
   addCase(`どの絵の出典からも、地理院タイル一覧を新しい窓で開ける（幅 ${width}${scale > 1 ? "・字 200%" : ""}${colorScheme === "dark" ? "・暗い画面" : ""}）`, async (page) => {
     await actual(page);
+    const wins = page.locator(".frame__win:has(img, konjaku-map), .near__map:has(konjaku-map)").filter({ visible: true });
+    for (const win of await wins.all()) { await win.scrollIntoViewIfNeeded(); await win.locator(".frame__citeText").waitFor({ state: "attached" }); }   // 地図は、見えてから描く
     const frames = await page.evaluate(() => [...document.querySelectorAll(".frame__win, .near__map")]
       .filter((e) => e.checkVisibility() && e.querySelector("img, konjaku-map")).map((frame) => {
         frame.scrollIntoView({ block: "center", behavior: "instant" });
@@ -87,7 +89,7 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
           isPressable: isHit(text.x + text.width / 2, text.y + text.height / 2) && isHit(tap.x + tap.width / 2, tap.y + 2),
           color: getComputedStyle(label).color, back: getComputedStyle(label).backgroundColor };
       }));
-    must(frames.length === 3, `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
+    must(frames.length === (width < 1280 ? 2 : 3), `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
     for (const f of frames) must(f.hasLink && f.text === "出典 国土地理院" && f.href === "https://maps.gsi.go.jp/development/ichiran.html"
       && f.target === "_blank" && f.rel === "noopener" && f.isTapSize && f.isInside && f.isPressable && f.color !== f.back,
       `出典の一覧へ行けない: ${JSON.stringify(f)}`);
@@ -149,27 +151,50 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
 addCase("土地の境目を読めないとき、黙らず、畳まずに言う", async (page) => {
   await actual(page);
   const r = await page.evaluate(() => { const e = document.getElementById("borderNote");
-    return { text: e.textContent, isVisible: e.checkVisibility(), convention: KonjakuAnswer.BORDER.failed, items: document.getElementById("nearItems").innerText }; });
+    return { text: e.textContent, isVisible: e.checkVisibility(), convention: KonjakuAnswer.BORDER.failed, items: document.getElementById("borderLine").innerText }; });
   must(r.isVisible && r.text === r.convention && /うまく読み込めませんでした$/.test(r.text), `読めなかったことを言っていない: ${JSON.stringify(r)}`);
-  must(!/との境目/.test(r.items), `読めないのに、境目を並べている: ${r.items}`);
+  must(!/境目/.test(r.items), `読めないのに、境目を並べている: ${r.items}`);
   return r.text;
 }, { setup: (page) => {   // 答えの出る足元の 1 枚だけを読めて、まわりの 8 枚は読めない
   const [x, y] = tileNumber(here.lon, here.lat, 16);
   return page.route(/\/experimental_landformclassification1\/16\//, (r) => (r.request().url().includes(`/16/${x}/${y}.geojson`) ? r.fallback() : r.abort()));
 } });
 
-const readElevation = () => { const e = document.querySelector("#why .elev");
-  return { text: e?.textContent.trim() ?? null, isVisible: !!e?.checkVisibility(), insideFold: !!e?.closest("details"), button: [...document.querySelectorAll("#why summary")].map((s) => s.textContent).join() }; };
+const readElevation = () => { const e = document.getElementById("heightNote");
+  return { text: e?.textContent.trim() || null, isVisible: !!e?.checkVisibility(), insideFold: !!e?.closest("details"), hasGraph: ["heightFigure", "heightTurn"].some((id) => document.getElementById(id)?.checkVisibility()) }; };
 for (const [name, elevation, text] of [["を読めない", { error: "noConnection" }, "標高を、うまく読み込めませんでした"], ["の記録が無い", "absent", "この場所の標高は、記録されていません"]])
   addFakeCase(`標高${name}とき、黙らず、畳まずに言う`, readElevation, async (page, drawn) => {
     const verify = (r) => {
       must(r.text === text && r.isVisible && !r.insideFold, `標高の言い方か、置き場所が違う: ${JSON.stringify(r)}`);
-      must(!/標高/.test(r.button), `値が無いのに、標高を畳んだ見出しが在る: ${r.button}`);
+      must(!r.hasGraph, "値が無いのに、グラフか、向きの切り替えが在る");
     };
     const r = await page.evaluate(readElevation);
     verify(r); await drawn.check("標高の字", sameOnceShown(verify, ({ text: now }) => now === null));
     return r.text;
   }, { land: { elevation } });
+
+const readLine = () => {
+  const boxOf = (selector) => document.querySelector(selector)?.getBoundingClientRect(), map = boxOf("#heightMap"), line = boxOf("#heightMap .height__line"), { scrollWidth, clientWidth } = document.documentElement;
+  return { note: document.getElementById("heightNote")?.textContent, graph: boxOf("#heightGraph svg")?.height ?? 0, isInside: !!line && line.width > map.width * .8 && line.left >= map.left && line.right <= map.right, overflow: scrollWidth - clientWidth };
+};
+for (const width of [390, 1280]) addFakeCase(`ここを通る線の高さをグラフで出し、「ここ」は 1 点の値だと言う（幅 ${width}）`, readLine, async (page) => {
+  const r = await page.evaluate(readLine);
+  must(/東西の線/.test(r.note) && /「ここ」は 2.4m。この 1 点だけの値です/.test(r.note), `「ここ」の値か、どの線かを言っていない: ${r.note}`);
+  must(r.graph > 100 && r.isInside && r.overflow <= 0, `グラフが低いか、地図の線がはみ出ている: ${JSON.stringify(r)}`);
+  return r.note;
+}, { width });
+
+// 節へ動く 3 行。名の下に文を折るので、字を大きくしても、横にはみ出さず、縦に伸びすぎない
+const readJump = () => {
+  const { scrollWidth, clientWidth } = document.documentElement, rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return { overflow: scrollWidth - clientWidth, rows: [...document.querySelectorAll("#jump a")].map((row) => ({ text: row.textContent, height: row.offsetHeight / rem, outside: row.scrollWidth - row.clientWidth })) };
+};
+addFakeCase("節へ動く 3 行が、字 200% でも、はみ出さずに読める（幅 320）", readJump, async (page) => {
+  const r = await page.evaluate(readJump);
+  must(r.rows.length === 3 && r.overflow <= 0, `横にはみ出している: ${JSON.stringify(r)}`);
+  for (const row of r.rows) must(row.outside <= 0 && row.height < 6, `行からはみ出すか、縦に伸びすぎている: ${JSON.stringify(row)}`);
+  return r.rows.map(({ height }) => height.toFixed(1)).join(" / ");
+}, { width: 320, setup: (page) => page.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; })) });
 
 // 境目が近いとき。選んだ場所の点も、番号の字も、隠れない。碑も 3 つ、同じ小さい地図に入る
 const MONUMENTS = [[35.672053, 139.797941], [35.672006, 139.799377], [35.671586, 139.792201]].map(([lat, lon], i) => (
@@ -185,14 +210,14 @@ const readNumbers = (northPx) => {
     outside: numbers.filter((e) => { const b = boxOf(e); return b.left < w.left || b.right > w.right || b.top < w.top || b.bottom > w.bottom; }).length,
     textOverlap: Math.min(...numbers.slice(0, map.querySelectorAll(".near__lead").length).flatMap((e) => numbers.filter((o) => o !== e).map((o) => { const [a, b] = inside(e), [c, d] = inside(o); return Math.hypot(a - c, b - d) - boxOf(e).width; }))),
     // 線の元は、境目の場所のまま（北へ m メートル）
-    offset: Math.hypot(original[0] - x, original[1] - (y - northPx / 480 * map.clientWidth)),
+    offset: Math.hypot(original[0] - x, original[1] - (y - northPx / 1080 * map.clientWidth)),
     // 画面の外に在るあいだは、いちばん上かを読めない。setup で、出たらすぐ画面へ入れている
-    isOnScreen: w.top >= 0 && w.bottom <= innerHeight, top: document.elementFromPoint(x, y) === point, name: document.querySelector("#nearItems .near__name").textContent };
+    isOnScreen: w.top >= 0 && w.bottom <= innerHeight, top: document.elementFromPoint(x, y) === point, border: document.getElementById("borderLine").textContent };
 };
-for (const [m, width, fontScale] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9, 1280, 1]])
-  addFakeCase(`境目が ${m}m と近くても、点と番号がどちらも見える（幅 ${width}${fontScale > 1 ? "・字 200%" : ""}）`, readNumbers, async (page, drawn) => {
+for (const [m, width] of [[40, 1280], [9, 1280]])
+  addFakeCase(`境目が ${m}m と近くても、点と番号がどちらも見える（幅 ${width}）`, readNumbers, async (page, drawn) => {
     const verifyNumbers = (r) => {
-      must(/との境目$/.test(r.name), `いちばん近いのが境目でない（この検査が何も見ていない）: ${r.name}`);
+      must(/境目が/.test(r.border), `境目が無い（この検査が何も見ていない）: ${r.border}`);
       must(r.overlapping.length === 1 + MONUMENTS.length, `境目と碑 3 つの番号がそろっていない（この検査が何も見ていない）: ${r.overlapping.length}`);
       must(r.overlapping.every((n) => n >= 0) && r.top, `番号と点が重なる: ${r.overlapping.map((n) => n.toFixed(1))}`);
       must(r.textOverlap >= -4,   // 白い縁（2px ずつ）どうしが触れるまでは、字は隠れない
@@ -205,7 +230,6 @@ for (const [m, width, fontScale] of [[40, 320, 1], [9, 320, 1], [9, 320, 2], [9,
   }, { width, height: 700, given: m / metersPerPixel(here.lat, 16), monuments: MONUMENTS, land: { northSide: { from: m, landform: LANDFORM.terrace } }, setup: async (page) => {
     // 小さい地図を、描かれる前に画面へ入れる。上の節があとから伸びても、入れ直す
     await page.addInitScript(() => new MutationObserver(() => document.querySelector(".near__here")?.parentElement.scrollIntoView({ block: "center", behavior: "instant" })).observe(document, { childList: true, subtree: true }));
-    if (fontScale > 1) await page.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; }));
   } });
 
 addCase("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
@@ -214,26 +238,26 @@ addCase("小さい地図の番号が、碑の場所に重なり、断りは畳�
     const { monuments: { value: items } } = await KonjakuFindNearby.createFindNearbyMonuments({ readMonuments: KonjakuMonument.createMonuments({ readOutside: Konjaku.readOutside }).readAll })({ lon, lat });
     const map = document.getElementById("nearMap"), w = map.getBoundingClientRect();
     const inside = (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-    const image = map.querySelector("img"), oneTile = image.getBoundingClientRect().width;
+    const oneTile = map.clientWidth / 1080 * 256;
     const point = inside(map.querySelector(".near__here"));
     const T = (o, a) => { const t = Konjaku.tileOf({ lon: o, lat: a }, 16); return [t.x + t.px / 256, t.y + t.py / 256]; };
     const here = T(lon, lat), rowList = [...document.querySelectorAll("#nearItems .near__item")];
     return { offset: items.map((it) => {
-      const li = rowList.find((e) => e.querySelector(".near__name").textContent === it.subject.name), number = li?.querySelector(".near__no")?.textContent;
+      const li = rowList.find((e) => e.querySelector(".near__name").textContent.startsWith(it.subject.name)), number = li?.querySelector(".near__no")?.textContent;
       const mark = [...map.querySelectorAll(".near__no")].find((e) => e.textContent === number);
       if (!mark) return 999;
       const p = T(it.point.lon, it.point.lat), q = inside(mark);
       return Math.max(Math.abs(q[0] - point[0] - (p[0] - here[0]) * oneTile), Math.abs(q[1] - point[1] - (p[1] - here[1]) * oneTile));
     }), outside: [...map.querySelectorAll(".near__no, .near__here")].filter((e) => { const [x, y] = inside(e); return x < w.left || x > w.right || y < w.top || y > w.bottom; }).length,
     note: document.getElementById("monLead").checkVisibility() && document.getElementById("monLead").textContent,
-    far: !document.getElementById("farFold").hidden, credit: map.querySelector(".frame__cite")?.textContent };
+    credit: map.querySelector(".frame__cite")?.textContent };
   }, here);
   must(r.offset.length === 3 && r.offset.every((n) => n <= 2), `番号が碑の場所からずれている: ${r.offset}`);
-  must(!r.outside && !r.far, `地図の外に印がある: ${JSON.stringify(r)}`);
+  must(!r.outside, `地図の外に印がある: ${JSON.stringify(r)}`);
   must(/被災したとは限りません/.test(r.note), `断りが見えない: ${r.note}`);
   must(/国土地理院/.test(r.credit), "地図の出典が無い");
   return `碑 ${r.offset.length} つ・いちばん大きいずれ ${Math.max(...r.offset).toFixed(1)}px`;
-}, { width: 320, height: 640 });
+}, { width: 1280, height: 800 });
 
 for (const [name, state, emerges] of [["読めない", 503, false], ["読めない（住所が変わって 404 の）", 404, false], ["読めた", 200, true]])
   addCase(`地盤と揺れを${name}とき、値の断りと出典は${emerges ? "出す" : "出さない"}`, async (page) => {

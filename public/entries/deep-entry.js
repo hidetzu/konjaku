@@ -16,17 +16,17 @@ import { writeTheme } from "../infra/theme-memory.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
 
-const { GSI, readImage, readPixels, landforms, readOutside, swaleLegend: readLandCoverLegend } = Konjaku, tilesUrl = GSI, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
+const { GSI, readImage, readPixels, landforms, readOutside, swaleLegend: readLandCoverLegend } = Konjaku, { track } = KonjakuTelemetry, { readPlaceMemory } = KonjakuPlaceMemory;
 const { createTabCache, mergeRequests } = KonjakuTabCache, keep = createTabCache(() => sessionStorage);
 const basemap = createGsiBasemap();
 const landCovers = KonjakuGsiLandCover.createGsiLandCover({ tilesUrl: GSI, readImage, readPixels });
 const photoImages = KonjakuGsiPhotos.createGsiPhotoImages(), photos = KonjakuGsiPhotos.createGsiPhotos({ images: photoImages, readImage, readPixels });
 const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside });
-const findElevation = KonjakuLand.createFindElevation(KonjakuGsiElevation.createGsiElevation({ readOutside, readImage, readPixels }).findAt);
+const elevations = KonjakuGsiElevation.createGsiElevation({ readOutside, readImage, readPixels }), findElevation = KonjakuLand.createFindElevation(elevations.findAt);
 const { readWithin: readLandCovers } = landCovers, readLandArea = KonjakuLand.createReadLandArea(readLandCovers);
 const { findSoilAt, findForecastAt } = KonjakuGround.createGround({ readOutside });
 const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage), savedPlaces = KonjakuSaved.openSavedPlaces(() => localStorage);
-const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, tilesUrl, photoImages, readImage, readLandCovers, basemap });
+const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, elevations, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, photoImages, readImage, readLandCovers, basemap });
 KonjakuDeep.start({ drawDeep, track, savedPlaces, writeTheme });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

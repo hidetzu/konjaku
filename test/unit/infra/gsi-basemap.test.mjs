@@ -169,6 +169,18 @@ test("読む部品が届いていなければ、どこも「読めない」。1 
   assert.deepEqual(asked, []);
 });
 
+test("読む部品が遅れて届いても使う。目次を読めなくても、読み始めを頼み直せば、また頼む", async () => {
+  let isDown = true; const asked = [];
+  const basemap = createGsiBasemap({ fetch: async (_url, { headers }) => { asked.push(headers.range); if (isDown) throw new TypeError("切れた"); return respondFrom(archive)(headers.range.match(/\d+/g).map(Number)); } });
+  assert.equal((await basemap.readTile(Z, X, Y)).state, "unreachable"); assert.deepEqual(asked, []);
+  globalThis.VTRead = vectorReader;
+  try {
+    basemap.preload(); await new Promise(setImmediate); assert.equal(asked.length, 1);
+    isDown = false; assert.equal((await basemap.readTile(Z, X, Y)).state, "unreachable"); assert.equal(asked.length, 1, "頼み直していないのに、目次をまた頼んだ");
+    basemap.preload(); assert.equal((await basemap.readTile(Z, X, Y)).state, "ok");
+  } finally { delete globalThis.VTRead; }
+});
+
 test("部品を渡さなければ、先に読み込んである物を使う", async () => {
   globalThis.VTRead = vectorReader;
   try {

@@ -103,12 +103,13 @@ export const createFakeLandforms = (table) => {
   // 読めた表は、本物が覚えている。あとから読めなくはならない
   let hasTable = false;
   const checkTable = (plan) => { if (plan.tableError && hasTable) stop("区分の表は、もう読めている。読めない形は、画面を開く前に書く"); hasTable ||= !plan.tableError; };
+  const readAt = (plan, point, detail) => {
+    const place = placeAt(point), given = readField(place, FIELD[detail], place.name), raw = rawOf(given), code = typeof raw === "number" ? String(raw) : null;
+    return answerOf(orBroken(plan, code && !find(code) ? { empty: "unknownCode" } : given), find, { source, evidence: { tile: `${TILES}/fake-${FIELD[detail]}/${tileOf(point, ZOOM[detail]).path}.geojson`, zoom: ZOOM[detail], code } });
+  };
   return deliver("landform", {
-    findAt: async (plan, point, detail) => {
-      checkTable(plan);
-      const place = placeAt(point), given = readField(place, FIELD[detail], place.name), raw = rawOf(given), code = typeof raw === "number" ? String(raw) : null;
-      return answerOf(orBroken(plan, code && !find(code) ? { empty: "unknownCode" } : given), find, { source, evidence: { tile: `${TILES}/fake-${FIELD[detail]}/${tileOf(point, ZOOM[detail]).path}.geojson`, zoom: ZOOM[detail], code } });
-    },
+    findAt: async (plan, point, detail) => { checkTable(plan); return readAt(plan, point, detail); },
+    findAlong: async (plan, points, detail) => { checkTable(plan); return points.map((point) => readAt(plan, point, detail)); },
     readOrigin: async (plan, { key }) => {
       const [, { why, risk }] = Object.entries(table.classes).find(([name]) => findLandform(name)?.key === key);
       return { why, risk };
@@ -165,15 +166,18 @@ export const createFakePhotos = () => deliver("photos", {
   },
 });
 
+const readHeight = (plan, point) => {
+  const place = placeAt(point), given = readField(place, "elevation", place.name), { path, pixel } = tileOf(point, 15);
+  return answerOf(orBroken(plan, given), (height) => (Number.isFinite(height) ? height : null), { source: "elevation", evidence: { tile: `${TILES}/fake-elevation/${path}.txt`, pixel, raw: String(given), meshMeters: 5 }, emptyEvidence: null });
+};
+
 /**
  * 標高。土地には、高さ（m）を書く。範囲で読む 1 枚は広いので、土地も、その隅まで続ける。
  * @returns {import("../../../public/domain/land/land-repository.js").ElevationRepository}
  */
 export const createFakeElevation = () => deliver("elevation", {
-  findAt: async (plan, point) => {
-    const place = placeAt(point), given = readField(place, "elevation", place.name), { path, pixel } = tileOf(point, 15);
-    return answerOf(orBroken(plan, given), (height) => (Number.isFinite(height) ? height : null), { source: "elevation", evidence: { tile: `${TILES}/fake-elevation/${path}.txt`, pixel, raw: String(given), meshMeters: 5 }, emptyEvidence: null });
-  },
+  findAt: async (plan, point) => readHeight(plan, point),
+  findAlong: async (plan, points) => points.map((point) => readHeight(plan, point)),
   readWithin: (plan, bounds, options) => {
     const zoom = Math.min(options.zoom, 14), fields = { source: "elevation" };
     return readTiles("elevation.readWithin", plan, tilesWithin(bounds, zoom).map((tile) => boundsOf(tile, zoom)), options, fields, (tile) => mapOf(tile, "elevation", fields, (parts) => {

@@ -5,7 +5,7 @@ import { checkError, createLand } from "./land.mjs";
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // 読む口の名。中に 2 つ以上在る口だけ、その中も選べる。書き間違えると、何も止まらないまま緑になるので、知らない名は落とす
-const PARTS = { landform: ["findAt", "readOrigin", "readAround", "readWithin"], landCover: ["findAt", "readWithin"], photos: [], elevation: ["findAt", "readWithin"], ground: ["findSoilAt", "findForecastAt"], monuments: [], walks: [], addresses: [], savedPlaces: [] };
+const PARTS = { landform: ["findAt", "findAlong", "readOrigin", "readAround", "readWithin"], landCover: ["findAt", "readWithin"], photos: [], elevation: ["findAt", "findAlong", "readWithin"], ground: ["findSoilAt", "findForecastAt"], monuments: [], walks: [], addresses: [], savedPlaces: [] };
 // 絵。画面が、リポジトリを通らずに、住所からじかに読む。作り物の絵の置き場を知っているのは、ここと、作り物のリポジトリだけ。
 //   写真は、年代か "latest"（いまの写真）ごと。明治期の地図は 1 つ
 const PICTURES = { photos: ["1936", "1945", "1961", "1974", "1979", "1984", "1987", "latest"], landCover: [] };

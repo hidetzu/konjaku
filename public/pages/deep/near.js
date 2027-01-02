@@ -1,98 +1,93 @@
-// くわしく画面の「近く」── 土地の境目と、災害の碑。
-//   小さい地図に番号で示し、下に同じ番号で、名前と、ここからの距離を言う。
-//   地図に入らない碑は「少し遠い碑」に畳む。
+// くわしく画面の「近く」── 災害の碑、いまの街の写真へのリンク、土地の境目。
+//   幅があるときは、動かない地図に、碑の番号と、境目の印を付ける。狭いときは、方角と距離の字だけ。
 //
 //   碑があることと、この場所が被災したことは別。だから断りを必ず添える。
 //     碑が 1 つも無いときも黙らない。
 //   地形分類が無い土地では、境目は何も言わない（できないことから書き始めない）。
-//   災害の名と種別は、出典の字をそのまま出す。年を 1 つに丸めない（「(1884、他)」もある）。
+//   災害の名は、出典の字をそのまま出す。年を 1 つに丸めない（「(1884、他)」もある）。
 //   距離は、選んだ場所から測っている。「現在地から」とは言わない。
 //
 // 渡された答えを描くだけで、頼まない。何度呼んでも、いちばん新しい答えだけが残る。
-import * as KonjakuArrangeNearby from "../../application/nearby/arrange-nearby.js";
-import { createCreditLink } from "../../map/konjaku-map.js";
+import { arrangeNearby } from "../../application/nearby/arrange-nearby.js";
+import { latitude, longitude } from "../../domain/point/geo.js";
 import * as KonjakuNearMap from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
-import * as KonjakuLandNames from "../../text/land-names.js";
-import { tileCredit } from "../../text/map-credit.js";
+import { toBorderMessage, toMonumentMessage, toNearJump, toStreetViewUrl } from "../../text/deep-words.js";
+import { formatMessage } from "../../text/format-message.js";
 
-/** root は読み物の器。tilesUrl は地理院タイルの住所の頭。say・layImage は、読み物の節が一緒に使う道具 */
-const createNearSection = (root, { tilesUrl, say, layImage }) => {
+const TILE = 256, MAP_SIZE = { width: 1080, height: 450, margin: 24 };
+const MIN_MAP_REM = 36;   // 読み物がこれより狭ければ、地図を出さない
+const BORDER_MARK = "境";
+const textOf = (message) => formatMessage(message, "ja");
+
+/** root は読み物の器。layBase は、地図に敷く下地を返す関数。say・createMap は、読み物の節が一緒に使う道具 */
+const createNearSection = (root, { layBase, say, createMap }) => {
   const $ = (id) => root.querySelector(`#${id}`);
-  const nearSec = $("nearSec"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems");
-  const borderNote = $("borderNote"), monLead = $("monLead"), nearFrom = $("nearFrom");
-  const farFold = $("farFold"), farLead = $("farLead"), farItems = $("farItems"), farNote = $("farNote");
-  const disasterNote = KonjakuAnswer.MONUMENT_NOTE;
-  const numberedMap = { zoom: 16, width: 480, height: 360, margin: 24 };   // 東京で約 930m × 700m
+  const nearSec = $("nearSec"), nearLead = $("nearLead"), nearEl = $("near"), nearMap = $("nearMap"), nearItems = $("nearItems"), monLead = $("monLead"), nearFrom = $("nearFrom");
+  const streetLink = $("streetLink"), borderPart = $("borderPart"), borderLine = $("borderLine"), borderNote = $("borderNote");
+  streetLink.textContent = textOf({ key: "street.link" }); $("streetNote").textContent = textOf({ key: "street.note" });
 
-  // 1 つの物の、名と、その下の行
-  const toRows = ({ kind, displacement: { distance: m, direction: bearing }, subject }) => kind === "border"
-    ? { name: KonjakuAnswer.BORDER.name(KonjakuLandNames.findLandformName(subject.to.key)), rows: [KonjakuAnswer.BORDER.directionText({ bearing, m })] }
-    : { name: subject.name, rows: [KonjakuAnswer.MONUMENT.fromHere(m), ...KonjakuAnswer.MONUMENT.description(subject, `　［${subject.disasterKind}］`)] };
-
-  /** border は境目の答え。読めなかったときは null */
+  /** border は境目の答え。読めなかったときは null。返すのは、いちばん上の行の字 */
   const renderPlaces = ({ point, border: answer, monuments, radius, isLandformUnread }) => {
-    const B = KonjakuAnswer.BORDER;
-    const border = answer?.value ?? null, monumentList = monuments.value ?? [];
-    const { numbered, unnumbered, far, fit } = KonjakuArrangeNearby.arrangeNearby({ border, monuments: monumentList,
-      fitPoints: (points) => KonjakuNearMap.fitPlaces(point, points, numberedMap) });
-    nearItems.replaceChildren(...numbered.map(({ item }, i) => surroundingRows(toRows(item), i + 1)),
-      ...unnumbered.map((item) => surroundingRows(toRows(item))));
-    nearEl.hidden = !nearItems.children.length;
-    nearMap.hidden = !numbered.length;
-    const { zoom, width, height } = numberedMap;
-    if (numbered.length) {
-      nearMap.innerHTML = layImage({ urlAt: (z, x, y) => `${tilesUrl}/pale/${z}/${x}/${y}.png`, zoom, frame: { left: fit.x0, top: fit.y0, width, height } })
-        + placeNumbers(numbered, fit.here)
-        + `<span class="near__here" style="left:${fit.here.left}%;top:${fit.here.top}%"></span>`;
-      nearMap.append(createCreditLink(tileCredit));
-    }
-    farFold.hidden = !far.length;
-    farLead.textContent = `少し遠い碑（${far.length} つ）`;
-    farItems.replaceChildren(...far.map((item) => surroundingRows(toRows(item))));
+    const B = KonjakuAnswer.BORDER, border = answer?.value ?? null, rem = parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize), isWide = root.clientWidth >= MIN_MAP_REM * rem;
+    const zoomOf = (stepsBack) => layBase().zoom - stepsBack;
+    const { monuments: listed, map } = arrangeNearby({ border, monuments: monuments.value ?? [],
+      fitPoints: isWide ? (points, stepsBack) => { const zoom = zoomOf(stepsBack); return { ...KonjakuNearMap.fitPlaces(point, points, { ...MAP_SIZE, zoom }), zoom }; } : null });
+    nearMap.hidden = !map;
+    nearMap.replaceChildren(...(map ? drawMap(map) : []));
+    say(nearLead, listed[0] ? textOf(toMonumentMessage(listed[0])) : "");
+    nearItems.replaceChildren(...listed.map((item, i) => surroundingRows(item, map && i + 1)));
+    nearEl.hidden = !listed.length;
+    say(monLead, monuments.state === "unreachable"
+      ? KonjakuAnswer.MAP.monumentsUnreadable
+      : !listed.length ? KonjakuAnswer.MONUMENT.absent({ rangeM: radius, asOf: monuments.asOf }) : KonjakuAnswer.MONUMENT_NOTE);
+    streetLink.href = toStreetViewUrl(point);
 
     // 区分の境目であって、現地の見た目の境目ではない。読めなかったときは、そう言う。
     //   境目は足元の区分から測るので、足元の地形を読めなければ、境目も読めない（地図の「近く」と同じ）
-    say(borderNote, border ? B.note
-      : isLandformUnread || !answer || answer.state === "unreachable" ? B.failed : "");
-    say(monLead, monuments.state === "unreachable"
-      ? KonjakuAnswer.MAP.monumentsUnreadable
-      : !monumentList.length ? KonjakuAnswer.MONUMENT.absent({ rangeM: radius, asOf: monuments.asOf })
-      : monumentList.length > far.length ? disasterNote : "");
-    // 断りは、碑の在る所に置く。碑が「少し遠い碑」にだけ在るときは、その中で言う
-    say(farNote, monumentList.length && monumentList.length === far.length ? disasterNote : "");
-    say(nearFrom, [border ? B.credit : "",
-      monuments.state === "unreachable" ? "" : KonjakuAnswer.MONUMENT.credit].filter(Boolean).join("　"));
+    say(borderLine, border ? textOf(toBorderMessage(border)) : "");
+    say(borderNote, border ? B.note : isLandformUnread || !answer || answer.state === "unreachable" ? B.failed : "");
+    borderPart.hidden = borderLine.hidden && borderNote.hidden;
+    say(nearFrom, [monuments.state === "unreachable" ? "" : KonjakuAnswer.MONUMENT.credit, border ? B.credit : ""].filter(Boolean).join("　"));
     nearSec.hidden = false;
+    return toNearJump(listed[0]);
   };
 
-  // 番号と、ずらしたときに元の場所と結ぶ線。どちらへずらすかは、地図の計算が決める。
-  function placeNumbers(items, here) {
-    const { width, height } = numberedMap;
-    // 地図の px で測る。地図がいちばん狭い（約 296px）ときの大きさで見れば、広いときも重ならない
-    const rem = parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize) * width / 296;
-    const gap = 1.5, toMapPx = (p) => [p.left / 100 * width, p.top / 100 * height];
-    const directions = KonjakuNearMap.placeNumbers(items.map(toMapPx), toMapPx(here), { gap, labelSize: 1.75, rem });
-    const offset = (n) => `${(n * gap).toFixed(3)}rem`;
-    const lines = items.map((x, i) => directions[i]
-      && `<span class="near__lead" style="left:${x.left}%;top:${x.top}%;transform:rotate(${Math.atan2(directions[i][1], directions[i][0]).toFixed(3)}rad)"></span>`);
-    const numbers = items.map((x, i) => {
-      const [u, v] = directions[i] ?? [0, 0];
-      return `<span class="near__no" style="--x:calc(${x.left}% + ${offset(u)});--y:calc(${x.top}% + ${offset(v)})">${i + 1}</span>`;
+  // 地図と、その上の印。碑に番号、境目に「境」。選んだ場所に近い印は、ずらして、元の場所と線で結ぶ。どちらへずらすかは、地図の計算が決める。
+  function drawMap({ fit, marks }) {
+    const { width, height } = MAP_SIZE, { zoom, here } = fit;
+    const center = { lon: longitude((fit.x0 + width / 2) / TILE, zoom), lat: latitude((fit.y0 + height / 2) / TILE, zoom) };
+    const map = createMap(center, { base: { ...layBase(), zoom }, span: { width, height } });
+    // 地図の px で測る。地図がいちばん狭いときの大きさで見れば、広いときも重ならない
+    const gap = 1.5, toMapPx = (p) => [p.left / 100 * width, p.top / 100 * height], offset = (n) => `${(n * gap).toFixed(3)}rem`;
+    const directions = KonjakuNearMap.placeNumbers(marks.map(toMapPx), toMapPx(here), { gap, labelSize: 1.75, rem: width / MIN_MAP_REM });
+    const createMark = (className, { left, top }, styles = {}) => {
+      const mark = document.createElement("span"); mark.className = className;
+      for (const [name, value] of Object.entries({ left: `${left}%`, top: `${top}%`, ...styles })) mark.style.setProperty(name, value);
+      return mark;
+    };
+    const lines = marks.flatMap((mark, i) => (directions[i] ? [createMark("near__lead", mark, { transform: `rotate(${Math.atan2(directions[i][1], directions[i][0]).toFixed(3)}rad)` })] : []));
+    const numbers = marks.map(({ number, ...spot }, i) => {
+      const [u, v] = directions[i] ?? [0, 0], mark = document.createElement("span");
+      mark.className = "near__no"; mark.textContent = number ?? BORDER_MARK;
+      mark.style.setProperty("--x", `calc(${spot.left}% + ${offset(u)})`); mark.style.setProperty("--y", `calc(${spot.top}% + ${offset(v)})`);
+      return mark;
     });
-    return lines.filter(Boolean).join("") + numbers.join("");
+    return [map, ...lines, ...numbers, createMark("near__here", here)];
   }
 
-  const surroundingRows = (x, numberLabels) => {
+  // 碑 1 つ。名、方角と距離、災害の名と建立年。number は、地図の番号。地図が無ければ null
+  const surroundingRows = ({ subject, displacement: { distance: m, direction: bearing } }, number) => {
     const li = document.createElement("li"); li.className = "near__item";
-    if (numberLabels) {
-      const n = document.createElement("span"); n.className = "near__no"; n.textContent = numberLabels;
+    if (number) {
+      const n = document.createElement("span"); n.className = "near__no"; n.textContent = number;
       li.append(n);
     }
     const bodyEl = document.createElement("div"); bodyEl.className = "near__body";
-    const add = (cls, t) => { const p = document.createElement("p"); p.className = cls; p.textContent = t; bodyEl.append(p); };
-    add("near__name", x.name);
-    for (const t of x.rows) add("near__line", t);
+    const add = (cls, t) => { const p = document.createElement("p"); p.className = cls; p.textContent = t; bodyEl.append(p); return p; };
+    const where = document.createElement("span"); where.className = "near__where"; where.textContent = KonjakuAnswer.BORDER.directionText({ bearing, m });
+    add("near__name", KonjakuAnswer.withoutBreaks(subject.name)).append(where);
+    add("near__line", KonjakuAnswer.MONUMENT.description(subject).join("。"));
     li.append(bodyEl);
     return li;
   };

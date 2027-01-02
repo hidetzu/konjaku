@@ -15,13 +15,13 @@ const openMap = ({ Fake, table, wiring, basemap, send, memory, cache, saved, the
 });
 
 const openDeep = ({ Fake, table, wiring, deep, land, basemap, send, memory, cache, saved, theme, outside }) => {
-  const landCovers = Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size));
+  const landCovers = Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), elevations = Fake.createFakeElevation();
   const drawDeep = wiring.createDeepPage({
     landforms: Fake.createFakeLandforms(table), landCovers, photos: Fake.createFakePhotos(),
     keep: cache.createTabCache(() => sessionStorage), mergeRequests: cache.mergeRequests,
     readMonuments: Fake.createFakeList("monuments").readAll, readLandArea: land.createReadLandArea(landCovers.readWithin),
-    findElevation: land.createFindElevation(Fake.createFakeElevation().findAt), ...Fake.createFakeGround(), readPlaceMemory: memory.readPlaceMemory,
-    readSavedName: saved.createReadSavedName(() => localStorage), readLandCoverLegend: outside.swaleLegend, tilesUrl: outside.GSI, photoImages: Fake.createFakePhotoImages(),
+    elevations, findElevation: land.createFindElevation(elevations.findAt), ...Fake.createFakeGround(), readPlaceMemory: memory.readPlaceMemory,
+    readSavedName: saved.createReadSavedName(() => localStorage), readLandCoverLegend: outside.swaleLegend, photoImages: Fake.createFakePhotoImages(),
     readImage: outside.readImage, readLandCovers: landCovers.readWithin, basemap: basemap.createGsiBasemap(),   // 帯の絵と下地は、本物の部品が読む。返事は、外へ出る手前で返す
   });
   deep.start({ drawDeep, track: send.track, savedPlaces: saved.openSavedPlaces(() => localStorage), writeTheme: theme.writeTheme });

@@ -29,12 +29,12 @@ const openDeep = ({ replies = {}, landform, answerBorder, track = () => {} } = {
   const refuse = async () => { throw new Error("読めない"); };
   const elements = {}, counts = [], header = Object.assign(createStub(), { setSavedCount: (...given) => { counts.push(given); } }), $ = (selector) => selector === "#hazard" ? null : (elements[selector] ??= createStub());
   const page = loadScript(["domain/point/point.js", "domain/point/displacement.js", "domain/point/bounds.js", "text/words.js", "domain/point/geo.js", "text/answer.js", "application/land/answer-point.js", "map/map-range.js", "pages/deep/around.js", "pages/deep/near.js", "pages/deep/ground.js", "pages/deep/photos.js", "pages/deep/why.js", "pages/deep.js"], { navigator: {},
-    URL, URLSearchParams, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: (id) => id === "doc" ? { querySelector: $ } : createStub(), querySelector: () => header }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console, customElements: createStub(), addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), MutationObserver: class { observe() {} },
+    URL, URLSearchParams, location: { href: "http://localhost/deep", search: "" }, document: Object.assign(createStub(), { getElementById: (id) => id === "doc" ? { ownerDocument: {}, clientWidth: 0, querySelector: $ } : createStub(), querySelector: () => header }), sessionStorage: { getItem: () => null, setItem() {} }, localStorage: {}, console, customElements: createStub(), addEventListener() {}, getComputedStyle: () => ({ fontSize: "16px" }), matchMedia: () => ({ matches: false, addEventListener() {} }), MutationObserver: class { observe() {} },
     KonjakuPlaceArg: { mapUrl: () => "./", readPlace: () => ({ state: "ok", point: POINT }) },
     KonjakuStatic: { fetchFile: refuse },
   });
   const unread = async () => ({ state: "unreachable", value: null, reason: null }), answerPoint = () => ({ landform: landform ?? unread(), landCover: unread() });
-  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: replies.readLandArea ?? refuse, answerBorder: answerBorder ?? refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, findSoilAt: refuse, findForecastAt: refuse, readPlaceMemory: () => null, readSavedName: () => null, readLandCoverLegend: refuse, tilesUrl: "https://example.test", photoImages: PHOTO_IMAGES, readImage: async () => ({ state: "unreachable" }), readLandCovers: refuse, layBase: () => ({}) });
+  const draw = page.KonjakuDeep.createDeepPage({ answerPoint, answerPhotoHistory: async () => ({ eras: [] }), answerLandArea: replies.readLandArea ?? refuse, answerBorder: answerBorder ?? refuse, answerLandProfile: refuse, findNearbyMonuments: async () => ({ monuments: await unread(), radius: 5000 }), findElevation: refuse, findSoilAt: refuse, findForecastAt: refuse, readPlaceMemory: () => null, readSavedName: () => null, readLandCoverLegend: refuse, photoImages: PHOTO_IMAGES, readImage: async () => ({ state: "unreachable" }), readLandCovers: refuse, layBase: () => ({}) });
   page.KonjakuDeep.start({ drawDeep: (...given) => draw(...given).catch(() => {}), track, savedPlaces: { load: () => ({ ok: true, list: [] }), watch() {} } });
   return { elements, page, counts };
 };
@@ -92,8 +92,8 @@ const sayUnreadIn = async (stateOf) => {
   const { page } = openDeep(), elements = {};
   // ここで見ない資料を答える関数は、何を聞いても落ちない物でよい
   const parts = Object.assign(createStub(), { answerPoint: () => ({ landform, landCover: absent }), findElevation: async () => absent, answerPhotoHistory: async () => ({ eras }),
-    answerBorder: async () => { throw new Error("読めない"); }, photoImages: PHOTO_IMAGES, readImage: async () => ({ state: "unreachable" }), readLandCovers: async () => ({ tiles: {} }), layBase: () => ({}) });
-  page.KonjakuDeep.createDeepPage(parts)({ querySelector: (selector) => (elements[selector] ??= createStub()) }, { state: "ok", point: POINT });
+    answerBorder: async () => { throw new Error("読めない"); }, answerLandProfile: async () => { throw new Error("読めない"); }, photoImages: PHOTO_IMAGES, readImage: async () => ({ state: "unreachable" }), readLandCovers: async () => ({ tiles: {} }), layBase: () => ({}) });
+  page.KonjakuDeep.createDeepPage(parts)({ ownerDocument: {}, clientWidth: 0, querySelector: (selector) => (elements[selector] ??= createStub()) }, { state: "ok", point: POINT });
   await until(() => elements["#readSec"].hidden === false);
   assert.equal(elements["#readSec"].hidden, false, "読み取りの記録が出ていない（この検査が何も見ていない）");
   return elements["#readMiss"].textContent;

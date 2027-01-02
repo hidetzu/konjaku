@@ -11,15 +11,10 @@ test("距離の字: 5m より近ければ「すぐそば」、あとは 10m ご�
   for (const [m, text] of pairs) assert.equal(formatDistance(m), text, `${m}m`);
 });
 
-test("距離の字: すぐそばのときは、地図の 1 行も、読み物の境目と碑も、数と方角を添えない", () => {
+test("距離の字: すぐそばのときは、地図の 1 行も、読み物の方角と距離も、数と方角を添えない", () => {
   assert.equal(BORDER.oneLine({ bearing: "N", m: 3, landClass: "水部" }), "すぐそばに、水部との境目があります");
   assert.equal(BORDER.oneLine({ bearing: "N", m: 230, landClass: "水部" }), "北へ 230mに、水部との境目があります");
   assert.deepEqual([3, 230].map((m) => BORDER.directionText({ bearing: "N", m })), ["すぐそば", "北へ 230m"]);
-  assert.deepEqual([3, 230].map(MONUMENT.fromHere), ["すぐそば", "ここから 230m"]);
-});
-
-test("境目の字: 読み物に出す名は、向こうの区分を言って「との境目」", () => {
-  assert.deepEqual(["水部", "台地･段丘"].map(BORDER.name), ["水部との境目", "台地･段丘との境目"]);
 });
 
 test("距離の字: 「近く」の頭の 1 行も、すぐそばのときは「先」も方角も添えない。2 つの文は、言い出しが同じ", () => {
@@ -36,7 +31,7 @@ test("距離の字: 「近く」の頭の 1 行も、すぐそばのときは「
 
 test("距離の字: 「○以内」の範囲は、ちょうどの km なら小数を付けない。測った距離には付ける", () => {
   assert.deepEqual([500, 1000, 1500, 5000].map((m) => MONUMENT.absent({ rangeM: m, asOf: "2026-08-31" }).split("以内")[0]), ["500m", "1km", "1.5km", "5km"]);
-  assert.equal(MONUMENT.fromHere(5000), "ここから 5.0km");
+  assert.equal(formatDistance(5000), "5.0km");
 });
 
 // 版を戻した直後は、開いたままの画面に前の部品が届き、方角が番号で来る
