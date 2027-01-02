@@ -480,7 +480,7 @@ const areaPixels = (lon, lat) => {
         async check(page) {
           await waitFor(page, () => !document.getElementById("around").hidden || !document.getElementById("aroundMiss").hidden, "一帯の節");
           const r = await page.evaluate(() => ({
-            heading: (document.getElementById("aroundMiss").textContent || document.getElementById("aroundLead").textContent),
+            heading: (document.getElementById("aroundMiss").textContent || document.getElementById("aroundLead").textContent.replace("\u00a0", " ")),
             fraction: [...document.querySelectorAll("#shares li")].map((e) => e.querySelector(".pc").textContent + e.querySelector(".nm").textContent.replace("（ここ）", "")),
             remark: document.getElementById("aroundNote").textContent.trim(),
             key: Object.keys(sessionStorage).filter((k) => k.includes(":area:")).length,

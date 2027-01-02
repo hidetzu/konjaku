@@ -43,7 +43,7 @@ const createAroundSection = (root, { layBase, meijiColors, say, fold, createMap 
     win.append(createMap(point, { base: layBase(), colors: meijiColors, span: { width: width - 1, height: height - 1 } }), year); mapFrame.append(win);
 
     const summary = summarizeArea({ area, landCover }), view = KonjakuLandNames.toAreaView(area);
-    say(lead, summary ? formatMessage(toAreaMessage(summary), "ja") : "");
+    say(lead, summary ? formatMessage(toAreaMessage(summary), "ja").replace(/ (?=[もは]、)/, "\u00a0") : "");   // 「も、」「は、」で行を始めない
     const here = KonjakuLandNames.toLandCoverView(landCover).value;
     sharesEl.innerHTML = view.rows.map(({ name, percent }, i) => {
       const { red, green, blue } = area.shares[i].landCover.color;
