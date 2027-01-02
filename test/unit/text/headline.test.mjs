@@ -110,9 +110,24 @@ const ERRORS = {
   "retry.oneLeft": "「{name}」を、うまく読み込めませんでした。その節から、もう一度調べられます",
   "retry.someLeft": "まだ読み込めないものがあります",
 };
+const SECTION_LEADS = {
+  "area.sameAsHere.waterSurface": "明治期は、まわり{size} も、{percent}% が水面でした",
+  "area.sameAsHere.named": "明治期は、まわり{size} も、{percent}% が {name} でした",
+  "area.different.waterSurface": "明治期、まわり{size} は、{percent}% が水面でした",
+  "area.different.named": "明治期、まわり{size} は、{percent}% が {name} でした",
+  "area.sameAsHere.waterSurface.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が水面でした",
+  "area.sameAsHere.named.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が {name} でした",
+  "area.different.waterSurface.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が水面でした",
+  "area.different.named.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が {name} でした",
+  "monument.away": "{distance} 先に「{name}」があります",
+  "monument.away.builtYear": "{distance} 先に、{year} 年に建てられた「{name}」があります",
+  "monument.rightHere": "すぐそばに「{name}」があります",
+  "monument.rightHere.builtYear": "すぐそばに、{year} 年に建てられた「{name}」があります",
+};
 const EXPECTED = {
   ...OTHERS,
   ...ERRORS,
+  ...SECTION_LEADS,
   ...Object.fromEntries(LAND_COVERS.map(([key, text]) => [`headline.landCover.${key}`, text])),
   ...Object.fromEntries(LANDFORMS.flatMap(([key, , gloss]) => [
     [`headline.landform.${key}`, `ここは、${gloss}`],
@@ -122,8 +137,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 199 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 199);
+test("字の表: 211 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 211);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 
