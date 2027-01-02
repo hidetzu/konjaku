@@ -537,12 +537,12 @@ else {
       // ④ 昔を名指す区分の綴りが、原典とずれていないかは、test/unit/land/land-tables.test.mjs が見る
 
       // **⑤ `top.js` が字を書いていないこと。****3 状態すべてを `answer.js` から引く。**
-      const TOP = readFileSync(join(NEXT, "pages/top.js"), "utf8");
+      const CARD = readFileSync(join(NEXT, "pages/top/answer-card.js"), "utf8"), TOP = readFileSync(join(NEXT, "pages/top.js"), "utf8") + CARD;
       for (const text of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE, COARSE_AFTER_NOTE])
         if (TOP.includes(text)) fails.push(`top.js が answer.js の字を書き写している: ${text}`);
       // **断りを画面へ出しているか**（返しても描かなければ、限界が消える）
-      if (!/putText\(glossNoteEl, text\.note\)/.test(TOP))
-        fails.push("top.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
+      if (!/card\.render\(\{[^}]*note: text\.note\b/.test(CARD))
+        fails.push("answer-card.js が、⚠ answer.js の返す断りを画面へ入れていない（⚠ 限界が消える）");
       if (!readFileSync(join(NEXT, "index.html"), "utf8").includes('id="glossNote"'))
         fails.push("index.html に断りの置き場が無い");
       // **状態を作るのは、区分名に直す 1 か所**（2026-10-03。`docs/adr/0109`。どれも作ることは、計算の検査が見る）。
@@ -578,8 +578,8 @@ else {
       //   **語の有無で見てはいけない**（2026-08-31 に踏んだ）。**`glossSrcEl` は
       //     宣言と後始末にも出るので、描く行だけ消しても素通りした。**
       //   **代入そのものを見る。****画面に出ているかは実描画が見る**（ここは配線だけ）。
-      if (!/putText\(glossSrcEl, text\.label\)/.test(TOP))
-        fails.push("top.js が、answer.js の返す label を出典ラベルへ入れていない");
+      if (!/card\.render\(\{[^}]*label: text\.label\b/.test(CARD))
+        fails.push("answer-card.js が、answer.js の返す label を出典ラベルへ入れていない");
       if (!readFileSync(join(NEXT, "index.html"), "utf8").includes('id="glossSrc"'))
         fails.push("index.html に出典ラベルの置き場が無い");
 

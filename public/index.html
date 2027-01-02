@@ -44,6 +44,7 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 <link rel="stylesheet" href="./pages/theme.css">
 <link rel="stylesheet" href="./components/button/button.css">
+<link rel="stylesheet" href="./components/card/card.css">
 <link rel="stylesheet" href="./components/search-box/search-box.css">
 <link rel="stylesheet" href="./pages/brand.css">
 <link rel="stylesheet" href="./pages/top.css">
@@ -149,12 +150,12 @@ document.addEventListener("DOMContentLoaded", function () {
          価値なのに、出典を名乗らないと繰り返しに読まれた（利用者役 5 名中 3 名）。 -->
     <!-- 答え。狭い幅では、下の帯のすぐ上に、この段だけを出す。 -->
     <div class="head">
-    <p class="ans__src" id="glossSrc" hidden></p>
-    <p class="ans" id="gloss">　</p>
-    <p class="sub" id="sub"></p>
+    <p class="ans__src card__label" id="glossSrc" hidden></p>
+    <p class="ans card__title" id="gloss">　</p>
+    <p class="sub card__text" id="sub"></p>
     <!-- 答えの限界。答えを読んだあとに置く。消さない。
          印は付けない。あの印は災害リスクに使っている。 -->
-    <p class="note" id="glossNote" hidden></p>
+    <p class="note card__note" id="glossNote" hidden></p>
     <!-- 「近く」の点線の断り。点線が見えているあいだは、いつも出ている（near-mode.js）。 -->
     <p class="note" id="nearNote" hidden></p>
     <!-- 狭い幅で、くわしい説明を上げ下げする口。答えの段ぜんたいに重ねるので、名前は答えの字を借りる。
@@ -165,7 +166,7 @@ document.addEventListener("DOMContentLoaded", function () {
     </div>
     <!-- 土地の境目。1 行だけ。深掘り画面と同じ判定を使う。
          出せない土地では出さない（行ごと消す）。押せる導線は持たない。 -->
-    <p class="edge" id="edge" hidden><span class="edge__t" id="edgeText"></span></p>
+    <p class="edge" id="edge" hidden><span class="edge__t card__detail" id="edgeText"></span></p>
 
     <!-- 地図の色に名前を付ける。色を塗るなら、意味も同じ画面に要る。
          初期画面に出すと、いちばん狭い幅で板が 38% から 44%、見える地図が 235 から 201px になる。 -->
@@ -284,6 +285,9 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./application/position.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/saved/save-place.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/saved/saved-notice.js">
+<link rel="modulepreload" fetchpriority="low" href="./application/share-url.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/button/button.js">
+<link rel="modulepreload" fetchpriority="low" href="./components/card/card.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/header/header.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/map-hint/map-hint.js">
 <link rel="modulepreload" fetchpriority="low" href="./components/mode-bar/mode-bar.js">
@@ -333,6 +337,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./pages/escape-key.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/map-wiring.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/top.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/top/answer-card.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/watch-page.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/era-names.js">
