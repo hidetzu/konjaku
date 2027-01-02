@@ -58,6 +58,7 @@ test("範囲に掛かる、いちばん細かい物だけを選ぶ。よその�
   assert.deepEqual(listOf({ ...nodeOf("top", [0, 0, 20, 20], leaves), refine: "ADD" }), ["top", "in"].map((name) => `https://a.example/town/data/${name}.b3dm`));
   const inside = nodeOf("in", [10, 10, 11, 11]);
   for (const broken of [{ ...inside, content: { uri: "https://b.example/in.b3dm" } }, { ...inside, content: { uri: "more.json" } }, { ...inside, transform: [1] }, { ...inside, boundingVolume: { box: [] } }]) assert.throws(() => listOf(broken), /目録に/);
+  assert.throws(() => listOf({ ...nodeOf("top", [0, 0, 20, 20], [inside, { ...inside, content: { uri: "more/in.b3dm" } }]), refine: "REPLACE" }), /同じ名/);
 });
 
 test("一覧からは、いちばん新しい年度を選ぶ。区の中の区も引ける", () => {
@@ -77,7 +78,9 @@ test("落とすのは 1 度だけ。断られたら、やり直さずに止ま�
   await assert.rejects(taker.take("c", "c"), /止まる/); assert.deepEqual(asked.splice(0), ["a", "b"]); assert.deepEqual(taker.taken, { count: 2, size: 10 });
   await assert.rejects(open({}, () => new Response("", { status: 429 })).take("d", "d"), /429/);
   await assert.rejects(open({ mostBytes: 4 }).take("e", "e"), /重さ/);
-  assert.deepEqual([asked, readdirSync(folder).sort()], [["d", "e"], ["a", "b"]]);
+  const nameless = () => new Response(new ReadableStream({ pull(stream) { stream.enqueue(new Uint8Array(40)); } }));   // 重さを名乗らず、終わりも無い
+  await assert.rejects(open({}, nameless).take("f", "f"), /途中で止まる/);
+  assert.deepEqual([asked, readdirSync(folder).sort()], [["d", "e", "f"], ["a", "b"]]);
 });
 
 test("形の所だけを切って取る。全部が送られてきたら、受け取らずに止まる", async (t) => {

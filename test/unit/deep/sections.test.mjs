@@ -299,6 +299,17 @@ test("近く: 地図は、いちばん近い碑が入るときだけ。引いた
   assert.deepEqual([narrow.at("nearMap").hidden, narrow.names()], [true, "碑"]);
 });
 
+test("近く: 一覧の番号は、地図に入った碑にだけ付ける", () => {
+  const { render, at, marks } = openNear(); render({ value: [monumentAt("碑", 500), monumentAt("遠い碑", 4000)] });
+  assert.deepEqual([marks(), at("nearItems").children.map(({ children: [first] }) => (first.className === "near__no" ? String(first.textContent) : null))], ["境,1", ["1", null]]);
+});
+
+test("近く: 街の立体が出ているあいだは、番号の地図も、最初の 1 文も出さず、碑の一覧は出す", () => {
+  const { render, at, names } = openNear(); at("nearLead").textContent = "街の 1 文";
+  assert.equal(render({ value: [monumentAt("碑", 500)] }, { hasTown: true }), null);
+  assert.deepEqual([at("nearMap").hidden, at("nearLead").textContent, names()], [true, "街の 1 文", "碑"]);
+});
+
 test("近く: 碑が無い・読めない・境目が無い・読めないを、分けて言う。無い境目は、見出しごと黙る", () => {
   const { render, at } = openNear(), texts = (...ids) => ids.map((id) => (at(id).hidden ? null : at(id).textContent));
   render({ value: [monumentAt("碑", 500)] });

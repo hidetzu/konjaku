@@ -17,6 +17,7 @@ const sum = (values) => values.reduce((total, value) => total + value, 0), near 
 test("屋根は底と同じ広さで、壁はすき間なく囲む。穴の在る底も、へこんだ底も、どちら回りでも", () => {
   // 名、輪、底の広さ、縁の長さ
   const cases = [["四角", [SQUARE], 100, 40], ["へこんだ形", [HOOK], 64, 40], ["穴の在る形", [SQUARE, HOLE], 91, 52], ["2 つの穴", [SQUARE, ringOf([1, 1], [2, 1], [2, 2], [1, 2]), ringOf([7, 7], [9, 7], [9, 9], [7, 9])], 95, 52],
+    ["手前の穴の向こうに、奥の穴が在る形", [[0, 0, 100], [40, 40, 20], [15, 15, 10]].map(([x, z, size]) => ringOf([x, z], [x + size, z], [x + size, z + size], [x, z + size])), 9500, 520],
     ["同じ点が続く形", [ringOf([0, 0], [10, 0], [10, 0], [10, 10], [0, 10])], 100, 40]];
   for (const [what, rings, area, around] of cases) for (const turned of [rings, rings.map((ring) => ring.toReversed())]) {
     const triangles = trianglesOf(buildMesh([{ height: 5, rings: turned }])), roof = triangles.filter(([{ facing }]) => facing[1] === 1), walls = triangles.filter(([{ facing }]) => facing[1] === 0);

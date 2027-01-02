@@ -161,6 +161,25 @@ const SECTION_LEADS = {
   "border.betweenHere": "すぐそばに、「{from}」と「{to}」の境目があります。",
   "street.link": "Google ストリートビューで、ここを見る ↗",
   "street.note": "押すと、この場所が Google に送られます。近くに写真が無い場所もあります。",
+  "error.unread.town": "街の建物を、うまく読み込めませんでした",
+  "error.partial.town": "街の建物の一部を、うまく読み込めませんでした",
+  "town.headingWater": "いまの街の足元に、明治期の水面",
+  "town.heading": "いまの街を、立体で",
+  "town.open": "街を立体で見る",
+  "town.onPc": "パソコンなら、街を立体で見られます",
+  "town.reading": "街を読んでいます",
+  "town.unable": "この端末では、立体を出せません。下の一覧は、そのまま見られます。",
+  "town.label": "いまの街を、ななめ上から見た立体の絵",
+  "town.here": "ここ",
+  "town.water": "明治期の水面",
+  "town.left": "左へ回す",
+  "town.right": "右へ回す",
+  "town.near": "近づく",
+  "town.far": "離れる",
+  "town.reset": "はじめの向き",
+  "town.gap": "街が切れている先は、建物のデータがありません。",
+  "town.note": "建物は、いまの形です。昔の建物ではありません。明治期の水面の位置には、ずれが在ります。",
+  "town.noteBuildings": "建物は、いまの形です。昔の建物ではありません。",
   "jump.past.landCover": "明治期から今までの移り変わり",
   "jump.past.photos": "昔から今までの移り変わり",
   "jump.past.other": "明治期の地図と、空中写真",
@@ -182,8 +201,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 253 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 253);
+test("字の表: 272 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 272);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 

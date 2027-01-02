@@ -5,7 +5,7 @@ import { checkError, createLand } from "./land.mjs";
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 // 読む口の名。中に 2 つ以上在る口だけ、その中も選べる。書き間違えると、何も止まらないまま緑になるので、知らない名は落とす
-const PARTS = { landform: ["findAt", "findAlong", "readOrigin", "readAround", "readWithin"], landCover: ["findAt", "readWithin"], photos: [], elevation: ["findAt", "findAlong", "readWithin"], ground: ["findSoilAt", "findForecastAt"], monuments: [], walks: [], addresses: [], savedPlaces: [] };
+const PARTS = { landform: ["findAt", "findAlong", "readOrigin", "readAround", "readWithin"], landCover: ["findAt", "readWithin"], photos: [], elevation: ["findAt", "findAlong", "readWithin"], ground: ["findSoilAt", "findForecastAt"], town: ["findAt", "readWithin"], monuments: [], walks: [], addresses: [], savedPlaces: [] };
 // 絵。画面が、リポジトリを通らずに、住所からじかに読む。作り物の絵の置き場を知っているのは、ここと、作り物のリポジトリだけ。
 //   写真は、年代か "latest"（いまの写真）ごと。明治期の地図は 1 つ
 const PICTURES = { photos: ["1936", "1945", "1961", "1974", "1979", "1984", "1987", "latest"], landCover: [] };
@@ -14,7 +14,7 @@ const NAMES = Object.entries(PARTS).flatMap(([name, parts]) => [name, ...parts.m
 const checkName = (name, names = NAMES) => must(names.includes(name), `作り物の返事: 知らない口 ${name}（在るのは ${names.join("・")}）`);
 // 控えだけは、外から読む物でない。書けないわけは、順番が来なかった（noTurn）の 1 つだけ
 const checkWhy = (name, error) => { if (name === "savedPlaces") must(error === "noTurn", `作り物の返事: 控えの書けないわけは noTurn だけ: ${error}`); else checkError(name, error); };
-const RANGES = ["landCover", "landCover.readWithin", "landform", "landform.readWithin", "elevation.readWithin"], TILED = [...RANGES, "landform.readAround"];
+const RANGES = ["landCover", "landCover.readWithin", "landform", "landform.readWithin", "elevation.readWithin", "town.readWithin"], TILED = [...RANGES, "landform.readAround"];
 
 // 画面の中で動く。終わったかを見るために、待っている物を数える。待つ長さも順も、替えない
 const watchPending = () => {

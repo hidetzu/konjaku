@@ -1054,7 +1054,7 @@ else {
         ["いつ陸になったか", (t) => /いつ.*埋め立て/.test(t) && /分かりません/.test(t)],
         ["どのくらい危ないか", (t) => /自分で作った確率/.test(t) && /出しません/.test(t)],
         ["どこまで細かい話か", (t) => /番地ではなく/.test(t) && /街区くらいまで/.test(t)],
-        ["資料に無いとき", (t) => /資料に無い/.test(t) && /現実に無かった/.test(t)],
+        ["データに無いとき", (t) => /データに無い/.test(t) && /現実に無かった/.test(t)],
       ]) if (!splitSentences(four.find((m) => m[1] === name)?.[2] ?? "").some(inspect)) failures.push(`/about の「言えないこと」の「${name}」に、中身が無い`);
     }
 
@@ -1076,16 +1076,16 @@ else {
         failures.push("断りの行（#kickNote）が無い（⚠ 断りは名乗りの行に入らない）");
     }
 
-    // 6. 「資料とお問い合わせ」。読んでいる資料 5 つは押すと開き、連絡先はメールの 1 つ。
+    // 6. 「データとお問い合わせ」。読んでいる資料 6 つは押すと開き、連絡先はメールの 1 つ。
     {
-      const section = splitSections("資料とお問い合わせ");
+      const section = splitSections("データとお問い合わせ");
       const material = [...(section.match(/<details class="fold">[\s\S]*?<\/details>/)?.[0] ?? "").matchAll(/<dt class="about__k">([^<]*)<\/dt>/g)].map((m) => m[1]);
-      if (material.join(" ") !== "いまの地形 明治期の地図 空中写真 地盤と揺れ 災害の碑") failures.push(`/about の読んでいる資料が違う: ${material.join(" ") || "無い"}`);
+      if (material.join(" ") !== "いまの地形 明治期の地図 空中写真 地盤と揺れ 災害の碑 街の立体") failures.push(`/about の読んでいる資料が違う: ${material.join(" ") || "無い"}`);
       for (const [caseName, mark] of [
         ["字で見えるアドレス", />contact@konjaku\.hidetzu\.work<\/a>/],   // メールのアプリが開かない人のため
         ["プライバシーポリシーへの道", /href="\.\/privacy"/], ["利用規約への道", /href="\.\/terms"/],
         ["何に使うか", /お返事と、不具合を直すためだけに使います/],
-      ]) if (!mark.test(section)) failures.push(`/about の「資料とお問い合わせ」に「${caseName}」が無い`);
+      ]) if (!mark.test(section)) failures.push(`/about の「データとお問い合わせ」に「${caseName}」が無い`);
       for (const isNarrow of ["返信のためだけ", "第三者へ渡しません"])
         if (section.includes(isNarrow)) failures.push(`/about の連絡先に、⚠ 狭い言い方が残っている: ${isNarrow}`);
       // 規約も同じアドレスを名乗ること
