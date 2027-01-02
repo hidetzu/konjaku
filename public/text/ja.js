@@ -249,17 +249,29 @@ const MESSAGES = {
   "landProfile.reading.moreGaps": "ほかに {count} か所で、線が切れています",
   "landProfile.outside": "この場所は、細かい標高の資料の外です",
 
-  // くわしく画面の「昔」の最初の 1 文。まわりでいちばん広い区分と、その割合
+  // くわしく画面の「昔」の最初の 1 文。水面と呼ぶのは「河川・湖沼・海面」だけ。photos は、明治期を言えないとき
+  "past.waterSurface": "水面だった所の、明治期から今まで",
+  "past.named": "{name} だった所の、明治期から今まで",
+  "past.photos": "空中写真で見る、昔から今まで",
+  "past.changes": "移り変わり",
+  "past.names": "いまの地名を重ねる",
+  "past.namesUnread": "いまの地名を、読み込めませんでした",
+  "past.around": "明治期の、まわりのようす",
+  // 絵の下の断り。strip は、年代を選べるとき。何が写っているかを調べていないことは、いつもこのあとに続ける
+  "past.note.strip": "押すと、左の枠に出ます。並びの絵は、どれも同じ場所、同じ広さです。",
+  "past.note.pair": "2 枚とも、同じ場所、同じ広さです。",
+
+  // 「昔」の、まわりのようす。まわりでいちばん広い区分と、その割合
   //   sameAsHere は、ここと同じ区分のとき。違うときに「も」と言うと、ここもそうだったと読まれる
   //   coloredOnly は、色の無い所や、地図の無い所が混じるとき。水面と呼ぶのは「河川・湖沼・海面」だけ
-  "area.sameAsHere.waterSurface": "明治期は、まわり{size} も、{percent}% が水面でした",
-  "area.sameAsHere.named": "明治期は、まわり{size} も、{percent}% が {name} でした",
-  "area.different.waterSurface": "明治期、まわり{size} は、{percent}% が水面でした",
-  "area.different.named": "明治期、まわり{size} は、{percent}% が {name} でした",
-  "area.sameAsHere.waterSurface.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が水面でした",
-  "area.sameAsHere.named.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が {name} でした",
-  "area.different.waterSurface.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が水面でした",
-  "area.different.named.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が {name} でした",
+  "area.sameAsHere.waterSurface": "まわり{size} も、{percent}% が水面でした",
+  "area.sameAsHere.named": "まわり{size} も、{percent}% が {name} でした",
+  "area.different.waterSurface": "まわり{size} は、{percent}% が水面でした",
+  "area.different.named": "まわり{size} は、{percent}% が {name} でした",
+  "area.sameAsHere.waterSurface.coloredOnly": "まわり{size} も、色の付いた所では、{percent}% が水面でした",
+  "area.sameAsHere.named.coloredOnly": "まわり{size} も、色の付いた所では、{percent}% が {name} でした",
+  "area.different.waterSurface.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が水面でした",
+  "area.different.named.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が {name} でした",
 
   // くわしく画面の「近く」の最初の 1 文
   "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",

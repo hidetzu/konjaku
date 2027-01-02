@@ -70,7 +70,7 @@ test("画素をたどる: 求めた区分の画素だけを、左上から渡す
 test("広さ: 広い順に割合を出し、線・色の無い所・凡例に無い色は、割合に入れずに分けて数える", () => {
   assert.deepEqual(measure(["田田田水", "堤堤堤堤", "堤__?"]), {
     shares: [{ landCover: paddy, pixelCount: 3, ratio: .75 }, { landCover: openWater, pixelCount: 1, ratio: .25 }], largest: [paddy],
-    lines: [{ landCover: levee, pixelCount: 5 }], pixelCount: 4, noClassCount: 2, unknownColorCount: 1,
+    lines: [{ landCover: levee, pixelCount: 5 }], pixelCount: 4, noClassCount: 2, unknownColorCount: 1, totalCount: 12,
   });
 });
 

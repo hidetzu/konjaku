@@ -1,125 +1,134 @@
-// くわしく画面の「昔」。この画面の主役。
-//   大きい 1 枚に、年代のボタン。幅があるときは、右に「現在」を並べて見くらべる。
-//   読むのは、いま見せている絵だけ。ほかの年代は、押されてから読む。
+// くわしく画面の「昔」の、移り変わり。この画面の主役。
+//   大きい 2 枚は、昔と、いま。下の帯で、昔の 1 枚を選ぶ。明治期の地図も、昔の 1 枚。
+//   帯の絵は、その年代が在るかを確かめた 1 枚から切り取るので、増えるのは、いまの 1 枚だけ。大きい絵は、選ばれてから読む。
 //
 //   絵の中身は読まない。「この年代に何が写っているか」はこちらでは言わない。推定を実測のように見せることになる。
 //     言うのは「いつの絵か」までで、読むのは利用者。
 //
 // 渡された答えを描くだけで、頼まない。もう一度呼んでも、押して選んだ年代は、並びに残っていればそのまま見せる。
-import * as KonjakuArrangePhotos from "../../application/land/arrange-photos.js";
+import { arrangePhotos } from "../../application/land/arrange-photos.js";
+import { cropTile } from "../../map/map-range.js";
 import * as KonjakuAnswer from "../../text/answer.js";
+import { toPastMessage } from "../../text/deep-words.js";
 import * as KonjakuEraNames from "../../text/era-names.js";
 import * as KonjakuEsc from "../../text/escape-html.js";
+import { formatMessage } from "../../text/format-message.js";
 import * as KonjakuLandNames from "../../text/land-names.js";
 import * as KonjakuWords from "../../text/words.js";
 
-/** root は読み物の器。photoImages は、写真の絵の住所を引く口。say は、読み物の節が一緒に使う道具 */
-const createPhotosSection = (root, { photoImages, say }) => {
-  const $ = (id) => root.querySelector(`#${id}`), { esc } = KonjakuEsc;
-  const timeSec = $("timeSec"), timeLead = $("timeLead"), timeNote = $("timeNote"), timeMiss = $("timeMiss");
-  const photo = $("photo"), photoThen = $("photoThen"), photoNow = $("photoNow"), photoEras = $("photoEras");
-  const photoWindow = { width: 320, height: 240 };   // 切り取る広さ（タイルの px）。東京で約 620m × 460m
+const WINDOW = { width: 320, height: 240 };   // 大きい絵に切り取る広さ（タイルの px）。東京で約 620m × 460m
+const THUMB = { width: 192, height: 144 };   // 帯の絵に切り取る広さ。同じ形で、1 枚のタイルに収まる
 
+/**
+ * root は読み物の器。photoImages は、写真の絵の住所を引く口。readImage は、(住所, 取得先の名) → 絵の答えで、同じ住所は 1 回だけ読む。
+ * layBase は、地図に敷く下地を返す関数。meijiColors は、地図に重ねる明治期の色。say・createMap は、読み物の節が一緒に使う道具
+ */
+const createPhotosSection = (root, { photoImages, readImage, layBase, meijiColors, say, createMap }) => {
+  const $ = (id) => root.querySelector(`#${id}`), { esc } = KonjakuEsc, textOf = (key) => formatMessage({ key }, "ja");
+  const photoThen = $("photoThen"), photoNow = $("photoNow"), photoEras = $("photoEras"), names = $("names"), namesText = $("namesText");
   let selectedKey = null;   // 押して選んだ年代。押していなければ null
+  let withNames = [];   // 地名を重ねる地図。いま出ている写真
 
-  // 空中写真の見出し。数えるだけ。
-  //   明治期の地図が作られていない地域（absent）と、読めなかったとき（unreachable）は、
-  //     明治期を見せていない。地図は在るが、この点に区分が無い・読み取れない・線（堤防）のときは、見せている。
-  function photoHeading(photos, meijiReason) {
-    return KonjakuWords.photo({
-      remaining: photos.remaining.length,
-      failedCount: photos.failedCount,
-      meiji: meijiReason !== "absent" && meijiReason !== "unreachable",
-    }).heading;
-  }
+  $("changesHead").textContent = textOf("past.changes"); namesText.textContent = textOf("past.names");
+  const layNames = () => { for (const map of withNames) map.show({ base: names.checked ? layBase() : null }); };
+  names.addEventListener("change", layNames);
+  // 線の地図を読めないと、下地は字の無い画像に替わる。切り替えても何も出ないので、そう言って止める
+  const noteBase = ({ detail: { credit, hasLabels } }) => {
+    if (!credit || hasLabels || names.disabled) return;
+    names.checked = false; names.disabled = true; namesText.textContent = textOf("past.namesUnread");
+    Promise.resolve().then(layNames);   // 知らせは、地図が描いている途中に来る
+  };
 
   // 絵を読めなかった枠の、窓の中身。
   const unreadableWindow = () => `<p class="frame__miss">${esc(KonjakuWords.UNREAD)}</p>`;
 
-  // この地点を真ん中に置いた写真を、枠に入れ、届いたかを見る。
+  // この地点を真ん中に置いた絵を、枠に入れ、届いたかを見る。
   //   残っていると確かめたあとでも、絵は届かないことがある。空の枠のままだと、写真があるように見える。
   //   見るのはその地点の 1 枚だけ。まわりの 3 枚は窓の外に出ることがあり、届いても絵は見えない。
   //   届くまでは「絵の無い枠」（破線）。届いたら外す。読めなかったら、枠は残して字で言う
   //     （枠ごと隠すと、残っている年代まで消える）。
   //   絵の失敗からは、404 か通信かが分からない。「無い」とは言わない。
   //   枠は使い回す。中身を替えると前の地図は外れ、その返事は、もう来ない。
-  const putMap = (frame, point, photo) => {
-    const map = document.createElement("konjaku-map"), win = frame.querySelector(".frame__win");
-    for (const [name, value] of [["readonly", ""], ["loading", "lazy"]]) map.setAttribute(name, value);
-    map.addEventListener("photo-arrive", ({ detail }) => {
-      if (detail.center === "loaded") frame.classList.remove("frame--none");
-      if (detail.center !== "failed") return;
+  const fillFrame = (frame, point, { year, explanation, shown }) => {
+    frame.className = "frame frame--none";
+    frame.innerHTML = `<div class="frame__win"><p class="frame__y">${esc(year)}</p></div><figcaption class="frame__t">${esc(explanation)}</figcaption>`;
+    const win = frame.querySelector(".frame__win"), map = createMap(point, { ...shown, span: WINDOW });
+    const noteArrival = (center) => {
+      if (center === "loaded") frame.classList.remove("frame--none");
+      if (center !== "failed") return;
       frame.classList.add("frame--unread");
       map.remove();   // いつの絵かは残す。絵が無いので、出典も一緒に外れる
       win.insertAdjacentHTML("afterbegin", unreadableWindow());
+    };
+    map.addEventListener("photo-arrive", ({ detail }) => noteArrival(detail.center));
+    map.addEventListener("colors-arrive", ({ detail: { state, loaded, failed } }) => {
+      if (state !== "done") return;
+      noteArrival(loaded ? "loaded" : "failed");
+      if (loaded && failed) frame.querySelector(".frame__t").textContent = KonjakuAnswer.meijiGapNote(loaded);   // 欠けた所を、色の無い所と読ませない
     });
-    map.moveTo(point);
-    map.show({ photo, span: photoWindow });
+    map.addEventListener("base-change", noteBase);
     win.prepend(map);
+    return map;
   };
 
   const render = ({ point, landCover, photoHistory }) => {
-    timeSec.hidden = true;
-    const a = KonjakuLandNames.toLandCoverView(landCover);
-    const { pictures, first } = KonjakuArrangePhotos.arrangePhotos({ landCover, photoHistory, hasLatest: true, selectedKey });
-    if (!first) return;
+    const view = KonjakuLandNames.toLandCoverView(landCover), { remaining, failedCount } = KonjakuEraNames.toPhotosView(photoHistory);
+    const { past, latest, choices } = arrangePhotos({ landCover, photoHistory, selectedKey });
 
-    const describePicture = (picture) => {
+    const describe = (key) => {
       // 面の分類のときだけ「○○ でした」と言い切る。ほかは、なぜ言えないかを字にする。
       //   線（堤防）は、描かれているとだけ言う。
-      if (picture.key === "landCover") return { year: "明治期",
-        explanation: a.kind === "area" ? `${a.value} でした`
-          : (a.kind === "structure" && KonjakuAnswer.MEIJI_DRAWN[a.value])
-            || (KonjakuAnswer.MEIJI_NONE[a.reason] ?? KonjakuAnswer.MEIJI_NONE.noClass) };
-      const { label, sub } = KonjakuEraNames.findEraName(picture.key);
+      if (key === "landCover") return { year: "明治期",
+        explanation: view.kind === "area" ? `${view.value} でした`
+          : (view.kind === "structure" && KonjakuAnswer.MEIJI_DRAWN[view.value]) || KonjakuAnswer.MEIJI_NONE[view.reason] };
+      const { label, sub } = KonjakuEraNames.findEraName(key);
       return { year: label, explanation: sub || "空中写真" };
     };
-    const imageOf = ({ key, tile }) => {
-      if (key !== "landCover") return photoImages.of(key);
-      const [, base, zoom] = tile.match(/^(.+)\/(\d+)\/\d+\/\d+\.\w+$/) ?? ["", tile, 16];   // まわりのタイルも並べるので、番号を外した元にする
-      return { zoom: Number(zoom), urlAt: (z, x, y) => `${base}/${z}/${x}/${y}.png` };
-    };
-    const frame = pictures.map((picture) => ({ key: picture.key, photo: { key: picture.key, ...imageOf(picture) }, ...describePicture(picture) }));
+    // 明治期の色は、いまの地図に重ねる。写真には、選んであれば、いまの地名だけを重ねる
+    const showIn = (frame, { key }) => fillFrame(frame, point, { ...describe(key), shown: key === "landCover" ? { base: layBase(), colors: meijiColors }
+      : { photo: { key, ...photoImages.of(key) }, base: names.checked ? layBase() : null } });
 
-    timeSec.hidden = false;
-    timeLead.textContent = photoHeading(KonjakuEraNames.toPhotosView(photoHistory), a.reason);
-    // 明治期の絵を出せないときは、なぜ無いかを、下に 1 行で言う。絵が無いので、ボタンは作らない。
-    //   「含んでいない（404）」と「読めなかった」は別の字で言う。
-    const hasLandCover = frame.some(({ key }) => key === "landCover");
-    say(timeMiss, hasLandCover ? "" : KonjakuAnswer.meijiNone(a.reason, KonjakuAnswer.SOURCE.meiji));
-
-    const toImage = (frame, k) => {
-      frame.className = "frame frame--none" + (frame === photoNow ? " photo__now" : "");
-      frame.innerHTML = `<div class="frame__win"><p class="frame__y">${esc(k.year)}</p></div>`
-        + `<figcaption class="frame__t">${esc(k.explanation)}</figcaption>`;
-      putMap(frame, point, k.photo);
+    // 帯の 1 つ。絵が届かなければ、そう言う
+    const createThumb = ({ key, tile }, tag) => {
+      const cell = document.createElement(tag), { zoom, urlAt } = key === "landCover" ? { zoom: meijiColors.zoom } : photoImages.of(key), { x, y, left, top, spot } = cropTile(point, zoom, THUMB);
+      cell.className = `photo__era${key === "landCover" ? " photo__era--colors" : ""}`; cell.dataset.key = key;
+      cell.innerHTML = `<span class="photo__thumb"><canvas width="${THUMB.width}" height="${THUMB.height}"></canvas><span class="photo__spot" style="left:${spot.left}%;top:${spot.top}%"></span></span><span class="photo__year">${esc(describe(key).year)}</span>`;
+      const canvas = cell.querySelector("canvas");
+      readImage(tile ?? urlAt(zoom, x, y), key === "landCover" ? "landCover" : "photos").then(({ state, value }) => {
+        if (state !== "ok") throw new Error(state);
+        canvas.getContext("2d").drawImage(value, -left, -top);
+      }).catch(() => { cell.querySelector(".photo__thumb").innerHTML = unreadableWindow(); });
+      return cell;
     };
-    const current = frame.find(({ key }) => key === "latest") ?? null;
-    const select = (k) => {
-      toImage(photoThen, k);
-      photo.classList.toggle("photo--now", k === current);   // 幅があるとき、同じ絵を 2 枚並べない
-      for (const [b, x] of buttons) b.setAttribute("aria-pressed", String(x === k));
-    };
-    const buttons = frame.map((k) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.textContent = k.year;
-      b.className = "photo__era" + (k === current ? " photo__era--now" : "");
-      b.addEventListener("click", () => { selectedKey = k.key; select(k); });
-      return [b, k];
+    const buttons = choices.map((picture) => {
+      const button = createThumb(picture, "button");
+      button.type = "button";
+      button.addEventListener("click", () => { selectedKey = picture.key; select(picture); });
+      return button;
     });
-    // 選べる絵が 1 つなら、ボタンは出さない（押しても何も変わらない）
-    photoEras.replaceChildren(...(frame.length > 1 ? buttons.map(([b]) => b) : []));
-    photoEras.hidden = frame.length < 2;
-    if (current) toImage(photoNow, current);
-    select(frame[pictures.indexOf(first)]);
-    // 絵の読み方は、こちらでは言わない。何が写っているかは利用者が読む
-    timeNote.textContent =
-      "どれも同じ場所、同じ広さです。真ん中の点が、この地点です。"
-      + KonjakuAnswer.PHOTO_NOTE;
+    const nowMap = showIn(photoNow, latest);
+    const select = (picture) => {
+      withNames = [nowMap];
+      photoThen.hidden = !picture;
+      if (picture) { const map = showIn(photoThen, picture); if (picture.key !== "landCover") withNames.push(map); } else photoThen.replaceChildren();
+      for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.key === picture.key));
+    };
+    photoEras.replaceChildren(...buttons, ...(buttons.length ? [createThumb(latest, "div")] : []));
+    photoEras.hidden = !buttons.length;
+    select(past);
+
+    const first = toPastMessage(landCover, remaining.length);
+    say($("timeLead"), first ? formatMessage(first, "ja") : "");
+    $("timeNote").textContent = (past ? textOf(buttons.length ? "past.note.strip" : "past.note.pair") : "") + KonjakuAnswer.PHOTO_NOTE;
+    // 明治期の絵を出せないわけと、読めない年代が在ること。絵が無いので、帯には出ない。
+    //   「含んでいない（404）」「色が無い」「読めなかった」は、別の字で言う。
+    say($("timeMiss"), view.kind === "none" && past?.key !== "landCover" && !choices.some(({ key }) => key === "landCover") ? KonjakuAnswer.meijiNone(view.reason, KonjakuAnswer.SOURCE.meiji) : "");
+    const { heading, others } = KonjakuWords.photo({ remaining: remaining.length, failedCount });
+    say($("photoMiss"), remaining.length ? others : heading);
+    $("timeSec").hidden = false;
   };
 
   return { render };
 };
 
 export { createPhotosSection };
-globalThis.KonjakuPhotosSection = { createPhotosSection };   // globalThis から引いている側（計算の検査）のための橋

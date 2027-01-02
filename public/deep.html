@@ -110,19 +110,34 @@ document.addEventListener("DOMContentLoaded", function () {
     </div>
   </header>
 
-  <!-- 主役は「昔」。どう変わったかを、いちばん先に見せる。 -->
+  <!-- 主役は「昔」。この地点の移り変わりと、明治期のまわりのようす。
+       読めなかったこと、無いこと、断りは、畳んだ中に入れない。 -->
   <section class="sec" id="timeSec" hidden>
     <h2>昔</h2>
-    <p class="time__lead" id="timeLead"></p>
-    <!-- 大きい 1 枚と、年代のボタン。幅があるときは、右に「現在」を並べる。
-         中身は deep.js が作る。写真の無い年代は、ボタンを作らない。 -->
-    <div class="photo" id="photo">
+    <p class="sec__first" id="timeLead" hidden></p>
+    <h3 class="sec__sub" id="changesHead"></h3>
+    <!-- 大きい 2 枚は、昔と、いま。下の帯で、昔の 1 枚を選ぶ。写真の無い年代は、帯に出さない -->
+    <div class="photo">
       <figure class="frame" id="photoThen"></figure>
-      <figure class="frame photo__now" id="photoNow"></figure>
+      <figure class="frame" id="photoNow"></figure>
     </div>
+    <label class="switch"><input type="checkbox" id="names" checked><span class="switch__bar" aria-hidden="true"></span><span id="namesText"></span></label>
     <div class="photo__eras" id="photoEras" role="group" aria-label="年代"></div>
-    <p class="time__miss" id="timeMiss" hidden></p>
     <p class="time__note" id="timeNote"></p>
+    <p class="time__miss" id="timeMiss" hidden></p>
+    <p class="time__miss" id="photoMiss" hidden></p>
+    <!-- 点は「ここは何だったか」、面は「まわりはどうだったか」。混ぜない -->
+    <h3 class="sec__sub" id="aroundHead" hidden></h3>
+    <div class="around" id="around" hidden>
+      <figure class="frame frame--wide" id="aroundMap"></figure>
+      <div>
+        <p class="around__first" id="aroundLead" hidden></p>
+        <ul class="shares" id="shares"></ul>
+        <p class="around__note" id="aroundNote"></p>
+        <div id="aroundGloss"></div>
+      </div>
+    </div>
+    <p class="time__miss" id="aroundMiss" hidden></p>
   </section>
 
   <!-- 土地。成り立ちと、地盤と揺れ。どちらもこの地点の話。幅があるときは横に並ぶ。
@@ -148,7 +163,7 @@ document.addEventListener("DOMContentLoaded", function () {
     </div>
   </section>
 
-  <!-- 近く。土地の境目、災害の碑、明治期の一帯。
+  <!-- 近く。土地の境目と、災害の碑。
        この地点そのものの話ではないので、見出しを 1 つにまとめて、上と分ける。
        読めなかったこと、断りは、畳んだ中に入れない。 -->
   <section class="sec" id="nearSec" hidden>
@@ -159,13 +174,7 @@ document.addEventListener("DOMContentLoaded", function () {
     </div>
     <p class="near__say" id="borderNote" hidden></p>
     <p class="near__say" id="monLead" hidden></p>
-    <p class="near__say" id="aroundMiss" hidden></p>
     <p class="near__from" id="nearFrom" hidden></p>
-    <details class="fold" id="aroundFold" hidden>
-      <summary id="aroundLead"></summary>
-      <ul class="shares" id="shares"></ul>
-      <p class="around__note" id="aroundNote"></p>
-    </details>
     <details class="fold" id="farFold" hidden>
       <summary id="farLead"></summary>
       <p class="near__say" id="farNote" hidden></p>
@@ -187,6 +196,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-photos.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-read-record.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/land/arrange-unread.js">
+<link rel="modulepreload" fetchpriority="low" href="./application/land/summarize-area.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/nearby/arrange-nearby.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/nearby/find-nearby.js">
 <link rel="modulepreload" fetchpriority="low" href="./application/place/url.js">
@@ -209,6 +219,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./domain/point/point.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/saved/saved-places.js">
 <link rel="modulepreload" fetchpriority="low" href="./domain/usage/usage-lists.js">
+<link rel="modulepreload" fetchpriority="low" href="./infra/basemap/gsi-basemap.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/gsi-tiles.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/land.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/land/ground.js">
@@ -226,19 +237,23 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./infra/tab-cache.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/theme-memory.js">
 <link rel="modulepreload" fetchpriority="low" href="./infra/verify.js">
+<link rel="modulepreload" fetchpriority="low" href="./map/basemap.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/konjaku-map.js">
 <link rel="modulepreload" fetchpriority="low" href="./map/map-range.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/back.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/connect-header.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep-wiring.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/deep/around.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/ground.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/near.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/photos.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/retry-row.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/deep/why.js">
 <link rel="modulepreload" fetchpriority="low" href="./pages/escape-key.js">
+<link rel="modulepreload" fetchpriority="low" href="./pages/watch-page.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/answer.js">
+<link rel="modulepreload" fetchpriority="low" href="./text/deep-words.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/era-names.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/error-text.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/escape-html.js">
@@ -249,4 +264,6 @@ document.addEventListener("DOMContentLoaded", function () {
 <link rel="modulepreload" fetchpriority="low" href="./text/map-credit.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/retry-words.js">
 <link rel="modulepreload" fetchpriority="low" href="./text/words.js">
+<script defer src="./vendor/vector-tile-reader.js"></script>
+<script defer src="./map/basemap-vector.js"></script>
 <script type="module" src="./entries/deep-entry.js"></script>

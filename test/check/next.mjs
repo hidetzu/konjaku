@@ -757,8 +757,9 @@ else {
     if (!/<h2>近く<\/h2>/.test(around))
       failures.push("碑の節の見出しが、⚠ まわりの話だと言っていない");
     const outside = around.replace(/<details[\s\S]*?<\/details>/g, "");
-    for (const id of ["nearItems", "borderNote", "monLead", "aroundMiss"])
-      if (!outside.includes(`id="${id}"`)) failures.push(`「近く」の ${id} が無いか、畳んだ中に在る（⚠ 断りと、読めなかったことは隠さない）`);
+    const past = (HTML.match(/<section[^>]*id="timeSec"[\s\S]*?<\/section>/)?.[0] ?? "").replace(/<details[\s\S]*?<\/details>/g, "");
+    for (const [name, section, ids] of [["昔", past, ["timeMiss", "photoMiss", "aroundMiss", "aroundNote"]], ["近く", outside, ["nearItems", "borderNote", "monLead"]]]) for (const id of ids)
+      if (!section.includes(`id="${id}"`)) failures.push(`「${name}」の ${id} が無いか、畳んだ中に在る（⚠ 断りと、読めなかったことは隠さない）`);
 
     // 3. **読んだ資料が、生の URL のまま並んでいた。****資料名を押す形にすること。**
     //   **行き先は変えない**（出典へ直接行けることは、別の 1 名が挙げた利点）。

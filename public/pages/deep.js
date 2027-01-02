@@ -22,9 +22,10 @@ import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuBorderTally from "../application/usage/border-tally.js";
 import * as KonjakuBack from "./back.js";
 import { connectHeader } from "./connect-header.js";
+import { createAroundSection } from "./deep/around.js";
 import * as KonjakuGroundSection from "./deep/ground.js";
 import * as KonjakuNearSection from "./deep/near.js";
-import * as KonjakuPhotosSection from "./deep/photos.js";
+import { createPhotosSection } from "./deep/photos.js";
 import { createRetryRow } from "./deep/retry-row.js";
 import * as KonjakuWhySection from "./deep/why.js";
 import * as KonjakuAnswer from "../text/answer.js";
@@ -36,6 +37,7 @@ import * as KonjakuWords from "../text/words.js";
 
 const UNREACHABLE = "unreachable";
 // この一帯の明治期を数える範囲。メートルで持ち、地点を真ん中に置く。度で持つと、広さが緯度で変わる。
+const LAND_COVER_ZOOM = 16;   // 明治期の地図の縮尺
 const AROUND = { eastWest: 600, northSouth: 400 };   // 地点から片側。合わせて約 1.2km × 0.8km
 
 // 読み物を描く関数を作る。部品（答える関数）は、入口が渡す
@@ -55,9 +57,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
   // 押すと開く 1 段。見出しは、読まなくても中身が分かる字にする。
   //   描き直したときは、同じ名の段が開いていれば、開いたまま出す。
   const folds = {};
-  const fold = (heading, contents, name) => {
+  const fold = (heading, contents, name, { isOpen = false } = {}) => {
     const d = document.createElement("details"); d.className = "fold";
-    d.dataset.fold = name; d.open = !!folds[name]?.open; folds[name] = d;
+    d.dataset.fold = name; d.open = folds[name]?.open ?? isOpen; folds[name] = d;
     const s = document.createElement("summary"); s.textContent = heading;
     d.append(s, ...contents);
     return d;
@@ -67,9 +69,20 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const layImage = ({ urlAt, zoom, frame }) => KonjakuNearMap.layTiles(frame, zoom).map(({ x, y, left, top, width, height }) => (
     `<img src="${esc(urlAt(zoom, x, y))}" alt="" loading="lazy" style="left:${left}%;top:${top}%;width:${width}%;height:${height}%">`)).join("");
 
+  // 動かない地図。見えるまで頼まない
+  const createMap = (point, shown) => {
+    const map = document.createElement("konjaku-map");
+    for (const [name, value] of [["readonly", ""], ["loading", "lazy"]]) map.setAttribute(name, value);
+    map.moveTo(point); map.show(shown);
+    return map;
+  };
+  // 明治期の色。濃さは、この画面の CSS が決める。凡例の四角も同じ
+  const meijiColors = { key: "landCover", zoom: LAND_COVER_ZOOM, readWithin: parts.readLandCovers, opacity: "var(--paint-tone)", isBaseGray: true };
+
   const nearSection = KonjakuNearSection.createNearSection(root, { tilesUrl: parts.tilesUrl, say, layImage });
   const groundSection = KonjakuGroundSection.createGroundSection(root, { fold });
-  const photosSection = KonjakuPhotosSection.createPhotosSection(root, { photoImages: parts.photoImages, say });
+  const photosSection = createPhotosSection(root, { photoImages: parts.photoImages, readImage: parts.readImage, layBase: parts.layBase, meijiColors, say, createMap });
+  const aroundSection = createAroundSection(root, { layBase: parts.layBase, meijiColors, say, fold, createMap });
   const whySection = KonjakuWhySection.createWhySection(root, { fold });
 
   // 戻る道。入口が 3 つあるので、行き先を名指しできない。
@@ -81,6 +94,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   backLink?.(backEl, toMap);
 
   const toUnread = () => ({ state: UNREACHABLE });
+  const boundsAround = (point) => KonjakuBounds.createBoundsAround(point, AROUND);
   // 見出しのあとに頼む物。名 → 頼み方。渡されるのは、そこまでに届いた答え
   const createReaders = (point) => ({
     photoHistory: () => parts.answerPhotoHistory(point),   // 例外が出た年代も、読めなかった年代に入っている
@@ -91,20 +105,20 @@ const createDeepPage = (parts) => (root, arg, host) => {
     forecast: () => parts.findForecastAt(point).catch(toUnread),
     border: () => parts.answerBorder(point).catch(() => null),
     nearbyMonuments: () => parts.findNearbyMonuments(point),
-    area: () => { const bounds = KonjakuBounds.createBoundsAround(point, AROUND); return bounds && parts.answerLandArea(bounds).catch(() => null); },
+    area: () => { const bounds = boundsAround(point); return bounds && parts.answerLandArea(bounds).catch(() => null); },
   });
   // 届いた答え。名 → 答え
   const found = {};
-  const toLandform = () => KonjakuLandNames.toLandformView(found.landform), toMeiji = () => KonjakuLandNames.toLandCoverView(found.landCover);
+  const toLandform = () => KonjakuLandNames.toLandformView(found.landform);
   // どの答えで、どこを描くか。開いたときも、調べ直したあとも、ここを見る
   const createViews = (point) => [
     { needs: ["landform", "landCover"], render: renderHead },
-    { needs: ["landform"], render: () => whySection.renderStory(toLandform()) },   // 成り立ちは先に。明治期の区分の説明と標高は、届いてから
+    { needs: ["landform"], render: () => whySection.renderStory(toLandform()) },   // 成り立ちは先に。標高は、届いてから
     { needs: ["landCover", "photoHistory"], render: () => photosSection.render({ point, landCover: found.landCover, photoHistory: found.photoHistory }) },
-    { needs: ["landCover", "legend", "elevation"], render: renderDetails },
+    { needs: ["elevation"], render: () => whySection.renderElevation(found.elevation) },
     { needs: ["soil", "forecast"], render: () => groundSection.render({ point, soil: found.soil, forecast: found.forecast }) },
     { needs: ["landform", "border", "nearbyMonuments"], render: () => renderPlaces(point) },
-    { needs: ["area"], render: () => nearSection.renderArea(found.area) },
+    { needs: ["area", "landCover", "legend"], render: () => renderAround(point) },
     { needs: ["landform", "landCover", "elevation", "photoHistory"], render: renderRead },
   ];
 
@@ -209,9 +223,9 @@ const createDeepPage = (parts) => (root, arg, host) => {
     }).join("");
   }
 
-  const renderDetails = () => {
-    const meiji = toMeiji();
-    whySection.renderDetails({ landCoverClass: meiji.kind === "area" ? found.legend?.classes?.[meiji.value] : null, elevation: found.elevation });
+  const renderAround = (point) => {
+    const { kind, value } = KonjakuLandNames.toLandCoverView(found.landCover);
+    aroundSection.render({ point, bounds: boundsAround(point), area: found.area, landCover: found.landCover, landCoverClass: kind === "area" ? found.legend?.classes?.[value] : null });
   };
 
   // 答えまで描けたら終わる約束を返す。続く節は、届いた順にあとから出る。

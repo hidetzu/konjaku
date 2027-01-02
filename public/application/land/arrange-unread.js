@@ -33,7 +33,7 @@ const arrangeUnread = ({ landform, landCover, photoHistory, elevation, soil, for
     isUnread(forecast) && { name: "forecast", section: "ground", codes: [forecast?.errorCode] },
     (isLandformUnread || isUnread(border)) && { name: "border", section: "near", codes: [isLandformUnread ? landform.errorCode : border?.errorCode] },
     isUnread(nearbyMonuments.monuments) && { name: "nearbyMonuments", section: "near", codes: [nearbyMonuments.monuments.errorCode] },
-    area?.tiles.unreachable && { name: "area", section: "near", codes: [area.errorCode] },
+    area?.tiles.unreachable && { name: "area", section: "time", codes: [area.errorCode] },
   ].filter(Boolean);
   return {
     sections: [...new Set(unread.map(({ section }) => section))],

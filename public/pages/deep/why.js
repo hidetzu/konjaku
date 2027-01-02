@@ -1,13 +1,10 @@
-// くわしく画面の「この土地の成り立ち」と、その下に添える、明治期の区分の説明と標高。
+// くわしく画面の「この土地の成り立ち」と、その下に添える標高。
 // 成因と、起こりうること。どちらも国土地理院の記述そのもの。要約しない・言い換えない。
 //   risk が 0 字の区分がある。「無い」と言わず、「この区分には書かれていない」と言う。
 //
 //   人工地形（盛土地･埋立地など）は、自然の区分とは別の資料。在るときだけ足す。混ぜない。読めなかったときは、そう言う。
 //
-// 明治期の区分の解説も、ここへ添える。面の分類が読めたときだけ。
-//   見出しも字も出典のまま。こちらで短くしない。
-//
-// 開いたままにするのは、いまの地形の成り立ちと「起こりうること」。人の手が入った地形、明治期の区分、標高は、押すと開く。
+// 開いたままにするのは、いまの地形の成り立ちと「起こりうること」。人の手が入った地形と標高は、押すと開く。
 //   畳む見出しで、中に「起こりうること」が在ることを言う。
 //   読めなかったこと、書かれていないことは、畳まずに言う。
 //
@@ -78,16 +75,13 @@ const createWhySection = (root, { fold }) => {
     storyRows = replaceRows(storyRows, rows, "prepend");
   };
 
-  /** landCoverClass は、明治期の区分の説明 { name, gloss }。面の分類でない・説明が無いときは無し。elevation は標高の答え。読めなかったときは null */
-  const renderDetails = ({ landCoverClass, elevation }) => {
-    // 解説の字は出典のまま。見出しは出典の名称（画面のほかの所の字と 4 件違う）。
-    const { p, present } = elevationRow(elevation), hasGloss = !!landCoverClass?.gloss;
-    const contents = [...(hasGloss ? [appendTerm("", landCoverClass.gloss, "国土地理院")] : []), ...(present ? [p] : [])];
-    const heading = [...(hasGloss ? [`明治期の区分「${landCoverClass.name}」の説明`] : []), ...(present ? ["この地点の標高"] : [])].join("と、");
-    detailRows = replaceRows(detailRows, [...(present ? [] : [p]), ...(contents.length ? [fold(heading, contents, "details")] : [])], "append");
+  /** elevation は標高の答え。読めなかったときは null */
+  const renderElevation = (elevation) => {
+    const { p, present } = elevationRow(elevation);
+    detailRows = replaceRows(detailRows, [present ? fold("この地点の標高", [p], "elevation") : p], "append");
   };
 
-  return { renderStory, renderDetails };
+  return { renderStory, renderElevation };
 };
 
 export { createWhySection };
