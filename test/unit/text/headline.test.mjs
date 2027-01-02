@@ -131,14 +131,23 @@ const LAND_CHANGES = {
   "landProfile.outside": "この場所は、細かい標高の資料の外です",
 };
 const SECTION_LEADS = {
-  "area.sameAsHere.waterSurface": "明治期は、まわり{size} も、{percent}% が水面でした",
-  "area.sameAsHere.named": "明治期は、まわり{size} も、{percent}% が {name} でした",
-  "area.different.waterSurface": "明治期、まわり{size} は、{percent}% が水面でした",
-  "area.different.named": "明治期、まわり{size} は、{percent}% が {name} でした",
-  "area.sameAsHere.waterSurface.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が水面でした",
-  "area.sameAsHere.named.coloredOnly": "明治期は、まわり{size} も、色の付いた所では、{percent}% が {name} でした",
-  "area.different.waterSurface.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が水面でした",
-  "area.different.named.coloredOnly": "明治期、まわり{size} は、色の付いた所では、{percent}% が {name} でした",
+  "past.waterSurface": "水面だった所の、明治期から今まで",
+  "past.named": "{name} だった所の、明治期から今まで",
+  "past.photos": "空中写真で見る、昔から今まで",
+  "past.changes": "移り変わり",
+  "past.names": "いまの地名を重ねる",
+  "past.namesUnread": "いまの地名を、読み込めませんでした",
+  "past.around": "明治期の、まわりのようす",
+  "past.note.strip": "押すと、左の枠に出ます。並びの絵は、どれも同じ場所、同じ広さです。",
+  "past.note.pair": "2 枚とも、同じ場所、同じ広さです。",
+  "area.sameAsHere.waterSurface": "まわり{size} も、{percent}% が水面でした",
+  "area.sameAsHere.named": "まわり{size} も、{percent}% が {name} でした",
+  "area.different.waterSurface": "まわり{size} は、{percent}% が水面でした",
+  "area.different.named": "まわり{size} は、{percent}% が {name} でした",
+  "area.sameAsHere.waterSurface.coloredOnly": "まわり{size} も、色の付いた所では、{percent}% が水面でした",
+  "area.sameAsHere.named.coloredOnly": "まわり{size} も、色の付いた所では、{percent}% が {name} でした",
+  "area.different.waterSurface.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が水面でした",
+  "area.different.named.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が {name} でした",
   "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",
   "monument.nearestHere": "いちばん近い碑は、すぐそばの「{name}」",
 };
@@ -156,8 +165,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 227 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 227);
+test("字の表: 236 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 236);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 

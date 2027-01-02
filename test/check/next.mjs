@@ -67,7 +67,8 @@ else {
   // public/ に置いたものは、そのまま誰でも開ける。説明の文書（README.md）が、
   // 「ここは空の器」と古いことを書いたまま、本番の /README.md で読めていた（2026-12-30 に外した）。
   // 種類は、配ってよいもののほうを並べる。知らない種類は落とす。
-  const servedTypes = /\.(html|js|css|json|svg|png|webp|xml|txt)$/;
+  // .bin は、街の建物の資料だけを通す
+  const servedTypes = /\.(html|js|css|json|svg|png|webp|xml|txt)$|^data\/town\/\d+-\d+\.bin$/;
   const unwanted = files.map((f) => relative(NEXT, f)).filter((f) => !servedTypes.test(f) && f !== "_headers");
   unwanted.length
     ? bad(`配る場所に、画面が使わない種類のファイルが在る: ${unwanted.join(" ／ ")}（説明は docs/ へ置く）`)
@@ -748,17 +749,18 @@ else {
 
     // 2. **近くの碑が、その地点そのものの履歴に読まれた**（6 名中 2 名）。
     //   **一段分離して、重要な情報より下に置くこと。**
-    //   碑は「近くにあるもの」の節に入れ、断りは畳んだ中に置かない（2026-12-30。Owner 判断）。
+    //   碑は「近く」の節に入れ、断りは畳んだ中に置かない（2026-12-30。Owner 判断）。
     const position = (id) => HTML.indexOf(`id="${id}"`);
     for (const top of ["timeSec", "whySec", "groundSec"])
       if (!(position(top) >= 0 && position("nearSec") > position(top)))
-        failures.push(`近くにあるもの（nearSec）が、⚠ ${top} より上にある（⚠ 重要な情報より下と決めてある）`);
+        failures.push(`「近く」（nearSec）が、⚠ ${top} より上にある（⚠ 重要な情報より下と決めてある）`);
     const around = HTML.match(/<section[^>]*id="nearSec"[\s\S]*?<\/section>/)?.[0] ?? "";
-    if (!/<h2>[\s\S]*?<span>近くにあるもの<\/span>/.test(around))
+    if (!/<h2>近く<\/h2>/.test(around))
       failures.push("碑の節の見出しが、⚠ まわりの話だと言っていない");
     const outside = around.replace(/<details[\s\S]*?<\/details>/g, "");
-    for (const id of ["nearItems", "borderNote", "monLead", "aroundMiss"])
-      if (!outside.includes(`id="${id}"`)) failures.push(`「近くにあるもの」の ${id} が無いか、畳んだ中に在る（⚠ 断りと、読めなかったことは隠さない）`);
+    const past = (HTML.match(/<section[^>]*id="timeSec"[\s\S]*?<\/section>/)?.[0] ?? "").replace(/<details[\s\S]*?<\/details>/g, "");
+    for (const [name, section, ids] of [["昔", past, ["timeMiss", "photoMiss", "aroundMiss", "aroundNote"]], ["近く", outside, ["nearItems", "borderNote", "monLead"]]]) for (const id of ids)
+      if (!section.includes(`id="${id}"`)) failures.push(`「${name}」の ${id} が無いか、畳んだ中に在る（⚠ 断りと、読めなかったことは隠さない）`);
 
     // 3. **読んだ資料が、生の URL のまま並んでいた。****資料名を押す形にすること。**
     //   **行き先は変えない**（出典へ直接行けることは、別の 1 名が挙げた利点）。
@@ -771,7 +773,7 @@ else {
 
     failures.length
       ? bad(`仮想利用者レビューで直したことが戻っている: ${failures.join(" ／ ")}`)
-      : ok("資料が無いときの字は「この地図」を主語に持ち、⚠ 近くの碑は重要な情報より下の「近くにあるもの」に在り、断りを畳まず、"
+      : ok("資料が無いときの字は「この地図」を主語に持ち、⚠ 近くの碑は重要な情報より下の「近く」に在り、断りを畳まず、"
           + "⚠ 読んだ資料は資料名を押す形（⚠ 3 状態は別の字のまま）");
   }
 
@@ -1296,7 +1298,7 @@ else {
     const js = DEEP_FILES.map(stripComments).join("\n");
     const ans = readFileSync(join(NEXT, "text/answer.js"), "utf8");
 
-    // 境目は「近くにあるもの」の中の 1 行（2026-12-30）。一覧にも、行き先にもしない。
+    // 境目は「近く」の中の 1 行（2026-12-30）。一覧にも、行き先にもしない。
     //   **押せる導線を持たない。****押しても何も起きない導線を置かない**（ADR 0026）。
     //   **ここは「そこに在るという事実」であって、行き先ではない。**
     if (!/id="near"[^>]*\shidden/.test(html)) failures.push("まわりの一覧（near）が既定で hidden ではない（⚠ 出せない土地でも出てしまう）");

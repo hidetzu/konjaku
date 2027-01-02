@@ -33,7 +33,7 @@ CASES.push(withFakeLand({ places: [place], townName: "偽物町" }, { name: "作
     await page.locator("#photoThen").scrollIntoViewIfNeeded();
     for (const [era, countRead] of [["明治期", () => replies.countPictures("landCover")], ["1961–69", () => replies.countPictures("photos", "1961")]]) {
       await page.locator("#photoEras").getByText(era, { exact: true }).click();
-      await waitUntil(async () => ({ shown: await page.locator("#photoThen img").evaluateAll((all) => all.filter((one) => one.complete && one.naturalWidth).length), read: countRead() }), ({ shown, read }) => shown > 0 && read > 0, { label: `${era}の絵` });
+      await waitUntil(async () => ({ shown: await page.locator("#photoThen:not(.frame--none)").count(), read: countRead() }), ({ shown, read }) => shown > 0 && read > 0, { label: `${era}の絵` });
     }
     return "字と、明治期・写真の絵";
   } }));

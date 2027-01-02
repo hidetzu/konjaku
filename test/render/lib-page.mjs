@@ -127,7 +127,12 @@ export function measureCrowding() {
       if (!(a.right <= c.left || a.left >= c.right || a.bottom <= c.top || a.top >= c.bottom))
         overlapping.push(`${(boxList[i].e.textContent || boxList[i].e.id).trim().slice(0, 8)} × ${(boxList[j].e.textContent || boxList[j].e.id).trim().slice(0, 8)}`);
     }
-  return { pressables: pressable.length, smallOnes, overlapping,
+    // 上の帯の下に、見えている物が入り込んでいないか。枠に切り取られた絵の、外の分は数えない。親は子を含んで大きいので、葉だけを見る
+    const brand = document.querySelector(".brand"), band = brand?.getBoundingClientRect();
+    const isUnderBand = (r) => r && r.width > 0 && r.height > 0 && r.top < band.bottom && r.bottom > band.top;
+    const coveredByBand = (brand ? [...document.querySelectorAll("body *")] : []).filter((e) => !brand.contains(e) && !e.children.length && e.checkVisibility() && isUnderBand(clippedRect(e)))
+      .map((e) => (e.textContent || e.tagName).trim().slice(0, 16));
+  return { pressables: pressable.length, smallOnes, overlapping, coveredByBand, bandBottom: Math.round(band?.bottom ?? 0),
            horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth };
 }
 

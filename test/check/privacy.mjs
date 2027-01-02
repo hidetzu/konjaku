@@ -186,7 +186,7 @@ const differ = (table, found) => [...new Set([...Object.keys(table), ...Object.k
 {
   const failures = [], found = {}, sendingApi = {
     "deep.html": 2, "index.html": 2, "saved.html": 2, "take.html": 2,   // 部品を頼み直す所。相手は、そのページに書いてある自分の部品
-    "infra/measure/measure-send.js": 1, "infra/usage/usage-sender.js": 2, "infra/saved/handoff-api.js": 2, "infra/static-json.js": 4, "pages/read-wide.js": 1, "map/near-late.js": 1,   // 自分のサイト
+    "infra/measure/measure-send.js": 1, "infra/usage/usage-sender.js": 2, "infra/saved/handoff-api.js": 2, "infra/static-json.js": 4, "pages/read-wide.js": 3, "map/near-late.js": 1,   // 自分のサイト
     "infra/outside-reader.js": 2, "infra/verify.js": 4, "infra/basemap/gsi-basemap.js": 5, "map/basemap.js": 2, "map/konjaku-map.js": 2, "pages/deep.js": 1,   // 国土地理院と防災科学技術研究所
     "vendor/vector-tile-reader.js": 6,   // 借りた部品。いまの使い方では、ここから頼まない
   };

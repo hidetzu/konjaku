@@ -23,6 +23,15 @@ const layTiles = (window, zoom) => KonjakuGeo.tilesWithin(KonjakuGeo.pixelCenter
   x, y, left: (x * TILE - window.left) / window.width * 100, top: (y * TILE - window.top) / window.height * 100,
   width: TILE / window.width * 100, height: TILE / window.height * 100 }));
 
+// 点が乗っている 1 枚だけから切り取る、小さい絵。点ができるだけ真ん中に来る所で、1 枚の外へは出さない。
+//   left・top は、1 枚の左上から見た、切り取る所（画素）。spot は、切り取った中の、点の位置（%）。
+const cropTile = (point, zoom, { width, height }) => {
+  const at = pixelAt(point, zoom), tile = { x: Math.floor(at.x / TILE), y: Math.floor(at.y / TILE) };
+  const startOf = (inside, size) => Math.min(Math.max(inside - size / 2, 0), TILE - size);
+  const x = at.x - tile.x * TILE, y = at.y - tile.y * TILE, left = startOf(x, width), top = startOf(y, height);
+  return { ...tile, left, top, spot: { left: (x - left) / width * 100, top: (y - top) / height * 100 } };
+};
+
 // 高さの色を塗る 1 枚ずつの、名（key）・範囲・置く位置と大きさ（px）。left・top・w・h は映っている所で、拡大の段 z での地図の画素。
 //   西の列から、1 列ごとに北から。端が触れるだけの枚も入る。高さの地図が在るのは 14 の段までなので、もっと細かく見ているときは、1 枚を引きのばす
 const HEIGHT_MAX_ZOOM = 14;
@@ -80,5 +89,5 @@ function placeNumbers(spots, here, { gap, labelSize, rem }) {
   });
 }
 
-export { pixelAt, centerWindow, layTiles, layHeightCells, fitPlaces, placeNumbers };
+export { pixelAt, centerWindow, layTiles, cropTile, layHeightCells, fitPlaces, placeNumbers };
 globalThis.KonjakuNearMap = { pixelAt, centerWindow, layTiles, fitPlaces, placeNumbers };   // まだ globalThis から引いている側（画面の検査）のための橋

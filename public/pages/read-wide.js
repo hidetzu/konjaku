@@ -41,7 +41,13 @@ const start = () => {
       const present = new Set([...filesOf(document, "script[src]", "src"), ...filesOf(document, 'link[rel="modulepreload"]', "href")]);
       const isMissing = (file) => !present.has(file);
       const entries = filesOf(d, "script[src]", "src").filter(isMissing), needs = filesOf(d, 'link[rel="modulepreload"]', "href").filter(isMissing);   // 先読みの行は、import でたどる物の全部
-      const modules = await Promise.all(entries.map((file) => KonjakuStatic.loadModule(file, [...needs, file])));
+      // ふつうの script（下地の描き方）は、module が動く前に要る。届かなくても、下地が画像に替わるだけなので、先へ進む
+      const plain = [...d.querySelectorAll("script[src]")].filter(({ type }) => !type).map((e) => e.getAttribute("src")).filter((file) => entries.includes(file));
+      for (const file of plain) await new Promise((done) => {
+        const script = document.createElement("script");
+        script.src = file; script.onload = script.onerror = done; document.head.append(script);
+      });
+      const modules = await Promise.all(entries.filter((file) => !plain.includes(file)).map((file) => KonjakuStatic.loadModule(file, [...needs, file])));
       const drawDeep = modules.find((module) => module.drawDeep)?.drawDeep;   // くわしく画面の入口が、部品を渡して作った物
       if (!drawDeep) throw new Error("deep.js が動いていない");
       return { docContainer, drawDeep };

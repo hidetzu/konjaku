@@ -463,14 +463,10 @@ for (const f of htmlFiles) {
   const cannotDetermine = "うまく読み込めませんでした";
   const absent = "この場所には、昔の空中写真が残っていません", hasFailed = `昔の空中写真を、${cannotDetermine}`;
   for (const [provide, heading, others = ""] of [
-    [{ remaining: 7, failedCount: 0, meiji: true }, "明治期の地図と、7 年代の空中写真が残っています"],
-    [{ remaining: 7, failedCount: 0, meiji: false }, "7 年代の空中写真が残っています"],
-    [{ remaining: 5, failedCount: 2, meiji: true }, `明治期の地図と、5 年代の空中写真が残っています。ほかの 2 年代は、${cannotDetermine}`, "ほかの 2 年代は、うまく読み込めませんでした"],
+    [{ remaining: 7, failedCount: 0 }, "7 年代の空中写真が残っています"],
     [{ remaining: 5, failedCount: 2 }, `5 年代の空中写真が残っています。ほかの 2 年代は、${cannotDetermine}`, "ほかの 2 年代は、うまく読み込めませんでした"],
-    // 1 つも残っていないと言えるのは、全部を確かめたときだけ。明治期の地図の有無では変わらない
-    ...[true, false].flatMap((meiji) => [
-      [{ remaining: 0, failedCount: 0, meiji }, absent], [{ remaining: 0, failedCount: 1, meiji }, hasFailed],
-      [{ remaining: 0, failedCount: 7, meiji }, hasFailed], [{ remaining: 0, failedCount: null, meiji }, hasFailed]]),
+    // 1 つも残っていないと言えるのは、全部を確かめたときだけ
+    [{ remaining: 0, failedCount: 0 }, absent], [{ remaining: 0, failedCount: 1 }, hasFailed], [{ remaining: 0, failedCount: 7 }, hasFailed], [{ remaining: 0, failedCount: null }, hasFailed],
     [{}, hasFailed],
   ]) {
     const r = photo(provide);

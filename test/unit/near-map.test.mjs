@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { layHeightCells } from "../../public/map/map-range.js";
+import { cropTile, layHeightCells } from "../../public/map/map-range.js";
 import { loadScript } from "./lib.mjs";
 
 const { KonjakuGeo } = loadScript(["domain/point/displacement.js", "domain/point/geo.js"]);
@@ -128,5 +128,14 @@ test("高さの色を塗る枚の範囲は、その 1 枚だけに掛かる（�
     const { x, y } = KonjakuGeo.position({ lon, lat }, z), cells = layHeightCells({ left: x * 256 - 640, top: y * 256 - 450, w: 1280, h: 900, z });
     assert.ok(cells.length > 0);
     for (const { key, zoom, bounds } of cells) assert.deepEqual(plain(KonjakuGeo.tilesWithin(bounds, zoom).map((tile) => `${zoom}/${tile.x}/${tile.y}`)), [key]);
+  }
+});
+
+test("小さい絵は、点が乗っている 1 枚の中だけから切り取る。点は、できるだけ真ん中", () => {
+  const size = { width: 192, height: 144 }, pointAt = (x, y) => ({ lon: KonjakuGeo.longitude(58217 + x / 256, 16), lat: KonjakuGeo.latitude(25812 + y / 256, 16) });
+  for (const [x, y, left, top] of [[128, 128, 32, 56], [3, 250, 0, 112], [255, 2, 64, 0]]) {
+    const cut = cropTile(pointAt(x, y), 16, size);
+    assert.deepEqual([cut.x, cut.y, Math.round(cut.left), Math.round(cut.top)], [58217, 25812, left, top]);
+    assert.ok(Math.abs(cut.spot.left - (x - left) / 1.92) < .01 && Math.abs(cut.spot.top - (y - top) / 1.44) < .01, `${x},${y}`);
   }
 });
