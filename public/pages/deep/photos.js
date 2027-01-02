@@ -21,16 +21,17 @@ const THUMB = { width: 192, height: 144 };   // 帯の絵に切り取る広さ�
 
 /**
  * root は読み物の器。photoImages は、写真の絵の住所を引く口。readImage は、(住所, 取得先の名) → 絵の答えで、同じ住所は 1 回だけ読む。
- * layBase は、地図に敷く下地を返す関数。meijiColors は、地図に重ねる明治期の色。say・createMap は、読み物の節が一緒に使う道具
+ * layBase は、地図に敷く下地を返す関数。renewBase は、読めなかった下地を、次から読み直す形にする関数。meijiColors は、地図に重ねる明治期の色。say・createMap は、読み物の節が一緒に使う道具
  */
-const createPhotosSection = (root, { photoImages, readImage, layBase, meijiColors, say, createMap }) => {
+const createPhotosSection = (root, { photoImages, readImage, layBase, renewBase, meijiColors, say, createMap }) => {
   const $ = (id) => root.querySelector(`#${id}`), { esc } = KonjakuEsc, textOf = (key) => formatMessage({ key }, "ja");
   const photoThen = $("photoThen"), photoNow = $("photoNow"), photoEras = $("photoEras"), names = $("names"), namesText = $("namesText");
   let selectedKey = null;   // 押して選んだ年代。押していなければ null
   let withNames = [];   // 地名を重ねる地図。いま出ている写真
 
-  $("changesHead").textContent = textOf("past.changes"); namesText.textContent = textOf("past.names");
+  $("changesHead").textContent = textOf("past.changes");
   const layNames = () => { for (const map of withNames) map.show({ base: names.checked ? layBase() : null }); };
+  namesText.textContent = textOf("past.names");
   names.addEventListener("change", layNames);
   // 線の地図を読めないと、下地は字の無い画像に替わる。切り替えても何も出ないので、そう言って止める
   const noteBase = ({ detail: { credit, hasLabels } }) => {
@@ -129,7 +130,14 @@ const createPhotosSection = (root, { photoImages, readImage, layBase, meijiColor
     return toPastJump(landCover, remaining.length);   // いちばん上の行の字
   };
 
-  return { render };
+  /** 地名を読めずに止めた切り替えを、動く形に戻し、読み直す。止めていなければ、何もしない */
+  const retryNames = () => {
+    if (!names.disabled) return;
+    renewBase();
+    names.disabled = false; names.checked = true; namesText.textContent = textOf("past.names");
+    layNames();
+  };
+  return { render, retryNames };
 };
 
 export { createPhotosSection };

@@ -7,12 +7,28 @@ import * as KonjakuDeep from "./deep.js";
 import { watchTheme } from "./watch-page.js";
 
 // 下地は 1 つで、覚えた枚を、読み物のどの地図も使う。使うときに作るので、場所が決まるまで読み始めない。画面の明暗が替わったら、出ている地図を描き直す
-const createLayBase = (basemap) => {
-  let base = null;
-  return () => {
-    if (base) return base;
-    watchTheme(() => { for (const map of document.querySelectorAll("konjaku-map")) map.recolor(); });
-    return (base = KonjakuBasemap.createBase(basemap));
+//   自前の描き方は、読み物のあとに届く。それまでは、描き手の無い下地を渡す。届くか、届かないと決まったら、描き手を入れて、出ている地図を描く
+const createBaseLayer = (basemap) => {
+  const showMaps = (act) => { for (const map of document.querySelectorAll("konjaku-map")) act(map); };
+  let base = null, isWatching = false;
+  const isSettled = () => !!globalThis.KonjakuBasemapVector || document.readyState === "complete";
+  const fill = () => {
+    if (!base || base.painters.length) return;
+    base.painters.push(...KonjakuBasemap.createBase(basemap).painters);
+    showMaps((map) => map.show({}));
+  };
+  return {
+    layBase() {
+      if (base) return base;
+      base = { zoom: KonjakuBasemap.ZOOM, painters: [] };
+      if (isSettled()) base.painters.push(...KonjakuBasemap.createBase(basemap).painters);
+      if (isWatching) return base;
+      isWatching = true;
+      watchTheme(() => showMaps((map) => map.recolor()));
+      if (!base.painters.length) { document.addEventListener("DOMContentLoaded", fill, { once: true }); addEventListener("load", fill, { once: true }); }   // 保存一覧では、片方が済んでいることがある
+      return base;
+    },
+    renewBase() { if (base?.painters.length) base = null; },   // 読めなかった下地を、はじめから読み直す
   };
 };
 
@@ -22,6 +38,7 @@ const createLayBase = (basemap) => {
  */
 const createDeepPage = ({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, elevations, basemap, ...parts }) => {
   const { answerPhotoHistory, answerBorder, answerLand } = KonjakuAnswerPoint.createLandAnswers({ landforms, landCovers, photos, keep, mergeRequests });
+  const { layBase, renewBase } = createBaseLayer(basemap);
   return KonjakuDeep.createDeepPage({
     ...parts,
     answerPoint: answerLand,   // 写真は一緒に頼まない。見出しのあとに、画面が自分で頼む
@@ -30,7 +47,8 @@ const createDeepPage = ({ landforms, landCovers, photos, keep, mergeRequests, re
     findNearbyMonuments: KonjakuFindNearby.createFindNearbyMonuments({ readMonuments }),
     answerLandArea: readLandArea,
     answerLandProfile: createAnswerLandProfile({ elevations, landforms }),
-    layBase: createLayBase(basemap),
+    layBase,
+    renewBase,
   });
 };
 

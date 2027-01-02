@@ -77,7 +77,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
   const nearSection = KonjakuNearSection.createNearSection(root, { layBase: parts.layBase, say, createMap });
   const groundSection = KonjakuGroundSection.createGroundSection(root, { fold });
-  const photosSection = createPhotosSection(root, { photoImages: parts.photoImages, readImage: parts.readImage, layBase: parts.layBase, meijiColors, say, createMap });
+  const photosSection = createPhotosSection(root, { photoImages: parts.photoImages, readImage: parts.readImage, layBase: parts.layBase, renewBase: parts.renewBase, meijiColors, say, createMap });
   const aroundSection = createAroundSection(root, { layBase: parts.layBase, meijiColors, say, fold, createMap });
   const heightSection = createHeightSection(root, { answerLandProfile: parts.answerLandProfile, layBase: parts.layBase, say, createMap });
   const whySection = KonjakuWhySection.createWhySection(root, { fold });
@@ -157,6 +157,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
         const changed = await retry();
         if (!root.isConnected) return;   // 保存一覧で、待つあいだに別の場所が選ばれた
         beforeDraw();
+        photosSection.retryNames();
         for (const { needs, render } of views) if (needs.some((name) => changed.includes(name))) render();
       },
     });

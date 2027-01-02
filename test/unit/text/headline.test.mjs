@@ -145,7 +145,7 @@ const SECTION_LEADS = {
   "past.names": "いまの地名を重ねる",
   "past.namesUnread": "いまの地名を、読み込めませんでした",
   "past.around": "明治期の、まわりのようす",
-  "past.note.strip": "押すと、左の枠に出ます。並びの絵は、どれも同じ場所、同じ広さです。",
+  "past.note.strip": "押すと、大きい枠に出ます。並びの絵は、どれも同じ場所、同じ広さです。",
   "past.note.pair": "2 枚とも、同じ場所、同じ広さです。",
   "area.sameAsHere.waterSurface": "まわり{size} も、{percent}% が水面でした",
   "area.sameAsHere.named": "まわり{size} も、{percent}% が {name} でした",
