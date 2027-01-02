@@ -40,6 +40,11 @@ export const CASES = [{
     must(await page.locator("[data-mode=c]").isVisible(), "触れているのに、無いボタンを外した");
     await page.mouse.move(x, y + 200); await page.mouse.up();
     must(!await page.locator("[data-mode=c]").isVisible() && await takeTold() === "", "外で離したことが、部品に届かない");
+    // 焦点の在るボタンを隠すと、ブラウザは焦点をどこにも置かない。隠す前に、残る先頭へ移す
+    await page.evaluate(() => bar.reset()); await page.focus("[data-mode=c]");
+    await page.evaluate(() => bar.setStates({ a: "shown", b: "shown", c: "gone" }));
+    const focused = await page.evaluate(() => document.activeElement.dataset.mode);
+    must(!await page.locator("[data-mode=c]").isVisible() && focused === "a", `焦点の在ったボタンが外れたあと、焦点が先頭に無い: ${focused}`);
     return `${Object.keys(places).join("・")}で離して 0 回`;
   },
 }];
