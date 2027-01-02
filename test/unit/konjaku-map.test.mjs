@@ -62,6 +62,8 @@ test("写真を見せているあいだだけ、出典を出す。絵が届く�
   assert.deepEqual(credit(), { label: "出典 国土地理院", href: tileCredit.href }); for (const tile of tiles()) map.arrive(tile, "failed");
   map.moveTo(AWAY); assert.deepEqual(credit(), { label: "出典 国土地理院", href: tileCredit.href });
   map.show({ photo: null }); assert.equal(credit(), null);
+  map.show({ base: { zoom: 16, painters: [() => ({ credit: { sentence: "下地", isProcessed: false }, getStatus: () => "ok", render() {}, dispose() {} })] } });
+  assert.deepEqual(credit(), { label: "出典 国土地理院", href: tileCredit.href }, "下地だけの地図");
 });
 
 test("端がタイルの境にちょうど重なると、1 対 1 は隣の列も頼み、広さを渡した形は頼まない", () => {

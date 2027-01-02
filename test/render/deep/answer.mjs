@@ -295,25 +295,6 @@ CASES.push(
 
 CASES.push(
   {
-    // **標高は、散歩中は出さないと決めてある**（`docs/adr/0059`）。
-    //   **帰宅後は前提が違う**（2026-08-29。Owner 判断）。**「なぜ液状化のリスクがあるのか」に直接効く。**
-    // **「ここ」の値は、1 点の値であることを、必ず言う**（まわりの高さではない）。
-    name: "深掘り画面は、ここを通る線の高さをグラフで出し、「ここ」は 1 点の値だと言う",
-    path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
-    async check(page) {
-      await waitFor(page, () => /1 点だけの値/.test(document.getElementById("heightNote").textContent) && document.querySelector("#heightGraph svg"), "高さのグラフ");
-      const r = await page.evaluate(() => {
-        const boxOf = (selector) => document.querySelector(selector).getBoundingClientRect(), map = boxOf("#heightMap"), line = boxOf("#heightMap .height__line");
-        return { note: document.getElementById("heightNote").textContent, graph: boxOf("#heightGraph svg").height, isInside: line.width > map.width * .8 && line.left >= map.left && line.right <= map.right,
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-      });
-      must(/「ここ」は -?[\d.]+m。この 1 点だけの値です/.test(r.note) && /東西の線/.test(r.note), `「ここ」の値か、どの線かを言っていない: ${r.note}`);
-      must(r.graph > 100 && r.isInside && r.overflow <= 0, `グラフが低いか、地図の線がはみ出ている: ${JSON.stringify(r)}`);
-      return r.note;
-    },
-  },
-
-  {
     // **本当に読んだのかを、読んだ人が確かめられるようにする**（β 版は出していた）。
     //   **読み物としては重いので、いちばん下に置く。**
     // **取れなかったものは、取れなかったと書く。****空欄にしない**（掟 §1）。

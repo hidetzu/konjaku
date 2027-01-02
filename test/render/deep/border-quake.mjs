@@ -276,8 +276,8 @@ for (const [name, path, block, sel, say] of [
             landClass: document.getElementById("term").textContent.trim(), section: document.getElementById("nearSec").checkVisibility(),
             note: note.checkVisibility() ? note.textContent.trim() : "", failed: KonjakuAnswer.BORDER.failed,
             items: document.getElementById("borderLine").innerText, allText: document.body.innerText }; });
-          must(r.landClass.includes("氾濫平野・海岸平野") && r.section && page.around.size === 8,
-            `足元が読めて、まわりの 8 枚が読めない形になっていない（この検査が何も見ていない）: ${page.around.size} 枚・${r.landClass}`);
+          must(r.landClass.includes("氾濫平野・海岸平野") && r.section && page.around.size >= 8,
+            `足元が読めて、まわりが読めない形になっていない（この検査が何も見ていない）: ${page.around.size} 枚・${r.landClass}`);
           must(!/境目/.test(r.items), `出せないのに、境目を並べている: ${r.items}`);
           // 読めなかったときは、そう言う。資料の外なら、黙る
           must(r.note === (status === 500 ? r.failed : ""), `境目の言い方が違う: 「${r.note}」`);

@@ -194,7 +194,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     }
     tiles = next;
     isDrawing = true;
-    try { draw({ tiles: [...tiles.values()], aimY, credit: toMapCredit({ hasPhoto: !!photo, hasColors: !!colors }), colors, painter, isWaterShown: wantsWater && !!painter?.water, stretch: stretch() }); } finally { isDrawing = false; }
+    try { draw({ tiles: [...tiles.values()], aimY, credit: toMapCredit({ hasPhoto: !!photo, hasColors: !!colors, hasBase: !!painter }), colors, painter, isWaterShown: wantsWater && !!painter?.water, stretch: stretch() }); } finally { isDrawing = false; }
     if (painter !== toldPainter) { toldPainter = painter; tellBase({ credit: painter?.credit ?? null, hasLabels: !!painter?.text }); }
     renderColors();
     report();

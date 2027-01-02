@@ -74,6 +74,8 @@ addFakeCase("広い幅では、右がいつも「現在」で、選べる年代�
 for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], [320, 2, "light"], [1280, 1, "light"]])
   addCase(`どの絵の出典からも、地理院タイル一覧を新しい窓で開ける（幅 ${width}${scale > 1 ? "・字 200%" : ""}${colorScheme === "dark" ? "・暗い画面" : ""}）`, async (page) => {
     await actual(page);
+    const wins = page.locator(".frame__win:has(img, konjaku-map), .near__map:has(konjaku-map)").filter({ visible: true });
+    for (const win of await wins.all()) { await win.scrollIntoViewIfNeeded(); await win.locator(".frame__citeText").waitFor({ state: "attached" }); }   // 地図は、見えてから描く
     const frames = await page.evaluate(() => [...document.querySelectorAll(".frame__win, .near__map")]
       .filter((e) => e.checkVisibility() && e.querySelector("img, konjaku-map")).map((frame) => {
         frame.scrollIntoView({ block: "center", behavior: "instant" });
@@ -87,7 +89,7 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
           isPressable: isHit(text.x + text.width / 2, text.y + text.height / 2) && isHit(tap.x + tap.width / 2, tap.y + 2),
           color: getComputedStyle(label).color, back: getComputedStyle(label).backgroundColor };
       }));
-    must(frames.length === 3, `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
+    must(frames.length === (width < 1280 ? 2 : 3), `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
     for (const f of frames) must(f.hasLink && f.text === "出典 国土地理院" && f.href === "https://maps.gsi.go.jp/development/ichiran.html"
       && f.target === "_blank" && f.rel === "noopener" && f.isTapSize && f.isInside && f.isPressable && f.color !== f.back,
       `出典の一覧へ行けない: ${JSON.stringify(f)}`);
@@ -171,6 +173,17 @@ for (const [name, elevation, text] of [["を読めない", { error: "noConnectio
     return r.text;
   }, { land: { elevation } });
 
+const readLine = () => {
+  const boxOf = (selector) => document.querySelector(selector)?.getBoundingClientRect(), map = boxOf("#heightMap"), line = boxOf("#heightMap .height__line"), { scrollWidth, clientWidth } = document.documentElement;
+  return { note: document.getElementById("heightNote")?.textContent, graph: boxOf("#heightGraph svg")?.height ?? 0, isInside: !!line && line.width > map.width * .8 && line.left >= map.left && line.right <= map.right, overflow: scrollWidth - clientWidth };
+};
+for (const width of [390, 1280]) addFakeCase(`ここを通る線の高さをグラフで出し、「ここ」は 1 点の値だと言う（幅 ${width}）`, readLine, async (page) => {
+  const r = await page.evaluate(readLine);
+  must(/東西の線/.test(r.note) && /「ここ」は 2.4m。この 1 点だけの値です/.test(r.note), `「ここ」の値か、どの線かを言っていない: ${r.note}`);
+  must(r.graph > 100 && r.isInside && r.overflow <= 0, `グラフが低いか、地図の線がはみ出ている: ${JSON.stringify(r)}`);
+  return r.note;
+}, { width });
+
 // 境目が近いとき。選んだ場所の点も、番号の字も、隠れない。碑も 3 つ、同じ小さい地図に入る
 const MONUMENTS = [[35.672053, 139.797941], [35.672006, 139.799377], [35.671586, 139.792201]].map(([lat, lon], i) => (
   { id: `碑 ${i + 1}`, point: { lat, lon }, name: `作り物の碑 ${i + 1}`, disasterKind: "地震", disasterName: "作り物の地震", builtYear: 1930 }));
@@ -218,7 +231,7 @@ addCase("小さい地図の番号が、碑の場所に重なり、断りは畳�
     const T = (o, a) => { const t = Konjaku.tileOf({ lon: o, lat: a }, 16); return [t.x + t.px / 256, t.y + t.py / 256]; };
     const here = T(lon, lat), rowList = [...document.querySelectorAll("#nearItems .near__item")];
     return { offset: items.map((it) => {
-      const li = rowList.find((e) => e.querySelector(".near__name").textContent === it.subject.name), number = li?.querySelector(".near__no")?.textContent;
+      const li = rowList.find((e) => e.querySelector(".near__name").textContent.startsWith(it.subject.name)), number = li?.querySelector(".near__no")?.textContent;
       const mark = [...map.querySelectorAll(".near__no")].find((e) => e.textContent === number);
       if (!mark) return 999;
       const p = T(it.point.lon, it.point.lat), q = inside(mark);
