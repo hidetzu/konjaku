@@ -225,3 +225,19 @@ test("触れているあいだに着いたあとも、引けば指に付いて�
   glide(100, 0); assert.deepEqual([seen(), waitingFrames()], [[180, 0], 0]);
   hand.move(at(40, 10)); assert.deepEqual(seen(), [170, 0]);
 });
+
+test("矢印キー: 押すたびに同じ幅だけ動き、最後の 1 つを離したときだけ、引き終わりになる。ほかのキーは受けない", () => {
+  const { hand, center, calls } = setUp(), press = (key, hasModifier = false) => hand.pressKey(key, { hasModifier });
+  assert.deepEqual([press("ArrowRight"), press("ArrowRight"), press("ArrowDown"), press("a"), press("ArrowUp", true)], [true, true, true, false, false]);
+  assert.deepEqual([center(), calls()], [[64, 32], ["待たせる", "描く", "待たせる", "描く", "待たせる", "描く"]]);
+  hand.releaseKey("ArrowRight"); hand.releaseKey("a"); assert.deepEqual(calls(), []);
+  hand.releaseKey("ArrowDown"); assert.deepEqual(calls(), ["引き終わり"]);
+  press("ArrowLeft"); press("ArrowUp"); calls(); hand.releaseKeys(); hand.releaseKeys(); assert.deepEqual(calls(), ["引き終わり"]);
+});
+
+test("すべっている途中に矢印キーを押すと、見えている所から動く", () => {
+  const { hand, center, seen, glide, wait } = setUp();
+  glide(100, 0); wait(100); const [x] = seen();
+  hand.pressKey("ArrowRight", { hasModifier: false });
+  near(center(), [x + 32, 0], "止まった所からでない");
+});

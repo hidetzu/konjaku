@@ -2,21 +2,26 @@
 //   何枚届いたかを数で知らせる。答え、見かた、絵の住所、下地の描き方、色の意味、画面の幅は知らない。id を持たず、1 画面に何枚も置ける。
 //   中は 2 つ。振る舞い（何を敷くか、どの返事を数えるか。DOM を知らない）と、要素（DOM に触るのはここだけ。決めない）。
 //   readonly は、利用者のクリック・指・矢印キーで動かない形。指はブラウザに任せ、ページの送りを止めない。画面からの頼みは効く。
-//   いまは、この形だけ。readonly の無い形の操作は、まだ無い。
+//   readonly の無い形は、操作の部品（createHand）を渡されたときだけ、指・マウス・矢印キーで動く。押した所へは自分では行かず、どこを押したかを知らせる。
+//   聞くのは自分への操作だけ。2 本目の指がほかの物に触れたことは、画面が releaseTouch で伝える。
 //
-// 使い方: 画面の初めに defineMap() を 1 回呼ぶ。大きさは、画面の CSS が決める。器を測って合わせ、替わったら敷き直す。頼むのはメソッド、知らせるのはイベント
+// 使い方: 画面の初めに defineMap() を 1 回呼ぶ。動かせる地図では、touch-action も画面の CSS が決め、矢印キーを受けるときだけ tabindex を付ける。大きさは、画面の CSS が決める。器を測って合わせ、替わったら敷き直す。頼むのはメソッド、知らせるのはイベント
 // 環境: import は、ブラウザと Node。defineMap は、ブラウザだけ
 
 import * as KonjakuBounds from "../domain/point/bounds.js";
 import * as KonjakuGeo from "../domain/point/geo.js";
+import { createPoint } from "../domain/point/point.js";
 import { toMapCredit } from "../text/map-credit.js";
-import { centerWindow, layTiles, pixelAt } from "./map-range.js";
+import { centerWindow, layTiles } from "./map-range.js";
 
 /**
  * @typedef {{ lon: number, lat: number }} Point
  * @typedef {{ key: string, zoom: number, urlAt: (zoom: number, x: number, y: number) => string }} Photo  key は、どの写真か。同じ場所でも、key が違えば別の絵
  * @typedef {{ width: number, height: number }} Size
  * @typedef {{ aimY: number | null, coveredTop?: number }} Aim  aimY は、印の高さ（上の端から px）。null なら、縦の真ん中。coveredTop は、上から隠れている高さ。そこに掛かる名は、下地が出さない
+ * @typedef {Partial<Aim> & { isSliding?: boolean }} Move  isSliding は、いま見えている所から、すべって行くか。指で触れているあいだは、すべらずに着く
+ * @typedef {{ left: number, top: number, w: number, h: number, z: number, coveredTop: number }} MapView  いま見えている範囲（縮尺 z の画素）。すべっている途中は、途中の所
+ * @typedef {{ x: number, y: number, point: Point }} Press  押した所。x・y は、器の左上から（px）
  * @typedef {"pending" | "loaded" | "failed"} Arrival
  * @typedef {{ x: number, y: number, url: string, left: string, top: string, width: string, height: string, arrival: Arrival }} Tile
  * @typedef {{ left: number, top: number, w: number, h: number, z: number, coveredTop: number, photoMode: boolean, scale: number }} Range  映っている所（縮尺 z の画素）。coveredTop は、上から隠れている高さ。photoMode は、写真の下に居る。scale は、このあと器に合わせて伸ばす倍率。描き手は、その分だけ細かく描く（置く所と大きさは、伸ばす前のまま）
@@ -78,26 +83,43 @@ const layStretched = (frame, zoom) => layTiles(frame, zoom).map(({ x, y, left, t
  * @param {{ begin: (frame: Frame | null) => void, add: (image: unknown, left: number, top: number) => void, paint: (paint: Paint, area: { left: number, top: number, right: number, bottom: number }, locate: (point: Point) => { x: number, y: number }) => void, measureUncolored: () => number }} [ports.canvas]
  *   土地の色を描く所。begin は、前の色を消して始める。null なら、しまう。area と locate は、映っている所の左上から見た、1 枚の四角と、点の位置。paint が投げたら、その四角を空に戻して、投げ直す
  * @param {(detail: ColorsArrive) => void} [ports.tellColors]
+ * @param {((ports: { moveCenter: (distance: { x: number, y: number }) => void, redraw: () => void, hold: () => void, resume: () => void, endDrag: () => void }) => import("./hand.js").HandState) | null} [ports.createHand]  地図に触る手を作る。無ければ、利用者の操作では動かない
+ * @param {(name: "press" | "move-end" | "hold" | "resume" | "range-change", detail?: Press | MapView) => void} [ports.tellMove]
  */
-const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = { begin() {}, add() {}, paint() {}, measureUncolored: () => 1 }, tellColors = () => {} }) => {
+const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = { begin() {}, add() {}, paint() {}, measureUncolored: () => 1 }, tellColors = () => {}, createHand = null, tellMove = () => {} }) => {
   let center = null, photo = null, span = null, aimY = null, size = { width: 0, height: 0 };   // size は、いま敷いてある大きさ
   let tiles = new Map(), isRunning = false, isDrawing = false, isPainting = false;
   let base = null, painter = null, toldPainter = null, painterIndex = 0, coveredTop = 0, wantsWater = false, markNames = [];
   let colors = null, coloredPlace = null, coloring = new AbortController(), colorErrorCodes = [], isColored = false;   // coloredPlace は、いま塗ってある資料と所。isColored は、そこを塗り終えたか。colorErrorCodes は、そこで読めなかったわけ
   // painterIndex は、外して付け直しても戻さない。読めなかった描き手を、もう一度は試さない
 
-  // 1 対 1 で映っている所。隠れていて測れないあいだは null
-  const findFrame = (zoom) => {
-    if (!center || !size.width || !size.height) return null;
-    const { x, y } = KonjakuGeo.position(center, zoom);
-    return { left: x * TILE - size.width / 2, top: y * TILE - (aimY ?? size.height / 2), ...size };
+  let hand = null, touchId = null, toldRange = null;   // touchId は、触れている 1 本
+
+  // center は、真ん中の場所の、世界の中の位置（縮尺 0 のタイルの番号）。すべっている途中は、着く所。見えている所は、残りの分だけずれる
+  const operatedZoom = () => (base ?? photo ?? colors)?.zoom ?? null;
+  const moveCenter = ({ x, y }) => { const zoom = operatedZoom(); if (zoom === null) return; const width = TILE * 2 ** zoom; center = { x: center.x + x / width, y: center.y + y / width }; };
+  const seenAt = (zoom) => {
+    const width = 2 ** zoom, { x, y } = hand?.offset() ?? { x: 0, y: 0 }, scale = TILE * 2 ** ((operatedZoom() ?? zoom) - zoom);
+    return { x: center.x * width + x / scale, y: center.y * width + y / scale };
   };
+  const pixelAt = (zoom) => { const { x, y } = seenAt(zoom); return { x: Math.floor(x * TILE), y: Math.floor(y * TILE) }; };
+  // 1 対 1 で映っている所。隠れていて測れないあいだは null
+  const findFrame = (zoom, { width, height } = size) => {
+    if (!center || !width || !height) return null;
+    const { x, y } = seenAt(zoom);
+    return { left: x * TILE - width / 2, top: y * TILE - (aimY ?? height / 2), width, height };
+  };
+  const findRange = () => {
+    const zoom = operatedZoom(), frame = zoom === null || span ? null : findFrame(zoom, measure());
+    return frame && { left: frame.left, top: frame.top, w: frame.width, h: frame.height, z: zoom, coveredTop };
+  };
+  const toPoint = ({ x, y }) => createPoint({ lon: Math.max(-180, Math.min(180, KonjakuGeo.longitude(x, 0))), lat: KonjakuGeo.latitude(y, 0) });   // 世界の端より外へ動いていたら、端で止める
   // 映っている所。広さを渡した地図では、器の大きさによらず、その広さ
-  const findWindow = (zoom) => (span ? size.width && size.height && center ? centerWindow(pixelAt(center, zoom), span) : null : findFrame(zoom));
+  const findWindow = (zoom) => (span ? size.width && size.height && center ? centerWindow(pixelAt(zoom), span) : null : findFrame(zoom));
   const stretch = () => (span ? { ...span, x: size.width / span.width, y: size.height / span.height } : null);
   const place = () => {
     if (!photo || !center) return [];
-    if (span) return layStretched(centerWindow(pixelAt(center, photo.zoom), span), photo.zoom);
+    if (span) return layStretched(centerWindow(pixelAt(photo.zoom), span), photo.zoom);
     const frame = findFrame(photo.zoom);
     return frame ? layActualSize(frame) : [];
   };
@@ -163,7 +185,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
   };
   const findColorFrame = () => {
     if (!colors || !center) return null;
-    if (span) return { ...centerWindow(pixelAt(center, colors.zoom), span), zoom: colors.zoom };
+    if (span) return { ...centerWindow(pixelAt(colors.zoom), span), zoom: colors.zoom };
     const frame = findFrame(colors.zoom);
     return frame && { ...frame, left: alignPixel(frame.left), top: alignPixel(frame.top), zoom: colors.zoom };
   };
@@ -179,7 +201,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
   const report = () => {
     if (!photo || !center) return;
     const all = [...tiles.values()], count = (arrival) => all.filter((tile) => tile.arrival === arrival).length;
-    const at = KonjakuGeo.position(center, photo.zoom), x = Math.floor(at.x), y = Math.floor(at.y);
+    const at = seenAt(photo.zoom), x = Math.floor(at.x), y = Math.floor(at.y);
     tell({ key: photo.key, loaded: count("loaded"), failed: count("failed"), total: all.length,
       center: all.find((tile) => tile.x === x && tile.y === y)?.arrival ?? "pending" });
   };
@@ -198,11 +220,54 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     if (painter !== toldPainter) { toldPainter = painter; tellBase({ credit: painter?.credit ?? null, hasLabels: !!painter?.text }); }
     renderColors();
     report();
+    const range = hand && findRange(), told = JSON.stringify(range);
+    if (range && told !== toldRange) { toldRange = told; tellMove("range-change", range); }
+  };
+  // 印の高さが替わっても、すべっている途中の地面はとばさない
+  const setAim = (next) => {
+    const heightOf = (y) => y ?? size.height / 2;
+    hand?.shift(heightOf(next.aimY) - heightOf(aimY));
+    ({ aimY, coveredTop = 0 } = next);
   };
 
   return {
-    /** 真ん中の場所。印の高さも一緒に替わるなら、1 回で渡す。分けると、あいだの所の絵まで頼む。 @param {Point} point @param {Aim} [aim] */
-    moveTo(point, aim = { aimY, coveredTop }) { center = point; ({ aimY, coveredTop = 0 } = aim); sync(); },
+    /** 真ん中の場所。印の高さも一緒に替わるなら、1 回で渡す。分けると、あいだの所の絵まで頼む。 @param {Point} point @param {Move} [move] */
+    moveTo(point, { isSliding = false, ...aim } = {}) {
+      const canSlide = isSliding && center && operatedZoom() !== null;
+      if (canSlide) hand?.settle();
+      const before = center, width = TILE * 2 ** operatedZoom();
+      center = KonjakuGeo.position(point, 0);
+      hand?.drop();
+      if (canSlide) hand?.glideTo({ x: (before.x - center.x) * width, y: (before.y - center.y) * width });
+      if (aim.aimY !== undefined) setAim(aim);
+      sync();
+    },
+    /** 印の高さと、上から隠れている高さだけを替える。 @param {Aim} aim */
+    setAim(aim) { setAim(aim); sync(); },
+    /** 真ん中の場所。すべっている途中は、着く所。まだ無ければ null。 @returns {Point | null} */
+    getCenter: () => center && toPoint(center),
+    /** いま見えている範囲。まだ何も見せていないか、測れないか、広さを渡した地図なら null。 @returns {MapView | null} */
+    getRange: findRange,
+
+    /** 指かマウスで触れた。 @param {import("./hand.js").Pointer} pointer */
+    press(pointer) { if (hand && center && operatedZoom() !== null) { touchId = pointer.pointerId; hand.press(pointer); } },
+    /** @param {import("./hand.js").Pointer} pointer */
+    drag(pointer) { hand?.move(pointer); },
+    /** 離した。引いていなければ、押した所を知らせる。x・y は、器の左上から。 @param {import("./hand.js").Pointer} pointer @param {{ x: number, y: number }} at */
+    release(pointer, { x, y }) {
+      if (pointer.pointerId === touchId) touchId = null;
+      if (!hand?.release(pointer)) return;
+      const range = findRange();
+      if (!range) return;   // 触れているあいだに、しまわれたか隠れた
+      const { left, top, z } = range, width = TILE * 2 ** z;
+      tellMove("press", { x, y, point: toPoint({ x: (left + x) / width, y: (top + y) / width }) });
+    },
+    /** 触れている 1 本を終わらせる。押したことにはしない。引いていたら、そこで引き終わる。id を渡すと、その 1 本のときだけ。 @param {number} [id] */
+    releaseTouch(id = touchId) { if (id === touchId) { touchId = null; hand?.stop(); } },
+    /** 矢印キー。返すのは、地図を動かしたか。 @param {string} key @param {{ hasModifier: boolean }} options */
+    pressKey: (key, options) => !!hand && !!center && operatedZoom() !== null && hand.pressKey(key, options),
+    releaseKey(key) { hand?.releaseKey(key); },
+    releaseKeys() { hand?.releaseKeys(); },
     /** 何を見せるか。渡した物だけが替わる。null なら、しまう。 @param {{ photo?: Photo | null, colors?: Colors | null, span?: Size | null, base?: Base | null }} next */
     show(next) {
       const before = base;
@@ -231,9 +296,13 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
       if (!isDrawing) report();
     },
     /** 画面に付いた。付く前に頼まれた物も、ここから敷く。 */
-    start() { isRunning = true; sync(); },
+    start() {
+      isRunning = true; toldRange = null;
+      hand = createHand?.({ moveCenter, redraw: sync, hold: () => tellMove("hold"), resume: () => tellMove("resume"), endDrag: () => tellMove("move-end") }) ?? null;
+      sync();
+    },
     /** 画面から外れた。敷いた絵は捨てる。頼まれたことは覚えていて、付け直したら敷き直す。 */
-    stop() { isRunning = false; tiles = new Map(); dropPainter(); coloring.abort(); coloredPlace = null; isColored = false; },
+    stop() { isRunning = false; hand?.drop(); hand = null; touchId = null; tiles = new Map(); dropPainter(); coloring.abort(); coloredPlace = null; isColored = false; },
   };
 };
 
@@ -280,8 +349,16 @@ const measureClear = (context) => {
  *   photo-arrive    頼んだときと、1 枚の返事のたびに出る。detail は PhotoArrive
  *   colors-arrive   土地の色を読み始めたときと、映っている所の全部の返事がそろったときに出る。detail は ColorsArrive
  *   base-change     下地を出した、次の描き方に替えた、しまった。detail は BaseChange
+ *  ここから下は、動かせる地図だけ
+ *   range-change    見えている範囲が替わった。detail は MapView
+ *   press           引かずに、押して離した。detail は Press
+ *   move-end        引き終わったか、押していた矢印キーを全部離した
+ *   hold            すべっている途中で触られたか、矢印キーで動き始めた
+ *   resume          触ったあと引かずに離して、すべりの続きへ戻った
+ * 付く印: data-sliding は、すべりが残っているあいだ。data-keys は、矢印キーで動かしてから、焦点が外れるか押すまで
+ * @param {{ createHand?: typeof import("./hand.js").createHand | null }} [ports]  動かせる地図を置く画面だけが渡す
  */
-const defineMap = () => {
+const defineMap = ({ createHand = null } = {}) => {
   if (customElements.get(TAG)) return;
   customElements.define(TAG, class extends HTMLElement {
     #images = new Map();
@@ -302,7 +379,11 @@ const defineMap = () => {
       tellColors: (detail) => this.dispatchEvent(new CustomEvent("colors-arrive", { detail })),
       canvas: { begin: (frame) => this.#beginColors(frame), add: (...part) => this.#addColor((context) => context.drawImage(...part)),
         paint: (paint, area, locate) => this.#addColor((context, scale) => paintInside(context, scale, paint, area, locate)),
-        measureUncolored: () => measureClear(this.#colorContext) } });
+        measureUncolored: () => measureClear(this.#colorContext) },
+      createHand: createHand && ((ports) => (this.hasAttribute("readonly") ? null : createHand({ ...ports,
+        now: () => performance.now(), requestFrame: (run) => requestAnimationFrame(run), cancelFrame: (frame) => cancelAnimationFrame(frame),
+        showSliding: (isSliding) => { this.toggleAttribute("data-sliding", isSliding); } }))),
+      tellMove: (name, detail) => this.dispatchEvent(new CustomEvent(name, { detail })) });
 
     connectedCallback() {
       const label = this.getAttribute("label"), whole = "position:absolute;inset:0";
@@ -321,6 +402,27 @@ const defineMap = () => {
       this.#sizes = new ResizeObserver(() => this.#behavior.resize());
       this.#sizes.observe(this);
       this.#behavior.start();
+      if (createHand && !this.hasAttribute("readonly")) this.#listenToMoves(this.#listening.signal);
+    }
+    #listenToMoves(signal) {
+      const behavior = this.#behavior, listen = (name, run) => this.addEventListener(name, run, { signal });
+      this.#boxes[0].style.pointerEvents = "none";   // 絵が押しを受けると、マウスで引いたときに、ブラウザが画像のドラッグとして取り上げる
+      listen("pointerdown", (event) => {
+        delete this.dataset.keys;
+        if (!event.isPrimary) { behavior.releaseTouch(); return; }   // 2 本目は、つまむ操作
+        if (event.button !== 0) return;
+        this.setPointerCapture(event.pointerId);
+        behavior.press(event);
+      });
+      listen("pointermove", (event) => behavior.drag(event));
+      listen("pointerup", (event) => { const { left, top } = this.getBoundingClientRect(); behavior.release(event, { x: event.clientX - left, y: event.clientY - top }); });
+      listen("pointercancel", ({ pointerId }) => behavior.releaseTouch(pointerId));
+      listen("keydown", (event) => {
+        if (event.target !== this || !behavior.pressKey(event.key, { hasModifier: event.ctrlKey || event.altKey || event.metaKey })) return;
+        event.preventDefault(); this.dataset.keys = "";
+      });
+      listen("keyup", ({ key }) => behavior.releaseKey(key));
+      listen("blur", () => { delete this.dataset.keys; behavior.releaseKeys(); });
     }
     disconnectedCallback() {
       this.#listening.abort(); this.#sizes.disconnect(); this.#behavior.stop(); this.#coloring = null;
@@ -328,8 +430,16 @@ const defineMap = () => {
       this.#images.clear();
     }
 
-    /** 真ん中の場所と、印の高さ。高さは、渡さなければ、前のまま。初めは縦の真ん中。span を渡した地図では、いつも真ん中。 @param {Point} point @param {Aim} [aim] */
-    moveTo(point, aim) { this.#behavior.moveTo(point, aim); }
+    /** 真ん中の場所と、印の高さ。高さは、渡さなければ、前のまま。初めは縦の真ん中。span を渡した地図では、いつも真ん中。 @param {Point} point @param {Move} [move] */
+    moveTo(point, move) { this.#behavior.moveTo(point, move); }
+    /** 印の高さと、上から隠れている高さだけを替える。 @param {Aim} aim */
+    setAim(aim) { this.#behavior.setAim(aim); }
+    /** 真ん中の場所。すべっている途中は、着く所。まだ無ければ null。 */
+    getCenter() { return this.#behavior.getCenter(); }
+    /** いま見えている範囲（MapView）。まだ何も見せていないか、測れないなら null。 */
+    getRange() { return this.#behavior.getRange(); }
+    /** 触れている 1 本を終わらせる。2 本目の指が、地図の外の物に触れたときに、画面が呼ぶ。 */
+    releaseTouch() { this.#behavior.releaseTouch(); }
     /** 何を見せるか。渡した物だけが替わる。span を渡すと、その広さ（タイルの画素）を器に合わせて伸ばす。無ければ 1 対 1。下地は、字も一緒に伸びる。 @param {{ photo?: Photo | null, colors?: Colors | null, span?: Size | null, base?: Base | null }} next */
     show(next) { this.#behavior.show(next); }
     /** 下地の水を、面に重ねた色の上に出すか。 @param {boolean} isShown */
