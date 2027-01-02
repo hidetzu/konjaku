@@ -296,6 +296,21 @@ CASES.push(withFakeLand({ places: PLACES, townName: "偽物町" }, {
   },
 }));
 
+for (const [name, saved, expected] of [["くわしく画面を開くと、文の言うとおり、町の名前を国土地理院へ 1 回だけ頼む", [placeB], { shown: "偽物町", asked: 1 }],
+  ["保存した場所をくわしく画面で開くと、残した名前を出し、町の名前を外へ頼まない", [placeA, placeB], { shown: placeA.name, asked: 0 }]])
+  CASES.push(withFakeLand(SAVED_LAND, {
+    name, path: `/deep?ll=${placeA.lat},${placeA.lon}`, origin: NEXT_BASE, viewport: SP,
+    async setup(page) { page.sent = watchSent(page); await put(page, saved); },
+    async check(page, _requests, replies) {
+      await readingShown(page); await replies.waitForEnd();
+      const shown = await waitUntil(() => page.evaluate(() => document.getElementById("place").textContent), (text) => text === expected.shown, { label: "町の名前" });
+      const asked = page.sent.outside().map((one) => new URL(one.url())).filter(({ pathname }) => pathname.includes("LonLatToAddress"));
+      must(asked.length === expected.asked && asked.every(({ hostname }) => /(^|\.)gsi\.go\.jp$/.test(hostname)), `町の名前を頼んだ回数か相手が違う: ${asked}`);
+      must((await readSentence(page)).alsoSaved, "くわしく見ると町の名前を調べることを、文が言っていない");
+      return `${shown} ／ ${asked.length} 回`;
+    },
+  }));
+
 CASES.push(withFakeLand({ places: PLACES, addresses: { [words]: [] } }, {
   name: "検索の言葉は、入れただけでは頼まず、決めたら 1 回だけ頼む", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
   async check(page, _requests, replies) {
