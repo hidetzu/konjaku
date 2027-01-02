@@ -244,9 +244,9 @@ test("高さ: 南北は、押されてから頼む。待つあいだに東西へ
   waiting[0].onHeights(hill.early); waiting[0].done(hill.found); await settle();
   assert.deepEqual([lead(), pressed()], ["東西 1.4km は、ほぼ平らです", "true,false"]);
   press("heightNorthSouth"); render({ point: OTHER, profile: flat.found, elevation: here(2) });
-  waiting[1].done(hill.found); await settle();
-  assert.deepEqual([lead(), pressed()], ["東西 1.4km は、ほぼ平らです", "true,false"]);
   press("heightNorthSouth"); assert.equal(waiting[2].point, OTHER);
+  waiting[1].done(hill.found); await settle();
+  assert.deepEqual([lead(), pressed()], ["東西 1.4km は、ほぼ平らです", "true,false"], "前の場所の南北が出た");
   waiting[2].done(hill.found); await settle();
   assert.equal(lead(), "北へ 200m ほどで、地面が高くなります"); assert.match(note(), /南北の線/);
   press("heightEastWest"); press("heightNorthSouth"); assert.equal(waiting.length, 3, "読めている南北を、また頼んだ");
