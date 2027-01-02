@@ -10,6 +10,7 @@ import { createBoundsAround } from "../../../public/domain/point/bounds.js";
 import { createHeightSection } from "../../../public/pages/deep/height.js";
 import { createJumpRows } from "../../../public/pages/deep/jump.js";
 import { createNearSection } from "../../../public/pages/deep/near.js";
+import { createReadingWidth } from "../../../public/pages/deep/reading-width.js";
 import { createAnswerLandProfile } from "../../../public/application/land/land-profile-graph.js";
 import { createAnswer } from "../../../public/domain/answer.js";
 import { createNearbyItem } from "../../../public/domain/nearby/nearby.js";
@@ -43,9 +44,12 @@ class FakeElement {
 globalThis.matchMedia = () => ({ matches: true });
 globalThis.document = { createElement: () => new FakeElement() };
 globalThis.getComputedStyle = () => ({ fontSize: "16px" });
+globalThis.requestAnimationFrame = (draw) => draw();
 globalThis.customElements = { get: () => true };   // 部品は、もう登録してある
 /** width は、読み物の幅（px） */
 const createRoot = (width = 0) => { const parts = {}; return { parts, clientWidth: width, ownerDocument: {}, querySelector: (selector) => (parts[selector] ??= new FakeElement()) }; };
+// 幅を替えると、見張っている側へ知らせる、偽の幅
+const createWidth = (root) => { let notify = null; return { readingWidth: createReadingWidth(root, { watchSize: (_root, changed) => { notify = changed; } }), resize: (width) => { root.clientWidth = width; notify(); } }; };
 const say = (element, text) => { element.textContent = text; element.hidden = !text; };
 
 const POINT = { lon: 139.7967, lat: 35.6553 };
@@ -198,10 +202,10 @@ const readLine = (heightAt, landform = "terrace") => {
 const here = (value) => ({ ok: true, state: "ok", value, evidence: { source: "10mメッシュ" } });
 
 const openHeight = (width = WIDE) => {
-  const root = createRoot(width), waiting = [], at = (id) => root.querySelector(`#${id}`);
-  const section = createHeightSection(root, { answerLandProfile: (point, options) => new Promise((done, fail) => { waiting.push({ point, ...options, done, fail }); }), layBase: () => BASE, say, createMap });
+  const root = createRoot(width), { readingWidth, resize } = createWidth(root), waiting = [], at = (id) => root.querySelector(`#${id}`);
+  const section = createHeightSection(root, { answerLandProfile: (point, options) => new Promise((done, fail) => { waiting.push({ point, ...options, done, fail }); }), layBase: () => BASE, readingWidth, say, createMap });
   const settle = () => new Promise(setImmediate);
-  return { ...section, at, waiting, settle, note: () => at("heightNote").textContent, lead: () => at("heightLead").textContent, map: () => at("heightMap").children[0], label: () => at("heightGraph").given?.label,
+  return { ...section, at, waiting, resize, settle, note: () => at("heightNote").textContent, lead: () => at("heightLead").textContent, map: () => at("heightMap").children[0], label: () => at("heightGraph").given?.label,
     press: (id) => at(id).click(), pressed: () => ["heightEastWest", "heightNorthSouth"].map((id) => at(id).attributes["aria-pressed"]).join() };
 };
 const flat = await readLine(() => 2), hill = await readLine((x) => (x < 900 ? 2 : x > 1000 ? 10 : 2 + (x - 900) * .08));
@@ -283,21 +287,47 @@ test("高さの地図: 狭ければ横長、広ければ四角。どちらの向
   }
 });
 
+test("高さの地図: 幅が替わって形が替わるときだけ、作り直す", () => {
+  const { render, resize, map } = openHeight(NARROW); render({ point: POINT, profile: flat.found, elevation: here(2) });
+  const first = map(); resize(NARROW + 40); assert.equal(map(), first);
+  resize(WIDE); assert.ok(map() !== first && map().given.span.width === map().given.span.height, JSON.stringify(map().given.span));
+});
+
 const monumentAt = (name, meters) => createNearbyItem("monument", { id: name, name, point: { lon: POINT.lon, lat: POINT.lat + meters / 111320 }, disasterName: "高潮", disasterKind: "高潮", builtYear: 1794 }, POINT);
 const border = createAnswer({ value: { point: { lon: POINT.lon, lat: POINT.lat + .0009 }, displacement: { distance: 100, direction: "N" }, from: { key: "formerWater" }, to: { key: "waterBody" } } });
 const openNear = (width = WIDE) => {
-  const root = createRoot(width), section = createNearSection(root, { layBase: () => BASE, say, createMap }), at = (id) => root.querySelector(`#${id}`);
+  const root = createRoot(width), { readingWidth, resize } = createWidth(root), section = createNearSection(root, { layBase: () => BASE, readingWidth, say, createMap }), at = (id) => root.querySelector(`#${id}`);
   const render = (monuments, given = {}) => section.renderPlaces({ point: POINT, border, monuments: { ...createAnswer(monuments), asOf: "2026-08-31" }, radius: 5000, isLandformUnread: false, ...given });
-  return { render, at, map: () => at("nearMap").children, marks: () => at("nearMap").children.filter(({ className }) => className === "near__no").map(({ textContent }) => textContent).join(), names: () => at("nearItems").children.map(({ children }) => children.at(-1).children[0].textContent).join() };
+  return { render, resize, at, map: () => at("nearMap").children, marks: () => at("nearMap").children.filter(({ className }) => className === "near__no").map(({ textContent }) => textContent).join(), names: () => at("nearItems").children.map(({ children }) => children.at(-1).children[0].textContent).join() };
 };
 
-test("近く: 地図は、いちばん近い碑が入るときだけ。引いたら、下地も 1 段引く。狭い幅では出さず、一覧は出す", () => {
+test("近く: 地図は、いちばん近い碑が入るときだけ。引いたら、下地も 1 段引く。入らなくても、一覧は出す", () => {
   const { render, at, map, marks, names } = openNear();
   for (const [meters, zoom] of [[500, 16], [1500, 15]]) { render({ value: [monumentAt("碑", meters)] }); assert.deepEqual([at("nearMap").hidden, map()[0].given.base.zoom, marks()], [false, zoom, "境,1"]); }
   render({ value: [monumentAt("遠い碑", 4000)] });
   assert.deepEqual([at("nearMap").hidden, map().length, names(), at("nearLead").textContent], [true, 0, "遠い碑", "いちばん近い碑は、北へ 4.0km の「遠い碑」"]);
-  const narrow = openNear(NARROW); narrow.render({ value: [monumentAt("碑", 500)] });
-  assert.deepEqual([narrow.at("nearMap").hidden, narrow.names()], [true, "碑"]);
+});
+
+test("近く: 狭い幅では、横 4・縦 3 の地図に、遠い碑も全部が入るまで引く。一覧にも番号を付ける", () => {
+  const { render, at, map, marks } = openNear(NARROW); render({ value: [monumentAt("碑", 500), monumentAt("遠い碑", 4000)] });
+  const { span, base } = map()[0].given;
+  assert.deepEqual([at("nearMap").hidden, span.width / span.height, at("nearMap").style.aspectRatio, base.zoom, marks()], [false, 4 / 3, `${span.width} / ${span.height}`, 13, "境,1,2"]);
+  assert.deepEqual(at("nearItems").children.map(({ children: [first] }) => String(first.textContent)), ["1", "2"]);
+});
+
+test("近く: 幅が替わったら、形に合わせて描き直す。形が同じなら、地図は残し、印だけを置き直す", () => {
+  const { render, resize, at, map, marks } = openNear(NARROW); render({ value: [monumentAt("碑", 500)] });
+  const small = map()[0]; resize(NARROW + 40);
+  assert.equal(map()[0], small); assert.equal(marks(), "境,1");
+  resize(WIDE); const wide = map()[0];
+  assert.ok(wide !== small && wide.given.span.width > wide.given.span.height * 2, JSON.stringify(wide.given.span)); assert.deepEqual([map().filter((one) => one.given).length, marks()], [1, "境,1"]);
+  resize(NARROW); assert.deepEqual([map()[0].given.span, at("nearItems").children.length], [small.given.span, 1]);
+});
+
+test("近く: しまってあるあいだと、器が見えないあいだは、幅が替わっても描き直さない", () => {
+  const { render, resize, at, map } = openNear(NARROW); render({ value: [monumentAt("碑", 500)] });
+  const first = map()[0]; resize(0); assert.equal(map()[0], first);
+  at("nearSec").hidden = true; resize(WIDE); assert.deepEqual([map()[0], at("nearSec").hidden], [first, true]);
 });
 
 test("近く: 一覧の番号は、地図に入った碑にだけ付ける", () => {

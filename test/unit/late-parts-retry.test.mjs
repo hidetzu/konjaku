@@ -60,7 +60,7 @@ const openNearby = async (missing) => {
       if (/\.(js|json)$/.test(file) && !deliver(file)) throw new TypeError("届かない");
       return new Response(readPublic(file));
     },
-    URL, importModule, AbortSignal, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => createStub(), MutationObserver: class { observe() {} }, getComputedStyle: () => createStub(),
+    URL, importModule, AbortSignal, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => createStub(), MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} }, getComputedStyle: () => createStub(),
   });
   const { createLateSource } = page.KonjakuStatic, readOutside = page.KonjakuOutsideReader.createOutsideReader({ fetch: page.fetch, timeoutMs: 8000 }).read;
   const nearby = page.KonjakuNearLate.create({ ...Object.fromEntries(READERS.map(({ name, file, create }) => [name, createLateSource(file, create, { readOutside })])),

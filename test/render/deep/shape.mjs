@@ -89,7 +89,7 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
           isPressable: isHit(text.x + text.width / 2, text.y + text.height / 2) && isHit(tap.x + tap.width / 2, tap.y + 2),
           color: getComputedStyle(label).color, back: getComputedStyle(label).backgroundColor };
       }));
-    must(frames.length === (width < 1280 ? 2 : 3), `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
+    must(frames.length === 3, `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
     for (const f of frames) must(f.hasLink && f.text === "出典 国土地理院" && f.href === "https://maps.gsi.go.jp/development/ichiran.html"
       && f.target === "_blank" && f.rel === "noopener" && f.isTapSize && f.isInside && f.isPressable && f.color !== f.back,
       `出典の一覧へ行けない: ${JSON.stringify(f)}`);
@@ -200,7 +200,7 @@ addFakeCase("節へ動く 3 行が、字 200% でも、はみ出さずに読め�
 // 境目が近いとき。選んだ場所の点も、番号の字も、隠れない。碑も 3 つ、同じ小さい地図に入る
 const MONUMENTS = [[35.672053, 139.797941], [35.672006, 139.799377], [35.671586, 139.792201]].map(([lat, lon], i) => (
   { id: `碑 ${i + 1}`, point: { lat, lon }, name: `作り物の碑 ${i + 1}`, disasterKind: "地震", disasterName: "作り物の地震", builtYear: 1930 }));
-const readNumbers = (northPx) => {
+const readNumbers = ({ northPx, mapPx }) => {
   const map = document.getElementById("nearMap"), point = map?.querySelector(".near__here");
   if (!point) return { isBlank: true };   // 返事が届くまでは、小さい地図が無い
   const w = map.getBoundingClientRect(), boxOf = (e) => e.getBoundingClientRect();
@@ -211,11 +211,12 @@ const readNumbers = (northPx) => {
     outside: numbers.filter((e) => { const b = boxOf(e); return b.left < w.left || b.right > w.right || b.top < w.top || b.bottom > w.bottom; }).length,
     textOverlap: Math.min(...numbers.slice(0, map.querySelectorAll(".near__lead").length).flatMap((e) => numbers.filter((o) => o !== e).map((o) => { const [a, b] = inside(e), [c, d] = inside(o); return Math.hypot(a - c, b - d) - boxOf(e).width; }))),
     // 線の元は、境目の場所のまま（北へ m メートル）
-    offset: Math.hypot(original[0] - x, original[1] - (y - northPx / 1080 * map.clientWidth)),
+    offset: Math.hypot(original[0] - x, original[1] - (y - northPx / mapPx * map.clientWidth)),
     // 画面の外に在るあいだは、いちばん上かを読めない。setup で、出たらすぐ画面へ入れている
     isOnScreen: w.top >= 0 && w.bottom <= innerHeight, top: document.elementFromPoint(x, y) === point, border: document.getElementById("borderLine").textContent };
 };
-for (const [m, width] of [[40, 1280], [9, 1280]])
+const WIDE_PX = 1080, SMALL_PX = 480;   // 地図に映す広さ（縮尺の画素）
+for (const [m, width, mapPx] of [[40, 1280, WIDE_PX], [9, 1280, WIDE_PX], [40, 390, SMALL_PX], [9, 390, SMALL_PX]])
   addFakeCase(`境目が ${m}m と近くても、点と番号がどちらも見える（幅 ${width}）`, readNumbers, async (page, drawn) => {
     const verifyNumbers = (r) => {
       must(/境目が/.test(r.border), `境目が無い（この検査が何も見ていない）: ${r.border}`);
@@ -228,10 +229,29 @@ for (const [m, width] of [[40, 1280], [9, 1280]])
     const r = await drawn.wait("点と番号", (now) => now.isOnScreen && now.top, { isAllowed: sameOnceShown((now) => verifyNumbers({ ...now, top: now.top || !now.isOnScreen })) });
     verifyNumbers(r);
     return `すき間 ${Math.min(...r.overlapping).toFixed(1)}px`;
-  }, { width, height: 700, given: m / metersPerPixel(here.lat, 16), monuments: MONUMENTS, land: { northSide: { from: m, landform: LANDFORM.terrace } }, setup: async (page) => {
+  }, { width, height: 700, given: { northPx: m / metersPerPixel(here.lat, 16), mapPx }, monuments: MONUMENTS, land: { northSide: { from: m, landform: LANDFORM.terrace } }, setup: async (page) => {
     // 小さい地図を、描かれる前に画面へ入れる。上の節があとから伸びても、入れ直す
     await page.addInitScript(() => new MutationObserver(() => document.querySelector(".near__here")?.parentElement.scrollIntoView({ block: "center", behavior: "instant" })).observe(document, { childList: true, subtree: true }));
   } });
+
+addFakeCase("スマホを横にしても、戻しても、番号の地図はつぶれず、番号が重ならない。幅が少し替わるだけなら、地図を作り直さない", () => null, async (page) => {
+  const look = async (width, height, isSmall) => {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction((ratio) => { const map = document.getElementById("nearMap"); return Math.abs(map.clientWidth / map.clientHeight - ratio) < .05; }, isSmall ? 4 / 3 : 12 / 5);
+    const r = await page.evaluate(() => {
+      const map = document.getElementById("nearMap"), boxes = [...map.querySelectorAll(".near__no")].map((e) => e.getBoundingClientRect()), w = map.getBoundingClientRect();
+      return { count: boxes.length, overlap: Math.min(...boxes.flatMap((a, i) => boxes.slice(0, i).map((b) => Math.hypot(a.x - b.x, a.y - b.y) - a.width))),
+        outside: boxes.filter((b) => b.left < w.left || b.right > w.right || b.top < w.top || b.bottom > w.bottom).length, listed: document.querySelectorAll("#nearItems .near__no").length, maps: map.querySelectorAll("konjaku-map").length };
+    });
+    must(r.count === 1 + MONUMENTS.length && r.listed === MONUMENTS.length && r.maps === 1, `番号か地図の数が違う（幅 ${width}）: ${JSON.stringify(r)}`);
+    must(r.overlap >= -4 && !r.outside, `番号が重なるか、地図の外に出た（幅 ${width}）: ${JSON.stringify(r)}`);
+  };
+  await look(390, 844, true);
+  const first = await page.evaluateHandle(() => document.querySelector("#nearMap konjaku-map"));
+  await look(360, 844, true);
+  must(await first.evaluate((map) => map.isConnected), "形が同じなのに、地図を作り直した");
+  await look(844, 390, false); await look(390, 844, true);
+}, { width: 390, height: 844, monuments: MONUMENTS, land: { northSide: { from: 9, landform: LANDFORM.terrace } } });
 
 addCase("小さい地図の番号が、碑の場所に重なり、断りは畳まない", async (page) => {
   await actual(page);

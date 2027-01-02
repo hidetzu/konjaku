@@ -27,6 +27,7 @@ import { createHeightSection } from "./deep/height.js";
 import { createJumpRows } from "./deep/jump.js";
 import * as KonjakuNearSection from "./deep/near.js";
 import { createPhotosSection } from "./deep/photos.js";
+import { createReadingWidth } from "./deep/reading-width.js";
 import { createRetryRow } from "./deep/retry-row.js";
 import { createTownSection } from "./deep/town.js";
 import * as KonjakuWhySection from "./deep/why.js";
@@ -76,12 +77,13 @@ const createDeepPage = (parts) => (root, arg, host) => {
   // 明治期の色。濃さは、この画面の CSS が決める。凡例の四角も同じ
   const meijiColors = { key: "landCover", zoom: LAND_COVER_ZOOM, readWithin: parts.readLandCovers, opacity: "var(--paint-tone)", isBaseGray: true };
 
-  const nearSection = KonjakuNearSection.createNearSection(root, { layBase: parts.layBase, say, createMap });
+  const readingWidth = createReadingWidth(root);
+  const nearSection = KonjakuNearSection.createNearSection(root, { layBase: parts.layBase, readingWidth, say, createMap });
   const townSection = createTownSection(root, { loadTownView: parts.loadTownView, readTownScene: parts.readTownScene, createGroundPainter: parts.createGroundPainter, say, onChange: () => renderPlaces(arg.point) });
   const groundSection = KonjakuGroundSection.createGroundSection(root, { fold });
   const photosSection = createPhotosSection(root, { photoImages: parts.photoImages, readImage: parts.readImage, layBase: parts.layBase, renewBase: parts.renewBase, meijiColors, say, createMap });
   const aroundSection = createAroundSection(root, { layBase: parts.layBase, meijiColors, say, fold, createMap });
-  const heightSection = createHeightSection(root, { answerLandProfile: parts.answerLandProfile, layBase: parts.layBase, say, createMap });
+  const heightSection = createHeightSection(root, { answerLandProfile: parts.answerLandProfile, layBase: parts.layBase, readingWidth, say, createMap });
   const whySection = KonjakuWhySection.createWhySection(root, { fold });
   const jumpRows = createJumpRows(root);
 

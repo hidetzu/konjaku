@@ -67,23 +67,27 @@ function fitPlaces(here, points, { zoom, width, height, margin }) {
     x0, y0, here: toPercent(hereX, hereY) };
 }
 
-// 番号は、その場所に置く。選んだ場所に近いものだけ、外へずらす。
-//   境目は 10m ほどのこともある。その場所に置くと、選んだ場所の点か番号のどちらかが読めない。
-//   spots と here は地図の px。gap（ずらす長さ）と labelSize（番号の幅）は rem で、rem はその 1 つ分の px。
-//   返すのは、ずらす向き（長さ 1）。ずらさないものは null。
-function placeNumbers(spots, here, { gap, labelSize, rem }) {
-  const [hereX, hereY] = here, placed = [...spots];
+// 番号は、その場所に置く。選んだ場所に近いものは外へ、先に置いた番号に重なるものは空いた所へ、ずらす。
+//   境目は 10m ほどのこともある。その場所に置くと、選んだ場所の点か番号のどちらかが読めない。引いた地図では、碑どうしも重なる。
+//   spots と here は地図の px。gap（ずらす長さの 1 つ分）と labelSize（番号の幅）は rem で、rem はその 1 つ分の px。size は地図の大きさ。渡せば、外へはずらさない。
+//   返すのは、ずらす向きと長さ（gap の何倍か）。ずらさないものは null。
+const AROUND = Array.from({ length: 16 }, (_, i) => [Math.sin(i * Math.PI / 8), -Math.cos(i * Math.PI / 8)]);
+function placeNumbers(spots, here, { gap, labelSize, rem, size = null }) {
+  const [hereX, hereY] = here, placed = [...spots], far = labelSize * rem, half = far / 2;
   return spots.map(([x, y], index) => {
-    const distance = Math.hypot(x - hereX, y - hereY);
-    if (distance >= gap * rem) return null;
-    // 外向きか、その左右。ほかの番号からいちばん遠い向きにする（外向きだけだと、別の番号に乗ることがある）
+    const distance = Math.hypot(x - hereX, y - hereY), isNear = distance < gap * rem;
+    if (!isNear && placed.slice(0, index).every(([ox, oy]) => Math.hypot(x - ox, y - oy) >= far)) return null;
     const moved = ([u, v]) => [x + u * gap * rem, y + v * gap * rem];
+    // どれだけ空いているか。番号の幅より空いていれば、どれも同じ
     const clearance = (direction) => {
       const [mx, my] = moved(direction);
-      return Math.min(labelSize * rem, ...placed.filter((_, other) => other !== index).map(([ox, oy]) => Math.hypot(mx - ox, my - oy)));
+      if (size && (mx < half || my < half || mx > size.width - half || my > size.height - half)) return -1;
+      return Math.min(far, Math.hypot(mx - hereX, my - hereY) * labelSize / gap, ...placed.filter((_, other) => other !== index).map(([ox, oy]) => Math.hypot(mx - ox, my - oy)));
     };
+    // 外向きか、その左右を先に見る。どれも空いていなければ、まわりを、少し長くして見る
     const [u, v] = distance ? [(x - hereX) / distance, (y - hereY) / distance] : [0, -1];
-    const best = [[u, v], [-v, u], [v, -u]].reduce((p, q) => (clearance(q) > clearance(p) ? q : p));
+    const candidates = [[u, v], [-v, u], [v, -u], ...[1.2, 1.8, 2.4].flatMap((length) => AROUND.map(([a, b]) => [a * length, b * length]))];
+    const best = candidates.reduce((p, q) => (clearance(q) > clearance(p) + 1e-6 ? q : p));
     placed[index] = moved(best);   // 次の番号は、ずらした先を避ける
     return best;
   });
