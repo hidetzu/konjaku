@@ -120,6 +120,47 @@ export const CASES = [{
     return `${seen.order}・場所の画素は真ん中`;
   },
 }, {
+  name: "地図の部品: 塗る関数で渡した色は、その 1 枚の外へ出ず、隣との境に筋も出ない。投げた 1 枚は空のまま。器が広がると塗り直す", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  setup: open(() => false),
+  async check(page) {
+    await arrive(page);
+    const seen = await page.evaluate(async () => {
+      const { position, longitude, latitude, tilesWithin } = await import("./domain/point/geo.js"), map = document.querySelector("konjaku-map"), zoom = 16, ok = { state: "ok", errorCode: null };
+      const at = position({ lon: 139.7967, lat: 35.6553 }, zoom), cornerOf = (x, y) => ({ lon: longitude(x, zoom), lat: latitude(y, zoom) }), COLORS = ["#f00", "#0f0", "#00f", "#ff0"];
+      // 1 枚おきに、四角より 20 画素ぶん広く塗るか、端がごくわずかに足りない。場所の乗っている 1 枚は、塗ってから投げる
+      const readWithin = async (bounds, { onMap }) => {
+        for (const { x, y } of tilesWithin(bounds, zoom)) onMap({ ...ok, value: { map: null, bounds: { northWest: cornerOf(x, y), southEast: cornerOf(x + 1, y + 1) }, paint: (context, toPoint) => {
+          const more = (x + y) % 2 ? -1e-7 : 0.08, from = toPoint(cornerOf(x - more, y - more)), to = toPoint(cornerOf(x + 1 + more, y + 1 + more));
+          context.fillStyle = COLORS[x % 2 + y % 2 * 2]; context.fillRect(from.x, from.y, to.x - from.x, to.y - from.y);
+          if (x === Math.floor(at.x) && y === Math.floor(at.y)) throw new Error("塗れない");
+        } } });
+        return ok;
+      };
+      const before = map.measureUncolored(); map.style.width = "333px";   // 1 対 1 で、枚の境がちょうど画素の真ん中に来る
+      await new Promise((done) => { map.addEventListener("colors-arrive", ({ detail }) => { if (detail.state === "done") done(); }); map.show({ photo: null, span: { width: 333, height: 250 }, colors: { key: "p", zoom, opacity: 1, isBaseGray: false, readWithin } }); });
+      const read = () => {
+        const { canvas } = { canvas: map.querySelector('[data-layer="paint"] canvas') }, { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height), scale = canvas.width / 333;
+        let wrongCount = 0, blankCount = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const spot = [i / 4 % canvas.width + 0.5, Math.floor(i / 4 / canvas.width) + 0.5], place = [Math.floor(at.x * 256) - 166.5 + spot[0] / scale, Math.floor(at.y * 256) - 125 + spot[1] / scale].map((value) => value / 256);
+          const isNearBlank = place.every((value, axis) => Math.abs(value - Math.floor([at.x, at.y][axis]) - 0.5) * 256 * scale < 128 * scale + 1);
+          if (place.some((value) => Math.abs(value - Math.round(value)) * 256 * scale < 1)) { if (data[i + 3] !== 255 && (data[i + 3] || !isNearBlank)) wrongCount++; }   // 境の画素は、どちらの色でもよいが、薄くも、空でもない
+          else { const isBlank = Math.floor(place[0]) === Math.floor(at.x) && Math.floor(place[1]) === Math.floor(at.y), [x, y] = place.map(Math.floor);
+            const color = "#" + [0, 1, 2].map((part) => (data[i + part] / 17).toString(16)).join("");
+            if (isBlank ? data[i + 3] : data[i + 3] !== 255 || color !== COLORS[x % 2 + y % 2 * 2]) wrongCount++; }
+          if (!data[i + 3]) blankCount++;
+        }
+        return { wrongCount, width: canvas.width, isMeasured: map.measureUncolored() === blankCount / (data.length / 4) && blankCount > 0 };
+      };
+      const first = read(); map.style.width = "371px"; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return { before, first, second: read() };
+    });
+    must(seen.before === null, `塗る前から、色の無い割合を答えた: ${seen.before}`);
+    must(seen.first.width !== seen.second.width, "器が広がっていない（この検査が何も見ていない）");
+    for (const [name, { wrongCount, isMeasured }] of [["初め", seen.first], ["器を替えたあと", seen.second]]) must(!wrongCount && isMeasured, `${name}: 1 枚の外の色か、薄い画素が ${wrongCount} 個。色の無い割合は ${isMeasured ? "合う" : "合わない"}`);
+    return `${seen.first.width}px と ${seen.second.width}px`;
+  },
+}, {
   name: "地図の部品: 広さを渡した地図の下地は、写真と同じ所に重なり、縮めても広げても、ぼけない細かさで描く。やめると 1 対 1 に戻る", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
   setup: open(() => false),
   async check(page) {

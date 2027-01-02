@@ -39,12 +39,14 @@ import { centerWindow, layTiles, pixelAt } from "./map-range.js";
  * @typedef {object} Colors  下地に重ねる土地の色。写真と一緒に渡すと、写真の下に隠れる
  * @property {string} key  どの資料か。同じなら、濃さだけを替えても読み直さない
  * @property {number} zoom
- * @property {(bounds: object, options: { signal: AbortSignal, onMap: (answer: object) => void }) => Promise<{ state: string, errorCode: string | null }>} readWithin  範囲に掛かる絵を、1 枚ずつ答えで返す。在れば、value は { image, map, bounds }。1 枚も頼めなければ、返りの state が ok でない
+ * @property {(bounds: object, options: { signal: AbortSignal, onMap: (answer: object) => void }) => Promise<{ state: string, errorCode: string | null }>} readWithin  範囲に掛かる絵を、1 枚ずつ答えで返す。在れば、value は { image, map, bounds } か { paint, map, bounds }。1 枚も頼めなければ、返りの state が ok でない
+ *   image は、1 画素が縮尺 zoom の 1 画素の絵。paint は、絵の代わりに塗る関数（Paint）
  * @property {number | string} opacity  濃さ。CSS の opacity に書ける値
  * @property {boolean} isBaseGray  下地を灰色にするか。下地の色と、土地の色を見まちがえないように
+ * @typedef {(context: CanvasRenderingContext2D, toPoint: (point: Point) => { x: number, y: number }) => void} Paint  1 枚の bounds の外は、塗っても出ない。toPoint は、塗る位置を、画素にそろえて返す。投げたら、その 1 枚だけ、読めなかった枚に数える。器が替わると、もう一度呼ぶ
  * @typedef {{ left: number, top: number, width: number, height: number, zoom: number }} Frame  映っている所（縮尺 zoom の画素）
- * @typedef {Frame & { key: string, state: "pending" | "done", loaded: number, absent: number, failed: number, errorCodes: string[], pictures: { map: unknown, x: number, y: number, left: number, top: number }[] }} ColorsArrive
- *   absent は、資料が無い枚。failed は、読めなかった枚で、errorCodes は、そのわけ（枚ごとに 1 つ）。pictures は読めた枚で、map は readWithin が渡した物のまま、x・y は枚の番号、left・top は映っている所の左上から見た位置
+ * @typedef {Frame & { key: string, state: "pending" | "done", loaded: number, absent: number, failed: number, errorCodes: (string | null)[], pictures: { map: unknown, x: number, y: number, left: number, top: number }[] }} ColorsArrive
+ *   absent は、資料が無い枚。failed は、読めなかった枚で、errorCodes は、そのわけ（枚ごとに 1 つ。塗れなかった枚は null）。pictures は読めた枚で、map は readWithin が渡した物のまま、x・y は枚の番号、left・top は映っている所の左上から見た位置
  * @typedef {{ key: string, loaded: number, failed: number, total: number, center: Arrival }} PhotoArrive  center は、選んだ場所が乗っている 1 枚
  */
 
@@ -73,14 +75,15 @@ const layStretched = (frame, zoom) => layTiles(frame, zoom).map(({ x, y, left, t
  * @param {() => Size} ports.measure  器の大きさ。覚えておくと、高さと印が一緒に替わったときに、要らない枚まで頼む
  * @param {(detail: PhotoArrive) => void} ports.tell
  * @param {(detail: BaseChange) => void} [ports.tellBase]  下地を出した、替えた、しまった
- * @param {{ begin: (frame: Frame | null) => void, add: (image: unknown, left: number, top: number) => void }} [ports.canvas]  土地の色を描く所。begin は、前の色を消して始める。null なら、しまう
+ * @param {{ begin: (frame: Frame | null) => void, add: (image: unknown, left: number, top: number) => void, paint: (paint: Paint, area: { left: number, top: number, right: number, bottom: number }, locate: (point: Point) => { x: number, y: number }) => void, measureUncolored: () => number }} [ports.canvas]
+ *   土地の色を描く所。begin は、前の色を消して始める。null なら、しまう。area と locate は、映っている所の左上から見た、1 枚の四角と、点の位置。paint が投げたら、その四角を空に戻して、投げ直す
  * @param {(detail: ColorsArrive) => void} [ports.tellColors]
  */
-const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = { begin() {}, add() {} }, tellColors = () => {} }) => {
+const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = { begin() {}, add() {}, paint() {}, measureUncolored: () => 1 }, tellColors = () => {} }) => {
   let center = null, photo = null, span = null, aimY = null, size = { width: 0, height: 0 };   // size は、いま敷いてある大きさ
   let tiles = new Map(), isRunning = false, isDrawing = false, isPainting = false;
   let base = null, painter = null, toldPainter = null, painterIndex = 0, coveredTop = 0, wantsWater = false, markNames = [];
-  let colors = null, coloredPlace = null, coloring = new AbortController(), colorErrorCodes = [];   // coloredPlace は、いま塗ってある資料と所。colorErrorCodes は、そこで読めなかったわけ
+  let colors = null, coloredPlace = null, coloring = new AbortController(), colorErrorCodes = [], isColored = false;   // coloredPlace は、いま塗ってある資料と所。isColored は、そこを塗り終えたか。colorErrorCodes は、そこで読めなかったわけ
   // painterIndex は、外して付け直しても戻さない。読めなかった描き手を、もう一度は試さない
 
   // 1 対 1 で映っている所。隠れていて測れないあいだは null
@@ -140,6 +143,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     const { key, zoom, readWithin } = colors, { signal } = coloring, pictures = [], errorCodes = colorErrorCodes = []; let absent = 0;
     const tellNow = (state) => tellColors({ key, state, loaded: pictures.length, absent, failed: errorCodes.length, errorCodes: [...errorCodes], ...frame, pictures: [...pictures] });
     const pointAt = (x, y) => ({ lon: KonjakuGeo.longitude(x / TILE, zoom), lat: KonjakuGeo.latitude(y / TILE, zoom) });
+    const locate = (point) => { const { x, y } = KonjakuGeo.position(point, zoom); return { x: x * TILE - frame.left, y: y * TILE - frame.top }; };
     const bounds = KonjakuBounds.createBounds(pointAt(frame.left, frame.top), pointAt(frame.left + frame.width, frame.top + frame.height));
     tellNow("pending");
     const result = bounds && await readWithin(bounds, { signal, onMap: ({ state, errorCode, value }) => {
@@ -147,11 +151,14 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
       if (state === "absent") { absent++; return; }
       if (state !== "ok") { errorCodes.push(errorCode); return; }
       const corner = KonjakuGeo.position(value.bounds.northWest, zoom), x = Math.round(corner.x), y = Math.round(corner.y), left = x * TILE - frame.left, top = y * TILE - frame.top;
+      if (!value.paint) canvas.add(value.image, left, top);
+      else try { const end = KonjakuGeo.position(value.bounds.southEast, zoom); canvas.paint(value.paint, { left, top, right: Math.round(end.x) * TILE - frame.left, bottom: Math.round(end.y) * TILE - frame.top }, locate); }
+      catch (error) { console.warn("土地の色の 1 枚を塗れなかった", error); errorCodes.push(null); return; }
       pictures.push({ map: value.map, x, y, left, top });
-      canvas.add(value.image, left, top);
     } });
     if (signal.aborted) return;
     if (result && result.state !== "ok") errorCodes.push(result.errorCode);
+    isColored = true;
     tellNow("done");
   };
   const findColorFrame = () => {
@@ -164,7 +171,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     const frame = findColorFrame();
     const next = frame && JSON.stringify([colors.key, frame]);
     if (next === coloredPlace) return;
-    coloredPlace = next;
+    coloredPlace = next; isColored = false;
     coloring.abort(); coloring = new AbortController();
     canvas.begin(frame);
     if (frame) colorIn(frame);
@@ -215,6 +222,8 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     reload() { for (const [id, tile] of tiles) if (tile.arrival === "failed") tiles.delete(id); sync(); },
     /** 読めなかった土地の色が在れば、いまの所を読み直す。無ければ、何もしない。 */
     reloadColors() { if (isRunning && colorErrorCodes.length) { coloredPlace = null; renderColors(); } },
+    /** 映っている所のうち、色の無い画素の割合（0〜1）。塗り終えていなければ null。画素を読み返すので、要るときだけ呼ぶ。 */
+    measureUncolored() { return isColored ? canvas.measureUncolored() : null; },
     /** 1 枚の返事。もう敷いていない 1 枚（前の年代、前の場所）の返事は捨てる。 @param {Tile} tile @param {Arrival} arrival */
     arrive(tile, arrival) {
       if (![...tiles.values()].includes(tile)) return;
@@ -224,7 +233,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     /** 画面に付いた。付く前に頼まれた物も、ここから敷く。 */
     start() { isRunning = true; sync(); },
     /** 画面から外れた。敷いた絵は捨てる。頼まれたことは覚えていて、付け直したら敷き直す。 */
-    stop() { isRunning = false; tiles = new Map(); dropPainter(); coloring.abort(); coloredPlace = null; },
+    stop() { isRunning = false; tiles = new Map(); dropPainter(); coloring.abort(); coloredPlace = null; isColored = false; },
   };
 };
 
@@ -242,6 +251,23 @@ const createCreditLink = ({ label, href }) => {
   link.className = "frame__cite"; link.href = href; link.target = "_blank"; link.rel = "noopener";
   text.className = "frame__citeText"; text.textContent = label; link.append(text);
   return link;
+};
+// 1 枚ぶんを、その四角の中だけに塗る。四角も角も画素にそろえる。半端だと、隣の枚との境に線が出る
+//   資料の端は、四角の端からごくわずかにずれている。別々にそろえると 1 画素離れることがあるので、端に在る角は、四角の端に合わせる
+const EDGE_GAP = 0.01;
+const paintInside = (context, scale, paint, { left, top, right, bottom }, locate) => {
+  const snap = (value) => Math.round(value * scale) / scale, x = snap(left), y = snap(top), width = snap(right) - x, height = snap(bottom) - y;
+  const snapTo = (value, edges) => snap(edges.find((edge) => Math.abs(value - edge) < EDGE_GAP) ?? value);
+  context.save();
+  try {
+    context.beginPath(); context.rect(x, y, width, height); context.clip();
+    paint(context, (point) => { const at = locate(point); return { x: snapTo(at.x, [left, right]), y: snapTo(at.y, [top, bottom]) }; });
+  } catch (error) { context.restore(); context.save(); context.clearRect(x, y, width, height); throw error; } finally { context.restore(); }
+};
+const measureClear = (context) => {
+  const { data } = context.getImageData(0, 0, context.canvas.width, context.canvas.height); let clearCount = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 8) clearCount++;
+  return clearCount / (data.length / 4);
 };
 
 /**
@@ -267,14 +293,16 @@ const defineMap = () => {
     #surface = null; #water = null; #text = null;   // 下地の 3 つの層
     #painter = null;   // いま置いてある下地
     #colorLayer = null; #colorContext = null;
-    #coloring = null;   // いま塗ってある所と、もう届いた絵と、塗ったときの器の幅
+    #coloring = null;   // いま塗ってある所と、もう届いた分の塗り方と、塗ったときの器の幅
     #listening = null;
     #sizes = null;
     #behavior = createMapBehavior({ draw: (shown) => this.#draw(shown), measure: () => ({ width: this.clientWidth, height: this.clientHeight }),
       tell: (detail) => this.dispatchEvent(new CustomEvent("photo-arrive", { detail })),
       tellBase: (detail) => this.dispatchEvent(new CustomEvent("base-change", { detail })),
       tellColors: (detail) => this.dispatchEvent(new CustomEvent("colors-arrive", { detail })),
-      canvas: { begin: (frame) => this.#beginColors(frame), add: (...part) => { this.#coloring.parts.push(part); this.#colorContext.drawImage(...part); } } });
+      canvas: { begin: (frame) => this.#beginColors(frame), add: (...part) => this.#addColor((context) => context.drawImage(...part)),
+        paint: (paint, area, locate) => this.#addColor((context, scale) => paintInside(context, scale, paint, area, locate)),
+        measureUncolored: () => measureClear(this.#colorContext) } });
 
     connectedCallback() {
       const label = this.getAttribute("label"), whole = "position:absolute;inset:0";
@@ -315,6 +343,9 @@ const defineMap = () => {
     /** 読めなかった土地の色が在れば、いまの所を読み直す。 */
     reloadColors() { this.#behavior.reloadColors(); }
 
+    /** 映っている所のうち、土地の色の無い画素の割合（0〜1）。まだ塗っていないか、途中なら null。 */
+    measureUncolored() { return this.#behavior.measureUncolored(); }
+
     #draw({ tiles, aimY, credit, colors, painter, isWaterShown, stretch }) {
       if (this.#painter !== painter) {
         this.#painter = painter;
@@ -341,9 +372,11 @@ const defineMap = () => {
       const needed = new Set(tiles);
       for (const [tile, image] of this.#images) if (!needed.has(tile)) { image.remove(); this.#images.delete(tile); }
     }
-    // parts は、もう届いた絵。器の大きさだけが替わったときは、それで塗り直す。頼み直さない
+    #addColor(part) { part(this.#colorContext, this.#coloring.scale); this.#coloring.parts.push(part); }
+    // parts は、もう届いた分の塗り方。器の大きさだけが替わったときは、それで塗り直す。頼み直さない
     #beginColors(frame, parts = []) {
-      this.#coloring = frame && { frame, parts, width: this.clientWidth };
+      const scale = frame && Math.min(devicePixelRatio || 1, 2) * (this.clientWidth || frame.width) / frame.width;   // 器に合わせて伸ばす地図でも、ぼけないように
+      this.#coloring = frame && { frame, parts, scale, width: this.clientWidth };
       if (!frame) { this.#colorLayer.replaceChildren(); this.#colorLayer.remove(); return; }
       if (!this.#colorLayer.firstChild) {
         const canvas = document.createElement("canvas");
@@ -351,11 +384,11 @@ const defineMap = () => {
         this.#colorContext = canvas.getContext("2d", { willReadFrequently: true });   // 画素は手元に置く。GPU に積むと、引いて止めたあとに 1 秒前後止まることがあった（GPU を CPU で真似た Chromium で実測）
         this.#colorLayer.append(canvas); this.#photoLayer.before(this.#colorLayer);
       }
-      const context = this.#colorContext, scale = Math.min(devicePixelRatio || 1, 2) * (this.clientWidth || frame.width) / frame.width;   // 器に合わせて伸ばす地図でも、ぼけないように
+      const context = this.#colorContext;
       context.canvas.width = Math.round(frame.width * scale); context.canvas.height = Math.round(frame.height * scale);   // 大きさを入れると、前の色も消える
       context.setTransform(scale, 0, 0, scale, 0, 0);
       context.imageSmoothingEnabled = false;   // 隣の区分と混ざった色を作らない
-      for (const part of parts) context.drawImage(...part);
+      for (const part of parts) part(context, scale);
     }
     #request(tile) {
       const image = new Image(), signal = this.#listening.signal;
