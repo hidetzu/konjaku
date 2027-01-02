@@ -81,6 +81,17 @@ export const toFormation = async (page) => {
 //   `Input.synthesizeScrollGesture` も同じで、直す前でも取り上げられなかった（実測）。
 // **実機の代わりにはならない。**
 
+// 地図の上に描かれた物の上下。選び方を、下に在るはずの順に渡す。1 つでも、無いか、順が違えば false
+//   DOM の並びでなく、ブラウザが描いた順を、いちばん上のはずの物の真ん中で読む。層は押しを受けないので、読むあいだだけ受けるようにする。画面の中で動き、外の物は使わない
+export const isStacked = (fromBottom) => {
+  const mark = document.querySelector(fromBottom.at(-1)).getBoundingClientRect(), sheet = new window.CSSStyleSheet(), before = document.adoptedStyleSheets;
+  sheet.replaceSync("#map *{pointer-events:auto!important}");
+  document.adoptedStyleSheets = [...before, sheet];
+  const fromTop = document.elementsFromPoint(mark.left + mark.width / 2, mark.top + mark.height / 2);
+  document.adoptedStyleSheets = before;
+  const depths = fromBottom.map((selector) => fromTop.findIndex((e) => e.closest(selector)));
+  return depths.every((depth, i) => depth >= 0 && (i === 0 || depth < depths[i - 1]));
+};
 // **「ここ」の印の下に、地図のどこが在るか。****敷いてあるタイルの位置から読む**
 //   （製品の変数を覗かない。目に見えているものと、渡す座標を突き合わせる）。
 // 押した所へすべっているあいだは、着くまで待つ

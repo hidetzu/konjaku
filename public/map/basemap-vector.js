@@ -74,7 +74,7 @@
   // 上から隠れている所に掛かるか。下半分だけ見える名は、読めないので出さない。y は字の真ん中
   const isUnderMarks = ({ large, image, rows: row }, y, top) => y - (image ? large : row.length * large * 1.2) / 2 < top;
 
-  const align = (px) => Math.round(px * devicePixelRatio) / devicePixelRatio;
+  const alignTo = (px, density) => Math.round(px * density) / density;
 
   // 続けて何枚も描くと、そのあいだ、答えの字を出す番が来ない。1 枚ごとに譲る
   const yieldToMain = () => new Promise((ok) => (g.scheduler?.postTask ? g.scheduler.postTask(ok, { priority: "background" }) : setTimeout(ok)));
@@ -108,7 +108,10 @@
     const color = {}, symbols = Object.fromEntries(Object.entries(symbolPaths).map(([n, d]) => [n, new Path2D(d)]));
     const water = document.createElement("div");
     water.style.cssText = "position:absolute;inset:0";
-    let range = { left: 0, top: 0, w: 0, h: 0, z: 0 }, placed = [], hasFailed = false, isDisposed = false, isWaterShown = false;
+    let range = { left: 0, top: 0, w: 0, h: 0, z: 0, scale: 1 }, placed = [], hasFailed = false, isDisposed = false, isWaterShown = false;
+
+    // 伸ばして見せる地図では、その分だけ細かく描く。伸ばしても、ぼけない
+    const align = (px) => alignTo(px, devicePixelRatio * range.scale);
 
     function readColors() {
       const e = document.body.appendChild(document.createElement("i"));
@@ -166,8 +169,8 @@
     }
 
     function fillGroups(t, withWater = isWaterShown) {
-      const thin = Math.min(dpr, 2);   // 面は 2 倍まで。3 倍にすると、引いたときに重い
-      drawPicture(t.el, S * thin, (p) => {
+      const size = Math.round(S * Math.min(dpr, 2) * range.scale), thin = size / S;   // 面は 2 倍まで。3 倍にすると、引いたときに重い
+      drawPicture(t.el, size, (p) => {
         p.scale(thin, thin);
         const { paint, lookUp: strokeLine } = pen(p, t);
         paint("TpgphArea", "park"); paint("BldA", "building");
@@ -228,10 +231,10 @@
     }
 
     function drawText() {
-      const { left, top, w, h, coveredTop = 0 } = range, W = Math.round(w * dpr), H = Math.round(h * dpr);
+      const { left, top, w, h, coveredTop = 0 } = range, density = dpr * range.scale, W = Math.round(w * density), H = Math.round(h * density);
       if (text.width !== W || text.height !== H) { text.width = W; text.height = H; }
       const p = text.getContext("2d");
-      p.setTransform(dpr, 0, 0, dpr, 0, 0);
+      p.setTransform(density, 0, 0, density, 0, 0);
       p.clearRect(0, 0, w, h);
       p.textAlign = "center"; p.textBaseline = "middle"; p.lineJoin = "round";
       p.strokeStyle = color.halo; p.lineWidth = OUTLINE_WIDTH;
@@ -285,7 +288,9 @@
       surface, text, water, credit: { sentence: g.KonjakuWords.basemapCredits.vector, isProcessed: true },
       render(next) {
         let hasSwitched = !range.photoMode !== !next.photoMode;
-        range = next;
+        const isRescaled = range.scale !== (next.scale ?? 1);
+        range = { ...next, scale: next.scale ?? 1 };
+        if (isRescaled) for (const t of tile.values()) if (t.layer) fillGroups(t);
         const { left, top, w, h, z } = next, needed = new Set();
         for (let x = Math.floor(left / S); x <= Math.floor((left + w) / S); x++)
           for (let y = Math.floor(top / S); y <= Math.floor((top + h) / S); y++) {

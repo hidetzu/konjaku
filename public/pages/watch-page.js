@@ -10,6 +10,13 @@ const watchPage = (notice) => {
   tellHidden();   // 初めから裏に在るページでは、替わった合図が来ない
 };
 
+/** 画面の明暗が替わったかもしれないときに知らせる。替えるのは、端末の設定と、ヘッダーの切り替え。初めの明暗は、知らせない。
+ *  @param {() => void} changed */
+const watchTheme = (changed) => {
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", changed);
+  new MutationObserver(changed).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+};
+
 /** 共有の板を出しているあいだ、履歴に 1 つ足しておく。端末の「戻る」で、板だけが閉じる。控えを 1 度渡してから呼ぶ。
  *    印の付いた所を読み込み直しても、板を出す。出さないと「戻る」が 1 回空振りする。
  *  @param {EventTarget & { noteHistory: (hasMark: boolean) => void }} sheet */
@@ -27,4 +34,4 @@ const watchSheetHistory = (sheet) => {
   if (hasMark()) sheet.noteHistory(true);
 };
 
-export { watchPage, watchSheetHistory };
+export { watchPage, watchTheme, watchSheetHistory };
