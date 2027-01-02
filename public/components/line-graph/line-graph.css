@@ -1,0 +1,23 @@
+/* 1 本の線のグラフ。置く所と幅は、画面の CSS。高さは中身が決める（上の字の行の数で替わる）。
+   高さの下限は、描く前と読み直しのあいだに、下の物を動かさないため。字の大きさに連れて替わるので、描き直しの合図にもなる。 */
+konjaku-line-graph{display:block; position:relative; min-height:12.7em; background:var(--surface); font-size:var(--text-xs); line-height:1.5}
+konjaku-line-graph[hidden]{display:none}
+.line-graph__picture{display:block}
+.line-graph__plot{overflow:hidden}
+.line-graph__ruler{position:absolute; width:0; height:0; overflow:hidden; visibility:hidden}
+
+.line-graph__gap-area{fill:color-mix(in srgb, var(--ink) 6%, transparent)}
+.line-graph__ground{fill:var(--height-2)}
+.line-graph__mark-area{fill:color-mix(in srgb, var(--ink) 20%, transparent)}
+.line-graph__tick-line{stroke:var(--line)}
+.line-graph__tick-strong-line{stroke:var(--action); stroke-width:1.5; stroke-dasharray:4 3}
+.line-graph__line{fill:none; stroke:var(--ink); stroke-width:2; stroke-linejoin:round; stroke-linecap:round}
+.line-graph__here-line{stroke:var(--action); stroke-width:2; stroke-dasharray:3 3}
+.line-graph__dot{fill:var(--action); stroke:var(--surface); stroke-width:1.5}
+
+/* 字の縁は、帯の色や線の上でも読めるように */
+.line-graph__text{fill:var(--ink); stroke:var(--surface); stroke-width:3; stroke-linejoin:round; paint-order:stroke; dominant-baseline:central}
+.line-graph__tick,.line-graph__end{fill:var(--ink-3)}
+.line-graph__gap{fill:var(--ink-2)}
+.line-graph__tick-strong,.line-graph__here{fill:var(--action); font-weight:700}
+.line-graph__mark{font-weight:700}
