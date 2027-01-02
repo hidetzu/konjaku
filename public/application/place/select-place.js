@@ -16,9 +16,9 @@ const selectPlace = (point, origin) => KonjakuPlace.createPlace({ point, origin 
 /** 「戻る」で画面がそのまま返ってきたとき。現在地で選んだ場所を、もう「いまいる場所」と言わない。 @returns {Place} */
 const resumePlace = ({ point, origin }) => KonjakuPlace.createPlace({ point, origin: KonjakuPlace.toEarlierOrigin(origin) });
 
-/** 覚える字。まだ何も選んでいなければ null。isFromMemory は、覚えていた場所から始めたか。 */
-const describeMemory = ({ place, mode, view, isAnswerOpen, isFromMemory }) =>
-  (place.origin === "default" && !isAnswerOpen && mode === "map" && !isFromMemory ? null : KonjakuPlace.serializeMemory({ place, mode, view, isAnswerOpen }));
+/** 覚える字。まだ何も選んでいなければ null。hasMemory は、覚えが在るか。在れば、地図に戻したことも覚える。 */
+const describeMemory = ({ place, mode, view, isAnswerOpen, hasMemory }) =>
+  (place.origin === "default" && !isAnswerOpen && mode === "map" && !hasMemory ? null : KonjakuPlace.serializeMemory({ place, mode, view, isAnswerOpen }));
 
 /** 計測に渡してよいのは、この返りだけ。 */
 const toEntryPoint = (origin) => KonjakuPlace.toEntryPoint(origin);

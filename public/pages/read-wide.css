@@ -1,6 +1,7 @@
 /* 保存した場所を読む画面（広い幅の /saved）。左に一覧、右に読み物。
    読み物の見た目は、くわしく画面のもの。層に入れて、一覧の側の決めを上書きさせない。 */
 @import url("../components/line-graph/line-graph.css") layer(reading) (min-width:700px);
+@import url("../components/town-view/town-view.css") layer(reading) (min-width:700px);
 @import url("./deep.css") layer(reading) (min-width:700px);
 
 .reader{display:none}

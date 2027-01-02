@@ -198,6 +198,22 @@ export const createFakeGround = () => {
 };
 
 /**
+ * 街の建物。1 枚（縮尺 16）のまん中に、1 辺 60m の建物が 1 つ在る。土地に書いていなければ、どこにも無い。
+ * @returns {import("../../../public/domain/town/town.js").TownRepository}
+ */
+export const createFakeTown = () => {
+  const source = "town", sources = [{ name: "偽物町の資料", provider: "偽物省", year: 2001, pageUrl: "https://town.example/" }], HALF = 60 / 490 / 2;
+  const give = (plan, given = "absent", toValue) => answerOf(orBroken(plan, given), toValue, { source, evidence: null });
+  return deliver(source, {
+    findAt: async (plan, point) => give(plan, placeAt(point).town, () => sources),
+    readWithin: (plan, bounds, options) => readTiles("town.readWithin", plan, tilesWithin(bounds, 16), options, { source }, ({ x, y }) => {
+      const at = (right, down) => ({ lon: longitude(x + .5 + right * HALF, 16), lat: latitude(y + .5 + down * HALF, 16) });
+      return give({}, placeAt(at(0, 0)).town, (height) => ({ bounds: boundsOf({ x, y }, 16), buildings: [{ height, rings: [[at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)]] }], sources }));
+    }),
+  });
+};
+
+/**
  * 碑と散歩道。場所は受け取らない。
  * @returns {import("../../../public/domain/nearby/nearby.js").MonumentRepository | import("../../../public/domain/nearby/nearby.js").WalkRepository}
  */

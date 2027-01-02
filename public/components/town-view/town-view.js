@@ -32,12 +32,18 @@ const sideOf = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x
 const isSame = (a, b) => a.x === b.x && a.z === b.z;
 const facing = (ring, isPositive) => ((areaOf(ring) > 0) === isPositive ? ring : ring.toReversed());
 
-// 穴は、いちばん近い角どうしを結ぶ切れ目で、外の輪につなぐ
-const joinHoles = ([outline, ...holes]) => holes.reduce((ring, hole) => {
-  let best = { distance: Infinity, i: 0, j: 0 };
-  ring.forEach((a, i) => hole.forEach((b, j) => { const distance = Math.hypot(a.x - b.x, a.z - b.z); if (distance < best.distance) best = { distance, i, j }; }));
-  return [...ring.slice(0, best.i + 1), ...hole.slice(best.j), ...hole.slice(0, best.j + 1), ...ring.slice(best.i)];
-}, outline);
+// 穴は、いちばん近い角どうしを結ぶ切れ目で、外の輪につなぐ。近い穴から順につなぐので、切れ目がほかの穴を横切らない
+const joinHoles = ([outline, ...holes]) => {
+  let ring = outline;
+  for (let rest = holes; rest.length;) {
+    let best = { distance: Infinity, hole: rest[0], i: 0, j: 0 };
+    for (const hole of rest) ring.forEach((a, i) => hole.forEach((b, j) => { const distance = Math.hypot(a.x - b.x, a.z - b.z); if (distance < best.distance) best = { distance, hole, i, j }; }));
+    const { hole, i, j } = best;
+    ring = [...ring.slice(0, i + 1), ...hole.slice(j), ...hole.slice(0, j + 1), ...ring.slice(i)];
+    rest = rest.filter((other) => other !== hole);
+  }
+  return ring;
+};
 
 // 耳（ほかの角を含まない、出っ張った三角）を 1 つずつ切る。建物の角は多くて数十なので、速さの工夫は要らない
 const triangulate = (rings) => {
@@ -267,7 +273,7 @@ const defineTownView = () => {
       this.tabIndex = 0; this.setAttribute("role", "img"); this.setAttribute("aria-label", this.getAttribute("label") ?? "");
       this.addEventListener("pointerdown", ({ button, pointerId, clientX: x, clientY: y }) => { if (button === 0 && this.#behavior.press(pointerId, { x, y })) { this.#canZoom = true; this.setPointerCapture(pointerId); } }, { signal });
       this.addEventListener("pointermove", ({ pointerId, clientX: x, clientY: y }) => this.#behavior.drag(pointerId, { x, y }), { signal });
-      for (const name of ["pointerup", "pointercancel"]) this.addEventListener(name, ({ pointerId }) => this.#behavior.release(pointerId), { signal });
+      for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) this.addEventListener(name, ({ pointerId }) => this.#behavior.release(pointerId), { signal });
       this.addEventListener("blur", () => { this.#canZoom = false; }, { signal });
       // Ctrl が付くのは、ページの拡大（トラックパッドで指を広げる操作も、この形で届く）
       this.addEventListener("wheel", (event) => { if (this.#canZoom && !event.ctrlKey) { event.preventDefault(); this.#behavior.move({ zoom: toZoom(event) }); } }, { signal, passive: false });

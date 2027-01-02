@@ -63,6 +63,7 @@
   /* 街の立体。建物は光で濃淡が付くので、いちばん明るい面の色。 */
   --town-building:light-dark(#f4f2ee, #56626d);
   --town-sky:light-dark(#e0ebf1, #0f161d);
+  --town-water:light-dark(#1c7ec8d1, #2f86c9d1);   /* 明治期の水面。下の道が、薄く透ける */
 
   /* くわしく画面の「なぜそう言える？」の帯。 */
   --evidence:light-dark(#175c90, #69aede);

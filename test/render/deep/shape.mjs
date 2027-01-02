@@ -251,14 +251,57 @@ addCase("小さい地図の番号が、碑の場所に重なり、断りは畳�
       return Math.max(Math.abs(q[0] - point[0] - (p[0] - here[0]) * oneTile), Math.abs(q[1] - point[1] - (p[1] - here[1]) * oneTile));
     }), outside: [...map.querySelectorAll(".near__no, .near__here")].filter((e) => { const [x, y] = inside(e); return x < w.left || x > w.right || y < w.top || y > w.bottom; }).length,
     note: document.getElementById("monLead").checkVisibility() && document.getElementById("monLead").textContent,
+    // ベクトルの下地は届かないので、画像の下地。1 枚ずつ、自分の場所に在るか
+    misplaced: [...map.querySelectorAll('[data-layer="pale"] img')].map((img) => { const b = img.getBoundingClientRect(), scale = b.width / 256; return Math.max(Math.abs(b.x - w.x - map.clientLeft - parseFloat(img.style.left) * scale), Math.abs(b.y - w.y - map.clientTop - parseFloat(img.style.top) * scale)); }),
     credit: map.querySelector(".frame__cite")?.textContent };
   }, here);
+  must(r.misplaced.length > 1 && r.misplaced.every((n) => n <= 2), `下地の画像が、自分の場所に無い: ${r.misplaced}`);
   must(r.offset.length === 3 && r.offset.every((n) => n <= 2), `番号が碑の場所からずれている: ${r.offset}`);
   must(!r.outside, `地図の外に印がある: ${JSON.stringify(r)}`);
   must(/被災したとは限りません/.test(r.note), `断りが見えない: ${r.note}`);
   must(/国土地理院/.test(r.credit), "地図の出典が無い");
   return `碑 ${r.offset.length} つ・いちばん大きいずれ ${Math.max(...r.offset).toFixed(1)}px`;
 }, { width: 1280, height: 800 });
+
+// 街の立体。青い画素の数で、水面が足元に描かれたかを見る。下地の水と、色は近くても、しまえば減る
+const readTown = () => {
+  const view = document.querySelector("konjaku-town-view"), canvas = view?.querySelector("canvas"), textOf = (id) => { const e = document.getElementById(id); return e.checkVisibility() ? e.innerText.trim() : ""; };
+  let blue = 0;
+  if (canvas) {
+    view.turn(0);
+    const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext("2d"); copy.drawImage(canvas, 0, 0);
+    const { data } = copy.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4) if (data[i + 2] > data[i] * 2 && data[i + 2] > 100) blue++;
+  }
+  return { hasPicture: !!canvas, blue, hasMap: document.getElementById("nearMap").checkVisibility(), lead: textOf("nearLead"), jump: textOf("jumpNear"), frame: textOf("townFrame"), onPc: textOf("townOnPc"), notes: textOf("townNotes"), credit: textOf("townFrom"), retry: textOf("townRetry"), isFocused: !!view && document.activeElement === view };
+};
+addFakeCase("街の立体は、押してから読み、番号の地図と入れ替わる。水面を出し入れでき、読めなければもう一度、描けなくなれば番号の地図に戻る", () => null, async (page, _drawn, replies) => {
+  const before = await page.evaluate(readTown), asked = () => replies.countAsked("town.readWithin");
+  must(asked() === 0 && !before.hasPicture && before.hasMap && before.frame === "街を立体で見る", `押す前から読んだか、番号の地図が無い: ${JSON.stringify(before)}`);
+  const isSame = (now) => now.hasMap && now.lead === before.lead && now.jump === before.jump;
+  must(/^いちばん近い碑は/.test(before.lead) && /いちばん近い碑/.test(before.jump), `最初の 1 文が違う: ${JSON.stringify(before)}`);
+  replies.failOnce("town.readWithin", "timeout");
+  await page.getByRole("button", { name: "街を立体で見る" }).click(); await replies.waitForEnd();
+  const failed = await page.evaluate(readTown);
+  must(!failed.hasPicture && isSame(failed) && /街の建物を、うまく読み込めませんでした/.test(failed.frame), `読めなかったと言わない: ${JSON.stringify(failed)}`);
+  await page.locator("#townOpen").click(); await replies.waitForEnd();
+  const shown = await page.evaluate(readTown);
+  must(asked() === 2 && shown.hasPicture && shown.isFocused && shown.frame === "ここ" && !shown.retry && shown.blue > 5000, `街か水面が出ていない: ${JSON.stringify(shown)}`);
+  must(!shown.hasMap && shown.lead === "いまの街の足元に、明治期の水面" && shown.jump.includes(shown.lead), `地図か 1 文が、入れ替わっていない: ${JSON.stringify(shown)}`);
+  must(/昔の建物ではありません/.test(shown.notes) && /偽物町の資料（偽物省）.*明治期の低湿地/.test(shown.credit), `断りか出典が無い: ${JSON.stringify(shown)}`);
+  await page.getByRole("button", { name: "明治期の水面" }).click();
+  const dry = await page.evaluate(readTown);
+  must(dry.blue < shown.blue / 10, `しまった水面が残る: ${shown.blue} → ${dry.blue}`);
+  await page.evaluate(() => document.querySelector("konjaku-town-view").dispatchEvent(new CustomEvent("fail"))); await replies.waitForEnd();
+  const lost = await page.evaluate(readTown);
+  must(!lost.hasPicture && isSame(lost) && /立体を出せません/.test(lost.frame) && !lost.notes && !lost.credit, `描けなくなったのに、番号の地図に戻らない: ${JSON.stringify(lost)}`);
+  return `青い画素 ${shown.blue} → ${dry.blue}`;
+}, { width: 1280, height: 800, land: { town: 30 }, monuments: MONUMENTS });
+addFakeCase("狭い幅では、街の建物が在る所で、パソコンなら見られるとだけ言う。建物は読まない", () => null, async (page, _drawn, replies) => {
+  const seen = await page.evaluate(readTown);
+  must(replies.countAsked("town.findAt") === 1 && replies.countAsked("town.readWithin") === 0 && !seen.frame && seen.onPc === "パソコンなら、街を立体で見られます", `建物を読んだか、1 行が無い: ${JSON.stringify(seen)}`);
+  return seen.onPc;
+}, { land: { town: 30 } });
 
 for (const [name, state, emerges] of [["読めない", 503, false], ["読めない（住所が変わって 404 の）", 404, false], ["読めた", 200, true]])
   addCase(`地盤と揺れを${name}とき、値の断りと出典は${emerges ? "出す" : "出さない"}`, async (page) => {
