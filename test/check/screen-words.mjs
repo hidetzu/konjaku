@@ -15,7 +15,6 @@ head("画面の字の置き場");
 const collectedFiles = {
   "map/photo.js": [],
   "infra/land/ground.js": [],
-  "map/basemap.js": ["読めない"],                         // console へ渡す理由
   "map/basemap-vector.js": [
     "高速自動車国道等",                                // 資料の道の種類
     "国道の番号", "寺", "神社", "郵便局", "学校",      // 描く物の種類と、記号の絵の名
