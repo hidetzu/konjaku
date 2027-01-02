@@ -253,6 +253,17 @@ test("高さ: 南北は、押されてから頼む。待つあいだに東西へ
   render({ point: OTHER, profile: flat.found, elevation: here(2) }); assert.match(note(), /南北の線/, "描き直しで、向きが戻った");
 });
 
+test("高さ: 南北の標高だけが届いて、区分を捨てたあとは、南北を押し直すと頼み直す。届いた区分は、遅れた標高で消えない", async () => {
+  const { render, press, waiting, settle, note } = openHeight(), { found, early } = await readLine((x) => (x < 300 ? SEA : 2 + (x > 1000 ? 9 : 0)));
+  const UNKNOWN = /地面の高さが大きく変わる所が在るかは、分かりません/;
+  render({ point: POINT, profile: flat.found, elevation: here(2) });
+  press("heightNorthSouth"); waiting[0].onHeights(early); press("heightEastWest"); waiting[0].done(found); await settle();
+  press("heightNorthSouth"); assert.match(note(), /南北の線/, "届いている標高を、先に出していない"); assert.doesNotMatch(note(), UNKNOWN);
+  assert.equal(waiting.length, 2, "標高だけの答えを、使い回した");
+  waiting[1].onHeights(early); waiting[1].done(found); await settle(); assert.match(note(), UNKNOWN);
+  waiting[1].onHeights(early); assert.match(note(), UNKNOWN, "区分まで届いた答えが、標高だけの答えに戻った");
+});
+
 test("高さ: 南北を読めなければ、そう言う。もう一度押すと、頼み直す", async () => {
   const { render, press, waiting, settle, note, at } = openHeight(); render({ point: POINT, profile: flat.found, elevation: here(2) });
   press("heightNorthSouth"); waiting[0].fail(new Error("切れた")); await settle();

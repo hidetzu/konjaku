@@ -184,6 +184,18 @@ for (const width of [390, 1280]) addFakeCase(`ここを通る線の高さをグ�
   return r.note;
 }, { width });
 
+// 節へ動く 3 行。名の下に文を折るので、字を大きくしても、横にはみ出さず、縦に伸びすぎない
+const readJump = () => {
+  const { scrollWidth, clientWidth } = document.documentElement, rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return { overflow: scrollWidth - clientWidth, rows: [...document.querySelectorAll("#jump a")].map((row) => ({ text: row.textContent, height: row.offsetHeight / rem, outside: row.scrollWidth - row.clientWidth })) };
+};
+addFakeCase("節へ動く 3 行が、字 200% でも、はみ出さずに読める（幅 320）", readJump, async (page) => {
+  const r = await page.evaluate(readJump);
+  must(r.rows.length === 3 && r.overflow <= 0, `横にはみ出している: ${JSON.stringify(r)}`);
+  for (const row of r.rows) must(row.outside <= 0 && row.height < 6, `行からはみ出すか、縦に伸びすぎている: ${JSON.stringify(row)}`);
+  return r.rows.map(({ height }) => height.toFixed(1)).join(" / ");
+}, { width: 320, setup: (page) => page.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; })) });
+
 // 境目が近いとき。選んだ場所の点も、番号の字も、隠れない。碑も 3 つ、同じ小さい地図に入る
 const MONUMENTS = [[35.672053, 139.797941], [35.672006, 139.799377], [35.671586, 139.792201]].map(([lat, lon], i) => (
   { id: `碑 ${i + 1}`, point: { lat, lon }, name: `作り物の碑 ${i + 1}`, disasterKind: "地震", disasterName: "作り物の地震", builtYear: 1930 }));

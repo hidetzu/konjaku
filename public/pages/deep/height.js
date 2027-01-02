@@ -57,9 +57,10 @@ const createHeightSection = (root, { answerLandProfile, layBase, say, createMap 
   const turn = async (direction) => {
     selected = direction;
     const { point } = given;
-    if (direction === "eastWest" || northSouth?.state === "ok") { show(); return; }
+    if (direction === "eastWest" || northSouth?.value) show();
+    if (direction === "eastWest" || northSouth?.value?.isSettled) return;   // 標高だけの答えは、区分が届くまでの途中。使い回さず、頼み直す
     const isCurrent = () => selected === direction && given.point === point;   // 待つあいだに、向きか場所が替わったら、捨てる
-    const put = (answer) => { if (isCurrent()) { northSouth = answer; show(); } };
+    const put = (answer) => { if (isCurrent() && !northSouth?.value?.isSettled) { northSouth = answer; show(); } };
     buttons[direction].setAttribute("aria-busy", "true");
     put(await answerLandProfile(point, { direction, onHeights: put }).catch(() => null));
     buttons[direction].removeAttribute("aria-busy");

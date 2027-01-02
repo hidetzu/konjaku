@@ -101,7 +101,7 @@ button.photo__era{cursor:pointer}
 .time__miss{margin:var(--gap-block) 0 0; font-size:var(--text-sm); line-height:1.6; color:var(--ink-2)}
 
 /* 節へ動く行。字が入るまでは、場所だけを空けておく */
-.jump:not([hidden]){display:grid; gap:1px; margin-top:var(--gap-block); max-width:var(--read)}
+.jump:not([hidden]){container-type:inline-size; display:grid; gap:1px; margin-top:var(--gap-block); max-width:var(--read)}
 .jump a{
   display:flex; align-items:center; gap:var(--gap-block); min-height:var(--tap); padding:var(--gap-sub) var(--pad-md); box-sizing:border-box;
   background:var(--surface); outline:1px solid var(--line-strong); color:var(--ink); font-size:var(--text-sm2); line-height:1.4; text-decoration:none; visibility:hidden;
@@ -110,6 +110,12 @@ button.photo__era{cursor:pointer}
 .jump b{flex:none; min-width:2.5rem; color:var(--action)}
 .jump span{flex:1; min-width:0}
 .jump i{color:var(--action); font-style:normal}
+/* 字を大きくしているとき。名と矢印を上に、文を下に */
+@container (max-width:15rem){
+  .jump a{flex-wrap:wrap}
+  .jump b{flex:1}
+  .jump span{order:1; flex:1 0 100%}
+}
 .jump a:focus-visible{outline:2px solid var(--action); outline-offset:2px; z-index:1}
 @media (min-width:700px){.jump:not([hidden]){grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); max-width:none}}
 
