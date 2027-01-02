@@ -4,6 +4,7 @@
 // 環境: ブラウザと Node。import で読む
 
 import { selectEra } from "../../domain/past/photo-history.js";
+import { isPastName } from "./modes.js";
 
 /**
  * @typedef {{ width: number, height: number, textSize: number }} Screen  px。textSize は、利用者が選んだ字の大きさ（1rem）
@@ -19,14 +20,13 @@ const linesOf = ({ height, textSize }) => height / textSize;   // 字の何個�
  * @param {Screen} screen @returns {{ isNarrow: boolean }} */
 const describePanel = (screen) => ({ isNarrow: isNarrowScreen(screen) });
 
-const isPastMode = (mode) => mode === "meiji" || mode === "photo";
 /** 狭い幅の「昔」で、年代の帯の上に板を開いているか。答え、3 つのボタン、色の意味の全部を、この中に出す。 @param {{ isNarrow: boolean, mode: ModeName, height: PanelHeight }} now */
-const isPastOpen = ({ isNarrow, mode, height }) => isNarrow && isPastMode(mode) && height === "more";
+const isPastOpen = ({ isNarrow, mode, height }) => isNarrow && isPastName(mode) && height === "more";
 
 /** 見かたを替えたあとの板の高さ。「昔」の中で替えたら開いたまま、「昔」に入るか出るときは閉じる。「近く」の断りは答えの段に在る。
  * @param {{ isNarrow: boolean, from: ModeName, mode: ModeName, height: PanelHeight }} now  from は、替える前の見かた @returns {PanelHeight} */
 const choosePanelHeight = ({ isNarrow, from, mode, height }) => {
-  if (height === "more" && isPastMode(from) !== isPastMode(mode)) return "hint";
+  if (height === "more" && isPastName(from) !== isPastName(mode)) return "hint";
   return isNarrow && mode === "near" && height === "map" ? "hint" : height;
 };
 
@@ -43,7 +43,7 @@ const countLegendRows = (screen, { isPastOpen }) => {
  *   塗り終わる前は、区分が分かっていれば「ここ」が出るものとして扱い、出してすぐ消すことをしない。
  * @param {{ isNarrow: boolean, mode: ModeName, height: PanelHeight, here: string | null, isPainted: boolean, paintedNames: string[] }} now  here は、その点の区分名。paintedNames は、地図に映っている区分名 */
 const shouldShowAnswerRow = ({ isNarrow, mode, height, here, isPainted, paintedNames }) => {
-  if (!isNarrow || !isPastMode(mode) || height === "more") return true;
+  if (!isNarrow || !isPastName(mode) || height === "more") return true;
   if (mode === "photo") return false;
   return !here || (isPainted && !paintedNames.includes(here));
 };
@@ -60,7 +60,7 @@ const placeSaveButton = (screen, { mode, height }) => {
 /** 板を開くボタンの置き場所。狭い幅の「昔」で閉じているあいだだけ、「保存」の隣に「説明」と書いて出す。ほかは、答えの行に重ねる。
  * @param {Screen} screen @param {{ mode: ModeName, height: PanelHeight }} now @returns {"map" | "panel" | "answer"} */
 const placeOpenButton = (screen, { mode, height }) => {
-  if (!isNarrowScreen(screen) || !isPastMode(mode) || height === "more") return "answer";
+  if (!isNarrowScreen(screen) || !isPastName(mode) || height === "more") return "answer";
   return placeSaveButton(screen, { mode, height }) === "map" ? "map" : "panel";
 };
 
@@ -87,7 +87,7 @@ const isMapCovered = (eraKey) => eraKey !== null;
 /** 地図に、土地の境目の輪を出すか。狭い幅では、その 1 行が見える、説明を上げたときだけ（「昔」の板には、その 1 行が無い）。
  * @param {{ hasBorder: boolean, mode: ModeName, isCovered: boolean, isNarrow: boolean, height: PanelHeight }} now */
 const shouldShowBorder = ({ hasBorder, mode, isCovered, isNarrow, height }) =>
-  hasBorder && !isCovered && mode !== "meiji" && mode !== "near" && (!isNarrow || (height === "more" && !isPastMode(mode)));
+  hasBorder && !isCovered && mode !== "meiji" && mode !== "near" && (!isNarrow || (height === "more" && !isPastName(mode)));
 
 /** 資料の色を、画面に塗る形にする。 @param {import("../../domain/land/land-cover.js").Color} color */
 const toCssColor = ({ red, green, blue }) => `rgb(${red},${green},${blue})`;

@@ -28,7 +28,7 @@ const WAIT_MS = 2000, UNRESPONSIVE_MS = 300, CLICK_AFTER_RELEASE_MS = 700;   // 
 const createModeBarBehavior = ({ clock, view, tell }) => {
   let keys = [], shownKeys = [], selected = null, states = {};
   let isRunning = false, isPacked = true, deadline = 0, timer = null;
-  let touch = null, droppedId = null, releasedAt = -Infinity;
+  let touch = null, droppedId = null, droppedAt = -Infinity, releasedAt = -Infinity;
   let pressableAt = 0, keyPressableAt = 0;   // この時刻までは、指とマウスの押し・キーボードの押しを受けない
 
   const stateOf = (key) => states[key] ?? "waiting";
@@ -65,7 +65,7 @@ const createModeBarBehavior = ({ clock, view, tell }) => {
     /** 指かマウスが触れた。key は、ボタンの外なら null。返りは、この押しを見るか。 */
     touch({ id, key }) {
       if (touch) return false;
-      droppedId = null;
+      droppedId = null; droppedAt = -Infinity;
       touch = { id, key, isEnabled: clock.now() >= pressableAt };
       return true;
     },
@@ -81,7 +81,7 @@ const createModeBarBehavior = ({ clock, view, tell }) => {
     /** click が届いた。キーボードと読み上げの押しだけを受ける。指とマウスの分は、release で済んでいる。 */
     click({ key, isByPointer }) {
       const now = clock.now();
-      if (now < keyPressableAt || (isByPointer && (droppedId !== null || now - releasedAt < CLICK_AFTER_RELEASE_MS))) return;
+      if (now < keyPressableAt || (isByPointer && now - Math.max(droppedAt, releasedAt) < CLICK_AFTER_RELEASE_MS)) return;
       tell("press", { key, isGone: isGone(key) });
     },
     /** 画面に付いた。HTML に在る並びと印を受け取る。付け直したときは、様子と、待ち終える時刻が続く。 */
@@ -93,7 +93,7 @@ const createModeBarBehavior = ({ clock, view, tell }) => {
     /** 画面から外れた。様子と、待ち終える時刻は持ったまま、時計を止める。触れかけの指は捨てる。 */
     stop() {
       isRunning = false; clock.cancel(timer);
-      if (touch) droppedId = touch.id;
+      if (touch) { droppedId = touch.id; droppedAt = clock.now(); }   // 外で離されると、ここには届かない。捨てるのは、いつまでもでなく、離したあとと同じ長さ
       touch = null;
     },
   };

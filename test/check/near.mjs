@@ -170,7 +170,7 @@ const previousText = {
   // まとめた 5 つを、下の帯の字に直す。知らない字だと、帯が席を外したり、選べなくなったりする
   const source = read("map/near-mode.js");
   if (!source.includes('{ found: "ok", none: "absent" }')) failures.push("下の帯へ渡す字の直し方が違う");
-  if (!read("map/mode-bar.js").includes('const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";')) failures.push("下の帯の状態の字が違う");
+  if (!read("application/place/modes.js").includes('const OK = "ok", ABSENT = "absent", UNREACHABLE = "unreachable", PENDING = "pending";')) failures.push("下の帯の状態の字が違う");
   failures.length
     ? bad(`「近く」と、配っているデータ: ${failures.join(" ／ ")}`)
     : ok("「近く」は、配っている碑をいまの計算で引き、出典の字のまま、被災と結びつけずに出す");
@@ -188,7 +188,7 @@ const previousText = {
       // 境目が分からなくても、散歩道の目印が在れば、在るもののほうを言う
       if ((v?.lead === landmarksOnly) !== (monumentOf === "none" && ["none", "unknown"].includes(borderOf) && ofPath === "found")) failures.push(`${name}: 頭が「${v?.lead}」`);
       if (v?.lead === landmarksOnly) actual++;
-      // 帯が「無い」と言うのは、3 つとも無いと確かめたとき（mode-bar.js は absent のときだけ言う）
+      // 帯が「無い」と言うのは、3 つとも無いと確かめたとき（toSeatStates は absent のときだけ「無い」と渡す）
       if ((r.summary === "none") !== (bothAbsent && ofPath === "none")) failures.push(`${name}: 「${absent}」の条件が違う`);
       if (JSON.stringify(v ?? "").includes(absent)) failures.push(`${name}: 一覧に「${absent}」が出ている`);
       if ([monumentOf, borderOf, ofPath].includes("unreachable") && !(v?.notice.length && v.retry)) failures.push(`${name}: 読めなかったのに、黙っているか、調べ直せない`);
