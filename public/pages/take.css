@@ -37,14 +37,6 @@ body{
 /* 見本の字は、入っている字に見えないように、細く、ひと回り小さく。 */
 .recv__in::placeholder{color:var(--ink-3); opacity:1; font-family:inherit; font-size:var(--text-body); font-weight:400; letter-spacing:normal}
 .recv__in:focus-visible{outline:2px solid var(--action); outline-offset:2px}
-.recv__go{
-  min-height:var(--tap); padding:0 var(--pad-md);
-  border:1px solid var(--action); border-radius:.5rem;
-  background:var(--action); color:var(--action-ink);
-  font:inherit; font-size:var(--text-sm2); font-weight:700; cursor:pointer;
-}
-.recv__go:focus-visible{outline:2px solid var(--action); outline-offset:2px}
-.recv__go[aria-disabled="true"]{border-color:var(--line); background:transparent; color:var(--ink-3); cursor:default}
 
 /* 最後の行に数文字だけ残さない。言葉の途中でも折らない（auto-phrase を知らないブラウザでは、行の長さだけそろう）。 */
 .recv__lead,.recv__said,.recv__steps li span:last-child,.recv__why,.recv__hint{text-wrap:balance; word-break:auto-phrase}

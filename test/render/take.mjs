@@ -17,6 +17,7 @@ for (const [name, start, again] of [
     await page.route("**/api/handoff/*", (route) => { heard++; answer = () => route.fulfill({ status: 503, body: "" }); });
     await page.locator("#recvIn").fill("01234567");
     const look = () => page.evaluate(() => { const go = document.getElementById("recvGo"), { color, backgroundColor, opacity } = getComputedStyle(go); return { text: go.textContent, cannotPress: go.getAttribute("aria-disabled"), colors: [color, backgroundColor, opacity].join(" "), target: document.activeElement.id, path: location.pathname + location.search }; });
+    await page.locator("#recvGo").hover();   // 重ねた色も、前後でそろえる
     const { colors } = await look();   // 押せるときの見た目
     await start(page);
     await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取っています", "待つあいだの字");
