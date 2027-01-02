@@ -90,6 +90,7 @@ const start = (parts) => {
   const setReceiving = (value) => {
     isReceiving = value;
     if (value) go.setAttribute("aria-disabled", "true"); else go.removeAttribute("aria-disabled");
+    go.toggleAttribute("data-busy", value);   // 待っている見た目
   };
 
   // 受け取ったものを足して、一覧へ進む。

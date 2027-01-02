@@ -241,6 +241,23 @@ for (const [name, inspect, opts] of [
     await waitFor(A, () => !document.getElementById("did").textContent, "場所を変えたあと、1 行が消えること");
     return "どれも消える";
   }],
+  ["印がはねるのは、保存したときだけ。「動きを減らす」の人には、ボタンは何も動かない", async ({ map, waitForMark, click }) => {
+    const A = await map("豊洲"), B = await map("豊洲");
+    for (const page of [A, B]) { await withMotion(page); await page.evaluate(() => { const real = window.Element.prototype.animate; window.hopCount = 0; window.Element.prototype.animate = function (...given) { window.hopCount++; return real.apply(this, given); }; }); }
+    const expectHops = async (page, count, when) => { const now = await page.evaluate(() => window.hopCount); must(now === count, `${when}: はねた数が ${now}（${count} のはず）`); };
+    await click(A); await waitForMark(B, true, "A で保存した"); await expectHops(A, 1, "保存した"); await expectHops(B, 0, "ほかのタブで保存された");
+    await click(A); await waitForMark(B, false, "A で外した"); await expectHops(A, 1, "外した");
+    await A.locator("#did button").click(); await waitForMark(B, true, "A で元に戻した"); await expectHops(A, 1, "元に戻した");
+    // 待っている印は、回り続ける。動きを減らすと、それも、はねるのも、重ねた色の移り変わりも無くなる
+    const isMoving = () => A.evaluate(() => document.getAnimations().some(({ effect }) => effect.target.closest(".button")));
+    await A.evaluate(() => { document.getElementById("save").dataset.busy = ""; });
+    must(await isMoving(), "待っている印が回っていない（この検査が何も見ていない）");
+    await A.emulateMedia({ reducedMotion: "reduce" }); 
+    await waitFor(A, () => !document.getAnimations().some(({ effect }) => effect.target.closest(".button")), "動きを減らしたあと、ボタンの動きがどれも止まること");   // 替える前に始まった色の移り変わりは、終わるまで待つ
+    await click(A); await click(A); await A.locator("#save").hover();
+    must(!await isMoving(), "「動きを減らす」なのに、動いている"); await expectHops(A, 1, "動きを減らして保存した");
+    return "保存で 1 度だけ・外す、元に戻す、ほかのタブでは、はねない";
+  }],
   ["控えを変えるときに例外が出ても、押せないまま残らない（保存・元に戻す・受け取り）", async ({ open, map, sameItem, deposit }) => {
     // 次の 1 回だけ、控えに書く字を作るときに投げる。投げたことは、受け手の無い失敗として届く。
     //   差し込むのは、ブラウザの部品。画面がどの部品のどの名で書いても届く。場所の並びのほかの字は、本物が作る

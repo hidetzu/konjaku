@@ -154,7 +154,11 @@ const defineShareSheet = () => {
           this.#find("codeWord").textContent = code ? code.word : "";
           this.#find("codeLeft").textContent = code ? SHARE.remaining(code.seconds) : "";
         },
-        drawLabel: (key, label) => { const el = this.#find(LABEL_IDS[key]); el.textContent = label ? LABELS[label] : SHARE[el.dataset.say]; },
+        drawLabel: (key, label) => {
+          const el = this.#find(LABEL_IDS[key]), { dataset } = el.closest("button");
+          el.textContent = label ? LABELS[label] : SHARE[el.dataset.say];
+          if (label === "preparing") dataset.busy = ""; else delete dataset.busy;   // 待っている見た目
+        },
         focus: (target) => (target === "sheet" ? this : this.#find("byCode")).focus({ preventScroll: true }),
       } });
 

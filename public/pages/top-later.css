@@ -174,7 +174,7 @@
 .story p span{display:block; font-size:var(--text-xs2); color:var(--ink-3)}
 [data-mode="map"] .fold > :not(.why),[data-submode="meiji"] .fold > :not(.eras,.eras__miss),[data-submode="meiji"] .edge{display:none}
 .legend__more button{
-  margin:calc((1.5em - var(--tap)) / 2) 0; --button-padding:0; font-size:inherit;   /* 的は 44px のまま、箱は太らせない */
+  margin:calc((1.5em - var(--tap)) / 2) 0; --button-padding:0; --button-hover:transparent; font-size:inherit;   /* 的は 44px のまま、箱は太らせない */
 }
 .legend__more button:focus-visible{outline-offset:-2px}
 [data-mode="map"] #legend{display:none}
@@ -222,7 +222,7 @@
   [data-tall="hint"]:not([data-submode="meiji"]) .sub,[data-tall="hint"] .ans__src{display:none}
   .ans__src{margin:0}
   .head > .head__open{
-    display:block; position:absolute; inset:0; min-height:0; --button-padding:0; border:0; border-radius:0;
+    display:block; position:absolute; inset:0; min-height:0; --button-padding:0; --button-hover:transparent; --button-press:1; border:0; border-radius:0;
   }
   /* 上げ下げできる印。 */
   .head > .head__open::before{
@@ -231,7 +231,7 @@
   }
   .head__open:focus-visible{outline:2px solid var(--action); outline-offset:-2px}
   .save,.head__open{flex-direction:column; gap:0}
-  .save[aria-pressed="true"]{border-color:var(--line-strong); background:var(--surface); color:var(--action)}
+  .save[aria-pressed="true"]{--button-hover:var(--button-tint); border-color:var(--line-strong); background:var(--surface); color:var(--action)}
   /* 保存と「説明」。地図の右下に浮かべる。保存は、どの見かたでも同じ所。 */
   .stack{--fab:clamp(56px,3.25rem,80px)}
   .stack > :is(.save,.head__open){

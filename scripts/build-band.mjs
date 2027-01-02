@@ -30,7 +30,7 @@ export const screen = [
     css: ["components/button/button.css", "components/line-graph/line-graph.css", "components/town-view/town-view.css", "pages/brand.css", "pages/deep.css"] },
   { file: "take.html", back: ["./saved", "保存した場所"], hasEntry: true,
     title: "合言葉で受け取る", ogTitle: "保存した場所を受け取る", description: "別の端末で保存した場所を、合言葉で受け取ります。",
-    css: ["components/card/card.css", "pages/brand.css", "pages/take.css"] },
+    css: ["components/button/button.css", "components/card/card.css", "pages/brand.css", "pages/take.css"] },
   { file: "about.html", here: "./about", canonical: true,
     title: "ここは、昔なんだった？", description: "昔の地図や空中写真から、その土地が昔なんだったかを知る道具です。読んだ資料も根拠として出します。",
     css: ["pages/brand.css", "pages/about.css"] },

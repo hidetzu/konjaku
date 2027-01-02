@@ -812,8 +812,14 @@ const start = (parts) => {
     },
     now: () => Date.now(),
     onChange: () => { drawNotice(savePlace.update(savePoint()).notice); drawSave(); },
-    onSaved: () => parts.track("save_place"),   // 足したときだけ数える。場所は送らない
+    onSaved: () => { parts.track("save_place"); hopSaveMark(); },   // 足したときだけ数える。場所は送らない
   });
+
+  // 足せたときだけ、印が 1 度はねる。終わるのは待たない
+  const hopSaveMark = () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    $("saveMark").animate([{ transform: "none" }, { transform: "scale(1.35)", offset: .4 }, { transform: "none" }], { duration: 220, easing: "ease-out" });
+  };
 
   // ほかのタブが控えを変えたら、印を合わせる。
   //   「戻る」で画面がそのまま返ってきたときは、しまわれていた間の知らせが届かないので、読み直す。

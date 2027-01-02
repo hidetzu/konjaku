@@ -56,7 +56,7 @@ html{overflow-anchor:none}
 /* 消した所。場所の行と同じ箱に、消したことと「元に戻す」。 */
 .list__row--undo{align-items:center; justify-content:space-between; column-gap:var(--gap-row); padding:var(--gap-sub) var(--pad-md)}
 .list__undoNote{font-size:var(--text-xs); color:var(--ink)}
-.list__undo{min-width:var(--tap); margin-left:auto; --button-padding:0}
+.list__undo{min-width:var(--tap); margin-left:auto; --button-padding:0; --button-hover:transparent}
 .list__undo:hover{text-decoration:underline}
 .list__row :is(a,button):focus-visible{outline:2px solid var(--action); outline-offset:2px}
 /* 大きい字で狭いときは、「削除」を下の段へ送る。横に並べると、町名が 1 行に数字しか入らない。 */
@@ -129,8 +129,13 @@ html{overflow-anchor:none}
 }
 .code__way small{display:block; font-size:var(--text-xs2); font-weight:400; color:var(--ink-2)}
 #byCode small{color:inherit}
+.code__way[data-busy]::before{float:inline-start; margin:calc((1.5em - .875rem) / 2) .375rem 0 0}
+/* 大きい字で狭いときは、印を小さくし、左の余白に収める。そのままだと、1 行目が折れて、板が伸びる。 */
+#code{container-type:inline-size}   /* 中の段を器にすると、余白が重ならなくなり、待たないときも板が伸びる */
+@container (max-width:9.5rem){ .code__way[data-busy]::before{width:.5rem; height:.5rem; margin:calc((1.5em - .5rem) / 2) .125rem 0 -.625rem} }
 .code__copy{margin:0 auto}
-.code__back{display:block; --button-padding:0; font-size:var(--text-body)}
+.code__back{display:block; --button-padding:0; --button-hover:transparent; font-size:var(--text-body)}
+.code__back:hover{text-decoration:underline}
 .code__said{margin:0; font-size:var(--text-xs); color:var(--ink); line-height:1.5}
 .code__said:not(:empty){margin-bottom:var(--gap-row)}
 .code__close{width:100%; margin-top:var(--gap-sub)}

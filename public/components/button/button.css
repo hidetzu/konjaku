@@ -1,8 +1,10 @@
 /* ボタン。見た目だけの部品で、字と動きは画面が持つ。どこに置くかと、いつ出すかは、画面の CSS。
    値は、画面の CSS に在ったときのまま（印と字の間の .375rem も）。
    はじめの形は、角丸で枠だけ。形と色は、下の種類を HTML で選ぶ。
-   中の余白を変えたい画面は、--button-padding に値だけを渡す。 */
+   中の余白を変えたい画面は、--button-padding に値だけを渡す。
+   重ねた色と、押しているあいだの大きさは、--button-hover と --button-press。替えたくない画面は、透明と 1 を渡す。 */
 .button{
+  --button-tint:color-mix(in srgb, var(--action) 16%, var(--surface)); --button-hover:var(--button-tint); --button-press:.96;
   display:flex; align-items:center; justify-content:center; gap:.375rem; box-sizing:border-box;
   min-height:var(--tap); padding:var(--button-padding, 0 var(--pad-md));
   border:1px solid var(--line-strong); border-radius:.5rem; background:transparent;
@@ -25,9 +27,31 @@
   box-shadow:0 2px 8px color-mix(in srgb, var(--shadow) 30%, transparent);
 }
 /* すき間なく並べる四角。 */
-.button--square{border:0; border-radius:0; background:var(--surface)}
+.button--square{--button-press:1; border:0; border-radius:0; background:var(--surface)}
 /* いちばん押してほしい物と、選んでいる物。 */
-.button--main,.button[aria-pressed="true"]{border-color:var(--action); background:var(--action); color:var(--action-ink)}
+.button--main,.button[aria-pressed="true"]{--button-hover:color-mix(in srgb, var(--action) 75%, var(--ink)); border-color:var(--action); background:var(--action); color:var(--action-ink)}
 /* 押せない物。 */
-.button:is(:disabled,[aria-disabled="true"]){border-color:var(--line); color:var(--ink-3); cursor:default}
+.button:is(:disabled,[aria-disabled="true"]){--button-hover:transparent; --button-press:1; border-color:var(--line); color:var(--ink-3); cursor:default}
 .button--main:is(:disabled,[aria-disabled="true"]){background:transparent}
+
+/* マウスを重ねた。指で押す端末では、離したあとに残るので、替えない。 */
+@media (hover:hover){ .button:not(:disabled,[aria-disabled="true"]):hover{background:var(--button-hover)} }
+/* 待っている。data-busy は、字も替わる物。印を字の並びに入れる。 */
+.button:is([data-busy],[aria-busy="true"])::before{
+  content:""; flex:none; box-sizing:border-box; width:.875rem; height:.875rem;
+  border:.125rem solid currentColor; border-right-color:transparent; border-radius:50%;
+}
+/* aria-busy だけは、字の替わらない物。印を左の余白（--pad-md）に収め、字も、ボタンの幅も動かさない。 */
+.button[aria-busy="true"]::before{
+  --button-mark:calc(var(--pad-md) * .625);
+  position:relative; left:calc(var(--pad-md) * -.75); width:var(--button-mark); height:var(--button-mark); margin-right:calc(var(--button-mark) * -1 - .375rem); border-width:calc(var(--button-mark) * .2);
+}
+@media (prefers-reduced-motion:no-preference){
+  .button{transition:background-color .12s, border-color .12s, color .12s}
+  /* 離したら、すぐ元の大きさ。戻る途中だと、続けて端を押したときに外れる。 */
+  .button:active{transform:scale(var(--button-press)); transition:background-color .12s, border-color .12s, color .12s, transform .08s}
+  /* 縮んだ分だけ外へ広げる。端を押しても、離したときに外れない。 */
+  .button:active::after{content:""; position:absolute; inset:calc(-2.5% - 1px)}
+  .button:is([data-busy],[aria-busy="true"])::before{animation:button-wait .8s linear infinite}
+}
+@keyframes button-wait{to{transform:rotate(1turn)}}
