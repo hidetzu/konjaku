@@ -45,7 +45,7 @@ const AROUND = { eastWest: 600, northSouth: 400 };   // 地点から片側。合
 // 読み物を描く関数を作る。部品（答える関数）は、入口が渡す
 const createDeepPage = (parts) => (root, arg, host) => {
   "use strict";
-  const { backLink, countBorder, announce } = host ?? {};
+  const { backLink, countBorder, announce, nameTab } = host ?? {};
   defineMap();
 
   const $ = (id) => root.querySelector(`#${id}`);
@@ -138,12 +138,13 @@ const createDeepPage = (parts) => (root, arg, host) => {
       return;
     }
     const { point } = arg;
-    const name = parts.readSavedName(point);
-    placeEl.textContent = name ?? KonjakuAnswer.WHERE.map;
+    placeEl.textContent = KonjakuAnswer.WHERE.map;
 
     // タブに控えが在れば、取りに行く回数は増えない。
     const readPoint = () => parts.answerPoint(point), readers = createReaders(point), views = createViews(point);
     const asked = readPoint();
+    // 名は待たない。届かなければ、はじめの字のまま
+    parts.namePlace(point, (name) => { placeEl.textContent = name; placeEl.classList.add("place--named"); nameTab?.(name); });
     found.landform = await asked.landform; found.landCover = await asked.landCover;
     const isLater = ({ needs }) => needs.some((name) => readers[name]);
     for (const view of views) if (!isLater(view)) view.render();
@@ -257,6 +258,7 @@ const start = ({ drawDeep, track, savedPlaces, writeTheme }) => {
       document.getElementById("phoneBack").href = destination;   // 狭い幅の「← 地図」（上の帯）
     },
     announce: (text) => { document.getElementById("deepSaid").textContent = text; },
+    nameTab: (name) => { document.title = `${name} — 今昔`; },
     countBorder: (verdict) => track("border_judged", { border: verdict }),
   });
   // ---- 計測 ---- 開いたことだけ数える。どこを深掘りしたかは送らない。

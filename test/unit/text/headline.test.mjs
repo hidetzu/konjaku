@@ -151,10 +151,6 @@ const SECTION_LEADS = {
   "area.sameAsHere.named": "まわり{size} も、{percent}% が {name} でした",
   "area.different.waterSurface": "まわり{size} は、{percent}% が水面でした",
   "area.different.named": "まわり{size} は、{percent}% が {name} でした",
-  "area.sameAsHere.waterSurface.coloredOnly": "まわり{size} も、色の付いた所では、{percent}% が水面でした",
-  "area.sameAsHere.named.coloredOnly": "まわり{size} も、色の付いた所では、{percent}% が {name} でした",
-  "area.different.waterSurface.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が水面でした",
-  "area.different.named.coloredOnly": "まわり{size} は、色の付いた所では、{percent}% が {name} でした",
   "monument.nearest": "いちばん近い碑は、{direction}へ {distance} の「{name}」",
   "monument.nearestHere": "いちばん近い碑は、すぐそばの「{name}」",
   "border.between": "{place} に、「{from}」と「{to}」の境目があります。",
@@ -201,8 +197,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 272 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 272);
+test("字の表: 268 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 268);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 

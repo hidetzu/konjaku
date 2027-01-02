@@ -2,6 +2,7 @@
 //
 // 環境: ブラウザと Node。import で読む。橋は globalThis.KonjakuLandNames
 
+import { NO_CLASS } from "../domain/land/land-cover.js";
 import * as KonjakuLandform from "../domain/land/landform.js";
 
 const LAND_COVER_NAMES = {
@@ -59,10 +60,13 @@ const toLandCoverView = ({ state, value, reason }) => {
 const MIN_PERCENT = 0.5;
 // 100% と言うのは、本当に全部のときだけ。ほかの区分が 1 画素でも在れば、99% まで
 const toPercent = (ratio) => (ratio === 1 ? 100 : Math.min(99, Math.round(ratio * 100)));
-/** 一帯の明治期の割合を、区分名と、丸めた % の行にする。 */
+/** 一帯の明治期の割合を、区分名と、丸めた % の行にする。shares には、色の付いていない所（NO_CLASS）が入ってよい。blank は、その所を出したか、省いたか。無ければ null */
 const toAreaView = ({ shares }) => {
-  const shown = shares.filter(({ ratio }) => ratio >= MIN_PERCENT / 100);
-  return { rows: shown.map(({ landCover, ratio }) => ({ name: findLandCoverName(landCover.key), percent: toPercent(ratio) })), omittedCount: shares.length - shown.length, minPercent: MIN_PERCENT };
+  const isShown = ({ ratio }) => ratio >= MIN_PERCENT / 100, blank = shares.find(({ landCover }) => landCover === NO_CLASS);
+  return {
+    rows: shares.filter(isShown).map(({ landCover, ratio }) => ({ landCover, name: landCover === NO_CLASS ? "色の付いていない所" : findLandCoverName(landCover.key), percent: toPercent(ratio) })),
+    omittedCount: shares.filter((share) => share !== blank && !isShown(share)).length, blank: blank ? (isShown(blank) ? "shown" : "omitted") : null, minPercent: MIN_PERCENT,
+  };
 };
 
 export { findLandformName, findLandCoverName, toLandformView, toLandCoverView, toAreaView };

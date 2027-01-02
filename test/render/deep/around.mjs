@@ -338,7 +338,7 @@ const areaPixels = (lon, lat) => {
         must(r.totalTiles.join() === totalTiles.join(), `狙った応答になっていない（⚠ この検査が何も見ていない）: ${r.totalTiles}`);
         if (text === null) {
           must(r.fraction.join() === "74%田,26%河川・湖沼・海面", `全部読めたのに、割合が違う: ${r.fraction}`);
-          must(/で数えた [\d,]+ 画素の割合/.test(r.remark), `割合に分母が無い: ${r.remark}`);
+          must(r.remark.startsWith("約 1.2km × 0.8km を数えた割合です。"), `数えた広さを言っていない: ${r.remark}`);
         } else {
           must(r.text === text && r.isHeadHidden === isSaidOnce, `一帯の字か、小見出しの出方が違う: ${JSON.stringify(r)}`);
           must(!r.fraction.length && !r.remark, `割合が出ている: ${r.fraction} ／ ${r.remark}`);
@@ -350,7 +350,7 @@ const areaPixels = (lon, lat) => {
 
     // **数えるのは、画面の字（約 1.2km × 0.8km）の範囲の画素だけ**（2026-12-30。`docs/adr/0030` の追記）。
     //   **前はタイルの端まで数えていて、範囲の外だけを見て割合を出す地点があった。**
-    //   範囲の中と外で色を変えて塗り、**画面に出た画素数と割合だけ**で見る。1 画素ずれても落ちる。
+    //   範囲の中と外で色を変えて塗り、**画面に出た割合だけ**で見る。外の色が 1 画素でも入れば、100% と言わない。
     const measure = (lat, lon) => {
       const { left, top, width, height } = areaPixels(lon, lat), count = width * height;
       const frame = { left: left, right: left + width, top: top, bottom: top + height };
@@ -407,8 +407,7 @@ const areaPixels = (lon, lat) => {
           if (text) must(r.text === text && !r.fraction, `字か割合が違う: ${JSON.stringify(r)}`);
           else {
             must(r.fraction === "100%田", `範囲の外を数えたか、前の控えを出している: ${JSON.stringify(r)}`);
-            must(r.remark === `約 1.2km × 0.8km で数えた ${frame.count.toLocaleString()} 画素の割合です。`,
-              `数えた画素が ${frame.count} でない: ${r.remark}`);
+            must(r.remark === "約 1.2km × 0.8km を数えた割合です。", `数えた広さか、断りが違う: ${r.remark}`);
           }
           if (dropEdge) must(!!requestedEdge === !!fits, `端のタイルを ${requestedEdge} 回頼んだ（掛からないなら読まない）`);
           return text ? `「${r.text}」` : `${r.fraction}・${frame.count.toLocaleString()} 画素`;
@@ -423,11 +422,11 @@ const areaPixels = (lon, lat) => {
   {
     const [lat, lon] = [35.6553, 139.7967], area = areaAround(lon, lat);
     const { left: left, top: top, width: width, height: height } = areaPixels(lon, lat), count = width * height;
-    const riceField = [251, 247, 176, 255], water = [147, 200, 254, 255], leveeItem = [144, 73, 11, 255], noColor = [0, 0, 0, 0];
+    const riceField = [251, 247, 176, 255], water = [147, 200, 254, 255], leveeItem = [144, 73, 11, 255], noColor = [0, 0, 0, 0], wetland = [200, 200, 228, 255];
     const leveeText = "堤防も描かれています。線なので、割合に入れていません。";
     const onlyText = "描かれているのは、堤防だけです。線なので、割合は出していません。";
     const colorNotInLegend = [255, 0, 255, 255];
-    const denominator = (n) => `約 1.2km × 0.8km で数えた ${n.toLocaleString()} 画素の割合です。`;
+    const measured = "約 1.2km × 0.8km を数えた割合です。";
     const respond = (status) => (route) => route.fulfill({ status, body: "",
       headers: { "access-control-allow-origin": "*" } });
     const likeThis = null;   // 割合の 1 文。割合の、いちばん上の行と同じ数を言う
@@ -435,17 +434,22 @@ const areaPixels = (lon, lat) => {
     for (const [name, color, outside, end, heading, fraction, remark] of [
       ["堤防がいちばん多くても、1 位にしない", (i) => i < width * 100 ? leveeItem : i < width * 160 ? water : riceField, riceField, null,
         likeThis, [Math.round((height - 160) / (height - 100) * 100) + "%田", Math.round(60 / (height - 100) * 100) + "%河川・湖沼・海面"],
-        denominator(width * (height - 100)) + leveeText],
-      ["堤防が 1 画素だけでも、外したと言う", (i) => i ? riceField : leveeItem, riceField, null, likeThis, ["100%田"], denominator(count - 1) + leveeText],
-      ["堤防が無ければ、何も言わない", () => riceField, riceField, null, likeThis, ["100%田"], denominator(count)],
-      ["堤防が範囲の外にだけあるときも、何も言わない", () => riceField, leveeItem, null, likeThis, ["100%田"], denominator(count)],
+        measured + leveeText],
+      ["堤防が 1 画素だけでも、外したと言う", (i) => i ? riceField : leveeItem, riceField, null, likeThis, ["100%田"], measured + leveeText],
+      // 画素の数は画面に出ない。すみの 1 画素ずつが、省いた区分に入ることで、範囲を端まで数えたと分かる
+      ["範囲の両すみの 1 画素も数える", (i) => i === 0 ? water : i === count - 1 ? wetland : riceField, riceField, null, likeThis, ["99%田"],
+        measured + "0.5% 未満の 2 区分は、省いています。"],
+      ["堤防が無ければ、何も言わない", () => riceField, riceField, null, likeThis, ["100%田"], measured],
+      ["堤防が範囲の外にだけあるときも、何も言わない", () => riceField, leveeItem, null, likeThis, ["100%田"], measured],
       ["0.5% に満たない区分の数に、堤防を入れない", (i) => i < 5 ? leveeItem : i < 10 ? water : riceField, riceField, null, likeThis, ["99%田"],
-        denominator(count - 5) + "0.5% 未満の 1 区分は、省いています。" + leveeText],
+        measured + "0.5% 未満の 1 区分は、省いています。" + leveeText],
       // 切る所と、断りの字の数が合っていること。前は 0.5% で切り、字は「1%」だった
       ["ちょうど 0.5% からは出し、断りを言わない", (i) => i < Math.ceil(count * 0.005) ? water : riceField, riceField, null, likeThis,
-        ["99%田", "1%河川・湖沼・海面"], denominator(count)],
+        ["99%田", "1%河川・湖沼・海面"], measured],
       ["0.5% に 1 画素足りなければ出さず、0.5% と言う", (i) => i < Math.ceil(count * 0.005) - 1 ? water : riceField, riceField, null, likeThis,
-        ["99%田"], denominator(count) + "0.5% 未満の 1 区分は、省いています。"],
+        ["99%田"], measured + "0.5% 未満の 1 区分は、省いています。"],
+      ["色の付いていない所も入れて 100% にし、先頭に出す", (i) => i < width * (height / 4) ? noColor : riceField, noColor, null, "まわり約 1.2km × 0.8km も、75% が 田 でした",
+        ["25%色の付いていない所", "75%田"], measured + "色の付いていない所は、何も無かったという意味ではありません。"],
       // **地図は読めている。**「範囲の外です」「色が付いていません」と言わない
       ["堤防だけで、ほかに色が無い", (i) => i < width * 3 ? leveeItem : noColor, noColor, null, onlyText, [], ""],
       ["堤防だけで、404 のタイルが混じる", (i) => i % width > width - 9 ? leveeItem : noColor, noColor, 404, onlyText, [], ""],

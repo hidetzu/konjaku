@@ -47,7 +47,7 @@ test("一帯: 範囲の中の画素だけを数え、色の無い画素と、凡
 test("一帯: 0.5% ちょうどの区分は出し、足りない区分は省いて、数を言う", async () => {
   for (const [count, shown, omitted] of [[20, 2, ""], [19, 1, "0.5% 未満の 1 区分は、省いています。"]]) {
     const { rows, countNote } = await readArea((i) => i < count ? SEA : PADDY);
-    assert.deepEqual([rows.length, countNote], [shown, `約 1.2km × 0.8km で数えた 4,000 画素の割合です。${omitted}`]);
+    assert.deepEqual([rows.length, countNote], [shown, `約 1.2km × 0.8km を数えた割合です。${omitted}`]);
   }
 });
 
