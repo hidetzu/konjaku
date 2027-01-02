@@ -1,6 +1,6 @@
 // 線に沿った高さの計算。標高と地形の区分から、線、区分の帯、地面の高さが変わる所を出す。
 //   「無い」と「読めなかった」を分ける。読めなかった所が在れば、変わり目を選ばず、無いとも言わない（summary.key が "unknown"）。水でない所に標高が無いときも、同じ。
-//   線の端まで続く変わり目は、選ばない（isCut）。その先で戻る、くぼみや土手かもしれない。
+//   線の端まで続く変わり目は、選ばない（isCut）。その先で戻る、くぼみや土手かもしれない。ほかに無ければ、これも unknown。
 //   坂とも段とも呼ばない。線が道に沿うとは限らず、標高だけでは道の坂か、がけか、岸かを見分けられない。
 //   渡すのは 5m おきの標高だけ。10m おきのものは、同じ場所でも変わり目が合わない。
 //   境の数は RULES の 1 か所。変えるときは、わけと一緒に変える。
@@ -23,6 +23,7 @@ const RULES = {
   joinGap: 30,         // m。同じ向きの変わり目が、これより近ければ 1 つと数える
   pairWidth: 160,      // m。上ってすぐ下りる（土手）、下りてすぐ上る（掘割、谷）を 1 組と見る幅
   pairLevel: 0.4,      // 組の両側の高さの差が、低いほうの上り下りの 4 割まで
+  restRise: 2,         // m。ここから上る側に、これだけ高さが残っていれば、上ると言う。上端に立つと、上る側はもう平ら。rise の半分なので、足りなければ、下る側にこれより多く残っている
   distanceUnit: 50,    // m。言う距離の刻み
   dryGap: 25,          // m。水でない所で、標高がこれより長く続けて無ければ、測り漏れと見る。岸の線は、2 つの資料で少しずれる
 };
@@ -89,7 +90,7 @@ const changesInLine = (points, heights, line) => {
     for (let i = range[0]; i <= middle; i++) if (sign * (level[i] - level[start]) <= 0) start = i;
     for (let i = range[1]; i >= middle; i--) if (sign * (level[i] - level[end]) >= 0) end = i;
     return { from: points[start].x, to: points[end].x, uphill: sign > 0 ? "end" : "start",
-      rise: sign * (level[end] - level[start]), levels: [level[start], level[end]] };
+      rise: sign * (level[end] - level[start]), levels: [level[start], level[end]], level };
   }).filter((s) => s.rise >= RULES.rise / 2);   // 組を見分けるまでは、低いほうも残す
 };
 
@@ -107,9 +108,11 @@ const dropPairs = (changes) => {
   return kept;
 };
 
-// ここから見た言い方の材料。ここが変わり目の途中なら、上る側から言う。
-const seeFrom = (here, { from, to, uphill }) => {
-  const isHere = from <= here && to >= here, side = isHere ? uphill : from > here ? "end" : "start";
+// ここから見た言い方の材料。ここが変わり目の途中なら、上る側から言う。上る高さがあまり残っていなければ、下る側を言う。
+const seeFrom = (here, points, { from, to, uphill, levels, level }) => {
+  const isInside = from <= here && to >= here, downhill = uphill === "end" ? "start" : "end";
+  const isHere = isInside && Math.max(...levels) - level[points.findIndex(({ x }) => x >= here)] >= RULES.restRise;
+  const side = isHere ? uphill : isInside ? downhill : from > here ? "end" : "start";
   return { side, direction: side === uphill ? "up" : "down",
     distance: isHere ? 0 : Math.max(RULES.distanceUnit, Math.round(Math.min(Math.abs(from - here), Math.abs(to - here)) / RULES.distanceUnit) * RULES.distanceUnit) };
 };
@@ -126,7 +129,7 @@ const hasDryGap = (points, isAbsentAt, isWaterAt) =>
  * @property {"start" | "end"} uphill  線のどちらの端へ上るか
  * @property {number} rise  高さの差（m）
  * @property {{ side: "start" | "end", direction: "up" | "down", distance: number } | null} seen  ここから見て、どちらに在り、その先が高いか低いか
- *   distance は、変わり目の始まりまで（m。50 刻み）。ここが途中なら 0。線の上に「ここ」が無ければ、seen が null
+ *   distance は、変わり目の始まりまで（m。50 刻み）。ここが途中で、まだ上るなら 0。線の上に「ここ」が無ければ、seen が null
  * @property {boolean} isCut  線の端まで続いているか
  * @property {{ from: string | null, to: string | null }} landforms  両端の区分。無い・読めないは null
  *
@@ -138,6 +141,8 @@ const hasDryGap = (points, isAbsentAt, isWaterAt) =>
  * @property {{ state: "ok" | Missing, landform: string | null, from: number, to: number }[]} bands  start から順
  * @property {LandChange[]} changes
  * @property {{ key: "change" | "none" | "unknown" | Missing, change: LandChange | null }} summary  文にする 1 つ
+ *   none は、変わり目が無いと言ってよいとき。小さな土手や掘割は数えないので、none でも平らとは言えない
+ *   unknown は、在るとも無いとも言い切れないとき
  */
 /**
  * @param {object} given
@@ -160,8 +165,8 @@ const buildLandProfile = ({ points, here, heights, landforms, isWater }) => {
   const landformAt = (x) => { const v = landforms[points.findIndex((p) => p.x === x)] ?? ABSENT; return isMissing(v) ? null : v; };
   // 変わり目の両端の区分。違えば、高さと一緒に土地の成り立ちも変わる。無い・読めないは null（どちらかは bands が持つ）
   const changes = dropPairs(measured.flatMap((line) => changesInLine(points, heights, line)))
-    .map(({ from, to, uphill, rise }) => ({ from, to, uphill, rise, seen: here === null ? null : seeFrom(here, { from, to, uphill }),
-      isCut: from <= points[1].x || to >= points[points.length - 2].x, landforms: { from: landformAt(from), to: landformAt(to) } }));
+    .map(({ levels, level, ...change }) => ({ ...change, seen: here === null ? null : seeFrom(here, points, { ...change, levels, level }),
+      isCut: change.from <= points[1].x || change.to >= points[points.length - 2].x, landforms: { from: landformAt(change.from), to: landformAt(change.to) } }));
   const state = ["ok", UNREACHABLE].find((kind) => kinds.includes(kind)) ?? ABSENT;
   const isComplete = { heights: !kinds.includes(UNREACHABLE), landforms: !landforms.includes(UNREACHABLE) };
   // 文にする 1 つ。高さの差がいちばん大きいもの。同じなら近いほう。
@@ -170,7 +175,9 @@ const buildLandProfile = ({ points, here, heights, landforms, isWater }) => {
   const isMeasuredEnough = isComplete.heights
     && !hasDryGap(points, (i) => kinds[i] === ABSENT, (i) => isWater(landforms[i]));
   const largest = changes.filter((c) => !c.isCut).reduce((a, b) => (!a || b.rise > a.rise || (b.rise === a.rise && b.seen?.distance < a.seen?.distance) ? b : a), null);
-  const key = state !== "ok" ? state : !isMeasuredEnough ? "unknown" : largest ? "change" : "none";
+  // 選ぶ物が無くても、端で切れた変わり目や、標高の無い所を挟んだ高さの差が在れば、無いとは言わない
+  const hasHiddenRise = measured.slice(1).some((line, i) => Math.abs(heights[line.from] - heights[measured[i].to]) >= RULES.rise);
+  const key = state !== "ok" ? state : !isMeasuredEnough ? "unknown" : largest ? "change" : changes.length || hasHiddenRise ? "unknown" : "none";
   return { state, isComplete, range: values.length ? { min: Math.min(...values), max: Math.max(...values) } : null,
     lines, bands, changes, summary: { key, change: key === "change" ? largest : null } };
 };
