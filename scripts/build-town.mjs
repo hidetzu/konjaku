@@ -40,6 +40,7 @@ const findWard = (catalog, code) => {
   return { code, url: model.url, source: { name: `3D都市モデル（Project PLATEAU）${model.ward ?? model.city}（${model.year}年度）`, provider: "国土交通省", year: model.year, pageUrl: new URL(page).href } };
 };
 
+const fileNameOf = (url) => new URL(url).pathname.split("/").at(-1);
 /** 区の目録から、四角の範囲に掛かるファイルを選ぶ。 @returns {{ url: string, region: { left: number, top: number, right: number, bottom: number } }[]} region は四角の番号の目盛り */
 const listFiles = ({ root }, base, { from, to }) => {
   const found = [];
@@ -58,6 +59,7 @@ const listFiles = ({ root }, base, { from, to }) => {
     for (const child of children) visit(child, refine);
   };
   visit(root, "REPLACE");
+  if (new Set(found.map(({ url }) => fileNameOf(url))).size < found.length) stop("目録に、同じ名のファイルが 2 つ在る");   // 手元の置き場は 1 つなので、片方が抜ける
   return found;
 };
 
@@ -84,7 +86,14 @@ const createTaker = ({ folder, mostFiles, mostBytes, fetch: request = fetch, spa
       if (part && !response.headers.get("content-range")?.startsWith(`bytes ${part.join("-")}/`)) await refuse("頼んだ所と違う所が送られてきた");
       const told = Number(response.headers.get("content-length"));
       if (size + told > mostBytes) await refuse(`決めた重さを超えるので、止まる（${told} バイト）`);
-      const body = Buffer.from(await response.arrayBuffer());
+      const pieces = [];
+      let arrived = 0;
+      for await (const piece of response.body) {   // 重さを名乗らない相手も在るので、受け取りながら数える
+        arrived += piece.length;
+        if (size + arrived > mostBytes) stop(`決めた重さを超えたので、途中で止まる: ${name}`);
+        pieces.push(piece);
+      }
+      const body = Buffer.concat(pieces);
       if (part && body.length !== wanted) stop(`途中で切れた: ${name}`);
       size += body.length; writeFileSync(path, body);
       console.log(`  ${name} ${body.length} バイト、${Math.round(performance.now() - startedAt)} ミリ秒`);
@@ -246,7 +255,7 @@ const main = async () => {
   const taker = createTaker({ folder: given.folder, mostFiles, mostBytes: mostMegabytes * 1e6 }), wards = [];
   for (const code of given.wards.split(",")) {
     const ward = findWard(catalog, code), tileset = JSON.parse(await taker.take(ward.url, `${code}-tileset.json`));
-    wards.push({ ...ward, files: listFiles(tileset, ward.url, tiles).map((file) => ({ ...file, name: `${code}-${file.url.split("/").at(-1)}` })) });
+    wards.push({ ...ward, files: listFiles(tileset, ward.url, tiles).map((file) => ({ ...file, name: `${code}-${fileNameOf(file.url)}` })) });
   }
   for (const { source, files } of wards) console.log(`${source.name}: ${files.length} ファイル（手元に ${files.filter(({ name }) => existsSync(join(given.folder, `${name}.model`))).length}）`);
   if (given.plan) {

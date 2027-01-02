@@ -28,6 +28,7 @@ import { createJumpRows } from "./deep/jump.js";
 import * as KonjakuNearSection from "./deep/near.js";
 import { createPhotosSection } from "./deep/photos.js";
 import { createRetryRow } from "./deep/retry-row.js";
+import { createTownSection } from "./deep/town.js";
 import * as KonjakuWhySection from "./deep/why.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEraNames from "../text/era-names.js";
@@ -76,6 +77,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
   const meijiColors = { key: "landCover", zoom: LAND_COVER_ZOOM, readWithin: parts.readLandCovers, opacity: "var(--paint-tone)", isBaseGray: true };
 
   const nearSection = KonjakuNearSection.createNearSection(root, { layBase: parts.layBase, say, createMap });
+  const townSection = createTownSection(root, { loadTownView: parts.loadTownView, readTownScene: parts.readTownScene, createGroundPainter: parts.createGroundPainter, say, onChange: () => renderPlaces(arg.point) });
   const groundSection = KonjakuGroundSection.createGroundSection(root, { fold });
   const photosSection = createPhotosSection(root, { photoImages: parts.photoImages, readImage: parts.readImage, layBase: parts.layBase, renewBase: parts.renewBase, meijiColors, say, createMap });
   const aroundSection = createAroundSection(root, { layBase: parts.layBase, meijiColors, say, fold, createMap });
@@ -105,6 +107,8 @@ const createDeepPage = (parts) => (root, arg, host) => {
     forecast: () => parts.findForecastAt(point).catch(toUnread),
     border: () => parts.answerBorder(point).catch(() => null),
     nearbyMonuments: () => parts.findNearbyMonuments(point),
+    // 街の建物の資料が在るか。読めなければ、無いときと同じに見せる
+    town: () => parts.findTownAt(point).catch(() => null),
     area: () => { const bounds = boundsAround(point); return bounds && parts.answerLandArea(bounds).catch(() => null); },
   });
   // 届いた答え。名 → 答え
@@ -118,6 +122,7 @@ const createDeepPage = (parts) => (root, arg, host) => {
     { needs: ["landProfile", "elevation"], render: () => renderHeight(point, found.landProfile) },
     { needs: ["soil", "forecast"], render: () => groundSection.render({ point, soil: found.soil, forecast: found.forecast }) },
     { needs: ["landform", "border", "nearbyMonuments"], render: () => renderPlaces(point) },
+    { needs: ["landform", "border", "nearbyMonuments", "town"], render: () => { if (found.town?.state === "ok") townSection.render(point); } },
     { needs: ["area", "landCover", "legend"], render: () => renderAround(point) },
     { needs: ["landform", "landCover", "elevation", "photoHistory"], render: renderRead },
   ];
@@ -196,7 +201,8 @@ const createDeepPage = (parts) => (root, arg, host) => {
 
   const renderPlaces = (point) => {
     const { monuments, radius } = found.nearbyMonuments;
-    jumpRows.show("near", nearSection.renderPlaces({ point, border: found.border, monuments, radius, isLandformUnread: toLandform().state === UNREACHABLE }));
+    const town = townSection.shownMessage(), row = nearSection.renderPlaces({ point, border: found.border, monuments, radius, isLandformUnread: toLandform().state === UNREACHABLE, hasTown: !!town });
+    jumpRows.show("near", town ?? row);
   };
 
   // この画面が読んだデータ。どこから引いたのかを、読んだ人がたどれるようにする。読み物としては重いので、いちばん下に置く。

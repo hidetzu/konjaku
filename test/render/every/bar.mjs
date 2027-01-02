@@ -330,7 +330,7 @@ for (const [name, viewport] of [["PC", DESKTOP_WIDTH], ["スマホ", SP], ["い�
     async check(page) {
       const r = await page.evaluate(() => {
         const section = [...document.querySelectorAll(".about__sec")]
-          .find((s) => s.querySelector(".about__h2")?.textContent.trim() === "資料とお問い合わせ");
+          .find((s) => s.querySelector(".about__h2")?.textContent.trim() === "データとお問い合わせ");
         if (!section) return { absent: true };
         const a = section.querySelector('a[href^="mailto:"]'), q = a?.getBoundingClientRect();
         return {

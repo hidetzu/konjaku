@@ -13,6 +13,8 @@ import * as KonjakuGsiPhotos from "../infra/past/gsi-photos.js";
 import * as KonjakuPlaceMemory from "../infra/place/place-memory.js";
 import * as KonjakuSaved from "../infra/saved/saved-places.js";
 import { writeTheme } from "../infra/theme-memory.js";
+import * as KonjakuStatic from "../infra/static-json.js";
+import { createTownFiles } from "../infra/town/town-files.js";
 import * as KonjakuTabCache from "../infra/tab-cache.js";
 import * as Konjaku from "../infra/verify.js";
 
@@ -25,8 +27,10 @@ const { readAll: readMonuments } = KonjakuMonument.createMonuments({ readOutside
 const elevations = KonjakuGsiElevation.createGsiElevation({ readOutside, readImage, readPixels }), findElevation = KonjakuLand.createFindElevation(elevations.findAt);
 const { readWithin: readLandCovers } = landCovers, readLandArea = KonjakuLand.createReadLandArea(readLandCovers);
 const { findSoilAt, findForecastAt } = KonjakuGround.createGround({ readOutside });
+const town = createTownFiles({ readOutside });
+const loadTownView = KonjakuStatic.createLateSource("./components/town-view/town-view.js", "defineTownView");
 const readSavedName = KonjakuSaved.createReadSavedName(() => localStorage), savedPlaces = KonjakuSaved.openSavedPlaces(() => localStorage);
-const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, elevations, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, photoImages, readImage, readLandCovers, basemap });
+const drawDeep = KonjakuDeepWiring.createDeepPage({ landforms, landCovers, photos, keep, mergeRequests, readMonuments, readLandArea, elevations, findElevation, findSoilAt, findForecastAt, readPlaceMemory, readSavedName, readLandCoverLegend, photoImages, readImage, readLandCovers, basemap, town, loadTownView });
 KonjakuDeep.start({ drawDeep, track, savedPlaces, writeTheme });
 
 export { drawDeep };   // 広い幅の保存一覧画面が受け取る

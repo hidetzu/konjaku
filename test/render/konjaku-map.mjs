@@ -21,7 +21,45 @@ const open = (isBroken) => async (page) => {
 };
 const arrive = (page) => page.waitForFunction(() => { const { loaded, failed, total } = globalThis.arrived ?? {}; return total && loaded + failed === total && globalThis.arrived; }).then((arrived) => arrived.jsonValue());
 
+// 動かせる地図。することは、画面と同じ: 押した所へすべらせ、知らせを控える
+const MOVING = HTML.replace("<konjaku-map readonly>", '<konjaku-map tabindex="0">').replace("position:relative;", "position:relative; touch-action:pinch-zoom;")
+  .replace('import { defineMap } from "./map/konjaku-map.js";\n  defineMap();', 'import { defineMap } from "./map/konjaku-map.js";\n  import { createHand } from "./map/hand.js";\n  defineMap({ createHand });')
+  .replace("map.moveTo(", 'globalThis.told = [];\n  for (const name of ["press", "move-end", "hold", "resume"]) map.addEventListener(name, () => told.push(name));\n  map.addEventListener("press", ({ detail }) => map.moveTo(detail.point, { isSliding: true }));\n  map.moveTo(');
+const openMoving = async (page) => { await open(() => false)(page); await page.route(NEXT_BASE + path, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: MOVING })); };
+// 絵の左上が動いた分と、知らせと、ページの送り。すべりが終わってから読む
+const readMove = async (page) => {
+  await page.waitForFunction(() => !document.querySelector("konjaku-map[data-sliding]"));
+  return page.evaluate(() => { const map = document.querySelector("konjaku-map"), { left, top } = map.getRange(), before = globalThis.corner ?? { left, top }; globalThis.corner = { left, top };
+    const img = map.querySelector("img").getBoundingClientRect(), box = map.getBoundingClientRect();
+    return { moved: [left - before.left, top - before.top].map(Math.round), told: globalThis.told.splice(0).join(), isPictureRight: Math.abs((img.x - box.x + left) / 256 % 1) < .01 || Math.abs((img.x - box.x + left) / 256 % 1) > .99, scrolled: scrollY, hasKeys: "keys" in map.dataset }; });
+};
+
 export const CASES = [{
+  name: "地図の部品: 動かせる地図は、指とマウスに付いて動き、押した所へすべり、矢印キーで動く。2 本目の指では動かない", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
+  setup: openMoving,
+  async check(page) {
+    await arrive(page); await readMove(page);
+    const input = await page.context().newCDPSession(page), send = (type, ...points) => input.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const mustMove = async (name, moved, told, hasKeys = false) => {
+      const now = await readMove(page), expected = { moved, told, isPictureRight: true, scrolled: 0, hasKeys };
+      must(JSON.stringify(now) === JSON.stringify(expected), `${name}: ${JSON.stringify(now)}（${JSON.stringify(expected)} のはず）`);
+    };
+    await send("touchStart", [200, 350]); await send("touchMove", [200, 320]); await send("touchMove", [170, 290]); await send("touchEnd");
+    await mustMove("指で引く", [30, 60], "move-end");
+    await page.mouse.move(200, 350); await page.mouse.down(); await page.mouse.move(260, 350, { steps: 4 }); await page.mouse.move(260, 30); await page.mouse.up();   // 器の外で離す
+    await mustMove("マウスで引く", [-60, 320], "move-end");
+    const box = await page.locator("konjaku-map").boundingBox(); await page.mouse.click(box.x + box.width / 2 + 40, box.y + box.height / 2 - 25); await mustMove("押す", [40, -25], "press");
+    await page.mouse.click(200, 350, { button: "right" }); await mustMove("右のボタン", [0, 0], "");
+    await send("touchStart", [150, 350]); await send("touchStart", [150, 350], [250, 350]); await send("touchEnd"); await mustMove("2 本の指で触る", [0, 0], "");
+    await page.focus("konjaku-map"); await page.keyboard.down("ArrowRight"); await page.keyboard.down("ArrowDown"); await page.keyboard.up("ArrowRight");
+    await mustMove("矢印キーを、まだ押している", [32, 32], "hold,hold", true);
+    await page.keyboard.up("ArrowDown"); await mustMove("矢印キーを離す", [0, 0], "move-end", true);
+    await page.keyboard.down("ArrowUp"); await page.focus("#after"); await mustMove("押したまま焦点が外れる", [0, -32], "hold,move-end");
+    await page.keyboard.up("ArrowUp"); await page.keyboard.press("ArrowUp"); const last = await readMove(page);
+    must(last.moved.join() === "0,0" && !last.told, `焦点の無い地図が、キーで動いた: ${JSON.stringify(last)}`);
+    return "引く・押す・矢印キー";
+  },
+}, {
   name: "地図の部品: readonly の地図の上から指で送っても、ページが送られ、地図は動かない。Tab で止まるのは、出典だけ", path, origin: NEXT_BASE, viewport: { width: 390, height: 640 },
   setup: open(() => false),
   async check(page) {

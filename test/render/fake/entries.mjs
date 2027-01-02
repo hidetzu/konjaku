@@ -14,7 +14,7 @@ const openMap = ({ Fake, table, wiring, basemap, send, memory, cache, saved, the
   track: send.track, readPlaceMemory: memory.readPlaceMemory, writePlaceMemory: memory.writePlaceMemory, writeTheme: theme.writeTheme,
 });
 
-const openDeep = ({ Fake, table, wiring, deep, land, basemap, send, memory, cache, saved, theme, outside }) => {
+const openDeep = ({ Fake, table, wiring, deep, townView, land, basemap, send, memory, cache, saved, theme, outside }) => {
   const landCovers = Fake.createFakeLandCovers((size) => new OffscreenCanvas(size, size)), elevations = Fake.createFakeElevation();
   const drawDeep = wiring.createDeepPage({
     landforms: Fake.createFakeLandforms(table), landCovers, photos: Fake.createFakePhotos(),
@@ -22,7 +22,7 @@ const openDeep = ({ Fake, table, wiring, deep, land, basemap, send, memory, cach
     readMonuments: Fake.createFakeList("monuments").readAll, readLandArea: land.createReadLandArea(landCovers.readWithin),
     elevations, findElevation: land.createFindElevation(elevations.findAt), ...Fake.createFakeGround(), readPlaceMemory: memory.readPlaceMemory,
     readSavedName: saved.createReadSavedName(() => localStorage), readLandCoverLegend: outside.swaleLegend, photoImages: Fake.createFakePhotoImages(),
-    readImage: outside.readImage, readLandCovers: landCovers.readWithin, basemap: basemap.createGsiBasemap(),   // 帯の絵と下地は、本物の部品が読む。返事は、外へ出る手前で返す
+    readImage: outside.readImage, readLandCovers: landCovers.readWithin, basemap: basemap.createGsiBasemap(), town: Fake.createFakeTown(), loadTownView: async () => townView.defineTownView(),   // 帯の絵と下地は、本物の部品が読む。返事は、外へ出る手前で返す
   });
   deep.start({ drawDeep, track: send.track, savedPlaces: saved.openSavedPlaces(() => localStorage), writeTheme: theme.writeTheme });
   return drawDeep;
@@ -51,7 +51,7 @@ const HANDOFF = { handoff: "/infra/saved/handoff-api.js", received: "/infra/save
 /** 本番の入口の住所 → 代わりに配る字。くわしく画面の入口は、広い幅の保存一覧画面が drawDeep を受け取る */
 export const FAKE_ENTRIES = {
   "/entries/index-entry.js": createEntry(openMap, { wiring: "/pages/map-wiring.js", basemap: "/infra/basemap/gsi-basemap.js", placeName: "/infra/place/gsi-place-name.js", outside: "/infra/verify.js", ...SHARED }),
-  "/entries/deep-entry.js": createEntry(openDeep, { wiring: "/pages/deep-wiring.js", deep: "/pages/deep.js", land: "/infra/land.js", basemap: "/infra/basemap/gsi-basemap.js", ...SHARED }, "export const drawDeep = "),
+  "/entries/deep-entry.js": createEntry(openDeep, { wiring: "/pages/deep-wiring.js", deep: "/pages/deep.js", townView: "/components/town-view/town-view.js", land: "/infra/land.js", basemap: "/infra/basemap/gsi-basemap.js", ...SHARED }, "export const drawDeep = "),
   "/entries/saved-entry.js": createEntry(openList, { page: "/pages/saved-page.js", readWide: "/pages/read-wide.js", share: "/application/saved/share-places.js", ...HANDOFF, ...SHARED }),
   "/entries/take-entry.js": createEntry(openTake, { page: "/pages/take.js", ...HANDOFF, ...SHARED }),
 };
