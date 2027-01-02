@@ -2,22 +2,17 @@
 
 import * as KonjakuAnswerPoint from "../application/land/answer-point.js";
 import * as KonjakuViewPlace from "../application/land/view-place.js";
-import { chooseEra, choosePanelHeight, countLegendRows, describePanel, isMapCovered, isPastOpen, placeLegend, placeOpenButton, placeSaveButton, shouldShowAnswerRow, shouldShowBorder, toCssColor } from "../application/place/map-screen.js";
+import { chooseEra, choosePanelHeight, countLegendRows, describePanel, isMapCovered, isPastOpen, placeLegend, placeOpenButton, placeSaveButton, shouldShowAnswerRow, shouldShowBorder } from "../application/place/map-screen.js";
 import { createMapState } from "../application/place/map-state.js";
 import * as KonjakuModes from "../application/place/modes.js";
 import * as KonjakuSelectPlace from "../application/place/select-place.js";
 import * as KonjakuFind from "../application/place/find-place.js";
 import * as KonjakuPosition from "../application/position.js";
 import * as KonjakuSavePlace from "../application/saved/save-place.js";
-import * as KonjakuDisplacement from "../domain/point/displacement.js";
 import * as KonjakuGeo from "../domain/point/geo.js";
-import { LEGEND, landCoverAt, measureLandCover } from "../domain/land/land-cover.js";
-import * as KonjakuLegend from "../domain/land/legend.js";
-import * as KonjakuOldWater from "../domain/land/nearest-water.js";
 import * as KonjakuPlaceArg from "../application/place/url.js";
 import * as KonjakuPoint from "../domain/point/point.js";
 import * as KonjakuBasemap from "../map/basemap.js";
-import * as KonjakuHint from "../map/hint.js";
 import * as KonjakuHand from "../map/hand.js";
 import { defineMap } from "../map/konjaku-map.js";
 import * as KonjakuMapLayout from "../map/map-layout.js";
@@ -26,12 +21,11 @@ import * as KonjakuPhoto from "../map/photo.js";
 import * as KonjakuTap from "../map/tap.js";
 import { connectHeader } from "./connect-header.js";
 import { createAnswerCard } from "./top/answer-card.js";
+import { createLandColors } from "./top/land-colors.js";
 import { createPastPhotos } from "./top/past-photos.js";
 import { watchTheme } from "./watch-page.js";
-import * as KonjakuStatic from "../infra/static-json.js";
 import * as KonjakuAnswer from "../text/answer.js";
 import * as KonjakuEraNames from "../text/era-names.js";
-import * as KonjakuEsc from "../text/escape-html.js";
 import * as KonjakuFindNotes from "../text/find-notes.js";
 import * as KonjakuHeadline from "../text/headline.js";
 import * as KonjakuLandNames from "../text/land-names.js";
@@ -49,8 +43,6 @@ const start = (parts) => {
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  // 外から来た字を画面に出す前に通す。地名も区分名も、こちらが中身を保証できない。
-  const { esc } = KonjakuEsc;
   const map = $("map"), q = $("q"), searchBox = $("searchBox"), card = $("card");
   // 断りの行。名乗りの行には、名乗りしか書かない。
   //   名乗りは送る・保存と同じ行なので器が狭く（320px で 122px）、断りは必ず切れる。
@@ -58,7 +50,6 @@ const start = (parts) => {
   //   前は同じ行に書いていて、3 幅とも切れていた。
   const kickNote = $("kickNote");
   const kickText = $("kickText"), legendEl = $("legend");
-  const sheet = $("sheet"), sheetList = $("sheetList"), sheetState = $("sheetState");
   const saveBtn = $("save"), did = $("did");
   const app = $("app"), tallBtn = $("tall"), pin = $("pin");
   const corner = $("corner"), sayEl = $("say"), voice = $("voice");
@@ -71,8 +62,6 @@ const start = (parts) => {
   //   ⚠ **小数で持つ**（⚠ 地図を滑らかに動かすため）。⚠ 判定を頼むときは `verify.js` へ渡す。
   const lon2px = (lon) => KonjakuGeo.x(lon, Z) * TILE;
   const lat2px = (lat) => KonjakuGeo.y(lat, Z) * TILE;
-  const px2lon = (x) => KonjakuGeo.longitude(x / TILE, Z);
-  const px2lat = (y) => KonjakuGeo.latitude(y / TILE, Z);
   const { isSamePoint } = KonjakuPoint;
 
   // ⚠ **URL に場所が入っていれば、⚠ そこから始める**（URL を読む部品が読む）。
@@ -160,11 +149,9 @@ const start = (parts) => {
   map.appendChild(edgeMark);
   let ringMark = null;            // 輪を描く部品。読めるまでと、読めなかったときは、字の 1 行だけ
 
-  // ⚠ **地形分類はベクタタイル（geojson）で、⚠ 画像タイルが無い。**
-  //   ⚠ **色で塗るには、⚠ 自分で描く**（⚠ この縦切りでは canvas に描く）。
-  //   ⚠ **色は `landform.json` の区分名から作る**（⚠ 区分ごとの色は β 版も持っていない）。
-  const HUE = {};   // ⚠ 名前 → 色。⚠ 下で `landform.json` を読んで作る
-  const paint = (name) => HUE[name] ?? "#00000000";
+  const landColors = createLandColors(app, { map: mapEl, readLandforms: parts.readLandforms, readLandCovers: parts.readLandCovers, readMode: () => seenMode(), readHere: () => placeText().here,
+    readLimit: () => countLegendRows(readScreen(), { isPastOpen: isPastOpen(panelNow()) }), isUnreadSaid: () => !(isNarrow && heightMode === "map") && placeText().isHeadUnread,
+    placeLegend: () => seatSave(), onLandCovers: () => showNearestWater() });
 
   // 地図の見え始める所。検索欄を隠しているあいだは、名乗りの帯の下。
   const topEdge = () => {
@@ -222,7 +209,7 @@ const start = (parts) => {
     answerCard.shortenShare(isPastOpen(panelNow()));   // 3 つ並べる「昔」の板
   }
   // 段に答えの行を出さないのは、狭い幅の「昔」で、板を閉じているあいだだけ
-  const isBarOnly = () => !shouldShowAnswerRow({ isNarrow, mode: modeName(), height: heightMode, here: shown ? classHere() : null, isPainted, paintedNames: [...seen.keys()] });
+  const isBarOnly = () => !shouldShowAnswerRow({ isNarrow, mode: modeName(), height: heightMode, here: shown ? placeText().here : null, isPainted: landColors.isPainted(), paintedNames: landColors.names() });
   // 狭い幅の保存は、どの見かたでも同じ所に浮かべる（下のボタンから 114px。中の切り替えと出典の、すぐ上）。
   //   答えの板が伸びて、出典か、横に長い色の意味が届くときだけ、その上へ逃がす。出典は押せる所の上。それで検索欄に届くなら、見えている札のすぐ上まで。
   function placeSave() {
@@ -293,211 +280,17 @@ const start = (parts) => {
   }, true);
 
   mapEl.addEventListener("base-change", ({ detail }) => { baseShown = detail; announceCredit(); });
-  // 画面に映る区分と、その面積。凡例が使う。
-  //   面積は「どれが広いか」を決めるためだけに使い、画面には出さない。
   let shown = null;   // 板に出ている答え
   let mode = null, photoHistory = null;   // photoHistory は、年代ごとの答え。まだ届いていなければ null
-  let seen = new Map();
-  // 塗れていない画素が在るか。「まだ分類されていない」を言うのに使う。
-  let isPainted = false;
-  // 塗っている資料（地形分類か、明治期）で、映る範囲に読めなかった所があるか。"一部" か "全部"。無ければ空。
-  let missing = "";
-  let paintedNameAt = null;   // 塗り終えた色の区分の名。地図の画素 (x, y) を渡す。塗り終えた のときだけ信じる
-  const clearCounts = () => { seen = new Map(); isPainted = false; missing = ""; };
-
-  // 土地の色。塗るのも、映っている所を読むのも、地図の部品。明治期の資料は、色も資料のまま
-  const colorSources = {
-    land: { colors: { key: "land", zoom: Z, readWithin: readLandWithin, opacity: "var(--paint-tone)", isBaseGray: false }, count: countLand },
-    meiji: { colors: { key: "meiji", zoom: Z, readWithin: parts.readLandCovers, opacity: "var(--paint-tone)", isBaseGray: true }, count: countMeiji },
-  };
-  let laidColors = null, colorArrival = null;   // laidColors は、いま重ねている資料。colorArrival は、いま映っている所の返事。全部そろうまでは null
-  const countColors = () => { if (colorArrival) colorSources[colorArrival.key].count(colorArrival); else isPainted = false; };
-  mapEl.addEventListener("colors-arrive", ({ detail }) => { colorArrival = detail.state === "done" ? detail : null; countColors(); });
-  // 写真の上に、いまの区分の色が残ると、その年代の判定に読める
-  const hideColors = () => { laidColors = null; isPainted = false; colorArrival = null; mapEl.show({ colors: null }); };
-  // 範囲は、地図の部品が先に合わせている。同じ所の描き直しでは、読めなかった所だけを頼み直す
-  function drawColors(key) {
-    if (laidColors === key) mapEl.reloadColors(); else { laidColors = key; mapEl.show({ colors: colorSources[key].colors }); }
-    countColors();
-  }
-  // 凡例は、ここに映した画素から数える。
-  function countMeiji({ pictures, loaded, absent, failed, left, top, width, height }) {
-    if (!loaded && !absent && !failed) { isPainted = false; return; }   // 世界の端をまたぐ所。1 枚も読んでいないので、無いとも読めないとも言わない
-    clearCounts();
-    const { shares, lines } = measureLandCover(pictures, { width, height }), tiles = new Map(pictures.map(({ map: picture, x, y }) => [`${x},${y}`, picture]));
-    seen = new Map([...shares, ...lines].map(({ landCover, pixelCount }) => [KonjakuLandNames.findLandCoverName(landCover.key), pixelCount]));
-    missing = findMissing(failed, loaded);
-    paintedNameAt = (x, y) => KonjakuHint.pixelNameAt(x, y, tiles, (picture, spot) => KonjakuLandNames.findLandCoverName(landCoverAt(picture, spot).key));
-    isPainted = true;
-    drawLegend();
-    const [x0, y0, x1, y1] = [left, top, left + width, top + height].map((v) => Math.floor(v / TILE));
-    meijiArea = { x0, y0, x1, y1, tiles, hasUnread: failed > 0 };
-    const nearestWater = shown && findWater(shown);
+  // 明治期の色を塗り終えて、いちばん近い昔の水面が分かった。見つけたら、場所が替わるまでそのまま
+  function showNearestWater() {
+    const nearestWater = shown && landColors.findWater(shown);
     if (!nearestWater) return;
     shown = { ...shown, nearestWater };
     toldAt.set(shown.signal, { ...toldAt.get(shown.signal), place: false });   // 見出しが替わるので、もう 1 度読む
     drawPlace();
     answerNotice.put(shown.signal, { nearestWater });
   }
-  // 「ここ」に色が無いとき、いちばん近い昔の水面を、もう地図に塗ったタイルの中だけで探す。見つけたら、場所が替わるまでそのまま。
-  let meijiArea = null;
-  function findWater({ point, landCover, nearestWater }) {
-    if (!meijiArea || nearestWater || !landCover || KonjakuLandNames.toLandCoverView(landCover).reason !== "noClass") return null;
-    const v = KonjakuOldWater.findNearestWater({ x: lon2px(point.lon), y: lat2px(point.lat) }, meijiArea);
-    return v && KonjakuAnswerPoint.createNearestWater({ direction: KonjakuDisplacement.directionBetween(point, { lon: px2lon(v.x), lat: px2lat(v.y) }), distance: v.px * KonjakuGeo.tileWidthM(point.lat, Z) / TILE });
-  }
-  const findMissing = (isUnread, hasAny) => !isUnread ? "" : hasAny ? "一部" : "全部";
-  // 1 枚の面を、塗り方と、名と形の並びにする。区分の無い面は塗らない
-  const toLandPicture = (answer) => {
-    if (answer.state !== "ok") return answer;
-    const { bounds, faces } = answer.value;
-    const shapes = faces.filter(({ landform }) => landform).map(({ landform, shape }) => ({ name: KonjakuLandNames.findLandformName(landform.key), geometry: shape }));
-    return { ...answer, value: { bounds, map: shapes, paint: (context, toPoint) => {
-      for (const { name, geometry } of shapes) for (const polygon of KonjakuGeo.polygons(geometry)) {
-        context.fillStyle = paint(name); context.beginPath();
-        for (const ring of polygon) {
-          ring.forEach(([lon, lat], i) => { const { x, y } = toPoint({ lon, lat }); i ? context.lineTo(x, y) : context.moveTo(x, y); });
-          context.closePath();
-        }
-        context.fill("evenodd");
-      }
-    } } };
-  };
-  // 塗るのは自然の地形だけ。人工の地形は上に重なっていて、塗ると、豊洲では画面の全部がその色になり、「ここは旧水部」と言う答えと食い違う
-  let isLandTableRead = false;   // 区分の表を読めたか。読めなければ、1 枚も塗れない
-  async function readLandWithin(bounds, { signal, onMap }) {
-    let hasShape = false;
-    const read = (detail) => parts.readLandforms(bounds, detail, { signal, onMap: (answer) => {
-      const picture = toLandPicture(answer);
-      hasShape ||= !!picture.value?.map.length;
-      onMap(picture);
-    } });
-    const colorTable = await table();   // 色を決めるのに要る
-    if (signal.aborted) return { state: "ok", errorCode: null };   // 止めた読みの返りは、部品が捨てる
-    const result = colorTable ? await read("detailed") : { state: "unreachable", errorCode: null };
-    if (signal.aborted) return result;
-    isLandTableRead = result.state === "ok";
-    // 細かい地図に 1 面も無ければ、広い地図で塗る。塗らないと、答えは区分を言うのに、地図が白いままになる
-    return isLandTableRead && !hasShape ? read("coarse") : result;
-  }
-  function countLand({ pictures, loaded, absent, failed }) {
-    if (!isLandTableRead || (!loaded && !absent && !failed)) { isPainted = false; return; }   // 1 枚も読んでいないので、無いとも読めないとも言わない
-    const shapes = pictures.flatMap(({ map: named }) => named);
-    seen = new Map();
-    for (const { name, geometry } of shapes) seen.set(name, (seen.get(name) ?? 0) + KonjakuGeo.relativeArea(geometry));
-    missing = findMissing(failed, seen.size);
-    let boundedShapes = null;   // 囲む四角は、初めて色に重ねたときに 1 度だけ求める。塗るときと、重ねることの無いスマホでは、求めない
-    paintedNameAt = (x, y) => KonjakuHint.shapeNameAt({ lon: px2lon(x), lat: px2lat(y) },
-      boundedShapes ??= shapes.map((shape) => ({ ...shape, bounds: KonjakuHint.boundsOf(shape.geometry) })));
-    isPainted = true;
-    drawLegend();
-  }
-
-  // 塗れていない画素があれば、一覧に書く。読めなかったタイルが在れば、そう言う。白いわけを、分類が無いこととは言い切れない。
-  //   画素の読み返しは重い。塗るたびに読むと、引いたときに引っかかる。使うのは一覧だけなので、開いたときに読む。
-  function explainBlank() {
-    // 塗っている途中なら、塗り終えたときに呼ばれる。明治期の色の無い所は、分類の話ではない
-    if (!isPainted) return;
-    if (paintTarget() !== "land") { sheetState.hidden = true; return; }
-    if (missing) { sheetState.hidden = false; sheetState.textContent = unreadNote(); return; }
-    // 割合は言わない。言わなければ嘘にならない。
-    sheetState.hidden = mapEl.measureUncolored() <= 0.02;
-    sheetState.textContent = sheetState.hidden ? "" : "白い所は、まだ分類されていません";
-  }
-
-  // ⚠ **区分の色**。⚠ `landform.json` の区分名から作る。
-  //
-  // ⚠ **淡色地図の上に重ねるので、⚠ 淡色地図と近い色にしない。**
-  //   ⚠ **最初は土色で塗ったら、⚠ 実機で 98% 塗れているのに見えなかった**
-  //     （2026-08-29。⚠ **測って初めて分かった**。⚠ 淡色地図の地の色と近すぎた）。
-  //   ⚠ **「足元は色で伝える」が伝わらないと、⚠ 縦切りの意味が無い。**
-  //
-  // 土地の種類で分ける（区分ごとに 36 色を作らない。読めない）。どの区分がどの種類かは domain/land/landform.js、色は theme.css の --land-*。
-  //
-  // 「昔は水」と「いまも水」を同じ青にしていたら、凡例で四角が 2 つ並んで
-  //   同じ色になった（色差 0）。利用者役も「海と同じ青系で区別がつかない」と言っていた。
-  //   今昔が言いたいのは「昔は水だった」なので、そこが「いまも水」に埋もれてはいけない。
-  //
-  // 人工地形（盛土地･埋立地など）は、この縦切りでは塗らない。
-  //   別のレイヤで、自然の上に重なっている（塗ると自然が見えなくなる）。
-  //   どう見せるかは決めていない。
-  let tableP = null;
-  function table() {
-    // 取りに行くのは static-json.js の 1 か所（hidetzu/konjaku#99）。時間切れもそこが持つ。
-    if (!tableP) tableP = KonjakuStatic.fetchFile("./data/landform.json")
-      .then((r) => {
-        if (!r.data?.codes) { tableP = null; return null; }   // 届いても、区分の並びが無ければ読めていない
-        const j = r.data;
-        const rootStyle = getComputedStyle(document.documentElement);
-        for (const nm of new Set(Object.values(j.codes)))
-          HUE[nm] = rootStyle.getPropertyValue(`--land-${KonjakuLegend.kind(nm)}`).trim() || undefined;
-        return j;
-      });
-    return tableP;
-  }
-
-  // ---- 凡例 ----
-  // 面積順位の表示ではない。現在地の地図理解を助けるもの。どの区分を出すかは legend.js が決める。
-  //   最大 3 種。残りは「ほか n 種」。
-  //   割合は言わない。言わなければ嘘にならない。
-  //   整備されていないところは、ここに入れない。土地の区分ではなく、データの状態だから。
-  // 色 1 つを 1 行にまとめる。36 区分を 7 色で塗るので、同じ色の中の違いは、地図では見分けられない。
-  //   区分ごとに行を分けると、見分けられるように見える。「ここ」は、呼ぶ側が先頭に置く。
-  //   「明治期」のときは、資料の色と、明治期の区分。
-  const colorOf = (nm) => seenMode().paint === "meiji" ? toCssColor(LEGEND.find(({ key }) => KonjakuLandNames.findLandCoverName(key) === nm).color) : paint(nm);
-  const classHere = () => placeText().here;
-  const byColor = (nameList) => {
-    const namesByColor = new Map(), here = classHere();
-    for (const nm of nameList) namesByColor.set(colorOf(nm), [...(namesByColor.get(colorOf(nm)) ?? []), nm]);
-    return [...namesByColor].map(([c, name]) => `<li class="${name.includes(here) ? "here" : ""}"><i style="--paint:${c}"></i><span>`
-      + name.map((nm) => (nm === here ? `<b>${esc(nm)}<span class="here__mark">（ここ）</span></b>` : esc(nm))).join("、") + "</span></li>").join("");
-  };
-  const unreadNote = () => (seenMode().paint === "meiji" ? KonjakuAnswer.meijiGapNote : KonjakuAnswer.landformUnread)(missing === "一部");
-  function drawLegend() {
-    // 読めなかった所があるなら、色の無い所と見分けられるように言う。見出しが同じことを言っていれば重ねない。
-    const note = missing && !(!(isNarrow && heightMode === "map") && missing === "全部" && placeText().isHeadUnread) ? `<li class="legend__miss">${esc(unreadNote())}</li>` : "";
-    // 一覧を開いたまま動いたら、区分と「白い所は」を一緒に新しくする。塗っている途中は、どちらも前のまま
-    if (!sheet.hidden && isPainted) { listClasses(); explainBlank(); }
-    if (seenMode().hasNearMarks) return;   // 「近く」では、同じ所に印の説明を出す（near-mode.js）
-    seatSave();
-    if (!seen.size) { legendEl.innerHTML = note; return; }
-    // 「ここ」の区分は必ず 1 つ目に入るので、自分の足元は必ず見える。入らない分は「ほか n 種を見る」に回る
-    const limit = countLegendRows(readScreen(), { isPastOpen: isPastOpen(panelNow()) });
-    const { show: isShown, rest } = KonjakuLegend.select(seen, classHere(), limit);
-    legendEl.innerHTML = byColor(isShown) + note;
-    // 「ほか n 種」は、凡例の終わりに置く。押せるものは、押せる見た目にする。
-    if (rest > 0) {
-      const li = document.createElement("li"), b = document.createElement("button");
-      li.className = "legend__more"; b.type = "button"; b.className = "button button--plain"; b.textContent = `ほか ${rest} 種を見る`;
-      b.addEventListener("click", openSheet);
-      li.append(b); legendEl.append(li);
-    }
-  }
-
-  // 押すと、この画面に映る土地を全部出す。
-  //   未整備は、区分一覧に入れない。土地の区分ではなく、データの状態だから。
-  function listClasses() {
-    const text = byColor(KonjakuLegend.select(seen, classHere()).show);
-    if (sheetList.innerHTML !== text) sheetList.innerHTML = text;
-  }
-  function openSheet() {
-    sheetState.hidden = true;
-    listClasses();
-    explainBlank();
-    sheet.hidden = false;
-    $("sheetClose").focus();
-  }
-  // 一覧の中に居た人だけ、外へ戻す。戻る先の「ほか n 種」は、動いた先で消えていることがある
-  function closeSheet(returnFocus = legendEl.querySelector(".legend__more button")) {
-    const hadFocusInside = sheet.contains(document.activeElement);
-    sheet.hidden = true;
-    if (!hadFocusInside) return;
-    if (returnFocus?.offsetParent) return returnFocus.focus();
-    card.tabIndex = -1;
-    card.focus();
-  }
-  $("sheetClose").addEventListener("click", () => closeSheet());
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { closeSheet(); e.preventDefault(); } });
 
   const edgeEl = $("edge"), edgeText = $("edgeText");
 
@@ -511,7 +304,6 @@ const start = (parts) => {
   const readScreen = () => { const root = document.documentElement; return { width: root.getBoundingClientRect().width, height: root.clientHeight, textSize: parseFloat(getComputedStyle(root).fontSize) }; };
   let { isNarrow } = describePanel(readScreen());   // 板が、下から上がる形か
   let isPending = true;   // いまの場所の答えが、まだ出ていない
-  const paintTarget = () => seenMode().paint;
 
   // 「保存」「説明」「閉じる」は、見かたか高さを替えると、動くか消える。前に在った所をすぐ押したら、そのとき下に在る年代や地図への押しにしない。
   //   前に在った所に、いまも丸が在れば、ふつうに押せる
@@ -525,12 +317,12 @@ const start = (parts) => {
     };
   }
   function switchHeight(h) {
-    if (h === "more" && !sheet.hidden) closeSheet(tallBtn);   // 説明を上げると、一覧の入る高さが残らない。開いた口も消えるので、つまみへ戻す
+    if (h === "more" && landColors.isListOpen()) landColors.closeList(tallBtn);   // 説明を上げると、一覧の入る高さが残らない。開いた口も消えるので、つまみへ戻す
     heightMode = h;
     app.dataset.tall = h; drawSave();
     tallBtn.setAttribute("aria-expanded", String(h === "more"));
     card.scrollTop = card.parentNode.scrollTop = 0;
-    if (seenMode().hasEras) drawLegend();   // 板の中では、色の意味を全部出す
+    if (seenMode().hasEras) landColors.drawLegend();   // 板の中では、色の意味を全部出す
     memorize(); layoutAim(); showView();
   }
   // 地図だけのときに、答えまで上げる。もう上がっていれば、高さはそのまま。
@@ -574,7 +366,7 @@ const start = (parts) => {
 
   // 見かたで替わる、地図に重ねる物。土地の高さは「近く」が印と一緒に描く
   const layers = KonjakuPosition.createLayerSwitch(position.onView, {
-    map: [], land: [{ draw: () => drawColors("land"), hide: hideColors }], meiji: [{ draw: () => drawColors("meiji"), hide: hideColors }], photo: [{ draw: pastPhotos.lay, hide: pastPhotos.hide }], near: [],
+    map: [], land: [{ draw: () => landColors.lay("land"), hide: landColors.hide }], meiji: [{ draw: () => landColors.lay("meiji"), hide: landColors.hide }], photo: [{ draw: pastPhotos.lay, hide: pastPhotos.hide }], near: [],
   });
 
   function drawMode({ before, missing, lost }) {
@@ -587,14 +379,13 @@ const start = (parts) => {
     guidance = ""; absentMessage = lost ? absentTexts[lost] : ""; restate();
     drawBar();
     card.scrollTop = card.parentNode.scrollTop = 0;
-    if (!sheet.hidden) closeSheet();   // 一覧は、前の見かたの色の話
+    if (landColors.isListOpen()) landColors.closeList();   // 一覧は、前の見かたの色の話
     if (!showsPhoto) syncPhoto();
     const height = choosePanelHeight({ isNarrow, from: before.name, mode: m, height: heightMode });
     if (heightMode === "more" && height !== "more") switchHeight(height);
-    clearCounts();   // 凡例に、前の見かたの色を残さない
-    legendEl.replaceChildren();
+    landColors.clear();
     nearby.show(hasNearMarks); showWaterLayer();
-    drawPlace({ isSilent: hasPhotoAnswer() && !!findEraKey() }); drawLegend(); syncPhoto(); reportToBar();
+    drawPlace({ isSilent: hasPhotoAnswer() && !!findEraKey() }); landColors.drawLegend(); syncPhoto(); reportToBar();
     if (heightMode === "map" && height !== "map") raise();
     memorize(); layoutAim(); showView();
     if (missing ?? lost) sayAbsent(missing ?? lost);
@@ -684,7 +475,7 @@ const start = (parts) => {
   };
   fitToWidth();
   // ⚠ **凡例に出す数も幅で変わるので、⚠ 一緒に引き直す**（⚠ 回したときに数が古いまま残らない）。
-  addEventListener("resize", () => { fitToWidth(); drawLegend(); pastPhotos.fitBar(); layoutAim(); showView(); });
+  addEventListener("resize", () => { fitToWidth(); landColors.drawLegend(); pastPhotos.fitBar(); layoutAim(); showView(); });
   new ResizeObserver(() => { layoutAim(); showView(); }).observe($("bottom"));
   new ResizeObserver(() => { placeSave(); placeSheet(); }).observe($("attribText"));   // 出典が 2 行になっても、積み上げの高さは変わらない
   // 検索欄は、焦点が在るあいだは隠れない（top.css）。出入りで見える所が変わる。
@@ -738,7 +529,7 @@ const start = (parts) => {
   function showAnswer(found) {
     if (!found.landform) return;
     const before = shown?.signal === found.signal ? shown : null, isNewPlace = !before, prevRetry = before ? placeText().retry : "";
-    const newWater = found.landCover !== before?.landCover ? findWater(found) : null;
+    const newWater = found.landCover !== before?.landCover ? landColors.findWater(found) : null;
     shown = { ...found, nearestWater: found.nearestWater ?? newWater, origin: askedOrigin };
     if (isNewPlace) {
       edgeEl.removeAttribute("aria-current");
@@ -751,7 +542,7 @@ const start = (parts) => {
     if (placeText().retry && !prevRetry) showFinding(KonjakuFind.failLand(KonjakuFind.startPlaceAnswer(finding)));   // 読み上げるのは、見出しと一緒に drawPlace
     drawPlace();
     if (isNewPlace) mapHint?.sync({ isNewPlace: true });   // 重ねて出ている名も、新しい場所の答えにする
-    if (isNewPlace || (seenMode().paint === "meiji" && found.landCover !== before.landCover)) drawLegend();   // どれが「ここ」か
+    if (isNewPlace || (seenMode().paint === "meiji" && found.landCover !== before.landCover)) landColors.drawLegend();   // どれが「ここ」か
     if (isNewPlace || found.border !== before.border) placeBorder(viewport);
     if (found.border?.value && !before?.border?.value && !ringMark) nearby.loadRingMark(edgeMark).then((v) => { ringMark = v; placeBorder(viewport); }, () => {});
     // 足元の判定が出た。その場所は送らない。出どころだけ送る
@@ -776,7 +567,7 @@ const start = (parts) => {
   function setEra(era) {
     pastPhotos.select(era);
     legendEl.hidden = isCovered();
-    if (!era) drawLegend(); else drawPlace({ eraKey: era.key, isSilent: true });
+    if (!era) landColors.drawLegend(); else drawPlace({ eraKey: era.key, isSilent: true });
     pastPhotos.refresh();   // 前の断りを残したまま、板の高さを測らない
     showView();
   }
@@ -927,7 +718,7 @@ const start = (parts) => {
     isEnabled: () => !isNarrow, getView: () => [viewport.left, viewport.top, viewport.w, viewport.h, modeName(), shownEraKey()].join(),
     getMarks: visibleMarks, getObstacles: () => [...markSpots(), ...boxes(floating)],
     describeMark: (mark) => (mark.kind === "ここ" ? null : seenMode().hasNearMarks ? nearby.describeMark(mark) : { name: edgeText.textContent }),
-    colorNameAt: ({ x, y }) => (isPainted && paintTarget() && !isCovered() ? paintedNameAt(...KonjakuPosition.toGround(viewport, [x, y])) : ""),
+    colorNameAt: ({ x, y }) => (seenMode().paint && !isCovered() ? landColors.nameAt(...KonjakuPosition.toGround(viewport, [x, y])) : ""),
   });
 
   // ---- 現在地 ----

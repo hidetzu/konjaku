@@ -133,3 +133,18 @@ export const findNearbyWith = ({ KonjakuFindNearby: F }, answers, point = { lon:
 export const readOutsideWith = (fetch) => createOutsideReader({ fetch, timeoutMs: 8000 }).read;
 // 住所 → 中身。いつも 200 で返す。JSON に書けない値も、そのまま渡す
 export const readOutsideFrom = (load) => readOutsideWith(async (url) => { const body = await load(url); return { ok: true, status: 200, json: async () => body }; });
+
+// 地図画面の部品を、ブラウザなしで動かすための、作り物の板。id ごとに 1 つの要素を返す
+export const createFakeRoot = () => {
+  const elements = new Map(), page = { active: null };
+  const createElement = () => {
+    const listeners = {};
+    return { hidden: true, textContent: "", innerHTML: "", added: [], listeners,
+      addEventListener: (type, listener) => { listeners[type] = listener; }, append(...more) { this.added.push(...more); }, replaceChildren() { this.innerHTML = ""; this.added = []; },
+      querySelector() { return this.added.at(-1)?.added[0] ?? null; }, contains: (one) => !!one?.isInside, focus() { page.active = this; } };
+  };
+  const element = (id) => { if (!elements.has(id)) elements.set(id, createElement()); return elements.get(id); };
+  globalThis.document = { createElement, get activeElement() { return page.active; } };
+  globalThis.addEventListener = (type, listener) => { page[type] = listener; };
+  return { root: { querySelector: element }, element, page };
+};
