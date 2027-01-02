@@ -16,8 +16,9 @@ for (const [name, start, again] of [
     let heard = 0, answer = null;
     await page.route("**/api/handoff/*", (route) => { heard++; answer = () => route.fulfill({ status: 503, body: "" }); });
     await page.locator("#recvIn").fill("01234567");
+    const look = () => page.evaluate(() => { const go = document.getElementById("recvGo"), { color, backgroundColor, opacity } = getComputedStyle(go); return { text: go.textContent, cannotPress: go.getAttribute("aria-disabled"), colors: [color, backgroundColor, opacity].join(" "), target: document.activeElement.id, path: location.pathname + location.search }; });
+    const { colors } = await look();   // 押せるときの見た目
     await start(page);
-    const look = () => page.evaluate(() => { const go = document.getElementById("recvGo"); return { text: go.textContent, cannotPress: go.getAttribute("aria-disabled"), opacity: getComputedStyle(go).opacity, target: document.activeElement.id, path: location.pathname + location.search }; });
     await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取っています", "待つあいだの字");
     // 焦点は、重ねて押す前に見る（重ねて押すと、焦点も移る）。外れるのは次に描くとき
     await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
@@ -25,13 +26,13 @@ for (const [name, start, again] of [
     must(target === again, `待つあいだに、焦点が外れた: ${target || "どこにも無い"}`);
     await page.locator("#recvGo").press("Enter"); await page.locator("#recvGo").dispatchEvent("click"); await page.locator("#recvIn").press("Enter");
     const waiting = await look();
-    must(waiting.cannotPress === "true" && waiting.opacity === "0.6", `待つあいだ、押せないことが見えない: ${JSON.stringify(waiting)}`);
+    must(waiting.cannotPress === "true" && waiting.colors !== colors, `待つあいだ、押せないことが見えない: ${JSON.stringify(waiting)}`);
     must(waiting.path === "/take", `画面が移った: ${JSON.stringify(waiting)}`);
     must(heard === 1, `聞いた回数が 1 でない: ${heard}`);
     await answer();
     await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取る", "戻った字");
     const ended = await look();
-    must(ended.cannotPress === null && ended.opacity === "1", `終わったのに、押せない見た目のまま: ${JSON.stringify(ended)}`);
+    must(ended.cannotPress === null && ended.colors === colors, `終わったのに、押せない見た目のまま: ${JSON.stringify(ended)}`);
     await start(page);
     await waitFor(page, () => document.getElementById("recvGo").textContent === "受け取っています", "もう一度押したときの字");
     must(heard === 2, `終わったあとに、もう一度受け取れない: ${heard}`);

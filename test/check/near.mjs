@@ -285,7 +285,7 @@ head("画面の部品の境目");
   const files = listPublic(/^components\/.*\.(js|css)$/), failures = [];
   // 段を通さずに書いてある値。いま在る分だけ。減らすだけで、増やさない
   const knownValues = {
-    "button": ["gap .375rem", "gap normal"],
+    "button": ["gap .375rem"],
     "choice": ["font-size .625rem"],
     "color-legend": ["font-size .6875rem", "gap .125rem", "gap .25rem", "gap 0", "gap .5rem"],
   };
