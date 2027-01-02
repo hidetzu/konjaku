@@ -60,11 +60,11 @@ addCase("印に重ねると名が出る。あとから境目の答えが届い�
   // いちど離れれば、ずれた先の印に付く
   await page.locator("#save").hover();
   must(await readHint(page) === "", "地図の外へ出ても残る");
-  await page.locator("#map").focus(); await page.keyboard.press("Tab");
+  await page.locator("konjaku-map").focus(); await page.keyboard.press("Tab");
   const stop = await page.evaluate(() => { const b = document.activeElement; return { name: b.querySelector(".near-mark__name")?.textContent, description: document.getElementById(b.getAttribute("aria-describedby"))?.innerText.replace(/\s+/g, " ").trim() }; });
   must(stop.name && stop.description === `${stop.name} 散歩道の目印` && stop.description === await readHint(page), `番号をキーボードで選んでも、名が出ないか、読み上げにつながらない: ${JSON.stringify(stop)}`);
   await page.keyboard.press("Escape"); must(await readHint(page) === "", "Esc で消えない");
-  await page.locator("#map").focus();
+  await page.locator("konjaku-map").focus();
   const hoverMonument = async () => { await page.mouse.move(...await centerOf(page, ".near-dot--monument")); const now = await readHint(page); must(/災害の碑/.test(now), `印に重ね直しても、碑の名が出ない: ${now}`); return now; };
   must(await hoverMonument() === text, "ずれた先の印で、名が違う");
   // マウスを置いたまま、キーボードで場所と見かたを替える
@@ -83,8 +83,8 @@ addCase("印に重ねると名が出る。あとから境目の答えが届い�
 addCase("矢印キーで動き、離すとその場所を調べる。Ctrl・Alt・Meta と一緒のときは動かさない。色に重ねた名は、地図が動くとしまう", PLACE, async (page) => {
   await waitForAnswer(page); await selectMode(page, "land");
   await waitUntil(page, () => document.querySelectorAll("#legend li").length > 0, "色を塗り終える");
-  const m = await mapBox(page), start = await readPlace(page), isMoving = () => page.evaluate(() => "keys" in document.getElementById("map").dataset);
-  await page.locator("#map").focus();
+  const m = await mapBox(page), start = await readPlace(page), isMoving = () => page.evaluate(() => "keys" in document.querySelector("konjaku-map").dataset);
+  await page.locator("konjaku-map").focus();
   await page.mouse.move(m.x + m.width / 2 + 200, m.y + m.height - 100);
   must(await readHint(page) === SOUTH, `色の名が出ない: ${await readHint(page)}`);
   for (const modifier of ["Control", "Alt", "Meta"]) {

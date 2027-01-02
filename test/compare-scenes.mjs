@@ -131,7 +131,7 @@ const sweep = (mode) => ({ name: `${mode}・地図をなぞる`, do: async (page
   for (let y = box.y + 12; y < box.y + box.height; y += 24) for (let x = box.x + 12; x < box.x + box.width; x += 24) await page.mouse.move(x, y);
 } });
 // 「近く」の番号
-const number = (page, i) => page.getByRole("application", { name: /^地図/ }).getByRole("listitem").getByRole("button").and(page.locator(":visible")).nth(i);
+const number = (page, i) => page.locator("#map").getByRole("listitem").getByRole("button").and(page.locator(":visible")).nth(i);
 const pick = (name, i) => ({ name, do: (page) => number(page, i).click({ timeout: 4000 }) });
 const focusOn = (name, i) => ({ name, do: async (page) => { await page.keyboard.press("Shift"); await number(page, i).focus({ timeout: 4000 }); } });
 const enter = (name) => ({ name, do: (page) => page.keyboard.press("Enter") });

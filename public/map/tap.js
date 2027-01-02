@@ -51,7 +51,7 @@ const arrowStep = (key) => (Object.hasOwn(DIRECTIONS, key) ? { x: DIRECTIONS[key
 /**
  * @typedef {{ x: number, y: number, t: number }} Spot  押した所（画面の px）と時刻（ミリ秒）
  * @typedef {object} Press
- * @property {{ id: number, isToClose: boolean } | null} touch  地図に触れている 1 本。isToClose は、メニューか文字盤を閉じるための押し
+ * @property {{ isToClose: boolean } | null} touch  地図に触れている 1 本。isToClose は、メニューか文字盤を閉じるための押し
  * @property {readonly Spot[]} previous  続けて 2 回押したかを見るための、前の押し。見かたを替えたときは、消えたボタンの在った所
  * @property {boolean} isSecond  いまの押しが、続けた 2 回目か
  * @property {boolean} isTaken  いまの押しを、地図が受け終えたか
@@ -61,22 +61,18 @@ const arrowStep = (key) => (Object.hasOwn(DIRECTIONS, key) ? { x: DIRECTIONS[key
 const NO_PRESS = Object.freeze({ touch: null, previous: Object.freeze([]), isSecond: false, isTaken: false });
 
 /** 画面のどこかに触れた。2 本目なら、つまむ操作なので、地図の 1 本も離れたことにする。 @returns {Press} */
-const startPress = (press, { isPrimary, isOnMap, spot }) => {
+const startPress = (press, { isPrimary, isOnMap, isToClose, spot }) => {
   if (!isPrimary) return { ...press, touch: null };
   const isSecond = press.previous.some((one) => isRepeat(one, spot));
-  return { touch: null, previous: isSecond ? press.previous : isOnMap ? [spot] : [], isSecond, isTaken: false };
+  return { touch: isOnMap ? { isToClose } : null, previous: isSecond ? press.previous : isOnMap ? [spot] : [], isSecond, isTaken: false };
 };
-/** 地図に触れた。 @returns {Press} */
-const touchMap = (press, touch) => ({ ...press, touch });
-/** 地図から離れた。isTap は、引かずに押したか。 @returns {{ press: Press, action: "none" | "close" | "select" }} */
-const releaseMap = (press, { id, isTap }) => {
-  if (press.touch?.id !== id) return { press, action: "none" };
+/** 地図を、引かずに押して離した。 @returns {{ press: Press, action: "none" | "close" | "select" }} */
+const releaseMap = (press) => {
+  if (!press.touch) return { press, action: "none" };
   const released = { ...press, touch: null };
-  if (!isTap || press.isSecond) return { press: released, action: "none" };
+  if (press.isSecond) return { press: released, action: "none" };
   return { press: { ...released, isTaken: true }, action: press.touch.isToClose ? "close" : "select" };
 };
-/** 途中で取り上げられた。地図の 1 本でなければ、同じ物を返す。 @returns {Press} */
-const cancelTouch = (press, id) => (press.touch?.id === id ? { ...press, touch: null } : press);
 /** 次の押しと比べる所を替える。引いたあとは空。次の押しは 2 回目にならない。 @param {Press} press @param {readonly Spot[]} previous @returns {Press} */
 const rememberSpot = (press, previous) => ({ ...press, previous });
 /** 離したあとに届く click を、下に在る物へ渡さないか。キーボードの押しは、いつも渡す。 */
@@ -88,8 +84,8 @@ const decideCreditPress = ({ isByKeyboard, isOpen, isInBox, mark }) => (isByKeyb
 // ---- 押している矢印キー ----
 
 /** 押した。地図を動かさないキーなら step は null。 @param {readonly string[]} held */
-const holdArrow = (held, key, { isOnMap, isNarrow, hasModifier }) => {
-  const step = isOnMap && !isNarrow && !hasModifier ? arrowStep(key) : null;
+const holdArrow = (held, key, { hasModifier }) => {
+  const step = !hasModifier ? arrowStep(key) : null;
   return { held: step && !held.includes(key) ? [...held, key] : held, step };
 };
 /** 離した。isEnd は、最後の 1 つを離したか。 @param {readonly string[]} held */
@@ -99,5 +95,5 @@ const releaseArrow = (held, key) => {
   return { held: next, isEnd: !next.length };
 };
 
-export { isRepeat, watchPress, watchKey, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };
-globalThis.KonjakuTap = { isRepeat, watchPress, watchKey, rest, identifyPress, arrowStep, NO_PRESS, startPress, touchMap, releaseMap, cancelTouch, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };   // まだ import していない側のための橋
+export { isRepeat, watchPress, watchKey, rest, identifyPress, arrowStep, NO_PRESS, startPress, releaseMap, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };
+globalThis.KonjakuTap = { isRepeat, watchPress, watchKey, rest, identifyPress, arrowStep, NO_PRESS, startPress, releaseMap, rememberSpot, isClickTaken, decideCreditPress, holdArrow, releaseArrow };   // まだ import していない側のための橋

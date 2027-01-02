@@ -42,7 +42,7 @@ const look = () => {
     said: textOf("#say"), seats: [...document.querySelectorAll("#modes [data-mode]")].filter(boxOf).map((seat) => seat.dataset.mode), list: find("#nearList").textContent, retryCount: document.querySelectorAll(".near-list__retry").length,
     place: (({ lat, lon } = {}) => `${lat},${lon}`)(JSON.parse(sessionStorage.getItem("konjaku-place-v1") ?? "{}")), isCreditOpen: find("#attrib").open,
     listArea: { top: scroller.getBoundingClientRect().top, bottom: (buttons?.top ?? card?.bottom) || 0 },
-    isSliding: find("#map").hasAttribute("data-sliding"), mapPressCount: window.mapPressCount ?? 0,
+    isSliding: find("konjaku-map").hasAttribute("data-sliding"), mapPressCount: window.mapPressCount ?? 0,
     frame: { isMapOpen: [.1, .5, .9].some((x) => Array.from({ length: 19 }, (_, i) => (i + 1) / 20).some((y) => document.elementFromPoint(innerWidth * x, innerHeight * y)?.closest("#map"))),
       width: innerWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize), map: [map.left, map.top, innerWidth - map.right, innerHeight - map.bottom],
       cardLeft: card?.left ?? 0, cardFoot: card && !isWide ? tabs.top - card.bottom : 0, tabsFoot: isWide ? 0 : innerHeight - tabs.bottom },

@@ -15,8 +15,8 @@
 
 #app #map{left:var(--side); top:var(--head)}
 /* 矢印キーで動かせるとき。上に重なる層より手前に描く */
-#map:focus-visible,#map:focus{outline:none}
-#app #map:focus-visible::after,#app #map[data-keys]::after{
+#map konjaku-map:focus{outline:none}
+#map konjaku-map:focus-visible::after,#map konjaku-map[data-keys]::after{
   content:""; position:absolute; inset:0; z-index:5; pointer-events:none;
   border:3px solid var(--action); box-shadow:inset 0 0 0 2px var(--pin-ring);
 }

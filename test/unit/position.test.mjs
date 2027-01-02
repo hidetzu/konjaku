@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createPosition, createCamera, createLayerSwitch, toScreen, toGround, SETTLE_MS } from "../../public/application/position.js";
+import { createPosition, createLayerSwitch, toScreen, toGround, SETTLE_MS } from "../../public/application/position.js";
 
 // 時計は手で進める。場所は、比べやすい字にする
 const setUp = () => {
@@ -182,46 +182,14 @@ test("地面の位置と画面の位置を行き来できる", () => {
   assert.deepEqual(toGround(view, [10, -20]), [1010, 1980]);
 });
 
-// 世界は 1 度が 10 画素。縦は南が正
-const camera = (point = { lon: 100, lat: 20 }) => createCamera({ point, toPixel: ({ lon, lat }) => ({ x: lon * 10, y: -lat * 10 }), toPoint: ({ x, y }) => ({ lon: x / 10, lat: -y / 10 }) });
-
-test("真ん中を移すと、移す前から後を引いた分が返る。その分だけずらして描けば、画面は移す前のまま", () => {
-  const map = camera(), seen = { w: 400, h: 800, z: 16, aimY: 300, coveredTop: 60 }, before = map.viewOf({ ...seen, offset: { x: 0, y: 0 } });
-  const distance = map.moveTo({ lon: 103, lat: 19 });
-  assert.deepEqual([distance, map.point()], [{ x: -30, y: -10 }, { lon: 103, lat: 19 }]);
-  assert.deepEqual(map.viewOf({ ...seen, offset: distance }), before);
-});
-
-test("真ん中を画素で動かすと、右と下が正", () => {
-  const map = camera();
-  map.moveBy({ x: 20, y: 50 });
-  assert.deepEqual(map.point(), { lon: 102, lat: 15 });
-});
-
-test("世界の端を越えて動かすと、経度は端で止まって読める。戻せば、動かした分だけ戻る", () => {
-  for (const side of [1, -1]) {
-    const map = camera({ lon: 179 * side, lat: 0 });
-    map.moveBy({ x: 30 * side, y: 0 });
-    assert.equal(map.point().lon, 180 * side);
-    map.moveBy({ x: -30 * side, y: 0 });
-    assert.equal(map.point().lon, 179 * side);
-  }
-});
-
-test("映っている範囲では、真ん中の場所が、横は幅の半分、縦は渡した高さに来る", () => {
-  const view = camera().viewOf({ w: 390, h: 844, z: 16, aimY: 250, coveredTop: 60, offset: { x: 0, y: 0 } });
-  assert.deepEqual(toScreen(view, [1000, -200]), [195, 250]);
-  assert.deepEqual([view.w, view.h, view.z, view.coveredTop], [390, 844, 16, 60]);
-});
-
-// 地図画面の「地図を描く物」の並びを切り出し、範囲を 1 回知らせて、呼ばれた順を見る。
+// 地図画面の「地図に重ねる物」の並びを切り出し、範囲を 1 回知らせて、呼ばれた順を見る。
 //   「近く」が後ろへ回ると、重ねた所の名が、動く前の印の所に残る。出典が前へ回ると、消えた物の出典を言う
 test("地図画面: 範囲が替わると「近く」の印を置き直してから、重ねた所の名と出典を合わせる", () => {
   const code = readFileSync(new URL("../../public/pages/top.js", import.meta.url), "utf8"), lines = code.split("\n").filter((line) => line.includes("position.onView(listener)"));
-  assert.equal(lines.length, 1, "地図を描く物の並びを切り出せない（この検査は何も見ていない）");
+  assert.equal(lines.length, 1, "地図に重ねる物の並びを切り出せない（この検査は何も見ていない）");
   const { position } = setUp(), called = [], record = (name) => () => { called.push(name); };
-  const parts = { followMap: record("下地と写真"), placeBorder: record("輪"), nearby: { render: record("近く") }, mapHint: { sync: record("重ねた所の名") }, announceCredit: record("出典"), position };
+  const parts = { dropOldPhoto: record("前の写真をしまう"), placeBorder: record("輪"), nearby: { render: record("近く") }, mapHint: { sync: record("重ねた所の名") }, announceCredit: record("出典"), position };
   new Function(...Object.keys(parts), lines[0])(...Object.values(parts));
   position.showView({});
-  assert.deepEqual(called, ["下地と写真", "輪", "近く", "重ねた所の名", "出典"]);
+  assert.deepEqual(called, ["前の写真をしまう", "輪", "近く", "重ねた所の名", "出典"]);
 });
