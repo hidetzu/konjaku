@@ -12,29 +12,32 @@ import { createLandProfileWords, PROFILE_LINES, toHereHeightMessage, toLandProfi
 
 const LANGUAGE = "ja", textOf = (message) => (message ? formatMessage(message, LANGUAGE) : "");
 const TILE = 256, MARGIN = 1.08;   // 地図に映す幅。線の長さの何倍か
-const WIDE_REM = 36;   // 読み物がこれより広ければ、地図は四角で、グラフの左。狭ければ、横いっぱいで低め
 
 /**
- * root は読み物の器。answerLandProfile は、線を読む口。layBase は、地図に敷く下地を返す関数。say・createMap は、読み物の節が一緒に使う道具
+ * root は読み物の器。answerLandProfile は、線を読む口。layBase は、地図に敷く下地を返す関数。readingWidth は、読み物の幅。say・createMap は、読み物の節が一緒に使う道具
  */
-const createHeightSection = (root, { answerLandProfile, layBase, say, createMap }) => {
+const createHeightSection = (root, { answerLandProfile, layBase, readingWidth, say, createMap }) => {
   defineLineGraph();
   const $ = (id) => root.querySelector(`#${id}`);
   const section = $("heightSec"), lead = $("heightLead"), figure = $("heightFigure"), turnEl = $("heightTurn"), graphEl = $("heightGraph"), mapEl = $("heightMap"), noteEl = $("heightNote");
   const buttons = { eastWest: $("heightEastWest"), northSouth: $("heightNorthSouth") };
   let given = null, selected = "eastWest", northSouth = null, mapKey = null;
 
-  // 同じ場所と向きなら、地図は替えない
+  // 広ければ、地図は四角で、グラフの左。狭ければ、横いっぱいで低め。同じ場所と向きと形なら、地図は替えない
+  let drawn = null;
   const showMap = (point, direction, length) => {
-    const key = [point.lon, point.lat, direction].join();
+    drawn = [point, direction, length];
+    const ratio = readingWidth.isWide() ? 1 : 16 / 9, key = [point.lon, point.lat, direction, ratio].join();
     if (key === mapKey) return;
     mapKey = key;
-    const base = layBase(), isWide = root.clientWidth >= WIDE_REM * parseFloat(getComputedStyle(root.ownerDocument.documentElement).fontSize), ratio = isWide ? 1 : 16 / 9;
+    const base = layBase();
     const across = length * MARGIN / (tileWidthM(point.lat, base.zoom) / TILE), width = Math.round(direction === "northSouth" ? across * ratio : across);
     const line = document.createElement("span"); line.className = `height__line height__line--${direction}`;
     mapEl.style.aspectRatio = String(ratio);
     mapEl.replaceChildren(createMap(point, { base, span: { width, height: Math.round(width / ratio) } }), line);
   };
+
+  readingWidth.watch(() => { if (drawn) showMap(...drawn); });
 
   const toMissingNote = (answer, elevation) => {
     if (!answer || answer.state === "unreachable") return toMissingText("unreachable", "elevation");

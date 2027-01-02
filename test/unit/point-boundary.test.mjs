@@ -116,7 +116,7 @@ const openDeep = async (query, isDone, kept = {}, reply = () => null) => {
   const screens = ["pages/theme.js", "pages/back.js", "entries/deep-entry.js", "infra/measure/measure-send.js"];
   const page = loadScript(filesOf("deep.html").filter((f) => !screens.includes(f)), { navigator: {},
     ...TEXT, URL, URLSearchParams, AbortSignal, performance, setTimeout, clearTimeout, console, location: { search: query, href: "http://localhost/deep" + query },
-    document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }),
+    document: Object.assign(createStub(), { getElementById: () => null }), getComputedStyle: () => ({ fontSize: "16px" }), ResizeObserver: class { observe() {} },
     sessionStorage: tab, localStorage: tab, matchMedia: () => ({ matches: false, addEventListener() {} }), MutationObserver: class { observe() {} },
     fetch: async (url) => {
       asked.push(String(url));

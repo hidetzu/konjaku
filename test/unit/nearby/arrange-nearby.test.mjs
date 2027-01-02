@@ -10,8 +10,8 @@ const monumentAt = (id, meters) => createNearbyItem("monument", { id, point: nor
 const borderAt = (distance) => ({ point: north(distance), displacement: { distance, direction: "N" }, to: { key: "terrace" } });
 const near = monumentAt("近い碑", 100), middle = monumentAt("中の碑", 500), far = monumentAt("遠い碑", 900);
 // 引かなければ 300m、1 段引けば 600m までの点が、地図に入る
-const arrange = ({ border = null, monuments = [] }) => {
-  const asked = [], { map, monuments: listed } = arrangeNearby({ border, monuments, fitPoints: (points, stepsBack) => {
+const arrange = ({ border = null, monuments = [], isSmall = false }) => {
+  const asked = [], { map, monuments: listed } = arrangeNearby({ border, monuments, isSmall, fitPoints: (points, stepsBack) => {
     asked.push(stepsBack);
     return { stepsBack, inside: points.flatMap((point, index) => ((point.lat - HERE.lat) * 111320 < 300.5 * (stepsBack + 1) ? [{ index, left: index * 10, top: 50 }] : [])) };
   } });
@@ -30,7 +30,13 @@ test("いちばん近い碑が入る縮尺を選ぶ。1 段引いても入らな
   ]) assert.deepEqual(arrange(given), { listed, marks, stepsBack, asked }, JSON.stringify(given));
 });
 
-test("地図を出さない幅では、地図に入るかを聞かず、碑だけを近い順に並べる。渡した並びは変えない", () => {
+test("小さい地図では、全部が入るまで引く。引ける所まで引いても入らなければ、いちばん近い碑が入る、いちばん細かい縮尺", () => {
+  const tooFar = monumentAt("入らない碑", 2000);
+  for (const [monuments, marks, stepsBack, asked] of [[[near], "1", 0, "0"], [[near, far], "1,2", 2, "0,1,2"], [[middle, tooFar], "1", 1, "0,1,2,3,4"], [[tooFar], undefined, undefined, "0,1,2,3,4"]])
+    assert.deepEqual(arrange({ monuments, isSmall: true }), { listed: monuments.map(({ id }) => id).join(), marks, stepsBack, asked }, marks);
+});
+
+test("地図を出さないときは、地図に入るかを聞かず、碑だけを近い順に並べる。渡した並びは変えない", () => {
   const monuments = Object.freeze([far, near]), { map, monuments: listed } = arrangeNearby({ border: borderAt(10), monuments, fitPoints: null });
   assert.deepEqual([map, listed.map(({ id }) => id)], [null, ["近い碑", "遠い碑"]]);
 });
