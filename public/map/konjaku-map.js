@@ -97,7 +97,7 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
 
   // center は、真ん中の場所の、世界の中の位置（縮尺 0 のタイルの番号）。すべっている途中は、着く所。見えている所は、残りの分だけずれる
   const operatedZoom = () => (base ?? photo ?? colors)?.zoom ?? null;
-  const moveCenter = ({ x, y }) => { const width = TILE * 2 ** operatedZoom(); center = { x: center.x + x / width, y: center.y + y / width }; };
+  const moveCenter = ({ x, y }) => { const zoom = operatedZoom(); if (zoom === null) return; const width = TILE * 2 ** zoom; center = { x: center.x + x / width, y: center.y + y / width }; };
   const seenAt = (zoom) => {
     const width = 2 ** zoom, { x, y } = hand?.offset() ?? { x: 0, y: 0 }, scale = TILE * 2 ** ((operatedZoom() ?? zoom) - zoom);
     return { x: center.x * width + x / scale, y: center.y * width + y / scale };
@@ -257,7 +257,9 @@ const createMapBehavior = ({ draw, measure, tell, tellBase = () => {}, canvas = 
     release(pointer, { x, y }) {
       if (pointer.pointerId === touchId) touchId = null;
       if (!hand?.release(pointer)) return;
-      const { left, top, z } = findRange(), width = TILE * 2 ** z;
+      const range = findRange();
+      if (!range) return;   // 触れているあいだに、しまわれたか隠れた
+      const { left, top, z } = range, width = TILE * 2 ** z;
       tellMove("press", { x, y, point: toPoint({ x: (left + x) / width, y: (top + y) / width }) });
     },
     /** 触れている 1 本を終わらせる。押したことにはしない。引いていたら、そこで引き終わる。id を渡すと、その 1 本のときだけ。 @param {number} [id] */

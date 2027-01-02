@@ -9,14 +9,15 @@ const SIZE = { width: 300, height: 200 }, CENTER = { lon: 0, lat: 0 }, lonAt = (
 const at = (clientX, clientY, pointerId = 1) => ({ pointerId, pointerType: "touch", clientX, clientY });
 const round = (value) => Math.round(value * 1e6) / 1e6 + 0;
 const setUp = ({ canMove = true, point = CENTER } = {}) => {
-  const told = [], drawn = []; let time = 0, frames = new Map(), count = 0;
+  const told = [], drawn = []; let size = SIZE, time = 0, frames = new Map(), count = 0;
   const painter = { surface: null, text: null, water: null, credit: { sentence: "", isProcessed: false }, render: ({ left, top }) => drawn.push([round(left), round(top)]), getStatus: () => "ok", dispose() {} };
-  const map = createMapBehavior({ draw() {}, tell() {}, measure: () => SIZE, tellMove: (name, detail) => told.push([name, detail]),
+  const map = createMapBehavior({ draw() {}, tell() {}, measure: () => size, tellMove: (name, detail) => told.push([name, detail]),
     createHand: canMove ? (ports) => createHand({ ...ports, now: () => time, requestFrame: (run) => { frames.set(++count, run); return count; }, cancelFrame: (frame) => frames.delete(frame), showSliding() {} }) : null });
   map.moveTo(point); map.show({ base: { zoom: 1, painters: [() => painter] } }); map.start();
   const names = () => told.splice(0).map(([name]) => name), corner = () => { const { left, top } = map.getRange(); return [round(left), round(top)]; };
   names();
   return { map, names, told, corner, drawn, center: () => { const { lon, lat } = map.getCenter(); return [round(lon / 360 * 512), round(lat)]; }, waiting: () => frames.size,
+    hide() { size = { width: 0, height: 0 }; map.resize(); },
     pass(ms) { time += ms; const due = frames; frames = new Map(); for (const run of due.values()) run(); } };
 };
 
@@ -59,6 +60,23 @@ test("触れている 1 本を終わらせると、押したことにならな�
   map.press(at(0, 0)); map.releaseTouch(); map.release(at(0, 0), end); assert.deepEqual(names(), []);
   map.press(at(0, 0)); map.drag(at(-20, 0)); map.releaseTouch(2); map.drag(at(-30, 0)); assert.deepEqual(corner(), [136, 156]);
   map.releaseTouch(1); map.drag(at(-90, 0)); assert.deepEqual([corner(), names()], [[136, 156], ["range-change", "range-change", "move-end"]]);
+});
+
+test("触れているあいだに、しまう・隠れる・広さを決められると、離しても押した所を知らせない", () => {
+  for (const change of [({ map }) => map.show({ base: null }), ({ hide }) => hide(), ({ map }) => map.show({ span: { width: 300, height: 200 } })]) {
+    const screen = setUp(), { map, names } = screen;
+    map.press(at(0, 0)); change(screen); map.release(at(0, 0), { x: 0, y: 0 });
+    assert.deepEqual(names(), [], String(change));
+  }
+});
+
+test("見せる物をしまったあとに引いても、真ん中はとばない。すべりの途中で触ってからでも同じ", () => {
+  for (const isSliding of [false, true]) {
+    const { map, pass, center } = setUp();
+    if (isSliding) { map.moveTo({ lon: lonAt(40), lat: 0 }, { isSliding }); pass(50); }
+    map.press(at(0, 0)); const before = center(); map.show({ base: null }); map.drag(at(-40, 0));
+    assert.deepEqual(center(), before);
+  }
 });
 
 test("矢印キーで動き、離すと引き終わる。世界の端より外へ動いても、真ん中の経度は 180 で止まる", () => {
