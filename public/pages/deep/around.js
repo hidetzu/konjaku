@@ -39,7 +39,8 @@ const createAroundSection = (root, { layBase, meijiColors, say, fold, createMap 
     around.hidden = false;
     const { width, height } = pixelsWithin(bounds, meijiColors.zoom), year = document.createElement("p"), win = document.createElement("div");
     year.className = "frame__y"; year.textContent = "明治期"; win.className = "frame__win";
-    win.append(createMap(point, { base: layBase(), colors: meijiColors, span: { width, height } }), year); mapFrame.append(win);
+    // 半画素でもはみ出すと、となりの 1 枚を頼む
+    win.append(createMap(point, { base: layBase(), colors: meijiColors, span: { width: width - 1, height: height - 1 } }), year); mapFrame.append(win);
 
     const summary = summarizeArea({ area, landCover }), view = KonjakuLandNames.toAreaView(area);
     say(lead, summary ? formatMessage(toAreaMessage(summary), "ja") : "");

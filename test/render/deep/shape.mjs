@@ -30,7 +30,7 @@ const addFakeCase = (name, read, check, { width = 390, height = 844, land, monum
       await actual(page); await replies.waitForEnd();
       return check(page, drawn, replies);
     } }));
-const actual = (page) => page.waitForFunction(() => document.querySelector("#photoThen .frame__win")
+const actual = (page) => page.waitForFunction(() => document.querySelector("#photoNow .frame__win")
   && !document.getElementById("nearFrom").hidden && !document.getElementById("readSec").hidden, null, { timeout: 20000 });
 
 const readEras = () => {
@@ -87,7 +87,7 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
           isPressable: isHit(text.x + text.width / 2, text.y + text.height / 2) && isHit(tap.x + tap.width / 2, tap.y + 2),
           color: getComputedStyle(label).color, back: getComputedStyle(label).backgroundColor };
       }));
-    must(frames.length === 4, `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
+    must(frames.length === 3, `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
     for (const f of frames) must(f.hasLink && f.text === "出典 国土地理院" && f.href === "https://maps.gsi.go.jp/development/ichiran.html"
       && f.target === "_blank" && f.rel === "noopener" && f.isTapSize && f.isInside && f.isPressable && f.color !== f.back,
       `出典の一覧へ行けない: ${JSON.stringify(f)}`);

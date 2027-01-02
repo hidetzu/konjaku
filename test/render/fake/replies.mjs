@@ -61,10 +61,11 @@ const watchPending = () => {
   };
 };
 // 画面の中で動く。残っている物を返す。何も残っていなければ null。held は、検査が止めている返事の数
-const lookPending = async (held) => {
+const lookPending = async ({ held, heldFetches }) => {
   const leftNow = () => {
     const { timers, frames, jobs } = window.fakePending;
-    const left = { replies: (window.fakeReplies?.flying ?? 0) - held, timers: [...timers.values()], frames: [...frames.values()], jobs: [...jobs.values()],
+    let heldLeft = heldFetches;   // 検査が止めている絵を、画面が fetch で読んでいる分
+    const left = { replies: (window.fakeReplies?.flying ?? 0) - held, timers: [...timers.values()], frames: [...frames.values()], jobs: [...jobs.values()].filter((job) => job !== "fetch" || heldLeft-- <= 0),
       moving: document.getAnimations().filter((one) => one.playState === "running").map((one) => `${one.effect.target?.id || one.effect.target?.className || "?"} の ${one.animationName ?? one.transitionProperty ?? "動き"}`),
       images: [...document.images].filter((one) => one.loading !== "lazy" && !one.complete).map((one) => one.src), fonts: document.fonts.status === "loading" ? 1 : 0 };
     const kept = Object.entries(left).filter(([, value]) => (Array.isArray(value) ? value.length : value > 0));
@@ -202,7 +203,7 @@ export const createReplies = async (page, land) => {
     waitForEnd: async ({ isHeldFine = false, limit = 5000 } = {}) => {
       must(isHeldFine || !gates.size, `止めたままの返事が在るので、終わらない: ${[...gates.keys()].join("・")}`);
       // 見ている間に画面が移ったら、移った先で見直す
-      const look = () => page.evaluate(lookPending, isHeldFine ? countHeld() : 0).catch((error) => { if (/context was destroyed|navigation/i.test(error.message)) return { moving: ["ほかの画面へ移る途中"] }; throw error; });
+      const look = () => page.evaluate(lookPending, { held: isHeldFine ? countHeld() : 0, heldFetches: [...heldPictures].filter((request) => request.resourceType() === "fetch").length }).catch((error) => { if (/context was destroyed|navigation/i.test(error.message)) return { moving: ["ほかの画面へ移る途中"] }; throw error; });
       const listWaited = () => [...flying].filter((request) => !heldPictures.has(request));   // 検査が止めている絵は、待たない
       let timer, isLate = false, seen = { frames: ["画面が描き直されない"] };
       const late = new Promise((done) => { timer = setTimeout(() => { isLate = true; done(seen); }, limit); });

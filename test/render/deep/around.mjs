@@ -511,9 +511,9 @@ const areaPixels = (lon, lat) => {
     const f = document.getElementById("photoThen"), win = f?.querySelector(".frame__win");
     if (!win) return { isBlank: true };
     const w = win.getBoundingClientRect(), x = w.left + w.width / 2, y = w.top + w.height / 2;
-    const onPoint = [...f.querySelectorAll("img")].find((i) => { const r = i.getBoundingClientRect(); return r.left <= x && x < r.right && r.top <= y && y < r.bottom; });
+    const colors = f.querySelector('[data-layer="paint"] canvas'), onPoint = [...f.querySelectorAll("img")].find((i) => { const r = i.getBoundingClientRect(); return r.left <= x && x < r.right && r.top <= y && y < r.bottom; });
     return { year: f.querySelector(".frame__y").textContent.trim(), pressed: document.querySelector('.photo__era[aria-pressed="true"] .photo__year')?.textContent, buttons: document.querySelectorAll("button.photo__era").length,
-      image: !!onPoint?.complete && onPoint.naturalWidth > 0, arrived: onPoint?.dataset.arrived === "", dashed: getComputedStyle(win).borderTopStyle === "dashed",
+      image: colors ? colors.getContext("2d").getImageData(colors.width / 2, colors.height / 2, 1, 1).data[3] > 0 : !!onPoint?.complete && onPoint.naturalWidth > 0, arrived: onPoint?.dataset.arrived === "", dashed: getComputedStyle(win).borderTopStyle === "dashed",
       windowText: [...win.querySelectorAll("*")].filter((e) => !e.childElementCount && !e.closest(".frame__cite, .frame__y")).map((e) => e.innerText ?? "").join("").trim(),
       horizontalOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   };

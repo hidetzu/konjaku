@@ -552,9 +552,9 @@ CASES.push({
       .catch(() => { throw new Error("明治期の区分の説明が、畳んだ見出しに無い"); });
     const inspect = () => page.evaluate(async () => {
       const foldedPart = [...document.querySelectorAll("#aroundGloss details")].filter((d) => /明治期の区分/.test(d.querySelector("summary").textContent));
-      const term = foldedPart[0].querySelector(".why__item"), textOf = (s) => term?.querySelector(s)?.textContent.trim() ?? "";
+      const term = foldedPart[0], textOf = (s) => term.querySelector(s)?.textContent.trim() ?? "";
       const legend = Object.values((await (await fetch("./data/swale-legend.json")).json()).classes);
-      return { count: foldedPart.length, open: foldedPart[0].open, isVisible: !!term?.checkVisibility(), button: foldedPart[0].querySelector("summary").textContent.trim(),
+      return { count: foldedPart.length, open: foldedPart[0].open, isVisible: term.querySelector(".why__v").checkVisibility(), button: foldedPart[0].querySelector("summary").textContent.trim(),
         commentary: textOf(".why__v"), credit: textOf(".why__from"), legend: legend.map((c) => [c.name, c.gloss]),
         heading: (document.getElementById("gloss")?.textContent ?? "").trim() };
     });
