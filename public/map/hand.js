@@ -1,6 +1,6 @@
 // 地図に触る手。いまの状態は 1 つで、待つ・触れている・引いている・すべる のどれか。同じ合図でも、することは状態が決める。
 //   動かすのは地図の真ん中だけ。場所を選ぶ、印を見分ける、続けて 2 回押したかを見るのは、使う側がする。
-//   矢印キーは状態に入れない。指と同時に押せるので、使う側が settle を呼んでから動かす。
+//   矢印キーは状態に入れない。指と同時に押せるので、別に覚え、すべりを見えている所で止めてから動かす。
 //
 // すべるあいだ、地図の真ん中はもう着く所に在る。描くときだけ、残っている分（offset）をずらす。
 //
@@ -22,6 +22,9 @@ import * as KonjakuTap from "./tap.js";
  * @property {() => void} settle  すべっている途中の、いま見えている所を真ん中にする
  * @property {() => void} drop  すべりを捨てる。真ん中（着く所）は、そのまま
  * @property {() => Distance} offset  描くときに真ん中へ足す分
+ * @property {(key: string, options: { hasModifier: boolean }) => boolean} pressKey  矢印キーを押した。押したままの繰り返しでも呼ぶ。返すのは、地図を動かすキーだったか
+ * @property {(key: string) => void} releaseKey  キーを離した。最後の矢印キーなら、引き終わったのと同じ
+ * @property {() => void} releaseKeys  キーを受けられなくなった。全部離したことにする
  * @property {(dy: number) => void} shift  「ここ」の印が、画面の中で dy だけ動いた。すべっている途中なら、地面をとばさない
  */
 
@@ -36,7 +39,7 @@ const NO_OFFSET = Object.freeze({ x: 0, y: 0 });
  * @param {(frame: number) => void} ports.cancelFrame
  * @param {(distance: Distance) => void} ports.moveCenter  地図の真ん中を、その分だけ動かす。描かない
  * @param {() => void} ports.redraw
- * @param {() => void} ports.hold  すべりを止めた。離すまで、場所を選んだと決めない
+ * @param {() => void} ports.hold  すべりを止めたか、矢印キーで動かし始めた。離すまで、場所を選んだと決めない
  * @param {() => void} ports.resume  すべりの続きを始めた。はじめから待ち直す
  * @param {() => void} ports.endDrag  引き終わった。いま見えている所を選ぶ
  * @param {(isSliding: boolean) => void} ports.showSliding  すべりが残っているか。触られて止まっているあいだも true
@@ -128,6 +131,13 @@ export const createHand = ({ now, requestFrame, cancelFrame, moveCenter, redraw,
     };
   };
 
+  let heldArrows = [];
+  const releaseKey = (key) => {
+    const { held, isEnd } = KonjakuTap.releaseArrow(heldArrows, key);
+    heldArrows = held;
+    if (isEnd) endDrag();
+  };
+
   current = idle;
   return {
     press: (e) => current.press(e),
@@ -139,6 +149,15 @@ export const createHand = ({ now, requestFrame, cancelFrame, moveCenter, redraw,
     drop: () => current.drop(),
     offset: () => current.offset(),
     shift: (dy) => current.shift(dy),
+    pressKey(key, { hasModifier }) {
+      const { held, step } = KonjakuTap.holdArrow(heldArrows, key, { isOnMap: true, isNarrow: false, hasModifier });
+      if (!step) return false;
+      heldArrows = held;
+      hold(); current.settle(); moveCenter(step); redraw();
+      return true;
+    },
+    releaseKey,
+    releaseKeys() { for (const key of heldArrows) releaseKey(key); },
   };
 };
 globalThis.KonjakuHand = { createHand };   // 検査が、import を外して読むための橋
