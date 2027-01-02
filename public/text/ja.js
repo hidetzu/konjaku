@@ -225,6 +225,11 @@ const MESSAGES = {
   "legend.moreColors": "ほか {count} 色を見る",
   "legend.showAll": "すべて見る",
 
+  // 線の上で、地面の高さが変わる所。{side} は向きの名。fromHere は、ここがその途中のときで、上る側から言う
+  "landChange.up": "{side}へ {distance}m ほどで、地面が高くなります",
+  "landChange.down": "{side}へ {distance}m ほどで、地面が低くなります",
+  "landChange.fromHere": "ここから{side}へ、地面が高くなっています",
+
   // 上の帯の ☆ の読み上げ。控えを読めないときは、件数を言わない
   "savedPlaces.link": "保存した場所",
   "savedPlaces.linkWithCount": "保存した場所 {count} 件",
