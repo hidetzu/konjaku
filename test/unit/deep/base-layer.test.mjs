@@ -9,7 +9,7 @@ const open = ({ readyState = "interactive", hasPainter = false } = {}) => {
   const page = loadScript("pages/deep-wiring.js", { matchMedia: () => ({ addEventListener() {} }), MutationObserver: class { observe() {} }, addEventListener: listen, KonjakuDeep: { createDeepPage: (parts) => { given = parts; } },
     ...(hasPainter && { KonjakuBasemapVector: { create() {} } }), document: { readyState, documentElement: {}, addEventListener: listen, querySelectorAll: () => maps } });
   const none = {}, basemap = { preload: () => preloads.push("目次"), readTile() {}, urlAt() {} };
-  page.KonjakuDeepWiring.createDeepPage({ landforms: none, landCovers: none, photos: none, keep: (read) => read, mergeRequests: (read) => read, elevations: none, basemap });
+  page.KonjakuDeepWiring.createDeepPage({ landforms: none, landCovers: none, photos: none, keep: (read) => read, mergeRequests: (read) => read, elevations: none, town: none, basemap });
   return { ...given, page, listeners, shown, preloads };
 };
 

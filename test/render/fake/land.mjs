@@ -46,6 +46,7 @@ const FIELDS = {
   elevation: { isRight: isNumber, empties: ["noValue"], isTile: true, say: "高さ（m）" },
   soil: { isRight: (value) => isShaped(value, { microLandform: orNull(isName), amplification: orNull(isNumber) }) && (value.microLandform !== null || value.amplification !== null), say: "{ microLandform, amplification }" },
   forecast: { isRight: (value) => isListOf((one) => isShaped(one, { intensity: isText, probability: (part) => isNumber(part) && part >= 0 && part <= 1 }))(value) && value.map(({ intensity }) => intensity).join() === INTENSITIES.join(), say: "{ intensity, probability } の 4 段" },
+  town: { isRight: (height) => isNumber(height) && height > 0, isTile: true, say: "建物の高さ（m）" },   // 書かなければ、どこにも無い
 };
 const isUnread = (value) => isRecord(value) && Object.hasOwn(value, "error");
 const checkUnread = (where, value) => {
