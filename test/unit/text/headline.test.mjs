@@ -114,6 +114,7 @@ const LAND_CHANGES = {
   "landChange.up": "{side}へ {distance}m ほどで、地面が高くなります",
   "landChange.down": "{side}へ {distance}m ほどで、地面が低くなります",
   "landChange.fromHere": "ここから{side}へ、地面が高くなっています",
+  "landProfile.flat": "{line} {length}km は、ほぼ平らです",
   "landProfile.height": "{height}m",
   "landProfile.here": "ここ",
   "landProfile.place": "{side} {distance}m",
@@ -142,8 +143,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 216 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 216);
+test("字の表: 217 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 217);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 
