@@ -38,6 +38,12 @@ const createEastWestLine = ({ lon, lat }) => {
   return { start: createPoint({ lon: lon - half, lat }), end: createPoint({ lon: lon + half, lat }) };
 };
 
+/** 点を真ん中に、南の端から北の端までの線。長さは東西と同じ。 @param {Point} center @returns {{ start: Point, end: Point }} */
+const createNorthSouthLine = ({ lon, lat }) => {
+  const half = HALF_WIDTH / tileWidthM(0, 0) * 360;
+  return { start: createPoint({ lon, lat: lat - half }), end: createPoint({ lon, lat: lat + half }) };
+};
+
 /**
  * 線の上の測る点。start から end まで、両端も入る。
  * @param {{ start: Point, end: Point }} line
@@ -143,6 +149,8 @@ const hasDryGap = (points, isAbsentAt, isWaterAt) =>
  * @property {{ key: "change" | "none" | "unknown" | Missing, change: LandChange | null }} summary  文にする 1 つ
  *   none は、変わり目が無いと言ってよいとき。小さな土手や掘割は数えないので、none でも平らとは言えない
  *   unknown は、在るとも無いとも言い切れないとき
+ * @property {boolean} isFlat  線の全部が、ほぼ平らと言ってよいか。変わり目が無く、いちばん高い所と低い所の差も、変わり目と数える高さまで。
+ *   1 点だけの落ち込みも、差に入れる。標高の無い所が多ければ（川や海も）、そこの高さが分からないので、言わない
  */
 /**
  * @param {object} given
@@ -178,8 +186,10 @@ const buildLandProfile = ({ points, here, heights, landforms, isWater }) => {
   // 選ぶ物が無くても、端で切れた変わり目や、標高の無い所を挟んだ高さの差が在れば、無いとは言わない
   const hasHiddenRise = measured.slice(1).some((line, i) => Math.abs(heights[line.from] - heights[measured[i].to]) >= RULES.rise);
   const key = state !== "ok" ? state : !isMeasuredEnough ? "unknown" : largest ? "change" : changes.length || hasHiddenRise ? "unknown" : "none";
-  return { state, isComplete, range: values.length ? { min: Math.min(...values), max: Math.max(...values) } : null,
+  const range = values.length ? { min: Math.min(...values), max: Math.max(...values) } : null;
+  const isFlat = key === "none" && range.max - range.min <= RULES.rise && (heights.length - values.length) * STEP <= RULES.dryGap;
+  return { state, isComplete, range, isFlat,
     lines, bands, changes, summary: { key, change: key === "change" ? largest : null } };
 };
 
-export { createEastWestLine, sampleLandProfile, buildLandProfile };
+export { createEastWestLine, createNorthSouthLine, sampleLandProfile, buildLandProfile };

@@ -230,6 +230,9 @@ const MESSAGES = {
   "landChange.down": "{side}へ {distance}m ほどで、地面が低くなります",
   "landChange.fromHere": "ここから{side}へ、地面が高くなっています",
 
+  // 線の全部。平らと言うのは、高い所と低い所の差が 4m までのとき
+  "landProfile.flat": "{line} {length}km は、ほぼ平らです",
+
   // 高さのグラフ。{place} は「西 400m」のような、ここからの位置
   "landProfile.height": "{height}m",
   "landProfile.here": "ここ",

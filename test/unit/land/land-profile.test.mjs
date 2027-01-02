@@ -2,8 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildLandProfile, createEastWestLine, sampleLandProfile } from "../../../public/domain/land/land-profile.js";
-import { toLandChangeMessage } from "../../../public/text/land-profile-words.js";
+import { buildLandProfile, createEastWestLine, createNorthSouthLine, sampleLandProfile } from "../../../public/domain/land/land-profile.js";
+import { distanceBetween } from "../../../public/domain/point/displacement.js";
+import { toLandChangeMessage, toLandProfileMessage } from "../../../public/text/land-profile-words.js";
 import { formatMessage } from "../../../public/text/format-message.js";
 
 const HERE = { lon: 136.6563, lat: 36.5613 }, MIDDLE = 700, points = sampleLandProfile(createEastWestLine(HERE));
@@ -287,4 +288,36 @@ test("東西を裏返すと、向きだけが裏返る。高さを一様に足�
   assert.ok(view(heights).length >= 3);
   assert.deepEqual([...view([...heights].reverse())].sort(), [...view(heights)].map(flip).sort());
   assert.deepEqual([...view(heights.map((h) => h - 30))], [...view(heights)]);
+});
+
+test("南北の線: 南から北へ、東西と同じ長さ。経度は替わらない", () => {
+  for (const lat of [26, 36.5613, 45]) {
+    const line = sampleLandProfile(createNorthSouthLine({ lon: HERE.lon, lat }));
+    assert.deepEqual([line.length, line.at(-1).x, line[140].x], [281, 1400, 700]);
+    assert.ok(line.every(({ point }) => point.lon === HERE.lon));
+    assert.ok(line[0].point.lat < lat && line[280].point.lat > lat && Math.abs(line[140].point.lat - lat) < 1e-9);
+    const width = distanceBetween(line[0].point, line[280].point);
+    assert.ok(Math.abs(width - 1400) < 1, `${lat} 度で ${width}m`);
+  }
+});
+
+test("線の 1 文: 変わり目、ほぼ平ら、の順。どちらも言えなければ、言わない", () => {
+  const name = "東西", say = (heights, landforms) => { const message = toLandProfileMessage(profile(heights, landforms), { start: "西", end: "東", name }); return message && formatMessage(message, "ja"); };
+  const FLAT = "東西 1.4km は、ほぼ平らです", slope = (height) => ground([-700, 5], [700, 5 + height]);
+  assert.equal(say(all(5)), FLAT);
+  assert.equal(say(slope(4)), FLAT);
+  assert.equal(say(slope(4.1)), null);   // 離れた端どうしの差は言わない
+  assert.equal(say(ground([200, 5], [250, 15])), "東へ 200m ほどで、地面が高くなります");
+  // ここだけの落ち込みも、高さの差に入れる
+  assert.equal(say(replace(all(3), 0, 10, -1)), FLAT);
+  assert.equal(say(replace(all(3), 0, 10, -1.8)), null);
+  // 標高の無い所は、水でも、合わせて 25m まで
+  const sea = (to) => [replace(all(5), 400, to, "absent"), replace(all(LAND), 400, to, WATER)];
+  assert.equal(say(...sea(420)), FLAT);
+  assert.equal(say(...sea(425)), null);
+  assert.equal(say(replace(...[sea(410)[0], 500, 515, "absent"]), replace(...[sea(410)[1], 500, 515, WATER])), null, "2 か所を足して 35m");
+  // 読めなかった、端で切れた崖、標高が 1 点も無い
+  assert.equal(say(replace(all(5), 400, 400, "unreachable")), null);
+  assert.equal(say(ground([660, 5], [700, 65])), null);
+  assert.equal(say(all("absent")), null);
 });
