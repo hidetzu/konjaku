@@ -90,15 +90,10 @@ const describeMapCredit = ({ basemap, showsPhoto, showsPhotoLabels, showsHeight 
   ].filter(Boolean);
 };
 
-// 住所検索の候補を出せないときの断り。相手が返した字は、画面に出さない。断られたときだけ、番号を言う。
-const ADDRESS_UNREAD = {
-  badResponse: "応答が一覧の形をしていません",
-  timeout: "時間切れ",
-  noConnection: "通信できません",
-};
-const addressNote = ({ state, errorCode, evidence }) => {
+// 住所検索の候補を出せないときの断り。相手が返した字も、番号も、画面に出さない。つながらないときだけ、分ける。
+const addressNote = ({ state, errorCode }) => {
   if (state === "empty") return "その名前では見つかりませんでした";
-  return evidence?.status >= 300 ? `サーバが ${evidence.status} を返しました` : ADDRESS_UNREAD[errorCode];
+  return errorCode === "noConnection" ? "通信できません" : "住所を、うまく読み込めませんでした。時間をおいて、もう一度検索してください";
 };
 
 // ---- 土地の答えの文 ----

@@ -161,10 +161,26 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
   },
 }));
 
+// 読めなかった 1 行は長い。字を大きくして折れても、欄の下に、全部読める形で出る
+CASES.push(withFakeLand({ places: PLACES, addresses: ADDRESSES }, {
+  name: "検索を読めなかった 1 行が、字 200% でも、折れて全部読める（幅 390）", path: `/?${TOYOSU}`, origin: NEXT_BASE, viewport: SP,
+  setup: (page) => page.addInitScript(() => addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; })),
+  async check(page, _requests, replies) {
+    await waitAnswer(page); await replies.waitForEnd();
+    await page.fill("#q", "読めない町"); await page.press("#q", "Enter"); await replies.waitForEnd();
+    const r = await page.evaluate(() => { const line = document.querySelector(".search-box__message"), box = line.getBoundingClientRect(), text = document.createRange(); text.selectNodeContents(line);
+      return { text: line.textContent, rows: new Set([...text.getClientRects()].map(({ top }) => Math.round(top))).size, isInside: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight && line.scrollWidth <= line.clientWidth && line.scrollHeight <= line.clientHeight,
+        gap: box.top - document.getElementById("q").getBoundingClientRect().bottom, overflow: document.documentElement.scrollWidth - innerWidth }; });
+    must(r.text && r.rows > 1, `1 行が出ていないか、折れていない（この検査が何も見ていない）: ${JSON.stringify(r)}`);
+    must(r.isInside && r.gap >= 0 && r.overflow <= 0, `はみ出すか、欄に重なる: ${JSON.stringify(r)}`);
+    return `${r.rows} 行に折れる`;
+  },
+}));
+
 // 検索と現在地を待つあいだに、別のことをしたとき。あとからしたほうに従い、前の返事では、地図も候補も断りも動かない。
 //   現在地と住所検索の返事は、こちらで合図するまで届かない。3 つの組は、場所の名乗り、1 行の字、検索欄の下（読めないわけか、候補の数）。その次の列は、はじめから順に出た 1 行の字で、途中で一瞬だけ出た字も入る。見つからないと読み上げる回数は、書かなければ 0
 const START = "まずは東京・豊洲", CHOSEN = "地図から選んだ場所", HERE = "いまいる場所";
-const WAITING = "いまいる場所を調べています", FAILED = "現在地を取得できませんでした。", NO_HERE = `${FAILED}東京・豊洲を表示しています`, GUIDE = "地図を動かすと、その場所を調べます", LATER = "少し待って、もう一度お試しください", UNREAD = "サーバが 503 を返しました";
+const WAITING = "いまいる場所を調べています", FAILED = "現在地を取得できませんでした。", NO_HERE = `${FAILED}東京・豊洲を表示しています`, GUIDE = "地図を動かすと、その場所を調べます", LATER = "少し待って、もう一度お試しください", UNREAD = "住所を、うまく読み込めませんでした。時間をおいて、もう一度検索してください";
 const SCENES = [
   ["前の検索の返事が遅れて届いても、いまの検索の候補のまま", async (go) => { await go.hold({ query: "古町" }); await go.search("古町"); await go.see([START, GUIDE, 0]); await go.search("新町"); await go.see([START, GUIDE, 1]); await go.release(); }, [START, GUIDE, 1], [GUIDE]],
   ["検索の返事を待つあいだに欄を書き替えると、候補は出ない", async (go) => { await go.hold(); await go.search("古町"); await go.type("別の字"); await go.release(); }, [START, GUIDE, 0], [GUIDE]],
