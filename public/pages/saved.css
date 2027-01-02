@@ -131,7 +131,7 @@ html{overflow-anchor:none}
 #byCode small{color:inherit}
 .code__way[data-busy]::before{float:inline-start; margin:calc((1.5em - .875rem) / 2) .375rem 0 0}
 /* 大きい字で狭いときは、印を小さくし、左の余白に収める。そのままだと、1 行目が折れて、板が伸びる。 */
-#codeWays{container-type:inline-size}
+#code{container-type:inline-size}   /* 中の段を器にすると、余白が重ならなくなり、待たないときも板が伸びる */
 @container (max-width:9.5rem){ .code__way[data-busy]::before{width:.5rem; height:.5rem; margin:calc((1.5em - .5rem) / 2) .125rem 0 -.625rem} }
 .code__copy{margin:0 auto}
 .code__back{display:block; --button-padding:0; --button-hover:transparent; font-size:var(--text-body)}
