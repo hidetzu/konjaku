@@ -110,9 +110,15 @@ const ERRORS = {
   "retry.oneLeft": "「{name}」を、うまく読み込めませんでした。その節から、もう一度調べられます",
   "retry.someLeft": "まだ読み込めないものがあります",
 };
+const LAND_CHANGES = {
+  "landChange.up": "{side}へ {distance}m ほどで、地面が高くなります",
+  "landChange.down": "{side}へ {distance}m ほどで、地面が低くなります",
+  "landChange.fromHere": "ここから{side}へ、地面が高くなっています",
+};
 const EXPECTED = {
   ...OTHERS,
   ...ERRORS,
+  ...LAND_CHANGES,
   ...Object.fromEntries(LAND_COVERS.map(([key, text]) => [`headline.landCover.${key}`, text])),
   ...Object.fromEntries(LANDFORMS.flatMap(([key, , gloss]) => [
     [`headline.landform.${key}`, `ここは、${gloss}`],
@@ -122,8 +128,8 @@ const EXPECTED = {
   ])),
 };
 
-test("字の表: 199 のキーに過不足が無く、どの字も決まったとおり", () => {
-  assert.equal(Object.keys(EXPECTED).length, 199);
+test("字の表: 202 のキーに過不足が無く、どの字も決まったとおり", () => {
+  assert.equal(Object.keys(EXPECTED).length, 202);
   assert.deepEqual({ ...KonjakuJa.MESSAGES }, EXPECTED);
 });
 
