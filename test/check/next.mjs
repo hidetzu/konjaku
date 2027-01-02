@@ -67,7 +67,8 @@ else {
   // public/ に置いたものは、そのまま誰でも開ける。説明の文書（README.md）が、
   // 「ここは空の器」と古いことを書いたまま、本番の /README.md で読めていた（2026-12-30 に外した）。
   // 種類は、配ってよいもののほうを並べる。知らない種類は落とす。
-  const servedTypes = /\.(html|js|css|json|svg|png|webp|xml|txt)$/;
+  // .bin は、街の建物の資料だけを通す
+  const servedTypes = /\.(html|js|css|json|svg|png|webp|xml|txt)$|^data\/town\/\d+-\d+\.bin$/;
   const unwanted = files.map((f) => relative(NEXT, f)).filter((f) => !servedTypes.test(f) && f !== "_headers");
   unwanted.length
     ? bad(`配る場所に、画面が使わない種類のファイルが在る: ${unwanted.join(" ／ ")}（説明は docs/ へ置く）`)
