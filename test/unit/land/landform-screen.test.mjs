@@ -4,7 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createMapBehavior } from "../../../public/map/konjaku-map.js";
-import { createFakeOutside, createReply, loadScript } from "../lib.mjs";
+import { createLandColors } from "../../../public/pages/top/land-colors.js";
+import { landformUnread } from "../../../public/text/answer.js";
+import { createFakeOutside, createFakeRoot, createReply, loadScript } from "../lib.mjs";
 
 const readPublic = (file) => readFileSync(new URL(`../../../public/${file}`, import.meta.url), "utf8");
 const LANDFORM_JSON = JSON.parse(readPublic("data/landform.json"));
@@ -101,23 +103,20 @@ for (const [name, json, says] of [["空の {}", {}, "読めない"], ["字だけ
   assert.deepEqual([second.state, second.reason, sent.length], ["empty", "noBorderWithin", isUnread ? 10 : 9], "境目をもう一度調べると、読めなかった 1 枚だけ頼み直す");
 });
 
-// 地図の色を塗る所を、画面のコードから切り出して動かす。広い地図は無い所。返りは、塗った面の数と、凡例が言う「読めなかった」
+// 地図の色を、画面の部品と地図の振る舞いをつないで塗る。広い地図は無い所。返りは、塗った面の数と、凡例が言う「読めなかった」
 const paintLandform = async (features) => {
-  const page = loadScript(USED, { AbortSignal }), { KonjakuLandNames, KonjakuGeo } = page, code = readPublic("pages/top.js");
-  const from = code.indexOf("  const findMissing = "), to = code.indexOf("  // 塗れていない画素があれば、一覧に書く。");
-  assert.ok(from > 0 && to > from, "塗る所を切り出せない（この検査は何も見ていない）");
-  const landforms = openLandforms(page, async (url) => (url.includes("/16/") ? createReply({ features }) : NONE));
-  let fills = 0;
-  const context = { beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() { fills++; } };
-  const globals = { parts: { readLandforms: landforms.readWithin }, KonjakuLandNames, KonjakuGeo, table: async () => LANDFORM_JSON, paint: (name) => name, drawLegend() {} };
-  const { readWithin, count } = new Function(...Object.keys(globals), `let seen, missing, isPainted, paintedNameAt;\n${code.slice(from, to)}
-    return { readWithin: readLandWithin, count: (arrive) => { countLand(arrive); return { missing, isPainted, seen: [...seen.keys()] }; } };`)(...Object.values(globals));
-  const arrived = await new Promise((done) => {
-    const map = createMapBehavior({ draw() {}, tell() {}, measure: () => ({ width: 1, height: 1 }), tellColors: (detail) => { if (detail.state === "done") done(detail); },
-      canvas: { begin() {}, add() {}, paint: (paint, _area, locate) => paint(context, locate), measureUncolored: () => 0 } });
-    map.start(); map.moveTo(POINT); map.show({ colors: { key: "land", zoom: 16, opacity: 1, isBaseGray: false, readWithin } });
-  });
-  return { ...count(arrived), fills };
+  const landforms = openLandforms(loadScript(USED, { AbortSignal }), async (url) => (url.includes("/16/") ? createReply({ features }) : NONE));
+  const { root, element } = createFakeRoot();
+  let fills = 0, map = null, tellDone = () => {};
+  const done = new Promise((resolve) => { tellDone = resolve; }), context = { beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() { fills++; } };
+  const mapElement = { addEventListener: (_type, listener) => { mapElement.listener = listener; }, show: (next) => map.show(next) };
+  map = createMapBehavior({ draw() {}, tell() {}, measure: () => ({ width: 1, height: 1 }), tellColors: (detail) => { mapElement.listener({ detail }); if (detail.state === "done") tellDone(); },
+    canvas: { begin() {}, add() {}, paint: (paint, _area, locate) => paint(context, locate), measureUncolored: () => 0 } });
+  const colors = createLandColors(root, { map: mapElement, readLandforms: landforms.readWithin, readLandCovers() {}, readMode: () => ({ paint: "land", hasNearMarks: false }), readHere: () => null, readLimit: () => 3, isUnreadSaid: () => false, placeLegend() {}, onLandCovers() {} });
+  map.start(); map.moveTo(POINT); colors.lay("land");
+  await done;
+  const text = element("#legend").innerHTML;
+  return { missing: text.includes(landformUnread(false)) ? "全部" : text.includes(landformUnread(true)) ? "一部" : "", isPainted: colors.isPainted(), seen: colors.names(), fills };
 };
 const FACE = { properties: { code: NATURAL }, geometry: WHOLE };
 for (const [name, features, missing, seen] of [["空のあとに面", [null, FACE], "全部", []], ["面のあとに空", [FACE, null], "全部", []], ["空だけ", [null], "全部", []], ["物でない値", [FACE, 1], "全部", []], ["1 つも無い", [], "", []], ["面だけ", [FACE], "", ["旧水部"]]])

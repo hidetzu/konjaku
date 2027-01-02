@@ -537,7 +537,7 @@ else {
       // ④ 昔を名指す区分の綴りが、原典とずれていないかは、test/unit/land/land-tables.test.mjs が見る
 
       // **⑤ `top.js` が字を書いていないこと。****3 状態すべてを `answer.js` から引く。**
-      const CARD = readFileSync(join(NEXT, "pages/top/answer-card.js"), "utf8"), TOP = readFileSync(join(NEXT, "pages/top.js"), "utf8") + CARD;
+      const CARD = readFileSync(join(NEXT, "pages/top/answer-card.js"), "utf8"), TOP = readFileSync(join(NEXT, "pages/top.js"), "utf8") + CARD + readFileSync(join(NEXT, "pages/top/land-colors.js"), "utf8");
       for (const text of [...Object.values(A.MEIJI_NONE), ...Object.values(A.SOURCE), A.COARSE_NOTE, COARSE_AFTER_NOTE])
         if (TOP.includes(text)) fails.push(`top.js が answer.js の字を書き写している: ${text}`);
       // **断りを画面へ出しているか**（返しても描かなければ、限界が消える）
@@ -1619,7 +1619,7 @@ else {
     // **縮尺も口が持つ**（画面が 16 を直に書かない）
     const top = stripComments("pages/top.js");
     // 範囲で読む口を、実際に呼んでいること。名前が在るだけでは通さない
-    if (!/\breadLandforms\(/.test(top) || !/\breadLandforms: landforms\.readWithin\b/.test(stripComments("pages/map-wiring.js")))
+    if (!/\breadLandforms: parts\.readLandforms\b/.test(top) || !/\breadLandforms\(bounds, detail\b/.test(stripComments("application/land/painted-land.js")) || !/\breadLandforms: landforms\.readWithin\b/.test(stripComments("pages/map-wiring.js")))
       failures.push("top.js が、範囲で読む口（readWithin）を呼んでいない（別の口で引いている）");
     if (/const Z = 1[0-9]\b/.test(top))
       failures.push("top.js が縮尺を直に書いている（地図の縮尺は basemap.js の ZOOM）");
