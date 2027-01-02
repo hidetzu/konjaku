@@ -129,7 +129,10 @@ html{overflow-anchor:none}
 }
 .code__way small{display:block; font-size:var(--text-xs2); font-weight:400; color:var(--ink-2)}
 #byCode small{color:inherit}
-.code__way[data-busy]::before{float:inline-start; margin:calc((1.5em - var(--button-mark)) / 2) calc(var(--button-mark) * -1) 0 0}
+.code__way[data-busy]::before{float:inline-start; margin:calc((1.5em - .875rem) / 2) .375rem 0 0}
+/* 大きい字で狭いときは、印を小さくし、左の余白に収める。そのままだと、1 行目が折れて、板が伸びる。 */
+#codeWays{container-type:inline-size}
+@container (max-width:9.5rem){ .code__way[data-busy]::before{width:.5rem; height:.5rem; margin:calc((1.5em - .5rem) / 2) .125rem 0 -.625rem} }
 .code__copy{margin:0 auto}
 .code__back{display:block; --button-padding:0; --button-hover:transparent; font-size:var(--text-body)}
 .code__back:hover{text-decoration:underline}

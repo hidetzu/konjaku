@@ -36,11 +36,15 @@
 
 /* マウスを重ねた。指で押す端末では、離したあとに残るので、替えない。 */
 @media (hover:hover){ .button:not(:disabled,[aria-disabled="true"]):hover{background:var(--button-hover)} }
-/* 待っている（data-busy か aria-busy）。印は、左の余白（--pad-md）の中に収める。字も、ボタンの幅も動かさない。 */
+/* 待っている。data-busy は、字も替わる物。印を字の並びに入れる。 */
 .button:is([data-busy],[aria-busy="true"])::before{
+  content:""; flex:none; box-sizing:border-box; width:.875rem; height:.875rem;
+  border:.125rem solid currentColor; border-right-color:transparent; border-radius:50%;
+}
+/* aria-busy だけは、字の替わらない物。印を左の余白（--pad-md）に収め、字も、ボタンの幅も動かさない。 */
+.button[aria-busy="true"]::before{
   --button-mark:calc(var(--pad-md) * .625);
-  content:""; flex:none; position:relative; left:calc(var(--pad-md) * -.75); box-sizing:border-box; width:var(--button-mark); height:var(--button-mark); margin-right:calc(var(--button-mark) * -1 - .375rem);
-  border:calc(var(--button-mark) * .2) solid currentColor; border-right-color:transparent; border-radius:50%;
+  position:relative; left:calc(var(--pad-md) * -.75); width:var(--button-mark); height:var(--button-mark); margin-right:calc(var(--button-mark) * -1 - .375rem); border-width:calc(var(--button-mark) * .2);
 }
 @media (prefers-reduced-motion:no-preference){
   .button{transition:background-color .12s, border-color .12s, color .12s}
