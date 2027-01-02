@@ -24,7 +24,7 @@
   },
   "public/pages/top.js": {
     "no-warning-comments": {
-      "count": 36
+      "count": 25
     }
   },
   "test/check.mjs": {

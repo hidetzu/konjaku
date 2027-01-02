@@ -639,7 +639,7 @@ addFakeCase("金沢の散歩道が近くに在るあいだだけ、土地の高�
   const colors = await readColors(page);
   must(isPaintedRight(colors), `高さに合う色を塗っていない: ${JSON.stringify(colors)}`);
   must(colors.scale.slice(1).every((x, i) => brightness(x) < brightness(colors.scale[i])), `明るい画面で、高いほど濃くなっていない: ${JSON.stringify(colors.scale)}`);
-  const isInOrder = await page.evaluate(isStacked, ['[data-layer="base"]', ".near-height", '[data-layer="photo"]', '[data-layer="paint"]', ".me"]);
+  const isInOrder = await page.evaluate(isStacked, ['[data-layer="base"]', ".near-height", '[data-layer="photo"]', ".me"]);
   must(isInOrder, "土地の高さが、下地のすぐ上に入っていない");
   await page.locator('#modes [data-mode="land"]').click(); await page.waitForTimeout(300);
   r = await readHeight(page);

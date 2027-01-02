@@ -301,9 +301,10 @@ CASES.push(
     name: "深掘り画面は、標高を 1 点の値として出す",
     path: `/deep?${TOYOSU}`, origin: NEXT_BASE, viewport: PC,
     async check(page) {
-      await waitFor(page, () => !!document.querySelector(".elev"), "標高");
-      await page.waitForTimeout(500);
+      await waitFor(page, () => !!document.querySelector(".elev") && !!document.querySelector(".why--risk"), "標高と、起こりうること");
       const r = await page.evaluate(() => {
+        // 畳んだ中の物は、見えていない高さを返す。開いてから、上下を比べる
+        for (const fold of document.querySelectorAll("#whySec details")) fold.open = true;
         const e = document.querySelector(".elev");
         const risk = [...document.querySelectorAll(".why--risk")].pop();
         return { text: e.textContent.trim().replace(/\s+/g, " "),
