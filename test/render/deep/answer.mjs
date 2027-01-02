@@ -253,7 +253,7 @@ CASES.push(
       must(/km/.test(r.denominator), `分母に範囲の広さが無い: ${r.denominator}`);
       must(/で数えた [\d,]+ 画素の割合/.test(r.denominator), `分母に数えた画素が無い: ${r.denominator}`);
       // **0% に丸まるものを出さない**（「在るのに 0」に見える）
-      must(!r.fraction.some((t) => t.startsWith("0%")), `0% の行が出ている: ${r.fraction.join(" / ")}`);
+      must(!r.fraction.some((t) => /(^|\D)0%$/.test(t)), `0% の行が出ている: ${r.fraction.join(" / ")}`);
       // **出していないものが在るなら、何件かを言う**
       must(!/未満の\s*0 区分/.test(r.denominator), `0 件を「出していない」と言っている: ${r.denominator}`);
       return `${r.fraction.join(" / ")}・分母 ${r.denominator.length} 字`;
@@ -268,22 +268,21 @@ CASES.push(
     async check(page) {
       await waitFor(page,
         () => (document.getElementById("gloss").textContent ?? "").trim().length > 2, "答え");
-      await whenShown(page, () => !document.getElementById("aroundMiss").hidden);
+      await whenShown(page, () => !document.getElementById("timeMiss").hidden);
       await surroundingsReady(page); await deepReady(page);
       const r = await page.evaluate(() => ({
-        section: document.getElementById("nearSec").hidden,
-        surroundingArea: document.getElementById("aroundMiss").hidden
-          ? "出ない" : document.getElementById("aroundMiss").textContent.trim(),
+        section: document.getElementById("timeSec").hidden, isSaidTwice: !document.getElementById("aroundHead").hidden,
+        surroundingArea: document.getElementById("timeMiss").textContent.trim(),
         fraction: document.querySelectorAll("#shares li").length,
         NONE: window.KonjakuAnswer ? window.KonjakuAnswer.MEIJI_NONE : null,
       }));
-      must(!r.section, "資料が作られていない地域で、まわりの節ごと黙っている");
+      must(!r.section && !r.isSaidTwice, "資料が作られていない地域で、昔の節ごと黙っているか、まわりの節でもくり返している");
       // **字を書き写さない。****製品（`KonjakuAnswer`）から借りる**（コードの決まり）。
       //   **2026-08-31 に踏んだ**: **ここが `/作られていません/` を書き写しており、
       //     言い直したら製品ではなく検査が落ちた。**
       //   **主張の本体は「資料そのものが無い、と言えていること」**であって、字面ではない。
       must(r.NONE !== null, "KonjakuAnswer が読み込まれていない（⚠ この検査が何も見ていない）");
-      must(r.surroundingArea === "明治期の一帯: このあたりは、明治期の地図の範囲の外です",
+      must(r.surroundingArea === "このあたりは、明治期の地図の範囲の外です",
         `資料そのものが無い、と言えていない: ${r.surroundingArea}`);
       must(r.NONE.absent !== r.NONE.noClass && r.NONE.absent !== r.NONE.unreachable,
         `「資料が無い」が、他の状態と同じ字になっている: ${JSON.stringify(r.NONE)}`);
@@ -383,8 +382,8 @@ CASES.push(withFakeLand(land, {
       must(r.section[0] === "昔", `主役が先頭に無い: ${r.section.join(" → ")}`);
       must(r.section[1] === "土地", `2 番目が「土地」でない: ${r.section.join(" → ")}`);
       // **明治期から今まで、時の流れの向きに並ぶ**
-      //   大きい 1 枚と「現在」を並べ、ほかの年代はボタンで選ぶ（2026-12-30。Owner 判断）
-      must(r.frame.join() === "明治期,現在", `明治期と現在が並んでいない: ${r.frame}`);
+      //   大きい 2 枚は、いちばん古い写真と「現在」。ほかの年代と明治期は、帯から選ぶ
+      must(r.frame.slice(0, 2).join() === "1936–42,現在", `いちばん古い写真と現在が並んでいない: ${r.frame}`);
       must(r.era[0] === "明治期" && r.era.at(-1) === "現在", `年代が、明治期から現在へ並んでいない: ${r.era}`);
       must(r.era.length >= 5, `選べる年代が少ない（${r.era.length}）`);
       must(r.image >= r.frame.length, `絵が読み込まれていない（枠 ${r.frame.length} / 絵 ${r.image}）`);
@@ -548,11 +547,11 @@ CASES.push({
       return g && g.textContent.trim() && g.textContent.trim() !== "　";
     }, "答え");
     // 名は、畳んだ見出しが言う。解説は、押すと出る
-    const button = page.locator("#why details > summary", { hasText: "明治期の区分" });
+    const button = page.locator("#aroundGloss details > summary", { hasText: "明治期の区分" });
     await button.waitFor({ timeout: 20000 })
       .catch(() => { throw new Error("明治期の区分の説明が、畳んだ見出しに無い"); });
     const inspect = () => page.evaluate(async () => {
-      const foldedPart = [...document.querySelectorAll("#why details")].filter((d) => /明治期の区分/.test(d.querySelector("summary").textContent));
+      const foldedPart = [...document.querySelectorAll("#aroundGloss details")].filter((d) => /明治期の区分/.test(d.querySelector("summary").textContent));
       const term = foldedPart[0].querySelector(".why__item"), textOf = (s) => term?.querySelector(s)?.textContent.trim() ?? "";
       const legend = Object.values((await (await fetch("./data/swale-legend.json")).json()).classes);
       return { count: foldedPart.length, open: foldedPart[0].open, isVisible: !!term?.checkVisibility(), button: foldedPart[0].querySelector("summary").textContent.trim(),

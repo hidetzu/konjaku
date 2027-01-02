@@ -35,37 +35,26 @@ const actual = (page) => page.waitForFunction(() => document.querySelector("#pho
 
 const readEras = () => {
   const e = document.getElementById("photoEras"), last = e?.lastElementChild;
-  if (!last) return { isBlank: true };   // 返事が届くまでは、ボタンが無い
-  return { overflow: e.scrollWidth - e.clientWidth, faint: getComputedStyle(e).maskImage !== "none",
-    smallOnes: [...e.children].filter((b) => b.offsetWidth < 44 || b.offsetHeight < 44).length,
-    x: document.documentElement.scrollWidth - innerWidth, last: last.innerText, space: e.getBoundingClientRect().right - last.getBoundingClientRect().right,
-    year: document.querySelector("#photoThen .frame__y").textContent,
-    selected: [...document.querySelectorAll('.photo__era[aria-pressed="true"]')].map((b) => b.textContent).join(),
-    image: [...document.querySelectorAll("#photoThen img")].some((i) => i.naturalWidth > 0) };
+  if (!last) return { isBlank: true };   // 返事が届くまでは、並びが無い
+  return { overflow: e.scrollWidth - e.clientWidth, smallOnes: [...e.children].filter((b) => b.offsetWidth < 44 || b.offsetHeight < 44).length,
+    x: document.documentElement.scrollWidth - innerWidth, last: last.innerText, hasLastButton: last.matches("button"),
+    year: document.querySelector("#photoThen .frame__y").textContent, selected: [...document.querySelectorAll('.photo__era[aria-pressed="true"] .photo__year')].map((b) => b.textContent).join(),
+    image: [...document.querySelectorAll('#photoThen [data-layer="photo"] img')].some((i) => i.naturalWidth > 0) };
 };
-const verifyEras = (r) => {
-  must(r.overflow > 0 && r.faint, `続きがあると分からない: ${JSON.stringify(r)}`);
-  must(!r.smallOnes && r.x <= 0, `44 を割るか、横にあふれている: ${JSON.stringify(r)}`);
-  must(r.last === "現在", "端が「現在」でない");
-};
-const verifyEnd = ({ space }) => must(space >= 32 - 1, `端の「現在」が薄いまま: 右の空き ${space}px`);
 for (const width of [390, 320])
-  addFakeCase(`幅 ${width} で、年代の並びに続きがあると分かり、端の「現在」まで選べる`, readEras, async (page, drawn, replies) => {
-    const items = page.locator("#photoEras"), now = page.locator(".photo__era").last();
-    verifyEras(await page.evaluate(readEras));
-    // 絵は、届くまで無くてよい。選んだ年代と枠の年は、いつも同じ
-    const verifyDrawn = (seen, isRightYear) => { verifyEras(seen); must(seen.year === seen.selected && isRightYear(seen.year), `選んだ年代と枠の年が合わない: ${JSON.stringify(seen)}`); };
-    await drawn.check("年代の並び", sameOnceShown((seen) => verifyDrawn(seen, (year) => year === "明治期")));
-    const countRead = () => ({ all: replies.countPictures("photos"), latest: replies.countPictures("photos", "latest") }), before = countRead();
-    // 指で端まで送る。端では、薄くならない所に全部が入る
-    await items.evaluate((e) => { e.scrollLeft = e.scrollWidth; });
-    verifyEnd(await page.evaluate(readEras));
-    await now.click(); await replies.waitForEnd();
-    const goYear = createForward();
-    await drawn.wait("選んだ年代と絵", (after) => after.year === "現在" && after.selected === "現在" && after.image, { isAllowed: sameAsEnd((seen) => { verifyDrawn(seen, (year) => year === "明治期" || year === "現在"); goYear(seen.year === "現在" ? 1 : 0, seen.year); verifyEnd(seen); }) });
-    const after = countRead(), latest = after.latest - before.latest;
-    must(latest && after.all - before.all === latest, `選んでいない年代の絵まで読んでいる: ${JSON.stringify({ before, after })}`);
-    return `現在を選ぶと ${latest} 枚だけ読む`;
+  addFakeCase(`幅 ${width} で、年代の並びが送らずに全部見え、選んだ年代だけを読む`, readEras, async (page, drawn, replies) => {
+    const verify = (...years) => (r) => {
+      must(r.overflow <= 0 && !r.smallOnes && r.x <= 0, `はみ出すか、44 を割る: ${JSON.stringify(r)}`);
+      must(r.last === "現在" && !r.hasLastButton, `端が、押せない「現在」でない: ${JSON.stringify(r)}`);
+      must(r.year === r.selected && years.includes(r.year), `選んだ年代と枠の年が合わない: ${JSON.stringify(r)}`);
+    };
+    verify("1936–42")(await page.evaluate(readEras)); await drawn.check("年代の並び", sameOnceShown(verify("1936–42")));
+    const countRead = () => ({ all: replies.countPictures("photos"), chosen: replies.countPictures("photos", "1961") }), before = countRead();
+    await page.locator("#photoEras").getByText("1961–69").click(); await replies.waitForEnd();
+    await drawn.wait("選んだ年代と絵", (after) => after.year === "1961–69" && after.image, { isAllowed: sameAsEnd(verify("1936–42", "1961–69")) });
+    const after = countRead(), chosen = after.chosen - before.chosen;
+    must(chosen && after.all - before.all === chosen, `選んでいない年代の絵まで読んでいる: ${JSON.stringify({ before, after })}`);
+    return `選ぶと ${chosen} 枚だけ読む`;
   }, { width });
 
 addFakeCase("広い幅では、右がいつも「現在」で、選べる年代が 1 つならボタンを出さない", () => ({
@@ -86,7 +75,7 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
   addCase(`どの絵の出典からも、地理院タイル一覧を新しい窓で開ける（幅 ${width}${scale > 1 ? "・字 200%" : ""}${colorScheme === "dark" ? "・暗い画面" : ""}）`, async (page) => {
     await actual(page);
     const frames = await page.evaluate(() => [...document.querySelectorAll(".frame__win, .near__map")]
-      .filter((e) => e.checkVisibility() && e.querySelector("img")).map((frame) => {
+      .filter((e) => e.checkVisibility() && e.querySelector("img, konjaku-map")).map((frame) => {
         frame.scrollIntoView({ block: "center", behavior: "instant" });
         const link = frame.querySelector("a.frame__cite"), label = link?.querySelector(".frame__citeText");
         if (!label) return { hasLink: false };
@@ -98,7 +87,7 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
           isPressable: isHit(text.x + text.width / 2, text.y + text.height / 2) && isHit(tap.x + tap.width / 2, tap.y + 2),
           color: getComputedStyle(label).color, back: getComputedStyle(label).backgroundColor };
       }));
-    must(frames.length === (width === 1280 ? 3 : 2), `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
+    must(frames.length === 4, `絵を敷いた枠の数が違う（この検査が何も見ていない）: ${frames.length}`);
     for (const f of frames) must(f.hasLink && f.text === "出典 国土地理院" && f.href === "https://maps.gsi.go.jp/development/ichiran.html"
       && f.target === "_blank" && f.rel === "noopener" && f.isTapSize && f.isInside && f.isPressable && f.color !== f.back,
       `出典の一覧へ行けない: ${JSON.stringify(f)}`);
@@ -115,7 +104,7 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
   const inspectFrame = () => {
     const f = document.getElementById("photoThen"), w = f?.querySelector(".frame__win");
     if (!w) return { isBlank: true };
-    return { year: f.querySelector(".frame__y").textContent, pressed: document.querySelector('.photo__era[aria-pressed="true"]')?.textContent, frame: f.className, image: [...f.querySelectorAll("img")].filter((i) => i.naturalWidth).length,
+    return { year: f.querySelector(".frame__y").textContent, pressed: document.querySelector('.photo__era[aria-pressed="true"] .photo__year')?.textContent, frame: f.className, image: [...f.querySelectorAll("img")].filter((i) => i.naturalWidth).length,
       point: !!w.querySelector(".me")?.checkVisibility(), note: !!f.querySelector(".frame__miss") };
   };
   addFakeCase("幅 390 で、前に選んだ年代の写真の失敗が遅れて届いても、いまの写真の見え方が変わらない", inspectFrame, async (page, drawn) => {
@@ -131,12 +120,12 @@ for (const [width, scale, colorScheme] of [[390, 1, "light"], [390, 1, "dark"], 
         goYear(years.indexOf(now.year), now.year);
       };
     };
-    await drawn.check("押す前の枠", sameOnceShown(verifyYear("明治期")));
+    await drawn.check("押す前の枠", sameOnceShown(verifyYear("1936–42")));
     await press("1974–78");
     // 前の年代の絵。画面の聞き手より後に付けるので、これが鳴ったときは、画面はもう動き終わっている
     await page.evaluate((point) => { const late = document.querySelector(`#photoThen img[src*="/16/${point}."]`); window.lateReply = null;
       for (const end of ["load", "error"]) late.addEventListener(end, () => { window.lateReply = end; }); }, tileNumber(here.lon, here.lat, 16).join("/"));
-    await drawn.check("前の年代を押したあと", sameAsEnd(verifyYear("明治期", "1974–78")));
+    await drawn.check("前の年代を押したあと", sameAsEnd(verifyYear("1936–42", "1974–78")));
     await press("1961–69");
     const isRight = (now) => now.year === "1961–69" && now.point && !now.note && !isWaiting(now) && now.image;
     const before = await waitUntil(inspect, isRight, { label: "選んだ年代の枠" });
@@ -258,7 +247,7 @@ for (const [name, state, emerges] of [["読めない", 503, false], ["読めな�
     body: JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", geometry: null, properties: /sstrct/.test(r.request().url())
       ? { JNAME: "埋立地", ARV: "2.05", AVS: "180.3" } : { T30_I45_PS: "0.9", T30_I50_PS: "0.5", T30_I55_PS: "0.2", T30_I60_PS: "0.05" } }] }) })) });
 
-// 写真の見出し。在ると分かったものだけを言う。明治期の地図と、昔の写真を、別々に落として組み合わせる。
+// 昔の節の、最初の 1 文と断り。在ると分かったものだけを言う。明治期の地図と、昔の写真を、別々に落として組み合わせる。
 //   字の組み合わせは、字の検査が全部見る。ここは、落ちたわけと数が、画面まで届くことだけを見る。土地は作り物
 {
   const UNREAD = { error: "timeout" };
@@ -269,19 +258,15 @@ for (const [name, state, emerges] of [["読めない", 503, false], ["読めな�
     ["読めない", UNREAD, "全部在る", "ok", 7, false],
     ["無い", "absent", "全部無い", "absent", 0, false],
   ]) CASES.push(withFakeLand({ places: [createPlace("読み物の土地", HERE, { ...ALL_READ, landCover, photos })] }, {
-    name: `読み物の形: 写真の見出し（明治期の地図は${light}・写真は${photoItem}）`, path: `/deep?ll=${HERE}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
+    name: `読み物の形: 昔の節の字（明治期の地図は${light}・写真は${photoItem}）`, path: `/deep?ll=${HERE}`, origin: NEXT_BASE, viewport: { width: 390, height: 844 },
     async check(page, _requests, replies) {
       await actual(page); await replies.waitForEnd();
-      const r = await page.evaluate(() => ({ text: document.getElementById("timeLead").textContent, reasonText: document.getElementById("timeMiss").textContent,
-        selectable: [...document.querySelectorAll(".photo__era")].map((b) => b.textContent) }));
-      must(r.text.includes("明治期の地図と、") === (light === "読めた"), `明治期の地図のことが違う: ${r.text}`);
-      must((/(\d+) 年代の空中写真が残っています/.exec(r.text)?.[1] ?? "0") === String(count), `年代の数が違う: ${r.text}`);
-      must(/昔の空中写真が残っていません/.test(r.text) === (count === 0), `「残っていません」の言い方が違う: ${r.text}`);
-      must(/うまく読み込めませんでした$/.test(r.text) === failedCount, `読めなかったことの言い方が違う: ${r.text}`);
-      must(r.reasonText === { "読めた": "", "無い": "このあたりは、明治期の地図の範囲の外です", "読めない": "明治期の地図を、うまく読み込めませんでした" }[light], `明治期の絵が無いわけが違う: ${r.reasonText}`);
-      // 選べる年代は、言った数と同じ（明治期と現在を足す）。現在だけなら、ボタンは無い
-      const pictureCount = count + 1 + (light === "読めた" ? 1 : 0);
-      must(r.selectable.length === (pictureCount > 1 ? pictureCount : 0), `選べる年代が、言った数と合わない: ${r.selectable}`);
-      return `「${r.text}」${r.reasonText && ` ／ 「${r.reasonText}」`}`;
+      const r = await page.evaluate(() => ({ ...Object.fromEntries(["timeLead", "timeMiss", "photoMiss"].map((id) => [id, document.getElementById(id).textContent])),
+        selectable: [...document.querySelectorAll("button.photo__era")].length }));
+      must(r.timeLead === (light === "読めた" ? "水面だった所の、明治期から今まで" : count ? "空中写真で見る、昔から今まで" : ""), `最初の 1 文が違う: ${r.timeLead}`);
+      must(r.photoMiss === (failedCount ? "ほかの 2 年代は、うまく読み込めませんでした" : count ? "" : "この場所には、昔の空中写真が残っていません"), `無いことか、読めなかったことの言い方が違う: ${r.photoMiss}`);
+      must(r.timeMiss === { "読めた": "", "無い": "このあたりは、明治期の地図の範囲の外です", "読めない": "明治期の地図を、うまく読み込めませんでした" }[light], `明治期の絵が無いわけが違う: ${r.timeMiss}`);
+      must(r.selectable === count + (light === "読めた" ? 1 : 0), `選べる年代が、在る数と合わない: ${r.selectable}`);
+      return JSON.stringify(r);
     } }));
 }

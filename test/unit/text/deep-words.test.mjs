@@ -69,7 +69,7 @@ test("まわり: わけが、ここと、まわりの全部とで同じか", () 
   for (const [label, area, landCover, isSame] of [
     ["色が無い", areaOf(tilesOf(4, 0, 0), GAP), noColor, true], ["まわりには色が在る", areaOf(tilesOf(4, 0, 0), GAP, [paddy, 1]), noColor, false],
     ["まわりに堤防が在る", areaOf(tilesOf(4, 0, 0), GAP, [levee, 1]), noColor, false], ["地図の無い枚も在る", areaOf(tilesOf(3, 1, 0), GAP), noColor, false],
-    ["読めない枚も在る", areaOf(tilesOf(3, 0, 1), GAP), noColor, false], ["地図が無い", areaOf(tilesOf(0, 4, 0), GAP), absent, true], ["ここだけ地図が無い", areaOf(tilesOf(1, 3, 0), GAP), absent, false],
+    ["読めない枚も在る", areaOf(tilesOf(3, 0, 1), GAP), noColor, false], ["地図が無い", areaOf(tilesOf(0, 4, 0), GAP), absent, true], ["地図の在る枚も、色が無い", areaOf(tilesOf(1, 3, 0), GAP), absent, true], ["ほかは読めない", areaOf(tilesOf(0, 3, 1), GAP), absent, false],
     ["読めない", areaOf(tilesOf(0, 0, 4), GAP), cut, true], ["ここだけ読めない", areaOf(tilesOf(1, 0, 3), GAP), cut, false], ["ここは田", areaOf(tilesOf(4, 0, 0), GAP), here(paddy), false],
   ]) assert.equal(isSameGapAsHere({ area, landCover }), isSame, label);
 });

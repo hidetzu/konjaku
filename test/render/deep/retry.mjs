@@ -34,7 +34,7 @@ addCase("1 つの節だけなら、その節の終わりに、全部を読み終
     isSame(await page.evaluate(look), { box: null }, "標高を読んでいる途中");
     held.release(); await replies.waitForEnd();
     isSame(await page.evaluate(look), { box: "whySec", hasButton: true }, "標高だけ読めない");
-    for (const summary of await page.locator("#why summary, #groundMore summary").all()) await summary.click();
+    for (const summary of await page.locator("#aroundGloss summary, #why summary, #groundMore summary").all()) await summary.click();
     const before = await page.evaluate(look), again = replies.hold("elevation");
     must(before.openFolds.length === 3, `段が 3 つ開いていない: ${before.openFolds}`);
     await page.locator("#retryButton").focus(); await page.keyboard.press("Enter");
@@ -56,7 +56,7 @@ addCase("2 つ以上の節なら、見出しの下に出る。待つあいだに
     isSame(await page.evaluate(look), { box: "head", hasButton: true }, "明治期と標高が読めない");
     const heading = await page.locator("#gloss").textContent(), held = replies.hold("landCover");
     await page.locator("#retryButton").click(); await replies.waitForEnd({ isHeldFine: true });
-    const era = page.locator(".photo__era").nth(2), year = await era.textContent();
+    const era = page.locator("button.photo__era").nth(2), year = await era.textContent();
     await era.focus();
     held.release(); await replies.waitForEnd();
     const after = await page.evaluate(look);

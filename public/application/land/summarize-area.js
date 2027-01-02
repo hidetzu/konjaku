@@ -34,7 +34,7 @@ const summarizeArea = ({ area, landCover }) => {
  */
 const isSameGapAsHere = ({ area: { tiles, pixelCount, lines, unknownColorCount }, landCover: { state, reason } }) => {
   if (pixelCount || lines.length || unknownColorCount) return false;
-  if (state === "absent") return !tiles.ok && !tiles.unreachable;
+  if (state === "absent") return !tiles.unreachable;
   return state === "unreachable" ? !tiles.ok && tiles.unreachable > 0 : reason === NO_CLASS.key && !tiles.absent && !tiles.unreachable;
 };
 
